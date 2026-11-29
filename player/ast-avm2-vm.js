@@ -28,6 +28,9 @@
   const MAX_CALL_DEPTH = 96;
   const SAFE_DATA_IMAGE_RE = /^data:image\/(png|jpeg|jpg|gif|webp);base64,[A-Za-z0-9+/=\s]+$/i;
   const _EMPTY_ARGS = Object.freeze([]);
+  class AVM2ThrownValue {
+    constructor(value) { this.value = value; }
+  }
 
   // Fallback EventDispatcher if loaded standalone without ast-event-bus.js
   function getEventBus() {
@@ -647,10 +650,11 @@
       nsSets.push(set);
     }
 
-    const multinames = [{ kind: 0, ns: '', nsKind: 0, isPrivate: false, name: '*', qname: '*', isRuntimeName: false, isRuntimeNs: false }];
+    const multinames = [{ kind: 0, ns: '', nsKind: 0, isPrivate: false, isAttr: false, name: '*', qname: '*', isRuntimeName: false, isRuntimeNs: false }];
     const mnCount = Math.min(r.readU30(), 131072);
     for (let i = 1; i < mnCount && !r.eof(); i++) {
       const kind = r.readU8();
+      const isAttr = kind === 0x0d || kind === 0x0e || kind === 0x10 || kind === 0x12 || kind === 0x1c;
       if (kind === 0x07 || kind === 0x0d) {
         const nsIdx = r.readU30();
         const nameIdx = r.readU30();
@@ -663,6 +667,7 @@
           ns,
           nsKind,
           isPrivate: nsKind === 0x05,
+          isAttr,
           name,
           qname: ns ? `${ns}.${name}` : name,
           isRuntimeName: false,
@@ -671,9 +676,9 @@
       } else if (kind === 0x0f || kind === 0x10) {
         const nameIdx = r.readU30();
         const name = strings[nameIdx] || '';
-        multinames.push({ kind, ns: '', nsKind: 0, isPrivate: false, name, qname: name, isRuntimeName: false, isRuntimeNs: true });
+        multinames.push({ kind, ns: '', nsKind: 0, isPrivate: false, isAttr, name, qname: name, isRuntimeName: false, isRuntimeNs: true });
       } else if (kind === 0x11 || kind === 0x12) {
-        multinames.push({ kind, ns: '', nsKind: 0, isPrivate: false, name: '', qname: '*', isRuntimeName: true, isRuntimeNs: true });
+        multinames.push({ kind, ns: '', nsKind: 0, isPrivate: false, isAttr, name: '', qname: '*', isRuntimeName: true, isRuntimeNs: true });
       } else if (kind === 0x09 || kind === 0x0e) {
         const nameIdx = r.readU30();
         const nsSetIdx = r.readU30();
@@ -688,6 +693,7 @@
           ns: firstNs,
           nsKind,
           isPrivate: hasPriv,
+          isAttr,
           nsSet,
           name,
           qname: firstNs ? `${firstNs}.${name}` : name,
@@ -699,6 +705,7 @@
         multinames.push({
           kind,
           ns: '',
+          isAttr,
           nsSet: nsSets[nsSetIdx] || [],
           name: '',
           qname: '*',
@@ -3542,9 +3549,662 @@
       if (off + count > dest._len) dest._len = off + count;
       this._pos += count;
     }
+    compress(algorithm) {
+      const alg = String(algorithm || 'zlib').toLowerCase();
+      const wrapZlib = alg !== 'deflate';
+      const out = _deflateStoredBytes(this._buf, this._len, wrapZlib);
+      this._buf = out;
+      this._len = out.length;
+      this._pos = out.length;
+    }
+    uncompress(algorithm) {
+      const alg = String(algorithm || 'zlib').toLowerCase();
+      const raw = alg === 'deflate';
+      const out = _inflateDeflateBytes(this._buf, this._len, raw);
+      this._buf = out;
+      this._len = out.length;
+      this._pos = 0;
+    }
+    deflate() { this.compress('deflate'); }
+    inflate() { this.uncompress('deflate'); }
     toString() {
       return decodeUtf8Bytes(this._buf.subarray(0, this._len));
     }
+  }
+
+  // Pure-JS RFC 1950 (zlib) + RFC 1951 (DEFLATE / Inflate: stored, fixed & dynamic Huffman)
+  const _INF_LEN_BASE = new Uint16Array([3,4,5,6,7,8,9,10,11,13,15,17,19,23,27,31,35,43,51,59,67,83,99,115,131,163,195,227,258]);
+  const _INF_LEN_EXTRA = new Uint8Array([0,0,0,0,0,0,0,0,1,1,1,1,2,2,2,2,3,3,3,3,4,4,4,4,5,5,5,5,0]);
+  const _INF_DIST_BASE = new Uint16Array([1,2,3,4,5,7,9,13,17,25,33,49,65,97,129,193,257,385,513,769,1025,1537,2049,3073,4097,6145,8193,12289,16385,24577]);
+  const _INF_DIST_EXTRA = new Uint8Array([0,0,0,0,1,1,2,2,3,3,4,4,5,5,6,6,7,7,8,8,9,9,10,10,11,11,12,12,13,13]);
+  const _INF_CL_ORDER = new Uint8Array([16,17,18,0,8,7,9,6,10,5,11,4,12,3,13,2,14,1,15]);
+
+  function _buildHuffTable(lengths, numSyms) {
+    const counts = new Int32Array(16);
+    let maxLen = 0;
+    for (let i = 0; i < numSyms; i++) {
+      const l = lengths[i];
+      if (l > 0) {
+        counts[l]++;
+        if (l > maxLen) maxLen = l;
+      }
+    }
+    const offsets = new Int32Array(16);
+    let total = 0;
+    for (let l = 1; l <= maxLen; l++) {
+      offsets[l] = total;
+      total += counts[l];
+    }
+    const symbols = new Int32Array(total);
+    for (let i = 0; i < numSyms; i++) {
+      const l = lengths[i];
+      if (l > 0) symbols[offsets[l]++] = i;
+    }
+    return { counts, symbols, maxLen };
+  }
+
+  let _fixedLitHuff = null;
+  let _fixedDistHuff = null;
+  function _ensureFixedHuffs() {
+    if (_fixedLitHuff) return;
+    const ll = new Uint8Array(288);
+    for (let i = 0; i <= 143; i++) ll[i] = 8;
+    for (let i = 144; i <= 255; i++) ll[i] = 9;
+    for (let i = 256; i <= 279; i++) ll[i] = 7;
+    for (let i = 280; i <= 287; i++) ll[i] = 8;
+    _fixedLitHuff = _buildHuffTable(ll, 288);
+    const dl = new Uint8Array(32);
+    dl.fill(5);
+    _fixedDistHuff = _buildHuffTable(dl, 32);
+  }
+
+  function _adler32Bytes(buf, len) {
+    let a = 1, b = 0;
+    for (let i = 0; i < len; i++) {
+      a = (a + buf[i]) % 65521;
+      b = (b + a) % 65521;
+    }
+    return ((b << 16) | a) >>> 0;
+  }
+
+  function _deflateStoredBytes(src, len, wrapZlib) {
+    const numBlocks = Math.max(1, Math.ceil(len / 65535));
+    const totalLen = (wrapZlib ? 6 : 0) + numBlocks * 5 + len;
+    const out = new Uint8Array(totalLen);
+    let op = 0;
+    if (wrapZlib) {
+      out[op++] = 0x78;
+      out[op++] = 0x01;
+    }
+    let ip = 0;
+    for (let b = 0; b < numBlocks; b++) {
+      const chunk = Math.min(65535, len - ip);
+      const isLast = (b === numBlocks - 1) ? 1 : 0;
+      out[op++] = isLast;
+      out[op++] = chunk & 0xff;
+      out[op++] = (chunk >>> 8) & 0xff;
+      const nchunk = (~chunk) & 0xffff;
+      out[op++] = nchunk & 0xff;
+      out[op++] = (nchunk >>> 8) & 0xff;
+      if (chunk > 0) {
+        out.set(src.subarray(ip, ip + chunk), op);
+        op += chunk;
+        ip += chunk;
+      }
+    }
+    if (wrapZlib) {
+      const adler = _adler32Bytes(src, len);
+      out[op++] = (adler >>> 24) & 0xff;
+      out[op++] = (adler >>> 16) & 0xff;
+      out[op++] = (adler >>> 8) & 0xff;
+      out[op++] = adler & 0xff;
+    }
+    return out;
+  }
+
+  function _inflateDeflateBytes(src, len, raw) {
+    let pos = 0;
+    if (!raw) {
+      if (len < 2) throw new Error('Invalid zlib header');
+      const cmf = src[0];
+      const flg = src[1];
+      if ((cmf & 0x0f) !== 8 || (((cmf << 8) | flg) % 31) !== 0) {
+        throw new Error('Invalid zlib stream');
+      }
+      pos = (flg & 0x20) ? 6 : 2;
+    }
+    let bitBuf = 0;
+    let bitCnt = 0;
+    const readBits = (n) => {
+      while (bitCnt < n) {
+        if (pos >= len) throw new Error('Unexpected EOF in DEFLATE stream');
+        bitBuf |= src[pos++] << bitCnt;
+        bitCnt += 8;
+      }
+      const v = bitBuf & ((1 << n) - 1);
+      bitBuf >>>= n;
+      bitCnt -= n;
+      return v;
+    };
+    const decodeHuff = (huff) => {
+      let code = 0, first = 0, index = 0;
+      for (let l = 1; l <= huff.maxLen; l++) {
+        code |= readBits(1);
+        const cnt = huff.counts[l];
+        if (code - cnt < first) return huff.symbols[index + (code - first)];
+        index += cnt;
+        first = (first + cnt) << 1;
+        code <<= 1;
+      }
+      throw new Error('Invalid DEFLATE Huffman symbol');
+    };
+
+    let outCap = Math.min(MAX_BYTEARRAY_BYTES, Math.max(256, len * 2));
+    let out = new Uint8Array(outCap);
+    let outLen = 0;
+    const ensureOut = (need) => {
+      if (need > MAX_BYTEARRAY_BYTES) throw new RangeError('Inflated ByteArray exceeds 8 MB safety cap');
+      if (need <= out.length) return;
+      let nextCap = out.length;
+      while (nextCap < need) nextCap = Math.min(MAX_BYTEARRAY_BYTES, nextCap * 2);
+      const next = new Uint8Array(nextCap);
+      next.set(out.subarray(0, outLen));
+      out = next;
+    };
+
+    let bfinal = 0;
+    while (!bfinal) {
+      bfinal = readBits(1);
+      const btype = readBits(2);
+      if (btype === 0) {
+        bitBuf = 0;
+        bitCnt = 0;
+        if (pos + 4 > len) throw new Error('Truncated stored DEFLATE block');
+        const blen = src[pos] | (src[pos + 1] << 8);
+        const nlen = src[pos + 2] | (src[pos + 3] << 8);
+        pos += 4;
+        if (((blen ^ 0xffff) & 0xffff) !== nlen) throw new Error('Corrupt stored DEFLATE block length');
+        if (pos + blen > len) throw new Error('Truncated stored DEFLATE payload');
+        ensureOut(outLen + blen);
+        out.set(src.subarray(pos, pos + blen), outLen);
+        outLen += blen;
+        pos += blen;
+      } else if (btype === 1 || btype === 2) {
+        let litHuff, distHuff;
+        if (btype === 1) {
+          _ensureFixedHuffs();
+          litHuff = _fixedLitHuff;
+          distHuff = _fixedDistHuff;
+        } else {
+          const hlit = readBits(5) + 257;
+          const hdist = readBits(5) + 1;
+          const hclen = readBits(4) + 4;
+          const clLens = new Uint8Array(19);
+          for (let i = 0; i < hclen; i++) clLens[_INF_CL_ORDER[i]] = readBits(3);
+          const clHuff = _buildHuffTable(clLens, 19);
+          const totalSyms = hlit + hdist;
+          const allLens = new Uint8Array(totalSyms);
+          let idx = 0;
+          while (idx < totalSyms) {
+            const sym = decodeHuff(clHuff);
+            if (sym < 16) {
+              allLens[idx++] = sym;
+            } else if (sym === 16) {
+              const rep = readBits(2) + 3;
+              const prev = idx > 0 ? allLens[idx - 1] : 0;
+              for (let r = 0; r < rep && idx < totalSyms; r++) allLens[idx++] = prev;
+            } else if (sym === 17) {
+              const rep = readBits(3) + 3;
+              idx = Math.min(totalSyms, idx + rep);
+            } else if (sym === 18) {
+              const rep = readBits(7) + 11;
+              idx = Math.min(totalSyms, idx + rep);
+            }
+          }
+          litHuff = _buildHuffTable(allLens, hlit);
+          distHuff = _buildHuffTable(allLens.subarray(hlit), hdist);
+        }
+        while (true) {
+          const sym = decodeHuff(litHuff);
+          if (sym < 256) {
+            ensureOut(outLen + 1);
+            out[outLen++] = sym;
+          } else if (sym === 256) {
+            break;
+          } else {
+            const li = sym - 257;
+            if (li >= 29) throw new Error('Invalid DEFLATE length code');
+            const matchLen = _INF_LEN_BASE[li] + (_INF_LEN_EXTRA[li] ? readBits(_INF_LEN_EXTRA[li]) : 0);
+            const di = decodeHuff(distHuff);
+            if (di >= 30) throw new Error('Invalid DEFLATE distance code');
+            const dist = _INF_DIST_BASE[di] + (_INF_DIST_EXTRA[di] ? readBits(_INF_DIST_EXTRA[di]) : 0);
+            if (dist > outLen) throw new Error('Invalid DEFLATE back-reference distance');
+            ensureOut(outLen + matchLen);
+            for (let k = 0; k < matchLen; k++) {
+              out[outLen] = out[outLen - dist];
+              outLen++;
+            }
+          }
+        }
+      } else {
+        throw new Error('Invalid DEFLATE block type');
+      }
+    }
+    return out.subarray(0, outLen);
+  }
+
+  // ---------------------------------------------------------------------------
+  // 4d. Lightweight Pure-JS E4X XML & XMLList (Offline, Zero External Deps)
+  // ---------------------------------------------------------------------------
+  function _escapeXmlElem(v) {
+    return String(v == null ? '' : v)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;');
+  }
+  function _escapeXmlAttr(v) {
+    return _escapeXmlElem(v)
+      .replace(/"/g, '&quot;')
+      .replace(/\n/g, '&#xA;')
+      .replace(/\r/g, '&#xD;')
+      .replace(/\t/g, '&#x9;');
+  }
+  function _unescapeXml(s) {
+    return String(s || '').replace(/&(#x[0-9a-fA-F]+|#[0-9]+|amp|lt|gt|quot|apos);/g, (_, ent) => {
+      if (ent === 'amp') return '&';
+      if (ent === 'lt') return '<';
+      if (ent === 'gt') return '>';
+      if (ent === 'quot') return '"';
+      if (ent === 'apos') return "'";
+      if (ent[0] === '#') {
+        const cp = ent[1] === 'x' || ent[1] === 'X' ? parseInt(ent.slice(2), 16) : parseInt(ent.slice(1), 10);
+        return Number.isFinite(cp) ? String.fromCodePoint(cp) : '';
+      }
+      return '';
+    });
+  }
+
+  function _parseXmlNodes(rawSrc) {
+    const src = String(rawSrc == null ? '' : rawSrc);
+    const len = src.length;
+    let i = 0;
+    const roots = [];
+    const stack = [];
+    const pushNode = (node) => {
+      if (stack.length > 0) {
+        const parent = stack[stack.length - 1];
+        node._parent = parent;
+        parent._children.push(node);
+      } else {
+        roots.push(node);
+      }
+    };
+    while (i < len) {
+      const lt = src.indexOf('<', i);
+      if (lt < 0) {
+        const txt = src.slice(i);
+        if (txt.trim().length > 0 || stack.length > 0) {
+          const decoded = _unescapeXml(txt);
+          if (decoded.length > 0 && (stack.length > 0 || decoded.trim().length > 0)) {
+            if (stack.length > 0 || decoded.trim().length > 0) {
+              const tNode = AS3XML._createText(decoded);
+              if (stack.length > 0 || roots.length === 0) pushNode(tNode);
+            }
+          }
+        }
+        break;
+      }
+      if (lt > i) {
+        const txt = src.slice(i, lt);
+        if (txt.trim().length > 0) {
+          pushNode(AS3XML._createText(_unescapeXml(txt)));
+        }
+      }
+      if (src.startsWith('<!--', lt)) {
+        const end = src.indexOf('-->', lt + 4);
+        i = end < 0 ? len : end + 3;
+      } else if (src.startsWith('<![CDATA[', lt)) {
+        const end = src.indexOf(']]>', lt + 9);
+        const body = end < 0 ? src.slice(lt + 9) : src.slice(lt + 9, end);
+        pushNode(AS3XML._createText(body));
+        i = end < 0 ? len : end + 3;
+      } else if (src.startsWith('<?', lt)) {
+        const end = src.indexOf('?>', lt + 2);
+        i = end < 0 ? len : end + 2;
+      } else if (src.startsWith('<!', lt)) {
+        const end = src.indexOf('>', lt + 2);
+        i = end < 0 ? len : end + 1;
+      } else if (src[lt + 1] === '/') {
+        const end = src.indexOf('>', lt + 2);
+        if (stack.length > 0) stack.pop();
+        i = end < 0 ? len : end + 1;
+      } else {
+        let p = lt + 1;
+        while (p < len && !/[\s/>]/.test(src[p])) p++;
+        const tagName = src.slice(lt + 1, p);
+        const attrs = {};
+        let selfClose = false;
+        while (p < len) {
+          while (p < len && /\s/.test(src[p])) p++;
+          if (p >= len) break;
+          if (src[p] === '/') {
+            selfClose = true;
+            p++;
+            if (src[p] === '>') p++;
+            break;
+          }
+          if (src[p] === '>') {
+            p++;
+            break;
+          }
+          const aStart = p;
+          while (p < len && !/[\s=/>]/.test(src[p])) p++;
+          const aName = src.slice(aStart, p);
+          while (p < len && /\s/.test(src[p])) p++;
+          let aVal = '';
+          if (src[p] === '=') {
+            p++;
+            while (p < len && /\s/.test(src[p])) p++;
+            const q = src[p];
+            if (q === '"' || q === "'") {
+              p++;
+              const vStart = p;
+              while (p < len && src[p] !== q) p++;
+              aVal = _unescapeXml(src.slice(vStart, p));
+              if (src[p] === q) p++;
+            } else {
+              const vStart = p;
+              while (p < len && !/[\s/>]/.test(src[p])) p++;
+              aVal = _unescapeXml(src.slice(vStart, p));
+            }
+          }
+          if (aName) attrs[aName] = aVal;
+        }
+        const el = AS3XML._createElement(tagName, attrs);
+        pushNode(el);
+        if (!selfClose) stack.push(el);
+        i = p;
+      }
+    }
+    return roots;
+  }
+
+  class AS3XML {
+    constructor(src) {
+      if (src instanceof AS3XML) {
+        const c = src.copy();
+        this._kind = c._kind;
+        this._name = c._name;
+        this._attrs = c._attrs;
+        this._children = c._children;
+        this._text = c._text;
+        this._parent = null;
+        return;
+      }
+      if (src instanceof AS3XMLList) {
+        const first = src._items[0];
+        if (first) {
+          const c = first.copy();
+          this._kind = c._kind;
+          this._name = c._name;
+          this._attrs = c._attrs;
+          this._children = c._children;
+          this._text = c._text;
+          this._parent = null;
+          return;
+        }
+      }
+      const str = src === undefined || src === null ? '' : String(src);
+      const parsed = str.indexOf('<') >= 0 ? _parseXmlNodes(str) : [];
+      const elem = parsed.find((n) => n._kind === 'element') || parsed[0];
+      if (elem) {
+        this._kind = elem._kind;
+        this._name = elem._name;
+        this._attrs = elem._attrs;
+        this._children = elem._children;
+        this._text = elem._text;
+        this._parent = null;
+        for (let k = 0; k < this._children.length; k++) this._children[k]._parent = this;
+      } else {
+        this._kind = 'text';
+        this._name = '';
+        this._attrs = {};
+        this._children = [];
+        this._text = str;
+        this._parent = null;
+      }
+    }
+    static _createElement(name, attrs) {
+      const n = Object.create(AS3XML.prototype);
+      n._kind = 'element';
+      n._name = String(name || '');
+      n._attrs = attrs || {};
+      n._children = [];
+      n._text = '';
+      n._parent = null;
+      return n;
+    }
+    static _createText(text) {
+      const n = Object.create(AS3XML.prototype);
+      n._kind = 'text';
+      n._name = '';
+      n._attrs = {};
+      n._children = [];
+      n._text = String(text == null ? '' : text);
+      n._parent = null;
+      return n;
+    }
+    static _createAttr(name, val, parent) {
+      const n = Object.create(AS3XML.prototype);
+      n._kind = 'attribute';
+      n._name = String(name || '');
+      n._attrs = {};
+      n._children = [];
+      n._text = String(val == null ? '' : val);
+      n._parent = parent || null;
+      return n;
+    }
+    nodeKind() { return this._kind; }
+    name() { return this._kind === 'text' ? null : this._name; }
+    localName() {
+      if (this._kind === 'text') return null;
+      const col = this._name.indexOf(':');
+      return col >= 0 ? this._name.slice(col + 1) : this._name;
+    }
+    parent() { return this._parent; }
+    length() { return 1; }
+    hasSimpleContent() {
+      if (this._kind !== 'element') return true;
+      for (let i = 0; i < this._children.length; i++) {
+        if (this._children[i]._kind === 'element') return false;
+      }
+      return true;
+    }
+    hasComplexContent() { return !this.hasSimpleContent(); }
+    attribute(name) {
+      const key = String(name == null ? '*' : name);
+      const out = [];
+      if (key === '*') {
+        const ks = Object.keys(this._attrs);
+        for (let i = 0; i < ks.length; i++) out.push(AS3XML._createAttr(ks[i], this._attrs[ks[i]], this));
+      } else if (Object.prototype.hasOwnProperty.call(this._attrs, key)) {
+        out.push(AS3XML._createAttr(key, this._attrs[key], this));
+      }
+      return new AS3XMLList(out);
+    }
+    attributes() { return this.attribute('*'); }
+    _setAttr(name, val) {
+      this._attrs[String(name)] = String(val == null ? '' : val);
+    }
+    child(name) {
+      const key = String(name == null ? '*' : name);
+      if (key === '*') return new AS3XMLList(this._children.slice());
+      const out = [];
+      for (let i = 0; i < this._children.length; i++) {
+        const c = this._children[i];
+        if (c._kind === 'element' && (c._name === key || c.localName() === key)) out.push(c);
+      }
+      return new AS3XMLList(out);
+    }
+    children() { return new AS3XMLList(this._children.slice()); }
+    elements(name) {
+      const key = name === undefined ? '*' : String(name);
+      const out = [];
+      for (let i = 0; i < this._children.length; i++) {
+        const c = this._children[i];
+        if (c._kind === 'element' && (key === '*' || c._name === key || c.localName() === key)) out.push(c);
+      }
+      return new AS3XMLList(out);
+    }
+    descendants(name) {
+      const key = name === undefined ? '*' : String(name);
+      const out = [];
+      const walk = (node) => {
+        for (let i = 0; i < node._children.length; i++) {
+          const c = node._children[i];
+          if (key === '*' || (c._kind === 'element' && (c._name === key || c.localName() === key))) out.push(c);
+          if (c._children.length > 0) walk(c);
+        }
+      };
+      walk(this);
+      return new AS3XMLList(out);
+    }
+    text() {
+      const out = [];
+      for (let i = 0; i < this._children.length; i++) {
+        if (this._children[i]._kind === 'text') out.push(this._children[i]);
+      }
+      return new AS3XMLList(out);
+    }
+    appendChild(child) {
+      const node = child instanceof AS3XML ? child : new AS3XML(child);
+      node._parent = this;
+      this._children.push(node);
+      return this;
+    }
+    prependChild(child) {
+      const node = child instanceof AS3XML ? child : new AS3XML(child);
+      node._parent = this;
+      this._children.unshift(node);
+      return this;
+    }
+    _setChild(name, val) {
+      const key = String(name);
+      const existingIdx = this._children.findIndex((c) => c._kind === 'element' && c._name === key);
+      const node = val instanceof AS3XML ? val : AS3XML._createElement(key, {});
+      if (!(val instanceof AS3XML)) {
+        const t = AS3XML._createText(String(val == null ? '' : val));
+        t._parent = node;
+        node._children.push(t);
+      }
+      node._parent = this;
+      if (existingIdx >= 0) this._children[existingIdx] = node;
+      else this._children.push(node);
+    }
+    copy() {
+      const n = Object.create(AS3XML.prototype);
+      n._kind = this._kind;
+      n._name = this._name;
+      n._attrs = Object.assign({}, this._attrs);
+      n._text = this._text;
+      n._parent = null;
+      n._children = this._children.map((c) => {
+        const cc = c.copy();
+        cc._parent = n;
+        return cc;
+      });
+      return n;
+    }
+    toXMLString() {
+      if (this._kind === 'text' || this._kind === 'attribute') return _escapeXmlElem(this._text);
+      let s = `<${this._name}`;
+      const ks = Object.keys(this._attrs);
+      for (let i = 0; i < ks.length; i++) {
+        s += ` ${ks[i]}="${_escapeXmlAttr(this._attrs[ks[i]])}"`;
+      }
+      if (this._children.length === 0) return `${s}/>`;
+      s += '>';
+      for (let i = 0; i < this._children.length; i++) s += this._children[i].toXMLString();
+      s += `</${this._name}>`;
+      return s;
+    }
+    toString() {
+      if (this._kind === 'text' || this._kind === 'attribute') return this._text;
+      if (this.hasSimpleContent()) {
+        let s = '';
+        for (let i = 0; i < this._children.length; i++) s += this._children[i]._text;
+        return s;
+      }
+      return this.toXMLString();
+    }
+    valueOf() { return this.toString(); }
+  }
+
+  class AS3XMLList {
+    constructor(src) {
+      if (Array.isArray(src)) {
+        this._items = src;
+      } else if (src instanceof AS3XMLList) {
+        this._items = src._items.slice();
+      } else if (src instanceof AS3XML) {
+        this._items = [src];
+      } else if (typeof src === 'string' && src.trim().length > 0) {
+        this._items = _parseXmlNodes(src);
+      } else {
+        this._items = [];
+      }
+    }
+    length() { return this._items.length; }
+    hasSimpleContent() {
+      if (this._items.length === 0) return true;
+      if (this._items.length === 1) return this._items[0].hasSimpleContent();
+      return this._items.every((n) => n._kind !== 'element');
+    }
+    hasComplexContent() { return !this.hasSimpleContent(); }
+    attribute(name) {
+      const out = [];
+      for (let i = 0; i < this._items.length; i++) out.push(...this._items[i].attribute(name)._items);
+      return new AS3XMLList(out);
+    }
+    attributes() { return this.attribute('*'); }
+    _setAttr(name, val) {
+      if (this._items.length === 1) this._items[0]._setAttr(name, val);
+    }
+    child(name) {
+      const out = [];
+      for (let i = 0; i < this._items.length; i++) out.push(...this._items[i].child(name)._items);
+      return new AS3XMLList(out);
+    }
+    children() {
+      const out = [];
+      for (let i = 0; i < this._items.length; i++) out.push(...this._items[i]._children);
+      return new AS3XMLList(out);
+    }
+    elements(name) {
+      const out = [];
+      for (let i = 0; i < this._items.length; i++) out.push(...this._items[i].elements(name)._items);
+      return new AS3XMLList(out);
+    }
+    descendants(name) {
+      const out = [];
+      for (let i = 0; i < this._items.length; i++) out.push(...this._items[i].descendants(name)._items);
+      return new AS3XMLList(out);
+    }
+    text() {
+      const out = [];
+      for (let i = 0; i < this._items.length; i++) out.push(...this._items[i].text()._items);
+      return new AS3XMLList(out);
+    }
+    _setChild(name, val) {
+      if (this._items.length === 1) this._items[0]._setChild(name, val);
+    }
+    copy() { return new AS3XMLList(this._items.map((n) => n.copy())); }
+    toXMLString() { return this._items.map((n) => n.toXMLString()).join('\n'); }
+    toString() {
+      if (this.hasSimpleContent()) return this._items.map((n) => n.toString()).join('');
+      return this.toXMLString();
+    }
+    valueOf() { return this.toString(); }
   }
 
   // Offline-only local SharedObject store (zero cloud egress)
@@ -3778,6 +4438,10 @@
       this._jitCalls = 0;
       this._irCalls = 0;
       this._jitDisabled = false;
+      this._defaultXmlNs = '';
+      this._currentDomain = null;
+      this._domainMemBuf = null;
+      this._domainMemDV = null;
       this._timers = new Set();
       this._intervals = new Map();
       this._intervalSeq = 0;
@@ -3878,7 +4542,7 @@
       const describeType = (val) => {
         const name = getQualifiedClassName(val);
         const base = getQualifiedSuperclassName(val) || 'Object';
-        return `<type name="${name}" base="${base}" isDynamic="true" isFinal="false" isStatic="false"/>`;
+        return new AS3XML(`<type name="${name}" base="${base}" isDynamic="true" isFinal="false" isStatic="false"/>`);
       };
       const getTimerFn = () => Math.round(self._elapsedMs);
       const getDefByNameFn = (name) => self._resolveClass(String(name || '').replace('::', '.'));
@@ -3927,6 +4591,10 @@
       this._registerBuiltin('flash.errors.IllegalOperationError', mkErr('IllegalOperationError'), {});
       this._registerBuiltin('flash.errors.MemoryError', mkErr('MemoryError'), {});
       this._registerBuiltin('flash.errors.ScriptTimeoutError', mkErr('ScriptTimeoutError'), {});
+      this._registerBuiltin('XML', function (src) { return new AS3XML(src); }, {
+        ignoreWhitespace: true, ignoreComments: true, ignoreProcessingInstructions: true, prettyPrinting: true,
+      });
+      this._registerBuiltin('XMLList', function (src) { return new AS3XMLList(src); }, {});
 
       // flash.events
       this._registerBuiltin('flash.events.Event', function (t, b, c) { return new AS3Event(t, b, c); }, AS3Event);
@@ -4020,9 +4688,11 @@
 
       // flash.system
       const currentDomain = {
+        domainMemory: null,
         hasDefinition: (name) => Boolean(self._resolveClass(String(name || '').replace('::', '.'))),
         getDefinition: (name) => self._resolveClass(String(name || '').replace('::', '.')),
       };
+      this._currentDomain = currentDomain;
       this._registerBuiltin('flash.system.ApplicationDomain', function () { return currentDomain; }, { currentDomain });
       this._registerBuiltin('flash.system.Capabilities', function () { return {}; }, {
         playerType: 'PlugIn', version: 'WEB 32,0,0,0', os: 'Web', language: 'en',
@@ -4552,6 +5222,8 @@
       if (val instanceof AS3SoundChannel) return this._classes.get('flash.media.SoundChannel') || null;
       if (val instanceof AS3SoundTransform) return this._classes.get('flash.media.SoundTransform') || null;
       if (val instanceof AS3Vector) return this._classes.get('__AS3__.vec.Vector') || null;
+      if (val instanceof AS3XML) return this._classes.get('XML') || null;
+      if (val instanceof AS3XMLList) return this._classes.get('XMLList') || null;
       if (val instanceof BaseDispatcher) return this._classes.get('flash.events.EventDispatcher') || null;
       return null;
     }
@@ -4684,7 +5356,7 @@
 
     _resolveMultiname(cpool, idx, stack) {
       const mn = cpool.multinames[idx];
-      if (!mn) return { name: '', qname: '', isPrivate: false };
+      if (!mn) return { name: '', qname: '', isPrivate: false, isAttr: false };
       let name = mn.name;
       let ns = mn.ns || '';
       if (mn.isRuntimeName) {
@@ -4695,7 +5367,76 @@
         const rawNs = stack.pop();
         ns = rawNs && typeof rawNs === 'object' ? (rawNs.name || '') : String(rawNs || '');
       }
-      return { name, ns, qname: ns ? `${ns}.${name}` : name, isPrivate: Boolean(mn.isPrivate), mn };
+      return { name, ns, qname: ns ? `${ns}.${name}` : name, isPrivate: Boolean(mn.isPrivate), isAttr: Boolean(mn.isAttr), mn };
+    }
+
+    _getDomainMemDV() {
+      const mem = this._currentDomain && this._currentDomain.domainMemory;
+      if (!(mem instanceof AS3ByteArray)) return null;
+      if (this._domainMemBuf !== mem._buf) {
+        this._domainMemBuf = mem._buf;
+        this._domainMemDV = new DataView(mem._buf.buffer, mem._buf.byteOffset, mem._buf.byteLength);
+      }
+      return { dv: this._domainMemDV, len: mem._len };
+    }
+
+    _dmLoad(kind, addr) {
+      const m = this._getDomainMemDV();
+      const a = addr | 0;
+      if (!m || a < 0) return 0;
+      if (kind === 1) return a + 1 <= m.len ? m.dv.getUint8(a) : 0;
+      if (kind === 2) return a + 2 <= m.len ? m.dv.getUint16(a, true) : 0;
+      if (kind === 4) return a + 4 <= m.len ? m.dv.getInt32(a, true) : 0;
+      if (kind === 5) return a + 4 <= m.len ? m.dv.getFloat32(a, true) : 0;
+      if (kind === 8) return a + 8 <= m.len ? m.dv.getFloat64(a, true) : 0;
+      return 0;
+    }
+
+    _dmStore(kind, val, addr) {
+      const m = this._getDomainMemDV();
+      const a = addr | 0;
+      if (!m || a < 0) return;
+      if (kind === 1 && a + 1 <= m.len) m.dv.setUint8(a, val & 0xff);
+      else if (kind === 2 && a + 2 <= m.len) m.dv.setUint16(a, val & 0xffff, true);
+      else if (kind === 4 && a + 4 <= m.len) m.dv.setInt32(a, val | 0, true);
+      else if (kind === 5 && a + 4 <= m.len) m.dv.setFloat32(a, Number(val), true);
+      else if (kind === 8 && a + 8 <= m.len) m.dv.setFloat64(a, Number(val), true);
+    }
+
+    _getEnumKeys(obj) {
+      if (!obj || typeof obj !== 'object') return _EMPTY_ARGS;
+      if (obj instanceof AS3XMLList) {
+        const ks = new Array(obj._items.length);
+        for (let i = 0; i < obj._items.length; i++) ks[i] = i;
+        return ks;
+      }
+      if (obj instanceof AS3XML) return [0];
+      if (obj instanceof AS3Vector) {
+        const ks = new Array(obj._items.length);
+        for (let i = 0; i < obj._items.length; i++) ks[i] = i;
+        return ks;
+      }
+      if (obj instanceof Map) return Array.from(obj.keys());
+      return Object.keys(obj);
+    }
+
+    _getEnumVal(obj, key) {
+      if (!obj || typeof obj !== 'object') return undefined;
+      if (obj instanceof AS3XMLList) return obj._items[key];
+      if (obj instanceof AS3XML) return key === 0 ? obj : undefined;
+      if (obj instanceof AS3Vector) return obj._items[key];
+      if (obj instanceof Map) return obj.get(key);
+      return obj[key];
+    }
+
+    _opCallMethod(receiver, dispId, callArgs, ownerCls) {
+      if (!receiver || typeof receiver !== 'object') return undefined;
+      const cls = receiver._as3Class || ownerCls;
+      if (cls && cls.abc && cls.instInfo && cls.instInfo.traits) {
+        const tr = cls.instInfo.traits.find((t) => (t.kind === 1 || t.kind === 2 || t.kind === 3) && t.dispId === dispId);
+        if (tr) return this._execMethod(cls.abc, tr.methodIdx, receiver, callArgs, cls.scopeChain, cls);
+      }
+      return undefined;
     }
 
     _findInScopes(scopes, mnInfo, strict, ownerClass) {
@@ -4723,8 +5464,17 @@
       return this._globalScope;
     }
 
-    _getProp(obj, name, qname, ownerClass, isPrivateAccess) {
+    _getProp(obj, name, qname, ownerClass, isPrivateAccess, isAttr) {
       if (obj === null || obj === undefined) return undefined;
+      if (obj instanceof AS3XML || obj instanceof AS3XMLList) {
+        if (isAttr) return obj.attribute(name);
+        const nIdx = Number(name);
+        if (Number.isInteger(nIdx) && nIdx >= 0 && String(nIdx) === String(name)) {
+          return obj instanceof AS3XMLList ? obj._items[nIdx] : (nIdx === 0 ? obj : undefined);
+        }
+        if (typeof obj[name] === 'function') return obj[name];
+        return obj.child(name);
+      }
       if (obj instanceof AS3ClassDescriptor) {
         if (name in obj.staticObj) return obj.staticObj[name];
         return obj[name];
@@ -4765,8 +5515,13 @@
       return obj[name];
     }
 
-    _setProp(obj, name, val, ownerClass, isPrivateAccess) {
+    _setProp(obj, name, val, ownerClass, isPrivateAccess, isAttr) {
       if (obj === null || obj === undefined) return;
+      if (obj instanceof AS3XML || obj instanceof AS3XMLList) {
+        if (isAttr) { obj._setAttr(name, val); return; }
+        obj._setChild(name, val);
+        return;
+      }
       if (obj instanceof AS3ClassDescriptor) {
         obj.staticObj[name] = val;
         return;
@@ -4810,6 +5565,8 @@
       if (typeName === 'Number') return Number(val);
       if (typeName === 'Boolean') return Boolean(val);
       if (typeName === 'String') return val === null || val === undefined ? null : String(val);
+      if (typeName === 'XML') return val instanceof AS3XML ? val : new AS3XML(val);
+      if (typeName === 'XMLList') return val instanceof AS3XMLList ? val : new AS3XMLList(val);
       return val;
     }
 
@@ -4956,7 +5713,7 @@
       const cacheStaticMn = (idx, mnIdx) => {
         const mn = cpool.multinames[mnIdx];
         if (mn && !mn.isRuntimeName && !mn.isRuntimeNs) {
-          mnCache[idx] = { name: mn.name, ns: mn.ns || '', qname: mn.qname, isPrivate: Boolean(mn.isPrivate), mn };
+          mnCache[idx] = { name: mn.name, ns: mn.ns || '', qname: mn.qname, isPrivate: Boolean(mn.isPrivate), isAttr: Boolean(mn.isAttr), mn };
         } else {
           mnCache[idx] = null;
         }
@@ -4973,13 +5730,16 @@
         let a1 = 0, a2 = 0;
 
         switch (op) {
-          case 0x01: case 0x02: case 0x09: case 0x03:
-          case 0x1d: case 0x1e: case 0x20: case 0x21:
+          case 0x01: case 0x02: case 0x07: case 0x09: case 0x03:
+          case 0x1d: case 0x1e: case 0x1f: case 0x20: case 0x21:
           case 0x23: case 0x26: case 0x27: case 0x28:
           case 0x29: case 0x2a: case 0x2b: case 0x30:
-          case 0x47: case 0x48: case 0x57: case 0x64:
-          case 0x70: case 0x73: case 0x74: case 0x75: case 0x76:
-          case 0x82: case 0x85: case 0x87:
+          case 0x35: case 0x36: case 0x37: case 0x38: case 0x39:
+          case 0x3a: case 0x3b: case 0x3c: case 0x3d: case 0x3e:
+          case 0x47: case 0x48: case 0x50: case 0x51: case 0x52:
+          case 0x57: case 0x64:
+          case 0x70: case 0x71: case 0x72: case 0x73: case 0x74: case 0x75: case 0x76: case 0x77: case 0x78:
+          case 0x81: case 0x82: case 0x83: case 0x84: case 0x85: case 0x87: case 0x88: case 0x89:
           case 0x90: case 0x91: case 0x93: case 0x95: case 0x96: case 0x97:
           case 0xa0: case 0xa1: case 0xa2: case 0xa3: case 0xa4:
           case 0xa5: case 0xa6: case 0xa7: case 0xa8: case 0xa9: case 0xaa:
@@ -4989,7 +5749,7 @@
           case 0xd0: case 0xd1: case 0xd2: case 0xd3:
           case 0xd4: case 0xd5: case 0xd6: case 0xd7:
             if (op === 0x30 || op === 0x1d) usesScopes = true;
-            if (op === 0x57 || op === 0x1e || op === 0x23) jitEligible = false;
+            if (op === 0x57 || op === 0x1e || op === 0x1f || op === 0x23) jitEligible = false;
             break;
 
           case 0x1c: // pushwith
@@ -4998,6 +5758,7 @@
             break;
 
           case 0x04: case 0x05: // getsuper / setsuper
+          case 0x59: // getdescendants
           case 0x5d: case 0x5e: case 0x5f: // findprop*
           case 0x60: case 0x61: case 0x66: case 0x67: case 0x68: // getlex / setprop / getprop / initprop / delprop
           case 0x80: case 0x86: case 0xb2: // coerce / astype / istype
@@ -5012,13 +5773,13 @@
             cacheStaticMn(idx, a1);
             break;
 
-          case 0x44: // callstatic
+          case 0x43: case 0x44: // callmethod / callstatic
             a1 = readU30();
             a2 = readU30();
-            usesScopes = true;
+            if (op === 0x44) usesScopes = true;
             break;
 
-          case 0x08: case 0x25: case 0x2c: case 0x2d: case 0x2e: case 0x2f:
+          case 0x06: case 0x08: case 0x25: case 0x2c: case 0x2d: case 0x2e: case 0x2f: case 0x31:
           case 0x40: case 0x41: case 0x42: case 0x49: case 0x53:
           case 0x55: case 0x56: case 0x58: case 0x5a:
           case 0x62: case 0x63: case 0x6a: case 0x6b: case 0x6c: case 0x6d:
@@ -5109,11 +5870,15 @@
 
       let exceptions = null;
       if (body.exceptions && body.exceptions.length > 0) {
-        exceptions = body.exceptions.map((ex) => ({
-          fromPc: ex.from,
-          toPc: ex.to,
-          targetIdx: (ex.target >= 0 && ex.target <= codeLen && pcToIdx[ex.target] >= 0) ? pcToIdx[ex.target] : instCount,
-        }));
+        exceptions = body.exceptions.map((ex) => {
+          const excMn = ex.excTypeIdx > 0 ? cpool.multinames[ex.excTypeIdx] : null;
+          return {
+            fromPc: ex.from,
+            toPc: ex.to,
+            excType: excMn ? (excMn.qname || excMn.name || '*') : '*',
+            targetIdx: (ex.target >= 0 && ex.target <= codeLen && pcToIdx[ex.target] >= 0) ? pcToIdx[ex.target] : instCount,
+          };
+        });
       }
 
       const localCount = Math.max(body.localCount || 0, method.paramCount + 2);
@@ -5223,9 +5988,11 @@
         const a2 = arg2[i];
         switch (op) {
           case 0x01: case 0x02: case 0x09: case 0x82: case 0xef: case 0xf0: case 0xf1: return;
-          case 0x03: lines.push('throw st[--sp];'); return;
+          case 0x03: lines.push('throw new ThrownVal(st[--sp]);'); return;
           case 0x04: lines.push(`_mn = ${emitMnExpr(i)}; _a = st[--sp]; st[sp++] = rt._getSuperProp(ownerCls, _a, _mn.name, _mn.qname);`); return;
           case 0x05: lines.push(`_mn = ${emitMnExpr(i)}; _b = st[--sp]; _a = st[--sp]; rt._setSuperProp(ownerCls, _a, _mn.name, _b);`); return;
+          case 0x06: lines.push(`rt._defaultXmlNs = cpool.strings[${a1}] || "";`); return;
+          case 0x07: lines.push('rt._defaultXmlNs = String(st[--sp] || "");'); return;
           case 0x08: lines.push(`${L(a1)} = undefined;`); return;
 
           case 0x20: lines.push('st[sp++] = null;'); return;
@@ -5241,13 +6008,30 @@
           case 0x2d: lines.push(`st[sp++] = cpool.ints[${a1}] | 0;`); return;
           case 0x2e: lines.push(`st[sp++] = cpool.uints[${a1}] >>> 0;`); return;
           case 0x2f: lines.push(`st[sp++] = cpool.doubles[${a1}];`); return;
+          case 0x31: lines.push(`st[sp++] = cpool.namespaces[${a1}] || { kind: 0, name: "" };`); return;
 
           case 0x30: lines.push('sc.push(st[--sp]);'); return;
           case 0x1d: lines.push('sc.pop();'); return;
 
+          // Alchemy / FlasCC Domain Memory + Sign Extensions
+          case 0x35: lines.push('st[sp - 1] = rt._dmLoad(1, st[sp - 1]);'); return;
+          case 0x36: lines.push('st[sp - 1] = rt._dmLoad(2, st[sp - 1]);'); return;
+          case 0x37: lines.push('st[sp - 1] = rt._dmLoad(4, st[sp - 1]);'); return;
+          case 0x38: lines.push('st[sp - 1] = rt._dmLoad(5, st[sp - 1]);'); return;
+          case 0x39: lines.push('st[sp - 1] = rt._dmLoad(8, st[sp - 1]);'); return;
+          case 0x3a: lines.push('_b = st[--sp]; _a = st[--sp]; rt._dmStore(1, _a, _b);'); return;
+          case 0x3b: lines.push('_b = st[--sp]; _a = st[--sp]; rt._dmStore(2, _a, _b);'); return;
+          case 0x3c: lines.push('_b = st[--sp]; _a = st[--sp]; rt._dmStore(4, _a, _b);'); return;
+          case 0x3d: lines.push('_b = st[--sp]; _a = st[--sp]; rt._dmStore(5, _a, _b);'); return;
+          case 0x3e: lines.push('_b = st[--sp]; _a = st[--sp]; rt._dmStore(8, _a, _b);'); return;
+          case 0x50: lines.push('st[sp - 1] = ((st[sp - 1] | 0) << 31) >> 31;'); return;
+          case 0x51: lines.push('st[sp - 1] = ((st[sp - 1] | 0) << 24) >> 24;'); return;
+          case 0x52: lines.push('st[sp - 1] = ((st[sp - 1] | 0) << 16) >> 16;'); return;
+
           case 0x40: lines.push(`{ const _cap = sc.slice(); st[sp++] = (..._fa) => rt._execMethod(abc, ${a1}, rt._globalScope, _fa, _cap, ownerCls); }`); return;
           case 0x41: lines.push(`${emitPopArgs(a1)} _b = st[--sp]; _a = st[--sp]; st[sp++] = typeof _a === "function" ? _a.apply(_b, _args) : undefined;`); return;
           case 0x42: lines.push(`${emitPopArgs(a1)} _a = st[--sp]; st[sp++] = rt._instantiateClass(_a, _args);`); return;
+          case 0x43: lines.push(`${emitPopArgs(a2)} _a = st[--sp]; st[sp++] = rt._opCallMethod(_a, ${a1}, _args, ownerCls);`); return;
           case 0x44: lines.push(`${emitPopArgs(a2)} _a = st[--sp]; st[sp++] = rt._execMethod(abc, ${a1}, _a, _args, sc, ownerCls);`); return;
           case 0x45: lines.push(`_mn = ${emitMnExpr(i)}; ${emitPopArgs(a2)} _a = st[--sp]; st[sp++] = rt._opCallSuper(ownerCls, _a, _mn, _args);`); return;
           case 0x4e: lines.push(`_mn = ${emitMnExpr(i)}; ${emitPopArgs(a2)} _a = st[--sp]; rt._opCallSuper(ownerCls, _a, _mn, _args);`); return;
@@ -5261,15 +6045,34 @@
           case 0x55: lines.push(`{ const _o = {}; const _n = ${a1}; const _base = sp - _n * 2; for (let _k = 0; _k < _n * 2; _k += 2) _o[String(st[_base + _k])] = st[_base + _k + 1]; sp = _base; st[sp++] = _o; }`); return;
           case 0x56: lines.push(`${emitPopArgs(a1)} st[sp++] = _args === _EMPTY ? [] : _args;`); return;
           case 0x58: lines.push(`sp--; st[sp++] = rt._ensureAbcClass(abc, ${a1}, sc);`); return;
+          case 0x59: lines.push(`_mn = ${emitMnExpr(i)}; _a = st[--sp]; st[sp++] = (_a && typeof _a.descendants === "function") ? _a.descendants(_mn.name) : rt._instantiateClass(rt._classes.get("XMLList"), _EMPTY);`); return;
 
           case 0x5d: case 0x5e: case 0x5f: lines.push(`_mn = ${emitMnExpr(i)}; st[sp++] = rt._findInScopes(sc, _mn, ${op === 0x5d}, ownerCls);`); return;
-          case 0x60: lines.push(`_mn = ${emitMnExpr(i)}; _a = rt._findInScopes(sc, _mn, true, ownerCls); st[sp++] = rt._getProp(_a, _mn.name, _mn.qname, ownerCls, _mn.isPrivate);`); return;
-          case 0x61: case 0x67: lines.push(`_mn = ${emitMnExpr(i)}; _b = st[--sp]; _a = st[--sp]; rt._setProp(_a, _mn.name, _b, ownerCls, _mn.isPrivate);`); return;
+          case 0x60: lines.push(`_mn = ${emitMnExpr(i)}; _a = rt._findInScopes(sc, _mn, true, ownerCls); st[sp++] = rt._getProp(_a, _mn.name, _mn.qname, ownerCls, _mn.isPrivate, _mn.isAttr);`); return;
+          case 0x61: case 0x67: {
+            const rawMn = abc.cpool.multinames[a1];
+            if (rawMn && rawMn.kind === 0x1b && !rawMn.isRuntimeNs) {
+              // Fast inline path for arr[i] = val (MultinameL 0x1b) — zero _resolveMultiname allocation!
+              lines.push('_c = st[--sp]; _b = st[--sp]; _a = st[--sp]; if (Array.isArray(_a) && typeof _b === "number") _a[_b] = _c; else rt._setProp(_a, String(_b), _c, ownerCls, false, false);');
+            } else {
+              lines.push(`_mn = ${emitMnExpr(i)}; _b = st[--sp]; _a = st[--sp]; rt._setProp(_a, _mn.name, _b, ownerCls, _mn.isPrivate, _mn.isAttr);`);
+            }
+            return;
+          }
           case 0x62: lines.push(`st[sp++] = ${L(a1)};`); return;
           case 0x63: lines.push(`${L(a1)} = st[--sp];`); return;
           case 0x64: lines.push('st[sp++] = rt._globalScope;'); return;
           case 0x65: lines.push(`st[sp++] = sc[${a1}] || rt._globalScope;`); return;
-          case 0x66: lines.push(`_mn = ${emitMnExpr(i)}; _a = st[--sp]; st[sp++] = rt._getProp(_a, _mn.name, _mn.qname, ownerCls, _mn.isPrivate);`); return;
+          case 0x66: {
+            const rawMn = abc.cpool.multinames[a1];
+            if (rawMn && rawMn.kind === 0x1b && !rawMn.isRuntimeNs) {
+              // Fast inline path for arr[i] (MultinameL 0x1b) — zero _resolveMultiname allocation!
+              lines.push('_b = st[--sp]; _a = st[sp - 1]; st[sp - 1] = (Array.isArray(_a) && typeof _b === "number") ? _a[_b] : rt._getProp(_a, String(_b), String(_b), ownerCls, false, false);');
+            } else {
+              lines.push(`_mn = ${emitMnExpr(i)}; _a = st[--sp]; st[sp++] = rt._getProp(_a, _mn.name, _mn.qname, ownerCls, _mn.isPrivate, _mn.isAttr);`);
+            }
+            return;
+          }
           case 0x68: lines.push(`_mn = ${emitMnExpr(i)}; _a = st[--sp]; st[sp++] = (_a && typeof _a === "object") ? (_a instanceof Map ? _a.delete(_mn.name) : delete _a[_mn.name]) : false;`); return;
           case 0x6a: lines.push(`st[sp++] = rt._opGetSlot(st[--sp], ${a1});`); return;
           case 0x6b: lines.push(`_b = st[--sp]; _a = st[--sp]; rt._opSetSlot(_a, ${a1}, _b);`); return;
@@ -5277,14 +6080,19 @@
           case 0x6d: lines.push(`rt._globalScope["__gslot_${a1}"] = st[--sp];`); return;
 
           case 0x70: lines.push('_a = st[sp - 1]; st[sp - 1] = _a === null ? "null" : _a === undefined ? "undefined" : String(_a);'); return;
-          case 0x73: lines.push('st[sp - 1] = Number(st[sp - 1]) | 0;'); return;
-          case 0x74: lines.push('st[sp - 1] = Number(st[sp - 1]) >>> 0;'); return;
-          case 0x75: lines.push('st[sp - 1] = Number(st[sp - 1]);'); return;
-          case 0x76: lines.push('st[sp - 1] = Boolean(st[sp - 1]);'); return;
+          case 0x71: lines.push('_a = st[sp - 1]; st[sp - 1] = (_a && typeof _a.toXMLString === "function") ? _a.toXMLString() : escElem(_a);'); return;
+          case 0x72: lines.push('st[sp - 1] = escAttr(st[sp - 1]);'); return;
+          case 0x73: case 0x83: lines.push('st[sp - 1] = Number(st[sp - 1]) | 0;'); return;
+          case 0x74: case 0x88: lines.push('st[sp - 1] = Number(st[sp - 1]) >>> 0;'); return;
+          case 0x75: case 0x84: lines.push('st[sp - 1] = Number(st[sp - 1]);'); return;
+          case 0x76: case 0x81: lines.push('st[sp - 1] = Boolean(st[sp - 1]);'); return;
+          case 0x77: lines.push('_a = st[sp - 1]; if (_a === null || _a === undefined) throw new ThrownVal(new TypeError("Cannot convert null or undefined to Object"));'); return;
+          case 0x78: lines.push('_a = st[sp - 1]; if (!(_a && typeof _a.toXMLString === "function")) throw new ThrownVal(new TypeError("Filter operator not supported on type"));'); return;
           case 0x80: lines.push(`_mn = mnCache[${i}]; if (_mn) st[sp - 1] = rt._coerceType(st[sp - 1], _mn.name);`); return;
           case 0x85: lines.push('_a = st[sp - 1]; st[sp - 1] = (_a === null || _a === undefined) ? null : String(_a);'); return;
           case 0x86: lines.push(`_mn = mnCache[${i}]; _a = st[sp - 1]; st[sp - 1] = (_mn && rt._isInstanceOf(_a, null, _mn.qname || _mn.name)) ? _a : null;`); return;
           case 0x87: lines.push('_b = st[--sp]; _a = st[sp - 1]; st[sp - 1] = rt._isInstanceOf(_a, _b) ? _a : null;'); return;
+          case 0x89: lines.push('if (st[sp - 1] === undefined) st[sp - 1] = null;'); return;
 
           case 0x90: lines.push('st[sp - 1] = -Number(st[sp - 1]);'); return;
           case 0x91: lines.push('st[sp - 1] = Number(st[sp - 1]) + 1;'); return;
@@ -5379,7 +6187,7 @@
 
       try {
         const fn = new Function(
-          'rt', 'abc', 'cpool', 'mnCache', 'opts', 'ownerCls', 'thisObj', 'args', 'outerScopes', 'frame', 'BudgetErr', 'MAX_OPS', 'MAX_TICK', '_EMPTY',
+          'rt', 'abc', 'cpool', 'mnCache', 'opts', 'ownerCls', 'thisObj', 'args', 'outerScopes', 'frame', 'BudgetErr', 'ThrownVal', 'escElem', 'escAttr', 'MAX_OPS', 'MAX_TICK', '_EMPTY',
           lines.join('\n')
         );
         method._jitFn = fn;
@@ -5417,11 +6225,15 @@
         try {
           return method._jitFn(
             this, abc, abc.cpool, ir.mnCache, method.optionals, ownerClass || null,
-            thisObj, args, outerScopes, frame, AVM2BudgetExceededError, MAX_OPS_PER_CALL, MAX_OPS_PER_TICK, _EMPTY_ARGS
+            thisObj, args, outerScopes, frame, AVM2BudgetExceededError, AVM2ThrownValue,
+            _escapeXmlElem, _escapeXmlAttr, MAX_OPS_PER_CALL, MAX_OPS_PER_TICK, _EMPTY_ARGS
           );
         } catch (err) {
           if (err instanceof AVM2BudgetExceededError) throw err;
-          const errMsg = `AVM2 runtime exception: ${err && err.message ? err.message : String(err)}`;
+          // Unwind uncaught exceptions to any enclosing AVM2 try/catch frame!
+          if (this._callDepth > 1) throw err;
+          const rawErr = err instanceof AVM2ThrownValue ? err.value : err;
+          const errMsg = `AVM2 runtime exception: ${rawErr && rawErr.message ? rawErr.message : String(rawErr)}`;
           this._warnings.push(errMsg);
           if (this._rtErrors.size < 16) this._rtErrors.add(errMsg.slice(0, 120));
           return undefined;
@@ -5483,7 +6295,7 @@
               case 0x01: case 0x02: case 0x09: case 0x82: case 0xef: case 0xf0: case 0xf1:
                 break;
 
-              case 0x03: throw stack.pop();
+              case 0x03: throw new AVM2ThrownValue(stack.pop());
 
               case 0x04: { // getsuper
                 const mn = mnCache[curIp] || this._resolveMultiname(cpool, arg1[curIp], stack);
@@ -5498,6 +6310,8 @@
                 this._setSuperProp(ownerCls, obj, mn.name, val);
                 break;
               }
+              case 0x06: this._defaultXmlNs = cpool.strings[arg1[curIp]] || ''; break;
+              case 0x07: this._defaultXmlNs = String(stack.pop() || ''); break;
               case 0x08: locals[arg1[curIp]] = undefined; break;
 
               // Branching (pre-resolved flat instruction index targets!)
@@ -5529,15 +6343,22 @@
               case 0x1e: { // nextname
                 const idx = (stack.pop() | 0) - 1;
                 const obj = stack.pop();
-                const keys = obj && typeof obj === 'object' ? Object.keys(obj) : _EMPTY_ARGS;
+                const keys = this._getEnumKeys(obj);
                 stack.push(idx >= 0 && idx < keys.length ? keys[idx] : '');
+                break;
+              }
+              case 0x1f: { // hasnext
+                const curIdx = stack.pop() | 0;
+                const obj = stack.pop();
+                const keys = this._getEnumKeys(obj);
+                stack.push(curIdx >= 0 && curIdx < keys.length ? curIdx + 1 : 0);
                 break;
               }
               case 0x23: { // nextvalue
                 const idx = (stack.pop() | 0) - 1;
                 const obj = stack.pop();
-                const keys = obj && typeof obj === 'object' ? Object.keys(obj) : _EMPTY_ARGS;
-                stack.push(idx >= 0 && idx < keys.length ? obj[keys[idx]] : undefined);
+                const keys = this._getEnumKeys(obj);
+                stack.push(idx >= 0 && idx < keys.length ? this._getEnumVal(obj, keys[idx]) : undefined);
                 break;
               }
               case 0x32: { // hasnext2
@@ -5545,7 +6366,7 @@
                 const idxReg = arg2[curIp];
                 const obj = locals[objReg];
                 const curIdx = (locals[idxReg] | 0);
-                const keys = obj && typeof obj === 'object' ? Object.keys(obj) : _EMPTY_ARGS;
+                const keys = this._getEnumKeys(obj);
                 if (curIdx < keys.length) {
                   locals[idxReg] = curIdx + 1;
                   stack.push(true);
@@ -5572,6 +6393,22 @@
               case 0x2d: stack.push(cpool.ints[arg1[curIp]] | 0); break;
               case 0x2e: stack.push(cpool.uints[arg1[curIp]] >>> 0); break;
               case 0x2f: stack.push(cpool.doubles[arg1[curIp]]); break;
+              case 0x31: stack.push(cpool.namespaces[arg1[curIp]] || { kind: 0, name: '' }); break;
+
+              // Alchemy / FlasCC Domain Memory & Sign Extension
+              case 0x35: stack.push(this._dmLoad(1, stack.pop())); break;
+              case 0x36: stack.push(this._dmLoad(2, stack.pop())); break;
+              case 0x37: stack.push(this._dmLoad(4, stack.pop())); break;
+              case 0x38: stack.push(this._dmLoad(5, stack.pop())); break;
+              case 0x39: stack.push(this._dmLoad(8, stack.pop())); break;
+              case 0x3a: { const addr = stack.pop(), val = stack.pop(); this._dmStore(1, val, addr); break; }
+              case 0x3b: { const addr = stack.pop(), val = stack.pop(); this._dmStore(2, val, addr); break; }
+              case 0x3c: { const addr = stack.pop(), val = stack.pop(); this._dmStore(4, val, addr); break; }
+              case 0x3d: { const addr = stack.pop(), val = stack.pop(); this._dmStore(5, val, addr); break; }
+              case 0x3e: { const addr = stack.pop(), val = stack.pop(); this._dmStore(8, val, addr); break; }
+              case 0x50: stack.push(((stack.pop() | 0) << 31) >> 31); break;
+              case 0x51: stack.push(((stack.pop() | 0) << 24) >> 24); break;
+              case 0x52: stack.push(((stack.pop() | 0) << 16) >> 16); break;
 
               // Functions & calls
               case 0x40: { // newfunction
@@ -5594,6 +6431,14 @@
                 const callArgs = argc > 0 ? stack.splice(stack.length - argc, argc) : _EMPTY_ARGS;
                 const ctor = stack.pop();
                 stack.push(this._instantiateClass(ctor, callArgs));
+                break;
+              }
+              case 0x43: { // callmethod
+                const dispId = arg1[curIp];
+                const argc = arg2[curIp];
+                const callArgs = argc > 0 ? stack.splice(stack.length - argc, argc) : _EMPTY_ARGS;
+                const receiver = stack.pop();
+                stack.push(this._opCallMethod(receiver, dispId, callArgs, ownerCls));
                 break;
               }
               case 0x44: { // callstatic
@@ -5665,6 +6510,12 @@
                 stack.push(this._ensureAbcClass(abc, arg1[curIp], scopes));
                 break;
               }
+              case 0x59: { // getdescendants
+                const mn = mnCache[curIp] || this._resolveMultiname(cpool, arg1[curIp], stack);
+                const obj = stack.pop();
+                stack.push((obj instanceof AS3XML || obj instanceof AS3XMLList) ? obj.descendants(mn.name) : new AS3XMLList([]));
+                break;
+              }
               case 0x5a: stack.push({}); break;
 
               // Scope & property lookup
@@ -5676,14 +6527,14 @@
               case 0x60: { // getlex
                 const mn = mnCache[curIp] || this._resolveMultiname(cpool, arg1[curIp], stack);
                 const owner = this._findInScopes(scopes, mn, true, ownerCls);
-                stack.push(this._getProp(owner, mn.name, mn.qname, ownerCls, mn.isPrivate));
+                stack.push(this._getProp(owner, mn.name, mn.qname, ownerCls, mn.isPrivate, mn.isAttr));
                 break;
               }
               case 0x61: case 0x67: { // setproperty / initproperty
                 const mn = mnCache[curIp] || this._resolveMultiname(cpool, arg1[curIp], stack);
                 const val = stack.pop();
                 const obj = stack.pop();
-                this._setProp(obj, mn.name, val, ownerCls, mn.isPrivate);
+                this._setProp(obj, mn.name, val, ownerCls, mn.isPrivate, mn.isAttr);
                 break;
               }
               case 0x62: stack.push(locals[arg1[curIp]]); break;
@@ -5693,14 +6544,19 @@
               case 0x66: { // getproperty
                 const mn = mnCache[curIp] || this._resolveMultiname(cpool, arg1[curIp], stack);
                 const obj = stack.pop();
-                stack.push(this._getProp(obj, mn.name, mn.qname, ownerCls, mn.isPrivate));
+                stack.push(this._getProp(obj, mn.name, mn.qname, ownerCls, mn.isPrivate, mn.isAttr));
                 break;
               }
               case 0x68: { // deleteproperty
                 const mn = mnCache[curIp] || this._resolveMultiname(cpool, arg1[curIp], stack);
                 const obj = stack.pop();
                 if (obj && typeof obj === 'object') {
-                  stack.push(obj instanceof Map ? obj.delete(mn.name) : delete obj[mn.name]);
+                  if (obj instanceof AS3XML && mn.isAttr) {
+                    delete obj._attrs[mn.name];
+                    stack.push(true);
+                  } else {
+                    stack.push(obj instanceof Map ? obj.delete(mn.name) : delete obj[mn.name]);
+                  }
                 } else {
                   stack.push(false);
                 }
@@ -5711,12 +6567,26 @@
               case 0x6c: stack.push(this._globalScope[`__gslot_${arg1[curIp]}`]); break;
               case 0x6d: this._globalScope[`__gslot_${arg1[curIp]}`] = stack.pop(); break;
 
-              // Coercions & type tests
+              // Coercions, XML escaping & type tests
               case 0x70: { const v = stack.pop(); stack.push(v === null ? 'null' : v === undefined ? 'undefined' : String(v)); break; }
-              case 0x73: stack.push(Number(stack.pop()) | 0); break;
-              case 0x74: stack.push(Number(stack.pop()) >>> 0); break;
-              case 0x75: stack.push(Number(stack.pop())); break;
-              case 0x76: stack.push(Boolean(stack.pop())); break;
+              case 0x71: { const v = stack.pop(); stack.push((v instanceof AS3XML || v instanceof AS3XMLList) ? v.toXMLString() : _escapeXmlElem(v)); break; }
+              case 0x72: stack.push(_escapeXmlAttr(stack.pop())); break;
+              case 0x73: case 0x83: stack.push(Number(stack.pop()) | 0); break;
+              case 0x74: case 0x88: stack.push(Number(stack.pop()) >>> 0); break;
+              case 0x75: case 0x84: stack.push(Number(stack.pop())); break;
+              case 0x76: case 0x81: stack.push(Boolean(stack.pop())); break;
+              case 0x77: {
+                const v = stack.pop();
+                if (v === null || v === undefined) throw new AVM2ThrownValue(new TypeError('Cannot convert null or undefined to Object'));
+                stack.push(v);
+                break;
+              }
+              case 0x78: {
+                const v = stack.pop();
+                if (!(v instanceof AS3XML || v instanceof AS3XMLList)) throw new AVM2ThrownValue(new TypeError('Filter operator not supported on type'));
+                stack.push(v);
+                break;
+              }
               case 0x80: {
                 const mn = mnCache[curIp] || cpool.multinames[arg1[curIp]];
                 stack.push(this._coerceType(stack.pop(), mn ? mn.name : '*'));
@@ -5736,6 +6606,7 @@
                 stack.push(this._isInstanceOf(v, t) ? v : null);
                 break;
               }
+              case 0x89: { const v = stack.pop(); stack.push(v === undefined ? null : v); break; }
 
               // Arithmetic & logic
               case 0x90: stack.push(-Number(stack.pop())); break;
@@ -5812,22 +6683,28 @@
             }
           } catch (innerErr) {
             if (innerErr instanceof AVM2BudgetExceededError) throw innerErr;
+            const rawVal = innerErr instanceof AVM2ThrownValue ? innerErr.value : innerErr;
             let caught = false;
             if (exceptions && exceptions.length > 0) {
               const opPc = pcs[curIp];
               for (let ei = 0; ei < exceptions.length; ei++) {
                 const ex = exceptions[ei];
                 if (opPc >= ex.fromPc && opPc < ex.toPc) {
-                  stack.length = 0;
-                  stack.push(innerErr);
-                  ip = ex.targetIdx;
-                  caught = true;
-                  break;
+                  const typeOk = !ex.excType || ex.excType === '*' || ex.excType === 'Object' || this._isInstanceOf(rawVal, null, ex.excType);
+                  if (typeOk) {
+                    stack.length = 0;
+                    stack.push(rawVal);
+                    ip = ex.targetIdx;
+                    caught = true;
+                    break;
+                  }
                 }
               }
             }
             if (!caught) {
-              const errMsg = `AVM2 runtime exception: ${innerErr && innerErr.message ? innerErr.message : String(innerErr)}`;
+              // Unwind uncaught exceptions to enclosing AVM2 try/catch frames!
+              if (this._callDepth > 1) throw innerErr;
+              const errMsg = `AVM2 runtime exception: ${rawVal && rawVal.message ? rawVal.message : String(rawVal)}`;
               this._warnings.push(errMsg);
               if (this._rtErrors.size < 16) this._rtErrors.add(errMsg.slice(0, 120));
               return undefined;
@@ -7096,6 +7973,9 @@
       AS3Timer,
       AS3Sound,
       AS3Keyboard,
+      AS3ByteArray,
+      AS3XML,
+      AS3XMLList,
     };
   }
 })(typeof window !== 'undefined' ? window : globalThis);
