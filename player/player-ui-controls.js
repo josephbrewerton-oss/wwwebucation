@@ -247,7 +247,11 @@
       // Exclude non-media :cartridge data packs (oak-data-*, pipeline-sample) unless actively loaded
       const builtInItems = list.filter(
         item => item._source === 'builtin' && (
-          item.id === activeId || (item.isPlayableScene !== false && item.kind !== 'data')
+          item.id === activeId || (
+            item.isPlayableScene !== false &&
+            item.kind !== 'data' &&
+            String(item.type || '').toLowerCase() !== 'data'
+          )
         )
       );
 

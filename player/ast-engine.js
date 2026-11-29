@@ -177,7 +177,23 @@
       this.verletPhysics = _VectorVerletPhysics ? new _VectorVerletPhysics(this) : null;
       const _MicroSCORMBridge = global.MicroSCORMBridge || (typeof window !== 'undefined' ? window.MicroSCORMBridge : undefined);
       this.scormBridge = _MicroSCORMBridge ? new _MicroSCORMBridge(this) : null;
-      if (this.scormBridge) this.scormBridge.init();
+      if (this.scormBridge) {
+        this.scormBridge.init();
+      } else if (typeof window !== 'undefined') {
+        let hasScormHost = false;
+        try {
+          hasScormHost = Boolean(
+            window.API || window.API_1484_11 ||
+            (window.parent && window.parent !== window && (window.parent.API || window.parent.API_1484_11))
+          );
+        } catch (_) {}
+        if (hasScormHost) {
+          const _llScorm = global.ASTLazyLoader || window.ASTLazyLoader;
+          if (_llScorm && typeof _llScorm.ensureStateScorm === 'function') {
+            _llScorm.ensureStateScorm(this).catch(() => {});
+          }
+        }
+      }
       this.isBranching = false;
       // Internal Hardware Telemetry & Zero-Allocation Profiler
       this.profiler = null;
@@ -482,6 +498,7 @@
         svgMarkup: rawSvg,
         astSource: rawAst,
         astText: rawAst,
+        _parsedWithAstParser: Boolean(parsed),
       }, parsed || {});
       return this._cachedWelcomeScene;
     }
