@@ -2146,6 +2146,131 @@
   }
 
   // ===========================================================================
+  // 7B. PURE 2D AFFINE MATRIX & AABB GEOMETRY PRIMITIVES (SWF AVM1 / AVM2)
+  // ===========================================================================
+  // Zero-DOM, zero-allocation 2D affine matrix ([a, b, c, d, tx, ty]) and
+  // axis-aligned bounding box helpers shared by AVM1 & AVM2 runtimes.
+  // Aliasing-safe: callers may pass `out === m1` or `out === m2`.
+
+  function mulMat2DInto(out, m1, m2) {
+    const a1 = m1[0], b1 = m1[1], c1 = m1[2], d1 = m1[3], tx1 = m1[4], ty1 = m1[5];
+    const a2 = m2[0], b2 = m2[1], c2 = m2[2], d2 = m2[3], tx2 = m2[4], ty2 = m2[5];
+    out[0] = a1 * a2 + c1 * b2;
+    out[1] = b1 * a2 + d1 * b2;
+    out[2] = a1 * c2 + c1 * d2;
+    out[3] = b1 * c2 + d1 * d2;
+    out[4] = a1 * tx2 + c1 * ty2 + tx1;
+    out[5] = b1 * tx2 + d1 * ty2 + ty1;
+    return out;
+  }
+
+  function invertMat2DInto(out, m) {
+    const m0 = m[0], m1 = m[1], m2 = m[2], m3 = m[3], m4 = m[4], m5 = m[5];
+    const det = m0 * m3 - m1 * m2;
+    if (Math.abs(det) < 1e-9) {
+      out[0] = 1;
+      out[1] = 0;
+      out[2] = 0;
+      out[3] = 1;
+      out[4] = -m4;
+      out[5] = -m5;
+      return out;
+    }
+    const inv = 1 / det;
+    out[0] = m3 * inv;
+    out[1] = -m1 * inv;
+    out[2] = -m2 * inv;
+    out[3] = m0 * inv;
+    out[4] = (m2 * m5 - m3 * m4) * inv;
+    out[5] = (m1 * m4 - m0 * m5) * inv;
+    return out;
+  }
+
+  function transformAABB2DInto(out, m, x, y, w, h) {
+    const m0 = m[0], m1 = m[1], m2 = m[2], m3 = m[3], m4 = m[4], m5 = m[5];
+    const x2 = x + w;
+    const y2 = y + h;
+    const px1 = m0 * x + m2 * y + m4;
+    const py1 = m1 * x + m3 * y + m5;
+    const px2 = m0 * x2 + m2 * y + m4;
+    const py2 = m1 * x2 + m3 * y + m5;
+    const px3 = m0 * x + m2 * y2 + m4;
+    const py3 = m1 * x + m3 * y2 + m5;
+    const px4 = m0 * x2 + m2 * y2 + m4;
+    const py4 = m1 * x2 + m3 * y2 + m5;
+    let minX = px1, maxX = px1, minY = py1, maxY = py1;
+    if (px2 < minX) minX = px2; if (px2 > maxX) maxX = px2;
+    if (px3 < minX) minX = px3; if (px3 > maxX) maxX = px3;
+    if (px4 < minX) minX = px4; if (px4 > maxX) maxX = px4;
+    if (py2 < minY) minY = py2; if (py2 > maxY) maxY = py2;
+    if (py3 < minY) minY = py3; if (py3 > maxY) maxY = py3;
+    if (py4 < minY) minY = py4; if (py4 > maxY) maxY = py4;
+    out.x = minX;
+    out.y = minY;
+    out.w = maxX - minX;
+    out.h = maxY - minY;
+    return out;
+  }
+
+  function expandAABB2DByMat(bounds, m, x, y, w, h) {
+    const m0 = m[0], m1 = m[1], m2 = m[2], m3 = m[3], m4 = m[4], m5 = m[5];
+    const x2 = x + w;
+    const y2 = y + h;
+    const px1 = m0 * x + m2 * y + m4;
+    const py1 = m1 * x + m3 * y + m5;
+    const px2 = m0 * x2 + m2 * y + m4;
+    const py2 = m1 * x2 + m3 * y + m5;
+    const px3 = m0 * x + m2 * y2 + m4;
+    const py3 = m1 * x + m3 * y2 + m5;
+    const px4 = m0 * x2 + m2 * y2 + m4;
+    const py4 = m1 * x2 + m3 * y2 + m5;
+    let minX = bounds.minX, maxX = bounds.maxX, minY = bounds.minY, maxY = bounds.maxY;
+    if (px1 < minX) minX = px1; if (px1 > maxX) maxX = px1;
+    if (px2 < minX) minX = px2; if (px2 > maxX) maxX = px2;
+    if (px3 < minX) minX = px3; if (px3 > maxX) maxX = px3;
+    if (px4 < minX) minX = px4; if (px4 > maxX) maxX = px4;
+    if (py1 < minY) minY = py1; if (py1 > maxY) maxY = py1;
+    if (py2 < minY) minY = py2; if (py2 > maxY) maxY = py2;
+    if (py3 < minY) minY = py3; if (py3 > maxY) maxY = py3;
+    if (py4 < minY) minY = py4; if (py4 > maxY) maxY = py4;
+    bounds.minX = minX;
+    bounds.maxX = maxX;
+    bounds.minY = minY;
+    bounds.maxY = maxY;
+    return bounds;
+  }
+
+  // Inclusive AABB overlap (AVM1 MovieClip.hitTest(mc) semantics)
+  function aabbOverlap2D(ax, ay, aw, ah, bx, by, bw, bh) {
+    return (
+      ax <= bx + bw &&
+      ax + aw >= bx &&
+      ay <= by + bh &&
+      ay + ah >= by
+    );
+  }
+
+  // Strict AABB intersection (AS3 flash.geom.Rectangle.intersects / hitTestObject semantics)
+  function aabbIntersects2D(ax, ay, aw, ah, bx, by, bw, bh) {
+    return !(
+      bx >= ax + aw ||
+      bx + bw <= ax ||
+      by >= ay + ah ||
+      by + bh <= ay
+    );
+  }
+
+  // Inclusive point-in-AABB (AVM1 MovieClip.hitTest(x, y) semantics)
+  function aabbContainsPt2D(x, y, w, h, px, py) {
+    return px >= x && px <= x + w && py >= y && py <= y + h;
+  }
+
+  // Half-open point-in-rect (AS3 flash.geom.Rectangle.contains / hitTestPoint semantics)
+  function rectContainsPt2D(x, y, w, h, px, py) {
+    return px >= x && px < x + w && py >= y && py < y + h;
+  }
+
+  // ===========================================================================
   // 8. STANDALONE EXPORT (UMD / IIFE PEER MODULE CONVENTION)
   // ===========================================================================
 
@@ -2182,6 +2307,16 @@
     isTimeDependentExpr,
     tryCompileBindingSlot,
     createSceneAccelerator,
+
+    // Pure 2D affine matrix & AABB geometry primitives (SWF AVM1 / AVM2)
+    mulMat2DInto,
+    invertMat2DInto,
+    transformAABB2DInto,
+    expandAABB2DByMat,
+    aabbOverlap2D,
+    aabbIntersects2D,
+    aabbContainsPt2D,
+    rectContainsPt2D,
 
     // Composition & side-by-side additive validation
     runPipeline,

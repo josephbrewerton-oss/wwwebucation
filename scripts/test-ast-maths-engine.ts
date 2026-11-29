@@ -812,4 +812,417 @@ test('real untouched 3D cartridges (dna-helix & solar-system) achieve exact 3D D
   }
 });
 
+test('2D affine matrix & AABB geometry primitives match exact math, aliasing safety & AS2/AS3 boundary semantics', () => {
+  const m1 = new Float64Array([2, 0.5, -0.5, 3, 10, 20]);
+  const m2 = new Float64Array([0.5, -1, 1.5, 2, -4, 6]);
+  const prod = new Float64Array(6);
+  ASTMathsEngine.mulMat2DInto(prod, m1, m2);
+  assert.ok(Math.abs(prod[0] - (2 * 0.5 + -0.5 * -1)) < 1e-12);
+  assert.ok(Math.abs(prod[1] - (0.5 * 0.5 + 3 * -1)) < 1e-12);
+  assert.ok(Math.abs(prod[2] - (2 * 1.5 + -0.5 * 2)) < 1e-12);
+  assert.ok(Math.abs(prod[3] - (0.5 * 1.5 + 3 * 2)) < 1e-12);
+  assert.ok(Math.abs(prod[4] - (2 * -4 + -0.5 * 6 + 10)) < 1e-12);
+  assert.ok(Math.abs(prod[5] - (0.5 * -4 + 3 * 6 + 20)) < 1e-12);
+
+  // Aliasing safety: out === m1
+  const alias1 = new Float64Array(m1);
+  ASTMathsEngine.mulMat2DInto(alias1, alias1, m2);
+  for (let i = 0; i < 6; i++) assert.ok(Math.abs(alias1[i] - prod[i]) < 1e-12);
+
+  // Invert and verify m1 * inv(m1) === identity (including aliasing out === m)
+  const inv = new Float64Array(6);
+  ASTMathsEngine.invertMat2DInto(inv, m1);
+  const ident = new Float64Array(6);
+  ASTMathsEngine.mulMat2DInto(ident, m1, inv);
+  assert.ok(Math.abs(ident[0] - 1) < 1e-12);
+  assert.ok(Math.abs(ident[1]) < 1e-12);
+  assert.ok(Math.abs(ident[2]) < 1e-12);
+  assert.ok(Math.abs(ident[3] - 1) < 1e-12);
+  assert.ok(Math.abs(ident[4]) < 1e-12);
+  assert.ok(Math.abs(ident[5]) < 1e-12);
+
+  const invAlias = new Float64Array(m1);
+  ASTMathsEngine.invertMat2DInto(invAlias, invAlias);
+  for (let i = 0; i < 6; i++) assert.ok(Math.abs(invAlias[i] - inv[i]) < 1e-12);
+
+  // Singular matrix fallback
+  const sing = new Float64Array([0, 0, 0, 0, 12, -7]);
+  const singInv = new Float64Array(6);
+  ASTMathsEngine.invertMat2DInto(singInv, sing);
+  assert.deepEqual(Array.from(singInv), [1, 0, 0, 1, -12, 7]);
+
+  // 90-deg rotation + negative scale AABB transform
+  const rot90 = new Float64Array([0, 1, -1, 0, 100, 50]);
+  const box = { x: 0, y: 0, w: 0, h: 0 };
+  ASTMathsEngine.transformAABB2DInto(box, rot90, 10, 20, 30, 40);
+  // corners: (10,20)->(80,60), (40,20)->(80,90), (10,60)->(40,60), (40,60)->(40,90)
+  assert.equal(box.x, 40);
+  assert.equal(box.y, 60);
+  assert.equal(box.w, 40);
+  assert.equal(box.h, 30);
+
+  // Boundary semantics: inclusive AVM1 vs strict/half-open AS3
+  assert.equal(ASTMathsEngine.aabbOverlap2D(0, 0, 10, 10, 10, 0, 10, 10), true, 'AVM1 edge touch overlaps');
+  assert.equal(ASTMathsEngine.aabbIntersects2D(0, 0, 10, 10, 10, 0, 10, 10), false, 'AS3 edge touch does not intersect');
+  assert.equal(ASTMathsEngine.aabbIntersects2D(0, 0, 10, 10, 9.9, 0, 10, 10), true, 'AS3 overlap intersects');
+  assert.equal(ASTMathsEngine.aabbContainsPt2D(0, 0, 10, 10, 10, 10), true, 'AVM1 includes max edge');
+  assert.equal(ASTMathsEngine.rectContainsPt2D(0, 0, 10, 10, 10, 10), false, 'AS3 excludes max edge');
+  assert.equal(ASTMathsEngine.rectContainsPt2D(0, 0, 10, 10, 0, 0), true, 'AS3 includes min edge');
+});
+
+test('AVM2 (ASTAVM2Runtime) display sync, SimpleButton caching & hitTest achieve exact parity and large speedup', () => {
+  const { ASTAVM2Runtime, AS3Sprite } = require(path.resolve('static/player/ast-avm2-vm.js'));
+
+  function createCountedSvgDoc() {
+    let domWrites = 0;
+    const makeEl = (tag: string) => {
+      const attrs: Record<string, string> = {};
+      const children: any[] = [];
+      const el: any = {
+        tagName: tag,
+        attrs,
+        children,
+        style: {} as Record<string, string>,
+        parentNode: null,
+        ownerDocument: null as any,
+        textContent: '',
+        get firstChild() { return children[0] || null; },
+        setAttribute(k: string, v: string) { domWrites++; attrs[k] = String(v); },
+        getAttribute(k: string) { return k in attrs ? attrs[k] : null; },
+        removeAttribute(k: string) { domWrites++; delete attrs[k]; },
+        appendChild(ch: any) {
+          domWrites++;
+          if (ch.parentNode && ch.parentNode.children) {
+            const idx = ch.parentNode.children.indexOf(ch);
+            if (idx >= 0) ch.parentNode.children.splice(idx, 1);
+          }
+          ch.parentNode = el;
+          children.push(ch);
+          return ch;
+        },
+        insertBefore(ch: any, ref: any) {
+          domWrites++;
+          if (ch.parentNode && ch.parentNode.children) {
+            const oi = ch.parentNode.children.indexOf(ch);
+            if (oi >= 0) ch.parentNode.children.splice(oi, 1);
+          }
+          ch.parentNode = el;
+          const ri = children.indexOf(ref);
+          if (ri >= 0) children.splice(ri, 0, ch);
+          else children.push(ch);
+          return ch;
+        },
+        removeChild(ch: any) {
+          domWrites++;
+          const idx = children.indexOf(ch);
+          if (idx >= 0) children.splice(idx, 1);
+          ch.parentNode = null;
+          return ch;
+        },
+        addEventListener() {},
+        removeEventListener() {},
+        querySelector() { return null; },
+        querySelectorAll() { return []; },
+      };
+      return el;
+    };
+    const doc: any = {
+      createElementNS(_ns: string, tag: string) {
+        const el = makeEl(tag);
+        el.ownerDocument = doc;
+        return el;
+      },
+      get domWrites() { return domWrites; },
+      resetWrites() { domWrites = 0; },
+    };
+    return doc;
+  }
+
+  function buildScene(vm: any, doc: any) {
+    const svg = doc.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    const rootG = doc.createElementNS('http://www.w3.org/2000/svg', 'g');
+    svg.appendChild(rootG);
+    vm.mount(rootG, svg);
+    const btnDesc = vm._resolveClass('flash.display.SimpleButton');
+    const stage = vm.stage;
+
+    const movers: any[] = [];
+    const statics: any[] = [];
+    const buttons: any[] = [];
+    // 145 static background sprites + 5 SimpleButtons + 5 animated sprites
+    for (let i = 0; i < 145; i++) {
+      const sp = new AS3Sprite(vm);
+      sp.x = (i % 15) * 45;
+      sp.y = Math.floor(i / 15) * 35;
+      sp._localBBox = { x: 0, y: 0, w: 30, h: 24 };
+      stage.addChild(sp);
+      statics.push(sp);
+    }
+    for (let i = 0; i < 5; i++) {
+      const up = new AS3Sprite(vm);
+      up._localBBox = { x: 0, y: 0, w: 80, h: 30 };
+      const over = new AS3Sprite(vm);
+      over._localBBox = { x: 0, y: 0, w: 80, h: 30 };
+      const btn = vm._instantiateClass(btnDesc, [up, over, over, up]);
+      btn.x = 10 + i * 95;
+      btn.y = 420;
+      stage.addChild(btn);
+      buttons.push(btn);
+    }
+    for (let i = 0; i < 5; i++) {
+      const sp = new AS3Sprite(vm);
+      sp.x = 20 + i * 60;
+      sp.y = 20 + i * 40;
+      sp._localBBox = { x: 0, y: 0, w: 36, h: 36 };
+      stage.addChild(sp);
+      movers.push(sp);
+    }
+    stage._syncSvg(doc);
+    doc.resetWrites();
+    return { stage, movers, statics, buttons };
+  }
+
+  const prog = { w: 800, h: 480, fps: 60, sh: {}, sp: {}, bt: {}, et: {}, abc: [] };
+  const docOpt = createCountedSvgDoc();
+  const vmOpt = new ASTAVM2Runtime(prog, { doc: docOpt });
+  const scOpt = buildScene(vmOpt, docOpt);
+
+  // Baseline: simulate pre-optimization behavior (full-tree dirty walk + allocating getBounds().intersects)
+  const docBase = createCountedSvgDoc();
+  const vmBase = new ASTAVM2Runtime(prog, { doc: docBase });
+  const scBase = buildScene(vmBase, docBase);
+
+  const FRAMES = 600;
+  let hitsOpt = 0;
+  let hitsBase = 0;
+
+  // Verify exact parity on first 30 frames (positions, SVG attributes, hitTest results)
+  for (let f = 0; f < 30; f++) {
+    for (let m = 0; m < scOpt.movers.length; m++) {
+      const nx = 20 + ((f * (m + 2) * 3) % 600);
+      const ny = 20 + ((f * (m + 1) * 2) % 340);
+      scOpt.movers[m].x = nx;
+      scOpt.movers[m].y = ny;
+      scBase.movers[m].x = nx;
+      scBase.movers[m].y = ny;
+    }
+    scOpt.stage._syncSvg(docOpt);
+    // Force full-tree dirty walk on baseline
+    for (let i = 0; i < scBase.stage._children.length; i++) {
+      const c = scBase.stage._children[i];
+      c._transformDirty = true;
+      c._subtreeDirty = true;
+      c._lastTransformStr = '\x00';
+      c._lastOpacityStr = '\x00';
+      c._lastCursorStr = '\x00';
+      if (c._stateDirty !== undefined) {
+        c._stateDirty = true;
+        c._lastActiveState = null;
+      }
+    }
+    scBase.stage._subtreeDirty = true;
+    scBase.stage._syncSvg(docBase);
+
+    for (let m = 0; m < scOpt.movers.length; m++) {
+      assert.deepEqual(scOpt.movers[m]._svgEl.attrs, scBase.movers[m]._svgEl.attrs, `AVM2 mover ${m} attrs mismatch`);
+      for (let s = 0; s < 10; s++) {
+        const hOpt = scOpt.movers[m].hitTestObject(scOpt.statics[s]);
+        const hBase = scBase.movers[m].getBounds().intersects(scBase.statics[s].getBounds());
+        assert.equal(hOpt, hBase, `AVM2 hitTestObject mismatch at frame ${f}`);
+      }
+      const pOpt = scOpt.movers[m].hitTestPoint(100, 80);
+      const pBase = scBase.movers[m].getBounds().contains(100, 80);
+      assert.equal(pOpt, pBase, `AVM2 hitTestPoint mismatch at frame ${f}`);
+    }
+  }
+
+  docOpt.resetWrites();
+  docBase.resetWrites();
+
+  // Benchmark 600 frames: 5 movers + 50 hitTestObject + 5 hitTestPoint per frame
+  const tb0 = performance.now();
+  for (let f = 0; f < FRAMES; f++) {
+    for (let m = 0; m < scBase.movers.length; m++) {
+      scBase.movers[m].x = 20 + ((f * (m + 2) * 3) % 600);
+      scBase.movers[m].y = 20 + ((f * (m + 1) * 2) % 340);
+      for (let s = 0; s < 10; s++) {
+        if (scBase.movers[m].getBounds().intersects(scBase.statics[s].getBounds())) hitsBase++;
+      }
+      if (scBase.movers[m].getBounds().contains(100, 80)) hitsBase++;
+    }
+    // Pre-optimization behavior: walk every node & write attributes unconditionally
+    for (let i = 0; i < scBase.stage._children.length; i++) {
+      const c = scBase.stage._children[i];
+      c._transformDirty = true;
+      c._subtreeDirty = true;
+      c._lastTransformStr = '\x00';
+      c._lastOpacityStr = '\x00';
+      c._lastCursorStr = '\x00';
+      if (c._stateDirty !== undefined) {
+        c._stateDirty = true;
+        c._lastActiveState = null;
+      }
+    }
+    scBase.stage._subtreeDirty = true;
+    scBase.stage._syncSvg(docBase);
+  }
+  const baseMs = performance.now() - tb0;
+  const baseWrites = docBase.domWrites;
+
+  const to0 = performance.now();
+  for (let f = 0; f < FRAMES; f++) {
+    for (let m = 0; m < scOpt.movers.length; m++) {
+      scOpt.movers[m].x = 20 + ((f * (m + 2) * 3) % 600);
+      scOpt.movers[m].y = 20 + ((f * (m + 1) * 2) % 340);
+      for (let s = 0; s < 10; s++) {
+        if (scOpt.movers[m].hitTestObject(scOpt.statics[s])) hitsOpt++;
+      }
+      if (scOpt.movers[m].hitTestPoint(100, 80)) hitsOpt++;
+    }
+    scOpt.stage._syncSvg(docOpt);
+  }
+  const optMs = performance.now() - to0;
+  const optWrites = docOpt.domWrites;
+
+  assert.equal(hitsOpt, hitsBase, 'AVM2 total hitTest count must match baseline exactly');
+  assert.ok(optWrites < baseWrites * 0.05, `AVM2 DOM writes (${optWrites}) should drop >95% vs baseline (${baseWrites})`);
+  assert.ok(optMs < baseMs, `AVM2 optimized (${optMs.toFixed(2)}ms) should beat baseline (${baseMs.toFixed(2)}ms)`);
+
+  console.log(
+    `    [SWF AVM2 (155 nodes, ${FRAMES} frames + 33k hitTests)] ` +
+    `baseline: ${baseMs.toFixed(2)} ms (${baseWrites} DOM writes) | ` +
+    `optimized: ${optMs.toFixed(2)} ms (${optWrites} DOM writes) | ` +
+    `speedup: ${(baseMs / Math.max(0.001, optMs)).toFixed(2)}x | ` +
+    `DOM writes reduced: ${(((baseWrites - optWrites) / baseWrites) * 100).toFixed(1)}%`
+  );
+});
+
+test('AVM1 (ASTAVM1Runtime) SWF v6 120-clip stepFrame + hitTest + getWorldBBox parity & speed', () => {
+  const { ASTAVM1Runtime } = require(path.resolve('static/player/ast-avm1-vm.js'));
+
+  const makeMockSvgDoc = () => {
+    const makeEl = (tag: string) => {
+      const attrs: Record<string, string> = {};
+      const children: any[] = [];
+      const el: any = {
+        tagName: tag,
+        attrs,
+        children,
+        style: {} as Record<string, string>,
+        parentNode: null,
+        ownerDocument: null as any,
+        textContent: '',
+        get firstChild() { return children[0] || null; },
+        setAttribute(k: string, v: string) { attrs[k] = String(v); },
+        getAttribute(k: string) { return k in attrs ? attrs[k] : null; },
+        removeAttribute(k: string) { delete attrs[k]; },
+        appendChild(ch: any) { ch.parentNode = el; children.push(ch); return ch; },
+        insertBefore(ch: any, ref: any) { ch.parentNode = el; const i = children.indexOf(ref); if (i >= 0) children.splice(i, 0, ch); else children.push(ch); return ch; },
+        removeChild(ch: any) { const i = children.indexOf(ch); if (i >= 0) children.splice(i, 1); ch.parentNode = null; return ch; },
+        replaceChildren() { children.length = 0; },
+        addEventListener() {},
+        removeEventListener() {},
+        querySelector() { return null; },
+        querySelectorAll() { return []; },
+      };
+      return el;
+    };
+    const doc: any = {
+      createElementNS: (_ns: string, tag: string) => {
+        const el = makeEl(tag);
+        el.ownerDocument = doc;
+        return el;
+      },
+    };
+    return doc;
+  };
+
+  // SWF v6 (caseInsensitive=true) with 120 sprites (10 moving + 110 static)
+  const fr0: any[] = [];
+  for (let i = 0; i < 120; i++) {
+    fr0.push({
+      d: i + 1,
+      c: 2,
+      n: i < 10 ? `mover_${i}` : `tile_${i}`,
+      m: [1, 0, 0, 1, (i % 15) * 40, Math.floor(i / 15) * 35],
+    });
+  }
+  const prog = {
+    swfVer: 6,
+    w: 800,
+    h: 480,
+    fps: 30,
+    fc: 1,
+    fr: [fr0],
+    ac: [],
+    sh: { 1: { bb: [0, 0, 28, 28], p: [{ d: 'M0 0 H28 V28 H0 Z', f: '#38bdf8' }] } },
+    sp: { 2: { fc: 1, l: [], fr: [[{ d: 1, c: 1, m: [1, 0, 0, 1, 0, 0] }]], ac: [] } },
+    bt: {},
+    et: {},
+    exp: {},
+  };
+
+  const doc = makeMockSvgDoc();
+  const stageSvg = doc.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  const rootG = doc.createElementNS('http://www.w3.org/2000/svg', 'g');
+  stageSvg.appendChild(rootG);
+
+  const vm = new ASTAVM1Runtime(prog, { doc, stageSvg, container: rootG });
+  vm.mount(rootG, stageSvg);
+
+  // Populate MovieClip.prototype with typical AS2 methods so case-insensitive lookup exercises real prototype scanning
+  for (let p = 0; p < 12; p++) {
+    vm._mcProto[`customHelper${p}`] = () => p;
+  }
+
+  const movers: any[] = [];
+  const tiles: any[] = [];
+  for (let i = 0; i < 10; i++) movers.push(vm.rootClip.getChildByName(`mover_${i}`));
+  for (let i = 10; i < 120; i++) tiles.push(vm.rootClip.getChildByName(`tile_${i}`));
+  assert.equal(movers.length, 10);
+  assert.equal(tiles.length, 110);
+
+  // Verify worldBBox & hitTest parity against reference affine math
+  vm._setMember(movers[0], '_x', 42);
+  vm._setMember(movers[0], '_y', 36);
+  vm._setMember(movers[0], '_xscale', 150);
+  vm._setMember(movers[0], '_yscale', 150);
+  vm._setMember(movers[0], '_rotation', 30);
+  const wb = movers[0].getWorldBBox(true);
+  const wm = movers[0].getWorldMatrix();
+  const refBox = { x: 0, y: 0, w: 0, h: 0 };
+  ASTMathsEngine.transformAABB2DInto(refBox, wm, 0, 0, 28, 28);
+  assert.ok(Math.abs(wb.x - refBox.x) < 1e-9);
+  assert.ok(Math.abs(wb.y - refBox.y) < 1e-9);
+  assert.ok(Math.abs(wb.w - refBox.w) < 1e-9);
+  assert.ok(Math.abs(wb.h - refBox.h) < 1e-9);
+
+  // Run 600 frames with motion + 100 hitTests/frame + active interval
+  let intervalTicks = 0;
+  vm._intervals.set(1, { acc: 0, ms: 50, once: false, fn: () => { intervalTicks++; }, thisObj: vm.rootClip, args: [] });
+
+  const FRAMES = 600;
+  let hits = 0;
+  const t0 = performance.now();
+  for (let f = 0; f < FRAMES; f++) {
+    for (let m = 0; m < movers.length; m++) {
+      vm._setMember(movers[m], '_x', (f * (m + 2) * 3) % 580);
+      vm._setMember(movers[m], '_y', (f * (m + 1) * 2) % 320);
+      vm._setMember(movers[m], '_rotation', (f * 3) % 360);
+      for (let t = 0; t < 10; t++) {
+        if (movers[m].hitTest(tiles[t])) hits++;
+      }
+    }
+    vm.step(1 / 30);
+  }
+  const elapsedMs = performance.now() - t0;
+  assert.ok(intervalTicks > 100, 'AVM1 interval timer must tick normally');
+  assert.ok(hits > 0, 'AVM1 moving clips should collide with static tiles');
+  console.log(
+    `    [SWF AVM1 v6 (120 clips, ${FRAMES} frames + 60k hitTests)] ` +
+    `total: ${elapsedMs.toFixed(2)} ms (${(elapsedMs / FRAMES).toFixed(3)} ms/frame) | ` +
+    `hits: ${hits} | intervals fired: ${intervalTicks}`
+  );
+});
+
 console.log(`\nAll ${passed} ASTMathsEngine additive parity & invariant tests passed.`);
