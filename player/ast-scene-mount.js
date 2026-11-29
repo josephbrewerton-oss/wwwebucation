@@ -172,6 +172,14 @@
       }
       this.activeBindings = [];
       this.activeVarBindings = [];
+      this._mathsAccelerator = null;
+      this._camYawFn = null;
+      this._camPitchFn = null;
+      this._camYawSrc = null;
+      this._camPitchSrc = null;
+      this._hasLast3DCam = false;
+      this._last3DVarsVer = -1;
+      this._all3DTimeIndependent = false;
       this.active3DNodes = [];
       this.active3DLines = [];
       this.active3DRings = [];
@@ -432,6 +440,8 @@
               this.activeBindings.push({
                 target: b.target,
                 attr: b.attr,
+                rawExpr,
+                rawWhen: b.when ? String(b.when) : '',
                 node,
                 affine,
                 matrixBuf: affine && (affine.transform === 'translateX' || affine.transform === 'translateY' || affine.transform === 'rotate') ? new Float32Array(6) : null,
@@ -468,6 +478,8 @@
             this.activeBindings.push({
               target: targetSel,
               attr: 'visibility',
+              rawExpr: `vars.${vk}`,
+              rawWhen: '',
               node,
               affine: null,
               matrixBuf: null,
@@ -483,6 +495,8 @@
             this.activeBindings.push({
               target: targetSel,
               attr: 'pointer-events',
+              rawExpr: `vars.${vk}`,
+              rawWhen: '',
               node,
               affine: null,
               matrixBuf: null,
@@ -495,6 +509,97 @@
             });
           }
         }
+      }
+
+      const _maths = global.ASTMathsEngine || (typeof window !== 'undefined' ? window.ASTMathsEngine : undefined);
+      if (!hasSwfVm && _maths && typeof _maths.createSceneAccelerator === 'function') {
+        const extraExprs = [];
+        const declaredVarNames = [];
+        if (scene.vars) {
+          if (Array.isArray(scene.vars)) {
+            for (let vi = 0; vi < scene.vars.length; vi++) {
+              const vd = scene.vars[vi];
+              if (vd && vd.name) declaredVarNames.push(String(vd.name));
+            }
+          } else if (typeof scene.vars === 'object') {
+            for (const vk in scene.vars) {
+              if (Object.prototype.hasOwnProperty.call(scene.vars, vk)) declaredVarNames.push(vk);
+            }
+          }
+        }
+        if (Array.isArray(scene.scopes)) {
+          for (let s = 0; s < scene.scopes.length; s++) {
+            const sc = scene.scopes[s];
+            if (sc && sc.xExpr) extraExprs.push(sc.xExpr);
+            if (sc && sc.yExpr) extraExprs.push(sc.yExpr);
+          }
+        }
+        if (Array.isArray(scene.ledgers)) {
+          for (let l = 0; l < scene.ledgers.length; l++) {
+            const ld = scene.ledgers[l];
+            if (!ld) continue;
+            if (ld.maxExpr) extraExprs.push(ld.maxExpr);
+            if (Array.isArray(ld.terms)) {
+              for (let ti = 0; ti < ld.terms.length; ti++) {
+                if (ld.terms[ti] && ld.terms[ti].expr) extraExprs.push(ld.terms[ti].expr);
+              }
+            }
+          }
+        }
+        if (scene.interactive && Array.isArray(scene.interactive.checkpoints)) {
+          for (let ci = 0; ci < scene.interactive.checkpoints.length; ci++) {
+            const cp = scene.interactive.checkpoints[ci];
+            if (cp && cp.passExpr) extraExprs.push(cp.passExpr);
+          }
+        }
+        if (Array.isArray(this.active3DItems)) {
+          for (let i = 0; i < this.active3DItems.length; i++) {
+            const it = this.active3DItems[i];
+            if (!it) continue;
+            if (Array.isArray(it._rawCoordExprs)) {
+              for (let j = 0; j < it._rawCoordExprs.length; j++) {
+                if (typeof it._rawCoordExprs[j] === 'string') extraExprs.push(it._rawCoordExprs[j]);
+              }
+            }
+            if (typeof it._rawSplitExpr === 'string') extraExprs.push(it._rawSplitExpr);
+          }
+        }
+        this._mathsAccelerator = _maths.createSceneAccelerator(
+          this.activeBindings,
+          scene.computed,
+          extraExprs,
+          declaredVarNames
+        );
+
+        // Classify 3D primitives using transitive isExprTimeDependent so static/var-only geometry
+        // skips redundant world-coordinate closure evaluation every frame.
+        const isTdFn = this._mathsAccelerator.isExprTimeDependent;
+        let all3DStatic = true;
+        for (let i = 0; i < this.active3DItems.length; i++) {
+          const it = this.active3DItems[i];
+          if (!it) continue;
+          let coordsTd = false;
+          if (Array.isArray(it._rawCoordExprs)) {
+            for (let j = 0; j < it._rawCoordExprs.length; j++) {
+              const ex = it._rawCoordExprs[j];
+              if (ex !== undefined && ex !== null && typeof ex === 'string' && isTdFn(ex, '')) {
+                coordsTd = true;
+                break;
+              }
+            }
+          }
+          it._coordsTimeDependent = coordsTd;
+          let splitTd = false;
+          if (it._rawSplitExpr && typeof it._rawSplitExpr === 'string') {
+            splitTd = isTdFn(it._rawSplitExpr, '');
+          }
+          it._splitTimeDependent = splitTd;
+          if (coordsTd || splitTd) all3DStatic = false;
+        }
+        this._all3DTimeIndependent = all3DStatic;
+      } else {
+        this._mathsAccelerator = null;
+        this._all3DTimeIndependent = false;
       }
 
       this._applyScenePhysics(scene);
@@ -687,6 +792,11 @@
             }
           } catch (_) {}
           const cap = Math.max(8, Math.min(2048, scCfg.samples || 96));
+          const _tdCheck = (this._mathsAccelerator && this._mathsAccelerator.isExprTimeDependent)
+            || (_maths && typeof _maths.isTimeDependentExpr === 'function' ? _maths.isTimeDependentExpr : null);
+          const _scopeTimeDep = _tdCheck
+            ? _tdCheck(scCfg.xExpr || '0', scCfg.yExpr || '0')
+            : true;
           this.activeScopes.push({
             target: scCfg.target,
             node,
@@ -709,7 +819,9 @@
             plotW,
             plotH,
             evalX,
-            evalY
+            evalY,
+            _isTimeDependent: _scopeTimeDep,
+            _lastVarsVersion: -1
           });
         }
       }
@@ -818,6 +930,21 @@
             groupNode.appendChild(totalNode);
           }
 
+          let _ledgerTimeDep = true;
+          const _tdCheckL = (this._mathsAccelerator && this._mathsAccelerator.isExprTimeDependent)
+            || (_maths && typeof _maths.isTimeDependentExpr === 'function' ? _maths.isTimeDependentExpr : null);
+          if (_tdCheckL) {
+            _ledgerTimeDep = Boolean(ldCfg.maxExpr && _tdCheckL(ldCfg.maxExpr, ''));
+            if (!_ledgerTimeDep) {
+              for (let ti = 0; ti < terms.length; ti++) {
+                if (_tdCheckL(terms[ti] && terms[ti].expr, '')) {
+                  _ledgerTimeDep = true;
+                  break;
+                }
+              }
+            }
+          }
+
           this.activeLedgers.push({
             id: ldCfg.id,
             unit: ldCfg.unit || '',
@@ -833,7 +960,9 @@
             hasLast: false,
             rectNodes,
             valueLabelNodes,
-            totalNode
+            totalNode,
+            _isTimeDependent: _ledgerTimeDep,
+            _lastVarsVersion: -1
           });
         }
       }
@@ -842,6 +971,15 @@
       if (scene.interactive && Array.isArray(scene.interactive.checkpoints)) {
         for (let ci = 0; ci < scene.interactive.checkpoints.length; ci++) {
           const cp = scene.interactive.checkpoints[ci];
+          if (cp && cp.passExpr) {
+            const _tdCheckC = (this._mathsAccelerator && this._mathsAccelerator.isExprTimeDependent)
+              || (_maths && typeof _maths.isTimeDependentExpr === 'function' ? _maths.isTimeDependentExpr : null);
+            cp._isTimeDependent = _tdCheckC
+              ? _tdCheckC(cp.passExpr, '')
+              : true;
+            cp._lastVarsVersion = -1;
+            cp._lastCondMet = false;
+          }
           if (cp && cp.passExpr && !cp._passEvalFn) {
             try {
               const rawPassFn = this.compileAstFn(cp.passExpr);
