@@ -4709,6 +4709,9 @@
       this._registerBuiltin('flash.utils.Dictionary', function () { return new Map(); }, {});
       this._registerBuiltin('flash.utils.Endian', function () { return {}; }, AS3Endian);
       this._registerBuiltin('flash.utils.ByteArray', function () { return new AS3ByteArray(); }, {});
+      this._registerBuiltin('mx.core.ByteArrayAsset', function () { return new AS3ByteArray(); }, {}, 'flash.utils.ByteArray');
+      this._registerBuiltin('mx.core.BitmapAsset', function (b, p, s) { return new AS3Bitmap(self, b, p, s); }, {}, 'flash.display.Bitmap');
+      this._registerBuiltin('mx.core.SoundAsset', function () { return new AS3Sound(self, 0); }, {}, 'flash.media.Sound');
       this._registerBuiltin('flash.utils.Proxy', function () { return {}; }, {});
       this._registerBuiltin('flash.ui.Keyboard', function () { return {}; }, AS3Keyboard);
       this._registerBuiltin('flash.ui.Mouse', function () { return {}; }, {
@@ -5038,10 +5041,22 @@
         const tr = args && args.length > 2 ? Boolean(args[2]) : true;
         const fc = args && args.length > 3 ? Number(args[3]) : 0xffffffff;
         obj = new AS3BitmapData(bw, bh, tr, fc, bmEntry);
-      } else if (nativeAncestor && nativeAncestor.qname === 'flash.display.Bitmap') {
-        obj = new AS3Bitmap(this, args && args[0], args && args[1], args && args[2]);
-      } else if (nativeAncestor && nativeAncestor.qname === 'flash.media.Sound') {
+      } else if (nativeAncestor && (nativeAncestor.qname === 'flash.display.Bitmap' || nativeAncestor.qname === 'mx.core.BitmapAsset')) {
+        const bmEntry = clsDesc.symbolCharId > 0 && this.program.bm ? this.program.bm[clsDesc.symbolCharId] : null;
+        const bmdArg = (args && args[0]) || (bmEntry ? new AS3BitmapData(bmEntry.w || 1, bmEntry.h || 1, true, 0xffffffff, bmEntry) : null);
+        obj = new AS3Bitmap(this, bmdArg, args && args[1], args && args[2]);
+      } else if (nativeAncestor && (nativeAncestor.qname === 'flash.media.Sound' || nativeAncestor.qname === 'mx.core.SoundAsset')) {
         obj = new AS3Sound(this, clsDesc.symbolCharId || 0);
+      } else if (nativeAncestor && (nativeAncestor.qname === 'flash.utils.ByteArray' || nativeAncestor.qname === 'mx.core.ByteArrayAsset')) {
+        obj = new AS3ByteArray();
+        const bdB64 = clsDesc.symbolCharId > 0 && this.program.bd ? this.program.bd[clsDesc.symbolCharId] : null;
+        if (bdB64) {
+          const raw = base64ToBytes(bdB64);
+          obj._ensureCap(raw.length);
+          obj._buf.set(raw, 0);
+          obj._len = raw.length;
+          obj._pos = 0;
+        }
       } else if (nativeAncestor && nativeAncestor.qname === 'flash.display.MovieClip') {
         const isRootDocClass = clsDesc.qname === this.program.dc || clsDesc.simpleName === this.program.dc;
         const tlDef = clsDesc.symbolCharId > 0
@@ -7024,6 +7039,61 @@
       return shape;
     }
 
+    _interpolateMorphPath(startD, endD, t) {
+      if (!endD || t <= 0) return startD || '';
+      if (t >= 1) return endD;
+      const sTok = String(startD || '').trim().split(/\s+/);
+      const eTok = String(endD || '').trim().split(/\s+/);
+      if (sTok.length !== eTok.length) return t < 0.5 ? startD : endD;
+      const out = new Array(sTok.length);
+      for (let i = 0; i < sTok.length; i++) {
+        const sn = Number(sTok[i]);
+        const en = Number(eTok[i]);
+        if (sTok[i] !== '' && eTok[i] !== '' && Number.isFinite(sn) && Number.isFinite(en)) {
+          out[i] = String(Math.round((sn + (en - sn) * t) * 100) / 100);
+        } else {
+          out[i] = sTok[i];
+        }
+      }
+      return out.join(' ');
+    }
+
+    _interpolateHexColor(c1, c2, t) {
+      if (!c1 || !c2 || c1[0] !== '#' || c2[0] !== '#' || c1.length < 7 || c2.length < 7) return t < 0.5 ? (c1 || 'none') : (c2 || 'none');
+      const r1 = parseInt(c1.slice(1, 3), 16), g1 = parseInt(c1.slice(3, 5), 16), b1 = parseInt(c1.slice(5, 7), 16);
+      const r2 = parseInt(c2.slice(1, 3), 16), g2 = parseInt(c2.slice(3, 5), 16), b2 = parseInt(c2.slice(5, 7), 16);
+      const r = Math.round(r1 + (r2 - r1) * t);
+      const g = Math.round(g1 + (g2 - g1) * t);
+      const b = Math.round(b1 + (b2 - b1) * t);
+      return `#${((1 << 24) | (r << 16) | (g << 8) | b).toString(16).slice(1)}`;
+    }
+
+    _buildMorphDisplayObject(charId, ratio) {
+      const moDef = this.program.mo && this.program.mo[charId];
+      if (!moDef) return null;
+      const shape = new AS3Shape(this);
+      if (Array.isArray(moDef.bb) && moDef.bb.length === 4) {
+        shape._localBBox = { x: moDef.bb[0], y: moDef.bb[1], w: moDef.bb[2], h: moDef.bb[3] };
+      }
+      if (this._doc) {
+        const el = shape._ensureSvg(this._doc);
+        const path = this._doc.createElementNS(SVG_NS, 'path');
+        path.setAttribute('stroke', moDef.st && moDef.st !== 'none' ? moDef.st : 'none');
+        if (moDef.st && moDef.st !== 'none') path.setAttribute('stroke-width', String(moDef.sw || 1));
+        el.appendChild(path);
+        shape._morphPathEl = path;
+        this._updateMorphDisplayObject(shape, moDef, ratio);
+      }
+      return shape;
+    }
+
+    _updateMorphDisplayObject(shape, moDef, ratio) {
+      if (!shape || !shape._morphPathEl || !moDef) return;
+      const t = Math.max(0, Math.min(1, Number(ratio || 0) / 65535));
+      shape._morphPathEl.setAttribute('d', this._interpolateMorphPath(moDef.s, moDef.e, t));
+      shape._morphPathEl.setAttribute('fill', this._interpolateHexColor(moDef.sf, moDef.ef, t));
+    }
+
     _buildButtonStateContainer(records, stateMask) {
       const matching = [];
       for (let i = 0; i < records.length; i++) {
@@ -7131,21 +7201,28 @@
 
         if (item.cd && item.cd > depth) {
           let slot = byDepth.get(depth);
+          const matStr = Array.isArray(item.m) && item.m.length === 6
+            ? `matrix(${item.m.map(fmtN).join(' ')})`
+            : '';
           if (!slot && this._doc && this._defsEl) {
             const maskId = `as3-tl-mask-${++this._maskSeq}`;
             const cp = this._doc.createElementNS(SVG_NS, 'clipPath');
             cp.setAttribute('id', maskId);
             cp.setAttribute('data-swf-vm-def', '1');
             const maskShape = this._buildShapeDisplayObject(item.c);
-            const matStr = Array.isArray(item.m) && item.m.length === 6
-              ? `matrix(${item.m.map(fmtN).join(' ')})`
-              : '';
             if (maskShape && maskShape._svgEl) {
               this._populateClipPathFromSvg(cp, maskShape._svgEl, matStr, true);
             }
             this._defsEl.appendChild(cp);
-            slot = { depth, charId: item.c, clipDepth: item.cd, maskId, maskEl: cp };
+            slot = { depth, charId: item.c, clipDepth: item.cd, maskId, maskEl: cp, maskShape, lastMatStr: matStr };
             byDepth.set(depth, slot);
+          } else if (slot && slot.maskEl && slot.lastMatStr !== matStr) {
+            slot.lastMatStr = matStr;
+            if (typeof slot.maskEl.replaceChildren === 'function') slot.maskEl.replaceChildren();
+            else while (slot.maskEl.firstChild) slot.maskEl.removeChild(slot.maskEl.firstChild);
+            if (slot.maskShape && slot.maskShape._svgEl) {
+              this._populateClipPathFromSvg(slot.maskEl, slot.maskShape._svgEl, matStr, true);
+            }
           }
           if (slot) activeMasks.push({ clipDepth: item.cd, maskId: slot.maskId });
           continue;
@@ -7177,6 +7254,8 @@
             }
           } else if (this.program.sh && this.program.sh[item.c]) {
             child = this._buildShapeDisplayObject(item.c);
+          } else if (this.program.mo && this.program.mo[item.c]) {
+            child = this._buildMorphDisplayObject(item.c, item.r || 0);
           }
           if (!child) continue;
           if (item.n) {
@@ -7184,8 +7263,11 @@
             parentContainer[item.n] = child;
           }
           parentContainer.addChild(child);
-          slot = { depth, charId: item.c, child };
+          slot = { depth, charId: item.c, child, lastRatio: item.r || 0 };
           byDepth.set(depth, slot);
+        } else if (this.program.mo && this.program.mo[item.c] && slot.lastRatio !== (item.r || 0)) {
+          slot.lastRatio = item.r || 0;
+          this._updateMorphDisplayObject(child, this.program.mo[item.c], slot.lastRatio);
         }
 
         if (Array.isArray(item.m) && item.m.length === 6) {

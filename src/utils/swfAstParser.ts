@@ -3476,6 +3476,47 @@ export async function transpileSwfToAst(fileData: ArrayBuffer | Uint8Array, scen
     let hasXmlMetadata = false;
     let binaryDataTagCount = 0;
     let binaryDataBytes = 0;
+    const binaryDatas = new Map<number, string>();
+    let totalBinaryDataCap = 0;
+    let streamSoundSeq = 65000;
+    let activeStream: {
+      fmt: number;
+      rate: number;
+      s16: number;
+      st: number;
+      firstFrame: number;
+      totalSamples: number;
+      chunks: Uint8Array[];
+      totalBytes: number;
+    } | null = null;
+    const flushActiveSoundStream = () => {
+      if (!activeStream || activeStream.chunks.length === 0 || activeStream.totalBytes <= 0) {
+        activeStream = null;
+        return;
+      }
+      if (totalSoundBytes + activeStream.totalBytes <= 3 * 1024 * 1024) {
+        const extraHdr = activeStream.fmt === 2 ? 2 : 0; // MP3 DefineSound expects 2-byte SeekSamples prefix
+        const merged = new Uint8Array(extraHdr + activeStream.totalBytes);
+        let off = extraHdr;
+        for (const ch of activeStream.chunks) {
+          merged.set(ch, off);
+          off += ch.length;
+        }
+        const streamId = ++streamSoundSeq;
+        sounds.set(streamId, {
+          id: streamId,
+          fmt: activeStream.fmt,
+          rate: activeStream.rate,
+          s16: activeStream.s16,
+          st: activeStream.st,
+          sc: activeStream.totalSamples,
+          b64: bytesToBase64(merged),
+        });
+        startSounds.push({ f: Math.max(1, activeStream.firstFrame), id: streamId, noMult: 1 });
+        totalSoundBytes += merged.length;
+      }
+      activeStream = null;
+    };
 
     const effectiveFileLength = Math.max(1024, fileLength || payload.length);
 
@@ -3517,6 +3558,62 @@ export async function transpileSwfToAst(fileData: ArrayBuffer | Uint8Array, scen
           if (ev) startSounds.push(ev);
         } catch {
           bucketErrors.display++;
+        }
+      } else if (tagType === 18 || tagType === 45) {
+        // SoundStreamHead (18) / SoundStreamHead2 (45): stitch timeline streaming audio for native Web Audio decode
+        flushActiveSoundStream();
+        try {
+          if (reader.offset + 4 <= nextTagOffset) {
+            reader.readUI8(); // PlaybackSound flags
+            const streamFlags = reader.readUI8();
+            const fmt = (streamFlags >>> 4) & 0x0f;
+            const rateIdx = (streamFlags >>> 2) & 0x03;
+            const s16 = (streamFlags >>> 1) & 0x01;
+            const st = streamFlags & 0x01;
+            reader.readUI16(); // AvgStreamSampleCount
+            if (fmt === 2 && reader.offset + 2 <= nextTagOffset) reader.readSI16(); // LatencySeek
+            const rates = [5512, 11025, 22050, 44100];
+            if (fmt <= 3) {
+              activeStream = {
+                fmt,
+                rate: rates[rateIdx] || 22050,
+                s16,
+                st,
+                firstFrame: 0,
+                totalSamples: 0,
+                chunks: [],
+                totalBytes: 0,
+              };
+            }
+          }
+        } catch {
+          bucketErrors.assets++;
+        }
+      } else if (tagType === 19) {
+        // SoundStreamBlock (19): append raw frame audio payload to active stitched timeline stream
+        if (activeStream && reader.offset < nextTagOffset && activeStream.totalBytes < 1024 * 1024) {
+          try {
+            let dataStart = reader.offset;
+            let blockSamples = 0;
+            if (activeStream.fmt === 2) {
+              if (dataStart + 4 <= nextTagOffset) {
+                blockSamples = payload[dataStart] | (payload[dataStart + 1] << 8);
+                dataStart += 4; // skip SampleCount(UI16) + SeekSamples(SI16)
+              } else {
+                dataStart = nextTagOffset;
+              }
+            }
+            const len = nextTagOffset - dataStart;
+            if (len > 0) {
+              if (activeStream.firstFrame === 0) activeStream.firstFrame = currentFrame;
+              const slice = payload.subarray(dataStart, nextTagOffset);
+              activeStream.chunks.push(slice);
+              activeStream.totalBytes += len;
+              activeStream.totalSamples += blockSamples || Math.round(activeStream.rate / Math.max(1, frameRate || 24));
+            }
+          } catch {
+            bucketErrors.assets++;
+          }
         }
       } else if (tagType === 20 || tagType === 21 || tagType === 35 || tagType === 36) {
         // DefineBitsLossless (20), DefineBitsJPEG2 (21), DefineBitsJPEG3 (35), DefineBitsLossless2 (36)
@@ -3610,10 +3707,22 @@ export async function transpileSwfToAst(fileData: ArrayBuffer | Uint8Array, scen
         // Metadata (Tag 77): Bucket A XML metadata envelope
         hasXmlMetadata = true;
       } else if (tagType === 87) {
-        // DefineBinaryData (Tag 87): Bucket B embedded ByteArray payload (flagged in centrifuge)
+        // DefineBinaryData (Tag 87): embedded AS3 ByteArray / ByteArrayAsset payload
         binaryDataTagCount++;
-        binaryDataBytes += Math.max(0, nextTagOffset - reader.offset - 6);
-        skippedTagIdSet.add(tagType);
+        try {
+          if (reader.offset + 6 <= nextTagOffset) {
+            const bdCharId = reader.readUI16();
+            reader.readUI32(); // reserved (0)
+            const bdLen = Math.max(0, nextTagOffset - reader.offset);
+            binaryDataBytes += bdLen;
+            if (bdLen > 0 && totalBinaryDataCap + bdLen <= 4 * 1024 * 1024) {
+              binaryDatas.set(bdCharId, bytesToBase64(payload.subarray(reader.offset, nextTagOffset)));
+              totalBinaryDataCap += bdLen;
+            }
+          }
+        } catch {
+          bucketErrors.assets++;
+        }
       } else if (tagType === 12 || tagType === 59) {
         // DoAction (12) / DoInitAction (59)
         try {
@@ -3833,6 +3942,7 @@ export async function transpileSwfToAst(fileData: ArrayBuffer | Uint8Array, scen
       if (nextTagOffset <= tagStartOffset) break;
       reader.offset = nextTagOffset;
     }
+    flushActiveSoundStream();
 
     if (timelineFrames.length === 0 && activeDisplay.size > 0) {
       const snap = new Map<number, SwfDisplayEntry>();
@@ -5542,6 +5652,11 @@ export async function transpileSwfToAst(fileData: ArrayBuffer | Uint8Array, scen
         bitmaps.forEach((b, id) => { vmBitmaps[id] = { w: b.w, h: b.h, u: b.uri }; });
         vmProgram.bm = vmBitmaps;
       }
+      if (binaryDatas.size > 0) {
+        const vmBinaryData: Record<number, string> = {};
+        binaryDatas.forEach((b64, id) => { vmBinaryData[id] = b64; });
+        vmProgram.bd = vmBinaryData;
+      }
       if (fillDefsCollector.gradients.length > 0) vmProgram.gr = fillDefsCollector.gradients;
       if (fillDefsCollector.patterns.length > 0) vmProgram.bp = fillDefsCollector.patterns;
       const skippedTagIdsList = Array.from(skippedTagIdSet).sort((a, b) => a - b);
@@ -5677,8 +5792,8 @@ ${keyframesAst}
     }
     if (labels.length > 0) signalReasons.push(`${labels.length} frame labels`);
 
-    if (binaryDataTagCount > 0) {
-      suspectReasons.push(`Tag 87 DefineBinaryData (${binaryDataTagCount} payload(s), ${binaryDataBytes} B) not expanded`);
+    if (binaryDataTagCount > 0 && binaryDatas.size < binaryDataTagCount) {
+      suspectReasons.push(`Tag 87 DefineBinaryData (${binaryDataTagCount - binaryDatas.size} oversized payload(s) truncated)`);
     }
     const partialMediaTags = skippedTagIds.filter((id) => id === 6 || id === 88 || id === 90);
     if (partialMediaTags.length > 0) {
