@@ -67,6 +67,7 @@
     "ast-webrtc-bus.js",
     "obs-controller.js",
     "ast-registry.js",
+    "ast-registry-fallbacks.js",
     "player-ui-studio-matcher.js",
     "player-ui-studio-remix.js",
     "player-ui-studio.js",

@@ -14,6 +14,14 @@
   'use strict';
 
   const LAZY_MODULES = Object.freeze({
+    registryFallbacks: { file: 'ast-registry-fallbacks.js', check: () => Boolean(global.ASTSceneRegistryFallbacks) },
+    parser: { file: 'ast-parser.js', check: () => typeof global.parseAst === 'function' },
+    physics: { file: 'ast-physics.js', check: () => Boolean(global.VectorMicroPhysics && global.VectorVerletPhysics && global.VectorEmitterCollection) },
+    threeD: { file: 'ast-3d.js', check: () => Boolean(global.AST3DEngine) },
+    fileIngest: { file: 'ast-file-ingest.js', check: () => Boolean(global.ASTFileIngest) },
+    stateScorm: { file: 'ast-state-scorm.js', check: () => Boolean(global.ASTStateMachine && global.MicroSCORMBridge) },
+    checkpoints: { file: 'player-ui-checkpoints.js', check: () => Boolean(global.ASTPlayerUICheckpoints) },
+    whiteboard: { file: 'site-gestures-whiteboard.js', check: () => Boolean(global.ASTGesturesWhiteboard) },
     compiler: { file: 'ast-compiler.js', check: () => Boolean(global.ASTSlideScriptCompiler) },
     phetBridge: { file: 'ast-phet-bridge.js', check: () => Boolean(global.ASTPhetBridge) },
     profiler: { file: 'ast-profiler.js', check: () => Boolean(global.ASTProfiler) },
@@ -85,8 +93,72 @@
     return true;
   }
 
+  async function ensureRegistryFallbacks() {
+    await loadKeys(['registryFallbacks']);
+    const fb = global.ASTSceneRegistryFallbacks || (typeof window !== 'undefined' ? window.ASTSceneRegistryFallbacks : null);
+    const reg = global.ASTSceneRegistry || (typeof window !== 'undefined' ? window.ASTSceneRegistry : null);
+    if (fb && reg && typeof reg.registerFallbacks === 'function') {
+      reg.registerFallbacks(fb);
+    }
+    return fb || null;
+  }
+
+  async function ensureParser() {
+    await loadKeys(['parser']);
+    return global.parseAst || (typeof window !== 'undefined' ? window.parseAst : null) || null;
+  }
+
+  async function ensurePhysics(engine) {
+    await loadKeys(['physics']);
+    if (engine) {
+      const _Micro = global.VectorMicroPhysics || (typeof window !== 'undefined' ? window.VectorMicroPhysics : undefined);
+      if (_Micro && !engine.physics) {
+        engine.physics = new _Micro(engine, (engine.options && engine.options.physics) || {});
+      }
+      const _Verlet = global.VectorVerletPhysics || (typeof window !== 'undefined' ? window.VectorVerletPhysics : undefined);
+      if (_Verlet && !engine.verletPhysics) {
+        engine.verletPhysics = new _Verlet(engine);
+      }
+    }
+    return global.VectorMicroPhysics || null;
+  }
+
+  async function ensure3D() {
+    await loadKeys(['threeD']);
+    return global.AST3DEngine || (typeof window !== 'undefined' ? window.AST3DEngine : null) || null;
+  }
+
+  async function ensureFileIngest() {
+    await loadKeys(['parser', 'fileIngest']);
+    return global.ASTFileIngest || (typeof window !== 'undefined' ? window.ASTFileIngest : null) || null;
+  }
+
+  async function ensureStateScorm(engine) {
+    await loadKeys(['stateScorm']);
+    if (engine) {
+      const _Scorm = global.MicroSCORMBridge || (typeof window !== 'undefined' ? window.MicroSCORMBridge : undefined);
+      if (_Scorm && !engine.scormBridge) {
+        engine.scormBridge = new _Scorm(engine);
+        if (typeof engine.scormBridge.init === 'function') {
+          engine.scormBridge.init();
+        }
+      }
+    }
+    return global.ASTStateMachine || (typeof window !== 'undefined' ? window.ASTStateMachine : null) || null;
+  }
+
+  async function ensureCheckpoints() {
+    await loadKeys(['checkpoints']);
+    return global.ASTPlayerUICheckpoints || (typeof window !== 'undefined' ? window.ASTPlayerUICheckpoints : null) || null;
+  }
+
+  async function ensureWhiteboard() {
+    await loadKeys(['whiteboard']);
+    return global.ASTGesturesWhiteboard || (typeof window !== 'undefined' ? window.ASTGesturesWhiteboard : null) || null;
+  }
+
   async function ensureStudio(ui) {
-    await loadKeys(['compiler', 'exporter', 'studioMatcher', 'studioRemix', 'studio']);
+    await loadKeys(['parser', 'compiler', 'exporter', 'studioMatcher', 'studioRemix', 'studio']);
     if (ui) {
       const studioMod = global.ASTPlayerUIStudio || (typeof window !== 'undefined' ? window.ASTPlayerUIStudio : null);
       if (studioMod && Array.isArray(studioMod.DEFAULT_STARTER_TEMPLATES) && (!ui.starterTemplates || ui.starterTemplates.length === 0)) {
@@ -134,7 +206,7 @@
   }
 
   async function ensureCompiler() {
-    await loadKeys(['compiler']);
+    await loadKeys(['parser', 'compiler']);
     return global.ASTSlideScriptCompiler || null;
   }
 
@@ -163,6 +235,14 @@
     SCRIPT_BASE_URL,
     loadScript,
     loadKeys,
+    ensureRegistryFallbacks,
+    ensureParser,
+    ensurePhysics,
+    ensure3D,
+    ensureFileIngest,
+    ensureStateScorm,
+    ensureCheckpoints,
+    ensureWhiteboard,
     ensureStudio,
     ensureBroadcast,
     ensureVoice,

@@ -1127,6 +1127,7 @@
 
       const scene = this.engine && this.engine.scene;
       const hasCheckpoints = Boolean(scene && scene.interactive && Array.isArray(scene.interactive.checkpoints) && scene.interactive.checkpoints.length > 0 && !scene.interactive.disabled && scene.interactive !== false && scene.type !== 'App' && scene.cartridgeType !== 'App');
+      const hasQuests = Boolean(scene && scene.quests);
       if (!hasCheckpoints) {
         this.interactiveMode = false;
         if (this.elements.btnInteractive) this.elements.btnInteractive.style.display = 'none';
@@ -1134,6 +1135,18 @@
         this.interactiveMode = this.displayConfig.showInteractiveCheckpoints !== false;
         this.elements.btnInteractive.style.display = this.displayConfig.showInteractiveCheckpoints !== false ? '' : 'none';
         this.elements.btnInteractive.classList.toggle('active', this.interactiveMode);
+      }
+
+      if ((hasCheckpoints || hasQuests) && !(global.ASTPlayerUICheckpoints || (typeof window !== 'undefined' && window.ASTPlayerUICheckpoints))) {
+        const _ll = global.ASTLazyLoader || (typeof window !== 'undefined' ? window.ASTLazyLoader : null);
+        if (_ll && typeof _ll.ensureCheckpoints === 'function') {
+          _ll.ensureCheckpoints().then(() => {
+            if (this.engine && this.engine.scene === scene) {
+              if (hasQuests) this.update3DStatus();
+              this.updateGoalCheckpointProgress();
+            }
+          }).catch(() => {});
+        }
       }
 
       this.projectControls(scene);

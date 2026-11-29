@@ -381,6 +381,23 @@
       }, 2200);
     }
 
+    _withCheckpoints(methodName, args) {
+      const _c = _getPlayerUICheckpoints();
+      if (_c && typeof _c[methodName] === 'function') {
+        return _c[methodName].apply(this, args);
+      }
+      const _ll = _getLazyLoader();
+      if (_ll && typeof _ll.ensureCheckpoints === 'function') {
+        return _ll.ensureCheckpoints().then((mod) => {
+          if (mod && typeof mod[methodName] === 'function') {
+            return mod[methodName].apply(this, args);
+          }
+          return undefined;
+        }).catch(() => undefined);
+      }
+      return undefined;
+    }
+
     // --- Interactive Checkpoints, Goals, Jotter CSV & Quest Helpers (delegated to player-ui-checkpoints.js) ---
 
     minimizeInteractiveCard() {
@@ -389,8 +406,7 @@
     }
 
     restoreInteractiveCard() {
-      const _c = _getPlayerUICheckpoints();
-      if (_c && typeof _c.restoreInteractiveCard === 'function') _c.restoreInteractiveCard.call(this);
+      this._withCheckpoints('restoreInteractiveCard', []);
     }
 
     closeInteractiveCard(resumePlayback = false) {
@@ -399,18 +415,21 @@
     }
 
     toggleCheckpointView() {
-      const _c = _getPlayerUICheckpoints();
-      if (_c && typeof _c.toggleCheckpointView === 'function') _c.toggleCheckpointView.call(this);
+      this._withCheckpoints('toggleCheckpointView', []);
     }
 
     toggleInteractiveMode() {
-      const _c = _getPlayerUICheckpoints();
-      if (_c && typeof _c.toggleInteractiveMode === 'function') _c.toggleInteractiveMode.call(this);
+      this._withCheckpoints('toggleInteractiveMode', []);
     }
 
     setInteractiveMode(enabled) {
       const _c = _getPlayerUICheckpoints();
-      if (_c && typeof _c.setInteractiveMode === 'function') _c.setInteractiveMode.call(this, enabled);
+      if (_c && typeof _c.setInteractiveMode === 'function') {
+        _c.setInteractiveMode.call(this, enabled);
+        return;
+      }
+      this.interactiveMode = Boolean(enabled);
+      if (enabled) this._withCheckpoints('setInteractiveMode', [enabled]);
     }
 
     _resolveQuizTargetSelector(checkpoint) {
@@ -419,8 +438,7 @@
     }
 
     async askNanoAboutCheckpoint(checkpoint, index, attemptState = {}) {
-      const _c = _getPlayerUICheckpoints();
-      if (_c && typeof _c.askNanoAboutCheckpoint === 'function') return _c.askNanoAboutCheckpoint.call(this, checkpoint, index, attemptState);
+      return this._withCheckpoints('askNanoAboutCheckpoint', [checkpoint, index, attemptState]);
     }
 
     _h(tag, opts, ...children) {
@@ -447,8 +465,7 @@
     }
 
     triggerCheckpoint(checkpoint, index) {
-      const _c = _getPlayerUICheckpoints();
-      if (_c && typeof _c.triggerCheckpoint === 'function') _c.triggerCheckpoint.call(this, checkpoint, index);
+      this._withCheckpoints('triggerCheckpoint', [checkpoint, index]);
     }
 
     updateGoalCheckpointProgress() {
@@ -457,18 +474,15 @@
     }
 
     handleGoalCheckpointPassed(data) {
-      const _c = _getPlayerUICheckpoints();
-      if (_c && typeof _c.handleGoalCheckpointPassed === 'function') _c.handleGoalCheckpointPassed.call(this, data);
+      this._withCheckpoints('handleGoalCheckpointPassed', [data]);
     }
 
     logDataToJotterCsv(forceDownload = false) {
-      const _c = _getPlayerUICheckpoints();
-      if (_c && typeof _c.logDataToJotterCsv === 'function') _c.logDataToJotterCsv.call(this, forceDownload);
+      this._withCheckpoints('logDataToJotterCsv', [forceDownload]);
     }
 
     triggerFirstCheckpoint() {
-      const _c = _getPlayerUICheckpoints();
-      if (_c && typeof _c.triggerFirstCheckpoint === 'function') _c.triggerFirstCheckpoint.call(this);
+      this._withCheckpoints('triggerFirstCheckpoint', []);
     }
 
     checkInteractiveCheckpoints() {
@@ -743,8 +757,7 @@
     // --- Step-by-Step Didactic Mode & Quest Mode Methods (delegated to player-ui-checkpoints.js) ---
 
     toggleStepMode(force) {
-      const _c = _getPlayerUICheckpoints();
-      if (_c && typeof _c.toggleStepMode === 'function') _c.toggleStepMode.call(this, force);
+      this._withCheckpoints('toggleStepMode', [force]);
     }
 
     getLessonStops() {
@@ -753,33 +766,27 @@
     }
 
     stepToNextKeyframe() {
-      const _c = _getPlayerUICheckpoints();
-      if (_c && typeof _c.stepToNextKeyframe === 'function') _c.stepToNextKeyframe.call(this);
+      this._withCheckpoints('stepToNextKeyframe', []);
     }
 
     stepToPrevKeyframe() {
-      const _c = _getPlayerUICheckpoints();
-      if (_c && typeof _c.stepToPrevKeyframe === 'function') _c.stepToPrevKeyframe.call(this);
+      this._withCheckpoints('stepToPrevKeyframe', []);
     }
 
     onStopReached(t) {
-      const _c = _getPlayerUICheckpoints();
-      if (_c && typeof _c.onStopReached === 'function') _c.onStopReached.call(this, t);
+      this._withCheckpoints('onStopReached', [t]);
     }
 
     startQuestMode() {
-      const _c = _getPlayerUICheckpoints();
-      if (_c && typeof _c.startQuestMode === 'function') _c.startQuestMode.call(this);
+      this._withCheckpoints('startQuestMode', []);
     }
 
     renderCurrentMission() {
-      const _c = _getPlayerUICheckpoints();
-      if (_c && typeof _c.renderCurrentMission === 'function') _c.renderCurrentMission.call(this);
+      this._withCheckpoints('renderCurrentMission', []);
     }
 
     checkMissionAnswer(mission, activeQ, selectedIdx, optionBtns) {
-      const _c = _getPlayerUICheckpoints();
-      if (_c && typeof _c.checkMissionAnswer === 'function') _c.checkMissionAnswer.call(this, mission, activeQ, selectedIdx, optionBtns);
+      this._withCheckpoints('checkMissionAnswer', [mission, activeQ, selectedIdx, optionBtns]);
     }
 
     closeQuestMode() {

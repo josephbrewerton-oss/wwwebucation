@@ -245,6 +245,18 @@
       const loadPromise = (async () => {
         // Fast-path for built-in Welcome Simulator (Zero Network Overhead)
         if (presetId === 'welcome') {
+          if (typeof global.parseAst !== 'function' && !(typeof window !== 'undefined' && typeof window.parseAst === 'function')) {
+            const _llWelcome = global.ASTLazyLoader || (typeof window !== 'undefined' ? window.ASTLazyLoader : null);
+            if (_llWelcome && typeof _llWelcome.ensureParser === 'function') {
+              try { await _llWelcome.ensureParser(); } catch (_) {}
+            }
+            if (this._loadSequence !== loadSeq) {
+              return this.scene;
+            }
+          }
+          if (this._cachedWelcomeScene && !this._cachedWelcomeScene._parsedWithAstParser) {
+            this._cachedWelcomeScene = null;
+          }
           const welcomeScene = this.getBuiltinWelcomeScene();
           this.activePresetId = 'welcome';
           this.scene = welcomeScene;
@@ -431,41 +443,66 @@
               ].filter(Boolean);
             };
 
-            const fetchAsset = async (ext) => {
+            const fetchAsset = async (ext, targetScene, targetId) => {
               const isBinary = ext === 'astb';
+              const s = targetScene || registryScene || {};
+              const sid = targetId || sceneId;
+              const baseStem = s.base || sid;
               const candidateUrls = [];
 
               if (isBinary) {
-                if (registryScene?.astbFile) {
-                  candidateUrls.push(...resolveManifestUrl(registryScene.astbFile));
-                } else if (!registryScene?.astFile || !registryScene.astFile.endsWith('.ast') || registryScene.astFile.includes('cartridges/')) {
+                if (s.astbFile) {
+                  candidateUrls.push(...resolveManifestUrl(s.astbFile));
+                }
+                candidateUrls.push(
+                  `${repoBase}bytecode/${baseStem}.astb`,
+                  `./bytecode/${baseStem}.astb`,
+                  isInPlayerSubdir ? `../bytecode/${baseStem}.astb` : null
+                );
+                if (baseStem !== sid) {
                   candidateUrls.push(
-                    `${repoBase}bytecode/${sceneId}.astb`,
-                    `./bytecode/${sceneId}.astb`,
-                    isInPlayerSubdir ? `../bytecode/${sceneId}.astb` : null
+                    `${repoBase}bytecode/${sid}.astb`,
+                    `./bytecode/${sid}.astb`,
+                    isInPlayerSubdir ? `../bytecode/${sid}.astb` : null
                   );
                 }
               } else if (ext === 'svg') {
-                if (registryScene?.svgFile) {
-                  candidateUrls.push(...resolveManifestUrl(registryScene.svgFile));
-                } else {
+                if (s.svgFile) {
+                  candidateUrls.push(...resolveManifestUrl(s.svgFile));
+                }
+                candidateUrls.push(
+                  `${repoBase}cartridges/${baseStem}.svg`,
+                  `./cartridges/${baseStem}.svg`,
+                  isInPlayerSubdir ? `../cartridges/${baseStem}.svg` : null
+                );
+                if (baseStem !== sid) {
                   candidateUrls.push(
-                    `${repoBase}cartridges/${sceneId}.svg`,
-                    `./cartridges/${sceneId}.svg`,
-                    isInPlayerSubdir ? `../cartridges/${sceneId}.svg` : null
+                    `${repoBase}cartridges/${sid}.svg`,
+                    `./cartridges/${sid}.svg`,
+                    isInPlayerSubdir ? `../cartridges/${sid}.svg` : null
                   );
                 }
               } else if (ext === 'ast') {
-                if (registryScene?.astFile) {
-                  candidateUrls.push(...resolveManifestUrl(registryScene.astFile));
-                } else {
+                if (s.astFile) {
+                  candidateUrls.push(...resolveManifestUrl(s.astFile));
+                }
+                candidateUrls.push(
+                  `${repoBase}cartridges/${baseStem}.ast`,
+                  `./cartridges/${baseStem}.ast`,
+                  isInPlayerSubdir ? `../cartridges/${baseStem}.ast` : null
+                );
+                if (baseStem !== sid) {
                   candidateUrls.push(
-                    `${repoBase}cartridges/${sceneId}.ast`,
-                    `./cartridges/${sceneId}.ast`,
-                    isInPlayerSubdir ? `../cartridges/${sceneId}.ast` : null,
-                    `${repoBase}docs/${sceneId}.ast`
+                    `${repoBase}cartridges/${sid}.ast`,
+                    `./cartridges/${sid}.ast`,
+                    isInPlayerSubdir ? `../cartridges/${sid}.ast` : null
                   );
                 }
+                candidateUrls.push(
+                  `${repoBase}docs/${sid}.ast`,
+                  `./docs/${sid}.ast`,
+                  isInPlayerSubdir ? `../docs/${sid}.ast` : null
+                );
               }
 
               for (const url of Array.from(new Set(candidateUrls.filter(Boolean)))) {
@@ -473,93 +510,131 @@
                   const res = await fetch(url);
                   if (!res.ok) continue;
 
-                if (isBinary) {
-                  const buf = await res.arrayBuffer();
-                  if (buf && buf.byteLength >= 16) {
-                    const u8 = new Uint8Array(buf, 0, 4);
-                    if (u8[0] === 0x41 && u8[1] === 0x53 && u8[2] === 0x54 && u8[3] === 0x42) {
-                      return buf;
+                  if (isBinary) {
+                    const buf = await res.arrayBuffer();
+                    if (buf && buf.byteLength >= 16) {
+                      const u8 = new Uint8Array(buf, 0, 4);
+                      if (u8[0] === 0x41 && u8[1] === 0x53 && u8[2] === 0x54 && u8[3] === 0x42) {
+                        return buf;
+                      }
                     }
+                    continue;
                   }
-                  continue;
-                }
 
-                const text = await res.text();
-                const trimmed = text.trim();
+                  const text = await res.text();
+                  const trimmed = text.trim();
 
-                // Guard against fallback HTML 200 responses
-                if (trimmed.startsWith('<!DOCTYPE') || trimmed.startsWith('<html')) {
-                  continue;
-                }
+                  // Guard against fallback HTML 200 responses
+                  if (trimmed.startsWith('<!DOCTYPE') || trimmed.startsWith('<html')) {
+                    continue;
+                  }
 
-                // Validate payload matches requested file extension
-                if (ext === 'svg' && !trimmed.includes('<svg')) {
-                  continue;
-                }
-                if (
-                  ext === 'ast' &&
-                  !trimmed.startsWith('(') &&
-                  !trimmed.startsWith(';') &&
-                  !trimmed.includes('(:scene') &&
-                  !trimmed.includes('(:cartridge') &&
-                  !trimmed.includes('<svg')
-                ) {
-                  continue;
-                }
+                  // Validate payload matches requested file extension
+                  if (ext === 'svg' && !trimmed.includes('<svg')) {
+                    continue;
+                  }
+                  if (
+                    ext === 'ast' &&
+                    !trimmed.startsWith('(') &&
+                    !trimmed.startsWith(';') &&
+                    !trimmed.includes('(:scene') &&
+                    !trimmed.includes('(:cartridge') &&
+                    !trimmed.includes('<svg')
+                  ) {
+                    continue;
+                  }
 
-                // Return exact untrimmed text so runtime SHA-256 verification matches signed disk digests byte-for-byte
-                return text;
-              } catch (_) {
-                // Fall through to next candidate URL
-              }
-            }
-
-            return null;
-          };
-
-          parsedAst = null;
-          var loadedAstbBuffer = null;
-          try {
-            const [foundBytecode, foundSvg] = await Promise.all([
-              fetchAsset('astb'),
-              fetchAsset('svg')
-            ]);
-            if (foundSvg) svgText = foundSvg;
-            if (foundBytecode) {
-              loadedAstbBuffer = foundBytecode;
-              try {
-                parsedAst = this.decompileBytecode(foundBytecode);
-                if (!svgText && parsedAst && parsedAst.svgMarkup) {
-                  svgText = parsedAst.svgMarkup;
-                }
-              } catch (err) {
-                console.warn('[AST Engine] Bytecode decompression failed, falling back to AST for', presetId, err);
-              }
-            }
-            if (
-              !parsedAst ||
-              (!parsedAst.completeBinary && (
-                (!parsedAst.uiControls && (!parsedAst.inputs || parsedAst.inputs.length === 0)) ||
-                (parsedAst.inputs && parsedAst.inputs.some(i => i && ((i.type === 'select' && (!i.options || i.options.length === 0)) || (i.min === 0 && i.max === 0 && !i.options)))) ||
-                (parsedAst.vars && Object.values(parsedAst.vars).some(v => typeof v === 'string')) ||
-                !parsedAst.bindings || parsedAst.bindings.length === 0 ||
-                !parsedAst.computed || parsedAst.computed.length === 0 ||
-                !parsedAst.gestures || parsedAst.gestures.length === 0 ||
-                parsedAst.gestures.some(g => g && g.fromBytecode)
-              ))
-            ) {
-              const foundAst = await fetchAsset('ast');
-              if (foundAst) {
-                astText = foundAst;
-                if (!svgText && foundAst.includes('<svg')) {
-                  svgText = foundAst;
+                  // Return exact untrimmed text so runtime SHA-256 verification matches signed disk digests byte-for-byte
+                  return text;
+                } catch (_) {
+                  // Fall through to next candidate URL
                 }
               }
+
+              return null;
+            };
+
+            parsedAst = null;
+            var loadedAstbBuffer = null;
+
+            const runFetchPass = async (targetScene, targetId) => {
+              const [foundBytecode, foundSvg] = await Promise.all([
+                fetchAsset('astb', targetScene, targetId),
+                fetchAsset('svg', targetScene, targetId)
+              ]);
+              if (foundSvg) svgText = foundSvg;
+              if (foundBytecode) {
+                loadedAstbBuffer = foundBytecode;
+                try {
+                  parsedAst = this.decompileBytecode(foundBytecode);
+                  if (!svgText && parsedAst && parsedAst.svgMarkup) {
+                    svgText = parsedAst.svgMarkup;
+                  }
+                } catch (err) {
+                  console.warn('[AST Engine] Bytecode decompression failed, falling back to AST for', targetId || presetId, err);
+                }
+              }
+              if (
+                !parsedAst ||
+                (!parsedAst.completeBinary && (
+                  (!parsedAst.uiControls && (!parsedAst.inputs || parsedAst.inputs.length === 0)) ||
+                  (parsedAst.inputs && parsedAst.inputs.some(i => i && ((i.type === 'select' && (!i.options || i.options.length === 0)) || (i.min === 0 && i.max === 0 && !i.options)))) ||
+                  (parsedAst.vars && Object.values(parsedAst.vars).some(v => typeof v === 'string')) ||
+                  !parsedAst.bindings || parsedAst.bindings.length === 0 ||
+                  !parsedAst.computed || parsedAst.computed.length === 0 ||
+                  !parsedAst.gestures || parsedAst.gestures.length === 0 ||
+                  parsedAst.gestures.some(g => g && g.fromBytecode)
+                ))
+              ) {
+                const foundAst = await fetchAsset('ast', targetScene, targetId);
+                if (foundAst) {
+                  astText = foundAst;
+                  if (!svgText && foundAst.includes('<svg')) {
+                    svgText = foundAst;
+                  }
+                }
+              }
+            };
+
+            try {
+              await runFetchPass(registryScene, sceneId);
+
+              // Cold-boot dynamic manifest resolution: if direct filename lookup missed (e.g. Oak ID
+              // like OAK-KS2-RE-001 or declared :id differing from disk stem like inverted-pendulum-dyno),
+              // hydrate scenes.manifest.json once and retry using the discovered manifest record.
+              if (
+                !svgText &&
+                !astText &&
+                !parsedAst &&
+                global.ASTSceneRegistry &&
+                typeof global.ASTSceneRegistry.autoDiscover === 'function'
+              ) {
+                await global.ASTSceneRegistry.autoDiscover();
+                if (this._loadSequence !== loadSeq) {
+                  return this.scene;
+                }
+                const resolvedId = typeof global.ASTSceneRegistry.normalizeId === 'function'
+                  ? global.ASTSceneRegistry.normalizeId(presetId)
+                  : presetId;
+                const discoveredScene = global.ASTSceneRegistry.get(resolvedId) || global.ASTSceneRegistry.get(presetId);
+                if (discoveredScene) {
+                  registryScene = discoveredScene;
+                  if (resolvedId && resolvedId !== presetId) {
+                    presetId = resolvedId;
+                    this.activePresetId = resolvedId;
+                  }
+                  if (discoveredScene.svgMarkup || discoveredScene.svgText) {
+                    svgText = discoveredScene.svgMarkup || discoveredScene.svgText;
+                    astText = discoveredScene.astSource || discoveredScene.astText || astText;
+                  } else {
+                    await runFetchPass(discoveredScene, discoveredScene.id || resolvedId);
+                  }
+                }
+              }
+            } catch (e) {
+              console.warn('[AST Engine] Asset fetch notice for:', presetId, e);
             }
-          } catch (e) {
-            console.warn('[AST Engine] Asset fetch notice for:', presetId, e);
           }
-        }
 
         // Offline air-gap fallback to cached builtin vault entry if network fetch was unavailable
         if (!svgText && offlineVaultFallback) {
@@ -572,7 +647,18 @@
 
         // Secondary fallback for core cartridges if network fetch failed on GitHub Pages
         if (!svgText && global.ASTSceneRegistry) {
-          const fb = global.ASTSceneRegistry.get(presetId);
+          let fb = global.ASTSceneRegistry.get(presetId);
+          if (
+            (!fb || (!fb.svgMarkup && !fb.svgText)) &&
+            typeof global.ASTSceneRegistry.hasEmbeddedFallback === 'function' &&
+            global.ASTSceneRegistry.hasEmbeddedFallback(presetId)
+          ) {
+            const _llFb = global.ASTLazyLoader || (typeof window !== 'undefined' ? window.ASTLazyLoader : null);
+            if (_llFb && typeof _llFb.ensureRegistryFallbacks === 'function') {
+              try { await _llFb.ensureRegistryFallbacks(); } catch (_) {}
+              fb = global.ASTSceneRegistry.get(presetId);
+            }
+          }
           if (fb && (fb.svgMarkup || fb.svgText)) {
             svgText = fb.svgMarkup || fb.svgText || '';
             astText = fb.astSource || fb.astText || '';
@@ -600,6 +686,15 @@
         }
 
         if (astText) {
+          if (typeof global.parseAst !== 'function' && !(typeof window !== 'undefined' && typeof window.parseAst === 'function')) {
+            const _llParser = global.ASTLazyLoader || (typeof window !== 'undefined' ? window.ASTLazyLoader : null);
+            if (_llParser && typeof _llParser.ensureParser === 'function') {
+              try { await _llParser.ensureParser(); } catch (_) {}
+            }
+          }
+          if (this._loadSequence !== loadSeq) {
+            return this.scene;
+          }
           try {
             const textParsed = this.parseAst(astText);
             if (textParsed) {
@@ -762,17 +857,24 @@
           updatedAt: Date.now()
         });
 
-        // Auto-register dynamically found built-in scene (skip fake remote paths for Local Vault / custom SWF presets)
+        // Auto-register dynamically found built-in scene while preserving manifest metadata
         if (!isLocalVaultCustom && global.ASTSceneRegistry && typeof global.ASTSceneRegistry.register === 'function') {
+          const fileBase = registryScene.base || presetId;
           global.ASTSceneRegistry.register(presetId, {
             id: presetId,
+            base: fileBase,
+            type: scene.type || registryScene.type || 'Sim',
+            kind: registryScene.kind,
+            isPlayableScene: registryScene.isPlayableScene,
             title: scene.title,
             stage: scene.stage,
             duration: scene.duration,
+            oakId: registryScene.oakId,
+            oakUnit: registryScene.oakUnit,
             has3D: scene.has3D,
-            svgFile: `cartridges/${presetId}.svg`,
-            astFile: `cartridges/${presetId}.ast`,
-            astbFile: `bytecode/${presetId}.astb`
+            svgFile: registryScene.svgFile || `cartridges/${fileBase}.svg`,
+            astFile: registryScene.astFile || `cartridges/${fileBase}.ast`,
+            astbFile: registryScene.astbFile !== undefined ? registryScene.astbFile : `bytecode/${fileBase}.astb`
           });
         }
         this.emit('scene_registered', { id: presetId, scene });
@@ -793,6 +895,43 @@
         typeof scene.mount === 'function'
       );
       this.isContinuousSim = isContinuousSim;
+
+      // Lazily load optional engine subsystems required by this scene BEFORE mounting (zero race conditions)
+      const _llSubs = global.ASTLazyLoader || (typeof window !== 'undefined' ? window.ASTLazyLoader : null);
+      if (_llSubs) {
+        const subTasks = [];
+        const needsPhysics = Boolean(
+          scene.physics ||
+          (Array.isArray(scene.emitters) && scene.emitters.length > 0) ||
+          (Array.isArray(scene.particlePools) && scene.particlePools.length > 0) ||
+          (scene.astSource && /:(?:physics|emitter|particle-pool|verlet)\b/i.test(scene.astSource))
+        );
+        if (needsPhysics && (!this.physics || !global.VectorEmitterCollection) && typeof _llSubs.ensurePhysics === 'function') {
+          subTasks.push(_llSubs.ensurePhysics(this).catch(() => null));
+        }
+
+        const needs3D = Boolean(
+          scene.has3D ||
+          scene.camera ||
+          (Array.isArray(scene.rawBindings) && scene.rawBindings.some(b => b && typeof b.type === 'string' && b.type.startsWith('3d-'))) ||
+          (Array.isArray(scene.bindings) && scene.bindings.some(b => b && typeof b.type === 'string' && b.type.startsWith('3d-')))
+        );
+        if (needs3D && !global.AST3DEngine && !(typeof window !== 'undefined' && window.AST3DEngine) && typeof _llSubs.ensure3D === 'function') {
+          subTasks.push(_llSubs.ensure3D().catch(() => null));
+        }
+
+        const needsStateMachine = Boolean(Array.isArray(scene.stateMachines) && scene.stateMachines.length > 0);
+        if (needsStateMachine && !global.ASTStateMachine && !(typeof window !== 'undefined' && window.ASTStateMachine) && typeof _llSubs.ensureStateScorm === 'function') {
+          subTasks.push(_llSubs.ensureStateScorm(this).catch(() => null));
+        }
+
+        if (subTasks.length > 0) {
+          await Promise.all(subTasks);
+          if (this._loadSequence !== loadSeq) {
+            return this.scene;
+          }
+        }
+      }
 
       this._applyScenePhysics(scene);
 
@@ -932,6 +1071,25 @@
       astText = svgText;
     }
 
+    const needsAstParse = Boolean(
+      astText && typeof astText === 'string' &&
+      (astText.trim().startsWith('(') || astText.includes('(:scene') || astText.includes('(:cartridge'))
+    );
+    const hasParser = typeof global.parseAst === 'function' || (typeof window !== 'undefined' && typeof window.parseAst === 'function');
+    if (needsAstParse && !hasParser) {
+      const _ll = global.ASTLazyLoader || (typeof window !== 'undefined' ? window.ASTLazyLoader : null);
+      if (_ll && typeof _ll.ensureParser === 'function') {
+        this._customMountedPresetId = id;
+        this._customMountedAt = Date.now();
+        return _ll.ensureParser()
+          .catch(() => null)
+          .then(() => ASTSceneLoaderMethods.prototype._finalizeLoadSceneData.call(this, id, sceneData, svgText, astText, shouldPlay));
+      }
+    }
+    return ASTSceneLoaderMethods.prototype._finalizeLoadSceneData.call(this, id, sceneData, svgText, astText, shouldPlay);
+  }
+
+  _finalizeLoadSceneData(id, sceneData, svgText, astText, shouldPlay = false) {
     // If raw AST text is provided, parse it to extract rich interactive properties
     let parsedAst = null;
     if (astText && typeof astText === 'string' && (astText.trim().startsWith('(') || astText.includes('(:scene') || astText.includes('(:cartridge'))) {
@@ -1024,13 +1182,80 @@
   mountCartridge(cartridge) {
     return this.initScene(cartridge);
   }
+
+  async loadFromFile(file, shouldPlay = false) {
+    let ingest = global.ASTFileIngest || (typeof window !== 'undefined' ? window.ASTFileIngest : null);
+    if (!ingest) {
+      const _ll = global.ASTLazyLoader || (typeof window !== 'undefined' ? window.ASTLazyLoader : null);
+      if (_ll && typeof _ll.ensureFileIngest === 'function') {
+        ingest = await _ll.ensureFileIngest().catch(() => null);
+      }
+    }
+    return ingest && typeof ingest.loadFromFile === 'function' ? ingest.loadFromFile.call(this, file, shouldPlay) : false;
+  }
+
+  async readFileAsText(file) {
+    let ingest = global.ASTFileIngest || (typeof window !== 'undefined' ? window.ASTFileIngest : null);
+    if (!ingest) {
+      const _ll = global.ASTLazyLoader || (typeof window !== 'undefined' ? window.ASTLazyLoader : null);
+      if (_ll && typeof _ll.ensureFileIngest === 'function') {
+        ingest = await _ll.ensureFileIngest().catch(() => null);
+      }
+    }
+    return ingest && typeof ingest.readFileAsText === 'function' ? ingest.readFileAsText.call(this, file) : '';
+  }
+
+  async loadFiles(fileList, shouldPlay = false) {
+    let ingest = global.ASTFileIngest || (typeof window !== 'undefined' ? window.ASTFileIngest : null);
+    if (!ingest) {
+      const _ll = global.ASTLazyLoader || (typeof window !== 'undefined' ? window.ASTLazyLoader : null);
+      if (_ll && typeof _ll.ensureFileIngest === 'function') {
+        ingest = await _ll.ensureFileIngest().catch(() => null);
+      }
+    }
+    return ingest && typeof ingest.loadFiles === 'function' ? ingest.loadFiles.call(this, fileList, shouldPlay) : false;
+  }
+
+  async loadFromPayload(payload, shouldPlay = false) {
+    let ingest = global.ASTFileIngest || (typeof window !== 'undefined' ? window.ASTFileIngest : null);
+    if (!ingest) {
+      const _ll = global.ASTLazyLoader || (typeof window !== 'undefined' ? window.ASTLazyLoader : null);
+      if (_ll && typeof _ll.ensureFileIngest === 'function') {
+        ingest = await _ll.ensureFileIngest().catch(() => null);
+      }
+    }
+    return ingest && typeof ingest.loadFromPayload === 'function' ? ingest.loadFromPayload.call(this, payload, shouldPlay) : false;
+  }
+
+  async loadFromUrl(url, shouldPlay = false) {
+    let ingest = global.ASTFileIngest || (typeof window !== 'undefined' ? window.ASTFileIngest : null);
+    if (!ingest) {
+      const _ll = global.ASTLazyLoader || (typeof window !== 'undefined' ? window.ASTLazyLoader : null);
+      if (_ll && typeof _ll.ensureFileIngest === 'function') {
+        ingest = await _ll.ensureFileIngest().catch(() => null);
+      }
+    }
+    return ingest && typeof ingest.loadFromUrl === 'function' ? ingest.loadFromUrl.call(this, url, shouldPlay) : false;
+  }
+
+  renderErrorPlaceholder(identifier, message) {
+    const ingest = global.ASTFileIngest || (typeof window !== 'undefined' ? window.ASTFileIngest : null);
+    if (ingest && typeof ingest.renderErrorPlaceholder === 'function') {
+      ingest.renderErrorPlaceholder.call(this, identifier, message);
+      return;
+    }
+    const _ll = global.ASTLazyLoader || (typeof window !== 'undefined' ? window.ASTLazyLoader : null);
+    if (_ll && typeof _ll.ensureFileIngest === 'function') {
+      _ll.ensureFileIngest().then((mod) => {
+        if (mod && typeof mod.renderErrorPlaceholder === 'function') {
+          mod.renderErrorPlaceholder.call(this, identifier, message);
+        }
+      }).catch(() => {});
+    }
+  }
   }
 
   const ASTSceneLoader = {};
-  const _ingest = global.ASTFileIngest || (typeof window !== 'undefined' ? window.ASTFileIngest : null);
-  if (_ingest && typeof _ingest === 'object') {
-    Object.assign(ASTSceneLoader, _ingest);
-  }
   const _integrity = global.ASTSvgIntegrity || (typeof window !== 'undefined' ? window.ASTSvgIntegrity : null);
   if (_integrity && typeof _integrity === 'object') {
     Object.assign(ASTSceneLoader, _integrity);

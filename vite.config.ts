@@ -17,18 +17,25 @@ function astSceneAutoFinder(): import('vite').Plugin {
     ].filter((d) => fs.existsSync(d));
   };
 
-  const normalizeType = (rawType: string | null, id: string) => {
+  const inferType = (rawType: string | null, content: string) => {
+    const stripped = content.replace(/;[^\n]*/g, '').trim();
+    if (/^\(:cartridge\b/i.test(stripped) || /:type\s+:data\b/i.test(content)) return 'Data';
     if (rawType) {
       const clean = rawType.replace(/^"|"$/g, '').trim().toLowerCase();
       if (clean === 'sim' || clean === 'simulation' || clean === 'interactive') return 'Sim';
       if (clean === 'slide' || clean === 'slides' || clean === 'presentation') return 'Slide';
       if (clean === 'app' || clean === 'application' || clean === 'tool' || clean === 'lab') return 'App';
+      if (clean === 'film' || clean === 'video' || clean === 'movie') return 'Film';
       if (clean === 'data' || clean === 'question' || clean === 'deck' || clean === 'quiz' || clean === 'dataset') return 'Data';
     }
-    if (id.startsWith('oak-data-') || id.includes('-data-')) return 'Data';
-    if (['phonics-lab', 'languages', 'fish-tank'].includes(id)) return 'App';
-    if (['church-tour', 'photosynthesis', 'water-cycle', 'dna-helix', 'shakespeare', 'fractions', 'times-tables', 'bodmas'].includes(id)) return 'Slide';
-    return 'Sim';
+    if (/:video\s+|:film\s+/i.test(content)) return 'Film';
+    const hasSubtitles = /:subtitles\s*\(/i.test(content);
+    const hasGestures = /:gestures\s*\(/i.test(content) || /:draggable\s+/i.test(content);
+    const hasCheckpoints = /:interactive\s*\(/i.test(content) || /:checkpoint\s+/i.test(content);
+    const hasPhysics = /:physics\s*\(/i.test(content) || /:emitter\s+/i.test(content);
+    if (hasSubtitles && !hasGestures && !hasPhysics) return 'Slide';
+    if (hasGestures || hasPhysics || hasCheckpoints) return 'Sim';
+    return 'App';
   };
 
   const getScenes = () => {
@@ -42,36 +49,55 @@ function astSceneAutoFinder(): import('vite').Plugin {
       const astFiles = files.filter(f => f.endsWith('.ast')).sort();
 
       for (const file of astFiles) {
-        const id = file.replace('.ast', '');
-        if (seen.has(id)) continue;
-        const svgPath = path.join(dir, `${id}.svg`);
+        const base = file.replace(/\.ast$/, '');
+        const svgPath = path.join(dir, `${base}.svg`);
         if (!fs.existsSync(svgPath)) continue;
-        seen.add(id);
 
         const fullPath = path.join(dir, file);
         const content = fs.readFileSync(fullPath, 'utf8');
-        const rawTypeMatch = content.match(/:type\s+("Sim"|"Slide"|"App"|"[^"]+"|[^\s\)]+)/i);
+        const idMatch = content.match(/:id\s+(?:"([^"]+)"|([^\s\)]+))/i);
+        const id = (idMatch && (idMatch[1] || idMatch[2])) || base;
+        if (seen.has(id)) continue;
+        seen.add(id);
+
+        const rawTypeMatch = content.match(/:type\s+("Sim"|"Slide"|"App"|"Film"|"Data"|"[^"]+"|[^\s\)]+)/i);
         const rawType = rawTypeMatch ? rawTypeMatch[1] : null;
-        const type = normalizeType(rawType, id);
+        const type = inferType(rawType, content);
+        const isDataPack = type === 'Data';
         const titleMatch = content.match(/:title\s+"([^"]+)"/i);
         const stageMatch = content.match(/:stage\s+"([^"]+)"/i);
         const durationMatch = content.match(/:duration\s+([\d\.]+)/i);
+        const oakIdMatch = content.match(/:oak-?id\s+"([^"]+)"/i) || content.match(/:oak\s+"([^"]+)"/i);
+        const oakUnitMatch = content.match(/:oak-?unit\s+"([^"]+)"/i) || content.match(/:unit\s+"([^"]+)"/i);
+        const videoMatch = content.match(/:video\s+"([^"]+)"/i) || content.match(/:film\s+"([^"]+)"/i);
+        const videoFitMatch = content.match(/:video-?fit\s+"([^"]+)"/i) || content.match(/:videoFit\s+"([^"]+)"/i);
+        const stage = stageMatch ? stageMatch[1] : 'CURRICULUM';
         const keyframeCount = (content.match(/\(:t\s+[\d\.]+/gi) || []).length;
         const subtitleCount = (content.match(/\(:start\s+[\d\.]+/gi) || []).length;
         const bindingsCount = (content.match(/\(:target\s+/gi) || []).length;
         const has3D = content.includes(':3d-') || content.includes(':camera');
+        const kind = isDataPack
+          ? 'data'
+          : (/BENCHMARK|STRESS/i.test(stage) ? 'benchmark' : (/ARCHITECTURE|SYSTEM DOC/i.test(stage) ? 'doc' : 'lab'));
 
         scenes.push({
           id,
+          base,
           type,
+          kind,
+          isPlayableScene: !isDataPack,
           title: titleMatch ? titleMatch[1] : id,
-          stage: stageMatch ? stageMatch[1] : 'CURRICULUM',
+          stage,
           duration: durationMatch ? parseFloat(durationMatch[1]) : 14.0,
+          oakId: oakIdMatch ? oakIdMatch[1] : null,
+          oakUnit: oakUnitMatch ? oakUnitMatch[1] : null,
           has3D,
           nodes3DCount: has3D ? 1 : 0,
-          svgFile: `cartridges/${id}.svg`,
-          astFile: `cartridges/${id}.ast`,
-          astbFile: `bytecode/${id}.astb`,
+          svgFile: `cartridges/${base}.svg`,
+          astFile: `cartridges/${base}.ast`,
+          astbFile: `bytecode/${base}.astb`,
+          video: videoMatch ? videoMatch[1] : null,
+          videoFit: videoFitMatch ? videoFitMatch[1] : 'contain',
           keyframeCount,
           subtitleCount,
           bindingsCount
@@ -81,6 +107,19 @@ function astSceneAutoFinder(): import('vite').Plugin {
     return scenes;
   };
 
+  const toPlayerRelativePayload = (scenes: any[]) => ({
+    version: '2.6.0',
+    generatedAt: new Date().toISOString(),
+    totalScenes: scenes.length,
+    scenes: scenes.map((s) => ({
+      ...s,
+      svgFile: `../${s.svgFile}`,
+      astFile: `../${s.astFile}`,
+      astbFile: `../${s.astbFile}`,
+      video: s.video && s.video.startsWith('/') ? `..${s.video}` : s.video
+    }))
+  });
+
   return {
     name: 'ast-scene-auto-finder',
     configureServer(server) {
@@ -89,16 +128,21 @@ function astSceneAutoFinder(): import('vite').Plugin {
         if (
           url === '/api/scenes' ||
           url === '/player/api/scenes' ||
+          url === '/scenes.manifest.json' ||
+          url === '/scenes-config.json' ||
           url === '/player/scenes.manifest.json' ||
           url === '/player/scenes-config.json'
         ) {
           const scenes = getScenes();
-          const payload = {
-            version: '2.6.0',
-            generatedAt: new Date().toISOString(),
-            totalScenes: scenes.length,
-            scenes
-          };
+          const isPlayerSub = url.startsWith('/player/');
+          const payload = isPlayerSub
+            ? toPlayerRelativePayload(scenes)
+            : {
+                version: '2.6.0',
+                generatedAt: new Date().toISOString(),
+                totalScenes: scenes.length,
+                scenes
+              };
           res.setHeader('Content-Type', 'application/json');
           res.setHeader('Cache-Control', 'no-cache');
           res.end(JSON.stringify(payload));
@@ -109,22 +153,24 @@ function astSceneAutoFinder(): import('vite').Plugin {
     },
     buildStart() {
       const scenes = getScenes();
-      const payload = {
+      const rootPayload = {
         version: '2.6.0',
         generatedAt: new Date().toISOString(),
         totalScenes: scenes.length,
         scenes
       };
-      
+      const playerPayload = toPlayerRelativePayload(scenes);
+
+      const staticDir = path.resolve(import.meta.dirname, 'static');
       const playerDir = path.resolve(import.meta.dirname, 'static/player');
       if (!fs.existsSync(playerDir)) {
         fs.mkdirSync(playerDir, { recursive: true });
       }
 
-      const manifestPath = path.join(playerDir, 'scenes.manifest.json');
-      const configPath = path.join(playerDir, 'scenes-config.json');
-      fs.writeFileSync(manifestPath, JSON.stringify(payload, null, 2));
-      fs.writeFileSync(configPath, JSON.stringify(payload, null, 2));
+      fs.writeFileSync(path.join(playerDir, 'scenes.manifest.json'), JSON.stringify(playerPayload, null, 2));
+      fs.writeFileSync(path.join(playerDir, 'scenes-config.json'), JSON.stringify(playerPayload, null, 2));
+      fs.writeFileSync(path.join(staticDir, 'scenes.manifest.json'), JSON.stringify(rootPayload, null, 2));
+      fs.writeFileSync(path.join(staticDir, 'scenes-config.json'), JSON.stringify(rootPayload, null, 2));
     }
   };
 }

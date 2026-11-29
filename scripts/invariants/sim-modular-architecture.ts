@@ -29,6 +29,14 @@ export async function runModularArchitectureInvariants(): Promise<number> {
     const lazyLoaderSrc = fs.readFileSync(path.join(process.cwd(), 'static', 'player', 'ast-lazy-loader.js'), 'utf8');
 
     const LAZY_PLAYER_MODULES = new Set([
+      'ast-registry-fallbacks.js',
+      'ast-parser.js',
+      'ast-physics.js',
+      'ast-3d.js',
+      'ast-file-ingest.js',
+      'ast-state-scorm.js',
+      'player-ui-checkpoints.js',
+      'site-gestures-whiteboard.js',
       'ast-compiler.js',
       'ast-phet-bridge.js',
       'ast-profiler.js',
@@ -78,7 +86,7 @@ export async function runModularArchitectureInvariants(): Promise<number> {
     }
     const loaderIdxRoot = playerHtml.indexOf('player/ast-loader.js');
     const loaderIdxStandalone = playerIndexHtml.indexOf('./ast-loader.js');
-    for (const loaderPeer of ['ast-file-ingest.js', 'ast-svg-integrity.js']) {
+    for (const loaderPeer of ['ast-svg-integrity.js']) {
       assert.ok(playerHtml.indexOf(`player/${loaderPeer}`) < loaderIdxRoot, `player.html must load ${loaderPeer} strictly before ast-loader.js`);
       assert.ok(playerIndexHtml.indexOf(`./${loaderPeer}`) < loaderIdxStandalone, `player/index.html must load ${loaderPeer} strictly before ast-loader.js`);
     }
@@ -105,8 +113,50 @@ export async function runModularArchitectureInvariants(): Promise<number> {
     llSb.globalThis = llSb;
     vm.runInNewContext(lazyLoaderSrc, llSb, { filename: 'static/player/ast-lazy-loader.js' });
     const ll = llSb.ASTLazyLoader || llSb.window.ASTLazyLoader;
-    assert.ok(ll && typeof ll.ensureStudio === 'function' && typeof ll.ensureBroadcast === 'function' && typeof ll.ensureProfiler === 'function' && typeof ll.ensureEventBus === 'function' && typeof ll.ensureAvm1Vm === 'function' && typeof ll.ensureAvm2Vm === 'function', 'ast-lazy-loader.js must export ASTLazyLoader bundle helpers');
-    assert.strictEqual(Object.keys(ll.LAZY_MODULES).length, 15, 'ASTLazyLoader.LAZY_MODULES must declare all 15 deferred modules');
+    assert.ok(
+      ll &&
+      typeof ll.ensureRegistryFallbacks === 'function' &&
+      typeof ll.ensureParser === 'function' &&
+      typeof ll.ensurePhysics === 'function' &&
+      typeof ll.ensure3D === 'function' &&
+      typeof ll.ensureFileIngest === 'function' &&
+      typeof ll.ensureStateScorm === 'function' &&
+      typeof ll.ensureCheckpoints === 'function' &&
+      typeof ll.ensureWhiteboard === 'function' &&
+      typeof ll.ensureStudio === 'function' &&
+      typeof ll.ensureBroadcast === 'function' &&
+      typeof ll.ensureProfiler === 'function' &&
+      typeof ll.ensureEventBus === 'function' &&
+      typeof ll.ensureAvm1Vm === 'function' &&
+      typeof ll.ensureAvm2Vm === 'function',
+      'ast-lazy-loader.js must export all ASTLazyLoader bundle helpers'
+    );
+    assert.strictEqual(Object.keys(ll.LAZY_MODULES).length, 23, 'ASTLazyLoader.LAZY_MODULES must declare all 23 deferred modules');
+
+    // Verify zero-hardcoding manifest-driven ast-registry.js + lazy ast-registry-fallbacks.js hydration contract
+    const regSb: any = { console, Object, Set, Array, Boolean, String, Number, JSON, window: {} };
+    regSb.globalThis = regSb;
+    vm.runInNewContext(fs.readFileSync(path.join(process.cwd(), 'static', 'player', 'ast-registry.js'), 'utf8'), regSb, { filename: 'static/player/ast-registry.js' });
+    const reg = regSb.ASTSceneRegistry || regSb.window.ASTSceneRegistry;
+    assert.strictEqual(reg.list().length, 0, 'ast-registry.js must start with 0 hardcoded curriculum scenes');
+    assert.ok(reg && reg.hasEmbeddedFallback('pythagoras') && reg.hasEmbeddedFallback('church-tour'), 'ast-registry.js must know emergency fallback IDs without inlining ~78 KB payloads');
+    assert.strictEqual(reg.get('pythagoras'), null, 'ast-registry.js must not eagerly populate pythagoras before manifest or fallback hydration');
+
+    // Hydrate from disk-generated scenes.manifest.json and verify full metadata + dynamic alias resolution
+    const manifestJson = JSON.parse(fs.readFileSync(path.join(process.cwd(), 'static', 'player', 'scenes.manifest.json'), 'utf8'));
+    for (const sc of manifestJson.scenes) {
+      reg.register(sc.id, sc);
+    }
+    const listed = reg.list();
+    assert.strictEqual(listed.length, manifestJson.scenes.length, 'ASTSceneRegistry.list() must emit every manifest scene');
+    const churchListed = listed.find((s: any) => s.id === 'church-tour');
+    assert.ok(churchListed && churchListed.type === 'Slide', 'ASTSceneRegistry.list() must preserve scene type ("Slide") for church-tour');
+    assert.strictEqual(reg.normalizeId('OAK-KS2-RE-001'), 'church-tour', 'normalizeId must resolve Oak IDs dynamically from manifest without hardcoded alias tables');
+    assert.strictEqual(reg.normalizeId('pendulum_dyno'), 'inverted-pendulum-dyno', 'normalizeId must resolve filename base stem dynamically from manifest');
+    assert.ok(!reg.get('pythagoras').svgMarkup, 'manifest registration alone must not inline fallback SVG markup');
+
+    vm.runInNewContext(fs.readFileSync(path.join(process.cwd(), 'static', 'player', 'ast-registry-fallbacks.js'), 'utf8'), regSb, { filename: 'static/player/ast-registry-fallbacks.js' });
+    assert.ok(Boolean(reg.get('pythagoras').svgMarkup && reg.get('church-tour').svgMarkup), 'ast-registry-fallbacks.js must hydrate fallback SVG/AST payloads into ASTSceneRegistry on demand');
 
     // 27b. Verify all public module exports exist on the loaded runtime sandbox
     const modSandbox: any = {
@@ -419,12 +469,17 @@ export async function runModularArchitectureInvariants(): Promise<number> {
     for (const mod of siteGesturesPeerModules) {
       const modPath = path.join(process.cwd(), 'static', 'player', mod);
       assert.ok(fs.existsSync(modPath), `Modular gesture file static/player/${mod} must exist`);
-      assert.ok(playerHtml.includes(`player/${mod}`), `static/player.html must load player/${mod}`);
-      assert.ok(playerIndexHtml.includes(`./${mod}`), `static/player/index.html must load ./${mod}`);
       assert.ok(swJs.includes(`player/${mod}`), `static/sw.js must precache player/${mod}`);
       assert.ok(Array.isArray(playerPkg.files) && playerPkg.files.includes(mod), `static/player/package.json files[] must list ${mod}`);
-      assert.ok(playerHtml.indexOf(`player/${mod}`) < sgIdxRoot, `player.html must load ${mod} strictly before site-gestures.js`);
-      assert.ok(playerIndexHtml.indexOf(`./${mod}`) < sgIdxStandalone, `player/index.html must load ${mod} strictly before site-gestures.js`);
+      if (LAZY_PLAYER_MODULES.has(mod)) {
+        assert.ok(!playerHtml.includes(`player/${mod}`), `static/player.html must lazy-load player/${mod}`);
+        assert.ok(!playerIndexHtml.includes(`./${mod}`), `static/player/index.html must lazy-load ./${mod}`);
+      } else {
+        assert.ok(playerHtml.includes(`player/${mod}`), `static/player.html must load player/${mod}`);
+        assert.ok(playerIndexHtml.includes(`./${mod}`), `static/player/index.html must load ./${mod}`);
+        assert.ok(playerHtml.indexOf(`player/${mod}`) < sgIdxRoot, `player.html must load ${mod} strictly before site-gestures.js`);
+        assert.ok(playerIndexHtml.indexOf(`./${mod}`) < sgIdxStandalone, `player/index.html must load ${mod} strictly before site-gestures.js`);
+      }
 
       // Pure Generic VM check: zero hardcoded cartridge/scene hacks in any gesture module
       const modSrc = fs.readFileSync(modPath, 'utf8');

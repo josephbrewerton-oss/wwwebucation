@@ -30,6 +30,8 @@ function scanAndDigest() {
     'player/player-ui-controls.js',
     'player/player-ui-events.js',
     'player/player-ui.js',
+    'player/ast-registry.js',
+    'player/ast-registry-fallbacks.js',
     'player/ast-profiler.js',
     'player/ast-audio-speech.js',
     'player/ast-physics.js',

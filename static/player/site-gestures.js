@@ -465,6 +465,26 @@
       const _w = _getGesturesWhiteboard();
       if (_w && typeof _w.handleWhiteboardMessage === 'function') {
         _w.handleWhiteboardMessage.call(this, ev);
+        return;
+      }
+      const t = ev && ev.data && ev.data.type;
+      if (
+        t === 'IMPORT_WHITEBOARD_INK' ||
+        t === 'LOAD_WHITEBOARD_INK' ||
+        t === 'CLEAR_WHITEBOARD_INK' ||
+        t === 'UNDO_WHITEBOARD_INK' ||
+        t === 'REDO_WHITEBOARD_INK' ||
+        t === 'EXPORT_WHITEBOARD_INK' ||
+        t === 'TOGGLE_PEN'
+      ) {
+        const _ll = global.ASTLazyLoader || (typeof window !== 'undefined' ? window.ASTLazyLoader : null);
+        if (_ll && typeof _ll.ensureWhiteboard === 'function') {
+          _ll.ensureWhiteboard().then((mod) => {
+            if (mod && typeof mod.handleWhiteboardMessage === 'function') {
+              mod.handleWhiteboardMessage.call(this, ev);
+            }
+          }).catch(() => {});
+        }
       }
     }
 
@@ -935,7 +955,19 @@
 
     togglePen(forceState) {
       const _w = _getGesturesWhiteboard();
-      if (_w && typeof _w.togglePen === 'function') _w.togglePen.call(this, forceState);
+      if (_w && typeof _w.togglePen === 'function') {
+        _w.togglePen.call(this, forceState);
+        return;
+      }
+      if (forceState === false && !this.isPenActive) return;
+      const _ll = global.ASTLazyLoader || (typeof window !== 'undefined' ? window.ASTLazyLoader : null);
+      if (_ll && typeof _ll.ensureWhiteboard === 'function') {
+        _ll.ensureWhiteboard().then((mod) => {
+          if (mod && typeof mod.togglePen === 'function') {
+            mod.togglePen.call(this, forceState);
+          }
+        }).catch(() => {});
+      }
     }
 
     // =========================================================================
