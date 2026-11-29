@@ -1156,17 +1156,59 @@
       const evalT = t !== undefined
         ? t
         : ((this.isContinuousSim && v && typeof v.simClock === 'number') ? v.simClock : (this.progress || 0));
+      const accel = this._mathsAccelerator || null;
+      const varsVersion = accel ? accel.syncVars(v, evalT, 0).varsVersion : -1;
+      const needAllComputed = !accel || accel.computedSyncedVersion !== varsVersion;
+
+      if (accel && !needAllComputed) {
+        const tdList = accel.timeDepComputedIndices;
+        if (!tdList || tdList.length === 0) return;
+        const _M = _getAstMath();
+        for (let k = 0; k < tdList.length; k++) {
+          const comp = this.scene.computed[tdList[k]];
+          if (!comp) continue;
+          try {
+            if (typeof comp._eval !== 'function') {
+              comp._eval = this.compileAstFn(comp.expr);
+            }
+            if (typeof comp._eval === 'function') {
+              v[comp.name] = comp._eval(evalT, v, v, Math, _M.clamp, _M.lerp, _M.map, _M.rad, _M.deg, _M.dist, _M.translate, _M.rotate, _M.scale, _M.sineWave, _M.smoothstep);
+            }
+          } catch {}
+        }
+        return;
+      }
+
+      let anyStaticWritten = false;
+      const _M = _getAstMath();
       for (let i = 0; i < this.scene.computed.length; i++) {
         const comp = this.scene.computed[i];
+        if (!comp) continue;
         try {
           if (typeof comp._eval !== 'function') {
             comp._eval = this.compileAstFn(comp.expr);
           }
           if (typeof comp._eval === 'function') {
-            const _M = _getAstMath();
-            v[comp.name] = comp._eval(evalT, v, v, Math, _M.clamp, _M.lerp, _M.map, _M.rad, _M.deg, _M.dist, _M.translate, _M.rotate, _M.scale, _M.sineWave, _M.smoothstep);
+            const nextVal = comp._eval(evalT, v, v, Math, _M.clamp, _M.lerp, _M.map, _M.rad, _M.deg, _M.dist, _M.translate, _M.rotate, _M.scale, _M.sineWave, _M.smoothstep);
+            if (v[comp.name] !== nextVal) {
+              v[comp.name] = nextVal;
+              if (comp._isTimeDependent === false) anyStaticWritten = true;
+            }
+            if (accel && comp._isTimeDependent === false) {
+              comp._lastVarsVersion = varsVersion;
+            }
           }
         } catch {}
+      }
+      if (accel) {
+        const finalVer = anyStaticWritten ? accel.syncVars(v, evalT, 0).varsVersion : varsVersion;
+        accel.computedSyncedVersion = finalVer;
+        if (anyStaticWritten) {
+          for (let i = 0; i < this.scene.computed.length; i++) {
+            const comp = this.scene.computed[i];
+            if (comp && comp._isTimeDependent === false) comp._lastVarsVersion = finalVer;
+          }
+        }
       }
     }
 
@@ -1509,8 +1551,11 @@ updateActiveKeyframeAndSpeech(userSeeking = false) {
     if (this.lastTimestamp !== null) {
       const rawDeltaSec = (currentTimestamp - this.lastTimestamp) / 1000.0;
 
+      const _maths = global.ASTMathsEngine || (typeof window !== 'undefined' ? window.ASTMathsEngine : undefined);
+      const useClockBox = Boolean(_maths && typeof _maths.clockStepBox === 'function');
+
       // Optional Framerate / Power Gating (e.g. Eco 30 FPS saves mobile CPU cycles)
-      if (this.targetFps > 0) {
+      if (this.targetFps > 0 && !useClockBox) {
         const minIntervalSec = (1.0 / this.targetFps) * 0.94;
         if (rawDeltaSec < minIntervalSec) {
           if (typeof requestAnimationFrame !== 'undefined') {
@@ -1523,8 +1568,42 @@ updateActiveKeyframeAndSpeech(userSeeking = false) {
       // 2. Start VM Compute Timer
       const t0 = (this.profiler && typeof performance !== 'undefined') ? performance.now() : 0;
 
-      const deltaSec = Math.min(Math.max(rawDeltaSec, 0), 0.05);
-      this.realtimeSec = (this.realtimeSec || 0) + deltaSec;
+      if (!this.vars) this.vars = {};
+      const speedParam = typeof this.vars.speedMultiplier === 'number'
+        ? this.vars.speedMultiplier
+        : (typeof this.vars.speed === 'number'
+            ? this.vars.speed
+            : (typeof this.vars.warpSpeed === 'number'
+                ? this.vars.warpSpeed
+                : (typeof this.vars.pilgrimSpeed === 'number' ? this.vars.pilgrimSpeed : (typeof this.vars.timeWarp === 'number' ? this.vars.timeWarp : 1.0))));
+
+      let deltaSec;
+      let clockRes = null;
+      if (useClockBox) {
+        const cReq = this._clockReq || (this._clockReq = {});
+        const cOut = this._clockOut || (this._clockOut = {});
+        cReq.rawDeltaSec = rawDeltaSec;
+        cReq.progress = this.progress || 0;
+        cReq.durationSec = this.durationSec || 10.0;
+        cReq.speed = this.speed || 1.0;
+        cReq.speedParam = speedParam;
+        cReq.loop = Boolean(this.loop);
+        cReq.targetFps = this.targetFps > 0 ? this.targetFps : 60;
+        cReq.realtimeSec = this.realtimeSec || 0;
+        cReq.simClock = this.vars.simClock || 0;
+        clockRes = _maths.clockStepBox(cReq, cOut);
+        if (clockRes.gated) {
+          if (typeof requestAnimationFrame !== 'undefined') {
+            this.animationFrameId = requestAnimationFrame(this._boundTick);
+          }
+          return;
+        }
+        deltaSec = clockRes.deltaSec;
+        this.realtimeSec = clockRes.realtimeSec;
+      } else {
+        deltaSec = Math.min(Math.max(rawDeltaSec, 0), 0.05);
+        this.realtimeSec = (this.realtimeSec || 0) + deltaSec;
+      }
 
       if (this.physics && this.physics.enabled && (this.physics.bodies.length > 0 || this.physics.springs.length > 0)) {
         this.physics.update(deltaSec);
@@ -1557,33 +1636,38 @@ updateActiveKeyframeAndSpeech(userSeeking = false) {
 
       if (this.isPlaying) {
         if (!isDynamicScene) {
-          this.progress += (deltaSec / (this.durationSec || 10.0)) * (this.speed || 1.0);
-
-          if (this.progress >= 1.0) {
-            if (this.loop) {
-              this.progress = this.progress % 1.0;
+          if (clockRes && clockRes.ok) {
+            this.progress = clockRes.progress;
+            if (clockRes.wrapped) {
               this.lastSpokenIndex = -1;
-            } else {
-              this.progress = 1.0;
+            } else if (clockRes.shouldPause) {
               this.pause();
               this.emit('ended', { duration: this.durationSec });
+            }
+          } else {
+            this.progress += (deltaSec / (this.durationSec || 10.0)) * (this.speed || 1.0);
+
+            if (this.progress >= 1.0) {
+              if (this.loop) {
+                this.progress = this.progress % 1.0;
+                this.lastSpokenIndex = -1;
+              } else {
+                this.progress = 1.0;
+                this.pause();
+                this.emit('ended', { duration: this.durationSec });
+              }
             }
           }
 
           this.updateActiveKeyframeAndSpeech(false);
         }
 
-        if (!this.vars) this.vars = {};
-        const speedParam = typeof this.vars.speedMultiplier === 'number'
-          ? this.vars.speedMultiplier
-          : (typeof this.vars.speed === 'number'
-              ? this.vars.speed
-              : (typeof this.vars.warpSpeed === 'number'
-                  ? this.vars.warpSpeed
-                  : (typeof this.vars.pilgrimSpeed === 'number' ? this.vars.pilgrimSpeed : (typeof this.vars.timeWarp === 'number' ? this.vars.timeWarp : 1.0))));
-
-        const clockDelta = deltaSec * Math.max(0.01, speedParam) * (this.speed || 1.0);
-        this.vars.simClock = (this.vars.simClock || 0) + clockDelta;
+        if (clockRes && clockRes.ok) {
+          this.vars.simClock = clockRes.simClock;
+        } else {
+          const clockDelta = deltaSec * Math.max(0.01, speedParam) * (this.speed || 1.0);
+          this.vars.simClock = (this.vars.simClock || 0) + clockDelta;
+        }
         this.vars.clock = this.vars.simClock;
         this.vars._simClock = this.vars.simClock;
         this.vars._solarClock = this.vars.simClock;

@@ -21,6 +21,7 @@
     "./compiler": "./ast-compiler.js",
     "./obs": "./obs-controller.js",
     "./webrtc": "./ast-webrtc-bus.js",
+    "./maths-engine": "./ast-maths-engine.js",
     "./player.css": "./player.css"
   },
   "files": [
@@ -30,6 +31,7 @@
     "ast-profiler.js",
     "ast-audio-speech.js",
     "ast-physics.js",
+    "ast-maths-engine.js",
     "ast-expr.js",
     "ast-bytecode-decoder.js",
     "ast-parser.js",

@@ -807,6 +807,10 @@
             domNode: node,
             labelNode,
             evalX, evalY, evalZ,
+            _rawCoordExprs: [b.x, b.y, b.z],
+            _coordsTimeDependent: true,
+            _hasCachedWorld: false,
+            _worldVarsVer: -1,
             baseR: b.baseR,
             depthFog: b.depthFog,
             zLayer: b.zLayer !== undefined ? Number(b.zLayer) : 0,
@@ -847,6 +851,15 @@
             evalX1, evalY1, evalZ1,
             evalX2, evalY2, evalZ2,
             evalSplit,
+            _rawCoordExprs: [b.x1, b.y1, b.z1, b.x2, b.y2, b.z2],
+            _rawSplitExpr: b.splitExpr || null,
+            _coordsTimeDependent: true,
+            _splitTimeDependent: Boolean(b.splitExpr),
+            _hasCachedWorld: false,
+            _hasCachedSplit: false,
+            _cachedSplit: 0,
+            _worldVarsVer: -1,
+            _splitVarsVer: -1,
             splineANode,
             splineBNode,
             splineIndex,
@@ -883,6 +896,13 @@
             domNode: ringNode,
             evalR, evalCX, evalCY, evalCZ,
             evalTiltX, evalTiltY, evalTiltZ,
+            _rawCoordExprs: [b.r, b.cx, b.cy, b.cz, b.tiltX, b.tiltY, b.tiltZ],
+            _coordsTimeDependent: true,
+            _hasCachedWorld: false,
+            _worldVarsVer: -1,
+            _cachedTiltX: 0,
+            _cachedTiltY: 0,
+            _cachedTiltZ: 0,
             segments: b.segments || 24,
             depthFog: b.depthFog,
             zLayer: b.zLayer !== undefined ? Number(b.zLayer) : 0,
@@ -909,6 +929,10 @@
             target: b.target,
             domNode: polyNode,
             evalPts,
+            _rawCoordExprs: b.pointsExpr ? [b.pointsExpr] : [],
+            _coordsTimeDependent: true,
+            _hasCachedWorld: false,
+            _worldVarsVer: -1,
             depthFog: b.depthFog,
             cullBackface: b.cullBackface,
             zLayer: b.zLayer !== undefined ? Number(b.zLayer) : 0,
@@ -929,7 +953,48 @@
      * Software 3D Perspective Projection, Spline Chain & Painters Algorithm Occlusion Pass
      * Zero-GC hot loop: reuses pre-allocated scratch buffers on `this`.
      */
-    renderSoftware3D(effectiveT, camera) {
+    renderSoftware3D(effectiveT, camera, frameVarsVersion) {
+      const accel = this._mathsAccelerator || null;
+      const varsVersion = typeof frameVarsVersion === 'number' ? frameVarsVersion : -1;
+      const hasNodeOffsets = Boolean(this.nodeOffsets && this.nodeOffsets.size > 0);
+      const orbit = this.cameraOrbit;
+      const cDist = camera.distance;
+      const cPitch = camera.pitch;
+      const cYaw = camera.yaw;
+      const cRoll = camera.roll;
+      const cFov = camera.fov;
+      const oYaw = orbit ? orbit.yawOffset : 0;
+      const oPitch = orbit ? orbit.pitchOffset : 0;
+      const oScale = orbit ? orbit.distanceScale : 1.0;
+
+      const camUnchanged = Boolean(
+        this._hasLast3DCam &&
+        this._last3DDist === cDist &&
+        this._last3DPitch === cPitch &&
+        this._last3DYaw === cYaw &&
+        this._last3DRoll === cRoll &&
+        this._last3DFov === cFov &&
+        this._last3DOYaw === oYaw &&
+        this._last3DOPitch === oPitch &&
+        this._last3DOScale === oScale
+      );
+
+      // O(1) full-pass skip when all 3D primitives are time-independent and neither vars nor camera moved
+      if (accel && this._all3DTimeIndependent && !hasNodeOffsets && varsVersion >= 0 && this._last3DVarsVer === varsVersion && camUnchanged) {
+        return;
+      }
+
+      this._hasLast3DCam = true;
+      this._last3DDist = cDist;
+      this._last3DPitch = cPitch;
+      this._last3DYaw = cYaw;
+      this._last3DRoll = cRoll;
+      this._last3DFov = cFov;
+      this._last3DOYaw = oYaw;
+      this._last3DOPitch = oPitch;
+      this._last3DOScale = oScale;
+      this._last3DVarsVer = varsVersion;
+
       let hasSplines = false;
       const splineChains = this._splineChains || null;
       if (splineChains && splineChains.size > 0) {
@@ -941,6 +1006,8 @@
       const projA = this._projOutA || (this._projOutA = { x: 400, y: 240, z: 0, scale: 1, opacity: 1, safeZ: 500 });
       const projB = this._projOutB || (this._projOutB = { x: 400, y: 240, z: 0, scale: 1, opacity: 1, safeZ: 500 });
       const DEG2RAD = Math.PI / 180;
+      const _maths = global.ASTMathsEngine || (typeof window !== 'undefined' ? window.ASTMathsEngine : undefined);
+      const _getLut = (_maths && typeof _maths.getUnitCircleLut === 'function') ? _maths.getUnitCircleLut : null;
 
       for (let i = 0; i < this.active3DItems.length; i++) {
         const item = this.active3DItems[i];
@@ -953,16 +1020,27 @@
         }
 
         if (item.type === '3d-node') {
-          let wx = Number(item.evalX(effectiveT, v, Math, comp)) || 0;
-          let wy = Number(item.evalY(effectiveT, v, Math, comp)) || 0;
-          let wz = Number(item.evalZ(effectiveT, v, Math, comp)) || 0;
-          if (this.nodeOffsets && this.nodeOffsets.has(item.target)) {
-            const off = this.nodeOffsets.get(item.target);
-            wx += (off[0] || 0); wy += (off[1] || 0); wz += (off[2] || 0);
+          let wx, wy, wz;
+          if (accel && !hasNodeOffsets && item._coordsTimeDependent === false && item._hasCachedWorld && item._worldVarsVer === varsVersion) {
+            wx = item.worldX;
+            wy = item.worldY;
+            wz = item.worldZ;
+          } else {
+            wx = Number(item.evalX(effectiveT, v, Math, comp)) || 0;
+            wy = Number(item.evalY(effectiveT, v, Math, comp)) || 0;
+            wz = Number(item.evalZ(effectiveT, v, Math, comp)) || 0;
+            if (hasNodeOffsets && this.nodeOffsets.has(item.target)) {
+              const off = this.nodeOffsets.get(item.target);
+              wx += (off[0] || 0); wy += (off[1] || 0); wz += (off[2] || 0);
+            }
+            item.worldX = wx;
+            item.worldY = wy;
+            item.worldZ = wz;
+            if (accel && !hasNodeOffsets && item._coordsTimeDependent === false) {
+              item._worldVarsVer = varsVersion;
+              item._hasCachedWorld = true;
+            }
           }
-          item.worldX = wx;
-          item.worldY = wy;
-          item.worldZ = wz;
           const proj = this._project3DInto(wx, wy, wz, camera, basis, 400, 240, projA);
           item.meanZ = Number.isFinite(proj.z) ? proj.z : 0;
 
@@ -1003,34 +1081,59 @@
             }
           }
         } else if (item.type === '3d-line') {
-          const hasSplineIdx = item.splineIndex !== null && item.splineIndex !== undefined;
-          let prevSplineIdx;
-          if (hasSplineIdx) {
-            prevSplineIdx = v.splineIndex;
-            v.splineIndex = item.splineIndex;
-          }
-          let x1 = Number(item.evalX1(effectiveT, v, Math, comp)) || 0;
-          let y1 = Number(item.evalY1(effectiveT, v, Math, comp)) || 0;
-          let z1 = Number(item.evalZ1(effectiveT, v, Math, comp)) || 0;
-          let x2 = Number(item.evalX2(effectiveT, v, Math, comp)) || 0;
-          let y2 = Number(item.evalY2(effectiveT, v, Math, comp)) || 0;
-          let z2 = Number(item.evalZ2(effectiveT, v, Math, comp)) || 0;
-          if (this.nodeOffsets && this.nodeOffsets.has(item.target)) {
-            const off = this.nodeOffsets.get(item.target);
-            x1 += (off[0] || 0); y1 += (off[1] || 0); z1 += (off[2] || 0);
-            x2 += (off[0] || 0); y2 += (off[1] || 0); z2 += (off[2] || 0);
-          }
-          if (!item.worldP1) item.worldP1 = [0, 0, 0];
-          if (!item.worldP2) item.worldP2 = [0, 0, 0];
-          item.worldP1[0] = x1; item.worldP1[1] = y1; item.worldP1[2] = z1;
-          item.worldP2[0] = x2; item.worldP2[1] = y2; item.worldP2[2] = z2;
+          const canCacheCoords = Boolean(accel && !hasNodeOffsets && item._coordsTimeDependent === false && item._hasCachedWorld && item._worldVarsVer === varsVersion);
+          const canCacheSplit = Boolean(!item.evalSplit || (accel && item._splitTimeDependent === false && item._hasCachedSplit && item._splitVarsVer === varsVersion));
+          let x1, y1, z1, x2, y2, z2, splitOffset;
 
-          let splitOffset = 0;
-          if (item.evalSplit) {
-            splitOffset = Number(item.evalSplit(effectiveT, v, Math, comp)) || 0;
-          }
-          if (hasSplineIdx) {
-            v.splineIndex = prevSplineIdx;
+          if (canCacheCoords && canCacheSplit) {
+            x1 = item.worldP1[0]; y1 = item.worldP1[1]; z1 = item.worldP1[2];
+            x2 = item.worldP2[0]; y2 = item.worldP2[1]; z2 = item.worldP2[2];
+            splitOffset = item.evalSplit ? item._cachedSplit : 0;
+          } else {
+            const hasSplineIdx = item.splineIndex !== null && item.splineIndex !== undefined;
+            let prevSplineIdx;
+            if (hasSplineIdx) {
+              prevSplineIdx = v.splineIndex;
+              v.splineIndex = item.splineIndex;
+            }
+            if (canCacheCoords) {
+              x1 = item.worldP1[0]; y1 = item.worldP1[1]; z1 = item.worldP1[2];
+              x2 = item.worldP2[0]; y2 = item.worldP2[1]; z2 = item.worldP2[2];
+            } else {
+              x1 = Number(item.evalX1(effectiveT, v, Math, comp)) || 0;
+              y1 = Number(item.evalY1(effectiveT, v, Math, comp)) || 0;
+              z1 = Number(item.evalZ1(effectiveT, v, Math, comp)) || 0;
+              x2 = Number(item.evalX2(effectiveT, v, Math, comp)) || 0;
+              y2 = Number(item.evalY2(effectiveT, v, Math, comp)) || 0;
+              z2 = Number(item.evalZ2(effectiveT, v, Math, comp)) || 0;
+              if (hasNodeOffsets && this.nodeOffsets.has(item.target)) {
+                const off = this.nodeOffsets.get(item.target);
+                x1 += (off[0] || 0); y1 += (off[1] || 0); z1 += (off[2] || 0);
+                x2 += (off[0] || 0); y2 += (off[1] || 0); z2 += (off[2] || 0);
+              }
+              if (!item.worldP1) item.worldP1 = [0, 0, 0];
+              if (!item.worldP2) item.worldP2 = [0, 0, 0];
+              item.worldP1[0] = x1; item.worldP1[1] = y1; item.worldP1[2] = z1;
+              item.worldP2[0] = x2; item.worldP2[1] = y2; item.worldP2[2] = z2;
+              if (accel && !hasNodeOffsets && item._coordsTimeDependent === false) {
+                item._worldVarsVer = varsVersion;
+                item._hasCachedWorld = true;
+              }
+            }
+
+            if (canCacheSplit) {
+              splitOffset = item.evalSplit ? item._cachedSplit : 0;
+            } else {
+              splitOffset = Number(item.evalSplit(effectiveT, v, Math, comp)) || 0;
+              if (accel && item._splitTimeDependent === false) {
+                item._cachedSplit = splitOffset;
+                item._splitVarsVer = varsVersion;
+                item._hasCachedSplit = true;
+              }
+            }
+            if (hasSplineIdx) {
+              v.splineIndex = prevSplineIdx;
+            }
           }
           const isSplit = splitOffset > 0;
 
@@ -1105,20 +1208,38 @@
             if (item._c2r !== c2r) { item._c2r = c2r; item.cap2.setAttribute('r', c2r); }
           }
         } else if (item.type === '3d-ring') {
-          let r = Number(item.evalR(effectiveT, v, Math, comp)) || 100;
-          let cx = Number(item.evalCX(effectiveT, v, Math, comp)) || 0;
-          let cy = Number(item.evalCY(effectiveT, v, Math, comp)) || 0;
-          let cz = Number(item.evalCZ(effectiveT, v, Math, comp)) || 0;
-          if (this.nodeOffsets && this.nodeOffsets.has(item.target)) {
-            const off = this.nodeOffsets.get(item.target);
-            cx += (off[0] || 0); cy += (off[1] || 0); cz += (off[2] || 0);
+          let r, cx, cy, cz, tiltXDeg, tiltYDeg, tiltZDeg;
+          if (accel && !hasNodeOffsets && item._coordsTimeDependent === false && item._hasCachedWorld && item._worldVarsVer === varsVersion) {
+            r = item.worldRadius;
+            cx = item.worldCenter[0];
+            cy = item.worldCenter[1];
+            cz = item.worldCenter[2];
+            tiltXDeg = item._cachedTiltX;
+            tiltYDeg = item._cachedTiltY;
+            tiltZDeg = item._cachedTiltZ;
+          } else {
+            r = Number(item.evalR(effectiveT, v, Math, comp)) || 100;
+            cx = Number(item.evalCX(effectiveT, v, Math, comp)) || 0;
+            cy = Number(item.evalCY(effectiveT, v, Math, comp)) || 0;
+            cz = Number(item.evalCZ(effectiveT, v, Math, comp)) || 0;
+            if (hasNodeOffsets && this.nodeOffsets.has(item.target)) {
+              const off = this.nodeOffsets.get(item.target);
+              cx += (off[0] || 0); cy += (off[1] || 0); cz += (off[2] || 0);
+            }
+            if (!item.worldCenter) item.worldCenter = [0, 0, 0];
+            item.worldCenter[0] = cx; item.worldCenter[1] = cy; item.worldCenter[2] = cz;
+            item.worldRadius = r;
+            tiltXDeg = Number(item.evalTiltX(effectiveT, v, Math, comp)) || 0;
+            tiltYDeg = Number(item.evalTiltY(effectiveT, v, Math, comp)) || 0;
+            tiltZDeg = Number(item.evalTiltZ(effectiveT, v, Math, comp)) || 0;
+            item._cachedTiltX = tiltXDeg;
+            item._cachedTiltY = tiltYDeg;
+            item._cachedTiltZ = tiltZDeg;
+            if (accel && !hasNodeOffsets && item._coordsTimeDependent === false) {
+              item._worldVarsVer = varsVersion;
+              item._hasCachedWorld = true;
+            }
           }
-          if (!item.worldCenter) item.worldCenter = [0, 0, 0];
-          item.worldCenter[0] = cx; item.worldCenter[1] = cy; item.worldCenter[2] = cz;
-          item.worldRadius = r;
-          const tiltXDeg = Number(item.evalTiltX(effectiveT, v, Math, comp)) || 0;
-          const tiltYDeg = Number(item.evalTiltY(effectiveT, v, Math, comp)) || 0;
-          const tiltZDeg = Number(item.evalTiltZ(effectiveT, v, Math, comp)) || 0;
 
           // Hoist ring tilt trig once per ring (instead of recomputing 6x inside every vertex)
           const hasTiltX = tiltXDeg !== 0;
@@ -1132,16 +1253,26 @@
           const sinRz = hasTiltZ ? Math.sin(tiltZDeg * DEG2RAD) : 0;
 
           const n = Math.max(3, item.segments || 24);
-          const stepTheta = (Math.PI * 2) / n;
+          const lut = _getLut ? _getLut(n) : null;
+          const lutCos = lut ? lut.cos : null;
+          const lutSin = lut ? lut.sin : null;
+          const stepTheta = lut ? 0 : ((Math.PI * 2) / n);
           let pathD = '';
           let totalZ = 0;
           let totalOpacity = 0;
 
           for (let k = 0; k < n; k++) {
-            const theta = k * stepTheta;
-            let px = r * Math.cos(theta);
-            let py = 0;
-            let pz = r * Math.sin(theta);
+            let px, py, pz;
+            if (lut) {
+              px = r * lutCos[k];
+              py = 0;
+              pz = r * lutSin[k];
+            } else {
+              const theta = k * stepTheta;
+              px = r * Math.cos(theta);
+              py = 0;
+              pz = r * Math.sin(theta);
+            }
 
             if (hasTiltX) {
               const py1 = py * cosRx - pz * sinRx;
@@ -1183,13 +1314,22 @@
             }
           }
         } else if (item.type === '3d-polygon') {
-          let rawPts = item.evalPts(effectiveT, v, Math, comp);
+          let rawPts;
+          if (accel && !hasNodeOffsets && item._coordsTimeDependent === false && item._hasCachedWorld && item._worldVarsVer === varsVersion) {
+            rawPts = item.worldPts;
+          } else {
+            rawPts = item.evalPts(effectiveT, v, Math, comp);
+            item.worldPts = rawPts;
+            if (accel && !hasNodeOffsets && item._coordsTimeDependent === false) {
+              item._worldVarsVer = varsVersion;
+              item._hasCachedWorld = true;
+            }
+          }
           let offX = 0, offY = 0, offZ = 0;
-          if (this.nodeOffsets && this.nodeOffsets.has(item.target)) {
+          if (hasNodeOffsets && this.nodeOffsets.has(item.target)) {
             const off = this.nodeOffsets.get(item.target);
             offX = off[0] || 0; offY = off[1] || 0; offZ = off[2] || 0;
           }
-          item.worldPts = rawPts;
           if (Array.isArray(rawPts) && rawPts.length >= 3) {
             let pathD = '';
             let totalZ = 0;

@@ -1,0 +1,815 @@
+/**
+ * scripts/test-ast-maths-engine.ts
+ * Additive verification & side-by-side parity suite for static/player/ast-maths-engine.js
+ * Does NOT modify any .ast/.astb cartridges or existing engine modules.
+ */
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import { createRequire } from 'node:module';
+
+const require = createRequire(import.meta.url);
+const ASTMathsEngine = require(path.resolve('static/player/ast-maths-engine.js'));
+const { compileAstFn } = require(path.resolve('static/player/ast-expr.js'));
+
+let passed = 0;
+function test(name: string, fn: () => void) {
+  fn();
+  passed++;
+  console.log(`  ✓ ${name}`);
+}
+
+console.log('Running ASTMathsEngine v1 additive parity & invariant suite...\n');
+
+// 1. Contract & Pure Isolation Checks
+test('exports frozen contracts, lanes, reasons, and invariants', () => {
+  assert.equal(ASTMathsEngine.VERSION, '1.0.0');
+  assert.ok(Object.isFrozen(ASTMathsEngine));
+  assert.ok(Object.isFrozen(ASTMathsEngine.LANES));
+  assert.ok(Object.isFrozen(ASTMathsEngine.REASONS));
+  assert.ok(Object.isFrozen(ASTMathsEngine.CONTRACTS));
+  assert.equal(typeof ASTMathsEngine.evaluate, 'function');
+  assert.equal(typeof ASTMathsEngine.compareWithLegacy, 'function');
+});
+
+// 2. Entry Gate: add / step box (mirrors site-gestures-actions.js stepKey & site-gestures-input.js)
+test('add/step lane matches discrete key step + clamp + snap parity', () => {
+  // Legacy site-gestures-actions.js: Math.max(min, Math.min(max, cur + delta))
+  const cur = 9.8;
+  const delta = 0.5;
+  const min = 0;
+  const max = 10;
+  const legacyNext = Math.max(min, Math.min(max, cur + delta));
+
+  const cmp = ASTMathsEngine.compareWithLegacy(
+    { lane: 'step', value: cur, delta, min, max },
+    legacyNext
+  );
+  assert.equal(cmp.match, true);
+  assert.equal(cmp.mathsResult.clamped, true);
+  assert.equal(cmp.mathsResult.hitMax, true);
+
+  // Fractional step snapping without IEEE-754 drift
+  const snapped = ASTMathsEngine.evaluate({
+    lane: 'step',
+    value: 0.1,
+    delta: 0.2,
+    min: 0,
+    max: 14,
+    step: 0.1
+  });
+  assert.equal(snapped.ok, true);
+  assert.equal(snapped.value, 0.3);
+
+  // Inverted bounds are normalized and explicitly flagged
+  const swapped = ASTMathsEngine.evaluate({
+    lane: 'add',
+    value: 5,
+    delta: 10,
+    min: 10,
+    max: 0
+  });
+  assert.equal(swapped.ok, true);
+  assert.equal(swapped.value, 10);
+  assert.equal(swapped.boundsSwapped, true);
+});
+
+// 3. Entry Gate: slide / index box (mirrors site-gestures-actions.js step-slide & reader-* sync)
+test('slide/index lane matches 5-page reader storybook sync and handles count=1 safely', () => {
+  // 5-page reader-* cartridge (e.g. reader-pat-sat)
+  const stepForward = ASTMathsEngine.evaluate({
+    lane: 'slide',
+    count: 5,
+    currentIndex: 2,
+    delta: 1
+  });
+  assert.equal(stepForward.ok, true);
+  assert.equal(stepForward.index, 3);
+  assert.equal(stepForward.seekT, 3 / 4);
+  assert.equal(stepForward.atEnd, false);
+
+  // Bidirectional progress -> page index resolution
+  const fromProgress = ASTMathsEngine.evaluate({
+    lane: 'slide',
+    count: 5,
+    progress: 0.65,
+    delta: 0
+  });
+  assert.equal(fromProgress.index, 3);
+  assert.equal(fromProgress.seekT, 0.75);
+
+  // Explicit single-page edge case (no div-by-zero, index stays 0, seekT === 0)
+  const singlePage = ASTMathsEngine.evaluate({
+    lane: 'slide',
+    count: 1,
+    currentIndex: 0,
+    delta: 1
+  });
+  assert.equal(singlePage.ok, true);
+  assert.equal(singlePage.index, 0);
+  assert.equal(singlePage.maxIndex, 0);
+  assert.equal(singlePage.seekT, 0);
+  assert.equal(singlePage.atStart, true);
+  assert.equal(singlePage.atEnd, true);
+});
+
+// 4. Entry Gate: wrap box (mirrors :scope ring buffer & trackball yaw wrap)
+test('wrap lane matches ring buffer index and negative angle wrap-around', () => {
+  // ast-binding-runtime.js :scope `(head + count) % capacity`
+  const ring = ASTMathsEngine.compareWithLegacy(
+    { lane: 'wrap', value: 198, delta: 5, capacity: 200 },
+    (198 + 5) % 200
+  );
+  assert.equal(ring.match, true);
+  assert.equal(ring.mathsResult.value, 3);
+  assert.equal(ring.mathsResult.wrapped, true);
+
+  // site-gestures-input.js trackball negative angle wrap
+  const rawYaw = -25;
+  const legacyYaw = (((rawYaw - 0) % 360) + 360) % 360;
+  const yawCmp = ASTMathsEngine.compareWithLegacy(
+    { lane: 'wrap', value: 10, delta: -35, min: 0, max: 360 },
+    legacyYaw
+  );
+  assert.equal(yawCmp.match, true);
+  assert.equal(yawCmp.mathsResult.value, 335);
+});
+
+// 5. Entry Gate: clock box (mirrors ast-engine.js tick())
+test('clock lane matches ast-engine.js tick() FPS gate, loop wrap, and end-of-film pause', () => {
+  // Low-power 30 FPS gate (rawDeltaSec < (1/30) * 0.94 = 0.03133s)
+  const gated = ASTMathsEngine.evaluate({
+    lane: 'clock',
+    rawDeltaSec: 0.016,
+    progress: 0.4,
+    durationSec: 10,
+    targetFps: 30,
+    loop: true
+  });
+  assert.equal(gated.ok, true);
+  assert.equal(gated.gated, true);
+  assert.equal(gated.reason, ASTMathsEngine.REASONS.FPS_GATED);
+  assert.equal(gated.progress, 0.4);
+
+  // Normal frame with clamped dt (> 0.05s) and loop wrap
+  const rawDeltaSec = 0.25;
+  const clampedDt = Math.min(0.05, Math.max(0, rawDeltaSec));
+  const legacyProgress = (0.996 + (clampedDt / 10) * 1.0) % 1.0;
+  const looped = ASTMathsEngine.compareWithLegacy(
+    {
+      lane: 'clock',
+      rawDeltaSec,
+      progress: 0.996,
+      durationSec: 10,
+      speed: 1.0,
+      speedParam: 1.0,
+      loop: true,
+      realtimeSec: 2.0,
+      simClock: 2.0
+    },
+    legacyProgress
+  );
+  assert.equal(looped.match, true);
+  assert.equal(looped.mathsResult.wrapped, true);
+  assert.equal(looped.mathsResult.deltaSec, 0.05);
+
+  // Non-looping film end -> clamp to 1.0 + shouldPause
+  const ended = ASTMathsEngine.evaluate({
+    lane: 'clock',
+    rawDeltaSec: 0.05,
+    progress: 0.998,
+    durationSec: 10,
+    loop: false
+  });
+  assert.equal(ended.progress, 1.0);
+  assert.equal(ended.ended, true);
+  assert.equal(ended.shouldPause, true);
+});
+
+// 6. Entry Gate: accumulate box (mirrors hold-key step & checkpoint hold-duration)
+test('accumulate lane matches continuous press-and-hold step & checkpoint hold timer', () => {
+  // site-gestures-actions.js: delta * dtSec * 3.5
+  const dtSec = 0.016;
+  const legacyHold = Math.min(100, 10 + 1 * dtSec * 3.5);
+  const holdCmp = ASTMathsEngine.compareWithLegacy(
+    { lane: 'accumulate', current: 10, dtSec, delta: 1, min: 0, max: 100 },
+    legacyHold
+  );
+  assert.equal(holdCmp.match, true);
+
+  // ast-binding-runtime.js checkpoint :hold-duration timer
+  const holdDone = ASTMathsEngine.evaluate({
+    lane: 'accumulate',
+    current: 1.45,
+    dtSec: 0.1,
+    rate: 1,
+    min: 0,
+    max: 1.5,
+    maxDt: 0.1
+  });
+  assert.equal(holdDone.value, 1.5);
+  assert.equal(holdDone.atTarget, true);
+  assert.equal(holdDone.progressRatio, 1);
+});
+
+// 7. Entry Gate: gate box (threshold, deadband, range, throttle, enter-edge)
+test('gate lane handles threshold, deadband, range, throttle, and enter-edge branches', () => {
+  const deadbandSkip = ASTMathsEngine.evaluate({
+    lane: 'gate',
+    mode: 'deadband',
+    x: 10.02,
+    lastX: 10.0,
+    minStepX: 0.1,
+    y: 5.01,
+    lastY: 5.0,
+    minStepY: 0.1
+  });
+  assert.equal(deadbandSkip.pass, false);
+  assert.equal(deadbandSkip.branch, 'else');
+  assert.equal(deadbandSkip.reason, ASTMathsEngine.REASONS.DEADBAND_GATED);
+
+  const edgeEnter = ASTMathsEngine.evaluate({
+    lane: 'gate',
+    mode: 'edge',
+    condition: true,
+    prevState: false
+  });
+  assert.equal(edgeEnter.pass, true);
+  assert.equal(edgeEnter.nextState, true);
+
+  const edgeHeld = ASTMathsEngine.evaluate({
+    lane: 'gate',
+    mode: 'edge',
+    condition: true,
+    prevState: true
+  });
+  assert.equal(edgeHeld.pass, false);
+  assert.equal(edgeHeld.nextState, true);
+
+  const throttle = ASTMathsEngine.evaluate({
+    lane: 'gate',
+    mode: 'throttle',
+    now: 1050,
+    lastAt: 1000,
+    cooldown: 120,
+    strictGreater: true
+  });
+  assert.equal(throttle.pass, false);
+  assert.equal(throttle.reason, ASTMathsEngine.REASONS.COOLDOWN_GATED);
+});
+
+// 8. Entry Gate: affine / map & ledger boxes
+test('affine/map and ledger lanes match astMathCompiler, :scope, and :ledger', () => {
+  // Affine m * t + c
+  const aff = ASTMathsEngine.compareWithLegacy(
+    { lane: 'affine', value: 0.25, m: 360, c: 40 },
+    360 * 0.25 + 40
+  );
+  assert.equal(aff.match, true);
+
+  // Inverted Y track (like handleBindInputDrag default trackMin=320, trackMax=80)
+  const invY = ASTMathsEngine.evaluate({
+    lane: 'map',
+    value: 200,
+    inMin: 320,
+    inMax: 80,
+    outMin: 0,
+    outMax: 100
+  });
+  assert.equal(invY.ok, true);
+  assert.equal(invY.invertedTrack, true);
+  assert.equal(invY.ratio, 0.5);
+  assert.equal(invY.value, 50);
+
+  // Stacked :ledger segments
+  const seg1 = ASTMathsEngine.evaluate({
+    lane: 'ledger',
+    cursorX: 20,
+    trackX: 20,
+    trackWidth: 200,
+    value: 30,
+    maxCap: 100
+  });
+  assert.equal(seg1.segmentX, 20);
+  assert.equal(seg1.segmentWidth, 60);
+  assert.equal(seg1.nextCursorX, 80);
+
+  const seg2 = ASTMathsEngine.evaluate({
+    lane: 'ledger',
+    cursorX: seg1.nextCursorX,
+    trackX: 20,
+    trackWidth: 200,
+    value: 90,
+    maxCap: 100
+  });
+  assert.equal(seg2.segmentWidth, 140); // clamped to remaining track width
+  assert.equal(seg2.nextCursorX, 220);
+  assert.equal(seg2.clamped, true);
+});
+
+// 9. Pass-Out-Wide Pointer Offload Boxes (drag, trackball, rotate)
+test('drag, trackball, and rotate offload boxes match site-gestures-input.js', () => {
+  const drag = ASTMathsEngine.evaluate({
+    lane: 'drag',
+    axis: 'x',
+    svgX: 300,
+    svgY: 200,
+    startX: 200,
+    startY: 200,
+    initTx: 0,
+    initX: 100,
+    minX: 100,
+    maxX: 500,
+    varMin: 0,
+    varMax: 100,
+    step: 5
+  });
+  assert.equal(drag.ok, true);
+  assert.equal(drag.tx, 100);
+  assert.equal(drag.effectiveX, 200);
+  assert.equal(drag.ratio, 0.25);
+  assert.equal(drag.value, 25);
+
+  const tb = ASTMathsEngine.evaluate({
+    lane: 'trackball',
+    dx: -100,
+    dy: -250,
+    startYaw: 20,
+    startPitch: 10,
+    yawScale: 0.7,
+    pitchScale: 0.5,
+    yawMin: 0,
+    yawMax: 360,
+    pitchMin: -85,
+    pitchMax: 85
+  });
+  assert.equal(tb.ok, true);
+  assert.equal(tb.yaw, 310);
+  assert.equal(tb.yawWrapped, true);
+  assert.equal(tb.pitch, 85);
+  assert.equal(tb.pitchClamped, true);
+
+  const rot = ASTMathsEngine.evaluate({
+    lane: 'rotate',
+    x: 400,
+    y: 140,
+    cx: 400,
+    cy: 240,
+    decimals: 1
+  });
+  assert.equal(rot.ok, true);
+  assert.equal(rot.angleDeg, 270);
+});
+
+// 10. Explicit Complex / BODMAS Escalation Gate
+test('complex/bodmas lane escalates cleanly and can delegate to compileAstFn', () => {
+  // Without evaluator: explicit escalation, no hidden parser
+  const escalated = ASTMathsEngine.evaluate({
+    lane: 'complex',
+    expr: '(a + b) * Math.sin(theta)'
+  });
+  assert.equal(escalated.ok, false);
+  assert.equal(escalated.escalated, true);
+  assert.equal(escalated.reason, ASTMathsEngine.REASONS.REQUIRES_COMPLEX_EVALUATOR);
+
+  // With existing ast-expr.js compiled function: clean delegation using (t, vars)
+  const compiled = compileAstFn('(+ (* a 2) (/ b 4))');
+  const delegated = ASTMathsEngine.evaluate({
+    lane: 'bodmas',
+    evaluator: compiled,
+    args: [0, { a: 7, b: 12 }]
+  });
+  assert.equal(delegated.ok, true);
+  assert.equal(delegated.escalated, true);
+  assert.equal(delegated.value, 17);
+});
+
+// 11. Stacked Pipeline & Zero-GC Scratch Reuse & Real Cartridge Smoke Check
+test('runPipeline stacks simple boxes and reuses caller scratch object', () => {
+  const scratch: Record<string, unknown> = {};
+  const pipe = ASTMathsEngine.runPipeline(
+    10,
+    [
+      { lane: 'add', delta: 5, min: 0, max: 100 },
+      { lane: 'gate', mode: 'range', min: 0, max: 50, stopOnGateFalse: true },
+      { lane: 'affine', m: 2, c: 1 }
+    ],
+    scratch
+  );
+  assert.equal(pipe, scratch);
+  assert.equal(pipe.ok, true);
+  assert.equal(pipe.value, 31);
+  assert.equal(pipe.stepsExecuted, 3);
+});
+
+test('non-finite inputs and unknown lanes fail deterministically without NaN leakage', () => {
+  const badNum = ASTMathsEngine.evaluate({ lane: 'add', value: NaN, delta: 1 });
+  assert.equal(badNum.ok, false);
+  assert.equal(badNum.reason, ASTMathsEngine.REASONS.NON_FINITE_INPUT);
+
+  const badLane = ASTMathsEngine.evaluate({ lane: 'invented-lane', value: 1 });
+  assert.equal(badLane.ok, false);
+  assert.equal(badLane.reason, ASTMathsEngine.REASONS.UNKNOWN_LANE);
+});
+
+test('read-only verification against real cartridge files remains untouched', () => {
+  const patSatAst = path.resolve('static/cartridges/reader-pat-sat.ast');
+  assert.ok(fs.existsSync(patSatAst), 'reader-pat-sat.ast should exist untouched');
+  const content = fs.readFileSync(patSatAst, 'utf8');
+  const match = content.match(/:use-skill\s+"storybook-reader"\s+:pages\s+(\d+)/);
+  assert.ok(match, 'reader-pat-sat.ast uses storybook-reader skill');
+  const pageCount = Number(match![1]);
+  const res = ASTMathsEngine.evaluate({ lane: 'slide', count: pageCount, currentIndex: 0, delta: 1 });
+  assert.equal(res.ok, true);
+  assert.equal(res.index, 1);
+  assert.equal(res.seekT, 1 / (pageCount - 1));
+});
+
+test('batch kernel executes all chip-friendly opcodes, chains registers, and skips sub-deadband DOM writes', () => {
+  const OP = ASTMathsEngine.BATCH_OPS;
+  const k = ASTMathsEngine.createBatchKernel({ maxSlots: 32, regCount: 16 });
+  assert.ok(k.memoryBytes < 4096, `Expected < 4 KB for 32-slot kernel, got ${k.memoryBytes}`);
+
+  // Register bank: reg[0] = t, reg[1] = dt, reg[2] = temp, reg[3] = chained intermediate
+  k.setReg(0, 0.5);
+  k.setReg(1, 0.016);
+  k.setReg(2, 42);
+
+  // Slot 0: ADD_CLAMP reg[2] + 10 -> [0, 50], write back to reg[3]
+  const s0 = k.addSlot({ op: OP.ADD_CLAMP, inReg: 2, outReg: 3, p0: 10, p1: 0, p2: 50, deadband: 0.01 });
+  // Slot 1: AFFINE 2 * reg[3] + 5 (reads chained reg[3] = 50 -> 105)
+  const s1 = k.addSlot({ op: OP.AFFINE, inReg: 3, p0: 2, p1: 5, deadband: 0.05 });
+  // Slot 2: MAP_RANGE reg[0] [0, 1] -> [100, 500]
+  const s2 = k.addSlot({ op: OP.MAP_RANGE, inReg: 0, p0: 0, p1: 1, p2: 100, p3: 500, deadband: 0.5 });
+  // Slot 3: WRAP reg[2] - 60 into [0, 360) -> -18 -> 342
+  const s3 = k.addSlot({ op: OP.WRAP, inReg: 2, p0: -60, p1: 0, p2: 360, deadband: 0.01 });
+  // Slot 4: GATE_THRESHOLD reg[2] >= 40 ? 1 : 0
+  const s4 = k.addSlot({ op: OP.GATE_THRESHOLD, inReg: 2, p0: 40, p1: 1, p2: 0, p3: 0 });
+  // Slot 5: ACCUMULATE dt (reg[1]) * 10 into [0, 10]
+  const s5 = k.addSlot({ op: OP.ACCUMULATE, inReg: 1, p0: 10, p1: 0, p2: 10 });
+  // Slot 6: ESCALATE_COMPLEX
+  const s6 = k.addSlot({ op: OP.ESCALATE_COMPLEX });
+
+  // First frame: all 6 numeric slots dirty, 1 escalated
+  const f1 = k.step();
+  assert.equal(f1.evaluatedCount, 6);
+  assert.equal(f1.dirtyCount, 6);
+  assert.equal(f1.escalateCount, 1);
+  assert.equal(k.escalateIndices[0], s6);
+  assert.equal(k.values[s0], 50);
+  assert.equal(k.values[s1], 105);
+  assert.equal(k.values[s2], 300);
+  assert.equal(k.values[s3], 342);
+  assert.equal(k.values[s4], 1);
+  assert.ok(Math.abs(k.values[s5] - 0.16) < 1e-12);
+
+  // Second frame: tiny sub-deadband nudge on t (reg[0]) -> only accumulator s5 is dirty!
+  k.setReg(0, 0.5005); // changes s2 by 0.2 (< deadband 0.5)
+  const f2 = k.step();
+  assert.equal(f2.dirtyCount, 1);
+  assert.equal(f2.skippedDomCount, 5);
+  assert.equal(k.dirtyIndices[0], s5);
+  assert.equal(k.isDirty(s2), false);
+  assert.equal(k.isDirty(s5), true);
+});
+
+test('batch kernel benchmark: 2,000 frames x 64 mixed bindings vs compileAstFn closures', () => {
+  const OP = ASTMathsEngine.BATCH_OPS;
+  const FRAMES = 2000;
+  const BINDINGS = 64;
+  const ACTIVE_SLOTS = 16; // 16 animating with t, 48 driven by steady/slow vars
+
+  // Build baseline compileAstFn closures matching ast-binding-runtime.js
+  const closures: Array<(t: number, vars: Record<string, number>) => number> = [];
+  for (let i = 0; i < BINDINGS; i++) {
+    if (i < ACTIVE_SLOTS) {
+      closures.push(compileAstFn(`(+ (* t ${(200 + i * 5)}) ${(10 + i)})`));
+    } else if (i % 3 === 0) {
+      closures.push(compileAstFn(`(clamp (+ v${i % 8} ${i}) 0 500)`));
+    } else if (i % 3 === 1) {
+      closures.push(compileAstFn(`(if (>= v${i % 8} 50) 1 0)`));
+    } else {
+      closures.push(compileAstFn(`(+ (* v${i % 8} 2.5) ${i})`));
+    }
+  }
+
+  // Build equivalent flat SoA batch kernel
+  const kernel = ASTMathsEngine.createBatchKernel({ maxSlots: BINDINGS, regCount: 16 });
+  for (let i = 0; i < BINDINGS; i++) {
+    if (i < ACTIVE_SLOTS) {
+      kernel.addSlot({ op: OP.AFFINE, inReg: 0, p0: 200 + i * 5, p1: 10 + i, deadband: 0.05 });
+    } else if (i % 3 === 0) {
+      kernel.addSlot({ op: OP.ADD_CLAMP, inReg: 2 + (i % 8), p0: i, p1: 0, p2: 500, deadband: 0.05 });
+    } else if (i % 3 === 1) {
+      kernel.addSlot({ op: OP.GATE_THRESHOLD, inReg: 2 + (i % 8), p0: 50, p1: 1, p2: 0, p3: 0, deadband: 0 });
+    } else {
+      kernel.addSlot({ op: OP.AFFINE, inReg: 2 + (i % 8), p0: 2.5, p1: i, deadband: 0.05 });
+    }
+  }
+
+  const vars: Record<string, number> = { v0: 20, v1: 55, v2: 80, v3: 15, v4: 60, v5: 35, v6: 90, v7: 10 };
+  for (let r = 0; r < 8; r++) kernel.setReg(2 + r, vars[`v${r}`]);
+
+  // Verify exact numerical parity on a sample frame before timing
+  kernel.setReg(0, 0.37);
+  kernel.step();
+  for (let i = 0; i < BINDINGS; i++) {
+    const legacyVal = closures[i](0.37, vars);
+    assert.ok(
+      Math.abs(kernel.values[i] - legacyVal) < 1e-9,
+      `Parity mismatch at slot ${i}: batch=${kernel.values[i]} vs closure=${legacyVal}`
+    );
+  }
+  kernel.invalidateDirty();
+
+  // Warmup
+  for (let f = 0; f < 500; f++) {
+    const t = (f % 600) / 600;
+    for (let i = 0; i < BINDINGS; i++) closures[i](t, vars);
+    kernel.regs[0] = t;
+    kernel.step();
+  }
+
+  // Benchmark 1: Baseline per-binding closures
+  let baselineSum = 0;
+  let baselineWrites = 0;
+  const lastLegacy = new Float64Array(BINDINGS);
+  const t0 = performance.now();
+  for (let f = 0; f < FRAMES; f++) {
+    const t = (f % 600) / 600;
+    for (let i = 0; i < BINDINGS; i++) {
+      const v = closures[i](t, vars);
+      baselineSum += v;
+      if (v !== lastLegacy[i]) {
+        lastLegacy[i] = v;
+        baselineWrites++;
+      }
+    }
+  }
+  const baselineMs = performance.now() - t0;
+
+  // Benchmark 2: Flat typed-array batch kernel
+  kernel.invalidateDirty();
+  let batchSum = 0;
+  let batchDirtyWrites = 0;
+  let batchSkipped = 0;
+  const t1 = performance.now();
+  for (let f = 0; f < FRAMES; f++) {
+    kernel.regs[0] = (f % 600) / 600;
+    const s = kernel.step();
+    batchDirtyWrites += s.dirtyCount;
+    batchSkipped += s.skippedDomCount;
+    for (let d = 0; d < s.dirtyCount; d++) {
+      batchSum += kernel.values[kernel.dirtyIndices[d]];
+    }
+  }
+  const batchMs = performance.now() - t1;
+
+  assert.ok(Number.isFinite(baselineSum) && Number.isFinite(batchSum));
+  assert.ok(batchMs < baselineMs, `Expected batch (${batchMs.toFixed(2)}ms) < closures (${baselineMs.toFixed(2)}ms)`);
+
+  const speedup = baselineMs / Math.max(0.001, batchMs);
+  const skipPct = (batchSkipped / (FRAMES * BINDINGS)) * 100;
+  console.log(
+    `    [Benchmark ${FRAMES} frames x ${BINDINGS} bindings] ` +
+    `closures: ${baselineMs.toFixed(2)} ms (${(baselineMs * 1000 / FRAMES).toFixed(2)} µs/frame) | ` +
+    `batch kernel: ${batchMs.toFixed(2)} ms (${(batchMs * 1000 / FRAMES).toFixed(2)} µs/frame) | ` +
+    `speedup: ${speedup.toFixed(2)}x | DOM writes skipped: ${skipPct.toFixed(1)}% (${batchDirtyWrites} vs ${baselineWrites} legacy updates) | ` +
+    `kernel RAM: ${(kernel.memoryBytes / 1024).toFixed(2)} KB`
+  );
+});
+
+test('real untouched cartridges (acid-alkali-titration & alphabet-basics) achieve exact DOM parity and real speedup', () => {
+  const { createHeadlessEngine } = require(path.resolve('scripts/invariants/harness.ts'));
+
+  function makeMockStage(ids: string[]) {
+    const map = new Map<string, any>();
+    for (const sel of ids) {
+      const attrs: Record<string, string> = {};
+      const node = {
+        id: sel.replace(/^[#.]/, ''),
+        isConnected: true,
+        style: {} as Record<string, string>,
+        textContent: '',
+        attrs,
+        setAttribute(k: string, v: string) { attrs[k] = String(v); },
+        getAttribute(k: string) { return attrs[k] ?? null; },
+        removeAttribute(k: string) { delete attrs[k]; }
+      };
+      map.set(sel, node);
+    }
+    return {
+      style: {} as Record<string, string>,
+      childNodes: [],
+      replaceChildren() {},
+      querySelector(sel: string) { return map.get(sel) || null; },
+      querySelectorAll() { return []; },
+      _nodes: map
+    };
+  }
+
+  for (const slug of ['acid-alkali-titration', 'alphabet-basics']) {
+    const astText = fs.readFileSync(path.resolve(`static/cartridges/${slug}.ast`), 'utf8');
+    const engAcc = createHeadlessEngine();
+    const engBase = createHeadlessEngine();
+    const parsedAcc = engAcc.parseAst(astText);
+    const parsedBase = engBase.parseAst(astText);
+    const selectors = Array.from(new Set(
+      ((parsedAcc.rawBindings && parsedAcc.rawBindings.length ? parsedAcc.rawBindings : parsedAcc.bindings) || [])
+        .map((b: any) => b && b.target)
+        .filter((s: any) => typeof s === 'string' && !s.startsWith('var:'))
+    )) as string[];
+
+    const stageAcc = makeMockStage(selectors);
+    const stageBase = makeMockStage(selectors);
+
+    engAcc.scene = parsedAcc;
+    engAcc.mountSceneAsset(parsedAcc, stageAcc);
+    assert.ok(engAcc._mathsAccelerator, `${slug} should mount _mathsAccelerator`);
+
+    engBase.scene = parsedBase;
+    engBase.mountSceneAsset(parsedBase, stageBase);
+    engBase._mathsAccelerator = null; // Pure baseline without co-processor
+
+    // Parity check across initial state + interactive var changes
+    const testSteps = slug === 'acid-alkali-titration'
+      ? [{ t: 0.1, volBase: 0 }, { t: 0.25, volBase: 25 }, { t: 0.5, volBase: 40 }]
+      : [{ t: 0.1, letterPage: 1 }, { t: 0.4, letterPage: 4 }, { t: 0.8, letterPage: 9 }];
+
+    for (const st of testSteps) {
+      for (const [k, val] of Object.entries(st)) {
+        if (k !== 't') {
+          engAcc.vars[k] = val;
+          engBase.vars[k] = val;
+        }
+      }
+      engAcc.applyBindings(st.t, 0.016, true);
+      engBase.applyBindings(st.t, 0.016, true);
+      for (const sel of selectors) {
+        const na = stageAcc._nodes.get(sel);
+        const nb = stageBase._nodes.get(sel);
+        assert.deepEqual(na.attrs, nb.attrs, `${slug} attr mismatch on ${sel} at ${JSON.stringify(st)}`);
+        assert.equal(na.textContent, nb.textContent, `${slug} text mismatch on ${sel}`);
+      }
+    }
+
+    // Measure 1,500 steady 60 FPS frames (25 seconds of playback)
+    const F = 1500;
+    const tb0 = performance.now();
+    for (let f = 0; f < F; f++) engBase.applyBindings((f % 600) / 600, 0.016, true);
+    const baseMs = performance.now() - tb0;
+
+    const ta0 = performance.now();
+    for (let f = 0; f < F; f++) engAcc.applyBindings((f % 600) / 600, 0.016, true);
+    const accMs = performance.now() - ta0;
+
+    console.log(
+      `    [Real Cartridge: ${slug} (${F} frames)] ` +
+      `baseline: ${baseMs.toFixed(2)} ms | with ASTMathsEngine: ${accMs.toFixed(2)} ms | ` +
+      `speedup: ${(baseMs / Math.max(0.001, accMs)).toFixed(2)}x | ` +
+      `batch slots: ${engAcc._mathsAccelerator.slotCount}, time-independent: ${engAcc._mathsAccelerator.timeIndependentCount}/${engAcc.activeBindings.length}`
+    );
+    assert.ok(accMs < baseMs, `${slug} accelerated (${accMs.toFixed(2)}ms) should beat baseline (${baseMs.toFixed(2)}ms)`);
+  }
+});
+
+test('real untouched 3D cartridges (dna-helix & solar-system) achieve exact 3D DOM parity and speedup', () => {
+  // Verify cached unit-circle LUT exactness
+  const lut24 = ASTMathsEngine.getUnitCircleLut(24);
+  assert.equal(lut24.segments, 24);
+  assert.equal(lut24, ASTMathsEngine.getUnitCircleLut(24), 'LUT should be cached by segment count');
+  for (let k = 0; k < 24; k++) {
+    const th = k * (Math.PI * 2 / 24);
+    assert.ok(Math.abs(lut24.cos[k] - Math.cos(th)) < 1e-15);
+    assert.ok(Math.abs(lut24.sin[k] - Math.sin(th)) < 1e-15);
+  }
+
+  const { createHeadlessEngine } = require(path.resolve('scripts/invariants/harness.ts'));
+
+  function make3DMockStage(selectors: string[]) {
+    const map = new Map<string, any>();
+    const container: any = {
+      style: {} as Record<string, string>,
+      childNodes: [],
+      replaceChildren() {},
+      contains(n: any) { return Boolean(n && n._inStage); },
+      querySelector(sel: string) { return map.get(sel) || null; },
+      querySelectorAll() { return []; },
+      _nodes: map
+    };
+    const parentNode = {
+      appendChild() {}
+    };
+    for (const sel of selectors) {
+      if (!sel || map.has(sel)) continue;
+      const attrs: Record<string, string> = {};
+      const node = {
+        id: sel.replace(/^[#.]/, ''),
+        tagName: sel.includes('line') ? 'line' : (sel.includes('orbit') ? 'path' : 'circle'),
+        isConnected: true,
+        _inStage: true,
+        parentNode,
+        style: {} as Record<string, string>,
+        textContent: '',
+        attrs,
+        setAttribute(k: string, v: string) { attrs[k] = String(v); },
+        getAttribute(k: string) { return attrs[k] ?? null; },
+        removeAttribute(k: string) { delete attrs[k]; }
+      };
+      map.set(sel, node);
+    }
+    return container;
+  }
+
+  for (const slug of ['dna-helix', 'solar-system']) {
+    const astText = fs.readFileSync(path.resolve(`static/cartridges/${slug}.ast`), 'utf8');
+    const engAcc = createHeadlessEngine();
+    const engBase = createHeadlessEngine();
+    const parsedAcc = engAcc.parseAst(astText);
+    const parsedBase = engBase.parseAst(astText);
+
+    const rawList = (parsedAcc.rawBindings && parsedAcc.rawBindings.length ? parsedAcc.rawBindings : parsedAcc.bindings) || [];
+    const selSet = new Set<string>();
+    for (const b of rawList) {
+      if (!b) continue;
+      if (typeof b.target === 'string' && !b.target.startsWith('var:')) selSet.add(b.target);
+      if (typeof b.cap1 === 'string') selSet.add(b.cap1);
+      if (typeof b.cap2 === 'string') selSet.add(b.cap2);
+      if (typeof b.label === 'string') selSet.add(b.label);
+      if (typeof b.splineA === 'string') selSet.add(b.splineA);
+      if (typeof b.splineB === 'string') selSet.add(b.splineB);
+    }
+    const selectors = Array.from(selSet);
+
+    const stageAcc = make3DMockStage(selectors);
+    const stageBase = make3DMockStage(selectors);
+
+    engAcc.scene = parsedAcc;
+    engAcc.mountSceneAsset(parsedAcc, stageAcc);
+    assert.ok(engAcc._mathsAccelerator, `${slug} should mount _mathsAccelerator`);
+
+    engBase.scene = parsedBase;
+    engBase.mountSceneAsset(parsedBase, stageBase);
+    engBase._mathsAccelerator = null;
+
+    const testSteps = slug === 'dna-helix'
+      ? [
+          { t: 0.05, unzipProgress: 0.0, baseFilter: 'all', inspectedRung: 0 },
+          { t: 0.35, unzipProgress: 0.5, baseFilter: 'at', inspectedRung: 3 },
+          { t: 0.70, unzipProgress: 1.0, baseFilter: 'cg', inspectedRung: 6 }
+        ]
+      : [
+          { t: 0.10, _solarClock: 1.4, selectedPlanet: 'none', showOrbits: true, warpSpeed: 1.0 },
+          { t: 0.40, _solarClock: 5.6, selectedPlanet: 'earth', showOrbits: false, warpSpeed: 2.0 },
+          { t: 0.80, _solarClock: 11.2, selectedPlanet: 'saturn', showOrbits: true, warpSpeed: 5.0 }
+        ];
+
+    for (const st of testSteps) {
+      for (const [k, val] of Object.entries(st)) {
+        if (k !== 't') {
+          engAcc.vars[k] = val;
+          engBase.vars[k] = val;
+        }
+      }
+      engAcc.applyBindings(st.t, 0.016, true);
+      engBase.applyBindings(st.t, 0.016, true);
+      for (const sel of selectors) {
+        const na = stageAcc._nodes.get(sel);
+        const nb = stageBase._nodes.get(sel);
+        assert.deepEqual(na.attrs, nb.attrs, `${slug} 3D attr mismatch on ${sel} at ${JSON.stringify(st)}`);
+        assert.equal(na.textContent, nb.textContent, `${slug} 3D text mismatch on ${sel}`);
+      }
+    }
+
+    // Measure 600 spinning 60 FPS frames (10 full seconds of continuous 3D motion)
+    const F = 600;
+    const tb0 = performance.now();
+    for (let f = 0; f < F; f++) {
+      const t = (f % 600) / 600;
+      if (slug === 'solar-system') engBase.vars._solarClock = f * 0.016;
+      engBase.realtimeSec = f * 0.016;
+      engBase.applyBindings(t, 0.016, true);
+    }
+    const baseMs = performance.now() - tb0;
+
+    const ta0 = performance.now();
+    for (let f = 0; f < F; f++) {
+      const t = (f % 600) / 600;
+      if (slug === 'solar-system') engAcc.vars._solarClock = f * 0.016;
+      engAcc.realtimeSec = f * 0.016;
+      engAcc.applyBindings(t, 0.016, true);
+    }
+    const accMs = performance.now() - ta0;
+
+    const static3D = engAcc.active3DItems.filter((it: any) => it._coordsTimeDependent === false).length;
+    console.log(
+      `    [Real 3D Cartridge: ${slug} (${F} spinning frames)] ` +
+      `baseline: ${baseMs.toFixed(2)} ms | with ASTMathsEngine: ${accMs.toFixed(2)} ms | ` +
+      `speedup: ${(baseMs / Math.max(0.001, accMs)).toFixed(2)}x | ` +
+      `cached 3D items: ${static3D}/${engAcc.active3DItems.length}, derived time vars: ${engAcc._mathsAccelerator.derivedTimeVarCount}`
+    );
+    assert.ok(accMs < baseMs, `${slug} 3D accelerated (${accMs.toFixed(2)}ms) should beat baseline (${baseMs.toFixed(2)}ms)`);
+  }
+});
+
+console.log(`\nAll ${passed} ASTMathsEngine additive parity & invariant tests passed.`);

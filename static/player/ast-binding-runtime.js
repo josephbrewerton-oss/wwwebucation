@@ -16,6 +16,7 @@
   const _EMPTY_AST_MATH = Object.create(null);
   const _getAstMath = () => global.AstMath || (typeof window !== 'undefined' ? window.AstMath : undefined) || _EMPTY_AST_MATH;
   const _getAST3D = () => global.AST3DEngine || (typeof window !== 'undefined' ? window.AST3DEngine : undefined);
+  const _getASTMaths = () => global.ASTMathsEngine || (typeof window !== 'undefined' ? window.ASTMathsEngine : undefined);
 
   const _NATIVE_BLEND_CSS_MAP = Object.freeze({
     normal: '', none: '', layer: '', '0': '', '1': '', '2': '',
@@ -129,14 +130,20 @@
       v.clock = this.realtimeSec != null ? this.realtimeSec : (effectiveT * (this.durationSec || 12.0));
       if (typeof camera.yaw === 'string') {
         try {
-          const yawFn = this.compileAstFn(camera.yaw);
-          if (typeof yawFn === 'function') camera.yaw = yawFn(effectiveT, v, this.computed || v, Math);
+          if (this._camYawSrc !== camera.yaw) {
+            this._camYawSrc = camera.yaw;
+            this._camYawFn = this.compileAstFn(camera.yaw);
+          }
+          if (typeof this._camYawFn === 'function') camera.yaw = this._camYawFn(effectiveT, v, this.computed || v, Math);
         } catch {}
       }
       if (typeof camera.pitch === 'string') {
         try {
-          const pitchFn = this.compileAstFn(camera.pitch);
-          if (typeof pitchFn === 'function') camera.pitch = pitchFn(effectiveT, v, this.computed || v, Math);
+          if (this._camPitchSrc !== camera.pitch) {
+            this._camPitchSrc = camera.pitch;
+            this._camPitchFn = this.compileAstFn(camera.pitch);
+          }
+          if (typeof this._camPitchFn === 'function') camera.pitch = this._camPitchFn(effectiveT, v, this.computed || v, Math);
         } catch {}
       }
       if (prevClock !== undefined) v.clock = prevClock;
@@ -167,6 +174,10 @@
       }
     }
 
+    // Sync ASTMathsEngine register bank & non-clock var version once per frame
+    const accel = this._mathsAccelerator || null;
+    const frameVarsVersion = accel ? accel.syncVars(this.vars || {}, effectiveT, dt).varsVersion : -1;
+
     // Evaluate 2D reactive bindings BEFORE 3D node projection so newly revealed 3D nodes/groups
     // have display="inline" and visibility state updated on the exact same frame.
     if (this.activeBindings && this.activeBindings.length) {
@@ -174,11 +185,52 @@
       const renderBoundary = global.ASTSharedRenderBoundary && typeof global.ASTSharedRenderBoundary.commitBindingValue === 'function'
         ? global.ASTSharedRenderBoundary
         : null;
-      const whenCache = this._whenEvalCache;
-      if (whenCache) whenCache.fill(-1);
-      for (let i = 0; i < this.activeBindings.length; i++) {
-        const b = this.activeBindings[i];
-        if (b.node) {
+      const varsVersion = frameVarsVersion;
+      if (accel) {
+        // Fast zero-GC typed-array batch pass: skip kernel.step() completely when all batch slots are
+        // var-only and no watched var changed since the last synced version.
+        if (accel.kernel && accel.slotCount > 0 && (accel.hasTimeDependentBatchSlots || accel.kernelSteppedVersion !== varsVersion)) {
+          const stepRes = accel.kernel.step();
+          accel.kernelSteppedVersion = varsVersion;
+          const dirtyList = accel.kernel.dirtyIndices;
+          const slotMap = accel.slotToBindingIdx;
+          const dirtyCount = stepRes.dirtyCount;
+          for (let d = 0; d < dirtyCount; d++) {
+            const slotIdx = dirtyList[d];
+            const b = this.activeBindings[slotMap[slotIdx]];
+            if (!b || !b.node) continue;
+            const val = accel.formatSlotValue(slotIdx);
+            if (b.lastVal !== val) {
+              b.lastVal = val;
+              if (renderBoundary) {
+                renderBoundary.commitBindingValue(b.node, b.attr, val);
+              } else if (b.attr === 'mix-blend-mode' || b.attr === 'blend-mode' || b.attr === 'blend') {
+                _applyNativeBlendMode(b.node, val);
+              } else {
+                const safeVal = typeof val === 'number' && !Number.isFinite(val) ? 0 : val;
+                b.node.setAttribute(b.attr, String(safeVal));
+              }
+            }
+          }
+        }
+      }
+
+      // Select minimal binding index list:
+      // - With accelerator & vars unchanged: ONLY time-dependent non-batch bindings (0 iterations on static scenes!)
+      // - With accelerator & vars changed: ONLY non-batch bindings (batch slots already handled above)
+      // - Without accelerator: full legacy loop over all activeBindings
+      const needAllNonBatch = !accel || accel.allNonBatchSyncedVersion !== varsVersion;
+      const indexList = accel
+        ? (needAllNonBatch ? accel.nonBatchIndices : accel.nonBatchTimeDepIndices)
+        : null;
+      const loopLen = indexList ? indexList.length : this.activeBindings.length;
+
+      if (loopLen > 0) {
+        const whenCache = this._whenEvalCache;
+        if (whenCache) whenCache.fill(-1);
+        for (let k = 0; k < loopLen; k++) {
+          const b = this.activeBindings[indexList ? indexList[k] : k];
+          if (!b || !b.node) continue;
           try {
             if (b.whenFn) {
               const wgId = b.whenGroupId;
@@ -194,7 +246,10 @@
               } else {
                 allowed = Boolean(b.whenFn(effectiveT, v, v, Math));
               }
-              if (!allowed) continue;
+              if (!allowed) {
+                if (accel && b._isTimeDependent === false) b._lastVarsVersion = varsVersion;
+                continue;
+              }
             }
             let val;
             if (b.affine) {
@@ -226,6 +281,9 @@
             } else {
               val = b.evalFn(effectiveT, v, Math, v);
             }
+            if (accel && b._isTimeDependent === false) {
+              b._lastVarsVersion = varsVersion;
+            }
             if (b.lastVal !== val) {
               b.lastVal = val;
               if (renderBoundary) {
@@ -242,12 +300,15 @@
           } catch (err) {}
         }
       }
+      if (accel && needAllNonBatch) {
+        accel.allNonBatchSyncedVersion = varsVersion;
+      }
     }
 
     if (hasSoftware3D) {
       const _3d = _getAST3D();
       if (_3d && typeof _3d.renderSoftware3D === 'function') {
-        _3d.renderSoftware3D.call(this, effectiveT, camera);
+        _3d.renderSoftware3D.call(this, effectiveT, camera, frameVarsVersion);
       }
     }
 
@@ -299,9 +360,13 @@
       const _M = _getAstMath();
       for (let s = 0; s < this.activeScopes.length; s++) {
         const sc = this.activeScopes[s];
+        if (accel && sc._isTimeDependent === false && sc._lastVarsVersion === frameVarsVersion && sc.hasLast) {
+          continue;
+        }
         try {
           const xv = Number(sc.evalX(effectiveT, v, Math, v, _M.clamp, _M.lerp, _M.map));
           const yv = Number(sc.evalY(effectiveT, v, Math, v, _M.clamp, _M.lerp, _M.map));
+          if (accel && sc._isTimeDependent === false) sc._lastVarsVersion = frameVarsVersion;
           if (!Number.isFinite(xv) || !Number.isFinite(yv)) continue;
 
           const xSpan = Math.max(1e-6, sc.xMax - sc.xMin);
@@ -355,6 +420,9 @@
       const _M = _getAstMath();
       for (let l = 0; l < this.activeLedgers.length; l++) {
         const ld = this.activeLedgers[l];
+        if (accel && ld._isTimeDependent === false && ld._lastVarsVersion === frameVarsVersion && ld.hasLast) {
+          continue;
+        }
         let total = 0;
         let changed = !ld.hasLast;
         const termCount = ld.evalFns.length;
@@ -370,6 +438,7 @@
             changed = true;
           }
         }
+        if (accel && ld._isTimeDependent === false) ld._lastVarsVersion = frameVarsVersion;
         if (changed) {
           let maxCap = total;
           if (ld.maxEvalFn) {
@@ -381,11 +450,29 @@
           if (maxCap < 1e-6) maxCap = 1;
 
           let cursorX = ld.x;
+          const _maths = _getASTMaths();
+          const useLedgerBox = Boolean(_maths && typeof _maths.ledgerSegmentBox === 'function');
+          const lReq = useLedgerBox ? (this._ledgerReq || (this._ledgerReq = { cursorX: 0, trackX: 0, trackWidth: 0, value: 0, maxCap: 1 })) : null;
+          const lOut = useLedgerBox ? (this._ledgerOut || (this._ledgerOut = {})) : null;
           for (let ti = 0; ti < termCount; ti++) {
             const val = ld.values[ti];
             ld.lastValues[ti] = val;
-            const frac = Math.min(1, val / maxCap);
-            const segW = Math.max(0, Math.min(ld.x + ld.width - cursorX, frac * ld.width));
+            let segW;
+            let nextCursorX;
+            if (useLedgerBox) {
+              lReq.cursorX = cursorX;
+              lReq.trackX = ld.x;
+              lReq.trackWidth = ld.width;
+              lReq.value = val;
+              lReq.maxCap = maxCap;
+              _maths.ledgerSegmentBox(lReq, lOut);
+              segW = lOut.ok ? lOut.segmentWidth : 0;
+              nextCursorX = lOut.ok ? lOut.nextCursorX : cursorX;
+            } else {
+              const frac = Math.min(1, val / maxCap);
+              segW = Math.max(0, Math.min(ld.x + ld.width - cursorX, frac * ld.width));
+              nextCursorX = cursorX + segW;
+            }
             if (ld.rectNodes[ti]) {
               ld.rectNodes[ti].setAttribute('x', cursorX.toFixed(1));
               ld.rectNodes[ti].setAttribute('width', segW.toFixed(1));
@@ -394,7 +481,7 @@
               const unitSuffix = ld.unit ? ` ${ld.unit}` : '';
               ld.valueLabelNodes[ti].textContent = `${ld.terms[ti].label}: ${val.toFixed(1)}${unitSuffix}`;
             }
-            cursorX += segW;
+            cursorX = nextCursorX;
           }
           if (ld.totalNode) {
             const unitSuffix = ld.unit ? ` ${ld.unit}` : '';
@@ -424,11 +511,20 @@
           cp._passEvalFn = () => false;
         }        }
         let condMet = false;
-        try {
-          const _M = _getAstMath();
-          condMet = Boolean(cp._passEvalFn(effectiveT, v, Math, v, _M.clamp, _M.lerp, _M.map));
-        } catch (_) {
-          condMet = false;
+        if (accel && cp._isTimeDependent === false && cp._lastVarsVersion === frameVarsVersion) {
+          if (!cp._lastCondMet) continue;
+          condMet = true;
+        } else {
+          try {
+            const _M = _getAstMath();
+            condMet = Boolean(cp._passEvalFn(effectiveT, v, Math, v, _M.clamp, _M.lerp, _M.map));
+          } catch (_) {
+            condMet = false;
+          }
+          if (accel && cp._isTimeDependent === false) {
+            cp._lastVarsVersion = frameVarsVersion;
+            cp._lastCondMet = condMet;
+          }
         }
         const holdDur = Number(cp.holdDuration || 0);
         if (this._cpPassedMask[ci] === 0) {

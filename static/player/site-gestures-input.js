@@ -1027,24 +1027,47 @@
     const pMin = typeof this.trackballPitchMin === 'number' ? this.trackballPitchMin : -65;
     const pMax = typeof this.trackballPitchMax === 'number' ? this.trackballPitchMax : 65;
     const scene = this.engine.scene;
+    const _maths = (typeof globalThis !== 'undefined' && globalThis.ASTMathsEngine) || (typeof window !== 'undefined' ? window.ASTMathsEngine : null);
+    const useTrackballBox = Boolean(_maths && typeof _maths.trackballBox === 'function');
+    const tbReq = useTrackballBox ? (this._tbReq || (this._tbReq = {})) : null;
+    const tbOut = useTrackballBox ? (this._tbOut || (this._tbOut = {})) : null;
 
-    if (yawKey && this.engine.vars) {
-      const bounds = this._resolveVarBounds(scene, {}, yawKey);
-      const rawYaw = this.trackballStartYaw + dx * 0.8;
-      let nextYaw;
-      if (Number.isFinite(bounds.min) && Number.isFinite(bounds.max) && bounds.min < 0) {
-        const span = bounds.max - bounds.min || 360;
-        const wrapped = ((((rawYaw - bounds.min) % span) + span) % span) + bounds.min;
-        nextYaw = Math.round(wrapped);
+    if ((yawKey || pitchKey) && this.engine.vars) {
+      if (useTrackballBox) {
+        const bounds = yawKey ? this._resolveVarBounds(scene, {}, yawKey) : null;
+        const hasNegRange = Boolean(bounds && Number.isFinite(bounds.min) && Number.isFinite(bounds.max) && bounds.min < 0);
+        tbReq.dx = dx;
+        tbReq.dy = dy;
+        tbReq.startYaw = this.trackballStartYaw || 0;
+        tbReq.startPitch = this.trackballStartPitch || 0;
+        tbReq.yawScale = 0.8;
+        tbReq.pitchScale = 0.5;
+        tbReq.yawMin = hasNegRange ? bounds.min : 0;
+        tbReq.yawMax = hasNegRange ? bounds.max : 360;
+        tbReq.pitchMin = pMin;
+        tbReq.pitchMax = pMax;
+        _maths.trackballBox(tbReq, tbOut);
+        if (yawKey && tbOut.ok) this._writeEngineVar(yawKey, Math.round(tbOut.yaw));
+        if (pitchKey && tbOut.ok) this._writeEngineVar(pitchKey, Math.round(tbOut.pitch));
       } else {
-        nextYaw = Math.round(((rawYaw % 360) + 360) % 360);
+        if (yawKey) {
+          const bounds = this._resolveVarBounds(scene, {}, yawKey);
+          const rawYaw = this.trackballStartYaw + dx * 0.8;
+          let nextYaw;
+          if (Number.isFinite(bounds.min) && Number.isFinite(bounds.max) && bounds.min < 0) {
+            const span = bounds.max - bounds.min || 360;
+            const wrapped = ((((rawYaw - bounds.min) % span) + span) % span) + bounds.min;
+            nextYaw = Math.round(wrapped);
+          } else {
+            nextYaw = Math.round(((rawYaw % 360) + 360) % 360);
+          }
+          this._writeEngineVar(yawKey, nextYaw);
+        }
+        if (pitchKey) {
+          const newPitch = Math.max(pMin, Math.min(pMax, this.trackballStartPitch - dy * 0.5));
+          this._writeEngineVar(pitchKey, Math.round(newPitch));
+        }
       }
-      this._writeEngineVar(yawKey, nextYaw);
-    }
-
-    if (pitchKey && this.engine.vars) {
-      const newPitch = Math.max(pMin, Math.min(pMax, this.trackballStartPitch - dy * 0.5));
-      this._writeEngineVar(pitchKey, Math.round(newPitch));
     }
 
     if (scene && (scene.camera || scene.has3D)) {
@@ -1055,10 +1078,25 @@
         this.engine.cameraOrbit.yawOffset = (this.trackballStartCamYaw || 0) + dx * 0.7;
       }
       if (!pitchKey) {
-        this.engine.cameraOrbit.pitchOffset = Math.max(
-          pMin,
-          Math.min(pMax, (this.trackballStartCamPitch || 0) - dy * 0.5)
-        );
+        if (useTrackballBox) {
+          tbReq.dx = 0;
+          tbReq.dy = dy;
+          tbReq.startYaw = 0;
+          tbReq.startPitch = this.trackballStartCamPitch || 0;
+          tbReq.yawScale = 0.7;
+          tbReq.pitchScale = 0.5;
+          tbReq.yawMin = 0;
+          tbReq.yawMax = 360;
+          tbReq.pitchMin = pMin;
+          tbReq.pitchMax = pMax;
+          _maths.trackballBox(tbReq, tbOut);
+          this.engine.cameraOrbit.pitchOffset = tbOut.ok ? tbOut.pitch : Math.max(pMin, Math.min(pMax, (this.trackballStartCamPitch || 0) - dy * 0.5));
+        } else {
+          this.engine.cameraOrbit.pitchOffset = Math.max(
+            pMin,
+            Math.min(pMax, (this.trackballStartCamPitch || 0) - dy * 0.5)
+          );
+        }
       }
     }
 
@@ -1243,9 +1281,27 @@
     const cx = parseFloat(target.getAttribute('data-gesture-cx') || '400');
     const cy = parseFloat(target.getAttribute('data-gesture-cy') || '240');
     const varName = target.getAttribute('data-gesture-var');
-    const angleRad = Math.atan2(svgPt.y - cy, svgPt.x - cx);
-    let angleDeg = angleRad * (180 / Math.PI);
-    if (angleDeg < 0) angleDeg += 360;
+    const _maths = (typeof globalThis !== 'undefined' && globalThis.ASTMathsEngine) || (typeof window !== 'undefined' ? window.ASTMathsEngine : null);
+    let angleDeg;
+    if (_maths && typeof _maths.rotateDialBox === 'function') {
+      const rReq = this._rotReq || (this._rotReq = {});
+      const rOut = this._rotOut || (this._rotOut = {});
+      rReq.x = svgPt.x;
+      rReq.y = svgPt.y;
+      rReq.cx = cx;
+      rReq.cy = cy;
+      rReq.offsetDeg = 0;
+      rReq.minDeg = undefined;
+      rReq.maxDeg = undefined;
+      rReq.normalize360 = true;
+      rReq.decimals = undefined;
+      _maths.rotateDialBox(rReq, rOut);
+      angleDeg = rOut.ok ? rOut.angleDeg : 0;
+    } else {
+      const angleRad = Math.atan2(svgPt.y - cy, svgPt.x - cx);
+      angleDeg = angleRad * (180 / Math.PI);
+      if (angleDeg < 0) angleDeg += 360;
+    }
     target.setAttribute('transform', `rotate(${angleDeg.toFixed(1)} ${cx} ${cy})`);
     if (varName) {
       this._writeEngineVar(varName, parseFloat(angleDeg.toFixed(1)));
@@ -1273,11 +1329,30 @@
       target.setAttribute('transform', `translate(0, ${clampedY.toFixed(1)})`);
     } else if (axis === 'rotary') {
       const center = { x: binding.originX || 0, y: binding.originY || 0 };
-      const angleRad = Math.atan2(svgPt.y - center.y, svgPt.x - center.x);
-      let angleDeg = (angleRad * 180 / Math.PI) + 90;
-      if (angleDeg < -135) angleDeg = -135;
-      if (angleDeg > 135) angleDeg = 135;
-      ratio = (angleDeg + 135) / 270;
+      const _maths = (typeof globalThis !== 'undefined' && globalThis.ASTMathsEngine) || (typeof window !== 'undefined' ? window.ASTMathsEngine : null);
+      let angleDeg;
+      if (_maths && typeof _maths.rotateDialBox === 'function') {
+        const rReq = this._rotReq || (this._rotReq = {});
+        const rOut = this._rotOut || (this._rotOut = {});
+        rReq.x = svgPt.x;
+        rReq.y = svgPt.y;
+        rReq.cx = center.x;
+        rReq.cy = center.y;
+        rReq.offsetDeg = 90;
+        rReq.minDeg = -135;
+        rReq.maxDeg = 135;
+        rReq.normalize360 = false;
+        rReq.decimals = undefined;
+        _maths.rotateDialBox(rReq, rOut);
+        angleDeg = rOut.ok ? rOut.angleDeg : 0;
+        ratio = rOut.ok ? rOut.ratio : 0;
+      } else {
+        const angleRad = Math.atan2(svgPt.y - center.y, svgPt.x - center.x);
+        angleDeg = (angleRad * 180 / Math.PI) + 90;
+        if (angleDeg < -135) angleDeg = -135;
+        if (angleDeg > 135) angleDeg = 135;
+        ratio = (angleDeg + 135) / 270;
+      }
       target.setAttribute('transform', `rotate(${angleDeg.toFixed(1)} ${center.x} ${center.y})`);
     } else {
       const minX = Math.min(tMin, tMax);
