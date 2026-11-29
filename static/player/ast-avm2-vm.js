@@ -23,8 +23,8 @@
   'use strict';
 
   const SVG_NS = 'http://www.w3.org/2000/svg';
-  const MAX_OPS_PER_CALL = 250000;
-  const MAX_OPS_PER_TICK = 450000;
+  const MAX_OPS_PER_CALL = 40000000;
+  const MAX_OPS_PER_TICK = 50000000;
   const MAX_CALL_DEPTH = 96;
   const SAFE_DATA_IMAGE_RE = /^data:image\/(png|jpeg|jpg|gif|webp);base64,[A-Za-z0-9+/=\s]+$/i;
   const _EMPTY_ARGS = Object.freeze([]);
@@ -1449,6 +1449,62 @@
       this.tx = tx * cos - ty * sin;
       this.ty = tx * sin + ty * cos;
     }
+    concat(m) {
+      if (!m) return;
+      const a = this.a, b = this.b, c = this.c, d = this.d, tx = this.tx, ty = this.ty;
+      this.a = a * m.a + b * m.c;
+      this.b = a * m.b + b * m.d;
+      this.c = c * m.a + d * m.c;
+      this.d = c * m.b + d * m.d;
+      this.tx = tx * m.a + ty * m.c + m.tx;
+      this.ty = tx * m.b + ty * m.d + m.ty;
+    }
+    invert() {
+      const det = this.a * this.d - this.b * this.c;
+      if (Math.abs(det) < 1e-12) { this.identity(); return; }
+      const inv = 1 / det;
+      const a = this.a, b = this.b, c = this.c, d = this.d, tx = this.tx, ty = this.ty;
+      this.a = d * inv;
+      this.b = -b * inv;
+      this.c = -c * inv;
+      this.d = a * inv;
+      this.tx = (c * ty - d * tx) * inv;
+      this.ty = (b * tx - a * ty) * inv;
+    }
+    transformPoint(pt) {
+      const px = pt ? Number(pt.x) || 0 : 0;
+      const py = pt ? Number(pt.y) || 0 : 0;
+      return new AS3Point(this.a * px + this.c * py + this.tx, this.b * px + this.d * py + this.ty);
+    }
+    deltaTransformPoint(pt) {
+      const px = pt ? Number(pt.x) || 0 : 0;
+      const py = pt ? Number(pt.y) || 0 : 0;
+      return new AS3Point(this.a * px + this.c * py, this.b * px + this.d * py);
+    }
+    createBox(scaleX, scaleY, rotation, tx, ty) {
+      const rad = Number(rotation) || 0;
+      const cos = Math.cos(rad), sin = Math.sin(rad);
+      const sx = scaleX === undefined ? 1 : Number(scaleX);
+      const sy = scaleY === undefined ? 1 : Number(scaleY);
+      this.a = cos * sx;
+      this.b = sin * sx;
+      this.c = -sin * sy;
+      this.d = cos * sy;
+      this.tx = Number(tx) || 0;
+      this.ty = Number(ty) || 0;
+    }
+    setTo(a, b, c, d, tx, ty) {
+      this.a = Number(a) || 0;
+      this.b = Number(b) || 0;
+      this.c = Number(c) || 0;
+      this.d = Number(d) || 0;
+      this.tx = Number(tx) || 0;
+      this.ty = Number(ty) || 0;
+    }
+    copyFrom(m) {
+      if (!m) return;
+      this.a = m.a; this.b = m.b; this.c = m.c; this.d = m.d; this.tx = m.tx; this.ty = m.ty;
+    }
     clone() { return new AS3Matrix(this.a, this.b, this.c, this.d, this.tx, this.ty); }
   }
 
@@ -1853,16 +1909,41 @@
           this._owner._markSubtreeDirty();
           this._owner._syncSvgFx();
         },
-        get matrix() { return this._owner._matrix; },
+        get matrix() { return this._owner._getLocalMatrix(); },
         set matrix(v) {
-          this._owner._matrix = v || new AS3Matrix();
-          this._owner._x = this._owner._matrix.tx;
-          this._owner._y = this._owner._matrix.ty;
+          const m = v ? v.clone() : new AS3Matrix();
+          this._owner._matrix = m;
+          this._owner._x = m.tx;
+          this._owner._y = m.ty;
+          const sx = Math.hypot(m.a, m.b);
+          const sy = Math.hypot(m.c, m.d);
+          const det = m.a * m.d - m.b * m.c;
+          this._owner._scaleX = sx;
+          this._owner._scaleY = det < 0 ? -sy : sy;
+          this._owner._rotation = sx > 1e-9 ? (Math.atan2(m.b, m.a) * 180 / Math.PI) : 0;
           this._owner._transformDirty = true;
           this._owner._markSubtreeDirty();
         },
+        get concatenatedMatrix() {
+          const m = this._owner._getLocalMatrix();
+          let cur = this._owner.parent;
+          while (cur && !cur._isStage) {
+            m.concat(cur._getLocalMatrix());
+            cur = cur.parent;
+          }
+          return m;
+        },
         _owner: this,
       };
+    }
+
+    _getLocalMatrix() {
+      const rad = (this._rotation || 0) * Math.PI / 180;
+      const cos = Math.cos(rad);
+      const sin = Math.sin(rad);
+      const sx = this._scaleX !== undefined ? this._scaleX : 1;
+      const sy = this._scaleY !== undefined ? this._scaleY : 1;
+      return new AS3Matrix(cos * sx, sin * sx, -sin * sy, cos * sy, this._x || 0, this._y || 0);
     }
 
     _markSubtreeDirty() {
@@ -1907,6 +1988,21 @@
       return null;
     }
     get root() { return this._vm ? this._vm.rootDoc : null; }
+    get loaderInfo() { return this._vm ? this._vm.loaderInfo : null; }
+
+    addEventListener(type, listener, useCapture, priority, useWeakReference) {
+      super.addEventListener(type, listener, useCapture, priority, useWeakReference);
+      if (type === AS3Event.ENTER_FRAME && this._vm && this._vm._enterFrameTargets) {
+        this._vm._enterFrameTargets.add(this);
+      }
+    }
+
+    removeEventListener(type, listener, useCapture) {
+      super.removeEventListener(type, listener, useCapture);
+      if (type === AS3Event.ENTER_FRAME && this._vm && this._vm._enterFrameTargets && !this.hasEventListener(AS3Event.ENTER_FRAME)) {
+        this._vm._enterFrameTargets.delete(this);
+      }
+    }
 
     get x() { return this._x; }
     set x(v) {
@@ -2120,9 +2216,32 @@
       return out;
     }
 
-    getBounds() {
+    getBounds(targetCoordinateSpace) {
+      if (targetCoordinateSpace === this) {
+        const b = this._computeBounds();
+        return new AS3Rectangle(b.x, b.y, b.w, b.h);
+      }
       const gb = this._writeGlobalBoundsInto(_as3BoundsScratchA);
+      if (targetCoordinateSpace && !targetCoordinateSpace._isStage && typeof targetCoordinateSpace._writeGlobalTransformInto === 'function') {
+        const tg = targetCoordinateSpace._writeGlobalTransformInto(_as3GtScratch);
+        const isx = tg.sx ? 1 / tg.sx : 1;
+        const isy = tg.sy ? 1 / tg.sy : 1;
+        const x1 = (gb.x - tg.x) * isx;
+        const y1 = (gb.y - tg.y) * isy;
+        const x2 = (gb.x + gb.w - tg.x) * isx;
+        const y2 = (gb.y + gb.h - tg.y) * isy;
+        return new AS3Rectangle(
+          x1 < x2 ? x1 : x2,
+          y1 < y2 ? y1 : y2,
+          x2 >= x1 ? x2 - x1 : x1 - x2,
+          y2 >= y1 ? y2 - y1 : y1 - y2
+        );
+      }
       return new AS3Rectangle(gb.x, gb.y, gb.w, gb.h);
+    }
+
+    getRect(targetCoordinateSpace) {
+      return this.getBounds(targetCoordinateSpace);
     }
 
     hitTestObject(other) {
@@ -2767,14 +2886,33 @@
       if (fmt.align) this._align = String(fmt.align);
       this._markTextDirty();
     }
+    getTextFormat() {
+      return this._defaultTextFormat || new AS3TextFormat(null, this._fontSize, this._textColor, false, false, false, null, null, this._align);
+    }
+    replaceText(beginIndex, endIndex, newText) {
+      const len = this._text.length;
+      const start = Math.max(0, Math.min(len, Number(beginIndex) | 0));
+      const end = Math.max(start, Math.min(len, Number(endIndex) | 0));
+      this.text = this._text.slice(0, start) + String(newText ?? '') + this._text.slice(end);
+    }
+    setSelection(beginIndex, endIndex) {
+      const len = this._text.length;
+      this._selectionBeginIndex = Math.max(0, Math.min(len, Number(beginIndex) | 0));
+      this._selectionEndIndex = Math.max(this._selectionBeginIndex, Math.min(len, Number(endIndex) | 0));
+    }
+    get selectionBeginIndex() { return this._selectionBeginIndex || 0; }
+    get selectionEndIndex() { return this._selectionEndIndex !== undefined ? this._selectionEndIndex : this._text.length; }
+    get caretIndex() { return this._selectionEndIndex !== undefined ? this._selectionEndIndex : this._text.length; }
     appendText(s) { this.text = this._text + String(s ?? ''); }
 
     _handleCharInput(key) {
       if (this._type !== 'input') return false;
       let changed = false;
-      if (key === 'Backspace') {
+      if (key === 'Backspace' || key === 'Delete') {
         if (this._text.length > 0) {
-          this._text = this._text.slice(0, -1);
+          this._text = key === 'Delete' && this._selectionBeginIndex === 0 && this._selectionEndIndex === 0
+            ? this._text.slice(1)
+            : this._text.slice(0, -1);
           changed = true;
         }
       } else if (typeof key === 'string' && key.length === 1 && key >= ' ') {
@@ -2784,6 +2922,8 @@
         }
       }
       if (changed) {
+        this._selectionBeginIndex = this._text.length;
+        this._selectionEndIndex = this._text.length;
         this._markTextDirty();
         this.dispatchEvent(new AS3Event(AS3Event.CHANGE, true));
       }
@@ -3188,6 +3328,34 @@
     }
   }
 
+  class AS3LoaderInfo extends BaseDispatcher {
+    constructor(vm) {
+      super();
+      this._vm = vm;
+      const prog = (vm && vm.program) || {};
+      const totalBytes = Number(prog.fl) > 0 ? Number(prog.fl) : 65536;
+      this.bytesLoaded = totalBytes;
+      this.bytesTotal = totalBytes;
+      this.swfVersion = prog.v || prog.swfVer || 10;
+      this.actionScriptVersion = 3;
+      this.frameRate = prog.fps || (vm && vm.fps) || 30;
+      this.width = (vm && vm.width) || prog.w || 550;
+      this.height = (vm && vm.height) || prog.h || 400;
+      this.url = `http://localhost/${(prog.title || 'movie').replace(/[^a-zA-Z0-9._-]/g, '_')}.swf`;
+      this.loaderURL = this.url;
+      this.contentType = 'application/x-shockwave-flash';
+      this.parameters = {};
+      this.sharedEvents = new BaseDispatcher();
+      this.uncaughtErrorEvents = new BaseDispatcher();
+      this.childAllowsParent = true;
+      this.parentAllowsChild = true;
+      this.sameDomain = true;
+      this.loader = null;
+    }
+    get content() { return this._vm ? this._vm.rootDoc : null; }
+    get applicationDomain() { return this._vm ? this._vm._currentDomain : null; }
+  }
+
   class AS3Loader extends AS3DisplayObjectContainer {
     constructor(vm) {
       super(vm);
@@ -3300,6 +3468,10 @@
         else this._focus._textDirty = true;
       }
     }
+    invalidate() {
+      this._invalidated = true;
+      this._markSubtreeDirty();
+    }
   }
 
   const AS3Keyboard = Object.freeze({
@@ -3330,6 +3502,16 @@
       this.classInfo = opts.classInfo || null;
       this.nativeCtor = opts.nativeCtor || null;
       this.staticObj = opts.staticObj || {};
+      if (this.staticObj && (typeof this.staticObj === 'object' || typeof this.staticObj === 'function')) {
+        try {
+          Object.defineProperty(this.staticObj, '_classDesc', {
+            value: this,
+            writable: true,
+            configurable: true,
+            enumerable: false,
+          });
+        } catch (_) {}
+      }
       this.instanceTraits = new Map();
       this.privateTraits = new Map();
       this.staticTraits = new Map();
@@ -3361,7 +3543,7 @@
     LITTLE_ENDIAN: 'littleEndian',
   };
 
-  const MAX_BYTEARRAY_BYTES = 8 * 1024 * 1024;
+  const MAX_BYTEARRAY_BYTES = 32 * 1024 * 1024;
 
   function encodeUtf8Bytes(str) {
     const s = String(str == null ? '' : str);
@@ -3390,9 +3572,11 @@
       this._buf = new Uint8Array(64);
       this._len = 0;
       this._pos = 0;
-      this.endian = AS3Endian.BIG_ENDIAN;
+      this._endian = AS3Endian.BIG_ENDIAN;
       this.objectEncoding = 3;
     }
+    get endian() { return this._endian; }
+    set endian(v) { this._endian = v === AS3Endian.LITTLE_ENDIAN ? AS3Endian.LITTLE_ENDIAN : AS3Endian.BIG_ENDIAN; }
     get position() { return this._pos; }
     set position(v) { this._pos = Math.max(0, Math.min(MAX_BYTEARRAY_BYTES, Number(v) >>> 0)); }
     get length() { return this._len; }
@@ -3404,9 +3588,9 @@
       if (this._pos > this._len) this._pos = this._len;
     }
     get bytesAvailable() { return Math.max(0, this._len - this._pos); }
-    _isLE() { return this.endian === AS3Endian.LITTLE_ENDIAN; }
+    _isLE() { return this._endian === AS3Endian.LITTLE_ENDIAN; }
     _ensureCap(needed) {
-      if (needed > MAX_BYTEARRAY_BYTES) throw new RangeError('ByteArray exceeds 8 MB offline safety cap');
+      if (needed > MAX_BYTEARRAY_BYTES) throw new RangeError('ByteArray exceeds 32 MB offline safety cap');
       if (needed <= this._buf.length) return;
       let cap = Math.max(64, this._buf.length);
       while (cap < needed) cap = Math.min(MAX_BYTEARRAY_BYTES, cap * 2);
@@ -4443,6 +4627,7 @@
       this._domainMemBuf = null;
       this._domainMemDV = null;
       this._timers = new Set();
+      this._enterFrameTargets = new Set();
       this._intervals = new Map();
       this._intervalSeq = 0;
       this._filterCache = new Map();
@@ -4505,7 +4690,58 @@
       this._globalScope.Boolean = Boolean;
       this._globalScope.int = function int(v) { return Number(v) | 0; };
       this._globalScope.uint = function uint(v) { return Number(v) >>> 0; };
-      this._globalScope.Date = Date;
+      class AS3Date extends Date {
+        get time() { return this.getTime(); }
+        set time(v) { this.setTime(Number(v)); }
+        get fullYear() { return this.getFullYear(); }
+        set fullYear(v) { this.setFullYear(Number(v)); }
+        get month() { return this.getMonth(); }
+        set month(v) { this.setMonth(Number(v)); }
+        get date() { return this.getDate(); }
+        set date(v) { this.setDate(Number(v)); }
+        get day() { return this.getDay(); }
+        get hours() { return this.getHours(); }
+        set hours(v) { this.setHours(Number(v)); }
+        get minutes() { return this.getMinutes(); }
+        set minutes(v) { this.setMinutes(Number(v)); }
+        get seconds() { return this.getSeconds(); }
+        set seconds(v) { this.setSeconds(Number(v)); }
+        get milliseconds() { return this.getMilliseconds(); }
+        set milliseconds(v) { this.setMilliseconds(Number(v)); }
+        get timezoneOffset() { return this.getTimezoneOffset(); }
+        get fullYearUTC() { return this.getUTCFullYear(); }
+        set fullYearUTC(v) { this.setUTCFullYear(Number(v)); }
+        get monthUTC() { return this.getUTCMonth(); }
+        set monthUTC(v) { this.setUTCMonth(Number(v)); }
+        get dateUTC() { return this.getUTCDate(); }
+        set dateUTC(v) { this.setUTCDate(Number(v)); }
+        get hoursUTC() { return this.getUTCHours(); }
+        set hoursUTC(v) { this.setUTCHours(Number(v)); }
+        get minutesUTC() { return this.getUTCMinutes(); }
+        set minutesUTC(v) { this.setUTCMinutes(Number(v)); }
+        get secondsUTC() { return this.getUTCSeconds(); }
+        set secondsUTC(v) { this.setUTCSeconds(Number(v)); }
+        get millisecondsUTC() { return this.getUTCMilliseconds(); }
+        set millisecondsUTC(v) { this.setUTCMilliseconds(Number(v)); }
+      }
+      this._globalScope.Date = AS3Date;
+      this._globalScope.Namespace = class AS3Namespace {
+        constructor(a, b) {
+          if (b !== undefined) {
+            this.prefix = String(a == null ? '' : a);
+            this.uri = String(b == null ? '' : b);
+          } else if (a && typeof a === 'object' && 'uri' in a) {
+            this.prefix = a.prefix || '';
+            this.uri = String(a.uri || '');
+          } else {
+            this.prefix = '';
+            this.uri = String(a == null ? '' : a);
+          }
+          this.name = this.uri;
+        }
+        toString() { return this.uri; }
+        valueOf() { return this.uri; }
+      };
       this._globalScope.RegExp = RegExp;
       this._globalScope.Error = Error;
       this._globalScope.parseInt = parseInt;
@@ -4693,7 +4929,10 @@
         getDefinition: (name) => self._resolveClass(String(name || '').replace('::', '.')),
       };
       this._currentDomain = currentDomain;
-      this._registerBuiltin('flash.system.ApplicationDomain', function () { return currentDomain; }, { currentDomain });
+      this._registerBuiltin('flash.system.ApplicationDomain', function () { return currentDomain; }, {
+        currentDomain,
+        MIN_DOMAIN_MEMORY_LENGTH: 1024,
+      });
       this._registerBuiltin('flash.system.Capabilities', function () { return {}; }, {
         playerType: 'PlugIn', version: 'WEB 32,0,0,0', os: 'Web', language: 'en',
         screenResolutionX: self.width || 800, screenResolutionY: self.height || 480,
@@ -4735,14 +4974,58 @@
       this._registerBuiltin('flash.net.SharedObject', function () { return AS3SharedObject.getLocal('default'); }, {
         getLocal: (name, localPath) => AS3SharedObject.getLocal(name, localPath),
       }, 'flash.events.EventDispatcher');
-      this._registerBuiltin('flash.net.URLRequest', function (u) { return { url: String(u || '') }; }, {});
+      this._registerBuiltin('flash.net.URLRequest', function (u) {
+        return { url: String(u || ''), method: 'GET', data: null, contentType: 'application/x-www-form-urlencoded', requestHeaders: [] };
+      }, {});
+      this._registerBuiltin('flash.net.URLVariables', function (src) {
+        const obj = {};
+        obj.decode = (s) => {
+          const str = String(s || '');
+          if (!str) return;
+          const parts = str.split('&');
+          for (let i = 0; i < parts.length; i++) {
+            const eq = parts[i].indexOf('=');
+            if (eq >= 0) {
+              try {
+                obj[decodeURIComponent(parts[i].slice(0, eq).replace(/\+/g, ' '))] = decodeURIComponent(parts[i].slice(eq + 1).replace(/\+/g, ' '));
+              } catch (_) {
+                obj[parts[i].slice(0, eq)] = parts[i].slice(eq + 1);
+              }
+            }
+          }
+        };
+        obj.toString = () => Object.keys(obj)
+          .filter((k) => k !== 'decode' && k !== 'toString' && typeof obj[k] !== 'function')
+          .map((k) => `${encodeURIComponent(k)}=${encodeURIComponent(String(obj[k]))}`)
+          .join('&');
+        if (typeof src === 'string' && src) obj.decode(src);
+        return obj;
+      }, {});
+      this._registerBuiltin('flash.net.URLRequestMethod', function () { return {}; }, {
+        GET: 'GET',
+        POST: 'POST',
+        PUT: 'PUT',
+        DELETE: 'DELETE',
+        HEAD: 'HEAD',
+        OPTIONS: 'OPTIONS',
+      });
+      this._registerBuiltin('flash.net.URLLoaderDataFormat', function () { return {}; }, {
+        BINARY: 'binary',
+        TEXT: 'text',
+        VARIABLES: 'variables',
+      });
       this._registerBuiltin('flash.net.URLLoader', function () {
         const d = new BaseDispatcher();
+        d.data = null;
+        d.dataFormat = 'text';
+        d.bytesLoaded = 0;
+        d.bytesTotal = 0;
         d.load = (req) => {
           const url = (req && req.url) || 'unknown';
           self._warnings.push(`Blocked offline network request: ${url}`);
           if (self._rtExternalCalls.size < 16) self._rtExternalCalls.add(`URLLoader(${String(url).slice(0, 64)})`);
         };
+        d.close = () => {};
         return d;
       }, {}, 'flash.events.EventDispatcher');
 
@@ -4856,22 +5139,91 @@
         }
       }
 
-      // Run script initializers in order
+      // Pre-create per-script global objects & pre-register all script traits (slots, consts, package funcs, classes)
+      const scriptEntries = [];
       for (let i = 0; i < this._parsedAbcs.length; i++) {
         const abc = this._parsedAbcs[i];
         for (let s = 0; s < abc.scripts.length; s++) {
           const script = abc.scripts[s];
-          const scriptObj = this._globalScope;
-          // Pre-register script traits
+          const scriptObj = Object.create(this._globalScope);
+          const slotNames = [];
+          Object.defineProperty(scriptObj, '_slotNames', { value: slotNames, enumerable: false, configurable: true });
+          const scriptClasses = [];
+          let nextSlot = 1;
           for (let t = 0; t < script.traits.length; t++) {
             const tr = script.traits[t];
+            const isSlotTrait = tr.kind === 0 || tr.kind === 4 || tr.kind === 5 || tr.kind === 6;
+            if (isSlotTrait) {
+              const sid = tr.slotId > 0 ? tr.slotId : nextSlot++;
+              if (sid >= nextSlot) nextSlot = sid + 1;
+              slotNames[sid] = tr.name;
+            }
             if (tr.kind === 4) {
-              // Class trait — pre-build descriptor so forward references resolve cleanly
-              this._ensureAbcClass(abc, tr.classIdx, [scriptObj]);
+              const desc = this._ensureAbcClass(abc, tr.classIdx, [scriptObj], true);
+              if (desc) {
+                scriptObj[tr.name] = desc;
+                scriptClasses.push(desc);
+              }
+            } else if (tr.kind === 0 || tr.kind === 6) {
+              scriptObj[tr.name] = resolveConstantValue(abc.cpool, tr.vindex, tr.vkind);
+              const propName = tr.name;
+              const qn = tr.qname;
+              if (qn && !Object.prototype.hasOwnProperty.call(this._globalScope, qn)) {
+                Object.defineProperty(this._globalScope, qn, {
+                  get: () => scriptObj[propName],
+                  set: (v) => { scriptObj[propName] = v; },
+                  configurable: true,
+                  enumerable: false,
+                });
+              }
+              if (propName && !Object.prototype.hasOwnProperty.call(this._globalScope, propName)) {
+                Object.defineProperty(this._globalScope, propName, {
+                  get: () => scriptObj[propName],
+                  set: (v) => { scriptObj[propName] = v; },
+                  configurable: true,
+                  enumerable: false,
+                });
+              }
+            } else if (tr.kind === 1 || tr.kind === 5) {
+              const mIdx = tr.methodIdx;
+              const fn = (...args) => this._execMethod(abc, mIdx, scriptObj, args, [scriptObj]);
+              scriptObj[tr.name] = fn;
+              if (tr.qname && !Object.prototype.hasOwnProperty.call(this._globalScope, tr.qname)) {
+                this._globalScope[tr.qname] = fn;
+              }
+              if (tr.name && !Object.prototype.hasOwnProperty.call(this._globalScope, tr.name)) {
+                this._globalScope[tr.name] = fn;
+              }
+            } else if (tr.kind === 2 || tr.kind === 3) {
+              const prevDesc = Object.getOwnPropertyDescriptor(scriptObj, tr.name);
+              const existing = prevDesc && (prevDesc.get || prevDesc.set)
+                ? { get: prevDesc.get, set: prevDesc.set, configurable: true, enumerable: true }
+                : { configurable: true, enumerable: true };
+              if (tr.kind === 2) existing.get = () => this._execMethod(abc, tr.methodIdx, scriptObj, [], [scriptObj]);
+              else existing.set = (v) => this._execMethod(abc, tr.methodIdx, scriptObj, [v], [scriptObj]);
+              Object.defineProperty(scriptObj, tr.name, existing);
+              if (tr.qname && !Object.prototype.hasOwnProperty.call(this._globalScope, tr.qname)) {
+                Object.defineProperty(this._globalScope, tr.qname, existing);
+              }
             }
           }
-          if (abc.methods[script.init] && abc.methods[script.init].body) {
-            this._execMethod(abc, script.init, scriptObj, [], [scriptObj]);
+          scriptEntries.push({ abc, script, scriptObj, scriptClasses });
+        }
+      }
+
+      // Run script initializers in order
+      for (let e = 0; e < scriptEntries.length; e++) {
+        const { abc, script, scriptObj, scriptClasses } = scriptEntries[e];
+        if (abc.methods[script.init] && abc.methods[script.init].body) {
+          this._execMethod(abc, script.init, scriptObj, [], [scriptObj]);
+        }
+        for (let ci = 0; ci < scriptClasses.length; ci++) {
+          const desc = scriptClasses[ci];
+          if (desc && !desc.cinitDone) {
+            desc.cinitDone = true;
+            if (desc.abc && desc.classInfo && desc.abc.methods[desc.classInfo.cinit] && desc.abc.methods[desc.classInfo.cinit].body) {
+              this._execMethod(desc.abc, desc.classInfo.cinit, desc.staticObj, [], desc.scopeChain, desc);
+            }
           }
         }
       }
@@ -4912,13 +5264,23 @@
       }
     }
 
-    _ensureAbcClass(abc, classIdx, scopeChain) {
+    _ensureAbcClass(abc, classIdx, scopeChain, skipCinit) {
       const inst = abc.instances[classIdx];
       const cls = abc.classes[classIdx];
       if (!inst || !cls) return null;
 
       let desc = this._classes.get(inst.qname);
-      if (desc && desc.abc === abc && desc.instInfo === inst) return desc;
+      if (desc && desc.abc === abc && desc.instInfo === inst) {
+        if (!skipCinit && !desc.cinitDone) {
+          if (scopeChain && scopeChain.length) desc.scopeChain = scopeChain.slice();
+          if (!desc.superClass && inst.superName) desc.superClass = this._resolveClass(inst.superName);
+          desc.cinitDone = true;
+          if (abc.methods[cls.cinit] && abc.methods[cls.cinit].body) {
+            this._execMethod(abc, cls.cinit, desc.staticObj, [], desc.scopeChain, desc);
+          }
+        }
+        return desc;
+      }
 
       const superCls = this._resolveClass(inst.superName);
       const sym = this.program.sym || {};
@@ -4989,11 +5351,12 @@
         } else if (tr.kind === 1) {
           desc.staticObj[tr.name] = (...args) => this._execMethod(abc, tr.methodIdx, desc.staticObj, args, desc.scopeChain, desc);
         } else if (tr.kind === 2 || tr.kind === 3) {
-          const existing = Object.getOwnPropertyDescriptor(desc.staticObj, tr.name) || {};
+          const prevDesc = Object.getOwnPropertyDescriptor(desc.staticObj, tr.name);
+          const existing = prevDesc && (prevDesc.get || prevDesc.set)
+            ? { get: prevDesc.get, set: prevDesc.set, configurable: true, enumerable: true }
+            : { configurable: true, enumerable: true };
           if (tr.kind === 2) existing.get = () => this._execMethod(abc, tr.methodIdx, desc.staticObj, [], desc.scopeChain, desc);
           else existing.set = (v) => this._execMethod(abc, tr.methodIdx, desc.staticObj, [v], desc.scopeChain, desc);
-          existing.configurable = true;
-          existing.enumerable = true;
           Object.defineProperty(desc.staticObj, tr.name, existing);
         }
       }
@@ -5003,8 +5366,8 @@
       this._globalScope[desc.simpleName] = desc;
       this._globalScope[desc.qname] = desc;
 
-      // Run cinit once
-      if (!desc.cinitDone) {
+      // Run cinit once (unless deferred until script.init executes newclass)
+      if (!skipCinit && !desc.cinitDone) {
         desc.cinitDone = true;
         if (abc.methods[cls.cinit] && abc.methods[cls.cinit].body) {
           this._execMethod(abc, cls.cinit, desc.staticObj, [], desc.scopeChain, desc);
@@ -5016,6 +5379,9 @@
 
     _instantiateClass(clsDesc, args) {
       if (!clsDesc) return {};
+      if (!(clsDesc instanceof AS3ClassDescriptor) && clsDesc._classDesc) {
+        clsDesc = clsDesc._classDesc;
+      }
       if (typeof clsDesc === 'function') {
         return new clsDesc(...(args || []));
       }
@@ -5094,7 +5460,10 @@
         // Non-private traits on the object directly (derived overrides base)
         c.instanceTraits.forEach((entry, name) => {
           if (entry && entry._accessorPair) {
-            const existing = Object.getOwnPropertyDescriptor(obj, name) || {};
+            const prevOwn = Object.getOwnPropertyDescriptor(obj, name);
+            const existing = prevOwn && (prevOwn.get || prevOwn.set)
+              ? { get: prevOwn.get, set: prevOwn.set, configurable: true, enumerable: true }
+              : { configurable: true, enumerable: true };
             const abcRef = c.abc;
             const scRef = c.scopeChain;
             if (entry.getter) {
@@ -5105,8 +5474,18 @@
               const sIdx = entry.setter.methodIdx;
               existing.set = (val) => this._execMethod(abcRef, sIdx, obj, [val], scRef, c);
             }
-            existing.configurable = true;
-            existing.enumerable = true;
+            if (!existing.get || !existing.set) {
+              let proto = Object.getPrototypeOf(obj);
+              while (proto && proto !== Object.prototype && (!existing.get || !existing.set)) {
+                const pd = Object.getOwnPropertyDescriptor(proto, name);
+                if (pd && (pd.get || pd.set)) {
+                  if (!existing.get && pd.get) existing.get = pd.get;
+                  if (!existing.set && pd.set) existing.set = pd.set;
+                  break;
+                }
+                proto = Object.getPrototypeOf(proto);
+              }
+            }
             Object.defineProperty(obj, name, existing);
           } else if (entry.kind === 0 || entry.kind === 6) {
             if (!(name in obj)) obj[name] = defaultSlotValue(c, entry);
@@ -5122,7 +5501,10 @@
         if (c.privateTraits) c.privateTraits.forEach((entry, name) => {
           const pKey = c._privKey(name);
           if (entry && entry._accessorPair) {
-            const existing = Object.getOwnPropertyDescriptor(obj, pKey) || {};
+            const prevOwn = Object.getOwnPropertyDescriptor(obj, pKey);
+            const existing = prevOwn && (prevOwn.get || prevOwn.set)
+              ? { get: prevOwn.get, set: prevOwn.set, configurable: true, enumerable: false }
+              : { configurable: true, enumerable: false };
             const abcRef = c.abc;
             const scRef = c.scopeChain;
             if (entry.getter) {
@@ -5133,8 +5515,6 @@
               const sIdx = entry.setter.methodIdx;
               existing.set = (val) => this._execMethod(abcRef, sIdx, obj, [val], scRef, c);
             }
-            existing.configurable = true;
-            existing.enumerable = false;
             Object.defineProperty(obj, pKey, existing);
           } else if (entry.kind === 0 || entry.kind === 6) {
             Object.defineProperty(obj, pKey, {
@@ -5371,18 +5751,19 @@
 
     _resolveMultiname(cpool, idx, stack) {
       const mn = cpool.multinames[idx];
-      if (!mn) return { name: '', qname: '', isPrivate: false, isAttr: false };
+      if (!mn) return { name: '', qname: '', isPrivate: false, isAttr: false, rawKey: undefined };
       let name = mn.name;
+      let rawKey = undefined;
       let ns = mn.ns || '';
       if (mn.isRuntimeName) {
-        const raw = stack.pop();
-        name = raw === null || raw === undefined ? '' : String(raw);
+        rawKey = stack.pop();
+        name = rawKey === null || rawKey === undefined ? '' : String(rawKey);
       }
       if (mn.isRuntimeNs) {
         const rawNs = stack.pop();
-        ns = rawNs && typeof rawNs === 'object' ? (rawNs.name || '') : String(rawNs || '');
+        ns = rawNs && typeof rawNs === 'object' ? (rawNs.uri || rawNs.name || '') : String(rawNs || '');
       }
-      return { name, ns, qname: ns ? `${ns}.${name}` : name, isPrivate: Boolean(mn.isPrivate), isAttr: Boolean(mn.isAttr), mn };
+      return { name, rawKey, ns, qname: ns ? `${ns}.${name}` : name, isPrivate: Boolean(mn.isPrivate), isAttr: Boolean(mn.isAttr), mn };
     }
 
     _getDomainMemDV() {
@@ -5455,12 +5836,12 @@
     }
 
     _findInScopes(scopes, mnInfo, strict, ownerClass) {
-      // Search scope chain top-down
+      // Search scope chain top-down (skipping globalScope until after ownerClass static scope)
       for (let i = scopes.length - 1; i >= 0; i--) {
         const sc = scopes[i];
-        if (!sc || (typeof sc !== 'object' && typeof sc !== 'function')) continue;
+        if (!sc || sc === this._globalScope || (typeof sc !== 'object' && typeof sc !== 'function')) continue;
         if (sc instanceof AS3ClassDescriptor) {
-          if (mnInfo.name in sc.staticObj) return sc.staticObj;
+          if (mnInfo.name in sc.staticObj || sc.staticTraits.has(mnInfo.name)) return sc.staticObj;
         } else {
           if (ownerClass && ownerClass.privateTraits && ownerClass.privateTraits.has(mnInfo.name) && (mnInfo.isPrivate || sc._as3Class)) {
             const pk = ownerClass._privKey(mnInfo.name);
@@ -5470,7 +5851,25 @@
           if (mnInfo.qname && mnInfo.qname in sc) return sc;
         }
       }
+      // Lexical class static scope (instance methods can reference static traits of their class & superclasses)
+      let curCls = ownerClass;
+      while (curCls) {
+        if (curCls.staticObj && (mnInfo.name in curCls.staticObj || (curCls.staticTraits && curCls.staticTraits.has(mnInfo.name)))) {
+          return curCls.staticObj;
+        }
+        curCls = curCls.superClass;
+      }
       // Check registered classes (e.g. flash.events.Event / Sprite / DocumentClass)
+      if (mnInfo.mn && mnInfo.mn.isRuntimeNs && mnInfo.ns) {
+        // Explicit runtime namespace lookup (e.g. ns::["ApplicationDomain"]) must match the namespace!
+        if (this._classes.has(mnInfo.qname) || (mnInfo.qname in this._globalScope)) {
+          return this._globalScope;
+        }
+        if (strict) {
+          throw new AVM2ThrownValue(new ReferenceError(`Error #1065: Variable ${mnInfo.qname} is not defined.`));
+        }
+        return this._globalScope;
+      }
       const cls = this._resolveClass(mnInfo.qname) || this._resolveClass(mnInfo.name);
       if (cls) return this._globalScope;
       if (mnInfo.qname && mnInfo.qname in this._globalScope) return this._globalScope;
@@ -5479,7 +5878,7 @@
       return this._globalScope;
     }
 
-    _getProp(obj, name, qname, ownerClass, isPrivateAccess, isAttr) {
+    _getProp(obj, name, qname, ownerClass, isPrivateAccess, isAttr, rawKey) {
       if (obj === null || obj === undefined) return undefined;
       if (obj instanceof AS3XML || obj instanceof AS3XMLList) {
         if (isAttr) return obj.attribute(name);
@@ -5510,7 +5909,7 @@
           if (pk in obj) return obj[pk];
         }
       }
-      if (obj instanceof Map) return obj.get(name);
+      if (obj instanceof Map) return obj.get(rawKey !== undefined ? rawKey : name);
       if (obj instanceof AS3Vector) {
         const nIdx = Number(name);
         if (Number.isInteger(nIdx) && nIdx >= 0 && String(nIdx) === String(name)) return obj._getAt(nIdx);
@@ -5530,7 +5929,7 @@
       return obj[name];
     }
 
-    _setProp(obj, name, val, ownerClass, isPrivateAccess, isAttr) {
+    _setProp(obj, name, val, ownerClass, isPrivateAccess, isAttr, rawKey) {
       if (obj === null || obj === undefined) return;
       if (obj instanceof AS3XML || obj instanceof AS3XMLList) {
         if (isAttr) { obj._setAttr(name, val); return; }
@@ -5551,7 +5950,7 @@
         }
       }
       if (obj instanceof Map) {
-        obj.set(name, val);
+        obj.set(rawKey !== undefined ? rawKey : name, val);
         return;
       }
       if (obj instanceof AS3Vector) {
@@ -5594,13 +5993,24 @@
       return frame;
     }
 
+    _opCallValue(fn, receiver, callArgs) {
+      if (typeof fn === 'function') return fn.apply(receiver, callArgs);
+      if (fn instanceof AS3ClassDescriptor) {
+        if (fn.simpleName && fn.simpleName.startsWith('Vector.<') && typeof fn.nativeCtor === 'function') {
+          return fn.nativeCtor.apply(null, callArgs);
+        }
+        return this._coerceType(callArgs[0], fn.simpleName);
+      }
+      return undefined;
+    }
+
     _opCallProp(op, mn, receiver, callArgs, ownerClass) {
       const fn = this._getProp(receiver, mn.name, mn.qname, ownerClass, mn.isPrivate);
       let ret;
       if (typeof fn === 'function') {
         ret = fn.apply(op === 0x4c ? null : receiver, callArgs);
       } else if (fn instanceof AS3ClassDescriptor) {
-        ret = this._coerceType(callArgs[0], fn.simpleName);
+        ret = this._opCallValue(fn, null, callArgs);
       } else if (mn.name) {
         if (receiver === this._globalScope && this._isFlashPackageQName(mn.qname)) {
           this._recordMissingApi(`${mn.qname}()`);
@@ -5666,14 +6076,32 @@
     }
 
     _opGetSlot(obj, sid) {
-      const cls = obj && obj._as3Class;
+      if (!obj || typeof obj !== 'object') return undefined;
+      if (obj._slotNames && obj._slotNames[sid]) return obj[obj._slotNames[sid]];
+      const scls = obj._classDesc;
+      if (scls && scls.staticSlots[sid]) {
+        const str = scls.staticSlots[sid];
+        return str.isPrivate ? obj[scls._privKey(str.name)] : obj[str.name];
+      }
+      const cls = obj._as3Class;
       const tr = cls && cls.instanceSlots[sid];
       if (tr) return tr.isPrivate ? obj[cls._privKey(tr.name)] : obj[tr.name];
-      return obj && obj[`__slot_${sid}`];
+      return obj[`__slot_${sid}`];
     }
 
     _opSetSlot(obj, sid, val) {
       if (!obj || typeof obj !== 'object') return;
+      if (obj._slotNames && obj._slotNames[sid]) {
+        obj[obj._slotNames[sid]] = val;
+        return;
+      }
+      const scls = obj._classDesc;
+      if (scls && scls.staticSlots[sid]) {
+        const str = scls.staticSlots[sid];
+        if (str.isPrivate) obj[scls._privKey(str.name)] = val;
+        else obj[str.name] = val;
+        return;
+      }
       const cls = obj._as3Class;
       const tr = cls && cls.instanceSlots[sid];
       if (tr) {
@@ -5763,7 +6191,7 @@
           case 0xc0: case 0xc1: case 0xc4: case 0xc5: case 0xc6: case 0xc7:
           case 0xd0: case 0xd1: case 0xd2: case 0xd3:
           case 0xd4: case 0xd5: case 0xd6: case 0xd7:
-            if (op === 0x30 || op === 0x1d) usesScopes = true;
+            if (op === 0x30 || op === 0x1d || op === 0x64) usesScopes = true;
             if (op === 0x57 || op === 0x1e || op === 0x1f || op === 0x23) jitEligible = false;
             break;
 
@@ -5775,7 +6203,7 @@
           case 0x04: case 0x05: // getsuper / setsuper
           case 0x59: // getdescendants
           case 0x5d: case 0x5e: case 0x5f: // findprop*
-          case 0x60: case 0x61: case 0x66: case 0x67: case 0x68: // getlex / setprop / getprop / initprop / delprop
+          case 0x60: case 0x61: case 0x66: case 0x68: case 0x6a: // getlex / setprop / getprop / initprop / delprop
           case 0x80: case 0x86: case 0xb2: // coerce / astype / istype
             a1 = readU30();
             cacheStaticMn(idx, a1);
@@ -5797,10 +6225,10 @@
           case 0x06: case 0x08: case 0x25: case 0x2c: case 0x2d: case 0x2e: case 0x2f: case 0x31:
           case 0x40: case 0x41: case 0x42: case 0x49: case 0x53:
           case 0x55: case 0x56: case 0x58: case 0x5a:
-          case 0x62: case 0x63: case 0x6a: case 0x6b: case 0x6c: case 0x6d:
+          case 0x62: case 0x63: case 0x67: case 0x6c: case 0x6d: case 0x6e: case 0x6f:
           case 0x92: case 0x94: case 0xc2: case 0xc3: case 0xf0: case 0xf1:
             a1 = readU30();
-            if (op === 0x40 || op === 0x58) usesScopes = true;
+            if (op === 0x40 || op === 0x58 || op === 0x67 || op === 0x6e || op === 0x6f) usesScopes = true;
             if (op === 0x5a) jitEligible = false;
             break;
 
@@ -5896,6 +6324,18 @@
         });
       }
 
+      let activationSlotNames = null;
+      if (body.traits && body.traits.length > 0) {
+        activationSlotNames = [];
+        let nextSid = 1;
+        for (let ti = 0; ti < body.traits.length; ti++) {
+          const tr = body.traits[ti];
+          const sid = tr.slotId > 0 ? tr.slotId : nextSid++;
+          activationSlotNames[sid] = tr.name;
+          if (sid >= nextSid) nextSid = sid + 1;
+        }
+      }
+
       const localCount = Math.max(body.localCount || 0, method.paramCount + 2);
       if (instCount === 0 || instCount > 512 || localCount > 48) jitEligible = false;
 
@@ -5908,6 +6348,7 @@
         mnCache,
         switchTables,
         exceptions,
+        activationSlotNames,
         localCount,
         usesScopes,
         jitEligible,
@@ -5984,6 +6425,7 @@
       if (usesScopes) {
         lines.push('const sc = frame.scopes; sc.length = 0;');
         lines.push('if (outerScopes) { for (let _i = 0; _i < outerScopes.length; _i++) sc.push(outerScopes[_i]); } else { sc.push(rt._globalScope); }');
+        lines.push('const _scBase = sc.length;');
       }
 
       const emitMnExpr = (i) => {
@@ -6005,7 +6447,7 @@
           case 0x01: case 0x02: case 0x09: case 0x82: case 0xef: case 0xf0: case 0xf1: return;
           case 0x03: lines.push('throw new ThrownVal(st[--sp]);'); return;
           case 0x04: lines.push(`_mn = ${emitMnExpr(i)}; _a = st[--sp]; st[sp++] = rt._getSuperProp(ownerCls, _a, _mn.name, _mn.qname);`); return;
-          case 0x05: lines.push(`_mn = ${emitMnExpr(i)}; _b = st[--sp]; _a = st[--sp]; rt._setSuperProp(ownerCls, _a, _mn.name, _b);`); return;
+          case 0x05: lines.push(`_b = st[--sp]; _mn = ${emitMnExpr(i)}; _a = st[--sp]; rt._setSuperProp(ownerCls, _a, _mn.name, _b);`); return;
           case 0x06: lines.push(`rt._defaultXmlNs = cpool.strings[${a1}] || "";`); return;
           case 0x07: lines.push('rt._defaultXmlNs = String(st[--sp] || "");'); return;
           case 0x08: lines.push(`${L(a1)} = undefined;`); return;
@@ -6044,18 +6486,18 @@
           case 0x52: lines.push('st[sp - 1] = ((st[sp - 1] | 0) << 16) >> 16;'); return;
 
           case 0x40: lines.push(`{ const _cap = sc.slice(); st[sp++] = (..._fa) => rt._execMethod(abc, ${a1}, rt._globalScope, _fa, _cap, ownerCls); }`); return;
-          case 0x41: lines.push(`${emitPopArgs(a1)} _b = st[--sp]; _a = st[--sp]; st[sp++] = typeof _a === "function" ? _a.apply(_b, _args) : undefined;`); return;
+          case 0x41: lines.push(`${emitPopArgs(a1)} _b = st[--sp]; _a = st[--sp]; st[sp++] = rt._opCallValue(_a, _b, _args);`); return;
           case 0x42: lines.push(`${emitPopArgs(a1)} _a = st[--sp]; st[sp++] = rt._instantiateClass(_a, _args);`); return;
           case 0x43: lines.push(`${emitPopArgs(a2)} _a = st[--sp]; st[sp++] = rt._opCallMethod(_a, ${a1}, _args, ownerCls);`); return;
           case 0x44: lines.push(`${emitPopArgs(a2)} _a = st[--sp]; st[sp++] = rt._execMethod(abc, ${a1}, _a, _args, sc, ownerCls);`); return;
-          case 0x45: lines.push(`_mn = ${emitMnExpr(i)}; ${emitPopArgs(a2)} _a = st[--sp]; st[sp++] = rt._opCallSuper(ownerCls, _a, _mn, _args);`); return;
-          case 0x4e: lines.push(`_mn = ${emitMnExpr(i)}; ${emitPopArgs(a2)} _a = st[--sp]; rt._opCallSuper(ownerCls, _a, _mn, _args);`); return;
-          case 0x46: case 0x4c: lines.push(`_mn = ${emitMnExpr(i)}; ${emitPopArgs(a2)} _a = st[--sp]; st[sp++] = rt._opCallProp(${op}, _mn, _a, _args, ownerCls);`); return;
-          case 0x4f: lines.push(`_mn = ${emitMnExpr(i)}; ${emitPopArgs(a2)} _a = st[--sp]; rt._opCallProp(0x4f, _mn, _a, _args, ownerCls);`); return;
+          case 0x45: lines.push(`${emitPopArgs(a2)} _mn = ${emitMnExpr(i)}; _a = st[--sp]; st[sp++] = rt._opCallSuper(ownerCls, _a, _mn, _args);`); return;
+          case 0x4e: lines.push(`${emitPopArgs(a2)} _mn = ${emitMnExpr(i)}; _a = st[--sp]; rt._opCallSuper(ownerCls, _a, _mn, _args);`); return;
+          case 0x46: case 0x4c: lines.push(`${emitPopArgs(a2)} _mn = ${emitMnExpr(i)}; _a = st[--sp]; st[sp++] = rt._opCallProp(${op}, _mn, _a, _args, ownerCls);`); return;
+          case 0x4f: lines.push(`${emitPopArgs(a2)} _mn = ${emitMnExpr(i)}; _a = st[--sp]; rt._opCallProp(0x4f, _mn, _a, _args, ownerCls);`); return;
           case 0x47: lines.push('return undefined;'); return;
           case 0x48: lines.push('return st[--sp];'); return;
           case 0x49: lines.push(`${emitPopArgs(a1)} _a = st[--sp]; rt._opConstructSuper(ownerCls, _a, _args);`); return;
-          case 0x4a: lines.push(`_mn = ${emitMnExpr(i)}; ${emitPopArgs(a2)} _a = st[--sp]; st[sp++] = rt._opConstructProp(_mn, _a, _args, ownerCls);`); return;
+          case 0x4a: lines.push(`${emitPopArgs(a2)} _mn = ${emitMnExpr(i)}; _a = st[--sp]; st[sp++] = rt._opConstructProp(_mn, _a, _args, ownerCls);`); return;
           case 0x53: lines.push(`${emitPopArgs(a1)} _a = st[--sp]; st[sp++] = rt._opApplyType(_a, _args);`); return;
           case 0x55: lines.push(`{ const _o = {}; const _n = ${a1}; const _base = sp - _n * 2; for (let _k = 0; _k < _n * 2; _k += 2) _o[String(st[_base + _k])] = st[_base + _k + 1]; sp = _base; st[sp++] = _o; }`); return;
           case 0x56: lines.push(`${emitPopArgs(a1)} st[sp++] = _args === _EMPTY ? [] : _args;`); return;
@@ -6063,36 +6505,37 @@
           case 0x59: lines.push(`_mn = ${emitMnExpr(i)}; _a = st[--sp]; st[sp++] = (_a && typeof _a.descendants === "function") ? _a.descendants(_mn.name) : rt._instantiateClass(rt._classes.get("XMLList"), _EMPTY);`); return;
 
           case 0x5d: case 0x5e: case 0x5f: lines.push(`_mn = ${emitMnExpr(i)}; st[sp++] = rt._findInScopes(sc, _mn, ${op === 0x5d}, ownerCls);`); return;
-          case 0x60: lines.push(`_mn = ${emitMnExpr(i)}; _a = rt._findInScopes(sc, _mn, true, ownerCls); st[sp++] = rt._getProp(_a, _mn.name, _mn.qname, ownerCls, _mn.isPrivate, _mn.isAttr);`); return;
-          case 0x61: case 0x67: {
+          case 0x60: lines.push(`_mn = ${emitMnExpr(i)}; _a = rt._findInScopes(sc, _mn, true, ownerCls); st[sp++] = rt._getProp(_a, _mn.name, _mn.qname, ownerCls, _mn.isPrivate, _mn.isAttr, _mn.rawKey);`); return;
+          case 0x61: case 0x68: {
             const rawMn = abc.cpool.multinames[a1];
             if (rawMn && rawMn.kind === 0x1b && !rawMn.isRuntimeNs) {
-              // Fast inline path for arr[i] = val (MultinameL 0x1b) — zero _resolveMultiname allocation!
-              lines.push('_c = st[--sp]; _b = st[--sp]; _a = st[--sp]; if (Array.isArray(_a) && typeof _b === "number") _a[_b] = _c; else rt._setProp(_a, String(_b), _c, ownerCls, false, false);');
+              // Fast inline path for arr[i] = val and dict[obj] = val (MultinameL 0x1b)
+              lines.push('_c = st[--sp]; _b = st[--sp]; _a = st[--sp]; if (Array.isArray(_a) && typeof _b === "number") _a[_b] = _c; else if (_a instanceof Map) _a.set(_b, _c); else rt._setProp(_a, String(_b), _c, ownerCls, false, false, _b);');
             } else {
-              lines.push(`_mn = ${emitMnExpr(i)}; _b = st[--sp]; _a = st[--sp]; rt._setProp(_a, _mn.name, _b, ownerCls, _mn.isPrivate, _mn.isAttr);`);
+              lines.push(`_b = st[--sp]; _mn = ${emitMnExpr(i)}; _a = st[--sp]; rt._setProp(_a, _mn.name, _b, ownerCls, _mn.isPrivate, _mn.isAttr, _mn.rawKey);`);
             }
             return;
           }
           case 0x62: lines.push(`st[sp++] = ${L(a1)};`); return;
           case 0x63: lines.push(`${L(a1)} = st[--sp];`); return;
-          case 0x64: lines.push('st[sp++] = rt._globalScope;'); return;
-          case 0x65: lines.push(`st[sp++] = sc[${a1}] || rt._globalScope;`); return;
+          case 0x64: lines.push('st[sp++] = sc[0] || rt._globalScope;'); return;
+          case 0x65: lines.push(`st[sp++] = sc[_scBase + ${a1}] !== undefined ? sc[_scBase + ${a1}] : (sc[${a1}] || rt._globalScope);`); return;
+          case 0x67: lines.push(`st[sp++] = sc[${a1}] || rt._globalScope;`); return;
           case 0x66: {
             const rawMn = abc.cpool.multinames[a1];
             if (rawMn && rawMn.kind === 0x1b && !rawMn.isRuntimeNs) {
-              // Fast inline path for arr[i] (MultinameL 0x1b) — zero _resolveMultiname allocation!
-              lines.push('_b = st[--sp]; _a = st[sp - 1]; st[sp - 1] = (Array.isArray(_a) && typeof _b === "number") ? _a[_b] : rt._getProp(_a, String(_b), String(_b), ownerCls, false, false);');
+              // Fast inline path for arr[i] and dict[obj] (MultinameL 0x1b)
+              lines.push('_b = st[--sp]; _a = st[sp - 1]; st[sp - 1] = (Array.isArray(_a) && typeof _b === "number") ? _a[_b] : (_a instanceof Map ? _a.get(_b) : rt._getProp(_a, String(_b), String(_b), ownerCls, false, false, _b));');
             } else {
-              lines.push(`_mn = ${emitMnExpr(i)}; _a = st[--sp]; st[sp++] = rt._getProp(_a, _mn.name, _mn.qname, ownerCls, _mn.isPrivate, _mn.isAttr);`);
+              lines.push(`_mn = ${emitMnExpr(i)}; _a = st[--sp]; st[sp++] = rt._getProp(_a, _mn.name, _mn.qname, ownerCls, _mn.isPrivate, _mn.isAttr, _mn.rawKey);`);
             }
             return;
           }
-          case 0x68: lines.push(`_mn = ${emitMnExpr(i)}; _a = st[--sp]; st[sp++] = (_a && typeof _a === "object") ? (_a instanceof Map ? _a.delete(_mn.name) : delete _a[_mn.name]) : false;`); return;
-          case 0x6a: lines.push(`st[sp++] = rt._opGetSlot(st[--sp], ${a1});`); return;
-          case 0x6b: lines.push(`_b = st[--sp]; _a = st[--sp]; rt._opSetSlot(_a, ${a1}, _b);`); return;
-          case 0x6c: lines.push(`st[sp++] = rt._globalScope["__gslot_${a1}"];`); return;
-          case 0x6d: lines.push(`rt._globalScope["__gslot_${a1}"] = st[--sp];`); return;
+          case 0x6a: lines.push(`_mn = ${emitMnExpr(i)}; _a = st[--sp]; st[sp++] = (_a && typeof _a === "object") ? (_a instanceof Map ? _a.delete(_mn.rawKey !== undefined ? _mn.rawKey : _mn.name) : delete _a[_mn.name]) : false;`); return;
+          case 0x6c: lines.push(`st[sp - 1] = rt._opGetSlot(st[sp - 1], ${a1});`); return;
+          case 0x6d: lines.push(`_b = st[--sp]; _a = st[--sp]; rt._opSetSlot(_a, ${a1}, _b);`); return;
+          case 0x6e: lines.push(`st[sp++] = rt._opGetSlot(sc[0] || rt._globalScope, ${a1});`); return;
+          case 0x6f: lines.push(`rt._opSetSlot(sc[0] || rt._globalScope, ${a1}, st[--sp]);`); return;
 
           case 0x70: lines.push('_a = st[sp - 1]; st[sp - 1] = _a === null ? "null" : _a === undefined ? "undefined" : String(_a);'); return;
           case 0x71: lines.push('_a = st[sp - 1]; st[sp - 1] = (_a && typeof _a.toXMLString === "function") ? _a.toXMLString() : escElem(_a);'); return;
@@ -6137,7 +6580,7 @@
           case 0xb0: lines.push('_b = st[--sp]; st[sp - 1] = st[sp - 1] >= _b;'); return;
           case 0xb1: case 0xb3: lines.push('_b = st[--sp]; st[sp - 1] = rt._isInstanceOf(st[sp - 1], _b);'); return;
           case 0xb2: lines.push(`_mn = mnCache[${i}]; st[sp - 1] = _mn ? rt._isInstanceOf(st[sp - 1], null, _mn.qname || _mn.name) : false;`); return;
-          case 0xb4: lines.push('_b = st[--sp]; _a = st[sp - 1]; st[sp - 1] = Boolean(_b && typeof _b === "object" && _a in _b);'); return;
+          case 0xb4: lines.push('_b = st[--sp]; _a = st[sp - 1]; st[sp - 1] = Boolean(_b && typeof _b === "object" && (_b instanceof Map ? _b.has(_a) : (_a in _b)));'); return;
 
           case 0xc0: lines.push('st[sp - 1] = ((st[sp - 1] | 0) + 1) | 0;'); return;
           case 0xc1: lines.push('st[sp - 1] = ((st[sp - 1] | 0) - 1) | 0;'); return;
@@ -6274,6 +6717,7 @@
       } else {
         scopes.push(this._globalScope);
       }
+      const baseScopeLen = scopes.length;
 
       const lc = ir.localCount;
       locals[0] = thisObj !== undefined ? thisObj : this._globalScope;
@@ -6319,8 +6763,8 @@
                 break;
               }
               case 0x05: { // setsuper
-                const mn = mnCache[curIp] || this._resolveMultiname(cpool, arg1[curIp], stack);
                 const val = stack.pop();
+                const mn = mnCache[curIp] || this._resolveMultiname(cpool, arg1[curIp], stack);
                 const obj = stack.pop();
                 this._setSuperProp(ownerCls, obj, mn.name, val);
                 break;
@@ -6438,7 +6882,7 @@
                 const callArgs = argc > 0 ? stack.splice(stack.length - argc, argc) : _EMPTY_ARGS;
                 const receiver = stack.pop();
                 const fn = stack.pop();
-                stack.push(typeof fn === 'function' ? fn.apply(receiver, callArgs) : undefined);
+                stack.push(this._opCallValue(fn, receiver, callArgs));
                 break;
               }
               case 0x42: { // construct
@@ -6465,18 +6909,18 @@
                 break;
               }
               case 0x45: case 0x4e: { // callsuper / callsupervoid
-                const mn = mnCache[curIp] || this._resolveMultiname(cpool, arg1[curIp], stack);
                 const argc = arg2[curIp];
                 const callArgs = argc > 0 ? stack.splice(stack.length - argc, argc) : _EMPTY_ARGS;
+                const mn = mnCache[curIp] || this._resolveMultiname(cpool, arg1[curIp], stack);
                 const receiver = stack.pop();
                 const ret = this._opCallSuper(ownerCls, receiver, mn, callArgs);
                 if (op === 0x45) stack.push(ret);
                 break;
               }
               case 0x46: case 0x4c: case 0x4f: { // callproperty / callproplex / callpropvoid
-                const mn = mnCache[curIp] || this._resolveMultiname(cpool, arg1[curIp], stack);
                 const argc = arg2[curIp];
                 const callArgs = argc > 0 ? stack.splice(stack.length - argc, argc) : _EMPTY_ARGS;
+                const mn = mnCache[curIp] || this._resolveMultiname(cpool, arg1[curIp], stack);
                 const receiver = stack.pop();
                 const ret = this._opCallProp(op, mn, receiver, callArgs, ownerCls);
                 if (op !== 0x4f) stack.push(ret);
@@ -6492,9 +6936,9 @@
                 break;
               }
               case 0x4a: { // constructprop
-                const mn = mnCache[curIp] || this._resolveMultiname(cpool, arg1[curIp], stack);
                 const argc = arg2[curIp];
                 const callArgs = argc > 0 ? stack.splice(stack.length - argc, argc) : _EMPTY_ARGS;
+                const mn = mnCache[curIp] || this._resolveMultiname(cpool, arg1[curIp], stack);
                 const obj = stack.pop();
                 stack.push(this._opConstructProp(mn, obj, callArgs, ownerCls));
                 break;
@@ -6519,7 +6963,18 @@
                 stack.push(argc > 0 ? stack.splice(stack.length - argc, argc) : []);
                 break;
               }
-              case 0x57: stack.push({}); break;
+              case 0x57: { // newactivation
+                const act = {};
+                if (ir.activationSlotNames) {
+                  Object.defineProperty(act, '_slotNames', { value: ir.activationSlotNames, enumerable: false, configurable: true });
+                  for (let si = 1; si < ir.activationSlotNames.length; si++) {
+                    const sn = ir.activationSlotNames[si];
+                    if (sn) act[sn] = undefined;
+                  }
+                }
+                stack.push(act);
+                break;
+              }
               case 0x58: { // newclass
                 stack.pop();
                 stack.push(this._ensureAbcClass(abc, arg1[curIp], scopes));
@@ -6531,7 +6986,17 @@
                 stack.push((obj instanceof AS3XML || obj instanceof AS3XMLList) ? obj.descendants(mn.name) : new AS3XMLList([]));
                 break;
               }
-              case 0x5a: stack.push({}); break;
+              case 0x5a: { // newcatch
+                const catchScope = {};
+                const exIdx = arg1[curIp];
+                const rawEx = method.body && method.body.exceptions && method.body.exceptions[exIdx];
+                if (rawEx && rawEx.varNameIdx > 0) {
+                  const vmn = cpool.multinames[rawEx.varNameIdx];
+                  if (vmn && vmn.name) catchScope[vmn.name] = undefined;
+                }
+                stack.push(catchScope);
+                break;
+              }
 
               // Scope & property lookup
               case 0x5d: case 0x5e: case 0x5f: {
@@ -6542,27 +7007,32 @@
               case 0x60: { // getlex
                 const mn = mnCache[curIp] || this._resolveMultiname(cpool, arg1[curIp], stack);
                 const owner = this._findInScopes(scopes, mn, true, ownerCls);
-                stack.push(this._getProp(owner, mn.name, mn.qname, ownerCls, mn.isPrivate, mn.isAttr));
+                stack.push(this._getProp(owner, mn.name, mn.qname, ownerCls, mn.isPrivate, mn.isAttr, mn.rawKey));
                 break;
               }
-              case 0x61: case 0x67: { // setproperty / initproperty
-                const mn = mnCache[curIp] || this._resolveMultiname(cpool, arg1[curIp], stack);
+              case 0x61: case 0x68: { // setproperty / initproperty
                 const val = stack.pop();
+                const mn = mnCache[curIp] || this._resolveMultiname(cpool, arg1[curIp], stack);
                 const obj = stack.pop();
-                this._setProp(obj, mn.name, val, ownerCls, mn.isPrivate, mn.isAttr);
+                this._setProp(obj, mn.name, val, ownerCls, mn.isPrivate, mn.isAttr, mn.rawKey);
                 break;
               }
               case 0x62: stack.push(locals[arg1[curIp]]); break;
               case 0x63: locals[arg1[curIp]] = stack.pop(); break;
-              case 0x64: stack.push(this._globalScope); break;
-              case 0x65: stack.push(scopes[arg1[curIp]] || this._globalScope); break;
+              case 0x64: stack.push(scopes[0] || this._globalScope); break;
+              case 0x65: {
+                const si = baseScopeLen + arg1[curIp];
+                stack.push(si < scopes.length ? scopes[si] : (scopes[arg1[curIp]] || this._globalScope));
+                break;
+              }
+              case 0x67: stack.push(scopes[arg1[curIp]] || this._globalScope); break;
               case 0x66: { // getproperty
                 const mn = mnCache[curIp] || this._resolveMultiname(cpool, arg1[curIp], stack);
                 const obj = stack.pop();
-                stack.push(this._getProp(obj, mn.name, mn.qname, ownerCls, mn.isPrivate, mn.isAttr));
+                stack.push(this._getProp(obj, mn.name, mn.qname, ownerCls, mn.isPrivate, mn.isAttr, mn.rawKey));
                 break;
               }
-              case 0x68: { // deleteproperty
+              case 0x6a: { // deleteproperty
                 const mn = mnCache[curIp] || this._resolveMultiname(cpool, arg1[curIp], stack);
                 const obj = stack.pop();
                 if (obj && typeof obj === 'object') {
@@ -6570,17 +7040,17 @@
                     delete obj._attrs[mn.name];
                     stack.push(true);
                   } else {
-                    stack.push(obj instanceof Map ? obj.delete(mn.name) : delete obj[mn.name]);
+                    stack.push(obj instanceof Map ? obj.delete(mn.rawKey !== undefined ? mn.rawKey : mn.name) : delete obj[mn.name]);
                   }
                 } else {
                   stack.push(false);
                 }
                 break;
               }
-              case 0x6a: stack.push(this._opGetSlot(stack.pop(), arg1[curIp])); break;
-              case 0x6b: { const val = stack.pop(), obj = stack.pop(); this._opSetSlot(obj, arg1[curIp], val); break; }
-              case 0x6c: stack.push(this._globalScope[`__gslot_${arg1[curIp]}`]); break;
-              case 0x6d: this._globalScope[`__gslot_${arg1[curIp]}`] = stack.pop(); break;
+              case 0x6c: stack.push(this._opGetSlot(stack.pop(), arg1[curIp])); break;
+              case 0x6d: { const val = stack.pop(), obj = stack.pop(); this._opSetSlot(obj, arg1[curIp], val); break; }
+              case 0x6e: stack.push(this._opGetSlot(scopes[0] || this._globalScope, arg1[curIp])); break;
+              case 0x6f: this._opSetSlot(scopes[0] || this._globalScope, arg1[curIp], stack.pop()); break;
 
               // Coercions, XML escaping & type tests
               case 0x70: { const v = stack.pop(); stack.push(v === null ? 'null' : v === undefined ? 'undefined' : String(v)); break; }
@@ -6665,7 +7135,7 @@
               case 0xb4: {
                 const obj = stack.pop();
                 const k = stack.pop();
-                stack.push(Boolean(obj && typeof obj === 'object' && k in obj));
+                stack.push(Boolean(obj && typeof obj === 'object' && (obj instanceof Map ? obj.has(k) : (k in obj))));
                 break;
               }
 
@@ -6708,6 +7178,7 @@
                   const typeOk = !ex.excType || ex.excType === '*' || ex.excType === 'Object' || this._isInstanceOf(rawVal, null, ex.excType);
                   if (typeOk) {
                     stack.length = 0;
+                    scopes.length = baseScopeLen;
                     stack.push(rawVal);
                     ip = ex.targetIdx;
                     caught = true;
@@ -7344,6 +7815,8 @@
       }
 
       this._budgetRemaining = MAX_OPS_PER_TICK;
+      this.loaderInfo = new AS3LoaderInfo(this);
+      this._loaderCompleteDispatched = false;
       this.stage = new AS3Stage(this, this.width, this.height, this.fps);
       if (this._rootGroup) this.stage._svgEl = this._rootGroup;
       this.setQuality(this._quality);
@@ -7578,40 +8051,45 @@
         const lx = this._mouseX - g.x;
         const ly = this._mouseY - g.y;
 
-        if (ev.kind === 'pointer-down') {
-          this._pressedTarget = target;
-          if (target instanceof AS3SimpleButton && target.enabled) {
-            target._state = 'down';
+        try {
+          if (ev.kind === 'pointer-down') {
+            this._pressedTarget = target;
+            if (target instanceof AS3SimpleButton && target.enabled) {
+              target._state = 'down';
+            }
+            if (target instanceof AS3TextField && target.type === 'input') {
+              this.stage.focus = target;
+            } else if (this.stage.focus) {
+              this.stage.focus = null;
+            }
+            target.dispatchEvent(new AS3MouseEvent(AS3MouseEvent.MOUSE_DOWN, true, false, lx, ly, this._mouseX, this._mouseY));
+          } else if (ev.kind === 'pointer-up') {
+            const pressed = this._pressedTarget;
+            this._pressedTarget = null;
+            if (pressed instanceof AS3SimpleButton) {
+              pressed._state = pressed === target ? 'over' : 'up';
+            }
+            target.dispatchEvent(new AS3MouseEvent(AS3MouseEvent.MOUSE_UP, true, false, lx, ly, this._mouseX, this._mouseY));
+            let clickTarget = target;
+            if (pressed && pressed !== target && pressed instanceof AS3SimpleButton && pressed.enabled && pressed.hitTestPoint(this._mouseX, this._mouseY)) {
+              clickTarget = pressed;
+            }
+            clickTarget.dispatchEvent(new AS3MouseEvent(AS3MouseEvent.CLICK, true, false, lx, ly, this._mouseX, this._mouseY));
+          } else if (ev.kind === 'pointer-move') {
+            if (this._hoverTarget && this._hoverTarget !== target && this._hoverTarget instanceof AS3SimpleButton) {
+              this._hoverTarget._state = 'up';
+            }
+            this._hoverTarget = target;
+            if (target instanceof AS3SimpleButton && target.enabled) {
+              target._state = this._pressedTarget === target ? 'down' : 'over';
+            }
+            target.dispatchEvent(new AS3MouseEvent(AS3MouseEvent.MOUSE_MOVE, true, false, lx, ly, this._mouseX, this._mouseY));
+          } else if (ev.kind === 'wheel') {
+            target.dispatchEvent(new AS3MouseEvent(AS3MouseEvent.MOUSE_WHEEL, true, false, lx, ly, this._mouseX, this._mouseY, ev.deltaY || 0));
           }
-          if (target instanceof AS3TextField && target.type === 'input') {
-            this.stage.focus = target;
-          } else if (this.stage.focus) {
-            this.stage.focus = null;
-          }
-          target.dispatchEvent(new AS3MouseEvent(AS3MouseEvent.MOUSE_DOWN, true, false, lx, ly, this._mouseX, this._mouseY));
-        } else if (ev.kind === 'pointer-up') {
-          const pressed = this._pressedTarget;
-          this._pressedTarget = null;
-          if (pressed instanceof AS3SimpleButton) {
-            pressed._state = pressed === target ? 'over' : 'up';
-          }
-          target.dispatchEvent(new AS3MouseEvent(AS3MouseEvent.MOUSE_UP, true, false, lx, ly, this._mouseX, this._mouseY));
-          let clickTarget = target;
-          if (pressed && pressed !== target && pressed instanceof AS3SimpleButton && pressed.enabled && pressed.hitTestPoint(this._mouseX, this._mouseY)) {
-            clickTarget = pressed;
-          }
-          clickTarget.dispatchEvent(new AS3MouseEvent(AS3MouseEvent.CLICK, true, false, lx, ly, this._mouseX, this._mouseY));
-        } else if (ev.kind === 'pointer-move') {
-          if (this._hoverTarget && this._hoverTarget !== target && this._hoverTarget instanceof AS3SimpleButton) {
-            this._hoverTarget._state = 'up';
-          }
-          this._hoverTarget = target;
-          if (target instanceof AS3SimpleButton && target.enabled) {
-            target._state = this._pressedTarget === target ? 'down' : 'over';
-          }
-          target.dispatchEvent(new AS3MouseEvent(AS3MouseEvent.MOUSE_MOVE, true, false, lx, ly, this._mouseX, this._mouseY));
-        } else if (ev.kind === 'wheel') {
-          target.dispatchEvent(new AS3MouseEvent(AS3MouseEvent.MOUSE_WHEEL, true, false, lx, ly, this._mouseX, this._mouseY, ev.deltaY || 0));
+        } catch (err) {
+          const msg = err && err.message ? err.message : String(err);
+          if (this._rtErrors.size < 16) this._rtErrors.add(msg.slice(0, 120));
         }
         if (this._doc) this.stage._syncSvg(this._doc);
         if (this.rootDoc && ((this.rootDoc.currentFrame !== prevFrame) || (!prevPlaying && this.rootDoc._playing))) {
@@ -7643,8 +8121,9 @@
       }
     }
 
-    _dispatchEnterFrameSubtree(node) {
-      if (!node) return;
+    _dispatchEnterFrameSubtree(node, visited) {
+      if (!node || typeof node.hasEventListener !== 'function') return;
+      if (visited) visited.add(node);
       if (node.hasEventListener(AS3Event.ENTER_FRAME)) {
         node.dispatchEvent(new AS3Event(AS3Event.ENTER_FRAME, false));
       }
@@ -7652,7 +8131,24 @@
       if (ch && ch.length > 0) {
         const snapshot = ch.slice();
         for (let i = 0; i < snapshot.length; i++) {
-          this._dispatchEnterFrameSubtree(snapshot[i]);
+          this._dispatchEnterFrameSubtree(snapshot[i], visited);
+        }
+      }
+    }
+
+    _dispatchAllEnterFrame() {
+      const visited = new Set();
+      this._dispatchEnterFrameSubtree(this.stage, visited);
+      if (this._enterFrameTargets && this._enterFrameTargets.size > 0) {
+        const detached = Array.from(this._enterFrameTargets);
+        for (let i = 0; i < detached.length; i++) {
+          const obj = detached[i];
+          if (!obj || visited.has(obj)) continue;
+          if (typeof obj.hasEventListener === 'function' && obj.hasEventListener(AS3Event.ENTER_FRAME)) {
+            obj.dispatchEvent(new AS3Event(AS3Event.ENTER_FRAME, false));
+          } else {
+            this._enterFrameTargets.delete(obj);
+          }
         }
       }
     }
@@ -7667,7 +8163,12 @@
       // Update active Timers
       if (this._timers.size > 0) {
         this._timers.forEach((tmr) => {
-          if (tmr && tmr.running) tmr._step(dtMs);
+          if (tmr && tmr.running) {
+            try { tmr._step(dtMs); } catch (err) {
+              const msg = err && err.message ? err.message : String(err);
+              if (this._rtErrors.size < 16) this._rtErrors.add(msg.slice(0, 120));
+            }
+          }
         });
       }
 
@@ -7691,10 +8192,33 @@
         this._tickCount++;
         steps++;
         const rtT0 = this._nowMs();
-        if (this.rootDoc && typeof this.rootDoc._stepTimeline === 'function') {
-          this.rootDoc._stepTimeline();
+        try {
+          if (this.rootDoc && typeof this.rootDoc._stepTimeline === 'function') {
+            this.rootDoc._stepTimeline();
+          }
+          // Fire root LoaderInfo PROGRESS + INIT + COMPLETE once Frame 1 scripts have registered listeners
+          if (!this._loaderCompleteDispatched && this.loaderInfo) {
+            this._loaderCompleteDispatched = true;
+            try {
+              this.loaderInfo.dispatchEvent(new AS3ProgressEvent(
+                AS3ProgressEvent.PROGRESS, false, false, this.loaderInfo.bytesLoaded, this.loaderInfo.bytesTotal
+              ));
+              this.loaderInfo.dispatchEvent(new AS3Event(AS3Event.INIT, false));
+              this.loaderInfo.dispatchEvent(new AS3Event(AS3Event.COMPLETE, false));
+            } catch (err) {
+              const msg = `loaderInfo COMPLETE dispatch error: ${err && err.message ? err.message : err}`;
+              if (this._rtErrors.size < 16) this._rtErrors.add(msg.slice(0, 120));
+            }
+          }
+          this._dispatchAllEnterFrame();
+          if (this.stage && this.stage._invalidated) {
+            this.stage._invalidated = false;
+            this.stage.dispatchEvent(new AS3Event(AS3Event.RENDER, false));
+          }
+        } catch (err) {
+          const msg = err && err.message ? err.message : String(err);
+          if (this._rtErrors.size < 16) this._rtErrors.add(msg.slice(0, 120));
         }
-        this._dispatchEnterFrameSubtree(this.stage);
         if (this._doc && this.stage._subtreeDirty) {
           this.stage._syncSvg(this._doc);
         }
