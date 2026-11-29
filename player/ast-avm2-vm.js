@@ -40,6 +40,35 @@
     return null;
   }
 
+  // Optional pure-math co-processor (full inline fallback if absent)
+  let _cachedMathsEngine = null;
+  let _checkedRequireMaths = false;
+  function getMathsEngine() {
+    if (_cachedMathsEngine) return _cachedMathsEngine;
+    if (global.ASTMathsEngine) {
+      _cachedMathsEngine = global.ASTMathsEngine;
+      return _cachedMathsEngine;
+    }
+    if (typeof window !== 'undefined' && window.ASTMathsEngine) {
+      _cachedMathsEngine = window.ASTMathsEngine;
+      return _cachedMathsEngine;
+    }
+    if (!_checkedRequireMaths && typeof require === 'function') {
+      _checkedRequireMaths = true;
+      try {
+        _cachedMathsEngine = require('./ast-maths-engine.js');
+        return _cachedMathsEngine;
+      } catch (_) {}
+    }
+    return null;
+  }
+
+  // Pre-allocated zero-GC scratch buffers for AS3 global transform & hitTest queries
+  const _as3ChainScratch = [];
+  const _as3GtScratch = { x: 0, y: 0, sx: 1, sy: 1 };
+  const _as3BoundsScratchA = { x: 0, y: 0, w: 0, h: 0 };
+  const _as3BoundsScratchB = { x: 0, y: 0, w: 0, h: 0 };
+
   class FallbackEvent {
     constructor(type, bubbles, cancelable) {
       this.type = String(type || '');
@@ -1186,6 +1215,13 @@
       }
     }
 
+    _markDirty() {
+      this._dirty = true;
+      if (this._owner && typeof this._owner._markSubtreeDirty === 'function') {
+        this._owner._markSubtreeDirty();
+      }
+    }
+
     _flushPath() {
       if (!this._curPath) return;
       this._cmds.push({
@@ -1198,7 +1234,7 @@
         strokeAlpha: this._strokeAlpha,
       });
       this._curPath = '';
-      this._dirty = true;
+      this._markDirty();
     }
 
     clear() {
@@ -1208,7 +1244,7 @@
       this._stroke = null;
       this._strokeWidth = 0;
       this._bbox = { x: 0, y: 0, w: 0, h: 0 };
-      this._dirty = true;
+      this._markDirty();
     }
 
     lineStyle(thickness, color, alpha) {
@@ -1242,7 +1278,7 @@
       this._curY = ny;
       this._curPath += `M${fmtN(nx)} ${fmtN(ny)} `;
       this._expandBounds(nx, ny, this._strokeWidth);
-      this._dirty = true;
+      this._markDirty();
     }
 
     lineTo(x, y) {
@@ -1253,7 +1289,7 @@
       this._curX = nx;
       this._curY = ny;
       this._expandBounds(nx, ny, this._strokeWidth);
-      this._dirty = true;
+      this._markDirty();
     }
 
     curveTo(cx, cy, ax, ay) {
@@ -1267,7 +1303,7 @@
       this._curY = nay;
       this._expandBounds(ncx, ncy, this._strokeWidth);
       this._expandBounds(nax, nay, this._strokeWidth);
-      this._dirty = true;
+      this._markDirty();
     }
 
     drawRect(x, y, w, h) {
@@ -1281,7 +1317,7 @@
       });
       this._expandBounds(nx, ny, 0);
       this._expandBounds(nx + nw, ny + nh, 0);
-      this._dirty = true;
+      this._markDirty();
     }
 
     drawRoundRect(x, y, w, h, ew) {
@@ -1295,7 +1331,7 @@
       });
       this._expandBounds(nx, ny, 0);
       this._expandBounds(nx + nw, ny + nh, 0);
-      this._dirty = true;
+      this._markDirty();
     }
 
     drawCircle(x, y, r) {
@@ -1308,7 +1344,7 @@
         stroke: this._stroke, strokeWidth: this._strokeWidth, strokeAlpha: this._strokeAlpha,
       });
       this._expandBounds(nx, ny, nr);
-      this._dirty = true;
+      this._markDirty();
     }
 
     drawEllipse(x, y, w, h) {
@@ -1322,7 +1358,7 @@
       });
       this._expandBounds(nx, ny, 0);
       this._expandBounds(nx + nw, ny + nh, 0);
-      this._dirty = true;
+      this._markDirty();
     }
 
     syncToSvg(doc, gEl) {
@@ -1376,8 +1412,9 @@
     constructor(vm) {
       super();
       this._vm = vm;
-      this.name = `instance${vm ? ++vm._instanceSeq : 1}`;
+      this._name = `instance${vm ? ++vm._instanceSeq : 1}`;
       this.parent = null;
+      this._buttonOwner = null;
       this._x = 0;
       this._y = 0;
       this._scaleX = 1;
@@ -1392,6 +1429,7 @@
       this._localBBox = { x: 0, y: 0, w: 0, h: 0 };
       this._svgEl = null;
       this._transformDirty = true;
+      this._subtreeDirty = true;
       this._fxDirty = false;
       this._blendDirty = false;
       this._mask = null;
@@ -1401,14 +1439,22 @@
       this._maskDirty = false;
       this._timelineClipPathId = null;
       this.mouseEnabled = true;
-      this.buttonMode = false;
+      this._buttonMode = false;
       this.useHandCursor = true;
       this.tabEnabled = false;
+      // Diff-cached SVG attributes to eliminate redundant DOM mutations per frame
+      this._lastTransformStr = '';
+      this._lastOpacityStr = '';
+      this._lastHidden = false;
+      this._lastMaskHide = false;
+      this._lastAs3Name = '';
+      this._lastCursorStr = '';
       this.transform = {
         get colorTransform() { return this._owner._colorTransform; },
         set colorTransform(v) {
           this._owner._colorTransform = v || new AS3ColorTransform();
           this._owner._fxDirty = true;
+          this._owner._markSubtreeDirty();
           this._owner._syncSvgFx();
         },
         get matrix() { return this._owner._matrix; },
@@ -1417,9 +1463,42 @@
           this._owner._x = this._owner._matrix.tx;
           this._owner._y = this._owner._matrix.ty;
           this._owner._transformDirty = true;
+          this._owner._markSubtreeDirty();
         },
         _owner: this,
       };
+    }
+
+    _markSubtreeDirty() {
+      let cur = this;
+      while (cur && !cur._subtreeDirty) {
+        cur._subtreeDirty = true;
+        if (cur._maskTarget && !cur._maskTarget._maskDirty) {
+          cur._maskTarget._maskDirty = true;
+          cur._maskTarget._markSubtreeDirty();
+        }
+        cur = cur.parent || cur._buttonOwner;
+      }
+    }
+
+    get name() { return this._name; }
+    set name(v) {
+      const next = String(v ?? '');
+      if (this._name !== next) {
+        this._name = next;
+        this._transformDirty = true;
+        this._markSubtreeDirty();
+      }
+    }
+
+    get buttonMode() { return this._buttonMode; }
+    set buttonMode(v) {
+      const next = Boolean(v);
+      if (this._buttonMode !== next) {
+        this._buttonMode = next;
+        this._transformDirty = true;
+        this._markSubtreeDirty();
+      }
     }
 
     getEventParent() { return this.parent; }
@@ -1434,19 +1513,70 @@
     get root() { return this._vm ? this._vm.rootDoc : null; }
 
     get x() { return this._x; }
-    set x(v) { this._x = Number(v) || 0; this._transformDirty = true; }
+    set x(v) {
+      const next = Number(v) || 0;
+      if (next !== this._x) {
+        this._x = next;
+        this._transformDirty = true;
+        this._markSubtreeDirty();
+      }
+    }
     get y() { return this._y; }
-    set y(v) { this._y = Number(v) || 0; this._transformDirty = true; }
+    set y(v) {
+      const next = Number(v) || 0;
+      if (next !== this._y) {
+        this._y = next;
+        this._transformDirty = true;
+        this._markSubtreeDirty();
+      }
+    }
     get scaleX() { return this._scaleX; }
-    set scaleX(v) { this._scaleX = Number(v); if (!Number.isFinite(this._scaleX)) this._scaleX = 1; this._transformDirty = true; }
+    set scaleX(v) {
+      let next = Number(v);
+      if (!Number.isFinite(next)) next = 1;
+      if (next !== this._scaleX) {
+        this._scaleX = next;
+        this._transformDirty = true;
+        this._markSubtreeDirty();
+      }
+    }
     get scaleY() { return this._scaleY; }
-    set scaleY(v) { this._scaleY = Number(v); if (!Number.isFinite(this._scaleY)) this._scaleY = 1; this._transformDirty = true; }
+    set scaleY(v) {
+      let next = Number(v);
+      if (!Number.isFinite(next)) next = 1;
+      if (next !== this._scaleY) {
+        this._scaleY = next;
+        this._transformDirty = true;
+        this._markSubtreeDirty();
+      }
+    }
     get rotation() { return this._rotation; }
-    set rotation(v) { this._rotation = Number(v) || 0; this._transformDirty = true; }
+    set rotation(v) {
+      const next = Number(v) || 0;
+      if (next !== this._rotation) {
+        this._rotation = next;
+        this._transformDirty = true;
+        this._markSubtreeDirty();
+      }
+    }
     get alpha() { return this._alpha; }
-    set alpha(v) { this._alpha = clampNum(v, 0, 1); this._transformDirty = true; }
+    set alpha(v) {
+      const next = clampNum(v, 0, 1);
+      if (next !== this._alpha) {
+        this._alpha = next;
+        this._transformDirty = true;
+        this._markSubtreeDirty();
+      }
+    }
     get visible() { return this._visible; }
-    set visible(v) { this._visible = Boolean(v); this._transformDirty = true; }
+    set visible(v) {
+      const next = Boolean(v);
+      if (next !== this._visible) {
+        this._visible = next;
+        this._transformDirty = true;
+        this._markSubtreeDirty();
+      }
+    }
     get blendMode() { return this._blendMode; }
     set blendMode(v) {
       const next = this._vm && typeof this._vm._normalizeBlendModeName === 'function'
@@ -1455,6 +1585,7 @@
       if (this._blendMode !== next) {
         this._blendMode = next;
         this._blendDirty = true;
+        this._markSubtreeDirty();
         if (this._svgEl && this._vm && typeof this._vm._applyBlendMode === 'function') {
           this._vm._applyBlendMode(this._svgEl, next);
           this._blendDirty = false;
@@ -1465,6 +1596,7 @@
     set filters(arr) {
       this._filters = Array.isArray(arr) ? arr.slice() : [];
       this._fxDirty = true;
+      this._markSubtreeDirty();
       this._syncSvgFx();
     }
     get mask() { return this._mask; }
@@ -1476,6 +1608,7 @@
         if (prev._maskTarget === this) {
           prev._maskTarget = null;
           prev._transformDirty = true;
+          prev._markSubtreeDirty();
         }
       }
       if (this._maskClipPathEl) {
@@ -1499,7 +1632,9 @@
         this._mask = maskObj;
         maskObj._maskTarget = this;
         maskObj._transformDirty = true;
+        maskObj._markSubtreeDirty();
         this._maskDirty = true;
+        this._markSubtreeDirty();
         if (this._vm && this._vm._doc) {
           this._syncDynamicMask(this._vm._doc);
         }
@@ -1508,12 +1643,12 @@
 
     get mouseX() {
       if (!this._vm) return 0;
-      const g = this._getGlobalPosition();
+      const g = this._writeGlobalTransformInto(_as3GtScratch);
       return this._vm._mouseX - g.x;
     }
     get mouseY() {
       if (!this._vm) return 0;
-      const g = this._getGlobalPosition();
+      const g = this._writeGlobalTransformInto(_as3GtScratch);
       return this._vm._mouseY - g.y;
     }
 
@@ -1534,29 +1669,40 @@
       if (b.h > 0) this.scaleY = (Number(v) || 0) / b.h;
     }
 
-    _getGlobalTransform() {
-      const chain = [];
+    _writeGlobalTransformInto(out) {
+      let n = 0;
       let cur = this;
       while (cur && !cur._isStage) {
-        chain.push(cur);
+        _as3ChainScratch[n++] = cur;
         cur = cur.parent;
       }
       let gx = 0;
       let gy = 0;
       let sx = 1;
       let sy = 1;
-      for (let i = chain.length - 1; i >= 0; i--) {
-        const node = chain[i];
+      for (let i = n - 1; i >= 0; i--) {
+        const node = _as3ChainScratch[i];
+        _as3ChainScratch[i] = null;
         gx += (node._x || 0) * sx;
         gy += (node._y || 0) * sy;
         sx *= node._scaleX !== undefined ? node._scaleX : 1;
         sy *= node._scaleY !== undefined ? node._scaleY : 1;
       }
-      return { x: gx, y: gy, sx, sy };
+      _as3ChainScratch.length = 0;
+      out.x = gx;
+      out.y = gy;
+      out.sx = sx;
+      out.sy = sy;
+      return out;
+    }
+
+    _getGlobalTransform() {
+      const gt = this._writeGlobalTransformInto(_as3GtScratch);
+      return { x: gt.x, y: gt.y, sx: gt.sx, sy: gt.sy };
     }
 
     _getGlobalPosition() {
-      const gt = this._getGlobalTransform();
+      const gt = this._writeGlobalTransformInto(_as3GtScratch);
       return { x: gt.x, y: gt.y };
     }
 
@@ -1564,34 +1710,56 @@
       return this._localBBox || { x: 0, y: 0, w: 0, h: 0 };
     }
 
-    getBounds() {
+    _writeGlobalBoundsInto(out) {
       const b = this._computeBounds();
-      const gt = this._getGlobalTransform();
+      const gt = this._writeGlobalTransformInto(_as3GtScratch);
       const x1 = gt.x + b.x * gt.sx;
       const y1 = gt.y + b.y * gt.sy;
       const x2 = x1 + b.w * gt.sx;
       const y2 = y1 + b.h * gt.sy;
-      return new AS3Rectangle(
-        Math.min(x1, x2),
-        Math.min(y1, y2),
-        Math.abs(x2 - x1),
-        Math.abs(y2 - y1)
-      );
+      out.x = x1 < x2 ? x1 : x2;
+      out.y = y1 < y2 ? y1 : y2;
+      out.w = x2 >= x1 ? x2 - x1 : x1 - x2;
+      out.h = y2 >= y1 ? y2 - y1 : y1 - y2;
+      return out;
+    }
+
+    getBounds() {
+      const gb = this._writeGlobalBoundsInto(_as3BoundsScratchA);
+      return new AS3Rectangle(gb.x, gb.y, gb.w, gb.h);
     }
 
     hitTestObject(other) {
-      if (!other || typeof other.getBounds !== 'function') return false;
+      if (!other) return false;
+      if (typeof other._writeGlobalBoundsInto === 'function') {
+        const a = this._writeGlobalBoundsInto(_as3BoundsScratchA);
+        const b = other._writeGlobalBoundsInto(_as3BoundsScratchB);
+        const maths = getMathsEngine();
+        if (maths && typeof maths.aabbIntersects2D === 'function') {
+          return maths.aabbIntersects2D(a.x, a.y, a.w, a.h, b.x, b.y, b.w, b.h);
+        }
+        return !(b.x >= a.x + a.w || b.x + b.w <= a.x || b.y >= a.y + a.h || b.y + b.h <= a.y);
+      }
+      if (typeof other.getBounds !== 'function') return false;
       return this.getBounds().intersects(other.getBounds());
     }
 
     hitTestPoint(px, py) {
-      return this.getBounds().contains(Number(px) || 0, Number(py) || 0);
+      const x = Number(px) || 0;
+      const y = Number(py) || 0;
+      const a = this._writeGlobalBoundsInto(_as3BoundsScratchA);
+      const maths = getMathsEngine();
+      if (maths && typeof maths.rectContainsPt2D === 'function') {
+        return maths.rectContainsPt2D(a.x, a.y, a.w, a.h, x, y);
+      }
+      return x >= a.x && x < a.x + a.w && y >= a.y && y < a.y + a.h;
     }
 
     _ensureSvg(doc) {
       if (!this._svgEl && doc) {
         this._svgEl = doc.createElementNS(SVG_NS, 'g');
-        this._svgEl.setAttribute('data-as3-name', this.name);
+        this._svgEl.setAttribute('data-as3-name', this._name);
+        this._lastAs3Name = this._name;
       }
       return this._svgEl;
     }
@@ -1629,52 +1797,81 @@
 
       const tg = this._getGlobalPosition();
       const mg = maskObj._getGlobalPosition();
-      const relParts = [];
+      let relStr = '';
       const dx = mg.x - tg.x;
       const dy = mg.y - tg.y;
-      if (dx !== 0 || dy !== 0) relParts.push(`translate(${fmtN(dx)} ${fmtN(dy)})`);
-      if (maskObj._rotation !== 0) relParts.push(`rotate(${fmtN(maskObj._rotation)})`);
-      if (maskObj._scaleX !== 1 || maskObj._scaleY !== 1) relParts.push(`scale(${fmtN(maskObj._scaleX)} ${fmtN(maskObj._scaleY)})`);
-      this._vm._populateClipPathFromSvg(cp, maskEl, relParts.join(' '), true);
+      if (dx !== 0 || dy !== 0) relStr = `translate(${fmtN(dx)} ${fmtN(dy)})`;
+      if (maskObj._rotation !== 0) relStr = relStr ? `${relStr} rotate(${fmtN(maskObj._rotation)})` : `rotate(${fmtN(maskObj._rotation)})`;
+      if (maskObj._scaleX !== 1 || maskObj._scaleY !== 1) relStr = relStr ? `${relStr} scale(${fmtN(maskObj._scaleX)} ${fmtN(maskObj._scaleY)})` : `scale(${fmtN(maskObj._scaleX)} ${fmtN(maskObj._scaleY)})`;
+      this._vm._populateClipPathFromSvg(cp, maskEl, relStr, true);
       el.setAttribute('clip-path', `url(#${this._maskClipPathId})`);
       this._maskDirty = false;
     }
 
     _syncSvg(doc) {
+      if (
+        this._svgEl &&
+        !this._subtreeDirty &&
+        !this._transformDirty &&
+        !this._blendDirty &&
+        !this._fxDirty &&
+        !this._maskDirty &&
+        !(this._mask && this._mask.graphics && this._mask.graphics._dirty)
+      ) {
+        return;
+      }
       const el = this._ensureSvg(doc);
       if (!el) return;
       const wasDirty = this._transformDirty;
       if (this._transformDirty) {
-        const parts = [];
-        if (this._x !== 0 || this._y !== 0) parts.push(`translate(${fmtN(this._x)} ${fmtN(this._y)})`);
-        if (this._rotation !== 0) parts.push(`rotate(${fmtN(this._rotation)})`);
-        if (this._scaleX !== 1 || this._scaleY !== 1) parts.push(`scale(${fmtN(this._scaleX)} ${fmtN(this._scaleY)})`);
-        if (parts.length > 0) el.setAttribute('transform', parts.join(' '));
-        else el.removeAttribute('transform');
-
-        if (this._alpha < 0.999) el.setAttribute('opacity', fmtN(this._alpha));
-        else el.removeAttribute('opacity');
-
-        const hideAsMask = Boolean(this._maskTarget);
-        if (!this._visible || hideAsMask) {
-          el.setAttribute('display', 'none');
-          if (hideAsMask) el.setAttribute('pointer-events', 'none');
-        } else {
-          el.removeAttribute('display');
-          el.removeAttribute('pointer-events');
+        let tStr = '';
+        if (this._x !== 0 || this._y !== 0) tStr = `translate(${fmtN(this._x)} ${fmtN(this._y)})`;
+        if (this._rotation !== 0) tStr = tStr ? `${tStr} rotate(${fmtN(this._rotation)})` : `rotate(${fmtN(this._rotation)})`;
+        if (this._scaleX !== 1 || this._scaleY !== 1) tStr = tStr ? `${tStr} scale(${fmtN(this._scaleX)} ${fmtN(this._scaleY)})` : `scale(${fmtN(this._scaleX)} ${fmtN(this._scaleY)})`;
+        if (tStr !== this._lastTransformStr) {
+          if (tStr) el.setAttribute('transform', tStr);
+          else el.removeAttribute('transform');
+          this._lastTransformStr = tStr;
         }
 
-        if (this.name) el.setAttribute('data-as3-name', this.name);
+        const opStr = this._alpha < 0.999 ? fmtN(this._alpha) : '';
+        if (opStr !== this._lastOpacityStr) {
+          if (opStr) el.setAttribute('opacity', opStr);
+          else el.removeAttribute('opacity');
+          this._lastOpacityStr = opStr;
+        }
+
+        const hideAsMask = Boolean(this._maskTarget);
+        const hidden = !this._visible || hideAsMask;
+        if (hidden !== this._lastHidden || hideAsMask !== this._lastMaskHide) {
+          if (hidden) {
+            el.setAttribute('display', 'none');
+            if (hideAsMask) el.setAttribute('pointer-events', 'none');
+            else el.removeAttribute('pointer-events');
+          } else {
+            el.removeAttribute('display');
+            el.removeAttribute('pointer-events');
+          }
+          this._lastHidden = hidden;
+          this._lastMaskHide = hideAsMask;
+        }
+
+        if (this._name && this._name !== this._lastAs3Name) {
+          el.setAttribute('data-as3-name', this._name);
+          this._lastAs3Name = this._name;
+        }
+
         const hideCursor = Boolean(this._vm && this._vm._mouseHidden);
-        if (hideCursor) {
-          if (el.style) el.style.cursor = 'none';
-          el.setAttribute('cursor', 'none');
-        } else if (this.buttonMode) {
-          if (el.style) el.style.cursor = 'pointer';
-          el.setAttribute('cursor', 'pointer');
-        } else {
-          if (el.style && el.style.cursor) el.style.cursor = '';
-          el.removeAttribute('cursor');
+        const nextCursor = hideCursor ? 'none' : (this._buttonMode ? 'pointer' : '');
+        if (nextCursor !== this._lastCursorStr) {
+          if (nextCursor) {
+            if (el.style) el.style.cursor = nextCursor;
+            el.setAttribute('cursor', nextCursor);
+          } else {
+            if (el.style && el.style.cursor) el.style.cursor = '';
+            el.removeAttribute('cursor');
+          }
+          this._lastCursorStr = nextCursor;
         }
         this._transformDirty = false;
       }
@@ -1685,10 +1882,12 @@
       if (this._fxDirty) this._syncSvgFx();
       if (this._maskTarget && (wasDirty || (this.graphics && this.graphics._dirty))) {
         this._maskTarget._maskDirty = true;
+        this._maskTarget._markSubtreeDirty();
       }
       if (this._mask && (this._maskDirty || wasDirty || (this._mask.graphics && this._mask.graphics._dirty))) {
         this._syncDynamicMask(doc);
       }
+      this._subtreeDirty = false;
     }
   }
 
@@ -1718,6 +1917,7 @@
       const wasOnStage = Boolean(child.stage);
       child.parent = this;
       this._children.splice(idx, 0, child);
+      this._markSubtreeDirty();
 
       if (this._vm && this._vm._doc) {
         const parentEl = this._ensureSvg(this._vm._doc);
@@ -1818,17 +2018,45 @@
     }
 
     _syncSvg(doc) {
+      if (
+        this._svgEl &&
+        !this._subtreeDirty &&
+        !this._transformDirty &&
+        !this._blendDirty &&
+        !this._fxDirty &&
+        !this._maskDirty &&
+        !(this.graphics && this.graphics._dirty) &&
+        !(this._mask && this._mask.graphics && this._mask.graphics._dirty)
+      ) {
+        return;
+      }
       super._syncSvg(doc);
-      if (this.graphics && this._graphicsEl) {
+      if (this.graphics && this._graphicsEl && this.graphics._dirty) {
         this.graphics.syncToSvg(doc, this._graphicsEl);
       }
-      for (let i = 0; i < this._children.length; i++) {
-        const ch = this._children[i];
-        ch._syncSvg(doc);
-        if (ch._svgEl && this._svgEl && ch._svgEl.parentNode !== this._svgEl) {
-          this._svgEl.appendChild(ch._svgEl);
+      const children = this._children;
+      const svgEl = this._svgEl;
+      for (let i = 0; i < children.length; i++) {
+        const ch = children[i];
+        if (
+          !ch._svgEl ||
+          ch._subtreeDirty ||
+          ch._transformDirty ||
+          ch._blendDirty ||
+          ch._fxDirty ||
+          ch._maskDirty ||
+          ch._textDirty ||
+          ch._stateDirty ||
+          (ch.graphics && ch.graphics._dirty) ||
+          (ch._mask && ch._mask.graphics && ch._mask.graphics._dirty)
+        ) {
+          ch._syncSvg(doc);
+        }
+        if (ch._svgEl && svgEl && ch._svgEl.parentNode !== svgEl) {
+          svgEl.appendChild(ch._svgEl);
         }
       }
+      this._subtreeDirty = false;
     }
   }
 
@@ -1856,10 +2084,22 @@
       return el;
     }
     _syncSvg(doc) {
+      if (
+        this._svgEl &&
+        !this._subtreeDirty &&
+        !this._transformDirty &&
+        !this._blendDirty &&
+        !this._fxDirty &&
+        !this._maskDirty &&
+        !(this.graphics && this.graphics._dirty)
+      ) {
+        return;
+      }
       super._syncSvg(doc);
-      if (this.graphics && this._graphicsEl) {
+      if (this.graphics && this._graphicsEl && this.graphics._dirty) {
         this.graphics.syncToSvg(doc, this._graphicsEl);
       }
+      this._subtreeDirty = false;
     }
   }
 
@@ -1968,30 +2208,87 @@
   class AS3SimpleButton extends AS3DisplayObject {
     constructor(vm, upState, overState, downState, hitTestState) {
       super(vm);
+      this._upState = null;
+      this._overState = null;
+      this._downState = null;
       this.upState = upState || null;
       this.overState = overState || null;
       this.downState = downState || null;
       this.hitTestState = hitTestState || upState || null;
       this.enabled = true;
       this.buttonMode = true;
-      this._state = 'up';
+      this.__state = 'up';
+      this._stateDirty = true;
+      this._lastActiveState = null;
+      this._lastActiveEl = null;
+    }
+    get upState() { return this._upState; }
+    set upState(v) {
+      if (this._upState === v) return;
+      this._upState = v || null;
+      if (this._upState) this._upState._buttonOwner = this;
+      this._stateDirty = true;
+      this._markSubtreeDirty();
+    }
+    get overState() { return this._overState; }
+    set overState(v) {
+      if (this._overState === v) return;
+      this._overState = v || null;
+      if (this._overState) this._overState._buttonOwner = this;
+      this._stateDirty = true;
+      this._markSubtreeDirty();
+    }
+    get downState() { return this._downState; }
+    set downState(v) {
+      if (this._downState === v) return;
+      this._downState = v || null;
+      if (this._downState) this._downState._buttonOwner = this;
+      this._stateDirty = true;
+      this._markSubtreeDirty();
+    }
+    get _state() { return this.__state; }
+    set _state(v) {
+      if (this.__state !== v) {
+        this.__state = v;
+        this._stateDirty = true;
+        this._markSubtreeDirty();
+      }
     }
     _computeBounds() {
-      const target = this.hitTestState || this.upState;
+      const target = this.hitTestState || this._upState;
       return target && typeof target._computeBounds === 'function' ? target._computeBounds() : super._computeBounds();
     }
     _syncSvg(doc) {
+      const active =
+        this.__state === 'down' && this._downState ? this._downState
+        : this.__state === 'over' && this._overState ? this._overState
+        : this._upState;
+      const activeDirty = Boolean(active && (!active._svgEl || active._subtreeDirty));
+      if (
+        this._svgEl &&
+        !this._subtreeDirty &&
+        !this._stateDirty &&
+        !activeDirty &&
+        !this._transformDirty &&
+        !this._blendDirty &&
+        !this._fxDirty &&
+        !this._maskDirty &&
+        this._lastActiveState === active
+      ) {
+        return;
+      }
       super._syncSvg(doc);
       if (!this._svgEl || !doc) return;
-      const active =
-        this._state === 'down' && this.downState ? this.downState
-        : this._state === 'over' && this.overState ? this.overState
-        : this.upState;
-      while (this._svgEl.firstChild) this._svgEl.removeChild(this._svgEl.firstChild);
-      if (active) {
-        active._syncSvg(doc);
-        if (active._svgEl) this._svgEl.appendChild(active._svgEl);
+      if (active) active._syncSvg(doc);
+      const nextEl = active ? active._svgEl : null;
+      if (this._lastActiveState !== active || this._lastActiveEl !== nextEl || (nextEl && nextEl.parentNode !== this._svgEl)) {
+        while (this._svgEl.firstChild) this._svgEl.removeChild(this._svgEl.firstChild);
+        if (nextEl) this._svgEl.appendChild(nextEl);
+        this._lastActiveState = active;
+        this._lastActiveEl = nextEl;
       }
+      this._stateDirty = false;
+      this._subtreeDirty = false;
     }
   }
 
@@ -2021,13 +2318,17 @@
       this._textDirty = true;
       this._focused = false;
     }
+    _markTextDirty() {
+      this._textDirty = true;
+      this._markSubtreeDirty();
+    }
     get text() { return this._text; }
     set text(v) {
       let next = v === null || v === undefined ? '' : String(v);
       if (this._maxChars > 0 && next.length > this._maxChars) next = next.slice(0, this._maxChars);
       if (next !== this._text) {
         this._text = next;
-        this._textDirty = true;
+        this._markTextDirty();
       }
     }
     get htmlText() { return this._text; }
@@ -2041,25 +2342,25 @@
       this.text = clean.replace(/[<>]/g, '');
     }
     get type() { return this._type; }
-    set type(v) { this._type = v === 'input' ? 'input' : 'dynamic'; this._textDirty = true; }
+    set type(v) { const next = v === 'input' ? 'input' : 'dynamic'; if (this._type !== next) { this._type = next; this._markTextDirty(); } }
     get width() { return this._width; }
-    set width(v) { this._width = Math.max(0, Number(v) || 0); this._localBBox.w = this._width; this._textDirty = true; }
+    set width(v) { const next = Math.max(0, Number(v) || 0); if (this._width !== next) { this._width = next; this._localBBox.w = next; this._markTextDirty(); } }
     get height() { return this._height; }
-    set height(v) { this._height = Math.max(0, Number(v) || 0); this._localBBox.h = this._height; this._textDirty = true; }
+    set height(v) { const next = Math.max(0, Number(v) || 0); if (this._height !== next) { this._height = next; this._localBBox.h = next; this._markTextDirty(); } }
     get textColor() { return this._textColor; }
-    set textColor(v) { this._textColor = Number(v) || 0; this._textDirty = true; }
+    set textColor(v) { const next = Number(v) || 0; if (this._textColor !== next) { this._textColor = next; this._markTextDirty(); } }
     get border() { return this._border; }
-    set border(v) { this._border = Boolean(v); this._textDirty = true; }
+    set border(v) { const next = Boolean(v); if (this._border !== next) { this._border = next; this._markTextDirty(); } }
     get borderColor() { return this._borderColor; }
-    set borderColor(v) { this._borderColor = Number(v) || 0; this._textDirty = true; }
+    set borderColor(v) { const next = Number(v) || 0; if (this._borderColor !== next) { this._borderColor = next; this._markTextDirty(); } }
     get background() { return this._background; }
-    set background(v) { this._background = Boolean(v); this._textDirty = true; }
+    set background(v) { const next = Boolean(v); if (this._background !== next) { this._background = next; this._markTextDirty(); } }
     get backgroundColor() { return this._backgroundColor; }
-    set backgroundColor(v) { this._backgroundColor = Number(v) || 0; this._textDirty = true; }
+    set backgroundColor(v) { const next = Number(v) || 0; if (this._backgroundColor !== next) { this._backgroundColor = next; this._markTextDirty(); } }
     get maxChars() { return this._maxChars; }
     set maxChars(v) { this._maxChars = Math.max(0, Number(v) | 0); }
     get displayAsPassword() { return this._displayAsPassword; }
-    set displayAsPassword(v) { this._displayAsPassword = Boolean(v); this._textDirty = true; }
+    set displayAsPassword(v) { const next = Boolean(v); if (this._displayAsPassword !== next) { this._displayAsPassword = next; this._markTextDirty(); } }
     get defaultTextFormat() { return this._defaultTextFormat; }
     set defaultTextFormat(fmt) { this.setTextFormat(fmt); }
     setTextFormat(fmt) {
@@ -2068,7 +2369,7 @@
       if (fmt.size) this._fontSize = Number(fmt.size) || this._fontSize;
       if (fmt.color !== undefined) this._textColor = Number(fmt.color) || 0;
       if (fmt.align) this._align = String(fmt.align);
-      this._textDirty = true;
+      this._markTextDirty();
     }
     appendText(s) { this.text = this._text + String(s ?? ''); }
 
@@ -2087,7 +2388,7 @@
         }
       }
       if (changed) {
-        this._textDirty = true;
+        this._markTextDirty();
         this.dispatchEvent(new AS3Event(AS3Event.CHANGE, true));
       }
       return changed;
@@ -2112,6 +2413,17 @@
     }
 
     _syncSvg(doc) {
+      if (
+        this._svgEl &&
+        !this._subtreeDirty &&
+        !this._textDirty &&
+        !this._transformDirty &&
+        !this._blendDirty &&
+        !this._fxDirty &&
+        !this._maskDirty
+      ) {
+        return;
+      }
       super._syncSvg(doc);
       if (!this._textEl) return;
       if (this._textDirty) {
@@ -2159,6 +2471,7 @@
         }
         this._textDirty = false;
       }
+      this._subtreeDirty = false;
     }
   }
 
@@ -2180,12 +2493,14 @@
     set focus(target) {
       if (this._focus && this._focus._focused) {
         this._focus._focused = false;
-        this._focus._textDirty = true;
+        if (typeof this._focus._markTextDirty === 'function') this._focus._markTextDirty();
+        else this._focus._textDirty = true;
       }
       this._focus = target || null;
       if (this._focus && this._focus._type === 'input') {
         this._focus._focused = true;
-        this._focus._textDirty = true;
+        if (typeof this._focus._markTextDirty === 'function') this._focus._markTextDirty();
+        else this._focus._textDirty = true;
       }
     }
   }
@@ -3998,6 +4313,7 @@
       const walk = (node) => {
         if (!node) return;
         node._transformDirty = true;
+        node._subtreeDirty = true;
         if (node._children) {
           for (let i = 0; i < node._children.length; i++) walk(node._children[i]);
         }
@@ -4207,6 +4523,7 @@
           part._x = rec.m[4];
           part._y = rec.m[5];
           part._transformDirty = true;
+          part._markSubtreeDirty();
         }
         if (rec.a !== undefined && rec.a < 1) {
           part.alpha = rec.a;
@@ -4345,11 +4662,19 @@
         }
 
         if (Array.isArray(item.m) && item.m.length === 6) {
-          child._scaleX = item.m[0];
-          child._scaleY = item.m[3];
-          child._x = item.m[4];
-          child._y = item.m[5];
-          child._transformDirty = true;
+          if (
+            child._scaleX !== item.m[0] ||
+            child._scaleY !== item.m[3] ||
+            child._x !== item.m[4] ||
+            child._y !== item.m[5]
+          ) {
+            child._scaleX = item.m[0];
+            child._scaleY = item.m[3];
+            child._x = item.m[4];
+            child._y = item.m[5];
+            child._transformDirty = true;
+            child._markSubtreeDirty();
+          }
         }
         if (item.a !== undefined) child.alpha = item.a;
         if (item.bm && item.bm > 1) child.blendMode = item.bm;
@@ -4710,8 +5035,9 @@
       if (node.hasEventListener(AS3Event.ENTER_FRAME)) {
         node.dispatchEvent(new AS3Event(AS3Event.ENTER_FRAME, false));
       }
-      if (node._children) {
-        const snapshot = node._children.slice();
+      const ch = node._children;
+      if (ch && ch.length > 0) {
+        const snapshot = ch.slice();
         for (let i = 0; i < snapshot.length; i++) {
           this._dispatchEnterFrameSubtree(snapshot[i]);
         }
@@ -4726,19 +5052,23 @@
       this._budgetRemaining = MAX_OPS_PER_TICK;
 
       // Update active Timers
-      this._timers.forEach((tmr) => {
-        if (tmr && tmr.running) tmr._step(dtMs);
-      });
+      if (this._timers.size > 0) {
+        this._timers.forEach((tmr) => {
+          if (tmr && tmr.running) tmr._step(dtMs);
+        });
+      }
 
       // Update setTimeout / setInterval
-      this._intervals.forEach((item, id) => {
-        item.acc += dtMs;
-        if (item.acc >= item.delay) {
-          item.acc -= item.delay;
-          if (item.once) this._intervals.delete(id);
-          try { item.fn(); } catch (_) {}
-        }
-      });
+      if (this._intervals.size > 0) {
+        this._intervals.forEach((item, id) => {
+          item.acc += dtMs;
+          if (item.acc >= item.delay) {
+            item.acc -= item.delay;
+            if (item.once) this._intervals.delete(id);
+            try { item.fn(); } catch (_) {}
+          }
+        });
+      }
 
       const framePeriod = 1 / Math.max(1, Math.min(60, this.fps || 24));
       this._frameAccSec += safeDt;
@@ -4752,13 +5082,13 @@
           this.rootDoc._stepTimeline();
         }
         this._dispatchEnterFrameSubtree(this.stage);
-        if (this._doc) {
+        if (this._doc && this.stage._subtreeDirty) {
           this.stage._syncSvg(this._doc);
         }
         this._recordRtFrameTiming(this._nowMs() - rtT0);
       }
 
-      if (steps === 0 && this._doc) {
+      if (steps === 0 && this._doc && this.stage._subtreeDirty) {
         this.stage._syncSvg(this._doc);
       }
       this._maybeEmitRuntimeVerdict();

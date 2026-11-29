@@ -232,6 +232,45 @@
   const EMPTY_ARR = Object.freeze([]);
   const IDENTITY_MAT = Object.freeze([1, 0, 0, 1, 0, 0]);
   const _invMatScratch = new Float64Array(6);
+  const _invMatScratch2 = new Float64Array(6);
+  const _relMatScratch = new Float64Array(6);
+  const _intervalScratch = [];
+
+  // Optional pure-math co-processor (full inline fallback if absent)
+  let _cachedMathsEngine = null;
+  let _checkedRequireMaths = false;
+  function _getMathsEngine() {
+    if (_cachedMathsEngine) return _cachedMathsEngine;
+    if (typeof global !== 'undefined' && global.ASTMathsEngine) {
+      _cachedMathsEngine = global.ASTMathsEngine;
+      return _cachedMathsEngine;
+    }
+    if (typeof window !== 'undefined' && window.ASTMathsEngine) {
+      _cachedMathsEngine = window.ASTMathsEngine;
+      return _cachedMathsEngine;
+    }
+    if (!_checkedRequireMaths && typeof require === 'function') {
+      _checkedRequireMaths = true;
+      try {
+        _cachedMathsEngine = require('./ast-maths-engine.js');
+        return _cachedMathsEngine;
+      } catch (_) {}
+    }
+    return null;
+  }
+
+  // Closure-free event handler lookup helper (eliminates per-clip closure allocation every frame)
+  function _lookupEventFn(obj, name, ci, nl) {
+    if (!obj) return undefined;
+    const direct = obj[name];
+    if (typeof direct === 'function') return direct;
+    if (ci) {
+      for (const k in obj) {
+        if (k.toLowerCase() === nl && typeof obj[k] === 'function') return obj[k];
+      }
+    }
+    return undefined;
+  }
 
   // Built-in immutable prototype lowercase lookup caches (for SWF <= 6 case-insensitive access without mutating globals)
   const _BUILTIN_PROTOS = new Set([
@@ -355,6 +394,10 @@
   }
 
   function mulMatInto(out, m1, m2) {
+    const maths = _getMathsEngine();
+    if (maths && typeof maths.mulMat2DInto === 'function') {
+      return maths.mulMat2DInto(out, m1, m2);
+    }
     const a0 = m1[0] * m2[0] + m1[2] * m2[1];
     const a1 = m1[1] * m2[0] + m1[3] * m2[1];
     const a2 = m1[0] * m2[2] + m1[2] * m2[3];
@@ -380,6 +423,10 @@
   }
 
   function invertMatInto(out, m) {
+    const maths = _getMathsEngine();
+    if (maths && typeof maths.invertMat2DInto === 'function') {
+      return maths.invertMat2DInto(out, m);
+    }
     const m0 = m[0], m1 = m[1], m2 = m[2], m3 = m[3], m4 = m[4], m5 = m[5];
     const det = m0 * m3 - m1 * m2;
     if (Math.abs(det) < 1e-9) {
@@ -1570,6 +1617,11 @@
       this._depth = depth;
       this._name = instName || (parentClip ? `instance${++vm._instCounter}` : '');
       this._clipActions = clipActions || [];
+      let caMask = 0;
+      for (let i = 0; i < this._clipActions.length; i++) {
+        caMask |= (this._clipActions[i].f || 0);
+      }
+      this._clipActionMask = caMask;
       this._vars = Object.create(null);
       this._childrenByDepth = new Map(); // depth -> { charId, obj, svgWrap, clipDepth, maskId }
       this._childrenSnapshot = EMPTY_ARR;
@@ -1672,29 +1724,34 @@
       this._isMouseOver = false;
       this._isMouseDown = false;
       this._proto = null;
-      if (this._clipActions.some((ca) => (ca.f & (CE_PRESS | CE_RELEASE | CE_RELEASE_OUTSIDE | CE_ROLL_OVER | CE_ROLL_OUT | CE_DRAG_OUT | CE_DRAG_OVER)) !== 0)) {
+      if ((this._clipActionMask & (CE_PRESS | CE_RELEASE | CE_RELEASE_OUTSIDE | CE_ROLL_OVER | CE_ROLL_OUT | CE_DRAG_OUT | CE_DRAG_OVER)) !== 0) {
         this._ensurePointerListeners();
       }
     }
 
-    _getEventHandler(name) {
-      const ci = Boolean(this._vm && this._vm.caseInsensitive);
-      const nl = ci ? name.toLowerCase() : null;
-      const lookup = (obj) => {
-        if (!obj) return undefined;
-        if (typeof obj[name] === 'function') return obj[name];
-        if (ci) {
-          for (const k in obj) {
-            if (k.toLowerCase() === nl && typeof obj[k] === 'function') return obj[k];
-          }
+    _getEventHandler(name, lowerName) {
+      const vm = this._vm;
+      const ci = Boolean(vm && vm.caseInsensitive);
+      const nl = ci ? (lowerName || name.toLowerCase()) : null;
+      const own = _lookupEventFn(this._vars, name, ci, nl);
+      if (own) return own;
+      if (this._proto) {
+        const pr = _lookupEventFn(this._proto, name, ci, nl);
+        if (pr) return pr;
+      }
+      if (!vm || !vm._mcProto) return undefined;
+      if (name === 'onEnterFrame') {
+        if (vm._mcProtoEfTick !== vm._tickCount) {
+          vm._mcProtoEfVal = _lookupEventFn(vm._mcProto, name, ci, 'onenterframe');
+          vm._mcProtoEfTick = vm._tickCount;
         }
-        return undefined;
-      };
-      return lookup(this._vars) || lookup(this._proto) || lookup(this._vm && this._vm._mcProto);
+        return vm._mcProtoEfVal;
+      }
+      return _lookupEventFn(vm._mcProto, name, ci, nl);
     }
 
     _hasInteractiveHandler() {
-      if (this._clipActions && this._clipActions.some((ca) => (ca.f & (CE_PRESS | CE_RELEASE | CE_RELEASE_OUTSIDE | CE_ROLL_OVER | CE_ROLL_OUT | CE_DRAG_OUT | CE_DRAG_OVER)) !== 0)) {
+      if ((this._clipActionMask & (CE_PRESS | CE_RELEASE | CE_RELEASE_OUTSIDE | CE_ROLL_OVER | CE_ROLL_OUT | CE_DRAG_OUT | CE_DRAG_OVER)) !== 0) {
         return true;
       }
       return Boolean(
@@ -2024,20 +2081,25 @@
         this._wbCachedHidden = incH;
         return out;
       }
-      const m0 = wm[0], m1 = wm[1], m2 = wm[2], m3 = wm[3], m4 = wm[4], m5 = wm[5];
-      const bx2 = bx + bw, by2 = by + bh;
-      const x1 = m0 * bx + m2 * by + m4, y1 = m1 * bx + m3 * by + m5;
-      const x2 = m0 * bx2 + m2 * by + m4, y2 = m1 * bx2 + m3 * by + m5;
-      const x3 = m0 * bx + m2 * by2 + m4, y3 = m1 * bx + m3 * by2 + m5;
-      const x4 = m0 * bx2 + m2 * by2 + m4, y4 = m1 * bx2 + m3 * by2 + m5;
-      let minX = x1, maxX = x1, minY = y1, maxY = y1;
-      if (x2 < minX) minX = x2; if (x2 > maxX) maxX = x2;
-      if (x3 < minX) minX = x3; if (x3 > maxX) maxX = x3;
-      if (x4 < minX) minX = x4; if (x4 > maxX) maxX = x4;
-      if (y2 < minY) minY = y2; if (y2 > maxY) maxY = y2;
-      if (y3 < minY) minY = y3; if (y3 > maxY) maxY = y3;
-      if (y4 < minY) minY = y4; if (y4 > maxY) maxY = y4;
-      out.x = minX; out.y = minY; out.w = maxX - minX; out.h = maxY - minY;
+      const maths = _getMathsEngine();
+      if (maths && typeof maths.transformAABB2DInto === 'function') {
+        maths.transformAABB2DInto(out, wm, bx, by, bw, bh);
+      } else {
+        const m0 = wm[0], m1 = wm[1], m2 = wm[2], m3 = wm[3], m4 = wm[4], m5 = wm[5];
+        const bx2 = bx + bw, by2 = by + bh;
+        const x1 = m0 * bx + m2 * by + m4, y1 = m1 * bx + m3 * by + m5;
+        const x2 = m0 * bx2 + m2 * by + m4, y2 = m1 * bx2 + m3 * by + m5;
+        const x3 = m0 * bx + m2 * by2 + m4, y3 = m1 * bx + m3 * by2 + m5;
+        const x4 = m0 * bx2 + m2 * by2 + m4, y4 = m1 * bx2 + m3 * by2 + m5;
+        let minX = x1, maxX = x1, minY = y1, maxY = y1;
+        if (x2 < minX) minX = x2; if (x2 > maxX) maxX = x2;
+        if (x3 < minX) minX = x3; if (x3 > maxX) maxX = x3;
+        if (x4 < minX) minX = x4; if (x4 > maxX) maxX = x4;
+        if (y2 < minY) minY = y2; if (y2 > maxY) maxY = y2;
+        if (y3 < minY) minY = y3; if (y3 > maxY) maxY = y3;
+        if (y4 < minY) minY = y4; if (y4 > maxY) maxY = y4;
+        out.x = minX; out.y = minY; out.w = maxX - minX; out.h = maxY - minY;
+      }
       this._wbCachedSubtree = this._subtreeEpoch;
       this._wbCachedWorldSeq = this._worldMatSeq;
       this._wbCachedTreeVer = treeVer;
@@ -2222,7 +2284,7 @@
     }
 
     _fireClipEvents(flagMask, keyCode) {
-      if (this._removed || !this._clipActions || this._clipActions.length === 0) return;
+      if (this._removed || (this._clipActionMask & flagMask) === 0 || !this._clipActions || this._clipActions.length === 0) return;
       for (let i = 0; i < this._clipActions.length; i++) {
         const ca = this._clipActions[i];
         if ((ca.f & flagMask) === 0) continue;
@@ -2636,9 +2698,11 @@
 
       // 2. Fire onClipEvent(enterFrame) and clip.onEnterFrame() (respect runaway-script throttle)
       if (!this._vm._skipBgScriptsThisTick && !this._vm._isOverBudget()) {
-        this._fireClipEvents(CE_ENTER_FRAME);
-        if (this._removed) return;
-        const efFn = this._getEventHandler('onEnterFrame');
+        if ((this._clipActionMask & CE_ENTER_FRAME) !== 0) {
+          this._fireClipEvents(CE_ENTER_FRAME);
+          if (this._removed) return;
+        }
+        const efFn = this._getEventHandler('onEnterFrame', 'onenterframe');
         if (!this._vm._isOverBudget() && typeof efFn === 'function') {
           this._vm._invokeValue(efFn, this, EMPTY_ARR);
           if (this._removed) return;
@@ -2972,7 +3036,8 @@
 
     _syncDynamicMask() {
       if (!this._maskClip || !this._maskClipPathEl || !this._maskClipPathId || !this.svgEl) return;
-      const relMat = mulMat(invertMat(this.getWorldMatrix()), this._maskClip.getWorldMatrix());
+      const invW = invertMatInto(_invMatScratch, this.getWorldMatrix());
+      const relMat = mulMatInto(_relMatScratch, invW, this._maskClip.getWorldMatrix());
       const relStr = `matrix(${fmtNum(relMat[0])} ${fmtNum(relMat[1])} ${fmtNum(relMat[2])} ${fmtNum(relMat[3])} ${fmtNum(relMat[4])} ${fmtNum(relMat[5])})`;
       if (this._maskClipPathEl.replaceChildren) {
         this._maskClipPathEl.replaceChildren();
@@ -2985,11 +3050,15 @@
 
     hitTest(arg0, arg1, shapeFlag) {
       if (this._removed) return false;
+      const maths = _getMathsEngine();
       if (arg0 && arg0._isMovieClip) {
         if (arg0._removed) return false;
         const a = this.getWorldBBox(true);
         const b = arg0.getWorldBBox(true);
         if ((a.w === 0 && a.h === 0) || (b.w === 0 && b.h === 0)) return false;
+        if (maths && typeof maths.aabbOverlap2D === 'function') {
+          return maths.aabbOverlap2D(a.x, a.y, a.w, a.h, b.x, b.y, b.w, b.h);
+        }
         return (
           a.x <= b.x + b.w &&
           a.x + a.w >= b.x &&
@@ -3002,7 +3071,9 @@
       if (!Number.isFinite(px) || !Number.isFinite(py)) return false;
       const bb = this.getWorldBBox(true);
       if (bb.w === 0 && bb.h === 0) return false;
-      const inBBox = px >= bb.x && px <= bb.x + bb.w && py >= bb.y && py <= bb.y + bb.h;
+      const inBBox = (maths && typeof maths.aabbContainsPt2D === 'function')
+        ? maths.aabbContainsPt2D(bb.x, bb.y, bb.w, bb.h, px, py)
+        : (px >= bb.x && px <= bb.x + bb.w && py >= bb.y && py <= bb.y + bb.h);
       if (!inBBox) return false;
       // Zero-reflow shape-accurate W3C SVG vector hit-test (pure JS affine math + cached <defs> geometry, zero getScreenCTM)
       if (shapeFlag && this._vm.stageSvg && typeof this._vm.stageSvg.createSVGPoint === 'function') {
@@ -3039,11 +3110,16 @@
             if (!clip || clip._removed || depth > 16) return false;
             if (clip !== this) {
               const cbb = clip.getWorldBBox(true);
-              if ((cbb.w === 0 && cbb.h === 0) || px < cbb.x || px > cbb.x + cbb.w || py < cbb.y || py > cbb.y + cbb.h) {
+              if (
+                (cbb.w === 0 && cbb.h === 0) ||
+                !(maths && typeof maths.aabbContainsPt2D === 'function'
+                  ? maths.aabbContainsPt2D(cbb.x, cbb.y, cbb.w, cbb.h, px, py)
+                  : (px >= cbb.x && px <= cbb.x + cbb.w && py >= cbb.y && py <= cbb.y + cbb.h))
+              ) {
                 return false;
               }
             }
-            const inv = invertMat(clip.getWorldMatrix());
+            const inv = invertMatInto(_invMatScratch, clip.getWorldMatrix());
             const lx = inv[0] * px + inv[2] * py + inv[4];
             const ly = inv[1] * px + inv[3] * py + inv[5];
 
@@ -3064,7 +3140,7 @@
                 let sx = lx;
                 let sy = ly;
                 if (slot.matrix) {
-                  const invS = invertMat(slot.matrix);
+                  const invS = invertMatInto(_invMatScratch2, slot.matrix);
                   sx = invS[0] * lx + invS[2] * ly + invS[4];
                   sy = invS[1] * lx + invS[3] * ly + invS[5];
                 }
@@ -3387,6 +3463,8 @@
       this._accessors = new WeakMap();
       this._hasAnyAccessors = false;
       this._mcProto = Object.create(null);
+      this._mcProtoEfTick = -1;
+      this._mcProtoEfVal = undefined;
       const exps = this.program.exp || {};
       for (const k of Object.keys(exps)) {
         this._exportLookup.set(k, exps[k]);
@@ -6150,13 +6228,14 @@
 
     startDragClip(mc, lockCenter, left, top, right, bottom) {
       if (!mc || !mc._isMovieClip || mc._removed) return;
-      const parentInv = mc._parent ? invertMat(mc._parent.getWorldMatrix()) : [1, 0, 0, 1, 0, 0];
-      const localPt = applyMatPt(parentInv, this._mouseX, this._mouseY);
+      const parentInv = mc._parent ? invertMatInto(_invMatScratch, mc._parent.getWorldMatrix()) : IDENTITY_MAT;
+      const localPtX = parentInv[0] * this._mouseX + parentInv[2] * this._mouseY + parentInv[4];
+      const localPtY = parentInv[1] * this._mouseX + parentInv[3] * this._mouseY + parentInv[5];
       const hasBounds = left !== undefined && top !== undefined && right !== undefined && bottom !== undefined;
       this._dragClip = mc;
       this._dragOpts = {
-        offsetX: lockCenter ? 0 : (mc._x - localPt.x),
-        offsetY: lockCenter ? 0 : (mc._y - localPt.y),
+        offsetX: lockCenter ? 0 : (mc._x - localPtX),
+        offsetY: lockCenter ? 0 : (mc._y - localPtY),
         constrain: hasBounds,
         left: hasBounds ? Math.min(Number(left), Number(right)) : 0,
         right: hasBounds ? Math.max(Number(left), Number(right)) : 0,
@@ -6196,10 +6275,15 @@
         // Run setInterval timers (sound completion timers always advance even under script throttle)
         if (this._intervals.size > 0) {
           const dtMs = dt * 1000;
-          const entries = Array.from(this._intervals.entries());
-          for (let i = 0; i < entries.length; i++) {
+          _intervalScratch.length = 0;
+          this._intervals.forEach((rec, id) => {
+            _intervalScratch.push(id, rec);
+          });
+          const len = _intervalScratch.length;
+          for (let i = 0; i < len; i += 2) {
             if (this._isOverBudget()) break;
-            const [id, rec] = entries[i];
+            const id = _intervalScratch[i];
+            const rec = _intervalScratch[i + 1];
             if (!this._intervals.has(id)) continue;
             if (this._skipBgScriptsThisTick && !rec.isSoundComplete) continue;
             rec.acc += dtMs;
@@ -6214,6 +6298,7 @@
               }
             }
           }
+          _intervalScratch.length = 0;
         }
 
         this._updateDrag();
@@ -7546,6 +7631,7 @@
 
     _setMember(obj, propName, val) {
       if (obj === null || obj === undefined) return;
+      if (obj === this._mcProto) this._mcProtoEfTick = -1;
       const key = String(propName);
       if (typeof val === 'number' && Number.isNaN(val)) {
         this._recordDbgNanFault(obj, key);
