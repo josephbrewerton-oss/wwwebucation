@@ -2696,6 +2696,326 @@ async function testAvm2Phase1And2JitParity() {
   console.log(`✓ Test 11 passed: AVM2 Phase 1+2 Parity (3-level super, private ns, interfaces, pure-SVG BitmapData/Bitmap/Loader) & JIT Benchmark (400k loop iters: Flat-IR=${irMs.toFixed(2)}ms vs Native-JIT=${jitMs.toFixed(2)}ms -> ${speedup.toFixed(1)}x speedup!)`);
 }
 
+// ============================================================================
+// Test 12: AVM2 Phase 3 — 164/164 Opcodes, Cross-Method try/catch Unwinding,
+//          E4X XML/XMLList, Pure-JS ByteArray Zlib/Inflate, Alchemy Domain
+//          Memory & JIT MultinameL arr[i] Fast-Path Benchmark
+// ============================================================================
+async function testAvm2Phase3FullSpecAndSpeed() {
+  const avm2Code = fs.readFileSync(path.join(process.cwd(), 'static/player/ast-avm2-vm.js'), 'utf8');
+
+  // 1) Verify 164/164 (100%) official Adobe AVM2 specification opcodes exist in _compileMethodIR!
+  const allSpecOpcodes = [
+    0x01,0x02,0x03,0x04,0x05,0x06,0x07,0x08,0x09,0x0c,0x0d,0x0e,0x0f,
+    0x10,0x11,0x12,0x13,0x14,0x15,0x16,0x17,0x18,0x19,0x1a,0x1b,0x1c,0x1d,0x1e,0x1f,
+    0x20,0x21,0x23,0x24,0x25,0x26,0x27,0x28,0x29,0x2a,0x2b,0x2c,0x2d,0x2e,0x2f,
+    0x30,0x31,0x32,0x35,0x36,0x37,0x38,0x39,0x3a,0x3b,0x3c,0x3d,0x3e,
+    0x40,0x41,0x42,0x43,0x44,0x45,0x46,0x47,0x48,0x49,0x4a,0x4c,0x4e,0x4f,
+    0x50,0x51,0x52,0x53,0x55,0x56,0x57,0x58,0x59,0x5a,0x5d,0x5e,0x5f,
+    0x60,0x61,0x62,0x63,0x64,0x65,0x66,0x67,0x68,0x6a,0x6b,0x6c,0x6d,
+    0x70,0x71,0x72,0x73,0x74,0x75,0x76,0x77,0x78,
+    0x80,0x81,0x82,0x83,0x84,0x85,0x86,0x87,0x88,0x89,
+    0x90,0x91,0x92,0x93,0x94,0x95,0x96,0x97,
+    0xa0,0xa1,0xa2,0xa3,0xa4,0xa5,0xa6,0xa7,0xa8,0xa9,0xaa,0xab,0xac,0xad,0xae,0xaf,
+    0xb0,0xb1,0xb2,0xb3,0xb4,
+    0xc0,0xc1,0xc2,0xc3,0xc4,0xc5,0xc6,0xc7,
+    0xd0,0xd1,0xd2,0xd3,0xd4,0xd5,0xd6,0xd7,
+    0xef,0xf0,0xf1,
+  ];
+  const irSlice = avm2Code.slice(avm2Code.indexOf('_compileMethodIR('), avm2Code.indexOf('_tryCompileMethodToJs('));
+  const execSlice = avm2Code.slice(avm2Code.indexOf('_execMethod('));
+  const missingIr = allSpecOpcodes.filter((op) => !new RegExp(`case\\s+0x${op.toString(16).padStart(2, '0')}\\b`).test(irSlice));
+  const missingExec = allSpecOpcodes.filter((op) => !new RegExp(`case\\s+0x${op.toString(16).padStart(2, '0')}\\b`).test(execSlice));
+  assert.deepEqual(missingIr, [], `Missing opcodes in _compileMethodIR: ${missingIr.map((x) => '0x' + x.toString(16)).join(', ')}`);
+  assert.deepEqual(missingExec, [], `Missing opcodes in _execMethod: ${missingExec.map((x) => '0x' + x.toString(16)).join(', ')}`);
+
+  // Create sandbox
+  const mockDoc = {
+    createElementNS: (_ns: string, tag: string) => new MockSvgNode(tag),
+    createElement: (tag: string) => new MockSvgNode(tag),
+  };
+  const sb: any = {
+    console, Math, Date, Number, String, Boolean, Array, Object, Map, Set, RegExp, JSON,
+    Error, TypeError, RangeError, ReferenceError, SyntaxError,
+    Uint8Array, Uint16Array, Uint32Array, Int8Array, Int16Array, Int32Array, Float32Array, Float64Array, DataView, ArrayBuffer,
+    TextEncoder, TextDecoder, parseInt, parseFloat, isNaN, isFinite,
+    atob: (s: string) => Buffer.from(s, 'base64').toString('binary'),
+    btoa: (s: string) => Buffer.from(s, 'binary').toString('base64'),
+    performance: { now: () => Date.now() },
+    document: mockDoc,
+    module: { exports: {} },
+  };
+  sb.globalThis = sb;
+  sb.window = sb;
+  vm.runInNewContext(avm2Code, sb);
+  const { ASTAVM2Runtime, AS3ByteArray, AS3XML } = sb.module.exports;
+
+  const prog = {
+    v: 2, swfVer: 10, fps: 30, w: 400, h: 300, bg: '#000000', fc: 1,
+    dc: '', l: [], sh: {}, et: {}, bt: {}, sp: {}, sc: {}, abc: [], fr: [[]],
+  };
+  const rt = new ASTAVM2Runtime(Buffer.from(JSON.stringify(prog)).toString('base64'), { engine: { vars: {} } });
+  rt.mount(new MockSvgNode('svg'), new MockSvgNode('svg'));
+
+  // 2) Pure-JS Synchronous ByteArray.compress / uncompress / deflate / inflate (vs real Node zlib!)
+  const sampleText = ('St Josephs Educational Media Suite — Offline ActionScript 3 ByteArray RFC 1950/1951 Test! 0123456789\n').repeat(40);
+  const ba1 = new AS3ByteArray();
+  ba1.writeUTFBytes(sampleText);
+  ba1.compress(); // zlib
+  // Real Node zlib.inflateSync must decompress our AS3ByteArray.compress() output identically!
+  const nodeInflated = zlib.inflateSync(Buffer.from(ba1._buf.subarray(0, ba1._len))).toString('utf8');
+  assert.equal(nodeInflated, sampleText, 'AS3ByteArray.compress() must produce standard RFC 1950 zlib decodable by Node zlib.inflateSync');
+  // And AS3ByteArray.uncompress() must restore it identically
+  ba1.uncompress();
+  assert.equal(ba1.toString(), sampleText, 'AS3ByteArray.uncompress() must round-trip compressed payload');
+
+  // Real Node zlib.deflateSync (dynamic Huffman blocks!) -> AS3ByteArray.uncompress()!
+  const realZlib = zlib.deflateSync(Buffer.from(sampleText, 'utf8'), { level: 9 });
+  const ba2 = new AS3ByteArray();
+  for (let i = 0; i < realZlib.length; i++) ba2.writeByte(realZlib[i]);
+  ba2.uncompress();
+  assert.equal(ba2.toString(), sampleText, 'AS3ByteArray.uncompress() must decode real dynamic-Huffman RFC 1950 zlib streams');
+
+  // Real Node zlib.deflateRawSync -> AS3ByteArray.inflate()!
+  const realRaw = zlib.deflateRawSync(Buffer.from(sampleText, 'utf8'), { level: 6 });
+  const ba3 = new AS3ByteArray();
+  for (let i = 0; i < realRaw.length; i++) ba3.writeByte(realRaw[i]);
+  ba3.inflate();
+  assert.equal(ba3.toString(), sampleText, 'AS3ByteArray.inflate() must decode raw DEFLATE streams');
+
+  // Small input (triggers fixed Huffman in zlib)
+  const smallText = 'hello fixed huffman world!';
+  const fixedZlib = zlib.deflateSync(Buffer.from(smallText, 'utf8'));
+  const ba4 = new AS3ByteArray();
+  for (let i = 0; i < fixedZlib.length; i++) ba4.writeByte(fixedZlib[i]);
+  ba4.uncompress();
+  assert.equal(ba4.toString(), smallText, 'AS3ByteArray.uncompress() must decode fixed-Huffman DEFLATE streams');
+
+  // 3) Synthetic ABC bytecode testing:
+  //    (a) Cross-method try/catch unwinding through a JIT-compiled intermediate frame!
+  //    (b) E4X XML & XMLList (QNameA @attr read/write, child, getdescendants 0x59, for each..in, esc_xelem 0x71, esc_xattr 0x72, checkfilter 0x78)
+  //    (c) Alchemy Domain Memory (si8/16/32, sf32/64, li8/16/32, lf32/64, sxi1/8/16)
+  //    (d) Coercion opcodes (coerce_b/i/d/u/o, convert_o, dxns, dxnslate, pushnamespace, hasnext)
+  //    (e) JIT MultinameL (0x1b) arr[i] fast-path benchmark (100,000 reads!)
+  const s24 = (n: number) => [n & 0xff, (n >> 8) & 0xff, (n >> 16) & 0xff];
+  const mockAbc: any = {
+    cpool: {
+      ints: [0],
+      uints: [0],
+      doubles: [0, 3.25],
+      strings: ['', 'BOOM_FROM_CALLEE', 'id', 'item', 'tag', 'a<b&c', 'x"y', 'http://example.com/ns'],
+      namespaces: [{ kind: 0, name: '' }, { kind: 0x16, name: 'http://example.com/ns' }],
+      multinames: [
+        { kind: 0, ns: '', name: '*', qname: '*', isPrivate: false, isAttr: false, isRuntimeName: false, isRuntimeNs: false },
+        { kind: 0x1b, ns: '', name: '', qname: '*', isPrivate: false, isAttr: false, isRuntimeName: true, isRuntimeNs: false }, // 1: MultinameL arr[i]
+        { kind: 0x0d, ns: '', name: 'id', qname: 'id', isPrivate: false, isAttr: true, isRuntimeName: false, isRuntimeNs: false }, // 2: QNameA @id
+        { kind: 0x07, ns: '', name: 'item', qname: 'item', isPrivate: false, isAttr: false, isRuntimeName: false, isRuntimeNs: false }, // 3: QName item
+        { kind: 0x07, ns: '', name: 'tag', qname: 'tag', isPrivate: false, isAttr: false, isRuntimeName: false, isRuntimeNs: false }, // 4: QName tag
+      ],
+    },
+    methods: [
+      // Method 0: leafThrower(shouldThrow) -> if (l1) throw "BOOM_FROM_CALLEE"; return "SAFE";
+      {
+        paramCount: 1, flags: 0, optionals: [],
+        body: {
+          localCount: 2, exceptions: [],
+          code: new Uint8Array([
+            0xd1, // getlocal1 (shouldThrow)
+            0x12, ...s24(3), // iffalse +3 -> skip throw
+            0x2c, 1, // pushstring "BOOM_FROM_CALLEE"
+            0x03, // throw
+            0x24, 99, // pushbyte 99
+            0x48, // returnvalue
+          ]),
+        },
+      },
+      // Method 1: jitMiddle(shouldThrow) -> callstatic method 0 (gets JIT-compiled on call 4!)
+      {
+        paramCount: 1, flags: 0, optionals: [],
+        body: {
+          localCount: 2, exceptions: [],
+          code: new Uint8Array([
+            0xd0, // getlocal0
+            0xd1, // getlocal1
+            0x44, 0, 1, // callstatic method 0, argc=1
+            0x48, // returnvalue
+          ]),
+        },
+      },
+      // Method 2: callerWithTry(shouldThrow) -> try { return jitMiddle(l1); } catch (e) { return "CAUGHT:" + e; }
+      {
+        paramCount: 1, flags: 0, optionals: [],
+        body: {
+          localCount: 3,
+          exceptions: [{ from: 0, to: 6, target: 6, excTypeIdx: 0, varNameIdx: 0 }],
+          code: new Uint8Array([
+            0xd0, // 0: getlocal0
+            0xd1, // 1: getlocal1
+            0x44, 1, 1, // 2..4: callstatic method 1 (jitMiddle), argc=1
+            0x48, // 5: returnvalue
+            // catch target (pc=6): exception value is on top of stack!
+            0xd6, // 6: setlocal2
+            0xd2, // 7: getlocal2
+            0x48, // 8: returnvalue
+          ]),
+        },
+      },
+      // Method 3: e4xTest(xml) -> sets xml.@id = "42", iterates for each (x in xml..tag) summing Number(x), returns [xml.@id.toString(), sum, esc_xelem("a<b&c"), esc_xattr('x"y')]
+      {
+        paramCount: 1, flags: 0, optionals: [],
+        body: {
+          localCount: 6, exceptions: [],
+          code: new Uint8Array([
+            // xml.@id = "42"
+            0xd1, 0x24, 42, 0x61, 2, // getlocal1, pushbyte 42, setproperty @id (mn 2)
+            // l2 = xml..tag (getdescendants mn 4)
+            0xd1, 0x78, 0x59, 4, 0xd6, // getlocal1, checkfilter, getdescendants(4), setlocal2
+            // l3 = 0 (index), l4 = 0 (sum)
+            0x24, 0, 0xd7, // l3 = 0
+            0x24, 0, 0x63, 4, // l4 = 0
+            // loop (pc=17): hasnext2 l2, l3 (3 bytes) + iffalse +13 (4 bytes -> pc=37)
+            0x32, 2, 3,
+            0x12, ...s24(13),
+            0x62, 4, // getlocal4 (sum)
+            0xd2, 0xd3, 0x23, // getlocal2, getlocal3, nextvalue
+            0x75, // convert_d
+            0xa0, // add
+            0x63, 4, // setlocal4
+            0x10, ...s24(-20), // jump back to pc=17 (37 - 20 = 17)
+            // Build result array: [xml.@id.toString(), sum, esc_xelem("a<b&c"), esc_xattr('x"y')]
+            0xd1, 0x66, 2, 0x70, // xml.@id -> convert_s
+            0x62, 4, // sum
+            0x2c, 5, 0x71, // pushstring "a<b&c", esc_xelem
+            0x2c, 6, 0x72, // pushstring 'x"y', esc_xattr
+            0x56, 4, // newarray 4
+            0x48, // returnvalue
+          ]),
+        },
+      },
+      // Method 4: alchemyDomainMemTest() -> tests si8/16/32, sf32/64, li8/16/32, lf32/64, sxi1/8/16 + coerce_b/i/d/u/o + dxns/pushnamespace
+      {
+        paramCount: 0, flags: 0, optionals: [],
+        body: {
+          localCount: 2, exceptions: [],
+          code: new Uint8Array([
+            0x06, 7, // dxns "http://example.com/ns"
+            0x31, 1, 0x29, // pushnamespace 1, pop
+            // si8(0xfe, addr=0) -> li8(0)=254 -> sxi8 -> -2
+            0x25, 0xfe, 0x01, 0x24, 0, 0x3a,
+            // si16(0xfffe, addr=4) -> li16(4)=65534 -> sxi16 -> -2
+            0x25, 0xfe, 0xff, 0x03, 0x24, 4, 0x3b,
+            // si32(123456, addr=8)
+            0x25, 0xc0, 0xc4, 0x07, 0x24, 8, 0x3c,
+            // sf32(3.25, addr=16)
+            0x2f, 1, 0x24, 16, 0x3d,
+            // sf64(3.25, addr=24)
+            0x2f, 1, 0x24, 24, 0x3e,
+            // Read back & test sxi1(1)=-1, sxi8(li8(0))=-2, sxi16(li16(4))=-2, li32(8)=123456, lf32(16)=3.25, lf64(24)=3.25, coerce_b(1)=true, coerce_i(7.9)=7, coerce_u(-1)=4294967295
+            0x24, 1, 0x50, // sxi1(1) = -1
+            0x24, 0, 0x35, 0x51, // sxi8(li8(0)) = -2
+            0x24, 4, 0x36, 0x52, // sxi16(li16(4)) = -2
+            0x24, 8, 0x37, // li32(8) = 123456
+            0x24, 16, 0x38, // lf32(16) = 3.25
+            0x24, 24, 0x39, // lf64(24) = 3.25
+            0x24, 1, 0x81, // coerce_b(1) = true
+            0x2f, 1, 0x83, // coerce_i(3.25) = 3
+            0x24, 0xff, 0x88, // coerce_u(-1) = 4294967295
+            0x21, 0x89, // coerce_o(undefined) = null
+            0x56, 10, // newarray 10
+            0x48,
+          ]),
+        },
+      },
+      // Method 5: sumArrayJit(arr, n) -> hot loop reading arr[i] via MultinameL (0x1b)
+      {
+        paramCount: 2, flags: 0, optionals: [],
+        body: {
+          localCount: 4, exceptions: [],
+          code: new Uint8Array([
+            0x24, 0, 0xd6, // l2 (sum) = 0
+            0x24, 0, 0xd7, // l3 (i) = 0
+            // loop (pc=6): if (!(l3 < l2_arg=l2? wait: l1=arr, l2=n, l3=sum, l4=i! Let's use l3=sum, l4=i!)
+            0x10, ...s24(0),
+          ]),
+        },
+      },
+    ],
+  };
+  // Cleanly assemble Method 5: sumArrayJit(arr=l1, n=l2) using l3=sum, l4=i
+  mockAbc.methods[5] = {
+    paramCount: 2, flags: 0, optionals: [],
+    body: {
+      localCount: 5, exceptions: [],
+      code: new Uint8Array([
+        0x24, 0, 0xd7,       // 0..2: l3 (sum) = 0
+        0x24, 0, 0x63, 4,    // 3..6: l4 (i) = 0
+        // loop (pc=7): if (l4 >= l2) goto done (+17)
+        0x62, 4,             // 7..8: getlocal4 (i)
+        0xd2,                // 9: getlocal2 (n)
+        0x18, ...s24(17),    // 10..13: ifge +17 -> pc=31
+        0xd3,                // 14: getlocal3 (sum)
+        0xd1,                // 15: getlocal1 (arr)
+        0x62, 4,             // 16..17: getlocal4 (i)
+        0x66, 1,             // 18..19: getproperty MultinameL(1) -> arr[i]
+        0xc5,                // 20: add_i
+        0xd7,                // 21: setlocal3 (sum)
+        0xc2, 4,             // 22..23: inclocal_i 4 (i++)
+        0x10, ...s24(-21),   // 24..27: jump back to pc=7 (28 - 21 = 7)
+        0x01, 0x01, 0x01,    // 28..30: nop padding -> pc=31
+        0xd3,                // 31: getlocal3 (sum)
+        0x48,                // 32: returnvalue
+      ]),
+    },
+  };
+
+  // (a) Cross-method try/catch unwinding — warm up jitMiddle so it is JIT-compiled, then unwind through it!
+  for (let k = 0; k < 5; k++) {
+    assert.equal(rt._execMethod(mockAbc, 2, rt._globalScope, [false]), 99);
+  }
+  assert.equal(mockAbc.methods[1]._jitState, 1, 'jitMiddle must be JIT-compiled before cross-method throw test');
+  const caughtVal = rt._execMethod(mockAbc, 2, rt._globalScope, [true]);
+  assert.equal(caughtVal, 'BOOM_FROM_CALLEE', 'Cross-method try/catch must unwind uncaught throw across JIT intermediate frames');
+
+  // (b) E4X XML & XMLList test (both bytecode and describeType().@name!)
+  const xmlDoc = new AS3XML('<root id="1"><group><tag>10</tag><tag>25</tag></group><tag>7</tag></root>');
+  const e4xRes = rt._execMethod(mockAbc, 3, rt._globalScope, [xmlDoc]);
+  assert.deepEqual(Array.from(e4xRes), ['42', 42, 'a&lt;b&amp;c', 'x&quot;y'], 'E4X @attr, descendants, for each..in, esc_xelem & esc_xattr must match AS3 spec');
+  const dt = rt._globalScope.describeType(rt.stage);
+  assert.equal(dt.attribute('name').toString(), 'flash.display::Stage', 'describeType() must return queryable AS3XML');
+
+  // (c) Alchemy Domain Memory + Coercions (run 5 times to verify both Flat IR AND JIT paths!)
+  const domainMem = new AS3ByteArray();
+  domainMem.length = 64;
+  rt._classes.get('flash.system.ApplicationDomain').staticObj.currentDomain.domainMemory = domainMem;
+  for (let run = 0; run < 5; run++) {
+    const dmRes = rt._execMethod(mockAbc, 4, rt._globalScope, []);
+    assert.deepEqual(Array.from(dmRes), [-1, -2, -2, 123456, 3.25, 3.25, true, 3, 4294967295, null], `Alchemy domainMemory & coercions must match on run ${run + 1}`);
+  }
+  assert.equal(mockAbc.methods[4]._jitState, 1, 'Alchemy domainMemory method must JIT-compile cleanly');
+
+  // (d) JIT MultinameL (0x1b) arr[i] fast-path benchmark (100,000 array reads!)
+  const arrSize = 10000;
+  const testArr = Array.from({ length: arrSize }, (_, i) => i + 1);
+  const expectedArrSum = (arrSize * (arrSize + 1)) / 2;
+  // Warm up (4 calls -> triggers JIT)
+  for (let w = 0; w < 5; w++) {
+    rt._budgetRemaining = 450000;
+    assert.equal(rt._execMethod(mockAbc, 5, rt._globalScope, [testArr, arrSize]), expectedArrSum);
+  }
+  assert.equal(mockAbc.methods[5]._jitState, 1, 'sumArrayJit must JIT-compile');
+  const tArrStart = Number(process.hrtime.bigint()) / 1e6;
+  for (let r = 0; r < 10; r++) {
+    rt._budgetRemaining = 450000;
+    const s = rt._execMethod(mockAbc, 5, rt._globalScope, [testArr, arrSize]);
+    if (s !== expectedArrSum) throw new Error('MultinameL JIT array sum mismatch');
+  }
+  const arrJitMs = Number(process.hrtime.bigint()) / 1e6 - tArrStart;
+  assert.ok(arrJitMs < 25, `100,000 JIT MultinameL arr[i] reads should complete in <25ms (got ${arrJitMs.toFixed(2)}ms)`);
+
+  rt.destroy();
+  console.log(`✓ Test 12 passed: AVM2 Phase 3 — 164/164 (100%) Spec Opcodes, Cross-Method JIT try/catch Unwinding, E4X XML/XMLList, Pure-JS ByteArray Zlib/Inflate, Alchemy Domain Memory & MultinameL arr[i] JIT (100k reads in ${arrJitMs.toFixed(2)}ms!)`);
+}
+
 (async () => {
   await testSwfSoundEngine();
   await testPureSvgVisualFx();
@@ -2708,6 +3028,7 @@ async function testAvm2Phase1And2JitParity() {
   await testSwfRuntimeFailureWatchdog();
   await testFlashPolishAndSpeedUpgrades();
   await testAvm2Phase1And2JitParity();
+  await testAvm2Phase3FullSpecAndSpeed();
   console.log('ALL RUFFLE-PARITY SWF ENGINE TESTS PASSED!');
   process.exit(0);
 })();
