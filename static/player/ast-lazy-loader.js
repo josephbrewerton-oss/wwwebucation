@@ -35,7 +35,20 @@
     voice: { file: 'player-ui-voice.js', check: () => Boolean(global.ASTPlayerUIVoice) },
     broadcast: { file: 'player-ui-broadcast.js', check: () => Boolean(global.ASTPlayerUIBroadcast) },
     eventBus: { file: 'ast-event-bus.js', check: () => Boolean(global.ASTEventBus) },
+    swfShared: { file: 'ast-swf-shared.js', check: () => Boolean(global.__AST_SWF_SHARED__) },
+    avm1Core: { file: 'ast-avm1-core.js', check: () => Boolean(global.__AST_AVM1__ && global.__AST_AVM1__.decodeBytecodeSlice) },
+    avm1Widgets: { file: 'ast-avm1-widgets.js', check: () => Boolean(global.__AST_AVM1__ && global.__AST_AVM1__.AVM1Button) },
+    avm1MovieClip: { file: 'ast-avm1-movieclip.js', check: () => Boolean(global.__AST_AVM1__ && global.__AST_AVM1__.AVM1MovieClip) },
+    avm1Globals: { file: 'ast-avm1-globals.js', check: () => Boolean(global.__AST_AVM1__ && global.__AST_AVM1__.installGlobalsMethods) },
+    avm1Stage: { file: 'ast-avm1-stage.js', check: () => Boolean(global.__AST_AVM1__ && global.__AST_AVM1__.installStageMethods) },
+    avm1Exec: { file: 'ast-avm1-exec.js', check: () => Boolean(global.__AST_AVM1__ && global.__AST_AVM1__.installExecMethods) },
     avm1Vm: { file: 'ast-avm1-vm.js', check: () => Boolean(global.ASTAVM1Runtime) },
+    avm2Core: { file: 'ast-avm2-core.js', check: () => Boolean(global.__AST_AVM2__ && global.__AST_AVM2__.parseAbcFile) },
+    avm2Types: { file: 'ast-avm2-types.js', check: () => Boolean(global.__AST_AVM2__ && global.__AST_AVM2__.AS3Graphics) },
+    avm2Data: { file: 'ast-avm2-data.js', check: () => Boolean(global.__AST_AVM2__ && global.__AST_AVM2__.AS3ByteArray) },
+    avm2Display: { file: 'ast-avm2-display.js', check: () => Boolean(global.__AST_AVM2__ && global.__AST_AVM2__.AS3Stage) },
+    avm2Builtins: { file: 'ast-avm2-builtins.js', check: () => Boolean(global.__AST_AVM2__ && global.__AST_AVM2__._Avm2BuiltinsMethods) },
+    avm2Exec: { file: 'ast-avm2-exec.js', check: () => Boolean(global.__AST_AVM2__ && global.__AST_AVM2__._Avm2ExecMethods) },
     avm2Vm: { file: 'ast-avm2-vm.js', check: () => Boolean(global.ASTAVM2Runtime) },
   });
 
@@ -221,12 +234,31 @@
   }
 
   async function ensureAvm1Vm() {
-    await loadKeys(['avm1Vm']);
+    await loadKeys([
+      'swfShared',
+      'avm1Core',
+      'avm1Widgets',
+      'avm1MovieClip',
+      'avm1Globals',
+      'avm1Stage',
+      'avm1Exec',
+      'avm1Vm',
+    ]);
     return global.ASTAVM1Runtime || null;
   }
 
   async function ensureAvm2Vm() {
-    await loadKeys(['eventBus', 'avm2Vm']);
+    await loadKeys([
+      'eventBus',
+      'swfShared',
+      'avm2Core',
+      'avm2Types',
+      'avm2Data',
+      'avm2Display',
+      'avm2Builtins',
+      'avm2Exec',
+      'avm2Vm',
+    ]);
     return global.ASTAVM2Runtime || null;
   }
 

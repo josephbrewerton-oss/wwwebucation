@@ -1,0 +1,391 @@
+/**
+ * src/utils/swf/swfTypes.ts
+ *
+ * Shared TypeScript interfaces and schema constants for the SWF-to-AST transcompiler.
+ */
+
+import type { SwfHeaderIndexRecord } from "../../services/dbStore";
+import type { SwfBitmapDef, SwfSoundDef, SwfStartSoundEvent } from "../swfMediaDecoders";
+
+/** Increment whenever SWF parser / AVM1 / AVM2 / distiller capabilities advance so indexed SWFs can be flagged for re-upgrade. */
+export const SWF_PARSER_SCHEMA_VERSION = 2;
+
+export interface SwfSurfaceFilter {
+  /** 'ds'=DropShadow, 'bl'=Blur, 'gl'=Glow, 'cm'=ColorMatrix */
+  t: 'ds' | 'bl' | 'gl' | 'cm';
+  c?: string;
+  bx?: number;
+  by?: number;
+  ang?: number;
+  d?: number;
+  s?: number;
+  m?: number[];
+}
+
+export interface SwfGradientDef {
+  id: string;
+  /** 'l'=linear, 'r'=radial */
+  t: 'l' | 'r';
+  m: number[];
+  st: Array<[number, string]>;
+  fp?: number;
+}
+
+export interface SwfBitmapPatternDef {
+  id: string;
+  b: number;
+  m: number[];
+}
+
+export interface SwfFillDefsCollector {
+  gradients: SwfGradientDef[];
+  patterns: SwfBitmapPatternDef[];
+}
+
+export type SwfCentrifugeVerdict = 'signal' | 'suspect' | 'reject-low-value';
+
+export interface SwfCentrifugeReport {
+  verdict: SwfCentrifugeVerdict;
+  signalReasons: string[];
+  suspectReasons: string[];
+  sludgeReasons: string[];
+  bucketErrors: {
+    config: number;
+    assets: number;
+    code: number;
+    display: number;
+  };
+  binaryDataTagCount: number;
+  binaryDataBytes: number;
+  externalDependencyHits: string[];
+  sponsorSignalHits: string[];
+  scriptLimits?: {
+    maxRecursionDepth: number;
+    scriptTimeoutSeconds: number;
+  };
+  hasXmlMetadata?: boolean;
+}
+
+export interface SwfMetadata {
+  signature: 'FWS' | 'CWS' | 'ZWS' | 'UNKNOWN';
+  version: number;
+  fileLength: number;
+  width: number;
+  height: number;
+  frameRate: number;
+  frameCount: number;
+  backgroundColor: string;
+  shapeCount: number;
+  morphShapeCount?: number;
+  fontCount?: number;
+  staticTextCount?: number;
+  spriteCount?: number;
+  buttonCount?: number;
+  actionCount?: number;
+  ruleCount?: number;
+  keyBindingCount?: number;
+  poolSlotCount?: number;
+  strippedPreloaderFrames?: number;
+  entryFrame?: number;
+  isActionScript3?: boolean;
+  hasAvm1Bytecode?: boolean;
+  abcCount?: number;
+  documentClass?: string;
+  as3Classes?: string[];
+  traitCount?: number;
+  executionModel?: 'sim-continuous' | 'sim-modal' | 'static-vector';
+  labels: { frame: number; name: string }[];
+  stateMachines?: { id: string; initial: string; states: string[]; transitionsCount: number }[];
+  variables?: { name: string; value: any }[];
+  centrifuge?: SwfCentrifugeReport;
+  importDebugSummary?: {
+    totalTagsParsed: number;
+    cachedDefsShapes: number;
+    skippedTagIds: number[];
+    bucketErrors?: SwfCentrifugeReport['bucketErrors'];
+    centrifugeVerdict?: SwfCentrifugeVerdict;
+  };
+}
+
+export interface SwfColorTransform {
+  rMult: number;
+  gMult: number;
+  bMult: number;
+  aMult: number;
+  rAdd: number;
+  gAdd: number;
+  bAdd: number;
+  aAdd: number;
+  alpha: number;
+}
+
+export interface SwfTranspileResult {
+  success: boolean;
+  error?: string;
+  metadata?: SwfMetadata;
+  svgMarkup: string;
+  astSource: string;
+}
+
+export interface SwfMatrix {
+  scaleX: number;
+  scaleY: number;
+  rotateSkew0: number;
+  rotateSkew1: number;
+  transX: number;
+  transY: number;
+}
+
+export interface SwfLineStyle {
+  width: number;
+  color: string;
+  startCap?: number;
+  joinStyle?: number;
+  miterLimit?: number;
+}
+
+export interface SwfDirectedEdge {
+  x0: number; // integer twips
+  y0: number; // integer twips
+  x1: number; // integer twips
+  y1: number; // integer twips
+  cx?: number; // integer twips (quadratic control point)
+  cy?: number; // integer twips
+  isCurve: boolean;
+}
+
+export type SwfShapePrimitive = [string, string, string, number]; // [d, fill, stroke, strokeWidth]
+
+export type SwfGlyphCmd = ['M' | 'L', number, number] | ['Q', number, number, number, number];
+
+export interface SwfVectorFontDef {
+  fontId: number;
+  name: string;
+  isFont3: boolean;
+  emScale: number;
+  glyphs: SwfGlyphCmd[][];
+  codeTable: number[];
+  advances: number[];
+}
+
+export interface SwfMorphShape {
+  id: string;
+  shapeId: number;
+  startD: string;
+  endD: string;
+  startFill: string;
+  endFill: string;
+  stroke: string;
+  strokeWidth: number;
+  svg: string;
+  bbox: { x: number; y: number; w: number; h: number };
+}
+
+export interface Avm1LiftedStatement {
+  kind: 'setVar' | 'play' | 'stop' | 'gotoFrame' | 'gotoLabel' | 'nextFrame' | 'prevFrame' | 'spawnPool' | 'removePool';
+  varName?: string;
+  expr?: string;
+  rawVal?: any;
+  targetPrefix?: string;
+  frame?: number;
+  label?: string;
+  play?: boolean;
+  poolBase?: string;
+  sourceClip?: string;
+  when?: string;
+}
+
+export interface SwfKeyBindingSpec {
+  keyCode: number;
+  domCode: string;
+  varName: string;
+}
+
+export interface SwfActionRecord {
+  frame: number;
+  stops?: boolean;
+  plays?: boolean;
+  gotoFrames?: number[];
+  gotoLabels?: string[];
+  setVariables?: { name: string; value: any }[];
+  branches?: { condition: string; target: string | number }[];
+  statements?: Avm1LiftedStatement[];
+  enterFrameStatements?: Avm1LiftedStatement[];
+  eventHandlers?: { target: string; event: string; statements: Avm1LiftedStatement[] }[];
+  usedKeys?: SwfKeyBindingSpec[];
+  referencedProps?: Set<string>;
+  poolRequests?: { sourceClip: string; poolBase: string }[];
+  usesPreloaderApi?: boolean;
+  rawBytecodeB64?: string;
+}
+
+export interface SwfClipAction {
+  events: string[];
+  eventFlags?: number;
+  keyCode?: number;
+  actionRecord: SwfActionRecord;
+}
+
+export interface SwfEditTextDef {
+  charId: number;
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  fontSize: number;
+  color: string;
+  align: number;
+  varName: string;
+  text: string;
+  isHtml: boolean;
+  editable?: boolean;
+  password?: boolean;
+  multiline?: boolean;
+  border?: boolean;
+  maxLength?: number;
+}
+
+export interface SwfDisplayEntry {
+  depth: number;
+  characterId: number;
+  matrix?: SwfMatrix | null;
+  cxform?: SwfColorTransform | null;
+  filters?: SwfSurfaceFilter[];
+  blendMode?: number;
+  visible?: boolean;
+  ratio?: number;
+  name?: string;
+  clipDepth?: number;
+  clipActions?: SwfClipAction[];
+}
+
+export interface SwfFrameSnapshot {
+  frame: number;
+  entries: Map<number, SwfDisplayEntry>;
+}
+
+export interface SwfSpriteDefinition {
+  spriteId: number;
+  frameCount: number;
+  frames: SwfFrameSnapshot[];
+  labels: { frame: number; name: string }[];
+  actions: SwfActionRecord[];
+  sounds?: SwfStartSoundEvent[];
+  hasTimelineMotion: boolean;
+}
+
+export interface SwfButtonRecord {
+  states: number; // bit0=Up, bit1=Over, bit2=Down, bit3=HitTest
+  characterId: number;
+  depth: number;
+  matrix: SwfMatrix;
+  cxform?: SwfColorTransform | null;
+}
+
+export interface SwfButtonCondAction {
+  conditionFlags: number;
+  keyCode: number;
+  isClick: boolean;
+  isOver: boolean;
+  actionRecord: SwfActionRecord;
+}
+
+export interface SwfButtonDefinition {
+  buttonId: number;
+  isButton2: boolean;
+  records: SwfButtonRecord[];
+  actions: SwfButtonCondAction[];
+}
+
+export interface ParsedPlaceTag {
+  depth: number;
+  hasMove: boolean;
+  characterId?: number;
+  matrix?: SwfMatrix;
+  cxform?: SwfColorTransform;
+  filters?: SwfSurfaceFilter[];
+  blendMode?: number;
+  visible?: boolean;
+  ratio?: number;
+  name?: string;
+  clipDepth?: number;
+  clipActions?: SwfClipAction[];
+}
+
+export interface SwfAbcBlock {
+  n: string;
+  f: number;
+  b64: string;
+}
+
+export interface SwfAbcTraitSummary {
+  name: string;
+  superName: string;
+  slots: Array<{ name: string; type: string; kind: string }>;
+  methods: Array<{ name: string; returnType: string }>;
+}
+
+export interface SwfHeaderScanResult {
+  success: boolean;
+  error?: string;
+  record?: SwfHeaderIndexRecord;
+}
+
+export interface SwfIndexedTranspileResult {
+  headerScan: SwfHeaderScanResult;
+  headerRecord?: SwfHeaderIndexRecord;
+  transpileResult?: SwfTranspileResult;
+}
+
+export interface SwfParsedShape {
+  id: string;
+  charId: number;
+  svg: string;
+  primitives?: SwfShapePrimitive[];
+  bbox: { x: number; y: number; w: number; h: number };
+}
+
+export interface SwfParsedStageContext {
+  sceneId: string;
+  sig: "FWS" | "CWS" | "ZWS";
+  version: number;
+  fileLength: number;
+  effectiveFileLength: number;
+  frameRect: { xMin: number; xMax: number; yMin: number; yMax: number; width: number; height: number };
+  frameRate: number;
+  frameCount: number;
+  currentFrame: number;
+  backgroundColor: string;
+  shapes: SwfParsedShape[];
+  morphShapes: SwfMorphShape[];
+  sprites: Map<number, SwfSpriteDefinition>;
+  buttons: Map<number, SwfButtonDefinition>;
+  editTexts: Map<number, SwfEditTextDef>;
+  vectorFonts: Map<number, SwfVectorFontDef>;
+  staticTextCount: number;
+  sounds: Map<number, SwfSoundDef>;
+  startSounds: SwfStartSoundEvent[];
+  bitmaps: Map<number, SwfBitmapDef>;
+  fillDefsCollector: SwfFillDefsCollector;
+  exportsMap: Record<string, number>;
+  initActions: { c: number; b64: string }[];
+  actionBlocks: SwfActionRecord[];
+  labels: { frame: number; name: string }[];
+  activeDisplay: Map<number, SwfDisplayEntry>;
+  timelineFrames: SwfFrameSnapshot[];
+  hasMainTimelineMutations: boolean;
+  isAs3Flag: boolean;
+  hasDoAbcTag: boolean;
+  documentClass: string;
+  symbolClassMap: Record<number, string>;
+  abcBlocks: SwfAbcBlock[];
+  abcTraits: SwfAbcTraitSummary[];
+  totalTagsParsed: number;
+  skippedTagIdSet: Set<number>;
+  bucketErrors: { config: number; assets: number; code: number; display: number };
+  scriptLimits?: { maxRecursionDepth: number; scriptTimeoutSeconds: number };
+  hasXmlMetadata: boolean;
+  binaryDataTagCount: number;
+  binaryDataBytes: number;
+  binaryDatas: Map<number, string>;
+}

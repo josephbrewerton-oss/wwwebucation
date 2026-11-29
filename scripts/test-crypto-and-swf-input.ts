@@ -8,6 +8,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import vm from 'node:vm';
+import { loadAvm1RuntimeIntoSandbox } from './invariants/harness';
 import {
   DEFAULT_ROOT_OS_PUBKEY_JWK,
   generateMaintainerKeyPair,
@@ -142,7 +143,6 @@ async function testCryptoHandshake() {
 }
 
 function testAvm1KeyboardAndMouse() {
-  const vmCode = fs.readFileSync(path.resolve('static/player/ast-avm1-vm.js'), 'utf8');
   const sandbox: any = {
     console, Math, Date, Number, String, Boolean, Array, Object, Map, Set, RegExp, JSON,
     Uint8Array, DataView, ArrayBuffer, TextDecoder, parseInt, parseFloat, isNaN, isFinite,
@@ -152,7 +152,7 @@ function testAvm1KeyboardAndMouse() {
   };
   sandbox.globalThis = sandbox;
   sandbox.window = sandbox;
-  vm.runInNewContext(vmCode, sandbox);
+  loadAvm1RuntimeIntoSandbox(sandbox);
   const ASTAVM1Runtime = sandbox.ASTAVM1Runtime;
 
   const prog = Buffer.from(

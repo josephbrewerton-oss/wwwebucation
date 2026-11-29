@@ -8,6 +8,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import vm from 'node:vm';
+import { loadAvm1RuntimeIntoSandbox } from './invariants/harness';
 import { transpileSwfToAst } from '../src/utils/swfAstParser';
 import { buildFlashArcadeSampleSwf, buildFlashPendulumSampleSwf } from '../src/utils/swfSampleBuilder';
 import {
@@ -98,7 +99,6 @@ class MockEl {
 }
 
 function loadAvm1Runtime() {
-  const vmCode = fs.readFileSync(path.resolve('static/player/ast-avm1-vm.js'), 'utf8');
   const sandbox: any = {
     console,
     Math,
@@ -126,7 +126,7 @@ function loadAvm1Runtime() {
   };
   sandbox.globalThis = sandbox;
   sandbox.window = sandbox;
-  vm.runInNewContext(vmCode, sandbox);
+  loadAvm1RuntimeIntoSandbox(sandbox);
   return sandbox.ASTAVM1Runtime;
 }
 

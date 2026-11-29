@@ -2,7 +2,7 @@
 // Ultra-Low-Bandwidth Offline Engine & Service Worker for St Joseph's Learning Portal
 // Designed for developing nations, metered data plans, and air-gapped schools.
 // Cache key is bound directly to the curriculum composite digest for content-addressed immutability.
-const MANIFEST_HASH = '457997aaeca0';
+const MANIFEST_HASH = '78ae9a3a20de';
 const CACHE_NAME = `stj-manifest-v-${MANIFEST_HASH}`;
 
 // Critical core assets to pre-cache on install for instant offline boot
@@ -37,7 +37,20 @@ const PRECACHE_ASSETS = [
   './player/ast-compiler.js',
   './player/ast-phet-bridge.js',
   './player/ast-event-bus.js',
+  './player/ast-swf-shared.js',
+  './player/ast-avm1-core.js',
+  './player/ast-avm1-widgets.js',
+  './player/ast-avm1-movieclip.js',
+  './player/ast-avm1-globals.js',
+  './player/ast-avm1-stage.js',
+  './player/ast-avm1-exec.js',
   './player/ast-avm1-vm.js',
+  './player/ast-avm2-core.js',
+  './player/ast-avm2-types.js',
+  './player/ast-avm2-data.js',
+  './player/ast-avm2-display.js',
+  './player/ast-avm2-builtins.js',
+  './player/ast-avm2-exec.js',
   './player/ast-avm2-vm.js',
   './player/ast-registry.js',
   './player/ast-registry-fallbacks.js',

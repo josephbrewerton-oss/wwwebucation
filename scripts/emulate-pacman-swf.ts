@@ -12,6 +12,7 @@ import path from 'node:path';
 import vm from 'node:vm';
 import { buildFlashPacmanSampleSwf } from '../src/utils/swfSampleBuilder';
 import { transpileSwfToAst } from '../src/utils/swfAstParser';
+import { loadAvm1RuntimeIntoSandbox } from './invariants/harness';
 
 class MockSvgNode {
   tagName: string;
@@ -116,7 +117,6 @@ async function runPacmanEmulation() {
   const vmProg = JSON.parse(Buffer.from(vmMatch[1], 'base64').toString('utf8'));
 
   // Boot ASTAVM1Runtime
-  const vmCode = fs.readFileSync(path.resolve('static/player/ast-avm1-vm.js'), 'utf8');
   const mockDoc = {
     createElementNS: (_ns: string, tag: string) => new MockSvgNode(tag),
     createElement: (tag: string) => new MockSvgNode(tag),
@@ -131,7 +131,7 @@ async function runPacmanEmulation() {
   };
   sandbox.globalThis = sandbox;
   sandbox.window = sandbox;
-  vm.runInNewContext(vmCode, sandbox);
+  loadAvm1RuntimeIntoSandbox(sandbox);
 
   const stage = new MockSvgNode('svg');
   const runtime = new sandbox.ASTAVM1Runtime(vmMatch[1], { engine: { vars: {}, isMuted: false } });

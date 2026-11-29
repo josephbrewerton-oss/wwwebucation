@@ -24,6 +24,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import vm from 'node:vm';
 import { transpileSwfToAst } from '../src/utils/swfAstParser';
+import { AVM1_RUNTIME_MODULES, AVM2_RUNTIME_MODULES } from './invariants/harness';
 import {
   buildFlashArcadeSampleSwf,
   buildFlashAs3LabSampleSwf,
@@ -168,10 +169,15 @@ class HeadlessSvgDoc {
   removeEventListener() {}
 }
 
-// Cache loaded VM source once so benchmarking 100+ SWFs stays fast
-const EVENT_BUS_SRC = fs.readFileSync(path.resolve(process.cwd(), 'static/player/ast-event-bus.js'), 'utf8');
-const AVM1_SRC = fs.readFileSync(path.resolve(process.cwd(), 'static/player/ast-avm1-vm.js'), 'utf8');
-const AVM2_SRC = fs.readFileSync(path.resolve(process.cwd(), 'static/player/ast-avm2-vm.js'), 'utf8');
+// Cache loaded VM peer scripts once so benchmarking 100+ SWFs stays fast
+const AVM1_SCRIPTS = AVM1_RUNTIME_MODULES.map((mod) => ({
+  filename: `static/player/${mod}`,
+  code: fs.readFileSync(path.resolve(process.cwd(), 'static/player', mod), 'utf8'),
+}));
+const AVM2_SCRIPTS = AVM2_RUNTIME_MODULES.map((mod) => ({
+  filename: `static/player/${mod}`,
+  code: fs.readFileSync(path.resolve(process.cwd(), 'static/player', mod), 'utf8'),
+}));
 
 function createVmSandbox(which: 'avm1' | 'avm2') {
   const doc = new HeadlessSvgDoc();
@@ -222,11 +228,9 @@ function createVmSandbox(which: 'avm1' | 'avm2') {
   win.globalThis = win;
 
   const ctx = vm.createContext(win);
-  if (which === 'avm2') {
-    vm.runInContext(EVENT_BUS_SRC, ctx, { filename: 'static/player/ast-event-bus.js' });
-    vm.runInContext(AVM2_SRC, ctx, { filename: 'static/player/ast-avm2-vm.js' });
-  } else {
-    vm.runInContext(AVM1_SRC, ctx, { filename: 'static/player/ast-avm1-vm.js' });
+  const scripts = which === 'avm2' ? AVM2_SCRIPTS : AVM1_SCRIPTS;
+  for (const s of scripts) {
+    vm.runInContext(s.code, ctx, { filename: s.filename });
   }
   return { win, doc };
 }

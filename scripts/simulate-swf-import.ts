@@ -11,6 +11,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import vm from 'node:vm';
+import { loadAvm1RuntimeIntoSandbox } from './invariants/harness';
 import { transpileSwfToAst } from '../src/utils/swfAstParser';
 import { buildFlashArcadeSampleSwf, buildFlashPendulumSampleSwf } from '../src/utils/swfSampleBuilder';
 import { parseSExpr } from '../src/utils/sexprParser';
@@ -2796,7 +2797,7 @@ async function runSimulations() {
       const avmSandbox: any = { console, Math, Date, performance, Uint8Array, ArrayBuffer, DataView, Map, Set, Number, String, Boolean, Array, Object, JSON, Buffer, TextDecoder, atob };
       avmSandbox.globalThis = avmSandbox;
       vm.runInNewContext(fs.readFileSync(path.join(playerDir, 'ast-parser.js'), 'utf8'), avmSandbox);
-      vm.runInNewContext(fs.readFileSync(path.join(playerDir, 'ast-avm1-vm.js'), 'utf8'), avmSandbox);
+      loadAvm1RuntimeIntoSandbox(avmSandbox);
       const parsed = avmSandbox.parseAst(res.astSource);
       if (!parsed || !parsed.swfVmPayload) {
         errors.push('parseAst did not extract (:swf-vm "...") payload');
@@ -2986,7 +2987,7 @@ async function runSimulations() {
       const avmSandbox: any = { console, Math, Date, performance, Uint8Array, ArrayBuffer, DataView, Map, Set, Number, String, Boolean, Array, Object, JSON, Buffer, TextDecoder, atob };
       avmSandbox.globalThis = avmSandbox;
       vm.runInNewContext(fs.readFileSync(path.join(playerDir, 'ast-parser.js'), 'utf8'), avmSandbox);
-      vm.runInNewContext(fs.readFileSync(path.join(playerDir, 'ast-avm1-vm.js'), 'utf8'), avmSandbox);
+      loadAvm1RuntimeIntoSandbox(avmSandbox);
       const parsed = avmSandbox.parseAst(res.astSource);
       const vmInst = new avmSandbox.ASTAVM1Runtime(parsed.swfVmPayload, {});
       const mockContainer = {
@@ -3078,7 +3079,7 @@ async function runSimulations() {
     const avmSandbox: any = { console, Math, Date, performance, Uint8Array, ArrayBuffer, DataView, Map, Set, Number, String, Boolean, Array, Object, JSON, Buffer, TextDecoder, atob };
     avmSandbox.globalThis = avmSandbox;
     vm.runInNewContext(fs.readFileSync(path.join(playerDir, 'ast-parser.js'), 'utf8'), avmSandbox);
-    vm.runInNewContext(fs.readFileSync(path.join(playerDir, 'ast-avm1-vm.js'), 'utf8'), avmSandbox);
+    loadAvm1RuntimeIntoSandbox(avmSandbox);
     const { parseAst, ASTAVM1Runtime } = avmSandbox;
     const makeMockContainer = () => ({
       childNodes: [] as any[],
@@ -3344,7 +3345,7 @@ async function runSimulations() {
       lazyLoadCalls++;
       await lazyGate;
       if (!sandbox.ASTAVM1Runtime) {
-        vm.runInNewContext(fs.readFileSync(path.join(playerDir, 'ast-avm1-vm.js'), 'utf8'), sandbox);
+        loadAvm1RuntimeIntoSandbox(sandbox);
       }
       return sandbox.ASTAVM1Runtime;
     };

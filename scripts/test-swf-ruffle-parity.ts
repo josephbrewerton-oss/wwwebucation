@@ -12,6 +12,11 @@ import fs from 'node:fs';
 import path from 'node:path';
 import vm from 'node:vm';
 import zlib from 'node:zlib';
+import {
+  AVM2_RUNTIME_MODULES,
+  loadAvm1RuntimeIntoSandbox,
+  loadAvm2RuntimeIntoSandbox,
+} from './invariants/harness';
 import { transpileSwfToAst } from '../src/utils/swfAstParser';
 
 // ============================================================================
@@ -302,7 +307,6 @@ class MockSvgNode {
 }
 
 function createAvm1Sandbox() {
-  const vmCode = fs.readFileSync(path.resolve('static/player/ast-avm1-vm.js'), 'utf8');
   const mockDoc = {
     createElementNS(_ns: string, tag: string) {
       return new MockSvgNode(tag);
@@ -321,7 +325,7 @@ function createAvm1Sandbox() {
   };
   sandbox.globalThis = sandbox;
   sandbox.window = sandbox;
-  vm.runInNewContext(vmCode, sandbox);
+  loadAvm1RuntimeIntoSandbox(sandbox);
   return { ASTAVM1Runtime: sandbox.ASTAVM1Runtime, mockDoc };
 }
 
@@ -825,7 +829,6 @@ async function testDecoupledMediaInputRoute() {
   const gesturesInputSrc = fs.readFileSync(path.resolve('static/player/site-gestures-input.js'), 'utf8');
   const gesturesProfileSrc = fs.readFileSync(path.resolve('static/player/site-gestures-profile.js'), 'utf8');
   const gesturesAstSrc = fs.readFileSync(path.resolve('static/player/player-gestures.ast'), 'utf8');
-  const avm1Src = fs.readFileSync(path.resolve('static/player/ast-avm1-vm.js'), 'utf8');
 
   // 1. Static independence invariant: site-gestures.js and site-gestures-input.js must have ZERO hardcoded Flash/AVM1 references
   assert.equal(/avm1|swf/i.test(gesturesSrc), false, 'site-gestures.js must be 100% media-agnostic (no swf/avm1 coupling)');
@@ -859,7 +862,7 @@ async function testDecoupledMediaInputRoute() {
   vm.runInNewContext(gesturesProfileSrc, sandbox);
   vm.runInNewContext(gesturesInputSrc, sandbox);
   vm.runInNewContext(gesturesSrc, sandbox);
-  vm.runInNewContext(avm1Src, sandbox);
+  loadAvm1RuntimeIntoSandbox(sandbox);
 
   const stageSvg = new MockSvgNode('svg');
   (stageSvg as any).hasAttribute = (k: string) => Object.prototype.hasOwnProperty.call(stageSvg.attrs, k);
@@ -1575,7 +1578,6 @@ async function testAvm1AndAvm2LifecycleCompliance() {
   rt.destroy();
 
   // 2) AVM2 Document Class stage availability during constructor + getDebugReport()
-  const avm2Code = fs.readFileSync(path.resolve('static/player/ast-avm2-vm.js'), 'utf8');
   const mockDoc2 = {
     createElementNS: (_ns: string, tag: string) => new MockSvgNode(tag),
     createElement: (tag: string) => new MockSvgNode(tag),
@@ -1590,7 +1592,7 @@ async function testAvm1AndAvm2LifecycleCompliance() {
   };
   avm2Sandbox.globalThis = avm2Sandbox;
   avm2Sandbox.window = avm2Sandbox;
-  vm.runInNewContext(avm2Code, avm2Sandbox);
+  loadAvm2RuntimeIntoSandbox(avm2Sandbox);
 
   const avm2Prog = {
     v: 2, swfVer: 10, fps: 30, w: 500, h: 400, bg: '#000000', fc: 1,
@@ -1822,7 +1824,6 @@ async function testAvm1PreloaderSelfCompletion() {
 async function testSwfRuntimeFailureWatchdog() {
   // 1) AVM1 Sandbox with mock parent.postMessage capture
   const avm1Posted: any[] = [];
-  const avm1Code = fs.readFileSync(path.resolve('static/player/ast-avm1-vm.js'), 'utf8');
   const mockDoc = {
     createElementNS: (_ns: string, tag: string) => new MockSvgNode(tag),
     createElement: (tag: string) => new MockSvgNode(tag),
@@ -1839,7 +1840,7 @@ async function testSwfRuntimeFailureWatchdog() {
   };
   avm1Sandbox.globalThis = avm1Sandbox;
   avm1Sandbox.window = avm1Sandbox;
-  vm.runInNewContext(avm1Code, avm1Sandbox);
+  loadAvm1RuntimeIntoSandbox(avm1Sandbox);
 
   // 1a. Healthy AVM1 SWF with a visible placed shape -> verdict: 'playable'
   const healthyAvm1Prog = {
@@ -1901,7 +1902,6 @@ async function testSwfRuntimeFailureWatchdog() {
 
   // 2) AVM2 Sandbox with mock parent.postMessage capture
   const avm2Posted: any[] = [];
-  const avm2Code = fs.readFileSync(path.resolve('static/player/ast-avm2-vm.js'), 'utf8');
   const avm2Parent = { postMessage: (msg: any) => avm2Posted.push(msg) };
   const avm2Sandbox: any = {
     console, Math, Date, Number, String, Boolean, Array, Object, Map, Set, RegExp, JSON,
@@ -1914,7 +1914,7 @@ async function testSwfRuntimeFailureWatchdog() {
   };
   avm2Sandbox.globalThis = avm2Sandbox;
   avm2Sandbox.window = avm2Sandbox;
-  vm.runInNewContext(avm2Code, avm2Sandbox);
+  loadAvm2RuntimeIntoSandbox(avm2Sandbox);
 
   // 2a. Healthy AVM2 SWF with a placed shape -> verdict: 'playable'
   const healthyAvm2Prog = {
@@ -2196,7 +2196,6 @@ async function testFlashPolishAndSpeedUpgrades() {
   assert.equal(stageA1.style.cursor, '', 'AVM1 destroy() must restore stage cursor from Mouse.hide()');
 
   // 3) Verify AVM2 parity: PlaceObject3 blendMode/visible, flash.ui.Mouse.hide/show, stage.quality LOW/HIGH filter bypass
-  const avm2Code = fs.readFileSync(path.resolve('static/player/ast-avm2-vm.js'), 'utf8');
   const avm2Sandbox: any = {
     console, Math, Date, Number, String, Boolean, Array, Object, Map, Set, RegExp, JSON,
     Uint8Array, Float32Array, Float64Array, Int16Array, DataView, ArrayBuffer, TextDecoder, parseInt, parseFloat, isNaN, isFinite,
@@ -2207,7 +2206,7 @@ async function testFlashPolishAndSpeedUpgrades() {
   };
   avm2Sandbox.globalThis = avm2Sandbox;
   avm2Sandbox.window = avm2Sandbox;
-  vm.runInNewContext(avm2Code, avm2Sandbox);
+  loadAvm2RuntimeIntoSandbox(avm2Sandbox);
 
   const avm2Prog = {
     v: 2, swfVer: 10, fps: 30, w: 400, h: 300, bg: '#0f172a', fc: 1,
@@ -2267,7 +2266,6 @@ async function testFlashPolishAndSpeedUpgrades() {
 // ============================================================================
 
 async function testAvm2Phase1And2JitParity() {
-  const avm2Code = fs.readFileSync(path.resolve('static/player/ast-avm2-vm.js'), 'utf8');
   const mockDoc = {
     createElementNS: (_ns: string, tag: string) => new MockSvgNode(tag),
     createElement: (tag: string) => new MockSvgNode(tag),
@@ -2285,7 +2283,7 @@ async function testAvm2Phase1And2JitParity() {
   };
   avm2Sandbox.globalThis = avm2Sandbox;
   avm2Sandbox.window = avm2Sandbox;
-  vm.runInNewContext(avm2Code, avm2Sandbox);
+  loadAvm2RuntimeIntoSandbox(avm2Sandbox);
   Object.assign(avm2Sandbox, avm2Sandbox.module.exports);
 
   // Helper to write ABC u30 and s24
@@ -2702,7 +2700,9 @@ async function testAvm2Phase1And2JitParity() {
 //          Memory & JIT MultinameL arr[i] Fast-Path Benchmark
 // ============================================================================
 async function testAvm2Phase3FullSpecAndSpeed() {
-  const avm2Code = fs.readFileSync(path.join(process.cwd(), 'static/player/ast-avm2-vm.js'), 'utf8');
+  const avm2Code = AVM2_RUNTIME_MODULES.map((file) =>
+    fs.readFileSync(path.join(process.cwd(), 'static/player', file), 'utf8')
+  ).join('\n');
 
   // 1) Verify 164/164 (100%) official Adobe AVM2 specification opcodes exist in _compileMethodIR!
   const allSpecOpcodes = [
@@ -2747,7 +2747,7 @@ async function testAvm2Phase3FullSpecAndSpeed() {
   };
   sb.globalThis = sb;
   sb.window = sb;
-  vm.runInNewContext(avm2Code, sb);
+  loadAvm2RuntimeIntoSandbox(sb);
   const { ASTAVM2Runtime, AS3ByteArray, AS3XML } = sb.module.exports;
 
   const prog = {
@@ -3073,7 +3073,6 @@ async function testBrowserNativeSwfLifting() {
   assert.ok(vmProg.sf.some((ev: any) => ev.id === 65001 && ev.f === 1), 'Stitched SoundStream must emit StartSound trigger on Frame 1');
 
   // 2) Mount in ASTAVM2Runtime: instantiate mx.core.ByteArrayAsset subclass -> uncompress() -> AS3XML!
-  const avm2Code = fs.readFileSync(path.join(process.cwd(), 'static/player/ast-avm2-vm.js'), 'utf8');
   const mockDoc = {
     createElementNS: (_ns: string, tag: string) => new MockSvgNode(tag),
     createElement: (tag: string) => new MockSvgNode(tag),
@@ -3091,7 +3090,7 @@ async function testBrowserNativeSwfLifting() {
   };
   sb.globalThis = sb;
   sb.window = sb;
-  vm.runInNewContext(avm2Code, sb);
+  loadAvm2RuntimeIntoSandbox(sb);
   const { ASTAVM2Runtime, AS3XML } = sb.module.exports;
 
   // Augment program with an animated clipDepth mask + live DefineMorphShape across 2 frames!
@@ -3177,7 +3176,6 @@ async function testBrowserNativeSwfLifting() {
 }
 
 async function testAvm2GameplaySpecParity() {
-  const avm2Code = fs.readFileSync(path.join(process.cwd(), 'static/player/ast-avm2-vm.js'), 'utf8');
   const mockDoc = {
     createElementNS: (_ns: string, tag: string) => new MockSvgNode(tag),
     createElement: (tag: string) => new MockSvgNode(tag),
@@ -3195,7 +3193,7 @@ async function testAvm2GameplaySpecParity() {
   };
   sb.globalThis = sb;
   sb.window = sb;
-  vm.runInNewContext(avm2Code, sb);
+  loadAvm2RuntimeIntoSandbox(sb);
   const { ASTAVM2Runtime, AS3Sprite, AS3TextField, AS3Event } = sb.module.exports;
 
   const prog = {

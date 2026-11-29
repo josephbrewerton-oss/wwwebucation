@@ -42,17 +42,34 @@ jobs:
 
       - name: Run Full Core Verification Suite
         run: |
-          npx vite --port 3000 --host 127.0.0.1 >/tmp/vite-test.log 2>&1 &
+          npx vite --port 3000 --host 0.0.0.0 >/tmp/vite-test.log 2>&1 &
           SERVER_PID=$!
           trap 'kill "$SERVER_PID" 2>/dev/null || true' EXIT
 
+          READY=0
           for i in $(seq 1 30); do
-            if curl -sf http://127.0.0.1:3000/ >/dev/null 2>&1; then
+            if curl -sf http://localhost:3000/ >/dev/null 2>&1; then
+              READY=1
               break
             fi
             sleep 1
           done
-          
+          if [ "$READY" -ne 1 ]; then
+            echo "Vite dev server failed to start on port 3000"
+            cat /tmp/vite-test.log
+            exit 1
+          fi
+
+          # Smoke-check critical SPA, player, offline PWA, and bytecode endpoints
+          for endpoint in "/" "/player.html" "/manifest.json" "/sw.js" "/player/scenes.manifest.json" "/bytecode/welcome.astb"; do
+            curl -sf "http://localhost:3000${endpoint}" >/dev/null || {
+              echo "Smoke check failed for ${endpoint}"
+              exit 1
+            }
+          done
+
+          npm test
+
       - name: Run Extended SWF, Skill & PhET Parity Suite
         run: npm run test:extended
 
@@ -60,6 +77,19 @@ jobs:
         run: |
           npm run build
           cp dist/index.html dist/404.html
+
+          # Guard low-bandwidth boot-shell budget & lazy-chunk modulepreload exclusions
+          ENTRY_JS=$(ls dist/assets/index-*.js | head -n 1)
+          ENTRY_GZ=$(gzip -c "$ENTRY_JS" | wc -c)
+          echo "Critical boot JS (${ENTRY_JS}): ${ENTRY_GZ} bytes gzipped"
+          if [ "$ENTRY_GZ" -gt 24576 ]; then
+            echo "ERROR: Critical boot JS exceeds 24 KB gzipped budget (${ENTRY_GZ} bytes)"
+            exit 1
+          fi
+          if grep -qE 'modulepreload.*(bsl-engine|cartridge-vault|hypervisor|vendor-webllm)' dist/index.html; then
+            echo "ERROR: Heavy lazy chunk leaked into index.html modulepreload"
+            exit 1
+          fi
         env:
           BASE_URL: /${{ github.event.repository.name }}/
 

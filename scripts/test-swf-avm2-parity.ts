@@ -16,6 +16,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import vm from 'node:vm';
+import { loadAvm2RuntimeIntoSandbox } from './invariants/harness';
 import { transpileSwfToAst } from '../src/utils/swfAstParser';
 import {
   AbcBuilder,
@@ -194,8 +195,7 @@ function loadRuntimeSandbox() {
     const src = fs.readFileSync(abs, 'utf8');
     vm.runInContext(src, ctx, { filename: relPath });
   };
-  loadScript('static/player/ast-event-bus.js');
-  loadScript('static/player/ast-avm2-vm.js');
+  loadAvm2RuntimeIntoSandbox(ctx);
 
   return { win, doc, ctx, loadScript };
 }

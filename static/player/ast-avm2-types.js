@@ -1,0 +1,794 @@
+/**
+ * static/player/ast-avm2-types.js
+ *
+ * Pure-SVG AVM2 Flash Package Types: flash.events, flash.geom, flash.filters,
+ * flash.media, flash.utils.Timer, flash.text.TextFormat, and flash.display.Graphics.
+ * Loaded as a lazy peer by ASTLazyLoader.ensureAvm2Vm().
+ */
+(function (global) {
+  "use strict";
+
+  const NS = global.__AST_AVM2__ || {};
+  const {
+    SVG_NS,
+    BaseEvent,
+    BaseDispatcher,
+    hexFromRgbInt,
+    clampNum,
+    fmtN,
+  } = NS;
+
+  class AS3Event extends BaseEvent {
+    constructor(type, bubbles, cancelable) {
+      super(type, Boolean(bubbles), Boolean(cancelable));
+    }
+    clone() {
+      return new AS3Event(this.type, this.bubbles, this.cancelable);
+    }
+  }
+  AS3Event.ENTER_FRAME = 'enterFrame';
+  AS3Event.ADDED = 'added';
+  AS3Event.ADDED_TO_STAGE = 'addedToStage';
+  AS3Event.REMOVED = 'removed';
+  AS3Event.REMOVED_FROM_STAGE = 'removedFromStage';
+  AS3Event.COMPLETE = 'complete';
+  AS3Event.CHANGE = 'change';
+  AS3Event.RESIZE = 'resize';
+  AS3Event.SOUND_COMPLETE = 'soundComplete';
+  AS3Event.ACTIVATE = 'activate';
+  AS3Event.DEACTIVATE = 'deactivate';
+  AS3Event.OPEN = 'open';
+  AS3Event.INIT = 'init';
+  AS3Event.UNLOAD = 'unload';
+  AS3Event.RENDER = 'render';
+  AS3Event.FRAME_CONSTRUCTED = 'frameConstructed';
+  AS3Event.EXIT_FRAME = 'exitFrame';
+  AS3Event.SELECT = 'select';
+  AS3Event.CANCEL = 'cancel';
+  AS3Event.CLOSE = 'close';
+  AS3Event.CONNECT = 'connect';
+  AS3Event.MOUSE_LEAVE = 'mouseLeave';
+
+  class AS3MouseEvent extends AS3Event {
+    constructor(type, bubbles, cancelable, localX, localY, stageX, stageY, delta) {
+      super(type, bubbles !== undefined ? bubbles : true, Boolean(cancelable));
+      this.localX = Number(localX) || 0;
+      this.localY = Number(localY) || 0;
+      this.stageX = Number(stageX) || 0;
+      this.stageY = Number(stageY) || 0;
+      this.delta = Number(delta) || 0;
+      this.buttonDown = false;
+      this.ctrlKey = false;
+      this.shiftKey = false;
+      this.altKey = false;
+    }
+    clone() {
+      return new AS3MouseEvent(this.type, this.bubbles, this.cancelable, this.localX, this.localY, this.stageX, this.stageY, this.delta);
+    }
+  }
+  AS3MouseEvent.CLICK = 'click';
+  AS3MouseEvent.DOUBLE_CLICK = 'doubleClick';
+  AS3MouseEvent.MOUSE_DOWN = 'mouseDown';
+  AS3MouseEvent.MOUSE_UP = 'mouseUp';
+  AS3MouseEvent.MOUSE_MOVE = 'mouseMove';
+  AS3MouseEvent.MOUSE_OVER = 'mouseOver';
+  AS3MouseEvent.MOUSE_OUT = 'mouseOut';
+  AS3MouseEvent.ROLL_OVER = 'rollOver';
+  AS3MouseEvent.ROLL_OUT = 'rollOut';
+  AS3MouseEvent.MOUSE_WHEEL = 'mouseWheel';
+
+  class AS3KeyboardEvent extends AS3Event {
+    constructor(type, bubbles, cancelable, charCodeValue, keyCodeValue) {
+      super(type, bubbles !== undefined ? bubbles : true, Boolean(cancelable));
+      this.charCode = Number(charCodeValue) || 0;
+      this.keyCode = Number(keyCodeValue) || 0;
+      this.keyLocation = 0;
+      this.ctrlKey = false;
+      this.altKey = false;
+      this.shiftKey = false;
+    }
+    clone() {
+      return new AS3KeyboardEvent(this.type, this.bubbles, this.cancelable, this.charCode, this.keyCode);
+    }
+  }
+  AS3KeyboardEvent.KEY_DOWN = 'keyDown';
+  AS3KeyboardEvent.KEY_UP = 'keyUp';
+
+  class AS3TimerEvent extends AS3Event {
+    constructor(type, bubbles, cancelable) {
+      super(type, Boolean(bubbles), Boolean(cancelable));
+    }
+    updateAfterEvent() {}
+    clone() {
+      return new AS3TimerEvent(this.type, this.bubbles, this.cancelable);
+    }
+  }
+  AS3TimerEvent.TIMER = 'timer';
+  AS3TimerEvent.TIMER_COMPLETE = 'timerComplete';
+
+  class AS3FocusEvent extends AS3Event {
+    constructor(type, bubbles, cancelable, relatedObject, shiftKey, keyCode) {
+      super(type, bubbles !== undefined ? bubbles : true, Boolean(cancelable));
+      this.relatedObject = relatedObject || null;
+      this.shiftKey = Boolean(shiftKey);
+      this.keyCode = Number(keyCode) || 0;
+    }
+    clone() { return new AS3FocusEvent(this.type, this.bubbles, this.cancelable, this.relatedObject, this.shiftKey, this.keyCode); }
+  }
+  AS3FocusEvent.FOCUS_IN = 'focusIn';
+  AS3FocusEvent.FOCUS_OUT = 'focusOut';
+  AS3FocusEvent.KEY_FOCUS_CHANGE = 'keyFocusChange';
+  AS3FocusEvent.MOUSE_FOCUS_CHANGE = 'mouseFocusChange';
+
+  class AS3ProgressEvent extends AS3Event {
+    constructor(type, bubbles, cancelable, bytesLoaded, bytesTotal) {
+      super(type, Boolean(bubbles), Boolean(cancelable));
+      this.bytesLoaded = Number(bytesLoaded) || 0;
+      this.bytesTotal = Number(bytesTotal) || 0;
+    }
+    clone() { return new AS3ProgressEvent(this.type, this.bubbles, this.cancelable, this.bytesLoaded, this.bytesTotal); }
+  }
+  AS3ProgressEvent.PROGRESS = 'progress';
+  AS3ProgressEvent.SOCKET_DATA = 'socketData';
+
+  class AS3TextEvent extends AS3Event {
+    constructor(type, bubbles, cancelable, text) {
+      super(type, Boolean(bubbles), Boolean(cancelable));
+      this.text = String(text || '');
+    }
+    clone() { return new AS3TextEvent(this.type, this.bubbles, this.cancelable, this.text); }
+  }
+  AS3TextEvent.TEXT_INPUT = 'textInput';
+  AS3TextEvent.LINK = 'link';
+
+  class AS3ErrorEvent extends AS3TextEvent {
+    constructor(type, bubbles, cancelable, text, id) {
+      super(type, bubbles, cancelable, text);
+      this.errorID = Number(id) || 0;
+    }
+    clone() { return new AS3ErrorEvent(this.type, this.bubbles, this.cancelable, this.text, this.errorID); }
+  }
+  AS3ErrorEvent.ERROR = 'error';
+
+  class AS3IOErrorEvent extends AS3ErrorEvent {
+    constructor(type, bubbles, cancelable, text, id) {
+      super(type || 'ioError', bubbles, cancelable, text, id);
+    }
+    clone() { return new AS3IOErrorEvent(this.type, this.bubbles, this.cancelable, this.text, this.errorID); }
+  }
+  AS3IOErrorEvent.IO_ERROR = 'ioError';
+
+  class AS3SecurityErrorEvent extends AS3ErrorEvent {
+    constructor(type, bubbles, cancelable, text, id) {
+      super(type || 'securityError', bubbles, cancelable, text, id);
+    }
+    clone() { return new AS3SecurityErrorEvent(this.type, this.bubbles, this.cancelable, this.text, this.errorID); }
+  }
+  AS3SecurityErrorEvent.SECURITY_ERROR = 'securityError';
+
+  class AS3Vector3D {
+    constructor(x, y, z, w) {
+      this.x = Number(x) || 0;
+      this.y = Number(y) || 0;
+      this.z = Number(z) || 0;
+      this.w = Number(w) || 0;
+    }
+    get lengthSquared() { return this.x * this.x + this.y * this.y + this.z * this.z; }
+    get length() { return Math.sqrt(this.lengthSquared); }
+    clone() { return new AS3Vector3D(this.x, this.y, this.z, this.w); }
+    add(a) { return new AS3Vector3D(this.x + (a ? a.x : 0), this.y + (a ? a.y : 0), this.z + (a ? a.z : 0), 0); }
+    subtract(a) { return new AS3Vector3D(this.x - (a ? a.x : 0), this.y - (a ? a.y : 0), this.z - (a ? a.z : 0), 0); }
+    dotProduct(a) { return a ? (this.x * a.x + this.y * a.y + this.z * a.z) : 0; }
+    crossProduct(a) {
+      if (!a) return new AS3Vector3D();
+      return new AS3Vector3D(this.y * a.z - this.z * a.y, this.z * a.x - this.x * a.z, this.x * a.y - this.y * a.x, 1);
+    }
+    normalize() {
+      const len = this.length;
+      if (len > 1e-12) { this.x /= len; this.y /= len; this.z /= len; }
+      return len;
+    }
+    scaleBy(s) { const k = Number(s) || 0; this.x *= k; this.y *= k; this.z *= k; }
+    negate() { this.x = -this.x; this.y = -this.y; this.z = -this.z; }
+    equals(o, allFour) { return Boolean(o && this.x === o.x && this.y === o.y && this.z === o.z && (!allFour || this.w === o.w)); }
+    static distance(a, b) { return Math.hypot((a ? a.x : 0) - (b ? b.x : 0), (a ? a.y : 0) - (b ? b.y : 0), (a ? a.z : 0) - (b ? b.z : 0)); }
+    static angleBetween(a, b) {
+      if (!a || !b) return 0;
+      const denom = a.length * b.length;
+      if (!denom) return 0;
+      return Math.acos(clampNum(a.dotProduct(b) / denom, -1, 1));
+    }
+  }
+  AS3Vector3D.X_AXIS = new AS3Vector3D(1, 0, 0, 0);
+  AS3Vector3D.Y_AXIS = new AS3Vector3D(0, 1, 0, 0);
+  AS3Vector3D.Z_AXIS = new AS3Vector3D(0, 0, 1, 0);
+
+  class AS3Matrix3D {
+    constructor(v) {
+      this.rawData = new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]);
+      if (v && v.length >= 16) {
+        for (let i = 0; i < 16; i++) this.rawData[i] = Number(v[i]) || 0;
+      }
+    }
+    identity() {
+      this.rawData.set([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]);
+    }
+    clone() { return new AS3Matrix3D(this.rawData); }
+    appendTranslation(x, y, z) {
+      this.rawData[12] += Number(x) || 0;
+      this.rawData[13] += Number(y) || 0;
+      this.rawData[14] += Number(z) || 0;
+    }
+    appendScale(sx, sy, sz) {
+      const a = Number(sx) || 0, b = Number(sy) || 0, c = Number(sz) || 0;
+      for (let i = 0; i < 4; i++) {
+        this.rawData[i * 4] *= a;
+        this.rawData[i * 4 + 1] *= b;
+        this.rawData[i * 4 + 2] *= c;
+      }
+    }
+    transformVector(v) {
+      const m = this.rawData;
+      const x = v ? v.x : 0, y = v ? v.y : 0, z = v ? v.z : 0;
+      return new AS3Vector3D(
+        m[0] * x + m[4] * y + m[8] * z + m[12],
+        m[1] * x + m[5] * y + m[9] * z + m[13],
+        m[2] * x + m[6] * y + m[10] * z + m[14],
+        m[3] * x + m[7] * y + m[11] * z + m[15]
+      );
+    }
+    deltaTransformVector(v) {
+      const m = this.rawData;
+      const x = v ? v.x : 0, y = v ? v.y : 0, z = v ? v.z : 0;
+      return new AS3Vector3D(
+        m[0] * x + m[4] * y + m[8] * z,
+        m[1] * x + m[5] * y + m[9] * z,
+        m[2] * x + m[6] * y + m[10] * z,
+        0
+      );
+    }
+  }
+
+  class AS3Point {
+    constructor(x, y) {
+      this.x = Number(x) || 0;
+      this.y = Number(y) || 0;
+    }
+    get length() { return Math.hypot(this.x, this.y); }
+    clone() { return new AS3Point(this.x, this.y); }
+    offset(dx, dy) { this.x += Number(dx) || 0; this.y += Number(dy) || 0; }
+    add(v) { return new AS3Point(this.x + (v ? v.x : 0), this.y + (v ? v.y : 0)); }
+    subtract(v) { return new AS3Point(this.x - (v ? v.x : 0), this.y - (v ? v.y : 0)); }
+    normalize(thickness) {
+      const len = this.length;
+      if (len > 0) {
+        const s = (thickness === undefined ? 1 : Number(thickness)) / len;
+        this.x *= s;
+        this.y *= s;
+      }
+    }
+    equals(o) { return Boolean(o && o.x === this.x && o.y === this.y); }
+    toString() { return `(x=${this.x}, y=${this.y})`; }
+  }
+  AS3Point.distance = (p1, p2) => Math.hypot((p1.x || 0) - (p2.x || 0), (p1.y || 0) - (p2.y || 0));
+  AS3Point.polar = (len, angle) => new AS3Point(len * Math.cos(angle), len * Math.sin(angle));
+  AS3Point.interpolate = (p1, p2, f) => new AS3Point(p2.x + (p1.x - p2.x) * f, p2.y + (p1.y - p2.y) * f);
+
+  class AS3Rectangle {
+    constructor(x, y, width, height) {
+      this.x = Number(x) || 0;
+      this.y = Number(y) || 0;
+      this.width = Number(width) || 0;
+      this.height = Number(height) || 0;
+    }
+    get left() { return this.x; }
+    set left(v) { this.width += this.x - v; this.x = v; }
+    get right() { return this.x + this.width; }
+    set right(v) { this.width = v - this.x; }
+    get top() { return this.y; }
+    set top(v) { this.height += this.y - v; this.y = v; }
+    get bottom() { return this.y + this.height; }
+    set bottom(v) { this.height = v - this.y; }
+    contains(px, py) {
+      return px >= this.x && px < this.x + this.width && py >= this.y && py < this.y + this.height;
+    }
+    intersects(r) {
+      if (!r) return false;
+      return !(r.x >= this.x + this.width || r.x + r.width <= this.x || r.y >= this.y + this.height || r.y + r.height <= this.y);
+    }
+    clone() { return new AS3Rectangle(this.x, this.y, this.width, this.height); }
+    isEmpty() { return this.width <= 0 || this.height <= 0; }
+    toString() { return `(x=${this.x}, y=${this.y}, w=${this.width}, h=${this.height})`; }
+  }
+
+  class AS3ColorTransform {
+    constructor(rm, gm, bm, am, ro, go, bo, ao) {
+      this.redMultiplier = rm === undefined ? 1 : Number(rm);
+      this.greenMultiplier = gm === undefined ? 1 : Number(gm);
+      this.blueMultiplier = bm === undefined ? 1 : Number(bm);
+      this.alphaMultiplier = am === undefined ? 1 : Number(am);
+      this.redOffset = Number(ro) || 0;
+      this.greenOffset = Number(go) || 0;
+      this.blueOffset = Number(bo) || 0;
+      this.alphaOffset = Number(ao) || 0;
+    }
+    get color() {
+      return ((clampNum(this.redOffset, 0, 255) & 0xff) << 16) |
+        ((clampNum(this.greenOffset, 0, 255) & 0xff) << 8) |
+        (clampNum(this.blueOffset, 0, 255) & 0xff);
+    }
+    set color(rgb) {
+      const c = Number(rgb) || 0;
+      this.redMultiplier = 0;
+      this.greenMultiplier = 0;
+      this.blueMultiplier = 0;
+      this.redOffset = (c >> 16) & 0xff;
+      this.greenOffset = (c >> 8) & 0xff;
+      this.blueOffset = c & 0xff;
+    }
+  }
+
+  class AS3Matrix {
+    constructor(a, b, c, d, tx, ty) {
+      this.a = a === undefined ? 1 : Number(a);
+      this.b = Number(b) || 0;
+      this.c = Number(c) || 0;
+      this.d = d === undefined ? 1 : Number(d);
+      this.tx = Number(tx) || 0;
+      this.ty = Number(ty) || 0;
+    }
+    identity() { this.a = 1; this.b = 0; this.c = 0; this.d = 1; this.tx = 0; this.ty = 0; }
+    translate(dx, dy) { this.tx += dx; this.ty += dy; }
+    scale(sx, sy) { this.a *= sx; this.b *= sy; this.c *= sx; this.d *= sy; this.tx *= sx; this.ty *= sy; }
+    rotate(angle) {
+      const cos = Math.cos(angle), sin = Math.sin(angle);
+      const a = this.a, b = this.b, c = this.c, d = this.d, tx = this.tx, ty = this.ty;
+      this.a = a * cos - b * sin;
+      this.b = a * sin + b * cos;
+      this.c = c * cos - d * sin;
+      this.d = c * sin + d * cos;
+      this.tx = tx * cos - ty * sin;
+      this.ty = tx * sin + ty * cos;
+    }
+    concat(m) {
+      if (!m) return;
+      const a = this.a, b = this.b, c = this.c, d = this.d, tx = this.tx, ty = this.ty;
+      this.a = a * m.a + b * m.c;
+      this.b = a * m.b + b * m.d;
+      this.c = c * m.a + d * m.c;
+      this.d = c * m.b + d * m.d;
+      this.tx = tx * m.a + ty * m.c + m.tx;
+      this.ty = tx * m.b + ty * m.d + m.ty;
+    }
+    invert() {
+      const det = this.a * this.d - this.b * this.c;
+      if (Math.abs(det) < 1e-12) { this.identity(); return; }
+      const inv = 1 / det;
+      const a = this.a, b = this.b, c = this.c, d = this.d, tx = this.tx, ty = this.ty;
+      this.a = d * inv;
+      this.b = -b * inv;
+      this.c = -c * inv;
+      this.d = a * inv;
+      this.tx = (c * ty - d * tx) * inv;
+      this.ty = (b * tx - a * ty) * inv;
+    }
+    transformPoint(pt) {
+      const px = pt ? Number(pt.x) || 0 : 0;
+      const py = pt ? Number(pt.y) || 0 : 0;
+      return new AS3Point(this.a * px + this.c * py + this.tx, this.b * px + this.d * py + this.ty);
+    }
+    deltaTransformPoint(pt) {
+      const px = pt ? Number(pt.x) || 0 : 0;
+      const py = pt ? Number(pt.y) || 0 : 0;
+      return new AS3Point(this.a * px + this.c * py, this.b * px + this.d * py);
+    }
+    createBox(scaleX, scaleY, rotation, tx, ty) {
+      const rad = Number(rotation) || 0;
+      const cos = Math.cos(rad), sin = Math.sin(rad);
+      const sx = scaleX === undefined ? 1 : Number(scaleX);
+      const sy = scaleY === undefined ? 1 : Number(scaleY);
+      this.a = cos * sx;
+      this.b = sin * sx;
+      this.c = -sin * sy;
+      this.d = cos * sy;
+      this.tx = Number(tx) || 0;
+      this.ty = Number(ty) || 0;
+    }
+    setTo(a, b, c, d, tx, ty) {
+      this.a = Number(a) || 0;
+      this.b = Number(b) || 0;
+      this.c = Number(c) || 0;
+      this.d = Number(d) || 0;
+      this.tx = Number(tx) || 0;
+      this.ty = Number(ty) || 0;
+    }
+    copyFrom(m) {
+      if (!m) return;
+      this.a = m.a; this.b = m.b; this.c = m.c; this.d = m.d; this.tx = m.tx; this.ty = m.ty;
+    }
+    clone() { return new AS3Matrix(this.a, this.b, this.c, this.d, this.tx, this.ty); }
+  }
+
+  class AS3BlurFilter {
+    constructor(blurX, blurY, quality) {
+      this.t = 'bl';
+      this.blurX = blurX === undefined ? 4 : Number(blurX);
+      this.blurY = blurY === undefined ? 4 : Number(blurY);
+      this.quality = quality === undefined ? 1 : Number(quality);
+    }
+  }
+
+  class AS3GlowFilter {
+    constructor(color, alpha, blurX, blurY, strength) {
+      this.t = 'gl';
+      this.color = color === undefined ? 0xff0000 : Number(color);
+      this.alpha = alpha === undefined ? 1 : Number(alpha);
+      this.blurX = blurX === undefined ? 6 : Number(blurX);
+      this.blurY = blurY === undefined ? 6 : Number(blurY);
+      this.strength = strength === undefined ? 2 : Number(strength);
+    }
+  }
+
+  class AS3DropShadowFilter {
+    constructor(distance, angle, color, alpha, blurX, blurY, strength) {
+      this.t = 'ds';
+      this.distance = distance === undefined ? 4 : Number(distance);
+      this.angle = angle === undefined ? 45 : Number(angle);
+      this.color = color === undefined ? 0x000000 : Number(color);
+      this.alpha = alpha === undefined ? 1 : Number(alpha);
+      this.blurX = blurX === undefined ? 4 : Number(blurX);
+      this.blurY = blurY === undefined ? 4 : Number(blurY);
+      this.strength = strength === undefined ? 1 : Number(strength);
+    }
+  }
+
+  class AS3ColorMatrixFilter {
+    constructor(matrix) {
+      this.t = 'cm';
+      this.matrix = Array.isArray(matrix) && matrix.length >= 20
+        ? matrix.slice(0, 20)
+        : [1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 1, 0];
+    }
+  }
+
+  class AS3SoundTransform {
+    constructor(vol, panning) {
+      this.volume = vol === undefined ? 1 : Number(vol);
+      this.pan = panning === undefined ? 0 : Number(panning);
+    }
+  }
+
+  class AS3SoundChannel extends BaseDispatcher {
+    constructor(handle, soundTransform) {
+      super();
+      this._handle = handle;
+      this._soundTransform = soundTransform || new AS3SoundTransform(1, 0);
+      this.position = 0;
+    }
+    get soundTransform() { return this._soundTransform; }
+    set soundTransform(v) {
+      this._soundTransform = v || new AS3SoundTransform(1, 0);
+      if (this._handle && this._handle.setTransform) this._handle.setTransform(this._soundTransform);
+    }
+    stop() {
+      if (this._handle && this._handle.stop) this._handle.stop();
+    }
+  }
+
+  class AS3Sound extends BaseDispatcher {
+    constructor(vm, soundId) {
+      super();
+      this._vm = vm;
+      this._soundId = Number(soundId) || 0;
+    }
+    play(startTime, loops, sndTransform) {
+      const tr = sndTransform || new AS3SoundTransform(1, 0);
+      let channel = null;
+      const handle = this._vm && this._vm._soundEngine
+        ? this._vm._soundEngine.playSound(this._soundId, startTime || 0, loops || 0, tr, () => {
+            if (channel) channel.dispatchEvent(new AS3Event(AS3Event.SOUND_COMPLETE));
+          })
+        : null;
+      channel = new AS3SoundChannel(handle, tr);
+      return channel;
+    }
+  }
+
+  class AS3Timer extends BaseDispatcher {
+    constructor(vm, delay, repeatCount) {
+      super();
+      this._vm = vm;
+      this.delay = Math.max(1, Number(delay) || 1000);
+      this.repeatCount = Math.max(0, Number(repeatCount) || 0);
+      this.currentCount = 0;
+      this.running = false;
+      this._accMs = 0;
+      if (vm && vm._timers) vm._timers.add(this);
+    }
+    start() { this.running = true; }
+    stop() { this.running = false; }
+    reset() { this.running = false; this.currentCount = 0; this._accMs = 0; }
+    _step(dtMs) {
+      if (!this.running) return;
+      this._accMs += dtMs;
+      let safety = 0;
+      while (this.running && this._accMs >= this.delay && safety < 8) {
+        this._accMs -= this.delay;
+        this.currentCount++;
+        safety++;
+        this.dispatchEvent(new AS3TimerEvent(AS3TimerEvent.TIMER));
+        if (this.repeatCount > 0 && this.currentCount >= this.repeatCount) {
+          this.running = false;
+          this.dispatchEvent(new AS3TimerEvent(AS3TimerEvent.TIMER_COMPLETE));
+          break;
+        }
+      }
+    }
+  }
+
+  class AS3TextFormat {
+    constructor(font, size, color, bold, italic, underline, url, target, align) {
+      this.font = font || 'system-ui, sans-serif';
+      this.size = size !== undefined ? Number(size) : 14;
+      this.color = color !== undefined ? Number(color) : 0xffffff;
+      this.bold = Boolean(bold);
+      this.italic = Boolean(italic);
+      this.underline = Boolean(underline);
+      this.align = align || 'left';
+    }
+  }
+
+  // Pure W3C SVG Drawing API (`flash.display.Graphics`)
+  class AS3Graphics {
+    constructor(owner) {
+      this._owner = owner;
+      this._cmds = [];
+      this._fill = null;
+      this._fillAlpha = 1;
+      this._stroke = null;
+      this._strokeWidth = 0;
+      this._strokeAlpha = 1;
+      this._curPath = '';
+      this._curX = 0;
+      this._curY = 0;
+      this._dirty = false;
+      this._bbox = { x: 0, y: 0, w: 0, h: 0 };
+    }
+
+    _expandBounds(x, y, r) {
+      const pad = Number(r) || 0;
+      if (this._cmds.length === 0 && !this._curPath) {
+        this._bbox = { x: x - pad, y: y - pad, w: pad * 2, h: pad * 2 };
+      } else {
+        const minX = Math.min(this._bbox.x, x - pad);
+        const minY = Math.min(this._bbox.y, y - pad);
+        const maxX = Math.max(this._bbox.x + this._bbox.w, x + pad);
+        const maxY = Math.max(this._bbox.y + this._bbox.h, y + pad);
+        this._bbox = { x: minX, y: minY, w: maxX - minX, h: maxY - minY };
+      }
+    }
+
+    _markDirty() {
+      this._dirty = true;
+      if (this._owner && typeof this._owner._markSubtreeDirty === 'function') {
+        this._owner._markSubtreeDirty();
+      }
+    }
+
+    _flushPath() {
+      if (!this._curPath) return;
+      this._cmds.push({
+        kind: 'path',
+        d: this._curPath,
+        fill: this._fill,
+        fillAlpha: this._fillAlpha,
+        stroke: this._stroke,
+        strokeWidth: this._strokeWidth,
+        strokeAlpha: this._strokeAlpha,
+      });
+      this._curPath = '';
+      this._markDirty();
+    }
+
+    clear() {
+      this._cmds = [];
+      this._curPath = '';
+      this._fill = null;
+      this._stroke = null;
+      this._strokeWidth = 0;
+      this._bbox = { x: 0, y: 0, w: 0, h: 0 };
+      this._markDirty();
+    }
+
+    lineStyle(thickness, color, alpha) {
+      this._flushPath();
+      if (thickness === undefined || thickness === null || Number.isNaN(Number(thickness))) {
+        this._stroke = null;
+        this._strokeWidth = 0;
+      } else {
+        this._strokeWidth = Math.max(0.5, Number(thickness) || 1);
+        this._stroke = hexFromRgbInt(color === undefined ? 0 : color);
+        this._strokeAlpha = alpha === undefined ? 1 : clampNum(alpha, 0, 1);
+      }
+    }
+
+    beginFill(color, alpha) {
+      this._flushPath();
+      this._fill = hexFromRgbInt(color === undefined ? 0 : color);
+      this._fillAlpha = alpha === undefined ? 1 : clampNum(alpha, 0, 1);
+    }
+
+    endFill() {
+      this._flushPath();
+      this._fill = null;
+      this._fillAlpha = 1;
+    }
+
+    moveTo(x, y) {
+      const nx = Number(x) || 0;
+      const ny = Number(y) || 0;
+      this._curX = nx;
+      this._curY = ny;
+      this._curPath += `M${fmtN(nx)} ${fmtN(ny)} `;
+      this._expandBounds(nx, ny, this._strokeWidth);
+      this._markDirty();
+    }
+
+    lineTo(x, y) {
+      const nx = Number(x) || 0;
+      const ny = Number(y) || 0;
+      if (!this._curPath) this._curPath = `M${fmtN(this._curX)} ${fmtN(this._curY)} `;
+      this._curPath += `L${fmtN(nx)} ${fmtN(ny)} `;
+      this._curX = nx;
+      this._curY = ny;
+      this._expandBounds(nx, ny, this._strokeWidth);
+      this._markDirty();
+    }
+
+    curveTo(cx, cy, ax, ay) {
+      const ncx = Number(cx) || 0;
+      const ncy = Number(cy) || 0;
+      const nax = Number(ax) || 0;
+      const nay = Number(ay) || 0;
+      if (!this._curPath) this._curPath = `M${fmtN(this._curX)} ${fmtN(this._curY)} `;
+      this._curPath += `Q${fmtN(ncx)} ${fmtN(ncy)} ${fmtN(nax)} ${fmtN(nay)} `;
+      this._curX = nax;
+      this._curY = nay;
+      this._expandBounds(ncx, ncy, this._strokeWidth);
+      this._expandBounds(nax, nay, this._strokeWidth);
+      this._markDirty();
+    }
+
+    drawRect(x, y, w, h) {
+      this._flushPath();
+      const nx = Number(x) || 0, ny = Number(y) || 0, nw = Number(w) || 0, nh = Number(h) || 0;
+      this._cmds.push({
+        kind: 'rect',
+        x: nx, y: ny, w: nw, h: nh, rx: 0,
+        fill: this._fill, fillAlpha: this._fillAlpha,
+        stroke: this._stroke, strokeWidth: this._strokeWidth, strokeAlpha: this._strokeAlpha,
+      });
+      this._expandBounds(nx, ny, 0);
+      this._expandBounds(nx + nw, ny + nh, 0);
+      this._markDirty();
+    }
+
+    drawRoundRect(x, y, w, h, ew) {
+      this._flushPath();
+      const nx = Number(x) || 0, ny = Number(y) || 0, nw = Number(w) || 0, nh = Number(h) || 0;
+      this._cmds.push({
+        kind: 'rect',
+        x: nx, y: ny, w: nw, h: nh, rx: (Number(ew) || 0) / 2,
+        fill: this._fill, fillAlpha: this._fillAlpha,
+        stroke: this._stroke, strokeWidth: this._strokeWidth, strokeAlpha: this._strokeAlpha,
+      });
+      this._expandBounds(nx, ny, 0);
+      this._expandBounds(nx + nw, ny + nh, 0);
+      this._markDirty();
+    }
+
+    drawCircle(x, y, r) {
+      this._flushPath();
+      const nx = Number(x) || 0, ny = Number(y) || 0, nr = Math.max(0, Number(r) || 0);
+      this._cmds.push({
+        kind: 'circle',
+        cx: nx, cy: ny, r: nr,
+        fill: this._fill, fillAlpha: this._fillAlpha,
+        stroke: this._stroke, strokeWidth: this._strokeWidth, strokeAlpha: this._strokeAlpha,
+      });
+      this._expandBounds(nx, ny, nr);
+      this._markDirty();
+    }
+
+    drawEllipse(x, y, w, h) {
+      this._flushPath();
+      const nx = Number(x) || 0, ny = Number(y) || 0, nw = Math.max(0, Number(w) || 0), nh = Math.max(0, Number(h) || 0);
+      this._cmds.push({
+        kind: 'ellipse',
+        cx: nx + nw / 2, cy: ny + nh / 2, rx: nw / 2, ry: nh / 2,
+        fill: this._fill, fillAlpha: this._fillAlpha,
+        stroke: this._stroke, strokeWidth: this._strokeWidth, strokeAlpha: this._strokeAlpha,
+      });
+      this._expandBounds(nx, ny, 0);
+      this._expandBounds(nx + nw, ny + nh, 0);
+      this._markDirty();
+    }
+
+    syncToSvg(doc, gEl) {
+      if (!this._dirty || !doc || !gEl) return;
+      this._flushPath();
+      this._dirty = false;
+      while (gEl.firstChild) gEl.removeChild(gEl.firstChild);
+      for (let i = 0; i < this._cmds.length; i++) {
+        const c = this._cmds[i];
+        let el = null;
+        if (c.kind === 'path') {
+          el = doc.createElementNS(SVG_NS, 'path');
+          el.setAttribute('d', c.d.trim());
+          el.setAttribute('stroke-linecap', 'round');
+          el.setAttribute('stroke-linejoin', 'round');
+        } else if (c.kind === 'rect') {
+          el = doc.createElementNS(SVG_NS, 'rect');
+          el.setAttribute('x', fmtN(c.x));
+          el.setAttribute('y', fmtN(c.y));
+          el.setAttribute('width', fmtN(Math.max(0, c.w)));
+          el.setAttribute('height', fmtN(Math.max(0, c.h)));
+          if (c.rx > 0) el.setAttribute('rx', fmtN(c.rx));
+        } else if (c.kind === 'circle') {
+          el = doc.createElementNS(SVG_NS, 'circle');
+          el.setAttribute('cx', fmtN(c.cx));
+          el.setAttribute('cy', fmtN(c.cy));
+          el.setAttribute('r', fmtN(c.r));
+        } else if (c.kind === 'ellipse') {
+          el = doc.createElementNS(SVG_NS, 'ellipse');
+          el.setAttribute('cx', fmtN(c.cx));
+          el.setAttribute('cy', fmtN(c.cy));
+          el.setAttribute('rx', fmtN(c.rx));
+          el.setAttribute('ry', fmtN(c.ry));
+        }
+        if (!el) continue;
+        el.setAttribute('fill', c.fill || 'none');
+        if (c.fill && c.fillAlpha < 0.999) el.setAttribute('fill-opacity', fmtN(c.fillAlpha));
+        if (c.stroke && c.strokeWidth > 0) {
+          el.setAttribute('stroke', c.stroke);
+          el.setAttribute('stroke-width', fmtN(c.strokeWidth));
+          if (c.strokeAlpha < 0.999) el.setAttribute('stroke-opacity', fmtN(c.strokeAlpha));
+        } else {
+          el.setAttribute('stroke', 'none');
+        }
+        gEl.appendChild(el);
+      }
+    }
+  }
+
+  Object.assign(NS, {
+    AS3Event,
+    AS3MouseEvent,
+    AS3KeyboardEvent,
+    AS3TimerEvent,
+    AS3FocusEvent,
+    AS3ProgressEvent,
+    AS3TextEvent,
+    AS3ErrorEvent,
+    AS3IOErrorEvent,
+    AS3SecurityErrorEvent,
+    AS3Vector3D,
+    AS3Matrix3D,
+    AS3Point,
+    AS3Rectangle,
+    AS3ColorTransform,
+    AS3Matrix,
+    AS3BlurFilter,
+    AS3GlowFilter,
+    AS3DropShadowFilter,
+    AS3ColorMatrixFilter,
+    AS3SoundTransform,
+    AS3SoundChannel,
+    AS3Sound,
+    AS3Timer,
+    AS3TextFormat,
+    AS3Graphics,
+  });
+  global.__AST_AVM2__ = NS;
+  if (typeof module !== "undefined" && module.exports) module.exports = NS;
+})(typeof window !== "undefined" ? window : globalThis);

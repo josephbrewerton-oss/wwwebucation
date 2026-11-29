@@ -63,6 +63,49 @@ export function loadSiteGesturesRuntimeIntoSandbox(sandbox: any, isExistingConte
   return ctx;
 }
 
+export const AVM1_RUNTIME_MODULES = [
+  'ast-swf-shared.js',
+  'ast-avm1-core.js',
+  'ast-avm1-widgets.js',
+  'ast-avm1-movieclip.js',
+  'ast-avm1-globals.js',
+  'ast-avm1-stage.js',
+  'ast-avm1-exec.js',
+  'ast-avm1-vm.js',
+];
+
+export function loadAvm1RuntimeIntoSandbox(sandbox: any, isExistingContext?: boolean) {
+  const ctx = (isExistingContext ?? vm.isContext(sandbox)) ? sandbox : vm.createContext(sandbox);
+  for (const mod of AVM1_RUNTIME_MODULES) {
+    const filePath = path.join(process.cwd(), 'static', 'player', mod);
+    const modCode = fs.readFileSync(filePath, 'utf8');
+    vm.runInContext(modCode, ctx, { filename: `static/player/${mod}` });
+  }
+  return ctx;
+}
+
+export const AVM2_RUNTIME_MODULES = [
+  'ast-event-bus.js',
+  'ast-swf-shared.js',
+  'ast-avm2-core.js',
+  'ast-avm2-types.js',
+  'ast-avm2-data.js',
+  'ast-avm2-display.js',
+  'ast-avm2-builtins.js',
+  'ast-avm2-exec.js',
+  'ast-avm2-vm.js',
+];
+
+export function loadAvm2RuntimeIntoSandbox(sandbox: any, isExistingContext?: boolean) {
+  const ctx = (isExistingContext ?? vm.isContext(sandbox)) ? sandbox : vm.createContext(sandbox);
+  for (const mod of AVM2_RUNTIME_MODULES) {
+    const filePath = path.join(process.cwd(), 'static', 'player', mod);
+    const modCode = fs.readFileSync(filePath, 'utf8');
+    vm.runInContext(modCode, ctx, { filename: `static/player/${mod}` });
+  }
+  return ctx;
+}
+
 export function createHeadlessEngine() {
   const sandbox: any = {
     console,

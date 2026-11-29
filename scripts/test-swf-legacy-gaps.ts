@@ -13,6 +13,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import vm from 'node:vm';
+import { loadAvm1RuntimeIntoSandbox, loadAvm2RuntimeIntoSandbox } from './invariants/harness';
 import { transpileSwfToAst } from '../src/utils/swfAstParser';
 import { encodeFwsToZwsSwf, decompressZwsSwf } from '../src/utils/swfLzmaDecoder';
 import {
@@ -441,10 +442,8 @@ function loadVmRuntime() {
   sandbox.globalThis = sandbox;
 
   const ctx = vm.createContext(sandbox);
-  for (const rel of ['static/player/ast-event-bus.js', 'static/player/ast-avm2-vm.js', 'static/player/ast-avm1-vm.js']) {
-    const code = fs.readFileSync(path.resolve(process.cwd(), rel), 'utf8');
-    vm.runInContext(code, ctx, { filename: rel });
-  }
+  loadAvm2RuntimeIntoSandbox(ctx, true);
+  loadAvm1RuntimeIntoSandbox(ctx, true);
   return sandbox;
 }
 

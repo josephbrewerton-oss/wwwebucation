@@ -50,7 +50,20 @@ export async function runModularArchitectureInvariants(): Promise<number> {
       'player-ui-voice.js',
       'player-ui-broadcast.js',
       'ast-event-bus.js',
+      'ast-swf-shared.js',
+      'ast-avm1-core.js',
+      'ast-avm1-widgets.js',
+      'ast-avm1-movieclip.js',
+      'ast-avm1-globals.js',
+      'ast-avm1-stage.js',
+      'ast-avm1-exec.js',
       'ast-avm1-vm.js',
+      'ast-avm2-core.js',
+      'ast-avm2-types.js',
+      'ast-avm2-data.js',
+      'ast-avm2-display.js',
+      'ast-avm2-builtins.js',
+      'ast-avm2-exec.js',
       'ast-avm2-vm.js',
     ]);
 
@@ -131,7 +144,11 @@ export async function runModularArchitectureInvariants(): Promise<number> {
       typeof ll.ensureAvm2Vm === 'function',
       'ast-lazy-loader.js must export all ASTLazyLoader bundle helpers'
     );
-    assert.strictEqual(Object.keys(ll.LAZY_MODULES).length, 23, 'ASTLazyLoader.LAZY_MODULES must declare all 23 deferred modules');
+    assert.strictEqual(
+      Object.keys(ll.LAZY_MODULES).length,
+      LAZY_PLAYER_MODULES.size,
+      `ASTLazyLoader.LAZY_MODULES must declare all ${LAZY_PLAYER_MODULES.size} deferred modules`
+    );
 
     // Verify zero-hardcoding manifest-driven ast-registry.js + lazy ast-registry-fallbacks.js hydration contract
     const regSb: any = { console, Object, Set, Array, Boolean, String, Number, JSON, window: {} };

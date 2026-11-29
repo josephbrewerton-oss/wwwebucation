@@ -1,0 +1,1621 @@
+/**
+ * src/utils/swf/swfActionAndTagDecoders.ts
+ *
+ * SWF behavioral & display tag decoders: AVM1 DoAction bytecode lifter,
+ * ClipActions, DefineButton1-2, DefineSprite, PlaceObject1-3, and DoABC trait summarizer.
+ */
+
+import {
+  parseStartSoundTag,
+  type SwfStartSoundEvent,
+} from "../swfMediaDecoders";
+import {
+  BitReader,
+  bytesToBase64,
+  mapFlashKeyCode,
+  mapSwfButtonKeyCode,
+  parseSwfFilterList,
+  sanitizeAstIdent,
+  skipSwfFilterList,
+} from "./swfBinaryReader";
+import type {
+  Avm1LiftedStatement,
+  ParsedPlaceTag,
+  SwfAbcBlock,
+  SwfAbcTraitSummary,
+  SwfActionRecord,
+  SwfButtonCondAction,
+  SwfButtonDefinition,
+  SwfButtonRecord,
+  SwfClipAction,
+  SwfColorTransform,
+  SwfDisplayEntry,
+  SwfFrameSnapshot,
+  SwfKeyBindingSpec,
+  SwfMatrix,
+  SwfSpriteDefinition,
+  SwfSurfaceFilter,
+} from "./swfTypes";
+
+const FLASH_PROP_INDEX_MAP: Record<number, string> = {
+  0: '_x',
+  1: '_y',
+  2: '_xscale',
+  3: '_yscale',
+  4: '_currentframe',
+  5: '_totalframes',
+  6: '_alpha',
+  7: '_visible',
+  8: '_width',
+  9: '_height',
+  10: '_rotation',
+  12: '_framesloaded',
+};
+
+const FLASH_PROP_SUFFIX_MAP: Record<string, string> = {
+  _x: 'x',
+  _y: 'y',
+  _xscale: 'xscale',
+  _yscale: 'yscale',
+  _rotation: 'rotation',
+  _alpha: 'alpha',
+  _visible: 'visible',
+  _currentframe: 'frame',
+  _totalframes: 'totalframes',
+  _framesloaded: 'framesloaded',
+  _width: 'width',
+  _height: 'height',
+};
+
+interface Avm1StackVal {
+  kind: 'num' | 'str' | 'bool' | 'var' | 'member' | 'sexpr' | 'null' | 'func';
+  numVal?: number;
+  strVal?: string;
+  boolVal?: boolean;
+  varName?: string;
+  obj?: Avm1StackVal;
+  prop?: string;
+  code?: string;
+  bodyStartIdx?: number;
+  bodyEndIdx?: number;
+  funcName?: string;
+}
+
+interface Avm1DecodedIns {
+  offset: number;
+  endOffset: number;
+  code: number;
+  payload: Uint8Array;
+}
+
+export function composeAvm1When(outerW?: string, innerW?: string): string | undefined {
+  if (!outerW) return innerW;
+  if (!innerW) return outerW;
+  if (outerW === innerW) return outerW;
+  return `(and ${outerW} ${innerW})`;
+}
+
+export function negateAvm1Cond(expr: string): string {
+  const trimmed = expr.trim();
+  if (trimmed.startsWith('(not ') && trimmed.endsWith(')')) {
+    return trimmed.slice(5, -1).trim();
+  }
+  return `(not ${trimmed})`;
+}
+
+export function resolvePropVarName(targetPrefix: string, rawProp: string): string | null {
+  const lower = rawProp.toLowerCase();
+  const suffix = FLASH_PROP_SUFFIX_MAP[lower];
+  if (!suffix) return null;
+  if (!targetPrefix || targetPrefix === '__root__' || targetPrefix === '_root' || targetPrefix === 'root' || targetPrefix === '_level0' || targetPrefix === '_parent' || targetPrefix === '/') {
+    return `swf_${suffix}`;
+  }
+  return `${sanitizeAstIdent(targetPrefix)}_${suffix}`;
+}
+
+export function resolveMemberTargetName(obj: Avm1StackVal, propName: string, defaultClipPrefix: string): string {
+  const pLower = propName.toLowerCase();
+  const objName = obj.kind === 'var' ? (obj.varName || '') : (obj.kind === 'str' ? (obj.strVal || '') : '');
+  const isRoot = objName === '_root' || objName === '_level0' || objName === 'root' || objName === '_parent' || objName === '/' || objName === '../';
+  const isThis = objName === 'this' || objName === '';
+
+  if (FLASH_PROP_SUFFIX_MAP[pLower]) {
+    const clipPrefix = isThis ? defaultClipPrefix : (isRoot ? '__root__' : objName);
+    return resolvePropVarName(clipPrefix, pLower) || sanitizeAstIdent(propName);
+  }
+  if (isRoot || isThis) {
+    return sanitizeAstIdent(propName);
+  }
+  if (obj.kind === 'member' && obj.obj && obj.prop) {
+    const base = resolveMemberTargetName(obj.obj, obj.prop, defaultClipPrefix);
+    return `${base}_${sanitizeAstIdent(propName)}`;
+  }
+  return `${sanitizeAstIdent(objName)}_${sanitizeAstIdent(propName)}`;
+}
+
+export function avm1ValToSexpr(val: Avm1StackVal | undefined, defaultClipPrefix: string, referencedProps: Set<string>): string {
+  if (!val) return '0';
+  switch (val.kind) {
+    case 'num':
+      return Number.isFinite(val.numVal) ? String(Number(val.numVal!.toFixed(4))) : '0';
+    case 'bool':
+      return val.boolVal ? '1' : '0';
+    case 'null':
+      return '0';
+    case 'str': {
+      const s = String(val.strVal ?? '');
+      return `'${s.replace(/\\/g, '\\\\').replace(/'/g, "\\'")}'`;
+    }
+    case 'var': {
+      const name = val.varName || '';
+      if (name === 'this') return defaultClipPrefix || 'swf';
+      if (FLASH_PROP_SUFFIX_MAP[name.toLowerCase()]) {
+        const mapped = resolvePropVarName(defaultClipPrefix, name.toLowerCase()) || sanitizeAstIdent(name);
+        referencedProps.add(mapped);
+        return mapped;
+      }
+      return sanitizeAstIdent(name);
+    }
+    case 'member': {
+      const resolved = resolveMemberTargetName(val.obj!, val.prop || '', defaultClipPrefix);
+      referencedProps.add(resolved);
+      return resolved;
+    }
+    case 'sexpr':
+      return val.code || '0';
+    default:
+      return '0';
+  }
+}
+
+export function avm1ValToRawLiteral(val: Avm1StackVal | undefined): any {
+  if (!val) return 0;
+  if (val.kind === 'num') return val.numVal ?? 0;
+  if (val.kind === 'bool') return val.boolVal ? 1 : 0;
+  if (val.kind === 'str') return val.strVal ?? '';
+  if (val.kind === 'null') return 0;
+  return undefined;
+}
+
+let _activeSymbolicLiftRemaining = 25000;
+
+/**
+ * Full AVM1 (ActionScript 1.0 / 2.0) bytecode lifter for DoAction (Tag 12), DoInitAction (Tag 59),
+ * PlaceObject2 ClipActions, and DefineButton / DefineButton2 actions.
+ */
+export function parseDoAction(
+  reader: BitReader,
+  tagEndOffset: number,
+  currentFrame: number,
+  context: {
+    clipPrefix?: string;
+    fileLength?: number;
+    instanceHalfSizes?: Map<string, { hw: number; hh: number }>;
+    skipSymbolicLift?: boolean;
+  } = {}
+): SwfActionRecord {
+  const defaultClipPrefix = context.clipPrefix || '';
+  const loadedByteCount = Math.max(1024, context.fileLength || 4096);
+  const record: SwfActionRecord = {
+    frame: currentFrame,
+    gotoFrames: [],
+    gotoLabels: [],
+    setVariables: [],
+    branches: [],
+    statements: [],
+    enterFrameStatements: [],
+    eventHandlers: [],
+    usedKeys: [],
+    referencedProps: new Set<string>(),
+    poolRequests: [],
+  };
+
+  // Pass 1: Decode instruction stream with exact byte offsets for ActionIf / ActionJump / ActionDefineFunction resolution
+  const rawActionStart = reader.offset;
+  if (context.skipSymbolicLift || _activeSymbolicLiftRemaining <= 0) {
+    let hasAnyIns = false;
+    while (reader.offset < tagEndOffset) {
+      const code = reader.readUI8();
+      if (code === 0) break; // ActionEnd
+      hasAnyIns = true;
+      if (code === 0x07) record.stops = true;
+      else if (code === 0x06) record.plays = true;
+      else if (code === 0x8A || code === 0x8D) record.usesPreloaderApi = true;
+      if (code >= 0x80) {
+        const length = reader.readUI16();
+        const pStart = reader.offset;
+        const pEnd = Math.min(tagEndOffset, pStart + length);
+        reader.offset = pEnd;
+        if ((code === 0x9B || code === 0x8E) && pEnd - pStart >= 2) {
+          const codeSize = (reader.bytes[pEnd - 2] | (reader.bytes[pEnd - 1] << 8)) & 0xffff;
+          reader.offset = Math.min(tagEndOffset, pEnd + codeSize);
+        } else if (code === 0x8F && pEnd - pStart >= 7) {
+          const trySize = (reader.bytes[pStart + 1] | (reader.bytes[pStart + 2] << 8)) & 0xffff;
+          const catchSize = (reader.bytes[pStart + 3] | (reader.bytes[pStart + 4] << 8)) & 0xffff;
+          const finallySize = (reader.bytes[pStart + 5] | (reader.bytes[pStart + 6] << 8)) & 0xffff;
+          reader.offset = Math.min(tagEndOffset, pEnd + trySize + catchSize + finallySize);
+        }
+      }
+    }
+    if (hasAnyIns) {
+      const rawSlice = reader.sliceBytes(rawActionStart, tagEndOffset);
+      if (rawSlice.length > 0) {
+        record.rawBytecodeB64 = bytesToBase64(rawSlice);
+      }
+    }
+    return record;
+  }
+
+  const instrs: Avm1DecodedIns[] = [];
+  const offsetToIdx = new Map<number, number>();
+  let nestedSkipUntil = 0;
+  while (reader.offset < tagEndOffset) {
+    const startOff = reader.offset;
+    const code = reader.readUI8();
+    if (code === 0) {
+      // Only treat ActionEnd (0x00) as end-of-block when outside a nested function/try body
+      if (startOff >= nestedSkipUntil) break;
+      continue;
+    }
+    let length = 0;
+    if (code >= 0x80) {
+      length = reader.readUI16();
+    }
+    const pStart = reader.offset;
+    const endOff = Math.min(tagEndOffset, pStart + length);
+    const payload = length > 0 ? reader.readBytes(endOff - pStart) : new Uint8Array(0);
+    offsetToIdx.set(startOff, instrs.length);
+    instrs.push({ offset: startOff, endOffset: endOff, code, payload });
+    reader.offset = endOff;
+    if ((code === 0x9B || code === 0x8E) && payload.length >= 2) {
+      const codeSize = (payload[payload.length - 2] | (payload[payload.length - 1] << 8)) & 0xffff;
+      nestedSkipUntil = Math.max(nestedSkipUntil, Math.min(tagEndOffset, endOff + codeSize));
+    } else if (code === 0x8F && payload.length >= 7) {
+      const trySize = (payload[1] | (payload[2] << 8)) & 0xffff;
+      const catchSize = (payload[3] | (payload[4] << 8)) & 0xffff;
+      const finallySize = (payload[5] | (payload[6] << 8)) & 0xffff;
+      nestedSkipUntil = Math.max(nestedSkipUntil, Math.min(tagEndOffset, endOff + trySize + catchSize + finallySize));
+    }
+  }
+  if (instrs.length > 0) {
+    const rawSlice = reader.sliceBytes(rawActionStart, tagEndOffset);
+    if (rawSlice.length > 0) {
+      record.rawBytecodeB64 = bytesToBase64(rawSlice);
+    }
+  }
+
+  const constantPool: string[] = [];
+  const definedFunctions = new Map<string, { startIdx: number; endIdx: number }>();
+  const seenKeys = new Map<number, SwfKeyBindingSpec>();
+  const registerKey = (kc: number): SwfKeyBindingSpec => {
+    const existing = seenKeys.get(kc);
+    if (existing) return existing;
+    const spec = mapFlashKeyCode(kc);
+    seenKeys.set(kc, spec);
+    record.usedKeys!.push(spec);
+    return spec;
+  };
+
+  const getHalfSize = (clipName: string): { hw: number; hh: number } => {
+    const clean = sanitizeAstIdent(clipName);
+    const found = context.instanceHalfSizes?.get(clean);
+    return found || { hw: 20, hh: 20 };
+  };
+
+  const isRootTargetName = (raw: string): boolean => {
+    const s = raw.trim();
+    return s === '_root' || s === '_level0' || s === 'root' || s === '/' || s === '../' || s === '_parent';
+  };
+
+  const resolveClipNameFromVal = (val: Avm1StackVal | undefined, curTarget: string): string => {
+    if (!val) return curTarget;
+    if (val.kind === 'str') {
+      const s = (val.strVal || '').trim();
+      if (!s || s === 'this') return curTarget;
+      if (isRootTargetName(s)) return '__root__';
+      return sanitizeAstIdent(s.replace(/^_root\.|^\/+/, ''));
+    }
+    if (val.kind === 'var') {
+      const v = (val.varName || '').trim();
+      if (!v || v === 'this') return curTarget;
+      if (isRootTargetName(v)) return '__root__';
+      return sanitizeAstIdent(v);
+    }
+    if (val.kind === 'member' && val.prop) {
+      return sanitizeAstIdent(val.prop);
+    }
+    return curTarget;
+  };
+
+  const resolveByteOffsetToIdx = (targetOffset: number, fallbackIdx: number): number => {
+    const direct = offsetToIdx.get(targetOffset);
+    if (direct !== undefined) return direct;
+    const found = instrs.findIndex((x) => x.offset >= targetOffset);
+    return found === -1 ? fallbackIdx : found;
+  };
+
+  let callInlineDepth = 0;
+  let evalStepBudget = Math.min(4000, Math.max(0, _activeSymbolicLiftRemaining));
+  const initialEvalStepBudget = evalStepBudget;
+  let evalDepth = 0;
+
+  // Pass 2: Structured control-flow + symbolic stack evaluation
+  const evalRange = (
+    startIdx: number,
+    endIdx: number,
+    activeGuard: string | undefined,
+    stack: Avm1StackVal[],
+    outStmts: Avm1LiftedStatement[] = record.statements!,
+    initialTargetPrefix: string = defaultClipPrefix,
+    registers: Map<number, Avm1StackVal> = new Map()
+  ) => {
+    if (evalDepth >= 14 || evalStepBudget <= 0 || startIdx >= endIdx) return;
+    evalDepth++;
+    let i = startIdx;
+    let curTarget = initialTargetPrefix;
+
+    const pushStmt = (st: Avm1LiftedStatement) => {
+      outStmts.push(st);
+    };
+
+    try {
+    while (i < endIdx && i < instrs.length && evalStepBudget-- > 0) {
+      const ins = instrs[i];
+      const code = ins.code;
+      const pReader = ins.payload.length > 0 ? new BitReader(ins.payload, 0) : null;
+
+      if (code === 0x07) {
+        // ActionStop
+        if (!activeGuard && outStmts === record.statements) record.stops = true;
+        pushStmt({ kind: 'stop', targetPrefix: curTarget || undefined, when: activeGuard });
+      } else if (code === 0x06) {
+        // ActionPlay
+        if (outStmts === record.statements) record.plays = true;
+        pushStmt({ kind: 'play', targetPrefix: curTarget || undefined, when: activeGuard });
+      } else if (code === 0x04) {
+        // ActionNextFrame
+        pushStmt({ kind: 'nextFrame', targetPrefix: curTarget || undefined, when: activeGuard });
+      } else if (code === 0x05) {
+        // ActionPreviousFrame
+        pushStmt({ kind: 'prevFrame', targetPrefix: curTarget || undefined, when: activeGuard });
+      } else if (code === 0x8A) {
+        // ActionWaitForFrame (ifFrameLoaded): mark preloader API; local SWF is 100% loaded
+        record.usesPreloaderApi = true;
+      } else if (code === 0x8D) {
+        // ActionWaitForFrame2: mark preloader API and pop frame expression
+        record.usesPreloaderApi = true;
+        stack.pop();
+      } else if (code === 0x8B && pReader) {
+        // ActionSetTarget (tellTarget)
+        const targetStr = pReader.readString().trim();
+        if (!targetStr) curTarget = defaultClipPrefix;
+        else if (isRootTargetName(targetStr)) curTarget = '__root__';
+        else curTarget = sanitizeAstIdent(targetStr.replace(/^\/+|^_root\./, ''));
+      } else if (code === 0x20) {
+        // ActionSetTarget2
+        const targetVal = stack.pop();
+        const rawT = targetVal?.kind === 'str' ? (targetVal.strVal || '').trim() : (targetVal?.varName || '').trim();
+        if (!rawT) curTarget = defaultClipPrefix;
+        else if (isRootTargetName(rawT)) curTarget = '__root__';
+        else curTarget = sanitizeAstIdent(rawT.replace(/^\/+|^_root\./, ''));
+      } else if (code === 0x81 && pReader) {
+        // ActionGotoFrame (0-based in SWF -> 1-based frame).
+        // Flash AVM1 compiles gotoAndPlay(N) as ActionGotoFrame(N-1) immediately followed by ActionPlay (0x06) — fuse them!
+        const frameNum = pReader.readUI16() + 1;
+        const followedByPlay = (i + 1 < endIdx && i + 1 < instrs.length && instrs[i + 1].code === 0x06);
+        if (followedByPlay) {
+          if (outStmts === record.statements) record.plays = true;
+          i++; // consume paired ActionPlay
+        }
+        record.gotoFrames!.push(frameNum);
+        pushStmt({ kind: 'gotoFrame', targetPrefix: curTarget || undefined, frame: frameNum, play: followedByPlay, when: activeGuard });
+      } else if (code === 0x8C && pReader) {
+        // ActionGoToLabel (spec 0x8C). Fuse immediately following ActionPlay (0x06) for gotoAndPlay("label").
+        const lbl = pReader.readString();
+        const followedByPlay = (i + 1 < endIdx && i + 1 < instrs.length && instrs[i + 1].code === 0x06);
+        if (followedByPlay) {
+          if (outStmts === record.statements) record.plays = true;
+          i++; // consume paired ActionPlay
+        }
+        if (lbl) {
+          record.gotoLabels!.push(lbl);
+          pushStmt({ kind: 'gotoLabel', targetPrefix: curTarget || undefined, label: lbl, play: followedByPlay, when: activeGuard });
+        }
+      } else if (code === 0x9F && pReader) {
+        // ActionGotoFrame2 (spec 0x9F) OR legacy null-terminated label string (Sim 7 compatibility)
+        const isLegacyAsciiLabel =
+          ins.payload.length >= 2 &&
+          ins.payload[ins.payload.length - 1] === 0 &&
+          ins.payload.slice(0, -1).every((b) => b >= 32 && b <= 126);
+        if (isLegacyAsciiLabel) {
+          const lbl = pReader.readString();
+          if (lbl) {
+            record.gotoLabels!.push(lbl);
+            pushStmt({ kind: 'gotoLabel', targetPrefix: curTarget || undefined, label: lbl, play: true, when: activeGuard });
+          }
+        } else {
+          const flags = pReader.readUI8();
+          const playFlag = (flags & 0x01) !== 0;
+          const sceneBiasFlag = (flags & 0x02) !== 0;
+          const sceneBias = sceneBiasFlag ? pReader.readUI16() : 0;
+          const targetVal = stack.pop();
+          if (targetVal?.kind === 'str' && targetVal.strVal) {
+            record.gotoLabels!.push(targetVal.strVal);
+            pushStmt({ kind: 'gotoLabel', targetPrefix: curTarget || undefined, label: targetVal.strVal, play: playFlag, when: activeGuard });
+          } else if (targetVal?.kind === 'num') {
+            const frameNum = Math.max(1, Math.round((targetVal.numVal || 1) + sceneBias));
+            record.gotoFrames!.push(frameNum);
+            pushStmt({ kind: 'gotoFrame', targetPrefix: curTarget || undefined, frame: frameNum, play: playFlag, when: activeGuard });
+          }
+        }
+      } else if (code === 0x88 && pReader) {
+        // ActionConstantPool
+        const count = pReader.readUI16();
+        constantPool.length = 0;
+        for (let c = 0; c < count && pReader.offset < ins.payload.length; c++) {
+          constantPool.push(pReader.readString());
+        }
+      } else if (code === 0x87 && pReader) {
+        // ActionStoreRegister: peek top of stack and store into symbolic register (does not pop)
+        const regNum = pReader.readUI8();
+        if (stack.length > 0) {
+          registers.set(regNum, { ...stack[stack.length - 1] });
+        }
+      } else if (code === 0x96 && pReader) {
+        // ActionPush (types 0..9)
+        while (pReader.offset < ins.payload.length) {
+          const pType = pReader.readUI8();
+          if (pType === 0) {
+            stack.push({ kind: 'str', strVal: pReader.readString() });
+          } else if (pType === 1) {
+            stack.push({ kind: 'num', numVal: pReader.readFloat32() });
+          } else if (pType === 2 || pType === 3) {
+            stack.push({ kind: 'null' });
+          } else if (pType === 4) {
+            const regNum = pReader.readUI8();
+            if (registers.has(regNum)) {
+              stack.push({ ...registers.get(regNum)! });
+            } else {
+              stack.push({ kind: 'var', varName: `reg_${regNum}` });
+            }
+          } else if (pType === 5) {
+            stack.push({ kind: 'bool', boolVal: pReader.readUI8() !== 0 });
+          } else if (pType === 6) {
+            stack.push({ kind: 'num', numVal: pReader.readDouble() });
+          } else if (pType === 7) {
+            stack.push({ kind: 'num', numVal: pReader.readSI32() });
+          } else if (pType === 8) {
+            const idx = pReader.readUI8();
+            stack.push({ kind: 'str', strVal: constantPool[idx] ?? `str_${idx}` });
+          } else if (pType === 9) {
+            const idx = pReader.readUI16();
+            stack.push({ kind: 'str', strVal: constantPool[idx] ?? `str_${idx}` });
+          } else {
+            break;
+          }
+        }
+      } else if ((code === 0x9B && ins.payload.length >= 4 && pReader) || (code === 0x8E && pReader)) {
+        // ActionDefineFunction (0x9B) / ActionDefineFunction2 (0x8E)
+        const funcName = pReader.readString();
+        const numParams = pReader.readUI16();
+        if (code === 0x8E) {
+          pReader.readUI8(); // RegisterCount
+          pReader.readUI16(); // Flags
+          for (let p = 0; p < numParams && pReader.offset < ins.payload.length; p++) {
+            pReader.readUI8(); // Register
+            pReader.readString(); // ParamName
+          }
+        } else {
+          for (let p = 0; p < numParams && pReader.offset < ins.payload.length; p++) {
+            pReader.readString(); // ParamName
+          }
+        }
+        const codeSize = pReader.readUI16();
+        const bodyEndIdx = Math.min(endIdx, resolveByteOffsetToIdx(ins.endOffset + codeSize, endIdx));
+        if (funcName) {
+          definedFunctions.set(funcName, { startIdx: i + 1, endIdx: bodyEndIdx });
+          const lowerFn = funcName.toLowerCase();
+          if (lowerFn === 'onenterframe') {
+            evalRange(i + 1, bodyEndIdx, undefined, [], record.enterFrameStatements!, curTarget, new Map());
+          } else if (lowerFn === 'onrelease' || lowerFn === 'onpress' || lowerFn === 'onreleaseoutside' || lowerFn === 'onmousedown') {
+            const lifted: Avm1LiftedStatement[] = [];
+            evalRange(i + 1, bodyEndIdx, undefined, [], lifted, curTarget, new Map());
+            if (lifted.length > 0) {
+              record.eventHandlers!.push({ target: curTarget || '__stage__', event: lowerFn, statements: lifted });
+            }
+          }
+        } else {
+          stack.push({ kind: 'func', bodyStartIdx: i + 1, bodyEndIdx, funcName });
+        }
+        i = Math.max(i + 1, bodyEndIdx);
+        continue;
+      } else if (code === 0x17) {
+        // ActionPop
+        stack.pop();
+      } else if (code === 0x4C) {
+        // ActionPushDuplicate
+        if (stack.length > 0) stack.push({ ...stack[stack.length - 1] });
+      } else if (code === 0x1C) {
+        // ActionGetVariable
+        const nameVal = stack.pop();
+        const rawName = nameVal?.kind === 'str' ? (nameVal.strVal || '') : (nameVal?.varName || '');
+        stack.push({ kind: 'var', varName: rawName });
+      } else if (code === 0x1D || code === 0x3C) {
+        // ActionSetVariable (0x1D) / ActionDefineLocal (0x3C): pop value, pop name
+        const val = stack.pop();
+        const nameVal = stack.pop();
+        const rawName = nameVal?.kind === 'str' ? (nameVal.strVal || '') : (nameVal?.varName || '');
+        if (rawName && val?.kind === 'func' && val.bodyStartIdx !== undefined && val.bodyEndIdx !== undefined) {
+          const lowerFn = rawName.toLowerCase();
+          if (lowerFn === 'onenterframe') {
+            evalRange(val.bodyStartIdx, val.bodyEndIdx, undefined, [], record.enterFrameStatements!, curTarget, new Map());
+          } else if (lowerFn === 'onrelease' || lowerFn === 'onpress' || lowerFn === 'onreleaseoutside' || lowerFn === 'onmousedown') {
+            const lifted: Avm1LiftedStatement[] = [];
+            evalRange(val.bodyStartIdx, val.bodyEndIdx, undefined, [], lifted, curTarget, new Map());
+            if (lifted.length > 0) {
+              record.eventHandlers!.push({ target: curTarget || '__stage__', event: lowerFn, statements: lifted });
+            }
+          } else {
+            definedFunctions.set(rawName, { startIdx: val.bodyStartIdx, endIdx: val.bodyEndIdx });
+          }
+        } else if (rawName) {
+          const propVar = FLASH_PROP_SUFFIX_MAP[rawName.toLowerCase()]
+            ? resolvePropVarName(curTarget, rawName.toLowerCase())
+            : null;
+          const astVar = propVar || sanitizeAstIdent(rawName);
+          if (propVar) record.referencedProps!.add(propVar);
+          const expr = avm1ValToSexpr(val, curTarget, record.referencedProps!);
+          const rawLit = avm1ValToRawLiteral(val);
+          if (!activeGuard && outStmts === record.statements) {
+            record.setVariables!.push({ name: astVar, value: rawLit !== undefined ? rawLit : 0 });
+          } else if (!record.setVariables!.some((sv) => sv.name === astVar)) {
+            record.setVariables!.push({ name: astVar, value: 0 });
+          }
+          pushStmt({
+            kind: 'setVar',
+            varName: astVar,
+            expr,
+            rawVal: rawLit,
+            when: activeGuard,
+          });
+        }
+      } else if (code === 0x41) {
+        // ActionDefineLocal2: pop name
+        const nameVal = stack.pop();
+        const rawName = nameVal?.kind === 'str' ? (nameVal.strVal || '') : (nameVal?.varName || '');
+        if (rawName) {
+          const astVar = sanitizeAstIdent(rawName);
+          if (!record.setVariables!.some((sv) => sv.name === astVar)) {
+            record.setVariables!.push({ name: astVar, value: 0 });
+          }
+        }
+      } else if (code === 0x4E) {
+        // ActionGetMember: pop memberName, pop object
+        const memberVal = stack.pop();
+        const objVal = stack.pop() || { kind: 'var', varName: 'this' };
+        const propName = memberVal?.kind === 'str' ? (memberVal.strVal || '') : (memberVal?.varName || '');
+        if (propName.toLowerCase() === '_framesloaded') {
+          record.usesPreloaderApi = true;
+        }
+        stack.push({ kind: 'member', obj: objVal, prop: propName });
+      } else if (code === 0x4F) {
+        // ActionSetMember: pop value, pop memberName, pop object
+        const val = stack.pop();
+        const memberVal = stack.pop();
+        const objVal = stack.pop() || { kind: 'var', varName: 'this' };
+        const propName = memberVal?.kind === 'str' ? (memberVal.strVal || '') : (memberVal?.varName || '');
+        if (propName && val?.kind === 'func' && val.bodyStartIdx !== undefined && val.bodyEndIdx !== undefined) {
+          const lowerProp = propName.toLowerCase();
+          const targetClip = resolveClipNameFromVal(objVal, curTarget);
+          const bodyTarget = targetClip === '__root__' ? '__root__' : (targetClip || curTarget);
+          if (lowerProp === 'onenterframe') {
+            evalRange(val.bodyStartIdx, val.bodyEndIdx, undefined, [], record.enterFrameStatements!, bodyTarget, new Map());
+          } else if (lowerProp === 'onrelease' || lowerProp === 'onpress' || lowerProp === 'onreleaseoutside' || lowerProp === 'onmousedown') {
+            const lifted: Avm1LiftedStatement[] = [];
+            evalRange(val.bodyStartIdx, val.bodyEndIdx, undefined, [], lifted, curTarget, new Map());
+            if (lifted.length > 0) {
+              const handlerTarget = (targetClip && targetClip !== '__root__') ? targetClip : '__stage__';
+              record.eventHandlers!.push({ target: handlerTarget, event: lowerProp, statements: lifted });
+            }
+          } else {
+            definedFunctions.set(propName, { startIdx: val.bodyStartIdx, endIdx: val.bodyEndIdx });
+          }
+        } else if (propName) {
+          const astVar = resolveMemberTargetName(objVal, propName, curTarget);
+          record.referencedProps!.add(astVar);
+          const expr = avm1ValToSexpr(val, curTarget, record.referencedProps!);
+          const rawLit = avm1ValToRawLiteral(val);
+          if (!activeGuard && outStmts === record.statements && !record.setVariables!.some((sv) => sv.name === astVar)) {
+            record.setVariables!.push({ name: astVar, value: rawLit !== undefined ? rawLit : 0 });
+          }
+          pushStmt({
+            kind: 'setVar',
+            varName: astVar,
+            expr,
+            rawVal: rawLit,
+            when: activeGuard,
+          });
+        }
+      } else if (code === 0x22) {
+        // ActionGetProperty: pop propIndex, pop target
+        const idxVal = stack.pop();
+        const targetVal = stack.pop();
+        const idxNum = idxVal?.kind === 'num' ? Math.round(idxVal.numVal || 0) : parseInt(String(idxVal?.strVal || '0'), 10);
+        const propName = FLASH_PROP_INDEX_MAP[idxNum] || '_x';
+        if (propName === '_framesloaded') record.usesPreloaderApi = true;
+        const clipPrefix = resolveClipNameFromVal(targetVal, curTarget);
+        const mapped = resolvePropVarName(clipPrefix, propName) || `${sanitizeAstIdent(clipPrefix)}_x`;
+        record.referencedProps!.add(mapped);
+        stack.push({ kind: 'sexpr', code: mapped });
+      } else if (code === 0x23) {
+        // ActionSetProperty: pop value, pop propIndex, pop target
+        const val = stack.pop();
+        const idxVal = stack.pop();
+        const targetVal = stack.pop();
+        const idxNum = idxVal?.kind === 'num' ? Math.round(idxVal.numVal || 0) : parseInt(String(idxVal?.strVal || '0'), 10);
+        const propName = FLASH_PROP_INDEX_MAP[idxNum] || '_x';
+        const clipPrefix = resolveClipNameFromVal(targetVal, curTarget);
+        const mapped = resolvePropVarName(clipPrefix, propName) || `${sanitizeAstIdent(clipPrefix)}_x`;
+        record.referencedProps!.add(mapped);
+        const expr = avm1ValToSexpr(val, curTarget, record.referencedProps!);
+        const rawLit = avm1ValToRawLiteral(val);
+        if (!activeGuard && outStmts === record.statements && !record.setVariables!.some((sv) => sv.name === mapped)) {
+          record.setVariables!.push({ name: mapped, value: rawLit !== undefined ? rawLit : 0 });
+        }
+        pushStmt({
+          kind: 'setVar',
+          varName: mapped,
+          expr,
+          rawVal: rawLit,
+          when: activeGuard,
+        });
+      } else if (
+        code === 0x0A || code === 0x47 || // Add / Add2
+        code === 0x0B || // Subtract
+        code === 0x0C || // Multiply
+        code === 0x0D || // Divide
+        code === 0x3F || // Modulo
+        code === 0x0E || code === 0x49 || code === 0x13 || code === 0x66 || // Equals / Equals2 / StringEquals / StrictEquals
+        code === 0x0F || code === 0x48 || // Less / Less2
+        code === 0x67 || // Greater
+        code === 0x10 || // And
+        code === 0x11 || // Or
+        code === 0x60 || code === 0x61 || code === 0x62 || // BitAnd / BitOr / BitXor
+        code === 0x21 // StringAdd
+      ) {
+        const rhs = stack.pop();
+        const lhs = stack.pop();
+        const a = avm1ValToSexpr(lhs, curTarget, record.referencedProps!);
+        const b = avm1ValToSexpr(rhs, curTarget, record.referencedProps!);
+        let op = '+';
+        if (code === 0x0B) op = '-';
+        else if (code === 0x0C) op = '*';
+        else if (code === 0x0D) op = '/';
+        else if (code === 0x3F) op = '%';
+        else if (code === 0x0E || code === 0x49 || code === 0x13 || code === 0x66) op = '=';
+        else if (code === 0x0F || code === 0x48) op = '<';
+        else if (code === 0x67) op = '>';
+        else if (code === 0x10) op = 'and';
+        else if (code === 0x11) op = 'or';
+        else if (code === 0x60) op = 'bitand';
+        else if (code === 0x61) op = 'bitor';
+        else if (code === 0x62) op = 'bitxor';
+        else if (code === 0x21) op = 'str';
+        stack.push({ kind: 'sexpr', code: `(${op} ${a} ${b})` });
+      } else if (code === 0x12) {
+        // ActionNot
+        const operand = stack.pop();
+        const a = avm1ValToSexpr(operand, curTarget, record.referencedProps!);
+        stack.push({ kind: 'sexpr', code: negateAvm1Cond(a) });
+      } else if (code === 0x18) {
+        // ActionToInteger
+        const operand = stack.pop();
+        const a = avm1ValToSexpr(operand, curTarget, record.referencedProps!);
+        stack.push({ kind: 'sexpr', code: `(floor ${a})` });
+      } else if (code === 0x4A) {
+        // ActionToNumber (pass-through on symbolic stack)
+      } else if (code === 0x50 || code === 0x51) {
+        // ActionIncrement (0x50) / ActionDecrement (0x51)
+        const operand = stack.pop();
+        const a = avm1ValToSexpr(operand, curTarget, record.referencedProps!);
+        stack.push({ kind: 'sexpr', code: `(${code === 0x50 ? '+' : '-'} ${a} 1)` });
+      } else if (code === 0x30) {
+        // ActionRandomNumber: pop max, push random(max)
+        const maxVal = stack.pop();
+        const mExpr = avm1ValToSexpr(maxVal, curTarget, record.referencedProps!);
+        stack.push({ kind: 'sexpr', code: `(random ${mExpr})` });
+      } else if (code === 0x24) {
+        // ActionDuplicateClip (0x24): pop depth, pop target, pop source
+        stack.pop(); // depth
+        const targetVal = stack.pop();
+        const sourceVal = stack.pop();
+        const srcClip = resolveClipNameFromVal(sourceVal, curTarget);
+        const poolBase = resolveClipNameFromVal(targetVal, curTarget) || `${srcClip || 'clip'}_pool`;
+        record.poolRequests!.push({ sourceClip: srcClip, poolBase });
+        pushStmt({ kind: 'spawnPool', sourceClip: srcClip, poolBase, when: activeGuard });
+      } else if (code === 0x25) {
+        // ActionRemoveClip (0x25): pop target
+        const targetVal = stack.pop();
+        const clipName = resolveClipNameFromVal(targetVal, curTarget);
+        pushStmt({ kind: 'removePool', poolBase: clipName, when: activeGuard });
+      } else if (code === 0x3D || (code === 0x9B && ins.payload.length === 0)) {
+        // ActionCallFunction (spec 0x3D; zero-length 0x9B legacy compat): pop funcName, pop numArgs, pop args[0..N-1]
+        const funcVal = stack.pop();
+        const numArgsVal = stack.pop();
+        const funcName = funcVal?.kind === 'str' ? (funcVal.strVal || '') : (funcVal?.varName || '');
+        const numArgs = Math.max(0, Math.min(16, Math.round(numArgsVal?.numVal ?? 0)));
+        const args: Avm1StackVal[] = [];
+        for (let a = 0; a < numArgs; a++) {
+          args.push(stack.pop() || { kind: 'num', numVal: 0 });
+        }
+        handleAvm1Call(funcName, undefined, args, curTarget, activeGuard, stack, outStmts);
+      } else if (code === 0x52) {
+        // ActionCallMethod (spec 0x52): pop methodName, pop scriptObj, pop numArgs, pop args[0..N-1]
+        const methodVal = stack.pop();
+        const objVal = stack.pop();
+        const numArgsVal = stack.pop();
+        const methodName = methodVal?.kind === 'str' ? (methodVal.strVal || '') : (methodVal?.varName || '');
+        const numArgs = Math.max(0, Math.min(16, Math.round(numArgsVal?.numVal ?? 0)));
+        const args: Avm1StackVal[] = [];
+        for (let a = 0; a < numArgs; a++) {
+          args.push(stack.pop() || { kind: 'num', numVal: 0 });
+        }
+        handleAvm1Call(methodName, objVal, args, curTarget, activeGuard, stack, outStmts);
+      } else if (code === 0x99 && pReader) {
+        // ActionIf: pop cond, read signed 16-bit relative byte offset
+        const branchOffset = pReader.readSI16();
+        const condVal = stack.pop();
+        const condStr = condVal?.kind === 'str'
+          ? (condVal.strVal || 'true')
+          : avm1ValToSexpr(condVal, curTarget, record.referencedProps!);
+        record.branches!.push({
+          condition: condStr,
+          target: branchOffset,
+        });
+
+        const targetOffset = ins.endOffset + branchOffset;
+        if (branchOffset > 0) {
+          let targetIdx = Math.min(endIdx, resolveByteOffsetToIdx(targetOffset, endIdx));
+
+          // Check if instruction immediately before targetIdx is a forward ActionJump (if/else pattern)
+          let elseEndIdx = targetIdx;
+          let thenEndIdx = targetIdx;
+          if (targetIdx > i + 1 && instrs[targetIdx - 1].code === 0x9D && instrs[targetIdx - 1].payload.length >= 2) {
+            const jmpIns = instrs[targetIdx - 1];
+            const jmpOff = new BitReader(jmpIns.payload, 0).readSI16();
+            if (jmpOff > 0) {
+              const afterElseOffset = jmpIns.endOffset + jmpOff;
+              thenEndIdx = targetIdx - 1;
+              elseEndIdx = Math.min(endIdx, resolveByteOffsetToIdx(afterElseOffset, endIdx));
+            }
+          }
+
+          // Only structure into guarded rules if condStr is an S-expression / variable (not Sim 7 raw text string)
+          const isExecutableCond = condVal && condVal.kind !== 'str';
+          if (isExecutableCond && targetIdx > i && elseEndIdx > i && (!activeGuard || activeGuard.length < 1024)) {
+            const thenGuard = composeAvm1When(activeGuard, negateAvm1Cond(condStr));
+            evalRange(i + 1, thenEndIdx, thenGuard, [...stack], outStmts, curTarget, new Map(registers));
+            if (elseEndIdx > targetIdx) {
+              const elseGuard = composeAvm1When(activeGuard, condStr);
+              evalRange(targetIdx, elseEndIdx, elseGuard, [...stack], outStmts, curTarget, new Map(registers));
+            }
+            i = Math.max(i + 1, elseEndIdx);
+            continue;
+          }
+        }
+      } else if (code === 0x9D && pReader) {
+        // ActionJump: unconditional branch
+        const jumpOff = pReader.readSI16();
+        if (jumpOff > 0) {
+          const targetOffset = ins.endOffset + jumpOff;
+          const targetIdx = offsetToIdx.get(targetOffset);
+          if (targetIdx !== undefined && targetIdx > i && targetIdx <= endIdx) {
+            i = targetIdx;
+            continue;
+          }
+        }
+      }
+
+      i++;
+    }
+    } finally {
+      evalDepth--;
+    }
+  };
+
+  const handleAvm1Call = (
+    name: string,
+    objVal: Avm1StackVal | undefined,
+    args: Avm1StackVal[],
+    clipPrefix: string,
+    activeGuard: string | undefined,
+    stack: Avm1StackVal[],
+    outStmts: Avm1LiftedStatement[]
+  ) => {
+    const objName = objVal?.kind === 'var' ? (objVal.varName || '') : (objVal?.kind === 'str' ? (objVal.strVal || '') : '');
+    const fullTarget = objVal ? resolveClipNameFromVal(objVal, clipPrefix) : clipPrefix;
+
+    // 0. Preloader byte-count queries: entire SWF binary is already 100% loaded offline in memory!
+    if (name === 'getBytesLoaded' || name === 'getBytesTotal') {
+      record.usesPreloaderApi = true;
+      stack.push({ kind: 'num', numVal: loadedByteCount });
+      return;
+    }
+
+    // 1. Key.isDown(keyCode)
+    if ((objName === 'Key' && name === 'isDown') || name === 'Key.isDown') {
+      const kcVal = args[0];
+      const kc = kcVal?.kind === 'num' ? Math.round(kcVal.numVal || 0) : parseInt(String(kcVal?.strVal || '32'), 10);
+      const spec = registerKey(kc);
+      stack.push({ kind: 'sexpr', code: `(= ${spec.varName} 1)` });
+      return;
+    }
+
+    // 2. Math.* functions
+    const mathFnMap: Record<string, string> = {
+      sin: 'sin', cos: 'cos', tan: 'tan', asin: 'asin', acos: 'acos', atan: 'atan', atan2: 'atan2',
+      abs: 'abs', floor: 'floor', ceil: 'ceil', round: 'round', sqrt: 'sqrt', min: 'min', max: 'max', pow: 'pow',
+      random: 'random',
+    };
+    if (objName === 'Math' && mathFnMap[name]) {
+      const op = mathFnMap[name];
+      if (op === 'random') {
+        stack.push({ kind: 'sexpr', code: '(random)' });
+      } else {
+        const argExprs = args.map((a) => avm1ValToSexpr(a, clipPrefix, record.referencedProps!));
+        stack.push({ kind: 'sexpr', code: `(${op} ${argExprs.join(' ')})` });
+      }
+      return;
+    }
+
+    // 3. random(n)
+    if (name === 'random') {
+      const argExpr = args[0] ? avm1ValToSexpr(args[0], clipPrefix, record.referencedProps!) : '100';
+      stack.push({ kind: 'sexpr', code: `(random ${argExpr})` });
+      return;
+    }
+
+    // 4. hitTest(otherClip) -> pure zero-GC AABB overlap check
+    if (name === 'hitTest') {
+      const clipA = (fullTarget && fullTarget !== '__root__') ? fullTarget : clipPrefix;
+      const clipB = resolveClipNameFromVal(args[0], clipPrefix);
+      if (clipA && clipB && clipB !== '__root__') {
+        const hsA = getHalfSize(clipA);
+        const hsB = getHalfSize(clipB);
+        const dxThresh = Math.max(12, Math.round(hsA.hw + hsB.hw));
+        const dyThresh = Math.max(12, Math.round(hsA.hh + hsB.hh));
+        record.referencedProps!.add(`${clipA}_x`);
+        record.referencedProps!.add(`${clipA}_y`);
+        record.referencedProps!.add(`${clipA}_visible`);
+        record.referencedProps!.add(`${clipB}_x`);
+        record.referencedProps!.add(`${clipB}_y`);
+        record.referencedProps!.add(`${clipB}_visible`);
+        stack.push({
+          kind: 'sexpr',
+          code: `(and (> ${clipA}_visible 0) (> ${clipB}_visible 0) (< (abs (- ${clipA}_x ${clipB}_x)) ${dxThresh}) (< (abs (- ${clipA}_y ${clipB}_y)) ${dyThresh}))`,
+        });
+      } else {
+        stack.push({ kind: 'bool', boolVal: false });
+      }
+      return;
+    }
+
+    // 5. Timeline control calls: gotoAndPlay, gotoAndStop, play, stop, nextFrame, prevFrame
+    if (name === 'gotoAndPlay' || name === 'gotoAndStop') {
+      const playFlag = name === 'gotoAndPlay';
+      const target = args[0];
+      if (target?.kind === 'str' && target.strVal) {
+        record.gotoLabels!.push(target.strVal);
+        outStmts.push({ kind: 'gotoLabel', targetPrefix: fullTarget || undefined, label: target.strVal, play: playFlag, when: activeGuard });
+      } else if (target?.kind === 'num') {
+        const frameNum = Math.max(1, Math.round(target.numVal || 1));
+        record.gotoFrames!.push(frameNum);
+        outStmts.push({ kind: 'gotoFrame', targetPrefix: fullTarget || undefined, frame: frameNum, play: playFlag, when: activeGuard });
+      }
+      stack.push({ kind: 'null' });
+      return;
+    }
+    if (name === 'play') {
+      if (outStmts === record.statements) record.plays = true;
+      outStmts.push({ kind: 'play', targetPrefix: fullTarget || undefined, when: activeGuard });
+      stack.push({ kind: 'null' });
+      return;
+    }
+    if (name === 'stop') {
+      if (!activeGuard && outStmts === record.statements) record.stops = true;
+      outStmts.push({ kind: 'stop', targetPrefix: fullTarget || undefined, when: activeGuard });
+      stack.push({ kind: 'null' });
+      return;
+    }
+    if (name === 'nextFrame') {
+      outStmts.push({ kind: 'nextFrame', targetPrefix: fullTarget || undefined, when: activeGuard });
+      stack.push({ kind: 'null' });
+      return;
+    }
+    if (name === 'prevFrame') {
+      outStmts.push({ kind: 'prevFrame', targetPrefix: fullTarget || undefined, when: activeGuard });
+      stack.push({ kind: 'null' });
+      return;
+    }
+
+    // 6. duplicateMovieClip / attachMovie -> zero-GC compile-time clip pool
+    if (name === 'duplicateMovieClip' || name === 'attachMovie') {
+      const srcClip = resolveClipNameFromVal(args[0], clipPrefix);
+      const poolBase = resolveClipNameFromVal(args[1], clipPrefix) || `${srcClip || 'proj'}_pool`;
+      record.poolRequests!.push({ sourceClip: srcClip, poolBase });
+      outStmts.push({ kind: 'spawnPool', sourceClip: srcClip, poolBase, when: activeGuard });
+      stack.push({ kind: 'null' });
+      return;
+    }
+    if (name === 'removeMovieClip') {
+      outStmts.push({ kind: 'removePool', poolBase: fullTarget, when: activeGuard });
+      stack.push({ kind: 'null' });
+      return;
+    }
+
+    // 7. Inline-lift user-defined AVM1 functions (e.g. function checkLoaded() { ... })
+    const userFn = definedFunctions.get(name);
+    if (userFn && callInlineDepth < 4) {
+      callInlineDepth++;
+      evalRange(userFn.startIdx, userFn.endIdx, activeGuard, [], outStmts, fullTarget || clipPrefix, new Map());
+      callInlineDepth--;
+      stack.push({ kind: 'null' });
+      return;
+    }
+
+    stack.push({ kind: 'num', numVal: 0 });
+  };
+
+  evalRange(0, instrs.length, undefined, [], record.statements!, defaultClipPrefix, new Map());
+  const usedSteps = Math.max(1, initialEvalStepBudget - Math.max(0, evalStepBudget));
+  _activeSymbolicLiftRemaining = Math.max(0, _activeSymbolicLiftRemaining - usedSteps);
+  return record;
+}
+
+/**
+ * Parses SWF PlaceObject2 ClipActions (onClipEvent(load), enterFrame, keyDown, mouseDown, etc.).
+ */
+export function parseClipActions(
+  reader: BitReader,
+  tagEndOffset: number,
+  swfVersion: number,
+  currentFrame: number,
+  clipPrefix: string,
+  fileLength?: number
+): SwfClipAction[] {
+  const actions: SwfClipAction[] = [];
+  if (reader.offset + 4 > tagEndOffset) return actions;
+
+  reader.readUI16(); // Reserved
+  if (swfVersion >= 6) reader.readUI32(); // AllEventFlags (32-bit in SWF 6+)
+  else reader.readUI16(); // AllEventFlags (16-bit in SWF 5)
+
+  while (reader.offset < tagEndOffset) {
+    const prevOffset = reader.offset;
+    const eventFlags = swfVersion >= 6 ? reader.readUI32() : reader.readUI16();
+    if (eventFlags === 0) break;
+    if (reader.offset + 4 > tagEndOffset) break;
+    const actionRecordSize = reader.readUI32();
+    const recordEnd = Math.min(tagEndOffset, reader.offset + actionRecordSize);
+
+    let keyCode: number | undefined;
+    if (swfVersion >= 6 && (eventFlags & 0x20000) !== 0) {
+      keyCode = reader.readUI8();
+    }
+
+    const events: string[] = [];
+    if (eventFlags & 0x0001) events.push('load');
+    if (eventFlags & 0x0002) events.push('enterFrame');
+    if (eventFlags & 0x0004) events.push('unload');
+    if (eventFlags & 0x0008) events.push('mouseMove');
+    if (eventFlags & 0x0010) events.push('mouseDown');
+    if (eventFlags & 0x0020) events.push('mouseUp');
+    if (eventFlags & 0x0040) events.push('keyDown');
+    if (eventFlags & 0x0080) events.push('keyUp');
+    if (eventFlags & 0x0400) events.push('press');
+    if (eventFlags & 0x0800) events.push('release');
+    if (eventFlags & 0x1000) events.push('releaseOutside');
+    if (eventFlags & 0x2000) events.push('rollOver');
+    if (eventFlags & 0x4000) events.push('rollOut');
+    if (eventFlags & 0x20000) events.push('keyPress');
+
+    const actionRecord = parseDoAction(reader, recordEnd, currentFrame, { clipPrefix, fileLength });
+    actions.push({ events, eventFlags, keyCode, actionRecord });
+    if (recordEnd <= prevOffset) break;
+    reader.offset = recordEnd;
+  }
+  return actions;
+}
+
+/**
+ * Parses SWF DefineButton (Tag 7) and DefineButton2 (Tag 34) state records and action handlers.
+ */
+export function parseDefineButton(
+  reader: BitReader,
+  tagEndOffset: number,
+  isButton2: boolean,
+  currentFrame: number,
+  fileLength?: number
+): SwfButtonDefinition {
+  const buttonId = reader.readUI16();
+  let actionOffset = 0;
+  let actionOffsetBase = 0;
+
+  if (isButton2) {
+    reader.readUI8(); // Flags (TrackAsMenu bit 0)
+    actionOffsetBase = reader.offset;
+    actionOffset = reader.readUI16();
+  }
+
+  const records: SwfButtonRecord[] = [];
+  while (reader.offset < tagEndOffset) {
+    const stateFlags = reader.readUI8();
+    if (stateFlags === 0) break; // ButtonEndFlag
+    const characterId = reader.readUI16();
+    const depth = reader.readUI16();
+    const matrix = reader.readMatrix();
+    let cxform: SwfColorTransform | null = null;
+    if (isButton2) {
+      cxform = reader.readCXForm(true);
+    }
+    if (isButton2 && (stateFlags & 0x10)) {
+      skipSwfFilterList(reader, tagEndOffset);
+    }
+    if (isButton2 && (stateFlags & 0x20)) {
+      reader.readUI8(); // BlendMode
+    }
+    records.push({ states: stateFlags & 0x0F, characterId, depth, matrix, cxform });
+  }
+
+  const actions: SwfButtonCondAction[] = [];
+  if (!isButton2) {
+    // DefineButton (Tag 7): remaining bytes until EndAction are click actions
+    if (reader.offset < tagEndOffset) {
+      const actionRecord = parseDoAction(reader, tagEndOffset, currentFrame, { fileLength });
+      actions.push({
+        conditionFlags: 0x0008, // OverDownToOverUp (Release)
+        keyCode: 0,
+        isClick: true,
+        isOver: false,
+        actionRecord,
+      });
+    }
+  } else if (actionOffset > 0) {
+    reader.offset = Math.min(tagEndOffset, actionOffsetBase + actionOffset);
+    while (reader.offset + 4 <= tagEndOffset) {
+      const condStart = reader.offset;
+      const condActionSize = reader.readUI16();
+      const condEnd = condActionSize === 0 ? tagEndOffset : Math.min(tagEndOffset, condStart + condActionSize);
+      const condFlags = reader.readUI16();
+      // SWF BUTTONCONDACTION bit layout (16-bit LE):
+      // bits 0..8 = mouse transitions (bit 2 = OverUpToOverDown Press, bit 3 = OverDownToOverUp Release, bit 0 = IdleToOverUp Over)
+      // bits 9..15 = CondKeyPress (7-bit Flash key code)
+      const keyCode = (condFlags >> 9) & 0x7F;
+      const isClick = (condFlags & 0x000C) !== 0 || (keyCode === 0 && (condFlags & 0x01FF) !== 0);
+      const isOver = (condFlags & 0x0001) !== 0;
+      const actionRecord = parseDoAction(reader, condEnd, currentFrame, { fileLength });
+      actions.push({
+        conditionFlags: condFlags,
+        keyCode,
+        isClick,
+        isOver,
+        actionRecord,
+      });
+      if (condActionSize === 0 || condEnd <= condStart) break;
+      reader.offset = condEnd;
+    }
+  }
+
+  return { buttonId, isButton2, records, actions };
+}
+
+/**
+ * Parses a SWF timeline tag stream (used for DefineSprite Tag 39 child timelines).
+ */
+export function parseDefineSprite(
+  reader: BitReader,
+  tagEndOffset: number,
+  swfVersion: number,
+  fileLength?: number
+): SwfSpriteDefinition {
+  const spriteId = reader.readUI16();
+  const declaredFrames = Math.max(1, reader.readUI16());
+
+  const frames: SwfFrameSnapshot[] = [];
+  const labels: { frame: number; name: string }[] = [];
+  const actions: SwfActionRecord[] = [];
+  const sounds: SwfStartSoundEvent[] = [];
+  const activeDisplay = new Map<number, SwfDisplayEntry>();
+  let currentFrame = 1;
+  let hasTimelineMotion = false;
+  let sawFrameMutation = false;
+
+  while (reader.offset + 2 <= tagEndOffset) {
+    const tagStartOffset = reader.offset;
+    const tagCodeAndLength = reader.readUI16();
+    const tagType = tagCodeAndLength >> 6;
+    let tagLength = tagCodeAndLength & 0x3F;
+    if (tagLength === 0x3F) tagLength = reader.readUI32();
+    const nextTagOffset = Math.min(tagEndOffset, reader.offset + tagLength);
+
+    if (tagType === 0) {
+      break;
+    } else if (tagType === 1) {
+      // ShowFrame: reuse previous snapshot Map on unchanged hold frames (zero allocations)
+      if (!sawFrameMutation && frames.length > 0) {
+        frames.push({ frame: currentFrame, entries: frames[frames.length - 1].entries });
+      } else {
+        const snap = new Map<number, SwfDisplayEntry>();
+        activeDisplay.forEach((v, k) => snap.set(k, { ...v }));
+        frames.push({ frame: currentFrame, entries: snap });
+      }
+      if (currentFrame > 1 && sawFrameMutation) hasTimelineMotion = true;
+      sawFrameMutation = false;
+      currentFrame++;
+    } else if (tagType === 43) {
+      const lbl = reader.readString();
+      if (lbl) labels.push({ frame: currentFrame, name: lbl });
+    } else if (tagType === 15) {
+      const ev = parseStartSoundTag(reader.bytes, reader.offset, nextTagOffset, currentFrame);
+      if (ev) sounds.push(ev);
+    } else if (tagType === 12 || tagType === 59) {
+      if (tagType === 59) reader.readUI16(); // DoInitAction SpriteID
+      actions.push(parseDoAction(reader, nextTagOffset, currentFrame, { fileLength }));
+    } else if (tagType === 4 || tagType === 26 || tagType === 70) {
+      const placed = parsePlaceObjectTag(reader, tagType, nextTagOffset, swfVersion, currentFrame, fileLength);
+      if (placed) {
+        applyPlaceToDisplayMap(activeDisplay, placed);
+        if (currentFrame > 1) sawFrameMutation = true;
+      }
+    } else if (tagType === 5) {
+      reader.readUI16(); // CharacterId
+      const depth = reader.readUI16();
+      activeDisplay.delete(depth);
+      if (currentFrame > 1) sawFrameMutation = true;
+    } else if (tagType === 28) {
+      const depth = reader.readUI16();
+      activeDisplay.delete(depth);
+      if (currentFrame > 1) sawFrameMutation = true;
+    }
+
+    if (nextTagOffset <= tagStartOffset) break;
+    reader.offset = nextTagOffset;
+  }
+
+  if (frames.length === 0 && activeDisplay.size > 0) {
+    const snap = new Map<number, SwfDisplayEntry>();
+    activeDisplay.forEach((v, k) => snap.set(k, { ...v }));
+    frames.push({ frame: 1, entries: snap });
+  }
+
+  return {
+    spriteId,
+    frameCount: Math.max(declaredFrames, frames.length, 1),
+    frames,
+    labels,
+    actions,
+    sounds: sounds.length > 0 ? sounds : undefined,
+    hasTimelineMotion: hasTimelineMotion || frames.length > 1,
+  };
+}
+
+export function resetSymbolicLiftBudget(budget = 25000): void {
+  _activeSymbolicLiftRemaining = budget;
+}
+
+export function parsePlaceObjectTag(
+  reader: BitReader,
+  tagType: number,
+  tagEndOffset: number,
+  swfVersion: number,
+  currentFrame: number,
+  fileLength?: number
+): ParsedPlaceTag | null {
+  if (tagType === 4) {
+    const characterId = reader.readUI16();
+    const depth = reader.readUI16();
+    const matrix = reader.readMatrix();
+    let cxform: SwfColorTransform | undefined;
+    if (reader.offset < tagEndOffset) {
+      cxform = reader.readCXForm(false);
+    }
+    return { depth, hasMove: false, characterId, matrix, cxform };
+  }
+
+  if (tagType === 26) {
+    const flags = reader.readUI8();
+    const depth = reader.readUI16();
+    const hasMove = (flags & 0x01) !== 0;
+    const hasChar = (flags & 0x02) !== 0;
+    const hasMatrix = (flags & 0x04) !== 0;
+    const hasColorTransform = (flags & 0x08) !== 0;
+    const hasRatio = (flags & 0x10) !== 0;
+    const hasName = (flags & 0x20) !== 0;
+    const hasClipDepth = (flags & 0x40) !== 0;
+    const hasClipActions = (flags & 0x80) !== 0;
+
+    const characterId = hasChar ? reader.readUI16() : undefined;
+    const matrix = hasMatrix ? reader.readMatrix() : undefined;
+    const cxform = hasColorTransform ? reader.readCXForm(true) : undefined;
+    const ratio = hasRatio ? reader.readUI16() : undefined;
+    const name = hasName ? reader.readString() : undefined;
+    const clipDepth = hasClipDepth ? reader.readUI16() : undefined;
+    const clipPrefix = name ? sanitizeAstIdent(name) : `depth_${depth}`;
+    const clipActions = hasClipActions ? parseClipActions(reader, tagEndOffset, swfVersion, currentFrame, clipPrefix, fileLength) : undefined;
+
+    return { depth, hasMove, characterId, matrix, cxform, ratio, name, clipDepth, clipActions };
+  }
+
+  if (tagType === 70) {
+    const flags1 = reader.readUI8();
+    const flags2 = reader.readUI8();
+    const depth = reader.readUI16();
+    const hasMove = (flags1 & 0x01) !== 0;
+    const hasChar = (flags1 & 0x02) !== 0;
+    const hasMatrix = (flags1 & 0x04) !== 0;
+    const hasColorTransform = (flags1 & 0x08) !== 0;
+    const hasRatio = (flags1 & 0x10) !== 0;
+    const hasName = (flags1 & 0x20) !== 0;
+    const hasClipDepth = (flags1 & 0x40) !== 0;
+    const hasClipActions = (flags1 & 0x80) !== 0;
+    const hasFilterList = (flags2 & 0x01) !== 0;
+    const hasBlendMode = (flags2 & 0x02) !== 0;
+    const hasCacheAsBitmap = (flags2 & 0x04) !== 0;
+    const hasClassName = (flags2 & 0x08) !== 0;
+    const hasImage = (flags2 & 0x10) !== 0;
+    const hasVisible = (flags2 & 0x20) !== 0;
+    const hasOpaqueBg = (flags2 & 0x40) !== 0;
+
+    if (hasClassName || (hasImage && hasChar)) {
+      reader.readString(); // ClassName
+    }
+    const characterId = hasChar ? reader.readUI16() : undefined;
+    const matrix = hasMatrix ? reader.readMatrix() : undefined;
+    const cxform = hasColorTransform ? reader.readCXForm(true) : undefined;
+    const ratio = hasRatio ? reader.readUI16() : undefined;
+    const name = hasName ? reader.readString() : undefined;
+    const clipDepth = hasClipDepth ? reader.readUI16() : undefined;
+    const filters = hasFilterList ? parseSwfFilterList(reader, tagEndOffset) : undefined;
+    const blendMode = hasBlendMode ? reader.readUI8() : undefined;
+    if (hasCacheAsBitmap) reader.readUI8();
+    const visible = hasVisible ? reader.readUI8() !== 0 : undefined;
+    if (hasOpaqueBg) reader.readRGBA(true);
+    const clipPrefix = name ? sanitizeAstIdent(name) : `depth_${depth}`;
+    const clipActions = hasClipActions ? parseClipActions(reader, tagEndOffset, swfVersion, currentFrame, clipPrefix, fileLength) : undefined;
+
+    return {
+      depth,
+      hasMove,
+      characterId,
+      matrix,
+      cxform,
+      filters: filters && filters.length > 0 ? filters : undefined,
+      blendMode,
+      visible,
+      ratio,
+      name,
+      clipDepth,
+      clipActions,
+    };
+  }
+
+  return null;
+}
+
+export function applyPlaceToDisplayMap(activeDisplay: Map<number, SwfDisplayEntry>, placed: ParsedPlaceTag): void {
+  const existing = activeDisplay.get(placed.depth);
+  if (existing && (placed.hasMove || placed.characterId === undefined)) {
+    activeDisplay.set(placed.depth, {
+      depth: placed.depth,
+      characterId: placed.characterId !== undefined ? placed.characterId : existing.characterId,
+      matrix: placed.matrix !== undefined ? placed.matrix : existing.matrix,
+      cxform: placed.cxform !== undefined ? placed.cxform : existing.cxform,
+      filters: placed.filters !== undefined ? placed.filters : existing.filters,
+      blendMode: placed.blendMode !== undefined ? placed.blendMode : existing.blendMode,
+      visible: placed.visible !== undefined ? placed.visible : existing.visible,
+      ratio: placed.ratio !== undefined ? placed.ratio : existing.ratio,
+      name: placed.name !== undefined ? placed.name : existing.name,
+      clipDepth: placed.clipDepth !== undefined ? placed.clipDepth : existing.clipDepth,
+      clipActions: placed.clipActions !== undefined ? placed.clipActions : existing.clipActions,
+    });
+  } else if (placed.characterId !== undefined) {
+    activeDisplay.set(placed.depth, {
+      depth: placed.depth,
+      characterId: placed.characterId,
+      matrix: placed.matrix || null,
+      cxform: placed.cxform || null,
+      filters: placed.filters,
+      blendMode: placed.blendMode,
+      visible: placed.visible,
+      ratio: placed.ratio,
+      name: placed.name,
+      clipDepth: placed.clipDepth,
+      clipActions: placed.clipActions,
+    });
+  }
+}
+
+/**
+ * Lightweight, strictly bounds-checked ABC header + class trait summarizer.
+ * Extracts class names, superclasses, and instance slot/method blueprints for
+ * Run-to-Convert distillation and Importer diagnostics without executing code.
+ */
+export function summarizeAbcTraits(abcBytes: Uint8Array): SwfAbcTraitSummary[] {
+  const summaries: SwfAbcTraitSummary[] = [];
+  if (!abcBytes || abcBytes.length < 8) return summaries;
+  let pos = 0;
+  const len = abcBytes.length;
+
+  const readU8 = (): number => (pos < len ? abcBytes[pos++] : 0);
+  const readU16 = (): number => {
+    if (pos + 2 > len) { pos = len; return 0; }
+    const v = abcBytes[pos] | (abcBytes[pos + 1] << 8);
+    pos += 2;
+    return v;
+  };
+  const readU30 = (): number => {
+    let result = 0;
+    let shift = 0;
+    for (let i = 0; i < 5; i++) {
+      if (pos >= len) return result >>> 0;
+      const b = abcBytes[pos++];
+      result |= (b & 0x7f) << shift;
+      if ((b & 0x80) === 0) break;
+      shift += 7;
+    }
+    return result >>> 0;
+  };
+  const skipBytes = (n: number) => {
+    pos = Math.min(len, pos + Math.max(0, n));
+  };
+  const readUtf8 = (n: number): string => {
+    const safeN = Math.min(Math.max(0, n), len - pos);
+    const slice = abcBytes.subarray(pos, pos + safeN);
+    pos += safeN;
+    try {
+      return new TextDecoder('utf-8', { fatal: false }).decode(slice);
+    } catch {
+      let s = '';
+      for (let i = 0; i < slice.length; i++) s += String.fromCharCode(slice[i]);
+      return s;
+    }
+  };
+
+  try {
+    const minor = readU16();
+    const major = readU16();
+    if (major < 46 || major > 47 || minor > 32) return summaries;
+
+    // 1. Constant pool
+    const intCount = readU30();
+    for (let i = 1; i < intCount && pos < len; i++) readU30();
+    const uintCount = readU30();
+    for (let i = 1; i < uintCount && pos < len; i++) readU30();
+    const doubleCount = readU30();
+    if (doubleCount > 1) skipBytes((doubleCount - 1) * 8);
+
+    const strCount = Math.min(readU30(), 65536);
+    const strings: string[] = [''];
+    for (let i = 1; i < strCount && pos < len; i++) {
+      const sLen = readU30();
+      strings.push(readUtf8(sLen));
+    }
+
+    const nsCount = Math.min(readU30(), 65536);
+    const namespaces: string[] = [''];
+    for (let i = 1; i < nsCount && pos < len; i++) {
+      readU8(); // kind
+      const nameIdx = readU30();
+      namespaces.push(strings[nameIdx] || '');
+    }
+
+    const nsSetCount = Math.min(readU30(), 65536);
+    for (let i = 1; i < nsSetCount && pos < len; i++) {
+      const cnt = readU30();
+      for (let j = 0; j < cnt && pos < len; j++) readU30();
+    }
+
+    const mnCount = Math.min(readU30(), 65536);
+    const multinames: string[] = ['*'];
+    for (let i = 1; i < mnCount && pos < len; i++) {
+      const kind = readU8();
+      if (kind === 0x07 || kind === 0x0d) {
+        // QName / QNameA
+        const nsIdx = readU30();
+        const nameIdx = readU30();
+        const ns = namespaces[nsIdx] || '';
+        const nm = strings[nameIdx] || '';
+        multinames.push(ns ? `${ns}.${nm}` : nm);
+      } else if (kind === 0x0f || kind === 0x10) {
+        // RTQName / RTQNameA
+        const nameIdx = readU30();
+        multinames.push(strings[nameIdx] || '');
+      } else if (kind === 0x11 || kind === 0x12) {
+        multinames.push('*');
+      } else if (kind === 0x09 || kind === 0x0e) {
+        // Multiname / MultinameA
+        const nameIdx = readU30();
+        readU30(); // ns_set
+        multinames.push(strings[nameIdx] || '');
+      } else if (kind === 0x1b || kind === 0x1c) {
+        // MultinameL / MultinameLA
+        readU30(); // ns_set
+        multinames.push('*');
+      } else if (kind === 0x1d) {
+        // TypeName (Vector.<T>)
+        const qn = readU30();
+        const pCount = readU30();
+        for (let p = 0; p < pCount && pos < len; p++) readU30();
+        multinames.push(multinames[qn] || 'Vector');
+      } else {
+        break;
+      }
+    }
+
+    // 2. method_info
+    const methodCount = Math.min(readU30(), 65536);
+    const methodReturnTypes: string[] = [];
+    for (let i = 0; i < methodCount && pos < len; i++) {
+      const paramCount = readU30();
+      const returnTypeIdx = readU30();
+      methodReturnTypes.push(multinames[returnTypeIdx] || '*');
+      for (let p = 0; p < paramCount && pos < len; p++) readU30();
+      readU30(); // name
+      const flags = readU8();
+      if (flags & 0x08) {
+        // HAS_OPTIONAL
+        const optCount = readU30();
+        for (let o = 0; o < optCount && pos < len; o++) {
+          readU30();
+          readU8();
+        }
+      }
+      if (flags & 0x80) {
+        // HAS_PARAM_NAMES
+        for (let p = 0; p < paramCount && pos < len; p++) readU30();
+      }
+    }
+
+    // 3. metadata_info
+    const metaCount = Math.min(readU30(), 65536);
+    for (let i = 0; i < metaCount && pos < len; i++) {
+      readU30(); // name
+      const itemCount = readU30();
+      for (let k = 0; k < itemCount && pos < len; k++) {
+        readU30();
+        readU30();
+      }
+    }
+
+    // 4. instance_info (classes)
+    const classCount = Math.min(readU30(), 1024);
+    for (let i = 0; i < classCount && pos < len; i++) {
+      const nameIdx = readU30();
+      const superIdx = readU30();
+      const flags = readU8();
+      if (flags & 0x08) readU30(); // protectedNs
+      const ifaceCount = readU30();
+      for (let k = 0; k < ifaceCount && pos < len; k++) readU30();
+      readU30(); // iinit
+      const traitCount = Math.min(readU30(), 512);
+      const slots: Array<{ name: string; type: string; kind: string }> = [];
+      const methods: Array<{ name: string; returnType: string }> = [];
+      for (let t = 0; t < traitCount && pos < len; t++) {
+        const tNameIdx = readU30();
+        const tKindByte = readU8();
+        const tKind = tKindByte & 0x0f;
+        const tAttrs = (tKindByte >> 4) & 0x0f;
+        const tName = multinames[tNameIdx] || '';
+        if (tKind === 0 || tKind === 6) {
+          // Slot / Const
+          readU30(); // slot_id
+          const typeIdx = readU30();
+          const vindex = readU30();
+          if (vindex !== 0) readU8(); // vkind
+          if (tName && slots.length < 32) {
+            slots.push({ name: tName, type: multinames[typeIdx] || '*', kind: tKind === 6 ? 'const' : 'var' });
+          }
+        } else if (tKind === 1 || tKind === 2 || tKind === 3) {
+          // Method / Getter / Setter
+          readU30(); // disp_id
+          const mIdx = readU30();
+          if (tName && methods.length < 32) {
+            methods.push({ name: tName, returnType: methodReturnTypes[mIdx] || '*' });
+          }
+        } else if (tKind === 4 || tKind === 5) {
+          // Class / Function
+          readU30();
+          readU30();
+        }
+        if (tAttrs & 0x04) {
+          // ATTR_Metadata
+          const mc = readU30();
+          for (let m = 0; m < mc && pos < len; m++) readU30();
+        }
+      }
+      const clsName = multinames[nameIdx] || `Class_${i}`;
+      const superName = multinames[superIdx] || '';
+      if (summaries.length < 64) {
+        summaries.push({ name: clsName, superName, slots, methods });
+      }
+    }
+  } catch {
+    // Graceful truncation guard — return any classes parsed so far
+  }
+
+  return summaries;
+}
+
+/**
+ * Extracts ActionScript 3.0 bytecode from DoABCDefine (Tag 72) and DoABC2 (Tag 82) tags.
+ */
+export function parseDoABC(
+  reader: BitReader,
+  tagType: number,
+  tagEndOffset: number,
+  currentFrame: number
+): { record: SwfActionRecord; block?: SwfAbcBlock; byteLength: number; traits: SwfAbcTraitSummary[] } {
+  const record: SwfActionRecord = {
+    frame: currentFrame,
+    gotoFrames: [],
+    gotoLabels: [],
+    setVariables: [],
+    branches: [],
+    statements: [],
+    enterFrameStatements: [],
+    eventHandlers: [],
+    usedKeys: [],
+    referencedProps: new Set<string>(),
+    poolRequests: [],
+  };
+
+  let flags = 0;
+  let name = '';
+  let block: SwfAbcBlock | undefined;
+  let byteLength = 0;
+  let traits: SwfAbcTraitSummary[] = [];
+
+  try {
+    // Tag 82 (DoABC2) carries UI32 flags + NUL-terminated name before raw ABC bytes;
+    // Tag 72 (DoABCDefine) starts directly with the raw ABC header (minor/major u16).
+    if (tagType === 82) {
+      flags = reader.readUI32();
+      name = reader.readString();
+    }
+
+    const remainingBytes = reader.readBytes(Math.max(0, tagEndOffset - reader.offset));
+    byteLength = remainingBytes.length;
+    if (remainingBytes.length >= 4) {
+      block = {
+        n: name || `abc_${currentFrame}`,
+        f: flags,
+        b64: bytesToBase64(remainingBytes),
+      };
+      traits = summarizeAbcTraits(remainingBytes);
+    }
+
+    let str = '';
+    const strings: string[] = [];
+    for (let i = 0; i < remainingBytes.length; i++) {
+      const b = remainingBytes[i];
+      if (b >= 32 && b <= 126) {
+        str += String.fromCharCode(b);
+      } else {
+        if (str.length >= 2) strings.push(str);
+        str = '';
+      }
+    }
+    if (str.length >= 2) strings.push(str);
+
+    const knownLabels = ['start', 'intro', 'step1', 'step2', 'step3', 'quiz', 'result', 'win', 'reset', 'game', 'play'];
+    for (const s of strings) {
+      if (knownLabels.includes(s.toLowerCase())) {
+        record.gotoLabels!.push(s);
+      } else if (['score', 'level', 'count', 'energy', 'velocity', 'temp', 'time'].includes(s.toLowerCase())) {
+        record.setVariables!.push({ name: s, value: 0 });
+      }
+    }
+  } catch {}
+
+  return { record, block, byteLength, traits };
+}
