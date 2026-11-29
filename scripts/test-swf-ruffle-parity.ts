@@ -1937,7 +1937,7 @@ async function testSwfRuntimeFailureWatchdog() {
   assert.ok(typeof ok2Msg.report.peakSvgNodes === 'number' && ok2Msg.report.peakSvgNodes > 0, 'Healthy AVM2 SWF must report peakSvgNodes > 0');
   rtOk2.destroy();
 
-  // 2b. Unsupported API (Stage3D + BitmapData + unresolved flash.* package lookup) + Blocked External URLLoader + Blank Stage -> verdict: 'cannot-play'
+  // 2b. Unsupported API (Stage3D + Shader + unresolved flash.* package lookup) + Blocked External URLLoader + Blank Stage -> verdict: 'cannot-play'
   avm2Posted.length = 0;
   const brokenAvm2Prog = {
     v: 2, swfVer: 11, fps: 30, w: 500, h: 400, bg: '#000000', fc: 1,
@@ -1946,13 +1946,13 @@ async function testSwfRuntimeFailureWatchdog() {
   const stageBad2 = new MockSvgNode('svg');
   const rtBad2 = new avm2Sandbox.ASTAVM2Runtime(Buffer.from(JSON.stringify(brokenAvm2Prog)).toString('base64'), { engine: { vars: {} } });
   rtBad2.mount(stageBad2, stageBad2);
-  // Trigger Stage3D + BitmapData + unresolved flash.text.engine.TextBlock + URLLoader.load
+  // Trigger Stage3D + Shader + unresolved flash.text.engine.TextBlock + URLLoader.load
   const stage3dCls = rtBad2._classes.get('flash.display.Stage3D');
-  const bitmapDataCls = rtBad2._classes.get('flash.display.BitmapData');
+  const shaderCls = rtBad2._classes.get('flash.display.Shader');
   const urlLoaderCls = rtBad2._classes.get('flash.net.URLLoader');
-  assert.ok(stage3dCls && bitmapDataCls && urlLoaderCls, 'AVM2 runtime must expose Stage3D, BitmapData, and URLLoader diagnostic stubs');
+  assert.ok(stage3dCls && shaderCls && urlLoaderCls, 'AVM2 runtime must expose Stage3D, Shader, and URLLoader diagnostic stubs');
   stage3dCls.nativeCtor();
-  bitmapDataCls.nativeCtor();
+  shaderCls.nativeCtor();
   rtBad2._getProp(rtBad2._globalScope, 'TextBlock', 'flash.text.engine.TextBlock');
   const loader = urlLoaderCls.nativeCtor();
   loader.load({ url: 'https://cdn.example.invalid/level1.swf' });
@@ -1961,7 +1961,7 @@ async function testSwfRuntimeFailureWatchdog() {
   assert.ok(bad2Msg && bad2Msg.report, 'Broken AVM2 SWF must emit SWF_RUNTIME_VERDICT');
   assert.equal(bad2Msg.report.verdict, 'cannot-play', `Expected broken AVM2 verdict "cannot-play", got ${JSON.stringify(bad2Msg.report)}`);
   assert.ok(bad2Msg.report.missingApis.some((a: string) => a.includes('Stage3D')), 'AVM2 watchdog must capture unsupported Stage3D API');
-  assert.ok(bad2Msg.report.missingApis.some((a: string) => a.includes('BitmapData')), 'AVM2 watchdog must capture unsupported BitmapData API');
+  assert.ok(bad2Msg.report.missingApis.some((a: string) => a.includes('Shader')), 'AVM2 watchdog must capture unsupported Shader API');
   assert.ok(bad2Msg.report.missingApis.includes('flash.text.engine.TextBlock'), 'AVM2 watchdog must capture unresolved flash.* namespace lookups');
   assert.ok(bad2Msg.report.externalCalls.some((c: string) => c.includes('URLLoader(')), 'AVM2 watchdog must capture blocked URLLoader call');
   rtBad2.destroy();
@@ -2255,6 +2255,447 @@ async function testFlashPolishAndSpeedUpgrades() {
   console.log('✓ Test 10 passed: PlaceObject3 Blend Modes & Visibility, Custom Vector Cursors, Live Stereo Panning, Quality Toggle & Pre-Resolved AVM1 Jumps');
 }
 
+// ============================================================================
+// TEST 11: ActionScript 3 (AVM2) Phase 1 Compatibility & Phase 2 IR/JIT Engine
+//   - 3-level super() & super.method() inheritance (no infinite recursion)
+//   - Private namespace isolation (CONSTANT_PrivateNs) between base & subclass
+//   - astype / astypelate returning null on mismatch + interface is/as checks
+//   - Pure-SVG BitmapData (lazy Uint32Array + pure-JS PNG) & Bitmap (<image>)
+//   - Offline Loader.loadBytes() PNG sniffing & OPEN/PROGRESS/INIT/COMPLETE
+//   - flash.utils reflection + ApplicationDomain + Vector3D/Matrix3D constants
+//   - Pre-Decoded Flat ABC IR vs Lazy Basic-Block Native JS JIT benchmark + budget guard
+// ============================================================================
+
+async function testAvm2Phase1And2JitParity() {
+  const avm2Code = fs.readFileSync(path.resolve('static/player/ast-avm2-vm.js'), 'utf8');
+  const mockDoc = {
+    createElementNS: (_ns: string, tag: string) => new MockSvgNode(tag),
+    createElement: (tag: string) => new MockSvgNode(tag),
+  };
+  const avm2Exports: any = {};
+  const avm2Sandbox: any = {
+    console, Math, Date, Number, String, Boolean, Array, Object, Map, Set, RegExp, JSON,
+    Uint8Array, Uint32Array, Int32Array, Float32Array, Float64Array, Int16Array, DataView, ArrayBuffer,
+    TextDecoder, TextEncoder, parseInt, parseFloat, isNaN, isFinite,
+    atob: (s: string) => Buffer.from(s, 'base64').toString('binary'),
+    btoa: (s: string) => Buffer.from(s, 'binary').toString('base64'),
+    performance: { now: () => Number(process.hrtime.bigint()) / 1e6 },
+    document: mockDoc,
+    module: { exports: avm2Exports },
+  };
+  avm2Sandbox.globalThis = avm2Sandbox;
+  avm2Sandbox.window = avm2Sandbox;
+  vm.runInNewContext(avm2Code, avm2Sandbox);
+  Object.assign(avm2Sandbox, avm2Sandbox.module.exports);
+
+  // Helper to write ABC u30 and s24
+  const encU30 = (v: number): number[] => {
+    const out: number[] = [];
+    let n = v >>> 0;
+    do {
+      let b = n & 0x7f;
+      n >>>= 7;
+      if (n !== 0) b |= 0x80;
+      out.push(b);
+    } while (n !== 0);
+    return out;
+  };
+  const encS24 = (v: number): number[] => [v & 0xff, (v >> 8) & 0xff, (v >> 16) & 0xff];
+  const encStr = (s: string): number[] => {
+    const buf = Buffer.from(s, 'utf8');
+    return [...encU30(buf.length), ...Array.from(buf)];
+  };
+
+  // Assemble a real ABC v46.16 binary containing:
+  //   - Interface IScorable
+  //   - BaseEntity (extends flash.display.Sprite) with private var _secret=10, computeScore()->100, getBaseSecret()->_secret
+  //   - MidEntity (extends BaseEntity) calling super() and super.computeScore() + 50
+  //   - PlayerHero (extends MidEntity implements IScorable) with private var _secret=99, calling super(), super.computeScore() + 7, getHeroSecret()->_secret
+  //   - Hot loop method sumLoop(n:int):int computing sum(0..n-1)
+  //   - Infinite loop method spinForever():void to verify JIT budget enforcement
+  //   - Type test method testTypes(obj:*):Array returning [obj is IScorable, obj as IScorable, obj as String, obj is BaseEntity]
+  const strings = [
+    '', // 1: empty package
+    'flash.display', // 2
+    'Sprite', // 3
+    'IScorable', // 4
+    'BaseEntity', // 5
+    'MidEntity', // 6
+    'PlayerHero', // 7
+    '_secret', // 8
+    'computeScore', // 9
+    'getBaseSecret', // 10
+    'getHeroSecret', // 11
+    'sumLoop', // 12
+    'spinForever', // 13
+    'testTypes', // 14
+    'String', // 15
+    'ctorLog', // 16
+    'BaseEntityPriv', // 17
+    'PlayerHeroPriv', // 18
+  ];
+  // Namespaces (1-based):
+  // 1: PackageNs('') kind=0x16, name=1
+  // 2: PackageNs('flash.display') kind=0x16, name=2
+  // 3: PrivateNs('BaseEntityPriv') kind=0x05, name=17
+  // 4: PrivateNs('PlayerHeroPriv') kind=0x05, name=18
+  const namespaces: [number, number][] = [
+    [0x16, 1],
+    [0x16, 2],
+    [0x05, 17],
+    [0x05, 18],
+  ];
+  // Multinames (1-based, all QName 0x07):
+  // 1: flash.display.Sprite (ns 2, str 3)
+  // 2: IScorable (ns 1, str 4)
+  // 3: BaseEntity (ns 1, str 5)
+  // 4: MidEntity (ns 1, str 6)
+  // 5: PlayerHero (ns 1, str 7)
+  // 6: BaseEntityPriv::_secret (ns 3, str 8)
+  // 7: PlayerHeroPriv::_secret (ns 4, str 8)
+  // 8: computeScore (ns 1, str 9)
+  // 9: getBaseSecret (ns 1, str 10)
+  // 10: getHeroSecret (ns 1, str 11)
+  // 11: sumLoop (ns 1, str 12)
+  // 12: spinForever (ns 1, str 13)
+  // 13: testTypes (ns 1, str 14)
+  // 14: String (ns 1, str 15)
+  // 15: ctorLog (ns 1, str 16)
+  const multinames: [number, number][] = [
+    [2, 3], [1, 4], [1, 5], [1, 6], [1, 7],
+    [3, 8], [4, 8], [1, 9], [1, 10], [1, 11],
+    [1, 12], [1, 13], [1, 14], [1, 15], [1, 16],
+  ];
+
+  // Methods:
+  // 0: script init (noop)
+  // 1: cinit (noop)
+  // 2: BaseEntity iinit -> constructsuper(0), this._secret(mn 6) = 10, this.ctorLog = 'B'
+  // 3: BaseEntity.computeScore -> return 100
+  // 4: BaseEntity.getBaseSecret -> return this._secret(mn 6)
+  // 5: MidEntity iinit -> constructsuper(0), this.ctorLog = this.ctorLog + 'M'
+  // 6: MidEntity.computeScore -> return super.computeScore() + 50
+  // 7: PlayerHero iinit -> constructsuper(0), this._secret(mn 7) = 99, this.ctorLog = this.ctorLog + 'H'
+  // 8: PlayerHero.computeScore -> return super.computeScore() + 7
+  // 9: PlayerHero.getHeroSecret -> return this._secret(mn 7)
+  // 10: PlayerHero.sumLoop(n) -> l2=0; l3=0; while (l3 < l1) { l2 = (l2 + l3)|0; l3++; } return l2;
+  // 11: PlayerHero.spinForever() -> while(true){}
+  // 12: PlayerHero.testTypes(x) -> return [x is IScorable, x as IScorable, x as String, x is BaseEntity]
+  // 13: IScorable iinit (noop)
+  const retVoid = [0x47];
+  const baseIinitCode = [
+    0xd0, 0x49, 0x00, // getlocal_0, constructsuper 0
+    0xd0, 0x24, 10, 0x61, 6, // this.BasePriv::_secret = 10
+    0xd0, 0x2c, 5, 0x61, 15, // this.ctorLog = "BaseEntity"
+    0x47,
+  ];
+  const baseComputeCode = [0x24, 100, 0x48];
+  const baseGetSecretCode = [0xd0, 0x66, 6, 0x48];
+  const midIinitCode = [
+    0xd0, 0x49, 0x00, // constructsuper 0
+    0xd0, 0xd0, 0x66, 15, 0x2c, 6, 0xa0, 0x61, 15, // this.ctorLog = this.ctorLog + "MidEntity"
+    0x47,
+  ];
+  const midComputeCode = [0xd0, 0x45, 8, 0, 0x24, 50, 0xc5, 0x48]; // super.computeScore() + 50
+  const heroIinitCode = [
+    0xd0, 0x49, 0x00, // constructsuper 0
+    0xd0, 0x24, 99, 0x61, 7, // this.HeroPriv::_secret = 99
+    0xd0, 0xd0, 0x66, 15, 0x2c, 7, 0xa0, 0x61, 15, // this.ctorLog += "PlayerHero"
+    0x47,
+  ];
+  const heroComputeCode = [0xd0, 0x45, 8, 0, 0x24, 7, 0xc5, 0x48]; // super.computeScore() + 7
+  const heroGetSecretCode = [0xd0, 0x66, 7, 0x48];
+
+  // sumLoop(l1 = n):
+  //   0: pushbyte 0 (2b), setlocal_2 (1b)      [sum = 0]
+  //   3: pushbyte 0 (2b), setlocal_3 (1b)      [i = 0]
+  //   6: jump -> cond (+6 bytes -> pc 16)      (4b: 0x10 s24)
+  //  10: label                                 (1b: 0x09)
+  //  11: getlocal_2, getlocal_3, add_i, setlocal_2 (4b)
+  //  15: inclocal_i 3                          (2b: 0xc2 0x03)
+  //  17: getlocal_3, getlocal_1, iflt -11      (6b: 0xd3 0xd1 0x15 s24 -> target pc=10 => off = 10 - 23 = -13)
+  //  23: getlocal_2, returnvalue               (2b)
+  const loopBody = [
+    0x09, // pc 10
+    0xd2, 0xd3, 0xc5, 0xd6, // pc 11..14
+    0xc2, 0x03, // pc 15..16
+  ];
+  const condStartOffset = loopBody.length; // jump over loopBody (7 bytes)
+  const backJumpOff = -(loopBody.length + 2 + 4); // target pc 10 from pc (10 + 7 + 6 = 23) => -13
+  const sumLoopCode = [
+    0x24, 0, 0xd6, // l2 = 0
+    0x24, 0, 0xd7, // l3 = 0
+    0x10, ...encS24(condStartOffset), // jump to cond
+    ...loopBody,
+    0xd3, 0xd1, 0x15, ...encS24(backJumpOff), // if (l3 < l1) jump to loopBody
+    0xd2, 0x48, // return l2
+  ];
+
+  // spinForever(): label; jump -5
+  const spinCode = [0x09, 0x10, ...encS24(-5), 0x47];
+
+  // testTypes(l1): [l1 is IScorable(2), l1 as IScorable(2), l1 as String(14), l1 is BaseEntity(3)]
+  const testTypesCode = [
+    0xd1, 0xb2, 2,
+    0xd1, 0x86, 2,
+    0xd1, 0x86, 14,
+    0xd1, 0xb2, 3,
+    0x56, 4, // newarray 4
+    0x48,
+  ];
+
+  const methodSpecs = [
+    { params: 0, locals: 1, code: retVoid },        // 0 script init
+    { params: 0, locals: 1, code: retVoid },        // 1 cinit
+    { params: 0, locals: 1, code: baseIinitCode },  // 2 BaseEntity.iinit
+    { params: 0, locals: 1, code: baseComputeCode },// 3 BaseEntity.computeScore
+    { params: 0, locals: 1, code: baseGetSecretCode },// 4 BaseEntity.getBaseSecret
+    { params: 0, locals: 1, code: midIinitCode },   // 5 MidEntity.iinit
+    { params: 0, locals: 1, code: midComputeCode }, // 6 MidEntity.computeScore
+    { params: 0, locals: 1, code: heroIinitCode },  // 7 PlayerHero.iinit
+    { params: 0, locals: 1, code: heroComputeCode },// 8 PlayerHero.computeScore
+    { params: 0, locals: 1, code: heroGetSecretCode },// 9 PlayerHero.getHeroSecret
+    { params: 1, locals: 4, code: sumLoopCode },    // 10 PlayerHero.sumLoop
+    { params: 0, locals: 1, code: spinCode },       // 11 PlayerHero.spinForever
+    { params: 1, locals: 2, code: testTypesCode },  // 12 PlayerHero.testTypes
+    { params: 0, locals: 1, code: retVoid },        // 13 IScorable.iinit
+  ];
+
+  const abcOut: number[] = [];
+  // ABC version 46.16
+  abcOut.push(16, 0, 46, 0);
+  // ints=0, uints=0, doubles=0
+  abcOut.push(0, 0, 0);
+  // strings
+  abcOut.push(...encU30(strings.length + 1));
+  for (const s of strings) abcOut.push(...encStr(s));
+  // namespaces
+  abcOut.push(...encU30(namespaces.length + 1));
+  for (const [kind, nameIdx] of namespaces) abcOut.push(kind, ...encU30(nameIdx));
+  // nsSets = 0
+  abcOut.push(0);
+  // multinames
+  abcOut.push(...encU30(multinames.length + 1));
+  for (const [nsIdx, strIdx] of multinames) abcOut.push(0x07, ...encU30(nsIdx), ...encU30(strIdx));
+
+  // method_info
+  abcOut.push(...encU30(methodSpecs.length));
+  for (const m of methodSpecs) {
+    abcOut.push(...encU30(m.params), 0); // paramCount, returnType=0(*)
+    for (let p = 0; p < m.params; p++) abcOut.push(0);
+    abcOut.push(0, 0); // name=0, flags=0
+  }
+  // metadata = 0
+  abcOut.push(0);
+
+  // 4 classes: 0=IScorable, 1=BaseEntity, 2=MidEntity, 3=PlayerHero
+  abcOut.push(...encU30(4));
+  // Instance 0: IScorable (interface flag=0x04, super=0, ifaces=0, iinit=13, traits=0)
+  abcOut.push(...encU30(2), 0, 0x04, 0, ...encU30(13), 0);
+  // Instance 1: BaseEntity (super=Sprite(1), flags=0, ifaces=0, iinit=2, traits=4: _secret slot, ctorLog slot, computeScore, getBaseSecret)
+  abcOut.push(...encU30(3), ...encU30(1), 0, 0, ...encU30(2), 4);
+  abcOut.push(...encU30(6), 0x00, 1, 0, 0); // slot _secret (BaseEntityPriv)
+  abcOut.push(...encU30(15), 0x00, 2, 0, 0); // slot ctorLog
+  abcOut.push(...encU30(8), 0x01, 0, ...encU30(3)); // method computeScore -> m3
+  abcOut.push(...encU30(9), 0x01, 0, ...encU30(4)); // method getBaseSecret -> m4
+  // Instance 2: MidEntity (super=BaseEntity(3), flags=0, ifaces=0, iinit=5, traits=1: computeScore)
+  abcOut.push(...encU30(4), ...encU30(3), 0, 0, ...encU30(5), 1);
+  abcOut.push(...encU30(8), 0x01, 0, ...encU30(6)); // method computeScore -> m6
+  // Instance 3: PlayerHero (super=MidEntity(4), flags=0, ifaces=[IScorable(2)], iinit=7, traits=6)
+  abcOut.push(...encU30(5), ...encU30(4), 0, 1, ...encU30(2), ...encU30(7), 6);
+  abcOut.push(...encU30(7), 0x00, 1, 0, 0); // slot _secret (PlayerHeroPriv)
+  abcOut.push(...encU30(8), 0x01, 0, ...encU30(8)); // method computeScore -> m8
+  abcOut.push(...encU30(10), 0x01, 0, ...encU30(9)); // method getHeroSecret -> m9
+  abcOut.push(...encU30(11), 0x01, 0, ...encU30(10)); // method sumLoop -> m10
+  abcOut.push(...encU30(12), 0x01, 0, ...encU30(11)); // method spinForever -> m11
+  abcOut.push(...encU30(13), 0x01, 0, ...encU30(12)); // method testTypes -> m12
+
+  // class_info (4 classes, all cinit=1, traits=0)
+  for (let c = 0; c < 4; c++) abcOut.push(...encU30(1), 0);
+
+  // script_info (1 script, init=0, 4 class traits)
+  abcOut.push(1, 0, 4);
+  abcOut.push(...encU30(2), 0x04, 1, 0); // IScorable -> class 0
+  abcOut.push(...encU30(3), 0x04, 2, 1); // BaseEntity -> class 1
+  abcOut.push(...encU30(4), 0x04, 3, 2); // MidEntity -> class 2
+  abcOut.push(...encU30(5), 0x04, 4, 3); // PlayerHero -> class 3
+
+  // method_body_info
+  abcOut.push(...encU30(methodSpecs.length));
+  for (let mi = 0; mi < methodSpecs.length; mi++) {
+    const m = methodSpecs[mi];
+    abcOut.push(
+      ...encU30(mi), // method index
+      16, // maxStack
+      ...encU30(m.locals), // localCount
+      0, // initScopeDepth
+      8, // maxScopeDepth
+      ...encU30(m.code.length),
+      ...m.code,
+      0, // exceptionCount
+      0  // traitCount
+    );
+  }
+
+  // Create a valid 2x2 embedded PNG bitmap for SymbolClass BitmapData test
+  const sampleBmd = new avm2Sandbox.AS3BitmapData(4, 4, true, 0xff22cc88);
+  const embeddedPngUrl = sampleBmd.toDataUrl();
+
+  const prog = {
+    v: 2, swfVer: 10, fps: 30, w: 640, h: 480, bg: '#0f172a', fc: 1,
+    dc: 'PlayerHero', l: [], sh: {}, et: {}, bt: {}, sp: {}, sc: {},
+    bm: { 42: { w: 4, h: 4, u: embeddedPngUrl } },
+    sym: { 0: 'PlayerHero' },
+    abc: [{ n: 'phase12_test', b64: Buffer.from(abcOut).toString('base64') }],
+    fr: [[]],
+  };
+
+  const stageSvg = new MockSvgNode('svg');
+  const rt = new avm2Sandbox.ASTAVM2Runtime(Buffer.from(JSON.stringify(prog)).toString('base64'), { engine: { vars: {} } });
+  rt.mount(stageSvg, stageSvg);
+
+  const hero = rt.rootDoc;
+  assert.ok(hero, 'PlayerHero Document Class must mount');
+
+  // 1) 3-level constructsuper chain ran cleanly without recursion!
+  assert.equal(hero.ctorLog, 'BaseEntityMidEntityPlayerHero', '3-level constructsuper chain must run Base -> Mid -> Hero in order');
+
+  // 2) 3-level super.computeScore() override chain (100 + 50 + 7 = 157)
+  assert.equal(hero.computeScore(), 157, '3-level super.computeScore() chain must compute 100 + 50 + 7 = 157 without infinite recursion');
+
+  // 3) Private namespace isolation between BaseEntity._secret (10) and PlayerHero._secret (99)
+  assert.equal(hero.getBaseSecret(), 10, 'BaseEntity private _secret must remain 10');
+  assert.equal(hero.getHeroSecret(), 99, 'PlayerHero private _secret must remain 99 (no collision with BaseEntity)');
+
+  // 4) Interface checking & astype null-on-mismatch
+  const typeRes = hero.testTypes(hero);
+  assert.equal(typeRes[0], true, 'hero is IScorable must be true');
+  assert.equal(typeRes[1], hero, 'hero as IScorable must return hero');
+  assert.equal(typeRes[2], null, 'hero as String must return null (not hero!)');
+  assert.equal(typeRes[3], true, 'hero is BaseEntity must be true');
+
+  // 5) Reflection & new flash.* stdlib constants/geometry
+  assert.equal(rt._globalScope.getQualifiedClassName(hero), 'PlayerHero');
+  assert.equal(rt._globalScope.getQualifiedSuperclassName(hero), 'MidEntity');
+  assert.equal(rt._globalScope.getQualifiedClassName(rt.stage), 'flash.display::Stage');
+  const appDomain = rt._classes.get('flash.system.ApplicationDomain').staticObj.currentDomain;
+  assert.equal(appDomain.hasDefinition('PlayerHero'), true);
+  assert.equal(appDomain.getDefinition('flash.display::BitmapData'), rt._classes.get('flash.display.BitmapData'));
+  assert.equal(rt._classes.get('flash.display.StageScaleMode').staticObj.NO_SCALE, 'noScale');
+  const v1 = new avm2Sandbox.AS3Vector3D(1, 0, 0);
+  const v2 = new avm2Sandbox.AS3Vector3D(0, 1, 0);
+  const cross = v1.crossProduct(v2);
+  assert.equal(cross.z, 1, 'Vector3D.crossProduct(X, Y) must equal Z');
+
+  // 6) Pure-SVG BitmapData (lazy Uint32Array + pure-JS PNG encoder) + Bitmap (<image>, zero <canvas>)
+  const bmd = new avm2Sandbox.AS3BitmapData(16, 16, true, 0x00000000);
+  assert.equal(bmd._pixels, null, 'Fresh BitmapData must defer Uint32Array allocation until pixel mutation');
+  bmd.fillRect(new avm2Sandbox.AS3Rectangle(2, 2, 6, 6), 0xffff0055);
+  bmd.setPixel32(0, 0, 0x80112233);
+  assert.equal(bmd.getPixel32(0, 0), 0x80112233);
+  assert.equal(bmd.getPixel(3, 3), 0xff0055);
+  assert.equal(bmd.hitTest(new avm2Sandbox.AS3Point(0, 0), 0xff, new avm2Sandbox.AS3Point(3, 3)), true);
+  assert.equal(bmd.hitTest(new avm2Sandbox.AS3Point(0, 0), 0xff, new avm2Sandbox.AS3Point(10, 10)), false);
+  const boundsRect = bmd.getColorBoundsRect(0xffffffff, 0xffff0055, true);
+  assert.equal(boundsRect.x, 2);
+  assert.equal(boundsRect.width, 6);
+  const pngUrl = bmd.toDataUrl();
+  assert.ok(pngUrl.startsWith('data:image/png;base64,'), 'BitmapData.toDataUrl() must produce pure-JS PNG data URL');
+  const pngRaw = Buffer.from(pngUrl.slice('data:image/png;base64,'.length), 'base64');
+  assert.equal(pngRaw[0], 0x89);
+  assert.equal(pngRaw[1], 0x50); // 'P'
+  assert.equal(pngRaw.readUInt32BE(16), 16, 'PNG IHDR width must be 16');
+  assert.equal(pngRaw.readUInt32BE(20), 16, 'PNG IHDR height must be 16');
+
+  const bmp = new avm2Sandbox.AS3Bitmap(rt, bmd);
+  hero.addChild(bmp);
+  rt.stage._syncSvg(mockDoc);
+  assert.ok(bmp._imgEl && bmp._imgEl.tagName === 'image', 'AS3Bitmap must render pure W3C SVG <image>');
+  assert.equal(bmp._imgEl.getAttribute('width'), '16');
+  assert.equal(bmp._imgEl.getAttribute('href'), pngUrl);
+
+  // 7) Offline Loader.loadBytes(ByteArray) -> decodes PNG & fires OPEN, PROGRESS, INIT, COMPLETE
+  const ba = rt._instantiateClass(rt._classes.get('flash.utils.ByteArray'), []);
+  for (let i = 0; i < pngRaw.length; i++) ba.writeByte(pngRaw[i]);
+  const ldr = new avm2Sandbox.AS3Loader(rt);
+  const ldrEvents: string[] = [];
+  ldr.contentLoaderInfo.addEventListener('open', () => ldrEvents.push('open'));
+  ldr.contentLoaderInfo.addEventListener('progress', () => ldrEvents.push('progress'));
+  ldr.contentLoaderInfo.addEventListener('init', () => ldrEvents.push('init'));
+  ldr.contentLoaderInfo.addEventListener('complete', () => ldrEvents.push('complete'));
+  ldr.loadBytes(ba);
+  assert.deepEqual(ldrEvents, ['open', 'progress', 'init', 'complete'], 'Loader.loadBytes must dispatch OPEN -> PROGRESS -> INIT -> COMPLETE');
+  assert.ok(ldr.content instanceof avm2Sandbox.AS3Bitmap, 'Loader.content must be AS3Bitmap');
+  assert.equal(ldr.contentLoaderInfo.width, 16);
+  assert.equal(ldr.contentLoaderInfo.height, 16);
+
+  // 8) Phase 2 Flat ABC IR vs Lazy Basic-Block Native JS JIT Parity, Budget Guard & Real Speed Benchmark!
+  const N = 10000;
+  const expectedSum = (N * (N - 1)) / 2;
+  const jitBefore = rt._jitCompiledCount;
+  // Calls 1..3 run on Flat IR interpreter
+  rt._budgetRemaining = 450000;
+  assert.equal(hero.sumLoop(N), expectedSum, 'Flat IR sumLoop(10000) must match exact sum');
+  rt._budgetRemaining = 450000;
+  assert.equal(hero.sumLoop(N), expectedSum);
+  rt._budgetRemaining = 450000;
+  assert.equal(hero.sumLoop(N), expectedSum);
+  assert.equal(rt._jitCompiledCount, jitBefore, 'sumLoop JIT should not compile before hot threshold (4 calls)');
+
+  // Call 4 triggers Lazy Native JS JIT compilation!
+  rt._budgetRemaining = 450000;
+  assert.equal(hero.sumLoop(N), expectedSum, 'Lazy JIT sumLoop(10000) must match exact sum');
+  assert.equal(rt._jitCompiledCount, jitBefore + 1, 'Hot sumLoop method must compile via Lazy Basic-Block JS JIT at call 4');
+  assert.ok(rt._jitCalls >= 1, 'Hot method must execute on Native JS JIT path');
+
+  // Benchmark: 50 calls × 10,000-iteration AVM2 loop (500,000 loop iterations = ~4.5M AVM2 opcodes!)
+  const benchRuns = 40;
+  const tJitStart = Number(process.hrtime.bigint()) / 1e6;
+  for (let r = 0; r < benchRuns; r++) {
+    rt._budgetRemaining = 450000;
+    const res = hero.sumLoop(N);
+    if (res !== expectedSum) throw new Error('JIT parity mismatch');
+  }
+  const jitMs = Number(process.hrtime.bigint()) / 1e6 - tJitStart;
+
+  // Compare against Flat IR (same exact method with JIT disabled on a fresh runtime)
+  const rtIrOnly = new avm2Sandbox.ASTAVM2Runtime(Buffer.from(JSON.stringify(prog)).toString('base64'), { engine: { vars: {} } });
+  rtIrOnly._jitDisabled = true;
+  rtIrOnly.mount(new MockSvgNode('svg'), new MockSvgNode('svg'));
+  const heroIr = rtIrOnly.rootDoc;
+  // Warm up IR once
+  rtIrOnly._budgetRemaining = 450000;
+  heroIr.sumLoop(N);
+  const tIrStart = Number(process.hrtime.bigint()) / 1e6;
+  for (let r = 0; r < benchRuns; r++) {
+    rtIrOnly._budgetRemaining = 450000;
+    const res = heroIr.sumLoop(N);
+    if (res !== expectedSum) throw new Error('IR parity mismatch');
+  }
+  const irMs = Number(process.hrtime.bigint()) / 1e6 - tIrStart;
+  const speedup = irMs / Math.max(0.01, jitMs);
+  assert.ok(speedup > 2.0, `Expected Native JS JIT to be >2x faster than Flat IR interpreter (got ${speedup.toFixed(1)}x: IR=${irMs.toFixed(2)}ms vs JIT=${jitMs.toFixed(2)}ms)`);
+
+  // Verify budget guard STILL protects infinite loops after JIT compilation!
+  let jitBudgetTriggered = false;
+  for (let attempt = 0; attempt < 5; attempt++) {
+    rt._budgetRemaining = 1000;
+    try {
+      hero.spinForever();
+    } catch (err: any) {
+      if (err && err.name === 'AVM2BudgetExceededError') jitBudgetTriggered = true;
+    }
+  }
+  assert.equal(jitBudgetTriggered, true, 'JIT-compiled infinite loop must still throw AVM2BudgetExceededError');
+
+  const rep = rt.getDebugReport();
+  assert.ok(rep.runtimeSnapshot.irCompiledMethods > 0 && rep.runtimeSnapshot.jitCompiledMethods > 0, 'getDebugReport must expose IR & JIT counters');
+
+  rtIrOnly.destroy();
+  rt.destroy();
+  console.log(`✓ Test 11 passed: AVM2 Phase 1+2 Parity (3-level super, private ns, interfaces, pure-SVG BitmapData/Bitmap/Loader) & JIT Benchmark (400k loop iters: Flat-IR=${irMs.toFixed(2)}ms vs Native-JIT=${jitMs.toFixed(2)}ms -> ${speedup.toFixed(1)}x speedup!)`);
+}
+
 (async () => {
   await testSwfSoundEngine();
   await testPureSvgVisualFx();
@@ -2266,6 +2707,7 @@ async function testFlashPolishAndSpeedUpgrades() {
   await testAvm1PreloaderSelfCompletion();
   await testSwfRuntimeFailureWatchdog();
   await testFlashPolishAndSpeedUpgrades();
+  await testAvm2Phase1And2JitParity();
   console.log('ALL RUFFLE-PARITY SWF ENGINE TESTS PASSED!');
   process.exit(0);
 })();
