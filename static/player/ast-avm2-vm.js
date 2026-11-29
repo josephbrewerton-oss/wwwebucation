@@ -96,35 +96,102 @@
     constructor(targetOverride) {
       this._eventTarget = targetOverride || this;
       this._astListeners = new Map();
+      this._astListenerSeq = 0;
     }
     getEventParent() { return this._eventParent || this.parent || null; }
     addEventListener(type, listener, useCapture, priority) {
       if (!type || typeof listener !== 'function') return;
       const k = String(type);
-      const list = this._astListeners.get(k) || [];
-      list.push({ fn: listener, capture: Boolean(useCapture), priority: Number(priority) || 0 });
-      this._astListeners.set(k, list);
+      const capture = Boolean(useCapture);
+      const prio = Number.isFinite(Number(priority)) ? Number(priority) : 0;
+      let list = this._astListeners.get(k);
+      if (!list) {
+        list = [];
+        this._astListeners.set(k, list);
+      }
+      for (let i = 0; i < list.length; i++) {
+        if (list[i].fn === listener && list[i].capture === capture) {
+          list[i].priority = prio;
+          list.sort((a, b) => (b.priority - a.priority) || (a.seq - b.seq));
+          return;
+        }
+      }
+      list.push({ fn: listener, capture, priority: prio, seq: ++this._astListenerSeq });
+      list.sort((a, b) => (b.priority - a.priority) || (a.seq - b.seq));
     }
     removeEventListener(type, listener, useCapture) {
-      const list = this._astListeners.get(String(type || ''));
+      if (!type || typeof listener !== 'function') return;
+      const k = String(type);
+      const capture = Boolean(useCapture);
+      const list = this._astListeners.get(k);
       if (!list) return;
-      const idx = list.findIndex((e) => e.fn === listener && e.capture === Boolean(useCapture));
-      if (idx >= 0) list.splice(idx, 1);
+      for (let i = list.length - 1; i >= 0; i--) {
+        if (list[i].fn === listener && list[i].capture === capture) {
+          list.splice(i, 1);
+          break;
+        }
+      }
+      if (list.length === 0) this._astListeners.delete(k);
     }
     hasEventListener(type) {
       const list = this._astListeners.get(String(type || ''));
       return Boolean(list && list.length > 0);
     }
-    willTrigger(type) { return this.hasEventListener(type); }
+    willTrigger(type) {
+      let cur = this;
+      const seen = new Set();
+      while (cur && !seen.has(cur)) {
+        seen.add(cur);
+        if (typeof cur.hasEventListener === 'function' && cur.hasEventListener(type)) return true;
+        cur = typeof cur.getEventParent === 'function' ? cur.getEventParent() : null;
+      }
+      return false;
+    }
+    _invokePhase(ev, captureOnly) {
+      const list = this._astListeners.get(ev.type);
+      if (!list || list.length === 0) return;
+      const snapshot = list.slice();
+      for (let i = 0; i < snapshot.length; i++) {
+        if (snapshot[i].capture !== captureOnly) continue;
+        snapshot[i].fn.call(this._eventTarget, ev);
+        if (ev._stopImmediate) return;
+      }
+    }
     dispatchEvent(ev) {
       if (!ev || !ev.type) return false;
       ev.target = this._eventTarget;
-      ev.currentTarget = this._eventTarget;
+      ev._stopProp = false;
+      ev._stopImmediate = false;
+      const ancestors = [];
+      const seen = new Set([this]);
+      let cur = typeof this.getEventParent === 'function' ? this.getEventParent() : null;
+      while (cur && !seen.has(cur)) {
+        seen.add(cur);
+        ancestors.push(cur);
+        cur = typeof cur.getEventParent === 'function' ? cur.getEventParent() : null;
+      }
+      // 1. Capture phase (top ancestor down)
+      ev.eventPhase = 1;
+      for (let i = ancestors.length - 1; i >= 0; i--) {
+        const a = ancestors[i];
+        ev.currentTarget = a._eventTarget || a;
+        if (typeof a._invokePhase === 'function') a._invokePhase(ev, true);
+        if (ev._stopProp) return !ev.isDefaultPrevented();
+      }
+      // 2. Target phase
       ev.eventPhase = 2;
-      const list = (this._astListeners.get(ev.type) || []).slice();
-      for (let i = 0; i < list.length; i++) {
-        if (!list[i].capture) list[i].fn.call(this._eventTarget, ev);
-        if (ev._stopImmediate) break;
+      ev.currentTarget = this._eventTarget;
+      this._invokePhase(ev, false);
+      if (ev._stopProp) return !ev.isDefaultPrevented();
+      // 3. Bubble phase (parent up)
+      if (ev.bubbles) {
+        ev.eventPhase = 3;
+        for (let i = 0; i < ancestors.length; i++) {
+          const a = ancestors[i];
+          ev.currentTarget = a._eventTarget || a;
+          if (typeof a._invokePhase === 'function') a._invokePhase(ev, false);
+          if (ev._stopProp) break;
+        }
       }
       return !ev.isDefaultPrevented();
     }
@@ -2815,7 +2882,10 @@
       this._width = (def && def.w) || 200;
       this._height = (def && def.h) || 28;
       this._fontSize = (def && def.fs) || 16;
-      this._textColor = def && def.col ? parseInt(String(def.col).replace('#', ''), 16) || 0xffffff : 0xffffff;
+      const parsedCol = def && def.col !== undefined && def.col !== null
+        ? parseInt(String(def.col).replace('#', ''), 16)
+        : NaN;
+      this._textColor = Number.isNaN(parsedCol) ? 0xffffff : (parsedCol & 0xffffff);
       this._align = def && def.al === 1 ? 'right' : def && def.al === 2 ? 'center' : 'left';
       this._border = Boolean(def && def.bd);
       this._borderColor = 0x475569;
@@ -2824,6 +2894,7 @@
       this._maxChars = (def && def.mx) || 0;
       this._displayAsPassword = Boolean(def && def.pw);
       this._multiline = Boolean(def && def.ml);
+      this._wordWrap = Boolean(def && (def.ww || def.ml));
       this._selectable = true;
       this._defaultTextFormat = new AS3TextFormat('system-ui, sans-serif', this._fontSize, this._textColor, false, false, false, '', '', this._align);
       this._localBBox = { x: (def && def.x) || 0, y: (def && def.y) || 0, w: this._width, h: this._height };
@@ -2846,6 +2917,20 @@
         this._markTextDirty();
       }
     }
+    get length() { return this._text.length; }
+    get numLines() { return this._text ? this._text.split(/\r\n|\r|\n/).length : 1; }
+    get textWidth() { return this._text.length * this._fontSize * 0.6; }
+    get textHeight() { return this.numLines * this._fontSize * 1.2; }
+    get autoSize() { return this._autoSize || 'none'; }
+    set autoSize(v) { this._autoSize = String(v || 'none'); }
+    get wordWrap() { return Boolean(this._wordWrap); }
+    set wordWrap(v) { this._wordWrap = Boolean(v); }
+    get multiline() { return Boolean(this._multiline); }
+    set multiline(v) { this._multiline = Boolean(v); }
+    get selectable() { return this._selectable !== false; }
+    set selectable(v) { this._selectable = Boolean(v); }
+    get restrict() { return this._restrict !== undefined ? this._restrict : null; }
+    set restrict(v) { this._restrict = v === null || v === undefined ? null : String(v); }
     get htmlText() { return this._text; }
     set htmlText(v) {
       let clean = String(v ?? '');
@@ -2973,34 +3058,89 @@
           this._bgRectEl.setAttribute('y', fmtN(by));
           this._bgRectEl.setAttribute('width', fmtN(bw));
           this._bgRectEl.setAttribute('height', fmtN(bh));
-          this._bgRectEl.setAttribute('fill', this._background ? hexFromRgbInt(this._backgroundColor) : 'rgba(15,23,42,0.72)');
-          this._bgRectEl.setAttribute('stroke', this._focused ? '#38bdf8' : hexFromRgbInt(this._borderColor));
-          this._bgRectEl.setAttribute('stroke-width', this._focused ? '1.5' : '1');
+          this._bgRectEl.setAttribute('fill', this._background ? hexFromRgbInt(this._backgroundColor) : 'transparent');
+          if (this._focused) {
+            this._bgRectEl.setAttribute('stroke', '#38bdf8');
+            this._bgRectEl.setAttribute('stroke-width', '1.5');
+          } else if (this._border) {
+            this._bgRectEl.setAttribute('stroke', hexFromRgbInt(this._borderColor));
+            this._bgRectEl.setAttribute('stroke-width', '1');
+          } else {
+            this._bgRectEl.setAttribute('stroke', 'none');
+            this._bgRectEl.setAttribute('stroke-width', '0');
+          }
+          if (this._type === 'input') {
+            this._bgRectEl.setAttribute('cursor', 'text');
+          } else {
+            this._bgRectEl.removeAttribute('cursor');
+          }
           this._bgRectEl.removeAttribute('display');
         } else {
           this._bgRectEl.setAttribute('display', 'none');
         }
 
         const anchor = this._align === 'right' ? 'end' : this._align === 'center' ? 'middle' : 'start';
-        const tx = this._align === 'right' ? bx + bw - 6 : this._align === 'center' ? bx + bw / 2 : bx + 6;
-        const ty = by + Math.min(bh - 4, Math.max(this._fontSize, bh * 0.72));
+        const tx = this._align === 'right' ? bx + bw - 4 : this._align === 'center' ? bx + bw / 2 : bx + 4;
+        const shown = this._displayAsPassword ? '•'.repeat(this._text.length) : this._text;
+        const lineH = Math.max(12, this._fontSize * 1.18);
+        const charW = Math.max(4, this._fontSize * 0.56);
+        const maxCharsPerLine = Math.max(1, Math.floor((bw - 8) / charW));
+        const shouldWrap = Boolean((this._multiline || this._wordWrap) && (shown.indexOf('\n') >= 0 || shown.indexOf('\r') >= 0 || shown.length > maxCharsPerLine));
+
         this._textEl.setAttribute('x', fmtN(tx));
-        this._textEl.setAttribute('y', fmtN(ty));
         this._textEl.setAttribute('fill', hexFromRgbInt(this._textColor));
         this._textEl.setAttribute('font-size', String(this._fontSize));
         this._textEl.setAttribute('text-anchor', anchor);
+        if (this._type === 'input') {
+          this._textEl.setAttribute('cursor', 'text');
+        } else {
+          this._textEl.removeAttribute('cursor');
+        }
         if (this._defaultTextFormat && this._defaultTextFormat.bold) {
           this._textEl.setAttribute('font-weight', '700');
         }
-        const shown = this._displayAsPassword ? '•'.repeat(this._text.length) : this._text;
-        this._textEl.textContent = shown;
+
+        while (this._textEl.firstChild) this._textEl.removeChild(this._textEl.firstChild);
+        if (shouldWrap && doc) {
+          const rawParas = shown.split(/\r\n|\r|\n/);
+          const lines = [];
+          for (let p = 0; p < rawParas.length; p++) {
+            const words = rawParas[p].split(/\s+/);
+            let cur = '';
+            for (let w = 0; w < words.length; w++) {
+              const word = words[w];
+              if (!cur) {
+                cur = word;
+              } else if (cur.length + 1 + word.length <= maxCharsPerLine) {
+                cur += ' ' + word;
+              } else {
+                lines.push(cur);
+                cur = word;
+              }
+            }
+            lines.push(cur);
+          }
+          const firstY = by + Math.min(bh - 2, Math.max(this._fontSize * 0.92, lineH * 0.85));
+          this._textEl.setAttribute('y', fmtN(firstY));
+          for (let li = 0; li < lines.length; li++) {
+            const tsp = doc.createElementNS(SVG_NS, 'tspan');
+            tsp.setAttribute('x', fmtN(tx));
+            tsp.setAttribute('dy', li === 0 ? '0' : fmtN(lineH));
+            tsp.textContent = lines[li];
+            this._textEl.appendChild(tsp);
+          }
+        } else {
+          const ty = by + Math.min(bh - 2, Math.max(this._fontSize * 0.88, bh * 0.72));
+          this._textEl.setAttribute('y', fmtN(ty));
+          this._textEl.textContent = shown;
+        }
 
         if (this._focused && this._type === 'input') {
-          const estX = bx + 8 + shown.length * (this._fontSize * 0.56);
+          const estX = Math.min(bx + bw - 3, tx + shown.length * charW + 2);
           this._caretEl.setAttribute('x1', fmtN(estX));
           this._caretEl.setAttribute('x2', fmtN(estX));
-          this._caretEl.setAttribute('y1', fmtN(by + 4));
-          this._caretEl.setAttribute('y2', fmtN(by + bh - 4));
+          this._caretEl.setAttribute('y1', fmtN(by + 3));
+          this._caretEl.setAttribute('y2', fmtN(by + bh - 3));
           this._caretEl.removeAttribute('display');
         } else {
           this._caretEl.setAttribute('display', 'none');
@@ -6045,8 +6185,46 @@
 
     _opConstructSuper(ownerClass, obj, callArgs) {
       const superCls = ownerClass ? ownerClass.superClass : (obj && obj._as3Class ? obj._as3Class.superClass : null);
-      if (superCls && superCls.abc && superCls.instInfo) {
+      if (!superCls || !obj) return;
+      if (superCls.abc && superCls.instInfo) {
         this._execMethod(superCls.abc, superCls.instInfo.iinit, obj, callArgs, superCls.scopeChain, superCls);
+        return;
+      }
+      // Native Flash superclass constructor argument forwarding (Event, EventDispatcher, geom, Timer, Error)
+      const qn = superCls.qname || '';
+      if (obj instanceof AS3Event) {
+        if (callArgs.length > 0 && callArgs[0] !== undefined) obj.type = String(callArgs[0]);
+        if (callArgs.length > 1) obj.bubbles = Boolean(callArgs[1]);
+        if (callArgs.length > 2) obj.cancelable = Boolean(callArgs[2]);
+        if (obj instanceof AS3TextEvent && callArgs.length > 3) obj.text = String(callArgs[3] ?? '');
+        if (obj instanceof AS3ErrorEvent && callArgs.length > 3) obj.text = String(callArgs[3] ?? '');
+        if (obj instanceof AS3ProgressEvent) {
+          if (callArgs.length > 3) obj.bytesLoaded = Number(callArgs[3]) || 0;
+          if (callArgs.length > 4) obj.bytesTotal = Number(callArgs[4]) || 0;
+        }
+      } else if (qn === 'flash.events.EventDispatcher' || (obj instanceof BaseDispatcher && !(obj instanceof AS3DisplayObject))) {
+        if (callArgs.length > 0 && callArgs[0]) obj._eventTarget = callArgs[0];
+      } else if (obj instanceof AS3Point) {
+        if (callArgs.length > 0) obj.x = Number(callArgs[0]) || 0;
+        if (callArgs.length > 1) obj.y = Number(callArgs[1]) || 0;
+      } else if (obj instanceof AS3Rectangle) {
+        if (callArgs.length > 0) obj.x = Number(callArgs[0]) || 0;
+        if (callArgs.length > 1) obj.y = Number(callArgs[1]) || 0;
+        if (callArgs.length > 2) obj.width = Number(callArgs[2]) || 0;
+        if (callArgs.length > 3) obj.height = Number(callArgs[3]) || 0;
+      } else if (obj instanceof AS3Matrix) {
+        if (callArgs.length > 0) obj.a = Number(callArgs[0]);
+        if (callArgs.length > 1) obj.b = Number(callArgs[1]);
+        if (callArgs.length > 2) obj.c = Number(callArgs[2]);
+        if (callArgs.length > 3) obj.d = Number(callArgs[3]);
+        if (callArgs.length > 4) obj.tx = Number(callArgs[4]);
+        if (callArgs.length > 5) obj.ty = Number(callArgs[5]);
+      } else if (obj instanceof AS3Timer) {
+        if (callArgs.length > 0) obj._delay = Math.max(1, Number(callArgs[0]) || 16);
+        if (callArgs.length > 1) obj._repeatCount = Math.max(0, Number(callArgs[1]) | 0);
+      } else if (obj instanceof Error) {
+        if (callArgs.length > 0 && callArgs[0] !== undefined) obj.message = String(callArgs[0]);
+        if (callArgs.length > 1 && callArgs[1] !== undefined) obj.errorID = Number(callArgs[1]) | 0;
       }
     }
 
@@ -6180,7 +6358,7 @@
           case 0x35: case 0x36: case 0x37: case 0x38: case 0x39:
           case 0x3a: case 0x3b: case 0x3c: case 0x3d: case 0x3e:
           case 0x47: case 0x48: case 0x50: case 0x51: case 0x52:
-          case 0x57: case 0x64:
+          case 0x57: case 0x64: case 0x6b:
           case 0x70: case 0x71: case 0x72: case 0x73: case 0x74: case 0x75: case 0x76: case 0x77: case 0x78:
           case 0x81: case 0x82: case 0x83: case 0x84: case 0x85: case 0x87: case 0x88: case 0x89:
           case 0x90: case 0x91: case 0x93: case 0x95: case 0x96: case 0x97:
@@ -6532,6 +6710,7 @@
             return;
           }
           case 0x6a: lines.push(`_mn = ${emitMnExpr(i)}; _a = st[--sp]; st[sp++] = (_a && typeof _a === "object") ? (_a instanceof Map ? _a.delete(_mn.rawKey !== undefined ? _mn.rawKey : _mn.name) : delete _a[_mn.name]) : false;`); return;
+          case 0x6b: lines.push('_b = st[--sp]; _a = st[--sp]; st[sp++] = (_a && typeof _a === "object") ? (_a instanceof Map ? _a.delete(_b) : delete _a[String(_b)]) : false;'); return;
           case 0x6c: lines.push(`st[sp - 1] = rt._opGetSlot(st[sp - 1], ${a1});`); return;
           case 0x6d: lines.push(`_b = st[--sp]; _a = st[--sp]; rt._opSetSlot(_a, ${a1}, _b);`); return;
           case 0x6e: lines.push(`st[sp++] = rt._opGetSlot(sc[0] || rt._globalScope, ${a1});`); return;
@@ -7047,6 +7226,16 @@
                 }
                 break;
               }
+              case 0x6b: { // deletepropertylate
+                const key = stack.pop();
+                const obj = stack.pop();
+                if (obj && typeof obj === 'object') {
+                  stack.push(obj instanceof Map ? obj.delete(key) : delete obj[String(key)]);
+                } else {
+                  stack.push(false);
+                }
+                break;
+              }
               case 0x6c: stack.push(this._opGetSlot(stack.pop(), arg1[curIp])); break;
               case 0x6d: { const val = stack.pop(), obj = stack.pop(); this._opSetSlot(obj, arg1[curIp], val); break; }
               case 0x6e: stack.push(this._opGetSlot(scopes[0] || this._globalScope, arg1[curIp])); break;
@@ -7221,6 +7410,18 @@
       for (let i = 0; i < oldDefs.length; i++) oldDefs[i].parentNode.removeChild(oldDefs[i]);
       this._defsEl = defs;
       this._filterCache.clear();
+
+      // Flash Stage Viewport Clip (prevents off-stage tweens/physics bodies from bleeding past stage bounds)
+      const stageClip = doc.createElementNS(SVG_NS, 'clipPath');
+      stageClip.setAttribute('id', 'swf-stage-clip');
+      stageClip.setAttribute('data-swf-vm-def', '1');
+      const clipRect = doc.createElementNS(SVG_NS, 'rect');
+      clipRect.setAttribute('x', '0');
+      clipRect.setAttribute('y', '0');
+      clipRect.setAttribute('width', String(this.width));
+      clipRect.setAttribute('height', String(this.height));
+      stageClip.appendChild(clipRect);
+      defs.appendChild(stageClip);
 
       // Gradients
       const grads = Array.isArray(this.program.gr) ? this.program.gr : [];
@@ -7807,11 +8008,16 @@
         bgRect.setAttribute('fill', this.bgColor);
         this._container.appendChild(bgRect);
 
+        const clipWrap = doc.createElementNS(SVG_NS, 'g');
+        clipWrap.setAttribute('id', 'avm2-stage-clip-root');
+        clipWrap.setAttribute('clip-path', 'url(#swf-stage-clip)');
+
         this._rootGroup = doc.createElementNS(SVG_NS, 'g');
         this._rootGroup.setAttribute('id', 'avm2-root');
         if (this._rootGroup.style) this._rootGroup.style.isolation = 'isolate';
         else if (typeof this._rootGroup.setAttribute === 'function') this._rootGroup.setAttribute('style', 'isolation:isolate');
-        this._container.appendChild(this._rootGroup);
+        clipWrap.appendChild(this._rootGroup);
+        this._container.appendChild(clipWrap);
       }
 
       this._budgetRemaining = MAX_OPS_PER_TICK;
@@ -7962,14 +8168,76 @@
       }
     }
 
+    _hitTestOwnGraphics(node, sx, sy) {
+      if (!node || !node.graphics || !node.graphics._bbox) return false;
+      const b = node.graphics._bbox;
+      if (b.w <= 0 && b.h <= 0) return false;
+      const gt = node._writeGlobalTransformInto(_as3GtScratch);
+      const x1 = gt.x + b.x * gt.sx;
+      const y1 = gt.y + b.y * gt.sy;
+      const x2 = x1 + b.w * gt.sx;
+      const y2 = y1 + b.h * gt.sy;
+      const rx = x1 < x2 ? x1 : x2;
+      const ry = y1 < y2 ? y1 : y2;
+      const rw = x2 >= x1 ? x2 - x1 : x1 - x2;
+      const rh = y2 >= y1 ? y2 - y1 : y1 - y2;
+      return sx >= rx && sx < rx + rw && sy >= ry && sy < ry + rh;
+    }
+
+    _hasVisibleContentAt(node, sx, sy) {
+      if (!node || !node._visible) return false;
+      if (node instanceof AS3SimpleButton) {
+        return Boolean(node.enabled && node.hitTestPoint(sx, sy));
+      }
+      if (node instanceof AS3TextField || node instanceof AS3Bitmap || node instanceof AS3Shape) {
+        return typeof node.hitTestPoint === 'function' && node.hitTestPoint(sx, sy);
+      }
+      if (node.hitArea && typeof node.hitArea.hitTestPoint === 'function' && node.hitArea.hitTestPoint(sx, sy)) {
+        return true;
+      }
+      if (this._hitTestOwnGraphics(node, sx, sy)) return true;
+      if (node._children) {
+        for (let i = node._children.length - 1; i >= 0; i--) {
+          if (this._hasVisibleContentAt(node._children[i], sx, sy)) return true;
+        }
+      }
+      return false;
+    }
+
     _hitTestDeepest(node, sx, sy) {
       if (!node || !node._visible) return null;
-      if (node instanceof AS3SimpleButton && !node.enabled) return null;
-      if (node._children && node.mouseChildren !== false) {
-        for (let i = node._children.length - 1; i >= 0; i--) {
-          const hit = this._hitTestDeepest(node._children[i], sx, sy);
-          if (hit) return hit;
+      if (node instanceof AS3SimpleButton) {
+        return node.enabled && node.hitTestPoint(sx, sy) ? node : null;
+      }
+      if (node._children) {
+        if (node.mouseChildren !== false) {
+          for (let i = node._children.length - 1; i >= 0; i--) {
+            const hit = this._hitTestDeepest(node._children[i], sx, sy);
+            if (hit) return hit;
+          }
         }
+        if (node._isStage) return node;
+        if (node.mouseEnabled === false) return null;
+        if (node.hitArea && typeof node.hitArea.hitTestPoint === 'function' && node.hitArea.hitTestPoint(sx, sy)) {
+          return node;
+        }
+        if (this._hitTestOwnGraphics(node, sx, sy)) {
+          return node;
+        }
+        if (node.mouseChildren === false) {
+          for (let i = node._children.length - 1; i >= 0; i--) {
+            if (this._hasVisibleContentAt(node._children[i], sx, sy)) return node;
+          }
+        } else {
+          for (let i = node._children.length - 1; i >= 0; i--) {
+            const ch = node._children[i];
+            if (!ch || !ch._visible) continue;
+            if (ch instanceof AS3Shape && typeof ch.hitTestPoint === 'function' && ch.hitTestPoint(sx, sy)) {
+              return node;
+            }
+          }
+        }
+        return null;
       }
       if (node._isStage) return node;
       const shapeHasMouseListener =

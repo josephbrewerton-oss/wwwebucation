@@ -3176,6 +3176,128 @@ async function testBrowserNativeSwfLifting() {
   console.log('✓ Test 13 passed: Browser-Native SWF Lifting (Tag 87 DefineBinaryData -> mx.core.ByteArrayAsset + Zlib/XML, SoundStreamHead2/Block Stitching, Animated SVG <clipPath> Masks & Live DefineMorphShape Interpolation)');
 }
 
+async function testAvm2GameplaySpecParity() {
+  const avm2Code = fs.readFileSync(path.join(process.cwd(), 'static/player/ast-avm2-vm.js'), 'utf8');
+  const mockDoc = {
+    createElementNS: (_ns: string, tag: string) => new MockSvgNode(tag),
+    createElement: (tag: string) => new MockSvgNode(tag),
+  };
+  const sb: any = {
+    console, Math, Date, Number, String, Boolean, Array, Object, Map, Set, RegExp, JSON,
+    Error, TypeError, RangeError, ReferenceError, SyntaxError,
+    Uint8Array, Uint16Array, Uint32Array, Int8Array, Int16Array, Int32Array, Float32Array, Float64Array, DataView, ArrayBuffer,
+    TextEncoder, TextDecoder, parseInt, parseFloat, isNaN, isFinite,
+    atob: (s: string) => Buffer.from(s, 'base64').toString('binary'),
+    btoa: (s: string) => Buffer.from(s, 'binary').toString('base64'),
+    performance: { now: () => Date.now() },
+    document: mockDoc,
+    module: { exports: {} },
+  };
+  sb.globalThis = sb;
+  sb.window = sb;
+  vm.runInNewContext(avm2Code, sb);
+  const { ASTAVM2Runtime, AS3Sprite, AS3TextField, AS3Event } = sb.module.exports;
+
+  const prog = {
+    v: 2, swfVer: 10, w: 640, h: 480, fps: 30, bg: '#ffffff', fc: 1, as3: 1,
+    l: [], sh: {}, et: {}, bt: {}, sp: {}, fr: [[]], abc: [],
+  };
+  const stageSvg = new MockSvgNode('svg');
+  const container = new MockSvgNode('g');
+  stageSvg.appendChild(container);
+  const rt = new ASTAVM2Runtime(prog, { engine: { vars: {} }, doc: mockDoc, stageSvg, container });
+  rt.mount(container, stageSvg);
+
+  // 1) Stage viewport clipPath must wrap #avm2-root
+  const clipWrap = container.children.find((c: any) => c.getAttribute('id') === 'avm2-stage-clip-root');
+  assert.ok(clipWrap && clipWrap.getAttribute('clip-path') === 'url(#swf-stage-clip)', 'AVM2 must wrap #avm2-root in #swf-stage-clip');
+
+  // 2) DisplayObjectContainer empty-interior hit-testing must NOT block underlying TextField
+  const tf = new AS3TextField(rt, { x: 0, y: 0, w: 180, h: 36, fs: 24, col: '#000000', al: 0, t: 'EDITME', ed: 1, mx: 8 });
+  tf.x = 200;
+  tf.y = 200;
+  rt.rootDoc.addChild(tf);
+
+  const hudOverlay = new AS3Sprite(rt);
+  const cornerA = new AS3Sprite(rt);
+  cornerA.graphics.beginFill(0x333333, 1);
+  cornerA.graphics.drawRect(0, 0, 40, 40);
+  cornerA.graphics.endFill();
+  const cornerB = new AS3Sprite(rt);
+  cornerB.x = 580;
+  cornerB.y = 420;
+  cornerB.graphics.beginFill(0x333333, 1);
+  cornerB.graphics.drawRect(0, 0, 40, 40);
+  cornerB.graphics.endFill();
+  hudOverlay.addChild(cornerA);
+  hudOverlay.addChild(cornerB);
+  rt.rootDoc.addChild(hudOverlay);
+  rt.stage._syncSvg(mockDoc);
+
+  // Verify #000000 black text color is preserved (not coerced to #ffffff) and transparent unfocused fill
+  assert.equal(tf.textColor, 0x000000, 'Black #000000 TextField color must not fall back to white');
+  assert.equal(tf._textEl.getAttribute('fill'), '#000000', 'SVG text fill must render #000000');
+  assert.equal(tf._bgRectEl.getAttribute('fill'), 'transparent', 'Input TextField with background=false must render transparent fill');
+  assert.equal(tf.length, 6, 'TextField.length must return character count');
+
+  // Click center of tf (inside hudOverlay AABB, outside cornerA/cornerB) -> must focus tf!
+  let changeEvents = 0;
+  tf.addEventListener(AS3Event.CHANGE, () => { changeEvents++; });
+  rt.handleUniversalMediaInput({ kind: 'pointer-down', stageX: 250, stageY: 215 });
+  rt.handleUniversalMediaInput({ kind: 'pointer-up', stageX: 250, stageY: 215 });
+  assert.equal(rt.stage.focus, tf, 'Clicking through empty HUD container AABB must focus underlying input TextField');
+
+  rt.handleUniversalMediaInput({ kind: 'key-down', key: 'Backspace', code: 'Backspace', keyCode: 8 });
+  rt.handleUniversalMediaInput({ kind: 'key-up', key: 'Backspace', code: 'Backspace', keyCode: 8 });
+  assert.equal(tf.text, 'EDITM', 'Backspace must delete last character of focused input TextField');
+  assert.equal(tf.length, 5, 'TextField.length must update after Backspace');
+  assert.equal(changeEvents, 1, 'Editing input TextField must dispatch Event.CHANGE');
+
+  // Multiline wrapping must emit <tspan> lines
+  const multiTf = new AS3TextField(rt, { x: 0, y: 0, w: 100, h: 80, fs: 16, col: '#ffffff', al: 0, t: 'Words wrap across multiple SVG lines cleanly', ml: 1 });
+  rt.rootDoc.addChild(multiTf);
+  rt.stage._syncSvg(mockDoc);
+  assert.ok(multiTf._textEl.children.length >= 2, 'Multiline TextField must wrap into multiple <tspan> children');
+
+  // 3) FallbackEventDispatcher deduplication, priority sorting, and capture/target/bubble
+  const order: string[] = [];
+  const lowFn = () => { order.push('low'); };
+  const highFn = () => { order.push('high'); };
+  const parentSprite = new AS3Sprite(rt);
+  const childSprite = new AS3Sprite(rt);
+  parentSprite.addChild(childSprite);
+  parentSprite.addEventListener('ping', () => { order.push('parent-capture'); }, true, 0);
+  parentSprite.addEventListener('ping', () => { order.push('parent-bubble'); }, false, 0);
+  childSprite.addEventListener('ping', lowFn, false, -10);
+  childSprite.addEventListener('ping', highFn, false, 10);
+  childSprite.addEventListener('ping', highFn, false, 10); // duplicate must be ignored
+  childSprite.dispatchEvent(new AS3Event('ping', true));
+  assert.deepEqual(order, ['parent-capture', 'high', 'low', 'parent-bubble'], 'EventDispatcher must deduplicate, sort by priority, and propagate capture->target->bubble');
+
+  // 4) Native superclass constructsuper (0x49) argument forwarding (e.g. Box2DAS StepEvent extends Event calling super("onStep"))
+  const nativeEventCls = rt._classes.get('flash.events.Event');
+  assert.ok(nativeEventCls, 'flash.events.Event class descriptor must exist');
+  const stepEvInst = new AS3Event('', false, false);
+  const customStepCls = {
+    qname: 'Box2DAS.Common.StepEvent',
+    simpleName: 'StepEvent',
+    superClass: nativeEventCls,
+    abc: null,
+    instInfo: { iinit: -1 },
+    instanceTraits: new Map(),
+    staticTraits: new Map(),
+    privateTraits: new Map(),
+    staticObj: {},
+    scopeChain: [],
+  };
+  rt._opConstructSuper(customStepCls, stepEvInst, ['onStep', true, false]);
+  assert.equal(stepEvInst.type, 'onStep', 'constructsuper into native Event must preserve custom event type argument');
+  assert.equal(stepEvInst.bubbles, true, 'constructsuper into native Event must preserve bubbles argument');
+
+  rt.destroy();
+  console.log('✓ Test 14 passed: AVM2 Gameplay Spec Parity (Container Hit-Testing, TextField Editing/#000000/Wrapping, EventDispatcher Priority+Dedup, Native constructsuper, Stage ClipPath)');
+}
+
 (async () => {
   await testSwfSoundEngine();
   await testPureSvgVisualFx();
@@ -3190,6 +3312,7 @@ async function testBrowserNativeSwfLifting() {
   await testAvm2Phase1And2JitParity();
   await testAvm2Phase3FullSpecAndSpeed();
   await testBrowserNativeSwfLifting();
+  await testAvm2GameplaySpecParity();
   console.log('ALL RUFFLE-PARITY SWF ENGINE TESTS PASSED!');
   process.exit(0);
 })();
