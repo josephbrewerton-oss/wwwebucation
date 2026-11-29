@@ -578,7 +578,9 @@ async function testSvgClipPathMasks(sandbox: any) {
   const rt = new sandbox.ASTAVM2Runtime(extractSwfVmB64(res.astSource), { doc, stageSvg, container });
   rt.mount(container, stageSvg);
 
-  const tlClipPaths = stageSvg.querySelectorAll('clipPath');
+  const tlClipPaths = stageSvg
+    .querySelectorAll('clipPath')
+    .filter((cp) => (cp.getAttribute('id') || '').startsWith('as3-tl-mask-'));
   assert.ok(tlClipPaths.length >= 1, 'Expected timeline <clipPath> created in <defs>');
   assert.equal(tlClipPaths[0].getAttribute('data-swf-vm-def'), '1');
   assert.ok(tlClipPaths[0].querySelectorAll('path').length >= 1, 'Timeline <clipPath> must contain mask path geometry');
