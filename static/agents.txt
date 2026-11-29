@@ -20,8 +20,8 @@ Data-Protection: UK GDPR Art. 25, KCSIE, CAADCA/SOPIPA & DPDP Sec 5(3) Compliant
 #   (procedural audio, vector BSL avatar, AST/bytecode simulations & decodable books)
 #   runs 100% offline/air-gapped.
 # - Verified Data & Online-Use Savings (Measured vs. Conventional EdTech):
-#     * Initial Boot: ~28.1 KB total gzipped vs. 2.5–8 MB typical SPA (~99% saved; <1s on 2G).
-#     * All 77 Interactive Modules: ~319 KB total gzipped (~4.1 KB avg/module, ~6.1 KB/book)
+#     * Initial Boot: ~28.5 KB total gzipped vs. 2.5–8 MB typical SPA (~99% saved; <1s on 2G).
+#     * All 79 Interactive Modules: ~325 KB total gzipped (~4.1 KB avg/module, ~6.1 KB/book)
 #       vs. 150–400 MB conventional HTML5/PhET/SCORM suites (>99.8% saved).
 #     * BSL/Makaton Interpreter: ~64 KB gzipped vector avatar+lexicon vs. 150–300 MB per 30m
 #       video stream (~99.97% saved; 0 bps streaming).
@@ -70,10 +70,12 @@ Data-Protection: UK GDPR Art. 25, KCSIE, CAADCA/SOPIPA & DPDP Sec 5(3) Compliant
 #   to carve mechanical apertures and voids into single DOM nodes with zero overdraw,
 #   driven by single-cycle FMA 6-float affine matrix buffers (< 0.1 ms frame execution).
 # - Smartboard Whiteboard Ink: Native in-stage quadratic Bézier vector annotation layer.
-# - Lazy Pure-SVG SWF Runtime (AVM1 & AVM2): Optional on-demand Flash SWF execution via
-#   ast-avm1-vm.js (~69.3 KB gz) and ast-avm2-vm.js (~38.9 KB gz) with 0 KB added to
-#   initial SPA boot or native .astb cartridges. Renders 100% pure W3C SVG DOM (zero
-#   <canvas>, zero WebGL, zero external WASM emulators), procedural Web Audio sound,
+# - Lazy Pure-SVG SWF Runtime (Modular AVM1 & AVM2 Peer Stacks): Optional on-demand Flash
+#   SWF execution (FWS/CWS/ZWS LZMA) via ASTLazyLoader peer stacks — ast-swf-shared.js +
+#   7 AVM1 peers (ast-avm1-*.js, ~87.9 KB gz) and 7 AVM2 peers (ast-avm2-*.js, ~87.4 KB gz,
+#   164 opcodes, basic-block JIT, pure-SVG BitmapData, ByteArray zlib, XML, DefineBinaryData)
+#   with 0 KB added to initial SPA boot or native .astb cartridges. Renders 100% pure W3C SVG
+#   DOM (zero <canvas>, zero WebGL, zero external WASM emulators), procedural Web Audio sound,
 #   authentic Frame-1 preloader self-completion, and decoupled exclusive keyboard/pointer
 #   routing through site-gestures.js—bringing legacy 1998–2015 educational SWFs into the
 #   offline Local Vault with smartboard ink and BSL/Makaton layered on top.
@@ -88,7 +90,7 @@ Data-Protection: UK GDPR Art. 25, KCSIE, CAADCA/SOPIPA & DPDP Sec 5(3) Compliant
 #   window via the W3C Document Picture-in-Picture API (documentPictureInPicture).
 #
 # HARMONIOUS DECOUPLED DATA TIER (.ast & .astb)
-# - Declarative Single Source of Truth: All 77 simulations, decodable books, lessons, and
+# - Declarative Single Source of Truth: All 79 simulations, decodable books, lessons, and
 #   lexicons are authored as human-readable S-Expressions (.ast) and companion SVGs (.svg).
 # - Pre-Compiled Binary Bytecode (.astb / .astbs): Compiled with ASTB magic header,
 #   string table, and opcodes for sub-0.2 ms zero-copy binary deserialization.
@@ -147,7 +149,7 @@ Parameters:
   - preset (string, required): Canonical cartridge ID (e.g., 'velocity', 'electric-circuits', 'kinetic-gas', 'pythagoras', 'altar-anatomy')
 
 Tool: list_ast_simulations
-Description: Retrieves the catalog of all 77 certified vector curriculum cartridges with subjects, key stages, and physical invariant descriptors.
+Description: Retrieves the catalog of all 79 certified vector curriculum cartridges with subjects, key stages, and physical invariant descriptors.
 Parameters:
   - subject (string, optional): Filter by subject area (e.g., 'Physics', 'Chemistry', 'Maths', 'RE')
 

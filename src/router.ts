@@ -105,15 +105,17 @@ export async function handleRouteChange() {
   if (!outlet) return;
 
   const searchParams = new URLSearchParams(window.location.search);
+  const pathCartridgeMatch = normalized.match(/^\/c\/([a-z0-9_-]+)$/i);
+  const pathCartridgeId = pathCartridgeMatch ? pathCartridgeMatch[1] : null;
   const launcherCartridge = normalized === '/' ? (searchParams.get('app') || searchParams.get('preset')) : null;
-  let handler = launcherCartridge ? routes['/player'] : routes[normalized];
+  let handler = (launcherCartridge || pathCartridgeId) ? routes['/player'] : routes[normalized];
 
   if (!handler) {
     // 1. Check if route matches a declared cartridge mount address (e.g. /curriculum/geometry/pythagoras)
     const { getCartridgeByMount } = await import('./services/cartridgeStore');
     const mountedCartridge = getCartridgeByMount(normalized);
     if (mountedCartridge) {
-      window.history.replaceState({}, '', `${getBaseUrl()}player?preset=${mountedCartridge.id}`);
+      window.history.replaceState({}, '', `${getBaseUrl()}c/${encodeURIComponent(mountedCartridge.id)}/`);
       handler = routes['/player'];
     } else {
       // 2. Check harmonised curriculum route resolver for fuzzy and legacy aliases
@@ -143,14 +145,15 @@ export async function handleRouteChange() {
       const canonicalEl = document.querySelector('link[rel="canonical"]') as HTMLLinkElement | null;
       if (canonicalEl) {
         const cleanOrigin = window.location.origin;
-        const cleanPath = window.location.pathname;
+        const rawPath = window.location.pathname;
+        const cleanPath = rawPath.endsWith('/') ? rawPath : `${rawPath}/`;
         const cleanQuery = launcherCartridge ? `?app=${encodeURIComponent(launcherCartridge)}` : '';
         canonicalEl.href = `${cleanOrigin}${cleanPath}${cleanQuery}`;
       }
     } catch (_) {}
 
     // Notify PersistentAppShell (universal translator, iframe language sync, etc.)
-    window.dispatchEvent(new CustomEvent('spa:route-rendered', { detail: { path: launcherCartridge ? '/player' : normalized } }));
+    window.dispatchEvent(new CustomEvent('spa:route-rendered', { detail: { path: (launcherCartridge || pathCartridgeId) ? '/player' : normalized } }));
 
     // Zero-Forced-Reflow Guarantee:
     // Avoid synchronous layout queries (querySelector + scrollIntoView / scrollTo) immediately after mutating outlet DOM.

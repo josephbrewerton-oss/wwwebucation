@@ -76,7 +76,16 @@ jobs:
       - name: Build website
         run: |
           npm run build
-          cp dist/index.html dist/404.html
+
+          # Guard sitemap XML structure & self-canonical cartridge shells
+          head -n 1 dist/sitemap.xml | grep -q '^<?xml version="1.0" encoding="UTF-8"?>$' || {
+            echo "ERROR: dist/sitemap.xml missing valid XML declaration"
+            exit 1
+          }
+          if grep -q '?app=' dist/sitemap.xml; then
+            echo "ERROR: dist/sitemap.xml contains query-param ?app= URLs instead of canonical /c/<id>/ shells"
+            exit 1
+          fi
 
           # Guard low-bandwidth boot-shell budget & lazy-chunk modulepreload exclusions
           ENTRY_JS=$(ls dist/assets/index-*.js | head -n 1)
@@ -92,6 +101,7 @@ jobs:
           fi
         env:
           BASE_URL: /${{ github.event.repository.name }}/
+          SITE_URL: https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}
 
       - name: Setup GitHub Pages
         uses: actions/configure-pages@v6

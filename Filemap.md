@@ -57,12 +57,15 @@ Current active repository structure (Vite 8+ SPA, Edge AI Engine, PWA):
   - `src/services/jotter-db.ts` — Local student exercise jotter
 - `src/utils/`
   - `src/utils/sexprParser.ts` — S-Expression AST parser for curriculum logic
+  - `src/utils/swfAstParser.ts` — Client-side SWF (FWS/CWS/ZWS LZMA) to pure-SVG/AST transpiler entry point
+  - `src/utils/swf/` — 6 modular SWF parser submodules (bitstream/LZMA, shapes/morphs, bitmaps/fonts/sounds, ABC/AVM2, timelines/sprites, SVG/AST emission)
 
 ## Static Assets (`static/`)
 - `static/manifest.json` — PWA Web App Manifest
 - `static/sw.js` — Service worker script (Cache-first offline strategy)
 - `static/worker.html` — Sandboxed neural worker guest VM iframe daemon
 - `static/nano-map.ast` — Curriculum knowledge graph compiled in Lisp-like S-Expressions
+- `static/player/` — Standalone AST Vector Player (`ast-engine.js`, `site-gestures.js`, `player-gestures.ast`, `ast-lazy-loader.js`) plus modular lazy peer SWF micro-VMs (`ast-swf-shared.js`, 7 `ast-avm1-*.js`, 7 `ast-avm2-*.js`)
 - `static/manifests/`
   - `static/manifests/rag-index.json` — Complete local search & RAG index of all curriculum lessons
   - `static/manifests/lessons/*.json` — Pre-compiled JSON curriculum units
@@ -71,6 +74,7 @@ Current active repository structure (Vite 8+ SPA, Edge AI Engine, PWA):
 - `static/patterns/` — S-Expression question templates (.ast)
 
 ## Scripts (`scripts/`)
+- `scripts/generate-sitemap.mjs` — Google Search Console Sitemap 0.90 & HTTP-200 self-canonical route/cartridge shell generator
 - `scripts/compile-oak-manifest.cjs` — Ingests and compiles Oak curriculum into offline manifests
 - `scripts/generate-icons.py` — Vector logo and favicon asset generator
 - `scripts/setup-sdk.js` — Scaffolds local `@school-ai/edge-runtime` package

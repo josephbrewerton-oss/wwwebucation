@@ -446,7 +446,7 @@ export function createPlayerDrawerController(
 
     if (swfMeta?.isActionScript3) {
       showImportStatus(
-        `⚡ Imported "${cart.title}" (ActionScript 3.0 / AVM2 Beta) — core vector timelines & events run in pure SVG; complex AS3 frameworks, BitmapData shaders, Stage3D, and streaming video are not supported.`,
+        `⚡ Imported "${cart.title}" (ActionScript 3.0 / AVM2) — running offline in pure SVG (Stage3D/WebGL, Pixel Bender shaders, streaming video, and external network APIs are not supported).`,
         'success'
       );
     } else if (mode === 'run-to-convert') {

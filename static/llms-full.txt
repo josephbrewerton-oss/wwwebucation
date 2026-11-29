@@ -214,15 +214,15 @@ The player incorporates a world-first zero-video procedural 3D British Sign Lang
 
 ## 9. PhET Distillation & Pure-SVG Offline Flash (.swf) Compatibility Runtime
 
-The portal includes both a PhET distillation bridge (`ast-phet-bridge.js` & `src/utils/phetBridge.ts`) and a lazy, pure-SVG offline Flash SWF runtime (`src/utils/swfAstParser.ts`, `static/player/ast-avm1-vm.js`, `static/player/ast-avm2-vm.js`):
+The portal includes both a PhET distillation bridge (`ast-phet-bridge.js` & `src/utils/phetBridge.ts`) and a modular, lazy pure-SVG offline Flash SWF runtime (`src/utils/swfAstParser.ts` + 6 submodules in `src/utils/swf/`, `static/player/ast-swf-shared.js`, 7 AVM1 peers `ast-avm1-*.js`, and 7 AVM2 peers `ast-avm2-*.js`):
 - **PhET Distillation**: Strips megabytes of Scenery/Kite/Dot wrapper overhead from PhET HTML5/PhET-iO models into deterministic `< 4 KB` native AST S-Expressions preserving physical conservation laws.
-- **Lazy Pure-SVG Flash SWF Micro-VMs (Zero Initial Boot Cost)**: `ast-avm1-vm.js` (~69.3 KB gzipped) and `ast-avm2-vm.js` (~38.9 KB gzipped) load strictly on demand via `ASTLazyLoader` ONLY when an imported `.swf` cartridge mounts (`0 KB` added to initial portal boot or native `.astb` labs).
-- **100% Pure W3C SVG DOM**: Renders Flash vector shapes, gradients, bitmap `<pattern>` fills, `<filter>` visual FX, `DefineButton2` states, nested sprites, editable `DefineEditText`, and procedural Web Audio PCM/ADPCM sound synthesis with zero `<canvas>`, zero WebGL, and zero multi-megabyte WebAssembly emulators.
+- **Modular Lazy Pure-SVG Flash SWF Micro-VMs (Zero Initial Boot Cost)**: The AVM1 peer stack (`ast-swf-shared.js` + `ast-avm1-{core,widgets,movieclip,globals,stage,exec,vm}.js`, ~87.9 KB gzipped total) and AVM2 peer stack (`ast-avm2-{core,types,data,display,builtins,exec,vm}.js`, ~87.4 KB gzipped total) load strictly on demand via `ASTLazyLoader` ONLY when an imported `.swf` cartridge mounts (`0 KB` added to initial portal boot or native `.astb` labs).
+- **100% Pure W3C SVG DOM**: Transpiles uncompressed FWS, zlib CWS, and LZMA ZWS `.swf` binaries client-side into pure SVG vector shapes, gradients, morphs, animated masks, bitmap `<pattern>` fills, `<filter>` visual FX, `DefineButton2` states, `DefineFont3` glyphs, nested sprites, editable `DefineEditText`, and procedural Web Audio PCM/ADPCM sound synthesis with zero `<canvas>`, zero WebGL, and zero multi-megabyte WebAssembly emulators.
+- **164-Opcode AVM2 Execution & Basic-Block JIT**: ActionScript 3 support includes 164 ABC opcodes, basic-block JIT compilation, pure-SVG `BitmapData`/`Bitmap` rendering, `ByteArray` zlib compression, E4X `XML`, `DefineBinaryData`, display/event bubbling, `Timer`, `Sound`/`SoundChannel`, and `SharedObject` persistence.
 - **Decoupled Universal Media Input Bus & Authentic Preloader Lifecycle**: SWF runtimes subscribe as generic exclusive keyboard/pointer sinks on `site-gestures.js` (zero duplicate `window` listeners; smartboard ink and host controls remain intact) and let active Frame-1 preloaders (`onEnterFrame`, clip events, multi-frame byte-check loops) self-complete offline before falling back to `entryFrame` with stalled-handler cleanup.
-- **Honest Beta Compatibility Boundaries**:
-  - *Best supported*: Vector-first Flash 5–8 (ActionScript 1/2) educational applets, quizzes, simulations, and classic games.
-  - *Partial / experimental*: ActionScript 3 (AVM2) runs core vector timelines and basic events; complex AS3/Flex frameworks and untested wild SWFs may have edge cases.
-  - *Not supported (by design)*: Stage3D/WebGL, pixel-buffer `BitmapData` / Pixel Bender shaders, streaming FLV video (`NetStream`), camera/mic/sockets, and live external web/high-score APIs (runs strictly offline in pure SVG).
+- **Honest Compatibility Boundaries**:
+  - *Best supported*: Vector-first Flash 5–10+ (ActionScript 1/2/3) educational applets, quizzes, simulations, physics puzzles, and classic games.
+  - *Not supported (by design)*: Stage3D/WebGL, Pixel Bender GPU shaders, streaming FLV video (`NetStream`), camera/mic/sockets, and live external web/high-score APIs (runs strictly offline in pure SVG).
   - *Run-to-Convert Distillation*: Teachers can optionally capture live SWF screens and promote them into lightweight, bytecode-free native `.astb` cartridges.
 
 ---

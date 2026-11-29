@@ -69,9 +69,10 @@ export function renderPlayerPage(): HTMLElement {
   container.className = 'ast-media-player-container';
   container.style.cssText = 'max-width: 1200px; margin: 0 auto; padding: 1.5rem 1rem 3rem;';
 
-  // Read initial preset (?preset= or ?app=) or external ?src= from URL
+  // Read initial preset (?preset=, ?app=, or /c/<id>/) or external ?src= from URL
   const params = new URLSearchParams(window.location.search);
-  const requestedPresetParam = params.get('preset') || params.get('app');
+  const pathCartridgeMatch = window.location.pathname.match(/\/c\/([a-z0-9_-]+)\/?$/i);
+  const requestedPresetParam = params.get('preset') || params.get('app') || (pathCartridgeMatch ? decodeURIComponent(pathCartridgeMatch[1]) : null);
   const sanitizeSameOriginSrc = (raw: string | null): string | null => {
     if (!raw || typeof raw !== 'string') return null;
     const trimmed = raw.trim();
@@ -384,6 +385,9 @@ export function renderPlayerPage(): HTMLElement {
     syncLauncherStageVisibility();
     if (updateHistory) {
       const cleanUrl = new URL(window.location.href);
+      if (/\/c\/[a-z0-9_-]+\/?$/i.test(cleanUrl.pathname)) {
+        cleanUrl.pathname = `${base}media-player/`;
+      }
       cleanUrl.searchParams.delete('preset');
       cleanUrl.searchParams.delete('app');
       cleanUrl.searchParams.delete('src');
@@ -469,7 +473,12 @@ export function renderPlayerPage(): HTMLElement {
     nextUrl.searchParams.delete('src');
     nextUrl.searchParams.delete('file');
     nextUrl.searchParams.delete('app');
-    nextUrl.searchParams.set('preset', safePresetId);
+    if (/\/c\/[a-z0-9_-]+\/?$/i.test(nextUrl.pathname)) {
+      nextUrl.pathname = `${base}c/${encodeURIComponent(safePresetId)}/`;
+      nextUrl.searchParams.delete('preset');
+    } else {
+      nextUrl.searchParams.set('preset', safePresetId);
+    }
     if (!wasStageOpen && pushHistoryIfOpening) {
       window.history.pushState({ preset: safePresetId }, '', nextUrl.toString());
     } else {
@@ -511,7 +520,7 @@ export function renderPlayerPage(): HTMLElement {
         const isAs3Swf = Array.isArray(cart.invariants) && cart.invariants.some((inv) => inv.includes('ActionScript 3.0'));
         if (isAs3Swf) {
           drawers.showImportStatus(
-            `⚡ Imported "${cart.title}" (ActionScript 3.0 / AVM2 Beta) — core vector timelines & events run in pure SVG; complex AS3 frameworks, BitmapData shaders, Stage3D, and streaming video are not supported.`,
+            `⚡ Imported "${cart.title}" (ActionScript 3.0 / AVM2) — running offline in pure SVG (Stage3D/WebGL, Pixel Bender shaders, streaming video, and external network APIs are not supported).`,
             'success'
           );
         } else {

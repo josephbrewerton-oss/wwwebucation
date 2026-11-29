@@ -54,7 +54,7 @@ Declarative S-Expression Animation: Scenes are defined via .ast manifests pairin
 
 Document Picture-in-Picture: Interactive simulations, 3D orbits, and active-recall checkpoints pop out into an always-on-top desktop window via documentPictureInPicture.
 
-Legacy SWF / Flash Transcompiler: Client-side decompiler in `src/components/player/SwfTranspilerDrawer.ts` and `src/pages/media-player.ts` that ingests raw FWS/CWS Flash binaries, parses shape records and twips coordinates, and translates them directly into modern SVG paths and S-expression bindings.
+Legacy SWF / Flash Transcompiler & Pure-SVG VMs: Client-side decompiler in `src/utils/swfAstParser.ts` + `src/utils/swf/` (FWS, zlib CWS, and LZMA ZWS binaries) wired into `src/components/player/SwfTranspilerDrawer.ts` and `src/pages/media-player.ts`. Translates shapes, gradients, morphs, fonts, sounds, and timelines directly into pure W3C SVG paths and S-expressions, paired with modular lazy-loaded peer AVM1 (`ast-swf-shared.js`, `ast-avm1-*.js`) and 164-opcode AVM2 JIT (`ast-avm2-*.js`) micro-VMs in `static/player/`.
 
 2.3 AST Route Harmoniser (`src/engine/harmonisedRouteResolver.ts` & `src/router.ts`)
 A zero-404 navigation substrate that intercepts non-canonical or legacy deep links, projects the request onto the hierarchical curriculum tree, and automatically redirects or renders dynamic AST views without broken paths.
@@ -64,11 +64,11 @@ A zero-404 navigation substrate that intercepts non-canonical or legacy deep lin
 
 `src/components/`: Native Web Components and UI controllers, including `PersistentAppShell.ts`, `NativeBslInterpreter.ts`, `componentsFlow.ts`, and `src/components/player/`.
 
-src/utils/sexprParser.ts: Recursive tokenizer and AST parser enforcing strict determinism and validation across all .ast files.
+`src/utils/sexprParser.ts` & `src/utils/swf/`: Recursive S-expression AST parser and modular client-side SWF binary parser (`swfAstParser.ts` + 6 domain submodules).
 
-packages/edge-runtime/: Isolated SDK exposing EdgeCognitiveEngine, AstCompiler, and multi-tier execution abstractions.
+`packages/edge-runtime/`: Isolated SDK exposing EdgeCognitiveEngine, AstCompiler, and multi-tier execution abstractions.
 
-static/player/: Standalone vector player iframe containing procedural SVG engines, 3D matrix math, and Web Speech integration.
+`static/player/`: Standalone vector player iframe containing `ast-engine.js`, `site-gestures.js`, `player-gestures.ast`, `ast-lazy-loader.js`, and modular lazy peer SWF AVM1/AVM2 stacks (`ast-swf-shared.js`, `ast-avm1-*.js`, `ast-avm2-*.js`).
 
 static/manifests/: Pre-compiled curriculum units, RAG search indices, and Oak National Academy lesson sequences.
 
