@@ -639,12 +639,13 @@
             stage: c.stage || 'CUSTOM',
             svgMarkup: c.svgMarkup,
             astSource: c.astSource,
+            ...(c.astbBase64 ? { astbBase64: c.astbBase64 } : {}),
           });
         }
         try { this.saveToLocalVault(c); } catch (_) {}
         this.populatePresets();
         const handled = window.__astHandledCustomCartridgeEvents || (window.__astHandledCustomCartridgeEvents = new WeakSet());
-        if (this.engine && c.svgMarkup && c.astSource && !handled.has(e) && !handled.has(c)) {
+        if (this.engine && (c.svgMarkup || c.astSource || c.astbBase64) && !handled.has(e) && !handled.has(c)) {
           handled.add(e);
           handled.add(c);
           Promise.resolve()

@@ -94,6 +94,7 @@
           stage: cartridge.stage || 'CUSTOM',
           svgMarkup: cartridge.svgMarkup || cartridge.svgText || '',
           astSource: cartridge.astSource || cartridge.astText || '',
+          ...(cartridge.astbBase64 ? { astbBase64: cartridge.astbBase64 } : {}),
         });
       }
     } catch (regErr) {

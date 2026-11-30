@@ -24,6 +24,7 @@
     whiteboard: { file: 'site-gestures-whiteboard.js', check: () => Boolean(global.ASTGesturesWhiteboard) },
     compiler: { file: 'ast-compiler.js', check: () => Boolean(global.ASTSlideScriptCompiler) },
     phetBridge: { file: 'ast-phet-bridge.js', check: () => Boolean(global.ASTPhetBridge) },
+    phetGestures: { file: 'ast-phet-gestures.js', check: () => Boolean(global.ASTPhetGestures) },
     profiler: { file: 'ast-profiler.js', check: () => Boolean(global.ASTProfiler) },
     exporter: { file: 'ast-exporter.js', check: () => Boolean(global.ASTExporter) },
     aiDirector: { file: 'ast-ai-director.js', check: () => Boolean(global.ASTAiDirector) },
@@ -228,6 +229,15 @@
     return global.ASTPhetBridge || null;
   }
 
+  async function ensurePhetGestures() {
+    await loadKeys(['phetGestures']);
+    const mod = global.ASTPhetGestures || (typeof window !== 'undefined' ? window.ASTPhetGestures : null);
+    if (mod && typeof mod.registerWithGestures === 'function') {
+      mod.registerWithGestures();
+    }
+    return mod || null;
+  }
+
   async function ensureEventBus() {
     await loadKeys(['eventBus']);
     return global.ASTEventBus || null;
@@ -283,6 +293,7 @@
     ensureProfiler,
     ensureCompiler,
     ensurePhetBridge,
+    ensurePhetGestures,
     ensureEventBus,
     ensureAvm1Vm,
     ensureAvm2Vm,
