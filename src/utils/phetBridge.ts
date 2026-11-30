@@ -1254,159 +1254,746 @@ function decodeBase64Utf8(b64: string): string | null {
   return null;
 }
 
+const ALLOWED_SVG_TAGS: ReadonlyMap<string, string> = new Map([
+  ['g', 'g'],
+  ['defs', 'defs'],
+  ['title', 'title'],
+  ['desc', 'desc'],
+  ['path', 'path'],
+  ['rect', 'rect'],
+  ['circle', 'circle'],
+  ['ellipse', 'ellipse'],
+  ['polygon', 'polygon'],
+  ['polyline', 'polyline'],
+  ['line', 'line'],
+  ['text', 'text'],
+  ['tspan', 'tspan'],
+  ['lineargradient', 'linearGradient'],
+  ['radialgradient', 'radialGradient'],
+  ['stop', 'stop'],
+  ['clippath', 'clipPath'],
+  ['mask', 'mask'],
+  ['pattern', 'pattern'],
+  ['use', 'use'],
+  ['symbol', 'symbol'],
+  ['filter', 'filter'],
+  ['fegaussianblur', 'feGaussianBlur'],
+  ['feoffset', 'feOffset'],
+  ['femerge', 'feMerge'],
+  ['femergenode', 'feMergeNode'],
+  ['fecolormatrix', 'feColorMatrix'],
+  ['fecomposite', 'feComposite'],
+  ['feblend', 'feBlend'],
+  ['fedropshadow', 'feDropShadow'],
+  ['feflood', 'feFlood'],
+  ['femorphology', 'feMorphology'],
+  ['style', 'style'],
+]);
+
+const SKIP_SUBTREE_TAGS = new Set([
+  'script',
+  'foreignobject',
+  'iframe',
+  'object',
+  'embed',
+  'noscript',
+  'template',
+  'audio',
+  'video',
+  'canvas',
+  'textarea',
+  'xmp',
+]);
+
+const SAFE_SVG_CSS_PROPS = new Set([
+  'fill',
+  'fill-opacity',
+  'fill-rule',
+  'stroke',
+  'stroke-width',
+  'stroke-opacity',
+  'stroke-linecap',
+  'stroke-linejoin',
+  'stroke-miterlimit',
+  'stroke-dasharray',
+  'stroke-dashoffset',
+  'opacity',
+  'stop-color',
+  'stop-opacity',
+  'display',
+  'visibility',
+  'font-family',
+  'font-size',
+  'font-weight',
+  'font-style',
+  'text-anchor',
+  'dominant-baseline',
+  'mix-blend-mode',
+  'isolation',
+  'clip-path',
+  'clip-rule',
+  'filter',
+  'mask',
+  'transform',
+  'transform-origin',
+  'color',
+  'vector-effect',
+  'paint-order',
+  'shape-rendering',
+]);
+
+const SVG_PRIMITIVE_TAGS = new Set(['path', 'rect', 'circle', 'ellipse', 'polygon', 'polyline', 'line']);
+const SVG_GRADIENT_TAGS = new Set(['lineargradient', 'radialgradient']);
+
+interface SvgAttrToken {
+  name: string;
+  value: string;
+}
+
+type SvgToken =
+  | { type: 'open'; name: string; attrs: SvgAttrToken[]; selfClosing: boolean }
+  | { type: 'close'; name: string }
+  | { type: 'text'; text: string };
+
+function isSafeSvgId(id: string): boolean {
+  return /^[a-zA-Z_][a-zA-Z0-9_.:-]{0,120}$/.test(id);
+}
+
+function isSafeCssClass(cls: string): boolean {
+  return /^[a-zA-Z_][a-zA-Z0-9_-]{0,80}$/.test(cls);
+}
+
+function compactForSchemeCheck(val: string): string {
+  let out = '';
+  for (let i = 0; i < val.length; i++) {
+    const code = val.charCodeAt(i);
+    if (code > 32 && code !== 127) {
+      out += val[i].toLowerCase();
+    }
+  }
+  return out;
+}
+
+function hasDisallowedSchemeOrExpr(val: string): boolean {
+  const compact = compactForSchemeCheck(val);
+  return (
+    compact.includes('javascript:') ||
+    compact.includes('vbscript:') ||
+    compact.includes('data:') ||
+    compact.includes('expression(') ||
+    compact.includes('@import') ||
+    compact.includes('http:') ||
+    compact.includes('https:') ||
+    compact.includes('//')
+  );
+}
+
+/**
+ * Validates and rewrites internal `url(#id)` references inside SVG attribute/CSS values.
+ * Rejects any `url(...)` that does not reference a strictly validated internal `#id`.
+ */
+function rewriteSafeUrlRefs(
+  val: string,
+  idPrefix: string,
+  knownIds: ReadonlySet<string>
+): string | null {
+  const lower = val.toLowerCase();
+  let pos = 0;
+  let out = '';
+  while (pos < val.length) {
+    const urlIdx = lower.indexOf('url(', pos);
+    if (urlIdx === -1) {
+      out += val.slice(pos);
+      break;
+    }
+    const closeIdx = val.indexOf(')', urlIdx + 4);
+    if (closeIdx === -1) return null;
+    out += val.slice(pos, urlIdx);
+    let inner = val.slice(urlIdx + 4, closeIdx).trim();
+    if (
+      (inner.startsWith('"') && inner.endsWith('"')) ||
+      (inner.startsWith("'") && inner.endsWith("'"))
+    ) {
+      inner = inner.slice(1, -1).trim();
+    }
+    if (!inner.startsWith('#')) return null;
+    const refId = inner.slice(1);
+    if (!isSafeSvgId(refId)) return null;
+    const mapped = knownIds.has(refId) ? `${idPrefix}-${refId}` : refId;
+    out += `url(#${mapped})`;
+    pos = closeIdx + 1;
+  }
+  return out;
+}
+
+function sanitizeSvgCssValue(
+  rawVal: string,
+  idPrefix: string,
+  knownIds: ReadonlySet<string>
+): string | null {
+  const val = rawVal.trim();
+  if (!val || val.length > 256) return null;
+  if (val.includes('<') || val.includes('>') || val.includes('{') || val.includes('}') || val.includes(';') || val.includes('\\') || val.includes('/*')) {
+    return null;
+  }
+  if (hasDisallowedSchemeOrExpr(val)) return null;
+  if (val.toLowerCase().includes('url(')) {
+    return rewriteSafeUrlRefs(val, idPrefix, knownIds);
+  }
+  return val;
+}
+
+function sanitizeSvgStyleDeclarations(
+  rawStyle: string,
+  idPrefix: string,
+  knownIds: ReadonlySet<string>
+): { cssText: string; opacity?: number; fill?: string; decls: Array<{ prop: string; val: string }> } {
+  const decls: Array<{ prop: string; val: string }> = [];
+  let opacity: number | undefined;
+  let fill: string | undefined;
+  const parts = rawStyle.split(';');
+  for (let i = 0; i < parts.length; i++) {
+    const part = parts[i].trim();
+    if (!part) continue;
+    const colon = part.indexOf(':');
+    if (colon <= 0) continue;
+    const prop = part.slice(0, colon).trim().toLowerCase();
+    if (!SAFE_SVG_CSS_PROPS.has(prop)) continue;
+    const safeVal = sanitizeSvgCssValue(part.slice(colon + 1), idPrefix, knownIds);
+    if (!safeVal) continue;
+    if ((prop === 'opacity' || prop === 'fill-opacity') && opacity === undefined) {
+      const n = parseFloat(safeVal);
+      if (Number.isFinite(n)) opacity = n;
+    }
+    if (prop === 'fill' && fill === undefined) {
+      fill = safeVal;
+    }
+    decls.push({ prop, val: safeVal });
+  }
+  return {
+    cssText: decls.map(d => `${d.prop}:${d.val}`).join(';'),
+    opacity,
+    fill,
+    decls,
+  };
+}
+
+function stripCssComments(rawCss: string): string {
+  let out = '';
+  let pos = 0;
+  while (pos < rawCss.length) {
+    const start = rawCss.indexOf('/*', pos);
+    if (start === -1) {
+      out += rawCss.slice(pos);
+      break;
+    }
+    out += rawCss.slice(pos, start);
+    const end = rawCss.indexOf('*/', start + 2);
+    if (end === -1) break;
+    pos = end + 2;
+  }
+  return out;
+}
+
+function parseScopedStyleBlock(
+  rawCss: string,
+  idPrefix: string,
+  knownIds: ReadonlySet<string>,
+  styleClasses: Set<string>
+): string {
+  const clean = stripCssComments(rawCss);
+  const rules: string[] = [];
+  let pos = 0;
+  while (pos < clean.length && rules.length < 128) {
+    const openBrace = clean.indexOf('{', pos);
+    if (openBrace === -1) break;
+    const closeBrace = clean.indexOf('}', openBrace + 1);
+    if (closeBrace === -1) break;
+    const rawSelectors = clean.slice(pos, openBrace).trim();
+    const rawBody = clean.slice(openBrace + 1, closeBrace);
+    pos = closeBrace + 1;
+
+    if (!rawSelectors || rawSelectors.startsWith('@')) continue;
+    const scopedSelectors: string[] = [];
+    const selParts = rawSelectors.split(',');
+    for (let s = 0; s < selParts.length; s++) {
+      const sel = selParts[s].trim();
+      if (sel.startsWith('.')) {
+        const clsName = sel.slice(1);
+        if (isSafeCssClass(clsName)) {
+          styleClasses.add(clsName);
+          scopedSelectors.push(`.${idPrefix}-${clsName}`);
+        }
+      }
+    }
+    if (scopedSelectors.length === 0) continue;
+    const parsedDecls = sanitizeSvgStyleDeclarations(rawBody, idPrefix, knownIds);
+    if (parsedDecls.cssText) {
+      rules.push(`${scopedSelectors.join(',')}{${parsedDecls.cssText}}`);
+    }
+  }
+  return rules.join('');
+}
+
+function parseSvgAttrList(rawAttrs: string): SvgAttrToken[] {
+  const attrs: SvgAttrToken[] = [];
+  let i = 0;
+  const len = rawAttrs.length;
+  while (i < len && attrs.length < 64) {
+    while (i < len && (rawAttrs.charCodeAt(i) <= 32 || rawAttrs[i] === '/')) i++;
+    if (i >= len) break;
+    const nameStart = i;
+    while (i < len) {
+      const ch = rawAttrs[i];
+      if (ch === '=' || ch === '/' || ch === '>' || rawAttrs.charCodeAt(i) <= 32) break;
+      i++;
+    }
+    const name = rawAttrs.slice(nameStart, i);
+    if (!name) {
+      i++;
+      continue;
+    }
+    while (i < len && rawAttrs.charCodeAt(i) <= 32) i++;
+    let value = '';
+    if (i < len && rawAttrs[i] === '=') {
+      i++;
+      while (i < len && rawAttrs.charCodeAt(i) <= 32) i++;
+      if (i < len && (rawAttrs[i] === '"' || rawAttrs[i] === "'")) {
+        const quote = rawAttrs[i++];
+        const valStart = i;
+        while (i < len && rawAttrs[i] !== quote) i++;
+        value = rawAttrs.slice(valStart, i);
+        if (i < len && rawAttrs[i] === quote) i++;
+      } else {
+        const valStart = i;
+        while (i < len && rawAttrs.charCodeAt(i) > 32 && rawAttrs[i] !== '/' && rawAttrs[i] !== '>') i++;
+        value = rawAttrs.slice(valStart, i);
+      }
+    }
+    attrs.push({ name, value });
+  }
+  return attrs;
+}
+
+function tokenizeSvgFragment(inner: string): SvgToken[] {
+  const tokens: SvgToken[] = [];
+  let i = 0;
+  const len = inner.length;
+  while (i < len && tokens.length < 16384) {
+    const lt = inner.indexOf('<', i);
+    if (lt === -1) {
+      const tail = inner.slice(i);
+      if (tail) tokens.push({ type: 'text', text: tail });
+      break;
+    }
+    if (lt > i) {
+      tokens.push({ type: 'text', text: inner.slice(i, lt) });
+    }
+    // Skip XML comments, processing instructions, CDATA, and declarations
+    if (inner.startsWith('<!--', lt)) {
+      const end = inner.indexOf('-->', lt + 4);
+      if (end === -1) break;
+      i = end + 3;
+      continue;
+    }
+    if (inner.startsWith('<?', lt)) {
+      const end = inner.indexOf('?>', lt + 2);
+      if (end === -1) break;
+      i = end + 2;
+      continue;
+    }
+    if (inner.startsWith('<![CDATA[', lt)) {
+      const end = inner.indexOf(']]>', lt + 9);
+      if (end === -1) break;
+      i = end + 3;
+      continue;
+    }
+    if (inner.startsWith('<!', lt)) {
+      const end = inner.indexOf('>', lt + 2);
+      if (end === -1) break;
+      i = end + 1;
+      continue;
+    }
+    if (inner.startsWith('</', lt)) {
+      const end = inner.indexOf('>', lt + 2);
+      if (end === -1) break;
+      const closeRaw = inner.slice(lt + 2, end).trim();
+      const spaceIdx = closeRaw.search(/\s/);
+      const closeName = (spaceIdx === -1 ? closeRaw : closeRaw.slice(0, spaceIdx)).toLowerCase();
+      if (closeName) tokens.push({ type: 'close', name: closeName });
+      i = end + 1;
+      continue;
+    }
+    // Parse opening tag while respecting quoted attribute values
+    let p = lt + 1;
+    let inQuote = '';
+    while (p < len) {
+      const ch = inner[p];
+      if (inQuote) {
+        if (ch === inQuote) inQuote = '';
+      } else if (ch === '"' || ch === "'") {
+        inQuote = ch;
+      } else if (ch === '<') {
+        break;
+      } else if (ch === '>') {
+        break;
+      }
+      p++;
+    }
+    if (p >= len) break;
+    if (inner[p] === '<') {
+      i = p;
+      continue;
+    }
+    const rawTagBody = inner.slice(lt + 1, p);
+    i = p + 1;
+
+    const trimmed = rawTagBody.trim();
+    if (!trimmed) continue;
+    const selfClosing = trimmed.endsWith('/');
+    const body = selfClosing ? trimmed.slice(0, -1).trim() : trimmed;
+    let nameEnd = 0;
+    while (nameEnd < body.length && body.charCodeAt(nameEnd) > 32) nameEnd++;
+    const tagName = body.slice(0, nameEnd).toLowerCase();
+    if (!/^[a-z][a-z0-9:-]*$/.test(tagName)) continue;
+    const attrSlice = body.slice(nameEnd);
+    tokens.push({
+      type: 'open',
+      name: tagName,
+      attrs: attrSlice ? parseSvgAttrList(attrSlice) : [],
+      selfClosing,
+    });
+  }
+  return tokens;
+}
+
 /**
  * Strictly sanitizes, namespaces, and instruments an extracted PhET `<svg>` fragment for safe
- * inline embedding inside our pure W3C SVG stage (zero `<script>`, zero `on*`, zero ID/CSS leaks).
+ * inline embedding inside our pure W3C SVG stage via an allowlist XML/SVG tokenizer and serializer
+ * (zero regex HTML filtering, zero `<script>`, zero `on*`, zero external URLs, zero ID/CSS leaks).
  */
 function sanitizeAndInstrumentSvg(
   rawSvg: string,
   prefix: string,
   label: string
 ): ExtractedPhetSvg | null {
-  const openTagMatch = rawSvg.match(/^<svg\b([^>]*)>/i);
-  const closeIdx = rawSvg.toLowerCase().lastIndexOf('</svg>');
-  if (!openTagMatch || closeIdx === -1) return null;
+  const lowerRaw = rawSvg.toLowerCase();
+  if (!lowerRaw.startsWith('<svg')) return null;
+  let openEnd = 4;
+  let inQuote = '';
+  while (openEnd < rawSvg.length) {
+    const ch = rawSvg[openEnd];
+    if (inQuote) {
+      if (ch === inQuote) inQuote = '';
+    } else if (ch === '"' || ch === "'") {
+      inQuote = ch;
+    } else if (ch === '>') {
+      break;
+    }
+    openEnd++;
+  }
+  const closeIdx = lowerRaw.lastIndexOf('</svg>');
+  if (openEnd >= rawSvg.length || closeIdx <= openEnd) return null;
 
-  const openAttrs = openTagMatch[1];
-  let inner = rawSvg.slice(openTagMatch[0].length, closeIdx);
+  const openAttrs = parseSvgAttrList(rawSvg.slice(4, openEnd));
+  const inner = rawSvg.slice(openEnd + 1, closeIdx);
 
-  // Parse viewBox or width/height dimensions
+  // Parse viewBox or width/height dimensions from parsed root attributes
   let width = 548;
   let height = 373;
   let viewBox = '0 0 548 373';
-  const vbMatch = openAttrs.match(/viewBox\s*=\s*["']\s*([^"']+)\s*["']/i);
-  if (vbMatch) {
-    const parts = vbMatch[1].trim().split(/[\s,]+/).map(Number);
+  const rootAttrMap = new Map<string, string>();
+  for (const a of openAttrs) {
+    rootAttrMap.set(a.name.toLowerCase(), a.value);
+  }
+  const vbVal = rootAttrMap.get('viewbox');
+  if (vbVal) {
+    const parts = vbVal.trim().split(/[\s,]+/).map(Number);
     if (parts.length === 4 && parts.every(Number.isFinite) && parts[2] > 0 && parts[3] > 0) {
       viewBox = parts.join(' ');
       width = parts[2];
       height = parts[3];
     }
   } else {
-    const wM = openAttrs.match(/\bwidth\s*=\s*["']([\d.]+)/i);
-    const hM = openAttrs.match(/\bheight\s*=\s*["']([\d.]+)/i);
-    if (wM && hM) {
-      const w = parseFloat(wM[1]);
-      const h = parseFloat(hM[1]);
-      if (w > 0 && h > 0) {
+    const wRaw = rootAttrMap.get('width');
+    const hRaw = rootAttrMap.get('height');
+    if (wRaw && hRaw) {
+      const w = parseFloat(wRaw);
+      const h = parseFloat(hRaw);
+      if (Number.isFinite(w) && Number.isFinite(h) && w > 0 && h > 0) {
         width = w;
         height = h;
         viewBox = `0 0 ${w} ${h}`;
       }
     }
   }
-
   if (width < 40 || height < 40) return null;
 
-  // Strip any active/unsafe elements and inline handlers
-  inner = inner
-    .replace(/<(?:script|foreignObject|iframe|object|embed|meta|link|base)\b[\s\S]*?<\/(?:script|foreignObject|iframe|object|embed|meta|link|base)>/gi, '')
-    .replace(/<(?:script|foreignObject|iframe|object|embed|meta|link|base)\b[^>]*\/?>/gi, '')
-    .replace(/\s+on[a-zA-Z]+\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/gi, '')
-    .replace(/(?:xlink:)?href\s*=\s*["']\s*(?:javascript:|vbscript:|data:text\/html)[^"']*["']/gi, '')
-    .replace(/url\(\s*["']?\s*(?:javascript:|vbscript:)[^)]*\)/gi, 'none');
+  const tokens = tokenizeSvgFragment(inner);
 
-  // Score geometric richness
-  const primCount = (inner.match(/<(?:path|rect|circle|ellipse|polygon|polyline|line)\b/gi) || []).length;
-  const gradCount = (inner.match(/<(?:linearGradient|radialGradient)\b/gi) || []).length;
+  // Pass 1: Collect valid internal IDs on allowlisted tags and valid class names inside <style> blocks
+  const knownIds = new Set<string>();
+  const styleClasses = new Set<string>();
+  {
+    const skipStack: string[] = [];
+    let inStyle = false;
+    let styleBuf = '';
+    for (let idx = 0; idx < tokens.length; idx++) {
+      const tok = tokens[idx];
+      if (tok.type === 'open') {
+        if (skipStack.length > 0) {
+          if (!tok.selfClosing && SKIP_SUBTREE_TAGS.has(tok.name)) skipStack.push(tok.name);
+          continue;
+        }
+        if (SKIP_SUBTREE_TAGS.has(tok.name)) {
+          if (!tok.selfClosing) skipStack.push(tok.name);
+          continue;
+        }
+        if (tok.name === 'style') {
+          if (!tok.selfClosing) {
+            inStyle = true;
+            styleBuf = '';
+          }
+          continue;
+        }
+        if (!ALLOWED_SVG_TAGS.has(tok.name)) continue;
+        for (const a of tok.attrs) {
+          if (a.name.toLowerCase() === 'id') {
+            const idVal = a.value.trim();
+            if (isSafeSvgId(idVal)) knownIds.add(idVal);
+          }
+        }
+      } else if (tok.type === 'close') {
+        if (skipStack.length > 0) {
+          if (skipStack[skipStack.length - 1] === tok.name) skipStack.pop();
+          continue;
+        }
+        if (inStyle && tok.name === 'style') {
+          inStyle = false;
+          parseScopedStyleBlock(styleBuf, prefix, knownIds, styleClasses);
+          styleBuf = '';
+        }
+      } else if (inStyle && skipStack.length === 0) {
+        styleBuf += tok.text;
+      }
+    }
+  }
+
+  // Pass 2: Allowlist-serialize clean SVG + namespace IDs/classes + instrument actors & translucent beam
+  const outParts: string[] = [];
+  const openStack: string[] = [];
+  const skipStack: string[] = [];
+  const actorIds: string[] = [];
+  let fieldId: string | undefined;
+  let primCount = 0;
+  let gradCount = 0;
+  let inStyle = false;
+  let styleBuf = '';
+
+  for (let idx = 0; idx < tokens.length; idx++) {
+    const tok = tokens[idx];
+    if (tok.type === 'open') {
+      if (skipStack.length > 0) {
+        if (!tok.selfClosing && SKIP_SUBTREE_TAGS.has(tok.name)) skipStack.push(tok.name);
+        continue;
+      }
+      if (SKIP_SUBTREE_TAGS.has(tok.name)) {
+        if (!tok.selfClosing) skipStack.push(tok.name);
+        continue;
+      }
+      if (inStyle) continue;
+
+      const canonicalTag = ALLOWED_SVG_TAGS.get(tok.name);
+      if (!canonicalTag) continue;
+
+      if (tok.name === 'style') {
+        if (!tok.selfClosing) {
+          inStyle = true;
+          styleBuf = '';
+        }
+        continue;
+      }
+
+      if (SVG_PRIMITIVE_TAGS.has(tok.name)) primCount++;
+      if (SVG_GRADIENT_TAGS.has(tok.name)) gradCount++;
+
+      // Validate and sanitize every attribute strictly
+      const safeAttrs: Array<{ name: string; value: string }> = [];
+      let parsedOpacity: number | undefined;
+      let parsedStyleInfo: { cssText: string; opacity?: number; fill?: string; decls: Array<{ prop: string; val: string }> } | null = null;
+      let hasFillAttr = false;
+      let rVal = 0;
+      let ryVal: number | undefined;
+
+      for (let aIdx = 0; aIdx < tok.attrs.length; aIdx++) {
+        const rawAttr = tok.attrs[aIdx];
+        if (!/^[a-zA-Z_][a-zA-Z0-9_:-]{0,64}$/.test(rawAttr.name)) continue;
+        const lowerName = rawAttr.name.toLowerCase();
+        // Block all inline event handlers and XML namespace/active attributes
+        if (lowerName.startsWith('on') || lowerName.startsWith('xmlns') || lowerName === 'srcdoc' || lowerName === 'formaction') {
+          continue;
+        }
+        const decodedVal = decodeHtmlEntitiesOnce(rawAttr.value).trim();
+
+        if (lowerName === 'href' || lowerName === 'xlink:href') {
+          if (!decodedVal.startsWith('#')) continue;
+          const refId = decodedVal.slice(1);
+          if (!isSafeSvgId(refId)) continue;
+          const mapped = knownIds.has(refId) ? `#${prefix}-${refId}` : `#${refId}`;
+          safeAttrs.push({ name: 'href', value: mapped });
+          continue;
+        }
+
+        if (lowerName === 'id') {
+          if (!isSafeSvgId(decodedVal)) continue;
+          safeAttrs.push({ name: 'id', value: `${prefix}-${decodedVal}` });
+          continue;
+        }
+
+        if (lowerName === 'class') {
+          const mappedClasses = decodedVal
+            .split(/\s+/)
+            .filter(isSafeCssClass)
+            .map(c => (styleClasses.has(c) ? `${prefix}-${c}` : c));
+          if (mappedClasses.length > 0) {
+            safeAttrs.push({ name: 'class', value: mappedClasses.join(' ') });
+          }
+          continue;
+        }
+
+        if (lowerName === 'style') {
+          parsedStyleInfo = sanitizeSvgStyleDeclarations(decodedVal, prefix, knownIds);
+          if (parsedStyleInfo.cssText) {
+            safeAttrs.push({ name: 'style', value: parsedStyleInfo.cssText });
+          }
+          continue;
+        }
+
+        if (hasDisallowedSchemeOrExpr(decodedVal)) continue;
+        let finalVal = decodedVal;
+        if (decodedVal.toLowerCase().includes('url(')) {
+          const rewritten = rewriteSafeUrlRefs(decodedVal, prefix, knownIds);
+          if (!rewritten) continue;
+          finalVal = rewritten;
+        }
+
+        if (lowerName === 'fill') hasFillAttr = true;
+        if ((lowerName === 'opacity' || lowerName === 'fill-opacity') && parsedOpacity === undefined) {
+          const n = parseFloat(finalVal);
+          if (Number.isFinite(n)) parsedOpacity = n;
+        }
+        if (lowerName === 'r' || lowerName === 'rx') {
+          const n = parseFloat(finalVal);
+          if (Number.isFinite(n)) rVal = n;
+        }
+        if (lowerName === 'ry') {
+          const n = parseFloat(finalVal);
+          if (Number.isFinite(n)) ryVal = n;
+        }
+
+        safeAttrs.push({ name: rawAttr.name, value: finalVal });
+      }
+
+      // Check translucent field/beam instrumentation on self-closing <path> / <polygon>
+      if (!fieldId && tok.selfClosing && (tok.name === 'path' || tok.name === 'polygon')) {
+        const opVal = parsedStyleInfo?.opacity !== undefined
+          ? parsedStyleInfo.opacity
+          : (parsedOpacity !== undefined ? parsedOpacity : 1);
+        if (opVal > 0 && opVal < 0.85) {
+          fieldId = `${prefix}-field-0`;
+          const hoistedFill = !hasFillAttr && parsedStyleInfo?.fill ? parsedStyleInfo.fill : '';
+          const rebuilt: Array<{ name: string; value: string }> = [{ name: 'id', value: fieldId }];
+          if (hoistedFill) rebuilt.push({ name: 'fill', value: hoistedFill });
+          rebuilt.push({ name: 'opacity', value: String(opVal) });
+          for (const sa of safeAttrs) {
+            const ln = sa.name.toLowerCase();
+            if (ln === 'id' || ln === 'opacity') continue;
+            if (ln === 'style' && parsedStyleInfo) {
+              const kept = parsedStyleInfo.decls
+                .filter(d => d.prop !== 'fill' && d.prop !== 'opacity' && d.prop !== 'fill-opacity')
+                .map(d => `${d.prop}:${d.val}`)
+                .join(';');
+              if (kept) rebuilt.push({ name: 'style', value: kept });
+              continue;
+            }
+            rebuilt.push(sa);
+          }
+          const attrStr = rebuilt.map(a => ` ${a.name}="${escapeSvgText(a.value)}"`).join('');
+          outParts.push(`<${canonicalTag}${attrStr}/>`);
+          continue;
+        }
+      }
+
+      const attrStr = safeAttrs.map(a => ` ${a.name}="${escapeSvgText(a.value)}"`).join('');
+      const serialized = tok.selfClosing
+        ? `<${canonicalTag}${attrStr}/>`
+        : `<${canonicalTag}${attrStr}>`;
+
+      // Wrap up to 4 particle/actor circles or ellipses (`r`/`rx` in [3, 35], aspect <= 2.2)
+      if (tok.selfClosing && (tok.name === 'circle' || tok.name === 'ellipse') && actorIds.length < 4) {
+        const effRy = ryVal !== undefined ? ryVal : rVal;
+        const aspect = Math.max(rVal, effRy) / Math.max(0.1, Math.min(rVal, effRy));
+        if (rVal >= 3 && rVal <= 35 && aspect <= 2.2) {
+          const actorId = `${prefix}-actor-${actorIds.length}`;
+          actorIds.push(actorId);
+          outParts.push(`<g id="${actorId}">${serialized}</g>`);
+          continue;
+        }
+      }
+
+      outParts.push(serialized);
+      if (!tok.selfClosing) {
+        openStack.push(canonicalTag);
+      }
+    } else if (tok.type === 'close') {
+      if (skipStack.length > 0) {
+        if (skipStack[skipStack.length - 1] === tok.name) skipStack.pop();
+        continue;
+      }
+      if (inStyle && tok.name === 'style') {
+        inStyle = false;
+        const scopedCss = parseScopedStyleBlock(styleBuf, prefix, knownIds, styleClasses);
+        styleBuf = '';
+        if (scopedCss) {
+          outParts.push(`<style>${scopedCss}</style>`);
+        }
+        continue;
+      }
+      const canonicalClose = ALLOWED_SVG_TAGS.get(tok.name);
+      if (!canonicalClose) continue;
+      // Pop matching open tag if present on stack
+      const matchPos = openStack.lastIndexOf(canonicalClose);
+      if (matchPos !== -1) {
+        while (openStack.length > matchPos) {
+          const tagToClose = openStack.pop()!;
+          outParts.push(`</${tagToClose}>`);
+        }
+      }
+    } else if (tok.type === 'text') {
+      if (skipStack.length > 0) continue;
+      if (inStyle) {
+        styleBuf += tok.text;
+      } else {
+        const trimmed = tok.text.trim();
+        if (trimmed) {
+          outParts.push(escapeSvgText(decodeHtmlEntitiesOnce(tok.text)));
+        }
+      }
+    }
+  }
+
+  while (openStack.length > 0) {
+    outParts.push(`</${openStack.pop()!}>`);
+  }
+
   if (primCount < 3) return null;
   const richness = primCount + gradCount * 2;
-
-  // Namespace all internal IDs and references (`id="X"`, `url(#X)`, `href="#X"`)
-  const idSet = new Set<string>();
-  inner.replace(/\bid\s*=\s*["']([^"']+)["']/g, (_, idVal) => {
-    idSet.add(idVal);
-    return _;
-  });
-  if (idSet.size > 0) {
-    inner = inner.replace(/\bid\s*=\s*["']([^"']+)["']/g, (_, idVal) => `id="${prefix}-${idVal}"`);
-    inner = inner.replace(/url\(\s*#([^)\s"']+)\s*\)/g, (m, refId) =>
-      idSet.has(refId) ? `url(#${prefix}-${refId})` : m
-    );
-    inner = inner.replace(/((?:xlink:)?href\s*=\s*["'])#([^"']+)(["'])/g, (m, pre, refId, suf) =>
-      idSet.has(refId) ? `${pre}#${prefix}-${refId}${suf}` : m
-    );
-  }
-
-  // Scope CSS classes inside embedded `<style>` blocks so styles never bleed across views
-  const styleClasses = new Set<string>();
-  inner = inner.replace(/<style\b[^>]*>([\s\S]*?)<\/style>/gi, (_m, cssBody: string) => {
-    const scopedCss = cssBody.replace(/\.([a-zA-Z_][a-zA-Z0-9_-]*)/g, (_cm, cls: string) => {
-      styleClasses.add(cls);
-      return `.${prefix}-${cls}`;
-    });
-    return `<style>${scopedCss}</style>`;
-  });
-  if (styleClasses.size > 0) {
-    inner = inner.replace(/\bclass\s*=\s*["']([^"']+)["']/g, (_m, clsList: string) => {
-      const mapped = clsList
-        .split(/\s+/)
-        .filter(Boolean)
-        .map(c => (styleClasses.has(c) ? `${prefix}-${c}` : c))
-        .join(' ');
-      return `class="${mapped}"`;
-    });
-  }
-
-  // Instrument up to 4 particle/actor circles or ellipses (`r`/`rx` in [3, 35]) for live AST motion
-  const actorIds: string[] = [];
-  inner = inner.replace(/<(ellipse|circle)\b([^>]*)\/>/gi, (fullTag, _tag: string, attrs: string) => {
-    if (actorIds.length >= 4) return fullTag;
-    const rMatch = attrs.match(/\b(?:rx|r)\s*=\s*["']([\d.]+)["']/i);
-    const ryMatch = attrs.match(/\bry\s*=\s*["']([\d.]+)["']/i);
-    const rVal = rMatch ? parseFloat(rMatch[1]) : 0;
-    const ryVal = ryMatch ? parseFloat(ryMatch[1]) : rVal;
-    // Skip tall thin tube endcaps (aspect ratio > 3) and tiny specks/huge backgrounds
-    const aspect = Math.max(rVal, ryVal) / Math.max(0.1, Math.min(rVal, ryVal));
-    if (rVal >= 3 && rVal <= 35 && aspect <= 2.2) {
-      const actorId = `${prefix}-actor-${actorIds.length}`;
-      actorIds.push(actorId);
-      return `<g id="${actorId}">${fullTag}</g>`;
-    }
-    return fullTag;
-  });
-
-  // Instrument the first translucent field/beam `<path>` or `<polygon>` for live spectral/opacity AST binding
-  let fieldId: string | undefined;
-  inner = inner.replace(/<(path|polygon)\b([^>]*)\/>/gi, (fullTag, tag: string, attrs: string) => {
-    if (fieldId) return fullTag;
-    const styleOp = attrs.match(/style\s*=\s*["'][^"']*opacity\s*:\s*(0?\.\d+)/i);
-    const attrOp = attrs.match(/\b(?:fill-)?opacity\s*=\s*["'](0?\.\d+)["']/i);
-    const opVal = styleOp ? parseFloat(styleOp[1]) : attrOp ? parseFloat(attrOp[1]) : 1;
-    if (opVal > 0 && opVal < 0.85) {
-      fieldId = `${prefix}-field-0`;
-      // Hoist fill/opacity out of inline style so SVG presentation attributes driven by AST bindings take effect
-      let updatedAttrs = attrs;
-      let hoistedFill = '';
-      const styleM = updatedAttrs.match(/style\s*=\s*["']([^"']*)["']/i);
-      if (styleM) {
-        const decls = styleM[1].split(';').map(s => s.trim()).filter(Boolean);
-        const kept: string[] = [];
-        for (const d of decls) {
-          const [k, ...rest] = d.split(':');
-          const key = (k || '').trim().toLowerCase();
-          const val = rest.join(':').trim();
-          if (key === 'fill' && val) hoistedFill = val;
-          else if (key === 'opacity' || key === 'fill-opacity') { /* hoisted to attribute */ }
-          else kept.push(d);
-        }
-        updatedAttrs = updatedAttrs.replace(
-          /style\s*=\s*["'][^"']*["']/i,
-          kept.length > 0 ? `style="${kept.join(';')}"` : ''
-        );
-      }
-      updatedAttrs = updatedAttrs.replace(/\bid\s*=\s*["'][^"']*["']/i, '').replace(/\bopacity\s*=\s*["'][^"']*["']/i, '');
-      const fillAttr = hoistedFill && !/\bfill\s*=/i.test(updatedAttrs) ? ` fill="${hoistedFill}"` : '';
-      return `<${tag} id="${fieldId}"${fillAttr} opacity="${opVal}" ${updatedAttrs.trim()} />`;
-    }
-    return fullTag;
-  });
 
   return {
     viewBox,
     width,
     height,
-    innerSvg: inner.trim(),
+    innerSvg: outParts.join('').trim(),
     actorIds,
     fieldId,
     richness,
@@ -1425,21 +2012,35 @@ export function extractPhetEmbeddedSvgs(
   const simTail = extractPhetSimSourceTail(content, meta?.requirejsNamespace, meta?.simName);
   const rawCandidates: string[] = [];
 
-  // 1. Raw `<svg ...>...</svg>` literals in simTail (matches PhET's `btoa('<svg ...>')` & inline SVGs)
-  const rawSvgRe = /<svg\b[^>]*>[\s\S]{120,65536}?<\/svg>/gi;
-  let m: RegExpExecArray | null;
-  while ((m = rawSvgRe.exec(simTail)) !== null && rawCandidates.length < 16) {
-    rawCandidates.push(m[0]);
+  // 1. Raw `<svg ...>...</svg>` literals in simTail via bounded indexOf scan (matches PhET's `btoa('<svg ...>')`)
+  const lowerTail = simTail.toLowerCase();
+  let scanPos = 0;
+  while (scanPos < lowerTail.length && rawCandidates.length < 16) {
+    const startIdx = lowerTail.indexOf('<svg', scanPos);
+    if (startIdx === -1) break;
+    const nextChar = lowerTail[startIdx + 4] || '';
+    if (nextChar && !/[\s>]/.test(nextChar)) {
+      scanPos = startIdx + 4;
+      continue;
+    }
+    const endIdx = lowerTail.indexOf('</svg>', startIdx + 4);
+    if (endIdx === -1) break;
+    const fragLen = endIdx + 6 - startIdx;
+    if (fragLen >= 120 && fragLen <= 65536) {
+      rawCandidates.push(simTail.slice(startIdx, endIdx + 6));
+    }
+    scanPos = endIdx + 6;
   }
 
   // 2. Base64-encoded `data:image/svg+xml;base64,...` strings in simTail
   const b64SvgRe = /data:image\/svg\+xml;base64,([A-Za-z0-9+/=]{160,90000})/g;
+  let m: RegExpExecArray | null;
   while ((m = b64SvgRe.exec(simTail)) !== null && rawCandidates.length < 20) {
     const decoded = decodeBase64Utf8(m[1]);
     if (decoded && decoded.includes('<svg') && !decoded.includes('PHET_SPLASH')) {
-      const start = decoded.indexOf('<svg');
+      const start = decoded.toLowerCase().indexOf('<svg');
       const end = decoded.toLowerCase().lastIndexOf('</svg>');
-      if (start !== -1 && end !== -1) {
+      if (start !== -1 && end !== -1 && end > start) {
         rawCandidates.push(decoded.slice(start, end + 6));
       }
     }

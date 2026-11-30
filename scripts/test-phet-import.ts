@@ -267,6 +267,67 @@ async function runImportSimulation() {
     `got ${JSON.stringify(sensorEval)}`
   );
 
+  // Self-contained adversarial embedded-SVG allowlist sanitization test (runs in CI without external fixtures)
+  const maliciousSvg =
+    '<svg viewBox="0 0 548 373">' +
+    '<defs><linearGradient id="beamGrad"><stop offset="0%" stop-color="#38bdf8"/></linearGradient></defs>' +
+    '<style>.plate { fill: #94a3b8; } @import url(https://evil.example/x.css); .bad { background: url(javascript:alert(1)); }</style>' +
+    '<script>alert("xss1")</script >' +
+    '<scr<script>ipt>alert("xss2")</script>' +
+    '<foreignObject><body onload="alert(3)">evil</body></foreignObject>' +
+    '<rect class="plate" x="10" y="20" width="80" height="120" ononclick="alert(4)" onclick="alert(5)"/>' +
+    '<a href="&#106;avascript:alert(6)"><circle cx="120" cy="140" r="8" fill="url(#beamGrad)"/></a>' +
+    '<ellipse cx="200" cy="140" rx="10" ry="10" fill="#60a5fa"/>' +
+    '<path d="M0 0 L100 100 L100 0 Z" style="fill:#662d91;opacity:0.35;background:url(javascript:alert(7))"/>' +
+    '<use href="#beamGrad" xlink:href="data:text/html,<script>alert(8)</script>"/>' +
+    '</svg>';
+  const maliciousSvgB64 = Buffer.from(maliciousSvg, 'utf8').toString('base64');
+  const maliciousPhetHtml = `<!DOCTYPE html>
+<html><head><title>&#8234;Photoelectric Test&#8236;</title>
+<script>
+  window.phet = { chipper: { project: "photoelectric-test", version: "1.0.0", brand: "phet", locale: "en" } };
+  window.phet.chipper.runWebpack = function() {
+    var art = "data:image/svg+xml;base64,${maliciousSvgB64}";
+    this.wavelengthProperty = new N(400, { range: new H(100, 1000), phetioFeatured: !0 });
+  };
+</script></head><body></body></html>`;
+
+  const secRes = await transpilePhetFile(maliciousPhetHtml, 'photoelectric-test_en.html');
+  assertCheck(
+    'Allowlist SVG tokenizer parses apparatus & blocks all active tags/handlers/schemes (phetBridge.ts)',
+    secRes.success &&
+      secRes.metadata?.synthesisMode === 'html5-parsed' &&
+      secRes.metadata?.extractedSvgCount === 1 &&
+      secRes.svgMarkup.includes('id="phet-v0-actor-0"') &&
+      secRes.svgMarkup.includes('id="phet-v0-field-0"') &&
+      secRes.svgMarkup.includes('id="phet-v0-beamGrad"') &&
+      secRes.svgMarkup.includes('url(#phet-v0-beamGrad)') &&
+      secRes.svgMarkup.includes('.phet-v0-plate{fill:#94a3b8}') &&
+      !/<script\b/i.test(secRes.svgMarkup) &&
+      !/<foreignObject\b/i.test(secRes.svgMarkup) &&
+      !/\son[a-z]+\s*=/i.test(secRes.svgMarkup) &&
+      !/javascript:|vbscript:|data:text\/html|@import|alert\(/i.test(secRes.svgMarkup),
+    `mode=${secRes.metadata?.synthesisMode}, svgs=${secRes.metadata?.extractedSvgCount}`
+  );
+
+  const standaloneSecCtx: any = {
+    atob: (b64: string) => Buffer.from(b64, 'base64').toString('binary'),
+  };
+  standaloneSecCtx.window = standaloneSecCtx;
+  standaloneSecCtx.globalThis = standaloneSecCtx;
+  vm.createContext(standaloneSecCtx);
+  vm.runInContext(fs.readFileSync(path.join(process.cwd(), 'static/player/ast-phet-bridge.js'), 'utf8'), standaloneSecCtx);
+  const standaloneSecRes = standaloneSecCtx.ASTPhetBridge.transpilePhet(maliciousPhetHtml, 'photoelectric-test_en.html');
+  assertCheck(
+    'Allowlist SVG tokenizer parity in standalone ast-phet-bridge.js',
+    standaloneSecRes.metadata.synthesisMode === 'html5-parsed' &&
+      standaloneSecRes.metadata.extractedSvgCount === 1 &&
+      standaloneSecRes.svgText.includes('id="phet-v0-actor-0"') &&
+      standaloneSecRes.svgText.includes('id="phet-v0-field-0"') &&
+      standaloneSecRes.svgText.includes('url(#phet-v0-beamGrad)') &&
+      !/<script\b|<foreignObject\b|\son[a-z]+\s*=|javascript:|vbscript:|data:text\/html|@import|alert\(/i.test(standaloneSecRes.svgText)
+  );
+
   // Real modern PhET bundle fixture check (compact window.phet.chipper.strings IIFE)
   const fixturePath = path.join(process.cwd(), 'public/assets/aistudio/photoelectric-effect_en_565ad0e1.html');
   if (fs.existsSync(fixturePath)) {

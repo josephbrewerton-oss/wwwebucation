@@ -120,8 +120,13 @@ function astSceneAutoFinder(): import('vite').Plugin {
     }))
   });
 
+  let isBuildCommand = false;
+
   return {
     name: 'ast-scene-auto-finder',
+    configResolved(config) {
+      isBuildCommand = config.command === 'build';
+    },
     configureServer(server) {
       server.middlewares.use((req, res, next) => {
         const url = req.url ? req.url.split('?')[0] : '';
@@ -152,6 +157,7 @@ function astSceneAutoFinder(): import('vite').Plugin {
       });
     },
     buildStart() {
+      if (!isBuildCommand) return;
       const scenes = getScenes();
       const rootPayload = {
         version: '2.6.0',
