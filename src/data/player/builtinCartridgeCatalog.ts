@@ -29,6 +29,7 @@ export interface CartridgeDefinition {
   order?: number;
   svgMarkup?: string;
   astSource?: string;
+  astbBase64?: string;
   svgFile?: string;
   astFile?: string;
   dataPayload?: DataCartridgePayload;

@@ -7,9 +7,9 @@ import type {
   NanoAiTutorDrawerHandle,
 } from '../../components/player/NanoAiTutorDrawer';
 
-export type ActiveDrawerId = 'embed' | 'ai-tutor' | 'lab' | 'diagnostics' | 'swf' | 'phet' | null;
+export type ActiveDrawerId = 'embed' | 'ai-tutor' | 'lab' | 'diagnostics' | 'import' | 'swf' | 'phet' | null;
 
-export type LauncherImportPanelId = 'swf' | 'phet' | null;
+export type LauncherImportPanelId = 'import' | 'swf' | 'phet' | null;
 
 export type HostToPlayerMessage =
   | { type: 'SET_PRESET'; preset: string; play?: boolean }
@@ -104,6 +104,7 @@ export interface PlayerDomRefs {
   catButtons: NodeListOf<HTMLButtonElement>;
   formatButtons: NodeListOf<HTMLButtonElement>;
   iframeWrapper: HTMLDivElement;
+  dropOverlayEl: HTMLDivElement | null;
 }
 
 export interface PlayerRuntimeState {

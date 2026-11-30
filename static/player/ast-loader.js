@@ -321,6 +321,7 @@
           let registryScene = (global.ASTSceneRegistry && global.ASTSceneRegistry.get(presetId)) || (global.ASTScenes && global.ASTScenes[presetId]) || {};
           let svgText = registryScene.svgMarkup || registryScene.svgText || '';
           let astText = registryScene.astSource || registryScene.astText || '';
+          let astbBase64 = registryScene.astbBase64 || '';
           let parsedAst = null;
 
           // 1. Check host cartridgeStore RAM cache & IndexedDB Cartridge Vault FIRST (Zero Network Overhead & Zero 404s)
@@ -332,9 +333,10 @@
           const hostVaultHit = (typeof this.getFromHostOrLocalIndex === 'function'
             ? this.getFromHostOrLocalIndex(presetId)
             : ASTSceneLoaderMethods.prototype.getFromHostOrLocalIndex.call(this, presetId));
-          if (hostVaultHit && (hostVaultHit.svgMarkup || hostVaultHit.svgText || hostVaultHit.astSource || hostVaultHit.astText)) {
+          if (hostVaultHit && (hostVaultHit.svgMarkup || hostVaultHit.svgText || hostVaultHit.astSource || hostVaultHit.astText || hostVaultHit.astbBase64)) {
             svgText = hostVaultHit.svgMarkup || hostVaultHit.svgText || svgText;
             astText = hostVaultHit.astSource || hostVaultHit.astText || astText;
+            astbBase64 = hostVaultHit.astbBase64 || astbBase64;
             if (!astText && svgText && (svgText.includes('(:scene') || svgText.includes('(:cartridge'))) {
               astText = svgText;
             }
@@ -356,10 +358,10 @@
             } catch (_) {}
           }
 
-          if (!svgText || !astText) {
+          if (!svgText || (!astText && !astbBase64)) {
             try {
               const vaultItem = await this.getFromVaultIndexedDb(presetId);
-              if (vaultItem && (vaultItem.svgMarkup || vaultItem.svgText || vaultItem.astSource || vaultItem.astText)) {
+              if (vaultItem && (vaultItem.svgMarkup || vaultItem.svgText || vaultItem.astSource || vaultItem.astText || vaultItem.astbBase64)) {
                 const isBuiltinCache = !vaultItem.source || vaultItem.source === 'builtin';
                 const isStaleBuiltin = Boolean(
                   isBuiltinCache &&
@@ -373,6 +375,7 @@
                 } else {
                   svgText = vaultItem.svgMarkup || vaultItem.svgText || svgText;
                   astText = vaultItem.astSource || vaultItem.astText || astText;
+                  astbBase64 = vaultItem.astbBase64 || astbBase64;
                   if (!astText && svgText && (svgText.includes('(:scene') || svgText.includes('(:cartridge'))) {
                     astText = svgText;
                   }
@@ -386,6 +389,22 @@
                 }
               }
             } catch (_) {}
+          }
+
+          if (astbBase64 && !parsedAst && typeof this.decompileBytecode === 'function') {
+            try {
+              const binStr = typeof atob === 'function' ? atob(astbBase64) : '';
+              if (binStr.length >= 16) {
+                const bytes = new Uint8Array(binStr.length);
+                for (let bi = 0; bi < binStr.length; bi++) bytes[bi] = binStr.charCodeAt(bi) & 0xff;
+                parsedAst = this.decompileBytecode(bytes);
+                if (!svgText && parsedAst && parsedAst.svgMarkup) {
+                  svgText = parsedAst.svgMarkup;
+                }
+              }
+            } catch (astbErr) {
+              console.warn('[AST Engine] Could not hydrate cached astbBase64 for', presetId, astbErr);
+            }
           }
 
           if (this._loadSequence !== loadSeq) {
@@ -1090,11 +1109,32 @@
   }
 
   _finalizeLoadSceneData(id, sceneData, svgText, astText, shouldPlay = false) {
-    // If raw AST text is provided, parse it to extract rich interactive properties
+    // If raw AST text or binary .astb payload is provided, parse/decompile to extract rich interactive properties
     let parsedAst = null;
     if (astText && typeof astText === 'string' && (astText.trim().startsWith('(') || astText.includes('(:scene') || astText.includes('(:cartridge'))) {
       try {
         parsedAst = this.parseAst(astText);
+      } catch (_) {}
+    } else if ((sceneData.astbBase64 || sceneData.astb) && typeof this.decompileBytecode === 'function') {
+      try {
+        let bytes = null;
+        if (sceneData.astb instanceof Uint8Array) {
+          bytes = sceneData.astb;
+        } else if (sceneData.astb instanceof ArrayBuffer) {
+          bytes = new Uint8Array(sceneData.astb);
+        } else if (typeof sceneData.astbBase64 === 'string' && typeof atob === 'function') {
+          const binStr = atob(sceneData.astbBase64);
+          if (binStr.length >= 16) {
+            bytes = new Uint8Array(binStr.length);
+            for (let bi = 0; bi < binStr.length; bi++) bytes[bi] = binStr.charCodeAt(bi) & 0xff;
+          }
+        }
+        if (bytes) {
+          parsedAst = this.decompileBytecode(bytes);
+          if (!svgText && parsedAst && parsedAst.svgMarkup) {
+            svgText = parsedAst.svgMarkup;
+          }
+        }
       } catch (_) {}
     }
 
@@ -1129,7 +1169,7 @@
       cameraStops: sceneData.cameraStops || (parsedAst && parsedAst.cameraStops) || null,
       quests: sceneData.quests || (parsedAst && parsedAst.quests) || null,
       has3D: Boolean(sceneData.has3D || sceneData.camera || (parsedAst && parsedAst.has3D)),
-      interactive: sceneData.interactive || (parsedAst && parsedAst.interactive) || null,
+      interactive: sceneData.interactive || (parsedAst && parsedAst.interactive) || (parsedAst && parsedAst.checkpoints && parsedAst.checkpoints.length ? { checkpoints: parsedAst.checkpoints } : null),
       keyframes: (sceneData.keyframes && sceneData.keyframes.length) ? sceneData.keyframes : ((parsedAst && parsedAst.keyframes) || []),
       subtitles: (sceneData.subtitles && sceneData.subtitles.length) ? sceneData.subtitles : ((parsedAst && parsedAst.subtitles) || []),
       rawBindings: sceneData.bindings || sceneData.rawBindings || (parsedAst && (parsedAst.rawBindings || parsedAst.bindings)) || [],
@@ -1152,6 +1192,7 @@
       ledgers: sceneData.ledgers || (parsedAst && parsedAst.ledgers) || [],
       svgText: svgText,
       astSource: astText || '',
+      astbBase64: sceneData.astbBase64 || '',
       mount: sceneData.mount,
       update: sceneData.update,
       render: sceneData.render
@@ -1169,6 +1210,7 @@
       type: resolvedType,
       svgMarkup: svgText,
       astSource: astText,
+      ...(sceneData.astbBase64 ? { astbBase64: sceneData.astbBase64 } : {}),
       source: sceneData.source || 'custom',
       updatedAt: Date.now()
     });

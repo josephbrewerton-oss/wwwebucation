@@ -39,6 +39,7 @@ export async function runModularArchitectureInvariants(): Promise<number> {
       'site-gestures-whiteboard.js',
       'ast-compiler.js',
       'ast-phet-bridge.js',
+      'ast-phet-gestures.js',
       'ast-profiler.js',
       'ast-exporter.js',
       'ast-ai-director.js',
@@ -140,6 +141,7 @@ export async function runModularArchitectureInvariants(): Promise<number> {
       typeof ll.ensureBroadcast === 'function' &&
       typeof ll.ensureProfiler === 'function' &&
       typeof ll.ensureEventBus === 'function' &&
+      typeof ll.ensurePhetGestures === 'function' &&
       typeof ll.ensureAvm1Vm === 'function' &&
       typeof ll.ensureAvm2Vm === 'function',
       'ast-lazy-loader.js must export all ASTLazyLoader bundle helpers'

@@ -8,6 +8,7 @@ import { renderNanoAiTutorDrawer } from '../../components/player/NanoAiTutorDraw
 import { renderAstInteractiveLabDrawer } from '../../components/player/AstInteractiveLabDrawer';
 import { renderEppDiagnosticsDrawer } from '../../components/player/EppDiagnosticsDrawer';
 import type { PlayerDisplayMode } from '../../types/playerConfig';
+import type { SupportedPhetPreset } from '../../utils/phetBridge';
 import { getPresetMeta } from './playerCatalog';
 import type { PlayerTransport } from './playerTransport';
 import type { PlayerDomRefs, PlayerRuntimeState } from './playerTypes';
@@ -30,6 +31,8 @@ export interface CreatePlayerDrawerControllerDeps {
   transport: PlayerTransport;
   base: string;
   launchCustomCartridge: (cart: CartridgeDefinition) => void;
+  onUploadFiles: (files: File[]) => void;
+  onLaunchBuiltinPhet: (key: SupportedPhetPreset) => void;
   refreshDropdown: () => void;
   renderGrid: () => void;
 }
@@ -37,7 +40,17 @@ export interface CreatePlayerDrawerControllerDeps {
 export function createPlayerDrawerController(
   deps: CreatePlayerDrawerControllerDeps
 ): PlayerDrawerController {
-  const { dom, state, transport, base, launchCustomCartridge, refreshDropdown, renderGrid } = deps;
+  const {
+    dom,
+    state,
+    transport,
+    base,
+    launchCustomCartridge,
+    onUploadFiles,
+    onLaunchBuiltinPhet,
+    refreshDropdown,
+    renderGrid,
+  } = deps;
 
   let swfResult: any = null;
   let swfSelectedMode: 'run' | 'run-to-convert' | 'quick-transform' = 'run-to-convert';
@@ -46,6 +59,7 @@ export function createPlayerDrawerController(
   let swfDragActive = false;
 
   // Preserve direct dynamic imports so Vite keeps heavy transpiler/distiller drawers in lazy chunks
+  let unifiedImportDrawerModulePromise: Promise<typeof import('../../components/player/UnifiedImportDrawer')> | null = null;
   let swfDrawerModulePromise: Promise<typeof import('../../components/player/SwfTranspilerDrawer')> | null = null;
   let swfDistillerStripModulePromise: Promise<typeof import('../../components/player/SwfDistillerStrip')> | null = null;
   let swfNativeDistillerModulePromise: Promise<typeof import('../../utils/swfNativeDistiller')> | null = null;
@@ -77,6 +91,13 @@ export function createPlayerDrawerController(
   }
 
   dom.importStatusCloseBtn?.addEventListener('click', clearImportStatus);
+
+  function loadUnifiedImportDrawerModule() {
+    if (!unifiedImportDrawerModulePromise) {
+      unifiedImportDrawerModulePromise = import('../../components/player/UnifiedImportDrawer');
+    }
+    return unifiedImportDrawerModulePromise;
+  }
 
   function loadSwfDrawerModule() {
     if (!swfDrawerModulePromise) {
@@ -353,7 +374,7 @@ export function createPlayerDrawerController(
     saveCustomCartridge(cart);
     state.launcherImportPanel = null;
     renderLauncherImportPanel();
-    if (state.activeDrawer === 'phet') {
+    if (state.activeDrawer === 'phet' || state.activeDrawer === 'import') {
       state.activeDrawer = null;
       renderActiveDrawer();
     }
@@ -400,7 +421,7 @@ export function createPlayerDrawerController(
     saveCustomCartridge(cart);
     state.launcherImportPanel = null;
     renderLauncherImportPanel();
-    if (state.activeDrawer === 'swf') {
+    if (state.activeDrawer === 'swf' || state.activeDrawer === 'import') {
       state.activeDrawer = null;
       renderActiveDrawer();
     }
@@ -576,8 +597,45 @@ export function createPlayerDrawerController(
       });
   }
 
+  function renderUnifiedImportPanelInto(
+    targetEl: HTMLElement,
+    mode: 'launcher' | 'stage',
+    activeTab: 'auto' | 'phet' | 'swf',
+    onSwitchTab: (tab: 'auto' | 'phet' | 'swf') => void,
+    onClosePanel: () => void
+  ) {
+    targetEl.innerHTML =
+      '<div style="padding:12px; font-size:0.8rem; color:#94a3b8;">⏳ Loading Unified Lab Importer...</div>';
+    loadUnifiedImportDrawerModule()
+      .then(({ renderUnifiedImportDrawer }) => {
+        if (state.pageDisposed || !targetEl.isConnected) return;
+        const drawerEl = renderUnifiedImportDrawer({
+          initialTab: activeTab,
+          onTabChange: onSwitchTab,
+          onFilesSelected: (files) => onUploadFiles(files),
+          onLaunchBuiltinPhet: (key) => {
+            onClosePanel();
+            onLaunchBuiltinPhet(key);
+          },
+          onMountPhetInspector: (bodyEl) => renderPhetPanelInto(bodyEl, onClosePanel),
+          onMountSwfStudio: (bodyEl) => renderSwfPanelInto(bodyEl, mode, onClosePanel),
+          onClose: onClosePanel,
+        });
+        targetEl.replaceChildren(drawerEl);
+      })
+      .catch((err) => {
+        targetEl.textContent = `Could not load Unified Lab Importer: ${err?.message || 'offline error'}`;
+      });
+  }
+
   function renderLauncherImportPanel() {
     if (!dom.launcherSwfMount) return;
+    const isAnyOpen = Boolean(state.launcherImportPanel);
+    if (dom.launcherImportBtn) {
+      dom.launcherImportBtn.setAttribute('aria-expanded', String(isAnyOpen));
+      dom.launcherImportBtn.style.background = isAnyOpen ? '#0369a1' : '#0284c7';
+      dom.launcherImportBtn.style.borderColor = isAnyOpen ? '#38bdf8' : '#0284c7';
+    }
     if (dom.launcherSwfBtn) {
       dom.launcherSwfBtn.setAttribute('aria-expanded', String(state.launcherImportPanel === 'swf'));
       dom.launcherSwfBtn.style.background = state.launcherImportPanel === 'swf' ? '#fef3c7' : '#fffbeb';
@@ -598,11 +656,22 @@ export function createPlayerDrawerController(
       state.launcherImportPanel = null;
       renderLauncherImportPanel();
     };
-    if (state.launcherImportPanel === 'phet') {
-      renderPhetPanelInto(dom.launcherSwfMount, closePanel);
-    } else {
-      renderSwfPanelInto(dom.launcherSwfMount, 'launcher', closePanel);
-    }
+    const activeTab: 'auto' | 'phet' | 'swf' =
+      state.launcherImportPanel === 'phet'
+        ? 'phet'
+        : state.launcherImportPanel === 'swf'
+          ? 'swf'
+          : 'auto';
+    renderUnifiedImportPanelInto(
+      dom.launcherSwfMount,
+      'launcher',
+      activeTab,
+      (nextTab) => {
+        state.launcherImportPanel = nextTab === 'auto' ? 'import' : nextTab;
+        renderLauncherImportPanel();
+      },
+      closePanel
+    );
   }
 
   function renderActiveDrawer(forceRebuild = false) {
@@ -657,6 +726,14 @@ export function createPlayerDrawerController(
     if (dom.diagnosticsBtn) {
       dom.diagnosticsBtn.style.background = state.activeDrawer === 'diagnostics' ? '#14532d' : '#1e293b';
       dom.diagnosticsBtn.style.borderColor = state.activeDrawer === 'diagnostics' ? '#4ade80' : '#16a34a';
+    }
+    const isImportDrawerOpen =
+      state.activeDrawer === 'import' || state.activeDrawer === 'phet' || state.activeDrawer === 'swf';
+    if (dom.openBtn) {
+      dom.openBtn.setAttribute('aria-expanded', String(isImportDrawerOpen));
+      dom.openBtn.style.background = isImportDrawerOpen ? '#0369a1' : '#1e293b';
+      dom.openBtn.style.borderColor = isImportDrawerOpen ? '#38bdf8' : '#0284c7';
+      dom.openBtn.style.color = isImportDrawerOpen ? '#ffffff' : '#38bdf8';
     }
     if (dom.swfImportBtn) {
       dom.swfImportBtn.style.background = state.activeDrawer === 'swf' ? '#78350f' : '#1e293b';
@@ -763,22 +840,25 @@ export function createPlayerDrawerController(
       if (drawerEl) {
         dom.drawerMount.appendChild(drawerEl);
       }
-    } else if (state.activeDrawer === 'swf') {
+    } else if (state.activeDrawer === 'import' || state.activeDrawer === 'swf' || state.activeDrawer === 'phet') {
       const wrap = document.createElement('div');
       wrap.style.cssText = 'padding:16px 18px; color:#f8fafc;';
       dom.drawerMount.appendChild(wrap);
-      renderSwfPanelInto(wrap, 'stage', () => {
-        state.activeDrawer = null;
-        renderActiveDrawer();
-      });
-    } else if (state.activeDrawer === 'phet') {
-      const wrap = document.createElement('div');
-      wrap.style.cssText = 'padding:16px 18px; color:#f8fafc;';
-      dom.drawerMount.appendChild(wrap);
-      renderPhetPanelInto(wrap, () => {
-        state.activeDrawer = null;
-        renderActiveDrawer();
-      });
+      const activeTab: 'auto' | 'phet' | 'swf' =
+        state.activeDrawer === 'phet' ? 'phet' : state.activeDrawer === 'swf' ? 'swf' : 'auto';
+      renderUnifiedImportPanelInto(
+        wrap,
+        'stage',
+        activeTab,
+        (nextTab) => {
+          state.activeDrawer = nextTab === 'auto' ? 'import' : nextTab;
+          renderActiveDrawer(true);
+        },
+        () => {
+          state.activeDrawer = null;
+          renderActiveDrawer();
+        }
+      );
     }
   }
 

@@ -49,7 +49,7 @@ import {
 import { renderPlayerShellHtml } from './player/playerShellTemplate';
 import {
   buildBuiltinPhetCartridge,
-  ingestUploadedCartridgeFiles,
+  ingestUploadedCartridgeFilesWithDetails,
   invokeSameOriginPlayerAction,
   unlockMobilePwaAudioForIframe,
 } from './player/playerFileIngestion';
@@ -130,7 +130,9 @@ export function renderPlayerPage(): HTMLElement {
         ? 'swf'
         : !initialStageOpen && (importParam === 'phet' || toolParam === 'phet')
           ? 'phet'
-          : null,
+          : !initialStageOpen && (importParam === '1' || importParam === 'any' || importParam === 'true')
+            ? 'import'
+            : null,
     bslActive: getBslEnabled(),
     isMuted: !(getVoiceEnabled() && isSoundEnabled()),
     latestTelemetry: null,
@@ -220,6 +222,7 @@ export function renderPlayerPage(): HTMLElement {
     catButtons: container.querySelectorAll<HTMLButtonElement>('.cat-pill-btn'),
     formatButtons: container.querySelectorAll<HTMLButtonElement>('.format-filter-btn'),
     iframeWrapper: container.querySelector<HTMLDivElement>('#player-iframe-wrapper')!,
+    dropOverlayEl: container.querySelector<HTMLDivElement>('#player-drop-overlay'),
   };
 
   const transport = createPlayerTransport({
@@ -242,6 +245,12 @@ export function renderPlayerPage(): HTMLElement {
     transport,
     base,
     launchCustomCartridge,
+    onUploadFiles: (files) => {
+      void handleUploadedFiles(files);
+    },
+    onLaunchBuiltinPhet: (key) => {
+      void loadBuiltinPhetModel(key);
+    },
     refreshDropdown,
     renderGrid,
   });
@@ -422,7 +431,7 @@ export function renderPlayerPage(): HTMLElement {
 
     state.initialExternalSrc = null;
     const localCustomCart = getCustomCartridges().find(
-      (c) => c.id === safePresetId && c.source !== 'builtin' && Boolean(c.svgMarkup || c.astSource)
+      (c) => c.id === safePresetId && c.source !== 'builtin' && Boolean(c.svgMarkup || c.astSource || c.astbBase64)
     ) || null;
     const preserveMediaInput = skipPostMessage && safePresetId === prevPresetId && state.stageMediaInputActive;
     state.stageMediaInputActive = preserveMediaInput || Boolean(
@@ -513,22 +522,22 @@ export function renderPlayerPage(): HTMLElement {
   async function handleUploadedFiles(files: File[]) {
     drawers.clearImportStatus();
     try {
-      const cart = await ingestUploadedCartridgeFiles(files);
-      if (cart) {
-        refreshDropdown();
-        launchCustomCartridge(cart);
-        const isAs3Swf = Array.isArray(cart.invariants) && cart.invariants.some((inv) => inv.includes('ActionScript 3.0'));
-        if (isAs3Swf) {
-          drawers.showImportStatus(
-            `⚡ Imported "${cart.title}" (ActionScript 3.0 / AVM2) — running offline in pure SVG (Stage3D/WebGL, Pixel Bender shaders, streaming video, and external network APIs are not supported).`,
-            'success'
-          );
-        } else {
-          drawers.showImportStatus(`✓ Imported "${cart.title}" into Local Vault & launched on stage.`, 'success');
+      const res = await ingestUploadedCartridgeFilesWithDetails(files);
+      if (res && res.cartridge) {
+        const cart = res.cartridge;
+        state.launcherImportPanel = null;
+        drawers.renderLauncherImportPanel();
+        if (state.activeDrawer === 'import' || state.activeDrawer === 'phet' || state.activeDrawer === 'swf') {
+          state.activeDrawer = null;
+          drawers.renderActiveDrawer();
         }
+        refreshDropdown();
+        renderGrid();
+        launchCustomCartridge(cart);
+        drawers.showImportStatus(res.summary, 'success');
       } else {
         drawers.showImportStatus(
-          'Unsupported file format. Drop or choose a Flash (.swf), PhET (.html / .phet), Cartridge (.json), .ast, or .svg file.',
+          'Unsupported file format. Drop or choose .astb, .ast, .ast.svg, .svg, Flash (.swf), PhET (.html / .phet), or Cartridge (.json).',
           'error'
         );
       }
@@ -543,7 +552,7 @@ export function renderPlayerPage(): HTMLElement {
       const safeUrl = sanitizeSameOriginSrc(swfUrl);
       if (!safeUrl) {
         drawers.showImportStatus(
-          'External remote URLs are blocked to keep the portal offline-safe. Download the .swf file and drop it into the local Flash Upgrade panel instead.',
+          'External remote URLs are blocked to keep the portal offline-safe. Download the .swf file and drop it into Import Any Lab instead.',
           'error'
         );
         return;
@@ -563,8 +572,8 @@ export function renderPlayerPage(): HTMLElement {
     }
   }
 
-  function loadBuiltinPhetModel(key: SupportedPhetPreset) {
-    const cart = buildBuiltinPhetCartridge(key);
+  async function loadBuiltinPhetModel(key: SupportedPhetPreset) {
+    const cart = await buildBuiltinPhetCartridge(key);
     if (cart) {
       refreshDropdown();
       launchCustomCartridge(cart);
@@ -789,7 +798,8 @@ export function renderPlayerPage(): HTMLElement {
     if (state.isStageOpen) closeStageToLauncher(true);
   });
   dom.launcherImportBtn?.addEventListener('click', () => {
-    dom.fileInputHidden?.click();
+    state.launcherImportPanel = state.launcherImportPanel ? null : 'import';
+    drawers.renderLauncherImportPanel();
   });
   dom.launcherPhetBtn?.addEventListener('click', () => {
     state.launcherImportPanel = state.launcherImportPanel === 'phet' ? null : 'phet';
@@ -804,17 +814,18 @@ export function renderPlayerPage(): HTMLElement {
     const val = (e.target as HTMLSelectElement).value;
     if (val === '__open_local__') {
       dom.select.value = state.activePreset;
-      dom.fileInputHidden?.click();
+      state.activeDrawer = 'import';
+      drawers.renderActiveDrawer();
     } else if (val === '__phet_ohms_law__' || val === 'phet-ohms-law') {
-      loadBuiltinPhetModel('ohms-law');
+      void loadBuiltinPhetModel('ohms-law');
     } else if (val === '__phet_faraday__' || val === 'phet-faraday') {
-      loadBuiltinPhetModel('faraday');
+      void loadBuiltinPhetModel('faraday');
     } else if (val === '__phet_pendulum__' || val === 'phet-pendulum') {
-      loadBuiltinPhetModel('pendulum');
+      void loadBuiltinPhetModel('pendulum');
     } else if (val === '__phet_acid_base__' || val === 'phet-acid-base') {
-      loadBuiltinPhetModel('acid-base');
+      void loadBuiltinPhetModel('acid-base');
     } else if (val === '__phet_balancing__' || val === 'phet-balancing-chemical') {
-      loadBuiltinPhetModel('balancing-chemical');
+      void loadBuiltinPhetModel('balancing-chemical');
     } else if (val === '__custom_find__') {
       dom.select.value = state.activePreset;
       closeStageToLauncher(true);
@@ -825,37 +836,48 @@ export function renderPlayerPage(): HTMLElement {
     dom.select.blur();
   });
 
-  dom.openBtn?.addEventListener('click', () => {
-    dom.fileInputHidden?.click();
+  dom.openBtn?.addEventListener('click', (e) => {
+    if (e.shiftKey) {
+      dom.fileInputHidden?.click();
+      return;
+    }
+    const isImportOpen =
+      state.activeDrawer === 'import' || state.activeDrawer === 'phet' || state.activeDrawer === 'swf';
+    state.activeDrawer = isImportOpen ? null : 'import';
+    drawers.renderActiveDrawer();
   });
 
   dom.fileInputHidden?.addEventListener('change', (e) => {
     const target = e.target as HTMLInputElement;
     if (target.files && target.files.length) {
-      handleUploadedFiles(Array.from(target.files));
+      void handleUploadedFiles(Array.from(target.files));
       target.value = '';
     }
   });
 
   [dom.iframeWrapper, dom.catalogSection].forEach((dropTarget) => {
     if (!dropTarget) return;
+    const isStageTarget = dropTarget === dom.iframeWrapper;
     dropTarget.addEventListener('dragover', (e) => {
       e.preventDefault();
       e.stopPropagation();
       dropTarget.style.outline = '3px dashed #38bdf8';
       dropTarget.style.outlineOffset = '-4px';
+      if (isStageTarget && dom.dropOverlayEl) dom.dropOverlayEl.style.display = 'flex';
     });
     dropTarget.addEventListener('dragleave', (e) => {
       e.preventDefault();
       e.stopPropagation();
       dropTarget.style.outline = 'none';
+      if (isStageTarget && dom.dropOverlayEl) dom.dropOverlayEl.style.display = 'none';
     });
     dropTarget.addEventListener('drop', (e) => {
       e.preventDefault();
       e.stopPropagation();
       dropTarget.style.outline = 'none';
+      if (isStageTarget && dom.dropOverlayEl) dom.dropOverlayEl.style.display = 'none';
       if (e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files.length) {
-        handleUploadedFiles(Array.from(e.dataTransfer.files));
+        void handleUploadedFiles(Array.from(e.dataTransfer.files));
       }
     });
   });

@@ -8,198 +8,26 @@ import {
   saveCustomCartridge,
   type CartridgeDefinition,
 } from '../../services/cartridgeStore';
-import {
-  isPhetBundle,
-  transpilePhetFile,
-  PHET_BUILTIN_MODELS,
-  type SupportedPhetPreset,
-} from '../../utils/phetBridge';
+import type { SupportedPhetPreset } from '../../utils/phetBridge';
+import type { UnifiedCartridgeImportResult } from '../../services/cartridgeImporter';
+
+export async function ingestUploadedCartridgeFilesWithDetails(
+  files: File[]
+): Promise<UnifiedCartridgeImportResult | null> {
+  if (!files || files.length === 0) return null;
+  const { importCartridgeFilesWithSaver } = await import('../../services/cartridgeImporter');
+  return importCartridgeFilesWithSaver(files, saveCustomCartridge);
+}
 
 export async function ingestUploadedCartridgeFiles(
   files: File[]
 ): Promise<CartridgeDefinition | null> {
-  if (!files || files.length === 0) return null;
-
-  // 1. Dual Companion Pair (.svg + .ast)
-  const svgFile = files.find((f) => f.name.toLowerCase().endsWith('.svg'));
-  const astFile = files.find((f) => f.name.toLowerCase().endsWith('.ast'));
-
-  if (svgFile && astFile) {
-    const svgText = await svgFile.text();
-    const astText = await astFile.text();
-    const baseName = svgFile.name.replace(/\.[^/.]+$/, '');
-    const cleanId = baseName.toLowerCase().replace(/[^a-z0-9_-]/g, '-');
-    const cleanTitle = baseName.replace(/[-_]/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
-
-    const cart: CartridgeDefinition = {
-      id: cleanId,
-      title: cleanTitle,
-      stage: 'LOCAL VAULT',
-      category: 'Custom Files',
-      desc: `Locally ingested companion pair: ${svgFile.name} + ${astFile.name}.`,
-      icon: '💾',
-      source: 'imported',
-      svgMarkup: svgText,
-      astSource: astText,
-      updatedAt: Date.now(),
-    };
-
-    saveCustomCartridge(cart);
-    return cart;
-  }
-
-  // 2. Single or individual files
-  for (const file of files) {
-    const lowerName = file.name.toLowerCase();
-
-    // Legacy Adobe Flash (.swf) binary transpiler — Stage 1: Header/Census -> IndexedDB, Stage 2: AST upgrade
-    if (lowerName.endsWith('.swf')) {
-      const buf = await file.arrayBuffer();
-      const baseName = file.name.replace(/\.swf$/i, '');
-      const cleanId = baseName.toLowerCase().replace(/[^a-z0-9_-]/g, '-') || `flash-${Date.now().toString(36)}`;
-      const cleanTitle = baseName.replace(/[-_]/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase()) || cleanId;
-      const { indexSwfHeaderAndTranspile } = await import('../../utils/swfAstParser');
-      const indexed = await indexSwfHeaderAndTranspile(buf, cleanId, file.name);
-      const swfRes = indexed.transpileResult;
-      if (!swfRes || !swfRes.success || !swfRes.svgMarkup || !swfRes.astSource) {
-        throw new Error(swfRes?.error || indexed.headerScan.error || `Failed to transpile legacy Flash file "${file.name}".`);
-      }
-
-      const meta = swfRes.metadata;
-      const verdictTag = indexed.headerRecord?.verdict
-        ? `Centrifuge: ${indexed.headerRecord.verdict.toUpperCase()}`
-        : undefined;
-      const cart: CartridgeDefinition = {
-        id: cleanId,
-        title: `Flash: ${cleanTitle}`,
-        stage: 'FLASH TRANSLATED',
-        category: 'Imported Flash',
-        type: 'Sim',
-        desc: meta
-          ? `Transpiled from Flash SWF v${meta.version} (${meta.signature}, ${meta.width}×${meta.height}, ${meta.shapeCount} vector shapes, ${meta.frameCount} frames) into 60 FPS native SVG + AST.`
-          : 'Transpiled from legacy Adobe Flash SWF into 60 FPS deterministic vector SVG + AST.',
-        icon: '⚡',
-        source: 'imported',
-        svgMarkup: swfRes.svgMarkup,
-        astSource: swfRes.astSource,
-        author: 'Flash Archive',
-        version: `Flash v${meta?.version || 9}`,
-        invariants: [
-          'Legacy Vector Timeline',
-          meta?.isActionScript3 ? 'ActionScript 3.0 (AVM2)' : 'ActionScript AVM1 Runtime',
-          ...(verdictTag ? [verdictTag] : []),
-        ],
-        createdAt: Date.now(),
-        updatedAt: Date.now(),
-      };
-      saveCustomCartridge(cart);
-      return cart;
-    }
-
-    // Cartridge JSON package (or PhET JSON bundle)
-    if (lowerName.endsWith('.json')) {
-      const { importCartridgeFileWithSaver } = await import('../../services/cartridgeImporter');
-      return importCartridgeFileWithSaver(file, saveCustomCartridge);
-    }
-
-    const content = await file.text();
-
-    // PhET bundle (.phet, .html, .htm, or detected PhET signature)
-    if (
-      lowerName.endsWith('.phet') ||
-      lowerName.endsWith('.html') ||
-      lowerName.endsWith('.htm') ||
-      isPhetBundle(content)
-    ) {
-      const result = await transpilePhetFile(content, file.name);
-      if (!result.success || !result.svgMarkup || !result.astSource) {
-        throw new Error(result.error || `Failed to transpile PhET bundle "${file.name}".`);
-      }
-      const simId = (result.metadata?.simName || `phet-${Date.now()}`)
-        .toLowerCase()
-        .replace(/[^a-z0-9_-]/g, '-');
-      const title = result.metadata?.title || file.name.replace(/\.[^/.]+$/, '');
-      const cart: CartridgeDefinition = {
-        id: simId,
-        title,
-        stage: 'PHET INTERACTIVE',
-        category: 'Science',
-        type: 'Sim',
-        desc: `PhET simulation distilled to native SVG + AST (${result.metadata?.compressionRatio || '99.8% reduction'}).`,
-        icon: '⚛️',
-        source: 'phet',
-        svgMarkup: result.svgMarkup,
-        astSource: result.astSource,
-        author: 'University of Colorado Boulder (PhET)',
-        version: result.metadata?.version || '1.0.0',
-        invariants: result.metadata?.detectedInvariants || ['Physical Conservation Law'],
-        createdAt: Date.now(),
-        updatedAt: Date.now(),
-      };
-      saveCustomCartridge(cart);
-      return cart;
-    }
-
-    // Single .svg (with embedded <script type="text/ast">) or standard SVG
-    if (lowerName.endsWith('.svg')) {
-      const baseName = file.name.replace(/\.[^/.]+$/, '');
-      const cleanId = baseName.toLowerCase().replace(/[^a-z0-9_-]/g, '-');
-      const cleanTitle = baseName.replace(/[-_]/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
-
-      let astSource = '';
-      const match = content.match(/<script\s+type=["']text\/ast["'][^>]*>([\s\S]*?)<\/script>/i);
-      if (match && match[1]) {
-        astSource = match[1].trim();
-      } else {
-        astSource = `(:scene :id "${cleanId}" :title "${cleanTitle}" :stage "CUSTOM" :duration 10.0 (:bindings ()))`;
-      }
-
-      const cart: CartridgeDefinition = {
-        id: cleanId,
-        title: cleanTitle,
-        stage: 'LOCAL VAULT',
-        category: 'Custom Files',
-        desc: `Locally ingested vector cartridge: ${file.name}.`,
-        icon: '🎨',
-        source: 'imported',
-        svgMarkup: content,
-        astSource,
-        updatedAt: Date.now(),
-      };
-      saveCustomCartridge(cart);
-      return cart;
-    }
-
-    // Single .ast file (supports both pure S-expression and hybrid SVG+AST docs)
-    if (lowerName.endsWith('.ast')) {
-      const baseName = file.name.replace(/\.[^/.]+$/, '');
-      const cleanId = baseName.toLowerCase().replace(/[^a-z0-9_-]/g, '-');
-      const cleanTitle = baseName.replace(/[-_]/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
-      const svgMarkup = content.includes('<svg')
-        ? content
-        : `<svg viewBox="0 0 800 480" xmlns="http://www.w3.org/2000/svg"><rect width="800" height="480" fill="#090d16"/><g id="scene-root"></g></svg>`;
-
-      const cart: CartridgeDefinition = {
-        id: cleanId,
-        title: cleanTitle,
-        stage: 'LOCAL VAULT',
-        category: 'Custom Files',
-        desc: `Locally ingested AST logic: ${file.name}.`,
-        icon: '📜',
-        source: 'imported',
-        svgMarkup,
-        astSource: content,
-        updatedAt: Date.now(),
-      };
-      saveCustomCartridge(cart);
-      return cart;
-    }
-  }
-
-  return null;
+  const res = await ingestUploadedCartridgeFilesWithDetails(files);
+  return res ? res.cartridge : null;
 }
 
-export function buildBuiltinPhetCartridge(key: SupportedPhetPreset): CartridgeDefinition | null {
+export async function buildBuiltinPhetCartridge(key: SupportedPhetPreset): Promise<CartridgeDefinition | null> {
+  const { PHET_BUILTIN_MODELS } = await import('../../utils/phetBridge');
   const model = PHET_BUILTIN_MODELS[key];
   if (!model) return null;
   const simId = `phet-${key}`;
@@ -208,6 +36,7 @@ export function buildBuiltinPhetCartridge(key: SupportedPhetPreset): CartridgeDe
     title: model.title,
     stage: model.stage || 'PHET DISTILLED',
     category: model.subject || 'Physics',
+    type: 'Sim',
     desc: `PhET simulation transpiled to AST & hardware-accelerated SVG (< 4 KB payload). Invariants: ${model.invariants.join(', ')}.`,
     icon: '⚛️',
     source: 'phet',

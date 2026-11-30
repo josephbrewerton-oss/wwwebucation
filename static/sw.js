@@ -36,6 +36,7 @@ const PRECACHE_ASSETS = [
   './player/ast-render-boundary.js',
   './player/ast-compiler.js',
   './player/ast-phet-bridge.js',
+  './player/ast-phet-gestures.js',
   './player/ast-event-bus.js',
   './player/ast-swf-shared.js',
   './player/ast-avm1-core.js',

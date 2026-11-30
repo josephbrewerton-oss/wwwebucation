@@ -1,13 +1,21 @@
 // src/services/cartridgeImporter.ts
 /**
- * Cartridge File Importer & Custom Cartridge Authoring Helpers
+ * Unified Multi-Format Cartridge Importer ("One Plughole") & Custom Authoring Helpers
  *
- * Extracted from src/services/cartridgeStore.ts to keep vault storage cleanly separated
- * from multi-format ingestion (Flash SWF, PhET HTML5/JSON, Cartridge JSON, .ast.svg, .ast).
+ * Single canonical ingestion pipeline for every supported teaching object:
+ *  - Compiled Binary Bytecode (.astb, or .astb + .svg companion duo)
+ *  - Declarative S-Expression (.ast, hybrid SVG+.ast, or .ast + .svg companion duo)
+ *  - Living Vector Capsules (.ast.svg, .svg)
+ *  - Adobe Flash Legacy Binaries (.swf — FWS / CWS / ZWS, AVM1 & AVM2)
+ *  - PhET Interactive Simulations (.html, .htm, .phet, PhET-iO .json)
+ *  - Decentralized Cartridge Packages (.json)
+ *
+ * Invariants:
+ *  - Heavy transpilers (phetBridge, swfAstParser, astBytecode) are lazy-imported on demand
+ *    so importing cartridgeStore / cartridgeImporter adds 0 KB to the initial SPA boot shell.
+ *  - Strict file-size cap, magic-byte sniffing, and SVG XML escaping on untrusted titles/names.
  */
 
-import { transpilePhetFile, isPhetBundle } from '../utils/phetBridge';
-import { transpileSwfToAst } from '../utils/swfAstParser';
 import {
   type DataCartridgePayload,
   extractDataPayloadFromAst,
@@ -16,6 +24,28 @@ import {
 import type { CartridgeDefinition } from '../data/player/builtinCartridgeCatalog';
 
 export type SaveCartridgeCallback = (cartridge: CartridgeDefinition) => void;
+
+export const UNIFIED_CARTRIDGE_ACCEPT = '.astb,.ast,.ast.svg,.svg,.swf,.html,.htm,.phet,.json';
+
+/** Maximum single-file import size (25 MB) to protect low-RAM classroom Chromebooks/tablets */
+export const MAX_IMPORT_FILE_BYTES = 25 * 1024 * 1024;
+
+export type DetectedCartridgeFormat =
+  | 'astb-duo'
+  | 'astb'
+  | 'ast-duo'
+  | 'ast'
+  | 'svg'
+  | 'swf'
+  | 'phet'
+  | 'json';
+
+export interface UnifiedCartridgeImportResult {
+  cartridge: CartridgeDefinition;
+  detectedFormat: DetectedCartridgeFormat;
+  formatLabel: string;
+  summary: string;
+}
 
 export interface CreateCustomCartridgeInput {
   title: string;
@@ -29,63 +59,278 @@ export interface CreateCustomCartridgeInput {
   astSource?: string;
 }
 
+function escapeSvgText(raw: string): string {
+  return String(raw || '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+function sanitizeId(raw: string, fallbackPrefix = 'cartridge'): string {
+  const cleaned = String(raw || '')
+    .toLowerCase()
+    .replace(/[^a-z0-9_-]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 80);
+  if (!cleaned || cleaned === '__proto__' || cleaned === 'constructor' || cleaned === 'prototype') {
+    return `${fallbackPrefix}-${Date.now().toString(36)}`;
+  }
+  return cleaned;
+}
+
+function humanizeFileStem(stem: string): string {
+  return (
+    String(stem || '')
+      .replace(/[-_]+/g, ' ')
+      .trim()
+      .replace(/\b\w/g, (c) => c.toUpperCase()) || 'Imported Activity'
+  );
+}
+
+function uint8ToBase64(bytes: Uint8Array): string {
+  const chunkSize = 0x8000;
+  const parts: string[] = [];
+  for (let i = 0; i < bytes.length; i += chunkSize) {
+    const slice = bytes.subarray(i, Math.min(i + chunkSize, bytes.length));
+    parts.push(String.fromCharCode(...slice));
+  }
+  if (typeof btoa === 'function') {
+    return btoa(parts.join(''));
+  }
+  // Node.js fallback for headless CLI test harnesses
+  return Buffer.from(bytes).toString('base64');
+}
+
+function isSwfMagic(bytes: Uint8Array): boolean {
+  return (
+    bytes.length >= 8 &&
+    (bytes[0] === 0x46 || bytes[0] === 0x43 || bytes[0] === 0x5a) && // 'F', 'C', or 'Z'
+    bytes[1] === 0x57 && // 'W'
+    bytes[2] === 0x53 // 'S'
+  );
+}
+
+function isAstbMagic(bytes: Uint8Array): boolean {
+  return (
+    bytes.length >= 16 &&
+    bytes[0] === 0x41 && // 'A'
+    bytes[1] === 0x53 && // 'S'
+    bytes[2] === 0x54 && // 'T'
+    bytes[3] === 0x42 // 'B'
+  );
+}
+
+function assertSafeFileSize(file: File): void {
+  if (!file || typeof file.size !== 'number') {
+    throw new Error('No valid file provided for import.');
+  }
+  if (file.size <= 0) {
+    throw new Error(`File "${file.name}" is empty (0 bytes).`);
+  }
+  if (file.size > MAX_IMPORT_FILE_BYTES) {
+    const mb = (file.size / (1024 * 1024)).toFixed(1);
+    throw new Error(`File "${file.name}" (${mb} MB) exceeds the 25 MB offline safety limit.`);
+  }
+}
+
+function buildDataDeckSvg(title: string, stage: string, subject: string, count: number, gradId: string): string {
+  const safeTitle = escapeSvgText(title);
+  const safeBanner = escapeSvgText(`${stage.toUpperCase()} • ${subject.toUpperCase()}`);
+  return `<svg viewBox="0 0 800 480" xmlns="http://www.w3.org/2000/svg"><defs><radialGradient id="${gradId}" cx="50%" cy="40%" r="65%"><stop offset="0%" stop-color="#1e293b"/><stop offset="100%" stop-color="#090d16"/></radialGradient></defs><rect width="800" height="480" fill="url(#${gradId})" rx="16"/><rect x="40" y="40" width="720" height="400" rx="12" fill="#0f172a" fill-opacity="0.85" stroke="#0284c7" stroke-width="2" stroke-dasharray="6,4"/><circle cx="400" cy="140" r="50" fill="#0284c7" fill-opacity="0.2" stroke="#38bdf8" stroke-width="3"/><text x="400" y="156" font-size="42" text-anchor="middle">📊</text><text x="400" y="235" fill="#f8fafc" font-size="22" font-weight="900" text-anchor="middle">${safeTitle}</text><text x="400" y="270" fill="#38bdf8" font-size="13" font-weight="800" text-anchor="middle" letter-spacing="2">${safeBanner}</text><rect x="260" y="300" width="280" height="38" rx="19" fill="#0284c7"/><text x="400" y="324" fill="#ffffff" font-size="13" font-weight="900" text-anchor="middle" letter-spacing="1">📊 ${count} DIAGNOSTIC QUESTIONS</text><text x="400" y="375" fill="#94a3b8" font-size="12" font-weight="600" text-anchor="middle">⚡ Zero-Latency Modular Data Deck • Mounts Instantly in Practice Lab</text></svg>`;
+}
+
+function buildFallbackAstbSvg(title: string, stage: string, bytesLen: number): string {
+  const safeTitle = escapeSvgText(title);
+  const safeStage = escapeSvgText(stage || 'COMPILED .ASTB');
+  const kb = (bytesLen / 1024).toFixed(1);
+  return `<svg viewBox="0 0 800 480" xmlns="http://www.w3.org/2000/svg"><defs><radialGradient id="astb-stage-bg" cx="50%" cy="40%" r="68%"><stop offset="0%" stop-color="#0f172a"/><stop offset="100%" stop-color="#050811"/></radialGradient></defs><rect width="800" height="480" fill="url(#astb-stage-bg)"/><g id="scene-root"><rect x="48" y="48" width="704" height="384" rx="14" fill="#0b1220" stroke="#0284c7" stroke-width="2" stroke-opacity="0.55"/><text x="400" y="210" fill="#f8fafc" font-size="24" font-weight="800" text-anchor="middle">${safeTitle}</text><text x="400" y="248" fill="#38bdf8" font-size="13" font-weight="700" text-anchor="middle" letter-spacing="1.5">${safeStage} • BINARY .ASTB (${kb} KB)</text><text x="400" y="286" fill="#94a3b8" font-size="12" text-anchor="middle">Drop a matching .svg alongside this .astb to attach custom stage vector artwork.</text></g></svg>`;
+}
+
+async function importAstbBinary(
+  bytes: Uint8Array,
+  fileName: string,
+  saveCartridge: SaveCartridgeCallback,
+  companionSvg?: { name: string; content: string }
+): Promise<UnifiedCartridgeImportResult> {
+  const { isAstBytecode, decompileBytecodeToScene } = await import('../utils/astBytecode');
+  if (!isAstBytecode(bytes)) {
+    throw new Error(`Invalid .astb bytecode file "${fileName}": missing ASTB magic header.`);
+  }
+
+  const scene = decompileBytecodeToScene(bytes);
+  const stem = fileName.replace(/\.astb$/i, '');
+  const cleanId = sanitizeId(scene.id && scene.id !== 'unnamed' ? scene.id : stem, 'astb');
+  const cleanTitle =
+    scene.title && scene.title !== 'AST Scene' ? scene.title : humanizeFileStem(stem);
+  const resolvedStage = scene.stage || 'COMPILED .ASTB';
+  const resolvedType = scene.type || 'Sim';
+  const svgMarkup =
+    companionSvg?.content ||
+    scene.svgMarkup ||
+    buildFallbackAstbSvg(cleanTitle, resolvedStage, bytes.byteLength);
+
+  const kb = (bytes.byteLength / 1024).toFixed(1);
+  const isDuo = Boolean(companionSvg);
+  const hasEmbeddedVector = Boolean(scene.svgMarkup || scene.vectorDict);
+  const bindingCount = Array.isArray(scene.bindings) ? scene.bindings.length : 0;
+  const gestureCount = Array.isArray(scene.gestures) ? scene.gestures.length : 0;
+
+  const cart: CartridgeDefinition = {
+    id: cleanId,
+    title: cleanTitle,
+    stage: resolvedStage,
+    category: 'Compiled Bytecode',
+    type: resolvedType,
+    duration: scene.duration,
+    desc: isDuo
+      ? `Compiled .astb bytecode (${kb} KB) paired with ${companionSvg!.name} (${bindingCount} bindings, ${gestureCount} gestures).`
+      : hasEmbeddedVector
+        ? `Standalone .astb binary capsule (${kb} KB, embedded SVG stage, ${bindingCount} bindings, ${gestureCount} gestures).`
+        : `Compiled .astb binary bytecode (${kb} KB, ${bindingCount} bindings, ${gestureCount} gestures).`,
+    icon: resolvedType === 'Film' ? '🎬' : resolvedType === 'Slide' ? '📑' : '⚡',
+    source: 'imported',
+    svgMarkup,
+    astbBase64: uint8ToBase64(bytes),
+    author: 'Compiled AST Bytecode',
+    version: 'ASTB v1',
+    invariants: [
+      'Zero-Copy ASTB Binary',
+      ...(hasEmbeddedVector || isDuo ? ['Pure W3C SVG Stage'] : []),
+      ...(scene.has3D ? ['3D Vector Projection'] : []),
+    ],
+    createdAt: Date.now(),
+    updatedAt: Date.now(),
+  };
+
+  saveCartridge(cart);
+  return {
+    cartridge: cart,
+    detectedFormat: isDuo ? 'astb-duo' : 'astb',
+    formatLabel: isDuo ? 'Compiled .astb + .svg Duo' : 'Compiled .astb Bytecode',
+    summary: `⚡ Loaded "${cart.title}" from ${kb} KB binary .astb${isDuo ? ` + ${companionSvg!.name}` : ''} (${bindingCount} bindings) into Local Vault.`,
+  };
+}
+
 /**
- * Ingests ANY external file (PhET HTML5, PhET JSON, Flash SWF, .ast, .ast.svg, cartridge .json)
- * and turns it into a reusable decentralized Cartridge.
+ * Core single-file auto-detecting importer with detailed format telemetry.
+ * Automatically inspects magic bytes (ASTB, FWS/CWS/ZWS) and text signatures
+ * (PhET HTML5/JSON, Cartridge JSON, .ast.svg, .ast) so teachers never need to
+ * pick the right importer door.
  */
-export async function importCartridgeFileWithSaver(
+export async function importSingleCartridgeFileDetailed(
   file: File,
   saveCartridge: SaveCartridgeCallback
-): Promise<CartridgeDefinition> {
+): Promise<UnifiedCartridgeImportResult> {
+  assertSafeFileSize(file);
   const fileName = file.name.toLowerCase();
 
-  // 1. Flash SWF (.swf) Transpiler
-  if (fileName.endsWith('.swf')) {
+  // Sniff first 16 bytes for binary magic signatures (.astb or .swf)
+  const headerSlice = await file.slice(0, Math.min(file.size, 16)).arrayBuffer();
+  const headerBytes = new Uint8Array(headerSlice);
+
+  // 1. Compiled AST Bytecode (.astb or 'ASTB' magic bytes)
+  if (fileName.endsWith('.astb') || isAstbMagic(headerBytes)) {
     const buf = await file.arrayBuffer();
-    const cleanId = file.name.replace(/\.swf$/i, '').replace(/[^a-z0-9_-]/gi, '-').toLowerCase();
-    const swfRes = await transpileSwfToAst(buf, cleanId);
-    if (!swfRes.success) {
-      throw new Error(swfRes.error || 'Failed to transpile legacy Flash SWF file.');
+    return importAstbBinary(new Uint8Array(buf), file.name, saveCartridge);
+  }
+
+  // 2. Legacy Adobe Flash (.swf or FWS / CWS / ZWS magic bytes)
+  if (fileName.endsWith('.swf') || isSwfMagic(headerBytes)) {
+    const buf = await file.arrayBuffer();
+    const stem = file.name.replace(/\.swf$/i, '');
+    const cleanId = sanitizeId(stem, 'flash');
+    const cleanTitle = humanizeFileStem(stem);
+
+    let swfRes: any;
+    let verdictTag: string | undefined;
+
+    const swfMod = await import('../utils/swfAstParser');
+    const hasIndexedDb = typeof indexedDB !== 'undefined';
+    if (hasIndexedDb && typeof swfMod.indexSwfHeaderAndTranspile === 'function') {
+      const indexed = await swfMod.indexSwfHeaderAndTranspile(buf, cleanId, file.name);
+      swfRes = indexed.transpileResult;
+      if (indexed.headerRecord?.verdict) {
+        verdictTag = `Centrifuge: ${indexed.headerRecord.verdict.toUpperCase()}`;
+      }
+      if (!swfRes || !swfRes.success || !swfRes.svgMarkup || !swfRes.astSource) {
+        throw new Error(swfRes?.error || indexed.headerScan?.error || `Failed to transpile legacy Flash file "${file.name}".`);
+      }
+    } else {
+      swfRes = await swfMod.transpileSwfToAst(buf, cleanId);
+      if (!swfRes || !swfRes.success || !swfRes.svgMarkup || !swfRes.astSource) {
+        throw new Error(swfRes?.error || `Failed to transpile legacy Flash SWF file "${file.name}".`);
+      }
     }
+
+    const meta = swfRes.metadata;
+    const isAs3 = Boolean(meta?.isActionScript3);
     const cart: CartridgeDefinition = {
       id: cleanId,
-      title: `Flash: ${cleanId.replace(/[-_]/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase())}`,
+      title: `Flash: ${cleanTitle}`,
       stage: 'FLASH TRANSLATED',
       category: 'Imported Flash',
-      desc: `Transpiled from legacy Adobe Flash SWF with 60 FPS deterministic vector recreation.`,
+      type: 'Sim',
+      desc: meta
+        ? `Transpiled from Flash SWF v${meta.version} (${meta.signature}, ${meta.width}×${meta.height}, ${meta.shapeCount} vector shapes, ${meta.frameCount} frames) into 60 FPS native SVG + AST.`
+        : 'Transpiled from legacy Adobe Flash SWF into 60 FPS deterministic vector SVG + AST.',
       icon: '⚡',
       source: 'imported',
       svgMarkup: swfRes.svgMarkup,
       astSource: swfRes.astSource,
       author: 'Flash Archive',
-      version: `Flash v${swfRes.metadata?.version || 9}`,
-      invariants: ['Legacy Vector Timeline', 'ActionScript Translation'],
+      version: `Flash v${meta?.version || 9}`,
+      invariants: [
+        'Legacy Vector Timeline',
+        isAs3 ? 'ActionScript 3.0 (AVM2)' : 'ActionScript AVM1 Runtime',
+        ...(verdictTag ? [verdictTag] : []),
+      ],
       createdAt: Date.now(),
       updatedAt: Date.now(),
     };
     saveCartridge(cart);
-    return cart;
+
+    const summary = isAs3
+      ? `⚡ Imported "${cart.title}" (ActionScript 3.0 / AVM2) — running offline in pure SVG (Stage3D/WebGL, Pixel Bender shaders, streaming video, and external network APIs are not supported).`
+      : `⚡ Auto-detected Adobe Flash (.swf) → transpiled "${cart.title}" (${meta?.shapeCount ?? 0} shapes, ${meta?.frameCount ?? 1} frames) into pure SVG + AST.`;
+
+    return {
+      cartridge: cart,
+      detectedFormat: 'swf',
+      formatLabel: isAs3 ? 'Adobe Flash (AVM2 / AS3)' : 'Adobe Flash (AVM1)',
+      summary,
+    };
   }
 
-  // 2. PhET Interactive Simulation (.html, .json, .phet)
+  // Text-based formats
   const text = await file.text();
-  if (isPhetBundle(text) || fileName.endsWith('.phet') || fileName.includes('phet')) {
-    const phetRes = await transpilePhetFile(text, file.name);
-    if (!phetRes.success) {
-      throw new Error(phetRes.error || 'Failed to transpile PhET simulation.');
-    }
-    const cleanId = (phetRes.metadata?.simName || file.name)
-      .replace(/\.(html|json|phet)$/i, '')
-      .replace(/[^a-z0-9_-]/gi, '-')
-      .toLowerCase();
+  const { isPhetBundle, transpilePhetFile } = await import('../utils/phetBridge');
 
+  // 3. PhET Interactive Simulation (.phet, .html, .htm, or detected PhET bundle signature)
+  if (
+    fileName.endsWith('.phet') ||
+    fileName.endsWith('.html') ||
+    fileName.endsWith('.htm') ||
+    isPhetBundle(text)
+  ) {
+    const phetRes = await transpilePhetFile(text, file.name);
+    if (!phetRes.success || !phetRes.svgMarkup || !phetRes.astSource) {
+      throw new Error(phetRes.error || `Failed to transpile PhET simulation "${file.name}".`);
+    }
+    const cleanId = sanitizeId(
+      (phetRes.metadata?.simName || file.name).replace(/\.(html|htm|json|phet)$/i, ''),
+      'phet'
+    );
+    const ratio = phetRes.metadata?.compressionRatio || '99.8% smaller';
     const cart: CartridgeDefinition = {
       id: cleanId,
-      title: phetRes.metadata?.title || `PhET: ${cleanId}`,
-      stage: 'PhET INTERACTIVE APPARATUS',
+      title: phetRes.metadata?.title || `PhET: ${humanizeFileStem(cleanId)}`,
+      stage: 'PHET INTERACTIVE',
       category: 'Science',
-      desc: `Distilled from ${((phetRes.metadata?.originalSizeBytes || 1000000) / 1024 / 1024).toFixed(1)} MB PhET bundle down to clean AST vector physics with zero cloud leakage.`,
-      icon: '🧪',
+      type: 'Sim',
+      desc: `Distilled from ${((phetRes.metadata?.originalSizeBytes || text.length) / 1024).toFixed(0)} KB PhET bundle to native SVG + AST (${ratio}) with zero cloud leakage.`,
+      icon: '⚛️',
       source: 'phet',
       svgMarkup: phetRes.svgMarkup,
       astSource: phetRes.astSource,
@@ -96,79 +341,150 @@ export async function importCartridgeFileWithSaver(
       updatedAt: Date.now(),
     };
     saveCartridge(cart);
-    return cart;
+    return {
+      cartridge: cart,
+      detectedFormat: 'phet',
+      formatLabel: 'PhET Simulation (Distilled)',
+      summary: `⚛️ Auto-detected PhET simulation → distilled "${cart.title}" (${ratio}) into offline SVG + AST.`,
+    };
   }
 
-  // 3. Cartridge JSON export package
+  // 4. Cartridge JSON export package
   if (fileName.endsWith('.json')) {
+    let data: any = null;
     try {
-      const data = JSON.parse(text);
-      if (data && data.id && (data.svgMarkup || data.astSource || data.dataPayload || Array.isArray(data.questions))) {
-        const isData = data.type === 'Data' || Boolean(data.dataPayload) || Array.isArray(data.questions);
-        const dataPayload = data.dataPayload || (Array.isArray(data.questions) ? extractDataPayloadFromAst(text) : undefined);
-        const resolvedType: 'Sim' | 'Slide' | 'App' | 'Film' | 'Data' = isData ? 'Data' : (data.type || 'Sim');
-        const count = dataPayload?.questions?.length || 0;
-        const defaultSvg = isData
-          ? `<svg viewBox="0 0 800 480" xmlns="http://www.w3.org/2000/svg"><defs><radialGradient id="data-imported-json" cx="50%" cy="40%" r="65%"><stop offset="0%" stop-color="#1e293b"/><stop offset="100%" stop-color="#090d16"/></radialGradient></defs><rect width="800" height="480" fill="url(#data-imported-json)" rx="16"/><rect x="40" y="40" width="720" height="400" rx="12" fill="#0f172a" fill-opacity="0.85" stroke="#0284c7" stroke-width="2" stroke-dasharray="6,4"/><circle cx="400" cy="140" r="50" fill="#0284c7" fill-opacity="0.2" stroke="#38bdf8" stroke-width="3"/><text x="400" y="156" font-size="42" text-anchor="middle">📊</text><text x="400" y="235" fill="#f8fafc" font-size="22" font-weight="900" text-anchor="middle">${data.title || data.id}</text><text x="400" y="270" fill="#38bdf8" font-size="13" font-weight="800" text-anchor="middle" letter-spacing="2">${(data.stage || 'CURRICULUM').toUpperCase()} • ${(data.subject || 'DATA DECK').toUpperCase()}</text><rect x="260" y="300" width="280" height="38" rx="19" fill="#0284c7"/><text x="400" y="324" fill="#ffffff" font-size="13" font-weight="900" text-anchor="middle" letter-spacing="1">📊 ${count} DIAGNOSTIC QUESTIONS</text><text x="400" y="375" fill="#94a3b8" font-size="12" font-weight="600" text-anchor="middle">⚡ Zero-Latency Modular Data Deck • Mounts Instantly in Practice Lab</text></svg>`
-          : '';
+      data = JSON.parse(text);
+    } catch {
+      throw new Error(`Invalid JSON file "${file.name}": could not parse JSON syntax.`);
+    }
+    if (
+      data &&
+      data.id &&
+      (data.svgMarkup || data.astSource || data.astbBase64 || data.dataPayload || Array.isArray(data.questions))
+    ) {
+      const isData = data.type === 'Data' || Boolean(data.dataPayload) || Array.isArray(data.questions);
+      const dataPayload =
+        data.dataPayload || (Array.isArray(data.questions) ? extractDataPayloadFromAst(text) : undefined);
+      const resolvedType: 'Sim' | 'Slide' | 'App' | 'Film' | 'Data' = isData ? 'Data' : data.type || 'Sim';
+      const count = dataPayload?.questions?.length || 0;
+      const defaultSvg = isData
+        ? buildDataDeckSvg(
+            data.title || data.id,
+            data.stage || 'CURRICULUM',
+            data.subject || 'DATA DECK',
+            count,
+            'data-imported-json'
+          )
+        : '';
 
-        const cart: CartridgeDefinition = {
-          id: data.id,
-          title: data.title || data.id,
-          stage: data.stage || (isData ? 'CURRICULUM DECK' : 'CUSTOM CARTRIDGE'),
-          subject: data.subject || dataPayload?.subject,
-          category: data.category || (isData ? (dataPayload?.subject || 'Curriculum Data') : 'General'),
-          type: resolvedType,
-          dataPayload: dataPayload || undefined,
-          desc: data.desc || (isData ? `Decentralized question bank with ${count} questions.` : 'Imported decentralized cartridge package.'),
-          icon: data.icon || (isData ? '📊' : '📦'),
-          source: data.source || 'user',
-          svgMarkup: data.svgMarkup || defaultSvg,
-          astSource: data.astSource || (isData && dataPayload ? serializeDataCartridgeToAst(dataPayload, data.id, data.title || data.id) : ''),
-          author: data.author || 'Educator',
-          version: data.version || '1.0.0',
-          invariants: data.invariants || (isData ? ['Modular Decentralized Data Cartridge', 'Zero LLM Heap Overhead'] : []),
-          createdAt: Date.now(),
-          updatedAt: Date.now(),
-        };
-        saveCartridge(cart);
-        return cart;
-      }
-    } catch (_) {}
+      const cart: CartridgeDefinition = {
+        id: sanitizeId(data.id, 'json-cart'),
+        title: data.title || data.id,
+        stage: data.stage || (isData ? 'CURRICULUM DECK' : 'CUSTOM CARTRIDGE'),
+        subject: data.subject || dataPayload?.subject,
+        category: data.category || (isData ? dataPayload?.subject || 'Curriculum Data' : 'General'),
+        type: resolvedType,
+        dataPayload: dataPayload || undefined,
+        desc:
+          data.desc ||
+          (isData ? `Decentralized question bank with ${count} questions.` : 'Imported decentralized cartridge package.'),
+        icon: data.icon || (isData ? '📊' : '📦'),
+        source: data.source || 'user',
+        svgMarkup: data.svgMarkup || defaultSvg,
+        astSource:
+          data.astSource ||
+          (isData && dataPayload ? serializeDataCartridgeToAst(dataPayload, data.id, data.title || data.id) : ''),
+        ...(typeof data.astbBase64 === 'string' && data.astbBase64 ? { astbBase64: data.astbBase64 } : {}),
+        author: data.author || 'Educator',
+        version: data.version || '1.0.0',
+        invariants: data.invariants || (isData ? ['Modular Decentralized Data Cartridge', 'Zero LLM Heap Overhead'] : []),
+        createdAt: Date.now(),
+        updatedAt: Date.now(),
+      };
+      saveCartridge(cart);
+      return {
+        cartridge: cart,
+        detectedFormat: 'json',
+        formatLabel: isData ? 'Curriculum Data Deck (.json)' : 'Cartridge Package (.json)',
+        summary: `📦 Imported "${cart.title}" from Cartridge JSON into Local Vault.`,
+      };
+    }
+    throw new Error(
+      `JSON file "${file.name}" is missing required cartridge fields (id plus svgMarkup, astSource, astbBase64, or questions).`
+    );
   }
 
-  // 4. Living AST.SVG Capsule or SVG file
+  // 5. Living AST.SVG Capsule or SVG file
   if (fileName.endsWith('.svg') || fileName.endsWith('.ast.svg')) {
     const titleMatch = text.match(/<title[^>]*>([^<]+)<\/title>/i);
-    const astMatch = text.match(/<metadata[^>]*data-ast=["']([\s\S]*?)["']/i) || text.match(/\(:scene[\s\S]*?\)/) || text.match(/\(:cartridge[\s\S]*?\)/);
-    const cleanId = file.name.replace(/\.(ast\.)?svg$/i, '').replace(/[^a-z0-9_-]/gi, '-').toLowerCase();
+    const scriptAstMatch =
+      text.match(/<script[^>]*type=["'](?:text\/ast|application\/ast-sexpr)["'][^>]*>([\s\S]*?)<\/script>/i) ||
+      text.match(/<metadata[^>]*type=["']application\/ast-sexpr["'][^>]*>([\s\S]*?)<\/metadata>/i) ||
+      text.match(/<ast-scene[^>]*>([\s\S]*?)<\/ast-scene>/i);
+    const metaAttrMatch = text.match(/<metadata[^>]*data-ast=["']([\s\S]*?)["']/i);
+    const rawSexprMatch = text.match(/\(:scene[\s\S]*\)/) || text.match(/\(:cartridge[\s\S]*\)/);
 
-    const decodedAst = astMatch ? (astMatch[1] ? decodeURIComponent(astMatch[1]) : astMatch[0]) : '';
-    const isData = decodedAst.includes(':type :data') || decodedAst.includes(':type "Data"') || decodedAst.includes(':questions');
+    const stem = file.name.replace(/\.(ast\.)?svg$/i, '');
+    const cleanId = sanitizeId(stem, 'svg');
+    const cleanTitle = titleMatch ? titleMatch[1].trim() : humanizeFileStem(stem);
+
+    let decodedAst = '';
+    if (scriptAstMatch && scriptAstMatch[1]) {
+      decodedAst = scriptAstMatch[1].trim();
+    } else if (metaAttrMatch && metaAttrMatch[1]) {
+      try {
+        decodedAst = decodeURIComponent(metaAttrMatch[1]);
+      } catch {
+        decodedAst = metaAttrMatch[1];
+      }
+    } else if (rawSexprMatch && rawSexprMatch[0]) {
+      decodedAst = rawSexprMatch[0];
+    }
+
+    const isData =
+      decodedAst.includes(':type :data') || decodedAst.includes(':type "Data"') || decodedAst.includes(':questions');
     const dataPayload = isData ? extractDataPayloadFromAst(decodedAst) : undefined;
 
     const cart: CartridgeDefinition = {
       id: cleanId,
-      title: titleMatch ? titleMatch[1] : cleanId,
-      stage: 'VECTOR CAPSULE',
+      title: cleanTitle,
+      stage: decodedAst ? 'VECTOR CAPSULE' : 'LOCAL VAULT',
       type: isData ? 'Data' : 'Sim',
       dataPayload: dataPayload || undefined,
-      category: isData ? (dataPayload?.subject || 'Curriculum Data') : 'Mathematics',
-      desc: isData ? `Imported living data capsule (${dataPayload?.questions.length || 0} questions).` : 'Imported living vector cartridge capsule.',
+      category: isData ? dataPayload?.subject || 'Curriculum Data' : 'Custom Files',
+      desc: isData
+        ? `Imported living data capsule (${dataPayload?.questions.length || 0} questions).`
+        : decodedAst
+          ? `Imported living .ast.svg capsule (${file.name}).`
+          : `Locally ingested vector stage (${file.name}).`,
       icon: isData ? '📊' : '🎨',
       source: 'imported',
       svgMarkup: text,
-      astSource: decodedAst || `(:scene :id "${cleanId}" :title "${cleanId}")`,
+      astSource:
+        decodedAst ||
+        `(:scene :id "${cleanId}" :title "${cleanTitle.replace(/"/g, "'")}" :stage "CUSTOM" :duration 10.0 (:bindings ()))`,
       createdAt: Date.now(),
       updatedAt: Date.now(),
     };
     saveCartridge(cart);
-    return cart;
+    return {
+      cartridge: cart,
+      detectedFormat: 'svg',
+      formatLabel: decodedAst ? 'Living .ast.svg Capsule' : 'Vector SVG Stage',
+      summary: `🎨 Imported "${cart.title}" (${decodedAst ? 'living .ast.svg capsule' : 'SVG vector stage'}) into Local Vault.`,
+    };
   }
 
-  // 5. Raw AST S-Expression file (.ast)
-  if (fileName.endsWith('.ast') || text.trim().startsWith('(:scene') || text.trim().startsWith('(:cartridge') || text.trim().startsWith('(')) {
-    const cleanId = file.name.replace(/\.ast$/i, '').replace(/[^a-z0-9_-]/gi, '-').toLowerCase();
+  // 6. Raw or Hybrid AST S-Expression file (.ast)
+  const trimmed = text.trim();
+  if (
+    fileName.endsWith('.ast') ||
+    trimmed.startsWith('(:scene') ||
+    trimmed.startsWith('(:cartridge') ||
+    trimmed.startsWith('(')
+  ) {
+    const stem = file.name.replace(/\.ast$/i, '');
+    const cleanId = sanitizeId(stem, 'ast');
     const titleMatch = text.match(/:title\s+"([^"]+)"/i);
     const stageMatch = text.match(/:stage\s+"([^"]+)"/i);
     const subjectMatch = text.match(/:subject\s+"([^"]+)"/i);
@@ -176,43 +492,152 @@ export async function importCartridgeFileWithSaver(
     const videoMatch = text.match(/:video\s+"([^"]+)"/i) || text.match(/:film\s+"([^"]+)"/i);
     const videoFitMatch = text.match(/:video-?fit\s+"([^"]+)"/i);
 
-    const isData = (typeMatch && /data/i.test(typeMatch[1])) || text.includes(':questions') || text.includes(':type :data');
-    const resolvedType: 'Sim' | 'Slide' | 'App' | 'Film' | 'Data' = isData
+    const rawTypeToken = typeMatch?.[1]?.replace(/["':]/g, '').toLowerCase() || '';
+    const isData = rawTypeToken === 'data' || text.includes(':questions') || text.includes(':type :data');
+    let resolvedType: 'Sim' | 'Slide' | 'App' | 'Film' | 'Data' = isData
       ? 'Data'
-      : (typeMatch?.[1] as any) || (videoMatch ? 'Film' : 'Sim');
+      : videoMatch
+        ? 'Film'
+        : 'Sim';
+    if (!isData) {
+      if (rawTypeToken === 'slide') resolvedType = 'Slide';
+      else if (rawTypeToken === 'app') resolvedType = 'App';
+      else if (rawTypeToken === 'film') resolvedType = 'Film';
+      else if (rawTypeToken === 'sim') resolvedType = 'Sim';
+    }
 
     const dataPayload = isData ? extractDataPayloadFromAst(text) : undefined;
     const qCount = dataPayload?.questions?.length || 0;
+    const resolvedTitle = titleMatch ? titleMatch[1] : humanizeFileStem(stem);
+    const resolvedStage = stageMatch ? stageMatch[1] : dataPayload?.stage || 'CURRICULUM';
+    const resolvedSubject = subjectMatch ? subjectMatch[1] : dataPayload?.subject;
+    const isHybridSvg = text.includes('<svg');
 
     const cart: CartridgeDefinition = {
       id: cleanId,
-      title: titleMatch ? titleMatch[1] : cleanId,
-      stage: stageMatch ? stageMatch[1] : (dataPayload?.stage || 'CURRICULUM'),
-      subject: subjectMatch ? subjectMatch[1] : dataPayload?.subject,
+      title: resolvedTitle,
+      stage: resolvedStage,
+      subject: resolvedSubject,
       type: resolvedType,
       dataPayload: dataPayload || undefined,
       video: videoMatch ? videoMatch[1] : undefined,
       videoFit: (videoFitMatch ? videoFitMatch[1] : 'contain') as any,
-      category: resolvedType === 'Film' ? 'Educational Film' : isData ? (dataPayload?.subject || 'Curriculum Data') : 'Mathematics',
-      desc: resolvedType === 'Film'
-        ? 'Synchronized educational film with interactive vector stage overlays.'
-        : isData
-        ? `Decentralized question bank cartridge with ${qCount} curriculum questions.`
-        : 'Imported declarative AST vector logic cartridge.',
+      category:
+        resolvedType === 'Film'
+          ? 'Educational Film'
+          : isData
+            ? dataPayload?.subject || 'Curriculum Data'
+            : 'Custom Files',
+      desc:
+        resolvedType === 'Film'
+          ? 'Synchronized educational film with interactive vector stage overlays.'
+          : isData
+            ? `Decentralized question bank cartridge with ${qCount} curriculum questions.`
+            : 'Imported declarative AST vector logic cartridge.',
       icon: resolvedType === 'Film' ? '🎬' : isData ? '📊' : '📜',
       source: 'imported',
-      svgMarkup: isData
-        ? `<svg viewBox="0 0 800 480" xmlns="http://www.w3.org/2000/svg"><defs><radialGradient id="data-imported-ast" cx="50%" cy="40%" r="65%"><stop offset="0%" stop-color="#1e293b"/><stop offset="100%" stop-color="#090d16"/></radialGradient></defs><rect width="800" height="480" fill="url(#data-imported-ast)" rx="16"/><rect x="40" y="40" width="720" height="400" rx="12" fill="#0f172a" fill-opacity="0.85" stroke="#0284c7" stroke-width="2" stroke-dasharray="6,4"/><circle cx="400" cy="140" r="50" fill="#0284c7" fill-opacity="0.2" stroke="#38bdf8" stroke-width="3"/><text x="400" y="156" font-size="42" text-anchor="middle">📊</text><text x="400" y="235" fill="#f8fafc" font-size="22" font-weight="900" text-anchor="middle">${titleMatch ? titleMatch[1] : cleanId}</text><text x="400" y="270" fill="#38bdf8" font-size="13" font-weight="800" text-anchor="middle" letter-spacing="2">${(stageMatch ? stageMatch[1] : (dataPayload?.stage || 'CURRICULUM')).toUpperCase()} • ${(subjectMatch ? subjectMatch[1] : (dataPayload?.subject || 'DATA DECK')).toUpperCase()}</text><rect x="260" y="300" width="280" height="38" rx="19" fill="#0284c7"/><text x="400" y="324" fill="#ffffff" font-size="13" font-weight="900" text-anchor="middle" letter-spacing="1">📊 ${qCount} DIAGNOSTIC QUESTIONS</text><text x="400" y="375" fill="#94a3b8" font-size="12" font-weight="600" text-anchor="middle">⚡ Zero-Latency Modular Data Deck • Mounts Instantly in Practice Lab</text></svg>`
-        : `<svg viewBox="0 0 800 480" xmlns="http://www.w3.org/2000/svg"><rect width="800" height="480" fill="#090d16" fill-opacity="${resolvedType === 'Film' ? '0' : '1'}"/><text x="400" y="240" fill="#38bdf8" font-size="20" font-weight="800" text-anchor="middle">${cleanId}</text></svg>`,
+      svgMarkup: isHybridSvg
+        ? text
+        : isData
+          ? buildDataDeckSvg(
+              resolvedTitle,
+              resolvedStage,
+              resolvedSubject || 'DATA DECK',
+              qCount,
+              'data-imported-ast'
+            )
+          : `<svg viewBox="0 0 800 480" xmlns="http://www.w3.org/2000/svg"><rect width="800" height="480" fill="#090d16" fill-opacity="${resolvedType === 'Film' ? '0' : '1'}"/><g id="scene-root"><text x="400" y="240" fill="#38bdf8" font-size="20" font-weight="800" text-anchor="middle">${escapeSvgText(resolvedTitle)}</text></g></svg>`,
       astSource: text,
       createdAt: Date.now(),
       updatedAt: Date.now(),
     };
     saveCartridge(cart);
-    return cart;
+    return {
+      cartridge: cart,
+      detectedFormat: 'ast',
+      formatLabel: isData ? 'AST Data Deck (.ast)' : 'Declarative AST (.ast)',
+      summary: `📜 Imported "${cart.title}" (${resolvedType}) from .ast source into Local Vault.`,
+    };
   }
 
-  throw new Error(`Unsupported cartridge file format: ${file.name}. Expected .html (PhET), .swf, .json, .ast, or .svg.`);
+  throw new Error(
+    `Unsupported file format: "${file.name}". Drop or choose .astb, .ast, .ast.svg, .svg, Flash .swf, PhET .html/.phet, or Cartridge .json.`
+  );
+}
+
+/**
+ * Backward-compatible single-file entry point returning the saved CartridgeDefinition.
+ */
+export async function importCartridgeFileWithSaver(
+  file: File,
+  saveCartridge: SaveCartridgeCallback
+): Promise<CartridgeDefinition> {
+  const result = await importSingleCartridgeFileDetailed(file, saveCartridge);
+  return result.cartridge;
+}
+
+/**
+ * Unified multi-file entry point supporting companion duo pairs (.astb + .svg, .ast + .svg)
+ * as well as any single teaching object file.
+ */
+export async function importCartridgeFilesWithSaver(
+  files: File[],
+  saveCartridge: SaveCartridgeCallback
+): Promise<UnifiedCartridgeImportResult | null> {
+  if (!files || files.length === 0) return null;
+
+  const svgFile = files.find((f) => f.name.toLowerCase().endsWith('.svg'));
+  const astbFile = files.find((f) => f.name.toLowerCase().endsWith('.astb'));
+  const astFile = files.find((f) => f.name.toLowerCase().endsWith('.ast'));
+
+  // 1. Compiled Binary Companion Duo (.astb + .svg)
+  if (astbFile && svgFile) {
+    assertSafeFileSize(astbFile);
+    assertSafeFileSize(svgFile);
+    const [buf, svgText] = await Promise.all([astbFile.arrayBuffer(), svgFile.text()]);
+    return importAstbBinary(new Uint8Array(buf), astbFile.name, saveCartridge, {
+      name: svgFile.name,
+      content: svgText,
+    });
+  }
+
+  // 2. Source Companion Duo (.ast + .svg)
+  if (astFile && svgFile) {
+    assertSafeFileSize(astFile);
+    assertSafeFileSize(svgFile);
+    const [svgText, astText] = await Promise.all([svgFile.text(), astFile.text()]);
+    const stem = svgFile.name.replace(/\.(ast\.)?svg$/i, '');
+    const titleMatch = astText.match(/:title\s+"([^"]+)"/i);
+    const stageMatch = astText.match(/:stage\s+"([^"]+)"/i);
+    const typeMatch = astText.match(/:type\s+"(Sim|Slide|App|Film|Data)"/i);
+    const cleanId = sanitizeId(stem, 'duo');
+    const cleanTitle = titleMatch ? titleMatch[1] : humanizeFileStem(stem);
+
+    const cart: CartridgeDefinition = {
+      id: cleanId,
+      title: cleanTitle,
+      stage: stageMatch ? stageMatch[1] : 'LOCAL VAULT',
+      category: 'Custom Files',
+      type: (typeMatch?.[1] as CartridgeDefinition['type']) || 'Sim',
+      desc: `Locally ingested companion pair: ${svgFile.name} + ${astFile.name}.`,
+      icon: '💾',
+      source: 'imported',
+      svgMarkup: svgText,
+      astSource: astText,
+      createdAt: Date.now(),
+      updatedAt: Date.now(),
+    };
+    saveCartridge(cart);
+    return {
+      cartridge: cart,
+      detectedFormat: 'ast-duo',
+      formatLabel: 'Companion Duo (.ast + .svg)',
+      summary: `💾 Imported companion pair "${cart.title}" (${svgFile.name} + ${astFile.name}) into Local Vault.`,
+    };
+  }
+
+  // 3. Single file auto-detection
+  return importSingleCartridgeFileDetailed(files[0], saveCartridge);
 }
 
 /**
@@ -222,16 +647,13 @@ export function createCustomCartridgeWithSaver(
   input: CreateCustomCartridgeInput,
   saveCartridge: SaveCartridgeCallback
 ): CartridgeDefinition {
-  const cleanId = input.title
-    .toLowerCase()
-    .replace(/[^a-z0-9_-]+/g, '-')
-    .replace(/^-|-$/g, '') || `cartridge-${Date.now().toString(36)}`;
-
+  const cleanId = sanitizeId(input.title, 'cartridge');
   const isData = input.type === 'Data' || Boolean(input.dataPayload);
-  const resolvedType = isData ? 'Data' : (input.type || 'Sim');
+  const resolvedType = isData ? 'Data' : input.type || 'Sim';
+  const safeTitle = escapeSvgText(input.title);
 
   const defaultSvg = isData
-    ? `<svg viewBox="0 0 800 480" xmlns="http://www.w3.org/2000/svg"><defs><radialGradient id="data-custom" cx="50%" cy="40%" r="65%"><stop offset="0%" stop-color="#1e293b"/><stop offset="100%" stop-color="#090d16"/></radialGradient></defs><rect width="800" height="480" fill="url(#data-custom)" rx="16"/><text x="400" y="220" fill="#38bdf8" font-size="24" font-weight="900" text-anchor="middle">${input.title}</text><text x="400" y="260" fill="#f8fafc" font-size="14" font-weight="700" text-anchor="middle">📊 ${input.dataPayload?.questions.length || 0} QUESTIONS</text></svg>`
+    ? `<svg viewBox="0 0 800 480" xmlns="http://www.w3.org/2000/svg"><defs><radialGradient id="data-custom" cx="50%" cy="40%" r="65%"><stop offset="0%" stop-color="#1e293b"/><stop offset="100%" stop-color="#090d16"/></radialGradient></defs><rect width="800" height="480" fill="url(#data-custom)" rx="16"/><text x="400" y="220" fill="#38bdf8" font-size="24" font-weight="900" text-anchor="middle">${safeTitle}</text><text x="400" y="260" fill="#f8fafc" font-size="14" font-weight="700" text-anchor="middle">📊 ${input.dataPayload?.questions.length || 0} QUESTIONS</text></svg>`
     : `<svg viewBox="0 0 800 480" xmlns="http://www.w3.org/2000/svg">
   <defs>
     <radialGradient id="custom-glow" cx="50%" cy="50%" r="60%">
@@ -241,15 +663,16 @@ export function createCustomCartridgeWithSaver(
   </defs>
   <rect width="800" height="480" fill="url(#custom-glow)" />
   <g id="apparatus-root">
-    <text x="400" y="60" fill="#38bdf8" font-size="22" font-weight="900" text-anchor="middle">${input.title}</text>
+    <text x="400" y="60" fill="#38bdf8" font-size="22" font-weight="900" text-anchor="middle">${safeTitle}</text>
     <circle id="probe" cx="400" cy="240" r="40" fill="#3b82f6" stroke="#60a5fa" stroke-width="4" />
     <text id="probe-label" x="400" y="246" fill="#ffffff" font-size="16" font-weight="800" text-anchor="middle">Interactive</text>
   </g>
 </svg>`;
 
-  const defaultAst = isData && input.dataPayload
-    ? serializeDataCartridgeToAst(input.dataPayload, cleanId, input.title)
-    : `(:scene :id "${cleanId}" :title "${input.title}" :stage "${input.stage}" :duration 12.0
+  const defaultAst =
+    isData && input.dataPayload
+      ? serializeDataCartridgeToAst(input.dataPayload, cleanId, input.title)
+      : `(:scene :id "${cleanId}" :title "${input.title.replace(/"/g, "'")}" :stage "${input.stage.replace(/"/g, "'")}" :duration 12.0
   (:vars (
     (:var :name "magnitude" :val 5 :min 1 :max 10 :step 1 :label "Magnitude")
   ))
@@ -276,7 +699,9 @@ export function createCustomCartridgeWithSaver(
     category: input.category || (isData ? 'Curriculum Data' : 'General'),
     type: resolvedType,
     dataPayload: input.dataPayload,
-    desc: input.desc || (isData ? 'Custom authored decentralized question bank cartridge.' : 'Custom authored decentralized vector cartridge.'),
+    desc:
+      input.desc ||
+      (isData ? 'Custom authored decentralized question bank cartridge.' : 'Custom authored decentralized vector cartridge.'),
     icon: input.icon || (isData ? '📊' : '📐'),
     source: 'user',
     svgMarkup: input.svgMarkup || defaultSvg,
