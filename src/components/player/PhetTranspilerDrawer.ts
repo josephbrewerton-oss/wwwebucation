@@ -215,14 +215,19 @@ export function renderPhetTranspilerDrawer(props: PhetTranspilerDrawerProps): HT
       const origDisplay = meta.originalSizeBytes >= 1024 * 1024
         ? `${(meta.originalSizeBytes / (1024 * 1024)).toFixed(2)} MB`
         : `${(meta.originalSizeBytes / 1024).toFixed(1)} KB`;
+      const parsedParts: string[] = [];
+      if (meta.extractedSvgCount) parsedParts.push(`${meta.extractedSvgCount} SVG views`);
+      if (meta.extractedSpriteCount) parsedParts.push(`${meta.extractedSpriteCount} sprites`);
+      if (meta.extractedPathCount) parsedParts.push(`${meta.extractedPathCount} vector paths`);
+      parsedParts.push(`${meta.extractedPropertyCount || 0} controls`);
       const modeLabel =
         meta.synthesisMode === 'html5-parsed'
-          ? `Parsed PhET HTML5 Bundle (${meta.extractedSvgCount || 0} SVG views • ${meta.extractedPropertyCount || 0} controls)`
+          ? `Parsed PhET HTML5 Bundle (${parsedParts.join(' • ')})`
           : meta.synthesisMode === 'builtin-model'
           ? 'Curated Reference Model'
           : meta.synthesisMode === 'legacy-swf' || meta.isFlashSwf
           ? 'Legacy Flash SWF Transpiler'
-          : 'Fallback Invariant Synthesizer (metadata + property scan)';
+          : `Domain Interactive Workbench (${meta.extractedPropertyCount || 0} controls)`;
       const safeFileBase = (meta.simName || 'phet-distilled').replace(/[^a-z0-9_-]/gi, '-') || 'phet-distilled';
       const resCard = document.createElement('div');
       resCard.style.cssText = 'background: rgba(15, 23, 42, 0.85); border: 1px solid rgba(56, 189, 248, 0.35); border-radius: 10px; padding: 14px;';

@@ -328,6 +328,131 @@ async function runImportSimulation() {
       !/<script\b|<foreignObject\b|\son[a-z]+\s*=|javascript:|vbscript:|data:text\/html|@import|alert\(/i.test(standaloneSecRes.svgText)
   );
 
+  // Self-contained Circuit Construction Kit: DC Webpack bundle test (*-common repo + mipmap PNG sprites + Kite vector paths)
+  const validPngPayload = 'iVBORw0KGgoAAAANSUhEUgAAAGAAAABgCAYAAADimHc4AAAAWElEQVR42u3BAQ0AAADCoPdPbQ8HF' + 'A'.repeat(96) + '==';
+  const validPngPayload2 = 'iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAYAAACqaXHeAAAAVElEQVR42u3BAQ0AAADCoPdPbQ43o' + 'B'.repeat(96) + '==';
+  const bogusNonPngPayload = 'PHNjcmlwdD5hbGVydCgxKTwvc2NyaXB0Pg' + 'C'.repeat(96) + '==';
+  const cckBundleHtml = `<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>&#8234;Circuit Construction Kit: DC&#8236;</title>
+  <script>
+    window.phet = {
+      chipper: {
+        project: "circuit-construction-kit-dc",
+        version: "1.5.4",
+        locale: "en",
+        brand: "phet",
+        packageObject: {
+          name: "circuit-construction-kit-dc",
+          version: "1.5.4",
+          phet: { requirejsNamespace: "CIRCUIT_CONSTRUCTION_KIT_DC" }
+        },
+        strings: {
+          en: {
+            "CIRCUIT_CONSTRUCTION_KIT_DC/circuit-construction-kit-dc.title": { value: "Circuit Construction Kit: DC" },
+            "CIRCUIT_CONSTRUCTION_KIT_COMMON/battery": { value: "Battery" },
+            "CIRCUIT_CONSTRUCTION_KIT_COMMON/lightBulb": { value: "Light Bulb" },
+            "CIRCUIT_CONSTRUCTION_KIT_COMMON/resistor": { value: "Resistor" }
+          }
+        }
+      }
+    };
+    window.phet.chipper.runWebpack = function() {
+      ${'/* scenery-joist-sun-library-chunk-0123456789 */\n'.repeat(200)}
+      var nsCommon = new Namespace("CIRCUIT_CONSTRUCTION_KIT_COMMON");
+      var battery_png = [
+        { width: 256, height: 256, url: "data:image/png;base64,${validPngPayload}" },
+        { width: 96, height: 96, url: "data:image/png;base64,${validPngPayload}" }
+      ];
+      var lightBulb_png = [
+        { width: 96, height: 96, url: "data:image/png;base64,${validPngPayload2}" }
+      ];
+      var phetLogo_png = [
+        { width: 96, height: 96, url: "data:image/png;base64,${validPngPayload2}" }
+      ];
+      var bad_png = [
+        { width: 96, height: 96, url: "data:image/png;base64,${bogusNonPngPayload}" }
+      ];
+      var resistorShape = new Shape("M 10 20 L 25 5 L 40 35 L 55 5 L 70 35 L 85 5 L 100 20 L 115 20");
+      this.maximumVoltageProperty = new NumberProperty(24, { range: new Range(1, 120), phetioFeatured: !0 });
+      this.resistanceProperty = new NumberProperty(6, { range: new Range(0.5, 100), phetioFeatured: !0 });
+      this.currentRatingProperty = new NumberProperty(4, { range: new Range(0.1, 20), phetioFeatured: !0 });
+      ${'/* intermediate-common-modules */\n'.repeat(120)}
+      var nsDc = new Namespace("CIRCUIT_CONSTRUCTION_KIT_DC");
+    };
+  </script>
+</head>
+<body></body>
+</html>`;
+
+  const cckRes = await transpilePhetFile(cckBundleHtml, 'circuit-construction-kit-dc_en.html');
+  assertCheck(
+    'CCK-DC *-common scan parses mipmap sprites, Kite paths & controls in html5-parsed mode (phetBridge.ts)',
+    cckRes.success &&
+      cckRes.metadata?.synthesisMode === 'html5-parsed' &&
+      (cckRes.metadata?.extractedSpriteCount || 0) === 2 &&
+      (cckRes.metadata?.extractedPathCount || 0) >= 1 &&
+      (cckRes.metadata?.extractedPropertyCount || 0) >= 3 &&
+      cckRes.svgMarkup.includes('id="phet-circuit-board"') &&
+      cckRes.svgMarkup.includes('id="phet-component-tray"') &&
+      cckRes.svgMarkup.includes('id="phet-parsed-view-1"') &&
+      cckRes.svgMarkup.includes('Battery') &&
+      cckRes.svgMarkup.includes('Light Bulb') &&
+      !cckRes.svgMarkup.includes('PhET Fallback Synthesizer') &&
+      !cckRes.svgMarkup.includes(bogusNonPngPayload),
+    `mode=${cckRes.metadata?.synthesisMode}, sprites=${cckRes.metadata?.extractedSpriteCount}, paths=${cckRes.metadata?.extractedPathCount}, props=${cckRes.metadata?.extractedPropertyCount}`
+  );
+
+  // Evaluate live CCK-DC AST circuit bindings via ast-parser.js + ast-expr.js
+  const parsedCckScene = exprCtx.parseAst(cckRes.astSource);
+  const evalCckBinding = (target: string, attr: string, t: number, vars: Record<string, number>) => {
+    const b = (parsedCckScene.bindings || []).find((x: any) => x.target === target && x.attr === attr);
+    return b ? exprCtx.compileAstFn(b.expr)(t, vars, 0) : undefined;
+  };
+  const cckVars0 = { activeView: 0, maximumVoltage: 24, resistance: 6, currentRating: 4 };
+  const cckVars1 = { ...cckVars0, activeView: 1 };
+  const cckSensor = evalCckBinding('#sensor-val', 'textContent', 0.2, cckVars0);
+  const cckBulbGlow = evalCckBinding('#phet-bulb-glow', 'opacity', 0.2, cckVars0);
+  const cckElectronX = evalCckBinding('#phet-e-0', 'cx', 0.2, cckVars0);
+  const cckElectronY = evalCckBinding('#phet-e-0', 'cy', 0.2, cckVars0);
+  const cckView0Show = evalCckBinding('#phet-parsed-view-0', 'display', 0.2, cckVars0);
+  const cckView1Show = evalCckBinding('#phet-parsed-view-1', 'display', 0.2, cckVars1);
+  const cckTab0Active = evalCckBinding('#phet-view-tab-bg-0', 'fill', 0.2, cckVars0);
+  const cckTab1Active = evalCckBinding('#phet-view-tab-bg-1', 'fill', 0.2, cckVars1);
+
+  assertCheck(
+    'CCK-DC live AST bindings evaluate cleanly (I=V/R sensor, bulb glow, drifting electron cx/cy, tab switching)',
+    cckSensor === 'Σ = 4.00 A' &&
+      Number.isFinite(Number(cckBulbGlow)) &&
+      Number(cckBulbGlow) > 0.2 &&
+      Number.isFinite(Number(cckElectronX)) &&
+      Number(cckElectronX) >= 96 &&
+      Number(cckElectronX) <= 472 &&
+      Number.isFinite(Number(cckElectronY)) &&
+      cckView0Show === 'inline' &&
+      cckView1Show === 'inline' &&
+      cckTab0Active === '#0284c7' &&
+      cckTab1Active === '#0284c7',
+    `sensor=${JSON.stringify(cckSensor)}, glow=${cckBulbGlow}, e0=(${cckElectronX},${cckElectronY}), views=${cckView0Show}/${cckView1Show}`
+  );
+
+  // Standalone static/player/ast-phet-bridge.js parity check on CCK-DC bundle
+  const standaloneCckRes = standaloneSecCtx.ASTPhetBridge.transpilePhet(cckBundleHtml, 'circuit-construction-kit-dc_en.html');
+  assertCheck(
+    'CCK-DC *-common multi-asset & circuit workbench parity in standalone ast-phet-bridge.js',
+    standaloneCckRes.metadata.synthesisMode === 'html5-parsed' &&
+      standaloneCckRes.metadata.extractedSpriteCount === 2 &&
+      standaloneCckRes.metadata.extractedPathCount >= 1 &&
+      standaloneCckRes.metadata.extractedPropertyCount >= 3 &&
+      standaloneCckRes.svgText.includes('id="phet-circuit-board"') &&
+      standaloneCckRes.svgText.includes('id="phet-component-tray"') &&
+      standaloneCckRes.svgText.includes('id="phet-parsed-view-1"') &&
+      !standaloneCckRes.svgText.includes(bogusNonPngPayload),
+    `mode=${standaloneCckRes.metadata.synthesisMode}, sprites=${standaloneCckRes.metadata.extractedSpriteCount}, paths=${standaloneCckRes.metadata.extractedPathCount}, props=${standaloneCckRes.metadata.extractedPropertyCount}`
+  );
+
   // Real modern PhET bundle fixture check (compact window.phet.chipper.strings IIFE)
   const fixturePath = path.join(process.cwd(), 'public/assets/aistudio/photoelectric-effect_en_565ad0e1.html');
   if (fs.existsSync(fixturePath)) {
