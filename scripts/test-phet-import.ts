@@ -411,22 +411,40 @@ async function runImportSimulation() {
     const b = (parsedCckScene.bindings || []).find((x: any) => x.target === target && x.attr === attr);
     return b ? exprCtx.compileAstFn(b.expr)(t, vars, 0) : undefined;
   };
-  const cckVars0 = { activeView: 0, maximumVoltage: 24, resistance: 6, currentRating: 4 };
+  const cckVars0 = { activeView: 0, maximumVoltage: 24, resistance: 6, currentRating: 4, switchClosed: 1, parallelMode: 0, loadMode: 0 };
   const cckVars1 = { ...cckVars0, activeView: 1 };
+  const cckVarsOpen = { ...cckVars0, switchClosed: 0 };
+  const cckVarsParallel = { ...cckVars0, parallelMode: 1 };
+  const cckVarsHighR = { ...cckVars0, loadMode: 2 };
   const cckSensor = evalCckBinding('#sensor-val', 'textContent', 0.2, cckVars0);
+  const cckSensorOpen = evalCckBinding('#sensor-val', 'textContent', 0.2, cckVarsOpen);
+  const cckSensorParallel = evalCckBinding('#sensor-val', 'textContent', 0.2, cckVarsParallel);
+  const cckSensorHighR = evalCckBinding('#sensor-val', 'textContent', 0.2, cckVarsHighR);
+  const cckSwitchLabelOpen = evalCckBinding('#phet-switch-label', 'textContent', 0.2, cckVarsOpen);
   const cckBulbGlow = evalCckBinding('#phet-bulb-glow', 'opacity', 0.2, cckVars0);
+  const cckBulbGlowOpen = evalCckBinding('#phet-bulb-glow', 'opacity', 0.2, cckVarsOpen);
+  const cckParallelDisp = evalCckBinding('#phet-parallel-branch', 'display', 0.2, cckVarsParallel);
+  const cckParallelHidden = evalCckBinding('#phet-parallel-branch', 'display', 0.2, cckVars0);
   const cckElectronX = evalCckBinding('#phet-e-0', 'cx', 0.2, cckVars0);
   const cckElectronY = evalCckBinding('#phet-e-0', 'cy', 0.2, cckVars0);
   const cckView0Show = evalCckBinding('#phet-parsed-view-0', 'display', 0.2, cckVars0);
   const cckView1Show = evalCckBinding('#phet-parsed-view-1', 'display', 0.2, cckVars1);
   const cckTab0Active = evalCckBinding('#phet-view-tab-bg-0', 'fill', 0.2, cckVars0);
   const cckTab1Active = evalCckBinding('#phet-view-tab-bg-1', 'fill', 0.2, cckVars1);
+  const parsedCckGestures = parsedCckScene.gestures || [];
 
   assertCheck(
-    'CCK-DC live AST bindings evaluate cleanly (I=V/R sensor, bulb glow, drifting electron cx/cy, tab switching)',
+    'CCK-DC live AST bindings evaluate cleanly (series, open switch, parallel branch, high-R load, electron drift, tabs)',
     cckSensor === 'Σ = 4.00 A' &&
+      cckSensorOpen === 'Σ = 0.00 A' &&
+      cckSensorParallel === 'Σ = 8.00 A' &&
+      cckSensorHighR === 'Σ = 1.00 A' &&
+      cckSwitchLabelOpen === 'OPEN' &&
       Number.isFinite(Number(cckBulbGlow)) &&
       Number(cckBulbGlow) > 0.2 &&
+      cckBulbGlowOpen === '0.04' &&
+      cckParallelDisp === 'inline' &&
+      cckParallelHidden === 'none' &&
       Number.isFinite(Number(cckElectronX)) &&
       Number(cckElectronX) >= 96 &&
       Number(cckElectronX) <= 472 &&
@@ -435,22 +453,284 @@ async function runImportSimulation() {
       cckView1Show === 'inline' &&
       cckTab0Active === '#0284c7' &&
       cckTab1Active === '#0284c7',
-    `sensor=${JSON.stringify(cckSensor)}, glow=${cckBulbGlow}, e0=(${cckElectronX},${cckElectronY}), views=${cckView0Show}/${cckView1Show}`
+    `sensor=${JSON.stringify(cckSensor)}/${JSON.stringify(cckSensorOpen)}/${JSON.stringify(cckSensorParallel)}/${JSON.stringify(cckSensorHighR)}, sw=${JSON.stringify(cckSwitchLabelOpen)}, glow=${cckBulbGlow}/${cckBulbGlowOpen}, par=${cckParallelDisp}/${cckParallelHidden}`
+  );
+
+  assertCheck(
+    'CCK-DC AST parses declarative phet-* gestures (phet-switch, phet-snap-socket, phet-probe, phet-toolbox-slot, phet-toggle-var)',
+    parsedCckGestures.some((g: any) => g.type === 'phet-switch' && g.target === '#phet-knife-switch') &&
+      parsedCckGestures.some((g: any) => g.type === 'phet-snap-socket' && g.target === '#phet-snap-node' && typeof g.sockets === 'string' && g.slotVar === 'socketSlot' && g.slotVals === '0,1,0') &&
+      parsedCckGestures.some((g: any) => g.type === 'phet-probe' && g.target === '#phet-voltmeter-probe' && g.domain === 'circuit') &&
+      parsedCckGestures.some((g: any) => g.type === 'phet-toolbox-slot' && g.target === '.phet-toolbox-item') &&
+      parsedCckGestures.some((g: any) => g.type === 'clickable' && g.action === 'phet-toggle-var' && g.var === 'parallelMode'),
+    `gestures=${JSON.stringify(parsedCckGestures.map((g: any) => `${g.type}:${g.target}:${g.action || ''}`))}`
   );
 
   // Standalone static/player/ast-phet-bridge.js parity check on CCK-DC bundle
   const standaloneCckRes = standaloneSecCtx.ASTPhetBridge.transpilePhet(cckBundleHtml, 'circuit-construction-kit-dc_en.html');
+  const parsedStandaloneCck = exprCtx.parseAst(standaloneCckRes.astSource);
+  const standaloneGestures = parsedStandaloneCck.gestures || [];
   assertCheck(
-    'CCK-DC *-common multi-asset & circuit workbench parity in standalone ast-phet-bridge.js',
+    'CCK-DC *-common multi-asset, circuit workbench & phet-* gesture parity in standalone ast-phet-bridge.js',
     standaloneCckRes.metadata.synthesisMode === 'html5-parsed' &&
       standaloneCckRes.metadata.extractedSpriteCount === 2 &&
       standaloneCckRes.metadata.extractedPathCount >= 1 &&
       standaloneCckRes.metadata.extractedPropertyCount >= 3 &&
       standaloneCckRes.svgText.includes('id="phet-circuit-board"') &&
+      standaloneCckRes.svgText.includes('id="phet-knife-switch"') &&
+      standaloneCckRes.svgText.includes('id="phet-snap-node"') &&
+      standaloneCckRes.svgText.includes('id="phet-voltmeter-probe"') &&
       standaloneCckRes.svgText.includes('id="phet-component-tray"') &&
       standaloneCckRes.svgText.includes('id="phet-parsed-view-1"') &&
+      standaloneGestures.some((g: any) => g.type === 'phet-switch') &&
+      standaloneGestures.some((g: any) => g.type === 'phet-snap-socket' && g.slotVar === 'socketSlot') &&
+      standaloneGestures.some((g: any) => g.type === 'phet-probe' && g.domain === 'circuit') &&
+      standaloneGestures.some((g: any) => g.type === 'phet-toolbox-slot') &&
       !standaloneCckRes.svgText.includes(bogusNonPngPayload),
     `mode=${standaloneCckRes.metadata.synthesisMode}, sprites=${standaloneCckRes.metadata.extractedSpriteCount}, paths=${standaloneCckRes.metadata.extractedPathCount}, props=${standaloneCckRes.metadata.extractedPropertyCount}`
+  );
+
+  // Verify Chemistry (phet-emitter faucet + phet-probe), Gas (phet-emitter burner), Mechanics (phet-rotary-dial), and Wave (phet-rotary-dial + phet-emitter)
+  const chemSynth = synthesizeUniversalPhetSim(
+    'var concentrationProperty = new NumberProperty(0.8, { range: new Range(0.1, 2.5) });',
+    'molarity_en.html',
+    { title: 'Molarity', simName: 'molarity', version: '1.5.0', locales: ['en'], locale: 'en', brand: 'phet' }
+  );
+  const gasSynth = synthesizeUniversalPhetSim(
+    'var temperatureProperty = new NumberProperty(300, { range: new Range(100, 800) });',
+    'gas-properties_en.html',
+    { title: 'Gas Properties', simName: 'gas-properties', version: '1.2.0', locales: ['en'], locale: 'en', brand: 'phet' }
+  );
+  const mechSynth = synthesizeUniversalPhetSim(
+    'var velocityProperty = new NumberProperty(15, { range: new Range(0, 40) });',
+    'projectile-motion_en.html',
+    { title: 'Projectile Motion', simName: 'projectile-motion', version: '2.2.0', locales: ['en'], locale: 'en', brand: 'phet' }
+  );
+  const chemParsed = exprCtx.parseAst(chemSynth.astSource);
+  const gasParsed = exprCtx.parseAst(gasSynth.astSource);
+  const mechParsed = exprCtx.parseAst(mechSynth.astSource);
+  const waveParsed = exprCtx.parseAst((await transpilePhetFile(createOpticsBundle(), 'wave-optics.html')).astSource);
+  assertCheck(
+    'Chemistry, Gas, Mechanics & Wave workbenches parse phet-emitter, phet-rotary-dial, phet-probe & phet-drag-control gestures cleanly',
+    (chemParsed.gestures || []).some((g: any) => g.type === 'phet-emitter' && g.target === '#phet-faucet-btn' && g.activeVar === 'emitterActive') &&
+      (chemParsed.gestures || []).some((g: any) => g.type === 'phet-probe' && g.domain === 'chemistry') &&
+      (gasParsed.gestures || []).some((g: any) => g.type === 'phet-emitter' && g.target === '#phet-pump-btn' && g.activeVar === 'emitterActive') &&
+      (mechParsed.gestures || []).some((g: any) => g.type === 'phet-rotary-dial' && g.target === '#phet-angle-dial' && Number.isFinite(g.cx) && Number.isFinite(g.cy)) &&
+      (waveParsed.gestures || []).some((g: any) => g.type === 'phet-rotary-dial' && g.target === '#phet-angle-dial') &&
+      (waveParsed.gestures || []).some((g: any) => g.type === 'phet-emitter' && g.target === '#phet-emitter-btn'),
+    `chem=${JSON.stringify((chemParsed.gestures || []).map((g: any) => g.type))}, gas=${JSON.stringify((gasParsed.gestures || []).map((g: any) => g.type))}, mech=${JSON.stringify((mechParsed.gestures || []).map((g: any) => g.type))}, wave=${JSON.stringify((waveParsed.gestures || []).map((g: any) => g.type))}`
+  );
+
+  // 5. Lazy-Loaded static/player/ast-phet-gestures.js Runtime & Spatial Domain Solver Verification
+  console.log('\n🎛️  PHET LAZY-LOADED GESTURE RUNTIME CHECKS (ast-phet-gestures.js)');
+  console.log('-'.repeat(60));
+
+  const registeredSkills: Record<string, any> = {};
+  const registeredActions: Record<string, any> = {};
+  const phetGestureCtx: any = {
+    Math, Number, String, Boolean, Array, Object, isNaN, isFinite, parseFloat, parseInt,
+    ASTDirectGestureSubsystem: {
+      registerGestureSkill: (name: string, spec: any) => { registeredSkills[name] = spec; },
+      registerAction: (name: string, fn: any) => { registeredActions[name] = fn; },
+    },
+  };
+  phetGestureCtx.window = phetGestureCtx;
+  phetGestureCtx.globalThis = phetGestureCtx;
+  vm.createContext(phetGestureCtx);
+  vm.runInContext(fs.readFileSync(path.join(process.cwd(), 'static/player/ast-lazy-loader.js'), 'utf8'), phetGestureCtx);
+  vm.runInContext(fs.readFileSync(path.join(process.cwd(), 'static/player/ast-phet-gestures.js'), 'utf8'), phetGestureCtx);
+
+  const PhetGestures = phetGestureCtx.ASTPhetGestures;
+  assertCheck(
+    'ASTLazyLoader exposes ensurePhetGestures() and ast-phet-gestures.js registers all 7 skills + 3 actions',
+    typeof phetGestureCtx.ASTLazyLoader?.ensurePhetGestures === 'function' &&
+      Boolean(PhetGestures) &&
+      ['phet-switch', 'phet-toolbox-slot', 'phet-probe', 'phet-drag-control', 'phet-snap-socket', 'phet-rotary-dial', 'phet-emitter'].every((k) => Boolean(registeredSkills[k])) &&
+      ['phet-toggle-var', 'phet-select-load', 'phet-reset-workbench'].every((k) => Boolean(registeredActions[k])),
+    `skills=${Object.keys(registeredSkills).join(',')}, actions=${Object.keys(registeredActions).join(',')}`
+  );
+
+  // Spatial circuit probe solver checks
+  const baseCircuitVars = { maximumVoltage: 24, resistance: 6, switchClosed: 1, parallelMode: 0, loadMode: 0 };
+  const probeBatteryPos = PhetGestures.solveProbeReading('circuit', 100, 180, baseCircuitVars);
+  const probeGround = PhetGestures.solveProbeReading('circuit', 100, 290, baseCircuitVars);
+  const probeSwitchOpen = PhetGestures.solveProbeReading('circuit', 260, 160, { ...baseCircuitVars, switchClosed: 0 });
+  const probeParallel = PhetGestures.solveProbeReading('circuit', 280, 225, { ...baseCircuitVars, parallelMode: 1 });
+  const probeHighR = PhetGestures.solveProbeReading('circuit', 460, 220, { ...baseCircuitVars, loadMode: 2 });
+
+  assertCheck(
+    'Circuit spatial probe solver computes Battery (+), Ground, Open Switch, Parallel Branch & High-R Coil accurately',
+    probeBatteryPos.formatted === '24.00 V' &&
+      probeBatteryPos.rEq === 6 &&
+      probeBatteryPos.current === 4 &&
+      probeGround.formatted === '0.00 V' &&
+      probeSwitchOpen.formatted === '0.00 V' &&
+      probeSwitchOpen.current === 0 &&
+      probeParallel.rEq === 3 &&
+      probeParallel.current === 8 &&
+      probeParallel.formatted === '4.00 A' &&
+      probeHighR.rEq === 24 &&
+      probeHighR.current === 1 &&
+      probeHighR.formatted === '1.00 A',
+    `batt=${probeBatteryPos.formatted}, gnd=${probeGround.formatted}, open=${probeSwitchOpen.formatted}/${probeSwitchOpen.current}A, par=${probeParallel.formatted}/rEq=${probeParallel.rEq}, highR=${probeHighR.formatted}/rEq=${probeHighR.rEq}`
+  );
+
+  // Pure-math solvers for snap-socket, rotary-dial, and emitter
+  const snapNearParallel = PhetGestures.solveNearestSocket(352, 236, '344,148;344,230;344,312', 48);
+  const snapMiss = PhetGestures.solveNearestSocket(120, 230, '344,148;344,230;344,312', 48);
+  const rot45 = PhetGestures.solveRotaryAngle(492, 206, 452, 166, -45, 45, 1, 0);
+  const rotClampNeg = PhetGestures.solveRotaryAngle(452, 80, 452, 166, -45, 45, 5, 0);
+  const emitStepped = PhetGestures.stepEmitterValue(0.8, 0.5, 0.2, 0.1, 2.5, 0.05);
+  const emitClamped = PhetGestures.stepEmitterValue(2.45, 1.0, 0.2, 0.1, 2.5, 0.05);
+
+  assertCheck(
+    'Pure-math solvers for snap-socket, rotary-dial, and emitter compute exact clamped values',
+    snapNearParallel.snapped &&
+      snapNearParallel.index === 1 &&
+      snapNearParallel.x === 344 &&
+      snapNearParallel.y === 230 &&
+      !snapMiss.snapped &&
+      snapMiss.index === -1 &&
+      rot45 === 45 &&
+      rotClampNeg === -45 &&
+      emitStepped === 0.9 &&
+      emitClamped === 2.5,
+    `snap=${snapNearParallel.index}/${snapMiss.index}, rot=${rot45}/${rotClampNeg}, emit=${emitStepped}/${emitClamped}`
+  );
+
+  // Interactive skill & action handler execution on a mock VM
+  const mockProbeValEl = { textContent: '' };
+  const mockProbeZoneEl = { textContent: '' };
+  const mockVm: any = {
+    engine: {
+      progress: 0,
+      vars: { ...baseCircuitVars, probeX: 100, probeY: 180, snapX: 344, snapY: 148, socketSlot: 0, dialAngle: 0, emitterActive: 0, temperature: 300, concentration: 0.8 },
+      scene: {
+        vars: {
+          temperature: { min: 100, max: 600, step: 10 },
+          concentration: { min: 0.1, max: 2.5, step: 0.05 },
+          dialAngle: { min: -45, max: 45, step: 1 },
+        },
+        gestures: [{ type: 'phet-probe', domain: 'circuit', varX: 'probeX', varY: 'probeY' }],
+      },
+      update: () => {},
+    },
+    stageSvg: {
+      querySelector: (sel: string) => (sel === '#phet-probe-val' ? mockProbeValEl : sel === '#phet-probe-zone' ? mockProbeZoneEl : null),
+    },
+    _writeEngineVar(name: string, val: number) {
+      this.engine.vars[name] = val;
+    },
+    playAudioTone: () => {},
+  };
+
+  registeredSkills['phet-switch'].onPointerDown({}, { var: 'switchClosed' }, { style: {} }, { x: 200, y: 150 }, mockVm.engine.scene, mockVm);
+  const swAfterFirstClick = mockVm.engine.vars.switchClosed;
+  registeredSkills['phet-switch'].onPointerDown({}, { var: 'switchClosed' }, { style: {} }, { x: 200, y: 150 }, mockVm.engine.scene, mockVm);
+  const swAfterSecondClick = mockVm.engine.vars.switchClosed;
+
+  registeredSkills['phet-toolbox-slot'].onPointerDown(
+    {},
+    { var: 'loadMode', attr: 'data-load-mode' },
+    { style: {}, getAttribute: (a: string) => (a === 'data-load-mode' ? '2' : null) },
+    { x: 600, y: 200 },
+    mockVm.engine.scene,
+    mockVm
+  );
+  const loadAfterClick = mockVm.engine.vars.loadMode;
+
+  registeredSkills['phet-drag-control'].onPointerDown(
+    {},
+    { var: 'temperature', axis: 'y', minPx: 140, maxPx: 340, invert: true },
+    { style: {} },
+    { x: 250, y: 240 },
+    mockVm.engine.scene,
+    mockVm
+  );
+  const tempAfterDrag = mockVm.engine.vars.temperature;
+
+  // Test phet-snap-socket snapping circuit puck into center Parallel socket (slot 1 -> parallelMode = 1)
+  mockVm.engine.vars.snapX = 350;
+  mockVm.engine.vars.snapY = 236;
+  registeredSkills['phet-snap-socket'].onPointerDown(
+    {},
+    { sockets: '344,148;344,230;344,312', snapRadius: 48, varX: 'snapX', varY: 'snapY', slotVar: 'socketSlot', var: 'parallelMode', slotVals: '0,1,0' },
+    { style: {} },
+    { x: 350, y: 236 },
+    mockVm.engine.scene,
+    mockVm
+  );
+  const snapSlotResult = mockVm.engine.vars.socketSlot;
+  const snapParallelResult = mockVm.engine.vars.parallelMode;
+  const snapCoordsOk = mockVm.engine.vars.snapX === 344 && mockVm.engine.vars.snapY === 230;
+
+  // Test phet-rotary-dial rotating dial to +30 deg
+  registeredSkills['phet-rotary-dial'].onPointerDown(
+    {},
+    { var: 'dialAngle', cx: 452, cy: 166, min: -45, max: 45, step: 1 },
+    { style: {} },
+    { x: 452 + Math.cos(Math.PI / 6) * 40, y: 166 + Math.sin(Math.PI / 6) * 40 },
+    mockVm.engine.scene,
+    mockVm
+  );
+  const dialAfterDrag = mockVm.engine.vars.dialAngle;
+
+  // Test phet-emitter applying immediate impulse to concentration
+  registeredSkills['phet-emitter'].onPointerDown(
+    {},
+    { var: 'concentration', activeVar: 'emitterActive', rate: 0.5, impulse: 0.15, min: 0.1, max: 2.5, step: 0.05 },
+    { style: {} },
+    { x: 100, y: 140 },
+    mockVm.engine.scene,
+    mockVm
+  );
+  const concAfterEmit = mockVm.engine.vars.concentration;
+
+  registeredActions['phet-toggle-var']({ var: 'parallelMode' }, mockVm.engine.scene, mockVm);
+  const parallelAfterToggle = mockVm.engine.vars.parallelMode;
+
+  registeredActions['phet-reset-workbench']({}, mockVm.engine.scene, mockVm);
+  const resetOk =
+    mockVm.engine.vars.switchClosed === 1 &&
+    mockVm.engine.vars.parallelMode === 0 &&
+    mockVm.engine.vars.loadMode === 0 &&
+    mockVm.engine.vars.socketSlot === 0 &&
+    mockVm.engine.vars.dialAngle === 0;
+  const probeAfterReset = mockProbeValEl.textContent;
+  const zoneAfterReset = mockProbeZoneEl.textContent;
+
+  // Test phet-probe direct pointer placement onto Ammeter Rail (x=460, y=220 -> 4.00 A)
+  mockVm.engine.vars.probeX = 460;
+  mockVm.engine.vars.probeY = 220;
+  registeredSkills['phet-probe'].onPointerDown(
+    {},
+    { domain: 'circuit', varX: 'probeX', varY: 'probeY', readoutVar: 'probeReading' },
+    { style: {} },
+    { x: 460, y: 220 },
+    mockVm.engine.scene,
+    mockVm
+  );
+  const probeAmmeterVal = mockProbeValEl.textContent;
+  const probeAmmeterReadingVar = mockVm.engine.vars.probeReading;
+
+  assertCheck(
+    'All 7 PhET gesture skills & 3 actions execute cleanly (switch, toolbox, drag, snap-socket, rotary-dial, emitter, toggle, reset, probe)',
+    swAfterFirstClick === 0 &&
+      swAfterSecondClick === 1 &&
+      loadAfterClick === 2 &&
+      tempAfterDrag === 350 &&
+      snapSlotResult === 1 &&
+      snapParallelResult === 1 &&
+      snapCoordsOk &&
+      dialAfterDrag === 30 &&
+      concAfterEmit === 0.95 &&
+      parallelAfterToggle === 0 &&
+      resetOk &&
+      probeAfterReset === '12.00 V' &&
+      zoneAfterReset === 'Post-Load Node' &&
+      probeAmmeterVal === '4.00 A' &&
+      probeAmmeterReadingVar === 4,
+    `sw=${swAfterFirstClick}->${swAfterSecondClick}, load=${loadAfterClick}, temp=${tempAfterDrag}, snap=${snapSlotResult}/${snapParallelResult}/${snapCoordsOk}, dial=${dialAfterDrag}, conc=${concAfterEmit}, par=${parallelAfterToggle}, reset=${resetOk}, postReset=${probeAfterReset}/${zoneAfterReset}, ammeter=${probeAmmeterVal}/${probeAmmeterReadingVar}`
   );
 
   // Real modern PhET bundle fixture check (compact window.phet.chipper.strings IIFE)

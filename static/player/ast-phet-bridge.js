@@ -1459,14 +1459,18 @@
       if (hasParsedAssets) {
         const trayY = vpY + vpH - 66;
         const trayItems = [];
+        const slotRoles = ['Bulb (1×R)', 'Load (2×R)', 'Coil (4×R)', 'Wire (¼R)'];
         extractedSprites.slice(0, 4).forEach(function (sp, idx) {
           const tx = 44 + idx * 122;
-          trayItems.push(`<g transform="translate(${tx}, ${trayY + 8})"><rect width="112" height="50" rx="7" fill="#111c33" stroke="#334155" stroke-width="1"/><image href="${escapeSvgText(sp.dataUrl)}" x="6" y="5" width="38" height="40" preserveAspectRatio="xMidYMid meet"/><text x="49" y="24" fill="#e2e8f0" font-size="9.5" font-weight="800">${escapeSvgText(sp.label.slice(0, 11))}</text><text x="49" y="38" fill="#38bdf8" font-size="8" font-family="monospace">PhET Asset</text></g>`);
+          const roleHint = domainKind === 'circuit' ? slotRoles[idx % 4] : 'PhET Asset';
+          trayItems.push(`<g id="phet-toolbox-slot-${idx}" class="phet-toolbox-item" data-load-mode="${idx % 4}" transform="translate(${tx}, ${trayY + 8})" style="cursor:pointer;"><rect id="phet-toolbox-bg-${idx}" width="112" height="50" rx="7" fill="#111c33" stroke="${idx === 0 && domainKind === 'circuit' ? '#38bdf8' : '#334155'}" stroke-width="${idx === 0 && domainKind === 'circuit' ? '2' : '1'}"/><image href="${escapeSvgText(sp.dataUrl)}" x="6" y="5" width="38" height="40" preserveAspectRatio="xMidYMid meet"/><text x="49" y="24" fill="#e2e8f0" font-size="9.5" font-weight="800">${escapeSvgText(sp.label.slice(0, 11))}</text><text x="49" y="38" fill="#38bdf8" font-size="8" font-family="monospace">${escapeSvgText(roleHint)}</text></g>`);
         });
         if (trayItems.length < 4) {
           extractedPaths.slice(0, 4 - trayItems.length).forEach(function (kp) {
-            const tx = 44 + trayItems.length * 122;
-            trayItems.push(`<g transform="translate(${tx}, ${trayY + 8})"><rect width="112" height="50" rx="7" fill="#111c33" stroke="#334155" stroke-width="1"/><svg x="6" y="5" width="38" height="40" viewBox="${escapeSvgText(kp.viewBox)}" preserveAspectRatio="xMidYMid meet"><path d="${escapeSvgText(kp.d)}" fill="#38bdf8" fill-opacity="0.3" stroke="#38bdf8" stroke-width="2" vector-effect="non-scaling-stroke"/></svg><text x="49" y="24" fill="#e2e8f0" font-size="9.5" font-weight="800">${escapeSvgText(kp.label.slice(0, 11))}</text><text x="49" y="38" fill="#34d399" font-size="8" font-family="monospace">Kite Vector</text></g>`);
+            const slotIdx = trayItems.length;
+            const tx = 44 + slotIdx * 122;
+            const roleHint = domainKind === 'circuit' ? slotRoles[slotIdx % 4] : 'Kite Vector';
+            trayItems.push(`<g id="phet-toolbox-slot-${slotIdx}" class="phet-toolbox-item" data-load-mode="${slotIdx % 4}" transform="translate(${tx}, ${trayY + 8})" style="cursor:pointer;"><rect id="phet-toolbox-bg-${slotIdx}" width="112" height="50" rx="7" fill="#111c33" stroke="${slotIdx === 0 && domainKind === 'circuit' ? '#38bdf8' : '#334155'}" stroke-width="${slotIdx === 0 && domainKind === 'circuit' ? '2' : '1'}"/><svg x="6" y="5" width="38" height="40" viewBox="${escapeSvgText(kp.viewBox)}" preserveAspectRatio="xMidYMid meet"><path d="${escapeSvgText(kp.d)}" fill="#38bdf8" fill-opacity="0.3" stroke="#38bdf8" stroke-width="2" vector-effect="non-scaling-stroke"/></svg><text x="49" y="24" fill="#e2e8f0" font-size="9.5" font-weight="800">${escapeSvgText(kp.label.slice(0, 11))}</text><text x="49" y="38" fill="#34d399" font-size="8" font-family="monospace">${escapeSvgText(roleHint)}</text></g>`);
           });
         }
         traySvg = `<g id="phet-component-tray"><line x1="36" y1="${trayY}" x2="532" y2="${trayY}" stroke="#1e293b" stroke-width="1"/>${trayItems.join('')}</g>`;
@@ -1498,7 +1502,14 @@
       const forceProp = activeProps.find(p => /force|mass|vel|speed|grav|fric/i.test(p.name));
       const waveProp = activeProps.find(p => /wave|freq|amp/i.test(p.name));
 
+      const angleProp = activeProps.find(p => /angle|tilt|incline|slope|theta|phase/i.test(p.name));
+
+      const varsLines = activeProps.map(p => `(:var :name "${escapeAstString(p.name)}" :val ${p.defaultValue} :min ${p.min} :max ${p.max} :step ${p.step} :label "${escapeAstString(p.label)}")`);
+      if (hasParsedAssets) varsLines.push(`(:var :name "activeView" :val 0 :min 0 :max 1 :step 1)`);
+      const inputsLines = activeProps.map(p => `(:slider :var "${escapeAstString(p.name)}" :label "${escapeAstString(p.label)}" :min ${p.min} :max ${p.max} :step ${p.step})`);
+
       const bindings = [];
+      const gestures = [];
       activeProps.slice(0, 4).forEach(function (p, idx) {
         const dec = p.step < 0.1 ? 2 : p.step < 1 ? 1 : 0;
         const unitSuf = p.unit ? ` + ' ${escapeAstString(p.unit)}'` : '';
@@ -1507,68 +1518,152 @@
 
       let domainStageSvg = '';
       if (domainKind === 'circuit') {
+        const vVarName = voltProp ? voltProp.name : 'voltage';
+        const rVarName = resProp ? resProp.name : 'resistance';
         const vExpr = voltProp ? `Math.max(0.5, Number(vars.${voltProp.name} !== undefined ? vars.${voltProp.name} : ${voltProp.defaultValue}))` : '12.0';
-        const rExpr = resProp ? `Math.max(0.1, Number(vars.${resProp.name} !== undefined ? vars.${resProp.name} : ${resProp.defaultValue}))` : '4.0';
-        const iExpr = currProp && !voltProp ? `Math.max(0.05, Number(vars.${currProp.name} !== undefined ? vars.${currProp.name} : ${currProp.defaultValue}) / Math.max(0.2, ${rExpr}))` : `(${vExpr} / ${rExpr})`;
+        const rBaseExpr = resProp ? `Math.max(0.1, Number(vars.${resProp.name} !== undefined ? vars.${resProp.name} : ${resProp.defaultValue}))` : '4.0';
+        const loadMultExpr = `(Math.round(vars.loadMode || 0) === 1 ? 2 : Math.round(vars.loadMode || 0) === 2 ? 4 : Math.round(vars.loadMode || 0) === 3 ? 0.25 : 1)`;
+        const rExpr = `((${rBaseExpr}) * ${loadMultExpr} * (vars.parallelMode >= 0.5 ? 0.5 : 1))`;
+        const rawIExpr = currProp && !voltProp ? `Math.max(0.05, Number(vars.${currProp.name} !== undefined ? vars.${currProp.name} : ${currProp.defaultValue}) / Math.max(0.2, ${rExpr}))` : `(${vExpr} / ${rExpr})`;
+        const iExpr = `(vars.switchClosed !== undefined && vars.switchClosed < 0.5 ? 0 : ${rawIExpr})`;
         const loopTop = vpY + 38;
         const loopBot = vpY + benchH - 28;
         const loopMidY = Math.round((loopTop + loopBot) * 0.5);
         const loopH = loopBot - loopTop;
         const electrons = [0, 1, 2, 3, 4, 5].map(k => `<circle id="phet-e-${k}" cx="100" cy="${loopTop}" r="5.5" fill="#38bdf8" stroke="#e0f2fe" stroke-width="1.5"/>`).join('');
-        domainStageSvg = `<g id="phet-circuit-board"><rect x="96" y="${loopTop}" width="376" height="${loopH}" rx="20" fill="none" stroke="#475569" stroke-width="12"/><rect x="96" y="${loopTop}" width="376" height="${loopH}" rx="20" fill="none" stroke="#f59e0b" stroke-width="4.5" stroke-opacity="0.85"/><g transform="translate(66, ${loopMidY - 38})"><rect width="60" height="76" rx="8" fill="#1e293b" stroke="#f59e0b" stroke-width="2.5"/><rect x="18" y="-8" width="24" height="8" rx="2" fill="#fbbf24"/><rect x="4" y="4" width="52" height="22" rx="4" fill="#d97706"/><text x="30" y="20" fill="#fffbeb" font-size="11" font-weight="900" text-anchor="middle">+</text><text id="phet-battery-val" x="30" y="54" fill="#38bdf8" font-size="11" font-weight="900" text-anchor="middle" font-family="monospace">12.0V</text></g><g transform="translate(284, ${loopTop})"><circle id="phet-bulb-glow" cx="0" cy="-2" r="34" fill="#facc15" opacity="0.35"/><circle id="phet-bulb-core" cx="0" cy="-2" r="20" fill="#fef08a" fill-opacity="0.65" stroke="#eab308" stroke-width="2.5"/><path d="M-9 6 L-5 -6 L0 2 L5 -6 L9 6" fill="none" stroke="#f97316" stroke-width="2.5" stroke-linecap="round"/><rect x="-10" y="16" width="20" height="10" rx="2" fill="#94a3b8"/></g><g transform="translate(234, ${loopBot - 15})"><rect width="100" height="30" rx="8" fill="#fde68a" stroke="#b45309" stroke-width="2"/><rect x="18" y="2" width="8" height="26" fill="#dc2626"/><rect x="34" y="2" width="8" height="26" fill="#7c3aed"/><rect x="50" y="2" width="8" height="26" fill="#d97706"/><text id="phet-resistor-val" x="78" y="19" fill="#0f172a" font-size="10" font-weight="900" text-anchor="middle" font-family="monospace">4Ω</text></g><g transform="translate(472, ${loopMidY})"><circle r="30" fill="#0b1220" stroke="#38bdf8" stroke-width="2.5"/><line id="phet-meter-needle" x1="0" y1="8" x2="0" y2="-16" stroke="#facc15" stroke-width="2.5" stroke-linecap="round"/><circle cx="0" cy="8" r="3.5" fill="#38bdf8"/><text x="0" y="22" fill="#94a3b8" font-size="8.5" font-weight="800" text-anchor="middle">AMMETER</text></g>${electrons}</g>`;
+        varsLines.push(
+          `(:var :name "switchClosed" :val 1 :min 0 :max 1 :step 1)`,
+          `(:var :name "parallelMode" :val 0 :min 0 :max 1 :step 1)`,
+          `(:var :name "loadMode" :val 0 :min 0 :max 3 :step 1)`,
+          `(:var :name "socketSlot" :val 0 :min -1 :max 2 :step 1)`,
+          `(:var :name "snapX" :val 344 :min 90 :max 475 :step 1)`,
+          `(:var :name "snapY" :val ${loopTop} :min ${loopTop - 16} :max ${loopBot + 16} :step 1)`,
+          `(:var :name "probeX" :val 284 :min 55 :max 515 :step 1)`,
+          `(:var :name "probeY" :val ${loopTop + 42} :min 115 :max 380 :step 1)`,
+          `(:var :name "probeReading" :val 0 :min 0 :max 500 :step 0.01)`
+        );
+        domainStageSvg = `<g id="phet-circuit-board"><rect x="96" y="${loopTop}" width="376" height="${loopH}" rx="20" fill="none" stroke="#475569" stroke-width="12"/><rect x="96" y="${loopTop}" width="376" height="${loopH}" rx="20" fill="none" stroke="#f59e0b" stroke-width="4.5" stroke-opacity="0.85"/><circle cx="344" cy="${loopTop}" r="11" fill="none" stroke="#38bdf8" stroke-width="1.4" stroke-dasharray="3 3" opacity="0.7"/><circle cx="344" cy="${loopMidY}" r="11" fill="none" stroke="#a855f7" stroke-width="1.4" stroke-dasharray="3 3" opacity="0.8"/><circle cx="344" cy="${loopBot}" r="11" fill="none" stroke="#38bdf8" stroke-width="1.4" stroke-dasharray="3 3" opacity="0.7"/><g id="phet-parallel-branch" display="none"><line x1="150" y1="${loopTop}" x2="150" y2="${loopMidY}" stroke="#f59e0b" stroke-width="4.5"/><line x1="150" y1="${loopMidY}" x2="418" y2="${loopMidY}" stroke="#f59e0b" stroke-width="4.5"/><line x1="418" y1="${loopTop}" x2="418" y2="${loopMidY}" stroke="#f59e0b" stroke-width="4.5"/><g transform="translate(284, ${loopMidY})"><circle id="phet-bulb2-glow" cx="0" cy="-2" r="24" fill="#facc15" opacity="0.35"/><circle cx="0" cy="-2" r="14" fill="#fef08a" fill-opacity="0.65" stroke="#eab308" stroke-width="2"/></g></g><g id="phet-knife-switch" transform="translate(178, ${loopTop})" style="cursor:pointer;"><rect x="-26" y="-18" width="52" height="36" rx="6" fill="rgba(15,23,42,0.75)" stroke="#38bdf8" stroke-width="1.2"/><circle cx="-16" cy="0" r="4" fill="#fbbf24"/><circle cx="16" cy="0" r="4" fill="#fbbf24"/><line id="phet-switch-blade" x1="-16" y1="0" x2="16" y2="0" stroke="#38bdf8" stroke-width="3.5" stroke-linecap="round"/><text id="phet-switch-label" x="0" y="14" fill="#34d399" font-size="7.5" font-weight="800" text-anchor="middle">CLOSED</text></g><g id="phet-parallel-btn" transform="translate(358, ${loopTop - 26})" style="cursor:pointer;"><rect id="phet-parallel-bg" width="112" height="20" rx="5" fill="#1e293b" stroke="#38bdf8" stroke-width="1"/><text id="phet-parallel-txt" x="56" y="13.5" fill="#e2e8f0" font-size="9" font-weight="800" text-anchor="middle">Mode: Series</text></g><g transform="translate(66, ${loopMidY - 38})"><rect width="60" height="76" rx="8" fill="#1e293b" stroke="#f59e0b" stroke-width="2.5"/><rect x="18" y="-8" width="24" height="8" rx="2" fill="#fbbf24"/><rect x="4" y="4" width="52" height="22" rx="4" fill="#d97706"/><text x="30" y="20" fill="#fffbeb" font-size="11" font-weight="900" text-anchor="middle">+</text><text id="phet-battery-val" x="30" y="54" fill="#38bdf8" font-size="11" font-weight="900" text-anchor="middle" font-family="monospace">12.0V</text></g><g transform="translate(284, ${loopTop})"><circle id="phet-bulb-glow" cx="0" cy="-2" r="34" fill="#facc15" opacity="0.35"/><circle id="phet-bulb-core" cx="0" cy="-2" r="20" fill="#fef08a" fill-opacity="0.65" stroke="#eab308" stroke-width="2.5"/><path d="M-9 6 L-5 -6 L0 2 L5 -6 L9 6" fill="none" stroke="#f97316" stroke-width="2.5" stroke-linecap="round"/><rect x="-10" y="16" width="20" height="10" rx="2" fill="#94a3b8"/></g><g transform="translate(234, ${loopBot - 15})"><rect width="100" height="30" rx="8" fill="#fde68a" stroke="#b45309" stroke-width="2"/><rect x="18" y="2" width="8" height="26" fill="#dc2626"/><rect x="34" y="2" width="8" height="26" fill="#7c3aed"/><rect x="50" y="2" width="8" height="26" fill="#d97706"/><text id="phet-resistor-val" x="78" y="19" fill="#0f172a" font-size="10" font-weight="900" text-anchor="middle" font-family="monospace">4Ω</text></g><g transform="translate(472, ${loopMidY})"><circle r="30" fill="#0b1220" stroke="#38bdf8" stroke-width="2.5"/><line id="phet-meter-needle" x1="0" y1="8" x2="0" y2="-16" stroke="#facc15" stroke-width="2.5" stroke-linecap="round"/><circle cx="0" cy="8" r="3.5" fill="#38bdf8"/><text x="0" y="22" fill="#94a3b8" font-size="8.5" font-weight="800" text-anchor="middle">AMMETER</text></g><g id="phet-snap-node" transform="translate(344, ${loopTop})" style="cursor:grab;"><circle r="10" fill="#1e293b" stroke="#a855f7" stroke-width="2.2"/><circle r="3.5" fill="#c084fc"/></g>${electrons}<g id="phet-voltmeter-probe" transform="translate(284, ${loopTop + 42})" style="cursor:grab;"><circle cx="0" cy="0" r="8" fill="rgba(56,189,248,0.22)" stroke="#38bdf8" stroke-width="2"/><circle cx="0" cy="0" r="2.5" fill="#facc15"/><rect x="10" y="-15" width="96" height="30" rx="6" fill="#0f172a" stroke="#38bdf8" stroke-width="1.4"/><text id="phet-probe-zone" x="58" y="-3" fill="#94a3b8" font-size="7.5" font-weight="700" text-anchor="middle">DRAG PROBE</text><text id="phet-probe-val" x="58" y="10" fill="#34d399" font-size="10" font-weight="900" text-anchor="middle" font-family="monospace">12.00 V</text></g></g>`;
         bindings.push(
           `(:target "#sensor-val" :attr "textContent" :expr "'Σ = ' + (${iExpr}).toFixed(2) + ' A'")`,
           `(:target "#phet-battery-val" :attr "textContent" :expr "(${vExpr}).toFixed(1) + 'V'")`,
           `(:target "#phet-resistor-val" :attr "textContent" :expr "(${rExpr}).toFixed(1) + 'Ω'")`,
-          `(:target "#phet-bulb-glow" :attr "opacity" :expr "Math.min(0.9, 0.14 + Math.min(1, (${iExpr}) / 12) * 0.72).toFixed(2)")`,
+          `(:target "#phet-bulb-glow" :attr "opacity" :expr "vars.switchClosed !== undefined && vars.switchClosed < 0.5 ? '0.04' : Math.min(0.9, 0.14 + Math.min(1, (${iExpr}) / 12) * 0.72).toFixed(2)")`,
           `(:target "#phet-bulb-glow" :attr "r" :expr "(22 + Math.min(28, (${iExpr}) * 2.4)).toFixed(1)")`,
-          `(:target "#phet-bulb-core" :attr "fill-opacity" :expr "Math.min(1, 0.25 + Math.min(1, (${iExpr}) / 10) * 0.75).toFixed(2)")`,
-          `(:target "#phet-meter-needle" :attr "transform" :expr "'rotate(' + Math.max(-55, Math.min(55, -55 + Math.min(1, (${iExpr}) / 12) * 110)).toFixed(1) + ' 0 8)'")`
+          `(:target "#phet-bulb-core" :attr "fill-opacity" :expr "vars.switchClosed !== undefined && vars.switchClosed < 0.5 ? '0.15' : Math.min(1, 0.25 + Math.min(1, (${iExpr}) / 10) * 0.75).toFixed(2)")`,
+          `(:target "#phet-bulb2-glow" :attr "opacity" :expr "vars.switchClosed !== undefined && vars.switchClosed < 0.5 ? '0.04' : Math.min(0.85, 0.14 + Math.min(1, (${iExpr}) / 14) * 0.68).toFixed(2)")`,
+          `(:target "#phet-meter-needle" :attr "transform" :expr "'rotate(' + Math.max(-55, Math.min(55, -55 + Math.min(1, (${iExpr}) / 12) * 110)).toFixed(1) + ' 0 8)'")`,
+          `(:target "#phet-switch-blade" :attr "y2" :expr "vars.switchClosed !== undefined && vars.switchClosed < 0.5 ? '-13' : '0'")`,
+          `(:target "#phet-switch-label" :attr "textContent" :expr "vars.switchClosed !== undefined && vars.switchClosed < 0.5 ? 'OPEN' : 'CLOSED'")`,
+          `(:target "#phet-parallel-branch" :attr "display" :expr "vars.parallelMode >= 0.5 ? 'inline' : 'none'")`,
+          `(:target "#phet-parallel-bg" :attr "fill" :expr "vars.parallelMode >= 0.5 ? '#0284c7' : '#1e293b'")`,
+          `(:target "#phet-parallel-txt" :attr "textContent" :expr "vars.parallelMode >= 0.5 ? 'Mode: Parallel' : 'Mode: Series'")`,
+          `(:target "#phet-snap-node" :attr "transform" :expr "'translate(' + Number(vars.snapX !== undefined ? vars.snapX : 344).toFixed(1) + ', ' + Number(vars.snapY !== undefined ? vars.snapY : ${loopTop}).toFixed(1) + ')'")`,
+          `(:target "#phet-voltmeter-probe" :attr "transform" :expr "'translate(' + Number(vars.probeX !== undefined ? vars.probeX : 284).toFixed(1) + ', ' + Number(vars.probeY !== undefined ? vars.probeY : ${loopTop + 42}).toFixed(1) + ')'")`
         );
         for (let k = 0; k < 6; k++) {
           const ph = (k / 6).toFixed(3);
-          const u = `(((t * Math.max(0.35, Math.min(3.5, (${iExpr}) * 0.35)) + ${ph}) % 1))`;
+          const driftSpd = `(vars.switchClosed !== undefined && vars.switchClosed < 0.5 ? 0 : Math.max(0.35, Math.min(3.5, (${iExpr}) * 0.35)))`;
+          const u = `(((t * ${driftSpd} + ${ph}) % 1))`;
           bindings.push(
             `(:target "#phet-e-${k}" :attr "cx" :expr "${u} < 0.35 ? (96 + (${u} / 0.35) * 376) : ${u} < 0.50 ? 472 : ${u} < 0.85 ? (472 - ((${u} - 0.50) / 0.35) * 376) : 96")`,
             `(:target "#phet-e-${k}" :attr "cy" :expr "${u} < 0.35 ? ${loopTop} : ${u} < 0.50 ? (${loopTop} + ((${u} - 0.35) / 0.15) * ${loopH}) : ${u} < 0.85 ? ${loopBot} : (${loopBot} - ((${u} - 0.85) / 0.15) * ${loopH})")`
           );
         }
+        if (hasParsedAssets) {
+          for (let s = 0; s < Math.min(4, parsedAssetCount); s++) {
+            bindings.push(`(:target "#phet-toolbox-bg-${s}" :attr "stroke" :expr "Math.round(vars.loadMode || 0) === ${s} ? '#38bdf8' : '#334155'")`);
+          }
+          gestures.push(`(:phet-toolbox-slot :target ".phet-toolbox-item" :var "loadMode" :attr "data-load-mode")`);
+        }
+        gestures.push(
+          `(:phet-switch :target "#phet-knife-switch" :var "switchClosed" :tone "520")`,
+          `(:clickable :target "#phet-parallel-btn" :action "phet-toggle-var" :var "parallelMode")`,
+          `(:phet-snap-socket :target "#phet-snap-node" :sockets "344,${loopTop};344,${loopMidY};344,${loopBot}" :snap-radius 48 :var-x "snapX" :var-y "snapY" :slot-var "socketSlot" :var "parallelMode" :slot-vals "0,1,0")`,
+          `(:phet-probe :target "#phet-voltmeter-probe" :domain "circuit" :var-x "probeX" :var-y "probeY" :readout-var "probeReading" :volt-var "${escapeAstString(vVarName)}" :res-var "${escapeAstString(rVarName)}" :switch-var "switchClosed" :load-var "loadMode" :branch-var "parallelMode" :min-x 55 :max-x 515 :min-y 115 :max-y 380)`
+        );
       } else if (domainKind === 'chemistry') {
         const cProp = concProp || p0;
+        const cSpan = Math.max(0.1, cProp.max - cProp.min);
+        const cRate = Number((cSpan * 0.28).toFixed(3));
+        const cImpulse = Number(Math.max(cProp.step || 0.05, cSpan * 0.06).toFixed(3));
         const cNorm = `Math.max(0.05, Math.min(1, ((vars.${cProp.name} !== undefined ? vars.${cProp.name} : ${cProp.defaultValue}) - ${cProp.min}) / ${Math.max(0.01, cProp.max - cProp.min)}))`;
-        domainStageSvg = `<g id="phet-chemistry-beaker"><rect x="160" y="${vpY + 26}" width="248" height="${benchH - 46}" rx="14" fill="#0b1220" stroke="#94a3b8" stroke-width="3"/><rect id="phet-liquid-rect" x="164" y="${benchCy - 18}" width="240" height="${Math.max(40, Math.round(benchH * 0.45))}" rx="8" fill="#0284c7" fill-opacity="0.45"/></g>`;
+        varsLines.push(`(:var :name "emitterActive" :val 0 :min 0 :max 1 :step 1)`);
+        domainStageSvg = `<g id="phet-chemistry-beaker"><g id="phet-faucet-btn" transform="translate(64, ${vpY + 26})" style="cursor:pointer;"><rect width="78" height="36" rx="7" fill="#1e293b" stroke="#38bdf8" stroke-width="1.5"/><text x="39" y="22" fill="#38bdf8" font-size="8.5" font-weight="800" text-anchor="middle">HOLD POUR</text></g><rect id="phet-faucet-stream" x="172" y="${vpY + 58}" width="8" height="${Math.max(40, benchCy - vpY - 58)}" rx="4" fill="#38bdf8" opacity="0.0"/><rect x="160" y="${vpY + 26}" width="248" height="${benchH - 46}" rx="14" fill="#0b1220" stroke="#94a3b8" stroke-width="3"/><rect id="phet-liquid-rect" x="164" y="${benchCy - 18}" width="240" height="${Math.max(40, Math.round(benchH * 0.45))}" rx="8" fill="#0284c7" fill-opacity="0.45" style="cursor:ns-resize;"/></g>`;
         bindings.push(
           `(:target "#sensor-val" :attr "textContent" :expr "'Σ = ' + Number(vars.${cProp.name} !== undefined ? vars.${cProp.name} : ${cProp.defaultValue}).toFixed(2) + ' M'")`,
-          `(:target "#phet-liquid-rect" :attr "fill-opacity" :expr "(0.22 + ${cNorm} * 0.65).toFixed(2)")`
+          `(:target "#phet-liquid-rect" :attr "fill-opacity" :expr "(0.22 + ${cNorm} * 0.65).toFixed(2)")`,
+          `(:target "#phet-faucet-stream" :attr "opacity" :expr "vars.emitterActive >= 0.5 ? '0.85' : '0.0'")`
+        );
+        gestures.push(
+          `(:phet-emitter :target "#phet-faucet-btn" :var "${escapeAstString(cProp.name)}" :active-var "emitterActive" :rate ${cRate} :impulse ${cImpulse} :min ${cProp.min} :max ${cProp.max} :step ${cProp.step})`,
+          `(:phet-drag-control :target "#phet-liquid-rect" :axis "y" :var "${escapeAstString(cProp.name)}" :min-px ${vpY + 40} :max-px ${vpY + benchH - 30} :invert true)`
         );
       } else if (domainKind === 'gas') {
         const tProp = tempProp || p0;
+        const tSpan = Math.max(1, tProp.max - tProp.min);
+        const tRate = Number((tSpan * 0.25).toFixed(2));
+        const tImpulse = Number(Math.max(tProp.step || 1, tSpan * 0.05).toFixed(2));
         const tNorm = `Math.max(0.1, Math.min(1, ((vars.${tProp.name} !== undefined ? vars.${tProp.name} : ${tProp.defaultValue}) - ${tProp.min}) / ${Math.max(0.01, tProp.max - tProp.min)}))`;
-        domainStageSvg = `<g id="phet-gas-chamber"><rect x="92" y="${vpY + 28}" width="320" height="${benchH - 48}" rx="10" fill="#0b1220" stroke="#64748b" stroke-width="3"/><rect x="438" y="${vpY + 32}" width="26" height="${benchH - 58}" rx="13" fill="#0b1220" stroke="#94a3b8" stroke-width="2"/><rect id="phet-thermo-bar" x="444" y="${benchCy}" width="14" height="60" rx="7" fill="#ef4444"/></g>`;
+        varsLines.push(`(:var :name "emitterActive" :val 0 :min 0 :max 1 :step 1)`);
+        domainStageSvg = `<g id="phet-gas-chamber"><rect x="92" y="${vpY + 28}" width="320" height="${benchH - 64}" rx="10" fill="#0b1220" stroke="#64748b" stroke-width="3"/><rect id="phet-piston" x="96" y="${vpY + 32}" width="312" height="16" rx="4" fill="#475569" stroke="#38bdf8" stroke-width="1.5" style="cursor:ns-resize;"/><rect x="438" y="${vpY + 32}" width="26" height="${benchH - 64}" rx="13" fill="#0b1220" stroke="#94a3b8" stroke-width="2"/><rect id="phet-thermo-bar" x="444" y="${benchCy}" width="14" height="60" rx="7" fill="#ef4444"/><g id="phet-pump-btn" transform="translate(202, ${vpY + benchH - 32})" style="cursor:pointer;"><rect width="104" height="24" rx="6" fill="#7c2d12" stroke="#f97316" stroke-width="1.5"/><ellipse id="phet-pump-flame" cx="52" cy="-6" rx="18" ry="6" fill="#fb923c" opacity="0.15"/><text x="52" y="15.5" fill="#ffedd5" font-size="9" font-weight="800" text-anchor="middle">HOLD HEAT</text></g></g>`;
         bindings.push(
           `(:target "#sensor-val" :attr "textContent" :expr "'Σ = ' + Number(vars.${tProp.name} !== undefined ? vars.${tProp.name} : ${tProp.defaultValue}).toFixed(1) + ' K'")`,
-          `(:target "#phet-thermo-bar" :attr "height" :expr "(24 + ${tNorm} * ${Math.max(40, benchH - 100)}).toFixed(1)")`
+          `(:target "#phet-thermo-bar" :attr "height" :expr "(24 + ${tNorm} * ${Math.max(40, benchH - 110)}).toFixed(1)")`,
+          `(:target "#phet-pump-flame" :attr "opacity" :expr "vars.emitterActive >= 0.5 ? '0.95' : '0.15'")`
+        );
+        gestures.push(
+          `(:phet-emitter :target "#phet-pump-btn" :var "${escapeAstString(tProp.name)}" :active-var "emitterActive" :rate ${tRate} :impulse ${tImpulse} :min ${tProp.min} :max ${tProp.max} :step ${tProp.step})`,
+          `(:phet-drag-control :target "#phet-piston" :axis "y" :var "${escapeAstString(tProp.name)}" :min-px ${vpY + 32} :max-px ${vpY + benchH - 50} :invert true)`
         );
       } else if (domainKind === 'mechanics') {
         const fProp = forceProp || p0;
         const fNorm = `Math.max(0.05, Math.min(1, ((vars.${fProp.name} !== undefined ? vars.${fProp.name} : ${fProp.defaultValue}) - ${fProp.min}) / ${Math.max(0.01, fProp.max - fProp.min)}))`;
+        const angVar = angleProp ? angleProp.name : 'dialAngle';
+        const angMin = angleProp ? angleProp.min : -45;
+        const angMax = angleProp ? angleProp.max : 45;
+        const dialCx = 452;
+        const dialCy = vpY + 56;
+        if (!angleProp) varsLines.push(`(:var :name "dialAngle" :val 0 :min -45 :max 45 :step 1)`);
         const trackY = benchCy + 36;
-        domainStageSvg = `<g id="phet-mechanics-track"><line x1="68" y1="${trackY}" x2="500" y2="${trackY}" stroke="#64748b" stroke-width="5" stroke-linecap="round"/><g id="phet-cart" transform="translate(240, ${trackY - 48})"><rect width="74" height="38" rx="6" fill="#0284c7" stroke="#38bdf8" stroke-width="2"/><line id="phet-force-vec" x1="74" y1="19" x2="124" y2="19" stroke="#f59e0b" stroke-width="4" stroke-linecap="round"/></g></g>`;
+        domainStageSvg = `<g id="phet-mechanics-track"><line x1="68" y1="${trackY}" x2="500" y2="${trackY}" stroke="#64748b" stroke-width="5" stroke-linecap="round"/><g id="phet-cart" transform="translate(240, ${trackY - 48})" style="cursor:ew-resize;"><rect width="74" height="38" rx="6" fill="#0284c7" stroke="#38bdf8" stroke-width="2"/><line id="phet-force-vec" x1="74" y1="19" x2="124" y2="19" stroke="#f59e0b" stroke-width="4" stroke-linecap="round"/></g><g id="phet-angle-dial" transform="translate(${dialCx}, ${dialCy})" style="cursor:grab;"><circle r="30" fill="#0b1220" stroke="#38bdf8" stroke-width="2"/><line id="phet-angle-arm" x1="0" y1="0" x2="22" y2="0" stroke="#f59e0b" stroke-width="3" stroke-linecap="round"/><text id="phet-angle-val" x="0" y="21" fill="#e2e8f0" font-size="8.5" font-weight="800" text-anchor="middle" font-family="monospace">0°</text></g></g>`;
         bindings.push(
           `(:target "#sensor-val" :attr "textContent" :expr "'Σ = ' + Number(vars.${fProp.name} !== undefined ? vars.${fProp.name} : ${fProp.defaultValue}).toFixed(2)")`,
-          `(:target "#phet-cart" :attr "transform" :expr "'translate(' + (110 + ((t * (0.6 + ${fNorm} * 1.4)) % 1) * 260).toFixed(1) + ', ${trackY - 48})'")`
+          `(:target "#phet-cart" :attr "transform" :expr "'translate(' + (110 + ((t * (0.6 + ${fNorm} * 1.4)) % 1) * 260).toFixed(1) + ', ${trackY - 48})'")`,
+          `(:target "#phet-angle-arm" :attr "transform" :expr "'rotate(' + Number(vars.${angVar} || 0).toFixed(1) + ')'")`,
+          `(:target "#phet-angle-val" :attr "textContent" :expr "Math.round(vars.${angVar} || 0) + '°'")`
+        );
+        gestures.push(
+          `(:phet-drag-control :target "#phet-cart" :axis "x" :var "${escapeAstString(fProp.name)}" :min-px 90 :max-px 460)`,
+          `(:phet-rotary-dial :target "#phet-angle-dial" :var "${escapeAstString(angVar)}" :cx ${dialCx} :cy ${dialCy} :min ${angMin} :max ${angMax} :step 1)`
         );
       } else {
         const wProp = waveProp || p0;
+        const wSpan = Math.max(0.1, wProp.max - wProp.min);
+        const wRate = Number((wSpan * 0.25).toFixed(3));
+        const wImpulse = Number(Math.max(wProp.step || 0.1, wSpan * 0.05).toFixed(3));
         const wNorm = `Math.max(0.1, Math.min(1, ((vars.${wProp.name} !== undefined ? vars.${wProp.name} : ${wProp.defaultValue}) - ${wProp.min}) / ${Math.max(0.01, wProp.max - wProp.min)}))`;
-        domainStageSvg = `<g id="phet-wave-bench"><line x1="60" y1="${benchCy}" x2="508" y2="${benchCy}" stroke="#334155" stroke-width="1.5" stroke-dasharray="4 4"/><path id="primary-path" d="M 64,${benchCy} Q 175,${benchCy - 60} 284,${benchCy} T 504,${benchCy}" fill="none" stroke="#38bdf8" stroke-width="5" stroke-linecap="round"/><circle id="probe-pin" cx="284" cy="${benchCy}" r="12" fill="#10b981" stroke="#34d399" stroke-width="2.5"/></g>`;
+        const angVar = angleProp ? angleProp.name : 'dialAngle';
+        const angMin = angleProp ? angleProp.min : -90;
+        const angMax = angleProp ? angleProp.max : 90;
+        const dialCx = 468;
+        const dialCy = vpY + 54;
+        if (!angleProp) varsLines.push(`(:var :name "dialAngle" :val 0 :min -90 :max 90 :step 1)`);
+        varsLines.push(`(:var :name "emitterActive" :val 0 :min 0 :max 1 :step 1)`);
+        domainStageSvg = `<g id="phet-wave-bench"><line x1="60" y1="${benchCy}" x2="508" y2="${benchCy}" stroke="#334155" stroke-width="1.5" stroke-dasharray="4 4"/><path id="primary-path" d="M 64,${benchCy} Q 175,${benchCy - 60} 284,${benchCy} T 504,${benchCy}" fill="none" stroke="#38bdf8" stroke-width="5" stroke-linecap="round"/><circle id="probe-pin" cx="284" cy="${benchCy}" r="12" fill="#10b981" stroke="#34d399" stroke-width="2.5" style="cursor:ns-resize;"/><g id="phet-angle-dial" transform="translate(${dialCx}, ${dialCy})" style="cursor:grab;"><circle r="26" fill="#0b1220" stroke="#38bdf8" stroke-width="1.8"/><line id="phet-angle-arm" x1="0" y1="0" x2="18" y2="0" stroke="#34d399" stroke-width="2.8" stroke-linecap="round"/><text id="phet-angle-val" x="0" y="18" fill="#e2e8f0" font-size="8" font-weight="800" text-anchor="middle" font-family="monospace">0°</text></g><g id="phet-emitter-btn" transform="translate(46, ${vpY + 34})" style="cursor:pointer;"><rect id="phet-emitter-bg" width="88" height="24" rx="6" fill="#1e293b" stroke="#38bdf8" stroke-width="1.2"/><text x="44" y="15.5" fill="#e2e8f0" font-size="8.5" font-weight="800" text-anchor="middle">HOLD PULSE +</text></g></g>`;
         bindings.push(
-          `(:target "#primary-path" :attr "d" :expr "'M 64,${benchCy} Q 175,' + (${benchCy} - Math.sin(t * Math.PI * 2) * (24 + ${wNorm} * 64)).toFixed(1) + ' 284,${benchCy} T 504,${benchCy}'")`,
+          `(:target "#primary-path" :attr "d" :expr "'M 64,${benchCy} Q 175,' + (${benchCy} - Math.sin((t + (vars.${angVar} || 0) / 360) * Math.PI * 2) * (24 + ${wNorm} * 64)).toFixed(1) + ' 284,${benchCy} T 504,${benchCy}'")`,
+          `(:target "#phet-angle-arm" :attr "transform" :expr "'rotate(' + Number(vars.${angVar} || 0).toFixed(1) + ')'")`,
+          `(:target "#phet-angle-val" :attr "textContent" :expr "Math.round(vars.${angVar} || 0) + '°'")`,
+          `(:target "#phet-emitter-bg" :attr "fill" :expr "vars.emitterActive >= 0.5 ? '#0284c7' : '#1e293b'")`,
           `(:target "#sensor-val" :attr "textContent" :expr "'Σ = ' + (Math.abs(Math.sin(t * Math.PI * 2)) * (vars.${wProp.name} !== undefined ? vars.${wProp.name} : ${wProp.defaultValue})).toFixed(3)")`
+        );
+        gestures.push(
+          `(:phet-drag-control :target "#probe-pin" :axis "y" :var "${escapeAstString(wProp.name)}" :min-px ${vpY + 30} :max-px ${vpY + benchH - 30} :invert true)`,
+          `(:phet-rotary-dial :target "#phet-angle-dial" :var "${escapeAstString(angVar)}" :cx ${dialCx} :cy ${dialCy} :min ${angMin} :max ${angMax} :step 1)`,
+          `(:phet-emitter :target "#phet-emitter-btn" :var "${escapeAstString(wProp.name)}" :active-var "emitterActive" :rate ${wRate} :impulse ${wImpulse} :min ${wProp.min} :max ${wProp.max} :step ${wProp.step})`
         );
       }
 
-      const gestures = [];
       if (hasParsedAssets) {
         bindings.push(
           `(:target "#phet-parsed-view-0" :attr "display" :expr "Math.round(vars.activeView || 0) === 0 ? 'inline' : 'none'")`,
@@ -1607,10 +1702,6 @@
         <text id="sensor-val" x="660" y="142" fill="#38bdf8" font-size="17" font-weight="900" text-anchor="middle" font-family="monospace">Σ = 1.000</text>
         ${rowsSvg}
       `;
-
-      const varsLines = activeProps.map(p => `(:var :name "${escapeAstString(p.name)}" :val ${p.defaultValue} :min ${p.min} :max ${p.max} :step ${p.step} :label "${escapeAstString(p.label)}")`);
-      if (hasParsedAssets) varsLines.push(`(:var :name "activeView" :val 0 :min 0 :max 1 :step 1)`);
-      const inputsLines = activeProps.map(p => `(:slider :var "${escapeAstString(p.name)}" :label "${escapeAstString(p.label)}" :min ${p.min} :max ${p.max} :step ${p.step})`);
 
       astSource = `(:scene :id "${astId}" :title "${astTitle}" :stage "${escapeAstString(stage)}" :duration ${duration}
         (:vars (${varsLines.join(' ')}))
