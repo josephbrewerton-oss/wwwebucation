@@ -1,4 +1,4 @@
-import{c as e,g as t}from"./cartridge-vault-BDO4n6B5.js";import{p as n}from"./index-B3eRQML0.js";import{downloadLearnerCertificateHtml as r,exportLearnerArborCsv as i,exportLearnerPassportJson as a,getLearnerAnalytics as o}from"./studentProfileStore-ErVHL3Km.js";function s(e){return(e||``).replace(/[&<>'"]/g,e=>{switch(e){case`&`:return`&amp;`;case`<`:return`&lt;`;case`>`:return`&gt;`;case`'`:return`&#39;`;case`"`:return`&quot;`;default:return e}})}function c(){let c=t(),l=document.createElement(`div`);l.className=`stj-page-shell`;async function u(){let t=await o(),u=t.profile;l.innerHTML=`
+import{_ as e,c as t}from"./cartridge-vault-V1wJCwVl.js";import{p as n}from"./index-B8mMmpNu.js";import{downloadLearnerCertificateHtml as r,exportLearnerArborCsv as i,exportLearnerPassportJson as a,getLearnerAnalytics as o}from"./studentProfileStore-ErVHL3Km.js";function s(e){return(e||``).replace(/[&<>'"]/g,e=>{switch(e){case`&`:return`&amp;`;case`<`:return`&lt;`;case`>`:return`&gt;`;case`'`:return`&#39;`;case`"`:return`&quot;`;default:return e}})}function c(){let c=e(),l=document.createElement(`div`);l.className=`stj-page-shell`;async function u(){let e=await o(),u=e.profile;l.innerHTML=`
       <header>
         <nav class="stj-breadcrumb" aria-label="Breadcrumb">
           <a href="${c}">Home</a>
@@ -21,19 +21,19 @@ import{c as e,g as t}from"./cartridge-vault-BDO4n6B5.js";import{p as n}from"./in
             </p>
           </div>
           <div class="stj-meta-strip tabular-nums">
-            <span>${e.length} verified cartridges ready</span>
+            <span>${t.length} verified cartridges ready</span>
           </div>
         </div>
 
         <div class="stj-beacon-controls">
           <label for="beacon-cartridge-select" class="sr-only">Select curriculum cartridge to broadcast</label>
           <select id="beacon-cartridge-select" class="stj-select stj-beacon-select">
-            ${e.map(e=>`<option value="${s(e.id)}">${s(e.label)} (${s(e.stage)})</option>`).join(``)}
+            ${t.map(e=>`<option value="${s(e.id)}">${s(e.label)} (${s(e.stage)})</option>`).join(``)}
           </select>
           <button type="button" id="btn-broadcast-scene" class="stj-btn stj-btn-primary">
             Broadcast to Class
           </button>
-          <a href="${c}player?preset=${encodeURIComponent(e[0]?.id||`kinetic-gas`)}" id="link-preview-selected" class="stj-btn stj-btn-secondary">
+          <a href="${c}player?preset=${encodeURIComponent(t[0]?.id||`kinetic-gas`)}" id="link-preview-selected" class="stj-btn stj-btn-secondary">
             Open Selected Lab
           </a>
         </div>
@@ -62,18 +62,18 @@ import{c as e,g as t}from"./cartridge-vault-BDO4n6B5.js";import{p as n}from"./in
         <div class="stj-stat-grid stj-mb-5">
           <div class="stj-stat-card">
             <span class="stj-stat-label">Recorded Attempts</span>
-            <strong class="stj-stat-value tabular-nums">${t.totalAttempts}</strong>
+            <strong class="stj-stat-value tabular-nums">${e.totalAttempts}</strong>
             <span class="stj-stat-desc">Checkpoints &amp; drills</span>
           </div>
           <div class="stj-stat-card">
             <span class="stj-stat-label">Cohort Accuracy</span>
-            <strong class="stj-stat-value tabular-nums">${t.overallAccuracy}%</strong>
-            <span class="stj-stat-desc">${t.totalCorrect} correct responses</span>
+            <strong class="stj-stat-value tabular-nums">${e.overallAccuracy}%</strong>
+            <span class="stj-stat-desc">${e.totalCorrect} correct responses</span>
           </div>
           <div class="stj-stat-card">
             <span class="stj-stat-label">Units Practiced</span>
-            <strong class="stj-stat-value tabular-nums">${t.topicsPracticedCount}</strong>
-            <span class="stj-stat-desc">${t.topicsMasteredCount} units mastered</span>
+            <strong class="stj-stat-value tabular-nums">${e.topicsPracticedCount}</strong>
+            <span class="stj-stat-desc">${e.topicsMasteredCount} units mastered</span>
           </div>
         </div>
 
