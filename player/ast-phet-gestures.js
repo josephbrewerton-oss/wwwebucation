@@ -170,6 +170,32 @@
       };
     }
 
+    if (dom === 'biology') {
+      const stimOn = v.stimulusActive === undefined ? 1 : (Number(v.stimulusActive) >= 0.5 ? 1 : 0);
+      const stimStr = Number.isFinite(Number(v.stimulusStrength)) ? Number(v.stimulusStrength) : 1.0;
+      const vmNow = Number.isFinite(Number(v.membranePotential)) ? Number(v.membranePotential) : (stimOn && stimStr >= 0.45 ? -65 : -65);
+      if (y < 168) {
+        return {
+          value: 0,
+          formatted: '0.0 mV (Ref)',
+          zone: 'Extracellular Na⁺'
+        };
+      }
+      if (y <= 214) {
+        const isNaSide = x < 284;
+        return {
+          value: Number(vmNow.toFixed(1)),
+          formatted: isNaSide ? 'Na⁺ Gate (145mM)' : 'K⁺ Gate (140mM)',
+          zone: isNaSide ? 'Na⁺ Channel' : 'K⁺ Channel'
+        };
+      }
+      return {
+        value: Number(vmNow.toFixed(1)),
+        formatted: vmNow.toFixed(1) + ' mV',
+        zone: 'Axoplasm (Inside)'
+      };
+    }
+
     // Wave / General optical probe
     const fKey = (g && g.var) || 'frequency';
     const freq = Number.isFinite(Number(v[fKey])) ? Number(v[fKey]) : 2.0;
@@ -727,6 +753,8 @@
         if ('socketSlot' in vm.engine.vars) vm.engine.vars.socketSlot = 0;
         if ('dialAngle' in vm.engine.vars) vm.engine.vars.dialAngle = 0;
         if ('emitterActive' in vm.engine.vars) vm.engine.vars.emitterActive = 0;
+        if ('stimulusActive' in vm.engine.vars) vm.engine.vars.stimulusActive = 1;
+        if ('speedMode' in vm.engine.vars) vm.engine.vars.speedMode = 1;
         if (typeof vm.engine.update === 'function') vm.engine.update(vm.engine.progress || 0);
         playToneSafe(vm, 523.25, 'sine', 0.07, 0.12);
         refreshActiveProbes(vm, scene);

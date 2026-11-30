@@ -284,11 +284,42 @@
       const titleFlat = !titleNested ? primaryLocaleSlice.match(/["'][^"']*\.title["']\s*:\s*["']((?:[^"'\\]|\\.)+)["']/i) : null;
       const rawTitleVal = (titleNested && titleNested[1]) || (titleFlat && titleFlat[1]);
       if (rawTitleVal) chipperTitle = normalizePhetText(unescapeJsSnippet(rawTitleVal));
-      const labelRx = /["']value["']\s*:\s*["']((?:[^"'\\]|\\.){2,48})["']/g;
+
+      const nsPrefix = simNamespace ? simNamespace.toUpperCase() + '/' : '';
+      const pushCleanSample = function (raw) {
+        if (sampleStrings.length >= 24) return;
+        const cleaned = normalizePhetText(unescapeJsSnippet(raw));
+        if (cleaned.length >= 2 && cleaned.length <= 48 && !cleaned.includes('{') && !cleaned.includes('<') && !cleaned.includes('->') && !sampleStrings.includes(cleaned)) {
+          sampleStrings.push(cleaned);
+        }
+      };
+
+      const nestedRx = /["']([A-Za-z0-9_/-]+\/[A-Za-z0-9_.-]+)["']\s*:\s*\{\s*["']value["']\s*:\s*["']((?:[^"'\\]|\\.){2,64})["']/g;
       let lm;
-      while ((lm = labelRx.exec(primaryLocaleSlice)) !== null && sampleStrings.length < 12) {
-        const cleaned = normalizePhetText(unescapeJsSnippet(lm[1]));
-        if (cleaned) sampleStrings.push(cleaned);
+      while ((lm = nestedRx.exec(primaryLocaleSlice)) !== null && sampleStrings.length < 24) {
+        const keyNs = (lm[1].split('/')[0] || '').toUpperCase();
+        if (CHIPPER_SHARED_NAMESPACES.has(keyNs)) continue;
+        if (nsPrefix && !lm[1].toUpperCase().startsWith(nsPrefix)) continue;
+        if (/a11y|keyboardHelp|preferences|accessible|credits|license|updates|terms|privacy/i.test(lm[1])) continue;
+        pushCleanSample(lm[2]);
+      }
+
+      if (sampleStrings.length < 12) {
+        const flatRx = /["']([A-Za-z0-9_-]+\/[A-Za-z0-9_.-]+)["']\s*:\s*["']((?:[^"'\\]|\\.){2,64})["']/g;
+        while ((lm = flatRx.exec(primaryLocaleSlice)) !== null && sampleStrings.length < 24) {
+          const keyNs = (lm[1].split('/')[0] || '').toUpperCase();
+          if (CHIPPER_SHARED_NAMESPACES.has(keyNs)) continue;
+          if (nsPrefix && !lm[1].toUpperCase().startsWith(nsPrefix)) continue;
+          if (/a11y|keyboardHelp|preferences|accessible|credits|license|updates|terms|privacy|\.title$/i.test(lm[1])) continue;
+          pushCleanSample(lm[2]);
+        }
+      }
+
+      if (sampleStrings.length === 0) {
+        const labelRx = /["']value["']\s*:\s*["']((?:[^"'\\]|\\.){2,48})["']/g;
+        while ((lm = labelRx.exec(primaryLocaleSlice)) !== null && sampleStrings.length < 12) {
+          pushCleanSample(lm[1]);
+        }
       }
     }
 
@@ -391,7 +422,30 @@
   function extractPhetSimSourceTail(content, requirejsNamespace, simName) {
     if (!content || typeof content !== 'string') return '';
     const webpackIdx = content.indexOf('phet.chipper.runWebpack');
-    if (webpackIdx === -1) return content.slice(0, 524288);
+    if (webpackIdx === -1) {
+      const splashIdx = content.indexOf('id="splash"');
+      const searchFrom = splashIdx !== -1 ? Math.max(0, content.indexOf('>', splashIdx) + 1) : 0;
+      const derivedNs = (requirejsNamespace || (simName ? simName.replace(/[^a-z0-9]+/gi, '_').toUpperCase() : '')).trim();
+      if (derivedNs.length >= 3) {
+        const classicAnchors = [
+          '"' + derivedNs + '/' + (simName || derivedNs.toLowerCase()) + '/',
+          "'" + derivedNs + '/' + (simName || derivedNs.toLowerCase()) + '/',
+          '("' + derivedNs + '/',
+          "('" + derivedNs + '/'
+        ];
+        for (let a = 0; a < classicAnchors.length; a++) {
+          const idx = content.indexOf(classicAnchors[a], searchFrom);
+          if (idx !== -1) {
+            const start = Math.max(searchFrom, idx - 2048);
+            return content.slice(start, Math.min(content.length, start + 1200000));
+          }
+        }
+      }
+      if (splashIdx !== -1) {
+        return content.slice(Math.max(searchFrom, content.length - 750000));
+      }
+      return content.slice(0, 524288);
+    }
     const scriptEndIdx = content.indexOf('</script>', webpackIdx);
     const webpackEnd = scriptEndIdx !== -1 ? scriptEndIdx : content.length;
     const anchors = [];
@@ -1010,6 +1064,17 @@
     return { viewBox, width, height, innerSvg: outParts.join('').trim(), actorIds, fieldId, richness: primCount + gradCount * 2, label };
   }
 
+  const SKIPPED_SVG_CONTEXT_RE = /id\s*=\s*["']splash["']|phet(?:io)?logo|phet_logo|splash|brand\/logo|loading\.\.\./i;
+
+  function isPhetBrandOrSplashSvg(rawSvg) {
+    if (!rawSvg) return true;
+    if (/PHET_SPLASH|phet[-_]?logo|colorado\.edu|BRAND\/logo|Loading\.\.\./i.test(rawSvg)) return true;
+    const hasSplashBox = /viewBox\s*=\s*["']0\s+0\s+504\s+360["']/i.test(rawSvg) ||
+      (/width\s*=\s*["']504(?:px)?["']/i.test(rawSvg) && /height\s*=\s*["']360(?:px)?["']/i.test(rawSvg));
+    if (/#6ACEF5/i.test(rawSvg) && (/#FAD61D|#FFDD00|#F2E916|#FFCF06/i.test(rawSvg) || hasSplashBox)) return true;
+    return false;
+  }
+
   function extractPhetEmbeddedSvgs(content, meta) {
     const simTail = extractPhetSimSourceTail(content, meta && meta.requirejsNamespace, meta && meta.simName);
     const rawCandidates = [];
@@ -1026,21 +1091,26 @@
       const endIdx = lowerTail.indexOf('</svg>', startIdx + 4);
       if (endIdx === -1) break;
       const fragLen = endIdx + 6 - startIdx;
-      if (fragLen >= 120 && fragLen <= 65536) {
-        rawCandidates.push(simTail.slice(startIdx, endIdx + 6));
+      const ctxBefore = simTail.slice(Math.max(0, startIdx - 180), startIdx);
+      if (fragLen >= 120 && fragLen <= 65536 && !SKIPPED_SVG_CONTEXT_RE.test(ctxBefore)) {
+        const candidate = simTail.slice(startIdx, endIdx + 6);
+        if (!isPhetBrandOrSplashSvg(candidate)) rawCandidates.push(candidate);
       }
       scanPos = endIdx + 6;
     }
     const b64SvgRe = /data:image\/svg\+xml;base64,([A-Za-z0-9+/=]{160,90000})/g;
     let b64m;
     while ((b64m = b64SvgRe.exec(simTail)) !== null && rawCandidates.length < 20) {
+      const ctxBefore = simTail.slice(Math.max(0, b64m.index - 220), b64m.index);
+      if (SKIPPED_SVG_CONTEXT_RE.test(ctxBefore)) continue;
       try {
         const decoded = typeof atob === 'function' ? atob(b64m[1]) : '';
-        if (decoded && decoded.toLowerCase().includes('<svg') && !decoded.includes('PHET_SPLASH')) {
+        if (decoded && decoded.toLowerCase().includes('<svg') && !isPhetBrandOrSplashSvg(decoded)) {
           const sIdx = decoded.toLowerCase().indexOf('<svg');
           const eIdx = decoded.toLowerCase().lastIndexOf('</svg>');
           if (sIdx !== -1 && eIdx !== -1 && eIdx > sIdx) {
-            rawCandidates.push(decoded.slice(sIdx, eIdx + 6));
+            const candidate = decoded.slice(sIdx, eIdx + 6);
+            if (!isPhetBrandOrSplashSvg(candidate)) rawCandidates.push(candidate);
           }
         }
       } catch (_) {}
@@ -1304,6 +1374,52 @@
       }
       minProps.sort(function (a, b) { return Number(b.featured) - Number(a.featured); });
       for (let i = 0; i < minProps.length && props.length < 5; i++) props.push(minProps[i]);
+
+      if (props.length < 5) {
+        const propSetRe = /(?:\.call\s*\(\s*(?:this|[a-zA-Z_$][a-zA-Z0-9_$]*)(?:\s*,\s*[a-zA-Z_$][a-zA-Z0-9_$]*)?\s*,|new\s+[A-Za-z0-9_$.]*PropertySet\s*\()\s*\{([^{}]{18,900})\}/g;
+        const MODEL_KEY_HINT_RE = /(?:Visible|Shown|Simulated|Potential|Concentration|Temperature|Pressure|Voltage|Current|Resistance|Velocity|Frequency|Amplitude|Speed|Zoom|Scale|Mass|Density|Energy|Gravity|Friction|Membrane|Channel|Ion|Stimul|Enzyme|Rate|Conductance|Permeability)$/i;
+        const SKIP_PROPSET_KEY_RE = /(?:Lockout|PlaybackState|AtLeastOne|Changed|Initiated|PlaybackParticles|Profiler|Bounds|Cursor|Screen|Dialog|Reset|Selected|Hovered|Focused|Audio|Sound)/i;
+        const TOGGLE_KEY_RE = /(?:Visible|Shown|Simulated|Enabled|Open|Active|Paused|Muted)$/i;
+
+        let psMatch;
+        while ((psMatch = propSetRe.exec(simTail)) !== null && props.length < 5) {
+          const body = psMatch[1];
+          const entryRe = /\b([a-z][a-zA-Z0-9]{3,36})\s*:\s*([^,}]{1,28})/g;
+          const localEntries = [];
+          let em;
+          while ((em = entryRe.exec(body)) !== null && localEntries.length < 16) {
+            localEntries.push({ key: em[1], rawVal: em[2].trim() });
+          }
+          if (localEntries.length < 2) continue;
+          const hasDomainKey = localEntries.some(function (e) { return MODEL_KEY_HINT_RE.test(e.key) && !SKIP_PROPSET_KEY_RE.test(e.key); });
+          if (!hasDomainKey) continue;
+
+          for (let eIdx = 0; eIdx < localEntries.length && props.length < 5; eIdx++) {
+            const entry = localEntries[eIdx];
+            const k = entry.key;
+            if (seen.has(k) || SKIPPED_UI_PROPERTY_RE.test(k) || SKIP_PROPSET_KEY_RE.test(k) || !MODEL_KEY_HINT_RE.test(k)) continue;
+            const baseLabel = k.replace(/Visible$|Shown$|Simulated$|ReadoutVisible$/i, '').replace(/([A-Z])/g, ' $1').replace(/^./, function (s) { return s.toUpperCase(); }).trim() || k;
+            const isBoolToggle = TOGGLE_KEY_RE.test(k) || entry.rawVal === '!0' || entry.rawVal === '!1' || entry.rawVal === 'true' || entry.rawVal === 'false';
+            if (isBoolToggle) {
+              seen.add(k);
+              props.push({ name: k, label: baseLabel, defaultValue: (entry.rawVal === '!1' || entry.rawVal === 'false') ? 0 : 1, min: 0, max: 1, step: 1, unit: '', featured: true });
+              continue;
+            }
+            if (/membranePotential/i.test(k)) {
+              seen.add(k);
+              props.push({ name: k, label: 'Membrane Potential (mV)', defaultValue: -65, min: -90, max: 50, step: 1, unit: 'mV', featured: true });
+              continue;
+            }
+            const numVal = resolveNum(entry.rawVal);
+            if (numVal !== null) {
+              const minV = numVal < 0 ? Math.floor(numVal * 1.5) : 0;
+              const maxV = numVal === 0 ? 100 : Math.ceil(Math.max(Math.abs(numVal) * 2, 10));
+              seen.add(k);
+              props.push({ name: k, label: baseLabel, defaultValue: numVal, min: minV, max: maxV, step: computeCleanStep(minV, maxV), unit: '' });
+            }
+          }
+        }
+      }
     }
 
     return props;
@@ -1327,6 +1443,7 @@
       props.map(p => p.name).join(' ')
     ).toLowerCase();
 
+    let isBiology = textCorpus.includes('neuron') || textCorpus.includes('axon') || textCorpus.includes('membrane') || textCorpus.includes('hodgkin') || textCorpus.includes('action potential') || textCorpus.includes('sodium ion') || textCorpus.includes('potassium ion') || textCorpus.includes('gated channel') || textCorpus.includes('synapse') || textCorpus.includes('enzyme') || textCorpus.includes('mitosis') || textCorpus.includes('biology') || /\b(?:cell|dna|rna|gene|protein|allele|bacteria)\b/.test(textCorpus);
     let isCircuit = textCorpus.includes('ohm') || textCorpus.includes('circuit') || textCorpus.includes('current') || textCorpus.includes('resistance') || textCorpus.includes('voltage') || textCorpus.includes('capacitor');
     let isWave = textCorpus.includes('wave') || textCorpus.includes('light') || textCorpus.includes('optics') || textCorpus.includes('sound') || textCorpus.includes('photon') || textCorpus.includes('photoelectric');
     let isChem = textCorpus.includes('acid') || textCorpus.includes('molar') || textCorpus.includes('ph ') || textCorpus.includes('molecule') || textCorpus.includes('reaction') || textCorpus.includes('solut');
@@ -1342,7 +1459,9 @@
       }
     }
 
-    const domainKind = isCircuit && !isWave
+    const domainKind = isBiology
+      ? 'biology'
+      : isCircuit && !isWave
       ? 'circuit'
       : isChem
       ? 'chemistry'
@@ -1352,7 +1471,9 @@
       ? 'mechanics'
       : 'wave';
 
-    let stage = domainKind === 'circuit'
+    let stage = domainKind === 'biology'
+      ? 'BIOLOGY • CELL MEMBRANE & ACTION POTENTIAL'
+      : domainKind === 'circuit'
       ? 'ELECTROMAGNETISM & CIRCUITRY'
       : domainKind === 'chemistry'
       ? 'CHEMISTRY & SOLUTIONS'
@@ -1374,7 +1495,7 @@
     const astTitle = escapeAstString(cleanTitle);
     const parsedAssetCount = extractedSprites.length + extractedPaths.length;
     const hasParsedAssets = parsedAssetCount > 0;
-    const synthesisMode = (extractedSvgs.length > 0 || hasParsedAssets) ? 'html5-parsed' : 'universal-fallback';
+    const synthesisMode = (extractedSvgs.length > 0 || hasParsedAssets || (props.length >= 2 && (meta.sampleStrings || []).length >= 4)) ? 'html5-parsed' : 'universal-fallback';
 
     if (extractedSvgs.length > 0) {
       const activeProps = props.length > 0 ? props.slice(0, 5) : [{ name: 'amplitude', label: 'Control Parameter', defaultValue: 50, min: 10, max: 100, step: 5, unit: '' }];
@@ -1510,6 +1631,7 @@
 
       const bindings = [];
       const gestures = [];
+      const scopes = [];
       activeProps.slice(0, 4).forEach(function (p, idx) {
         const dec = p.step < 0.1 ? 2 : p.step < 1 ? 1 : 0;
         const unitSuf = p.unit ? ` + ' ${escapeAstString(p.unit)}'` : '';
@@ -1517,7 +1639,75 @@
       });
 
       let domainStageSvg = '';
-      if (domainKind === 'circuit') {
+      if (domainKind === 'biology') {
+        const hasVar = function (n) { return activeProps.some(function (p) { return p.name === n; }); };
+        if (!hasVar('stimulusStrength')) {
+          varsLines.push(`(:var :name "stimulusStrength" :val 1.0 :min 0.0 :max 2.0 :step 0.05 :label "Stimulus Strength")`);
+          inputsLines.push(`(:slider :var "stimulusStrength" :label "Stimulus Strength" :min 0.0 :max 2.0 :step 0.05)`);
+        }
+        if (!hasVar('stimulusActive')) varsLines.push(`(:var :name "stimulusActive" :val 1 :min 0 :max 1 :step 1)`);
+        if (!hasVar('potentialChartVisible')) varsLines.push(`(:var :name "potentialChartVisible" :val 1 :min 0 :max 1 :step 1)`);
+        if (!hasVar('chargesShown')) varsLines.push(`(:var :name "chargesShown" :val 1 :min 0 :max 1 :step 1)`);
+        if (!hasVar('concentrationReadoutVisible')) varsLines.push(`(:var :name "concentrationReadoutVisible" :val 1 :min 0 :max 1 :step 1)`);
+        if (!hasVar('allIonsSimulated')) varsLines.push(`(:var :name "allIonsSimulated" :val 1 :min 0 :max 1 :step 1)`);
+        varsLines.push(
+          `(:var :name "speedMode" :val 1 :min 0 :max 2 :step 1)`,
+          `(:var :name "probeX" :val 396 :min 52 :max 515 :step 1)`,
+          `(:var :name "probeY" :val 236 :min 116 :max 274 :step 1)`,
+          `(:var :name "probeReading" :val -65 :min -100 :max 80 :step 0.1)`
+        );
+
+        const spdExpr = `(Math.round(vars.speedMode !== undefined ? vars.speedMode : 1) === 0 ? 0.45 : Math.round(vars.speedMode !== undefined ? vars.speedMode : 1) === 2 ? 1.9 : 1.0)`;
+        const phaseMsExpr = `((((t * ${spdExpr}) % 1)) * 10)`;
+        const firedExpr = `((vars.stimulusActive === undefined || vars.stimulusActive >= 0.5) && (vars.stimulusStrength === undefined ? 1 : vars.stimulusStrength) >= 0.45)`;
+        const naGateExpr = `(${firedExpr} ? Math.exp(-Math.pow((${phaseMsExpr} - 2.4) / 0.58, 2)) : 0)`;
+        const kGateExpr = `(${firedExpr} ? Math.exp(-Math.pow((${phaseMsExpr} - 4.1) / 1.05, 2)) : 0)`;
+        const subThreshExpr = `((vars.stimulusActive === undefined || vars.stimulusActive >= 0.5) ? ((vars.stimulusStrength !== undefined ? vars.stimulusStrength : 1) / 0.45) * 9.2 * Math.exp(-Math.pow((${phaseMsExpr} - 2.0) / 0.72, 2)) : 0)`;
+        const vmExpr = `(${firedExpr} ? (-65 + 106 * ${naGateExpr} - 16 * ${kGateExpr}) : (-65 + ${subThreshExpr}))`;
+
+        const memY = vpY + 92;
+        const chartY = vpY + 194;
+        const chartH = 92;
+        const ctrlBarY = vpY + vpH - 36;
+        const naIons = [0, 1, 2, 3].map(k => `<g id="phet-na-ion-${k}" transform="translate(${174 + k * 9}, ${memY - 42})"><circle r="6.5" fill="#38bdf8" stroke="#e0f2fe" stroke-width="1.3"/><text y="2.8" fill="#082f49" font-size="7.5" font-weight="900" text-anchor="middle">Na⁺</text></g>`).join('');
+        const kIons = [0, 1, 2, 3].map(k => `<g id="phet-k-ion-${k}" transform="translate(${348 + k * 9}, ${memY + 42})"><circle r="6.5" fill="#a855f7" stroke="#f3e8ff" stroke-width="1.3"/><text y="2.8" fill="#ffffff" font-size="7.5" font-weight="900" text-anchor="middle">K⁺</text></g>`).join('');
+
+        domainStageSvg = `<g id="phet-biology-bench"><rect x="34" y="${vpY + 4}" width="500" height="${memY - vpY - 12}" rx="6" fill="#0c1b2e"/><rect x="34" y="${memY + 12}" width="500" height="84" rx="6" fill="#18122b"/><line x1="40" y1="${memY}" x2="528" y2="${memY}" stroke="#fbbf24" stroke-width="12" stroke-dasharray="10 4" opacity="0.65"/><g id="phet-na-channel" transform="translate(188, ${memY})"><rect x="-30" y="-22" width="16" height="44" rx="6" fill="#0284c7" stroke="#7dd3fc" stroke-width="1.6"/><rect x="14" y="-22" width="16" height="44" rx="6" fill="#0284c7" stroke="#7dd3fc" stroke-width="1.6"/><rect id="phet-na-gate" x="-14" y="-5" width="28" height="10" rx="3" fill="#38bdf8" stroke="#e0f2fe" stroke-width="1.2"/></g><g id="phet-k-channel" transform="translate(362, ${memY})"><rect x="-30" y="-22" width="16" height="44" rx="6" fill="#7c3aed" stroke="#d8b4fe" stroke-width="1.6"/><rect x="14" y="-22" width="16" height="44" rx="6" fill="#7c3aed" stroke="#d8b4fe" stroke-width="1.6"/><rect id="phet-k-gate" x="-14" y="-5" width="28" height="10" rx="3" fill="#c084fc" stroke="#f3e8ff" stroke-width="1.2"/></g><g id="phet-bio-all-ions"><circle cx="64" cy="${memY - 46}" r="4.2" fill="#38bdf8" opacity="0.55"/><circle cx="146" cy="${memY + 48}" r="4.2" fill="#a855f7" opacity="0.55"/></g>${naIons}${kIons}<g id="phet-bio-charges"><text id="phet-charge-out" x="275" y="${memY - 22}" fill="#38bdf8" font-size="11" font-weight="900" text-anchor="middle" font-family="monospace">+  +  +  +  +</text><text id="phet-charge-in" x="275" y="${memY + 32}" fill="#f472b6" font-size="11" font-weight="900" text-anchor="middle" font-family="monospace">−  −  −  −  −</text></g><g id="phet-bio-conc-overlay"><rect x="378" y="${vpY + 8}" width="150" height="32" rx="6" fill="rgba(15,23,42,0.88)" stroke="#334155" stroke-width="1"/><text x="453" y="${vpY + 21}" fill="#7dd3fc" font-size="8.5" font-weight="800" text-anchor="middle" font-family="monospace">[Na⁺] 145 mM • [K⁺] 4 mM</text><text x="453" y="${vpY + 34}" fill="#d8b4fe" font-size="8.5" font-weight="800" text-anchor="middle" font-family="monospace">In: [Na⁺] 10 • [K⁺] 140 mM</text></g><g id="phet-bio-probe" transform="translate(396, 236)" style="cursor:grab;"><circle cx="0" cy="0" r="6.5" fill="rgba(52,211,153,0.22)" stroke="#34d399" stroke-width="1.8"/><rect x="9" y="-14" width="96" height="28" rx="6" fill="#0f172a" stroke="#34d399" stroke-width="1.2"/><text id="phet-probe-zone" x="57" y="-2" fill="#94a3b8" font-size="7.2" font-weight="700" text-anchor="middle">AXOPLASM</text><text id="phet-probe-val" x="57" y="9.5" fill="#34d399" font-size="9.5" font-weight="900" text-anchor="middle" font-family="monospace">-65.0 mV</text></g><g id="phet-bio-chart-panel"><rect x="40" y="${chartY}" width="488" height="${chartH}" rx="8" fill="#060c18" stroke="#1e293b" stroke-width="1.4"/><text x="52" y="${chartY + 13}" fill="#94a3b8" font-size="8.5" font-weight="800">MEMBRANE POTENTIAL vs. TIME (:scope mV)</text><text id="phet-bio-phase-badge" x="518" y="${chartY + 13}" fill="#34d399" font-size="8.5" font-weight="800" text-anchor="end" font-family="monospace">RESTING (-65 mV)</text><polyline id="phet-bio-scope-trace" points="" fill="none" stroke="#38bdf8" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"/><circle id="phet-bio-scope-dot" cx="66" cy="${chartY + 75}" r="4.2" fill="#facc15" stroke="#ffffff" stroke-width="1.2"/></g><g id="phet-bio-controls" transform="translate(0, ${ctrlBarY})"><g id="phet-bio-stim-btn" transform="translate(40, 0)" style="cursor:pointer;"><rect id="phet-bio-stim-bg" width="112" height="26" rx="6" fill="#0284c7" stroke="#38bdf8" stroke-width="1.4"/><text id="phet-bio-stim-txt" x="56" y="16.5" fill="#f8fafc" font-size="9" font-weight="900" text-anchor="middle">⚡ Stimulate: ON</text></g><g id="phet-bio-tog-chart" transform="translate(158, 0)" style="cursor:pointer;"><rect id="phet-bio-tog-chart-bg" width="54" height="26" rx="6" fill="#0f766e"/><text x="27" y="16.5" fill="#f8fafc" font-size="8.5" font-weight="800" text-anchor="middle">Chart</text></g><g id="phet-bio-tog-charges" transform="translate(218, 0)" style="cursor:pointer;"><rect id="phet-bio-tog-charges-bg" width="58" height="26" rx="6" fill="#0f766e"/><text x="29" y="16.5" fill="#f8fafc" font-size="8.5" font-weight="800" text-anchor="middle">Charges</text></g><g id="phet-bio-tog-conc" transform="translate(282, 0)" style="cursor:pointer;"><rect id="phet-bio-tog-conc-bg" width="50" height="26" rx="6" fill="#0f766e"/><text x="25" y="16.5" fill="#f8fafc" font-size="8.5" font-weight="800" text-anchor="middle">Conc.</text></g><g id="phet-bio-tog-ions" transform="translate(338, 0)" style="cursor:pointer;"><rect id="phet-bio-tog-ions-bg" width="54" height="26" rx="6" fill="#0f766e"/><text x="27" y="16.5" fill="#f8fafc" font-size="8.5" font-weight="800" text-anchor="middle">All Ions</text></g><g id="phet-bio-spd-0" class="phet-bio-speed-slot" data-speed-mode="0" transform="translate(402, 0)" style="cursor:pointer;"><rect id="phet-bio-spd-bg-0" width="40" height="26" rx="5" fill="#1e293b"/><text x="20" y="16.5" fill="#e2e8f0" font-size="8" font-weight="800" text-anchor="middle">Slow</text></g><g id="phet-bio-spd-1" class="phet-bio-speed-slot" data-speed-mode="1" transform="translate(446, 0)" style="cursor:pointer;"><rect id="phet-bio-spd-bg-1" width="40" height="26" rx="5" fill="#0284c7"/><text x="20" y="16.5" fill="#f8fafc" font-size="8" font-weight="800" text-anchor="middle">Norm</text></g><g id="phet-bio-spd-2" class="phet-bio-speed-slot" data-speed-mode="2" transform="translate(490, 0)" style="cursor:pointer;"><rect id="phet-bio-spd-bg-2" width="38" height="26" rx="5" fill="#1e293b"/><text x="19" y="16.5" fill="#e2e8f0" font-size="8" font-weight="800" text-anchor="middle">Fast</text></g></g></g>`;
+
+        scopes.push(`(:scope :target "#phet-bio-scope-trace" :x-expr "${phaseMsExpr}" :y-expr "${vmExpr}" :samples 120 :x-range (0 10) :y-range (-90 60) :plot (66 ${chartY + 18} 450 ${chartH - 26}))`);
+        bindings.push(
+          `(:target "#sensor-val" :attr "textContent" :expr "'Vₘ = ' + (${vmExpr}).toFixed(1) + ' mV'")`,
+          `(:target "#phet-bio-phase-badge" :attr "textContent" :expr "(${vmExpr}) > -10 ? 'DEPOLARIZING (Na⁺ IN)' : (${kGateExpr}) > 0.35 ? 'REPOLARIZING (K⁺ OUT)' : (${vmExpr}) < -67 ? 'HYPERPOLARIZED' : 'RESTING (-65 mV)'")`,
+          `(:target "#phet-na-gate" :attr "transform" :expr "'translate(0, ' + (-${naGateExpr} * 15).toFixed(1) + ') scale(' + (1 - ${naGateExpr} * 0.72).toFixed(2) + ', 1)'")`,
+          `(:target "#phet-k-gate" :attr "transform" :expr "'translate(0, ' + (${kGateExpr} * 15).toFixed(1) + ') scale(' + (1 - ${kGateExpr} * 0.72).toFixed(2) + ', 1)'")`,
+          `(:target "#phet-bio-scope-dot" :attr "cx" :expr "(66 + (${phaseMsExpr} / 10) * 450).toFixed(1)")`,
+          `(:target "#phet-bio-scope-dot" :attr "cy" :expr "(${chartY + 18} + ${chartH - 26} - Math.max(0, Math.min(1, ((${vmExpr}) + 90) / 150)) * ${chartH - 26}).toFixed(1)")`,
+          `(:target "#phet-charge-out" :attr "textContent" :expr "(${vmExpr}) > 0 ? '−  −  −  −  −' : '+  +  +  +  +'")`,
+          `(:target "#phet-charge-in" :attr "textContent" :expr "(${vmExpr}) > 0 ? '+  +  +  +  +' : '−  −  −  −  −'")`,
+          `(:target "#phet-bio-chart-panel" :attr "display" :expr "vars.potentialChartVisible === undefined || vars.potentialChartVisible >= 0.5 ? 'inline' : 'none'")`,
+          `(:target "#phet-bio-charges" :attr "display" :expr "vars.chargesShown === undefined || vars.chargesShown >= 0.5 ? 'inline' : 'none'")`,
+          `(:target "#phet-bio-conc-overlay" :attr "display" :expr "vars.concentrationReadoutVisible === undefined || vars.concentrationReadoutVisible >= 0.5 ? 'inline' : 'none'")`,
+          `(:target "#phet-bio-all-ions" :attr "display" :expr "vars.allIonsSimulated === undefined || vars.allIonsSimulated >= 0.5 ? 'inline' : 'none'")`,
+          `(:target "#phet-bio-probe" :attr "transform" :expr "'translate(' + Number(vars.probeX !== undefined ? vars.probeX : 396).toFixed(1) + ', ' + Number(vars.probeY !== undefined ? vars.probeY : 236).toFixed(1) + ')'")`
+        );
+        for (let k = 0; k < 4; k++) {
+          const xOff = (k - 1.5) * 8;
+          const ph = (k * 0.22).toFixed(2);
+          bindings.push(
+            `(:target "#phet-na-ion-${k}" :attr "transform" :expr "'translate(' + (188 + ${xOff.toFixed(1)} + Math.sin((t * 3 + ${ph}) * 6.28) * 5).toFixed(1) + ', ' + (${memY - 40} + ${naGateExpr} * (68 + ${k * 7})).toFixed(1) + ')'")`,
+            `(:target "#phet-k-ion-${k}" :attr "transform" :expr "'translate(' + (362 + ${xOff.toFixed(1)} + Math.cos((t * 3 + ${ph}) * 6.28) * 5).toFixed(1) + ', ' + (${memY + 42} - ${kGateExpr} * (68 + ${k * 7})).toFixed(1) + ')'")`
+          );
+        }
+        gestures.push(
+          `(:phet-switch :target "#phet-bio-stim-btn" :var "stimulusActive" :tone "660")`,
+          `(:phet-switch :target "#phet-bio-tog-chart" :var "potentialChartVisible" :tone "520")`,
+          `(:phet-switch :target "#phet-bio-tog-charges" :var "chargesShown" :tone "540")`,
+          `(:phet-switch :target "#phet-bio-tog-conc" :var "concentrationReadoutVisible" :tone "560")`,
+          `(:phet-switch :target "#phet-bio-tog-ions" :var "allIonsSimulated" :tone "580")`,
+          `(:phet-toolbox-slot :target ".phet-bio-speed-slot" :var "speedMode" :attr "data-speed-mode")`,
+          `(:phet-probe :target "#phet-bio-probe" :domain "biology" :var-x "probeX" :var-y "probeY" :readout-var "probeReading" :min-x 52 :max-x 515 :min-y 116 :max-y 274)`
+        );
+      } else if (domainKind === 'circuit') {
         const vVarName = voltProp ? voltProp.name : 'voltage';
         const rVarName = resProp ? resProp.name : 'resistance';
         const vExpr = voltProp ? `Math.max(0.5, Number(vars.${voltProp.name} !== undefined ? vars.${voltProp.name} : ${voltProp.defaultValue}))` : '12.0';
@@ -1707,6 +1897,7 @@
         (:vars (${varsLines.join(' ')}))
         (:inputs (${inputsLines.join(' ')}))
         ${gestures.length ? '(:gestures (' + gestures.join(' ') + '))' : ''}
+        ${scopes.length ? scopes.join(' ') : ''}
         (:keyframes (
           (:t 0.00 :title "PhET Workbench Ready" :rule "Extracted ${parsedAssetCount} bundle assets and ${props.length} controls offline.")
           (:t 1.00 :title "Steady State" :rule "60 FPS pure-SVG vector kinematics verified.")
