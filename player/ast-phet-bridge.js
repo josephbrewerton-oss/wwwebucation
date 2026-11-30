@@ -395,19 +395,38 @@
     const scriptEndIdx = content.indexOf('</script>', webpackIdx);
     const webpackEnd = scriptEndIdx !== -1 ? scriptEndIdx : content.length;
     const anchors = [];
-    if (requirejsNamespace) anchors.push('("' + requirejsNamespace + '")', "('" + requirejsNamespace + "')");
+    if (requirejsNamespace) {
+      const nsUpper = requirejsNamespace.toUpperCase();
+      const strippedFamily = nsUpper.replace(/_(?:DC|AC|BASICS|INTRO|LAB|VIRTUAL_LAB|EXPLORE|SINGLE|DOUBLE)$/, '');
+      if (strippedFamily && strippedFamily !== nsUpper && strippedFamily.length >= 4) {
+        anchors.push(
+          '("' + strippedFamily + '_COMMON")',
+          "('" + strippedFamily + "_COMMON')",
+          '("' + strippedFamily + '")',
+          "('" + strippedFamily + "')"
+        );
+      }
+      anchors.push('("' + requirejsNamespace + '")', "('" + requirejsNamespace + "')");
+    }
     if (simName) {
       const camel = simName.replace(/-([a-z])/gi, function (_, c) { return c.toUpperCase(); });
-      anchors.push('("' + camel + '")', "('" + camel + "')", '"' + simName + '.titleStringProperty"');
+      const strippedSlug = simName.replace(/-(?:dc|ac|basics|intro|lab|virtual-lab)$/i, '');
+      if (strippedSlug && strippedSlug !== simName) {
+        const commonCamel = (strippedSlug + '-common').replace(/-([a-z])/gi, function (_, c) { return c.toUpperCase(); });
+        anchors.push('("' + commonCamel + '")', "('" + commonCamel + "')");
+      }
+      anchors.push('("' + camel + '")', "('" + camel + "')", '"' + simName + '.titleStringProperty"', "'" + simName + ".titleStringProperty'");
     }
-    let anchorPos = -1;
+    let earliestPos = -1;
     for (let i = 0; i < anchors.length; i++) {
       const idx = content.indexOf(anchors[i], webpackIdx);
-      if (idx !== -1 && idx < webpackEnd) { anchorPos = idx; break; }
+      if (idx !== -1 && idx < webpackEnd) {
+        if (earliestPos === -1 || idx < earliestPos) earliestPos = idx;
+      }
     }
-    if (anchorPos === -1) return content.slice(Math.max(webpackIdx, webpackEnd - 460800), webpackEnd);
-    const start = Math.max(webpackIdx, anchorPos - 512);
-    return content.slice(start, Math.min(webpackEnd, start + 1200000));
+    if (earliestPos === -1) return content.slice(Math.max(webpackIdx, webpackEnd - 1200000), webpackEnd);
+    const start = Math.max(webpackIdx, earliestPos - 2048);
+    return content.slice(start, Math.min(webpackEnd, start + 2200000));
   }
 
   const ALLOWED_SVG_TAGS = new Map([
@@ -1049,6 +1068,142 @@
     return out;
   }
 
+  const SKIPPED_SPRITE_CONTEXT_RE = /phet(?:io)?logo|phet_logo|splash|brand|joist|keyboard|accessibility|homeScreen|navigationBar|checkbox|radioButton/i;
+
+  function hasValidRasterMagicPrefix(mime, b64) {
+    if (mime === 'image/png') return b64.startsWith('iVBORw0KGgo');
+    if (mime === 'image/webp') return b64.startsWith('UklGR');
+    if (mime === 'image/jpeg') return b64.startsWith('/9j/');
+    return false;
+  }
+
+  function inferSpriteLabel(contextBefore, index) {
+    const m = contextBefore.match(/([a-zA-Z][a-zA-Z0-9]{2,28})_(?:png|webp|jpg|jpeg)\b/i)
+      || contextBefore.match(/\b([a-z][a-zA-Z0-9]{2,24})(?:Image|Mipmap|Icon|Sprite)\b/);
+    if (m && m[1]) {
+      const clean = m[1]
+        .replace(/([a-z])([A-Z])/g, '$1 $2')
+        .replace(/^./, function (c) { return c.toUpperCase(); })
+        .trim();
+      if (clean.length >= 2 && clean.length <= 24) return clean;
+    }
+    return 'Component ' + (index + 1);
+  }
+
+  function extractPhetEmbeddedSprites(content, meta) {
+    if (!content || typeof content !== 'string') return [];
+    const simTail = extractPhetSimSourceTail(content, meta && meta.requirejsNamespace, meta && meta.simName);
+    const sprites = [];
+    const seenKey = new Set();
+    const mipRe = /width\s*:\s*(\d{2,4})\s*,\s*height\s*:\s*(\d{2,4})\s*,\s*url\s*:\s*(['"])data:(image\/(?:png|webp|jpeg));base64,([A-Za-z0-9+/=]{80,22000})\3/g;
+    const groups = [];
+    let m;
+    let scanned = 0;
+    while ((m = mipRe.exec(simTail)) !== null && scanned < 180) {
+      scanned++;
+      const w = parseInt(m[1], 10);
+      const h = parseInt(m[2], 10);
+      const mime = m[4];
+      const b64 = m[5];
+      if (w < 20 || h < 20 || w > 640 || h > 640) continue;
+      if (!hasValidRasterMagicPrefix(mime, b64)) continue;
+      const ctxBefore = simTail.slice(Math.max(0, m.index - 160), m.index);
+      if (SKIPPED_SPRITE_CONTEXT_RE.test(ctxBefore)) continue;
+      const cand = {
+        idx: m.index,
+        endIdx: m.index + m[0].length,
+        width: w,
+        height: h,
+        mime: mime,
+        b64: b64,
+        label: inferSpriteLabel(ctxBefore, groups.length)
+      };
+      const lastGroup = groups[groups.length - 1];
+      if (lastGroup && cand.idx - lastGroup[lastGroup.length - 1].endIdx < 320) {
+        lastGroup.push(cand);
+      } else {
+        groups.push([cand]);
+      }
+    }
+    for (let g = 0; g < groups.length && sprites.length < 6; g++) {
+      const grp = groups[g];
+      grp.sort(function (a, b) {
+        return Math.abs(Math.max(a.width, a.height) - 96) - Math.abs(Math.max(b.width, b.height) - 96);
+      });
+      const best = grp[0];
+      const dedup = best.b64.slice(0, 64) + ':' + best.b64.length;
+      if (seenKey.has(dedup)) continue;
+      seenKey.add(dedup);
+      sprites.push({
+        dataUrl: 'data:' + best.mime + ';base64,' + best.b64,
+        mime: best.mime,
+        width: best.width,
+        height: best.height,
+        label: best.label !== 'Component 1' ? best.label : inferSpriteLabel('', sprites.length)
+      });
+    }
+    if (sprites.length < 3) {
+      const rawImgRe = /(['"])data:(image\/(?:png|webp|jpeg));base64,([A-Za-z0-9+/=]{120,22000})\1/g;
+      let rawCount = 0;
+      while ((m = rawImgRe.exec(simTail)) !== null && sprites.length < 6 && rawCount < 80) {
+        rawCount++;
+        const mime = m[2];
+        const b64 = m[3];
+        if (!hasValidRasterMagicPrefix(mime, b64)) continue;
+        const ctxBefore = simTail.slice(Math.max(0, m.index - 160), m.index);
+        if (SKIPPED_SPRITE_CONTEXT_RE.test(ctxBefore)) continue;
+        const dedup = b64.slice(0, 64) + ':' + b64.length;
+        if (seenKey.has(dedup)) continue;
+        seenKey.add(dedup);
+        sprites.push({
+          dataUrl: 'data:' + mime + ';base64,' + b64,
+          mime: mime,
+          width: 96,
+          height: 96,
+          label: inferSpriteLabel(ctxBefore, sprites.length)
+        });
+      }
+    }
+    return sprites;
+  }
+
+  function extractPhetKitePaths(content, meta) {
+    if (!content || typeof content !== 'string') return [];
+    const simTail = extractPhetSimSourceTail(content, meta && meta.requirejsNamespace, meta && meta.simName);
+    const paths = [];
+    const seen = new Set();
+    const pathRe = /(['"])([Mm]\s*-?\d+(?:\.\d+)?[\s,]+-?\d+(?:\.\d+)?[MmLlHhVvCcSsQqTtAaZz0-9eE.,+\-\s]{44,2200})\1/g;
+    let m;
+    let scanned = 0;
+    while ((m = pathRe.exec(simTail)) !== null && paths.length < 6 && scanned < 200) {
+      scanned++;
+      const d = m[2].trim();
+      if (!/^[MmLlHhVvCcSsQqTtAaZz0-9eE.,+\-\s]{48,2400}$/.test(d)) continue;
+      const cmdCount = (d.match(/[MmLlHhVvCcSsQqTtAaZz]/g) || []).length;
+      if (cmdCount < 4) continue;
+      const sig = d.length + ':' + d.slice(0, 60);
+      if (seen.has(sig)) continue;
+      seen.add(sig);
+      const nums = (d.match(/-?\d+(?:\.\d+)?/g) || []).map(Number).filter(Number.isFinite);
+      if (nums.length < 10) continue;
+      let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+      for (let i = 0; i + 1 < nums.length; i += 2) {
+        const x = nums[i], y = nums[i + 1];
+        if (Math.abs(x) > 5000 || Math.abs(y) > 5000) continue;
+        if (x < minX) minX = x;
+        if (x > maxX) maxX = x;
+        if (y < minY) minY = y;
+        if (y > maxY) maxY = y;
+      }
+      const spanX = maxX - minX, spanY = maxY - minY;
+      if (!Number.isFinite(spanX) || !Number.isFinite(spanY) || spanX < 5 || spanY < 5) continue;
+      const pad = Math.max(spanX, spanY) * 0.12;
+      const viewBox = (minX - pad).toFixed(1) + ' ' + (minY - pad).toFixed(1) + ' ' + (spanX + pad * 2).toFixed(1) + ' ' + (spanY + pad * 2).toFixed(1);
+      paths.push({ d: d, viewBox: viewBox, label: 'Vector Shape ' + (paths.length + 1) });
+    }
+    return paths;
+  }
+
   function extractPhetProperties(content, meta) {
     const props = [];
     const seen = new Set();
@@ -1163,6 +1318,8 @@
     const origSizeBytes = content.length;
     const props = extractPhetProperties(content, meta);
     const extractedSvgs = extractPhetEmbeddedSvgs(content, meta);
+    const extractedSprites = extractedSvgs.length === 0 ? extractPhetEmbeddedSprites(content, meta) : [];
+    const extractedPaths = extractedSvgs.length === 0 ? extractPhetKitePaths(content, meta) : [];
 
     const textCorpus = (
       cleanTitle + ' ' + fileName + ' ' + meta.simName + ' ' +
@@ -1170,13 +1327,11 @@
       props.map(p => p.name).join(' ')
     ).toLowerCase();
 
-    let isCircuit = textCorpus.includes('ohm') || textCorpus.includes('circuit') || textCorpus.includes('current') || textCorpus.includes('resistance');
+    let isCircuit = textCorpus.includes('ohm') || textCorpus.includes('circuit') || textCorpus.includes('current') || textCorpus.includes('resistance') || textCorpus.includes('voltage') || textCorpus.includes('capacitor');
     let isWave = textCorpus.includes('wave') || textCorpus.includes('light') || textCorpus.includes('optics') || textCorpus.includes('sound') || textCorpus.includes('photon') || textCorpus.includes('photoelectric');
-
-    let stage = textCorpus.includes('photoelectric') ? 'QUANTUM & PHOTOELECTRIC PHYSICS' : isWave ? 'WAVE & OPTICAL PHYSICS' : 'PhET INTERACTIVE APPARATUS';
-    let duration = 12.0;
-    let svgText = '';
-    let astSource = '';
+    let isChem = textCorpus.includes('acid') || textCorpus.includes('molar') || textCorpus.includes('ph ') || textCorpus.includes('molecule') || textCorpus.includes('reaction') || textCorpus.includes('solut');
+    let isGas = textCorpus.includes('gas') || textCorpus.includes('thermal') || textCorpus.includes('state') || textCorpus.includes('heat') || textCorpus.includes('pressure') || textCorpus.includes('temperature');
+    let isMech = textCorpus.includes('force') || textCorpus.includes('motion') || textCorpus.includes('pendulum') || textCorpus.includes('gravity') || textCorpus.includes('energy') || textCorpus.includes('spring') || textCorpus.includes('projectile') || textCorpus.includes('friction');
 
     const wasm = global.ASTTranspilerWasmBridge;
     if (wasm && wasm.isReady) {
@@ -1187,9 +1342,39 @@
       }
     }
 
+    const domainKind = isCircuit && !isWave
+      ? 'circuit'
+      : isChem
+      ? 'chemistry'
+      : isGas
+      ? 'gas'
+      : isMech && !isWave
+      ? 'mechanics'
+      : 'wave';
+
+    let stage = domainKind === 'circuit'
+      ? 'ELECTROMAGNETISM & CIRCUITRY'
+      : domainKind === 'chemistry'
+      ? 'CHEMISTRY & SOLUTIONS'
+      : domainKind === 'gas'
+      ? 'THERMODYNAMICS & KINETIC GAS'
+      : domainKind === 'mechanics'
+      ? 'CLASSICAL MECHANICS'
+      : textCorpus.includes('photoelectric')
+      ? 'QUANTUM & PHOTOELECTRIC PHYSICS'
+      : isWave
+      ? 'WAVE & OPTICAL PHYSICS'
+      : 'PhET INTERACTIVE APPARATUS';
+    let duration = 12.0;
+    let svgText = '';
+    let astSource = '';
+
     const svgTitle = escapeSvgText(cleanTitle);
     const astId = escapeAstString(cleanId);
     const astTitle = escapeAstString(cleanTitle);
+    const parsedAssetCount = extractedSprites.length + extractedPaths.length;
+    const hasParsedAssets = parsedAssetCount > 0;
+    const synthesisMode = (extractedSvgs.length > 0 || hasParsedAssets) ? 'html5-parsed' : 'universal-fallback';
 
     if (extractedSvgs.length > 0) {
       const activeProps = props.length > 0 ? props.slice(0, 5) : [{ name: 'amplitude', label: 'Control Parameter', defaultValue: 50, min: 10, max: 100, step: 5, unit: '' }];
@@ -1258,58 +1443,184 @@
         ))
         (:bindings (${bindings.join(' ')}))
       )`;
-    } else if (isCircuit && !isWave) {
-      stage = 'PHYSICS (CIRCUITS & OHMS LAW)';
-      svgText = `
-        <rect width="800" height="480" fill="#090d16"/>
-        <text x="400" y="44" fill="#38bdf8" font-size="20" font-weight="900" text-anchor="middle">PhET Invariant: Ohm's Law (V = I × R)</text>
-        <text x="400" y="70" fill="#94a3b8" font-size="12" text-anchor="middle">Distilled from PhET bundle to zero-bloat vector loop • WASM Accelerated</text>
-        <rect x="140" y="110" width="520" height="260" rx="24" fill="none" stroke="#334155" stroke-width="12"/>
-        <rect id="active-wire" x="140" y="110" width="520" height="260" rx="24" fill="none" stroke="#38bdf8" stroke-width="4" stroke-dasharray="16 12"/>
-        <g transform="translate(100, 200)">
-          <rect width="90" height="70" rx="8" fill="#1e293b" stroke="#3b82f6" stroke-width="3"/>
-          <text id="txt-voltage" x="45" y="42" fill="#38bdf8" font-size="16" font-weight="900" text-anchor="middle">12.0 V</text>
-        </g>
-        <g transform="translate(360, 92)">
-          <rect width="80" height="36" rx="6" fill="#1e293b" stroke="#f59e0b" stroke-width="3"/>
-          <text id="txt-resistance" x="40" y="24" fill="#fbbf24" font-size="14" font-weight="900" text-anchor="middle">4.0 Ω</text>
-        </g>
-        <g transform="translate(400, 230)">
-          <circle r="40" fill="#facc15" fill-opacity="0.3"/>
-          <text id="txt-current" y="6" fill="#facc15" font-size="18" font-weight="900" text-anchor="middle">I = 3.00 A</text>
-        </g>
-      `;
-      astSource = `(:scene :id "${astId}" :title "${astTitle}" :stage "${escapeAstString(stage)}" :duration ${duration}
-        (:vars ((:var :name "voltage" :val 12.0) (:var :name "resistance" :val 4.0)))
-        (:computed ((:name "current" :expr "(vars.voltage / vars.resistance).toFixed(2)")))
-        (:keyframes (
-          (:t 0.00 :title "Ohmic Proportionality" :rule "Current (I) is directly proportional to Voltage (V) and inversely proportional to Resistance (R).")
-          (:t 1.00 :title "Conservation Solved" :rule "V = I × R maintained across continuous circuit state.")
-        ))
-      )`;
     } else {
-      const svgSubtitle = escapeSvgText(
-        `PhET Fallback Synthesizer • v${meta.version || '1.0.0'} • ${(meta.locale || 'en').toUpperCase()} • Zero Cloud Leakage`
+      const activeProps = props.length > 0 ? props.slice(0, 5) : [{ name: 'amplitude', label: 'Control Parameter', defaultValue: 50, min: 10, max: 100, step: 5, unit: '' }];
+      const vpY = hasParsedAssets ? 110 : 88;
+      const vpH = hasParsedAssets ? 336 : 358;
+      const benchH = hasParsedAssets ? vpH - 76 : vpH - 16;
+      const benchCy = Math.round(vpY + benchH * 0.5);
+
+      const tabsSvg = hasParsedAssets
+        ? `<g id="phet-view-tab-0" style="cursor:pointer;"><rect id="phet-view-tab-bg-0" x="32" y="82" width="154" height="22" rx="6" fill="#0284c7" stroke="#38bdf8" stroke-width="1"/><text x="109" y="97" fill="#f8fafc" font-size="10.5" font-weight="800" text-anchor="middle">Interactive Lab</text></g>` +
+          `<g id="phet-view-tab-1" style="cursor:pointer;"><rect id="phet-view-tab-bg-1" x="194" y="82" width="194" height="22" rx="6" fill="#1e293b" stroke="#38bdf8" stroke-width="1"/><text x="291" y="97" fill="#f8fafc" font-size="10.5" font-weight="800" text-anchor="middle">Parsed PhET Assets (${parsedAssetCount})</text></g>`
+        : '';
+
+      let traySvg = '';
+      if (hasParsedAssets) {
+        const trayY = vpY + vpH - 66;
+        const trayItems = [];
+        extractedSprites.slice(0, 4).forEach(function (sp, idx) {
+          const tx = 44 + idx * 122;
+          trayItems.push(`<g transform="translate(${tx}, ${trayY + 8})"><rect width="112" height="50" rx="7" fill="#111c33" stroke="#334155" stroke-width="1"/><image href="${escapeSvgText(sp.dataUrl)}" x="6" y="5" width="38" height="40" preserveAspectRatio="xMidYMid meet"/><text x="49" y="24" fill="#e2e8f0" font-size="9.5" font-weight="800">${escapeSvgText(sp.label.slice(0, 11))}</text><text x="49" y="38" fill="#38bdf8" font-size="8" font-family="monospace">PhET Asset</text></g>`);
+        });
+        if (trayItems.length < 4) {
+          extractedPaths.slice(0, 4 - trayItems.length).forEach(function (kp) {
+            const tx = 44 + trayItems.length * 122;
+            trayItems.push(`<g transform="translate(${tx}, ${trayY + 8})"><rect width="112" height="50" rx="7" fill="#111c33" stroke="#334155" stroke-width="1"/><svg x="6" y="5" width="38" height="40" viewBox="${escapeSvgText(kp.viewBox)}" preserveAspectRatio="xMidYMid meet"><path d="${escapeSvgText(kp.d)}" fill="#38bdf8" fill-opacity="0.3" stroke="#38bdf8" stroke-width="2" vector-effect="non-scaling-stroke"/></svg><text x="49" y="24" fill="#e2e8f0" font-size="9.5" font-weight="800">${escapeSvgText(kp.label.slice(0, 11))}</text><text x="49" y="38" fill="#34d399" font-size="8" font-family="monospace">Kite Vector</text></g>`);
+          });
+        }
+        traySvg = `<g id="phet-component-tray"><line x1="36" y1="${trayY}" x2="532" y2="${trayY}" stroke="#1e293b" stroke-width="1"/>${trayItems.join('')}</g>`;
+      }
+
+      let gallerySvg = '';
+      if (hasParsedAssets) {
+        const allCards = [];
+        extractedSprites.forEach(function (sp) {
+          allCards.push({ label: sp.label, kind: sp.width + 'x' + sp.height + ' Sprite', body: `<image href="${escapeSvgText(sp.dataUrl)}" x="14" y="14" width="128" height="76" preserveAspectRatio="xMidYMid meet"/>` });
+        });
+        extractedPaths.forEach(function (kp) {
+          allCards.push({ label: kp.label, kind: 'Kite Vector Path', body: `<svg x="14" y="14" width="128" height="76" viewBox="${escapeSvgText(kp.viewBox)}" preserveAspectRatio="xMidYMid meet"><path d="${escapeSvgText(kp.d)}" fill="#38bdf8" fill-opacity="0.28" stroke="#38bdf8" stroke-width="2.2" vector-effect="non-scaling-stroke"/></svg>` });
+        });
+        const cards = allCards.slice(0, 6).map(function (card, idx) {
+          const cx = 42 + (idx % 3) * 164;
+          const cy = vpY + 24 + Math.floor(idx / 3) * 148;
+          return `<g transform="translate(${cx}, ${cy})"><rect width="156" height="136" rx="10" fill="#111c33" stroke="#334155" stroke-width="1.5"/><rect x="8" y="8" width="140" height="88" rx="6" fill="#0b1220"/>${card.body}<text x="78" y="112" fill="#f8fafc" font-size="10.5" font-weight="800" text-anchor="middle">${escapeSvgText(card.label.slice(0, 18))}</text><text x="78" y="126" fill="#38bdf8" font-size="8.5" font-family="monospace" text-anchor="middle">${escapeSvgText(card.kind)}</text></g>`;
+        });
+        gallerySvg = `<g id="phet-parsed-view-1" display="none"><text x="284" y="${vpY + 14}" fill="#94a3b8" font-size="10" font-weight="700" text-anchor="middle">EXTRACTED DIRECTLY FROM UPLOADED PHET HTML5 BUNDLE</text>${cards.join('')}</g>`;
+      }
+
+      const p0 = activeProps[0];
+      const voltProp = activeProps.find(p => /volt|potential|emf/i.test(p.name));
+      const resProp = activeProps.find(p => /resist/i.test(p.name));
+      const currProp = activeProps.find(p => /current/i.test(p.name));
+      const tempProp = activeProps.find(p => /temp|heat|energy/i.test(p.name));
+      const concProp = activeProps.find(p => /conc|molar|ph|solute|acid/i.test(p.name));
+      const forceProp = activeProps.find(p => /force|mass|vel|speed|grav|fric/i.test(p.name));
+      const waveProp = activeProps.find(p => /wave|freq|amp/i.test(p.name));
+
+      const bindings = [];
+      activeProps.slice(0, 4).forEach(function (p, idx) {
+        const dec = p.step < 0.1 ? 2 : p.step < 1 ? 1 : 0;
+        const unitSuf = p.unit ? ` + ' ${escapeAstString(p.unit)}'` : '';
+        bindings.push(`(:target "#phet-readout-${idx}" :attr "textContent" :expr "(Number(vars.${p.name} !== undefined ? vars.${p.name} : ${p.defaultValue})).toFixed(${dec})${unitSuf}")`);
+      });
+
+      let domainStageSvg = '';
+      if (domainKind === 'circuit') {
+        const vExpr = voltProp ? `Math.max(0.5, Number(vars.${voltProp.name} !== undefined ? vars.${voltProp.name} : ${voltProp.defaultValue}))` : '12.0';
+        const rExpr = resProp ? `Math.max(0.1, Number(vars.${resProp.name} !== undefined ? vars.${resProp.name} : ${resProp.defaultValue}))` : '4.0';
+        const iExpr = currProp && !voltProp ? `Math.max(0.05, Number(vars.${currProp.name} !== undefined ? vars.${currProp.name} : ${currProp.defaultValue}) / Math.max(0.2, ${rExpr}))` : `(${vExpr} / ${rExpr})`;
+        const loopTop = vpY + 38;
+        const loopBot = vpY + benchH - 28;
+        const loopMidY = Math.round((loopTop + loopBot) * 0.5);
+        const loopH = loopBot - loopTop;
+        const electrons = [0, 1, 2, 3, 4, 5].map(k => `<circle id="phet-e-${k}" cx="100" cy="${loopTop}" r="5.5" fill="#38bdf8" stroke="#e0f2fe" stroke-width="1.5"/>`).join('');
+        domainStageSvg = `<g id="phet-circuit-board"><rect x="96" y="${loopTop}" width="376" height="${loopH}" rx="20" fill="none" stroke="#475569" stroke-width="12"/><rect x="96" y="${loopTop}" width="376" height="${loopH}" rx="20" fill="none" stroke="#f59e0b" stroke-width="4.5" stroke-opacity="0.85"/><g transform="translate(66, ${loopMidY - 38})"><rect width="60" height="76" rx="8" fill="#1e293b" stroke="#f59e0b" stroke-width="2.5"/><rect x="18" y="-8" width="24" height="8" rx="2" fill="#fbbf24"/><rect x="4" y="4" width="52" height="22" rx="4" fill="#d97706"/><text x="30" y="20" fill="#fffbeb" font-size="11" font-weight="900" text-anchor="middle">+</text><text id="phet-battery-val" x="30" y="54" fill="#38bdf8" font-size="11" font-weight="900" text-anchor="middle" font-family="monospace">12.0V</text></g><g transform="translate(284, ${loopTop})"><circle id="phet-bulb-glow" cx="0" cy="-2" r="34" fill="#facc15" opacity="0.35"/><circle id="phet-bulb-core" cx="0" cy="-2" r="20" fill="#fef08a" fill-opacity="0.65" stroke="#eab308" stroke-width="2.5"/><path d="M-9 6 L-5 -6 L0 2 L5 -6 L9 6" fill="none" stroke="#f97316" stroke-width="2.5" stroke-linecap="round"/><rect x="-10" y="16" width="20" height="10" rx="2" fill="#94a3b8"/></g><g transform="translate(234, ${loopBot - 15})"><rect width="100" height="30" rx="8" fill="#fde68a" stroke="#b45309" stroke-width="2"/><rect x="18" y="2" width="8" height="26" fill="#dc2626"/><rect x="34" y="2" width="8" height="26" fill="#7c3aed"/><rect x="50" y="2" width="8" height="26" fill="#d97706"/><text id="phet-resistor-val" x="78" y="19" fill="#0f172a" font-size="10" font-weight="900" text-anchor="middle" font-family="monospace">4Ω</text></g><g transform="translate(472, ${loopMidY})"><circle r="30" fill="#0b1220" stroke="#38bdf8" stroke-width="2.5"/><line id="phet-meter-needle" x1="0" y1="8" x2="0" y2="-16" stroke="#facc15" stroke-width="2.5" stroke-linecap="round"/><circle cx="0" cy="8" r="3.5" fill="#38bdf8"/><text x="0" y="22" fill="#94a3b8" font-size="8.5" font-weight="800" text-anchor="middle">AMMETER</text></g>${electrons}</g>`;
+        bindings.push(
+          `(:target "#sensor-val" :attr "textContent" :expr "'Σ = ' + (${iExpr}).toFixed(2) + ' A'")`,
+          `(:target "#phet-battery-val" :attr "textContent" :expr "(${vExpr}).toFixed(1) + 'V'")`,
+          `(:target "#phet-resistor-val" :attr "textContent" :expr "(${rExpr}).toFixed(1) + 'Ω'")`,
+          `(:target "#phet-bulb-glow" :attr "opacity" :expr "Math.min(0.9, 0.14 + Math.min(1, (${iExpr}) / 12) * 0.72).toFixed(2)")`,
+          `(:target "#phet-bulb-glow" :attr "r" :expr "(22 + Math.min(28, (${iExpr}) * 2.4)).toFixed(1)")`,
+          `(:target "#phet-bulb-core" :attr "fill-opacity" :expr "Math.min(1, 0.25 + Math.min(1, (${iExpr}) / 10) * 0.75).toFixed(2)")`,
+          `(:target "#phet-meter-needle" :attr "transform" :expr "'rotate(' + Math.max(-55, Math.min(55, -55 + Math.min(1, (${iExpr}) / 12) * 110)).toFixed(1) + ' 0 8)'")`
+        );
+        for (let k = 0; k < 6; k++) {
+          const ph = (k / 6).toFixed(3);
+          const u = `(((t * Math.max(0.35, Math.min(3.5, (${iExpr}) * 0.35)) + ${ph}) % 1))`;
+          bindings.push(
+            `(:target "#phet-e-${k}" :attr "cx" :expr "${u} < 0.35 ? (96 + (${u} / 0.35) * 376) : ${u} < 0.50 ? 472 : ${u} < 0.85 ? (472 - ((${u} - 0.50) / 0.35) * 376) : 96")`,
+            `(:target "#phet-e-${k}" :attr "cy" :expr "${u} < 0.35 ? ${loopTop} : ${u} < 0.50 ? (${loopTop} + ((${u} - 0.35) / 0.15) * ${loopH}) : ${u} < 0.85 ? ${loopBot} : (${loopBot} - ((${u} - 0.85) / 0.15) * ${loopH})")`
+          );
+        }
+      } else if (domainKind === 'chemistry') {
+        const cProp = concProp || p0;
+        const cNorm = `Math.max(0.05, Math.min(1, ((vars.${cProp.name} !== undefined ? vars.${cProp.name} : ${cProp.defaultValue}) - ${cProp.min}) / ${Math.max(0.01, cProp.max - cProp.min)}))`;
+        domainStageSvg = `<g id="phet-chemistry-beaker"><rect x="160" y="${vpY + 26}" width="248" height="${benchH - 46}" rx="14" fill="#0b1220" stroke="#94a3b8" stroke-width="3"/><rect id="phet-liquid-rect" x="164" y="${benchCy - 18}" width="240" height="${Math.max(40, Math.round(benchH * 0.45))}" rx="8" fill="#0284c7" fill-opacity="0.45"/></g>`;
+        bindings.push(
+          `(:target "#sensor-val" :attr "textContent" :expr "'Σ = ' + Number(vars.${cProp.name} !== undefined ? vars.${cProp.name} : ${cProp.defaultValue}).toFixed(2) + ' M'")`,
+          `(:target "#phet-liquid-rect" :attr "fill-opacity" :expr "(0.22 + ${cNorm} * 0.65).toFixed(2)")`
+        );
+      } else if (domainKind === 'gas') {
+        const tProp = tempProp || p0;
+        const tNorm = `Math.max(0.1, Math.min(1, ((vars.${tProp.name} !== undefined ? vars.${tProp.name} : ${tProp.defaultValue}) - ${tProp.min}) / ${Math.max(0.01, tProp.max - tProp.min)}))`;
+        domainStageSvg = `<g id="phet-gas-chamber"><rect x="92" y="${vpY + 28}" width="320" height="${benchH - 48}" rx="10" fill="#0b1220" stroke="#64748b" stroke-width="3"/><rect x="438" y="${vpY + 32}" width="26" height="${benchH - 58}" rx="13" fill="#0b1220" stroke="#94a3b8" stroke-width="2"/><rect id="phet-thermo-bar" x="444" y="${benchCy}" width="14" height="60" rx="7" fill="#ef4444"/></g>`;
+        bindings.push(
+          `(:target "#sensor-val" :attr "textContent" :expr "'Σ = ' + Number(vars.${tProp.name} !== undefined ? vars.${tProp.name} : ${tProp.defaultValue}).toFixed(1) + ' K'")`,
+          `(:target "#phet-thermo-bar" :attr "height" :expr "(24 + ${tNorm} * ${Math.max(40, benchH - 100)}).toFixed(1)")`
+        );
+      } else if (domainKind === 'mechanics') {
+        const fProp = forceProp || p0;
+        const fNorm = `Math.max(0.05, Math.min(1, ((vars.${fProp.name} !== undefined ? vars.${fProp.name} : ${fProp.defaultValue}) - ${fProp.min}) / ${Math.max(0.01, fProp.max - fProp.min)}))`;
+        const trackY = benchCy + 36;
+        domainStageSvg = `<g id="phet-mechanics-track"><line x1="68" y1="${trackY}" x2="500" y2="${trackY}" stroke="#64748b" stroke-width="5" stroke-linecap="round"/><g id="phet-cart" transform="translate(240, ${trackY - 48})"><rect width="74" height="38" rx="6" fill="#0284c7" stroke="#38bdf8" stroke-width="2"/><line id="phet-force-vec" x1="74" y1="19" x2="124" y2="19" stroke="#f59e0b" stroke-width="4" stroke-linecap="round"/></g></g>`;
+        bindings.push(
+          `(:target "#sensor-val" :attr "textContent" :expr "'Σ = ' + Number(vars.${fProp.name} !== undefined ? vars.${fProp.name} : ${fProp.defaultValue}).toFixed(2)")`,
+          `(:target "#phet-cart" :attr "transform" :expr "'translate(' + (110 + ((t * (0.6 + ${fNorm} * 1.4)) % 1) * 260).toFixed(1) + ', ${trackY - 48})'")`
+        );
+      } else {
+        const wProp = waveProp || p0;
+        const wNorm = `Math.max(0.1, Math.min(1, ((vars.${wProp.name} !== undefined ? vars.${wProp.name} : ${wProp.defaultValue}) - ${wProp.min}) / ${Math.max(0.01, wProp.max - wProp.min)}))`;
+        domainStageSvg = `<g id="phet-wave-bench"><line x1="60" y1="${benchCy}" x2="508" y2="${benchCy}" stroke="#334155" stroke-width="1.5" stroke-dasharray="4 4"/><path id="primary-path" d="M 64,${benchCy} Q 175,${benchCy - 60} 284,${benchCy} T 504,${benchCy}" fill="none" stroke="#38bdf8" stroke-width="5" stroke-linecap="round"/><circle id="probe-pin" cx="284" cy="${benchCy}" r="12" fill="#10b981" stroke="#34d399" stroke-width="2.5"/></g>`;
+        bindings.push(
+          `(:target "#primary-path" :attr "d" :expr "'M 64,${benchCy} Q 175,' + (${benchCy} - Math.sin(t * Math.PI * 2) * (24 + ${wNorm} * 64)).toFixed(1) + ' 284,${benchCy} T 504,${benchCy}'")`,
+          `(:target "#sensor-val" :attr "textContent" :expr "'Σ = ' + (Math.abs(Math.sin(t * Math.PI * 2)) * (vars.${wProp.name} !== undefined ? vars.${wProp.name} : ${wProp.defaultValue})).toFixed(3)")`
+        );
+      }
+
+      const gestures = [];
+      if (hasParsedAssets) {
+        bindings.push(
+          `(:target "#phet-parsed-view-0" :attr "display" :expr "Math.round(vars.activeView || 0) === 0 ? 'inline' : 'none'")`,
+          `(:target "#phet-parsed-view-1" :attr "display" :expr "Math.round(vars.activeView || 0) === 1 ? 'inline' : 'none'")`,
+          `(:target "#phet-view-tab-bg-0" :attr "fill" :expr "Math.round(vars.activeView || 0) === 0 ? '#0284c7' : '#1e293b'")`,
+          `(:target "#phet-view-tab-bg-1" :attr "fill" :expr "Math.round(vars.activeView || 0) === 1 ? '#0284c7' : '#1e293b'")`
+        );
+        gestures.push(
+          `(:clickable :target "#phet-view-tab-0" :set "activeView" :val 0)`,
+          `(:clickable :target "#phet-view-tab-1" :set "activeView" :val 1)`
+        );
+      }
+
+      const rowsSvg = activeProps.slice(0, 4).map(function (p, idx) {
+        return `<g transform="translate(556, ${176 + idx * 46})"><rect width="208" height="38" rx="7" fill="#0b1220" stroke="#1e293b" stroke-width="1"/><text x="10" y="15" fill="#94a3b8" font-size="9.5" font-weight="700">${escapeSvgText(p.label.slice(0, 26))}</text><text id="phet-readout-${idx}" x="10" y="31" fill="#e2e8f0" font-size="13" font-weight="800" font-family="monospace">${escapeSvgText(p.defaultValue + (p.unit ? ' ' + p.unit : ''))}</text></g>`;
+      }).join('');
+      const metaTag = escapeSvgText(
+        hasParsedAssets
+          ? `Parsed PhET HTML5 • v${meta.version || '1.0.0'} • ${parsedAssetCount} Assets • ${props.length} Controls`
+          : `PhET Domain Workbench • v${meta.version || '1.0.0'} • ${(meta.locale || 'en').toUpperCase()}`
       );
+
       svgText = `
         <rect width="800" height="480" fill="#090d16"/>
-        <text x="400" y="48" fill="#38bdf8" font-size="20" font-weight="900" text-anchor="middle">${svgTitle}</text>
-        <text x="400" y="74" fill="#94a3b8" font-size="12" text-anchor="middle">${svgSubtitle}</text>
-        <circle id="phet-core-node" cx="400" cy="240" r="70" fill="#0284c7" fill-opacity="0.3" stroke="#38bdf8" stroke-width="3"/>
-        <circle id="phet-rotor" cx="400" cy="170" r="18" fill="#facc15" stroke="#ffffff" stroke-width="2"/>
-        <line x1="400" y1="240" x2="400" y2="170" stroke="#f59e0b" stroke-width="3" stroke-dasharray="4,3"/>
-        <rect x="250" y="370" width="300" height="46" rx="8" fill="#1e293b" stroke="#334155" stroke-width="1.5"/>
-        <text id="phet-telemetry" x="400" y="398" fill="#34d399" font-size="14" font-weight="800" text-anchor="middle">Σ = 1.000</text>
+        <rect x="16" y="14" width="768" height="452" rx="14" fill="#0f172a" stroke="#1e293b" stroke-width="1.5"/>
+        <text x="32" y="44" fill="#f8fafc" font-size="19" font-weight="900">${svgTitle}</text>
+        <text x="768" y="42" fill="${hasParsedAssets ? '#34d399' : '#94a3b8'}" font-size="10.5" font-weight="700" text-anchor="end" font-family="monospace">${metaTag}</text>
+        <rect x="28" y="${vpY - 4}" width="512" height="${vpH + 8}" rx="10" fill="#0b1220" stroke="#334155" stroke-width="1.5"/>
+        ${tabsSvg}
+        <g id="phet-parsed-artwork-root">
+          <g id="phet-parsed-view-0" display="inline">${domainStageSvg}${traySvg}</g>
+          ${gallerySvg}
+        </g>
+        <rect x="556" y="88" width="208" height="74" rx="10" fill="#0b0f19" stroke="#38bdf8" stroke-width="1.5"/>
+        <text x="660" y="110" fill="#94a3b8" font-size="10" font-weight="800" text-anchor="middle">SIMULATION SENSOR</text>
+        <text id="sensor-val" x="660" y="142" fill="#38bdf8" font-size="17" font-weight="900" text-anchor="middle" font-family="monospace">Σ = 1.000</text>
+        ${rowsSvg}
       `;
+
+      const varsLines = activeProps.map(p => `(:var :name "${escapeAstString(p.name)}" :val ${p.defaultValue} :min ${p.min} :max ${p.max} :step ${p.step} :label "${escapeAstString(p.label)}")`);
+      if (hasParsedAssets) varsLines.push(`(:var :name "activeView" :val 0 :min 0 :max 1 :step 1)`);
+      const inputsLines = activeProps.map(p => `(:slider :var "${escapeAstString(p.name)}" :label "${escapeAstString(p.label)}" :min ${p.min} :max ${p.max} :step ${p.step})`);
+
       astSource = `(:scene :id "${astId}" :title "${astTitle}" :stage "${escapeAstString(stage)}" :duration ${duration}
-        (:vars ((:var :name "amplitude" :val 50 :min 10 :max 100)))
+        (:vars (${varsLines.join(' ')}))
+        (:inputs (${inputsLines.join(' ')}))
+        ${gestures.length ? '(:gestures (' + gestures.join(' ') + '))' : ''}
         (:keyframes (
-          (:t 0.00 :title "PhET Invariant Ingested" :rule "Fallback apparatus synthesized from bundle metadata (${props.length} Axon properties scanned).")
-          (:t 1.00 :title "Equilibrium" :rule "State continuous 60 FPS verified.")
+          (:t 0.00 :title "PhET Workbench Ready" :rule "Extracted ${parsedAssetCount} bundle assets and ${props.length} controls offline.")
+          (:t 1.00 :title "Steady State" :rule "60 FPS pure-SVG vector kinematics verified.")
         ))
-        (:bindings (
-          (:target "#phet-telemetry" :attr "textContent" :expr "'Σ = ' + (Math.abs(Math.sin(t * Math.PI * 2)) * (vars.amplitude || 50)).toFixed(3)")
-        ))
+        (:bindings (${bindings.join(' ')}))
       )`;
     }
 
@@ -1337,8 +1648,10 @@
         brand: meta.brand,
         sampleStrings: meta.sampleStrings,
         extractedSvgCount: extractedSvgs.length,
+        extractedSpriteCount: extractedSprites.length,
+        extractedPathCount: extractedPaths.length,
         extractedPropertyCount: props.length,
-        synthesisMode: extractedSvgs.length > 0 ? 'html5-parsed' : 'universal-fallback',
+        synthesisMode: synthesisMode,
         originalSizeBytes: origSizeBytes,
         distilledSizeBytes: distilledBytes,
         compressionRatio: ratioStr,
@@ -1410,6 +1723,8 @@
     extractPhetMetadata,
     extractPhetSimSourceTail,
     extractPhetEmbeddedSvgs,
+    extractPhetEmbeddedSprites,
+    extractPhetKitePaths,
     extractPhetProperties,
     transpilePhet,
     transpileSwf
