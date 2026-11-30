@@ -6,7 +6,20 @@
  * extract mathematical invariants, distill payloads by > 99%, and produce valid S-Expressions.
  */
 
-import { transpilePhetFile, isPhetBundle, extractPhetMetadata, extractPhetProperties } from '../src/utils/phetBridge';
+import fs from 'fs';
+import path from 'path';
+import vm from 'vm';
+import {
+  transpilePhetFile,
+  isPhetBundle,
+  extractPhetMetadata,
+  extractPhetProperties,
+  decodeHtmlEntitiesOnce,
+  stripBidiControlMarks,
+  normalizePhetText,
+  escapeSvgText,
+  synthesizeUniversalPhetSim,
+} from '../src/utils/phetBridge';
 import { parseSExpr } from '../src/utils/sexprParser';
 
 // 1. Synthesize a realistic 12.5 MB PhET HTML5 Bundle for Ohm's Law
@@ -71,7 +84,7 @@ function createOpticsBundle(): string {
     // Laser light wavelength, refractive index n = c / v
     var refractiveIndexProperty = new NumberProperty(1.33, { range: new Range(1.0, 2.0) });
   `;
-  return createRealisticPhETBundle('wave-optics', 'Wave Interference & Optics', content);
+  return createRealisticPhETBundle('wave-optics', 'Wave Interference &amp; Optics', content);
 }
 
 // 3. Synthesize a Chemical Molarity PhET bundle
@@ -82,7 +95,7 @@ function createChemistryBundle(): string {
     var solutionVolumeProperty = new NumberProperty(0.65, { range: new Range(0.2, 1.0) });
     // Beer-Lambert law A = e * b * c, Le Chatelier equilibrium
   `;
-  return createRealisticPhETBundle('molarity-lab', 'Molarity & Chemical Solutions', content);
+  return createRealisticPhETBundle('molarity-lab', 'Molarity &amp; Chemical Solutions', content);
 }
 
 // Benchmark Runner
@@ -113,14 +126,20 @@ async function runImportSimulation() {
   ];
 
   let allPassed = true;
+  const assertCheck = (label: string, cond: boolean, detail?: string) => {
+    if (cond) {
+      console.log(`  • ${label}: ✅ PASS`);
+    } else {
+      console.error(`  • ${label}: ❌ FAIL${detail ? ` (${detail})` : ''}`);
+      allPassed = false;
+    }
+  };
 
   for (const tc of testCases) {
     console.log(`\n📦 INGESTING TEST CASE: ${tc.name}`);
     console.log('-'.repeat(60));
 
-    const genStart = Date.now();
     const rawBundle = tc.generator();
-    const genTime = Date.now() - genStart;
     const originalMb = (rawBundle.length / (1024 * 1024)).toFixed(2);
     console.log(`  • Raw PhET Bundle Size: ${originalMb} MB (${rawBundle.length.toLocaleString()} bytes)`);
 
@@ -176,13 +195,195 @@ async function runImportSimulation() {
       allPassed = false;
     }
 
-    // Verify SVG markup integrity
+    // Verify SVG markup integrity and absence of double-escaping / invalid XML entities
     const hasSvgRoot = result.svgMarkup.includes('<svg') && result.svgMarkup.includes('</svg>');
-    console.log(`  • SVG Vector Viewport Valid: ${hasSvgRoot ? '✅ YES' : '❌ NO'}`);
+    assertCheck('SVG Vector Viewport Valid', hasSvgRoot);
+    assertCheck('No Double-Escaped Entities in SVG', !result.svgMarkup.includes('&amp;amp;') && !result.svgMarkup.includes('&amp;#'));
+    assertCheck('No Non-XML Named Entities in SVG', !/&(?:bull|Omega|Sigma|nbsp);/.test(result.svgMarkup));
 
-    if (!hasSvgRoot || !sexprValid) {
+    if (!sexprValid) {
       allPassed = false;
     }
+  }
+
+  // 4. Regression Suite: Entity Decode, Bidi Strip, Double-Escaping, #sensor-val Sigma, Chipper & Standalone Bridge
+  console.log('\n🧪 PHET BRIDGE REGRESSION CHECKS');
+  console.log('-'.repeat(60));
+
+  assertCheck(
+    'Single-pass numeric + bidi decode (&#8234;Photoelectric Effect&#8236;)',
+    normalizePhetText('&#8234;Photoelectric Effect&#8236;') === 'Photoelectric Effect'
+  );
+  assertCheck(
+    'Hex numeric + isolate bidi decode (&#x2066;A &amp; B&#X2069;)',
+    normalizePhetText('&#x2066;A &amp; B&#X2069;') === 'A & B'
+  );
+  assertCheck(
+    'Single-pass guard prevents double-decode (&amp;#8234; -> &#8234;)',
+    decodeHtmlEntitiesOnce('&amp;#8234;Test&amp;#8236;') === '&#8234;Test&#8236;'
+  );
+  assertCheck(
+    'Single-pass SVG escaping on decoded title (no double-escaping)',
+    escapeSvgText(normalizePhetText('&#8234;Wave &amp; Optics&#8236;')) === 'Wave &amp; Optics'
+  );
+
+  // Evaluate #sensor-val binding through actual static/player/ast-parser.js + ast-expr.js
+  const synth = synthesizeUniversalPhetSim(
+    'var frequencyProperty = new NumberProperty(2.0, { range: new Range(0.5, 5.0) });',
+    'photoelectric-effect_en.html',
+    {
+      title: '&#8234;Photoelectric &amp; Wave&#8236;',
+      simName: 'photoelectric-effect',
+      version: '1.0.0',
+      locales: ['en'],
+      locale: 'en',
+      brand: 'phet',
+    }
+  );
+  assertCheck('Synthesizer normalizes raw meta.title when called directly', synth.title === 'Photoelectric & Wave');
+  assertCheck('Synthesizer SVG escapes & once (no &amp;amp; or &amp;#)', synth.svgMarkup.includes('Photoelectric &amp; Wave') && !synth.svgMarkup.includes('&amp;amp;') && !synth.svgMarkup.includes('&amp;#'));
+  assertCheck('Synthesizer AST uses real Σ (no broken u03A3)', synth.astSource.includes("'Σ = '") && !synth.astSource.includes('u03A3'));
+
+  const exprCtx: any = { Math, Number, String, Boolean, Array, Object, isNaN, isFinite, parseFloat, parseInt };
+  exprCtx.window = exprCtx;
+  exprCtx.globalThis = exprCtx;
+  vm.createContext(exprCtx);
+  vm.runInContext(fs.readFileSync(path.join(process.cwd(), 'static/player/ast-expr.js'), 'utf8'), exprCtx);
+  vm.runInContext(fs.readFileSync(path.join(process.cwd(), 'static/player/ast-parser.js'), 'utf8'), exprCtx);
+
+  assertCheck(
+    'stripBidiControlMarks removes U+202A..202E and U+2066..2069',
+    stripBidiControlMarks('\u202APhotoelectric\u202C \u2066Effect\u2069') === 'Photoelectric Effect'
+  );
+
+  const parsedScene = exprCtx.parseAst(synth.astSource);
+  const sensorBinding = (parsedScene.bindings || []).find((b: any) => b.target === '#sensor-val');
+  const sensorEval = sensorBinding
+    ? exprCtx.compileAstFn(sensorBinding.expr)(0.25, { frequency: 2.0 }, 0)
+    : '';
+  assertCheck(
+    '#sensor-val AST binding evaluates to "Σ = 2.000"',
+    sensorEval === 'Σ = 2.000',
+    `got ${JSON.stringify(sensorEval)}`
+  );
+
+  // Real modern PhET bundle fixture check (compact window.phet.chipper.strings IIFE)
+  const fixturePath = path.join(process.cwd(), 'public/assets/aistudio/photoelectric-effect_en_565ad0e1.html');
+  if (fs.existsSync(fixturePath)) {
+    const fixtureHtml = fs.readFileSync(fixturePath, 'utf8');
+    const fxMeta = extractPhetMetadata(fixtureHtml, 'photoelectric-effect_en_565ad0e1.html');
+    assertCheck('Real PhET fixture clean title', fxMeta.title === 'Photoelectric Effect', fxMeta.title);
+    assertCheck('Real PhET fixture chipper project/version/brand', fxMeta.simName === 'photoelectric-effect' && fxMeta.version === '1.0.0' && fxMeta.brand === 'phet');
+    assertCheck('Real PhET fixture compact chipper strings extracted', (fxMeta.sampleStrings?.length || 0) >= 5, `count=${fxMeta.sampleStrings?.length || 0}`);
+
+    const noTitleMeta = extractPhetMetadata(fixtureHtml.replace(/<title[\s\S]*?<\/title>/i, ''), 'unknown.html');
+    assertCheck('Real PhET fixture falls back to compact chipper title when <title> absent', noTitleMeta.title === 'Photoelectric Effect', noTitleMeta.title);
+
+    const fxRes = await transpilePhetFile(fixtureHtml, 'photoelectric-effect_en_565ad0e1.html');
+    const fxProps = extractPhetProperties(fixtureHtml, fxMeta);
+    const propByName = new Map(fxProps.map(p => [p.name, p]));
+    assertCheck(
+      'Real PhET fixture transpiles in html5-parsed mode with 3 SVG views & 5 controls',
+      fxRes.success &&
+        fxRes.metadata?.synthesisMode === 'html5-parsed' &&
+        fxRes.metadata?.extractedSvgCount === 3 &&
+        fxRes.metadata?.extractedPropertyCount === 5,
+      `mode=${fxRes.metadata?.synthesisMode}, svgs=${fxRes.metadata?.extractedSvgCount}, props=${fxRes.metadata?.extractedPropertyCount}`
+    );
+    assertCheck(
+      'Real PhET fixture extracts minified Axon ranges & units (wavelength, voltage, workFunction, normalizedIntensity, bandDepth)',
+      propByName.get('wavelength')?.min === 100 &&
+        propByName.get('wavelength')?.max === 1000 &&
+        propByName.get('wavelength')?.unit === 'nm' &&
+        propByName.get('voltage')?.min === -8 &&
+        propByName.get('voltage')?.max === 8 &&
+        propByName.get('voltage')?.unit === 'V' &&
+        propByName.get('workFunction')?.min === 1 &&
+        propByName.get('workFunction')?.max === 10 &&
+        propByName.get('workFunction')?.unit === 'eV' &&
+        propByName.get('normalizedIntensity')?.min === 0 &&
+        propByName.get('normalizedIntensity')?.max === 1 &&
+        propByName.get('bandDepth')?.min === 0.5 &&
+        propByName.get('bandDepth')?.max === 15,
+      `props=${fxProps.map(p => `${p.name}[${p.min}..${p.max}${p.unit || ''}]`).join(', ')}`
+    );
+    assertCheck(
+      'Real PhET fixture renders parsed SVG apparatus (not fallback) with clean sanitization & no double-escape/u03A3',
+      fxRes.metadata?.title === 'Photoelectric Effect' &&
+        fxRes.svgMarkup.includes('id="phet-parsed-artwork-root"') &&
+        fxRes.svgMarkup.includes('id="phet-parsed-view-0"') &&
+        fxRes.svgMarkup.includes('id="phet-v0-actor-0"') &&
+        fxRes.svgMarkup.includes('id="phet-v0-field-0"') &&
+        !fxRes.svgMarkup.includes('PhET Fallback Synthesizer') &&
+        !/<script\b/i.test(fxRes.svgMarkup) &&
+        !/\son[a-z]+\s*=/i.test(fxRes.svgMarkup) &&
+        !fxRes.svgMarkup.includes('&amp;#') &&
+        !/[\u202A-\u202E\u2066-\u2069]/.test(fxRes.svgMarkup) &&
+        fxRes.astSource.includes("'Σ = '") &&
+        !fxRes.astSource.includes('u03A3')
+    );
+
+    // Evaluate live AST bindings of the parsed PhET fixture through ast-parser.js + ast-expr.js
+    const parsedFxScene = exprCtx.parseAst(fxRes.astSource);
+    const evalFxBinding = (target: string, attr: string, t: number, vars: Record<string, number>) => {
+      const b = (parsedFxScene.bindings || []).find((x: any) => x.target === target && x.attr === attr);
+      return b ? exprCtx.compileAstFn(b.expr)(t, vars, 0) : undefined;
+    };
+    const fxVars0 = { activeView: 0, wavelength: 300, workFunction: 2.46, normalizedIntensity: 0.75, voltage: 1.2 };
+    const fxVars1 = { ...fxVars0, activeView: 1 };
+    const fxSensorEval = evalFxBinding('#sensor-val', 'textContent', 0.25, fxVars0);
+    const fxView0Show = evalFxBinding('#phet-parsed-view-0', 'display', 0.25, fxVars0);
+    const fxView0Hide = evalFxBinding('#phet-parsed-view-0', 'display', 0.25, fxVars1);
+    const fxTab0Active = evalFxBinding('#phet-view-tab-bg-0', 'fill', 0.25, fxVars0);
+    const fxTab0Idle = evalFxBinding('#phet-view-tab-bg-0', 'fill', 0.25, fxVars1);
+    const fxFieldFill = evalFxBinding('#phet-v0-field-0', 'fill', 0.25, fxVars0);
+    const fxFieldOpacity = evalFxBinding('#phet-v0-field-0', 'opacity', 0.25, fxVars0);
+    const fxActorTransform = evalFxBinding('#phet-v0-actor-0', 'transform', 0.25, fxVars0);
+
+    assertCheck(
+      'Parsed PhET fixture live AST bindings evaluate cleanly (#sensor-val, view tabs, beam spectral fill/opacity, actor kinematics)',
+      fxSensorEval === 'Σ = 1.67 eV' &&
+        fxView0Show === 'inline' &&
+        fxView0Hide === 'none' &&
+        fxTab0Active === '#0284c7' &&
+        fxTab0Idle === '#1e293b' &&
+        fxFieldFill === '#7c3aed' &&
+        fxFieldOpacity === '0.625' &&
+        typeof fxActorTransform === 'string' &&
+        fxActorTransform.startsWith('translate('),
+      `sensor=${JSON.stringify(fxSensorEval)}, view0=${fxView0Show}/${fxView0Hide}, tab0=${fxTab0Active}/${fxTab0Idle}, field=${fxFieldFill}/${fxFieldOpacity}, actor=${JSON.stringify(fxActorTransform)}`
+    );
+
+    // Standalone static/player/ast-phet-bridge.js parity check (with mock WASM bridge active)
+    const bridgeCtx: any = {
+      atob: (b64: string) => Buffer.from(b64, 'base64').toString('binary'),
+      ASTTranspilerWasmBridge: {
+        isReady: true,
+        scanPhetStream: () => ({ isCircuit: false, isWave: true }),
+        computeCompressionRatio: (o: number, d: number) => (1 - d / Math.max(1, o)) * 100,
+      },
+    };
+    bridgeCtx.window = bridgeCtx;
+    bridgeCtx.globalThis = bridgeCtx;
+    vm.createContext(bridgeCtx);
+    vm.runInContext(fs.readFileSync(path.join(process.cwd(), 'static/player/ast-phet-bridge.js'), 'utf8'), bridgeCtx);
+
+    const standaloneRes = bridgeCtx.ASTPhetBridge.transpilePhet(fixtureHtml, 'photoelectric-effect_en_565ad0e1.html');
+    assertCheck(
+      'Standalone ast-phet-bridge.js parity (html5-parsed SVG + minified properties + clean SVG/AST)',
+      standaloneRes.title === 'Photoelectric Effect' &&
+        standaloneRes.metadata.simName === 'photoelectric-effect' &&
+        standaloneRes.metadata.brand === 'phet' &&
+        standaloneRes.metadata.synthesisMode === 'html5-parsed' &&
+        standaloneRes.metadata.extractedSvgCount >= 2 &&
+        standaloneRes.metadata.extractedPropertyCount >= 4 &&
+        standaloneRes.svgText.includes('id="phet-parsed-view-0"') &&
+        !standaloneRes.svgText.includes('PhET Fallback Synthesizer') &&
+        !standaloneRes.svgText.includes('&amp;#') &&
+        !standaloneRes.svgText.includes('&bull;') &&
+        standaloneRes.astSource.includes("'Σ = '"),
+      `mode=${standaloneRes.metadata.synthesisMode}, svgs=${standaloneRes.metadata.extractedSvgCount}, props=${standaloneRes.metadata.extractedPropertyCount}`
+    );
   }
 
   console.log('\n' + '='.repeat(78));

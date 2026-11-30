@@ -8,6 +8,7 @@
 import {
   transpilePhetFile,
   PHET_BUILTIN_MODELS,
+  stripBidiControlMarks,
   type PhetTranspileResult,
   type SupportedPhetPreset,
 } from '../../utils/phetBridge';
@@ -22,12 +23,16 @@ export interface PhetTranspilerDrawerProps {
   onClose?: () => void;
 }
 
+/**
+ * Escapes already-decoded plain text once for safe HTML interpolation (prevents double-escaping).
+ */
 function escapeText(str: string): string {
-  return String(str || '')
+  return stripBidiControlMarks(String(str ?? ''))
     .replace(/&/g, '&amp;')
     .replace(/</g, '&lt;')
     .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;');
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
 }
 
 export function renderPhetTranspilerDrawer(props: PhetTranspilerDrawerProps): HTMLElement {
@@ -210,6 +215,15 @@ export function renderPhetTranspilerDrawer(props: PhetTranspilerDrawerProps): HT
       const origDisplay = meta.originalSizeBytes >= 1024 * 1024
         ? `${(meta.originalSizeBytes / (1024 * 1024)).toFixed(2)} MB`
         : `${(meta.originalSizeBytes / 1024).toFixed(1)} KB`;
+      const modeLabel =
+        meta.synthesisMode === 'html5-parsed'
+          ? `Parsed PhET HTML5 Bundle (${meta.extractedSvgCount || 0} SVG views • ${meta.extractedPropertyCount || 0} controls)`
+          : meta.synthesisMode === 'builtin-model'
+          ? 'Curated Reference Model'
+          : meta.synthesisMode === 'legacy-swf' || meta.isFlashSwf
+          ? 'Legacy Flash SWF Transpiler'
+          : 'Fallback Invariant Synthesizer (metadata + property scan)';
+      const safeFileBase = (meta.simName || 'phet-distilled').replace(/[^a-z0-9_-]/gi, '-') || 'phet-distilled';
       const resCard = document.createElement('div');
       resCard.style.cssText = 'background: rgba(15, 23, 42, 0.85); border: 1px solid rgba(56, 189, 248, 0.35); border-radius: 10px; padding: 14px;';
       resCard.innerHTML = `
@@ -223,6 +237,9 @@ export function renderPhetTranspilerDrawer(props: PhetTranspilerDrawerProps): HT
         </div>
         <div style="font-size: 0.92rem; font-weight: 900; color: #f8fafc; margin-bottom: 4px;">
           ${escapeText(meta.title)}
+        </div>
+        <div style="font-size: 0.7rem; color: #94a3b8; margin-bottom: 8px;">
+          Mode: <strong style="color: #e2e8f0;">${escapeText(modeLabel)}</strong> &bull; v${escapeText(meta.version || '1.0.0')}${meta.brand ? ` &bull; ${escapeText(meta.brand)}` : ''}
         </div>
         <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 10px 0;">
           <div style="background: rgba(0, 0, 0, 0.3); padding: 8px; border-radius: 6px; text-align: center; border: 1px solid rgba(255,255,255,0.08);">
@@ -241,6 +258,7 @@ export function renderPhetTranspilerDrawer(props: PhetTranspilerDrawerProps): HT
         <div style="font-size: 0.73rem; color: #cbd5e1; margin-bottom: 12px; line-height: 1.5;">
           <div><strong>Invariants Extracted:</strong> ${escapeText(meta.detectedInvariants.join(' • '))}</div>
           <div><strong>Languages Ingested:</strong> ${escapeText(meta.localesFound.join(', '))}</div>
+          ${meta.sampleStrings && meta.sampleStrings.length > 0 ? `<div><strong>Chipper Labels:</strong> ${escapeText(meta.sampleStrings.slice(0, 5).join(' • '))}</div>` : ''}
         </div>
         <div style="display: flex; gap: 8px; flex-wrap: wrap;">
           <button id="ast-mount-phet-btn" type="button" style="flex: 1; min-width: 200px; padding: 10px 14px; background: #0284c7; border: 1px solid #38bdf8; border-radius: 7px; color: #ffffff; font-size: 0.8rem; font-weight: 800; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 6px;">
@@ -261,7 +279,7 @@ export function renderPhetTranspilerDrawer(props: PhetTranspilerDrawerProps): HT
         const url = URL.createObjectURL(blob);
         const a = document.createElement('a');
         a.href = url;
-        a.download = `${meta.simName || 'phet-distilled'}.ast`;
+        a.download = `${safeFileBase}.ast`;
         a.click();
         URL.revokeObjectURL(url);
       });
@@ -271,7 +289,7 @@ export function renderPhetTranspilerDrawer(props: PhetTranspilerDrawerProps): HT
         const url = URL.createObjectURL(blob);
         const a = document.createElement('a');
         a.href = url;
-        a.download = `${meta.simName || 'phet-distilled'}.svg`;
+        a.download = `${safeFileBase}.svg`;
         a.click();
         URL.revokeObjectURL(url);
       });
@@ -286,7 +304,7 @@ export function renderPhetTranspilerDrawer(props: PhetTranspilerDrawerProps): HT
     try {
       if (file.name.toLowerCase().endsWith('.swf')) {
         const buf = await file.arrayBuffer();
-        const cleanName = file.name.replace(/\.swf$/i, '');
+        const cleanName = stripBidiControlMarks(file.name.replace(/\.swf$/i, '')).trim() || 'legacy-flash';
         const swfRes = await transpileSwfToAst(buf, cleanName);
         if (swfRes.success) {
           const origSize = file.size;
@@ -303,6 +321,7 @@ export function renderPhetTranspilerDrawer(props: PhetTranspilerDrawerProps): HT
               compressionRatio: `${reduction}% reduction`,
               detectedInvariants: ['Legacy Flash Vector Timeline', 'SWF Tag Stream Transpiled'],
               localesFound: ['en'],
+              synthesisMode: 'legacy-swf',
               isFlashSwf: true,
             },
             svgMarkup: swfRes.svgMarkup,
@@ -356,6 +375,7 @@ export function renderPhetTranspilerDrawer(props: PhetTranspilerDrawerProps): HT
           compressionRatio: `${reduction}% reduction`,
           detectedInvariants: model.invariants,
           localesFound: ['en', 'es', 'fr', 'de', 'pl', 'uk'],
+          synthesisMode: 'builtin-model',
         },
         svgMarkup: svg,
         astSource: ast,
