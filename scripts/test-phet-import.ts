@@ -852,6 +852,174 @@ async function runImportSimulation() {
     );
   }
 
+  // 6. Classic Almond/RequireJS Biology + PhET Splash Logo Filter + :scope Action Potential Workbench Regression
+  console.log('\n🧬 CLASSIC ALMOND/REQUIREJS BIOLOGY & SPLASH-FILTER CHECKS');
+  console.log('-'.repeat(60));
+
+  const fakeSplashSvg =
+    '<svg version="1.1" id="Layer_2" width="504px" height="360px" viewBox="0 0 504 360">' +
+    '<g><path fill="#6ACEF5" d="M10 10 L120 10 L120 90 Z"/><path fill="#FAD61D" d="M140 10 L260 10 L200 120 Z"/>' +
+    '<rect x="280" y="20" width="90" height="80" fill="#6ACEF5"/></g></svg>';
+  const fakeSplashB64 = Buffer.from(fakeSplashSvg, 'utf8').toString('base64');
+
+  const classicNeuronHtml = `<!DOCTYPE HTML>
+<html lang="en">
+<head>
+  <meta charset="utf-8"/>
+  <title>&#8234;Neuron&#8236; 1.1.38</title>
+</head>
+<body>
+  <script type="text/javascript">
+    window.phet = {};
+    window.phet.chipper = {};
+    window.phet.chipper.project = 'neuron';
+    window.phet.chipper.version = '1.1.38';
+    window.phet.chipper.locale = 'en';
+    window.phet.chipper.strings = {"en":{
+      "JOIST/HomeButton.name":"\\u202AHome\\u202C",
+      "SCENERY_PHET/ResetAllButton.name":"\\u202AReset All\\u202C",
+      "NEURON/chartTitle":"\\u202AMembrane Potential vs. Time\\u202C",
+      "NEURON/chartXAxisLabel":"\\u202ATime (ms)\\u202C",
+      "NEURON/chartYAxisLabel":"\\u202AMembrane Potential (mV)\\u202C",
+      "NEURON/sodiumIon":"\\u202ASodium Ion (Na+)\\u202C",
+      "NEURON/potassiumIon":"\\u202APotassium Ion (K+)\\u202C",
+      "NEURON/sodiumGatedChannel":"\\u202ASodium Gated Channel\\u202C",
+      "NEURON/potassiumGatedChannel":"\\u202APotassium Gated Channel\\u202C",
+      "NEURON/allIons":"\\u202AAll Ions\\u202C",
+      "NEURON/potentialChart":"\\u202APotential Chart\\u202C",
+      "NEURON/charges":"\\u202ACharges\\u202C",
+      "NEURON/concentrations":"\\u202AConcentrations\\u202C",
+      "NEURON/stimulateNeuron":"\\u202AStimulate Neuron\\u202C",
+      "NEURON/neuron.title":"\\u202ANeuron\\u202C"
+    }};
+  </script>
+  <img id="splash" src="data:image/svg+xml;base64,${fakeSplashB64}">
+  <script type="text/javascript">
+    define("NEURON/neuron/model/NeuronModel", [], function() {
+      var e = {};
+      o.call(e, i, {
+        potentialChartVisible: !0,
+        chargesShown: !0,
+        concentrationReadoutVisible: !1,
+        membranePotential: 0,
+        stimulusLockout: !1,
+        allIonsSimulated: !0,
+        playbackParticlesVisible: !1
+      });
+      return e;
+    });
+  </script>
+</body>
+</html>`;
+
+  const classicMeta = extractPhetMetadata(classicNeuronHtml, 'neuron_en.html');
+  const classicProps = extractPhetProperties(classicNeuronHtml, classicMeta);
+  const classicRes = await transpilePhetFile(classicNeuronHtml, 'neuron_en.html');
+  const classicParsed = exprCtx.parseAst(classicRes.astSource);
+
+  const evalBioBinding = (target: string, attr: string, t: number, vars: Record<string, number>) => {
+    const b = (classicParsed.bindings || []).find((x: any) => x.target === target && x.attr === attr);
+    return b ? exprCtx.compileAstFn(b.expr)(t, vars, 0) : undefined;
+  };
+  const bioPeakSensor = evalBioBinding('#sensor-val', 'textContent', 0.24, { stimulusActive: 1, stimulusStrength: 1.0, speedMode: 1 });
+  const bioRestSensor = evalBioBinding('#sensor-val', 'textContent', 0.24, { stimulusActive: 0, stimulusStrength: 1.0, speedMode: 1 });
+  const bioSubThreshSensor = evalBioBinding('#sensor-val', 'textContent', 0.20, { stimulusActive: 1, stimulusStrength: 0.2, speedMode: 1 });
+  const bioChartHidden = evalBioBinding('#phet-bio-chart-panel', 'display', 0.24, { potentialChartVisible: 0 });
+  const bioChargesFlip = evalBioBinding('#phet-charge-out', 'textContent', 0.24, { stimulusActive: 1, stimulusStrength: 1.0, speedMode: 1 });
+
+  assertCheck(
+    'PhET splash logo SVG (#splash / #6ACEF5) is permanently rejected from stage output',
+    classicRes.success &&
+      classicRes.metadata?.extractedSvgCount === 0 &&
+      !classicRes.svgMarkup.includes('#6ACEF5') &&
+      !classicRes.svgMarkup.includes('Layer_2'),
+    `svgs=${classicRes.metadata?.extractedSvgCount}`
+  );
+  assertCheck(
+    'Classic flat chipper strings & Almond PropertySet extract Biology metadata & 5 real controls',
+    (classicMeta.sampleStrings?.length || 0) >= 8 &&
+      classicMeta.sampleStrings!.some(s => s.includes('Membrane Potential')) &&
+      classicProps.length === 5 &&
+      classicProps.some(p => p.name === 'potentialChartVisible') &&
+      classicProps.some(p => p.name === 'chargesShown') &&
+      classicProps.some(p => p.name === 'concentrationReadoutVisible') &&
+      classicProps.some(p => p.name === 'membranePotential' && p.unit === 'mV') &&
+      classicProps.some(p => p.name === 'allIonsSimulated'),
+    `strings=${classicMeta.sampleStrings?.length}, props=${classicProps.map(p => p.name).join(',')}`
+  );
+  assertCheck(
+    'Biology workbench renders pure W3C SVG bilayer, :scope mV trace, Hodgkin-Huxley math & phet-* gestures',
+    classicRes.metadata?.synthesisMode === 'html5-parsed' &&
+      classicRes.svgMarkup.includes('BIOLOGY • CELL MEMBRANE &amp; ACTION POTENTIAL') &&
+      classicRes.svgMarkup.includes('id="phet-biology-bench"') &&
+      classicRes.svgMarkup.includes('id="phet-bio-scope-trace"') &&
+      (classicParsed.scopes || []).some((s: any) => s.target === '#phet-bio-scope-trace') &&
+      (classicParsed.gestures || []).some((g: any) => g.type === 'phet-switch' && g.target === '#phet-bio-stim-btn') &&
+      (classicParsed.gestures || []).some((g: any) => g.type === 'phet-toolbox-slot' && g.target === '.phet-bio-speed-slot') &&
+      (classicParsed.gestures || []).some((g: any) => g.type === 'phet-probe' && g.domain === 'biology') &&
+      typeof bioPeakSensor === 'string' && parseFloat(bioPeakSensor.replace(/[^\d.-]/g, '')) > 20 &&
+      bioRestSensor === 'Vₘ = -65.0 mV' &&
+      typeof bioSubThreshSensor === 'string' && parseFloat(bioSubThreshSensor.replace(/[^\d.-]/g, '')) < -55 &&
+      bioChartHidden === 'none' &&
+      typeof bioChargesFlip === 'string' && bioChargesFlip.includes('−'),
+    `peak=${bioPeakSensor}, rest=${bioRestSensor}, sub=${bioSubThreshSensor}, chart=${bioChartHidden}, scopes=${(classicParsed.scopes || []).length}`
+  );
+
+  // Biology spatial probe solver check in ast-phet-gestures.js
+  const bioProbeOut = PhetGestures.solveProbeReading('biology', 200, 140, { stimulusActive: 1, membranePotential: -65 });
+  const bioProbeNa = PhetGestures.solveProbeReading('biology', 190, 190, { stimulusActive: 1, membranePotential: 35 });
+  const bioProbeIn = PhetGestures.solveProbeReading('biology', 396, 240, { stimulusActive: 1, membranePotential: -65 });
+  assertCheck(
+    'Biology spatial micro-electrode probe solver reads Extracellular, Na+ Gate, and Axoplasm accurately',
+    bioProbeOut.formatted === '0.0 mV (Ref)' &&
+      bioProbeNa.zone === 'Na⁺ Channel' &&
+      bioProbeIn.formatted === '-65.0 mV' &&
+      bioProbeIn.zone === 'Axoplasm (Inside)',
+    `out=${bioProbeOut.formatted}, na=${bioProbeNa.zone}, in=${bioProbeIn.formatted}`
+  );
+
+  // Standalone static/player/ast-phet-bridge.js parity check on classic Almond Biology bundle
+  const standaloneBioRes = standaloneSecCtx.ASTPhetBridge.transpilePhet(classicNeuronHtml, 'neuron_en.html');
+  const parsedStandaloneBio = exprCtx.parseAst(standaloneBioRes.astSource);
+  assertCheck(
+    'Standalone ast-phet-bridge.js parity (splash blocked, Biology workbench, :scope, PropertySet controls)',
+    standaloneBioRes.metadata.synthesisMode === 'html5-parsed' &&
+      standaloneBioRes.metadata.extractedSvgCount === 0 &&
+      standaloneBioRes.metadata.extractedPropertyCount === 5 &&
+      standaloneBioRes.stage.includes('BIOLOGY') &&
+      standaloneBioRes.svgText.includes('id="phet-biology-bench"') &&
+      !standaloneBioRes.svgText.includes('#6ACEF5') &&
+      (parsedStandaloneBio.scopes || []).some((s: any) => s.target === '#phet-bio-scope-trace') &&
+      (parsedStandaloneBio.gestures || []).some((g: any) => g.type === 'phet-probe' && g.domain === 'biology'),
+    `mode=${standaloneBioRes.metadata.synthesisMode}, svgs=${standaloneBioRes.metadata.extractedSvgCount}, props=${standaloneBioRes.metadata.extractedPropertyCount}, stage=${standaloneBioRes.stage}`
+  );
+
+  // Real uploaded PhET Neuron 1.1.38 bundle fixture check (if present locally)
+  const neuronFixturePath = path.join(process.cwd(), 'public/assets/aistudio/neuron_en_303a0583.html');
+  if (fs.existsSync(neuronFixturePath)) {
+    const neuronHtml = fs.readFileSync(neuronFixturePath, 'utf8');
+    const neuronMeta = extractPhetMetadata(neuronHtml, 'neuron_en.html');
+    const neuronRes = await transpilePhetFile(neuronHtml, 'neuron_en.html');
+    const neuronStandalone = standaloneSecCtx.ASTPhetBridge.transpilePhet(neuronHtml, 'neuron_en.html');
+    const neuronParsed = exprCtx.parseAst(neuronRes.astSource);
+    assertCheck(
+      'Real PhET Neuron 1.1.38 fixture blocks splash logo, extracts controls & builds Biology :scope workbench',
+      neuronRes.success &&
+        neuronMeta.title === 'Neuron 1.1.38' &&
+        (neuronMeta.sampleStrings?.length || 0) >= 10 &&
+        neuronRes.metadata?.extractedSvgCount === 0 &&
+        (neuronRes.metadata?.extractedPropertyCount || 0) >= 4 &&
+        neuronRes.metadata?.synthesisMode === 'html5-parsed' &&
+        neuronRes.svgMarkup.includes('id="phet-biology-bench"') &&
+        !neuronRes.svgMarkup.includes('#6ACEF5') &&
+        (neuronParsed.scopes || []).some((s: any) => s.target === '#phet-bio-scope-trace') &&
+        neuronStandalone.metadata.extractedSvgCount === 0 &&
+        neuronStandalone.stage.includes('BIOLOGY') &&
+        neuronStandalone.svgText.includes('id="phet-biology-bench"'),
+      `title=${neuronMeta.title}, strings=${neuronMeta.sampleStrings?.length}, svgs=${neuronRes.metadata?.extractedSvgCount}, props=${neuronRes.metadata?.extractedPropertyCount}, mode=${neuronRes.metadata?.synthesisMode}`
+    );
+  }
+
   console.log('\n' + '='.repeat(78));
   if (allPassed) {
     console.log('🏆 ALL PHET IMPORT SIMULATION TESTS PASSED WITH 100% INTEGRITY!');
