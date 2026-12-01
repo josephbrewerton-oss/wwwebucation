@@ -756,8 +756,11 @@
       for (let i = 0; i < len; i++) {
         const clip = list[i];
         list[i] = null;
-        if (clip && !clip._removed && clip._svgDirty) {
-          clip.commitSvg();
+        if (clip) {
+          clip._svgQueued = false;
+          if (!clip._removed && clip._svgDirty) {
+            clip.commitSvg();
+          }
         }
       }
       list.length = 0;

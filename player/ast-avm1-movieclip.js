@@ -110,6 +110,7 @@
       this._wbCachedWorldSeq = 0;
       this._wbCachedHidden = false;
       this._svgDirty = true;
+      this._svgQueued = false;
       this._subtreeNeedsStep = true;
 
       // Label map (case-insensitive per Flash spec)
@@ -372,9 +373,10 @@
     }
 
     _markSvgDirty() {
+      this._svgDirty = true;
       if (this._vm && this._vm._deferSvgCommit) {
-        if (!this._svgDirty) {
-          this._svgDirty = true;
+        if (!this._svgQueued) {
+          this._svgQueued = true;
           this._vm._dirtySvgClips.push(this);
         }
       } else {
@@ -664,6 +666,7 @@
 
     commitSvg() {
       this._svgDirty = false;
+      this._svgQueued = false;
       const dbgT0 = this._vm && this._vm._dbgActiveThisTick ? _nowMs() : 0;
       const mat = this.getLocalMatrix();
       if (
