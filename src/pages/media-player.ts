@@ -537,7 +537,7 @@ export function renderPlayerPage(): HTMLElement {
         drawers.showImportStatus(res.summary, 'success');
       } else {
         drawers.showImportStatus(
-          'Unsupported file format. Drop or choose .astb, .ast, .ast.svg, .svg, Flash (.swf), PhET (.html / .phet), or Cartridge (.json).',
+          'Unsupported file format. Drop or choose .astb, .ast, .ast.svg, .svg, Flash (.swf), HTML5 Sim (.html), or Cartridge (.json).',
           'error'
         );
       }

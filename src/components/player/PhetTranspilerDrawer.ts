@@ -64,8 +64,8 @@ export function renderPhetTranspilerDrawer(props: PhetTranspilerDrawerProps): HT
         <div style="display: flex; align-items: center; gap: 8px;">
           <span style="font-size: 1.15rem;">⚛️</span>
           <div>
-            <strong style="font-size: 0.92rem; color: #f8fafc; display: block;">Full PhET Simulation Importer &amp; Distiller</strong>
-            <span style="font-size: 0.74rem; color: #94a3b8;">100% offline — distills 2–15 MB University of Colorado PhET HTML5, PhET-iO JSON, or Legacy Flash (.swf) bundles into ~3.5 KB native SVG + AST cartridges.</span>
+            <strong style="font-size: 0.92rem; color: #f8fafc; display: block;">HTML5 Simulation Importer &amp; Distiller</strong>
+            <span style="font-size: 0.74rem; color: #94a3b8;">100% offline — distills standalone HTML5 simulation bundles, model JSON, or Legacy Flash (.swf) into ~3.5 KB native SVG + AST cartridges.</span>
           </div>
         </div>
       `;
@@ -92,9 +92,9 @@ export function renderPhetTranspilerDrawer(props: PhetTranspilerDrawerProps): HT
     banner.innerHTML = `
       <div style="display: flex; align-items: center; gap: 6px; margin-bottom: 4px;">
         <span style="font-size: 1.05rem;">⚡</span>
-        <strong style="color: #38bdf8;">PhET Open-Source Model Transpiler</strong>
+        <strong style="color: #38bdf8;">HTML5 Open-Source Model Transpiler</strong>
       </div>
-      Distills monolithic PhET bundles (Univ. of Colorado Boulder) down into <strong style="color: #4ade80;">~3.5 KB AST S-Expressions</strong>. Extracts physical invariants, preserves multi-language locale tables, binds procedural Web Audio, and saves offline to your Local Vault.
+      Distills monolithic HTML5 simulation bundles down into <strong style="color: #4ade80;">~3.5 KB AST S-Expressions</strong>. Extracts physical invariants, preserves multi-language locale tables, binds procedural Web Audio, and saves offline to your Local Vault.
     `;
     root.appendChild(banner);
 
@@ -102,7 +102,7 @@ export function renderPhetTranspilerDrawer(props: PhetTranspilerDrawerProps): HT
     const presetsWrap = document.createElement('div');
     const presetsTitle = document.createElement('div');
     presetsTitle.style.cssText = 'font-size: 0.74rem; font-weight: 800; color: #94a3b8; margin-bottom: 6px; text-transform: uppercase;';
-    presetsTitle.textContent = 'Distill Benchmark PhET Simulation:';
+    presetsTitle.textContent = 'Launch Reference Science Simulation:';
     presetsWrap.appendChild(presetsTitle);
 
     const presetsGrid = document.createElement('div');
@@ -155,10 +155,10 @@ export function renderPhetTranspilerDrawer(props: PhetTranspilerDrawerProps): HT
     dropZone.innerHTML = `
       <span style="font-size: 2rem; display: block; margin-bottom: 6px;">📥</span>
       <div style="font-size: 0.85rem; font-weight: 800; color: #f8fafc;">
-        Drop ANY PhET Simulation (HTML5, PhET-iO JSON, or Legacy Flash)
+        Drop ANY HTML5 Simulation Bundle, Model JSON, or Legacy Flash File
       </div>
       <div style="font-size: 0.72rem; color: #94a3b8; margin-top: 4px;">
-        Supports offline PhET HTML5 (*.html, *.htm, *.phet), PhET-iO (*.json) &amp; legacy Flash (*.swf) &bull; Click to browse
+        Supports offline HTML5 (*.html, *.htm), model metadata (*.json) &amp; legacy Flash (*.swf) &bull; Click to browse
       </div>
     `;
 
@@ -198,7 +198,7 @@ export function renderPhetTranspilerDrawer(props: PhetTranspilerDrawerProps): HT
     if (isTranspiling) {
       const loading = document.createElement('div');
       loading.style.cssText = 'text-align: center; padding: 12px; color: #38bdf8; font-size: 0.8rem; font-weight: 700;';
-      loading.textContent = '⏳ Analyzing PhET scene graph and extracting mathematical invariants...';
+      loading.textContent = '⏳ Analyzing HTML5 scene graph and extracting mathematical invariants...';
       root.appendChild(loading);
     }
 
@@ -222,13 +222,13 @@ export function renderPhetTranspilerDrawer(props: PhetTranspilerDrawerProps): HT
       parsedParts.push(`${meta.extractedPropertyCount || 0} controls`);
       const modeLabel =
         meta.synthesisMode === 'html5-parsed'
-          ? `Parsed PhET HTML5 Bundle (${parsedParts.join(' • ')})`
+          ? `Parsed HTML5 Bundle (${parsedParts.join(' • ')})`
           : meta.synthesisMode === 'builtin-model'
           ? 'Curated Reference Model'
           : meta.synthesisMode === 'legacy-swf' || meta.isFlashSwf
           ? 'Legacy Flash SWF Transpiler'
           : `Domain Interactive Workbench (${meta.extractedPropertyCount || 0} controls)`;
-      const safeFileBase = (meta.simName || 'phet-distilled').replace(/[^a-z0-9_-]/gi, '-') || 'phet-distilled';
+      const safeFileBase = (meta.simName || 'sim-distilled').replace(/[^a-z0-9_-]/gi, '-') || 'sim-distilled';
       const resCard = document.createElement('div');
       resCard.style.cssText = 'background: rgba(15, 23, 42, 0.85); border: 1px solid rgba(56, 189, 248, 0.35); border-radius: 10px; padding: 14px;';
       resCard.innerHTML = `
@@ -244,11 +244,11 @@ export function renderPhetTranspilerDrawer(props: PhetTranspilerDrawerProps): HT
           ${escapeText(meta.title)}
         </div>
         <div style="font-size: 0.7rem; color: #94a3b8; margin-bottom: 8px;">
-          Mode: <strong style="color: #e2e8f0;">${escapeText(modeLabel)}</strong> &bull; v${escapeText(meta.version || '1.0.0')}${meta.brand ? ` &bull; ${escapeText(meta.brand)}` : ''}
+          Mode: <strong style="color: #e2e8f0;">${escapeText(modeLabel)}</strong> &bull; v${escapeText(meta.version || '1.0.0')}
         </div>
         <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 10px 0;">
           <div style="background: rgba(0, 0, 0, 0.3); padding: 8px; border-radius: 6px; text-align: center; border: 1px solid rgba(255,255,255,0.08);">
-            <div style="font-size: 0.66rem; color: #94a3b8;">Original PhET Bundle</div>
+            <div style="font-size: 0.66rem; color: #94a3b8;">Original HTML5 Bundle</div>
             <div style="font-size: 0.98rem; font-weight: 900; color: #f87171;">
               ${escapeText(origDisplay)}
             </div>
@@ -263,7 +263,7 @@ export function renderPhetTranspilerDrawer(props: PhetTranspilerDrawerProps): HT
         <div style="font-size: 0.73rem; color: #cbd5e1; margin-bottom: 12px; line-height: 1.5;">
           <div><strong>Invariants Extracted:</strong> ${escapeText(meta.detectedInvariants.join(' • '))}</div>
           <div><strong>Languages Ingested:</strong> ${escapeText(meta.localesFound.join(', '))}</div>
-          ${meta.sampleStrings && meta.sampleStrings.length > 0 ? `<div><strong>Chipper Labels:</strong> ${escapeText(meta.sampleStrings.slice(0, 5).join(' • '))}</div>` : ''}
+          ${meta.sampleStrings && meta.sampleStrings.length > 0 ? `<div><strong>Extracted Labels:</strong> ${escapeText(meta.sampleStrings.slice(0, 5).join(' • '))}</div>` : ''}
         </div>
         <div style="display: flex; gap: 8px; flex-wrap: wrap;">
           <button id="ast-mount-phet-btn" type="button" style="flex: 1; min-width: 200px; padding: 10px 14px; background: #0284c7; border: 1px solid #38bdf8; border-radius: 7px; color: #ffffff; font-size: 0.8rem; font-weight: 800; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 6px;">
@@ -319,7 +319,7 @@ export function renderPhetTranspilerDrawer(props: PhetTranspilerDrawerProps): HT
             success: true,
             metadata: {
               simName: cleanName,
-              title: `PhET Legacy Flash: ${cleanName}`,
+              title: `Legacy Flash: ${cleanName}`,
               version: `Flash v${swfRes.metadata?.version || 9}`,
               originalSizeBytes: origSize,
               distilledSizeBytes: distSize,
@@ -335,7 +335,7 @@ export function renderPhetTranspilerDrawer(props: PhetTranspilerDrawerProps): HT
           setCustomSvgCode(phetResult.svgMarkup);
           setCustomAstCode(phetResult.astSource);
         } else {
-          phetError = swfRes.error || 'Failed to transpile legacy PhET SWF.';
+          phetError = swfRes.error || 'Failed to transpile legacy Flash SWF.';
         }
         return;
       }
@@ -347,10 +347,10 @@ export function renderPhetTranspilerDrawer(props: PhetTranspilerDrawerProps): HT
         setCustomSvgCode(res.svgMarkup);
         setCustomAstCode(res.astSource);
       } else {
-        phetError = res.error || 'Failed to transpile PhET bundle.';
+        phetError = res.error || 'Failed to transpile HTML5 simulation bundle.';
       }
     } catch (err: any) {
-      phetError = err?.message || 'Error processing PhET file.';
+      phetError = err?.message || 'Error processing HTML5 simulation file.';
     } finally {
       isTranspiling = false;
       renderContent();

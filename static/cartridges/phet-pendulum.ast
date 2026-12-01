@@ -1,4 +1,4 @@
-(:scene :id "phet-pendulum" :type "Sim" :oak-id "OAK-KS4-MAT-PHETPENDU" :oak-unit "ks4-mathematics-phet-pendulum" :title "PhET Pendulum Distillation" :stage "KS3/KS4 PHYSICS" :duration 10.0
+(:scene :id "phet-pendulum" :type "Sim" :oak-id "OAK-KS4-MAT-PHETPENDU" :oak-unit "ks4-mathematics-phet-pendulum" :title "Pendulum Harmonic Lab" :stage "KS3/KS4 PHYSICS" :duration 10.0
   (:vars (
     (:var :name "lengthM" :val 1.0 :min 0.4 :max 2.5 :step 0.1 :unit "m" :label "String Length (L)")
     (:var :name "gravity" :val 9.8 :min 1.6 :max 24.8 :step 0.2 :unit "m/s²" :label "Gravity (g)")

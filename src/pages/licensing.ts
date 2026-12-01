@@ -78,16 +78,16 @@ export function renderLicensingPage(): HTMLElement {
       <h2 style="font-size: 1.25rem; font-weight: 800; color: #0f172a; margin: 0 0 0.75rem 0;">Legacy Format Conversion, User Rights &amp; Trademarks</h2>
       <ul style="font-size: 0.88rem; color: #475569; line-height: 1.75; margin: 0; padding-left: 1.25rem;">
         <li>
-          <strong>100% Local On-Device Conversion:</strong> The Flash (<code style="color: #0f172a;">.swf</code>), PhET, and syllabus import tools run entirely inside your browser using clean-room open-source code. User-supplied files are never uploaded to, stored on, or redistributed by our servers.
+          <strong>100% Local On-Device Conversion:</strong> The Flash (<code style="color: #0f172a;">.swf</code>), standalone HTML5 simulation, and syllabus import tools run entirely inside your browser using clean-room open-source code. User-supplied files are never uploaded to, stored on, or redistributed by our servers.
         </li>
         <li>
-          <strong>User Content Responsibility:</strong> Teachers, schools, and learners are responsible for ensuring they own, authored, or hold the appropriate licence or permission to convert, update, or reuse any third-party <code style="color: #0f172a;">.swf</code> or curriculum file they load locally.
+          <strong>User Content Responsibility:</strong> Teachers, schools, and learners are responsible for ensuring they own, authored, or hold the appropriate licence or permission to convert, update, or reuse any third-party <code style="color: #0f172a;">.swf</code>, HTML5 simulation, or curriculum file they load locally.
         </li>
         <li>
           <strong>Sign Language Learning &amp; Training Aid:</strong> The procedural BSL and Makaton-style signing avatar is an assistive educational and practice tool to help pupils and staff learn and reinforce signs. It is not an alternative to or replacement for a qualified human BSL interpreter, Deaf tutor, or accredited Makaton training.
         </li>
         <li>
-          <strong>Independent Tooling &amp; Trademark Notice:</strong> References to third-party formats, curricula, and communication systems are descriptive only. Adobe and Flash are trademarks of Adobe Inc.; PhET is a trademark of the University of Colorado Boulder; Makaton is a registered trademark of The Makaton Charity; AQA, Edexcel, and OCR are trademarks of their respective awarding bodies. St Joseph's Curriculum Portal is an independent open-source project and is not affiliated with or endorsed by any of those organisations.
+          <strong>Independent Tooling &amp; Trademark Notice:</strong> References to third-party formats, curricula, and communication systems are descriptive only. Adobe and Flash are trademarks of Adobe Inc.; Makaton is a registered trademark of The Makaton Charity; AQA, Edexcel, and OCR are trademarks of their respective awarding bodies. St Joseph's Curriculum Portal is an independent open-source project and is not affiliated with or endorsed by any of those organisations.
         </li>
       </ul>
     </div>

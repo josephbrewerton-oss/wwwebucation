@@ -340,7 +340,7 @@
   }
 
   function extractPhetMetadata(content, fileName = 'simulation.html') {
-    let title = 'PhET Simulation';
+    let title = 'HTML5 Interactive Simulation';
     const fileLocaleMatch = fileName.match(/_([a-z]{2,3}(?:[_-][A-Za-z0-9]{2,4})?)\.(?:html?|phet)$/i);
     const fileLocale = fileLocaleMatch && fileLocaleMatch[1].toLowerCase() !== 'all' ? fileLocaleMatch[1] : undefined;
     let simName = fileName
@@ -353,7 +353,10 @@
     const headSlice = content.slice(0, 32768);
     const titleMatch = headSlice.match(/<title[^>]*>([\s\S]*?)<\/title>/i);
     if (titleMatch && titleMatch[1]) {
-      const cleanedTitle = normalizePhetText(titleMatch[1]);
+      const cleanedTitle = normalizePhetText(titleMatch[1])
+        .replace(/\s*[-–—|]\s*PhET\b.*$/i, '')
+        .replace(/\bPhET\s+Interactive\s+Simulations?\b/gi, '')
+        .trim();
       if (cleanedTitle) title = cleanedTitle;
     }
 
@@ -389,7 +392,7 @@
     }
     if (locales.length === 0) locales.push('en');
 
-    if (title === 'PhET Simulation' && stringsInfo.chipperTitle) {
+    if (title === 'HTML5 Interactive Simulation' && stringsInfo.chipperTitle) {
       title = stringsInfo.chipperTitle;
     }
 
@@ -1425,10 +1428,121 @@
     return props;
   }
 
+  function extractBiologyOdeModel(content, meta) {
+    const src = extractPhetSimSourceTail(content, meta && meta.requirejsNamespace, meta && meta.simName);
+    const numNonZero = function (re, fb) {
+      const gRe = new RegExp(re.source, 'g');
+      let m;
+      while ((m = gRe.exec(src)) !== null) {
+        const val = Number(m[1]);
+        if (Number.isFinite(val) && val !== 0) return val;
+      }
+      return fb;
+    };
+    const hasOdeSig = /\bresting_v\s*=/.test(src) && /\bgna\s*=/.test(src);
+    const restingVAbs = Math.max(40, Math.min(100, numNonZero(/\bresting_v\s*=\s*([\d.]+)/, 65)));
+    const restingV = -restingVAbs;
+    const vna = numNonZero(/\bvna\s*=\s*(-?[\d.]+)/, -115);
+    const vk = numNonZero(/\bvk\s*=\s*(-?[\d.]+)/, 12);
+    const vl = 0;
+    const gna = Math.max(10, Math.min(300, numNonZero(/\bgna\s*=\s*([\d.]+)/, 120)));
+    const gk = Math.max(5, Math.min(150, numNonZero(/\bgk\s*=\s*([\d.]+)/, 36)));
+    const gl = Math.max(0.05, Math.min(5, numNonZero(/\bgl\s*=\s*([\d.]+)/, 0.3)));
+    const cm = Math.max(0.2, Math.min(5, numNonZero(/\bcm\s*=\s*([\d.]+)/, 1)));
+    const stimJump = Math.max(5, Math.min(40, numNonZero(/setV\(\s*this\.getV\(\)\s*\+\s*([\d.]+)\s*\)/, 15)));
+
+    const m3hM = src.match(/\.m3h\s*=\s*([\d.]+)\s*\*\s*Math\.exp\(\s*-([\d.]+)\s*\*\s*Math\.pow\(\s*[^-]+-\s*([\d.]+)\s*,\s*2\s*\)\s*\)/);
+    const n4M = src.match(/\.n4\s*=\s*([\d.]+)\s*\*\s*Math\.exp\(\s*-1\s*\/\s*([\d.]+)\s*\*\s*Math\.pow\(\s*[^-]+-\s*([\d.]+)\s*,\s*2\s*\)\s*\)/);
+    const m3hAmp = m3hM && Number.isFinite(Number(m3hM[1])) ? Number(m3hM[1]) : 0.3;
+    const m3hDecay = m3hM && Number.isFinite(Number(m3hM[2])) ? Number(m3hM[2]) : 5;
+    const m3hCenter = m3hM && Number.isFinite(Number(m3hM[3])) ? Number(m3hM[3]) : 1.0;
+    const n4Amp = n4M && Number.isFinite(Number(n4M[1])) ? Number(n4M[1]) : 0.55;
+    const n4Width = n4M && Number.isFinite(Number(n4M[2])) && Number(n4M[2]) > 0.05 ? Number(n4M[2]) : 0.55;
+    const n4Center = n4M && Number.isFinite(Number(n4M[3])) ? Number(n4M[3]) : 1.75;
+
+    let naOut = 145, naIn = 10, kOut = 4, kIn = 140;
+    const nmIdx = src.indexOf('sodiumInteriorConcentration=');
+    if (nmIdx !== -1) {
+      const nmWin = src.slice(nmIdx, nmIdx + 4500);
+      const getVarVal = function (prop, fb) {
+        const pm = nmWin.match(new RegExp(prop + '=([A-Za-z_$][\\w$]*)'));
+        if (!pm) return fb;
+        const vn = pm[1].replace(/\$/g, '\\$');
+        const vm = nmWin.match(new RegExp('[,;\\s]' + vn + '=([\\d.]+)(?=[,;\\s])'));
+        return vm && Number.isFinite(Number(vm[1])) ? Number(vm[1]) : fb;
+      };
+      naIn = getVarVal('sodiumInteriorConcentration', 10);
+      naOut = getVarVal('sodiumExteriorConcentration', 145);
+      kIn = getVarVal('potassiumInteriorConcentration', 140);
+      kOut = getVarVal('potassiumExteriorConcentration', 4);
+    }
+
+    const knots = 51;
+    const dt = 0.005;
+    let v = 0;
+    let tAP = Number.POSITIVE_INFINITY;
+    let curNaOut = naOut, curNaIn = naIn, curKOut = kOut, curKIn = kIn;
+    const vmKnots = [], naGateKnots = [], kGateKnots = [], naOutKnots = [], naInKnots = [], kOutKnots = [], kInKnots = [];
+    let peakVm = restingV, troughVm = restingV;
+
+    for (let k = 0; k < knots; k++) {
+      const targetStep = Math.round((k * 0.2) / dt);
+      const prevStep = k === 0 ? 0 : Math.round(((k - 1) * 0.2) / dt);
+      for (let s = prevStep; s < targetStep; s++) {
+        const ms = s * dt;
+        if (Math.abs(ms - 1.0) < dt * 0.5 && !Number.isFinite(tAP)) {
+          v = -1 * (restingV + stimJump) - restingVAbs;
+          tAP = 0;
+        }
+        let m3h = Number.isFinite(tAP) ? m3hAmp * Math.exp(-m3hDecay * Math.pow(tAP - m3hCenter, 2)) : 0;
+        let n4 = Number.isFinite(tAP) ? n4Amp * Math.exp((-1 / n4Width) * Math.pow(tAP - n4Center, 2)) : 0;
+        if (m3h < 1e-5) m3h = 0;
+        if (n4 < 1e-5) n4 = 0;
+        v += (-dt * (gna * m3h * (v - vna) + gk * n4 * (v - vk) + gl * (v - vl))) / cm;
+        if (m3h > 0) {
+          curNaOut = Math.max(naOut - 2.0, curNaOut - m3h * dt * 0.7);
+          curNaIn = Math.min(naIn + 1.5, curNaIn + m3h * dt * 0.4);
+        } else {
+          curNaOut += (naOut - curNaOut) * Math.min(1, dt * 1.0);
+          curNaIn += (naIn - curNaIn) * Math.min(1, dt * 1.0);
+        }
+        if (n4 > 0) {
+          curKOut = Math.min(kOut + 0.5, curKOut + n4 * dt * 0.05);
+          curKIn = Math.max(kIn - 2.0, curKIn - n4 * dt * 0.5);
+        } else {
+          curKOut += (kOut - curKOut) * Math.min(1, dt * 1.0);
+          curKIn += (kIn - curKIn) * Math.min(1, dt * 1.0);
+        }
+        if (Number.isFinite(tAP)) tAP += dt;
+      }
+      const Vm = -1 * (v + restingVAbs);
+      if (Vm > peakVm) peakVm = Vm;
+      if (Vm < troughVm) troughVm = Vm;
+      const m3hNow = Number.isFinite(tAP) ? m3hAmp * Math.exp(-m3hDecay * Math.pow(tAP - m3hCenter, 2)) : 0;
+      const n4Now = Number.isFinite(tAP) ? n4Amp * Math.exp((-1 / n4Width) * Math.pow(tAP - n4Center, 2)) : 0;
+      vmKnots.push(Number(Vm.toFixed(1)));
+      naGateKnots.push(Number(Math.min(1, m3hNow / Math.max(1e-4, m3hAmp)).toFixed(2)));
+      kGateKnots.push(Number(Math.min(1, n4Now / Math.max(1e-4, n4Amp)).toFixed(2)));
+      naOutKnots.push(Number(curNaOut.toFixed(2)));
+      naInKnots.push(Number(curNaIn.toFixed(2)));
+      kOutKnots.push(Number(curKOut.toFixed(2)));
+      kInKnots.push(Number(curKIn.toFixed(2)));
+    }
+    return {
+      restingV, restingVAbs, vna, vk, vl, gna, gk, gl, cm,
+      Ena: -(vna + restingVAbs), Ek: -(vk + restingVAbs),
+      stimJump, tauLeak: Number((cm / gl).toFixed(2)),
+      naOut, naIn, kOut, kIn,
+      peakVm: Number(peakVm.toFixed(1)), troughVm: Number(troughVm.toFixed(1)),
+      extractedFromOde: hasOdeSig,
+      vmKnots, naGateKnots, kGateKnots, naOutKnots, naInKnots, kOutKnots, kInKnots
+    };
+  }
+
   function transpilePhet(content, fileName = 'simulation.html') {
     const meta = extractPhetMetadata(content, fileName);
-    const cleanId = meta.simName.replace(/[^a-z0-9_-]/gi, '-').toLowerCase() || 'phet-simulation';
-    const cleanTitle = meta.title !== 'PhET Simulation'
+    const cleanId = meta.simName.replace(/[^a-z0-9_-]/gi, '-').toLowerCase() || 'html5-simulation';
+    const cleanTitle = meta.title !== 'HTML5 Interactive Simulation' && meta.title !== 'PhET Simulation'
       ? meta.title
       : cleanId.split('-').filter(Boolean).map(s => s.charAt(0).toUpperCase() + s.slice(1)).join(' ');
     const origSizeBytes = content.length;
@@ -1485,7 +1599,7 @@
       ? 'QUANTUM & PHOTOELECTRIC PHYSICS'
       : isWave
       ? 'WAVE & OPTICAL PHYSICS'
-      : 'PhET INTERACTIVE APPARATUS';
+      : 'INTERACTIVE SCIENCE APPARATUS';
     let duration = 12.0;
     let svgText = '';
     let astSource = '';
@@ -1512,7 +1626,7 @@
       const rowsSvg = activeProps.slice(0, 4).map(function (p, idx) {
         return `<g transform="translate(556, ${176 + idx * 46})"><rect width="208" height="38" rx="7" fill="#0b1220" stroke="#1e293b" stroke-width="1"/><text x="10" y="15" fill="#94a3b8" font-size="9.5" font-weight="700">${escapeSvgText(p.label.slice(0, 26))}</text><text id="phet-readout-${idx}" x="10" y="31" fill="#e2e8f0" font-size="13" font-weight="800" font-family="monospace">${escapeSvgText(p.defaultValue + (p.unit ? ' ' + p.unit : ''))}</text></g>`;
       }).join('');
-      const metaTag = escapeSvgText(`Parsed PhET HTML5 • v${meta.version || '1.0.0'} • ${extractedSvgs.length} SVG Views • ${props.length} Controls`);
+      const metaTag = escapeSvgText(`Parsed HTML5 Sim • v${meta.version || '1.0.0'} • ${extractedSvgs.length} SVG Views • ${props.length} Controls`);
 
       svgText = `
         <rect width="800" height="480" fill="#090d16"/>
@@ -1559,7 +1673,7 @@
         (:inputs (${inputsLines.join(' ')}))
         ${gestures.length ? '(:gestures (' + gestures.join(' ') + '))' : ''}
         (:keyframes (
-          (:t 0.00 :title "Parsed PhET Apparatus" :rule "Extracted ${extractedSvgs.length} vector SVG views and ${props.length} model controls offline.")
+          (:t 0.00 :title "Parsed HTML5 Apparatus" :rule "Extracted ${extractedSvgs.length} vector SVG views and ${props.length} model controls offline.")
           (:t 1.00 :title "Continuous Kinematics" :rule "60 FPS pure-SVG vector animation verified.")
         ))
         (:bindings (${bindings.join(' ')}))
@@ -1573,7 +1687,7 @@
 
       const tabsSvg = hasParsedAssets
         ? `<g id="phet-view-tab-0" style="cursor:pointer;"><rect id="phet-view-tab-bg-0" x="32" y="82" width="154" height="22" rx="6" fill="#0284c7" stroke="#38bdf8" stroke-width="1"/><text x="109" y="97" fill="#f8fafc" font-size="10.5" font-weight="800" text-anchor="middle">Interactive Lab</text></g>` +
-          `<g id="phet-view-tab-1" style="cursor:pointer;"><rect id="phet-view-tab-bg-1" x="194" y="82" width="194" height="22" rx="6" fill="#1e293b" stroke="#38bdf8" stroke-width="1"/><text x="291" y="97" fill="#f8fafc" font-size="10.5" font-weight="800" text-anchor="middle">Parsed PhET Assets (${parsedAssetCount})</text></g>`
+          `<g id="phet-view-tab-1" style="cursor:pointer;"><rect id="phet-view-tab-bg-1" x="194" y="82" width="194" height="22" rx="6" fill="#1e293b" stroke="#38bdf8" stroke-width="1"/><text x="291" y="97" fill="#f8fafc" font-size="10.5" font-weight="800" text-anchor="middle">Parsed Bundle Assets (${parsedAssetCount})</text></g>`
         : '';
 
       let traySvg = '';
@@ -1583,7 +1697,7 @@
         const slotRoles = ['Bulb (1×R)', 'Load (2×R)', 'Coil (4×R)', 'Wire (¼R)'];
         extractedSprites.slice(0, 4).forEach(function (sp, idx) {
           const tx = 44 + idx * 122;
-          const roleHint = domainKind === 'circuit' ? slotRoles[idx % 4] : 'PhET Asset';
+          const roleHint = domainKind === 'circuit' ? slotRoles[idx % 4] : 'Bundle Asset';
           trayItems.push(`<g id="phet-toolbox-slot-${idx}" class="phet-toolbox-item" data-load-mode="${idx % 4}" transform="translate(${tx}, ${trayY + 8})" style="cursor:pointer;"><rect id="phet-toolbox-bg-${idx}" width="112" height="50" rx="7" fill="#111c33" stroke="${idx === 0 && domainKind === 'circuit' ? '#38bdf8' : '#334155'}" stroke-width="${idx === 0 && domainKind === 'circuit' ? '2' : '1'}"/><image href="${escapeSvgText(sp.dataUrl)}" x="6" y="5" width="38" height="40" preserveAspectRatio="xMidYMid meet"/><text x="49" y="24" fill="#e2e8f0" font-size="9.5" font-weight="800">${escapeSvgText(sp.label.slice(0, 11))}</text><text x="49" y="38" fill="#38bdf8" font-size="8" font-family="monospace">${escapeSvgText(roleHint)}</text></g>`);
         });
         if (trayItems.length < 4) {
@@ -1611,7 +1725,7 @@
           const cy = vpY + 24 + Math.floor(idx / 3) * 148;
           return `<g transform="translate(${cx}, ${cy})"><rect width="156" height="136" rx="10" fill="#111c33" stroke="#334155" stroke-width="1.5"/><rect x="8" y="8" width="140" height="88" rx="6" fill="#0b1220"/>${card.body}<text x="78" y="112" fill="#f8fafc" font-size="10.5" font-weight="800" text-anchor="middle">${escapeSvgText(card.label.slice(0, 18))}</text><text x="78" y="126" fill="#38bdf8" font-size="8.5" font-family="monospace" text-anchor="middle">${escapeSvgText(card.kind)}</text></g>`;
         });
-        gallerySvg = `<g id="phet-parsed-view-1" display="none"><text x="284" y="${vpY + 14}" fill="#94a3b8" font-size="10" font-weight="700" text-anchor="middle">EXTRACTED DIRECTLY FROM UPLOADED PHET HTML5 BUNDLE</text>${cards.join('')}</g>`;
+        gallerySvg = `<g id="phet-parsed-view-1" display="none"><text x="284" y="${vpY + 14}" fill="#94a3b8" font-size="10" font-weight="700" text-anchor="middle">EXTRACTED DIRECTLY FROM UPLOADED HTML5 BUNDLE</text>${cards.join('')}</g>`;
       }
 
       const p0 = activeProps[0];
@@ -1629,17 +1743,23 @@
       if (hasParsedAssets) varsLines.push(`(:var :name "activeView" :val 0 :min 0 :max 1 :step 1)`);
       const inputsLines = activeProps.map(p => `(:slider :var "${escapeAstString(p.name)}" :label "${escapeAstString(p.label)}" :min ${p.min} :max ${p.max} :step ${p.step})`);
 
+      const computedLines = [];
       const bindings = [];
       const gestures = [];
       const scopes = [];
       activeProps.slice(0, 4).forEach(function (p, idx) {
         const dec = p.step < 0.1 ? 2 : p.step < 1 ? 1 : 0;
         const unitSuf = p.unit ? ` + ' ${escapeAstString(p.unit)}'` : '';
-        bindings.push(`(:target "#phet-readout-${idx}" :attr "textContent" :expr "(Number(vars.${p.name} !== undefined ? vars.${p.name} : ${p.defaultValue})).toFixed(${dec})${unitSuf}")`);
+        if (domainKind === 'biology' && /membranePotential/i.test(p.name)) {
+          bindings.push(`(:target "#phet-readout-${idx}" :attr "textContent" :expr "(Number(vars.liveVm !== undefined ? vars.liveVm : ${p.defaultValue})).toFixed(1) + ' mV'")`);
+        } else {
+          bindings.push(`(:target "#phet-readout-${idx}" :attr "textContent" :expr "(Number(vars.${p.name} !== undefined ? vars.${p.name} : ${p.defaultValue})).toFixed(${dec})${unitSuf}")`);
+        }
       });
 
       let domainStageSvg = '';
       if (domainKind === 'biology') {
+        const bioOde = extractBiologyOdeModel(content, meta);
         const hasVar = function (n) { return activeProps.some(function (p) { return p.name === n; }); };
         if (!hasVar('stimulusStrength')) {
           varsLines.push(`(:var :name "stimulusStrength" :val 1.0 :min 0.0 :max 2.0 :step 0.05 :label "Stimulus Strength")`);
@@ -1654,16 +1774,34 @@
           `(:var :name "speedMode" :val 1 :min 0 :max 2 :step 1)`,
           `(:var :name "probeX" :val 396 :min 52 :max 515 :step 1)`,
           `(:var :name "probeY" :val 236 :min 116 :max 274 :step 1)`,
-          `(:var :name "probeReading" :val -65 :min -100 :max 80 :step 0.1)`
+          `(:var :name "probeReading" :val ${bioOde.restingV} :min -100 :max 80 :step 0.1)`
         );
 
-        const spdExpr = `(Math.round(vars.speedMode !== undefined ? vars.speedMode : 1) === 0 ? 0.45 : Math.round(vars.speedMode !== undefined ? vars.speedMode : 1) === 2 ? 1.9 : 1.0)`;
-        const phaseMsExpr = `((((t * ${spdExpr}) % 1)) * 10)`;
-        const firedExpr = `((vars.stimulusActive === undefined || vars.stimulusActive >= 0.5) && (vars.stimulusStrength === undefined ? 1 : vars.stimulusStrength) >= 0.45)`;
-        const naGateExpr = `(${firedExpr} ? Math.exp(-Math.pow((${phaseMsExpr} - 2.4) / 0.58, 2)) : 0)`;
-        const kGateExpr = `(${firedExpr} ? Math.exp(-Math.pow((${phaseMsExpr} - 4.1) / 1.05, 2)) : 0)`;
-        const subThreshExpr = `((vars.stimulusActive === undefined || vars.stimulusActive >= 0.5) ? ((vars.stimulusStrength !== undefined ? vars.stimulusStrength : 1) / 0.45) * 9.2 * Math.exp(-Math.pow((${phaseMsExpr} - 2.0) / 0.72, 2)) : 0)`;
-        const vmExpr = `(${firedExpr} ? (-65 + 106 * ${naGateExpr} - 16 * ${kGateExpr}) : (-65 + ${subThreshExpr}))`;
+        const phaseSexpr = `(* (mod (* t (if (= (round (if (= vars.speedMode nil) 1 vars.speedMode)) 0) 0.45 (if (= (round (if (= vars.speedMode nil) 1 vars.speedMode)) 2) 1.9 1.0))) 1) 10)`;
+        const makeKnotInterp = function (knots, restVal, subThreshExpr) {
+          const kStr = knots.join(' ');
+          const restBranch = subThreshExpr
+            ? `(if (and (>= act 0.5) (>= pm 1)) ${subThreshExpr} ${restVal})`
+            : `${restVal}`;
+          return `(let ((pm ${phaseSexpr}) (act (if (= vars.stimulusActive nil) 1 vars.stimulusActive)) (str (if (= vars.stimulusStrength nil) 1 vars.stimulusStrength))) (if (and (>= act 0.5) (>= str 0.45)) (let ((u (clamp (* pm 5) 0 49.999)) (i0 (floor u)) (f (- u i0))) (+ (* (- 1 f) (nth i0 ${kStr})) (* f (nth (+ i0 1) ${kStr})))) ${restBranch}))`;
+        };
+        const subThreshPassive = `(+ ${bioOde.restingV} (* (/ str 0.45) 9.5 (exp (/ (- 1 pm) ${bioOde.tauLeak}))))`;
+
+        computedLines.push(
+          `(:name "phaseMs" :expr "${phaseSexpr}")`,
+          `(:name "liveVm" :expr "${makeKnotInterp(bioOde.vmKnots, bioOde.restingV, subThreshPassive)}")`,
+          `(:name "naGate" :expr "${makeKnotInterp(bioOde.naGateKnots, 0)}")`,
+          `(:name "kGate" :expr "${makeKnotInterp(bioOde.kGateKnots, 0)}")`,
+          `(:name "naOutConc" :expr "${makeKnotInterp(bioOde.naOutKnots, bioOde.naOut)}")`,
+          `(:name "naInConc" :expr "${makeKnotInterp(bioOde.naInKnots, bioOde.naIn)}")`,
+          `(:name "kOutConc" :expr "${makeKnotInterp(bioOde.kOutKnots, bioOde.kOut)}")`,
+          `(:name "kInConc" :expr "${makeKnotInterp(bioOde.kInKnots, bioOde.kIn)}")`
+        );
+
+        const vmRef = `(vars.liveVm !== undefined ? vars.liveVm : ${bioOde.restingV})`;
+        const naRef = `(vars.naGate !== undefined ? vars.naGate : 0)`;
+        const kRef = `(vars.kGate !== undefined ? vars.kGate : 0)`;
+        const pmRef = `(vars.phaseMs !== undefined ? vars.phaseMs : ((t % 1) * 10))`;
 
         const memY = vpY + 92;
         const chartY = vpY + 194;
@@ -1672,18 +1810,21 @@
         const naIons = [0, 1, 2, 3].map(k => `<g id="phet-na-ion-${k}" transform="translate(${174 + k * 9}, ${memY - 42})"><circle r="6.5" fill="#38bdf8" stroke="#e0f2fe" stroke-width="1.3"/><text y="2.8" fill="#082f49" font-size="7.5" font-weight="900" text-anchor="middle">Na⁺</text></g>`).join('');
         const kIons = [0, 1, 2, 3].map(k => `<g id="phet-k-ion-${k}" transform="translate(${348 + k * 9}, ${memY + 42})"><circle r="6.5" fill="#a855f7" stroke="#f3e8ff" stroke-width="1.3"/><text y="2.8" fill="#ffffff" font-size="7.5" font-weight="900" text-anchor="middle">K⁺</text></g>`).join('');
 
-        domainStageSvg = `<g id="phet-biology-bench"><rect x="34" y="${vpY + 4}" width="500" height="${memY - vpY - 12}" rx="6" fill="#0c1b2e"/><rect x="34" y="${memY + 12}" width="500" height="84" rx="6" fill="#18122b"/><line x1="40" y1="${memY}" x2="528" y2="${memY}" stroke="#fbbf24" stroke-width="12" stroke-dasharray="10 4" opacity="0.65"/><g id="phet-na-channel" transform="translate(188, ${memY})"><rect x="-30" y="-22" width="16" height="44" rx="6" fill="#0284c7" stroke="#7dd3fc" stroke-width="1.6"/><rect x="14" y="-22" width="16" height="44" rx="6" fill="#0284c7" stroke="#7dd3fc" stroke-width="1.6"/><rect id="phet-na-gate" x="-14" y="-5" width="28" height="10" rx="3" fill="#38bdf8" stroke="#e0f2fe" stroke-width="1.2"/></g><g id="phet-k-channel" transform="translate(362, ${memY})"><rect x="-30" y="-22" width="16" height="44" rx="6" fill="#7c3aed" stroke="#d8b4fe" stroke-width="1.6"/><rect x="14" y="-22" width="16" height="44" rx="6" fill="#7c3aed" stroke="#d8b4fe" stroke-width="1.6"/><rect id="phet-k-gate" x="-14" y="-5" width="28" height="10" rx="3" fill="#c084fc" stroke="#f3e8ff" stroke-width="1.2"/></g><g id="phet-bio-all-ions"><circle cx="64" cy="${memY - 46}" r="4.2" fill="#38bdf8" opacity="0.55"/><circle cx="146" cy="${memY + 48}" r="4.2" fill="#a855f7" opacity="0.55"/></g>${naIons}${kIons}<g id="phet-bio-charges"><text id="phet-charge-out" x="275" y="${memY - 22}" fill="#38bdf8" font-size="11" font-weight="900" text-anchor="middle" font-family="monospace">+  +  +  +  +</text><text id="phet-charge-in" x="275" y="${memY + 32}" fill="#f472b6" font-size="11" font-weight="900" text-anchor="middle" font-family="monospace">−  −  −  −  −</text></g><g id="phet-bio-conc-overlay"><rect x="378" y="${vpY + 8}" width="150" height="32" rx="6" fill="rgba(15,23,42,0.88)" stroke="#334155" stroke-width="1"/><text x="453" y="${vpY + 21}" fill="#7dd3fc" font-size="8.5" font-weight="800" text-anchor="middle" font-family="monospace">[Na⁺] 145 mM • [K⁺] 4 mM</text><text x="453" y="${vpY + 34}" fill="#d8b4fe" font-size="8.5" font-weight="800" text-anchor="middle" font-family="monospace">In: [Na⁺] 10 • [K⁺] 140 mM</text></g><g id="phet-bio-probe" transform="translate(396, 236)" style="cursor:grab;"><circle cx="0" cy="0" r="6.5" fill="rgba(52,211,153,0.22)" stroke="#34d399" stroke-width="1.8"/><rect x="9" y="-14" width="96" height="28" rx="6" fill="#0f172a" stroke="#34d399" stroke-width="1.2"/><text id="phet-probe-zone" x="57" y="-2" fill="#94a3b8" font-size="7.2" font-weight="700" text-anchor="middle">AXOPLASM</text><text id="phet-probe-val" x="57" y="9.5" fill="#34d399" font-size="9.5" font-weight="900" text-anchor="middle" font-family="monospace">-65.0 mV</text></g><g id="phet-bio-chart-panel"><rect x="40" y="${chartY}" width="488" height="${chartH}" rx="8" fill="#060c18" stroke="#1e293b" stroke-width="1.4"/><text x="52" y="${chartY + 13}" fill="#94a3b8" font-size="8.5" font-weight="800">MEMBRANE POTENTIAL vs. TIME (:scope mV)</text><text id="phet-bio-phase-badge" x="518" y="${chartY + 13}" fill="#34d399" font-size="8.5" font-weight="800" text-anchor="end" font-family="monospace">RESTING (-65 mV)</text><polyline id="phet-bio-scope-trace" points="" fill="none" stroke="#38bdf8" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"/><circle id="phet-bio-scope-dot" cx="66" cy="${chartY + 75}" r="4.2" fill="#facc15" stroke="#ffffff" stroke-width="1.2"/></g><g id="phet-bio-controls" transform="translate(0, ${ctrlBarY})"><g id="phet-bio-stim-btn" transform="translate(40, 0)" style="cursor:pointer;"><rect id="phet-bio-stim-bg" width="112" height="26" rx="6" fill="#0284c7" stroke="#38bdf8" stroke-width="1.4"/><text id="phet-bio-stim-txt" x="56" y="16.5" fill="#f8fafc" font-size="9" font-weight="900" text-anchor="middle">⚡ Stimulate: ON</text></g><g id="phet-bio-tog-chart" transform="translate(158, 0)" style="cursor:pointer;"><rect id="phet-bio-tog-chart-bg" width="54" height="26" rx="6" fill="#0f766e"/><text x="27" y="16.5" fill="#f8fafc" font-size="8.5" font-weight="800" text-anchor="middle">Chart</text></g><g id="phet-bio-tog-charges" transform="translate(218, 0)" style="cursor:pointer;"><rect id="phet-bio-tog-charges-bg" width="58" height="26" rx="6" fill="#0f766e"/><text x="29" y="16.5" fill="#f8fafc" font-size="8.5" font-weight="800" text-anchor="middle">Charges</text></g><g id="phet-bio-tog-conc" transform="translate(282, 0)" style="cursor:pointer;"><rect id="phet-bio-tog-conc-bg" width="50" height="26" rx="6" fill="#0f766e"/><text x="25" y="16.5" fill="#f8fafc" font-size="8.5" font-weight="800" text-anchor="middle">Conc.</text></g><g id="phet-bio-tog-ions" transform="translate(338, 0)" style="cursor:pointer;"><rect id="phet-bio-tog-ions-bg" width="54" height="26" rx="6" fill="#0f766e"/><text x="27" y="16.5" fill="#f8fafc" font-size="8.5" font-weight="800" text-anchor="middle">All Ions</text></g><g id="phet-bio-spd-0" class="phet-bio-speed-slot" data-speed-mode="0" transform="translate(402, 0)" style="cursor:pointer;"><rect id="phet-bio-spd-bg-0" width="40" height="26" rx="5" fill="#1e293b"/><text x="20" y="16.5" fill="#e2e8f0" font-size="8" font-weight="800" text-anchor="middle">Slow</text></g><g id="phet-bio-spd-1" class="phet-bio-speed-slot" data-speed-mode="1" transform="translate(446, 0)" style="cursor:pointer;"><rect id="phet-bio-spd-bg-1" width="40" height="26" rx="5" fill="#0284c7"/><text x="20" y="16.5" fill="#f8fafc" font-size="8" font-weight="800" text-anchor="middle">Norm</text></g><g id="phet-bio-spd-2" class="phet-bio-speed-slot" data-speed-mode="2" transform="translate(490, 0)" style="cursor:pointer;"><rect id="phet-bio-spd-bg-2" width="38" height="26" rx="5" fill="#1e293b"/><text x="19" y="16.5" fill="#e2e8f0" font-size="8" font-weight="800" text-anchor="middle">Fast</text></g></g></g>`;
+        domainStageSvg = `<g id="phet-biology-bench"><rect x="34" y="${vpY + 4}" width="500" height="${memY - vpY - 12}" rx="6" fill="#0c1b2e"/><rect x="34" y="${memY + 12}" width="500" height="84" rx="6" fill="#18122b"/><line x1="40" y1="${memY}" x2="528" y2="${memY}" stroke="#fbbf24" stroke-width="12" stroke-dasharray="10 4" opacity="0.65"/><g id="phet-na-channel" transform="translate(188, ${memY})"><rect x="-30" y="-22" width="16" height="44" rx="6" fill="#0284c7" stroke="#7dd3fc" stroke-width="1.6"/><rect x="14" y="-22" width="16" height="44" rx="6" fill="#0284c7" stroke="#7dd3fc" stroke-width="1.6"/><rect id="phet-na-gate" x="-14" y="-5" width="28" height="10" rx="3" fill="#38bdf8" stroke="#e0f2fe" stroke-width="1.2"/></g><g id="phet-k-channel" transform="translate(362, ${memY})"><rect x="-30" y="-22" width="16" height="44" rx="6" fill="#7c3aed" stroke="#d8b4fe" stroke-width="1.6"/><rect x="14" y="-22" width="16" height="44" rx="6" fill="#7c3aed" stroke="#d8b4fe" stroke-width="1.6"/><rect id="phet-k-gate" x="-14" y="-5" width="28" height="10" rx="3" fill="#c084fc" stroke="#f3e8ff" stroke-width="1.2"/></g><g id="phet-bio-all-ions"><circle cx="64" cy="${memY - 46}" r="4.2" fill="#38bdf8" opacity="0.55"/><circle cx="146" cy="${memY + 48}" r="4.2" fill="#a855f7" opacity="0.55"/></g>${naIons}${kIons}<g id="phet-bio-charges"><text id="phet-charge-out" x="275" y="${memY - 22}" fill="#38bdf8" font-size="11" font-weight="900" text-anchor="middle" font-family="monospace">+  +  +  +  +</text><text id="phet-charge-in" x="275" y="${memY + 32}" fill="#f472b6" font-size="11" font-weight="900" text-anchor="middle" font-family="monospace">−  −  −  −  −</text></g><g id="phet-bio-conc-overlay"><rect x="366" y="${vpY + 8}" width="162" height="32" rx="6" fill="rgba(15,23,42,0.88)" stroke="#334155" stroke-width="1"/><text id="phet-conc-out" x="447" y="${vpY + 21}" fill="#7dd3fc" font-size="8.2" font-weight="800" text-anchor="middle" font-family="monospace">Out: [Na⁺] ${bioOde.naOut.toFixed(1)} • [K⁺] ${bioOde.kOut.toFixed(2)} mM</text><text id="phet-conc-in" x="447" y="${vpY + 34}" fill="#d8b4fe" font-size="8.2" font-weight="800" text-anchor="middle" font-family="monospace">In: [Na⁺] ${bioOde.naIn.toFixed(1)} • [K⁺] ${bioOde.kIn.toFixed(1)} mM</text></g><g id="phet-bio-probe" transform="translate(396, 236)" style="cursor:grab;"><circle cx="0" cy="0" r="6.5" fill="rgba(52,211,153,0.22)" stroke="#34d399" stroke-width="1.8"/><rect x="9" y="-14" width="96" height="28" rx="6" fill="#0f172a" stroke="#34d399" stroke-width="1.2"/><text id="phet-probe-zone" x="57" y="-2" fill="#94a3b8" font-size="7.2" font-weight="700" text-anchor="middle">AXOPLASM</text><text id="phet-probe-val" x="57" y="9.5" fill="#34d399" font-size="9.5" font-weight="900" text-anchor="middle" font-family="monospace">${bioOde.restingV.toFixed(1)} mV</text></g><g id="phet-bio-chart-panel"><rect x="40" y="${chartY}" width="488" height="${chartH}" rx="8" fill="#060c18" stroke="#1e293b" stroke-width="1.4"/><text x="52" y="${chartY + 13}" fill="#94a3b8" font-size="8.5" font-weight="800">MEMBRANE POTENTIAL vs. TIME (ODE mV)</text><text id="phet-bio-phase-badge" x="518" y="${chartY + 13}" fill="#34d399" font-size="8.5" font-weight="800" text-anchor="end" font-family="monospace">RESTING (${bioOde.restingV} mV)</text><polyline id="phet-bio-scope-trace" points="" fill="none" stroke="#38bdf8" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"/><circle id="phet-bio-scope-dot" cx="66" cy="${chartY + 73}" r="4.2" fill="#facc15" stroke="#ffffff" stroke-width="1.2"/></g><g id="phet-bio-controls" transform="translate(0, ${ctrlBarY})"><g id="phet-bio-stim-btn" transform="translate(40, 0)" style="cursor:pointer;"><rect id="phet-bio-stim-bg" width="112" height="26" rx="6" fill="#0284c7" stroke="#38bdf8" stroke-width="1.4"/><text id="phet-bio-stim-txt" x="56" y="16.5" fill="#f8fafc" font-size="9" font-weight="900" text-anchor="middle">⚡ Stimulate: ON</text></g><g id="phet-bio-tog-chart" transform="translate(158, 0)" style="cursor:pointer;"><rect id="phet-bio-tog-chart-bg" width="54" height="26" rx="6" fill="#0f766e"/><text x="27" y="16.5" fill="#f8fafc" font-size="8.5" font-weight="800" text-anchor="middle">Chart</text></g><g id="phet-bio-tog-charges" transform="translate(218, 0)" style="cursor:pointer;"><rect id="phet-bio-tog-charges-bg" width="58" height="26" rx="6" fill="#0f766e"/><text x="29" y="16.5" fill="#f8fafc" font-size="8.5" font-weight="800" text-anchor="middle">Charges</text></g><g id="phet-bio-tog-conc" transform="translate(282, 0)" style="cursor:pointer;"><rect id="phet-bio-tog-conc-bg" width="50" height="26" rx="6" fill="#0f766e"/><text x="25" y="16.5" fill="#f8fafc" font-size="8.5" font-weight="800" text-anchor="middle">Conc.</text></g><g id="phet-bio-tog-ions" transform="translate(338, 0)" style="cursor:pointer;"><rect id="phet-bio-tog-ions-bg" width="54" height="26" rx="6" fill="#0f766e"/><text x="27" y="16.5" fill="#f8fafc" font-size="8.5" font-weight="800" text-anchor="middle">All Ions</text></g><g id="phet-bio-spd-0" class="phet-bio-speed-slot" data-speed-mode="0" transform="translate(402, 0)" style="cursor:pointer;"><rect id="phet-bio-spd-bg-0" width="40" height="26" rx="5" fill="#1e293b"/><text x="20" y="16.5" fill="#e2e8f0" font-size="8" font-weight="800" text-anchor="middle">Slow</text></g><g id="phet-bio-spd-1" class="phet-bio-speed-slot" data-speed-mode="1" transform="translate(446, 0)" style="cursor:pointer;"><rect id="phet-bio-spd-bg-1" width="40" height="26" rx="5" fill="#0284c7"/><text x="20" y="16.5" fill="#f8fafc" font-size="8" font-weight="800" text-anchor="middle">Norm</text></g><g id="phet-bio-spd-2" class="phet-bio-speed-slot" data-speed-mode="2" transform="translate(490, 0)" style="cursor:pointer;"><rect id="phet-bio-spd-bg-2" width="38" height="26" rx="5" fill="#1e293b"/><text x="19" y="16.5" fill="#e2e8f0" font-size="8" font-weight="800" text-anchor="middle">Fast</text></g></g></g>`;
 
-        scopes.push(`(:scope :target "#phet-bio-scope-trace" :x-expr "${phaseMsExpr}" :y-expr "${vmExpr}" :samples 120 :x-range (0 10) :y-range (-90 60) :plot (66 ${chartY + 18} 450 ${chartH - 26}))`);
+        scopes.push(`(:scope :target "#phet-bio-scope-trace" :x-expr "${pmRef}" :y-expr "${vmRef}" :samples 120 :x-range (0 10) :y-range (-90 60) :plot (66 ${chartY + 18} 450 ${chartH - 26}))`);
         bindings.push(
-          `(:target "#sensor-val" :attr "textContent" :expr "'Vₘ = ' + (${vmExpr}).toFixed(1) + ' mV'")`,
-          `(:target "#phet-bio-phase-badge" :attr "textContent" :expr "(${vmExpr}) > -10 ? 'DEPOLARIZING (Na⁺ IN)' : (${kGateExpr}) > 0.35 ? 'REPOLARIZING (K⁺ OUT)' : (${vmExpr}) < -67 ? 'HYPERPOLARIZED' : 'RESTING (-65 mV)'")`,
-          `(:target "#phet-na-gate" :attr "transform" :expr "'translate(0, ' + (-${naGateExpr} * 15).toFixed(1) + ') scale(' + (1 - ${naGateExpr} * 0.72).toFixed(2) + ', 1)'")`,
-          `(:target "#phet-k-gate" :attr "transform" :expr "'translate(0, ' + (${kGateExpr} * 15).toFixed(1) + ') scale(' + (1 - ${kGateExpr} * 0.72).toFixed(2) + ', 1)'")`,
-          `(:target "#phet-bio-scope-dot" :attr "cx" :expr "(66 + (${phaseMsExpr} / 10) * 450).toFixed(1)")`,
-          `(:target "#phet-bio-scope-dot" :attr "cy" :expr "(${chartY + 18} + ${chartH - 26} - Math.max(0, Math.min(1, ((${vmExpr}) + 90) / 150)) * ${chartH - 26}).toFixed(1)")`,
-          `(:target "#phet-charge-out" :attr "textContent" :expr "(${vmExpr}) > 0 ? '−  −  −  −  −' : '+  +  +  +  +'")`,
-          `(:target "#phet-charge-in" :attr "textContent" :expr "(${vmExpr}) > 0 ? '+  +  +  +  +' : '−  −  −  −  −'")`,
+          `(:target "#sensor-val" :attr "textContent" :expr "'Vₘ = ' + (${vmRef}).toFixed(1) + ' mV'")`,
+          `(:target "#phet-bio-phase-badge" :attr "textContent" :expr "(${vmRef}) > -10 ? 'DEPOLARIZING (Na⁺ IN)' : (${kRef}) > 0.35 ? 'REPOLARIZING (K⁺ OUT)' : (${vmRef}) < ${bioOde.restingV - 2} ? 'HYPERPOLARIZED (E_K)' : 'RESTING (${bioOde.restingV} mV)'")`,
+          `(:target "#phet-na-gate" :attr "transform" :expr "'translate(0, ' + (-${naRef} * 15).toFixed(1) + ') scale(' + (1 - ${naRef} * 0.72).toFixed(2) + ', 1)'")`,
+          `(:target "#phet-k-gate" :attr "transform" :expr "'translate(0, ' + (${kRef} * 15).toFixed(1) + ') scale(' + (1 - ${kRef} * 0.72).toFixed(2) + ', 1)'")`,
+          `(:target "#phet-bio-scope-dot" :attr "cx" :expr "(66 + (${pmRef} / 10) * 450).toFixed(1)")`,
+          `(:target "#phet-bio-scope-dot" :attr "cy" :expr "(${chartY + 18} + ${chartH - 26} - Math.max(0, Math.min(1, ((${vmRef}) + 90) / 150)) * ${chartH - 26}).toFixed(1)")`,
+          `(:target "#phet-charge-out" :attr "textContent" :expr "(${vmRef}) > 0 ? '−  −  −  −  −' : '+  +  +  +  +'")`,
+          `(:target "#phet-charge-in" :attr "textContent" :expr "(${vmRef}) > 0 ? '+  +  +  +  +' : '−  −  −  −  −'")`,
+          `(:target "#phet-conc-out" :attr "textContent" :expr "'Out: [Na⁺] ' + Number(vars.naOutConc !== undefined ? vars.naOutConc : ${bioOde.naOut}).toFixed(2) + ' • [K⁺] ' + Number(vars.kOutConc !== undefined ? vars.kOutConc : ${bioOde.kOut}).toFixed(2) + ' mM'")`,
+          `(:target "#phet-conc-in" :attr "textContent" :expr "'In: [Na⁺] ' + Number(vars.naInConc !== undefined ? vars.naInConc : ${bioOde.naIn}).toFixed(2) + ' • [K⁺] ' + Number(vars.kInConc !== undefined ? vars.kInConc : ${bioOde.kIn}).toFixed(2) + ' mM'")`,
+          `(:target "#phet-probe-val" :attr "textContent" :expr "Number(vars.probeY !== undefined ? vars.probeY : 236) < 168 ? '0.0 mV (Ref)' : Number(vars.probeY !== undefined ? vars.probeY : 236) <= 214 ? (Number(vars.probeX !== undefined ? vars.probeX : 396) < 284 ? 'Na⁺ Gate (' + Number(vars.naOutConc !== undefined ? vars.naOutConc : ${bioOde.naOut}).toFixed(0) + 'mM)' : 'K⁺ Gate (' + Number(vars.kInConc !== undefined ? vars.kInConc : ${bioOde.kIn}).toFixed(0) + 'mM)') : (${vmRef}).toFixed(1) + ' mV'")`,
           `(:target "#phet-bio-chart-panel" :attr "display" :expr "vars.potentialChartVisible === undefined || vars.potentialChartVisible >= 0.5 ? 'inline' : 'none'")`,
           `(:target "#phet-bio-charges" :attr "display" :expr "vars.chargesShown === undefined || vars.chargesShown >= 0.5 ? 'inline' : 'none'")`,
           `(:target "#phet-bio-conc-overlay" :attr "display" :expr "vars.concentrationReadoutVisible === undefined || vars.concentrationReadoutVisible >= 0.5 ? 'inline' : 'none'")`,
@@ -1694,8 +1835,8 @@
           const xOff = (k - 1.5) * 8;
           const ph = (k * 0.22).toFixed(2);
           bindings.push(
-            `(:target "#phet-na-ion-${k}" :attr "transform" :expr "'translate(' + (188 + ${xOff.toFixed(1)} + Math.sin((t * 3 + ${ph}) * 6.28) * 5).toFixed(1) + ', ' + (${memY - 40} + ${naGateExpr} * (68 + ${k * 7})).toFixed(1) + ')'")`,
-            `(:target "#phet-k-ion-${k}" :attr "transform" :expr "'translate(' + (362 + ${xOff.toFixed(1)} + Math.cos((t * 3 + ${ph}) * 6.28) * 5).toFixed(1) + ', ' + (${memY + 42} - ${kGateExpr} * (68 + ${k * 7})).toFixed(1) + ')'")`
+            `(:target "#phet-na-ion-${k}" :attr "transform" :expr "'translate(' + (188 + ${xOff.toFixed(1)} + Math.sin((t * 3 + ${ph}) * 6.28) * 5).toFixed(1) + ', ' + (${memY - 40} + ${naRef} * (68 + ${k * 7})).toFixed(1) + ')'")`,
+            `(:target "#phet-k-ion-${k}" :attr "transform" :expr "'translate(' + (362 + ${xOff.toFixed(1)} + Math.cos((t * 3 + ${ph}) * 6.28) * 5).toFixed(1) + ', ' + (${memY + 42} - ${kRef} * (68 + ${k * 7})).toFixed(1) + ')'")`
           );
         }
         gestures.push(
@@ -1705,7 +1846,7 @@
           `(:phet-switch :target "#phet-bio-tog-conc" :var "concentrationReadoutVisible" :tone "560")`,
           `(:phet-switch :target "#phet-bio-tog-ions" :var "allIonsSimulated" :tone "580")`,
           `(:phet-toolbox-slot :target ".phet-bio-speed-slot" :var "speedMode" :attr "data-speed-mode")`,
-          `(:phet-probe :target "#phet-bio-probe" :domain "biology" :var-x "probeX" :var-y "probeY" :readout-var "probeReading" :min-x 52 :max-x 515 :min-y 116 :max-y 274)`
+          `(:phet-probe :target "#phet-bio-probe" :domain "biology" :var "liveVm" :var-x "probeX" :var-y "probeY" :readout-var "probeReading" :min-x 52 :max-x 515 :min-y 116 :max-y 274)`
         );
       } else if (domainKind === 'circuit') {
         const vVarName = voltProp ? voltProp.name : 'voltage';
@@ -1872,8 +2013,8 @@
       }).join('');
       const metaTag = escapeSvgText(
         hasParsedAssets
-          ? `Parsed PhET HTML5 • v${meta.version || '1.0.0'} • ${parsedAssetCount} Assets • ${props.length} Controls`
-          : `PhET Domain Workbench • v${meta.version || '1.0.0'} • ${(meta.locale || 'en').toUpperCase()}`
+          ? `Parsed HTML5 Sim • v${meta.version || '1.0.0'} • ${parsedAssetCount} Assets • ${props.length} Controls`
+          : `Interactive Lab • v${meta.version || '1.0.0'} • ${(meta.locale || 'en').toUpperCase()}`
       );
 
       svgText = `
@@ -1896,10 +2037,11 @@
       astSource = `(:scene :id "${astId}" :title "${astTitle}" :stage "${escapeAstString(stage)}" :duration ${duration}
         (:vars (${varsLines.join(' ')}))
         (:inputs (${inputsLines.join(' ')}))
+        ${computedLines.length ? '(:computed (' + computedLines.join(' ') + '))' : ''}
         ${gestures.length ? '(:gestures (' + gestures.join(' ') + '))' : ''}
         ${scopes.length ? scopes.join(' ') : ''}
         (:keyframes (
-          (:t 0.00 :title "PhET Workbench Ready" :rule "Extracted ${parsedAssetCount} bundle assets and ${props.length} controls offline.")
+          (:t 0.00 :title "Interactive Workbench Ready" :rule "Extracted ${parsedAssetCount} bundle assets and ${props.length} controls offline.")
           (:t 1.00 :title "Steady State" :rule "60 FPS pure-SVG vector kinematics verified.")
         ))
         (:bindings (${bindings.join(' ')}))

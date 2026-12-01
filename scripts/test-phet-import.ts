@@ -917,22 +917,48 @@ async function runImportSimulation() {
   const classicRes = await transpilePhetFile(classicNeuronHtml, 'neuron_en.html');
   const classicParsed = exprCtx.parseAst(classicRes.astSource);
 
-  const evalBioBinding = (target: string, attr: string, t: number, vars: Record<string, number>) => {
-    const b = (classicParsed.bindings || []).find((x: any) => x.target === target && x.attr === attr);
-    return b ? exprCtx.compileAstFn(b.expr)(t, vars, 0) : undefined;
+  const evalSceneComputed = (parsed: any, t: number, baseVars: Record<string, number>) => {
+    const vars: Record<string, number> = { ...baseVars };
+    for (const c of (parsed.computed || [])) {
+      const fn = exprCtx.compileAstFn(c.expr);
+      const val = fn(t, vars, 0);
+      if (typeof val === 'number' && Number.isFinite(val)) {
+        vars[c.name] = val;
+      }
+    }
+    return vars;
   };
-  const bioPeakSensor = evalBioBinding('#sensor-val', 'textContent', 0.24, { stimulusActive: 1, stimulusStrength: 1.0, speedMode: 1 });
-  const bioRestSensor = evalBioBinding('#sensor-val', 'textContent', 0.24, { stimulusActive: 0, stimulusStrength: 1.0, speedMode: 1 });
-  const bioSubThreshSensor = evalBioBinding('#sensor-val', 'textContent', 0.20, { stimulusActive: 1, stimulusStrength: 0.2, speedMode: 1 });
-  const bioChartHidden = evalBioBinding('#phet-bio-chart-panel', 'display', 0.24, { potentialChartVisible: 0 });
-  const bioChargesFlip = evalBioBinding('#phet-charge-out', 'textContent', 0.24, { stimulusActive: 1, stimulusStrength: 1.0, speedMode: 1 });
+  const evalBioBinding = (parsed: any, target: string, attr: string, t: number, baseVars: Record<string, number>) => {
+    const vars = evalSceneComputed(parsed, t, baseVars);
+    const b = (parsed.bindings || []).find((x: any) => x.target === target && x.attr === attr);
+    return { val: b ? exprCtx.compileAstFn(b.expr)(t, vars, 0) : undefined, vars };
+  };
+
+  const bioPeak = evalBioBinding(classicParsed, '#sensor-val', 'textContent', 0.18, { stimulusActive: 1, stimulusStrength: 1.0, speedMode: 1 });
+  const bioTrough = evalBioBinding(classicParsed, '#sensor-val', 'textContent', 0.34, { stimulusActive: 1, stimulusStrength: 1.0, speedMode: 1 });
+  const bioRest = evalBioBinding(classicParsed, '#sensor-val', 'textContent', 0.18, { stimulusActive: 0, stimulusStrength: 1.0, speedMode: 1 });
+  const bioSubThresh = evalBioBinding(classicParsed, '#sensor-val', 'textContent', 0.20, { stimulusActive: 1, stimulusStrength: 0.2, speedMode: 1 });
+  const bioChartHidden = evalBioBinding(classicParsed, '#phet-bio-chart-panel', 'display', 0.18, { potentialChartVisible: 0 });
+  const bioChargesFlip = evalBioBinding(classicParsed, '#phet-charge-out', 'textContent', 0.18, { stimulusActive: 1, stimulusStrength: 1.0, speedMode: 1 });
+  const bioConcPeakOut = evalBioBinding(classicParsed, '#phet-conc-out', 'textContent', 0.18, { stimulusActive: 1, stimulusStrength: 1.0, speedMode: 1 });
+  const bioConcTroughIn = evalBioBinding(classicParsed, '#phet-conc-in', 'textContent', 0.34, { stimulusActive: 1, stimulusStrength: 1.0, speedMode: 1 });
+
+  const hasVisiblePhetTrademark = (svg: string, ast: string): boolean => {
+    if (/PhET|PHET|University of Colorado/i.test(svg.replace(/\b(?:id|href|target|class|data-phet-[a-z-]+)\s*=\s*"[^"]*"|phet-[a-z0-9_-]+/gi, ''))) return true;
+    const svgTextLeak = [...svg.matchAll(/<text[^>]*>([\s\S]*?)<\/text>/gi)].some((m) => /phet/i.test(m[1]));
+    if (svgTextLeak) return true;
+    if (/PhET|PHET|University of Colorado/.test(ast)) return true;
+    return false;
+  };
 
   assertCheck(
-    'PhET splash logo SVG (#splash / #6ACEF5) is permanently rejected from stage output',
+    'PhET splash logo SVG (#splash / #6ACEF5) is permanently rejected & zero PhET trademark text leaks into emitted SVG/AST',
     classicRes.success &&
       classicRes.metadata?.extractedSvgCount === 0 &&
       !classicRes.svgMarkup.includes('#6ACEF5') &&
-      !classicRes.svgMarkup.includes('Layer_2'),
+      !classicRes.svgMarkup.includes('Layer_2') &&
+      !hasVisiblePhetTrademark(classicRes.svgMarkup, classicRes.astSource) &&
+      !hasVisiblePhetTrademark(cckRes.svgMarkup, cckRes.astSource),
     `svgs=${classicRes.metadata?.extractedSvgCount}`
   );
   assertCheck(
@@ -948,53 +974,70 @@ async function runImportSimulation() {
     `strings=${classicMeta.sampleStrings?.length}, props=${classicProps.map(p => p.name).join(',')}`
   );
   assertCheck(
-    'Biology workbench renders pure W3C SVG bilayer, :scope mV trace, Hodgkin-Huxley math & phet-* gestures',
+    'Biology workbench evaluates exact Hodgkin-Huxley ODE (:computed liveVm, EK-bounded undershoot, live concentrations, :scope & phet-* gestures)',
     classicRes.metadata?.synthesisMode === 'html5-parsed' &&
       classicRes.svgMarkup.includes('BIOLOGY • CELL MEMBRANE &amp; ACTION POTENTIAL') &&
       classicRes.svgMarkup.includes('id="phet-biology-bench"') &&
       classicRes.svgMarkup.includes('id="phet-bio-scope-trace"') &&
+      (classicParsed.computed || []).some((c: any) => c.name === 'liveVm') &&
+      (classicParsed.computed || []).some((c: any) => c.name === 'naOutConc') &&
       (classicParsed.scopes || []).some((s: any) => s.target === '#phet-bio-scope-trace') &&
       (classicParsed.gestures || []).some((g: any) => g.type === 'phet-switch' && g.target === '#phet-bio-stim-btn') &&
       (classicParsed.gestures || []).some((g: any) => g.type === 'phet-toolbox-slot' && g.target === '.phet-bio-speed-slot') &&
-      (classicParsed.gestures || []).some((g: any) => g.type === 'phet-probe' && g.domain === 'biology') &&
-      typeof bioPeakSensor === 'string' && parseFloat(bioPeakSensor.replace(/[^\d.-]/g, '')) > 20 &&
-      bioRestSensor === 'Vₘ = -65.0 mV' &&
-      typeof bioSubThreshSensor === 'string' && parseFloat(bioSubThreshSensor.replace(/[^\d.-]/g, '')) < -55 &&
-      bioChartHidden === 'none' &&
-      typeof bioChargesFlip === 'string' && bioChargesFlip.includes('−'),
-    `peak=${bioPeakSensor}, rest=${bioRestSensor}, sub=${bioSubThreshSensor}, chart=${bioChartHidden}, scopes=${(classicParsed.scopes || []).length}`
+      (classicParsed.gestures || []).some((g: any) => g.type === 'phet-probe' && g.domain === 'biology' && g.var === 'liveVm') &&
+      bioPeak.vars.liveVm >= 33.0 && bioPeak.vars.liveVm <= 36.5 &&
+      bioTrough.vars.liveVm >= -77.0 && bioTrough.vars.liveVm <= -75.0 &&
+      bioRest.val === 'Vₘ = -65.0 mV' &&
+      bioSubThresh.vars.liveVm >= -65.0 && bioSubThresh.vars.liveVm < -55.0 &&
+      bioPeak.vars.naOutConc < 145 && bioPeak.vars.naInConc > 10 &&
+      bioTrough.vars.kInConc < 140 && bioTrough.vars.kOutConc > 4 &&
+      typeof bioConcPeakOut.val === 'string' && bioConcPeakOut.val.includes('mM') &&
+      typeof bioConcTroughIn.val === 'string' && bioConcTroughIn.val.includes('mM') &&
+      bioChartHidden.val === 'none' &&
+      typeof bioChargesFlip.val === 'string' && bioChargesFlip.val.includes('−'),
+    `peak=${bioPeak.val} (${bioPeak.vars.liveVm}), trough=${bioTrough.val} (${bioTrough.vars.liveVm}), rest=${bioRest.val}, sub=${bioSubThresh.val} (${bioSubThresh.vars.liveVm}), naOut=${bioPeak.vars.naOutConc}, kIn=${bioTrough.vars.kInConc}`
   );
 
-  // Biology spatial probe solver check in ast-phet-gestures.js
-  const bioProbeOut = PhetGestures.solveProbeReading('biology', 200, 140, { stimulusActive: 1, membranePotential: -65 });
-  const bioProbeNa = PhetGestures.solveProbeReading('biology', 190, 190, { stimulusActive: 1, membranePotential: 35 });
-  const bioProbeIn = PhetGestures.solveProbeReading('biology', 396, 240, { stimulusActive: 1, membranePotential: -65 });
+  // Biology spatial probe solver & explicit resetVars checks in ast-phet-gestures.js
+  const bioProbeOut = PhetGestures.solveProbeReading('biology', 200, 140, { stimulusActive: 1, liveVm: 34.9 }, { valueVar: 'liveVm', memTop: 168, memBot: 214, midX: 284 });
+  const bioProbeNa = PhetGestures.solveProbeReading('biology', 190, 190, { stimulusActive: 1, liveVm: 34.9, naOutConc: 141 }, { valueVar: 'liveVm', memTop: 168, memBot: 214, midX: 284 });
+  const bioProbeIn = PhetGestures.solveProbeReading('biology', 396, 240, { stimulusActive: 1, liveVm: 34.9 }, { valueVar: 'liveVm', memTop: 168, memBot: 214, midX: 284 });
+  mockVm.engine.vars.customResetTest = 99;
+  registeredActions['phet-reset-workbench']({ resetVars: 'customResetTest=42,speedMode=1' }, mockVm.engine.scene, mockVm);
   assertCheck(
-    'Biology spatial micro-electrode probe solver reads Extracellular, Na+ Gate, and Axoplasm accurately',
+    'Biology spatial micro-electrode probe reads liveVm & explicit bounds; phet-reset-workbench honors g.resetVars',
     bioProbeOut.formatted === '0.0 mV (Ref)' &&
       bioProbeNa.zone === 'Na⁺ Channel' &&
-      bioProbeIn.formatted === '-65.0 mV' &&
-      bioProbeIn.zone === 'Axoplasm (Inside)',
-    `out=${bioProbeOut.formatted}, na=${bioProbeNa.zone}, in=${bioProbeIn.formatted}`
+      bioProbeNa.formatted === 'Na⁺ Gate (141mM)' &&
+      bioProbeIn.formatted === '34.9 mV' &&
+      bioProbeIn.zone === 'Axoplasm (Inside)' &&
+      mockVm.engine.vars.customResetTest === 42 &&
+      mockVm.engine.vars.speedMode === 1,
+    `out=${bioProbeOut.formatted}, na=${bioProbeNa.zone}/${bioProbeNa.formatted}, in=${bioProbeIn.formatted}, resetCustom=${mockVm.engine.vars.customResetTest}`
   );
 
   // Standalone static/player/ast-phet-bridge.js parity check on classic Almond Biology bundle
   const standaloneBioRes = standaloneSecCtx.ASTPhetBridge.transpilePhet(classicNeuronHtml, 'neuron_en.html');
   const parsedStandaloneBio = exprCtx.parseAst(standaloneBioRes.astSource);
+  const standaloneBioPeak = evalBioBinding(parsedStandaloneBio, '#sensor-val', 'textContent', 0.18, { stimulusActive: 1, stimulusStrength: 1.0, speedMode: 1 });
+  const standaloneBioTrough = evalBioBinding(parsedStandaloneBio, '#sensor-val', 'textContent', 0.34, { stimulusActive: 1, stimulusStrength: 1.0, speedMode: 1 });
   assertCheck(
-    'Standalone ast-phet-bridge.js parity (splash blocked, Biology workbench, :scope, PropertySet controls)',
+    'Standalone ast-phet-bridge.js parity (exact ODE computed tables, splash blocked, zero PhET text, :scope, PropertySet controls)',
     standaloneBioRes.metadata.synthesisMode === 'html5-parsed' &&
       standaloneBioRes.metadata.extractedSvgCount === 0 &&
       standaloneBioRes.metadata.extractedPropertyCount === 5 &&
       standaloneBioRes.stage.includes('BIOLOGY') &&
       standaloneBioRes.svgText.includes('id="phet-biology-bench"') &&
       !standaloneBioRes.svgText.includes('#6ACEF5') &&
+      !hasVisiblePhetTrademark(standaloneBioRes.svgText, standaloneBioRes.astSource) &&
+      standaloneBioPeak.vars.liveVm >= 33.0 && standaloneBioPeak.vars.liveVm <= 36.5 &&
+      standaloneBioTrough.vars.liveVm >= -77.0 && standaloneBioTrough.vars.liveVm <= -75.0 &&
       (parsedStandaloneBio.scopes || []).some((s: any) => s.target === '#phet-bio-scope-trace') &&
-      (parsedStandaloneBio.gestures || []).some((g: any) => g.type === 'phet-probe' && g.domain === 'biology'),
-    `mode=${standaloneBioRes.metadata.synthesisMode}, svgs=${standaloneBioRes.metadata.extractedSvgCount}, props=${standaloneBioRes.metadata.extractedPropertyCount}, stage=${standaloneBioRes.stage}`
+      (parsedStandaloneBio.gestures || []).some((g: any) => g.type === 'phet-probe' && g.domain === 'biology' && g.var === 'liveVm'),
+    `mode=${standaloneBioRes.metadata.synthesisMode}, peak=${standaloneBioPeak.vars.liveVm}, trough=${standaloneBioTrough.vars.liveVm}, stage=${standaloneBioRes.stage}`
   );
 
-  // Real uploaded PhET Neuron 1.1.38 bundle fixture check (if present locally)
+  // Real uploaded Neuron 1.1.38 bundle fixture check (if present locally)
   const neuronFixturePath = path.join(process.cwd(), 'public/assets/aistudio/neuron_en_303a0583.html');
   if (fs.existsSync(neuronFixturePath)) {
     const neuronHtml = fs.readFileSync(neuronFixturePath, 'utf8');
@@ -1002,8 +1045,13 @@ async function runImportSimulation() {
     const neuronRes = await transpilePhetFile(neuronHtml, 'neuron_en.html');
     const neuronStandalone = standaloneSecCtx.ASTPhetBridge.transpilePhet(neuronHtml, 'neuron_en.html');
     const neuronParsed = exprCtx.parseAst(neuronRes.astSource);
+    const neuronStandaloneParsed = exprCtx.parseAst(neuronStandalone.astSource);
+    const realPeak = evalBioBinding(neuronParsed, '#sensor-val', 'textContent', 0.18, { stimulusActive: 1, stimulusStrength: 1.0, speedMode: 1 });
+    const realTrough = evalBioBinding(neuronParsed, '#sensor-val', 'textContent', 0.34, { stimulusActive: 1, stimulusStrength: 1.0, speedMode: 1 });
+    const realRest = evalBioBinding(neuronParsed, '#sensor-val', 'textContent', 0.0, { stimulusActive: 0, stimulusStrength: 1.0, speedMode: 1 });
+    const realStandalonePeak = evalBioBinding(neuronStandaloneParsed, '#sensor-val', 'textContent', 0.18, { stimulusActive: 1, stimulusStrength: 1.0, speedMode: 1 });
     assertCheck(
-      'Real PhET Neuron 1.1.38 fixture blocks splash logo, extracts controls & builds Biology :scope workbench',
+      'Real Neuron 1.1.38 fixture extracts exact ModifiedHodgkinHuxleyModel ODE (peak ~+34.9 mV, EK-bounded trough -76.6 mV, zero PhET text)',
       neuronRes.success &&
         neuronMeta.title === 'Neuron 1.1.38' &&
         (neuronMeta.sampleStrings?.length || 0) >= 10 &&
@@ -1012,11 +1060,17 @@ async function runImportSimulation() {
         neuronRes.metadata?.synthesisMode === 'html5-parsed' &&
         neuronRes.svgMarkup.includes('id="phet-biology-bench"') &&
         !neuronRes.svgMarkup.includes('#6ACEF5') &&
+        !hasVisiblePhetTrademark(neuronRes.svgMarkup, neuronRes.astSource) &&
+        !hasVisiblePhetTrademark(neuronStandalone.svgText, neuronStandalone.astSource) &&
+        realRest.vars.liveVm === -65 &&
+        realPeak.vars.liveVm >= 33.5 && realPeak.vars.liveVm <= 36.5 &&
+        realTrough.vars.liveVm >= -77.0 && realTrough.vars.liveVm <= -75.0 &&
+        Math.abs(realPeak.vars.liveVm - realStandalonePeak.vars.liveVm) < 0.05 &&
         (neuronParsed.scopes || []).some((s: any) => s.target === '#phet-bio-scope-trace') &&
         neuronStandalone.metadata.extractedSvgCount === 0 &&
         neuronStandalone.stage.includes('BIOLOGY') &&
         neuronStandalone.svgText.includes('id="phet-biology-bench"'),
-      `title=${neuronMeta.title}, strings=${neuronMeta.sampleStrings?.length}, svgs=${neuronRes.metadata?.extractedSvgCount}, props=${neuronRes.metadata?.extractedPropertyCount}, mode=${neuronRes.metadata?.synthesisMode}`
+      `title=${neuronMeta.title}, rest=${realRest.vars.liveVm}, peak=${realPeak.vars.liveVm}/${realStandalonePeak.vars.liveVm}, trough=${realTrough.vars.liveVm}, props=${neuronRes.metadata?.extractedPropertyCount}`
     );
   }
 

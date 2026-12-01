@@ -34,10 +34,10 @@ export async function buildBuiltinPhetCartridge(key: SupportedPhetPreset): Promi
   const cart: CartridgeDefinition = {
     id: simId,
     title: model.title,
-    stage: model.stage || 'PHET DISTILLED',
+    stage: model.stage || 'SCIENCE LAB',
     category: model.subject || 'Physics',
     type: 'Sim',
-    desc: `PhET simulation transpiled to AST & hardware-accelerated SVG (< 4 KB payload). Invariants: ${model.invariants.join(', ')}.`,
+    desc: `Interactive science simulation compiled to AST & hardware-accelerated SVG (< 4 KB payload). Invariants: ${model.invariants.join(', ')}.`,
     icon: '⚛️',
     source: 'phet',
     svgMarkup: model.generateSvg(),

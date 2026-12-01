@@ -316,7 +316,7 @@ export async function importSingleCartridgeFileDetailed(
   ) {
     const phetRes = await transpilePhetFile(text, file.name);
     if (!phetRes.success || !phetRes.svgMarkup || !phetRes.astSource) {
-      throw new Error(phetRes.error || `Failed to transpile PhET simulation "${file.name}".`);
+      throw new Error(phetRes.error || `Failed to transpile HTML5 simulation "${file.name}".`);
     }
     const cleanId = sanitizeId(
       (phetRes.metadata?.simName || file.name).replace(/\.(html|htm|json|phet)$/i, ''),
@@ -325,16 +325,16 @@ export async function importSingleCartridgeFileDetailed(
     const ratio = phetRes.metadata?.compressionRatio || '99.8% smaller';
     const cart: CartridgeDefinition = {
       id: cleanId,
-      title: phetRes.metadata?.title || `PhET: ${humanizeFileStem(cleanId)}`,
-      stage: 'PHET INTERACTIVE',
+      title: phetRes.metadata?.title || `Science Sim: ${humanizeFileStem(cleanId)}`,
+      stage: 'HTML5 SIMULATION',
       category: 'Science',
       type: 'Sim',
-      desc: `Distilled from ${((phetRes.metadata?.originalSizeBytes || text.length) / 1024).toFixed(0)} KB PhET bundle to native SVG + AST (${ratio}) with zero cloud leakage.`,
+      desc: `Distilled from ${((phetRes.metadata?.originalSizeBytes || text.length) / 1024).toFixed(0)} KB HTML5 simulation bundle to native SVG + AST (${ratio}) with zero cloud leakage.`,
       icon: '⚛️',
       source: 'phet',
       svgMarkup: phetRes.svgMarkup,
       astSource: phetRes.astSource,
-      author: 'University of Colorado Boulder (PhET)',
+      author: 'Imported HTML5 Bundle (Local)',
       version: phetRes.metadata?.version || '1.0.0',
       invariants: phetRes.metadata?.detectedInvariants || ['Physical Conservation Law'],
       createdAt: Date.now(),
@@ -344,8 +344,8 @@ export async function importSingleCartridgeFileDetailed(
     return {
       cartridge: cart,
       detectedFormat: 'phet',
-      formatLabel: 'PhET Simulation (Distilled)',
-      summary: `⚛️ Auto-detected PhET simulation → distilled "${cart.title}" (${ratio}) into offline SVG + AST.`,
+      formatLabel: 'HTML5 Simulation (Distilled)',
+      summary: `⚛️ Auto-detected HTML5 simulation → distilled "${cart.title}" (${ratio}) into offline SVG + AST.`,
     };
   }
 
@@ -561,7 +561,7 @@ export async function importSingleCartridgeFileDetailed(
   }
 
   throw new Error(
-    `Unsupported file format: "${file.name}". Drop or choose .astb, .ast, .ast.svg, .svg, Flash .swf, PhET .html/.phet, or Cartridge .json.`
+    `Unsupported file format: "${file.name}". Drop or choose .astb, .ast, .ast.svg, .svg, Flash .swf, HTML5 Sim .html, or Cartridge .json.`
   );
 }
 

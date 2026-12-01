@@ -1,4 +1,4 @@
-(:scene :id "phet-faraday" :type "Sim" :oak-id "OAK-KS4-SCI-PHETFARAD" :oak-unit "ks4-science-phet-faraday" :title "PhET Faraday's Induction Distillation" :stage "KS4 PHYSICS" :duration 14.0
+(:scene :id "phet-faraday" :type "Sim" :oak-id "OAK-KS4-SCI-PHETFARAD" :oak-unit "ks4-science-phet-faraday" :title "Faraday's Electromagnetic Induction" :stage "KS4 PHYSICS" :duration 14.0
   (:vars (
     (:var :name "magnetOffset" :val 0 :min -150 :max 150 :step 5 :unit "mm" :label "Magnet Position Offset")
     (:var :name "coilTurns" :val 4 :min 1 :max 8 :step 1 :unit "turns" :label "Solenoid Turns (N)")

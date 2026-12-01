@@ -350,22 +350,22 @@ export function createPlayerDrawerController(
       .toLowerCase()
       .replace(/[^a-z0-9_-]/g, '-') || `phet-${Date.now().toString(36)}`;
     const cleanTitle =
-      phetMeta?.title || `PhET: ${cleanId.replace(/[-_]/g, ' ').replace(/\b\w/g, (c: string) => c.toUpperCase())}`;
+      phetMeta?.title || `Science Sim: ${cleanId.replace(/[-_]/g, ' ').replace(/\b\w/g, (c: string) => c.toUpperCase())}`;
     const isLegacySwf = Boolean(phetMeta?.isFlashSwf);
     const cart: CartridgeDefinition = {
       id: cleanId.startsWith('phet-') || isLegacySwf ? cleanId : `phet-${cleanId}`,
       title: cleanTitle,
-      stage: isLegacySwf ? 'FLASH TRANSLATED' : 'PHET INTERACTIVE',
+      stage: isLegacySwf ? 'FLASH TRANSLATED' : 'HTML5 SIMULATION',
       category: isLegacySwf ? 'Imported Flash' : 'Science',
       type: 'Sim',
       desc: phetMeta
-        ? `Distilled from ${((phetMeta.originalSizeBytes || 0) / 1024).toFixed(0)} KB PhET bundle to ${(phetMeta.distilledSizeBytes / 1024).toFixed(1)} KB native SVG + AST (${phetMeta.compressionRatio}).`
-        : 'Distilled PhET simulation running 100% offline as native SVG + AST.',
+        ? `Distilled from ${((phetMeta.originalSizeBytes || 0) / 1024).toFixed(0)} KB HTML5 simulation bundle to ${(phetMeta.distilledSizeBytes / 1024).toFixed(1)} KB native SVG + AST (${phetMeta.compressionRatio}).`
+        : 'Distilled HTML5 simulation running 100% offline as native SVG + AST.',
       icon: isLegacySwf ? '⚡' : '⚛️',
       source: isLegacySwf ? 'imported' : 'phet',
       svgMarkup: res.svgMarkup,
       astSource: res.astSource,
-      author: 'University of Colorado Boulder (PhET)',
+      author: 'Imported HTML5 Bundle (Local)',
       version: phetMeta?.version || '1.0.0',
       invariants: phetMeta?.detectedInvariants || ['Physical Conservation Law'],
       createdAt: Date.now(),
@@ -490,7 +490,7 @@ export function createPlayerDrawerController(
 
   function renderPhetPanelInto(targetEl: HTMLElement, onClosePanel: () => void) {
     targetEl.innerHTML =
-      '<div style="padding:12px; font-size:0.8rem; color:#94a3b8;">⏳ Loading Full PhET Simulation Transpiler...</div>';
+      '<div style="padding:12px; font-size:0.8rem; color:#94a3b8;">⏳ Loading HTML5 Simulation Transpiler...</div>';
     loadPhetDrawerModule()
       .then(({ renderPhetTranspilerDrawer }) => {
         if (state.pageDisposed || !targetEl.isConnected) return;
@@ -505,7 +505,7 @@ export function createPlayerDrawerController(
         targetEl.replaceChildren(drawerEl);
       })
       .catch((err) => {
-        targetEl.textContent = `Could not load PhET Importer: ${err?.message || 'offline error'}`;
+        targetEl.textContent = `Could not load HTML5 Simulation Importer: ${err?.message || 'offline error'}`;
       });
   }
 

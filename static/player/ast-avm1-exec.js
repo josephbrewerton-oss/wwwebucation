@@ -530,6 +530,7 @@
         const kl = key.toLowerCase();
         if (kl === '__proto__') {
           obj._proto = (val && typeof val === 'object') ? val : null;
+          if (typeof obj._markStepActive === 'function') obj._markStepActive();
           if (obj._hasInteractiveHandler()) obj._ensurePointerListeners();
           return;
         }
@@ -560,16 +561,21 @@
           kl === 'ondragover' ||
           kl === 'ondragout'
         );
+        const isEfHandler = kl === 'onenterframe';
         if (this.caseInsensitive) {
           for (const k in obj._vars) {
             if (k.toLowerCase() === kl) {
               obj._vars[k] = val;
+              if (isEfHandler && val && typeof obj._markStepActive === 'function') obj._markStepActive();
               if (isPtrHandler) obj._ensurePointerListeners();
               return;
             }
           }
         }
         obj._vars[key] = val;
+        if (isEfHandler && val && typeof obj._markStepActive === 'function') {
+          obj._markStepActive();
+        }
         if (isPtrHandler) {
           obj._ensurePointerListeners();
         }
@@ -604,6 +610,9 @@
       }
 
       if (typeof obj === 'object' || typeof obj === 'function') {
+        if ((key === 'onEnterFrame' || (this.caseInsensitive && key.toLowerCase() === 'onenterframe')) && typeof val === 'function') {
+          this._anyProtoHasEf = true;
+        }
         if (this._hasAnyAccessors) {
           const acc = this._findAccessor(obj, key);
           if (acc) {

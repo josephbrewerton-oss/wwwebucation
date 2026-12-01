@@ -280,9 +280,9 @@ export function buildOptionsHtml(selectedId: string): string {
     <optgroup label="🌍 Geography &amp; Portal Showcase" style="background:#0f172a; color:#60a5fa;">
       ${renderOpts(geoOtherOpts)}
     </optgroup>
-    <optgroup label="⚛️ PhET Distillations" style="background:#0f172a; color:#38bdf8;">
+    <optgroup label="⚛️ Interactive Science Models" style="background:#0f172a; color:#38bdf8;">
       ${renderOpts(phetLabs)}
-      <option value="__open_local__">📥 Import Local PhET (.html / .phet) or SWF...</option>
+      <option value="__open_local__">📥 Import Local HTML5 Sim (.html) or SWF...</option>
     </optgroup>
     <optgroup label="🔍 Discovery" style="background:#0f172a; color:#94a3b8;">
       <option value="__custom_find__">🔍 Search &amp; Filter All Labs Below...</option>

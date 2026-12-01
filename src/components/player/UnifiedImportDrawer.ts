@@ -48,7 +48,7 @@ export function renderUnifiedImportDrawer(props: UnifiedImportDrawerProps): HTML
   const subEl = document.createElement('div');
   subEl.style.cssText = 'font-size:0.76rem; color:#94a3b8; margin-top:2px;';
   subEl.textContent =
-    'One drop-box for Native Cartridges (.astb, .ast, .ast.svg, .svg), PhET HTML5 (.html, .phet), Legacy Flash (.swf), and .json — 100% offline.';
+    'One drop-box for Native Cartridges (.astb, .ast, .ast.svg, .svg), HTML5 Sims (.html), Legacy Flash (.swf), and .json — 100% offline.';
   titleWrap.append(titleEl, subEl);
 
   const controlsWrap = document.createElement('div');
@@ -56,7 +56,7 @@ export function renderUnifiedImportDrawer(props: UnifiedImportDrawerProps): HTML
 
   const tabs: Array<{ id: UnifiedImportTab; label: string }> = [
     { id: 'auto', label: '📥 Auto-Import (Any File)' },
-    { id: 'phet', label: '⚛️ PhET Inspector' },
+    { id: 'phet', label: '⚛️ HTML5 Sim Inspector' },
     { id: 'swf', label: '⚡ Flash Run-to-Convert' },
   ];
 
@@ -119,7 +119,7 @@ export function renderUnifiedImportDrawer(props: UnifiedImportDrawerProps): HTML
   const hint = document.createElement('div');
   hint.style.cssText = 'font-size:0.78rem; color:#cbd5e1; max-width:640px; margin:0 auto 14px; line-height:1.45;';
   hint.textContent =
-    'Automatically detects binary bytecode (.astb), declarative scripts (.ast), vector capsules (.ast.svg / .svg), companion pairs (.astb + .svg or .ast + .svg), PhET HTML5 bundles (.html / .phet), legacy Adobe Flash (.swf), and Cartridge .json — saves privately to your offline Local Vault and launches immediately.';
+    'Automatically detects binary bytecode (.astb), declarative scripts (.ast), vector capsules (.ast.svg / .svg), companion pairs (.astb + .svg or .ast + .svg), standalone HTML5 simulation bundles (.html), legacy Adobe Flash (.swf), and Cartridge .json — saves privately to your offline Local Vault and launches immediately.';
 
   const pickBtn = document.createElement('button');
   pickBtn.type = 'button';
@@ -130,7 +130,7 @@ export function renderUnifiedImportDrawer(props: UnifiedImportDrawerProps): HTML
   const formatsLine = document.createElement('div');
   formatsLine.style.cssText =
     'margin-top:12px; font-size:0.72rem; color:#94a3b8; font-family:ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;';
-  formatsLine.textContent = '.astb  ·  .ast  ·  .ast.svg  ·  .svg  ·  .html / .phet  ·  .swf  ·  .json';
+  formatsLine.textContent = '.astb  ·  .ast  ·  .ast.svg  ·  .svg  ·  .html  ·  .swf  ·  .json';
 
   dropZone.append(fileInput, headline, hint, pickBtn, formatsLine);
 
@@ -178,7 +178,7 @@ export function renderUnifiedImportDrawer(props: UnifiedImportDrawerProps): HTML
 
   const quickLabel = document.createElement('span');
   quickLabel.style.cssText = 'font-size:0.74rem; font-weight:700; color:#94a3b8;';
-  quickLabel.textContent = 'Or try an instant built-in distilled PhET lab:';
+  quickLabel.textContent = 'Or try an instant built-in interactive science lab:';
   quickStrip.appendChild(quickLabel);
 
   QUICK_PHET_PRESETS.forEach((item) => {

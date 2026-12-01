@@ -91,7 +91,7 @@
 
   <!-- Header -->
   <text x="400" y="38" fill="#f8fafc" font-size="20.5" font-weight="900" text-anchor="middle" font-family="system-ui, sans-serif">
-    PhET Distilled: Faraday's Law &amp; Electromagnetic Flux Induction
+    Interactive Lab: Faraday's Law &amp; Electromagnetic Flux Induction
   </text>
   <text x="400" y="61" fill="#94a3b8" font-size="12.5" font-weight="600" text-anchor="middle" font-family="system-ui, sans-serif">
     Drag the Permanent Magnet or Use Arrow Keys to Induce Electromotive Force (EMF)

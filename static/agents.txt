@@ -22,7 +22,7 @@ Data-Protection: UK GDPR Art. 25, KCSIE, CAADCA/SOPIPA & DPDP Sec 5(3) Compliant
 # - Verified Data & Online-Use Savings (Measured vs. Conventional EdTech):
 #     * Initial Boot: ~28.5 KB total gzipped vs. 2.5–8 MB typical SPA (~99% saved; <1s on 2G).
 #     * All 79 Interactive Modules: ~325 KB total gzipped (~4.1 KB avg/module, ~6.1 KB/book)
-#       vs. 150–400 MB conventional HTML5/PhET/SCORM suites (>99.8% saved).
+#       vs. 150–400 MB conventional HTML5/SCORM simulation suites (>99.8% saved).
 #     * BSL/Makaton Interpreter: ~64 KB gzipped vector avatar+lexicon vs. 150–300 MB per 30m
 #       video stream (~99.97% saved; 0 bps streaming).
 #     * Full Platform Offline Footprint: ~570 KB gzipped cached once -> 0 bytes/session ongoing
@@ -62,8 +62,8 @@ Data-Protection: UK GDPR Art. 25, KCSIE, CAADCA/SOPIPA & DPDP Sec 5(3) Compliant
 #   executeSiteDirective() allowlist so the Hypervisor always retains authority.
 # - Fixed WASM Linear Memory: Strictly operates in a 7-page (448 KB) WASM linear memory
 #   pool with zero dynamic heap allocations (no GC spikes) during 60 FPS physics loops.
-# - 20–45x Lighter Than PhET: Boots in < 15 ms with < 8 MB RAM footprint (vs PhET's 2–5 MB
-#   bundle, 1,200–2,500 ms boot time, and 45–90 MB RAM usage).
+# - 20–45x Lighter Than Legacy Simulation Suites: Boots in < 15 ms with < 8 MB RAM footprint
+#   (vs 2–5 MB monolithic HTML5 bundles, 1,200–2,500 ms boot time, and 45–90 MB RAM usage).
 # - Tri-Mode Execution: Supports :Sim (continuous 60 FPS kinematics), :Slide (discrete
 #   exploratory decks), and :Film (linear narrative choreography with time curves).
 # - Negative-Space Compound Vectorization: Employs fill-rule="evenodd" compound paths

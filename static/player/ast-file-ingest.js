@@ -187,7 +187,7 @@
                   const scene = {
                     id: result.id || id,
                     title: result.title || filename,
-                    stage: result.stage || 'PhET TRANSLATED',
+                    stage: result.stage || 'HTML5 SIMULATION',
                     duration: result.duration || 12.0,
                     svgText: result.svgText,
                     keyframes: (parsed && parsed.keyframes) || [],
@@ -207,10 +207,10 @@
                   });
                   resolve(loaded);
                 } else {
-                  throw new Error(`PhET bundle detected but ASTPhetBridge is not loaded.`);
+                  throw new Error(`HTML5 simulation bundle detected but bridge module is not loaded.`);
                 }
               } else {
-                throw new Error(`Unsupported file extension: .${ext}. Expected .json, .ast, .svg, .html (PhET), or SlideScript.`);
+                throw new Error(`Unsupported file extension: .${ext}. Expected .json, .ast, .svg, .html, or SlideScript.`);
               }
             }
           } catch (parseErr) {

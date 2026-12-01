@@ -1,4 +1,4 @@
-(:scene :id "phet-ohms-law" :type "Sim" :oak-id "OAK-KS4-SCI-PHETOHMS" :oak-unit "ks4-science-phet-ohms-law" :title "PhET Ohm's Law Distillation" :stage "KS3/KS4 PHYSICS" :duration 12.0
+(:scene :id "phet-ohms-law" :type "Sim" :oak-id "OAK-KS4-SCI-PHETOHMS" :oak-unit "ks4-science-phet-ohms-law" :title "Ohm's Law Circuit Lab" :stage "KS3/KS4 PHYSICS" :duration 12.0
   (:vars (
     (:var :name "voltage" :val 12.0 :min 1.5 :max 24.0 :step 0.5 :unit "V" :label "Source Voltage (V)")
     (:var :name "resistance" :val 4.0 :min 1.0 :max 12.0 :step 0.5 :unit "Ω" :label "Load Resistance (Ω)")

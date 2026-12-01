@@ -112,7 +112,7 @@ export function renderDevStudioDrawer(props: DevStudioDrawerProps): HTMLElement 
     { id: 'inspector', label: '🎯 Live Inspector' },
     { id: 'templates', label: '🚀 Scratchpad Templates' },
     { id: 'swf', label: '📦 SWF / Flash Importer', title: 'Transpile legacy Adobe Flash (.swf) into modern SVG + AST vectors' },
-    { id: 'phet', label: '⚛️ PhET Importer', title: 'Transpile PhET simulations into lightweight 3.5 KB AST S-Expressions' },
+    { id: 'phet', label: '⚛️ HTML5 Sim Importer', title: 'Transpile standalone HTML5 simulations into lightweight 3.5 KB AST S-Expressions' },
   ];
 
   tabs.forEach((t) => {
@@ -334,7 +334,7 @@ export function renderDevStudioDrawer(props: DevStudioDrawerProps): HTMLElement 
       });
   } else if (studioTab === 'phet') {
     const phetHost = document.createElement('div');
-    phetHost.innerHTML = `<div style="padding: 1rem; color: var(--stj-text-muted, #94a3b8); font-size: 0.78rem;">Loading PhET Transpiler…</div>`;
+    phetHost.innerHTML = `<div style="padding: 1rem; color: var(--stj-text-muted, #94a3b8); font-size: 0.78rem;">Loading HTML5 Simulation Transpiler…</div>`;
     contentArea.appendChild(phetHost);
     import('./PhetTranspilerDrawer')
       .then(({ renderPhetTranspilerDrawer }) => {
@@ -349,7 +349,7 @@ export function renderDevStudioDrawer(props: DevStudioDrawerProps): HTMLElement 
         );
       })
       .catch(() => {
-        phetHost.innerHTML = `<div style="padding: 1rem; color: #f87171; font-size: 0.78rem;">Failed to load PhET Transpiler module.</div>`;
+        phetHost.innerHTML = `<div style="padding: 1rem; color: #f87171; font-size: 0.78rem;">Failed to load HTML5 Simulation Transpiler module.</div>`;
       });
   }
 

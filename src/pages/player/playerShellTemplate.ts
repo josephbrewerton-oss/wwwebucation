@@ -192,7 +192,7 @@ export function renderPlayerShellHtml(params: PlayerShellTemplateParams): string
           </button>
 
           <div id="player-teacher-tools-group" style="display:none; align-items:center; gap:8px; flex-wrap:wrap; padding-left:6px; border-left:1px solid #334155;">
-            <button type="button" id="player-btn-open" aria-expanded="false" style="padding:4px 10px; border-radius:6px; background:#1e293b; color:#38bdf8; border:1px solid #0284c7; font-size:0.76rem; font-weight:700; cursor:pointer; display:inline-flex; align-items:center; gap:4px; white-space:nowrap;" title="Import any teaching object (.astb, .ast, .ast.svg, .svg, PhET .html/.phet, Flash .swf, or .json) — auto-detected offline">
+            <button type="button" id="player-btn-open" aria-expanded="false" style="padding:4px 10px; border-radius:6px; background:#1e293b; color:#38bdf8; border:1px solid #0284c7; font-size:0.76rem; font-weight:700; cursor:pointer; display:inline-flex; align-items:center; gap:4px; white-space:nowrap;" title="Import any teaching object (.astb, .ast, .ast.svg, .svg, HTML5 Sim .html, Flash .swf, or .json) — auto-detected offline">
               📥 Import Any Lab
             </button>
             <input type="file" id="media-player-file-input" accept=".astb,.ast,.ast.svg,.svg,.swf,.html,.htm,.phet,.json" multiple style="display:none;" />
@@ -226,7 +226,7 @@ export function renderPlayerShellHtml(params: PlayerShellTemplateParams): string
         </iframe>
         <div id="player-drop-overlay" style="display:none; position:absolute; inset:0; background:rgba(15,23,42,0.88); border:3px dashed #38bdf8; pointer-events:none; align-items:center; justify-content:center; flex-direction:column; gap:8px; color:#f8fafc; text-align:center; padding:24px; z-index:20;">
           <div style="font-size:1.15rem; font-weight:800;">📥 Drop Any Lab or Teaching Object</div>
-          <div style="font-size:0.8rem; color:#bae6fd;">Auto-detects .astb, .ast, .ast.svg, .svg, PhET .html/.phet, Flash .swf &amp; .json offline</div>
+          <div style="font-size:0.8rem; color:#bae6fd;">Auto-detects .astb, .ast, .ast.svg, .svg, HTML5 Sim .html, Flash .swf &amp; .json offline</div>
         </div>
       </div>
 
@@ -273,7 +273,7 @@ export function renderPlayerShellHtml(params: PlayerShellTemplateParams): string
             <option value="KS3">Key Stage 3</option>
             <option value="KS4">KS4 / GCSE &amp; A-Level</option>
           </select>
-          <button type="button" id="launcher-btn-import" aria-expanded="false" style="padding:7px 14px; border-radius:8px; border:1px solid #0284c7; background:#0284c7; color:#ffffff; font-size:0.8rem; font-weight:800; cursor:pointer; white-space:nowrap;" title="Import any local lab or teaching object (.astb, .ast, .ast.svg, .svg, PhET .html/.phet, Legacy Flash .swf, or .json) — auto-detected offline">
+          <button type="button" id="launcher-btn-import" aria-expanded="false" style="padding:7px 14px; border-radius:8px; border:1px solid #0284c7; background:#0284c7; color:#ffffff; font-size:0.8rem; font-weight:800; cursor:pointer; white-space:nowrap;" title="Import any local lab or teaching object (.astb, .ast, .ast.svg, .svg, HTML5 Sim .html, Legacy Flash .swf, or .json) — auto-detected offline">
             📥 Import Any Lab
           </button>
           <button type="button" id="btn-clear-catalog-filters" style="display:none; padding:7px 12px; border-radius:8px; border:1px solid #cbd5e1; background:#ffffff; color:#475569; font-size:0.8rem; font-weight:600; cursor:pointer; white-space:nowrap;">

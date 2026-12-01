@@ -274,7 +274,7 @@ export function renderBlogPage(): HTMLElement {
             Key Architectural Achievements
           </h3>
           <ul style="margin: 0; padding-left: 1.25rem; font-size: 0.95rem; color: #15803d; line-height: 1.6;">
-            <li><strong>70&times; Lighter Than PhET:</strong> Runtime engine is under 35KB gzipped compared to 2,500KB bundles.</li>
+            <li><strong>70&times; Lighter Than Legacy Simulation Bundles:</strong> Runtime engine is under 35KB gzipped compared to 2,500KB monolithic HTML5 bundles.</li>
             <li><strong>Sub-15ms Cold Start:</strong> Instant visual model launch with zero frame stutter or layout shift.</li>
             <li><strong>Zero Video Data Bills:</strong> 60 FPS animated SVG lessons run 100% on device with zero streaming costs.</li>
             <li><strong>Classroom Whiteboard Native:</strong> Touch &amp; stylus pen inking directly over live animated simulations.</li>

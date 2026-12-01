@@ -23,7 +23,7 @@
 - `/media-player` : Full-featured AST Vector Media Player with interactive simulation stage, 3D camera controls, parameter sliders, teacher HUD, mute/volume controls, and audio sonification.
 - `/player` : Alias to `/media-player` (also accepts `?preset=lumina-architecture` or `?src=/docs/lumina-architecture.ast`).
 - `/player.html` : Lightweight zero-dependency embeddable vector stage, OBS studio broadcast controller, and developer inspection lathe.
-- `/cartridges` : Decentralized Cartridge Vault, offline ROM repository, PhET/SWF transpiler bridge, and cartridge compressor.
+- `/cartridges` : Decentralized Cartridge Vault, offline ROM repository, HTML5/SWF transpiler bridge, and cartridge compressor.
 - `/phonics` : EYFS & KS1 Phonics Sounds Suite, DfE Phases 2–5 soundboard, blending mat, Alien Words screening check & flashcards.
 - `/languages` : MFL & Polyglot Languages Studio, Spanish, French & Latin comparative phonics, verb conjugation wheels, etymology bridges.
 - `/bsl` : 3D British Sign Language (BSL) Studio, 360° rotatable 3D two-handed manual alphabet, vowel tap positions, Signer vs Receiver POV.
@@ -162,11 +162,11 @@ Opcode Table:
 ### 5.2. Performance Benchmarks
 - **Cold Boot Time**: < 15 ms from disk fetch to first interactive frame.
 - **Memory Allocation**: Zero-allocation streaming reader decodes directly into typed arrays without garbage-collection pressure.
-- **Payload Compression**: 99.8% size reduction compared to legacy PhET or Three.js bundles:
+- **Payload Compression**: 99.8% size reduction compared to legacy HTML5 simulation or Three.js bundles:
 
 | Technology | Bundle Size | Cold Boot Time | RAM Usage | 24/7 Stability |
 | :--- | :--- | :--- | :--- | :--- |
-| **Legacy PhET Simulation** | 2,000 – 5,000 KB | 1,200 – 2,500 ms | 45 – 90 MB | Frequent GC crashes on ARM |
+| **Legacy HTML5 Simulation Suite** | 2,000 – 5,000 KB | 1,200 – 2,500 ms | 45 – 90 MB | Frequent GC crashes on ARM |
 | **Adobe/Lottie Player** | 150 – 350 KB | 400 – 800 ms | 25 – 40 MB | High CPU usage on complex paths |
 | **Three.js WebGL Engine** | 600 – 1,200 KB | 800 – 1,600 ms | 60 – 150 MB | GPU context loss on kiosks |
 | **St Joseph's AST Engine** | **< 35 KB gzipped** | **< 15 ms** | **< 8 MB** | **Zero crashes (365 days continuous)** |
@@ -212,10 +212,10 @@ The player incorporates a world-first zero-video procedural 3D British Sign Lang
 
 ---
 
-## 9. PhET Distillation & Pure-SVG Offline Flash (.swf) Compatibility Runtime
+## 9. HTML5 Simulation Distillation & Pure-SVG Offline Flash (.swf) Compatibility Runtime
 
-The portal includes both a PhET distillation bridge (`ast-phet-bridge.js` & `src/utils/phetBridge.ts`) and a modular, lazy pure-SVG offline Flash SWF runtime (`src/utils/swfAstParser.ts` + 6 submodules in `src/utils/swf/`, `static/player/ast-swf-shared.js`, 7 AVM1 peers `ast-avm1-*.js`, and 7 AVM2 peers `ast-avm2-*.js`):
-- **PhET Distillation**: Strips megabytes of Scenery/Kite/Dot wrapper overhead from PhET HTML5/PhET-iO models into deterministic `< 4 KB` native AST S-Expressions preserving physical conservation laws.
+The portal includes both an HTML5 simulation distillation bridge (`ast-phet-bridge.js` & `src/utils/phetBridge.ts`) and a modular, lazy pure-SVG offline Flash SWF runtime (`src/utils/swfAstParser.ts` + 6 submodules in `src/utils/swf/`, `static/player/ast-swf-shared.js`, 7 AVM1 peers `ast-avm1-*.js`, and 7 AVM2 peers `ast-avm2-*.js`):
+- **HTML5 Simulation Distillation**: Strips megabytes of monolithic scene-graph wrapper overhead from standalone HTML5 simulation bundles into deterministic `< 4 KB` native AST S-Expressions preserving physical conservation laws.
 - **Modular Lazy Pure-SVG Flash SWF Micro-VMs (Zero Initial Boot Cost)**: The AVM1 peer stack (`ast-swf-shared.js` + `ast-avm1-{core,widgets,movieclip,globals,stage,exec,vm}.js`, ~87.9 KB gzipped total) and AVM2 peer stack (`ast-avm2-{core,types,data,display,builtins,exec,vm}.js`, ~87.4 KB gzipped total) load strictly on demand via `ASTLazyLoader` ONLY when an imported `.swf` cartridge mounts (`0 KB` added to initial portal boot or native `.astb` labs).
 - **100% Pure W3C SVG DOM**: Transpiles uncompressed FWS, zlib CWS, and LZMA ZWS `.swf` binaries client-side into pure SVG vector shapes, gradients, morphs, animated masks, bitmap `<pattern>` fills, `<filter>` visual FX, `DefineButton2` states, `DefineFont3` glyphs, nested sprites, editable `DefineEditText`, and procedural Web Audio PCM/ADPCM sound synthesis with zero `<canvas>`, zero WebGL, and zero multi-megabyte WebAssembly emulators.
 - **164-Opcode AVM2 Execution & Basic-Block JIT**: ActionScript 3 support includes 164 ABC opcodes, basic-block JIT compilation, pure-SVG `BitmapData`/`Bitmap` rendering, `ByteArray` zlib compression, E4X `XML`, `DefineBinaryData`, display/event bubbling, `Timer`, `Sound`/`SoundChannel`, and `SharedObject` persistence.
@@ -308,8 +308,8 @@ The portal includes both a PhET distillation bridge (`ast-phet-bridge.js` & `src
 60. **Decodable Book 4: The Frog on a Log (`reader-frog-log`)**: Level 4 · Consonant Blends. Illustrated blend-focused decodable storybook.
 61. **Decodable Book 5: The Cake by the Lake (`reader-cake-lake`)**: Level 5 · Split Digraphs & Alternatives. Interactive split-digraph storybook reader.
 
-### 10.9. PhET Distillations & Oak Data-Driven Curriculum Cartridges
-62–66. **PhET Distillations**: `phet-acid-base` (Acid-Base Titration Lab), `phet-balancing-chemical` (Chemical Equations), `phet-faraday` (Faraday's Induction), `phet-ohms-law` (Ohm's Law), `phet-pendulum` (Pendulum Lab).
+### 10.9. Reference Science Models & Oak Data-Driven Curriculum Cartridges
+62–66. **Reference Science Models**: `phet-acid-base` (Acid-Base Titration Lab), `phet-balancing-chemical` (Balancing Chemical Equations), `phet-faraday` (Faraday's Electromagnetic Induction), `phet-ohms-law` (Ohm's Law Circuit Lab), `phet-pendulum` (Pendulum Harmonic Lab).
 67–79. **Oak National Academy Data Cartridges**: `oak-data-algorithms-sequencing`, `oak-data-angles-triangles`, `oak-data-cell-biology`, `oak-data-electric-circuits`, `oak-data-fractions-decimals`, `oak-data-phonics-screening`, `oak-data-re-nicene-creed`, `oak-data-re-sacraments`, `oak-data-seasonal-changes`, `oak-data-spanish-foundations`, `oak-data-states-of-matter` (plus companion curriculum modules indexed in `/player/scenes.manifest.json`).
 
 ---
@@ -460,7 +460,7 @@ The architectural discipline of the St Joseph's Engine (sub-35 KB runtime, 448 K
 - **Avoided Grid Overhead:** Sparing ~1.0 Wh per query across a standard trust of **1,000 pupils completing 30 daily interactions** eliminates **~30 kWh/day (~5.7 MWh/school year)** of external grid demand.
 
 ### 16.3. Client Battery Chemistry & Silicon Preservation
-- **Unconstrained Canvas Baselines:** Monolithic HTML5/canvas engines (e.g. PhET, commercial LMS widgets) run continuous, unthrottled `requestAnimationFrame` loops consuming 100% of a CPU core, drawing **8 to 15 Watts** on budget laptops and inducing thermal throttling within 20 minutes.
+- **Unconstrained Canvas Baselines:** Monolithic HTML5/canvas engines (e.g. legacy simulation bundles, commercial LMS widgets) run continuous, unthrottled `requestAnimationFrame` loops consuming 100% of a CPU core, drawing **8 to 15 Watts** on budget laptops and inducing thermal throttling within 20 minutes.
 - **Dirty-State RAF Cancellation:** The AST engine halts animation ticks entirely when the stage reaches equilibrium, dropping incremental processor draw to **< 0.2 Watts (< 0.5% CPU)** while reading or thinking.
 - **Audio Thread Suspension:** The procedural Web Audio synthesizer auto-suspends (`audioCtx.suspend()`) after 300 ms of silence, cutting audio thread drain by up to 15%.
 - **Operational Endurance:** Extends battery runtime from ~2.5–3.0 hours to **6.0–8.0+ hours** on standard 40 Wh Chromebooks, directly halving battery thermal degradation and reducing premature e-waste replacements.
