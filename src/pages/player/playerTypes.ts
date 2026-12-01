@@ -54,6 +54,8 @@ export interface PlayerDomRefs {
   catalogSection: HTMLElement;
   backToGridBtn: HTMLButtonElement | null;
   breadcrumbLabsBtn: HTMLButtonElement | null;
+  breadcrumbCreateBtn: HTMLButtonElement | null;
+  breadcrumbSwfBtn: HTMLButtonElement | null;
   breadcrumbSepEl: HTMLElement | null;
   breadcrumbActiveEl: HTMLElement | null;
   launcherImportBtn: HTMLButtonElement | null;

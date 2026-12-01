@@ -81,13 +81,13 @@ export function renderPlayerShellHtml(params: PlayerShellTemplateParams): string
         </span>
       </div>
 
-      <div style="display:flex; gap:8px; align-items:center;">
-        <a href="${safeBase}catholic-life" style="padding:6px 12px; border-radius:8px; background:#f8fafc; border:1px solid #e2e8f0; color:#334155; font-size:0.8rem; font-weight:600; text-decoration:none;">
-          ⛪ Catholic Sanctuary
-        </a>
-        <a href="${safeBase}practice-lab" style="padding:6px 12px; border-radius:8px; background:#f0fdf4; border:1px solid #bbf7d0; color:#166534; font-size:0.8rem; font-weight:600; text-decoration:none;">
-          ⚡ Practice Lab
-        </a>
+      <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+        <button type="button" id="player-breadcrumb-create" style="padding:6px 12px; border-radius:8px; background:#f8fafc; border:1px solid #cbd5e1; color:#0f172a; font-size:0.8rem; font-weight:700; cursor:pointer;" title="Open the pure-SVG / AST Code &amp; Remix Studio">
+          ✎ Author / Remix (.ast)
+        </button>
+        <button type="button" id="player-breadcrumb-swf" style="padding:6px 12px; border-radius:8px; background:#eff6ff; border:1px solid #93c5fd; color:#1d4ed8; font-size:0.8rem; font-weight:700; cursor:pointer;" title="Lift a legacy Flash (.swf) file into pure SVG / AST">
+          ⚡ Lift Flash (.swf)
+        </button>
       </div>
     </div>
 

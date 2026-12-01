@@ -984,15 +984,22 @@
             cp._lastCondMet = false;
           }
           if (cp && cp.passExpr && !cp._passEvalFn) {
+            let evalFn = () => false;
             try {
               const rawPassFn = this.compileAstFn(cp.passExpr);
-              cp._passEvalFn = typeof rawPassFn === 'function'
+              evalFn = typeof rawPassFn === 'function'
                 ? (t, vars, MathObj, computed, clamp, lerp, map) =>
                     Boolean(typeof rawPassFn === 'function' ? rawPassFn(t, vars, computed, MathObj, clamp, lerp, map) : false)
                 : () => false;
             } catch (_) {
-              cp._passEvalFn = () => false;
+              evalFn = () => false;
             }
+            Object.defineProperty(cp, '_passEvalFn', {
+              value: evalFn,
+              writable: true,
+              configurable: true,
+              enumerable: false
+            });
           }
         }
       }

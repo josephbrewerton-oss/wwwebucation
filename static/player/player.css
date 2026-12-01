@@ -2790,6 +2790,10 @@ body.embedded-mode header {
   gap: 6px;
 }
 
+body.ast-host-controls #btn-header-play {
+  display: none !important;
+}
+
 /* ============================================================================
    GEMINI NANO AI CO-PILOT STAGE OVERLAYS & FOCUS HALOS (betaplans.md)
    ============================================================================ */
@@ -2943,6 +2947,21 @@ body.embedded-mode header {
   display: none !important;
 }
 
+.cartridge-controls-overlay.is-collapsed {
+  width: auto;
+  max-width: none;
+}
+
+.cartridge-controls-overlay.is-collapsed .cartridge-controls-header {
+  padding: 5px 9px;
+  border-bottom: none;
+  gap: 6px;
+}
+
+.cartridge-controls-overlay.is-collapsed .cartridge-controls-name {
+  display: none;
+}
+
 .cartridge-controls-header {
   display: flex;
   justify-content: space-between;
@@ -2950,6 +2969,7 @@ body.embedded-mode header {
   padding: 8px 12px;
   background: rgba(30, 41, 59, 0.7);
   border-bottom: 1px solid rgba(56, 189, 248, 0.2);
+  cursor: pointer;
 }
 
 .cartridge-controls-title {
@@ -3009,6 +3029,33 @@ body.embedded-mode header {
 
 .cartridge-controls-body.collapsed {
   display: none;
+}
+
+.cartridge-internal-vars {
+  margin-top: 2px;
+  padding-top: 8px;
+  border-top: 1px solid rgba(148, 163, 184, 0.2);
+}
+
+.cartridge-internal-vars-summary {
+  font-size: 10px;
+  font-weight: 700;
+  color: #94a3b8;
+  cursor: pointer;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  padding: 2px 0;
+}
+
+.cartridge-internal-vars-summary:hover {
+  color: #e2e8f0;
+}
+
+.cartridge-internal-vars-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 8px;
 }
 
 .cartridge-ctrl-item {

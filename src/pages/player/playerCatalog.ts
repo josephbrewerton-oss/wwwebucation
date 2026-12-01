@@ -89,6 +89,7 @@ export function buildPlayerSrc(
     mode: 'suite',
     tools: '1',
     all: '1',
+    hostControls: '1',
   });
   if (externalSrc) {
     params.set('src', externalSrc);

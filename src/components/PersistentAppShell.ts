@@ -144,20 +144,12 @@ export class PersistentAppShellElement extends HTMLElement {
   private updateSoundUi = (enabled: boolean) => {
     this.sound = enabled;
     const btnSound = this.querySelector<HTMLButtonElement>('#top-bar-sound-btn');
-    const btnNavSound = this.querySelector<HTMLButtonElement>('#nav-btn-sound');
     if (btnSound) {
       btnSound.textContent = enabled ? '🔊 Sound: ON' : '🔇 Mute';
       btnSound.style.background = enabled ? '#0369a1' : '#1e293b';
       btnSound.style.borderColor = enabled ? '#38bdf8' : '#334155';
       btnSound.style.color = '#ffffff';
       btnSound.setAttribute('aria-pressed', String(enabled));
-    }
-    if (btnNavSound) {
-      btnNavSound.textContent = enabled ? '🔊 Sound: ON' : '🔇 Mute';
-      btnNavSound.style.background = enabled ? '#eff6ff' : '#fef2f2';
-      btnNavSound.style.color = enabled ? '#1d4ed8' : '#b91c1c';
-      btnNavSound.style.borderColor = enabled ? '#93c5fd' : '#fecaca';
-      btnNavSound.setAttribute('aria-pressed', String(enabled));
     }
   };
 
@@ -432,10 +424,6 @@ export class PersistentAppShellElement extends HTMLElement {
 
               <!-- Right Actions -->
               <div style="display:flex; align-items:center; gap:0.5rem; flex-shrink:0;">
-                <button type="button" id="nav-btn-sound" class="hidden sm:inline-flex" aria-pressed="${this.sound ? 'true' : 'false'}" style="background:${this.sound ? '#eff6ff' : '#fef2f2'}; color:${this.sound ? '#1d4ed8' : '#b91c1c'}; border:1px solid ${this.sound ? '#93c5fd' : '#fecaca'}; border-radius:6px; padding:0.35rem 0.6rem; font-size:0.78rem; font-weight:700; cursor:pointer;" title="Toggle Classroom Sound Effects and Narration (M)" aria-label="Toggle Sound Effects and Narration Audio">
-                  ${this.sound ? '🔊 Sound: ON' : '🔇 Mute'}
-                </button>
-
                 <button type="button" id="nav-btn-offline-sync" aria-pressed="${this.isOfflineSynced ? 'true' : 'false'}" class="hidden sm:inline-flex" style="background:${this.isOfflineSynced ? '#ecfdf5' : '#eff6ff'}; color:${this.isOfflineSynced ? '#065f46' : '#1d4ed8'}; border:1px solid ${this.isOfflineSynced ? '#10b981' : '#93c5fd'}; border-radius:6px; padding:0.35rem 0.6rem; font-size:0.78rem; font-weight:700; cursor:pointer;" title="Sync Curriculum for 100% Zero-Data Offline Operation" aria-label="Sync Curriculum for Zero Data Offline Operation">
                   ${this.isOfflineSynced ? '💾 Saved (0 Data)' : '💾 Save Offline'}
                 </button>
@@ -751,11 +739,9 @@ export class PersistentAppShellElement extends HTMLElement {
       });
     });
 
-    // Sound toggle buttons
+    // Sound toggle button (Universal Access bar)
     const btnSound = this.querySelector<HTMLButtonElement>('#top-bar-sound-btn');
-    const btnNavSound = this.querySelector<HTMLButtonElement>('#nav-btn-sound');
     btnSound?.addEventListener('click', this.toggleMasterSound);
-    btnNavSound?.addEventListener('click', this.toggleMasterSound);
 
     // Global sound updates
     window.addEventListener('stj_sound_haptics_updated', this.handleSoundUpdated);

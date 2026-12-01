@@ -657,13 +657,19 @@
 
     overlay.classList.remove('hidden');
     const title = (scene && (scene.title || scene.id)) || 'Parameters';
-    const body = this._h('div', { className: 'cartridge-controls-body' });
+    const sceneTypeLower = String((scene && (scene.type || scene.cartridgeType)) || '').toLowerCase();
+    const explicitInputs = controls.filter((c) => c && c.source !== 'var');
+    const internalVars = controls.filter((c) => c && c.source === 'var');
+    const hasMixedControls = explicitInputs.length > 0 && internalVars.length > 0;
+    const startCollapsed = sceneTypeLower === 'app' || controls.length > 4;
+
+    const body = this._h('div', { className: startCollapsed ? 'cartridge-controls-body collapsed' : 'cartridge-controls-body' });
     const minBtn = this._h('button', {
       type: 'button',
       className: 'cartridge-controls-min-btn',
       title: 'Toggle Parameters',
-      attrs: { 'aria-label': 'Toggle Parameters', 'aria-expanded': 'true' },
-      text: '▾'
+      attrs: { 'aria-label': 'Toggle Parameters', 'aria-expanded': String(!startCollapsed) },
+      text: startCollapsed ? '▸' : '▾'
     });
     const headerEl = this._h('div', { className: 'cartridge-controls-header' },
       this._h('div', { className: 'cartridge-controls-title' },
@@ -672,16 +678,20 @@
       ),
       minBtn
     );
+    overlay.classList.toggle('is-collapsed', startCollapsed);
     overlay.replaceChildren(headerEl, body);
 
-    minBtn.addEventListener('click', (e) => {
-      e.stopPropagation();
+    const toggleCollapsed = (e) => {
+      if (e) e.stopPropagation();
       const isCollapsed = body.classList.toggle('collapsed');
+      overlay.classList.toggle('is-collapsed', isCollapsed);
       minBtn.textContent = isCollapsed ? '▸' : '▾';
       minBtn.setAttribute('aria-expanded', String(!isCollapsed));
-    });
+    };
+    minBtn.addEventListener('click', toggleCollapsed);
+    headerEl.addEventListener('click', toggleCollapsed);
 
-    controls.forEach(ctrl => {
+    const buildControlItem = (ctrl) => {
       const type = ctrl.type || 'slider';
       const id = ctrl.id || ctrl.var;
       const bindVar = ctrl.bind || ctrl.var;
@@ -805,8 +815,24 @@
         });
       }
 
-      body.appendChild(itemEl);
-    });
+      return itemEl;
+    };
+
+    if (hasMixedControls) {
+      explicitInputs.forEach((ctrl) => body.appendChild(buildControlItem(ctrl)));
+      const detailsEl = document.createElement('details');
+      detailsEl.className = 'cartridge-internal-vars';
+      const summaryEl = this._h('summary', {
+        className: 'cartridge-internal-vars-summary',
+        text: `State Variables (${internalVars.length})`
+      });
+      const listEl = this._h('div', { className: 'cartridge-internal-vars-list' });
+      internalVars.forEach((ctrl) => listEl.appendChild(buildControlItem(ctrl)));
+      detailsEl.replaceChildren(summaryEl, listEl);
+      body.appendChild(detailsEl);
+    } else {
+      controls.forEach((ctrl) => body.appendChild(buildControlItem(ctrl)));
+    }
   }
 
   function syncProjectedControls(varName, value) {

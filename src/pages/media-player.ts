@@ -172,6 +172,8 @@ export function renderPlayerPage(): HTMLElement {
     catalogSection: container.querySelector<HTMLElement>('#labs-catalog-section')!,
     backToGridBtn: container.querySelector<HTMLButtonElement>('#player-btn-back-to-grid'),
     breadcrumbLabsBtn: container.querySelector<HTMLButtonElement>('#player-breadcrumb-labs'),
+    breadcrumbCreateBtn: container.querySelector<HTMLButtonElement>('#player-breadcrumb-create'),
+    breadcrumbSwfBtn: container.querySelector<HTMLButtonElement>('#player-breadcrumb-swf'),
     breadcrumbSepEl: container.querySelector<HTMLElement>('#player-breadcrumb-sep'),
     breadcrumbActiveEl: container.querySelector<HTMLElement>('#player-breadcrumb-active'),
     launcherImportBtn: container.querySelector<HTMLButtonElement>('#launcher-btn-import'),
@@ -796,6 +798,24 @@ export function renderPlayerPage(): HTMLElement {
   dom.backToGridBtn?.addEventListener('click', () => closeStageToLauncher(true));
   dom.breadcrumbLabsBtn?.addEventListener('click', () => {
     if (state.isStageOpen) closeStageToLauncher(true);
+  });
+  dom.breadcrumbCreateBtn?.addEventListener('click', () => {
+    if (state.isStageOpen) {
+      transport.postToPlayer({ type: 'OPEN_STUDIO', tab: 'ast' });
+      transport.focusPlayerStage();
+    } else {
+      state.pendingAutoOpenStudio = true;
+      updatePreset(state.activePreset);
+    }
+  });
+  dom.breadcrumbSwfBtn?.addEventListener('click', () => {
+    if (state.isStageOpen) {
+      state.activeDrawer = state.activeDrawer === 'swf' ? null : 'swf';
+      drawers.renderActiveDrawer();
+    } else {
+      state.launcherImportPanel = state.launcherImportPanel === 'swf' ? null : 'swf';
+      drawers.renderLauncherImportPanel();
+    }
   });
   dom.launcherImportBtn?.addEventListener('click', () => {
     state.launcherImportPanel = state.launcherImportPanel ? null : 'import';
