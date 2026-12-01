@@ -98,6 +98,8 @@
       this._rtErrors = new Set();
       this._rtVerdictSent = false;
       this._rtLastSeverity = 0; // 0=none, 1=playable, 2=degraded, 3=cannot-play
+      this._lastVerdictCheckMs = 0;
+      this._rtLastFaultCount = 0;
       this._rtFrameMsBuf = new Float64Array(60);
       this._rtFrameBufIdx = 0;
       this._rtFrameBufCount = 0;
@@ -513,35 +515,38 @@
         this._frameAcc += dt;
         let steps = 0;
         const dbgEnabled = _isSwfDebugEnabled();
-        while (this._frameAcc >= this.frameStepSec - 1e-5 && steps < 2) {
-          if (this._isOverBudget()) {
-            this._frameAcc = 0;
-            break;
-          }
-          this._frameAcc -= this.frameStepSec;
-          this._tickCount++;
-          const rtT0 = _nowMs();
+        if (this._frameAcc >= this.frameStepSec - 1e-5) {
           this._deferSvgCommit = true;
           try {
-            if (dbgEnabled) {
-              this._dbgActiveThisTick = true;
-              this._tickSvgRenderMs = 0;
-              this.rootClip.stepFrame();
-              this._flushDirtySvgClips();
-              const totalMs = _nowMs() - rtT0;
-              this._dbgActiveThisTick = false;
-              this._recordDbgFrameTiming(totalMs, this._tickSvgRenderMs);
-              this._recordRtFrameTiming(totalMs);
-            } else {
-              this.rootClip.stepFrame();
-              this._flushDirtySvgClips();
-              this._recordRtFrameTiming(_nowMs() - rtT0);
+            while (this._frameAcc >= this.frameStepSec - 1e-5 && steps < 2) {
+              if (this._isOverBudget()) {
+                this._frameAcc = 0;
+                break;
+              }
+              this._frameAcc -= this.frameStepSec;
+              this._tickCount++;
+              const rtT0 = _nowMs();
+              const isLastExpectedStep = steps === 1 || (this._frameAcc < this.frameStepSec - 1e-5);
+              if (dbgEnabled) {
+                this._dbgActiveThisTick = true;
+                this._tickSvgRenderMs = 0;
+                this.rootClip.stepFrame();
+                if (isLastExpectedStep) this._flushDirtySvgClips();
+                const totalMs = _nowMs() - rtT0;
+                this._dbgActiveThisTick = false;
+                this._recordDbgFrameTiming(totalMs, this._tickSvgRenderMs);
+                this._recordRtFrameTiming(totalMs);
+              } else {
+                this.rootClip.stepFrame();
+                if (isLastExpectedStep) this._flushDirtySvgClips();
+                this._recordRtFrameTiming(_nowMs() - rtT0);
+              }
+              steps++;
             }
           } finally {
             this._deferSvgCommit = false;
             this._flushDirtySvgClips();
           }
-          steps++;
         }
         if (this._frameAcc > this.frameStepSec * 2) {
           this._frameAcc = 0;
@@ -560,8 +565,12 @@
           this._consecutiveBudgetExceeds = 0;
         }
 
-        this._syncTelemetry(false);
-        this._maybeEmitRuntimeVerdict();
+        if (steps > 0) {
+          this._syncTelemetry(false);
+          this._maybeEmitRuntimeVerdict();
+        } else if (!this._rtVerdictSent && this._elapsedMs >= 1800) {
+          this._maybeEmitRuntimeVerdict();
+        }
       } catch (err) {
         this._dbgActiveThisTick = false;
         const msg = err && err.message ? err.message : String(err);
@@ -714,6 +723,20 @@
 
     _maybeEmitRuntimeVerdict(forceCheck = false) {
       if (!forceCheck && this._tickCount < 24 && this._elapsedMs < 1800) return;
+      const faultSig =
+        this._dbgUnhandledOpcodes.size +
+        this._rtMissingApis.size +
+        this._rtExternalCalls.size +
+        this._rtErrors.size +
+        (this._scriptThrottled ? 1 : 0);
+      if (!forceCheck && this._rtVerdictSent) {
+        if (this._rtLastSeverity >= 3) return;
+        if (faultSig === this._rtLastFaultCount && (this._elapsedMs - this._lastVerdictCheckMs) < 3000) {
+          return;
+        }
+      }
+      this._lastVerdictCheckMs = this._elapsedMs;
+      this._rtLastFaultCount = faultSig;
       const report = this.getRuntimeHealthReport();
       const severity = report.verdict === 'cannot-play' ? 3 : report.verdict === 'degraded' ? 2 : 1;
       if (this._rtVerdictSent && severity <= this._rtLastSeverity) return;
@@ -952,6 +975,10 @@
       this._scriptThrottled = false;
       this._skipBgScriptsThisTick = false;
       this._warnedThrottle = false;
+      this._rtVerdictSent = false;
+      this._rtLastSeverity = 0;
+      this._lastVerdictCheckMs = 0;
+      this._rtLastFaultCount = 0;
       this._soundLog.length = 0;
       this.rootClip = new AVM1MovieClip(
         this,

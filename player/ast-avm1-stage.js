@@ -26,7 +26,7 @@
       this._rtFrameMsBuf[this._rtFrameBufIdx] = ms >= 0 ? ms : 0;
       this._rtFrameBufIdx = (this._rtFrameBufIdx + 1) % 60;
       if (this._rtFrameBufCount < 60) this._rtFrameBufCount++;
-      if ((this._tickCount & 7) === 1 || this._rtPeakSvgNodes === 0) {
+      if ((this._tickCount & 63) === 1 || this._rtPeakSvgNodes === 0) {
         const nodes = _countSubtreeElements(this.rootClip && this.rootClip.svgEl);
         this._rtLastSvgNodes = nodes;
         if (nodes > this._rtPeakSvgNodes) this._rtPeakSvgNodes = nodes;
@@ -348,6 +348,7 @@
       const ctor = this._registeredClasses.get(key);
       if (typeof ctor === 'function') {
         mc._proto = ctor.prototype || null;
+        if (typeof mc._markStepActive === 'function') mc._markStepActive();
         return ctor;
       }
       return null;

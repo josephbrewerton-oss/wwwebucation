@@ -123,6 +123,9 @@
       this._rtErrors = new Set();
       this._rtVerdictSent = false;
       this._rtLastSeverity = 0;
+      this._lastVerdictCheckMs = 0;
+      this._rtLastFaultCount = 0;
+      this._efDispatchBuf = [];
       this._rtFrameMsBuf = new Float64Array(60);
       this._rtFrameBufIdx = 0;
       this._rtFrameBufCount = 0;
@@ -1114,36 +1117,26 @@
       }
     }
 
-    _dispatchEnterFrameSubtree(node, visited) {
-      if (!node || typeof node.hasEventListener !== 'function') return;
-      if (visited) visited.add(node);
-      if (node.hasEventListener(AS3Event.ENTER_FRAME)) {
-        node.dispatchEvent(new AS3Event(AS3Event.ENTER_FRAME, false));
-      }
-      const ch = node._children;
-      if (ch && ch.length > 0) {
-        const snapshot = ch.slice();
-        for (let i = 0; i < snapshot.length; i++) {
-          this._dispatchEnterFrameSubtree(snapshot[i], visited);
-        }
-      }
-    }
-
     _dispatchAllEnterFrame() {
-      const visited = new Set();
-      this._dispatchEnterFrameSubtree(this.stage, visited);
-      if (this._enterFrameTargets && this._enterFrameTargets.size > 0) {
-        const detached = Array.from(this._enterFrameTargets);
-        for (let i = 0; i < detached.length; i++) {
-          const obj = detached[i];
-          if (!obj || visited.has(obj)) continue;
-          if (typeof obj.hasEventListener === 'function' && obj.hasEventListener(AS3Event.ENTER_FRAME)) {
-            obj.dispatchEvent(new AS3Event(AS3Event.ENTER_FRAME, false));
-          } else {
-            this._enterFrameTargets.delete(obj);
-          }
+      const targets = this._enterFrameTargets;
+      if (!targets || targets.size === 0) return;
+      const buf = this._efDispatchBuf || (this._efDispatchBuf = []);
+      buf.length = 0;
+      targets.forEach((obj) => {
+        if (obj) buf.push(obj);
+      });
+      const len = buf.length;
+      for (let i = 0; i < len; i++) {
+        const obj = buf[i];
+        buf[i] = null;
+        if (!obj) continue;
+        if (typeof obj.hasEventListener === 'function' && obj.hasEventListener(AS3Event.ENTER_FRAME)) {
+          obj.dispatchEvent(new AS3Event(AS3Event.ENTER_FRAME, false));
+        } else {
+          targets.delete(obj);
         }
       }
+      buf.length = 0;
     }
 
     step(dtSec) {
@@ -1212,16 +1205,19 @@
           const msg = err && err.message ? err.message : String(err);
           if (this._rtErrors.size < 16) this._rtErrors.add(msg.slice(0, 120));
         }
-        if (this._doc && this.stage._subtreeDirty) {
+        const isLastExpectedStep = steps >= 4 || (this._frameAccSec < framePeriod - 1e-6);
+        if (isLastExpectedStep && this._doc && this.stage._subtreeDirty) {
           this.stage._syncSvg(this._doc);
         }
         this._recordRtFrameTiming(this._nowMs() - rtT0);
       }
 
-      if (steps === 0 && this._doc && this.stage._subtreeDirty) {
+      if (this._doc && this.stage._subtreeDirty) {
         this.stage._syncSvg(this._doc);
       }
-      this._maybeEmitRuntimeVerdict();
+      if (steps > 0 || (!this._rtVerdictSent && this._elapsedMs >= 1800)) {
+        this._maybeEmitRuntimeVerdict();
+      }
     }
 
     /**
@@ -1373,6 +1369,20 @@
 
     _maybeEmitRuntimeVerdict(forceCheck = false) {
       if (!forceCheck && this._tickCount < 24 && this._elapsedMs < 1800) return;
+      const faultSig =
+        this._rtUnhandledOpcodes.size +
+        this._rtMissingApis.size +
+        this._rtExternalCalls.size +
+        this._rtErrors.size +
+        ((this._budgetHits || 0) >= 8 ? 1 : 0);
+      if (!forceCheck && this._rtVerdictSent) {
+        if (this._rtLastSeverity >= 3) return;
+        if (faultSig === this._rtLastFaultCount && (this._elapsedMs - this._lastVerdictCheckMs) < 3000) {
+          return;
+        }
+      }
+      this._lastVerdictCheckMs = this._elapsedMs;
+      this._rtLastFaultCount = faultSig;
       const report = this.getRuntimeHealthReport();
       const severity = report.verdict === 'cannot-play' ? 3 : report.verdict === 'degraded' ? 2 : 1;
       if (this._rtVerdictSent && severity <= this._rtLastSeverity) return;
@@ -1405,6 +1415,8 @@
       this._rtErrors.clear();
       this._rtVerdictSent = false;
       this._rtLastSeverity = 0;
+      this._lastVerdictCheckMs = 0;
+      this._rtLastFaultCount = 0;
       this._rtFrameBufIdx = 0;
       this._rtFrameBufCount = 0;
       this._rtLastSvgNodes = 0;

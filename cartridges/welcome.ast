@@ -26,7 +26,7 @@
   ))
   (:interactive (
     (:checkpoint :t 0.60
-      :prompt "What architectural feature enables AST Vector Player to boot 70× faster than legacy PhET simulations and video players?"
+      :prompt "What architectural feature enables AST Vector Player to boot 70× faster than legacy HTML5 simulation bundles and video players?"
       :options ("Declarative Lisp S-Expressions & .astb Bytecode with Zero-Asset Web Audio" "External Cloud Video CDNs" "Gigabyte WebGL textures" "Heavy server-side rendering")
       :answer 0
       :explanation "AST cartridges use micro-payload declarative S-Expressions and compiled binary bytecode (< 15 KB) with procedural Web Audio synthesis, executing in < 0.2 ms with zero cloud dependencies.")

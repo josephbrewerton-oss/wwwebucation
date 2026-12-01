@@ -104,11 +104,13 @@
       this._worldMatSeq = 1;
       this._worldMatCachedEpoch = 0;
       this._worldMatParentSeq = 0;
+      this._lbCachedSubtree = 0;
+      this._lbCachedHidden = false;
       this._wbCachedSubtree = 0;
       this._wbCachedWorldSeq = 0;
-      this._wbCachedTreeVer = 0;
       this._wbCachedHidden = false;
       this._svgDirty = true;
+      this._subtreeNeedsStep = true;
 
       // Label map (case-insensitive per Flash spec)
       this._labelMap = new Map();
@@ -356,6 +358,14 @@
       }
     }
 
+    _markStepActive() {
+      let p = this;
+      while (p && !p._subtreeNeedsStep) {
+        p._subtreeNeedsStep = true;
+        p = p._parent;
+      }
+    }
+
     _markTransformDirty() {
       this._localTransformEpoch++;
       this._markSubtreeDirty();
@@ -402,6 +412,10 @@
         out.x = 0; out.y = 0; out.w = 0; out.h = 0;
         return out;
       }
+      const incH = Boolean(includeHidden);
+      if (this._lbCachedSubtree === this._subtreeEpoch && this._lbCachedHidden === incH) {
+        return out;
+      }
       let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
       const kids = this._getChildrenSnapshot();
       for (let i = 0; i < kids.length; i++) {
@@ -410,13 +424,13 @@
         const obj = slot.obj;
         let rx, ry, rw, rh, m;
         if (obj && obj._isMovieClip) {
-          if (!includeHidden && !obj._visible) continue;
-          const bb = obj.getLocalBBox(depth + 1, includeHidden);
+          if (!incH && !obj._visible) continue;
+          const bb = obj.getLocalBBox(depth + 1, incH);
           if (bb.w <= 0 && bb.h <= 0) continue;
           rx = bb.x; ry = bb.y; rw = bb.w; rh = bb.h;
           m = obj.getLocalMatrix();
         } else if (obj && obj._isButton) {
-          if (!includeHidden && !obj._visible) continue;
+          if (!incH && !obj._visible) continue;
           const bb = obj.getLocalBBox();
           if (!bb || (bb.w <= 0 && bb.h <= 0)) continue;
           rx = bb.x; ry = bb.y; rw = bb.w; rh = bb.h;
@@ -459,20 +473,20 @@
 
       if (!Number.isFinite(minX)) {
         out.x = 0; out.y = 0; out.w = 0; out.h = 0;
-        return out;
+      } else {
+        out.x = minX; out.y = minY; out.w = maxX - minX; out.h = maxY - minY;
       }
-      out.x = minX; out.y = minY; out.w = maxX - minX; out.h = maxY - minY;
+      this._lbCachedSubtree = this._subtreeEpoch;
+      this._lbCachedHidden = incH;
       return out;
     }
 
     getWorldBBox(includeHidden = false) {
       const wm = this.getWorldMatrix();
       const incH = Boolean(includeHidden);
-      const treeVer = this._vm ? this._vm._treeVersion : 0;
       if (
         this._wbCachedSubtree === this._subtreeEpoch &&
         this._wbCachedWorldSeq === this._worldMatSeq &&
-        this._wbCachedTreeVer === treeVer &&
         this._wbCachedHidden === incH
       ) {
         return this._worldBBoxBuf;
@@ -484,7 +498,6 @@
         out.x = wm[4]; out.y = wm[5]; out.w = 0; out.h = 0;
         this._wbCachedSubtree = this._subtreeEpoch;
         this._wbCachedWorldSeq = this._worldMatSeq;
-        this._wbCachedTreeVer = treeVer;
         this._wbCachedHidden = incH;
         return out;
       }
@@ -509,7 +522,6 @@
       }
       this._wbCachedSubtree = this._subtreeEpoch;
       this._wbCachedWorldSeq = this._worldMatSeq;
-      this._wbCachedTreeVer = treeVer;
       this._wbCachedHidden = incH;
       return out;
     }
@@ -568,13 +580,17 @@
       return resolved !== null ? resolved : this._currentframe;
     }
 
-    play() { this._playing = true; }
+    play() {
+      this._playing = true;
+      if (this._totalframes > 1) this._markStepActive();
+    }
     stop() { this._playing = false; }
 
     gotoAndPlay(target) {
       const next = this._resolveFrameOrNull(target);
       if (next === null) return;
       this._playing = true;
+      if (this._totalframes > 1) this._markStepActive();
       this._jumpToFrame(next);
     }
 
@@ -656,10 +672,16 @@
       ) {
         this._cm0 = mat[0]; this._cm1 = mat[1]; this._cm2 = mat[2];
         this._cm3 = mat[3]; this._cm4 = mat[4]; this._cm5 = mat[5];
-        const tStr = `matrix(${fmtNum(mat[0])} ${fmtNum(mat[1])} ${fmtNum(mat[2])} ${fmtNum(mat[3])} ${fmtNum(mat[4])} ${fmtNum(mat[5])})`;
+        let tStr;
+        if (mat[0] === 1 && mat[1] === 0 && mat[2] === 0 && mat[3] === 1) {
+          tStr = (mat[4] === 0 && mat[5] === 0) ? '' : `translate(${fmtNum(mat[4])} ${fmtNum(mat[5])})`;
+        } else {
+          tStr = `matrix(${fmtNum(mat[0])} ${fmtNum(mat[1])} ${fmtNum(mat[2])} ${fmtNum(mat[3])} ${fmtNum(mat[4])} ${fmtNum(mat[5])})`;
+        }
         if (tStr !== this._lastTransform) {
           this._lastTransform = tStr;
-          this.svgEl.setAttribute('transform', tStr);
+          if (tStr) this.svgEl.setAttribute('transform', tStr);
+          else if (typeof this.svgEl.removeAttribute === 'function') this.svgEl.removeAttribute('transform');
         }
       }
       const alphaClamped = this._alpha <= 0 ? 0 : (this._alpha >= 100 ? 1 : this._alpha / 100);
@@ -813,6 +835,7 @@
             if (e.vis === 0) {
               if (slot.obj && slot.obj._isMovieClip) {
                 slot.obj._visible = false;
+                slot.obj._markSubtreeDirty();
                 slot.obj._markSvgDirty();
               } else if (slot.svgEl) {
                 slot.svgEl.setAttribute('display', 'none');
@@ -937,7 +960,7 @@
         if (!mc._removed && !this._vm._isOverBudget() && item.childPending && item.childPending.length > 0) {
           mc._finishNewlySpawnedClips(item.childPending);
         }
-        if (!mc._removed) mc.commitSvg();
+        if (!mc._removed) mc._markSvgDirty();
       }
     }
 
@@ -1000,6 +1023,8 @@
       };
       this._childrenByDepth.set(depth, slot);
       this._childrenDirty = true;
+      this._markSubtreeDirty();
+      this._markStepActive();
       const prevTreeVer = this._vm._treeVersion;
       this._vm._treeVersion++;
       if (this._childNameCache && this._childNameVersion === prevTreeVer) {
@@ -1019,6 +1044,7 @@
       if (!slot) return;
       this._childrenByDepth.delete(depth);
       this._childrenDirty = true;
+      this._markSubtreeDirty();
       if (this._maxDomDepth !== null && depth >= this._maxDomDepth) this._maxDomDepth = null;
       this._vm._treeVersion++;
       if (slot.maskEl && slot.maskEl.parentNode) {
@@ -1082,19 +1108,21 @@
     }
 
     stepFrame() {
-      if (this._removed || this._vm._isOverBudget()) return;
+      const vm = this._vm;
+      if (this._removed || vm._isOverBudget()) return;
       this._frameChangedThisTick = false;
+      this._subtreeNeedsStep = false;
 
       // 1. Advance timeline if playing and multi-frame
       if (this._playing && this._totalframes > 1) {
         const next = this._currentframe >= this._totalframes ? 1 : this._currentframe + 1;
-        if (this === this._vm.rootClip && next !== this._currentframe) {
-          this._vm._grantFrameTransitionBudget();
+        if (this === vm.rootClip && next !== this._currentframe) {
+          vm._grantFrameTransitionBudget();
         }
         this._currentframe = next;
         const pendingChildren = [];
         this.reconcileDisplayList(this._currentframe, false, pendingChildren);
-        if (!this._vm._isOverBudget()) {
+        if (!vm._isOverBudget()) {
           this.runFrameActions(this._currentframe);
         }
         if (!this._removed && pendingChildren.length > 0) {
@@ -1104,33 +1132,63 @@
       }
 
       // 2. Fire onClipEvent(enterFrame) and clip.onEnterFrame() (respect runaway-script throttle)
-      if (!this._vm._skipBgScriptsThisTick && !this._vm._isOverBudget()) {
-        if ((this._clipActionMask & CE_ENTER_FRAME) !== 0) {
+      let hasEf = (this._clipActionMask & CE_ENTER_FRAME) !== 0;
+      if (!vm._skipBgScriptsThisTick && !vm._isOverBudget()) {
+        if (hasEf) {
           this._fireClipEvents(CE_ENTER_FRAME);
           if (this._removed) return;
         }
         const efFn = this._getEventHandler('onEnterFrame', 'onenterframe');
-        if (!this._vm._isOverBudget() && typeof efFn === 'function') {
-          this._vm._invokeValue(efFn, this, EMPTY_ARR);
-          if (this._removed) return;
-        }
-      }
-
-      // 3. Step live child MovieClips and sync DefineEditText fields (zero-GC cached snapshot)
-      if (this._childrenByDepth.size > 0) {
-        const snapshot = this._getChildrenSnapshot();
-        for (let i = 0; i < snapshot.length; i++) {
-          if (this._vm._isOverBudget()) break;
-          const obj = snapshot[i].obj;
-          if (!obj) continue;
-          if (obj._isMovieClip && !obj._removed) {
-            obj.stepFrame();
-          } else if (obj._isTextField) {
-            obj.syncVariableFromScope();
+        if (typeof efFn === 'function') {
+          hasEf = true;
+          if (!vm._isOverBudget()) {
+            vm._invokeValue(efFn, this, EMPTY_ARR);
+            if (this._removed) return;
           }
         }
       }
-      if (!this._vm._deferSvgCommit && this._svgDirty) {
+
+      // 3. Step active child MovieClips and variable-bound DefineEditText fields (skipping inert subtrees)
+      let childActive = false;
+      if (this._childrenByDepth.size > 0) {
+        if (vm._mcProtoEfTick !== vm._tickCount) {
+          vm._mcProtoEfVal = vm._mcProto ? _lookupEventFn(vm._mcProto, 'onEnterFrame', Boolean(vm.caseInsensitive), 'onenterframe') : undefined;
+          vm._mcProtoEfTick = vm._tickCount;
+        }
+        const mcProtoHasEf = typeof vm._mcProtoEfVal === 'function';
+        const anyProtoHasEf = Boolean(vm._anyProtoHasEf);
+        const snapshot = this._getChildrenSnapshot();
+        for (let i = 0; i < snapshot.length; i++) {
+          if (vm._isOverBudget()) {
+            childActive = true;
+            break;
+          }
+          const obj = snapshot[i].obj;
+          if (!obj) continue;
+          if (obj._isMovieClip && !obj._removed) {
+            if (obj._subtreeNeedsStep || mcProtoHasEf || (anyProtoHasEf && obj._proto)) {
+              obj.stepFrame();
+            }
+            if (!obj._removed && obj._subtreeNeedsStep) {
+              childActive = true;
+            }
+          } else if (obj._isTextField && obj._variable) {
+            obj.syncVariableFromScope();
+            childActive = true;
+          }
+        }
+      }
+      if (
+        this._subtreeNeedsStep ||
+        childActive ||
+        hasEf ||
+        (this._playing && this._totalframes > 1) ||
+        vm._skipBgScriptsThisTick ||
+        vm._isOverBudget()
+      ) {
+        this._subtreeNeedsStep = true;
+      }
+      if (!vm._deferSvgCommit && this._svgDirty) {
         this.commitSvg();
       }
     }
@@ -1184,7 +1242,7 @@
         if (!mc._removed && subPending.length > 0) {
           mc._finishNewlySpawnedClips(subPending);
         }
-        mc.commitSvg();
+        mc._markSvgDirty();
       }
       return mc;
     }
@@ -1252,7 +1310,7 @@
         if (!dup._removed && subPending.length > 0) {
           dup._finishNewlySpawnedClips(subPending);
         }
-        dup.commitSvg();
+        dup._markSvgDirty();
       }
       return dup;
     }
@@ -1283,6 +1341,8 @@
       };
       this._childrenByDepth.set(d, slot);
       this._childrenDirty = true;
+      this._markSubtreeDirty();
+      this._markStepActive();
       this._vm._treeVersion++;
       const hostEl = this._dynamicLayerEl || this.svgEl;
       hostEl.appendChild(mc.svgEl);
@@ -1380,6 +1440,8 @@
       };
       this._childrenByDepth.set(d, slot);
       this._childrenDirty = true;
+      this._markSubtreeDirty();
+      this._markStepActive();
       this._vm._treeVersion++;
       const hostEl = this._dynamicLayerEl || this.svgEl;
       hostEl.appendChild(tf.svgEl);

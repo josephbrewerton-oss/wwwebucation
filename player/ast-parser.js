@@ -1502,6 +1502,23 @@
         const angleOffsetStr = phetGestureType ? extractSlot.call(null, bodyText, /:angle-offset\s+([\d\.\-]+)/i) : null;
         const angleOffset = angleOffsetStr !== null ? parseFloat(angleOffsetStr) : undefined;
 
+        // Declarative Arcade Runtime action slots (:action "spawn" | "despawn" | "grid-set" | "grid-toggle" | "grid-step" | "grid-clear" | "clip-play" | "clip-stop" | "clip-goto")
+        const poolId = extractQuoted(bodyText, 'pool');
+        const gridId = extractQuoted(bodyText, 'grid');
+        const clipId = extractQuoted(bodyText, 'clip');
+        const actCol = extractSlotValue(bodyText, 'col');
+        const actRow = extractSlotValue(bodyText, 'row');
+        const actFrame = extractSlotValue(bodyText, 'frame');
+        const actX = extractSlotValue(bodyText, 'x');
+        const actY = extractSlotValue(bodyText, 'y');
+        const actVx = extractSlotValue(bodyText, 'vx');
+        const actVy = extractSlotValue(bodyText, 'vy');
+        const actTtl = extractSlotValue(bodyText, 'ttl');
+        const actHp = extractSlotValue(bodyText, 'hp');
+        const actRadius = extractSlotValue(bodyText, 'radius');
+        const actRot = extractSlotValue(bodyText, 'rot');
+        const actScale = extractSlotValue(bodyText, 'scale');
+
         if ((isKey && (code || key)) || target) {
           let gestureType = 'draggable';
           if (phetGestureType) gestureType = phetGestureType;
@@ -1587,7 +1604,22 @@
             ...(slotVals ? { slotVals } : {}),
             ...(activeVar ? { activeVar } : {}),
             ...(impulse !== undefined ? { impulse } : {}),
-            ...(angleOffset !== undefined ? { angleOffset } : {})
+            ...(angleOffset !== undefined ? { angleOffset } : {}),
+            ...(poolId ? { pool: poolId } : {}),
+            ...(gridId ? { grid: gridId } : {}),
+            ...(clipId ? { clip: clipId } : {}),
+            ...(actCol !== undefined ? { col: actCol } : {}),
+            ...(actRow !== undefined ? { row: actRow } : {}),
+            ...(actFrame !== undefined ? { frame: actFrame } : {}),
+            ...(actX !== undefined ? { x: actX } : {}),
+            ...(actY !== undefined ? { y: actY } : {}),
+            ...(actVx !== undefined ? { vx: actVx } : {}),
+            ...(actVy !== undefined ? { vy: actVy } : {}),
+            ...(actTtl !== undefined ? { ttl: actTtl } : {}),
+            ...(actHp !== undefined ? { hp: actHp } : {}),
+            ...(actRadius !== undefined ? { radius: actRadius } : {}),
+            ...(actRot !== undefined ? { rot: actRot } : {}),
+            ...(actScale !== undefined ? { scale: actScale } : {})
           };
           if (steps.length > 0) {
             gObj.steps = steps;
@@ -2108,6 +2140,216 @@
       skills.push({ id: skillId, params });
     });
 
+    // Helper for extracting string list slots like :frames ("#f0" "#f1") or :palette ("#000" "#fff")
+    const extractStringList = (block, slotName) => {
+      const re = new RegExp(`:${slotName}\\s*\\(`, 'i');
+      const m = re.exec(block);
+      if (!m) return [];
+      const sParen = m.index + m[0].length - 1;
+      let depth = 0;
+      let inStr = false;
+      let eParen = -1;
+      for (let i = sParen; i < block.length; i++) {
+        const ch = block[i];
+        if (ch === '"' && (i === 0 || block[i - 1] !== '\\')) inStr = !inStr;
+        else if (!inStr) {
+          if (ch === '(') depth++;
+          else if (ch === ')') {
+            depth--;
+            if (depth === 0) { eParen = i; break; }
+          }
+        }
+      }
+      if (eParen === -1) return [];
+      const inside = block.slice(sParen + 1, eParen);
+      const items = [];
+      const itemRe = /"((?:[^"\\]|\\.)*)"/g;
+      let im;
+      while ((im = itemRe.exec(inside)) !== null) {
+        items.push(im[1].replace(/\\"/g, '"'));
+      }
+      return items;
+    };
+
+    // 1. Typed Entity Pools (:entity-pool)
+    const entityPools = [];
+    const poolBlocks = extractSexprBlocks(astContent, ':entity-pool');
+    poolBlocks.forEach((pb, idx) => {
+      const pid = extractQuoted(pb, 'id') || `pool_${idx + 1}`;
+      const sym = extractQuoted(pb, 'symbol');
+      const container = extractQuoted(pb, 'container') || extractQuoted(pb, 'target');
+      const cap = extractSlotValue(pb, 'capacity');
+      const width = extractSlotValue(pb, 'width');
+      const height = extractSlotValue(pb, 'height');
+      const radius = extractSlotValue(pb, 'radius');
+      const gravity = extractSlotValue(pb, 'gravity');
+      const drag = extractSlotValue(pb, 'drag');
+      const bounds = extractQuoted(pb, 'bounds');
+      const boundsRect = extractQuoted(pb, 'bounds-rect') || extractQuoted(pb, 'boundsRect');
+      const ttl = extractSlotValue(pb, 'ttl');
+      const hp = extractSlotValue(pb, 'hp');
+      const autoSpawnRate = extractSlotValue(pb, 'auto-spawn-rate');
+      const initialCount = extractSlotValue(pb, 'initial-count');
+      const spawnX = extractSlotValue(pb, 'spawn-x');
+      const spawnY = extractSlotValue(pb, 'spawn-y');
+      const spawnVx = extractSlotValue(pb, 'spawn-vx');
+      const spawnVy = extractSlotValue(pb, 'spawn-vy');
+      const spawnJitterX = extractSlotValue(pb, 'spawn-jitter-x');
+      const spawnJitterY = extractSlotValue(pb, 'spawn-jitter-y');
+      const spawnJitterVx = extractSlotValue(pb, 'spawn-jitter-vx');
+      const spawnJitterVy = extractSlotValue(pb, 'spawn-jitter-vy');
+      const countVar = extractQuoted(pb, 'count-var') || extractQuoted(pb, 'countVar');
+      const fill = extractQuoted(pb, 'fill');
+      entityPools.push({
+        id: pid,
+        ...(sym ? { symbol: sym } : {}),
+        ...(container ? { container } : {}),
+        ...(typeof cap === 'number' ? { capacity: cap } : {}),
+        ...(typeof width === 'number' ? { width } : {}),
+        ...(typeof height === 'number' ? { height } : {}),
+        ...(typeof radius === 'number' ? { radius } : {}),
+        ...(typeof gravity === 'number' ? { gravity } : {}),
+        ...(typeof drag === 'number' ? { drag } : {}),
+        ...(bounds ? { bounds } : {}),
+        ...(boundsRect ? { boundsRect } : {}),
+        ...(typeof ttl === 'number' ? { ttl } : {}),
+        ...(typeof hp === 'number' ? { hp } : {}),
+        ...(typeof autoSpawnRate === 'number' ? { autoSpawnRate } : {}),
+        ...(typeof initialCount === 'number' ? { initialCount } : {}),
+        ...(spawnX !== undefined ? { spawnX } : {}),
+        ...(spawnY !== undefined ? { spawnY } : {}),
+        ...(spawnVx !== undefined ? { spawnVx } : {}),
+        ...(spawnVy !== undefined ? { spawnVy } : {}),
+        ...(typeof spawnJitterX === 'number' ? { spawnJitterX } : {}),
+        ...(typeof spawnJitterY === 'number' ? { spawnJitterY } : {}),
+        ...(typeof spawnJitterVx === 'number' ? { spawnJitterVx } : {}),
+        ...(typeof spawnJitterVy === 'number' ? { spawnJitterVy } : {}),
+        ...(countVar ? { countVar } : {}),
+        ...(fill ? { fill } : {}),
+      });
+    });
+
+    // 2. Native Pool Collisions (:collide)
+    const collisions = [];
+    const collideBlocks = extractSexprBlocks(astContent, ':collide');
+    collideBlocks.forEach((cb) => {
+      const a = extractQuoted(cb, 'a');
+      if (!a) return;
+      const b = extractQuoted(cb, 'b');
+      const target = extractQuoted(cb, 'target');
+      const bX = extractSlotValue(cb, 'b-x');
+      const bY = extractSlotValue(cb, 'b-y');
+      const bR = extractSlotValue(cb, 'b-r');
+      const bW = extractSlotValue(cb, 'b-w');
+      const bH = extractSlotValue(cb, 'b-h');
+      const shape = extractQuoted(cb, 'shape');
+      const despawnA = extractSlotValue(cb, 'despawn-a');
+      const despawnB = extractSlotValue(cb, 'despawn-b');
+      const damageA = extractSlotValue(cb, 'damage-a');
+      const damageB = extractSlotValue(cb, 'damage-b');
+      const incVar = extractQuoted(cb, 'inc-var') || extractQuoted(cb, 'score-var');
+      const delta = extractSlotValue(cb, 'delta');
+      const setVar = extractQuoted(cb, 'set-var');
+      const setVal = extractSlotValue(cb, 'set-val');
+      const spawnPool = extractQuoted(cb, 'spawn-pool');
+      const sound = extractSlotValue(cb, 'sound');
+      const clipPlay = extractQuoted(cb, 'clip-play');
+      collisions.push({
+        a,
+        ...(b ? { b } : {}),
+        ...(target ? { target } : {}),
+        ...(bX !== undefined ? { bX } : {}),
+        ...(bY !== undefined ? { bY } : {}),
+        ...(typeof bR === 'number' ? { bR } : {}),
+        ...(typeof bW === 'number' ? { bW } : {}),
+        ...(typeof bH === 'number' ? { bH } : {}),
+        ...(shape ? { shape } : {}),
+        ...(despawnA === true ? { despawnA: true } : {}),
+        ...(despawnB === true ? { despawnB: true } : {}),
+        ...(typeof damageA === 'number' ? { damageA } : {}),
+        ...(typeof damageB === 'number' ? { damageB } : {}),
+        ...(incVar ? { incVar } : {}),
+        ...(typeof delta === 'number' ? { delta } : {}),
+        ...(setVar ? { setVar } : {}),
+        ...(setVal !== undefined ? { setVal } : {}),
+        ...(spawnPool ? { spawnPool } : {}),
+        ...(sound !== undefined ? { sound: String(sound) } : {}),
+        ...(clipPlay ? { clipPlay } : {}),
+      });
+    });
+
+    // 3. 2D Tilemap / Cellular Automata Grids (:grid)
+    const grids = [];
+    const gridBlocks = extractSexprBlocks(astContent, ':grid');
+    gridBlocks.forEach((gb, idx) => {
+      const gid = extractQuoted(gb, 'id') || `grid_${idx + 1}`;
+      const target = extractQuoted(gb, 'target') || extractQuoted(gb, 'container');
+      const cols = extractSlotValue(gb, 'cols');
+      const rows = extractSlotValue(gb, 'rows');
+      const cellW = extractSlotValue(gb, 'cell-w');
+      const cellH = extractSlotValue(gb, 'cell-h');
+      const x = extractSlotValue(gb, 'x');
+      const y = extractSlotValue(gb, 'y');
+      const gap = extractSlotValue(gb, 'gap');
+      const rx = extractSlotValue(gb, 'rx');
+      const stroke = extractQuoted(gb, 'stroke');
+      const palette = extractStringList(gb, 'palette');
+      const symbols = extractStringList(gb, 'symbols');
+      const initial = extractQuoted(gb, 'initial');
+      const rule = extractQuoted(gb, 'rule');
+      const stepHz = extractSlotValue(gb, 'step-hz');
+      const wrap = extractSlotValue(gb, 'wrap');
+      const interactive = extractSlotValue(gb, 'interactive');
+      const countVar = extractQuoted(gb, 'count-var') || extractQuoted(gb, 'countVar');
+      grids.push({
+        id: gid,
+        ...(target ? { target } : {}),
+        cols: typeof cols === 'number' ? cols : 16,
+        rows: typeof rows === 'number' ? rows : 10,
+        ...(typeof cellW === 'number' ? { cellW } : {}),
+        ...(typeof cellH === 'number' ? { cellH } : {}),
+        ...(typeof x === 'number' ? { x } : {}),
+        ...(typeof y === 'number' ? { y } : {}),
+        ...(typeof gap === 'number' ? { gap } : {}),
+        ...(typeof rx === 'number' ? { rx } : {}),
+        ...(stroke ? { stroke } : {}),
+        ...(palette.length > 0 ? { palette } : {}),
+        ...(symbols.length > 0 ? { symbols } : {}),
+        ...(initial !== null ? { initial } : {}),
+        ...(rule ? { rule } : {}),
+        ...(typeof stepHz === 'number' ? { stepHz } : {}),
+        ...(typeof wrap === 'boolean' ? { wrap } : {}),
+        ...(interactive === true ? { interactive: true } : {}),
+        ...(countVar ? { countVar } : {}),
+      });
+    });
+
+    // 4. Independent Symbol Timelines (:clip-timeline)
+    const clipTimelines = [];
+    const clipBlocks = extractSexprBlocks(astContent, ':clip-timeline');
+    clipBlocks.forEach((tb, idx) => {
+      const cid = extractQuoted(tb, 'id') || `clip_${idx + 1}`;
+      const target = extractQuoted(tb, 'target');
+      const mode = extractQuoted(tb, 'mode');
+      const frames = extractStringList(tb, 'frames');
+      const fps = extractSlotValue(tb, 'fps');
+      const loop = extractSlotValue(tb, 'loop');
+      const autoplay = extractSlotValue(tb, 'autoplay');
+      const frameVar = extractQuoted(tb, 'frame-var') || extractQuoted(tb, 'frameVar');
+      const playingVar = extractQuoted(tb, 'playing-var') || extractQuoted(tb, 'playingVar');
+      clipTimelines.push({
+        id: cid,
+        ...(target ? { target } : {}),
+        ...(mode ? { mode } : {}),
+        frames,
+        ...(typeof fps === 'number' ? { fps } : {}),
+        ...(typeof loop === 'boolean' ? { loop } : {}),
+        ...(typeof autoplay === 'boolean' ? { autoplay } : {}),
+        ...(frameVar ? { frameVar } : {}),
+        ...(playingVar ? { playingVar } : {}),
+      });
+    });
+
     const has3D = Boolean((camBlocks && camBlocks.length > 0) || bindings.some(b => b.type && b.type.startsWith('3d-')));
 
     return {
@@ -2134,6 +2376,10 @@
       physics,
       stateMachines: stateMachines.length > 0 ? stateMachines : null,
       emitters: emitters.length > 0 ? emitters : null,
+      ...(entityPools.length > 0 ? { entityPools } : {}),
+      ...(collisions.length > 0 ? { collisions } : {}),
+      ...(grids.length > 0 ? { grids } : {}),
+      ...(clipTimelines.length > 0 ? { clipTimelines } : {}),
       vars,
       inputs,
       uiControls,

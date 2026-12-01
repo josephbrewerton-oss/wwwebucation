@@ -1,6 +1,6 @@
 # AST-Guided Low-Bloat Vector Motion & Interactive Graphics Player (<35 KB)
 
-An ultra-lightweight, zero-dependency sandboxed vector animation and interactive graphics engine. Originally engineered as an open-standard Flash/PhET replacement for education, AST is architected for cross-industry deployment across **Digital Signage (DOOH)**, **Interactive Programmatic Advertising (IAB Rich-Media)**, **Interactive Retail Kiosks**, and **Curriculum Manipulatives**.
+An ultra-lightweight, zero-dependency sandboxed vector animation and interactive graphics engine. Originally engineered as an open-standard vector simulation alternative for education, AST is architected for cross-industry deployment across **Digital Signage (DOOH)**, **Interactive Programmatic Advertising (IAB Rich-Media)**, **Interactive Retail Kiosks**, and **Curriculum Manipulatives**.
 
 ## Key Industry Advantages
 1. **0 Bytes Video Bloat (< 35 KB Runtime)**: Replaces 40+ MB video blobs with 3.5 KB – 12 KB mathematical vector scenes.
@@ -24,7 +24,7 @@ static/player/
 ├── player-gestures.ast     # Declarative defaults (:controls), universal keys, whiteboard palette & tones
 ├── ast-registry.js         # Streaming scene catalog loader & ASTSceneRegistry
 ├── ast-compiler.js         # SlideScript & compact declarative compiler
-├── ast-phet-bridge.js      # PhET HTML5 / JSON distillation adapter
+├── ast-phet-bridge.js      # Standalone HTML5 / JSON simulation distillation adapter
 ├── ast-state-hex.js        # Hex state serialization for QR/P2P sync
 ├── ast-webrtc-bus.js       # Air-gapped WebRTC beacon channel
 ├── obs-controller.js       # Classroom & OBS studio controller

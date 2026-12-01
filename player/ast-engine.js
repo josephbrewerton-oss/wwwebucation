@@ -128,7 +128,7 @@
   (:gestures ((:draggable :target "#welcome-probe" :axis "xy" :min 80 :max 720)))
   (:subtitles ((:start 0.00 :end 0.25 :en "Welcome to AST Vector Player: An autonomous, zero-bloat educational motion and direct-manipulation simulator." :es "Bienvenido al reproductor vectorial AST: Un simulador educativo autónomo y sin sobrecarga." :la "Salve ad AST Vector Player: Machina dynamica et vectorialis ad doctrinam veram.") (:start 0.25 :end 0.55 :en "Flash-Caliber Vector Simulation: Running at 60 FPS in pure SVG DOM with zero external runtime dependencies and sub-15ms cold start." :es "Simulación vectorial calibre Flash: 60 FPS en SVG puro con cero dependencias externas y arranque sub-15ms." :la "Simulatio Vectorialis: Motus continuus ad sexaginta quadros per secundum sine oneribus externis.") (:start 0.55 :end 0.80 :en "Direct In-Stage Grabbing & Smartboard Stylus: Grab and drag interactive physics nodes or draw with Promethean and SMART pens." :es "Manipulación directa en pantalla y pizarra digital: Arrastra nodos físicos o escribe con lápiz óptico." :la "Tactus Directus et Calamus: Trahe elementa viva vel scribe cum calamo digitali super tabulam.") (:start 0.80 :end 1.00 :en "On-Device Gemini Nano AI & W3C WebMCP: Formative assessment and S-Expression logic running purely in the browser with zero cloud leakage." :es "Inteligencia artificial en el dispositivo Gemini Nano: Evaluación formativa y lógica pura sin salida a la nube." :la "Intelligentia Localis: Disciplina et responsa fidelia in machina tua conservata.")))
   (:keyframes ((:t 0.00 :title "1. Autonomous Vector Engine" :rule "Zero Bloat • Native SVG DOM vector apparatus with sub-15ms cold start.") (:t 0.25 :title "2. Harmonic Frequency & Oscillations" :rule "Kinematic Resonance • 60 FPS procedural waveforms with zero video streaming.") (:t 0.55 :title "3. Direct Manipulation & Classroom Stylus" :rule "Interactive Invariants • Drag in-stage nodes or annotate directly with digital ink.") (:t 0.80 :title "4. On-Device Edge Intelligence" :rule "Zero Cloud Leakage • Local Chrome Prompt API / Gemini Nano formative tutoring.")))
-  (:interactive ((:checkpoint :t 0.60 :prompt "What architectural feature enables AST Vector Player to boot 70× faster than legacy PhET simulations and video players?" :options ("Declarative Lisp S-Expressions & .astb Bytecode with Zero-Asset Web Audio" "External Cloud Video CDNs" "Gigabyte WebGL textures" "Heavy server-side rendering") :answer 0 :explanation "AST cartridges use micro-payload declarative S-Expressions and compiled binary bytecode (< 15 KB) with procedural Web Audio synthesis, executing in < 0.2 ms with zero cloud dependencies.")))
+  (:interactive ((:checkpoint :t 0.60 :prompt "What architectural feature enables AST Vector Player to boot 70× faster than legacy HTML5 simulation bundles and video players?" :options ("Declarative Lisp S-Expressions & .astb Bytecode with Zero-Asset Web Audio" "External Cloud Video CDNs" "Gigabyte WebGL textures" "Heavy server-side rendering") :answer 0 :explanation "AST cartridges use micro-payload declarative S-Expressions and compiled binary bytecode (< 15 KB) with procedural Web Audio synthesis, executing in < 0.2 ms with zero cloud dependencies.")))
   (:bindings ((:target "#welcome-probe" :attr "cx" :expr "120 + t * 560") (:target "#welcome-probe" :attr "cy" :expr "240 + Math.sin(t * Math.PI * (vars.harmonicFreq || 2.0) * 2) * (vars.waveAmplitude || 35.0)") (:target "#welcome-energy-node" :attr "r" :expr "24 + Math.sin(t * Math.PI * 8) * 8") (:target "#welcome-energy-node" :attr "opacity" :expr "0.75 + Math.sin(t * 10) * 0.2") (:target "#welcome-sine-path" :attr "d" :expr "'M 80 ' + (240 + Math.sin(t * 4) * 15) + ' Q 240 ' + (240 - (vars.waveAmplitude || 35.0) * 2) + ', 400 240 T 720 ' + (240 + Math.sin(t * 4 + 2) * 15)") (:target "#welcome-freq-readout" :attr "textContent" :expr "(vars.harmonicFreq || 2.0).toFixed(1) + ' Hz'") (:target "#welcome-amp-readout" :attr "textContent" :expr "(vars.waveAmplitude || 35.0).toFixed(0) + ' px'") (:target "#welcome-progress-fill" :attr "width" :expr "t * 640")))
 )`;
 
@@ -1078,6 +1078,9 @@
         if (this.physics && typeof this.physics.reset === 'function') {
           this.physics.reset();
         }
+        if (this.arcade && typeof this.arcade.reset === 'function') {
+          this.arcade.reset();
+        }
         if (typeof this.render === 'function') {
           this.render(0.0);
         }
@@ -1568,6 +1571,47 @@ updateActiveKeyframeAndSpeech(userSeeking = false) {
     if (this.lastTimestamp !== null) {
       const rawDeltaSec = (currentTimestamp - this.lastTimestamp) / 1000.0;
 
+      // Fast-path: when a mounted/pending pure-SVG SWF runtime (AVM1 or AVM2) owns the stage,
+      // bypass native AST physics, emitters, stateMachines, keyframe/speech, and binding evaluation.
+      const activeSwfVm = (this._avm1Vm && this._avm1Vm._mounted) ? this._avm1Vm : null;
+      if (activeSwfVm || this._avm1VmPending) {
+        if (this.targetFps > 0 && this.targetFps < 60) {
+          const minIntervalSec = (1.0 / this.targetFps) * 0.94;
+          if (rawDeltaSec < minIntervalSec) {
+            if (typeof requestAnimationFrame !== 'undefined') {
+              this.animationFrameId = requestAnimationFrame(this._boundTick);
+            }
+            return;
+          }
+        }
+        const t0 = (this.profiler && typeof performance !== 'undefined') ? performance.now() : 0;
+        const deltaSec = rawDeltaSec > 0 ? (rawDeltaSec > 0.05 ? 0.05 : rawDeltaSec) : 0;
+        this.realtimeSec = (this.realtimeSec || 0) + deltaSec;
+        if (activeSwfVm && this.isPlaying) {
+          try {
+            activeSwfVm.step(deltaSec * (this.speed || 1.0));
+          } catch (tickErr) {
+            if (!this._warnedTickErr) {
+              this._warnedTickErr = true;
+              console.warn('[AST Engine] SWF frame tick exception recovered:', tickErr);
+            }
+          }
+        }
+        if (this.profiler && t0 > 0) {
+          this.profiler.onCompute(performance.now() - t0);
+        }
+        if (this.isPlaying || this._avm1VmPending) {
+          this.lastTimestamp = currentTimestamp;
+          if (typeof requestAnimationFrame !== 'undefined') {
+            this.animationFrameId = requestAnimationFrame(this._boundTick);
+          }
+        } else {
+          this.animationFrameId = null;
+          this.lastTimestamp = null;
+        }
+        return;
+      }
+
       const _maths = global.ASTMathsEngine || (typeof window !== 'undefined' ? window.ASTMathsEngine : undefined);
       const useClockBox = Boolean(_maths && typeof _maths.clockStepBox === 'function');
 
@@ -1630,12 +1674,20 @@ updateActiveKeyframeAndSpeech(userSeeking = false) {
         this.verletPhysics.step(deltaSec);
       }
 
-      for (const sm of this.stateMachines.values()) {
-        sm.update(deltaSec, this.reactiveVars || {});
+      if (this.stateMachines && this.stateMachines.size > 0) {
+        for (const sm of this.stateMachines.values()) {
+          sm.update(deltaSec, this.reactiveVars || {});
+        }
       }
 
-      for (const em of this.emitters.values()) {
-        em.update(deltaSec);
+      if (this.emitters && this.emitters.size > 0) {
+        for (const em of this.emitters.values()) {
+          em.update(deltaSec);
+        }
+      }
+
+      if (this.isPlaying && this.arcade && typeof this.arcade.hasActive === 'function' && this.arcade.hasActive()) {
+        this.arcade.step(deltaSec * (this.speed || 1.0));
       }
 
       if (this._classifiedScene !== this.scene) {
@@ -1720,9 +1772,19 @@ updateActiveKeyframeAndSpeech(userSeeking = false) {
       }
     }
 
-    this.lastTimestamp = currentTimestamp;
-    if (typeof requestAnimationFrame !== 'undefined') {
-      this.animationFrameId = requestAnimationFrame(this._boundTick);
+    const hasActivePassiveSim = Boolean(
+      (this.physics && this.physics.enabled && (this.physics.bodies.length > 0 || this.physics.springs.length > 0)) ||
+      (this.verletPhysics && this.verletPhysics.enabled && this.verletPhysics.points.length > 0) ||
+      (this.emitters && this.emitters.size > 0)
+    );
+    if (this.isPlaying || hasActivePassiveSim) {
+      this.lastTimestamp = currentTimestamp;
+      if (typeof requestAnimationFrame !== 'undefined') {
+        this.animationFrameId = requestAnimationFrame(this._boundTick);
+      }
+    } else {
+      this.animationFrameId = null;
+      this.lastTimestamp = null;
     }
   }
 
@@ -1832,6 +1894,15 @@ updateActiveKeyframeAndSpeech(userSeeking = false) {
     const _exp = _getASTExporter();
     return _exp && typeof _exp.compileAutonomousSvgApplet === 'function' ? _exp.compileAutonomousSvgApplet.call(this) : '';
   }
+
+  /** Lazy Arcade / Simulation Primitives Delegators (static/player/ast-arcade-runtime.js) */
+  spawnEntity(poolId, opts) { return this.arcade && typeof this.arcade.spawn === 'function' ? this.arcade.spawn(poolId, opts) : -1; }
+  despawnPool(poolId) { return this.arcade && typeof this.arcade.despawnAll === 'function' ? this.arcade.despawnAll(poolId) : false; }
+  setGridCell(gridId, col, row, val) { return this.arcade && typeof this.arcade.setCell === 'function' ? this.arcade.setCell(gridId, col, row, val) : false; }
+  toggleGridCell(gridId, col, row) { return this.arcade && typeof this.arcade.toggleCell === 'function' ? this.arcade.toggleCell(gridId, col, row) : false; }
+  stepGrid(gridId) { return this.arcade && typeof this.arcade.stepGrid === 'function' ? this.arcade.stepGrid(gridId) : false; }
+  clearGrid(gridId) { return this.arcade && typeof this.arcade.clearGrid === 'function' ? this.arcade.clearGrid(gridId) : false; }
+  controlClipTimeline(clipId, cmd, frame) { return this.arcade && typeof this.arcade.controlClip === 'function' ? this.arcade.controlClip(clipId, cmd, frame) : false; }
 }
 
   // setupPostMessageBridge extracted to static/player/ast-bridge.js

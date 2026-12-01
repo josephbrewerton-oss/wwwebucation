@@ -171,21 +171,28 @@
     }
 
     if (dom === 'biology') {
-      const stimOn = v.stimulusActive === undefined ? 1 : (Number(v.stimulusActive) >= 0.5 ? 1 : 0);
-      const stimStr = Number.isFinite(Number(v.stimulusStrength)) ? Number(v.stimulusStrength) : 1.0;
-      const vmNow = Number.isFinite(Number(v.membranePotential)) ? Number(v.membranePotential) : (stimOn && stimStr >= 0.45 ? -65 : -65);
-      if (y < 168) {
+      const valueKey = (g && (g.valueVar || g.var)) || 'liveVm';
+      const rawVm = Number(v[valueKey]);
+      const vmNow = Number.isFinite(rawVm)
+        ? rawVm
+        : (Number.isFinite(Number(v.membranePotential)) ? Number(v.membranePotential) : -65);
+      const memTop = Number.isFinite(Number(g && g.memTop)) ? Number(g.memTop) : 168;
+      const memBot = Number.isFinite(Number(g && g.memBot)) ? Number(g.memBot) : 214;
+      const midX = Number.isFinite(Number(g && g.midX)) ? Number(g.midX) : 284;
+      const naOutVal = Number.isFinite(Number(v.naOutConc)) ? Number(v.naOutConc) : 145;
+      const kInVal = Number.isFinite(Number(v.kInConc)) ? Number(v.kInConc) : 140;
+      if (y < memTop) {
         return {
           value: 0,
           formatted: '0.0 mV (Ref)',
           zone: 'Extracellular Na⁺'
         };
       }
-      if (y <= 214) {
-        const isNaSide = x < 284;
+      if (y <= memBot) {
+        const isNaSide = x < midX;
         return {
           value: Number(vmNow.toFixed(1)),
-          formatted: isNaSide ? 'Na⁺ Gate (145mM)' : 'K⁺ Gate (140mM)',
+          formatted: isNaSide ? ('Na⁺ Gate (' + naOutVal.toFixed(0) + 'mM)') : ('K⁺ Gate (' + kInVal.toFixed(0) + 'mM)'),
           zone: isNaSide ? 'Na⁺ Channel' : 'K⁺ Channel'
         };
       }
@@ -743,18 +750,43 @@
         return true;
       });
 
-      Target.registerAction('phet-reset-workbench', function (_g, scene, vm) {
+      Target.registerAction('phet-reset-workbench', function (g, scene, vm) {
         if (!vm || !vm.engine || !vm.engine.vars) return false;
-        if ('switchClosed' in vm.engine.vars) vm.engine.vars.switchClosed = 1;
-        if ('parallelMode' in vm.engine.vars) vm.engine.vars.parallelMode = 0;
-        if ('loadMode' in vm.engine.vars) vm.engine.vars.loadMode = 0;
-        if ('probeX' in vm.engine.vars) vm.engine.vars.probeX = 284;
-        if ('probeY' in vm.engine.vars) vm.engine.vars.probeY = 175;
-        if ('socketSlot' in vm.engine.vars) vm.engine.vars.socketSlot = 0;
-        if ('dialAngle' in vm.engine.vars) vm.engine.vars.dialAngle = 0;
-        if ('emitterActive' in vm.engine.vars) vm.engine.vars.emitterActive = 0;
-        if ('stimulusActive' in vm.engine.vars) vm.engine.vars.stimulusActive = 1;
-        if ('speedMode' in vm.engine.vars) vm.engine.vars.speedMode = 1;
+        const resetSpec = g && typeof g.resetVars === 'string' ? g.resetVars.trim() : '';
+        if (resetSpec) {
+          const pairs = resetSpec.split(',');
+          for (let i = 0; i < pairs.length; i++) {
+            const parts = pairs[i].split('=');
+            if (parts.length !== 2) continue;
+            const k = parts[0].trim();
+            const val = Number(parts[1].trim());
+            if (k && Number.isFinite(val)) vm.engine.vars[k] = val;
+          }
+        } else {
+          const defaults = {
+            switchClosed: 1,
+            parallelMode: 0,
+            loadMode: 0,
+            probeX: 284,
+            probeY: 175,
+            socketSlot: 0,
+            dialAngle: 0,
+            emitterActive: 0,
+            stimulusActive: 1,
+            speedMode: 1
+          };
+          const sceneVars = (scene && scene.vars) || null;
+          const keys = Object.keys(defaults);
+          for (let i = 0; i < keys.length; i++) {
+            const k = keys[i];
+            if (k in vm.engine.vars) {
+              const metaVal = sceneVars && sceneVars[k] && Number.isFinite(Number(sceneVars[k].val))
+                ? Number(sceneVars[k].val)
+                : defaults[k];
+              vm.engine.vars[k] = metaVal;
+            }
+          }
+        }
         if (typeof vm.engine.update === 'function') vm.engine.update(vm.engine.progress || 0);
         playToneSafe(vm, 523.25, 'sine', 0.07, 0.12);
         refreshActiveProbes(vm, scene);

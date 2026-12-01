@@ -17,6 +17,7 @@
     registryFallbacks: { file: 'ast-registry-fallbacks.js', check: () => Boolean(global.ASTSceneRegistryFallbacks) },
     parser: { file: 'ast-parser.js', check: () => typeof global.parseAst === 'function' },
     physics: { file: 'ast-physics.js', check: () => Boolean(global.VectorMicroPhysics && global.VectorVerletPhysics && global.VectorEmitterCollection) },
+    arcade: { file: 'ast-arcade-runtime.js', check: () => Boolean(global.ASTArcadeRuntime) },
     threeD: { file: 'ast-3d.js', check: () => Boolean(global.AST3DEngine) },
     fileIngest: { file: 'ast-file-ingest.js', check: () => Boolean(global.ASTFileIngest) },
     stateScorm: { file: 'ast-state-scorm.js', check: () => Boolean(global.ASTStateMachine && global.MicroSCORMBridge) },
@@ -140,6 +141,15 @@
   async function ensure3D() {
     await loadKeys(['threeD']);
     return global.AST3DEngine || (typeof window !== 'undefined' ? window.AST3DEngine : null) || null;
+  }
+
+  async function ensureArcade(engine) {
+    await loadKeys(['arcade']);
+    const _Arcade = global.ASTArcadeRuntime || (typeof window !== 'undefined' ? window.ASTArcadeRuntime : null);
+    if (engine && _Arcade && !engine.arcade) {
+      engine.arcade = new _Arcade(engine);
+    }
+    return _Arcade || null;
   }
 
   async function ensureFileIngest() {
@@ -280,6 +290,7 @@
     ensureRegistryFallbacks,
     ensureParser,
     ensurePhysics,
+    ensureArcade,
     ensure3D,
     ensureFileIngest,
     ensureStateScorm,

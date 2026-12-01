@@ -1,6 +1,6 @@
 {
   "version": "2.6.0",
-  "generatedAt": "2026-11-30T12:12:11.848Z",
+  "generatedAt": "2026-12-01T10:12:01.632Z",
   "totalScenes": 79,
   "scenes": [
     {
@@ -1087,7 +1087,7 @@
       "type": "Sim",
       "kind": "lab",
       "isPlayableScene": true,
-      "title": "PhET Chemical Equations Distillation",
+      "title": "Balancing Chemical Equations",
       "stage": "KS3/KS4 CHEMISTRY",
       "duration": 12,
       "oakId": "OAK-KS4-SCI-PHETBALAN",
@@ -1109,7 +1109,7 @@
       "type": "Sim",
       "kind": "lab",
       "isPlayableScene": true,
-      "title": "PhET Faraday's Induction Distillation",
+      "title": "Faraday's Electromagnetic Induction",
       "stage": "KS4 PHYSICS",
       "duration": 14,
       "oakId": "OAK-KS4-SCI-PHETFARAD",
@@ -1131,7 +1131,7 @@
       "type": "Sim",
       "kind": "lab",
       "isPlayableScene": true,
-      "title": "PhET Ohm's Law Distillation",
+      "title": "Ohm's Law Circuit Lab",
       "stage": "KS3/KS4 PHYSICS",
       "duration": 12,
       "oakId": "OAK-KS4-SCI-PHETOHMS",
@@ -1153,7 +1153,7 @@
       "type": "Sim",
       "kind": "lab",
       "isPlayableScene": true,
-      "title": "PhET Pendulum Distillation",
+      "title": "Pendulum Harmonic Lab",
       "stage": "KS3/KS4 PHYSICS",
       "duration": 10,
       "oakId": "OAK-KS4-MAT-PHETPENDU",

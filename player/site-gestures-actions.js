@@ -432,6 +432,65 @@
       return this._emitSiteDirective(directive, scene);
     }
 
+    // Native Zero-JS Declarative Arcade Primitives (:entity-pool, :grid, :clip-timeline)
+    if (action === 'spawn') {
+      const poolId = String(g.pool || attrVal || '').trim();
+      if (!poolId || !this.engine.arcade || typeof this.engine.arcade.spawn !== 'function') return false;
+      this.engine.arcade.spawn(poolId, {
+        x: g.x,
+        y: g.y,
+        vx: g.vx,
+        vy: g.vy,
+        ttl: g.ttl,
+        hp: g.hp,
+        radius: g.radius,
+        rot: g.rot,
+        scale: g.scale
+      });
+      return true;
+    }
+
+    if (action === 'despawn') {
+      const poolId = String(g.pool || attrVal || '').trim();
+      if (!poolId || !this.engine.arcade || typeof this.engine.arcade.despawnAll !== 'function') return false;
+      return this.engine.arcade.despawnAll(poolId);
+    }
+
+    if (action === 'grid-set' || action === 'grid-toggle') {
+      const gridId = String(g.grid || (matchedEl && matchedEl.getAttribute && matchedEl.getAttribute('data-grid-id')) || '').trim();
+      if (!gridId || !this.engine.arcade) return false;
+      const rawCol = g.col !== undefined ? g.col : (matchedEl && matchedEl.getAttribute ? Number(matchedEl.getAttribute('data-col')) : NaN);
+      const rawRow = g.row !== undefined ? g.row : (matchedEl && matchedEl.getAttribute ? Number(matchedEl.getAttribute('data-row')) : NaN);
+      const col = Number(rawCol);
+      const row = Number(rawRow);
+      if (!Number.isFinite(col) || !Number.isFinite(row)) return false;
+      if (action === 'grid-toggle') {
+        return this.engine.arcade.toggleCell(gridId, col, row);
+      }
+      const cellVal = g.val !== undefined ? Number(g.val) : 1;
+      return this.engine.arcade.setCell(gridId, col, row, Number.isFinite(cellVal) ? cellVal : 1);
+    }
+
+    if (action === 'grid-step') {
+      const gridId = String(g.grid || attrVal || '').trim();
+      if (!gridId || !this.engine.arcade || typeof this.engine.arcade.stepGrid !== 'function') return false;
+      return this.engine.arcade.stepGrid(gridId);
+    }
+
+    if (action === 'grid-clear') {
+      const gridId = String(g.grid || attrVal || '').trim();
+      if (!gridId || !this.engine.arcade || typeof this.engine.arcade.clearGrid !== 'function') return false;
+      return this.engine.arcade.clearGrid(gridId);
+    }
+
+    if (action === 'clip-play' || action === 'clip-stop' || action === 'clip-goto') {
+      const clipId = String(g.clip || attrVal || '').trim();
+      if (!clipId || !this.engine.arcade || typeof this.engine.arcade.controlClip !== 'function') return false;
+      const cmd = action === 'clip-play' ? 'play' : (action === 'clip-stop' ? 'stop' : 'goto');
+      const frame = g.frame !== undefined ? Number(g.frame) : (g.val !== undefined ? Number(g.val) : 0);
+      return this.engine.arcade.controlClip(clipId, cmd, frame);
+    }
+
     return false;
   }
 

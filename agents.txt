@@ -22,7 +22,7 @@ Data-Protection: UK GDPR Art. 25, KCSIE, CAADCA/SOPIPA & DPDP Sec 5(3) Compliant
 # - Verified Data & Online-Use Savings (Measured vs. Conventional EdTech):
 #     * Initial Boot: ~28.5 KB total gzipped vs. 2.5–8 MB typical SPA (~99% saved; <1s on 2G).
 #     * All 79 Interactive Modules: ~325 KB total gzipped (~4.1 KB avg/module, ~6.1 KB/book)
-#       vs. 150–400 MB conventional HTML5/PhET/SCORM suites (>99.8% saved).
+#       vs. 150–400 MB conventional HTML5/SCORM simulation suites (>99.8% saved).
 #     * BSL/Makaton Interpreter: ~64 KB gzipped vector avatar+lexicon vs. 150–300 MB per 30m
 #       video stream (~99.97% saved; 0 bps streaming).
 #     * Full Platform Offline Footprint: ~570 KB gzipped cached once -> 0 bytes/session ongoing
@@ -62,19 +62,32 @@ Data-Protection: UK GDPR Art. 25, KCSIE, CAADCA/SOPIPA & DPDP Sec 5(3) Compliant
 #   executeSiteDirective() allowlist so the Hypervisor always retains authority.
 # - Fixed WASM Linear Memory: Strictly operates in a 7-page (448 KB) WASM linear memory
 #   pool with zero dynamic heap allocations (no GC spikes) during 60 FPS physics loops.
-# - 20–45x Lighter Than PhET: Boots in < 15 ms with < 8 MB RAM footprint (vs PhET's 2–5 MB
-#   bundle, 1,200–2,500 ms boot time, and 45–90 MB RAM usage).
+# - 20–45x Lighter Than Legacy Simulation Suites: Boots in < 15 ms with < 8 MB RAM footprint
+#   (vs 2–5 MB monolithic HTML5 bundles, 1,200–2,500 ms boot time, and 45–90 MB RAM usage).
 # - Tri-Mode Execution: Supports :Sim (continuous 60 FPS kinematics), :Slide (discrete
 #   exploratory decks), and :Film (linear narrative choreography with time curves).
 # - Negative-Space Compound Vectorization: Employs fill-rule="evenodd" compound paths
 #   to carve mechanical apertures and voids into single DOM nodes with zero overdraw,
 #   driven by single-cycle FMA 6-float affine matrix buffers (< 0.1 ms frame execution).
 # - Smartboard Whiteboard Ink: Native in-stage quadratic Bézier vector annotation layer.
+# - Native Zero-GC Game & Simulation Primitives (ast-arcade-runtime.js, Strictly Lazy):
+#   On-demand pure-SVG runtime loaded via ASTLazyLoader.ensureArcade() ONLY when a scene
+#   declares :entity-pool (Float32Array SoA pooled <use> entities), :collide (native AABB/
+#   circle pool collisions with declarative scoring/despawn/sound/spawn-pool), :grid
+#   (double-buffered Uint8Array tilemap & cellular automata: life, brians-brain, fall-sand),
+#   or :clip-timeline (independent Flash-style symbol frame cycles & astMorphPath morphing),
+#   encoded in .astb via OP_SCENE_EXT (0xA0) and triggered via zero-JS gesture actions
+#   (spawn, despawn, grid-set, grid-toggle, grid-step, grid-clear, clip-play/stop/goto).
+# - Static SWF Intent Lifter (src/utils/swf/swfIntentLifter.ts): Intent-first Flash
+#   interpretation that lifts clean vector morphs, multi-frame sprites, uniform 2D
+#   repeating-symbol tilemaps, and declarative button navigation directly into pure
+#   native .ast / .astb (:clip-timeline, :grid, zero-JS gestures) with zero (:swf-vm)
+#   payload, falling back transparently to the lazy VM only for imperative AS1/AS2/AS3.
 # - Lazy Pure-SVG SWF Runtime (Modular AVM1 & AVM2 Peer Stacks): Optional on-demand Flash
 #   SWF execution (FWS/CWS/ZWS LZMA) via ASTLazyLoader peer stacks — ast-swf-shared.js +
 #   7 AVM1 peers (ast-avm1-*.js, ~87.9 KB gz) and 7 AVM2 peers (ast-avm2-*.js, ~87.4 KB gz,
 #   164 opcodes, basic-block JIT, pure-SVG BitmapData, ByteArray zlib, XML, DefineBinaryData)
-#   with 0 KB added to initial SPA boot or native .astb cartridges. Renders 100% pure W3C SVG
+#   with 0 KB added to initial SPA boot or native/lifted .astb cartridges. Renders 100% pure W3C SVG
 #   DOM (zero <canvas>, zero WebGL, zero external WASM emulators), procedural Web Audio sound,
 #   authentic Frame-1 preloader self-completion, and decoupled exclusive keyboard/pointer
 #   routing through site-gestures.js—bringing legacy 1998–2015 educational SWFs into the

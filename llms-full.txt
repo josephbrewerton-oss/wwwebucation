@@ -23,7 +23,7 @@
 - `/media-player` : Full-featured AST Vector Media Player with interactive simulation stage, 3D camera controls, parameter sliders, teacher HUD, mute/volume controls, and audio sonification.
 - `/player` : Alias to `/media-player` (also accepts `?preset=lumina-architecture` or `?src=/docs/lumina-architecture.ast`).
 - `/player.html` : Lightweight zero-dependency embeddable vector stage, OBS studio broadcast controller, and developer inspection lathe.
-- `/cartridges` : Decentralized Cartridge Vault, offline ROM repository, PhET/SWF transpiler bridge, and cartridge compressor.
+- `/cartridges` : Decentralized Cartridge Vault, offline ROM repository, HTML5/SWF transpiler bridge, and cartridge compressor.
 - `/phonics` : EYFS & KS1 Phonics Sounds Suite, DfE Phases 2–5 soundboard, blending mat, Alien Words screening check & flashcards.
 - `/languages` : MFL & Polyglot Languages Studio, Spanish, French & Latin comparative phonics, verb conjugation wheels, etymology bridges.
 - `/bsl` : 3D British Sign Language (BSL) Studio, 360° rotatable 3D two-handed manual alphabet, vowel tap positions, Signer vs Receiver POV.
@@ -132,6 +132,14 @@ The AST Vector Engine (`static/player/ast-engine.js` and `@stjosephs/ast-vector-
 - **Floating Question Pill**: Questions can be dismissed or minimized into a non-intrusive floating pill (`🎯 Show Question`) to prevent obscuring visual phenomena during demonstrations.
 - **Presenter Mode Toggle (`Q`)**: Allows educators to disable mandatory pause checkpoints during lectures or re-engage formative gates during independent student study.
 
+### 4.6. Native Zero-GC Game & Simulation Primitives (`ast-arcade-runtime.js`, Strictly Lazy-Loaded)
+To push native `.ast` / `.astb` cartridges beyond Flash/SWF's interactive capabilities while keeping 100% pure W3C SVG DOM, zero external dependencies, and **0 KB added to initial SPA/player boot**, four declarative primitives load on demand via `ASTLazyLoader.ensureArcade()` only when a cartridge declares them:
+1. **Typed Entity Pools (`:entity-pool`)**: Pre-allocated `Float32Array` / `Uint8Array` / `Int16Array` Structure-of-Arrays (SoA) buffers (`x, y, vx, vy, ax, ay, r, w, h, hp, maxHp, ttl, age, rot, scale, active, state, frame`) driving pooled pure-SVG `<use href="#symbol"/>` nodes with dirty-check transform commits (`translate(x y)`) and screen-reader-safe `display="none"` recycling. Supports `:gravity`, `:drag`, `:bounds` (`"despawn"|"bounce"|"clamp"|"wrap"|"none"`), `:bounds-rect`, `:ttl`, `:hp`, `:auto-spawn-rate`, `:initial-count`, deterministic xorshift32 jitter, and `:count-var` reactive syncing.
+2. **Native Pool Collisions (`:collide`)**: Zero-allocation O(M×N) circle or AABB collision checks between two entity pools (`:a` vs `:b`) or between a pool and dynamic var/expression coordinates (`:b-x`, `:b-y`, `:b-r`, `:b-w`, `:b-h`) or an SVG `:target`. Fires pure declarative effects with zero inline JS: `:despawn-a`, `:despawn-b`, `:damage-a`, `:damage-b`, `:inc-var` / `:score-var` + `:delta`, `:set-var` + `:set-val`, `:spawn-pool` (e.g. spawning sparks/explosions at impact midpoint), `:sound` (`"chime"|"click"|"error"` or Hz), and `:clip-play`.
+3. **2D Grid / Tilemap & Cellular Automata (`:grid`)**: Flat double-buffered `Uint8Array(cols × rows)` grid with a dirty cell mask so only mutated tiles touch the SVG DOM. Supports color `:palette` `<rect>` tiles or `:symbols` `<use>` tiles, `:initial` row maps, `:interactive true` click-to-toggle, `:count-var` live-cell syncing, and built-in zero-JS rules (`:rule "none" | "life"` Conway's Game of Life `| "brians-brain" | "fall-sand"`) stepped at `:step-hz`.
+4. **Independent Symbol Timelines & Path Morphing (`:clip-timeline`)**: Flash-style nested MovieClip frame cycles decoupled from the master timeline (`:fps`, `:loop`, `:autoplay`, `:frame-var`, `:playing-var`) with three pure-SVG modes: `"visibility"` (toggling `display="none"` on child/frame elements), `"href"` (swapping `<use href="#frame"/>`), and `"morph"` (smoothly interpolating SVG path `d` strings via `astMorphPath`).
+- **Zero-JS Declarative Gesture Actions (`site-gestures-actions.js`)**: Cartridges trigger runtime primitives directly from `:key`, `:clickable`, or `:holdable` without inline JS via `:action "spawn"` (`:pool`, `:x`, `:y`, `:vx`, `:vy`, `:ttl`, `:hp`, `:radius`), `"despawn"`, `"grid-set"`, `"grid-toggle"`, `"grid-step"`, `"grid-clear"`, `"clip-play"`, `"clip-stop"`, and `"clip-goto"` (`:frame`).
+
 ---
 
 ## 5. High-Performance AST Binary Bytecode (.astb)
@@ -144,29 +152,33 @@ Magic Bytes:   0x41 0x53 0x54 0x42  ("ASTB")
 Version:       0x01
 
 Opcode Table:
-0x01: OP_SCENE          (id, title, duration, loop)
-0x02: OP_STAGE          (viewBox, background)
-0x03: OP_VAR            (key, numeric value)
-0x04: OP_INPUT          (key, label, min, max, step, default)
-0x05: OP_COMPUTED       (key, formula expression)
-0x10: OP_KEYFRAME       (time, properties)
-0x20: OP_BIND           (target, attr, expr)
-0x30: OP_CHECKPOINT     (time, question, options, answerIndex, explanation)
-0x40: OP_CAMERA         (fov, near, far, initial position)
-0x41: OP_3D_NODE        (id, geometry type, vertices, transforms)
-0x50: OP_STATE_MACHINE  (id, initial state, states, transitions)
-0x51: OP_EMITTER        (id, rate, lifespan, speed, spread)
-0x60: OP_GESTURE        (target, axis, min, max)
+0x01: OP_SCENE_META     (id, title, stage, video, videoFit)
+0x10: OP_KEYFRAME       (t, title, rule)
+0x20: OP_SUBTITLE       (start, end, localized caption tracks)
+0x30: OP_BINDING        (target, attr, expr)
+0x31: OP_BINDING_WHEN   (target, attr, expr, when)
+0x32: OP_BINDING_VAR    (var, expr, when)
+0x33-0x35: OP_3D_*      (3D lines, nodes, rings)
+0x40-0x41: OP_CHECKPOINT / OP_CHECKPOINT_GOAL
+0x50: OP_GESTURE        (target, axis, min, max)
+0x60-0x61: OP_VAR / OP_COMPUTED
+0x70: OP_INPUT          (kind, var, label, min, max, step)
+0x80-0x84: OP_CAMERA, OP_SVG_COMPANION, OP_STYLE_TABLE, OP_SHAPE_DEF, OP_STAMP
+0x90-0x91: OP_SCOPE / OP_LEDGER
+0xA0: OP_SCENE_EXT      (backward-compatible JSON extension sections: vars, inputs, gestures,
+                         physics, emitters, stateMachines, entityPools, collisions, grids,
+                         clipTimelines, controls, skills, cameraStops, quests, actors)
+0xFF: OP_EOF
 ```
 
 ### 5.2. Performance Benchmarks
 - **Cold Boot Time**: < 15 ms from disk fetch to first interactive frame.
 - **Memory Allocation**: Zero-allocation streaming reader decodes directly into typed arrays without garbage-collection pressure.
-- **Payload Compression**: 99.8% size reduction compared to legacy PhET or Three.js bundles:
+- **Payload Compression**: 99.8% size reduction compared to legacy HTML5 simulation or Three.js bundles:
 
 | Technology | Bundle Size | Cold Boot Time | RAM Usage | 24/7 Stability |
 | :--- | :--- | :--- | :--- | :--- |
-| **Legacy PhET Simulation** | 2,000 – 5,000 KB | 1,200 – 2,500 ms | 45 – 90 MB | Frequent GC crashes on ARM |
+| **Legacy HTML5 Simulation Suite** | 2,000 – 5,000 KB | 1,200 – 2,500 ms | 45 – 90 MB | Frequent GC crashes on ARM |
 | **Adobe/Lottie Player** | 150 – 350 KB | 400 – 800 ms | 25 – 40 MB | High CPU usage on complex paths |
 | **Three.js WebGL Engine** | 600 – 1,200 KB | 800 – 1,600 ms | 60 – 150 MB | GPU context loss on kiosks |
 | **St Joseph's AST Engine** | **< 35 KB gzipped** | **< 15 ms** | **< 8 MB** | **Zero crashes (365 days continuous)** |
@@ -212,13 +224,15 @@ The player incorporates a world-first zero-video procedural 3D British Sign Lang
 
 ---
 
-## 9. PhET Distillation & Pure-SVG Offline Flash (.swf) Compatibility Runtime
+## 9. HTML5 Simulation Distillation & Pure-SVG Offline Flash (.swf) Compatibility Runtime
 
-The portal includes both a PhET distillation bridge (`ast-phet-bridge.js` & `src/utils/phetBridge.ts`) and a modular, lazy pure-SVG offline Flash SWF runtime (`src/utils/swfAstParser.ts` + 6 submodules in `src/utils/swf/`, `static/player/ast-swf-shared.js`, 7 AVM1 peers `ast-avm1-*.js`, and 7 AVM2 peers `ast-avm2-*.js`):
-- **PhET Distillation**: Strips megabytes of Scenery/Kite/Dot wrapper overhead from PhET HTML5/PhET-iO models into deterministic `< 4 KB` native AST S-Expressions preserving physical conservation laws.
-- **Modular Lazy Pure-SVG Flash SWF Micro-VMs (Zero Initial Boot Cost)**: The AVM1 peer stack (`ast-swf-shared.js` + `ast-avm1-{core,widgets,movieclip,globals,stage,exec,vm}.js`, ~87.9 KB gzipped total) and AVM2 peer stack (`ast-avm2-{core,types,data,display,builtins,exec,vm}.js`, ~87.4 KB gzipped total) load strictly on demand via `ASTLazyLoader` ONLY when an imported `.swf` cartridge mounts (`0 KB` added to initial portal boot or native `.astb` labs).
+The portal includes both an HTML5 simulation distillation bridge (`ast-phet-bridge.js` & `src/utils/phetBridge.ts`) and a modular, lazy pure-SVG offline Flash SWF interpreter (`src/utils/swfAstParser.ts` + 7 submodules in `src/utils/swf/`, `static/player/ast-swf-shared.js`, 7 AVM1 peers `ast-avm1-*.js`, and 7 AVM2 peers `ast-avm2-*.js`):
+- **HTML5 Simulation Distillation**: Strips megabytes of monolithic scene-graph wrapper overhead from standalone HTML5 simulation bundles into deterministic `< 4 KB` native AST S-Expressions preserving physical conservation laws.
+- **Static SWF Intent Lifter (`src/utils/swf/swfIntentLifter.ts`, Intent-First Compilation)**: Rather than emulating blindly, the SWF transpiler first analyzes tags and decoded AVM1 statements to understand structural and behavioral intent. Clean vector animations, `DefineMorphShape` tweens, multi-frame `DefineSprite` frame cycles, uniform 2D repeating-symbol tilemaps, and declarative `DefineButton`/`DefineButton2` navigation lift directly into pure native `.ast` / `.astb` primitives (`:clip-timeline`, `:grid`, zero-JS `:on-click`/`:hoverable` gestures) with `liftMode: 'pure-native-ast'` and **zero `(:swf-vm "...")` payload** (executing natively on `ast-engine.js` + lazy `ast-arcade-runtime.js` without loading AVM1/AVM2). Complex imperative AS1/AS2/AS3 SWFs fall back honestly to `'hybrid-vm'` / `'vm-fallback'` with structured `metadata.intentLift` diagnostics (`detectedPatterns`, `liftedReasons`, `vmFallbackReasons`).
+- **Modular Lazy Pure-SVG Flash SWF Micro-VMs (Zero Initial Boot Cost)**: The AVM1 peer stack (`ast-swf-shared.js` + `ast-avm1-{core,widgets,movieclip,globals,stage,exec,vm}.js`, ~87.9 KB gzipped total) and AVM2 peer stack (`ast-avm2-{core,types,data,display,builtins,exec,vm}.js`, ~87.4 KB gzipped total) load strictly on demand via `ASTLazyLoader` ONLY when an imported `.swf` cartridge requires VM fallback (`0 KB` added to initial portal boot or native/lifted `.astb` labs).
 - **100% Pure W3C SVG DOM**: Transpiles uncompressed FWS, zlib CWS, and LZMA ZWS `.swf` binaries client-side into pure SVG vector shapes, gradients, morphs, animated masks, bitmap `<pattern>` fills, `<filter>` visual FX, `DefineButton2` states, `DefineFont3` glyphs, nested sprites, editable `DefineEditText`, and procedural Web Audio PCM/ADPCM sound synthesis with zero `<canvas>`, zero WebGL, and zero multi-megabyte WebAssembly emulators.
 - **164-Opcode AVM2 Execution & Basic-Block JIT**: ActionScript 3 support includes 164 ABC opcodes, basic-block JIT compilation, pure-SVG `BitmapData`/`Bitmap` rendering, `ByteArray` zlib compression, E4X `XML`, `DefineBinaryData`, display/event bubbling, `Timer`, `Sound`/`SoundChannel`, and `SharedObject` persistence.
+- **High-Throughput `tick()` Fast-Path**: SWF cartridges bypass AST binding/clock overhead via a dedicated zero-allocation `tick()` fast-path with batched once-per-paint SVG flushes, self-pruning inert MovieClip subtree skipping in AVM1, O(K) direct `enterFrame` dispatch in AVM2, lightweight `translate(x y)` SVG transform commits, and automatic idle `requestAnimationFrame` shutdown when paused.
 - **Decoupled Universal Media Input Bus & Authentic Preloader Lifecycle**: SWF runtimes subscribe as generic exclusive keyboard/pointer sinks on `site-gestures.js` (zero duplicate `window` listeners; smartboard ink and host controls remain intact) and let active Frame-1 preloaders (`onEnterFrame`, clip events, multi-frame byte-check loops) self-complete offline before falling back to `entryFrame` with stalled-handler cleanup.
 - **Honest Compatibility Boundaries**:
   - *Best supported*: Vector-first Flash 5–10+ (ActionScript 1/2/3) educational applets, quizzes, simulations, physics puzzles, and classic games.
@@ -308,8 +322,8 @@ The portal includes both a PhET distillation bridge (`ast-phet-bridge.js` & `src
 60. **Decodable Book 4: The Frog on a Log (`reader-frog-log`)**: Level 4 · Consonant Blends. Illustrated blend-focused decodable storybook.
 61. **Decodable Book 5: The Cake by the Lake (`reader-cake-lake`)**: Level 5 · Split Digraphs & Alternatives. Interactive split-digraph storybook reader.
 
-### 10.9. PhET Distillations & Oak Data-Driven Curriculum Cartridges
-62–66. **PhET Distillations**: `phet-acid-base` (Acid-Base Titration Lab), `phet-balancing-chemical` (Chemical Equations), `phet-faraday` (Faraday's Induction), `phet-ohms-law` (Ohm's Law), `phet-pendulum` (Pendulum Lab).
+### 10.9. Reference Science Models & Oak Data-Driven Curriculum Cartridges
+62–66. **Reference Science Models**: `phet-acid-base` (Acid-Base Titration Lab), `phet-balancing-chemical` (Balancing Chemical Equations), `phet-faraday` (Faraday's Electromagnetic Induction), `phet-ohms-law` (Ohm's Law Circuit Lab), `phet-pendulum` (Pendulum Harmonic Lab).
 67–79. **Oak National Academy Data Cartridges**: `oak-data-algorithms-sequencing`, `oak-data-angles-triangles`, `oak-data-cell-biology`, `oak-data-electric-circuits`, `oak-data-fractions-decimals`, `oak-data-phonics-screening`, `oak-data-re-nicene-creed`, `oak-data-re-sacraments`, `oak-data-seasonal-changes`, `oak-data-spanish-foundations`, `oak-data-states-of-matter` (plus companion curriculum modules indexed in `/player/scenes.manifest.json`).
 
 ---
@@ -460,7 +474,7 @@ The architectural discipline of the St Joseph's Engine (sub-35 KB runtime, 448 K
 - **Avoided Grid Overhead:** Sparing ~1.0 Wh per query across a standard trust of **1,000 pupils completing 30 daily interactions** eliminates **~30 kWh/day (~5.7 MWh/school year)** of external grid demand.
 
 ### 16.3. Client Battery Chemistry & Silicon Preservation
-- **Unconstrained Canvas Baselines:** Monolithic HTML5/canvas engines (e.g. PhET, commercial LMS widgets) run continuous, unthrottled `requestAnimationFrame` loops consuming 100% of a CPU core, drawing **8 to 15 Watts** on budget laptops and inducing thermal throttling within 20 minutes.
+- **Unconstrained Canvas Baselines:** Monolithic HTML5/canvas engines (e.g. legacy simulation bundles, commercial LMS widgets) run continuous, unthrottled `requestAnimationFrame` loops consuming 100% of a CPU core, drawing **8 to 15 Watts** on budget laptops and inducing thermal throttling within 20 minutes.
 - **Dirty-State RAF Cancellation:** The AST engine halts animation ticks entirely when the stage reaches equilibrium, dropping incremental processor draw to **< 0.2 Watts (< 0.5% CPU)** while reading or thinking.
 - **Audio Thread Suspension:** The procedural Web Audio synthesizer auto-suspends (`audioCtx.suspend()`) after 300 ms of silence, cutting audio thread drain by up to 15%.
 - **Operational Endurance:** Extends battery runtime from ~2.5–3.0 hours to **6.0–8.0+ hours** on standard 40 Wh Chromebooks, directly halving battery thermal degradation and reducing premature e-waste replacements.

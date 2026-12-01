@@ -1,7 +1,7 @@
 {
   "version": "2.6.0",
   "authority": "St Joseph's Curriculum Portal & Oak National Academy Standards Alignment",
-  "generatedAt": "2026-11-30T12:12:10.221Z",
+  "generatedAt": "2026-12-01T10:11:59.979Z",
   "totalCartridges": 79,
   "units": [
     {
@@ -586,7 +586,7 @@
       "subject": "Science",
       "section": "Natural Sciences & Physics",
       "stage": "KS3/KS4 CHEMISTRY",
-      "title": "PhET Chemical Equations Distillation",
+      "title": "Balancing Chemical Equations",
       "cartridgeId": "phet-balancing-chemical"
     },
     {
@@ -595,7 +595,7 @@
       "subject": "Science",
       "section": "Natural Sciences & Physics",
       "stage": "KS4 PHYSICS",
-      "title": "PhET Faraday's Induction Distillation",
+      "title": "Faraday's Electromagnetic Induction",
       "cartridgeId": "phet-faraday"
     },
     {
@@ -604,7 +604,7 @@
       "subject": "Science",
       "section": "Natural Sciences & Physics",
       "stage": "KS3/KS4 PHYSICS",
-      "title": "PhET Ohm's Law Distillation",
+      "title": "Ohm's Law Circuit Lab",
       "cartridgeId": "phet-ohms-law"
     },
     {
@@ -613,7 +613,7 @@
       "subject": "Mathematics",
       "section": "Mathematics & Geometry",
       "stage": "KS3/KS4 PHYSICS",
-      "title": "PhET Pendulum Distillation",
+      "title": "Pendulum Harmonic Lab",
       "cartridgeId": "phet-pendulum"
     },
     {
@@ -2045,7 +2045,7 @@
       "id": "phet-balancing-chemical",
       "base": "phet-balancing-chemical",
       "type": "Sim",
-      "title": "PhET Chemical Equations Distillation",
+      "title": "Balancing Chemical Equations",
       "stage": "KS3/KS4 CHEMISTRY",
       "oakId": "OAK-KS4-SCI-PHETBALAN",
       "oakUnit": "ks4-science-phet-balancing-chemical",
@@ -2065,7 +2065,7 @@
       "id": "phet-faraday",
       "base": "phet-faraday",
       "type": "Sim",
-      "title": "PhET Faraday's Induction Distillation",
+      "title": "Faraday's Electromagnetic Induction",
       "stage": "KS4 PHYSICS",
       "oakId": "OAK-KS4-SCI-PHETFARAD",
       "oakUnit": "ks4-science-phet-faraday",
@@ -2085,7 +2085,7 @@
       "id": "phet-ohms-law",
       "base": "phet-ohms-law",
       "type": "Sim",
-      "title": "PhET Ohm's Law Distillation",
+      "title": "Ohm's Law Circuit Lab",
       "stage": "KS3/KS4 PHYSICS",
       "oakId": "OAK-KS4-SCI-PHETOHMS",
       "oakUnit": "ks4-science-phet-ohms-law",
@@ -2105,7 +2105,7 @@
       "id": "phet-pendulum",
       "base": "phet-pendulum",
       "type": "Sim",
-      "title": "PhET Pendulum Distillation",
+      "title": "Pendulum Harmonic Lab",
       "stage": "KS3/KS4 PHYSICS",
       "oakId": "OAK-KS4-MAT-PHETPENDU",
       "oakUnit": "ks4-mathematics-phet-pendulum",

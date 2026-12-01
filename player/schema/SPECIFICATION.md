@@ -105,6 +105,10 @@ An AST Payload may be expressed in either **JSON** or **Lisp-like S-Expression**
 | `audioCues` | `Array<AudioCue>` | No | Procedural Web Audio synthesizer triggers |
 | `elements` | `Array<Element>` | No | Parametric vector geometry elements |
 | `interactive` | `Interactive` | No | Zero-bloat hotspots and checkpoint gates |
+| `entityPools` | `Array<EntityPool>` | No | Lazy zero-GC `Float32Array` SoA entity pools (`:entity-pool`) driving pooled SVG `<use>` symbols |
+| `collisions` | `Array<Collision>` | No | Declarative circle/AABB pool-vs-pool or pool-vs-target collision rules (`:collide`) |
+| `grids` | `Array<TileGrid>` | No | Double-buffered 2D `Uint8Array` tilemaps & cellular automata (`:grid`: `none`, `life`, `brians-brain`, `fall-sand`) |
+| `clipTimelines` | `Array<ClipTimeline>` | No | Independent nested symbol frame cycles & `astMorphPath` loops (`:clip-timeline`) |
 | `render` | `Function / string`| No | Custom JS procedural SVG string generator function |
 
 ### Interactive Object (Hotspots & Checkpoints)
