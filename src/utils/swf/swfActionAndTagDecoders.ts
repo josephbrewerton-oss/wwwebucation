@@ -604,8 +604,22 @@ export function parseDoAction(
         const memberVal = stack.pop();
         const objVal = stack.pop() || { kind: 'var', varName: 'this' };
         const propName = memberVal?.kind === 'str' ? (memberVal.strVal || '') : (memberVal?.varName || '');
-        if (propName.toLowerCase() === '_framesloaded') {
+        const lowerProp = propName.toLowerCase();
+        if (lowerProp === '_framesloaded') {
           record.usesPreloaderApi = true;
+        }
+        const objNameLower = (objVal.kind === 'var' ? (objVal.varName || '') : (objVal.kind === 'str' ? (objVal.strVal || '') : '')).toLowerCase();
+        if (objNameLower === 'key') {
+          const FLASH_KEY_CONSTS: Record<string, number> = {
+            backspace: 8, tab: 9, enter: 13, shift: 16, control: 17, capslock: 20,
+            escape: 27, space: 32, pgup: 33, pgdn: 34, end: 35, home: 36,
+            left: 37, up: 38, right: 39, down: 40, insert: 45, deletekey: 46,
+          };
+          if (Object.prototype.hasOwnProperty.call(FLASH_KEY_CONSTS, lowerProp)) {
+            stack.push({ kind: 'num', numVal: FLASH_KEY_CONSTS[lowerProp] });
+            i++;
+            continue;
+          }
         }
         stack.push({ kind: 'member', obj: objVal, prop: propName });
       } else if (code === 0x4F) {
@@ -849,17 +863,19 @@ export function parseDoAction(
     outStmts: Avm1LiftedStatement[]
   ) => {
     const objName = objVal?.kind === 'var' ? (objVal.varName || '') : (objVal?.kind === 'str' ? (objVal.strVal || '') : '');
+    const objNameLower = objName.toLowerCase();
+    const nameLower = name.toLowerCase();
     const fullTarget = objVal ? resolveClipNameFromVal(objVal, clipPrefix) : clipPrefix;
 
     // 0. Preloader byte-count queries: entire SWF binary is already 100% loaded offline in memory!
-    if (name === 'getBytesLoaded' || name === 'getBytesTotal') {
+    if (nameLower === 'getbytesloaded' || nameLower === 'getbytestotal') {
       record.usesPreloaderApi = true;
       stack.push({ kind: 'num', numVal: loadedByteCount });
       return;
     }
 
-    // 1. Key.isDown(keyCode)
-    if ((objName === 'Key' && name === 'isDown') || name === 'Key.isDown') {
+    // 1. Key.isDown(keyCode) (case-insensitive for Flash 5/6 e.g. key.isDown(key.Right))
+    if ((objNameLower === 'key' && nameLower === 'isdown') || nameLower === 'key.isdown') {
       const kcVal = args[0];
       const kc = kcVal?.kind === 'num' ? Math.round(kcVal.numVal || 0) : parseInt(String(kcVal?.strVal || '32'), 10);
       const spec = registerKey(kc);
@@ -867,14 +883,14 @@ export function parseDoAction(
       return;
     }
 
-    // 2. Math.* functions
+    // 2. Math.* functions (case-insensitive for Flash 5/6 e.g. math.floor)
     const mathFnMap: Record<string, string> = {
       sin: 'sin', cos: 'cos', tan: 'tan', asin: 'asin', acos: 'acos', atan: 'atan', atan2: 'atan2',
       abs: 'abs', floor: 'floor', ceil: 'ceil', round: 'round', sqrt: 'sqrt', min: 'min', max: 'max', pow: 'pow',
       random: 'random',
     };
-    if (objName === 'Math' && mathFnMap[name]) {
-      const op = mathFnMap[name];
+    if (objNameLower === 'math' && mathFnMap[nameLower]) {
+      const op = mathFnMap[nameLower];
       if (op === 'random') {
         stack.push({ kind: 'sexpr', code: '(random)' });
       } else {
@@ -885,14 +901,14 @@ export function parseDoAction(
     }
 
     // 3. random(n)
-    if (name === 'random') {
+    if (nameLower === 'random') {
       const argExpr = args[0] ? avm1ValToSexpr(args[0], clipPrefix, record.referencedProps!) : '100';
       stack.push({ kind: 'sexpr', code: `(random ${argExpr})` });
       return;
     }
 
     // 4. hitTest(otherClip) -> pure zero-GC AABB overlap check
-    if (name === 'hitTest') {
+    if (nameLower === 'hittest') {
       const clipA = (fullTarget && fullTarget !== '__root__') ? fullTarget : clipPrefix;
       const clipB = resolveClipNameFromVal(args[0], clipPrefix);
       if (clipA && clipB && clipB !== '__root__') {
@@ -917,8 +933,8 @@ export function parseDoAction(
     }
 
     // 5. Timeline control calls: gotoAndPlay, gotoAndStop, play, stop, nextFrame, prevFrame
-    if (name === 'gotoAndPlay' || name === 'gotoAndStop') {
-      const playFlag = name === 'gotoAndPlay';
+    if (nameLower === 'gotoandplay' || nameLower === 'gotoandstop') {
+      const playFlag = nameLower === 'gotoandplay';
       const target = args[0];
       if (target?.kind === 'str' && target.strVal) {
         record.gotoLabels!.push(target.strVal);
@@ -931,31 +947,31 @@ export function parseDoAction(
       stack.push({ kind: 'null' });
       return;
     }
-    if (name === 'play') {
+    if (nameLower === 'play') {
       if (outStmts === record.statements) record.plays = true;
       outStmts.push({ kind: 'play', targetPrefix: fullTarget || undefined, when: activeGuard });
       stack.push({ kind: 'null' });
       return;
     }
-    if (name === 'stop') {
+    if (nameLower === 'stop') {
       if (!activeGuard && outStmts === record.statements) record.stops = true;
       outStmts.push({ kind: 'stop', targetPrefix: fullTarget || undefined, when: activeGuard });
       stack.push({ kind: 'null' });
       return;
     }
-    if (name === 'nextFrame') {
+    if (nameLower === 'nextframe') {
       outStmts.push({ kind: 'nextFrame', targetPrefix: fullTarget || undefined, when: activeGuard });
       stack.push({ kind: 'null' });
       return;
     }
-    if (name === 'prevFrame') {
+    if (nameLower === 'prevframe') {
       outStmts.push({ kind: 'prevFrame', targetPrefix: fullTarget || undefined, when: activeGuard });
       stack.push({ kind: 'null' });
       return;
     }
 
     // 6. duplicateMovieClip / attachMovie -> zero-GC compile-time clip pool
-    if (name === 'duplicateMovieClip' || name === 'attachMovie') {
+    if (nameLower === 'duplicatemovieclip' || nameLower === 'attachmovie') {
       const srcClip = resolveClipNameFromVal(args[0], clipPrefix);
       const poolBase = resolveClipNameFromVal(args[1], clipPrefix) || `${srcClip || 'proj'}_pool`;
       record.poolRequests!.push({ sourceClip: srcClip, poolBase });
@@ -963,7 +979,7 @@ export function parseDoAction(
       stack.push({ kind: 'null' });
       return;
     }
-    if (name === 'removeMovieClip') {
+    if (nameLower === 'removemovieclip') {
       outStmts.push({ kind: 'removePool', poolBase: fullTarget, when: activeGuard });
       stack.push({ kind: 'null' });
       return;

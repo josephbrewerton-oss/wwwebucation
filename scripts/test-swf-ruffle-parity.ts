@@ -3296,6 +3296,91 @@ async function testAvm2GameplaySpecParity() {
   console.log('✓ Test 14 passed: AVM2 Gameplay Spec Parity (Container Hit-Testing, TextField Editing/#000000/Wrapping, EventDispatcher Priority+Dedup, Native constructsuper, Stage ClipPath)');
 }
 
+async function testAvm1DeferredSpawnTransformAndFlash6Keys() {
+  // Build a minimal Flash 6 SWF where:
+  // - Frame 1 has a root DoAction checking lowercase key.isDown(key.Right) and key.isDown(key.Left)
+  // - Frame 2 spawns child sprite "unit" (ID 10) at (140, 220) DURING step() (_deferSvgCommit === true)
+  // - Frame 3 moves child sprite "unit" to (200, 260) via PlaceObject2 move
+  const shapeBytes = makeTag(2, [
+    ...u16le(1),
+    ...encodeRect(0, 400, 0, 400),
+    1, // fill style count
+    0, 0xff, 0x00, 0x00, // solid red
+    0, // line style count
+    0x10, // numFillBits=1, numLineBits=0
+    0x00, // EndShapeRecord
+  ]);
+  const sprite10 = makeTag(39, [
+    ...u16le(10),
+    ...u16le(1), // 1 frame
+    ...makeTag(26, [0x02, ...u16le(1), ...u16le(1)]), // PlaceObject2 charId=1 depth=1
+    ...makeTag(1, []), // ShowFrame
+    ...makeTag(0, []), // End
+  ]);
+  // Flash 6 lowercase: key.isDown(key.Right); key.isDown(key.Left);
+  const keyCheckAction = makeTag(12, [
+    ...actionPush([{ t: 'str', v: 'key' }]), 0x1c,
+    ...actionPush([{ t: 'str', v: 'Right' }]), 0x4e,
+    ...actionPush([{ t: 'int', v: 1 }, { t: 'str', v: 'key' }]), 0x1c,
+    ...actionPush([{ t: 'str', v: 'isDown' }]), 0x52, 0x17,
+    ...actionPush([{ t: 'str', v: 'key' }]), 0x1c,
+    ...actionPush([{ t: 'str', v: 'Left' }]), 0x4e,
+    ...actionPush([{ t: 'int', v: 1 }, { t: 'str', v: 'key' }]), 0x1c,
+    ...actionPush([{ t: 'str', v: 'isDown' }]), 0x52, 0x17,
+    0x00,
+  ]);
+  const placeFrame2 = makeTag(26, [
+    0x26, // hasName | hasMatrix | hasCharacter
+    ...u16le(5), // depth 5
+    ...u16le(10), // charId 10
+    ...encodeIdentityMatrix(140 * 20, 220 * 20),
+    ...cstr('unit'),
+  ]);
+  const moveFrame3 = makeTag(26, [
+    0x05, // hasMatrix | move
+    ...u16le(5), // depth 5
+    ...encodeIdentityMatrix(200 * 20, 260 * 20),
+  ]);
+  const stopAction = makeTag(12, [0x07, 0x00]);
+  const swf = buildSwf([
+    shapeBytes,
+    sprite10,
+    keyCheckAction,
+    makeTag(1, []), // ShowFrame 1
+    placeFrame2,
+    makeTag(1, []), // ShowFrame 2
+    moveFrame3,
+    stopAction,
+    makeTag(1, []), // ShowFrame 3
+  ], { width: 500, height: 400, fps: 30, version: 6 });
+
+  const parsed = await transpileSwfToAst(swf.buffer.slice(swf.byteOffset, swf.byteOffset + swf.byteLength), 'deferred-spawn-test');
+  assert.equal(parsed.success, true, `Transpile failed: ${parsed.error}`);
+  const vmB64 = extractSwfVmB64(parsed.astSource);
+  const vmProg = JSON.parse(Buffer.from(vmB64, 'base64').toString('utf8'));
+  const kbCodes = (vmProg.kb || []).map((k: any) => k.code);
+  assert.ok(kbCodes.includes('ArrowRight') && kbCodes.includes('ArrowLeft'), `Flash 6 lowercase key.isDown(key.Right/Left) must populate kb with ArrowRight/ArrowLeft, got ${JSON.stringify(kbCodes)}`);
+
+  const { ASTAVM1Runtime } = createAvm1Sandbox();
+  const stage = new MockSvgNode('svg');
+  const rt = new ASTAVM1Runtime(vmB64, { engine: { vars: {}, isMuted: false } });
+  rt.mount(stage, stage);
+
+  // Step into frame 2 during deferred SVG commit tick: "unit" spawns mid-tick and MUST commit its SVG transform!
+  rt.step(1 / 30);
+  const unitSlot = rt.rootClip._childrenByDepth.get(5);
+  assert.ok(unitSlot && unitSlot.obj, 'Mid-tick spawned MovieClip "unit" must exist on frame 2');
+  assert.equal(unitSlot.obj.svgEl.getAttribute('transform'), 'translate(140 220)', 'Mid-tick spawned MovieClip must commit initial SVG transform');
+  assert.equal(unitSlot.obj.svgEl.getAttribute('visibility'), 'visible', 'Mid-tick spawned MovieClip must commit visibility="visible"');
+
+  // Step into frame 3: PlaceObject2 move MUST update the SVG transform cleanly
+  rt.step(1 / 30);
+  assert.equal(unitSlot.obj.svgEl.getAttribute('transform'), 'translate(200 260)', 'Mid-tick spawned MovieClip must continue committing updated SVG transforms on subsequent frames');
+
+  rt.destroy();
+  console.log('✓ Test 15 passed: AVM1 Deferred-Tick Spawned MovieClip SVG Commit & Flash 5/6 Case-Insensitive Key Detection');
+}
+
 (async () => {
   await testSwfSoundEngine();
   await testPureSvgVisualFx();
@@ -3311,6 +3396,7 @@ async function testAvm2GameplaySpecParity() {
   await testAvm2Phase3FullSpecAndSpeed();
   await testBrowserNativeSwfLifting();
   await testAvm2GameplaySpecParity();
+  await testAvm1DeferredSpawnTransformAndFlash6Keys();
   console.log('ALL RUFFLE-PARITY SWF ENGINE TESTS PASSED!');
   process.exit(0);
 })();
