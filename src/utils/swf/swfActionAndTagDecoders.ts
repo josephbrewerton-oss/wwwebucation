@@ -208,6 +208,15 @@ export function parseDoAction(
     usedKeys: [],
     referencedProps: new Set<string>(),
     poolRequests: [],
+    hasUnliftedBytecode: false,
+    unliftedReasons: [],
+  };
+
+  const markUnlifted = (reason: string) => {
+    record.hasUnliftedBytecode = true;
+    if (record.unliftedReasons && record.unliftedReasons.length < 8 && !record.unliftedReasons.includes(reason)) {
+      record.unliftedReasons.push(reason);
+    }
   };
 
   // Pass 1: Decode instruction stream with exact byte offsets for ActionIf / ActionJump / ActionDefineFunction resolution
@@ -238,6 +247,7 @@ export function parseDoAction(
       }
     }
     if (hasAnyIns) {
+      markUnlifted('symbolic-lift-budget-exceeded');
       const rawSlice = reader.sliceBytes(rawActionStart, tagEndOffset);
       if (rawSlice.length > 0) {
         record.rawBytecodeB64 = bytesToBase64(rawSlice);
@@ -802,6 +812,8 @@ export function parseDoAction(
             i = Math.max(i + 1, elseEndIdx);
             continue;
           }
+        } else if (branchOffset <= 0) {
+          markUnlifted('backward-if-loop');
         }
       } else if (code === 0x9D && pReader) {
         // ActionJump: unconditional branch
@@ -813,7 +825,11 @@ export function parseDoAction(
             i = targetIdx;
             continue;
           }
+        } else {
+          markUnlifted('backward-jump-loop');
         }
+      } else {
+        markUnlifted(`opcode-0x${code.toString(16)}`);
       }
 
       i++;
@@ -963,6 +979,7 @@ export function parseDoAction(
       return;
     }
 
+    markUnlifted(`call:${objName ? `${objName}.` : ''}${name || 'anonymous'}`);
     stack.push({ kind: 'num', numVal: 0 });
   };
 

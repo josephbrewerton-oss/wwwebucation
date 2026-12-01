@@ -155,6 +155,116 @@
           }
         }
       }
+    },
+    "entityPools": {
+      "type": "array",
+      "description": "Fixed-capacity Float32Array SoA entity pools driving pooled SVG <use> symbols (lazy-loaded via ast-arcade-runtime.js)",
+      "items": {
+        "type": "object",
+        "required": ["id"],
+        "properties": {
+          "id": { "type": "string" },
+          "symbol": { "type": "string" },
+          "container": { "type": "string" },
+          "capacity": { "type": "integer", "minimum": 1, "maximum": 2048 },
+          "width": { "type": "number" },
+          "height": { "type": "number" },
+          "radius": { "type": "number" },
+          "gravity": { "type": "number" },
+          "drag": { "type": "number" },
+          "bounds": { "type": "string", "enum": ["none", "despawn", "clamp", "wrap", "bounce"] },
+          "boundsRect": { "type": ["string", "array"] },
+          "ttl": { "type": "number" },
+          "hp": { "type": "number" },
+          "autoSpawnRate": { "type": "number" },
+          "initialCount": { "type": "integer", "minimum": 0 },
+          "spawnX": { "type": ["number", "string"] },
+          "spawnY": { "type": ["number", "string"] },
+          "spawnVx": { "type": ["number", "string"] },
+          "spawnVy": { "type": ["number", "string"] },
+          "countVar": { "type": "string" },
+          "fill": { "type": "string" }
+        }
+      }
+    },
+    "collisions": {
+      "type": "array",
+      "description": "Declarative circle/AABB collision rules between entity pools or dynamic targets",
+      "items": {
+        "type": "object",
+        "required": ["a"],
+        "properties": {
+          "a": { "type": "string" },
+          "b": { "type": "string" },
+          "target": { "type": "string" },
+          "bX": { "type": ["number", "string"] },
+          "bY": { "type": ["number", "string"] },
+          "bR": { "type": "number" },
+          "bW": { "type": "number" },
+          "bH": { "type": "number" },
+          "shape": { "type": "string", "enum": ["circle", "aabb"] },
+          "despawnA": { "type": "boolean" },
+          "despawnB": { "type": "boolean" },
+          "damageA": { "type": "number" },
+          "damageB": { "type": "number" },
+          "incVar": { "type": "string" },
+          "scoreVar": { "type": "string" },
+          "delta": { "type": "number" },
+          "setVar": { "type": "string" },
+          "setVal": {},
+          "spawnPool": { "type": "string" },
+          "sound": { "type": "string" },
+          "clipPlay": { "type": "string" }
+        }
+      }
+    },
+    "grids": {
+      "type": "array",
+      "description": "2D Uint8Array tilemap and cellular-automata grids rendered via pooled SVG <rect> or <use> nodes",
+      "items": {
+        "type": "object",
+        "required": ["id", "cols", "rows"],
+        "properties": {
+          "id": { "type": "string" },
+          "target": { "type": "string" },
+          "cols": { "type": "integer", "minimum": 1, "maximum": 128 },
+          "rows": { "type": "integer", "minimum": 1, "maximum": 128 },
+          "cellW": { "type": "number" },
+          "cellH": { "type": "number" },
+          "x": { "type": "number" },
+          "y": { "type": "number" },
+          "gap": { "type": "number" },
+          "rx": { "type": "number" },
+          "stroke": { "type": "string" },
+          "palette": { "type": "array", "items": { "type": "string" } },
+          "symbols": { "type": "array", "items": { "type": "string" } },
+          "initial": { "type": ["string", "array"] },
+          "rule": { "type": "string", "enum": ["none", "life", "brians-brain", "fall-sand"] },
+          "stepHz": { "type": "number" },
+          "wrap": { "type": "boolean" },
+          "interactive": { "type": "boolean" },
+          "countVar": { "type": "string" }
+        }
+      }
+    },
+    "clipTimelines": {
+      "type": "array",
+      "description": "Independent Flash-style symbol frame timelines and SVG path morph loops",
+      "items": {
+        "type": "object",
+        "required": ["id", "frames"],
+        "properties": {
+          "id": { "type": "string" },
+          "target": { "type": "string" },
+          "mode": { "type": "string", "enum": ["visibility", "href", "morph"] },
+          "frames": { "type": "array", "items": { "type": "string" } },
+          "fps": { "type": "number", "minimum": 0.1 },
+          "loop": { "type": "boolean" },
+          "autoplay": { "type": "boolean" },
+          "frameVar": { "type": "string" },
+          "playingVar": { "type": "string" }
+        }
+      }
     }
   }
 }

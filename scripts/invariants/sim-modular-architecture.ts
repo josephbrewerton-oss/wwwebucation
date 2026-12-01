@@ -32,6 +32,7 @@ export async function runModularArchitectureInvariants(): Promise<number> {
       'ast-registry-fallbacks.js',
       'ast-parser.js',
       'ast-physics.js',
+      'ast-arcade-runtime.js',
       'ast-3d.js',
       'ast-file-ingest.js',
       'ast-state-scorm.js',
@@ -132,6 +133,7 @@ export async function runModularArchitectureInvariants(): Promise<number> {
       typeof ll.ensureRegistryFallbacks === 'function' &&
       typeof ll.ensureParser === 'function' &&
       typeof ll.ensurePhysics === 'function' &&
+      typeof ll.ensureArcade === 'function' &&
       typeof ll.ensure3D === 'function' &&
       typeof ll.ensureFileIngest === 'function' &&
       typeof ll.ensureStateScorm === 'function' &&
@@ -1315,6 +1317,203 @@ export async function runModularArchitectureInvariants(): Promise<number> {
     assert.strictEqual(brSb.window.__astBridgeActive, false, 'handle.destroy() must clear __astBridgeActive');
 
     console.log('[✅ PASS] Sim 30: Modular ast-bridge (playback/cartridge/telemetry) idempotency, fault isolation, prototype safety, SVG serialization & async error reporting verified.');
+    passedTests++;
+  }
+
+  // =========================================================================
+  // 31. Lazy Native Game & Simulation Primitives (:entity-pool, :collide, :grid, :clip-timeline)
+  // =========================================================================
+  {
+    const arcadeAst = `
+(:scene :id "arcade-primitives-test" :type "Sim" :title "Arcade Primitives Test" :stage "KS3 COMPUTING" :duration 10.0
+  (:vars (
+    (:var :name "score" :val 0 :min 0 :max 9999)
+    (:var :name "activeBullets" :val 0 :min 0 :max 32)
+    (:var :name "liveCells" :val 0 :min 0 :max 25)
+    (:var :name "birdFrame" :val 0 :min 0 :max 4)
+    (:var :name "shipX" :val 100 :min 0 :max 800)
+    (:var :name "shipY" :val 200 :min 0 :max 480)
+  ))
+  (:entity-pools (
+    (:entity-pool :id "bullets" :symbol "#bullet-sym" :container "#bullets-layer"
+      :capacity 16 :radius 8 :bounds "despawn" :bounds-rect "0,0,800,480"
+      :ttl 3.0 :count-var "activeBullets")
+    (:entity-pool :id "targets" :symbol "#target-sym" :container "#targets-layer"
+      :capacity 8 :radius 16 :bounds "bounce" :bounds-rect "0,0,800,480"
+      :hp 2 :initial-count 1 :spawn-x 160 :spawn-y 200 :spawn-vx 0 :spawn-vy 0)
+    (:entity-pool :id "sparks" :symbol "#spark-sym" :container "#sparks-layer"
+      :capacity 16 :radius 4 :ttl 0.5)
+  ))
+  (:collisions (
+    (:collide :a "bullets" :b "targets" :shape "circle"
+      :despawn-a true :damage-b 1 :inc-var "score" :delta 10 :spawn-pool "sparks")
+  ))
+  (:grids (
+    (:grid :id "life-grid" :target "#grid-layer" :cols 5 :rows 5 :cell-w 20 :cell-h 20
+      :palette ("#0f172a" "#38bdf8") :initial "00000|00100|00100|00100|00000"
+      :rule "life" :step-hz 10 :wrap false :count-var "liveCells")
+  ))
+  (:clip-timelines (
+    (:clip-timeline :id "bird-flap" :target "#bird-clip" :mode "visibility"
+      :frames ("#bird-f0" "#bird-f1" "#bird-f2") :fps 10 :loop true :autoplay true :frame-var "birdFrame")
+    (:clip-timeline :id "blob-morph" :target "#blob-path" :mode "morph"
+      :frames ("M 0 0 L 10 0 L 10 10 Z" "M 0 0 L 20 0 L 20 20 Z") :fps 4 :loop true :autoplay true)
+  ))
+  (:gestures (
+    (:key :code "Space" :action "spawn" :pool "bullets" :x "shipX" :y "shipY" :vx 200 :vy 0)
+    (:clickable :target "#step-btn" :action "grid-step" :grid "life-grid")
+    (:clickable :target "#clip-btn" :action "clip-goto" :clip "bird-flap" :frame 2)
+  ))
+)`;
+
+    // 31a. .astb binary compilation + TS decoder round-trip
+    const astbBytes = compileAstTextToBytecode(arcadeAst);
+    const decodedTs = decompileBytecodeToScene(astbBytes);
+    assert.strictEqual(decodedTs.entityPools?.length, 3, 'TS .astb decode must preserve all 3 entityPools');
+    assert.strictEqual(decodedTs.collisions?.length, 1, 'TS .astb decode must preserve collision rule');
+    assert.strictEqual(decodedTs.grids?.length, 1, 'TS .astb decode must preserve grid config');
+    assert.strictEqual(decodedTs.clipTimelines?.length, 2, 'TS .astb decode must preserve both clipTimelines');
+    assert.strictEqual(decodedTs.gestures?.find((g: any) => g.action === 'spawn')?.pool, 'bullets', 'TS .astb decode must preserve :action "spawn" :pool');
+
+    // 31b. Runtime sandbox: parseAst + browser decompileBytecode + live ASTArcadeRuntime execution
+    const makeMockEl = (tag: string, id?: string) => {
+      const attrs = new Map<string, string>();
+      if (id) attrs.set('id', id);
+      const children: any[] = [];
+      const el: any = {
+        tagName: tag,
+        children,
+        parentNode: null,
+        style: {},
+        setAttribute(k: string, v: string) { attrs.set(k, String(v)); },
+        setAttributeNS(_ns: string, k: string, v: string) { attrs.set(k, String(v)); },
+        getAttribute(k: string) { return attrs.has(k) ? attrs.get(k) : null; },
+        removeAttribute(k: string) { attrs.delete(k); },
+        hasAttribute(k: string) { return attrs.has(k); },
+        appendChild(child: any) { child.parentNode = el; children.push(child); return child; },
+        removeChild(child: any) { const idx = children.indexOf(child); if (idx >= 0) children.splice(idx, 1); child.parentNode = null; },
+        addEventListener() {},
+        removeEventListener() {},
+      };
+      return el;
+    };
+
+    const byId = new Map<string, any>();
+    const regEl = (tag: string, id: string) => {
+      const el = makeMockEl(tag, id);
+      byId.set(id, el);
+      return el;
+    };
+    const stageSvg = regEl('svg', 'stage-svg');
+    const mockDoc = {
+      createElementNS(_ns: string, tag: string) { return makeMockEl(tag); },
+      createElement(tag: string) { return makeMockEl(tag); },
+      getElementById(id: string) { return byId.get(id) || null; },
+    };
+    stageSvg.ownerDocument = mockDoc;
+    stageSvg.querySelector = (sel: string) => {
+      const clean = sel.replace(/^#/, '');
+      return byId.get(clean) || null;
+    };
+    regEl('g', 'bullets-layer');
+    regEl('g', 'targets-layer');
+    regEl('g', 'sparks-layer');
+    regEl('g', 'grid-layer');
+    regEl('g', 'bird-clip');
+    const birdF0 = regEl('g', 'bird-f0');
+    const birdF1 = regEl('g', 'bird-f1');
+    const birdF2 = regEl('g', 'bird-f2');
+    const blobPath = regEl('path', 'blob-path');
+
+    const arcSb: any = {
+      console, Math, Number, String, Boolean, Array, Object, Map, Set, WeakSet,
+      ArrayBuffer, DataView, Float32Array, Float64Array, Int16Array, Int32Array, Uint8Array,
+      TextDecoder, TextEncoder, RegExp, Error, JSON, URLSearchParams, Date, Function,
+      parseInt, parseFloat, isNaN, isFinite, setTimeout, clearTimeout,
+      document: mockDoc,
+      performance: { now: () => Date.now() },
+      window: { location: { origin: 'http://localhost', search: '' }, addEventListener: () => {} },
+    };
+    arcSb.globalThis = arcSb;
+    arcSb.self = arcSb.window;
+    loadAstPlayerRuntimeIntoSandbox(arcSb);
+
+    const parsedJs = arcSb.parseAst(arcadeAst);
+    assert.strictEqual(parsedJs.entityPools.length, 3, 'ast-parser.js must parse entityPools');
+    const decodedJs = arcSb.decompileBytecode(astbBytes);
+    assert.strictEqual(decodedJs.entityPools.length, 3, 'ast-bytecode-decoder.js must decode entityPools');
+    assert.strictEqual(decodedJs.collisions.length, 1, 'ast-bytecode-decoder.js must decode collisions');
+    assert.strictEqual(decodedJs.grids.length, 1, 'ast-bytecode-decoder.js must decode grids');
+    assert.strictEqual(decodedJs.clipTimelines.length, 2, 'ast-bytecode-decoder.js must decode clipTimelines');
+
+    const mockEngine: any = {
+      vars: { score: 0, activeBullets: 0, liveCells: 0, birdFrame: 0, shipX: 100, shipY: 200 },
+      computed: {},
+      progress: 0,
+      setVar(k: string, v: any) { this.vars[k] = v; },
+      getStageSvg() { return stageSvg; },
+    };
+    const runtime = new arcSb.ASTArcadeRuntime(mockEngine);
+    runtime.mount(decodedJs, stageSvg);
+    assert.strictEqual(runtime.hasActive(), true, 'ASTArcadeRuntime.hasActive() must be true after mounting primitives');
+
+    // Verify initial target spawn & pooled SVG <use> creation
+    const targetsPool = runtime.getPool('targets');
+    const bulletsPool = runtime.getPool('bullets');
+    const sparksPool = runtime.getPool('sparks');
+    assert.strictEqual(targetsPool.activeCount, 1, 'targets pool must spawn initialCount=1 on mount');
+    assert.strictEqual(targetsPool.nodes[0].getAttribute('href'), '#target-sym', 'pooled entity must bind <use href="#target-sym">');
+
+    // Spawn bullet at (100, 200) with vx=200 toward target at (160, 200) (radius 8 + 16 = 24 -> hit at x >= 136 -> t >= 0.18s)
+    const bSlot = runtime.spawn('bullets', { x: 'shipX', y: 'shipY', vx: 200, vy: 0 });
+    assert.ok(bSlot >= 0, 'spawn() must return valid slot index');
+    assert.strictEqual(mockEngine.vars.activeBullets, 1, 'count-var must reflect spawned bullet');
+
+    // Step 0.25s -> bullet reaches x=150, hits target (hp 2 -> 1), bullet despawns, score +10, spark spawns
+    runtime.step(0.25);
+    assert.strictEqual(mockEngine.vars.score, 10, 'pool-vs-pool :collide must increment score var by delta=10');
+    assert.strictEqual(bulletsPool.activeCount, 0, ':despawn-a must despawn colliding bullet');
+    assert.strictEqual(targetsPool.activeCount, 1, ':damage-b 1 on hp=2 target must leave target alive at hp=1');
+    assert.strictEqual(sparksPool.activeCount, 1, ':spawn-pool "sparks" must spawn explosion at collision midpoint');
+    assert.strictEqual(bulletsPool.nodes[bSlot].getAttribute('display'), 'none', 'despawned SVG <use> must hide via display="none"');
+
+    // Second hit destroys target (hp 1 -> 0) and bumps score to 20
+    runtime.spawn('bullets', { x: 155, y: 200, vx: 0, vy: 0 });
+    runtime.step(0.016);
+    assert.strictEqual(mockEngine.vars.score, 20, 'second hit must increment score to 20');
+    assert.strictEqual(targetsPool.activeCount, 0, 'target must despawn when hp reaches 0');
+
+    // Verify 2D Uint8Array Grid + Conway's Game of Life vertical blinker -> horizontal blinker
+    const lifeGrid = runtime.getGrid('life-grid');
+    assert.ok(lifeGrid.cells instanceof Uint8Array, 'TileGrid must store cells in flat Uint8Array');
+    assert.strictEqual(lifeGrid.getCell(2, 1), 1, 'initial vertical blinker top cell must be alive');
+    assert.strictEqual(lifeGrid.getCell(1, 2), 0, 'left cell must start dead');
+    assert.strictEqual(mockEngine.vars.liveCells, 3, 'grid count-var must report 3 live cells');
+    // Note: runtime.step(0.25) already stepped 2 generations (step-hz=10 -> 2.5 steps -> back to vertical)!
+    // Manually step 1 generation to flip vertical -> horizontal:
+    runtime.stepGrid('life-grid');
+    assert.strictEqual(lifeGrid.getCell(1, 2), 1, 'Conway life step must flip vertical blinker to horizontal');
+    assert.strictEqual(lifeGrid.getCell(2, 2), 1, 'Conway life center cell stays alive');
+    assert.strictEqual(lifeGrid.getCell(3, 2), 1, 'Conway life right cell turns alive');
+    assert.strictEqual(lifeGrid.getCell(2, 1), 0, 'Conway life top cell turns dead');
+
+    // Verify Independent :clip-timeline visibility + morph + controlClip
+    const birdClip = runtime.getClip('bird-flap');
+    runtime.controlClip('bird-flap', 'goto', 1);
+    assert.strictEqual(birdClip.currentFrame, 1, 'clip-goto must set currentFrame=1');
+    assert.strictEqual(mockEngine.vars.birdFrame, 1, 'clip frame-var must sync to 1');
+    assert.strictEqual(birdF0.getAttribute('display'), 'none', 'inactive clip frame 0 must have display="none"');
+    assert.strictEqual(birdF1.getAttribute('display'), null, 'active clip frame 1 must be visible');
+    assert.strictEqual(birdF2.getAttribute('display'), 'none', 'inactive clip frame 2 must have display="none"');
+    assert.ok(typeof blobPath.getAttribute('d') === 'string' && blobPath.getAttribute('d').startsWith('M'), 'morph clip-timeline must write interpolated SVG path d');
+
+    // Verify deterministic reset()
+    runtime.reset();
+    assert.strictEqual(targetsPool.activeCount, 1, 'reset() must restore initial target count');
+    assert.strictEqual(bulletsPool.activeCount, 0, 'reset() must clear spawned bullets');
+    assert.strictEqual(lifeGrid.getCell(2, 1), 1, 'reset() must restore initial grid pattern');
+
+    console.log('[✅ PASS] Sim 31: Lazy native .astb primitives (:entity-pool, :collide, :grid, :clip-timeline) parse, bytecode round-trip & live execution verified.');
     passedTests++;
   }
 

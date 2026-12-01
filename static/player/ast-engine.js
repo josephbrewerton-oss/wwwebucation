@@ -1078,6 +1078,9 @@
         if (this.physics && typeof this.physics.reset === 'function') {
           this.physics.reset();
         }
+        if (this.arcade && typeof this.arcade.reset === 'function') {
+          this.arcade.reset();
+        }
         if (typeof this.render === 'function') {
           this.render(0.0);
         }
@@ -1683,6 +1686,10 @@ updateActiveKeyframeAndSpeech(userSeeking = false) {
         }
       }
 
+      if (this.isPlaying && this.arcade && typeof this.arcade.hasActive === 'function' && this.arcade.hasActive()) {
+        this.arcade.step(deltaSec * (this.speed || 1.0));
+      }
+
       if (this._classifiedScene !== this.scene) {
         this._classifiedScene = this.scene;
         this._isSlideScene = Boolean(this.scene && (this.scene.type === 'Slide' || this.scene.cartridgeType === 'Slide'));
@@ -1887,6 +1894,15 @@ updateActiveKeyframeAndSpeech(userSeeking = false) {
     const _exp = _getASTExporter();
     return _exp && typeof _exp.compileAutonomousSvgApplet === 'function' ? _exp.compileAutonomousSvgApplet.call(this) : '';
   }
+
+  /** Lazy Arcade / Simulation Primitives Delegators (static/player/ast-arcade-runtime.js) */
+  spawnEntity(poolId, opts) { return this.arcade && typeof this.arcade.spawn === 'function' ? this.arcade.spawn(poolId, opts) : -1; }
+  despawnPool(poolId) { return this.arcade && typeof this.arcade.despawnAll === 'function' ? this.arcade.despawnAll(poolId) : false; }
+  setGridCell(gridId, col, row, val) { return this.arcade && typeof this.arcade.setCell === 'function' ? this.arcade.setCell(gridId, col, row, val) : false; }
+  toggleGridCell(gridId, col, row) { return this.arcade && typeof this.arcade.toggleCell === 'function' ? this.arcade.toggleCell(gridId, col, row) : false; }
+  stepGrid(gridId) { return this.arcade && typeof this.arcade.stepGrid === 'function' ? this.arcade.stepGrid(gridId) : false; }
+  clearGrid(gridId) { return this.arcade && typeof this.arcade.clearGrid === 'function' ? this.arcade.clearGrid(gridId) : false; }
+  controlClipTimeline(clipId, cmd, frame) { return this.arcade && typeof this.arcade.controlClip === 'function' ? this.arcade.controlClip(clipId, cmd, frame) : false; }
 }
 
   // setupPostMessageBridge extracted to static/player/ast-bridge.js

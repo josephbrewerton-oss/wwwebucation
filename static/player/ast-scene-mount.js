@@ -148,6 +148,9 @@
         try { this._avm1Vm.destroy(); } catch (_) {}
         this._avm1Vm = null;
       }
+      if (this.arcade && typeof this.arcade.destroy === 'function') {
+        try { this.arcade.destroy(); } catch (_) {}
+      }
       this._avm1VmPending = false;
       const mountGen = (this._mountGeneration = (this._mountGeneration || 0) + 1);
       this._mountedContainer = container || null;
@@ -1010,9 +1013,17 @@
 
       // Pre-classify scene execution mode once per mount (eliminates per-frame Object.keys allocation in tick)
       const swfVm = (scene && (scene._swfProgram || scene.swfVm || scene.swfVmPayload)) || null;
+      const hasArcadePrimitives = Boolean(
+        !swfVm && scene && (
+          (Array.isArray(scene.entityPools) && scene.entityPools.length > 0) ||
+          (Array.isArray(scene.collisions) && scene.collisions.length > 0) ||
+          (Array.isArray(scene.grids) && scene.grids.length > 0) ||
+          (Array.isArray(scene.clipTimelines) && scene.clipTimelines.length > 0)
+        )
+      );
       this._isSlideScene = Boolean(scene && (scene.type === 'Slide' || scene.cartridgeType === 'Slide'));
       this._isDynamicScene = !this._isSlideScene && Boolean(
-        this.isContinuousSim || this.isDynamicSim || swfVm || (scene && (
+        this.isContinuousSim || this.isDynamicSim || swfVm || hasArcadePrimitives || (scene && (
           scene.continuous || scene.isContinuous || scene.type === 'Sim' || scene.cartridgeType === 'Sim' ||
           (scene.vars && (Array.isArray(scene.vars) ? scene.vars.length > 0 : Object.keys(scene.vars).length > 0)) ||
           typeof scene.mount === 'function'
@@ -1021,6 +1032,29 @@
       this._lastOrbitTransform = '';
       this._lastOrbitTransition = '';
       this._last3DSortKeys = null;
+
+      if (hasArcadePrimitives) {
+        const stageSvgEl = this.getStageSvg();
+        const mountArcadeNow = (ArcadeCtor) => {
+          if (this._mountGeneration !== mountGen) return;
+          if (!ArcadeCtor) return;
+          if (!this.arcade) {
+            this.arcade = new ArcadeCtor(this);
+          }
+          this.arcade.mount(scene, stageSvgEl || this.getStageSvg());
+        };
+        const _Arcade = global.ASTArcadeRuntime || (typeof window !== 'undefined' ? window.ASTArcadeRuntime : null);
+        if (_Arcade) {
+          mountArcadeNow(_Arcade);
+        } else {
+          const _ll = global.ASTLazyLoader || (typeof window !== 'undefined' ? window.ASTLazyLoader : null);
+          if (_ll && typeof _ll.ensureArcade === 'function') {
+            _ll.ensureArcade(this).then((LoadedCtor) => {
+              mountArcadeNow(LoadedCtor);
+            }).catch(() => {});
+          }
+        }
+      }
 
       if (!swfVm) {
         this.applyBindings(this.progress);

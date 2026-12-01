@@ -6,7 +6,7 @@ St Joseph's Curriculum Portal operates with zero cloud data leakage, zero studen
 
 ## Core Portal Endpoints
 - [Portal Home](/): Overview, featured live simulation stage, and curriculum learning pathways
-- [Interactive Science, Maths & Faith Labs](/player): 60 FPS AST Vector Media Player with 79 compiled interactive simulations & books, parameter controls, smartboard ink, procedural sonification, and modular lazy pure-SVG offline Flash `.swf` import (FWS/CWS/ZWS LZMA, AVM1 & 164-opcode AVM2 JIT; zero `<canvas>` or WebGL)
+- [Interactive Science, Maths & Faith Labs](/player): 60 FPS AST Vector Media Player with 79 compiled interactive simulations & books, parameter controls, smartboard ink, procedural sonification, strictly lazy native `.astb` game/simulation primitives (`:entity-pool`, `:collide`, `:grid`, `:clip-timeline`), and modular lazy pure-SVG offline Flash `.swf` import (FWS/CWS/ZWS LZMA, AVM1 & 164-opcode AVM2 JIT; zero `<canvas>` or WebGL)
 - [Standalone Micro-Vector Player](/player.html): Embeddable zero-dependency vector stage, OBS broadcast link, and live SlideScript / AST Code Studio
 - [Interactive Practice Lab](/practice-lab): Diagnostic curriculum drills with step-by-step hints and misconception checks
 - [GCSE Exam Prep & Flashcards](/revision): AQA, Edexcel, and OCR 6-mark walkthroughs, active-recall flashcards, and audio dictation
@@ -50,10 +50,10 @@ St Joseph's Curriculum Portal operates with zero cloud data leakage, zero studen
 - [AST Scene JSON Schema](/player/schema/ast-scene.schema.json): Validation schema for declarative S-Expression vector cartridges
 - [Master Curriculum Catalog](/manifests/catalog.json): Oak-aligned UK National Curriculum topic and unit catalog
 - [BSL 3D S-Expression Lexicon](/lexicons/bsl-signs.ast): Declarative 3D British Sign Language sign corpus and non-manual features
-- [AST Player Technical Specification](/docs/AST_PLAYER_SPECIFICATION.md): Grammar, opcodes, reactive bindings, and gesture VM reference
+- [AST Player Technical Specification](/docs/AST_PLAYER_SPECIFICATION.md): Grammar, opcodes, reactive bindings, zero-GC game/simulation primitives (`:entity-pool`, `:collide`, `:grid`, `:clip-timeline`), and gesture VM reference
 - [Dual-Licensing Charter](/licensing): Open Government Licence v3.0 & GNU AGPLv3 humanitarian terms vs commercial licensing
 - [Privacy & KCSIE Child Safety](/privacy): Zero-cloud student data architecture, UK GDPR Art. 25, and safeguarding policies
 
 ## Optional
-- [Full Technical & Architectural LLM Dossier](/llms-full.txt): Exhaustive engineering specification, complete 79-cartridge directory, pure-SVG SWF runtime compatibility notes, and thermodynamic benchmarks
+- [Full Technical & Architectural LLM Dossier](/llms-full.txt): Exhaustive engineering specification, complete 79-cartridge directory, native `.astb` game/simulation primitives, Static SWF Intent Lifter & pure-SVG SWF runtime notes, and thermodynamic benchmarks
 - [Raw System Architecture Slide Deck](/docs/lumina-architecture.ast): Hybrid SVG + S-Expression architecture cartridge source

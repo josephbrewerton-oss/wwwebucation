@@ -96,6 +96,92 @@ export interface AstCheckpointConfig {
   onWrong?: Record<number, string>;
 }
 
+export interface AstEntityPoolConfig {
+  id: string;
+  symbol?: string;
+  container?: string;
+  capacity?: number;
+  width?: number;
+  height?: number;
+  radius?: number;
+  gravity?: number;
+  drag?: number;
+  bounds?: 'none' | 'despawn' | 'clamp' | 'wrap' | 'bounce' | string;
+  boundsRect?: [number, number, number, number] | string;
+  ttl?: number;
+  hp?: number;
+  autoSpawnRate?: number;
+  initialCount?: number;
+  spawnX?: number | string;
+  spawnY?: number | string;
+  spawnVx?: number | string;
+  spawnVy?: number | string;
+  spawnJitterX?: number;
+  spawnJitterY?: number;
+  spawnJitterVx?: number;
+  spawnJitterVy?: number;
+  countVar?: string;
+  fill?: string;
+}
+
+export interface AstCollisionConfig {
+  a: string;
+  b?: string;
+  target?: string;
+  bX?: number | string;
+  bY?: number | string;
+  bR?: number;
+  bW?: number;
+  bH?: number;
+  shape?: 'circle' | 'aabb' | string;
+  despawnA?: boolean;
+  despawnB?: boolean;
+  damageA?: number;
+  damageB?: number;
+  incVar?: string;
+  scoreVar?: string;
+  delta?: number;
+  setVar?: string;
+  setVal?: any;
+  spawnPool?: string;
+  sound?: string;
+  clipPlay?: string;
+}
+
+export interface AstGridConfig {
+  id: string;
+  target?: string;
+  cols: number;
+  rows: number;
+  cellW?: number;
+  cellH?: number;
+  x?: number;
+  y?: number;
+  gap?: number;
+  rx?: number;
+  stroke?: string;
+  palette?: string[];
+  symbols?: string[];
+  initial?: string | number[];
+  rule?: 'none' | 'life' | 'brians-brain' | 'fall-sand' | string;
+  stepHz?: number;
+  wrap?: boolean;
+  interactive?: boolean;
+  countVar?: string;
+}
+
+export interface AstClipTimelineConfig {
+  id: string;
+  target?: string;
+  mode?: 'visibility' | 'href' | 'morph' | string;
+  frames: string[];
+  fps?: number;
+  loop?: boolean;
+  autoplay?: boolean;
+  frameVar?: string;
+  playingVar?: string;
+}
+
 export interface AstVectorRgba {
   r: number;
   g: number;
@@ -195,6 +281,10 @@ export interface BytecodeCompiledScene {
   physics?: any;
   emitters?: Array<any>;
   stateMachines?: Array<any>;
+  entityPools?: AstEntityPoolConfig[];
+  collisions?: AstCollisionConfig[];
+  grids?: AstGridConfig[];
+  clipTimelines?: AstClipTimelineConfig[];
   controls?: Record<string, any> | null;
   skills?: Array<any>;
   definedSkills?: string | Array<any>;

@@ -890,6 +890,7 @@ export function compileAstTextToBytecode(astText: string, options?: AstBytecodeC
     const target = extractQuoted(body, 'target');
     const code = extractQuoted(body, 'code');
     const key = extractQuoted(body, 'key');
+    const action = extractQuoted(body, 'action');
     const axis = extractQuoted(body, 'axis') || 'xy';
     const min = parseGestureValTs(body, 'min');
     const max = parseGestureValTs(body, 'max');
@@ -907,15 +908,31 @@ export function compileAstTextToBytecode(astText: string, options?: AstBytecodeC
     const valExpr = extractQuoted(body, 'val-expr') || extractQuoted(body, 'valExpr');
     const ifExpr = extractQuoted(body, 'if');
     const delta = parseGestureValTs(body, 'delta');
+    const poolId = extractQuoted(body, 'pool');
+    const gridId = extractQuoted(body, 'grid');
+    const clipId = extractQuoted(body, 'clip');
+    const actCol = parseGestureValTs(body, 'col');
+    const actRow = parseGestureValTs(body, 'row');
+    const actFrame = parseGestureValTs(body, 'frame');
+    const actX = parseGestureValTs(body, 'x');
+    const actY = parseGestureValTs(body, 'y');
+    const actVx = parseGestureValTs(body, 'vx');
+    const actVy = parseGestureValTs(body, 'vy');
+    const actTtl = parseGestureValTs(body, 'ttl');
+    const actHp = parseGestureValTs(body, 'hp');
+    const actRadius = parseGestureValTs(body, 'radius');
+    const actRot = parseGestureValTs(body, 'rot');
+    const actScale = parseGestureValTs(body, 'scale');
     const gType = isKey ? 'key' : (isHoverable ? 'hoverable' : (isClickable ? 'clickable' : (isHoldable ? 'holdable' : 'draggable')));
     const isExplicitEventGesture = /^\(\s*:(?:on-click|on-key|hoverable|on-hover)\b/i.test(gText);
-    if (isExplicitEventGesture || steps.length > 0 || holdVar || hoverVar || pressVar) hasRichGestures = true;
+    if (isExplicitEventGesture || steps.length > 0 || holdVar || hoverVar || pressVar || action) hasRichGestures = true;
     if ((isKey && (code || key)) || target) {
       gestures.push({
         type: gType,
         ...(target ? { target } : {}),
         ...(code ? { code } : {}),
         ...(key ? { key } : {}),
+        ...(action ? { action } : {}),
         ...(isDraggable ? { axis, min: typeof min === 'number' ? min : 0, max: typeof max === 'number' ? max : 100 } : {}),
         ...(varName ? { var: varName } : {}),
         ...(setVar ? { setVar } : {}),
@@ -931,6 +948,21 @@ export function compileAstTextToBytecode(astText: string, options?: AstBytecodeC
         ...(valExpr ? { valExpr } : {}),
         ...(ifExpr ? { ifExpr } : {}),
         ...(typeof delta === 'number' ? { delta } : {}),
+        ...(poolId ? { pool: poolId } : {}),
+        ...(gridId ? { grid: gridId } : {}),
+        ...(clipId ? { clip: clipId } : {}),
+        ...(actCol !== undefined ? { col: actCol } : {}),
+        ...(actRow !== undefined ? { row: actRow } : {}),
+        ...(actFrame !== undefined ? { frame: actFrame } : {}),
+        ...(actX !== undefined ? { x: actX } : {}),
+        ...(actY !== undefined ? { y: actY } : {}),
+        ...(actVx !== undefined ? { vx: actVx } : {}),
+        ...(actVy !== undefined ? { vy: actVy } : {}),
+        ...(actTtl !== undefined ? { ttl: actTtl } : {}),
+        ...(actHp !== undefined ? { hp: actHp } : {}),
+        ...(actRadius !== undefined ? { radius: actRadius } : {}),
+        ...(actRot !== undefined ? { rot: actRot } : {}),
+        ...(actScale !== undefined ? { scale: actScale } : {}),
         ...(steps.length > 0 ? { steps } : {}),
       });
     }
@@ -1117,6 +1149,207 @@ export function compileAstTextToBytecode(astText: string, options?: AstBytecodeC
     }
   }
 
+  const extractStringListTs = (block: string, slotName: string): string[] => {
+    const re = new RegExp(`:${slotName}\\s*\\(`, 'i');
+    const m = re.exec(block);
+    if (!m) return [];
+    const sParen = m.index + m[0].length - 1;
+    let depth = 0;
+    let inStr = false;
+    let eParen = -1;
+    for (let i = sParen; i < block.length; i++) {
+      const ch = block[i];
+      if (ch === '"' && (i === 0 || block[i - 1] !== '\\')) inStr = !inStr;
+      else if (!inStr) {
+        if (ch === '(') depth++;
+        else if (ch === ')') {
+          depth--;
+          if (depth === 0) { eParen = i; break; }
+        }
+      }
+    }
+    if (eParen === -1) return [];
+    const inside = block.slice(sParen + 1, eParen);
+    const items: string[] = [];
+    const itemRe = /"((?:[^"\\]|\\.)*)"/g;
+    let im: RegExpExecArray | null;
+    while ((im = itemRe.exec(inside)) !== null) {
+      items.push(im[1].replace(/\\"/g, '"'));
+    }
+    return items;
+  };
+
+  const entityPools: Array<any> = [];
+  extractSexprBlocks(astText, ':entity-pool').forEach((pb, idx) => {
+    const pid = extractQuoted(pb, 'id') || `pool_${idx + 1}`;
+    const symbol = extractQuoted(pb, 'symbol');
+    const container = extractQuoted(pb, 'container') || extractQuoted(pb, 'target');
+    const capacity = parseGestureValTs(pb, 'capacity');
+    const width = parseGestureValTs(pb, 'width');
+    const height = parseGestureValTs(pb, 'height');
+    const radius = parseGestureValTs(pb, 'radius');
+    const gravity = parseGestureValTs(pb, 'gravity');
+    const drag = parseGestureValTs(pb, 'drag');
+    const bounds = extractQuoted(pb, 'bounds');
+    const boundsRect = extractQuoted(pb, 'bounds-rect') || extractQuoted(pb, 'boundsRect');
+    const ttl = parseGestureValTs(pb, 'ttl');
+    const hp = parseGestureValTs(pb, 'hp');
+    const autoSpawnRate = parseGestureValTs(pb, 'auto-spawn-rate');
+    const initialCount = parseGestureValTs(pb, 'initial-count');
+    const spawnX = parseGestureValTs(pb, 'spawn-x');
+    const spawnY = parseGestureValTs(pb, 'spawn-y');
+    const spawnVx = parseGestureValTs(pb, 'spawn-vx');
+    const spawnVy = parseGestureValTs(pb, 'spawn-vy');
+    const spawnJitterX = parseGestureValTs(pb, 'spawn-jitter-x');
+    const spawnJitterY = parseGestureValTs(pb, 'spawn-jitter-y');
+    const spawnJitterVx = parseGestureValTs(pb, 'spawn-jitter-vx');
+    const spawnJitterVy = parseGestureValTs(pb, 'spawn-jitter-vy');
+    const countVar = extractQuoted(pb, 'count-var') || extractQuoted(pb, 'countVar');
+    const fill = extractQuoted(pb, 'fill');
+    entityPools.push({
+      id: pid,
+      ...(symbol ? { symbol } : {}),
+      ...(container ? { container } : {}),
+      ...(typeof capacity === 'number' ? { capacity } : {}),
+      ...(typeof width === 'number' ? { width } : {}),
+      ...(typeof height === 'number' ? { height } : {}),
+      ...(typeof radius === 'number' ? { radius } : {}),
+      ...(typeof gravity === 'number' ? { gravity } : {}),
+      ...(typeof drag === 'number' ? { drag } : {}),
+      ...(bounds ? { bounds } : {}),
+      ...(boundsRect ? { boundsRect } : {}),
+      ...(typeof ttl === 'number' ? { ttl } : {}),
+      ...(typeof hp === 'number' ? { hp } : {}),
+      ...(typeof autoSpawnRate === 'number' ? { autoSpawnRate } : {}),
+      ...(typeof initialCount === 'number' ? { initialCount } : {}),
+      ...(spawnX !== undefined ? { spawnX } : {}),
+      ...(spawnY !== undefined ? { spawnY } : {}),
+      ...(spawnVx !== undefined ? { spawnVx } : {}),
+      ...(spawnVy !== undefined ? { spawnVy } : {}),
+      ...(typeof spawnJitterX === 'number' ? { spawnJitterX } : {}),
+      ...(typeof spawnJitterY === 'number' ? { spawnJitterY } : {}),
+      ...(typeof spawnJitterVx === 'number' ? { spawnJitterVx } : {}),
+      ...(typeof spawnJitterVy === 'number' ? { spawnJitterVy } : {}),
+      ...(countVar ? { countVar } : {}),
+      ...(fill ? { fill } : {}),
+    });
+  });
+
+  const collisions: Array<any> = [];
+  extractSexprBlocks(astText, ':collide').forEach((cb) => {
+    const a = extractQuoted(cb, 'a');
+    if (!a) return;
+    const b = extractQuoted(cb, 'b');
+    const target = extractQuoted(cb, 'target');
+    const bX = parseGestureValTs(cb, 'b-x');
+    const bY = parseGestureValTs(cb, 'b-y');
+    const bR = parseGestureValTs(cb, 'b-r');
+    const bW = parseGestureValTs(cb, 'b-w');
+    const bH = parseGestureValTs(cb, 'b-h');
+    const shape = extractQuoted(cb, 'shape');
+    const despawnA = parseGestureValTs(cb, 'despawn-a');
+    const despawnB = parseGestureValTs(cb, 'despawn-b');
+    const damageA = parseGestureValTs(cb, 'damage-a');
+    const damageB = parseGestureValTs(cb, 'damage-b');
+    const incVar = extractQuoted(cb, 'inc-var') || extractQuoted(cb, 'score-var');
+    const delta = parseGestureValTs(cb, 'delta');
+    const setVar = extractQuoted(cb, 'set-var');
+    const setVal = parseGestureValTs(cb, 'set-val');
+    const spawnPool = extractQuoted(cb, 'spawn-pool');
+    const sound = parseGestureValTs(cb, 'sound');
+    const clipPlay = extractQuoted(cb, 'clip-play');
+    collisions.push({
+      a,
+      ...(b ? { b } : {}),
+      ...(target ? { target } : {}),
+      ...(bX !== undefined ? { bX } : {}),
+      ...(bY !== undefined ? { bY } : {}),
+      ...(typeof bR === 'number' ? { bR } : {}),
+      ...(typeof bW === 'number' ? { bW } : {}),
+      ...(typeof bH === 'number' ? { bH } : {}),
+      ...(shape ? { shape } : {}),
+      ...(despawnA === true ? { despawnA: true } : {}),
+      ...(despawnB === true ? { despawnB: true } : {}),
+      ...(typeof damageA === 'number' ? { damageA } : {}),
+      ...(typeof damageB === 'number' ? { damageB } : {}),
+      ...(incVar ? { incVar } : {}),
+      ...(typeof delta === 'number' ? { delta } : {}),
+      ...(setVar ? { setVar } : {}),
+      ...(setVal !== undefined ? { setVal } : {}),
+      ...(spawnPool ? { spawnPool } : {}),
+      ...(sound !== undefined ? { sound: String(sound) } : {}),
+      ...(clipPlay ? { clipPlay } : {}),
+    });
+  });
+
+  const grids: Array<any> = [];
+  extractSexprBlocks(astText, ':grid').forEach((gb, idx) => {
+    const gid = extractQuoted(gb, 'id') || `grid_${idx + 1}`;
+    const target = extractQuoted(gb, 'target') || extractQuoted(gb, 'container');
+    const cols = parseGestureValTs(gb, 'cols');
+    const rows = parseGestureValTs(gb, 'rows');
+    const cellW = parseGestureValTs(gb, 'cell-w');
+    const cellH = parseGestureValTs(gb, 'cell-h');
+    const x = parseGestureValTs(gb, 'x');
+    const y = parseGestureValTs(gb, 'y');
+    const gap = parseGestureValTs(gb, 'gap');
+    const rx = parseGestureValTs(gb, 'rx');
+    const stroke = extractQuoted(gb, 'stroke');
+    const palette = extractStringListTs(gb, 'palette');
+    const symbols = extractStringListTs(gb, 'symbols');
+    const initial = extractQuoted(gb, 'initial');
+    const rule = extractQuoted(gb, 'rule');
+    const stepHz = parseGestureValTs(gb, 'step-hz');
+    const wrap = parseGestureValTs(gb, 'wrap');
+    const interactive = parseGestureValTs(gb, 'interactive');
+    const countVar = extractQuoted(gb, 'count-var') || extractQuoted(gb, 'countVar');
+    grids.push({
+      id: gid,
+      ...(target ? { target } : {}),
+      cols: typeof cols === 'number' ? cols : 16,
+      rows: typeof rows === 'number' ? rows : 10,
+      ...(typeof cellW === 'number' ? { cellW } : {}),
+      ...(typeof cellH === 'number' ? { cellH } : {}),
+      ...(typeof x === 'number' ? { x } : {}),
+      ...(typeof y === 'number' ? { y } : {}),
+      ...(typeof gap === 'number' ? { gap } : {}),
+      ...(typeof rx === 'number' ? { rx } : {}),
+      ...(stroke ? { stroke } : {}),
+      ...(palette.length > 0 ? { palette } : {}),
+      ...(symbols.length > 0 ? { symbols } : {}),
+      ...(initial !== null ? { initial } : {}),
+      ...(rule ? { rule } : {}),
+      ...(typeof stepHz === 'number' ? { stepHz } : {}),
+      ...(typeof wrap === 'boolean' ? { wrap } : {}),
+      ...(interactive === true ? { interactive: true } : {}),
+      ...(countVar ? { countVar } : {}),
+    });
+  });
+
+  const clipTimelines: Array<any> = [];
+  extractSexprBlocks(astText, ':clip-timeline').forEach((tb, idx) => {
+    const cid = extractQuoted(tb, 'id') || `clip_${idx + 1}`;
+    const target = extractQuoted(tb, 'target');
+    const mode = extractQuoted(tb, 'mode');
+    const frames = extractStringListTs(tb, 'frames');
+    const fps = parseGestureValTs(tb, 'fps');
+    const loop = parseGestureValTs(tb, 'loop');
+    const autoplay = parseGestureValTs(tb, 'autoplay');
+    const frameVar = extractQuoted(tb, 'frame-var') || extractQuoted(tb, 'frameVar');
+    const playingVar = extractQuoted(tb, 'playing-var') || extractQuoted(tb, 'playingVar');
+    clipTimelines.push({
+      id: cid,
+      ...(target ? { target } : {}),
+      ...(mode ? { mode } : {}),
+      frames,
+      ...(typeof fps === 'number' ? { fps } : {}),
+      ...(typeof loop === 'boolean' ? { loop } : {}),
+      ...(typeof autoplay === 'boolean' ? { autoplay } : {}),
+      ...(frameVar ? { frameVar } : {}),
+      ...(playingVar ? { playingVar } : {}),
+    });
+  });
+
   return compileSceneToBytecode({
     id,
     type,
@@ -1138,6 +1371,10 @@ export function compileAstTextToBytecode(astText: string, options?: AstBytecodeC
     vars,
     inputs,
     uiControls,
+    ...(entityPools.length > 0 ? { entityPools } : {}),
+    ...(collisions.length > 0 ? { collisions } : {}),
+    ...(grids.length > 0 ? { grids } : {}),
+    ...(clipTimelines.length > 0 ? { clipTimelines } : {}),
     ...(skills.length > 0 ? { skills } : {}),
     ...(definedSkills ? { definedSkills } : {}),
     ...(hasRichGestures || skills.length > 0 || definedSkills ? { completeBinary: true } : {}),

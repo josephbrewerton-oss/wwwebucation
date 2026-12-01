@@ -98,6 +98,7 @@ export interface SwfMetadata {
   stateMachines?: { id: string; initial: string; states: string[]; transitionsCount: number }[];
   variables?: { name: string; value: any }[];
   centrifuge?: SwfCentrifugeReport;
+  intentLift?: SwfIntentLiftReport;
   importDebugSummary?: {
     totalTagsParsed: number;
     cachedDefsShapes: number;
@@ -105,6 +106,65 @@ export interface SwfMetadata {
     bucketErrors?: SwfCentrifugeReport['bucketErrors'];
     centrifugeVerdict?: SwfCentrifugeVerdict;
   };
+}
+
+export type SwfIntentLiftMode = 'pure-native-ast' | 'hybrid-vm' | 'vm-fallback';
+
+export interface SwfIntentDetectedGrid {
+  id: string;
+  target: string;
+  cols: number;
+  rows: number;
+  cellW: number;
+  cellH: number;
+  x: number;
+  y: number;
+  charIds: number[];
+  instanceCount: number;
+  depths: number[];
+  symbols: string[];
+  initial: string;
+}
+
+export interface SwfIntentDetectedClip {
+  id: string;
+  kind: 'morph' | 'sprite' | 'main-timeline';
+  target: string;
+  mode: 'morph' | 'visibility';
+  frames: string[];
+  fps: number;
+  loop: boolean;
+  autoplay: boolean;
+  frameVar?: string;
+}
+
+export interface SwfIntentLiftReport {
+  liftMode: SwfIntentLiftMode;
+  canDropSwfVm: boolean;
+  vmOmitted: boolean;
+  nativePrimitives: {
+    clipTimelines: number;
+    morphTimelines: number;
+    grids: number;
+    entityPools: number;
+    collisions: number;
+    interactiveButtons: number;
+    keyBindings: number;
+  };
+  detectedPatterns: string[];
+  liftedReasons: string[];
+  vmFallbackReasons: string[];
+  detectedGrids?: SwfIntentDetectedGrid[];
+  detectedClips?: SwfIntentDetectedClip[];
+}
+
+export interface SwfTranspileOptions {
+  /**
+   * When true (default), SWFs whose structural & behavioral intent lifts 100% into
+   * native declarative .ast / .astb primitives omit (:swf-vm "...") completely so
+   * they execute with zero AVM1/AVM2 VM overhead.
+   */
+  preferNativeIntentLift?: boolean;
 }
 
 export interface SwfColorTransform {
@@ -216,6 +276,8 @@ export interface SwfActionRecord {
   referencedProps?: Set<string>;
   poolRequests?: { sourceClip: string; poolBase: string }[];
   usesPreloaderApi?: boolean;
+  hasUnliftedBytecode?: boolean;
+  unliftedReasons?: string[];
   rawBytecodeB64?: string;
 }
 

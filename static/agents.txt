@@ -70,11 +70,24 @@ Data-Protection: UK GDPR Art. 25, KCSIE, CAADCA/SOPIPA & DPDP Sec 5(3) Compliant
 #   to carve mechanical apertures and voids into single DOM nodes with zero overdraw,
 #   driven by single-cycle FMA 6-float affine matrix buffers (< 0.1 ms frame execution).
 # - Smartboard Whiteboard Ink: Native in-stage quadratic Bézier vector annotation layer.
+# - Native Zero-GC Game & Simulation Primitives (ast-arcade-runtime.js, Strictly Lazy):
+#   On-demand pure-SVG runtime loaded via ASTLazyLoader.ensureArcade() ONLY when a scene
+#   declares :entity-pool (Float32Array SoA pooled <use> entities), :collide (native AABB/
+#   circle pool collisions with declarative scoring/despawn/sound/spawn-pool), :grid
+#   (double-buffered Uint8Array tilemap & cellular automata: life, brians-brain, fall-sand),
+#   or :clip-timeline (independent Flash-style symbol frame cycles & astMorphPath morphing),
+#   encoded in .astb via OP_SCENE_EXT (0xA0) and triggered via zero-JS gesture actions
+#   (spawn, despawn, grid-set, grid-toggle, grid-step, grid-clear, clip-play/stop/goto).
+# - Static SWF Intent Lifter (src/utils/swf/swfIntentLifter.ts): Intent-first Flash
+#   interpretation that lifts clean vector morphs, multi-frame sprites, uniform 2D
+#   repeating-symbol tilemaps, and declarative button navigation directly into pure
+#   native .ast / .astb (:clip-timeline, :grid, zero-JS gestures) with zero (:swf-vm)
+#   payload, falling back transparently to the lazy VM only for imperative AS1/AS2/AS3.
 # - Lazy Pure-SVG SWF Runtime (Modular AVM1 & AVM2 Peer Stacks): Optional on-demand Flash
 #   SWF execution (FWS/CWS/ZWS LZMA) via ASTLazyLoader peer stacks — ast-swf-shared.js +
 #   7 AVM1 peers (ast-avm1-*.js, ~87.9 KB gz) and 7 AVM2 peers (ast-avm2-*.js, ~87.4 KB gz,
 #   164 opcodes, basic-block JIT, pure-SVG BitmapData, ByteArray zlib, XML, DefineBinaryData)
-#   with 0 KB added to initial SPA boot or native .astb cartridges. Renders 100% pure W3C SVG
+#   with 0 KB added to initial SPA boot or native/lifted .astb cartridges. Renders 100% pure W3C SVG
 #   DOM (zero <canvas>, zero WebGL, zero external WASM emulators), procedural Web Audio sound,
 #   authentic Frame-1 preloader self-completion, and decoupled exclusive keyboard/pointer
 #   routing through site-gestures.js—bringing legacy 1998–2015 educational SWFs into the

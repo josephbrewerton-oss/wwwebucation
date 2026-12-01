@@ -15,7 +15,7 @@ import { loadAvm1RuntimeIntoSandbox } from './invariants/harness';
 import { transpileSwfToAst } from '../src/utils/swfAstParser';
 import { buildFlashArcadeSampleSwf, buildFlashPendulumSampleSwf } from '../src/utils/swfSampleBuilder';
 import { parseSExpr } from '../src/utils/sexprParser';
-import { compileSceneToBytecode, isAstBytecode } from '../src/utils/astBytecode';
+import { compileAstTextToBytecode, compileSceneToBytecode, decompileBytecodeToScene, isAstBytecode } from '../src/utils/astBytecode';
 import {
   BitWriter,
   assembleFwsSwf,
@@ -3440,6 +3440,266 @@ async function runSimulations() {
     });
   }
 
+
+  // --------------------------------------------------------------------------
+  // Simulation 26: Static SWF Intent Lifter (Pure Native .ast / .astb Lifting & Hybrid VM Fallback)
+  // --------------------------------------------------------------------------
+  {
+    const start = performance.now();
+    const errors: string[] = [];
+    const playerDir = path.resolve(process.cwd(), 'static/player');
+
+    // Helper: minimal mock SVG DOM for live ASTArcadeRuntime verification (0 KB AVM1/AVM2!)
+    const createArcadeMockStage = (existingIds: string[]) => {
+      const byId = new Map<string, any>();
+      const makeEl = (tag: string, id?: string): any => {
+        const attrs: Record<string, string> = {};
+        if (id) attrs.id = id;
+        const el: any = {
+          tagName: tag,
+          attrs,
+          children: [] as any[],
+          parentNode: null,
+          style: {},
+          setAttribute(k: string, v: string) { attrs[k] = String(v); if (k === 'id') byId.set(String(v), el); },
+          setAttributeNS(_ns: string, k: string, v: string) { attrs[k] = String(v); },
+          getAttribute(k: string) { return attrs[k] ?? null; },
+          removeAttribute(k: string) { delete attrs[k]; },
+          appendChild(child: any) { child.parentNode = el; el.children.push(child); return child; },
+          removeChild(child: any) { const idx = el.children.indexOf(child); if (idx >= 0) el.children.splice(idx, 1); child.parentNode = null; return child; },
+          addEventListener() {},
+          removeEventListener() {},
+        };
+        if (id) byId.set(id, el);
+        return el;
+      };
+      const mockDoc: any = {
+        createElementNS(_ns: string, tag: string) { return makeEl(tag); },
+        createElement(tag: string) { return makeEl(tag); },
+        getElementById(id: string) { return byId.get(id) || null; },
+      };
+      const stageSvg: any = makeEl('svg', 'stage-svg');
+      stageSvg.ownerDocument = mockDoc;
+      stageSvg.querySelector = (sel: string) => {
+        const clean = sel.startsWith('#') ? sel.slice(1) : sel;
+        return byId.get(clean) || null;
+      };
+      for (const id of existingIds) {
+        stageSvg.appendChild(makeEl('g', id));
+      }
+      return { stageSvg, mockDoc, byId };
+    };
+
+    const loadArcadeSandbox = () => {
+      const sb: any = {
+        console, Math, Date, performance, Uint8Array, Float32Array, Int32Array, ArrayBuffer,
+        DataView, Map, Set, Number, String, Boolean, Array, Object, JSON,
+        astMorphPath: (a: string, b: string, frac: number) => (frac >= 0.5 ? b : a),
+      };
+      sb.globalThis = sb;
+      sb.window = sb;
+      vm.runInNewContext(fs.readFileSync(path.join(playerDir, 'ast-parser.js'), 'utf8'), sb);
+      vm.runInNewContext(fs.readFileSync(path.join(playerDir, 'ast-arcade-runtime.js'), 'utf8'), sb);
+      return sb;
+    };
+
+    // Case A: Clean multi-frame DefineSprite + clickable DefineButton2 -> 100% Pure Native .ast / .astb (NO :swf-vm!)
+    {
+      const tw = new BitWriter();
+      writeTag(tw, 9, new Uint8Array([0x0f, 0x17, 0x2a])); // SetBackgroundColor
+      writeTag(tw, 2, buildRectShapeTag(1, 0, 0, 40, 40, [56, 189, 248])); // Shape 1 (frame 1)
+      writeTag(tw, 2, buildRectShapeTag(2, 0, 0, 40, 40, [245, 158, 11])); // Shape 2 (frame 2)
+      writeTag(tw, 2, buildRectShapeTag(3, 0, 0, 90, 32, [34, 197, 94]));  // Button Up shape
+      writeTag(tw, 2, buildRectShapeTag(4, 0, 0, 90, 32, [16, 185, 129])); // Button Over shape
+
+      // DefineSprite char 10: 2-frame clean frame swap (Shape 1 on f1, Shape 2 on f2)
+      const spTw = new BitWriter();
+      writeTag(spTw, 26, buildPlaceObject2Tag({ depth: 1, characterId: 1 }));
+      writeTag(spTw, 1, new Uint8Array(0)); // ShowFrame 1
+      writeTag(spTw, 28, buildRemoveObject2Tag(1));
+      writeTag(spTw, 26, buildPlaceObject2Tag({ depth: 1, characterId: 2 }));
+      writeTag(spTw, 1, new Uint8Array(0)); // ShowFrame 2
+      writeTag(spTw, 0, new Uint8Array(0)); // End
+      writeTag(tw, 39, buildDefineSpriteTag(10, 2, spTw.toByteArray()));
+
+      // DefineButton2 char 20: Up/Over states + clean ActionPlay() (100% lifted, zero unlifted opcodes)
+      const btnAct = new Uint8Array([0x06, 0x00]); // ActionPlay + ActionEnd
+      writeTag(tw, 34, buildDefineButton2Tag(20, [
+        { states: 0x09, characterId: 3, depth: 1 }, // Up + HitTest
+        { states: 0x02, characterId: 4, depth: 1 }, // Over
+      ], [{ conditionFlags: 0x0008, actions: btnAct }]));
+
+      writeTag(tw, 26, buildPlaceObject2Tag({ depth: 1, characterId: 10, matrix: { txPx: 120, tyPx: 100 } }));
+      writeTag(tw, 26, buildPlaceObject2Tag({ depth: 2, characterId: 20, matrix: { txPx: 260, tyPx: 100 } }));
+      writeTag(tw, 1, new Uint8Array(0)); // ShowFrame
+      writeTag(tw, 0, new Uint8Array(0)); // End
+
+      const swfBytes = assembleFwsSwf(640, 360, 12, 1, tw.toByteArray(), 8);
+      const res = await transpileSwfToAst(swfBytes, 'intent-pure-sprite-btn');
+      if (!res.success) {
+        errors.push(`Case A transpile failed: ${res.error}`);
+      } else {
+        const lift = res.metadata?.intentLift;
+        if (!lift || lift.liftMode !== 'pure-native-ast' || !lift.vmOmitted || !lift.canDropSwfVm) {
+          errors.push(`Case A expected pure-native-ast with vmOmitted=true, got ${JSON.stringify(lift)}`);
+        }
+        if (res.astSource.includes('(:swf-vm')) {
+          errors.push('Case A must NOT embed (:swf-vm "...") when lifted purely to native AST');
+        }
+        if (!res.astSource.includes('(:clip-timeline')) {
+          errors.push('Case A expected native (:clip-timeline ...) for 2-frame DefineSprite');
+        }
+        // Compile to binary .astb and verify round-trip + live ASTArcadeRuntime execution without AVM1/AVM2
+        const astbBin = compileAstTextToBytecode(res.astSource);
+        if (!isAstBytecode(astbBin)) {
+          errors.push('Case A compiled bytecode missing ASTB magic header');
+        } else {
+          const decoded = decompileBytecodeToScene(astbBin);
+          if (!decoded.clipTimelines || decoded.clipTimelines.length < 1) {
+            errors.push('Case A .astb round-trip lost lifted clipTimelines');
+          } else {
+            const clip = decoded.clipTimelines[0];
+            const frameIds = clip.frames.map((sel) => sel.replace(/^#/, ''));
+            const { stageSvg, byId } = createArcadeMockStage([clip.target.replace(/^#/, ''), ...frameIds]);
+            const sb = loadArcadeSandbox();
+            const engine: any = { vars: {}, setVar(k: string, v: any) { this.vars[k] = v; } };
+            const rt = new sb.ASTArcadeRuntime(engine);
+            rt.mount(decoded, stageSvg);
+            if (byId.get(frameIds[0])?.getAttribute('display') === 'none') {
+              errors.push('Case A ASTClipTimeline frame 0 should be visible initially');
+            }
+            if (byId.get(frameIds[1])?.getAttribute('display') !== 'none') {
+              errors.push('Case A ASTClipTimeline frame 1 should be hidden initially');
+            }
+            rt.step(1 / 12 + 0.01); // advance 1 frame at 12 FPS
+            if (byId.get(frameIds[1])?.getAttribute('display') === 'none') {
+              errors.push('Case A ASTClipTimeline failed to advance to frame 1 natively');
+            }
+            rt.destroy();
+          }
+        }
+      }
+    }
+
+    // Case B: Uniform 3x3 Repeating-Symbol Tilemap SWF -> Native :grid Primitive (NO :swf-vm!)
+    {
+      const tw = new BitWriter();
+      writeTag(tw, 9, new Uint8Array([0x0f, 0x17, 0x2a]));
+      writeTag(tw, 2, buildRectShapeTag(1, 0, 0, 36, 36, [56, 189, 248])); // Tile A
+      writeTag(tw, 2, buildRectShapeTag(2, 0, 0, 36, 36, [99, 102, 241])); // Tile B
+      let depth = 1;
+      for (let r = 0; r < 3; r++) {
+        for (let c = 0; c < 3; c++) {
+          const cid = (r + c) % 2 === 0 ? 1 : 2;
+          writeTag(tw, 26, buildPlaceObject2Tag({
+            depth: depth++,
+            characterId: cid,
+            matrix: { txPx: 80 + c * 40, tyPx: 60 + r * 40 },
+          }));
+        }
+      }
+      writeTag(tw, 1, new Uint8Array(0));
+      writeTag(tw, 0, new Uint8Array(0));
+
+      const swfBytes = assembleFwsSwf(480, 320, 24, 1, tw.toByteArray(), 8);
+      const res = await transpileSwfToAst(swfBytes, 'intent-pure-tile-grid');
+      if (!res.success) {
+        errors.push(`Case B transpile failed: ${res.error}`);
+      } else {
+        const lift = res.metadata?.intentLift;
+        if (!lift || lift.liftMode !== 'pure-native-ast' || lift.nativePrimitives.grids !== 1) {
+          errors.push(`Case B expected pure-native-ast with 1 lifted :grid, got ${JSON.stringify(lift)}`);
+        }
+        const g0 = lift?.detectedGrids?.[0];
+        if (!g0 || g0.cols !== 3 || g0.rows !== 3 || g0.cellW !== 40 || g0.cellH !== 40 || g0.instanceCount !== 9) {
+          errors.push(`Case B detected grid dimensions mismatch: ${JSON.stringify(g0)}`);
+        }
+        if (res.astSource.includes('(:swf-vm')) {
+          errors.push('Case B tilemap SWF must NOT embed (:swf-vm "...")');
+        }
+        if (!res.astSource.includes('(:grid') || !res.svgMarkup.includes('id="swf-grid-0"')) {
+          errors.push('Case B missing lifted (:grid ...) or #swf-grid-0 SVG container');
+        }
+        const astbBin = compileAstTextToBytecode(res.astSource);
+        const decoded = decompileBytecodeToScene(astbBin);
+        if (!decoded.grids || decoded.grids.length !== 1) {
+          errors.push('Case B .astb round-trip lost lifted :grid');
+        } else {
+          const { stageSvg, byId } = createArcadeMockStage(['swf-grid-0']);
+          const sb = loadArcadeSandbox();
+          const engine: any = { vars: {}, setVar(k: string, v: any) { this.vars[k] = v; } };
+          const rt = new sb.ASTArcadeRuntime(engine);
+          rt.mount(decoded, stageSvg);
+          const gridGroup = byId.get('swf-grid-0');
+          if (!gridGroup || gridGroup.children.length !== 9) {
+            errors.push(`Case B ASTGrid expected 9 rendered SVG <use> tiles, got ${gridGroup?.children?.length ?? 0}`);
+          } else if (gridGroup.children[0].getAttribute('href') !== '#swf-shape-1' || gridGroup.children[1].getAttribute('href') !== '#swf-shape-2') {
+            errors.push(`Case B ASTGrid tile symbols mismatch: [0]=${gridGroup.children[0].getAttribute('href')}, [1]=${gridGroup.children[1].getAttribute('href')}`);
+          }
+          rt.destroy();
+        }
+      }
+    }
+
+    // Case C: Pure DefineMorphShape SWF -> Native :clip-timeline :mode "morph" (NO :swf-vm!)
+    {
+      const tw = new BitWriter();
+      writeTag(tw, 9, new Uint8Array([0x0f, 0x17, 0x2a]));
+      writeTag(tw, 46, buildMorphShapeTag(1, 0, 0, 50, 50, 0, 0, 120, 80, [56, 189, 248, 255], [244, 63, 94, 255]));
+      writeTag(tw, 26, buildPlaceObject2Tag({ depth: 1, characterId: 1, matrix: { txPx: 100, tyPx: 100 } }));
+      writeTag(tw, 1, new Uint8Array(0));
+      writeTag(tw, 0, new Uint8Array(0));
+
+      const swfBytes = assembleFwsSwf(480, 320, 24, 1, tw.toByteArray(), 8);
+      const res = await transpileSwfToAst(swfBytes, 'intent-pure-morph');
+      if (!res.success) {
+        errors.push(`Case C transpile failed: ${res.error}`);
+      } else {
+        const lift = res.metadata?.intentLift;
+        if (!lift || lift.liftMode !== 'pure-native-ast' || !lift.vmOmitted || lift.nativePrimitives.morphTimelines !== 1) {
+          errors.push(`Case C expected pure-native-ast with 1 morph timeline, got ${JSON.stringify(lift)}`);
+        }
+        if (res.astSource.includes('(:swf-vm')) {
+          errors.push('Case C morph SWF must NOT embed (:swf-vm "...")');
+        }
+        if (!res.astSource.includes(':mode "morph"')) {
+          errors.push('Case C missing native :clip-timeline :mode "morph"');
+        }
+      }
+    }
+
+    // Case D: Complex Imperative Arcade SWF -> Honest hybrid-vm fallback with rich intent diagnostics
+    {
+      const arcadeBytes = buildFlashArcadeSampleSwf();
+      const res = await transpileSwfToAst(arcadeBytes, 'intent-hybrid-arcade');
+      if (!res.success) {
+        errors.push(`Case D transpile failed: ${res.error}`);
+      } else {
+        const lift = res.metadata?.intentLift;
+        if (!lift || lift.liftMode !== 'hybrid-vm' || lift.canDropSwfVm || lift.vmOmitted) {
+          errors.push(`Case D expected hybrid-vm with vmOmitted=false, got ${JSON.stringify(lift)}`);
+        }
+        if (!res.astSource.includes('(:swf-vm')) {
+          errors.push('Case D imperative arcade SWF must preserve (:swf-vm "...")');
+        }
+        if (!lift || lift.vmFallbackReasons.length === 0) {
+          errors.push('Case D expected non-empty vmFallbackReasons');
+        }
+        if (!lift || !lift.detectedPatterns.includes('interactive-buttons') || !lift.detectedPatterns.includes('dynamic-entity-pool-candidate')) {
+          errors.push(`Case D expected detectedPatterns to include interactive-buttons & dynamic-entity-pool-candidate, got ${JSON.stringify(lift?.detectedPatterns)}`);
+        }
+      }
+    }
+
+    const duration = performance.now() - start;
+    reports.push({
+      name: 'Sim 26: Static SWF Intent Lifter (Pure Native .ast/.astb for Sprites, Buttons, Morphs, 2D Grids & Honest Hybrid-VM Fallback)',
+      passed: errors.length === 0,
+      durationMs: duration,
+      details: 'Verified clean SWFs lift 100% into native .ast/.astb (:clip-timeline, :grid, zero-JS gestures) with zero (:swf-vm) payload and live ASTArcadeRuntime execution, while imperative AS1/AS2/AS3 SWFs fall back honestly to hybrid-vm.',
+      errors,
+    });
+  }
 
   // --------------------------------------------------------------------------
   // Summary Presentation

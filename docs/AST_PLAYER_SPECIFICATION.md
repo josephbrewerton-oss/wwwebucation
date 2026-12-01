@@ -118,6 +118,49 @@ KeyGesture       ::= "(:key" ws (":code" ws String | ":key" ws String)
                      (ws ":hold" ws Boolean)? (ws ":rate" ws Number)? ")"
 TrackballGesture ::= "(:" ("trackball" | "rotatable") ws ":target" ws String ")"
 Controls         ::= "(:controls" ws ("(:" Flag ws (":on" | ":off" | Boolean) ")")+ ")"
+
+EntityPools      ::= "(:entity-pools" ws "(" ws (EntityPool)* ws ")" ws ")"
+EntityPool       ::= "(:entity-pool" ws ":id" ws String
+                     (ws ":symbol" ws String)? (ws ":container" ws String)?
+                     (ws ":capacity" ws Integer)? (ws ":radius" ws Number)?
+                     (ws ":width" ws Number)? (ws ":height" ws Number)?
+                     (ws ":gravity" ws Number)? (ws ":drag" ws Number)?
+                     (ws ":bounds" ws ("\"none\"" | "\"despawn\"" | "\"clamp\"" | "\"wrap\"" | "\"bounce\""))?
+                     (ws ":bounds-rect" ws String)? (ws ":ttl" ws Number)? (ws ":hp" ws Number)?
+                     (ws ":auto-spawn-rate" ws Number)? (ws ":initial-count" ws Integer)?
+                     (ws ":spawn-x" ws (Number | String))? (ws ":spawn-y" ws (Number | String))?
+                     (ws ":spawn-vx" ws (Number | String))? (ws ":spawn-vy" ws (Number | String))?
+                     (ws ":count-var" ws String)? ")"
+
+Collisions       ::= "(:collisions" ws "(" ws (Collision)* ws ")" ws ")"
+Collision        ::= "(:collide" ws ":a" ws String
+                     (ws ":b" ws String | ws ":target" ws String | ws ":b-x" ws (Number | String) ws ":b-y" ws (Number | String))
+                     (ws ":shape" ws ("\"circle\"" | "\"aabb\""))?
+                     (ws ":despawn-a" ws Boolean)? (ws ":despawn-b" ws Boolean)?
+                     (ws ":damage-a" ws Number)? (ws ":damage-b" ws Number)?
+                     (ws ":inc-var" ws String (ws ":delta" ws Number)?)?
+                     (ws ":set-var" ws String ws ":set-val" ws Literal)?
+                     (ws ":spawn-pool" ws String)? (ws ":sound" ws String)?
+                     (ws ":clip-play" ws String)? ")"
+
+Grids            ::= "(:grids" ws "(" ws (Grid)* ws ")" ws ")"
+Grid             ::= "(:grid" ws ":id" ws String (ws ":target" ws String)?
+                     ws ":cols" ws Integer ws ":rows" ws Integer
+                     (ws ":cell-w" ws Number)? (ws ":cell-h" ws Number)?
+                     (ws ":x" ws Number)? (ws ":y" ws Number)?
+                     (ws ":palette" ws "(" (String)+ ")" | ws ":symbols" ws "(" (String)+ ")")?
+                     (ws ":initial" ws String)?
+                     (ws ":rule" ws ("\"none\"" | "\"life\"" | "\"brians-brain\"" | "\"fall-sand\""))?
+                     (ws ":step-hz" ws Number)? (ws ":wrap" ws Boolean)?
+                     (ws ":interactive" ws Boolean)? (ws ":count-var" ws String)? ")"
+
+ClipTimelines    ::= "(:clip-timelines" ws "(" ws (ClipTimeline)* ws ")" ws ")"
+ClipTimeline     ::= "(:clip-timeline" ws ":id" ws String (ws ":target" ws String)?
+                     (ws ":mode" ws ("\"visibility\"" | "\"href\"" | "\"morph\""))?
+                     ws ":frames" ws "(" (String)+ ")"
+                     (ws ":fps" ws Number)? (ws ":loop" ws Boolean)?
+                     (ws ":autoplay" ws Boolean)?
+                     (ws ":frame-var" ws String)? (ws ":playing-var" ws String)? ")"
 ```
 
 ---
@@ -204,6 +247,14 @@ Contrary to the industry misconception that ray tracing requires raster framebuf
     $$\vec{R} = \eta \vec{D} + \left(\eta (\vec{N} \cdot (-\vec{D})) - \sqrt{1 - \eta^2 (1 - (\vec{N} \cdot (-\vec{D}))^2)}\right) \vec{N}$$
 * **Ray Path as the Visual Primitive**: The ray path itself is the visual primitive. Ray hit sequences $[\vec{P}_0, \vec{P}_1, \dots, \vec{P}_k]$ are written directly to `<polyline points="...">` or `<line>` endpoints in a single atomic commit per frame.
 * **Sub-Millisecond Zero-Aliasing Execution**: Produces infinitely scalable, zero-aliasing optical paths across Smartboards, 8K displays, and mobile devices with sub-millisecond CPU overhead and zero pixelation.
+
+### 3.12. Lazy Native Game & Simulation Primitives (`ast-arcade-runtime.js`)
+Loaded strictly on demand via `ASTLazyLoader.ensureArcade()` (`0 KB` added to initial boot) only when a scene declares any of the four primitives below:
+* **`:entity-pool` (Typed SoA Entity Pools)**: Pre-allocates fixed-capacity `Float32Array` / `Uint8Array` / `Int16Array` Structure-of-Arrays buffers driving pooled SVG `<use href="#symbol"/>` nodes with dirty-check transform commits and `display="none"` recycling. Supports gravity, drag, bounds (`despawn`, `bounce`, `clamp`, `wrap`, `none`), TTL, HP, deterministic xorshift32 spawn jitter, auto-spawning, and `:count-var` reactive binding.
+* **`:collide` (Native Pool Collisions)**: Executes zero-allocation circle or AABB hit tests between pools (`:a` vs `:b`), or between a pool and dynamic coordinates (`:b-x`, `:b-y`, `:b-r`) or an SVG `:target`, firing declarative effects (`:despawn-a/b`, `:damage-a/b`, `:inc-var` + `:delta`, `:set-var`, `:spawn-pool` at midpoint, `:sound`, `:clip-play`).
+* **`:grid` (2D `Uint8Array` Tilemap & Cellular Automata)**: Double-buffered flat `Uint8Array(cols × rows)` grid with a dirty-cell bitmask rendering pooled `<rect>` (`:palette`) or `<use>` (`:symbols`) tiles. Supports manual/interactive click toggling and built-in zero-JS rules (`none`, `life`, `brians-brain`, `fall-sand`) stepped at `:step-hz`.
+* **`:clip-timeline` (Independent Symbol Timelines & Path Morphing)**: Decoupled Flash-style nested frame cycles (`:fps`, `:loop`, `:autoplay`, `:frame-var`, `:playing-var`) supporting `"visibility"` (`display="none"` switching), `"href"` (`<use>` symbol swapping), and `"morph"` (`astMorphPath` smooth vector morphing).
+* **Zero-JS Gesture Actions (`site-gestures-actions.js`)**: Trigger directly from `:key`, `:clickable`, or `:holdable` via `:action "spawn"`, `"despawn"`, `"grid-set"`, `"grid-toggle"`, `"grid-step"`, `"grid-clear"`, `"clip-play"`, `"clip-stop"`, and `"clip-goto"`.
 
 ---
 
@@ -385,6 +436,7 @@ Section 2: Instruction Stream (Opcodes)
   OP_GESTURE    (0x50): [target_str: u16] [axis_u8 (1:x, 2:y, 3:xy)] [min_f32] [max_f32]
   OP_VAR        (0x60): [name_str: u16] [type_u8] [val: f32] [min: f32] [max: f32] [step: f32] [label_str: u16]
   OP_CAMERA     (0x80): [dist_f32] [pitch_f32] [yaw_f32] [fov_f32]
+  OP_SCENE_EXT  (0xA0): [section_key_str: u16] [json_payload_str: u16] (includes entityPools, collisions, grids, clipTimelines)
   OP_EOF        (0xFF)
 ```
 

@@ -1,0 +1,548 @@
+/**
+ * src/utils/swf/swfIntentLifter.ts
+ *
+ * General-purpose Static SWF Intent Lifter.
+ * Reads structural and behavioral intent from parsed SWF tags (DefineMorphShape,
+ * DefineSprite, PlaceObject display lattices, DefineButton/2, DoAction statements)
+ * and lifts clean, self-contained SWFs directly into native declarative .ast / .astb
+ * primitives (:clip-timeline, :grid, :entity-pool, :collide, zero-JS gestures)
+ * without embedding or booting the AVM1/AVM2 VM.
+ *
+ * When imperative/opaque bytecode, Flash audio, editable text fields, or AS3 ABC
+ * are present, honestly retains (:swf-vm "...") while emitting a full intent report
+ * (metadata.intentLift) so teachers, Vault tools, and on-device Nano can inspect
+ * every recognized pattern and reason.
+ */
+
+import type {
+  SwfActionRecord,
+  SwfDisplayEntry,
+  SwfIntentDetectedClip,
+  SwfIntentDetectedGrid,
+  SwfIntentLiftMode,
+  SwfIntentLiftReport,
+  SwfParsedShape,
+  SwfParsedStageContext,
+} from "./swfTypes";
+
+export interface SwfEmittedSpriteTimelineCandidate {
+  id: string;
+  target: string;
+  frames: string[];
+  fps: number;
+  loop: boolean;
+  autoplay: boolean;
+  frameVar?: string;
+}
+
+export interface SwfIntentLiftInput {
+  ctx: SwfParsedStageContext;
+  entryFrame: number;
+  totalFrames: number;
+  nativeFps: number;
+  isActionScript3: boolean;
+  isComplexVmSwf: boolean;
+  hasDynamicSwf: boolean;
+  preferNativeIntentLift: boolean;
+  usedKeysCount: number;
+  poolSlotCount: number;
+  emittedSpriteTimelines: SwfEmittedSpriteTimelineCandidate[];
+  detectedGrids: SwfIntentDetectedGrid[];
+}
+
+export interface SwfIntentLiftOutput {
+  report: SwfIntentLiftReport;
+  /** Native S-expression blocks (:clip-timelines, :grids) ready for insertion into (:scene ...). */
+  nativePrimitivesAst: string;
+  /** True when (:swf-vm "...") should be omitted completely for 100% native .ast / .astb execution. */
+  omitSwfVm: boolean;
+}
+
+function escapeAstString(s: string): string {
+  return String(s).replace(/\\/g, '\\\\').replace(/"/g, '\\"');
+}
+
+function formatNumCompact(n: number): number {
+  return Number(n.toFixed(2));
+}
+
+function isSimpleTranslationMatrix(m?: {
+  scaleX: number;
+  scaleY: number;
+  rotateSkew0: number;
+  rotateSkew1: number;
+  transX: number;
+  transY: number;
+} | null): boolean {
+  if (!m) return true;
+  return (
+    Math.abs(m.scaleX - 1) <= 0.02 &&
+    Math.abs(m.scaleY - 1) <= 0.02 &&
+    Math.abs(m.rotateSkew0) <= 0.02 &&
+    Math.abs(m.rotateSkew1) <= 0.02
+  );
+}
+
+/**
+ * Clusters a sorted list of numeric coordinates within a tolerance into canonical bucket centers.
+ */
+function clusterCoords(values: number[], tol: number): number[] {
+  if (values.length === 0) return [];
+  const sorted = values.slice().sort((a, b) => a - b);
+  const clusters: number[][] = [[sorted[0]]];
+  for (let i = 1; i < sorted.length; i++) {
+    const cur = clusters[clusters.length - 1];
+    if (Math.abs(sorted[i] - cur[0]) <= tol) {
+      cur.push(sorted[i]);
+    } else {
+      clusters.push([sorted[i]]);
+    }
+  }
+  return clusters.map((c) => c.reduce((a, b) => a + b, 0) / c.length);
+}
+
+function checkUniformStep(centers: number[], tol: number): number | null {
+  if (centers.length < 2) return null;
+  const diffs: number[] = [];
+  for (let i = 1; i < centers.length; i++) {
+    const d = centers[i] - centers[i - 1];
+    if (d <= 2) return null;
+    diffs.push(d);
+  }
+  const minDiff = Math.min(...diffs);
+  if (minDiff <= 2) return null;
+  // Every gap must be an integer multiple (1x or 2x for sparse tiles) of minDiff within tolerance
+  for (const d of diffs) {
+    const mult = Math.round(d / minDiff);
+    if (mult < 1 || mult > 2) return null;
+    if (Math.abs(d - mult * minDiff) > tol) return null;
+  }
+  // Compute average single step
+  let sum = 0;
+  let units = 0;
+  for (const d of diffs) {
+    const mult = Math.round(d / minDiff);
+    sum += d;
+    units += mult;
+  }
+  return units > 0 ? sum / units : null;
+}
+
+/**
+ * Detects uniform 2D repeating-symbol lattices placed on the entry frame.
+ * General-purpose spatial intent recognizer: finds tilemaps, boards, periodic grids,
+ * and repeating shape matrices without any scene-specific assumptions.
+ */
+export function detectSymbolGridLattices(
+  entries: SwfDisplayEntry[],
+  shapes: SwfParsedShape[],
+  editTextIds: Set<number>,
+  spriteIds: Set<number>,
+  buttonIds: Set<number>,
+  morphIds: Set<number>
+): SwfIntentDetectedGrid[] {
+  const shapeMap = new Map<number, SwfParsedShape>();
+  for (const s of shapes) {
+    if (!editTextIds.has(s.charId)) shapeMap.set(s.charId, s);
+  }
+
+  const candidates: Array<{ entry: SwfDisplayEntry; x: number; y: number }> = [];
+  for (const entry of entries) {
+    if (entry.name) continue;
+    if (entry.clipDepth && entry.clipDepth > entry.depth) continue;
+    if (entry.clipActions && entry.clipActions.length > 0) continue;
+    if (entry.filters && entry.filters.length > 0) continue;
+    if (entry.blendMode && entry.blendMode > 1) continue;
+    if (entry.visible === false) continue;
+    if (entry.cxform && Math.abs(entry.cxform.alpha - 1) > 0.01) continue;
+    if (spriteIds.has(entry.characterId) || buttonIds.has(entry.characterId) || morphIds.has(entry.characterId)) continue;
+    if (!shapeMap.has(entry.characterId)) continue;
+    if (!isSimpleTranslationMatrix(entry.matrix)) continue;
+
+    const x = entry.matrix ? entry.matrix.transX : 0;
+    const y = entry.matrix ? entry.matrix.transY : 0;
+    candidates.push({ entry, x, y });
+  }
+
+  if (candidates.length < 6) return [];
+
+  // Keep only characters that appear at least twice OR belong to a small shared-size tile palette (<= 8 chars)
+  const charCounts = new Map<number, number>();
+  for (const c of candidates) {
+    charCounts.set(c.entry.characterId, (charCounts.get(c.entry.characterId) || 0) + 1);
+  }
+  const repeating = candidates.filter((c) => (charCounts.get(c.entry.characterId) || 0) >= 2);
+  if (repeating.length < 6) return [];
+
+  const uniqueChars = Array.from(new Set(repeating.map((c) => c.entry.characterId))).sort((a, b) => a - b);
+  if (uniqueChars.length === 0 || uniqueChars.length > 8) return [];
+
+  const TOL = 2.0;
+  const xs = clusterCoords(repeating.map((c) => c.x), TOL);
+  const ys = clusterCoords(repeating.map((c) => c.y), TOL);
+  if (xs.length < 2 || ys.length < 2) return [];
+
+  const stepX = checkUniformStep(xs, TOL);
+  const stepY = checkUniformStep(ys, TOL);
+  if (stepX === null || stepY === null) return [];
+
+  const x0 = xs[0];
+  const y0 = ys[0];
+  const cols = Math.round((xs[xs.length - 1] - x0) / stepX) + 1;
+  const rows = Math.round((ys[ys.length - 1] - y0) / stepY) + 1;
+  if (cols < 2 || rows < 2 || cols > 64 || rows > 64) return [];
+
+  const totalCells = cols * rows;
+  if (repeating.length > totalCells) return [];
+  if (repeating.length / totalCells < 0.65) return [];
+
+  // Map each repeating entry onto its (col, row) slot and verify 1-to-1 occupancy
+  const charToPaletteIdx = new Map<number, number>();
+  uniqueChars.forEach((cid, idx) => charToPaletteIdx.set(cid, idx + 1));
+
+  const gridCells = new Array<number>(totalCells).fill(0);
+  const occupied = new Set<number>();
+  const depths: number[] = [];
+
+  for (const item of repeating) {
+    const col = Math.round((item.x - x0) / stepX);
+    const row = Math.round((item.y - y0) / stepY);
+    if (col < 0 || col >= cols || row < 0 || row >= rows) return [];
+    const expectedX = x0 + col * stepX;
+    const expectedY = y0 + row * stepY;
+    if (Math.abs(item.x - expectedX) > TOL || Math.abs(item.y - expectedY) > TOL) return [];
+    const cellIdx = row * cols + col;
+    if (occupied.has(cellIdx)) return [];
+    occupied.add(cellIdx);
+    gridCells[cellIdx] = charToPaletteIdx.get(item.entry.characterId) || 1;
+    depths.push(item.entry.depth);
+  }
+
+  // Build pipe-delimited row string compatible with ASTGrid._loadInitial()
+  const rowStrings: string[] = [];
+  for (let r = 0; r < rows; r++) {
+    const rowSlice = gridCells.slice(r * cols, (r + 1) * cols);
+    rowStrings.push(rowSlice.join(','));
+  }
+
+  return [
+    {
+      id: 'swf_grid_0',
+      target: '#swf-grid-0',
+      cols,
+      rows,
+      cellW: formatNumCompact(stepX),
+      cellH: formatNumCompact(stepY),
+      x: formatNumCompact(x0),
+      y: formatNumCompact(y0),
+      charIds: uniqueChars,
+      instanceCount: repeating.length,
+      depths,
+      symbols: ['', ...uniqueChars.map((cid) => `#swf-shape-${cid}`)],
+      initial: rowStrings.join('|'),
+    },
+  ];
+}
+
+function hasRgbColorTransform(entries: Iterable<SwfDisplayEntry>): boolean {
+  for (const e of entries) {
+    if (!e.cxform) continue;
+    if (
+      e.cxform.rMult !== 256 ||
+      e.cxform.gMult !== 256 ||
+      e.cxform.bMult !== 256 ||
+      e.cxform.rAdd !== 0 ||
+      e.cxform.gAdd !== 0 ||
+      e.cxform.bAdd !== 0
+    ) {
+      return true;
+    }
+  }
+  return false;
+}
+
+function hasAnySurfaceFilters(entries: Iterable<SwfDisplayEntry>): boolean {
+  for (const e of entries) {
+    if (e.filters && e.filters.length > 0) return true;
+  }
+  return false;
+}
+
+function inspectActionRecordForVmBlockers(
+  rec: SwfActionRecord | undefined,
+  vmFallbackReasons: Set<string>,
+  detectedPatterns: Set<string>
+): void {
+  if (!rec) return;
+  if (rec.usesPreloaderApi) {
+    vmFallbackReasons.add('avm1-preloader-api');
+  }
+  if (rec.hasUnliftedBytecode) {
+    const sample = rec.unliftedReasons && rec.unliftedReasons.length > 0
+      ? `avm1-unlifted-bytecode(${rec.unliftedReasons.slice(0, 3).join(',')})`
+      : 'avm1-unlifted-bytecode';
+    vmFallbackReasons.add(sample);
+  }
+  if (rec.enterFrameStatements && rec.enterFrameStatements.length > 0) {
+    vmFallbackReasons.add('avm1-enter-frame-loop');
+  }
+  if (rec.eventHandlers && rec.eventHandlers.length > 0) {
+    vmFallbackReasons.add('avm1-script-event-handlers');
+  }
+  if (rec.poolRequests && rec.poolRequests.length > 0) {
+    vmFallbackReasons.add('avm1-dynamic-clip-spawning');
+    detectedPatterns.add('dynamic-entity-pool-candidate');
+  }
+  if (rec.usedKeys && rec.usedKeys.length > 0) {
+    vmFallbackReasons.add('avm1-keyboard-polling');
+    detectedPatterns.add('keyboard-arcade-controls');
+  }
+  if (rec.branches && rec.branches.length > 0) {
+    vmFallbackReasons.add('avm1-conditional-branching');
+    for (const br of rec.branches) {
+      if (br.condition && br.condition.includes('(abs (- ')) {
+        detectedPatterns.add('aabb-collision-candidate');
+      }
+    }
+  }
+  // Check statements for collision expressions or complex dynamic expressions
+  const allStmts = [...(rec.statements || []), ...(rec.enterFrameStatements || [])];
+  for (const st of allStmts) {
+    if (st.when && st.when.includes('(abs (- ')) {
+      detectedPatterns.add('aabb-collision-candidate');
+    }
+    if (st.kind === 'spawnPool' || st.kind === 'removePool') {
+      vmFallbackReasons.add('avm1-dynamic-clip-spawning');
+      detectedPatterns.add('dynamic-entity-pool-candidate');
+    }
+  }
+}
+
+/**
+ * Analyzes full SWF structure + actions and produces native declarative AST primitives
+ * (:clip-timeline, :grid) plus an honest liftability verdict (pure-native-ast vs hybrid-vm vs vm-fallback).
+ */
+export function analyzeAndLiftSwfIntent(input: SwfIntentLiftInput): SwfIntentLiftOutput {
+  const {
+    ctx,
+    totalFrames,
+    nativeFps,
+    isActionScript3,
+    isComplexVmSwf,
+    preferNativeIntentLift,
+    usedKeysCount,
+    poolSlotCount,
+    emittedSpriteTimelines,
+    detectedGrids,
+  } = input;
+
+  const vmFallbackReasons = new Set<string>();
+  const detectedPatterns = new Set<string>();
+  const liftedReasons: string[] = [];
+
+  // 1. Check structural & runtime VM requirements honestly
+  if (isActionScript3 || ctx.abcBlocks.length > 0) {
+    vmFallbackReasons.add('actionscript3-abc');
+  }
+  if (ctx.initActions.length > 0) {
+    vmFallbackReasons.add('avm1-init-actions');
+  }
+  if (ctx.sounds.size > 0 || ctx.startSounds.length > 0) {
+    vmFallbackReasons.add('swf-audio-engine');
+  }
+  if (ctx.editTexts.size > 0) {
+    vmFallbackReasons.add('swf-edit-text');
+  }
+  if (Object.keys(ctx.exportsMap).length > 0) {
+    vmFallbackReasons.add('dynamic-export-linkage');
+  }
+  if (ctx.bitmaps.size > 0 || ctx.fillDefsCollector.patterns.length > 0) {
+    vmFallbackReasons.add('swf-bitmap-defs');
+  }
+  if (isComplexVmSwf) {
+    vmFallbackReasons.add('complex-swf-scale');
+  }
+
+  // Inspect all frame display entries for surface FX, RGB ColorTransforms, and ClipActions
+  const checkDisplayList = (entries: Iterable<SwfDisplayEntry>) => {
+    if (hasAnySurfaceFilters(entries)) vmFallbackReasons.add('swf-surface-filters');
+    if (hasRgbColorTransform(entries)) vmFallbackReasons.add('swf-rgb-color-transform');
+    for (const e of entries) {
+      if (e.clipActions && e.clipActions.length > 0) {
+        vmFallbackReasons.add('avm1-clip-actions');
+        for (const ca of e.clipActions) {
+          inspectActionRecordForVmBlockers(ca.actionRecord, vmFallbackReasons, detectedPatterns);
+        }
+      }
+    }
+  };
+  checkDisplayList(ctx.activeDisplay.values());
+  for (const tf of ctx.timelineFrames) {
+    checkDisplayList(tf.entries.values());
+  }
+
+  // Inspect main timeline actions
+  for (const ab of ctx.actionBlocks) {
+    inspectActionRecordForVmBlockers(ab, vmFallbackReasons, detectedPatterns);
+  }
+
+  // Inspect sprite timelines & actions
+  ctx.sprites.forEach((sp) => {
+    if (sp.sounds && sp.sounds.length > 0) vmFallbackReasons.add('swf-audio-engine');
+    for (const ab of sp.actions) {
+      inspectActionRecordForVmBlockers(ab, vmFallbackReasons, detectedPatterns);
+    }
+    for (const snap of sp.frames) {
+      checkDisplayList(snap.entries.values());
+    }
+  });
+
+  // Inspect button actions
+  ctx.buttons.forEach((btn) => {
+    for (const ba of btn.actions) {
+      inspectActionRecordForVmBlockers(ba.actionRecord, vmFallbackReasons, detectedPatterns);
+    }
+  });
+
+  // 2. Collect lifted native primitives
+  const detectedClips: SwfIntentDetectedClip[] = [];
+
+  // A. MorphShape -> native :clip-timeline :mode "morph"
+  for (const m of ctx.morphShapes) {
+    detectedClips.push({
+      id: `morph_${m.shapeId}`,
+      kind: 'morph',
+      target: `#${m.id}`,
+      mode: 'morph',
+      frames: [m.startD, m.endD],
+      fps: Math.max(1, Math.round(nativeFps) || 24),
+      loop: true,
+      autoplay: true,
+    });
+  }
+  if (ctx.morphShapes.length > 0) {
+    detectedPatterns.add('morph-animation');
+    liftedReasons.push(
+      `Lifted ${ctx.morphShapes.length} DefineMorphShape(s) to native :clip-timeline (:mode "morph")`
+    );
+  }
+
+  // B. Clean multi-frame DefineSprite -> native :clip-timeline :mode "visibility"
+  for (const st of emittedSpriteTimelines) {
+    detectedClips.push({
+      id: st.id,
+      kind: 'sprite',
+      target: st.target,
+      mode: 'visibility',
+      frames: st.frames,
+      fps: st.fps,
+      loop: st.loop,
+      autoplay: st.autoplay,
+      frameVar: st.frameVar,
+    });
+  }
+  if (emittedSpriteTimelines.length > 0) {
+    detectedPatterns.add('multi-frame-sprite');
+    liftedReasons.push(
+      `Lifted ${emittedSpriteTimelines.length} multi-frame DefineSprite(s) to native :clip-timeline (:mode "visibility")`
+    );
+  }
+
+  // C. Repeating-symbol 2D tilemaps -> native :grid
+  if (detectedGrids.length > 0) {
+    detectedPatterns.add('symbol-grid-lattice');
+    const g0 = detectedGrids[0];
+    liftedReasons.push(
+      `Detected ${g0.cols}x${g0.rows} repeating-symbol lattice (${g0.instanceCount} instances) -> native :grid`
+    );
+  }
+
+  // D. Interactive buttons & navigation
+  if (ctx.buttons.size > 0) {
+    detectedPatterns.add('interactive-buttons');
+    liftedReasons.push(
+      `Lifted ${ctx.buttons.size} DefineButton(s) into declarative SVG states & zero-JS :on-click / :hoverable gestures`
+    );
+  }
+
+  if (totalFrames > 1) {
+    detectedPatterns.add('multi-frame-timeline');
+    if (vmFallbackReasons.size === 0) {
+      liftedReasons.push(`Lifted ${totalFrames}-frame SWF timeline into native declarative rules & bindings`);
+    }
+  } else if (ctx.shapes.length > 0 && detectedClips.length === 0 && detectedGrids.length === 0) {
+    detectedPatterns.add('static-vector-scene');
+    liftedReasons.push(`Extracted ${ctx.shapes.length} pure W3C SVG vector shape(s)`);
+  }
+
+  if (usedKeysCount > 0) {
+    detectedPatterns.add('keyboard-arcade-controls');
+  }
+  if (poolSlotCount > 0) {
+    detectedPatterns.add('dynamic-entity-pool-candidate');
+  }
+
+  const canDropSwfVm = vmFallbackReasons.size === 0;
+  const omitSwfVm = canDropSwfVm && preferNativeIntentLift;
+
+  const hasRecognizedNativeIntents =
+    detectedClips.length > 0 ||
+    detectedGrids.length > 0 ||
+    ctx.buttons.size > 0 ||
+    usedKeysCount > 0 ||
+    poolSlotCount > 0 ||
+    detectedPatterns.has('aabb-collision-candidate');
+
+  const liftMode: SwfIntentLiftMode = omitSwfVm
+    ? 'pure-native-ast'
+    : hasRecognizedNativeIntents
+    ? 'hybrid-vm'
+    : 'vm-fallback';
+
+  // 3. Emit native declarative S-expression blocks when pure-native lifting is active
+  // (Never inject extra runtime timers onto VM-owned stages so AVM1/AVM2 retains 100% exclusive authority.)
+  const astSections: string[] = [];
+
+  if (omitSwfVm && detectedClips.length > 0) {
+    const clipLines = detectedClips.map((c) => {
+      const framesList = c.frames.map((f) => `"${escapeAstString(f)}"`).join(' ');
+      const frameVarAttr = c.frameVar ? ` :frame-var "${escapeAstString(c.frameVar)}"` : '';
+      return `    (:clip-timeline :id "${escapeAstString(c.id)}" :target "${escapeAstString(c.target)}" :mode "${c.mode}" :frames (${framesList}) :fps ${c.fps} :loop ${c.loop ? 'true' : 'false'} :autoplay ${c.autoplay ? 'true' : 'false'}${frameVarAttr})`;
+    });
+    astSections.push(`\n  (:clip-timelines (\n${clipLines.join('\n')}\n  ))\n`);
+  }
+
+  if (omitSwfVm && detectedGrids.length > 0) {
+    const gridLines = detectedGrids.map((g) => {
+      const syms = g.symbols.map((s) => `"${escapeAstString(s)}"`).join(' ');
+      return `    (:grid :id "${escapeAstString(g.id)}" :target "${escapeAstString(g.target)}" :cols ${g.cols} :rows ${g.rows} :cell-w ${g.cellW} :cell-h ${g.cellH} :x ${g.x} :y ${g.y} :rule "none" :symbols (${syms}) :initial "${escapeAstString(g.initial)}")`;
+    });
+    astSections.push(`\n  (:grids (\n${gridLines.join('\n')}\n  ))\n`);
+  }
+
+  const report: SwfIntentLiftReport = {
+    liftMode,
+    canDropSwfVm,
+    vmOmitted: omitSwfVm,
+    nativePrimitives: {
+      clipTimelines: omitSwfVm ? detectedClips.filter((c) => c.kind !== 'morph').length : 0,
+      morphTimelines: omitSwfVm ? detectedClips.filter((c) => c.kind === 'morph').length : 0,
+      grids: omitSwfVm ? detectedGrids.length : 0,
+      entityPools: 0,
+      collisions: 0,
+      interactiveButtons: ctx.buttons.size,
+      keyBindings: usedKeysCount,
+    },
+    detectedPatterns: Array.from(detectedPatterns),
+    liftedReasons,
+    vmFallbackReasons: Array.from(vmFallbackReasons),
+    ...(detectedGrids.length > 0 ? { detectedGrids } : {}),
+    ...(detectedClips.length > 0 ? { detectedClips } : {}),
+  };
+
+  return {
+    report,
+    nativePrimitivesAst: astSections.join(''),
+    omitSwfVm,
+  };
+}

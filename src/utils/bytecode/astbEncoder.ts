@@ -672,6 +672,19 @@ export function compileSceneToBytecode(scene: BytecodeCompiledScene): Uint8Array
       appendExt('staticElements', scene.staticElements);
     }
   }
+  // Native game/simulation primitives are always emitted when declared (even without completeBinary)
+  if (Array.isArray(scene.entityPools) && scene.entityPools.length > 0) {
+    appendExt('entityPools', scene.entityPools);
+  }
+  if (Array.isArray(scene.collisions) && scene.collisions.length > 0) {
+    appendExt('collisions', scene.collisions);
+  }
+  if (Array.isArray(scene.grids) && scene.grids.length > 0) {
+    appendExt('grids', scene.grids);
+  }
+  if (Array.isArray(scene.clipTimelines) && scene.clipTimelines.length > 0) {
+    appendExt('clipTimelines', scene.clipTimelines);
+  }
 
   // 9. EOF
   appendU8(OP_EOF);

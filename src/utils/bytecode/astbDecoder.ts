@@ -733,6 +733,10 @@ export function decompileBytecodeToScene(buffer: ArrayBuffer | Uint8Array): Byte
           else if (extKey === 'interactiveDisabled') scene.interactiveDisabled = Boolean(parsed);
           else if (extKey === 'actors' && Array.isArray(parsed)) scene.actors = parsed;
           else if (extKey === 'staticElements' && Array.isArray(parsed)) scene.staticElements = parsed;
+          else if (extKey === 'entityPools' && Array.isArray(parsed)) scene.entityPools = parsed;
+          else if (extKey === 'collisions' && Array.isArray(parsed)) scene.collisions = parsed;
+          else if (extKey === 'grids' && Array.isArray(parsed)) scene.grids = parsed;
+          else if (extKey === 'clipTimelines' && Array.isArray(parsed)) scene.clipTimelines = parsed;
         } catch {}
         break;
       }

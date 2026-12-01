@@ -10,6 +10,7 @@
  *   - swfBinaryReader.ts          : BitReader, zlib decompression, filters, key/blend helpers
  *   - swfVectorDecoders.ts        : Shapes, Fill/Line tables, Font1-3 glyphs, Text1-2, Morphs
  *   - swfActionAndTagDecoders.ts  : AVM1 DoAction lifter, Clips, Buttons, Sprites, Place, DoABC
+ *   - swfIntentLifter.ts          : Static SWF Intent Lifter -> pure native .ast/.astb primitives
  *   - swfStageEmitter.ts          : Pure SVG stage + AST/VM payload synthesis
  *   - swfHeaderCensus.ts          : Fast Stage-1 header & Bucket A-D census scanner
  */
@@ -70,12 +71,17 @@ import {
   type SwfGradientDef,
   type SwfHeaderScanResult,
   type SwfIndexedTranspileResult,
+  type SwfIntentDetectedClip,
+  type SwfIntentDetectedGrid,
+  type SwfIntentLiftMode,
+  type SwfIntentLiftReport,
   type SwfKeyBindingSpec,
   type SwfMetadata,
   type SwfMorphShape,
   type SwfShapePrimitive,
   type SwfSpriteDefinition,
   type SwfSurfaceFilter,
+  type SwfTranspileOptions,
   type SwfTranspileResult,
   type SwfVectorFontDef,
 } from "./swf/swfTypes";
@@ -99,19 +105,28 @@ export {
   type SwfGradientDef,
   type SwfHeaderScanResult,
   type SwfIndexedTranspileResult,
+  type SwfIntentDetectedClip,
+  type SwfIntentDetectedGrid,
+  type SwfIntentLiftMode,
+  type SwfIntentLiftReport,
   type SwfKeyBindingSpec,
   type SwfMetadata,
   type SwfMorphShape,
   type SwfShapePrimitive,
   type SwfSpriteDefinition,
   type SwfSurfaceFilter,
+  type SwfTranspileOptions,
   type SwfTranspileResult,
 };
 
 /**
  * Main Entry Point: Transpiles SWF file binary array into modern SVG + executable AST S-Expressions.
  */
-export async function transpileSwfToAst(fileData: ArrayBuffer | Uint8Array, sceneId = 'imported-swf'): Promise<SwfTranspileResult> {
+export async function transpileSwfToAst(
+  fileData: ArrayBuffer | Uint8Array,
+  sceneId = 'imported-swf',
+  options?: SwfTranspileOptions
+): Promise<SwfTranspileResult> {
   resetSymbolicLiftBudget(25000);
   try {
     const rawBytes = fileData instanceof Uint8Array ? fileData : new Uint8Array(fileData);
@@ -700,7 +715,7 @@ export async function transpileSwfToAst(fileData: ArrayBuffer | Uint8Array, scen
       binaryDataTagCount,
       binaryDataBytes,
       binaryDatas,
-    });
+    }, options);
   } catch (err: any) {
     return {
       success: false,
@@ -752,7 +767,7 @@ export async function indexSwfHeaderAndTranspile(
           ? 'reject-sludge'
           : mergedVerdict === 'suspect'
           ? 'inspect-suspect'
-          : headerRecord.executionModel === 'static-vector'
+          : transpileResult.metadata?.intentLift?.vmOmitted || headerRecord.executionModel === 'static-vector'
           ? 'upgrade-native-ast'
           : 'run-live-vm',
       upgradeStatus: mergedVerdict === 'reject-low-value' ? 'rejected' : 'transpiled',

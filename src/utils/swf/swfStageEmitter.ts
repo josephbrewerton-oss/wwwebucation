@@ -18,6 +18,11 @@ import {
   utf8ToBase64,
 } from "./swfBinaryReader";
 import type { SwfSoundDef } from "../swfMediaDecoders";
+import {
+  analyzeAndLiftSwfIntent,
+  detectSymbolGridLattices,
+  type SwfEmittedSpriteTimelineCandidate,
+} from "./swfIntentLifter";
 import type {
   Avm1LiftedStatement,
   SwfButtonRecord,
@@ -34,10 +39,15 @@ import type {
   SwfParsedStageContext,
   SwfShapePrimitive,
   SwfSurfaceFilter,
+  SwfTranspileOptions,
   SwfTranspileResult,
 } from "./swfTypes";
 
-export function emitSwfStageAndAst(ctx: SwfParsedStageContext): SwfTranspileResult {
+export function emitSwfStageAndAst(
+  ctx: SwfParsedStageContext,
+  options?: SwfTranspileOptions
+): SwfTranspileResult {
+  const preferNativeIntentLift = options?.preferNativeIntentLift !== false;
   const {
     sceneId,
     sig,
@@ -195,6 +205,7 @@ export function emitSwfStageAndAst(ctx: SwfParsedStageContext): SwfTranspileResu
     const reactiveVars = new Map<string, { val: any; min?: number; max?: number; label?: string }>();
     const allUsedKeys = new Map<number, SwfKeyBindingSpec>();
     const poolSlotsCreated: { poolBase: string; sourceClip: string; count: number }[] = [];
+    const emittedSpriteTimelines: SwfEmittedSpriteTimelineCandidate[] = [];
 
     const ensureVar = (name: string, val: any, min?: number, max?: number) => {
       if (!reactiveVars.has(name)) {
@@ -552,6 +563,9 @@ export function emitSwfStageAndAst(ctx: SwfParsedStageContext): SwfTranspileResu
         const childParts: string[] = [];
         const sortedSpTracks = Array.from(spTracks.values()).sort((a, b) => a.depth - b.depth || a.firstFrame - b.firstFrame);
         const activeSpMasks: Array<{ clipDepth: number; maskId: string; frames: Set<number> }> = [];
+        const singleFrameChildren = new Map<number, string>();
+        let spriteEligibleForClipTimeline = sprite.frameCount >= 2;
+
         for (const tr of sortedSpTracks) {
           const { depth: d, characterId: cid, frameMap } = tr;
           const firstSnapEntry = Array.from(frameMap.values())[0];
@@ -563,6 +577,7 @@ export function emitSwfStageAndAst(ctx: SwfParsedStageContext): SwfTranspileResu
           // Flash PlaceObject2/3 clipDepth > 0 defines an invisible clipping mask for depths (d+1..clipDepth]
           const spClipDepth = Array.from(frameMap.values()).find((fe) => fe.clipDepth && fe.clipDepth > d)?.clipDepth;
           if (spClipDepth && spClipDepth > d) {
+            spriteEligibleForClipTimeline = false;
             const maskId = `swf-mask-${sanitizeAstIdent(childDomId)}`;
             const geom = extractSvgClipPrimitives(childInner, firstSnapEntry.matrix);
             if (geom) {
@@ -616,6 +631,18 @@ export function emitSwfStageAndAst(ctx: SwfParsedStageContext): SwfTranspileResu
                 dispClauses.push(`(${f} 'none')`);
               }
             }
+
+            if (frameMap.size === 1 && !matChanges && !alphaChanges) {
+              const onlyFrame = Array.from(frameMap.keys())[0];
+              if (!singleFrameChildren.has(onlyFrame)) {
+                singleFrameChildren.set(onlyFrame, `#${childDomId}`);
+              } else {
+                spriteEligibleForClipTimeline = false;
+              }
+            } else {
+              spriteEligibleForClipTimeline = false;
+            }
+
             if (matChanges) {
               dynamicBindings.push(`    (:target "#${childDomId}" :attr "transform" :expr "(case ${spFrameVar} ${matClauses.join(' ')} (else '${prevMat || 'matrix(1 0 0 1 0 0)'}'))")`);
             }
@@ -625,6 +652,28 @@ export function emitSwfStageAndAst(ctx: SwfParsedStageContext): SwfTranspileResu
             if (dispChanges) {
               dynamicBindings.push(`    (:target "#${childDomId}" :attr "display" :expr "(case ${spFrameVar} ${dispClauses.join(' ')} (else 'none'))")`);
             }
+          }
+        }
+
+        if (spriteEligibleForClipTimeline && singleFrameChildren.size === sprite.frameCount) {
+          const orderedFrames: string[] = [];
+          let allFramesPresent = true;
+          for (let f = 1; f <= sprite.frameCount; f++) {
+            const sel = singleFrameChildren.get(f);
+            if (!sel) { allFramesPresent = false; break; }
+            orderedFrames.push(sel);
+          }
+          if (allFramesPresent) {
+            const stopsOnLastFrame = sprite.actions.some((a) => a.frame === sprite.frameCount && a.stops);
+            emittedSpriteTimelines.push({
+              id: `sprite_${spPrefix}`,
+              target: `#${instanceDomPrefix}`,
+              frames: orderedFrames,
+              fps: nativeFps,
+              loop: !stopsOnLastFrame,
+              autoplay: !stopsOnFrame1,
+              frameVar: `${spPrefix}_clip_frame`,
+            });
           }
         }
         return childParts.join('\n      ');
@@ -738,12 +787,70 @@ export function emitSwfStageAndAst(ctx: SwfParsedStageContext): SwfTranspileResu
     let strippedPreloaderFrames = 0;
     let entryFrame = 1;
     let executionModel: 'sim-continuous' | 'sim-modal' | 'static-vector' = 'static-vector';
+    let isComplexVmSwf = false;
+
+    const editTextIds = new Set<number>(editTexts.keys());
+    const spriteIds = new Set<number>(sprites.keys());
+    const buttonIds = new Set<number>(buttons.keys());
+    const morphIds = new Set<number>(morphShapes.map((m) => m.shapeId));
+    const entryFrameDisplayEntries =
+      timelineFrames.length > 0
+        ? Array.from(timelineFrames[0].entries.values())
+        : Array.from(activeDisplay.values());
+    const detectedGrids = detectSymbolGridLattices(
+      entryFrameDisplayEntries,
+      shapes,
+      editTextIds,
+      spriteIds,
+      buttonIds,
+      morphIds
+    );
+    const canCollapseStaticGrid =
+      !isDynamicSwf &&
+      preferNativeIntentLift &&
+      detectedGrids.length > 0 &&
+      !isAs3Flag &&
+      abcBlocks.length === 0 &&
+      initActions.length === 0 &&
+      sounds.size === 0 &&
+      startSounds.length === 0 &&
+      editTexts.size === 0 &&
+      Object.keys(exportsMap).length === 0 &&
+      bitmaps.size === 0 &&
+      fillDefsCollector.patterns.length === 0 &&
+      actionBlocks.every(
+        (ab) =>
+          !ab.hasUnliftedBytecode &&
+          !ab.usesPreloaderApi &&
+          !(ab.branches && ab.branches.length > 0) &&
+          !(ab.enterFrameStatements && ab.enterFrameStatements.length > 0) &&
+          !(ab.eventHandlers && ab.eventHandlers.length > 0) &&
+          !(ab.poolRequests && ab.poolRequests.length > 0) &&
+          !(ab.usedKeys && ab.usedKeys.length > 0)
+      );
+    const collapsedGridDepths = new Set<number>();
+    if (canCollapseStaticGrid) {
+      for (const g of detectedGrids) {
+        for (const d of g.depths) collapsedGridDepths.add(d);
+        for (const cid of g.charIds) usedCharIds.add(cid);
+      }
+    }
 
     if (!isDynamicSwf) {
       // Static single-frame SWF path (100% compatible with Sims 1–11)
       const sortedDisplayList = Array.from(activeDisplay.values()).sort((a, b) => a.depth - b.depth);
       const activeStaticMasks: Array<{ clipDepth: number; maskId: string }> = [];
+      let emittedGridContainer = false;
       for (const entry of sortedDisplayList) {
+        if (canCollapseStaticGrid && collapsedGridDepths.has(entry.depth)) {
+          if (!emittedGridContainer) {
+            emittedGridContainer = true;
+            for (const g of detectedGrids) {
+              placedSvgElements.push(`<g id="${g.target.slice(1)}" data-swf-lifted-grid="true" />`);
+            }
+          }
+          continue;
+        }
         const targetItem = shapeByCharId.get(entry.characterId) || morphByCharId.get(entry.characterId);
         if (!targetItem) continue;
 
@@ -922,7 +1029,7 @@ export function emitSwfStageAndAst(ctx: SwfParsedStageContext): SwfTranspileResu
 
       // Complex real-world SWFs run directly on the pure-SVG AVM1 Micro-VM (:swf-vm);
       // bypass multi-MB throwaway legacy SVG unrolling and per-frame (case swf_frame ...) bindings.
-      const isComplexVmSwf =
+      isComplexVmSwf =
         totalFrames > 60 ||
         shapes.length > 80 ||
         sprites.size > 20 ||
@@ -1514,18 +1621,36 @@ export function emitSwfStageAndAst(ctx: SwfParsedStageContext): SwfTranspileResu
       );
     const isActionScript3 = Boolean(isAs3Flag || (hasDoAbcTag && !hasAvm1Bytecode));
 
+    const totalPoolSlotsPreLift = poolSlotsCreated.reduce((acc, p) => acc + p.count, 0);
+    const intentLiftOut = analyzeAndLiftSwfIntent({
+      ctx,
+      entryFrame,
+      totalFrames,
+      nativeFps,
+      isActionScript3,
+      isComplexVmSwf,
+      hasDynamicSwf: isDynamicSwf,
+      preferNativeIntentLift,
+      usedKeysCount: allUsedKeys.size,
+      poolSlotCount: totalPoolSlotsPreLift,
+      emittedSpriteTimelines,
+      detectedGrids,
+    });
+
     // Compact AVM1 Micro-VM Program Payload (Option 2: lazy-loaded pure-SVG AVM1 runtime)
+    // Omitted completely when Static SWF Intent Lifter achieves 100% pure native .ast / .astb lifting!
     let swfVmAst = '';
     const hasAvm1Content =
-      isDynamicSwf ||
-      hasAvm1Bytecode ||
-      isActionScript3 ||
-      abcBlocks.length > 0 ||
-      sprites.size > 0 ||
-      buttons.size > 0 ||
-      editTexts.size > 0 ||
-      Object.keys(exportsMap).length > 0 ||
-      timelineFrames.length > 1;
+      !intentLiftOut.omitSwfVm &&
+      (isDynamicSwf ||
+        hasAvm1Bytecode ||
+        isActionScript3 ||
+        abcBlocks.length > 0 ||
+        sprites.size > 0 ||
+        buttons.size > 0 ||
+        editTexts.size > 0 ||
+        Object.keys(exportsMap).length > 0 ||
+        timelineFrames.length > 1);
 
     if (hasAvm1Content) {
       const compactMat = (m?: SwfMatrix | null): number[] | undefined => {
@@ -1844,7 +1969,7 @@ ${actorsAst}
   ))
 ${stateMachinesAst}
 ${bindingsAst}
-${rulesAst}${keyBindingsAst}${gesturesAst}
+${rulesAst}${intentLiftOut.nativePrimitivesAst}${keyBindingsAst}${gesturesAst}
   :keyframes (
 ${keyframesAst}
   )
@@ -2066,6 +2191,7 @@ ${keyframesAst}
       stateMachines: smMeta,
       variables: Array.from(varMap.entries()).map(([k, v]) => ({ name: k, value: v.val })),
       centrifuge,
+      intentLift: intentLiftOut.report,
       importDebugSummary,
     };
 
