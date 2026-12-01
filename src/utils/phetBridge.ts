@@ -2752,12 +2752,45 @@ function extractBiologyOdeModel(
   const nmIdx = src.indexOf('sodiumInteriorConcentration=');
   if (nmIdx !== -1) {
     const nmWin = src.slice(nmIdx, nmIdx + 4500);
+    const isDelim = (ch: string): boolean =>
+      ch === ',' || ch === ';' || ch === ' ' || ch === '\t' || ch === '\n' || ch === '\r';
+    const isIdentStart = (ch: string): boolean =>
+      (ch >= 'A' && ch <= 'Z') || (ch >= 'a' && ch <= 'z') || ch === '_' || ch === '$';
+    const isIdentPart = (ch: string): boolean =>
+      isIdentStart(ch) || (ch >= '0' && ch <= '9');
     const getVarVal = (prop: string, fb: number): number => {
-      const pm = nmWin.match(new RegExp(prop + '=([A-Za-z_$][\\w$]*)'));
-      if (!pm) return fb;
-      const vn = pm[1].replace(/\$/g, '\\$');
-      const vm = nmWin.match(new RegExp('[,;\\s]' + vn + '=([\\d.]+)(?=[,;\\s])'));
-      return vm && Number.isFinite(Number(vm[1])) ? Number(vm[1]) : fb;
+      const propTok = prop + '=';
+      let pPos = nmWin.indexOf(propTok);
+      let varName = '';
+      while (pPos !== -1) {
+        const start = pPos + propTok.length;
+        if (start < nmWin.length && isIdentStart(nmWin[start])) {
+          let end = start + 1;
+          while (end < nmWin.length && isIdentPart(nmWin[end])) end++;
+          varName = nmWin.slice(start, end);
+          break;
+        }
+        pPos = nmWin.indexOf(propTok, pPos + 1);
+      }
+      if (!varName) return fb;
+
+      const assignTok = varName + '=';
+      let vPos = nmWin.indexOf(assignTok);
+      while (vPos !== -1) {
+        if (vPos > 0 && isDelim(nmWin[vPos - 1])) {
+          const nStart = vPos + assignTok.length;
+          let nEnd = nStart;
+          while (nEnd < nmWin.length && ((nmWin[nEnd] >= '0' && nmWin[nEnd] <= '9') || nmWin[nEnd] === '.')) {
+            nEnd++;
+          }
+          if (nEnd > nStart && nEnd < nmWin.length && isDelim(nmWin[nEnd])) {
+            const parsed = Number(nmWin.slice(nStart, nEnd));
+            if (Number.isFinite(parsed)) return parsed;
+          }
+        }
+        vPos = nmWin.indexOf(assignTok, vPos + 1);
+      }
+      return fb;
     };
     naIn = getVarVal('sodiumInteriorConcentration', 10);
     naOut = getVarVal('sodiumExteriorConcentration', 145);
