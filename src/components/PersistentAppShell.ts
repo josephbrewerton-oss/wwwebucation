@@ -28,6 +28,7 @@ import { getLocalState, setLocalState } from '../services/localStateStore';
 import { subscribeToPlayerCalls } from '../services/playerLauncher';
 import {
   NAV_GROUPS,
+  ENGINE_BUILD_ITEMS,
   CATHOLIC_SANCTUARY_ITEMS,
   CURRICULUM_LAB_ITEMS,
   SCHOOL_GOVERNANCE_ITEMS,
@@ -125,16 +126,16 @@ export class PersistentAppShellElement extends HTMLElement {
 
   // Dedicated class handlers for clean event detachment
   private handleDocumentClick = () => {
-    const menuCatholic = this.querySelector<HTMLDivElement>('#nav-dropdown-catholic-menu');
+    const menuEngine = this.querySelector<HTMLDivElement>('#nav-dropdown-engine-menu');
     const menuLearning = this.querySelector<HTMLDivElement>('#nav-dropdown-learning-menu');
     const menuAdmin = this.querySelector<HTMLDivElement>('#nav-dropdown-admin-menu');
     const nanoPopover = this.querySelector<HTMLDivElement>('#nano-eco-popover');
-    if (menuCatholic) menuCatholic.style.display = 'none';
+    if (menuEngine) menuEngine.style.display = 'none';
     if (menuLearning) menuLearning.style.display = 'none';
     if (menuAdmin) menuAdmin.style.display = 'none';
     if (nanoPopover) nanoPopover.style.display = 'none';
 
-    this.querySelector('#nav-dropdown-catholic-btn')?.setAttribute('aria-expanded', 'false');
+    this.querySelector('#nav-dropdown-engine-btn')?.setAttribute('aria-expanded', 'false');
     this.querySelector('#nav-dropdown-learning-btn')?.setAttribute('aria-expanded', 'false');
     this.querySelector('#nav-dropdown-admin-btn')?.setAttribute('aria-expanded', 'false');
     this.querySelector('#top-bar-nano-eco-btn')?.setAttribute('aria-expanded', 'false');
@@ -351,75 +352,82 @@ export class PersistentAppShellElement extends HTMLElement {
               
               <!-- Brand -->
               <div style="display:flex; align-items:center; gap:0.75rem; flex-shrink:0;">
-                <a href="${base}" aria-label="St Joseph's Curriculum Portal Homepage" style="display:flex; align-items:center; gap:0.6rem; text-decoration:none; color:inherit;">
+                <a href="${base}" aria-label="St Joseph's Open Cartridge Portal Homepage" style="display:flex; align-items:center; gap:0.55rem; text-decoration:none; color:inherit; white-space:nowrap;">
                   <img src="${base}img/logo.svg" alt="St Joseph's Logo" width="28" height="28" style="width:28px; height:28px; display:block;" onerror="this.onerror=null; this.src='${base}img/favicon-32x32.png';" />
-                  <span style="font-weight:800; font-size:1.05rem; letter-spacing:-0.01em; color:var(--stj-text, #0f172a);">
+                  <span style="font-weight:800; font-size:1.02rem; letter-spacing:-0.015em; color:var(--stj-text, #0f172a);">
                     St Joseph's Portal
                   </span>
                 </a>
-                <span class="hidden lg:inline-flex" style="font-size:0.75rem; color:#475569; font-weight:500;">
-                  Education should be free
-                </span>
               </div>
 
-              <!-- Desktop Navigation Links -->
-              <div class="desktop-nav-items" style="display:flex; align-items:center; gap:0.35rem;">
-                <a href="${base}" class="nav-link" style="padding:0.4rem 0.65rem; font-size:0.88rem; font-weight:600; text-decoration:none; color:var(--stj-text, #0f172a); border-radius:6px;">
-                  Home
+              <!-- Desktop Navigation Links (Capability-First, Single-Line) -->
+              <div class="desktop-nav-items" style="display:flex; align-items:center; gap:0.25rem;">
+                <a href="${base}player" class="shell-nav-link" style="white-space:nowrap;" title="Launch Interactive AST Vector Player">
+                  Player
                 </a>
 
-                <!-- Dedicated Catholic Sanctuary Dropdown -->
+                <!-- Build, Author & Lift Dropdown -->
                 <div class="nav-dropdown-wrapper" style="position:relative; display:inline-block;">
-                  <button type="button" id="nav-dropdown-catholic-btn" aria-haspopup="true" aria-expanded="false" aria-controls="nav-dropdown-catholic-menu" aria-label="Catholic Sanctuary Menu" style="background:rgba(202, 138, 4, 0.12); border:1px solid rgba(202, 138, 4, 0.4); padding:0.35rem 0.65rem; font-size:0.88rem; font-weight:700; color:#92400e; border-radius:6px; cursor:pointer; display:flex; align-items:center; gap:5px;" title="Whole-School Catholic Life, Mass, Sacraments & CST">
-                    <span>✝️ Catholic Sanctuary</span>
-                    <span style="font-size:0.6rem; opacity:0.8;">▼</span>
+                  <button type="button" id="nav-dropdown-engine-btn" aria-haspopup="true" aria-expanded="false" aria-controls="nav-dropdown-engine-menu" aria-label="Build and Lift Menu" class="shell-nav-link" style="background:transparent; border:none; cursor:pointer; white-space:nowrap;">
+                    <span>Build &amp; Lift</span>
+                    <span style="font-size:0.6rem; opacity:0.7;">▾</span>
                   </button>
-                  <div id="nav-dropdown-catholic-menu" class="shell-dropdown-menu" style="border-color:#ca8a04;">
-                    ${CATHOLIC_SANCTUARY_ITEMS.map((item) => `
+                  <div id="nav-dropdown-engine-menu" class="shell-dropdown-menu" style="width:310px;">
+                    ${ENGINE_BUILD_ITEMS.map((item) => `
                       <a href="${base}${item.path}" class="shell-dropdown-item">
-                        <span>${item.icon}</span> <strong>${item.label}</strong>
+                        <span style="width:18px; text-align:center; flex-shrink:0;">${item.icon}</span>
+                        <span><strong style="display:block;">${item.label}</strong><span style="display:block; font-size:0.74rem; color:var(--stj-text-muted, #475569);">${item.description || ''}</span></span>
                       </a>
                     `).join('')}
                   </div>
                 </div>
 
-                <!-- Academic Teaching & Curriculum Dropdown -->
+                <!-- Installed Curriculum Packs Dropdown (UK Curriculum + St Joseph's Catholic Sanctuary) -->
                 <div class="nav-dropdown-wrapper" style="position:relative; display:inline-block;">
-                  <button type="button" id="nav-dropdown-learning-btn" aria-haspopup="true" aria-expanded="false" aria-controls="nav-dropdown-learning-menu" aria-label="Teaching and Curriculum Menu" class="shell-nav-link" style="background:transparent; border:none; cursor:pointer;">
-                    <span>Teaching &amp; Curriculum</span>
-                    <span style="font-size:0.6rem; opacity:0.7;">▼</span>
+                  <button type="button" id="nav-dropdown-learning-btn" aria-haspopup="true" aria-expanded="false" aria-controls="nav-dropdown-learning-menu" aria-label="Installed Curriculum Packs Menu" class="shell-nav-link" style="background:transparent; border:none; cursor:pointer; white-space:nowrap;">
+                    <span>Curriculum Packs</span>
+                    <span style="font-size:0.6rem; opacity:0.7;">▾</span>
                   </button>
-                  <div id="nav-dropdown-learning-menu" class="shell-dropdown-menu">
-                    ${CURRICULUM_LAB_ITEMS.map((item) => `
-                      <a href="${base}${item.path}" class="shell-dropdown-item">
-                        <span>${item.icon}</span> <strong>${item.label}</strong>
-                      </a>
-                    `).join('')}
+                  <div id="nav-dropdown-learning-menu" class="shell-dropdown-menu" style="width:540px; max-width:92vw; left:50%; transform:translateX(-50%); padding:0.75rem;">
+                    <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(220px, 1fr)); gap:0.75rem;">
+                      <div>
+                        <div style="font-size:0.72rem; font-weight:700; color:var(--stj-text-muted, #475569); padding:4px 10px 6px; border-bottom:1px solid var(--stj-border, #e2e8f0); margin-bottom:4px;">
+                          Pre-Loaded · UK Curriculum
+                        </div>
+                        ${CURRICULUM_LAB_ITEMS.map((item) => `
+                          <a href="${base}${item.path}" class="shell-dropdown-item">
+                            <span style="width:18px; text-align:center; flex-shrink:0;">${item.icon}</span> <strong>${item.label}</strong>
+                          </a>
+                        `).join('')}
+                      </div>
+                      <div>
+                        <div style="font-size:0.72rem; font-weight:700; color:var(--stj-warning, #b45309); padding:4px 10px 6px; border-bottom:1px solid var(--stj-border, #e2e8f0); margin-bottom:4px;">
+                          Pre-Loaded · Catholic Sanctuary
+                        </div>
+                        ${CATHOLIC_SANCTUARY_ITEMS.map((item) => `
+                          <a href="${base}${item.path}" class="shell-dropdown-item">
+                            <span style="width:18px; text-align:center; flex-shrink:0;">${item.icon}</span> <strong>${item.label}</strong>
+                          </a>
+                        `).join('')}
+                      </div>
+                    </div>
                   </div>
                 </div>
 
-                <a href="${base}player" class="shell-nav-link" title="Interactive Science, Maths &amp; Faith Labs">
-                  🎮 Interactive Labs
-                </a>
-
-                <!-- Educator & Admin Dropdown -->
+                <!-- Schools & Governance Dropdown -->
                 <div class="nav-dropdown-wrapper" style="position:relative; display:inline-block;">
-                  <button type="button" id="nav-dropdown-admin-btn" aria-haspopup="true" aria-expanded="false" aria-controls="nav-dropdown-admin-menu" aria-label="Educator and Admin Menu" class="shell-nav-link" style="background:transparent; border:none; cursor:pointer;">
-                    <span>Educator</span>
-                    <span style="font-size:0.6rem; opacity:0.7;">▼</span>
+                  <button type="button" id="nav-dropdown-admin-btn" aria-haspopup="true" aria-expanded="false" aria-controls="nav-dropdown-admin-menu" aria-label="Schools and Privacy Menu" class="shell-nav-link" style="background:transparent; border:none; cursor:pointer; white-space:nowrap;">
+                    <span>Schools &amp; Privacy</span>
+                    <span style="font-size:0.6rem; opacity:0.7;">▾</span>
                   </button>
-                  <div id="nav-dropdown-admin-menu" class="shell-dropdown-menu" style="width:280px; max-width:90vw; right:0;">
+                  <div id="nav-dropdown-admin-menu" class="shell-dropdown-menu" style="width:270px; max-width:90vw; right:0; left:auto;">
                     ${SCHOOL_GOVERNANCE_ITEMS.map((item) => `
                       <a href="${base}${item.path}" class="shell-dropdown-item">
-                        <span>${item.icon}</span> <strong>${item.label}</strong>
+                        <span style="width:18px; text-align:center; flex-shrink:0;">${item.icon}</span> <strong>${item.label}</strong>
                       </a>
                     `).join('')}
                   </div>
                 </div>
-
-                <a href="${base}news" class="shell-nav-link">
-                  📰 News
-                </a>
               </div>
 
               <!-- Right Actions -->
@@ -486,10 +494,10 @@ export class PersistentAppShellElement extends HTMLElement {
                 <strong style="color:#f8fafc; font-size:1.05rem;">St Joseph's Curriculum Portal</strong>
               </div>
               <p style="color:#cbd5e1; font-size:0.84rem; line-height:1.6; margin:0 0 12px 0;">
-                Free offline curriculum lessons, interactive science labs, and Catholic faith resources for Key Stages 1–4. Zero advertising, zero tracking, and 100% free forever for pupils, schools, and families.
+                Open, under-20 KB offline pure-SVG cartridge engine for AI-drafted, hand-finished lessons and legacy Flash lifting—shipped pre-loaded with UK National Curriculum and St Joseph's Catholic Sanctuary packs.
               </p>
-              <div style="display:flex; gap:8px; font-size:0.78rem; color:#38bdf8;">
-                <span>✝️ Catholic Ethos</span> &bull; <span>🌱 Works Offline</span> &bull; <span>📖 Key Stages 1–4</span>
+              <div style="display:flex; gap:8px; flex-wrap:wrap; font-size:0.78rem; color:#7dd3fc;">
+                <span>Open AST Engine</span> &middot; <span>100% Offline</span> &middot; <span>Free Forever</span>
               </div>
             </div>
 
@@ -549,22 +557,22 @@ export class PersistentAppShellElement extends HTMLElement {
     const base = getBaseUrl();
 
     // 1. Hoist all dropdown menu references
-    const btnCatholic = this.querySelector<HTMLButtonElement>('#nav-dropdown-catholic-btn');
-    const menuCatholic = this.querySelector<HTMLDivElement>('#nav-dropdown-catholic-menu');
+    const btnEngine = this.querySelector<HTMLButtonElement>('#nav-dropdown-engine-btn');
+    const menuEngine = this.querySelector<HTMLDivElement>('#nav-dropdown-engine-menu');
 
     const btnLearning = this.querySelector<HTMLButtonElement>('#nav-dropdown-learning-btn');
     const menuLearning = this.querySelector<HTMLDivElement>('#nav-dropdown-learning-menu');
 
-    const btnAdmin = this.querySelector<HTMLButtonElement>('#nav-dropdown-admin-btn');
+    const btnAdmin = this.querySelector<HTMLDivElement | HTMLButtonElement>('#nav-dropdown-admin-btn');
     const menuAdmin = this.querySelector<HTMLDivElement>('#nav-dropdown-admin-menu');
 
-    btnCatholic?.addEventListener('click', (e) => {
+    btnEngine?.addEventListener('click', (e) => {
       e.stopPropagation();
-      const willOpen = menuCatholic?.style.display !== 'flex';
+      const willOpen = menuEngine?.style.display !== 'flex';
       this.handleDocumentClick();
-      if (menuCatholic && willOpen) {
-        menuCatholic.style.display = 'flex';
-        btnCatholic.setAttribute('aria-expanded', 'true');
+      if (menuEngine && willOpen) {
+        menuEngine.style.display = 'flex';
+        btnEngine.setAttribute('aria-expanded', 'true');
       }
     });
 

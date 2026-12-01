@@ -1,392 +1,373 @@
 import { getBaseUrl } from '../utils/url';
-import { PRESET_OPTIONS } from '../data/player/generatedScenes';
+import { PRESET_OPTIONS, ScenePresetOption } from '../data/player/generatedScenes';
+
+type PackFilterId = 'featured' | 'stem' | 'literacy' | 'catholic';
 
 interface CartridgeRoute {
   id: string;
   title: string;
   mount: string;
-  tier?: string;
-  subject?: string;
-  badge?: string;
+  subject: string;
+  section: string;
+  pack: PackFilterId;
+}
+
+function classifyPack(scene: ScenePresetOption): PackFilterId {
+  const sec = (scene.section || '').toLowerCase();
+  if (sec.includes('catholic') || sec.includes('liturgy') || sec.includes('sacrament')) {
+    return 'catholic';
+  }
+  if (sec.includes('english') || sec.includes('phonics') || sec.includes('language')) {
+    return 'literacy';
+  }
+  return 'stem';
 }
 
 export function renderHomePage(): HTMLElement {
   const base = getBaseUrl();
   const container = document.createElement('div');
   container.className = 'home-landing-stage';
-  container.style.cssText = 'padding: 2.5rem 1rem 4rem; max-width: 1200px; margin: 0 auto; color: #0f172a;';
 
-  // 1. Dynamic Curated Featured Feed from Canonical Scenes Manifest (prefers :featured markers, falls back to balanced cross-subject core highlights)
+  // 1. Derive live pre-loaded cartridges from the canonical compiled manifest
   const playableCore = PRESET_OPTIONS.filter((p) => p.isPlayableScene && p.isCore);
-  const markedFeatured = playableCore.filter((p) => p.featured);
-  const curatedPool = markedFeatured.length > 0
-    ? markedFeatured
-    : [
-        ...playableCore.filter((p) => p.id === 'welcome').slice(0, 1),
-        ...playableCore.filter((p) => p.id === 'jacobs-ladder-primes').slice(0, 1),
-        ...playableCore.filter((p) => p.id === 'breadboard-components').slice(0, 1),
-        ...playableCore.filter((p) => p.section === 'Catholic Life & Faith Formation').slice(0, 4),
-        ...playableCore.filter((p) => p.section === 'Mathematics & Geometry' && p.id !== 'jacobs-ladder-primes').slice(0, 3),
-        ...playableCore.filter((p) => p.section === 'Natural Sciences & Physics' && p.id !== 'breadboard-components').slice(0, 3),
-      ];
-  const featuredPresets = curatedPool.length > 0 ? curatedPool : playableCore.slice(0, 12);
-  let activePreset = featuredPresets[0]?.id || 'welcome';
-  const cartridges: CartridgeRoute[] = featuredPresets.map((p) => ({
+  const allCartridges: CartridgeRoute[] = playableCore.map((p) => ({
     id: p.id,
     title: p.label,
     mount: p.mount || `/curriculum/${p.id}`,
-    subject: p.subject || 'STEM & Curriculum',
-    badge: p.stage || 'Curriculum',
+    subject: p.subject || 'Curriculum',
+    section: p.section || 'Curriculum Cartridges',
+    pack: classifyPack(p),
   }));
 
-  // 2. Render Semantic Shell
+  const featuredIds = [
+    'welcome',
+    'breadboard-components',
+    'jacobs-ladder-primes',
+    'kinetic-gas',
+    'modular-bricks',
+    'vector-racing',
+    'reader-pat-sat',
+    'bsl-fingerspelling',
+    'altar-anatomy',
+    'church-tour',
+  ];
+  const featuredSet = new Set(featuredIds);
+  const featuredList = [
+    ...featuredIds
+      .map((id) => allCartridges.find((c) => c.id === id))
+      .filter((c): c is CartridgeRoute => Boolean(c)),
+    ...allCartridges.filter((c) => !featuredSet.has(c.id)),
+  ];
+
+  const totalPlayable = allCartridges.length;
+  const stemCount = allCartridges.filter((c) => c.pack === 'stem').length;
+  const literacyCount = allCartridges.filter((c) => c.pack === 'literacy').length;
+  const catholicCount = allCartridges.filter((c) => c.pack === 'catholic').length;
+
+  let activePack: PackFilterId = 'featured';
+  let activePreset = featuredList[0]?.id || 'welcome';
+
+  function getFilteredCartridges(pack: PackFilterId): CartridgeRoute[] {
+    if (pack === 'featured') return featuredList.slice(0, 12);
+    return allCartridges.filter((c) => c.pack === pack);
+  }
+
+  // 2. Semantic Homepage Layout (Engine-First, Cartridge Packs Second)
   container.innerHTML = `
-    <!-- Hero Header -->
-    <header style="text-align: center; margin-bottom: 3.5rem;">
-      <div style="margin-bottom: 1.25rem; display: flex; gap: 8px; justify-content: center; align-items: center; flex-wrap: wrap; font-size: 0.85rem; color: #64748b;">
-        <span style="color: #14532d; font-weight: 700; background: #dcfce7; border: 1px solid #86efac; padding: 2px 10px; border-radius: 9999px;">🕊️ Education should be free</span>
-        <span style="color: #0c4a6e; font-weight: 700; background: #e0f2fe; border: 1px solid #7dd3fc; padding: 2px 10px; border-radius: 9999px;">🇬🇧 UK National Curriculum</span>
-        <span style="color: #78350f; font-weight: 700; background: #fef3c7; border: 1px solid #fde68a; padding: 2px 10px; border-radius: 9999px;">⛪ Catholic Sanctuary</span>
-        <span style="color: #064e3b; font-weight: 700; background: #d1fae5; border: 1px solid #6ee7b7; padding: 2px 10px; border-radius: 9999px;">💾 100% Offline (0 Data)</span>
+    <!-- 1. Engine-First Hero -->
+    <header class="home-hero">
+      <div class="home-kicker">
+        <span>Open AST Vector Engine</span>
+        <span aria-hidden="true">&middot;</span>
+        <span class="tabular-nums">Under 20 KB Initial Boot</span>
+        <span aria-hidden="true">&middot;</span>
+        <span>100% Offline Pure SVG</span>
+        <span aria-hidden="true">&middot;</span>
+        <span>BSL &amp; 45 Languages Built In</span>
       </div>
 
-      <h1 style="font-size: clamp(2rem, 4vw, 3rem); font-weight: 800; color: #0f172a; margin: 0 0 1rem; letter-spacing: -0.025em; line-height: 1.15;">
-        Learn with Confidence at St Joseph's
-      </h1>
-      <p style="font-size: 1.15rem; color: #475569; max-width: 780px; margin: 0 auto 2rem; line-height: 1.6;">
-        Free UK National Curriculum lessons, interactive science and maths labs, Catholic sanctuary catechesis, diagnostic practice quizzes, and on-screen British Sign Language—working 100% offline.
+      <h1>The open vector engine for AI-drafted, hand-finished lessons.</h1>
+
+      <p class="home-hero-lead">
+        Draft interactive pure-SVG <code>.ast</code> cartridges with AI in seconds, refine them by hand, or lift retired Flash <code>.swf</code> files into fast offline modules. This portal ships pre-loaded with ${totalPlayable} playable cartridges across the UK National Curriculum and St Joseph's Catholic Sanctuary.
       </p>
 
-      <div style="display: flex; gap: 0.75rem; justify-content: center; flex-wrap: wrap;">
-        <a href="${base}catholic-life" style="padding: 11px 22px; background: #b45309; color: #fff; border-radius: 8px; font-weight: 700; text-decoration: none; display: inline-flex; align-items: center; gap: 6px; box-shadow: 0 2px 6px rgba(180,83,9,0.25);">
-          <span>✝️ Catholic Sanctuary</span>
-        </a>
-        <a href="${base}player" style="padding: 11px 22px; background: #0369a1; color: #fff; border-radius: 8px; font-weight: 700; text-decoration: none; display: inline-flex; align-items: center; gap: 6px; box-shadow: 0 2px 6px rgba(3,105,161,0.25);">
-          <span>🎮 Open Interactive Labs</span>
-        </a>
-        <a href="${base}practice-lab" style="padding: 11px 20px; background: #0f172a; color: #fff; border-radius: 8px; font-weight: 700; text-decoration: none; display: inline-flex; align-items: center; gap: 6px;">
-          <span>⚡ Practice Lab</span>
-        </a>
-        <a href="${base}learning-zone" style="padding: 11px 20px; background: #ffffff; color: #0f172a; border: 1.5px solid #cbd5e1; border-radius: 8px; font-weight: 700; text-decoration: none; display: inline-flex; align-items: center; gap: 6px;">
-          <span>📖 Curriculum Lessons</span>
-        </a>
+      <div class="home-cta-row">
+        <a href="${base}player" class="home-btn-primary">Launch Vector Player</a>
+        <a href="${base}player?tool=create" class="home-btn-dark">Author or Remix (.ast)</a>
+        <a href="${base}player?import=swf" class="home-btn-outline">Lift Legacy Flash (.swf)</a>
+      </div>
+
+      <div class="home-secondary-links">
+        <a href="#installed-packs">Explore installed curriculum packs &darr;</a>
+        <a href="${base}player?preset=lumina-architecture">Read interactive architecture spec (.ast) &rarr;</a>
       </div>
     </header>
 
-    <!-- Stage Simulation Viewport -->
-    <section id="featured-simulations" style="background: #090d16; border-radius: 16px; border: 1.5px solid #1e293b; padding: 1.25rem; margin-bottom: 3.5rem; box-shadow: 0 12px 32px rgba(0,0,0,0.25);">
-      <div style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; margin-bottom: 12px; padding-bottom: 12px; border-bottom: 1px solid #1e293b;">
-        <div style="display: flex; align-items: center; gap: 10px;">
-          <span style="font-size: 1.5rem;">🎮</span>
-          <div>
-            <span style="display: block; font-size: 0.72rem; font-weight: 800; color: #38bdf8; text-transform: uppercase; letter-spacing: 0.05em;">Featured Classroom Activity</span>
-            <strong style="font-size: 1.05rem; color: #f8fafc;">Explore &amp; Experiment Live</strong>
+    <!-- 2. Live Engine Stage with Pack Switcher -->
+    <section id="featured-simulations" class="home-stage-shell" aria-label="Live AST Vector Engine Demo">
+      <div class="home-stage-header">
+        <div>
+          <div style="font-size: 0.78rem; color: #7dd3fc; font-weight: 600; margin-bottom: 2px;">
+            Live Engine &middot; <span class="tabular-nums">${totalPlayable}</span> Pre-Loaded Cartridges
           </div>
+          <strong style="font-size: 1.06rem; color: #f8fafc;">Switch cartridge packs right inside the same pure-SVG player</strong>
         </div>
 
         <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
-          <select id="sim-selector" aria-label="Select Curriculum Simulation" style="padding: 8px 14px; border-radius: 8px; background: #1e293b; color: #fff; border: 1.5px solid #0284c7; font-weight: 700; font-size: 0.86rem; cursor: pointer;">
+          <select id="sim-selector" aria-label="Select Pre-Loaded Cartridge" style="padding: 8px 12px; border-radius: 8px; background: #111827; color: #f8fafc; border: 1px solid #334155; font-weight: 600; font-size: 0.84rem; cursor: pointer; max-width: 280px;">
           </select>
-          <a id="open-full-activity" href="${base}player?preset=${encodeURIComponent(activePreset)}" style="padding: 8px 14px; font-size: 0.82rem; background: #334155; color: #ffffff; border-radius: 6px; text-decoration: none; font-weight: 700;">↗ Open Full Activity</a>
+          <a id="open-full-activity" href="${base}player?preset=${encodeURIComponent(activePreset)}" style="padding: 8px 14px; font-size: 0.82rem; background: #1e293b; color: #ffffff; border: 1px solid #334155; border-radius: 8px; text-decoration: none; font-weight: 700; white-space: nowrap;">
+            Open Full Player &nearr;
+          </a>
         </div>
       </div>
 
-      <!-- Quick Selector Pills -->
-      <nav id="sim-pill-nav" aria-label="Quick simulation selector" style="display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 14px;"></nav>
+      <!-- Interactive Pack Filter Tabs -->
+      <div id="home-pack-tabs" class="home-pack-tabs" role="group" aria-label="Filter pre-loaded cartridges by pack">
+        <button type="button" class="home-pack-tab" data-pack="featured" aria-pressed="true">Featured Mix</button>
+        <button type="button" class="home-pack-tab" data-pack="stem" aria-pressed="false">STEM &amp; Computing (${stemCount})</button>
+        <button type="button" class="home-pack-tab" data-pack="literacy" aria-pressed="false">Phonics &amp; English (${literacyCount})</button>
+        <button type="button" class="home-pack-tab" data-pack="catholic" aria-pressed="false">Catholic Pack (${catholicCount})</button>
+      </div>
 
-      <!-- Viewport Stage -->
-      <div style="border-radius: 12px; overflow: hidden; min-height: 480px; background: #090d16;">
-        <iframe 
+      <!-- Quick Cartridge Selector Buttons -->
+      <nav id="sim-pill-nav" class="home-sim-list" aria-label="Quick cartridge selector"></nav>
+
+      <!-- Live Pure-SVG Stage -->
+      <div style="border-radius: 12px; overflow: hidden; min-height: 480px; background: #090d16; border: 1px solid #1e293b;">
+        <iframe
           id="stage-viewport"
           src="about:blank"
           data-initial-src="${base}player.html?preset=${encodeURIComponent(activePreset)}"
           loading="lazy"
-          style="width: 100%; height: 500px; border: none; display: block;" 
-          title="Featured Interactive Simulation">
+          style="width: 100%; height: 500px; border: none; display: block;"
+          title="Live AST Vector Player Stage">
         </iframe>
       </div>
     </section>
 
-    <!-- Catholic Sanctuary Highlight Section -->
-    <section style="background: linear-gradient(135deg, #1e1b4b 0%, #0f172a 100%); border: 1.5px solid #ca8a04; border-radius: 16px; padding: 2.25rem 2rem; color: #ffffff; margin-bottom: 3.5rem; box-shadow: 0 8px 24px rgba(202,138,4,0.15);">
-      <div style="display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: 1rem; margin-bottom: 1.5rem;">
+    <!-- 3. How Cartridges Are Created (AI + Human + Flash Lifting + Custom Packs) -->
+    <section class="home-section" aria-labelledby="heading-how-it-works">
+      <div class="home-section-head">
         <div>
-          <div style="display: inline-flex; align-items: center; gap: 6px; background: rgba(202, 138, 4, 0.2); border: 1px solid #ca8a04; padding: 3px 12px; border-radius: 9999px; font-size: 0.78rem; font-weight: 800; color: #fde047; text-transform: uppercase; margin-bottom: 8px;">
-            <span>✝️</span> Catholic Ethos &amp; Catechesis
-          </div>
-          <h2 style="font-size: 1.85rem; font-weight: 800; margin: 0 0 6px; color: #ffffff;">
-            St Joseph's Catholic Life &amp; Faith Sanctuary
-          </h2>
-          <p style="color: #cbd5e1; font-size: 0.96rem; max-width: 720px; margin: 0; line-height: 1.5;">
-            Explore the sacred traditions, High Altar rubrics, Latin prayers, liturgical calendar, and Catholic Social Teaching (CST) foundational to our school community.
+          <h2 id="heading-how-it-works">One compact engine. Three ways to build cartridges.</h2>
+          <p>
+            Every interactive lab, decodable storybook, quiz, and sanctuary tour on this site is just a tiny declarative cartridge running on the same zero-dependency runtime.
           </p>
         </div>
-        <a href="${base}catholic-life" style="padding: 10px 20px; background: #ca8a04; color: #0f172a; font-weight: 800; border-radius: 8px; text-decoration: none; font-size: 0.88rem;">
-          Enter Sanctuary →
-        </a>
       </div>
 
-      <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 1rem;">
-        <a href="${base}catholic-life?tab=altar-anatomy" style="background: rgba(255,255,255,0.06); border: 1px solid rgba(202,138,4,0.3); border-radius: 10px; padding: 1.1rem; text-decoration: none; color: inherit; display: block; transition: all 0.15s ease;">
-          <span style="font-size: 1.6rem; display: block; margin-bottom: 6px;">🕯️</span>
-          <strong style="display: block; font-size: 1rem; color: #fde047; margin-bottom: 4px;">High Altar &amp; Sanctuary</strong>
-          <p style="font-size: 0.82rem; color: #cbd5e1; margin: 0; line-height: 1.4;">Interactive 16-point anatomical guide to sacred altar vessels, tabernacle, and rubrics.</p>
-        </a>
+      <div class="home-grid-3">
+        <article class="home-card">
+          <div>
+            <div class="home-card-index">01. AI-Drafted, Hand-Finished</div>
+            <h3>Write readable .ast S-expressions</h3>
+            <p>
+              Because stage art is standard W3C SVG and logic is declarative S-expressions, an AI can draft a complete working simulation or illustrated reader in seconds—and teachers or engineers can hand-finish every detail cleanly.
+            </p>
+          </div>
+          <a href="${base}player?tool=create" class="home-card-link">Open Lesson Creator &rarr;</a>
+        </article>
 
-        <a href="${base}catholic-life?tab=latin-prayers" style="background: rgba(255,255,255,0.06); border: 1px solid rgba(202,138,4,0.3); border-radius: 10px; padding: 1.1rem; text-decoration: none; color: inherit; display: block; transition: all 0.15s ease;">
-          <span style="font-size: 1.6rem; display: block; margin-bottom: 6px;">🇻🇦</span>
-          <strong style="display: block; font-size: 1rem; color: #fde047; margin-bottom: 4px;">Latin Mass Prayers Chapel</strong>
-          <p style="font-size: 0.82rem; color: #cbd5e1; margin: 0; line-height: 1.4;">10 traditional Latin prayers with phonetic pronunciation guides and procedural audio recitation.</p>
-        </a>
+        <article class="home-card">
+          <div>
+            <div class="home-card-index">02. Legacy Flash Lifting</div>
+            <h3>Lift retired .swf files into open SVG</h3>
+            <p>
+              Drop old classroom Flash files locally. Clean vector animations, morphs, tilemaps, and buttons lift straight into native <code>.ast</code> primitives with zero VM overhead; complex ActionScript runs inside our lazy pure-SVG AVM1/AVM2 runtime.
+            </p>
+          </div>
+          <a href="${base}player?import=swf" class="home-card-link">Lift a Flash (.swf) File &rarr;</a>
+        </article>
 
-        <a href="${base}catholic-life?tab=church-tour" style="background: rgba(255,255,255,0.06); border: 1px solid rgba(202,138,4,0.3); border-radius: 10px; padding: 1.1rem; text-decoration: none; color: inherit; display: block; transition: all 0.15s ease;">
-          <span style="font-size: 1.6rem; display: block; margin-bottom: 6px;">🏛️</span>
-          <strong style="display: block; font-size: 1rem; color: #fde047; margin-bottom: 4px;">Church Architecture 3D Tour</strong>
-          <p style="font-size: 0.82rem; color: #cbd5e1; margin: 0; line-height: 1.4;">Interactive vector tour exploring the nave, narthex, sanctuary, ambry, and crucifix.</p>
-        </a>
-
-        <a href="${base}catholic-life?tab=cst" style="background: rgba(255,255,255,0.06); border: 1px solid rgba(202,138,4,0.3); border-radius: 10px; padding: 1.1rem; text-decoration: none; color: inherit; display: block; transition: all 0.15s ease;">
-          <span style="font-size: 1.6rem; display: block; margin-bottom: 6px;">🌱</span>
-          <strong style="display: block; font-size: 1rem; color: #fde047; margin-bottom: 4px;">Catholic Social Teaching (CST)</strong>
-          <p style="font-size: 0.82rem; color: #cbd5e1; margin: 0; line-height: 1.4;">Caritas principles of Human Dignity, Common Good, and Solidarity aligned to school virtues.</p>
-        </a>
-      </div>
-    </section>
-
-    <!-- Primary Curriculum Pathways Directory Grid -->
-    <section style="margin-bottom: 3.5rem;">
-      <div style="text-align: center; margin-bottom: 2rem;">
-        <span style="font-size: 0.78rem; font-weight: 800; color: #0369a1; text-transform: uppercase; letter-spacing: 0.05em; display: block; margin-bottom: 4px;">
-          All Subjects &bull; EYFS to Key Stage 4
-        </span>
-        <h2 style="font-size: 2rem; font-weight: 800; color: #0f172a; margin: 0 0 8px;">
-          Curriculum Learning Pathways
-        </h2>
-        <p style="font-size: 1.05rem; color: #475569; max-width: 650px; margin: 0 auto;">
-          Choose an interactive learning zone to start drills, review foundational rules, or practice.
-        </p>
+        <article class="home-card">
+          <div>
+            <div class="home-card-index">03. Swappable School Packs</div>
+            <h3>Load any country or diocese syllabus</h3>
+            <p>
+              Package custom <code>.astb</code> bytecode modules, import national syllabi from CSV or JSON (Kenya, India, Ghana, Philippines, or your own school), and push lessons across a classroom over local Wi-Fi or QR with zero internet.
+            </p>
+          </div>
+          <a href="${base}curriculum-studio" class="home-card-link">Open Curriculum &amp; Pack Studio &rarr;</a>
+        </article>
       </div>
 
-      <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(270px, 1fr)); gap: 1.25rem;">
-        
-        <!-- Simulators Card -->
-        <a href="${base}player" style="background: #ffffff; border: 1px solid #e2e8f0; border-radius: 12px; padding: 1.5rem; text-decoration: none; color: inherit; display: flex; flex-direction: column; justify-content: space-between; box-shadow: 0 2px 6px rgba(0,0,0,0.04); transition: transform 0.15s ease, box-shadow 0.15s ease;">
-          <div>
-            <div style="width: 44px; height: 44px; border-radius: 10px; background: #e0f2fe; color: #0369a1; display: flex; align-items: center; justify-content: center; font-size: 1.5rem; margin-bottom: 1rem;">
-              🎮
-            </div>
-            <strong style="font-size: 1.15rem; color: #0f172a; display: block; margin-bottom: 6px;">Interactive Science &amp; Maths Labs</strong>
-            <p style="font-size: 0.88rem; color: #475569; margin: 0 0 1rem; line-height: 1.5;">
-              Explore 60 hands-on models: kinetic gases, electric circuits, photosynthesis, Pythagoras, pendulums, atoms, and the solar system.
-            </p>
-          </div>
-          <span style="font-size: 0.84rem; font-weight: 700; color: #0369a1;">Explore 60 Interactive Labs →</span>
-        </a>
-
-        <!-- Practice Lab Card -->
-        <a href="${base}practice-lab" style="background: #ffffff; border: 1px solid #e2e8f0; border-radius: 12px; padding: 1.5rem; text-decoration: none; color: inherit; display: flex; flex-direction: column; justify-content: space-between; box-shadow: 0 2px 6px rgba(0,0,0,0.04); transition: transform 0.15s ease, box-shadow 0.15s ease;">
-          <div>
-            <div style="width: 44px; height: 44px; border-radius: 10px; background: #ecfdf5; color: #047857; display: flex; align-items: center; justify-content: center; font-size: 1.5rem; margin-bottom: 1rem;">
-              ⚡
-            </div>
-            <strong style="font-size: 1.15rem; color: #0f172a; display: block; margin-bottom: 6px;">Interactive Practice Lab</strong>
-            <p style="font-size: 0.88rem; color: #475569; margin: 0 0 1rem; line-height: 1.5;">
-              Guided practice quizzes with instant hints, step-by-step worked examples, and common-mistake checks.
-            </p>
-          </div>
-          <span style="font-size: 0.84rem; font-weight: 700; color: #047857;">Start Practice Drills →</span>
-        </a>
-
-        <!-- GCSE Exam Prep & Flashcards Card -->
-        <a href="${base}revision" style="background: #ffffff; border: 1px solid #e2e8f0; border-radius: 12px; padding: 1.5rem; text-decoration: none; color: inherit; display: flex; flex-direction: column; justify-content: space-between; box-shadow: 0 2px 6px rgba(0,0,0,0.04); transition: transform 0.15s ease, box-shadow 0.15s ease;">
-          <div>
-            <div style="width: 44px; height: 44px; border-radius: 10px; background: #f3e8ff; color: #7c3aed; display: flex; align-items: center; justify-content: center; font-size: 1.5rem; margin-bottom: 1rem;">
-              📝
-            </div>
-            <strong style="font-size: 1.15rem; color: #0f172a; display: block; margin-bottom: 6px;">GCSE Exam Prep &amp; Flashcards</strong>
-            <p style="font-size: 0.88rem; color: #475569; margin: 0 0 1rem; line-height: 1.5;">
-              AQA, Edexcel &amp; OCR 6-mark walkthroughs with mark schemes, active-recall flashcards, and audio spelling dictation.
-            </p>
-          </div>
-          <span style="font-size: 0.84rem; font-weight: 700; color: #7c3aed;">Open Exam &amp; Flashcard Studio →</span>
-        </a>
-
-        <!-- Lessons & Units Card -->
-        <a href="${base}learning-zone" style="background: #ffffff; border: 1px solid #e2e8f0; border-radius: 12px; padding: 1.5rem; text-decoration: none; color: inherit; display: flex; flex-direction: column; justify-content: space-between; box-shadow: 0 2px 6px rgba(0,0,0,0.04); transition: transform 0.15s ease, box-shadow 0.15s ease;">
-          <div>
-            <div style="width: 44px; height: 44px; border-radius: 10px; background: #fef3c7; color: #b45309; display: flex; align-items: center; justify-content: center; font-size: 1.5rem; margin-bottom: 1rem;">
-              📖
-            </div>
-            <strong style="font-size: 1.15rem; color: #0f172a; display: block; margin-bottom: 6px;">Lessons &amp; Units</strong>
-            <p style="font-size: 0.88rem; color: #475569; margin: 0 0 1rem; line-height: 1.5;">
-              Browse National Curriculum units across Key Stages 1 to 4 with key concepts, worked methods, and common-mistake alerts.
-            </p>
-          </div>
-          <span style="font-size: 0.84rem; font-weight: 700; color: #b45309;">Browse Curriculum Units →</span>
-        </a>
-
-        <!-- Phonics Sound Mat Card -->
-        <a href="${base}phonics" style="background: #ffffff; border: 1px solid #e2e8f0; border-radius: 12px; padding: 1.5rem; text-decoration: none; color: inherit; display: flex; flex-direction: column; justify-content: space-between; box-shadow: 0 2px 6px rgba(0,0,0,0.04); transition: transform 0.15s ease, box-shadow 0.15s ease;">
-          <div>
-            <div style="width: 44px; height: 44px; border-radius: 10px; background: #fce7f3; color: #be185d; display: flex; align-items: center; justify-content: center; font-size: 1.5rem; margin-bottom: 1rem;">
-              🔤
-            </div>
-            <strong style="font-size: 1.15rem; color: #0f172a; display: block; margin-bottom: 6px;">EYFS &amp; KS1 Phonics Lab</strong>
-            <p style="font-size: 0.88rem; color: #475569; margin: 0 0 1rem; line-height: 1.5;">
-              Systematic synthetic phonics sound mat across Phases 2 through 5 with audio pronunciation and decodable word builders.
-            </p>
-          </div>
-          <span style="font-size: 0.84rem; font-weight: 700; color: #be185d;">Open Phonics Lab →</span>
-        </a>
-
-        <!-- Languages & MFL Card -->
-        <a href="${base}languages" style="background: #ffffff; border: 1px solid #e2e8f0; border-radius: 12px; padding: 1.5rem; text-decoration: none; color: inherit; display: flex; flex-direction: column; justify-content: space-between; box-shadow: 0 2px 6px rgba(0,0,0,0.04); transition: transform 0.15s ease, box-shadow 0.15s ease;">
-          <div>
-            <div style="width: 44px; height: 44px; border-radius: 10px; background: #ede9fe; color: #7c3aed; display: flex; align-items: center; justify-content: center; font-size: 1.5rem; margin-bottom: 1rem;">
-              🌍
-            </div>
-            <strong style="font-size: 1.15rem; color: #0f172a; display: block; margin-bottom: 6px;">Languages &amp; Verb Wheels</strong>
-            <p style="font-size: 0.88rem; color: #475569; margin: 0 0 1rem; line-height: 1.5;">
-              Polyglot studio for Spanish, French, German, and Latin featuring interactive verb conjugation wheels and tense drills.
-            </p>
-          </div>
-          <span style="font-size: 0.84rem; font-weight: 700; color: #7c3aed;">Open Language Studio →</span>
-        </a>
-
-        <!-- Shakespeare Theatre Card -->
-        <a href="${base}shakespeare" style="background: #ffffff; border: 1px solid #e2e8f0; border-radius: 12px; padding: 1.5rem; text-decoration: none; color: inherit; display: flex; flex-direction: column; justify-content: space-between; box-shadow: 0 2px 6px rgba(0,0,0,0.04); transition: transform 0.15s ease, box-shadow 0.15s ease;">
-          <div>
-            <div style="width: 44px; height: 44px; border-radius: 10px; background: #fff1f2; color: #be123c; display: flex; align-items: center; justify-content: center; font-size: 1.5rem; margin-bottom: 1rem;">
-              🎭
-            </div>
-            <strong style="font-size: 1.15rem; color: #0f172a; display: block; margin-bottom: 6px;">Shakespeare Globe Theatre</strong>
-            <p style="font-size: 0.88rem; color: #475569; margin: 0 0 1rem; line-height: 1.5;">
-              Explore Macbeth, Romeo and Juliet, and Hamlet with line-by-line stage directions, themes, and soliloquy annotations.
-            </p>
-          </div>
-          <span style="font-size: 0.84rem; font-weight: 700; color: #be123c;">Enter Globe Theatre →</span>
-        </a>
-
-        <!-- SlideScript Lesson Studio Card -->
-        <a href="${base}player?tool=create" style="background: #ffffff; border: 1.5px solid #a7f3d0; border-radius: 12px; padding: 1.5rem; text-decoration: none; color: inherit; display: flex; flex-direction: column; justify-content: space-between; box-shadow: 0 2px 6px rgba(16,185,129,0.08); transition: transform 0.15s ease, box-shadow 0.15s ease;">
-          <div>
-            <div style="width: 44px; height: 44px; border-radius: 10px; background: #ecfdf5; color: #047857; display: flex; align-items: center; justify-content: center; font-size: 1.5rem; margin-bottom: 1rem;">
-              ✏️
-            </div>
-            <strong style="font-size: 1.15rem; color: #0f172a; display: block; margin-bottom: 6px;">Create Your Own Lesson</strong>
-            <p style="font-size: 0.88rem; color: #475569; margin: 0 0 1rem; line-height: 1.5;">
-              Author new native pure-SVG (.ast) interactive lessons from plain-English notes or remix existing labs offline—no Flash or coding required.
-            </p>
-          </div>
-          <span style="font-size: 0.84rem; font-weight: 700; color: #047857;">Open Lesson Creator →</span>
-        </a>
-
-        <!-- Upgrade Legacy Flash (.swf) Card -->
-        <a href="${base}player?import=swf" style="background: #ffffff; border: 1.5px solid #fcd34d; border-radius: 12px; padding: 1.5rem; text-decoration: none; color: inherit; display: flex; flex-direction: column; justify-content: space-between; box-shadow: 0 2px 6px rgba(217,119,6,0.08); transition: transform 0.15s ease, box-shadow 0.15s ease;">
-          <div>
-            <div style="width: 44px; height: 44px; border-radius: 10px; background: #fffbeb; color: #b45309; display: flex; align-items: center; justify-content: center; font-size: 1.5rem; margin-bottom: 1rem;">
-              ⚡
-            </div>
-            <strong style="font-size: 1.15rem; color: #0f172a; display: block; margin-bottom: 6px;">Got an Old Flash (.swf) File?</strong>
-            <p style="font-size: 0.88rem; color: #475569; margin: 0 0 1rem; line-height: 1.5;">
-              Have a retired .swf classroom resource you can no longer run? Drop it in locally to play it in pure SVG (Beta) or upgrade it into an open, bytecode-free .ast offline cartridge.
-            </p>
-          </div>
-          <span style="font-size: 0.84rem; font-weight: 700; color: #b45309;">Upgrade a Legacy .swf →</span>
-        </a>
-
-        <!-- Curriculum & Cartridge Studio Card -->
-        <a href="${base}curriculum-studio" style="background: #ffffff; border: 1px solid #e2e8f0; border-radius: 12px; padding: 1.5rem; text-decoration: none; color: inherit; display: flex; flex-direction: column; justify-content: space-between; box-shadow: 0 2px 6px rgba(0,0,0,0.04); transition: transform 0.15s ease, box-shadow 0.15s ease;">
-          <div>
-            <div style="width: 44px; height: 44px; border-radius: 10px; background: #f1f5f9; color: #0f172a; display: flex; align-items: center; justify-content: center; font-size: 1.5rem; margin-bottom: 1rem;">
-              🛠️
-            </div>
-            <strong style="font-size: 1.15rem; color: #0f172a; display: block; margin-bottom: 6px;">Curriculum &amp; Cartridge Studio</strong>
-            <p style="font-size: 0.88rem; color: #475569; margin: 0 0 1rem; line-height: 1.5;">
-              Package custom native .astb offline cartridges and import overseas or school syllabi (CSV/JSON) for zero-data classroom distribution.
-            </p>
-          </div>
-          <span style="font-size: 0.84rem; font-weight: 700; color: #0f172a;">Open Author Studio →</span>
-        </a>
-
-        <!-- Teacher Beacon Card -->
-        <a href="${base}teacher-beacon" style="background: #ffffff; border: 1px solid #e2e8f0; border-radius: 12px; padding: 1.5rem; text-decoration: none; color: inherit; display: flex; flex-direction: column; justify-content: space-between; box-shadow: 0 2px 6px rgba(0,0,0,0.04); transition: transform 0.15s ease, box-shadow 0.15s ease;">
-          <div>
-            <div style="width: 44px; height: 44px; border-radius: 10px; background: #e0e7ff; color: #4338ca; display: flex; align-items: center; justify-content: center; font-size: 1.5rem; margin-bottom: 1rem;">
-              📡
-            </div>
-            <strong style="font-size: 1.15rem; color: #0f172a; display: block; margin-bottom: 6px;">Whole-Class Sync (Teacher Beacon)</strong>
-            <p style="font-size: 0.88rem; color: #475569; margin: 0 0 1rem; line-height: 1.5;">
-              Share the current lesson or interactive activity straight to pupil screens on the classroom network without needing the internet.
-            </p>
-          </div>
-          <span style="font-size: 0.84rem; font-weight: 700; color: #4338ca;">Launch Classroom Beacon →</span>
-        </a>
-
-        <!-- Student Progress & Badges Card -->
-        <a href="${base}profile" style="background: #ffffff; border: 1px solid #e2e8f0; border-radius: 12px; padding: 1.5rem; text-decoration: none; color: inherit; display: flex; flex-direction: column; justify-content: space-between; box-shadow: 0 2px 6px rgba(0,0,0,0.04); transition: transform 0.15s ease, box-shadow 0.15s ease;">
-          <div>
-            <div style="width: 44px; height: 44px; border-radius: 10px; background: #fefce8; color: #854d0e; display: flex; align-items: center; justify-content: center; font-size: 1.5rem; margin-bottom: 1rem;">
-              ⭐
-            </div>
-            <strong style="font-size: 1.15rem; color: #0f172a; display: block; margin-bottom: 6px;">Student Progress &amp; Badges</strong>
-            <p style="font-size: 0.88rem; color: #475569; margin: 0 0 1rem; line-height: 1.5;">
-              Personal mastery tracking, streak counters, and curriculum topic badges saved privately on your device with zero tracking.
-            </p>
-          </div>
-          <span style="font-size: 0.84rem; font-weight: 700; color: #854d0e;">View Your Badges →</span>
-        </a>
-
+      <!-- Measured Engineering Proof Row -->
+      <div class="home-proof-strip" aria-label="Measured engine footprint">
+        <div class="home-proof-cell">
+          <span class="home-proof-value">&lt; 20 KB</span>
+          <span class="home-proof-label">Initial boot shell gzipped &mdash; zero frameworks or external CDNs</span>
+        </div>
+        <div class="home-proof-cell">
+          <span class="home-proof-value">~4.1 KB</span>
+          <span class="home-proof-label">Average compiled <code>.astb</code> cartridge (99.8% smaller than SCORM/PhET)</span>
+        </div>
+        <div class="home-proof-cell">
+          <span class="home-proof-value">0 B / session</span>
+          <span class="home-proof-label">Ongoing mobile data once cached &mdash; works in air-gapped schools</span>
+        </div>
+        <div class="home-proof-cell">
+          <span class="home-proof-value">45 + BSL</span>
+          <span class="home-proof-label">Languages &amp; real-time vector BSL / Makaton avatar with zero video</span>
+        </div>
       </div>
     </section>
 
-    <!-- Core Educational Guarantees & Safeguards -->
-    <section style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 16px; padding: 2.25rem 2rem; margin-bottom: 2rem;">
-      <h3 style="font-size: 1.4rem; font-weight: 800; color: #0f172a; margin: 0 0 1.25rem; text-align: center;">
-        Our School &amp; Safeguarding Promises
-      </h3>
-
-      <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 1.5rem;">
+    <!-- 4. Pre-Loaded Curriculum Packs on This Portal -->
+    <section id="installed-packs" class="home-section" aria-labelledby="heading-installed-packs">
+      <div class="home-section-head">
         <div>
-          <span style="font-size: 1.5rem; display: block; margin-bottom: 6px;">🕊️</span>
-          <strong style="font-size: 0.98rem; color: #0f172a; display: block; margin-bottom: 4px;">Education Should Be Free</strong>
-          <p style="font-size: 0.84rem; color: #475569; margin: 0; line-height: 1.5;">
-            No subscriptions, no paywalls, no tracking. Perpetually free under the Open Government Licence (OGL v3.0).
+          <h2 id="heading-installed-packs">Installed Packs on St Joseph's Portal</h2>
+          <p>
+            To show what the engine carries in a real school, this deployment comes pre-loaded with our full UK National Curriculum and St Joseph's Catholic Sanctuary packs.
           </p>
         </div>
+        <a href="${base}curriculum-studio?tab=overseas" class="home-card-link">Import another syllabus &rarr;</a>
+      </div>
 
-        <div>
-          <span style="font-size: 1.5rem; display: block; margin-bottom: 6px;">💾</span>
-          <strong style="font-size: 0.98rem; color: #0f172a; display: block; margin-bottom: 4px;">100% Zero-Data Offline First</strong>
-          <p style="font-size: 0.84rem; color: #475569; margin: 0; line-height: 1.5;">
-            Works directly from your device storage with no mobile data or Wi-Fi needed—ideal for school classrooms and remote communities.
-          </p>
-        </div>
+      <div class="home-grid-3">
+        <!-- Pack 1: UK STEM & Computing -->
+        <article class="home-card">
+          <div>
+            <div class="home-card-meta">Pre-Loaded Pack &middot; <span class="tabular-nums">${stemCount}</span> interactive labs</div>
+            <h3>UK National Curriculum &mdash; STEM</h3>
+            <p>
+              Hands-on models for kinetic gases, electric circuits, titrations, osmosis, Pythagoras, calculus curves, modular 3D bricks, and the solar system alongside KS1&ndash;KS4 units.
+            </p>
+          </div>
+          <div>
+            <a href="${base}learning-zone" class="home-card-link" style="margin-bottom: 0.75rem;">Browse STEM Units &rarr;</a>
+            <div class="home-sublinks">
+              <a href="${base}player">All Labs</a>
+              <a href="${base}learning-zone?tab=constellation">Topic Map</a>
+              <a href="${base}practice-lab">Practice Drills</a>
+            </div>
+          </div>
+        </article>
 
-        <div>
-          <span style="font-size: 1.5rem; display: block; margin-bottom: 6px;">🛡️</span>
-          <strong style="font-size: 0.98rem; color: #0f172a; display: block; margin-bottom: 4px;">Private &amp; KCSIE Safe</strong>
-          <p style="font-size: 0.84rem; color: #475569; margin: 0; line-height: 1.5;">
-            Pupil work, quiz answers, and voice inputs never leave your device, complying with UK GDPR Art. 25 and KCSIE safeguarding standards.
-          </p>
-        </div>
+        <!-- Pack 2: St Joseph's Catholic Sanctuary -->
+        <article class="home-card">
+          <div>
+            <div class="home-card-meta">Pre-Loaded Pack &middot; <span class="tabular-nums">${catholicCount}</span> liturgical &amp; catechesis modules</div>
+            <h3>St Joseph's Catholic Sanctuary</h3>
+            <p>
+              Whole-school Catholic ethos, High Altar rubrics, 3D church architecture walkthrough, Latin Mass prayers with audio recitation, sacramental preparation, and Catholic Social Teaching.
+            </p>
+          </div>
+          <div>
+            <a href="${base}catholic-life" class="home-card-link" style="margin-bottom: 0.75rem;">Open Catholic Sanctuary &rarr;</a>
+            <div class="home-sublinks">
+              <a href="${base}catholic-life?tab=altar-anatomy">High Altar</a>
+              <a href="${base}catholic-life?tab=church-tour">3D Tour</a>
+              <a href="${base}catholic-life?tab=latin-prayers">Latin Prayers</a>
+              <a href="${base}first-communion">First Communion</a>
+            </div>
+          </div>
+        </article>
 
-        <div>
-          <span style="font-size: 1.5rem; display: block; margin-bottom: 6px;">🖐️</span>
-          <strong style="font-size: 0.98rem; color: #0f172a; display: block; margin-bottom: 4px;">British Sign Language &amp; Accessibility</strong>
-          <p style="font-size: 0.84rem; color: #475569; margin: 0; line-height: 1.5;">
-            On-screen British Sign Language (BSL) interpreter and live offline translation across 45 languages for inclusive classrooms.
-          </p>
-        </div>
+        <!-- Pack 3: Synthetic Phonics & Decodable Readers -->
+        <article class="home-card">
+          <div>
+            <div class="home-card-meta">Pre-Loaded Pack &middot; EYFS &amp; KS1</div>
+            <h3>Phonics &amp; Decodable Readers</h3>
+            <p>
+              Systematic synthetic phonics sound mats across Phases 2&ndash;5 with procedural audio blending and 5-page illustrated pure-SVG decodable storybooks (~6 KB each).
+            </p>
+          </div>
+          <div>
+            <a href="${base}phonics" class="home-card-link" style="margin-bottom: 0.75rem;">Open Phonics Lab &rarr;</a>
+            <div class="home-sublinks">
+              <a href="${base}player?preset=reader-pat-sat">Pat Sat Book</a>
+              <a href="${base}player?preset=phonics-screening">Screening Check</a>
+              <a href="${base}player?preset=spelling-bee">Spelling Bee</a>
+            </div>
+          </div>
+        </article>
+
+        <!-- Pack 4: Languages & Shakespeare -->
+        <article class="home-card">
+          <div>
+            <div class="home-card-meta">Pre-Loaded Pack &middot; KS2 &ndash; KS4</div>
+            <h3>Languages &amp; Shakespeare Theatre</h3>
+            <p>
+              Interactive verb conjugation wheels for Spanish, French, German, and Latin, paired with line-by-line Globe Theatre studies for Macbeth, Romeo and Juliet, and Hamlet.
+            </p>
+          </div>
+          <div>
+            <a href="${base}languages" class="home-card-link" style="margin-bottom: 0.75rem;">Open Language Studio &rarr;</a>
+            <div class="home-sublinks">
+              <a href="${base}shakespeare">Shakespeare Theatre</a>
+              <a href="${base}player?preset=bsl-fingerspelling">BSL Fingerspelling</a>
+            </div>
+          </div>
+        </article>
+
+        <!-- Pack 5: Practice, GCSE Revision & On-Device Mastery -->
+        <article class="home-card">
+          <div>
+            <div class="home-card-meta">Pre-Loaded Pack &middot; Diagnostic &amp; GCSE</div>
+            <h3>Exam Prep, Drills &amp; Mastery</h3>
+            <p>
+              AQA, Edexcel, and OCR 6-mark walkthroughs, active-recall flashcards, misconception coaching, and private on-device topic badges with zero accounts or tracking.
+            </p>
+          </div>
+          <div>
+            <a href="${base}revision" class="home-card-link" style="margin-bottom: 0.75rem;">Open Exam &amp; Flashcard Studio &rarr;</a>
+            <div class="home-sublinks">
+              <a href="${base}practice-lab">Practice Lab</a>
+              <a href="${base}profile">Student Badges</a>
+            </div>
+          </div>
+        </article>
+
+        <!-- Pack 6: Overseas Curriculums & Classroom Sync -->
+        <article class="home-card">
+          <div>
+            <div class="home-card-meta">Extensible &middot; Any School or Region</div>
+            <h3>Overseas Packs &amp; Classroom Beacon</h3>
+            <p>
+              Drop in Kenya, India, Ghana, Philippines, or custom CSV/JSON syllabi and broadcast live activities to pupil screens across the classroom with no internet connection required.
+            </p>
+          </div>
+          <div>
+            <a href="${base}curriculum-studio?tab=overseas" class="home-card-link" style="margin-bottom: 0.75rem;">Import Overseas Syllabus &rarr;</a>
+            <div class="home-sublinks">
+              <a href="${base}teacher-beacon">Classroom Beacon</a>
+              <a href="${base}curriculum-studio">Pack Studio</a>
+            </div>
+          </div>
+        </article>
+      </div>
+    </section>
+
+    <!-- 5. Open Access & Safeguarding Guarantees -->
+    <section class="home-trust-band" aria-label="Platform guarantees">
+      <div>
+        <h3>Education Should Be Free</h3>
+        <p>No subscriptions, no paywalls, and no tracking. Perpetually free under the Open Government Licence (OGL v3.0) and AGPLv3 open source.</p>
+      </div>
+      <div>
+        <h3>Built for Air-Gapped &amp; 2G Links</h3>
+        <p>Once cached locally, the entire 79-module platform runs from device storage with zero ongoing bandwidth &mdash; ready for rural schools and offline classrooms.</p>
+      </div>
+      <div>
+        <h3>Zero-Cloud Pupil Privacy</h3>
+        <p>Student work, quiz responses, and optional on-device Gemini Nano tutoring never leave the browser, meeting UK GDPR Art. 25 and KCSIE standards.</p>
+      </div>
+      <div>
+        <h3>Inclusive by Default</h3>
+        <p>Toggle the procedural British Sign Language / Makaton vector avatar or offline translation across 45 languages on any cartridge at any time.</p>
       </div>
     </section>
   `;
 
-  // 3. Elements
+  // 3. Interactive Stage & Pack Filter Wiring
   const iframe = container.querySelector<HTMLIFrameElement>('#stage-viewport');
   const select = container.querySelector<HTMLSelectElement>('#sim-selector');
   const pillNav = container.querySelector<HTMLElement>('#sim-pill-nav');
   const openFullLink = container.querySelector<HTMLAnchorElement>('#open-full-activity');
+  const packTabButtons = container.querySelectorAll<HTMLButtonElement>('.home-pack-tab');
 
   function updateActivePreset(id: string) {
     const cleanId = String(id || '').replace(/[^a-zA-Z0-9_-]/g, '');
@@ -394,52 +375,62 @@ export function renderHomePage(): HTMLElement {
     if (iframe) iframe.src = `${base}player.html?preset=${encodeURIComponent(cleanId)}`;
     if (select) select.value = cleanId;
     if (openFullLink) openFullLink.href = `${base}player?preset=${encodeURIComponent(cleanId)}`;
-    
-    // Update pill buttons visual state
-    pillNav?.querySelectorAll<HTMLButtonElement>('.sim-pill').forEach((btn) => {
-      const isSelected = btn.dataset.id === cleanId;
-      btn.style.background = isSelected ? '#0369a1' : '#1e293b';
-      btn.style.color = isSelected ? '#ffffff' : '#cbd5e1';
-      btn.style.borderColor = isSelected ? '#38bdf8' : '#334155';
+
+    pillNav?.querySelectorAll<HTMLButtonElement>('.home-sim-btn').forEach((btn) => {
+      btn.setAttribute('aria-pressed', String(btn.dataset.id === cleanId));
     });
   }
 
-  function renderSelectors() {
+  function renderSelectors(autoLoadFirst = false) {
     if (!select || !pillNav) return;
+    const list = getFilteredCartridges(activePack);
+    if (list.length > 0 && !list.some((c) => c.id === activePreset)) {
+      activePreset = list[0].id;
+      if (autoLoadFirst) {
+        if (iframe) iframe.src = `${base}player.html?preset=${encodeURIComponent(activePreset)}`;
+        if (openFullLink) openFullLink.href = `${base}player?preset=${encodeURIComponent(activePreset)}`;
+      }
+    }
 
-    // Dropdown options
     select.replaceChildren();
-    for (const c of cartridges) {
+    for (const c of list) {
       const opt = document.createElement('option');
       opt.value = c.id;
-      opt.textContent = `${c.title} (${c.subject || 'STEM'})`;
+      opt.textContent = `${c.title} (${c.subject})`;
       if (c.id === activePreset) opt.selected = true;
       select.appendChild(opt);
     }
 
-    // Quick selection pills
     pillNav.replaceChildren();
-    for (const c of cartridges.slice(0, 12)) {
+    for (const c of list.slice(0, 10)) {
       const btn = document.createElement('button');
       btn.type = 'button';
-      btn.className = 'sim-pill';
+      btn.className = 'home-sim-btn';
       btn.dataset.id = c.id;
-      const isSelected = c.id === activePreset;
-      btn.style.cssText = `background: ${isSelected ? '#0369a1' : '#1e293b'}; color: ${isSelected ? '#ffffff' : '#cbd5e1'}; border: 1px solid ${isSelected ? '#38bdf8' : '#334155'}; border-radius: 9999px; padding: 4px 12px; font-size: 0.74rem; font-weight: 700; cursor: pointer; transition: all 0.15s ease;`;
+      btn.setAttribute('aria-pressed', String(c.id === activePreset));
       btn.textContent = c.title.split(':')[0];
       btn.onclick = () => updateActivePreset(c.id);
       pillNav.appendChild(btn);
     }
   }
 
+  packTabButtons.forEach((tabBtn) => {
+    tabBtn.addEventListener('click', () => {
+      const nextPack = (tabBtn.dataset.pack as PackFilterId) || 'featured';
+      activePack = nextPack;
+      packTabButtons.forEach((b) => b.setAttribute('aria-pressed', String(b === tabBtn)));
+      renderSelectors(true);
+    });
+  });
+
   select?.addEventListener('change', (e) => {
     updateActivePreset((e.target as HTMLSelectElement).value);
   });
 
-  // 4. Render selectors directly from canonical precompiled cartridge manifest
-  renderSelectors();
+  // 4. Populate initial selectors from canonical compiled manifest
+  renderSelectors(false);
 
-  // 5. Hydrate featured stage iframe during idle window so initial paint & agent discovery (/llms.txt) finish uncongested
+  // 5. Hydrate featured stage iframe during idle window so initial paint finishes uncongested
   const mountFeaturedStage = () => {
     if (!iframe || !iframe.isConnected) return;
     if (iframe.getAttribute('src') === 'about:blank') {
