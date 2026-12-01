@@ -501,15 +501,23 @@
         const cp = cps[ci];
         if (!cp || !cp.passExpr) continue;
         if (!cp._passEvalFn) {
-        try {
-          const rawPassFn = this.compileAstFn(cp.passExpr);
-          cp._passEvalFn = typeof rawPassFn === 'function'
-            ? (t, vars, MathObj, computed, clamp, lerp, map) =>
-                Boolean(typeof rawPassFn === 'function' ? rawPassFn(t, vars, computed, MathObj, clamp, lerp, map) : false)
-            : () => false;
-        } catch (_) {
-          cp._passEvalFn = () => false;
-        }        }
+          let evalFn = () => false;
+          try {
+            const rawPassFn = this.compileAstFn(cp.passExpr);
+            evalFn = typeof rawPassFn === 'function'
+              ? (t, vars, MathObj, computed, clamp, lerp, map) =>
+                  Boolean(typeof rawPassFn === 'function' ? rawPassFn(t, vars, computed, MathObj, clamp, lerp, map) : false)
+              : () => false;
+          } catch (_) {
+            evalFn = () => false;
+          }
+          Object.defineProperty(cp, '_passEvalFn', {
+            value: evalFn,
+            writable: true,
+            configurable: true,
+            enumerable: false
+          });
+        }
         let condMet = false;
         if (accel && cp._isTimeDependent === false && cp._lastVarsVersion === frameVarsVersion) {
           if (!cp._lastCondMet) continue;

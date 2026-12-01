@@ -549,13 +549,58 @@
     }
 
     /**
+     * Strips non-cloneable runtime values (functions, DOM nodes, symbols, cycles)
+     * as a fallback if window.parent.postMessage rejects a payload with DataCloneError.
+     */
+    _sanitizePostMessagePayload(value, seen) {
+      if (value === null || value === undefined) return value;
+      const t = typeof value;
+      if (t === 'string' || t === 'number' || t === 'boolean') return value;
+      if (t === 'function' || t === 'symbol') return undefined;
+      if (typeof ArrayBuffer !== 'undefined' && (value instanceof ArrayBuffer || ArrayBuffer.isView(value))) {
+        return value;
+      }
+      if (typeof Node !== 'undefined' && value instanceof Node) return undefined;
+      if (t !== 'object') return undefined;
+      const visited = seen || new WeakSet();
+      if (visited.has(value)) return undefined;
+      visited.add(value);
+      if (Array.isArray(value)) {
+        const out = [];
+        for (let i = 0; i < value.length; i++) {
+          const v = this._sanitizePostMessagePayload(value[i], visited);
+          if (v !== undefined) out.push(v);
+        }
+        return out;
+      }
+      const out = {};
+      const keys = Object.keys(value);
+      for (let i = 0; i < keys.length; i++) {
+        const k = keys[i];
+        const v = this._sanitizePostMessagePayload(value[k], visited);
+        if (v !== undefined) out[k] = v;
+      }
+      return out;
+    }
+
+    /**
      * Origin-validated parent notification
      * Replaces wildcard '*' with window.location.origin or explicit hostOrigin
      */
     notifyParent(payload) {
       if (typeof window !== 'undefined' && window.parent && window.parent !== window) {
         const origin = (this.options && (this.options.targetOrigin || this.options.hostOrigin)) || '*';
-        window.parent.postMessage({ source: 'ast-vector-player', ...payload }, origin);
+        const message = { source: 'ast-vector-player', ...payload };
+        try {
+          window.parent.postMessage(message, origin);
+        } catch (err) {
+          try {
+            const safeMessage = this._sanitizePostMessagePayload(message);
+            window.parent.postMessage(safeMessage, origin);
+          } catch (_) {
+            console.warn('[AST Engine] Dropped non-cloneable parent notification:', err && err.message ? err.message : err);
+          }
+        }
       }
     }
 

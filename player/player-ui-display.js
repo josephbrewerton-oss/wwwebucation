@@ -207,6 +207,9 @@
   function initDisplayConfig() {
     const urlParams = new URLSearchParams(window.location.search);
     const urlMode = urlParams.get('mode');
+    if (urlParams.get('hostControls') === '1' && typeof document !== 'undefined' && document.body) {
+      document.body.classList.add('ast-host-controls');
+    }
 
     const applyUrlFlags = (prof) => {
       if (!prof) return prof;
