@@ -21,6 +21,7 @@ declare global {
       title?: string;
       description: string;
       inputSchema?: object;
+      outputSchema?: object;
       execute: ToolExecuteCallback;
       annotations?: ToolAnnotations;
     }
@@ -48,6 +49,7 @@ declare global {
       title: string;
       description: string;
       inputSchema?: object;
+      outputSchema?: object;
       window: Window;
       origin: string;
       annotations?: ToolAnnotations;

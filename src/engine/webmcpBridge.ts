@@ -80,6 +80,7 @@ export interface WebMcpToolDescriptor {
   name: string;
   description: string;
   inputSchema: Record<string, any>;
+  outputSchema?: Record<string, any>;
   annotations?: WebMcpToolAnnotations;
   execute: (args: Record<string, any>, client?: unknown) => Promise<any>;
 }
@@ -318,6 +319,37 @@ export function createPlayerWebMcpTools(transport: PlayerMcpTransport): WebMcpTo
       required: ['name', 'value'],
       additionalProperties: false,
     },
+    outputSchema: {
+      type: 'object',
+      description: 'Result of mutating and clamping a declared simulation :var parameter.',
+      properties: {
+        ok: { type: 'boolean', description: 'True when the variable mutation succeeded.' },
+        name: { type: 'string', description: 'Applied simulation variable identifier.' },
+        requestedValue: {
+          oneOf: [{ type: 'number' }, { type: 'string' }],
+          description: 'Original value supplied by the caller prior to clamping.',
+        },
+        appliedValue: {
+          oneOf: [{ type: 'number' }, { type: 'string' }],
+          description: 'Final value committed to the simulation engine after [min, max] clamping.',
+        },
+        clamped: { type: 'boolean', description: 'True if the numeric value was clamped to declared bounds.' },
+        bounds: {
+          type: ['object', 'null'],
+          description: 'Declared numeric [min, max] bounds for the variable, or null if unbounded.',
+          properties: {
+            min: { type: ['number', 'null'], description: 'Lower bound or null.' },
+            max: { type: ['number', 'null'], description: 'Upper bound or null.' },
+          },
+          required: ['min', 'max'],
+          additionalProperties: false,
+        },
+        latencyMs: { type: 'number', description: 'Round-trip execution latency in milliseconds.' },
+        mcpPayloadBytes: { type: 'number', description: 'UTF-8 byte length of the compact JSON response payload.' },
+      },
+      required: ['ok', 'name', 'requestedValue', 'appliedValue', 'clamped', 'bounds', 'latencyMs', 'mcpPayloadBytes'],
+      additionalProperties: false,
+    },
     execute: async (args) => {
       const start = nowMs();
       const name = String(args?.name || '').trim();
@@ -394,6 +426,28 @@ export function createPlayerWebMcpTools(transport: PlayerMcpTransport): WebMcpTo
       },
       additionalProperties: false,
     },
+    outputSchema: {
+      type: 'object',
+      description: 'Execution report for a sanitized 4-slot (:act ...) AST player action tuple.',
+      properties: {
+        ok: { type: 'boolean', description: 'True when at least one valid action slot executed on the player.' },
+        tuple: { type: 'string', description: 'Sanitized (:act ...) S-expression tuple dispatched to the engine.' },
+        executedActions: {
+          type: 'array',
+          items: { type: 'string' },
+          description: 'List of executed action slot names (e.g. "seek", "highlight", "var", "say").',
+        },
+        rejectedSelectors: {
+          type: 'array',
+          items: { type: 'string' },
+          description: 'Any unsafe SVG selectors stripped by selector sanitization.',
+        },
+        latencyMs: { type: 'number', description: 'Round-trip execution latency in milliseconds.' },
+        mcpPayloadBytes: { type: 'number', description: 'UTF-8 byte length of the compact JSON response payload.' },
+      },
+      required: ['ok', 'tuple', 'executedActions', 'rejectedSelectors', 'latencyMs', 'mcpPayloadBytes'],
+      additionalProperties: false,
+    },
     execute: async (args) => {
       const start = nowMs();
       const preState = await transport.readState(false);
@@ -434,6 +488,47 @@ export function createPlayerWebMcpTools(transport: PlayerMcpTransport): WebMcpTo
           description: 'Include raw SVG DOM serialized byte count to compare against compact MCP JSON bytes.',
         },
       },
+      additionalProperties: false,
+    },
+    outputSchema: {
+      type: 'object',
+      description: 'Compact simulation state snapshot and DOM-vs-MCP payload telemetry.',
+      properties: {
+        ok: { type: 'boolean', description: 'True when an active simulation state was read; false if no scene is mounted.' },
+        sceneId: { type: 'string', description: 'Active cartridge scene identifier.' },
+        title: { type: 'string', description: 'Human-readable title of the active cartridge.' },
+        archetype: { type: 'string', description: 'Cartridge execution archetype (Sim, Slide, App, or Film).' },
+        t: { type: 'number', description: 'Current simulation clock in seconds.' },
+        progress: { type: 'number', description: 'Normalized timeline progress in [0.0, 1.0].' },
+        isPlaying: { type: 'boolean', description: 'Whether the timeline clock is currently advancing.' },
+        vars: {
+          type: 'object',
+          description: 'Map of current simulation variable names to their live values.',
+          additionalProperties: true,
+        },
+        ledgers: {
+          type: 'array',
+          description: 'Live conservation-law / energy ledger snapshots from :ledger declarations.',
+          items: { type: 'object', additionalProperties: true },
+        },
+        scopesCount: { type: 'number', description: 'Number of active :scope ring-buffer plotters.' },
+        checkpointGoals: {
+          type: 'array',
+          description: 'Formative :pass-expr manipulation goal checkpoint statuses.',
+          items: { type: 'object', additionalProperties: true },
+        },
+        varMeta: {
+          type: 'object',
+          description: 'Metadata and declared [min, max, step] bounds for each simulation variable.',
+          additionalProperties: true,
+        },
+        astSourceBytes: { type: 'number', description: 'UTF-8 byte length of the active .ast source.' },
+        rawSvgBytes: { type: 'number', description: 'Serialized byte length of the rendered SVG stage DOM (0 when omitted).' },
+        mcpPayloadBytes: { type: 'number', description: 'UTF-8 byte length of the compact state JSON payload.' },
+        domPayloadReductionPct: { type: 'number', description: 'Percentage payload reduction compared to raw SVG DOM bytes.' },
+        latencyMs: { type: 'number', description: 'Read latency in milliseconds.' },
+      },
+      required: ['ok', 'latencyMs', 'mcpPayloadBytes', 'rawSvgBytes', 'domPayloadReductionPct'],
       additionalProperties: false,
     },
     execute: async (args) => {
@@ -706,6 +801,7 @@ export function registerWebMcpTools(
         name: tool.name,
         description: tool.description,
         inputSchema: tool.inputSchema,
+        ...(tool.outputSchema ? { outputSchema: tool.outputSchema } : {}),
         annotations: tool.annotations,
         execute: tool.execute,
       };

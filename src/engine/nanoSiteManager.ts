@@ -846,8 +846,16 @@ export async function registerNanoSiteWebMcpTools(
       inputSchema: {
         type: 'object',
         properties: {
-          surfaceId: { type: 'string', description: 'Optional render surface ID to inspect.' },
+          surfaceId: {
+            type: 'string',
+            description: 'Optional render surface ID to inspect (defaults to the active primary surface when omitted).',
+          },
         },
+      },
+      outputSchema: {
+        type: 'string',
+        description:
+          'Pretty-printed JSON string containing the NanoSiteManifest snapshot (site metadata, active route, mounted render surfaces, WASM telemetry, and curriculum cartridge list).',
       },
       execute: async (args: { surfaceId?: string }) =>
         JSON.stringify(getSiteManifest(args?.surfaceId), null, 2),
@@ -863,17 +871,50 @@ export async function registerNanoSiteWebMcpTools(
           action: {
             type: 'string',
             enum: ['navigate', 'load_cartridge', 'set_render_mode', 'set_var', 'highlight_target', 'toggle_bsl', 'toggle_sound', 'open_tutor'],
+            description:
+              'Site directive to execute: "navigate" (uses route), "load_cartridge" (uses presetId), "set_render_mode" (uses mode), "set_var" (uses name and value), "highlight_target" (uses selector), "toggle_bsl" / "toggle_sound" (optional enabled), or "open_tutor".',
           },
-          route: { type: 'string' },
-          presetId: { type: 'string' },
-          mode: { type: 'string', enum: ['svg', 'canvas', 'hybrid'] },
-          surfaceId: { type: 'string' },
-          name: { type: 'string' },
-          value: { type: 'number' },
-          selector: { type: 'string' },
-          enabled: { type: 'boolean' },
+          route: {
+            type: 'string',
+            description: 'Allowlisted SPA route path to navigate to (required when action is "navigate", e.g. "/player", "/cartridges", "/catholic-life").',
+          },
+          presetId: {
+            type: 'string',
+            description: 'Registered cartridge preset ID to mount (required when action is "load_cartridge", e.g. "solar-system", "fractions").',
+          },
+          mode: {
+            type: 'string',
+            enum: ['svg', 'canvas', 'hybrid'],
+            description: 'Target Shared Render Boundary rendering mode (required when action is "set_render_mode").',
+          },
+          surfaceId: {
+            type: 'string',
+            description: 'Optional target render surface ID on the Shared Render Boundary; defaults to the active surface when omitted.',
+          },
+          name: {
+            type: 'string',
+            description: 'Declared simulation variable identifier to update (required when action is "set_var").',
+          },
+          value: {
+            type: 'number',
+            description: 'Finite numeric value to assign to the variable named by "name" (required when action is "set_var").',
+          },
+          selector: {
+            type: 'string',
+            description: 'Safe SVG element selector (e.g. "#piston-head") to spotlight on stage (required when action is "highlight_target").',
+          },
+          enabled: {
+            type: 'boolean',
+            description:
+              'Explicit on/off state for "toggle_bsl" or "toggle_sound". When omitted, the current BSL or sound state is flipped.',
+          },
         },
         required: ['action'],
+      },
+      outputSchema: {
+        type: 'string',
+        description:
+          'Pretty-printed JSON string containing the directive execution envelope: { ok: boolean, action: string, detail: object, manifest: NanoSiteManifest }.',
       },
       execute: async (args: NanoSiteDirective) =>
         JSON.stringify(await executeSiteDirective(args), null, 2),
@@ -886,13 +927,33 @@ export async function registerNanoSiteWebMcpTools(
       inputSchema: {
         type: 'object',
         properties: {
-          slotId: { type: 'number' },
-          op: { type: 'number' },
-          arg1: { type: 'number' },
-          arg2: { type: 'number' },
-          surfaceId: { type: 'string' },
+          slotId: {
+            type: 'number',
+            description: 'Integer manifest slot index (0..95) identifying the target actor, widget, or variable in the 448 KiB WASM kernel.',
+          },
+          op: {
+            type: 'number',
+            description: 'WASM Interrupt Mailbox opcode: 1=FOCUS, 2=DOCK, 3=OFFSTAGE, 4=SET_VAL, 5=RESET, 6=TOGGLE_PLAY, 7=SET_T.',
+          },
+          arg1: {
+            type: 'number',
+            description: 'Optional first finite numeric operand for the opcode (e.g. target value for op 4=SET_VAL or normalized time t for op 7=SET_T; defaults to 0).',
+          },
+          arg2: {
+            type: 'number',
+            description: 'Optional second finite numeric operand for the opcode (reserved/auxiliary parameter; defaults to 0).',
+          },
+          surfaceId: {
+            type: 'string',
+            description: 'Optional render surface ID hosting the target Everyman WASM kernel; defaults to the active mounted WASM surface when omitted.',
+          },
         },
         required: ['slotId', 'op'],
+      },
+      outputSchema: {
+        type: 'string',
+        description:
+          'Pretty-printed JSON string containing { ok: boolean, action: "dispatch_tuple", detail: { surfaceId, returnCode, stateHex } | { reason }, manifest: NanoSiteManifest }.',
       },
       execute: async (args: { slotId: number; op: number; arg1?: number; arg2?: number; surfaceId?: string }) =>
         JSON.stringify(

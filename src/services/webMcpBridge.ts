@@ -100,6 +100,7 @@ export async function registerWebMcpTools(navigator?: NavigateFunction): Promise
     title: string;
     description: string;
     inputSchema: Record<string, any>;
+    outputSchema?: Record<string, any>;
     annotations?: { readOnlyHint?: boolean; consequentialHint?: boolean };
     execute: (args: any, options: { signal: AbortSignal }) => Promise<string> | string;
   }> = [
@@ -124,6 +125,11 @@ export async function registerWebMcpTools(navigator?: NavigateFunction): Promise
           },
         },
         required: ['query'],
+      },
+      outputSchema: {
+        type: 'string',
+        description:
+          'Pretty-printed JSON string containing query, category, and matching arrays/objects for holyWater, thuriferAndIncense, altarAppointments, sacredObjects, holyOils, and sanctuaryStations.',
       },
       execute: async ({ query, category = 'all' }: { query: string; category?: string }) => {
         const q = (query || '').toLowerCase().trim();
@@ -305,6 +311,10 @@ export async function registerWebMcpTools(navigator?: NavigateFunction): Promise
         },
         required: ['path'],
       },
+      outputSchema: {
+        type: 'string',
+        description: 'JSON-serialized navigation receipt containing status, navigatedTo, and timestamp.',
+      },
       execute: async ({ path, tab }: { path: string; tab?: string }) => {
         let destination = path.startsWith('/') ? path : `/${path}`;
         if (tab) {
@@ -347,6 +357,10 @@ export async function registerWebMcpTools(navigator?: NavigateFunction): Promise
         },
         required: ['cartridgeId'],
       },
+      outputSchema: {
+        type: 'string',
+        description: 'JSON-serialized launch receipt containing status, cartridgeId, autoPlay, engine, and footprint.',
+      },
       execute: async ({ cartridgeId, autoPlay = true }: { cartridgeId: string; autoPlay?: boolean }) => {
         openPlayerModal({
           preset: cartridgeId as VectorPresetId,
@@ -379,6 +393,10 @@ export async function registerWebMcpTools(navigator?: NavigateFunction): Promise
             description: 'Optional filter by subject (e.g. Science, Mathematics, Religious Education, Computing, English, Geography).',
           },
         },
+      },
+      outputSchema: {
+        type: 'string',
+        description: 'Pretty-printed JSON string containing count, total, and the filtered array of cartridge descriptors.',
       },
       execute: async ({ subjectFilter }: { subjectFilter?: string }) => {
         const allCartridges = getAllCartridges();
@@ -428,6 +446,11 @@ export async function registerWebMcpTools(navigator?: NavigateFunction): Promise
         type: 'object',
         properties: {},
       },
+      outputSchema: {
+        type: 'string',
+        description:
+          'Pretty-printed JSON string containing anonymous local learner statistics (alias, avatarEmoji, starsEarned, keyStage, cohortCode, streakPeak, cloudEgress, kcsieCompliant).',
+      },
       execute: async () => {
         const profile = getLearnerProfile();
         return JSON.stringify({
@@ -458,6 +481,7 @@ export async function registerWebMcpTools(navigator?: NavigateFunction): Promise
           title: tool.title,
           description: tool.description,
           inputSchema: tool.inputSchema,
+          ...(tool.outputSchema ? { outputSchema: tool.outputSchema } : {}),
           annotations: tool.annotations,
           execute: (args: any, opt: any) => tool.execute(args, opt),
         },
