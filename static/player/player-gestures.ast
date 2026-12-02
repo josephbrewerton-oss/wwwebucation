@@ -20,13 +20,13 @@
   ;; 2. Supported Declarative Gesture Primitives (Extracted from ASTDirectGestureSubsystem)
   ;; Zero-JS declarative actions handled natively by site-gestures.js so Nano can reason in pure AST.
   (:primitives
-    (:primitive :type "clickable" :actions ("step-slide" "goto-slide" "timeline-play" "timeline-stop" "timeline-toggle" "timeline-goto" "timeline-next" "timeline-prev" "navigate" "load-cartridge" "toggle-bsl" "toggle-sound" "open-tutor" "set-render-mode" "site-directive" "set-var" "toggle-var" "step-var" "from-attr" "speak-var" "fallback-var" "speak-attr" "tone" "speak") :attrs ("hover-var" "press-var" "leave-val" "hover-tone" "timeline" "frame" "frame-label" "play" "loop"))
-    (:primitive :type "holdable"  :actions ("hold-var" "step-var") :hold-delay-ms 160 :attrs ("hover-var" "press-var"))
+    (:primitive :type "clickable" :actions ("step-slide" "goto-slide" "timeline-play" "timeline-stop" "timeline-toggle" "timeline-goto" "timeline-next" "timeline-prev" "navigate" "load-cartridge" "toggle-bsl" "toggle-sound" "open-tutor" "set-render-mode" "site-directive" "set-var" "toggle-var" "step-var" "from-attr" "speak-var" "fallback-var" "speak-attr" "tone" "speak") :attrs ("hover-var" "press-var" "leave-val" "hover-tone" "hold-delay-ms" "repeat-ms" "hold-rate" "timeline" "frame" "frame-label" "play" "loop"))
+    (:primitive :type "holdable"  :actions ("hold-var" "step-var" "timeline-play" "timeline-stop" "timeline-toggle" "timeline-goto" "timeline-next" "timeline-prev" "spawn" "grid-step") :hold-delay-ms 160 :attrs ("hover-var" "press-var" "hit-target" "label" "state-button" "hold-delay-ms" "repeat-ms" "rate" "hold-rate" "timeline" "frame" "frame-label" "play" "loop"))
     (:primitive :type "hoverable" :attrs ("target" "var" "hover-var" "press-var" "val" "leave-val" "hover-tone" "tone"))
     (:primitive :type "draggable" :axes ("x" "y" "xy") :modes ("generic" "bind-input") :attrs ("minX" "maxX" "minY" "maxY" "step" "invert" "relative" "seek" "tone"))
     (:primitive :type "rotatable" :attrs ("cx" "cy" "var"))
     (:primitive :type "trackball" :attrs ("yawVar" "pitchVar" "pitchMin" "pitchMax") :default-pitch-min -65 :default-pitch-max 65)
-    (:primitive :type "key"       :attrs ("code" "key" "action" "delta" "count" "var" "timeline" "frame" "frame-label" "play" "loop" "route" "preset" "prompt" "set-var" "toggle-var" "step-var" "hold-var" "clear-var" "reset-var" "reset-val" "rate" "tone" "speak" "speak-var")))
+    (:primitive :type "key"       :attrs ("code" "key" "action" "delta" "count" "var" "timeline" "frame" "frame-label" "play" "loop" "route" "preset" "prompt" "set-var" "toggle-var" "step-var" "hold-var" "clear-var" "reset-var" "reset-val" "rate" "hold-rate" "hold-delay-ms" "repeat-ms" "tone" "speak" "speak-var")))
 
   ;; 2b. Universal Media Input Route Mapping (100% Media-Agnostic Sink Contract)
   ;; Embedded media runtimes (AVM1, retro emulators, interactive SVG apps) subscribe independently
@@ -227,6 +227,76 @@
       (:gestures
         (:hoverable :target "{{target}}" :hit-target "{{hitTarget}}" :hover-var "{{btn}}_hover" :press-var "{{btn}}_press" :val 1 :leave-val 0 :hover-tone "{{hoverTone}}")
         (:clickable :target "{{target}}" :hit-target "{{hitTarget}}" :state-button true :label "{{label}}" :press-var "{{btn}}_press" :active-var "{{activeVar}}" :set-var "{{setVar}}" :val "{{val}}" :toggle-var "{{toggleVar}}" :step-var "{{stepVar}}" :delta "{{delta}}" :action "{{action}}" :timeline "{{timeline}}" :frame "{{frame}}" :frame-label "{{frameLabel}}" :play "{{play}}" :tone "{{tone}}" :hold false)))
+
+    ;; Accessible press-and-hold / auto-repeat SVG button skill (supports continuous :hold-var/:rate, discrete :repeat-ms, optional keyboard shortcut, invisible hit-test & ARIA)
+    (:skill :id "hold-button"
+      :btn "btn"
+      :target "#{{btn}}"
+      :up-target "#{{btn}}-up"
+      :over-target "#{{btn}}-over"
+      :down-target "#{{btn}}-down"
+      :hit-target "#{{btn}}-hit"
+      :hold-var "{{btn}}_held"
+      :label ""
+      :code ""
+      :key ""
+      :val 1
+      :release-val 0
+      :step-var ""
+      :delta 1
+      :rate ""
+      :hold-delay-ms 160
+      :repeat-ms ""
+      :action ""
+      :timeline ""
+      :frame ""
+      :frame-label ""
+      :play ""
+      :loop ""
+      :tone ""
+      :hover-tone 660
+      (:vars
+        (:var :name "{{btn}}_hover" :val 0)
+        (:var :name "{{btn}}_press" :val 0)
+        (:var :name "{{holdVar}}"   :val "{{releaseVal}}"))
+      (:bindings
+        (:target "{{upTarget}}"   :attr "display" :expr "(if (and (= {{btn}}_hover 0) (= {{btn}}_press 0) (not (= {{holdVar}} {{val}}))) 'inline' 'none')")
+        (:target "{{overTarget}}" :attr "display" :expr "(if (and (> {{btn}}_hover 0) (= {{btn}}_press 0) (not (= {{holdVar}} {{val}}))) 'inline' 'none')")
+        (:target "{{downTarget}}" :attr "display" :expr "(if (or (> {{btn}}_press 0) (= {{holdVar}} {{val}})) 'inline' 'none')"))
+      (:gestures
+        (:hoverable :target "{{target}}" :hit-target "{{hitTarget}}" :hover-var "{{btn}}_hover" :press-var "{{btn}}_press" :val 1 :leave-val 0 :hover-tone "{{hoverTone}}")
+        (:holdable  :target "{{target}}" :hit-target "{{hitTarget}}" :state-button true :label "{{label}}" :press-var "{{btn}}_press" :hold-var "{{holdVar}}" :val "{{val}}" :release-val "{{releaseVal}}" :step-var "{{stepVar}}" :delta "{{delta}}" :rate "{{rate}}" :hold-delay-ms "{{holdDelayMs}}" :repeat-ms "{{repeatMs}}" :action "{{action}}" :timeline "{{timeline}}" :frame "{{frame}}" :frame-label "{{frameLabel}}" :play "{{play}}" :loop "{{loop}}" :tone "{{tone}}")
+        (:key       :code "{{code}}" :key "{{key}}" :hold-var "{{holdVar}}" :val "{{val}}" :release-val "{{releaseVal}}" :step-var "{{stepVar}}" :delta "{{delta}}" :rate "{{rate}}" :hold-delay-ms "{{holdDelayMs}}" :repeat-ms "{{repeatMs}}" :action "{{action}}" :timeline "{{timeline}}" :frame "{{frame}}" :frame-label "{{frameLabel}}" :play "{{play}}" :loop "{{loop}}" :tone "{{tone}}")))
+
+    ;; SWF-free dual-direction continuous hold-axis driver (SOCD neutral cleaning, keyboard + touch buttons, 60Hz/120Hz sim_dt parity, zero HUD pollution)
+    (:skill :id "hold-axis"
+      :axis-name "axis"
+      :var "pos"
+      :start 0
+      :min 0
+      :max 100
+      :speed 120
+      :neg-code "ArrowLeft"
+      :pos-code "ArrowRight"
+      :neg-key ""
+      :pos-key ""
+      :neg-target "#btn-{{axisName}}-neg"
+      :pos-target "#btn-{{axisName}}-pos"
+      :neg-label "Decrease"
+      :pos-label "Increase"
+      (:vars
+        (:var :name "{{var}}"          :val "{{start}}")
+        (:var :name "{{axisName}}_neg" :val 0)
+        (:var :name "{{axisName}}_pos" :val 0)
+        (:var :name "{{axisName}}_dir" :val 0))
+      (:rules
+        (:rule :var "{{axisName}}_dir" :expr "(- {{axisName}}_pos {{axisName}}_neg)")
+        (:rule :var "{{var}}" :when "(not (= {{axisName}}_dir 0))" :expr "(clamp (+ {{var}} (* {{axisName}}_dir {{speed}} sim_dt)) {{min}} {{max}})"))
+      (:gestures
+        (:key      :code "{{negCode}}" :key "{{negKey}}" :hold-var "{{axisName}}_neg" :val 1 :release-val 0)
+        (:key      :code "{{posCode}}" :key "{{posKey}}" :hold-var "{{axisName}}_pos" :val 1 :release-val 0)
+        (:holdable :target "{{negTarget}}" :state-button true :label "{{negLabel}}" :hold-var "{{axisName}}_neg" :val 1 :release-val 0)
+        (:holdable :target "{{posTarget}}" :state-button true :label "{{posLabel}}" :hold-var "{{axisName}}_pos" :val 1 :release-val 0)))
 
     ;; Base 2D SVG actor skill (x, y, rotation, scale, alpha, visible -> zero-GC SVG bindings)
     (:skill :id "actor-2d"

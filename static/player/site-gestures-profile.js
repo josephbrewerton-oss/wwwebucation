@@ -211,6 +211,72 @@
       (:gestures
         (:hoverable :target "{{target}}" :hit-target "{{hitTarget}}" :hover-var "{{btn}}_hover" :press-var "{{btn}}_press" :val 1 :leave-val 0 :hover-tone "{{hoverTone}}")
         (:clickable :target "{{target}}" :hit-target "{{hitTarget}}" :state-button true :label "{{label}}" :press-var "{{btn}}_press" :active-var "{{activeVar}}" :set-var "{{setVar}}" :val "{{val}}" :toggle-var "{{toggleVar}}" :step-var "{{stepVar}}" :delta "{{delta}}" :action "{{action}}" :timeline "{{timeline}}" :frame "{{frame}}" :frame-label "{{frameLabel}}" :play "{{play}}" :tone "{{tone}}" :hold false)))
+    (:skill :id "hold-button"
+      :btn "btn"
+      :target "#{{btn}}"
+      :up-target "#{{btn}}-up"
+      :over-target "#{{btn}}-over"
+      :down-target "#{{btn}}-down"
+      :hit-target "#{{btn}}-hit"
+      :hold-var "{{btn}}_held"
+      :label ""
+      :code ""
+      :key ""
+      :val 1
+      :release-val 0
+      :step-var ""
+      :delta 1
+      :rate ""
+      :hold-delay-ms 160
+      :repeat-ms ""
+      :action ""
+      :timeline ""
+      :frame ""
+      :frame-label ""
+      :play ""
+      :loop ""
+      :tone ""
+      :hover-tone 660
+      (:vars
+        (:var :name "{{btn}}_hover" :val 0)
+        (:var :name "{{btn}}_press" :val 0)
+        (:var :name "{{holdVar}}"   :val "{{releaseVal}}"))
+      (:bindings
+        (:target "{{upTarget}}"   :attr "display" :expr "(if (and (= {{btn}}_hover 0) (= {{btn}}_press 0) (not (= {{holdVar}} {{val}}))) 'inline' 'none')")
+        (:target "{{overTarget}}" :attr "display" :expr "(if (and (> {{btn}}_hover 0) (= {{btn}}_press 0) (not (= {{holdVar}} {{val}}))) 'inline' 'none')")
+        (:target "{{downTarget}}" :attr "display" :expr "(if (or (> {{btn}}_press 0) (= {{holdVar}} {{val}})) 'inline' 'none')"))
+      (:gestures
+        (:hoverable :target "{{target}}" :hit-target "{{hitTarget}}" :hover-var "{{btn}}_hover" :press-var "{{btn}}_press" :val 1 :leave-val 0 :hover-tone "{{hoverTone}}")
+        (:holdable  :target "{{target}}" :hit-target "{{hitTarget}}" :state-button true :label "{{label}}" :press-var "{{btn}}_press" :hold-var "{{holdVar}}" :val "{{val}}" :release-val "{{releaseVal}}" :step-var "{{stepVar}}" :delta "{{delta}}" :rate "{{rate}}" :hold-delay-ms "{{holdDelayMs}}" :repeat-ms "{{repeatMs}}" :action "{{action}}" :timeline "{{timeline}}" :frame "{{frame}}" :frame-label "{{frameLabel}}" :play "{{play}}" :loop "{{loop}}" :tone "{{tone}}")
+        (:key       :code "{{code}}" :key "{{key}}" :hold-var "{{holdVar}}" :val "{{val}}" :release-val "{{releaseVal}}" :step-var "{{stepVar}}" :delta "{{delta}}" :rate "{{rate}}" :hold-delay-ms "{{holdDelayMs}}" :repeat-ms "{{repeatMs}}" :action "{{action}}" :timeline "{{timeline}}" :frame "{{frame}}" :frame-label "{{frameLabel}}" :play "{{play}}" :loop "{{loop}}" :tone "{{tone}}")))
+    (:skill :id "hold-axis"
+      :axis-name "axis"
+      :var "pos"
+      :start 0
+      :min 0
+      :max 100
+      :speed 120
+      :neg-code "ArrowLeft"
+      :pos-code "ArrowRight"
+      :neg-key ""
+      :pos-key ""
+      :neg-target "#btn-{{axisName}}-neg"
+      :pos-target "#btn-{{axisName}}-pos"
+      :neg-label "Decrease"
+      :pos-label "Increase"
+      (:vars
+        (:var :name "{{var}}"          :val "{{start}}")
+        (:var :name "{{axisName}}_neg" :val 0)
+        (:var :name "{{axisName}}_pos" :val 0)
+        (:var :name "{{axisName}}_dir" :val 0))
+      (:rules
+        (:rule :var "{{axisName}}_dir" :expr "(- {{axisName}}_pos {{axisName}}_neg)")
+        (:rule :var "{{var}}" :when "(not (= {{axisName}}_dir 0))" :expr "(clamp (+ {{var}} (* {{axisName}}_dir {{speed}} sim_dt)) {{min}} {{max}})"))
+      (:gestures
+        (:key      :code "{{negCode}}" :key "{{negKey}}" :hold-var "{{axisName}}_neg" :val 1 :release-val 0)
+        (:key      :code "{{posCode}}" :key "{{posKey}}" :hold-var "{{axisName}}_pos" :val 1 :release-val 0)
+        (:holdable :target "{{negTarget}}" :state-button true :label "{{negLabel}}" :hold-var "{{axisName}}_neg" :val 1 :release-val 0)
+        (:holdable :target "{{posTarget}}" :state-button true :label "{{posLabel}}" :hold-var "{{axisName}}_pos" :val 1 :release-val 0)))
     (:skill :id "actor-2d"
       :actor "player"
       :target "#{{actor}}"
@@ -1765,6 +1831,40 @@
     if (norm.speakRateVar === undefined && norm['speak-rate-var'] !== undefined) norm.speakRateVar = norm['speak-rate-var'];
     if (norm.speakPitch === undefined && norm['speak-pitch'] !== undefined) norm.speakPitch = norm['speak-pitch'];
     if (norm.frameLabel === undefined && norm['frame-label'] !== undefined) norm.frameLabel = norm['frame-label'];
+    if (norm.holdDelayMs === undefined && norm['hold-delay-ms'] !== undefined) norm.holdDelayMs = norm['hold-delay-ms'];
+    if (norm.repeatMs === undefined && norm['repeat-ms'] !== undefined) norm.repeatMs = norm['repeat-ms'];
+    if (norm.rate === undefined && norm.holdRate !== undefined) norm.rate = norm.holdRate;
+    if (norm.rate === undefined && norm['hold-rate'] !== undefined) norm.rate = norm['hold-rate'];
+
+    // Normalize optional numeric hold/repeat fields (empty skill template strings -> undefined)
+    const parseOptNum = (v) => {
+      if (typeof v === 'number') return Number.isFinite(v) ? v : undefined;
+      if (typeof v === 'string') {
+        const s = v.trim();
+        if (!s) return undefined;
+        const n = Number(s);
+        return Number.isFinite(n) ? n : undefined;
+      }
+      return undefined;
+    };
+    if (norm.holdDelayMs !== undefined) {
+      const n = parseOptNum(norm.holdDelayMs);
+      norm.holdDelayMs = n !== undefined && n >= 0 ? n : undefined;
+    }
+    if (norm.repeatMs !== undefined) {
+      const n = parseOptNum(norm.repeatMs);
+      norm.repeatMs = n !== undefined && n > 0 ? n : undefined;
+    }
+    if (norm.rate !== undefined) {
+      norm.rate = parseOptNum(norm.rate);
+    }
+    if (norm.delta !== undefined && typeof norm.delta === 'string') {
+      const n = parseOptNum(norm.delta);
+      norm.delta = n !== undefined ? n : undefined;
+    }
+    if (norm.repeatMs !== undefined && norm.hold === undefined) {
+      norm.hold = true;
+    }
 
     return norm;
   }
@@ -1884,8 +1984,13 @@
       if (!g || typeof g !== 'object') continue;
       if (compileFn) _precompileGestureNode(g, compileFn);
 
+      // Precompute stable hold ID once per mount (zero string allocations on press/release)
+      g._holdId = `${g.type || ''}|${g.code || ''}|${g.key || ''}|${g.target || ''}|${g.holdVar || ''}|${g.val !== undefined ? String(g.val) : ''}|${i}`;
+
       if (g.type === 'key') {
-        keys.push(g);
+        if (g.code || g.key) {
+          keys.push(g);
+        }
       } else if ((g.type === 'clickable' || g.type === 'holdable') && g.target) {
         pointer.push(g);
       } else if (g.type === 'trackball' && g.target) {

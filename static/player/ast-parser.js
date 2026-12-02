@@ -1475,7 +1475,13 @@
         const hoverToneRaw = extractSlotValue(bodyText, 'hover-tone');
         const hoverTone = hoverToneRaw !== undefined && hoverToneRaw !== null ? String(hoverToneRaw) : null;
         const holdRaw = extractSlotValue(bodyText, 'hold');
-        const hold = (isHoldable || holdRaw === true || Boolean(holdVar))
+        const holdDelayRaw = extractSlotValue(bodyText, 'hold-delay-ms');
+        const holdDelayAlt = holdDelayRaw === undefined ? extractSlotValue(bodyText, 'holdDelayMs') : holdDelayRaw;
+        const holdDelayMs = typeof holdDelayAlt === 'number' && Number.isFinite(holdDelayAlt) && holdDelayAlt >= 0 ? holdDelayAlt : undefined;
+        const repeatRaw = extractSlotValue(bodyText, 'repeat-ms');
+        const repeatAlt = repeatRaw === undefined ? extractSlotValue(bodyText, 'repeatMs') : repeatRaw;
+        const repeatMs = typeof repeatAlt === 'number' && Number.isFinite(repeatAlt) && repeatAlt > 0 ? repeatAlt : undefined;
+        const hold = (isHoldable || holdRaw === true || Boolean(holdVar) || repeatMs !== undefined)
           ? true
           : (holdRaw === false ? false : undefined);
         const invert = extractSlotValue(bodyText, 'invert') === true;
@@ -1483,7 +1489,7 @@
         const seek = extractSlotValue(bodyText, 'seek') === true;
         const deltaStr = extractSlot.call(null, bodyText, /:delta\s+([\d\.\-]+)/i);
         const delta = deltaStr !== null ? parseFloat(deltaStr) : 1;
-        const rateStr = extractSlot.call(null, bodyText, /:rate\s+([\d\.\-]+)/i);
+        const rateStr = extractSlot.call(null, bodyText, /:(?:hold-)?rate\s+([\d\.\-]+)/i);
         const rate = rateStr !== null ? parseFloat(rateStr) : undefined;
         const attr = extractSlot.call(null, bodyText, /:attr\s+"([^"]+)"/i);
         const flashKeyRaw = extractSlotValue(bodyText, 'flash-key');
@@ -1598,6 +1604,8 @@
             val,
             releaseVal,
             hold,
+            ...(holdDelayMs !== undefined ? { holdDelayMs } : {}),
+            ...(repeatMs !== undefined ? { repeatMs } : {}),
             invert,
             relative,
             seek,

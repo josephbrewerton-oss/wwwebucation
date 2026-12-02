@@ -1267,6 +1267,278 @@ console.log('\n16. Testing .astb Round-Trip Parity for frame-timeline & Timeline
   );
 }
 
+// 17. hold-button Skill: Synchronous Boot, HUD Safety, ARIA, Discrete :repeat-ms 60Hz/120Hz Parity & Focused Space Hold
+console.log('\n17. Testing hold-button Skill (Sync Boot, HUD Non-Pollution, Discrete Repeat Parity, Focused Space Hold):');
+{
+  const holdBtnAst = `(:scene
+    :id "hold-repeater-demo"
+    :type "Sim"
+    :duration 10
+    (:use-skill "hold-button" :btn "btn-inc" :label "Increment Counter" :code "KeyE" :step-var "counter" :delta 1 :hold-delay-ms 160 :repeat-ms 100)
+    (:vars
+      (:var :name "counter" :val 0 :min 0 :max 20 :step 1)
+      (:var :name "gain" :val 5 :min 0 :max 10 :step 1))
+  )`;
+  const holdBtnSvg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 480">
+    <g id="btn-inc">
+      <rect id="btn-inc-hit" opacity="0" width="80" height="40"/>
+      <g id="btn-inc-up"></g>
+      <g id="btn-inc-over" display="none"></g>
+      <g id="btn-inc-down" display="none"></g>
+    </g>
+  </svg>`;
+
+  const runHoldAtHz = (hz: number) => {
+    const rt = createHeadlessPlayer(holdBtnAst, holdBtnSvg, { skipDiskProfile: true, loadHud: true });
+    rt.linkParent('btn-inc', 'btn-inc-hit');
+    rt.gestures.enhanceSceneInteractivity();
+    const dtMs = 1000 / hz;
+    const totalTicks = Math.round(0.5 * hz); // exact 500ms hold
+    rt.pointerDown('btn-inc-hit');
+    for (let i = 0; i < totalTicks; i++) {
+      rt.gestures.stepHoldLoop(dtMs);
+    }
+    const midCount = rt.engine.vars.counter;
+    const downDisplay = rt.mockNodes.get('btn-inc-down')?.getAttribute('display');
+    const upDisplay = rt.mockNodes.get('btn-inc-up')?.getAttribute('display');
+    rt.pointerUp();
+    return { rt, midCount, downDisplay, upDisplay };
+  };
+
+  const r60 = runHoldAtHz(60);
+  const r120 = runHoldAtHz(120);
+  // Press at t=0 (1), repeats at 160ms (2), 260ms (3), 360ms (4), 460ms (5) -> exact 5 at both 60Hz & 120Hz!
+  assert(
+    r60.midCount === 5 && r120.midCount === 5,
+    `hold-button discrete :repeat-ms 100 after :hold-delay-ms 160 matches identically at 60Hz (${r60.midCount}) and 120Hz (${r120.midCount})`
+  );
+  assert(
+    r60.downDisplay === 'inline' && r60.upDisplay === 'none' &&
+    r60.rt.mockNodes.get('btn-inc-down')?.getAttribute('display') === 'none' &&
+    r60.rt.mockNodes.get('btn-inc-up')?.getAttribute('display') === 'inline',
+    'hold-button toggles down/up visual states cleanly on pointer press & release'
+  );
+
+  // HUD safety: internal btn-inc_hover, btn-inc_press, btn-inc_held must NOT appear in HUD; counter & gain DO appear
+  const hudControls = r60.rt.engine.resolveParameterControls(r60.rt.engine.scene);
+  const hudVars = hudControls.map((c: any) => c.var);
+  assert(
+    hudVars.includes('gain') && hudVars.includes('counter') &&
+    !hudVars.some((v: string) => v.includes('btn-inc')),
+    `hold-button internal vars do not pollute Parameters HUD (hudVars=[${hudVars.join(', ')}])`
+  );
+
+  // ARIA & invisible hit-test invariants
+  const btnNode = r60.rt.mockNodes.get('btn-inc');
+  const hitNode = r60.rt.mockNodes.get('btn-inc-hit');
+  assert(
+    btnNode?.getAttribute('role') === 'button' &&
+    btnNode?.getAttribute('tabindex') === '0' &&
+    btnNode?.getAttribute('aria-label') === 'Increment Counter' &&
+    hitNode?.getAttribute('pointer-events') === 'all',
+    'hold-button applies role="button", tabindex="0", aria-label, and pointer-events="all" on invisible hit-target'
+  );
+
+  // Keyboard shortcut (:code "KeyE") lights up down state & repeats deterministically
+  r60.rt.engine.setVar('counter', 0);
+  r60.rt.keyDown('KeyE', 'e');
+  assert(
+    r60.rt.engine.vars.counter === 1 &&
+    r60.rt.mockNodes.get('btn-inc-down')?.getAttribute('display') === 'inline',
+    'hold-button keyboard shortcut fires immediately and engages down visual state'
+  );
+  for (let i = 0; i < 30; i++) r60.rt.gestures.stepHoldLoop(1000 / 60);
+  assert(r60.rt.engine.vars.counter === 5, `hold-button keyboard hold repeats cleanly to 5 over 500ms (got ${r60.rt.engine.vars.counter})`);
+  r60.rt.keyUp('KeyE', 'e');
+  assert(
+    r60.rt.engine.vars['btn-inc_held'] === 0 &&
+    r60.rt.mockNodes.get('btn-inc-down')?.getAttribute('display') === 'none',
+    'hold-button keyboard release resets held var and down visual state'
+  );
+
+  // Focused Space hold on accessible SVG button (Priority 2.5)
+  r60.rt.engine.setVar('counter', 0);
+  r60.rt.focusNode('btn-inc');
+  r60.rt.keyDown('Space', ' ');
+  for (let i = 0; i < 30; i++) r60.rt.gestures.stepHoldLoop(1000 / 60);
+  assert(
+    r60.rt.engine.vars.counter === 5 && r60.rt.engine.vars['btn-inc_held'] === 1,
+    `Focused Space hold on hold-button repeats cleanly to 5 (got ${r60.rt.engine.vars.counter})`
+  );
+  r60.rt.keyUp('Space', ' ');
+  assert(
+    r60.rt.engine.vars['btn-inc_held'] === 0 && r60.rt.engine.vars['btn-inc_press'] === 0,
+    'Focused Space keyup releases holdVar and pressVar cleanly'
+  );
+  // Blur cleanup
+  r60.rt.pointerDown('btn-inc');
+  r60.rt.gestures.handleWindowBlur();
+  assert(
+    r60.rt.engine.vars['btn-inc_held'] === 0 && r60.rt.engine.vars['btn-inc_press'] === 0,
+    'Window blur clears active hold-button vars with zero stuck inputs'
+  );
+}
+
+// 18. hold-button Action Repeat (timeline-next) & Continuous :rate Ramp + Zero Post-Mount DOM Allocations
+console.log('\n18. Testing hold-button Timeline Repeat Action & Continuous :rate Ramp:');
+{
+  const actionRepeatAst = `(:scene
+    :id "hold-action-and-rate"
+    :type "Sim"
+    :duration 10
+    (:use-skill "frame-timeline" :frames 6 :fps 12 :start-frame 1 :start-playing 0 :loop 1)
+    (:use-skill "hold-button" :btn "btn-ff" :label "Fast Forward" :action "timeline-next" :loop true :hold-delay-ms 100 :repeat-ms 100)
+    (:use-skill "hold-button" :btn "btn-charge" :label "Charge" :step-var "charge" :rate 50 :hold-delay-ms 0)
+    (:vars (:var :name "charge" :val 0 :min 0 :max 100))
+  )`;
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg">
+    <g id="btn-ff"><g id="btn-ff-up"></g><g id="btn-ff-down" display="none"></g></g>
+    <g id="btn-charge"><g id="btn-charge-up"></g><g id="btn-charge-down" display="none"></g></g>
+  </svg>`;
+  const rt = createHeadlessPlayer(actionRepeatAst, svg, { skipDiskProfile: true });
+  rt.gestures.enhanceSceneInteractivity();
+
+  // Hold fast-forward button for 300ms: press (frame 2), 100ms (frame 3), 200ms (frame 4), 300ms (frame 5)
+  rt.pointerDown('btn-ff');
+  for (let i = 0; i < 18; i++) rt.gestures.stepHoldLoop(1000 / 60);
+  rt.pointerUp();
+  assert(
+    rt.engine.vars.stage_frame === 5,
+    `hold-button :action "timeline-next" :hold-delay-ms 100 :repeat-ms 100 steps from frame 1 -> 5 in 300ms (got ${rt.engine.vars.stage_frame})`
+  );
+
+  // Hold continuous charge button (:rate 50/sec) for 0.5s -> initial +1 step + 25 continuous = 26
+  rt.pointerDown('btn-charge');
+  for (let i = 0; i < 30; i++) rt.gestures.stepHoldLoop(1000 / 60);
+  rt.pointerUp();
+  assert(
+    Math.abs(rt.engine.vars.charge - 26) < 0.05,
+    `hold-button continuous :rate 50 ramps smoothly over 500ms (got ${rt.engine.vars.charge.toFixed(2)})`
+  );
+  assert(
+    rt.getPostMountDomAllocs() === 0,
+    `Zero post-mount DOM allocations during hold/repeat loops (allocs=${rt.getPostMountDomAllocs()})`
+  );
+}
+
+// 19. hold-axis Skill: SOCD Neutral Cleaning, Multi-Source Shared holdVar Fallback & 60Hz/120Hz Parity
+console.log('\n19. Testing hold-axis Skill (SOCD Neutral, Multi-Source holdVar Fallback, 60Hz/120Hz Parity):');
+{
+  const axisAst = `(:scene
+    :id "hold-axis-demo"
+    :type "Sim"
+    :duration 10
+    (:use-skill "hold-axis" :axis-name "x" :var "ship_x" :start 200 :min 0 :max 400 :speed 120 :neg-code "ArrowLeft" :pos-code "ArrowRight")
+    (:use-skill "hold-axis" :axis-name "y" :var "ship_y" :start 150 :min 0 :max 300 :speed 100 :neg-code "ArrowUp" :pos-code "ArrowDown")
+    (:vars (:var :name "steer" :val 0))
+    (:gestures
+      (:on-key :code "KeyA" :hold-var "steer" :val -1 :release-val 0)
+      (:on-key :code "KeyD" :hold-var "steer" :val  1 :release-val 0))
+  )`;
+  const axisSvg = `<svg xmlns="http://www.w3.org/2000/svg">
+    <g id="btn-x-neg"></g><g id="btn-x-pos"></g>
+    <g id="btn-y-neg"></g><g id="btn-y-pos"></g>
+  </svg>`;
+
+  const runAxisAtHz = (hz: number) => {
+    const rt = createHeadlessPlayer(axisAst, axisSvg, { skipDiskProfile: true });
+    rt.keyDown('ArrowRight', 'ArrowRight');
+    rt.tick(Math.round(0.5 * hz), 1 / hz);
+    const xAfter = rt.engine.vars.ship_x;
+    rt.keyUp('ArrowRight', 'ArrowRight');
+    return { rt, xAfter };
+  };
+
+  const a60 = runAxisAtHz(60);
+  const a120 = runAxisAtHz(120);
+  assert(
+    Math.abs(a60.xAfter - 260) < 0.05 && Math.abs(a120.xAfter - 260) < 0.05,
+    `hold-axis moves identically at 60Hz (${a60.xAfter.toFixed(2)}) and 120Hz (${a120.xAfter.toFixed(2)}) -> target 260`
+  );
+
+  // SOCD neutral cleaning: holding both ArrowLeft & ArrowRight cancels x_dir to 0 while ArrowUp moves y independently
+  const rt = a60.rt;
+  const xBeforeSocd = rt.engine.vars.ship_x;
+  rt.keyDown('ArrowLeft', 'ArrowLeft');
+  rt.keyDown('ArrowRight', 'ArrowRight');
+  rt.keyDown('ArrowUp', 'ArrowUp');
+  rt.tick(15, 1 / 60); // 0.25s
+  assert(
+    rt.engine.vars.x_dir === 0 &&
+    Math.abs(rt.engine.vars.ship_x - xBeforeSocd) < 1e-6 &&
+    Math.abs(rt.engine.vars.ship_y - 125) < 0.05,
+    `hold-axis SOCD neutral cancels opposing X inputs (x_dir=${rt.engine.vars.x_dir}, ship_x=${rt.engine.vars.ship_x.toFixed(1)}) while Y axis moves independently (ship_y=${rt.engine.vars.ship_y.toFixed(1)})`
+  );
+  // Release ArrowRight while ArrowLeft is still held -> resumes moving negative immediately
+  rt.keyUp('ArrowRight', 'ArrowRight');
+  rt.tick(15, 1 / 60);
+  assert(
+    rt.engine.vars.x_dir === -1 && Math.abs(rt.engine.vars.ship_x - (xBeforeSocd - 30)) < 0.05,
+    `Releasing opposing key immediately resumes remaining direction (ship_x=${rt.engine.vars.ship_x.toFixed(1)})`
+  );
+  rt.keyUp('ArrowLeft', 'ArrowLeft');
+  rt.keyUp('ArrowUp', 'ArrowUp');
+
+  // Touch button drives same hold-axis cleanly
+  const xBeforeBtn = rt.engine.vars.ship_x;
+  rt.pointerDown('btn-x-pos');
+  rt.tick(15, 1 / 60);
+  rt.pointerUp();
+  assert(
+    Math.abs(rt.engine.vars.ship_x - (xBeforeBtn + 30)) < 0.05 && rt.engine.vars.x_pos === 0,
+    'On-screen hold-axis touch button drives axis smoothly and resets on pointerup'
+  );
+
+  // Multi-source shared holdVar immediate fallback value: hold KeyA (-1), press KeyD (+1), release KeyD -> immediately -1!
+  rt.keyDown('KeyA', 'a');
+  assert(rt.engine.vars.steer === -1, 'Shared holdVar sets -1 on KeyA down');
+  rt.keyDown('KeyD', 'd');
+  assert(rt.engine.vars.steer === 1, 'Shared holdVar updates to +1 on overlapping KeyD down');
+  rt.keyUp('KeyD', 'd');
+  assert(rt.engine.vars.steer === -1, 'Releasing overlapping KeyD immediately restores held KeyA value (-1) without 1-frame lag');
+  rt.keyUp('KeyA', 'a');
+  assert(rt.engine.vars.steer === 0, 'Releasing final KeyA resets shared holdVar to releaseVal (0)');
+}
+
+// 20. .astb Round-Trip Parity for hold-button, hold-axis & Explicit Hold/Repeat Gesture Fields
+console.log('\n20. Testing .astb Round-Trip Parity for hold-button, hold-axis & Hold/Repeat Fields:');
+{
+  const holdParityAst = `(:scene
+    :id "hold-parity"
+    :title "Hold Parity Test"
+    :type "Sim"
+    :duration 10
+    (:use-skill "hold-button" :btn "btn-step" :label "Step" :step-var "n" :delta 2 :hold-delay-ms 120 :repeat-ms 80)
+    (:use-skill "hold-axis" :axis-name "drive" :var "pos" :start 50 :min 0 :max 100 :speed 90)
+    (:gestures
+      (:holdable :target "#btn-raw" :step-var "n" :delta 1 :hold-delay-ms 150 :repeat-ms 75 :hold-rate 25)
+      (:on-key :code "KeyR" :action "timeline-next" :hold-delay-ms 200 :repeat-ms 90))
+  )`;
+  const bytes = compileAstTextToBytecode(holdParityAst);
+  assert(isAstBytecode(bytes), 'Compiled hold-button + hold-axis scene produces valid ASTB binary');
+  const tsDecoded = decompileBytecodeToScene(bytes);
+  const rt = createHeadlessPlayer(holdParityAst, '<svg xmlns="http://www.w3.org/2000/svg"><g id="btn-step"></g><g id="btn-raw"></g></svg>');
+  const jsDecoded = rt.decodedScene;
+
+  assert(
+    Array.isArray(tsDecoded.skills) && tsDecoded.skills.length === 2 &&
+    tsDecoded.skills[0].id === 'hold-button' &&
+    tsDecoded.skills[1].id === 'hold-axis' &&
+    JSON.stringify(tsDecoded.skills) === JSON.stringify(jsDecoded.skills),
+    'TS and JS .astb decoders produce identical hold-button & hold-axis skill param parity'
+  );
+  assert(
+    Array.isArray(tsDecoded.gestures) && tsDecoded.gestures.length === 2 &&
+    tsDecoded.gestures[0].holdDelayMs === 150 &&
+    tsDecoded.gestures[0].repeatMs === 75 &&
+    tsDecoded.gestures[0].rate === 25 &&
+    tsDecoded.gestures[1].holdDelayMs === 200 &&
+    tsDecoded.gestures[1].repeatMs === 90 &&
+    JSON.stringify(tsDecoded.gestures) === JSON.stringify(jsDecoded.gestures),
+    'Explicit :hold-delay-ms, :repeat-ms, and :hold-rate fields round-trip identically through TS and JS .astb decoders'
+  );
+}
+
 console.log('\n=============================================================');
 console.log(`Results: ${passed} passed, ${failed} failed.`);
 console.log('=============================================================\n');

@@ -98,6 +98,7 @@
       // Generic Declarative Held Input VM State (Keyboard + Pointer)
       this._heldKeys = new Set();
       this._heldKeyCodeMap = new Map();
+      this._heldKeyMeta = new Map();
       this._heldPointerEntries = new Map();
       this._pendingTouchAudio = new Map();
       this._activeHoldVars = new Map();
@@ -654,6 +655,13 @@
     _stopHoldLoop() {
       const _a = _getGesturesActions();
       if (_a && typeof _a._stopHoldLoop === 'function') _a._stopHoldLoop.call(this);
+    }
+
+    stepHoldLoop(dtMs) {
+      const _a = _getGesturesActions();
+      return _a && typeof _a.stepHoldLoop === 'function'
+        ? _a.stepHoldLoop.call(this, dtMs)
+        : false;
     }
 
     _runHoldLoop(ts) {

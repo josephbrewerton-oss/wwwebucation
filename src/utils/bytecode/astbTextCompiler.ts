@@ -939,6 +939,12 @@ export function compileAstTextToBytecode(astText: string, options?: AstBytecodeC
     const stateButton = parseGestureValTs(body, 'state-button') === true || parseGestureValTs(body, 'stateButton') === true;
     const bubble = parseGestureValTs(body, 'bubble') === true;
     const holdRaw = parseGestureValTs(body, 'hold');
+    const holdDelayRaw = parseGestureValTs(body, 'hold-delay-ms') ?? parseGestureValTs(body, 'holdDelayMs');
+    const holdDelayMs = typeof holdDelayRaw === 'number' && Number.isFinite(holdDelayRaw) && holdDelayRaw >= 0 ? holdDelayRaw : undefined;
+    const repeatRaw = parseGestureValTs(body, 'repeat-ms') ?? parseGestureValTs(body, 'repeatMs');
+    const repeatMs = typeof repeatRaw === 'number' && Number.isFinite(repeatRaw) && repeatRaw > 0 ? repeatRaw : undefined;
+    const rateRaw = parseGestureValTs(body, 'rate') ?? parseGestureValTs(body, 'hold-rate') ?? parseGestureValTs(body, 'holdRate');
+    const rate = typeof rateRaw === 'number' && Number.isFinite(rateRaw) ? rateRaw : undefined;
     const val = parseGestureValTs(body, 'val');
     const releaseVal = parseGestureValTs(body, 'release-val');
     const leaveVal = parseGestureValTs(body, 'leave-val');
@@ -966,8 +972,11 @@ export function compileAstTextToBytecode(astText: string, options?: AstBytecodeC
     const actRot = parseGestureValTs(body, 'rot');
     const actScale = parseGestureValTs(body, 'scale');
     const gType = isKey ? 'key' : (isHoverable ? 'hoverable' : (isClickable ? 'clickable' : (isHoldable ? 'holdable' : 'draggable')));
-    const isExplicitEventGesture = /^\(\s*:(?:on-click|on-key|hoverable|on-hover)\b/i.test(gText);
-    if (isExplicitEventGesture || steps.length > 0 || holdVar || hoverVar || pressVar || activeVar || hitTarget || stateButton || bubble || action || timelineId || frameLabel) hasRichGestures = true;
+    const isExplicitEventGesture = /^\(\s*:(?:on-click|on-key|hoverable|on-hover|holdable)\b/i.test(gText);
+    if (isExplicitEventGesture || steps.length > 0 || holdVar || holdDelayMs !== undefined || repeatMs !== undefined || rate !== undefined || hoverVar || pressVar || activeVar || hitTarget || stateButton || bubble || action || timelineId || frameLabel) hasRichGestures = true;
+    const resolvedHold = (isHoldable || holdRaw === true || Boolean(holdVar) || repeatMs !== undefined)
+      ? true
+      : (holdRaw === false ? false : undefined);
     if ((isKey && (code || key)) || target) {
       gestures.push({
         type: gType,
@@ -980,7 +989,11 @@ export function compileAstTextToBytecode(astText: string, options?: AstBytecodeC
         ...(setVar ? { setVar } : {}),
         ...(toggleVar ? { toggleVar } : {}),
         ...(stepVar ? { stepVar } : {}),
-        ...(holdVar ? { holdVar, hold: true } : (holdRaw === false ? { hold: false } : {})),
+        ...(holdVar ? { holdVar } : {}),
+        ...(resolvedHold !== undefined ? { hold: resolvedHold } : {}),
+        ...(holdDelayMs !== undefined ? { holdDelayMs } : {}),
+        ...(repeatMs !== undefined ? { repeatMs } : {}),
+        ...(rate !== undefined ? { rate } : {}),
         ...(hoverVar ? { hoverVar } : {}),
         ...(pressVar ? { pressVar } : {}),
         ...(activeVar ? { activeVar } : {}),
