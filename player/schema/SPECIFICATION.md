@@ -162,3 +162,41 @@ For token-constrained local inference, the schema maps 1:1 to S-Expressions:
      (:orbit-path :cx 400 :cy 240 :rx 220 :ry 140 :stroke "#334155")
      (:particle :orbit (:cx 400 :cy 240 :rx 220 :ry 140) :r 10 :fill "#38bdf8" :label "Earth"))))
 ```
+
+---
+
+## 6. Standalone Embedding, Sandboxing, Accessibility & W3C WebMCP
+
+### 6.1. Chromeless Embed Mode & Drop-In `<ast-player>` SDK
+External websites can embed any `.ast`, `.astb`, or `.ast.svg` cartridge hosted on a separate CORS-enabled HTTPS repository (such as GitHub Pages) without duplicating the player engine:
+
+```html
+<script src="https://<player-host>/player/ast-embed.js" defer></script>
+<ast-player
+  src="https://<user>.github.io/<repo>/my-widget.astb"
+  embed="1"
+  theme="light"
+  bg="transparent"
+  aspect="5/3">
+</ast-player>
+```
+
+Supported standalone URL parameters on `/player/index.html`:
+- `src=<https-url>`: Loads remote `.ast`, `.astb` (automatically pairing sibling `.svg`), or `.ast.svg`.
+- `manifest=<https-url>`: Hydrates an external federated `manifest.json` catalog.
+- `embed=1` (alias `chromeless=1`, `chrome=0`): Hides all player chrome so only the full-bleed SVG stage renders.
+- `bg=transparent`, `theme=light|dark`, `controls=0|1`, `autoplay=1`, `reduced-motion=1`, `touchpad=1|0`, `sandbox=1`.
+
+### 6.2. Untrusted Cartridge Sandboxing & Syntax Diagnostics
+- **Zero-`eval` `strictSandbox`**: Automatically active for `?embed=1`, `?sandbox=1`, cross-origin HTTPS `?src=`/`?manifest=`, and URL payloads. Disables legacy `new Function` gesture fallbacks, blocks `javascript:` and cross-origin non-HTTPS URLs, and runs every SVG through `ASTSharedRenderBoundary` (stripping `<script>`, `<foreignObject>`, `<iframe>`, `on*` handlers, and unsafe URIs).
+- **Author Diagnostics**: `engine.validateAstSyntax(astText)` reports exact `line:col` messages for unclosed parentheses, extra closing parentheses, unterminated string literals, or missing `(:scene ...)` roots.
+
+### 6.3. Accessibility & Mobile Touch Bridge
+- Honors OS `prefers-reduced-motion: reduce` (pausing ambient autoplay and disabling CSS transitions/pulses).
+- Automatically attaches `role="button"`, `tabindex="0"`, and `Enter`/`Space` activation to interactive SVG controls.
+- Automatically displays a multi-touch D-pad/action overlay (`#swf-touch-pad`) on touch devices when a keyboard-driven SWF or `:key` cartridge is active.
+
+### 6.4. W3C WebMCP (`navigator.modelContext`)
+- **Portal (`/player`)**: Registers 8 tools (`ast_read_state`, `ast_set_var`, `ast_dispatch_action`, plus `site_get_manifest`, `site_manage_surface`, `site_dispatch_wasm_tuple`, etc.).
+- **Standalone & Chromeless Embeds (`/player/index.html`)**: Self-registers 4 additive tools on `navigator.modelContext` (`ast_read_state`, `ast_set_var`, `ast_dispatch_action`, `ast_load_cartridge`) with strict `[min, max]` clamping and `#id` selector validation so browser AI agents can steer any embedded widget directly.
+

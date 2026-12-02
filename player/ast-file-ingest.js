@@ -374,6 +374,74 @@
     }
 
     /**
+     * Fast line/column S-expression syntax diagnostic for friendly cartridge authoring errors.
+     * Returns null when valid, or { line, col, message } on the first structural typo.
+     */
+    validateAstSyntax(astText) {
+      if (!astText || typeof astText !== 'string') return { line: 1, col: 1, message: 'Empty AST input.' };
+      const src = astText.trim();
+      if (!src) return { line: 1, col: 1, message: 'Empty AST input.' };
+      let line = 1;
+      let col = 0;
+      let depth = 0;
+      let inStr = false;
+      let strStartLine = 1;
+      let strStartCol = 1;
+      let openStack = [];
+      for (let i = 0; i < astText.length; i++) {
+        const ch = astText[i];
+        if (ch === '\n') {
+          line++;
+          col = 0;
+          continue;
+        }
+        col++;
+        if (inStr) {
+          if (ch === '\\') {
+            i++;
+            col++;
+            continue;
+          }
+          if (ch === '"') inStr = false;
+          continue;
+        }
+        if (ch === ';') {
+          const nl = astText.indexOf('\n', i);
+          if (nl === -1) break;
+          i = nl - 1;
+          continue;
+        }
+        if (ch === '"') {
+          inStr = true;
+          strStartLine = line;
+          strStartCol = col;
+          continue;
+        }
+        if (ch === '(') {
+          depth++;
+          openStack.push({ line, col });
+        } else if (ch === ')') {
+          depth--;
+          if (depth < 0) {
+            return { line, col, message: `Unexpected closing ')' at line ${line}, col ${col} (no matching '(').` };
+          }
+          openStack.pop();
+        }
+      }
+      if (inStr) {
+        return { line: strStartLine, col: strStartCol, message: `Unterminated string literal starting at line ${strStartLine}, col ${strStartCol}.` };
+      }
+      if (depth > 0) {
+        const unclosed = openStack[openStack.length - 1] || { line: 1, col: 1 };
+        return { line: unclosed.line, col: unclosed.col, message: `Unclosed '(' opened at line ${unclosed.line}, col ${unclosed.col} (${depth} closing ')' missing).` };
+      }
+      if (!/\(\s*:(?:scene|cartridge)\b/i.test(src)) {
+        return { line: 1, col: 1, message: `Missing root (:scene ...) or (:cartridge ...) declaration.` };
+      }
+      return null;
+    }
+
+    /**
      * Loads a simulation directly from a zero-server URL payload string or base64 payload.
      */
     loadFromPayload(payload, shouldPlay = false) {
@@ -382,6 +450,9 @@
         this.emit('error', { type: 'INVALID_PAYLOAD', message: err.message });
         throw err;
       }
+
+      // Untrusted external URL/hash payloads always execute in strict zero-eval sandbox mode
+      this.strictSandbox = true;
 
       let content = payload.trim();
       if (content.startsWith('base64:')) {
@@ -403,6 +474,13 @@
       const id = `payload-${Date.now()}`;
 
       if (content.startsWith('(')) {
+        const syntaxErr = this.validateAstSyntax(content);
+        if (syntaxErr) {
+          const err = new Error(`AST Syntax Error (line ${syntaxErr.line}, col ${syntaxErr.col}): ${syntaxErr.message}`);
+          this.emit('error', { type: 'AST_SYNTAX_ERROR', line: syntaxErr.line, col: syntaxErr.col, message: err.message });
+          if (this.container) this.renderErrorPlaceholder('AST Payload', err.message);
+          throw err;
+        }
         const parsed = this.parseAst(content);
         const scene = {
           id: (parsed && parsed.id) || id,
@@ -426,6 +504,12 @@
           uiControls: (parsed && parsed.uiControls) || null,
           computed: (parsed && parsed.computed) || [],
           physics: (parsed && parsed.physics) || null,
+          entityPools: (parsed && parsed.entityPools) || [],
+          collisions: (parsed && parsed.collisions) || [],
+          grids: (parsed && parsed.grids) || [],
+          clipTimelines: (parsed && parsed.clipTimelines) || [],
+          controls: (parsed && parsed.controls) || null,
+          skills: (parsed && parsed.skills) || [],
           actors: (parsed && parsed.actors) || [],
           staticElements: (parsed && parsed.staticElements) || [],
           astSource: content,
@@ -463,7 +547,8 @@
     }
 
     /**
-     * Loads an external standalone scene manifest (.json), AST file (.ast), or SVG (.svg) from a remote URL.
+     * Loads an external standalone cartridge (.astb, .ast, .svg, .ast.svg, or .json) from a same-origin
+     * or CORS-enabled HTTPS federated repository (enforcing strictSandbox for cross-origin sources).
      */
     async loadFromUrl(url, shouldPlay = false) {
       if (!url || typeof url !== 'string') {
@@ -490,22 +575,90 @@
             resolvedUrl = dynamicBase.replace(/\/$/, '') + url;
           }
         }
+        let isCrossOrigin = false;
         if (typeof window !== 'undefined' && window.location) {
           const parsedUrl = new URL(resolvedUrl, window.location.href);
-          const allowedProto = parsedUrl.protocol === 'http:' || parsedUrl.protocol === 'https:' || parsedUrl.protocol === 'file:';
-          const sameOrigin = parsedUrl.protocol === 'file:' ? window.location.protocol === 'file:' : parsedUrl.origin === window.location.origin;
-          if (!allowedProto || !sameOrigin) {
-            throw new Error('Blocked external URL: only same-origin resources or local file imports are allowed.');
+          const isHttps = parsedUrl.protocol === 'https:';
+          const isLocalDev = parsedUrl.protocol === 'http:' && (parsedUrl.hostname === 'localhost' || parsedUrl.hostname === '127.0.0.1');
+          const sameOrigin = parsedUrl.protocol === 'file:'
+            ? window.location.protocol === 'file:'
+            : parsedUrl.origin === window.location.origin;
+          if (!sameOrigin && !isHttps && !isLocalDev) {
+            throw new Error(`Blocked unsafe URL protocol "${parsedUrl.protocol}": external cartridges require HTTPS.`);
           }
+          isCrossOrigin = !sameOrigin;
           resolvedUrl = parsedUrl.href;
+        }
+        if (isCrossOrigin) {
+          this.strictSandbox = true;
         }
         const res = await fetch(resolvedUrl);
         if (!res.ok) {
           throw new Error(`HTTP ${res.status}: ${res.statusText}`);
         }
-        const text = await res.text();
-        const cleanUrl = url.split('?')[0];
+        const cleanUrl = resolvedUrl.split('?')[0].split('#')[0];
         const filename = cleanUrl.split('/').pop() || 'remote-asset';
+        const lowerFile = filename.toLowerCase();
+
+        // Companion SVG helper for federated .ast / .astb pairs (e.g. GitHub Pages repo)
+        const fetchSiblingSvg = async () => {
+          const svgUrl = cleanUrl.replace(/\.(astb|ast)$/i, '.svg');
+          if (svgUrl === cleanUrl) return '';
+          try {
+            const svgRes = await fetch(svgUrl);
+            if (svgRes.ok) {
+              const svgTxt = await svgRes.text();
+              if (svgTxt && svgTxt.includes('<svg')) return svgTxt;
+            }
+          } catch (_) {}
+          return '';
+        };
+
+        if (lowerFile.endsWith('.astb')) {
+          const buf = await res.arrayBuffer();
+          const u8 = new Uint8Array(buf);
+          const decompileFn = global.decompileBytecode || (typeof window !== 'undefined' ? window.decompileBytecode : null);
+          if (typeof decompileFn !== 'function') {
+            throw new Error('ASTB bytecode decoder not loaded.');
+          }
+          const decoded = decompileFn(u8);
+          if (!decoded || !decoded.id) {
+            throw new Error('Invalid or corrupted .astb bytecode header.');
+          }
+          const siblingSvg = await fetchSiblingSvg();
+          if (siblingSvg) {
+            decoded.svgText = siblingSvg;
+          }
+          decoded.rawBindings = decoded.bindings || decoded.rawBindings || [];
+          const loaded = this.loadSceneData(decoded, shouldPlay);
+          this.emit('fileloaded', { filename, type: 'astb-url', id: decoded.id });
+          return loaded;
+        }
+
+        const text = await res.text();
+        if (lowerFile.endsWith('.ast') && !text.includes('<svg')) {
+          const syntaxErr = this.validateAstSyntax(text);
+          if (syntaxErr) {
+            throw new Error(`AST Syntax Error in ${filename} (line ${syntaxErr.line}, col ${syntaxErr.col}): ${syntaxErr.message}`);
+          }
+          if (typeof global.parseAst !== 'function' && !(typeof window !== 'undefined' && typeof window.parseAst === 'function')) {
+            if (global.ASTLazyLoader && typeof global.ASTLazyLoader.ensureParser === 'function') {
+              await global.ASTLazyLoader.ensureParser();
+            }
+          }
+          const parsed = this.parseAst(text);
+          const siblingSvg = await fetchSiblingSvg();
+          const scene = Object.assign({}, parsed, {
+            id: (parsed && parsed.id) || filename.replace(/\.ast$/i, ''),
+            rawBindings: (parsed && parsed.bindings) || [],
+            astSource: text,
+            svgText: siblingSvg || ''
+          });
+          const loaded = this.loadSceneData(scene, shouldPlay);
+          this.emit('fileloaded', { filename, type: 'ast-url', id: scene.id });
+          return loaded;
+        }
+
         const contentType = (res.headers && typeof res.headers.get === 'function' && res.headers.get('content-type')) || 'text/plain';
         const blob = new Blob([text], { type: contentType });
         try {
@@ -516,7 +669,7 @@
         console.error('[AST Engine] Failed to load from URL:', url, err);
         this.emit('error', { type: 'URL_LOAD_ERROR', url, message: err.message });
         if (this.container) {
-          this.renderErrorPlaceholder(url, `Network error: ${err.message}`);
+          this.renderErrorPlaceholder(url, err.message);
         }
         throw err;
       }
