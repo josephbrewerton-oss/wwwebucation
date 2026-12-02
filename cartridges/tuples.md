@@ -13,8 +13,9 @@ Designed for **zero-JS authoring**, **zero-GC 60 FPS execution**, **offline air-
   - `(:for ...)` / `(:repeat ...)` expand **once at parse/compile time** into flat bindings.
   - Grouped `(:target ...)` and guarded `(:when ...)` flatten at parse time; guard predicates (`whenFn`) compile once at mount time.
   - `(let ...)` allocates a fixed closure-scoped `localSlots` array at compile time (0 per-frame heap allocations).
-- **Binary Parity**: Every binding form (including `:for`, grouped `:target`, and `:when` via `OP_BINDING_WHEN = 0x31`) compiles deterministically to `.astb` bytecode.
+- **Binary Parity**: Every binding form (including `:for`, grouped `:target`, `:when` via `OP_BINDING_WHEN = 0x31`, `:var`/`:on-enter` via `OP_BINDING_VAR = 0x32`, and `:entity-pool`/`:collide`/`:grid`/`:clip-timeline` via `OP_SCENE_EXT`) compiles deterministically to `.astb` bytecode.
 - **Screen-Reader Safety**: Hide inactive spreads/pages with `display: "none"` (never `opacity: 0` alone). Decorative shapes use `aria-hidden="true"`; interactive SVG `<g>` controls carry `role="button"`, `tabindex="0"`, and `aria-label`.
+- **Comment Safety**: Never place raw `(:keyword ...)` forms inside `;` comments — `extractSexprBlocks` scans top-level `(:...` delimiters.
 
 ---
 
@@ -44,7 +45,11 @@ Designed for **zero-JS authoring**, **zero-GC 60 FPS execution**, **offline air-
   (:bindings ...)             ; reactive SVG / 3D / var bindings (flat & nested)
   (:gestures ...)             ; pointer, keyboard & nested action pipelines
   (:physics ...)              ; rigid bodies & springs (optional)
-  (:emitters ...)             ; SoA particle pools & obstacles (optional)
+  (:emitters ...)             ; legacy SoA particle pools & obstacles (optional)
+  (:entity-pool ...)          ; zero-GC SoA pooled SVG <use> entities (optional, repeatable)
+  (:collide ...)              ; SoA pool-vs-pool or pool-vs-point/box collisions (optional, repeatable)
+  (:grid ...)                 ; Uint8Array 2D tilemap / cellular automata grid (optional, repeatable)
+  (:clip-timeline ...)        ; independent Flash-style frame/morph timeline (optional, repeatable)
   (:state-machines ...)       ; finite state automata (optional)
   (:scope ...)                ; live oscilloscope plotter (optional)
   (:ledger ...)               ; live data table / balance ledger (optional)
@@ -152,8 +157,9 @@ Bindings map reactive expressions to SVG DOM attributes, text nodes, 3D projecte
   (:text :target "#title" :expr "(nth pageIdx 'Cover' 'Chapter 1')")
   ; Shorthand :attr form
   (:attr :target "#bar" :name "width" :expr "(* progress 240)")
-  ; Per-tick state variable update
-  (:var :name "angle" :expr "(% (+ angle (* speed 2)) 360)")
+  ; Per-tick state variable update (with optional :when or rising-edge :on-enter)
+  (:var "angle" :expr "(% (+ angle (* speed 2)) 360)")
+  (:var "laps" :expr "(+ laps 1)" :on-enter "crossedFinishLine")
 )
 ```
 
@@ -255,13 +261,14 @@ Skills live declaratively in `static/player/player-gestures.ast` and are activat
 - **`(:key :code "ArrowRight" ...)`** — Scoped keyboard shortcut.
 
 ### 6.3 Flat Declarative Gesture Attributes
-`(:action "step-slide" | "goto-slide" | "<registered>")`, `:delta`, `:count`, `:from-attr`, `:set-var`, `:val`, `:toggle-var`, `:step-var`, `:min`, `:max`, `:clear-var`, `:reset-var`, `:reset-val`, `:tone`, `:speak`, `:speak-var`, `:fallback-var`, `:speak-attr`, `:speak-rate-var`, `:speak-pitch`, `:if`.
+`(:action "step-slide" | "goto-slide" | "spawn" | "despawn" | "grid-set" | "grid-toggle" | "grid-step" | "grid-clear" | "clip-play" | "clip-stop" | "clip-goto" | "<registered>")`, `:pool`, `:grid`, `:clip`, `:frame`, `:delta`, `:count`, `:from-attr`, `:attr`, `:set-var`, `:val`, `:val-expr`, `:toggle-var`, `:step-var`, `:min`, `:max`, `:clear-var`, `:reset-var`, `:reset-val`, `:tone`, `:tone-expr`, `:speak`, `:speak-var`, `:fallback-var`, `:speak-attr`, `:speak-rate-var`, `:speak-pitch`, `:if`.
+When `:attr "data-foo"` is set on a gesture, `_attr` is automatically bound inside Pure-Lisp `:if`, `:val-expr`, and `:tone-expr` expressions (zero allocation).
 
 ### 6.4 Composable Nested Gesture Action Trees (`:seq` & `:if`)
 Replace ad-hoc inline JS with arbitrarily nested, zero-JS declarative action pipelines inside any `:clickable`, `:holdable`, or `:key` gesture:
 ```lisp
 (:gestures
-  (:clickable :target ".word-tile"
+  (:clickable :target ".word-tile" :attr "data-word"
     (:seq
       (:set-var "activeWord" :from-attr "data-word")
       (:if "(= phonicsMode 1)"
@@ -276,13 +283,14 @@ Replace ad-hoc inline JS with arbitrarily nested, zero-JS declarative action pip
 ```
 Supported nested step forms:
 - `(:seq <step1> <step2> ...)` — Execute child steps in order.
-- `(:if "<cond>" <then-step> [<else-step>])` — Branch using Pure-Lisp predicate (evaluated against live `vars` and `t`).
-- `(:set-var "name" :val 1)` or `(:set-var "name" :from-attr "data-val")`
+- `(:if "<cond>" <then-step> [<else-step>])` — Branch using Pure-Lisp predicate (evaluated against live `vars`, `_attr`, and `t`).
+- `(:set-var "name" :val 1)` / `(:set-var "name" :from-attr "data-val")` / `(:set-var "name" :val-expr "(+ x 1)")`
 - `(:toggle-var "name")`
 - `(:step-var "name" :delta 1 :min 0 :max 10)`
 - `(:clear-var "name")` / `(:reset-var "name" :val 0)`
 - `(:action "step-slide" :delta 1 :count 5)` / `(:action "goto-slide" :from-attr "data-page" :count 5)`
-- `(:tone "523.25")` — Procedural Web Audio ping (Hz).
+- `(:action "spawn" :pool "probes")` / `(:action "clip-play" :clip "flare")` / `(:action "grid-step" :grid "life")`
+- `(:tone "523.25")` or `(:tone :expr "(if hit 880 330)")` — Procedural Web Audio ping (Hz).
 - `(:speak "Well done!")` / `(:speak-var "activeWord" :fallback-var "pageText")` / `(:speak-attr "data-word")`
 
 ### 6.5 Hypervisor-Gated Site Directives
@@ -324,6 +332,46 @@ Structure-of-Arrays (SoA) fixed-capacity particle pool:
 ### Live Instruments (`:scope` & `:ledger`)
 - **Oscilloscope**: `(:scope :target "#scope-path" :var "displacement" :samples 120 :min -100 :max 100)`
 - **Ledger**: `(:ledger :target "#ledger-rows" :columns ("t" "V" "I"))`
+
+### Flash-Harvested Native Arcade & Timeline Primitives (`ast-arcade-runtime.js`)
+Strictly lazy-loaded on demand (`0 KB` added to initial SPA boot) and encoded losslessly in `.astb` via `OP_SCENE_EXT`.
+
+1. **Zero-GC SoA Typed Entity Pools (`:entity-pool`)**:
+   Pre-allocates `Float32Array` slots and pooled SVG `<use href="#sym-...">` nodes inside `:container`. Numeric spawn coords (`:spawn-x`, `:spawn-y`, `:spawn-vx`, `:spawn-vy`) accept literals, `:vars`/`:computed` names, or Pure-Lisp expressions.
+   ```lisp
+   (:entity-pool :id "sparks" :symbol "#sym-spark" :container "#spark-layer"
+     :capacity 16 :initial-count 0 :auto-spawn-rate 0 :radius 8 :ttl 0.6 :drag 2.5
+     :bounds "despawn" :bounds-rect "0 0 800 480"
+     :spawn-x "tailX" :spawn-y "tailY" :spawn-vx "tailVx" :spawn-vy "tailVy"
+     :spawn-jitter-vx 18 :spawn-jitter-vy 18)
+   ```
+   Bounds modes: `"despawn"` | `"bounce"` | `"clamp"` | `"wrap"`. Trigger manual spawns via `(:clickable :target "#btn" :action "spawn" :pool "sparks")`.
+
+2. **Native Pool Collisions (`:collide`)**:
+   Evaluates circle or AABB (`:shape "circle" | "aabb"`) hits between two pools (`:a "probes" :b "comets"`) or a pool and dynamic/static coordinates (`:b-x "carX" :b-y "carY" :b-r 22`):
+   ```lisp
+   (:collide :a "probes" :b-x 400 :b-y 240 :b-r 34 :shape "circle"
+     :despawn-a true :inc-var "score" :delta 1 :spawn-pool "sparks"
+     :sound "880" :clip-play "flare-loop")
+   ```
+
+3. **2D Tilemap & Cellular Automata Grids (`:grid`)**:
+   Flat `Uint8Array` grid rendered into pooled SVG cells with optional built-in automata rules (`:rule "none" | "life" | "brians-brain" | "fall-sand"`):
+   ```lisp
+   (:grid :id "board" :container "#grid-layer" :cols 16 :rows 12 :cell-size 24
+     :x 80 :y 60 :rule "life" :fps 6 :autoplay false
+     :palette ("#0f172a" "#38bdf8" "#f59e0b"))
+   ```
+
+4. **Independent Symbol Timelines (`:clip-timeline`)**:
+   Flash MovieClip-style self-clocked animations running independently of main timeline `t`:
+   - `:mode "visibility"` — cycles `display` across child element IDs (`:frames ("#f0" "#f1" "#f2")`)
+   - `:mode "href"` — cycles `<use href="...">` symbols across `<defs>` IDs
+   - `:mode "morph"` — smoothly interpolates SVG `<path d="...">` strings across keyframes
+   ```lisp
+   (:clip-timeline :id "flame" :target "#boost-flame" :mode "morph" :fps 12 :loop true :autoplay true
+     :frames ("M -18 -5 L -36 0 L -18 5 Z" "M -18 -6 L -48 0 L -18 6 Z"))
+   ```
 
 ---
 
@@ -417,3 +465,31 @@ A 5-page interactive phonics storybook using `:use-skill`, `:for`, grouped `:tar
           (:seq (:speak-attr "data-word") (:tone "659.25"))))))
 )
 ```
+
+---
+
+## 10. External & Federated Cartridge Repositories (Zero Engine Duplication)
+
+Cartridges authored outside this repository (for example in a dedicated GitHub Pages repo) do **not** need a copy of the player engine. Host only your `.svg` + `.ast` (or compiled `.astb` / single-file `.ast.svg`) alongside a minimal `manifest.json`:
+
+```json
+{
+  "version": "1.0.0",
+  "scenes": [
+    {
+      "id": "seed-frame-starter",
+      "title": "Bespoke Frame & Mount Visualiser",
+      "stage": "CUSTOM STUDIO",
+      "type": "Sim",
+      "svgFile": "./seed-frame-starter.svg",
+      "astFile": "./seed-frame-starter.ast",
+      "astbFile": "./seed-frame-starter.astb"
+    }
+  ]
+}
+```
+
+Load on demand from any hosted instance of the Lumina AST Player:
+- **Single cartridge**: `player/index.html?src=https://<user>.github.io/<repo>/seed-frame-starter.ast&mode=suite`
+- **Federated catalog**: `player/index.html?manifest=https://<user>.github.io/<repo>/manifest.json`
+
