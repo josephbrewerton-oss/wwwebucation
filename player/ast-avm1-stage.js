@@ -438,6 +438,14 @@
       return mapEventKeyToFlashCode(payload);
     }
 
+    _resolveFlashAsciiFromEvent(payload, kc) {
+      const k = payload && typeof payload.key === 'string' ? payload.key : '';
+      if (k.length === 1) return k.charCodeAt(0);
+      if (kc === 8 || kc === 9 || kc === 13 || kc === 27 || kc === 32) return kc;
+      if (kc === 46) return 127;
+      return 0;
+    }
+
     _syncAstKeyState(payload, isDown) {
       if (!this.engine) return;
       if (typeof this.engine.setKeyBindingState === 'function') {
@@ -879,7 +887,7 @@
             } else if (kc === 9 && self._cycleEditableTextFocus(shiftHeld ? -1 : 1)) {
               consumed = true;
             }
-            const ascii = (payload.key && payload.key.length === 1) ? payload.key.charCodeAt(0) : kc;
+            const ascii = self._resolveFlashAsciiFromEvent(payload, kc);
             self.triggerKeyDown(kc, ascii);
             return { consumed, exclusive: true };
           },
@@ -943,7 +951,7 @@
         } else if (kc === 32 || (kc >= 37 && kc <= 40) || kc === 9) {
           if (typeof e.preventDefault === 'function') e.preventDefault();
         }
-        const ascii = (e.key && e.key.length === 1) ? e.key.charCodeAt(0) : kc;
+        const ascii = this._resolveFlashAsciiFromEvent(e, kc);
         this.triggerKeyDown(kc, ascii);
       };
       this._onKeyUp = (e) => {

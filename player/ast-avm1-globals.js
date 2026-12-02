@@ -35,7 +35,10 @@
           }
           return down;
         },
-        getCode() { return vm._lastKeyCode; },
+        getCode() {
+          vm._dbgKeyGetCodeCalls = (vm._dbgKeyGetCodeCalls || 0) + 1;
+          return vm._lastKeyCode;
+        },
         getAscii() { return vm._lastKeyAscii; },
         isToggled(code) { return vm._toggledKeys.has(Number(code) | 0); },
         addListener(obj) {
@@ -750,7 +753,7 @@
       };
       g.targetPath = function (target) {
         const tgt = vm._resolveTargetPath(target, (this && this._isMovieClip) ? this : vm.rootClip);
-        return tgt && tgt._isMovieClip ? tgt.getTargetPath() : undefined;
+        return tgt && tgt._isMovieClip ? (tgt.getDotPath ? tgt.getDotPath() : tgt.getTargetPath()) : undefined;
       };
       g.setInterval = function (...args) {
         const id = vm._nextIntervalId++;
