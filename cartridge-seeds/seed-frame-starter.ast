@@ -1,0 +1,204 @@
+(:scene :id "seed-frame-starter" :title "Bespoke Frame & Mount Visualiser (Seed)" :stage "FRAMING STUDIO" :type "Sim" :duration 12.0
+
+  (:controls
+    :xray true
+    :whiteboard false
+    :audio true
+    :param-hud true)
+
+  (:vars (
+    (:var :name "sizeIdx" :val 0 :min 0 :max 3 :step 1 :label "Print Size Preset")
+    (:var :name "frameIdx" :val 0 :min 0 :max 4 :step 1 :label "Moulding Finish")
+    (:var :name "mountIdx" :val 0 :min 0 :max 3 :step 1 :label "Mountboard Colour")
+    (:var :name "wallIdx" :val 0 :min 0 :max 3 :step 1 :label "Wall Colour")
+    (:var :name "mountMm" :val 50 :min 0 :max 100 :step 5 :label "Mount Width (mm)")
+    (:var :name "mouldMm" :val 28 :min 14 :max 60 :step 2 :label "Moulding Width (mm)")
+    (:var :name "doubleMount" :val false :label "Double Mount Reveal")
+    (:var :name "bottomWeight" :val true :label "Optical Bottom Weight (+12mm)")
+    (:var :name "museumGlass" :val false :label "99% UV Museum AR99 Glass")
+  ))
+
+  (:inputs (
+    (:slider :var "mountMm" :label "Mount Width (mm)" :min 0 :max 100 :step 5)
+    (:slider :var "mouldMm" :label "Moulding Width (mm)" :min 14 :max 60 :step 2)
+    (:switch :var "doubleMount" :label "Double Mount")
+    (:switch :var "bottomWeight" :label "Bottom Weight (+12mm)")
+    (:switch :var "museumGlass" :label "99% UV Museum Glass")
+  ))
+
+  (:computed (
+    ;; Real-world print dimensions in mm (A4, A3, A2, Fotofit 10x8")
+    (:name "artWmm" :expr "(nth sizeIdx 210 297 420 203)")
+    (:name "artHmm" :expr "(nth sizeIdx 297 420 594 254)")
+    (:name "sizeLabel" :expr "(nth sizeIdx 'A4' 'A3' 'A2' '10×8\"')")
+    (:name "bwExtra" :expr "(if (and bottomWeight (> mountMm 0)) 12 0)")
+
+    ;; True Workshop Outer Dimensions in mm (accounting for 5mm rebate overlap each side)
+    (:name "outerWmm" :expr "(round (+ artWmm (* 2 mountMm) (* 2 mouldMm) -10))")
+    (:name "outerHmm" :expr "(round (+ artHmm (* 2 mountMm) bwExtra (* 2 mouldMm) -10))")
+
+    ;; Auto-fit SVG visual scale inside the 380x350 gallery frame zone centered at (260, 240)
+    (:name "pxScale" :expr "(min (/ 330.0 (max 100 outerWmm)) (/ 330.0 (max 100 outerHmm)))")
+    (:name "oW" :expr "(round (* outerWmm pxScale))")
+    (:name "oH" :expr "(round (* outerHmm pxScale))")
+    (:name "mPx" :expr "(max 8 (round (* mouldMm pxScale)))")
+    (:name "mtPx" :expr "(round (* mountMm pxScale))")
+    (:name "bwPx" :expr "(round (* bwExtra pxScale))")
+
+    ;; Frame outer rectangle & inner rebate rectangle coordinates
+    (:name "ox1" :expr "(round (- 260 (/ oW 2)))")
+    (:name "oy1" :expr "(round (- 242 (/ oH 2)))")
+    (:name "ox2" :expr "(+ ox1 oW)")
+    (:name "oy2" :expr "(+ oy1 oH)")
+    (:name "ix1" :expr "(+ ox1 mPx)")
+    (:name "iy1" :expr "(+ oy1 mPx)")
+    (:name "ix2" :expr "(- ox2 mPx)")
+    (:name "iy2" :expr "(- oy2 mPx)")
+    (:name "inW" :expr "(max 20 (- ix2 ix1))")
+    (:name "inH" :expr "(max 20 (- iy2 iy1))")
+
+    ;; Artwork aperture rectangle inside the mountboard
+    (:name "ax1" :expr "(+ ix1 mtPx)")
+    (:name "ay1" :expr "(+ iy1 mtPx)")
+    (:name "aw" :expr "(max 28 (- inW (* 2 mtPx)))")
+    (:name "ah" :expr "(max 28 (- inH (* 2 mtPx) bwPx))")
+    (:name "aCx" :expr "(round (+ ax1 (/ aw 2)))")
+    (:name "aCy" :expr "(round (+ ay1 (/ ah 2)))")
+    (:name "motifSx" :expr "(fixed (/ aw 136.0) 3)")
+    (:name "motifSy" :expr "(fixed (/ ah 200.0) 3)")
+
+    ;; True 45-degree mitred rail polygons (top, right, bottom, left)
+    (:name "ptsTop" :expr "(concat ox1 ',' oy1 ' ' ox2 ',' oy1 ' ' ix2 ',' iy1 ' ' ix1 ',' iy1)")
+    (:name "ptsRight" :expr "(concat ox2 ',' oy1 ' ' ox2 ',' oy2 ' ' ix2 ',' iy2 ' ' ix2 ',' iy1)")
+    (:name "ptsBottom" :expr "(concat ox1 ',' oy2 ' ' ox2 ',' oy2 ' ' ix2 ',' iy2 ' ' ix1 ',' iy2)")
+    (:name "ptsLeft" :expr "(concat ox1 ',' oy1 ' ' ix1 ',' iy1 ' ' ix1 ',' iy2 ' ' ox1 ',' oy2)")
+
+    ;; Finish palettes (Oak, Black Ash, White Obeche, Brushed Aluminium, Antique Gilt)
+    (:name "frameName" :expr "(nth frameIdx 'Natural Oak' 'Black Ash' 'White Obeche' 'Aluminium' 'Antique Gilt')")
+    (:name "cTop" :expr "(nth frameIdx '#c89e6f' '#334155' '#f8fafc' '#cbd5e1' '#cfa654')")
+    (:name "cLeft" :expr "(nth frameIdx '#b78c5d' '#263142' '#e2e8f0' '#94a3b8' '#b88f3f')")
+    (:name "cRight" :expr "(nth frameIdx '#a3784a' '#1e293b' '#cbd5e1' '#64748b' '#9e772d')")
+    (:name "cBot" :expr "(nth frameIdx '#8b6239' '#0f172a' '#94a3b8' '#475569' '#825e1e')")
+    (:name "cStroke" :expr "(nth frameIdx '#5c3d1e' '#020617' '#94a3b8' '#334155' '#5c4110')")
+
+    ;; Mountboard & Wall palettes
+    (:name "mountFill" :expr "(nth mountIdx '#f8fafc' '#f5efe0' '#cbd5e1' '#1e293b')")
+    (:name "doubleFill" :expr "(nth mountIdx '#1e293b' '#78350f' '#0f172a' '#f5efe0')")
+    (:name "wallFill" :expr "(nth wallIdx '#f1f5f9' '#9caf9d' '#334155' '#d6c5b3')")
+
+    ;; Specular glazing polygon clipped to inner rebate
+    (:name "glazePath" :expr "(concat 'M ' (+ ix1 8) ' ' iy1 ' L ' (+ ix1 (round (* inW 0.44))) ' ' iy1 ' L ' (+ ix1 (round (* inW 0.14))) ' ' iy2 ' L ' ix1 ' ' iy2 ' Z')")
+    (:name "glazeOpacity" :expr "(if museumGlass 0.08 0.72)")
+
+    ;; Live Labels & Workshop Spec Readouts
+    (:name "captionText" :expr "(concat sizeLabel ' Print • ' frameName ' • ' mountMm 'mm Mount')")
+    (:name "outerText" :expr "(concat 'Outer: ' outerWmm ' × ' outerHmm ' mm')")
+    (:name "detailText" :expr "(concat 'Mount ' mountMm 'mm • Moulding ' mouldMm 'mm • ' (if museumGlass 'AR99' 'Float'))")
+  ))
+
+  ;; Flash-Harvested Native Pool: subtle gold sparkle when toggling 99% UV Museum Glass
+  (:entity-pool :id "glints" :symbol "#sym-glint" :container "#glint-layer" :capacity 8 :radius 7 :ttl 0.55 :drag 2.2 :bounds "despawn" :bounds-rect "0 0 520 480" :spawn-x "260" :spawn-y "240" :spawn-jitter-x 95 :spawn-jitter-y 110 :spawn-vx 0 :spawn-vy -24)
+
+  (:gestures (
+    ;; Size Preset Buttons (compile-time :for loop)
+    (:for i (0 3)
+      (:clickable :target "[data-size='{{i}}']" :set-var "sizeIdx" :val {{i}} :tone 523.25))
+
+    ;; Moulding Finish Swatches
+    (:for i (0 4)
+      (:clickable :target "[data-frame='{{i}}']" :set-var "frameIdx" :val {{i}} :tone 587.33))
+
+    ;; Mountboard Swatches
+    (:for i (0 3)
+      (:clickable :target "[data-mount='{{i}}']" :set-var "mountIdx" :val {{i}} :tone 659.25))
+
+    ;; Gallery Wall Swatches
+    (:for i (0 3)
+      (:clickable :target "[data-wall='{{i}}']" :set-var "wallIdx" :val {{i}} :tone 440))
+
+    ;; Mount & Glazing Toggles (zero-JS :seq pipeline with :action "spawn")
+    (:clickable :target "#btn-double-mount" :toggle-var "doubleMount" :tone 698.46)
+    (:clickable :target "#btn-bottom-weight" :toggle-var "bottomWeight" :tone 698.46)
+    (:clickable :target "#btn-museum-glass"
+      (:seq
+        (:toggle-var "museumGlass")
+        (:action "spawn" :pool "glints")
+        (:tone :expr "(if museumGlass 880 392)")))
+  ))
+
+  (:bindings (
+    ;; Gallery Wall Backdrop
+    (:target "#wall-bg" :attr "fill" :expr "wallFill")
+
+    ;; True 45° Mitred Moulding Rails
+    (:target "#rail-top" (:attr "points" :expr "ptsTop") (:attr "fill" :expr "cTop") (:attr "stroke" :expr "cStroke"))
+    (:target "#rail-right" (:attr "points" :expr "ptsRight") (:attr "fill" :expr "cRight") (:attr "stroke" :expr "cStroke"))
+    (:target "#rail-bottom" (:attr "points" :expr "ptsBottom") (:attr "fill" :expr "cBot") (:attr "stroke" :expr "cStroke"))
+    (:target "#rail-left" (:attr "points" :expr "ptsLeft") (:attr "fill" :expr "cLeft") (:attr "stroke" :expr "cStroke"))
+
+    ;; Conservation Mountboard & Guarded Double-Mount Under-Reveal
+    (:target "#mount-outer"
+      (:attr "x" :expr "ix1") (:attr "y" :expr "iy1")
+      (:attr "width" :expr "inW") (:attr "height" :expr "inH")
+      (:attr "fill" :expr "mountFill"))
+
+    (:target "#mount-double" :attr "display" :expr "(if (and doubleMount (> mountMm 0)) 'inline' 'none')")
+    (:when "(and doubleMount (> mountMm 0))"
+      (:target "#mount-double"
+        (:attr "x" :expr "(- ax1 5)") (:attr "y" :expr "(- ay1 5)")
+        (:attr "width" :expr "(+ aw 10)") (:attr "height" :expr "(+ ah 10)")
+        (:attr "fill" :expr "doubleFill")))
+
+    ;; Artwork Aperture & Vector Landscape Scale
+    (:target "#art-sky" (:attr "x" :expr "ax1") (:attr "y" :expr "ay1") (:attr "width" :expr "aw") (:attr "height" :expr "ah"))
+    (:target "#art-border" (:attr "x" :expr "ax1") (:attr "y" :expr "ay1") (:attr "width" :expr "aw") (:attr "height" :expr "ah"))
+    (:target "#art-motif" :attr "transform" :expr "(concat 'translate(' aCx ',' aCy ') scale(' motifSx ',' motifSy ')')")
+
+    ;; Glazing Specular Glare Strip
+    (:target "#glaze-reflection"
+      (:attr "d" :expr "glazePath")
+      (:attr "opacity" :expr "glazeOpacity"))
+
+    ;; Live Dimension Callout Guides
+    (:target "#dim-w-line" (:attr "x1" :expr "ox1") (:attr "y1" :expr "(- oy1 14)") (:attr "x2" :expr "ox2") (:attr "y2" :expr "(- oy1 14)"))
+    (:target "#dim-w-pill" (:attr "y" :expr "(- oy1 24)"))
+    (:target "#dim-w-text" (:attr "y" :expr "(- oy1 11.5)") (:attr "textContent" :expr "(concat outerWmm ' mm')"))
+    (:target "#dim-h-line" (:attr "x1" :expr "(- ox1 14)") (:attr "y1" :expr "oy1") (:attr "x2" :expr "(- ox1 14)") (:attr "y2" :expr "oy2"))
+    (:target "#dim-h-pill" (:attr "x" :expr "(max 8 (- ox1 68))"))
+    (:target "#dim-h-text" (:attr "x" :expr "(+ (max 8 (- ox1 68)) 26)") (:attr "textContent" :expr "(concat outerHmm 'mm')"))
+
+    ;; Active Button Highlights via Compile-Time :for Loops
+    (:for i (0 3)
+      (:target "#sz-btn-{{i}}"
+        (:attr "fill" :expr "(if (= sizeIdx {{i}}) '#0284c7' '#1e293b')")
+        (:attr "stroke" :expr "(if (= sizeIdx {{i}}) '#38bdf8' '#334155')")))
+    (:for i (0 4)
+      (:target "#fr-btn-{{i}}"
+        (:attr "stroke" :expr "(if (= frameIdx {{i}}) '#38bdf8' '#475569')")
+        (:attr "stroke-width" :expr "(if (= frameIdx {{i}}) 2.2 1.2)")))
+    (:for i (0 3)
+      (:target "#mt-btn-{{i}}"
+        (:attr "stroke" :expr "(if (= mountIdx {{i}}) '#38bdf8' '#475569')")
+        (:attr "stroke-width" :expr "(if (= mountIdx {{i}}) 2.2 1.2)")))
+    (:for i (0 3)
+      (:target "#wl-btn-{{i}}"
+        (:attr "stroke" :expr "(if (= wallIdx {{i}}) '#38bdf8' '#475569')")
+        (:attr "stroke-width" :expr "(if (= wallIdx {{i}}) 2.2 1.2)")))
+
+    ;; Toggle Button States & Workshop Spec Readout
+    (:target "#opt-double-bg"
+      (:attr "fill" :expr "(if doubleMount '#0c4a6e' '#1e293b')")
+      (:attr "stroke" :expr "(if doubleMount '#38bdf8' '#475569')"))
+    (:target "#opt-bw-bg"
+      (:attr "fill" :expr "(if bottomWeight '#0c4a6e' '#1e293b')")
+      (:attr "stroke" :expr "(if bottomWeight '#38bdf8' '#475569')"))
+    (:target "#opt-glass-bg"
+      (:attr "fill" :expr "(if museumGlass '#064e3b' '#1e293b')")
+      (:attr "stroke" :expr "(if museumGlass '#34d399' '#475569')"))
+    (:target "#opt-glass-text" :attr "textContent" :expr "(if museumGlass 'Glazing: 99% UV Museum AR99 (<1% Glare)' 'Glazing: Standard 2mm Float (8% Glare)')")
+
+    (:target "#gallery-caption" :attr "textContent" :expr "captionText")
+    (:target "#spec-outer-text" :attr "textContent" :expr "outerText")
+    (:target "#spec-detail-text" :attr "textContent" :expr "detailText")
+  ))
+)

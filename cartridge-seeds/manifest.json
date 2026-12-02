@@ -1,0 +1,16 @@
+{
+  "version": "1.0.0",
+  "name": "Standalone AST Cartridge Seed Catalog",
+  "description": "External federated cartridge repository loaded on demand via ?manifest= without duplicating the Lumina AST Player engine.",
+  "scenes": [
+    {
+      "id": "seed-frame-starter",
+      "title": "Bespoke Frame & Mount Visualiser (Seed)",
+      "stage": "FRAMING STUDIO",
+      "type": "Sim",
+      "svgFile": "./seed-frame-starter.svg",
+      "astFile": "./seed-frame-starter.ast",
+      "astbFile": "./seed-frame-starter.astb"
+    }
+  ]
+}

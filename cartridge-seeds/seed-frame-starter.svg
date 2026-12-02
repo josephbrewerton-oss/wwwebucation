@@ -1,0 +1,247 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 480" width="800" height="480">
+  <defs>
+    <!-- Gallery Spotlight & Architectural Wall Gradients -->
+    <radialGradient id="wallSpot" cx="50%" cy="22%" r="72%">
+      <stop offset="0%" stop-color="#ffffff" stop-opacity="0.32" />
+      <stop offset="65%" stop-color="#ffffff" stop-opacity="0.04" />
+      <stop offset="100%" stop-color="#0f172a" stop-opacity="0.18" />
+    </radialGradient>
+    <linearGradient id="glazeSheen" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#ffffff" stop-opacity="0" />
+      <stop offset="38%" stop-color="#ffffff" stop-opacity="0.58" />
+      <stop offset="52%" stop-color="#e0f2fe" stop-opacity="0.22" />
+      <stop offset="68%" stop-color="#ffffff" stop-opacity="0" />
+    </linearGradient>
+    <!-- Sample Fine-Art Watercolour Landscape Gradients -->
+    <linearGradient id="artSky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#dbeafe" />
+      <stop offset="55%" stop-color="#fef3c7" />
+      <stop offset="100%" stop-color="#fed7aa" />
+    </linearGradient>
+    <linearGradient id="artWater" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#60a5fa" />
+      <stop offset="100%" stop-color="#1e3a8a" />
+    </linearGradient>
+    <filter id="frameShadow" x="-15%" y="-15%" width="140%" height="140%">
+      <feDropShadow dx="4" dy="10" stdDeviation="7" flood-color="#0f172a" flood-opacity="0.38" />
+    </filter>
+    <filter id="bevelShadow" x="-10%" y="-10%" width="120%" height="120%">
+      <feDropShadow dx="0" dy="1.2" stdDeviation="1.4" flood-color="#0f172a" flood-opacity="0.32" />
+    </filter>
+    <!-- Reusable Conservation Sparkle Symbol -->
+    <g id="sym-glint">
+      <polygon points="0,-7 1.6,-1.6 7,0 1.6,1.6 0,7 -1.6,1.6 -7,0 -1.6,-1.6" fill="#fef08a" opacity="0.9" />
+    </g>
+  </defs>
+
+  <!-- Left Gallery Wall Backdrop (x: 0..520) -->
+  <rect id="wall-bg" x="0" y="0" width="520" height="480" fill="#f1f5f9" />
+  <rect x="0" y="0" width="520" height="480" fill="url(#wallSpot)" pointer-events="none" />
+
+  <!-- Subtle Wall Dado Rail for Architectural Scale -->
+  <line x1="0" y1="434" x2="520" y2="434" stroke="#0f172a" stroke-opacity="0.09" stroke-width="2" />
+  <line x1="0" y1="438" x2="520" y2="438" stroke="#ffffff" stroke-opacity="0.35" stroke-width="1" />
+
+  <!-- Top Gallery Caption Pill -->
+  <g transform="translate(18, 16)">
+    <rect width="268" height="28" rx="8" fill="#0f172a" fill-opacity="0.86" />
+    <text id="gallery-caption" x="14" y="18" fill="#f8fafc" font-family="sans-serif" font-size="11" font-weight="700">
+      A4 Print • Natural Oak • 50mm Mount
+    </text>
+  </g>
+
+  <!-- Live Outer-Dimension Width Callout (Top of Frame) -->
+  <g id="dim-width-group" pointer-events="none"
+     data-pedagogical="outer-dimensions"
+     data-pedagogical-title="Exact Outer Frame Dimensions"
+     data-pedagogical-eq="Outer = Art + 2×Mount + 2×Moulding − 2×Rebate"
+     data-pedagogical-desc="Calculates true workshop cutting dimensions in millimetres, including optical bottom weighting and standard 5 mm rebate overlap.">
+    <line id="dim-w-line" x1="150" y1="68" x2="370" y2="68" stroke="#334155" stroke-width="1.2" stroke-dasharray="3 2" />
+    <rect id="dim-w-pill" x="218" y="56" width="84" height="18" rx="5" fill="#0f172a" fill-opacity="0.88" />
+    <text id="dim-w-text" x="260" y="68.5" text-anchor="middle" fill="#38bdf8" font-family="monospace" font-size="10" font-weight="800">356 mm</text>
+  </g>
+
+  <!-- Live Outer-Dimension Height Callout (Left of Frame) -->
+  <g id="dim-height-group" pointer-events="none">
+    <line id="dim-h-line" x1="118" y1="92" x2="118" y2="376" stroke="#334155" stroke-width="1.2" stroke-dasharray="3 2" />
+    <rect id="dim-h-pill" x="62" y="225" width="52" height="18" rx="5" fill="#0f172a" fill-opacity="0.88" />
+    <text id="dim-h-text" x="88" y="237.5" text-anchor="middle" fill="#38bdf8" font-family="monospace" font-size="9.5" font-weight="800">443mm</text>
+  </g>
+
+  <!-- Bespoke Framed Artwork Assembly (Centered at 260, 238) -->
+  <g id="frame-assembly" filter="url(#frameShadow)">
+    <!-- Conservation Mountboard Outer Plate -->
+    <rect id="mount-outer" x="155" y="96" width="210" height="284" fill="#f8fafc"
+          data-pedagogical="mountboard"
+          data-pedagogical-title="Acid-Free Conservation Mountboard"
+          data-pedagogical-eq="45° Precision Bevel Cut (1.4 mm Core)"
+          data-pedagogical-desc="Separates artwork from the glazing to prevent condensation transfer and frames the image with clean optical breathing space." />
+
+    <!-- Optional Double-Mount Accent Under-Mount (visible when doubleMount = true) -->
+    <rect id="mount-double" x="180" y="122" width="160" height="232" fill="#1e293b" stroke="#ffffff" stroke-width="1.4" display="none" />
+
+    <!-- Inner Artwork Aperture + Crisp 45° White Bevel -->
+    <g id="artwork-group" filter="url(#bevelShadow)">
+      <rect id="art-sky" x="186" y="128" width="148" height="220" fill="url(#artSky)" stroke="#ffffff" stroke-width="2" />
+      <!-- Vector Fine-Art Landscape Motif (scales dynamically to aperture via transform) -->
+      <g id="art-motif" transform="translate(260, 238) scale(1, 1)" pointer-events="none">
+        <circle cx="24" cy="-42" r="18" fill="#fbbf24" opacity="0.85" />
+        <path d="M -68 20 Q -34 -34 2 8 Q 30 -24 68 18 L 68 55 L -68 55 Z" fill="#475569" opacity="0.72" />
+        <path d="M -68 34 Q -18 -6 22 24 Q 46 8 68 30 L 68 78 L -68 78 Z" fill="#1e293b" opacity="0.88" />
+        <rect x="-68" y="42" width="136" height="58" fill="url(#artWater)" opacity="0.82" />
+        <line x1="-38" y1="56" x2="36" y2="56" stroke="#fef3c7" stroke-width="1.6" opacity="0.65" />
+        <line x1="-22" y1="65" x2="26" y2="65" stroke="#fef3c7" stroke-width="1.2" opacity="0.5" />
+      </g>
+      <!-- Aperture Crisp Inner Hairline -->
+      <rect id="art-border" x="186" y="128" width="148" height="220" fill="none" stroke="#cbd5e1" stroke-width="1.2" />
+    </g>
+
+    <!-- Glazing Specular Reflection Band (Float Glass vs 99% UV Museum AR99) -->
+    <path id="glaze-reflection" d="M 162 104 L 240 104 L 180 370 L 162 370 Z" fill="url(#glazeSheen)" opacity="0.72" pointer-events="none"
+          data-pedagogical="glazing-tier"
+          data-pedagogical-title="Glazing Specular Reflection &amp; UV Shield"
+          data-pedagogical-eq="Standard Float ~8% glare  vs  Museum AR99 &lt;1% glare"
+          data-pedagogical-desc="Switch between Standard 2 mm Float Glass and 99% UV Anti-Reflective Museum Glass to compare clarity and reflection suppression." />
+
+    <!-- True 45° Mitred Frame Moulding (4 Independent Rails for Authentic Bevel Shading) -->
+    <g id="moulding-rails"
+       data-pedagogical="mitred-moulding"
+       data-pedagogical-title="45° Mitred Frame Moulding Profile"
+       data-pedagogical-eq="4× Mitre Corners = 45° Precision Under-Pinned Join"
+       data-pedagogical-desc="Each rail is shaded independently to simulate overhead studio lighting across natural oak, ash, obeche, brushed aluminium, or antique gilt.">
+      <polygon id="rail-top" points="140,81 380,81 365,96 155,96" fill="#c69c6d" stroke="#5c3d1e" stroke-width="0.9" />
+      <polygon id="rail-right" points="380,81 380,395 365,380 365,96" fill="#a87c4f" stroke="#5c3d1e" stroke-width="0.9" />
+      <polygon id="rail-bottom" points="140,395 380,395 365,380 155,380" fill="#8b6239" stroke="#5c3d1e" stroke-width="0.9" />
+      <polygon id="rail-left" points="140,81 155,96 155,380 140,395" fill="#b78c5d" stroke="#5c3d1e" stroke-width="0.9" />
+    </g>
+  </g>
+
+  <!-- Subtle Conservation Sparkle Layer (triggered when switching to Museum AR99 Glass) -->
+  <g id="glint-layer" pointer-events="none"></g>
+
+  <!-- Right Studio Inspector & Controls Panel (x: 520..800) -->
+  <g id="studio-panel" transform="translate(520, 0)" data-interactive="true">
+    <rect width="280" height="480" fill="#0f172a" />
+    <line x1="0" y1="0" x2="0" y2="480" stroke="#1e293b" stroke-width="2" />
+
+    <!-- Brand Header -->
+    <text x="18" y="30" fill="#38bdf8" font-family="sans-serif" font-size="10.5" font-weight="800" letter-spacing="1.4">BESPOKE FRAMING SEED</text>
+    <text x="18" y="49" fill="#f8fafc" font-family="sans-serif" font-size="16" font-weight="800">Frame &amp; Mount Studio</text>
+    <line x1="18" y1="60" x2="262" y2="60" stroke="#1e293b" stroke-width="1" />
+
+    <!-- 1. Print Size Presets -->
+    <text x="18" y="80" fill="#94a3b8" font-family="sans-serif" font-size="10" font-weight="700" letter-spacing="0.8">PRINT SIZE PRESET</text>
+    <g transform="translate(18, 88)">
+      <g style="cursor:pointer" role="button" tabindex="0" aria-label="A4 Print 210 by 297 mm" data-size="0">
+        <rect id="sz-btn-0" width="56" height="28" rx="6" fill="#0284c7" stroke="#38bdf8" stroke-width="1.2" />
+        <text x="28" y="18" text-anchor="middle" fill="#ffffff" font-family="monospace" font-size="11" font-weight="800">A4</text>
+      </g>
+      <g transform="translate(62, 0)" style="cursor:pointer" role="button" tabindex="0" aria-label="A3 Print 297 by 420 mm" data-size="1">
+        <rect id="sz-btn-1" width="56" height="28" rx="6" fill="#1e293b" stroke="#334155" stroke-width="1.2" />
+        <text x="28" y="18" text-anchor="middle" fill="#e2e8f0" font-family="monospace" font-size="11" font-weight="800">A3</text>
+      </g>
+      <g transform="translate(124, 0)" style="cursor:pointer" role="button" tabindex="0" aria-label="A2 Print 420 by 594 mm" data-size="2">
+        <rect id="sz-btn-2" width="56" height="28" rx="6" fill="#1e293b" stroke="#334155" stroke-width="1.2" />
+        <text x="28" y="18" text-anchor="middle" fill="#e2e8f0" font-family="monospace" font-size="11" font-weight="800">A2</text>
+      </g>
+      <g transform="translate(186, 0)" style="cursor:pointer" role="button" tabindex="0" aria-label="Fotofit 10 by 8 inch" data-size="3">
+        <rect id="sz-btn-3" width="58" height="28" rx="6" fill="#1e293b" stroke="#334155" stroke-width="1.2" />
+        <text x="29" y="18" text-anchor="middle" fill="#e2e8f0" font-family="monospace" font-size="10.5" font-weight="800">10×8"</text>
+      </g>
+    </g>
+
+    <!-- 2. Frame Moulding Finish Swatches -->
+    <text x="18" y="138" fill="#94a3b8" font-family="sans-serif" font-size="10" font-weight="700" letter-spacing="0.8">MOULDING FINISH</text>
+    <g transform="translate(18, 146)">
+      <g style="cursor:pointer" role="button" tabindex="0" aria-label="Natural Oak Moulding" data-frame="0">
+        <rect id="fr-btn-0" width="44" height="32" rx="6" fill="#b78c5d" stroke="#38bdf8" stroke-width="2" />
+        <text x="22" y="20" text-anchor="middle" fill="#ffffff" font-family="sans-serif" font-size="9" font-weight="800">Oak</text>
+      </g>
+      <g transform="translate(50, 0)" style="cursor:pointer" role="button" tabindex="0" aria-label="Black Ash Moulding" data-frame="1">
+        <rect id="fr-btn-1" width="44" height="32" rx="6" fill="#1e293b" stroke="#475569" stroke-width="1.2" />
+        <text x="22" y="20" text-anchor="middle" fill="#f8fafc" font-family="sans-serif" font-size="9" font-weight="800">Black</text>
+      </g>
+      <g transform="translate(100, 0)" style="cursor:pointer" role="button" tabindex="0" aria-label="White Obeche Moulding" data-frame="2">
+        <rect id="fr-btn-2" width="44" height="32" rx="6" fill="#f1f5f9" stroke="#475569" stroke-width="1.2" />
+        <text x="22" y="20" text-anchor="middle" fill="#0f172a" font-family="sans-serif" font-size="9" font-weight="800">White</text>
+      </g>
+      <g transform="translate(150, 0)" style="cursor:pointer" role="button" tabindex="0" aria-label="Brushed Aluminium Moulding" data-frame="3">
+        <rect id="fr-btn-3" width="44" height="32" rx="6" fill="#94a3b8" stroke="#475569" stroke-width="1.2" />
+        <text x="22" y="20" text-anchor="middle" fill="#0f172a" font-family="sans-serif" font-size="9" font-weight="800">Alum</text>
+      </g>
+      <g transform="translate(200, 0)" style="cursor:pointer" role="button" tabindex="0" aria-label="Antique Gilt Moulding" data-frame="4">
+        <rect id="fr-btn-4" width="44" height="32" rx="6" fill="#b48a3e" stroke="#475569" stroke-width="1.2" />
+        <text x="22" y="20" text-anchor="middle" fill="#ffffff" font-family="sans-serif" font-size="9" font-weight="800">Gilt</text>
+      </g>
+    </g>
+
+    <!-- 3. Mountboard Swatches -->
+    <text x="18" y="200" fill="#94a3b8" font-family="sans-serif" font-size="10" font-weight="700" letter-spacing="0.8">CONSERVATION MOUNTBOARD</text>
+    <g transform="translate(18, 208)">
+      <g style="cursor:pointer" role="button" tabindex="0" aria-label="Snow White Mount" data-mount="0">
+        <rect id="mt-btn-0" width="56" height="28" rx="6" fill="#f8fafc" stroke="#38bdf8" stroke-width="2" />
+        <text x="28" y="18" text-anchor="middle" fill="#0f172a" font-family="sans-serif" font-size="9.5" font-weight="800">Snow</text>
+      </g>
+      <g transform="translate(62, 0)" style="cursor:pointer" role="button" tabindex="0" aria-label="Antique Cream Mount" data-mount="1">
+        <rect id="mt-btn-1" width="56" height="28" rx="6" fill="#f5efe0" stroke="#475569" stroke-width="1.2" />
+        <text x="28" y="18" text-anchor="middle" fill="#1e293b" font-family="sans-serif" font-size="9.5" font-weight="800">Cream</text>
+      </g>
+      <g transform="translate(124, 0)" style="cursor:pointer" role="button" tabindex="0" aria-label="Warm Grey Mount" data-mount="2">
+        <rect id="mt-btn-2" width="56" height="28" rx="6" fill="#cbd5e1" stroke="#475569" stroke-width="1.2" />
+        <text x="28" y="18" text-anchor="middle" fill="#0f172a" font-family="sans-serif" font-size="9.5" font-weight="800">Grey</text>
+      </g>
+      <g transform="translate(186, 0)" style="cursor:pointer" role="button" tabindex="0" aria-label="Deep Navy Mount" data-mount="3">
+        <rect id="mt-btn-3" width="58" height="28" rx="6" fill="#1e293b" stroke="#475569" stroke-width="1.2" />
+        <text x="29" y="18" text-anchor="middle" fill="#f8fafc" font-family="sans-serif" font-size="9.5" font-weight="800">Navy</text>
+      </g>
+    </g>
+
+    <!-- 4. Mount Options & Glazing Tier -->
+    <text x="18" y="258" fill="#94a3b8" font-family="sans-serif" font-size="10" font-weight="700" letter-spacing="0.8">MOUNT &amp; GLAZING OPTIONS</text>
+    <g transform="translate(18, 266)">
+      <g id="btn-double-mount" style="cursor:pointer" role="button" tabindex="0" aria-label="Toggle Double Mount">
+        <rect id="opt-double-bg" width="118" height="30" rx="7" fill="#1e293b" stroke="#475569" stroke-width="1.2" />
+        <text x="59" y="19" text-anchor="middle" fill="#e2e8f0" font-family="sans-serif" font-size="10" font-weight="700">Double Mount</text>
+      </g>
+      <g id="btn-bottom-weight" transform="translate(126, 0)" style="cursor:pointer" role="button" tabindex="0" aria-label="Toggle Bottom Weighting">
+        <rect id="opt-bw-bg" width="118" height="30" rx="7" fill="#0c4a6e" stroke="#38bdf8" stroke-width="1.2" />
+        <text x="59" y="19" text-anchor="middle" fill="#e0f2fe" font-family="sans-serif" font-size="10" font-weight="700">Bottom Weight</text>
+      </g>
+      <g id="btn-museum-glass" transform="translate(0, 38)" style="cursor:pointer" role="button" tabindex="0" aria-label="Toggle 99% UV Museum Anti-Reflective Glass">
+        <rect id="opt-glass-bg" width="244" height="32" rx="7" fill="#1e293b" stroke="#475569" stroke-width="1.2" />
+        <text id="opt-glass-text" x="122" y="20" text-anchor="middle" fill="#f8fafc" font-family="sans-serif" font-size="10.5" font-weight="800">
+          Glazing: Standard 2mm Float (8% Glare)
+        </text>
+      </g>
+    </g>
+
+    <!-- 5. Wall Colour Preview -->
+    <text x="18" y="356" fill="#94a3b8" font-family="sans-serif" font-size="10" font-weight="700" letter-spacing="0.8">GALLERY WALL COLOUR</text>
+    <g transform="translate(18, 364)">
+      <g style="cursor:pointer" role="button" tabindex="0" aria-label="Gallery White Wall" data-wall="0">
+        <rect id="wl-btn-0" width="56" height="24" rx="5" fill="#f1f5f9" stroke="#38bdf8" stroke-width="2" />
+        <text x="28" y="16" text-anchor="middle" fill="#0f172a" font-family="sans-serif" font-size="9" font-weight="700">White</text>
+      </g>
+      <g transform="translate(62, 0)" style="cursor:pointer" role="button" tabindex="0" aria-label="Heritage Sage Wall" data-wall="1">
+        <rect id="wl-btn-1" width="56" height="24" rx="5" fill="#9caf9d" stroke="#475569" stroke-width="1.2" />
+        <text x="28" y="16" text-anchor="middle" fill="#0f172a" font-family="sans-serif" font-size="9" font-weight="700">Sage</text>
+      </g>
+      <g transform="translate(124, 0)" style="cursor:pointer" role="button" tabindex="0" aria-label="Slate Blue Wall" data-wall="2">
+        <rect id="wl-btn-2" width="56" height="24" rx="5" fill="#334155" stroke="#475569" stroke-width="1.2" />
+        <text x="28" y="16" text-anchor="middle" fill="#f8fafc" font-family="sans-serif" font-size="9" font-weight="700">Slate</text>
+      </g>
+      <g transform="translate(186, 0)" style="cursor:pointer" role="button" tabindex="0" aria-label="Warm Plaster Wall" data-wall="3">
+        <rect id="wl-btn-3" width="58" height="24" rx="5" fill="#d6c5b3" stroke="#475569" stroke-width="1.2" />
+        <text x="29" y="16" text-anchor="middle" fill="#1e293b" font-family="sans-serif" font-size="9" font-weight="700">Plaster</text>
+      </g>
+    </g>
+
+    <!-- Live Workshop Spec Summary Card -->
+    <g transform="translate(18, 400)">
+      <rect width="244" height="66" rx="10" fill="#020617" stroke="#1e3a5f" stroke-width="1.2" />
+      <text x="12" y="19" fill="#38bdf8" font-family="monospace" font-size="9.5" font-weight="800">LIVE WORKSHOP SPECIFICATION</text>
+      <text id="spec-outer-text" x="12" y="38" fill="#f8fafc" font-family="monospace" font-size="11.5" font-weight="800">Outer: 356 × 455 mm</text>
+      <text id="spec-detail-text" x="12" y="55" fill="#94a3b8" font-family="monospace" font-size="9.5">Mount 50mm • Moulding 28mm • Float</text>
+    </g>
+  </g>
+</svg>
