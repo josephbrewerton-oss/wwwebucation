@@ -54,6 +54,7 @@
       this.container = options.container || null;
 
       this._instCounter = 0;
+      this._uidCounter = 0;
       this._maskCounter = 0;
       this._decodedCache = new Map();
       this._shapeTemplateCache = new Map();
@@ -140,9 +141,14 @@
       this._pressedInteractive = null;
       this._focusedTarget = null;
       this._keysDown = new Set();
+      this._latchedKeysDown = new Set();
+      this._inFrameStep = false;
       this._toggledKeys = new Set();
       this._lastKeyCode = 0;
       this._lastKeyAscii = 0;
+      this._dbgKeyLog = [];
+      this._dbgPolledKeys = new Set();
+      this._dbgKeyDownHits = Object.create(null);
       this._keyListeners = [];
       this._mouseListeners = [];
       this._selectionListeners = [];
@@ -294,8 +300,13 @@
       const prevFrame = this.rootClip ? this.rootClip._currentframe : 1;
       const prevPlaying = this.rootClip ? this.rootClip._playing : false;
       this._keysDown.add(kc);
+      this._latchedKeysDown.add(kc);
       this._lastKeyCode = kc;
       this._lastKeyAscii = ascii !== undefined ? ascii : kc;
+      if (this._dbgKeyLog) {
+        if (this._dbgKeyLog.length >= 24) this._dbgKeyLog.shift();
+        this._dbgKeyLog.push({ kind: 'down', kc, tick: this._tickCount });
+      }
       this._beginEventBudget();
       const notified = new Set();
       this._broadcastClipEvent(this.rootClip, CE_KEY_DOWN, 'onKeyDown', undefined, notified);
@@ -314,6 +325,10 @@
       const kc = Number(flashKeyCode) | 0;
       this._keysDown.delete(kc);
       this._lastKeyCode = kc;
+      if (this._dbgKeyLog) {
+        if (this._dbgKeyLog.length >= 24) this._dbgKeyLog.shift();
+        this._dbgKeyLog.push({ kind: 'up', kc, tick: this._tickCount });
+      }
       this._beginEventBudget();
       const notified = new Set();
       this._broadcastClipEvent(this.rootClip, CE_KEY_UP, 'onKeyUp', undefined, notified);
@@ -530,14 +545,26 @@
               if (dbgEnabled) {
                 this._dbgActiveThisTick = true;
                 this._tickSvgRenderMs = 0;
-                this.rootClip.stepFrame();
+                this._inFrameStep = true;
+                try {
+                  this.rootClip.stepFrame();
+                } finally {
+                  this._inFrameStep = false;
+                  if (this._latchedKeysDown.size > 0) this._latchedKeysDown.clear();
+                }
                 if (isLastExpectedStep) this._flushDirtySvgClips();
                 const totalMs = _nowMs() - rtT0;
                 this._dbgActiveThisTick = false;
                 this._recordDbgFrameTiming(totalMs, this._tickSvgRenderMs);
                 this._recordRtFrameTiming(totalMs);
               } else {
-                this.rootClip.stepFrame();
+                this._inFrameStep = true;
+                try {
+                  this.rootClip.stepFrame();
+                } finally {
+                  this._inFrameStep = false;
+                  if (this._latchedKeysDown.size > 0) this._latchedKeysDown.clear();
+                }
                 if (isLastExpectedStep) this._flushDirtySvgClips();
                 this._recordRtFrameTiming(_nowMs() - rtT0);
               }
@@ -782,14 +809,26 @@
         if (_isSwfDebugEnabled()) {
           this._dbgActiveThisTick = true;
           this._tickSvgRenderMs = 0;
-          this.rootClip.stepFrame();
+          this._inFrameStep = true;
+          try {
+            this.rootClip.stepFrame();
+          } finally {
+            this._inFrameStep = false;
+            if (this._latchedKeysDown.size > 0) this._latchedKeysDown.clear();
+          }
           this._flushDirtySvgClips();
           const totalMs = _nowMs() - rtT0;
           this._dbgActiveThisTick = false;
           this._recordDbgFrameTiming(totalMs, this._tickSvgRenderMs);
           this._recordRtFrameTiming(totalMs);
         } else {
-          this.rootClip.stepFrame();
+          this._inFrameStep = true;
+          try {
+            this.rootClip.stepFrame();
+          } finally {
+            this._inFrameStep = false;
+            if (this._latchedKeysDown.size > 0) this._latchedKeysDown.clear();
+          }
           this._flushDirtySvgClips();
           this._recordRtFrameTiming(_nowMs() - rtT0);
         }
@@ -871,6 +910,24 @@
           if (!o) continue;
           if (o._isMovieClip && childClips.length < 40) {
             const ownVars = o._vars ? Object.keys(o._vars).slice(0, 8) : [];
+            const subClips = [];
+            if (o._childrenByDepth && o._childrenByDepth.size > 0) {
+              const gk = o._getChildrenSnapshot();
+              for (let j = 0; j < gk.length && subClips.length < 20; j++) {
+                const go = gk[j] && gk[j].obj;
+                if (go && go._isMovieClip) {
+                  subClips.push({
+                    name: go._name || '',
+                    frame: go._currentframe,
+                    totalFrames: go._totalframes,
+                    visible: Boolean(go._visible),
+                    x: Math.round((go._x || 0) * 10) / 10,
+                    y: Math.round((go._y || 0) * 10) / 10,
+                    hasEnterFrame: Boolean(go._getEventHandler('onEnterFrame') || (go._clipActions && go._clipActions.some((ca) => (ca.f & CE_ENTER_FRAME) !== 0))),
+                  });
+                }
+              }
+            }
             childClips.push({
               name: o._name || '',
               charId: o.charId,
@@ -885,6 +942,7 @@
               clipActions: o._clipActions ? o._clipActions.length : 0,
               children: o._childrenByDepth ? o._childrenByDepth.size : 0,
               vars: ownVars,
+              subClips: subClips.length > 0 ? subClips : undefined,
             });
           } else if (o._isTextField && textFields.length < 20) {
             textFields.push({
@@ -932,6 +990,11 @@
           activeIntervals: this._intervals ? this._intervals.size : 0,
           keyListeners: this._keyListeners ? this._keyListeners.length : 0,
           mouseListeners: this._mouseListeners ? this._mouseListeners.length : 0,
+          keysDown: Array.from(this._keysDown),
+          lastKeyCode: this._lastKeyCode || 0,
+          polledKeyCodes: this._dbgPolledKeys ? Array.from(this._dbgPolledKeys).sort((a, b) => a - b) : [],
+          keyIsDownTrueCounts: this._dbgKeyDownHits ? { ...this._dbgKeyDownHits } : {},
+          recentKeyEvents: this._dbgKeyLog ? this._dbgKeyLog.slice(-16) : [],
           registeredClasses: this._registeredClasses ? Array.from(this._registeredClasses.keys()).slice(0, 30) : [],
           exports: this.program && this.program.exp ? Object.keys(this.program.exp).slice(0, 40) : [],
           rootVars: rootVarsPreview,
@@ -968,10 +1031,16 @@
       this._liveButtons.clear();
       this._intervals.clear();
       this._keysDown.clear();
+      this._latchedKeysDown.clear();
+      this._inFrameStep = false;
+      if (this._dbgKeyLog) this._dbgKeyLog.length = 0;
+      if (this._dbgPolledKeys) this._dbgPolledKeys.clear();
+      this._dbgKeyDownHits = Object.create(null);
       this._elapsedMs = 0;
       this._frameAcc = 0;
       this._tickCount = 0;
       this._instCounter = 0;
+      this._uidCounter = 0;
       this._maskCounter = 0;
       this._liveClipCount = 0;
       this._consecutiveBudgetExceeds = 0;

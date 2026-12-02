@@ -7,6 +7,7 @@
 (function (global) {
   "use strict";
 
+  const S = global.__AST_SWF_SHARED__ || (typeof window !== "undefined" ? window.__AST_SWF_SHARED__ : null) || {};
   const NS = global.__AST_AVM1__ || (typeof window !== "undefined" ? window.__AST_AVM1__ : null);
   const {
     SVG_NS, AS_DEPTH_OFFSET, MAX_OPS_PER_EXEC, TICK_OPS_BUDGET, BOOT_OPS_BUDGET, TICK_TIME_BUDGET_MS, BOOT_TIME_BUDGET_MS, MAX_CALL_DEPTH, MAX_LIVE_CLIPS, MAX_CHILDREN_PER_CLIP, MAX_DRAW_PATHS, MAX_TRACES, _nowMs, toAvm1Number, _isSwfDebugEnabled, _getSwfDebugSharedState, _countSubtreeElements, matEquals, CE_LOAD, CE_ENTER_FRAME, CE_UNLOAD, CE_MOUSE_MOVE, CE_MOUSE_DOWN, CE_MOUSE_UP, CE_KEY_DOWN, CE_KEY_UP, CE_DATA, CE_INITIALIZE, CE_PRESS, CE_RELEASE, CE_RELEASE_OUTSIDE, CE_ROLL_OVER, CE_ROLL_OUT, CE_DRAG_OVER, CE_DRAG_OUT, CE_KEY_PRESS, CE_CONSTRUCT, BTN_IDLE_TO_OVER_UP, BTN_OVER_UP_TO_IDLE, BTN_OVER_UP_TO_OVER_DOWN, BTN_OVER_DOWN_TO_OVER_UP, BTN_OVER_DOWN_TO_OUT_DOWN, BTN_OUT_DOWN_TO_OVER_DOWN, BTN_OUT_DOWN_TO_IDLE, BTN_IDLE_TO_OVER_DOWN, BTN_OVER_DOWN_TO_IDLE, PROP_BY_INDEX, BTN_KEY_TO_FLASH_CODE, decodeBase64ToBytes, decodeBase64Json, readCString, readUI16, readSI16, readSI32, readFloat32, readSwfDouble, fmtNum, EMPTY_ARR, IDENTITY_MAT, _invMatScratch, _invMatScratch2, _relMatScratch, _intervalScratch, _getMathsEngine, _lookupEventFn, _BUILTIN_PROTOS, _PROTO_CI_CACHE, _getBuiltinProtoCiMap, _flashArraySortOn, _flashArraySort, mulMat, mulMatInto, invertMat, invertMatInto, applyMatPt, decomposeMat, composeMatInto, composeMat, _resolveJump, decodeBytecodeSlice, CODE_TO_FLASH_KEY, mapEventKeyToFlashCode, createSvgEl, parseSvgSnippetToNode
@@ -16,6 +17,7 @@
   class AVM1MovieClip {
     constructor(vm, charId, timelineDef, parentClip, depth, instName, clipActions) {
       this._vm = vm;
+      this._uid = ++vm._uidCounter;
       this._isMovieClip = true;
       this.charId = charId;
       this._def = timelineDef || { fc: 1, l: [], fr: [[]], ac: [] };
@@ -1523,6 +1525,11 @@
     hitTest(arg0, arg1, shapeFlag) {
       if (this._removed) return false;
       const maths = _getMathsEngine();
+      if (typeof arg0 === 'string' && arg1 === undefined) {
+        const resolved = this._vm._resolveTargetPath(arg0, this);
+        if (resolved && resolved._isMovieClip) arg0 = resolved;
+        else return false;
+      }
       if (arg0 && arg0._isMovieClip) {
         if (arg0._removed) return false;
         const a = this.getWorldBBox(true);
@@ -1547,109 +1554,143 @@
         ? maths.aabbContainsPt2D(bb.x, bb.y, bb.w, bb.h, px, py)
         : (px >= bb.x && px <= bb.x + bb.w && py >= bb.y && py <= bb.y + bb.h);
       if (!inBBox) return false;
-      // Zero-reflow shape-accurate W3C SVG vector hit-test (pure JS affine math + cached <defs> geometry, zero getScreenCTM)
-      if (shapeFlag && this._vm.stageSvg && typeof this._vm.stageSvg.createSVGPoint === 'function') {
-        try {
-          const vm = this._vm;
-          const pt = vm._svgPtScratch || (vm._svgPtScratch = vm.stageSvg.createSVGPoint());
-          let testedAny = false;
+      // Pure-JS zero-reflow shape-accurate W3C SVG vector hit-test:
+      // Works identically on <defs> shapes, _visible=false clips, Drawing API paths, and headless Node
+      // without triggering browser LayoutObject dependencies or forced style/layout recalculations.
+      if (shapeFlag && typeof S.testSvgGeomPoint === 'function') {
+        const vm = this._vm;
+        const prog = vm.program || {};
+        let testedAny = false;
 
-          const testGeom = (geomEl, x, y) => {
-            if (!geomEl || typeof geomEl.isPointInFill !== 'function') return false;
-            testedAny = true;
-            const fillAttr = typeof geomEl.getAttribute === 'function' ? geomEl.getAttribute('fill') : null;
-            const strokeAttr = typeof geomEl.getAttribute === 'function' ? geomEl.getAttribute('stroke') : null;
-            const hasFill = fillAttr !== 'none';
-            const hasStroke = Boolean(strokeAttr && strokeAttr !== 'none');
-            pt.x = x;
-            pt.y = y;
-            if (hasFill && geomEl.isPointInFill(pt)) return true;
-            if (hasStroke && typeof geomEl.isPointInStroke === 'function' && geomEl.isPointInStroke(pt)) return true;
-            return false;
-          };
+        const getGeoms = (el) => {
+          if (!el) return EMPTY_ARR;
+          if (el._hitGeomCache) return el._hitGeomCache;
+          const list = typeof el.querySelectorAll === 'function'
+            ? Array.from(el.querySelectorAll('path, circle, ellipse, rect, polygon, polyline'))
+            : [];
+          el._hitGeomCache = list;
+          return list;
+        };
 
-          const getGeoms = (el) => {
-            if (!el) return EMPTY_ARR;
-            if (el._hitGeomCache) return el._hitGeomCache;
-            const list = typeof el.querySelectorAll === 'function'
-              ? Array.from(el.querySelectorAll('path, circle, ellipse, rect, polygon'))
-              : [];
-            el._hitGeomCache = list;
-            return list;
-          };
-
-          const testClip = (clip, depth) => {
-            if (!clip || clip._removed || depth > 16) return false;
-            if (clip !== this) {
-              const cbb = clip.getWorldBBox(true);
-              if (
-                (cbb.w === 0 && cbb.h === 0) ||
-                !(maths && typeof maths.aabbContainsPt2D === 'function'
-                  ? maths.aabbContainsPt2D(cbb.x, cbb.y, cbb.w, cbb.h, px, py)
-                  : (px >= cbb.x && px <= cbb.x + cbb.w && py >= cbb.y && py <= cbb.y + cbb.h))
-              ) {
-                return false;
-              }
+        const testShapeChar = (charId, sx, sy) => {
+          const sh = prog.sh && prog.sh[charId];
+          if (sh && Array.isArray(sh.p)) {
+            if (!sh._hitPrims) {
+              sh._hitPrims = S.compileSwfPrimitivesForHitTest(sh.p);
             }
-            const inv = invertMatInto(_invMatScratch, clip.getWorldMatrix());
-            const lx = inv[0] * px + inv[2] * py + inv[4];
-            const ly = inv[1] * px + inv[3] * py + inv[5];
-
-            if (clip._drawGroup && clip._drawGroup.children) {
-              const dKids = clip._drawGroup.children;
-              for (let i = 0; i < dKids.length; i++) {
-                if (testGeom(dKids[i], lx, ly)) return true;
-              }
+            if (sh._hitPrims.length > 0) {
+              testedAny = true;
+              return S.testCompiledHitPrims(sh._hitPrims, sx, sy);
             }
+          }
+          const mo = prog.mo && prog.mo[charId];
+          if (mo && mo.s) {
+            if (!mo._hitPrims) {
+              mo._hitPrims = S.compileSwfPrimitivesForHitTest([[mo.s, mo.sf || 'none', mo.st || 'none', mo.sw || 1]]);
+            }
+            if (mo._hitPrims.length > 0) {
+              testedAny = true;
+              return S.testCompiledHitPrims(mo._hitPrims, sx, sy);
+            }
+          }
+          const defG = vm._shapeDefsMap.get(charId);
+          if (defG) {
+            const geoms = getGeoms(defG);
+            for (let j = 0; j < geoms.length; j++) {
+              testedAny = true;
+              if (S.testSvgGeomPoint(geoms[j], sx, sy)) return true;
+            }
+          }
+          return false;
+        };
 
-            const kids = clip._getChildrenSnapshot();
-            for (let i = 0; i < kids.length; i++) {
-              const slot = kids[i];
-              if (!slot || slot.clipDepth) continue;
-              if (slot.obj && slot.obj._isMovieClip) {
-                if (testClip(slot.obj, depth + 1)) return true;
-              } else if (!slot.obj) {
-                let sx = lx;
-                let sy = ly;
-                if (slot.matrix) {
-                  const invS = invertMatInto(_invMatScratch2, slot.matrix);
-                  sx = invS[0] * lx + invS[2] * ly + invS[4];
-                  sy = invS[1] * lx + invS[3] * ly + invS[5];
+        const testClip = (clip, depth) => {
+          if (!clip || clip._removed || depth > 16) return false;
+          if (clip !== this) {
+            const cbb = clip.getWorldBBox(true);
+            if (
+              (cbb.w === 0 && cbb.h === 0) ||
+              !(maths && typeof maths.aabbContainsPt2D === 'function'
+                ? maths.aabbContainsPt2D(cbb.x, cbb.y, cbb.w, cbb.h, px, py)
+                : (px >= cbb.x && px <= cbb.x + cbb.w && py >= cbb.y && py <= cbb.y + cbb.h))
+            ) {
+              return false;
+            }
+          }
+          const inv = invertMatInto(_invMatScratch, clip.getWorldMatrix());
+          const lx = inv[0] * px + inv[2] * py + inv[4];
+          const ly = inv[1] * px + inv[3] * py + inv[5];
+
+          if (clip._drawGroup && clip._drawGroup.children) {
+            const dKids = clip._drawGroup.children;
+            for (let i = 0; i < dKids.length; i++) {
+              testedAny = true;
+              if (S.testSvgGeomPoint(dKids[i], lx, ly)) return true;
+            }
+          }
+
+          const kids = clip._getChildrenSnapshot();
+          for (let i = 0; i < kids.length; i++) {
+            const slot = kids[i];
+            if (!slot || slot.clipDepth) continue;
+            if (slot.obj && slot.obj._isMovieClip) {
+              if (testClip(slot.obj, depth + 1)) return true;
+            } else if (slot.obj && slot.obj._isButton) {
+              const btnBb = slot.obj.getWorldBBox ? slot.obj.getWorldBBox() : null;
+              if (btnBb && (btnBb.w > 0 || btnBb.h > 0)) {
+                testedAny = true;
+                if (px >= btnBb.x && px <= btnBb.x + btnBb.w && py >= btnBb.y && py <= btnBb.y + btnBb.h) {
+                  return true;
                 }
-                const defG = vm._shapeDefsMap.get(slot.charId);
-                const geoms = defG ? getGeoms(defG) : getGeoms(slot.svgEl);
+              }
+            } else if (!slot.obj) {
+              let sx = lx;
+              let sy = ly;
+              if (slot.matrix) {
+                const invS = invertMatInto(_invMatScratch2, slot.matrix);
+                sx = invS[0] * lx + invS[2] * ly + invS[4];
+                sy = invS[1] * lx + invS[3] * ly + invS[5];
+              }
+              if (testShapeChar(slot.charId, sx, sy)) return true;
+              if (!vm._shapeDefsMap.has(slot.charId) && !(prog.sh && prog.sh[slot.charId] && prog.sh[slot.charId].p) && slot.svgEl) {
+                const geoms = getGeoms(slot.svgEl);
                 for (let j = 0; j < geoms.length; j++) {
-                  if (testGeom(geoms[j], sx, sy)) return true;
+                  testedAny = true;
+                  if (S.testSvgGeomPoint(geoms[j], sx, sy)) return true;
                 }
               }
             }
-            return false;
-          };
+          }
+          return false;
+        };
 
-          if (testClip(this, 0)) return true;
-          if (testedAny) return false;
-        } catch (_) {}
+        if (testClip(this, 0)) return true;
+        if (testedAny) return false;
       }
       return true;
     }
 
     getBounds(targetSpace) {
-      const bb = this.getWorldBBox();
-      const x1 = bb.x, y1 = bb.y, x2 = bb.x + bb.w, y2 = bb.y + bb.h;
-      if (!targetSpace || !targetSpace._isMovieClip || targetSpace === this._vm.rootClip) {
-        return { xMin: x1, xMax: x2, yMin: y1, yMax: y2 };
+      if (!targetSpace || !targetSpace._isMovieClip || targetSpace === this) {
+        const lb = this.getLocalBBox(0, true);
+        return { xMin: lb.x, xMax: lb.x + lb.w, yMin: lb.y, yMax: lb.y + lb.h };
       }
+      const bb = this.getWorldBBox(true);
+      const x1 = bb.x, y1 = bb.y, x2 = bb.x + bb.w, y2 = bb.y + bb.h;
       const inv = invertMatInto(_invMatScratch, targetSpace.getWorldMatrix());
-      const px1 = inv[0] * x1 + inv[2] * y1 + inv[4];
-      const py1 = inv[1] * x1 + inv[3] * y1 + inv[5];
-      const px2 = inv[0] * x2 + inv[2] * y2 + inv[4];
-      const py2 = inv[1] * x2 + inv[3] * y2 + inv[5];
-      return {
-        xMin: px1 < px2 ? px1 : px2,
-        xMax: px1 > px2 ? px1 : px2,
-        yMin: py1 < py2 ? py1 : py2,
-        yMax: py1 > py2 ? py1 : py2,
-      };
+      const m0 = inv[0], m1 = inv[1], m2 = inv[2], m3 = inv[3], m4 = inv[4], m5 = inv[5];
+      const px1 = m0 * x1 + m2 * y1 + m4, py1 = m1 * x1 + m3 * y1 + m5;
+      const px2 = m0 * x2 + m2 * y1 + m4, py2 = m1 * x2 + m3 * y1 + m5;
+      const px3 = m0 * x1 + m2 * y2 + m4, py3 = m1 * x1 + m3 * y2 + m5;
+      const px4 = m0 * x2 + m2 * y2 + m4, py4 = m1 * x2 + m3 * y2 + m5;
+      let minX = px1, maxX = px1, minY = py1, maxY = py1;
+      if (px2 < minX) minX = px2; if (px2 > maxX) maxX = px2;
+      if (px3 < minX) minX = px3; if (px3 > maxX) maxX = px3;
+      if (px4 < minX) minX = px4; if (px4 > maxX) maxX = px4;
+      if (py2 < minY) minY = py2; if (py2 > maxY) maxY = py2;
+      if (py3 < minY) minY = py3; if (py3 > maxY) maxY = py3;
+      if (py4 < minY) minY = py4; if (py4 > maxY) maxY = py4;
+      return { xMin: minX, xMax: maxX, yMin: minY, yMax: maxY };
     }
 
     localToGlobal(pt) {

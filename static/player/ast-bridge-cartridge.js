@@ -395,6 +395,7 @@
       key: typeof data.key === 'string' ? data.key : '',
       keyCode: typeof data.keyCode === 'number' ? data.keyCode : 0,
       shiftKey: Boolean(data && data.shiftKey),
+      repeat: Boolean(data && data.repeat),
     };
     if (typeof engine.setKeyBindingState === 'function') {
       engine.setKeyBindingState(payload.code, payload.key, kind === 'keydown');

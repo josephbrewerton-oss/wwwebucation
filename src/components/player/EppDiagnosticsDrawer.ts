@@ -104,7 +104,20 @@ export function renderEppDiagnosticsDrawer(props: EppDiagnosticsDrawerProps): HT
   let quickWebMcp: WebMcpBenchmarkResult | null = null;
   let lmAvailability = 'probing...';
   let statusNotice = '';
+  let swfDebugJsonPreview = '';
   let autoRunStarted = false;
+
+  function readActiveSwfReport(): Record<string, any> | null {
+    try {
+      const fn = (window as any).__getSwfDebugReport;
+      if (typeof fn !== 'function') return null;
+      const report = fn();
+      if (!report || typeof report !== 'object' || report.error) return null;
+      return report;
+    } catch {
+      return null;
+    }
+  }
 
   function getMemorySummary(): string {
     const parts = ['448 KB WASM SoA'];
@@ -409,6 +422,11 @@ export function renderEppDiagnosticsDrawer(props: EppDiagnosticsDrawerProps): HT
         </span>
 
         <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+          ${readActiveSwfReport() ? `
+            <button type="button" id="diag-btn-copy-swf" style="padding:4px 10px; border-radius:4px; background:#0b1120; color:#fbbf24; border:1px solid #b45309; font-size:0.72rem; font-weight:700; cursor:pointer;">
+              Copy SWF Debug JSON
+            </button>
+          ` : ''}
           <button type="button" id="diag-btn-export-md" ${activeDossier ? '' : 'disabled'} style="padding:4px 10px; border-radius:4px; background:#0b1120; color:${activeDossier ? '#38bdf8' : '#475569'}; border:1px solid ${activeDossier ? '#0284c7' : '#1e293b'}; font-size:0.72rem; font-weight:700; cursor:${activeDossier ? 'pointer' : 'not-allowed'};">
             Export .md Dossier
           </button>
@@ -420,6 +438,20 @@ export function renderEppDiagnosticsDrawer(props: EppDiagnosticsDrawerProps): HT
           </button>
         </div>
       </div>
+
+      ${swfDebugJsonPreview ? `
+        <div style="margin-top:10px; background:#0b1120; border:1px solid #334155; border-radius:6px; padding:8px 10px;">
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+            <span style="font-size:0.7rem; font-weight:700; text-transform:uppercase; letter-spacing:0.04em; color:#fbbf24; font-family:ui-monospace, monospace;">
+              Live SWF VM Debug Snapshot
+            </span>
+            <button type="button" id="diag-btn-download-swf" style="padding:2px 8px; border-radius:4px; background:#111827; color:#fbbf24; border:1px solid #b45309; font-size:0.68rem; font-weight:700; cursor:pointer;">
+              Download .json
+            </button>
+          </div>
+          <textarea id="diag-swf-json-box" readonly rows="6" style="width:100%; box-sizing:border-box; background:#07090e; color:#cbd5e1; border:1px solid #1e293b; border-radius:4px; padding:6px 8px; font-family:ui-monospace, monospace; font-size:0.7rem; resize:vertical;">${escapeHtml(swfDebugJsonPreview)}</textarea>
+        </div>
+      ` : ''}
     `;
 
     wireEvents();
@@ -574,6 +606,38 @@ export function renderEppDiagnosticsDrawer(props: EppDiagnosticsDrawerProps): HT
         statusNotice = 'Clipboard unavailable in this frame; use Export .md Dossier.';
         if (drawer.isConnected) renderBody();
       }
+    });
+
+    drawer.querySelector('#diag-btn-copy-swf')?.addEventListener('click', async () => {
+      const report = readActiveSwfReport();
+      if (!report) {
+        statusNotice = 'No active SWF VM detected in the current stage.';
+        if (drawer.isConnected) renderBody();
+        return;
+      }
+      swfDebugJsonPreview = JSON.stringify(report, null, 2);
+      try {
+        await navigator.clipboard?.writeText(swfDebugJsonPreview);
+        statusNotice = 'SWF debug snapshot copied to clipboard (and shown below).';
+      } catch {
+        statusNotice = 'Clipboard blocked in preview iframe — select & copy the SWF debug JSON below.';
+      }
+      if (drawer.isConnected) renderBody();
+      const box = drawer.querySelector<HTMLTextAreaElement>('#diag-swf-json-box');
+      if (box) {
+        box.focus();
+        box.select();
+      }
+    });
+
+    drawer.querySelector('#diag-btn-download-swf')?.addEventListener('click', () => {
+      if (!swfDebugJsonPreview) return;
+      const stamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);
+      triggerFileDownload(
+        `swf-debug-${presetId}-${stamp}.json`,
+        swfDebugJsonPreview,
+        'application/json;charset=utf-8'
+      );
     });
   }
 

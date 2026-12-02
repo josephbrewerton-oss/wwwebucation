@@ -15,6 +15,7 @@
   class AVM1TextField {
     constructor(vm, charId, def, parentClip, depth, instName) {
       this._vm = vm;
+      this._uid = ++vm._uidCounter;
       this._isTextField = true;
       this.charId = charId;
       this.def = def;
@@ -468,6 +469,7 @@
   class AVM1Button {
     constructor(vm, charId, def, parentClip, depth, instName) {
       this._vm = vm;
+      this._uid = ++vm._uidCounter;
       this._isButton = true;
       this.charId = charId;
       this.def = def;

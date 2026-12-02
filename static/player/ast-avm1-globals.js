@@ -26,7 +26,15 @@
         ESCAPE: 27, BACKSPACE: 8, TAB: 9, CAPSLOCK: 20,
         DELETEKEY: 46, INSERT: 45, HOME: 36, END: 35,
         PGUP: 33, PGDN: 34, NUMLOCK: 144, SCROLLLOCK: 145,
-        isDown(code) { return vm._keysDown.has(Number(code) | 0); },
+        isDown(code) {
+          const kc = Number(code) | 0;
+          if (vm._dbgPolledKeys && vm._dbgPolledKeys.size < 64) vm._dbgPolledKeys.add(kc);
+          const down = vm._keysDown.has(kc) || (vm._inFrameStep && vm._latchedKeysDown.has(kc));
+          if (down && vm._dbgKeyDownHits) {
+            vm._dbgKeyDownHits[kc] = (vm._dbgKeyDownHits[kc] || 0) + 1;
+          }
+          return down;
+        },
         getCode() { return vm._lastKeyCode; },
         getAscii() { return vm._lastKeyAscii; },
         isToggled(code) { return vm._toggledKeys.has(Number(code) | 0); },

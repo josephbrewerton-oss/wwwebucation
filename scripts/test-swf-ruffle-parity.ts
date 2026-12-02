@@ -3381,6 +3381,138 @@ async function testAvm1DeferredSpawnTransformAndFlash6Keys() {
   console.log('✓ Test 15 passed: AVM1 Deferred-Tick Spawned MovieClip SVG Commit & Flash 5/6 Case-Insensitive Key Detection');
 }
 
+// ============================================================================
+// TEST 16: Pure-JS Vector hitTest(x,y,true) on <defs>/Hidden/Scrolled Clips,
+//          _uid Target-Path Cache Isolation, getBounds/_width Parity & 1-Tick Key Latch
+// ============================================================================
+
+async function testAvm1HitTestDefsGetBoundsUidAndKeyLatch() {
+  const { ASTAVM1Runtime } = createAvm1Sandbox();
+
+  // Root onEnterFrame checks Key.isDown(Key.UP) and increments upSeenCount
+  // ActionScript: if (Key.isDown(38)) { upSeenCount = upSeenCount + 1; }
+  const incBlock = [
+    ...actionPush([{ t: 'str', v: '_root.upSeenCount' }, { t: 'str', v: '_root.upSeenCount' }]),
+    0x1c, // GetVariable
+    ...actionPush([{ t: 'int', v: 1 }]),
+    0x0a, // Add
+    0x1d, // SetVariable
+  ];
+  const enterFrameBody = [
+    ...actionPush([{ t: 'int', v: 38 }, { t: 'int', v: 1 }, { t: 'str', v: 'Key' }]),
+    0x1c,
+    ...actionPush([{ t: 'str', v: 'isDown' }]),
+    0x52, // CallMethod Key.isDown(38)
+    0x12, // Not
+    0x9d, 0x02, 0x00, ...u16le(incBlock.length), // If (!isDown) skip incBlock
+    ...incBlock,
+    0x00,
+  ];
+  const initAction = [
+    ...actionPush([{ t: 'str', v: 'upSeenCount' }, { t: 'int', v: 0 }]),
+    0x1d,
+    0x00,
+  ];
+
+  // Shapes:
+  // charId 1: Right-triangle slope (0,100)-(100,0)-(100,100) — point (20,20) is inside AABB but OUTSIDE fill; (80,80) is INSIDE fill
+  // charId 2: Curved door arch (quadratic Q arch from (0,80) up over (25,-20) to (50,80))
+  const prog = {
+    v: 1, swfVer: 8, fps: 30, w: 550, h: 400, bg: '#ffffff', fc: 1,
+    l: [],
+    sh: {
+      1: {
+        p: [['M 0 100 L 100 0 L 100 100 Z', '#22c55e', 'none', 0]],
+        bb: [0, 0, 100, 100],
+      },
+      2: {
+        p: [['M 0 80 L 0 20 Q 25 -10 50 20 L 50 80 Z', '#f59e0b', 'none', 0]],
+        bb: [0, 0, 50, 80],
+      },
+    },
+    et: {},
+    bt: {},
+    sp: {
+      10: { fc: 1, l: [], fr: [[{ d: 1, c: 1 }]], ac: [] }, // slope clip
+      11: { fc: 1, l: [], fr: [[{ d: 1, c: 2 }]], ac: [] }, // door clip
+      12: { fc: 1, l: [], fr: [[{ d: 1, c: 11, n: 'door', m: [1, 0, 0, 1, 600, 200] }, { d: 2, c: 10, n: 'slope', m: [1, 0, 0, 1, 0, 0] }]], ac: [] }, // level container
+      13: { fc: 1, l: [], fr: [[{ d: 1, c: 11, n: 'door', m: [1, 0, 0, 1, 10, 10] }]], ac: [] }, // sibling room
+    },
+    exp: {},
+    fr: [[
+      { d: 1, c: 12, n: 'roomA', m: [1, 0, 0, 1, 0, 0] },
+      { d: 2, c: 13, n: 'roomB', m: [1, 0, 0, 1, 0, 0] },
+      { d: 3, c: 10, n: 'watcher', ca: [{ f: 0x0002, b64: Buffer.from(enterFrameBody).toString('base64') }] },
+    ]],
+    ac: [{ f: 1, b64: Buffer.from(initAction).toString('base64') }],
+  };
+
+  const stage = new MockSvgNode('svg');
+  const rt = new ASTAVM1Runtime(Buffer.from(JSON.stringify(prog)).toString('base64'), { engine: { vars: {} } });
+  rt.mount(stage, stage);
+
+  const roomA = rt.rootClip.getChildByName('roomA');
+  const roomB = rt.rootClip.getChildByName('roomB');
+  assert.ok(roomA && roomB, 'roomA and roomB must mount');
+  assert.notEqual(roomA._uid, roomB._uid, 'Every AVM1MovieClip must have a unique _uid');
+
+  // 1) _targetPathCache must NEVER collide between sibling clips resolving identical relative path "door"
+  const doorA = rt._resolveTargetPath('door', roomA);
+  const doorB = rt._resolveTargetPath('door', roomB);
+  assert.equal(doorA, roomA.getChildByName('door'), '_resolveTargetPath("door", roomA) must resolve roomA.door');
+  assert.equal(doorB, roomB.getChildByName('door'), '_resolveTargetPath("door", roomB) must resolve roomB.door (no _uid cache poisoning)');
+  assert.notEqual(doorA, doorB, 'roomA.door and roomB.door must be distinct clips');
+
+  // 2) Pure-JS shape-accurate hitTest(x, y, true) on <defs>-backed triangle slope
+  const slope = roomA.getChildByName('slope');
+  assert.equal(slope.hitTest(20, 20, false), true, 'AABB hitTest(20, 20, false) must be true inside slope bounding box');
+  assert.equal(slope.hitTest(20, 20, true), false, 'Shape hitTest(20, 20, true) must be false in empty corner above diagonal slope');
+  assert.equal(slope.hitTest(80, 80, true), true, 'Shape hitTest(80, 80, true) must be true on solid side of diagonal slope');
+
+  // 3) Hidden (_visible = false) curved door trigger inside a scrolled parent container (roomA._x = -400)
+  rt._setClipProp(roomA, '_x', -400);
+  rt._setClipProp(doorA, '_visible', false);
+  // doorA local (600,200) + roomA (-400,0) => stage (200..250, 200..280)
+  assert.equal(doorA.hitTest(225, 250, true), true, 'Hidden scrolled door trigger must hitTest(stageX, stageY, true) === true inside arch');
+  assert.equal(doorA.hitTest(202, 202, true), false, 'Curved door arch corner outside quadratic curve must hitTest(..., true) === false');
+  assert.equal(doorA.hitTest(625, 250, true), false, 'Old unscrolled door coordinate must hitTest(..., true) === false after scrolling');
+
+  // 4) getBounds() & _width/_height on _visible = false clip, omitted targetSpace, and scrolled _root
+  assert.equal(rt._getClipProp(doorA, '_width'), 50, '_visible=false clip must still report real _width');
+  assert.equal(rt._getClipProp(doorA, '_height'), 80, '_visible=false clip must still report real _height');
+  const localB = doorA.getBounds();
+  assert.equal(localB.xMin, 0, 'getBounds() with no arg must default to local space xMin=0');
+  assert.equal(localB.xMax, 50, 'getBounds() with no arg must default to local space xMax=50');
+  rt._setClipProp(rt.rootClip, '_x', -100);
+  const rootB = doorA.getBounds(rt.rootClip);
+  assert.equal(rootB.xMin, 200, 'getBounds(_root) must undo _root._x scroll offset (stage 100 -> root 200)');
+  assert.equal(rootB.xMax, 250, 'getBounds(_root) xMax must be 250 regardless of _root scroll');
+
+  // 5) Drawing API shape-accurate hitTest(x, y, true)
+  const drawClip = rt.rootClip.createEmptyMovieClip('drawHit', 50);
+  drawClip.beginFill(0xff0000, 100);
+  drawClip.moveTo(0, 0);
+  drawClip.lineTo(60, 0);
+  drawClip.lineTo(0, 60);
+  drawClip.endFill();
+  rt._setClipProp(rt.rootClip, '_x', 0);
+  assert.equal(drawClip.hitTest(10, 10, true), true, 'Drawing API triangle must hitTest true inside fill');
+  assert.equal(drawClip.hitTest(50, 50, true), false, 'Drawing API triangle must hitTest false outside fill');
+
+  // 6) Sub-frame quick-tap 1-tick key latch for ArrowUp (38)
+  const KeyObj = rt._global.Key;
+  rt.triggerKeyDown(38, 38);
+  rt.triggerKeyUp(38);
+  assert.equal(KeyObj.isDown(38), false, 'Synchronously after keyup outside stepFrame, Key.isDown(38) must be false');
+  rt.stepOneSwfFrame();
+  assert.equal(rt.rootClip._vars.upSeenCount, 1, 'Quick tap of ArrowUp between frames must be observed by onEnterFrame Key.isDown(38) on the next frame');
+  rt.stepOneSwfFrame();
+  assert.equal(rt.rootClip._vars.upSeenCount, 1, 'Latched quick tap must clear after 1 frame and never stick');
+
+  rt.destroy();
+  console.log('✓ Test 16 passed: Pure-JS Vector hitTest(x,y,true) on <defs>/Hidden/Scrolled Clips, _uid Cache Isolation, getBounds Parity & 1-Tick Key Latch');
+}
+
 (async () => {
   await testSwfSoundEngine();
   await testPureSvgVisualFx();
@@ -3397,6 +3529,7 @@ async function testAvm1DeferredSpawnTransformAndFlash6Keys() {
   await testBrowserNativeSwfLifting();
   await testAvm2GameplaySpecParity();
   await testAvm1DeferredSpawnTransformAndFlash6Keys();
+  await testAvm1HitTestDefsGetBoundsUidAndKeyLatch();
   console.log('ALL RUFFLE-PARITY SWF ENGINE TESTS PASSED!');
   process.exit(0);
 })();
