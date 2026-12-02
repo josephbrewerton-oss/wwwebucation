@@ -69,6 +69,12 @@
       this.elements.cameraControlsBar.style.display = show3DBar ? 'flex' : 'none';
     }
 
+    if (typeof this.updateTouchPadVisibility === 'function') {
+      this.updateTouchPadVisibility();
+    } else {
+      updateTouchPadVisibility.call(this);
+    }
+
     if (this.elements.camZoomReadout && is3D) {
       const distScale = (this.engine.cameraOrbit && Number.isFinite(this.engine.cameraOrbit.distanceScale))
         ? Math.max(0.2, Math.min(4.0, this.engine.cameraOrbit.distanceScale))
@@ -1166,12 +1172,92 @@
         this.update3DStatus();
       });
     }
+
+    // Mobile Touch D-Pad & Action Bridge (routes cleanly into universal media-input bus & KeyboardEvent)
+    if (el.swfTouchPad) {
+      const dispatchPadKey = (btn, isDown) => {
+        const key = btn.getAttribute('data-key') || '';
+        const code = btn.getAttribute('data-code') || key;
+        if (!key && !code) return;
+        btn.classList.toggle('is-pressed', isDown);
+        const evtType = isDown ? 'keydown' : 'keyup';
+        const synth = {
+          type: evtType,
+          key,
+          code,
+          repeat: false,
+          preventDefault() {},
+          stopPropagation() {},
+        };
+        const gestures = typeof window !== 'undefined' ? window.__astGestures : null;
+        const routed = gestures && typeof gestures.hasActiveMediaInputSink === 'function' && gestures.hasActiveMediaInputSink()
+          ? gestures.routeMediaInputEvent(evtType, synth)
+          : null;
+        if (!routed || !routed.routed) {
+          try {
+            window.dispatchEvent(new KeyboardEvent(evtType, { key, code, bubbles: true, cancelable: true }));
+          } catch (_) {}
+        }
+      };
+
+      const activePointers = new Map();
+      const releasePointer = (pointerId) => {
+        const btn = activePointers.get(pointerId);
+        if (btn) {
+          activePointers.delete(pointerId);
+          dispatchPadKey(btn, false);
+        }
+      };
+
+      el.swfTouchPad.addEventListener('pointerdown', (e) => {
+        const btn = e.target && e.target.closest ? e.target.closest('.touch-pad-btn') : null;
+        if (!btn) return;
+        e.preventDefault();
+        e.stopPropagation();
+        try { btn.setPointerCapture(e.pointerId); } catch (_) {}
+        activePointers.set(e.pointerId, btn);
+        dispatchPadKey(btn, true);
+      });
+      el.swfTouchPad.addEventListener('pointerup', (e) => releasePointer(e.pointerId));
+      el.swfTouchPad.addEventListener('pointercancel', (e) => releasePointer(e.pointerId));
+      el.swfTouchPad.addEventListener('lostpointercapture', (e) => releasePointer(e.pointerId));
+    }
+  }
+
+  function updateTouchPadVisibility() {
+    const pad = this.elements && this.elements.swfTouchPad;
+    if (!pad) return;
+    const params = typeof window !== 'undefined' && window.location ? new URLSearchParams(window.location.search) : null;
+    const forced = params ? params.get('touchpad') : null;
+    if (forced === '0' || forced === 'false') {
+      pad.classList.add('hidden');
+      return;
+    }
+    const isTouchCapable = forced === '1' || forced === 'true' || (
+      typeof window !== 'undefined' && (
+        ('ontouchstart' in window) ||
+        (typeof navigator !== 'undefined' && navigator.maxTouchPoints > 0) ||
+        (typeof window.matchMedia === 'function' && window.matchMedia('(pointer: coarse)').matches)
+      )
+    );
+    const gestures = typeof window !== 'undefined' ? window.__astGestures : null;
+    const hasMediaSink = Boolean(
+      (this.engine && (this.engine._avm1Vm || this.engine._avm1VmPending || (this.engine.scene && (this.engine.scene.swfVm || this.engine.scene.swfVmPayload)))) ||
+      (gestures && typeof gestures.hasActiveMediaInputSink === 'function' && gestures.hasActiveMediaInputSink('key-down'))
+    );
+    const hasKeyGestures = Boolean(
+      this.engine && this.engine.scene && Array.isArray(this.engine.scene.gestures) &&
+      this.engine.scene.gestures.some(g => g && g.type === 'key')
+    );
+    const shouldShow = (forced === '1' || forced === 'true') || (isTouchCapable && (hasMediaSink || hasKeyGestures));
+    pad.classList.toggle('hidden', !shouldShow);
   }
 
   const ASTPlayerUIControls = {
     getSceneCameraStops,
     applyCameraStop,
     update3DStatus,
+    updateTouchPadVisibility,
     populatePresets,
     saveToLocalVault,
     setupKeyframeMarkers,

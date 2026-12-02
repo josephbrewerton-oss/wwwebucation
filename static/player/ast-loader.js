@@ -1280,6 +1280,11 @@
     return ingest && typeof ingest.loadFromUrl === 'function' ? ingest.loadFromUrl.call(this, url, shouldPlay) : false;
   }
 
+  validateAstSyntax(astText) {
+    const ingest = global.ASTFileIngest || (typeof window !== 'undefined' ? window.ASTFileIngest : null);
+    return ingest && typeof ingest.validateAstSyntax === 'function' ? ingest.validateAstSyntax.call(this, astText) : null;
+  }
+
   renderErrorPlaceholder(identifier, message) {
     const ingest = global.ASTFileIngest || (typeof window !== 'undefined' ? window.ASTFileIngest : null);
     if (ingest && typeof ingest.renderErrorPlaceholder === 'function') {

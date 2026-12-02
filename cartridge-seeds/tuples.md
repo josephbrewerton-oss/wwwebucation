@@ -490,6 +490,24 @@ Cartridges authored outside this repository (for example in a dedicated GitHub P
 ```
 
 Load on demand from any hosted instance of the Lumina AST Player:
-- **Single cartridge**: `player/index.html?src=https://<user>.github.io/<repo>/seed-frame-starter.ast&mode=suite`
-- **Federated catalog**: `player/index.html?manifest=https://<user>.github.io/<repo>/manifest.json`
+- **Drop-in Web Component SDK (zero iframe boilerplate)**:
+  ```html
+  <script src="https://<player-host>/player/ast-embed.js" defer></script>
+  <ast-player
+    src="https://<user>.github.io/<repo>/seed-frame-starter.astb"
+    embed="1"
+    theme="light"
+    bg="transparent"
+    aspect="5/3">
+  </ast-player>
+  ```
+- **Chromeless single cartridge `<iframe>`**: `player/index.html?src=https://<user>.github.io/<repo>/seed-frame-starter.astb&embed=1&theme=light` (supports `.ast`, `.astb`, `.ast.svg`, and automatically fetches the sibling `.svg` next to `.ast`/`.astb`).
+- **Federated catalog**: `player/index.html?manifest=https://<user>.github.io/<repo>/manifest.json&embed=1`
+
+### Embed Query Parameters, Sandboxing, Accessibility & W3C WebMCP
+- **Chromeless & Appearance**: `?embed=1` (or `?chromeless=1` / `?chrome=0`) strips all header/footer/toolbar chrome down to the pure SVG stage; add `&bg=transparent`, `&theme=light|dark`, `&controls=0|1`, `&autoplay=1`.
+- **Untrusted Cartridge Sandboxing (`strictSandbox`)**: Automatically enforced for `?embed=1`, `?sandbox=1`, external HTTPS `?src=`, `?manifest=`, and URL payloads — blocks legacy `new Function` gesture fallbacks, rejects `javascript:` and cross-origin non-HTTPS URLs, strips dangerous SVG tags/attributes via `ASTSharedRenderBoundary`, and reports line/column `.ast` syntax errors via `validateAstSyntax()`.
+- **Accessibility & Mobile Input**: Honors OS `prefers-reduced-motion: reduce` (and `?reduced-motion=1`), auto-wires `role="button"`, `tabindex="0"`, and `Enter`/`Space` on interactive SVG controls, and auto-displays a multi-touch D-pad/action overlay (`#swf-touch-pad`, overridable via `?touchpad=1|0`) for keyboard-driven SWF/arcade cartridges on touch devices.
+- **W3C WebMCP (`navigator.modelContext`)**: Both the main `/player` portal (8 tools including site manifest/surface controls) and standalone `/player/index.html` embeds (4 additive tools: `ast_read_state`, `ast_set_var`, `ast_dispatch_action`, `ast_load_cartridge`) register structured JSON-Schema tools on `navigator.modelContext` so browser AI agents can inspect, clamp-safely mutate `:vars`, highlight SVG elements, or load HTTPS cartridges directly.
+
 

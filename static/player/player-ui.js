@@ -116,6 +116,7 @@
         cameraControlsBar: document.getElementById('camera-controls-bar'),
         camZoomReadout: document.getElementById('cam-zoom-readout'),
         churchCamButtons: document.getElementById('church-cam-buttons'),
+        swfTouchPad: document.getElementById('swf-touch-pad'),
         btnQuestMode: document.getElementById('btn-quest-mode'),
         questDrawer: document.getElementById('quest-drawer'),
         questScore: document.getElementById('quest-score'),

@@ -253,3 +253,27 @@ Because the AST grammar is formal and token-dense, Gemini Nano completes valid s
 | **Smartboard Whiteboard Ink** | No | No | **Native Quadratic Bézier Ink** |
 | **On-Device AI Generation** | Impossible | Impossible | **Native (Gemini Nano in ~500 ms)** |
 | **Editing Workflow** | Flash Pro IDE | Git + Node + Webpack | **Any text editor in < 10 mins** |
+
+---
+
+## 10. External Hosting, Chromeless Embedding & W3C WebMCP
+
+### 10.1. Hosting Your Own Cartridges Separately (Zero Engine Duplication)
+Copy `/cartridge-seeds/` into a separate GitHub repository (with GitHub Pages enabled) and host only your `.svg`, `.ast`, `.astb`, and `manifest.json` files. Embed them on any external site with the zero-dependency `<ast-player>` SDK:
+
+```html
+<script src="https://<player-host>/player/ast-embed.js" defer></script>
+<ast-player
+  src="https://<user>.github.io/<repo>/seed-frame-starter.astb"
+  embed="1"
+  theme="light"
+  bg="transparent"
+  aspect="5/3">
+</ast-player>
+```
+
+Or embed `/player/index.html?src=https://...&embed=1` directly inside a sandboxed `<iframe>`. The player automatically pairs sibling `.svg` files next to `.ast`/`.astb`, enables `strictSandbox` (blocking legacy `new Function` fallbacks and unsafe URLs), validates `.ast` parentheses/strings with exact line & column diagnostics, honors `prefers-reduced-motion`, and exposes a multi-touch D-pad (`#swf-touch-pad`) on mobile for keyboard-driven SWF/arcade cartridges.
+
+### 10.2. Driving the Player via W3C WebMCP (`navigator.modelContext`)
+Both the full `/player` portal and standalone `/player/index.html` embeds register additive W3C WebMCP tools (`ast_read_state`, `ast_set_var`, `ast_dispatch_action`, and `ast_load_cartridge` in standalone mode; plus site manifest/surface tools on the portal). Any WebMCP-enabled browser agent can read current `:vars`, clamp-safely update parameters, highlight `#id` SVG parts, or load federated HTTPS cartridges without scraping the DOM.
+

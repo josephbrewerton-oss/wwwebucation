@@ -2813,6 +2813,182 @@ body.ast-host-controls #btn-header-play {
 }
 
 /* ============================================================================
+   STRICT CHROMELESS COMMERCIAL EMBED MODE (?embed=1 / ?chromeless=1)
+   Strips all portal/educational chrome down to the pure interactive SVG stage.
+   ============================================================================ */
+body.ast-chromeless-mode {
+  margin: 0 !important;
+  padding: 0 !important;
+  overflow: hidden !important;
+}
+
+body.ast-chromeless-mode > header,
+body.ast-chromeless-mode > footer,
+body.ast-chromeless-mode #subtitle-overlay,
+body.ast-chromeless-mode #ambient-timeline,
+body.ast-chromeless-mode #stage-play-indicator,
+body.ast-chromeless-mode #slide-deck-bar,
+body.ast-chromeless-mode #orbit-hint,
+body.ast-chromeless-mode #checkpoint-minimized-pill,
+body.ast-chromeless-mode #studio-control-panel,
+body.ast-chromeless-mode #dev-inspector-drawer,
+body.ast-chromeless-mode #dev-hover-tooltip,
+body.ast-chromeless-mode #whiteboard-toolbar {
+  display: none !important;
+}
+
+body.ast-chromeless-mode:not(.ast-embed-controls) #ast-param-dock,
+body.ast-chromeless-mode:not(.ast-embed-controls) .ast-param-dock,
+body.ast-hide-controls #camera-controls-bar,
+body.ast-hide-controls #ast-param-dock,
+body.ast-hide-controls .ast-param-dock {
+  display: none !important;
+}
+
+body.ast-chromeless-mode #player-stage {
+  position: fixed !important;
+  inset: 0 !important;
+  width: 100vw !important;
+  height: 100vh !important;
+  max-height: 100vh !important;
+  padding: 0 !important;
+  margin: 0 !important;
+  border: none !important;
+  border-radius: 0 !important;
+}
+
+body.ast-chromeless-mode #stage-svg {
+  width: 100% !important;
+  height: 100% !important;
+  max-width: 100% !important;
+  max-height: 100% !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+}
+
+body.ast-bg-transparent,
+body.ast-bg-transparent #player-stage,
+body.ast-bg-transparent #stage-svg {
+  background: transparent !important;
+  background-color: transparent !important;
+}
+
+/* ============================================================================
+   ACCESSIBILITY: PREFERS-REDUCED-MOTION (OS & ?reduced-motion=1)
+   ============================================================================ */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+body.ast-reduced-motion *,
+body.ast-reduced-motion *::before,
+body.ast-reduced-motion *::after {
+  animation-duration: 0.001ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.001ms !important;
+}
+
+/* ============================================================================
+   MOBILE TOUCH D-PAD & ACTION OVERLAY (SWF / KEYBOARD ARCADE BRIDGE)
+   ============================================================================ */
+.swf-touch-pad {
+  position: absolute;
+  left: 12px;
+  right: 12px;
+  bottom: 14px;
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  pointer-events: none;
+  z-index: 45;
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: none;
+}
+
+.swf-touch-pad.hidden {
+  display: none !important;
+}
+
+.touch-dpad {
+  display: grid;
+  grid-template-columns: repeat(3, 44px);
+  grid-template-rows: repeat(3, 44px);
+  gap: 4px;
+  pointer-events: auto;
+}
+
+.touch-dpad .touch-up { grid-column: 2; grid-row: 1; }
+.touch-dpad .touch-left { grid-column: 1; grid-row: 2; }
+.touch-dpad .touch-right { grid-column: 3; grid-row: 2; }
+.touch-dpad .touch-down { grid-column: 2; grid-row: 3; }
+
+.touch-actions {
+  display: flex;
+  gap: 10px;
+  pointer-events: auto;
+  align-items: center;
+}
+
+.touch-pad-btn {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  border: 1.5px solid rgba(148, 163, 184, 0.55);
+  background: rgba(15, 23, 42, 0.68);
+  color: #f8fafc;
+  font-size: 15px;
+  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  backdrop-filter: blur(4px);
+}
+
+.touch-pad-btn.touch-act-a,
+.touch-pad-btn.touch-act-b {
+  width: 52px;
+  height: 52px;
+  background: rgba(2, 132, 199, 0.72);
+  border-color: rgba(56, 189, 248, 0.8);
+}
+
+.touch-pad-btn.is-pressed,
+.touch-pad-btn:active {
+  background: rgba(56, 189, 248, 0.92);
+  color: #0f172a;
+  transform: scale(0.94);
+}
+
+/* Syntax Error Diagnostic Banner inside Stage */
+.ast-syntax-banner {
+  position: absolute;
+  top: 14px;
+  left: 50%;
+  transform: translateX(-50%);
+  max-width: min(92%, 680px);
+  background: rgba(127, 29, 29, 0.96);
+  border: 1.5px solid #f87171;
+  color: #fef2f2;
+  padding: 10px 14px;
+  border-radius: 10px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 12px;
+  line-height: 1.45;
+  z-index: 60;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.45);
+}
+
+/* ============================================================================
    GEMINI NANO AI CO-PILOT STAGE OVERLAYS & FOCUS HALOS (betaplans.md)
    ============================================================================ */
 

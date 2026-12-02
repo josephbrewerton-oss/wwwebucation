@@ -162,6 +162,34 @@
       this.lastTimestamp = null;
       this.animationFrameId = null;
 
+      // Security sandbox & accessibility motion preference flags
+      const _ctorParams = typeof location !== 'undefined' && location.search ? new URLSearchParams(location.search) : null;
+      this.strictSandbox = Boolean(
+        this.options.strictSandbox ||
+        (_ctorParams && (_ctorParams.get('sandbox') === '1' || _ctorParams.get('sandbox') === 'true' || _ctorParams.get('embed') === '1' || _ctorParams.get('chromeless') === '1'))
+      );
+      const _rmQuery = (typeof window !== 'undefined' && typeof window.matchMedia === 'function')
+        ? window.matchMedia('(prefers-reduced-motion: reduce)')
+        : null;
+      this.prefersReducedMotion = Boolean(
+        this.options.prefersReducedMotion ||
+        (_ctorParams && _ctorParams.get('reduced-motion') === '1') ||
+        (_rmQuery && _rmQuery.matches)
+      );
+      if (this.prefersReducedMotion && !this.options.forcePlayOnReducedMotion) {
+        this.isPlaying = false;
+      }
+      if (_rmQuery && typeof _rmQuery.addEventListener === 'function') {
+        _rmQuery.addEventListener('change', (ev) => {
+          this.prefersReducedMotion = Boolean(ev.matches);
+          if (typeof document !== 'undefined' && document.body) {
+            document.body.classList.toggle('ast-reduced-motion', this.prefersReducedMotion);
+          }
+          if (this.vars) this.vars.reducedMotion = this.prefersReducedMotion ? 1 : 0;
+          this.emit('reducedmotion', { reduced: this.prefersReducedMotion });
+        });
+      }
+
       // Origin validation setup for strict zero-egress compliance
       let detectedOrigin = '*';
       if (typeof window !== 'undefined' && window.location && window.location.origin && window.location.origin !== 'null') {
@@ -1586,6 +1614,7 @@ updateActiveKeyframeAndSpeech(userSeeking = false) {
     async loadFiles(fileList, shouldPlay = false) { const _ld = _getASTSceneLoader(); return _ld && typeof _ld.loadFiles === 'function' ? _ld.loadFiles.call(this, fileList, shouldPlay) : false; }
     loadFromPayload(payload, shouldPlay = false) { const _ld = _getASTSceneLoader(); return _ld && typeof _ld.loadFromPayload === 'function' ? _ld.loadFromPayload.call(this, payload, shouldPlay) : false; }
     async loadFromUrl(url, shouldPlay = false) { const _ld = _getASTSceneLoader(); return _ld && typeof _ld.loadFromUrl === 'function' ? _ld.loadFromUrl.call(this, url, shouldPlay) : false; }
+    validateAstSyntax(astText) { const _ld = _getASTSceneLoader(); return _ld && typeof _ld.validateAstSyntax === 'function' ? _ld.validateAstSyntax.call(this, astText) : null; }
     renderErrorPlaceholder(identifier, message) { const _ld = _getASTSceneLoader(); if (_ld && typeof _ld.renderErrorPlaceholder === 'function') _ld.renderErrorPlaceholder.call(this, identifier, message); }
     sanitizeSvg(rawSvg) { const _ld = _getASTSceneLoader(); return _ld && typeof _ld.sanitizeSvg === 'function' ? _ld.sanitizeSvg.call(this, rawSvg) : String(rawSvg || ''); }
     sanitizeSvgElement(rootSvg) { const _ld = _getASTSceneLoader(); if (_ld && typeof _ld.sanitizeSvgElement === 'function') _ld.sanitizeSvgElement.call(this, rootSvg); }

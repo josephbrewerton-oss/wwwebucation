@@ -24,19 +24,31 @@ Copy this folder into a **separate GitHub repository** (for example `nicheframes
 1. Create a new GitHub repository and copy the contents of this folder into its root (or `docs/`).
 2. Enable **Settings → Pages → Deploy from branch (`main`)**.
 3. Load any cartridge on demand inside your hosted Lumina Vector Player:
-   - **Single widget embed (clean suite chrome)**:
+   - **Drop-in Web Component SDK (recommended — zero iframe boilerplate, strict sandbox + chromeless embed)**:
+     ```html
+     <script src="https://<player-host>/player/ast-embed.js" defer></script>
+     <ast-player
+       src="https://<user>.github.io/<repo>/seed-frame-starter.astb"
+       embed="1"
+       theme="light"
+       bg="transparent"
+       aspect="5/3">
+     </ast-player>
+     ```
+   - **Raw chromeless `<iframe>` embed (strips all portal/educational chrome down to the pure SVG stage)**:
      ```html
      <iframe
-       src="https://<player-host>/player/index.html?src=https://<user>.github.io/<repo>/seed-frame-starter.ast&mode=suite"
+       src="https://<player-host>/player/index.html?src=https://<user>.github.io/<repo>/seed-frame-starter.astb&embed=1&theme=light"
        width="100%"
        height="520"
        style="border:0; border-radius:12px;"
+       sandbox="allow-scripts allow-same-origin"
        loading="lazy"
      ></iframe>
      ```
    - **Full federated catalog dropdown**:
      ```
-     https://<player-host>/player/index.html?manifest=https://<user>.github.io/<repo>/manifest.json
+     https://<player-host>/player/index.html?manifest=https://<user>.github.io/<repo>/manifest.json&embed=1
      ```
    - **Offline / Shop-Counter Tablet**: Open the `.svg` + `.ast` (or `.astb`) directly via the player's **Open…** button or **Export Applet (`.ast.svg`)** into a single self-contained file.
 

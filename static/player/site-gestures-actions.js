@@ -249,18 +249,29 @@
     }
     if (!exprText) return undefined;
     const trimmed = String(exprText).trim();
-    if (asReturnValue && trimmed.startsWith('(') && trimmed.endsWith(')')) {
-      const compileFn = (typeof this.engine.compileAstFn === 'function')
-        ? this.engine.compileAstFn.bind(this.engine)
-        : (typeof global !== 'undefined' && typeof global.compileAstFn === 'function' ? global.compileAstFn : null);
-      if (compileFn) {
+    const compileFn = (typeof this.engine.compileAstFn === 'function')
+      ? this.engine.compileAstFn.bind(this.engine)
+      : (typeof global !== 'undefined' && typeof global.compileAstFn === 'function' ? global.compileAstFn : null);
+    if (asReturnValue && compileFn && trimmed.startsWith('(') && trimmed.endsWith(')')) {
+      try {
+        const fn = compileFn(trimmed);
+        if (typeof fn === 'function') {
+          return _callAstFnWithAttr(fn, this.engine, attrVal);
+        }
+      } catch (_) {}
+    }
+    // Untrusted / external / embed strictSandbox mode: NEVER invoke dynamic new Function()
+    if (this.engine.strictSandbox) {
+      if (asReturnValue && compileFn) {
         try {
-          const fn = compileFn(trimmed);
-          if (typeof fn === 'function') {
-            return _callAstFnWithAttr(fn, this.engine, attrVal);
+          const safeInfixFn = compileFn(trimmed);
+          if (typeof safeInfixFn === 'function') {
+            return _callAstFnWithAttr(safeInfixFn, this.engine, attrVal);
           }
         } catch (_) {}
       }
+      console.warn('[SiteGestures][Sandbox] Blocked legacy JS gesture expression in strictSandbox mode:', trimmed);
+      return undefined;
     }
     const fn = _getCachedLegacyExprFn(exprText, asReturnValue);
     return fn(
@@ -927,20 +938,24 @@
     }
 
     if (g.expr && (g.type === 'holdable' || g.hold === true)) {
-      try {
-        _getCachedLegacyHoldFn(g.expr)(
-          this.engine.vars,
-          matchedEl,
-          this.engine,
-          dtSec,
-          this.engine.computed || {}
-        );
-        if (typeof this.engine.updateComputedVars === 'function') {
-          this.engine.updateComputedVars(this.engine.progress || 0);
+      if (this.engine.strictSandbox) {
+        console.warn('[SiteGestures][Sandbox] Blocked legacy JS holdable :expr in strictSandbox mode.');
+      } else {
+        try {
+          _getCachedLegacyHoldFn(g.expr)(
+            this.engine.vars,
+            matchedEl,
+            this.engine,
+            dtSec,
+            this.engine.computed || {}
+          );
+          if (typeof this.engine.updateComputedVars === 'function') {
+            this.engine.updateComputedVars(this.engine.progress || 0);
+          }
+          changed = true;
+        } catch (err) {
+          console.warn('[SiteGestures] Hold expr error:', g.expr, err);
         }
-        changed = true;
-      } catch (err) {
-        console.warn('[SiteGestures] Hold expr error:', g.expr, err);
       }
     }
 

@@ -7,6 +7,20 @@
   <link rel="stylesheet" href="./player.css">
 </head>
 <body data-theme="dark">
+  <script>
+    (function () {
+      try {
+        var p = new URLSearchParams(window.location.search);
+        var isChromeless = p.get('embed') === '1' || p.get('embed') === 'true' || p.get('chromeless') === '1' || p.get('chromeless') === 'true' || p.get('chrome') === '0';
+        if (isChromeless) document.body.classList.add('ast-chromeless-mode');
+        if (p.get('bg') === 'transparent' || p.get('transparent') === '1') document.body.classList.add('ast-bg-transparent');
+        if (p.get('controls') === '1' || p.get('controls') === 'true') document.body.classList.add('ast-embed-controls');
+        if (p.get('controls') === '0' || p.get('controls') === 'false') document.body.classList.add('ast-hide-controls');
+        var rm = p.get('reduced-motion') === '1' || (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+        if (rm) document.body.classList.add('ast-reduced-motion');
+      } catch (_) {}
+    })();
+  </script>
 
   <!-- Top Header Bar -->
   <header>
@@ -119,6 +133,20 @@
       <button type="button" class="cam-btn cam-zoom-btn" data-cam="zoom-in" title="Zoom In (+)" aria-label="Zoom In">+</button>
       <button type="button" class="cam-btn" data-cam="reset" title="Reset 3D View (R or Double-Click)" aria-label="Reset 3D Camera">↺</button>
       <span id="church-cam-buttons" class="church-cam-buttons hidden"></span>
+    </div>
+
+    <!-- Mobile Touch D-Pad & Action Bridge (auto-shown on touch devices for keyboard-driven SWF/arcade cartridges or ?touchpad=1) -->
+    <div id="swf-touch-pad" class="swf-touch-pad hidden" role="group" aria-label="On-screen touch controls">
+      <div class="touch-dpad">
+        <button type="button" class="touch-pad-btn touch-up" data-key="ArrowUp" data-code="ArrowUp" aria-label="Up">▲</button>
+        <button type="button" class="touch-pad-btn touch-left" data-key="ArrowLeft" data-code="ArrowLeft" aria-label="Left">◀</button>
+        <button type="button" class="touch-pad-btn touch-right" data-key="ArrowRight" data-code="ArrowRight" aria-label="Right">▶</button>
+        <button type="button" class="touch-pad-btn touch-down" data-key="ArrowDown" data-code="ArrowDown" aria-label="Down">▼</button>
+      </div>
+      <div class="touch-actions">
+        <button type="button" class="touch-pad-btn touch-act-a" data-key=" " data-code="Space" aria-label="Space Action">A</button>
+        <button type="button" class="touch-pad-btn touch-act-b" data-key="Enter" data-code="Enter" aria-label="Enter Action">B</button>
+      </div>
     </div>
 
     <!-- Floating Element Inspector Tooltip -->
@@ -663,11 +691,31 @@
       'use strict';
       const params = new URLSearchParams(window.location.search);
       const src = params.get('src') || params.get('file');
-      const preset = params.get('preset') || (src ? null : 'fractions');
+      const federatedManifest = params.get('manifest') || params.get('catalog');
+      const rawPreset = params.get('preset');
+      const preset = rawPreset || ((src || federatedManifest) ? null : 'fractions');
       const lang = params.get('lang') || 'en';
       const speed = parseFloat(params.get('speed') || '1.0');
-      const autoplay = params.get('autoplay') === '1' || params.get('play') === '1';
+      const isChromeless = params.get('embed') === '1' || params.get('embed') === 'true' || params.get('chromeless') === '1' || params.get('chromeless') === 'true' || params.get('chrome') === '0';
+      const prefersReducedMotion = params.get('reduced-motion') === '1' || (typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+      const explicitAutoplay = params.get('autoplay') === '1' || params.get('play') === '1';
+      const autoplay = explicitAutoplay && !prefersReducedMotion;
       const theme = params.get('theme') || 'dark';
+      const rawHash = window.location.hash ? window.location.hash.slice(1) : '';
+      const hashParams = new URLSearchParams(rawHash);
+      const astPayload = params.get('ast') || hashParams.get('ast');
+      const scriptPayload = params.get('script') || hashParams.get('script') || params.get('slidescript') || hashParams.get('slidescript');
+      const dataPayload = params.get('data') || hashParams.get('data');
+      const strictSandbox = Boolean(
+        params.get('sandbox') === '1' ||
+        params.get('sandbox') === 'true' ||
+        isChromeless ||
+        src ||
+        federatedManifest ||
+        astPayload ||
+        scriptPayload ||
+        dataPayload
+      );
 
       const stageSvg = document.getElementById('stage-svg');
       const stageRoot = document.getElementById('scene-root');
@@ -679,7 +727,9 @@
         speed: speed,
         autoplay: autoplay,
         container: stageRoot,
-        voiceEnabled: true,
+        voiceEnabled: !isChromeless || params.get('voice') === '1',
+        strictSandbox: strictSandbox,
+        prefersReducedMotion: prefersReducedMotion,
       });
 
       // 2. Initialize Direct In-Stage Gesture & Manipulation Subsystem
@@ -697,12 +747,6 @@
       window.AST_UI = ui;
 
       // 4. Ingest Zero-Server URL Hash / Query Payloads (#ast=..., #script=..., #data=...)
-      const rawHash = window.location.hash ? window.location.hash.slice(1) : '';
-      const hashParams = new URLSearchParams(rawHash);
-      const astPayload = params.get('ast') || hashParams.get('ast');
-      const scriptPayload = params.get('script') || hashParams.get('script') || params.get('slidescript') || hashParams.get('slidescript');
-      const dataPayload = params.get('data') || hashParams.get('data');
-
       if (astPayload) {
         try { engine.loadFromPayload(astPayload, autoplay); } catch (e) { console.warn(e); }
       } else if (scriptPayload) {
@@ -721,9 +765,24 @@
       }
 
       // 5. Load scenes manifest (federated from ?manifest=URL or default built-in catalog)
-      const federatedManifest = params.get('manifest') || params.get('catalog');
-      if (federatedManifest) {
-        ui.populatePresets();
+      if (federatedManifest && window.ASTSceneRegistry && typeof window.ASTSceneRegistry.loadConfig === 'function') {
+        window.ASTSceneRegistry.loadConfig(federatedManifest).then((cfg) => {
+          ui.populatePresets();
+          if (!src && !astPayload && !scriptPayload && !dataPayload && cfg && Array.isArray(cfg.scenes) && cfg.scenes.length > 0) {
+            const targetScene = rawPreset
+              ? cfg.scenes.find(s => s && s.id === rawPreset) || cfg.scenes[0]
+              : cfg.scenes[0];
+            if (targetScene) {
+              const targetUrl = targetScene.astbFile || targetScene.astFile || targetScene.svgFile;
+              if (targetUrl) {
+                const resolved = new URL(targetUrl, new URL(federatedManifest, window.location.href)).href;
+                engine.loadFromUrl(resolved, autoplay).catch(console.warn);
+              }
+            }
+          }
+        }).catch(() => {
+          ui.populatePresets();
+        });
       } else if (window.ASTSceneRegistry && typeof window.ASTSceneRegistry.autoDiscover === 'function') {
         window.ASTSceneRegistry.autoDiscover('./').then(() => {
           ui.populatePresets();
@@ -734,8 +793,11 @@
         ui.populatePresets();
       }
 
-      // 6. Setup postMessage bridge for parent iframe communication
+      // 6. Setup postMessage bridge & standalone W3C WebMCP (navigator.modelContext) tool registration
       window.setupPostMessageBridge(engine, ui);
+      if (typeof window.registerStandaloneWebMcp === 'function') {
+        try { window.registerStandaloneWebMcp(engine, ui); } catch (_) {}
+      }
 
       // 7. Start timeline clock
       engine.start();

@@ -445,3 +445,36 @@ The engine's `parseAst()` and `loadScene()` automatically detect whether the pay
 - If bytecode (`.astb`): Instantly unpacks via zero-copy `DataView` in **< 0.2 ms**.
 - If text (`.ast`): Runs the linear O(n) S-Expression parser with backward-compatibility for ad-hoc runtime generations.
 
+---
+
+## 10. Commercial Embedding, Sandboxing, Accessibility & W3C WebMCP (v2.6+)
+
+### 10.1. Strict Chromeless Embed Mode & `<ast-player>` Web Component SDK
+External websites can embed interactive vector cartridges on demand from a separate HTTPS repository (such as GitHub Pages) while leaving the player engine hosted in one place:
+
+- **Drop-In SDK (`static/player/ast-embed.js`)**: Defines `<ast-player src="..." embed="1" theme="light" bg="transparent" aspect="5/3">`, builds a sandboxed `<iframe>`, exposes `.play()`, `.pause()`, `.reset()`, `.setVar(name, value)`, `.loadSrc(url)`, and emits `ast-ready`, `ast-state`, and `ast-error` DOM events.
+- **Standalone Query Flags (`/player/index.html`)**:
+  - `?embed=1` / `?chromeless=1` / `?chrome=0` — strips header, transport scrubber, subtitles, and toolbars down to the full-bleed SVG stage (applied before first paint for zero CLS).
+  - `?bg=transparent`, `?theme=light|dark`, `?controls=0|1`, `?autoplay=1`, `?reduced-motion=1`, `?touchpad=1|0`, `?sandbox=1`.
+  - `?src=https://...` — fetches remote `.ast`, binary `.astb` (automatically pairing sibling `.svg`), or `.ast.svg`.
+  - `?manifest=https://...` — hydrates an external federated `manifest.json` catalog.
+
+### 10.2. Untrusted Cartridge Sandboxing & Author Syntax Diagnostics
+- **`strictSandbox` Enforcement**: Automatically activated for `?embed=1`, `?sandbox=1`, cross-origin HTTPS `?src=` / `?manifest=`, and URL payloads. Completely blocks legacy `new Function()` gesture fallbacks in `site-gestures-actions.js`, enforces HTTPS-only external cartridge URLs (blocking `javascript:` and cross-origin plain `http:`), and sanitizes all incoming SVG DOM trees via `ASTSharedRenderBoundary` (stripping `<script>`, `<foreignObject>`, `<iframe>`, `on*` handlers, and unsafe URIs).
+- **Line/Column `.ast` Syntax Diagnostics**: `engine.validateAstSyntax(astText)` checks balanced parentheses, string termination, and root `(:scene ...)` structure before execution, surfacing readable `line:col` error messages inside the stage.
+
+### 10.3. Accessibility & Mobile Touch D-Pad Bridge
+- **`prefers-reduced-motion`**: Detected automatically via `matchMedia('(prefers-reduced-motion: reduce)')` (plus `?reduced-motion=1`), disabling player CSS transitions/animations, exposing `engine.prefersReducedMotion`, and pausing ambient autoplay unless explicitly started by the user.
+- **Keyboard Activation**: Interactive `:clickable` SVG elements and AVM1 buttons automatically receive `role="button"`, `tabindex="0"`, and `Enter`/`Space` activation.
+- **Mobile Touch D-Pad (`#swf-touch-pad`)**: Automatically appears on touch-capable devices (or `?touchpad=1`) whenever a keyboard-driven SWF or `:key` cartridge is active, routing multi-touch pointer presses cleanly through `site-gestures.js`'s universal media-input bus.
+
+### 10.4. W3C WebMCP (`navigator.modelContext`) Integration
+WebMCP-capable browser agents can inspect and control the player directly via structured JSON-Schema tools:
+- **Main Portal (`/player`)**: Registers 8 tools via `src/engine/webmcpBridge.ts` and `src/engine/nanoSiteManager.ts` (`ast_read_state`, `ast_set_var`, `ast_dispatch_action`, `site_get_manifest`, `site_manage_surface`, `site_dispatch_wasm_tuple`, etc.).
+- **Standalone & Chromeless Embeds (`/player/index.html`)**: `static/player/ast-bridge-telemetry.js` (`registerStandaloneWebMcp`) additively registers 4 tools directly on `navigator.modelContext`:
+  1. `ast_read_state` *(read-only)* — returns compact active scene ID, progress, `:vars`, bounds, computed values, and checkpoints.
+  2. `ast_set_var` — mutates any declared `:var` strictly clamped to its `[min, max]` bounds and updates reactive SVG bindings.
+  3. `ast_dispatch_action` — executes safe 4-slot `(:act :seek ... :highlight "#id" :var ... :say ...)` tuples with `#id` selector allowlisting.
+  4. `ast_load_cartridge` — switches to a registered `preset` ID or loads an external HTTPS federated `url` in `strictSandbox` mode.
+
+
