@@ -27,14 +27,24 @@
     }
 
     getCleanCompanionSvg() {
-      if (!this._svgDirtyFromInspector && this.scene && typeof this.scene.svgText === 'string' && this.scene.svgText.trim().startsWith('<svg')) {
-        return this.scene.svgText.trim();
+      if (!this._svgDirtyFromInspector && this.scene && typeof this.scene.svgText === 'string' && this.scene.svgText.length > 0) {
+        const head = this.scene.svgText.slice(0, 256).trimStart();
+        if (head.startsWith('<svg') || head.startsWith('<?xml') || head.startsWith('<!--')) {
+          return this.scene.svgText;
+        }
       }
       if (typeof document === 'undefined') return '';
       const stage = document.getElementById('stage-svg');
       const sceneRoot = document.getElementById('scene-root');
       const vb = (stage && stage.getAttribute('viewBox')) || this._defaultViewBox || '0 0 800 480';
       if (!sceneRoot) return this.getStageSvgSnapshot();
+      // Guard against cloning/serializing huge live SWF Micro-VM DOM trees (thousands of dynamic nodes)
+      if ((this._swfVm || this._avm1Vm) && sceneRoot.querySelectorAll && sceneRoot.querySelectorAll('*').length > 400) {
+        if (this.scene && typeof this.scene.svgText === 'string' && this.scene.svgText.length > 0) {
+          return this.scene.svgText;
+        }
+        return `<svg viewBox="${vb}" xmlns="http://www.w3.org/2000/svg">\n  <!-- Live SWF Micro-VM stage (${sceneRoot.childNodes.length} top layers) -->\n</svg>`;
+      }
       const clone = sceneRoot.cloneNode(true);
       clone.querySelectorAll('[data-ast-spotlight]').forEach((node) => {
         node.removeAttribute('data-ast-spotlight');
@@ -51,12 +61,12 @@
       if (!this.scene) return '';
 
       const s = this.scene;
-      let ast = `(:scene :id "${s.id || 'custom'}" :title "${s.title || 'Parametric Scene'}" :stage "${s.stage || 'CURRICULUM'}" :duration ${(s.duration || 10.0).toFixed(1)}\n`;
+      let ast = `(:scene :id "${s.id || 'custom'}" :title "${s.title || 'Parametric Scene'}" :stage "${s.stage || 'CURRICULUM'}" :duration ${Number(s.duration || 10.0).toFixed(1)}\n`;
 
       if (s.subtitles && s.subtitles.length) {
         ast += `  (:subtitles (\n`;
         s.subtitles.forEach(sub => {
-          ast += `    (:start ${sub.start.toFixed(2)} :end ${sub.end.toFixed(2)} :en "${sub.en || ''}"${sub.es ? ` :es "${sub.es}"` : ''})\n`;
+          ast += `    (:start ${Number(sub.start || 0).toFixed(2)} :end ${Number(sub.end || 0).toFixed(2)} :en "${sub.en || ''}"${sub.es ? ` :es "${sub.es}"` : ''})\n`;
         });
         ast += `  ))\n`;
       }
@@ -64,7 +74,7 @@
       if (s.keyframes && s.keyframes.length) {
         ast += `  (:keyframes (\n`;
         s.keyframes.forEach(kf => {
-          ast += `    (:t ${kf.t.toFixed(2)} :title "${kf.title}" :rule "${kf.rule}")\n`;
+          ast += `    (:t ${Number(kf.t || 0).toFixed(2)} :title "${kf.title || ''}" :rule "${kf.rule || ''}")\n`;
         });
         ast += `  ))\n`;
       }

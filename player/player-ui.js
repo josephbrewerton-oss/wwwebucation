@@ -855,17 +855,20 @@
       return _s && typeof _s.getSelectorForElement === 'function' ? _s.getSelectorForElement.call(this, node) : '';
     }
 
-    openDevStudio(tab = 'ast') {
+    openDevStudio(tab = 'ast', opts = null) {
       const _s = _getPlayerUIStudio();
       if (_s && typeof _s.openDevStudio === 'function') {
-        _s.openDevStudio.call(this, tab);
+        _s.openDevStudio.call(this, tab, opts);
         return;
       }
       const _ll = _getLazyLoader();
       if (_ll && typeof _ll.ensureStudio === 'function') {
         _ll.ensureStudio(this).then((m) => {
-          if (m && typeof m.openDevStudio === 'function') m.openDevStudio.call(this, tab);
-        }).catch(() => {});
+          if (m && typeof m.openDevStudio === 'function') m.openDevStudio.call(this, tab, opts);
+        }).catch((err) => {
+          console.warn('[PlayerUI] Failed to open Code Studio:', err);
+          if (typeof this.showToast === 'function') this.showToast('⚠️ Could not open Code Studio');
+        });
       }
     }
 

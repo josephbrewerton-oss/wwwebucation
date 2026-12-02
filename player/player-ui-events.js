@@ -670,10 +670,7 @@
         }
       } else if (data.type === 'OPEN_STUDIO') {
         const requestedTab = typeof data.tab === 'string' ? data.tab : 'ast';
-        this.openDevStudio(requestedTab);
-        if (data.openSaveAs) {
-          this.openSaveAsBar();
-        }
+        this.openDevStudio(requestedTab, { openSaveAs: Boolean(data.openSaveAs) });
       } else if (data.type === 'REMIX_SAVED_ACK' && data.message) {
         this.showToast(String(data.message));
       } else if (data.type === 'NANO_REMIX_RESULT' && data.proposal) {
