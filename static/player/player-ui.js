@@ -114,6 +114,7 @@
         orbitHint: document.getElementById('orbit-hint'),
         playerStage: document.getElementById('player-stage'),
         cameraControlsBar: document.getElementById('camera-controls-bar'),
+        camZoomReadout: document.getElementById('cam-zoom-readout'),
         churchCamButtons: document.getElementById('church-cam-buttons'),
         btnQuestMode: document.getElementById('btn-quest-mode'),
         questDrawer: document.getElementById('quest-drawer'),

@@ -62,14 +62,41 @@
       stage.classList.toggle('has-3d-scene', is3D);
     }
 
-    // Camera controls toolbar is only displayed for true 3D spatial scenes
+    // Camera controls toolbar is only displayed for true 3D spatial scenes (when enabled)
+    const show3DBar = is3D && (!this.displayConfig || this.displayConfig.show3DControls !== false);
     if (this.elements.cameraControlsBar) {
-      this.elements.cameraControlsBar.classList.toggle('hidden', !is3D);
-      this.elements.cameraControlsBar.style.display = is3D ? 'flex' : 'none';
+      this.elements.cameraControlsBar.classList.toggle('hidden', !show3DBar);
+      this.elements.cameraControlsBar.style.display = show3DBar ? 'flex' : 'none';
+    }
+
+    if (this.elements.camZoomReadout && is3D) {
+      const distScale = (this.engine.cameraOrbit && Number.isFinite(this.engine.cameraOrbit.distanceScale))
+        ? Math.max(0.2, Math.min(4.0, this.engine.cameraOrbit.distanceScale))
+        : 1.0;
+      this.elements.camZoomReadout.textContent = `${Math.round(100 / distScale)}%`;
     }
 
     // Scene-specific camera stop & quest controls driven declaratively by :camera-stops and :quests
     if (this.elements.churchCamButtons) {
+      const stops = this.getSceneCameraStops();
+      const sceneKey = (this.engine && this.engine.scene && this.engine.scene.id) || '';
+      if (hasCameraStops && this._renderedCameraStopsKey !== sceneKey) {
+        this._renderedCameraStopsKey = sceneKey;
+        this.elements.churchCamButtons.replaceChildren(
+          ...stops.map((s) => {
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.className = 'cam-btn';
+            btn.setAttribute('data-cam', s.id || '');
+            btn.title = s.toast || s.id || 'Camera View';
+            btn.textContent = s.label || (s.id ? (s.id.charAt(0).toUpperCase() + s.id.slice(1)) : 'View');
+            return btn;
+          })
+        );
+      } else if (!hasCameraStops && this._renderedCameraStopsKey) {
+        this._renderedCameraStopsKey = '';
+        this.elements.churchCamButtons.replaceChildren();
+      }
       this.elements.churchCamButtons.classList.toggle('hidden', !hasCameraStops);
       this.elements.churchCamButtons.style.display = hasCameraStops ? 'inline-flex' : 'none';
     }
@@ -1062,65 +1089,81 @@
           startOrbitY = e.touches[0].clientY;
           this.engine.rotateCamera(dx * 0.55, -dy * 0.55);
         } else if (e.touches.length === 2 && this.engine.has3D()) {
+          e.preventDefault();
           const dx = e.touches[0].clientX - e.touches[1].clientX;
           const dy = e.touches[0].clientY - e.touches[1].clientY;
           const dist = Math.hypot(dx, dy);
           if (initialPinchDist > 0) {
             const pinchDelta = (dist - initialPinchDist) / initialPinchDist;
-            this.engine.zoomCamera(pinchDelta * 0.1);
+            // Spreading fingers apart (pinchDelta > 0) decreases distanceScale (zoom IN)
+            const deltaZoom = Math.max(-0.25, Math.min(0.25, -pinchDelta * 0.65));
+            this.engine.zoomCamera(deltaZoom);
+            this.update3DStatus();
             initialPinchDist = dist;
           }
         }
-      }, { passive: true });
+      }, { passive: false });
 
       stage.addEventListener('touchend', () => {
         this.isOrbitDragging = false;
         initialPinchDist = 0;
       });
 
-      // Scroll wheel to zoom
+      // Standard scroll wheel / trackpad pinch to zoom (scroll UP / pinch out = zoom IN)
       stage.addEventListener('wheel', (e) => {
         if (this.engine.has3D()) {
           e.preventDefault();
-          this.engine.zoomCamera(-e.deltaY * 0.0015);
+          const wheelScale = e.ctrlKey ? 0.006 : 0.0012;
+          const deltaZoom = Math.max(-0.25, Math.min(0.25, e.deltaY * wheelScale));
+          this.engine.zoomCamera(deltaZoom);
+          this.update3DStatus();
         }
       }, { passive: false });
 
       // Double click to reset orientation
       stage.addEventListener('dblclick', (e) => {
-        if (e.target.closest('button') || e.target.closest('select')) return;
+        if (e.target.closest('button') || e.target.closest('select') || e.target.closest('.camera-controls-bar')) return;
         if (this.engine.has3D()) {
           this.engine.resetCamera();
+          this.update3DStatus();
           this.playChime(659.25, 'triangle');
           this.showToast('🌐 3D Camera Reset');
         }
       });
     }
 
-    // 3D Camera Viewpoints Presets Toolbar
+    // 3D Camera Viewpoints & Zoom Controls Toolbar (delegated for static + scene-stop buttons)
     if (el.cameraControlsBar) {
-      el.cameraControlsBar.querySelectorAll('.cam-btn').forEach(btn => {
-        btn.addEventListener('click', () => {
-          const camType = (btn.getAttribute('data-cam') || '').toLowerCase();
-          const stops = this.getSceneCameraStops();
-          const matchedStop = stops.find(s => s.id === camType || (Array.isArray(s.aliases) && s.aliases.includes(camType)));
-          if (matchedStop) {
-            this.applyCameraStop(matchedStop);
-            if (matchedStop.toast) this.showToast(matchedStop.toast);
-            this.playChime(587.33, 'triangle');
-            return;
-          }
-          if (camType === 'orbit') {
-            this.engine.rotateCamera(45, 0);
-            this.showToast('🔄 Orbiting +45° in 3D');
-          } else if (camType === 'reset') {
-            this.engine.resetCamera();
-            this.showToast('🌐 3D Camera Reset');
-          }
-          this.engine.applyBindings(this.engine.progress);
+      el.cameraControlsBar.addEventListener('mousedown', (e) => e.stopPropagation());
+      el.cameraControlsBar.addEventListener('touchstart', (e) => e.stopPropagation(), { passive: true });
+      el.cameraControlsBar.addEventListener('click', (e) => {
+        const btn = e.target && e.target.closest ? e.target.closest('.cam-btn') : null;
+        if (!btn) return;
+        const camType = (btn.getAttribute('data-cam') || '').toLowerCase();
+        const stops = this.getSceneCameraStops();
+        const matchedStop = stops.find(s => s.id === camType || (Array.isArray(s.aliases) && s.aliases.includes(camType)));
+        if (matchedStop) {
+          this.applyCameraStop(matchedStop);
+          if (matchedStop.toast) this.showToast(matchedStop.toast);
           this.playChime(587.33, 'triangle');
-          this.update3DStatus();
-        });
+          return;
+        }
+        if (camType === 'zoom-in') {
+          this.engine.zoomCamera(-0.18);
+          this.playChime(659.25, 'sine');
+        } else if (camType === 'zoom-out') {
+          this.engine.zoomCamera(0.22);
+          this.playChime(523.25, 'sine');
+        } else if (camType === 'orbit') {
+          this.engine.rotateCamera(45, 0);
+          this.showToast('🔄 Orbiting +45° in 3D');
+          this.playChime(587.33, 'triangle');
+        } else if (camType === 'reset') {
+          this.engine.resetCamera();
+          this.showToast('🌐 3D Camera Reset');
+          this.playChime(659.25, 'triangle');
+        }
+        this.update3DStatus();
       });
     }
   }
