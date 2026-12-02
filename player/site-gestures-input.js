@@ -120,6 +120,38 @@
     }
   }
 
+  function _gestureNeedsHoldLoop(g) {
+    if (!g || g.hold === false) return false;
+    if (g.type === 'holdable' || g.hold === true || g.holdVar) return true;
+    if (typeof g.repeatMs === 'number' && g.repeatMs > 0) return true;
+    if (g.stepVar || typeof g.step === 'string') return true;
+    return false;
+  }
+
+  function _initialRepeatAccMs(g) {
+    if (!(typeof g.repeatMs === 'number' && g.repeatMs > 0)) return 0;
+    const delayMs = (typeof g.holdDelayMs === 'number' && Number.isFinite(g.holdDelayMs) && g.holdDelayMs >= 0)
+      ? g.holdDelayMs
+      : 160;
+    return delayMs > 0 ? g.repeatMs : 0;
+  }
+
+  function _createHeldEntry(gestures, matchedEls, now) {
+    const gCopy = gestures.slice();
+    const eCopy = matchedEls.slice();
+    const repeatAccMs = new Float64Array(gCopy.length);
+    for (let i = 0; i < gCopy.length; i++) {
+      repeatAccMs[i] = _initialRepeatAccMs(gCopy[i]);
+    }
+    return {
+      gestures: gCopy,
+      matchedEls: eCopy,
+      pressedAt: now,
+      elapsedMs: 0,
+      repeatAccMs
+    };
+  }
+
   // =========================================================================
   // Priority 1, 2 & 3 Keyboard & Switch Navigation Handler
   // =========================================================================
@@ -359,7 +391,7 @@
       let needsHoldLoop = false;
       for (let i = 0; i < matchingKeys.length; i++) {
         const g = matchingKeys[i];
-        if (g.holdVar || ((g.stepVar || typeof g.step === 'string') && g.hold !== false)) {
+        if (_gestureNeedsHoldLoop(g)) {
           needsHoldLoop = true;
         }
       }
@@ -372,6 +404,13 @@
         for (let i = 0; i < matchingKeys.length; i++) {
           const g = matchingKeys[i];
           if (g.tone || g.toneExpr) hasCustomTone = true;
+          if (_gestureNeedsHoldLoop(g)) {
+            if (!this._heldKeyMeta) this._heldKeyMeta = new Map();
+            this._heldKeyMeta.set(g, {
+              elapsedMs: 0,
+              repeatAccMs: _initialRepeatAccMs(g)
+            });
+          }
           if (this._applyGesturePress(g, null, scene)) {
             changed = true;
           }
@@ -390,7 +429,7 @@
       return;
     }
 
-    // Priority 2.5: Keyboard Enter / Space Activation on Focused SVG Stage Buttons
+    // Priority 2.5: Keyboard Enter / Space Activation (and Hold/Repeat) on Focused SVG Stage Buttons
     if (e.code === 'Enter' || e.code === 'Space' || e.key === 'Enter' || e.key === ' ') {
       const docActive = (typeof document !== 'undefined' && document.activeElement) ? document.activeElement : null;
       const bodyEl = typeof document !== 'undefined' ? document.body : null;
@@ -408,7 +447,8 @@
         (
           focusedEl.getAttribute('role') === 'button' ||
           focusedEl.getAttribute('data-state-button') === 'true' ||
-          focusedEl.getAttribute('data-declarative-clickable') === 'true'
+          focusedEl.getAttribute('data-declarative-clickable') === 'true' ||
+          focusedEl.getAttribute('data-declarative-holdable') === 'true'
         )
       );
       if (isFocusableButton && cache.pointer.length > 0) {
@@ -430,6 +470,10 @@
           if (typeof e.stopImmediatePropagation === 'function') {
             e.stopImmediatePropagation();
           }
+          let needsHoldLoop = false;
+          for (let i = 0; i < matchedG.length; i++) {
+            if (_gestureNeedsHoldLoop(matchedG[i])) needsHoldLoop = true;
+          }
           if (!e.repeat) {
             this._ensureInteractiveSimPlaying();
             let hasCustomTone = false;
@@ -443,6 +487,12 @@
               }
               this._applyGesturePress(g, matchedE[i], scene, null);
               _syncStateButtonAria(this, g, matchedE[i]);
+            }
+            if (needsHoldLoop) {
+              const kbdId = 'kbd:' + (e.code || e.key);
+              const now = typeof performance !== 'undefined' ? performance.now() : Date.now();
+              this._heldPointerEntries.set(kbdId, _createHeldEntry(matchedG, matchedE, now));
+              this._ensureHoldLoop();
             }
             if (typeof this.engine.applyBindings === 'function') {
               this.engine.applyBindings(this.engine.progress || 0, 0, false);
@@ -501,12 +551,16 @@
       this._heldKeys.delete(e.key.toUpperCase());
     }
 
-    if (
-      (e.code === 'Enter' || e.code === 'Space' || e.key === 'Enter' || e.key === ' ') &&
-      this._activePressVars &&
-      this._activePressVars.size > 0
-    ) {
-      _clearActivePressVars.call(this, true);
+    if (e.code === 'Enter' || e.code === 'Space' || e.key === 'Enter' || e.key === ' ') {
+      let kbdBtnReset = false;
+      if (this._activePressVars && this._activePressVars.size > 0) {
+        if (_clearActivePressVars.call(this, false)) kbdBtnReset = true;
+      }
+      if (e.code && this._releasePointerEntry('kbd:' + e.code)) kbdBtnReset = true;
+      if (e.key && this._releasePointerEntry('kbd:' + e.key)) kbdBtnReset = true;
+      if (kbdBtnReset && this.engine && typeof this.engine.applyBindings === 'function') {
+        this.engine.applyBindings(this.engine.progress || 0, 0, false);
+      }
     }
 
     const scene = this.engine && this.engine.scene;
@@ -522,6 +576,11 @@
       }
       if (matchingKeys.length > 0 && typeof e.stopImmediatePropagation === 'function') {
         e.stopImmediatePropagation();
+      }
+      if (this._heldKeyMeta && this._heldKeyMeta.size > 0) {
+        for (let i = 0; i < matchingKeys.length; i++) {
+          this._heldKeyMeta.delete(matchingKeys[i]);
+        }
       }
       if (this._activeHoldVars.size > 0) {
         let resetOccurred = false;
@@ -547,7 +606,7 @@
       }
     }
 
-    if (this._heldKeys.size === 0 && this._heldPointerEntries.size === 0) {
+    if (this._heldKeys.size === 0 && (!this._heldKeyMeta || this._heldKeyMeta.size === 0) && this._heldPointerEntries.size === 0) {
       this._stopHoldLoop();
     }
   }
@@ -918,7 +977,7 @@
       for (let i = 0; i < matchedPointerGestures.length; i++) {
         const g = matchedPointerGestures[i];
         if (g.tone || g.toneExpr) hasCustomTone = true;
-        if (g.type === 'holdable' || g.hold === true || g.holdVar || ((g.stepVar || typeof g.step === 'string') && g.hold !== false)) {
+        if (_gestureNeedsHoldLoop(g)) {
           needsHoldLoop = true;
         }
       }
@@ -949,11 +1008,7 @@
       if (needsHoldLoop) {
         const pointerId = e.pointerId !== undefined ? e.pointerId : 'mouse';
         const now = typeof performance !== 'undefined' ? performance.now() : Date.now();
-        this._heldPointerEntries.set(pointerId, {
-          gestures: matchedPointerGestures.slice(),
-          matchedEls: matchedEls.slice(),
-          pressedAt: now
-        });
+        this._heldPointerEntries.set(pointerId, _createHeldEntry(matchedPointerGestures, matchedEls, now));
         if (e.pointerId !== undefined && this.stageSvg && typeof this.stageSvg.setPointerCapture === 'function') {
           try { this.stageSvg.setPointerCapture(e.pointerId); } catch {}
         }

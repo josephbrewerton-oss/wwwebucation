@@ -774,16 +774,17 @@
       }
     }
     if (holdKey) {
+      const activeVal = g.val !== undefined ? g.val : true;
       let entry = this._activeHoldVars.get(holdKey);
       if (!entry) {
         entry = {
-          gestures: new Set(),
+          gestures: new Map(),
           releaseVal: this._resolveHoldReleaseValue(scene, g, holdKey)
         };
         this._activeHoldVars.set(holdKey, entry);
       }
-      entry.gestures.add(_gestureHoldId(g));
-      this._writeEngineVar(holdKey, g.val !== undefined ? g.val : true);
+      entry.gestures.set(_gestureHoldId(g), activeVal);
+      this._writeEngineVar(holdKey, activeVal);
       changed = true;
     }
     if (stepKey) {
@@ -904,16 +905,19 @@
       }
     }
 
-    const stepKey = g.stepVar || (typeof g.step === 'string' ? g.step : null) || (!g.setVar && g.var && g.delta !== undefined ? g.var : null);
-    if (stepKey) {
-      const cur = typeof this.engine.vars[stepKey] === 'number' ? this.engine.vars[stepKey] : 0;
-      const delta = typeof g.delta === 'number' ? g.delta : 1;
-      const stepIncrement = typeof g.rate === 'number' ? (g.rate * dtSec) : (delta * dtSec * 3.5);
-      const { min, max } = this._resolveVarBounds(scene, g, stepKey);
-      const next = Math.max(min, Math.min(max, cur + stepIncrement));
-      if (next !== cur) {
-        this._writeEngineVar(stepKey, next);
-        changed = true;
+    // When discrete :repeat-ms is active, stepping is handled at exact cadence in stepHoldLoop
+    if (!(typeof g.repeatMs === 'number' && g.repeatMs > 0)) {
+      const stepKey = g.stepVar || (typeof g.step === 'string' ? g.step : null) || (!g.setVar && g.var && g.delta !== undefined ? g.var : null);
+      if (stepKey) {
+        const cur = typeof this.engine.vars[stepKey] === 'number' ? this.engine.vars[stepKey] : 0;
+        const delta = typeof g.delta === 'number' ? g.delta : 1;
+        const stepIncrement = typeof g.rate === 'number' ? (g.rate * dtSec) : (delta * dtSec * 3.5);
+        const { min, max } = this._resolveVarBounds(scene, g, stepKey);
+        const next = Math.max(min, Math.min(max, cur + stepIncrement));
+        if (next !== cur) {
+          this._writeEngineVar(stepKey, next);
+          changed = true;
+        }
       }
     }
 
@@ -940,6 +944,7 @@
 
   function _gestureHoldId(g) {
     if (!g) return '';
+    if (g._holdId) return g._holdId;
     return `${g.type || ''}|${g.code || ''}|${g.key || ''}|${g.target || ''}|${g.holdVar || ''}|${g.val !== undefined ? String(g.val) : ''}`;
   }
 
@@ -947,10 +952,20 @@
     if (!g || !g.holdVar) return false;
     const entry = this._activeHoldVars.get(g.holdVar);
     if (!entry) return false;
-    entry.gestures.delete(_gestureHoldId(g));
+    const holdId = _gestureHoldId(g);
+    if (!entry.gestures.delete(holdId)) return false;
     if (entry.gestures.size === 0) {
       this._activeHoldVars.delete(g.holdVar);
       this._writeEngineVar(g.holdVar, entry.releaseVal);
+      return true;
+    }
+    // Another input is still holding the same holdVar — restore its active value immediately
+    let fallbackVal;
+    for (const val of entry.gestures.values()) {
+      fallbackVal = val;
+    }
+    if (this.engine && this.engine.vars && this.engine.vars[g.holdVar] !== fallbackVal) {
+      this._writeEngineVar(g.holdVar, fallbackVal);
       return true;
     }
     return false;
@@ -966,7 +981,7 @@
         resetOccurred = true;
       }
     }
-    if (this._heldKeys.size === 0 && this._heldPointerEntries.size === 0) {
+    if (this._heldKeys.size === 0 && (!this._heldKeyMeta || this._heldKeyMeta.size === 0) && this._heldPointerEntries.size === 0) {
       this._stopHoldLoop();
     }
     return resetOccurred;
@@ -975,6 +990,7 @@
   function _releaseAllHeldInputs(resetHoldVars = true) {
     this._heldKeys.clear();
     this._heldKeyCodeMap.clear();
+    if (this._heldKeyMeta) this._heldKeyMeta.clear();
     this._heldPointerEntries.clear();
 
     let resetOccurred = false;
@@ -994,7 +1010,8 @@
 
   function _ensureHoldLoop() {
     if (this._holdRafId !== null) return;
-    if (this._heldKeys.size === 0 && this._heldPointerEntries.size === 0) return;
+    const hasKeys = this._heldKeys.size > 0 || (this._heldKeyMeta && this._heldKeyMeta.size > 0);
+    if (!hasKeys && this._heldPointerEntries.size === 0) return;
     if (typeof requestAnimationFrame === 'undefined') return;
     this._holdLastTs = typeof performance !== 'undefined' ? performance.now() : Date.now();
     this._holdRafId = requestAnimationFrame(this._runHoldLoop);
@@ -1008,28 +1025,77 @@
     this._holdLastTs = 0;
   }
 
-  function _runHoldLoop(ts) {
-    this._holdRafId = null;
-    const now = ts || (typeof performance !== 'undefined' ? performance.now() : Date.now());
-    const dtSec = this._holdLastTs ? Math.min(0.05, Math.max(0.001, (now - this._holdLastTs) / 1000)) : (1 / 60);
-    this._holdLastTs = now;
+  function _resolveGestureHoldDelayMs(g, isDiscreteRepeat) {
+    if (typeof g.holdDelayMs === 'number' && Number.isFinite(g.holdDelayMs) && g.holdDelayMs >= 0) {
+      return g.holdDelayMs;
+    }
+    if (isDiscreteRepeat) return 160;
+    if (g.type === 'clickable' && !g.holdVar && g.hold !== true) return 160;
+    return 0;
+  }
 
-    if (this._heldKeys.size === 0 && this._heldPointerEntries.size === 0) {
-      return;
+  /**
+   * Advances all currently held keyboard & pointer gestures by dtMs (zero per-tick allocations).
+   * Supports both fixed-cadence discrete repeat (:hold-delay-ms + :repeat-ms) and continuous stepping.
+   */
+  function stepHoldLoop(dtMs) {
+    const clampedMs = typeof dtMs === 'number' && Number.isFinite(dtMs)
+      ? Math.min(50, Math.max(0.5, dtMs))
+      : (1000 / 60);
+    const dtSec = clampedMs / 1000;
+
+    const hasKeyMeta = Boolean(this._heldKeyMeta && this._heldKeyMeta.size > 0);
+    if (!hasKeyMeta && this._heldKeys.size === 0 && this._heldPointerEntries.size === 0) {
+      return false;
     }
 
     const scene = this.engine && this.engine.scene;
     if (!scene || !this.engine || !this.engine.vars) {
       this._stopHoldLoop();
-      return;
+      return false;
     }
 
     let changed = false;
-    const keyGestures = typeof this._getSceneGestureCache === 'function'
-      ? this._getSceneGestureCache(scene).keys
-      : this._getNormalizedSceneGestures(scene);
 
-    if (this._heldKeys.size > 0) {
+    // 1. Held keyboard gestures (O(heldKeys) via _heldKeyMeta; fallback to _heldKeys scan for legacy tests)
+    if (hasKeyMeta) {
+      for (const [g, meta] of this._heldKeyMeta.entries()) {
+        const prevElapsed = meta.elapsedMs;
+        meta.elapsedMs = prevElapsed + clampedMs;
+        const isRepeat = typeof g.repeatMs === 'number' && g.repeatMs > 0;
+        const delayMs = _resolveGestureHoldDelayMs(g, isRepeat);
+
+        if (isRepeat) {
+          if (g.holdVar) {
+            const holdVal = g.val !== undefined ? g.val : true;
+            if (this.engine.vars[g.holdVar] !== holdVal) {
+              this._writeEngineVar(g.holdVar, holdVal);
+              changed = true;
+            }
+          }
+          if (meta.elapsedMs >= delayMs) {
+            const activeDt = prevElapsed < delayMs ? (meta.elapsedMs - delayMs) : clampedMs;
+            meta.repeatAccMs += activeDt;
+            let guard = 0;
+            while (meta.repeatAccMs + 1e-6 >= g.repeatMs && guard < 4) {
+              meta.repeatAccMs = Math.max(0, meta.repeatAccMs - g.repeatMs);
+              if (this._applyGesturePress(g, null, scene, null)) {
+                changed = true;
+              }
+              guard++;
+            }
+          }
+        } else if (meta.elapsedMs >= delayMs || g.holdVar) {
+          const isContinuous = Boolean(g.holdVar || ((g.stepVar || typeof g.step === 'string') && g.hold !== false));
+          if (isContinuous && this._applyContinuousGestureStep(g, scene, dtSec, null)) {
+            changed = true;
+          }
+        }
+      }
+    } else if (this._heldKeys.size > 0) {
+      const keyGestures = typeof this._getSceneGestureCache === 'function'
+        ? this._getSceneGestureCache(scene).keys
+        : this._getNormalizedSceneGestures(scene);
       for (let i = 0; i < keyGestures.length; i++) {
         const g = keyGestures[i];
         if (g.type !== 'key') continue;
@@ -1044,21 +1110,52 @@
       }
     }
 
+    // 2. Held pointer & focused-keyboard SVG button entries
     if (this._heldPointerEntries.size > 0) {
       for (const entry of this._heldPointerEntries.values()) {
-        const heldDuration = now - entry.pressedAt;
+        const prevElapsed = typeof entry.elapsedMs === 'number' ? entry.elapsedMs : 0;
+        const nextElapsed = prevElapsed + clampedMs;
+        entry.elapsedMs = nextElapsed;
+        const repeatAccs = entry.repeatAccMs;
+
         for (let i = 0; i < entry.gestures.length; i++) {
           const g = entry.gestures[i];
-          const hasStep = Boolean(g.stepVar || typeof g.step === 'string');
-          const wantsContinuous = Boolean(
-            g.holdVar ||
-            g.type === 'holdable' ||
-            g.hold === true ||
-            (hasStep && g.hold !== false && heldDuration >= 160)
-          );
           const matchedEl = entry.matchedEls ? entry.matchedEls[i] : null;
-          if (wantsContinuous && this._applyContinuousGestureStep(g, scene, dtSec, matchedEl)) {
-            changed = true;
+          const isRepeat = typeof g.repeatMs === 'number' && g.repeatMs > 0;
+          const delayMs = _resolveGestureHoldDelayMs(g, isRepeat);
+
+          if (isRepeat) {
+            if (g.holdVar) {
+              const holdVal = g.val !== undefined ? g.val : true;
+              if (this.engine.vars[g.holdVar] !== holdVal) {
+                this._writeEngineVar(g.holdVar, holdVal);
+                changed = true;
+              }
+            }
+            if (nextElapsed >= delayMs) {
+              const activeDt = prevElapsed < delayMs ? (nextElapsed - delayMs) : clampedMs;
+              let acc = (repeatAccs ? repeatAccs[i] : 0) + activeDt;
+              let guard = 0;
+              while (acc + 1e-6 >= g.repeatMs && guard < 4) {
+                acc = Math.max(0, acc - g.repeatMs);
+                if (this._applyGesturePress(g, matchedEl, scene, null)) {
+                  changed = true;
+                }
+                guard++;
+              }
+              if (repeatAccs) repeatAccs[i] = acc;
+            }
+          } else {
+            const hasStep = Boolean(g.stepVar || typeof g.step === 'string');
+            const wantsContinuous = Boolean(
+              g.holdVar ||
+              g.type === 'holdable' ||
+              g.hold === true ||
+              (hasStep && g.hold !== false && nextElapsed >= delayMs)
+            );
+            if (wantsContinuous && this._applyContinuousGestureStep(g, scene, dtSec, matchedEl)) {
+              changed = true;
+            }
           }
         }
       }
@@ -1068,7 +1165,24 @@
       this.engine.applyBindings(this.engine.progress || 0, 0, false);
     }
 
-    if (this._heldKeys.size > 0 || this._heldPointerEntries.size > 0) {
+    return changed;
+  }
+
+  function _runHoldLoop(ts) {
+    this._holdRafId = null;
+    const now = ts || (typeof performance !== 'undefined' ? performance.now() : Date.now());
+    const dtMs = this._holdLastTs ? Math.min(50, Math.max(1, now - this._holdLastTs)) : (1000 / 60);
+    this._holdLastTs = now;
+
+    const hasKeys = this._heldKeys.size > 0 || (this._heldKeyMeta && this._heldKeyMeta.size > 0);
+    if (!hasKeys && this._heldPointerEntries.size === 0) {
+      return;
+    }
+
+    this.stepHoldLoop(dtMs);
+
+    const stillHasKeys = this._heldKeys.size > 0 || (this._heldKeyMeta && this._heldKeyMeta.size > 0);
+    if (stillHasKeys || this._heldPointerEntries.size > 0) {
       this._holdRafId = requestAnimationFrame(this._runHoldLoop);
     } else {
       this._stopHoldLoop();
@@ -1123,6 +1237,7 @@
     _releaseAllHeldInputs,
     _ensureHoldLoop,
     _stopHoldLoop,
+    stepHoldLoop,
     _runHoldLoop,
     _gestureMatchesKey,
     _ensureInteractiveSimPlaying
