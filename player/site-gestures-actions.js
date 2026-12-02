@@ -573,8 +573,11 @@
       if (!Number.isFinite(maxFrames) || maxFrames < 1) maxFrames = 1;
       maxFrames = Math.round(maxFrames);
 
+      const minFrame = (frameMeta && typeof frameMeta === 'object' && typeof frameMeta.min === 'number' && Number.isFinite(frameMeta.min) && frameMeta.min >= 1)
+        ? Math.round(frameMeta.min)
+        : 1;
       const curRaw = Number(vars[frameVar]);
-      const curFrame = Number.isFinite(curRaw) && curRaw >= 1 ? Math.round(curRaw) : 1;
+      const curFrame = Number.isFinite(curRaw) && curRaw >= minFrame ? Math.round(curRaw) : minFrame;
 
       const parseOptBool = (raw) => {
         if (typeof raw === 'boolean') return raw;
@@ -583,13 +586,15 @@
         return null;
       };
 
-      const resetAcc = () => {
+      const resetAcc = (preservePrimedLegacyAcc = false) => {
         if (Object.prototype.hasOwnProperty.call(vars, accVar)) {
           this._writeEngineVar(accVar, 0);
         }
         if (prefix === 'swf') {
           if (Object.prototype.hasOwnProperty.call(vars, 'stage_anim_acc')) this._writeEngineVar('stage_anim_acc', 0);
-          if (Object.prototype.hasOwnProperty.call(vars, 'swf_anim_acc')) this._writeEngineVar('swf_anim_acc', 0);
+          if (!preservePrimedLegacyAcc && Object.prototype.hasOwnProperty.call(vars, 'swf_anim_acc')) {
+            this._writeEngineVar('swf_anim_acc', 0);
+          }
         }
       };
 
@@ -627,17 +632,17 @@
 
       if (action === 'timeline-play') {
         const shouldLoop = resolveLoop();
-        if (!shouldLoop && curFrame >= maxFrames && maxFrames > 1) {
-          this._writeEngineVar(frameVar, 1);
+        if (!shouldLoop && curFrame >= maxFrames && maxFrames > minFrame) {
+          this._writeEngineVar(frameVar, minFrame);
         }
-        resetAcc();
+        resetAcc(true);
         this._writeEngineVar(playVar, 1);
         this._ensureInteractiveSimPlaying();
         return true;
       }
 
       if (action === 'timeline-stop') {
-        resetAcc();
+        resetAcc(false);
         this._writeEngineVar(playVar, 0);
         return true;
       }
@@ -645,14 +650,14 @@
       if (action === 'timeline-toggle') {
         const isCurrentlyPlaying = Number(vars[playVar]) > 0;
         if (isCurrentlyPlaying) {
-          resetAcc();
+          resetAcc(false);
           this._writeEngineVar(playVar, 0);
         } else {
           const shouldLoop = resolveLoop();
-          if (!shouldLoop && curFrame >= maxFrames && maxFrames > 1) {
-            this._writeEngineVar(frameVar, 1);
+          if (!shouldLoop && curFrame >= maxFrames && maxFrames > minFrame) {
+            this._writeEngineVar(frameVar, minFrame);
           }
-          resetAcc();
+          resetAcc(true);
           this._writeEngineVar(playVar, 1);
           this._ensureInteractiveSimPlaying();
         }
@@ -662,12 +667,13 @@
       if (action === 'timeline-goto') {
         const rawLabel = g.frameLabel !== undefined ? g.frameLabel : g['frame-label'];
         const hasExplicitLabel = rawLabel !== undefined && rawLabel !== null && String(rawLabel).trim() !== '';
+        const hasExplicitFrame = g.frame !== undefined && g.frame !== '';
         let targetFrame = NaN;
         if (hasExplicitLabel) {
           targetFrame = lookupFrameLabel(rawLabel);
-          if (!Number.isFinite(targetFrame)) return false;
+          if (!Number.isFinite(targetFrame) && !hasExplicitFrame) return false;
         }
-        if (!Number.isFinite(targetFrame) && g.frame !== undefined && g.frame !== '') {
+        if (!Number.isFinite(targetFrame) && hasExplicitFrame) {
           targetFrame = resolveFrameTarget(g.frame);
         }
         if (!Number.isFinite(targetFrame) && attrVal !== undefined && attrVal !== '') {
@@ -678,8 +684,8 @@
         }
         if (!Number.isFinite(targetFrame)) return false;
 
-        const clamped = Math.max(1, Math.min(maxFrames, Math.round(targetFrame)));
-        resetAcc();
+        const clamped = Math.max(minFrame, Math.min(maxFrames, Math.round(targetFrame)));
+        resetAcc(false);
         this._writeEngineVar(frameVar, clamped);
 
         const playOpt = parseOptBool(g.play);
@@ -698,13 +704,14 @@
           : (action === 'timeline-next' ? 1 : -1);
         const signedDelta = action === 'timeline-prev' && baseDelta > 0 ? -baseDelta : baseDelta;
         const shouldLoop = resolveLoop();
+        const span = Math.max(1, maxFrames - minFrame + 1);
         let nextFrame;
-        if (shouldLoop && maxFrames > 1) {
-          nextFrame = ((((curFrame - 1) + signedDelta) % maxFrames) + maxFrames) % maxFrames + 1;
+        if (shouldLoop && span > 1) {
+          nextFrame = ((((curFrame - minFrame) + signedDelta) % span) + span) % span + minFrame;
         } else {
-          nextFrame = Math.max(1, Math.min(maxFrames, curFrame + signedDelta));
+          nextFrame = Math.max(minFrame, Math.min(maxFrames, curFrame + signedDelta));
         }
-        resetAcc();
+        resetAcc(false);
         this._writeEngineVar(frameVar, nextFrame);
         const playOpt = parseOptBool(g.play);
         if (playOpt === true) {
