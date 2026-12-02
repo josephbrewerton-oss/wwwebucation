@@ -111,6 +111,16 @@
       </g>
     </svg>
 
+    <!-- 3D Camera & Zoom Controls Toolbar (auto-shown only for 3D spatial scenes) -->
+    <div id="camera-controls-bar" class="camera-controls-bar hidden" role="toolbar" aria-label="3D Camera Controls">
+      <span class="cam-badge">3D</span>
+      <button type="button" class="cam-btn cam-zoom-btn" data-cam="zoom-out" title="Zoom Out (−)" aria-label="Zoom Out">−</button>
+      <span id="cam-zoom-readout" class="cam-zoom-readout" title="3D Zoom Level (Scroll wheel or pinch to zoom)">100%</span>
+      <button type="button" class="cam-btn cam-zoom-btn" data-cam="zoom-in" title="Zoom In (+)" aria-label="Zoom In">+</button>
+      <button type="button" class="cam-btn" data-cam="reset" title="Reset 3D View (R or Double-Click)" aria-label="Reset 3D Camera">↺</button>
+      <span id="church-cam-buttons" class="church-cam-buttons hidden"></span>
+    </div>
+
     <!-- Floating Element Inspector Tooltip -->
     <div id="dev-hover-tooltip" class="dev-hover-tooltip hidden"></div>
 

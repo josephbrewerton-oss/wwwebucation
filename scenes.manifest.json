@@ -1,6 +1,6 @@
 {
   "version": "2.6.0",
-  "generatedAt": "2026-12-02T10:40:24.624Z",
+  "generatedAt": "2026-12-02T11:46:51.723Z",
   "totalScenes": 79,
   "scenes": [
     {
@@ -1541,7 +1541,7 @@
       "videoFit": "contain",
       "keyframeCount": 4,
       "subtitleCount": 3,
-      "bindingsCount": 90
+      "bindingsCount": 50
     },
     {
       "id": "spelling-bee",

@@ -22,12 +22,19 @@
      * Returns true if current active scene has 3D nodes/camera
      */
     has3D() {
+      if (
+        (this.active3DItems && this.active3DItems.length > 0) ||
+        (this.active3DNodes && this.active3DNodes.length > 0) ||
+        (this.active3DLines && this.active3DLines.length > 0) ||
+        (this.active3DRings && this.active3DRings.length > 0) ||
+        (this.active3DPolygons && this.active3DPolygons.length > 0)
+      ) {
+        return true;
+      }
+      if (this.scene && this.scene.camera && String(this.scene.camera.mode || '').toLowerCase() === '2d') {
+        return false;
+      }
       if (this.scene && (this.scene.has3D || this.scene.camera)) return true;
-      if (this.active3DItems && this.active3DItems.length > 0) return true;
-      if (this.active3DNodes && this.active3DNodes.length > 0) return true;
-      if (this.active3DLines && this.active3DLines.length > 0) return true;
-      if (this.active3DRings && this.active3DRings.length > 0) return true;
-      if (this.active3DPolygons && this.active3DPolygons.length > 0) return true;
       return false;
     }
 

@@ -342,6 +342,24 @@ main {
   transform: translateY(-1px);
 }
 
+.cam-zoom-btn {
+  min-width: 24px;
+  padding: 3px 6px;
+  font-size: 13px;
+  line-height: 1;
+  text-align: center;
+}
+
+.cam-zoom-readout {
+  font-size: 10px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: #cbd5e1;
+  min-width: 34px;
+  text-align: center;
+  user-select: none;
+}
+
 .cam-btn.quest-btn {
   background: rgba(234, 179, 8, 0.2);
   border-color: #eab308;

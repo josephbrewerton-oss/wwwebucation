@@ -967,9 +967,24 @@
           e.preventDefault();
           if (el.btn3DOrbit) el.btn3DOrbit.click();
         } else if (e.code === 'KeyR' && !e.ctrlKey && !e.metaKey && !e.altKey) {
-          e.preventDefault();
-          this.engine.resetCamera();
-          this.showToast('🌐 3D Camera Reset');
+          if (this.engine && this.engine.has3D()) {
+            e.preventDefault();
+            this.engine.resetCamera();
+            this.update3DStatus();
+            this.showToast('🌐 3D Camera Reset');
+          }
+        } else if ((e.code === 'Equal' || e.code === 'NumpadAdd') && !e.ctrlKey && !e.metaKey && !e.altKey) {
+          if (this.engine && this.engine.has3D()) {
+            e.preventDefault();
+            this.engine.zoomCamera(-0.18);
+            this.update3DStatus();
+          }
+        } else if ((e.code === 'Minus' || e.code === 'NumpadSubtract') && !e.ctrlKey && !e.metaKey && !e.altKey) {
+          if (this.engine && this.engine.has3D()) {
+            e.preventDefault();
+            this.engine.zoomCamera(0.22);
+            this.update3DStatus();
+          }
         } else if (e.code === 'KeyP' && e.shiftKey && !e.ctrlKey && !e.metaKey && !e.altKey) {
           e.preventDefault();
           this.togglePictureInPicture();

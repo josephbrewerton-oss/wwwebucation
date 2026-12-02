@@ -224,15 +224,28 @@
     return fn;
   }
 
+  function _callAstFnWithAttr(fn, engine, attrVal) {
+    const vars = (engine && engine.vars) || {};
+    const computed = (engine && engine.computed) || vars;
+    const progress = (engine && engine.progress) || 0;
+    if (attrVal === undefined) {
+      return fn(progress, vars, computed, Math);
+    }
+    const hadAttr = Object.prototype.hasOwnProperty.call(vars, '_attr');
+    const prevAttr = vars._attr;
+    vars._attr = attrVal;
+    try {
+      return fn(progress, vars, computed, Math);
+    } finally {
+      if (hadAttr) vars._attr = prevAttr;
+      else delete vars._attr;
+    }
+  }
+
   function _evalGestureExpr(exprText, matchedEl, attrVal, asReturnValue = true, precompiledFn = null) {
     if (!this.engine) return undefined;
     if (typeof precompiledFn === 'function') {
-      return precompiledFn(
-        this.engine.progress || 0,
-        this.engine.vars || {},
-        this.engine.computed || this.engine.vars || {},
-        Math
-      );
+      return _callAstFnWithAttr(precompiledFn, this.engine, attrVal);
     }
     if (!exprText) return undefined;
     const trimmed = String(exprText).trim();
@@ -244,12 +257,7 @@
         try {
           const fn = compileFn(trimmed);
           if (typeof fn === 'function') {
-            return fn(
-              this.engine.progress || 0,
-              this.engine.vars || {},
-              this.engine.computed || this.engine.vars || {},
-              Math
-            );
+            return _callAstFnWithAttr(fn, this.engine, attrVal);
           }
         } catch (_) {}
       }
@@ -267,12 +275,7 @@
   function _evalConditionExpr(condExpr, matchedEl, attrVal, precompiledFn = null) {
     if (typeof precompiledFn === 'function') {
       try {
-        return Boolean(precompiledFn(
-          (this.engine && this.engine.progress) || 0,
-          (this.engine && this.engine.vars) || {},
-          (this.engine && this.engine.computed) || (this.engine && this.engine.vars) || {},
-          Math
-        ));
+        return Boolean(_callAstFnWithAttr(precompiledFn, this.engine, attrVal));
       } catch (err) {
         console.warn('[SiteGestures] Condition :if error:', condExpr, err);
         return false;
@@ -288,12 +291,7 @@
       if (compileFn && trimmed.startsWith('(') && trimmed.endsWith(')')) {
         const fn = compileFn(trimmed);
         if (typeof fn === 'function') {
-          return Boolean(fn(
-            (this.engine && this.engine.progress) || 0,
-            (this.engine && this.engine.vars) || {},
-            (this.engine && this.engine.computed) || (this.engine && this.engine.vars) || {},
-            Math
-          ));
+          return Boolean(_callAstFnWithAttr(fn, this.engine, attrVal));
         }
       }
       return Boolean(this._evalGestureExpr(trimmed, matchedEl, attrVal, true));
