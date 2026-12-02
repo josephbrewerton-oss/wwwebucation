@@ -1,9 +1,9 @@
 {
   "version": "1.0.0",
   "issuer": "St Joseph's Catholic Primary School Curriculum Authority",
-  "generatedAt": "2026-12-02T11:46:51.070Z",
+  "generatedAt": "2026-12-02T12:21:48.282Z",
   "totalCartridges": 79,
-  "masterChecksum": "7c830c2574513e30cb687d19bc3fb4a567c5bfb6ca99c03a23e17a3a7e429964",
+  "masterChecksum": "19c6b5251df2174c8777d504274e7696704df72d0ba08f7fc3472b1f27903640",
   "cartridges": {
     "acid-alkali-titration": {
       "id": "acid-alkali-titration",
@@ -1207,18 +1207,18 @@
     },
     "vector-racing": {
       "id": "vector-racing",
-      "title": "Vector Racing",
+      "title": "Vector Racing: 2D Kinematics Grand Prix",
       "stage": "STEM",
       "type": "Sim",
-      "astSha256": "cbbc50e0e947aed8f919e5ec56abb3f46249b11e9d052ba0ee4e2d54e826d163",
-      "svgSha256": "347bfd9f7dd2a1804707465dd76962c744fd63fae17d1c90bc44cd60f2f6c596",
-      "astbSha256": "beb2dd3b443abcbb37f24487d4c55fbe837f40b58ee8ebb830297e244892c050",
-      "astbBytes": 5797,
-      "astBytes": 5840,
-      "svgBytes": 5020,
+      "astSha256": "11a099667826ba24d65ef75be3602e824b353ab152743c9a45507de479851c6a",
+      "svgSha256": "3905d664f34726444f62c41eea361c5bd5881fa1fbd06205e2d0d7b3c243f190",
+      "astbSha256": "5efd71cee9bb37bb3ff21cdb680910d43b633ae3de6f7f3c760ddf2cd6974cc1",
+      "astbBytes": 13624,
+      "astBytes": 16790,
+      "svgBytes": 28002,
       "tier": "native",
       "authority": "St Joseph's Catholic Primary School Curriculum Authority",
-      "seal": "597d1b7f17770ac187e389a0835a033bbfc708563ddf2caa0522b5bff63c5af5",
+      "seal": "d3770064280fbe0447802961646fd2d1a5c88bdb0f59f827341e892623888dec",
       "certified": true
     },
     "velocity": {

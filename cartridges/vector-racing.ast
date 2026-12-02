@@ -1,81 +1,209 @@
-(scene
-  :id "vector-racing" :oak-id "OAK-KS3-GEN-VECTORRAC" :oak-unit "ks3-generalcurriculum-vector-racing"
-  :title "Vector Racing"
-  :stage "STEM"
-  :subject "Science"
-  :type "Sim"
-  :duration 60.0
+(:scene :id "vector-racing" :oak-id "OAK-KS3-GEN-VECTORRAC" :oak-unit "ks3-generalcurriculum-vector-racing" :title "Vector Racing: 2D Kinematics Grand Prix" :stage "STEM" :subject "Science" :type "Sim" :duration 60.0
 
-  :vars (
-    (carX :default 400.0 :min 90.0 :max 710.0)
-    (carY :default 395.0 :min 65.0 :max 415.0)
-    (heading :default 0.0 :min -36000.0 :max 36000.0)
-    (speed :default 5.5 :min -3.0 :max 12.0)
-    (steerInput :default 0.0 :min -1.5 :max 1.5)
-    (throttleInput :default 0.65 :min -1.0 :max 1.5)
-    (boostActive :default false)
-    (autoPilot :default true)
-  )
+  (:controls
+    :xray true
+    :whiteboard true
+    :audio true
+    :param-hud true
+    :space-play false
+    :arrow-step false)
 
-  :computed (
-    (targetVel "(if vars.boostActive 10.5 (* vars.throttleInput 7.5))")
-    (nextSpeed "(clamp (+ (* vars.speed 0.95) (* targetVel 0.05)) -3.0 12.0)")
-    ;; Gentle oval cornering assist when autoPilot is true, full manual steer otherwise
-    (autoSteer "(if vars.autoPilot (if (> vars.carX 575) -0.50 (if (< vars.carX 225) -0.50 0.0)) 0.0)")
-    (effectiveSteer "(if vars.autoPilot autoSteer vars.steerInput)")
-    (turnRate "(* effectiveSteer 3.6 (clamp (/ (abs nextSpeed) 3.5) 0.2 1.0))")
-    (rad "(* vars.heading 0.01745329)")
-    (dx "(* (cos rad) nextSpeed)")
-    (dy "(* (sin rad) nextSpeed)")
-    (speedMph "(round (* (abs nextSpeed) 14.5))")
-    (hudReadout "(concat speedMph \" MPH | HDG \" (round (mod (+ (mod vars.heading 360) 360) 360)) \"°\")")
-  )
+  ;; Vars-only bounds (no :inputs block) so Parameter HUD auto-generates speed slider & autoPilot toggle
+  (:vars (
+    (:var :name "carX" :val 400.0 :min 30.0 :max 770.0 :step 1.0 :label "Position X")
+    (:var :name "carY" :val 406.0 :min 30.0 :max 450.0 :step 1.0 :label "Position Y")
+    (:var :name "heading" :val 0.0 :min -36000.0 :max 36000.0 :step 1.0 :label "Heading Angle")
+    (:var :name "speed" :val 5.5 :min -3.0 :max 12.0 :step 0.5 :label "Car Speed")
+    (:var :name "steerInput" :val 0.0 :min -1.5 :max 1.5 :step 0.1 :label "Steering")
+    (:var :name "throttleInput" :val 0.65 :min -1.0 :max 1.5 :step 0.1 :label "Throttle")
+    (:var :name "boostActive" :val false :label "Nitro Boost")
+    (:var :name "autoPilot" :val true :label "Auto-Pilot Racing Line")
+    (:var :name "showVectors" :val true :label "Show Velocity Vectors")
+    (:var :name "laps" :val 0)
+    (:var :name "sectorFlag" :val 0)
+    (:var :name "apexScore" :val 0)
+  ))
 
-  :gestures (
-    ;; Keyboard Controls (disables autoPilot on manual input; supports press-and-hold)
-    (:key :code "ArrowUp"    :set-var "autoPilot" :val false)
-    (:key :code "ArrowUp"    :step-var "throttleInput" :delta 0.25 :min -1.0 :max 1.5)
-    (:key :code "KeyW"       :set-var "autoPilot" :val false)
-    (:key :code "KeyW"       :step-var "throttleInput" :delta 0.25 :min -1.0 :max 1.5)
+  (:computed (
+    ;; Stadium Oval Distance & Off-Track Friction (spine x=224..576, y=240, centerline R=166, asphalt half-width=34)
+    (:name "spineX" :expr "(clamp carX 224.0 576.0)")
+    (:name "offDx" :expr "(- carX spineX)")
+    (:name "offDy" :expr "(- carY 240.0)")
+    (:name "distArc" :expr "(max 1.0 (sqrt (+ (* offDx offDx) (* offDy offDy))))")
+    (:name "trackErr" :expr "(- distArc 166.0)")
+    (:name "isOffTrack" :expr "(> (abs trackErr) 34.0)")
+    (:name "surfaceGrip" :expr "(if isOffTrack 0.62 1.0)")
 
-    (:key :code "ArrowDown"  :set-var "autoPilot" :val false)
-    (:key :code "ArrowDown"  :step-var "throttleInput" :delta -0.35 :min -1.0 :max 1.5)
-    (:key :code "KeyS"       :set-var "autoPilot" :val false)
-    (:key :code "KeyS"       :step-var "throttleInput" :delta -0.35 :min -1.0 :max 1.5)
+    ;; Closed-loop Vector PID Auto-Pilot along Stadium Centerline (CCW tangent + radial centering)
+    (:name "outX" :expr "(/ offDx distArc)")
+    (:name "outY" :expr "(/ offDy distArc)")
+    (:name "tanX" :expr "(+ outY (* (- 0 outX) (* trackErr 0.015)))")
+    (:name "tanY" :expr "(+ (- 0 outX) (* (- 0 outY) (* trackErr 0.015)))")
+    (:name "idealDeg" :expr "(* (atan2 tanY tanX) 57.29578)")
+    (:name "angErr" :expr "(- (mod (+ (mod (- idealDeg heading) 360) 540) 360) 180)")
+    (:name "autoSteer" :expr "(clamp (/ angErr 18.0) -1.45 1.45)")
 
-    (:key :code "ArrowLeft"  :set-var "autoPilot" :val false)
-    (:key :code "ArrowLeft"  :step-var "steerInput" :delta -0.35 :min -1.5 :max 1.5)
-    (:key :code "KeyA"       :set-var "autoPilot" :val false)
-    (:key :code "KeyA"       :step-var "steerInput" :delta -0.35 :min -1.5 :max 1.5)
+    ;; Longitudinal Dynamics, Velocity Decomposition & Soft Barrier Containment
+    (:name "targetVel" :expr "(* (if boostActive 11.2 (if autoPilot 6.4 (* throttleInput 7.8))) surfaceGrip)")
+    (:name "nextSpeed" :expr "(clamp (+ (* speed 0.94) (* targetVel 0.06)) -3.0 12.0)")
+    (:name "effectiveSteer" :expr "(if autoPilot autoSteer steerInput)")
+    (:name "turnRate" :expr "(* effectiveSteer 3.9 (clamp (/ (abs nextSpeed) 3.2) 0.25 1.0))")
+    (:name "rad" :expr "(* heading 0.01745329)")
+    (:name "dx" :expr "(* (cos rad) nextSpeed)")
+    (:name "dy" :expr "(* (sin rad) nextSpeed)")
 
-    (:key :code "ArrowRight" :set-var "autoPilot" :val false)
-    (:key :code "ArrowRight" :step-var "steerInput" :delta 0.35 :min -1.5 :max 1.5)
-    (:key :code "KeyD"       :set-var "autoPilot" :val false)
-    (:key :code "KeyD"       :step-var "steerInput" :delta 0.35 :min -1.5 :max 1.5)
+    ;; Next position softly constrained between inner infield kerb (R=128) and outer tyre wall (R=204)
+    (:name "rawX" :expr "(+ carX dx)")
+    (:name "rawY" :expr "(+ carY dy)")
+    (:name "nSpineX" :expr "(clamp rawX 224.0 576.0)")
+    (:name "nDx" :expr "(- rawX nSpineX)")
+    (:name "nDy" :expr "(- rawY 240.0)")
+    (:name "nDist" :expr "(max 1.0 (sqrt (+ (* nDx nDx) (* nDy nDy))))")
+    (:name "clampedR" :expr "(clamp nDist 128.0 204.0)")
+    (:name "nextCarX" :expr "(+ nSpineX (* (/ nDx nDist) clampedR))")
+    (:name "nextCarY" :expr "(+ 240.0 (* (/ nDy nDist) clampedR))")
 
-    (:key :code "Space"      :toggle-var "boostActive")
-    (:key :code "ShiftLeft"  :hold-var "boostActive")
+    ;; Exhaust Spawn Tailpipe Point & Velocity (for zero-GC :entity-pool)
+    (:name "tailX" :expr "(- carX (* (cos rad) 21.0))")
+    (:name "tailY" :expr "(- carY (* (sin rad) 21.0))")
+    (:name "tailVx" :expr "(- 0 (* (cos rad) (if boostActive 95.0 42.0)))")
+    (:name "tailVy" :expr "(- 0 (* (sin rad) (if boostActive 95.0 42.0)))")
+
+    ;; Apex Turbo Cell On-Track Spawn Coordinates (cycles across 6 true racing-line waypoints)
+    (:name "cellSlot" :expr "(mod (+ (round (* t 47)) apexScore laps) 6)")
+    (:name "cellSpawnX" :expr "(nth cellSlot 400 693 742 500 107 58)")
+    (:name "cellSpawnY" :expr "(nth cellSlot 74 123 240 406 357 240)")
+
+    ;; Lap Timing & Sector Detection
+    (:name "onFinishLine" :expr "(and (= sectorFlag 1) (> carY 350.0) (>= carX 388.0) (<= carX 428.0))")
+
+    ;; Telemetry Readouts & 2D Vector Decomposition Coordinates
+    (:name "speedMph" :expr "(round (* (abs nextSpeed) 15.0))")
+    (:name "hdgNorm" :expr "(round (mod (+ (mod heading 360) 360) 360))")
+    (:name "vxMph" :expr "(round (* (cos rad) nextSpeed 15.0))")
+    (:name "vyMph" :expr "(round (* (sin rad) nextSpeed 15.0))")
+    (:name "vecScale" :expr "8.5")
+    (:name "vecEndX" :expr "(round (+ carX (* dx vecScale)))")
+    (:name "vecEndY" :expr "(round (+ carY (* dy vecScale)))")
+    (:name "hudReadout" :expr "(concat speedMph ' MPH | HDG ' hdgNorm '°')")
+    (:name "vxText" :expr "(concat 'vx = ' (if (>= vxMph 0) '+' '') vxMph ' MPH')")
+    (:name "vyText" :expr "(concat 'vy = ' (if (>= vyMph 0) '+' '') vyMph ' MPH')")
+    (:name "lapApexText" :expr "(concat 'LAP ' laps ' • ⚡ ' apexScore)")
+    (:name "surfaceText" :expr "(if boostActive '🔥 NITRO AFTERBURNER ENGAGED!' (if isOffTrack '⚠️ OFF-TRACK TURF • DRAG +38%' 'GRIP: 100% TARMAC • RACING LINE'))")
+    (:name "modeLabel" :expr "(if boostActive '🔥 NITRO BOOST' (if autoPilot '🤖 AUTO-PILOT' '🎮 MANUAL DRIVE'))")
+    (:name "speedArcOffset" :expr "(round (- 151.0 (* (clamp (/ (abs nextSpeed) 12.0) 0.0 1.0) 151.0)))")
+    (:name "speedArcColor" :expr "(if boostActive '#f97316' (if (> (abs nextSpeed) 8.0) '#f59e0b' '#10b981'))")
+    (:name "boostBarW" :expr "(round (* (clamp (/ (abs nextSpeed) 12.0) 0.0 1.0) 168.0))")
+    (:name "wheelDeg" :expr "(round (* effectiveSteer 18.0))")
+
+    ;; Parametric AI Pace Car Orbiting Counter-Clockwise on Outer Lane (R=178, L=352, A=559.2, P=1822.4)
+    (:name "paceClk" :expr "(if (!= clock undefined) clock (* t 60.0))")
+    (:name "ps" :expr "(mod (* paceClk 205.0) 1822.4)")
+    (:name "paceA2" :expr "(- 1.570796 (* (/ (- ps 352.0) 559.2) 3.141593))")
+    (:name "paceA4" :expr "(- -1.570796 (* (/ (- ps 1263.2) 559.2) 3.141593))")
+    (:name "paceX" :expr "(round (if (< ps 352.0) (+ 224.0 ps) (if (< ps 911.2) (+ 576.0 (* 178.0 (cos paceA2))) (if (< ps 1263.2) (- 576.0 (- ps 911.2)) (+ 224.0 (* 178.0 (cos paceA4)))))))")
+    (:name "paceY" :expr "(round (if (< ps 352.0) 418.0 (if (< ps 911.2) (+ 240.0 (* 178.0 (sin paceA2))) (if (< ps 1263.2) 62.0 (+ 240.0 (* 178.0 (sin paceA4)))))))")
+    (:name "paceHdg" :expr "(round (if (< ps 352.0) 0 (if (< ps 911.2) (* (- paceA2 1.570796) 57.29578) (if (< ps 1263.2) 180 (* (- paceA4 1.570796) 57.29578)))))")
+  ))
+
+  ;; Flash-Harvested Native Primitives — Lazy Zero-GC ast-arcade-runtime.js
+  ;; 1. Independent Symbol Timelines: Afterburner Flame Morph, Start Gantry LEDs & Marshal Flag
+  (:clip-timeline :id "boost-flame-morph" :target "#boost-flame" :mode "morph" :fps 14 :loop true :autoplay true
+    :frames (
+      "M -18 -5 L -35 -2 L -46 0 L -35 2 L -18 5 Z"
+      "M -18 -6 L -39 -3.5 L -55 0 L -39 3.5 L -18 6 Z"
+      "M -18 -4 L -32 -1.5 L -41 0 L -32 1.5 L -18 4 Z"
+    ))
+
+  (:clip-timeline :id "gantry-lights" :target "#start-lights" :mode "visibility" :fps 2.2 :loop true :autoplay true
+    :frames ("#lights-f0" "#lights-f1" "#lights-f2"))
+
+  (:clip-timeline :id "flag-wave" :target "#marshal-flag" :mode "morph" :fps 5 :loop true :autoplay true
+    :frames (
+      "M 422 342 Q 431 339 440 343 L 440 353 Q 431 349 422 352 Z"
+      "M 422 342 Q 431 346 440 341 L 440 351 Q 431 356 422 352 Z"
+      "M 422 342 Q 431 341 440 344 L 440 354 Q 431 351 422 352 Z"
+    ))
+
+  ;; 2. Zero-GC SoA Typed Entity Pools: Exhaust Plume, On-Track Apex Cells & Collision Sparks
+  (:entity-pool :id "exhaust" :symbol "#sym-exhaust" :container "#exhaust-layer" :capacity 22 :auto-spawn-rate 16 :radius 6 :ttl 0.42 :drag 2.4 :bounds "despawn" :bounds-rect "0 0 800 480" :spawn-x "tailX" :spawn-y "tailY" :spawn-vx "tailVx" :spawn-vy "tailVy" :spawn-jitter-x 2 :spawn-jitter-y 2 :spawn-jitter-vx 14 :spawn-jitter-vy 14)
+
+  (:entity-pool :id "apex-cells" :symbol "#sym-boost-cell" :container "#apex-cell-layer" :capacity 5 :initial-count 2 :auto-spawn-rate 0.35 :radius 12 :ttl 18 :bounds "clamp" :bounds-rect "20 20 780 460" :spawn-x "cellSpawnX" :spawn-y "cellSpawnY")
+
+  (:entity-pool :id "sparks" :symbol "#sym-spark" :container "#spark-layer" :capacity 14 :radius 10 :ttl 0.55 :drag 3.0 :bounds "despawn" :bounds-rect "0 0 800 480")
+
+  ;; 3. Native SoA Collision Rule: Formula Car Collects Golden Apex Turbo Cells
+  (:collide :a "apex-cells" :b-x "carX" :b-y "carY" :b-r 22 :shape "circle" :despawn-a true :inc-var "apexScore" :delta 1 :spawn-pool "sparks" :sound "880")
+
+  ;; Zero-JS Declarative Keyboard & Touch/Mouse Gestures
+  (:gestures (
+    ;; Throttle & Brake (WASD + Arrows)
+    (:for k ("ArrowUp" "KeyW")
+      (:key :code "{{k}}"
+        (:seq
+          (:set-var "autoPilot" :val false)
+          (:step-var "throttleInput" :delta 0.25 :min -1.0 :max 1.5))))
+    (:for k ("ArrowDown" "KeyS")
+      (:key :code "{{k}}"
+        (:seq
+          (:set-var "autoPilot" :val false)
+          (:step-var "throttleInput" :delta -0.35 :min -1.0 :max 1.5))))
+
+    ;; Steering Left & Right (WASD + Arrows)
+    (:for k ("ArrowLeft" "KeyA")
+      (:key :code "{{k}}"
+        (:seq
+          (:set-var "autoPilot" :val false)
+          (:step-var "steerInput" :delta -0.65 :min -1.5 :max 1.5))))
+    (:for k ("ArrowRight" "KeyD")
+      (:key :code "{{k}}"
+        (:seq
+          (:set-var "autoPilot" :val false)
+          (:step-var "steerInput" :delta 0.65 :min -1.5 :max 1.5))))
+
+    ;; Nitro Boost, Vectors Toggle & Full Race Reset
+    (:key :code "Space" :toggle-var "boostActive" :tone 659.25)
+    (:key :code "ShiftLeft" :hold-var "boostActive")
     (:key :code "ShiftRight" :hold-var "boostActive")
-    (:key :code "KeyR"       :set-var "carX" :val 400.0)
-    (:key :code "KeyR"       :set-var "carY" :val 395.0)
-    (:key :code "KeyR"       :set-var "heading" :val 0.0)
-    (:key :code "KeyR"       :set-var "speed" :val 5.5)
-    (:key :code "KeyR"       :set-var "throttleInput" :val 0.65)
-    (:key :code "KeyR"       :set-var "steerInput" :val 0.0)
-    (:key :code "KeyR"       :set-var "boostActive" :val false)
-    (:key :code "KeyR"       :set-var "autoPilot" :val true)
+    (:key :code "KeyV" :toggle-var "showVectors" :tone 523.25)
+    (:key :code "KeyR"
+      (:seq
+        (:set-var "carX" :val 400.0)
+        (:set-var "carY" :val 406.0)
+        (:set-var "heading" :val 0.0)
+        (:set-var "speed" :val 5.5)
+        (:set-var "throttleInput" :val 0.65)
+        (:set-var "steerInput" :val 0.0)
+        (:set-var "boostActive" :val false)
+        (:set-var "autoPilot" :val true)
+        (:set-var "sectorFlag" :val 0)
+        (:tone 587.33)))
 
-    ;; Mouse / Touch Declarative Press-and-Hold & Momentary Boost Controls
-    (:clickable :target "#btn-steer-left"  :set "autoPilot" :val false)
-    (:clickable :target "#btn-steer-left"  :step "steerInput" :delta -0.35 :min -1.5 :max 1.5 :hold true)
+    ;; On-Canvas Touch / Mouse Press-and-Hold Controls
+    (:clickable :target "#btn-steer-left" :set "autoPilot" :val false)
+    (:clickable :target "#btn-steer-left" :step "steerInput" :delta -0.55 :min -1.5 :max 1.5 :hold true)
     (:clickable :target "#btn-steer-right" :set "autoPilot" :val false)
-    (:clickable :target "#btn-steer-right" :step "steerInput" :delta 0.35 :min -1.5 :max 1.5 :hold true)
-    (:clickable :target "#btn-gas"         :set "autoPilot" :val false)
-    (:clickable :target "#btn-gas"         :step "throttleInput" :delta 0.25 :min -1.0 :max 1.5 :hold true)
-    (:clickable :target "#btn-brake"       :set "autoPilot" :val false)
-    (:clickable :target "#btn-brake"       :step "throttleInput" :delta -0.35 :min -1.0 :max 1.5 :hold true)
-    (:holdable  :target "#btn-boost"       :hold-var "boostActive")
-  )
+    (:clickable :target "#btn-steer-right" :step "steerInput" :delta 0.55 :min -1.5 :max 1.5 :hold true)
+    (:clickable :target "#btn-gas" :set "autoPilot" :val false)
+    (:clickable :target "#btn-gas" :step "throttleInput" :delta 0.25 :min -1.0 :max 1.5 :hold true)
+    (:clickable :target "#btn-brake" :set "autoPilot" :val false)
+    (:clickable :target "#btn-brake" :step "throttleInput" :delta -0.35 :min -1.0 :max 1.5 :hold true)
+    (:holdable :target "#btn-boost" :hold-var "boostActive")
+    (:clickable :target "#btn-toggle-vectors" :toggle-var "showVectors" :tone 523.25)
+    (:clickable :target "#btn-toggle-auto" :toggle-var "autoPilot" :tone 440)
+    (:clickable :target "#btn-reset-car"
+      (:seq
+        (:set-var "carX" :val 400.0)
+        (:set-var "carY" :val 406.0)
+        (:set-var "heading" :val 0.0)
+        (:set-var "speed" :val 5.5)
+        (:set-var "throttleInput" :val 0.65)
+        (:set-var "steerInput" :val 0.0)
+        (:set-var "boostActive" :val false)
+        (:set-var "autoPilot" :val true)
+        (:set-var "sectorFlag" :val 0)
+        (:tone 587.33)))
+  ))
 
   (:interactive (
     (:checkpoint :t 0.35
@@ -90,15 +218,78 @@
       :explanation "A scalar has magnitude only (e.g., 80 MPH), whereas a vector has both magnitude and direction (e.g., 80 MPH at heading 090° East).")
   ))
 
-  :bindings (
-    (:var "speed"   :expr "nextSpeed")
-    (:var "heading" :expr "(+ vars.heading turnRate)")
-    (:var "carX"    :expr "(clamp (+ vars.carX dx) 95.0 705.0)")
-    (:var "carY"    :expr "(clamp (+ vars.carY dy) 70.0 410.0)")
+  (:bindings (
+    ;; Continuous Kinematic State Integration & Self-Centering Steering
+    (:var "speed" :expr "nextSpeed")
+    (:var "heading" :expr "(+ heading turnRate)")
+    (:var "carX" :expr "nextCarX")
+    (:var "carY" :expr "nextCarY")
+    (:var "steerInput" :expr "(if autoPilot 0.0 (* steerInput 0.955))")
+    (:var "laps" :expr "(+ laps 1)" :on-enter "onFinishLine")
+    (:var "sectorFlag" :expr "(if (< carY 130.0) 1 (if onFinishLine 0 sectorFlag))")
 
-    (:attr :target "#race-car" :name "transform"
-           :expr "(concat \"translate(\" (round vars.carX) \",\" (round vars.carY) \") rotate(\" (round vars.heading) \")\")")
-    (:attr :target "#boost-flame" :name "opacity" :expr "(if vars.boostActive 1.0 0.0)")
-    (:text :target "#telemetry-text" :expr "hudReadout")
-  )
+    ;; Player Formula Car Transform, Steering Front Wheels, Afterburner & Brake Lights
+    (:target "#race-car" :attr "transform" :expr "(concat 'translate(' (round carX) ',' (round carY) ') rotate(' (round heading) ')')")
+    (:target "#front-wheel-l" :attr "transform" :expr "(concat 'translate(10,-10) rotate(' wheelDeg ')')")
+    (:target "#front-wheel-r" :attr "transform" :expr "(concat 'translate(10,10) rotate(' wheelDeg ')')")
+    (:target "#boost-flame" :attr "opacity" :expr "(if boostActive 1.0 0.0)")
+    (:target "#brake-lights" :attr "opacity" :expr "(if (< throttleInput 0.0) 1.0 0.0)")
+
+    ;; AI Pace Car Transform
+    (:target "#pace-car" :attr "transform" :expr "(concat 'translate(' paceX ',' paceY ') rotate(' paceHdg ')')")
+
+    ;; Live 2D Velocity Vector Decomposition Overlay (guarded by :when showVectors)
+    (:target "#velocity-vectors-layer" :attr "display" :expr "(if showVectors 'inline' 'none')")
+    (:when "showVectors"
+      (:target "#vec-v"
+        (:attr "x1" :expr "(round carX)")
+        (:attr "y1" :expr "(round carY)")
+        (:attr "x2" :expr "vecEndX")
+        (:attr "y2" :expr "vecEndY"))
+      (:target "#vec-vx"
+        (:attr "x1" :expr "(round carX)")
+        (:attr "y1" :expr "(round carY)")
+        (:attr "x2" :expr "vecEndX")
+        (:attr "y2" :expr "(round carY)"))
+      (:target "#vec-vy"
+        (:attr "x1" :expr "(round carX)")
+        (:attr "y1" :expr "(round carY)")
+        (:attr "x2" :expr "(round carX)")
+        (:attr "y2" :expr "vecEndY"))
+      (:target "#vec-proj-y"
+        (:attr "x1" :expr "vecEndX")
+        (:attr "y1" :expr "(round carY)")
+        (:attr "x2" :expr "vecEndX")
+        (:attr "y2" :expr "vecEndY"))
+      (:target "#vec-proj-x"
+        (:attr "x1" :expr "(round carX)")
+        (:attr "y1" :expr "vecEndY")
+        (:attr "x2" :expr "vecEndX")
+        (:attr "y2" :expr "vecEndY")))
+
+    ;; Carbon Infield Telemetry Console Readouts & Dynamic Gauges
+    (:target "#telemetry-text" :attr "textContent" :expr "hudReadout")
+    (:target "#speed-big" :attr "textContent" :expr "speedMph")
+    (:target "#speed-arc"
+      (:attr "stroke-dashoffset" :expr "speedArcOffset")
+      (:attr "stroke" :expr "speedArcColor"))
+    (:target "#lap-apex-text" :attr "textContent" :expr "lapApexText")
+    (:target "#vx-readout" :attr "textContent" :expr "vxText")
+    (:target "#vy-readout" :attr "textContent" :expr "vyText")
+    (:target "#surface-readout"
+      (:attr "textContent" :expr "surfaceText")
+      (:attr "fill" :expr "(if boostActive '#fbbf24' (if isOffTrack '#fb7185' '#94a3b8'))"))
+    (:target "#boost-bar"
+      (:attr "width" :expr "boostBarW")
+      (:attr "fill" :expr "(if boostActive '#f97316' '#38bdf8')"))
+    (:target "#compass-needle" :attr "transform" :expr "(concat 'translate(37,44) rotate(' hdgNorm ')')")
+    (:target "#compass-deg" :attr "textContent" :expr "(concat 'θ = ' hdgNorm '°')")
+    (:target "#mode-pill-text" :attr "textContent" :expr "modeLabel")
+    (:target "#mode-pill-bg"
+      (:attr "fill" :expr "(if boostActive '#7c2d12' (if autoPilot '#0c4a6e' '#064e3b'))")
+      (:attr "stroke" :expr "(if boostActive '#f97316' (if autoPilot '#38bdf8' '#10b981'))"))
+    (:target "#btn-vec-bg" :attr "fill" :expr "(if showVectors '#0c4a6e' '#1e293b')")
+    (:target "#btn-auto-bg" :attr "fill" :expr "(if autoPilot '#312e81' '#1e293b')")
+    (:target "#btn-boost-bg" :attr "fill" :expr "(if boostActive '#9a3412' '#3b230b')")
+  ))
 )
