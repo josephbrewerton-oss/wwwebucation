@@ -350,6 +350,14 @@
       this.engine.setKeyBindingState(e.code, e.key, true);
     }
 
+    // Yield to open Developer Studio / Inspector overlays so Escape and editor actions aren't captured by background VMs
+    if (typeof document !== 'undefined') {
+      const studioEl = document.getElementById('dev-studio-drawer');
+      if (studioEl && !studioEl.classList.contains('hidden')) {
+        return;
+      }
+    }
+
     // Priority 1.5: Universal Media Input Route (100% media-agnostic; driven by (:media-routes ...) in player-gestures.ast)
     if (typeof this.routeMediaInputEvent === 'function') {
       const mediaRes = this.routeMediaInputEvent('keydown', e);
@@ -885,7 +893,14 @@
       this.engine.preemptAiDemonstration('USER_CANVAS_TOUCH');
     }
 
-    if (e.target.closest('#stage-glass-hud-ui') || e.target.closest('.interactive-card')) {
+    if (
+      e.target &&
+      typeof e.target.closest === 'function' &&
+      (e.target.closest('#stage-glass-hud-ui') ||
+        e.target.closest('.interactive-card') ||
+        e.target.closest('.dev-studio-drawer') ||
+        e.target.closest('.dev-inspector-drawer'))
+    ) {
       return;
     }
 

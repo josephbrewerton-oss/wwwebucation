@@ -18,22 +18,61 @@
       .slice(0, 48) || 'custom-remix';
   }
 
+  const MAX_MATCHER_SCAN_CHARS = 240000;
+  const MAX_MATCHER_SVG_ITEMS = 160;
+
   function extractSvgElementsInfo(svgText) {
     const items = [];
     const seen = new Set();
     const skipIds = new Set(['stage-svg', 'scene-root', 'dev-overlay-root', 'dev-hover-box', 'dev-select-box', 'ast-master-defs', 'slidescript-shapes']);
     if (!svgText || typeof svgText !== 'string') return items;
 
+    const scanLen = Math.min(svgText.length, MAX_MATCHER_SCAN_CHARS);
     const addItem = (id, tag) => {
       if (!id || seen.has(id) || skipIds.has(id)) return;
       seen.add(id);
       items.push({ id, tag: (tag || 'g').toLowerCase() });
     };
 
-    const rx = /<([a-z0-9:-]+)[^>]*\bid=["']([^"']+)["']/gi;
-    let m;
-    while ((m = rx.exec(svgText)) !== null) {
-      addItem(m[2], m[1]);
+    // Linear zero-backtracking scan for id="..." / id='...' inside opening SVG tags
+    let pos = 0;
+    while (pos < scanLen && items.length < MAX_MATCHER_SVG_ITEMS) {
+      const idx = svgText.indexOf('id=', pos);
+      if (idx === -1 || idx >= scanLen) break;
+      pos = idx + 3;
+
+      // Ensure attribute boundary before "id=" (whitespace or '<')
+      if (idx > 0) {
+        const prevCh = svgText.charCodeAt(idx - 1);
+        if (prevCh !== 32 && prevCh !== 9 && prevCh !== 10 && prevCh !== 13) continue;
+      }
+
+      const quote = svgText.charAt(idx + 3);
+      if (quote !== '"' && quote !== "'") continue;
+      const valEnd = svgText.indexOf(quote, idx + 4);
+      if (valEnd === -1 || valEnd > idx + 160) continue;
+      const id = svgText.slice(idx + 4, valEnd);
+      pos = valEnd + 1;
+      if (!id || seen.has(id) || skipIds.has(id)) continue;
+
+      // Walk back slightly to find enclosing opening tag name
+      const searchStart = Math.max(0, idx - 512);
+      const ltIdx = svgText.lastIndexOf('<', idx);
+      let tag = 'g';
+      if (ltIdx >= searchStart) {
+        const gtBetween = svgText.indexOf('>', ltIdx);
+        if (gtBetween === -1 || gtBetween > idx) {
+          let tEnd = ltIdx + 1;
+          while (tEnd < idx) {
+            const c = svgText.charCodeAt(tEnd);
+            if (c === 32 || c === 9 || c === 10 || c === 13 || c === 47 || c === 62) break;
+            tEnd++;
+          }
+          const rawTag = svgText.slice(ltIdx + 1, tEnd);
+          if (rawTag && /^[a-z0-9:-]+$/i.test(rawTag)) tag = rawTag;
+        }
+      }
+      addItem(id, tag);
     }
     return items;
   }
@@ -42,13 +81,27 @@
     const targets = [];
     const seen = new Set();
     if (!astText || typeof astText !== 'string') return targets;
+    // Strip any large embedded (:swf-vm "...") blob linearly before scanning
+    let scanText = astText;
+    const swfIdx = scanText.indexOf('(:swf-vm "');
+    if (swfIdx !== -1) {
+      const endQuote = scanText.indexOf('"', swfIdx + 10);
+      if (endQuote !== -1) {
+        const closeParen = scanText.indexOf(')', endQuote + 1);
+        scanText = scanText.slice(0, swfIdx) + (closeParen !== -1 ? scanText.slice(closeParen + 1) : '');
+      }
+    }
+    if (scanText.length > MAX_MATCHER_SCAN_CHARS) {
+      scanText = scanText.slice(0, MAX_MATCHER_SCAN_CHARS);
+    }
     const rx = /:(?:target|selector|label)\s+["']#([a-z0-9_-]+)["']/gi;
     let m;
-    while ((m = rx.exec(astText)) !== null) {
+    while ((m = rx.exec(scanText)) !== null) {
       const id = m[1];
       if (!id || seen.has(id)) continue;
       seen.add(id);
       targets.push(id);
+      if (targets.length >= 200) break;
     }
     return targets;
   }
@@ -85,10 +138,12 @@
     const el = this.elements;
     if (!el.matcherBody || !el.matcherSummaryBadge) return;
 
-    const svgText = (el.devEditorSvg && el.devEditorSvg.value) ||
-      (this.engine && typeof this.engine.getCleanCompanionSvg === 'function' ? this.engine.getCleanCompanionSvg() : '');
-    const astText = (el.devEditorAst && el.devEditorAst.value) ||
-      (this.engine && typeof this.engine.getCurrentAstSource === 'function' ? this.engine.getCurrentAstSource() : '');
+    const svgText = (el.devEditorSvg && typeof el.devEditorSvg.value === 'string' && el.devEditorSvg.value.length > 0)
+      ? el.devEditorSvg.value
+      : (this.engine && typeof this.engine.getCleanCompanionSvg === 'function' ? this.engine.getCleanCompanionSvg() : '');
+    const astText = (el.devEditorAst && typeof el.devEditorAst.value === 'string' && el.devEditorAst.value.length > 0)
+      ? el.devEditorAst.value
+      : (this.engine && typeof this.engine.getCurrentAstSource === 'function' ? this.engine.getCurrentAstSource() : '');
 
     const svgItems = this.extractSvgElementsInfo(svgText);
     const svgIdSet = new Set(svgItems.map((i) => i.id));
@@ -97,10 +152,16 @@
 
     const matchedCount = astTargets.filter((id) => svgIdSet.has(id)).length;
     const missingTargets = astTargets.filter((id) => !svgIdSet.has(id));
+    const hasSwfVm = Boolean(this.engine && (this.engine._swfVm || this.engine._avm1Vm));
 
     if (astTargets.length === 0) {
       el.matcherSummaryBadge.replaceChildren(
-        this._h('span', { css: 'color:#94a3b8;', text: `${svgItems.length} SVG IDs ready · click one to bind` })
+        this._h('span', {
+          css: 'color:#94a3b8;',
+          text: hasSwfVm
+            ? `SWF Micro-VM active · ${svgItems.length} SVG IDs sampled`
+            : `${svgItems.length} SVG IDs ready · click one to bind`
+        })
       );
     } else if (missingTargets.length === 0) {
       el.matcherSummaryBadge.replaceChildren(
@@ -278,7 +339,12 @@
     }
 
     el.devEditorAst.value = astText;
-    this.engine.hotReloadAst(astText);
+    const studioMod = global.ASTPlayerUIStudio || (typeof window !== 'undefined' && window.ASTPlayerUIStudio);
+    const fullAst = studioMod && typeof studioMod.unfoldAstFromStudioEditor === 'function'
+      ? studioMod.unfoldAstFromStudioEditor.call(this, astText)
+      : astText;
+    this._studioInitialAst = astText;
+    this.engine.hotReloadAst(fullAst);
     this.switchStudioTab('ast');
     this.refreshAstSvgMatcher();
     this.playChime(740, 'triangle');
@@ -292,7 +358,12 @@
     const escaped = oldId.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
     const nextAst = astText.replace(new RegExp(`#${escaped}(?=["'\\s)])`, 'g'), `#${newId}`);
     el.devEditorAst.value = nextAst;
-    this.engine.hotReloadAst(nextAst);
+    const studioMod = global.ASTPlayerUIStudio || (typeof window !== 'undefined' && window.ASTPlayerUIStudio);
+    const fullAst = studioMod && typeof studioMod.unfoldAstFromStudioEditor === 'function'
+      ? studioMod.unfoldAstFromStudioEditor.call(this, nextAst)
+      : nextAst;
+    this._studioInitialAst = nextAst;
+    this.engine.hotReloadAst(fullAst);
     this.refreshAstSvgMatcher();
     this.playChime(784, 'triangle');
     this.showToast(`🔗 Remapped #${oldId} → #${newId}`);
@@ -301,13 +372,19 @@
   function injectMissingSvgShape(missingId) {
     const el = this.elements;
     if (!missingId || !el.devEditorSvg) return;
-    let svgText = el.devEditorSvg.value || (typeof this.engine.getCleanCompanionSvg === 'function' ? this.engine.getCleanCompanionSvg() : '');
+    const studioMod = global.ASTPlayerUIStudio || (typeof window !== 'undefined' && window.ASTPlayerUIStudio);
+    let svgText = studioMod && typeof studioMod.unfoldSvgFromStudioEditor === 'function'
+      ? studioMod.unfoldSvgFromStudioEditor.call(this, el.devEditorSvg.value)
+      : (el.devEditorSvg.value || (typeof this.engine.getCleanCompanionSvg === 'function' ? this.engine.getCleanCompanionSvg() : ''));
     if (!svgText.includes('</svg>')) {
       svgText = `<svg viewBox="0 0 800 480" xmlns="http://www.w3.org/2000/svg">\n</svg>`;
     }
     const shapeXml = `  <g id="${missingId}">\n    <circle cx="400" cy="240" r="34" fill="#38bdf8" fill-opacity="0.28" stroke="#38bdf8" stroke-width="3" />\n    <text x="400" y="245" fill="#f8fafc" font-size="12" font-weight="700" text-anchor="middle">${missingId}</text>\n  </g>\n`;
     svgText = svgText.replace(/<\/svg>/i, `${shapeXml}</svg>`);
-    el.devEditorSvg.value = svgText;
+    el.devEditorSvg.value = studioMod && typeof studioMod.foldSvgForStudioEditor === 'function'
+      ? studioMod.foldSvgForStudioEditor.call(this, svgText)
+      : svgText;
+    this._studioInitialSvg = el.devEditorSvg.value;
     this.engine.hotReloadSvg(svgText);
     this.refreshAstSvgMatcher();
     this.playChime(659.25, 'triangle');

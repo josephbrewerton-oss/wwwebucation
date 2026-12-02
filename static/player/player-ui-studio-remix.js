@@ -27,9 +27,22 @@
     const astText = (el.devEditorAst && el.devEditorAst.value) ||
       (typeof this.engine.getCurrentAstSource === 'function' ? this.engine.getCurrentAstSource() : '');
 
+    // Keep postMessage payload small & fast even on multi-MB SWF cartridges
+    let compactAst = astText;
+    const swfIdx = compactAst.indexOf('(:swf-vm "');
+    if (swfIdx !== -1) {
+      const qEnd = compactAst.indexOf('"', swfIdx + 10);
+      if (qEnd !== -1 && (qEnd - (swfIdx + 10)) > 4096) {
+        compactAst = compactAst.slice(0, swfIdx + 10) + '__SWF_VM_OMITTED__' + compactAst.slice(qEnd);
+      }
+    }
+    if (compactAst.length > 24000) {
+      compactAst = compactAst.slice(0, 24000);
+    }
+
     const svgItems = this.extractSvgElementsInfo(svgText);
     const svgIdSet = new Set(svgItems.map((i) => i.id));
-    const astTargets = this.extractAstTargetsInfo(astText);
+    const astTargets = this.extractAstTargetsInfo(compactAst);
     const missingTargets = astTargets.filter((id) => !svgIdSet.has(id));
 
     const requestId = `nano_remix_${Date.now()}`;
@@ -45,8 +58,8 @@
       svgIds: svgItems.slice(0, 40),
       astTargets,
       missingTargets,
-      currentAst: astText,
-      currentSlideScript: (el.devEditorSlideScript && el.devEditorSlideScript.value) || '',
+      currentAst: compactAst,
+      currentSlideScript: ((el.devEditorSlideScript && el.devEditorSlideScript.value) || '').slice(0, 8000),
       currentVars: (this.engine && this.engine.vars) ? { ...this.engine.vars } : {},
       prompt: rawPrompt,
     };
@@ -194,10 +207,15 @@
     const proposal = this._pendingNanoProposal;
     if (!proposal) return;
 
-    const currentSvg = (el.devEditorSvg && el.devEditorSvg.value) ||
-      (typeof this.engine.getCleanCompanionSvg === 'function' ? this.engine.getCleanCompanionSvg() : '');
-    const currentAst = (el.devEditorAst && el.devEditorAst.value) ||
-      (typeof this.engine.getCurrentAstSource === 'function' ? this.engine.getCurrentAstSource() : '');
+    const studioMod = global.ASTPlayerUIStudio || (typeof window !== 'undefined' && window.ASTPlayerUIStudio);
+    const editorSvg = (el.devEditorSvg && el.devEditorSvg.value) || '';
+    const editorAst = (el.devEditorAst && el.devEditorAst.value) || '';
+    const currentSvg = (studioMod && typeof studioMod.unfoldSvgFromStudioEditor === 'function')
+      ? studioMod.unfoldSvgFromStudioEditor.call(this, editorSvg)
+      : (editorSvg || (typeof this.engine.getCleanCompanionSvg === 'function' ? this.engine.getCleanCompanionSvg() : ''));
+    const currentAst = (studioMod && typeof studioMod.unfoldAstFromStudioEditor === 'function')
+      ? studioMod.unfoldAstFromStudioEditor.call(this, editorAst)
+      : (editorAst || (typeof this.engine.getCurrentAstSource === 'function' ? this.engine.getCurrentAstSource() : ''));
 
     this._lastRemixBackupBeforeNano = {
       svg: currentSvg,
@@ -213,13 +231,26 @@
         nextSvg = `<svg viewBox="0 0 800 480" xmlns="http://www.w3.org/2000/svg">\n</svg>`;
       }
       nextSvg = nextSvg.replace(/<\/svg>/i, `${proposal.appendSvgXml}\n</svg>`);
-      if (el.devEditorSvg) el.devEditorSvg.value = nextSvg;
+      if (el.devEditorSvg) {
+        el.devEditorSvg.value = (studioMod && typeof studioMod.foldSvgForStudioEditor === 'function')
+          ? studioMod.foldSvgForStudioEditor.call(this, nextSvg)
+          : nextSvg;
+        this._studioInitialSvg = el.devEditorSvg.value;
+      }
       this.engine.hotReloadSvg(nextSvg);
     }
 
     if (proposal.nextAst) {
-      if (el.devEditorAst) el.devEditorAst.value = proposal.nextAst;
-      this.engine.hotReloadAst(proposal.nextAst);
+      const fullNextAst = (studioMod && typeof studioMod.unfoldAstFromStudioEditor === 'function')
+        ? studioMod.unfoldAstFromStudioEditor.call(this, proposal.nextAst)
+        : proposal.nextAst;
+      if (el.devEditorAst) {
+        el.devEditorAst.value = (studioMod && typeof studioMod.foldAstForStudioEditor === 'function')
+          ? studioMod.foldAstForStudioEditor.call(this, fullNextAst)
+          : fullNextAst;
+        this._studioInitialAst = el.devEditorAst.value;
+      }
+      this.engine.hotReloadAst(fullNextAst);
       if (el.devEditorSlideScript && global.ASTSlideScriptCompiler && this.engine.scene) {
         el.devEditorSlideScript.value = global.ASTSlideScriptCompiler.toSlideScript(this.engine.scene);
       }
@@ -239,13 +270,20 @@
     const el = this.elements;
     const backup = this._lastRemixBackupBeforeNano;
     if (!backup) return;
+    const studioMod = global.ASTPlayerUIStudio || (typeof window !== 'undefined' && window.ASTPlayerUIStudio);
 
     if (el.devEditorSvg && backup.svg) {
-      el.devEditorSvg.value = backup.svg;
+      el.devEditorSvg.value = (studioMod && typeof studioMod.foldSvgForStudioEditor === 'function')
+        ? studioMod.foldSvgForStudioEditor.call(this, backup.svg)
+        : backup.svg;
+      this._studioInitialSvg = el.devEditorSvg.value;
       this.engine.hotReloadSvg(backup.svg);
     }
     if (el.devEditorAst && backup.ast) {
-      el.devEditorAst.value = backup.ast;
+      el.devEditorAst.value = (studioMod && typeof studioMod.foldAstForStudioEditor === 'function')
+        ? studioMod.foldAstForStudioEditor.call(this, backup.ast)
+        : backup.ast;
+      this._studioInitialAst = el.devEditorAst.value;
       this.engine.hotReloadAst(backup.ast);
     }
     this._lastRemixBackupBeforeNano = null;
@@ -321,13 +359,31 @@
     const rawTitle = (el.remixTitleInput && el.remixTitleInput.value.trim()) || 'My Custom Remix';
     const newId = this.slugifyCartridgeId((el.remixIdInput && el.remixIdInput.value.trim()) || rawTitle);
 
-    let svgMarkup = (el.devEditorSvg && el.devEditorSvg.value.trim()) ||
-      (typeof this.engine.getCleanCompanionSvg === 'function' ? this.engine.getCleanCompanionSvg() : this.engine.getStageSvgSnapshot());
-    let astSource = (el.devEditorAst && el.devEditorAst.value.trim()) || this.engine.getCurrentAstSource();
+    const studioMod = global.ASTPlayerUIStudio || (typeof window !== 'undefined' && window.ASTPlayerUIStudio);
+    const rawEditorSvg = (el.devEditorSvg && el.devEditorSvg.value.trim()) || '';
+    const rawEditorAst = (el.devEditorAst && el.devEditorAst.value.trim()) || '';
+    const svgChanged = Boolean(rawEditorSvg) && rawEditorSvg !== this._studioInitialSvg;
+
+    let svgMarkup = (studioMod && typeof studioMod.unfoldSvgFromStudioEditor === 'function' && rawEditorSvg)
+      ? studioMod.unfoldSvgFromStudioEditor.call(this, el.devEditorSvg.value)
+      : (rawEditorSvg || (typeof this.engine.getCleanCompanionSvg === 'function' ? this.engine.getCleanCompanionSvg() : this.engine.getStageSvgSnapshot()));
+    let astSource = (studioMod && typeof studioMod.unfoldAstFromStudioEditor === 'function' && rawEditorAst)
+      ? studioMod.unfoldAstFromStudioEditor.call(this, el.devEditorAst.value)
+      : (rawEditorAst || this.engine.getCurrentAstSource());
 
     astSource = this.syncSceneIdentityInAst(astSource, newId, rawTitle);
-    if (el.devEditorAst) el.devEditorAst.value = astSource;
-    if (el.devEditorSvg) el.devEditorSvg.value = svgMarkup;
+    if (el.devEditorAst) {
+      el.devEditorAst.value = (studioMod && typeof studioMod.foldAstForStudioEditor === 'function')
+        ? studioMod.foldAstForStudioEditor.call(this, astSource)
+        : astSource;
+      this._studioInitialAst = el.devEditorAst.value;
+    }
+    if (el.devEditorSvg) {
+      el.devEditorSvg.value = (studioMod && typeof studioMod.foldSvgForStudioEditor === 'function')
+        ? studioMod.foldSvgForStudioEditor.call(this, svgMarkup)
+        : svgMarkup;
+      this._studioInitialSvg = el.devEditorSvg.value;
+    }
 
     const cartridge = {
       id: newId,
@@ -354,7 +410,11 @@
     }
 
     this.saveToLocalVault(cartridge);
-    if (typeof this.engine.hotReloadSvg === 'function') this.engine.hotReloadSvg(svgMarkup);
+    if (svgChanged && this.engine && this.engine.scene) {
+      this.engine.scene.svgText = typeof this.engine.sanitizeSvg === 'function'
+        ? this.engine.sanitizeSvg(svgMarkup)
+        : svgMarkup;
+    }
     if (typeof this.engine.hotReloadAst === 'function') this.engine.hotReloadAst(astSource);
     this.populatePresets();
     if (el.presetSelector) el.presetSelector.value = newId;

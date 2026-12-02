@@ -99,7 +99,9 @@
       if (this.engine) this.engine._svgDirtyFromInspector = true;
       this.refreshSelectBox();
       if (el.devEditorSvg && this.engine && typeof this.engine.getCleanCompanionSvg === 'function') {
-        el.devEditorSvg.value = this.engine.getCleanCompanionSvg();
+        const cleanSvg = this.engine.getCleanCompanionSvg();
+        el.devEditorSvg.value = foldSvgForStudioEditor.call(this, cleanSvg);
+        this._studioInitialSvg = el.devEditorSvg.value;
         this.refreshAstSvgMatcher();
       }
       this.engine.notifyParent({
@@ -193,7 +195,9 @@
         if (this.engine) this.engine._svgDirtyFromInspector = true;
         this.closeInspectorDrawer();
         if (el.devEditorSvg && this.engine && typeof this.engine.getCleanCompanionSvg === 'function') {
-          el.devEditorSvg.value = this.engine.getCleanCompanionSvg();
+          const cleanSvg = this.engine.getCleanCompanionSvg();
+          el.devEditorSvg.value = foldSvgForStudioEditor.call(this, cleanSvg);
+          this._studioInitialSvg = el.devEditorSvg.value;
           this.refreshAstSvgMatcher();
         }
         this.showToast(`🗑️ Deleted ${deadSel}`);
@@ -250,19 +254,55 @@
         }
 
         let svgOk = true, astOk = true;
-        if (el.devEditorSvg && el.devEditorSvg.value) {
-          svgOk = this.engine.hotReloadSvg(el.devEditorSvg.value);
-        }
-        if (el.devEditorAst && el.devEditorAst.value) {
-          astOk = this.engine.hotReloadAst(el.devEditorAst.value);
-        }
-        this.refreshAstSvgMatcher();
-        if (svgOk && astOk) {
-          this.playChime(784, 'triangle');
-          this.showToast('⚡ Live Stage Hot-Reloaded!');
-        } else {
+        try {
+          const curSvgVal = el.devEditorSvg ? el.devEditorSvg.value : '';
+          const curAstVal = el.devEditorAst ? el.devEditorAst.value : '';
+          const svgChanged = Boolean(curSvgVal) && curSvgVal !== this._studioInitialSvg;
+          const astChanged = Boolean(curAstVal) && curAstVal !== this._studioInitialAst;
+          const fullSvg = unfoldSvgFromStudioEditor.call(this, curSvgVal);
+          const fullAst = unfoldAstFromStudioEditor.call(this, curAstVal);
+
+          if (!svgChanged && !astChanged) {
+            if (typeof this.engine.applyBindings === 'function') {
+              this.engine.applyBindings(this.engine.progress);
+            }
+            this.playChime(784, 'triangle');
+            this.showToast('⚡ Live Stage Already Up To Date');
+            return;
+          }
+
+          if (svgChanged && astChanged && this.engine && this.engine.scene) {
+            // Update SVG markup without mounting twice before hotReloadAst mounts once
+            this.engine.scene.svgText = typeof this.engine.sanitizeSvg === 'function'
+              ? this.engine.sanitizeSvg(fullSvg)
+              : fullSvg;
+            this.engine.scene._rawAstbBuffer = null;
+            this.engine.scene._svgEditedManually = true;
+            this.engine._svgDirtyFromInspector = false;
+            astOk = this.engine.hotReloadAst(fullAst);
+          } else {
+            if (svgChanged && fullSvg) {
+              svgOk = this.engine.hotReloadSvg(fullSvg);
+            }
+            if (astChanged && fullAst) {
+              astOk = this.engine.hotReloadAst(fullAst);
+            }
+          }
+
+          this._studioInitialSvg = curSvgVal;
+          this._studioInitialAst = curAstVal;
+          this.refreshAstSvgMatcher();
+          if (svgOk && astOk) {
+            this.playChime(784, 'triangle');
+            this.showToast('⚡ Live Stage Hot-Reloaded!');
+          } else {
+            this.playChime(220, 'sawtooth');
+            this.showToast('Notice: Syntax issue in SVG or AST');
+          }
+        } catch (runErr) {
+          console.error('[Code Studio] Run failed:', runErr);
           this.playChime(220, 'sawtooth');
-          this.showToast('Notice: Syntax issue in SVG or AST');
+          this.showToast('⚠️ Could not hot-reload edits');
         }
       });
     }
@@ -483,10 +523,21 @@
       el.btnStudioReset.addEventListener('click', () => {
         this.engine.loadScene(this.engine.activePresetId, this.engine.isPlaying);
         setTimeout(() => {
-          if (el.devEditorSvg) el.devEditorSvg.value = this.engine.getStageSvgSnapshot();
-          if (el.devEditorAst) el.devEditorAst.value = this.engine.getCurrentAstSource();
+          if (el.devEditorSvg) {
+            const rawSvg = (typeof this.engine.getCleanCompanionSvg === 'function')
+              ? this.engine.getCleanCompanionSvg()
+              : this.engine.getStageSvgSnapshot();
+            el.devEditorSvg.value = foldSvgForStudioEditor.call(this, rawSvg);
+            this._studioInitialSvg = el.devEditorSvg.value;
+          }
+          if (el.devEditorAst) {
+            const rawAst = this.engine.getCurrentAstSource();
+            el.devEditorAst.value = foldAstForStudioEditor.call(this, rawAst);
+            this._studioInitialAst = el.devEditorAst.value;
+          }
+          this.refreshAstSvgMatcher();
           this.showToast('↺ Preset Reset');
-        }, 150);
+        }, 180);
       });
     }
 
@@ -702,29 +753,172 @@
     return path.length ? path.join(' > ') : node.tagName.toLowerCase();
   }
 
-  function openDevStudio(tab = 'ast') {
+  const MAX_STUDIO_AST_CHARS = 160000;
+  const MAX_STUDIO_SVG_CHARS = 180000;
+  const SWF_VM_FOLD_THRESHOLD = 4096;
+
+  function foldAstForStudioEditor(rawAst) {
+    const text = typeof rawAst === 'string' ? rawAst : '';
+    const sceneId = (this.engine && this.engine.scene && this.engine.scene.id) || (this.engine && this.engine.activePresetId) || '';
+    this._studioFoldedSwfVm = null;
+    this._studioStashedFullAst = null;
+    if (this.elements && this.elements.devEditorAst) {
+      delete this.elements.devEditorAst.dataset.stashedLarge;
+    }
+    if (!text) return '';
+
+    let displayAst = text;
+    // Linear zero-backtracking extraction of large (:swf-vm "<base64>") blobs
+    const marker = '(:swf-vm "';
+    const idx = displayAst.indexOf(marker);
+    if (idx !== -1) {
+      const valStart = idx + marker.length;
+      const valEnd = displayAst.indexOf('"', valStart);
+      if (valEnd !== -1) {
+        const payloadLen = valEnd - valStart;
+        if (payloadLen > SWF_VM_FOLD_THRESHOLD) {
+          const kb = Math.max(1, Math.round(payloadLen / 1024));
+          const sentinel = `__LUMINA_SWF_VM_PAYLOAD_${kb}KB_PRESERVED__`;
+          this._studioFoldedSwfVm = {
+            sceneId,
+            sentinel,
+            payload: displayAst.slice(valStart, valEnd),
+          };
+          displayAst = displayAst.slice(0, valStart) + sentinel + displayAst.slice(valEnd);
+        }
+      }
+    }
+
+    if (displayAst.length > MAX_STUDIO_AST_CHARS) {
+      const kb = Math.max(1, Math.round(displayAst.length / 1024));
+      this._studioStashedFullAst = { sceneId, text };
+      if (this.elements && this.elements.devEditorAst) {
+        this.elements.devEditorAst.dataset.stashedLarge = '1';
+      }
+      return `; Large AST source (${kb} KB) stashed in memory to keep the editor responsive.\n; Showing first 64 KB preview below — full source is preserved automatically on Run & Save.\n\n${displayAst.slice(0, 65536)}\n\n; ... [truncated ${kb} KB preview]`;
+    }
+
+    return displayAst;
+  }
+
+  function unfoldAstFromStudioEditor(editorAst) {
+    const text = typeof editorAst === 'string' ? editorAst : '';
+    const el = this.elements;
+    if (
+      this._studioStashedFullAst &&
+      el && el.devEditorAst &&
+      el.devEditorAst.dataset.stashedLarge === '1' &&
+      text === this._studioInitialAst
+    ) {
+      return this._studioStashedFullAst.text;
+    }
+    if (this._studioFoldedSwfVm && this._studioFoldedSwfVm.sentinel) {
+      const { sentinel, payload } = this._studioFoldedSwfVm;
+      const sIdx = text.indexOf(sentinel);
+      if (sIdx !== -1) {
+        return text.slice(0, sIdx) + payload + text.slice(sIdx + sentinel.length);
+      }
+    }
+    return text;
+  }
+
+  function foldSvgForStudioEditor(rawSvg) {
+    const text = typeof rawSvg === 'string' ? rawSvg : '';
+    const sceneId = (this.engine && this.engine.scene && this.engine.scene.id) || (this.engine && this.engine.activePresetId) || '';
+    this._studioStashedFullSvg = null;
+    if (this.elements && this.elements.devEditorSvg) {
+      delete this.elements.devEditorSvg.dataset.stashedLarge;
+    }
+    if (!text) return '';
+
+    if (text.length > MAX_STUDIO_SVG_CHARS) {
+      const kb = Math.max(1, Math.round(text.length / 1024));
+      this._studioStashedFullSvg = { sceneId, text };
+      if (this.elements && this.elements.devEditorSvg) {
+        this.elements.devEditorSvg.dataset.stashedLarge = '1';
+      }
+      return `<!-- Large SVG stage (${kb} KB) stashed in memory to keep the editor responsive. -->\n<!-- Full vector SVG is preserved automatically on Run, Save Remix As, and Export. -->\n${text.slice(0, 16384)}\n<!-- ... [${kb} KB total SVG preview truncated] -->`;
+    }
+
+    return text;
+  }
+
+  function unfoldSvgFromStudioEditor(editorSvg) {
+    const text = typeof editorSvg === 'string' ? editorSvg : '';
+    const el = this.elements;
+    if (
+      this._studioStashedFullSvg &&
+      el && el.devEditorSvg &&
+      el.devEditorSvg.dataset.stashedLarge === '1' &&
+      text === this._studioInitialSvg
+    ) {
+      return this._studioStashedFullSvg.text;
+    }
+    return text;
+  }
+
+  function openDevStudio(tab = 'ast', opts = null) {
     const el = this.elements;
     if (!el.devStudioDrawer) return;
 
-    el.devStudioDrawer.classList.remove('hidden');
-    if (el.btnDevStudio) el.btnDevStudio.classList.add('active');
+    try {
+      // Pause background SWF Micro-VM loop while Code Studio is open so the editor never fights 60 FPS ticks
+      const hasActiveSwfVm = Boolean(this.engine && (this.engine._swfVm || this.engine._avm1Vm));
+      if (hasActiveSwfVm && this.engine.isPlaying && typeof this.engine.pause === 'function') {
+        this._studioPausedPlayback = true;
+        this.engine.pause();
+      } else {
+        this._studioPausedPlayback = false;
+      }
 
-    if (el.devEditorSvg) {
-      el.devEditorSvg.value = (typeof this.engine.getCleanCompanionSvg === 'function')
-        ? this.engine.getCleanCompanionSvg()
-        : this.engine.getStageSvgSnapshot();
-    }
-    if (el.devEditorAst) {
-      el.devEditorAst.value = this.engine.getCurrentAstSource();
-    }
-    if (el.devEditorSlideScript && global.ASTSlideScriptCompiler && this.engine.scene) {
-      el.devEditorSlideScript.value = global.ASTSlideScriptCompiler.toSlideScript(this.engine.scene);
-    }
+      el.devStudioDrawer.classList.remove('hidden');
+      if (el.btnDevStudio) el.btnDevStudio.classList.add('active');
 
-    this.renderStarterTemplates();
-    this.switchStudioTab(tab);
-    this.refreshAstSvgMatcher();
-    this.showToast('💻 Live SVG & AST Code Studio Ready');
+      let foldedNotice = false;
+
+      if (el.devEditorSvg) {
+        const rawSvg = (typeof this.engine.getCleanCompanionSvg === 'function')
+          ? this.engine.getCleanCompanionSvg()
+          : this.engine.getStageSvgSnapshot();
+        const displaySvg = foldSvgForStudioEditor.call(this, rawSvg);
+        el.devEditorSvg.value = displaySvg;
+        this._studioInitialSvg = displaySvg;
+        if (this._studioStashedFullSvg) foldedNotice = true;
+      }
+      if (el.devEditorAst) {
+        const rawAst = (typeof this.engine.getCurrentAstSource === 'function')
+          ? this.engine.getCurrentAstSource()
+          : '';
+        const displayAst = foldAstForStudioEditor.call(this, rawAst);
+        el.devEditorAst.value = displayAst;
+        this._studioInitialAst = displayAst;
+        if (this._studioFoldedSwfVm || this._studioStashedFullAst) foldedNotice = true;
+      }
+      if (el.devEditorSlideScript && global.ASTSlideScriptCompiler && this.engine.scene) {
+        try {
+          el.devEditorSlideScript.value = global.ASTSlideScriptCompiler.toSlideScript(this.engine.scene);
+        } catch (_) {
+          el.devEditorSlideScript.value = `# ${(this.engine.scene && this.engine.scene.title) || 'Scene'}\n`;
+        }
+      }
+
+      this.renderStarterTemplates();
+      this.switchStudioTab(tab);
+      this.refreshAstSvgMatcher();
+
+      if (opts && opts.openSaveAs && typeof this.openSaveAsBar === 'function') {
+        this.openSaveAsBar();
+      }
+
+      this.showToast(
+        foldedNotice
+          ? '💻 Code Studio Ready (large SWF/SVG payload folded safely)'
+          : '💻 Live SVG & AST Code Studio Ready'
+      );
+    } catch (err) {
+      console.error('[Code Studio] Failed to open studio:', err);
+      this.showToast('⚠️ Code Studio encountered an error while opening');
+    }
   }
 
   function closeDevStudio() {
@@ -733,6 +927,10 @@
     }
     if (this.elements.btnDevStudio) {
       this.elements.btnDevStudio.classList.remove('active');
+    }
+    if (this._studioPausedPlayback && this.engine && typeof this.engine.play === 'function') {
+      this._studioPausedPlayback = false;
+      this.engine.play();
     }
   }
 
@@ -796,6 +994,10 @@
     openDevStudio,
     closeDevStudio,
     toggleDevStudio,
+    foldAstForStudioEditor,
+    unfoldAstFromStudioEditor,
+    foldSvgForStudioEditor,
+    unfoldSvgFromStudioEditor,
     slugifyCartridgeId,
     extractSvgElementsInfo,
     extractAstTargetsInfo,
