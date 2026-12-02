@@ -541,8 +541,19 @@
       return '/' + parts.join('/');
     }
 
+    getDotPath() {
+      if (!this._parent) return '_level0';
+      const parts = [];
+      let cur = this;
+      while (cur && cur._parent) {
+        parts.unshift(cur._name || '');
+        cur = cur._parent;
+      }
+      return '_level0.' + parts.join('.');
+    }
+
     toString() {
-      return this.getTargetPath();
+      return this.getDotPath();
     }
 
     getChildByName(name) {
@@ -1532,22 +1543,38 @@
       }
       if (arg0 && arg0._isMovieClip) {
         if (arg0._removed) return false;
+        const vm = this._vm;
+        if (vm) vm._dbgHitClipCalls = (vm._dbgHitClipCalls || 0) + 1;
         const a = this.getWorldBBox(true);
         const b = arg0.getWorldBBox(true);
-        if ((a.w === 0 && a.h === 0) || (b.w === 0 && b.h === 0)) return false;
-        if (maths && typeof maths.aabbOverlap2D === 'function') {
-          return maths.aabbOverlap2D(a.x, a.y, a.w, a.h, b.x, b.y, b.w, b.h);
+        let hit = false;
+        if ((a.w !== 0 || a.h !== 0) && (b.w !== 0 || b.h !== 0)) {
+          hit = (maths && typeof maths.aabbOverlap2D === 'function')
+            ? maths.aabbOverlap2D(a.x, a.y, a.w, a.h, b.x, b.y, b.w, b.h)
+            : (a.x <= b.x + b.w && a.x + a.w >= b.x && a.y <= b.y + b.h && a.y + a.h >= b.y);
         }
-        return (
-          a.x <= b.x + b.w &&
-          a.x + a.w >= b.x &&
-          a.y <= b.y + b.h &&
-          a.y + a.h >= b.y
-        );
+        if (vm) {
+          if (hit) vm._dbgHitClipHits = (vm._dbgHitClipHits || 0) + 1;
+          if (vm._dbgClipHitPairs) {
+            const pKey = `${this.getTargetPath()} -> ${arg0.getTargetPath()}`;
+            let rec = vm._dbgClipHitPairs.get(pKey);
+            if (!rec && vm._dbgClipHitPairs.size < 32) {
+              rec = { calls: 0, hits: 0 };
+              vm._dbgClipHitPairs.set(pKey, rec);
+            }
+            if (rec) {
+              rec.calls++;
+              if (hit) rec.hits++;
+            }
+          }
+        }
+        return hit;
       }
       const px = Number(arg0);
       const py = Number(arg1);
       if (!Number.isFinite(px) || !Number.isFinite(py)) return false;
+      const vmPt = this._vm;
+      if (vmPt) vmPt._dbgHitPtCalls = (vmPt._dbgHitPtCalls || 0) + 1;
       const bb = this.getWorldBBox(true);
       if (bb.w === 0 && bb.h === 0) return false;
       const inBBox = (maths && typeof maths.aabbContainsPt2D === 'function')
@@ -1664,9 +1691,13 @@
           return false;
         };
 
-        if (testClip(this, 0)) return true;
+        if (testClip(this, 0)) {
+          if (vmPt) vmPt._dbgHitPtHits = (vmPt._dbgHitPtHits || 0) + 1;
+          return true;
+        }
         if (testedAny) return false;
       }
+      if (vmPt) vmPt._dbgHitPtHits = (vmPt._dbgHitPtHits || 0) + 1;
       return true;
     }
 

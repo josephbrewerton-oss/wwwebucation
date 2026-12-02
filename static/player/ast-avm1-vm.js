@@ -149,6 +149,14 @@
       this._dbgKeyLog = [];
       this._dbgPolledKeys = new Set();
       this._dbgKeyDownHits = Object.create(null);
+      this._dbgKeyGetCodeCalls = 0;
+      this._dbgKeyListenerDownCalls = 0;
+      this._dbgKeyListenerUpCalls = 0;
+      this._dbgHitClipCalls = 0;
+      this._dbgHitClipHits = 0;
+      this._dbgHitPtCalls = 0;
+      this._dbgHitPtHits = 0;
+      this._dbgClipHitPairs = new Map();
       this._keyListeners = [];
       this._mouseListeners = [];
       this._selectionListeners = [];
@@ -302,7 +310,9 @@
       this._keysDown.add(kc);
       this._latchedKeysDown.add(kc);
       this._lastKeyCode = kc;
-      this._lastKeyAscii = ascii !== undefined ? ascii : kc;
+      this._lastKeyAscii = ascii !== undefined
+        ? ascii
+        : ((kc === 8 || kc === 9 || kc === 13 || kc === 27 || kc === 32) ? kc : (kc === 46 ? 127 : (kc >= 48 && kc <= 90 ? kc : 0)));
       if (this._dbgKeyLog) {
         if (this._dbgKeyLog.length >= 24) this._dbgKeyLog.shift();
         this._dbgKeyLog.push({ kind: 'down', kc, tick: this._tickCount });
@@ -316,6 +326,7 @@
         if (this._isOverBudget()) break;
         const listener = this._keyListeners[i];
         if (listener && notified.has(listener)) continue;
+        this._dbgKeyListenerDownCalls = (this._dbgKeyListenerDownCalls || 0) + 1;
         this._invokeListenerMethod(listener, 'onKeyDown', EMPTY_ARR, false);
       }
       this._postInteractionCommit(prevFrame, prevPlaying);
@@ -336,6 +347,7 @@
         if (this._isOverBudget()) break;
         const listener = this._keyListeners[i];
         if (listener && notified.has(listener)) continue;
+        this._dbgKeyListenerUpCalls = (this._dbgKeyListenerUpCalls || 0) + 1;
         this._invokeListenerMethod(listener, 'onKeyUp', EMPTY_ARR, false);
       }
     }
@@ -881,24 +893,92 @@
         ? this._dbgImportSummary.skippedTagIds.slice()
         : (Array.isArray(sharedImport.skippedTagIds) ? sharedImport.skippedTagIds.slice() : []);
       const root = this.rootClip;
+      const summarizeVal = (v, depth = 0) => {
+        if (typeof v === 'number' || typeof v === 'boolean' || v === null || v === undefined) return v;
+        if (typeof v === 'string') return v.length > 60 ? `${v.slice(0, 57)}...` : v;
+        if (Array.isArray(v)) return `[Array(${v.length})]`;
+        if (v && v._isMovieClip) return `[MovieClip ${v.getTargetPath()}]`;
+        if (typeof v === 'function') return '[Function]';
+        if (depth === 0 && v && typeof v === 'object') {
+          const keys = Object.keys(v);
+          if (keys.length === 0) return '{}';
+          const out = {};
+          for (let j = 0; j < keys.length && j < 12; j++) {
+            out[keys[j]] = summarizeVal(v[keys[j]], 1);
+          }
+          if (keys.length > 12) out.__more = keys.length - 12;
+          return out;
+        }
+        return '[Object]';
+      };
+      const fmtBBox = (mc) => {
+        if (!mc || typeof mc.getWorldBBox !== 'function') return null;
+        const bb = mc.getWorldBBox(true);
+        return [
+          Math.round(bb.x * 10) / 10,
+          Math.round(bb.y * 10) / 10,
+          Math.round(bb.w * 10) / 10,
+          Math.round(bb.h * 10) / 10,
+        ];
+      };
+      const summarizeClipVars = (mc, limit = 24) => {
+        if (!mc || !mc._vars) return undefined;
+        const keys = Object.keys(mc._vars);
+        if (keys.length === 0) return undefined;
+        const out = {};
+        let added = 0;
+        for (let i = 0; i < keys.length && added < limit; i++) {
+          const k = keys[i];
+          const v = mc._vars[k];
+          if (typeof v === 'function') continue;
+          out[k] = summarizeVal(v, 0);
+          added++;
+        }
+        return added > 0 ? out : undefined;
+      };
       const rootVarsPreview = {};
       const rootVarKeys = root && root._vars ? Object.keys(root._vars) : [];
-      for (let i = 0; i < rootVarKeys.length && i < 40; i++) {
+      let rootVarsAdded = 0;
+      for (let i = 0; i < rootVarKeys.length && rootVarsAdded < 160; i++) {
         const k = rootVarKeys[i];
         const v = root._vars[k];
-        if (typeof v === 'number' || typeof v === 'boolean' || v === null || v === undefined) {
-          rootVarsPreview[k] = v;
-        } else if (typeof v === 'string') {
-          rootVarsPreview[k] = v.length > 60 ? `${v.slice(0, 57)}...` : v;
-        } else if (Array.isArray(v)) {
-          rootVarsPreview[k] = `[Array(${v.length})]`;
-        } else if (v && v._isMovieClip) {
-          rootVarsPreview[k] = `[MovieClip ${v.getTargetPath()}]`;
-        } else if (typeof v === 'function') {
-          rootVarsPreview[k] = '[Function]';
-        } else {
-          rootVarsPreview[k] = '[Object]';
+        if (typeof v === 'function') continue;
+        rootVarsPreview[k] = summarizeVal(v, 0);
+        rootVarsAdded++;
+      }
+      const keyListenerDetails = [];
+      if (Array.isArray(this._keyListeners)) {
+        for (let i = 0; i < this._keyListeners.length && i < 8; i++) {
+          const l = this._keyListeners[i];
+          if (!l) continue;
+          if (l._isMovieClip) {
+            keyListenerDetails.push({
+              kind: 'MovieClip',
+              path: l.getTargetPath(),
+              hasOnKeyDown: typeof this._getMember(l, 'onKeyDown') === 'function',
+              hasOnKeyUp: typeof this._getMember(l, 'onKeyUp') === 'function',
+              vars: summarizeClipVars(l, 16),
+            });
+          } else if (typeof l === 'object') {
+            const props = {};
+            const lKeys = Object.keys(l);
+            for (let j = 0; j < lKeys.length && j < 24; j++) {
+              props[lKeys[j]] = summarizeVal(l[lKeys[j]], 1);
+            }
+            keyListenerDetails.push({
+              kind: 'Object',
+              hasOnKeyDown: typeof this._getMember(l, 'onKeyDown') === 'function',
+              hasOnKeyUp: typeof this._getMember(l, 'onKeyUp') === 'function',
+              props,
+            });
+          }
         }
+      }
+      const clipPairs = {};
+      if (this._dbgClipHitPairs && this._dbgClipHitPairs.size > 0) {
+        this._dbgClipHitPairs.forEach((rec, key) => {
+          clipPairs[key] = { calls: rec.calls, hits: rec.hits };
+        });
       }
       const childClips = [];
       const textFields = [];
@@ -909,21 +989,29 @@
           const o = s && s.obj;
           if (!o) continue;
           if (o._isMovieClip && childClips.length < 40) {
-            const ownVars = o._vars ? Object.keys(o._vars).slice(0, 8) : [];
+            const ownVars = o._vars ? Object.keys(o._vars).slice(0, 16) : [];
+            const varVals = summarizeClipVars(o, 24);
             const subClips = [];
             if (o._childrenByDepth && o._childrenByDepth.size > 0) {
               const gk = o._getChildrenSnapshot();
-              for (let j = 0; j < gk.length && subClips.length < 20; j++) {
+              for (let j = 0; j < gk.length && subClips.length < 24; j++) {
                 const go = gk[j] && gk[j].obj;
                 if (go && go._isMovieClip) {
+                  const subVarVals = summarizeClipVars(go, 12);
                   subClips.push({
                     name: go._name || '',
                     frame: go._currentframe,
                     totalFrames: go._totalframes,
+                    playing: Boolean(go._playing),
                     visible: Boolean(go._visible),
                     x: Math.round((go._x || 0) * 10) / 10,
                     y: Math.round((go._y || 0) * 10) / 10,
+                    worldBBox: fmtBBox(go),
                     hasEnterFrame: Boolean(go._getEventHandler('onEnterFrame') || (go._clipActions && go._clipActions.some((ca) => (ca.f & CE_ENTER_FRAME) !== 0))),
+                    clipActions: go._clipActions ? go._clipActions.length : 0,
+                    clipActionMask: go._clipActionMask || 0,
+                    children: go._childrenByDepth ? go._childrenByDepth.size : 0,
+                    varVals: subVarVals,
                   });
                 }
               }
@@ -938,10 +1026,13 @@
               visible: Boolean(o._visible),
               x: Math.round((o._x || 0) * 10) / 10,
               y: Math.round((o._y || 0) * 10) / 10,
+              worldBBox: fmtBBox(o),
               hasEnterFrame: Boolean(o._getEventHandler('onEnterFrame') || (o._clipActions && o._clipActions.some((ca) => (ca.f & CE_ENTER_FRAME) !== 0))),
               clipActions: o._clipActions ? o._clipActions.length : 0,
+              clipActionMask: o._clipActionMask || 0,
               children: o._childrenByDepth ? o._childrenByDepth.size : 0,
               vars: ownVars,
+              varVals,
               subClips: subClips.length > 0 ? subClips : undefined,
             });
           } else if (o._isTextField && textFields.length < 20) {
@@ -979,6 +1070,10 @@
           rootFrame: root ? root._currentframe : 0,
           totalFrames: root ? root._totalframes : 0,
           playing: root ? Boolean(root._playing) : false,
+          rootX: root ? Math.round((root._x || 0) * 10) / 10 : 0,
+          rootY: root ? Math.round((root._y || 0) * 10) / 10 : 0,
+          rootXScale: root ? Math.round((root._xscale || 100) * 10) / 10 : 100,
+          rootYScale: root ? Math.round((root._yscale || 100) * 10) / 10 : 100,
           entryFrame: Number(this.program.ef) || 1,
           preloaderStripped: Boolean(this.program.ps),
           tickCount: this._tickCount,
@@ -989,12 +1084,23 @@
           budgetExceeded: Boolean(this._budgetExceededThisTick),
           activeIntervals: this._intervals ? this._intervals.size : 0,
           keyListeners: this._keyListeners ? this._keyListeners.length : 0,
+          keyListenerDownCalls: this._dbgKeyListenerDownCalls || 0,
+          keyListenerUpCalls: this._dbgKeyListenerUpCalls || 0,
+          keyGetCodeCalls: this._dbgKeyGetCodeCalls || 0,
+          keyListenerDetails,
           mouseListeners: this._mouseListeners ? this._mouseListeners.length : 0,
           keysDown: Array.from(this._keysDown),
           lastKeyCode: this._lastKeyCode || 0,
           polledKeyCodes: this._dbgPolledKeys ? Array.from(this._dbgPolledKeys).sort((a, b) => a - b) : [],
           keyIsDownTrueCounts: this._dbgKeyDownHits ? { ...this._dbgKeyDownHits } : {},
           recentKeyEvents: this._dbgKeyLog ? this._dbgKeyLog.slice(-16) : [],
+          hitTestSummary: {
+            clipCalls: this._dbgHitClipCalls || 0,
+            clipHits: this._dbgHitClipHits || 0,
+            ptCalls: this._dbgHitPtCalls || 0,
+            ptHits: this._dbgHitPtHits || 0,
+            clipPairs,
+          },
           registeredClasses: this._registeredClasses ? Array.from(this._registeredClasses.keys()).slice(0, 30) : [],
           exports: this.program && this.program.exp ? Object.keys(this.program.exp).slice(0, 40) : [],
           rootVars: rootVarsPreview,
@@ -1036,6 +1142,14 @@
       if (this._dbgKeyLog) this._dbgKeyLog.length = 0;
       if (this._dbgPolledKeys) this._dbgPolledKeys.clear();
       this._dbgKeyDownHits = Object.create(null);
+      this._dbgKeyGetCodeCalls = 0;
+      this._dbgKeyListenerDownCalls = 0;
+      this._dbgKeyListenerUpCalls = 0;
+      this._dbgHitClipCalls = 0;
+      this._dbgHitClipHits = 0;
+      this._dbgHitPtCalls = 0;
+      this._dbgHitPtHits = 0;
+      if (this._dbgClipHitPairs) this._dbgClipHitPairs.clear();
       this._elapsedMs = 0;
       this._frameAcc = 0;
       this._tickCount = 0;

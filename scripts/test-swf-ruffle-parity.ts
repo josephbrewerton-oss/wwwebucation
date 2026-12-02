@@ -3509,8 +3509,31 @@ async function testAvm1HitTestDefsGetBoundsUidAndKeyLatch() {
   rt.stepOneSwfFrame();
   assert.equal(rt.rootClip._vars.upSeenCount, 1, 'Latched quick tap must clear after 1 frame and never stick');
 
+  // 7) Flash AVM1 dot-path coercion (String(mc)/targetPath(mc) = "_level0.a.b") vs slash _target ("/a/b")
+  assert.equal(doorA.toString(), '_level0.roomA.door', 'MovieClip.toString() must use Flash dot-path notation');
+  assert.equal(rt._toStr(doorA), '_level0.roomA.door', 'AVM1 string coercion of MovieClip must use Flash dot-path notation');
+  assert.equal(rt._global.targetPath(doorA), '_level0.roomA.door', 'Global targetPath(mc) must return Flash dot-path notation');
+  assert.equal(rt._getClipProp(doorA, '_target'), '/roomA/door', 'MovieClip._target must preserve Flash slash-path notation');
+
+  // 8) Flash-spec Key.getAscii() returns 0 for non-printable special keys (ArrowUp) and ASCII code for printable keys
+  assert.equal(rt._resolveFlashAsciiFromEvent({ key: 'ArrowUp', code: 'ArrowUp' }, 38), 0, 'ArrowUp must have Flash Key.getAscii() === 0');
+  assert.equal(rt._resolveFlashAsciiFromEvent({ key: 's', code: 'KeyS' }, 83), 115, 'Lowercase s must have Flash Key.getAscii() === 115');
+  rt.triggerKeyDown(38);
+  assert.equal(KeyObj.getCode(), 38, 'Key.getCode() must return 38 for ArrowUp');
+  assert.equal(KeyObj.getAscii(), 0, 'Key.getAscii() must return 0 for ArrowUp');
+  rt.triggerKeyUp(38);
+
+  // 9) Debug report exposes root transform, hitTest counters, and clip worldBBox
+  rt._setClipProp(rt.rootClip, '_x', -200);
+  rt._setClipProp(rt.rootClip, '_y', -100);
+  const dbg = rt.getDebugReport();
+  assert.equal(dbg.runtimeSnapshot.rootX, -200, 'getDebugReport must expose rootX');
+  assert.equal(dbg.runtimeSnapshot.rootY, -100, 'getDebugReport must expose rootY');
+  assert.ok(dbg.runtimeSnapshot.keyGetCodeCalls >= 1, 'getDebugReport must track Key.getCode() invocations');
+  assert.ok(dbg.runtimeSnapshot.hitTestSummary.ptCalls >= 1, 'getDebugReport must track point hitTest calls');
+
   rt.destroy();
-  console.log('✓ Test 16 passed: Pure-JS Vector hitTest(x,y,true) on <defs>/Hidden/Scrolled Clips, _uid Cache Isolation, getBounds Parity & 1-Tick Key Latch');
+  console.log('✓ Test 16 passed: Pure-JS Vector hitTest(x,y,true) on <defs>/Hidden/Scrolled Clips, _uid Cache Isolation, getBounds Parity, Dot-Path/Key.getAscii Spec & 1-Tick Key Latch');
 }
 
 (async () => {

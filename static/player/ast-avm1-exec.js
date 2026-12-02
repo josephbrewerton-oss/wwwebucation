@@ -41,7 +41,7 @@
       if (typeof v === 'string') return v;
       if (v === undefined) return this.swfVer <= 6 ? '' : 'undefined';
       if (v === null) return 'null';
-      if (v._isMovieClip) return v.getTargetPath();
+      if (v._isMovieClip) return v.getDotPath ? v.getDotPath() : v.getTargetPath();
       return String(v);
     }
 
@@ -1422,7 +1422,7 @@
           }
           case 0x45: { // ActionTargetPath
             const v = stack.pop();
-            stack.push(v && v._isMovieClip ? v.getTargetPath() : undefined);
+            stack.push(v && v._isMovieClip ? (v.getDotPath ? v.getDotPath() : v.getTargetPath()) : undefined);
             break;
           }
           case 0x46: { // ActionEnumerate
