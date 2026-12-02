@@ -374,7 +374,8 @@
       if (!node || typeof node.setAttribute !== 'function') return;
       if (this._lastVis[i] !== 1) {
         this._lastVis[i] = 1;
-        node.removeAttribute('display');
+        if (typeof node.removeAttribute === 'function') node.removeAttribute('display');
+        else node.setAttribute('display', 'inline');
       }
       const rx = Math.round(this.x[i] * 10) * 0.1;
       const ry = Math.round(this.y[i] * 10) * 0.1;
@@ -915,7 +916,8 @@
             node.setAttribute('display', 'none');
           } else {
             _setUseHref(node, sym);
-            node.removeAttribute('display');
+            if (typeof node.removeAttribute === 'function') node.removeAttribute('display');
+            else node.setAttribute('display', 'inline');
           }
         } else {
           const color = this.palette[val] || this.palette[this.palette.length - 1] || '#38bdf8';
@@ -1087,7 +1089,8 @@
           const el = this._frameEls[i];
           if (!el || typeof el.setAttribute !== 'function') continue;
           if (i === idx) {
-            el.removeAttribute('display');
+            if (typeof el.removeAttribute === 'function') el.removeAttribute('display');
+            else el.setAttribute('display', 'inline');
           } else {
             el.setAttribute('display', 'none');
           }

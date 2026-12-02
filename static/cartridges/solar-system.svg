@@ -24,6 +24,20 @@
       <stop offset="100%" stop-color="#000000" stop-opacity="0" />
     </radialGradient>
 
+    <!-- Solar Prominence Flare Gradient -->
+    <radialGradient id="sun-flare-grad" cx="50%" cy="50%" r="50%">
+      <stop offset="30%" stop-color="#fde047" stop-opacity="0.55" />
+      <stop offset="70%" stop-color="#f97316" stop-opacity="0.28" />
+      <stop offset="100%" stop-color="#ea580c" stop-opacity="0" />
+    </radialGradient>
+
+    <!-- Comet Tail Gradient -->
+    <linearGradient id="comet-tail-grad" x1="100%" y1="50%" x2="0%" y2="50%">
+      <stop offset="0%" stop-color="#e0f2fe" stop-opacity="0.95" />
+      <stop offset="35%" stop-color="#38bdf8" stop-opacity="0.55" />
+      <stop offset="100%" stop-color="#0284c7" stop-opacity="0" />
+    </linearGradient>
+
     <!-- Solar Flare Filter: Mobile GPU zero-flicker optimized glow -->
     <filter id="solar-flare" x="-40%" y="-40%" width="180%" height="180%">
       <feGaussianBlur stdDeviation="3.5" result="coronaGlow" />
@@ -138,39 +152,107 @@
     <filter id="planet-label-shadow" x="-30%" y="-30%" width="160%" height="160%">
       <feDropShadow dx="0" dy="1.5" stdDeviation="1.5" flood-color="#000000" flood-opacity="0.9" />
     </filter>
+
+    <!-- Reusable Vector Symbol Library (Instantiated by Zero-GC :entity-pool <use> nodes) -->
+    <g id="sym-comet">
+      <path d="M -28,0 L 0,-3.2 L 4,0 L 0,3.2 Z" fill="url(#comet-tail-grad)" />
+      <circle cx="0" cy="0" r="2.6" fill="#e0f2fe" />
+      <circle cx="0" cy="0" r="4.8" fill="#38bdf8" opacity="0.35" />
+    </g>
+
+    <g id="sym-probe">
+      <line x1="-11" y1="0" x2="-4" y2="0" stroke="#38bdf8" stroke-width="2" stroke-linecap="round" opacity="0.85" />
+      <polygon points="8,0 -3,-4.5 -1,0 -3,4.5" fill="#facc15" stroke="#fef9c3" stroke-width="0.7" />
+      <line x1="-1" y1="-6.5" x2="-1" y2="6.5" stroke="#38bdf8" stroke-width="1.6" stroke-linecap="round" />
+      <circle cx="3" cy="0" r="1.4" fill="#ffffff" />
+    </g>
+
+    <g id="sym-spark">
+      <circle cx="0" cy="0" r="14" fill="none" stroke="#fde047" stroke-width="1.8" stroke-dasharray="3 3" opacity="0.85" />
+      <polygon points="0,-11 2.5,-2.5 11,0 2.5,2.5 0,11 -2.5,2.5 -11,0 -2.5,-2.5" fill="#fef08a" opacity="0.9" />
+    </g>
   </defs>
 
   <!-- Cosmic Background -->
   <rect x="0" y="0" width="800" height="480" fill="url(#space-bg-grad)" />
 
-  <!-- Twinkling Ambient Starfield -->
-  <g opacity="0.65">
-    <circle cx="85" cy="45" r="1.1" fill="#ffffff" opacity="0.8" />
-    <circle cx="140" cy="115" r="0.8" fill="#93c5fd" opacity="0.6" />
-    <circle cx="210" cy="65" r="1.3" fill="#ffffff" opacity="0.9" />
-    <circle cx="310" cy="35" r="0.7" fill="#fde047" opacity="0.7" />
-    <circle cx="480" cy="40" r="1.1" fill="#ffffff" opacity="0.85" />
-    <circle cx="620" cy="70" r="0.8" fill="#93c5fd" opacity="0.6" />
-    <circle cx="720" cy="50" r="1.4" fill="#ffffff" opacity="0.9" />
-    <circle cx="770" cy="130" r="0.9" fill="#fde047" opacity="0.7" />
-    <circle cx="65" cy="220" r="0.7" fill="#ffffff" opacity="0.5" />
-    <circle cx="45" cy="380" r="1.1" fill="#ffffff" opacity="0.8" />
-    <circle cx="160" cy="430" r="0.8" fill="#93c5fd" opacity="0.6" />
-    <circle cx="280" cy="450" r="1.2" fill="#ffffff" opacity="0.75" />
-    <circle cx="510" cy="440" r="0.9" fill="#fde047" opacity="0.8" />
-    <circle cx="640" cy="420" r="1.4" fill="#ffffff" opacity="0.9" />
-    <circle cx="750" cy="370" r="0.8" fill="#93c5fd" opacity="0.6" />
-    <circle cx="780" cy="280" r="1.1" fill="#ffffff" opacity="0.8" />
-    <circle cx="390" cy="460" r="0.8" fill="#ffffff" opacity="0.7" />
-    <circle cx="30" cy="90" r="1.2" fill="#bae6fd" opacity="0.7" />
+  <!-- Independent 3-Frame Twinkling Starfield MovieClip (:clip-timeline mode="visibility") -->
+  <g id="starfield-twinkle" aria-hidden="true" pointer-events="none">
+    <g id="stars-f0" opacity="0.72">
+      <circle cx="85" cy="45" r="1.2" fill="#ffffff" opacity="0.9" />
+      <circle cx="140" cy="115" r="0.8" fill="#93c5fd" opacity="0.55" />
+      <circle cx="210" cy="65" r="1.4" fill="#ffffff" opacity="0.95" />
+      <circle cx="310" cy="35" r="0.7" fill="#fde047" opacity="0.65" />
+      <circle cx="480" cy="40" r="1.1" fill="#ffffff" opacity="0.85" />
+      <circle cx="620" cy="70" r="0.9" fill="#93c5fd" opacity="0.6" />
+      <circle cx="720" cy="50" r="1.5" fill="#ffffff" opacity="0.95" />
+      <circle cx="770" cy="130" r="0.9" fill="#fde047" opacity="0.7" />
+      <circle cx="65" cy="220" r="0.8" fill="#ffffff" opacity="0.55" />
+      <circle cx="45" cy="380" r="1.2" fill="#ffffff" opacity="0.85" />
+      <circle cx="160" cy="430" r="0.8" fill="#93c5fd" opacity="0.6" />
+      <circle cx="280" cy="450" r="1.3" fill="#ffffff" opacity="0.8" />
+      <circle cx="510" cy="440" r="0.9" fill="#fde047" opacity="0.75" />
+      <circle cx="640" cy="420" r="1.4" fill="#ffffff" opacity="0.9" />
+      <circle cx="750" cy="370" r="0.8" fill="#93c5fd" opacity="0.6" />
+      <circle cx="780" cy="280" r="1.1" fill="#ffffff" opacity="0.8" />
+      <circle cx="390" cy="460" r="0.8" fill="#ffffff" opacity="0.7" />
+      <circle cx="30" cy="90" r="1.2" fill="#bae6fd" opacity="0.7" />
+    </g>
+    <g id="stars-f1" display="none" opacity="0.72">
+      <circle cx="85" cy="45" r="0.9" fill="#ffffff" opacity="0.6" />
+      <circle cx="140" cy="115" r="1.2" fill="#93c5fd" opacity="0.95" />
+      <circle cx="210" cy="65" r="1.0" fill="#ffffff" opacity="0.7" />
+      <circle cx="310" cy="35" r="1.2" fill="#fde047" opacity="0.95" />
+      <circle cx="480" cy="40" r="0.8" fill="#ffffff" opacity="0.55" />
+      <circle cx="620" cy="70" r="1.3" fill="#93c5fd" opacity="0.95" />
+      <circle cx="720" cy="50" r="1.0" fill="#ffffff" opacity="0.65" />
+      <circle cx="770" cy="130" r="1.3" fill="#fde047" opacity="0.95" />
+      <circle cx="65" cy="220" r="1.1" fill="#ffffff" opacity="0.85" />
+      <circle cx="45" cy="380" r="0.9" fill="#ffffff" opacity="0.6" />
+      <circle cx="160" cy="430" r="1.2" fill="#93c5fd" opacity="0.95" />
+      <circle cx="280" cy="450" r="0.9" fill="#ffffff" opacity="0.55" />
+      <circle cx="510" cy="440" r="1.3" fill="#fde047" opacity="0.95" />
+      <circle cx="640" cy="420" r="1.0" fill="#ffffff" opacity="0.65" />
+      <circle cx="750" cy="370" r="1.2" fill="#93c5fd" opacity="0.9" />
+      <circle cx="780" cy="280" r="0.8" fill="#ffffff" opacity="0.55" />
+      <circle cx="390" cy="460" r="1.2" fill="#ffffff" opacity="0.95" />
+      <circle cx="30" cy="90" r="0.9" fill="#bae6fd" opacity="0.5" />
+    </g>
+    <g id="stars-f2" display="none" opacity="0.72">
+      <circle cx="85" cy="45" r="1.4" fill="#e0f2fe" opacity="0.95" />
+      <circle cx="140" cy="115" r="0.9" fill="#93c5fd" opacity="0.7" />
+      <circle cx="210" cy="65" r="1.2" fill="#ffffff" opacity="0.8" />
+      <circle cx="310" cy="35" r="0.9" fill="#fde047" opacity="0.75" />
+      <circle cx="480" cy="40" r="1.4" fill="#ffffff" opacity="0.95" />
+      <circle cx="620" cy="70" r="0.8" fill="#93c5fd" opacity="0.55" />
+      <circle cx="720" cy="50" r="1.2" fill="#ffffff" opacity="0.8" />
+      <circle cx="770" cy="130" r="0.8" fill="#fde047" opacity="0.6" />
+      <circle cx="65" cy="220" r="0.7" fill="#ffffff" opacity="0.45" />
+      <circle cx="45" cy="380" r="1.4" fill="#e0f2fe" opacity="0.95" />
+      <circle cx="160" cy="430" r="0.9" fill="#93c5fd" opacity="0.7" />
+      <circle cx="280" cy="450" r="1.4" fill="#ffffff" opacity="0.95" />
+      <circle cx="510" cy="440" r="0.8" fill="#fde047" opacity="0.6" />
+      <circle cx="640" cy="420" r="1.2" fill="#ffffff" opacity="0.8" />
+      <circle cx="750" cy="370" r="0.9" fill="#93c5fd" opacity="0.7" />
+      <circle cx="780" cy="280" r="1.4" fill="#ffffff" opacity="0.95" />
+      <circle cx="390" cy="460" r="0.9" fill="#ffffff" opacity="0.65" />
+      <circle cx="30" cy="90" r="1.4" fill="#bae6fd" opacity="0.95" />
+    </g>
   </g>
 
-  <!-- Central Sun System (Clickable) -->
-  <g id="sun-group" style="cursor: pointer;" data-action="inspect-planet" data-planet="sun"
+  <!-- Zero-GC Pooled Deep-Space Comets Layer (:entity-pool id="comets") -->
+  <g id="comet-layer" aria-hidden="true" pointer-events="none"></g>
+
+  <!-- Central Sun System (Clickable + Morphing Corona Prominence) -->
+  <g id="sun-group" style="cursor: pointer;" role="button" tabindex="0" aria-label="Inspect The Sun"
+     data-action="inspect-planet" data-planet="sun"
      data-pedagogical="solar-sun"
      data-pedagogical-title="G2V Main-Sequence Star (The Sun)"
      data-pedagogical-eq="F_g = G × (M_☉ × m) / r²"
      data-pedagogical-desc="Contains 99.86% of Solar System mass. Nuclear fusion in its 15-million-Kelvin core converts hydrogen into helium.">
+    <!-- Flash DefineMorphShape-style Solar Prominence Loop (:clip-timeline mode="morph") -->
+    <path id="sun-flare-morph" d="M 400 198 L 414 214 L 434 206 L 426 226 L 444 240 L 426 254 L 434 274 L 414 266 L 400 282 L 386 266 L 366 274 L 374 254 L 356 240 L 374 226 L 366 206 L 386 214 Z"
+          fill="url(#sun-flare-grad)" opacity="0.72" pointer-events="none" />
     <circle id="sun-corona" cx="400" cy="240" r="42" fill="url(#sun-corona-rad)" opacity="0.65" filter="url(#solar-flare)" />
     <circle id="sun-body" cx="400" cy="240" r="26" fill="url(#sun-plasma)" stroke="#ffedd5" stroke-width="1.5" />
   </g>
@@ -186,47 +268,53 @@
   <path id="orbit-uranus" fill="none" stroke="#475569" stroke-width="1.2" stroke-dasharray="3 6" opacity="0.6" />
   <path id="orbit-neptune" fill="none" stroke="#475569" stroke-width="1.2" stroke-dasharray="3 6" opacity="0.6" />
 
-  <!-- Planetary Bodies & Labels (All Clickable for Top Trumps) -->
+  <!-- Planetary Bodies & Labels (All Clickable & Pedagogical X-Ray Enabled) -->
   <!-- 1. Mercury -->
-  <circle id="planet-mercury" cx="450" cy="240" r="4.5" fill="url(#planet-grad-mercury)" stroke="#cbd5e1" stroke-width="0.5" style="cursor: pointer;" data-action="inspect-planet" data-planet="mercury" />
+  <circle id="planet-mercury" cx="450" cy="240" r="4.5" fill="url(#planet-grad-mercury)" stroke="#cbd5e1" stroke-width="0.5" style="cursor: pointer;" role="button" tabindex="0" aria-label="Inspect Mercury" data-action="inspect-planet" data-planet="mercury"
+          data-pedagogical="solar-mercury" data-pedagogical-title="Mercury (0.39 AU Innermost World)" data-pedagogical-eq="T = 88 Earth Days • v_orb = 47.4 km/s" data-pedagogical-desc="Smallest and fastest-orbiting planet; experiences 610°C day-to-night temperature swings with virtually no atmosphere." />
   <text id="label-mercury" x="450" y="256" fill="#e2e8f0" font-size="10" font-weight="700" text-anchor="middle" filter="url(#planet-label-shadow)" style="cursor: pointer;" data-action="inspect-planet" data-planet="mercury">Mercury</text>
 
   <!-- 2. Venus -->
-  <circle id="planet-venus" cx="480" cy="240" r="7" fill="url(#planet-grad-venus)" stroke="#fef08a" stroke-width="0.7" style="cursor: pointer;" data-action="inspect-planet" data-planet="venus" />
+  <circle id="planet-venus" cx="480" cy="240" r="7" fill="url(#planet-grad-venus)" stroke="#fef08a" stroke-width="0.7" style="cursor: pointer;" role="button" tabindex="0" aria-label="Inspect Venus" data-action="inspect-planet" data-planet="venus"
+          data-pedagogical="solar-venus" data-pedagogical-title="Venus (Runaway Greenhouse World)" data-pedagogical-eq="T_surf = +465°C • P = 92 atm" data-pedagogical-desc="Thick CO₂ clouds trap heat hotter than Mercury; rotates retrograde so the Sun rises in the West." />
   <text id="label-venus" x="480" y="259" fill="#fef08a" font-size="10" font-weight="700" text-anchor="middle" filter="url(#planet-label-shadow)" style="cursor: pointer;" data-action="inspect-planet" data-planet="venus">Venus</text>
 
   <!-- 3. Earth & Moon -->
-  <circle id="planet-earth" cx="518" cy="240" r="8" fill="url(#planet-grad-earth)" stroke="#93c5fd" stroke-width="0.8" style="cursor: pointer;" data-action="inspect-planet" data-planet="earth"
+  <circle id="planet-earth" cx="518" cy="240" r="8" fill="url(#planet-grad-earth)" stroke="#93c5fd" stroke-width="0.8" style="cursor: pointer;" role="button" tabindex="0" aria-label="Inspect Earth" data-action="inspect-planet" data-planet="earth"
           data-pedagogical="solar-earth" data-pedagogical-title="Earth (1.00 AU Habitable Zone)" data-pedagogical-eq="v_orb = 29.78 km/s • Tilt = 23.4°" data-pedagogical-desc="Axial tilt of 23.4° produces Earth's four seasons as it completes a 365.25-day orbit around the Sun." />
   <text id="label-earth" x="518" y="260" fill="#7dd3fc" font-size="10" font-weight="700" text-anchor="middle" filter="url(#planet-label-shadow)" style="cursor: pointer;" data-action="inspect-planet" data-planet="earth">Earth</text>
-  <circle id="moon-earth" cx="534" cy="240" r="2.2" fill="url(#moon-grad)" stroke="#ffffff" stroke-width="0.4" style="cursor: pointer;" data-action="inspect-planet" data-planet="moon" />
+  <circle id="moon-earth" cx="534" cy="240" r="2.2" fill="url(#moon-grad)" stroke="#ffffff" stroke-width="0.4" style="cursor: pointer;" role="button" tabindex="0" aria-label="Inspect The Moon" data-action="inspect-planet" data-planet="moon"
+          data-pedagogical="solar-moon" data-pedagogical-title="The Moon (Luna)" data-pedagogical-eq="d = 384,400 km • T = 27.3 days" data-pedagogical-desc="Tidally locked natural satellite whose gravity drives Earth's ocean tides and stabilizes our axial tilt." />
 
   <!-- 4. Mars -->
-  <circle id="planet-mars" cx="555" cy="240" r="5.5" fill="url(#planet-grad-mars)" stroke="#fca5a5" stroke-width="0.6" style="cursor: pointer;" data-action="inspect-planet" data-planet="mars" />
+  <circle id="planet-mars" cx="555" cy="240" r="5.5" fill="url(#planet-grad-mars)" stroke="#fca5a5" stroke-width="0.6" style="cursor: pointer;" role="button" tabindex="0" aria-label="Inspect Mars" data-action="inspect-planet" data-planet="mars"
+          data-pedagogical="solar-mars" data-pedagogical-title="Mars (1.52 AU Red Planet)" data-pedagogical-eq="g = 3.72 m/s² • T = 687 days" data-pedagogical-desc="Home to Olympus Mons (22 km volcano) and Valles Marineris canyon; iron-oxide dust colors its deserts red." />
   <text id="label-mars" x="555" y="257" fill="#fca5a5" font-size="10" font-weight="700" text-anchor="middle" filter="url(#planet-label-shadow)" style="cursor: pointer;" data-action="inspect-planet" data-planet="mars">Mars</text>
 
   <!-- 5. Jupiter -->
-  <circle id="planet-jupiter" cx="610" cy="240" r="13" fill="url(#planet-grad-jupiter)" stroke="#ea580c" stroke-width="1" style="cursor: pointer;" data-action="inspect-planet" data-planet="jupiter"
+  <circle id="planet-jupiter" cx="610" cy="240" r="13" fill="url(#planet-grad-jupiter)" stroke="#ea580c" stroke-width="1" style="cursor: pointer;" role="button" tabindex="0" aria-label="Inspect Jupiter" data-action="inspect-planet" data-planet="jupiter"
           data-pedagogical="solar-jupiter" data-pedagogical-title="Jupiter (Jovian Gas Giant)" data-pedagogical-eq="M_J = 318 M_⊕ • Period = 11.86 yr" data-pedagogical-desc="Largest planet in the Solar System; its immense gravity shields inner rocky worlds by deflecting long-period comets." />
   <text id="label-jupiter" x="610" y="265" fill="#fed7aa" font-size="10.5" font-weight="700" text-anchor="middle" filter="url(#planet-label-shadow)" style="cursor: pointer;" data-action="inspect-planet" data-planet="jupiter">Jupiter</text>
 
   <!-- 6. Saturn & Rings -->
   <path id="saturn-ring" fill="none" stroke="url(#saturn-ring-grad)" stroke-width="3.5" opacity="0.9" style="cursor: pointer;" data-action="inspect-planet" data-planet="saturn" />
-  <circle id="planet-saturn" cx="665" cy="240" r="10" fill="url(#planet-grad-saturn)" stroke="#ca8a04" stroke-width="0.8" style="cursor: pointer;" data-action="inspect-planet" data-planet="saturn"
+  <circle id="planet-saturn" cx="665" cy="240" r="10" fill="url(#planet-grad-saturn)" stroke="#ca8a04" stroke-width="0.8" style="cursor: pointer;" role="button" tabindex="0" aria-label="Inspect Saturn" data-action="inspect-planet" data-planet="saturn"
           data-pedagogical="solar-saturn" data-pedagogical-title="Saturn &amp; Roche-Limit Ice Rings" data-pedagogical-eq="ρ = 0.687 g/cm³ (&lt; Water)" data-pedagogical-desc="Surrounded by billions of water-ice ring particles orbiting inside Saturn's gravitational Roche limit." />
   <text id="label-saturn" x="665" y="263" fill="#fef08a" font-size="10" font-weight="700" text-anchor="middle" filter="url(#planet-label-shadow)" style="cursor: pointer;" data-action="inspect-planet" data-planet="saturn">Saturn</text>
 
   <!-- 7. Uranus & Ring -->
   <path id="uranus-ring" fill="none" stroke="url(#uranus-ring-grad)" stroke-width="2" opacity="0.85" style="cursor: pointer;" data-action="inspect-planet" data-planet="uranus" />
-  <circle id="planet-uranus" cx="720" cy="240" r="8" fill="url(#planet-grad-uranus)" stroke="#22d3ee" stroke-width="0.8" style="cursor: pointer;" data-action="inspect-planet" data-planet="uranus" />
+  <circle id="planet-uranus" cx="720" cy="240" r="8" fill="url(#planet-grad-uranus)" stroke="#22d3ee" stroke-width="0.8" style="cursor: pointer;" role="button" tabindex="0" aria-label="Inspect Uranus" data-action="inspect-planet" data-planet="uranus"
+          data-pedagogical="solar-uranus" data-pedagogical-title="Uranus (19.2 AU Sideways Ice Giant)" data-pedagogical-eq="Tilt = 98° • T = 84 Earth yrs" data-pedagogical-desc="Tilted 98° onto its orbital plane; upper-atmosphere methane absorbs red light, giving its cyan glow." />
   <text id="label-uranus" x="720" y="261" fill="#a5f3fc" font-size="10" font-weight="700" text-anchor="middle" filter="url(#planet-label-shadow)" style="cursor: pointer;" data-action="inspect-planet" data-planet="uranus">Uranus</text>
 
   <!-- 8. Neptune -->
-  <circle id="planet-neptune" cx="770" cy="240" r="7.5" fill="url(#planet-grad-neptune)" stroke="#60a5fa" stroke-width="0.8" style="cursor: pointer;" data-action="inspect-planet" data-planet="neptune" />
+  <circle id="planet-neptune" cx="770" cy="240" r="7.5" fill="url(#planet-grad-neptune)" stroke="#60a5fa" stroke-width="0.8" style="cursor: pointer;" role="button" tabindex="0" aria-label="Inspect Neptune" data-action="inspect-planet" data-planet="neptune"
+          data-pedagogical="solar-neptune" data-pedagogical-title="Neptune (30.1 AU Ice Giant)" data-pedagogical-eq="v_wind &gt; 2,100 km/h • T = 165 yrs" data-pedagogical-desc="Outermost major planet discovered via mathematical gravity predictions; home to supersonic storms." />
   <text id="label-neptune" x="770" y="260" fill="#93c5fd" font-size="10" font-weight="700" text-anchor="middle" filter="url(#planet-label-shadow)" style="cursor: pointer;" data-action="inspect-planet" data-planet="neptune">Neptune</text>
 
   <!-- Dynamic Targeting Reticle (Attaches to selected planet) -->
-  <g id="planet-target-reticle" display="none" pointer-events="none">
+  <g id="planet-target-reticle" display="none" pointer-events="none" aria-hidden="true">
     <circle cx="0" cy="0" r="22" fill="none" stroke="#38bdf8" stroke-width="1.5" stroke-dasharray="4 3" opacity="0.8" />
     <circle cx="0" cy="0" r="30" fill="none" stroke="#facc15" stroke-width="1" opacity="0.4" />
     <line x1="-26" y1="0" x2="-16" y2="0" stroke="#38bdf8" stroke-width="1.5" />
@@ -236,30 +324,46 @@
   </g>
   </g>
 
+  <!-- Zero-GC Pooled Deep-Space Probes & Solar Capture Sparks (:entity-pool) -->
+  <g id="probe-layer" aria-hidden="true" pointer-events="none"></g>
+  <g id="spark-layer" aria-hidden="true" pointer-events="none"></g>
+
   <!-- Top Simulation HUD & Quick Controls -->
   <g id="solar-hud" transform="translate(18, 14)" data-interactive="true">
-    <rect width="460" height="36" rx="8" fill="#0f172a" fill-opacity="0.92" stroke="#334155" stroke-width="1" />
-    <text id="solar-hud-banner" x="14" y="22" fill="#38bdf8" font-size="11" font-weight="800">🪐 Tap any planet to explore its Cosmic Fact Card!</text>
+    <rect width="474" height="36" rx="8" fill="#0f172a" fill-opacity="0.92" stroke="#334155" stroke-width="1" />
+    <text id="solar-hud-banner" x="12" y="22" fill="#38bdf8" font-size="10.5" font-weight="800">🪐 Tap any planet to explore its Cosmic Fact Card!</text>
 
     <!-- Speed Warp Chips -->
-    <g transform="translate(330, 6)">
-      <g style="cursor: pointer;" data-action="solar-warp-1">
-        <rect width="28" height="24" rx="4" fill="#0284c7" stroke="#38bdf8" stroke-width="1" />
-        <text x="14" y="16" fill="#ffffff" font-size="10" font-weight="900" text-anchor="middle">1×</text>
+    <g transform="translate(274, 6)">
+      <g style="cursor: pointer;" role="button" tabindex="0" aria-label="1x orbital speed" data-action="solar-warp-1">
+        <rect width="26" height="24" rx="4" fill="#0284c7" stroke="#38bdf8" stroke-width="1" />
+        <text x="13" y="16" fill="#ffffff" font-size="10" font-weight="900" text-anchor="middle">1×</text>
       </g>
-      <g transform="translate(31, 0)" style="cursor: pointer;" data-action="solar-warp-2">
+      <g transform="translate(29, 0)" style="cursor: pointer;" role="button" tabindex="0" aria-label="2x orbital speed" data-action="solar-warp-2">
+        <rect width="26" height="24" rx="4" fill="#1e293b" stroke="#475569" stroke-width="1" />
+        <text x="13" y="16" fill="#94a3b8" font-size="10" font-weight="900" text-anchor="middle">2×</text>
+      </g>
+      <g transform="translate(58, 0)" style="cursor: pointer;" role="button" tabindex="0" aria-label="5x orbital speed" data-action="solar-warp-5">
+        <rect width="26" height="24" rx="4" fill="#1e293b" stroke="#475569" stroke-width="1" />
+        <text x="13" y="16" fill="#94a3b8" font-size="10" font-weight="900" text-anchor="middle">5×</text>
+      </g>
+      <g transform="translate(87, 0)" style="cursor: pointer;" role="button" tabindex="0" aria-label="10x orbital speed" data-action="solar-warp-10">
         <rect width="28" height="24" rx="4" fill="#1e293b" stroke="#475569" stroke-width="1" />
-        <text x="14" y="16" fill="#94a3b8" font-size="10" font-weight="900" text-anchor="middle">2×</text>
+        <text x="14" y="16" fill="#94a3b8" font-size="10" font-weight="900" text-anchor="middle">10×</text>
       </g>
-      <g transform="translate(62, 0)" style="cursor: pointer;" data-action="solar-warp-5">
-        <rect width="28" height="24" rx="4" fill="#1e293b" stroke="#475569" stroke-width="1" />
-        <text x="14" y="16" fill="#94a3b8" font-size="10" font-weight="900" text-anchor="middle">5×</text>
-      </g>
-      <g transform="translate(93, 0)" style="cursor: pointer;" data-action="solar-warp-10">
-        <rect width="30" height="24" rx="4" fill="#1e293b" stroke="#475569" stroke-width="1" />
-        <text x="15" y="16" fill="#94a3b8" font-size="10" font-weight="900" text-anchor="middle">10×</text>
+      <!-- Deep-Space Probe Launcher (:action "spawn" :pool "probes") -->
+      <g transform="translate(121, 0)" style="cursor: pointer;" role="button" tabindex="0" aria-label="Launch solar probe (Key P)" data-action="launch-probe"
+         data-pedagogical="solar-probe" data-pedagogical-title="Parker-Class Solar Telemetry Probe" data-pedagogical-eq="v_probe = 185 px/s • Zero-GC Entity Pool" data-pedagogical-desc="Launches a pooled vector spacecraft toward the Sun's corona and passing comets to trigger live collision telemetry.">
+        <rect width="72" height="24" rx="4" fill="#312e81" stroke="#818cf8" stroke-width="1" />
+        <text x="36" y="16" fill="#e0e7ff" font-size="9.5" font-weight="900" text-anchor="middle">🚀 Probe</text>
       </g>
     </g>
+  </g>
+
+  <!-- Live Probe Telemetry Pill (Guarded by :when, hidden until a probe hits the Sun or scans a comet) -->
+  <g id="probe-telemetry-pill" transform="translate(18, 56)" display="none" pointer-events="none">
+    <rect width="236" height="22" rx="6" fill="#0f172a" fill-opacity="0.88" stroke="#f59e0b" stroke-width="1" />
+    <text id="probe-telemetry-text" x="10" y="15" fill="#fef08a" font-size="9.5" font-weight="800">🛰️ Solar Scans: 0 • Comet Flybys: 0</text>
   </g>
 
   <!-- Bottom Cosmic Planetary Quick-Select Ribbon (Guaranteed 1-Tap Access for Touch & Smartboard) -->
@@ -268,71 +372,61 @@
     <rect width="470" height="38" rx="10" fill="#0b1120" fill-opacity="0.94" stroke="#1e293b" stroke-width="1.2" />
 
     <!-- Planet Ribbon Buttons -->
-    <!-- Sun -->
-    <g class="ribbon-btn" style="cursor: pointer;" data-action="inspect-planet" data-planet="sun" transform="translate(6, 4)">
+    <g class="ribbon-btn" style="cursor: pointer;" role="button" tabindex="0" aria-label="Select Sun" data-action="inspect-planet" data-planet="sun" transform="translate(6, 4)">
       <rect width="42" height="30" rx="6" fill="#1e293b" stroke="#475569" stroke-width="1" />
       <text x="21" y="15" font-size="11" text-anchor="middle">☀️</text>
       <text x="21" y="26" fill="#facc15" font-size="8" font-weight="800" text-anchor="middle">Sun</text>
     </g>
 
-    <!-- Mercury -->
-    <g class="ribbon-btn" style="cursor: pointer;" data-action="inspect-planet" data-planet="mercury" transform="translate(52, 4)">
+    <g class="ribbon-btn" style="cursor: pointer;" role="button" tabindex="0" aria-label="Select Mercury" data-action="inspect-planet" data-planet="mercury" transform="translate(52, 4)">
       <rect width="42" height="30" rx="6" fill="#1e293b" stroke="#475569" stroke-width="1" />
       <text x="21" y="15" font-size="11" text-anchor="middle">☿</text>
       <text x="21" y="26" fill="#cbd5e1" font-size="8" font-weight="800" text-anchor="middle">Merc</text>
     </g>
 
-    <!-- Venus -->
-    <g class="ribbon-btn" style="cursor: pointer;" data-action="inspect-planet" data-planet="venus" transform="translate(98, 4)">
+    <g class="ribbon-btn" style="cursor: pointer;" role="button" tabindex="0" aria-label="Select Venus" data-action="inspect-planet" data-planet="venus" transform="translate(98, 4)">
       <rect width="42" height="30" rx="6" fill="#1e293b" stroke="#475569" stroke-width="1" />
       <text x="21" y="15" font-size="11" text-anchor="middle">♀</text>
       <text x="21" y="26" fill="#fde047" font-size="8" font-weight="800" text-anchor="middle">Venus</text>
     </g>
 
-    <!-- Earth -->
-    <g class="ribbon-btn" style="cursor: pointer;" data-action="inspect-planet" data-planet="earth" transform="translate(144, 4)">
+    <g class="ribbon-btn" style="cursor: pointer;" role="button" tabindex="0" aria-label="Select Earth" data-action="inspect-planet" data-planet="earth" transform="translate(144, 4)">
       <rect width="42" height="30" rx="6" fill="#1e293b" stroke="#475569" stroke-width="1" />
       <text x="21" y="15" font-size="11" text-anchor="middle">🌍</text>
       <text x="21" y="26" fill="#38bdf8" font-size="8" font-weight="800" text-anchor="middle">Earth</text>
     </g>
 
-    <!-- Moon -->
-    <g class="ribbon-btn" style="cursor: pointer;" data-action="inspect-planet" data-planet="moon" transform="translate(190, 4)">
+    <g class="ribbon-btn" style="cursor: pointer;" role="button" tabindex="0" aria-label="Select Moon" data-action="inspect-planet" data-planet="moon" transform="translate(190, 4)">
       <rect width="42" height="30" rx="6" fill="#1e293b" stroke="#475569" stroke-width="1" />
       <text x="21" y="15" font-size="11" text-anchor="middle">🌕</text>
       <text x="21" y="26" fill="#e2e8f0" font-size="8" font-weight="800" text-anchor="middle">Moon</text>
     </g>
 
-    <!-- Mars -->
-    <g class="ribbon-btn" style="cursor: pointer;" data-action="inspect-planet" data-planet="mars" transform="translate(236, 4)">
+    <g class="ribbon-btn" style="cursor: pointer;" role="button" tabindex="0" aria-label="Select Mars" data-action="inspect-planet" data-planet="mars" transform="translate(236, 4)">
       <rect width="42" height="30" rx="6" fill="#1e293b" stroke="#475569" stroke-width="1" />
       <text x="21" y="15" font-size="11" text-anchor="middle">♂</text>
       <text x="21" y="26" fill="#f87171" font-size="8" font-weight="800" text-anchor="middle">Mars</text>
     </g>
 
-    <!-- Jupiter -->
-    <g class="ribbon-btn" style="cursor: pointer;" data-action="inspect-planet" data-planet="jupiter" transform="translate(282, 4)">
+    <g class="ribbon-btn" style="cursor: pointer;" role="button" tabindex="0" aria-label="Select Jupiter" data-action="inspect-planet" data-planet="jupiter" transform="translate(282, 4)">
       <rect width="42" height="30" rx="6" fill="#1e293b" stroke="#475569" stroke-width="1" />
       <text x="21" y="15" font-size="11" text-anchor="middle">♃</text>
       <text x="21" y="26" fill="#fb923c" font-size="8" font-weight="800" text-anchor="middle">Jup</text>
     </g>
 
-    <!-- Saturn -->
-    <g class="ribbon-btn" style="cursor: pointer;" data-action="inspect-planet" data-planet="saturn" transform="translate(328, 4)">
+    <g class="ribbon-btn" style="cursor: pointer;" role="button" tabindex="0" aria-label="Select Saturn" data-action="inspect-planet" data-planet="saturn" transform="translate(328, 4)">
       <rect width="42" height="30" rx="6" fill="#1e293b" stroke="#475569" stroke-width="1" />
       <text x="21" y="15" font-size="11" text-anchor="middle">🪐</text>
       <text x="21" y="26" fill="#facc15" font-size="8" font-weight="800" text-anchor="middle">Saturn</text>
     </g>
 
-    <!-- Uranus -->
-    <g class="ribbon-btn" style="cursor: pointer;" data-action="inspect-planet" data-planet="uranus" transform="translate(374, 4)">
+    <g class="ribbon-btn" style="cursor: pointer;" role="button" tabindex="0" aria-label="Select Uranus" data-action="inspect-planet" data-planet="uranus" transform="translate(374, 4)">
       <rect width="42" height="30" rx="6" fill="#1e293b" stroke="#475569" stroke-width="1" />
       <text x="21" y="15" font-size="11" text-anchor="middle">♅</text>
       <text x="21" y="26" fill="#22d3ee" font-size="8" font-weight="800" text-anchor="middle">Uranus</text>
     </g>
 
-    <!-- Neptune -->
-    <g class="ribbon-btn" style="cursor: pointer;" data-action="inspect-planet" data-planet="neptune" transform="translate(420, 4)">
+    <g class="ribbon-btn" style="cursor: pointer;" role="button" tabindex="0" aria-label="Select Neptune" data-action="inspect-planet" data-planet="neptune" transform="translate(420, 4)">
       <rect width="44" height="30" rx="6" fill="#1e293b" stroke="#475569" stroke-width="1" />
       <text x="22" y="15" font-size="11" text-anchor="middle">♆</text>
       <text x="22" y="26" fill="#60a5fa" font-size="8" font-weight="800" text-anchor="middle">Nept</text>
@@ -349,7 +443,7 @@
     <text id="tt-card-header" x="126" y="24" fill="#090d16" font-size="12" font-weight="900" text-anchor="middle" letter-spacing="1">COSMIC FACT CARD</text>
 
     <!-- Top-Right Prominent Close [✕] Button -->
-    <g id="tt-close-x-btn" transform="translate(242, 7)" style="cursor: pointer;" data-action="tt-close" aria-label="Close card">
+    <g id="tt-close-x-btn" transform="translate(242, 7)" style="cursor: pointer;" role="button" tabindex="0" data-action="tt-close" aria-label="Close card">
       <rect width="24" height="24" rx="12" fill="#0f172a" fill-opacity="0.8" stroke="#ef4444" stroke-width="1.2" />
       <text x="12" y="16.5" fill="#f8fafc" font-size="13" font-weight="900" text-anchor="middle">✕</text>
     </g>
@@ -428,19 +522,19 @@
     <!-- Deck Navigation & Dismissal Controls -->
     <g transform="translate(16, 394)">
       <!-- Prev Planet Button -->
-      <g style="cursor: pointer;" data-action="tt-prev">
+      <g style="cursor: pointer;" role="button" tabindex="0" aria-label="Previous planet" data-action="tt-prev">
         <rect width="70" height="26" rx="6" fill="#1e293b" stroke="#475569" stroke-width="1" />
         <text x="35" y="17" fill="#cbd5e1" font-size="10" font-weight="800" text-anchor="middle">◀ Prev</text>
       </g>
 
       <!-- Close Card Button -->
-      <g transform="translate(78, 0)" style="cursor: pointer;" data-action="tt-close">
+      <g transform="translate(78, 0)" style="cursor: pointer;" role="button" tabindex="0" aria-label="Close fact card" data-action="tt-close">
         <rect width="90" height="26" rx="6" fill="#dc2626" fill-opacity="0.8" stroke="#ef4444" stroke-width="1" />
         <text x="45" y="17" fill="#ffffff" font-size="10" font-weight="800" text-anchor="middle">✕ Close Card</text>
       </g>
 
       <!-- Next Planet Button -->
-      <g transform="translate(176, 0)" style="cursor: pointer;" data-action="tt-next">
+      <g transform="translate(176, 0)" style="cursor: pointer;" role="button" tabindex="0" aria-label="Next planet" data-action="tt-next">
         <rect width="70" height="26" rx="6" fill="#1e293b" stroke="#475569" stroke-width="1" />
         <text x="35" y="17" fill="#cbd5e1" font-size="10" font-weight="800" text-anchor="middle">Next ▶</text>
       </g>
