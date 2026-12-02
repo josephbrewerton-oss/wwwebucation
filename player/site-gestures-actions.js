@@ -199,8 +199,42 @@
     return undefined;
   }
 
-  function _evalGestureExpr(exprText, matchedEl, attrVal, asReturnValue = true) {
-    if (!exprText || !this.engine) return undefined;
+  const _legacyExprFnCache = new Map();
+  const _legacyHoldExprFnCache = new Map();
+
+  function _getCachedLegacyExprFn(exprText, asReturnValue) {
+    const key = (asReturnValue ? 'R:' : 'S:') + exprText;
+    let fn = _legacyExprFnCache.get(key);
+    if (!fn) {
+      const body = asReturnValue ? `return (${exprText})` : exprText;
+      fn = new Function('vars', 'el', 'engine', 'computed', '_attr', body);
+      if (_legacyExprFnCache.size >= 256) _legacyExprFnCache.clear();
+      _legacyExprFnCache.set(key, fn);
+    }
+    return fn;
+  }
+
+  function _getCachedLegacyHoldFn(exprText) {
+    let fn = _legacyHoldExprFnCache.get(exprText);
+    if (!fn) {
+      fn = new Function('vars', 'el', 'engine', 'dt', 'computed', exprText);
+      if (_legacyHoldExprFnCache.size >= 256) _legacyHoldExprFnCache.clear();
+      _legacyHoldExprFnCache.set(exprText, fn);
+    }
+    return fn;
+  }
+
+  function _evalGestureExpr(exprText, matchedEl, attrVal, asReturnValue = true, precompiledFn = null) {
+    if (!this.engine) return undefined;
+    if (typeof precompiledFn === 'function') {
+      return precompiledFn(
+        this.engine.progress || 0,
+        this.engine.vars || {},
+        this.engine.computed || this.engine.vars || {},
+        Math
+      );
+    }
+    if (!exprText) return undefined;
     const trimmed = String(exprText).trim();
     if (asReturnValue && trimmed.startsWith('(') && trimmed.endsWith(')')) {
       const compileFn = (typeof this.engine.compileAstFn === 'function')
@@ -211,17 +245,16 @@
           const fn = compileFn(trimmed);
           if (typeof fn === 'function') {
             return fn(
-              (this.engine && this.engine.progress) || 0,
-              (this.engine && this.engine.vars) || {},
-              (this.engine && this.engine.computed) || (this.engine && this.engine.vars) || {},
+              this.engine.progress || 0,
+              this.engine.vars || {},
+              this.engine.computed || this.engine.vars || {},
               Math
             );
           }
         } catch (_) {}
       }
     }
-    const body = asReturnValue ? `return (${exprText})` : exprText;
-    const fn = new Function('vars', 'el', 'engine', 'computed', '_attr', body);
+    const fn = _getCachedLegacyExprFn(exprText, asReturnValue);
     return fn(
       this.engine.vars || {},
       matchedEl || null,
@@ -231,7 +264,20 @@
     );
   }
 
-  function _evalConditionExpr(condExpr, matchedEl, attrVal) {
+  function _evalConditionExpr(condExpr, matchedEl, attrVal, precompiledFn = null) {
+    if (typeof precompiledFn === 'function') {
+      try {
+        return Boolean(precompiledFn(
+          (this.engine && this.engine.progress) || 0,
+          (this.engine && this.engine.vars) || {},
+          (this.engine && this.engine.computed) || (this.engine && this.engine.vars) || {},
+          Math
+        ));
+      } catch (err) {
+        console.warn('[SiteGestures] Condition :if error:', condExpr, err);
+        return false;
+      }
+    }
     if (!condExpr) return true;
     const trimmed = String(condExpr).trim();
     try {
@@ -274,7 +320,7 @@
       return anyChanged;
     }
     if (step.type === 'if') {
-      const pass = this._evalConditionExpr(step.cond, matchedEl, attrVal);
+      const pass = this._evalConditionExpr(step.cond, matchedEl, attrVal, step._compiledIfFn || null);
       const branch = pass ? step.then : step.else;
       return branch ? _executeGestureStep.call(this, branch, matchedEl, attrVal, scene, audioQueue) : false;
     }
@@ -491,6 +537,186 @@
       return this.engine.arcade.controlClip(clipId, cmd, frame);
     }
 
+    // Declarative Frame Timeline Control Actions (works with frame-timeline & legacy stage-timeline/swf_frame)
+    if (
+      action === 'timeline-play' ||
+      action === 'timeline-stop' ||
+      action === 'timeline-toggle' ||
+      action === 'timeline-goto' ||
+      action === 'timeline-next' ||
+      action === 'timeline-prev'
+    ) {
+      const vars = this.engine.vars;
+      if (!vars || typeof vars !== 'object') return false;
+
+      let prefix = typeof g.timeline === 'string' ? g.timeline.trim() : '';
+      if (!prefix) {
+        if (Object.prototype.hasOwnProperty.call(vars, 'stage_frame')) prefix = 'stage';
+        else if (Object.prototype.hasOwnProperty.call(vars, 'swf_frame')) prefix = 'swf';
+        else prefix = 'stage';
+      }
+
+      const frameVar = `${prefix}_frame`;
+      const playVar = `${prefix}_playing`;
+      const accVar = `${prefix}_acc`;
+      const loopVar = `${prefix}_loop`;
+      const framesVar = `${prefix}_frames`;
+
+      const sceneVars = scene && scene.vars && typeof scene.vars === 'object' ? scene.vars : null;
+      const frameMeta = sceneVars && sceneVars[frameVar];
+      let maxFrames = Number(vars[framesVar]);
+      if (!Number.isFinite(maxFrames) || maxFrames < 1) {
+        maxFrames = (frameMeta && typeof frameMeta === 'object' && typeof frameMeta.max === 'number')
+          ? frameMeta.max
+          : (prefix === 'swf' && Number.isFinite(Number(vars.swf_totalframes)) ? Number(vars.swf_totalframes) : Number(g.count));
+      }
+      if (!Number.isFinite(maxFrames) || maxFrames < 1) maxFrames = 1;
+      maxFrames = Math.round(maxFrames);
+
+      const curRaw = Number(vars[frameVar]);
+      const curFrame = Number.isFinite(curRaw) && curRaw >= 1 ? Math.round(curRaw) : 1;
+
+      const parseOptBool = (raw) => {
+        if (typeof raw === 'boolean') return raw;
+        if (raw === 1 || raw === '1' || raw === 'true' || raw === ':on' || raw === 'on') return true;
+        if (raw === 0 || raw === '0' || raw === 'false' || raw === ':off' || raw === 'off') return false;
+        return null;
+      };
+
+      const resetAcc = () => {
+        if (Object.prototype.hasOwnProperty.call(vars, accVar)) {
+          this._writeEngineVar(accVar, 0);
+        }
+        if (prefix === 'swf') {
+          if (Object.prototype.hasOwnProperty.call(vars, 'stage_anim_acc')) this._writeEngineVar('stage_anim_acc', 0);
+          if (Object.prototype.hasOwnProperty.call(vars, 'swf_anim_acc')) this._writeEngineVar('swf_anim_acc', 0);
+        }
+      };
+
+      const resolveLoop = () => {
+        const explicitLoop = parseOptBool(g.loop);
+        if (explicitLoop !== null) return explicitLoop;
+        if (Object.prototype.hasOwnProperty.call(vars, loopVar)) {
+          return Number(vars[loopVar]) > 0;
+        }
+        return false;
+      };
+
+      const lookupFrameLabel = (rawName) => {
+        if (rawName === undefined || rawName === null) return NaN;
+        const key = String(rawName).trim().toLowerCase();
+        if (!key) return NaN;
+        const tlLabels = scene && scene._timelineLabels && scene._timelineLabels[prefix];
+        if (tlLabels && typeof tlLabels[key] === 'number') return tlLabels[key];
+        if (scene && scene.frameLabels && typeof scene.frameLabels === 'object') {
+          if (typeof scene.frameLabels[key] === 'number') return scene.frameLabels[key];
+          if (typeof scene.frameLabels[String(rawName).trim()] === 'number') return scene.frameLabels[String(rawName).trim()];
+        }
+        return NaN;
+      };
+
+      const resolveFrameTarget = (candidate) => {
+        if (candidate === undefined || candidate === null || candidate === '') return NaN;
+        if (typeof candidate === 'number' && Number.isFinite(candidate)) return Math.round(candidate);
+        const s = String(candidate).trim();
+        if (!s) return NaN;
+        const n = Number(s);
+        if (Number.isFinite(n)) return Math.round(n);
+        return lookupFrameLabel(s);
+      };
+
+      if (action === 'timeline-play') {
+        const shouldLoop = resolveLoop();
+        if (!shouldLoop && curFrame >= maxFrames && maxFrames > 1) {
+          this._writeEngineVar(frameVar, 1);
+        }
+        resetAcc();
+        this._writeEngineVar(playVar, 1);
+        this._ensureInteractiveSimPlaying();
+        return true;
+      }
+
+      if (action === 'timeline-stop') {
+        resetAcc();
+        this._writeEngineVar(playVar, 0);
+        return true;
+      }
+
+      if (action === 'timeline-toggle') {
+        const isCurrentlyPlaying = Number(vars[playVar]) > 0;
+        if (isCurrentlyPlaying) {
+          resetAcc();
+          this._writeEngineVar(playVar, 0);
+        } else {
+          const shouldLoop = resolveLoop();
+          if (!shouldLoop && curFrame >= maxFrames && maxFrames > 1) {
+            this._writeEngineVar(frameVar, 1);
+          }
+          resetAcc();
+          this._writeEngineVar(playVar, 1);
+          this._ensureInteractiveSimPlaying();
+        }
+        return true;
+      }
+
+      if (action === 'timeline-goto') {
+        const rawLabel = g.frameLabel !== undefined ? g.frameLabel : g['frame-label'];
+        const hasExplicitLabel = rawLabel !== undefined && rawLabel !== null && String(rawLabel).trim() !== '';
+        let targetFrame = NaN;
+        if (hasExplicitLabel) {
+          targetFrame = lookupFrameLabel(rawLabel);
+          if (!Number.isFinite(targetFrame)) return false;
+        }
+        if (!Number.isFinite(targetFrame) && g.frame !== undefined && g.frame !== '') {
+          targetFrame = resolveFrameTarget(g.frame);
+        }
+        if (!Number.isFinite(targetFrame) && attrVal !== undefined && attrVal !== '') {
+          targetFrame = resolveFrameTarget(attrVal);
+        }
+        if (!Number.isFinite(targetFrame) && g.val !== undefined && g.val !== '') {
+          targetFrame = resolveFrameTarget(g.val);
+        }
+        if (!Number.isFinite(targetFrame)) return false;
+
+        const clamped = Math.max(1, Math.min(maxFrames, Math.round(targetFrame)));
+        resetAcc();
+        this._writeEngineVar(frameVar, clamped);
+
+        const playOpt = parseOptBool(g.play);
+        if (playOpt === true) {
+          this._writeEngineVar(playVar, 1);
+          this._ensureInteractiveSimPlaying();
+        } else if (playOpt === false) {
+          this._writeEngineVar(playVar, 0);
+        }
+        return true;
+      }
+
+      if (action === 'timeline-next' || action === 'timeline-prev') {
+        const baseDelta = typeof g.delta === 'number' && Number.isFinite(g.delta) && g.delta !== 0
+          ? Math.round(g.delta)
+          : (action === 'timeline-next' ? 1 : -1);
+        const signedDelta = action === 'timeline-prev' && baseDelta > 0 ? -baseDelta : baseDelta;
+        const shouldLoop = resolveLoop();
+        let nextFrame;
+        if (shouldLoop && maxFrames > 1) {
+          nextFrame = ((((curFrame - 1) + signedDelta) % maxFrames) + maxFrames) % maxFrames + 1;
+        } else {
+          nextFrame = Math.max(1, Math.min(maxFrames, curFrame + signedDelta));
+        }
+        resetAcc();
+        this._writeEngineVar(frameVar, nextFrame);
+        const playOpt = parseOptBool(g.play);
+        if (playOpt === true) {
+          this._writeEngineVar(playVar, 1);
+          this._ensureInteractiveSimPlaying();
+        } else {
+          this._writeEngineVar(playVar, 0);
+        }
+        return true;
+      }
+    }
+
     return false;
   }
 
@@ -498,7 +724,7 @@
     if (!this.engine || !this.engine.vars) return false;
     const attrVal = this._readMatchedElementAttr(g, matchedEl);
     const condExpr = g.ifExpr !== undefined ? g.ifExpr : g.if;
-    if (condExpr && !this._evalConditionExpr(condExpr, matchedEl, attrVal)) {
+    if ((condExpr || g._compiledIfFn) && !this._evalConditionExpr(condExpr, matchedEl, attrVal, g._compiledIfFn || null)) {
       return false;
     }
 
@@ -528,9 +754,9 @@
       } else if (attrVal !== undefined) {
         val = attrVal;
       }
-      if (g.valExpr) {
+      if (g.valExpr || g._compiledValFn) {
         try {
-          val = this._evalGestureExpr(g.valExpr, matchedEl, attrVal, true);
+          val = this._evalGestureExpr(g.valExpr, matchedEl, attrVal, true, g._compiledValFn || null);
         } catch (err) {
           console.warn('[SiteGestures] Gesture :val-expr error:', g.valExpr, err);
         }
@@ -573,7 +799,7 @@
     }
     if (g.expr && !exprConsumedBySetVar) {
       try {
-        new Function('vars', 'el', 'engine', 'computed', '_attr', g.expr)(
+        _getCachedLegacyExprFn(g.expr, false)(
           this.engine.vars,
           matchedEl,
           this.engine,
@@ -590,9 +816,9 @@
     }
 
     let toneSpec = g.tone;
-    if (g.toneExpr) {
+    if (g.toneExpr || g._compiledToneFn) {
       try {
-        const evaluatedTone = this._evalGestureExpr(g.toneExpr, matchedEl, attrVal, true);
+        const evaluatedTone = this._evalGestureExpr(g.toneExpr, matchedEl, attrVal, true, g._compiledToneFn || null);
         if (evaluatedTone !== undefined && evaluatedTone !== null) {
           toneSpec = String(evaluatedTone);
         }
@@ -627,9 +853,9 @@
         speakText = String(fSpeech);
       }
     }
-    if (g.speakExpr) {
+    if (g.speakExpr || g._compiledSpeakFn) {
       try {
-        const evaluatedSpeak = this._evalGestureExpr(g.speakExpr, matchedEl, attrVal, true);
+        const evaluatedSpeak = this._evalGestureExpr(g.speakExpr, matchedEl, attrVal, true, g._compiledSpeakFn || null);
         if (evaluatedSpeak !== undefined && evaluatedSpeak !== null) {
           speakText = String(evaluatedSpeak);
         }
@@ -693,7 +919,7 @@
 
     if (g.expr && (g.type === 'holdable' || g.hold === true)) {
       try {
-        new Function('vars', 'el', 'engine', 'dt', 'computed', g.expr)(
+        _getCachedLegacyHoldFn(g.expr)(
           this.engine.vars,
           matchedEl,
           this.engine,
@@ -799,11 +1025,13 @@
     }
 
     let changed = false;
-    const gestures = this._getNormalizedSceneGestures(scene);
+    const keyGestures = typeof this._getSceneGestureCache === 'function'
+      ? this._getSceneGestureCache(scene).keys
+      : this._getNormalizedSceneGestures(scene);
 
     if (this._heldKeys.size > 0) {
-      for (let i = 0; i < gestures.length; i++) {
-        const g = gestures[i];
+      for (let i = 0; i < keyGestures.length; i++) {
+        const g = keyGestures[i];
         if (g.type !== 'key') continue;
         const keyMatched = this._heldKeys.has(g.code) ||
           this._heldKeys.has(g.key) ||

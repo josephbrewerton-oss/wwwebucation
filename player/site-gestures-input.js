@@ -30,6 +30,96 @@
     return ctor && ctor._customGestureSkills ? ctor._customGestureSkills : null;
   }
 
+  function _isNodeBlocked(stageSvg, node) {
+    let cur = node;
+    while (cur && cur !== stageSvg) {
+      if (typeof cur.getAttribute === 'function') {
+        if (cur.getAttribute('visibility') === 'hidden' || cur.getAttribute('pointer-events') === 'none' || cur.getAttribute('display') === 'none') {
+          return true;
+        }
+      }
+      if (cur.style) {
+        if (cur.style.visibility === 'hidden' || cur.style.pointerEvents === 'none' || cur.style.display === 'none') {
+          return true;
+        }
+      }
+      cur = cur.parentNode;
+    }
+    return false;
+  }
+
+  function _isDescendantOf(ancestor, node) {
+    if (!ancestor || !node || ancestor === node) return false;
+    if (typeof ancestor.contains === 'function') {
+      try { return ancestor.contains(node); } catch (_) {}
+    }
+    let cur = node.parentNode;
+    while (cur) {
+      if (cur === ancestor) return true;
+      cur = cur.parentNode;
+    }
+    return false;
+  }
+
+  function _preserveAllPointerEvents(node) {
+    if (!node) return false;
+    return (typeof node.getAttribute === 'function' && node.getAttribute('pointer-events') === 'all') ||
+      (node.style && node.style.pointerEvents === 'all');
+  }
+
+  function _matchGestureTarget(targetEl, g) {
+    if (!targetEl || typeof targetEl.closest !== 'function' || !g) return null;
+    let hitEl = g.target ? targetEl.closest(g.target) : null;
+    if (!hitEl && g.hitTarget) {
+      hitEl = targetEl.closest(g.hitTarget);
+    }
+    return hitEl;
+  }
+
+  /**
+   * Prunes outer ancestor matches when a nested descendant target also matched,
+   * preventing overlapping/nested button double-firing while preserving multiple
+   * gestures bound to the exact same element (or ancestors opting in via :bubble true).
+   */
+  function _pruneOverlappingMatches(gesturesArr, elsArr) {
+    const len = gesturesArr.length;
+    if (len <= 1) return;
+    let writeIdx = 0;
+    for (let i = 0; i < len; i++) {
+      const g = gesturesArr[i];
+      const el = elsArr[i];
+      let shadowed = false;
+      if (g && g.bubble !== true && el) {
+        for (let j = 0; j < len; j++) {
+          if (i === j) continue;
+          const otherEl = elsArr[j];
+          if (otherEl && otherEl !== el && _isDescendantOf(el, otherEl)) {
+            shadowed = true;
+            break;
+          }
+        }
+      }
+      if (!shadowed) {
+        gesturesArr[writeIdx] = g;
+        elsArr[writeIdx] = el;
+        writeIdx++;
+      }
+    }
+    gesturesArr.length = writeIdx;
+    elsArr.length = writeIdx;
+  }
+
+  function _syncStateButtonAria(ctx, g, matchedEl) {
+    if (!g || !g.stateButton || !g.activeVar || !g.toggleVar || g.toggleVar !== g.activeVar) return;
+    if (!ctx || !ctx.engine || !ctx.engine.vars) return;
+    const targetEl = (ctx.stageSvg && g.target && typeof ctx.stageSvg.querySelector === 'function')
+      ? (ctx.stageSvg.querySelector(g.target) || matchedEl)
+      : matchedEl;
+    if (targetEl && typeof targetEl.setAttribute === 'function') {
+      targetEl.setAttribute('aria-pressed', ctx.engine.vars[g.activeVar] ? 'true' : 'false');
+    }
+  }
+
   // =========================================================================
   // Priority 1, 2 & 3 Keyboard & Switch Navigation Handler
   // =========================================================================
@@ -239,9 +329,17 @@
 
     if (!scene || !this.engine.vars) return;
 
-    // Priority 2: Cartridge Explicit (:key ...) Rules
-    const gestures = this._getNormalizedSceneGestures(scene);
-    const matchingKeys = gestures.filter(g => g.type === 'key' && this._gestureMatchesKey(g, e));
+    // Priority 2: Cartridge Explicit (:key ...) Rules (cached per mounted scene)
+    const cache = this._getSceneGestureCache(scene);
+    const keyGestures = cache.keys;
+    const matchingKeys = this._keyMatchedScratch || (this._keyMatchedScratch = []);
+    matchingKeys.length = 0;
+    for (let i = 0; i < keyGestures.length; i++) {
+      const g = keyGestures[i];
+      if (this._gestureMatchesKey(g, e)) {
+        matchingKeys.push(g);
+      }
+    }
 
     if (matchingKeys.length > 0) {
       e.preventDefault();
@@ -292,6 +390,74 @@
       return;
     }
 
+    // Priority 2.5: Keyboard Enter / Space Activation on Focused SVG Stage Buttons
+    if (e.code === 'Enter' || e.code === 'Space' || e.key === 'Enter' || e.key === ' ') {
+      const docActive = (typeof document !== 'undefined' && document.activeElement) ? document.activeElement : null;
+      const bodyEl = typeof document !== 'undefined' ? document.body : null;
+      const docEl = typeof document !== 'undefined' ? document.documentElement : null;
+      let focusedEl = (docActive && docActive !== this.stageSvg && docActive !== bodyEl && docActive !== docEl)
+        ? docActive
+        : null;
+      if (!focusedEl && e && e.target && e.target !== this.stageSvg && e.target !== bodyEl && e.target !== docEl) {
+        focusedEl = e.target;
+      }
+      const inStage = Boolean(focusedEl && (!this.stageSvg || _isDescendantOf(this.stageSvg, focusedEl)));
+      const isFocusableButton = Boolean(
+        inStage &&
+        typeof focusedEl.getAttribute === 'function' &&
+        (
+          focusedEl.getAttribute('role') === 'button' ||
+          focusedEl.getAttribute('data-state-button') === 'true' ||
+          focusedEl.getAttribute('data-declarative-clickable') === 'true'
+        )
+      );
+      if (isFocusableButton && cache.pointer.length > 0) {
+        const matchedG = this._pointerMatchedGestures || (this._pointerMatchedGestures = []);
+        const matchedE = this._pointerMatchedEls || (this._pointerMatchedEls = []);
+        matchedG.length = 0;
+        matchedE.length = 0;
+        const ptrList = cache.pointer;
+        for (let i = 0; i < ptrList.length; i++) {
+          const g = ptrList[i];
+          const hitEl = _matchGestureTarget(focusedEl, g);
+          if (!hitEl || _isNodeBlocked(this.stageSvg, hitEl)) continue;
+          matchedG.push(g);
+          matchedE.push(hitEl);
+        }
+        _pruneOverlappingMatches(matchedG, matchedE);
+        if (matchedG.length > 0) {
+          e.preventDefault();
+          if (typeof e.stopImmediatePropagation === 'function') {
+            e.stopImmediatePropagation();
+          }
+          if (!e.repeat) {
+            this._ensureInteractiveSimPlaying();
+            let hasCustomTone = false;
+            for (let i = 0; i < matchedG.length; i++) {
+              const g = matchedG[i];
+              if (g.tone || g.toneExpr) hasCustomTone = true;
+              if (g.pressVar && this.engine && this.engine.vars) {
+                if (!this._activePressVars) this._activePressVars = new Map();
+                this._activePressVars.set(g.pressVar, 0);
+                this._writeEngineVar(g.pressVar, 1);
+              }
+              this._applyGesturePress(g, matchedE[i], scene, null);
+              _syncStateButtonAria(this, g, matchedE[i]);
+            }
+            if (typeof this.engine.applyBindings === 'function') {
+              this.engine.applyBindings(this.engine.progress || 0, 0, false);
+            } else if (typeof this.engine.render === 'function') {
+              this.engine.render();
+            }
+            if (!hasCustomTone) {
+              this._playNamedTone('click');
+            }
+          }
+          return;
+        }
+      }
+    }
+
     // Priority 3: Universal Keys from player-gestures.ast (gated by active :controls switches & :player-keys)
     if (!this._isControlEnabled('player-keys')) {
       return;
@@ -335,10 +501,25 @@
       this._heldKeys.delete(e.key.toUpperCase());
     }
 
+    if (
+      (e.code === 'Enter' || e.code === 'Space' || e.key === 'Enter' || e.key === ' ') &&
+      this._activePressVars &&
+      this._activePressVars.size > 0
+    ) {
+      _clearActivePressVars.call(this, true);
+    }
+
     const scene = this.engine && this.engine.scene;
     if (scene) {
-      const gestures = this._getNormalizedSceneGestures(scene);
-      const matchingKeys = gestures.filter(g => g.type === 'key' && this._gestureMatchesKey(g, e));
+      const keyGestures = this._getSceneGestureCache(scene).keys;
+      const matchingKeys = this._keyMatchedScratch || (this._keyMatchedScratch = []);
+      matchingKeys.length = 0;
+      for (let i = 0; i < keyGestures.length; i++) {
+        const g = keyGestures[i];
+        if (this._gestureMatchesKey(g, e)) {
+          matchingKeys.push(g);
+        }
+      }
       if (matchingKeys.length > 0 && typeof e.stopImmediatePropagation === 'function') {
         e.stopImmediatePropagation();
       }
@@ -400,6 +581,8 @@
   }
 
   function _clearActiveHoverVars(apply = true) {
+    this._lastHoverTargetEl = null;
+    this._lastHoverCache = null;
     if (!this._activeHoverVars || this._activeHoverVars.size === 0) return false;
     let changed = false;
     this._activeHoverVars.forEach((leaveVal, varName) => {
@@ -417,32 +600,39 @@
 
   function _updateHoverStates(targetEl, scene) {
     if (!this.engine || !this.engine.vars || !scene) return false;
-    const gestures = this._getNormalizedSceneGestures(scene);
-    if (!gestures || gestures.length === 0) return false;
+    const cache = this._getSceneGestureCache(scene);
+    const hoverGestures = cache.hover;
+    if (!hoverGestures || hoverGestures.length === 0) return false;
+    if (targetEl === this._lastHoverTargetEl && cache === this._lastHoverCache) {
+      return false;
+    }
     if (!this._activeHoverVars) this._activeHoverVars = new Map();
 
-    // Collect currently hovered vars without allocating if no hoverable gestures exist
-    let hasAnyHoverGesture = false;
-    let matchedHoverMap = null;
-    for (let i = 0; i < gestures.length; i++) {
-      const g = gestures[i];
-      const hv = g.type === 'hoverable' ? (g.hoverVar || g.var || g.setVar) : g.hoverVar;
-      if (!hv || !g.target) continue;
-      hasAnyHoverGesture = true;
-      const hitEl = targetEl && typeof targetEl.closest === 'function' ? targetEl.closest(g.target) : null;
-      if (hitEl) {
-        if (!matchedHoverMap) matchedHoverMap = new Map();
-        const enterVal = g.type === 'hoverable' && g.val !== undefined ? g.val : 1;
-        const leaveVal = g.leaveVal !== undefined ? g.leaveVal : 0;
-        matchedHoverMap.set(hv, { enterVal, leaveVal, tone: g.hoverTone || (g.type === 'hoverable' ? g.tone : null) });
-      }
+    const matchedG = this._hoverMatchedGestures || (this._hoverMatchedGestures = []);
+    const matchedE = this._hoverMatchedEls || (this._hoverMatchedEls = []);
+    matchedG.length = 0;
+    matchedE.length = 0;
+
+    for (let i = 0; i < hoverGestures.length; i++) {
+      const g = hoverGestures[i];
+      const hitEl = _matchGestureTarget(targetEl, g);
+      if (!hitEl || _isNodeBlocked(this.stageSvg, hitEl)) continue;
+      matchedG.push(g);
+      matchedE.push(hitEl);
     }
-    if (!hasAnyHoverGesture) return false;
+    _pruneOverlappingMatches(matchedG, matchedE);
+
+    const scratchMap = this._hoverScratchMap || (this._hoverScratchMap = new Map());
+    scratchMap.clear();
+    for (let i = 0; i < matchedG.length; i++) {
+      const spec = matchedG[i]._hoverSpec;
+      if (spec) scratchMap.set(spec.varName, spec);
+    }
 
     let changed = false;
     // Leave previously hovered vars that are no longer hovered
     this._activeHoverVars.forEach((leaveVal, varName) => {
-      if (!matchedHoverMap || !matchedHoverMap.has(varName)) {
+      if (!scratchMap.has(varName)) {
         if (this.engine.vars[varName] !== leaveVal) {
           this._writeEngineVar(varName, leaveVal);
           changed = true;
@@ -452,20 +642,22 @@
     });
 
     // Enter newly hovered vars
-    if (matchedHoverMap) {
-      matchedHoverMap.forEach((spec, varName) => {
+    if (scratchMap.size > 0) {
+      scratchMap.forEach((spec, varName) => {
         const wasHovered = this._activeHoverVars.has(varName);
         this._activeHoverVars.set(varName, spec.leaveVal);
         if (this.engine.vars[varName] !== spec.enterVal) {
           this._writeEngineVar(varName, spec.enterVal);
           changed = true;
         }
-        if (!wasHovered && spec.tone && typeof this.playAudioTone === 'function') {
-          const hz = parseFloat(String(spec.tone));
-          if (!Number.isNaN(hz)) this.playAudioTone(hz, 'sine', 0.03, 0.08);
+        if (!wasHovered && spec.toneHz > 0 && typeof this.playAudioTone === 'function') {
+          this.playAudioTone(spec.toneHz, 'sine', 0.03, 0.08);
         }
       });
     }
+
+    this._lastHoverTargetEl = targetEl;
+    this._lastHoverCache = cache;
 
     if (changed && typeof this.engine.applyBindings === 'function') {
       this.engine.applyBindings(this.engine.progress || 0, 0, false);
@@ -492,12 +684,14 @@
    * Converts client screen coordinates into precise SVG coordinate space (0..800, 0..480)
    */
   function screenToSvg(clientX, clientY) {
-    if (!this.stageSvg) return { x: 0, y: 0 };
+    if (!this.stageSvg || typeof this.stageSvg.createSVGPoint !== 'function') {
+      return { x: clientX || 0, y: clientY || 0 };
+    }
     const pt = this.stageSvg.createSVGPoint();
     pt.x = clientX;
     pt.y = clientY;
-    const ctm = this.stageSvg.getScreenCTM();
-    if (!ctm) return { x: clientX, y: clientY };
+    const ctm = typeof this.stageSvg.getScreenCTM === 'function' ? this.stageSvg.getScreenCTM() : null;
+    if (!ctm) return { x: clientX || 0, y: clientY || 0 };
     const svgPt = pt.matrixTransform(ctm.inverse());
     return { x: svgPt.x, y: svgPt.y };
   }
@@ -512,7 +706,7 @@
     this.setupSimParametersHud();
 
     const scene = this.engine && this.engine.scene;
-    const gestures = this._getNormalizedSceneGestures(scene);
+    const gestures = this._getSceneGestureCache(scene).all;
     const scrubAllowed = this._isControlEnabled('scrub');
     const globalSkills = _resolveGlobalCustomGestureSkills(this);
 
@@ -528,7 +722,7 @@
         const isHiddenInit =
           (typeof el.getAttribute === 'function' && (el.getAttribute('visibility') === 'hidden' || el.getAttribute('pointer-events') === 'none' || el.getAttribute('display') === 'none')) ||
           (el.style && (el.style.visibility === 'hidden' || el.style.pointerEvents === 'none' || el.style.display === 'none'));
-        if (!isHiddenInit) {
+        if (!isHiddenInit && !_preserveAllPointerEvents(el)) {
           el.style.pointerEvents = 'auto';
         }
         el.style.touchAction = 'none';
@@ -536,7 +730,7 @@
           el.querySelectorAll('*').forEach(child => {
             if (!child || !child.style) return;
             const childHidden = typeof child.getAttribute === 'function' && (child.getAttribute('visibility') === 'hidden' || child.getAttribute('pointer-events') === 'none');
-            if (!childHidden) child.style.pointerEvents = 'auto';
+            if (!childHidden && !_preserveAllPointerEvents(child)) child.style.pointerEvents = 'auto';
           });
         }
 
@@ -553,6 +747,20 @@
             el.setAttribute('data-declarative-holdable', 'true');
           } else if (g.type === 'clickable') {
             el.setAttribute('data-declarative-clickable', 'true');
+          }
+          if (g.stateButton && el !== this.stageSvg) {
+            el.setAttribute('data-state-button', 'true');
+            if (typeof el.hasAttribute !== 'function' || !el.hasAttribute('role')) {
+              el.setAttribute('role', 'button');
+            }
+            if (typeof el.hasAttribute !== 'function' || !el.hasAttribute('tabindex')) {
+              el.setAttribute('tabindex', '0');
+            }
+            if (typeof el.hasAttribute !== 'function' || !el.hasAttribute('aria-label')) {
+              const fallbackLabel = g.label || (typeof el.getAttribute === 'function' && el.getAttribute('data-label')) || (el.id ? el.id.replace(/[-_]+/g, ' ') : '');
+              if (fallbackLabel) el.setAttribute('aria-label', String(fallbackLabel));
+            }
+            _syncStateButtonAria(this, g, el);
           }
         } else if (g.type === 'trackball' || g.axis === 'trackball') {
           if (el !== this.stageSvg) el.style.cursor = scrubAllowed ? 'grab' : 'default';
@@ -585,6 +793,28 @@
           if (g.varY) el.setAttribute('data-gesture-var-y', g.varY);
         }
       });
+
+      // Invisible hit-test regions (opacity="0" with pointer-events="all")
+      if (g.hitTarget && typeof this.stageSvg.querySelectorAll === 'function') {
+        try {
+          this.stageSvg.querySelectorAll(g.hitTarget).forEach(hitNode => {
+            if (!hitNode || hitNode === this.stageSvg) return;
+            const hitHidden =
+              (typeof hitNode.getAttribute === 'function' && (hitNode.getAttribute('visibility') === 'hidden' || hitNode.getAttribute('pointer-events') === 'none' || hitNode.getAttribute('display') === 'none')) ||
+              (hitNode.style && (hitNode.style.visibility === 'hidden' || hitNode.style.pointerEvents === 'none' || hitNode.style.display === 'none'));
+            if (hitHidden) return;
+            if (typeof hitNode.setAttribute === 'function') {
+              hitNode.setAttribute('pointer-events', 'all');
+              hitNode.setAttribute('data-state-button-hit', 'true');
+            }
+            if (hitNode.style) {
+              hitNode.style.pointerEvents = 'all';
+              hitNode.style.cursor = 'pointer';
+              hitNode.style.touchAction = 'none';
+            }
+          });
+        } catch (_) {}
+      }
     });
   }
 
@@ -640,36 +870,25 @@
     }
 
     const scene = this.engine && this.engine.scene;
-    const gestures = this._getNormalizedSceneGestures(scene);
+    const cache = this._getSceneGestureCache(scene);
+    const gestures = cache.all;
     const globalSkills = _resolveGlobalCustomGestureSkills(this);
-
-    const isNodeBlocked = (node) => {
-      let cur = node;
-      while (cur && cur !== this.stageSvg) {
-        if (typeof cur.getAttribute === 'function') {
-          if (cur.getAttribute('visibility') === 'hidden' || cur.getAttribute('pointer-events') === 'none' || cur.getAttribute('display') === 'none') {
-            return true;
-          }
-        }
-        if (cur.style) {
-          if (cur.style.visibility === 'hidden' || cur.style.pointerEvents === 'none' || cur.style.display === 'none') {
-            return true;
-          }
-        }
-        cur = cur.parentNode;
-      }
-      return false;
-    };
+    const hasCustomSkills = Boolean(
+      (this._customGestureSkills && this._customGestureSkills.size > 0) ||
+      (globalSkills && globalSkills.size > 0)
+    );
 
     // B0. Custom Registered Gesture Skills
-    for (let i = 0; i < gestures.length; i++) {
-      const g = gestures[i];
-      const customSkill = (this._customGestureSkills && this._customGestureSkills.get(g.type))
-        || (globalSkills && globalSkills.get(g.type));
-      if (customSkill && typeof customSkill.onPointerDown === 'function' && g.target) {
-        const hitEl = e.target.closest(g.target);
-        if (hitEl && !isNodeBlocked(hitEl) && customSkill.onPointerDown.call(this, e, g, hitEl, svgPt, scene, this) === true) {
-          return;
+    if (hasCustomSkills) {
+      for (let i = 0; i < gestures.length; i++) {
+        const g = gestures[i];
+        const customSkill = (this._customGestureSkills && this._customGestureSkills.get(g.type))
+          || (globalSkills && globalSkills.get(g.type));
+        if (customSkill && typeof customSkill.onPointerDown === 'function' && g.target) {
+          const hitEl = e.target.closest(g.target);
+          if (hitEl && !_isNodeBlocked(this.stageSvg, hitEl) && customSkill.onPointerDown.call(this, e, g, hitEl, svgPt, scene, this) === true) {
+            return;
+          }
         }
       }
     }
@@ -678,17 +897,20 @@
       ? e.target.closest('[data-pedagogical]')
       : null;
 
-    // B1. Declarative :clickable / :holdable tuples
-    const matchedPointerGestures = [];
-    const matchedEls = [];
-    for (let i = 0; i < gestures.length; i++) {
-      const g = gestures[i];
-      if ((g.type !== 'clickable' && g.type !== 'holdable') || !g.target) continue;
-      const hitEl = e.target.closest(g.target);
-      if (!hitEl || isNodeBlocked(hitEl)) continue;
+    // B1. Declarative :clickable / :holdable tuples (cached per mount + overlap-pruned)
+    const matchedPointerGestures = this._pointerMatchedGestures || (this._pointerMatchedGestures = []);
+    const matchedEls = this._pointerMatchedEls || (this._pointerMatchedEls = []);
+    matchedPointerGestures.length = 0;
+    matchedEls.length = 0;
+    const ptrGestures = cache.pointer;
+    for (let i = 0; i < ptrGestures.length; i++) {
+      const g = ptrGestures[i];
+      const hitEl = _matchGestureTarget(e.target, g);
+      if (!hitEl || _isNodeBlocked(this.stageSvg, hitEl)) continue;
       matchedPointerGestures.push(g);
       matchedEls.push(hitEl);
     }
+    _pruneOverlappingMatches(matchedPointerGestures, matchedEls);
 
     if (matchedPointerGestures.length > 0) {
       let needsHoldLoop = false;
@@ -721,14 +943,15 @@
           this._writeEngineVar(g.pressVar, 1);
         }
         this._applyGesturePress(g, matchedEls[i], scene, pendingAudio);
+        _syncStateButtonAria(this, g, matchedEls[i]);
       }
 
       if (needsHoldLoop) {
         const pointerId = e.pointerId !== undefined ? e.pointerId : 'mouse';
         const now = typeof performance !== 'undefined' ? performance.now() : Date.now();
         this._heldPointerEntries.set(pointerId, {
-          gestures: matchedPointerGestures,
-          matchedEls,
+          gestures: matchedPointerGestures.slice(),
+          matchedEls: matchedEls.slice(),
           pressedAt: now
         });
         if (e.pointerId !== undefined && this.stageSvg && typeof this.stageSvg.setPointerCapture === 'function') {
@@ -764,17 +987,20 @@
 
     // B2. Drag / Scrubbing Targets (gated by :scrub switch)
     if (this._isControlEnabled('scrub')) {
-      const activeTrackball = gestures.find(g => {
-        if (g.type !== 'trackball' || !g.target) return false;
-        if (pedNode) return false;
+      let activeTrackball = null;
+      const tbGestures = cache.trackball;
+      for (let i = 0; i < tbGestures.length; i++) {
+        const g = tbGestures[i];
+        if (pedNode) break;
         const tbEl = e.target.closest(g.target);
-        if (!tbEl) return false;
+        if (!tbEl) continue;
         const childControl = e.target.closest('[data-declarative-clickable], [data-declarative-holdable], [data-draggable], [data-interactive], [data-bind-input], .ast-hotspot');
         if (childControl && childControl !== tbEl && tbEl.contains(childControl)) {
-          return false;
+          continue;
         }
-        return true;
-      });
+        activeTrackball = g;
+        break;
+      }
 
       if (activeTrackball) {
         e.preventDefault();
@@ -1004,11 +1230,15 @@
       if (pointerId !== null) this._pendingTouchAudio.delete(pointerId);
       else this._pendingTouchAudio.clear();
     }
+    const didClearHover = _clearActiveHoverVars.call(this, false);
     this._releaseAllHeldInputs(true);
     if (typeof this.routeMediaInputEvent === 'function') {
       this.routeMediaInputEvent('pointercancel', e);
     }
     this.handlePointerUp(e);
+    if (didClearHover && this.engine && typeof this.engine.applyBindings === 'function') {
+      this.engine.applyBindings(this.engine.progress || 0, 0, false);
+    }
   }
 
   function handleWheel(e) {

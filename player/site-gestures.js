@@ -115,6 +115,16 @@
       this._syncingTimelineVar = false;
       this._lastSyncedTimelineVal = null;
       this._timelineSyncBound = false;
+      this._profileVersion = 0;
+      this._gestureCache = null;
+      this._lastHoverTargetEl = null;
+      this._lastHoverCache = null;
+      this._hoverScratchMap = new Map();
+      this._hoverMatchedGestures = [];
+      this._hoverMatchedEls = [];
+      this._pointerMatchedGestures = [];
+      this._pointerMatchedEls = [];
+      this._keyMatchedScratch = [];
 
       // Bind methods
       this.handlePointerDown = this.handlePointerDown.bind(this);
@@ -166,6 +176,7 @@
           this._releaseAllHeldInputs(false);
           if (this._activeHoverVars) this._activeHoverVars.clear();
           if (this._activePressVars) this._activePressVars.clear();
+          this.invalidateGestureCache();
           this._lastSyncedTimelineVal = null;
           this.isDragging = false;
           this.dragTarget = null;
@@ -200,6 +211,7 @@
     async loadPlayerGesturesProfile() {
       const _p = _getGesturesProfile();
       const prof = _p && typeof _p.loadPlayerGesturesProfile === 'function' ? await _p.loadPlayerGesturesProfile.call(this) : this.playerProfile;
+      this.invalidateGestureCache();
       if (this.engine && this.engine.scene && _p && typeof _p.expandSceneSkills === 'function') {
         const expanded = _p.expandSceneSkills.call(this, this.engine.scene, this.playerProfile && this.playerProfile.skills);
         if (expanded && typeof this.engine.mountSceneAsset === 'function' && this.container) {
@@ -355,6 +367,27 @@
     _normalizeGesture(g) {
       const _p = _getGesturesProfile();
       return _p && typeof _p._normalizeGesture === 'function' ? _p._normalizeGesture.call(this, g) : g;
+    }
+
+    invalidateGestureCache() {
+      const _p = _getGesturesProfile();
+      if (_p && typeof _p.invalidateGestureCache === 'function') {
+        _p.invalidateGestureCache.call(this);
+      } else {
+        this._profileVersion = (this._profileVersion || 0) + 1;
+        this._gestureCache = null;
+        this._lastHoverTargetEl = null;
+        this._lastHoverCache = null;
+      }
+    }
+
+    _getSceneGestureCache(scene) {
+      const _p = _getGesturesProfile();
+      if (_p && typeof _p._getSceneGestureCache === 'function') {
+        return _p._getSceneGestureCache.call(this, scene);
+      }
+      const all = (scene && Array.isArray(scene.gestures)) ? scene.gestures : [];
+      return { all, keys: all, pointer: all, hover: all, trackball: all };
     }
 
     _getNormalizedSceneGestures(scene) {
@@ -552,17 +585,17 @@
         : undefined;
     }
 
-    _evalGestureExpr(exprText, matchedEl, attrVal, asReturnValue = true) {
+    _evalGestureExpr(exprText, matchedEl, attrVal, asReturnValue = true, precompiledFn = null) {
       const _a = _getGesturesActions();
       return _a && typeof _a._evalGestureExpr === 'function'
-        ? _a._evalGestureExpr.call(this, exprText, matchedEl, attrVal, asReturnValue)
+        ? _a._evalGestureExpr.call(this, exprText, matchedEl, attrVal, asReturnValue, precompiledFn)
         : undefined;
     }
 
-    _evalConditionExpr(condExpr, matchedEl, attrVal) {
+    _evalConditionExpr(condExpr, matchedEl, attrVal, precompiledFn = null) {
       const _a = _getGesturesActions();
       return _a && typeof _a._evalConditionExpr === 'function'
-        ? _a._evalConditionExpr.call(this, condExpr, matchedEl, attrVal)
+        ? _a._evalConditionExpr.call(this, condExpr, matchedEl, attrVal, precompiledFn)
         : !condExpr;
     }
 
@@ -1041,6 +1074,7 @@
     registerAction(name, handler) {
       if (name && typeof handler === 'function') {
         this._customActions.set(String(name), handler);
+        this.invalidateGestureCache();
       }
       return this;
     }
@@ -1052,6 +1086,7 @@
     registerGestureSkill(type, spec) {
       if (type && spec && typeof spec === 'object') {
         this._customGestureSkills.set(String(type), spec);
+        this.invalidateGestureCache();
       }
       return this;
     }

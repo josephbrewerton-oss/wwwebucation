@@ -125,6 +125,27 @@
         (:rule :var "swf_frame"      :when "(and (= swf_playing 1) (>= stage_anim_acc (- (/ 1 {{fps}}) 0.0001)))" :expr "(if (>= swf_frame {{frames}}) 1 (+ swf_frame 1))")
         (:rule :var "stage_anim_acc" :when "(and (= swf_playing 1) (>= stage_anim_acc (- (/ 1 {{fps}}) 0.0001)))" :expr "(- stage_anim_acc (- (/ 1 {{fps}}) 0.0001))")
         (:rule :var "swf_tick"       :expr "(+ swf_tick 1)")))
+    (:skill :id "frame-timeline"
+      :timeline "stage"
+      :frames 2
+      :fps 24
+      :start-frame 1
+      :start-playing 1
+      :loop 1
+      :labels ""
+      (:vars
+        (:var :name "{{timeline}}_frame"   :val "{{startFrame}}")
+        (:var :name "{{timeline}}_playing" :val "{{startPlaying}}")
+        (:var :name "{{timeline}}_loop"    :val "{{loop}}")
+        (:var :name "{{timeline}}_frames"  :val "{{frames}}")
+        (:var :name "{{timeline}}_tick"    :val 0)
+        (:var :name "{{timeline}}_acc"     :val 0))
+      (:rules
+        (:rule :var "{{timeline}}_acc"     :when "(= {{timeline}}_playing 1)" :expr "(+ {{timeline}}_acc sim_dt)")
+        (:rule :var "{{timeline}}_frame"   :when "(and (= {{timeline}}_playing 1) (>= {{timeline}}_acc (- (/ 1 {{fps}}) 0.0001)))" :expr "(if (>= {{timeline}}_frame {{frames}}) (if (= {{timeline}}_loop 1) 1 {{frames}}) (+ {{timeline}}_frame 1))")
+        (:rule :var "{{timeline}}_playing" :when "(and (= {{timeline}}_playing 1) (= {{timeline}}_loop 0) (>= {{timeline}}_frame {{frames}}))" :expr "0")
+        (:rule :var "{{timeline}}_acc"     :when "(or (= {{timeline}}_playing 0) (>= {{timeline}}_acc (- (/ 1 {{fps}}) 0.0001)))" :expr "(if (= {{timeline}}_playing 0) 0 (max 0 (- {{timeline}}_acc (- (/ 1 {{fps}}) 0.0001))))")
+        (:rule :var "{{timeline}}_tick"    :expr "(+ {{timeline}}_tick 1)")))
     (:skill :id "mode-screens"
       :mode-var "mode"
       :initial-mode 1
@@ -156,6 +177,40 @@
         (:target "{{downTarget}}" :attr "display" :expr "(if (> {{btn}}_press 0) 'inline' 'none')"))
       (:gestures
         (:hoverable :target "{{target}}" :hover-var "{{btn}}_hover" :press-var "{{btn}}_press" :val 1 :leave-val 0 :hover-tone "{{hoverTone}}")))
+    (:skill :id "state-button"
+      :btn "btn"
+      :target "#{{btn}}"
+      :up-target "#{{btn}}-up"
+      :over-target "#{{btn}}-over"
+      :down-target "#{{btn}}-down"
+      :active-target "#{{btn}}-active"
+      :hit-target "#{{btn}}-hit"
+      :active-var "{{btn}}_active"
+      :label ""
+      :set-var ""
+      :val 1
+      :toggle-var ""
+      :step-var ""
+      :delta 1
+      :action ""
+      :timeline ""
+      :frame ""
+      :frame-label ""
+      :play ""
+      :tone ""
+      :hover-tone 660
+      (:vars
+        (:var :name "{{btn}}_hover" :val 0)
+        (:var :name "{{btn}}_press" :val 0)
+        (:var :name "{{activeVar}}" :val 0))
+      (:bindings
+        (:target "{{upTarget}}"     :attr "display" :expr "(if (and (= {{btn}}_hover 0) (= {{btn}}_press 0) (not {{activeVar}})) 'inline' 'none')")
+        (:target "{{overTarget}}"   :attr "display" :expr "(if (and (> {{btn}}_hover 0) (= {{btn}}_press 0) (not {{activeVar}})) 'inline' 'none')")
+        (:target "{{downTarget}}"   :attr "display" :expr "(if (> {{btn}}_press 0) 'inline' 'none')")
+        (:target "{{activeTarget}}" :attr "display" :expr "(if (and {{activeVar}} (= {{btn}}_press 0)) 'inline' 'none')"))
+      (:gestures
+        (:hoverable :target "{{target}}" :hit-target "{{hitTarget}}" :hover-var "{{btn}}_hover" :press-var "{{btn}}_press" :val 1 :leave-val 0 :hover-tone "{{hoverTone}}")
+        (:clickable :target "{{target}}" :hit-target "{{hitTarget}}" :state-button true :label "{{label}}" :press-var "{{btn}}_press" :active-var "{{activeVar}}" :set-var "{{setVar}}" :val "{{val}}" :toggle-var "{{toggleVar}}" :step-var "{{stepVar}}" :delta "{{delta}}" :action "{{action}}" :timeline "{{timeline}}" :frame "{{frame}}" :frame-label "{{frameLabel}}" :play "{{play}}" :tone "{{tone}}" :hold false)))
     (:skill :id "actor-2d"
       :actor "player"
       :target "#{{actor}}"
@@ -713,6 +768,26 @@
       const toggleVar = (posM ? posM[1].replace(/\\"/g, '"') : null) || topAttrs.var || topAttrs.name;
       return toggleVar ? { type: 'toggle-var', toggleVar } : null;
     }
+    if (kind === 'action') {
+      const posM = stepSexp.match(/^\(\s*:action\s+"((?:[^"\\]|\\.)*)"/i);
+      const action = (posM ? posM[1].replace(/\\"/g, '"') : null) || topAttrs.name || topAttrs.id;
+      if (!action) return null;
+      const frameLabel = topAttrs['frame-label'] !== undefined ? topAttrs['frame-label'] : topAttrs.frameLabel;
+      return {
+        type: 'action',
+        action,
+        ...(topAttrs.timeline !== undefined ? { timeline: topAttrs.timeline } : {}),
+        ...(topAttrs.frame !== undefined ? { frame: topAttrs.frame } : {}),
+        ...(frameLabel !== undefined ? { frameLabel } : {}),
+        ...(topAttrs.play !== undefined ? { play: topAttrs.play } : {}),
+        ...(topAttrs.loop !== undefined ? { loop: topAttrs.loop } : {}),
+        ...(topAttrs.var !== undefined ? { var: topAttrs.var } : {}),
+        ...(topAttrs.val !== undefined ? { val: topAttrs.val } : {}),
+        ...(topAttrs.delta !== undefined ? { delta: topAttrs.delta } : {}),
+        ...(topAttrs.count !== undefined ? { count: topAttrs.count } : {}),
+        ...(topAttrs.attr !== undefined ? { attr: topAttrs.attr } : {})
+      };
+    }
     return null;
   }
 
@@ -1026,6 +1101,28 @@
         Object.assign(inheritedControls, resolvedDef.controls);
       }
 
+      // 1b. Parse declarative timeline named frame labels once at mount (e.g. :labels "menu=1,play=2,win=3")
+      if (typeof params.labels === 'string' && params.labels.trim()) {
+        const tlName = String(params.timeline || 'stage').trim() || 'stage';
+        if (!scene._timelineLabels || typeof scene._timelineLabels !== 'object') {
+          scene._timelineLabels = {};
+        }
+        const labelMap = scene._timelineLabels[tlName] || (scene._timelineLabels[tlName] = {});
+        const parts = params.labels.split(',');
+        for (let li = 0; li < parts.length; li++) {
+          const pair = parts[li].trim();
+          if (!pair) continue;
+          const eqIdx = pair.indexOf('=');
+          const sepIdx = eqIdx !== -1 ? eqIdx : pair.indexOf(':');
+          if (sepIdx <= 0) continue;
+          const lblKey = pair.slice(0, sepIdx).trim().toLowerCase();
+          const frameNum = Number(pair.slice(sepIdx + 1).trim());
+          if (lblKey && Number.isFinite(frameNum) && frameNum >= 1) {
+            labelMap[lblKey] = Math.round(frameNum);
+          }
+        }
+      }
+
       // 2. Inject inherited :vars (do NOT overwrite cartridge-explicit vars)
       if (Array.isArray(resolvedDef.vars) && resolvedDef.vars.length > 0) {
         if (!scene.vars || typeof scene.vars !== 'object') scene.vars = {};
@@ -1270,6 +1367,8 @@
         this.playerProfile.skills = parsedSkills;
       }
     }
+    this._profileVersion = (this._profileVersion || 0) + 1;
+    this._gestureCache = null;
   }
 
   function _getRawCartridgeAst() {
@@ -1637,6 +1736,9 @@
     if (norm.holdVar && norm.hold === undefined) norm.hold = true;
     if (norm.hoverVar === undefined && norm['hover-var'] !== undefined) norm.hoverVar = norm['hover-var'];
     if (norm.pressVar === undefined && norm['press-var'] !== undefined) norm.pressVar = norm['press-var'];
+    if (norm.activeVar === undefined && norm['active-var'] !== undefined) norm.activeVar = norm['active-var'];
+    if (norm.hitTarget === undefined && norm['hit-target'] !== undefined) norm.hitTarget = norm['hit-target'];
+    if (norm.stateButton === undefined && norm['state-button'] !== undefined) norm.stateButton = norm['state-button'];
     if (norm.leaveVal === undefined && norm['leave-val'] !== undefined) norm.leaveVal = norm['leave-val'];
     if (norm.hoverTone === undefined && norm['hover-tone'] !== undefined) norm.hoverTone = norm['hover-tone'];
     if (norm.releaseVal === undefined && norm['release-val'] !== undefined) norm.releaseVal = norm['release-val'];
@@ -1662,17 +1764,168 @@
     if (norm.speakExpr === undefined && norm['speak-expr'] !== undefined) norm.speakExpr = norm['speak-expr'];
     if (norm.speakRateVar === undefined && norm['speak-rate-var'] !== undefined) norm.speakRateVar = norm['speak-rate-var'];
     if (norm.speakPitch === undefined && norm['speak-pitch'] !== undefined) norm.speakPitch = norm['speak-pitch'];
+    if (norm.frameLabel === undefined && norm['frame-label'] !== undefined) norm.frameLabel = norm['frame-label'];
 
     return norm;
   }
 
-  function _getNormalizedSceneGestures(scene) {
-    if (!scene) return [];
+  const _LEGACY_JS_EXPR_HINT = /\b(?:vars|el|engine|_attr|var|let|const|function|return)\b|[;{}]|=>/;
+  const EMPTY_GESTURE_CACHE = Object.freeze({
+    scene: null,
+    profileVersion: -1,
+    rawGesturesRef: null,
+    rawGesturesLen: 0,
+    skillsRef: null,
+    skillsLen: 0,
+    definedSkillsRef: null,
+    all: Object.freeze([]),
+    keys: Object.freeze([]),
+    pointer: Object.freeze([]),
+    hover: Object.freeze([]),
+    trackball: Object.freeze([])
+  });
+
+  function _tryPrecompileGestureExpr(compileFn, rawExpr) {
+    if (!compileFn || !rawExpr || typeof rawExpr !== 'string') return null;
+    const trimmed = rawExpr.trim();
+    if (!trimmed) return null;
+    if (_LEGACY_JS_EXPR_HINT.test(trimmed)) return null;
+    if (trimmed.startsWith('(') && trimmed.endsWith(')')) {
+      try {
+        const fn = compileFn(trimmed);
+        return typeof fn === 'function' ? fn : null;
+      } catch (_) {
+        return null;
+      }
+    }
+    return null;
+  }
+
+  function _precompileGestureNode(node, compileFn) {
+    if (!node || typeof node !== 'object' || !compileFn) return;
+    const condExpr = node.ifExpr !== undefined ? node.ifExpr : (node.if !== undefined ? node.if : node.cond);
+    if (typeof condExpr === 'string' && condExpr) {
+      const fn = _tryPrecompileGestureExpr(compileFn, condExpr);
+      if (fn) node._compiledIfFn = fn;
+    }
+    if (typeof node.valExpr === 'string' && node.valExpr) {
+      const fn = _tryPrecompileGestureExpr(compileFn, node.valExpr);
+      if (fn) node._compiledValFn = fn;
+    }
+    if (typeof node.toneExpr === 'string' && node.toneExpr) {
+      const fn = _tryPrecompileGestureExpr(compileFn, node.toneExpr);
+      if (fn) node._compiledToneFn = fn;
+    }
+    if (typeof node.speakExpr === 'string' && node.speakExpr) {
+      const fn = _tryPrecompileGestureExpr(compileFn, node.speakExpr);
+      if (fn) node._compiledSpeakFn = fn;
+    }
+    if (Array.isArray(node.steps)) {
+      for (let i = 0; i < node.steps.length; i++) {
+        _precompileGestureNode(node.steps[i], compileFn);
+      }
+    }
+    if (node.then && typeof node.then === 'object') _precompileGestureNode(node.then, compileFn);
+    if (node.else && typeof node.else === 'object') _precompileGestureNode(node.else, compileFn);
+  }
+
+  function invalidateGestureCache() {
+    this._profileVersion = (this._profileVersion || 0) + 1;
+    this._gestureCache = null;
+    this._lastHoverTargetEl = null;
+    this._lastHoverCache = null;
+  }
+
+  function _getSceneGestureCache(scene) {
+    if (!scene) return EMPTY_GESTURE_CACHE;
+    const profileVersion = this._profileVersion || 0;
+    const rawGesturesRef = Array.isArray(scene.gestures) ? scene.gestures : null;
+    const rawGesturesLen = rawGesturesRef ? rawGesturesRef.length : 0;
+    const skillsRef = Array.isArray(scene.skills) ? scene.skills : null;
+    const skillsLen = skillsRef ? skillsRef.length : 0;
+    const definedSkillsRef = scene.definedSkills || null;
+
+    const cached = this._gestureCache;
+    if (
+      cached &&
+      cached.scene === scene &&
+      cached.profileVersion === profileVersion &&
+      cached.rawGesturesRef === rawGesturesRef &&
+      cached.rawGesturesLen === rawGesturesLen &&
+      cached.skillsRef === skillsRef &&
+      cached.skillsLen === skillsLen &&
+      cached.definedSkillsRef === definedSkillsRef
+    ) {
+      return cached;
+    }
+
     const skillGestures = this._resolveSkillGestures(scene);
-    const cartridgeGestures = Array.isArray(scene.gestures)
-      ? scene.gestures.map(g => this._normalizeGesture(g))
-      : [];
-    return [...skillGestures, ...cartridgeGestures];
+    const all = [];
+    for (let i = 0; i < skillGestures.length; i++) {
+      all.push(skillGestures[i]);
+    }
+    if (rawGesturesRef) {
+      for (let i = 0; i < rawGesturesRef.length; i++) {
+        all.push(this._normalizeGesture(rawGesturesRef[i]));
+      }
+    }
+
+    const compileFn = (this.engine && typeof this.engine.compileAstFn === 'function')
+      ? this.engine.compileAstFn.bind(this.engine)
+      : (typeof global !== 'undefined' && typeof global.compileAstFn === 'function' ? global.compileAstFn : null);
+
+    const keys = [];
+    const pointer = [];
+    const hover = [];
+    const trackball = [];
+
+    for (let i = 0; i < all.length; i++) {
+      const g = all[i];
+      if (!g || typeof g !== 'object') continue;
+      if (compileFn) _precompileGestureNode(g, compileFn);
+
+      if (g.type === 'key') {
+        keys.push(g);
+      } else if ((g.type === 'clickable' || g.type === 'holdable') && g.target) {
+        pointer.push(g);
+      } else if (g.type === 'trackball' && g.target) {
+        trackball.push(g);
+      }
+
+      const hv = g.type === 'hoverable' ? (g.hoverVar || g.var || g.setVar) : g.hoverVar;
+      if (hv && g.target) {
+        const rawTone = g.hoverTone || (g.type === 'hoverable' ? g.tone : null);
+        const parsedTone = rawTone !== null && rawTone !== undefined && rawTone !== '' ? parseFloat(String(rawTone)) : NaN;
+        g._hoverSpec = {
+          varName: hv,
+          enterVal: g.type === 'hoverable' && g.val !== undefined ? g.val : 1,
+          leaveVal: g.leaveVal !== undefined ? g.leaveVal : 0,
+          toneHz: Number.isNaN(parsedTone) ? 0 : parsedTone
+        };
+        hover.push(g);
+      }
+    }
+
+    const nextCache = {
+      scene,
+      profileVersion,
+      rawGesturesRef,
+      rawGesturesLen,
+      skillsRef,
+      skillsLen,
+      definedSkillsRef,
+      all,
+      keys,
+      pointer,
+      hover,
+      trackball
+    };
+    this._gestureCache = nextCache;
+    return nextCache;
+  }
+
+  function _getNormalizedSceneGestures(scene) {
+    return this._getSceneGestureCache(scene).all;
   }
 
   /**
@@ -1735,6 +1988,8 @@
     _setElementControlVisibility,
     _applyControlVisibility,
     _normalizeGesture,
+    invalidateGestureCache,
+    _getSceneGestureCache,
     _getNormalizedSceneGestures,
     _findPrimarySteppedVar
   };

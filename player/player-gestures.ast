@@ -20,13 +20,13 @@
   ;; 2. Supported Declarative Gesture Primitives (Extracted from ASTDirectGestureSubsystem)
   ;; Zero-JS declarative actions handled natively by site-gestures.js so Nano can reason in pure AST.
   (:primitives
-    (:primitive :type "clickable" :actions ("step-slide" "goto-slide" "navigate" "load-cartridge" "toggle-bsl" "toggle-sound" "open-tutor" "set-render-mode" "site-directive" "set-var" "toggle-var" "step-var" "from-attr" "speak-var" "fallback-var" "speak-attr" "tone" "speak") :attrs ("hover-var" "press-var" "leave-val" "hover-tone"))
+    (:primitive :type "clickable" :actions ("step-slide" "goto-slide" "timeline-play" "timeline-stop" "timeline-toggle" "timeline-goto" "timeline-next" "timeline-prev" "navigate" "load-cartridge" "toggle-bsl" "toggle-sound" "open-tutor" "set-render-mode" "site-directive" "set-var" "toggle-var" "step-var" "from-attr" "speak-var" "fallback-var" "speak-attr" "tone" "speak") :attrs ("hover-var" "press-var" "leave-val" "hover-tone" "timeline" "frame" "frame-label" "play" "loop"))
     (:primitive :type "holdable"  :actions ("hold-var" "step-var") :hold-delay-ms 160 :attrs ("hover-var" "press-var"))
     (:primitive :type "hoverable" :attrs ("target" "var" "hover-var" "press-var" "val" "leave-val" "hover-tone" "tone"))
     (:primitive :type "draggable" :axes ("x" "y" "xy") :modes ("generic" "bind-input") :attrs ("minX" "maxX" "minY" "maxY" "step" "invert" "relative" "seek" "tone"))
     (:primitive :type "rotatable" :attrs ("cx" "cy" "var"))
     (:primitive :type "trackball" :attrs ("yawVar" "pitchVar" "pitchMin" "pitchMax") :default-pitch-min -65 :default-pitch-max 65)
-    (:primitive :type "key"       :attrs ("code" "key" "action" "delta" "count" "var" "route" "preset" "prompt" "set-var" "toggle-var" "step-var" "hold-var" "clear-var" "reset-var" "reset-val" "rate" "tone" "speak" "speak-var")))
+    (:primitive :type "key"       :attrs ("code" "key" "action" "delta" "count" "var" "timeline" "frame" "frame-label" "play" "loop" "route" "preset" "prompt" "set-var" "toggle-var" "step-var" "hold-var" "clear-var" "reset-var" "reset-val" "rate" "tone" "speak" "speak-var")))
 
   ;; 2b. Universal Media Input Route Mapping (100% Media-Agnostic Sink Contract)
   ;; Embedded media runtimes (AVM1, retro emulators, interactive SVG apps) subscribe independently
@@ -118,7 +118,7 @@
         (:clickable :target ".book-word"   :set-var "activePhonemes" :from-attr "data-phonemes")
         (:clickable :target "#btn-sound-out" :speak-var "activePhonemes" :fallback-var "pageText" :tone "440,523.25,659.25")))
 
-    ;; Native sim_dt-paced stage clock skill (refresh-rate independent across 30/60/120 Hz)
+    ;; Native sim_dt-paced stage clock skill (legacy SWF-compatible namespace; kept for backward compatibility)
     (:skill :id "stage-timeline"
       :frames 2
       :fps 60
@@ -133,6 +133,29 @@
         (:rule :var "swf_frame"      :when "(and (= swf_playing 1) (>= stage_anim_acc (- (/ 1 {{fps}}) 0.0001)))" :expr "(if (>= swf_frame {{frames}}) 1 (+ swf_frame 1))")
         (:rule :var "stage_anim_acc" :when "(and (= swf_playing 1) (>= stage_anim_acc (- (/ 1 {{fps}}) 0.0001)))" :expr "(- stage_anim_acc (- (/ 1 {{fps}}) 0.0001))")
         (:rule :var "swf_tick"       :expr "(+ swf_tick 1)")))
+
+    ;; SWF-free declarative frame timeline skill (supports loop/clamp, named :labels, multiple :timeline prefixes, zero HUD pollution)
+    (:skill :id "frame-timeline"
+      :timeline "stage"
+      :frames 2
+      :fps 24
+      :start-frame 1
+      :start-playing 1
+      :loop 1
+      :labels ""
+      (:vars
+        (:var :name "{{timeline}}_frame"   :val "{{startFrame}}")
+        (:var :name "{{timeline}}_playing" :val "{{startPlaying}}")
+        (:var :name "{{timeline}}_loop"    :val "{{loop}}")
+        (:var :name "{{timeline}}_frames"  :val "{{frames}}")
+        (:var :name "{{timeline}}_tick"    :val 0)
+        (:var :name "{{timeline}}_acc"     :val 0))
+      (:rules
+        (:rule :var "{{timeline}}_acc"     :when "(= {{timeline}}_playing 1)" :expr "(+ {{timeline}}_acc sim_dt)")
+        (:rule :var "{{timeline}}_frame"   :when "(and (= {{timeline}}_playing 1) (>= {{timeline}}_acc (- (/ 1 {{fps}}) 0.0001)))" :expr "(if (>= {{timeline}}_frame {{frames}}) (if (= {{timeline}}_loop 1) 1 {{frames}}) (+ {{timeline}}_frame 1))")
+        (:rule :var "{{timeline}}_playing" :when "(and (= {{timeline}}_playing 1) (= {{timeline}}_loop 0) (>= {{timeline}}_frame {{frames}}))" :expr "0")
+        (:rule :var "{{timeline}}_acc"     :when "(or (= {{timeline}}_playing 0) (>= {{timeline}}_acc (- (/ 1 {{fps}}) 0.0001)))" :expr "(if (= {{timeline}}_playing 0) 0 (max 0 (- {{timeline}}_acc (- (/ 1 {{fps}}) 0.0001))))")
+        (:rule :var "{{timeline}}_tick"    :expr "(+ {{timeline}}_tick 1)")))
 
     ;; Multi-screen modal state machine skill (Menu -> Play -> Win -> Over with clean display gating)
     (:skill :id "mode-screens"
@@ -168,6 +191,42 @@
         (:target "{{downTarget}}" :attr "display" :expr "(if (> {{btn}}_press 0) 'inline' 'none')"))
       (:gestures
         (:hoverable :target "{{target}}" :hover-var "{{btn}}_hover" :press-var "{{btn}}_press" :val 1 :leave-val 0 :hover-tone "{{hoverTone}}")))
+
+    ;; Accessible multi-state interactive SVG button skill (Up / Over / Down / Active + invisible hit-test + Enter/Space + ARIA)
+    (:skill :id "state-button"
+      :btn "btn"
+      :target "#{{btn}}"
+      :up-target "#{{btn}}-up"
+      :over-target "#{{btn}}-over"
+      :down-target "#{{btn}}-down"
+      :active-target "#{{btn}}-active"
+      :hit-target "#{{btn}}-hit"
+      :active-var "{{btn}}_active"
+      :label ""
+      :set-var ""
+      :val 1
+      :toggle-var ""
+      :step-var ""
+      :delta 1
+      :action ""
+      :timeline ""
+      :frame ""
+      :frame-label ""
+      :play ""
+      :tone ""
+      :hover-tone 660
+      (:vars
+        (:var :name "{{btn}}_hover" :val 0)
+        (:var :name "{{btn}}_press" :val 0)
+        (:var :name "{{activeVar}}" :val 0))
+      (:bindings
+        (:target "{{upTarget}}"     :attr "display" :expr "(if (and (= {{btn}}_hover 0) (= {{btn}}_press 0) (not {{activeVar}})) 'inline' 'none')")
+        (:target "{{overTarget}}"   :attr "display" :expr "(if (and (> {{btn}}_hover 0) (= {{btn}}_press 0) (not {{activeVar}})) 'inline' 'none')")
+        (:target "{{downTarget}}"   :attr "display" :expr "(if (> {{btn}}_press 0) 'inline' 'none')")
+        (:target "{{activeTarget}}" :attr "display" :expr "(if (and {{activeVar}} (= {{btn}}_press 0)) 'inline' 'none')"))
+      (:gestures
+        (:hoverable :target "{{target}}" :hit-target "{{hitTarget}}" :hover-var "{{btn}}_hover" :press-var "{{btn}}_press" :val 1 :leave-val 0 :hover-tone "{{hoverTone}}")
+        (:clickable :target "{{target}}" :hit-target "{{hitTarget}}" :state-button true :label "{{label}}" :press-var "{{btn}}_press" :active-var "{{activeVar}}" :set-var "{{setVar}}" :val "{{val}}" :toggle-var "{{toggleVar}}" :step-var "{{stepVar}}" :delta "{{delta}}" :action "{{action}}" :timeline "{{timeline}}" :frame "{{frame}}" :frame-label "{{frameLabel}}" :play "{{play}}" :tone "{{tone}}" :hold false)))
 
     ;; Base 2D SVG actor skill (x, y, rotation, scale, alpha, visible -> zero-GC SVG bindings)
     (:skill :id "actor-2d"
