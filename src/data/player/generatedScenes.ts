@@ -1593,7 +1593,7 @@ export const PRESET_OPTIONS: ScenePresetOption[] = [
     "kind": "lab",
     "isPlayableScene": true,
     "has3D": false,
-    "label": "Vector Racing",
+    "label": "Vector Racing: 2D Kinematics Grand Prix",
     "stage": "STEM",
     "oakId": "OAK-KS3-GEN-VECTORRAC",
     "oakUnit": "ks3-generalcurriculum-vector-racing",

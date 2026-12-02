@@ -596,7 +596,7 @@
     (:cartridge
       :id "vector-racing"
       :type "Sim"
-      :title "Vector Racing"
+      :title "Vector Racing: 2D Kinematics Grand Prix"
       :stage "STEM"
       :oak-id "OAK-KS3-GEN-VECTORRAC"
       :bytecode "bytecode/vector-racing.astb")

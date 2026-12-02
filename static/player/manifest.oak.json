@@ -1,7 +1,7 @@
 {
   "version": "2.6.0",
   "authority": "St Joseph's Curriculum Portal & Oak National Academy Standards Alignment",
-  "generatedAt": "2026-12-02T11:41:51.706Z",
+  "generatedAt": "2026-12-02T12:17:55.285Z",
   "totalCartridges": 79,
   "units": [
     {
@@ -676,7 +676,7 @@
       "subject": "Science",
       "section": "Natural Sciences & Physics",
       "stage": "STEM",
-      "title": "Vector Racing",
+      "title": "Vector Racing: 2D Kinematics Grand Prix",
       "cartridgeId": "vector-racing"
     }
   ],
@@ -2245,7 +2245,7 @@
       "id": "vector-racing",
       "base": "vector-racing",
       "type": "Sim",
-      "title": "Vector Racing",
+      "title": "Vector Racing: 2D Kinematics Grand Prix",
       "stage": "STEM",
       "oakId": "OAK-KS3-GEN-VECTORRAC",
       "oakUnit": "ks3-generalcurriculum-vector-racing",
