@@ -167,8 +167,8 @@
         case '_rotation': return clip._rotation;
         case '_alpha': return clip._alpha;
         case '_visible': return Boolean(clip._visible);
-        case '_width': return clip._isMovieClip ? clip.getWorldBBox().w : (clip._width || 0);
-        case '_height': return clip._isMovieClip ? clip.getWorldBBox().h : (clip._height || 0);
+        case '_width': return clip._isMovieClip ? clip.getWorldBBox(true).w : (clip._width || 0);
+        case '_height': return clip._isMovieClip ? clip.getWorldBBox(true).h : (clip._height || 0);
         case '_currentframe': return clip._currentframe || 1;
         case '_totalframes': return clip._totalframes || 1;
         case '_framesloaded': return clip._totalframes || 1;
@@ -216,7 +216,7 @@
         case '_name': clip._name = this._toStr(val); this._treeVersion++; return true;
         case '_width': {
           if (clip._isMovieClip) {
-            const bb = clip.getLocalBBox();
+            const bb = clip.getLocalBBox(0, true);
             if (bb.w > 0) {
               const n = toAvm1Number(val);
               if (Number.isNaN(n)) this._recordDbgNanFault(clip, '_width');
@@ -230,7 +230,7 @@
         }
         case '_height': {
           if (clip._isMovieClip) {
-            const bb = clip.getLocalBBox();
+            const bb = clip.getLocalBBox(0, true);
             if (bb.h > 0) {
               const n = toAvm1Number(val);
               if (Number.isNaN(n)) this._recordDbgNanFault(clip, '_height');
@@ -1090,8 +1090,17 @@
             const playFlag = (flags & 0x01) !== 0;
             const hasBias = (flags & 0x02) !== 0;
             const bias = hasBias ? readUI16(bytes, ins.pStart + 1) : 0;
-            const frameArg = stack.pop();
-            const tlTgt = getTimelineTarget();
+            let frameArg = stack.pop();
+            let tlTgt = getTimelineTarget();
+            if (typeof frameArg === 'string') {
+              const colonIdx = frameArg.indexOf(':');
+              if (colonIdx !== -1) {
+                const targetPart = frameArg.slice(0, colonIdx);
+                frameArg = frameArg.slice(colonIdx + 1);
+                const resolvedTgt = this._resolveTargetPath(targetPart, tlTgt);
+                if (resolvedTgt && resolvedTgt._isMovieClip) tlTgt = resolvedTgt;
+              }
+            }
             if (tlTgt && tlTgt._isMovieClip) {
               const target = (typeof frameArg === 'number' || (typeof frameArg === 'string' && /^\d+$/.test(frameArg.trim())))
                 ? (Number(frameArg) + bias)

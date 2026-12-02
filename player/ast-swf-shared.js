@@ -288,6 +288,455 @@
     }
   }
 
+  // --- Pure-JS Zero-Reflow Exact SVG Vector Hit-Testing (works on <defs>, display:none, Drawing API & Node) ---
+  const _EMPTY_F64 = new Float64Array(0);
+  const _EMPTY_HIT_PATH = { minX: 0, minY: 0, maxX: 0, maxY: 0, fillSegs: _EMPTY_F64, strokeSegs: _EMPTY_F64 };
+
+  function compileSvgPathForHitTest(d) {
+    if (!d || typeof d !== 'string') return _EMPTY_HIT_PATH;
+    const len = d.length;
+    let i = 0;
+    const fillBuf = [];
+    const strokeBuf = [];
+    let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+
+    const addPtBounds = (x, y) => {
+      if (x < minX) minX = x;
+      if (x > maxX) maxX = x;
+      if (y < minY) minY = y;
+      if (y > maxY) maxY = y;
+    };
+    const pushSeg = (x1, y1, x2, y2, toStroke) => {
+      if (x1 === x2 && y1 === y2) return;
+      fillBuf.push(x1, y1, x2, y2);
+      if (toStroke) strokeBuf.push(x1, y1, x2, y2);
+      addPtBounds(x1, y1);
+      addPtBounds(x2, y2);
+    };
+
+    const skipSep = () => {
+      while (i < len) {
+        const c = d.charCodeAt(i);
+        if (c === 32 || c === 44 || c === 9 || c === 10 || c === 13) i++;
+        else break;
+      }
+    };
+    const isNumStart = () => {
+      skipSep();
+      if (i >= len) return false;
+      const c = d.charCodeAt(i);
+      return (c >= 48 && c <= 57) || c === 43 || c === 45 || c === 46;
+    };
+    const readNum = () => {
+      skipSep();
+      const start = i;
+      if (i < len && (d.charCodeAt(i) === 43 || d.charCodeAt(i) === 45)) i++;
+      while (i < len && d.charCodeAt(i) >= 48 && d.charCodeAt(i) <= 57) i++;
+      if (i < len && d.charCodeAt(i) === 46) {
+        i++;
+        while (i < len && d.charCodeAt(i) >= 48 && d.charCodeAt(i) <= 57) i++;
+      }
+      if (i < len && (d.charCodeAt(i) === 101 || d.charCodeAt(i) === 69)) {
+        const ePos = i++;
+        if (i < len && (d.charCodeAt(i) === 43 || d.charCodeAt(i) === 45)) i++;
+        const dStart = i;
+        while (i < len && d.charCodeAt(i) >= 48 && d.charCodeAt(i) <= 57) i++;
+        if (i === dStart) i = ePos;
+      }
+      return i > start ? Number(d.slice(start, i)) : NaN;
+    };
+
+    let cmd = '';
+    let cx = 0, cy = 0;
+    let sx = 0, sy = 0;
+    let hasSubpath = false;
+    let lastCmd = '';
+    let lastCtrlX = 0, lastCtrlY = 0;
+
+    const closeOpenFillSubpath = () => {
+      if (hasSubpath && (cx !== sx || cy !== sy)) {
+        fillBuf.push(cx, cy, sx, sy);
+        addPtBounds(cx, cy);
+        addPtBounds(sx, sy);
+      }
+    };
+
+    while (i < len) {
+      skipSep();
+      if (i >= len) break;
+      const ch = d.charCodeAt(i);
+      if ((ch >= 65 && ch <= 90) || (ch >= 97 && ch <= 122)) {
+        cmd = d[i++];
+      } else if (!cmd) {
+        i++;
+        continue;
+      }
+
+      if (cmd === 'Z' || cmd === 'z') {
+        if (hasSubpath) {
+          pushSeg(cx, cy, sx, sy, true);
+          cx = sx;
+          cy = sy;
+          hasSubpath = false;
+        }
+        lastCmd = cmd;
+        cmd = '';
+        continue;
+      }
+
+      if (cmd === 'M' || cmd === 'm') {
+        closeOpenFillSubpath();
+        const x = readNum();
+        const y = readNum();
+        if (!Number.isFinite(x) || !Number.isFinite(y)) break;
+        if (cmd === 'm') { cx += x; cy += y; } else { cx = x; cy = y; }
+        sx = cx;
+        sy = cy;
+        hasSubpath = true;
+        addPtBounds(cx, cy);
+        lastCmd = cmd;
+        cmd = cmd === 'm' ? 'l' : 'L';
+        continue;
+      }
+
+      if (cmd === 'L' || cmd === 'l') {
+        const x = readNum();
+        const y = readNum();
+        if (!Number.isFinite(x) || !Number.isFinite(y)) break;
+        const nx = cmd === 'l' ? cx + x : x;
+        const ny = cmd === 'l' ? cy + y : y;
+        pushSeg(cx, cy, nx, ny, true);
+        cx = nx; cy = ny;
+        hasSubpath = true;
+        lastCmd = cmd;
+        continue;
+      }
+
+      if (cmd === 'H' || cmd === 'h') {
+        const x = readNum();
+        if (!Number.isFinite(x)) break;
+        const nx = cmd === 'h' ? cx + x : x;
+        pushSeg(cx, cy, nx, cy, true);
+        cx = nx;
+        hasSubpath = true;
+        lastCmd = cmd;
+        continue;
+      }
+
+      if (cmd === 'V' || cmd === 'v') {
+        const y = readNum();
+        if (!Number.isFinite(y)) break;
+        const ny = cmd === 'v' ? cy + y : y;
+        pushSeg(cx, cy, cx, ny, true);
+        cy = ny;
+        hasSubpath = true;
+        lastCmd = cmd;
+        continue;
+      }
+
+      if (cmd === 'Q' || cmd === 'q' || cmd === 'T' || cmd === 't') {
+        let qx, qy, x, y;
+        if (cmd === 'Q' || cmd === 'q') {
+          const rx1 = readNum(), ry1 = readNum(), rx2 = readNum(), ry2 = readNum();
+          if (!Number.isFinite(rx1) || !Number.isFinite(ry1) || !Number.isFinite(rx2) || !Number.isFinite(ry2)) break;
+          qx = cmd === 'q' ? cx + rx1 : rx1;
+          qy = cmd === 'q' ? cy + ry1 : ry1;
+          x = cmd === 'q' ? cx + rx2 : rx2;
+          y = cmd === 'q' ? cy + ry2 : ry2;
+        } else {
+          const rx2 = readNum(), ry2 = readNum();
+          if (!Number.isFinite(rx2) || !Number.isFinite(ry2)) break;
+          if (lastCmd === 'Q' || lastCmd === 'q' || lastCmd === 'T' || lastCmd === 't') {
+            qx = 2 * cx - lastCtrlX;
+            qy = 2 * cy - lastCtrlY;
+          } else {
+            qx = cx;
+            qy = cy;
+          }
+          x = cmd === 't' ? cx + rx2 : rx2;
+          y = cmd === 't' ? cy + ry2 : ry2;
+        }
+        const dev = Math.max(Math.abs(qx - 0.5 * (cx + x)), Math.abs(qy - 0.5 * (cy + y)));
+        const steps = dev < 0.35 ? 1 : (dev < 3 ? 3 : (dev < 18 ? 6 : 8));
+        let px = cx, py = cy;
+        for (let s = 1; s <= steps; s++) {
+          const t = s / steps;
+          const mt = 1 - t;
+          const nx = mt * mt * cx + 2 * mt * t * qx + t * t * x;
+          const ny = mt * mt * cy + 2 * mt * t * qy + t * t * y;
+          pushSeg(px, py, nx, ny, true);
+          px = nx; py = ny;
+        }
+        lastCtrlX = qx; lastCtrlY = qy;
+        cx = x; cy = y;
+        hasSubpath = true;
+        lastCmd = cmd;
+        continue;
+      }
+
+      if (cmd === 'C' || cmd === 'c' || cmd === 'S' || cmd === 's') {
+        let c1x, c1y, c2x, c2y, x, y;
+        if (cmd === 'C' || cmd === 'c') {
+          const r1x = readNum(), r1y = readNum(), r2x = readNum(), r2y = readNum(), rx = readNum(), ry = readNum();
+          if (!Number.isFinite(rx) || !Number.isFinite(ry)) break;
+          c1x = cmd === 'c' ? cx + r1x : r1x;
+          c1y = cmd === 'c' ? cy + r1y : r1y;
+          c2x = cmd === 'c' ? cx + r2x : r2x;
+          c2y = cmd === 'c' ? cy + r2y : r2y;
+          x = cmd === 'c' ? cx + rx : rx;
+          y = cmd === 'c' ? cy + ry : ry;
+        } else {
+          const r2x = readNum(), r2y = readNum(), rx = readNum(), ry = readNum();
+          if (!Number.isFinite(rx) || !Number.isFinite(ry)) break;
+          if (lastCmd === 'C' || lastCmd === 'c' || lastCmd === 'S' || lastCmd === 's') {
+            c1x = 2 * cx - lastCtrlX;
+            c1y = 2 * cy - lastCtrlY;
+          } else {
+            c1x = cx;
+            c1y = cy;
+          }
+          c2x = cmd === 's' ? cx + r2x : r2x;
+          c2y = cmd === 's' ? cy + r2y : r2y;
+          x = cmd === 's' ? cx + rx : rx;
+          y = cmd === 's' ? cy + ry : ry;
+        }
+        const dev = Math.max(
+          Math.abs(c1x - (cx + (x - cx) / 3)),
+          Math.abs(c1y - (cy + (y - cy) / 3)),
+          Math.abs(c2x - (cx + (2 * (x - cx)) / 3)),
+          Math.abs(c2y - (cy + (2 * (y - cy)) / 3))
+        );
+        const steps = dev < 0.35 ? 1 : (dev < 3 ? 4 : (dev < 18 ? 6 : 8));
+        let px = cx, py = cy;
+        for (let s = 1; s <= steps; s++) {
+          const t = s / steps;
+          const mt = 1 - t;
+          const mt2 = mt * mt;
+          const t2 = t * t;
+          const nx = mt2 * mt * cx + 3 * mt2 * t * c1x + 3 * mt * t2 * c2x + t2 * t * x;
+          const ny = mt2 * mt * cy + 3 * mt2 * t * c1y + 3 * mt * t2 * c2y + t2 * t * y;
+          pushSeg(px, py, nx, ny, true);
+          px = nx; py = ny;
+        }
+        lastCtrlX = c2x; lastCtrlY = c2y;
+        cx = x; cy = y;
+        hasSubpath = true;
+        lastCmd = cmd;
+        continue;
+      }
+
+      if (cmd === 'A' || cmd === 'a') {
+        readNum(); readNum(); readNum(); readNum(); readNum();
+        const rx = readNum(), ry = readNum();
+        if (!Number.isFinite(rx) || !Number.isFinite(ry)) break;
+        const nx = cmd === 'a' ? cx + rx : rx;
+        const ny = cmd === 'a' ? cy + ry : ry;
+        pushSeg(cx, cy, nx, ny, true);
+        cx = nx; cy = ny;
+        hasSubpath = true;
+        lastCmd = cmd;
+        continue;
+      }
+
+      // Unknown command guard
+      if (!isNumStart()) break;
+      readNum();
+    }
+
+    closeOpenFillSubpath();
+    if (!Number.isFinite(minX)) return _EMPTY_HIT_PATH;
+    return {
+      minX,
+      minY,
+      maxX,
+      maxY,
+      fillSegs: fillBuf.length > 0 ? Float64Array.from(fillBuf) : _EMPTY_F64,
+      strokeSegs: strokeBuf.length > 0 ? Float64Array.from(strokeBuf) : _EMPTY_F64,
+    };
+  }
+
+  function pointInCompiledPathFill(cp, x, y, nonZero) {
+    if (!cp || cp.fillSegs.length === 0) return false;
+    if (x < cp.minX || x > cp.maxX || y < cp.minY || y > cp.maxY) return false;
+    const segs = cp.fillSegs;
+    const n = segs.length;
+    if (nonZero) {
+      let winding = 0;
+      for (let i = 0; i < n; i += 4) {
+        const x1 = segs[i], y1 = segs[i + 1], x2 = segs[i + 2], y2 = segs[i + 3];
+        if ((y1 > y) !== (y2 > y)) {
+          const xInt = x1 + ((y - y1) * (x2 - x1)) / (y2 - y1);
+          if (x < xInt) winding += (y2 > y1 ? 1 : -1);
+        }
+      }
+      return winding !== 0;
+    }
+    let inside = false;
+    for (let i = 0; i < n; i += 4) {
+      const x1 = segs[i], y1 = segs[i + 1], x2 = segs[i + 2], y2 = segs[i + 3];
+      if ((y1 > y) !== (y2 > y)) {
+        const xInt = x1 + ((y - y1) * (x2 - x1)) / (y2 - y1);
+        if (x < xInt) inside = !inside;
+      }
+    }
+    return inside;
+  }
+
+  function pointOnCompiledPathStroke(cp, x, y, strokeWidth) {
+    if (!cp || cp.strokeSegs.length === 0) return false;
+    const hw = Math.max(0.5, (Number(strokeWidth) || 1) * 0.5);
+    if (x < cp.minX - hw || x > cp.maxX + hw || y < cp.minY - hw || y > cp.maxY + hw) return false;
+    const hw2 = hw * hw;
+    const segs = cp.strokeSegs;
+    const n = segs.length;
+    for (let i = 0; i < n; i += 4) {
+      const x1 = segs[i], y1 = segs[i + 1], x2 = segs[i + 2], y2 = segs[i + 3];
+      const dx = x2 - x1;
+      const dy = y2 - y1;
+      const len2 = dx * dx + dy * dy;
+      let t = len2 > 1e-12 ? ((x - x1) * dx + (y - y1) * dy) / len2 : 0;
+      if (t < 0) t = 0;
+      else if (t > 1) t = 1;
+      const px = x1 + t * dx - x;
+      const py = y1 + t * dy - y;
+      if (px * px + py * py <= hw2) return true;
+    }
+    return false;
+  }
+
+  function compileSwfPrimitivesForHitTest(prims) {
+    if (!Array.isArray(prims) || prims.length === 0) return [];
+    const out = [];
+    for (let i = 0; i < prims.length; i++) {
+      const pr = prims[i];
+      if (!pr || !pr[0]) continue;
+      const fill = pr[1];
+      const stroke = pr[2];
+      const hasFill = Boolean(fill && fill !== 'none');
+      const hasStroke = Boolean(stroke && stroke !== 'none');
+      if (!hasFill && !hasStroke) continue;
+      const cp = compileSvgPathForHitTest(pr[0]);
+      if (cp.fillSegs.length === 0 && cp.strokeSegs.length === 0) continue;
+      out.push({
+        cp,
+        hasFill,
+        hasStroke,
+        sw: Number(pr[3]) || 1,
+        nonZero: false,
+      });
+    }
+    return out;
+  }
+
+  function testCompiledHitPrims(list, x, y) {
+    if (!list || list.length === 0) return false;
+    for (let i = 0; i < list.length; i++) {
+      const it = list[i];
+      if (it.hasFill && pointInCompiledPathFill(it.cp, x, y, it.nonZero)) return true;
+      if (it.hasStroke && pointOnCompiledPathStroke(it.cp, x, y, it.sw)) return true;
+    }
+    return false;
+  }
+
+  function testSvgGeomPoint(geomEl, x, y) {
+    if (!geomEl || typeof geomEl.getAttribute !== 'function') return false;
+    const tag = (geomEl.tagName || geomEl.nodeName || '').toLowerCase();
+    const fillAttr = geomEl.getAttribute('fill');
+    const strokeAttr = geomEl.getAttribute('stroke');
+    const hasFill = fillAttr !== 'none';
+    const hasStroke = Boolean(strokeAttr && strokeAttr !== 'none');
+    if (!hasFill && !hasStroke) return false;
+    const sw = hasStroke ? (Number(geomEl.getAttribute('stroke-width')) || 1) : 0;
+
+    if (tag === 'path') {
+      const d = geomEl.getAttribute('d') || '';
+      if (!d) return false;
+      if (geomEl._hitPathD !== d || !geomEl._hitCompiled) {
+        geomEl._hitPathD = d;
+        geomEl._hitCompiled = compileSvgPathForHitTest(d);
+      }
+      const nonZero = geomEl.getAttribute('fill-rule') === 'nonzero';
+      if (hasFill && pointInCompiledPathFill(geomEl._hitCompiled, x, y, nonZero)) return true;
+      if (hasStroke && pointOnCompiledPathStroke(geomEl._hitCompiled, x, y, sw)) return true;
+      return false;
+    }
+
+    if (tag === 'rect') {
+      const rx = Number(geomEl.getAttribute('x')) || 0;
+      const ry = Number(geomEl.getAttribute('y')) || 0;
+      const rw = Number(geomEl.getAttribute('width')) || 0;
+      const rh = Number(geomEl.getAttribute('height')) || 0;
+      if (rw <= 0 || rh <= 0) return false;
+      if (hasFill && x >= rx && x <= rx + rw && y >= ry && y <= ry + rh) return true;
+      if (hasStroke) {
+        const hw = Math.max(0.5, sw * 0.5);
+        const inOuter = x >= rx - hw && x <= rx + rw + hw && y >= ry - hw && y <= ry + rh + hw;
+        const inInner = x > rx + hw && x < rx + rw - hw && y > ry + hw && y < ry + rh - hw;
+        if (inOuter && !inInner) return true;
+      }
+      return false;
+    }
+
+    if (tag === 'circle') {
+      const cx = Number(geomEl.getAttribute('cx')) || 0;
+      const cy = Number(geomEl.getAttribute('cy')) || 0;
+      const r = Number(geomEl.getAttribute('r')) || 0;
+      if (r <= 0) return false;
+      const dx = x - cx, dy = y - cy;
+      const d2 = dx * dx + dy * dy;
+      if (hasFill && d2 <= r * r) return true;
+      if (hasStroke) {
+        const hw = Math.max(0.5, sw * 0.5);
+        const rOut = r + hw;
+        const rIn = Math.max(0, r - hw);
+        if (d2 <= rOut * rOut && d2 >= rIn * rIn) return true;
+      }
+      return false;
+    }
+
+    if (tag === 'ellipse') {
+      const cx = Number(geomEl.getAttribute('cx')) || 0;
+      const cy = Number(geomEl.getAttribute('cy')) || 0;
+      const rx = Number(geomEl.getAttribute('rx')) || 0;
+      const ry = Number(geomEl.getAttribute('ry')) || 0;
+      if (rx <= 0 || ry <= 0) return false;
+      const nx = (x - cx) / rx, ny = (y - cy) / ry;
+      const v = nx * nx + ny * ny;
+      if (hasFill && v <= 1) return true;
+      if (hasStroke) {
+        const hw = Math.max(0.5, sw * 0.5);
+        const rxO = rx + hw, ryO = ry + hw;
+        const rxI = Math.max(1e-3, rx - hw), ryI = Math.max(1e-3, ry - hw);
+        const vO = ((x - cx) / rxO) ** 2 + ((y - cy) / ryO) ** 2;
+        const vI = ((x - cx) / rxI) ** 2 + ((y - cy) / ryI) ** 2;
+        if (vO <= 1 && vI >= 1) return true;
+      }
+      return false;
+    }
+
+    if (tag === 'polygon' || tag === 'polyline') {
+      const ptsStr = geomEl.getAttribute('points') || '';
+      if (!ptsStr) return false;
+      const key = `${tag}:${ptsStr}`;
+      if (geomEl._hitPathD !== key || !geomEl._hitCompiled) {
+        const nums = ptsStr.trim().split(/[\s,]+/).map(Number).filter(Number.isFinite);
+        let dStr = '';
+        for (let k = 0; k + 1 < nums.length; k += 2) {
+          dStr += (k === 0 ? 'M' : 'L') + nums[k] + ' ' + nums[k + 1] + ' ';
+        }
+        if (tag === 'polygon' && nums.length >= 4) dStr += 'Z';
+        geomEl._hitPathD = key;
+        geomEl._hitCompiled = compileSvgPathForHitTest(dStr);
+      }
+      const nonZero = geomEl.getAttribute('fill-rule') === 'nonzero';
+      if (hasFill && tag === 'polygon' && pointInCompiledPathFill(geomEl._hitCompiled, x, y, nonZero)) return true;
+      if (hasStroke && pointOnCompiledPathStroke(geomEl._hitCompiled, x, y, sw)) return true;
+      return false;
+    }
+
+    return false;
+  }
+
   const shared = {
     SVG_NS,
     nowMs,
@@ -305,6 +754,12 @@
     CODE_TO_FLASH_KEY,
     mapEventKeyToFlashCode,
     installPrototypeMethods,
+    compileSvgPathForHitTest,
+    pointInCompiledPathFill,
+    pointOnCompiledPathStroke,
+    compileSwfPrimitivesForHitTest,
+    testCompiledHitPrims,
+    testSvgGeomPoint,
   };
 
   global.__AST_SWF_SHARED__ = shared;

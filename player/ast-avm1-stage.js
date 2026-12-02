@@ -1511,6 +1511,7 @@
     }
 
     releaseAllInputs() {
+      if (this._latchedKeysDown) this._latchedKeysDown.clear();
       const held = Array.from(this._keysDown);
       for (let i = 0; i < held.length; i++) {
         this.triggerKeyUp(held[i]);
