@@ -316,6 +316,16 @@
           },
           additionalProperties: false
         },
+        outputSchema: {
+          type: 'object',
+          description: 'Compact standalone player state snapshot.',
+          properties: {
+            ok: { type: 'boolean', description: 'True when state was read successfully.' },
+            state: { type: ['object', 'null'], description: 'Engine state summary including active id, progress, vars, and metadata.', additionalProperties: true }
+          },
+          required: ['ok', 'state'],
+          additionalProperties: false
+        },
         execute: async (args = {}) => {
           const summary = typeof engine.getEngineStateSummary === 'function'
             ? engine.getEngineStateSummary(Boolean(args && args.includeSvgBytes))
@@ -330,10 +340,32 @@
         inputSchema: {
           type: 'object',
           properties: {
-            name: { type: 'string', pattern: '^[a-zA-Z0-9_]+$' },
-            value: { oneOf: [{ type: 'number' }, { type: 'string' }, { type: 'boolean' }] }
+            name: {
+              type: 'string',
+              pattern: '^[a-zA-Z0-9_]+$',
+              description: 'Declared cartridge variable identifier to update (alphanumeric/underscore only).'
+            },
+            value: {
+              oneOf: [{ type: 'number' }, { type: 'string' }, { type: 'boolean' }],
+              description: 'Target value to assign; finite numeric values are clamped to declared [min, max] bounds.'
+            }
           },
           required: ['name', 'value'],
+          additionalProperties: false
+        },
+        outputSchema: {
+          type: 'object',
+          description: 'Confirmation of variable mutation and clamping state.',
+          properties: {
+            ok: { type: 'boolean', description: 'True when the variable update succeeded.' },
+            name: { type: 'string', description: 'Variable identifier that was updated.' },
+            appliedValue: {
+              oneOf: [{ type: 'number' }, { type: 'string' }, { type: 'boolean' }],
+              description: 'Final applied value after [min, max] clamping.'
+            },
+            clamped: { type: 'boolean', description: 'True if a numeric value was clamped to declared bounds.' }
+          },
+          required: ['ok', 'name', 'appliedValue', 'clamped'],
           additionalProperties: false
         },
         execute: async (args = {}) => {
@@ -369,13 +401,24 @@
         inputSchema: {
           type: 'object',
           properties: {
-            tuple: { type: 'string' },
-            seek: { type: 'number', minimum: 0, maximum: 1 },
-            highlight: { type: 'string', pattern: '^#[a-zA-Z0-9_\\-:]+$' },
-            varName: { type: 'string', pattern: '^[a-zA-Z0-9_]+$' },
-            varValue: { oneOf: [{ type: 'number' }, { type: 'string' }] },
-            say: { type: 'string' }
+            tuple: { type: 'string', description: 'Optional raw (:act ...) S-expression tuple to execute directly.' },
+            seek: { type: 'number', minimum: 0, maximum: 1, description: 'Normalized timeline progress in [0.0, 1.0].' },
+            highlight: { type: 'string', pattern: '^#[a-zA-Z0-9_\\-:]+$', description: 'SVG element ID selector (e.g. #piston-head) to spotlight on stage.' },
+            varName: { type: 'string', pattern: '^[a-zA-Z0-9_]+$', description: 'Declared variable name for simultaneous :var mutation.' },
+            varValue: { oneOf: [{ type: 'number' }, { type: 'string' }], description: 'Value to assign to varName during the action tuple.' },
+            say: { type: 'string', description: 'Short utterance string attached to the :say action slot.' }
           },
+          additionalProperties: false
+        },
+        outputSchema: {
+          type: 'object',
+          description: 'Result of executing the 4-slot AST player action tuple.',
+          properties: {
+            ok: { type: 'boolean', description: 'True when the action tuple was dispatched.' },
+            tuple: { type: 'string', description: 'Final (:act ...) S-expression tuple executed.' },
+            state: { type: ['object', 'null'], description: 'Post-action compact engine state summary, or null if unavailable.', additionalProperties: true }
+          },
+          required: ['ok', 'tuple', 'state'],
           additionalProperties: false
         },
         execute: async (args = {}) => {
@@ -417,6 +460,17 @@
             url: { type: 'string', description: 'HTTPS URL to an external .ast, .astb, or .ast.svg cartridge.' },
             autoplay: { type: 'boolean', description: 'Whether to start playback after loading (honors prefers-reduced-motion).' }
           },
+          additionalProperties: false
+        },
+        outputSchema: {
+          type: 'object',
+          description: 'Confirmation of the newly mounted cartridge.',
+          properties: {
+            ok: { type: 'boolean', description: 'True when the cartridge loaded successfully.' },
+            source: { type: 'string', enum: ['url', 'preset'], description: 'Whether the cartridge was loaded from a remote URL or a registered preset.' },
+            id: { type: ['string', 'null'], description: 'Loaded cartridge scene ID, or null if unnamed.' }
+          },
+          required: ['ok', 'source', 'id'],
           additionalProperties: false
         },
         execute: async (args = {}) => {
