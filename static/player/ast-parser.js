@@ -1301,6 +1301,11 @@
         if (!actionName) return null;
         const deltaStr = extractSlot.call(null, hdr, /:delta\s+([\d\.\-]+)/i);
         const countRaw = extractSlotValue(hdr, 'count');
+        const stepTimeline = extractQuoted(hdr, 'timeline') || undefined;
+        const stepFrame = extractSlotValue(hdr, 'frame');
+        const stepFrameLabel = extractQuoted(hdr, 'frame-label') || extractQuoted(hdr, 'frameLabel') || undefined;
+        const stepPlay = extractSlotValue(hdr, 'play');
+        const stepLoop = extractSlotValue(hdr, 'loop');
         return {
           type: 'action',
           action: actionName,
@@ -1318,6 +1323,11 @@
           mode: extractQuoted(hdr, 'mode') || undefined,
           enabled: extractSlotValue(hdr, 'enabled'),
           directive: extractQuoted(hdr, 'directive') || undefined,
+          ...(stepTimeline ? { timeline: stepTimeline } : {}),
+          ...(stepFrame !== undefined ? { frame: stepFrame } : {}),
+          ...(stepFrameLabel ? { frameLabel: stepFrameLabel } : {}),
+          ...(stepPlay !== undefined ? { play: stepPlay } : {}),
+          ...(stepLoop !== undefined ? { loop: stepLoop } : {}),
         };
       }
       if (kind === 'tone') {
@@ -1496,16 +1506,23 @@
         const snapRadius = snapRadiusStr !== null ? parseFloat(snapRadiusStr) : undefined;
         const slotVar = phetGestureType ? (extractQuoted(bodyText, 'slot-var') || extractQuoted(bodyText, 'slotVar')) : null;
         const slotVals = phetGestureType ? (extractQuoted(bodyText, 'slot-vals') || extractQuoted(bodyText, 'slotVals')) : null;
-        const activeVar = phetGestureType ? (extractQuoted(bodyText, 'active-var') || extractQuoted(bodyText, 'activeVar')) : null;
+        const activeVar = extractQuoted(bodyText, 'active-var') || extractQuoted(bodyText, 'activeVar');
+        const hitTarget = extractQuoted(bodyText, 'hit-target') || extractQuoted(bodyText, 'hitTarget');
+        const stateButton = extractSlotValue(bodyText, 'state-button') === true || extractSlotValue(bodyText, 'stateButton') === true;
+        const bubble = extractSlotValue(bodyText, 'bubble') === true;
         const impulseStr = phetGestureType ? extractSlot.call(null, bodyText, /:impulse\s+([\d\.\-]+)/i) : null;
         const impulse = impulseStr !== null ? parseFloat(impulseStr) : undefined;
         const angleOffsetStr = phetGestureType ? extractSlot.call(null, bodyText, /:angle-offset\s+([\d\.\-]+)/i) : null;
         const angleOffset = angleOffsetStr !== null ? parseFloat(angleOffsetStr) : undefined;
 
-        // Declarative Arcade Runtime action slots (:action "spawn" | "despawn" | "grid-set" | "grid-toggle" | "grid-step" | "grid-clear" | "clip-play" | "clip-stop" | "clip-goto")
+        // Declarative Arcade & Timeline Runtime action slots (:action "spawn" | "despawn" | "grid-*" | "clip-*" | "timeline-*")
         const poolId = extractQuoted(bodyText, 'pool');
         const gridId = extractQuoted(bodyText, 'grid');
         const clipId = extractQuoted(bodyText, 'clip');
+        const timelineId = extractQuoted(bodyText, 'timeline');
+        const frameLabel = extractQuoted(bodyText, 'frame-label') || extractQuoted(bodyText, 'frameLabel');
+        const actPlay = extractSlotValue(bodyText, 'play');
+        const actLoop = extractSlotValue(bodyText, 'loop');
         const actCol = extractSlotValue(bodyText, 'col');
         const actRow = extractSlotValue(bodyText, 'row');
         const actFrame = extractSlotValue(bodyText, 'frame');
@@ -1603,11 +1620,18 @@
             ...(slotVar ? { slotVar } : {}),
             ...(slotVals ? { slotVals } : {}),
             ...(activeVar ? { activeVar } : {}),
+            ...(hitTarget ? { hitTarget } : {}),
+            ...(stateButton ? { stateButton: true } : {}),
+            ...(bubble ? { bubble: true } : {}),
             ...(impulse !== undefined ? { impulse } : {}),
             ...(angleOffset !== undefined ? { angleOffset } : {}),
             ...(poolId ? { pool: poolId } : {}),
             ...(gridId ? { grid: gridId } : {}),
             ...(clipId ? { clip: clipId } : {}),
+            ...(timelineId ? { timeline: timelineId } : {}),
+            ...(frameLabel ? { frameLabel } : {}),
+            ...(actPlay !== undefined ? { play: actPlay } : {}),
+            ...(actLoop !== undefined ? { loop: actLoop } : {}),
             ...(actCol !== undefined ? { col: actCol } : {}),
             ...(actRow !== undefined ? { row: actRow } : {}),
             ...(actFrame !== undefined ? { frame: actFrame } : {}),

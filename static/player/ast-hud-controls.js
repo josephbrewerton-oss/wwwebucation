@@ -53,7 +53,8 @@
 
       const INTERNAL_RUNTIME_VARS = new Set([
         'simClock', 'clock', 'sim_dt', 'sim_scale',
-        'swf_frame', 'swf_playing', 'swf_totalframes', 'swf_framesloaded', 'swf_anim_acc', 'swf_tick'
+        'swf_frame', 'swf_playing', 'swf_totalframes', 'swf_framesloaded', 'swf_anim_acc', 'swf_tick',
+        'stage_frame', 'stage_playing', 'stage_loop', 'stage_frames', 'stage_tick', 'stage_acc', 'stage_anim_acc'
       ]);
 
       const findVarMeta = (varName) => {

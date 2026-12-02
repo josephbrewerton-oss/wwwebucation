@@ -12,7 +12,7 @@
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import * as vm from 'node:vm';
-import { compileAstTextToBytecode, isAstBytecode } from '../src/utils/astBytecode';
+import { compileAstTextToBytecode, decompileBytecodeToScene, isAstBytecode } from '../src/utils/astBytecode';
 
 let passed = 0;
 let failed = 0;
@@ -27,7 +27,11 @@ function assert(cond: boolean, msg: string): void {
   }
 }
 
-function createHeadlessPlayer(astSource: string, svgMarkup: string) {
+function createHeadlessPlayer(
+  astSource: string,
+  svgMarkup: string,
+  opts: { skipDiskProfile?: boolean; loadHud?: boolean } = {}
+) {
   const playerDir = path.resolve(process.cwd(), 'static/player');
   const mockNodes = new Map<string, any>();
 
@@ -49,12 +53,36 @@ function createHeadlessPlayer(astSource: string, svgMarkup: string) {
       attrs,
       style: {},
       textContent: '',
+      parentNode: null,
+      children: [] as any[],
       setAttribute(k: string, v: any) { attrs.set(k, String(v)); },
       getAttribute(k: string) { return attrs.has(k) ? attrs.get(k)! : null; },
       removeAttribute(k: string) { attrs.delete(k); },
       hasAttribute(k: string) { return attrs.has(k); },
-      matches(sel: string) { return sel === `#${id}`; },
-      closest(sel: string) { return sel === `#${id}` ? node : null; },
+      matches(sel: string) {
+        if (!sel) return false;
+        return sel.split(',').some((part) => part.trim() === `#${id}`);
+      },
+      closest(sel: string) {
+        let cur: any = node;
+        while (cur) {
+          if (typeof cur.matches === 'function' && cur.matches(sel)) return cur;
+          cur = cur.parentNode;
+        }
+        return null;
+      },
+      contains(other: any) {
+        let cur = other;
+        while (cur) {
+          if (cur === node) return true;
+          cur = cur.parentNode;
+        }
+        return false;
+      },
+      querySelectorAll(sel: string) {
+        if (sel === '*') return [...this.children];
+        return this.children.filter((c: any) => typeof c.matches === 'function' && c.matches(sel));
+      },
       getBoundingClientRect() { return { left: 0, top: 0, width: 40, height: 40 }; },
     };
     mockNodes.set(id, node);
@@ -89,16 +117,34 @@ function createHeadlessPlayer(astSource: string, svgMarkup: string) {
       return mockNodes.get(sel.slice(1)) || null;
     },
     querySelectorAll(sel: string) {
-      const el = this.querySelector(sel);
-      return el ? [el] : [];
+      if (!sel) return [];
+      const out: any[] = [];
+      for (const part of sel.split(',')) {
+        const trimmed = part.trim();
+        if (trimmed.startsWith('#')) {
+          const el = mockNodes.get(trimmed.slice(1));
+          if (el) out.push(el);
+        }
+      }
+      return out;
     },
     addEventListener() {},
     removeEventListener() {},
     appendChild(c: any) { return c; },
     insertBefore(c: any) { return c; },
     removeChild(c: any) { return c; },
-    contains() { return true; },
+    contains(other: any) {
+      if (!other) return false;
+      if (other === container) return true;
+      for (const n of mockNodes.values()) {
+        if (n === other) return true;
+      }
+      return false;
+    },
   };
+  for (const n of mockNodes.values()) {
+    n.parentNode = container;
+  }
 
   const sandbox: any = {
     console,
@@ -155,13 +201,14 @@ function createHeadlessPlayer(astSource: string, svgMarkup: string) {
   loadScript('ast-bytecode-decoder.js');
   loadScript('ast-binding-runtime.js');
   loadScript('ast-scene-mount.js');
+  if (opts.loadHud) loadScript('ast-hud-controls.js');
   loadScript('ast-engine.js');
   loadScript('site-gestures-profile.js');
   loadScript('site-gestures-actions.js');
   loadScript('site-gestures-input.js');
   loadScript('site-gestures.js');
 
-  // Parse player-gestures.ast from disk so we test the real file!
+  // Parse player-gestures.ast from disk unless testing synchronous DEFAULT_SKILLS_AST boot
   const profileAstText = fs.readFileSync(path.join(playerDir, 'player-gestures.ast'), 'utf8');
 
   // Compile .ast -> .astb -> decode back from binary .astb
@@ -170,7 +217,10 @@ function createHeadlessPlayer(astSource: string, svgMarkup: string) {
 
   const engine = new sandbox.ASTVectorPlayerEngine({ container });
   const gestures = new sandbox.ASTDirectGestureSubsystem(engine, container);
-  gestures._parsePlayerGesturesAST(profileAstText);
+  if (!opts.skipDiskProfile) {
+    gestures._parsePlayerGesturesAST(profileAstText);
+  }
+  gestures.stageSvg = container;
   engine.gestures = gestures;
 
   const runtimeScene = { ...decodedScene, svgMarkup: undefined, svgText: undefined };
@@ -182,19 +232,29 @@ function createHeadlessPlayer(astSource: string, svgMarkup: string) {
   engine._mountedSceneId = runtimeScene.id;
   engine._mountedContainer = container;
   gestures._syncCartridgeControls();
+  gestures.enhanceSceneInteractivity();
   engine.applyBindings(0, 1 / 60, false);
   mounted = true;
 
+  const linkParent = (parentId: string, childId: string) => {
+    const p = mockNodes.get(parentId);
+    const c = mockNodes.get(childId);
+    if (p && c) {
+      c.parentNode = p;
+      if (!p.children.includes(c)) p.children.push(c);
+    }
+  };
   const tick = (frames = 1, dtSec = 1 / 60) => {
     for (let i = 0; i < frames; i++) {
       engine.applyBindings(0, dtSec, true);
     }
   };
-  const keyDown = (code: string, key = code) => {
+  const keyDown = (code: string, key = code, repeat = false) => {
     gestures.handleKeyDown({
       code,
       key,
-      repeat: false,
+      repeat,
+      target: sandbox.document.activeElement || container,
       preventDefault() {},
       stopImmediatePropagation() {},
     });
@@ -203,6 +263,7 @@ function createHeadlessPlayer(astSource: string, svgMarkup: string) {
     gestures.handleKeyUp({
       code,
       key,
+      target: sandbox.document.activeElement || container,
       preventDefault() {},
       stopImmediatePropagation() {},
     });
@@ -245,8 +306,18 @@ function createHeadlessPlayer(astSource: string, svgMarkup: string) {
       preventDefault() {},
     });
   };
+  const pointerCancel = () => {
+    gestures.handlePointerCancel({
+      pointerId: 1,
+      pointerType: 'touch',
+      preventDefault() {},
+    });
+  };
   const pointerLeave = () => {
     gestures.handlePointerLeave({ pointerId: 1 });
+  };
+  const focusNode = (domId: string | null) => {
+    sandbox.document.activeElement = domId ? (mockNodes.get(domId) || null) : null;
   };
 
   return {
@@ -257,6 +328,7 @@ function createHeadlessPlayer(astSource: string, svgMarkup: string) {
     gestures,
     mockNodes,
     getPostMountDomAllocs: () => postMountDomAllocs,
+    linkParent,
     tick,
     keyDown,
     keyUp,
@@ -264,7 +336,9 @@ function createHeadlessPlayer(astSource: string, svgMarkup: string) {
     hover,
     pointerDown,
     pointerUp,
+    pointerCancel,
     pointerLeave,
+    focusNode,
   };
 }
 
@@ -624,6 +698,573 @@ console.log('\n8. Testing Native ":hoverable" & "hover-button" Skill (Up / Over 
     'Pointer leave clears Over state and returns to Up'
   );
   assert(rt.getPostMountDomAllocs() === 0, 'Zero post-mount DOM allocations during hover/press transitions');
+}
+
+// 9. Accessible Multi-State Interactive Button Skill (state-button) via synchronous boot + .astb
+console.log('\n9. Testing "state-button" Skill (Synchronous Boot, Up/Over/Down/Active, ARIA, Hit-Test, Enter/Space, Cancel/Blur):');
+{
+  const btnAst = `(:scene
+    :id "state-button-vault"
+    :type "Sim"
+    :duration 10
+    (:use-skill "state-button" :btn "door" :label "Open Vault Door" :toggle-var "door_active")
+    (:vars (:var :name "voltage" :val 5 :min 0 :max 12 :step 1))
+  )`;
+  const btnSvg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 480">
+    <g id="door">
+      <g id="door-up"></g>
+      <g id="door-over" display="none"></g>
+      <g id="door-down" display="none"></g>
+      <g id="door-active" display="none"></g>
+      <rect id="door-hit" opacity="0" pointer-events="all" />
+    </g>
+  </svg>`;
+
+  // Test synchronous boot BEFORE player-gestures.ast loads (skipDiskProfile: true) + HUD resolver
+  const rt = createHeadlessPlayer(btnAst, btnSvg, { skipDiskProfile: true, loadHud: true });
+  rt.linkParent('door', 'door-hit');
+  rt.gestures.enhanceSceneInteractivity();
+
+  const doorEl = rt.mockNodes.get('door');
+  const hitEl = rt.mockNodes.get('door-hit');
+  assert(
+    doorEl?.getAttribute('role') === 'button' &&
+    doorEl?.getAttribute('tabindex') === '0' &&
+    doorEl?.getAttribute('aria-label') === 'Open Vault Door' &&
+    doorEl?.getAttribute('aria-pressed') === 'false',
+    'state-button sets ARIA role="button", tabindex="0", aria-label, and aria-pressed synchronously'
+  );
+  assert(
+    hitEl?.getAttribute('pointer-events') === 'all' && hitEl?.style.pointerEvents === 'all',
+    'Invisible hit-test region preserves pointer-events="all" (never downgraded to auto)'
+  );
+  assert(
+    rt.mockNodes.get('door-up')?.getAttribute('display') === 'inline' &&
+    rt.mockNodes.get('door-over')?.getAttribute('display') === 'none' &&
+    rt.mockNodes.get('door-down')?.getAttribute('display') === 'none' &&
+    rt.mockNodes.get('door-active')?.getAttribute('display') === 'none',
+    'state-button starts in Up state with inactive states hidden via screen-reader-safe display="none"'
+  );
+
+  // Verify no swf_* HUD suppression and no internal button var slider pollution
+  const hudControls = rt.engine.resolveParameterControls(rt.engine.scene);
+  assert(
+    hudControls.some((c: any) => c.var === 'voltage') &&
+    !hudControls.some((c: any) => c.var === 'door_hover' || c.var === 'door_press' || c.var === 'door_active'),
+    'state-button preserves regular HUD sliders without triggering swf_* suppression or slider pollution'
+  );
+
+  // Hover invisible hit-test region -> Over state
+  rt.hover('door-hit');
+  assert(
+    rt.engine.vars.door_hover === 1 &&
+    rt.mockNodes.get('door-over')?.getAttribute('display') === 'inline' &&
+    rt.mockNodes.get('door-up')?.getAttribute('display') === 'none',
+    'Hovering invisible #door-hit region transitions button to Over state'
+  );
+
+  // Pointer down on #door-hit -> Down state & toggles door_active
+  rt.pointerDown('door-hit');
+  assert(
+    rt.engine.vars.door_press === 1 &&
+    Boolean(rt.engine.vars.door_active) === true &&
+    doorEl?.getAttribute('aria-pressed') === 'true' &&
+    rt.mockNodes.get('door-down')?.getAttribute('display') === 'inline' &&
+    rt.mockNodes.get('door-active')?.getAttribute('display') === 'none',
+    'Pointer down on #door-hit activates Down state and toggles activeVar + aria-pressed'
+  );
+
+  // Pointer up -> Active state (because door_active is true!)
+  rt.pointerUp();
+  assert(
+    rt.engine.vars.door_press === 0 &&
+    rt.mockNodes.get('door-active')?.getAttribute('display') === 'inline' &&
+    rt.mockNodes.get('door-up')?.getAttribute('display') === 'none' &&
+    rt.mockNodes.get('door-over')?.getAttribute('display') === 'none' &&
+    rt.mockNodes.get('door-down')?.getAttribute('display') === 'none',
+    'Pointer up transitions toggled button cleanly into Active state with other states display="none"'
+  );
+
+  // Pointer cancel clears hover/press cleanly
+  rt.pointerCancel();
+  assert(
+    rt.engine.vars.door_hover === 0 && rt.engine.vars.door_press === 0,
+    'pointercancel clears both hover and press vars cleanly'
+  );
+
+  // Keyboard Enter activation on focused #door toggles door_active back off (repeat ignored!)
+  rt.focusNode('door');
+  rt.keyDown('Enter', 'Enter', false);
+  assert(
+    rt.engine.vars.door_press === 1 &&
+    Boolean(rt.engine.vars.door_active) === false &&
+    doorEl?.getAttribute('aria-pressed') === 'false' &&
+    rt.mockNodes.get('door-down')?.getAttribute('display') === 'inline',
+    'Keyboard Enter on focused state-button activates pressVar and toggles activeVar off'
+  );
+  rt.keyDown('Enter', 'Enter', true); // key repeat must NOT double-toggle
+  assert(
+    Boolean(rt.engine.vars.door_active) === false,
+    'Keyboard Enter repeat does NOT double-fire button'
+  );
+  rt.keyUp('Enter', 'Enter');
+  assert(
+    rt.engine.vars.door_press === 0 &&
+    rt.mockNodes.get('door-up')?.getAttribute('display') === 'inline',
+    'Keyboard Enter keyup clears Down state back to Up'
+  );
+
+  // Keyboard Space on focused #door toggles button WITHOUT toggling engine.isPlaying
+  const playingBefore = rt.engine.isPlaying;
+  rt.keyDown('Space', ' ', false);
+  rt.keyUp('Space', ' ');
+  assert(
+    Boolean(rt.engine.vars.door_active) === true && rt.engine.isPlaying === playingBefore,
+    'Keyboard Space activates focused state-button without hijacking universal Space toggle-play'
+  );
+
+  // Window blur clears stuck hover/press
+  rt.hover('door');
+  rt.keyDown('Enter', 'Enter', false);
+  rt.gestures.handleWindowBlur();
+  assert(
+    rt.engine.vars.door_hover === 0 && rt.engine.vars.door_press === 0,
+    'Window blur clears active hover and press states'
+  );
+  assert(rt.getPostMountDomAllocs() === 0, 'Zero post-mount DOM allocations across all state-button transitions');
+}
+
+// 10. Overlapping / Nested Button Non-Double-Fire (454086-easy-way-out pattern) & Same-Element Dual Gestures
+console.log('\n10. Testing Overlapping Nested Button Pruning & Same-Element Coexistence:');
+{
+  const nestedAst = `(:scene
+    :id "escape-room-overlap"
+    :type "Sim"
+    :duration 10
+    (:use-skill "state-button" :btn "outer_room" :step-var "outer_clicks" :delta 1)
+    (:use-skill "state-button" :btn "inner_key" :step-var "inner_clicks" :delta 1)
+    (:vars
+      (:var :name "outer_clicks" :val 0 :min 0 :max 10)
+      (:var :name "inner_clicks" :val 0 :min 0 :max 10)
+      (:var :name "bonus_clicks" :val 0 :min 0 :max 10))
+    (:gestures
+      (:on-click :target "#inner_key" :step-var "bonus_clicks" :delta 1 :hold false))
+  )`;
+  const nestedSvg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 480">
+    <g id="outer_room">
+      <g id="outer_room-up"></g>
+      <g id="outer_room-over" display="none"></g>
+      <g id="inner_key">
+        <g id="inner_key-up"></g>
+        <g id="inner_key-over" display="none"></g>
+      </g>
+    </g>
+  </svg>`;
+
+  const rt = createHeadlessPlayer(nestedAst, nestedSvg);
+  rt.linkParent('outer_room', 'inner_key');
+
+  // Hovering inner_key should ONLY hover inner_key (not outer_room)
+  rt.hover('inner_key');
+  assert(
+    rt.engine.vars.inner_key_hover === 1 && rt.engine.vars.outer_room_hover === 0,
+    'Hovering nested #inner_key activates only inner hover state (prunes ancestor #outer_room)'
+  );
+
+  // Clicking inner_key fires inner_key state-button AND same-element :on-click, but NOT outer_room!
+  rt.pointerDown('inner_key');
+  rt.pointerUp();
+  assert(
+    rt.engine.vars.inner_clicks === 1 &&
+    rt.engine.vars.bonus_clicks === 1 &&
+    rt.engine.vars.outer_clicks === 0,
+    'Clicking nested #inner_key fires same-element dual gestures without double-firing ancestor #outer_room'
+  );
+
+  // Clicking outer_room directly still fires outer_room
+  rt.pointerDown('outer_room');
+  rt.pointerUp();
+  assert(
+    rt.engine.vars.outer_clicks === 1 && rt.engine.vars.inner_clicks === 1,
+    'Clicking #outer_room outside #inner_key still fires ancestor button cleanly'
+  );
+}
+
+// 11. Per-Mount Gesture Cache & Precompiled Pure-Lisp Expressions (Zero Hot-Path Churn)
+console.log('\n11. Testing Per-Mount Gesture Cache & Precompiled Pure-Lisp Expressions:');
+{
+  const cacheAst = `(:scene
+    :id "gesture-cache-bench"
+    :type "Sim"
+    :duration 10
+    (:use-skill "state-button" :btn "fire" :step-var "shots" :delta 1)
+    (:vars
+      (:var :name "shots" :val 0 :min 0 :max 100)
+      (:var :name "ammo" :val 5 :min 0 :max 10))
+    (:gestures
+      (:on-key :code "KeyF" :if "(> ammo 0)" :set-var "ammo" :val-expr "(- ammo 1)"))
+  )`;
+  const cacheSvg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 480">
+    <g id="fire"><g id="fire-up"></g><g id="fire-over" display="none"></g><g id="fire-down" display="none"></g></g>
+  </svg>`;
+
+  const rt = createHeadlessPlayer(cacheAst, cacheSvg);
+  let resolveCalls = 0;
+  const origResolve = rt.gestures._resolveSkillGestures.bind(rt.gestures);
+  rt.gestures._resolveSkillGestures = (scene: any) => {
+    resolveCalls++;
+    return origResolve(scene);
+  };
+
+  // Invalidate once, then run a burst of hot-path events
+  rt.gestures.invalidateGestureCache();
+  for (let i = 0; i < 15; i++) {
+    rt.hover(i % 2 === 0 ? 'fire' : null);
+  }
+  for (let i = 0; i < 4; i++) {
+    rt.keyDown('KeyF', 'f');
+    rt.keyUp('KeyF', 'f');
+  }
+  rt.pointerDown('fire');
+  rt.pointerUp();
+
+  assert(
+    resolveCalls === 1,
+    `Per-mount gesture cache resolved skills exactly once across 24 hot-path events (calls=${resolveCalls})`
+  );
+  const keyCache = rt.gestures._getSceneGestureCache(rt.engine.scene).keys;
+  assert(
+    keyCache.length === 1 &&
+    typeof keyCache[0]._compiledIfFn === 'function' &&
+    typeof keyCache[0]._compiledValFn === 'function' &&
+    rt.engine.vars.ammo === 1,
+    'Pure-Lisp :if and :val-expr precompiled on cache build and evaluated accurately (ammo=1)'
+  );
+
+  // Explicit cache invalidation triggers fresh rebuild on next event
+  rt.gestures.invalidateGestureCache();
+  rt.hover('fire');
+  assert(resolveCalls === 2, `invalidateGestureCache() forces clean cache rebuild (calls=${resolveCalls})`);
+}
+
+// 12. .astb Round-Trip Parity (TS Compiler -> TS Decoder & Browser JS Decoder)
+console.log('\n12. Testing .astb Round-Trip Parity for state-button & Explicit Gesture Fields:');
+{
+  const parityAst = `(:scene
+    :id "lever-parity"
+    :title "Lever Parity Test"
+    :type "Sim"
+    :duration 10
+    (:use-skill "state-button" :btn "lever" :label "Pull Lever" :set-var "gate_open" :val 1 :hit-target "#lever-hit")
+    (:vars (:var :name "gate_open" :val 0 :min 0 :max 1))
+    (:gestures
+      (:clickable :target "#aux" :hit-target "#aux-hit" :active-var "aux_on" :label "Aux" :state-button true :bubble true :toggle-var "aux_on" :hold false))
+  )`;
+  const bytes = compileAstTextToBytecode(parityAst);
+  assert(isAstBytecode(bytes), 'Compiled state-button scene produces valid ASTB binary');
+  const tsDecoded = decompileBytecodeToScene(bytes);
+  const rt = createHeadlessPlayer(parityAst, '<svg xmlns="http://www.w3.org/2000/svg"><g id="lever"></g><g id="aux"></g></svg>');
+  const jsDecoded = rt.decodedScene;
+
+  assert(
+    tsDecoded.id === 'lever-parity' &&
+    jsDecoded.id === 'lever-parity' &&
+    tsDecoded.title === 'Lever Parity Test' &&
+    Array.isArray(tsDecoded.skills) && tsDecoded.skills.length === 1 &&
+    tsDecoded.skills[0].id === 'state-button' &&
+    tsDecoded.skills[0].params.label === 'Pull Lever' &&
+    tsDecoded.skills[0].params['hit-target'] === '#lever-hit' &&
+    JSON.stringify(tsDecoded.skills) === JSON.stringify(jsDecoded.skills),
+    'TS and JS .astb decoders produce identical state-button skill & param parity without root field bleed'
+  );
+  assert(
+    Array.isArray(tsDecoded.gestures) && tsDecoded.gestures.length === 1 &&
+    tsDecoded.gestures[0].stateButton === true &&
+    tsDecoded.gestures[0].bubble === true &&
+    tsDecoded.gestures[0].hitTarget === '#aux-hit' &&
+    tsDecoded.gestures[0].activeVar === 'aux_on' &&
+    tsDecoded.gestures[0].label === 'Aux' &&
+    tsDecoded.gestures[0].hold === false &&
+    JSON.stringify(tsDecoded.gestures) === JSON.stringify(jsDecoded.gestures),
+    'Explicit state-button gesture fields round-trip identically through TS and JS .astb decoders'
+  );
+}
+
+// 13. frame-timeline Synchronous Boot, Loop vs One-Shot Clamp, 60/120 Hz Parity & HUD Non-Suppression
+console.log('\n13. Testing frame-timeline Synchronous Boot, Loop/Clamp Modes, 60/120Hz Parity & HUD Safety:');
+{
+  const makeTimelineAst = (loopFlag: number) => `(:scene
+    :id "ft-test-${loopFlag}"
+    :type "Sim"
+    :duration 10
+    (:use-skill "frame-timeline" :frames 4 :fps 12 :start-frame 1 :start-playing 1 :loop ${loopFlag})
+    (:vars
+      (:var :name "speed" :val 5 :min 1 :max 10 :step 1 :label "Speed"))
+    (:gestures
+      (:on-click :target "#btn-play" :action "timeline-play"))
+  )`;
+  const tlSvg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 480">
+    <g id="btn-play"></g>
+  </svg>`;
+
+  // Synchronous boot + HUD preservation check (zero swf_* suppression or stray sliders)
+  const rtSync = createHeadlessPlayer(makeTimelineAst(1), tlSvg, { skipDiskProfile: true, loadHud: true });
+  const hudControls = rtSync.engine.resolveParameterControls(rtSync.engine.scene);
+  assert(
+    rtSync.engine.vars.stage_frame === 1 &&
+    rtSync.engine.vars.stage_playing === 1 &&
+    rtSync.engine.vars.stage_frames === 4 &&
+    hudControls.some((c: any) => c.var === 'speed') &&
+    !hudControls.some((c: any) => String(c.var || '').startsWith('stage_')),
+    'frame-timeline boots synchronously without triggering swf_* HUD suppression or polluting HUD sliders'
+  );
+
+  // 60 Hz vs 120 Hz parity in loop mode (:fps 12 over 0.5s = 6 steps)
+  const runRate = (hz: number) => {
+    const rt = createHeadlessPlayer(makeTimelineAst(1), tlSvg, { skipDiskProfile: true });
+    let steps = 0;
+    let prev = rt.engine.vars.stage_frame;
+    const ticks = Math.round(0.5 * hz);
+    for (let i = 0; i < ticks; i++) {
+      rt.tick(1, 1 / hz);
+      if (rt.engine.vars.stage_frame !== prev) {
+        steps++;
+        prev = rt.engine.vars.stage_frame;
+      }
+    }
+    return { steps, finalFrame: rt.engine.vars.stage_frame, allocs: rt.getPostMountDomAllocs() };
+  };
+  const ft60 = runRate(60);
+  const ft120 = runRate(120);
+  assert(
+    ft60.steps === 6 && ft120.steps === 6 && ft60.finalFrame === 3 && ft120.finalFrame === 3,
+    `frame-timeline :loop 1 :fps 12 matches identically at 60Hz (${ft60.steps}, f=${ft60.finalFrame}) & 120Hz (${ft120.steps}, f=${ft120.finalFrame})`
+  );
+  assert(ft60.allocs === 0 && ft120.allocs === 0, 'Zero post-mount DOM allocations during frame-timeline playback');
+
+  // One-shot clamp-and-stop (:loop 0): advances 1 -> 2 -> 3 -> 4 and stops automatically on frame 4
+  const rtOnce = createHeadlessPlayer(makeTimelineAst(0), tlSvg, { skipDiskProfile: true });
+  rtOnce.tick(30, 1 / 60);
+  assert(
+    rtOnce.engine.vars.stage_frame === 4 &&
+    rtOnce.engine.vars.stage_playing === 0 &&
+    rtOnce.engine.vars.stage_acc === 0,
+    `frame-timeline :loop 0 clamps at frame 4 and auto-stops (frame=${rtOnce.engine.vars.stage_frame}, playing=${rtOnce.engine.vars.stage_playing}, acc=${rtOnce.engine.vars.stage_acc})`
+  );
+
+  // Clicking timeline-play when parked at final frame of one-shot timeline restarts from frame 1
+  rtOnce.pointerDown('btn-play');
+  rtOnce.pointerUp();
+  assert(
+    rtOnce.engine.vars.stage_frame === 1 && rtOnce.engine.vars.stage_playing === 1,
+    'timeline-play restarts one-shot timeline from frame 1 when parked at final frame'
+  );
+  rtOnce.tick(5, 1 / 60);
+  assert(rtOnce.engine.vars.stage_frame === 2, 'Restarted one-shot timeline advances cleanly to frame 2');
+}
+
+// 14. Declarative Timeline Actions, Named :labels, Accumulator Reset & Composition with state-button + :seq
+console.log('\n14. Testing Declarative Timeline Actions, Named Labels, Acc Reset & state-button Composition:');
+{
+  const advAst = `(:scene
+    :id "escape-timeline"
+    :type "Sim"
+    :duration 10
+    (:use-skill "frame-timeline" :frames 4 :fps 12 :start-frame 1 :start-playing 0 :loop 0 :labels "menu=1,room1=2,secret=3,win=4")
+    (:use-skill "state-button" :btn "btn-secret" :label "Go Secret" :action "timeline-goto" :frame-label "secret" :play true)
+    (:use-skill "state-button" :btn "btn-bad" :label "Bad Label" :action "timeline-goto" :frame-label "nonexistent" :play false)
+    (:use-skill "state-button" :btn "btn-stop" :label "Pause" :action "timeline-stop")
+    (:use-skill "state-button" :btn "btn-toggle" :label "Toggle" :action "timeline-toggle")
+    (:vars (:var :name "escaped" :val 0))
+    (:bindings
+      (:target "#f1" :attr "display" :expr "(if (= stage_frame 1) 'inline' 'none')")
+      (:target "#f2" :attr "display" :expr "(if (= stage_frame 2) 'inline' 'none')")
+      (:target "#f3" :attr "display" :expr "(if (= stage_frame 3) 'inline' 'none')")
+      (:target "#f4" :attr "display" :expr "(if (= stage_frame 4) 'inline' 'none')"))
+    (:gestures
+      (:on-click :target "#btn-goto-room1" :action "timeline-goto" :frame 2 :play true)
+      (:on-click :target "#btn-escape"
+        (:seq
+          (:set-var "escaped" :val 1)
+          (:action "timeline-goto" :frame-label "win" :play false)))
+      (:on-key :code "ArrowRight" :action "timeline-next")
+      (:on-key :code "ArrowLeft"  :action "timeline-prev")
+      (:on-key :code "KeyN"       :action "timeline-next" :loop true)
+      (:on-key :code "KeyP"       :action "timeline-prev" :loop true))
+  )`;
+  const advSvg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 480">
+    <g id="f1"></g><g id="f2" display="none"></g><g id="f3" display="none"></g><g id="f4" display="none"></g>
+    <g id="btn-secret"><g id="btn-secret-up"></g><g id="btn-secret-over" display="none"></g><g id="btn-secret-down" display="none"></g></g>
+    <g id="btn-bad"><g id="btn-bad-up"></g></g>
+    <g id="btn-stop"><g id="btn-stop-up"></g></g>
+    <g id="btn-toggle"><g id="btn-toggle-up"></g></g>
+    <g id="btn-goto-room1"></g>
+    <g id="btn-escape"></g>
+  </svg>`;
+
+  const rt = createHeadlessPlayer(advAst, advSvg, { skipDiskProfile: true });
+  rt.gestures.enhanceSceneInteractivity();
+
+  // Clicking state-button with :frame-label "secret" :play true jumps to frame 3 and starts playback
+  rt.pointerDown('btn-secret');
+  rt.pointerUp();
+  assert(
+    rt.engine.vars.stage_frame === 3 &&
+    rt.engine.vars.stage_playing === 1 &&
+    rt.mockNodes.get('f3')?.getAttribute('display') === 'inline' &&
+    rt.mockNodes.get('f1')?.getAttribute('display') === 'none' &&
+    rt.mockNodes.get('btn-secret')?.getAttribute('aria-label') === 'Go Secret',
+    'state-button :action "timeline-goto" :frame-label "secret" :play true jumps to frame 3 with ARIA preserved'
+  );
+
+  // Unknown explicit :frame-label must NOT clobber frame to default :val 1
+  rt.pointerDown('btn-bad');
+  rt.pointerUp();
+  assert(
+    rt.engine.vars.stage_frame === 3 && rt.engine.vars.stage_playing === 1,
+    'Unknown explicit :frame-label safely no-ops without falling back to default :val 1'
+  );
+
+  // Accumulator reset check: build up 4 ticks (0.0667s) on frame 3, jump to frame 2, then tick 1x -> MUST stay frame 2!
+  rt.tick(4, 1 / 60);
+  assert(rt.engine.vars.stage_acc > 0.05, `Partial accumulator built before goto (acc=${rt.engine.vars.stage_acc.toFixed(4)})`);
+  rt.pointerDown('btn-goto-room1');
+  rt.pointerUp();
+  assert(rt.engine.vars.stage_frame === 2 && rt.engine.vars.stage_acc === 0, 'timeline-goto resets stage_acc to 0');
+  rt.tick(1, 1 / 60);
+  assert(rt.engine.vars.stage_frame === 2, 'Zeroed accumulator prevents phantom instant frame-skip after timeline-goto');
+
+  // timeline-stop & timeline-toggle
+  rt.pointerDown('btn-stop');
+  rt.pointerUp();
+  assert(rt.engine.vars.stage_playing === 0, 'timeline-stop pauses playback');
+  rt.pointerDown('btn-toggle');
+  rt.pointerUp();
+  assert(rt.engine.vars.stage_playing === 1, 'timeline-toggle resumes playback');
+  rt.pointerDown('btn-toggle');
+  rt.pointerUp();
+  assert(rt.engine.vars.stage_playing === 0, 'timeline-toggle pauses playback again');
+
+  // :seq combining :set-var + :action "timeline-goto" :frame-label "win" :play false
+  rt.pointerDown('btn-escape');
+  rt.pointerUp();
+  assert(
+    rt.engine.vars.escaped === 1 &&
+    rt.engine.vars.stage_frame === 4 &&
+    rt.engine.vars.stage_playing === 0 &&
+    rt.mockNodes.get('f4')?.getAttribute('display') === 'inline',
+    ':seq runs :set-var and :action "timeline-goto" :frame-label "win" :play false cleanly'
+  );
+
+  // timeline-next / timeline-prev clamping (loop=0) vs explicit :loop true wrapping
+  rt.keyDown('ArrowRight', 'ArrowRight');
+  rt.keyUp('ArrowRight', 'ArrowRight');
+  assert(rt.engine.vars.stage_frame === 4, 'timeline-next clamps at final frame when loop=0');
+  rt.keyDown('KeyN', 'n');
+  rt.keyUp('KeyN', 'n');
+  assert(rt.engine.vars.stage_frame === 1, 'timeline-next :loop true wraps cleanly from frame 4 to frame 1');
+  rt.keyDown('KeyP', 'p');
+  rt.keyUp('KeyP', 'p');
+  assert(rt.engine.vars.stage_frame === 4, 'timeline-prev :loop true wraps cleanly from frame 1 to frame 4');
+  rt.keyDown('ArrowLeft', 'ArrowLeft');
+  rt.keyUp('ArrowLeft', 'ArrowLeft');
+  assert(rt.engine.vars.stage_frame === 3, 'timeline-prev steps backward cleanly');
+}
+
+// 15. Multiple Independent Timelines & Legacy stage-timeline (swf_frame) Fallback Coexistence
+console.log('\n15. Testing Multiple Independent Timelines & Legacy swf_frame Fallback:');
+{
+  const multiAst = `(:scene
+    :id "multi-timeline"
+    :type "Sim"
+    :duration 10
+    (:use-skill "frame-timeline" :timeline "scene" :frames 3 :fps 12 :start-frame 1 :start-playing 0 :loop 0 :labels "a=1,b=2,c=3")
+    (:use-skill "frame-timeline" :timeline "door"  :frames 2 :fps 12 :start-frame 1 :start-playing 1 :loop 1)
+    (:gestures
+      (:on-click :target "#btn-scene-c" :action "timeline-goto" :timeline "scene" :frame-label "c" :play false)
+      (:on-click :target "#btn-door-stop" :action "timeline-stop" :timeline "door"))
+  )`;
+  const multiSvg = `<svg xmlns="http://www.w3.org/2000/svg"><g id="btn-scene-c"></g><g id="btn-door-stop"></g></svg>`;
+  const rtMulti = createHeadlessPlayer(multiAst, multiSvg, { skipDiskProfile: true });
+  rtMulti.tick(5, 1 / 60);
+  assert(
+    rtMulti.engine.vars.door_frame === 2 && rtMulti.engine.vars.scene_frame === 1,
+    'Independent door timeline advances while paused scene timeline stays on frame 1'
+  );
+  rtMulti.pointerDown('btn-scene-c');
+  rtMulti.pointerUp();
+  rtMulti.pointerDown('btn-door-stop');
+  rtMulti.pointerUp();
+  assert(
+    rtMulti.engine.vars.scene_frame === 3 &&
+    rtMulti.engine.vars.door_frame === 2 &&
+    rtMulti.engine.vars.door_playing === 0,
+    'Targeted :timeline actions control each independent timeline without cross-interference'
+  );
+
+  // Legacy stage-timeline (swf_frame) fallback when no :timeline attr is provided
+  const legacyAst = `(:scene
+    :id "legacy-swf-fallback"
+    :type "Sim"
+    :duration 10
+    (:use-skill "stage-timeline" :frames 5 :fps 12 :start-playing 1)
+    (:gestures
+      (:on-click :target "#btn-jump" :action "timeline-goto" :frame 4 :play false))
+  )`;
+  const rtLegacy = createHeadlessPlayer(legacyAst, '<svg xmlns="http://www.w3.org/2000/svg"><g id="btn-jump"></g></svg>', { skipDiskProfile: true });
+  rtLegacy.tick(3, 1 / 60);
+  rtLegacy.pointerDown('btn-jump');
+  rtLegacy.pointerUp();
+  assert(
+    rtLegacy.engine.vars.swf_frame === 4 &&
+    rtLegacy.engine.vars.swf_playing === 0 &&
+    rtLegacy.engine.vars.stage_anim_acc === 0,
+    'Declarative timeline-goto falls back cleanly to legacy swf_frame/swf_playing/stage_anim_acc'
+  );
+}
+
+// 16. .astb Round-Trip Parity for frame-timeline & Explicit Timeline Actions
+console.log('\n16. Testing .astb Round-Trip Parity for frame-timeline & Timeline Action Fields:');
+{
+  const tlParityAst = `(:scene
+    :id "timeline-parity"
+    :title "Timeline Parity Test"
+    :type "Sim"
+    :duration 10
+    (:use-skill "frame-timeline" :timeline "room" :frames 5 :fps 15 :start-frame 1 :start-playing 0 :loop 0 :labels "intro=1,hall=2,vault=5")
+    (:gestures
+      (:clickable :target "#go-vault" :action "timeline-goto" :timeline "room" :frame-label "vault" :play false :loop false)
+      (:on-click :target "#seq-win"
+        (:seq
+          (:action "timeline-goto" :timeline "room" :frame 2 :play true))))
+  )`;
+  const bytes = compileAstTextToBytecode(tlParityAst);
+  assert(isAstBytecode(bytes), 'Compiled frame-timeline scene produces valid ASTB binary');
+  const tsDecoded = decompileBytecodeToScene(bytes);
+  const rt = createHeadlessPlayer(tlParityAst, '<svg xmlns="http://www.w3.org/2000/svg"><g id="go-vault"></g><g id="seq-win"></g></svg>');
+  const jsDecoded = rt.decodedScene;
+
+  assert(
+    Array.isArray(tsDecoded.skills) && tsDecoded.skills.length === 1 &&
+    tsDecoded.skills[0].id === 'frame-timeline' &&
+    tsDecoded.skills[0].params.timeline === 'room' &&
+    tsDecoded.skills[0].params.labels === 'intro=1,hall=2,vault=5' &&
+    JSON.stringify(tsDecoded.skills) === JSON.stringify(jsDecoded.skills),
+    'TS and JS .astb decoders produce identical frame-timeline skill & label param parity'
+  );
+  assert(
+    Array.isArray(tsDecoded.gestures) && tsDecoded.gestures.length === 2 &&
+    tsDecoded.gestures[0].timeline === 'room' &&
+    tsDecoded.gestures[0].frameLabel === 'vault' &&
+    tsDecoded.gestures[0].play === false &&
+    tsDecoded.gestures[0].loop === false &&
+    tsDecoded.gestures[1].steps?.[0]?.steps?.[0]?.action === 'timeline-goto' &&
+    tsDecoded.gestures[1].steps?.[0]?.steps?.[0]?.timeline === 'room' &&
+    tsDecoded.gestures[1].steps?.[0]?.steps?.[0]?.frame === 2 &&
+    tsDecoded.gestures[1].steps?.[0]?.steps?.[0]?.play === true &&
+    JSON.stringify(tsDecoded.gestures) === JSON.stringify(jsDecoded.gestures),
+    'Explicit timeline gesture fields & nested :action step forms round-trip identically through TS and JS .astb decoders'
+  );
 }
 
 console.log('\n=============================================================');

@@ -275,7 +275,7 @@ export function compileAstTextToBytecode(astText: string, options?: AstBytecodeC
     }
   }
 
-  // Extract (:use-skill "skill-id" :param val ...) activations
+  // Extract (:use-skill "skill-id" :param val ...) activations and strip them before scanning root fields
   const skills: Array<{ id: string; params: Record<string, any> }> = [];
   if (astText.includes(':use-skill')) {
     const useSkillBlocks = extractSexprBlocks(astText, ':use-skill');
@@ -284,18 +284,20 @@ export function compileAstTextToBytecode(astText: string, options?: AstBytecodeC
       const skillId = sidMatch ? sidMatch[1] : null;
       if (!skillId) continue;
       const params: Record<string, any> = {};
-      const attrRe = /:([a-zA-Z0-9_-]+)\s+("(?:[^"\\]|\\.)*"|true|false|-?\d+(?:\.\d+)?)/gi;
+      const attrRe = /:([a-zA-Z0-9_-]+)\s+("(?:[^"\\]|\\.)*"|:on|:off|:true|:false|true|false|-?\d+(?:\.\d+)?)/gi;
       let am: RegExpExecArray | null;
       while ((am = attrRe.exec(sb)) !== null) {
         const k = am[1];
         if (k === 'id' || k === 'use-skill') continue;
         const raw = am[2];
+        const lower = raw.toLowerCase();
         if (raw.startsWith('"')) params[k] = raw.slice(1, -1).replace(/\\([\\"])/g, '$1');
-        else if (raw === 'true') params[k] = true;
-        else if (raw === 'false') params[k] = false;
+        else if (lower === 'true' || lower === ':true' || lower === ':on') params[k] = true;
+        else if (lower === 'false' || lower === ':false' || lower === ':off') params[k] = false;
         else params[k] = Number(raw);
       }
       skills.push({ id: skillId, params });
+      astText = astText.replace(sb, ' ');
     }
   }
 
@@ -855,6 +857,35 @@ export function compileAstTextToBytecode(astText: string, options?: AstBytecodeC
       const toggleVar = (posM ? posM[1].replace(/\\"/g, '"') : null) || extractQuoted(stepText, 'var') || extractQuoted(stepText, 'name');
       return toggleVar ? { type: 'toggle-var', toggleVar } : null;
     }
+    if (kind === 'action') {
+      const posM = stepText.match(/^\(\s*:action\s+"((?:[^"\\]|\\.)*)"/i);
+      const action = (posM ? posM[1].replace(/\\"/g, '"') : null) || extractQuoted(stepText, 'name') || extractQuoted(stepText, 'id');
+      if (!action) return null;
+      const timeline = extractQuoted(stepText, 'timeline');
+      const frame = parseGestureValTs(stepText, 'frame');
+      const frameLabel = extractQuoted(stepText, 'frame-label') || extractQuoted(stepText, 'frameLabel');
+      const play = parseGestureValTs(stepText, 'play');
+      const loop = parseGestureValTs(stepText, 'loop');
+      const varName = extractQuoted(stepText, 'var');
+      const val = parseGestureValTs(stepText, 'val');
+      const delta = parseGestureValTs(stepText, 'delta');
+      const count = parseGestureValTs(stepText, 'count');
+      const attr = extractQuoted(stepText, 'attr');
+      return {
+        type: 'action',
+        action,
+        ...(timeline ? { timeline } : {}),
+        ...(frame !== undefined ? { frame } : {}),
+        ...(frameLabel ? { frameLabel } : {}),
+        ...(play !== undefined ? { play } : {}),
+        ...(loop !== undefined ? { loop } : {}),
+        ...(varName ? { var: varName } : {}),
+        ...(val !== undefined ? { val } : {}),
+        ...(typeof delta === 'number' ? { delta } : {}),
+        ...(typeof count === 'number' ? { count } : {}),
+        ...(attr ? { attr } : {}),
+      };
+    }
     return null;
   };
   const gestureRootBlocks = extractKeywordBlocksTs(astText, ':gestures');
@@ -901,6 +932,13 @@ export function compileAstTextToBytecode(astText: string, options?: AstBytecodeC
     const holdVar = extractQuoted(body, 'hold-var');
     const hoverVar = extractQuoted(body, 'hover-var') || extractQuoted(body, 'hoverVar');
     const pressVar = extractQuoted(body, 'press-var') || extractQuoted(body, 'pressVar');
+    const activeVar = extractQuoted(body, 'active-var') || extractQuoted(body, 'activeVar');
+    const hitTarget = extractQuoted(body, 'hit-target') || extractQuoted(body, 'hitTarget');
+    const label = extractQuoted(body, 'label');
+    const toneVal = parseGestureValTs(body, 'tone');
+    const stateButton = parseGestureValTs(body, 'state-button') === true || parseGestureValTs(body, 'stateButton') === true;
+    const bubble = parseGestureValTs(body, 'bubble') === true;
+    const holdRaw = parseGestureValTs(body, 'hold');
     const val = parseGestureValTs(body, 'val');
     const releaseVal = parseGestureValTs(body, 'release-val');
     const leaveVal = parseGestureValTs(body, 'leave-val');
@@ -911,6 +949,10 @@ export function compileAstTextToBytecode(astText: string, options?: AstBytecodeC
     const poolId = extractQuoted(body, 'pool');
     const gridId = extractQuoted(body, 'grid');
     const clipId = extractQuoted(body, 'clip');
+    const timelineId = extractQuoted(body, 'timeline');
+    const frameLabel = extractQuoted(body, 'frame-label') || extractQuoted(body, 'frameLabel');
+    const actPlay = parseGestureValTs(body, 'play');
+    const actLoop = parseGestureValTs(body, 'loop');
     const actCol = parseGestureValTs(body, 'col');
     const actRow = parseGestureValTs(body, 'row');
     const actFrame = parseGestureValTs(body, 'frame');
@@ -925,7 +967,7 @@ export function compileAstTextToBytecode(astText: string, options?: AstBytecodeC
     const actScale = parseGestureValTs(body, 'scale');
     const gType = isKey ? 'key' : (isHoverable ? 'hoverable' : (isClickable ? 'clickable' : (isHoldable ? 'holdable' : 'draggable')));
     const isExplicitEventGesture = /^\(\s*:(?:on-click|on-key|hoverable|on-hover)\b/i.test(gText);
-    if (isExplicitEventGesture || steps.length > 0 || holdVar || hoverVar || pressVar || action) hasRichGestures = true;
+    if (isExplicitEventGesture || steps.length > 0 || holdVar || hoverVar || pressVar || activeVar || hitTarget || stateButton || bubble || action || timelineId || frameLabel) hasRichGestures = true;
     if ((isKey && (code || key)) || target) {
       gestures.push({
         type: gType,
@@ -938,9 +980,15 @@ export function compileAstTextToBytecode(astText: string, options?: AstBytecodeC
         ...(setVar ? { setVar } : {}),
         ...(toggleVar ? { toggleVar } : {}),
         ...(stepVar ? { stepVar } : {}),
-        ...(holdVar ? { holdVar, hold: true } : {}),
+        ...(holdVar ? { holdVar, hold: true } : (holdRaw === false ? { hold: false } : {})),
         ...(hoverVar ? { hoverVar } : {}),
         ...(pressVar ? { pressVar } : {}),
+        ...(activeVar ? { activeVar } : {}),
+        ...(hitTarget ? { hitTarget } : {}),
+        ...(label ? { label } : {}),
+        ...(toneVal !== undefined ? { tone: String(toneVal) } : {}),
+        ...(stateButton ? { stateButton: true } : {}),
+        ...(bubble ? { bubble: true } : {}),
         ...(val !== undefined ? { val } : {}),
         ...(releaseVal !== undefined ? { releaseVal } : {}),
         ...(leaveVal !== undefined ? { leaveVal } : {}),
@@ -951,6 +999,10 @@ export function compileAstTextToBytecode(astText: string, options?: AstBytecodeC
         ...(poolId ? { pool: poolId } : {}),
         ...(gridId ? { grid: gridId } : {}),
         ...(clipId ? { clip: clipId } : {}),
+        ...(timelineId ? { timeline: timelineId } : {}),
+        ...(frameLabel ? { frameLabel } : {}),
+        ...(actPlay !== undefined ? { play: actPlay } : {}),
+        ...(actLoop !== undefined ? { loop: actLoop } : {}),
         ...(actCol !== undefined ? { col: actCol } : {}),
         ...(actRow !== undefined ? { row: actRow } : {}),
         ...(actFrame !== undefined ? { frame: actFrame } : {}),
@@ -1007,6 +1059,10 @@ export function compileAstTextToBytecode(astText: string, options?: AstBytecodeC
         min: parseFloat(minStr),
         max: parseFloat(maxStr),
         step: stepStr ? parseFloat(stepStr) : 1,
+        hasMin: true,
+        hasMax: true,
+        hasStep: stepStr !== null,
+        hasExplicitBounds: true,
         unit: unitStr || '',
         label: labelStr || vName,
       };

@@ -593,9 +593,12 @@ export function compileSceneToBytecode(scene: BytecodeCompiledScene): Uint8Array
       const val = v.value !== undefined ? v.value : (v.val !== undefined ? v.val : v.defaultValue);
       const entry: Record<string, any> = { value: val };
       if (v.defaultValue !== undefined && v.defaultValue !== val) entry.defaultValue = v.defaultValue;
-      if (v.hasMin && typeof v.min === 'number') entry.min = v.min;
-      if (v.hasMax && typeof v.max === 'number') entry.max = v.max;
-      if (v.hasStep && typeof v.step === 'number') entry.step = v.step;
+      const hasMin = v.hasMin !== undefined ? Boolean(v.hasMin) : typeof v.min === 'number';
+      const hasMax = v.hasMax !== undefined ? Boolean(v.hasMax) : typeof v.max === 'number';
+      const hasStep = v.hasStep !== undefined ? Boolean(v.hasStep) : typeof v.step === 'number';
+      if (hasMin && typeof v.min === 'number') entry.min = v.min;
+      if (hasMax && typeof v.max === 'number') entry.max = v.max;
+      if (hasStep && typeof v.step === 'number') entry.step = v.step;
       if (v.unit) entry.unit = v.unit;
       if (v.label && v.label !== k) entry.label = v.label;
       out[k] = entry;
@@ -647,12 +650,6 @@ export function compileSceneToBytecode(scene: BytecodeCompiledScene): Uint8Array
     if (scene.controls && Object.keys(scene.controls).length > 0) {
       appendExt('controls', scene.controls);
     }
-    if (Array.isArray(scene.skills) && scene.skills.length > 0) {
-      appendExt('skills', scene.skills);
-    }
-    if (scene.definedSkills && (typeof scene.definedSkills === 'string' || (Array.isArray(scene.definedSkills) && scene.definedSkills.length > 0))) {
-      appendExt('definedSkills', scene.definedSkills);
-    }
     if (Array.isArray(scene.cameraStops) && scene.cameraStops.length > 0) {
       appendExt('cameraStops', scene.cameraStops);
     }
@@ -672,7 +669,13 @@ export function compileSceneToBytecode(scene: BytecodeCompiledScene): Uint8Array
       appendExt('staticElements', scene.staticElements);
     }
   }
-  // Native game/simulation primitives are always emitted when declared (even without completeBinary)
+  // Declarative skills and native game/simulation primitives are always emitted when declared
+  if (Array.isArray(scene.skills) && scene.skills.length > 0) {
+    appendExt('skills', scene.skills);
+  }
+  if (scene.definedSkills && (typeof scene.definedSkills === 'string' || (Array.isArray(scene.definedSkills) && scene.definedSkills.length > 0))) {
+    appendExt('definedSkills', scene.definedSkills);
+  }
   if (Array.isArray(scene.entityPools) && scene.entityPools.length > 0) {
     appendExt('entityPools', scene.entityPools);
   }
