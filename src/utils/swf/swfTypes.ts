@@ -150,7 +150,10 @@ export interface SwfIntentLiftReport {
     collisions: number;
     interactiveButtons: number;
     keyBindings: number;
+    frameTimelines?: number;
+    stateButtons?: number;
   };
+  liftedSkills?: string[];
   detectedPatterns: string[];
   liftedReasons: string[];
   vmFallbackReasons: string[];

@@ -38,6 +38,7 @@ export interface SwfEmittedSpriteTimelineCandidate {
 export interface SwfIntentLiftInput {
   ctx: SwfParsedStageContext;
   entryFrame: number;
+  entryStops: boolean;
   totalFrames: number;
   nativeFps: number;
   isActionScript3: boolean;
@@ -46,6 +47,7 @@ export interface SwfIntentLiftInput {
   preferNativeIntentLift: boolean;
   usedKeysCount: number;
   poolSlotCount: number;
+  liftedStateButtonsCount: number;
   emittedSpriteTimelines: SwfEmittedSpriteTimelineCandidate[];
   detectedGrids: SwfIntentDetectedGrid[];
 }
@@ -54,6 +56,10 @@ export interface SwfIntentLiftOutput {
   report: SwfIntentLiftReport;
   /** Native S-expression blocks (:clip-timelines, :grids) ready for insertion into (:scene ...). */
   nativePrimitivesAst: string;
+  /** Reusable (:use-skill "frame-timeline" ...) declaration emitted for clean lifted multi-frame timelines. */
+  frameTimelineSkillAst: string;
+  /** True when the main timeline is owned by (:use-skill "frame-timeline" ...) instead of raw swf_frame rules. */
+  useFrameTimelineSkill: boolean;
   /** True when (:swf-vm "...") should be omitted completely for 100% native .ast / .astb execution. */
   omitSwfVm: boolean;
 }
@@ -325,13 +331,17 @@ function inspectActionRecordForVmBlockers(
 export function analyzeAndLiftSwfIntent(input: SwfIntentLiftInput): SwfIntentLiftOutput {
   const {
     ctx,
+    entryFrame,
+    entryStops,
     totalFrames,
     nativeFps,
     isActionScript3,
     isComplexVmSwf,
+    hasDynamicSwf,
     preferNativeIntentLift,
     usedKeysCount,
     poolSlotCount,
+    liftedStateButtonsCount,
     emittedSpriteTimelines,
     detectedGrids,
   } = input;
@@ -460,14 +470,34 @@ export function analyzeAndLiftSwfIntent(input: SwfIntentLiftInput): SwfIntentLif
   // D. Interactive buttons & navigation
   if (ctx.buttons.size > 0) {
     detectedPatterns.add('interactive-buttons');
-    liftedReasons.push(
-      `Lifted ${ctx.buttons.size} DefineButton(s) into declarative SVG states & zero-JS :on-click / :hoverable gestures`
-    );
+    if (liftedStateButtonsCount > 0) {
+      liftedReasons.push(
+        `Lifted ${liftedStateButtonsCount} DefineButton(s) to reusable (:use-skill "state-button" ...) with zero-JS declarative actions`
+      );
+    } else {
+      liftedReasons.push(
+        `Lifted ${ctx.buttons.size} DefineButton(s) into declarative SVG states & zero-JS gestures`
+      );
+    }
   }
+
+  const canDropSwfVm = vmFallbackReasons.size === 0;
+  const omitSwfVm = canDropSwfVm && preferNativeIntentLift;
+  const useFrameTimelineSkill = Boolean(
+    omitSwfVm &&
+    hasDynamicSwf &&
+    !isComplexVmSwf &&
+    entryFrame === 1 &&
+    totalFrames > 1
+  );
 
   if (totalFrames > 1) {
     detectedPatterns.add('multi-frame-timeline');
-    if (vmFallbackReasons.size === 0) {
+    if (useFrameTimelineSkill) {
+      liftedReasons.push(
+        `Lifted ${totalFrames}-frame SWF timeline to reusable (:use-skill "frame-timeline" :timeline "swf" :frames ${totalFrames} :fps ${Math.max(1, Math.round(nativeFps) || 24)})`
+      );
+    } else if (vmFallbackReasons.size === 0) {
       liftedReasons.push(`Lifted ${totalFrames}-frame SWF timeline into native declarative rules & bindings`);
     }
   } else if (ctx.shapes.length > 0 && detectedClips.length === 0 && detectedGrids.length === 0) {
@@ -482,8 +512,9 @@ export function analyzeAndLiftSwfIntent(input: SwfIntentLiftInput): SwfIntentLif
     detectedPatterns.add('dynamic-entity-pool-candidate');
   }
 
-  const canDropSwfVm = vmFallbackReasons.size === 0;
-  const omitSwfVm = canDropSwfVm && preferNativeIntentLift;
+  const liftedSkills: string[] = [];
+  if (useFrameTimelineSkill) liftedSkills.push('frame-timeline');
+  if (liftedStateButtonsCount > 0) liftedSkills.push('state-button');
 
   const hasRecognizedNativeIntents =
     detectedClips.length > 0 ||
@@ -502,6 +533,20 @@ export function analyzeAndLiftSwfIntent(input: SwfIntentLiftInput): SwfIntentLif
   // 3. Emit native declarative S-expression blocks when pure-native lifting is active
   // (Never inject extra runtime timers onto VM-owned stages so AVM1/AVM2 retains 100% exclusive authority.)
   const astSections: string[] = [];
+  let frameTimelineSkillAst = '';
+
+  if (useFrameTimelineSkill) {
+    const safeFps = Math.max(1, Number(nativeFps.toFixed(2)) || 24);
+    const labelPairs: string[] = [];
+    for (const lbl of ctx.labels || []) {
+      const cleanName = String(lbl.name || '').replace(/[,="\\]/g, '').trim();
+      if (cleanName && Number.isFinite(lbl.frame) && lbl.frame >= 1 && lbl.frame <= totalFrames) {
+        labelPairs.push(`${cleanName}=${Math.round(lbl.frame)}`);
+      }
+    }
+    const labelsAttr = labelPairs.length > 0 ? ` :labels "${escapeAstString(labelPairs.join(','))}"` : '';
+    frameTimelineSkillAst = `  (:use-skill "frame-timeline" :timeline "swf" :frames ${totalFrames} :fps ${safeFps} :start-frame 1 :start-playing ${entryStops ? 0 : 1} :loop 1${labelsAttr})\n`;
+  }
 
   if (omitSwfVm && detectedClips.length > 0) {
     const clipLines = detectedClips.map((c) => {
@@ -532,7 +577,10 @@ export function analyzeAndLiftSwfIntent(input: SwfIntentLiftInput): SwfIntentLif
       collisions: 0,
       interactiveButtons: ctx.buttons.size,
       keyBindings: usedKeysCount,
+      frameTimelines: useFrameTimelineSkill ? 1 : 0,
+      stateButtons: liftedStateButtonsCount,
     },
+    ...(liftedSkills.length > 0 ? { liftedSkills } : {}),
     detectedPatterns: Array.from(detectedPatterns),
     liftedReasons,
     vmFallbackReasons: Array.from(vmFallbackReasons),
@@ -543,6 +591,8 @@ export function analyzeAndLiftSwfIntent(input: SwfIntentLiftInput): SwfIntentLif
   return {
     report,
     nativePrimitivesAst: astSections.join(''),
+    frameTimelineSkillAst,
+    useFrameTimelineSkill,
     omitSwfVm,
   };
 }

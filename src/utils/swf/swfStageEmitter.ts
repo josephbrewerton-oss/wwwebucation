@@ -25,6 +25,7 @@ import {
 } from "./swfIntentLifter";
 import type {
   Avm1LiftedStatement,
+  SwfButtonCondAction,
   SwfButtonRecord,
   SwfCentrifugeReport,
   SwfCentrifugeVerdict,
@@ -201,11 +202,16 @@ export function emitSwfStageAndAst(
     const charRenderCount = new Map<number, number>();
     const dynamicBindings: string[] = [];
     const dynamicRules: string[] = [];
+    const deferredMainTimelineRules: string[] = [];
     const dynamicGestures: string[] = [];
+    const emittedButtonSkills: string[] = [];
+    let liftedStateButtonsCount = 0;
     const reactiveVars = new Map<string, { val: any; min?: number; max?: number; label?: string }>();
     const allUsedKeys = new Map<number, SwfKeyBindingSpec>();
     const poolSlotsCreated: { poolBase: string; sourceClip: string; count: number }[] = [];
     const emittedSpriteTimelines: SwfEmittedSpriteTimelineCandidate[] = [];
+
+    const escapeAstStr = (s: string): string => String(s).replace(/\\/g, '\\\\').replace(/"/g, '\\"');
 
     const ensureVar = (name: string, val: any, min?: number, max?: number) => {
       if (!reactiveVars.has(name)) {
@@ -319,16 +325,16 @@ export function emitSwfStageAndAst(
       }
       if (st.kind === 'stop') {
         ensureVar(playVar, 1, 0, 1);
-        return [wrapIf(`(:set-var "${playVar}" :val 0)`)];
+        return [wrapIf(`(:action "timeline-stop" :timeline "${targetPfx}")`)];
       }
       if (st.kind === 'play') {
         ensureVar(playVar, 1, 0, 1);
-        return [wrapIf(`(:set-var "${playVar}" :val 1)`)];
+        return [wrapIf(`(:action "timeline-play" :timeline "${targetPfx}")`)];
       }
       if (st.kind === 'gotoFrame' && st.frame) {
         ensureVar(frameVar, 1, 1, Math.max(totalFrames, st.frame));
         ensureVar(playVar, 1, 0, 1);
-        return [wrapIf(`(:seq (:set-var "${frameVar}" :val ${st.frame}) (:set-var "${playVar}" :val ${st.play ? 1 : 0}))`)];
+        return [wrapIf(`(:action "timeline-goto" :timeline "${targetPfx}" :frame ${st.frame} :play ${st.play ? 'true' : 'false'})`)];
       }
       if (st.kind === 'gotoLabel' && st.label) {
         const targetFrame =
@@ -339,17 +345,78 @@ export function emitSwfStageAndAst(
           1;
         ensureVar(frameVar, 1, 1, Math.max(totalFrames, targetFrame));
         ensureVar(playVar, 1, 0, 1);
-        return [wrapIf(`(:seq (:set-var "${frameVar}" :val ${targetFrame}) (:set-var "${playVar}" :val ${st.play ? 1 : 0}))`)];
+        return [wrapIf(`(:action "timeline-goto" :timeline "${targetPfx}" :frame-label "${escapeAstStr(st.label)}" :frame ${targetFrame} :play ${st.play ? 'true' : 'false'})`)];
       }
       if (st.kind === 'nextFrame') {
         ensureVar(frameVar, 1, 1, totalFrames);
-        return [wrapIf(`(:set-var "${frameVar}" :val-expr "(min ${totalFrames} (+ ${frameVar} 1))")`)];
+        return [wrapIf(`(:action "timeline-next" :timeline "${targetPfx}" :loop false)`)];
       }
       if (st.kind === 'prevFrame') {
         ensureVar(frameVar, 1, 1, totalFrames);
-        return [wrapIf(`(:set-var "${frameVar}" :val-expr "(max 1 (- ${frameVar} 1))")`)];
+        return [wrapIf(`(:action "timeline-prev" :timeline "${targetPfx}" :loop false)`)];
       }
       return [];
+    };
+
+    const tryBuildSingleStateButtonAction = (
+      actions: SwfButtonCondAction[],
+      labelMap: Map<string, number>
+    ): string | null => {
+      const activeActions = actions.filter((ba) => (ba.actionRecord.statements || []).length > 0);
+      if (activeActions.length !== 1) return null;
+      const ba = activeActions[0];
+      if (!ba.isClick || ba.keyCode > 0) return null;
+      const stmts = ba.actionRecord.statements || [];
+      if (stmts.length !== 1) return null;
+      const st = stmts[0];
+      if (st.when) return null;
+      const targetPfx = (!st.targetPrefix || st.targetPrefix === '__root__') ? 'swf' : sanitizeAstIdent(st.targetPrefix);
+      const frameVar = targetPfx === 'swf' ? 'swf_frame' : `${targetPfx}_frame`;
+      const playVar = targetPfx === 'swf' ? 'swf_playing' : `${targetPfx}_playing`;
+
+      if (st.kind === 'stop') {
+        ensureVar(playVar, 1, 0, 1);
+        return `:action "timeline-stop" :timeline "${targetPfx}"`;
+      }
+      if (st.kind === 'play') {
+        ensureVar(playVar, 1, 0, 1);
+        return `:action "timeline-play" :timeline "${targetPfx}"`;
+      }
+      if (st.kind === 'gotoFrame' && st.frame) {
+        ensureVar(frameVar, 1, 1, Math.max(totalFrames, st.frame));
+        ensureVar(playVar, 1, 0, 1);
+        return `:action "timeline-goto" :timeline "${targetPfx}" :frame ${st.frame} :play ${st.play ? 'true' : 'false'}`;
+      }
+      if (st.kind === 'gotoLabel' && st.label) {
+        const targetFrame =
+          labelMap.get(st.label) ??
+          labelMap.get(st.label.toLowerCase()) ??
+          mainLabelMap.get(st.label) ??
+          mainLabelMap.get(st.label.toLowerCase()) ??
+          1;
+        ensureVar(frameVar, 1, 1, Math.max(totalFrames, targetFrame));
+        ensureVar(playVar, 1, 0, 1);
+        return `:action "timeline-goto" :timeline "${targetPfx}" :frame-label "${escapeAstStr(st.label)}" :frame ${targetFrame} :play ${st.play ? 'true' : 'false'}`;
+      }
+      if (st.kind === 'nextFrame') {
+        ensureVar(frameVar, 1, 1, totalFrames);
+        return `:action "timeline-next" :timeline "${targetPfx}"`;
+      }
+      if (st.kind === 'prevFrame') {
+        ensureVar(frameVar, 1, 1, totalFrames);
+        return `:action "timeline-prev" :timeline "${targetPfx}"`;
+      }
+      if (st.kind === 'setVar' && st.varName && st.expr && st.rawVal !== undefined && !st.expr.startsWith('(')) {
+        if (typeof st.rawVal === 'number') {
+          ensureVar(st.varName, st.rawVal);
+          return `:set-var "${st.varName}" :val ${st.rawVal}`;
+        }
+        if (typeof st.rawVal === 'string') {
+          ensureVar(st.varName, st.rawVal);
+          return `:set-var "${st.varName}" :val "${escapeAstStr(st.rawVal)}"`;
+        }
+      }
+      return null;
     };
 
     const emitEventHandlersToGestures = (
@@ -708,30 +775,19 @@ export function emitSwfStageAndAst(
 
         const childGroups: string[] = [];
         const btnStateVarPfx = sanitizeAstIdent(btnDomId);
+        const singleSkillAction = tryBuildSingleStateButtonAction(btn.actions, mainLabelMap);
+        const useStateButtonSkill = hasInteractiveVisualStates || singleSkillAction !== null;
+
         if (hasInteractiveVisualStates) {
           const overRecords = btn.records.filter((r) => (r.states & 0x02) !== 0);
           const downRecords = btn.records.filter((r) => (r.states & 0x04) !== 0);
-          ensureVar(`${btnStateVarPfx}_hover`, 0, 0, 1);
-          ensureVar(`${btnStateVarPfx}_press`, 0, 0, 1);
           childGroups.push(`<g id="${btnDomId}-up">${renderBtnStateList(upRecords, 'up').join('')}</g>`);
-          dynamicBindings.push(
-            `    (:target "#${btnDomId}-up" :attr "display" :expr "(if (and (= ${btnStateVarPfx}_hover 0) (= ${btnStateVarPfx}_press 0)) 'inline' 'none')")`
-          );
           if (overRecords.length > 0) {
             childGroups.push(`<g id="${btnDomId}-over" display="none">${renderBtnStateList(overRecords, 'over').join('')}</g>`);
-            dynamicBindings.push(
-              `    (:target "#${btnDomId}-over" :attr "display" :expr "(if (and (> ${btnStateVarPfx}_hover 0) (= ${btnStateVarPfx}_press 0)) 'inline' 'none')")`
-            );
           }
           if (downRecords.length > 0) {
             childGroups.push(`<g id="${btnDomId}-down" display="none">${renderBtnStateList(downRecords, 'down').join('')}</g>`);
-            dynamicBindings.push(
-              `    (:target "#${btnDomId}-down" :attr "display" :expr "(if (> ${btnStateVarPfx}_press 0) 'inline' 'none')")`
-            );
           }
-          dynamicGestures.push(
-            `    (:hoverable :target "#${btnDomId}" :hover-var "${btnStateVarPfx}_hover" :press-var "${btnStateVarPfx}_press" :val 1 :leave-val 0)`
-          );
         } else {
           for (const rec of displayRecords.sort((a, b) => a.depth - b.depth)) {
             const inner = renderCharacterSvg(rec.characterId, `${btnDomId}-d${rec.depth}`, undefined, undefined, depth + 1, btnAncestors);
@@ -740,11 +796,18 @@ export function emitSwfStageAndAst(
             childGroups.push(`<g id="${btnDomId}-s${rec.depth}"${matAttr}${opAttr}>${inner}</g>`);
           }
         }
-        // Render invisible HitTest-only regions with pointer-events="all" so transparent Flash buttons remain clickable
-        for (const rec of hitOnlyRecords.sort((a, b) => a.depth - b.depth)) {
-          const inner = renderCharacterSvg(rec.characterId, `${btnDomId}-hit-d${rec.depth}`, undefined, undefined, depth + 1, btnAncestors);
-          const matAttr = rec.matrix ? ` transform="${formatMatrixAttr(rec.matrix)}"` : '';
-          childGroups.push(`<g id="${btnDomId}-hit-${rec.depth}" opacity="0" pointer-events="all"${matAttr}>${inner}</g>`);
+        // Render invisible HitTest-only regions inside #<btn>-hit with pointer-events="all" so transparent Flash buttons remain clickable
+        if (hitOnlyRecords.length > 0) {
+          const hitChildren = hitOnlyRecords
+            .slice()
+            .sort((a, b) => a.depth - b.depth)
+            .map((rec) => {
+              const inner = renderCharacterSvg(rec.characterId, `${btnDomId}-hit-d${rec.depth}`, undefined, undefined, depth + 1, btnAncestors);
+              const matAttr = rec.matrix ? ` transform="${formatMatrixAttr(rec.matrix)}"` : '';
+              return `<g id="${btnDomId}-hit-${rec.depth}" opacity="0" pointer-events="all"${matAttr}>${inner}</g>`;
+            })
+            .join('');
+          childGroups.push(`<g id="${btnDomId}-hit" opacity="0" pointer-events="all">${hitChildren}</g>`);
         }
         if (childGroups.length === 0 && btn.records.length > 0) {
           const rec = btn.records[0];
@@ -753,25 +816,35 @@ export function emitSwfStageAndAst(
           childGroups.push(`<g id="${btnDomId}-s${rec.depth}" pointer-events="all"${matAttr}>${inner}</g>`);
         }
         const btnChildren = childGroups.join('\n        ');
-        const btnPointerAttrs = hasInteractiveVisualStates
-          ? ` :hover-var "${btnStateVarPfx}_hover" :press-var "${btnStateVarPfx}_press"`
-          : '';
 
-        // Compile DefineButton / DefineButton2 actions into :on-click and :on-key gestures
+        if (useStateButtonSkill) {
+          liftedStateButtonsCount++;
+          const actionFragment = singleSkillAction ? ` ${singleSkillAction}` : '';
+          emittedButtonSkills.push(
+            `  (:use-skill "state-button" :btn "${btnStateVarPfx}" :target "#${btnDomId}" :up-target "#${btnDomId}-up" :over-target "#${btnDomId}-over" :down-target "#${btnDomId}-down" :hit-target "#${btnDomId}-hit" :label "SWF Button ${btn.buttonId}" :hover-tone ""${actionFragment})`
+          );
+        }
+
+        // Compile remaining complex DefineButton / DefineButton2 actions (multi-step, :if, :val-expr, or key triggers)
         for (const ba of btn.actions) {
           registerUsedKeys(ba.actionRecord.usedKeys);
-          const steps: string[] = [];
-          for (const st of ba.actionRecord.statements || []) {
-            steps.push(...emitStatementToGestureSteps(st, mainLabelMap));
-          }
-          if (steps.length > 0) {
-            const bodySteps = steps.length === 1 ? steps[0] : `(:seq ${steps.join(' ')})`;
-            if (ba.keyCode > 0) {
-              const keySpec = mapSwfButtonKeyCode(ba.keyCode);
-              dynamicGestures.push(`    (:on-key :code "${keySpec.domCode}" ${bodySteps})`);
+        }
+        if (singleSkillAction === null) {
+          const hitTargetAttr = hitOnlyRecords.length > 0 ? ` :hit-target "#${btnDomId}-hit"` : '';
+          for (const ba of btn.actions) {
+            const steps: string[] = [];
+            for (const st of ba.actionRecord.statements || []) {
+              steps.push(...emitStatementToGestureSteps(st, mainLabelMap));
             }
-            if (ba.isClick) {
-              dynamicGestures.push(`    (:on-click :target "#${btnDomId}"${btnPointerAttrs} ${bodySteps})`);
+            if (steps.length > 0) {
+              const bodySteps = steps.length === 1 ? steps[0] : `(:seq ${steps.join(' ')})`;
+              if (ba.keyCode > 0) {
+                const keySpec = mapSwfButtonKeyCode(ba.keyCode);
+                dynamicGestures.push(`    (:on-key :code "${keySpec.domCode}" ${bodySteps})`);
+              }
+              if (ba.isClick) {
+                dynamicGestures.push(`    (:on-click :target "#${btnDomId}"${hitTargetAttr} ${bodySteps})`);
+              }
             }
           }
         }
@@ -786,6 +859,7 @@ export function emitSwfStageAndAst(
 
     let strippedPreloaderFrames = 0;
     let entryFrame = 1;
+    let entryStops = false;
     let executionModel: 'sim-continuous' | 'sim-modal' | 'static-vector' = 'static-vector';
     let isComplexVmSwf = false;
 
@@ -1018,7 +1092,7 @@ export function emitSwfStageAndAst(
         activeDepthCharSets.get(tr.depth)!.add(tr.characterId);
       }
 
-      const entryStops = activeActionBlocks.some((ab) => ab.frame === entryFrame && ab.stops);
+      entryStops = activeActionBlocks.some((ab) => ab.frame === entryFrame && ab.stops);
       const hasInteractiveSimControls =
         buttons.size > 0 ||
         hasClipActions ||
@@ -1324,20 +1398,18 @@ export function emitSwfStageAndAst(
       }
 
       // Continuous sim_dt-paced timeline advancement across playable modes [entryFrame..totalFrames]:
-      // - While paused (swf_playing == 0), keep swf_anim_acc primed at frameStepSec so Play clicks respond on the next tick.
-      // - While playing, accumulate real sim_dt and step at the SWF's exact native FPS (refresh-rate independent),
-      //   wrapping strictly within [entryFrame..totalFrames] so stripped preloader frames are never re-entered.
+      // Deferred until Intent Lifter decides whether (:use-skill "frame-timeline" ...) owns the main timeline.
       if (playableFrameCount > 1) {
-        dynamicRules.push(
+        deferredMainTimelineRules.push(
           `    (:rule :var "swf_anim_acc" :when "(= swf_playing 0)" :expr "${frameStepSec}")`
         );
-        dynamicRules.push(
+        deferredMainTimelineRules.push(
           `    (:rule :var "swf_anim_acc" :when "(= swf_playing 1)" :expr "(+ swf_anim_acc sim_dt)")`
         );
-        dynamicRules.push(
+        deferredMainTimelineRules.push(
           `    (:rule :var "swf_frame" :when "(and (= swf_playing 1) (>= swf_anim_acc ${frameStepSec}))" :expr "(if (>= swf_frame ${totalFrames}) ${entryFrame} (+ swf_frame 1))")`
         );
-        dynamicRules.push(
+        deferredMainTimelineRules.push(
           `    (:rule :var "swf_anim_acc" :when "(and (= swf_playing 1) (>= swf_anim_acc ${frameStepSec}))" :expr "(- swf_anim_acc ${frameStepSec})")`
         );
       }
@@ -1374,8 +1446,8 @@ export function emitSwfStageAndAst(
         );
       });
 
-      // Advance swf_tick at end of each frame tick
-      dynamicRules.push(`    (:rule :var "swf_tick" :expr "(+ swf_tick 1)")`);
+      // Advance swf_tick at end of each frame tick (omitted when frame-timeline skill owns swf_tick)
+      deferredMainTimelineRules.push(`    (:rule :var "swf_tick" :expr "(+ swf_tick 1)")`);
       } // end !isComplexVmSwf
     }
 
@@ -1506,6 +1578,40 @@ export function emitSwfStageAndAst(
       bindingsAst = `  (:bindings (\n    (:target "#${targetId}" :attr "transform" :expr "'translate(' + (Math.sin(t * Math.PI * 2) * 40) + ', 0)'")\n  ))`;
     }
 
+    const hasAvm1Bytecode =
+      actionBlocks.some((a) => Boolean(a.rawBytecodeB64)) ||
+      initActions.length > 0 ||
+      Array.from(sprites.values()).some((sp) => sp.actions.some((a) => Boolean(a.rawBytecodeB64))) ||
+      Array.from(buttons.values()).some((b) => b.actions.some((a) => Boolean(a.actionRecord?.rawBytecodeB64))) ||
+      timelineFrames.some((tf) =>
+        Array.from(tf.entries.values()).some((e) =>
+          Boolean(e.clipActions?.some((ca) => Boolean(ca.actionRecord?.rawBytecodeB64)))
+        )
+      );
+    const isActionScript3 = Boolean(isAs3Flag || (hasDoAbcTag && !hasAvm1Bytecode));
+
+    const totalPoolSlotsPreLift = poolSlotsCreated.reduce((acc, p) => acc + p.count, 0);
+    const intentLiftOut = analyzeAndLiftSwfIntent({
+      ctx,
+      entryFrame,
+      entryStops,
+      totalFrames,
+      nativeFps,
+      isActionScript3,
+      isComplexVmSwf,
+      hasDynamicSwf: isDynamicSwf,
+      preferNativeIntentLift,
+      usedKeysCount: allUsedKeys.size,
+      poolSlotCount: totalPoolSlotsPreLift,
+      liftedStateButtonsCount,
+      emittedSpriteTimelines,
+      detectedGrids,
+    });
+
+    if (!intentLiftOut.useFrameTimelineSkill && deferredMainTimelineRules.length > 0) {
+      dynamicRules.push(...deferredMainTimelineRules);
+    }
+
     const rulesAst = dynamicRules.length > 0
       ? `\n  (:rules (\n${dynamicRules.join('\n')}\n  ))\n`
       : '';
@@ -1529,6 +1635,14 @@ export function emitSwfStageAndAst(
       });
     });
 
+    // When (:use-skill "frame-timeline" ...) owns the main timeline, omit duplicated raw timeline vars
+    if (intentLiftOut.useFrameTimelineSkill) {
+      varMap.delete('swf_frame');
+      varMap.delete('swf_playing');
+      varMap.delete('swf_anim_acc');
+      varMap.delete('swf_tick');
+    }
+
     let varsAst = '';
     if (varMap.size > 0) {
       const varLines: string[] = [];
@@ -1542,6 +1656,15 @@ export function emitSwfStageAndAst(
       });
       varsAst = `\n  (:vars (\n${varLines.join('\n')}\n  ))\n`;
     }
+
+    const skillChunks: string[] = [];
+    if (intentLiftOut.frameTimelineSkillAst) {
+      skillChunks.push(intentLiftOut.frameTimelineSkillAst.trimEnd());
+    }
+    if (emittedButtonSkills.length > 0) {
+      skillChunks.push(...emittedButtonSkills);
+    }
+    const skillsAst = skillChunks.length > 0 ? `\n${skillChunks.join('\n')}\n` : '';
 
     // :Sim-first design: never clutter interactive simulations with a raw Flash frame scrubber slider
     const inputsAst = '';
@@ -1608,34 +1731,6 @@ export function emitSwfStageAndAst(
     (:t 1.0 :title "Conclusion" :rule "Loop Reset")`;
 
     const controlsAst = `\n  (:controls (:param-hud :off) (:arrow-step :off) (:num-jump :off) (:space-play :off) (:scrub :off))\n`;
-
-    const hasAvm1Bytecode =
-      actionBlocks.some((a) => Boolean(a.rawBytecodeB64)) ||
-      initActions.length > 0 ||
-      Array.from(sprites.values()).some((sp) => sp.actions.some((a) => Boolean(a.rawBytecodeB64))) ||
-      Array.from(buttons.values()).some((b) => b.actions.some((a) => Boolean(a.actionRecord?.rawBytecodeB64))) ||
-      timelineFrames.some((tf) =>
-        Array.from(tf.entries.values()).some((e) =>
-          Boolean(e.clipActions?.some((ca) => Boolean(ca.actionRecord?.rawBytecodeB64)))
-        )
-      );
-    const isActionScript3 = Boolean(isAs3Flag || (hasDoAbcTag && !hasAvm1Bytecode));
-
-    const totalPoolSlotsPreLift = poolSlotsCreated.reduce((acc, p) => acc + p.count, 0);
-    const intentLiftOut = analyzeAndLiftSwfIntent({
-      ctx,
-      entryFrame,
-      totalFrames,
-      nativeFps,
-      isActionScript3,
-      isComplexVmSwf,
-      hasDynamicSwf: isDynamicSwf,
-      preferNativeIntentLift,
-      usedKeysCount: allUsedKeys.size,
-      poolSlotCount: totalPoolSlotsPreLift,
-      emittedSpriteTimelines,
-      detectedGrids,
-    });
 
     // Compact AVM1 Micro-VM Program Payload (Option 2: lazy-loaded pure-SVG AVM1 runtime)
     // Omitted completely when Static SWF Intent Lifter achieves 100% pure native .ast / .astb lifting!
@@ -1956,7 +2051,7 @@ export function emitSwfStageAndAst(
   :fps ${Math.round(frameRate) || 24}
   :stageWidth ${width}
   :stageHeight ${height}
-${controlsAst}${swfVmAst}${varsAst}${inputsAst}
+${controlsAst}${skillsAst}${swfVmAst}${varsAst}${inputsAst}
   (:static (
     (:element :target "#bg" :cache true)
     (:element :target "#swf-bg-card" :cache true)

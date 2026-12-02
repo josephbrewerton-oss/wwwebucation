@@ -1022,6 +1022,7 @@ async function runSimulations() {
     loadScript('ast-parser.js');
     loadScript('ast-bytecode-decoder.js');
     loadScript('ast-binding-runtime.js');
+    loadScript('site-gestures-profile.js');
     loadScript('ast-scene-mount.js');
     loadScript('ast-engine.js');
     loadScript('site-gestures-actions.js');
@@ -1134,6 +1135,27 @@ async function runSimulations() {
       engine.applyBindings(0, 0, false);
       return matches.length;
     };
+    const focusKeyDown = (domId: string, code: string, key = code) => {
+      const el = mockNodes.get(domId) || null;
+      sandbox.document.activeElement = el;
+      gestures.handleKeyDown({
+        code,
+        key,
+        repeat: false,
+        target: el || container,
+        preventDefault() {},
+        stopImmediatePropagation() {},
+      });
+      gestures.handleKeyUp({
+        code,
+        key,
+        target: el || container,
+        preventDefault() {},
+        stopImmediatePropagation() {},
+      });
+      sandbox.document.activeElement = null;
+      engine.applyBindings(0, 0, false);
+    };
 
     return {
       astbBytes,
@@ -1152,6 +1174,7 @@ async function runSimulations() {
       pointerUp,
       pointerLeave,
       clickButton,
+      focusKeyDown,
     };
   }
 
@@ -1981,8 +2004,8 @@ async function runSimulations() {
     if (!result.success) {
       errors.push(`swf-hover-button transpilation failed: ${result.error}`);
     } else {
-      if (!result.astSource.includes(':hoverable')) {
-        errors.push('Expected native :hoverable gesture emitted for Flash DefineButton2 with Over/Down states');
+      if (!result.astSource.includes('(:use-skill "state-button"')) {
+        errors.push('Expected reusable (:use-skill "state-button" ...) emitted for Flash DefineButton2 with Over/Down states');
       }
       const rt = createHeadlessSwfRuntime(result.astSource, result.svgMarkup);
       if (rt.mockNodes.get('swf-btn-40-up')?.getAttribute('display') !== 'inline') {
@@ -3691,12 +3714,152 @@ async function runSimulations() {
       }
     }
 
+    // Case E: Clean Multi-Frame Labeled SWF with Up/Over/Down + HitTest DefineButton2 ->
+    // Pure Native Parse-to-Run Skills (frame-timeline + state-button + declarative timeline-* actions, NO :swf-vm!)
+    {
+      const tw = new BitWriter();
+      writeTag(tw, 9, new Uint8Array([0x0f, 0x17, 0x2a]));
+      // Visual shapes for frames & button states
+      writeTag(tw, 2, buildRectShapeTag(1, 0, 0, 200, 120, [30, 41, 59]));   // Frame 1 panel
+      writeTag(tw, 2, buildRectShapeTag(2, 0, 0, 200, 120, [16, 185, 129])); // Frame 2 panel ("play")
+      writeTag(tw, 2, buildRectShapeTag(3, 0, 0, 200, 120, [245, 158, 11])); // Frame 3 panel ("win")
+      writeTag(tw, 2, buildRectShapeTag(4, 0, 0, 120, 40, [59, 130, 246]));  // Button Up
+      writeTag(tw, 2, buildRectShapeTag(5, 0, 0, 120, 40, [245, 158, 11]));  // Button Over
+      writeTag(tw, 2, buildRectShapeTag(6, 0, 0, 120, 40, [16, 185, 129]));  // Button Down
+      writeTag(tw, 2, buildRectShapeTag(7, 0, 0, 130, 50, [255, 255, 255])); // Invisible HitTest
+
+      // Button 30 (Frame 1): Up/Over/Down + HitTest -> gotoAndStop("play")
+      const gotoPlayAct = new Avm1Builder().gotoLabel('play').toByteArray();
+      writeTag(tw, 34, buildDefineButton2Tag(30, [
+        { states: 0x01, characterId: 4, depth: 1 },
+        { states: 0x02, characterId: 5, depth: 2 },
+        { states: 0x04, characterId: 6, depth: 3 },
+        { states: 0x08, characterId: 7, depth: 4 },
+      ], [{ condFlags: 0x0008, actions: gotoPlayAct }]));
+
+      // Button 31 (Frame 2): Up/Over -> nextFrame()
+      const nextFrameAct = new Uint8Array([0x04, 0x00]); // ActionNextFrame + ActionEnd
+      writeTag(tw, 34, buildDefineButton2Tag(31, [
+        { states: 0x01, characterId: 4, depth: 1 },
+        { states: 0x02, characterId: 5, depth: 2 },
+      ], [{ condFlags: 0x0008, actions: nextFrameAct }]));
+
+      // Button 32 (Frame 3): Up/Over -> play()
+      const playAct = new Uint8Array([0x06, 0x00]); // ActionPlay + ActionEnd
+      writeTag(tw, 34, buildDefineButton2Tag(32, [
+        { states: 0x01, characterId: 4, depth: 1 },
+        { states: 0x02, characterId: 5, depth: 2 },
+      ], [{ condFlags: 0x0008, actions: playAct }]));
+
+      // Frame 1 ("menu"): stop() + panel 1 + Button 30
+      const fLbl1 = new BitWriter(); fLbl1.writeString('menu');
+      writeTag(tw, SwfTagCode.FRAME_LABEL, fLbl1.toByteArray());
+      writeTag(tw, SwfTagCode.DO_ACTION, new Avm1Builder().stop().toByteArray());
+      writeTag(tw, 26, buildPlaceObject2Tag({ depth: 1, characterId: 1, matrix: { txPx: 40, tyPx: 40 } }));
+      writeTag(tw, 26, buildPlaceObject2Tag({ depth: 2, characterId: 30, matrix: { txPx: 300, tyPx: 140 } }));
+      writeTag(tw, 1, new Uint8Array(0)); // ShowFrame 1
+
+      // Frame 2 ("play"): panel 2 + Button 31
+      const fLbl2 = new BitWriter(); fLbl2.writeString('play');
+      writeTag(tw, SwfTagCode.FRAME_LABEL, fLbl2.toByteArray());
+      writeTag(tw, 28, buildRemoveObject2Tag(1));
+      writeTag(tw, 28, buildRemoveObject2Tag(2));
+      writeTag(tw, 26, buildPlaceObject2Tag({ depth: 1, characterId: 2, matrix: { txPx: 40, tyPx: 40 } }));
+      writeTag(tw, 26, buildPlaceObject2Tag({ depth: 2, characterId: 31, matrix: { txPx: 300, tyPx: 140 } }));
+      writeTag(tw, 1, new Uint8Array(0)); // ShowFrame 2
+
+      // Frame 3 ("win"): panel 3 + Button 32
+      const fLbl3 = new BitWriter(); fLbl3.writeString('win');
+      writeTag(tw, SwfTagCode.FRAME_LABEL, fLbl3.toByteArray());
+      writeTag(tw, 28, buildRemoveObject2Tag(1));
+      writeTag(tw, 28, buildRemoveObject2Tag(2));
+      writeTag(tw, 26, buildPlaceObject2Tag({ depth: 1, characterId: 3, matrix: { txPx: 40, tyPx: 40 } }));
+      writeTag(tw, 26, buildPlaceObject2Tag({ depth: 2, characterId: 32, matrix: { txPx: 300, tyPx: 140 } }));
+      writeTag(tw, 1, new Uint8Array(0)); // ShowFrame 3
+      writeTag(tw, 0, new Uint8Array(0)); // End
+
+      const swfBytes = assembleFwsSwf(640, 360, 10, 3, tw.toByteArray(), 8);
+      const res = await transpileSwfToAst(swfBytes, 'intent-pure-skills-timeline');
+      if (!res.success) {
+        errors.push(`Case E transpile failed: ${res.error}`);
+      } else {
+        const lift = res.metadata?.intentLift;
+        if (!lift || lift.liftMode !== 'pure-native-ast' || !lift.vmOmitted || !lift.canDropSwfVm) {
+          errors.push(`Case E expected pure-native-ast with vmOmitted=true, got ${JSON.stringify(lift)}`);
+        }
+        if (!lift?.liftedSkills?.includes('frame-timeline') || !lift?.liftedSkills?.includes('state-button')) {
+          errors.push(`Case E expected liftedSkills to include frame-timeline & state-button, got ${JSON.stringify(lift?.liftedSkills)}`);
+        }
+        if (lift?.nativePrimitives?.frameTimelines !== 1 || lift?.nativePrimitives?.stateButtons !== 3) {
+          errors.push(`Case E expected frameTimelines=1 & stateButtons=3, got ${JSON.stringify(lift?.nativePrimitives)}`);
+        }
+        if (res.astSource.includes('(:swf-vm')) {
+          errors.push('Case E must NOT embed (:swf-vm "...")');
+        }
+        if (res.astSource.includes('swf_anim_acc')) {
+          errors.push('Case E should use (:use-skill "frame-timeline" ...) instead of raw swf_anim_acc boilerplate');
+        }
+        if (!res.astSource.includes('(:use-skill "frame-timeline"') || !res.astSource.includes(':labels "menu=1,play=2,win=3"')) {
+          errors.push('Case E missing (:use-skill "frame-timeline" ... :labels "menu=1,play=2,win=3")');
+        }
+        if (!res.astSource.includes('(:use-skill "state-button"') || !res.astSource.includes(':action "timeline-goto"') || !res.astSource.includes(':frame-label "play"')) {
+          errors.push('Case E missing lifted state-button with declarative :action "timeline-goto" :frame-label "play"');
+        }
+        if (!res.svgMarkup.includes('id="swf-btn-30-hit" opacity="0" pointer-events="all"')) {
+          errors.push('Case E missing invisible HitTest wrapper #swf-btn-30-hit');
+        }
+
+        // End-to-end binary .astb compilation -> live runtime verification
+        const rt = createHeadlessSwfRuntime(res.astSource, res.svgMarkup);
+        if (!isAstBytecode(rt.astbBytes)) {
+          errors.push('Case E .astb binary missing ASTB magic header');
+        }
+        if (rt.engine.vars.swf_frame !== 1 || rt.engine.vars.swf_playing !== 0) {
+          errors.push(`Case E expected initial swf_frame=1 paused, got frame=${rt.engine.vars.swf_frame}, playing=${rt.engine.vars.swf_playing}`);
+        }
+        // Hover & click Button 30 -> Over state -> Down state + gotoAndStop("play") -> Frame 2 paused
+        rt.hover('swf-btn-30');
+        if (rt.mockNodes.get('swf-btn-30-over')?.getAttribute('display') !== 'inline') {
+          errors.push('Case E hover on #swf-btn-30 failed to show Over state via state-button skill');
+        }
+        rt.pointerDown('swf-btn-30');
+        if (rt.mockNodes.get('swf-btn-30-down')?.getAttribute('display') !== 'inline') {
+          errors.push('Case E pointerDown on #swf-btn-30 failed to show Down state');
+        }
+        rt.pointerUp();
+        if (rt.engine.vars.swf_frame !== 2 || rt.engine.vars.swf_playing !== 0) {
+          errors.push(`Case E Button 30 timeline-goto("play") expected frame=2 paused, got frame=${rt.engine.vars.swf_frame}, playing=${rt.engine.vars.swf_playing}`);
+        }
+        // Focused keyboard Enter on Button 31 -> timeline-next -> Frame 3
+        rt.focusKeyDown('swf-btn-31', 'Enter', 'Enter');
+        if (rt.engine.vars.swf_frame !== 3) {
+          errors.push(`Case E focused Enter on #swf-btn-31 timeline-next expected frame=3, got ${rt.engine.vars.swf_frame}`);
+        }
+        // Click Button 32 -> timeline-play -> 10 FPS playback wraps Frame 3 -> Frame 1 -> Frame 2 on 120Hz dt ticks
+        rt.clickButton('swf-btn-32');
+        if (rt.engine.vars.swf_playing !== 1) {
+          errors.push(`Case E Button 32 timeline-play expected swf_playing=1, got ${rt.engine.vars.swf_playing}`);
+        }
+        rt.tick(13, 1 / 120); // ~0.108s >= 0.1s at 10 FPS -> advances 3 -> 1
+        if (rt.engine.vars.swf_frame !== 1) {
+          errors.push(`Case E 120Hz frame-timeline playback expected wrap 3 -> 1, got frame=${rt.engine.vars.swf_frame}`);
+        }
+        rt.tick(12, 1 / 120); // another 0.1s -> advances 1 -> 2
+        if (rt.engine.vars.swf_frame !== 2) {
+          errors.push(`Case E 120Hz frame-timeline playback expected 1 -> 2, got frame=${rt.engine.vars.swf_frame}`);
+        }
+        if (rt.getPostMountDomAllocs() !== 0) {
+          errors.push(`Case E zero-GC DOM invariant violated: postMountDomAllocs=${rt.getPostMountDomAllocs()}`);
+        }
+      }
+    }
+
     const duration = performance.now() - start;
     reports.push({
-      name: 'Sim 26: Static SWF Intent Lifter (Pure Native .ast/.astb for Sprites, Buttons, Morphs, 2D Grids & Honest Hybrid-VM Fallback)',
+      name: 'Sim 26: Static SWF Intent Lifter (Pure Native .ast/.astb Skills: frame-timeline, state-button, Sprites, Morphs, 2D Grids & Honest Hybrid-VM Fallback)',
       passed: errors.length === 0,
       durationMs: duration,
-      details: 'Verified clean SWFs lift 100% into native .ast/.astb (:clip-timeline, :grid, zero-JS gestures) with zero (:swf-vm) payload and live ASTArcadeRuntime execution, while imperative AS1/AS2/AS3 SWFs fall back honestly to hybrid-vm.',
+      details: 'Verified clean SWFs lift 100% into native .ast/.astb reusable skills (frame-timeline, state-button, :clip-timeline, :grid, declarative timeline-* actions) with zero (:swf-vm) payload and live runtime execution, while imperative AS1/AS2/AS3 SWFs fall back honestly to hybrid-vm.',
       errors,
     });
   }
