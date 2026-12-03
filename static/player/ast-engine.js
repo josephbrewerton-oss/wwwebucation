@@ -1233,6 +1233,13 @@
       if (this._avm1Vm && typeof this._avm1Vm.reset === 'function' && !this._isMounting && (this._isResetting || this._avm1Vm._tickCount > 0 || this._avm1Vm._elapsedMs > 0)) {
         this._avm1Vm.reset();
       }
+      if (this.arcade && !this._isMounting) {
+        if (this._isResetting && typeof this.arcade.reset === 'function') {
+          this.arcade.reset();
+        } else if (typeof this.arcade.syncVars === 'function') {
+          this.arcade.syncVars();
+        }
+      }
       this.updateComputedVars();
       this.applyBindings(this.progress);
       this.emit('varchange', { name: '*', vars: { ...this.vars } });

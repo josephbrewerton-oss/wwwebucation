@@ -983,6 +983,8 @@
         node.style.visibility = strVal;
       } else if (attr === 'pointer-events') {
         node.style.pointerEvents = strVal;
+      } else if (attr === 'display' && node.style.display) {
+        node.style.display = strVal;
       }
     }
   }

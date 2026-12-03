@@ -406,6 +406,27 @@
     const vm = engine._swfVm || engine._avm1Vm;
     if (vm && typeof vm.handleForwardedKeyEvent === 'function') {
       vm.handleForwardedKeyEvent(kind, payload);
+      return;
+    }
+    if (engine.gestures) {
+      const syntheticEv = {
+        code: payload.code,
+        key: payload.key,
+        keyCode: payload.keyCode,
+        shiftKey: payload.shiftKey,
+        ctrlKey: false,
+        metaKey: false,
+        altKey: false,
+        repeat: payload.repeat,
+        target: null,
+        preventDefault: () => {},
+        stopImmediatePropagation: () => {},
+      };
+      if (kind === 'keydown' && typeof engine.gestures.handleKeyDown === 'function') {
+        engine.gestures.handleKeyDown(syntheticEv);
+      } else if (kind === 'keyup' && typeof engine.gestures.handleKeyUp === 'function') {
+        engine.gestures.handleKeyUp(syntheticEv);
+      }
     }
   };
 
