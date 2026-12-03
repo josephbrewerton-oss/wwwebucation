@@ -33,7 +33,9 @@
   const {
     SVG_NS,
     MAX_OPS_PER_TICK,
+    TICK_TIME_BUDGET_MS,
     MAX_CALL_DEPTH,
+    _nowMs,
     SAFE_DATA_IMAGE_RE,
     _as3GtScratch,
     createTraitRegistry,
@@ -132,6 +134,8 @@
       this._rtLastSvgNodes = 0;
       this._rtPeakSvgNodes = 0;
       this._budgetRemaining = MAX_OPS_PER_TICK;
+      this._tickDeadlineMs = _nowMs() + TICK_TIME_BUDGET_MS;
+      this._inTickBudget = false;
       this._callDepth = 0;
       this._framePool = new Array(MAX_CALL_DEPTH + 4);
       this._irCompiledCount = 0;
@@ -170,6 +174,11 @@
       this.rootClip = null; // alias for bridge/engine compatibility
 
       this._initBuiltinClasses();
+    }
+
+    _resetTickBudget(timeBudgetMs = TICK_TIME_BUDGET_MS) {
+      this._budgetRemaining = MAX_OPS_PER_TICK;
+      this._tickDeadlineMs = _nowMs() + timeBudgetMs;
     }
 
     // -------------------------------------------------------------------------
@@ -748,46 +757,51 @@
         this._container.appendChild(clipWrap);
       }
 
-      this._budgetRemaining = MAX_OPS_PER_TICK;
-      this.loaderInfo = new AS3LoaderInfo(this);
-      this._loaderCompleteDispatched = false;
-      this.stage = new AS3Stage(this, this.width, this.height, this.fps);
-      if (this._rootGroup) this.stage._svgEl = this._rootGroup;
-      this.setQuality(this._quality);
+      this._resetTickBudget();
+      this._inTickBudget = true;
+      try {
+        this.loaderInfo = new AS3LoaderInfo(this);
+        this._loaderCompleteDispatched = false;
+        this.stage = new AS3Stage(this, this.width, this.height, this.fps);
+        if (this._rootGroup) this.stage._svgEl = this._rootGroup;
+        this.setQuality(this._quality);
 
-      // Parse & execute DoABC scripts
-      this._loadAbcBlocks();
+        // Parse & execute DoABC scripts
+        this._loadAbcBlocks();
 
-      // Instantiate Document Class (SymbolClass charId === 0) or fallback root MovieClip
-      let docInst = null;
-      if (this.program.dc) {
-        const dcDesc = this._resolveClass(this.program.dc);
-        if (dcDesc) {
-          docInst = this._instantiateClass(dcDesc, []);
+        // Instantiate Document Class (SymbolClass charId === 0) or fallback root MovieClip
+        let docInst = null;
+        if (this.program.dc) {
+          const dcDesc = this._resolveClass(this.program.dc);
+          if (dcDesc) {
+            docInst = this._instantiateClass(dcDesc, []);
+          }
         }
+        if (!docInst) {
+          docInst = new AS3MovieClip(this, { fc: this.program.fc || 1, l: this.program.l || [], fr: this.program.fr || [] });
+          docInst._syncTimeline();
+        }
+
+        this.rootDoc = docInst;
+        this.rootClip = docInst;
+        this.rootClip._totalframes = docInst.totalFrames || this.program.fc || 1;
+        if (docInst.parent !== this.stage) this.stage.addChild(docInst);
+
+        if (doc) this.stage._syncSvg(doc);
+
+        // Register active AVM2 runtime for shared console debug inspection
+        if (!global.__SWF_DEBUG_STATE__) {
+          global.__SWF_DEBUG_STATE__ = { importSummary: { totalTagsParsed: 0, cachedDefsShapes: 0, skippedTagIds: [] }, activeRuntime: null };
+        }
+        global.__SWF_DEBUG_STATE__.activeRuntime = this;
+
+        // Register independently on Universal Media Input Bus (zero duplicate window listeners!)
+        this._bindUniversalInputSink();
+        this._mounted = true;
+        return this;
+      } finally {
+        this._inTickBudget = false;
       }
-      if (!docInst) {
-        docInst = new AS3MovieClip(this, { fc: this.program.fc || 1, l: this.program.l || [], fr: this.program.fr || [] });
-        docInst._syncTimeline();
-      }
-
-      this.rootDoc = docInst;
-      this.rootClip = docInst;
-      this.rootClip._totalframes = docInst.totalFrames || this.program.fc || 1;
-      if (docInst.parent !== this.stage) this.stage.addChild(docInst);
-
-      if (doc) this.stage._syncSvg(doc);
-
-      // Register active AVM2 runtime for shared console debug inspection
-      if (!global.__SWF_DEBUG_STATE__) {
-        global.__SWF_DEBUG_STATE__ = { importSummary: { totalTagsParsed: 0, cachedDefsShapes: 0, skippedTagIds: [] }, activeRuntime: null };
-      }
-      global.__SWF_DEBUG_STATE__.activeRuntime = this;
-
-      // Register independently on Universal Media Input Bus (zero duplicate window listeners!)
-      this._bindUniversalInputSink();
-      this._mounted = true;
-      return this;
     }
 
     getDebugReport() {
@@ -990,113 +1004,117 @@
 
     handleUniversalMediaInput(ev) {
       if (!this._mounted || !this.stage || !ev) return false;
-      this._budgetRemaining = MAX_OPS_PER_TICK;
+      this._resetTickBudget();
+      this._inTickBudget = true;
+      try {
+        if (ev.kind === 'release-all') {
+          this.releaseAllInputs();
+          return true;
+        }
 
-      if (ev.kind === 'release-all') {
-        this.releaseAllInputs();
-        return true;
+        if (ev.kind === 'key-down' || ev.kind === 'key-up') {
+          const prevFrame = this.rootDoc ? this.rootDoc.currentFrame : 1;
+          const prevPlaying = this.rootDoc ? Boolean(this.rootDoc._playing) : false;
+          const kc = Number(ev.keyCode) || decodeKeyCode(ev.key, ev.code);
+          const ch = typeof ev.key === 'string' && ev.key.length === 1 ? ev.key.charCodeAt(0) : 0;
+          if (ev.kind === 'key-down') {
+            this._keysDown.add(kc);
+            if (this.stage.focus && this.stage.focus._type === 'input') {
+              this.stage.focus._handleCharInput(ev.key);
+            }
+          } else {
+            this._keysDown.delete(kc);
+          }
+          const kbEv = new AS3KeyboardEvent(
+            ev.kind === 'key-down' ? AS3KeyboardEvent.KEY_DOWN : AS3KeyboardEvent.KEY_UP,
+            true,
+            false,
+            ch,
+            kc
+          );
+          kbEv.ctrlKey = Boolean(ev.ctrlKey);
+          kbEv.shiftKey = Boolean(ev.shiftKey);
+          kbEv.altKey = Boolean(ev.altKey);
+          const target = this.stage.focus || this.stage;
+          target.dispatchEvent(kbEv);
+          if (this._doc) this.stage._syncSvg(this._doc);
+          if (this.rootDoc && ((this.rootDoc.currentFrame !== prevFrame) || (!prevPlaying && this.rootDoc._playing))) {
+            if (this.engine && !this.engine.isPlaying && typeof this.engine.play === 'function') {
+              this.engine.play();
+            }
+          }
+          return true;
+        }
+
+        if (ev.kind === 'pointer-move' || ev.kind === 'pointer-down' || ev.kind === 'pointer-up' || ev.kind === 'wheel') {
+          const prevFrame = this.rootDoc ? this.rootDoc.currentFrame : 1;
+          const prevPlaying = this.rootDoc ? Boolean(this.rootDoc._playing) : false;
+          if (Number.isFinite(ev.stageX)) this._mouseX = ev.stageX;
+          if (Number.isFinite(ev.stageY)) this._mouseY = ev.stageY;
+
+          if (this._dragTarget && ev.kind === 'pointer-move') {
+            this._dragTarget.x = this._mouseX;
+            this._dragTarget.y = this._mouseY;
+          }
+
+          const target = this._hitTestDeepest(this.stage, this._mouseX, this._mouseY) || this.stage;
+          const g = target._getGlobalPosition ? target._getGlobalPosition() : { x: 0, y: 0 };
+          const lx = this._mouseX - g.x;
+          const ly = this._mouseY - g.y;
+
+          try {
+            if (ev.kind === 'pointer-down') {
+              this._pressedTarget = target;
+              if (target instanceof AS3SimpleButton && target.enabled) {
+                target._state = 'down';
+              }
+              if (target instanceof AS3TextField && target.type === 'input') {
+                this.stage.focus = target;
+              } else if (this.stage.focus) {
+                this.stage.focus = null;
+              }
+              target.dispatchEvent(new AS3MouseEvent(AS3MouseEvent.MOUSE_DOWN, true, false, lx, ly, this._mouseX, this._mouseY));
+            } else if (ev.kind === 'pointer-up') {
+              const pressed = this._pressedTarget;
+              this._pressedTarget = null;
+              if (pressed instanceof AS3SimpleButton) {
+                pressed._state = pressed === target ? 'over' : 'up';
+              }
+              target.dispatchEvent(new AS3MouseEvent(AS3MouseEvent.MOUSE_UP, true, false, lx, ly, this._mouseX, this._mouseY));
+              let clickTarget = target;
+              if (pressed && pressed !== target && pressed instanceof AS3SimpleButton && pressed.enabled && pressed.hitTestPoint(this._mouseX, this._mouseY)) {
+                clickTarget = pressed;
+              }
+              clickTarget.dispatchEvent(new AS3MouseEvent(AS3MouseEvent.CLICK, true, false, lx, ly, this._mouseX, this._mouseY));
+            } else if (ev.kind === 'pointer-move') {
+              if (this._hoverTarget && this._hoverTarget !== target && this._hoverTarget instanceof AS3SimpleButton) {
+                this._hoverTarget._state = 'up';
+              }
+              this._hoverTarget = target;
+              if (target instanceof AS3SimpleButton && target.enabled) {
+                target._state = this._pressedTarget === target ? 'down' : 'over';
+              }
+              target.dispatchEvent(new AS3MouseEvent(AS3MouseEvent.MOUSE_MOVE, true, false, lx, ly, this._mouseX, this._mouseY));
+            } else if (ev.kind === 'wheel') {
+              target.dispatchEvent(new AS3MouseEvent(AS3MouseEvent.MOUSE_WHEEL, true, false, lx, ly, this._mouseX, this._mouseY, ev.deltaY || 0));
+            }
+          } catch (err) {
+            const msg = err && err.message ? err.message : String(err);
+            if (this._rtErrors.size < 16) this._rtErrors.add(msg.slice(0, 120));
+          }
+          if (this._doc) this.stage._syncSvg(this._doc);
+          if (this.rootDoc && ((this.rootDoc.currentFrame !== prevFrame) || (!prevPlaying && this.rootDoc._playing))) {
+            if (this.engine && !this.engine.isPlaying && typeof this.engine.play === 'function') {
+              this.engine.play();
+            }
+          }
+          return true;
+        }
+
+        return false;
+      } finally {
+        this._inTickBudget = false;
       }
-
-      if (ev.kind === 'key-down' || ev.kind === 'key-up') {
-        const prevFrame = this.rootDoc ? this.rootDoc.currentFrame : 1;
-        const prevPlaying = this.rootDoc ? Boolean(this.rootDoc._playing) : false;
-        const kc = Number(ev.keyCode) || decodeKeyCode(ev.key, ev.code);
-        const ch = typeof ev.key === 'string' && ev.key.length === 1 ? ev.key.charCodeAt(0) : 0;
-        if (ev.kind === 'key-down') {
-          this._keysDown.add(kc);
-          if (this.stage.focus && this.stage.focus._type === 'input') {
-            this.stage.focus._handleCharInput(ev.key);
-          }
-        } else {
-          this._keysDown.delete(kc);
-        }
-        const kbEv = new AS3KeyboardEvent(
-          ev.kind === 'key-down' ? AS3KeyboardEvent.KEY_DOWN : AS3KeyboardEvent.KEY_UP,
-          true,
-          false,
-          ch,
-          kc
-        );
-        kbEv.ctrlKey = Boolean(ev.ctrlKey);
-        kbEv.shiftKey = Boolean(ev.shiftKey);
-        kbEv.altKey = Boolean(ev.altKey);
-        const target = this.stage.focus || this.stage;
-        target.dispatchEvent(kbEv);
-        if (this._doc) this.stage._syncSvg(this._doc);
-        if (this.rootDoc && ((this.rootDoc.currentFrame !== prevFrame) || (!prevPlaying && this.rootDoc._playing))) {
-          if (this.engine && !this.engine.isPlaying && typeof this.engine.play === 'function') {
-            this.engine.play();
-          }
-        }
-        return true;
-      }
-
-      if (ev.kind === 'pointer-move' || ev.kind === 'pointer-down' || ev.kind === 'pointer-up' || ev.kind === 'wheel') {
-        const prevFrame = this.rootDoc ? this.rootDoc.currentFrame : 1;
-        const prevPlaying = this.rootDoc ? Boolean(this.rootDoc._playing) : false;
-        if (Number.isFinite(ev.stageX)) this._mouseX = ev.stageX;
-        if (Number.isFinite(ev.stageY)) this._mouseY = ev.stageY;
-
-        if (this._dragTarget && ev.kind === 'pointer-move') {
-          this._dragTarget.x = this._mouseX;
-          this._dragTarget.y = this._mouseY;
-        }
-
-        const target = this._hitTestDeepest(this.stage, this._mouseX, this._mouseY) || this.stage;
-        const g = target._getGlobalPosition ? target._getGlobalPosition() : { x: 0, y: 0 };
-        const lx = this._mouseX - g.x;
-        const ly = this._mouseY - g.y;
-
-        try {
-          if (ev.kind === 'pointer-down') {
-            this._pressedTarget = target;
-            if (target instanceof AS3SimpleButton && target.enabled) {
-              target._state = 'down';
-            }
-            if (target instanceof AS3TextField && target.type === 'input') {
-              this.stage.focus = target;
-            } else if (this.stage.focus) {
-              this.stage.focus = null;
-            }
-            target.dispatchEvent(new AS3MouseEvent(AS3MouseEvent.MOUSE_DOWN, true, false, lx, ly, this._mouseX, this._mouseY));
-          } else if (ev.kind === 'pointer-up') {
-            const pressed = this._pressedTarget;
-            this._pressedTarget = null;
-            if (pressed instanceof AS3SimpleButton) {
-              pressed._state = pressed === target ? 'over' : 'up';
-            }
-            target.dispatchEvent(new AS3MouseEvent(AS3MouseEvent.MOUSE_UP, true, false, lx, ly, this._mouseX, this._mouseY));
-            let clickTarget = target;
-            if (pressed && pressed !== target && pressed instanceof AS3SimpleButton && pressed.enabled && pressed.hitTestPoint(this._mouseX, this._mouseY)) {
-              clickTarget = pressed;
-            }
-            clickTarget.dispatchEvent(new AS3MouseEvent(AS3MouseEvent.CLICK, true, false, lx, ly, this._mouseX, this._mouseY));
-          } else if (ev.kind === 'pointer-move') {
-            if (this._hoverTarget && this._hoverTarget !== target && this._hoverTarget instanceof AS3SimpleButton) {
-              this._hoverTarget._state = 'up';
-            }
-            this._hoverTarget = target;
-            if (target instanceof AS3SimpleButton && target.enabled) {
-              target._state = this._pressedTarget === target ? 'down' : 'over';
-            }
-            target.dispatchEvent(new AS3MouseEvent(AS3MouseEvent.MOUSE_MOVE, true, false, lx, ly, this._mouseX, this._mouseY));
-          } else if (ev.kind === 'wheel') {
-            target.dispatchEvent(new AS3MouseEvent(AS3MouseEvent.MOUSE_WHEEL, true, false, lx, ly, this._mouseX, this._mouseY, ev.deltaY || 0));
-          }
-        } catch (err) {
-          const msg = err && err.message ? err.message : String(err);
-          if (this._rtErrors.size < 16) this._rtErrors.add(msg.slice(0, 120));
-        }
-        if (this._doc) this.stage._syncSvg(this._doc);
-        if (this.rootDoc && ((this.rootDoc.currentFrame !== prevFrame) || (!prevPlaying && this.rootDoc._playing))) {
-          if (this.engine && !this.engine.isPlaying && typeof this.engine.play === 'function') {
-            this.engine.play();
-          }
-        }
-        return true;
-      }
-
-      return false;
     }
 
     handleForwardedKeyEvent(kind, payload) {
@@ -1144,79 +1162,83 @@
       const safeDt = clampNum(dtSec, 0, 0.1);
       const dtMs = safeDt * 1000;
       this._elapsedMs += dtMs;
-      this._budgetRemaining = MAX_OPS_PER_TICK;
-
-      // Update active Timers
-      if (this._timers.size > 0) {
-        this._timers.forEach((tmr) => {
-          if (tmr && tmr.running) {
-            try { tmr._step(dtMs); } catch (err) {
-              const msg = err && err.message ? err.message : String(err);
-              if (this._rtErrors.size < 16) this._rtErrors.add(msg.slice(0, 120));
+      this._resetTickBudget();
+      this._inTickBudget = true;
+      try {
+        // Update active Timers
+        if (this._timers.size > 0) {
+          this._timers.forEach((tmr) => {
+            if (tmr && tmr.running) {
+              try { tmr._step(dtMs); } catch (err) {
+                const msg = err && err.message ? err.message : String(err);
+                if (this._rtErrors.size < 16) this._rtErrors.add(msg.slice(0, 120));
+              }
             }
-          }
-        });
-      }
-
-      // Update setTimeout / setInterval
-      if (this._intervals.size > 0) {
-        this._intervals.forEach((item, id) => {
-          item.acc += dtMs;
-          if (item.acc >= item.delay) {
-            item.acc -= item.delay;
-            if (item.once) this._intervals.delete(id);
-            try { item.fn(); } catch (_) {}
-          }
-        });
-      }
-
-      const framePeriod = 1 / Math.max(1, Math.min(60, this.fps || 24));
-      this._frameAccSec += safeDt;
-      let steps = 0;
-      while (this._frameAccSec >= framePeriod - 1e-6 && steps < 4) {
-        this._frameAccSec -= framePeriod;
-        this._tickCount++;
-        steps++;
-        const rtT0 = this._nowMs();
-        try {
-          if (this.rootDoc && typeof this.rootDoc._stepTimeline === 'function') {
-            this.rootDoc._stepTimeline();
-          }
-          // Fire root LoaderInfo PROGRESS + INIT + COMPLETE once Frame 1 scripts have registered listeners
-          if (!this._loaderCompleteDispatched && this.loaderInfo) {
-            this._loaderCompleteDispatched = true;
-            try {
-              this.loaderInfo.dispatchEvent(new AS3ProgressEvent(
-                AS3ProgressEvent.PROGRESS, false, false, this.loaderInfo.bytesLoaded, this.loaderInfo.bytesTotal
-              ));
-              this.loaderInfo.dispatchEvent(new AS3Event(AS3Event.INIT, false));
-              this.loaderInfo.dispatchEvent(new AS3Event(AS3Event.COMPLETE, false));
-            } catch (err) {
-              const msg = `loaderInfo COMPLETE dispatch error: ${err && err.message ? err.message : err}`;
-              if (this._rtErrors.size < 16) this._rtErrors.add(msg.slice(0, 120));
-            }
-          }
-          this._dispatchAllEnterFrame();
-          if (this.stage && this.stage._invalidated) {
-            this.stage._invalidated = false;
-            this.stage.dispatchEvent(new AS3Event(AS3Event.RENDER, false));
-          }
-        } catch (err) {
-          const msg = err && err.message ? err.message : String(err);
-          if (this._rtErrors.size < 16) this._rtErrors.add(msg.slice(0, 120));
+          });
         }
-        const isLastExpectedStep = steps >= 4 || (this._frameAccSec < framePeriod - 1e-6);
-        if (isLastExpectedStep && this._doc && this.stage._subtreeDirty) {
+
+        // Update setTimeout / setInterval
+        if (this._intervals.size > 0) {
+          this._intervals.forEach((item, id) => {
+            item.acc += dtMs;
+            if (item.acc >= item.delay) {
+              item.acc -= item.delay;
+              if (item.once) this._intervals.delete(id);
+              try { item.fn(); } catch (_) {}
+            }
+          });
+        }
+
+        const framePeriod = 1 / Math.max(1, Math.min(60, this.fps || 24));
+        this._frameAccSec += safeDt;
+        let steps = 0;
+        while (this._frameAccSec >= framePeriod - 1e-6 && steps < 4) {
+          this._frameAccSec -= framePeriod;
+          this._tickCount++;
+          steps++;
+          const rtT0 = this._nowMs();
+          try {
+            if (this.rootDoc && typeof this.rootDoc._stepTimeline === 'function') {
+              this.rootDoc._stepTimeline();
+            }
+            // Fire root LoaderInfo PROGRESS + INIT + COMPLETE once Frame 1 scripts have registered listeners
+            if (!this._loaderCompleteDispatched && this.loaderInfo) {
+              this._loaderCompleteDispatched = true;
+              try {
+                this.loaderInfo.dispatchEvent(new AS3ProgressEvent(
+                  AS3ProgressEvent.PROGRESS, false, false, this.loaderInfo.bytesLoaded, this.loaderInfo.bytesTotal
+                ));
+                this.loaderInfo.dispatchEvent(new AS3Event(AS3Event.INIT, false));
+                this.loaderInfo.dispatchEvent(new AS3Event(AS3Event.COMPLETE, false));
+              } catch (err) {
+                const msg = `loaderInfo COMPLETE dispatch error: ${err && err.message ? err.message : err}`;
+                if (this._rtErrors.size < 16) this._rtErrors.add(msg.slice(0, 120));
+              }
+            }
+            this._dispatchAllEnterFrame();
+            if (this.stage && this.stage._invalidated) {
+              this.stage._invalidated = false;
+              this.stage.dispatchEvent(new AS3Event(AS3Event.RENDER, false));
+            }
+          } catch (err) {
+            const msg = err && err.message ? err.message : String(err);
+            if (this._rtErrors.size < 16) this._rtErrors.add(msg.slice(0, 120));
+          }
+          const isLastExpectedStep = steps >= 4 || (this._frameAccSec < framePeriod - 1e-6);
+          if (isLastExpectedStep && this._doc && this.stage._subtreeDirty) {
+            this.stage._syncSvg(this._doc);
+          }
+          this._recordRtFrameTiming(this._nowMs() - rtT0);
+        }
+
+        if (this._doc && this.stage._subtreeDirty) {
           this.stage._syncSvg(this._doc);
         }
-        this._recordRtFrameTiming(this._nowMs() - rtT0);
-      }
-
-      if (this._doc && this.stage._subtreeDirty) {
-        this.stage._syncSvg(this._doc);
-      }
-      if (steps > 0 || (!this._rtVerdictSent && this._elapsedMs >= 1800)) {
-        this._maybeEmitRuntimeVerdict();
+        if (steps > 0 || (!this._rtVerdictSent && this._elapsedMs >= 1800)) {
+          this._maybeEmitRuntimeVerdict();
+        }
+      } finally {
+        this._inTickBudget = false;
       }
     }
 

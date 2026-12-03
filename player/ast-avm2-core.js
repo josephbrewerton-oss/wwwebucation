@@ -13,7 +13,9 @@
   const SVG_NS = 'http://www.w3.org/2000/svg';
   const MAX_OPS_PER_CALL = 40000000;
   const MAX_OPS_PER_TICK = 50000000;
+  const TICK_TIME_BUDGET_MS = 200;
   const MAX_CALL_DEPTH = 96;
+  function _nowMs() { return SWF_SHARED.nowMs ? SWF_SHARED.nowMs() : Date.now(); }
   const SAFE_DATA_IMAGE_RE = /^data:image\/(png|jpeg|jpg|gif|webp);base64,[A-Za-z0-9+/=\s]+$/i;
   const _EMPTY_ARGS = Object.freeze([]);
   class AVM2ThrownValue {
@@ -1098,7 +1100,9 @@
     SVG_NS,
     MAX_OPS_PER_CALL,
     MAX_OPS_PER_TICK,
+    TICK_TIME_BUDGET_MS,
     MAX_CALL_DEPTH,
+    _nowMs,
     SAFE_DATA_IMAGE_RE,
     _EMPTY_ARGS,
     AVM2ThrownValue,
