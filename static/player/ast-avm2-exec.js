@@ -12,7 +12,9 @@
   const {
     MAX_OPS_PER_CALL,
     MAX_OPS_PER_TICK,
+    TICK_TIME_BUDGET_MS,
     MAX_CALL_DEPTH,
+    _nowMs,
     _EMPTY_ARGS,
     AVM2ThrownValue,
     AVM2BudgetExceededError,
@@ -537,14 +539,14 @@
         for (let i = 0; i < instCount; i++) emitInst(i, instCount);
         lines.push('return undefined;');
       } else {
-        lines.push('let bb = 0;');
+        lines.push('let bb = 0, nextTimeCheck = 16384;');
         lines.push('while (true) { switch (bb) {');
         for (let b = 0; b < blockStart.length; b++) {
           const start = blockStart[b];
           const end = b + 1 < blockStart.length ? blockStart[b + 1] : instCount;
           const bLen = end - start;
           lines.push(`case ${b}:`);
-          lines.push(`callOps += ${bLen}; rt._budgetRemaining -= ${bLen}; if (callOps > MAX_OPS || rt._budgetRemaining <= 0) { rt._budgetHits++; throw new BudgetErr(MAX_TICK); }`);
+          lines.push(`callOps += ${bLen}; rt._budgetRemaining -= ${bLen}; if (callOps > MAX_OPS || rt._budgetRemaining <= 0 || (callOps >= nextTimeCheck && ((nextTimeCheck = callOps + 16384), nowMs() > rt._tickDeadlineMs))) { rt._budgetHits++; throw new BudgetErr(MAX_TICK); }`);
           for (let i = start; i < end; i++) emitInst(i, end);
           const lastOp = ops[end - 1];
           if (lastOp !== 0x10 && lastOp !== 0x47 && lastOp !== 0x48 && lastOp !== 0x03) {
@@ -556,7 +558,7 @@
 
       try {
         const fn = new Function(
-          'rt', 'abc', 'cpool', 'mnCache', 'opts', 'ownerCls', 'thisObj', 'args', 'outerScopes', 'frame', 'BudgetErr', 'ThrownVal', 'escElem', 'escAttr', 'MAX_OPS', 'MAX_TICK', '_EMPTY',
+          'rt', 'abc', 'cpool', 'mnCache', 'opts', 'ownerCls', 'thisObj', 'args', 'outerScopes', 'frame', 'BudgetErr', 'ThrownVal', 'escElem', 'escAttr', 'MAX_OPS', 'MAX_TICK', '_EMPTY', 'nowMs',
           lines.join('\n')
         );
         method._jitFn = fn;
@@ -585,6 +587,12 @@
         this._tryCompileMethodToJs(abc, method, ir);
       }
 
+      const ownDeadline = this._callDepth === 0 && !this._inTickBudget;
+      if (ownDeadline) {
+        this._inTickBudget = true;
+        this._tickDeadlineMs = _nowMs() + TICK_TIME_BUDGET_MS;
+      }
+
       const frame = this._getFrame(this._callDepth);
       this._callDepth++;
 
@@ -595,7 +603,7 @@
           return method._jitFn(
             this, abc, abc.cpool, ir.mnCache, method.optionals, ownerClass || null,
             thisObj, args, outerScopes, frame, AVM2BudgetExceededError, AVM2ThrownValue,
-            _escapeXmlElem, _escapeXmlAttr, MAX_OPS_PER_CALL, MAX_OPS_PER_TICK, _EMPTY_ARGS
+            _escapeXmlElem, _escapeXmlAttr, MAX_OPS_PER_CALL, MAX_OPS_PER_TICK, _EMPTY_ARGS, _nowMs
           );
         } catch (err) {
           if (err instanceof AVM2BudgetExceededError) throw err;
@@ -610,6 +618,7 @@
           frame.stack.length = 0;
           frame.scopes.length = 0;
           this._callDepth--;
+          if (ownDeadline) this._inTickBudget = false;
         }
       }
 
@@ -652,7 +661,7 @@
 
       try {
         while (ip < instCount) {
-          if (++callOps > MAX_OPS_PER_CALL || --this._budgetRemaining <= 0) {
+          if (++callOps > MAX_OPS_PER_CALL || --this._budgetRemaining <= 0 || ((callOps & 0x3fff) === 0 && _nowMs() > this._tickDeadlineMs)) {
             this._budgetHits++;
             throw new AVM2BudgetExceededError(MAX_OPS_PER_TICK);
           }
@@ -1123,6 +1132,7 @@
         stack.length = 0;
         scopes.length = 0;
         this._callDepth--;
+        if (ownDeadline) this._inTickBudget = false;
       }
       return undefined;
     }

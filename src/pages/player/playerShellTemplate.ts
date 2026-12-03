@@ -15,7 +15,6 @@ import {
 import {
   CORE_PLAYABLE_LABS,
   HIDDEN_EXTRAS_COUNT,
-  buildOptionsHtml,
   buildPlayerSrc,
   escapeHtml,
   getNormalizedSubject,
@@ -49,7 +48,6 @@ export function renderPlayerShellHtml(params: PlayerShellTemplateParams): string
     activeFormat,
   } = params;
 
-  const optionsHtml = buildOptionsHtml(activePreset);
   const safeBase = escapeHtml(base);
   const safeStage = escapeHtml(meta.stage || '');
   const safeType = escapeHtml(meta.type || 'Sim');
@@ -165,9 +163,7 @@ export function renderPlayerShellHtml(params: PlayerShellTemplateParams): string
           <label for="player-sim-selector" style="font-size:0.76rem; font-weight:800; color:#94a3b8; white-space:nowrap;">
             📚 Activity:
           </label>
-          <select id="player-sim-selector" style="padding:4px 10px; border-radius:6px; background:#0f172a; color:#ffffff; border:1px solid #0284c7; font-size:0.8rem; font-weight:700; cursor:pointer; outline:none; max-width:280px;">
-            ${optionsHtml}
-          </select>
+          <select id="player-sim-selector" style="padding:4px 10px; border-radius:6px; background:#0f172a; color:#ffffff; border:1px solid #0284c7; font-size:0.8rem; font-weight:700; cursor:pointer; outline:none; max-width:280px;"></select>
         </div>
 
         <div style="display:inline-flex; align-items:center; gap:8px; flex-shrink:0; flex-wrap:wrap;">
@@ -243,7 +239,7 @@ export function renderPlayerShellHtml(params: PlayerShellTemplateParams): string
           <span style="font-size:0.82rem; color:#cbd5e1; margin-left:4px;">This simulation is part of our Catholic faith formation and sacred liturgical curriculum.</span>
         </div>
       </div>
-      <a href="${base}catholic-life?tab=altar-anatomy" style="padding:5px 12px; border-radius:6px; background:#ca8a04; color:#ffffff; text-decoration:none; font-weight:700; font-size:0.78rem;">
+      <a href="${safeBase}catholic-life?tab=altar-anatomy" style="padding:5px 12px; border-radius:6px; background:#ca8a04; color:#ffffff; text-decoration:none; font-weight:700; font-size:0.78rem;">
         Open High Altar &amp; Latin Chapel &rarr;
       </a>
     </div>
@@ -354,7 +350,7 @@ export function renderPlayerShellHtml(params: PlayerShellTemplateParams): string
         </div>
       </div>
       <div style="display:flex; gap:8px;">
-        <a href="${base}news" style="padding:6px 12px; border-radius:6px; background:#1e293b; border:1px solid #334155; color:#f8fafc; font-size:0.78rem; font-weight:700; text-decoration:none;">Portal Updates &amp; Notes &rarr;</a>
+        <a href="${safeBase}news" style="padding:6px 12px; border-radius:6px; background:#1e293b; border:1px solid #334155; color:#f8fafc; font-size:0.78rem; font-weight:700; text-decoration:none;">Portal Updates &amp; Notes &rarr;</a>
       </div>
     </div>
   `;

@@ -28,11 +28,10 @@ import {
 } from '../utils/cartridgeIntegrity';
 import {
   ALL_BUILTIN_PRESETS,
-  buildCatalogGridHtml,
-  buildIntegrityReadoutHtml,
-  buildOptionsHtml,
+  buildCatalogGridFragment,
+  buildIntegrityReadoutFragment,
+  buildOptionsFragment,
   buildPlayerSrc,
-  escapeHtml,
   getAllAvailablePresets,
   getNormalizedSubject,
   getPresetMeta,
@@ -310,14 +309,15 @@ export function renderPlayerPage(): HTMLElement {
 
   function refreshDropdown() {
     if (dom.select) {
-      dom.select.innerHTML = buildOptionsHtml(state.activePreset);
+      dom.select.replaceChildren(buildOptionsFragment(state.activePreset));
       dom.select.value = state.activePreset;
     }
   }
+  refreshDropdown();
 
   function renderIntegrityReadoutContent(presetId: string, liveInfo?: Record<string, any> | null) {
     if (!dom.integrityReadoutBodyEl) return;
-    dom.integrityReadoutBodyEl.innerHTML = buildIntegrityReadoutHtml(presetId, liveInfo);
+    dom.integrityReadoutBodyEl.replaceChildren(buildIntegrityReadoutFragment(presetId, liveInfo));
   }
 
   function updateHostIntegrityBadge(presetId: string, liveInfo?: Record<string, any> | null) {
@@ -599,20 +599,24 @@ export function renderPlayerPage(): HTMLElement {
     }
 
     dom.recentStripEl.style.display = 'flex';
-    dom.recentStripEl.innerHTML = `
-      <span style="color:#64748b; font-weight:700;">Recently opened:</span>
-      ${items.map((p) => `
-        <button type="button" class="recent-lab-btn" data-id="${escapeHtml(p.id)}" style="padding:3px 10px; border-radius:6px; border:1px solid #e2e8f0; background:#f8fafc; color:#0f172a; font-size:0.76rem; font-weight:600; cursor:pointer; max-width:220px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">
-          ${escapeHtml(p.label)}
-        </button>
-      `).join('')}
-    `;
-    dom.recentStripEl.querySelectorAll('.recent-lab-btn').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        const id = btn.getAttribute('data-id');
-        if (id) updatePreset(id);
-      });
-    });
+    const recentFrag = document.createDocumentFragment();
+    const labelSpan = document.createElement('span');
+    labelSpan.style.cssText = 'color:#64748b; font-weight:700;';
+    labelSpan.textContent = 'Recently opened:';
+    recentFrag.appendChild(labelSpan);
+
+    for (const p of items) {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'recent-lab-btn';
+      btn.setAttribute('data-id', p.id);
+      btn.style.cssText =
+        'padding:3px 10px; border-radius:6px; border:1px solid #e2e8f0; background:#f8fafc; color:#0f172a; font-size:0.76rem; font-weight:600; cursor:pointer; max-width:220px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;';
+      btn.textContent = p.label;
+      btn.addEventListener('click', () => updatePreset(p.id));
+      recentFrag.appendChild(btn);
+    }
+    dom.recentStripEl.replaceChildren(recentFrag);
   }
 
   function syncSubjectTabStyles() {
@@ -667,12 +671,14 @@ export function renderPlayerPage(): HTMLElement {
       dom.resultsSummaryEl.textContent = `Showing ${filtered.length} of ${allAvailable.length} ${scopeLabel} · 🛡️ ${getTotalCertifiedCartridges()} Verified to St Joseph's Curriculum (Master SHA-256: ${masterShort}…)`;
     }
 
-    dom.gridContainer.innerHTML = buildCatalogGridHtml({
-      filtered,
-      isStageOpen: state.isStageOpen,
-      activePreset: state.activePreset,
-      activeSubject,
-    });
+    dom.gridContainer.replaceChildren(
+      buildCatalogGridFragment({
+        filtered,
+        isStageOpen: state.isStageOpen,
+        activePreset: state.activePreset,
+        activeSubject,
+      })
+    );
 
     if (filtered.length === 0) return;
 
