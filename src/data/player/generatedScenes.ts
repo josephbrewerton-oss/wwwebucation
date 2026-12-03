@@ -544,7 +544,7 @@ export const PRESET_OPTIONS: ScenePresetOption[] = [
     "mount": "/curriculum/mathematics/pythagoras",
     "section": "Mathematics & Geometry",
     "hasCheckpoints": true,
-    "checkpointCount": 2
+    "checkpointCount": 3
   },
   {
     "id": "algebra-balance",
@@ -604,7 +604,7 @@ export const PRESET_OPTIONS: ScenePresetOption[] = [
     "mount": "/curriculum/mathematics/calculus-curves",
     "section": "Mathematics & Geometry",
     "hasCheckpoints": true,
-    "checkpointCount": 1
+    "checkpointCount": 2
   },
   {
     "id": "kinetic-gas",
@@ -624,7 +624,7 @@ export const PRESET_OPTIONS: ScenePresetOption[] = [
     "mount": "/curriculum/science/kinetic-gas",
     "section": "Natural Sciences & Physics",
     "hasCheckpoints": true,
-    "checkpointCount": 2
+    "checkpointCount": 3
   },
   {
     "id": "atom",
@@ -704,7 +704,7 @@ export const PRESET_OPTIONS: ScenePresetOption[] = [
     "mount": "/curriculum/science/solar-system",
     "section": "Natural Sciences & Physics",
     "hasCheckpoints": true,
-    "checkpointCount": 2
+    "checkpointCount": 3
   },
   {
     "id": "velocity",
@@ -724,7 +724,7 @@ export const PRESET_OPTIONS: ScenePresetOption[] = [
     "mount": "/curriculum/science/velocity",
     "section": "Natural Sciences & Physics",
     "hasCheckpoints": true,
-    "checkpointCount": 1
+    "checkpointCount": 2
   },
   {
     "id": "inverted-pendulum-dyno",
@@ -1144,7 +1144,7 @@ export const PRESET_OPTIONS: ScenePresetOption[] = [
     "mount": "/curriculum/science/electric-circuits",
     "section": "Natural Sciences & Physics",
     "hasCheckpoints": true,
-    "checkpointCount": 2
+    "checkpointCount": 3
   },
   {
     "id": "oak-data-algorithms-sequencing",

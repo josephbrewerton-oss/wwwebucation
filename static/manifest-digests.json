@@ -1,7 +1,7 @@
 {
   "version": "1.0.0",
-  "compositeHash": "1bb80a10a28f",
-  "generatedAt": "2026-12-02T17:52:27.268Z",
+  "compositeHash": "7de07023382a",
+  "generatedAt": "2026-12-03T08:42:24.105Z",
   "files": {
     "nano-map.ast": "568a99c10f2f08b8",
     "manifest.json": "5b581a737ccec74d",
@@ -19,9 +19,9 @@
     "player/ast-profiler.js": "93e47cedf10f067e",
     "player/ast-audio-speech.js": "2297de54da6d41cd",
     "player/ast-physics.js": "d864e5c7ae2f7a5e",
-    "player/ast-expr.js": "7357b1b9d5d10a49",
+    "player/ast-expr.js": "ca6d7eac7bf136a5",
     "player/ast-bytecode-decoder.js": "07e58aff1ce9ae28",
-    "player/ast-parser.js": "b4c5c64f5216a827",
+    "player/ast-parser.js": "21e25d2569084402",
     "player/ast-3d.js": "8e4649282dfed526",
     "player/ast-bridge-playback.js": "fda68df84330caa5",
     "player/ast-bridge-cartridge.js": "e837680d7dfdf8ca",
@@ -36,12 +36,12 @@
     "player/ast-state-scorm.js": "fc13ba22a49e3609",
     "player/ast-engine.js": "f7c51fe459c648de",
     "player/ast-compiler.js": "aa790f6c38d5681a",
-    "player/site-gestures-profile.js": "7fb22788b1b4c064",
+    "player/site-gestures-profile.js": "3e06127b3c66f9de",
     "player/site-gestures-whiteboard.js": "8ae8a95ae0c61890",
     "player/site-gestures-hud.js": "43007c8ee0b3008f",
-    "player/site-gestures-actions.js": "295fae4838f8b2b2",
+    "player/site-gestures-actions.js": "aa9b5cbdefc70157",
     "player/site-gestures-input.js": "04b07d39ce65c2dd",
-    "player/site-gestures.js": "23e18a864da3c384",
+    "player/site-gestures.js": "abf2903cc600d65d",
     "player/player-gestures.ast": "a440b927a6a8bf6a",
     "player/player.css": "6f8625e1a6c372a7",
     "patterns/fill-blank.ast": "cc07d35b31d8718d",
@@ -52,6 +52,7 @@
     "patterns/media-player.ast": "0b265d6009c3a742",
     "patterns/numeric.ast": "ae97bf1a5d2591ff",
     "patterns/pair-sort.ast": "c40900be04c53763",
+    "manifests/cartridge-catalog.json": "c85bb9eff5ad72dd",
     "manifests/catalog.json": "4938995deb191abe",
     "manifests/curriculum-mesh.ast": "0d07b1bd17b71ee1",
     "manifests/curriculum-mesh.json": "82b161b8042fdf62",
@@ -59,6 +60,7 @@
     "manifests/oak-angles-triangles.json": "8d23026f8cb8fc7a",
     "manifests/oak-states-of-matter.json": "a8d7bc12c80bd1bf",
     "manifests/rag-index.json": "489431211fd82313",
-    "manifests/seasonal-changes.json": "7d5635d852542c40"
+    "manifests/seasonal-changes.json": "7d5635d852542c40",
+    "manifests/site-config.json": "9b1b723a566fa739"
   }
 }

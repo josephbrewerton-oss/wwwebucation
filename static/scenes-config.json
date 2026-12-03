@@ -1,6 +1,6 @@
 {
   "version": "2.6.0",
-  "generatedAt": "2026-12-02T17:52:27.716Z",
+  "generatedAt": "2026-12-03T08:43:56.836Z",
   "totalScenes": 79,
   "inputDirs": [
     "static/cartridges"
@@ -816,7 +816,7 @@
       "subtitleCount": 3,
       "bindingsCount": 88,
       "hasCheckpoints": true,
-      "checkpointCount": 2
+      "checkpointCount": 3
     },
     {
       "id": "algebra-balance",
@@ -909,7 +909,7 @@
       "subtitleCount": 4,
       "bindingsCount": 5,
       "hasCheckpoints": true,
-      "checkpointCount": 1
+      "checkpointCount": 2
     },
     {
       "id": "kinetic-gas",
@@ -940,7 +940,7 @@
       "subtitleCount": 5,
       "bindingsCount": 17,
       "hasCheckpoints": true,
-      "checkpointCount": 2
+      "checkpointCount": 3
     },
     {
       "id": "atom",
@@ -1064,7 +1064,7 @@
       "subtitleCount": 3,
       "bindingsCount": 50,
       "hasCheckpoints": true,
-      "checkpointCount": 2
+      "checkpointCount": 3
     },
     {
       "id": "velocity",
@@ -1093,9 +1093,9 @@
       "section": "Natural Sciences & Physics",
       "keyframeCount": 4,
       "subtitleCount": 3,
-      "bindingsCount": 5,
+      "bindingsCount": 9,
       "hasCheckpoints": true,
-      "checkpointCount": 1
+      "checkpointCount": 2
     },
     {
       "id": "inverted-pendulum-dyno",
@@ -1746,7 +1746,7 @@
       "subtitleCount": 3,
       "bindingsCount": 15,
       "hasCheckpoints": true,
-      "checkpointCount": 2
+      "checkpointCount": 3
     },
     {
       "id": "oak-data-algorithms-sequencing",

@@ -60,8 +60,34 @@
     <text x="0" y="45" fill="#facc15" font-size="12" font-weight="800" text-anchor="middle">LIGHTBULB</text>
   </g>
   
+  <!-- In-Loop Oscilloscope (Ohm's Law I-V Characteristic) & Power Dissipation Ledger -->
+  <g id="iv-scope-panel" data-pedagogical="ec-iv-scope" data-pedagogical-title="Live Ohm's Law I–V Scope" data-pedagogical-eq="I = (1/R) · V" data-pedagogical-desc="Plots real-time Current (A) against Voltage (V). For constant resistance, slope 1/R forms a straight ohmic line.">
+    <rect x="222" y="148" width="356" height="104" rx="8" fill="#0b1120" stroke="#334155" stroke-width="1.5"/>
+    <text x="400" y="162" fill="#e2e8f0" font-size="9.5" font-weight="800" text-anchor="middle">LIVE OHM'S LAW I–V CHARACTERISTIC</text>
+    <g stroke="#1e293b" stroke-width="0.9">
+      <line x1="262" y1="168" x2="558" y2="168"/>
+      <line x1="262" y1="201" x2="558" y2="201"/>
+      <line x1="336" y1="168" x2="336" y2="234"/>
+      <line x1="410" y1="168" x2="410" y2="234"/>
+      <line x1="484" y1="168" x2="484" y2="234"/>
+    </g>
+    <line x1="262" y1="168" x2="262" y2="234" stroke="#64748b" stroke-width="1.2"/>
+    <line x1="262" y1="234" x2="558" y2="234" stroke="#64748b" stroke-width="1.2"/>
+    <text x="256" y="172" fill="#94a3b8" font-size="8" text-anchor="end" font-family="monospace">12A</text>
+    <text x="256" y="204" fill="#94a3b8" font-size="8" text-anchor="end" font-family="monospace">6A</text>
+    <text x="256" y="236" fill="#94a3b8" font-size="8" text-anchor="end" font-family="monospace">0A</text>
+    <text x="410" y="246" fill="#94a3b8" font-size="8" text-anchor="middle">Voltage V (0 – 24 V)</text>
+    <polyline id="iv-scope-line" fill="none" stroke="#facc15" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round" points=""/>
+  </g>
+
+  <g id="power-ledger-panel" data-pedagogical="ec-power-ledger" data-pedagogical-title="Filament Power Dissipation Ledger" data-pedagogical-eq="P = V × I = I²R" data-pedagogical-desc="Tracks conservation of electrical energy into visible radiant photons (~15%) and thermal heat (~85%) inside the filament.">
+    <rect x="222" y="260" width="356" height="58" rx="8" fill="#0f172a" stroke="#334155" stroke-width="1.5"/>
+    <text x="236" y="274" fill="#94a3b8" font-size="8.5" font-weight="800" letter-spacing="0.4">POWER DISSIPATION LEDGER</text>
+    <g id="power-ledger"></g>
+  </g>
+
   <!-- Component 4: Interactive Knife Switch (Bottom side) -->
-  <g id="circuit-switch" data-state="closed" transform="translate(370, 345)" style="cursor: pointer;" data-pedagogical="ec-switch">
+  <g id="circuit-switch" data-state="closed" transform="translate(370, 345)" style="cursor: pointer;" data-pedagogical="ec-switch" data-pedagogical-title="Single-Pole Knife Switch" data-pedagogical-eq="I = 0 A when Open (R → ∞)" data-pedagogical-desc="Breaks or completes the conductive copper path. Opening the switch creates an air gap with infinite resistance, stopping electron drift.">
     <rect x="-10" y="0" width="80" height="60" fill="transparent"/>
     <circle cx="0" cy="20" r="5" fill="#22c55e"/>
     <line id="switch-blade" x1="0" y1="20" x2="60" y2="20" stroke="#22c55e" stroke-width="4"/>

@@ -224,28 +224,39 @@
     return fn;
   }
 
-  function _callAstFnWithAttr(fn, engine, attrVal) {
+  function _callAstFnWithAttr(fn, engine, attrVal, matchedEl) {
     const vars = (engine && engine.vars) || {};
     const computed = (engine && engine.computed) || vars;
     const progress = (engine && engine.progress) || 0;
-    if (attrVal === undefined) {
+    const bindAttr = attrVal !== undefined;
+    const bindEl = matchedEl !== undefined && matchedEl !== null;
+    if (!bindAttr && !bindEl) {
       return fn(progress, vars, computed, Math);
     }
-    const hadAttr = Object.prototype.hasOwnProperty.call(vars, '_attr');
-    const prevAttr = vars._attr;
-    vars._attr = attrVal;
+    const hadAttr = bindAttr && Object.prototype.hasOwnProperty.call(vars, '_attr');
+    const prevAttr = bindAttr ? vars._attr : undefined;
+    const hadEl = bindEl && Object.prototype.hasOwnProperty.call(vars, '_el');
+    const prevEl = bindEl ? vars._el : undefined;
+    if (bindAttr) vars._attr = attrVal;
+    if (bindEl) vars._el = matchedEl;
     try {
       return fn(progress, vars, computed, Math);
     } finally {
-      if (hadAttr) vars._attr = prevAttr;
-      else delete vars._attr;
+      if (bindAttr) {
+        if (hadAttr) vars._attr = prevAttr;
+        else delete vars._attr;
+      }
+      if (bindEl) {
+        if (hadEl) vars._el = prevEl;
+        else delete vars._el;
+      }
     }
   }
 
   function _evalGestureExpr(exprText, matchedEl, attrVal, asReturnValue = true, precompiledFn = null) {
     if (!this.engine) return undefined;
     if (typeof precompiledFn === 'function') {
-      return _callAstFnWithAttr(precompiledFn, this.engine, attrVal);
+      return _callAstFnWithAttr(precompiledFn, this.engine, attrVal, matchedEl);
     }
     if (!exprText) return undefined;
     const trimmed = String(exprText).trim();
@@ -256,7 +267,7 @@
       try {
         const fn = compileFn(trimmed);
         if (typeof fn === 'function') {
-          return _callAstFnWithAttr(fn, this.engine, attrVal);
+          return _callAstFnWithAttr(fn, this.engine, attrVal, matchedEl);
         }
       } catch (_) {}
     }
@@ -266,7 +277,7 @@
         try {
           const safeInfixFn = compileFn(trimmed);
           if (typeof safeInfixFn === 'function') {
-            return _callAstFnWithAttr(safeInfixFn, this.engine, attrVal);
+            return _callAstFnWithAttr(safeInfixFn, this.engine, attrVal, matchedEl);
           }
         } catch (_) {}
       }
@@ -286,7 +297,7 @@
   function _evalConditionExpr(condExpr, matchedEl, attrVal, precompiledFn = null) {
     if (typeof precompiledFn === 'function') {
       try {
-        return Boolean(_callAstFnWithAttr(precompiledFn, this.engine, attrVal));
+        return Boolean(_callAstFnWithAttr(precompiledFn, this.engine, attrVal, matchedEl));
       } catch (err) {
         console.warn('[SiteGestures] Condition :if error:', condExpr, err);
         return false;
@@ -302,7 +313,7 @@
       if (compileFn && trimmed.startsWith('(') && trimmed.endsWith(')')) {
         const fn = compileFn(trimmed);
         if (typeof fn === 'function') {
-          return Boolean(_callAstFnWithAttr(fn, this.engine, attrVal));
+          return Boolean(_callAstFnWithAttr(fn, this.engine, attrVal, matchedEl));
         }
       }
       return Boolean(this._evalGestureExpr(trimmed, matchedEl, attrVal, true));
@@ -424,6 +435,32 @@
         }
       } finally {
         this._syncingTimelineVar = false;
+      }
+      return true;
+    }
+
+    if (action === 'seek' || action === 'seek-if-paused') {
+      if (action === 'seek-if-paused' && this.engine.isPlaying) return false;
+      const rawT = g.t !== undefined ? g.t : (g.val !== undefined ? g.val : attrVal);
+      const targetT = Number(rawT);
+      if (!Number.isFinite(targetT) || typeof this.engine.seek !== 'function') return false;
+      this.engine.seek(Math.max(0, Math.min(1, targetT)));
+      return true;
+    }
+
+    if (action === 'reset-vars' || action === 'reset') {
+      if (typeof this.engine.resetVars === 'function') {
+        this.engine.resetVars();
+      }
+      if (action === 'reset' && typeof this.engine.resetCamera === 'function') {
+        this.engine.resetCamera();
+      }
+      return true;
+    }
+
+    if (action === 'reset-camera') {
+      if (typeof this.engine.resetCamera === 'function') {
+        this.engine.resetCamera();
       }
       return true;
     }

@@ -94,7 +94,10 @@
     (:clickable :target "[data-action='tt-close']" :set-var "selectedPlanet" :val "none" :tone 330)
     (:clickable :target "[data-action='launch-probe']" :action "spawn" :pool "probes" :tone "523.25,783.99")
     (:for w ("1" "2" "5" "10")
-      (:clickable :target "[data-action='solar-warp-{{w}}']" :set-var "warpSpeed" :val {{w}} :tone-expr "(case {{w}} (1 440) (2 523) (5 659) (else 784))"))
+      (:clickable :target "[data-action='solar-warp-{{w}}']"
+        (:seq
+          (:set-var "warpSpeed" :val {{w}})
+          (:tone :expr "(case {{w}} (1 440) (2 523) (5 659) (else 784))"))))
     (:key :code "Escape" :if "(and selectedPlanet (!= selectedPlanet 'none'))" :set-var "selectedPlanet" :val "none" :tone 330)
     (:key :code "ArrowUp" :step-var "warpSpeed" :delta 0.4 :min 0.2 :max 10.0)
     (:key :code "ArrowDown" :step-var "warpSpeed" :delta -0.4 :min 0.2 :max 10.0)
@@ -116,6 +119,12 @@
   ))
 
   (:interactive (
+    (:checkpoint :t 0.0
+      :title "Goal Challenge: Inspect an Outer Gas Giant"
+      :prompt "Select Jupiter or Saturn and increase Time Dilation Warp to at least 2.0× so you can observe outer planetary motion, holding for 1.5 seconds."
+      :pass-expr "(and (or (= selectedPlanet 'jupiter') (= selectedPlanet 'saturn')) (>= (or warpSpeed 1) 2.0))"
+      :hold-duration 1.5
+      :explanation "Outer gas giants orbit far more slowly than inner terrestrial worlds (Kepler's Third Law: T² ∝ r³), so time-dilation warp lets us observe their vast trajectories clearly.")
     (:checkpoint :t 0.40
       :prompt "According to Kepler's Third Law (T² ∝ r³), which planet takes the least time to complete one full revolution around the Sun?"
       :options ("Mercury (closest orbital radius, 88 days)" "Earth (365 days)" "Jupiter (12 Earth years)" "Neptune (165 Earth years)")

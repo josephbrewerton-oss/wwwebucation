@@ -727,6 +727,47 @@
                   }
                   return s;
                 };
+                case 'len': return (t, v, c, M) => {
+                  const val = f0 ? f0(t, v, c, M) : '';
+                  return val != null && typeof val.length === 'number' ? val.length : String(val || '').length;
+                };
+                case 'upper': return (t, v, c, M) => String(f0 ? (f0(t, v, c, M) ?? '') : '').toUpperCase();
+                case 'lower': return (t, v, c, M) => String(f0 ? (f0(t, v, c, M) ?? '') : '').toLowerCase();
+                case 'slice': return (t, v, c, M) => {
+                  const s = String(f0 ? (f0(t, v, c, M) ?? '') : '');
+                  const start = f1 ? Number(f1(t, v, c, M)) : 0;
+                  return f2 ? s.slice(start, Number(f2(t, v, c, M))) : s.slice(start);
+                };
+                case 'replace': return (t, v, c, M) => {
+                  const s = String(f0 ? (f0(t, v, c, M) ?? '') : '');
+                  const from = String(f1 ? (f1(t, v, c, M) ?? '') : '');
+                  const to = String(f2 ? (f2(t, v, c, M) ?? '') : '');
+                  return from ? s.split(from).join(to) : s;
+                };
+                case 'fixed': return (t, v, c, M) => {
+                  const numVal = Number(f0 ? f0(t, v, c, M) : 0);
+                  const digits = f1 ? Math.max(0, Math.min(12, Math.trunc(Number(f1(t, v, c, M)) || 0))) : 0;
+                  return Number.isFinite(numVal) ? numVal.toFixed(digits) : (0).toFixed(digits);
+                };
+                case 'contains': return (t, v, c, M) => {
+                  const s = String(f0 ? (f0(t, v, c, M) ?? '') : '');
+                  const sub = String(f1 ? (f1(t, v, c, M) ?? '') : '');
+                  return s.includes(sub);
+                };
+                case 'int': return (t, v, c, M) => {
+                  const n = Number(f0 ? f0(t, v, c, M) : 0);
+                  return Number.isFinite(n) ? Math.trunc(n) : 0;
+                };
+                case 'num': return (t, v, c, M) => {
+                  const n = Number(f0 ? f0(t, v, c, M) : 0);
+                  return Number.isFinite(n) ? n : 0;
+                };
+                case 'attr': return (t, v, c, M) => {
+                  const attrName = String(f0 ? (f0(t, v, c, M) ?? '') : '');
+                  if (!attrName || !v || !v._el || typeof v._el.getAttribute !== 'function') return '';
+                  const raw = v._el.getAttribute(attrName);
+                  return raw !== null && raw !== undefined ? raw : '';
+                };
                 case 'random':
                   if (len === 0) return () => Math.random();
                   return (t, v, c, M) => Math.floor(Math.random() * Number(f0(t, v, c, M)));

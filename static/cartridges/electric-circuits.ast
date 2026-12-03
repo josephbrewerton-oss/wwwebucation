@@ -34,6 +34,20 @@
     (:key :code "ArrowLeft" :step-var "resistance" :delta -0.5 :min 1.0 :max 12.0)
   ))
 
+  (:scope :target "#iv-scope-line"
+    :x-expr "vars.voltage || 12"
+    :y-expr "Number(vars.current || 0)"
+    :samples 90
+    :x-range (0 24)
+    :y-range (0 12)
+    :plot (262 168 296 66))
+
+  (:ledger :id "power-ledger" :target "#power-ledger" :x 236 :y 282 :width 328 :height 12 :unit "W" :max "144"
+    :terms (
+      (:label "Light Output (15%)" :expr "Number(vars.power || 0) * 0.15" :color "#facc15")
+      (:label "Thermal Heat (85%)" :expr "Number(vars.power || 0) * 0.85" :color "#f97316")
+    ))
+
   (:keyframes (
     (:t 0.00 :title "1. Closed Loop Circuit" :rule "Current (I) only flows through an unbroken conductive loop from positive to negative terminal")
     (:t 0.35 :title "2. Voltage Drives Potential" :rule "Voltage (V) is electrical pressure. Higher voltage pushes more coulombs per second")
@@ -48,15 +62,23 @@
   ))
 
   (:interactive (
+    (:checkpoint :t 0.0
+      :title "Goal Challenge: Tune a 6.0 A Circuit"
+      :prompt "Ensure the knife switch is CLOSED and adjust Battery Voltage (V) or Resistance (Ω) until circuit current reaches at least 6.0 A and holds for 1.5 seconds."
+      :pass-expr "Boolean(vars.switchClosed) && Number(vars.current || 0) >= 6.0"
+      :hold-duration 1.5
+      :explanation "By Ohm's Law (I = V / R), raising EMF voltage or lowering ohmic resistance boosts electron flow rate across the closed loop.")
     (:checkpoint :t 0.34
       :prompt "According to Ohm's Law (I = V / R), what happens if we double the battery voltage while keeping resistance the same?"
       :options ("The electrical current (I) doubles and the lightbulb shines brighter" "The electrical current is cut in half" "The resistance increases automatically")
       :answer 0
+      :on-wrong ((1 "Higher voltage increases electrical push across the same resistance, so more coulombs flow per second.") (2 "An ohmic resistor maintains constant resistance unless you manually change its value."))
       :explanation "Current is directly proportional to voltage. Doubling the voltage doubles the rate of electron flow (amperage).")
     (:checkpoint :t 0.85
       :prompt "What form of energy is electrical energy converted into inside the incandescent lightbulb?"
       :options ("Thermal (heat) and Radiant (light) energy" "Nuclear potential energy" "Chemical bonding energy")
       :answer 0
+      :on-wrong ((1 "Atomic nuclei are unaffected by low-voltage tungsten filament current — check the Power Ledger!") (2 "Chemical energy is stored inside the battery cell, not created inside the glowing tungsten filament."))
       :explanation "High resistance in the filament causes electrons to collide with tungsten ions, releasing intense thermal heat and visible light photons.")
   ))
 

@@ -47,6 +47,18 @@
       )
     )
   ))
+  (:scope :target "#pv-scope-line"
+    :x-expr "vars.volume || 1.0"
+    :y-expr "Number(vars.pressure || 101.3)"
+    :samples 90
+    :x-range (0.35 1.0)
+    :y-range (0 450)
+    :plot (586 322 174 56))
+  (:ledger :id "gas-energy-ledger" :target "#gas-energy-ledger" :x 472 :y 424 :width 272 :height 12 :unit "kJ/mol" :max "14"
+    :terms (
+      (:label "Internal KE" :expr "1.5 * 8.314 * (vars.temp || 300) / 1000" :color "#38bdf8")
+      (:label "PV Work" :expr "8.314 * (vars.temp || 300) / 1000" :color "#22c55e")
+    ))
   (:subtitles (
     (:start 0.00 :end 3.50 :en "Kinetic Molecular Theory explains that gas pressure arises from billions of elastic collisions against the container walls." :es "La teoría cinética explica que la presión de un gas surge de millones de colisiones elásticas contra las paredes.")
     (:start 3.50 :end 7.20 :en "Boyle's Law states that at constant temperature, halving the volume doubles collision frequency, doubling pressure." :es "La ley de Boyle establece que a temperatura constante, reducir el volumen a la mitad duplica las colisiones y la presión.")
@@ -62,15 +74,23 @@
     (:t 0.92 :title "5. Phase Transition to Solid" :rule "Cryogenic cooling to 85K locks particles into vibrating crystal lattice sites")
   ))
   (:interactive (
+    (:checkpoint :t 0.0
+      :title "Goal Challenge: High-Pressure Compression"
+      :prompt "Drag the piston left (or hold Heat) while in the Gas state until chamber pressure reaches at least 220 kPa and holds steady for 1.5 seconds."
+      :pass-expr "Number(vars.pressure || 0) >= 220 && vars.state !== 'solid' && vars.state !== 'liquid'"
+      :hold-duration 1.5
+      :explanation "Reducing chamber volume (Boyle's Law) or raising absolute temperature (Gay-Lussac's Law) multiplies wall collision frequency and momentum transfer.")
     (:checkpoint :t 0.34
       :prompt "According to Boyle's Law, what happens to the gas pressure if the volume is halved at constant temperature?"
       :options ("Pressure doubles (P ∝ 1/V)" "Pressure drops to zero" "Temperature decreases" "Volume increases")
       :answer 0
+      :on-wrong ((1 "Compressing the gas packs molecules closer together — wall collisions increase rather than vanish.") (2 "Isothermal compression holds temperature constant while volume changes.") (3 "The question specifies that volume is halved, not increased."))
       :explanation "Boyle's Law dictates P1 × V1 = P2 × V2. Halving distance halves transit time, doubling the collision rate on container walls.")
     (:checkpoint :t 0.72
       :prompt "According to Gay-Lussac's Pressure-Temperature Law, why does heating a sealed rigid chamber from 300 K to 600 K double the pressure?"
       :options ("Molecules move faster (higher kinetic energy), hitting walls harder and more frequently" "The gas molecules double in physical mass" "Gravity inside the cylinder doubles" "New gas molecules are created by heat")
       :answer 0
+      :on-wrong ((1 "Heating adds kinetic energy, not rest mass — check the v_rms speed readout.") (2 "Gravitational field strength does not change when a chamber is heated.") (3 "The chamber is sealed, so the molecule count N remains strictly conserved."))
       :explanation "Absolute temperature in Kelvin is directly proportional to average molecular kinetic energy (E_k = 3/2 kT), doubling momentum transfer per unit time.")
   ))
   (:bindings (

@@ -21,8 +21,8 @@
     (:interactive :target "#btn-page-7" :action "set-var" :var "letterPage" :val 7.0)
     (:interactive :target "#btn-page-8" :action "set-var" :var "letterPage" :val 8.0)
     (:interactive :target "#btn-page-9" :action "set-var" :var "letterPage" :val 9.0)
-    (:interactive :target "#btn-prev-page" :action "set-var" :var "letterPage" :expr "Math.max(1.0, Math.round(vars.letterPage || 1) - 1)")
-    (:interactive :target "#btn-next-page" :action "set-var" :var "letterPage" :expr "Math.min(9.0, Math.round(vars.letterPage || 1) + 1)")
+    (:clickable :target "#btn-prev-page" :step-var "letterPage" :delta -1 :min 1 :max 9)
+    (:clickable :target "#btn-next-page" :step-var "letterPage" :delta 1 :min 1 :max 9)
     (:draggable :target "#page-scrubber-knob" :axis "x" :min 100 :max 700
       (:bind-var "letterPage" :map "linear" :from-min 100 :from-max 700 :to-min 1.0 :to-max 9.0)
     )

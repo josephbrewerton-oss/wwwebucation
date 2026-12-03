@@ -33,6 +33,16 @@ import {
   CURRICULUM_LAB_ITEMS,
   SCHOOL_GOVERNANCE_ITEMS,
 } from '../data/navigationManifest';
+import { getSiteConfig } from '../services/siteConfigStore';
+
+function escShell(s: string): string {
+  return String(s || '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
 
 export class PersistentAppShellElement extends HTMLElement {
   private mobileMenuOpen = false;
@@ -275,6 +285,13 @@ export class PersistentAppShellElement extends HTMLElement {
   private render() {
     const base = getBaseUrl();
     const currentLang = getSavedLanguage();
+    const cfg = getSiteConfig();
+    const brand = cfg.brand;
+    const navCfg = cfg.navigation;
+    const hasSecondaryPack = CATHOLIC_SANCTUARY_ITEMS.length > 0;
+    const visibleGroups = NAV_GROUPS.filter((g) => g.items && g.items.length > 0);
+    const logoUrl = /^https?:\/\//i.test(brand.logoSrc) ? brand.logoSrc : `${base}${brand.logoSrc}`;
+    const logoFallbackUrl = /^https?:\/\//i.test(brand.logoFallbackSrc) ? brand.logoFallbackSrc : `${base}${brand.logoFallbackSrc}`;
 
     this.innerHTML = `
       <div id="app-root-shell" style="display:flex; flex-direction:column; min-height:100vh; width:100%;">
@@ -285,7 +302,7 @@ export class PersistentAppShellElement extends HTMLElement {
           <div id="stj-universal-translator-bar" style="background:#0f172a; color:#f8fafc; font-size:0.75rem; padding:4px 1rem; border-bottom:1px solid #1e293b; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
             <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
               <span style="display:inline-flex; align-items:center; gap:4px; color:#38bdf8; font-weight:700;">
-                <span>🌐</span> St Joseph's Universal Access
+                <span>🌐</span> ${escShell(brand.accessBarLabel)}
               </span>
               <span aria-hidden="true" style="color:#94a3b8;">|</span>
               <div class="notranslate" translate="no" style="display:inline-flex; align-items:center; gap:5px;">
@@ -344,78 +361,80 @@ export class PersistentAppShellElement extends HTMLElement {
               
               <!-- Brand -->
               <div style="display:flex; align-items:center; gap:0.75rem; flex-shrink:0;">
-                <a href="${base}" aria-label="St Joseph's Open Cartridge Portal Homepage" style="display:flex; align-items:center; gap:0.55rem; text-decoration:none; color:inherit; white-space:nowrap;">
-                  <img src="${base}img/logo.svg" alt="St Joseph's Logo" width="28" height="28" style="width:28px; height:28px; display:block;" onerror="this.onerror=null; this.src='${base}img/favicon-32x32.png';" />
+                <a href="${base}" aria-label="${escShell(brand.homeAriaLabel)}" style="display:flex; align-items:center; gap:0.55rem; text-decoration:none; color:inherit; white-space:nowrap;">
+                  <img src="${escShell(logoUrl)}" alt="${escShell(brand.logoAlt)}" width="28" height="28" style="width:28px; height:28px; display:block;" onerror="this.onerror=null; this.src='${escShell(logoFallbackUrl)}';" />
                   <span style="font-weight:800; font-size:1.02rem; letter-spacing:-0.015em; color:var(--stj-text, #0f172a);">
-                    St Joseph's Portal
+                    ${escShell(brand.shortName)}
                   </span>
                 </a>
               </div>
 
               <!-- Desktop Navigation Links (Capability-First, Single-Line) -->
               <div class="desktop-nav-items" style="display:flex; align-items:center; gap:0.25rem;">
-                <a href="${base}player" class="shell-nav-link" style="white-space:nowrap;" title="Launch Interactive AST Vector Player">
-                  Player
+                <a href="${base}${escShell(navCfg.primaryLink.path)}" class="shell-nav-link" style="white-space:nowrap;" title="${escShell(navCfg.primaryLink.title)}">
+                  ${escShell(navCfg.primaryLink.label)}
                 </a>
 
                 <!-- Build, Author & Lift Dropdown -->
                 <div class="nav-dropdown-wrapper" style="position:relative; display:inline-block;">
-                  <button type="button" id="nav-dropdown-engine-btn" aria-haspopup="true" aria-expanded="false" aria-controls="nav-dropdown-engine-menu" aria-label="Build and Lift Menu" class="shell-nav-link" style="background:transparent; border:none; cursor:pointer; white-space:nowrap;">
-                    <span>Build &amp; Lift</span>
+                  <button type="button" id="nav-dropdown-engine-btn" aria-haspopup="true" aria-expanded="false" aria-controls="nav-dropdown-engine-menu" aria-label="${escShell(navCfg.dropdownLabels.engine)} Menu" class="shell-nav-link" style="background:transparent; border:none; cursor:pointer; white-space:nowrap;">
+                    <span>${escShell(navCfg.dropdownLabels.engine)}</span>
                     <span style="font-size:0.6rem; opacity:0.7;">▾</span>
                   </button>
                   <div id="nav-dropdown-engine-menu" class="shell-dropdown-menu" style="width:310px;">
                     ${ENGINE_BUILD_ITEMS.map((item) => `
-                      <a href="${base}${item.path}" class="shell-dropdown-item">
-                        <span style="width:18px; text-align:center; flex-shrink:0;">${item.icon}</span>
-                        <span><strong style="display:block;">${item.label}</strong><span style="display:block; font-size:0.74rem; color:var(--stj-text-muted, #475569);">${item.description || ''}</span></span>
+                      <a href="${base}${escShell(item.path)}" class="shell-dropdown-item">
+                        <span style="width:18px; text-align:center; flex-shrink:0;">${escShell(item.icon)}</span>
+                        <span><strong style="display:block;">${escShell(item.label)}</strong><span style="display:block; font-size:0.74rem; color:var(--stj-text-muted, #475569);">${escShell(item.description || '')}</span></span>
                       </a>
                     `).join('')}
                   </div>
                 </div>
 
-                <!-- Installed Curriculum Packs Dropdown (UK Curriculum + St Joseph's Catholic Sanctuary) -->
+                <!-- Installed Curriculum Packs Dropdown -->
                 <div class="nav-dropdown-wrapper" style="position:relative; display:inline-block;">
-                  <button type="button" id="nav-dropdown-learning-btn" aria-haspopup="true" aria-expanded="false" aria-controls="nav-dropdown-learning-menu" aria-label="Installed Curriculum Packs Menu" class="shell-nav-link" style="background:transparent; border:none; cursor:pointer; white-space:nowrap;">
-                    <span>Curriculum Packs</span>
+                  <button type="button" id="nav-dropdown-learning-btn" aria-haspopup="true" aria-expanded="false" aria-controls="nav-dropdown-learning-menu" aria-label="${escShell(navCfg.dropdownLabels.learning)} Menu" class="shell-nav-link" style="background:transparent; border:none; cursor:pointer; white-space:nowrap;">
+                    <span>${escShell(navCfg.dropdownLabels.learning)}</span>
                     <span style="font-size:0.6rem; opacity:0.7;">▾</span>
                   </button>
-                  <div id="nav-dropdown-learning-menu" class="shell-dropdown-menu" style="width:540px; max-width:92vw; left:50%; transform:translateX(-50%); padding:0.75rem;">
+                  <div id="nav-dropdown-learning-menu" class="shell-dropdown-menu" style="width:${hasSecondaryPack ? '540px' : '290px'}; max-width:92vw; left:50%; transform:translateX(-50%); padding:0.75rem;">
                     <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(220px, 1fr)); gap:0.75rem;">
                       <div>
                         <div style="font-size:0.72rem; font-weight:700; color:var(--stj-text-muted, #475569); padding:4px 10px 6px; border-bottom:1px solid var(--stj-border, #e2e8f0); margin-bottom:4px;">
-                          Pre-Loaded · UK Curriculum
+                          ${escShell(navCfg.dropdownLabels.learningPrimaryHeading)}
                         </div>
                         ${CURRICULUM_LAB_ITEMS.map((item) => `
-                          <a href="${base}${item.path}" class="shell-dropdown-item">
-                            <span style="width:18px; text-align:center; flex-shrink:0;">${item.icon}</span> <strong>${item.label}</strong>
+                          <a href="${base}${escShell(item.path)}" class="shell-dropdown-item">
+                            <span style="width:18px; text-align:center; flex-shrink:0;">${escShell(item.icon)}</span> <strong>${escShell(item.label)}</strong>
                           </a>
                         `).join('')}
                       </div>
+                      ${hasSecondaryPack ? `
                       <div>
                         <div style="font-size:0.72rem; font-weight:700; color:var(--stj-warning, #b45309); padding:4px 10px 6px; border-bottom:1px solid var(--stj-border, #e2e8f0); margin-bottom:4px;">
-                          Pre-Loaded · Catholic Sanctuary
+                          ${escShell(navCfg.dropdownLabels.learningSecondaryHeading)}
                         </div>
                         ${CATHOLIC_SANCTUARY_ITEMS.map((item) => `
-                          <a href="${base}${item.path}" class="shell-dropdown-item">
-                            <span style="width:18px; text-align:center; flex-shrink:0;">${item.icon}</span> <strong>${item.label}</strong>
+                          <a href="${base}${escShell(item.path)}" class="shell-dropdown-item">
+                            <span style="width:18px; text-align:center; flex-shrink:0;">${escShell(item.icon)}</span> <strong>${escShell(item.label)}</strong>
                           </a>
                         `).join('')}
                       </div>
+                      ` : ''}
                     </div>
                   </div>
                 </div>
 
                 <!-- Schools & Governance Dropdown -->
                 <div class="nav-dropdown-wrapper" style="position:relative; display:inline-block;">
-                  <button type="button" id="nav-dropdown-admin-btn" aria-haspopup="true" aria-expanded="false" aria-controls="nav-dropdown-admin-menu" aria-label="Schools and Privacy Menu" class="shell-nav-link" style="background:transparent; border:none; cursor:pointer; white-space:nowrap;">
-                    <span>Schools &amp; Privacy</span>
+                  <button type="button" id="nav-dropdown-admin-btn" aria-haspopup="true" aria-expanded="false" aria-controls="nav-dropdown-admin-menu" aria-label="${escShell(navCfg.dropdownLabels.admin)} Menu" class="shell-nav-link" style="background:transparent; border:none; cursor:pointer; white-space:nowrap;">
+                    <span>${escShell(navCfg.dropdownLabels.admin)}</span>
                     <span style="font-size:0.6rem; opacity:0.7;">▾</span>
                   </button>
                   <div id="nav-dropdown-admin-menu" class="shell-dropdown-menu" style="width:270px; max-width:90vw; right:0; left:auto;">
                     ${SCHOOL_GOVERNANCE_ITEMS.map((item) => `
-                      <a href="${base}${item.path}" class="shell-dropdown-item">
-                        <span style="width:18px; text-align:center; flex-shrink:0;">${item.icon}</span> <strong>${item.label}</strong>
+                      <a href="${base}${escShell(item.path)}" class="shell-dropdown-item">
+                        <span style="width:18px; text-align:center; flex-shrink:0;">${escShell(item.icon)}</span> <strong>${escShell(item.label)}</strong>
                       </a>
                     `).join('')}
                   </div>
@@ -454,13 +473,13 @@ export class PersistentAppShellElement extends HTMLElement {
               </button>
               <a href="${base}" class="mobile-nav-link" style="padding:8px; border-radius:6px; text-decoration:none; color:inherit; font-weight:700;">🏠 Home</a>
               
-              ${NAV_GROUPS.map((group) => `
-                <div style="font-size:0.72rem; font-weight:800; color:${group.color || '#ca8a04'}; text-transform:uppercase; letter-spacing:0.05em; padding:8px 8px 2px;">
-                  ${group.icon} ${group.label}
+              ${visibleGroups.map((group) => `
+                <div style="font-size:0.72rem; font-weight:800; color:${escShell(group.color || '#ca8a04')}; text-transform:uppercase; letter-spacing:0.05em; padding:8px 8px 2px;">
+                  ${escShell(group.icon)} ${escShell(group.label)}
                 </div>
                 ${group.items.map((item) => `
-                  <a href="${base}${item.path}" class="mobile-nav-link" style="padding:6px 8px 6px 14px; border-radius:6px; text-decoration:none; color:inherit; font-size:0.84rem;">
-                    ${item.icon} ${item.label}
+                  <a href="${base}${escShell(item.path)}" class="mobile-nav-link" style="padding:6px 8px 6px 14px; border-radius:6px; text-decoration:none; color:inherit; font-size:0.84rem;">
+                    ${escShell(item.icon)} ${escShell(item.label)}
                   </a>
                 `).join('')}
               `).join('')}
@@ -478,24 +497,24 @@ export class PersistentAppShellElement extends HTMLElement {
           <div class="shell-footer-grid">
             <div>
               <div style="display:flex; align-items:center; gap:8px; margin-bottom:12px;">
-                <img src="${base}img/logo.svg" alt="St Joseph's Logo" width="24" height="24" style="width:24px; height:24px;" onerror="this.onerror=null; this.src='${base}img/favicon-32x32.png';" />
-                <strong style="color:#f8fafc; font-size:1.05rem;">St Joseph's Curriculum Portal</strong>
+                <img src="${escShell(logoUrl)}" alt="${escShell(brand.logoAlt)}" width="24" height="24" style="width:24px; height:24px;" onerror="this.onerror=null; this.src='${escShell(logoFallbackUrl)}';" />
+                <strong style="color:#f8fafc; font-size:1.05rem;">${escShell(brand.fullName)}</strong>
               </div>
               <p style="color:#cbd5e1; font-size:0.84rem; line-height:1.6; margin:0 0 12px 0;">
-                Open, under-20 KB offline pure-SVG cartridge engine for AI-drafted, hand-finished lessons and legacy Flash lifting—shipped pre-loaded with UK National Curriculum and St Joseph's Catholic Sanctuary packs.
+                ${escShell(brand.footerDescription)}
               </p>
               <div style="display:flex; gap:8px; flex-wrap:wrap; font-size:0.78rem; color:#7dd3fc;">
-                <span>Open AST Engine</span> &middot; <span>100% Offline</span> &middot; <span>Free Forever</span>
+                ${(brand.footerBadges || []).map((b) => `<span>${escShell(b)}</span>`).join(' &middot; ')}
               </div>
             </div>
 
-            ${NAV_GROUPS.map((group) => `
+            ${visibleGroups.map((group) => `
               <div class="shell-footer-col">
-                <strong style="display:block; color:#f8fafc; margin-bottom:12px; font-size:0.92rem;">${group.icon} ${group.label}</strong>
+                <strong style="display:block; color:#f8fafc; margin-bottom:12px; font-size:0.92rem;">${escShell(group.icon)} ${escShell(group.label)}</strong>
                 <div style="display:flex; flex-direction:column; gap:6px; font-size:0.84rem;">
                   ${group.items.map((item) => `
-                    <a href="${base}${item.path}" style="display:inline-flex; align-items:center; min-height:34px; padding:4px 0; gap:8px;">
-                      <span>${item.icon}</span> ${item.label}
+                    <a href="${base}${escShell(item.path)}" style="display:inline-flex; align-items:center; min-height:34px; padding:4px 0; gap:8px;">
+                      <span>${escShell(item.icon)}</span> ${escShell(item.label)}
                     </a>
                   `).join('')}
                 </div>
@@ -504,11 +523,11 @@ export class PersistentAppShellElement extends HTMLElement {
           </div>
 
          <div style="max-width:1200px; margin:0 auto; padding-top:1.5rem; border-top:1px solid #1e293b; text-align:center; font-size:0.8rem; color:#cbd5e1;">
-  St Joseph's Learning Portal &bull; Curriculum content licensed under 
-  <a href="https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/" target="_blank" rel="noreferrer" style="color:#7dd3fc; text-decoration:underline; text-underline-offset:2px;">OGL v3.0</a>. 
-  Open-source learning platform (<a href="https://github.com/josephbrewerton-oss/wwwebucation" target="_blank" rel="noreferrer" style="color:#7dd3fc; text-decoration:underline; text-underline-offset:2px;">AGPLv3 Source</a>) 
-  &bull; <a href="${base}player?preset=lumina-architecture" style="color:#7dd3fc; text-decoration:underline; text-underline-offset:2px; font-weight:600;">Technical Architecture (.ast)</a> (<a href="${base}docs/lumina-architecture.ast" download="lumina-architecture.ast" style="color:#7dd3fc; text-decoration:underline; text-underline-offset:2px;">Download</a>). 
-  Designed for zero-data offline learning.
+  ${escShell(brand.legalName)} &bull; Curriculum content licensed under 
+  <a href="${escShell(brand.licenseUrl)}" target="_blank" rel="noreferrer" style="color:#7dd3fc; text-decoration:underline; text-underline-offset:2px;">${escShell(brand.licenseLabel)}</a>. 
+  Open-source learning platform (<a href="${escShell(brand.repoUrl)}" target="_blank" rel="noreferrer" style="color:#7dd3fc; text-decoration:underline; text-underline-offset:2px;">${escShell(brand.repoLabel)}</a>) 
+  &bull; <a href="${base}player?preset=${encodeURIComponent(brand.architecturePreset)}" style="color:#7dd3fc; text-decoration:underline; text-underline-offset:2px; font-weight:600;">Technical Architecture (.ast)</a> (<a href="${base}${escShell(brand.architectureFile)}" download="lumina-architecture.ast" style="color:#7dd3fc; text-decoration:underline; text-underline-offset:2px;">Download</a>). 
+  ${escShell(brand.footerTagline)}
 </div>
 </footer>
 

@@ -12,7 +12,21 @@
   ))
   (:gestures (
     (:draggable :target "#tangent-assembly" :axis "x" :min 175 :max 425 :var "probeX" :step 0.05 :tone 520)
+    (:key :code "ArrowRight" :step-var "probeX" :delta 0.1 :min -1.5 :max 3.5)
+    (:key :code "ArrowLeft" :step-var "probeX" :delta -0.1 :min -1.5 :max 3.5)
   ))
+  (:scope :target "#deriv-scope-line"
+    :x-expr "vars.clampProbeX"
+    :y-expr "2 * vars.clampProbeX - 2"
+    :samples 100
+    :x-range (-1.5 3.5)
+    :y-range (-5 5)
+    :plot (598 228 150 66))
+  (:ledger :id "calc-gradient-ledger" :target "#calc-gradient-ledger" :x 494 :y 424 :width 248 :height 11 :unit "u" :max "8"
+    :terms (
+      (:label "|dy/dx|" :expr "Math.abs(2 * vars.clampProbeX - 2)" :color "#f43f5e")
+      (:label "|f(x)|" :expr "Math.abs(vars.clampProbeX * vars.clampProbeX - 2 * vars.clampProbeX)" :color "#38bdf8")
+    ))
   (:subtitles (
     (:start 0.00 :end 3.50 :en "Calculus reveals how mathematical curves change locally and accumulate globally." :es "El cálculo revela cómo las curvas matemáticas cambian localmente y se acumulan globalmente.")
     (:start 3.50 :end 7.20 :en "Differentiation finds the derivative dy/dx, the exact instantaneous gradient of the tangent line." :es "La diferenciación encuentra la derivada dy/dx, la pendiente instantánea exacta de la recta tangente.")
@@ -26,10 +40,17 @@
     (:t 1.00 :title "4. Definite Integration Area" :rule "Definite integral ∫[0, 3] (x² - 2x) dx computes net accumulated area")
   ))
   (:interactive (
+    (:checkpoint :t 0.0
+      :title "Goal Challenge: Find the Steep Positive Gradient"
+      :prompt "Drag the red tangent probe right (or press →) along the parabola until the derivative slope dy/dx reaches at least +3.0 (x ≥ 2.5) and holds for 1.5 seconds."
+      :pass-expr "(2 * Number(vars.clampProbeX || 0) - 2) >= 3.0"
+      :hold-duration 1.5
+      :explanation "Because f'(x) = 2x - 2 increases linearly with x, moving right past x = 2.5 drives the instantaneous tangent gradient above +3.0.")
     (:checkpoint :t 0.69
       :prompt "What is the numerical slope (dy/dx) of f(x) = x² - 2x at the vertex minimum (x = 1)?"
       :options ("dy/dx = 0 (horizontal stationary point)" "dy/dx = 1" "dy/dx = -2" "dy/dx = ∞ (undefined)")
       :answer 0
+      :on-wrong ((1 "Substitute x = 1 into f'(x) = 2x - 2: 2(1) - 2 equals 0, not 1.") (2 "At x = 0 the slope is -2, but by x = 1 the parabola levels out completely.") (3 "Polynomials are smooth everywhere — the tangent at the vertex is horizontal (slope 0), not vertical."))
       :explanation "The derivative is f'(x) = 2x - 2. Substituting x = 1 gives 2(1) - 2 = 0. A gradient of 0 defines a stationary turning point.")
   ))
   (:bindings (

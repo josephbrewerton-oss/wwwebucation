@@ -68,11 +68,11 @@
     <circle cx="260" cy="340" r="6" fill="#38bdf8"/>
     <circle cx="380" cy="230" r="6" fill="#facc15"/>
     <!-- Brownian Pollen Tracer -->
-    <circle id="brownian-grain" cx="200" cy="210" r="16" fill="#f59e0b" stroke="#fef3c7" stroke-width="3" opacity="0.9" data-pedagogical="kg-brownian"/>
+    <circle id="brownian-grain" cx="200" cy="210" r="16" fill="#f59e0b" stroke="#fef3c7" stroke-width="3" opacity="0.9" data-pedagogical="kg-brownian" data-pedagogical-title="Brownian Motion Tracer" data-pedagogical-eq="⟨Δr²⟩ = 6Dt" data-pedagogical-desc="Random zigzag jitter caused by uneven microscopic impacts from fast-moving gas molecules."/>
   </g>
 
   <!-- Movable Piston Head &amp; Mechanical Shaft -->
-  <g id="piston-assembly" transform="translate(430, 0)" data-pedagogical="kg-piston">
+  <g id="piston-assembly" transform="translate(430, 0)" data-pedagogical="kg-piston" data-pedagogical-title="Movable Compression Piston" data-pedagogical-eq="P₁V₁ = P₂V₂ (Boyle's Law)" data-pedagogical-desc="Drag horizontally to compress or expand the chamber volume. Halving volume doubles wall collision frequency.">
     <!-- Piston Face -->
     <rect x="0" y="80" width="28" height="300" rx="4" fill="url(#piston-shaft)" stroke="#cbd5e1" stroke-width="2"/>
     <!-- Grip Ribs -->
@@ -87,7 +87,7 @@
   </g>
 
   <!-- Right Instrument Rack: Bourdon Pressure Gauge -->
-  <g id="pressure-gauge" transform="translate(630, 160)" data-pedagogical="kg-gauge">
+  <g id="pressure-gauge" transform="translate(626, 144)" data-pedagogical="kg-gauge" data-pedagogical-title="Bourdon Pressure Gauge" data-pedagogical-eq="P = F / A = nRT / V" data-pedagogical-desc="Measures total force per unit area exerted by elastic molecular collisions against the sealed cylinder walls.">
     <!-- Gauge Housing (Negative-Space Annular Bezel) -->
     <path fill-rule="evenodd" fill="#0f172a" stroke="#475569" stroke-width="2.5" d="M -64 0 A 64 64 0 1 0 64 0 A 64 64 0 1 0 -64 0 Z M -54 0 A 54 54 0 1 1 54 0 A 54 54 0 1 1 -54 0 Z"/>
     <!-- Gauge Dial Ticks -->
@@ -105,7 +105,7 @@
   </g>
 
   <!-- Thermometer Cylinder -->
-  <g id="thermometer-unit" transform="translate(730, 90)" data-pedagogical="kg-thermo">
+  <g id="thermometer-unit" transform="translate(734, 78)" data-pedagogical="kg-thermo" data-pedagogical-title="Absolute Kelvin Thermometer" data-pedagogical-eq="E_k = 3/2 k_B T" data-pedagogical-desc="Absolute temperature in Kelvin is directly proportional to the average translational kinetic energy of gas molecules.">
     <!-- Outer glass tube -->
     <rect x="0" y="0" width="22" height="180" rx="11" fill="#1e293b" stroke="#475569" stroke-width="2"/>
     <!-- Mercury / Alcohol Column -->
@@ -113,56 +113,75 @@
     <!-- Thermometer Bulb -->
     <circle cx="11" cy="180" r="16" fill="#ef4444" stroke="#475569" stroke-width="2"/>
     <!-- Temperature Text -->
-    <text id="thermo-value" x="11" y="215" fill="#fca5a5" font-size="12" font-weight="900" text-anchor="middle" font-family="monospace">
+    <text id="thermo-value" x="11" y="210" fill="#fca5a5" font-size="11.5" font-weight="900" text-anchor="middle" font-family="monospace">
       300 K
     </text>
-    <text x="11" y="228" fill="#94a3b8" font-size="9" font-weight="700" text-anchor="middle">
-      (27°C)
+    <text x="11" y="222" fill="#94a3b8" font-size="8.5" font-weight="700" text-anchor="middle">
+      (Kelvin)
     </text>
   </g>
 
   <!-- Direct Press-and-Hold Thermal Burner & Cryo Cooler Controls -->
-  <g id="thermal-hold-controls" transform="translate(560, 266)">
+  <g id="thermal-hold-controls" transform="translate(556, 214)" data-pedagogical="kg-thermal-ctrl" data-pedagogical-title="Isochoric Thermal Regulator" data-pedagogical-eq="P₁ / T₁ = P₂ / T₂ (Gay-Lussac)" data-pedagogical-desc="Hold Heat or Cool to inject or remove thermal energy, altering molecular root-mean-square speed (v_rms ∝ √T).">
     <g id="btn-heat-gas" style="cursor: pointer;">
-      <rect width="74" height="32" rx="6" fill="#450a0a" stroke="#ef4444" stroke-width="1.4"/>
-      <text x="37" y="20" fill="#fecaca" font-size="9.5" font-weight="900" text-anchor="middle">🔥 Hold Heat</text>
+      <rect width="74" height="30" rx="6" fill="#450a0a" stroke="#ef4444" stroke-width="1.4"/>
+      <text x="37" y="19" fill="#fecaca" font-size="9.5" font-weight="900" text-anchor="middle">🔥 Hold Heat</text>
     </g>
     <g id="btn-cool-gas" transform="translate(80, 0)" style="cursor: pointer;">
-      <rect width="74" height="32" rx="6" fill="#082f49" stroke="#38bdf8" stroke-width="1.4"/>
-      <text x="37" y="20" fill="#bae6fd" font-size="9.5" font-weight="900" text-anchor="middle">❄️ Hold Cool</text>
+      <rect width="74" height="30" rx="6" fill="#082f49" stroke="#38bdf8" stroke-width="1.4"/>
+      <text x="37" y="19" fill="#bae6fd" font-size="9.5" font-weight="900" text-anchor="middle">❄️ Hold Cool</text>
     </g>
   </g>
 
   <!-- State of Matter Indicator Pills -->
-  <g transform="translate(560, 310)">
-    <rect width="210" height="42" rx="8" fill="#0f172a" stroke="#334155" stroke-width="1.5"/>
+  <g transform="translate(556, 252)">
+    <rect width="166" height="38" rx="8" fill="#0f172a" stroke="#334155" stroke-width="1.5"/>
     <g id="state-indicators">
-      <rect id="ind-solid" x="10" y="8" width="58" height="26" rx="4" fill="#1e293b" style="cursor: pointer;"/>
-      <text id="txt-solid" x="39" y="24" fill="#64748b" font-size="10" font-weight="900" text-anchor="middle" style="cursor: pointer; pointer-events: none;">SOLID</text>
+      <rect id="ind-solid" x="6" y="7" width="48" height="24" rx="4" fill="#1e293b" style="cursor: pointer;"/>
+      <text id="txt-solid" x="30" y="22" fill="#64748b" font-size="9.5" font-weight="900" text-anchor="middle" style="cursor: pointer; pointer-events: none;">SOLID</text>
 
-      <rect id="ind-liquid" x="76" y="8" width="58" height="26" rx="4" fill="#1e293b" style="cursor: pointer;"/>
-      <text id="txt-liquid" x="105" y="24" fill="#64748b" font-size="10" font-weight="900" text-anchor="middle" style="cursor: pointer; pointer-events: none;">LIQUID</text>
+      <rect id="ind-liquid" x="59" y="7" width="48" height="24" rx="4" fill="#1e293b" style="cursor: pointer;"/>
+      <text id="txt-liquid" x="83" y="22" fill="#64748b" font-size="9.5" font-weight="900" text-anchor="middle" style="cursor: pointer; pointer-events: none;">LIQUID</text>
 
-      <rect id="ind-gas" x="142" y="8" width="58" height="26" rx="4" fill="#2563eb" style="cursor: pointer;"/>
-      <text id="txt-gas" x="171" y="24" fill="#ffffff" font-size="10" font-weight="900" text-anchor="middle" style="cursor: pointer; pointer-events: none;">GAS</text>
+      <rect id="ind-gas" x="112" y="7" width="48" height="24" rx="4" fill="#2563eb" style="cursor: pointer;"/>
+      <text id="txt-gas" x="136" y="22" fill="#ffffff" font-size="9.5" font-weight="900" text-anchor="middle" style="cursor: pointer; pointer-events: none;">GAS</text>
     </g>
   </g>
 
-  <!-- Bottom Invariant Mathematical Card: Boyle's Law Verification -->
-  <g transform="translate(40, 400)">
-    <rect width="720" height="58" rx="10" fill="#0f172a" stroke="#22c55e" stroke-width="1.5"/>
-    <g transform="translate(20, 20)">
-      <text fill="#86efac" font-size="11" font-weight="800" letter-spacing="1">
-        BOYLE'S LAW INVARIANT (T = CONSTANT):
+  <!-- Live Boyle's Law P-V Isotherm Oscilloscope (:scope) -->
+  <g id="pv-scope-card" data-pedagogical="kg-pv-scope" data-pedagogical-title="Live P–V Isotherm Oscilloscope" data-pedagogical-eq="P = nRT / V (Hyperbolic Curve)" data-pedagogical-desc="Plots real-time pressure against volume as you drag the piston or adjust temperature.">
+    <rect x="556" y="304" width="218" height="86" rx="8" fill="#0b1120" stroke="#334155" stroke-width="1.5"/>
+    <text x="665" y="317" fill="#cbd5e1" font-size="9" font-weight="800" text-anchor="middle">LIVE P–V ISOTHERM SCOPE</text>
+    <g stroke="#1e293b" stroke-width="0.8">
+      <line x1="586" y1="322" x2="760" y2="322"/>
+      <line x1="586" y1="350" x2="760" y2="350"/>
+      <line x1="644" y1="322" x2="644" y2="378"/>
+      <line x1="702" y1="322" x2="702" y2="378"/>
+    </g>
+    <line x1="586" y1="322" x2="586" y2="378" stroke="#64748b" stroke-width="1.2"/>
+    <line x1="586" y1="378" x2="760" y2="378" stroke="#64748b" stroke-width="1.2"/>
+    <text x="582" y="326" fill="#94a3b8" font-size="7.5" text-anchor="end" font-family="monospace">450</text>
+    <text x="582" y="378" fill="#94a3b8" font-size="7.5" text-anchor="end" font-family="monospace">0</text>
+    <text x="673" y="388" fill="#94a3b8" font-size="7.5" text-anchor="middle">Volume V (0.35 – 1.0 m³)</text>
+    <polyline id="pv-scope-line" fill="none" stroke="#38bdf8" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round" points=""/>
+  </g>
+
+  <!-- Bottom Invariant Mathematical Card & Enthalpy Ledger -->
+  <g>
+    <rect x="40" y="398" width="734" height="70" rx="10" fill="#0f172a" stroke="#22c55e" stroke-width="1.5"/>
+    <g transform="translate(56, 416)">
+      <text fill="#86efac" font-size="10" font-weight="800" letter-spacing="0.8">
+        BOYLE'S LAW &amp; KINETIC TELEMETRY:
       </text>
-      <text x="0" y="24" fill="#22c55e" font-size="16" font-weight="900" font-family="monospace" id="pv-equation">
-        P × V = k  •  (101.3 kPa × 100% Volume = 10,130)
+      <text x="0" y="20" fill="#22c55e" font-size="13.5" font-weight="900" font-family="monospace" id="pv-equation">
+        P × V = k  •  (Boyles Law P ∝ 1/V verified)
+      </text>
+      <text x="0" y="40" fill="#94a3b8" font-size="10.5" font-weight="700">
+        Wall Impulses: <tspan id="collision-rate" fill="#38bdf8" font-weight="900">480 / sec</tspan>  •  v_rms: <tspan id="rms-speed" fill="#facc15" font-weight="900">490 m/s</tspan>
       </text>
     </g>
-    <!-- Collision Momentum Telemetry -->
-    <g transform="translate(480, 22)">
-      <text fill="#94a3b8" font-size="11" font-weight="700">Wall Impulses: <tspan id="collision-rate" fill="#38bdf8" font-weight="900">480 / sec</tspan></text>
-      <text y="20" fill="#94a3b8" font-size="11" font-weight="700">Root-Mean-Square Speed: <tspan id="rms-speed" fill="#facc15" font-weight="900">490 m/s</tspan></text>
-    </g>
+    <line x1="458" y1="408" x2="458" y2="458" stroke="#1e293b" stroke-width="1.5"/>
+    <text x="472" y="416" fill="#94a3b8" font-size="9" font-weight="800" letter-spacing="0.5">MOLAR ENTHALPY (H = U + PV)</text>
+    <g id="gas-energy-ledger"></g>
   </g>
 </svg>

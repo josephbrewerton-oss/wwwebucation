@@ -849,6 +849,7 @@
         ...(topAttrs.loop !== undefined ? { loop: topAttrs.loop } : {}),
         ...(topAttrs.var !== undefined ? { var: topAttrs.var } : {}),
         ...(topAttrs.val !== undefined ? { val: topAttrs.val } : {}),
+        ...(topAttrs.t !== undefined ? { t: topAttrs.t } : {}),
         ...(topAttrs.delta !== undefined ? { delta: topAttrs.delta } : {}),
         ...(topAttrs.count !== undefined ? { count: topAttrs.count } : {}),
         ...(topAttrs.attr !== undefined ? { attr: topAttrs.attr } : {})

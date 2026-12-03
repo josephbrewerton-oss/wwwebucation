@@ -70,13 +70,13 @@
     <text x="242" y="224" fill="#64748b" font-size="10" font-weight="700">0</text>
 
     <!-- Shaded Area Under Curve: Definite Integral -->
-    <path id="integral-shaded-area" d="M 250 210 L 250 210 Q 325 150 400 90 L 400 210 Z" fill="url(#integral-fill-grad)" stroke="#22c55e" stroke-width="1.5" stroke-dasharray="3 3" data-pedagogical="cc-integral"/>
+    <path id="integral-shaded-area" d="M 250 210 L 250 210 Q 325 150 400 90 L 400 210 Z" fill="url(#integral-fill-grad)" stroke="#22c55e" stroke-width="1.5" stroke-dasharray="3 3" data-pedagogical="cc-integral" data-pedagogical-title="Definite Integral Area" data-pedagogical-eq="∫[a,b] f(x) dx = F(b) − F(a)" data-pedagogical-desc="Accumulates the signed geometric area trapped between curve y = f(x) and the x-axis from boundary a to b."/>
 
     <!-- Dynamic Function Curve y = f(x) -->
-    <path id="curve-path" d="M 50 270 Q 150 240 250 210 T 450 60" fill="none" stroke="url(#curve-gradient)" stroke-width="4" stroke-linecap="round"/>
+    <path id="curve-path" d="M 50 270 Q 150 240 250 210 T 450 60" fill="none" stroke="url(#curve-gradient)" stroke-width="4" stroke-linecap="round" data-pedagogical="cc-curve" data-pedagogical-title="Quadratic Function Curve" data-pedagogical-eq="f(x) = x² − 2x" data-pedagogical-desc="Smooth parabola with roots at x = 0 and x = 2, and a stationary minimum turning point at (1, −1)."/>
 
     <!-- Tangent Slope Line dy/dx -->
-    <g id="tangent-assembly" transform="translate(300, 235)" data-pedagogical="cc-probe" style="cursor: grab;">
+    <g id="tangent-assembly" transform="translate(300, 235)" data-pedagogical="cc-probe" data-pedagogical-title="Instantaneous Tangent Probe" data-pedagogical-eq="m = dy/dx = 2x − 2" data-pedagogical-desc="Drag horizontally (or press ←/→) to measure instantaneous slope. Horizontal tangent (m = 0) marks the turning point." style="cursor: grab;">
       <!-- Tangent Extended Line -->
       <line id="tangent-line" x1="-90" y1="45" x2="90" y2="-45" stroke="#f43f5e" stroke-width="3" stroke-linecap="round" filter="url(#glow-tangent)"/>
       <!-- Normal Line (Perpendicular) -->
@@ -95,50 +95,68 @@
     <text id="label-b" x="400" y="235" fill="#86efac" font-size="11" font-weight="800" text-anchor="middle">b = 3</text>
   </g>
 
-  <!-- Right Instrument Rack: Derivative &amp; Integral Telemetry -->
+  <!-- Right Instrument Rack: Function, Derivative, Live f'(x) Scope & Integral -->
   <g transform="translate(570, 80)">
     <!-- Function Formula Card -->
-    <rect width="190" height="74" rx="8" fill="#0f172a" stroke="#38bdf8" stroke-width="1.5"/>
-    <text x="14" y="24" fill="#94a3b8" font-size="10" font-weight="800" letter-spacing="0.5">FUNCTION f(x):</text>
-    <text id="card-formula" x="14" y="48" fill="#38bdf8" font-size="16" font-weight="900" font-family="monospace">
+    <rect width="190" height="46" rx="8" fill="#0f172a" stroke="#38bdf8" stroke-width="1.5"/>
+    <text x="12" y="17" fill="#94a3b8" font-size="9" font-weight="800" letter-spacing="0.5">FUNCTION f(x):</text>
+    <text id="card-formula" x="12" y="36" fill="#38bdf8" font-size="14.5" font-weight="900" font-family="monospace">
       f(x) = x² - 2x
     </text>
 
     <!-- Derivative Slope Card (dy/dx) -->
-    <g transform="translate(0, 86)">
-      <rect width="190" height="96" rx="8" fill="#0f172a" stroke="#f43f5e" stroke-width="1.5"/>
-      <text x="14" y="22" fill="#fda4af" font-size="10" font-weight="800" letter-spacing="0.5">DERIVATIVE (TANGENT):</text>
-      <text id="card-derivative-formula" x="14" y="42" fill="#cbd5e1" font-size="12" font-weight="700" font-family="monospace">
-        f'(x) = 2x - 2
+    <g transform="translate(0, 54)">
+      <rect width="190" height="68" rx="8" fill="#0f172a" stroke="#f43f5e" stroke-width="1.5"/>
+      <text x="12" y="17" fill="#fda4af" font-size="9" font-weight="800" letter-spacing="0.5">DERIVATIVE f'(x) = 2x - 2:</text>
+      <text id="card-derivative-formula" x="12" y="34" fill="#94a3b8" font-size="10" font-weight="700" font-family="monospace">
+        Instantaneous Slope dy/dx
       </text>
-      <text x="14" y="64" fill="#94a3b8" font-size="11" font-weight="700">Slope dy/dx at probe:</text>
-      <text id="card-slope-val" x="14" y="86" fill="#f43f5e" font-size="18" font-weight="900" font-family="monospace">
-        m = +2.00
+      <text id="card-slope-val" x="12" y="57" fill="#f43f5e" font-size="17" font-weight="900" font-family="monospace">
+        m = +0.00
       </text>
     </g>
 
     <!-- Definite Integral Area Card (∫) -->
-    <g transform="translate(0, 194)">
-      <rect width="190" height="106" rx="8" fill="#0f172a" stroke="#22c55e" stroke-width="1.5"/>
-      <text x="14" y="22" fill="#86efac" font-size="10" font-weight="800" letter-spacing="0.5">DEFINITE INTEGRAL (AREA):</text>
-      <text x="14" y="44" fill="#cbd5e1" font-size="13" font-weight="700" font-family="monospace">
-        Area = ∫<tspan font-size="9" dy="4">a</tspan><tspan font-size="9" dy="-8">b</tspan><tspan font-size="13" dy="4"> f(x) dx</tspan>
+    <g transform="translate(0, 234)">
+      <rect width="190" height="66" rx="8" fill="#0f172a" stroke="#22c55e" stroke-width="1.5"/>
+      <text x="12" y="18" fill="#86efac" font-size="9" font-weight="800" letter-spacing="0.5">DEFINITE INTEGRAL ∫[0,3]:</text>
+      <text x="12" y="35" fill="#cbd5e1" font-size="11" font-weight="700" font-family="monospace">
+        F(3) − F(0) Riemann Sum
       </text>
-      <text x="14" y="72" fill="#94a3b8" font-size="11" font-weight="700">Calculated Riemann Sum:</text>
-      <text id="card-integral-val" x="14" y="96" fill="#22c55e" font-size="18" font-weight="900" font-family="monospace">
+      <text id="card-integral-val" x="12" y="56" fill="#22c55e" font-size="15.5" font-weight="900" font-family="monospace">
         Area = 4.500
       </text>
     </g>
   </g>
 
-  <!-- Bottom Interactive Note -->
-  <g transform="translate(50, 400)">
-    <rect width="710" height="58" rx="10" fill="#0f172a" stroke="#6366f1" stroke-width="1.5"/>
-    <text x="20" y="24" fill="#a5b4fc" font-size="11" font-weight="800" letter-spacing="1">
+  <!-- Live Derivative Scope Card (:scope) in Root SVG Coordinates -->
+  <g id="deriv-scope-card" data-pedagogical="cc-deriv-scope" data-pedagogical-title="Live Derivative Oscilloscope f'(x)" data-pedagogical-eq="f'(x) = 2x − 2 (Linear)" data-pedagogical-desc="Traces the gradient dy/dx against x in real time. Notice it crosses zero (dashed line) exactly at x = 1.">
+    <rect x="570" y="210" width="190" height="96" rx="8" fill="#0b1120" stroke="#334155" stroke-width="1.5"/>
+    <text x="665" y="223" fill="#fda4af" font-size="8.5" font-weight="800" text-anchor="middle">LIVE DERIVATIVE SCOPE (dy/dx)</text>
+    <line x1="598" y1="261" x2="748" y2="261" stroke="#475569" stroke-width="1" stroke-dasharray="3 3"/>
+    <line x1="598" y1="228" x2="598" y2="294" stroke="#64748b" stroke-width="1.2"/>
+    <line x1="598" y1="294" x2="748" y2="294" stroke="#64748b" stroke-width="1.2"/>
+    <text x="594" y="232" fill="#94a3b8" font-size="7.5" text-anchor="end" font-family="monospace">+5</text>
+    <text x="594" y="264" fill="#94a3b8" font-size="7.5" text-anchor="end" font-family="monospace">0</text>
+    <text x="594" y="295" fill="#94a3b8" font-size="7.5" text-anchor="end" font-family="monospace">-5</text>
+    <text x="673" y="303" fill="#94a3b8" font-size="7.5" text-anchor="middle">Probe x (-1.5 to +3.5)</text>
+    <polyline id="deriv-scope-line" fill="none" stroke="#f43f5e" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round" points=""/>
+  </g>
+
+  <!-- Bottom Interactive Note & Gradient/Height Ledger -->
+  <g>
+    <rect x="50" y="396" width="710" height="70" rx="10" fill="#0f172a" stroke="#6366f1" stroke-width="1.5"/>
+    <text x="68" y="416" fill="#a5b4fc" font-size="10" font-weight="800" letter-spacing="0.8">
       FUNDAMENTAL THEOREM OF CALCULUS:
     </text>
-    <text id="calc-theorem-note" x="20" y="44" fill="#e0e7ff" font-size="13" font-weight="700">
+    <text id="calc-theorem-note" x="68" y="438" fill="#e0e7ff" font-size="11.5" font-weight="700">
       Differentiation gives the instantaneous gradient; Integration calculates cumulative area.
     </text>
+    <text x="68" y="456" fill="#94a3b8" font-size="10" font-weight="600">
+      Drag red probe or use ← / → arrow keys to trace dy/dx across x ∈ [-1.5, 3.5].
+    </text>
+    <line x1="482" y1="406" x2="482" y2="456" stroke="#1e293b" stroke-width="1.5"/>
+    <text x="494" y="416" fill="#94a3b8" font-size="8.5" font-weight="800" letter-spacing="0.4">GRADIENT &amp; CURVE MAGNITUDE</text>
+    <g id="calc-gradient-ledger"></g>
   </g>
 </svg>

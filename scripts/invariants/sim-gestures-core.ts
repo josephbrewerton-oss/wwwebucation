@@ -28,7 +28,10 @@ export async function runGesturesCoreInvariants(): Promise<number> {
     const hookGesture = parsedFishing.gestures.find((g: any) => g.target === '#fishing-hook');
     assert(hookGesture && hookGesture.varX === 'hookX' && hookGesture.varY === 'hookY', 'Parser must extract :var-x and :var-y on draggable gestures');
     const fish1Gesture = parsedFishing.gestures.find((g: any) => g.target === '#fish-1');
-    assert(fish1Gesture && fish1Gesture.expr && fish1Gesture.tone === '523.25,659.25', 'Parser must extract :expr and :tone on clickable gestures');
+    assert(
+      fish1Gesture && Array.isArray(fish1Gesture.steps) && fish1Gesture.steps.length > 0 && fish1Gesture.tone === '523.25,659.25',
+      'Parser must extract declarative steps and :tone on clickable gestures'
+    );
 
     const syntheticAst = `(:scene :id "vm-generic-test" :type "Sim" :duration 10.0
       (:vars (
@@ -45,6 +48,7 @@ export async function runGesturesCoreInvariants(): Promise<number> {
     const speakG = parsedSynth.gestures.find((g: any) => g.target === '#btn-speak');
     assert.strictEqual(sliderG?.step, 1, 'Numeric :step must parse into numeric step field');
     assert.strictEqual(sliderG?.stepVar, null, 'Numeric :step must not pollute stepVar');
+    assert.strictEqual(speakG?.expr, 'vars.customMetric = vars.customMetric + 1;', 'Parser must extract legacy :expr directive');
     assert.strictEqual(speakG?.speak, 'Metric updated', 'Parser must extract :speak directive');
 
     // Verify declarative gesture VM does not contain removed scene hacks

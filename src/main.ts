@@ -2,16 +2,18 @@ import './css/custom.css';
 import './components/PersistentAppShell'; // Defines <app-shell>
 import { initLocalStateStore } from './services/localStateStore';
 import { initCurriculumPackStore } from './services/curriculumPackStore';
+import { initSiteConfigStore } from './services/siteConfigStore';
 import { registerServiceWorker } from './registerServiceWorker';
 import { isDataSaverActive, applyDataSaverToDOM } from './services/dataSaverStore';
 import { initRouter } from './router';
 
 async function bootstrapOfflinePortal(): Promise<void> {
-  // 1. Hydrate all persisted state & custom packs strictly from native IndexedDB
+  // 1. Hydrate all persisted state, custom packs & declarative JSON site config
   await Promise.allSettled([
     initLocalStateStore(),
     initCurriculumPackStore(),
   ]);
+  await initSiteConfigStore().catch(() => {});
 
   // 2. Initialize PWA Offline Engine & Low-Bandwidth Data Saver
   registerServiceWorker();

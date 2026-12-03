@@ -18,6 +18,11 @@ import {
   getTotalCertifiedCartridges,
   CURRICULUM_AUTHORITY_NAME,
 } from '../../utils/cartridgeIntegrity';
+import {
+  getSiteConfig,
+  getExternalCatalogScenes,
+  findExternalSceneById,
+} from '../../services/siteConfigStore';
 
 export const DEFAULT_PRESET_ID =
   PRESET_OPTIONS.find((p) => p.kind === 'lab' && p.isPlayableScene !== false)?.id || 'welcome';
@@ -66,6 +71,7 @@ export function normalizePresetId(raw: string | null | undefined): string {
   if (raw === 'lumina-architecture-manifesto') return 'lumina-architecture';
   if (raw === 'lego-blocks') return 'modular-bricks';
   if (VALID_PRESET_IDS.has(raw)) return raw;
+  if (findExternalSceneById(raw)) return raw;
   try {
     const custom = getCustomCartridges();
     if (custom.some((c) => c.id === raw)) return raw;
@@ -91,8 +97,11 @@ export function buildPlayerSrc(
     all: '1',
     hostControls: '1',
   });
+  const extScene = !externalSrc ? findExternalSceneById(presetId) : undefined;
   if (externalSrc) {
     params.set('src', externalSrc);
+  } else if (extScene?.externalUrl) {
+    params.set('url', extScene.externalUrl);
   } else {
     params.set('preset', presetId);
     const isCustomVault =
@@ -191,6 +200,8 @@ export function getCustomCartridgesList(): CartridgeDefinition[] {
 }
 
 export function getPresetMeta(id: string): ScenePresetOption {
+  const ext = findExternalSceneById(id);
+  if (ext) return ext;
   const found = ALL_BUILTIN_PRESETS.find((p) => p.id === id);
   if (found) return found;
   try {
@@ -211,6 +222,7 @@ export function getPresetMeta(id: string): ScenePresetOption {
 }
 
 export function getAllAvailablePresets(includeNonMediaExtras: boolean): ScenePresetOption[] {
+  const externalList: ScenePresetOption[] = [...getExternalCatalogScenes()];
   const customList: ScenePresetOption[] = getCustomCartridgesList().map((c) => ({
     id: c.id,
     label: c.title,
@@ -221,7 +233,7 @@ export function getAllAvailablePresets(includeNonMediaExtras: boolean): ScenePre
     subject: c.subject || 'Custom Ingested',
   }));
   const baseList = includeNonMediaExtras ? ALL_BUILTIN_PRESETS : CORE_PLAYABLE_LABS;
-  return [...customList, ...baseList];
+  return [...externalList, ...customList, ...baseList];
 }
 
 export function buildOptionsHtml(selectedId: string): string {
@@ -302,10 +314,12 @@ export function buildIntegrityReadoutHtml(
   const svgHash = liveInfo?.computedSvgSha256 || rec?.svgSha256 || '';
   const sealHash = liveInfo?.seal || rec?.seal || '';
 
+  const authorityName = getSiteConfig().brand.authorityName || CURRICULUM_AUTHORITY_NAME;
+
   if (status === 'verified-native') {
     return `
-      <span style="color:#34d399; font-weight:800;">🛡️ VERIFIED • ST JOSEPH'S CURRICULUM</span>
-      <span>Authority: <strong style="color:#f8fafc;">${escapeHtml(liveInfo?.authority || CURRICULUM_AUTHORITY_NAME)}</strong></span>
+      <span style="color:#34d399; font-weight:800;">🛡️ VERIFIED • ${escapeHtml(authorityName.toUpperCase())}</span>
+      <span>Authority: <strong style="color:#f8fafc;">${escapeHtml(liveInfo?.authority || authorityName)}</strong></span>
       ${sealHash ? `<span>Seal: <code style="color:#38bdf8;">${escapeHtml(formatShortHash(sealHash))}</code></span>` : ''}
       ${astbHash ? `<span>.astb: <code style="color:#a7f3d0;">${escapeHtml(formatShortHash(astbHash))}</code></span>` : ''}
       ${astHash ? `<span>.ast: <code style="color:#cbd5e1;">${escapeHtml(formatShortHash(astHash))}</code></span>` : ''}
@@ -317,14 +331,14 @@ export function buildIntegrityReadoutHtml(
       <span style="color:#fbbf24; font-weight:800;">✎ ALTERED / REMIXED CARTRIDGE</span>
       <span>Live SHA-256: <code style="color:#fde68a;">${escapeHtml(liveInfo?.shortHash || 'modified')}</code></span>
       ${sealHash ? `<span>Original Seal: <code style="color:#94a3b8;">${escapeHtml(formatShortHash(sealHash))}</code></span>` : ''}
-      <span style="color:#94a3b8;">Content differs from signed St Joseph's Curriculum pair</span>
+      <span style="color:#94a3b8;">Content differs from signed ${escapeHtml(authorityName)} pair</span>
     `;
   }
   return `
     <span style="color:#cbd5e1; font-weight:800;">◈ CUSTOM / EXTERNAL CARTRIDGE</span>
     <span>ID: <code style="color:#38bdf8;">${escapeHtml(presetId)}</code></span>
     ${liveInfo?.shortHash ? `<span>SHA-256: <code style="color:#cbd5e1;">${escapeHtml(String(liveInfo.shortHash))}</code></span>` : ''}
-    <span style="color:#94a3b8;">Not in St Joseph's Curriculum signed registry (${getTotalCertifiedCartridges()} certified)</span>
+    <span style="color:#94a3b8;">Not in ${escapeHtml(authorityName)} signed registry (${getTotalCertifiedCartridges()} certified)</span>
   `;
 }
 
@@ -359,10 +373,12 @@ export function buildCatalogGridHtml(params: {
     const formatLabel = p.has3D ? `${p.type || 'Sim'} (3D)` : (p.type || 'Sim');
     const officialRec = getRegisteredRecord(p.id);
     const isModifiedCustom = Boolean(officialRec && customIds.has(p.id));
+    const authorityShort = getSiteConfig().brand.shortName || CURRICULUM_AUTHORITY_NAME;
+    const authorityFull = getSiteConfig().brand.authorityName || CURRICULUM_AUTHORITY_NAME;
     const sealBadgeHtml = isModifiedCustom
-      ? `<span title="Altered local remix of St Joseph's Curriculum cartridge (${escapeHtml(p.id)})" style="font-family:monospace; font-size:0.68rem; font-weight:700; padding:1px 6px; border-radius:4px; background:#fef3c7; color:#92400e; border:1px solid #fcd34d;">✎ Remix</span>`
+      ? `<span title="Altered local remix of ${escapeHtml(authorityFull)} cartridge (${escapeHtml(p.id)})" style="font-family:monospace; font-size:0.68rem; font-weight:700; padding:1px 6px; border-radius:4px; background:#fef3c7; color:#92400e; border:1px solid #fcd34d;">✎ Remix</span>`
       : officialRec
-        ? `<span title="Verified St Joseph's Curriculum Cartridge • Seal SHA-256: ${escapeHtml(officialRec.seal)}" style="font-family:monospace; font-size:0.68rem; font-weight:700; padding:1px 6px; border-radius:4px; background:#ecfdf5; color:#047857; border:1px solid #a7f3d0;">🛡️ St Joseph's • ${escapeHtml(officialRec.seal.slice(0, 6))}</span>`
+        ? `<span title="Verified ${escapeHtml(authorityFull)} Cartridge • Seal SHA-256: ${escapeHtml(officialRec.seal)}" style="font-family:monospace; font-size:0.68rem; font-weight:700; padding:1px 6px; border-radius:4px; background:#ecfdf5; color:#047857; border:1px solid #a7f3d0;">🛡️ ${escapeHtml(authorityShort)} • ${escapeHtml(officialRec.seal.slice(0, 6))}</span>`
         : `<span title="Custom or Architecture Cartridge" style="font-family:monospace; font-size:0.68rem; font-weight:700; padding:1px 6px; border-radius:4px; background:#f1f5f9; color:#475569; border:1px solid #cbd5e1;">◈ Custom</span>`;
     return `
       <div
@@ -389,7 +405,7 @@ export function buildCatalogGridHtml(params: {
   };
 
   type SubjectBucketKey = Exclude<SubjectFilterId, 'All'> | 'Custom' | 'Other';
-  const SUBJECT_SECTIONS: {
+  const SUBJECT_SECTIONS = getSiteConfig().playerCatalog.subjectSections as Array<{
     key: SubjectBucketKey;
     filterId?: SubjectFilterId;
     icon: string;
@@ -398,17 +414,7 @@ export function buildCatalogGridHtml(params: {
     accent: string;
     bg: string;
     border: string;
-  }[] = [
-    { key: 'Science', filterId: 'Science', icon: '🔬', title: 'Science', subtitle: 'Physics, Chemistry & Biology', accent: '#0369a1', bg: '#f0f9ff', border: '#bae6fd' },
-    { key: 'Maths', filterId: 'Maths', icon: '📐', title: 'Mathematics', subtitle: 'Number, Algebra & Geometry', accent: '#047857', bg: '#ecfdf5', border: '#a7f3d0' },
-    { key: 'Catholic', filterId: 'Catholic', icon: '✝️', title: 'Catholic Faith & Liturgy', subtitle: 'Sacraments, Scripture & Formation', accent: '#b45309', bg: '#fffbeb', border: '#fde68a' },
-    { key: 'English', filterId: 'English', icon: '📖', title: 'English & Phonics', subtitle: 'Decodable Readers, Phonics & Literature', accent: '#c2410c', bg: '#fff7ed', border: '#fed7aa' },
-    { key: 'Computing', filterId: 'Computing', icon: '💻', title: 'Computing & D&T', subtitle: 'Systems, Engineering & Logic', accent: '#6d28d9', bg: '#f5f3ff', border: '#ddd6fe' },
-    { key: 'Languages', filterId: 'Languages', icon: '🗣️', title: 'Languages & BSL', subtitle: 'Modern Languages & British Sign Language', accent: '#be185d', bg: '#fdf2f8', border: '#fbcfe8' },
-    { key: 'Geography', filterId: 'Geography', icon: '🌍', title: 'Geography', subtitle: 'Earth, Elevation & Water Systems', accent: '#1d4ed8', bg: '#eff6ff', border: '#bfdbfe' },
-    { key: 'Custom', icon: '💾', title: 'Local Vault & Imported Files', subtitle: 'Your locally loaded cartridges', accent: '#334155', bg: '#f8fafc', border: '#cbd5e1' },
-    { key: 'Other', icon: '📎', title: 'Portal Showcase, Benchmarks & Docs', subtitle: 'Architecture, recall packs & utilities', accent: '#475569', bg: '#f8fafc', border: '#cbd5e1' },
-  ];
+  }>;
 
   const grouped = new Map<SubjectBucketKey, ScenePresetOption[]>();
   for (const p of filtered) {
