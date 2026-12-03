@@ -1,6 +1,6 @@
 {
   "version": "2.6.0",
-  "generatedAt": "2026-12-02T17:58:13.338Z",
+  "generatedAt": "2026-12-03T09:04:16.488Z",
   "totalScenes": 79,
   "scenes": [
     {
@@ -1695,7 +1695,7 @@
       "videoFit": "contain",
       "keyframeCount": 4,
       "subtitleCount": 3,
-      "bindingsCount": 5
+      "bindingsCount": 9
     },
     {
       "id": "water-cycle",

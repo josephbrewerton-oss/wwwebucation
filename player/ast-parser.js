@@ -1306,6 +1306,7 @@
         const stepFrameLabel = extractQuoted(hdr, 'frame-label') || extractQuoted(hdr, 'frameLabel') || undefined;
         const stepPlay = extractSlotValue(hdr, 'play');
         const stepLoop = extractSlotValue(hdr, 'loop');
+        const stepT = extractSlotValue(hdr, 't');
         return {
           type: 'action',
           action: actionName,
@@ -1313,6 +1314,7 @@
           delta: deltaStr !== null ? parseFloat(deltaStr) : undefined,
           count: typeof countRaw === 'number' ? countRaw : undefined,
           val: extractSlotValue(hdr, 'val'),
+          ...(typeof stepT === 'number' ? { t: stepT } : {}),
           attr: extractQuoted(hdr, 'attr') || undefined,
           clearVar: extractQuoted(hdr, 'clear-var') || undefined,
           resetVar: extractQuoted(hdr, 'reset-var') || undefined,
@@ -1541,6 +1543,7 @@
         const actRadius = extractSlotValue(bodyText, 'radius');
         const actRot = extractSlotValue(bodyText, 'rot');
         const actScale = extractSlotValue(bodyText, 'scale');
+        const actT = extractSlotValue(bodyText, 't');
 
         if ((isKey && (code || key)) || target) {
           let gestureType = 'draggable';
@@ -1651,7 +1654,8 @@
             ...(actHp !== undefined ? { hp: actHp } : {}),
             ...(actRadius !== undefined ? { radius: actRadius } : {}),
             ...(actRot !== undefined ? { rot: actRot } : {}),
-            ...(actScale !== undefined ? { scale: actScale } : {})
+            ...(actScale !== undefined ? { scale: actScale } : {}),
+            ...(typeof actT === 'number' ? { t: actT } : {})
           };
           if (steps.length > 0) {
             gObj.steps = steps;

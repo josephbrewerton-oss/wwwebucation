@@ -64,13 +64,22 @@
     (:clickable :target "#col-swatch-cyan" :set "brickColor" :val "cyan")
 
     ;; View Flip, Stack Mode & Bottom Action Toolbar Controls
-    (:clickable :target "#btn-toggle-flip" :expr "const next = !(vars.flipUnderside || vars.cameraPitch < 0); engine.setVar('flipUnderside', next); if (!next && vars.cameraPitch < 0) engine.setVar('cameraPitch', 32);")
-    (:clickable :target "#btn-action-flip" :expr "const next = !(vars.flipUnderside || vars.cameraPitch < 0); engine.setVar('flipUnderside', next); if (!next && vars.cameraPitch < 0) engine.setVar('cameraPitch', 32);")
+    (:clickable :target "#btn-toggle-flip"
+      (:if "(or flipUnderside (< cameraPitch 0))"
+        (:seq (:set-var "flipUnderside" :val false) (:if "(< cameraPitch 0)" (:set-var "cameraPitch" :val 32)))
+        (:set-var "flipUnderside" :val true)))
+    (:clickable :target "#btn-action-flip"
+      (:if "(or flipUnderside (< cameraPitch 0))"
+        (:seq (:set-var "flipUnderside" :val false) (:if "(< cameraPitch 0)" (:set-var "cameraPitch" :val 32)))
+        (:set-var "flipUnderside" :val true)))
     (:clickable :target "#btn-toggle-stack" :toggle "stackMode")
     (:clickable :target "#btn-action-spin" :toggle "autoSpin")
-    (:clickable :target "#btn-action-explode" :expr "const next = !(vars.explodeView || vars.explodeOffset > 0); engine.setVar('explodeView', next); engine.setVar('explodeOffset', next ? 28 : 0);")
+    (:clickable :target "#btn-action-explode"
+      (:if "(or explodeView (> explodeOffset 0))"
+        (:seq (:set-var "explodeView" :val false) (:set-var "explodeOffset" :val 0))
+        (:seq (:set-var "explodeView" :val true) (:set-var "explodeOffset" :val 28))))
     (:clickable :target "#btn-action-dimensions" :toggle "showDimensions")
-    (:clickable :target "#btn-action-reset" :expr "engine.resetVars(); engine.resetCamera();")
+    (:clickable :target "#btn-action-reset" :action "reset")
   ))
   (:subtitles (
     (:start 0.00 :end 0.28 :en "Welcome to the Modular Brick Lab! The universal 2×4 brick is engineered around an exact 8.0 mm modular stud matrix." :es "¡Bienvenidos al laboratorio de bloques modulares! El ladrillo clásico de 2×4 está diseñado con una matriz modular exacta de 8.0 mm.")

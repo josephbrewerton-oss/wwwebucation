@@ -1,7 +1,7 @@
 {
   "version": "2.6.0",
   "authority": "St Joseph's Curriculum Portal & Oak National Academy Standards Alignment",
-  "generatedAt": "2026-12-02T17:58:12.111Z",
+  "generatedAt": "2026-12-03T09:04:15.368Z",
   "totalCartridges": 79,
   "units": [
     {
@@ -1199,7 +1199,7 @@
       "isCore": true,
       "tier": "core",
       "hasCheckpoints": true,
-      "checkpointCount": 2
+      "checkpointCount": 3
     },
     {
       "id": "algebra-balance",
@@ -1259,7 +1259,7 @@
       "isCore": true,
       "tier": "core",
       "hasCheckpoints": true,
-      "checkpointCount": 1
+      "checkpointCount": 2
     },
     {
       "id": "kinetic-gas",
@@ -1279,7 +1279,7 @@
       "isCore": true,
       "tier": "core",
       "hasCheckpoints": true,
-      "checkpointCount": 2
+      "checkpointCount": 3
     },
     {
       "id": "atom",
@@ -1359,7 +1359,7 @@
       "isCore": true,
       "tier": "core",
       "hasCheckpoints": true,
-      "checkpointCount": 2
+      "checkpointCount": 3
     },
     {
       "id": "velocity",
@@ -1379,7 +1379,7 @@
       "isCore": true,
       "tier": "core",
       "hasCheckpoints": true,
-      "checkpointCount": 1
+      "checkpointCount": 2
     },
     {
       "id": "inverted-pendulum-dyno",
@@ -1799,7 +1799,7 @@
       "isCore": true,
       "tier": "core",
       "hasCheckpoints": true,
-      "checkpointCount": 2
+      "checkpointCount": 3
     },
     {
       "id": "oak-data-algorithms-sequencing",

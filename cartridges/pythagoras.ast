@@ -42,18 +42,23 @@
     (:draggable :target "#pyth-handle-b" :axis "x" :min 360 :max 640 :var "sideB" :step 1 :relative true :tone 554.37)
     (:draggable :target "#pyth-rect-a" :axis "y" :min 80 :max 360 :var "sideA" :step 1 :invert true :relative true :tone 440)
     (:draggable :target "#pyth-rect-b" :axis "x" :min 360 :max 640 :var "sideB" :step 1 :relative true :tone 554.37)
-    (:clickable :target "#pyth-chip-345" :expr "if(engine.setVar){engine.setVar('sideA',3);engine.setVar('sideB',4);}else{vars.sideA=3;vars.sideB=4;}" :tone "660")
-    (:clickable :target "#pyth-chip-6810" :expr "if(engine.setVar){engine.setVar('sideA',6);engine.setVar('sideB',8);}else{vars.sideA=6;vars.sideB=8;}" :tone "740")
-    (:clickable :target "#pyth-chip-51213" :expr "if(engine.setVar){engine.setVar('sideA',5);engine.setVar('sideB',12);}else{vars.sideA=5;vars.sideB=12;}" :tone "880")
-    (:clickable :target "#pyth-chip-81517" :expr "if(engine.setVar){engine.setVar('sideA',8);engine.setVar('sideB',15);}else{vars.sideA=8;vars.sideB=15;}" :tone "988")
-    (:clickable :target "#pyth-chip-91215" :expr "if(engine.setVar){engine.setVar('sideA',9);engine.setVar('sideB',12);}else{vars.sideA=9;vars.sideB=12;}" :tone "784")
-    (:clickable :target "#pyth-chip-112" :expr "if(engine.setVar){engine.setVar('sideA',1);engine.setVar('sideB',1);}else{vars.sideA=1;vars.sideB=1;}" :tone "523.25")
+    (:clickable :target "#pyth-chip-345" :tone "660" (:seq (:set-var "sideA" :val 3) (:set-var "sideB" :val 4)))
+    (:clickable :target "#pyth-chip-6810" :tone "740" (:seq (:set-var "sideA" :val 6) (:set-var "sideB" :val 8)))
+    (:clickable :target "#pyth-chip-51213" :tone "880" (:seq (:set-var "sideA" :val 5) (:set-var "sideB" :val 12)))
+    (:clickable :target "#pyth-chip-81517" :tone "988" (:seq (:set-var "sideA" :val 8) (:set-var "sideB" :val 15)))
+    (:clickable :target "#pyth-chip-91215" :tone "784" (:seq (:set-var "sideA" :val 9) (:set-var "sideB" :val 12)))
+    (:clickable :target "#pyth-chip-112" :tone "523.25" (:seq (:set-var "sideA" :val 1) (:set-var "sideB" :val 1)))
     (:clickable :target "#pyth-chip-grid" :toggle-var "showGrid" :tone "600")
     (:key :code "ArrowUp" :step-var "sideA" :delta 1 :min 1 :max 15)
     (:key :code "ArrowDown" :step-var "sideA" :delta -1 :min 1 :max 15)
     (:key :code "ArrowRight" :step-var "sideB" :delta 1 :min 1 :max 15)
     (:key :code "ArrowLeft" :step-var "sideB" :delta -1 :min 1 :max 15)
   ))
+  (:ledger :id "pyth-area-ledger" :target "#pyth-area-ledger" :x 28 :y 98 :width 186 :height 11 :unit "u²" :max "vars.areaC || 25"
+    :terms (
+      (:label "a²" :expr "vars.areaA || 9" :color "#10b981")
+      (:label "b²" :expr "vars.areaB || 16" :color "#3b82f6")
+    ))
   (:subtitles (
     (:start 0.00 :end 0.35 :en "Drag the handles or select Pythagorean triples to test right triangles." :es "Arrastra los controles o selecciona ternas pitagóricas para probar triángulos rectángulos.")
     (:start 0.35 :end 0.70 :en "Observe area conservation: square a² (emerald) plus square b² (sapphire) always equals square c² (amber)." :es "Observa la conservación de área: el cuadrado a² más el cuadrado b² siempre es igual a c².")
@@ -66,15 +71,23 @@
     (:t 1.00 :title "Hypotenuse Square c²" :rule "c = √(a² + b²) preserved across continuous geometry")
   ))
   (:interactive (
+    (:checkpoint :t 0.0
+      :title "Goal Challenge: Discover a Larger Pythagorean Triple"
+      :prompt "Drag handles or adjust legs a and b to construct an exact integer Pythagorean triple larger than 3-4-5 (such as 6-8-10, 5-12-13, or 8-15-17) and hold for 1.5 seconds."
+      :pass-expr "Boolean(vars.pythIsIntC) && Number(vars.areaC || 0) > 25"
+      :hold-duration 1.5
+      :explanation "Integer Pythagorean triples occur whenever a² + b² is a perfect square, allowing square c² to tile evenly into whole unit squares.")
     (:checkpoint :t 0.38
       :prompt "In a right-angled triangle with perpendicular legs a = 3 units and b = 4 units, what is the exact length of hypotenuse c?"
       :options ("5 units (since 3² + 4² = 9 + 16 = 25, and √25 = 5)" "7 units (3 + 4)" "12 units (3 × 4)" "25 units")
       :answer 0
+      :on-wrong ((1 "You added the side lengths a + b instead of adding their squared areas a² + b².") (2 "Multiplying a × b gives twice the triangle's area, not the hypotenuse length.") (3 "25 is the area c² of the hypotenuse square — take the square root √25 to find side length c!"))
       :explanation "3-4-5 is the classic Pythagorean triple: a² + b² = 9 + 16 = 25, so hypotenuse c = √25 = 5 units.")
     (:checkpoint :t 0.78
       :prompt "Does Pythagoras' Theorem (a² + b² = c²) hold true for ALL triangles, or only right-angled (90°) triangles?"
       :options ("Strictly right-angled triangles where legs a and b meet at 90°" "Every acute and obtuse triangle equally" "Only equilateral triangles" "Only triangles with integer side lengths")
       :answer 0
+      :on-wrong ((1 "When the angle is acute or obtuse, c² = a² + b² - 2ab cos(C) includes a non-zero cosine correction term.") (2 "Equilateral triangles have 60° angles, so a² + b² ≠ c².") (3 "Pythagoras' Theorem works for irrational hypotenuses too — test the 1-1-√2 chip!"))
       :explanation "Exact area conservation a² + b² = c² applies exclusively when legs a and b are perpendicular (90°); non-right triangles require the Law of Cosines.")
   ))
   (:bindings (

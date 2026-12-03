@@ -1122,7 +1122,11 @@
           'site-directive',
           'toggle-xray',
           'toggle-audio',
+          'seek',
+          'seek-if-paused',
           'reset-vars',
+          'reset-camera',
+          'reset',
           ...Array.from(ASTDirectGestureSubsystem._customActions.keys()),
           ...Array.from(this._customActions.keys())
         ])),
