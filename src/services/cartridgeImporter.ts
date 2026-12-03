@@ -323,18 +323,25 @@ export async function importSingleCartridgeFileDetailed(
       'phet'
     );
     const ratio = phetRes.metadata?.compressionRatio || '99.8% smaller';
+    const attributionNote = phetRes.metadata?.licenseAttribution ? ` ${phetRes.metadata.licenseAttribution}` : '';
+    const approxHint =
+      phetRes.metadata?.fidelityTier === 'approximate'
+        ? ' (Safe static estimate — open HTML5 Sim Inspector for opt-in Live Capture)'
+        : '';
     const cart: CartridgeDefinition = {
       id: cleanId,
       title: phetRes.metadata?.title || `Science Sim: ${humanizeFileStem(cleanId)}`,
       stage: 'HTML5 SIMULATION',
       category: 'Science',
       type: 'Sim',
-      desc: `Distilled from ${((phetRes.metadata?.originalSizeBytes || text.length) / 1024).toFixed(0)} KB HTML5 simulation bundle to native SVG + AST (${ratio}) with zero cloud leakage.`,
+      desc: `Statically distilled from ${((phetRes.metadata?.originalSizeBytes || text.length) / 1024).toFixed(0)} KB HTML5 simulation bundle to native SVG + AST (${ratio}) with zero cloud leakage.${attributionNote}`,
       icon: '⚛️',
       source: 'phet',
       svgMarkup: phetRes.svgMarkup,
       astSource: phetRes.astSource,
-      author: 'Imported HTML5 Bundle (Local)',
+      author: phetRes.metadata?.attributionRequired
+        ? 'Adapted locally from PhET Interactive Simulations (CC-BY 4.0)'
+        : 'Imported HTML5 Bundle (Local)',
       version: phetRes.metadata?.version || '1.0.0',
       invariants: phetRes.metadata?.detectedInvariants || ['Physical Conservation Law'],
       createdAt: Date.now(),
@@ -344,8 +351,8 @@ export async function importSingleCartridgeFileDetailed(
     return {
       cartridge: cart,
       detectedFormat: 'phet',
-      formatLabel: 'HTML5 Simulation (Distilled)',
-      summary: `⚛️ Auto-detected HTML5 simulation → distilled "${cart.title}" (${ratio}) into offline SVG + AST.`,
+      formatLabel: 'HTML5 Simulation (Static Scan)',
+      summary: `⚛️ Auto-detected HTML5 simulation → statically distilled "${cart.title}" (${ratio})${approxHint} into offline SVG + AST.`,
     };
   }
 

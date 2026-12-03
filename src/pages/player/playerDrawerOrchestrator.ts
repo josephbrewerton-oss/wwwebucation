@@ -352,20 +352,24 @@ export function createPlayerDrawerController(
     const cleanTitle =
       phetMeta?.title || `Science Sim: ${cleanId.replace(/[-_]/g, ' ').replace(/\b\w/g, (c: string) => c.toUpperCase())}`;
     const isLegacySwf = Boolean(phetMeta?.isFlashSwf);
+    const isLiveCaptured = phetMeta?.synthesisMode === 'live-captured';
+    const attributionNote = phetMeta?.licenseAttribution ? ` ${phetMeta.licenseAttribution}` : '';
     const cart: CartridgeDefinition = {
-      id: cleanId.startsWith('phet-') || isLegacySwf ? cleanId : `phet-${cleanId}`,
+      id: cleanId.startsWith('phet-') || isLegacySwf ? cleanId : `html5-${cleanId}`,
       title: cleanTitle,
-      stage: isLegacySwf ? 'FLASH TRANSLATED' : 'HTML5 SIMULATION',
+      stage: isLegacySwf ? 'FLASH TRANSLATED' : isLiveCaptured ? 'HTML5 LIVE CAPTURE' : 'HTML5 SIMULATION',
       category: isLegacySwf ? 'Imported Flash' : 'Science',
       type: 'Sim',
       desc: phetMeta
-        ? `Distilled from ${((phetMeta.originalSizeBytes || 0) / 1024).toFixed(0)} KB HTML5 simulation bundle to ${(phetMeta.distilledSizeBytes / 1024).toFixed(1)} KB native SVG + AST (${phetMeta.compressionRatio}).`
+        ? `${isLiveCaptured ? 'Live-captured' : 'Statically distilled'} from ${((phetMeta.originalSizeBytes || 0) / 1024).toFixed(0)} KB HTML5 simulation bundle to ${(phetMeta.distilledSizeBytes / 1024).toFixed(1)} KB native SVG + AST (${phetMeta.compressionRatio}).${attributionNote}`
         : 'Distilled HTML5 simulation running 100% offline as native SVG + AST.',
-      icon: isLegacySwf ? '⚡' : '⚛️',
+      icon: isLegacySwf ? '⚡' : isLiveCaptured ? '🔬' : '⚛️',
       source: isLegacySwf ? 'imported' : 'phet',
       svgMarkup: res.svgMarkup,
       astSource: res.astSource,
-      author: 'Imported HTML5 Bundle (Local)',
+      author: phetMeta?.attributionRequired
+        ? 'Adapted locally from PhET Interactive Simulations (CC-BY 4.0)'
+        : 'Imported HTML5 Bundle (Local)',
       version: phetMeta?.version || '1.0.0',
       invariants: phetMeta?.detectedInvariants || ['Physical Conservation Law'],
       createdAt: Date.now(),
@@ -380,8 +384,13 @@ export function createPlayerDrawerController(
     }
     refreshDropdown();
     launchCustomCartridge(cart);
+    const fidelitySuffix = isLiveCaptured
+      ? ` (${phetMeta?.capturedElementCount || 0} SVG primitives, ${phetMeta?.capturedBindingCount || 0} fitted bindings)`
+      : phetMeta?.fidelityTier === 'approximate'
+        ? ' (Safe Static Estimate — open HTML5 Sim Inspector for opt-in Live Capture)'
+        : '';
     showImportStatus(
-      `⚛️ Distilled "${cart.title}"${phetMeta?.compressionRatio ? ` (${phetMeta.compressionRatio})` : ''} — saved to Local Vault & launched on stage.`,
+      `${isLiveCaptured ? '🔬 Live-captured' : '⚛️ Distilled'} "${cart.title}"${phetMeta?.compressionRatio ? ` (${phetMeta.compressionRatio})` : ''}${fidelitySuffix} — saved to Local Vault & launched on stage.`,
       'success'
     );
   }

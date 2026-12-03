@@ -33,6 +33,7 @@ import {
   PRESET_OVERSEAS_PACKS,
 } from '../services/overseasCurriculumPresets';
 import { refreshCustomPacksInMesh } from '../curriculum/curriculumMesh';
+import { createAiLessonGeneratorPane } from '../components/AiLessonGeneratorPane';
 
 const COUNTRY_FLAG_MAP: Record<string, string> = {
   Kenya: '🇰🇪',
@@ -81,7 +82,7 @@ export function renderCurriculumStudioPage(): HTMLElement {
   const urlParams = new URLSearchParams(window.location.search);
   const rawTab = (urlParams.get('tab') || '').toLowerCase();
   const pathLower = window.location.pathname.toLowerCase();
-  let activeStudioTab: 'overseas' | 'packager' =
+  let activeStudioTab: 'generator' | 'overseas' | 'packager' =
     rawTab === 'packager' || rawTab === 'astb' || rawTab === 'duo'
       ? 'packager'
       : rawTab === 'overseas' ||
@@ -90,7 +91,7 @@ export function renderCurriculumStudioPage(): HTMLElement {
           pathLower.includes('import') ||
           pathLower.includes('international')
         ? 'overseas'
-        : 'overseas';
+        : 'generator';
 
   let overseasStatusMsg =
     'Install 1-click overseas Ministry packs (Kenya, India, Ghana, Philippines) or import your own school CSV / JSON syllabus — 100% offline in IndexedDB.';
@@ -128,7 +129,10 @@ export function renderCurriculumStudioPage(): HTMLElement {
 
       <!-- Studio Mode Tabs -->
       <div style="display:flex; gap:8px; flex-wrap:wrap; margin-top:1.25rem; border-bottom:1px solid #e2e8f0; padding-bottom:12px;">
-        <button type="button" id="studio-tab-overseas" style="padding:9px 18px; border-radius:8px; font-weight:800; font-size:0.86rem; cursor:pointer; border:1px solid #0284c7; background:#0284c7; color:#ffffff;">
+        <button type="button" id="studio-tab-generator" style="padding:9px 18px; border-radius:8px; font-weight:800; font-size:0.86rem; cursor:pointer; border:1px solid #0284c7; background:#0284c7; color:#ffffff;">
+          ⚡ AI Lesson Generator (Nano / Eco)
+        </button>
+        <button type="button" id="studio-tab-overseas" style="padding:9px 18px; border-radius:8px; font-weight:800; font-size:0.86rem; cursor:pointer; border:1px solid #cbd5e1; background:#ffffff; color:#334155;">
           🌍 Overseas &amp; Custom Curriculums (CSV / JSON / Ministry Packs)
         </button>
         <button type="button" id="studio-tab-packager" style="padding:9px 18px; border-radius:8px; font-weight:800; font-size:0.86rem; cursor:pointer; border:1px solid #cbd5e1; background:#ffffff; color:#334155;">
@@ -136,6 +140,11 @@ export function renderCurriculumStudioPage(): HTMLElement {
         </button>
       </div>
     </div>
+
+    <!-- ===================================================================== -->
+    <!-- TAB 0: ON-DEVICE GEMINI NANO / ECO MODE LESSON CARTRIDGE GENERATOR    -->
+    <!-- ===================================================================== -->
+    <div id="studio-pane-generator"></div>
 
     <!-- ===================================================================== -->
     <!-- TAB 1: OVERSEAS & CUSTOM CURRICULUM IMPORTER                          -->
@@ -458,10 +467,14 @@ export function renderCurriculumStudioPage(): HTMLElement {
   `;
 
   // Wire Studio Tabs & Overseas Importer Controls
+  const tabBtnGenerator = container.querySelector('#studio-tab-generator') as HTMLButtonElement;
   const tabBtnOverseas = container.querySelector('#studio-tab-overseas') as HTMLButtonElement;
   const tabBtnPackager = container.querySelector('#studio-tab-packager') as HTMLButtonElement;
+  const paneGenerator = container.querySelector('#studio-pane-generator') as HTMLElement;
   const paneOverseas = container.querySelector('#studio-pane-overseas') as HTMLElement;
   const panePackager = container.querySelector('#studio-pane-packager') as HTMLElement;
+
+  paneGenerator.appendChild(createAiLessonGeneratorPane());
 
   const overseasBanner = container.querySelector('#overseas-status-banner') as HTMLElement;
   const overseasStatusText = container.querySelector('#overseas-status-text') as HTMLElement;
@@ -484,16 +497,22 @@ export function renderCurriculumStudioPage(): HTMLElement {
   const inpAnchorTrap = container.querySelector('#inp-anchor-trap') as HTMLInputElement;
   const btnSaveAnchor = container.querySelector('#btn-save-anchor-topic') as HTMLButtonElement;
 
-  const applyStudioTab = (tab: 'overseas' | 'packager', pushQuery = false) => {
+  const applyStudioTab = (tab: 'generator' | 'overseas' | 'packager', pushQuery = false) => {
     activeStudioTab = tab;
+    paneGenerator.style.display = tab === 'generator' ? 'block' : 'none';
     paneOverseas.style.display = tab === 'overseas' ? 'block' : 'none';
     panePackager.style.display = tab === 'packager' ? 'block' : 'none';
-    tabBtnOverseas.style.background = tab === 'overseas' ? '#0284c7' : '#ffffff';
-    tabBtnOverseas.style.color = tab === 'overseas' ? '#ffffff' : '#334155';
-    tabBtnOverseas.style.borderColor = tab === 'overseas' ? '#0284c7' : '#cbd5e1';
-    tabBtnPackager.style.background = tab === 'packager' ? '#0284c7' : '#ffffff';
-    tabBtnPackager.style.color = tab === 'packager' ? '#ffffff' : '#334155';
-    tabBtnPackager.style.borderColor = tab === 'packager' ? '#0284c7' : '#cbd5e1';
+    const tabs: Array<[HTMLButtonElement, 'generator' | 'overseas' | 'packager']> = [
+      [tabBtnGenerator, 'generator'],
+      [tabBtnOverseas, 'overseas'],
+      [tabBtnPackager, 'packager'],
+    ];
+    for (const [btn, key] of tabs) {
+      const isAct = tab === key;
+      btn.style.background = isAct ? '#0284c7' : '#ffffff';
+      btn.style.color = isAct ? '#ffffff' : '#334155';
+      btn.style.borderColor = isAct ? '#0284c7' : '#cbd5e1';
+    }
     if (pushQuery) {
       const nextUrl = `${window.location.pathname}?tab=${tab}`;
       window.history.replaceState({}, '', nextUrl);
@@ -708,6 +727,7 @@ export function renderCurriculumStudioPage(): HTMLElement {
     });
   };
 
+  tabBtnGenerator.onclick = () => applyStudioTab('generator', true);
   tabBtnOverseas.onclick = () => applyStudioTab('overseas', true);
   tabBtnPackager.onclick = () => applyStudioTab('packager', true);
 
