@@ -179,6 +179,10 @@ export function renderPlayerShellHtml(params: PlayerShellTemplateParams): string
             💻 Remix &amp; Code
           </button>
 
+          <button type="button" id="player-btn-film-studio" style="padding:4px 10px; border-radius:6px; background:#1e293b; color:#38bdf8; border:1px solid #0284c7; font-size:0.76rem; font-weight:700; cursor:pointer; display:inline-flex; align-items:center; gap:4px; white-space:nowrap;" title="Open Film Overlay Studio: stamp synchronized pure-SVG callouts, subtitles/BSL cues &amp; quiz checkpoints onto MP4/WebM video">
+            🎬 Film Studio
+          </button>
+
           <button type="button" id="player-btn-log-csv" style="padding:4px 10px; border-radius:6px; background:#1e293b; color:#38bdf8; border:1px solid #0284c7; font-size:0.76rem; font-weight:700; cursor:pointer; display:inline-flex; align-items:center; gap:4px; white-space:nowrap;" title="Save your lab results table to your local Jotter • Shift+Click to download as CSV">
             📊 Save Results to Jotter
           </button>
@@ -188,10 +192,10 @@ export function renderPlayerShellHtml(params: PlayerShellTemplateParams): string
           </button>
 
           <div id="player-teacher-tools-group" style="display:none; align-items:center; gap:8px; flex-wrap:wrap; padding-left:6px; border-left:1px solid #334155;">
-            <button type="button" id="player-btn-open" aria-expanded="false" style="padding:4px 10px; border-radius:6px; background:#1e293b; color:#38bdf8; border:1px solid #0284c7; font-size:0.76rem; font-weight:700; cursor:pointer; display:inline-flex; align-items:center; gap:4px; white-space:nowrap;" title="Import any teaching object (.astb, .ast, .ast.svg, .svg, HTML5 Sim .html, Flash .swf, or .json) — auto-detected offline">
+            <button type="button" id="player-btn-open" aria-expanded="false" style="padding:4px 10px; border-radius:6px; background:#1e293b; color:#38bdf8; border:1px solid #0284c7; font-size:0.76rem; font-weight:700; cursor:pointer; display:inline-flex; align-items:center; gap:4px; white-space:nowrap;" title="Import any teaching object (.astb, .ast, .ast.svg, .svg, Video .mp4/.webm, HTML5 Sim .html, Flash .swf, or .json) — auto-detected offline">
               📥 Import Any Lab
             </button>
-            <input type="file" id="media-player-file-input" accept=".astb,.ast,.ast.svg,.svg,.swf,.html,.htm,.phet,.json" multiple style="display:none;" />
+            <input type="file" id="media-player-file-input" accept=".astb,.ast,.ast.svg,.svg,.mp4,.webm,.swf,.html,.htm,.phet,.json" multiple style="display:none;" />
 
             <button type="button" id="player-btn-embed" style="padding:4px 10px; border-radius:6px; background:#1e293b; color:#34d399; border:1px solid #059669; font-size:0.76rem; font-weight:700; cursor:pointer; white-space:nowrap;" title="Get Responsive LMS Embed Snippet (Canvas, Moodle, Google Classroom)">
               🔗 Embed in Class
@@ -222,7 +226,7 @@ export function renderPlayerShellHtml(params: PlayerShellTemplateParams): string
         </iframe>
         <div id="player-drop-overlay" style="display:none; position:absolute; inset:0; background:rgba(15,23,42,0.88); border:3px dashed #38bdf8; pointer-events:none; align-items:center; justify-content:center; flex-direction:column; gap:8px; color:#f8fafc; text-align:center; padding:24px; z-index:20;">
           <div style="font-size:1.15rem; font-weight:800;">📥 Drop Any Lab or Teaching Object</div>
-          <div style="font-size:0.8rem; color:#bae6fd;">Auto-detects .astb, .ast, .ast.svg, .svg, HTML5 Sim .html, Flash .swf &amp; .json offline</div>
+          <div style="font-size:0.8rem; color:#bae6fd;">Auto-detects .astb, .ast, .ast.svg, .svg, Video .mp4/.webm, HTML5 Sim .html, Flash .swf &amp; .json offline</div>
         </div>
       </div>
 

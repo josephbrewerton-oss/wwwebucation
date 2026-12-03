@@ -7,7 +7,7 @@ import type {
   NanoAiTutorDrawerHandle,
 } from '../../components/player/NanoAiTutorDrawer';
 
-export type ActiveDrawerId = 'embed' | 'ai-tutor' | 'lab' | 'diagnostics' | 'import' | 'swf' | 'phet' | null;
+export type ActiveDrawerId = 'embed' | 'ai-tutor' | 'lab' | 'diagnostics' | 'import' | 'swf' | 'phet' | 'film-studio' | null;
 
 export type LauncherImportPanelId = 'import' | 'swf' | 'phet' | null;
 
@@ -83,6 +83,7 @@ export interface PlayerDomRefs {
   aiTutorBtn: HTMLButtonElement | null;
   labDrawerBtn: HTMLButtonElement | null;
   remixCodeBtn: HTMLButtonElement | null;
+  filmStudioBtn: HTMLButtonElement | null;
   diagnosticsBtn: HTMLButtonElement | null;
   teacherToolsBtn: HTMLButtonElement | null;
   teacherToolsGroup: HTMLDivElement | null;

@@ -48,7 +48,7 @@ export function renderUnifiedImportDrawer(props: UnifiedImportDrawerProps): HTML
   const subEl = document.createElement('div');
   subEl.style.cssText = 'font-size:0.76rem; color:#94a3b8; margin-top:2px;';
   subEl.textContent =
-    'One drop-box for Native Cartridges (.astb, .ast, .ast.svg, .svg), HTML5 Sims (.html), Legacy Flash (.swf), and .json — 100% offline.';
+    'One drop-box for Native Cartridges (.astb, .ast, .ast.svg, .svg), Interactive Videos (.mp4, .webm), HTML5 Sims (.html), Legacy Flash (.swf), and .json — 100% offline.';
   titleWrap.append(titleEl, subEl);
 
   const controlsWrap = document.createElement('div');
@@ -114,12 +114,12 @@ export function renderUnifiedImportDrawer(props: UnifiedImportDrawerProps): HTML
 
   const headline = document.createElement('div');
   headline.style.cssText = 'font-size:0.95rem; font-weight:800; color:#f8fafc; margin-bottom:6px;';
-  headline.textContent = 'Drop any simulation, storybook, or legacy Flash file here';
+  headline.textContent = 'Drop any simulation, interactive video, storybook, or legacy Flash file here';
 
   const hint = document.createElement('div');
   hint.style.cssText = 'font-size:0.78rem; color:#cbd5e1; max-width:640px; margin:0 auto 14px; line-height:1.45;';
   hint.textContent =
-    'Automatically detects binary bytecode (.astb), declarative scripts (.ast), vector capsules (.ast.svg / .svg), companion pairs (.astb + .svg or .ast + .svg), standalone HTML5 simulation bundles (.html), legacy Adobe Flash (.swf), and Cartridge .json — saves privately to your offline Local Vault and launches immediately.';
+    'Automatically detects binary bytecode (.astb), declarative scripts (.ast), vector capsules (.ast.svg / .svg), local videos (.mp4 / .webm -> :type Film), companion pairs (.ast + .svg or .swf + .mp4), standalone HTML5 sims (.html), legacy Flash (.swf), and .json — 100% offline.';
 
   const pickBtn = document.createElement('button');
   pickBtn.type = 'button';
@@ -130,7 +130,7 @@ export function renderUnifiedImportDrawer(props: UnifiedImportDrawerProps): HTML
   const formatsLine = document.createElement('div');
   formatsLine.style.cssText =
     'margin-top:12px; font-size:0.72rem; color:#94a3b8; font-family:ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;';
-  formatsLine.textContent = '.astb  ·  .ast  ·  .ast.svg  ·  .svg  ·  .html  ·  .swf  ·  .json';
+  formatsLine.textContent = '.astb  ·  .ast  ·  .ast.svg  ·  .svg  ·  .mp4  ·  .webm  ·  .html  ·  .swf  ·  .json';
 
   dropZone.append(fileInput, headline, hint, pickBtn, formatsLine);
 

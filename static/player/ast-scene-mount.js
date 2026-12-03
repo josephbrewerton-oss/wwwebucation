@@ -59,8 +59,26 @@
     if (scene && (scene.video || scene.hasVideo)) {
       const videoSrc = scene.video;
       if (videoEl && videoSrc) {
+        const playWithAutoplayFallback = (el) => {
+          try {
+            const p = el.play();
+            if (p && typeof p.catch === 'function') {
+              p.catch(() => {
+                try {
+                  el.muted = true;
+                  const retry = el.play();
+                  if (retry && typeof retry.catch === 'function') retry.catch(() => {});
+                } catch (_) {}
+              });
+            }
+          } catch (_) {}
+        };
+
         const currentSrc = videoEl.getAttribute('src');
-        if (currentSrc !== videoSrc) {
+        const isNewSource = currentSrc !== videoSrc;
+        if (isNewSource) {
+          this.progress = 0;
+          try { videoEl.currentTime = 0; } catch (_) {}
           videoEl.src = videoSrc;
           videoEl.load();
         }
@@ -79,8 +97,14 @@
             }
             this.durationSec = videoEl.duration;
           }
+          if (Number.isFinite(videoEl.duration) && videoEl.duration > 0) {
+            const targetSec = (this.progress || 0) * videoEl.duration;
+            if (Math.abs((videoEl.currentTime || 0) - targetSec) > 0.05) {
+              try { videoEl.currentTime = targetSec; } catch (_) {}
+            }
+          }
           if (this.isPlaying) {
-            videoEl.play().catch(() => {});
+            playWithAutoplayFallback(videoEl);
           }
         };
         videoEl.onloadedmetadata = onLoadedMeta;
@@ -89,16 +113,23 @@
           videoEl.style.display = 'none';
         };
 
-        if (Number.isFinite(videoEl.duration) && videoEl.duration > 0) {
-          videoEl.currentTime = this.progress * videoEl.duration;
+        if (!isNewSource && Number.isFinite(videoEl.duration) && videoEl.duration > 0) {
+          try { videoEl.currentTime = (this.progress || 0) * videoEl.duration; } catch (_) {}
+          if (this.isPlaying && videoEl.paused) {
+            playWithAutoplayFallback(videoEl);
+          }
         }
 
         videoEl.onended = () => {
           if (this.loop) {
-            videoEl.currentTime = 0;
-            videoEl.play().catch(() => {});
+            this.progress = 0;
+            this.lastSpokenIndex = -1;
+            try { videoEl.currentTime = 0; } catch (_) {}
+            playWithAutoplayFallback(videoEl);
           } else {
+            this.progress = 1.0;
             this.pause();
+            this.emit('ended', { duration: this.durationSec });
           }
         };
       }
@@ -1038,7 +1069,8 @@
         )
       );
       this._isSlideScene = Boolean(scene && (scene.type === 'Slide' || scene.cartridgeType === 'Slide'));
-      this._isDynamicScene = !this._isSlideScene && Boolean(
+      this._isFilmScene = Boolean(scene && (scene.type === 'Film' || scene.cartridgeType === 'Film' || scene.video || scene.hasVideo));
+      this._isDynamicScene = !this._isSlideScene && !this._isFilmScene && Boolean(
         this.isContinuousSim || this.isDynamicSim || swfVm || hasArcadePrimitives || (scene && (
           scene.continuous || scene.isContinuous || scene.type === 'Sim' || scene.cartridgeType === 'Sim' ||
           (scene.vars && (Array.isArray(scene.vars) ? scene.vars.length > 0 : Object.keys(scene.vars).length > 0)) ||
@@ -1300,7 +1332,13 @@
       this.scene.title = parsed.title || this.scene.title || 'Custom AST Scene';
       this.scene.stage = parsed.stage || this.scene.stage || 'DEVELOPER';
       this.scene.duration = parsed.duration || this.scene.duration || 10.0;
-      if (parsed.type) this.scene.type = parsed.type;
+      if (parsed.type) {
+        this.scene.type = parsed.type;
+        this.scene.cartridgeType = parsed.type;
+      }
+      this.scene.video = parsed.video || null;
+      this.scene.videoFit = parsed.videoFit || 'contain';
+      this.scene.hasVideo = Boolean(parsed.hasVideo || parsed.video);
       if (parsed.vars) this.scene.vars = parsed.vars;
       if (parsed.uiControls) this.scene.uiControls = parsed.uiControls;
       if (parsed.inputs) this.scene.inputs = parsed.inputs;
@@ -1333,7 +1371,13 @@
       this.activePresetId = this.scene.id || this.activePresetId;
       this.durationSec = this.scene.duration;
       const isSlideHot = Boolean(this.scene.type === 'Slide' || this.scene.cartridgeType === 'Slide');
-      this.isContinuousSim = !isSlideHot && Boolean(
+      const isFilmHot = Boolean(
+        this.scene.type === 'Film' ||
+        this.scene.cartridgeType === 'Film' ||
+        this.scene.video ||
+        this.scene.hasVideo
+      );
+      this.isContinuousSim = !isSlideHot && !isFilmHot && Boolean(
         this.scene.swfVm ||
         this.scene.swfVmPayload ||
         this.scene.type === 'Sim' ||

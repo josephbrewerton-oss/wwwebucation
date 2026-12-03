@@ -51,6 +51,12 @@ import {
 import { emitSwfStageAndAst } from "./swf/swfStageEmitter";
 import { inspectSwfHeaderAndCensus } from "./swf/swfHeaderCensus";
 import {
+  buildFilmCartridgeFromSwfOverlay,
+  extractSwfVideoToFlv,
+  parseDefineVideoStreamTag,
+  type SwfVideoStreamInfo,
+} from "./swf/swfVideoRescue";
+import {
   SWF_PARSER_SCHEMA_VERSION,
   type Avm1LiftedStatement,
   type SwfAbcBlock,
@@ -89,6 +95,9 @@ import {
 export {
   SWF_PARSER_SCHEMA_VERSION,
   inspectSwfHeaderAndCensus,
+  extractSwfVideoToFlv,
+  buildFilmCartridgeFromSwfOverlay,
+  type SwfVideoStreamInfo,
   type Avm1LiftedStatement,
   type SwfActionRecord,
   type SwfBitmapPatternDef,
@@ -205,6 +214,13 @@ export async function transpileSwfToAst(
     let binaryDataTagCount = 0;
     let binaryDataBytes = 0;
     const binaryDatas = new Map<number, string>();
+    const videoStreamMap = new Map<number, SwfVideoStreamInfo>();
+    let usesNetStream = false;
+    try {
+      const scanCap = Math.min(payload.length, 2 * 1024 * 1024);
+      const asciiView = new TextDecoder('latin1').decode(payload.subarray(0, scanCap));
+      usesNetStream = /\b(?:NetStream|FLVPlayback)\b/.test(asciiView);
+    } catch {}
     let totalBinaryDataCap = 0;
     let streamSoundSeq = 65000;
     let activeStream: {
@@ -663,6 +679,29 @@ export async function transpileSwfToAst(
         } catch {
           bucketErrors.assets++;
         }
+      } else if (tagType === 60) {
+        try {
+          const vInfo = parseDefineVideoStreamTag(reader, nextTagOffset, frameRate);
+          if (vInfo) videoStreamMap.set(vInfo.characterId, vInfo);
+        } catch {
+          bucketErrors.assets++;
+        }
+        skippedTagIdSet.add(tagType);
+      } else if (tagType === 61) {
+        if (tagStartOffset + 4 <= nextTagOffset && reader.offset + 4 <= nextTagOffset) {
+          const streamId = reader.readUI16();
+          reader.readUI16(); // frameNum
+          const payloadBytes = Math.max(0, nextTagOffset - reader.offset);
+          const existing = videoStreamMap.get(streamId);
+          if (existing) {
+            existing.frameTagCount++;
+            existing.totalVideoBytes += payloadBytes;
+            if (existing.numFrames === 0) {
+              existing.estimatedDurationSec = Number((existing.frameTagCount / (frameRate > 0 ? frameRate : 24)).toFixed(2));
+            }
+          }
+        }
+        skippedTagIdSet.add(tagType);
       } else {
         skippedTagIdSet.add(tagType);
       }
@@ -715,6 +754,8 @@ export async function transpileSwfToAst(
       binaryDataTagCount,
       binaryDataBytes,
       binaryDatas,
+      videoStreams: videoStreamMap.size > 0 ? Array.from(videoStreamMap.values()) : undefined,
+      usesNetStream,
     }, options);
   } catch (err: any) {
     return {

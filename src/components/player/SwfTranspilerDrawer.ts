@@ -9,10 +9,13 @@
  */
 
 import {
+  buildFilmCartridgeFromSwfOverlay,
+  extractSwfVideoToFlv,
   indexSwfHeaderAndTranspile,
   SWF_PARSER_SCHEMA_VERSION,
   type SwfTranspileResult,
 } from '../../utils/swfAstParser';
+import { probeVideoFileMetadata } from '../../utils/filmCartridgeBuilder';
 import {
   deleteSwfHeaderRecord,
   getAllSwfHeaderRecords,
@@ -75,6 +78,18 @@ export interface SwfTranspilerDrawerProps {
   onUpdateDistillReview?: (patch: Partial<SwfDistillReviewState>) => void;
   onBackToLiveCapture?: () => void;
   onSavePromotedCartridge?: (cart: DistilledNativeCartridge) => void;
+  swfRawBuffer?: ArrayBuffer | null;
+  setSwfRawBuffer?: (buf: ArrayBuffer | null) => void;
+  onLaunchFilmCartridge?: (film: {
+    id: string;
+    title: string;
+    stage: string;
+    videoUrl: string;
+    videoFit: 'contain' | 'cover' | 'fill';
+    durationSec: number;
+    svgMarkup: string;
+    astSource: string;
+  }) => void;
   swfRuntimeHealth?: SwfRuntimeHealthReport | null;
   onClose?: () => void;
 }
@@ -546,6 +561,9 @@ export function renderSwfTranspilerDrawer(props: SwfTranspilerDrawerProps): HTML
     onUpdateDistillReview,
     onBackToLiveCapture,
     onSavePromotedCartridge,
+    swfRawBuffer,
+    setSwfRawBuffer,
+    onLaunchFilmCartridge,
     swfRuntimeHealth,
     onClose,
   } = props;
@@ -636,6 +654,7 @@ export function renderSwfTranspilerDrawer(props: SwfTranspilerDrawerProps): HTML
     setIsParsingSwf(true);
     setSwfError(null);
     setSwfFileName?.(cleanName);
+    setSwfRawBuffer?.(buf);
     try {
       // Stage 1: Scan SWF header + Bucket A–D tag census into IndexedDB; Stage 2: AST transpilation
       const indexed = await indexSwfHeaderAndTranspile(buf, cleanName, rawFileName || `${cleanName}.swf`);
@@ -1165,6 +1184,171 @@ export function renderSwfTranspilerDrawer(props: SwfTranspilerDrawerProps): HTML
     actionsRow.appendChild(primaryCtaBtn);
     actionsRow.appendChild(secGroup);
     resBox.appendChild(actionsRow);
+
+    // 5a. Flash Video (DefineVideoStream / NetStream) -> Native :type "Film" Companion Rescue
+    const videoStreams = meta.videoStreams || [];
+    const hasEmbeddedVideo = videoStreams.length > 0;
+    const hasNetStreamVideo = Boolean(
+      meta.usesNetStream || swfRuntimeHealth?.missingApis?.some((a) => /NetStream/i.test(a))
+    );
+    const isVideoBearingSwf = hasEmbeddedVideo || hasNetStreamVideo;
+    const filmRescueDetails = document.createElement('details');
+    filmRescueDetails.open = isVideoBearingSwf;
+    filmRescueDetails.style.cssText = isVideoBearingSwf
+      ? 'background:rgba(2,132,199,0.12); border:1px solid #0284c7; border-radius:8px; padding:10px 12px; font-size:0.74rem; color:#e0f2fe;'
+      : 'background:#0f172a; border:1px solid #1e293b; border-radius:8px; padding:8px 10px; font-size:0.74rem; color:#cbd5e1;';
+
+    const filmRescueSum = document.createElement('summary');
+    filmRescueSum.style.cssText = 'cursor:pointer; font-weight:700; color:#f8fafc; list-style:revert;';
+    filmRescueSum.textContent = isVideoBearingSwf
+      ? `🎬 Flash Video Detected — Rescue as Native :type "Film" (${hasEmbeddedVideo ? `${videoStreams.length} stream${videoStreams.length === 1 ? '' : 's'}` : 'NetStream / FLV'})`
+      : '🎬 Pair Companion Video (.mp4 / .webm) as Native :type "Film"';
+    filmRescueDetails.appendChild(filmRescueSum);
+
+    const filmRescueBody = document.createElement('div');
+    filmRescueBody.style.cssText = 'margin-top:8px; display:flex; flex-direction:column; gap:8px;';
+
+    if (hasEmbeddedVideo) {
+      const streamInfoEl = document.createElement('div');
+      streamInfoEl.style.cssText = 'font-size:0.72rem; color:#bae6fd; font-variant-numeric:tabular-nums;';
+      streamInfoEl.textContent = videoStreams
+        .map(
+          (s) =>
+            `Stream #${s.characterId}: ${s.width}×${s.height} · ${s.codecName} · ${s.frameTagCount || s.numFrames} frames${s.estimatedDurationSec > 0 ? ` (~${s.estimatedDurationSec}s)` : ''}${s.totalVideoBytes > 0 ? ` · ${formatKb(s.totalVideoBytes)}` : ''}`
+        )
+        .join(' | ');
+      filmRescueBody.appendChild(streamInfoEl);
+    } else if (hasNetStreamVideo) {
+      const nsInfoEl = document.createElement('div');
+      nsInfoEl.style.cssText = 'font-size:0.72rem; color:#bae6fd;';
+      nsInfoEl.textContent =
+        'This SWF references NetStream / FLVPlayback. Pair an .mp4 or .webm file below to keep the lifted SVG overlays and run natively as :type "Film" (0 B Flash bytecode).';
+      filmRescueBody.appendChild(nsInfoEl);
+    } else {
+      const genInfoEl = document.createElement('div');
+      genInfoEl.style.cssText = 'font-size:0.72rem; color:#94a3b8;';
+      genInfoEl.textContent =
+        'Wrap this SWF’s transparent SVG overlay on top of a modern .mp4 or .webm video for frame-locked :type "Film" playback with captions, checkpoints, and live BSL.';
+      filmRescueBody.appendChild(genInfoEl);
+    }
+
+    const rescueControls = document.createElement('div');
+    rescueControls.style.cssText = 'display:flex; align-items:center; gap:8px; flex-wrap:wrap;';
+
+    const rescueStatus = document.createElement('div');
+    rescueStatus.style.cssText = 'font-size:0.71rem; color:#93c5fd; display:none;';
+
+    if (hasEmbeddedVideo && swfRawBuffer) {
+      const exportFlvBtn = document.createElement('button');
+      exportFlvBtn.type = 'button';
+      exportFlvBtn.style.cssText =
+        'padding:5px 10px; border-radius:6px; background:#0f172a; color:#fde047; border:1px solid #ca8a04; font-size:0.73rem; font-weight:700; cursor:pointer; white-space:nowrap;';
+      exportFlvBtn.textContent = '⬇ Export Raw .flv';
+      exportFlvBtn.title = 'Extract embedded Tag 60/61 Flash Video frames into an .flv file for local MP4 conversion';
+      exportFlvBtn.onclick = async () => {
+        exportFlvBtn.disabled = true;
+        exportFlvBtn.textContent = 'Extracting .flv...';
+        try {
+          const out = await extractSwfVideoToFlv(swfRawBuffer);
+          if (!out.success || !out.flvBytes) {
+            rescueStatus.style.display = 'block';
+            rescueStatus.style.color = '#fca5a5';
+            rescueStatus.textContent = out.error || 'No extractable VideoFrame packets found.';
+          } else {
+            const blob = new Blob([out.flvBytes as unknown as BlobPart], { type: 'video/x-flv' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `${exportBaseName}.flv`;
+            a.style.display = 'none';
+            document.body.appendChild(a);
+            a.click();
+            setTimeout(() => {
+              URL.revokeObjectURL(url);
+              a.remove();
+            }, 600);
+            rescueStatus.style.display = 'block';
+            rescueStatus.style.color = '#86efac';
+            rescueStatus.textContent = `Exported ${exportBaseName}.flv (${out.frameCount} frames, ${formatKb(out.flvBytes.byteLength)}). Convert locally with: ffmpeg -i ${exportBaseName}.flv -c:v libx264 -movflags +faststart ${exportBaseName}.mp4`;
+          }
+        } finally {
+          exportFlvBtn.disabled = false;
+          exportFlvBtn.textContent = '⬇ Export Raw .flv';
+        }
+      };
+      rescueControls.appendChild(exportFlvBtn);
+    }
+
+    const videoUrlInput = document.createElement('input');
+    videoUrlInput.type = 'text';
+    videoUrlInput.placeholder = '/media/lesson.mp4 or choose local .mp4 / .webm...';
+    videoUrlInput.style.cssText =
+      'flex:1; min-width:180px; padding:5px 8px; border-radius:6px; background:#090d16; border:1px solid #334155; color:#f8fafc; font-size:0.74rem;';
+
+    let pickedVideoDuration: number | undefined;
+    const videoFileLabel = document.createElement('label');
+    videoFileLabel.style.cssText =
+      'padding:5px 10px; border-radius:6px; background:#1e293b; color:#e2e8f0; border:1px solid #475569; font-size:0.73rem; font-weight:700; cursor:pointer; white-space:nowrap;';
+    videoFileLabel.textContent = '📂 Pick .mp4 / .webm';
+    const videoFileInput = document.createElement('input');
+    videoFileInput.type = 'file';
+    videoFileInput.accept = '.mp4,.webm,video/mp4,video/webm';
+    videoFileInput.style.display = 'none';
+    videoFileInput.addEventListener('change', async () => {
+      const vf = videoFileInput.files?.[0];
+      if (!vf) return;
+      const probed = await probeVideoFileMetadata(vf);
+      videoUrlInput.value = probed.videoUrl;
+      pickedVideoDuration = probed.durationSec;
+      rescueStatus.style.display = 'block';
+      rescueStatus.style.color = '#86efac';
+      rescueStatus.textContent = `Paired "${vf.name}" (${probed.durationSec.toFixed(1)}s) — click Launch as :type Film.`;
+    });
+    videoFileLabel.appendChild(videoFileInput);
+
+    const launchFilmBtn = document.createElement('button');
+    launchFilmBtn.type = 'button';
+    launchFilmBtn.style.cssText =
+      'padding:5px 11px; border-radius:6px; background:#0284c7; color:#ffffff; border:1px solid #38bdf8; font-size:0.73rem; font-weight:800; cursor:pointer; white-space:nowrap;';
+    launchFilmBtn.textContent = '🎬 Launch as :type Film';
+    launchFilmBtn.onclick = () => {
+      const chosenUrl = videoUrlInput.value.trim();
+      if (!chosenUrl) {
+        rescueStatus.style.display = 'block';
+        rescueStatus.style.color = '#fde68a';
+        rescueStatus.textContent = 'Pick a local .mp4 / .webm file or enter a /media/... video path first.';
+        return;
+      }
+      const cleanTitle = (swfFileName || 'Flash Video Lesson')
+        .replace(/\.swf$/i, '')
+        .replace(/[-_]+/g, ' ')
+        .replace(/\b\w/g, (c) => c.toUpperCase());
+      const film = buildFilmCartridgeFromSwfOverlay({
+        id: `${exportBaseName}-film`,
+        title: `${cleanTitle} (Film)`,
+        svgMarkup: swfResult.svgMarkup,
+        metadata: meta,
+        videoUrl: chosenUrl,
+        videoFit: 'contain',
+        durationSec: pickedVideoDuration,
+      });
+      if (onLaunchFilmCartridge) {
+        onLaunchFilmCartridge(film);
+      } else {
+        postToPlayer({ type: 'HOT_RELOAD_SVG', svg: film.svgMarkup });
+        postToPlayer({ type: 'HOT_RELOAD_AST', ast: film.astSource });
+        postToPlayer({ type: 'SEEK', progress: 0 });
+        postToPlayer({ type: 'PLAY' });
+      }
+    };
+
+    rescueControls.appendChild(videoFileLabel);
+    rescueControls.appendChild(videoUrlInput);
+    rescueControls.appendChild(launchFilmBtn);
+    filmRescueBody.appendChild(rescueControls);
+    filmRescueBody.appendChild(rescueStatus);
+    filmRescueDetails.appendChild(filmRescueBody);
+    resBox.appendChild(filmRescueDetails);
 
     // 5b. Harvest Clean Zero-Bytecode SVG Symbols for Native .astb Cartridges
     if (harvestedSymbols.length > 0) {

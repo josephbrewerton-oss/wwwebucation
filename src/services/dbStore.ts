@@ -1136,6 +1136,17 @@ export interface SwfTagCensusSummary {
   bitmapTagCount: number;
   soundTagCount: number;
   videoTagCount: number;
+  videoStreams?: Array<{
+    characterId: number;
+    numFrames: number;
+    width: number;
+    height: number;
+    codecId: number;
+    codecName: string;
+    frameTagCount: number;
+    totalVideoBytes: number;
+    estimatedDurationSec: number;
+  }>;
 }
 
 export type SwfUpgradeStatus = 'indexed' | 'transpiled' | 'distilled-native' | 'rejected';

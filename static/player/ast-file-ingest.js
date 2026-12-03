@@ -31,6 +31,65 @@
       }
       const filename = file.name || 'custom-asset';
       const ext = filename.split('.').pop().toLowerCase();
+      const isVideoFile = ext === 'mp4' || ext === 'webm' || (typeof file.type === 'string' && file.type.startsWith('video/'));
+
+      if (isVideoFile && typeof URL !== 'undefined' && typeof URL.createObjectURL === 'function') {
+        const videoUrl = URL.createObjectURL(file);
+        const id = filename.replace(/\.[^/.]+$/, '').toLowerCase().replace(/[^a-z0-9_-]/g, '-') || `film-${Date.now()}`;
+        const title = filename.replace(/\.[^/.]+$/, '').replace(/[-_]+/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase()) || 'Interactive Film';
+        const probed = await new Promise((res) => {
+          const fallback = { durationSec: 30.0, width: 800, height: 450 };
+          if (typeof document === 'undefined') { res(fallback); return; }
+          let done = false;
+          const v = document.createElement('video');
+          v.preload = 'metadata';
+          v.muted = true;
+          const finish = (info) => {
+            if (done) return;
+            done = true;
+            clearTimeout(timer);
+            v.onloadedmetadata = null;
+            v.onerror = null;
+            try { v.removeAttribute('src'); v.load(); } catch (_) {}
+            res(info);
+          };
+          const timer = setTimeout(() => finish(fallback), 3000);
+          v.onloadedmetadata = () => {
+            const dur = Number.isFinite(v.duration) && v.duration > 0 ? Number(v.duration.toFixed(2)) : 30.0;
+            const vw = v.videoWidth > 0 ? v.videoWidth : 800;
+            const vh = v.videoHeight > 0 ? v.videoHeight : 450;
+            const normW = 800;
+            const normH = Math.max(240, Math.min(720, Math.round((vh / vw) * normW)));
+            finish({ durationSec: dur, width: normW, height: normH });
+          };
+          v.onerror = () => finish(fallback);
+          v.src = videoUrl;
+        });
+        const w = probed.width;
+        const h = probed.height;
+        const trackX = 64;
+        const trackW = Math.max(160, w - 128);
+        const trackY = h - 18;
+        const svgText = `<svg viewBox="0 0 ${w} ${h}" xmlns="http://www.w3.org/2000/svg"><rect id="film-transparent-backdrop" width="${w}" height="${h}" fill="#000000" fill-opacity="0" pointer-events="none" /><g id="film-hud-group" pointer-events="none"><g id="film-overlays"></g><line x1="${trackX}" y1="${trackY}" x2="${trackX + trackW}" y2="${trackY}" stroke="rgba(248,250,252,0.28)" stroke-width="3" stroke-linecap="round" /><circle id="film-progress-cursor" cx="${trackX}" cy="${trackY}" r="5" fill="#38bdf8" stroke="#ffffff" stroke-width="1.5" /></g></svg>`;
+        const safeTitle = title.replace(/\\/g, '\\\\').replace(/"/g, '\\"');
+        const astSource = `(:scene :id "${id}" :type "Film" :video "${videoUrl}" :video-fit "contain" :title "${safeTitle}" :stage "INTERACTIVE FILM" :duration ${probed.durationSec}\n  (:vars ((:var :name "showOverlays" :val 1 :min 0 :max 1 :step 1 :label "Show Vector Overlays")))\n  (:inputs ((:switch :var "showOverlays" :label "Show Vector Overlays")))\n  (:keyframes ((:t 0.0 :title "${safeTitle}" :rule "Interactive video loaded with pure-SVG overlay stage.")))\n  (:bindings (\n    (:target "#film-hud-group" :attr "opacity" :expr "vars.showOverlays === 0 ? 0 : 1")\n    (:target "#film-progress-cursor" :attr "cx" :expr "${trackX} + t * ${trackW}")\n  ))\n)`;
+        const scene = {
+          id,
+          type: 'Film',
+          cartridgeType: 'Film',
+          title,
+          stage: 'INTERACTIVE FILM',
+          duration: probed.durationSec,
+          video: videoUrl,
+          videoFit: 'contain',
+          hasVideo: true,
+          svgText,
+          astSource,
+        };
+        const loaded = await this.loadSceneData(scene, shouldPlay);
+        this.emit('fileloaded', { filename, type: 'film-video', id: scene.id });
+        return loaded;
+      }
 
       return new Promise((resolve, reject) => {
         const reader = new FileReader();

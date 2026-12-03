@@ -6,6 +6,7 @@
 
 import type { SwfHeaderIndexRecord } from "../../services/dbStore";
 import type { SwfBitmapDef, SwfSoundDef, SwfStartSoundEvent } from "../swfMediaDecoders";
+import type { SwfVideoStreamInfo } from "./swfVideoRescue";
 
 /** Increment whenever SWF parser / AVM1 / AVM2 / distiller capabilities advance so indexed SWFs can be flagged for re-upgrade. */
 export const SWF_PARSER_SCHEMA_VERSION = 2;
@@ -99,6 +100,8 @@ export interface SwfMetadata {
   variables?: { name: string; value: any }[];
   centrifuge?: SwfCentrifugeReport;
   intentLift?: SwfIntentLiftReport;
+  videoStreams?: SwfVideoStreamInfo[];
+  usesNetStream?: boolean;
   importDebugSummary?: {
     totalTagsParsed: number;
     cachedDefsShapes: number;
@@ -453,4 +456,6 @@ export interface SwfParsedStageContext {
   binaryDataTagCount: number;
   binaryDataBytes: number;
   binaryDatas: Map<number, string>;
+  videoStreams?: SwfVideoStreamInfo[];
+  usesNetStream?: boolean;
 }

@@ -200,6 +200,7 @@ export function renderPlayerPage(): HTMLElement {
     aiTutorBtn: container.querySelector<HTMLButtonElement>('#player-btn-ai-tutor'),
     labDrawerBtn: container.querySelector<HTMLButtonElement>('#player-btn-lab-drawer'),
     remixCodeBtn: container.querySelector<HTMLButtonElement>('#player-btn-remix-code'),
+    filmStudioBtn: container.querySelector<HTMLButtonElement>('#player-btn-film-studio'),
     diagnosticsBtn: container.querySelector<HTMLButtonElement>('#player-btn-diagnostics'),
     teacherToolsBtn: container.querySelector<HTMLButtonElement>('#player-btn-teacher-tools'),
     teacherToolsGroup: container.querySelector<HTMLDivElement>('#player-teacher-tools-group'),
@@ -536,10 +537,14 @@ export function renderPlayerPage(): HTMLElement {
         refreshDropdown();
         renderGrid();
         launchCustomCartridge(cart);
+        if (res.detectedFormat === 'film-video' || res.detectedFormat === 'swf-film-duo') {
+          state.activeDrawer = 'film-studio';
+          drawers.renderActiveDrawer(true);
+        }
         drawers.showImportStatus(res.summary, 'success');
       } else {
         drawers.showImportStatus(
-          'Unsupported file format. Drop or choose .astb, .ast, .ast.svg, .svg, Flash (.swf), HTML5 Sim (.html), or Cartridge (.json).',
+          'Unsupported file format. Drop or choose .astb, .ast, .ast.svg, .svg, Video (.mp4, .webm), Flash (.swf), HTML5 Sim (.html), or Cartridge (.json).',
           'error'
         );
       }
@@ -958,6 +963,11 @@ export function renderPlayerPage(): HTMLElement {
   dom.remixCodeBtn?.addEventListener('click', () => {
     transport.postToPlayer({ type: 'OPEN_STUDIO', tab: 'ast' });
     transport.focusPlayerStage();
+  });
+
+  dom.filmStudioBtn?.addEventListener('click', () => {
+    state.activeDrawer = state.activeDrawer === 'film-studio' ? null : 'film-studio';
+    drawers.renderActiveDrawer();
   });
 
   dom.teacherToolsBtn?.addEventListener('click', () => {

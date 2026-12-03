@@ -25,10 +25,12 @@ import type { CartridgeDefinition } from '../data/player/builtinCartridgeCatalog
 
 export type SaveCartridgeCallback = (cartridge: CartridgeDefinition) => void;
 
-export const UNIFIED_CARTRIDGE_ACCEPT = '.astb,.ast,.ast.svg,.svg,.swf,.html,.htm,.phet,.json';
+export const UNIFIED_CARTRIDGE_ACCEPT = '.astb,.ast,.ast.svg,.svg,.swf,.html,.htm,.phet,.json,.mp4,.webm';
 
 /** Maximum single-file import size (25 MB) to protect low-RAM classroom Chromebooks/tablets */
 export const MAX_IMPORT_FILE_BYTES = 25 * 1024 * 1024;
+/** Maximum local video file size (250 MB — zero-copy Blob URL streaming, not loaded into JS heap) */
+export const MAX_VIDEO_FILE_BYTES = 250 * 1024 * 1024;
 
 export type DetectedCartridgeFormat =
   | 'astb-duo'
@@ -38,7 +40,9 @@ export type DetectedCartridgeFormat =
   | 'svg'
   | 'swf'
   | 'phet'
-  | 'json';
+  | 'json'
+  | 'film-video'
+  | 'swf-film-duo';
 
 export interface UnifiedCartridgeImportResult {
   cartridge: CartridgeDefinition;
@@ -219,12 +223,69 @@ async function importAstbBinary(
  * (PhET HTML5/JSON, Cartridge JSON, .ast.svg, .ast) so teachers never need to
  * pick the right importer door.
  */
+function isVideoMediaFile(file: File): boolean {
+  const n = file.name.toLowerCase();
+  return n.endsWith('.mp4') || n.endsWith('.webm') || (typeof file.type === 'string' && file.type.startsWith('video/'));
+}
+
 export async function importSingleCartridgeFileDetailed(
   file: File,
   saveCartridge: SaveCartridgeCallback
 ): Promise<UnifiedCartridgeImportResult> {
-  assertSafeFileSize(file);
   const fileName = file.name.toLowerCase();
+
+  // 0. Direct MP4 / WebM Interactive Film Drop (zero-copy Blob URL streaming -> :type "Film")
+  if (isVideoMediaFile(file)) {
+    if (file.size > MAX_VIDEO_FILE_BYTES) {
+      throw new Error(
+        `Video "${file.name}" is too large (${(file.size / (1024 * 1024)).toFixed(1)} MB). Max local stream size is 250 MB.`
+      );
+    }
+    const { buildInteractiveFilmScaffold, probeVideoFileMetadata } = await import('../utils/filmCartridgeBuilder');
+    const probed = await probeVideoFileMetadata(file);
+    const stem = file.name.replace(/\.(mp4|webm)$/i, '');
+    const cleanId = sanitizeId(stem, 'film');
+    const cleanTitle = humanizeFileStem(stem);
+    const scaffold = buildInteractiveFilmScaffold({
+      id: cleanId,
+      title: cleanTitle,
+      stage: 'INTERACTIVE FILM',
+      videoUrl: probed.videoUrl,
+      videoFit: 'contain',
+      durationSec: probed.durationSec,
+      width: probed.width,
+      height: probed.height,
+      initialSubtitle: `${cleanTitle} — open Film Studio to stamp SVG callouts, subtitles, and quiz checkpoints onto the timeline.`,
+    });
+    const cart: CartridgeDefinition = {
+      id: cleanId,
+      title: cleanTitle,
+      stage: 'INTERACTIVE FILM',
+      category: 'Educational Film',
+      type: 'Film',
+      video: probed.videoUrl,
+      videoFit: 'contain',
+      desc: `Interactive :type "Film" video (${probed.durationSec.toFixed(1)}s, ${probed.width}×${probed.height}) with synchronized pure-SVG overlays, live BSL signing, and formative checkpoints.`,
+      icon: '🎬',
+      source: 'user',
+      svgMarkup: scaffold.svgMarkup,
+      astSource: scaffold.astSource,
+      author: 'Local Video Studio',
+      version: 'Film 1.0',
+      invariants: ['Normalized Video Clock (0..1)', 'Pure W3C SVG Overlays', 'Offline Blob Stream'],
+      createdAt: Date.now(),
+      updatedAt: Date.now(),
+    };
+    saveCartridge(cart);
+    return {
+      cartridge: cart,
+      detectedFormat: 'film-video',
+      formatLabel: 'Interactive Film (.mp4 / .webm)',
+      summary: `🎬 Loaded "${cart.title}" (${probed.durationSec.toFixed(1)}s) as an interactive :type "Film" cartridge — open Film Studio to stamp callouts, captions & quiz checkpoints.`,
+    };
+  }
+
+  assertSafeFileSize(file);
 
   // Sniff first 16 bytes for binary magic signatures (.astb or .swf)
   const headerSlice = await file.slice(0, Math.min(file.size, 16)).arrayBuffer();
@@ -596,6 +657,63 @@ export async function importCartridgeFilesWithSaver(
   const svgFile = files.find((f) => f.name.toLowerCase().endsWith('.svg'));
   const astbFile = files.find((f) => f.name.toLowerCase().endsWith('.astb'));
   const astFile = files.find((f) => f.name.toLowerCase().endsWith('.ast'));
+  const swfFile = files.find((f) => f.name.toLowerCase().endsWith('.swf'));
+  const videoFile = files.find((f) => isVideoMediaFile(f));
+
+  // 0a. Flash SWF + Companion Video Duo (.swf + .mp4/.webm -> Pure Native :type "Film")
+  if (swfFile && videoFile) {
+    assertSafeFileSize(swfFile);
+    const [buf, swfMod, filmMod] = await Promise.all([
+      swfFile.arrayBuffer(),
+      import('../utils/swfAstParser'),
+      import('../utils/filmCartridgeBuilder'),
+    ]);
+    const stem = swfFile.name.replace(/\.swf$/i, '');
+    const cleanId = sanitizeId(`${stem}-film`, 'flash-film');
+    const cleanTitle = humanizeFileStem(stem);
+    const [swfRes, probed] = await Promise.all([
+      swfMod.transpileSwfToAst(buf, cleanId),
+      filmMod.probeVideoFileMetadata(videoFile),
+    ]);
+    if (!swfRes || !swfRes.success) {
+      throw new Error(swfRes?.error || `Failed to lift SWF overlay from "${swfFile.name}".`);
+    }
+    const rescued = swfMod.buildFilmCartridgeFromSwfOverlay({
+      id: cleanId,
+      title: `${cleanTitle} (Film)`,
+      svgMarkup: swfRes.svgMarkup,
+      metadata: swfRes.metadata,
+      videoUrl: probed.videoUrl,
+      videoFit: 'contain',
+      durationSec: probed.durationSec,
+    });
+    const cart: CartridgeDefinition = {
+      id: rescued.id,
+      title: rescued.title,
+      stage: rescued.stage,
+      category: 'Educational Film',
+      type: 'Film',
+      video: rescued.videoUrl,
+      videoFit: rescued.videoFit,
+      desc: `Rescued Flash overlay (${swfFile.name}) paired with ${videoFile.name} (${probed.durationSec.toFixed(1)}s) as pure native :type "Film" (0 B Flash bytecode).`,
+      icon: '🎬',
+      source: 'user',
+      svgMarkup: rescued.svgMarkup,
+      astSource: rescued.astSource,
+      author: 'Flash Video Rescue',
+      version: 'Film 1.0',
+      invariants: ['Zero Flash Bytecode', 'Normalized Video Clock (0..1)', 'Pure W3C SVG Overlays'],
+      createdAt: Date.now(),
+      updatedAt: Date.now(),
+    };
+    saveCartridge(cart);
+    return {
+      cartridge: cart,
+      detectedFormat: 'swf-film-duo',
+      formatLabel: 'Flash + Video Rescue (:type Film)',
+      summary: `🎬 Rescued "${swfFile.name}" + "${videoFile.name}" (${probed.durationSec.toFixed(1)}s) into native :type "Film" with 0 B Flash bytecode.`,
+    };
+  }
 
   // 1. Compiled Binary Companion Duo (.astb + .svg)
   if (astbFile && svgFile) {
@@ -608,11 +726,23 @@ export async function importCartridgeFilesWithSaver(
     });
   }
 
-  // 2. Source Companion Duo (.ast + .svg)
+  // 2. Source Companion Duo (.ast + .svg, with optional paired .mp4/.webm video)
   if (astFile && svgFile) {
     assertSafeFileSize(astFile);
     assertSafeFileSize(svgFile);
-    const [svgText, astText] = await Promise.all([svgFile.text(), astFile.text()]);
+    const [svgText, rawAstText] = await Promise.all([svgFile.text(), astFile.text()]);
+    let astText = rawAstText;
+    let pairedVideoUrl: string | undefined;
+    if (videoFile) {
+      const { probeVideoFileMetadata } = await import('../utils/filmCartridgeBuilder');
+      const probed = await probeVideoFileMetadata(videoFile);
+      pairedVideoUrl = probed.videoUrl;
+      if (/:video\s+"[^"]*"/i.test(astText)) {
+        astText = astText.replace(/:video\s+"[^"]*"/i, `:video "${probed.videoUrl}"`);
+      } else {
+        astText = astText.replace(/\(:scene\b/i, `(:scene :type "Film" :video "${probed.videoUrl}"`);
+      }
+    }
     const stem = svgFile.name.replace(/\.(ast\.)?svg$/i, '');
     const titleMatch = astText.match(/:title\s+"([^"]+)"/i);
     const stageMatch = astText.match(/:stage\s+"([^"]+)"/i);
@@ -624,10 +754,12 @@ export async function importCartridgeFilesWithSaver(
       id: cleanId,
       title: cleanTitle,
       stage: stageMatch ? stageMatch[1] : 'LOCAL VAULT',
-      category: 'Custom Files',
-      type: (typeMatch?.[1] as CartridgeDefinition['type']) || 'Sim',
-      desc: `Locally ingested companion pair: ${svgFile.name} + ${astFile.name}.`,
-      icon: '💾',
+      category: pairedVideoUrl ? 'Educational Film' : 'Custom Files',
+      type: pairedVideoUrl ? 'Film' : ((typeMatch?.[1] as CartridgeDefinition['type']) || 'Sim'),
+      video: pairedVideoUrl,
+      videoFit: pairedVideoUrl ? 'contain' : undefined,
+      desc: `Locally ingested companion pair: ${svgFile.name} + ${astFile.name}${videoFile ? ` + ${videoFile.name}` : ''}.`,
+      icon: pairedVideoUrl ? '🎬' : '💾',
       source: 'imported',
       svgMarkup: svgText,
       astSource: astText,
@@ -638,8 +770,8 @@ export async function importCartridgeFilesWithSaver(
     return {
       cartridge: cart,
       detectedFormat: 'ast-duo',
-      formatLabel: 'Companion Duo (.ast + .svg)',
-      summary: `💾 Imported companion pair "${cart.title}" (${svgFile.name} + ${astFile.name}) into Local Vault.`,
+      formatLabel: pairedVideoUrl ? 'Interactive Film Trio (.ast + .svg + video)' : 'Companion Duo (.ast + .svg)',
+      summary: `💾 Imported companion pair "${cart.title}" (${svgFile.name} + ${astFile.name}${videoFile ? ` + ${videoFile.name}` : ''}) into Local Vault.`,
     };
   }
 

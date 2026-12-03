@@ -7,6 +7,19 @@ export function registerServiceWorker(): void {
     return;
   }
 
+  const host = window.location.hostname || '';
+  if (host === 'ai.studio' || host.endsWith('.ai.studio')) {
+    navigator.serviceWorker
+      .getRegistrations()
+      .then((registrations) => {
+        registrations.forEach((registration) => {
+          registration.unregister().catch(() => {});
+        });
+      })
+      .catch(() => {});
+    return;
+  }
+
   // Defer SW registration until post-load idle so critical navigation & agent discovery fetches (/llms.txt) finish uncongested
   window.addEventListener('load', () => {
     const mountSw = () => {

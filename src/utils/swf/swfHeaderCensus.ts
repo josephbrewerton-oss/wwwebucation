@@ -15,6 +15,10 @@ import {
   SWF_PARSER_SCHEMA_VERSION,
   type SwfHeaderScanResult,
 } from "./swfTypes";
+import {
+  parseDefineVideoStreamTag,
+  type SwfVideoStreamInfo,
+} from "./swfVideoRescue";
 
 const SWF_TAG_BUCKET_CONFIG = new Set([9, 24, 41, 43, 58, 63, 64, 65, 66, 69, 77, 86]);
 const SWF_TAG_BUCKET_ASSETS = new Set([
@@ -122,7 +126,9 @@ export async function inspectSwfHeaderAndCensus(
       bitmapTagCount: 0,
       soundTagCount: 0,
       videoTagCount: 0,
+      videoStreams: [],
     };
+    const videoStreamMap = new Map<number, SwfVideoStreamInfo>();
 
     while (reader.offset + 2 <= payload.length) {
       const tagCodeAndLength = reader.readUI16();
@@ -207,11 +213,34 @@ export async function inspectSwfHeaderAndCensus(
         tagCensus.bitmapTagCount++;
       } else if (tagType === 14 || tagType === 18 || tagType === 45) {
         tagCensus.soundTagCount++;
-      } else if (tagType === 60 || tagType === 61) {
+      } else if (tagType === 60) {
         tagCensus.videoTagCount++;
+        const vInfo = parseDefineVideoStreamTag(reader, nextTagOffset, frameRate);
+        if (vInfo) {
+          videoStreamMap.set(vInfo.characterId, vInfo);
+        }
+      } else if (tagType === 61) {
+        tagCensus.videoTagCount++;
+        if (tagBodyStart + 4 <= nextTagOffset) {
+          const streamId = reader.readUI16();
+          reader.readUI16(); // frameNum
+          const payloadBytes = Math.max(0, nextTagOffset - reader.offset);
+          const existing = videoStreamMap.get(streamId);
+          if (existing) {
+            existing.frameTagCount++;
+            existing.totalVideoBytes += payloadBytes;
+            if (existing.numFrames === 0) {
+              existing.estimatedDurationSec = Number((existing.frameTagCount / (frameRate > 0 ? frameRate : 24)).toFixed(2));
+            }
+          }
+        }
       }
 
       reader.offset = nextTagOffset;
+    }
+
+    if (videoStreamMap.size > 0) {
+      tagCensus.videoStreams = Array.from(videoStreamMap.values());
     }
 
     tagCensus.unsupportedTagIds = Array.from(unsupportedSet).sort((a, b) => a - b);
@@ -268,7 +297,16 @@ export async function inspectSwfHeaderAndCensus(
       );
     }
     if (tagCensus.videoTagCount > 0) {
-      suspectReasons.push(`Embedded Flash Video tags (${tagCensus.videoTagCount} DefineVideoStream/VideoFrame)`);
+      const streamDesc =
+        tagCensus.videoStreams && tagCensus.videoStreams.length > 0
+          ? tagCensus.videoStreams
+              .map(
+                (s) =>
+                  `${s.width}×${s.height} ${s.codecName} (${s.frameTagCount || s.numFrames}f${s.estimatedDurationSec > 0 ? `, ~${s.estimatedDurationSec}s` : ''})`
+              )
+              .join('; ')
+          : `${tagCensus.videoTagCount} DefineVideoStream/VideoFrame`;
+      suspectReasons.push(`Embedded Flash Video (${streamDesc}) — pair companion MP4/WebM as :type Film`);
     }
     if (tagCensus.tagHistogram[91]) {
       suspectReasons.push(`Tag 91 DefineFont4 (CFF/FTE text engine: ${tagCensus.tagHistogram[91]} font(s))`);

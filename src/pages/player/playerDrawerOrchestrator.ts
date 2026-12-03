@@ -53,6 +53,7 @@ export function createPlayerDrawerController(
   } = deps;
 
   let swfResult: any = null;
+  let swfRawBuffer: ArrayBuffer | null = null;
   let swfSelectedMode: 'run' | 'run-to-convert' | 'quick-transform' = 'run-to-convert';
   let isParsingSwf = false;
   let swfError: string | null = null;
@@ -64,6 +65,7 @@ export function createPlayerDrawerController(
   let swfDistillerStripModulePromise: Promise<typeof import('../../components/player/SwfDistillerStrip')> | null = null;
   let swfNativeDistillerModulePromise: Promise<typeof import('../../utils/swfNativeDistiller')> | null = null;
   let phetDrawerModulePromise: Promise<typeof import('../../components/player/PhetTranspilerDrawer')> | null = null;
+  let filmStudioDrawerModulePromise: Promise<typeof import('../../components/player/FilmOverlayStudioDrawer')> | null = null;
 
   let embedTargetMode: PlayerDisplayMode = 'classroom';
   let copiedEmbed = false;
@@ -125,6 +127,13 @@ export function createPlayerDrawerController(
       phetDrawerModulePromise = import('../../components/player/PhetTranspilerDrawer');
     }
     return phetDrawerModulePromise;
+  }
+
+  function loadFilmStudioDrawerModule() {
+    if (!filmStudioDrawerModulePromise) {
+      filmStudioDrawerModulePromise = import('../../components/player/FilmOverlayStudioDrawer');
+    }
+    return filmStudioDrawerModulePromise;
   }
 
   function resetSwfDistillSession() {
@@ -497,6 +506,49 @@ export function createPlayerDrawerController(
     }
   }
 
+  function saveAndLaunchRescuedFilmCartridge(film: {
+    id: string;
+    title: string;
+    stage: string;
+    videoUrl: string;
+    videoFit: 'contain' | 'cover' | 'fill';
+    durationSec: number;
+    svgMarkup: string;
+    astSource: string;
+  }) {
+    const now = Date.now();
+    const cart: CartridgeDefinition = {
+      id: film.id,
+      title: film.title,
+      stage: film.stage || 'INTERACTIVE FILM',
+      category: 'Interactive Films',
+      type: 'Film',
+      desc: `Rescued from legacy Flash video into a pure native :type "Film" cartridge (${Math.round(film.durationSec)}s, 0 B Flash bytecode) with transparent W3C SVG overlay.`,
+      icon: '🎬',
+      source: 'user',
+      svgMarkup: film.svgMarkup,
+      astSource: film.astSource,
+      author: 'SWF-to-Film Rescue',
+      version: 'Film AST 1.0',
+      invariants: ['Pure W3C SVG Overlay', 'Zero Flash Bytecode', 'Synchronized Video Timeline'],
+      createdAt: now,
+      updatedAt: now,
+    };
+    saveCustomCartridge(cart);
+    resetSwfDistillSession();
+    state.launcherImportPanel = null;
+    renderLauncherImportPanel();
+    refreshDropdown();
+    renderGrid();
+    launchCustomCartridge(cart);
+    state.activeDrawer = 'film-studio';
+    renderActiveDrawer(true);
+    showImportStatus(
+      `🎬 Rescued "${cart.title}" into a pure native :type "Film" cartridge (0 B Flash bytecode) — Film Studio is ready to stamp subtitles, SVG callouts & checkpoints.`,
+      'success'
+    );
+  }
+
   function renderPhetPanelInto(targetEl: HTMLElement, onClosePanel: () => void) {
     targetEl.innerHTML =
       '<div style="padding:12px; font-size:0.8rem; color:#94a3b8;">⏳ Loading HTML5 Simulation Transpiler...</div>';
@@ -533,6 +585,10 @@ export function createPlayerDrawerController(
         };
         const drawerEl = renderSwfTranspilerDrawer({
           swfResult,
+          swfRawBuffer,
+          setSwfRawBuffer: (buf) => {
+            swfRawBuffer = buf;
+          },
           swfRuntimeHealth: state.swfRuntimeHealth,
           setSwfResult: (val) => {
             swfResult = val;
@@ -570,6 +626,7 @@ export function createPlayerDrawerController(
           setHotReloadFlash: () => {},
           onLaunchCartridge: (res, name, launchMode) =>
             saveAndLaunchTranspiledSwf(res, name, launchMode || swfSelectedMode),
+          onLaunchFilmCartridge: (film) => saveAndLaunchRescuedFilmCartridge(film),
           distillReview: state.swfDistillSession.reviewOpen
             ? {
                 reviewOpen: true,
@@ -728,6 +785,11 @@ export function createPlayerDrawerController(
       dom.labDrawerBtn.style.background = state.activeDrawer === 'lab' ? '#0369a1' : '#1e293b';
       dom.labDrawerBtn.style.borderColor = state.activeDrawer === 'lab' ? '#38bdf8' : '#0284c7';
     }
+    if (dom.filmStudioBtn) {
+      dom.filmStudioBtn.style.background = state.activeDrawer === 'film-studio' ? '#0369a1' : '#1e293b';
+      dom.filmStudioBtn.style.borderColor = state.activeDrawer === 'film-studio' ? '#38bdf8' : '#0284c7';
+      dom.filmStudioBtn.style.color = state.activeDrawer === 'film-studio' ? '#ffffff' : '#38bdf8';
+    }
     if (dom.embedBtn) {
       dom.embedBtn.style.background = state.activeDrawer === 'embed' ? '#065f46' : '#1e293b';
       dom.embedBtn.style.borderColor = state.activeDrawer === 'embed' ? '#34d399' : '#059669';
@@ -849,6 +911,36 @@ export function createPlayerDrawerController(
       if (drawerEl) {
         dom.drawerMount.appendChild(drawerEl);
       }
+    } else if (state.activeDrawer === 'film-studio') {
+      const mount = dom.drawerMount;
+      mount.innerHTML =
+        '<div style="padding:12px 18px; font-size:0.8rem; color:#94a3b8;">⏳ Loading Film Overlay Studio...</div>';
+      loadFilmStudioDrawerModule()
+        .then(({ renderFilmOverlayStudioDrawer }) => {
+          if (state.pageDisposed || state.activeDrawer !== 'film-studio' || !mount.isConnected) return;
+          const drawerEl = renderFilmOverlayStudioDrawer({
+            activePreset: state.activePreset,
+            iframe: dom.iframe,
+            postToPlayer: (payload) => transport.postToPlayer(payload),
+            onSaveCartridge: (cart, silent) => {
+              saveCustomCartridge(cart);
+              refreshDropdown();
+              renderGrid();
+              if (!silent) {
+                showImportStatus(`🎬 Saved "${cart.title}" to Local Vault.`, 'success');
+              }
+            },
+            onLaunchVideoFile: (file) => onUploadFiles([file]),
+            onClose: () => {
+              state.activeDrawer = null;
+              renderActiveDrawer();
+            },
+          });
+          mount.replaceChildren(drawerEl);
+        })
+        .catch((err) => {
+          mount.textContent = `Could not load Film Overlay Studio: ${err?.message || 'offline error'}`;
+        });
     } else if (state.activeDrawer === 'import' || state.activeDrawer === 'swf' || state.activeDrawer === 'phet') {
       const wrap = document.createElement('div');
       wrap.style.cssText = 'padding:16px 18px; color:#f8fafc;';
@@ -872,6 +964,7 @@ export function createPlayerDrawerController(
   }
 
   function dispose() {
+    swfRawBuffer = null;
     mountedDiagnosticsEl = null;
     mountedAiTutorEl = null;
     state.mountedAiTutorHandle = null;
