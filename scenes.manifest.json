@@ -1,7 +1,7 @@
 {
   "version": "2.6.0",
-  "generatedAt": "2026-12-03T09:29:41.153Z",
-  "totalScenes": 80,
+  "generatedAt": "2026-12-03T09:44:37.404Z",
+  "totalScenes": 81,
   "scenes": [
     {
       "id": "acid-alkali-titration",
@@ -244,6 +244,28 @@
       "keyframeCount": 5,
       "subtitleCount": 5,
       "bindingsCount": 19
+    },
+    {
+      "id": "cell-diagram-lab",
+      "base": "cell-diagram-lab",
+      "type": "App",
+      "kind": "lab",
+      "isPlayableScene": true,
+      "title": "Plant Cell Drag-and-Drop Diagram Lab",
+      "stage": "KS3 BIOLOGY",
+      "duration": 12,
+      "oakId": null,
+      "oakUnit": null,
+      "has3D": false,
+      "nodes3DCount": 0,
+      "svgFile": "cartridges/cell-diagram-lab.svg",
+      "astFile": "cartridges/cell-diagram-lab.ast",
+      "astbFile": "bytecode/cell-diagram-lab.astb",
+      "video": null,
+      "videoFit": "contain",
+      "keyframeCount": 0,
+      "subtitleCount": 0,
+      "bindingsCount": 4
     },
     {
       "id": "church-tour",

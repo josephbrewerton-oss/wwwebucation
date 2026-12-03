@@ -1,0 +1,47 @@
+;; Plant Cell Drag-and-Drop Lab — Zero-JS Declarative AST Cartridge
+;; Uses the lazy match-board primitive and reusable drag-match skill
+(:scene :id "cell-diagram-lab"
+  :title "Plant Cell Drag-and-Drop Diagram Lab"
+  :stage "KS3 BIOLOGY"
+  :type "App"
+  :duration 12
+
+  (:use-skill "drag-match" :board "plant-cell" :prefix "mb")
+
+  (:match-board :id "plant-cell"
+    :zones-target "#mb-zones-root"
+    :tray-target "#mb-tray-root"
+    :prefix "mb"
+    :mode "match"
+    :instant-check false
+    :snap-back true
+    :zone-w 146
+    :zone-h 34
+    :item-w 142
+    :item-h 28
+    :rx 7
+    (:zone :id "z-cell-wall"    :label "Outer rigid layer"     :accept "cell-wall"    :x 18  :y 70  :color "#10b981" :hint "Supports and strengthens the plant cell using cellulose.")
+    (:zone :id "z-nucleus"      :label "Control centre"        :accept "nucleus"      :x 18  :y 128 :color "#a78bfa" :hint "Contains DNA and controls all cell activities.")
+    (:zone :id "z-chloroplast"  :label "Photosynthesis site"   :accept "chloroplast"  :x 18  :y 186 :color "#22c55e" :hint "Contains green chlorophyll to absorb sunlight.")
+    (:zone :id "z-mitochondria" :label "Respiration site"      :accept "mitochondria" :x 18  :y 244 :color "#fb923c" :hint "Releases energy from glucose during aerobic respiration.")
+    (:zone :id "z-membrane"     :label "Controls entry/exit"   :accept "membrane"     :x 636 :y 70  :color "#38bdf8" :hint "Selectively permeable boundary just inside the cell wall.")
+    (:zone :id "z-ribosome"     :label "Protein synthesis"     :accept "ribosome"     :x 636 :y 128 :color "#f472b6" :hint "Tiny structures that assemble amino acids into proteins.")
+    (:zone :id "z-vacuole"      :label "Cell sap store"        :accept "vacuole"      :x 636 :y 186 :color "#06b6d4" :hint "Stores watery cell sap and keeps the cell firm and turgid.")
+    (:zone :id "z-cytoplasm"    :label "Reaction fluid"        :accept "cytoplasm"    :x 636 :y 244 :color "#facc15" :hint "Jelly-like fluid filling the cell where chemical reactions occur.")
+
+    ;; Scrambled tray layout (2 rows x 4 columns inside #mb-tray-bg)
+    (:item :id "mitochondria" :label "Mitochondria"  :group "mitochondria" :x 34  :y 364 :w 166 :h 28 :color "#fb923c" :hint "Releases energy from glucose through aerobic respiration.")
+    (:item :id "membrane"     :label "Cell Membrane" :group "membrane"     :x 216 :y 364 :w 166 :h 28 :color "#38bdf8" :hint "Controls which substances move into and out of the cell.")
+    (:item :id "ribosome"     :label "Ribosome"      :group "ribosome"     :x 398 :y 364 :w 166 :h 28 :color "#f472b6" :hint "Tiny site where proteins are built from amino acids.")
+    (:item :id "cell-wall"    :label "Cell Wall"     :group "cell-wall"    :x 580 :y 364 :w 166 :h 28 :color "#10b981" :hint "Rigid cellulose outer layer found in plant cells.")
+    (:item :id "vacuole"      :label "Large Vacuole" :group "vacuole"      :x 34  :y 398 :w 166 :h 28 :color "#06b6d4" :hint "Stores cell sap and maintains turgor pressure in plants.")
+    (:item :id "chloroplast"  :label "Chloroplast"   :group "chloroplast"  :x 216 :y 398 :w 166 :h 28 :color "#22c55e" :hint "Absorbs sunlight with chlorophyll for photosynthesis.")
+    (:item :id "cytoplasm"    :label "Cytoplasm"     :group "cytoplasm"    :x 398 :y 398 :w 166 :h 28 :color "#facc15" :hint "Jelly-like liquid where most cell reactions happen.")
+    (:item :id "nucleus"      :label "Nucleus"       :group "nucleus"      :x 580 :y 398 :w 166 :h 28 :color "#a78bfa" :hint "Stores genetic DNA and controls cell activities."))
+
+  (:bindings
+    (:target "#mb-score-text"  :text "(concat mbCorrect ' / ' mbTotal ' Matched (' mbPercent '%)')")
+    (:target "#mb-prog-bar"    :attr "width" :expr "(* (/ (max 0 mbCorrect) (max 1 mbTotal)) 222)")
+    (:target "#mb-hint-text"   :text "(str mbSelectedHint)")
+    (:target "#mb-status-text" :text "(str mbStatus)"))
+)

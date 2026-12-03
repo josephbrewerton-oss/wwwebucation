@@ -509,6 +509,7 @@
           grids: (parsed && parsed.grids) || [],
           clipTimelines: (parsed && parsed.clipTimelines) || [],
           crosswords: (parsed && parsed.crosswords) || [],
+          matchBoards: (parsed && parsed.matchBoards) || [],
           controls: (parsed && parsed.controls) || null,
           skills: (parsed && parsed.skills) || [],
           actors: (parsed && parsed.actors) || [],
