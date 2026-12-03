@@ -2,8 +2,8 @@
 // Ultra-Low-Bandwidth Offline Engine & Service Worker for St Joseph's Learning Portal
 // Designed for developing nations, metered data plans, and air-gapped schools.
 // Cache key is bound directly to the curriculum composite digest for content-addressed immutability.
-const MANIFEST_HASH = 'f3e3083f8c71';
-const CACHE_NAME = `stj-manifest-v-${MANIFEST_HASH}`;
+const MANIFEST_HASH = 'fc5e2b6506c7';
+const CACHE_NAME = `stj-manifest-v2-${MANIFEST_HASH}`;
 
 // Critical core assets to pre-cache on install for instant offline boot
 const PRECACHE_ASSETS = [
@@ -169,9 +169,12 @@ self.addEventListener('fetch', (event) => {
 
   const url = new URL(request.url);
 
-  // Never intercept non-http protocols, crawler/agent discovery text files, or Vite dev server internals
+  // Never intercept range requests (206 Partial Content video streaming), media files, non-http protocols,
+  // crawler/agent discovery text files, preview hosts, or Vite dev server internals
   if (
+    request.headers.has('range') ||
     url.protocol !== 'http:' && url.protocol !== 'https:' ||
+    /\.(?:mp4|webm)$/i.test(url.pathname) ||
     url.pathname.endsWith('/llms.txt') ||
     url.pathname.endsWith('/llms-full.txt') ||
     url.pathname.endsWith('/agents.txt') ||
@@ -186,6 +189,8 @@ self.addEventListener('fetch', (event) => {
     url.search.includes('import') ||
     url.hostname === 'localhost' ||
     url.hostname === '127.0.0.1' ||
+    url.hostname === 'ai.studio' ||
+    url.hostname.endsWith('.ai.studio') ||
     url.hostname.endsWith('.run.app') ||
     url.hostname.endsWith('.usercontent.goog') ||
     url.hostname.endsWith('.webcontainer.io') ||
@@ -249,7 +254,7 @@ self.addEventListener('fetch', (event) => {
       // If not yet in cache, fetch once from network, clone into cache, then return
       return fetch(request)
         .then((networkResponse) => {
-          if (networkResponse && networkResponse.ok) {
+          if (networkResponse && networkResponse.ok && networkResponse.status === 200) {
             const clone = networkResponse.clone();
             caches.open(CACHE_NAME).then((cache) => cache.put(request, clone));
           }

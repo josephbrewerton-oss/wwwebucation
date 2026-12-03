@@ -926,7 +926,13 @@
       this.scene = scene;
       this.durationSec = this.scene.duration || 10.0;
       const isSlide = scene.type === 'Slide' || scene.cartridgeType === 'Slide';
-      const isContinuousSim = !isSlide && Boolean(
+      const isFilmOrVideo = Boolean(
+        scene.type === 'Film' ||
+        scene.cartridgeType === 'Film' ||
+        scene.video ||
+        scene.hasVideo
+      );
+      const isContinuousSim = !isSlide && !isFilmOrVideo && Boolean(
         scene.type === 'Sim' ||
         scene.cartridgeType === 'Sim' ||
         (scene.vars && (Array.isArray(scene.vars) ? scene.vars.length > 0 : Object.keys(scene.vars).length > 0)) ||
@@ -1210,8 +1216,12 @@
       title: resolvedTitle,
       stage: resolvedStage,
       type: resolvedType,
+      cartridgeType: resolvedType,
       duration: parseFloat(sceneData.duration || (parsedAst && parsedAst.duration)) || 10.0,
       bootSound: sceneData.bootSound || (parsedAst && parsedAst.bootSound) || null,
+      video: sceneData.video || (parsedAst && parsedAst.video) || null,
+      videoFit: sceneData.videoFit || (parsedAst && parsedAst.videoFit) || 'contain',
+      hasVideo: Boolean(sceneData.hasVideo || sceneData.video || (parsedAst && (parsedAst.hasVideo || parsedAst.video))),
       camera: sceneData.camera || (parsedAst && parsedAst.camera) || null,
       cameraStops: sceneData.cameraStops || (parsedAst && parsedAst.cameraStops) || null,
       quests: sceneData.quests || (parsedAst && parsedAst.quests) || null,

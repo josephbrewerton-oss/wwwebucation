@@ -816,7 +816,23 @@
         this.isPlaying = true;
         this.lastTimestamp = (typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now();
         if (this.backdropVideo && this.scene && (this.scene.video || this.scene.hasVideo)) {
-          this.backdropVideo.play().catch(() => {});
+          const vEl = this.backdropVideo;
+          if ((this.progress <= 0.0001 && vEl.currentTime > 0.05) || vEl.ended) {
+            this.progress = 0;
+            try { vEl.currentTime = 0; } catch (_) {}
+          }
+          try {
+            const playPromise = vEl.play();
+            if (playPromise && typeof playPromise.catch === 'function') {
+              playPromise.catch(() => {
+                try {
+                  vEl.muted = true;
+                  const retry = vEl.play();
+                  if (retry && typeof retry.catch === 'function') retry.catch(() => {});
+                } catch (_) {}
+              });
+            }
+          } catch (_) {}
         }
         this.emit('statechange', { isPlaying: true, speed: this.speed });
       }
@@ -1253,9 +1269,12 @@
     updateComputedVars(t) {
       if (!this.scene || !this.scene.computed || !this.scene.computed.length) return;
       const v = this.vars || {};
+      const isFilmOrVideo = Boolean(
+        this.scene && (this.scene.type === 'Film' || this.scene.cartridgeType === 'Film' || this.scene.video || this.scene.hasVideo)
+      );
       const evalT = t !== undefined
         ? t
-        : ((this.isContinuousSim && v && typeof v.simClock === 'number') ? v.simClock : (this.progress || 0));
+        : ((!isFilmOrVideo && this.isContinuousSim && v && typeof v.simClock === 'number') ? v.simClock : (this.progress || 0));
       const accel = this._mathsAccelerator || null;
       const varsVersion = accel ? accel.syncVars(v, evalT, 0).varsVersion : -1;
       const needAllComputed = !accel || accel.computedSyncedVersion !== varsVersion;
@@ -1556,7 +1575,14 @@ updateActiveKeyframeAndSpeech(userSeeking = false) {
       this.scene = scene;
       this.activePresetId = scene.id || this.activePresetId;
       this.durationSec = scene.duration || 10.0;
-      const isContinuousSim = Boolean(
+      const isSlide = scene.type === 'Slide' || scene.cartridgeType === 'Slide';
+      const isFilmOrVideo = Boolean(
+        scene.type === 'Film' ||
+        scene.cartridgeType === 'Film' ||
+        scene.video ||
+        scene.hasVideo
+      );
+      const isContinuousSim = !isSlide && !isFilmOrVideo && Boolean(
         scene.type === 'Sim' ||
         scene.cartridgeType === 'Sim' ||
         (scene.vars && (Array.isArray(scene.vars) ? scene.vars.length > 0 : Object.keys(scene.vars).length > 0)) ||
@@ -1774,7 +1800,8 @@ updateActiveKeyframeAndSpeech(userSeeking = false) {
       if (this._classifiedScene !== this.scene) {
         this._classifiedScene = this.scene;
         this._isSlideScene = Boolean(this.scene && (this.scene.type === 'Slide' || this.scene.cartridgeType === 'Slide'));
-        this._isDynamicScene = !this._isSlideScene && Boolean(
+        this._isFilmScene = Boolean(this.scene && (this.scene.type === 'Film' || this.scene.cartridgeType === 'Film' || this.scene.video || this.scene.hasVideo));
+        this._isDynamicScene = !this._isSlideScene && !this._isFilmScene && Boolean(
           this.isContinuousSim || this.isDynamicSim || (this.scene && (
             this.scene.continuous || this.scene.isContinuous || this.scene.type === 'Sim' || this.scene.cartridgeType === 'Sim' ||
             (this.scene.vars && (Array.isArray(this.scene.vars) ? this.scene.vars.length > 0 : Object.keys(this.scene.vars).length > 0)) ||
@@ -1782,10 +1809,26 @@ updateActiveKeyframeAndSpeech(userSeeking = false) {
           ))
         );
       }
-      const isDynamicScene = !this._isSlideScene && (this._isDynamicScene || Boolean(this.isContinuousSim || this.isDynamicSim));
+      const isDynamicScene = !this._isSlideScene && !this._isFilmScene && (this._isDynamicScene || Boolean(this.isContinuousSim || this.isDynamicSim));
 
       if (this.isPlaying) {
-        if (!isDynamicScene) {
+        const hasLiveVideoClock = Boolean(
+          this.backdropVideo &&
+          this.scene &&
+          (this.scene.video || this.scene.hasVideo) &&
+          !this.backdropVideo.paused &&
+          Number.isFinite(this.backdropVideo.duration) &&
+          this.backdropVideo.duration > 0
+        );
+
+        if (hasLiveVideoClock) {
+          if ((!this.scene.duration || this.scene.duration === 10.0) && this.durationSec !== this.backdropVideo.duration) {
+            this.durationSec = this.backdropVideo.duration;
+          }
+          const nextProg = this.backdropVideo.currentTime / this.backdropVideo.duration;
+          this.progress = nextProg < 0 ? 0 : (nextProg > 1 ? 1 : nextProg);
+          this.updateActiveKeyframeAndSpeech(false);
+        } else if (!isDynamicScene) {
           if (clockRes && clockRes.ok) {
             this.progress = clockRes.progress;
             if (clockRes.wrapped) {
@@ -1822,7 +1865,7 @@ updateActiveKeyframeAndSpeech(userSeeking = false) {
         this.vars._simClock = this.vars.simClock;
         this.vars._solarClock = this.vars.simClock;
 
-        if (this.backdropVideo && this.scene && (this.scene.video || this.scene.hasVideo) && !this.backdropVideo.paused && this.backdropVideo.duration > 0) {
+        if (!hasLiveVideoClock && this.backdropVideo && this.scene && (this.scene.video || this.scene.hasVideo) && !this.backdropVideo.paused && this.backdropVideo.duration > 0) {
           const expectedSec = this.progress * (this.durationSec || 10.0);
           if (Math.abs(this.backdropVideo.currentTime - expectedSec) > 0.35) {
             this.backdropVideo.currentTime = expectedSec;

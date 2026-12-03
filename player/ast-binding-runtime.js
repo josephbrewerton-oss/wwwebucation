@@ -70,7 +70,8 @@
       return;
     }
 
-    const isSim = Boolean(this.isContinuousSim || (this.scene && (this.scene.type === 'Sim' || this.scene.cartridgeType === 'Sim')));
+    const isFilmOrVideo = Boolean(this.scene && (this.scene.type === 'Film' || this.scene.cartridgeType === 'Film' || this.scene.video || this.scene.hasVideo));
+    const isSim = !isFilmOrVideo && Boolean(this.isContinuousSim || (this.scene && (this.scene.type === 'Sim' || this.scene.cartridgeType === 'Sim')));
     const effectiveT = (isSim && this.vars && typeof this.vars.simClock === 'number') ? this.vars.simClock : t;
     this.updateComputedVars(effectiveT);
 
