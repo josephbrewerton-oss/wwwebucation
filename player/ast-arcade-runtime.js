@@ -3021,6 +3021,15 @@
       return first && !first.done ? first.value : null;
     }
 
+    syncVars() {
+      for (const cw of this.crosswords.values()) {
+        if (typeof cw._syncVars === 'function') cw._syncVars();
+      }
+      for (const mb of this.matchBoards.values()) {
+        if (typeof mb._syncVars === 'function') mb._syncVars();
+      }
+    }
+
     reset() {
       for (const pool of this.pools.values()) pool.reset();
       for (const grid of this.grids.values()) grid.reset();

@@ -789,6 +789,24 @@
                 if (textParsed.quests && !parsedAst.quests) {
                   parsedAst.quests = textParsed.quests;
                 }
+                if (textParsed.entityPools && textParsed.entityPools.length > 0 && (!parsedAst.entityPools || parsedAst.entityPools.length === 0)) {
+                  parsedAst.entityPools = textParsed.entityPools;
+                }
+                if (textParsed.collisions && textParsed.collisions.length > 0 && (!parsedAst.collisions || parsedAst.collisions.length === 0)) {
+                  parsedAst.collisions = textParsed.collisions;
+                }
+                if (textParsed.grids && textParsed.grids.length > 0 && (!parsedAst.grids || parsedAst.grids.length === 0)) {
+                  parsedAst.grids = textParsed.grids;
+                }
+                if (textParsed.clipTimelines && textParsed.clipTimelines.length > 0 && (!parsedAst.clipTimelines || parsedAst.clipTimelines.length === 0)) {
+                  parsedAst.clipTimelines = textParsed.clipTimelines;
+                }
+                if (textParsed.crosswords && textParsed.crosswords.length > 0 && (!parsedAst.crosswords || parsedAst.crosswords.length === 0)) {
+                  parsedAst.crosswords = textParsed.crosswords;
+                }
+                if (textParsed.matchBoards && textParsed.matchBoards.length > 0 && (!parsedAst.matchBoards || parsedAst.matchBoards.length === 0)) {
+                  parsedAst.matchBoards = textParsed.matchBoards;
+                }
               }
             }
           } catch (err) {
@@ -858,7 +876,13 @@
           staticElements: (parsedAst && parsedAst.staticElements) || registryScene.staticElements || [],
           emitters: (parsedAst && parsedAst.emitters) || registryScene.emitters || [],
           bindInputs: (parsedAst && parsedAst.bindInputs) || registryScene.bindInputs || [],
-          stateMachines: (parsedAst && parsedAst.stateMachines) || registryScene.stateMachines || []
+          stateMachines: (parsedAst && parsedAst.stateMachines) || registryScene.stateMachines || [],
+          entityPools: (parsedAst && parsedAst.entityPools) || registryScene.entityPools || [],
+          collisions: (parsedAst && parsedAst.collisions) || registryScene.collisions || [],
+          grids: (parsedAst && parsedAst.grids) || registryScene.grids || [],
+          clipTimelines: (parsedAst && parsedAst.clipTimelines) || registryScene.clipTimelines || [],
+          crosswords: (parsedAst && parsedAst.crosswords) || registryScene.crosswords || [],
+          matchBoards: (parsedAst && parsedAst.matchBoards) || registryScene.matchBoards || []
         };
 
         this.sceneCache[presetId] = scene;
@@ -944,6 +968,18 @@
           subTasks.push(_llSubs.ensureStateScorm(this).catch(() => null));
         }
 
+        const needsArcade = Boolean(
+          (Array.isArray(scene.entityPools) && scene.entityPools.length > 0) ||
+          (Array.isArray(scene.collisions) && scene.collisions.length > 0) ||
+          (Array.isArray(scene.grids) && scene.grids.length > 0) ||
+          (Array.isArray(scene.clipTimelines) && scene.clipTimelines.length > 0) ||
+          (Array.isArray(scene.crosswords) && scene.crosswords.length > 0) ||
+          (Array.isArray(scene.matchBoards) && scene.matchBoards.length > 0)
+        );
+        if (needsArcade && !global.ASTArcadeRuntime && !(typeof window !== 'undefined' && window.ASTArcadeRuntime) && typeof _llSubs.ensureArcade === 'function') {
+          subTasks.push(_llSubs.ensureArcade(this).catch(() => null));
+        }
+
         if (subTasks.length > 0) {
           await Promise.all(subTasks);
           if (this._loadSequence !== loadSeq) {
@@ -1021,6 +1057,10 @@
       this._mountedSceneId = presetId;
 
       // 3. Notify parent host that cartridge DOM is mounted and ready (with true isPlaying state)
+      const activeGestures = this.gestures || (typeof window !== 'undefined' ? window.__astGestures : null);
+      const gestureCache = (activeGestures && typeof activeGestures._getSceneGestureCache === 'function')
+        ? activeGestures._getSceneGestureCache(this.scene)
+        : null;
       this.notifyParent({
         type: 'PLAYER_READY',
         preset: this.activePresetId,
@@ -1032,7 +1072,14 @@
         keyframes: this.scene.keyframes || [],
         isPlaying: Boolean(this.isPlaying),
         hasMediaInput: Boolean(this._avm1Vm || this._avm1VmPending || (this.scene && (this.scene.swfVm || this.scene.swfVmPayload))),
-        hasKeyBindings: Boolean(this.scene && Array.isArray(this.scene.keyBindings) && this.scene.keyBindings.length > 0)
+        hasKeyBindings: Boolean(
+          this.scene && (
+            (Array.isArray(this.scene.keyBindings) && this.scene.keyBindings.length > 0) ||
+            (Array.isArray(this.scene.gestures) && this.scene.gestures.some((g) => g && g.type === 'key')) ||
+            (gestureCache && Array.isArray(gestureCache.keys) && gestureCache.keys.length > 0) ||
+            (Array.isArray(this.scene.crosswords) && this.scene.crosswords.length > 0)
+          )
+        )
       });
 
       // Broadcast initial scene subtitle & narration to parent and BSL engine
@@ -1190,6 +1237,12 @@
       physics: sceneData.physics || (parsedAst && parsedAst.physics) || null,
       scopes: sceneData.scopes || (parsedAst && parsedAst.scopes) || [],
       ledgers: sceneData.ledgers || (parsedAst && parsedAst.ledgers) || [],
+      entityPools: sceneData.entityPools || (parsedAst && parsedAst.entityPools) || [],
+      collisions: sceneData.collisions || (parsedAst && parsedAst.collisions) || [],
+      grids: sceneData.grids || (parsedAst && parsedAst.grids) || [],
+      clipTimelines: sceneData.clipTimelines || (parsedAst && parsedAst.clipTimelines) || [],
+      crosswords: sceneData.crosswords || (parsedAst && parsedAst.crosswords) || [],
+      matchBoards: sceneData.matchBoards || (parsedAst && parsedAst.matchBoards) || [],
       svgText: svgText,
       astSource: astText || '',
       astbBase64: sceneData.astbBase64 || '',

@@ -668,16 +668,23 @@
                 node.style.willChange = 'transform';
               }
               node.setAttribute('data-kinematic', 'true');
-              const isHiddenOrBlocked =
-                (typeof node.getAttribute === 'function' && (
-                  node.getAttribute('visibility') === 'hidden' ||
-                  node.getAttribute('pointer-events') === 'none' ||
-                  node.getAttribute('display') === 'none'
-                )) ||
-                node.style.visibility === 'hidden' ||
-                node.style.pointerEvents === 'none' ||
-                node.style.display === 'none';
-              node.style.pointerEvents = isHiddenOrBlocked ? 'none' : 'auto';
+              const isExplicitlyNoPointer =
+                (typeof node.getAttribute === 'function' && node.getAttribute('pointer-events') === 'none') ||
+                node.style.pointerEvents === 'none';
+              if (isExplicitlyNoPointer) {
+                node.style.pointerEvents = 'none';
+              } else {
+                const isInitiallyHidden =
+                  (typeof node.getAttribute === 'function' && (
+                    node.getAttribute('visibility') === 'hidden' ||
+                    node.getAttribute('display') === 'none'
+                  )) ||
+                  node.style.visibility === 'hidden' ||
+                  node.style.display === 'none';
+                if (!isInitiallyHidden && node.style.pointerEvents !== 'all') {
+                  node.style.pointerEvents = 'auto';
+                }
+              }
             }
           });
 
@@ -1044,22 +1051,30 @@
 
       if (hasArcadePrimitives) {
         const stageSvgEl = this.getStageSvg();
-        const mountArcadeNow = (ArcadeCtor) => {
+        const mountArcadeNow = (ArcadeCtor, isAsync = false) => {
           if (this._mountGeneration !== mountGen) return;
           if (!ArcadeCtor) return;
           if (!this.arcade) {
             this.arcade = new ArcadeCtor(this);
           }
           this.arcade.mount(scene, stageSvgEl || this.getStageSvg());
+          if (isAsync) {
+            if (typeof this.applyBindings === 'function') {
+              this.applyBindings(this.progress || 0);
+            }
+            if (typeof window !== 'undefined' && window.__astGestures && typeof window.__astGestures.enhanceSceneInteractivity === 'function') {
+              window.__astGestures.enhanceSceneInteractivity();
+            }
+          }
         };
         const _Arcade = global.ASTArcadeRuntime || (typeof window !== 'undefined' ? window.ASTArcadeRuntime : null);
         if (_Arcade) {
-          mountArcadeNow(_Arcade);
+          mountArcadeNow(_Arcade, false);
         } else {
           const _ll = global.ASTLazyLoader || (typeof window !== 'undefined' ? window.ASTLazyLoader : null);
           if (_ll && typeof _ll.ensureArcade === 'function') {
             _ll.ensureArcade(this).then((LoadedCtor) => {
-              mountArcadeNow(LoadedCtor);
+              mountArcadeNow(LoadedCtor, true);
             }).catch(() => {});
           }
         }
@@ -1190,13 +1205,6 @@
         }
       }
 
-      if (!swfVm && typeof this.notifyParent === 'function') {
-        this.notifyParent({
-          type: 'MEDIA_INPUT_STATE',
-          active: Boolean(scene && Array.isArray(scene.keyBindings) && scene.keyBindings.length > 0),
-          preset: scene && scene.id
-        });
-      }
       if (this.profiler) {
         this.profiler.mount(this.getStageSvg());
       }
@@ -1222,13 +1230,32 @@
           }
         }
       }
-      if (typeof window !== 'undefined' && window.__astGestures) {
-        if (typeof window.__astGestures._syncCartridgeControls === 'function') {
-          window.__astGestures._syncCartridgeControls();
+      const activeGestures = this.gestures || (typeof window !== 'undefined' ? window.__astGestures : null);
+      if (activeGestures) {
+        if (typeof activeGestures._syncCartridgeControls === 'function') {
+          activeGestures._syncCartridgeControls();
         }
-        if (typeof window.__astGestures.enhanceSceneInteractivity === 'function') {
-          window.__astGestures.enhanceSceneInteractivity();
+        if (typeof activeGestures.enhanceSceneInteractivity === 'function') {
+          activeGestures.enhanceSceneInteractivity();
         }
+      }
+      if (!swfVm && typeof this.notifyParent === 'function') {
+        const gestureCache = (activeGestures && typeof activeGestures._getSceneGestureCache === 'function')
+          ? activeGestures._getSceneGestureCache(scene)
+          : null;
+        const hasKeyGestures = Boolean(
+          scene && (
+            (Array.isArray(scene.keyBindings) && scene.keyBindings.length > 0) ||
+            (Array.isArray(scene.gestures) && scene.gestures.some((g) => g && g.type === 'key')) ||
+            (gestureCache && Array.isArray(gestureCache.keys) && gestureCache.keys.length > 0) ||
+            (Array.isArray(scene.crosswords) && scene.crosswords.length > 0)
+          )
+        );
+        this.notifyParent({
+          type: 'MEDIA_INPUT_STATE',
+          active: hasKeyGestures,
+          preset: scene && scene.id
+        });
       }
     } finally {
       this._isMounting = false;

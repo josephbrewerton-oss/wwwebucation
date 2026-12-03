@@ -1,9 +1,9 @@
 {
   "version": "1.0.0",
   "issuer": "St Joseph's Catholic Primary School Curriculum Authority",
-  "generatedAt": "2026-12-03T10:53:55.392Z",
+  "generatedAt": "2026-12-03T12:48:29.793Z",
   "totalCartridges": 81,
-  "masterChecksum": "d37dce3833622a8465f60cd72e5c6f541844e0781c1772aa83ec9925cb841f5b",
+  "masterChecksum": "07480f2223b09c1395652245a74feea7ab5dc7be0d20777046ea1527988d11d8",
   "cartridges": {
     "acid-alkali-titration": {
       "id": "acid-alkali-titration",
@@ -1210,15 +1210,15 @@
       "title": "Times Tables: 1× to 12× Standard School Multiplication Chart & Grid",
       "stage": "KS1/KS2 MATHS",
       "type": "Sim",
-      "astSha256": "c2bbe5b3749fd420970267f7a1132b8d54f3e91e7d48c469ca86cec91e109ede",
-      "svgSha256": "c426632e1939977df672d43c247dceec306232d1d1803ac4effe45ab95ce913c",
-      "astbSha256": "c9965adccf8607b43f93afa1424b4cbb35fea4331ac3f1acc516ddf9e016625f",
-      "astbBytes": 38640,
-      "astBytes": 52843,
-      "svgBytes": 23766,
+      "astSha256": "74910891eef3635eeb0233b5d0609bc32af4dfc983e6fe1434152aef4d87904f",
+      "svgSha256": "be23df88a7ad849824d84065d1ce6fed663f4b07e3a72111821b93ce2852e99e",
+      "astbSha256": "e262df0aba3eaccafcc92d7c28fad905669b705df47de9340795c4c5bc4c5589",
+      "astbBytes": 38915,
+      "astBytes": 53367,
+      "svgBytes": 93808,
       "tier": "native",
       "authority": "St Joseph's Catholic Primary School Curriculum Authority",
-      "seal": "12134ce056a68781a719d858ae1373f4f2d4a844a5389e0a90e5257f41382cb0",
+      "seal": "fe0ca06057ca1d971f5319844326277357e27cc218f6bc07202fc6389560cfa6",
       "certified": true
     },
     "triduum-easter": {

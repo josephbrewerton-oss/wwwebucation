@@ -1,6 +1,6 @@
 {
   "version": "2.6.0",
-  "generatedAt": "2026-12-03T10:53:56.041Z",
+  "generatedAt": "2026-12-03T12:48:30.446Z",
   "totalScenes": 81,
   "scenes": [
     {
@@ -1673,7 +1673,7 @@
       "videoFit": "contain",
       "keyframeCount": 4,
       "subtitleCount": 3,
-      "bindingsCount": 356
+      "bindingsCount": 360
     },
     {
       "id": "triduum-easter",
