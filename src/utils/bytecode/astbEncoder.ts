@@ -688,6 +688,9 @@ export function compileSceneToBytecode(scene: BytecodeCompiledScene): Uint8Array
   if (Array.isArray(scene.clipTimelines) && scene.clipTimelines.length > 0) {
     appendExt('clipTimelines', scene.clipTimelines);
   }
+  if (Array.isArray(scene.crosswords) && scene.crosswords.length > 0) {
+    appendExt('crosswords', scene.crosswords);
+  }
 
   // 9. EOF
   appendU8(OP_EOF);

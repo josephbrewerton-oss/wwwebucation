@@ -285,6 +285,20 @@ export interface BytecodeCompiledScene {
   collisions?: AstCollisionConfig[];
   grids?: AstGridConfig[];
   clipTimelines?: AstClipTimelineConfig[];
+  crosswords?: Array<{
+    id: string;
+    target?: string;
+    cluesTarget?: string;
+    prefix?: string;
+    cols?: number;
+    rows?: number;
+    cellSize?: number;
+    x?: number;
+    y?: number;
+    gap?: number;
+    rx?: number;
+    clues: Array<{ num?: number; dir: 'across' | 'down'; row: number; col: number; answer: string; hint: string }>;
+  }>;
   controls?: Record<string, any> | null;
   skills?: Array<any>;
   definedSkills?: string | Array<any>;

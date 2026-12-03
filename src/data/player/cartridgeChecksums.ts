@@ -30,9 +30,9 @@ export interface CartridgeRegistryManifest {
 export const CARTRIDGE_CHECKSUMS: CartridgeRegistryManifest = {
   "version": "1.0.0",
   "issuer": "St Joseph's Catholic Primary School Curriculum Authority",
-  "generatedAt": "2026-12-03T08:42:22.897Z",
-  "totalCartridges": 79,
-  "masterChecksum": "28ca4cd6949d67035eff3e53153bd35ac52c66f1be6e51210779df06bb48a830",
+  "generatedAt": "2026-12-03T09:11:27.923Z",
+  "totalCartridges": 80,
+  "masterChecksum": "3c262e207bec58077751fc3194ebffda9c3dad4eb769b6b77be6ef6bfe043470",
   "cartridges": {
     "acid-alkali-titration": {
       "id": "acid-alkali-titration",
@@ -1088,6 +1088,22 @@ export const CARTRIDGE_CHECKSUMS: CartridgeRegistryManifest = {
       "tier": "native",
       "authority": "St Joseph's Catholic Primary School Curriculum Authority",
       "seal": "eeec6808a360302facd0e6402867b3347faaa74c824a462d37c05673186d79c0",
+      "certified": true
+    },
+    "science-crossword": {
+      "id": "science-crossword",
+      "title": "KS3 Science Vocabulary Crossword",
+      "stage": "KS3 SCIENCE",
+      "type": "App",
+      "astSha256": "7347e301abe78a02ff47aef22c6c9e34ac751a33d854ca03ed2b5de95e4dbab4",
+      "svgSha256": "491ddf4636a147df28f053c70b61fbca2e506b359a4993629ba0d40a7e6a6546",
+      "astbSha256": "dcc061b74d4a48a024a83b9cf00fd92bf05c63a8e93b459521ba5db90d1f763a",
+      "astbBytes": 2741,
+      "astBytes": 3435,
+      "svgBytes": 15248,
+      "tier": "native",
+      "authority": "St Joseph's Catholic Primary School Curriculum Authority",
+      "seal": "b86f36485b36e0e5e650f2d1e4b75398d0beb9e6da7b16eb0b9cc2fb70270117",
       "certified": true
     },
     "seven-sacraments": {

@@ -1419,6 +1419,56 @@ export function compileAstTextToBytecode(astText: string, options?: AstBytecodeC
     });
   });
 
+  const crosswords: Array<any> = [];
+  extractSexprBlocks(astText, ':crossword').forEach((cb, idx) => {
+    const cwid = extractQuoted(cb, 'id') || `crossword_${idx + 1}`;
+    const target = extractQuoted(cb, 'target') || extractQuoted(cb, 'container');
+    const cluesTarget = extractQuoted(cb, 'clues-target') || extractQuoted(cb, 'cluesTarget');
+    const prefix = extractQuoted(cb, 'prefix');
+    const cols = parseGestureValTs(cb, 'cols');
+    const rows = parseGestureValTs(cb, 'rows');
+    const cellSize = parseGestureValTs(cb, 'cell-size') ?? parseGestureValTs(cb, 'cellSize');
+    const x = parseGestureValTs(cb, 'x');
+    const y = parseGestureValTs(cb, 'y');
+    const gap = parseGestureValTs(cb, 'gap');
+    const rx = parseGestureValTs(cb, 'rx');
+    const clues: Array<any> = [];
+    extractSexprBlocks(cb, ':clue').forEach((clb) => {
+      const num = parseGestureValTs(clb, 'num');
+      const dirRaw = extractQuoted(clb, 'dir') || 'across';
+      const row = parseGestureValTs(clb, 'row');
+      const col = parseGestureValTs(clb, 'col');
+      const answer = (extractQuoted(clb, 'answer') || '').toUpperCase().replace(/[^A-Z]/g, '');
+      const hint = extractQuoted(clb, 'hint') || extractQuoted(clb, 'clue') || '';
+      if (answer && typeof row === 'number' && typeof col === 'number') {
+        clues.push({
+          ...(typeof num === 'number' ? { num } : {}),
+          dir: dirRaw.toLowerCase() === 'down' ? 'down' : 'across',
+          row,
+          col,
+          answer,
+          hint,
+        });
+      }
+    });
+    if (clues.length > 0) {
+      crosswords.push({
+        id: cwid,
+        ...(target ? { target } : {}),
+        ...(cluesTarget ? { cluesTarget } : {}),
+        ...(prefix ? { prefix } : {}),
+        ...(typeof cols === 'number' ? { cols } : {}),
+        ...(typeof rows === 'number' ? { rows } : {}),
+        ...(typeof cellSize === 'number' ? { cellSize } : {}),
+        ...(typeof x === 'number' ? { x } : {}),
+        ...(typeof y === 'number' ? { y } : {}),
+        ...(typeof gap === 'number' ? { gap } : {}),
+        ...(typeof rx === 'number' ? { rx } : {}),
+        clues,
+      });
+    }
+  });
+
   return compileSceneToBytecode({
     id,
     type,
@@ -1444,9 +1494,10 @@ export function compileAstTextToBytecode(astText: string, options?: AstBytecodeC
     ...(collisions.length > 0 ? { collisions } : {}),
     ...(grids.length > 0 ? { grids } : {}),
     ...(clipTimelines.length > 0 ? { clipTimelines } : {}),
+    ...(crosswords.length > 0 ? { crosswords } : {}),
     ...(skills.length > 0 ? { skills } : {}),
     ...(definedSkills ? { definedSkills } : {}),
-    ...(hasRichGestures || skills.length > 0 || definedSkills ? { completeBinary: true } : {}),
+    ...(hasRichGestures || skills.length > 0 || definedSkills || crosswords.length > 0 ? { completeBinary: true } : {}),
     ...(options?.svgMarkup ? { svgMarkup: options.svgMarkup } : {}),
   });
 }

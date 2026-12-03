@@ -1,7 +1,7 @@
 {
   "version": "2.6.0",
-  "generatedAt": "2026-12-03T08:43:56.836Z",
-  "totalScenes": 79,
+  "generatedAt": "2026-12-03T09:12:45.121Z",
+  "totalScenes": 80,
   "inputDirs": [
     "static/cartridges"
   ],
@@ -1127,6 +1127,37 @@
       "bindingsCount": 14,
       "hasCheckpoints": true,
       "checkpointCount": 2
+    },
+    {
+      "id": "science-crossword",
+      "base": "science-crossword",
+      "type": "App",
+      "kind": "lab",
+      "isPlayableScene": true,
+      "title": "KS3 Science Vocabulary Crossword",
+      "stage": "KS3 SCIENCE",
+      "duration": 12,
+      "oakId": "OAK-KS3-SCI-010",
+      "oakUnit": "ks3-science-vocabulary-crossword",
+      "subject": "Science",
+      "has3D": false,
+      "nodes3DCount": 0,
+      "svgFile": "cartridges/science-crossword.svg",
+      "astFile": "cartridges/science-crossword.ast",
+      "astbFile": "bytecode/science-crossword.astb",
+      "video": null,
+      "videoFit": "contain",
+      "hasVideo": false,
+      "isCore": true,
+      "featured": false,
+      "tier": "core",
+      "mount": "/curriculum/science/science-crossword",
+      "section": "Natural Sciences & Physics",
+      "keyframeCount": 2,
+      "subtitleCount": 2,
+      "bindingsCount": 9,
+      "hasCheckpoints": false,
+      "checkpointCount": 0
     },
     {
       "id": "phonics-lab",

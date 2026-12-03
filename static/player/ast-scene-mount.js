@@ -1025,7 +1025,8 @@
           (Array.isArray(scene.entityPools) && scene.entityPools.length > 0) ||
           (Array.isArray(scene.collisions) && scene.collisions.length > 0) ||
           (Array.isArray(scene.grids) && scene.grids.length > 0) ||
-          (Array.isArray(scene.clipTimelines) && scene.clipTimelines.length > 0)
+          (Array.isArray(scene.clipTimelines) && scene.clipTimelines.length > 0) ||
+          (Array.isArray(scene.crosswords) && scene.crosswords.length > 0)
         )
       );
       this._isSlideScene = Boolean(scene && (scene.type === 'Slide' || scene.cartridgeType === 'Slide'));

@@ -747,6 +747,26 @@ export const PRESET_OPTIONS: ScenePresetOption[] = [
     "checkpointCount": 2
   },
   {
+    "id": "science-crossword",
+    "base": "science-crossword",
+    "type": "App",
+    "kind": "lab",
+    "isPlayableScene": true,
+    "has3D": false,
+    "label": "KS3 Science Vocabulary Crossword",
+    "stage": "KS3 SCIENCE",
+    "oakId": "OAK-KS3-SCI-010",
+    "oakUnit": "ks3-science-vocabulary-crossword",
+    "subject": "Science",
+    "isCore": true,
+    "featured": false,
+    "tier": "core",
+    "mount": "/curriculum/science/science-crossword",
+    "section": "Natural Sciences & Physics",
+    "hasCheckpoints": false,
+    "checkpointCount": 0
+  },
+  {
     "id": "phonics-lab",
     "base": "phonics-lab",
     "type": "App",

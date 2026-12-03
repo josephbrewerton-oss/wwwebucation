@@ -469,7 +469,47 @@
       :start-y 300
       :speed 10
       :hp-var "p2_hp"
-      :damage 35))`;
+      :damage 35)
+    (:skill :id "crossword-puzzle"
+      :cw "crossword_1"
+      :prefix "cw"
+      (:controls (:arrow-step :off) (:space-play :off) (:num-jump :off) (:param-hud :off))
+      (:vars
+        (:var :name "{{prefix}}ActiveNum"   :val 0)
+        (:var :name "{{prefix}}ActiveDir"   :val "ACROSS")
+        (:var :name "{{prefix}}ActiveHint"  :val "")
+        (:var :name "{{prefix}}ActiveClue"  :val "")
+        (:var :name "{{prefix}}ActiveLen"   :val 0)
+        (:var :name "{{prefix}}SolvedWords" :val 0)
+        (:var :name "{{prefix}}TotalWords"  :val 0)
+        (:var :name "{{prefix}}SolvedCells" :val 0)
+        (:var :name "{{prefix}}TotalCells"  :val 0)
+        (:var :name "{{prefix}}Percent"     :val 0)
+        (:var :name "{{prefix}}Complete"    :val 0)
+        (:var :name "{{prefix}}HintsUsed"   :val 0)
+        (:var :name "{{prefix}}Status"      :val "Tap any white square or clue, then type letters!"))
+      (:gestures
+        (:clickable :target ".cw-cell"        :action "crossword-select-cell" :grid "{{cw}}" :tone "440")
+        (:clickable :target ".cw-clue"        :action "crossword-select-clue" :grid "{{cw}}" :tone "493.88")
+        (:clickable :target ".cw-key"         :action "crossword-type"        :grid "{{cw}}" :attr "data-key")
+        (:clickable :target "#cw-btn-back"    :action "crossword-backspace"   :grid "{{cw}}")
+        (:clickable :target "#cw-btn-dir"     :action "crossword-toggle-dir"  :grid "{{cw}}" :tone "440")
+        (:clickable :target "#cw-btn-next"    :action "crossword-next-clue"   :grid "{{cw}}" :delta 1 :tone "493.88")
+        (:clickable :target "#cw-btn-check"   :action "crossword-check"       :grid "{{cw}}")
+        (:clickable :target "#cw-btn-hint"    :action "crossword-hint"        :grid "{{cw}}")
+        (:clickable :target "#cw-btn-reveal"  :action "crossword-reveal"      :grid "{{cw}}")
+        (:clickable :target "#cw-btn-reset"   :action "crossword-reset"       :grid "{{cw}}")
+        (:clickable :target "#cw-btn-speak"   :speak-var "{{prefix}}ActiveClue" :tone "523.25")
+        (:key       :key "[A-Z]"              :action "crossword-type"        :grid "{{cw}}")
+        (:key       :code "Backspace"         :action "crossword-backspace"   :grid "{{cw}}")
+        (:key       :code "Delete"            :action "crossword-backspace"   :grid "{{cw}}")
+        (:key       :code "ArrowUp"           :action "crossword-move"        :grid "{{cw}}" :val "up")
+        (:key       :code "ArrowDown"         :action "crossword-move"        :grid "{{cw}}" :val "down")
+        (:key       :code "ArrowLeft"         :action "crossword-move"        :grid "{{cw}}" :val "left")
+        (:key       :code "ArrowRight"        :action "crossword-move"        :grid "{{cw}}" :val "right")
+        (:key       :code "Space"             :action "crossword-toggle-dir"  :grid "{{cw}}" :tone "440")
+        (:key       :code "Tab"               :action "crossword-next-clue"   :grid "{{cw}}" :delta 1 :tone "493.88")
+        (:key       :code "Enter"             :action "crossword-check"       :grid "{{cw}}"))))`;
 
   // Resolve script base URL at load time so player-gestures.ast can be fetched reliably
   const PROFILE_SCRIPT_BASE_URL = (() => {

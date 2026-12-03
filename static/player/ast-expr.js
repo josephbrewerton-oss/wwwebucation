@@ -768,6 +768,18 @@
                   const raw = v._el.getAttribute(attrName);
                   return raw !== null && raw !== undefined ? raw : '';
                 };
+                case 'char-at': return (t, v, c, M) => {
+                  const s = String(f0 ? (f0(t, v, c, M) ?? '') : '');
+                  const idx = Math.trunc(Number(f1 ? f1(t, v, c, M) : 0));
+                  return (idx >= 0 && idx < s.length) ? s.charAt(idx) : '';
+                };
+                case 'set-char': return (t, v, c, M) => {
+                  const s = String(f0 ? (f0(t, v, c, M) ?? '') : '');
+                  const idx = Math.trunc(Number(f1 ? f1(t, v, c, M) : 0));
+                  const ch = String(f2 ? (f2(t, v, c, M) ?? '') : '');
+                  if (idx < 0 || idx >= s.length) return s;
+                  return s.slice(0, idx) + ch + s.slice(idx + 1);
+                };
                 case 'random':
                   if (len === 0) return () => Math.random();
                   return (t, v, c, M) => Math.floor(Math.random() * Number(f0(t, v, c, M)));

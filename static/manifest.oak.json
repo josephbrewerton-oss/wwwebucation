@@ -1,8 +1,8 @@
 {
   "version": "2.6.0",
   "authority": "St Joseph's Curriculum Portal & Oak National Academy Standards Alignment",
-  "generatedAt": "2026-12-03T08:43:56.842Z",
-  "totalCartridges": 79,
+  "generatedAt": "2026-12-03T09:12:45.128Z",
+  "totalCartridges": 80,
   "units": [
     {
       "unit": "portal-apparatus-showcase",
@@ -327,6 +327,15 @@
       "stage": "KS3 PHYSICS",
       "title": "Inverted Pendulum Dynamical System: Cart-Pole State Control",
       "cartridgeId": "inverted-pendulum-dyno"
+    },
+    {
+      "unit": "ks3-science-vocabulary-crossword",
+      "oakId": "OAK-KS3-SCI-010",
+      "subject": "Science",
+      "section": "Natural Sciences & Physics",
+      "stage": "KS3 SCIENCE",
+      "title": "KS3 Science Vocabulary Crossword",
+      "cartridgeId": "science-crossword"
     },
     {
       "unit": "ks1-english-reading-phonics-sound-buttons",
@@ -1400,6 +1409,26 @@
       "tier": "core",
       "hasCheckpoints": true,
       "checkpointCount": 2
+    },
+    {
+      "id": "science-crossword",
+      "base": "science-crossword",
+      "type": "App",
+      "title": "KS3 Science Vocabulary Crossword",
+      "stage": "KS3 SCIENCE",
+      "oakId": "OAK-KS3-SCI-010",
+      "oakUnit": "ks3-science-vocabulary-crossword",
+      "subject": "Science",
+      "section": "Natural Sciences & Physics",
+      "mount": "/curriculum/science/science-crossword",
+      "duration": 12,
+      "svgFile": "cartridges/science-crossword.svg",
+      "astFile": "cartridges/science-crossword.ast",
+      "astbFile": "bytecode/science-crossword.astb",
+      "isCore": true,
+      "tier": "core",
+      "hasCheckpoints": false,
+      "checkpointCount": 0
     },
     {
       "id": "phonics-lab",
