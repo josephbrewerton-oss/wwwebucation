@@ -46,6 +46,9 @@
     "spelling-bee": "spelling-bee",
     "bee": "spelling-bee",
     "spell": "spelling-bee",
+    "crossword": "science-crossword",
+    "science-crossword": "science-crossword",
+    "vocab-crossword": "science-crossword",
     "stations": "stations-of-the-cross",
     "stations-of-the-cross": "stations-of-the-cross",
     "stations-cross": "stations-of-the-cross",
@@ -1505,6 +1508,29 @@
         "MOS 6502 Instruction Timing",
         "BBC BASIC Line Number Ordering",
         "Teletext SAA5050 40x25 Character Grid"
+      ]
+    },
+    {
+      "id": "science-crossword",
+      "type": "App",
+      "title": "KS3 Science Vocabulary Crossword",
+      "stage": "KS3 SCIENCE",
+      "category": "Science",
+      "desc": "Interactive 10-word KS3 Science crossword spanning Chemistry, Physics, Biology, and Astronomy with physical + touch keyboard support, spoken clues, instant checking, and hints.",
+      "icon": "🧩",
+      "source": "builtin",
+      "duration": 12,
+      "oakId": "OAK-KS3-SCI-010",
+      "oakUnit": "ks3-science-vocabulary-crossword",
+      "mount": "/curriculum/science/ks3/science-crossword",
+      "section": "Science & STEM Vocabulary",
+      "svgFile": "cartridges/science-crossword.svg",
+      "astFile": "cartridges/science-crossword.ast",
+      "version": "2.6.0",
+      "invariants": [
+        "10 Interlocking KS3 Science Terms",
+        "Zero-JS Declarative Crossword Primitive",
+        "Full Keyboard, Smartboard & TTS/BSL Accessibility"
       ]
     }
   ]

@@ -583,6 +583,95 @@
       return this.engine.arcade.controlClip(clipId, cmd, frame);
     }
 
+    // Declarative Interactive Crossword Actions (:crossword)
+    if (action.startsWith('crossword-')) {
+      const cwId = String(g.cw || g.grid || (matchedEl && matchedEl.getAttribute && matchedEl.getAttribute('data-cw-id')) || '').trim();
+      const cw = this.engine.arcade && typeof this.engine.arcade.getCrossword === 'function'
+        ? this.engine.arcade.getCrossword(cwId)
+        : null;
+      if (!cw) return false;
+
+      if (action === 'crossword-select-cell') {
+        const r = g.row !== undefined ? g.row : (matchedEl && matchedEl.getAttribute ? matchedEl.getAttribute('data-row') : -1);
+        const c = g.col !== undefined ? g.col : (matchedEl && matchedEl.getAttribute ? matchedEl.getAttribute('data-col') : -1);
+        return cw.selectCell(r, c);
+      }
+      if (action === 'crossword-select-clue') {
+        const idx = g.val !== undefined ? g.val : (attrVal !== undefined ? attrVal : (matchedEl && matchedEl.getAttribute ? matchedEl.getAttribute('data-clue-idx') : -1));
+        return cw.selectClue(idx);
+      }
+      if (action === 'crossword-type') {
+        const ch = (matchedEl && matchedEl.getAttribute && matchedEl.getAttribute('data-key'))
+          || (attrVal !== undefined && attrVal !== '' ? String(attrVal) : '')
+          || (g.val !== undefined ? String(g.val) : '')
+          || (this._lastKeyChar || '');
+        const res = cw.typeChar(ch);
+        if (res && res.changed) {
+          if (res.puzzleSolved) {
+            this._playToneSpec('523.25,659.25,783.99,1046.50');
+            if (typeof this._speakGestureText === 'function') {
+              this._speakGestureText('Crossword complete! Brilliant work!');
+            }
+          } else if (res.wordSolved) {
+            this._playToneSpec('523.25,659.25,783.99');
+          } else {
+            this._playToneSpec('480');
+          }
+          return true;
+        }
+        return false;
+      }
+      if (action === 'crossword-backspace') {
+        const ok = cw.backspace();
+        if (ok) this._playToneSpec('280');
+        return ok;
+      }
+      if (action === 'crossword-move') {
+        const dir = String(g.val || g.dir || attrVal || '').toLowerCase();
+        if (dir === 'up') return cw.moveCursor(-1, 0);
+        if (dir === 'down') return cw.moveCursor(1, 0);
+        if (dir === 'left') return cw.moveCursor(0, -1);
+        if (dir === 'right') return cw.moveCursor(0, 1);
+        return cw.moveCursor(g.dr || 0, g.dc || 0);
+      }
+      if (action === 'crossword-toggle-dir') {
+        return cw.toggleDir();
+      }
+      if (action === 'crossword-next-clue') {
+        return cw.nextClue(typeof g.delta === 'number' ? g.delta : 1);
+      }
+      if (action === 'crossword-check') {
+        const res = cw.check();
+        if (res) {
+          if (res.allCorrect) {
+            this._playToneSpec('523.25,659.25,783.99,1046.50');
+          } else if (res.wrongCount > 0) {
+            this._playToneSpec('220,196');
+          } else {
+            this._playToneSpec('523.25,659.25');
+          }
+        }
+        return true;
+      }
+      if (action === 'crossword-hint') {
+        const res = cw.hint();
+        if (res && res.changed) {
+          this._playToneSpec(res.puzzleSolved ? '523.25,659.25,783.99,1046.50' : '587.33,783.99');
+          return true;
+        }
+        return false;
+      }
+      if (action === 'crossword-reveal') {
+        this._playToneSpec('440,554.37,659.25');
+        return cw.revealAll();
+      }
+      if (action === 'crossword-reset') {
+        this._playToneSpec('330,261.63');
+        return cw.reset();
+      }
+      return false;
+    }
+
     // Declarative Frame Timeline Control Actions (works with frame-timeline & legacy stage-timeline/swf_frame)
     if (
       action === 'timeline-play' ||
@@ -1251,6 +1340,12 @@
     if (g.code && e.code && g.code === e.code) return true;
     if (g.key && e.key) {
       if (g.key === e.key) return true;
+      if (g.key === '[A-Z]' && e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey && /^[a-zA-Z]$/.test(e.key)) {
+        return true;
+      }
+      if (g.key === '[0-9]' && e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey && /^[0-9]$/.test(e.key)) {
+        return true;
+      }
       if (g.key.length === 1 && e.key.length === 1 && g.key.toLowerCase() === e.key.toLowerCase()) {
         return true;
       }

@@ -3,7 +3,7 @@
 ;; Zero-Alloc Linear WASM Registry
 (:manifest
   :registry "Cartridge Bytecode Registry"
-  :count 79
+  :count 80
   (:cartridges (
     (:cartridge
       :id "acid-alkali-titration"
@@ -520,6 +520,14 @@
       :stage "CATHOLIC LIFE"
       :oak-id "OAK-KS2-RE-017"
       :bytecode "bytecode/sacred-objects.astb")
+
+    (:cartridge
+      :id "science-crossword"
+      :type "App"
+      :title "KS3 Science Vocabulary Crossword"
+      :stage "KS3 SCIENCE"
+      :oak-id "OAK-KS3-SCI-010"
+      :bytecode "bytecode/science-crossword.astb")
 
     (:cartridge
       :id "seven-sacraments"

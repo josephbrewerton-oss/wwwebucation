@@ -1,0 +1,124 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 480" width="800" height="480" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif">
+  <defs>
+    <linearGradient id="cw-bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0b1120"/>
+      <stop offset="55%" stop-color="#0f172a"/>
+      <stop offset="100%" stop-color="#172554"/>
+    </linearGradient>
+    <linearGradient id="cw-hdr" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#1e293b"/>
+      <stop offset="100%" stop-color="#1e1b4b"/>
+    </linearGradient>
+    <linearGradient id="cw-prog-fill" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#38bdf8"/>
+      <stop offset="100%" stop-color="#34d399"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Canvas Backdrop -->
+  <rect x="0" y="0" width="800" height="480" fill="url(#cw-bg)"/>
+
+  <!-- Header Bar -->
+  <rect x="0" y="0" width="800" height="50" fill="url(#cw-hdr)"/>
+  <line x1="0" y1="50" x2="800" y2="50" stroke="#334155" stroke-width="1.5"/>
+
+  <g data-pedagogical-title="KS3 Science Vocabulary Crossword" data-pedagogical-info="Interlocking 10-word crossword spanning Chemistry (Atom, Acid, Ions), Physics (Mass, Energy, Wave, Gravity), Biology (Cell, Enzyme), and Astronomy (Star).">
+    <text x="20" y="23" font-size="15" font-weight="900" fill="#f8fafc" letter-spacing="0.3">🧩 KS3 Science Vocabulary Crossword</text>
+    <text x="20" y="39" font-size="10.5" font-weight="600" fill="#94a3b8">Chemistry • Physics • Biology • Astronomy — Type on keyboard or tap letters below</text>
+  </g>
+
+  <!-- Progress Readout & Bar -->
+  <g data-pedagogical-title="Live Mastery Progress" data-pedagogical-info="Tracks completed words and accurate letters across all 10 interlocking clues in real time.">
+    <rect x="520" y="10" width="264" height="30" rx="8" fill="#0f172a" stroke="#334155" stroke-width="1.2"/>
+    <text id="cw-progress-txt" x="532" y="24" font-size="10.5" font-weight="800" fill="#38bdf8">0 / 10 words • 0%</text>
+    <text id="cw-hints-txt" x="774" y="24" text-anchor="end" font-size="10" font-weight="700" fill="#a78bfa">Hints: 0</text>
+    <rect x="532" y="29" width="240" height="5" rx="2.5" fill="#1e293b"/>
+    <rect id="cw-progress-bar" x="532" y="29" width="0" height="5" rx="2.5" fill="url(#cw-prog-fill)"/>
+  </g>
+
+  <!-- Left Column: Interactive Crossword Grid (Populated by ASTCrosswordGrid) -->
+  <g id="cw-grid-root" data-pedagogical-title="Interactive Crossword Grid" data-pedagogical-info="Click any white square to select it; click the selected square again (or press Space) to flip Across/Down. Green cells mark solved words; red cells flag mistakes when checked."/>
+
+  <!-- Left Column: Tactile On-Screen QWERTY Keyboard (for Tablets & Smartboards) -->
+  <g id="cw-keyboard" data-pedagogical-title="Touch &amp; Smartboard Keyboard" data-pedagogical-info="Tap any letter tile to fill the highlighted yellow square, or use a physical keyboard (A–Z, Arrows, Backspace, Space, Tab, Enter).">
+    <!-- Row 1: Q W E R T Y U I O P -->
+    <g class="cw-key" data-key="Q" role="button" tabindex="0" style="cursor:pointer"><rect x="16"  y="358" width="31" height="25" rx="5" fill="#1e293b" stroke="#475569" stroke-width="1.2"/><text x="31.5"  y="375" text-anchor="middle" font-size="12" font-weight="800" fill="#f8fafc" pointer-events="none">Q</text></g>
+    <g class="cw-key" data-key="W" role="button" tabindex="0" style="cursor:pointer"><rect x="50"  y="358" width="31" height="25" rx="5" fill="#1e293b" stroke="#475569" stroke-width="1.2"/><text x="65.5"  y="375" text-anchor="middle" font-size="12" font-weight="800" fill="#f8fafc" pointer-events="none">W</text></g>
+    <g class="cw-key" data-key="E" role="button" tabindex="0" style="cursor:pointer"><rect x="84"  y="358" width="31" height="25" rx="5" fill="#1e293b" stroke="#475569" stroke-width="1.2"/><text x="99.5"  y="375" text-anchor="middle" font-size="12" font-weight="800" fill="#f8fafc" pointer-events="none">E</text></g>
+    <g class="cw-key" data-key="R" role="button" tabindex="0" style="cursor:pointer"><rect x="118" y="358" width="31" height="25" rx="5" fill="#1e293b" stroke="#475569" stroke-width="1.2"/><text x="133.5" y="375" text-anchor="middle" font-size="12" font-weight="800" fill="#f8fafc" pointer-events="none">R</text></g>
+    <g class="cw-key" data-key="T" role="button" tabindex="0" style="cursor:pointer"><rect x="152" y="358" width="31" height="25" rx="5" fill="#1e293b" stroke="#475569" stroke-width="1.2"/><text x="167.5" y="375" text-anchor="middle" font-size="12" font-weight="800" fill="#f8fafc" pointer-events="none">T</text></g>
+    <g class="cw-key" data-key="Y" role="button" tabindex="0" style="cursor:pointer"><rect x="186" y="358" width="31" height="25" rx="5" fill="#1e293b" stroke="#475569" stroke-width="1.2"/><text x="201.5" y="375" text-anchor="middle" font-size="12" font-weight="800" fill="#f8fafc" pointer-events="none">Y</text></g>
+    <g class="cw-key" data-key="U" role="button" tabindex="0" style="cursor:pointer"><rect x="220" y="358" width="31" height="25" rx="5" fill="#1e293b" stroke="#475569" stroke-width="1.2"/><text x="235.5" y="375" text-anchor="middle" font-size="12" font-weight="800" fill="#f8fafc" pointer-events="none">U</text></g>
+    <g class="cw-key" data-key="I" role="button" tabindex="0" style="cursor:pointer"><rect x="254" y="358" width="31" height="25" rx="5" fill="#1e293b" stroke="#475569" stroke-width="1.2"/><text x="269.5" y="375" text-anchor="middle" font-size="12" font-weight="800" fill="#f8fafc" pointer-events="none">I</text></g>
+    <g class="cw-key" data-key="O" role="button" tabindex="0" style="cursor:pointer"><rect x="288" y="358" width="31" height="25" rx="5" fill="#1e293b" stroke="#475569" stroke-width="1.2"/><text x="303.5" y="375" text-anchor="middle" font-size="12" font-weight="800" fill="#f8fafc" pointer-events="none">O</text></g>
+    <g class="cw-key" data-key="P" role="button" tabindex="0" style="cursor:pointer"><rect x="322" y="358" width="31" height="25" rx="5" fill="#1e293b" stroke="#475569" stroke-width="1.2"/><text x="337.5" y="375" text-anchor="middle" font-size="12" font-weight="800" fill="#f8fafc" pointer-events="none">P</text></g>
+
+    <!-- Row 2: A S D F G H J K L -->
+    <g class="cw-key" data-key="A" role="button" tabindex="0" style="cursor:pointer"><rect x="32"  y="387" width="31" height="25" rx="5" fill="#1e293b" stroke="#475569" stroke-width="1.2"/><text x="47.5"  y="404" text-anchor="middle" font-size="12" font-weight="800" fill="#f8fafc" pointer-events="none">A</text></g>
+    <g class="cw-key" data-key="S" role="button" tabindex="0" style="cursor:pointer"><rect x="66"  y="387" width="31" height="25" rx="5" fill="#1e293b" stroke="#475569" stroke-width="1.2"/><text x="81.5"  y="404" text-anchor="middle" font-size="12" font-weight="800" fill="#f8fafc" pointer-events="none">S</text></g>
+    <g class="cw-key" data-key="D" role="button" tabindex="0" style="cursor:pointer"><rect x="100" y="387" width="31" height="25" rx="5" fill="#1e293b" stroke="#475569" stroke-width="1.2"/><text x="115.5" y="404" text-anchor="middle" font-size="12" font-weight="800" fill="#f8fafc" pointer-events="none">D</text></g>
+    <g class="cw-key" data-key="F" role="button" tabindex="0" style="cursor:pointer"><rect x="134" y="387" width="31" height="25" rx="5" fill="#1e293b" stroke="#475569" stroke-width="1.2"/><text x="149.5" y="404" text-anchor="middle" font-size="12" font-weight="800" fill="#f8fafc" pointer-events="none">F</text></g>
+    <g class="cw-key" data-key="G" role="button" tabindex="0" style="cursor:pointer"><rect x="168" y="387" width="31" height="25" rx="5" fill="#1e293b" stroke="#475569" stroke-width="1.2"/><text x="183.5" y="404" text-anchor="middle" font-size="12" font-weight="800" fill="#f8fafc" pointer-events="none">G</text></g>
+    <g class="cw-key" data-key="H" role="button" tabindex="0" style="cursor:pointer"><rect x="202" y="387" width="31" height="25" rx="5" fill="#1e293b" stroke="#475569" stroke-width="1.2"/><text x="217.5" y="404" text-anchor="middle" font-size="12" font-weight="800" fill="#f8fafc" pointer-events="none">H</text></g>
+    <g class="cw-key" data-key="J" role="button" tabindex="0" style="cursor:pointer"><rect x="236" y="387" width="31" height="25" rx="5" fill="#1e293b" stroke="#475569" stroke-width="1.2"/><text x="251.5" y="404" text-anchor="middle" font-size="12" font-weight="800" fill="#f8fafc" pointer-events="none">J</text></g>
+    <g class="cw-key" data-key="K" role="button" tabindex="0" style="cursor:pointer"><rect x="270" y="387" width="31" height="25" rx="5" fill="#1e293b" stroke="#475569" stroke-width="1.2"/><text x="285.5" y="404" text-anchor="middle" font-size="12" font-weight="800" fill="#f8fafc" pointer-events="none">K</text></g>
+    <g class="cw-key" data-key="L" role="button" tabindex="0" style="cursor:pointer"><rect x="304" y="387" width="31" height="25" rx="5" fill="#1e293b" stroke="#475569" stroke-width="1.2"/><text x="319.5" y="404" text-anchor="middle" font-size="12" font-weight="800" fill="#f8fafc" pointer-events="none">L</text></g>
+
+    <!-- Row 3: Z X C V B N M + Backspace -->
+    <g class="cw-key" data-key="Z" role="button" tabindex="0" style="cursor:pointer"><rect x="32"  y="416" width="31" height="25" rx="5" fill="#1e293b" stroke="#475569" stroke-width="1.2"/><text x="47.5"  y="433" text-anchor="middle" font-size="12" font-weight="800" fill="#f8fafc" pointer-events="none">Z</text></g>
+    <g class="cw-key" data-key="X" role="button" tabindex="0" style="cursor:pointer"><rect x="66"  y="416" width="31" height="25" rx="5" fill="#1e293b" stroke="#475569" stroke-width="1.2"/><text x="81.5"  y="433" text-anchor="middle" font-size="12" font-weight="800" fill="#f8fafc" pointer-events="none">X</text></g>
+    <g class="cw-key" data-key="C" role="button" tabindex="0" style="cursor:pointer"><rect x="100" y="416" width="31" height="25" rx="5" fill="#1e293b" stroke="#475569" stroke-width="1.2"/><text x="115.5" y="433" text-anchor="middle" font-size="12" font-weight="800" fill="#f8fafc" pointer-events="none">C</text></g>
+    <g class="cw-key" data-key="V" role="button" tabindex="0" style="cursor:pointer"><rect x="134" y="416" width="31" height="25" rx="5" fill="#1e293b" stroke="#475569" stroke-width="1.2"/><text x="149.5" y="433" text-anchor="middle" font-size="12" font-weight="800" fill="#f8fafc" pointer-events="none">V</text></g>
+    <g class="cw-key" data-key="B" role="button" tabindex="0" style="cursor:pointer"><rect x="168" y="416" width="31" height="25" rx="5" fill="#1e293b" stroke="#475569" stroke-width="1.2"/><text x="183.5" y="433" text-anchor="middle" font-size="12" font-weight="800" fill="#f8fafc" pointer-events="none">B</text></g>
+    <g class="cw-key" data-key="N" role="button" tabindex="0" style="cursor:pointer"><rect x="202" y="416" width="31" height="25" rx="5" fill="#1e293b" stroke="#475569" stroke-width="1.2"/><text x="217.5" y="433" text-anchor="middle" font-size="12" font-weight="800" fill="#f8fafc" pointer-events="none">N</text></g>
+    <g class="cw-key" data-key="M" role="button" tabindex="0" style="cursor:pointer"><rect x="236" y="416" width="31" height="25" rx="5" fill="#1e293b" stroke="#475569" stroke-width="1.2"/><text x="251.5" y="433" text-anchor="middle" font-size="12" font-weight="800" fill="#f8fafc" pointer-events="none">M</text></g>
+    <g id="cw-btn-back" role="button" tabindex="0" aria-label="Backspace" style="cursor:pointer">
+      <rect x="270" y="416" width="65" height="25" rx="5" fill="#7f1d1d" stroke="#f87171" stroke-width="1.2"/>
+      <text x="302.5" y="433" text-anchor="middle" font-size="11.5" font-weight="800" fill="#fecaca" pointer-events="none">⌫ DEL</text>
+    </g>
+  </g>
+
+  <!-- Right Column: Active Clue Spotlight -->
+  <g data-pedagogical-title="Active Clue Bar" data-pedagogical-info="Shows the current Across or Down clue. Press Listen to hear it spoken aloud (with BSL signing when enabled), or Flip to switch direction.">
+    <rect x="368" y="56" width="416" height="44" rx="8" fill="#1e293b" stroke="#eab308" stroke-width="1.6"/>
+    <text id="cw-active-dir-badge" x="378" y="72" font-size="10" font-weight="900" fill="#facc15" letter-spacing="0.6">1 ACROSS (4 LETTERS)</text>
+    <text id="cw-active-hint-txt" x="378" y="90" font-size="11.5" font-weight="700" fill="#f8fafc">Smallest unit of a chemical element</text>
+    <g id="cw-btn-speak" role="button" tabindex="0" aria-label="Read active clue aloud" style="cursor:pointer">
+      <rect x="694" y="64" width="38" height="28" rx="6" fill="#0369a1" stroke="#38bdf8" stroke-width="1.2"/>
+      <text x="713" y="83" text-anchor="middle" font-size="13" fill="#ffffff" pointer-events="none">🔊</text>
+    </g>
+    <g id="cw-btn-dir" role="button" tabindex="0" aria-label="Switch Across or Down" style="cursor:pointer">
+      <rect x="738" y="64" width="38" height="28" rx="6" fill="#312e81" stroke="#818cf8" stroke-width="1.2"/>
+      <text x="757" y="82" text-anchor="middle" font-size="12" font-weight="900" fill="#e0e7ff" pointer-events="none">↔</text>
+    </g>
+  </g>
+
+  <!-- Right Column: Action Toolbar -->
+  <g>
+    <g id="cw-btn-check" role="button" tabindex="0" style="cursor:pointer">
+      <rect x="368" y="106" width="99" height="27" rx="6" fill="#065f46" stroke="#34d399" stroke-width="1.2"/>
+      <text x="417.5" y="124" text-anchor="middle" font-size="11" font-weight="800" fill="#ecfdf5" pointer-events="none">✓ Check</text>
+    </g>
+    <g id="cw-btn-hint" role="button" tabindex="0" style="cursor:pointer">
+      <rect x="473" y="106" width="99" height="27" rx="6" fill="#4c1d95" stroke="#a78bfa" stroke-width="1.2"/>
+      <text x="522.5" y="124" text-anchor="middle" font-size="11" font-weight="800" fill="#f5f3ff" pointer-events="none">💡 Hint</text>
+    </g>
+    <g id="cw-btn-reveal" role="button" tabindex="0" style="cursor:pointer">
+      <rect x="578" y="106" width="99" height="27" rx="6" fill="#1e3a8a" stroke="#60a5fa" stroke-width="1.2"/>
+      <text x="627.5" y="124" text-anchor="middle" font-size="11" font-weight="800" fill="#eff6ff" pointer-events="none">📖 Reveal</text>
+    </g>
+    <g id="cw-btn-reset" role="button" tabindex="0" style="cursor:pointer">
+      <rect x="683" y="106" width="101" height="27" rx="6" fill="#334155" stroke="#94a3b8" stroke-width="1.2"/>
+      <text x="733.5" y="124" text-anchor="middle" font-size="11" font-weight="800" fill="#f1f5f9" pointer-events="none">↺ Reset</text>
+    </g>
+  </g>
+
+  <!-- Right Column: Auto-Rendered Interactive Clues List -->
+  <rect x="368" y="139" width="416" height="304" rx="8" fill="#0f172a" stroke="#334155" stroke-width="1.2"/>
+  <g id="cw-clues-root" transform="translate(378, 144)"/>
+
+  <!-- Bottom Live Feedback Status Bar -->
+  <rect id="cw-status-bg" x="16" y="449" width="768" height="24" rx="6" fill="#1e293b" stroke="#334155" stroke-width="1.2"/>
+  <text id="cw-status-txt" x="28" y="465" font-size="11" font-weight="700" fill="#e2e8f0">Tap any white square or clue, then type letters!</text>
+  <text x="774" y="465" text-anchor="end" font-size="9.5" font-weight="600" fill="#64748b">Keys: A–Z • Arrows • Space (Flip) • Tab (Next) • Enter (Check)</text>
+</svg>

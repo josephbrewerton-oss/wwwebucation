@@ -1,0 +1,46 @@
+(:scene :id "science-crossword" :type "App" :oak-id "OAK-KS3-SCI-010" :oak-unit "ks3-science-vocabulary-crossword" :title "KS3 Science Vocabulary Crossword" :stage "KS3 SCIENCE" :duration 12.0
+  (:use-skill "crossword-puzzle" :cw "science-cw" :prefix "cw")
+
+  (:crossword
+    :id "science-cw"
+    :target "#cw-grid-root"
+    :clues-target "#cw-clues-root"
+    :prefix "cw"
+    :cols 9 :rows 8 :cell-size 33 :x 24 :y 64 :gap 2 :rx 5
+    (:clues
+      (:clue :num 1 :dir "across" :row 0 :col 0 :answer "ATOM"    :hint "Smallest unit of a chemical element")
+      (:clue :num 3 :dir "across" :row 0 :col 5 :answer "CELL"    :hint "Basic structural unit of all living organisms")
+      (:clue :num 5 :dir "across" :row 2 :col 0 :answer "IONS"    :hint "Atoms that have gained or lost electrons")
+      (:clue :num 6 :dir "across" :row 3 :col 3 :answer "STAR"    :hint "Luminous ball of plasma like our Sun")
+      (:clue :num 8 :dir "across" :row 5 :col 0 :answer "GRAVITY" :hint "Attractive force keeping planets in orbit")
+      (:clue :num 9 :dir "across" :row 7 :col 2 :answer "ENZYME"  :hint "Biological catalyst that speeds up reactions")
+      (:clue :num 1 :dir "down"   :row 0 :col 0 :answer "ACID"    :hint "Substance with a pH value below 7")
+      (:clue :num 2 :dir "down"   :row 0 :col 3 :answer "MASS"    :hint "Amount of matter in an object, measured in kg")
+      (:clue :num 4 :dir "down"   :row 0 :col 6 :answer "ENERGY"  :hint "Capacity to do work, measured in joules")
+      (:clue :num 7 :dir "down"   :row 4 :col 2 :answer "WAVE"    :hint "Oscillation that transfers energy without matter")))
+
+  (:subtitles (
+    (:start 0.00 :end 0.50 :en "Welcome to the KS3 Science Vocabulary Crossword! Tap any white square or clue, then type letters with your keyboard or the on-screen tiles." :es "¡Bienvenido al crucigrama de ciencias! Toca cualquier casilla blanca o pista y escribe las letras.")
+    (:start 0.50 :end 1.00 :en "Press Space to switch between Across and Down, Enter to check your answers, or Hint for a single letter!" :es "Pulsa Espacio para cambiar entre horizontal y vertical, o Enter para comprobar tus respuestas.")
+  ))
+
+  (:keyframes (
+    (:t 0.00 :title "Crossword Challenge" :rule "Solve all 10 interlocking KS3 Chemistry, Physics, Biology, and Astronomy terms.")
+    (:t 1.00 :title "Mastery Verification" :rule "Use Check to highlight accuracy and build fluent scientific vocabulary.")
+  ))
+
+  (:interactive false)
+  (:questions false)
+
+  (:bindings (
+    (:target "#cw-active-dir-badge" :attr "textContent" :expr "(concat cwActiveNum ' ' cwActiveDir ' (' cwActiveLen ' LETTERS)')")
+    (:target "#cw-active-hint-txt"  :attr "textContent" :expr "(str cwActiveHint)")
+    (:target "#cw-progress-txt"     :attr "textContent" :expr "(concat cwSolvedWords ' / ' cwTotalWords ' words • ' cwPercent '%')")
+    (:target "#cw-hints-txt"        :attr "textContent" :expr "(concat 'Hints: ' cwHintsUsed)")
+    (:target "#cw-progress-bar"     :attr "width"       :expr "(str (* 2.4 cwPercent))")
+    (:target "#cw-status-txt"       :attr "textContent" :expr "(str cwStatus)")
+    (:target "#cw-status-bg"        :attr "fill"        :expr "(if (= cwComplete 1) '#064e3b' '#1e293b')")
+    (:target "#cw-status-bg"        :attr "stroke"      :expr "(if (= cwComplete 1) '#34d399' '#334155')")
+    (:target "#cw-status-txt"       :attr "fill"        :expr "(if (= cwComplete 1) '#a7f3d0' '#e2e8f0')")
+  ))
+)

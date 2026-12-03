@@ -409,19 +409,25 @@
       if (!e.repeat) {
         let changed = false;
         let hasCustomTone = false;
-        for (let i = 0; i < matchingKeys.length; i++) {
-          const g = matchingKeys[i];
-          if (g.tone || g.toneExpr) hasCustomTone = true;
-          if (_gestureNeedsHoldLoop(g)) {
-            if (!this._heldKeyMeta) this._heldKeyMeta = new Map();
-            this._heldKeyMeta.set(g, {
-              elapsedMs: 0,
-              repeatAccMs: _initialRepeatAccMs(g)
-            });
+        const prevKeyChar = this._lastKeyChar;
+        this._lastKeyChar = typeof e.key === 'string' ? e.key : '';
+        try {
+          for (let i = 0; i < matchingKeys.length; i++) {
+            const g = matchingKeys[i];
+            if (g.tone || g.toneExpr) hasCustomTone = true;
+            if (_gestureNeedsHoldLoop(g)) {
+              if (!this._heldKeyMeta) this._heldKeyMeta = new Map();
+              this._heldKeyMeta.set(g, {
+                elapsedMs: 0,
+                repeatAccMs: _initialRepeatAccMs(g)
+              });
+            }
+            if (this._applyGesturePress(g, null, scene)) {
+              changed = true;
+            }
           }
-          if (this._applyGesturePress(g, null, scene)) {
-            changed = true;
-          }
+        } finally {
+          this._lastKeyChar = prevKeyChar;
         }
         if (changed && typeof this.engine.applyBindings === 'function') {
           this.engine.applyBindings(this.engine.progress || 0, 0, false);

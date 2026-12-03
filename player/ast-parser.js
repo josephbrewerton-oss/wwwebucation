@@ -2386,6 +2386,59 @@
       });
     });
 
+    // 5. Declarative Interactive Crossword Grids (:crossword)
+    const crosswords = [];
+    const cwBlocks = extractSexprBlocks(astContent, ':crossword');
+    cwBlocks.forEach((cb, idx) => {
+      const cwid = extractQuoted(cb, 'id') || `crossword_${idx + 1}`;
+      const target = extractQuoted(cb, 'target') || extractQuoted(cb, 'container');
+      const cluesTarget = extractQuoted(cb, 'clues-target') || extractQuoted(cb, 'cluesTarget');
+      const prefix = extractQuoted(cb, 'prefix');
+      const cols = extractSlotValue(cb, 'cols');
+      const rows = extractSlotValue(cb, 'rows');
+      const cellSize = extractSlotValue(cb, 'cell-size') ?? extractSlotValue(cb, 'cellSize');
+      const x = extractSlotValue(cb, 'x');
+      const y = extractSlotValue(cb, 'y');
+      const gap = extractSlotValue(cb, 'gap');
+      const rx = extractSlotValue(cb, 'rx');
+      const clues = [];
+      const clueBlocks = extractSexprBlocks(cb, ':clue');
+      clueBlocks.forEach((clb) => {
+        const num = extractSlotValue(clb, 'num');
+        const dirRaw = extractQuoted(clb, 'dir') || 'across';
+        const row = extractSlotValue(clb, 'row');
+        const col = extractSlotValue(clb, 'col');
+        const answer = (extractQuoted(clb, 'answer') || '').toUpperCase().replace(/[^A-Z]/g, '');
+        const hint = extractQuoted(clb, 'hint') || extractQuoted(clb, 'clue') || '';
+        if (answer && typeof row === 'number' && typeof col === 'number') {
+          clues.push({
+            ...(typeof num === 'number' ? { num } : {}),
+            dir: dirRaw.toLowerCase() === 'down' ? 'down' : 'across',
+            row,
+            col,
+            answer,
+            hint
+          });
+        }
+      });
+      if (clues.length > 0) {
+        crosswords.push({
+          id: cwid,
+          ...(target ? { target } : {}),
+          ...(cluesTarget ? { cluesTarget } : {}),
+          ...(prefix ? { prefix } : {}),
+          ...(typeof cols === 'number' ? { cols } : {}),
+          ...(typeof rows === 'number' ? { rows } : {}),
+          ...(typeof cellSize === 'number' ? { cellSize } : {}),
+          ...(typeof x === 'number' ? { x } : {}),
+          ...(typeof y === 'number' ? { y } : {}),
+          ...(typeof gap === 'number' ? { gap } : {}),
+          ...(typeof rx === 'number' ? { rx } : {}),
+          clues
+        });
+      }
+    });
+
     const has3D = Boolean((camBlocks && camBlocks.length > 0) || bindings.some(b => b.type && b.type.startsWith('3d-')));
 
     return {
@@ -2416,6 +2469,7 @@
       ...(collisions.length > 0 ? { collisions } : {}),
       ...(grids.length > 0 ? { grids } : {}),
       ...(clipTimelines.length > 0 ? { clipTimelines } : {}),
+      ...(crosswords.length > 0 ? { crosswords } : {}),
       vars,
       inputs,
       uiControls,
