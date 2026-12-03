@@ -1295,7 +1295,20 @@ function sanitizeVarName(raw: string, fallbackIdx: number): string {
 }
 
 function escapeSingleQuotedExprString(raw: string): string {
-  return escapeAstString(String(raw || '').slice(0, 120)).replace(/'/g, "\\'");
+  return String(raw ?? '')
+    .slice(0, 120)
+    .replace(/[\\'"\r\n\u2028\u2029]/g, (ch) => {
+      switch (ch) {
+        case '\\':
+          return '';
+        case "'":
+          return '\u2019';
+        case '"':
+          return '\u201D';
+        default:
+          return ' ';
+      }
+    });
 }
 
 /**
@@ -1388,8 +1401,8 @@ function fitDiffToAstBinding(
       const n2 = Number(m2[2]);
       if (Number.isFinite(n0) && Number.isFinite(n2) && Math.abs(n2 - n0) > 1e-6) {
         const decimals = Math.min(3, Math.max((m0[2].split('.')[1] || '').length, (m2[2].split('.')[1] || '').length));
-        const pre = escapeAstString(m0[1]).replace(/'/g, "\\'");
-        const suf = escapeAstString(m0[3]).replace(/'/g, "\\'");
+        const pre = escapeSingleQuotedExprString(m0[1]);
+        const suf = escapeSingleQuotedExprString(m0[3]);
         return {
           target: targetSelector,
           attr: 'textContent',
@@ -1398,9 +1411,9 @@ function fitDiffToAstBinding(
         };
       }
     }
-    const s0 = escapeAstString(clean0).replace(/'/g, "\\'");
-    const s1 = escapeAstString(clean1 || clean0).replace(/'/g, "\\'");
-    const s2 = escapeAstString(clean2 || clean1).replace(/'/g, "\\'");
+    const s0 = escapeSingleQuotedExprString(clean0);
+    const s1 = escapeSingleQuotedExprString(clean1 || clean0);
+    const s2 = escapeSingleQuotedExprString(clean2 || clean1);
     return {
       target: targetSelector,
       attr: 'textContent',
@@ -1431,9 +1444,9 @@ function fitDiffToAstBinding(
   // 4. Discrete attributes (display, visibility, fill, stroke)
   if (diff.attr === 'display' || diff.attr === 'visibility' || diff.attr === 'fill' || diff.attr === 'stroke') {
     if (hasUnsafeScheme(v0) || hasUnsafeScheme(v1) || hasUnsafeScheme(v2)) return null;
-    const s0 = escapeAstString(v0 || (diff.attr === 'display' ? 'inline' : 'visible')).replace(/'/g, "\\'");
-    const s1 = escapeAstString(v1 || v0 || 'inline').replace(/'/g, "\\'");
-    const s2 = escapeAstString(v2 || v1 || 'inline').replace(/'/g, "\\'");
+    const s0 = escapeSingleQuotedExprString(v0 || (diff.attr === 'display' ? 'inline' : 'visible'));
+    const s1 = escapeSingleQuotedExprString(v1 || v0 || 'inline');
+    const s2 = escapeSingleQuotedExprString(v2 || v1 || 'inline');
     if (s0 === s2 && s0 === s1) return null;
     const expr =
       s0 === s1
@@ -1702,8 +1715,8 @@ export function buildDistilledCartridgeFromLiveCapture(
       ? controls
           .slice(0, 3)
           .map((c) => {
-            const lbl = escapeAstString(c.label.slice(0, 18)).replace(/'/g, "\\'");
-            const unit = c.unit ? ` ${escapeAstString(c.unit).replace(/'/g, "\\'")}` : '';
+            const lbl = escapeSingleQuotedExprString(c.label.slice(0, 18));
+            const unit = c.unit ? ` ${escapeSingleQuotedExprString(c.unit)}` : '';
             return `'${lbl}: ' + Number(vars.${c.varName}).toFixed(${c.step < 1 ? 2 : 0}) + '${unit}'`;
           })
           .join(" + '  |  ' + ")

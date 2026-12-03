@@ -237,6 +237,58 @@ async function main() {
     `matrix=${matrixMid}, x2=${x2Mid}, txt=${txtMid}, toggle=${toggleOff}/${toggleOn}`
   );
 
+  // Verify single quotes, double quotes, and backslashes in captured text/labels round-trip safely
+  const quoteCapture: Html5LiveCapturePayload = {
+    ...sampleCapture,
+    controls: [
+      {
+        id: 'ctrl-q',
+        varName: 'angleVal',
+        label: "Snell's \\ \"Law\"",
+        unit: "deg\\'s",
+        kind: 'range',
+        min: 0,
+        max: 90,
+        step: 1,
+        defaultValue: 45,
+      },
+    ],
+    sweeps: [
+      {
+        controlId: 'ctrl-q',
+        varName: 'angleVal',
+        diffs: [
+          {
+            capId: 'cap-0-5',
+            layerIndex: 0,
+            tag: 'text',
+            attr: 'textContent',
+            valMin: "Low \\'0'",
+            valMid: "Mid \\'45'",
+            valMax: "High \\'90'",
+          },
+        ],
+      },
+    ],
+  };
+  const quoteDistilled = buildDistilledCartridgeFromLiveCapture(quoteCapture, hostileRawHtml, 'quotes.html');
+  const quoteScene = exprCtx.parseAst(quoteDistilled.astSource);
+  const evalQuote = (target: string, vars: Record<string, number>) => {
+    const b = (quoteScene.bindings || []).find((x: any) => x.target === target && x.attr === 'textContent');
+    return b ? exprCtx.compileAstFn(b.expr)(0, vars, 0) : undefined;
+  };
+  const qTxt = evalQuote('#lc-l0-cap-0-5', { angleVal: 45 });
+  const qStatus = evalQuote('#lc-status-readout', { angleVal: 45 });
+  check(
+    'Quotes and backslashes in captured labels/text are neutralized and evaluate safely without breakout',
+    qTxt === 'Mid \u201945\u2019' &&
+      typeof qStatus === 'string' &&
+      qStatus.includes('Snell\u2019s') &&
+      qStatus.includes('45') &&
+      !qStatus.includes('\\'),
+    `qTxt=${qTxt}, qStatus=${qStatus}`
+  );
+
   // 3. Adversarial captured SVG + forged iframe payload sanitization
   const maliciousCaptureSvg = `<svg viewBox="0 0 400 300">
     <script>alert("xss")</script>
