@@ -1015,15 +1015,24 @@
 
       const deferTouchAudio = isTouchPointer && !needsHoldLoop;
       const pendingAudio = deferTouchAudio ? [] : null;
-      for (let i = 0; i < matchedPointerGestures.length; i++) {
-        const g = matchedPointerGestures[i];
-        if (g.pressVar && this.engine && this.engine.vars) {
-          if (!this._activePressVars) this._activePressVars = new Map();
-          this._activePressVars.set(g.pressVar, 0);
-          this._writeEngineVar(g.pressVar, 1);
+      const prevPtrEv = this._lastPointerEvent;
+      const prevPtrSvg = this._lastPointerSvgPt;
+      this._lastPointerEvent = e;
+      this._lastPointerSvgPt = svgPt;
+      try {
+        for (let i = 0; i < matchedPointerGestures.length; i++) {
+          const g = matchedPointerGestures[i];
+          if (g.pressVar && this.engine && this.engine.vars) {
+            if (!this._activePressVars) this._activePressVars = new Map();
+            this._activePressVars.set(g.pressVar, 0);
+            this._writeEngineVar(g.pressVar, 1);
+          }
+          this._applyGesturePress(g, matchedEls[i], scene, pendingAudio);
+          _syncStateButtonAria(this, g, matchedEls[i]);
         }
-        this._applyGesturePress(g, matchedEls[i], scene, pendingAudio);
-        _syncStateButtonAria(this, g, matchedEls[i]);
+      } finally {
+        this._lastPointerEvent = prevPtrEv;
+        this._lastPointerSvgPt = prevPtrSvg;
       }
 
       if (needsHoldLoop) {
@@ -1224,6 +1233,16 @@
         this.handleRotateDrag(this.dragTarget, svgPt);
       } else if (this.dragMode === 'trackball') {
         this.handleTrackballDrag(e);
+      } else if (this.dragMode === 'match-board' && this._activeMatchBoard) {
+        const start = this._matchDragStartSvg || svgPt;
+        const dx = svgPt.x - start.x;
+        const dy = svgPt.y - start.y;
+        if (!this._matchDragMoved && (dx * dx + dy * dy) >= 25) {
+          this._matchDragMoved = true;
+        }
+        if (this._matchDragMoved) {
+          this._activeMatchBoard.moveDrag(svgPt.x, svgPt.y);
+        }
       }
     } else {
       if (this.engine && this.engine.scene) {
@@ -1286,6 +1305,35 @@
       } else if (this.dragMode === 'trackball') {
         if (this.dragTarget && this.dragTarget !== this.stageSvg) this.dragTarget.style.cursor = 'grab';
         this._playNamedTone('release');
+      } else if (this.dragMode === 'match-board' && this._activeMatchBoard) {
+        const mb = this._activeMatchBoard;
+        const itemId = this._activeMatchItemId;
+        const wasMoved = Boolean(this._matchDragMoved);
+        this._activeMatchBoard = null;
+        this._activeMatchItemId = null;
+        this._matchDragMoved = false;
+        this._matchDragStartSvg = null;
+        if (wasMoved) {
+          const upPt = (e && typeof e.clientX === 'number') ? this.screenToSvg(e.clientX, e.clientY) : null;
+          const res = mb.endDrag(upPt ? upPt.x : NaN, upPt ? upPt.y : NaN);
+          if (res && res.complete) {
+            this._playToneSpec('523.25,659.25,783.99,1046.50');
+            if (typeof this._speakDeclarativeText === 'function') {
+              this._speakDeclarativeText('Brilliant work! Every label is matched correctly.');
+            }
+          } else if (res && res.bounced) {
+            this._playToneSpec('220,185');
+          } else if (res && res.placed) {
+            this._playToneSpec(res.correct ? '587.33,783.99' : '493.88');
+          } else {
+            this._playToneSpec('330');
+          }
+        } else {
+          mb.cancelDragToggleSelect(itemId);
+        }
+        if (this.engine && typeof this.engine.applyBindings === 'function') {
+          this.engine.applyBindings(this.engine.progress || 0, 0, false);
+        }
       }
 
       this.isDragging = false;

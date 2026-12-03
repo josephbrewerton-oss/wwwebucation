@@ -1469,6 +1469,102 @@ export function compileAstTextToBytecode(astText: string, options?: AstBytecodeC
     }
   });
 
+  const matchBoards: Array<any> = [];
+  extractSexprBlocks(astText, ':match-board').forEach((mb, idx) => {
+    const mbid = extractQuoted(mb, 'id') || `match_board_${idx + 1}`;
+    const zonesTarget = extractQuoted(mb, 'zones-target') || extractQuoted(mb, 'zonesTarget') || extractQuoted(mb, 'target');
+    const trayTarget = extractQuoted(mb, 'tray-target') || extractQuoted(mb, 'trayTarget');
+    const prefix = extractQuoted(mb, 'prefix');
+    const modeRaw = (extractQuoted(mb, 'mode') || 'match').toLowerCase();
+    const mode = modeRaw === 'bucket' || modeRaw === 'sort' ? 'bucket' : (modeRaw === 'order' ? 'order' : 'match');
+    const instantCheckRaw = parseGestureValTs(mb, 'instant-check') ?? parseGestureValTs(mb, 'instantCheck');
+    const snapBackRaw = parseGestureValTs(mb, 'snap-back') ?? parseGestureValTs(mb, 'snapBack');
+    const shuffleRaw = parseGestureValTs(mb, 'shuffle');
+    const itemW = parseGestureValTs(mb, 'item-w') ?? parseGestureValTs(mb, 'itemW');
+    const itemH = parseGestureValTs(mb, 'item-h') ?? parseGestureValTs(mb, 'itemH');
+    const zoneW = parseGestureValTs(mb, 'zone-w') ?? parseGestureValTs(mb, 'zoneW');
+    const zoneH = parseGestureValTs(mb, 'zone-h') ?? parseGestureValTs(mb, 'zoneH');
+    const rx = parseGestureValTs(mb, 'rx');
+
+    const zones: Array<any> = [];
+    extractSexprBlocks(mb, ':zone').forEach((zb, zIdx) => {
+      const zid = extractQuoted(zb, 'id') || `zone_${zIdx + 1}`;
+      const label = extractQuoted(zb, 'label') || '';
+      const accept = extractQuoted(zb, 'accept') || extractQuoted(zb, 'group') || zid;
+      const el = extractQuoted(zb, 'el') || extractQuoted(zb, 'selector');
+      const zx = parseGestureValTs(zb, 'x');
+      const zy = parseGestureValTs(zb, 'y');
+      const zw = parseGestureValTs(zb, 'w') ?? parseGestureValTs(zb, 'width');
+      const zh = parseGestureValTs(zb, 'h') ?? parseGestureValTs(zb, 'height');
+      const cap = parseGestureValTs(zb, 'capacity');
+      const hint = extractQuoted(zb, 'hint') || '';
+      const color = extractQuoted(zb, 'color') || '';
+      if (typeof zx === 'number' && typeof zy === 'number') {
+        zones.push({
+          id: zid,
+          label,
+          accept,
+          x: zx,
+          y: zy,
+          ...(typeof zw === 'number' ? { w: zw } : {}),
+          ...(typeof zh === 'number' ? { h: zh } : {}),
+          ...(typeof cap === 'number' ? { capacity: cap } : {}),
+          ...(el ? { el } : {}),
+          ...(hint ? { hint } : {}),
+          ...(color ? { color } : {}),
+        });
+      }
+    });
+
+    const items: Array<any> = [];
+    extractSexprBlocks(mb, ':item').forEach((ib, iIdx) => {
+      const iid = extractQuoted(ib, 'id') || `item_${iIdx + 1}`;
+      const label = extractQuoted(ib, 'label') || iid;
+      const group = extractQuoted(ib, 'group') || extractQuoted(ib, 'accept') || iid;
+      const el = extractQuoted(ib, 'el') || extractQuoted(ib, 'selector');
+      const ix = parseGestureValTs(ib, 'x');
+      const iy = parseGestureValTs(ib, 'y');
+      const iw = parseGestureValTs(ib, 'w') ?? parseGestureValTs(ib, 'width');
+      const ih = parseGestureValTs(ib, 'h') ?? parseGestureValTs(ib, 'height');
+      const hint = extractQuoted(ib, 'hint') || '';
+      const color = extractQuoted(ib, 'color') || '';
+      if (typeof ix === 'number' && typeof iy === 'number') {
+        items.push({
+          id: iid,
+          label,
+          group,
+          x: ix,
+          y: iy,
+          ...(typeof iw === 'number' ? { w: iw } : {}),
+          ...(typeof ih === 'number' ? { h: ih } : {}),
+          ...(el ? { el } : {}),
+          ...(hint ? { hint } : {}),
+          ...(color ? { color } : {}),
+        });
+      }
+    });
+
+    if (zones.length > 0 && items.length > 0) {
+      matchBoards.push({
+        id: mbid,
+        ...(zonesTarget ? { zonesTarget } : {}),
+        ...(trayTarget ? { trayTarget } : {}),
+        ...(prefix ? { prefix } : {}),
+        mode,
+        ...(instantCheckRaw !== undefined ? { instantCheck: instantCheckRaw === true || instantCheckRaw === 'true' || instantCheckRaw === 1 } : {}),
+        ...(snapBackRaw !== undefined ? { snapBack: !(snapBackRaw === false || snapBackRaw === 'false' || snapBackRaw === 0) } : {}),
+        ...(shuffleRaw !== undefined ? { shuffle: shuffleRaw === true || shuffleRaw === 'true' || shuffleRaw === 1 } : {}),
+        ...(typeof itemW === 'number' ? { itemW } : {}),
+        ...(typeof itemH === 'number' ? { itemH } : {}),
+        ...(typeof zoneW === 'number' ? { zoneW } : {}),
+        ...(typeof zoneH === 'number' ? { zoneH } : {}),
+        ...(typeof rx === 'number' ? { rx } : {}),
+        zones,
+        items,
+      });
+    }
+  });
+
   return compileSceneToBytecode({
     id,
     type,
@@ -1495,9 +1591,10 @@ export function compileAstTextToBytecode(astText: string, options?: AstBytecodeC
     ...(grids.length > 0 ? { grids } : {}),
     ...(clipTimelines.length > 0 ? { clipTimelines } : {}),
     ...(crosswords.length > 0 ? { crosswords } : {}),
+    ...(matchBoards.length > 0 ? { matchBoards } : {}),
     ...(skills.length > 0 ? { skills } : {}),
     ...(definedSkills ? { definedSkills } : {}),
-    ...(hasRichGestures || skills.length > 0 || definedSkills || crosswords.length > 0 ? { completeBinary: true } : {}),
+    ...(hasRichGestures || skills.length > 0 || definedSkills || crosswords.length > 0 || matchBoards.length > 0 ? { completeBinary: true } : {}),
     ...(options?.svgMarkup ? { svgMarkup: options.svgMarkup } : {}),
   });
 }

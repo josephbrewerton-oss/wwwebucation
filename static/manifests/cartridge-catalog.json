@@ -49,6 +49,10 @@
     "crossword": "science-crossword",
     "science-crossword": "science-crossword",
     "vocab-crossword": "science-crossword",
+    "drag-drop": "cell-diagram-lab",
+    "plant-cell": "cell-diagram-lab",
+    "cell-lab": "cell-diagram-lab",
+    "cell-diagram-lab": "cell-diagram-lab",
     "stations": "stations-of-the-cross",
     "stations-of-the-cross": "stations-of-the-cross",
     "stations-cross": "stations-of-the-cross",
@@ -1531,6 +1535,29 @@
         "10 Interlocking KS3 Science Terms",
         "Zero-JS Declarative Crossword Primitive",
         "Full Keyboard, Smartboard & TTS/BSL Accessibility"
+      ]
+    },
+    {
+      "id": "cell-diagram-lab",
+      "type": "App",
+      "title": "Plant Cell Drag-and-Drop Diagram Lab",
+      "stage": "KS3 BIOLOGY",
+      "category": "Science",
+      "desc": "Interactive KS3 Biology plant cell cross-section where students drag organelle labels onto callout drop zones (or tap-to-pick/place and keyboard navigate) with instant check, hints, and spoken organelle explanations.",
+      "icon": "🔬",
+      "source": "builtin",
+      "duration": 12,
+      "oakId": "OAK-KS3-BIO-011",
+      "oakUnit": "ks3-biology-plant-cell-organelles-labelling",
+      "mount": "/curriculum/science/ks3/cell-diagram-lab",
+      "section": "Science & Biology Interactive Labs",
+      "svgFile": "cartridges/cell-diagram-lab.svg",
+      "astFile": "cartridges/cell-diagram-lab.ast",
+      "version": "2.6.0",
+      "invariants": [
+        "8 Core Plant Cell Organelles",
+        "Zero-JS Declarative Match-Board Drag-and-Drop Primitive",
+        "Pointer Drag, Touch Tap-to-Place, Smartboard & Keyboard Accessibility"
       ]
     }
   ]

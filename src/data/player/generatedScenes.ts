@@ -1127,6 +1127,26 @@ export const PRESET_OPTIONS: ScenePresetOption[] = [
     "checkpointCount": 2
   },
   {
+    "id": "cell-diagram-lab",
+    "base": "cell-diagram-lab",
+    "type": "App",
+    "kind": "lab",
+    "isPlayableScene": true,
+    "has3D": false,
+    "label": "Plant Cell Drag-and-Drop Diagram Lab",
+    "stage": "KS3 BIOLOGY",
+    "oakId": "OAK-KS3-SCI-CELLDIAGR",
+    "oakUnit": "ks3-science-cell-diagram-lab",
+    "subject": "Science",
+    "isCore": true,
+    "featured": false,
+    "tier": "core",
+    "mount": "/curriculum/science/cell-diagram-lab",
+    "section": "Natural Sciences & Physics",
+    "hasCheckpoints": false,
+    "checkpointCount": 0
+  },
+  {
     "id": "domino-multiplication",
     "base": "domino-multiplication",
     "type": "Sim",

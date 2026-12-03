@@ -2439,6 +2439,104 @@
       }
     });
 
+    // 6. Declarative Drag-and-Drop Match / Label / Sort Boards (:match-board)
+    const matchBoards = [];
+    const mbBlocks = extractSexprBlocks(astContent, ':match-board');
+    mbBlocks.forEach((mb, idx) => {
+      const mbid = extractQuoted(mb, 'id') || `match_board_${idx + 1}`;
+      const zonesTarget = extractQuoted(mb, 'zones-target') || extractQuoted(mb, 'zonesTarget') || extractQuoted(mb, 'target');
+      const trayTarget = extractQuoted(mb, 'tray-target') || extractQuoted(mb, 'trayTarget');
+      const prefix = extractQuoted(mb, 'prefix');
+      const modeRaw = (extractQuoted(mb, 'mode') || 'match').toLowerCase();
+      const mode = modeRaw === 'bucket' || modeRaw === 'sort' ? 'bucket' : (modeRaw === 'order' ? 'order' : 'match');
+      const instantCheckRaw = extractSlotValue(mb, 'instant-check') ?? extractSlotValue(mb, 'instantCheck');
+      const snapBackRaw = extractSlotValue(mb, 'snap-back') ?? extractSlotValue(mb, 'snapBack');
+      const shuffleRaw = extractSlotValue(mb, 'shuffle');
+      const itemW = extractSlotValue(mb, 'item-w') ?? extractSlotValue(mb, 'itemW');
+      const itemH = extractSlotValue(mb, 'item-h') ?? extractSlotValue(mb, 'itemH');
+      const zoneW = extractSlotValue(mb, 'zone-w') ?? extractSlotValue(mb, 'zoneW');
+      const zoneH = extractSlotValue(mb, 'zone-h') ?? extractSlotValue(mb, 'zoneH');
+      const rx = extractSlotValue(mb, 'rx');
+
+      const zones = [];
+      extractSexprBlocks(mb, ':zone').forEach((zb, zIdx) => {
+        const zid = extractQuoted(zb, 'id') || `zone_${zIdx + 1}`;
+        const label = extractQuoted(zb, 'label') || '';
+        const accept = extractQuoted(zb, 'accept') || extractQuoted(zb, 'group') || zid;
+        const el = extractQuoted(zb, 'el') || extractQuoted(zb, 'selector');
+        const zx = extractSlotValue(zb, 'x');
+        const zy = extractSlotValue(zb, 'y');
+        const zw = extractSlotValue(zb, 'w') ?? extractSlotValue(zb, 'width');
+        const zh = extractSlotValue(zb, 'h') ?? extractSlotValue(zb, 'height');
+        const cap = extractSlotValue(zb, 'capacity');
+        const hint = extractQuoted(zb, 'hint') || '';
+        const color = extractQuoted(zb, 'color') || '';
+        if (typeof zx === 'number' && typeof zy === 'number') {
+          zones.push({
+            id: zid,
+            label,
+            accept,
+            x: zx,
+            y: zy,
+            ...(typeof zw === 'number' ? { w: zw } : {}),
+            ...(typeof zh === 'number' ? { h: zh } : {}),
+            ...(typeof cap === 'number' ? { capacity: cap } : {}),
+            ...(el ? { el } : {}),
+            ...(hint ? { hint } : {}),
+            ...(color ? { color } : {})
+          });
+        }
+      });
+
+      const items = [];
+      extractSexprBlocks(mb, ':item').forEach((ib, iIdx) => {
+        const iid = extractQuoted(ib, 'id') || `item_${iIdx + 1}`;
+        const label = extractQuoted(ib, 'label') || iid;
+        const group = extractQuoted(ib, 'group') || extractQuoted(ib, 'accept') || iid;
+        const el = extractQuoted(ib, 'el') || extractQuoted(ib, 'selector');
+        const ix = extractSlotValue(ib, 'x');
+        const iy = extractSlotValue(ib, 'y');
+        const iw = extractSlotValue(ib, 'w') ?? extractSlotValue(ib, 'width');
+        const ih = extractSlotValue(ib, 'h') ?? extractSlotValue(ib, 'height');
+        const hint = extractQuoted(ib, 'hint') || '';
+        const color = extractQuoted(ib, 'color') || '';
+        if (typeof ix === 'number' && typeof iy === 'number') {
+          items.push({
+            id: iid,
+            label,
+            group,
+            x: ix,
+            y: iy,
+            ...(typeof iw === 'number' ? { w: iw } : {}),
+            ...(typeof ih === 'number' ? { h: ih } : {}),
+            ...(el ? { el } : {}),
+            ...(hint ? { hint } : {}),
+            ...(color ? { color } : {})
+          });
+        }
+      });
+
+      if (zones.length > 0 && items.length > 0) {
+        matchBoards.push({
+          id: mbid,
+          ...(zonesTarget ? { zonesTarget } : {}),
+          ...(trayTarget ? { trayTarget } : {}),
+          ...(prefix ? { prefix } : {}),
+          mode,
+          ...(instantCheckRaw !== undefined ? { instantCheck: instantCheckRaw === true || instantCheckRaw === 'true' || instantCheckRaw === 1 } : {}),
+          ...(snapBackRaw !== undefined ? { snapBack: !(snapBackRaw === false || snapBackRaw === 'false' || snapBackRaw === 0) } : {}),
+          ...(shuffleRaw !== undefined ? { shuffle: shuffleRaw === true || shuffleRaw === 'true' || shuffleRaw === 1 } : {}),
+          ...(typeof itemW === 'number' ? { itemW } : {}),
+          ...(typeof itemH === 'number' ? { itemH } : {}),
+          ...(typeof zoneW === 'number' ? { zoneW } : {}),
+          ...(typeof zoneH === 'number' ? { zoneH } : {}),
+          ...(typeof rx === 'number' ? { rx } : {}),
+          zones,
+          items
+        });
+      }
+    });
+
     const has3D = Boolean((camBlocks && camBlocks.length > 0) || bindings.some(b => b.type && b.type.startsWith('3d-')));
 
     return {
@@ -2470,6 +2568,7 @@
       ...(grids.length > 0 ? { grids } : {}),
       ...(clipTimelines.length > 0 ? { clipTimelines } : {}),
       ...(crosswords.length > 0 ? { crosswords } : {}),
+      ...(matchBoards.length > 0 ? { matchBoards } : {}),
       vars,
       inputs,
       uiControls,

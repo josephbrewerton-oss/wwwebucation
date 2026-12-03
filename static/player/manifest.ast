@@ -3,7 +3,7 @@
 ;; Zero-Alloc Linear WASM Registry
 (:manifest
   :registry "Cartridge Bytecode Registry"
-  :count 80
+  :count 81
   (:cartridges (
     (:cartridge
       :id "acid-alkali-titration"
@@ -92,6 +92,13 @@
       :stage "CATHOLIC LIFE"
       :oak-id "OAK-KS3-RE-011"
       :bytecode "bytecode/catholic-rites.astb")
+
+    (:cartridge
+      :id "cell-diagram-lab"
+      :type "App"
+      :title "Plant Cell Drag-and-Drop Diagram Lab"
+      :stage "KS3 BIOLOGY"
+      :bytecode "bytecode/cell-diagram-lab.astb")
 
     (:cartridge
       :id "church-tour"

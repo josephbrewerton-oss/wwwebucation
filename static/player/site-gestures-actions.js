@@ -672,6 +672,122 @@
       return false;
     }
 
+    // Declarative Drag-and-Drop Match / Label / Sort Actions (:match-board)
+    if (action.startsWith('match-')) {
+      const mbId = String(g.board || g.grid || (matchedEl && matchedEl.getAttribute && matchedEl.getAttribute('data-mb-id')) || '').trim();
+      const mb = this.engine.arcade && typeof this.engine.arcade.getMatchBoard === 'function'
+        ? this.engine.arcade.getMatchBoard(mbId)
+        : null;
+      if (!mb) return false;
+
+      if (action === 'match-pick') {
+        const itemId = String(g.item || g.val || (matchedEl && matchedEl.getAttribute && matchedEl.getAttribute('data-item-id')) || '').trim();
+        if (!itemId) return false;
+        const ptrPt = this._lastPointerSvgPt;
+        const ptrEv = this._lastPointerEvent;
+        if (ptrPt && matchedEl) {
+          mb.beginDrag(itemId, ptrPt.x, ptrPt.y);
+          this.isDragging = true;
+          this.dragMode = 'match-board';
+          this.dragTarget = matchedEl;
+          this._activeMatchBoard = mb;
+          this._activeMatchItemId = itemId;
+          this._matchDragStartSvg = { x: ptrPt.x, y: ptrPt.y };
+          this._matchDragMoved = false;
+          if (ptrEv && ptrEv.pointerId !== undefined && this.stageSvg && typeof this.stageSvg.setPointerCapture === 'function') {
+            try { this.stageSvg.setPointerCapture(ptrEv.pointerId); } catch {}
+          }
+          return true;
+        }
+        return mb.cancelDragToggleSelect(itemId);
+      }
+
+      if (action === 'match-drop-zone') {
+        const zoneId = String(g.zone || g.val || (matchedEl && matchedEl.getAttribute && matchedEl.getAttribute('data-zone-id')) || '').trim();
+        if (!zoneId) return false;
+        const res = mb.selectOrDropZone(zoneId);
+        if (res && res.complete) {
+          this._playToneSpec('523.25,659.25,783.99,1046.50');
+          if (typeof this._speakDeclarativeText === 'function') {
+            this._speakDeclarativeText('Brilliant work! Every label is matched correctly.');
+          }
+        } else if (res && res.bounced) {
+          this._playToneSpec('220,185');
+        } else if (res && res.placed) {
+          this._playToneSpec(res.correct ? '587.33,783.99' : '493.88');
+        }
+        return Boolean(res && res.acted);
+      }
+
+      if (action === 'match-return-tray') {
+        const itemId = String(g.item || (matchedEl && matchedEl.getAttribute && matchedEl.getAttribute('data-item-id')) || '').trim();
+        const ok = mb.returnItemToTray(itemId);
+        if (ok) this._playToneSpec('330');
+        return ok;
+      }
+
+      if (action === 'match-check') {
+        const res = mb.check();
+        if (res) {
+          if (res.allCorrect) {
+            this._playToneSpec('523.25,659.25,783.99,1046.50');
+            if (typeof this._speakDeclarativeText === 'function') {
+              this._speakDeclarativeText('Perfect score! All labels are matched accurately.');
+            }
+          } else if (res.wrongCount > 0) {
+            this._playToneSpec('220,196');
+          } else {
+            this._playToneSpec('523.25,659.25');
+          }
+        }
+        return true;
+      }
+
+      if (action === 'match-hint') {
+        const res = mb.hint();
+        if (res && res.changed) {
+          this._playToneSpec(res.complete ? '523.25,659.25,783.99,1046.50' : '587.33,783.99');
+          return true;
+        }
+        return false;
+      }
+
+      if (action === 'match-reveal') {
+        this._playToneSpec('440,554.37,659.25');
+        return mb.reveal();
+      }
+
+      if (action === 'match-reset') {
+        this._playToneSpec('330,261.63');
+        mb.reset();
+        return true;
+      }
+
+      if (action === 'match-next-item') {
+        return mb.selectNextItem(typeof g.delta === 'number' ? g.delta : 1);
+      }
+
+      if (action === 'match-next-zone') {
+        return mb.selectNextZone(typeof g.delta === 'number' ? g.delta : 1);
+      }
+
+      if (action === 'match-place-selected') {
+        const res = mb.placeSelectedInFocusedZone();
+        if (res && typeof res === 'object') {
+          if (res.complete) {
+            this._playToneSpec('523.25,659.25,783.99,1046.50');
+          } else if (res.bounced) {
+            this._playToneSpec('220,185');
+          } else if (res.placed) {
+            this._playToneSpec('587.33,783.99');
+          }
+        }
+        return Boolean(res);
+      }
+
+      return false;
+    }
+
     // Declarative Frame Timeline Control Actions (works with frame-timeline & legacy stage-timeline/swf_frame)
     if (
       action === 'timeline-play' ||

@@ -1,7 +1,7 @@
 {
   "version": "2.6.0",
-  "generatedAt": "2026-12-03T09:12:45.121Z",
-  "totalScenes": 80,
+  "generatedAt": "2026-12-03T09:40:40.354Z",
+  "totalScenes": 81,
   "inputDirs": [
     "static/cartridges"
   ],
@@ -1716,6 +1716,37 @@
       "bindingsCount": 23,
       "hasCheckpoints": true,
       "checkpointCount": 2
+    },
+    {
+      "id": "cell-diagram-lab",
+      "base": "cell-diagram-lab",
+      "type": "App",
+      "kind": "lab",
+      "isPlayableScene": true,
+      "title": "Plant Cell Drag-and-Drop Diagram Lab",
+      "stage": "KS3 BIOLOGY",
+      "duration": 12,
+      "oakId": "OAK-KS3-SCI-CELLDIAGR",
+      "oakUnit": "ks3-science-cell-diagram-lab",
+      "subject": "Science",
+      "has3D": false,
+      "nodes3DCount": 0,
+      "svgFile": "../cartridges/cell-diagram-lab.svg",
+      "astFile": "../cartridges/cell-diagram-lab.ast",
+      "astbFile": "../bytecode/cell-diagram-lab.astb",
+      "video": null,
+      "videoFit": "contain",
+      "hasVideo": false,
+      "isCore": true,
+      "featured": false,
+      "tier": "core",
+      "mount": "/curriculum/science/cell-diagram-lab",
+      "section": "Natural Sciences & Physics",
+      "keyframeCount": 0,
+      "subtitleCount": 0,
+      "bindingsCount": 4,
+      "hasCheckpoints": false,
+      "checkpointCount": 0
     },
     {
       "id": "domino-multiplication",

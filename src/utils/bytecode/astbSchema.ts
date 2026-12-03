@@ -299,6 +299,23 @@ export interface BytecodeCompiledScene {
     rx?: number;
     clues: Array<{ num?: number; dir: 'across' | 'down'; row: number; col: number; answer: string; hint: string }>;
   }>;
+  matchBoards?: Array<{
+    id: string;
+    zonesTarget?: string;
+    trayTarget?: string;
+    prefix?: string;
+    mode?: 'match' | 'bucket' | 'order';
+    instantCheck?: boolean;
+    snapBack?: boolean;
+    shuffle?: boolean;
+    itemW?: number;
+    itemH?: number;
+    zoneW?: number;
+    zoneH?: number;
+    rx?: number;
+    zones: Array<{ id: string; label: string; accept: string; x: number; y: number; w?: number; h?: number; capacity?: number; el?: string; hint?: string; color?: string }>;
+    items: Array<{ id: string; label: string; group: string; x: number; y: number; w?: number; h?: number; el?: string; hint?: string; color?: string }>;
+  }>;
   controls?: Record<string, any> | null;
   skills?: Array<any>;
   definedSkills?: string | Array<any>;

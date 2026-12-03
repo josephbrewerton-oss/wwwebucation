@@ -30,9 +30,9 @@ export interface CartridgeRegistryManifest {
 export const CARTRIDGE_CHECKSUMS: CartridgeRegistryManifest = {
   "version": "1.0.0",
   "issuer": "St Joseph's Catholic Primary School Curriculum Authority",
-  "generatedAt": "2026-12-03T09:11:27.923Z",
-  "totalCartridges": 80,
-  "masterChecksum": "3c262e207bec58077751fc3194ebffda9c3dad4eb769b6b77be6ef6bfe043470",
+  "generatedAt": "2026-12-03T09:38:56.472Z",
+  "totalCartridges": 81,
+  "masterChecksum": "d37dce3833622a8465f60cd72e5c6f541844e0781c1772aa83ec9925cb841f5b",
   "cartridges": {
     "acid-alkali-titration": {
       "id": "acid-alkali-titration",
@@ -208,6 +208,22 @@ export const CARTRIDGE_CHECKSUMS: CartridgeRegistryManifest = {
       "tier": "native",
       "authority": "St Joseph's Catholic Primary School Curriculum Authority",
       "seal": "3f60b202e2aacd7075542e7bbe126f87a8d118c9b21bfad5332392c807d153bf",
+      "certified": true
+    },
+    "cell-diagram-lab": {
+      "id": "cell-diagram-lab",
+      "title": "Plant Cell Drag-and-Drop Diagram Lab",
+      "stage": "KS3 BIOLOGY",
+      "type": "App",
+      "astSha256": "8838d1af62ddd52e5902465b8007e7d5bd7d8af721344e75f6b6dcff18e678ad",
+      "svgSha256": "66be6951bc3eed7107ea152fcc6a7a565319190d5963c6f21b27168df28f9d93",
+      "astbSha256": "ae7cbb7e104ac7adeb22e41ef062cb2d41801460c57673f03997ccb89422318e",
+      "astbBytes": 3237,
+      "astBytes": 3901,
+      "svgBytes": 12063,
+      "tier": "native",
+      "authority": "St Joseph's Catholic Primary School Curriculum Authority",
+      "seal": "7a69c7d326b5389c6ee2a472fe6abf7da26d405292d5f06063d9acd2e7ad82c5",
       "certified": true
     },
     "church-tour": {

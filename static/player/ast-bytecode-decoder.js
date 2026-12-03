@@ -727,6 +727,7 @@
             else if (extKey === 'grids' && Array.isArray(parsed)) scene.grids = parsed;
             else if (extKey === 'clipTimelines' && Array.isArray(parsed)) scene.clipTimelines = parsed;
             else if (extKey === 'crosswords' && Array.isArray(parsed)) scene.crosswords = parsed;
+            else if (extKey === 'matchBoards' && Array.isArray(parsed)) scene.matchBoards = parsed;
           } catch {}
           break;
         }

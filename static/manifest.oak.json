@@ -1,8 +1,8 @@
 {
   "version": "2.6.0",
   "authority": "St Joseph's Curriculum Portal & Oak National Academy Standards Alignment",
-  "generatedAt": "2026-12-03T09:12:45.128Z",
-  "totalCartridges": 80,
+  "generatedAt": "2026-12-03T09:40:40.360Z",
+  "totalCartridges": 81,
   "units": [
     {
       "unit": "portal-apparatus-showcase",
@@ -462,6 +462,15 @@
       "stage": "EYFS & LANGUAGES",
       "title": "Alphabet Basics: Paired Case & Sound Bridge",
       "cartridgeId": "alphabet-basics"
+    },
+    {
+      "unit": "ks3-science-cell-diagram-lab",
+      "oakId": "OAK-KS3-SCI-CELLDIAGR",
+      "subject": "Science",
+      "section": "Natural Sciences & Physics",
+      "stage": "KS3 BIOLOGY",
+      "title": "Plant Cell Drag-and-Drop Diagram Lab",
+      "cartridgeId": "cell-diagram-lab"
     },
     {
       "unit": "ks2-multiplication-arrays",
@@ -1789,6 +1798,26 @@
       "tier": "core",
       "hasCheckpoints": true,
       "checkpointCount": 2
+    },
+    {
+      "id": "cell-diagram-lab",
+      "base": "cell-diagram-lab",
+      "type": "App",
+      "title": "Plant Cell Drag-and-Drop Diagram Lab",
+      "stage": "KS3 BIOLOGY",
+      "oakId": "OAK-KS3-SCI-CELLDIAGR",
+      "oakUnit": "ks3-science-cell-diagram-lab",
+      "subject": "Science",
+      "section": "Natural Sciences & Physics",
+      "mount": "/curriculum/science/cell-diagram-lab",
+      "duration": 12,
+      "svgFile": "cartridges/cell-diagram-lab.svg",
+      "astFile": "cartridges/cell-diagram-lab.ast",
+      "astbFile": "bytecode/cell-diagram-lab.astb",
+      "isCore": true,
+      "tier": "core",
+      "hasCheckpoints": false,
+      "checkpointCount": 0
     },
     {
       "id": "domino-multiplication",
