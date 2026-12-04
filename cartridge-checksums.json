@@ -1,9 +1,9 @@
 {
   "version": "1.0.0",
   "issuer": "St Joseph's Catholic Primary School Curriculum Authority",
-  "generatedAt": "2026-12-04T11:41:52.294Z",
+  "generatedAt": "2026-12-04T12:43:16.156Z",
   "totalCartridges": 82,
-  "masterChecksum": "f857bd7d28444a32a8ecc59a03ec57361b5723739894c9021d64921f91aebd1b",
+  "masterChecksum": "8956d0f65f633f0c919a24bf7607c6a31746a2fd03d70d826024d62ea6f72494",
   "cartridges": {
     "acid-alkali-titration": {
       "id": "acid-alkali-titration",
@@ -282,15 +282,15 @@
       "title": "150-in-1 Electronic Project Lab (DC, AC, Radio & Swappable ICs)",
       "stage": "KS3/KS4 ELECTRONICS & PHYSICS",
       "type": "Sim",
-      "astSha256": "f01e30b27856bcb31312c892b1a1d94d815314ff5853e985392a256bdf4406bc",
-      "svgSha256": "d92dcbbe63a4f42654c9e9fd401d9d6087cc2a273920d3c9e968a454350ef921",
-      "astbSha256": "0a0543cc0f26292a4b233f55e0c137ec9f14ae09d6f612dbbe5195922f682890",
-      "astbBytes": 20026,
-      "astBytes": 21537,
-      "svgBytes": 50372,
+      "astSha256": "b5d55ac8af1d2e6edfa4bd57cef280f0ced36aae74ef57d171e7ecf8fb130877",
+      "svgSha256": "65bbdb1fbef5737de5b702fc4a8344f5df4378862d5106adc54467a32163c283",
+      "astbSha256": "29a5c403466390102e471e3b36c2ac365e3e43dc33aa9d6cd5492078ee5216b6",
+      "astbBytes": 20065,
+      "astBytes": 21561,
+      "svgBytes": 51007,
       "tier": "native",
       "authority": "St Joseph's Catholic Primary School Curriculum Authority",
-      "seal": "710b632182b5f3cf0630705a2f72ce65c46cc6d8979c3d79b5859b05cf1e7acc",
+      "seal": "77877280aafab8d985cec8018574d6caf45c63720fed3e6e0535e434bfc30d5e",
       "certified": true
     },
     "enzyme-denaturation": {

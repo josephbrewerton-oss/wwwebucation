@@ -544,7 +544,7 @@
         (:key       :code "Enter"             :action "match-place-selected"  :board "{{board}}")
         (:key       :code "Space"             :action "match-check"           :board "{{board}}")
         (:key       :code "Backspace"         :action "match-return-tray"     :board "{{board}}")
-        (:key       :code "Escape"            :action "match-return-tray"     :board "{{board}}"))
+        (:key       :code "Escape"            :action "match-return-tray"     :board "{{board}}")))
     (:skill :id "electronic-lab"
       :board "lab_150"
       :prefix "cl"
@@ -571,11 +571,18 @@
         (:var :name "{{prefix}}ViewId"        :val "full")
         (:var :name "{{prefix}}ZoomLevel"     :val 1)
         (:var :name "{{prefix}}SelectedTerm"  :val "")
+        (:var :name "{{prefix}}IcId"          :val "ne555")
+        (:var :name "{{prefix}}IcName"        :val "NE555")
+        (:var :name "{{prefix}}IcSubtitle"    :val "Timer / Osc")
+        (:var :name "{{prefix}}IcDesc"        :val "Classic 8-pin RC Timer & Oscillator IC")
+        (:var :name "{{prefix}}CounterStep"   :val 0)
         (:var :name "{{prefix}}Status"        :val "Tap two numbered brass springs to clip a jumper wire — or press Auto-Wire!"))
       (:gestures
         (:clickable :target ".cl-terminal"      :action "circuit-tap-terminal"  :board "{{board}}")
         (:clickable :target ".cl-wire"          :action "circuit-remove-wire"   :board "{{board}}")
+        (:clickable :target ".cl-seq-chip"      :action "circuit-toggle-wire"   :board "{{board}}")
         (:clickable :target ".cl-view-btn"      :action "circuit-zoom"          :board "{{board}}")
+        (:clickable :target ".cl-ic-btn"        :action "circuit-select-ic"     :board "{{board}}")
         (:clickable :target "#cl-btn-zoom-in"   :action "circuit-zoom-step"     :board "{{board}}" :delta 1)
         (:clickable :target "#cl-btn-zoom-out"  :action "circuit-zoom-step"     :board "{{board}}" :delta -1)
         (:clickable :target "#cl-btn-zoom-full" :action "circuit-zoom"          :board "{{board}}" :val "full")

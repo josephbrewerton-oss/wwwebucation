@@ -2910,8 +2910,11 @@
       this.activeViewId = this.views[0] ? this.views[0].id : 'full';
       this.statusMsg = 'Tap any numbered brass spring, then tap another spring to clip a jumper wire!';
 
-      this._vbCur = [0, 0, 800, 480];
-      this._vbTarget = [0, 0, 800, 480];
+      const fullView = this.views[0] || { id: 'full', x: 0, y: 0, w: 800, h: 480 };
+      this._fullW = fullView.w || 800;
+      this._fullH = fullView.h || 480;
+      this._vbCur = [fullView.x || 0, fullView.y || 0, this._fullW, this._fullH];
+      this._vbTarget = [fullView.x || 0, fullView.y || 0, this._fullW, this._fullH];
       this._vbAnimId = 0;
 
       this._elapsed = 0;
@@ -2946,6 +2949,7 @@
       this.terminalsRoot = null;
       this.wiresRoot = null;
       this.icSocketRoot = null;
+      this.checklistRoot = null;
       this._icPinDots = [];
       this.termDom = new Map();
 
@@ -3041,6 +3045,7 @@
         }
       }
       this.icSocketRoot = _queryStageEl(this.stageSvg, this.config.icSocketTarget || '#cl-ic-socket-root');
+      this.checklistRoot = _queryStageEl(this.stageSvg, this.config.checklistTarget || '#cl-checklist-root');
       this._renderIcChip();
       this._renderWires();
     }
@@ -3351,6 +3356,101 @@
         this.statusMsg = `#${proj.num} ${proj.title}: ${matched}/${req} wires clipped. ${proj.hint}`;
       }
       this._renderTerminals();
+      this._renderChecklist(uf);
+    }
+
+    _renderChecklist(ufArg) {
+      if (!this.checklistRoot || typeof document === 'undefined') return;
+      while (this.checklistRoot.firstChild) this.checklistRoot.removeChild(this.checklistRoot.firstChild);
+      const proj = this.projects[this.projectIdx];
+      if (!proj || !Array.isArray(proj.wires) || proj.wires.length === 0) return;
+
+      const uf = ufArg || this._buildNetUnionFind();
+      const count = proj.wires.length;
+      const startX = 114;
+      const availW = 660;
+      const gap = 5;
+      const chipW = Math.min(88, Math.max(46, Math.floor((availW - gap * (count - 1)) / count)));
+      const chipY = 450;
+      const chipH = 22;
+
+      let markedNext = false;
+      for (let i = 0; i < count; i++) {
+        const pair = proj.wires[i];
+        const a = String(pair[0]);
+        const b = String(pair[1]);
+        const done = uf.sameNet(a, b);
+        const isNext = !done && !markedNext;
+        if (isNext) markedNext = true;
+
+        const ta = this.termById.get(a);
+        const tb = this.termById.get(b);
+        const labelA = ta ? ta.label : a;
+        const labelB = tb ? tb.label : b;
+        const x = startX + i * (chipW + gap);
+
+        const g = document.createElementNS(SVG_NS, 'g');
+        g.setAttribute('class', 'cl-seq-chip');
+        g.setAttribute('data-cl-id', this.id);
+        g.setAttribute('data-wire-a', a);
+        g.setAttribute('data-wire-b', b);
+        g.setAttribute('role', 'button');
+        g.setAttribute('tabindex', '0');
+        g.setAttribute('aria-label', `${done ? 'Wired' : 'Click to clip'} jumper ${a} to ${b}: ${labelA} to ${labelB}`);
+        if (g.style) g.style.cursor = 'pointer';
+
+        const rect = document.createElementNS(SVG_NS, 'rect');
+        rect.setAttribute('x', String(x));
+        rect.setAttribute('y', String(chipY));
+        rect.setAttribute('width', String(chipW));
+        rect.setAttribute('height', String(chipH));
+        rect.setAttribute('rx', '4');
+        rect.setAttribute('fill', done ? '#064e3b' : (isNext ? '#451a03' : '#1e293b'));
+        rect.setAttribute('stroke', done ? '#34d399' : (isNext ? '#facc15' : '#475569'));
+        rect.setAttribute('stroke-width', isNext ? '1.5' : '1.1');
+        g.appendChild(rect);
+
+        const txt = document.createElementNS(SVG_NS, 'text');
+        txt.setAttribute('x', String(x + chipW * 0.5));
+        txt.setAttribute('y', String(chipY + 14.5));
+        txt.setAttribute('text-anchor', 'middle');
+        txt.setAttribute('font-family', 'monospace');
+        txt.setAttribute('font-size', chipW >= 62 ? '9.2' : '8.2');
+        txt.setAttribute('font-weight', done || isNext ? '900' : '700');
+        txt.setAttribute('fill', done ? '#a7f3d0' : (isNext ? '#fef08a' : '#cbd5e1'));
+        txt.setAttribute('pointer-events', 'none');
+        txt.textContent = `${done ? '✓' : (isNext ? '▸' : '○')} ${a}–${b}`;
+        g.appendChild(txt);
+
+        this.checklistRoot.appendChild(g);
+      }
+    }
+
+    toggleWirePair(aRaw, bRaw) {
+      const a = String(aRaw || '');
+      const b = String(bRaw || '');
+      if (!this.termById.has(a) || !this.termById.has(b) || a === b) return { acted: false };
+      this._unlockAudio();
+      this.selectedTermId = '';
+      const key = this._wireKey(a, b);
+      const ta = this.termById.get(a);
+      const tb = this.termById.get(b);
+      if (this.wireSet.has(key)) {
+        this.removeWire(key);
+        this.statusMsg = `Unclipped jumper ${a}–${b} (${ta.label} ↔ ${tb.label}).`;
+        this._syncVars();
+        return { acted: true, removed: key, ready: this._circuitReady === 1 };
+      }
+      const color = CIRCUIT_WIRE_PALETTE[this.wires.length % CIRCUIT_WIRE_PALETTE.length];
+      this.wires.push({ key, a, b, color });
+      this.wireSet.add(key);
+      this._renderWires();
+      this._evaluateTopology();
+      if (!this._circuitReady && !this._isShort) {
+        this.statusMsg = `Clipped jumper ${a}–${b} (${ta.label} ↔ ${tb.label}) — ${this._matchedWires}/${this._requiredWires} complete.`;
+      }
+      this._syncVars();
+      return { acted: true, added: key, ready: this._circuitReady === 1, short: this._isShort === 1 };
     }
 
     tapTerminal(termId) {
@@ -3499,15 +3599,17 @@
       const factor = dir > 0 ? 0.72 : 1.38;
       const curW = this._vbTarget[2];
       const curH = this._vbTarget[3];
-      const nextW = Math.max(220, Math.min(800, curW * factor));
-      const nextH = Math.max(132, Math.min(480, nextW * (480 / 800)));
+      const maxW = this._fullW || 800;
+      const maxH = this._fullH || 480;
+      const nextW = Math.max(220, Math.min(maxW, curW * factor));
+      const nextH = Math.max(132, Math.min(maxH, nextW * (maxH / maxW)));
       const cx = this._vbTarget[0] + curW * 0.5;
       const cy = this._vbTarget[1] + curH * 0.5;
-      this._vbTarget[0] = Math.max(0, Math.min(800 - nextW, cx - nextW * 0.5));
-      this._vbTarget[1] = Math.max(0, Math.min(480 - nextH, cy - nextH * 0.5));
+      this._vbTarget[0] = Math.max(0, Math.min(maxW - nextW, cx - nextW * 0.5));
+      this._vbTarget[1] = Math.max(0, Math.min(maxH - nextH, cy - nextH * 0.5));
       this._vbTarget[2] = nextW;
       this._vbTarget[3] = nextH;
-      this.activeViewId = nextW >= 795 ? 'full' : 'custom';
+      this.activeViewId = nextW >= maxW - 5 ? 'full' : 'custom';
       this._kickViewTween();
       this._syncVars();
       return true;
@@ -4070,7 +4172,7 @@
         this._vbAnimId = 0;
       }
       if (this.stageSvg) {
-        this.stageSvg.setAttribute('viewBox', '0 0 800 480');
+        this.stageSvg.setAttribute('viewBox', `0 0 ${this._fullW || 800} ${this._fullH || 480}`);
       }
       try {
         if (this._osc) { this._osc.stop(); this._osc.disconnect(); }
@@ -4086,6 +4188,7 @@
       if (this.terminalsRoot) while (this.terminalsRoot.firstChild) this.terminalsRoot.removeChild(this.terminalsRoot.firstChild);
       if (this.wiresRoot) while (this.wiresRoot.firstChild) this.wiresRoot.removeChild(this.wiresRoot.firstChild);
       if (this.icSocketRoot) while (this.icSocketRoot.firstChild) this.icSocketRoot.removeChild(this.icSocketRoot.firstChild);
+      if (this.checklistRoot) while (this.checklistRoot.firstChild) this.checklistRoot.removeChild(this.checklistRoot.firstChild);
       this._icPinDots = [];
       this.termDom.clear();
     }

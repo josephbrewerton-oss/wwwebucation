@@ -876,6 +876,20 @@
         }
         return false;
       }
+
+      if (action === 'circuit-toggle-wire') {
+        const a = String((matchedEl && matchedEl.getAttribute && matchedEl.getAttribute('data-wire-a')) || '').trim();
+        const b = String((matchedEl && matchedEl.getAttribute && matchedEl.getAttribute('data-wire-b')) || '').trim();
+        if (a && b && typeof cl.toggleWirePair === 'function') {
+          const res = cl.toggleWirePair(a, b);
+          if (res && res.short) this._playToneSpec('196,155');
+          else if (res && res.ready) this._playToneSpec('523.25,659.25,783.99');
+          else if (res && res.added) this._playToneSpec('587.33,783.99');
+          else if (res && res.removed) this._playToneSpec('330,261.63');
+          return Boolean(res && res.acted);
+        }
+        return false;
+      }
       return false;
     }
 
