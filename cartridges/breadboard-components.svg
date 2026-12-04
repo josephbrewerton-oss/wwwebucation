@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 480" width="800" height="480" role="img" aria-label="Interactive Solderless Breadboard and Ohm's Law Circuit Lab">
   <defs>
-    <pattern id="tie-grid-left" width="20" height="20" patternUnits="userSpaceOnUse">
+    <pattern id="tie-grid-holes" width="20" height="20" patternUnits="userSpaceOnUse">
       <rect x="6" y="6" width="8" height="8" rx="1.5" fill="#1e293b" />
       <rect x="8" y="8" width="4" height="4" fill="#0f172a" />
     </pattern>
@@ -11,220 +11,333 @@
     </radialGradient>
   </defs>
 
-  <!-- Dark Navy Workbench Backdrop -->
+  <!-- Dark Engineering Workbench Backdrop -->
   <rect width="800" height="480" fill="#0b1320" aria-hidden="true" />
 
   <!-- ========================================================= -->
   <!-- LEFT PANEL: SOLDERLESS BREADBOARD                         -->
   <!-- ========================================================= -->
   <g id="breadboard-panel">
-    <rect x="30" y="30" width="350" height="420" rx="12" fill="#f1ede4" stroke="#cbd5e1" stroke-width="2"
-          data-pedagogical="Solderless Breadboard: Vertical side rails distribute +5V power (red) and Ground (blue). Horizontal 5-hole strips connect component legs internally across each row." />
+    <rect x="24" y="24" width="358" height="432" rx="12" fill="#f1ede4" stroke="#cbd5e1" stroke-width="2"
+          data-pedagogical="Solderless Breadboard: Vertical side rails carry +5V power (red) and Ground (blue). Horizontal 5-hole copper strips connect component legs internally across each row." />
 
-    <!-- Power Rail Polarity Labels & Column Coordinates -->
+    <!-- Power Rail Polarity Labels & Column Coordinates (Aligned to x=10 mod 20 hole centers) -->
     <g font-family="monospace" font-size="9" font-weight="700" text-anchor="middle" aria-hidden="true">
-      <text x="52" y="44" fill="#dc2626">+</text>
-      <text x="72" y="44" fill="#2563eb">−</text>
-      <text x="102" y="44" fill="#94a3b8">a</text>
-      <text x="122" y="44" fill="#94a3b8">b</text>
-      <text x="142" y="44" fill="#94a3b8">c</text>
-      <text x="162" y="44" fill="#94a3b8">d</text>
-      <text x="182" y="44" fill="#94a3b8">e</text>
-      <text x="236" y="44" fill="#94a3b8">f</text>
-      <text x="256" y="44" fill="#94a3b8">g</text>
-      <text x="276" y="44" fill="#94a3b8">h</text>
-      <text x="296" y="44" fill="#94a3b8">i</text>
-      <text x="316" y="44" fill="#94a3b8">j</text>
+      <text x="50" y="39" fill="#dc2626">+</text>
+      <text x="70" y="39" fill="#2563eb">−</text>
+      <text x="110" y="39" fill="#94a3b8">a</text>
+      <text x="130" y="39" fill="#94a3b8">b</text>
+      <text x="150" y="39" fill="#94a3b8">c</text>
+      <text x="170" y="39" fill="#94a3b8">d</text>
+      <text x="190" y="39" fill="#94a3b8">e</text>
+      <text x="230" y="39" fill="#94a3b8">f</text>
+      <text x="250" y="39" fill="#94a3b8">g</text>
+      <text x="270" y="39" fill="#94a3b8">h</text>
+      <text x="290" y="39" fill="#94a3b8">i</text>
+      <text x="310" y="39" fill="#94a3b8">j</text>
+    </g>
+
+    <!-- Row Numbers -->
+    <g font-family="monospace" font-size="8.5" font-weight="700" text-anchor="end" fill="#94a3b8" aria-hidden="true">
+      <text x="96" y="113">4</text>
+      <text x="96" y="213">9</text>
+      <text x="96" y="233">10</text>
+      <text x="96" y="313">14</text>
     </g>
 
     <!-- Power Rail Bus Lines -->
-    <line x1="52" y1="48" x2="52" y2="424" stroke="#ef4444" stroke-width="2.5" aria-hidden="true" />
-    <line x1="72" y1="48" x2="72" y2="424" stroke="#3b82f6" stroke-width="2.5" aria-hidden="true" />
+    <line x1="50" y1="44" x2="50" y2="404" stroke="#ef4444" stroke-width="2.5" aria-hidden="true" />
+    <line x1="70" y1="44" x2="70" y2="404" stroke="#3b82f6" stroke-width="2.5" aria-hidden="true" />
 
     <!-- Center DIP Isolation Trench -->
-    <rect x="200" y="32" width="18" height="394" fill="#dfd9ce" aria-hidden="true" />
+    <rect x="202" y="28" width="16" height="384" fill="#dfd9ce" aria-hidden="true" />
 
-    <!-- Internal Copper Strip Highlights (Bound via :for r (0 2)) -->
+    <!-- Internal Copper Strip Highlights (Bound via :for r (0 3)) -->
     <g id="bus-highlights" aria-hidden="true">
-      <rect id="bus-row-0" x="92" y="102" width="234" height="16" rx="4" fill="#22c55e" opacity="0.08" />
-      <rect id="bus-row-1" x="226" y="202" width="100" height="16" rx="4" fill="#22c55e" opacity="0.08" />
-      <rect id="bus-row-2" x="92" y="302" width="234" height="16" rx="4" fill="#22c55e" opacity="0.08" />
+      <rect id="bus-row-0" x="102" y="102" width="96" height="16" rx="4" fill="#22c55e" opacity="0.08" />
+      <rect id="bus-row-1" x="222" y="102" width="96" height="16" rx="4" fill="#22c55e" opacity="0.08" />
+      <rect id="bus-row-2" x="222" y="202" width="96" height="36" rx="4" fill="#22c55e" opacity="0.08" />
+      <rect id="bus-row-3" x="102" y="302" width="216" height="16" rx="4" fill="#22c55e" opacity="0.08" />
     </g>
 
     <!-- Tie-Point Hole Matrices -->
-    <rect x="42" y="50" width="40" height="372" fill="url(#tie-grid-left)" aria-hidden="true" />
-    <rect x="92" y="50" width="100" height="372" fill="url(#tie-grid-left)" aria-hidden="true" />
-    <rect x="226" y="50" width="100" height="372" fill="url(#tie-grid-left)" aria-hidden="true" />
+    <rect x="40" y="42" width="40" height="360" fill="url(#tie-grid-holes)" aria-hidden="true" />
+    <rect x="100" y="42" width="100" height="360" fill="url(#tie-grid-holes)" aria-hidden="true" />
+    <rect x="220" y="42" width="100" height="360" fill="url(#tie-grid-holes)" aria-hidden="true" />
 
-    <!-- Pre-Wired Breadboard Jumper Traces -->
+    <!-- Pre-Wired Breadboard Return & Series Traces -->
     <g id="jumper-wires" fill="none" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-      <!-- +5V rail to Row 4 left bus -->
-      <path id="wire-pos" d="M 52 110 L 150 110" stroke="#ef4444" stroke-width="3.5" opacity="0.9" />
-      <circle cx="52" cy="110" r="3.5" fill="#dc2626" />
-      <circle cx="150" cy="110" r="3" fill="#dc2626" />
-
       <!-- Row 4 right bus down to Row 9 LED anode bus -->
-      <path id="wire-mid-1" d="M 250 110 L 348 110 L 348 210 L 250 210" stroke="#f59e0b" stroke-width="3.5" opacity="0.88" />
-      <circle cx="250" cy="110" r="3" fill="#d97706" />
+      <path id="wire-mid-1" d="M 290 110 L 352 110 L 352 210 L 250 210" stroke="#f59e0b" stroke-width="3.5" opacity="0.9" />
+      <circle cx="290" cy="110" r="3" fill="#d97706" />
       <circle cx="250" cy="210" r="3" fill="#d97706" />
 
       <!-- Row 10 LED cathode bus down to Row 14 switch right bus -->
-      <path id="wire-mid-2" d="M 266 226 L 348 226 L 348 310 L 240 310" stroke="#10b981" stroke-width="3.5" opacity="0.88" />
-      <circle cx="266" cy="226" r="3" fill="#059669" />
-      <circle cx="240" cy="310" r="3" fill="#059669" />
+      <path id="wire-mid-2" d="M 270 230 L 352 230 L 352 310 L 270 310" stroke="#10b981" stroke-width="3.5" opacity="0.9" />
+      <circle cx="270" cy="230" r="3" fill="#059669" />
+      <circle cx="270" cy="310" r="3" fill="#059669" />
 
       <!-- Row 14 switch left bus back to Blue GND rail -->
-      <path id="wire-gnd" d="M 160 310 L 72 310" stroke="#3b82f6" stroke-width="3.5" opacity="0.9" />
-      <circle cx="160" cy="310" r="3" fill="#2563eb" />
-      <circle cx="72" cy="310" r="3.5" fill="#2563eb" />
+      <path id="wire-gnd" d="M 150 310 L 70 310" stroke="#3b82f6" stroke-width="3.5" opacity="0.92" />
+      <circle cx="150" cy="310" r="3" fill="#2563eb" />
+      <circle cx="70" cy="310" r="3.5" fill="#2563eb" />
     </g>
 
-    <!-- Target Drop Guides for the 3 Series Components -->
-    <g id="drop-guides" font-family="monospace" font-size="9" font-weight="700" text-anchor="middle" aria-hidden="true">
-      <g id="slot-resistor">
-        <rect id="slot-resistor-box" x="142" y="92" width="116" height="36" rx="6" fill="#0ea5e9" fill-opacity="0.08" stroke="#0284c7" stroke-width="1.5" stroke-dasharray="4 3" />
-        <text x="200" y="87" fill="#475569">1. RESISTOR</text>
+    <!-- 4 Snap-Fit Match-Board Target Drop Zones (:el bindings) -->
+    <g id="drop-guides" font-family="monospace" font-size="8.5" font-weight="800" text-anchor="middle">
+      <g id="slot-jumper" data-pedagogical="Slot 1 (+5V Feed Jumper): Connects the red +5V power rail into Row 4 so current can enter the resistor.">
+        <rect id="slot-jumper-box" x="46" y="94" width="108" height="32" rx="6" fill="#ef4444" fill-opacity="0.10" stroke="#dc2626" stroke-width="1.6" stroke-dasharray="4 3" />
+        <text x="100" y="88" fill="#475569" pointer-events="none">1. +5V JUMPER</text>
       </g>
-      <g id="slot-led">
-        <rect id="slot-led-box" x="230" y="160" width="56" height="74" rx="6" fill="#ef4444" fill-opacity="0.08" stroke="#dc2626" stroke-width="1.5" stroke-dasharray="4 3" />
-        <text x="258" y="154" fill="#475569">2. LED</text>
+      <g id="slot-resistor" data-pedagogical="Slot 2 (Current-Limiting Resistor): Bridges the center DIP trench on Row 4 to limit current via Ohm's Law I = (Vs − Vf) / R.">
+        <rect id="slot-resistor-box" x="166" y="93" width="108" height="34" rx="6" fill="#0ea5e9" fill-opacity="0.10" stroke="#0284c7" stroke-width="1.6" stroke-dasharray="4 3" />
+        <text x="220" y="87" fill="#475569" pointer-events="none">2. RESISTOR</text>
       </g>
-      <g id="slot-switch">
-        <rect id="slot-switch-box" x="152" y="286" width="96" height="48" rx="6" fill="#10b981" fill-opacity="0.08" stroke="#059669" stroke-width="1.5" stroke-dasharray="4 3" />
-        <text x="200" y="346" fill="#475569">3. SWITCH</text>
+      <g id="slot-led" data-pedagogical="Slot 3 (Forward-Biased LED): Anode (+) enters Row 9 from the resistor; cathode (−) leaves Row 10 toward the switch.">
+        <rect id="slot-led-box" x="232" y="162" width="56" height="72" rx="6" fill="#f43f5e" fill-opacity="0.10" stroke="#e11d48" stroke-width="1.6" stroke-dasharray="4 3" />
+        <text x="260" y="155" fill="#475569" pointer-events="none">3. LED</text>
+      </g>
+      <g id="slot-switch" data-pedagogical="Slot 4 (Tactile Switch): Bridges Row 14 across the center trench; pressing it completes the path to the blue GND rail.">
+        <rect id="slot-switch-box" x="162" y="286" width="96" height="48" rx="6" fill="#10b981" fill-opacity="0.10" stroke="#059669" stroke-width="1.6" stroke-dasharray="4 3" />
+        <text x="210" y="346" fill="#475569" pointer-events="none">4. TACTILE SWITCH</text>
       </g>
     </g>
 
     <!-- Animated Current Flow Beads (Active only when circuitClosed = 1 via :when + :for) -->
     <g id="current-flow-layer" display="none" aria-hidden="true">
-      <circle id="electron-dot-0" cx="52" cy="110" r="4" fill="#38bdf8" stroke="#0b1320" stroke-width="1" />
-      <circle id="electron-dot-1" cx="52" cy="110" r="4" fill="#38bdf8" stroke="#0b1320" stroke-width="1" />
-      <circle id="electron-dot-2" cx="52" cy="110" r="4" fill="#38bdf8" stroke="#0b1320" stroke-width="1" />
-      <circle id="electron-dot-3" cx="52" cy="110" r="4" fill="#38bdf8" stroke="#0b1320" stroke-width="1" />
-      <circle id="electron-dot-4" cx="52" cy="110" r="4" fill="#38bdf8" stroke="#0b1320" stroke-width="1" />
-      <circle id="electron-dot-5" cx="52" cy="110" r="4" fill="#38bdf8" stroke="#0b1320" stroke-width="1" />
-      <circle id="electron-dot-6" cx="52" cy="110" r="4" fill="#38bdf8" stroke="#0b1320" stroke-width="1" />
-      <circle id="electron-dot-7" cx="52" cy="110" r="4" fill="#38bdf8" stroke="#0b1320" stroke-width="1" />
+      <circle id="electron-dot-0" cx="50" cy="110" r="4" fill="#38bdf8" stroke="#0b1320" stroke-width="1" />
+      <circle id="electron-dot-1" cx="50" cy="110" r="4" fill="#38bdf8" stroke="#0b1320" stroke-width="1" />
+      <circle id="electron-dot-2" cx="50" cy="110" r="4" fill="#38bdf8" stroke="#0b1320" stroke-width="1" />
+      <circle id="electron-dot-3" cx="50" cy="110" r="4" fill="#38bdf8" stroke="#0b1320" stroke-width="1" />
+      <circle id="electron-dot-4" cx="50" cy="110" r="4" fill="#38bdf8" stroke="#0b1320" stroke-width="1" />
+      <circle id="electron-dot-5" cx="50" cy="110" r="4" fill="#38bdf8" stroke="#0b1320" stroke-width="1" />
+      <circle id="electron-dot-6" cx="50" cy="110" r="4" fill="#38bdf8" stroke="#0b1320" stroke-width="1" />
+      <circle id="electron-dot-7" cx="50" cy="110" r="4" fill="#38bdf8" stroke="#0b1320" stroke-width="1" />
     </g>
 
     <!-- Bottom Board Status Banners (Screen-Reader Safe display toggling + :when guards) -->
     <g id="status-open-badge" display="inline">
-      <rect x="44" y="424" width="322" height="20" rx="5" fill="#e2e8f0" stroke="#94a3b8" stroke-width="1" />
-      <text id="status-open-text" x="205" y="438" font-family="monospace" font-size="10.5" font-weight="700" text-anchor="middle" fill="#334155">0/3 PARTS SEATED • DRAG PARTS TO BOARD</text>
+      <rect x="38" y="422" width="330" height="22" rx="6" fill="#e2e8f0" stroke="#94a3b8" stroke-width="1.2" />
+      <text id="status-open-text" x="203" y="437" font-family="monospace" font-size="10" font-weight="800" text-anchor="middle" fill="#334155">0/4 PARTS SEATED • DRAG OR TAP PARTS</text>
     </g>
     <g id="status-safe-badge" display="none">
-      <rect id="status-safe-rect" x="44" y="424" width="322" height="20" rx="5" fill="#052e16" stroke="#22c55e" stroke-width="1.5" />
-      <text id="status-safe-text" x="205" y="438" font-family="monospace" font-size="10.5" font-weight="700" text-anchor="middle" fill="#4ade80">✓ SAFE CIRCUIT • LED GLOWING</text>
+      <rect id="status-safe-rect" x="38" y="422" width="330" height="22" rx="6" fill="#052e16" stroke="#22c55e" stroke-width="1.5" />
+      <text id="status-safe-text" x="203" y="437" font-family="monospace" font-size="10" font-weight="800" text-anchor="middle" fill="#4ade80">✓ SAFE CIRCUIT • LED GLOWING</text>
     </g>
     <g id="status-warn-badge" display="none">
-      <rect id="status-warn-rect" x="44" y="424" width="322" height="20" rx="5" fill="#450a0a" stroke="#ef4444" stroke-width="1.5" />
-      <text id="status-warn-text" x="205" y="438" font-family="monospace" font-size="10.5" font-weight="700" text-anchor="middle" fill="#fca5a5">⚠ OVER-CURRENT (&gt;25 mA) • RAISE R</text>
+      <rect id="status-warn-rect" x="38" y="422" width="330" height="22" rx="6" fill="#450a0a" stroke="#ef4444" stroke-width="1.5" />
+      <text id="status-warn-text" x="203" y="437" font-family="monospace" font-size="10" font-weight="800" text-anchor="middle" fill="#fca5a5">⚠ OVER-CURRENT (&gt;25 mA) • RAISE R</text>
     </g>
   </g>
 
   <!-- ========================================================= -->
-  <!-- RIGHT TOP PANEL: COMPONENT PALETTE                        -->
+  <!-- RIGHT TOP PANEL: COMPONENT PALETTE & WORKBENCH CONTROLS   -->
   <!-- ========================================================= -->
   <g id="palette-panel">
-    <rect x="415" y="30" width="355" height="310" rx="12" fill="#131c2e" stroke="#1e293b" stroke-width="2" />
-    <text x="435" y="56" font-family="system-ui, sans-serif" font-size="12.5" font-weight="700" letter-spacing="0.9" fill="#94a3b8">COMPONENT PALETTE (DRAG TO BOARD)</text>
+    <rect id="mb-tray-bg" x="398" y="24" width="378" height="288" rx="12" fill="#131c2e" stroke="#1e293b" stroke-width="2" />
+    <text x="414" y="45" font-family="system-ui, sans-serif" font-size="11.5" font-weight="800" letter-spacing="0.8" fill="#94a3b8">COMPONENT TRAY (DRAG OR TAP TO SEAT)</text>
+    <text id="bb-progress-pill" x="762" y="45" font-family="monospace" font-size="11" font-weight="800" text-anchor="end" fill="#38bdf8">0 / 4 SEATED</text>
 
-    <!-- Subtle Home Bay Wells -->
-    <g fill="#0f172a" stroke="#1e293b" stroke-width="1" stroke-dasharray="3 3" aria-hidden="true">
-      <rect x="445" y="68" width="122" height="44" rx="6" />
-      <rect x="445" y="156" width="122" height="76" rx="6" />
-      <rect x="445" y="256" width="122" height="48" rx="6" />
+    <!-- 4 Component Home Bay Wells -->
+    <g fill="#0b1320" stroke="#1e293b" stroke-width="1" stroke-dasharray="3 3" aria-hidden="true">
+      <rect x="414" y="54" width="112" height="36" rx="6" />
+      <rect x="414" y="98" width="112" height="38" rx="6" />
+      <rect x="414" y="144" width="112" height="68" rx="6" />
+      <rect x="414" y="218" width="112" height="46" rx="6" />
     </g>
 
-    <!-- Dynamic Palette Labels & Placement Badges (Bound via :for b (0 2)) -->
-    <text id="palette-res-label" x="580" y="88" font-family="monospace" font-size="13" font-weight="700" fill="#cbd5e1">220Ω Resistor</text>
-    <text id="palette-check-0" x="580" y="104" font-family="monospace" font-size="10.5" fill="#64748b">○ In Palette</text>
+    <!-- Dynamic Component Labels & Per-Part Status Badges -->
+    <text id="palette-jmp-label" x="538" y="69" font-family="monospace" font-size="12" font-weight="700" fill="#e2e8f0">+5V Power Jumper</text>
+    <text id="palette-check-0" x="538" y="84" font-family="monospace" font-size="10" fill="#64748b">○ In Tray • Feed Row 4</text>
 
-    <text id="palette-led-label" x="580" y="188" font-family="monospace" font-size="13" font-weight="700" fill="#cbd5e1">Red LED (2.0V Vf)</text>
-    <text id="palette-check-1" x="580" y="204" font-family="monospace" font-size="10.5" fill="#64748b">○ In Palette</text>
+    <text id="palette-res-label" x="538" y="114" font-family="monospace" font-size="12" font-weight="700" fill="#e2e8f0">220Ω Resistor</text>
+    <text id="palette-check-1" x="538" y="129" font-family="monospace" font-size="10" fill="#64748b">○ In Tray • Limits Current</text>
 
-    <text id="palette-sw-label" x="580" y="278" font-family="monospace" font-size="13" font-weight="700" fill="#cbd5e1">Tactile Switch</text>
-    <text id="palette-check-2" x="580" y="294" font-family="monospace" font-size="10.5" fill="#64748b">○ In Palette • OPEN</text>
+    <text id="palette-led-label" x="538" y="172" font-family="monospace" font-size="12" font-weight="700" fill="#e2e8f0">Red LED (2.0V Vf)</text>
+    <text id="palette-check-2" x="538" y="187" font-family="monospace" font-size="10" fill="#64748b">○ In Tray • Forward Biased</text>
 
-    <!-- Quick Interactive Workbench Controls -->
-    <g id="btn-autowire" role="button" tabindex="0" aria-label="Auto-wire all components onto the breadboard and close switch" style="cursor:pointer">
-      <rect x="435" y="311" width="102" height="22" rx="5" fill="#0f2942" stroke="#38bdf8" stroke-width="1.2" />
-      <text x="486" y="325.5" font-family="system-ui, sans-serif" font-size="10.5" font-weight="700" text-anchor="middle" fill="#7dd3fc">⚡ Auto-Wire</text>
+    <text id="palette-sw-label" x="538" y="236" font-family="monospace" font-size="12" font-weight="700" fill="#e2e8f0">Tactile Switch</text>
+    <text id="palette-check-3" x="538" y="251" font-family="monospace" font-size="10" fill="#64748b">○ In Tray • Hold [P] or Latch</text>
+
+    <!-- Match-Board Live Hint / Feedback Banner -->
+    <rect x="412" y="268" width="350" height="17" rx="4" fill="#0b1320" stroke="#1e293b" stroke-width="1" />
+    <text id="bb-status-text" x="418" y="280" font-family="system-ui, sans-serif" font-size="9.5" font-weight="600" fill="#93c5fd">Drag any part onto its matching slot — or tap a part, then tap a slot.</text>
+
+    <!-- 4 Tactile Workbench Action Buttons (drag-match + state-button) -->
+    <g id="mb-btn-hint" role="button" tabindex="0" aria-label="Snap next unplaced component onto the breadboard" style="cursor:pointer">
+      <rect x="412" y="289" width="70" height="19" rx="5" fill="#1e1b4b" stroke="#818cf8" stroke-width="1.2" />
+      <text x="447" y="302" font-family="system-ui, sans-serif" font-size="9.5" font-weight="800" text-anchor="middle" fill="#c7d2fe">💡 Hint</text>
     </g>
-    <g id="btn-toggle-switch" role="button" tabindex="0" aria-label="Toggle tactile switch open or closed" style="cursor:pointer">
-      <rect id="btn-toggle-switch-bg" x="545" y="311" width="124" height="22" rx="5" fill="#1e293b" stroke="#64748b" stroke-width="1.2" />
-      <text id="btn-toggle-switch-text" x="607" y="325.5" font-family="system-ui, sans-serif" font-size="10.5" font-weight="700" text-anchor="middle" fill="#e2e8f0">Press Switch [Space]</text>
+    <g id="mb-btn-reveal" role="button" tabindex="0" aria-label="Auto-wire all four components onto the breadboard" style="cursor:pointer">
+      <rect x="488" y="289" width="94" height="19" rx="5" fill="#0f2942" stroke="#38bdf8" stroke-width="1.2" />
+      <text x="535" y="302" font-family="system-ui, sans-serif" font-size="9.5" font-weight="800" text-anchor="middle" fill="#7dd3fc">⚡ Auto-Wire</text>
     </g>
-    <g id="btn-reset-board" role="button" tabindex="0" aria-label="Reset all components back to palette" style="cursor:pointer">
-      <rect x="677" y="311" width="76" height="22" rx="5" fill="#1e293b" stroke="#475569" stroke-width="1.2" />
-      <text x="715" y="325.5" font-family="system-ui, sans-serif" font-size="10.5" font-weight="700" text-anchor="middle" fill="#cbd5e1">↺ Reset</text>
+
+    <!-- state-button: Latch Power Switch (Up / Over / Down / Active) -->
+    <g id="btn_latch" style="cursor:pointer">
+      <g id="btn_latch-up" display="inline">
+        <rect x="588" y="289" width="108" height="19" rx="5" fill="#1e293b" stroke="#64748b" stroke-width="1.2" />
+        <text x="642" y="302" font-family="system-ui, sans-serif" font-size="9.5" font-weight="800" text-anchor="middle" fill="#cbd5e1">Latch: OFF</text>
+      </g>
+      <g id="btn_latch-over" display="none">
+        <rect x="588" y="289" width="108" height="19" rx="5" fill="#334155" stroke="#94a3b8" stroke-width="1.5" />
+        <text x="642" y="302" font-family="system-ui, sans-serif" font-size="9.5" font-weight="800" text-anchor="middle" fill="#f8fafc">Latch: OFF</text>
+      </g>
+      <g id="btn_latch-down" display="none">
+        <rect x="589" y="290" width="106" height="17" rx="5" fill="#065f46" stroke="#34d399" stroke-width="1.5" />
+        <text x="642" y="302" font-family="system-ui, sans-serif" font-size="9.5" font-weight="800" text-anchor="middle" fill="#ffffff">Toggling…</text>
+      </g>
+      <g id="btn_latch-active" display="none">
+        <rect x="588" y="289" width="108" height="19" rx="5" fill="#064e3b" stroke="#10b981" stroke-width="1.6" />
+        <text x="642" y="302" font-family="system-ui, sans-serif" font-size="9.5" font-weight="800" text-anchor="middle" fill="#4ade80">Latch: ON ✓</text>
+      </g>
+      <rect id="btn_latch-hit" x="588" y="289" width="108" height="19" rx="5" fill="transparent" />
+    </g>
+
+    <g id="mb-btn-reset" role="button" tabindex="0" aria-label="Reset all components back to tray" style="cursor:pointer">
+      <rect x="702" y="289" width="60" height="19" rx="5" fill="#1e293b" stroke="#475569" stroke-width="1.2" />
+      <text x="732" y="302" font-family="system-ui, sans-serif" font-size="9.5" font-weight="800" text-anchor="middle" fill="#cbd5e1">↺ Reset</text>
     </g>
   </g>
 
   <!-- ========================================================= -->
-  <!-- RIGHT BOTTOM PANEL: MULTIMETER & LIVE CURRENT SCOPE       -->
+  <!-- RIGHT BOTTOM PANEL: BENCH POWER SUPPLY, MULTIMETER & SCOPE -->
   <!-- ========================================================= -->
   <g id="telemetry-panel">
-    <rect x="415" y="355" width="355" height="95" rx="12" fill="#131c2e" stroke="#1e293b" stroke-width="2"
-          data-pedagogical="Ohm's Law Telemetry: Series current equals (Supply Voltage − LED Forward Voltage) divided by Resistance. Keep current between 5 mA and 25 mA for safe LED operation." />
+    <rect x="398" y="322" width="378" height="134" rx="12" fill="#131c2e" stroke="#1e293b" stroke-width="2"
+          data-pedagogical="Bench Power Supply &amp; Ohm's Law Multimeter: Press and hold the −/+ buttons to sweep Supply Voltage (Vs) or Resistance (R), or tap LED Type to compare Forward Voltages." />
 
-    <text x="433" y="378" font-family="system-ui, sans-serif" font-size="10.5" font-weight="700" letter-spacing="0.6" fill="#64748b">SUPPLY VOLTAGE</text>
-    <text id="hud-volts" x="433" y="410" font-family="monospace" font-size="22" font-weight="700" fill="#38bdf8">5.0 V</text>
+    <!-- Supply Voltage + hold-axis Buttons -->
+    <text x="414" y="340" font-family="system-ui, sans-serif" font-size="9.5" font-weight="800" letter-spacing="0.6" fill="#64748b">SUPPLY (Vs)</text>
+    <text id="hud-volts" x="414" y="364" font-family="monospace" font-size="19" font-weight="800" fill="#38bdf8">5.0 V</text>
+    <g id="btn-vs-neg" style="cursor:pointer" data-pedagogical="Hold to decrease Supply Voltage (or press − key).">
+      <rect x="414" y="370" width="30" height="18" rx="4" fill="#1e293b" stroke="#38bdf8" stroke-width="1.2" />
+      <text x="429" y="383" font-family="monospace" font-size="13" font-weight="900" text-anchor="middle" fill="#7dd3fc">−</text>
+    </g>
+    <g id="btn-vs-pos" style="cursor:pointer" data-pedagogical="Hold to increase Supply Voltage (or press + key).">
+      <rect x="448" y="370" width="30" height="18" rx="4" fill="#1e293b" stroke="#38bdf8" stroke-width="1.2" />
+      <text x="463" y="383" font-family="monospace" font-size="13" font-weight="900" text-anchor="middle" fill="#7dd3fc">+</text>
+    </g>
 
-    <text x="546" y="378" font-family="system-ui, sans-serif" font-size="10.5" font-weight="700" letter-spacing="0.6" fill="#64748b">SERIES CURRENT</text>
-    <text id="hud-current" x="546" y="410" font-family="monospace" font-size="22" font-weight="700" fill="#10b981">0.0 mA</text>
+    <!-- Resistance + hold-axis Buttons -->
+    <text x="498" y="340" font-family="system-ui, sans-serif" font-size="9.5" font-weight="800" letter-spacing="0.6" fill="#64748b">RESISTOR (R)</text>
+    <text id="hud-res" x="498" y="364" font-family="monospace" font-size="19" font-weight="800" fill="#fbbf24">220 Ω</text>
+    <g id="btn-res-neg" style="cursor:pointer" data-pedagogical="Hold to lower Resistance (or press [ key).">
+      <rect x="498" y="370" width="30" height="18" rx="4" fill="#1e293b" stroke="#f59e0b" stroke-width="1.2" />
+      <text x="513" y="383" font-family="monospace" font-size="13" font-weight="900" text-anchor="middle" fill="#fde68a">−</text>
+    </g>
+    <g id="btn-res-pos" style="cursor:pointer" data-pedagogical="Hold to raise Resistance (or press ] key).">
+      <rect x="532" y="370" width="30" height="18" rx="4" fill="#1e293b" stroke="#f59e0b" stroke-width="1.2" />
+      <text x="547" y="383" font-family="monospace" font-size="13" font-weight="900" text-anchor="middle" fill="#fde68a">+</text>
+    </g>
+
+    <!-- Series Current + LED Color Cycle Pill -->
+    <text x="582" y="340" font-family="system-ui, sans-serif" font-size="9.5" font-weight="800" letter-spacing="0.6" fill="#64748b">CURRENT (I)</text>
+    <text id="hud-current" x="582" y="364" font-family="monospace" font-size="19" font-weight="800" fill="#10b981">0.0 mA</text>
+    <g id="btn-cycle-led" role="button" tabindex="0" aria-label="Cycle LED colour and forward voltage" style="cursor:pointer">
+      <rect id="btn-cycle-led-bg" x="582" y="370" width="84" height="18" rx="4" fill="#450a0a" stroke="#ef4444" stroke-width="1.2" />
+      <text id="btn-cycle-led-txt" x="624" y="382" font-family="monospace" font-size="9" font-weight="800" text-anchor="middle" fill="#fca5a5">● Red 2.0V</text>
+    </g>
 
     <!-- Compact Live Oscilloscope Window (Bound via :scope) -->
-    <rect x="664" y="366" width="94" height="58" rx="6" fill="#0b1320" stroke="#1e293b" stroke-width="1" aria-hidden="true" />
-    <line x1="664" y1="395" x2="758" y2="395" stroke="#1e293b" stroke-width="1" stroke-dasharray="2 2" aria-hidden="true" />
-    <text x="669" y="376" font-family="monospace" font-size="8" font-weight="700" fill="#64748b" aria-hidden="true">I(t) SCOPE</text>
-    <path id="current-scope-path" d="M 668 418 L 754 418" fill="none" stroke="#10b981" stroke-width="1.8" stroke-linecap="round" aria-hidden="true" />
+    <rect x="676" y="332" width="88" height="60" rx="6" fill="#0b1320" stroke="#1e293b" stroke-width="1" aria-hidden="true" />
+    <line x1="676" y1="362" x2="764" y2="362" stroke="#1e293b" stroke-width="1" stroke-dasharray="2 2" aria-hidden="true" />
+    <text x="681" y="342" font-family="monospace" font-size="8" font-weight="700" fill="#64748b" aria-hidden="true">I(t) SCOPE</text>
+    <path id="current-scope-path" d="M 680 386 L 760 386" fill="none" stroke="#10b981" stroke-width="1.8" stroke-linecap="round" aria-hidden="true" />
 
-    <!-- Live Ohm's Law Formula Line -->
-    <text id="hud-ohms-law" x="433" y="438" font-family="monospace" font-size="10.5" fill="#94a3b8">I = (5.0V − 2.0V) / 220Ω = 0.0 mA</text>
+    <!-- Live Ohm's Law Formula Line + Speak Button -->
+    <rect x="412" y="400" width="318" height="22" rx="5" fill="#0b1320" stroke="#1e293b" stroke-width="1" />
+    <text id="hud-ohms-law" x="420" y="415" font-family="monospace" font-size="10.5" font-weight="700" fill="#94a3b8">I = (5.0V − 2.0V) / 220Ω = 0.0 mA</text>
+    <g id="mb-btn-speak" role="button" tabindex="0" aria-label="Read current component hint aloud" style="cursor:pointer">
+      <rect x="736" y="400" width="28" height="22" rx="5" fill="#1e293b" stroke="#38bdf8" stroke-width="1.2" />
+      <text x="750" y="415" font-family="system-ui, sans-serif" font-size="11" text-anchor="middle" fill="#7dd3fc">🔊</text>
+    </g>
+
+    <!-- Shortcut Legend -->
+    <text x="414" y="442" font-family="system-ui, sans-serif" font-size="9" font-weight="600" fill="#64748b">Keys: [Tab]/[Arrows]/[Enter] Place • [P] Hold Switch • [−/+] Voltage • [[ / ]] Resistor</text>
   </g>
 
   <!-- ========================================================= -->
-  <!-- DRAGGABLE ELECTRONIC COMPONENTS (TOP LAYER)               -->
+  <!-- DRAGGABLE / SNAP-FIT ELECTRONIC COMPONENTS (TOP LAYER)    -->
+  <!-- All drawn in local (0..w, 0..h) coords for match-board!   -->
   <!-- ========================================================= -->
 
-  <!-- 1. 4-Band Carbon Film Resistor -->
-  <g id="comp-resistor" transform="translate(460, 90)" style="cursor:grab"
-     role="button" tabindex="0" aria-label="Draggable resistor component. Drag onto breadboard row 4."
-     data-pedagogical="4-Band Resistor: Limits current through the LED using Ohm's Law I = (Vs − Vf) / R. Color bands update automatically as you change resistance.">
-    <rect x="-10" y="-16" width="120" height="32" fill="transparent" />
-    <line x1="0" y1="0" x2="100" y2="0" stroke="#94a3b8" stroke-width="3" stroke-linecap="round" />
-    <rect x="22" y="-10" width="56" height="20" rx="6" fill="#e6cfa7" stroke="#8d6e63" stroke-width="1.5" />
-    <rect id="res-band-1" x="31" y="-10" width="5" height="20" fill="#dc2626" />
-    <rect id="res-band-2" x="41" y="-10" width="5" height="20" fill="#dc2626" />
-    <rect id="res-band-3" x="51" y="-10" width="5" height="20" fill="#78350f" />
-    <rect id="res-band-4" x="65" y="-10" width="5" height="20" fill="#eab308" />
+  <!-- 1. +5V Red Insulated Jumper Wire (w=100, h=28) -->
+  <g id="comp-jumper" transform="translate(420 58)" style="cursor:grab"
+     data-pedagogical="+5V Red Jumper Wire: Bridges the vertical +5V red power rail directly into horizontal tie-strip Row 4.">
+    <rect x="-4" y="-4" width="108" height="36" fill="transparent" />
+    <line x1="0" y1="14" x2="10" y2="14" stroke="#cbd5e1" stroke-width="3" stroke-linecap="round" />
+    <line x1="90" y1="14" x2="100" y2="14" stroke="#cbd5e1" stroke-width="3" stroke-linecap="round" />
+    <path d="M 8 14 C 14 2, 86 2, 92 14" fill="none" stroke="#ef4444" stroke-width="5.5" stroke-linecap="round" />
+    <path d="M 10 13 C 16 4, 84 4, 90 13" fill="none" stroke="#fca5a5" stroke-width="1.4" stroke-linecap="round" opacity="0.6" />
+    <circle cx="0" cy="14" r="3" fill="#e2e8f0" stroke="#475569" stroke-width="1" />
+    <circle cx="100" cy="14" r="3" fill="#e2e8f0" stroke="#475569" stroke-width="1" />
   </g>
 
-  <!-- 2. Light-Emitting Diode (LED) -->
-  <g id="comp-led" transform="translate(460, 190)" style="cursor:grab"
-     role="button" tabindex="0" aria-label="Draggable LED component. Drag onto breadboard row 9."
-     data-pedagogical="Light-Emitting Diode (LED): Emits photons when forward-biased above its forward voltage Vf (2.0V for Red). Long lead is anode (+), short lead is cathode (−).">
-    <rect x="-10" y="-30" width="60" height="75" fill="transparent" />
-    <circle id="led-halo" cx="20" cy="-10" r="36" fill="url(#led-glow-grad)" opacity="0" aria-hidden="true" />
-    <circle id="led-glow" cx="20" cy="-12" r="24" fill="#ef4444" opacity="0" aria-hidden="true" />
-    <line x1="12" y1="8" x2="12" y2="40" stroke="#cbd5e1" stroke-width="3" stroke-linecap="round" />
-    <line x1="28" y1="8" x2="28" y2="32" stroke="#94a3b8" stroke-width="3" stroke-linecap="round" />
-    <path id="led-dome" d="M6,8 L6,-10 A14,14 0 0,1 34,-10 L34,8 Z" fill="#ef4444" stroke="#991b1b" stroke-width="1.5" />
-    <rect id="led-base" x="4" y="5" width="32" height="4" rx="1" fill="#b91c1c" />
-    <ellipse cx="15" cy="-12" rx="3" ry="5" fill="#ffffff" opacity="0.35" aria-hidden="true" />
+  <!-- 2. 4-Band Carbon Film Resistor (w=100, h=30) -->
+  <g id="comp-resistor" transform="translate(420 102)" style="cursor:grab"
+     data-pedagogical="4-Band Resistor: Limits LED current via Ohm's Law I = (Vs − Vf) / R. Color bands update live as you change R.">
+    <rect x="-4" y="-4" width="108" height="38" fill="transparent" />
+    <line x1="0" y1="15" x2="100" y2="15" stroke="#94a3b8" stroke-width="3" stroke-linecap="round" />
+    <rect x="22" y="5" width="56" height="20" rx="6" fill="#e6cfa7" stroke="#8d6e63" stroke-width="1.5" />
+    <rect id="res-band-1" x="31" y="5" width="5" height="20" fill="#dc2626" />
+    <rect id="res-band-2" x="41" y="5" width="5" height="20" fill="#dc2626" />
+    <rect id="res-band-3" x="51" y="5" width="5" height="20" fill="#78350f" />
+    <rect id="res-band-4" x="65" y="5" width="5" height="20" fill="#eab308" />
+    <circle cx="0" cy="15" r="2.8" fill="#e2e8f0" stroke="#475569" stroke-width="1" />
+    <circle cx="100" cy="15" r="2.8" fill="#e2e8f0" stroke="#475569" stroke-width="1" />
   </g>
 
-  <!-- 3. Tactile Push-Button Switch -->
-  <g id="comp-switch" transform="translate(460, 290)" style="cursor:grab"
-     role="button" tabindex="0" aria-label="Draggable tactile switch component. Drag onto breadboard row 14 and click center plunger to close circuit."
-     data-pedagogical="Tactile Switch: Bridges the center trench when pressed, closing the series path so current can flow through the resistor and LED.">
-    <rect x="-10" y="-22" width="100" height="44" fill="transparent" />
-    <line x1="0" y1="0" x2="18" y2="0" stroke="#94a3b8" stroke-width="3" />
-    <line x1="62" y1="0" x2="80" y2="0" stroke="#94a3b8" stroke-width="3" />
-    <rect x="18" y="-18" width="44" height="36" rx="5" fill="#1e293b" stroke="#475569" stroke-width="1.5" />
-    <circle id="switch-plunger" cx="40" cy="0" r="11" fill="#334155" stroke="#94a3b8" stroke-width="1.5"
-            role="button" tabindex="0" aria-label="Press tactile switch plunger" style="cursor:pointer" />
-    <circle id="switch-led-dot" cx="40" cy="0" r="3.5" fill="#64748b" aria-hidden="true" />
+  <!-- 3. Forward-Biased Light-Emitting Diode (w=44, h=64) -->
+  <g id="comp-led" transform="translate(448 146)" style="cursor:grab"
+     data-pedagogical="Light-Emitting Diode (LED): Emits light when forward-biased above Vf (Red 2.0V, Green 2.2V, Blue 3.2V). Anode (+) goes on Row 9, Cathode (−) on Row 10.">
+    <rect x="-6" y="-4" width="56" height="72" fill="transparent" />
+    <circle id="led-halo" cx="22" cy="18" r="34" fill="url(#led-glow-grad)" opacity="0" aria-hidden="true" />
+    <circle id="led-glow" cx="22" cy="18" r="22" fill="#ef4444" opacity="0" aria-hidden="true" />
+    <!-- Anode (+) left lead to Row 9, Cathode (-) right lead to Row 10 -->
+    <line x1="12" y1="30" x2="12" y2="44" stroke="#e2e8f0" stroke-width="3" stroke-linecap="round" />
+    <line x1="32" y1="30" x2="32" y2="62" stroke="#94a3b8" stroke-width="3" stroke-linecap="round" />
+    <path id="led-dome" d="M8,30 L8,14 A14,14 0 0,1 36,14 L36,30 Z" fill="#ef4444" stroke="#991b1b" stroke-width="1.5" />
+    <rect id="led-base" x="6" y="27" width="32" height="4.5" rx="1" fill="#b91c1c" />
+    <ellipse cx="16" cy="13" rx="3" ry="5" fill="#ffffff" opacity="0.38" aria-hidden="true" />
+    <text x="12" y="25" font-family="monospace" font-size="8" font-weight="900" text-anchor="middle" fill="#ffffff" pointer-events="none">+</text>
+    <text x="32" y="25" font-family="monospace" font-size="8" font-weight="900" text-anchor="middle" fill="#ffffff" pointer-events="none">−</text>
+  </g>
+
+  <!-- 4. 4-Pin Tactile Pushbutton Switch (w=80, h=40) -->
+  <g id="comp-switch" transform="translate(430 221)" style="cursor:grab"
+     data-pedagogical="Tactile Pushbutton Switch: Bridges Row 14 across the center trench. Once seated on the breadboard, press and hold the plunger (or key P) to test!">
+    <rect x="-4" y="-4" width="88" height="48" fill="transparent" />
+    <line x1="0" y1="20" x2="18" y2="20" stroke="#94a3b8" stroke-width="3" stroke-linecap="round" />
+    <line x1="62" y1="20" x2="80" y2="20" stroke="#94a3b8" stroke-width="3" stroke-linecap="round" />
+    <rect x="18" y="2" width="44" height="36" rx="5" fill="#1e293b" stroke="#475569" stroke-width="1.5" />
+    <circle cx="24" cy="8" r="2" fill="#94a3b8" />
+    <circle cx="56" cy="8" r="2" fill="#94a3b8" />
+    <circle cx="24" cy="32" r="2" fill="#94a3b8" />
+    <circle cx="56" cy="32" r="2" fill="#94a3b8" />
+    <circle id="switch-plunger" cx="40" cy="20" r="11" fill="#334155" stroke="#94a3b8" stroke-width="1.5" />
+    <circle id="switch-led-dot" cx="40" cy="20" r="3.5" fill="#64748b" />
+  </g>
+
+  <!-- ========================================================= -->
+  <!-- ON-BOARD MOMENTARY TACTILE ACTUATOR (hold-button skill!)  -->
+  <!-- Appears right over Slot 4 once the switch is seated!      -->
+  <!-- ========================================================= -->
+  <g id="tactile-board-wrap" transform="translate(190, 290)" display="none">
+    <g id="btn_tactile" style="cursor:pointer">
+      <g id="btn_tactile-up" display="inline">
+        <circle cx="20" cy="20" r="13" fill="#334155" stroke="#94a3b8" stroke-width="2" />
+        <circle cx="20" cy="20" r="4" fill="#64748b" />
+      </g>
+      <g id="btn_tactile-over" display="none">
+        <circle cx="20" cy="20" r="13.5" fill="#0f766e" stroke="#5eead4" stroke-width="2.2" />
+        <circle cx="20" cy="20" r="4.5" fill="#99f6e4" />
+      </g>
+      <g id="btn_tactile-down" display="none">
+        <circle cx="20" cy="20" r="11" fill="#059669" stroke="#6ee7b7" stroke-width="2.4" />
+        <circle cx="20" cy="20" r="4.5" fill="#4ade80" />
+      </g>
+      <circle id="btn_tactile-hit" cx="20" cy="20" r="18" fill="transparent" />
+    </g>
   </g>
 </svg>

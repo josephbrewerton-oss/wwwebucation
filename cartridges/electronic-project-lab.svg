@@ -1,0 +1,616 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 480" width="800" height="480" role="img" aria-label="150-in-1 Electronic Project Lab: Spring-Terminal DC and AC Radio Console">
+  <defs>
+    <!-- Retro Walnut Wood Trim & Brushed Anodized Slate Console -->
+    <linearGradient id="cl-wood" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#6b3e1e"/>
+      <stop offset="50%" stop-color="#4e2b13"/>
+      <stop offset="100%" stop-color="#3a1e0c"/>
+    </linearGradient>
+    <linearGradient id="cl-face" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#172033"/>
+      <stop offset="100%" stop-color="#0b1220"/>
+    </linearGradient>
+    <linearGradient id="cl-bay" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#1e293b"/>
+      <stop offset="100%" stop-color="#111827"/>
+    </linearGradient>
+    <linearGradient id="cl-meter-bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#fefce8"/>
+      <stop offset="100%" stop-color="#fde68a"/>
+    </linearGradient>
+    <linearGradient id="cl-crt-bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#022c22"/>
+      <stop offset="100%" stop-color="#011812"/>
+    </linearGradient>
+    <linearGradient id="cl-copper" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#fb923c"/>
+      <stop offset="50%" stop-color="#c2410c"/>
+      <stop offset="100%" stop-color="#7c2d12"/>
+    </linearGradient>
+    <linearGradient id="cl-brass" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#fde047"/>
+      <stop offset="50%" stop-color="#d97706"/>
+      <stop offset="100%" stop-color="#92400e"/>
+    </linearGradient>
+    <linearGradient id="cl-cap-blue" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#1d4ed8"/>
+      <stop offset="72%" stop-color="#2563eb"/>
+      <stop offset="73%" stop-color="#cbd5e1"/>
+      <stop offset="100%" stop-color="#94a3b8"/>
+    </linearGradient>
+    <radialGradient id="cl-knob-grad" cx="40%" cy="35%" r="65%">
+      <stop offset="0%" stop-color="#475569"/>
+      <stop offset="70%" stop-color="#1e293b"/>
+      <stop offset="100%" stop-color="#090d16"/>
+    </radialGradient>
+    <radialGradient id="cl-led-red-grad" cx="40%" cy="35%" r="65%">
+      <stop offset="0%" stop-color="#fecaca"/>
+      <stop offset="45%" stop-color="#ef4444"/>
+      <stop offset="100%" stop-color="#7f1d1d"/>
+    </radialGradient>
+    <radialGradient id="cl-led-green-grad" cx="40%" cy="35%" r="65%">
+      <stop offset="0%" stop-color="#bbf7d0"/>
+      <stop offset="45%" stop-color="#22c55e"/>
+      <stop offset="100%" stop-color="#14532d"/>
+    </radialGradient>
+    <pattern id="cl-speaker-mesh" width="8" height="8" patternUnits="userSpaceOnUse">
+      <circle cx="4" cy="4" r="1.9" fill="#020617"/>
+    </pattern>
+    <pattern id="cl-crt-grid" width="26" height="18" patternUnits="userSpaceOnUse">
+      <path d="M 26 0 L 0 0 0 18" fill="none" stroke="#10b981" stroke-width="0.5" opacity="0.22"/>
+    </pattern>
+  </defs>
+
+  <!-- Outer Classic 1980s Walnut Cabinet -->
+  <rect x="0" y="0" width="800" height="480" rx="10" fill="url(#cl-wood)"/>
+  <rect x="3" y="3" width="794" height="474" rx="8" fill="none" stroke="#92400e" stroke-width="1.2" opacity="0.55"/>
+  <!-- Anodized Metal Console Faceplate -->
+  <rect x="10" y="8" width="780" height="464" rx="6" fill="url(#cl-face)" stroke="#334155" stroke-width="1.5"/>
+
+  <!-- Corner Console Screws -->
+  <g fill="#64748b" stroke="#0f172a" stroke-width="0.9">
+    <circle cx="18" cy="16" r="3"/><line x1="16" y1="16" x2="20" y2="16" stroke="#1e293b"/>
+    <circle cx="782" cy="16" r="3"/><line x1="780" y1="16" x2="784" y2="16" stroke="#1e293b"/>
+    <circle cx="18" cy="464" r="3"/><line x1="16" y1="464" x2="20" y2="464" stroke="#1e293b"/>
+    <circle cx="782" cy="464" r="3"/><line x1="780" y1="464" x2="784" y2="464" stroke="#1e293b"/>
+  </g>
+
+  <!-- ===================================================================== -->
+  <!-- TOP CONSOLE HEADER BAR: Brand, Project Booklet Selector, Zoom-to-View -->
+  <!-- ===================================================================== -->
+  <g id="cl-header-bar">
+    <!-- Brand Crest -->
+    <rect x="24" y="12" width="152" height="30" rx="5" fill="#0f172a" stroke="#d97706" stroke-width="1.3"/>
+    <text x="100" y="25" text-anchor="middle" font-family="system-ui, sans-serif" font-size="11.5" font-weight="900" fill="#fbbf24" letter-spacing="0.8">150-IN-1 LAB</text>
+    <text x="100" y="37" text-anchor="middle" font-family="monospace" font-size="8" font-weight="700" fill="#94a3b8">DC 9V • AC 12V • RF RADIO</text>
+
+    <!-- Project Booklet Selector -->
+    <rect x="182" y="12" width="302" height="30" rx="5" fill="#0f172a" stroke="#38bdf8" stroke-width="1.1"/>
+    <g id="cl-btn-prev-proj" role="button" tabindex="0" aria-label="Previous Experiment Project" style="cursor:pointer">
+      <rect x="185" y="15" width="24" height="24" rx="4" fill="#1e293b" stroke="#475569"/>
+      <text x="197" y="31" text-anchor="middle" font-family="system-ui, sans-serif" font-size="12" font-weight="900" fill="#e2e8f0">◀</text>
+    </g>
+    <text id="cl-proj-label" x="318" y="25" text-anchor="middle" font-family="system-ui, sans-serif" font-size="10.5" font-weight="800" fill="#f8fafc">#01 AM Crystal &amp; Transistor Radio</text>
+    <text id="cl-wire-badge" x="318" y="37" text-anchor="middle" font-family="monospace" font-size="8.5" font-weight="700" fill="#38bdf8">WIRES: 0 / 6 • READY: NO</text>
+    <g id="cl-btn-next-proj" role="button" tabindex="0" aria-label="Next Experiment Project" style="cursor:pointer">
+      <rect x="457" y="15" width="24" height="24" rx="4" fill="#1e293b" stroke="#475569"/>
+      <text x="469" y="31" text-anchor="middle" font-family="system-ui, sans-serif" font-size="12" font-weight="900" fill="#e2e8f0">▶</text>
+    </g>
+
+    <!-- Zoom-to-View Camera Toolbar -->
+    <rect x="488" y="12" width="290" height="30" rx="5" fill="#0f172a" stroke="#475569" stroke-width="1"/>
+    <g id="cl-btn-zoom-full" role="button" tabindex="0" aria-label="Zoom Full Console 1x" style="cursor:pointer">
+      <rect id="cl-tab-full-bg" x="491" y="15" width="36" height="24" rx="4" fill="#0284c7" stroke="#38bdf8"/>
+      <text x="509" y="30" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.5" font-weight="800" fill="#ffffff">Full</text>
+    </g>
+    <g class="cl-view-btn" data-view="rf" role="button" tabindex="0" aria-label="Zoom to RF Radio and AC Power" style="cursor:pointer">
+      <rect id="cl-tab-rf-bg" x="529" y="15" width="42" height="24" rx="4" fill="#1e293b" stroke="#475569"/>
+      <text x="550" y="30" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.5" font-weight="800" fill="#e2e8f0">RF/AC</text>
+    </g>
+    <g class="cl-view-btn" data-view="active" role="button" tabindex="0" aria-label="Zoom to Active Components and Rectifier" style="cursor:pointer">
+      <rect id="cl-tab-active-bg" x="573" y="15" width="40" height="24" rx="4" fill="#1e293b" stroke="#475569"/>
+      <text x="593" y="30" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.5" font-weight="800" fill="#e2e8f0">Parts</text>
+    </g>
+    <g class="cl-view-btn" data-view="meter" role="button" tabindex="0" aria-label="Zoom to S-Meter and Oscilloscope" style="cursor:pointer">
+      <rect id="cl-tab-meter-bg" x="615" y="15" width="42" height="24" rx="4" fill="#1e293b" stroke="#475569"/>
+      <text x="636" y="30" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.5" font-weight="800" fill="#e2e8f0">Scope</text>
+    </g>
+    <g class="cl-view-btn" data-view="ic" role="button" tabindex="0" aria-label="Zoom to Universal DIP IC Socket and IC Drawer" style="cursor:pointer">
+      <rect id="cl-tab-ic-bg" x="659" y="15" width="40" height="24" rx="4" fill="#1e293b" stroke="#f59e0b"/>
+      <text x="679" y="30" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.5" font-weight="900" fill="#fde047">IC</text>
+    </g>
+    <g class="cl-view-btn" data-view="controls" role="button" tabindex="0" aria-label="Zoom to Speaker and Morse Key" style="cursor:pointer">
+      <rect id="cl-tab-controls-bg" x="701" y="15" width="35" height="24" rx="4" fill="#1e293b" stroke="#475569"/>
+      <text x="718.5" y="30" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.5" font-weight="800" fill="#e2e8f0">Keys</text>
+    </g>
+    <g id="cl-btn-zoom-in" role="button" tabindex="0" aria-label="Zoom In" style="cursor:pointer">
+      <rect x="739" y="15" width="18" height="24" rx="4" fill="#1e293b" stroke="#64748b"/>
+      <text x="748" y="31" text-anchor="middle" font-family="monospace" font-size="11.5" font-weight="900" fill="#38bdf8">+</text>
+    </g>
+    <g id="cl-btn-zoom-out" role="button" tabindex="0" aria-label="Zoom Out" style="cursor:pointer">
+      <rect x="758" y="15" width="18" height="24" rx="4" fill="#1e293b" stroke="#64748b"/>
+      <text x="767" y="31" text-anchor="middle" font-family="monospace" font-size="11.5" font-weight="900" fill="#94a3b8">−</text>
+    </g>
+  </g>
+
+  <!-- ===================================================================== -->
+  <!-- BAY A (LEFT): POWER BANK (DC 9V / AC 12V) + RF RADIO & ROTARY TUNER   -->
+  <!-- ===================================================================== -->
+  <g id="bay-rf-power">
+    <rect x="18" y="48" width="240" height="248" rx="6" fill="url(#cl-bay)" stroke="#334155" stroke-width="1.2"/>
+    <text x="26" y="61" font-family="monospace" font-size="8.5" font-weight="800" fill="#fbbf24" letter-spacing="0.6">A. POWER BANK &amp; AM RF RECEIVER</text>
+
+    <!-- 9V DC Battery Pack (Terminals 1 & 2) -->
+    <g data-pedagogical="9V DC Battery Pack: Supplies steady Direct Current (DC) flowing in one direction from +9V (Spring 1) to GND (Spring 2). Never clip 1 directly to 2 or the short-circuit breaker trips!">
+      <rect x="26" y="68" width="108" height="58" rx="4" fill="#0f172a" stroke="#ef4444" stroke-width="1"/>
+      <text x="80" y="79" text-anchor="middle" font-family="monospace" font-size="8" font-weight="800" fill="#fca5a5">9V DC BATTERY</text>
+      <!-- Battery graphic -->
+      <rect x="44" y="84" width="72" height="14" rx="2" fill="#1e293b" stroke="#94a3b8" stroke-width="1"/>
+      <rect x="44" y="84" width="22" height="14" rx="2" fill="#dc2626"/>
+      <text x="55" y="94" text-anchor="middle" font-family="monospace" font-size="8.5" font-weight="900" fill="#ffffff">+</text>
+      <text x="82" y="94" text-anchor="middle" font-family="monospace" font-size="8" font-weight="800" fill="#e2e8f0">9V DC</text>
+      <text x="108" y="94" text-anchor="middle" font-family="monospace" font-size="9" font-weight="900" fill="#94a3b8">−</text>
+      <text x="48" y="124" text-anchor="middle" font-family="monospace" font-size="7" fill="#f87171">+9V</text>
+      <text x="112" y="124" text-anchor="middle" font-family="monospace" font-size="7" fill="#94a3b8">GND</text>
+    </g>
+
+    <!-- 12V AC Mains Transformer (Terminals 3 & 4) -->
+    <g data-pedagogical="12V AC Step-Down Transformer: Delivers safe low-voltage Alternating Current (~12V AC, 50/60 Hz) whose polarity reverses 100 times per second! Wire Springs 3 &amp; 4 to the Rectifier Diode and Scope to convert AC into smooth DC.">
+      <rect x="142" y="68" width="108" height="58" rx="4" fill="#0f172a" stroke="#38bdf8" stroke-width="1"/>
+      <text x="196" y="79" text-anchor="middle" font-family="monospace" font-size="8" font-weight="800" fill="#7dd3fc">12V AC TRANSF ~</text>
+      <!-- Iron core & copper coils -->
+      <rect x="172" y="83" width="48" height="16" rx="2" fill="#334155" stroke="#64748b"/>
+      <path d="M 178 85 C 182 85 182 97 178 97 M 184 85 C 188 85 188 97 184 97" fill="none" stroke="#f59e0b" stroke-width="1.6"/>
+      <line x1="194" y1="84" x2="194" y2="98" stroke="#94a3b8" stroke-width="1.2"/>
+      <line x1="198" y1="84" x2="198" y2="98" stroke="#94a3b8" stroke-width="1.2"/>
+      <path d="M 204 85 C 200 85 200 97 204 97 M 210 85 C 206 85 206 97 210 97" fill="none" stroke="#38bdf8" stroke-width="1.6"/>
+      <text x="166" y="124" text-anchor="middle" font-family="monospace" font-size="7" fill="#38bdf8">~A</text>
+      <text x="226" y="124" text-anchor="middle" font-family="monospace" font-size="7" fill="#38bdf8">~B</text>
+    </g>
+
+    <!-- RF Ferrite Rod Antenna Coil (Terminals 5 & 6) -->
+    <g data-pedagogical="Ferrite Rod Antenna Coil (L1): Captures invisible AM radio electromagnetic waves (530–1600 kHz). Paired with the rotary variable tuning capacitor, it resonates with one broadcast station at a time!">
+      <rect x="26" y="134" width="120" height="72" rx="4" fill="#0f172a" stroke="#d97706" stroke-width="1"/>
+      <text x="86" y="146" text-anchor="middle" font-family="monospace" font-size="7.8" font-weight="800" fill="#fcd34d">FERRITE RF ANTENNA</text>
+      <!-- Dark ferrite rod -->
+      <rect x="34" y="156" width="104" height="16" rx="7" fill="#334155" stroke="#64748b" stroke-width="1"/>
+      <!-- Copper Litz wire windings -->
+      <g stroke="url(#cl-copper)" stroke-width="2.4" fill="none">
+        <line x1="50" y1="154" x2="50" y2="174"/>
+        <line x1="56" y1="154" x2="56" y2="174"/>
+        <line x1="62" y1="154" x2="62" y2="174"/>
+        <line x1="68" y1="154" x2="68" y2="174"/>
+        <line x1="74" y1="154" x2="74" y2="174"/>
+        <line x1="94" y1="154" x2="94" y2="174"/>
+        <line x1="100" y1="154" x2="100" y2="174"/>
+        <line x1="106" y1="154" x2="106" y2="174"/>
+        <line x1="112" y1="154" x2="112" y2="174"/>
+        <line x1="118" y1="154" x2="118" y2="174"/>
+      </g>
+      <text x="50" y="205" text-anchor="middle" font-family="monospace" font-size="6.8" fill="#fbbf24">COIL A</text>
+      <text x="124" y="205" text-anchor="middle" font-family="monospace" font-size="6.8" fill="#fbbf24">COIL B</text>
+    </g>
+
+    <!-- Germanium RF Detector Diode 1N34A (Terminals 7 & 8) -->
+    <g data-pedagogical="Germanium Detector Diode (1N34A): Demodulates (unwraps) the high-frequency AM radio carrier wave with only a 0.3V forward drop so you can hear the audio signal!">
+      <rect x="154" y="134" width="96" height="72" rx="4" fill="#0f172a" stroke="#f472b6" stroke-width="1"/>
+      <text x="202" y="146" text-anchor="middle" font-family="monospace" font-size="7.6" font-weight="800" fill="#f9a8d4">RF DIODE 1N34A</text>
+      <!-- Glass diode body + symbol -->
+      <line x1="168" y1="164" x2="236" y2="164" stroke="#cbd5e1" stroke-width="1.8"/>
+      <rect x="184" y="157" width="36" height="14" rx="5" fill="#701a75" stroke="#f472b6" stroke-width="1.1"/>
+      <polygon points="195,160 195,168 205,164" fill="#fde047"/>
+      <line x1="208" y1="159" x2="208" y2="169" stroke="#fde047" stroke-width="2"/>
+      <text x="176" y="205" text-anchor="middle" font-family="monospace" font-size="6.8" fill="#f9a8d4">ANODE</text>
+      <text x="230" y="205" text-anchor="middle" font-family="monospace" font-size="6.8" fill="#f9a8d4">CATH</text>
+    </g>
+
+    <!-- AM Rotary Tuning Dial & Fine-Tune Controls -->
+    <g data-pedagogical="Variable Tuning Capacitor Dial (530–1600 kHz): Rotate the knob or hold ◀/▶ (or Left/Right arrows) to sweep the AM Medium Wave band and lock onto stations at 580, 990, and 1380 kHz!">
+      <rect x="26" y="214" width="224" height="74" rx="5" fill="#0f172a" stroke="#475569" stroke-width="1.1"/>
+      <text x="36" y="226" font-family="monospace" font-size="7.6" font-weight="800" fill="#cbd5e1">AM TUNING DIAL (kHz)</text>
+      <!-- Scale ticks around knob -->
+      <path d="M 52 268 A 34 34 0 1 1 118 268" fill="none" stroke="#475569" stroke-width="2" stroke-linecap="round"/>
+      <circle cx="57" cy="248" r="2.2" fill="#38bdf8"/>
+      <circle cx="85" cy="222" r="2.2" fill="#22c55e"/>
+      <circle cx="115" cy="242" r="2.2" fill="#f59e0b"/>
+      <text x="41" y="250" font-family="monospace" font-size="6.5" fill="#7dd3fc">580</text>
+      <text x="85" y="219" text-anchor="middle" font-family="monospace" font-size="6.5" fill="#4ade80">990</text>
+      <text x="122" y="246" font-family="monospace" font-size="6.5" fill="#fbbf24">1380</text>
+      <!-- Rotatable Knurled Knob -->
+      <g id="tuning-dial-knob" transform="translate(85 256)" role="slider" tabindex="0" aria-label="AM Rotary Tuning Dial" style="cursor:grab">
+        <circle cx="0" cy="0" r="22" fill="url(#cl-knob-grad)" stroke="#f59e0b" stroke-width="1.8"/>
+        <circle cx="0" cy="0" r="16" fill="#0f172a" stroke="#475569" stroke-width="1" stroke-dasharray="2 2"/>
+        <g id="tuning-dial-pointer" transform="rotate(-12)">
+          <line x1="0" y1="0" x2="0" y2="-18" stroke="#facc15" stroke-width="2.6" stroke-linecap="round"/>
+          <circle cx="0" cy="-14" r="2.2" fill="#fef08a"/>
+        </g>
+        <circle cx="0" cy="0" r="4" fill="#64748b"/>
+      </g>
+      <!-- Fine-Tune Hold Buttons (hold-axis tune_axis) -->
+      <g id="btn-tune_axis-neg" role="button" tabindex="0" aria-label="Tune Frequency Down (ArrowLeft)" style="cursor:pointer">
+        <rect x="150" y="228" width="40" height="24" rx="4" fill="#1e293b" stroke="#38bdf8" stroke-width="1"/>
+        <text x="170" y="244" text-anchor="middle" font-family="system-ui, sans-serif" font-size="11" font-weight="900" fill="#7dd3fc">◀ −</text>
+      </g>
+      <g id="btn-tune_axis-pos" role="button" tabindex="0" aria-label="Tune Frequency Up (ArrowRight)" style="cursor:pointer">
+        <rect x="198" y="228" width="42" height="24" rx="4" fill="#1e293b" stroke="#38bdf8" stroke-width="1"/>
+        <text x="219" y="244" text-anchor="middle" font-family="system-ui, sans-serif" font-size="11" font-weight="900" fill="#7dd3fc">+ ▶</text>
+      </g>
+      <!-- Digital kHz Frequency Readout -->
+      <rect x="150" y="257" width="90" height="23" rx="3" fill="#022c22" stroke="#10b981" stroke-width="1"/>
+      <text id="cl-khz-text" x="195" y="273" text-anchor="middle" font-family="monospace" font-size="11.5" font-weight="900" fill="#34d399">990 kHz</text>
+    </g>
+  </g>
+
+  <!-- ===================================================================== -->
+  <!-- BAY B (CENTER): ACTIVE SEMICONDUCTORS, AC RECTIFIER, CAP, LDR & LEDS  -->
+  <!-- ===================================================================== -->
+  <g id="bay-active-components">
+    <rect x="266" y="48" width="268" height="248" rx="6" fill="url(#cl-bay)" stroke="#334155" stroke-width="1.2"/>
+    <text x="274" y="61" font-family="monospace" font-size="8.5" font-weight="800" fill="#38bdf8" letter-spacing="0.6">B. SEMICONDUCTORS, AC RECTIFIER &amp; SENSORS</text>
+
+    <!-- NPN Transistor + 1kΩ Bias Resistor (Terminals 9, 10, 11, 12) -->
+    <g data-pedagogical="NPN Silicon Transistor (2N3904) + 1kΩ Bias Resistor: A tiny base current (Spring 9) controls a much larger current from Collector (10) to Emitter (11) — amplifying weak AM radio signals and powering oscillators!">
+      <rect x="274" y="68" width="130" height="66" rx="4" fill="#0f172a" stroke="#60a5fa" stroke-width="1"/>
+      <text x="339" y="79" text-anchor="middle" font-family="monospace" font-size="7.6" font-weight="800" fill="#93c5fd">NPN 2N3904 + 1kΩ</text>
+      <!-- Transistor schematic symbol -->
+      <circle cx="324" cy="96" r="11" fill="#1e293b" stroke="#60a5fa" stroke-width="1.2"/>
+      <line x1="318" y1="90" x2="318" y2="102" stroke="#e2e8f0" stroke-width="2"/>
+      <line x1="306" y1="96" x2="318" y2="96" stroke="#93c5fd" stroke-width="1.5"/>
+      <line x1="318" y1="93" x2="331" y2="88" stroke="#93c5fd" stroke-width="1.5"/>
+      <line x1="318" y1="99" x2="331" y2="104" stroke="#93c5fd" stroke-width="1.5"/>
+      <!-- 1kΩ Resistor band graphic -->
+      <rect x="372" y="90" width="24" height="10" rx="3" fill="#d6b48c" stroke="#78350f"/>
+      <line x1="377" y1="90" x2="377" y2="100" stroke="#7c2d12" stroke-width="2"/>
+      <line x1="382" y1="90" x2="382" y2="100" stroke="#0f172a" stroke-width="2"/>
+      <line x1="387" y1="90" x2="387" y2="100" stroke="#dc2626" stroke-width="2"/>
+      <line x1="392" y1="90" x2="392" y2="100" stroke="#eab308" stroke-width="1.5"/>
+      <text x="292" y="132" text-anchor="middle" font-family="monospace" font-size="6.8" fill="#93c5fd">B</text>
+      <text x="324" y="132" text-anchor="middle" font-family="monospace" font-size="6.8" fill="#93c5fd">C</text>
+      <text x="356" y="132" text-anchor="middle" font-family="monospace" font-size="6.8" fill="#93c5fd">E</text>
+      <text x="388" y="132" text-anchor="middle" font-family="monospace" font-size="6.8" fill="#fbbf24">1kΩ</text>
+    </g>
+
+    <!-- Power Rectifier Diode 1N4007 (Terminals 13 & 14) -->
+    <g data-pedagogical="Power Rectifier Diode (1N4007): Acts as a one-way valve for electricity! On 12V AC, it allows positive half-cycles through while blocking negative half-cycles — converting AC into pulsating Half-Wave DC.">
+      <rect x="410" y="68" width="116" height="66" rx="4" fill="#0f172a" stroke="#f59e0b" stroke-width="1"/>
+      <text x="468" y="79" text-anchor="middle" font-family="monospace" font-size="7.6" font-weight="800" fill="#fcd34d">AC DIODE 1N4007</text>
+      <line x1="430" y1="96" x2="506" y2="96" stroke="#cbd5e1" stroke-width="2"/>
+      <rect x="448" y="88" width="40" height="16" rx="2" fill="#1e293b" stroke="#94a3b8" stroke-width="1.2"/>
+      <rect x="479" y="88" width="6" height="16" fill="#e2e8f0"/>
+      <polygon points="458,92 458,100 469,96" fill="#fbbf24"/>
+      <text x="438" y="132" text-anchor="middle" font-family="monospace" font-size="6.8" fill="#fcd34d">ANODE</text>
+      <text x="498" y="132" text-anchor="middle" font-family="monospace" font-size="6.8" fill="#fcd34d">CATH</text>
+    </g>
+
+    <!-- CdS Light Sensor LDR (Terminals 15 & 16) + Shade/Sun Hold Controls -->
+    <g data-pedagogical="Cadmium Sulfide (CdS) Photoresistor: Its electrical resistance drops sharply when bright light hits the serpentine track! Use ☾ Shade / ☀ Sun (or Up/Down arrows) to play the Light Theremin.">
+      <rect x="274" y="142" width="130" height="72" rx="4" fill="#0f172a" stroke="#eab308" stroke-width="1"/>
+      <text x="339" y="153" text-anchor="middle" font-family="monospace" font-size="7.6" font-weight="800" fill="#fde047">CdS LIGHT SENSOR</text>
+      <!-- LDR cell -->
+      <circle cx="339" cy="173" r="14" fill="#78350f" stroke="#facc15" stroke-width="1.4"/>
+      <circle id="cl-ldr-glow" cx="339" cy="173" r="11" fill="#fde047" opacity="0.45"/>
+      <path d="M 330 168 L 348 168 L 330 173 L 348 173 L 330 178 L 348 178" fill="none" stroke="#991b1b" stroke-width="1.6"/>
+      <!-- Light hold-axis buttons -->
+      <g id="btn-light_axis-neg" role="button" tabindex="0" aria-label="Shade Light Sensor (ArrowDown)" style="cursor:pointer">
+        <rect x="280" y="162" width="28" height="22" rx="4" fill="#1e293b" stroke="#64748b"/>
+        <text x="294" y="177" text-anchor="middle" font-family="system-ui, sans-serif" font-size="11" fill="#cbd5e1">☾</text>
+      </g>
+      <g id="btn-light_axis-pos" role="button" tabindex="0" aria-label="Brighten Light Sensor (ArrowUp)" style="cursor:pointer">
+        <rect x="370" y="162" width="28" height="22" rx="4" fill="#1e293b" stroke="#facc15"/>
+        <text x="384" y="177" text-anchor="middle" font-family="system-ui, sans-serif" font-size="11" fill="#fde047">☀</text>
+      </g>
+      <text id="cl-light-text" x="339" y="205" text-anchor="middle" font-family="monospace" font-size="7.4" font-weight="700" fill="#fde047">55% LUX</text>
+    </g>
+
+    <!-- 100 µF Electrolytic Filter Capacitor (Terminals 17 & 18) -->
+    <g data-pedagogical="100 µF Electrolytic Filter Capacitor: Stores electrical charge during voltage peaks and releases it during valleys! Adding Springs 19–17 and 18–20 in Project #04 smooths pulsating Half-Wave DC into steady flat DC.">
+      <rect x="410" y="142" width="116" height="72" rx="4" fill="#0f172a" stroke="#3b82f6" stroke-width="1"/>
+      <text x="468" y="153" text-anchor="middle" font-family="monospace" font-size="7.6" font-weight="800" fill="#93c5fd">100 µF FILTER CAP</text>
+      <!-- Radial Capacitor body -->
+      <rect x="442" y="160" width="52" height="22" rx="4" fill="url(#cl-cap-blue)" stroke="#93c5fd" stroke-width="1"/>
+      <text x="458" y="174" text-anchor="middle" font-family="monospace" font-size="8.5" font-weight="900" fill="#ffffff">100µF</text>
+      <text x="486" y="174" text-anchor="middle" font-family="monospace" font-size="10" font-weight="900" fill="#0f172a">−</text>
+      <text x="438" y="212" text-anchor="middle" font-family="monospace" font-size="6.8" fill="#60a5fa">CAP +</text>
+      <text x="498" y="212" text-anchor="middle" font-family="monospace" font-size="6.8" fill="#94a3b8">CAP −</text>
+    </g>
+
+    <!-- Load / Oscilloscope Probe Bus (Terminals 19 & 20) -->
+    <g data-pedagogical="Oscilloscope &amp; Load Probe Bus (19+ / 20−): Any AC or DC voltage clipped across Springs 19 and 20 is measured in real time by the CRT Oscilloscope and S-Meter on the right!">
+      <rect x="274" y="222" width="130" height="66" rx="4" fill="#0f172a" stroke="#10b981" stroke-width="1"/>
+      <text x="339" y="234" text-anchor="middle" font-family="monospace" font-size="7.6" font-weight="800" fill="#6ee7b7">SCOPE / LOAD PROBE</text>
+      <circle cx="316" cy="251" r="6" fill="#dc2626" stroke="#fca5a5" stroke-width="1.2"/>
+      <text x="316" y="254" text-anchor="middle" font-family="monospace" font-size="8" font-weight="900" fill="#fff">+</text>
+      <circle cx="362" cy="251" r="6" fill="#334155" stroke="#94a3b8" stroke-width="1.2"/>
+      <text x="362" y="254" text-anchor="middle" font-family="monospace" font-size="8" font-weight="900" fill="#fff">−</text>
+      <text x="304" y="286" text-anchor="middle" font-family="monospace" font-size="6.8" fill="#6ee7b7">PROBE+</text>
+      <text x="372" y="286" text-anchor="middle" font-family="monospace" font-size="6.8" fill="#94a3b8">PROBE−</text>
+    </g>
+
+    <!-- Dual Status LEDs (Terminals 25 & 26) -->
+    <g data-pedagogical="Dual Red &amp; Green 5mm LEDs: Light-Emitting Diodes illuminate when current flows forward. Watch them alternate during AC sine waves, flash in Project #05, or lock green when an AM radio station is tuned!">
+      <rect x="410" y="222" width="116" height="66" rx="4" fill="#0f172a" stroke="#4ade80" stroke-width="1"/>
+      <text x="468" y="234" text-anchor="middle" font-family="monospace" font-size="7.6" font-weight="800" fill="#86efac">DUAL STATUS LEDs</text>
+      <!-- Red LED -->
+      <circle id="cl-led-red-halo" cx="448" cy="251" r="13" fill="#ef4444" opacity="0.05"/>
+      <circle cx="448" cy="251" r="7.5" fill="#450a0a" stroke="#ef4444" stroke-width="1.2"/>
+      <circle id="cl-led-red-glow" cx="448" cy="251" r="6.2" fill="url(#cl-led-red-grad)" opacity="0.1"/>
+      <!-- Green LED -->
+      <circle id="cl-led-green-halo" cx="488" cy="251" r="13" fill="#22c55e" opacity="0.05"/>
+      <circle cx="488" cy="251" r="7.5" fill="#052e16" stroke="#22c55e" stroke-width="1.2"/>
+      <circle id="cl-led-green-glow" cx="488" cy="251" r="6.2" fill="url(#cl-led-green-grad)" opacity="0.1"/>
+      <text x="438" y="286" text-anchor="middle" font-family="monospace" font-size="6.8" fill="#fca5a5">LED +</text>
+      <text x="498" y="286" text-anchor="middle" font-family="monospace" font-size="6.8" fill="#86efac">LED −</text>
+    </g>
+  </g>
+
+  <!-- ===================================================================== -->
+  <!-- BAY C (RIGHT): ANALOGUE S-METER & LIVE CRT OSCILLOSCOPE               -->
+  <!-- ===================================================================== -->
+  <g id="bay-instruments">
+    <rect x="542" y="48" width="240" height="248" rx="6" fill="url(#cl-bay)" stroke="#334155" stroke-width="1.2"/>
+    <text x="550" y="61" font-family="monospace" font-size="8.5" font-weight="800" fill="#34d399" letter-spacing="0.6">C. S-METER &amp; CRT OSCILLOSCOPE</text>
+
+    <!-- Classic Moving-Coil Analogue S-Meter / Voltmeter -->
+    <g data-pedagogical="Moving-Coil Analogue S-Meter: Deflects smoothly with radio carrier strength (S1–S9+) or DC/AC voltage amplitude. Tune the AM dial until the needle peaks cleanly in the green zone!">
+      <rect x="550" y="68" width="224" height="92" rx="5" fill="#0f172a" stroke="#64748b" stroke-width="1.4"/>
+      <rect x="556" y="74" width="212" height="80" rx="4" fill="url(#cl-meter-bg)" stroke="#78350f" stroke-width="1.2"/>
+      <!-- Scale Arc -->
+      <path d="M 588 134 A 84 84 0 0 1 736 134" fill="none" stroke="#1e293b" stroke-width="2"/>
+      <path d="M 692 98 A 84 84 0 0 1 736 134" fill="none" stroke="#16a34a" stroke-width="4" opacity="0.85"/>
+      <!-- Tick numbers -->
+      <text x="585" y="127" text-anchor="middle" font-family="monospace" font-size="7.5" font-weight="800" fill="#1e293b">0</text>
+      <text x="615" y="103" text-anchor="middle" font-family="monospace" font-size="7.5" font-weight="800" fill="#1e293b">2</text>
+      <text x="646" y="92" text-anchor="middle" font-family="monospace" font-size="7.5" font-weight="800" fill="#1e293b">4</text>
+      <text x="678" y="92" text-anchor="middle" font-family="monospace" font-size="7.5" font-weight="800" fill="#1e293b">6</text>
+      <text x="710" y="103" text-anchor="middle" font-family="monospace" font-size="7.5" font-weight="800" fill="#15803d">8</text>
+      <text x="738" y="127" text-anchor="middle" font-family="monospace" font-size="7.5" font-weight="800" fill="#15803d">10</text>
+      <text x="662" y="114" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8" font-weight="800" fill="#475569">SIGNAL / VOLTS</text>
+      <!-- Moving-Coil Needle pivoted at (662, 152) -->
+      <g id="cl-meter-needle" transform="rotate(-52 662 152)">
+        <line x1="662" y1="152" x2="662" y2="85" stroke="#dc2626" stroke-width="2.2" stroke-linecap="round"/>
+      </g>
+      <circle cx="662" cy="152" r="7" fill="#1e293b" stroke="#64748b" stroke-width="1.2"/>
+      <circle cx="662" cy="152" r="2.5" fill="#cbd5e1"/>
+    </g>
+
+    <!-- Live CRT Phosphor Oscilloscope -->
+    <g data-pedagogical="Live CRT Oscilloscope: Displays voltage over time! Compare alternating AC sine waves (both positive &amp; negative), half-wave diode humps, smooth filtered DC, AM modulated envelopes, and square waves.">
+      <rect x="550" y="168" width="224" height="92" rx="5" fill="#0f172a" stroke="#10b981" stroke-width="1.3"/>
+      <rect x="556" y="174" width="212" height="80" rx="3" fill="url(#cl-crt-bg)"/>
+      <rect x="556" y="174" width="212" height="80" rx="3" fill="url(#cl-crt-grid)"/>
+      <!-- 0V Centre Axis -->
+      <line x1="556" y1="214" x2="768" y2="214" stroke="#34d399" stroke-width="0.9" stroke-dasharray="3 3" opacity="0.55"/>
+      <text x="560" y="184" font-family="monospace" font-size="7" font-weight="700" fill="#34d399">+12V</text>
+      <text x="560" y="212" font-family="monospace" font-size="6.5" fill="#6ee7b7">0V</text>
+      <text x="560" y="250" font-family="monospace" font-size="7" font-weight="700" fill="#34d399">−12V</text>
+      <!-- Secondary :scope polyline for telemetry & persistence -->
+      <polyline id="cl-scope-line" points="" fill="none" stroke="#10b981" stroke-width="1.1" opacity="0.24"/>
+      <!-- Secondary Dual-Trace Channel B (Amber: 555 RC Capacitor / Logic B / OpAmp Ref) -->
+      <path id="cl-scope-wave-b" d="" fill="none" stroke="#f59e0b" stroke-width="1.8" stroke-dasharray="4 2" opacity="0"/>
+      <!-- Primary Triggered CRT Waveform Path -->
+      <path id="cl-scope-wave" d="M 558 214 L 766 214" fill="none" stroke="#4ade80" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+    </g>
+
+    <!-- Live Station / Signal Readout Strip -->
+    <rect x="550" y="266" width="224" height="23" rx="4" fill="#020617" stroke="#334155"/>
+    <text id="cl-station-text" x="662" y="281" text-anchor="middle" font-family="monospace" font-size="8.6" font-weight="800" fill="#fbbf24">Clip wires to power circuit</text>
+  </g>
+
+  <!-- ===================================================================== -->
+  <!-- LOWER DECK: SPEAKER, MORSE KEY, TOUCH PAD & UNIVERSAL DIP IC SOCKET   -->
+  <!-- ===================================================================== -->
+  <g id="bay-lower-deck">
+    <!-- D. 8Ω Perforated Loudspeaker (Terminals 21 & 22) -->
+    <g data-pedagogical="8 Ω Dynamic Loudspeaker: Converts electrical waveforms into audible sound via procedural Web Audio (0 KB external files). Toggle Audio ON to hear AM radio, NE555 synths, CD4017 arpeggios, Morse CW, and AC hum!">
+      <rect x="18" y="302" width="140" height="106" rx="6" fill="url(#cl-bay)" stroke="#334155" stroke-width="1.2"/>
+      <text x="26" y="315" font-family="monospace" font-size="7.8" font-weight="800" fill="#cbd5e1">D. 8 Ω SPEAKER</text>
+      <circle cx="72" cy="362" r="35" fill="#0f172a" stroke="#64748b" stroke-width="1.8"/>
+      <circle cx="72" cy="362" r="30" fill="url(#cl-speaker-mesh)" stroke="#334155" stroke-width="1"/>
+      <circle cx="72" cy="362" r="9.5" fill="#1e293b" stroke="#475569" stroke-width="1.2"/>
+      <circle id="cl-spkr-ring-1" cx="72" cy="362" r="20" fill="none" stroke="#38bdf8" stroke-width="1.8" opacity="0"/>
+      <circle id="cl-spkr-ring-2" cx="72" cy="362" r="29" fill="none" stroke="#38bdf8" stroke-width="1.4" opacity="0"/>
+      <text x="140" y="324" text-anchor="middle" font-family="monospace" font-size="6.8" fill="#fca5a5">SPK+</text>
+      <text x="140" y="401" text-anchor="middle" font-family="monospace" font-size="6.8" fill="#94a3b8">SPK−</text>
+    </g>
+
+    <!-- E. Brass Morse Telegraph Key (Terminals 23 & 24, hold-button btn_morse [M]) -->
+    <g data-pedagogical="Brass Morse Key / Logic Input A [M]: Momentary switch closing Springs 23 &amp; 24. Hold [M] to send Morse CW, drive Bit A into 74HC00/74HC86 logic gates, or manually clock the CD4017 counter!">
+      <rect x="164" y="302" width="130" height="106" rx="6" fill="url(#cl-bay)" stroke="#334155" stroke-width="1.2"/>
+      <text x="172" y="315" font-family="monospace" font-size="7.8" font-weight="800" fill="#fbbf24">E. MORSE / BIT A [M]</text>
+      <g id="btn_morse" role="button" tabindex="0" aria-label="Hold Brass Morse Key or Logic Bit A [M]" style="cursor:pointer">
+        <g id="btn_morse-up">
+          <rect x="172" y="328" width="84" height="66" rx="7" fill="#0f172a" stroke="#b45309" stroke-width="1.4"/>
+          <rect x="180" y="354" width="68" height="9" rx="3" fill="url(#cl-brass)" stroke="#78350f"/>
+          <circle cx="198" cy="352" r="11" fill="#1e293b" stroke="#fbbf24" stroke-width="1.8"/>
+          <text x="214" y="385" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.5" font-weight="800" fill="#fcd34d">HOLD [M]</text>
+        </g>
+        <g id="btn_morse-over" display="none">
+          <rect x="172" y="328" width="84" height="66" rx="7" fill="#1e293b" stroke="#f59e0b" stroke-width="1.8"/>
+          <rect x="180" y="354" width="68" height="9" rx="3" fill="url(#cl-brass)" stroke="#fef08a"/>
+          <circle cx="198" cy="352" r="11" fill="#334155" stroke="#fde047" stroke-width="2"/>
+          <text x="214" y="385" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.5" font-weight="800" fill="#fef08a">PRESS [M]</text>
+        </g>
+        <g id="btn_morse-down" display="none">
+          <rect x="172" y="328" width="84" height="66" rx="7" fill="#451a03" stroke="#facc15" stroke-width="2.2"/>
+          <rect x="180" y="360" width="68" height="8" rx="3" fill="#fde047" stroke="#92400e"/>
+          <circle cx="198" cy="358" r="11" fill="#dc2626" stroke="#fef08a" stroke-width="2"/>
+          <text x="214" y="387" text-anchor="middle" font-family="monospace" font-size="8.8" font-weight="900" fill="#fef08a">⚡ HIGH (1)</text>
+        </g>
+        <rect id="btn_morse-hit" x="172" y="328" width="84" height="66" rx="7" fill="transparent"/>
+      </g>
+      <text x="276" y="324" text-anchor="middle" font-family="monospace" font-size="6.8" fill="#fcd34d">KEY A</text>
+      <text x="276" y="401" text-anchor="middle" font-family="monospace" font-size="6.8" fill="#fcd34d">KEY B</text>
+    </g>
+
+    <!-- F. Touch / Moisture Sensor Pad (Terminals 27 & 28, hold-button btn_touch [T]) -->
+    <g data-pedagogical="Touch / Rain Sensor &amp; Logic Input B [T]: Interdigitated copper PCB traces bridging Springs 27 &amp; 28. Hold [T] to trigger the moisture alarm, drive Bit B into CMOS gates, or reset the CD4017 counter!">
+      <rect x="300" y="302" width="122" height="106" rx="6" fill="url(#cl-bay)" stroke="#334155" stroke-width="1.2"/>
+      <text x="308" y="315" font-family="monospace" font-size="7.6" font-weight="800" fill="#34d399">F. TOUCH / BIT B [T]</text>
+      <g id="btn_touch" role="button" tabindex="0" aria-label="Hold Touch Sensor or Logic Bit B [T]" style="cursor:pointer">
+        <g id="btn_touch-up">
+          <rect x="308" y="328" width="76" height="66" rx="6" fill="#064e3b" stroke="#34d399" stroke-width="1.4"/>
+          <path d="M 316 340 H 366 M 326 348 H 376 M 316 356 H 366 M 326 364 H 376 M 316 372 H 366" stroke="#f59e0b" stroke-width="2.2" stroke-linecap="round"/>
+          <text x="346" y="388" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8" font-weight="800" fill="#a7f3d0">TOUCH [T]</text>
+        </g>
+        <g id="btn_touch-over" display="none">
+          <rect x="308" y="328" width="76" height="66" rx="6" fill="#065f46" stroke="#6ee7b7" stroke-width="1.8"/>
+          <path d="M 316 340 H 366 M 326 348 H 376 M 316 356 H 366 M 326 364 H 376 M 316 372 H 366" stroke="#fbbf24" stroke-width="2.4" stroke-linecap="round"/>
+          <text x="346" y="388" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8" font-weight="800" fill="#ffffff">HOLD [T]</text>
+        </g>
+        <g id="btn_touch-down" display="none">
+          <rect x="308" y="328" width="76" height="66" rx="6" fill="#7f1d1d" stroke="#f87171" stroke-width="2.2"/>
+          <path d="M 316 340 H 366 M 326 348 H 376 M 316 356 H 366 M 326 364 H 376 M 316 372 H 366" stroke="#fde047" stroke-width="2.6" stroke-linecap="round"/>
+          <text x="346" y="388" text-anchor="middle" font-family="monospace" font-size="8.2" font-weight="900" fill="#fef08a">💧 HIGH (1)</text>
+        </g>
+        <rect id="btn_touch-hit" x="308" y="328" width="76" height="66" rx="6" fill="transparent"/>
+      </g>
+      <text x="404" y="324" text-anchor="middle" font-family="monospace" font-size="6.8" fill="#6ee7b7">PAD A</text>
+      <text x="404" y="401" text-anchor="middle" font-family="monospace" font-size="6.8" fill="#6ee7b7">PAD B</text>
+    </g>
+
+    <!-- G. UNIVERSAL 8-PIN ZIF DIP IC SOCKET & CLICK-TO-SWAP IC DRAWER (Terminals 29-36) -->
+    <g data-pedagogical="Universal 8-Pin ZIF DIP Socket &amp; Click-to-Swap IC Drawer: Click any classic out-of-patent IC in the anti-static tray (NE555 Timer, 74HC00 NAND, 74HC86 XOR Half-Adder, CD4017 Counter, LM741 Op-Amp, LM386 Audio Amp) to hot-swap it into the socket with live pinout labels and pin-state LEDs!">
+      <rect x="428" y="302" width="354" height="106" rx="6" fill="url(#cl-bay)" stroke="#f59e0b" stroke-width="1.3"/>
+      <text x="436" y="315" font-family="monospace" font-size="7.8" font-weight="800" fill="#fde047">G. UNIVERSAL DIP-8 SOCKET</text>
+      <text x="614" y="315" font-family="monospace" font-size="7.6" font-weight="800" fill="#38bdf8">IC DRAWER (CLICK TO SWAP)</text>
+
+      <!-- ZIF Socket Housing Base -->
+      <rect x="438" y="319" width="166" height="84" rx="5" fill="#0f172a" stroke="#475569" stroke-width="1.1"/>
+      <!-- Dynamic Seated DIP IC + Gull-Wing Legs + Live Pin LEDs -->
+      <g id="cl-ic-socket-root"></g>
+
+      <!-- Click-to-Swap Anti-Static ESD Foam IC Parts Drawer (2x3 Grid of 6 Classic ICs) -->
+      <rect x="610" y="319" width="166" height="84" rx="5" fill="#090d16" stroke="#334155" stroke-width="1.1"/>
+      <!-- Row 1 -->
+      <g class="cl-ic-btn" data-ic-id="ne555" role="button" tabindex="0" aria-label="Swap in NE555 Timer IC" style="cursor:pointer">
+        <rect id="cl-ic-card-ne555" x="614" y="323" width="76" height="24" rx="3" fill="#0284c7" stroke="#38bdf8" stroke-width="1.1"/>
+        <text x="652" y="334" text-anchor="middle" font-family="monospace" font-size="8.5" font-weight="900" fill="#ffffff">NE555</text>
+        <text x="652" y="343" text-anchor="middle" font-family="monospace" font-size="6.2" fill="#e0f2fe">RC Timer/Osc</text>
+      </g>
+      <g class="cl-ic-btn" data-ic-id="74hc00" role="button" tabindex="0" aria-label="Swap in 74HC00 NAND Gate IC" style="cursor:pointer">
+        <rect id="cl-ic-card-74hc00" x="695" y="323" width="76" height="24" rx="3" fill="#1e293b" stroke="#475569" stroke-width="1"/>
+        <text x="733" y="334" text-anchor="middle" font-family="monospace" font-size="8.5" font-weight="900" fill="#f8fafc">74HC00</text>
+        <text x="733" y="343" text-anchor="middle" font-family="monospace" font-size="6.2" fill="#94a3b8">Dual NAND</text>
+      </g>
+      <!-- Row 2 -->
+      <g class="cl-ic-btn" data-ic-id="74hc86" role="button" tabindex="0" aria-label="Swap in 74HC86 XOR Half-Adder IC" style="cursor:pointer">
+        <rect id="cl-ic-card-74hc86" x="614" y="350" width="76" height="24" rx="3" fill="#1e293b" stroke="#475569" stroke-width="1"/>
+        <text x="652" y="361" text-anchor="middle" font-family="monospace" font-size="8.5" font-weight="900" fill="#f8fafc">74HC86</text>
+        <text x="652" y="370" text-anchor="middle" font-family="monospace" font-size="6.2" fill="#94a3b8">XOR Adder</text>
+      </g>
+      <g class="cl-ic-btn" data-ic-id="cd4017" role="button" tabindex="0" aria-label="Swap in CD4017 Decade Counter IC" style="cursor:pointer">
+        <rect id="cl-ic-card-cd4017" x="695" y="350" width="76" height="24" rx="3" fill="#1e293b" stroke="#475569" stroke-width="1"/>
+        <text x="733" y="361" text-anchor="middle" font-family="monospace" font-size="8.5" font-weight="900" fill="#f8fafc">CD4017</text>
+        <text x="733" y="370" text-anchor="middle" font-family="monospace" font-size="6.2" fill="#94a3b8">Sequencer</text>
+      </g>
+      <!-- Row 3 -->
+      <g class="cl-ic-btn" data-ic-id="lm741" role="button" tabindex="0" aria-label="Swap in LM741 Op-Amp Comparator IC" style="cursor:pointer">
+        <rect id="cl-ic-card-lm741" x="614" y="377" width="76" height="24" rx="3" fill="#1e293b" stroke="#475569" stroke-width="1"/>
+        <text x="652" y="388" text-anchor="middle" font-family="monospace" font-size="8.5" font-weight="900" fill="#f8fafc">LM741</text>
+        <text x="652" y="397" text-anchor="middle" font-family="monospace" font-size="6.2" fill="#94a3b8">Op-Amp Comp</text>
+      </g>
+      <g class="cl-ic-btn" data-ic-id="lm386" role="button" tabindex="0" aria-label="Swap in LM386 Audio Power Amp IC" style="cursor:pointer">
+        <rect id="cl-ic-card-lm386" x="695" y="377" width="76" height="24" rx="3" fill="#1e293b" stroke="#475569" stroke-width="1"/>
+        <text x="733" y="388" text-anchor="middle" font-family="monospace" font-size="8.5" font-weight="900" fill="#f8fafc">LM386</text>
+        <text x="733" y="397" text-anchor="middle" font-family="monospace" font-size="6.2" fill="#94a3b8">Audio +20dB</text>
+      </g>
+    </g>
+  </g>
+
+  <!-- ===================================================================== -->
+  <!-- DYNAMIC BRASS SPRING TERMINALS & COLOUR-CODED JUMPER WIRES LAYER      -->
+  <!-- ===================================================================== -->
+  <g id="cl-terminals-root"></g>
+  <g id="cl-wires-root"></g>
+
+  <!-- ===================================================================== -->
+  <!-- BOTTOM ACTION STRIP: Power, DC/AC, Speaker Audio, Wiring & Status     -->
+  <!-- ===================================================================== -->
+  <g id="cl-bottom-strip">
+    <rect x="18" y="414" width="764" height="52" rx="6" fill="#0f172a" stroke="#334155" stroke-width="1.2"/>
+
+    <!-- State Button: Power ON/OFF (btn_power) -->
+    <g id="btn_power" role="button" tabindex="0" aria-label="Main Power Switch ON/OFF" style="cursor:pointer">
+      <g id="btn_power-up">
+        <rect x="24" y="420" width="76" height="24" rx="4" fill="#1e293b" stroke="#64748b"/>
+        <text x="62" y="435" text-anchor="middle" font-family="system-ui, sans-serif" font-size="9" font-weight="800" fill="#94a3b8">⏻ PWR OFF</text>
+      </g>
+      <g id="btn_power-over" display="none">
+        <rect x="24" y="420" width="76" height="24" rx="4" fill="#334155" stroke="#94a3b8"/>
+        <text x="62" y="435" text-anchor="middle" font-family="system-ui, sans-serif" font-size="9" font-weight="800" fill="#f8fafc">⏻ PWR OFF</text>
+      </g>
+      <g id="btn_power-down" display="none">
+        <rect x="24" y="420" width="76" height="24" rx="4" fill="#065f46" stroke="#34d399"/>
+        <text x="62" y="435" text-anchor="middle" font-family="system-ui, sans-serif" font-size="9" font-weight="800" fill="#ffffff">⏻ PWR...</text>
+      </g>
+      <g id="btn_power-active" display="none">
+        <rect x="24" y="420" width="76" height="24" rx="4" fill="#15803d" stroke="#4ade80" stroke-width="1.3"/>
+        <text x="62" y="435" text-anchor="middle" font-family="system-ui, sans-serif" font-size="9" font-weight="900" fill="#ffffff">⏻ PWR ON</text>
+      </g>
+      <rect id="btn_power-hit" x="24" y="420" width="76" height="24" rx="4" fill="transparent"/>
+    </g>
+
+    <!-- State Button: DC 9V / AC 12V Selector (btn_ac) -->
+    <g id="btn_ac" role="button" tabindex="0" aria-label="Toggle DC 9V or AC 12V Supply" style="cursor:pointer">
+      <g id="btn_ac-up">
+        <rect x="106" y="420" width="90" height="24" rx="4" fill="#1e293b" stroke="#f59e0b"/>
+        <text x="151" y="435" text-anchor="middle" font-family="system-ui, sans-serif" font-size="9" font-weight="800" fill="#fcd34d">⚡ DC 9V</text>
+      </g>
+      <g id="btn_ac-over" display="none">
+        <rect x="106" y="420" width="90" height="24" rx="4" fill="#334155" stroke="#fbbf24"/>
+        <text x="151" y="435" text-anchor="middle" font-family="system-ui, sans-serif" font-size="9" font-weight="800" fill="#fef08a">⚡ DC 9V</text>
+      </g>
+      <g id="btn_ac-down" display="none">
+        <rect x="106" y="420" width="90" height="24" rx="4" fill="#0369a1" stroke="#38bdf8"/>
+        <text x="151" y="435" text-anchor="middle" font-family="system-ui, sans-serif" font-size="9" font-weight="800" fill="#ffffff">SWITCHING</text>
+      </g>
+      <g id="btn_ac-active" display="none">
+        <rect x="106" y="420" width="90" height="24" rx="4" fill="#0284c7" stroke="#7dd3fc" stroke-width="1.3"/>
+        <text x="151" y="435" text-anchor="middle" font-family="system-ui, sans-serif" font-size="9" font-weight="900" fill="#ffffff">〜 AC 12V</text>
+      </g>
+      <rect id="btn_ac-hit" x="106" y="420" width="90" height="24" rx="4" fill="transparent"/>
+    </g>
+
+    <!-- State Button: Speaker Audio ON/OFF (btn_audio) -->
+    <g id="btn_audio" role="button" tabindex="0" aria-label="Toggle Live Procedural Speaker Audio" style="cursor:pointer">
+      <g id="btn_audio-up">
+        <rect x="202" y="420" width="96" height="24" rx="4" fill="#1e293b" stroke="#64748b"/>
+        <text x="250" y="435" text-anchor="middle" font-family="system-ui, sans-serif" font-size="9" font-weight="800" fill="#cbd5e1">🔇 AUDIO OFF</text>
+      </g>
+      <g id="btn_audio-over" display="none">
+        <rect x="202" y="420" width="96" height="24" rx="4" fill="#334155" stroke="#38bdf8"/>
+        <text x="250" y="435" text-anchor="middle" font-family="system-ui, sans-serif" font-size="9" font-weight="800" fill="#f8fafc">🔊 ENABLE AUDIO</text>
+      </g>
+      <g id="btn_audio-down" display="none">
+        <rect x="202" y="420" width="96" height="24" rx="4" fill="#0f766e" stroke="#2dd4bf"/>
+        <text x="250" y="435" text-anchor="middle" font-family="system-ui, sans-serif" font-size="9" font-weight="800" fill="#ffffff">🔊 AUDIO...</text>
+      </g>
+      <g id="btn_audio-active" display="none">
+        <rect x="202" y="420" width="96" height="24" rx="4" fill="#0d9488" stroke="#5eead4" stroke-width="1.3"/>
+        <text x="250" y="435" text-anchor="middle" font-family="system-ui, sans-serif" font-size="9" font-weight="900" fill="#ffffff">🔊 AUDIO ON</text>
+      </g>
+      <rect id="btn_audio-hit" x="202" y="420" width="96" height="24" rx="4" fill="transparent"/>
+    </g>
+
+    <!-- Compact Live Telemetry Pill in Bottom Strip Center (x=304..464) -->
+    <rect x="304" y="420" width="160" height="24" rx="4" fill="#020617" stroke="#334155"/>
+    <text id="cl-compact-telemetry" x="384" y="435" text-anchor="middle" font-family="monospace" font-size="8" font-weight="800" fill="#38bdf8">IC: NE555 • SAFE ✓ • 1.0×</text>
+
+    <!-- Wiring Action Buttons (Handled by electronic-lab skill) -->
+    <g id="cl-btn-hint" role="button" tabindex="0" aria-label="Clip Next Hint Wire" style="cursor:pointer">
+      <rect x="470" y="420" width="102" height="24" rx="4" fill="#1e293b" stroke="#f59e0b" stroke-width="1.2"/>
+      <text x="521" y="435" text-anchor="middle" font-family="system-ui, sans-serif" font-size="9" font-weight="800" fill="#fde047">💡 Clip Next Wire</text>
+    </g>
+    <g id="cl-btn-autowire" role="button" tabindex="0" aria-label="Auto-Wire Full Experiment" style="cursor:pointer">
+      <rect x="578" y="420" width="106" height="24" rx="4" fill="#0369a1" stroke="#38bdf8" stroke-width="1.3"/>
+      <text x="631" y="435" text-anchor="middle" font-family="system-ui, sans-serif" font-size="9" font-weight="900" fill="#ffffff">⚡ Auto-Wire Kit</text>
+    </g>
+    <g id="cl-btn-clear" role="button" tabindex="0" aria-label="Unclip All Jumper Wires" style="cursor:pointer">
+      <rect x="690" y="420" width="84" height="24" rx="4" fill="#1e293b" stroke="#ef4444" stroke-width="1.1"/>
+      <text x="732" y="435" text-anchor="middle" font-family="system-ui, sans-serif" font-size="9" font-weight="800" fill="#fca5a5">↺ Clear Wires</text>
+    </g>
+
+    <!-- Live Status & Wiring Guide Line -->
+    <text id="cl-status-text" x="400" y="460" text-anchor="middle" font-family="system-ui, sans-serif" font-size="9.5" font-weight="700" fill="#e2e8f0">Tap any numbered brass spring, then tap another to clip a jumper — or click ⚡ Auto-Wire Kit!</text>
+  </g>
+</svg>

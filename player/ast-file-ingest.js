@@ -34,12 +34,37 @@
       const isVideoFile = ext === 'mp4' || ext === 'webm' || (typeof file.type === 'string' && file.type.startsWith('video/'));
 
       if (isVideoFile && typeof URL !== 'undefined' && typeof URL.createObjectURL === 'function') {
-        const videoUrl = URL.createObjectURL(file);
+        const rawMime = typeof file.type === 'string' ? file.type.split(';')[0].trim().toLowerCase() : '';
+        const safeMime = (rawMime === 'video/mp4' || rawMime === 'video/webm' || rawMime === 'video/ogg')
+          ? rawMime
+          : (ext === 'webm' ? 'video/webm' : 'video/mp4');
+        const safeBlob = typeof file.slice === 'function'
+          ? file.slice(0, file.size, safeMime)
+          : new Blob([file], { type: safeMime });
+        const rawVideoUrl = URL.createObjectURL(safeBlob);
+        const blobOrigin = (typeof window !== 'undefined' && window.location && window.location.origin && window.location.origin !== 'null')
+          ? `blob:${window.location.origin}/`
+          : 'blob:null/';
+        const allowedBlobChars = '0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ-_';
+        let videoUrl = '';
+        if (rawVideoUrl && (rawVideoUrl.startsWith(blobOrigin) || rawVideoUrl.startsWith('blob:null/'))) {
+          const prefix = rawVideoUrl.startsWith(blobOrigin) ? blobOrigin : 'blob:null/';
+          const rawToken = rawVideoUrl.slice(prefix.length);
+          let cleanToken = '';
+          let valid = rawToken.length >= 8 && rawToken.length <= 128;
+          for (let i = 0; valid && i < rawToken.length; i++) {
+            const idx = allowedBlobChars.indexOf(rawToken.charAt(i));
+            if (idx === -1) valid = false;
+            else cleanToken += allowedBlobChars.charAt(idx);
+          }
+          if (valid) videoUrl = `${prefix}${cleanToken}`;
+        }
+        const safeVideoUrl = videoUrl;
         const id = filename.replace(/\.[^/.]+$/, '').toLowerCase().replace(/[^a-z0-9_-]/g, '-') || `film-${Date.now()}`;
         const title = filename.replace(/\.[^/.]+$/, '').replace(/[-_]+/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase()) || 'Interactive Film';
         const probed = await new Promise((res) => {
           const fallback = { durationSec: 30.0, width: 800, height: 450 };
-          if (typeof document === 'undefined') { res(fallback); return; }
+          if (typeof document === 'undefined' || !safeVideoUrl) { res(fallback); return; }
           let done = false;
           const v = document.createElement('video');
           v.preload = 'metadata';
@@ -63,7 +88,7 @@
             finish({ durationSec: dur, width: normW, height: normH });
           };
           v.onerror = () => finish(fallback);
-          v.src = videoUrl;
+          v.src = safeVideoUrl;
         });
         const w = probed.width;
         const h = probed.height;
@@ -569,6 +594,7 @@
           clipTimelines: (parsed && parsed.clipTimelines) || [],
           crosswords: (parsed && parsed.crosswords) || [],
           matchBoards: (parsed && parsed.matchBoards) || [],
+          circuitLabs: (parsed && parsed.circuitLabs) || [],
           controls: (parsed && parsed.controls) || null,
           skills: (parsed && parsed.skills) || [],
           actors: (parsed && parsed.actors) || [],

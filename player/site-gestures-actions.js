@@ -788,6 +788,97 @@
       return false;
     }
 
+    // Declarative Spring-Terminal Electronic Circuit Lab Actions (:circuit-lab)
+    if (action.startsWith('circuit-')) {
+      const clId = String(g.board || g.grid || (matchedEl && matchedEl.getAttribute && matchedEl.getAttribute('data-cl-id')) || '').trim();
+      const cl = this.engine.arcade && typeof this.engine.arcade.getCircuitLab === 'function'
+        ? this.engine.arcade.getCircuitLab(clId)
+        : null;
+      if (!cl) return false;
+
+      if (action === 'circuit-tap-terminal') {
+        const tid = String(g.val || (matchedEl && matchedEl.getAttribute && matchedEl.getAttribute('data-term-id')) || '').trim();
+        const res = cl.tapTerminal(tid);
+        if (res && res.short) this._playToneSpec('196,155');
+        else if (res && res.ready) this._playToneSpec('523.25,659.25,783.99');
+        else if (res && res.added) this._playToneSpec('587.33');
+        else if (res && res.removed) this._playToneSpec('330');
+        else if (res && res.selected) this._playToneSpec('440');
+        return Boolean(res && res.acted);
+      }
+
+      if (action === 'circuit-remove-wire') {
+        const key = String(g.val || (matchedEl && matchedEl.getAttribute && matchedEl.getAttribute('data-wire-key')) || '').trim();
+        const ok = cl.removeWire(key);
+        if (ok) this._playToneSpec('330,261.63');
+        return ok;
+      }
+
+      if (action === 'circuit-autowire') {
+        const ok = cl.autoWire();
+        if (ok) this._playToneSpec('440,554.37,659.25,880');
+        return ok;
+      }
+
+      if (action === 'circuit-hint') {
+        const res = cl.hintWire();
+        if (res && res.changed) {
+          this._playToneSpec(res.ready ? '523.25,659.25,783.99' : '587.33,783.99');
+          return true;
+        }
+        return false;
+      }
+
+      if (action === 'circuit-clear') {
+        cl.clearWires();
+        this._playToneSpec('330,246.94');
+        return true;
+      }
+
+      if (action === 'circuit-step-project') {
+        const delta = typeof g.delta === 'number' ? g.delta : 1;
+        cl.selectProject(delta, true);
+        this._playToneSpec(delta >= 0 ? '523.25' : '392');
+        return true;
+      }
+
+      if (action === 'circuit-select-project') {
+        const idxRaw = g.val !== undefined ? g.val : (matchedEl && matchedEl.getAttribute && matchedEl.getAttribute('data-project'));
+        const idx = Number(idxRaw);
+        if (Number.isFinite(idx)) {
+          cl.selectProject(idx, false);
+          this._playToneSpec('493.88');
+          return true;
+        }
+        return false;
+      }
+
+      if (action === 'circuit-zoom') {
+        const vid = String(g.val || (matchedEl && matchedEl.getAttribute && matchedEl.getAttribute('data-view')) || 'full').trim();
+        const ok = cl.setView(vid);
+        if (ok) this._playToneSpec(vid === 'full' ? '392' : '659.25');
+        return ok;
+      }
+
+      if (action === 'circuit-zoom-step') {
+        const delta = typeof g.delta === 'number' ? g.delta : 1;
+        cl.zoomStep(delta);
+        this._playToneSpec(delta > 0 ? '659.25' : '440');
+        return true;
+      }
+
+      if (action === 'circuit-select-ic') {
+        const icId = String(g.val || (matchedEl && matchedEl.getAttribute && matchedEl.getAttribute('data-ic-id')) || '').trim();
+        if (icId && typeof cl.selectIc === 'function') {
+          const ok = cl.selectIc(icId);
+          if (ok) this._playToneSpec('587.33');
+          return ok;
+        }
+        return false;
+      }
+      return false;
+    }
+
     // Declarative Frame Timeline Control Actions (works with frame-timeline & legacy stage-timeline/swf_frame)
     if (
       action === 'timeline-play' ||
