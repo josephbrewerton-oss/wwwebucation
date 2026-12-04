@@ -1565,6 +1565,76 @@ export function compileAstTextToBytecode(astText: string, options?: AstBytecodeC
     }
   });
 
+  const circuitLabs: Array<any> = [];
+  extractSexprBlocks(astText, ':circuit-lab').forEach((clb, idx) => {
+    const clId = extractQuoted(clb, 'id') || `circuit_lab_${idx + 1}`;
+    const terminalsTarget = extractQuoted(clb, 'terminals-target') || extractQuoted(clb, 'terminalsTarget') || '#cl-terminals-root';
+    const wiresTarget = extractQuoted(clb, 'wires-target') || extractQuoted(clb, 'wiresTarget') || '#cl-wires-root';
+    const prefix = extractQuoted(clb, 'prefix') || 'cl';
+    const views: Array<any> = [];
+    extractSexprBlocks(clb, ':view').forEach((vb, vIdx) => {
+      const vid = extractQuoted(vb, 'id') || `view_${vIdx + 1}`;
+      const label = extractQuoted(vb, 'label') || vid;
+      const vx = parseGestureValTs(vb, 'x');
+      const vy = parseGestureValTs(vb, 'y');
+      const vw = parseGestureValTs(vb, 'w') ?? parseGestureValTs(vb, 'width');
+      const vh = parseGestureValTs(vb, 'h') ?? parseGestureValTs(vb, 'height');
+      if (typeof vx === 'number' && typeof vy === 'number' && typeof vw === 'number' && typeof vh === 'number') {
+        views.push({ id: vid, label, x: vx, y: vy, w: vw, h: vh });
+      }
+    });
+    const terminals: Array<any> = [];
+    extractSexprBlocks(clb, ':terminal').forEach((tb, tIdx) => {
+      const tid = extractQuoted(tb, 'id') || String(tIdx + 1);
+      const label = extractQuoted(tb, 'label') || tid;
+      const part = extractQuoted(tb, 'part') || 'misc';
+      const color = extractQuoted(tb, 'color') || '#f59e0b';
+      const tx = parseGestureValTs(tb, 'x');
+      const ty = parseGestureValTs(tb, 'y');
+      if (typeof tx === 'number' && typeof ty === 'number') {
+        terminals.push({ id: tid, label, part, color, x: tx, y: ty });
+      }
+    });
+    const stations: Array<any> = [];
+    extractSexprBlocks(clb, ':station').forEach((sb, sIdx) => {
+      const khz = parseGestureValTs(sb, 'khz');
+      const name = extractQuoted(sb, 'name') || `Station ${sIdx + 1}`;
+      const freq = parseGestureValTs(sb, 'freq');
+      const pattern = extractQuoted(sb, 'pattern') || 'chime';
+      if (typeof khz === 'number') {
+        stations.push({ khz, name, freq: typeof freq === 'number' ? freq : 523.25, pattern });
+      }
+    });
+    const projects: Array<any> = [];
+    extractSexprBlocks(clb, ':project').forEach((pb, pIdx) => {
+      const pid = extractQuoted(pb, 'id') || `p${pIdx + 1}`;
+      const num = parseGestureValTs(pb, 'num');
+      const pTitle = extractQuoted(pb, 'title') || `Project ${pIdx + 1}`;
+      const pMode = extractQuoted(pb, 'mode') || 'radio';
+      const pAc = parseGestureValTs(pb, 'ac');
+      const wiresStr = extractQuoted(pb, 'wires') || '';
+      const wires = wiresStr.split(',').map(s => s.trim()).filter(Boolean).map(pair => {
+        const [a, b] = pair.split('-').map(x => x.trim());
+        return (a && b) ? [a, b] : null;
+      }).filter(Boolean);
+      const hint = extractQuoted(pb, 'hint') || '';
+      const focusView = extractQuoted(pb, 'view') || '';
+      projects.push({
+        id: pid,
+        num: typeof num === 'number' ? num : (pIdx + 1),
+        title: pTitle,
+        mode: pMode,
+        ac: pAc === 1 || pAc === true || pAc === 'true' ? 1 : 0,
+        wires,
+        hint,
+        ...(focusView ? { view: focusView } : {}),
+      });
+    });
+    if (terminals.length > 0) {
+      circuitLabs.push({ id: clId, terminalsTarget, wiresTarget, prefix, views, terminals, stations, projects });
+    }
+  });
+
   return compileSceneToBytecode({
     id,
     type,
@@ -1592,9 +1662,10 @@ export function compileAstTextToBytecode(astText: string, options?: AstBytecodeC
     ...(clipTimelines.length > 0 ? { clipTimelines } : {}),
     ...(crosswords.length > 0 ? { crosswords } : {}),
     ...(matchBoards.length > 0 ? { matchBoards } : {}),
+    ...(circuitLabs.length > 0 ? { circuitLabs } : {}),
     ...(skills.length > 0 ? { skills } : {}),
     ...(definedSkills ? { definedSkills } : {}),
-    ...(hasRichGestures || skills.length > 0 || definedSkills || crosswords.length > 0 || matchBoards.length > 0 ? { completeBinary: true } : {}),
+    ...(hasRichGestures || skills.length > 0 || definedSkills || crosswords.length > 0 || matchBoards.length > 0 || circuitLabs.length > 0 ? { completeBinary: true } : {}),
     ...(options?.svgMarkup ? { svgMarkup: options.svgMarkup } : {}),
   });
 }

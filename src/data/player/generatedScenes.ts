@@ -1024,7 +1024,7 @@ export const PRESET_OPTIONS: ScenePresetOption[] = [
     "mount": "/curriculum/science/breadboard-components",
     "section": "Natural Sciences & Physics",
     "hasCheckpoints": true,
-    "checkpointCount": 1
+    "checkpointCount": 3
   },
   {
     "id": "enzyme-denaturation",
@@ -1182,6 +1182,26 @@ export const PRESET_OPTIONS: ScenePresetOption[] = [
     "featured": false,
     "tier": "core",
     "mount": "/curriculum/science/electric-circuits",
+    "section": "Natural Sciences & Physics",
+    "hasCheckpoints": true,
+    "checkpointCount": 3
+  },
+  {
+    "id": "electronic-project-lab",
+    "base": "electronic-project-lab",
+    "type": "Sim",
+    "kind": "lab",
+    "isPlayableScene": true,
+    "has3D": false,
+    "label": "150-in-1 Electronic Project Lab (DC, AC & AM Radio)",
+    "stage": "KS3/KS4 ELECTRONICS & PHYSICS",
+    "oakId": "OAK-KS3-DT-ELECTRONICLAB",
+    "oakUnit": "Hz",
+    "subject": "Science",
+    "isCore": true,
+    "featured": false,
+    "tier": "core",
+    "mount": "/curriculum/science/electronic-project-lab",
     "section": "Natural Sciences & Physics",
     "hasCheckpoints": true,
     "checkpointCount": 3

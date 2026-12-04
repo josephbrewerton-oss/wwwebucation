@@ -5,138 +5,171 @@
   :oak-id "OAK-KS3-PHY-048"
   :oak-unit "ks3-physics-electricity-breadboard-circuits"
   :stage "KS3/GCSE PHYSICS & D&T"
-  :duration 12.0
+  :duration 14.0
   :boot-sound "chime"
+
+  ;; ===========================================================================
+  ;; REUSABLE PLAYER SKILLS (Zero-JS Declarative Architecture)
+  ;; ===========================================================================
+  ;; 1. Snap-fit drag/tap/keyboard component placement with instant validation
+  (:use-skill "drag-match" :board "breadboard_circuit" :prefix "bb")
+
+  ;; 2. Tactile Latch Power Switch (Up / Over / Down / Active states + ARIA)
+  (:use-skill "state-button"
+    :btn "btn_latch"
+    :label "Toggle latched circuit power switch"
+    :toggle-var "switchLatched"
+    :active-var "switchLatched"
+    :tone "587.33")
+
+  ;; 3. Momentary On-Board Tactile Pushbutton (Press & Hold on breadboard or key P)
+  (:use-skill "hold-button"
+    :btn "btn_tactile"
+    :label "Hold tactile pushbutton closed to test circuit"
+    :hold-var "momentaryPressed"
+    :code "KeyP"
+    :val 1
+    :release-val 0
+    :tone "659.25")
+
+  ;; 4. Bench Power Supply & Resistor Continuous Sweep Controls (60Hz/120Hz sim_dt parity)
+  (:use-skill "hold-axis"
+    :axis-name "vs_axis"
+    :var "supplyV"
+    :start 5.0
+    :min 1.5
+    :max 9.0
+    :speed 2.4
+    :neg-code "Minus"
+    :pos-code "Equal"
+    :neg-target "#btn-vs-neg"
+    :pos-target "#btn-vs-pos"
+    :neg-label "Decrease Supply Voltage"
+    :pos-label "Increase Supply Voltage")
+
+  (:use-skill "hold-axis"
+    :axis-name "res_axis"
+    :var "resistance"
+    :start 220
+    :min 100
+    :max 1000
+    :speed 260
+    :neg-code "BracketLeft"
+    :pos-code "BracketRight"
+    :neg-target "#btn-res-neg"
+    :pos-target "#btn-res-pos"
+    :neg-label "Decrease Resistance"
+    :pos-label "Increase Resistance")
 
   (:controls
     :whiteboard true
     :xray true
     :audio true
-    :param-hud true)
+    :param-hud true
+    :arrow-step false
+    :space-play false
+    :num-jump false)
+
+  ;; ===========================================================================
+  ;; SNAP-FIT BREADBOARD MATCH BOARD (Custom :el Artwork + Instant Check)
+  ;; ===========================================================================
+  (:match-board :id "breadboard_circuit"
+    :prefix "bb"
+    :mode "match"
+    :instant-check true
+    :snap-back true
+    (:zone :id "slot_jumper"   :el "#slot-jumper"   :label "1. +5V Jumper"    :accept "jumper"   :x 46  :y 94  :w 108 :h 32 :color "#ef4444" :hint "Connect the red +5V power rail into Row 4 using the +5V Jumper Wire.")
+    (:zone :id "slot_resistor" :el "#slot-resistor" :label "2. Resistor"      :accept "resistor" :x 166 :y 93  :w 108 :h 34 :color "#0ea5e9" :hint "Seat the current-limiting resistor across the center DIP trench on Row 4.")
+    (:zone :id "slot_led"      :el "#slot-led"      :label "3. LED"           :accept "led"      :x 232 :y 162 :w 56  :h 72 :color "#f43f5e" :hint "Seat the forward-biased LED between Row 9 (anode +) and Row 10 (cathode −).")
+    (:zone :id "slot_switch"   :el "#slot-switch"   :label "4. Tactile Switch" :accept "switch"  :x 162 :y 286 :w 96  :h 48 :color "#10b981" :hint "Seat the tactile switch across Row 14 to bridge the return path to GND.")
+
+    (:item :id "jumper"   :el "#comp-jumper"   :label "+5V Power Jumper" :group "jumper"   :x 420 :y 58  :w 100 :h 28 :color "#ef4444" :hint "Jumper Wire feeds +5V from the red side rail into Row 4.")
+    (:item :id "resistor" :el "#comp-resistor" :label "4-Band Resistor"  :group "resistor" :x 420 :y 102 :w 100 :h 30 :color "#0ea5e9" :hint "Resistor limits current across the Row 4 trench via Ohm's Law.")
+    (:item :id "led"      :el "#comp-led"      :label "Forward LED"      :group "led"      :x 448 :y 146 :w 44  :h 64 :color "#f43f5e" :hint "LED lights up in Row 9–10 when forward current is 5–25 mA.")
+    (:item :id "switch"   :el "#comp-switch"   :label "Tactile Switch"   :group "switch"   :x 430 :y 221 :w 80  :h 40 :color "#10b981" :hint "Tactile Switch bridges Row 14 to GND when pressed or latched."))
 
   (:vars (
-    (:var :name "supplyV" :val 5.0 :min 1.5 :max 9.0 :step 0.5 :unit "V" :label "Supply Voltage (Vs)")
-    (:var :name "resistance" :val 220 :min 100 :max 1000 :step 10 :unit "Ω" :label "Resistor Value (R)")
-    (:var :name "ledVf" :val 2.0 :min 1.6 :max 3.4 :step 0.2 :unit "V" :label "LED Forward Voltage (Vf)")
-    (:var :name "switchClosed" :val 0 :min 0 :max 1 :step 1 :label "Tactile Switch (0=Open, 1=Closed)")
-    (:var :name "resX" :val 460 :min 40 :max 620 :step 1 :label "Resistor X")
-    (:var :name "resY" :val 90 :min 48 :max 420 :step 1 :label "Resistor Y")
-    (:var :name "ledX" :val 460 :min 40 :max 620 :step 1 :label "LED X")
-    (:var :name "ledY" :val 190 :min 48 :max 420 :step 1 :label "LED Y")
-    (:var :name "swX" :val 460 :min 40 :max 620 :step 1 :label "Switch X")
-    (:var :name "swY" :val 290 :min 48 :max 420 :step 1 :label "Switch Y")
+    (:var :name "supplyV"          :val 5.0 :min 1.5 :max 9.0  :step 0.5 :unit "V" :label "Supply Voltage (Vs)")
+    (:var :name "resistance"       :val 220 :min 100 :max 1000 :step 10  :unit "Ω" :label "Resistor Value (R)")
+    (:var :name "ledType"          :val 0   :min 0   :max 2    :step 1             :label "LED Color (0=Red, 1=Green, 2=Blue)")
+    (:var :name "switchLatched"    :val 0   :min 0   :max 1    :step 1             :label "Latch Switch Closed (0=Off, 1=On)")
+    (:var :name "momentaryPressed" :val 0   :min 0   :max 1    :step 1             :label "Momentary Plunger Held")
+    (:var :name "bb_item_jumper_correct"   :val 0)
+    (:var :name "bb_item_resistor_correct" :val 0)
+    (:var :name "bb_item_led_correct"      :val 0)
+    (:var :name "bb_item_switch_correct"   :val 0)
+    (:var :name "bb_zone_slot_jumper_hover"   :val 0)
+    (:var :name "bb_zone_slot_resistor_hover" :val 0)
+    (:var :name "bb_zone_slot_led_hover"      :val 0)
+    (:var :name "bb_zone_slot_switch_hover"   :val 0)
   ))
 
   (:inputs (
-    (:slider :var "supplyV" :label "Supply Voltage (Vs)" :min 1.5 :max 9.0 :step 0.5 :unit "V")
-    (:slider :var "resistance" :label "Resistor Value (R)" :min 100 :max 1000 :step 10 :unit "Ω")
-    (:slider :var "ledVf" :label "LED Forward Voltage (Vf)" :min 1.6 :max 3.4 :step 0.2 :unit "V")
-    (:toggle :var "switchClosed" :label "Tactile Switch Closed")
-    (:button :id "autowire-btn" :label "Auto-Wire Circuit" :action "(set-var resX 150)")
+    (:slider :var "supplyV"       :label "Supply Voltage (Vs)"               :min 1.5 :max 9.0  :step 0.5 :unit "V")
+    (:slider :var "resistance"    :label "Resistor Value (R)"                :min 100 :max 1000 :step 10  :unit "Ω")
+    (:slider :var "ledType"       :label "LED Type (0=Red, 1=Green, 2=Blue)" :min 0   :max 2    :step 1)
+    (:switch :var "switchLatched" :label "Latch Switch Closed")
   ))
 
   (:computed (
-    (:name "resPlaced" :expr "(if (and (>= resX 40) (<= resX 360) (>= resY 48) (<= resY 420)) 1 0)")
-    (:name "ledPlaced" :expr "(if (and (>= ledX 40) (<= ledX 360) (>= ledY 48) (<= ledY 420)) 1 0)")
-    (:name "swPlaced" :expr "(if (and (>= swX 40) (<= swX 360) (>= swY 48) (<= swY 420)) 1 0)")
-    (:name "placedCount" :expr "(+ resPlaced ledPlaced swPlaced)")
-    (:name "circuitClosed" :expr "(if (and (= resPlaced 1) (= ledPlaced 1) (= swPlaced 1) (= switchClosed 1)) 1 0)")
-    (:name "netV" :expr "(max 0 (- supplyV ledVf))")
-    (:name "currentMa" :expr "(if (= circuitClosed 1) (* (/ netV (max 1 resistance)) 1000) 0)")
+    (:name "ledIdx"       :expr "(clamp (round ledType) 0 2)")
+    (:name "ledVf"        :expr "(case ledIdx (0 2.0) (1 2.2) (else 3.2))")
+    (:name "switchClosed" :expr "(if (or (> switchLatched 0) (> momentaryPressed 0)) 1 0)")
+    (:name "boardReady"   :expr "(if (= bbComplete 1) 1 0)")
+    (:name "circuitClosed" :expr "(if (and (= boardReady 1) (= switchClosed 1)) 1 0)")
+    (:name "netV"         :expr "(max 0 (- supplyV ledVf))")
+    (:name "currentMa"    :expr "(if (= circuitClosed 1) (* (/ netV (max 1 resistance)) 1000) 0)")
     (:name "ledBrightness" :expr "(clamp (/ currentMa 20) 0 1)")
     (:name "isOverCurrent" :expr "(if (> currentMa 25) 1 0)")
-    (:name "isSafeLit" :expr "(if (and (= circuitClosed 1) (>= currentMa 5) (<= currentMa 25)) 1 0)")
+    (:name "isSafeLit"    :expr "(if (and (= circuitClosed 1) (>= currentMa 5) (<= currentMa 25)) 1 0)")
   ))
 
-  (:scope :target "#current-scope-path" :var "currentMa" :x-expr "t" :y-expr "currentMa" :samples 120 :min 0 :max 40 :x-range (0 1) :y-range (0 40) :plot (668 380 86 40))
+  (:scope :target "#current-scope-path" :var "currentMa" :x-expr "t" :y-expr "currentMa" :samples 120 :min 0 :max 40 :x-range (0 1) :y-range (0 40) :plot (680 346 80 40))
 
   (:keyframes (
-    (:t 0.00 :title "Solderless Breadboard Rails" :rule "Red (+) and blue (−) vertical rails carry power; horizontal 5-hole tie strips connect component legs.")
-    (:t 0.35 :title "Current-Limiting Resistor" :rule "A 220Ω resistor (Red-Red-Brown) limits LED current via Ohm's Law: I = (Vs − Vf) / R.")
-    (:t 0.70 :title "Forward-Biased LED & Switch" :rule "Closing the tactile switch completes the series loop from +5V through the resistor and LED to GND.")
-    (:t 1.00 :title "Safe Operating Envelope" :rule "Keep series LED current between 5 mA and 25 mA to illuminate brightly without thermal damage.")
+    (:t 0.00 :title "1. Snap-Fit Breadboard Rails" :rule "Drag or tap the +5V jumper, resistor, LED, and switch into their exact breadboard slots.")
+    (:t 0.35 :title "2. Current-Limiting Resistor" :rule "A series resistor limits LED current via Ohm's Law: I = (Vs − Vf) / R; watch the 4 IEC bands update live.")
+    (:t 0.70 :title "3. Momentary vs Latched Test" :rule "Hold the tactile switch plunger on the board (or key P) for momentary test, or click Latch ON to tune Vs and R.")
+    (:t 1.00 :title "4. Safe Operating Envelope" :rule "Hold LED current between 5 mA and 25 mA—exceeding 25 mA risks thermal burnout!")
   ))
 
   (:subtitles (
-    (:start 0.00 :end 0.35 :en "Drag the 220Ω resistor, red LED, and tactile switch from the palette onto the breadboard tie-points." :es "Arrastra la resistencia de 220Ω, el LED rojo y el interruptor táctil a la protoboard.")
-    (:start 0.35 :end 0.70 :en "Press the tactile switch plunger (or tap Space) to close the series loop and measure Ohm's Law current." :es "Presiona el interruptor táctil (o pulsa Espacio) para cerrar el circuito y medir la corriente.")
-    (:start 0.70 :end 1.00 :en "Adjust supply voltage and resistance to keep LED current safely between 5 mA and 25 mA!" :es "¡Ajusta el voltaje y la resistencia para mantener la corriente del LED entre 5 mA y 25 mA!")
+    (:start 0.00 :end 0.35 :en "Drag or tap each component from the tray into its matching breadboard slot—wrong slots bounce back with a helpful hint!" :es "Arrastra o toca cada componente hacia su ranura en la protoboard; las ranuras incorrectas rebotan con una pista.")
+    (:start 0.35 :end 0.70 :en "Once all 4 parts snap into place, hold the tactile switch plunger (or press P) to test momentarily, or click Latch ON." :es "Cuando las 4 piezas encajen, mantén pulsado el interruptor táctil (o tecla P) para probar, o activa Latch ON.")
+    (:start 0.70 :end 1.00 :en "Hold the − and + buttons on Supply Voltage and Resistance to sweep Ohm's Law smoothly and keep current safely between 5 and 25 mA." :es "Mantén pulsados − y + en Voltaje y Resistencia para ajustar la Ley de Ohm entre 5 y 25 mA.")
   ))
 
   (:interactive (
-    (:checkpoint :t 0.50
+    (:checkpoint :t 0.35
       :title "Build a Safe Series LED Circuit"
-      :prompt "Place the resistor, LED, and tactile switch on the breadboard, close the switch, and hold safe series current between 5 mA and 25 mA."
-      :pass-expr "(and (= resPlaced 1) (= ledPlaced 1) (= swPlaced 1) (= switchClosed 1) (>= currentMa 5) (<= currentMa 25))"
+      :prompt "Snap all 4 parts (+5V jumper, resistor, LED, tactile switch) onto the breadboard, close the switch, and hold safe LED current between 5 mA and 25 mA."
+      :pass-expr "(and (= boardReady 1) (= switchClosed 1) (>= currentMa 5) (<= currentMa 25))"
       :hold-duration 1.0
-      :explanation "With all three series components seated on the breadboard and the tactile switch closed, Ohm's Law I = (Vs − Vf) / R yields safe illumination current (13.6 mA at 5.0V, 220Ω, 2.0V Vf).")
+      :explanation "With all four series components snapped into their exact tie-point slots and the switch closed, Ohm's Law I = (Vs − Vf) / R delivers safe illumination current (13.6 mA at 5.0V, 220Ω, 2.0V Red LED).")
+    (:checkpoint :t 0.70
+      :title "Calculate Ohm's Law LED Current"
+      :prompt "With a 5.0V supply, a Red LED (Vf = 2.0V), and a 220Ω series resistor, what current flows when the switch closes?"
+      :options ("13.6 mA — because I = (5.0 − 2.0) / 220" "22.7 mA — because I = 5.0 / 220" "3.0 mA — because I = 5.0 − 2.0" "0.0 mA — because resistors block all current")
+      :answer 0
+      :explanation "Subtract the LED's forward voltage drop first: 5.0V − 2.0V = 3.0V across the resistor. Then I = V / R = 3.0V / 220Ω = 0.0136 A = 13.6 mA.")
+    (:checkpoint :t 1.00
+      :title "Why Protect LEDs with a Series Resistor?"
+      :prompt "What happens if you connect a Red LED directly across a 5.0V power supply without a current-limiting resistor?"
+      :options ("The LED glows at half brightness" "Excessive current surges through the LED (>25 mA), causing overheating and burnout" "The power supply voltage drops to 0V" "The LED changes colour from red to blue")
+      :answer 1
+      :explanation "Above its forward voltage Vf, an LED has very low internal resistance. Without a series resistor to limit current below 25 mA, current spikes rapidly and destroys the diode.")
   ))
 
   (:gestures (
-    ;; 2D Draggable Electronic Components (Palette <-> Breadboard)
-    (:draggable :target "#comp-resistor" :axis "xy" :var-x "resX" :var-y "resY" :min-x 40 :max-x 620 :min-y 48 :max-y 420)
-    (:draggable :target "#comp-led" :axis "xy" :var-x "ledX" :var-y "ledY" :min-x 40 :max-x 620 :min-y 48 :max-y 420)
-    (:draggable :target "#comp-switch" :axis "xy" :var-x "swX" :var-y "swY" :min-x 40 :max-x 620 :min-y 48 :max-y 420)
-
-    ;; Clickable Tactile Switch Plunger (Nested :seq + :if declarative pipeline)
-    (:clickable :target "#switch-plunger"
+    ;; Cycle LED Colour & Forward Voltage (Red 2.0V -> Green 2.2V -> Blue 3.2V)
+    (:clickable :target "#btn-cycle-led"
       (:seq
-        (:toggle-var "switchClosed")
-        (:if "(= switchClosed 1)"
-          (:seq (:tone "659.25") (:speak "Tactile switch closed."))
-          (:seq (:tone "330.00") (:speak "Tactile switch open.")))))
-
-    ;; Quick Workbench Controls
-    (:clickable :target "#btn-toggle-switch"
-      (:seq
-        (:toggle-var "switchClosed")
-        (:if "(= switchClosed 1)"
-          (:seq (:tone "659.25") (:speak "Switch closed."))
-          (:seq (:tone "330.00") (:speak "Switch open.")))))
-
-    (:clickable :target "#btn-autowire"
-      (:seq
-        (:set-var "resX" :val 150)
-        (:set-var "resY" :val 110)
-        (:set-var "ledX" :val 238)
-        (:set-var "ledY" :val 190)
-        (:set-var "swX" :val 160)
-        (:set-var "swY" :val 310)
-        (:set-var "switchClosed" :val 1)
-        (:tone "523.25")
-        (:speak "Circuit auto-wired on breadboard.")))
-
-    (:clickable :target "#btn-reset-board"
-      (:seq
-        (:reset-var "resX" :val 460)
-        (:reset-var "resY" :val 90)
-        (:reset-var "ledX" :val 460)
-        (:reset-var "ledY" :val 190)
-        (:reset-var "swX" :val 460)
-        (:reset-var "swY" :val 290)
-        (:reset-var "switchClosed" :val 0)
-        (:tone "293.66")
-        (:speak "Components returned to palette.")))
-
-    ;; Keyboard Shortcut: Space toggles the tactile switch
-    (:key :code "Space"
-      (:seq
-        (:toggle-var "switchClosed")
-        (:if "(= switchClosed 1)"
-          (:tone "659.25")
-          (:tone "330.00"))))
+        (:set-var "ledType" :val-expr "(% (+ (round ledType) 1) 3)")
+        (:tone "523.25")))
   ))
 
   (:bindings (
-    ;; 1. Draggable Component Transforms (Snap cleanly to 10px breadboard tie-grid when seated)
-    (:target "#comp-resistor"
-      (:attr "transform" "(let ((sx (if (= resPlaced 1) (* (round (/ resX 10)) 10) resX)) (sy (if (= resPlaced 1) (* (round (/ resY 10)) 10) resY))) (translate sx sy))"))
-    (:target "#comp-led"
-      (:attr "transform" "(let ((sx (if (= ledPlaced 1) (* (round (/ ledX 10)) 10) ledX)) (sy (if (= ledPlaced 1) (* (round (/ ledY 10)) 10) ledY))) (translate sx sy))"))
-    (:target "#comp-switch"
-      (:attr "transform" "(let ((sx (if (= swPlaced 1) (* (round (/ swX 10)) 10) swX)) (sy (if (= swPlaced 1) (* (round (/ swY 10)) 10) swY))) (translate sx sy))"))
-
-    ;; 2. Live IEC 4-Band Resistor Color Coding via (let ...) + (case ...)
+    ;; 1. Live IEC 4-Band Resistor Color Coding via (let ...) + (case ...)
     (:target "#res-band-1"
       (:attr "fill" "(let ((r (round resistance)) (d1 (if (>= r 1000) 1 (floor (/ r 100))))) (case d1 (0 '#0f172a') (1 '#78350f') (2 '#dc2626') (3 '#ea580c') (4 '#eab308') (5 '#16a34a') (6 '#2563eb') (7 '#7c3aed') (8 '#64748b') (else '#f8fafc')))"))
     (:target "#res-band-2"
@@ -144,65 +177,84 @@
     (:target "#res-band-3"
       (:attr "fill" "(if (>= resistance 1000) '#dc2626' '#78350f')"))
 
-    ;; 3. LED Color, Radiance & Glow (Adapts to Forward Voltage Vf + Live Current)
+    ;; 2. LED Color, Radiance & Glow (Adapts to LED Type + Live Current)
     (:target "#led-dome"
-      (:attr "fill" "(cond ((<= ledVf 2.0) '#ef4444') ((<= ledVf 2.4) '#22c55e') (else '#38bdf8'))"))
+      (:attr "fill" "(case ledIdx (0 '#ef4444') (1 '#22c55e') (else '#38bdf8'))"))
     (:target "#led-base"
-      (:attr "fill" "(cond ((<= ledVf 2.0) '#b91c1c') ((<= ledVf 2.4) '#15803d') (else '#0284c7'))"))
+      (:attr "fill" "(case ledIdx (0 '#b91c1c') (1 '#15803d') (else '#0284c7'))"))
     (:target "#led-glow-stop-0"
-      (:attr "stop-color" "(cond ((<= ledVf 2.0) '#ef4444') ((<= ledVf 2.4) '#22c55e') (else '#38bdf8'))"))
+      (:attr "stop-color" "(case ledIdx (0 '#ef4444') (1 '#22c55e') (else '#38bdf8'))"))
     (:target "#led-glow-stop-1"
-      (:attr "stop-color" "(cond ((<= ledVf 2.0) '#ef4444') ((<= ledVf 2.4) '#22c55e') (else '#38bdf8'))"))
+      (:attr "stop-color" "(case ledIdx (0 '#ef4444') (1 '#22c55e') (else '#38bdf8'))"))
     (:target "#led-glow"
-      (:attr "fill" "(cond ((<= ledVf 2.0) '#ef4444') ((<= ledVf 2.4) '#22c55e') (else '#38bdf8'))")
+      (:attr "fill" "(case ledIdx (0 '#ef4444') (1 '#22c55e') (else '#38bdf8'))")
       (:attr "opacity" "(if (= circuitClosed 1) (* ledBrightness 0.72) 0)"))
     (:target "#led-halo"
       (:attr "opacity" "(if (= circuitClosed 1) (* ledBrightness 0.92) 0)")
-      (:attr "r" "(+ 28 (* ledBrightness 16))"))
+      (:attr "r" "(+ 26 (* ledBrightness 16))"))
 
-    ;; 4. Tactile Switch Plunger State & Workbench Button Feedback
+    ;; LED Cycle Pill Styling
+    (:target "#btn-cycle-led-bg"
+      (:attr "fill" "(case ledIdx (0 '#450a0a') (1 '#052e16') (else '#0c4a6e'))")
+      (:attr "stroke" "(case ledIdx (0 '#ef4444') (1 '#22c55e') (else '#38bdf8'))"))
+    (:target "#btn-cycle-led-txt"
+      (:attr "fill" "(case ledIdx (0 '#fca5a5') (1 '#86efac') (else '#7dd3fc'))")
+      (:text "(case ledIdx (0 '● Red 2.0V') (1 '● Grn 2.2V') (else '● Blu 3.2V'))"))
+
+    ;; 3. Tactile Switch Visuals + On-Board hold-button Actuator Visibility
+    (:target "#tactile-board-wrap"
+      (:attr "display" "(if (= bb_item_switch_correct 1) 'inline' 'none')"))
     (:target "#switch-plunger"
       (:attr "fill" "(if (= switchClosed 1) '#059669' '#334155')")
       (:attr "stroke" "(if (= switchClosed 1) '#6ee7b7' '#94a3b8')")
       (:attr "r" "(if (= switchClosed 1) 9.8 11)"))
     (:target "#switch-led-dot"
       (:attr "fill" "(if (= switchClosed 1) '#4ade80' '#64748b')"))
-    (:target "#btn-toggle-switch-bg"
-      (:attr "fill" "(if (= switchClosed 1) '#064e3b' '#1e293b')")
-      (:attr "stroke" "(if (= switchClosed 1) '#10b981' '#64748b')"))
-    (:target "#btn-toggle-switch-text"
-      (:text "(if (= switchClosed 1) 'Switch: CLOSED [Space]' 'Press Switch [Space]')"))
 
-    ;; 5. Compile-Time (:for ...) Loop: Breadboard Bus Row Highlights (3 internal strips)
-    (:for r (0 2)
+    ;; 4. Compile-Time (:for ...) Loop: Breadboard Bus Row Highlights (4 internal strips)
+    (:for r (0 3)
       (:target "#bus-row-{{r}}"
-        (:attr "opacity" "(let ((seated (nth {{r}} resPlaced ledPlaced swPlaced))) (if (= circuitClosed 1) 0.34 (if (= seated 1) 0.20 0.06)))")
+        (:attr "opacity" "(let ((seated (nth {{r}} bb_item_jumper_correct bb_item_resistor_correct bb_item_led_correct bb_item_switch_correct))) (if (= circuitClosed 1) 0.34 (if (= seated 1) 0.22 0.06)))")
         (:attr "fill" "(if (= isOverCurrent 1) '#ef4444' '#22c55e')")))
 
-    ;; 6. Breadboard Drop Guide Visual Feedback
+    ;; 5. Reactive Drop Guide Highlights (Gold on hover, Solid Green when seated!)
+    (:target "#slot-jumper-box"
+      (:attr "stroke" "(cond ((= bb_zone_slot_jumper_hover 1) '#facc15') ((= bb_item_jumper_correct 1) '#22c55e') (else '#dc2626'))")
+      (:attr "stroke-width" "(if (= bb_zone_slot_jumper_hover 1) '2.8' '1.6')")
+      (:attr "fill-opacity" "(cond ((= bb_zone_slot_jumper_hover 1) '0.26') ((= bb_item_jumper_correct 1) '0.03') (else '0.10'))"))
     (:target "#slot-resistor-box"
-      (:attr "stroke" "(if (= resPlaced 1) '#22c55e' '#0284c7')")
-      (:attr "fill-opacity" "(if (= resPlaced 1) 0.02 0.08)"))
+      (:attr "stroke" "(cond ((= bb_zone_slot_resistor_hover 1) '#facc15') ((= bb_item_resistor_correct 1) '#22c55e') (else '#0284c7'))")
+      (:attr "stroke-width" "(if (= bb_zone_slot_resistor_hover 1) '2.8' '1.6')")
+      (:attr "fill-opacity" "(cond ((= bb_zone_slot_resistor_hover 1) '0.26') ((= bb_item_resistor_correct 1) '0.03') (else '0.10'))"))
     (:target "#slot-led-box"
-      (:attr "stroke" "(if (= ledPlaced 1) '#22c55e' '#dc2626')")
-      (:attr "fill-opacity" "(if (= ledPlaced 1) 0.02 0.08)"))
+      (:attr "stroke" "(cond ((= bb_zone_slot_led_hover 1) '#facc15') ((= bb_item_led_correct 1) '#22c55e') (else '#e11d48'))")
+      (:attr "stroke-width" "(if (= bb_zone_slot_led_hover 1) '2.8' '1.6')")
+      (:attr "fill-opacity" "(cond ((= bb_zone_slot_led_hover 1) '0.26') ((= bb_item_led_correct 1) '0.03') (else '0.10'))"))
     (:target "#slot-switch-box"
-      (:attr "stroke" "(if (= swPlaced 1) '#22c55e' '#059669')")
-      (:attr "fill-opacity" "(if (= swPlaced 1) 0.02 0.08)"))
+      (:attr "stroke" "(cond ((= bb_zone_slot_switch_hover 1) '#facc15') ((= bb_item_switch_correct 1) '#22c55e') (else '#059669'))")
+      (:attr "stroke-width" "(if (= bb_zone_slot_switch_hover 1) '2.8' '1.6')")
+      (:attr "fill-opacity" "(cond ((= bb_zone_slot_switch_hover 1) '0.26') ((= bb_item_switch_correct 1) '0.03') (else '0.10'))"))
 
-    ;; 7. Compile-Time (:for ...) Loop: Palette Placement Check Badges
-    (:for b (0 2)
+    ;; 6. Compile-Time (:for ...) Loop: Palette Placement Check Badges
+    (:for b (0 3)
       (:target "#palette-check-{{b}}"
-        (:attr "fill" "(let ((ok (nth {{b}} resPlaced ledPlaced swPlaced))) (if (= ok 1) '#4ade80' '#64748b'))")
-        (:text "(let ((ok (nth {{b}} resPlaced ledPlaced swPlaced))) (if (= {{b}} 2) (if (= ok 1) (if (= switchClosed 1) '✓ Seated • CLOSED' '✓ Seated • OPEN') (if (= switchClosed 1) '○ In Palette • CLOSED' '○ In Palette • OPEN')) (if (= ok 1) '✓ Seated on Board' '○ In Palette')))")))
+        (:attr "fill" "(let ((ok (nth {{b}} bb_item_jumper_correct bb_item_resistor_correct bb_item_led_correct bb_item_switch_correct))) (if (= ok 1) '#4ade80' '#64748b'))")
+        (:text "(let ((ok (nth {{b}} bb_item_jumper_correct bb_item_resistor_correct bb_item_led_correct bb_item_switch_correct))) (if (= {{b}} 3) (if (= ok 1) (if (= switchClosed 1) '✓ Seated • CLOSED' '✓ Seated • Hold [P] or Latch') '○ In Tray • Hold [P] or Latch') (if (= ok 1) '✓ Snapped in Slot' '○ In Tray • Drag or Tap')))")))
 
-    ;; 8. Dynamic Palette & Multimeter Telemetry Readouts
+    ;; 7. Palette Progress, Match Status & Multimeter Readouts
+    (:target "#bb-progress-pill"
+      (:attr "fill" "(if (= boardReady 1) '#4ade80' '#38bdf8')")
+      (:text "(concat (round bbCorrect) ' / ' (round bbTotal) ' SEATED')"))
+    (:target "#bb-status-text"
+      (:text "(str bbStatus)"))
     (:target "#palette-res-label"
       (:text "(concat (round resistance) 'Ω Resistor')"))
     (:target "#palette-led-label"
-      (:text "(let ((col (cond ((<= ledVf 2.0) 'Red') ((<= ledVf 2.4) 'Green') (else 'Blue')))) (concat col ' LED (' (fixed ledVf 1) 'V Vf)'))"))
+      (:text "(let ((col (case ledIdx (0 'Red') (1 'Green') (else 'Blue')))) (concat col ' LED (' (fixed ledVf 1) 'V Vf)'))"))
     (:target "#hud-volts"
       (:text "(concat (fixed supplyV 1) ' V')"))
+    (:target "#hud-res"
+      (:text "(concat (round resistance) ' Ω')"))
     (:target "#hud-current"
       (:attr "fill" "(cond ((= isOverCurrent 1) '#ef4444') ((= isSafeLit 1) '#10b981') (else '#64748b'))")
       (:text "(concat (fixed currentMa 1) ' mA')"))
@@ -211,31 +263,31 @@
     (:target "#hud-ohms-law"
       (:text "(let ((vs (fixed supplyV 1)) (vf (fixed ledVf 1)) (r (round resistance)) (im (fixed currentMa 1))) (concat 'I = (' vs 'V − ' vf 'V) / ' r 'Ω = ' im ' mA'))"))
 
-    ;; 9. Screen-Reader Safe Visibility Toggles + Guarded (:when ...) Subtrees (OP_BINDING_WHEN = 0x31)
+    ;; 8. Screen-Reader Safe Visibility Toggles + Guarded (:when ...) Subtrees
     (:target "#current-flow-layer" :attr "display" :expr "(if (= circuitClosed 1) 'inline' 'none')")
-    (:target "#status-open-badge" :attr "display" :expr "(if (and (= isSafeLit 0) (= isOverCurrent 0)) 'inline' 'none')")
-    (:target "#status-safe-badge" :attr "display" :expr "(if (= isSafeLit 1) 'inline' 'none')")
-    (:target "#status-warn-badge" :attr "display" :expr "(if (= isOverCurrent 1) 'inline' 'none')")
+    (:target "#status-open-badge"  :attr "display" :expr "(if (and (= isSafeLit 0) (= isOverCurrent 0)) 'inline' 'none')")
+    (:target "#status-safe-badge"  :attr "display" :expr "(if (= isSafeLit 1) 'inline' 'none')")
+    (:target "#status-warn-badge"  :attr "display" :expr "(if (= isOverCurrent 1) 'inline' 'none')")
 
     (:target "#status-open-text"
-      (:text "(let ((n (round placedCount))) (cond ((< n 3) (concat n '/3 PARTS SEATED • DRAG PARTS TO BOARD')) ((= switchClosed 0) '3/3 SEATED • PRESS SWITCH TO CLOSE CIRCUIT') (else 'LOW VOLTAGE • RAISE Vs ABOVE LED Vf')))"))
+      (:text "(let ((n (round bbCorrect))) (cond ((< n 4) (concat n '/4 PARTS SEATED • DRAG OR TAP TO BUILD')) ((= switchClosed 0) '4/4 SEATED • HOLD PLUNGER [P] OR CLICK LATCH') (else 'LOW VOLTAGE • RAISE Vs ABOVE LED Vf')))"))
 
-    ;; Guarded Subtree 1: Animate 8 Current-Flow Beads ONLY while circuit is closed (OP_BINDING_WHEN)
+    ;; Guarded Subtree 1: Animate 8 Current-Flow Beads around the full loop ONLY while circuitClosed = 1
     (:when "(= circuitClosed 1)"
       (:for c (0 7)
         (:target "#electron-dot-{{c}}"
-          (:attr "cx" "(let ((spd (+ 0.5 (* ledBrightness 2.2))) (u (% (+ (* t spd) (* {{c}} 0.125)) 1))) (cond ((< u 0.30) (lerp 52 348 (/ u 0.30))) ((< u 0.55) 348) ((< u 0.85) (lerp 348 72 (/ (- u 0.55) 0.30))) (else 62)))")
-          (:attr "cy" "(let ((spd (+ 0.5 (* ledBrightness 2.2))) (u (% (+ (* t spd) (* {{c}} 0.125)) 1))) (cond ((< u 0.30) 110) ((< u 0.55) (lerp 110 310 (/ (- u 0.30) 0.25))) ((< u 0.85) 310) (else (lerp 310 110 (/ (- u 0.85) 0.15)))))")
+          (:attr "cx" "(let ((spd (+ 0.5 (* ledBrightness 2.2))) (u (% (+ (* t spd) (* {{c}} 0.125)) 1))) (cond ((< u 0.32) (lerp 50 352 (/ u 0.32))) ((< u 0.56) 352) ((< u 0.86) (lerp 352 70 (/ (- u 0.56) 0.30))) (else 60)))")
+          (:attr "cy" "(let ((spd (+ 0.5 (* ledBrightness 2.2))) (u (% (+ (* t spd) (* {{c}} 0.125)) 1))) (cond ((< u 0.32) 110) ((< u 0.56) (lerp 110 310 (/ (- u 0.32) 0.24))) ((< u 0.86) 310) (else (lerp 310 110 (/ (- u 0.86) 0.14)))))")
           (:attr "fill" "(if (= isOverCurrent 1) '#f97316' '#38bdf8')"))))
 
-    ;; Guarded Subtree 2: Safe Illumination Status Pulse (OP_BINDING_WHEN)
+    ;; Guarded Subtree 2: Safe Illumination Status Pulse
     (:when "(= isSafeLit 1)"
       (:target "#status-safe-text"
         (:text "(concat '✓ SAFE LED FLOW: ' (fixed currentMa 1) ' mA • OHM LAW BALANCED')"))
       (:target "#status-safe-rect"
         (:attr "stroke-width" "(+ 1.2 (* (abs (sin (* t 6.283))) 0.9))")))
 
-    ;; Guarded Subtree 3: Over-Current Warning Pulse (OP_BINDING_WHEN)
+    ;; Guarded Subtree 3: Over-Current Warning Pulse
     (:when "(= isOverCurrent 1)"
       (:target "#status-warn-text"
         (:text "(concat '⚠ OVER-CURRENT: ' (fixed currentMa 1) ' mA (>25 mA) • RAISE R')"))

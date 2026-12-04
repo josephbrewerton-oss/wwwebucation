@@ -739,6 +739,7 @@ export function decompileBytecodeToScene(buffer: ArrayBuffer | Uint8Array): Byte
           else if (extKey === 'clipTimelines' && Array.isArray(parsed)) scene.clipTimelines = parsed;
           else if (extKey === 'crosswords' && Array.isArray(parsed)) scene.crosswords = parsed;
           else if (extKey === 'matchBoards' && Array.isArray(parsed)) scene.matchBoards = parsed;
+          else if (extKey === 'circuitLabs' && Array.isArray(parsed)) scene.circuitLabs = parsed;
         } catch {}
         break;
       }

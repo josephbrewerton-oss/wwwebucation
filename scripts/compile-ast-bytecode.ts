@@ -95,6 +95,7 @@ function toCompiledScene(id: string, astText: string, parsed: any): BytecodeComp
     clipTimelines: Array.isArray(parsed.clipTimelines) ? parsed.clipTimelines : [],
     crosswords: Array.isArray(parsed.crosswords) ? parsed.crosswords : [],
     matchBoards: Array.isArray(parsed.matchBoards) ? parsed.matchBoards : [],
+    circuitLabs: Array.isArray(parsed.circuitLabs) ? parsed.circuitLabs : [],
     cameraStops: Array.isArray(parsed.cameraStops) ? parsed.cameraStops : null,
     quests: parsed.quests || null,
     bootSound: parsed.bootSound || null,

@@ -1,8 +1,8 @@
 {
   "version": "2.6.0",
   "authority": "St Joseph's Curriculum Portal & Oak National Academy Standards Alignment",
-  "generatedAt": "2026-12-04T08:34:03.988Z",
-  "totalCartridges": 81,
+  "generatedAt": "2026-12-04T10:57:50.084Z",
+  "totalCartridges": 82,
   "units": [
     {
       "unit": "portal-apparatus-showcase",
@@ -489,6 +489,15 @@
       "stage": "KS2/KS3 PHYSICS",
       "title": "Electrical Circuits & Ohm's Law (V = I × R)",
       "cartridgeId": "electric-circuits"
+    },
+    {
+      "unit": "Hz",
+      "oakId": "OAK-KS3-DT-ELECTRONICLAB",
+      "subject": "Science",
+      "section": "Natural Sciences & Physics",
+      "stage": "KS3/KS4 ELECTRONICS & PHYSICS",
+      "title": "150-in-1 Electronic Project Lab (DC, AC & AM Radio)",
+      "cartridgeId": "electronic-project-lab"
     },
     {
       "unit": "Algorithms and Sequencing",
@@ -1690,14 +1699,14 @@
       "subject": "Science",
       "section": "Natural Sciences & Physics",
       "mount": "/curriculum/science/breadboard-components",
-      "duration": 12,
+      "duration": 14,
       "svgFile": "cartridges/breadboard-components.svg",
       "astFile": "cartridges/breadboard-components.ast",
       "astbFile": "bytecode/breadboard-components.astb",
       "isCore": true,
       "tier": "core",
       "hasCheckpoints": true,
-      "checkpointCount": 1
+      "checkpointCount": 3
     },
     {
       "id": "enzyme-denaturation",
@@ -1854,6 +1863,26 @@
       "svgFile": "cartridges/electric-circuits.svg",
       "astFile": "cartridges/electric-circuits.ast",
       "astbFile": "bytecode/electric-circuits.astb",
+      "isCore": true,
+      "tier": "core",
+      "hasCheckpoints": true,
+      "checkpointCount": 3
+    },
+    {
+      "id": "electronic-project-lab",
+      "base": "electronic-project-lab",
+      "type": "Sim",
+      "title": "150-in-1 Electronic Project Lab (DC, AC & AM Radio)",
+      "stage": "KS3/KS4 ELECTRONICS & PHYSICS",
+      "oakId": "OAK-KS3-DT-ELECTRONICLAB",
+      "oakUnit": "Hz",
+      "subject": "Science",
+      "section": "Natural Sciences & Physics",
+      "mount": "/curriculum/science/electronic-project-lab",
+      "duration": 24,
+      "svgFile": "cartridges/electronic-project-lab.svg",
+      "astFile": "cartridges/electronic-project-lab.ast",
+      "astbFile": "bytecode/electronic-project-lab.astb",
       "isCore": true,
       "tier": "core",
       "hasCheckpoints": true,

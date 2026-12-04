@@ -316,6 +316,16 @@ export interface BytecodeCompiledScene {
     zones: Array<{ id: string; label: string; accept: string; x: number; y: number; w?: number; h?: number; capacity?: number; el?: string; hint?: string; color?: string }>;
     items: Array<{ id: string; label: string; group: string; x: number; y: number; w?: number; h?: number; el?: string; hint?: string; color?: string }>;
   }>;
+  circuitLabs?: Array<{
+    id: string;
+    terminalsTarget?: string;
+    wiresTarget?: string;
+    prefix?: string;
+    views: Array<{ id: string; label: string; x: number; y: number; w: number; h: number }>;
+    terminals: Array<{ id: string; label: string; part: string; color: string; x: number; y: number }>;
+    stations: Array<{ khz: number; name: string; freq: number; pattern: string }>;
+    projects: Array<{ id: string; num: number; title: string; mode: string; ac: number; wires: Array<[string, string]>; hint: string; view?: string }>;
+  }>;
   controls?: Record<string, any> | null;
   skills?: Array<any>;
   definedSkills?: string | Array<any>;
