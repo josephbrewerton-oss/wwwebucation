@@ -540,7 +540,10 @@ export function createSanitizedSvgElement(svgMarkup: string): SVGSVGElement | nu
         const val = attr.value.trim().toLowerCase();
         if (name.startsWith('on')) {
           el.removeAttribute(attr.name);
-        } else if ((name === 'href' || name === 'xlink:href') && val.startsWith('javascript:')) {
+        } else if (
+          (name === 'href' || name === 'xlink:href') &&
+          (val.startsWith('javascript:') || val.startsWith('data:') || val.startsWith('vbscript:'))
+        ) {
           el.removeAttribute(attr.name);
         }
       }
