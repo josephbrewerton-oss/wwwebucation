@@ -1089,12 +1089,43 @@ body {
     box-shadow: none !important;
     border: none !important;
     background: #ffffff !important;
-    page-break-inside: avoid;
+    color: #000000 !important;
   }
 
   #vector-printable-worksheet svg {
     max-width: 100% !important;
     height: auto !important;
+  }
+
+  /* Isolate Lab Sheet Drawer cleanly when printing from the Interactive Player */
+  body.stj-printing-labsheet #player-iframe-wrapper,
+  body.stj-printing-labsheet #player-catalog-section,
+  body.stj-printing-labsheet #catholic-sanctuary-banner,
+  body.stj-printing-labsheet #player-swf-distiller-strip,
+  body.stj-printing-labsheet #player-integrity-readout,
+  body.stj-printing-labsheet .bsl-interpreter-dock,
+  body.stj-printing-labsheet .bsl-interpreter-minimized,
+  body.stj-printing-labsheet #media-player-stage-shell > div:not(#player-drawer-mount-point) {
+    display: none !important;
+  }
+
+  body.stj-printing-labsheet #media-player-stage-shell,
+  body.stj-printing-labsheet #player-drawer-mount-point,
+  body.stj-printing-labsheet .stj-labsheet-drawer,
+  body.stj-printing-labsheet .stj-labsheet-preview-frame {
+    display: block !important;
+    background: #ffffff !important;
+    border: none !important;
+    box-shadow: none !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    max-height: none !important;
+    overflow: visible !important;
+  }
+
+  .stj-sheet-block {
+    break-inside: avoid;
+    page-break-inside: avoid;
   }
 
   @page {

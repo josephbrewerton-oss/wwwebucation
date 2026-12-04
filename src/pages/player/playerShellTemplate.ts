@@ -187,6 +187,10 @@ export function renderPlayerShellHtml(params: PlayerShellTemplateParams): string
             📊 Save Results to Jotter
           </button>
 
+          <button type="button" id="player-btn-lab-sheet" style="padding:4px 10px; border-radius:6px; background:#1e293b; color:#fde68a; border:1px solid #d97706; font-size:0.76rem; font-weight:700; cursor:pointer; display:inline-flex; align-items:center; gap:4px; white-space:nowrap;" title="Generate an offline A4 Lab Sheet, Wiring Manual &amp; Answer Key from AST source and print or save as PDF">
+            📄 Lab Sheet / PDF
+          </button>
+
           <button type="button" id="player-btn-teacher-tools" aria-expanded="false" style="padding:4px 10px; border-radius:6px; background:#0f172a; color:#94a3b8; border:1px solid #334155; font-size:0.74rem; font-weight:700; cursor:pointer; display:inline-flex; align-items:center; gap:4px; white-space:nowrap;" title="Show or hide teacher &amp; technical authoring tools">
             🧰 Teacher Tools ▾
           </button>

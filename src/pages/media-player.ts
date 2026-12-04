@@ -205,6 +205,7 @@ export function renderPlayerPage(): HTMLElement {
     teacherToolsBtn: container.querySelector<HTMLButtonElement>('#player-btn-teacher-tools'),
     teacherToolsGroup: container.querySelector<HTMLDivElement>('#player-teacher-tools-group'),
     logCsvBtn: container.querySelector<HTMLButtonElement>('#player-btn-log-csv'),
+    labSheetBtn: container.querySelector<HTMLButtonElement>('#player-btn-lab-sheet'),
     openBtn: container.querySelector<HTMLButtonElement>('#player-btn-open')!,
     phetImportBtn: container.querySelector<HTMLButtonElement>('#player-btn-phet-import'),
     swfImportBtn: container.querySelector<HTMLButtonElement>('#player-btn-swf-import'),
@@ -987,6 +988,11 @@ export function renderPlayerPage(): HTMLElement {
 
   dom.logCsvBtn?.addEventListener('click', (e) => {
     transport.postToPlayer({ type: 'REQUEST_JOTTER_CSV', download: Boolean(e.shiftKey) });
+  });
+
+  dom.labSheetBtn?.addEventListener('click', () => {
+    state.activeDrawer = state.activeDrawer === 'lab-sheet' ? null : 'lab-sheet';
+    drawers.renderActiveDrawer();
   });
 
   dom.embedBtn?.addEventListener('click', () => {

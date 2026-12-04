@@ -67,12 +67,15 @@ export function createPlayerDrawerController(
   let swfNativeDistillerModulePromise: Promise<typeof import('../../utils/swfNativeDistiller')> | null = null;
   let phetDrawerModulePromise: Promise<typeof import('../../components/player/PhetTranspilerDrawer')> | null = null;
   let filmStudioDrawerModulePromise: Promise<typeof import('../../components/player/FilmOverlayStudioDrawer')> | null = null;
+  let labSheetDrawerModulePromise: Promise<typeof import('../../components/player/LabSheetDrawer')> | null = null;
 
   let embedTargetMode: PlayerDisplayMode = 'classroom';
   let copiedEmbed = false;
   let mountedDiagnosticsEl: HTMLElement | null = null;
   let mountedDiagnosticsPreset = '';
   let mountedAiTutorEl: HTMLElement | null = null;
+  let mountedLabSheetEl: HTMLElement | null = null;
+  let mountedLabSheetPreset = '';
 
   function showImportStatus(message: string, kind: 'success' | 'error' = 'success') {
     if (!dom.importStatusEl || !dom.importStatusTextEl) return;
@@ -801,6 +804,17 @@ export function createPlayerDrawerController(
       return;
     }
 
+    // Preserve active Lab Sheet & Print preview across telemetry ticks
+    if (
+      state.activeDrawer === 'lab-sheet' &&
+      !forceRebuild &&
+      mountedLabSheetEl &&
+      mountedLabSheetEl.isConnected &&
+      mountedLabSheetPreset === state.activePreset
+    ) {
+      return;
+    }
+
     // Preserve active Gemini Nano Co-Pilot chatLog & quiz state across telemetry ticks
     if (
       state.activeDrawer === 'ai-tutor' &&
@@ -988,6 +1002,47 @@ export function createPlayerDrawerController(
         .catch((err) => {
           renderDrawerLoadError(mount, 'Film Overlay Studio', err);
         });
+    } else if (state.activeDrawer === 'lab-sheet') {
+      const mount = dom.drawerMount;
+      const loadingDiv = document.createElement('div');
+      loadingDiv.setAttribute('style', 'padding:12px 18px; font-size:0.8rem; color:#94a3b8;');
+      loadingDiv.textContent = '⏳ Loading Lab Sheet & Print-to-PDF Engine…';
+      mount.replaceChildren(loadingDiv);
+
+      if (!labSheetDrawerModulePromise) {
+        labSheetDrawerModulePromise = import('../../components/player/LabSheetDrawer').catch((err) => {
+          labSheetDrawerModulePromise = null;
+          throw err;
+        });
+      }
+
+      const activeProjRaw = state.latestTelemetry?.variables?.clProjectIdx;
+      const activeProjectIndex =
+        typeof activeProjRaw === 'number' && Number.isFinite(activeProjRaw)
+          ? Math.max(0, Math.floor(activeProjRaw))
+          : 0;
+
+      labSheetDrawerModulePromise
+        .then(({ renderLabSheetDrawer }) => {
+          if (state.pageDisposed || state.activeDrawer !== 'lab-sheet' || !mount.isConnected) return;
+          const drawerEl = renderLabSheetDrawer({
+            presetId: state.activePreset,
+            baseUrl: base,
+            activeProjectIndex,
+            onClose: () => {
+              state.activeDrawer = null;
+              mountedLabSheetEl = null;
+              mountedLabSheetPreset = '';
+              renderActiveDrawer();
+            },
+          });
+          mountedLabSheetEl = drawerEl;
+          mountedLabSheetPreset = state.activePreset;
+          mount.replaceChildren(drawerEl);
+        })
+        .catch((err) => {
+          renderDrawerLoadError(mount, 'Lab Sheet & Print Engine', err);
+        });
     } else if (state.activeDrawer === 'import' || state.activeDrawer === 'swf' || state.activeDrawer === 'phet') {
       const wrap = document.createElement('div');
       wrap.style.cssText = 'padding:16px 18px; color:#f8fafc;';
@@ -1014,6 +1069,8 @@ export function createPlayerDrawerController(
     swfRawBuffer = null;
     mountedDiagnosticsEl = null;
     mountedAiTutorEl = null;
+    mountedLabSheetEl = null;
+    mountedLabSheetPreset = '';
     state.mountedAiTutorHandle = null;
   }
 
