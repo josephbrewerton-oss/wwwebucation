@@ -1,6 +1,6 @@
 {
   "version": "2.6.0",
-  "generatedAt": "2026-12-04T10:57:50.079Z",
+  "generatedAt": "2026-12-04T11:31:06.372Z",
   "totalScenes": 82,
   "inputDirs": [
     "static/cartridges"
@@ -1816,7 +1816,7 @@
       "type": "Sim",
       "kind": "lab",
       "isPlayableScene": true,
-      "title": "150-in-1 Electronic Project Lab (DC, AC & AM Radio)",
+      "title": "150-in-1 Electronic Project Lab (DC, AC, Radio & Swappable ICs)",
       "stage": "KS3/KS4 ELECTRONICS & PHYSICS",
       "duration": 24,
       "oakId": "OAK-KS3-DT-ELECTRONICLAB",
@@ -1837,7 +1837,7 @@
       "section": "Natural Sciences & Physics",
       "keyframeCount": 4,
       "subtitleCount": 3,
-      "bindingsCount": 31,
+      "bindingsCount": 33,
       "hasCheckpoints": true,
       "checkpointCount": 3
     },

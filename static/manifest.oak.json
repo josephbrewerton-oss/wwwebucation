@@ -1,7 +1,7 @@
 {
   "version": "2.6.0",
   "authority": "St Joseph's Curriculum Portal & Oak National Academy Standards Alignment",
-  "generatedAt": "2026-12-04T10:57:50.084Z",
+  "generatedAt": "2026-12-04T11:31:06.377Z",
   "totalCartridges": 82,
   "units": [
     {
@@ -496,7 +496,7 @@
       "subject": "Science",
       "section": "Natural Sciences & Physics",
       "stage": "KS3/KS4 ELECTRONICS & PHYSICS",
-      "title": "150-in-1 Electronic Project Lab (DC, AC & AM Radio)",
+      "title": "150-in-1 Electronic Project Lab (DC, AC, Radio & Swappable ICs)",
       "cartridgeId": "electronic-project-lab"
     },
     {
@@ -1872,7 +1872,7 @@
       "id": "electronic-project-lab",
       "base": "electronic-project-lab",
       "type": "Sim",
-      "title": "150-in-1 Electronic Project Lab (DC, AC & AM Radio)",
+      "title": "150-in-1 Electronic Project Lab (DC, AC, Radio & Swappable ICs)",
       "stage": "KS3/KS4 ELECTRONICS & PHYSICS",
       "oakId": "OAK-KS3-DT-ELECTRONICLAB",
       "oakUnit": "Hz",

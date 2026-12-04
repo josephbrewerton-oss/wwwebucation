@@ -2,7 +2,7 @@
   :id "electronic-project-lab"
   :type "Sim"
   :oak-id "OAK-KS3-DT-ELECTRONICLAB"
-  :title "150-in-1 Electronic Project Lab (DC, AC & AM Radio)"
+  :title "150-in-1 Electronic Project Lab (DC, AC, Radio & Swappable ICs)"
   :stage "KS3/KS4 ELECTRONICS & PHYSICS"
   :duration 24.0
   :boot-sound "chime"
@@ -12,8 +12,8 @@
   (:use-skill "state-button" :btn "btn_power" :toggle-var "powerOn" :active-var "powerOn" :label "Main Power Switch" :tone "520")
   (:use-skill "state-button" :btn "btn_ac"    :toggle-var "acMode"  :active-var "acMode"  :label "Toggle DC 9V or AC 12V" :tone "440")
   (:use-skill "state-button" :btn "btn_audio" :toggle-var "audioOn" :active-var "audioOn" :label "Speaker Audio ON/OFF" :tone "660")
-  (:use-skill "hold-button"  :btn "btn_morse" :hold-var "morseDown" :code "KeyM" :label "Hold Brass Morse Key [M]" :tone "700")
-  (:use-skill "hold-button"  :btn "btn_touch" :hold-var "touchDown" :code "KeyT" :label "Hold Touch Moisture Sensor [T]" :tone "880")
+  (:use-skill "hold-button"  :btn "btn_morse" :hold-var "morseDown" :code "KeyM" :label "Hold Brass Morse Key or Bit A [M]" :tone "700")
+  (:use-skill "hold-button"  :btn "btn_touch" :hold-var "touchDown" :code "KeyT" :label "Hold Touch Sensor or Bit B [T]" :tone "880")
   (:use-skill "hold-axis"    :axis-name "tune_axis"  :var "tuningKhz"  :start 990 :min 530 :max 1600 :speed 240 :neg-code "ArrowLeft" :pos-code "ArrowRight" :neg-label "Tune Down" :pos-label "Tune Up")
   (:use-skill "hold-axis"    :axis-name "light_axis" :var "lightLevel" :start 55  :min 0   :max 100  :speed 55  :neg-code "ArrowDown" :pos-code "ArrowUp"    :neg-label "Shade LDR" :pos-label "Brighten LDR")
 
@@ -21,10 +21,10 @@
     (:var :name "powerOn"    :val 1   :min 0   :max 1    :step 1  :label "Main Power (0/1)")
     (:var :name "acMode"     :val 0   :min 0   :max 1    :step 1  :label "Supply Mode (0=DC 9V, 1=AC 12V)")
     (:var :name "acFreq"     :val 50  :min 50  :max 60   :step 10 :unit "Hz"  :label "AC Mains Frequency (50/60 Hz)")
-    (:var :name "tuningKhz"  :val 990 :min 530 :max 1600 :step 5  :unit "kHz" :label "AM Tuning Dial (530–1600 kHz)")
+    (:var :name "tuningKhz"  :val 990 :min 530 :max 1600 :step 5  :unit "kHz" :label "AM Dial / RC Potentiometer")
     (:var :name "lightLevel" :val 55  :min 0   :max 100  :step 1  :unit "%"   :label "CdS Light Sensor Level")
-    (:var :name "morseDown"  :val 0   :min 0   :max 1    :step 1  :label "Morse Key State")
-    (:var :name "touchDown"  :val 0   :min 0   :max 1    :step 1  :label "Touch / Rain Sensor State")
+    (:var :name "morseDown"  :val 0   :min 0   :max 1    :step 1  :label "Morse Key / Logic Bit A")
+    (:var :name "touchDown"  :val 0   :min 0   :max 1    :step 1  :label "Touch Pad / Logic Bit B")
     (:var :name "audioOn"    :val 0   :min 0   :max 1    :step 1  :label "Speaker Audio (0/1)")
     (:var :name "volume"     :val 0.7 :min 0   :max 1    :step 0.1 :label "Speaker Volume")
   ))
@@ -34,21 +34,26 @@
     (control:toggle :id "power"    :label "⏻ Main Power"        :bind *powerOn*   :action (toggle-var *powerOn*))
     (control:toggle :id "ac"       :label "〜 AC 12V Supply"    :bind *acMode*    :action (toggle-var *acMode*))
     (control:toggle :id "audio"    :label "🔊 Speaker Audio"    :bind *audioOn*   :action (toggle-var *audioOn*))
-    (control:slider :id "tune"     :label "AM Dial (kHz)"       :min 530 :max 1600 :default 990 :step 5  :bind *tuningKhz*)
+    (control:slider :id "tune"     :label "Dial / RC Rate"      :min 530 :max 1600 :default 990 :step 5  :bind *tuningKhz*)
     (control:slider :id "light"    :label "CdS Light (%)"       :min 0   :max 100  :default 55  :step 1  :bind *lightLevel*)
     (control:slider :id "acfreq"   :label "AC Frequency (Hz)"   :min 50  :max 60   :default 50  :step 10 :bind *acFreq*)
   )
 
-  ;; Declarative 150-in-1 Spring-Terminal Electronic Circuit Lab Primitive
-  (:circuit-lab :id "lab_150" :prefix "cl" :terminals-target "#cl-terminals-root" :wires-target "#cl-wires-root"
+  ;; Declarative 150-in-1 Spring-Terminal Electronic Circuit Lab + Universal DIP-8 IC Socket
+  (:circuit-lab :id "lab_150" :prefix "cl"
+    :terminals-target "#cl-terminals-root"
+    :wires-target "#cl-wires-root"
+    :ic-socket-target "#cl-ic-socket-root"
+
     ;; Zoom-to-View Smooth Camera Presets (5:3 aspect ratio)
     (:view :id "full"     :label "Full Board"     :x 0   :y 0   :w 800 :h 480)
     (:view :id "rf"       :label "RF & AC Power"  :x 8   :y 44  :w 430 :h 258)
     (:view :id "active"   :label "Active & AC"    :x 254 :y 44  :w 430 :h 258)
     (:view :id "meter"    :label "Meter & Scope"  :x 392 :y 44  :w 400 :h 240)
+    (:view :id "ic"       :label "DIP IC Socket"  :x 392 :y 236 :w 400 :h 240)
     (:view :id "controls" :label "Speaker & Keys" :x 12  :y 204 :w 460 :h 276)
 
-    ;; 28 Numbered Brass Spring Terminals
+    ;; 36 Numbered Brass Spring Terminals (1-28 Board + 29-36 Universal DIP-8 IC Socket)
     (:terminal :id "1"  :label "DC +9V"          :x 48  :y 112 :group "power")
     (:terminal :id "2"  :label "DC GND (−)"      :x 112 :y 112 :group "power")
     (:terminal :id "3"  :label "AC 12V ~A"       :x 166 :y 112 :group "ac")
@@ -69,50 +74,99 @@
     (:terminal :id "18" :label "100µF Cap −"     :x 498 :y 202 :group "ac")
     (:terminal :id "19" :label "Scope Probe +"   :x 304 :y 274 :group "meter")
     (:terminal :id "20" :label "Scope Probe −"   :x 372 :y 274 :group "meter")
-    (:terminal :id "21" :label "Speaker 8Ω +"    :x 198 :y 342 :group "audio")
-    (:terminal :id "22" :label "Speaker 8Ω −"    :x 198 :y 386 :group "audio")
-    (:terminal :id "23" :label "Morse Key A"     :x 440 :y 342 :group "input")
-    (:terminal :id "24" :label "Morse Key B"     :x 440 :y 386 :group "input")
+    (:terminal :id "21" :label "Speaker 8Ω +"    :x 140 :y 338 :group "audio")
+    (:terminal :id "22" :label "Speaker 8Ω −"    :x 140 :y 384 :group "audio")
+    (:terminal :id "23" :label "Morse Key A"     :x 276 :y 338 :group "input")
+    (:terminal :id "24" :label "Morse Key B"     :x 276 :y 384 :group "input")
     (:terminal :id "25" :label "Dual LED +"      :x 438 :y 274 :group "output")
     (:terminal :id "26" :label "Dual LED −"      :x 498 :y 274 :group "output")
-    (:terminal :id "27" :label "Touch Pad A"     :x 612 :y 342 :group "sensor")
-    (:terminal :id "28" :label "Touch Pad B"     :x 612 :y 386 :group "sensor")
+    (:terminal :id "27" :label "Touch Pad A"     :x 404 :y 338 :group "sensor")
+    (:terminal :id "28" :label "Touch Pad B"     :x 404 :y 384 :group "sensor")
+    ;; Universal 8-Pin DIP ZIF Socket Springs (Pins 1-4 left top->down, Pins 5-8 right bottom->top)
+    (:terminal :id "29" :label "IC Pin 1"        :x 452 :y 332 :group "ic")
+    (:terminal :id "30" :label "IC Pin 2"        :x 452 :y 352 :group "ic")
+    (:terminal :id "31" :label "IC Pin 3"        :x 452 :y 372 :group "ic")
+    (:terminal :id "32" :label "IC Pin 4"        :x 452 :y 392 :group "ic")
+    (:terminal :id "33" :label "IC Pin 5"        :x 590 :y 392 :group "ic")
+    (:terminal :id "34" :label "IC Pin 6"        :x 590 :y 372 :group "ic")
+    (:terminal :id "35" :label "IC Pin 7"        :x 590 :y 352 :group "ic")
+    (:terminal :id "36" :label "IC Pin 8"        :x 590 :y 332 :group "ic")
+
+    ;; 6 Classic Out-of-Patent Swappable DIP-8 Integrated Circuits
+    (:ic :id "ne555"  :name "NE555"  :subtitle "RC Timer/Osc" :family "timer"   :pins 8
+      :pinout "GND,TRIG,OUT,RST,CTRL,THRES,DISCH,VCC"
+      :desc "1971 precision timer — charges capacitor between 1/3 and 2/3 Vcc to create square-wave clocks & synths!")
+    (:ic :id "74hc00" :name "74HC00" :subtitle "Dual NAND"    :family "logic"   :pins 8
+      :pinout "A1,B1,Y1,GND,Y2,B2,A2,VCC"
+      :desc "Universal NAND logic gate — Y = NOT(A AND B). Every digital computer CPU can be built from NAND gates!")
+    (:ic :id "74hc86" :name "74HC86" :subtitle "XOR Adder"    :family "logic"   :pins 8
+      :pinout "A1,B1,SUM,GND,CRY,B2,A2,VCC"
+      :desc "Binary Half-Adder — SUM = A XOR B (Pin 3) and CARRY = A AND B (Pin 5). Hold [M] & [T] to add binary bits!")
+    (:ic :id "cd4017" :name "CD4017" :subtitle "Sequencer"    :family "counter" :pins 8
+      :pinout "CLK,RST,Q0,GND,Q1,Q2,Q3,VCC"
+      :desc "Decade clock counter — steps HIGH sequentially across Q0→Q1→Q2→Q3 for LED chasers & step synths!")
+    (:ic :id "lm741"  :name "LM741"  :subtitle "Op-Amp Comp"  :family "opamp"   :pins 8
+      :pinout "NUL,IN-,IN+,V-,NUL,OUT,V+,NC"
+      :desc "1968 classic op-amp comparator — snaps Pin 6 HIGH whenever IN+ crosses your rotary dial threshold IN-!")
+    (:ic :id "lm386"  :name "LM386"  :subtitle "Audio +20dB"  :family "audio"   :pins 8
+      :pinout "GN1,IN-,IN+,GND,OUT,VS,BYP,GN8"
+      :desc "1974 low-voltage audio power amp — boosts your AM transistor radio signal by +20 dB for loud speaker sound!")
 
     ;; 3 Receivable Procedural AM Medium-Wave Broadcast Stations
     (:station :khz 580  :name "580 kHz • Greenwich Time Pips" :pattern "pips"   :freq 1000)
     (:station :khz 990  :name "990 kHz • St Joseph's Radio"   :pattern "melody" :freq 523)
     (:station :khz 1380 :name "1380 kHz • Shipping Beacon"    :pattern "beacon" :freq 440)
 
-    ;; 6 Classic 1980s + Modern + AC Experiments
-    (:project :num 1 :id "am-radio"     :mode "radio"        :ac 0
+    ;; 10 Interactive Experiments (6 Classic DC/AC/RF + 4 Swappable DIP IC Labs!)
+    (:project :num 1 :id "am-radio"       :mode "radio"        :ac 0 :ic "lm386"
       :title "AM Crystal & Transistor Radio"
       :wires "1-10, 5-7, 8-9, 11-21, 22-2, 6-2"
-      :hint "Clip 1-10, 5-7, 8-9, 11-21, 22-2, 6-2 — then tune AM Dial to 580, 990, or 1380 kHz!")
+      :hint "Clip 1-10, 5-7, 8-9, 11-21, 22-2, 6-2 — tune to 580, 990, or 1380 kHz (click LM386 in IC Drawer for +20dB boost!)")
 
-    (:project :num 2 :id "morse-cw"     :mode "morse"        :ac 0
+    (:project :num 2 :id "morse-cw"       :mode "morse"        :ac 0
       :title "Morse Code Telegraph Keyer"
       :wires "1-23, 24-21, 22-25, 26-2"
-      :hint "Clip 1-23, 24-21, 22-25, 26-2 — then hold Brass Morse Key [M] to transmit 700 Hz CW!")
+      :hint "Clip 1-23, 24-21, 22-25, 26-2 — hold Brass Morse Key [M] to transmit 700 Hz CW!")
 
-    (:project :num 3 :id "light-theremin" :mode "theremin"   :ac 0
+    (:project :num 3 :id "light-theremin" :mode "theremin"     :ac 0
       :title "CdS Light-Controlled Theremin"
       :wires "1-15, 16-9, 10-21, 22-2, 11-2"
       :hint "Clip 1-15, 16-9, 10-21, 22-2, 11-2 — use ☾/☀ on the CdS sensor to sweep pitch!")
 
-    (:project :num 4 :id "ac-rectifier" :mode "ac-rectifier" :ac 1
+    (:project :num 4 :id "ac-rectifier"   :mode "ac-rectifier" :ac 1
       :title "12V AC Transformer & Half-Wave Rectifier"
       :wires "3-13, 14-19, 20-4, 19-17, 18-20"
       :hint "Switch to AC 12V: wire 3-13, 14-19, 20-4 for Half-Wave DC, then add Cap 19-17 & 18-20!")
 
-    (:project :num 5 :id "led-flasher"  :mode "flasher"      :ac 0
+    (:project :num 5 :id "led-flasher"    :mode "flasher"      :ac 0
       :title "Dual-LED Astable Flasher & Siren"
       :wires "1-12, 12-10, 11-25, 26-2, 10-21, 22-2"
       :hint "Clip 1-12, 12-10, 11-25, 26-2, 10-21, 22-2 — rotate the AM dial to vary flash rate!")
 
-    (:project :num 6 :id "touch-alarm"  :mode "alarm"        :ac 0
+    (:project :num 6 :id "touch-alarm"    :mode "alarm"        :ac 0
       :title "Modern Touch / Rain Moisture Alarm"
       :wires "1-27, 28-9, 10-21, 22-2, 11-25, 26-2"
-      :hint "Clip 1-27, 28-9, 10-21, 22-2, 11-25, 26-2 — then hold the Touch / Rain Pad [T]!")
+      :hint "Clip 1-27, 28-9, 10-21, 22-2, 11-25, 26-2 — hold Touch / Rain Pad [T]!")
+
+    (:project :num 7 :id "ne555-synth"    :mode "ic-555"       :ac 0 :ic "ne555"
+      :title "NE555 Astable Timer & Dual-Trace RC Synth"
+      :wires "1-36, 29-2, 30-34, 34-17, 18-2, 31-21, 22-2"
+      :hint "NE555 IC: wire VCC(36), GND(29), TRIG-THRES(30-34), Cap(34-17,18-2), OUT-Spkr(31-21,22-2) — watch green+amber traces!")
+
+    (:project :num 8 :id "cmos-adder"     :mode "ic-logic"     :ac 0 :ic "74hc86"
+      :title "74HC86 Binary Half-Adder & 74HC00 NAND Lab"
+      :wires "1-36, 32-2, 23-29, 27-30, 31-25, 26-2"
+      :hint "Hold [M] (Bit A) & [T] (Bit B) to test binary addition — click 74HC00 in IC Drawer to hot-swap to NAND live!")
+
+    (:project :num 9 :id "cd4017-seq"     :mode "ic-counter"   :ac 0 :ic "cd4017"
+      :title "CD4017 Decade Counter & Step Sequencer"
+      :wires "1-36, 32-2, 23-29, 27-30, 31-21, 22-2"
+      :hint "Watch Pins Q0→Q1→Q2→Q3 step on the DIP chip! Dial sets tempo, tap [M] to step, hold [T] to Reset!")
+
+    (:project :num 10 :id "lm741-night"   :mode "ic-opamp"     :ac 0 :ic "lm741"
+      :title "LM741 Op-Amp Auto Night-Light Comparator"
+      :wires "1-35, 32-2, 15-31, 16-2, 34-25, 26-2"
+      :hint "Dial sets reference threshold (amber CRT line); shade the CdS sensor (☾) below threshold to snap Pin 6 HIGH!")
   )
 
   ;; Rotary Knob Drag Gesture on the AM Tuning Dial
@@ -131,42 +185,42 @@
 
   (:keyframes (
     (:t 0.00 :title "1. Spring-Terminal Prototyping" :rule "Tap any two numbered brass springs to clip a solderless jumper wire — click any wire to unclip it")
-    (:t 0.33 :title "2. AM Radio Reception & Tuning" :rule "The ferrite coil & variable capacitor resonate at f = 1/(2π√LC); the 1N34A diode demodulates the carrier")
-    (:t 0.66 :title "3. Alternating Current (AC → DC)" :rule "12V AC reverses polarity every half-cycle; a 1N4007 diode rectifies it and a 100 µF capacitor smooths ripple")
-    (:t 1.00 :title "4. Sensors, Transistors & Audio" :rule "NPN transistors amplify micro-amp signals from CdS light sensors and moisture pads to drive 8 Ω speakers")
+    (:t 0.25 :title "2. AM Radio Reception & LM386 Boost" :rule "The ferrite coil & variable capacitor resonate at f = 1/(2π√LC); seat LM386 for +20 dB audio gain")
+    (:t 0.55 :title "3. Alternating Current (AC → DC)" :rule "12V AC reverses polarity every half-cycle; a 1N4007 diode rectifies it and a 100 µF capacitor smooths ripple")
+    (:t 0.85 :title "4. Click-to-Swap DIP ICs (555 & CMOS Logic)" :rule "Integrated Circuits pack transistors into silicon: NE555 timers, NAND/XOR binary adders, 4017 counters & 741 op-amps")
   ))
 
   (:subtitles (
-    (:start 0.00 :end 0.34 :en "Welcome to the 150-in-1 Electronic Project Lab! Tap numbered brass springs to clip jumper wires, or press Auto-Wire Kit and zoom into any bay." :es "¡Bienvenido al Laboratorio Electrónico 150-en-1! Toca dos resortes numerados para conectar cables o pulsa Auto-Wire.")
-    (:start 0.34 :end 0.67 :en "In Project #01, turn the AM Tuning Dial to lock onto 580, 990, or 1380 kHz and watch the analogue S-Meter peak as the broadcast comes in!" :es "En el Proyecto #01, gira el dial AM a 580, 990 o 1380 kHz y observa el medidor S-Meter al sintonizar la emisora.")
-    (:start 0.67 :end 1.00 :en "Switch to Project #04 with 12V AC to watch a raw sine wave transform through the rectifier diode and 100 µF filter capacitor into smooth DC!" :es "Cambia al Proyecto #04 con 12V CA para ver una onda senoidal rectificarse y filtrarse a CC suave en el osciloscopio.")
+    (:start 0.00 :end 0.34 :en "Welcome to the 150-in-1 Electronic Project Lab! Clip brass springs, zoom into any bay, or click any DIP chip in the IC Drawer to swap silicon live." :es "¡Bienvenido al Laboratorio 150-en-1! Conecta cables en los resortes, haz zoom o cambia chips DIP en el cajón IC.")
+    (:start 0.34 :end 0.67 :en "Build an AM radio, watch 12V AC rectify to smooth DC on the CRT oscilloscope, or test the classic NE555 timer charging between 1/3 and 2/3 Vcc!" :es "Construye una radio AM, rectifica 12V CA a CC suave o prueba el clásico temporizador NE555 en el osciloscopio.")
+    (:start 0.67 :end 1.00 :en "Try Project #08 to add binary bits with a 74HC86 XOR Half-Adder, then hot-swap a 74HC00 NAND gate with one click!" :es "Prueba el Proyecto #08 para sumar bits con el 74HC86 XOR y cambia en vivo a compuertas NAND 74HC00.")
   ))
 
   (:interactive (
     (:checkpoint :t 0.0
-      :title "Hands-On Lab Challenge: Build & Tune Your AM Radio!"
-      :prompt "Wire Project #01 (tap springs or press ⚡ Auto-Wire Kit), ensure Main Power is ON, and tune the AM Dial until you lock onto a broadcast station (580, 990, or 1380 kHz) for 1.5 seconds!"
-      :pass-expr "Number(vars.powerOn || 0) > 0 && Number(vars.clCircuitReady || 0) > 0 && (Number(vars.clTuned || 0) > 0 || Number(vars.clAcStage || 0) >= 2)"
+      :title "Hands-On Lab Challenge: Power Up an AM Radio, AC Rectifier, or DIP IC!"
+      :prompt "Wire Project #01 (AM Radio), Project #04 (AC Rectifier), or Project #07 (NE555 Timer) using springs or ⚡ Auto-Wire Kit, and keep Main Power ON for 1.5 seconds!"
+      :pass-expr "Number(vars.powerOn || 0) > 0 && Number(vars.clCircuitReady || 0) > 0 && (Number(vars.clTuned || 0) > 0 || Number(vars.clAcStage || 0) >= 2 || vars.clProjectMode === 'ic-555' || vars.clProjectMode === 'ic-logic' || vars.clProjectMode === 'ic-counter' || vars.clProjectMode === 'ic-opamp')"
       :hold-duration 1.5
-      :explanation "Brilliant engineering! Your ferrite coil and variable tuning capacitor resonated with the broadcast carrier, the 1N34A diode demodulated it, and the 2N3904 NPN transistor amplified it for the speaker.")
-    (:checkpoint :t 0.50
-      :prompt "In Project #04 (12V AC Transformer), what happens on the CRT Oscilloscope when you place the 1N4007 Rectifier Diode in series with the AC supply?"
-      :options ("The negative half-cycles are blocked, leaving pulsating positive Half-Wave DC" "The AC frequency doubles to 1000 Hz" "Both positive and negative voltage drop permanently to zero")
+      :explanation "Outstanding bench engineering! You wired a complete live circuit and verified its real-time signal on the S-Meter, DIP pin LEDs, and CRT Oscilloscope.")
+    (:checkpoint :t 0.48
+      :prompt "In Project #07 (NE555 Astable Timer), between which two voltage thresholds does the timing capacitor (amber CRT trace) charge and discharge?"
+      :options ("Between 1/3 Vcc and 2/3 Vcc, flipping Pin 3 OUT HIGH and LOW" "Between 0V and 100V alternating mains" "It stays permanently locked at 0V")
       :answer 0
-      :on-wrong ((1 "A rectifier diode blocks reverse current rather than multiplying mains frequency.") (2 "Forward positive half-cycles pass freely from Anode (13) to Cathode (14)!"))
-      :explanation "A diode conducts in only one direction, slicing off the negative half of the AC sine wave to produce Half-Wave DC — and adding the 100 µF capacitor fills the gaps into smooth DC!")
+      :on-wrong ((1 "The NE555 runs on low-voltage DC (9V here) and uses an internal three-5kΩ voltage divider.") (2 "Watch the amber sawtooth wave on the CRT scope — the capacitor continuously charges and discharges!"))
+      :explanation "Inside every NE555 are three equal 5 kΩ resistors (giving the chip its name!) creating 1/3 Vcc and 2/3 Vcc comparator thresholds that flip the output latch cleanly.")
     (:checkpoint :t 0.85
-      :prompt "Why does the short-circuit breaker trip if you clip a jumper wire directly from Spring 1 (+9V) to Spring 2 (GND)?"
-      :options ("Near-zero resistance causes dangerous runaway current (I = V / R) bypassing all load components" "Batteries can only power AC transformers" "Brass springs cannot carry Direct Current")
+      :prompt "In Project #08 with the 74HC86 Binary Half-Adder seated, if you hold BOTH Bit A [M] = 1 and Bit B [T] = 1, what are SUM (Pin 3) and CARRY (Pin 5)?"
+      :options ("SUM = 0 and CARRY = 1 (binary 10₂ = 2)" "SUM = 1 and CARRY = 0 (binary 01₂ = 1)" "SUM = 0 and CARRY = 0 (binary 00₂ = 0)")
       :answer 0
-      :on-wrong ((1 "Batteries supply pure DC power — transformers require changing AC magnetic fields.") (2 "Brass springs are excellent low-resistance conductors — that is why a direct 1-to-2 wire creates a short!"))
-      :explanation "By Ohm's Law (I = V / R), connecting +9V directly to GND makes resistance R near zero, causing massive current spike that trips our safety breaker.")
+      :on-wrong ((1 "1 + 1 in binary equals 2, which is written 10₂ (Carry = 1, Sum = 0)!") (2 "XOR(1,1) = 0 for SUM, while AND(1,1) = 1 sets the CARRY bit!"))
+      :explanation "A Half-Adder computes SUM = A XOR B and CARRY = A AND B. When A=1 and B=1, SUM=0 and CARRY=1, producing binary 10₂ (decimal 2) — the building block of every CPU ALU!")
   ))
 
   (:bindings (
     ;; Header Project Label & Wire Count
     (:target "#cl-proj-label"  :attr "textContent" :expr "'#' + String(vars.clProjectNum || 1).padStart(2, '0') + ' ' + (vars.clProjectTitle || 'AM Radio')")
-    (:target "#cl-wire-badge"  :attr "textContent" :expr "Number(vars.clShort || 0) > 0 ? '⚠ SHORT CIRCUIT — UNCLIP POWER WIRE!' : ('WIRES: ' + (vars.clMatchedWires || 0) + ' / ' + (vars.clRequiredWires || 6) + (Number(vars.clCircuitReady || 0) > 0 ? ' • CIRCUIT LIVE ✓' : ' • WIRING...'))")
+    (:target "#cl-wire-badge"  :attr "textContent" :expr "Number(vars.clShort || 0) > 0 ? '⚠ SHORT CIRCUIT — UNCLIP POWER WIRE!' : ('WIRES: ' + (vars.clMatchedWires || 0) + ' / ' + (vars.clRequiredWires || 6) + (Number(vars.clCircuitReady || 0) > 0 ? ' • LIVE ✓' : ' • WIRING...'))")
     (:target "#cl-wire-badge"  :attr "fill"        :expr "Number(vars.clShort || 0) > 0 ? '#f87171' : (Number(vars.clCircuitReady || 0) > 0 ? '#4ade80' : '#38bdf8')")
 
     ;; Zoom-to-View Tab Active Highlights
@@ -174,7 +228,16 @@
     (:target "#cl-tab-rf-bg"       :attr "fill" :expr "vars.clViewId === 'rf' ? '#0284c7' : '#1e293b'")
     (:target "#cl-tab-active-bg"   :attr "fill" :expr "vars.clViewId === 'active' ? '#0284c7' : '#1e293b'")
     (:target "#cl-tab-meter-bg"    :attr "fill" :expr "vars.clViewId === 'meter' ? '#0284c7' : '#1e293b'")
+    (:target "#cl-tab-ic-bg"       :attr "fill" :expr "vars.clViewId === 'ic' ? '#b45309' : '#1e293b'")
     (:target "#cl-tab-controls-bg" :attr "fill" :expr "vars.clViewId === 'controls' ? '#0284c7' : '#1e293b'")
+
+    ;; Click-to-Swap IC Drawer Active Card Highlights
+    (:target "#cl-ic-card-ne555"  :attr "fill" :expr "(vars.clIcId || 'ne555') === 'ne555' ? '#0284c7' : '#1e293b'")
+    (:target "#cl-ic-card-74hc00" :attr "fill" :expr "vars.clIcId === '74hc00' ? '#0284c7' : '#1e293b'")
+    (:target "#cl-ic-card-74hc86" :attr "fill" :expr "vars.clIcId === '74hc86' ? '#0284c7' : '#1e293b'")
+    (:target "#cl-ic-card-cd4017" :attr "fill" :expr "vars.clIcId === 'cd4017' ? '#0284c7' : '#1e293b'")
+    (:target "#cl-ic-card-lm741"  :attr "fill" :expr "vars.clIcId === 'lm741' ? '#0284c7' : '#1e293b'")
+    (:target "#cl-ic-card-lm386"  :attr "fill" :expr "vars.clIcId === 'lm386' ? '#0284c7' : '#1e293b'")
 
     ;; Rotary Tuning Dial Pointer & kHz Readout
     (:target "#tuning-dial-pointer" :attr "transform"   :expr "'rotate(' + (-130 + ((Number(vars.tuningKhz || 990) - 530) / 1070) * 260).toFixed(1) + ')'")
@@ -198,16 +261,11 @@
     (:target "#cl-spkr-ring-1" :attr "opacity" :expr "(Number(vars.clCircuitReady || 0) > 0 && Number(vars.powerOn || 0) > 0 && Number(vars.clSignal || 0) > 15) ? (0.35 + 0.45 * Math.abs(Math.sin(t * 28))).toFixed(2) : '0'")
     (:target "#cl-spkr-ring-2" :attr "opacity" :expr "(Number(vars.clCircuitReady || 0) > 0 && Number(vars.powerOn || 0) > 0 && Number(vars.audioOn || 0) > 0 && Number(vars.clSignal || 0) > 15) ? (0.25 + 0.55 * Math.abs(Math.cos(t * 22))).toFixed(2) : '0'")
 
-    ;; Station / Signal Readout & Lower Right Telemetry Panel
-    (:target "#cl-station-text"  :attr "textContent" :expr "vars.clStationName || 'Clip wires to power circuit'")
-    (:target "#cl-station-text"  :attr "fill"        :expr "Number(vars.clShort || 0) > 0 ? '#f87171' : (Number(vars.clTuned || 0) > 0 || Number(vars.clAcStage || 0) >= 2 ? '#4ade80' : '#fbbf24')")
-    (:target "#cl-mode-badge"    :attr "textContent" :expr "Number(vars.acMode || 0) > 0 ? ('SOURCE: AC 12V ' + (vars.acFreq || 50) + 'Hz') : 'SOURCE: DC 9V'")
-    (:target "#cl-mode-badge"    :attr "fill"        :expr "Number(vars.acMode || 0) > 0 ? '#7dd3fc' : '#fcd34d'")
-    (:target "#cl-ac-stage-text" :attr "textContent" :expr "Number(vars.clAcStage || 0) === 3 ? 'AC: FILTERED DC ✓' : (Number(vars.clAcStage || 0) === 2 ? 'AC: HALF-WAVE DC' : (Number(vars.clAcStage || 0) === 1 ? 'AC: RAW SINE WAVE' : 'FREQ: ' + Math.round(Number(vars.clFreqHz || 0)) + ' Hz'))")
-    (:target "#cl-ac-stage-text" :attr "fill"        :expr "Number(vars.clAcStage || 0) === 3 ? '#4ade80' : (Number(vars.clAcStage || 0) > 0 ? '#fbbf24' : '#94a3b8')")
-    (:target "#cl-zoom-readout"  :attr "textContent" :expr "'ZOOM: ' + Number(vars.clZoomLevel || 1).toFixed(1) + '× (' + (vars.clViewId || 'full') + ')'")
-    (:target "#cl-short-badge"   :attr "textContent" :expr "Number(vars.clShort || 0) > 0 ? '⚠ BREAKER TRIPPED!' : 'BREAKER: SAFE ✓'")
-    (:target "#cl-short-badge"   :attr "fill"        :expr "Number(vars.clShort || 0) > 0 ? '#f87171' : '#22c55e'")
+    ;; Station / Signal Readout & Compact Bottom Telemetry Pill
+    (:target "#cl-station-text"       :attr "textContent" :expr "vars.clStationName || 'Clip wires to power circuit'")
+    (:target "#cl-station-text"       :attr "fill"        :expr "Number(vars.clShort || 0) > 0 ? '#f87171' : (Number(vars.clTuned || 0) > 0 || Number(vars.clAcStage || 0) >= 2 || Number(vars.clCircuitReady || 0) > 0 ? '#4ade80' : '#fbbf24')")
+    (:target "#cl-compact-telemetry"  :attr "textContent" :expr "Number(vars.clShort || 0) > 0 ? '⚠ BREAKER TRIPPED!' : ('IC:' + (vars.clIcName || 'NE555') + ' • ' + (Number(vars.acMode || 0) > 0 ? 'AC12V' : 'DC9V') + ' • ' + Number(vars.clZoomLevel || 1).toFixed(1) + '×')")
+    (:target "#cl-compact-telemetry"  :attr "fill"        :expr "Number(vars.clShort || 0) > 0 ? '#f87171' : '#7dd3fc'")
 
     ;; Bottom Live Guidance Banner
     (:target "#cl-status-text" :attr "textContent" :expr "vars.clStatus || 'Tap two brass springs to clip a jumper wire!'")

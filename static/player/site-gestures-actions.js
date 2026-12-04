@@ -866,6 +866,16 @@
         this._playToneSpec(delta > 0 ? '659.25' : '440');
         return true;
       }
+
+      if (action === 'circuit-select-ic') {
+        const icId = String(g.val || (matchedEl && matchedEl.getAttribute && matchedEl.getAttribute('data-ic-id')) || '').trim();
+        if (icId && typeof cl.selectIc === 'function') {
+          const ok = cl.selectIc(icId);
+          if (ok) this._playToneSpec('587.33');
+          return ok;
+        }
+        return false;
+      }
       return false;
     }
 

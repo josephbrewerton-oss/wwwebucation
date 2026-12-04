@@ -320,11 +320,13 @@ export interface BytecodeCompiledScene {
     id: string;
     terminalsTarget?: string;
     wiresTarget?: string;
+    icSocketTarget?: string;
     prefix?: string;
     views: Array<{ id: string; label: string; x: number; y: number; w: number; h: number }>;
     terminals: Array<{ id: string; label: string; part: string; color: string; x: number; y: number }>;
     stations: Array<{ khz: number; name: string; freq: number; pattern: string }>;
-    projects: Array<{ id: string; num: number; title: string; mode: string; ac: number; wires: Array<[string, string]>; hint: string; view?: string }>;
+    ics?: Array<{ id: string; name: string; subtitle?: string; family?: string; pins: number; pinout: string[]; desc?: string }>;
+    projects: Array<{ id: string; num: number; title: string; mode: string; ac: number; ic?: string; wires: Array<[string, string]>; hint: string; view?: string }>;
   }>;
   controls?: Record<string, any> | null;
   skills?: Array<any>;

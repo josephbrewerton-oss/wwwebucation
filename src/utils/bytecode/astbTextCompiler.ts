@@ -1570,6 +1570,7 @@ export function compileAstTextToBytecode(astText: string, options?: AstBytecodeC
     const clId = extractQuoted(clb, 'id') || `circuit_lab_${idx + 1}`;
     const terminalsTarget = extractQuoted(clb, 'terminals-target') || extractQuoted(clb, 'terminalsTarget') || '#cl-terminals-root';
     const wiresTarget = extractQuoted(clb, 'wires-target') || extractQuoted(clb, 'wiresTarget') || '#cl-wires-root';
+    const icSocketTarget = extractQuoted(clb, 'ic-socket-target') || extractQuoted(clb, 'icSocketTarget') || '#cl-ic-socket-root';
     const prefix = extractQuoted(clb, 'prefix') || 'cl';
     const views: Array<any> = [];
     extractSexprBlocks(clb, ':view').forEach((vb, vIdx) => {
@@ -1605,6 +1606,26 @@ export function compileAstTextToBytecode(astText: string, options?: AstBytecodeC
         stations.push({ khz, name, freq: typeof freq === 'number' ? freq : 523.25, pattern });
       }
     });
+    const ics: Array<any> = [];
+    extractSexprBlocks(clb, ':ic').forEach((ib, iIdx) => {
+      const icId = extractQuoted(ib, 'id') || `ic_${iIdx + 1}`;
+      const name = extractQuoted(ib, 'name') || icId.toUpperCase();
+      const subtitle = extractQuoted(ib, 'subtitle') || '';
+      const family = extractQuoted(ib, 'family') || 'timer';
+      const pins = parseGestureValTs(ib, 'pins');
+      const pinoutStr = extractQuoted(ib, 'pinout') || '';
+      const pinout = pinoutStr.split(',').map(s => s.trim()).filter(Boolean);
+      const desc = extractQuoted(ib, 'desc') || '';
+      ics.push({
+        id: icId,
+        name,
+        subtitle,
+        family,
+        pins: typeof pins === 'number' ? pins : (pinout.length || 8),
+        pinout,
+        desc,
+      });
+    });
     const projects: Array<any> = [];
     extractSexprBlocks(clb, ':project').forEach((pb, pIdx) => {
       const pid = extractQuoted(pb, 'id') || `p${pIdx + 1}`;
@@ -1612,6 +1633,7 @@ export function compileAstTextToBytecode(astText: string, options?: AstBytecodeC
       const pTitle = extractQuoted(pb, 'title') || `Project ${pIdx + 1}`;
       const pMode = extractQuoted(pb, 'mode') || 'radio';
       const pAc = parseGestureValTs(pb, 'ac');
+      const pIc = extractQuoted(pb, 'ic') || '';
       const wiresStr = extractQuoted(pb, 'wires') || '';
       const wires = wiresStr.split(',').map(s => s.trim()).filter(Boolean).map(pair => {
         const [a, b] = pair.split('-').map(x => x.trim());
@@ -1625,13 +1647,14 @@ export function compileAstTextToBytecode(astText: string, options?: AstBytecodeC
         title: pTitle,
         mode: pMode,
         ac: pAc === 1 || pAc === true || pAc === 'true' ? 1 : 0,
+        ...(pIc ? { ic: pIc } : {}),
         wires,
         hint,
         ...(focusView ? { view: focusView } : {}),
       });
     });
     if (terminals.length > 0) {
-      circuitLabs.push({ id: clId, terminalsTarget, wiresTarget, prefix, views, terminals, stations, projects });
+      circuitLabs.push({ id: clId, terminalsTarget, wiresTarget, icSocketTarget, prefix, views, terminals, stations, ics, projects });
     }
   });
 

@@ -1193,7 +1193,7 @@ export const PRESET_OPTIONS: ScenePresetOption[] = [
     "kind": "lab",
     "isPlayableScene": true,
     "has3D": false,
-    "label": "150-in-1 Electronic Project Lab (DC, AC & AM Radio)",
+    "label": "150-in-1 Electronic Project Lab (DC, AC, Radio & Swappable ICs)",
     "stage": "KS3/KS4 ELECTRONICS & PHYSICS",
     "oakId": "OAK-KS3-DT-ELECTRONICLAB",
     "oakUnit": "Hz",

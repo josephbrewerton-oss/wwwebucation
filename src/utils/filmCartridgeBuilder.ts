@@ -92,15 +92,60 @@ export function formatTimecode(sec: number): string {
   return `${String(mins).padStart(2, '0')}:${String(rem).padStart(2, '0')}`;
 }
 
+const ALLOWED_VIDEO_MIMES = new Set(['video/mp4', 'video/webm', 'video/ogg']);
+const ALLOWED_BLOB_TOKEN_CHARS = '0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ-_';
+
+function resolveSafeVideoMime(file: File | Blob): string {
+  const rawType = typeof file.type === 'string' ? file.type.split(';')[0].trim().toLowerCase() : '';
+  if (ALLOWED_VIDEO_MIMES.has(rawType)) return rawType;
+  const name = typeof (file as File).name === 'string' ? (file as File).name.toLowerCase() : '';
+  if (name.endsWith('.webm')) return 'video/webm';
+  if (name.endsWith('.ogv') || name.endsWith('.ogg')) return 'video/ogg';
+  return 'video/mp4';
+}
+
+function sanitizeLocalBlobUrl(rawUrl: string): string {
+  if (!rawUrl || !rawUrl.startsWith('blob:')) return '';
+  let trustedPrefix = '';
+  const winOrigin =
+    typeof window !== 'undefined' && window.location && typeof window.location.origin === 'string'
+      ? window.location.origin
+      : '';
+  if (winOrigin && winOrigin !== 'null' && rawUrl.startsWith(`blob:${winOrigin}/`)) {
+    trustedPrefix = `blob:${winOrigin}/`;
+  } else if (rawUrl.startsWith('blob:null/')) {
+    trustedPrefix = 'blob:null/';
+  } else {
+    return '';
+  }
+
+  const rawToken = rawUrl.slice(trustedPrefix.length);
+  if (rawToken.length < 8 || rawToken.length > 128) return '';
+  let cleanToken = '';
+  for (let i = 0; i < rawToken.length; i++) {
+    const idx = ALLOWED_BLOB_TOKEN_CHARS.indexOf(rawToken.charAt(i));
+    if (idx === -1) return '';
+    cleanToken += ALLOWED_BLOB_TOKEN_CHARS.charAt(idx);
+  }
+  return `${trustedPrefix}${cleanToken}`;
+}
+
 /**
  * Probes duration & natural dimensions of a local MP4/WebM File/Blob using a detached <video> element.
- * Creates an object URL without reading video bytes into JS memory.
+ * Re-wraps the file as a zero-copy video-typed Blob slice so non-video MIME types can never be served,
+ * and validates the generated local blob: URL before assigning it to the media element.
  */
 export async function probeVideoFileMetadata(file: File | Blob): Promise<ProbedVideoMetadata> {
-  const videoUrl =
+  const safeMime = resolveSafeVideoMime(file);
+  const safeBlob =
+    typeof file.slice === 'function'
+      ? file.slice(0, file.size, safeMime)
+      : new Blob([file], { type: safeMime });
+  const rawObjectUrl =
     typeof URL !== 'undefined' && typeof URL.createObjectURL === 'function'
-      ? URL.createObjectURL(file)
+      ? URL.createObjectURL(safeBlob)
       : '';
+  const videoUrl = sanitizeLocalBlobUrl(rawObjectUrl);
   const fallback: ProbedVideoMetadata = {
     videoUrl,
     durationSec: 30.0,
