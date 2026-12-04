@@ -321,6 +321,7 @@ export interface BytecodeCompiledScene {
     terminalsTarget?: string;
     wiresTarget?: string;
     icSocketTarget?: string;
+    checklistTarget?: string;
     prefix?: string;
     views: Array<{ id: string; label: string; x: number; y: number; w: number; h: number }>;
     terminals: Array<{ id: string; label: string; part: string; color: string; x: number; y: number }>;

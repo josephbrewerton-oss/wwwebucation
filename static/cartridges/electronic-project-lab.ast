@@ -44,9 +44,10 @@
     :terminals-target "#cl-terminals-root"
     :wires-target "#cl-wires-root"
     :ic-socket-target "#cl-ic-socket-root"
+    :checklist-target "#cl-checklist-root"
 
-    ;; Zoom-to-View Smooth Camera Presets (5:3 aspect ratio)
-    (:view :id "full"     :label "Full Board"     :x 0   :y 0   :w 800 :h 480)
+    ;; Zoom-to-View Smooth Camera Presets
+    (:view :id "full"     :label "Full Board"     :x 0   :y 0   :w 800 :h 508)
     (:view :id "rf"       :label "RF & AC Power"  :x 8   :y 44  :w 430 :h 258)
     (:view :id "active"   :label "Active & AC"    :x 254 :y 44  :w 430 :h 258)
     (:view :id "meter"    :label "Meter & Scope"  :x 392 :y 44  :w 400 :h 240)

@@ -622,6 +622,7 @@
       (:gestures
         (:clickable :target ".cl-terminal"      :action "circuit-tap-terminal"  :board "{{board}}")
         (:clickable :target ".cl-wire"          :action "circuit-remove-wire"   :board "{{board}}")
+        (:clickable :target ".cl-seq-chip"      :action "circuit-toggle-wire"   :board "{{board}}")
         (:clickable :target ".cl-view-btn"      :action "circuit-zoom"          :board "{{board}}")
         (:clickable :target ".cl-ic-btn"        :action "circuit-select-ic"     :board "{{board}}")
         (:clickable :target "#cl-btn-zoom-in"   :action "circuit-zoom-step"     :board "{{board}}" :delta 1)

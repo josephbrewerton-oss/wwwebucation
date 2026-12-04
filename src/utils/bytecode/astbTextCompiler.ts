@@ -1571,6 +1571,7 @@ export function compileAstTextToBytecode(astText: string, options?: AstBytecodeC
     const terminalsTarget = extractQuoted(clb, 'terminals-target') || extractQuoted(clb, 'terminalsTarget') || '#cl-terminals-root';
     const wiresTarget = extractQuoted(clb, 'wires-target') || extractQuoted(clb, 'wiresTarget') || '#cl-wires-root';
     const icSocketTarget = extractQuoted(clb, 'ic-socket-target') || extractQuoted(clb, 'icSocketTarget') || '#cl-ic-socket-root';
+    const checklistTarget = extractQuoted(clb, 'checklist-target') || extractQuoted(clb, 'checklistTarget') || '#cl-checklist-root';
     const prefix = extractQuoted(clb, 'prefix') || 'cl';
     const views: Array<any> = [];
     extractSexprBlocks(clb, ':view').forEach((vb, vIdx) => {
@@ -1654,7 +1655,7 @@ export function compileAstTextToBytecode(astText: string, options?: AstBytecodeC
       });
     });
     if (terminals.length > 0) {
-      circuitLabs.push({ id: clId, terminalsTarget, wiresTarget, icSocketTarget, prefix, views, terminals, stations, ics, projects });
+      circuitLabs.push({ id: clId, terminalsTarget, wiresTarget, icSocketTarget, checklistTarget, prefix, views, terminals, stations, ics, projects });
     }
   });
 
