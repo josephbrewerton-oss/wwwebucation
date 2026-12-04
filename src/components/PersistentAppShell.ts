@@ -22,6 +22,7 @@ import {
   buildLanguageSelectOptionsHtml,
   isRtlLanguage,
 } from '../engine/operational-language';
+import { recoverFromStaleChunk } from '../registerServiceWorker';
 import { navigate } from '../router';
 import { getBaseUrl } from '../utils/url';
 import { getLocalState, setLocalState } from '../services/localStateStore';
@@ -84,6 +85,51 @@ export class PersistentAppShellElement extends HTMLElement {
     });
   }
 
+  private setTranslationBadge(text: string, tooltip?: string) {
+    const badgeEl = this.querySelector<HTMLSpanElement>('#stj-lang-mode-badge');
+    if (!badgeEl) return;
+    if (!text) {
+      badgeEl.style.display = 'none';
+      badgeEl.textContent = '';
+      badgeEl.title = '';
+      return;
+    }
+    badgeEl.style.display = 'inline-flex';
+    badgeEl.textContent = text;
+    if (tooltip !== undefined) badgeEl.title = tooltip;
+  }
+
+  private prewarmBrowserTranslatorOnGesture(langCode: string) {
+    if (typeof window === 'undefined' || !langCode || langCode === 'en') return;
+    const win = window as any;
+    const api = win.Translator || (typeof self !== 'undefined' ? (self as any).Translator : null);
+    if (!api || typeof api.create !== 'function') return;
+    const pairKey = `en->${langCode}`;
+    if (!win.__stjPrewarmedTranslators) win.__stjPrewarmedTranslators = {};
+    if (win.__stjPrewarmedTranslators[pairKey]) return;
+    try {
+      // Called synchronously inside the select 'change' user gesture so Chrome allows model download
+      const p = Promise.resolve(
+        api.create({
+          sourceLanguage: 'en',
+          targetLanguage: langCode,
+          monitor: (m: any) => {
+            m?.addEventListener?.('downloadprogress', (e: any) => {
+              const pct = Math.max(0, Math.min(100, Math.round(Number(e?.loaded || 0) * 100)));
+              if (getSavedLanguage() === langCode && pct < 100) {
+                this.setTranslationBadge(`⬇ Model ${pct}%`, 'Downloading Chrome on-device translation pack locally...');
+              }
+            });
+          },
+        })
+      ).catch(() => {
+        delete win.__stjPrewarmedTranslators[pairKey];
+        return null;
+      });
+      win.__stjPrewarmedTranslators[pairKey] = p;
+    } catch {}
+  }
+
   private async applyPageTranslation(langCode: string) {
     document.documentElement.lang = langCode;
     document.documentElement.dir = isRtlLanguage(langCode) ? 'rtl' : 'ltr';
@@ -92,23 +138,34 @@ export class PersistentAppShellElement extends HTMLElement {
     this.syncIframesLanguage(langCode);
 
     if (!langCode || langCode === 'en') {
+      this.setTranslationBadge('');
       if (this.translationApplied) {
         this.translationApplied = false;
         try {
           const { restorePageDOM, enableUniversalObserver } = await import('../engine/universalDomTranslator');
           enableUniversalObserver('en');
           restorePageDOM();
-        } catch {}
+        } catch (err) {
+          recoverFromStaleChunk(err);
+        }
       }
       return;
     }
 
     this.translationApplied = true;
+    this.setTranslationBadge('⏳ Translating…', 'Applying offline language pack and on-device translation...');
     try {
       const { translatePageDOM, enableUniversalObserver } = await import('../engine/universalDomTranslator');
       enableUniversalObserver(langCode);
       await translatePageDOM(langCode);
-    } catch {}
+    } catch (err) {
+      if (recoverFromStaleChunk(err)) {
+        this.setTranslationBadge('↻ Updating…', 'Refreshing to latest portal build...');
+        return;
+      }
+      console.warn('[PersistentAppShell] Language translator load issue:', err);
+      this.setTranslationBadge('⚠ Reload to translate', 'Could not load the translator module. Reload the page to refresh cached scripts.');
+    }
   }
 
   private handleRouteRendered = () => {
@@ -205,6 +262,15 @@ export class PersistentAppShellElement extends HTMLElement {
   private handleWindowMessage = (e: MessageEvent) => {
     if (!e.data || typeof e.data !== 'object') return;
 
+    if (e.data.type === 'PLAYER_READY' || e.data.type === 'AST_READY' || e.data.type === 'SCENE_LOADED') {
+      const activeLang = getSavedLanguage();
+      if (activeLang && activeLang !== 'en' && e.source && typeof (e.source as Window).postMessage === 'function') {
+        try {
+          (e.source as Window).postMessage({ type: 'SET_LANGUAGE', lang: activeLang }, '*');
+        } catch {}
+      }
+    }
+
     if (e.data.type === 'TOGGLE_BSL' || e.data.type === 'BSL_STATE_CHANGED') {
       const rawEnabled = typeof e.data.enabled === 'boolean' ? e.data.enabled : e.data.active;
       const nextEnabled = typeof rawEnabled === 'boolean' ? rawEnabled : !this.bsl;
@@ -274,6 +340,11 @@ export class PersistentAppShellElement extends HTMLElement {
     this.render();
     this.bindEvents();
     this.bindBeacon();
+
+    const initialLang = getSavedLanguage();
+    if (initialLang && initialLang !== 'en') {
+      void this.applyPageTranslation(initialLang);
+    }
 
     this.unsubscribePlayerCalls = subscribeToPlayerCalls((options) => {
       if (options && options.preset) {
@@ -606,10 +677,11 @@ export class PersistentAppShellElement extends HTMLElement {
     // Attach global click to bound method
     document.addEventListener('click', this.handleDocumentClick);
 
-    // Language select (setSavedLanguage notifies unsubscribeLang below for single-pass translation)
+    // Language select (pre-warm Chrome Translator synchronously inside user gesture before state dispatch)
     const langSelect = this.querySelector<HTMLSelectElement>('#stj-lang-select');
     langSelect?.addEventListener('change', (e) => {
       const newLang = (e.target as HTMLSelectElement).value;
+      this.prewarmBrowserTranslatorOnGesture(newLang);
       setSavedLanguage(newLang);
     });
 

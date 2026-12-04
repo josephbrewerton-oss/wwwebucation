@@ -12,6 +12,7 @@ import type { SupportedPhetPreset } from '../../utils/phetBridge';
 import { getPresetMeta } from './playerCatalog';
 import type { PlayerTransport } from './playerTransport';
 import type { PlayerDomRefs, PlayerRuntimeState } from './playerTypes';
+import { isDynamicImportError, recoverFromStaleChunk } from '../../registerServiceWorker';
 
 export interface PlayerDrawerController {
   renderActiveDrawer(forceRebuild?: boolean): void;
@@ -96,44 +97,90 @@ export function createPlayerDrawerController(
 
   function loadUnifiedImportDrawerModule() {
     if (!unifiedImportDrawerModulePromise) {
-      unifiedImportDrawerModulePromise = import('../../components/player/UnifiedImportDrawer');
+      unifiedImportDrawerModulePromise = import('../../components/player/UnifiedImportDrawer').catch((err) => {
+        unifiedImportDrawerModulePromise = null;
+        throw err;
+      });
     }
     return unifiedImportDrawerModulePromise;
   }
 
   function loadSwfDrawerModule() {
     if (!swfDrawerModulePromise) {
-      swfDrawerModulePromise = import('../../components/player/SwfTranspilerDrawer');
+      swfDrawerModulePromise = import('../../components/player/SwfTranspilerDrawer').catch((err) => {
+        swfDrawerModulePromise = null;
+        throw err;
+      });
     }
     return swfDrawerModulePromise;
   }
 
   function loadSwfDistillerStripModule() {
     if (!swfDistillerStripModulePromise) {
-      swfDistillerStripModulePromise = import('../../components/player/SwfDistillerStrip');
+      swfDistillerStripModulePromise = import('../../components/player/SwfDistillerStrip').catch((err) => {
+        swfDistillerStripModulePromise = null;
+        throw err;
+      });
     }
     return swfDistillerStripModulePromise;
   }
 
   function loadSwfNativeDistillerModule() {
     if (!swfNativeDistillerModulePromise) {
-      swfNativeDistillerModulePromise = import('../../utils/swfNativeDistiller');
+      swfNativeDistillerModulePromise = import('../../utils/swfNativeDistiller').catch((err) => {
+        swfNativeDistillerModulePromise = null;
+        throw err;
+      });
     }
     return swfNativeDistillerModulePromise;
   }
 
   function loadPhetDrawerModule() {
     if (!phetDrawerModulePromise) {
-      phetDrawerModulePromise = import('../../components/player/PhetTranspilerDrawer');
+      phetDrawerModulePromise = import('../../components/player/PhetTranspilerDrawer').catch((err) => {
+        phetDrawerModulePromise = null;
+        throw err;
+      });
     }
     return phetDrawerModulePromise;
   }
 
   function loadFilmStudioDrawerModule() {
     if (!filmStudioDrawerModulePromise) {
-      filmStudioDrawerModulePromise = import('../../components/player/FilmOverlayStudioDrawer');
+      filmStudioDrawerModulePromise = import('../../components/player/FilmOverlayStudioDrawer').catch((err) => {
+        filmStudioDrawerModulePromise = null;
+        throw err;
+      });
     }
     return filmStudioDrawerModulePromise;
+  }
+
+  function renderDrawerLoadError(targetEl: HTMLElement, label: string, err: unknown) {
+    if (recoverFromStaleChunk(err)) {
+      targetEl.textContent = `Refreshing to latest portal build to load ${label}...`;
+      return;
+    }
+    const isStale = isDynamicImportError(err);
+    const wrap = document.createElement('div');
+    wrap.style.cssText = 'padding:12px 14px; display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:10px; font-size:0.8rem; color:#f8fafc;';
+    const msg = document.createElement('span');
+    msg.textContent = isStale
+      ? `A newer version of ${label} was deployed while this tab was cached. Reload to load the latest module.`
+      : `Could not load ${label}: ${(err as any)?.message || 'offline error'}`;
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.textContent = '↻ Reload Page';
+    btn.style.cssText = 'padding:5px 12px; border-radius:6px; background:#0284c7; color:#ffffff; border:1px solid #38bdf8; font-size:0.76rem; font-weight:700; cursor:pointer;';
+    btn.addEventListener('click', () => {
+      try {
+        window.sessionStorage.removeItem('stj_stale_chunk_reload_at');
+      } catch {}
+      if (!recoverFromStaleChunk()) {
+        window.location.reload();
+      }
+    });
+    wrap.append(msg, btn);
+    targetEl.replaceChildren(wrap);
   }
 
   function resetSwfDistillSession() {
@@ -566,7 +613,7 @@ export function createPlayerDrawerController(
         targetEl.replaceChildren(drawerEl);
       })
       .catch((err) => {
-        targetEl.textContent = `Could not load HTML5 Simulation Importer: ${err?.message || 'offline error'}`;
+        renderDrawerLoadError(targetEl, 'HTML5 Simulation Importer', err);
       });
   }
 
@@ -659,7 +706,7 @@ export function createPlayerDrawerController(
         targetEl.replaceChildren(drawerEl);
       })
       .catch((err) => {
-        targetEl.textContent = `Could not load Flash (.swf) Importer: ${err?.message || 'offline error'}`;
+        renderDrawerLoadError(targetEl, 'Flash (.swf) Importer', err);
       });
   }
 
@@ -690,7 +737,7 @@ export function createPlayerDrawerController(
         targetEl.replaceChildren(drawerEl);
       })
       .catch((err) => {
-        targetEl.textContent = `Could not load Unified Lab Importer: ${err?.message || 'offline error'}`;
+        renderDrawerLoadError(targetEl, 'Unified Lab Importer', err);
       });
   }
 
@@ -939,7 +986,7 @@ export function createPlayerDrawerController(
           mount.replaceChildren(drawerEl);
         })
         .catch((err) => {
-          mount.textContent = `Could not load Film Overlay Studio: ${err?.message || 'offline error'}`;
+          renderDrawerLoadError(mount, 'Film Overlay Studio', err);
         });
     } else if (state.activeDrawer === 'import' || state.activeDrawer === 'swf' || state.activeDrawer === 'phet') {
       const wrap = document.createElement('div');

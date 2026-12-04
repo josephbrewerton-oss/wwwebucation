@@ -1337,48 +1337,101 @@
       const lang = this.currentLang || 'en';
 
       const DICT = {
-        'BATTERY': { es: 'BATERÍA', fr: 'BATTERIE', de: 'BATTERIE', pl: 'BATERIA', uk: 'БАТАРЕЯ', ar: 'بطارية', it: 'BATTERIA', pt: 'BATERIA', la: 'ACCUMULATRUM' },
-        'RESISTOR': { es: 'RESISTOR', fr: 'RÉSISTANCE', de: 'WIDERSTAND', pl: 'OPORNIK', uk: 'РЕЗИСТОР', ar: 'مقاومة', it: 'RESISTORE', pt: 'RESISTOR', la: 'RESISTOR' },
-        'LIGHTBULB': { es: 'BOMBILLA', fr: 'AMPOULE', de: 'GLÜHBIRNE', pl: 'ŻARÓWKA', uk: 'ЛАМПОЧКА', ar: 'مصباح', it: 'LAMPADINA', pt: 'LÂMPADA', la: 'LUCERNA' },
-        'SWITCH: CLOSED': { es: 'INTERRUPTOR: CERRADO', fr: 'INTERRUPTEUR: FERMÉ', de: 'SCHALTER: ZU', pl: 'WŁĄCZNIK: ZAMKNIĘTY', uk: 'ВИМИКАЧ: ЗАМКНЕНО', ar: 'مفتاح: مغلق', it: 'INTERRUTTORE: CHIUSO', pt: 'INTERRUPTOR: FECHADO', la: 'INTERRUPTOR: CLAUSUS' },
-        '+5 units': { es: '+5 unidades', fr: '+5 unités', de: '+5 Einheiten', pl: '+5 jednostek', uk: '+5 одиниць', ar: '+5 وحدات', it: '+5 unità', pt: '+5 unidades', la: '+5 unitates' },
-        'HYPOTENUSE': { es: 'HIPOTENUSA', fr: 'HYPOTÉNUSE', de: 'HYPOTENUSE', pl: 'PRZECIWPROSTOKĄTNA', uk: 'ГІПОТЕНУЗА', ar: 'الوتر', it: 'IPOTENUSA', pt: 'HIPOTENUSA', la: 'HYPOTENUSA' },
-        'LEAF FACTORY': { es: 'FÁBRICA DE HOJA', fr: 'USINE FOLIAIRE', de: 'BLATTFABRIK', pl: 'FABRYKA LIŚCIA', uk: 'ФАБРИКА ЛИСТКА', ar: 'مصنع الأوراق', it: 'FABBRICA FOGLIARE', pt: 'FÁBRICA FOLHA', la: 'OFFICINA FOLII' },
-        'SUNLIGHT': { es: 'LUZ SOLAR', fr: 'LUMIÈRE SOLAIRE', de: 'SONNENLICHT', pl: 'ŚWIATŁO SŁONECZNE', uk: 'СОНЯЧНЕ СВІТЛО', ar: 'ضوء الشمس', it: 'LUCE SOLARE', pt: 'LUZ SOLAR', la: 'LUX SOLIS' },
-        'CHLOROPHYLL': { es: 'CLOROFILA', fr: 'CHLOROPHYLLE', de: 'CHLOROPHYLL', pl: 'CHLOROFIL', uk: 'ХЛОРОФІЛ', ar: 'كلوروفيل', it: 'CLOROFILLA', pt: 'CLOROFILA', la: 'CHLOROPHYLLUM' },
-        'GLUCOSE': { es: 'GLUCOSA', fr: 'GLUCOSE', de: 'GLUKOSE', pl: 'GLUKOZA', uk: 'ГЛЮКОЗА', ar: 'جلوكوز', it: 'GLUCOSIO', pt: 'GLICOSE', la: 'GLUCOSUM' },
-        'OXYGEN': { es: 'OXÍGENO', fr: 'OXYGÈNE', de: 'SAUERSTOFF', pl: 'TLEN', uk: 'КИСЕНЬ', ar: 'أكسجين', it: 'OSSIGENO', pt: 'OXIGÊNIO', la: 'OXYGENIUM' },
-        'WATER': { es: 'AGUA', fr: 'EAU', de: 'WASSER', pl: 'WODA', uk: 'ВОДА', ar: 'ماء', it: 'ACQUA', pt: 'ÁGUA', la: 'AQUA' },
-        'CARBON DIOXIDE': { es: 'DIÓXIDO DE CARBONO', fr: 'DIOXYDE DE CARBONE', de: 'KOHLENDIOXID', pl: 'DWUTLENEK WĘGLA', uk: 'ВУГЛЕКИСЛИЙ ГАЗ', ar: 'ثاني أكسيد الكربون', it: 'ANIDRIDE CARBONICA', pt: 'DIÓXIDO DE CARBONO', la: 'DIOXYDUM CARBONIS' },
-        'COMMON DENOMINATOR': { es: 'DENOMINADOR COMÚN', fr: 'DÉNOMINATEUR COMMUN', de: 'GEMEINSAMER NENNER', pl: 'WSPÓLNY MIANOWNIK', uk: 'СПІЛЬНИЙ ЗНАМЕННИК', ar: 'المقام المشترك', it: 'DENOMINATORE COMUNE', pt: 'DENOMINADOR COMUM', la: 'DENOMINATOR COMMUNIS' },
-        'HIGH ALTITUDE': { es: 'ALTA ALTITUD', fr: 'HAUTE ALTITUDE', de: 'HOHE HÖHE', pl: 'WYSOKA WYSOKOŚĆ', uk: 'ВЕЛИКА ВИСОТА', ar: 'ارتفاع شاهق', it: 'ALTA QUOTA', pt: 'GRANDE ALTITUDE', la: 'ALTITUDO MAGNA' },
-        'VELOCITY': { es: 'VELOCIDAD', fr: 'VITESSE', de: 'GESCHWINDIGKEIT', pl: 'PRĘDKOŚĆ', uk: 'ШВИДКІСТЬ', ar: 'السرعة', it: 'VELOCITÀ', pt: 'VELOCIDADE', la: 'VELOCITAS' }
+        'BATTERY': { es: 'BATERÍA', fr: 'BATTERIE', de: 'BATTERIE', pl: 'BATERIA', uk: 'БАТАРЕЯ', ar: 'بطارية', it: 'BATTERIA', pt: 'BATERIA', la: 'ACCUMULATRUM', sw: 'BETRI', hi: 'बैटरी', bn: 'ব্যাটারি', ur: 'بیٹری', id: 'BATERAI', tl: 'BATERYA', yo: 'BÁTÌRÌ', ha: 'BATIRI' },
+        'RESISTOR': { es: 'RESISTOR', fr: 'RÉSISTANCE', de: 'WIDERSTAND', pl: 'OPORNIK', uk: 'РЕЗИСТОР', ar: 'مقاومة', it: 'RESISTORE', pt: 'RESISTOR', la: 'RESISTOR', sw: 'KIPINGAMIZI', hi: 'प्रतिरोधक', bn: 'রোধক', ur: 'مزاحم', id: 'RESISTOR', tl: 'RESISTOR', yo: 'ALÁDÍNÀ', ha: 'MAI HANA WUTA' },
+        'LIGHTBULB': { es: 'BOMBILLA', fr: 'AMPOULE', de: 'GLÜHBIRNE', pl: 'ŻARÓWKA', uk: 'ЛАМПОЧКА', ar: 'مصباح', it: 'LAMPADINA', pt: 'LÂMPADA', la: 'LUCERNA', sw: 'BALBU', hi: 'बल्ब', bn: 'বাল্ব', ur: 'بلب', id: 'BOHLAM', tl: 'BOMBILYA', yo: 'FÍTÍLÀ', ha: 'FITILA' },
+        'SWITCH: CLOSED': { es: 'INTERRUPTOR: CERRADO', fr: 'INTERRUPTEUR: FERMÉ', de: 'SCHALTER: ZU', pl: 'WŁĄCZNIK: ZAMKNIĘTY', uk: 'ВИМИКАЧ: ЗАМКНЕНО', ar: 'مفتاح: مغلق', it: 'INTERRUTTORE: CHIUSO', pt: 'INTERRUPTOR: FECHADO', la: 'INTERRUPTOR: CLAUSUS', sw: 'SWICHI: IMEFUNGWA', hi: 'स्विच: बंद', id: 'SAKLAR: TERTUTUP' },
+        '+5 units': { es: '+5 unidades', fr: '+5 unités', de: '+5 Einheiten', pl: '+5 jednostek', uk: '+5 одиниць', ar: '+5 وحدات', it: '+5 unità', pt: '+5 unidades', la: '+5 unitates', sw: '+5 vizio', id: '+5 satuan' },
+        'HYPOTENUSE': { es: 'HIPOTENUSA', fr: 'HYPOTÉNUSE', de: 'HYPOTENUSE', pl: 'PRZECIWPROSTOKĄTNA', uk: 'ГІПОТЕНУЗА', ar: 'الوتر', it: 'IPOTENUSA', pt: 'HIPOTENUSA', la: 'HYPOTENUSA', sw: 'KIPENYO KIREFU', hi: 'कर्ण', bn: 'অতিভুজ', ur: 'وتر', id: 'SISI MIRING', tl: 'HIPOTENUSA' },
+        'LEAF FACTORY': { es: 'FÁBRICA DE HOJA', fr: 'USINE FOLIAIRE', de: 'BLATTFABRIK', pl: 'FABRYKA LIŚCIA', uk: 'ФАБРИКА ЛИСТКА', ar: 'مصنع الأوراق', it: 'FABBRICA FOGLIARE', pt: 'FÁBRICA FOLHA', la: 'OFFICINA FOLII', sw: 'KIWANDA CHA JANI', id: 'PABRIK DAUN' },
+        'SUNLIGHT': { es: 'LUZ SOLAR', fr: 'LUMIÈRE SOLAIRE', de: 'SONNENLICHT', pl: 'ŚWIATŁO SŁONECZNE', uk: 'СОНЯЧНЕ СВІТЛО', ar: 'ضوء الشمس', it: 'LUCE SOLARE', pt: 'LUZ SOLAR', la: 'LUX SOLIS', sw: 'MWANGA WA JUA', hi: 'सूर्य का प्रकाश', bn: 'সূর্যালোক', ur: 'سورج کی روشنی', id: 'SINAR MATAHARI', tl: 'SIKAT NG ARAW', yo: 'ÌMỌ́LẸ̀ OÒRÙN', ha: 'HASKEN RANA' },
+        'CHLOROPHYLL': { es: 'CLOROFILA', fr: 'CHLOROPHYLLE', de: 'CHLOROPHYLL', pl: 'CHLOROFIL', uk: 'ХЛОРОФІЛ', ar: 'كلوروفيل', it: 'CLOROFILLA', pt: 'CLOROFILA', la: 'CHLOROPHYLLUM', sw: 'KLOROFILI', hi: 'क्लोरोफिल', bn: 'ক্লোরোফিল', ur: 'کلوروفل', id: 'KLOROFIL', tl: 'KLOROPIL' },
+        'GLUCOSE': { es: 'GLUCOSA', fr: 'GLUCOSE', de: 'GLUKOSE', pl: 'GLUKOZA', uk: 'ГЛЮКОЗА', ar: 'جلوكوز', it: 'GLUCOSIO', pt: 'GLICOSE', la: 'GLUCOSUM', sw: 'GLUKOSI', hi: 'ग्लूकोज', bn: 'গ্লুকোজ', ur: 'گلوکوز', id: 'GLUKOSA', tl: 'GLUKOSA' },
+        'OXYGEN': { es: 'OXÍGENO', fr: 'OXYGÈNE', de: 'SAUERSTOFF', pl: 'TLEN', uk: 'КИСЕНЬ', ar: 'أكسجين', it: 'OSSIGENO', pt: 'OXIGÊNIO', la: 'OXYGENIUM', sw: 'OKSIJENI', hi: 'ऑक्सीजन', bn: 'অক্সিজেন', ur: 'آکسیجن', id: 'OKSIGEN', tl: 'OKSIHENO', yo: 'ATẸ́GÙN ÒYÌ', ha: 'ISKAR OXYGEN' },
+        'WATER': { es: 'AGUA', fr: 'EAU', de: 'WASSER', pl: 'WODA', uk: 'ВОДА', ar: 'ماء', it: 'ACQUA', pt: 'ÁGUA', la: 'AQUA', sw: 'MAJI', hi: 'पानी', bn: 'জল', ur: 'پانی', id: 'AIR', tl: 'TUBIG', yo: 'OMI', ha: 'RUWA' },
+        'CARBON DIOXIDE': { es: 'DIÓXIDO DE CARBONO', fr: 'DIOXYDE DE CARBONE', de: 'KOHLENDIOXID', pl: 'DWUTLENEK WĘGLA', uk: 'ВУГЛЕКИСЛИЙ ГАЗ', ar: 'ثاني أكسيد الكربون', it: 'ANIDRIDE CARBONICA', pt: 'DIÓXIDO DE CARBONO', la: 'DIOXYDUM CARBONIS', sw: 'KABONI DAYOKSAIDI', hi: 'कार्बन डाइऑक्साइड', bn: 'কার্বন ডাই অক্সাইড', ur: 'کاربن ڈائی آکسائیڈ', id: 'KARBON DIOKSIDA', tl: 'CARBON DIOXIDE' },
+        'COMMON DENOMINATOR': { es: 'DENOMINADOR COMÚN', fr: 'DÉNOMINATEUR COMMUN', de: 'GEMEINSAMER NENNER', pl: 'WSPÓLNY MIANOWNIK', uk: 'СПІЛЬНИЙ ЗНАМЕННИК', ar: 'المقام المشترك', it: 'DENOMINATORE COMUNE', pt: 'DENOMINADOR COMUM', la: 'DENOMINATOR COMMUNIS', sw: 'ASILI YA PAMOJA', id: 'PENYEBUT SAMA' },
+        'HIGH ALTITUDE': { es: 'ALTA ALTITUD', fr: 'HAUTE ALTITUDE', de: 'HOHE HÖHE', pl: 'WYSOKA WYSOKOŚĆ', uk: 'ВЕЛИКА ВИСОТА', ar: 'ارتفاع شاهق', it: 'ALTA QUOTA', pt: 'GRANDE ALTITUDE', la: 'ALTITUDO MAGNA', sw: 'MUINUKO MKUBWA', id: 'KETINGGIAN TINGGI' },
+        'VELOCITY': { es: 'VELOCIDAD', fr: 'VITESSE', de: 'GESCHWINDIGKEIT', pl: 'PRĘDKOŚĆ', uk: 'ШВИДКІСТЬ', ar: 'السرعة', it: 'VELOCITÀ', pt: 'VELOCIDADE', la: 'VELOCITAS', sw: 'KASI', hi: 'वेग', bn: 'বেগ', ur: 'رفتار', id: 'KECEPATAN', tl: 'BILIS', yo: 'ÌYÁRA', ha: 'GUDU' }
       };
 
-      try {
-        const textNodes = container.querySelectorAll('text');
-        textNodes.forEach(node => {
-          let orig = node.getAttribute('data-i18n-orig');
-          if (!orig) {
-            orig = node.textContent.trim();
-            node.setAttribute('data-i18n-orig', orig);
-          }
+      const applyWithPack = (pack) => {
+        try {
+          const textNodes = container.querySelectorAll('text');
+          textNodes.forEach(node => {
+            let orig = node.getAttribute('data-i18n-orig');
+            if (!orig) {
+              orig = (node.textContent || '').trim();
+              if (!orig) return;
+              node.setAttribute('data-i18n-orig', orig);
+            }
 
-          if (lang === 'en') {
-            node.textContent = orig;
-          } else {
+            if (lang === 'en') {
+              node.textContent = orig;
+              return;
+            }
+            const upper = orig.toUpperCase();
             if (DICT[orig] && DICT[orig][lang]) {
               node.textContent = DICT[orig][lang];
-            } else {
-              const upper = orig.toUpperCase();
-              if (DICT[upper] && DICT[upper][lang]) {
-                node.textContent = DICT[upper][lang];
+            } else if (DICT[upper] && DICT[upper][lang]) {
+              node.textContent = DICT[upper][lang];
+            } else if (pack) {
+              const norm = orig.replace(/\s+/g, ' ');
+              const mapped = pack.exact[norm] || pack.lower[norm.toLowerCase()];
+              if (mapped) {
+                node.textContent = mapped;
+              } else {
+                node.textContent = orig;
               }
+            } else {
+              node.textContent = orig;
             }
-          }
-        });
-      } catch (err) {
-        console.warn('In-stage label translation notice:', err);
+          });
+        } catch (err) {
+          console.warn('In-stage label translation notice:', err);
+        }
+      };
+
+      if (lang === 'en') {
+        applyWithPack(null);
+        return;
+      }
+
+      const PACK_LANGS = { sw: 1, yo: 1, ha: 1, hi: 1, bn: 1, ur: 1, tl: 1, id: 1, ar: 1, es: 1, pt: 1, fr: 1 };
+      const cache = (typeof window !== 'undefined')
+        ? (window.__astI18nPacks = window.__astI18nPacks || {})
+        : {};
+
+      if (cache[lang]) {
+        applyWithPack(cache[lang]);
+        return;
+      }
+
+      // Apply immediate built-in dictionary first
+      applyWithPack(null);
+
+      // Lazily fetch the shared offline language pack if available for this language
+      if (PACK_LANGS[lang] && typeof fetch === 'function') {
+        const packUrl = `i18n/${encodeURIComponent(lang)}.json`;
+        fetch(packUrl)
+          .then((r) => (r.ok ? r.json() : null))
+          .then((raw) => {
+            if (!raw || typeof raw !== 'object') return;
+            const exact = {};
+            const lower = {};
+            for (const k of Object.keys(raw)) {
+              const v = raw[k];
+              if (typeof v !== 'string') continue;
+              const nk = k.trim().replace(/\s+/g, ' ');
+              exact[nk] = v;
+              lower[nk.toLowerCase()] = v;
+            }
+            cache[lang] = { exact, lower };
+            if (this.currentLang === lang) {
+              applyWithPack(cache[lang]);
+            }
+          })
+          .catch(() => {});
       }
     }
 

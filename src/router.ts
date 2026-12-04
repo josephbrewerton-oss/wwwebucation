@@ -61,6 +61,7 @@ const routes: Record<string, RouteHandler> = {
 };
 
 import { getBaseUrl } from './utils/url';
+import { recoverFromStaleChunk } from './registerServiceWorker';
 
 export function normalizePath(rawPath: string): string {
   const base = getBaseUrl();
@@ -180,13 +181,21 @@ export async function handleRouteChange() {
     });
   } catch (err) {
     console.error('Route navigation error:', err);
+    if (recoverFromStaleChunk(err)) {
+      return;
+    }
     outlet.innerHTML = `
       <div style="padding: 3rem 1.5rem; text-align: center; max-width: 600px; margin: 0 auto;">
         <h2 style="font-size: 1.5rem; color: #dc2626; font-weight: 800; margin-bottom: 0.5rem;">Navigation Notice</h2>
         <p style="color: #64748b; margin-bottom: 1.5rem;">An unexpected issue occurred while rendering this curriculum module.</p>
-        <button type="button" onclick="window.location.href='${getBaseUrl()}'" style="padding: 8px 16px; background: #0284c7; color: #fff; border: none; border-radius: 8px; font-weight: 700; cursor: pointer;">
-          Return to Portal Home
-        </button>
+        <div style="display:flex; gap:10px; justify-content:center; flex-wrap:wrap;">
+          <button type="button" onclick="window.location.reload()" style="padding: 8px 16px; background: #0284c7; color: #fff; border: none; border-radius: 8px; font-weight: 700; cursor: pointer;">
+            Reload Latest Version
+          </button>
+          <button type="button" onclick="window.location.href='${getBaseUrl()}'" style="padding: 8px 16px; background: #e2e8f0; color: #0f172a; border: none; border-radius: 8px; font-weight: 700; cursor: pointer;">
+            Return to Portal Home
+          </button>
+        </div>
       </div>
     `;
   }

@@ -1,6 +1,7 @@
 import { defineConfig } from 'vite';
 import path from 'path';
 import fs from 'fs';
+import crypto from 'crypto';
 
 function astSceneAutoFinder(): import('vite').Plugin {
   const getControlledInputDirs = () => {
@@ -208,9 +209,45 @@ function nonBlockingCssPlugin(): import('vite').Plugin {
   };
 }
 
+function swBuildDigestPlugin(): import('vite').Plugin {
+  return {
+    name: 'sw-build-digest',
+    closeBundle() {
+      const distDir = path.resolve(import.meta.dirname, 'dist');
+      const swDistPath = path.join(distDir, 'sw.js');
+      const assetsDir = path.join(distDir, 'assets');
+      if (!fs.existsSync(swDistPath) || !fs.existsSync(assetsDir)) return;
+
+      const swContent = fs.readFileSync(swDistPath, 'utf8');
+      const baseHashMatch = swContent.match(/const MANIFEST_HASH = '([^']+)';/);
+      const baseHash = baseHashMatch ? baseHashMatch[1] : '000000000000';
+
+      const assetFiles = fs
+        .readdirSync(assetsDir)
+        .filter((f) => f.endsWith('.js') || f.endsWith('.css'))
+        .sort();
+      const buildDigest = crypto
+        .createHash('sha256')
+        .update(baseHash)
+        .update('|')
+        .update(assetFiles.join(','))
+        .digest('hex')
+        .substring(0, 12);
+
+      const updated = swContent.replace(
+        /const MANIFEST_HASH = '[^']+';/,
+        `const MANIFEST_HASH = '${buildDigest}';`
+      );
+      if (updated !== swContent) {
+        fs.writeFileSync(swDistPath, updated, 'utf8');
+      }
+    }
+  };
+}
+
 export default defineConfig(({ mode }) => ({
   base: process.env.BASE_URL || (mode === 'production' ? './' : '/'),
-  plugins: [astSceneAutoFinder(), rawAstPlugin(), nonBlockingCssPlugin()],
+  plugins: [astSceneAutoFinder(), rawAstPlugin(), nonBlockingCssPlugin(), swBuildDigestPlugin()],
   publicDir: 'static',
   define: {
     'process.env': {},

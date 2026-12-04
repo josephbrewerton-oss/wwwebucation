@@ -1,35 +1,166 @@
-(:scene :id "phonics-lab" :type "App" :oak-id "OAK-KS1-ENG-001" :oak-unit "ks1-english-reading-phonics-sound-buttons" :title "Early Phonics: Sound Buttons & Blending Mat" :stage "EYFS/KS1 ENGLISH" :duration 12.0
+(:scene :id "phonics-lab" :type "Sim" :oak-id "OAK-KS1-ENG-001" :oak-unit "ks1-english-reading-phonics-sound-buttons" :title "Early Phonics: Sound Buttons & Blending Mat" :stage "EYFS/KS1 ENGLISH" :duration 16.0
   (:vars (
-    (:var :name "sweepSpeed" :val 1.0 :min 0.5 :max 2.0 :step 0.25 :label "Blending Finger Speed")
-    (:var :name "pureSoundsOnly" :val true :label "Strict Pure Phonemes")
+    (:var :name "wordIdx"        :val 0    :min 0   :max 5   :step 1    :label "Decodable Word (Phase 2–5)")
+    (:var :name "sweepProgress"  :val 0    :min 0   :max 100 :step 2    :label "Manual Blending Finger (%)")
+    (:var :name "sweepSpeed"     :val 1.0  :min 0.5 :max 2.0 :step 0.25 :label "Blending Sweep Speed")
+    (:var :name "pureSoundsOnly" :val true :label "Pure Phonemes (No Schwa)")
+    (:var :name "showButtons"    :val true :label "Show DfE Sound Buttons")
+    (:var :name "activeTile"     :val -1   :min -1  :max 3   :step 1    :label "Selected Sound Tile")
   ))
   (:inputs (
-    (:slider :var "sweepSpeed" :label "Blending Sweep Speed" :min 0.5 :max 2.0 :step 0.25)
-    (:switch :var "pureSoundsOnly" :label "No Schwa (/uh/) Mode")
+    (:slider :var "wordIdx"        :label "Word (0: cat, 1: ship, 2: rain, 3: night, 4: frog, 5: cake)" :min 0 :max 5 :step 1)
+    (:slider :var "sweepProgress"  :label "Reading Finger Sweep (%)" :min 0 :max 100 :step 2)
+    (:slider :var "sweepSpeed"     :label "Auto-Blend Sweep Speed" :min 0.5 :max 2.0 :step 0.25)
+    (:switch :var "pureSoundsOnly" :label "Pure Sounds Only (No /uh/ Schwa)")
+    (:switch :var "showButtons"    :label "Show Sound Buttons (● / ━━ / ⌒)")
+  ))
+  (:computed (
+    (:name "wIdx" :expr "Math.max(0, Math.min(5, Math.round(vars.wordIdx || 0)))")
+    (:name "effectiveSweep" :expr "vars.sweepProgress > 0 ? Math.min(1, vars.sweepProgress / 100) : Math.min(1, Math.max(0, ((t * (vars.sweepSpeed || 1.0)) - 0.10) / 0.72))")
+    (:name "slotCount" :expr "vars.wIdx >= 4 ? 4 : 3")
+    (:name "phoneme0Speech" :expr "['k', 'sh', 'r', 'n', 'f', 'k'][vars.wIdx]")
+    (:name "phoneme1Speech" :expr "['a', 'i', 'ay', 'igh', 'r', 'ay'][vars.wIdx]")
+    (:name "phoneme2Speech" :expr "['t', 'p', 'n', 't', 'o', 'k'][vars.wIdx]")
+    (:name "phoneme3Speech" :expr "['', '', '', '', 'g', 'silent e makes a say ay'][vars.wIdx]")
+    (:name "blendedSpeech" :expr "vars.pureSoundsOnly ? ['k, a, t. cat!', 'sh, i, p. ship!', 'r, ay, n. rain!', 'n, eye, t. night!', 'f, r, o, g. frog!', 'k, ay, k. cake!'][vars.wIdx] : ['cuh, a, tuh. Adding uh breaks blending!', 'shuh, i, puh. Avoid adding uh!', 'ruh, ay, nuh. Keep sounds crisp!', 'nuh, eye, tuh. Drop the extra uh!', 'fuh, ruh, o, guh. Too many extra vowels!', 'cuh, ay, kuh. Keep consonants pure!'][vars.wIdx]")
+    (:name "trickySpeech" :expr "['said. Tricky heart word: a i makes short e, so it sounds like sed.', 'the. Tricky heart word: e makes an unstressed sound.', 'was. Tricky heart word: a makes short o after w.', 'my. Tricky heart word: y makes the long eye sound.', 'so. Tricky heart word: o makes its long letter name sound.', 'people. Tricky heart word: e o makes the long ee sound.'][vars.wIdx]")
   ))
   (:gestures (
-    (:draggable :target "#ph-finger-cursor" :axis "x" :min 20 :max 300)
+    ;; 6 Selectable Phase 2–5 Words (resets finger & active tile cleanly)
+    (:clickable :target "#word-pill-0" (:seq (:set-var "wordIdx" :val 0) (:set-var "sweepProgress" :val 0) (:set-var "activeTile" :val -1) (:tone "440")))
+    (:clickable :target "#word-pill-1" (:seq (:set-var "wordIdx" :val 1) (:set-var "sweepProgress" :val 0) (:set-var "activeTile" :val -1) (:tone "493.88")))
+    (:clickable :target "#word-pill-2" (:seq (:set-var "wordIdx" :val 2) (:set-var "sweepProgress" :val 0) (:set-var "activeTile" :val -1) (:tone "523.25")))
+    (:clickable :target "#word-pill-3" (:seq (:set-var "wordIdx" :val 3) (:set-var "sweepProgress" :val 0) (:set-var "activeTile" :val -1) (:tone "587.33")))
+    (:clickable :target "#word-pill-4" (:seq (:set-var "wordIdx" :val 4) (:set-var "sweepProgress" :val 0) (:set-var "activeTile" :val -1) (:tone "659.25")))
+    (:clickable :target "#word-pill-5" (:seq (:set-var "wordIdx" :val 5) (:set-var "sweepProgress" :val 0) (:set-var "activeTile" :val -1) (:tone "698.46")))
+
+    ;; Tap each grapheme card to highlight & hear its pure phoneme
+    (:clickable :target "#ph-tile-0" (:seq (:set-var "activeTile" :val 0) (:tone "392")    (:speak-var "phoneme0Speech")))
+    (:clickable :target "#ph-tile-1" (:seq (:set-var "activeTile" :val 1) (:tone "440")    (:speak-var "phoneme1Speech")))
+    (:clickable :target "#ph-tile-2" (:seq (:set-var "activeTile" :val 2) (:tone "493.88") (:speak-var "phoneme2Speech")))
+    (:clickable :target "#ph-tile-3" (:seq (:set-var "activeTile" :val 3) (:tone "523.25") (:speak-var "phoneme3Speech")))
+
+    ;; Draggable Blending Finger & Action Buttons
+    (:draggable :target "#ph-finger-cursor" :axis "x" :min 0 :max 362 :relative true :var "sweepProgress")
+    (:clickable :target "#btn-blend-word"   (:seq (:set-var "sweepProgress" :val 100) (:tone "523.25,659.25,783.99") (:speak-var "blendedSpeech")))
+    (:clickable :target "#btn-toggle-sb"    :toggle-var "showButtons"    :tone "493.88")
+    (:clickable :target "#btn-pure-mode"    :toggle-var "pureSoundsOnly" :tone "587.33")
+    (:clickable :target "#btn-tricky-word"  :speak-var "trickySpeech"    :tone "440,554.37")
+    (:key       :code "ArrowLeft"           :step-var "wordIdx" :delta -1 :tone "392")
+    (:key       :code "ArrowRight"          :step-var "wordIdx" :delta 1  :tone "523.25")
   ))
   (:subtitles (
-    (:start 0.00 :end 0.35 :en "In primary school, we read words using Sound Buttons! Under single sounds, we put a dot. Listen to the pure sounds: /k/ ... /a/ ... /t/." :es "¡En la escuela primaria, leemos palabras con botones de sonido! Ponemos un punto bajo cada sonido puro: /k/ ... /a/ ... /t/.")
-    (:start 0.35 :end 0.70 :en "Never add 'uh' at the end: say crisp /k/, not 'kuh'! Now sweep your finger along the arrow to blend the sounds together." :es "¡Nunca agregues 'uh' al final: di /k/ nítido, no 'cuh'! Ahora desliza el dedo a lo largo de la flecha para unir los sonidos.")
-    (:start 0.70 :end 1.00 :en "/k/ ... /a/ ... /t/ blends into 'cat'! 🐱 And remember: tricky words like 'said' have parts that cannot be sounded out." :es "¡/k/ ... /a/ ... /t/ se une en 'cat' (gato)! Y recuerda: las palabras difíciles como 'said' tienen letras que no siguen la regla usual.")
+    (:start 0.00 :end 0.35 :en "Welcome to the Synthetic Phonics Blending Mat! Tap any sound button to hear crisp pure phonemes, then drag the golden reading finger left to right to blend." :es "¡Bienvenido a la tabla de fonética! Toca cada botón de sonido y desliza el dedo dorado para unir la palabra.")
+    (:start 0.35 :end 0.70 :en "Remember the sound button code: a dot marks a single letter, a dash marks a digraph or trigraph like sh, ai, or igh, and a rainbow arch marks a split digraph like a-e in cake." :es "Un punto marca una letra, un guion marca un dígrafo o trígrafo, y un arco marca un dígrafo dividido como a-e en cake.")
+    (:start 0.70 :end 1.00 :en "Always use pure phonemes with no extra 'uh' schwa at the end—say crisp /k/ and /t/, never 'cuh' or 'tuh', so young readers blend effortlessly." :es "Usa siempre fonemas puros sin añadir 'uh' al final para que los niños puedan unir los sonidos con facilidad.")
   ))
   (:keyframes (
-    (:t 0.00 :title "Step 1: Sound Buttons" :rule "Place a dot under single letters (c, a, t) to isolate pure phonemes.")
-    (:t 0.25 :title "Step 2: First Sound /k/" :rule "Pronounce pure unvoiced /k/ — do not say 'cuh'.")
-    (:t 0.50 :title "Step 3: Middle Vowel /æ/" :rule "Short open vowel /a/ as in apple.")
-    (:t 0.75 :title "Step 4: End Sound /t/" :rule "Crisp unvoiced /t/ — do not say 'tuh'.")
-    (:t 1.00 :title "Step 5: Blending Sweep" :rule "Sweep across the arrow: /k/ - /a/ - /t/ ➔ 'cat'!")
+    (:t 0.00 :title "1. Sound Buttons (• / ━━ / ⌒)" :rule "Dots mark single phonemes, dashes mark digraphs/trigraphs, and arches link split digraphs.")
+    (:t 0.35 :title "2. Pure Phonemes (No Schwa)" :rule "Pronounce crisp /k/, /p/, /t/ without adding an extra '/uh/' vowel.")
+    (:t 0.70 :title "3. Smooth Left-to-Right Blending" :rule "Sweep the reading finger smoothly across all graphemes to synthesize the whole word.")
+    (:t 1.00 :title "4. Tricky Heart Words" :rule "Spot the unusual grapheme in high-frequency tricky words like 'said' and 'people'.")
   ))
-  (:interactive false)
-  (:questions false)
+  (:interactive (
+    (:checkpoint :t 0.35
+      :prompt "How many phonemes (sounds) are in the Phase 3 word 'ship'?"
+      :options ("3 phonemes: /sh/ - /i/ - /p/" "4 phonemes: /s/ - /h/ - /i/ - /p/" "2 phonemes: /sh/ - /ip/" "1 phoneme")
+      :answer 0
+      :explanation "The two letters 's' and 'h' work together as one consonant digraph (/sh/) marked with a dash, followed by /i/ and /p/ — making 3 phonemes in total.")
+    (:checkpoint :t 0.70
+      :prompt "Why must teachers and pupils avoid adding an extra '/uh/' (schwa) after consonants like /c/ and /t/?"
+      :options ("Because it makes words louder" "Because 'cuh-a-tuh' sounds like three syllables instead of blending smoothly into 'cat'" "Because vowels have no sound" "Because digraphs cannot have dots")
+      :answer 1
+      :explanation "Adding an unstressed '/uh/' inserts extra vowels that confuse early readers when they try to blend sounds together.")
+    (:checkpoint :t 1.00
+      :prompt "In the Phase 5 word 'cake', what does the rainbow arch between 'a' and 'e' represent?"
+      :options ("A silent consonant" "A Phase 5 split digraph (a-e) making the long /ai/ sound" "Two separate short vowels" "A tricky heart word")
+      :answer 1
+      :explanation "In 'cake', 'a' and 'e' are a split digraph separated by 'k' — together they make the long vowel sound /ai/!")
+  ))
   (:bindings (
-    (:target "#ph-finger-cursor" :attr "cx" :expr "20 + Math.min(1, Math.max(0, (t - 0.20) / 0.60)) * 280")
-    (:target "#ph-btn-c" :attr "fill" :expr "(t >= 0.15 && t < 0.40) ? '#38bdf8' : '#0284c7'")
-    (:target "#ph-btn-a" :attr "fill" :expr "(t >= 0.40 && t < 0.65) ? '#38bdf8' : '#0284c7'")
-    (:target "#ph-btn-t" :attr "fill" :expr "(t >= 0.65 && t < 0.80) ? '#38bdf8' : '#0284c7'")
-    (:target "#ph-blended-result" :attr "opacity" :expr "t >= 0.80 ? Math.min(1, (t - 0.80) / 0.15) : 0")
-    (:target "#ph-banner-txt" :attr "textContent" :expr "t < 0.20 ? 'Sound Buttons: Press each pure sound button in order.' : (t < 0.80 ? 'Pure phonemes: /k/ ... /a/ ... /t/ (No schwa!).' : 'Blended reading: /k/ - /a/ - /t/ = cat! 🐱')")
+    ;; 6 Word Pill Active Highlights
+    (:target "#word-pill-0-bg" :attr "fill"   :expr "vars.wIdx === 0 ? '#0369a1' : '#1e293b'")
+    (:target "#word-pill-0-bg" :attr "stroke" :expr "vars.wIdx === 0 ? '#38bdf8' : '#334155'")
+    (:target "#word-pill-1-bg" :attr "fill"   :expr "vars.wIdx === 1 ? '#0369a1' : '#1e293b'")
+    (:target "#word-pill-1-bg" :attr "stroke" :expr "vars.wIdx === 1 ? '#38bdf8' : '#334155'")
+    (:target "#word-pill-2-bg" :attr "fill"   :expr "vars.wIdx === 2 ? '#0369a1' : '#1e293b'")
+    (:target "#word-pill-2-bg" :attr "stroke" :expr "vars.wIdx === 2 ? '#38bdf8' : '#334155'")
+    (:target "#word-pill-3-bg" :attr "fill"   :expr "vars.wIdx === 3 ? '#0369a1' : '#1e293b'")
+    (:target "#word-pill-3-bg" :attr "stroke" :expr "vars.wIdx === 3 ? '#38bdf8' : '#334155'")
+    (:target "#word-pill-4-bg" :attr "fill"   :expr "vars.wIdx === 4 ? '#0369a1' : '#1e293b'")
+    (:target "#word-pill-4-bg" :attr "stroke" :expr "vars.wIdx === 4 ? '#38bdf8' : '#334155'")
+    (:target "#word-pill-5-bg" :attr "fill"   :expr "vars.wIdx === 5 ? '#0369a1' : '#1e293b'")
+    (:target "#word-pill-5-bg" :attr "stroke" :expr "vars.wIdx === 5 ? '#38bdf8' : '#334155'")
+
+    ;; Phase Header & Sound Buttons Toggle
+    (:target "#ph-phase-header"   :attr "textContent" :expr "['PHASE 2 · CVC WORD (3 PHONEMES)', 'PHASE 3 · CONSONANT DIGRAPH (3 PHONEMES)', 'PHASE 3 · VOWEL DIGRAPH (3 PHONEMES)', 'PHASE 3 · TRIGRAPH (3 PHONEMES)', 'PHASE 4 · ADJACENT CONSONANTS (4 PHONEMES)', 'PHASE 5 · SPLIT DIGRAPH a–e (3 PHONEMES)'][vars.wIdx]")
+    (:target "#btn-toggle-sb-txt" :attr "textContent" :expr "vars.showButtons ? '● Sound Buttons: ON' : '○ Sound Buttons: OFF'")
+    (:target "#btn-toggle-sb-bg"  :attr "stroke"      :expr "vars.showButtons ? '#38bdf8' : '#475569'")
+
+    ;; Centering for 3-tile vs 4-tile words
+    (:target "#ph-tiles-group" :attr "transform" :expr "vars.slotCount === 4 ? 'translate(28, 52)' : 'translate(84, 52)'")
+    (:target "#ph-tile-3"      :attr "display"   :expr "vars.slotCount === 4 ? 'inline' : 'none'")
+
+    ;; Grapheme Letters per Word
+    (:target "#ph-grapheme-0" :attr "textContent" :expr "['c', 'sh', 'r', 'n', 'f', 'c'][vars.wIdx]")
+    (:target "#ph-grapheme-1" :attr "textContent" :expr "['a', 'i', 'ai', 'igh', 'r', 'a'][vars.wIdx]")
+    (:target "#ph-grapheme-2" :attr "textContent" :expr "['t', 'p', 'n', 't', 'o', 'k'][vars.wIdx]")
+    (:target "#ph-grapheme-3" :attr "textContent" :expr "['', '', '', '', 'g', 'e'][vars.wIdx]")
+    (:target "#ph-grapheme-1" :attr "font-size"   :expr "vars.wIdx === 3 ? '38' : '48'")
+
+    ;; IPA Labels
+    (:target "#ph-ipa-0" :attr "textContent" :expr "['/k/', '/sh/', '/r/', '/n/', '/f/', '/k/'][vars.wIdx]")
+    (:target "#ph-ipa-1" :attr "textContent" :expr "['/æ/', '/ɪ/', '/ai/', '/igh/', '/r/', '/ai/'][vars.wIdx]")
+    (:target "#ph-ipa-2" :attr "textContent" :expr "['/t/', '/p/', '/n/', '/t/', '/ɒ/', '/k/'][vars.wIdx]")
+    (:target "#ph-ipa-3" :attr "textContent" :expr "['', '', '', '', '/g/', 'silent e'][vars.wIdx]")
+
+    ;; Sound Button Visibility (Dots vs Dashes vs Split-Digraph Arch)
+    (:target "#ph-sb-wrap-0" :attr "opacity" :expr "vars.showButtons ? '1' : '0'")
+    (:target "#ph-sb-wrap-1" :attr "opacity" :expr "vars.showButtons ? '1' : '0'")
+    (:target "#ph-sb-wrap-2" :attr "opacity" :expr "vars.showButtons ? '1' : '0'")
+    (:target "#ph-sb-wrap-3" :attr "opacity" :expr "vars.showButtons ? '1' : '0'")
+
+    ;; Tile 0 dot vs dash ('sh' in ship is a digraph dash!)
+    (:target "#ph-dot-0"  :attr "display" :expr "vars.wIdx === 1 ? 'none' : 'inline'")
+    (:target "#ph-dash-0" :attr "display" :expr "vars.wIdx === 1 ? 'inline' : 'none'")
+
+    ;; Tile 1 dot vs dash ('ai' in rain and 'igh' in night are dashes!)
+    (:target "#ph-dot-1"  :attr "display" :expr "(vars.wIdx === 2 || vars.wIdx === 3 || vars.wIdx === 5) ? 'none' : 'inline'")
+    (:target "#ph-dash-1" :attr "display" :expr "(vars.wIdx === 2 || vars.wIdx === 3) ? 'inline' : 'none'")
+
+    ;; Tile 3 dot hidden on cake (replaced by split-digraph rainbow arch!)
+    (:target "#ph-dot-3"      :attr "display" :expr "vars.wIdx === 5 ? 'none' : 'inline'")
+    (:target "#ph-split-arch" :attr "display" :expr "(vars.wIdx === 5 && vars.showButtons) ? 'inline' : 'none'")
+
+    ;; Synchronized Finger Sweep + Active Tile Glow
+    (:target "#ph-finger-cursor" :attr "cx" :expr "String(24 + vars.effectiveSweep * 362)")
+
+    (:target "#ph-card-0" :attr "stroke" :expr "(vars.activeTile === 0 || (vars.effectiveSweep >= 0.05 && vars.effectiveSweep < 0.35)) ? '#facc15' : '#38bdf8'")
+    (:target "#ph-card-0" :attr "fill"   :expr "(vars.activeTile === 0 || (vars.effectiveSweep >= 0.05 && vars.effectiveSweep < 0.35)) ? '#1e3a8a' : '#1e293b'")
+    (:target "#ph-card-1" :attr "stroke" :expr "(vars.activeTile === 1 || (vars.effectiveSweep >= 0.35 && vars.effectiveSweep < 0.65)) ? '#facc15' : '#38bdf8'")
+    (:target "#ph-card-1" :attr "fill"   :expr "(vars.activeTile === 1 || (vars.effectiveSweep >= 0.35 && vars.effectiveSweep < 0.65)) ? '#1e3a8a' : '#1e293b'")
+    (:target "#ph-card-2" :attr "stroke" :expr "(vars.activeTile === 2 || (vars.effectiveSweep >= 0.65 && vars.effectiveSweep < 0.88)) ? '#facc15' : '#38bdf8'")
+    (:target "#ph-card-2" :attr "fill"   :expr "(vars.activeTile === 2 || (vars.effectiveSweep >= 0.65 && vars.effectiveSweep < 0.88)) ? '#1e3a8a' : '#1e293b'")
+    (:target "#ph-card-3" :attr "stroke" :expr "(vars.activeTile === 3 || (vars.slotCount === 4 && vars.effectiveSweep >= 0.78)) ? '#facc15' : '#38bdf8'")
+    (:target "#ph-card-3" :attr "fill"   :expr "(vars.activeTile === 3 || (vars.slotCount === 4 && vars.effectiveSweep >= 0.78)) ? '#1e3a8a' : '#1e293b'")
+
+    ;; Blended Result Reveal
+    (:target "#ph-blended-result"   :attr "opacity"     :expr "vars.effectiveSweep >= 0.80 ? '1' : '0.28'")
+    (:target "#ph-blended-word-txt" :attr "textContent" :expr "['\"cat\" 🐱', '\"ship\" 🚢', '\"rain\" 🌧️', '\"night\" 🌙', '\"frog\" 🐸', '\"cake\" 🎂'][vars.wIdx]")
+
+    ;; Pure Sounds vs Schwa Comparison Card
+    (:target "#pure-mode-bg"    :attr "stroke"      :expr "vars.pureSoundsOnly ? '#06b6d4' : '#f59e0b'")
+    (:target "#pure-mode-bg"    :attr "fill"        :expr "vars.pureSoundsOnly ? 'rgba(6, 182, 212, 0.16)' : 'rgba(245, 158, 11, 0.16)'")
+    (:target "#pure-mode-title" :attr "fill"        :expr "vars.pureSoundsOnly ? '#22d3ee' : '#fbbf24'")
+    (:target "#pure-mode-title" :attr "textContent" :expr "vars.pureSoundsOnly ? '2. PURE SOUNDS: ON (NO SCHWA)' : '2. SCHWA TRAP COMPARISON (AVOID!)'")
+    (:target "#pure-mode-line1" :attr "textContent" :expr "vars.pureSoundsOnly ? ['/k/ - /æ/ - /t/ → \"cat\" ✓', '/sh/ - /ɪ/ - /p/ → \"ship\" ✓', '/r/ - /ai/ - /n/ → \"rain\" ✓', '/n/ - /igh/ - /t/ → \"night\" ✓', '/f/ - /r/ - /ɒ/ - /g/ → \"frog\" ✓', '/k/ - /ai/ - /k/ → \"cake\" ✓'][vars.wIdx] : ['cuh-a-tuh ≠ \"cat\" ✗', 'shuh-i-puh ≠ \"ship\" ✗', 'ruh-ai-nuh ≠ \"rain\" ✗', 'nuh-igh-tuh ≠ \"night\" ✗', 'fuh-ruh-o-guh ≠ \"frog\" ✗', 'cuh-ai-kuh ≠ \"cake\" ✗'][vars.wIdx]")
+    (:target "#pure-mode-line2" :attr "textContent" :expr "vars.pureSoundsOnly ? 'Crisp, clipped consonants blend effortlessly!' : 'Extra /uh/ adds fake syllables & breaks reading!'")
+
+    ;; Tricky Heart Word Spotlight
+    (:target "#tricky-word-txt" :attr "textContent" :expr "['s[ai]d', 'th[e]', 'w[a]s', 'm[y]', 's[o]', 'p[eo]ple'][vars.wIdx]")
+    (:target "#tricky-note-txt" :attr "textContent" :expr "['\"ai\" makes short /e/ → sounds like \"sed\"', '\"e\" makes unstressed schwa sound', '\"a\" makes short /o/ sound after w', '\"y\" makes the long /igh/ sound', '\"o\" makes its long vowel letter name', '\"eo\" makes the long /ee/ sound'][vars.wIdx]")
+
+    ;; Bottom Banner
+    (:target "#ph-banner-txt" :attr "textContent" :expr "vars.effectiveSweep >= 0.82 ? ('Blended! ' + ['c-a-t = cat 🐱', 'sh-i-p = ship 🚢', 'r-ai-n = rain 🌧️', 'n-igh-t = night 🌙', 'f-r-o-g = frog 🐸', 'c-a_e-k = cake 🎂'][vars.wIdx] + ' — Tap another word pill above to practise next phase.') : 'Tap any grapheme card to hear its pure phoneme, or drag the golden reading finger to blend!'")
   ))
 )

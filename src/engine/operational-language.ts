@@ -136,6 +136,21 @@ export const PORTAL_LANG_STORAGE_KEY = 'portal_language';
 export const PORTAL_PRACTICE_MODE_STORAGE_KEY = 'portal_language_practice_mode';
 export const PORTAL_SPEECH_SPEED_STORAGE_KEY = 'portal_speech_speed';
 
+export const OFFLINE_PACK_LANG_CODES = new Set([
+  'sw',
+  'yo',
+  'ha',
+  'hi',
+  'bn',
+  'ur',
+  'tl',
+  'id',
+  'ar',
+  'es',
+  'pt',
+  'fr',
+]);
+
 export function isRtlLanguage(langCode: string): boolean {
   return Boolean(SUPPORTED_LANGUAGES[langCode]?.rtl);
 }
@@ -149,10 +164,11 @@ export function buildLanguageSelectOptionsHtml(currentLang: string): string {
     const items = LANGUAGE_LIST.filter((l) => l.region === region);
     const opts = items
       .map((l) => {
+        const offlineTag = OFFLINE_PACK_LANG_CODES.has(l.code) ? ' · Offline' : '';
         const display =
           l.nativeLabel === l.label
-            ? `${l.flag || ''} ${l.label}`
-            : `${l.flag || ''} ${l.nativeLabel} (${l.label})`;
+            ? `${l.flag || ''} ${l.label}${offlineTag}`
+            : `${l.flag || ''} ${l.nativeLabel} (${l.label})${offlineTag}`;
         return `<option value="${l.code}"${currentLang === l.code ? ' selected' : ''}>${display.trim()}</option>`;
       })
       .join('');

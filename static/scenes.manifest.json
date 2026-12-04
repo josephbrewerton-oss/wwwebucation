@@ -1,6 +1,6 @@
 {
   "version": "2.6.0",
-  "generatedAt": "2026-12-03T14:32:27.518Z",
+  "generatedAt": "2026-12-04T08:34:03.984Z",
   "totalScenes": 81,
   "inputDirs": [
     "static/cartridges"
@@ -1162,12 +1162,12 @@
     {
       "id": "phonics-lab",
       "base": "phonics-lab",
-      "type": "App",
+      "type": "Sim",
       "kind": "lab",
       "isPlayableScene": true,
       "title": "Early Phonics: Sound Buttons & Blending Mat",
       "stage": "EYFS/KS1 ENGLISH",
-      "duration": 12,
+      "duration": 16,
       "oakId": "OAK-KS1-ENG-001",
       "oakUnit": "ks1-english-reading-phonics-sound-buttons",
       "subject": "English",
@@ -1184,11 +1184,11 @@
       "tier": "core",
       "mount": "/curriculum/english/phonics-lab",
       "section": "English Literature & Phonics",
-      "keyframeCount": 5,
+      "keyframeCount": 4,
       "subtitleCount": 3,
-      "bindingsCount": 6,
-      "hasCheckpoints": false,
-      "checkpointCount": 0
+      "bindingsCount": 56,
+      "hasCheckpoints": true,
+      "checkpointCount": 3
     },
     {
       "id": "phonics-screening",
@@ -1379,12 +1379,12 @@
     {
       "id": "languages",
       "base": "languages",
-      "type": "App",
+      "type": "Sim",
       "kind": "lab",
       "isPlayableScene": true,
       "title": "MFL & Polyglot Studio: Spanish, French & Latin",
       "stage": "KS2/KS3 MFL",
-      "duration": 15,
+      "duration": 18,
       "oakId": "OAK-KS2-MFL-001",
       "oakUnit": "ks2-languages-mfl-polyglot-studio",
       "subject": "Languages",
@@ -1403,9 +1403,9 @@
       "section": "Languages & Inclusion",
       "keyframeCount": 4,
       "subtitleCount": 3,
-      "bindingsCount": 2,
-      "hasCheckpoints": false,
-      "checkpointCount": 0
+      "bindingsCount": 42,
+      "hasCheckpoints": true,
+      "checkpointCount": 3
     },
     {
       "id": "bsl-fingerspelling",

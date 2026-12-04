@@ -2,8 +2,68 @@
 // PWA Service Worker Registration & Lifecycle Management
 import { getAssetUrl } from './utils/url';
 
+const STALE_CHUNK_RELOAD_KEY = 'stj_stale_chunk_reload_at';
+
+export function isDynamicImportError(err: unknown): boolean {
+  const msg = String((err as any)?.message || err || '').toLowerCase();
+  return (
+    msg.includes('failed to fetch dynamically imported module') ||
+    msg.includes('importing a module script failed') ||
+    msg.includes('error loading dynamically imported module') ||
+    msg.includes('chunkloaderror') ||
+    msg.includes('loading chunk')
+  );
+}
+
+/**
+ * Recovers cleanly once when a browser tab running a pre-deploy cached HTML/JS shell
+ * tries to dynamically import a hashed chunk that was replaced by a newer deployment.
+ * Cooldown-guarded via sessionStorage so it can never loop (and no-ops while offline).
+ */
+export function recoverFromStaleChunk(err?: unknown): boolean {
+  if (typeof window === 'undefined') return false;
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) return false;
+  if (err !== undefined && !isDynamicImportError(err)) return false;
+
+  try {
+    const now = Date.now();
+    const last = Number(window.sessionStorage.getItem(STALE_CHUNK_RELOAD_KEY) || '0');
+    if (last && now - last < 30_000) {
+      return false;
+    }
+    window.sessionStorage.setItem(STALE_CHUNK_RELOAD_KEY, String(now));
+  } catch {
+    return false;
+  }
+
+  const triggerReload = () => {
+    window.location.reload();
+  };
+
+  if ('serviceWorker' in navigator) {
+    navigator.serviceWorker
+      .getRegistrations()
+      .then((regs) => Promise.allSettled(regs.map((r) => r.update())))
+      .then(() => ('caches' in window ? caches.keys().then((ks) => Promise.allSettled(ks.map((k) => caches.delete(k)))) : undefined))
+      .finally(triggerReload);
+  } else {
+    triggerReload();
+  }
+  return true;
+}
+
 export function registerServiceWorker(): void {
-  if (typeof window === 'undefined' || !('serviceWorker' in navigator)) {
+  if (typeof window === 'undefined') {
+    return;
+  }
+
+  // Catch Vite chunk preload/dynamic-import mismatches after fresh deployments
+  window.addEventListener('vite:preloadError', (event) => {
+    event.preventDefault();
+    recoverFromStaleChunk();
+  });
+
+  if (!('serviceWorker' in navigator)) {
     return;
   }
 

@@ -3,6 +3,7 @@ export { UNIVERSAL_UI_LEXICON };
 // src/engine/universalDomTranslator.ts
 import {
   SUPPORTED_LANGUAGES,
+  OFFLINE_PACK_LANG_CODES,
   getSavedLanguage,
   listenToLanguageChange,
   setSavedLanguage,
@@ -24,23 +25,25 @@ export interface TranslationModeStatus {
   tooltip: string;
 }
 
-const AVAILABLE_OFFLINE_PACKS = new Set(['sw', 'hi', 'ur', 'bn', 'tl', 'ar', 'fr', 'es', 'pt', 'yo']);
-const LOADED_I18N_PACKS = new Map<string, { exact: Record<string, string>; lower: Record<string, string> } | null>();
-const I18N_CACHE_NAME = 'stj-offline-i18n-v1';
+const AVAILABLE_OFFLINE_PACKS = OFFLINE_PACK_LANG_CODES;
+const LOADED_I18N_PACKS = new Map<string, { exact: Record<string, string>; lower: Record<string, string> }>();
+const I18N_CACHE_NAME = 'stj-offline-i18n-v3';
 
 async function loadOfflineLanguagePack(
   targetLang: string
 ): Promise<{ exact: Record<string, string>; lower: Record<string, string> } | null> {
   if (!AVAILABLE_OFFLINE_PACKS.has(targetLang)) return null;
-  if (LOADED_I18N_PACKS.has(targetLang)) {
-    return LOADED_I18N_PACKS.get(targetLang) || null;
-  }
+  const existing = LOADED_I18N_PACKS.get(targetLang);
+  if (existing) return existing;
 
   const url = `${getBaseUrl()}i18n/${encodeURIComponent(targetLang)}.json`;
   let raw: Record<string, string> | null = null;
 
   try {
     if (typeof caches !== 'undefined') {
+      // Evict legacy i18n caches so updated full-site packs load cleanly
+      caches.delete('stj-offline-i18n-v1').catch(() => {});
+      caches.delete('stj-offline-i18n-v2').catch(() => {});
       const cache = await caches.open(I18N_CACHE_NAME);
       const cached = await cache.match(url);
       if (cached && cached.ok) {
@@ -62,7 +65,6 @@ async function loadOfflineLanguagePack(
   }
 
   if (!raw || typeof raw !== 'object') {
-    LOADED_I18N_PACKS.set(targetLang, null);
     return null;
   }
 
@@ -85,9 +87,10 @@ function emitTranslationStatus(status: TranslationModeStatus): void {
   }
 }
 
-// WeakMap storing original English text of DOM text nodes for 100% fidelity restoration
+// WeakMaps storing original English text of DOM text nodes & input placeholders for 100% fidelity restoration
 const ORIGINAL_TEXT_NODES = new WeakMap<Text, string>();
 const TRANSLATED_TEXT_NODES = new WeakMap<Text, { lang: string; text: string }>();
+const ORIGINAL_PLACEHOLDERS = new WeakMap<HTMLInputElement, string>();
 
 
 // Elements to strictly ignore during DOM tree traversal
@@ -108,6 +111,7 @@ const IGNORED_TAGS = new Set([
 
 let isUniversalTranslationRunning = false;
 let pendingTargetLang: string | null = null;
+let rerunTranslationRequested = false;
 let universalObserver: MutationObserver | null = null;
 let currentActiveTargetLang = 'en';
 
@@ -173,27 +177,42 @@ function getLexiconTranslation(
     }
   }
 
-  // 4. Leading/Trailing Emoji or Symbol extraction (e.g. "🕊️ Education should be free", "↗ Open Full Activity")
+  // 4. Parameterized numeric template matching (e.g. "Live Engine · 80 Pre-Loaded Cartridges" -> "Live Engine · {n} Pre-Loaded Cartridges")
+  if (offlinePack && /\d+/.test(normalized)) {
+    const nums: string[] = [];
+    const templated = normalized.replace(/\d+/g, (digits) => {
+      nums.push(digits);
+      return '{n}';
+    });
+    const tplMatch = offlinePack.exact[templated] || offlinePack.lower[templated.toLowerCase()];
+    if (tplMatch) {
+      let idx = 0;
+      return tplMatch.replace(/\{n\}/g, () => nums[idx++] ?? '');
+    }
+  }
+
+  // 5. Trailing numeric count badge preservation (e.g. "STEM & Computing (42)" -> "<translated> (42)")
+  const countSuffixMatch = normalized.match(/^(.*?)(\s*\(\d+\)\s*)$/);
+  if (countSuffixMatch) {
+    const [, baseLabel, countSuffix] = countSuffixMatch;
+    const baseClean = baseLabel.trim();
+    if (baseClean) {
+      const baseTranslated = getLexiconTranslation(baseClean, targetLang, offlinePack);
+      if (baseTranslated) {
+        return `${baseTranslated}${countSuffix}`;
+      }
+    }
+  }
+
+  // 6. Leading/Trailing Emoji or Symbol extraction (e.g. "🕊️ Education should be free", "↗ Open Full Activity", "→")
   const symbolPrefixMatch = normalized.match(/^([^\p{L}\p{N}]*\s*)([\p{L}\p{N}].*?)(\s*[^\p{L}\p{N}]*)$/u);
   if (symbolPrefixMatch) {
     const [, prefix, core, suffix] = symbolPrefixMatch;
     const coreTrimmed = core.trim();
-    if (coreTrimmed) {
-      const coreLower = coreTrimmed.toLowerCase();
-      if (offlinePack) {
-        if (offlinePack.exact[coreTrimmed]) return `${prefix}${offlinePack.exact[coreTrimmed]}${suffix}`;
-        if (offlinePack.lower[coreLower]) return `${prefix}${offlinePack.lower[coreLower]}${suffix}`;
-      }
-      if (UNIVERSAL_UI_LEXICON[coreTrimmed]?.[targetLang]) {
-        return `${prefix}${UNIVERSAL_UI_LEXICON[coreTrimmed][targetLang]}${suffix}`;
-      }
-      if (OFFLINE_LEXICON[coreLower]?.[targetLang]) {
-        return `${prefix}${OFFLINE_LEXICON[coreLower][targetLang]}${suffix}`;
-      }
-      for (const [key, mapping] of Object.entries(UNIVERSAL_UI_LEXICON)) {
-        if (key.toLowerCase() === coreLower && mapping[targetLang]) {
-          return `${prefix}${mapping[targetLang]}${suffix}`;
-        }
+    if (coreTrimmed && coreTrimmed !== normalized) {
+      const coreMatch = getLexiconTranslation(coreTrimmed, targetLang, offlinePack);
+      if (coreMatch) {
+        return `${prefix}${coreMatch}${suffix}`;
       }
     }
   }
@@ -230,9 +249,11 @@ export async function translatePageDOM(targetLang: string): Promise<void> {
 
   if (isUniversalTranslationRunning) {
     pendingTargetLang = targetLang;
+    rerunTranslationRequested = true;
     return;
   }
   isUniversalTranslationRunning = true;
+  rerunTranslationRequested = false;
 
   try {
     // Load lazy offline language pack (if available for this language) and probe Chrome native translator in parallel
@@ -269,10 +290,13 @@ export async function translatePageDOM(targetLang: string): Promise<void> {
       emitTranslationStatus({
         lang: targetLang,
         mode: 'offline-ui',
-        badge: '📖 Offline UI',
-        tooltip: `Menus & key terms translated offline for ${langName}. Open in a top-level Chrome 138+ tab or enable Nano AI for full paragraph translation.`,
+        badge: '📖 Menus Offline',
+        tooltip: `Navigation translated offline for ${langName}. Choose one of the 12 "· Offline" languages for full zero-data page translation, or open in Chrome 138+ / enable Nano AI for all 45 languages.`,
       });
     }
+
+    const canRunAsyncNeural =
+      nativeCap === 'available' || nativeCap === 'downloadable' || hasUserGrantedAiConsent();
 
     const rootScope = document.body;
     const walker = document.createTreeWalker(
@@ -303,12 +327,14 @@ export async function translatePageDOM(targetLang: string): Promise<void> {
     // Process nodes in fast chunks to avoid UI stutter
     const batchSize = 40;
     for (let i = 0; i < textNodesToTranslate.length; i += batchSize) {
+      // Abort stale pass immediately if user switched languages mid-flight
+      if (currentActiveTargetLang !== targetLang) break;
       const batch = textNodesToTranslate.slice(i, i + batchSize);
 
       await Promise.all(
         batch.map(async (textNode) => {
           try {
-            if (!textNode.parentElement) return;
+            if (!textNode.parentElement || currentActiveTargetLang !== targetLang) return;
 
             // Save original English text if not already saved
             if (!ORIGINAL_TEXT_NODES.has(textNode)) {
@@ -335,15 +361,23 @@ export async function translatePageDOM(targetLang: string): Promise<void> {
               return;
             }
 
-            // 2. On-device multi-tier translation (Local Cache -> Offline Lexicon -> Chrome Translator API -> Optional Nano)
-            const normalized = trimmed.replace(/\s+/g, ' ');
-            if (normalized.length < 600) {
-              const translated = await translateText(normalized, targetLang, 'en');
-              if (translated && translated !== normalized) {
-                const leadingSpace = originalText.match(/^\s*/)?.[0] || '';
-                const trailingSpace = originalText.match(/\s*$/)?.[0] || '';
-                textNode.nodeValue = `${leadingSpace}${translated}${trailingSpace}`;
-                TRANSLATED_TEXT_NODES.set(textNode, { lang: targetLang, text: translated });
+            // If a previously translated node (from another non-English lang) has no match in targetLang, restore English first
+            if (existing && existing.lang !== targetLang) {
+              textNode.nodeValue = originalText;
+              TRANSLATED_TEXT_NODES.delete(textNode);
+            }
+
+            // 2. On-device neural translation (Chrome Translator API -> Optional Nano AI)
+            if (canRunAsyncNeural) {
+              const normalized = trimmed.replace(/\s+/g, ' ');
+              if (normalized.length < 600) {
+                const translated = await translateText(normalized, targetLang, 'en');
+                if (currentActiveTargetLang === targetLang && translated && translated !== normalized) {
+                  const leadingSpace = originalText.match(/^\s*/)?.[0] || '';
+                  const trailingSpace = originalText.match(/\s*$/)?.[0] || '';
+                  textNode.nodeValue = `${leadingSpace}${translated}${trailingSpace}`;
+                  TRANSLATED_TEXT_NODES.set(textNode, { lang: targetLang, text: translated });
+                }
               }
             }
           } catch {
@@ -352,14 +386,32 @@ export async function translatePageDOM(targetLang: string): Promise<void> {
         })
       );
     }
+
+    // Translate visible search/input placeholders offline (and restore on English or language switch)
+    if (currentActiveTargetLang === targetLang) {
+      const inputs = Array.from(document.querySelectorAll<HTMLInputElement>('input[placeholder]'));
+      for (const input of inputs) {
+        if (isExcludedFromTranslation(input)) continue;
+        if (!ORIGINAL_PLACEHOLDERS.has(input)) {
+          ORIGINAL_PLACEHOLDERS.set(input, input.placeholder || '');
+        }
+        const origPh = ORIGINAL_PLACEHOLDERS.get(input) || '';
+        if (!origPh.trim()) continue;
+        const phTranslated = getLexiconTranslation(origPh, targetLang, offlinePack);
+        input.placeholder = phTranslated || origPh;
+      }
+    }
   } catch (err) {
     console.warn('[Universal Translator Error]:', err);
   } finally {
     isUniversalTranslationRunning = false;
-    if (pendingTargetLang && pendingTargetLang !== currentActiveTargetLang) {
-      const nextLang = pendingTargetLang;
+    if (rerunTranslationRequested) {
+      const nextLang = pendingTargetLang || currentActiveTargetLang;
       pendingTargetLang = null;
-      translatePageDOM(nextLang);
+      rerunTranslationRequested = false;
+      if (nextLang && nextLang !== 'en') {
+        void translatePageDOM(nextLang);
+      }
     }
   }
 }
@@ -403,6 +455,14 @@ export function restorePageDOM(): void {
     TRANSLATED_TEXT_NODES.delete(textNode);
     currentNode = walker.nextNode();
   }
+
+  const inputs = Array.from(document.querySelectorAll<HTMLInputElement>('input[placeholder]'));
+  for (const input of inputs) {
+    const origPh = ORIGINAL_PLACEHOLDERS.get(input);
+    if (origPh !== undefined) {
+      input.placeholder = origPh;
+    }
+  }
 }
 
 /**
@@ -440,8 +500,8 @@ export function enableUniversalObserver(targetLang: string): void {
 
     clearTimeout(debounceTimer);
     debounceTimer = setTimeout(() => {
-      translatePageDOM(targetLang);
-    }, 250);
+      void translatePageDOM(targetLang);
+    }, 90);
   });
 
   universalObserver.observe(targetContainer, {

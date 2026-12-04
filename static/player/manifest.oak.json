@@ -1,7 +1,7 @@
 {
   "version": "2.6.0",
   "authority": "St Joseph's Curriculum Portal & Oak National Academy Standards Alignment",
-  "generatedAt": "2026-12-03T14:32:27.525Z",
+  "generatedAt": "2026-12-04T08:34:03.988Z",
   "totalCartridges": 81,
   "units": [
     {
@@ -1442,7 +1442,7 @@
     {
       "id": "phonics-lab",
       "base": "phonics-lab",
-      "type": "App",
+      "type": "Sim",
       "title": "Early Phonics: Sound Buttons & Blending Mat",
       "stage": "EYFS/KS1 ENGLISH",
       "oakId": "OAK-KS1-ENG-001",
@@ -1450,14 +1450,14 @@
       "subject": "English",
       "section": "English Literature & Phonics",
       "mount": "/curriculum/english/phonics-lab",
-      "duration": 12,
+      "duration": 16,
       "svgFile": "cartridges/phonics-lab.svg",
       "astFile": "cartridges/phonics-lab.ast",
       "astbFile": "bytecode/phonics-lab.astb",
       "isCore": true,
       "tier": "core",
-      "hasCheckpoints": false,
-      "checkpointCount": 0
+      "hasCheckpoints": true,
+      "checkpointCount": 3
     },
     {
       "id": "phonics-screening",
@@ -1582,7 +1582,7 @@
     {
       "id": "languages",
       "base": "languages",
-      "type": "App",
+      "type": "Sim",
       "title": "MFL & Polyglot Studio: Spanish, French & Latin",
       "stage": "KS2/KS3 MFL",
       "oakId": "OAK-KS2-MFL-001",
@@ -1590,14 +1590,14 @@
       "subject": "Languages",
       "section": "Languages & Inclusion",
       "mount": "/curriculum/languages/languages",
-      "duration": 15,
+      "duration": 18,
       "svgFile": "cartridges/languages.svg",
       "astFile": "cartridges/languages.ast",
       "astbFile": "bytecode/languages.astb",
       "isCore": true,
       "tier": "core",
-      "hasCheckpoints": false,
-      "checkpointCount": 0
+      "hasCheckpoints": true,
+      "checkpointCount": 3
     },
     {
       "id": "bsl-fingerspelling",

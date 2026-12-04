@@ -769,7 +769,7 @@ export const PRESET_OPTIONS: ScenePresetOption[] = [
   {
     "id": "phonics-lab",
     "base": "phonics-lab",
-    "type": "App",
+    "type": "Sim",
     "kind": "lab",
     "isPlayableScene": true,
     "has3D": false,
@@ -783,8 +783,8 @@ export const PRESET_OPTIONS: ScenePresetOption[] = [
     "tier": "core",
     "mount": "/curriculum/english/phonics-lab",
     "section": "English Literature & Phonics",
-    "hasCheckpoints": false,
-    "checkpointCount": 0
+    "hasCheckpoints": true,
+    "checkpointCount": 3
   },
   {
     "id": "phonics-screening",
@@ -909,7 +909,7 @@ export const PRESET_OPTIONS: ScenePresetOption[] = [
   {
     "id": "languages",
     "base": "languages",
-    "type": "App",
+    "type": "Sim",
     "kind": "lab",
     "isPlayableScene": true,
     "has3D": false,
@@ -923,8 +923,8 @@ export const PRESET_OPTIONS: ScenePresetOption[] = [
     "tier": "core",
     "mount": "/curriculum/languages/languages",
     "section": "Languages & Inclusion",
-    "hasCheckpoints": false,
-    "checkpointCount": 0
+    "hasCheckpoints": true,
+    "checkpointCount": 3
   },
   {
     "id": "bsl-fingerspelling",

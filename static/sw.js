@@ -3,7 +3,7 @@
 // Designed for developing nations, metered data plans, and air-gapped schools.
 // Cache key is bound directly to the curriculum composite digest for content-addressed immutability.
 const MANIFEST_HASH = 'f3e3083f8c71';
-const CACHE_NAME = `stj-manifest-v2-${MANIFEST_HASH}`;
+const CACHE_NAME = `stj-manifest-v3-${MANIFEST_HASH}`;
 
 // Critical core assets to pre-cache on install for instant offline boot
 const PRECACHE_ASSETS = [
@@ -111,13 +111,14 @@ self.addEventListener('install', (event) => {
       for (let i = 0; i < PRECACHE_ASSETS.length; i += batchSize) {
         const batch = PRECACHE_ASSETS.slice(i, i + batchSize);
         await Promise.allSettled(
-          batch.map((url) =>
-            fetch(url)
+          batch.map((url) => {
+            const isEntryShell = url === './' || url === './index.html' || url === './player.html';
+            return fetch(url, isEntryShell ? { cache: 'no-cache' } : undefined)
               .then((res) => {
                 if (res.ok) return cache.put(url, res);
               })
-              .catch(() => {})
-          )
+              .catch(() => {});
+          })
         );
       }
       await self.skipWaiting();
@@ -254,7 +255,10 @@ self.addEventListener('fetch', (event) => {
       // If not yet in cache, fetch once from network, clone into cache, then return
       return fetch(request)
         .then((networkResponse) => {
-          if (networkResponse && networkResponse.ok && networkResponse.status === 200) {
+          const ct = (networkResponse && networkResponse.headers && networkResponse.headers.get('content-type')) || '';
+          const isCodeAsset = /\.(?:m?js|css)(?:$|\?)/i.test(url.pathname);
+          const isHtmlFallbackForCode = isCodeAsset && ct.toLowerCase().includes('text/html');
+          if (networkResponse && networkResponse.ok && networkResponse.status === 200 && !isHtmlFallbackForCode) {
             const clone = networkResponse.clone();
             caches.open(CACHE_NAME).then((cache) => cache.put(request, clone));
           }

@@ -61,6 +61,19 @@ function getOrCreateNativeTranslator(sourceLang: string, targetLang: string): Pr
     if (typeof window === 'undefined') return null;
     const win = window as any;
 
+    // 0. Check if user gesture on the Language bar already started Translator.create() synchronously
+    const prewarmedMap = win.__stjPrewarmedTranslators as Record<string, Promise<any | null> | undefined> | undefined;
+    const prewarmedPromise = prewarmedMap?.[pairKey];
+    if (prewarmedPromise) {
+      try {
+        const prewarmed = await prewarmedPromise;
+        if (prewarmed && typeof prewarmed.translate === 'function') {
+          return prewarmed;
+        }
+      } catch {}
+      if (prewarmedMap) delete prewarmedMap[pairKey];
+    }
+
     // 1. Modern W3C Translator API (Chrome 138+ / Built-in On-Device Neural Translation)
     const modernApi = win.Translator || (typeof self !== 'undefined' ? (self as any).Translator : null);
     if (modernApi && typeof modernApi.availability === 'function' && typeof modernApi.create === 'function') {
@@ -69,7 +82,7 @@ function getOrCreateNativeTranslator(sourceLang: string, targetLang: string): Pr
           sourceLanguage: sourceLang,
           targetLanguage: targetLang,
         });
-        if (availability === 'available' || availability === 'readily' || availability === 'downloadable') {
+        if (availability === 'available' || availability === 'readily' || availability === 'downloadable' || availability === 'downloading') {
           const translator = await modernApi.create({
             sourceLanguage: sourceLang,
             targetLanguage: targetLang,
@@ -105,6 +118,12 @@ function getOrCreateNativeTranslator(sourceLang: string, targetLang: string): Pr
   })();
 
   NATIVE_TRANSLATOR_CACHE.set(pairKey, promise);
+  // Evict failed/null entries so subsequent user gestures or online reconnects can retry cleanly
+  promise.then((res) => {
+    if (!res) NATIVE_TRANSLATOR_CACHE.delete(pairKey);
+  }).catch(() => {
+    NATIVE_TRANSLATOR_CACHE.delete(pairKey);
+  });
   return promise;
 }
 

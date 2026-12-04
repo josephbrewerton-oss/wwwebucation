@@ -1,29 +1,136 @@
-(:scene :id "languages" :type "App" :oak-id "OAK-KS2-MFL-001" :oak-unit "ks2-languages-mfl-polyglot-studio" :title "MFL & Polyglot Studio: Spanish, French & Latin" :stage "KS2/KS3 MFL" :duration 15.0
+(:scene :id "languages" :type "Sim" :oak-id "OAK-KS2-MFL-001" :oak-unit "ks2-languages-mfl-polyglot-studio" :title "MFL & Polyglot Studio: Spanish, French & Latin" :stage "KS2/KS3 MFL" :duration 18.0
   (:vars (
-    (:var :name "personIndex" :val 0 :min 0 :max 5 :step 1 :label "Grammatical Person (1st to 3rd)")
+    (:var :name "personIndex" :val 0 :min 0 :max 5 :step 1 :label "Grammatical Person (1sg–3pl)")
+    (:var :name "langIdx"     :val 0 :min 0 :max 2 :step 1 :label "Language (0=ES, 1=FR, 2=LA)")
+    (:var :name "verbIdx"     :val 0 :min 0 :max 3 :step 1 :label "Verb Family (0–3)")
+    (:var :name "showPronoun" :val true :label "Show Subject Pronoun")
   ))
   (:inputs (
-    (:slider :var "personIndex" :label "Person / Conjugation Index" :min 0 :max 5 :step 1)
+    (:slider :var "langIdx"     :label "Language (0: Spanish, 1: French, 2: Latin)" :min 0 :max 2 :step 1)
+    (:slider :var "verbIdx"     :label "Verb (0: Sing, 1: Love, 2: Carry, 3: Speak/Call)" :min 0 :max 3 :step 1)
+    (:slider :var "personIndex" :label "Grammatical Person (1st sg to 3rd pl)" :min 0 :max 5 :step 1)
+    (:switch :var "showPronoun" :label "Display Subject Pronoun (Compare Pro-Drop)")
+  ))
+  (:computed (
+    (:name "pIdx" :expr "Math.max(0, Math.min(5, Math.round(vars.personIndex || 0)))")
+    (:name "lIdx" :expr "Math.max(0, Math.min(2, Math.round(vars.langIdx || 0)))")
+    (:name "vIdx" :expr "Math.max(0, Math.min(3, Math.round(vars.verbIdx || 0)))")
+    (:name "activeStem" :expr "[['cant', 'am', 'port', 'habl'], ['chant', 'aim', 'port', 'parl'], ['cant', 'am', 'port', 'voc']][Math.max(0, Math.min(2, Math.round(vars.langIdx || 0)))][Math.max(0, Math.min(3, Math.round(vars.verbIdx || 0)))]")
+    (:name "activeInf" :expr "[['cantar', 'amar', 'portar', 'hablar'], ['chanter', 'aimer', 'porter', 'parler'], ['cantāre', 'amāre', 'portāre', 'vocāre']][Math.max(0, Math.min(2, Math.round(vars.langIdx || 0)))][Math.max(0, Math.min(3, Math.round(vars.verbIdx || 0)))]")
+    (:name "activeSuffix" :expr "[['o', 'as', 'a', 'amos', 'áis', 'an'], ['e', 'es', 'e', 'ons', 'ez', 'ent'], ['ō', 'ās', 'at', 'āmus', 'ātis', 'ant']][Math.max(0, Math.min(2, Math.round(vars.langIdx || 0)))][Math.max(0, Math.min(5, Math.round(vars.personIndex || 0)))]")
+    (:name "rawPronoun" :expr "[['Yo', 'Tú', 'Él / Ella', 'Nosotros', 'Vosotros', 'Ellos'], [((Math.max(0, Math.min(3, Math.round(vars.verbIdx || 0))) === 1) ? 'J’' : 'Je'), 'Tu', 'Il / Elle', 'Nous', 'Vous', 'Ils / Elles'], ['Ego', 'Tū', 'Is / Ea', 'Nōs', 'Vōs', 'Iī / Eae']][Math.max(0, Math.min(2, Math.round(vars.langIdx || 0)))][Math.max(0, Math.min(5, Math.round(vars.personIndex || 0)))]")
+    (:name "enVerb" :expr "[['sing', 'sing', 'sings', 'sing', 'sing', 'sing'], ['love', 'love', 'loves', 'love', 'love', 'love'], ['carry', 'carry', 'carries', 'carry', 'carry', 'carry'], [vars.lIdx === 2 ? 'call' : 'speak', vars.lIdx === 2 ? 'call' : 'speak', vars.lIdx === 2 ? 'calls' : 'speaks', vars.lIdx === 2 ? 'call' : 'speak', vars.lIdx === 2 ? 'call' : 'speak', vars.lIdx === 2 ? 'call' : 'speak']][vars.vIdx][vars.pIdx]")
+    (:name "shortPronoun" :expr "[['Yo', 'Tú', 'Él', 'Nosotros', 'Vosotros', 'Ellos'], [vars.vIdx === 1 ? 'J’' : 'Je', 'Tu', 'Il', 'Nous', 'Vous', 'Ils'], ['Ego', 'Tū', 'Is', 'Nōs', 'Vōs', 'Iī']][vars.lIdx][vars.pIdx]")
+    (:name "assembledWord" :expr "vars.lIdx === 1 ? (vars.shortPronoun === 'J’' ? (vars.shortPronoun + vars.activeStem + vars.activeSuffix) : (vars.shortPronoun + ' ' + vars.activeStem + vars.activeSuffix)) : (vars.showPronoun ? (vars.shortPronoun + ' ' + vars.activeStem + vars.activeSuffix) : (vars.activeStem + vars.activeSuffix))")
+    (:name "spokenForm" :expr "vars.assembledWord + '. English: ' + ['I', 'You', 'He or she', 'We', 'You all', 'They'][vars.pIdx] + ' ' + vars.enVerb + '.'")
   ))
   (:gestures (
-    (:draggable :target "#suffix-display" :axis "x" :min 460 :max 580)
-    (:interactive :target "#pronoun-display" :action "toggle")
+    (:clickable :target "#lang-card-0"       :set-var "langIdx"     :val 0 :tone "523.25")
+    (:clickable :target "#lang-card-1"       :set-var "langIdx"     :val 1 :tone "587.33")
+    (:clickable :target "#lang-card-2"       :set-var "langIdx"     :val 2 :tone "659.25")
+    (:clickable :target "#verb-btn-0"        :set-var "verbIdx"     :val 0 :tone "440")
+    (:clickable :target "#verb-btn-1"        :set-var "verbIdx"     :val 1 :tone "493.88")
+    (:clickable :target "#verb-btn-2"        :set-var "verbIdx"     :val 2 :tone "523.25")
+    (:clickable :target "#verb-btn-3"        :set-var "verbIdx"     :val 3 :tone "587.33")
+    (:clickable :target "#person-btn-0"      :set-var "personIndex" :val 0 :tone "392")
+    (:clickable :target "#person-btn-1"      :set-var "personIndex" :val 1 :tone "440")
+    (:clickable :target "#person-btn-2"      :set-var "personIndex" :val 2 :tone "493.88")
+    (:clickable :target "#person-btn-3"      :set-var "personIndex" :val 3 :tone "523.25")
+    (:clickable :target "#person-btn-4"      :set-var "personIndex" :val 4 :tone "587.33")
+    (:clickable :target "#person-btn-5"      :set-var "personIndex" :val 5 :tone "659.25")
+    (:clickable :target "#btn-prev-person"   :step-var "personIndex" :delta -1 :tone "392")
+    (:clickable :target "#btn-next-person"   :step-var "personIndex" :delta 1  :tone "523.25")
+    (:clickable :target "#btn-toggle-pronoun" :toggle-var "showPronoun" :tone "493.88")
+    (:clickable :target "#btn-speak-form"    :speak-var "spokenForm" :tone "523.25,659.25")
+    (:clickable :target "#assembled-word-btn" :speak-var "spokenForm" :tone "523.25,659.25")
+    (:key       :code "ArrowLeft"            :step-var "personIndex" :delta -1 :tone "392")
+    (:key       :code "ArrowRight"           :step-var "personIndex" :delta 1  :tone "523.25")
   ))
   (:subtitles (
-    (:start 0.00 :end 4.00 :en "Welcome to the Polyglot Lab. Let's explore how Spanish, French, and Latin construct meaning through sounds and stems." :es "Bienvenidos al Laboratorio Políglota. Exploremos cómo el español, francés y latín construyen significado.")
-    (:start 4.00 :end 9.00 :en "Notice how the verb stem stays stable while the ending signals WHO is doing the action." :es "Observa cómo la raíz del verbo se mantiene estable mientras la terminación indica QUIÉN realiza la acción.")
-    (:start 9.00 :end 15.00 :en "Because the ending uniquely tells us the subject, Spanish and Latin drop the pronoun: 'Hablo' means 'I speak'." :es "Debido a que la terminación indica el sujeto, el español no necesita el pronombre: 'Hablo' ya significa 'Yo hablo'.")
+    (:start 0.00 :end 0.30 :en "Welcome to the Polyglot Conjugation Studio. Tap Spanish, French, or Latin above and spin the verb wheel to see how one stem builds six grammatical forms." :es "Bienvenido al Estudio Políglota. Toca español, francés o latín y gira la rueda verbal para construir las seis formas.")
+    (:start 0.30 :end 0.65 :en "Notice the morphology pattern: strip the infinitive ending (-ar, -er, or -āre) to reveal the stem, then attach the person ending." :es "Observa la morfología: quita la terminación del infinitivo para hallar la raíz y añade la terminación personal.")
+    (:start 0.65 :end 1.00 :en "Spanish and Latin are pro-drop languages because each ending is pronounced clearly. French requires subject pronouns because -e, -es, and -ent are silent!" :es "El español y el latín pueden omitir el pronombre porque cada terminación suena distinta. El francés lo necesita porque -e, -es y -ent son mudas.")
   ))
   (:keyframes (
-    (:t 0.00 :title "1. The Soundboard" :rule "Phonics first: Sound-to-spelling correspondence across European languages")
-    (:t 0.35 :title "2. The Stem & Ending" :rule "Morphology: Stripping the infinitive (-ar, -er, -ir) and attaching person markers")
-    (:t 0.70 :title "3. Pro-Drop Syntax" :rule "Spanish & Latin omit pronouns ('Hablo') because the ending encodes the subject")
-    (:t 1.00 :title "4. Polyglot Mastery" :rule "60% of academic English connects back to Latin and Romance language cognates")
+    (:t 0.00 :title "1. Compare 3 Languages" :rule "Switch live between Spanish (-ar), French (-er), and Classical Latin (-āre).")
+    (:t 0.35 :title "2. Stem + Person Ending" :rule "Strip the infinitive suffix to isolate the stem, then attach one of six person endings.")
+    (:t 0.70 :title "3. Pro-Drop vs French Pronouns" :rule "Spanish & Latin encode the subject in audible endings; French keeps je/tu/il because final -e/-es/-ent are silent.")
+    (:t 1.00 :title "4. Latin-to-English Cognates" :rule "Over 60% of academic English connects back to Latin and Romance roots (cantāre → chant, portāre → portable).")
   ))
-  (:interactive false)
-  (:questions false)
+  (:interactive (
+    (:checkpoint :t 0.35
+      :prompt "In Spanish 'cantamos' (we sing), which part is the invariable verb stem and which part is the person ending?"
+      :options ("Stem: cant- | Ending: -amos" "Stem: canta- | Ending: -mos" "Stem: can- | Ending: -tamos" "Stem: amos- | Ending: -cant")
+      :answer 0
+      :explanation "Remove the -ar infinitive ending from 'cantar' to get the stem 'cant-', then attach '-amos' for 1st person plural (we).")
+    (:checkpoint :t 0.70
+      :prompt "Why can Spanish ('canto') and Latin ('cantō') drop the subject pronoun, while French must keep 'je chante'?"
+      :options ("French has no verb stems" "French endings -e, -es, and -ent are silent, so the pronoun clarifies who acts" "Spanish does not have pronouns" "Latin only has plural verbs")
+      :answer 1
+      :explanation "In spoken French, 'chante', 'chantes', and 'chantent' sound identical—so the pronoun (je, tu, il, ils) is essential. Spanish and Latin pronounce each ending distinctly.")
+    (:checkpoint :t 1.00
+      :prompt "Which English academic word is a direct cognate of Latin 'portāre' (to carry)?"
+      :options ("Portable" "Canticle" "Amiable" "Vocal")
+      :answer 0
+      :explanation "Latin 'portāre' (to carry) gives English 'portable', 'transport', 'import', and 'export'—sharing the exact same stem 'port-'!")
+  ))
   (:bindings (
-    (:target "#pronoun-display" :attr "textContent" :expr "['Yo (I)', 'Tú (You)', 'Él (He)', 'Nosotros (We)', 'Vosotros (You all)', 'Ellos (They)'][Math.floor(t * 6) % 6]")
-    (:target "#suffix-display" :attr "textContent" :expr "['-o', '-as', '-a', '-amos', '-áis', '-an'][Math.floor(t * 6) % 6]")
+    ;; Language card active highlight
+    (:target "#lang-card-0-bg" :attr "fill"   :expr "vars.lIdx === 0 ? '#1e3a8a' : '#0f172a'")
+    (:target "#lang-card-0-bg" :attr "stroke" :expr "vars.lIdx === 0 ? '#38bdf8' : '#334155'")
+    (:target "#lang-card-1-bg" :attr "fill"   :expr "vars.lIdx === 1 ? '#1e3a8a' : '#0f172a'")
+    (:target "#lang-card-1-bg" :attr "stroke" :expr "vars.lIdx === 1 ? '#38bdf8' : '#334155'")
+    (:target "#lang-card-2-bg" :attr "fill"   :expr "vars.lIdx === 2 ? '#4c1d95' : '#0f172a'")
+    (:target "#lang-card-2-bg" :attr "stroke" :expr "vars.lIdx === 2 ? '#c084fc' : '#334155'")
+
+    ;; Live infinitive previews on the 3 language cards for the active verb family
+    (:target "#lang-card-0-ex" :attr "textContent" :expr "['cantar', 'amar', 'portar', 'hablar'][vars.vIdx]")
+    (:target "#lang-card-1-ex" :attr "textContent" :expr "['chanter', 'aimer', 'porter', 'parler'][vars.vIdx]")
+    (:target "#lang-card-2-ex" :attr "textContent" :expr "['cantāre', 'amāre', 'portāre', 'vocāre'][vars.vIdx]")
+
+    ;; Verb family active highlight
+    (:target "#verb-btn-0-bg" :attr "fill"   :expr "vars.vIdx === 0 ? '#0369a1' : '#1e293b'")
+    (:target "#verb-btn-0-bg" :attr "stroke" :expr "vars.vIdx === 0 ? '#38bdf8' : '#334155'")
+    (:target "#verb-btn-1-bg" :attr "fill"   :expr "vars.vIdx === 1 ? '#0369a1' : '#1e293b'")
+    (:target "#verb-btn-1-bg" :attr "stroke" :expr "vars.vIdx === 1 ? '#38bdf8' : '#334155'")
+    (:target "#verb-btn-2-bg" :attr "fill"   :expr "vars.vIdx === 2 ? '#0369a1' : '#1e293b'")
+    (:target "#verb-btn-2-bg" :attr "stroke" :expr "vars.vIdx === 2 ? '#38bdf8' : '#334155'")
+    (:target "#verb-btn-3-bg" :attr "fill"   :expr "vars.vIdx === 3 ? '#0369a1' : '#1e293b'")
+    (:target "#verb-btn-3-bg" :attr "stroke" :expr "vars.vIdx === 3 ? '#38bdf8' : '#334155'")
+
+    ;; Rotating conjugation wheel pointer & center stem
+    (:target "#wheel-pointer"  :attr "transform"   :expr "'rotate(' + ([-58, -98, -142, 58, 98, 142][vars.pIdx]) + ')'")
+    (:target "#wheel-stem-txt" :attr "textContent" :expr "vars.activeStem + '-'")
+
+    ;; 6 Person wheel nodes active styling
+    (:target "#person-btn-0-bg"  :attr "fill" :expr "vars.pIdx === 0 ? '#f59e0b' : '#1e293b'")
+    (:target "#person-btn-0-txt" :attr "fill" :expr "vars.pIdx === 0 ? '#0f172a' : '#cbd5e1'")
+    (:target "#person-btn-1-bg"  :attr "fill" :expr "vars.pIdx === 1 ? '#f59e0b' : '#1e293b'")
+    (:target "#person-btn-1-txt" :attr "fill" :expr "vars.pIdx === 1 ? '#0f172a' : '#cbd5e1'")
+    (:target "#person-btn-2-bg"  :attr "fill" :expr "vars.pIdx === 2 ? '#f59e0b' : '#1e293b'")
+    (:target "#person-btn-2-txt" :attr "fill" :expr "vars.pIdx === 2 ? '#0f172a' : '#cbd5e1'")
+    (:target "#person-btn-3-bg"  :attr "fill" :expr "vars.pIdx === 3 ? '#f59e0b' : '#1e293b'")
+    (:target "#person-btn-3-txt" :attr "fill" :expr "vars.pIdx === 3 ? '#0f172a' : '#cbd5e1'")
+    (:target "#person-btn-4-bg"  :attr "fill" :expr "vars.pIdx === 4 ? '#f59e0b' : '#1e293b'")
+    (:target "#person-btn-4-txt" :attr "fill" :expr "vars.pIdx === 4 ? '#0f172a' : '#cbd5e1'")
+    (:target "#person-btn-5-bg"  :attr "fill" :expr "vars.pIdx === 5 ? '#f59e0b' : '#1e293b'")
+    (:target "#person-btn-5-txt" :attr "fill" :expr "vars.pIdx === 5 ? '#0f172a' : '#cbd5e1'")
+
+    ;; Morphology Builder header, pronoun toggle & tiles
+    (:target "#builder-header-txt"     :attr "textContent" :expr "['SPANISH', 'FRENCH', 'CLASSICAL LATIN'][vars.lIdx] + ' PRESENT — ' + vars.activeInf.toUpperCase() + ' (' + ['TO SING', 'TO LOVE', 'TO CARRY', (vars.lIdx === 2 ? 'TO CALL' : 'TO SPEAK')][vars.vIdx] + ')'")
+    (:target "#btn-toggle-pronoun-txt" :attr "textContent" :expr "vars.lIdx === 1 ? 'Pronoun: REQUIRED' : (vars.showPronoun ? 'Pronoun: SHOWN' : 'Pronoun: DROPPED')")
+    (:target "#btn-toggle-pronoun-bg"  :attr "stroke"      :expr "vars.lIdx === 1 ? '#f59e0b' : (vars.showPronoun ? '#38bdf8' : '#34d399')")
+    (:target "#pronoun-display"        :attr "textContent" :expr "(vars.lIdx === 1 || vars.showPronoun) ? vars.rawPronoun : '(dropped)'")
+    (:target "#pronoun-display"        :attr "opacity"     :expr "(vars.lIdx === 1 || vars.showPronoun) ? '1' : '0.45'")
+    (:target "#stem-display"           :attr "textContent" :expr "vars.activeStem + '-'")
+    (:target "#suffix-display"         :attr "textContent" :expr "'-' + vars.activeSuffix")
+
+    ;; Assembled phrase & English translation
+    (:target "#assembled-form-txt"    :attr "textContent" :expr "vars.assembledWord")
+    (:target "#assembled-meaning-txt" :attr "textContent" :expr "'English: \"' + ['I', 'You', 'He / She', 'We', 'You all', 'They'][vars.pIdx] + ' ' + [['sing', 'sing', 'sings', 'sing', 'sing', 'sing'], ['love', 'love', 'loves', 'love', 'love', 'love'], ['carry', 'carry', 'carries', 'carry', 'carry', 'carry'], [vars.lIdx === 2 ? 'call' : 'speak', vars.lIdx === 2 ? 'call' : 'speak', vars.lIdx === 2 ? 'calls' : 'speaks', vars.lIdx === 2 ? 'call' : 'speak', vars.lIdx === 2 ? 'call' : 'speak', vars.lIdx === 2 ? 'call' : 'speak']][vars.vIdx][vars.pIdx] + '\" • ' + ['1st singular', '2nd singular', '3rd singular', '1st plural', '2nd plural', '3rd plural'][vars.pIdx]")
+
+    ;; Etymology & grammar insight
+    (:target "#cognate-line-txt" :attr "textContent" :expr "['Latin Root: cantāre → English Cognates: chant, canticle, incantation', 'Latin Root: amāre → English Cognates: amiable, amity, amateur', 'Latin Root: portāre → English Cognates: portable, transport, export', 'Latin Root: vocāre / fābulārī → English: vocal, parlour, fable'][vars.vIdx]")
+    (:target "#grammar-rule-txt" :attr "textContent" :expr "vars.lIdx === 1 ? 'French rule: -e, -es, -ent are silent in speech, so subject pronouns are mandatory!' : (vars.lIdx === 2 ? 'Latin rule: Inflected ending -' + vars.activeSuffix + ' carries person & number directly.' : 'Spanish pro-drop: -' + vars.activeSuffix + ' signals the subject, so the pronoun is optional.')")
   ))
 )
