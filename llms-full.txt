@@ -52,7 +52,7 @@
 - `/sitemap.ast` : S-Expression sitemap indexing self-mounting cartridges.
 - `/manifests/catalog.json` : Master curriculum catalogue indexing subjects, units, and learning objectives.
 - `/manifests/rag-index.json` : Pre-indexed semantic embeddings for offline retrieval-augmented generation.
-- `/player/scenes.manifest.json` : Index of all 79 compiled production vector simulation & storybook cartridges (v2.6.0).
+- `/player/scenes.manifest.json` : Index of all 82 compiled production vector simulation & storybook cartridges (v2.6.0).
 - `/player/scenes-config.json` : Timeline keyframes, multilingual subtitles (EN/ES/FR/LA/DE/IT), and pause checkpoints.
 - `/player/schema/ast-scene.schema.json` : Formal JSON Schema defining scene graph structure.
 - `/nano-map.ast` : Compact curriculum domain schema parsed by `sexprParser.ts`.
@@ -241,7 +241,10 @@ The portal includes both an HTML5 simulation distillation bridge (`ast-phet-brid
 
 ---
 
-## 10. Complete Production Curriculum Cartridge Catalog (79 Cartridges)
+## 10. Complete Production Curriculum Cartridge Catalog (82 Cartridges)
+
+### 10.0. Zero-Bloat On-Device Documentation, Subject Booklet & PDF 1.4 Engine
+- **0 KB Static PDFs / 0 KB Initial Boot Cost**: Every cartridge doubles as a printable A4 handout source (`src/utils/cartridgeDocEngine.ts`, `src/utils/microPdfWriter.ts`, `src/utils/bookletDocCompiler.ts`, `src/components/player/LabSheetDrawer.ts` — strictly lazy-loaded on click). Supports native `@media print` vector PDF, 1-click pure-TypeScript PDF 1.4 downloads using Standard 14 Type1 fonts (0 KB embedded fonts), multi-cartridge Subject Booklets with Table of Contents & consolidated Teacher Answer Keys, a 5-chapter `lumina-architecture.ast` Technical Dossier, and 45-language on-device translation (`self.Translator` + offline lexicons with `translate="no"` technical token protection).
 
 ### 10.1. Mathematics & Quantitative Reasoning
 1. **Jacob's Ladder of Prime Bricks (`jacobs-ladder-primes`)**: KS2/KS3/GCSE. Hands-on Riemann Hypothesis lab featuring the Critical Strip ($0 < \sigma < 1$), Critical Line ($\sigma = 0.5$), 15 clickable non-trivial zeta-zero rungs ($\gamma_1 = 14.13$ to $\gamma_{15} = 65.11$), and real-time $\pi(x)$ vs $\text{Li}(x)$ harmonic convergence.
@@ -254,12 +257,13 @@ The portal includes both an HTML5 simulation distillation bridge (`ast-phet-brid
 8. **Kinematic Domino Multiplication (`domino-multiplication`)**: KS1/KS2. Group arrays, repeated addition, and tactile domino multiplication chains.
 9. **Maths Fishing: Number Bonds to 10/20 (`math-fishing`)**: KS1. Gamified number bond rods, hook physics, and complementary addition calculations.
 
-### 10.2. Physics, Chemistry & Space Sciences
-8. **Kinetic Gas Theory & Boyle's Law (`kinetic-gas`)**: KS3/KS4. Kinetic molecular theory, Boyle's Law ($PV = \text{constant}$), Gay-Lussac's Law, wall impulse pressure gauge, and phase changes.
-9. **Electrical Circuits Lab & Ohm's Law (`electric-circuits`)**: KS3. Interactive knife switches, Ohm's law ($V = IR$), series/parallel branches, and live ammeter/voltmeter readouts.
-10. **Bohr Atomic Structure & Electron Shells (`atom`)**: KS3. 2,8,8 orbital electron configurations, atomic number vs mass, and 3D shell inclination tilt.
-11. **Kinematics: Velocity & Distance-Time Vectors (`velocity`)**: KS3. Distance-time and velocity-time graphs with synchronized vector sprites and acceleration vectors.
-12. **Solar System 3D Heliocentric Orbits (`solar-system`)**: KS3. Heliocentric planetary orbits, Keplerian velocities, axial tilts, and 3D inclination angles.
+### 10.2. Physics, Electronics, Chemistry & Space Sciences
+10. **150-in-1 Electronic Project Lab (`electronic-project-lab`)**: KS2/KS3/KS4/D&T. Authentic walnut-cabinet springboard workbench with 40 numbered brass springs, 10 DC/AC/Radio/Digital circuits, Union-Find net topology solver, universal 8-pin ZIF DIP IC socket with 6 swappable classic ICs (`NE555`, `CD4017`, `LM386`, `LM741`, `74HC00`, `74HC74`), and an interactive clickable `WIRING SEQ` checklist strip.
+11. **Kinetic Gas Theory & Boyle's Law (`kinetic-gas`)**: KS3/KS4. Kinetic molecular theory, Boyle's Law ($PV = \text{constant}$), Gay-Lussac's Law, wall impulse pressure gauge, and phase changes.
+12. **Electrical Circuits Lab & Ohm's Law (`electric-circuits`)**: KS3. Interactive knife switches, Ohm's law ($V = IR$), series/parallel branches, and live ammeter/voltmeter readouts.
+13. **Bohr Atomic Structure & Electron Shells (`atom`)**: KS3. 2,8,8 orbital electron configurations, atomic number vs mass, and 3D shell inclination tilt.
+14. **Kinematics: Velocity & Distance-Time Vectors (`velocity`)**: KS3. Distance-time and velocity-time graphs with synchronized vector sprites and acceleration vectors.
+15. **Solar System 3D Heliocentric Orbits (`solar-system`)**: KS3. Heliocentric planetary orbits, Keplerian velocities, axial tilts, and 3D inclination angles.
 
 ### 10.3. Biology & Earth Sciences
 13. **DNA Watson-Crick Double Helix & Transcription (`dna-helix`)**: KS3/KS4. Hydrogen-bonded base pairing (A-T, C-G) in 3D projected helical twist with interactive unzipping and transcription controls.
@@ -324,7 +328,7 @@ The portal includes both an HTML5 simulation distillation bridge (`ast-phet-brid
 
 ### 10.9. Reference Science Models & Oak Data-Driven Curriculum Cartridges
 62–66. **Reference Science Models**: `phet-acid-base` (Acid-Base Titration Lab), `phet-balancing-chemical` (Balancing Chemical Equations), `phet-faraday` (Faraday's Electromagnetic Induction), `phet-ohms-law` (Ohm's Law Circuit Lab), `phet-pendulum` (Pendulum Harmonic Lab).
-67–79. **Oak National Academy Data Cartridges**: `oak-data-algorithms-sequencing`, `oak-data-angles-triangles`, `oak-data-cell-biology`, `oak-data-electric-circuits`, `oak-data-fractions-decimals`, `oak-data-phonics-screening`, `oak-data-re-nicene-creed`, `oak-data-re-sacraments`, `oak-data-seasonal-changes`, `oak-data-spanish-foundations`, `oak-data-states-of-matter` (plus companion curriculum modules indexed in `/player/scenes.manifest.json`).
+70–82. **Oak National Academy Data Cartridges & Companion Labs**: `oak-data-algorithms-sequencing`, `oak-data-angles-triangles`, `oak-data-cell-biology`, `oak-data-electric-circuits`, `oak-data-fractions-decimals`, `oak-data-phonics-screening`, `oak-data-re-nicene-creed`, `oak-data-re-sacraments`, `oak-data-seasonal-changes`, `oak-data-spanish-foundations`, `oak-data-states-of-matter`, `breadboard-components`, `science-crossword`, `cell-diagram-lab` (all 82 indexed in `/player/scenes.manifest.json`).
 
 ---
 
@@ -380,7 +384,7 @@ In accordance with the emerging W3C Web Machine Learning Community Group standar
 1. `catholic_catechism_search` (Read-Only): Query Roman Rite liturgical definitions, Holy Water (Aqua Benedicta) and Asperges, Thurifer (Thuriferarius) & Incensations, High Altar mensa and relics, Holy Oils, and Sanctuary pilgrim stations.
 2. `navigate_portal` (Consequential): Seamless client-side viewport navigation (`/catholic-life`, `/practice-lab`, `/cartridges`, `/curriculum`, `/jotter`) and tab selection via the native micro-router (`src/router.ts`).
 3. `launch_simulation` (Consequential): Programmatically open and render any interactive AST vector cartridge or synchronized educational film on the stage with autoPlay.
-4. `list_ast_simulations` (Read-Only): Enumerate all 79 compiled vector cartridges across the four archetypes (`Sim`, `Slide`, `App`, `Film`) with learning invariants, subjects, video backdrops, and runtimes.
+4. `list_ast_simulations` (Read-Only): Enumerate all 82 compiled vector cartridges across the four archetypes (`Sim`, `Slide`, `App`, `Film`) with learning invariants, subjects, video backdrops, and runtimes.
 5. `get_learner_status` (Read-Only): Anonymously inspect local on-device pupil mastery (stars earned, active key stage) strictly without cloud egress.
 
 ---

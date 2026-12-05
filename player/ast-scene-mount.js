@@ -1066,7 +1066,8 @@
           (Array.isArray(scene.clipTimelines) && scene.clipTimelines.length > 0) ||
           (Array.isArray(scene.crosswords) && scene.crosswords.length > 0) ||
           (Array.isArray(scene.matchBoards) && scene.matchBoards.length > 0) ||
-          (Array.isArray(scene.circuitLabs) && scene.circuitLabs.length > 0)
+          (Array.isArray(scene.circuitLabs) && scene.circuitLabs.length > 0) ||
+          (Array.isArray(scene.chips) && scene.chips.length > 0)
         )
       );
       this._isSlideScene = Boolean(scene && (scene.type === 'Slide' || scene.cartridgeType === 'Slide'));
@@ -1087,16 +1088,35 @@
         const mountArcadeNow = (ArcadeCtor, isAsync = false) => {
           if (this._mountGeneration !== mountGen) return;
           if (!ArcadeCtor) return;
+          if (typeof ArcadeCtor.registerWithGestures === 'function') {
+            ArcadeCtor.registerWithGestures();
+          }
           if (!this.arcade) {
             this.arcade = new ArcadeCtor(this);
           }
           this.arcade.mount(scene, stageSvgEl || this.getStageSvg());
           if (isAsync) {
+            const gVm = this.gestures || (typeof window !== 'undefined' ? window.__astGestures : null);
+            if (gVm && typeof gVm.expandSceneSkills === 'function') {
+              gVm.invalidateGestureCache && gVm.invalidateGestureCache();
+              const expanded = gVm.expandSceneSkills(scene, gVm.playerProfile && gVm.playerProfile.skills);
+              if (expanded && scene && scene.vars && this.vars) {
+                for (const [vk, vm] of Object.entries(scene.vars)) {
+                  if (!(vk in this.vars)) {
+                    this.vars[vk] = (vm && typeof vm === 'object' && vm.defaultValue !== undefined) ? vm.defaultValue : vm;
+                  }
+                }
+                if (this.arcade && typeof this.arcade.syncVars === 'function') {
+                  this.arcade.syncVars();
+                }
+              }
+              if (typeof gVm._syncCartridgeControls === 'function') gVm._syncCartridgeControls();
+            }
             if (typeof this.applyBindings === 'function') {
               this.applyBindings(this.progress || 0);
             }
-            if (typeof window !== 'undefined' && window.__astGestures && typeof window.__astGestures.enhanceSceneInteractivity === 'function') {
-              window.__astGestures.enhanceSceneInteractivity();
+            if (gVm && typeof gVm.enhanceSceneInteractivity === 'function') {
+              gVm.enhanceSceneInteractivity();
             }
           }
         };

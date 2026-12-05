@@ -469,130 +469,7 @@
       :start-y 300
       :speed 10
       :hp-var "p2_hp"
-      :damage 35)
-    (:skill :id "crossword-puzzle"
-      :cw "crossword_1"
-      :prefix "cw"
-      (:controls (:arrow-step :off) (:space-play :off) (:num-jump :off) (:param-hud :off))
-      (:vars
-        (:var :name "{{prefix}}ActiveNum"   :val 0)
-        (:var :name "{{prefix}}ActiveDir"   :val "ACROSS")
-        (:var :name "{{prefix}}ActiveHint"  :val "")
-        (:var :name "{{prefix}}ActiveClue"  :val "")
-        (:var :name "{{prefix}}ActiveLen"   :val 0)
-        (:var :name "{{prefix}}SolvedWords" :val 0)
-        (:var :name "{{prefix}}TotalWords"  :val 0)
-        (:var :name "{{prefix}}SolvedCells" :val 0)
-        (:var :name "{{prefix}}TotalCells"  :val 0)
-        (:var :name "{{prefix}}Percent"     :val 0)
-        (:var :name "{{prefix}}Complete"    :val 0)
-        (:var :name "{{prefix}}HintsUsed"   :val 0)
-        (:var :name "{{prefix}}Status"      :val "Tap any white square or clue, then type letters!"))
-      (:gestures
-        (:clickable :target ".cw-cell"        :action "crossword-select-cell" :grid "{{cw}}" :tone "440")
-        (:clickable :target ".cw-clue"        :action "crossword-select-clue" :grid "{{cw}}" :tone "493.88")
-        (:clickable :target ".cw-key"         :action "crossword-type"        :grid "{{cw}}" :attr "data-key")
-        (:clickable :target "#cw-btn-back"    :action "crossword-backspace"   :grid "{{cw}}")
-        (:clickable :target "#cw-btn-dir"     :action "crossword-toggle-dir"  :grid "{{cw}}" :tone "440")
-        (:clickable :target "#cw-btn-next"    :action "crossword-next-clue"   :grid "{{cw}}" :delta 1 :tone "493.88")
-        (:clickable :target "#cw-btn-check"   :action "crossword-check"       :grid "{{cw}}")
-        (:clickable :target "#cw-btn-hint"    :action "crossword-hint"        :grid "{{cw}}")
-        (:clickable :target "#cw-btn-reveal"  :action "crossword-reveal"      :grid "{{cw}}")
-        (:clickable :target "#cw-btn-reset"   :action "crossword-reset"       :grid "{{cw}}")
-        (:clickable :target "#cw-btn-speak"   :speak-var "{{prefix}}ActiveClue" :tone "523.25")
-        (:key       :key "[A-Z]"              :action "crossword-type"        :grid "{{cw}}")
-        (:key       :code "Backspace"         :action "crossword-backspace"   :grid "{{cw}}")
-        (:key       :code "Delete"            :action "crossword-backspace"   :grid "{{cw}}")
-        (:key       :code "ArrowUp"           :action "crossword-move"        :grid "{{cw}}" :val "up")
-        (:key       :code "ArrowDown"         :action "crossword-move"        :grid "{{cw}}" :val "down")
-        (:key       :code "ArrowLeft"         :action "crossword-move"        :grid "{{cw}}" :val "left")
-        (:key       :code "ArrowRight"        :action "crossword-move"        :grid "{{cw}}" :val "right")
-        (:key       :code "Space"             :action "crossword-toggle-dir"  :grid "{{cw}}" :tone "440")
-        (:key       :code "Tab"               :action "crossword-next-clue"   :grid "{{cw}}" :delta 1 :tone "493.88")
-        (:key       :code "Enter"             :action "crossword-check"       :grid "{{cw}}")))
-    (:skill :id "drag-match"
-      :board "match_board_1"
-      :prefix "mb"
-      (:controls (:arrow-step :off) (:space-play :off) (:num-jump :off) (:param-hud :off))
-      (:vars
-        (:var :name "{{prefix}}Placed"        :val 0)
-        (:var :name "{{prefix}}Correct"       :val 0)
-        (:var :name "{{prefix}}Total"         :val 0)
-        (:var :name "{{prefix}}Percent"       :val 0)
-        (:var :name "{{prefix}}Complete"      :val 0)
-        (:var :name "{{prefix}}HintsUsed"     :val 0)
-        (:var :name "{{prefix}}Attempts"      :val 0)
-        (:var :name "{{prefix}}Selected"      :val "")
-        (:var :name "{{prefix}}SelectedLabel" :val "None")
-        (:var :name "{{prefix}}SelectedHint"  :val "Drag any label onto its matching zone, or tap a label then tap a zone.")
-        (:var :name "{{prefix}}Status"        :val "Drag a label onto a target — or tap a label, then tap a target.")
-        (:var :name "{{prefix}}Feedback"      :val ""))
-      (:gestures
-        (:clickable :target ".mb-item"        :action "match-pick"            :board "{{board}}" :tone "440")
-        (:clickable :target ".mb-zone"        :action "match-drop-zone"       :board "{{board}}")
-        (:clickable :target "#mb-tray-bg"     :action "match-return-tray"     :board "{{board}}")
-        (:clickable :target "#mb-btn-check"   :action "match-check"           :board "{{board}}")
-        (:clickable :target "#mb-btn-hint"    :action "match-hint"            :board "{{board}}")
-        (:clickable :target "#mb-btn-reveal"  :action "match-reveal"          :board "{{board}}")
-        (:clickable :target "#mb-btn-reset"   :action "match-reset"           :board "{{board}}")
-        (:clickable :target "#mb-btn-speak"   :speak-var "{{prefix}}SelectedHint" :tone "523.25")
-        (:key       :code "Tab"               :action "match-next-item"       :board "{{board}}" :delta 1 :tone "440")
-        (:key       :code "ArrowRight"        :action "match-next-zone"       :board "{{board}}" :delta 1 :tone "493.88")
-        (:key       :code "ArrowDown"         :action "match-next-zone"       :board "{{board}}" :delta 1 :tone "493.88")
-        (:key       :code "ArrowLeft"         :action "match-next-zone"       :board "{{board}}" :delta -1 :tone "493.88")
-        (:key       :code "ArrowUp"           :action "match-next-zone"       :board "{{board}}" :delta -1 :tone "493.88")
-        (:key       :code "Enter"             :action "match-place-selected"  :board "{{board}}")
-        (:key       :code "Space"             :action "match-check"           :board "{{board}}")
-        (:key       :code "Backspace"         :action "match-return-tray"     :board "{{board}}")
-        (:key       :code "Escape"            :action "match-return-tray"     :board "{{board}}")))
-    (:skill :id "electronic-lab"
-      :board "lab_150"
-      :prefix "cl"
-      (:controls (:arrow-step :off) (:space-play :off) (:num-jump :off))
-      (:vars
-        (:var :name "{{prefix}}ProjectIdx"    :val 0)
-        (:var :name "{{prefix}}ProjectNum"    :val 1)
-        (:var :name "{{prefix}}ProjectTitle"  :val "AM Crystal & Transistor Radio")
-        (:var :name "{{prefix}}ProjectHint"   :val "")
-        (:var :name "{{prefix}}ProjectMode"   :val "radio")
-        (:var :name "{{prefix}}WireCount"     :val 0)
-        (:var :name "{{prefix}}MatchedWires"  :val 0)
-        (:var :name "{{prefix}}RequiredWires" :val 6)
-        (:var :name "{{prefix}}CircuitReady"  :val 0)
-        (:var :name "{{prefix}}Short"         :val 0)
-        (:var :name "{{prefix}}AcStage"       :val 0)
-        (:var :name "{{prefix}}Signal"        :val 0)
-        (:var :name "{{prefix}}ScopeVal"      :val 0)
-        (:var :name "{{prefix}}FreqHz"        :val 0)
-        (:var :name "{{prefix}}Tuned"         :val 0)
-        (:var :name "{{prefix}}StationName"   :val "Off Air")
-        (:var :name "{{prefix}}LedRed"        :val 0)
-        (:var :name "{{prefix}}LedGreen"      :val 0)
-        (:var :name "{{prefix}}ViewId"        :val "full")
-        (:var :name "{{prefix}}ZoomLevel"     :val 1)
-        (:var :name "{{prefix}}SelectedTerm"  :val "")
-        (:var :name "{{prefix}}IcId"          :val "ne555")
-        (:var :name "{{prefix}}IcName"        :val "NE555")
-        (:var :name "{{prefix}}IcSubtitle"    :val "Timer / Osc")
-        (:var :name "{{prefix}}IcDesc"        :val "Classic 8-pin RC Timer & Oscillator IC")
-        (:var :name "{{prefix}}CounterStep"   :val 0)
-        (:var :name "{{prefix}}Status"        :val "Tap two numbered brass springs to clip a jumper wire — or press Auto-Wire!"))
-      (:gestures
-        (:clickable :target ".cl-terminal"      :action "circuit-tap-terminal"  :board "{{board}}")
-        (:clickable :target ".cl-wire"          :action "circuit-remove-wire"   :board "{{board}}")
-        (:clickable :target ".cl-seq-chip"      :action "circuit-toggle-wire"   :board "{{board}}")
-        (:clickable :target ".cl-view-btn"      :action "circuit-zoom"          :board "{{board}}")
-        (:clickable :target ".cl-ic-btn"        :action "circuit-select-ic"     :board "{{board}}")
-        (:clickable :target "#cl-btn-zoom-in"   :action "circuit-zoom-step"     :board "{{board}}" :delta 1)
-        (:clickable :target "#cl-btn-zoom-out"  :action "circuit-zoom-step"     :board "{{board}}" :delta -1)
-        (:clickable :target "#cl-btn-zoom-full" :action "circuit-zoom"          :board "{{board}}" :val "full")
-        (:clickable :target "#cl-btn-prev-proj" :action "circuit-step-project"  :board "{{board}}" :delta -1)
-        (:clickable :target "#cl-btn-next-proj" :action "circuit-step-project"  :board "{{board}}" :delta 1)
-        (:clickable :target "#cl-btn-hint"      :action "circuit-hint"          :board "{{board}}")
-        (:clickable :target "#cl-btn-autowire"  :action "circuit-autowire"      :board "{{board}}")
-        (:clickable :target "#cl-btn-clear"     :action "circuit-clear"         :board "{{board}}")
-        (:key       :code "Escape"              :action "circuit-zoom"          :board "{{board}}" :val "full")
-        (:key       :code "Digit0"              :action "circuit-zoom"          :board "{{board}}" :val "full"))))`;
+      :damage 35)))`;
 
   // Resolve script base URL at load time so player-gestures.ast can be fetched reliably
   const PROFILE_SCRIPT_BASE_URL = (() => {
@@ -1146,8 +1023,28 @@
     return skillsMap;
   }
 
+  let _cachedPluginSkillsVersion = -1;
+  let _cachedPluginSkillsMap = null;
+
+  function _getPluginSkillsMap() {
+    const ctor = global.ASTDirectGestureSubsystem || (typeof window !== 'undefined' ? window.ASTDirectGestureSubsystem : null);
+    if (!ctor || !Array.isArray(ctor._pluginSkillsAst) || ctor._pluginSkillsAst.length === 0) return null;
+    const ver = ctor._pluginSkillsVersion || 0;
+    if (_cachedPluginSkillsMap && _cachedPluginSkillsVersion === ver) {
+      return _cachedPluginSkillsMap;
+    }
+    const merged = new Map();
+    for (let i = 0; i < ctor._pluginSkillsAst.length; i++) {
+      const parsed = _parseSkillsBlock.call(ASTGesturesProfile, ctor._pluginSkillsAst[i]);
+      parsed.forEach((def, k) => merged.set(k, def));
+    }
+    _cachedPluginSkillsMap = merged;
+    _cachedPluginSkillsVersion = ver;
+    return merged;
+  }
+
   /**
-   * Builds a merged skill registry combining global player skills + any cartridge-local (:skills ...) definitions.
+   * Builds a merged skill registry combining global player skills + lazy plugin skills + cartridge-local (:skills ...).
    */
   function _buildSceneSkillRegistry(scene, baseSkills) {
     const registry = new Map();
@@ -1158,6 +1055,13 @@
         : _parseSkillsBlock.call(ASTGesturesProfile, DEFAULT_SKILLS_AST));
 
     fallbackBase.forEach((def, k) => registry.set(k, def));
+
+    const pluginSkills = _getPluginSkillsMap();
+    if (pluginSkills) {
+      pluginSkills.forEach((def, k) => {
+        if (!registry.has(k)) registry.set(k, def);
+      });
+    }
 
     if (scene && scene.definedSkills) {
       if (typeof scene.definedSkills === 'string') {
@@ -1809,10 +1713,33 @@
     }
 
     this.activeControls = merged;
+    let mask = 0;
+    for (const flagKey in CONTROL_FLAG_BITS) {
+      if (merged[flagKey] !== false) mask |= CONTROL_FLAG_BITS[flagKey];
+    }
+    this.controlMask = mask;
     this._applyControlVisibility();
   }
 
+  const CONTROL_FLAG_BITS = Object.freeze({
+    'arrow-step':  1 << 0,
+    'num-jump':    1 << 1,
+    'space-play':  1 << 2,
+    'scrub':       1 << 3,
+    'quiz-keys':   1 << 4,
+    'whiteboard':  1 << 5,
+    'xray':        1 << 6,
+    'audio':       1 << 7,
+    'param-hud':   1 << 8,
+    'player-keys': 1 << 9,
+    'media-input': 1 << 10
+  });
+
   function _isControlEnabled(flagName) {
+    const bit = CONTROL_FLAG_BITS[flagName];
+    if (bit !== undefined && typeof this.controlMask === 'number') {
+      return (this.controlMask & bit) !== 0;
+    }
     return this.activeControls[flagName] !== false;
   }
 
@@ -1994,9 +1921,11 @@
   }
 
   const _LEGACY_JS_EXPR_HINT = /\b(?:vars|el|engine|_attr|var|let|const|function|return)\b|[;{}]|=>/;
+  const _EMPTY_MAP = new Map();
   const EMPTY_GESTURE_CACHE = Object.freeze({
     scene: null,
     profileVersion: -1,
+    pluginSkillsVersion: -1,
     rawGesturesRef: null,
     rawGesturesLen: 0,
     skillsRef: null,
@@ -2004,6 +1933,9 @@
     definedSkillsRef: null,
     all: Object.freeze([]),
     keys: Object.freeze([]),
+    keysByCode: _EMPTY_MAP,
+    keysByKey: _EMPTY_MAP,
+    keysWildcard: Object.freeze([]),
     pointer: Object.freeze([]),
     hover: Object.freeze([]),
     trackball: Object.freeze([])
@@ -2063,6 +1995,8 @@
   function _getSceneGestureCache(scene) {
     if (!scene) return EMPTY_GESTURE_CACHE;
     const profileVersion = this._profileVersion || 0;
+    const ctor = global.ASTDirectGestureSubsystem || (typeof window !== 'undefined' ? window.ASTDirectGestureSubsystem : null);
+    const pluginSkillsVersion = ctor ? (ctor._pluginSkillsVersion || 0) : 0;
     const rawGesturesRef = Array.isArray(scene.gestures) ? scene.gestures : null;
     const rawGesturesLen = rawGesturesRef ? rawGesturesRef.length : 0;
     const skillsRef = Array.isArray(scene.skills) ? scene.skills : null;
@@ -2074,6 +2008,7 @@
       cached &&
       cached.scene === scene &&
       cached.profileVersion === profileVersion &&
+      cached.pluginSkillsVersion === pluginSkillsVersion &&
       cached.rawGesturesRef === rawGesturesRef &&
       cached.rawGesturesLen === rawGesturesLen &&
       cached.skillsRef === skillsRef &&
@@ -2099,9 +2034,21 @@
       : (typeof global !== 'undefined' && typeof global.compileAstFn === 'function' ? global.compileAstFn : null);
 
     const keys = [];
+    const keysByCode = new Map();
+    const keysByKey = new Map();
+    const keysWildcard = [];
     const pointer = [];
     const hover = [];
     const trackball = [];
+
+    const indexKey = (map, k, g) => {
+      let bucket = map.get(k);
+      if (!bucket) {
+        bucket = [];
+        map.set(k, bucket);
+      }
+      bucket.push(g);
+    };
 
     for (let i = 0; i < all.length; i++) {
       const g = all[i];
@@ -2114,6 +2061,23 @@
       if (g.type === 'key') {
         if (g.code || g.key) {
           keys.push(g);
+          let indexedExact = false;
+          if (g.code && typeof g.code === 'string') {
+            indexKey(keysByCode, g.code, g);
+            indexedExact = true;
+          }
+          if (g.key && typeof g.key === 'string') {
+            const ks = g.key;
+            if (ks === '[A-Z]' || ks === '[0-9]' || ks === '[A-Za-z0-9]' || ks.indexOf('|') !== -1) {
+              keysWildcard.push(g);
+            } else {
+              indexKey(keysByKey, ks.toLowerCase(), g);
+              indexedExact = true;
+            }
+          }
+          if (!indexedExact && keysWildcard.indexOf(g) === -1) {
+            keysWildcard.push(g);
+          }
         }
       } else if ((g.type === 'clickable' || g.type === 'holdable') && g.target) {
         pointer.push(g);
@@ -2138,6 +2102,7 @@
     const nextCache = {
       scene,
       profileVersion,
+      pluginSkillsVersion,
       rawGesturesRef,
       rawGesturesLen,
       skillsRef,
@@ -2145,6 +2110,9 @@
       definedSkillsRef,
       all,
       keys,
+      keysByCode,
+      keysByKey,
+      keysWildcard,
       pointer,
       hover,
       trackball

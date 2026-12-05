@@ -23,6 +23,7 @@
     "./obs": "./obs-controller.js",
     "./webrtc": "./ast-webrtc-bus.js",
     "./maths-engine": "./ast-maths-engine.js",
+    "./chips": "./ast-chips.js",
     "./arcade": "./ast-arcade-runtime.js",
     "./player.css": "./player.css"
   },
@@ -33,6 +34,7 @@
     "ast-profiler.js",
     "ast-audio-speech.js",
     "ast-physics.js",
+    "ast-chips.js",
     "ast-arcade-runtime.js",
     "ast-maths-engine.js",
     "ast-expr.js",

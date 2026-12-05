@@ -1,57 +1,108 @@
 (:scene :id "mountain-elevation" :type "Slide" :oak-id "OAK-KS2-GEO-002" :title "Mountain Altitude: Elevation, Hypotenuse & Atmospheric Science" :stage "KS2/KS3 MATHS & GEOGRAPHY" :duration 16.0
   (:vars (
     (:var :name "seaLevelTemp" :val 20 :min 0 :max 35 :step 1 :unit "°C" :label "Sea Level Temperature")
-    (:var :name "peakHeight" :val 3000 :min 1000 :max 5000 :step 200 :unit "m" :label "Mountain Summit Height")
+    (:var :name "peakHeight" :val 3000 :min 1000 :max 8850 :step 100 :unit "m" :label "Mountain Summit Height")
   ))
   (:inputs (
     (:slider :var "seaLevelTemp" :label "Baseline Temperature" :min 0 :max 35 :step 1)
-    (:slider :var "peakHeight" :label "Peak Mountain Elevation" :min 1000 :max 5000 :step 200)
+    (:slider :var "peakHeight" :label "Peak Mountain Elevation" :min 1000 :max 8850 :step 100)
   ))
   (:computed (
-    (:name "summitTemp" :expr "(vars.seaLevelTemp - (vars.peakHeight / 1000) * 6.5).toFixed(1)")
-    (:name "summitPressureKpa" :expr "(101.3 * Math.exp(-vars.peakHeight / 7400)).toFixed(1)")
-    ;; Hard ceiling clamp for normalized progress:
     (:name "clampedT" :expr "Math.min(1.0, Math.max(0.0, t))")
+    (:name "curPeak" :expr "(vars.peakHeight || 3000)")
+    (:name "curAlt" :expr "Math.round(Math.min(1, Math.max(0, t)) * (vars.peakHeight || 3000))")
+    (:name "curTemp" :expr "((vars.seaLevelTemp !== undefined ? vars.seaLevelTemp : 20) - (Math.min(1, Math.max(0, t)) * ((vars.peakHeight || 3000) / 1000) * 6.5)).toFixed(1)")
+    (:name "summitTemp" :expr "((vars.seaLevelTemp !== undefined ? vars.seaLevelTemp : 20) - ((vars.peakHeight || 3000) / 1000) * 6.5).toFixed(1)")
+    (:name "summitPressureKpa" :expr "(101.3 * Math.exp(-(vars.peakHeight || 3000) / 8500)).toFixed(1)")
   ))
   (:gestures (
     (:draggable :target "#climber-beacon" :axis "xy" :min-x 180 :max-x 400 :min-y 140 :max-y 380 :invert true :seek true :tone 440)
+    (:clickable :target "#btn-camp-base" :action "seek" :val 0.0 :tone 392)
+    (:clickable :target "#btn-camp-1" :action "seek" :val 0.35 :tone 440)
+    (:clickable :target "#btn-camp-2" :action "seek" :val 0.70 :tone 523.25)
+    (:clickable :target "#btn-camp-summit" :action "seek" :val 1.0 :tone 659.25)
+    (:clickable :target "#btn-peak-nevis" :set-var "peakHeight" :val 1345 :tone 440)
+    (:clickable :target "#btn-peak-alpine" :set-var "peakHeight" :val 3000 :tone 493.88)
+    (:clickable :target "#btn-peak-blanc" :set-var "peakHeight" :val 4808 :tone 523.25)
+    (:clickable :target "#btn-peak-everest" :set-var "peakHeight" :val 8849 :tone 587.33)
   ))
   (:subtitles (
-    (:start 0.00 :end 0.30 :en "Watch the climber depart Base Camp (0m). Notice the difference between walking distance along the slope and true vertical height!" :es "¡Mira al escalador salir del campamento base (0m)! Nota la diferencia entre la distancia caminada y la altura vertical real.")
-    (:start 0.30 :end 0.65 :en "At Camp 1 (1,500m), notice the right-angled triangle! The slope is the hypotenuse, but true altitude is the vertical rise." :es "En el Campamento 1 (1,500m), ¡mira el triángulo rectángulo! La pendiente es la hipotenusa, pero la altitud real es la línea vertical.")
-    (:start 0.65 :end 1.00 :en "Approaching the 3,000m summit: temperature drops to -2°C, air pressure falls to 70 kPa, and altitude reaches peak height!" :es "¡Llegando a la cumbre de 3,000m! La temperatura baja a -2°C, la presión cae a 70 kPa y la altitud alcanza el máximo.")
+    (:start 0.00 :end 0.30 :en "Drag the mountaineer up the ridge or tap a real-world peak! Notice how walking distance along the slope differs from true vertical altitude." :es "¡Arrastra al escalador por la cresta o toca una montaña real! Observa la diferencia entre la distancia por la pendiente y la altitud vertical real.")
+    (:start 0.30 :end 0.65 :en "At Camp 1, study the right-angled triangle: the trail is the hypotenuse, the ground is the base, and true altitude is the vertical leg!" :es "En el Campamento 1, observa el triángulo rectángulo: el sendero es la hipotenusa y la altitud real es el cateto vertical.")
+    (:start 0.65 :end 1.00 :en "Above the cloud deck and freezing snowline, temperature drops 6.5°C per 1,000 m, air pressure thins, and even water boils below 100°C!" :es "Sobre las nubes y la línea de nieve, la temperatura baja 6,5°C cada 1.000 m, la presión cae y el agua hierve por debajo de 100°C.")
   ))
   (:keyframes (
-    (:t 0.00 :title "Step 1: Base Camp (0m Sea Level)" :rule "Walking distance along a hill != Vertical height! Elevation is measured straight up.")
-    (:t 0.35 :title "Step 2: Camp 1 The Ridge (1,500m)" :rule "Trigonometry link: True Altitude = Slope Distance * sin(theta). The slope is the hypotenuse!")
-    (:t 0.70 :title "Step 3: Camp 2 The Ice Shelf (2,400m)" :rule "Atmospheric Lapse Rate: Temperature drops ~6.5°C per 1,000m rise as air pressure thins.")
-    (:t 1.00 :title "Step 4: The Summit (3,000m Solved)" :rule "Summit reached! Vertical rise = 3,000m. Pythagoras proof: Base^2 + Altitude^2 = Slope^2.")
+    (:t 0.00 :title "Step 1: Base Camp (0 m Sea Level)" :rule "Walking distance along a hill ≠ Vertical altitude! Elevation is measured straight up from sea level.")
+    (:t 0.35 :title "Step 2: Camp 1 — The Ridge (35%)" :rule "Trigonometry: True Altitude = Slope Distance × sin(θ). The walking trail is always the hypotenuse!")
+    (:t 0.70 :title "Step 3: Ice Shelf & Cloud Deck (70%)" :rule "Atmospheric Lapse Rate: Temperature drops ~6.5°C per 1,000 m as air pressure and oxygen density thin.")
+    (:t 1.00 :title "Step 4: The Summit (100% Solved)" :rule "Pythagoras proof: Base² + Altitude² = Slope². Try switching peaks to compare Ben Nevis, Mont Blanc & Everest!")
   ))
   (:interactive (
     (:checkpoint :t 0.34
-      :prompt "The climber has walked 2,000m along a 30° mountain slope. What is their true vertical height above sea level?"
+      :prompt "The climber has walked 2,000 m along a 30° mountain slope. What is their true vertical height above sea level?"
       :options (
-        "1,000m (2,000m * sin(30°) = 1,000m)"
-        "2,000m (same as walking distance)"
-        "4,000m (double the distance)"
+        "1,000 m (2,000 m × sin(30°) = 1,000 m)"
+        "2,000 m (same as walking distance)"
+        "4,000 m (double the distance)"
       )
       :answer 0
-      :explanation "Walking along a slope is the hypotenuse! Vertical altitude is opposite the angle: 2,000m * sin(30°) = 1,000m."
+      :explanation "Walking along a slope is the hypotenuse! Vertical altitude is opposite the angle: 2,000 m × sin(30°) = 1,000 m."
+    )
+    (:checkpoint :t 0.78
+      :prompt "If sea level is 20°C and air cools by 6.5°C every 1,000 m, what is the temperature at 3,000 m?"
+      :options (
+        "0.5°C (20 − 3 × 6.5 = 0.5°C)"
+        "13.5°C (only cools once)"
+        "39.5°C (warmer closer to the Sun)"
+      )
+      :answer 0
+      :explanation "Even though a summit is slightly closer to the Sun, thinner air holds less heat. 3 × 6.5°C = 19.5°C drop, leaving 0.5°C!"
     )
   ))
   (:bindings (
-    (:target "#climber-beacon" :attr "transform" :expr "'translate(' + (180 + Math.min(1, t) * 220).toFixed(1) + ', ' + (380 - Math.min(1, t) * 240).toFixed(1) + ')'")
-    
-    (:target "#vertical-line" :attr "x1" :expr "180 + Math.min(1, t) * 220")
-    (:target "#vertical-line" :attr "x2" :expr "180 + Math.min(1, t) * 220")
+    ;; Climber position along ridge (exact contract: (180,380) -> (400,140))
+    (:target "#climber-beacon" :attr "transform" :expr "'translate(' + (180 + Math.min(1, Math.max(0, t)) * 220).toFixed(1) + ', ' + (380 - Math.min(1, Math.max(0, t)) * 240).toFixed(1) + ')'")
+
+    ;; Right-angle triangle geometry
+    (:target "#vertical-line" :attr "x1" :expr "180 + Math.min(1, Math.max(0, t)) * 220")
+    (:target "#vertical-line" :attr "x2" :expr "180 + Math.min(1, Math.max(0, t)) * 220")
     (:target "#vertical-line" :attr "y1" :expr "380")
-    (:target "#vertical-line" :attr "y2" :expr "380 - Math.min(1, t) * 240")
-    
+    (:target "#vertical-line" :attr "y2" :expr "380 - Math.min(1, Math.max(0, t)) * 240")
     (:target "#base-line" :attr "x1" :expr "180")
-    (:target "#base-line" :attr "x2" :expr "180 + Math.min(1, t) * 220")
-    
-    (:target "#altitude-text" :attr "textContent" :expr "'Altitude: ' + Math.round(Math.min(1, t) * (vars.peakHeight || 3000)) + ' m'")
-    (:target "#temp-text" :attr "textContent" :expr "'Temp: ' + ((vars.seaLevelTemp || 20) - (Math.min(1, t) * (vars.peakHeight / 1000) * 6.5)).toFixed(1) + ' °C'")
-    (:target "#hypotenuse-text" :attr "textContent" :expr "'Slope Distance: ' + Math.round(Math.min(1, t) * Math.sqrt(Math.pow(vars.peakHeight || 3000, 2) + Math.pow((vars.peakHeight || 3000) * 1.154, 2))) + ' m'")
+    (:target "#base-line" :attr "x2" :expr "180 + Math.min(1, Math.max(0, t)) * 220")
+    (:target "#trig-fill" :attr "points" :expr "'180,380 ' + (180 + Math.min(1, Math.max(0, t)) * 220).toFixed(1) + ',380 ' + (180 + Math.min(1, Math.max(0, t)) * 220).toFixed(1) + ',' + (380 - Math.min(1, Math.max(0, t)) * 240).toFixed(1)")
+    (:target "#right-angle-mark" :attr "x" :expr "(180 + Math.min(1, Math.max(0, t)) * 220 - 12).toFixed(1)")
+    (:target "#right-angle-mark" :attr "opacity" :expr "t > 0.08 ? 0.95 : 0")
+
+    ;; Floating vertical altitude pill beside vertical leg
+    (:target "#vert-pill" :attr "transform" :expr "'translate(' + (188 + Math.min(1, Math.max(0, t)) * 220).toFixed(1) + ', ' + (380 - Math.min(1, Math.max(0, t)) * 120).toFixed(1) + ')'")
+    (:target "#vert-pill" :attr "opacity" :expr "t > 0.10 ? 1 : 0")
+    (:target "#vert-pill-txt" :attr "textContent" :expr "Math.round(Math.min(1, Math.max(0, t)) * (vars.peakHeight || 3000)) + ' m'")
+
+    ;; Surveyor altimeter needle & scale ticks
+    (:target "#altimeter-needle" :attr "transform" :expr "'translate(0, ' + (-Math.min(1, Math.max(0, t)) * 240).toFixed(1) + ')'")
+    (:target "#scale-top-txt" :attr "textContent" :expr "Math.round(vars.peakHeight || 3000) + 'm'")
+    (:target "#scale-75-txt" :attr "textContent" :expr "Math.round((vars.peakHeight || 3000) * 0.75) + 'm'")
+    (:target "#scale-50-txt" :attr "textContent" :expr "Math.round((vars.peakHeight || 3000) * 0.5) + 'm'")
+    (:target "#scale-25-txt" :attr "textContent" :expr "Math.round((vars.peakHeight || 3000) * 0.25) + 'm'")
+    (:target "#summit-label" :attr "textContent" :expr "'Summit (' + Math.round(vars.peakHeight || 3000).toLocaleString() + ' m)'")
+
+    ;; Dynamic 0°C freezing snowline band
+    (:target "#freezing-line" :attr "y1" :expr "(380 - Math.min(1, Math.max(0, (((vars.seaLevelTemp !== undefined ? vars.seaLevelTemp : 20) / 6.5) * 1000) / (vars.peakHeight || 3000))) * 240).toFixed(1)")
+    (:target "#freezing-line" :attr "y2" :expr "(380 - Math.min(1, Math.max(0, (((vars.seaLevelTemp !== undefined ? vars.seaLevelTemp : 20) / 6.5) * 1000) / (vars.peakHeight || 3000))) * 240).toFixed(1)")
+    (:target "#freezing-pill" :attr "y" :expr "(369 - Math.min(1, Math.max(0, (((vars.seaLevelTemp !== undefined ? vars.seaLevelTemp : 20) / 6.5) * 1000) / (vars.peakHeight || 3000))) * 240).toFixed(1)")
+    (:target "#freezing-label" :attr "y" :expr "(384 - Math.min(1, Math.max(0, (((vars.seaLevelTemp !== undefined ? vars.seaLevelTemp : 20) / 6.5) * 1000) / (vars.peakHeight || 3000))) * 240).toFixed(1)")
+    (:target "#freezing-label" :attr "textContent" :expr "'0°C Snowline: ' + Math.round(((vars.seaLevelTemp !== undefined ? vars.seaLevelTemp : 20) / 6.5) * 1000) + ' m'")
+
+    ;; High-altitude stars intensify as climber rises into thin air
+    (:target "#high-stars" :attr "opacity" :expr "(0.22 + Math.min(1, Math.max(0, t)) * 0.65).toFixed(2)")
+
+    ;; Telemetry HUD readouts (preserving exact #altitude-text format)
+    (:target "#altitude-text" :attr "textContent" :expr "'Altitude: ' + Math.round(Math.min(1, Math.max(0, t)) * (vars.peakHeight || 3000)) + ' m'")
+    (:target "#hypotenuse-text" :attr "textContent" :expr "'Slope Distance: ' + Math.round(Math.min(1, Math.max(0, t)) * Math.sqrt(Math.pow(vars.peakHeight || 3000, 2) + Math.pow((vars.peakHeight || 3000) * 1.154, 2))) + ' m'")
+    (:target "#temp-text" :attr "textContent" :expr "'Temp: ' + ((vars.seaLevelTemp !== undefined ? vars.seaLevelTemp : 20) - (Math.min(1, Math.max(0, t)) * ((vars.peakHeight || 3000) / 1000) * 6.5)).toFixed(1) + ' °C'")
+    (:target "#pressure-text" :attr "textContent" :expr "'Pressure: ' + (101.3 * Math.exp(-(Math.min(1, Math.max(0, t)) * (vars.peakHeight || 3000)) / 8500)).toFixed(1) + ' kPa  •  ' + Math.round(100 * Math.exp(-(Math.min(1, Math.max(0, t)) * (vars.peakHeight || 3000)) / 8500)) + '% O₂'")
+    (:target "#boil-text" :attr "textContent" :expr "'Water Boils: ' + (100 - (Math.min(1, Math.max(0, t)) * (vars.peakHeight || 3000)) / 300).toFixed(1) + ' °C  •  Base: ' + Math.round(Math.min(1, Math.max(0, t)) * (vars.peakHeight || 3000) * 1.154) + ' m'")
+    (:target "#zone-badge" :attr "textContent" :expr "(Math.min(1, Math.max(0, t)) * (vars.peakHeight || 3000)) < 400 ? 'ZONE: VALLEY MEADOW (SEA LEVEL)' : ((Math.min(1, Math.max(0, t)) * (vars.peakHeight || 3000)) < 1600 ? 'ZONE: MONTANE PINE FOREST' : ((Math.min(1, Math.max(0, t)) * (vars.peakHeight || 3000)) < 3200 ? 'ZONE: ALPINE TREELINE & SNOW' : ((Math.min(1, Math.max(0, t)) * (vars.peakHeight || 3000)) < 5500 ? 'ZONE: GLACIAL ICE SHELF' : 'ZONE: HIGH-ALTITUDE DEATH ZONE')))")
   ))
 )

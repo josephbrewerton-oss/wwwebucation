@@ -17,6 +17,7 @@
     registryFallbacks: { file: 'ast-registry-fallbacks.js', check: () => Boolean(global.ASTSceneRegistryFallbacks) },
     parser: { file: 'ast-parser.js', check: () => typeof global.parseAst === 'function' },
     physics: { file: 'ast-physics.js', check: () => Boolean(global.VectorMicroPhysics && global.VectorVerletPhysics && global.VectorEmitterCollection) },
+    chips: { file: 'ast-chips.js', check: () => Boolean(global.ASTChipBus) },
     arcade: { file: 'ast-arcade-runtime.js', check: () => Boolean(global.ASTArcadeRuntime) },
     threeD: { file: 'ast-3d.js', check: () => Boolean(global.AST3DEngine) },
     fileIngest: { file: 'ast-file-ingest.js', check: () => Boolean(global.ASTFileIngest) },
@@ -143,9 +144,17 @@
     return global.AST3DEngine || (typeof window !== 'undefined' ? window.AST3DEngine : null) || null;
   }
 
+  async function ensureChips() {
+    await loadKeys(['chips']);
+    return global.ASTChipBus || (typeof window !== 'undefined' ? window.ASTChipBus : null) || null;
+  }
+
   async function ensureArcade(engine) {
-    await loadKeys(['arcade']);
+    await loadKeys(['chips', 'arcade']);
     const _Arcade = global.ASTArcadeRuntime || (typeof window !== 'undefined' ? window.ASTArcadeRuntime : null);
+    if (_Arcade && typeof _Arcade.registerWithGestures === 'function') {
+      _Arcade.registerWithGestures();
+    }
     if (engine && _Arcade && !engine.arcade) {
       engine.arcade = new _Arcade(engine);
     }
@@ -290,6 +299,7 @@
     ensureRegistryFallbacks,
     ensureParser,
     ensurePhysics,
+    ensureChips,
     ensureArcade,
     ensure3D,
     ensureFileIngest,

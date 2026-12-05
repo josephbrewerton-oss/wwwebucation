@@ -193,6 +193,190 @@
     return false;
   }
 
+  function _resolveDragModeHandler(host, mode) {
+    if (!mode) return null;
+    if (host._customDragModes && host._customDragModes.has(mode)) {
+      return host._customDragModes.get(mode);
+    }
+    const ctor = (host && host.constructor && host.constructor._customDragModes)
+      ? host.constructor
+      : (global.ASTDirectGestureSubsystem || (typeof window !== 'undefined' ? window.ASTDirectGestureSubsystem : null));
+    if (ctor && ctor._customDragModes && ctor._customDragModes.has(mode)) {
+      return ctor._customDragModes.get(mode);
+    }
+    return null;
+  }
+
+  function _collectMatchingKeys(host, cache, e, out) {
+    out.length = 0;
+    if (!cache) return out;
+    const byCode = cache.keysByCode;
+    const byKey = cache.keysByKey;
+    const wild = cache.keysWildcard;
+    if (!byCode && !byKey) {
+      const keyGestures = cache.keys || [];
+      for (let i = 0; i < keyGestures.length; i++) {
+        const g = keyGestures[i];
+        if (host._gestureMatchesKey(g, e)) out.push(g);
+      }
+      return out;
+    }
+    if (e.code && byCode) {
+      const bucket = byCode.get(e.code);
+      if (bucket) {
+        for (let i = 0; i < bucket.length; i++) {
+          const g = bucket[i];
+          if (host._gestureMatchesKey(g, e)) out.push(g);
+        }
+      }
+    }
+    if (e.key && byKey) {
+      const bucket = byKey.get(String(e.key).toLowerCase());
+      if (bucket) {
+        for (let i = 0; i < bucket.length; i++) {
+          const g = bucket[i];
+          if (out.indexOf(g) === -1 && host._gestureMatchesKey(g, e)) out.push(g);
+        }
+      }
+    }
+    if (wild && wild.length > 0) {
+      for (let i = 0; i < wild.length; i++) {
+        const g = wild[i];
+        if (out.indexOf(g) === -1 && host._gestureMatchesKey(g, e)) out.push(g);
+      }
+    }
+    return out;
+  }
+
+  function _findUniversalKeyRule(host, e) {
+    const profile = host.playerProfile;
+    const list = profile && profile.universalKeys;
+    if (!Array.isArray(list) || list.length === 0) return null;
+    if (profile._uKeyIndexSource !== list || profile._uKeyIndexLen !== list.length) {
+      const byCode = new Map();
+      const byKey = new Map();
+      const rest = [];
+      const add = (m, k, r) => {
+        let b = m.get(k);
+        if (!b) { b = []; m.set(k, b); }
+        b.push(r);
+      };
+      for (let i = 0; i < list.length; i++) {
+        const r = list[i];
+        if (r && r.code) add(byCode, r.code, r);
+        else if (r && r.key) add(byKey, String(r.key).toLowerCase(), r);
+        else if (r) rest.push(r);
+      }
+      profile._uKeyByCode = byCode;
+      profile._uKeyByKey = byKey;
+      profile._uKeyRest = rest;
+      profile._uKeyIndexSource = list;
+      profile._uKeyIndexLen = list.length;
+    }
+    const checkBucket = (bucket) => {
+      if (!bucket) return null;
+      for (let i = 0; i < bucket.length; i++) {
+        const rule = bucket[i];
+        if (rule.switch && !host._isControlEnabled(rule.switch)) continue;
+        if (host._gestureMatchesKey(rule, e)) return rule;
+      }
+      return null;
+    };
+    return (e.code && checkBucket(profile._uKeyByCode.get(e.code)))
+      || (e.key && checkBucket(profile._uKeyByKey.get(String(e.key).toLowerCase())))
+      || checkBucket(profile._uKeyRest)
+      || null;
+  }
+
+  function _applyPrimaryVarAction(host, rule, scene, mode) {
+    if (mode === 'step') {
+      const delta = typeof rule.delta === 'number' ? rule.delta : 1;
+      const btnSelector = delta > 0 ? '#btn-next-page, #btn-next' : '#btn-prev-page, #btn-prev';
+      const navBtn = document.querySelector(btnSelector);
+      if (navBtn && !navBtn.disabled && navBtn.offsetParent !== null) {
+        navBtn.click();
+        if (typeof rule.tone === 'number') host.playAudioTone(rule.tone, 'triangle', 0.04, 0.12);
+        return true;
+      }
+    }
+    const primary = host._findPrimarySteppedVar(scene);
+    if (!primary || !host.engine.vars) return false;
+    const cur = typeof host.engine.vars[primary.name] === 'number' ? host.engine.vars[primary.name] : primary.min;
+    let next = cur;
+    if (mode === 'step') {
+      const delta = typeof rule.delta === 'number' ? rule.delta : 1;
+      next = Math.max(primary.min, Math.min(primary.max, cur + delta));
+    } else if (mode === 'set') {
+      const targetVal = typeof rule.val === 'number' ? rule.val : primary.min;
+      if (targetVal < primary.min || targetVal > primary.max) return false;
+      next = targetVal;
+    } else if (mode === 'min') {
+      next = primary.min;
+    } else if (mode === 'max') {
+      next = primary.max;
+    } else {
+      return false;
+    }
+    host._writeEngineVar(primary.name, next);
+    if (typeof host.engine.applyBindings === 'function') {
+      host.engine.applyBindings(host.engine.progress || 0, 0, false);
+    }
+    if (typeof rule.tone === 'number') {
+      host.playAudioTone(rule.tone, 'triangle', 0.04, 0.12);
+    }
+    return true;
+  }
+
+  const UNIVERSAL_ACTION_HANDLERS = Object.assign(Object.create(null), {
+    'toggle-play': function () {
+      if (typeof this.engine.togglePlay === 'function') { this.engine.togglePlay(); return true; }
+      if (this.engine.isPlaying && typeof this.engine.pause === 'function') { this.engine.pause(); return true; }
+      if (!this.engine.isPlaying && typeof this.engine.play === 'function') { this.engine.play(); return true; }
+      return false;
+    },
+    'toggle-pen': function () {
+      if (!this._isControlEnabled('whiteboard')) return false;
+      this.togglePen();
+      return true;
+    },
+    'toggle-xray': function () {
+      if (!this._isControlEnabled('xray')) return false;
+      this.isXRayActive = !this.isXRayActive;
+      const xrayBtn = document.getElementById('stage-hud-xray-btn');
+      if (xrayBtn) {
+        xrayBtn.style.background = this.isXRayActive ? '#38bdf8' : 'rgba(255, 255, 255, 0.08)';
+        xrayBtn.style.color = this.isXRayActive ? '#090d16' : '#ffffff';
+      }
+      if (!this.isXRayActive) this.hideXRayPopup();
+      this.playAudioTone(this.isXRayActive ? 784 : 392, 'sine', 0.08);
+      return true;
+    },
+    'toggle-audio': function () {
+      if (!this._isControlEnabled('audio')) return false;
+      this.sonificationEnabled = !this.sonificationEnabled;
+      const soundBtn = document.getElementById('stage-hud-sound-btn');
+      if (soundBtn) {
+        soundBtn.textContent = this.sonificationEnabled ? '🔊' : '🔇';
+        soundBtn.style.opacity = this.sonificationEnabled ? '1.0' : '0.5';
+      }
+      if (this.sonificationEnabled) this.playAudioTone(523, 'sine', 0.05);
+      return true;
+    },
+    'reset-vars': function () {
+      if (typeof this.engine.resetVars !== 'function') return false;
+      this.engine.resetVars();
+      if (typeof this.engine.applyBindings === 'function') {
+        this.engine.applyBindings(this.engine.progress || 0, 0, false);
+      }
+      this._playNamedTone('release');
+      return true;
+    },
+    'step-primary-var': function (rule, scene) { return _applyPrimaryVarAction(this, rule, scene, 'step'); },
+    'set-primary-var':  function (rule, scene) { return _applyPrimaryVarAction(this, rule, scene, 'set'); },
+    'jump-primary-min': function (rule, scene) { return _applyPrimaryVarAction(this, rule, scene, 'min'); },
+    'jump-primary-max': function (rule, scene) { return _applyPrimaryVarAction(this, rule, scene, 'max'); }
+  });
+
   function _executeUniversalKeyRule(rule, scene) {
     if (!rule || !this.engine) return false;
     const action = rule.action;
@@ -205,110 +389,9 @@
       return customHandler.call(this, rule, scene, this) !== false;
     }
 
-    if (action === 'toggle-play') {
-      if (typeof this.engine.togglePlay === 'function') {
-        this.engine.togglePlay();
-        return true;
-      }
-      if (this.engine.isPlaying && typeof this.engine.pause === 'function') {
-        this.engine.pause();
-        return true;
-      }
-      if (!this.engine.isPlaying && typeof this.engine.play === 'function') {
-        this.engine.play();
-        return true;
-      }
-      return false;
-    }
-
-    if (action === 'toggle-pen') {
-      if (this._isControlEnabled('whiteboard')) {
-        this.togglePen();
-        return true;
-      }
-      return false;
-    }
-
-    if (action === 'toggle-xray') {
-      if (!this._isControlEnabled('xray')) return false;
-      this.isXRayActive = !this.isXRayActive;
-      const xrayBtn = document.getElementById('stage-hud-xray-btn');
-      if (xrayBtn) {
-        xrayBtn.style.background = this.isXRayActive ? '#38bdf8' : 'rgba(255, 255, 255, 0.08)';
-        xrayBtn.style.color = this.isXRayActive ? '#090d16' : '#ffffff';
-      }
-      if (!this.isXRayActive) this.hideXRayPopup();
-      this.playAudioTone(this.isXRayActive ? 784 : 392, 'sine', 0.08);
-      return true;
-    }
-
-    if (action === 'toggle-audio') {
-      if (!this._isControlEnabled('audio')) return false;
-      this.sonificationEnabled = !this.sonificationEnabled;
-      const soundBtn = document.getElementById('stage-hud-sound-btn');
-      if (soundBtn) {
-        soundBtn.textContent = this.sonificationEnabled ? '🔊' : '🔇';
-        soundBtn.style.opacity = this.sonificationEnabled ? '1.0' : '0.5';
-      }
-      if (this.sonificationEnabled) this.playAudioTone(523, 'sine', 0.05);
-      return true;
-    }
-
-    if (action === 'reset-vars') {
-      if (typeof this.engine.resetVars === 'function') {
-        this.engine.resetVars();
-        if (typeof this.engine.applyBindings === 'function') {
-          this.engine.applyBindings(this.engine.progress || 0, 0, false);
-        }
-        this._playNamedTone('release');
-        return true;
-      }
-      return false;
-    }
-
-    // Check standard DOM prev/next buttons first if present for step-primary-var
-    if (action === 'step-primary-var') {
-      const delta = typeof rule.delta === 'number' ? rule.delta : 1;
-      const btnSelector = delta > 0 ? '#btn-next-page, #btn-next' : '#btn-prev-page, #btn-prev';
-      const navBtn = document.querySelector(btnSelector);
-      if (navBtn && !navBtn.disabled && navBtn.offsetParent !== null) {
-        navBtn.click();
-        if (typeof rule.tone === 'number') this.playAudioTone(rule.tone, 'triangle', 0.04, 0.12);
-        return true;
-      }
-    }
-
-    const primary = this._findPrimarySteppedVar(scene);
-    if (!primary || !this.engine.vars) return false;
-
-    const cur = typeof this.engine.vars[primary.name] === 'number'
-      ? this.engine.vars[primary.name]
-      : primary.min;
-    let next = cur;
-
-    if (action === 'step-primary-var') {
-      const delta = typeof rule.delta === 'number' ? rule.delta : 1;
-      next = Math.max(primary.min, Math.min(primary.max, cur + delta));
-    } else if (action === 'set-primary-var') {
-      const targetVal = typeof rule.val === 'number' ? rule.val : primary.min;
-      if (targetVal < primary.min || targetVal > primary.max) return false;
-      next = targetVal;
-    } else if (action === 'jump-primary-min') {
-      next = primary.min;
-    } else if (action === 'jump-primary-max') {
-      next = primary.max;
-    } else {
-      return false;
-    }
-
-    this._writeEngineVar(primary.name, next);
-    if (typeof this.engine.applyBindings === 'function') {
-      this.engine.applyBindings(this.engine.progress || 0, 0, false);
-    }
-    if (typeof rule.tone === 'number') {
-      this.playAudioTone(rule.tone, 'triangle', 0.04, 0.12);
-    }
-    return true;
+    // 1. O(1) Universal Key Jump Table
+    const handler = UNIVERSAL_ACTION_HANDLERS[action];
+    return typeof handler === 'function' ? handler.call(this, rule, scene) : false;
   }
 
   function _isEditableEventTarget(target) {
@@ -369,17 +452,9 @@
 
     if (!scene || !this.engine.vars) return;
 
-    // Priority 2: Cartridge Explicit (:key ...) Rules (cached per mounted scene)
+    // Priority 2: Cartridge Explicit (:key ...) Rules (O(1) indexed per mounted scene)
     const cache = this._getSceneGestureCache(scene);
-    const keyGestures = cache.keys;
-    const matchingKeys = this._keyMatchedScratch || (this._keyMatchedScratch = []);
-    matchingKeys.length = 0;
-    for (let i = 0; i < keyGestures.length; i++) {
-      const g = keyGestures[i];
-      if (this._gestureMatchesKey(g, e)) {
-        matchingKeys.push(g);
-      }
-    }
+    const matchingKeys = _collectMatchingKeys(this, cache, e, this._keyMatchedScratch || (this._keyMatchedScratch = []));
 
     if (matchingKeys.length > 0) {
       e.preventDefault();
@@ -526,10 +601,7 @@
     if (!this._isControlEnabled('player-keys')) {
       return;
     }
-    const universalMatch = this.playerProfile.universalKeys.find(rule => {
-      if (rule.switch && !this._isControlEnabled(rule.switch)) return false;
-      return this._gestureMatchesKey(rule, e);
-    });
+    const universalMatch = _findUniversalKeyRule(this, e);
 
     if (universalMatch) {
       if (e.repeat) {
@@ -579,15 +651,7 @@
 
     const scene = this.engine && this.engine.scene;
     if (scene) {
-      const keyGestures = this._getSceneGestureCache(scene).keys;
-      const matchingKeys = this._keyMatchedScratch || (this._keyMatchedScratch = []);
-      matchingKeys.length = 0;
-      for (let i = 0; i < keyGestures.length; i++) {
-        const g = keyGestures[i];
-        if (this._gestureMatchesKey(g, e)) {
-          matchingKeys.push(g);
-        }
-      }
+      const matchingKeys = _collectMatchingKeys(this, this._getSceneGestureCache(scene), e, this._keyMatchedScratch || (this._keyMatchedScratch = []));
       if (matchingKeys.length > 0 && typeof e.stopImmediatePropagation === 'function') {
         e.stopImmediatePropagation();
       }
@@ -1172,6 +1236,7 @@
             y: initY,
             initVarVal
           };
+          this._genericDragCfg = _buildGenericDragCfg(this, genTarget);
           this._playNamedTone('grab');
         } else if (target.getAttribute('data-draggable') === 'rotate' || target.closest('[data-draggable="rotate"]')) {
           const rotTarget = target.getAttribute('data-draggable') === 'rotate' ? target : target.closest('[data-draggable="rotate"]');
@@ -1220,56 +1285,96 @@
     }
 
     const latestEv = eventsToProcess[eventsToProcess.length - 1];
-    const svgPt = this.screenToSvg(latestEv.clientX, latestEv.clientY);
 
     if (this.isDragging && this.dragTarget) {
       e.preventDefault();
-
-      if (this.dragMode === 'bind-input') {
-        this.handleBindInputDrag(this.dragTarget, svgPt);
-      } else if (this.dragMode === 'generic') {
-        this.handleGenericDrag(this.dragTarget, svgPt);
-      } else if (this.dragMode === 'rotate') {
-        this.handleRotateDrag(this.dragTarget, svgPt);
-      } else if (this.dragMode === 'trackball') {
+      if (this.dragMode === 'trackball') {
         this.handleTrackballDrag(e);
-      } else if (this.dragMode === 'match-board' && this._activeMatchBoard) {
-        const start = this._matchDragStartSvg || svgPt;
-        const dx = svgPt.x - start.x;
-        const dy = svgPt.y - start.y;
-        if (!this._matchDragMoved && (dx * dx + dy * dy) >= 25) {
-          this._matchDragMoved = true;
-        }
-        if (this._matchDragMoved) {
-          this._activeMatchBoard.moveDrag(svgPt.x, svgPt.y);
+        return;
+      }
+      const svgPt = this.screenToSvg(latestEv.clientX, latestEv.clientY);
+      const moveHandler = DRAG_MOVE_HANDLERS[this.dragMode];
+      if (typeof moveHandler === 'function') {
+        moveHandler.call(this, this.dragTarget, svgPt, latestEv);
+      } else {
+        const customDrag = _resolveDragModeHandler(this, this.dragMode);
+        if (customDrag && typeof customDrag.onMove === 'function') {
+          customDrag.onMove.call(this, svgPt, latestEv, this);
         }
       }
-    } else {
-      if (this.engine && this.engine.scene) {
-        _updateHoverStates.call(this, e.target, this.engine.scene);
-      }
-      if (this.isXRayActive && this._isControlEnabled('xray')) {
-        const pedNode = e.target && typeof e.target.closest === 'function' ? e.target.closest('[data-pedagogical]') : null;
-        if (pedNode) {
-          this.showXRayPopup(pedNode.getAttribute('data-pedagogical'), svgPt.x, svgPt.y, pedNode);
-        } else {
-          this.hideXRayPopup();
-        }
+      return;
+    }
+
+    // Hover states run on DOM targets without needing an SVG CTM inverse matrix multiply
+    if (this.engine && this.engine.scene) {
+      _updateHoverStates.call(this, e.target, this.engine.scene);
+    }
+
+    const xrayNeedsPt = this.isXRayActive && this._isControlEnabled('xray');
+    const mediaNeedsPt = Boolean(this._mediaInputSinks && this._mediaInputSinks.size > 0 && typeof this.routeMediaInputEvent === 'function');
+    let rayDue = false;
+    let rayNow = 0;
+    if (this.engine && typeof this.engine.updateCursorRay === 'function') {
+      rayNow = performance.now();
+      if (!this._lastRayCastTime || (rayNow - this._lastRayCastTime > 120)) {
+        rayDue = true;
       }
     }
 
-    if (!this.isDrawing && !this.isDragging && typeof this.routeMediaInputEvent === 'function') {
+    // Hot-path optimization: skip expensive getScreenCTM().inverse() on idle mousemove
+    if (!xrayNeedsPt && !mediaNeedsPt && !rayDue) {
+      return;
+    }
+
+    const svgPt = this.screenToSvg(latestEv.clientX, latestEv.clientY);
+
+    if (xrayNeedsPt) {
+      const pedNode = e.target && typeof e.target.closest === 'function' ? e.target.closest('[data-pedagogical]') : null;
+      if (pedNode) {
+        this.showXRayPopup(pedNode.getAttribute('data-pedagogical'), svgPt.x, svgPt.y, pedNode);
+      } else {
+        this.hideXRayPopup();
+      }
+    }
+
+    if (mediaNeedsPt) {
       this.routeMediaInputEvent('pointermove', latestEv, svgPt);
     }
 
-    if (this.engine && typeof this.engine.updateCursorRay === 'function' && !this.isDrawing && !this.isDragging) {
-      const now = performance.now();
-      if (!this._lastRayCastTime || (now - this._lastRayCastTime > 120)) {
-        this._lastRayCastTime = now;
-        this.engine.updateCursorRay(svgPt.x, svgPt.y);
-      }
+    if (rayDue) {
+      this._lastRayCastTime = rayNow;
+      this.engine.updateCursorRay(svgPt.x, svgPt.y);
     }
   }
+
+  const DRAG_MOVE_HANDLERS = Object.assign(Object.create(null), {
+    'bind-input': function (target, svgPt) { this.handleBindInputDrag(target, svgPt); },
+    'generic':    function (target, svgPt) { this.handleGenericDrag(target, svgPt); },
+    'rotate':     function (target, svgPt) { this.handleRotateDrag(target, svgPt); }
+  });
+
+  const DRAG_END_HANDLERS = Object.assign(Object.create(null), {
+    'bind-input': function (target) {
+      target.style.cursor = 'grab';
+      this._playNamedTone('release');
+    },
+    'generic': function (target) {
+      const axis = (this._genericDragCfg && this._genericDragCfg.axis) || target.getAttribute('data-gesture-axis') || 'xy';
+      target.style.cursor = axis === 'y' ? 'ns-resize' : (axis === 'x' ? 'ew-resize' : 'grab');
+      this._playNamedTone('release');
+      if (this.engine && !this.engine.isPlaying && this._wasPlayingBeforeDrag) {
+        this.engine.play();
+      }
+    },
+    'rotate': function (target) {
+      if (target) target.style.cursor = 'grab';
+      this._playNamedTone('release');
+    },
+    'trackball': function (target) {
+      if (target && target !== this.stageSvg) target.style.cursor = 'grab';
+      this._playNamedTone('release');
+    }
+  });
 
   function handlePointerUp(e) {
     const pointerId = e && e.pointerId !== undefined ? e.pointerId : 'mouse';
@@ -1289,60 +1394,24 @@
     }
 
     if (this.isDragging && this.dragTarget) {
-      if (this.dragMode === 'bind-input') {
-        this.dragTarget.style.cursor = 'grab';
-        this._playNamedTone('release');
-      } else if (this.dragMode === 'generic') {
-        const axis = this.dragTarget.getAttribute('data-gesture-axis') || 'xy';
-        this.dragTarget.style.cursor = axis === 'y' ? 'ns-resize' : (axis === 'x' ? 'ew-resize' : 'grab');
-        this._playNamedTone('release');
-        if (this.engine && !this.engine.isPlaying && this._wasPlayingBeforeDrag) {
-          this.engine.play();
-        }
-      } else if (this.dragMode === 'rotate') {
-        if (this.dragTarget) this.dragTarget.style.cursor = 'grab';
-        this._playNamedTone('release');
-      } else if (this.dragMode === 'trackball') {
-        if (this.dragTarget && this.dragTarget !== this.stageSvg) this.dragTarget.style.cursor = 'grab';
-        this._playNamedTone('release');
-      } else if (this.dragMode === 'match-board' && this._activeMatchBoard) {
-        const mb = this._activeMatchBoard;
-        const itemId = this._activeMatchItemId;
-        const wasMoved = Boolean(this._matchDragMoved);
-        this._activeMatchBoard = null;
-        this._activeMatchItemId = null;
-        this._matchDragMoved = false;
-        this._matchDragStartSvg = null;
-        if (wasMoved) {
-          const upPt = (e && typeof e.clientX === 'number') ? this.screenToSvg(e.clientX, e.clientY) : null;
-          const res = mb.endDrag(upPt ? upPt.x : NaN, upPt ? upPt.y : NaN);
-          if (res && res.complete) {
-            this._playToneSpec('523.25,659.25,783.99,1046.50');
-            if (typeof this._speakDeclarativeText === 'function') {
-              this._speakDeclarativeText('Brilliant work! Every label is matched correctly.');
-            }
-          } else if (res && res.bounced) {
-            this._playToneSpec('220,185');
-          } else if (res && res.placed) {
-            this._playToneSpec(res.correct ? '587.33,783.99' : '493.88');
-          } else {
-            this._playToneSpec('330');
-          }
-        } else {
-          mb.cancelDragToggleSelect(itemId);
-        }
-        if (this.engine && typeof this.engine.applyBindings === 'function') {
-          this.engine.applyBindings(this.engine.progress || 0, 0, false);
+      const endHandler = DRAG_END_HANDLERS[this.dragMode];
+      if (typeof endHandler === 'function') {
+        endHandler.call(this, this.dragTarget, e);
+      } else {
+        const customDrag = _resolveDragModeHandler(this, this.dragMode);
+        if (customDrag && typeof customDrag.onEnd === 'function') {
+          customDrag.onEnd.call(this, e, this);
         }
       }
 
       this.isDragging = false;
       this.dragTarget = null;
       this.dragMode = null;
+      this._genericDragCfg = null;
       this._wasPlayingBeforeDrag = false;
     }
 
-    if (typeof this.routeMediaInputEvent === 'function') {
+    if (this._mediaInputSinks && this._mediaInputSinks.size > 0 && typeof this.routeMediaInputEvent === 'function') {
       const upPt = e && typeof e.clientX === 'number' ? this.screenToSvg(e.clientX, e.clientY) : null;
       this.routeMediaInputEvent('pointerup', e, upPt);
     }
@@ -1459,9 +1528,7 @@
     }
   }
 
-  function handleGenericDrag(target, svgPt) {
-    if (!target) return;
-
+  function _buildGenericDragCfg(host, target) {
     const axis = target.getAttribute('data-gesture-axis') || 'xy';
     const minX = parseFloat(target.getAttribute('data-gesture-min-x') || '0');
     const maxX = parseFloat(target.getAttribute('data-gesture-max-x') || '800');
@@ -1475,7 +1542,54 @@
     const isInverted = target.getAttribute('data-gesture-invert') === 'true';
     const isRelative = target.getAttribute('data-gesture-relative') === 'true';
     const isSeek = target.getAttribute('data-gesture-seek') === 'true';
-    const dragTone = target.getAttribute('data-gesture-tone');
+    const dragToneRaw = target.getAttribute('data-gesture-tone');
+    const dragToneHz = dragToneRaw ? parseFloat(dragToneRaw) : NaN;
+
+    let vMin = 0;
+    let vMax = 100;
+    let stepVal = (!Number.isNaN(attrStep) && attrStep > 0) ? attrStep : 1;
+    if (varName) {
+      let foundConfig = false;
+      const sceneInputs = host.engine && host.engine.scene && host.engine.scene.inputs;
+      if (Array.isArray(sceneInputs)) {
+        for (let i = 0; i < sceneInputs.length; i++) {
+          const inp = sceneInputs[i];
+          if (inp && inp.var === varName) {
+            if (typeof inp.min === 'number') vMin = inp.min;
+            if (typeof inp.max === 'number') vMax = inp.max;
+            if (typeof inp.step === 'number' && Number.isNaN(attrStep)) stepVal = inp.step;
+            foundConfig = true;
+            break;
+          }
+        }
+      }
+      if (!foundConfig && host.engine && host.engine.scene && host.engine.scene.vars) {
+        const rawVar = host.engine.scene.vars[varName];
+        if (rawVar && typeof rawVar === 'object') {
+          if (typeof rawVar.min === 'number') vMin = rawVar.min;
+          if (typeof rawVar.max === 'number') vMax = rawVar.max;
+          if (typeof rawVar.step === 'number' && Number.isNaN(attrStep)) stepVal = rawVar.step;
+        }
+      }
+    }
+    const decimals = Math.min(6, (String(stepVal).split('.')[1] || '').length);
+    return {
+      target, axis, minX, maxX, minY, maxY,
+      hasBoundsX: !Number.isNaN(minX) && !Number.isNaN(maxX) && maxX > minX,
+      hasBoundsY: !Number.isNaN(minY) && !Number.isNaN(maxY) && maxY > minY,
+      varName, varX, varY, vMin, vMax, stepVal, decimals,
+      isInverted, isRelative, isSeek, dragToneHz
+    };
+  }
+
+  function handleGenericDrag(target, svgPt) {
+    if (!target) return;
+
+    const cfg = (this._genericDragCfg && this._genericDragCfg.target === target)
+      ? this._genericDragCfg
+      : _buildGenericDragCfg(this, target);
+
+    const { axis, minX, maxX, minY, maxY, hasBoundsX, hasBoundsY, varName, varX, varY, vMin, vMax, stepVal, decimals, isInverted, isRelative, isSeek, dragToneHz } = cfg;
 
     const initTx = (this.targetInitial && this.targetInitial.initTx) || 0;
     const initTy = (this.targetInitial && this.targetInitial.initTy) || 0;
@@ -1490,33 +1604,27 @@
     let effectiveX = targetTx;
     let effectiveY = targetTy;
 
-    const hasBoundsX = !Number.isNaN(minX) && !Number.isNaN(maxX) && maxX > minX;
     const useAbsX = hasBoundsX && initTx === 0 && minX >= 0 && initX >= minX - 20;
-    if (axis === 'x' || axis === 'xy') {
-      if (hasBoundsX) {
-        if (useAbsX) {
-          const absX = Math.max(minX, Math.min(maxX, initX + dx));
-          targetTx = absX - initX;
-          effectiveX = absX;
-        } else {
-          targetTx = Math.max(minX, Math.min(maxX, targetTx));
-          effectiveX = targetTx;
-        }
+    if ((axis === 'x' || axis === 'xy') && hasBoundsX) {
+      if (useAbsX) {
+        const absX = Math.max(minX, Math.min(maxX, initX + dx));
+        targetTx = absX - initX;
+        effectiveX = absX;
+      } else {
+        targetTx = Math.max(minX, Math.min(maxX, targetTx));
+        effectiveX = targetTx;
       }
     }
 
-    const hasBoundsY = !Number.isNaN(minY) && !Number.isNaN(maxY) && maxY > minY;
     const useAbsY = hasBoundsY && initTy === 0 && minY >= 0 && initY >= minY - 20;
-    if (axis === 'y' || axis === 'xy') {
-      if (hasBoundsY) {
-        if (useAbsY) {
-          const absY = Math.max(minY, Math.min(maxY, initY + dy));
-          targetTy = absY - initY;
-          effectiveY = absY;
-        } else {
-          targetTy = Math.max(minY, Math.min(maxY, targetTy));
-          effectiveY = targetTy;
-        }
+    if ((axis === 'y' || axis === 'xy') && hasBoundsY) {
+      if (useAbsY) {
+        const absY = Math.max(minY, Math.min(maxY, initY + dy));
+        targetTy = absY - initY;
+        effectiveY = absY;
+      } else {
+        targetTy = Math.max(minY, Math.min(maxY, targetTy));
+        effectiveY = targetTy;
       }
     }
 
@@ -1525,35 +1633,27 @@
     }
 
     if (varX && axis !== 'y') {
-      let coordX;
-      if (initTx !== 0 || (hasBoundsX && minX < 0) || useAbsX) {
-        coordX = effectiveX;
-      } else {
-        coordX = hasBoundsX ? Math.max(minX, Math.min(maxX, svgPt.x)) : svgPt.x;
-      }
+      const coordX = (initTx !== 0 || (hasBoundsX && minX < 0) || useAbsX)
+        ? effectiveX
+        : (hasBoundsX ? Math.max(minX, Math.min(maxX, svgPt.x)) : svgPt.x);
       this._writeEngineVar(varX, Math.round(coordX));
     }
 
     if (varY && axis !== 'x') {
-      let coordY;
-      if (initTy !== 0 || (hasBoundsY && minY < 0) || useAbsY) {
-        coordY = effectiveY;
-      } else {
-        coordY = hasBoundsY ? Math.max(minY, Math.min(maxY, svgPt.y)) : svgPt.y;
-      }
+      const coordY = (initTy !== 0 || (hasBoundsY && minY < 0) || useAbsY)
+        ? effectiveY
+        : (hasBoundsY ? Math.max(minY, Math.min(maxY, svgPt.y)) : svgPt.y);
       this._writeEngineVar(varY, Math.round(coordY));
     }
 
     let ratio;
     if (axis === 'xy' && isSeek && hasBoundsX && hasBoundsY) {
-      const sx = minX;
-      const ex = maxX;
       const sy = isInverted ? maxY : minY;
       const ey = isInverted ? minY : maxY;
-      const segDx = ex - sx;
+      const segDx = maxX - minX;
       const segDy = ey - sy;
       const segLenSq = (segDx * segDx + segDy * segDy) || 1;
-      const px = (initTx !== 0 ? initTx + dx : svgPt.x) - sx;
+      const px = (initTx !== 0 ? initTx + dx : svgPt.x) - minX;
       const py = (initTy !== 0 ? initTy + dy : svgPt.y) - sy;
       ratio = Math.max(0, Math.min(1, (px * segDx + py * segDy) / segLenSq));
     } else {
@@ -1564,31 +1664,6 @@
     }
 
     if (varName) {
-      let vMin = 0;
-      let vMax = 100;
-      let stepVal = (!Number.isNaN(attrStep) && attrStep > 0) ? attrStep : 1;
-      let foundConfig = false;
-
-      const sceneInputs = this.engine && this.engine.scene && this.engine.scene.inputs;
-      if (Array.isArray(sceneInputs)) {
-        const inp = sceneInputs.find(i => i && i.var === varName);
-        if (inp) {
-          if (typeof inp.min === 'number') vMin = inp.min;
-          if (typeof inp.max === 'number') vMax = inp.max;
-          if (typeof inp.step === 'number' && Number.isNaN(attrStep)) stepVal = inp.step;
-          foundConfig = true;
-        }
-      }
-
-      if (!foundConfig && this.engine && this.engine.scene && this.engine.scene.vars) {
-        const rawVar = this.engine.scene.vars[varName];
-        if (rawVar && typeof rawVar === 'object') {
-          if (typeof rawVar.min === 'number') vMin = rawVar.min;
-          if (typeof rawVar.max === 'number') vMax = rawVar.max;
-          if (typeof rawVar.step === 'number' && Number.isNaN(attrStep)) stepVal = rawVar.step;
-        }
-      }
-
       let mapped;
       if (isRelative && this.targetInitial && typeof this.targetInitial.initVarVal === 'number') {
         const spanPx = axis === 'y' ? ((maxY - minY) || 1) : ((maxX - minX) || 1);
@@ -1597,21 +1672,17 @@
       } else {
         mapped = vMin + ratio * (vMax - vMin);
       }
-      const rawStepped = stepVal > 0
-        ? (vMin + Math.round((mapped - vMin) / stepVal) * stepVal)
-        : mapped;
+      const rawStepped = stepVal > 0 ? (vMin + Math.round((mapped - vMin) / stepVal) * stepVal) : mapped;
       const clampedVal = Math.max(vMin, Math.min(vMax, rawStepped));
-      const decimals = (String(stepVal).split('.')[1] || '').length;
-      const finalVal = Number(clampedVal.toFixed(Math.min(6, decimals)));
+      const finalVal = Number(clampedVal.toFixed(decimals));
       const prevVal = this.engine && this.engine.vars ? this.engine.vars[varName] : undefined;
       this._writeEngineVar(varName, finalVal);
 
-      if (dragTone && finalVal !== prevVal && typeof this.playAudioTone === 'function') {
+      if (!Number.isNaN(dragToneHz) && finalVal !== prevVal && typeof this.playAudioTone === 'function') {
         const now = Date.now();
         if (!this._lastDragToneAt || now - this._lastDragToneAt > 45) {
           this._lastDragToneAt = now;
-          const hz = parseFloat(dragTone);
-          if (!Number.isNaN(hz)) this.playAudioTone(hz, 'triangle', 0.04, 0.1);
+          this.playAudioTone(dragToneHz, 'triangle', 0.04, 0.1);
         }
       }
     }

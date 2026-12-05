@@ -2931,13 +2931,23 @@
       this._ledRed = 0;
       this._ledGreen = 0;
 
-      // Silicon IC internal state (NE555 RC capacitor, CD4017 counter, pin LED states)
+      // Silicon IC state backed by reusable ASTChipBus (flat Float32Array(8) pin registers)
       this._cap555 = 0.34;
       this._out555 = 1;
       this._counterStep = 0;
       this._counterAccum = 0;
       this._prevMorseDown = false;
       this._icPinLevels = new Float32Array(8);
+      const _ChipBusCtor = global.ASTChipBus || (typeof window !== 'undefined' ? window.ASTChipBus : null);
+      this.chipBus = _ChipBusCtor ? new _ChipBusCtor(null) : null;
+      if (this.chipBus) {
+        this.chipBus.addChip('ne555', 'ne555', { initialCap: 0.34, initialOut: 1 });
+        this.chipBus.addChip('74hc00', '74hc00');
+        this.chipBus.addChip('74hc86', '74hc86');
+        this.chipBus.addChip('cd4017', 'cd4017', { stages: 4 });
+        this.chipBus.addChip('lm741', 'lm741', { invert: true });
+        this.chipBus.addChip('lm386', 'lm386', { gain: 1.0 });
+      }
 
       this._audioCtx = null;
       this._osc = null;
@@ -3871,9 +3881,18 @@
           ledGreen = lock;
           ledRed = tuned ? 0 : 0.25;
           if (lm386Boost) {
-            this._icPinLevels[2] = lock;
-            this._icPinLevels[4] = lock;
-            this._icPinLevels[5] = 1;
+            const ampChip = this.chipBus ? this.chipBus.getChip('lm386') : null;
+            if (ampChip) {
+              ampChip.setPin(2, 0);
+              ampChip.setPin(3, lock);
+              ampChip.setPin(6, 1);
+              ampChip.step(dt);
+              this._icPinLevels.set(ampChip.pins);
+            } else {
+              this._icPinLevels[2] = lock;
+              this._icPinLevels[4] = lock;
+              this._icPinLevels[5] = 1;
+            }
           }
           if (bestSt && lock > 0.45) {
             stationName = (lm386Boost ? '[LM386 +20dB] ' : '') + bestSt.name;
@@ -3990,15 +4009,29 @@
           waveType = 'sawtooth';
           freqHz = touchDown ? Math.round(warble) : 0;
         } else if (mode === 'ic-555') {
-          // Real NE555 RC Timer Math: charges toward Vcc until 2/3, flips SR latch, discharges to 1/3
+          // Reusable NE555 Silicon Chip (Comparator + SR Latch register in ASTChipBus)
           const dialNorm = (tuningKhz - 530) / 1070;
           const rcRate = 1.4 + dialNorm * 8.5;
-          if (this._out555) {
-            this._cap555 += dt * rcRate * 0.58;
-            if (this._cap555 >= 0.667) { this._cap555 = 0.667; this._out555 = 0; }
+          const c555 = this.chipBus ? this.chipBus.getChip('ne555') : null;
+          if (c555) {
+            c555._rcRate = rcRate;
+            c555.setPin(4, 1);
+            c555.setPin(8, 1);
+            c555.step(dt);
+            this._cap555 = c555._cap;
+            this._out555 = c555.getPin(3) >= 0.5 ? 1 : 0;
+            this._icPinLevels.set(c555.pins);
           } else {
-            this._cap555 -= dt * rcRate * 0.92;
-            if (this._cap555 <= 0.333) { this._cap555 = 0.333; this._out555 = 1; }
+            if (this._out555) {
+              this._cap555 += dt * rcRate * 0.58;
+              if (this._cap555 >= 0.667) { this._cap555 = 0.667; this._out555 = 0; }
+            } else {
+              this._cap555 -= dt * rcRate * 0.92;
+              if (this._cap555 <= 0.333) { this._cap555 = 0.333; this._out555 = 1; }
+            }
+            this._icPinLevels[0] = 0; this._icPinLevels[1] = this._cap555; this._icPinLevels[2] = this._out555;
+            this._icPinLevels[3] = 1; this._icPinLevels[4] = 0.66; this._icPinLevels[5] = this._cap555;
+            this._icPinLevels[6] = this._out555 ? 0 : 1; this._icPinLevels[7] = 1;
           }
           const audioPitch = Math.round(140 + dialNorm * 780);
           stationName = `NE555 Pin3=${this._out555 ? 'HI' : 'LO'} • Vc=${(this._cap555 * 9).toFixed(1)}V (${audioPitch} Hz)`;
@@ -4010,22 +4043,27 @@
           oscAmp = 0.52;
           waveType = 'square';
           freqHz = audioPitch;
-          // 8-pin NE555 real pin states: 1:GND 2:TRIG 3:OUT 4:RST 5:CTRL 6:THRES 7:DISCH 8:VCC
-          this._icPinLevels[0] = 0;
-          this._icPinLevels[1] = this._cap555;
-          this._icPinLevels[2] = this._out555;
-          this._icPinLevels[3] = 1;
-          this._icPinLevels[4] = 0.66;
-          this._icPinLevels[5] = this._cap555;
-          this._icPinLevels[6] = this._out555 ? 0 : 1;
-          this._icPinLevels[7] = 1;
         } else if (mode === 'ic-logic') {
-          // Real CMOS Boolean Logic Engine: hot-swappable between 74HC86 (Half-Adder XOR) & 74HC00 (Dual NAND)
+          // Reusable 4-bit LUT CMOS Logic Chips: 74HC86 (XOR/AND Half-Adder) & 74HC00 (Dual NAND)
           const a = morseDown ? 1 : 0;
           const b = touchDown ? 1 : 0;
           const isXor = this.activeIcId === '74hc86';
-          const out1 = isXor ? (a ^ b) : ((a & b) ? 0 : 1);
-          const out2 = isXor ? (a & b) : (out1 ? 0 : 1);
+          const logicChip = this.chipBus ? this.chipBus.getChip(isXor ? '74hc86' : '74hc00') : null;
+          let out1, out2;
+          if (logicChip) {
+            logicChip.setPin(1, a);
+            logicChip.setPin(2, b);
+            logicChip.setPin(8, 1);
+            logicChip.step(dt);
+            out1 = logicChip.getPin(3) >= 0.5 ? 1 : 0;
+            out2 = logicChip.getPin(5) >= 0.5 ? 1 : 0;
+            this._icPinLevels.set(logicChip.pins);
+          } else {
+            out1 = isXor ? (a ^ b) : ((a & b) ? 0 : 1);
+            out2 = isXor ? (a & b) : (out1 ? 0 : 1);
+            this._icPinLevels[0] = a; this._icPinLevels[1] = b; this._icPinLevels[2] = out1; this._icPinLevels[3] = 0;
+            this._icPinLevels[4] = out2; this._icPinLevels[5] = b; this._icPinLevels[6] = a; this._icPinLevels[7] = 1;
+          }
           stationName = isXor
             ? `74HC86 ADDER: ${a}+${b} = ${out2}${out1}₂ (SUM=${out1} CRY=${out2})`
             : `74HC00 NAND: A=${a} B=${b} → Y1=${out1} (AND=${out2})`;
@@ -4037,28 +4075,30 @@
           oscAmp = (out1 || out2) ? 0.42 : 0;
           waveType = 'square';
           freqHz = Math.round(oscHz);
-          // 1:A1, 2:B1, 3:Y1/SUM, 4:GND, 5:Y2/CRY, 6:B2, 7:A2, 8:VCC
-          this._icPinLevels[0] = a;
-          this._icPinLevels[1] = b;
-          this._icPinLevels[2] = out1;
-          this._icPinLevels[3] = 0;
-          this._icPinLevels[4] = out2;
-          this._icPinLevels[5] = b;
-          this._icPinLevels[6] = a;
-          this._icPinLevels[7] = 1;
         } else if (mode === 'ic-counter') {
-          // Real CD4017 4-Stage Sequential Clock Counter (Q0->Q1->Q2->Q3)
-          if (touchDown) {
-            this._counterStep = 0;
-            this._counterAccum = 0;
+          // Reusable CD4017 Rising-Edge Bitmask Ring Counter (ASTChipBus)
+          const rate = 1.0 + ((tuningKhz - 530) / 1070) * 6.5;
+          const cntChip = this.chipBus ? this.chipBus.getChip('cd4017') : null;
+          if (cntChip) {
+            cntChip._autoRate = rate;
+            cntChip.setPin(1, morseDown ? 1 : 0);
+            cntChip.setPin(2, touchDown ? 1 : 0);
+            cntChip.setPin(8, 1);
+            cntChip.step(dt);
+            this._counterStep = cntChip._step;
+            this._counterAccum = cntChip._autoAccum;
+            this._icPinLevels.set(cntChip.pins);
           } else {
-            const risingMorse = morseDown && !this._prevMorseDown;
-            const rate = 1.0 + ((tuningKhz - 530) / 1070) * 6.5;
-            this._counterAccum += dt * rate;
-            if (risingMorse || this._counterAccum >= 1.0) {
-              this._counterAccum = 0;
-              this._counterStep = (this._counterStep + 1) % 4;
+            if (touchDown) { this._counterStep = 0; this._counterAccum = 0; }
+            else {
+              const risingMorse = morseDown && !this._prevMorseDown;
+              this._counterAccum += dt * rate;
+              if (risingMorse || this._counterAccum >= 1.0) { this._counterAccum = 0; this._counterStep = (this._counterStep + 1) % 4; }
             }
+            this._icPinLevels[0] = this._counterAccum < 0.35 ? 1 : 0; this._icPinLevels[1] = touchDown ? 1 : 0;
+            this._icPinLevels[2] = this._counterStep === 0 ? 1 : 0; this._icPinLevels[3] = 0;
+            this._icPinLevels[4] = this._counterStep === 1 ? 1 : 0; this._icPinLevels[5] = this._counterStep === 2 ? 1 : 0;
+            this._icPinLevels[6] = this._counterStep === 3 ? 1 : 0; this._icPinLevels[7] = 1;
           }
           const notes = [523.25, 659.25, 783.99, 987.77];
           const stepNote = notes[this._counterStep];
@@ -4071,20 +4111,24 @@
           oscAmp = 0.52;
           waveType = 'triangle';
           freqHz = Math.round(stepNote);
-          // 1:CLK, 2:RST, 3:Q0, 4:GND, 5:Q1, 6:Q2, 7:Q3, 8:VCC
-          this._icPinLevels[0] = this._counterAccum < 0.35 ? 1 : 0;
-          this._icPinLevels[1] = touchDown ? 1 : 0;
-          this._icPinLevels[2] = this._counterStep === 0 ? 1 : 0;
-          this._icPinLevels[3] = 0;
-          this._icPinLevels[4] = this._counterStep === 1 ? 1 : 0;
-          this._icPinLevels[5] = this._counterStep === 2 ? 1 : 0;
-          this._icPinLevels[6] = this._counterStep === 3 ? 1 : 0;
-          this._icPinLevels[7] = 1;
         } else if (mode === 'ic-opamp') {
-          // Real LM741 Op-Amp Voltage Comparator: CdS Light Sensor (IN+) vs Rotary Dial Reference (IN-)
+          // Reusable LM741 Op-Amp Voltage Comparator (ASTChipBus)
           const refNorm = (tuningKhz - 530) / 1070;
           const ldrNorm = lightLevel / 100;
-          const nightOn = ldrNorm < refNorm;
+          const opChip = this.chipBus ? this.chipBus.getChip('lm741') : null;
+          let nightOn;
+          if (opChip) {
+            opChip.setPin(2, refNorm);
+            opChip.setPin(3, ldrNorm);
+            opChip.setPin(7, 1);
+            opChip.step(dt);
+            nightOn = opChip.getPin(6) >= 0.5;
+            this._icPinLevels.set(opChip.pins);
+          } else {
+            nightOn = ldrNorm < refNorm;
+            this._icPinLevels[1] = refNorm; this._icPinLevels[2] = ldrNorm; this._icPinLevels[3] = 0;
+            this._icPinLevels[5] = nightOn ? 1 : 0; this._icPinLevels[6] = 1;
+          }
           stationName = nightOn
             ? `LM741 NIGHT LIGHT ON! (LDR ${(ldrNorm * 9).toFixed(1)}V < Ref ${(refNorm * 9).toFixed(1)}V)`
             : `LM741 DAYLIGHT OFF (LDR ${(ldrNorm * 9).toFixed(1)}V ≥ Ref ${(refNorm * 9).toFixed(1)}V)`;
@@ -4096,12 +4140,6 @@
           oscAmp = nightOn ? 0.36 : 0;
           waveType = 'sine';
           freqHz = nightOn ? 659 : 0;
-          // 1:NULL, 2:IN-(ref), 3:IN+(ldr), 4:V-(GND), 5:NULL, 6:OUT, 7:V+(+9V), 8:NC
-          this._icPinLevels[1] = refNorm;
-          this._icPinLevels[2] = ldrNorm;
-          this._icPinLevels[3] = 0;
-          this._icPinLevels[5] = nightOn ? 1 : 0;
-          this._icPinLevels[6] = 1;
         }
       } else {
         stationName = this._isShort ? 'BREAKER TRIPPED (SHORT)' : (!powerOn ? 'Power Switch OFF' : 'Clip wires to power circuit');
@@ -4269,10 +4307,40 @@
           this.circuitLabs.set(String(cfg.id), new ASTCircuitLab(cfg, this.engine, this.stageSvg));
         }
       }
+
+      // Mount standalone reusable Silicon Chips (scene.chips / scene.chipWires) for any cartridge
+      const _ChipBusCtor = global.ASTChipBus || (typeof window !== 'undefined' ? window.ASTChipBus : null);
+      if (_ChipBusCtor && Array.isArray(scene.chips) && scene.chips.length > 0) {
+        if (!this.chipBus) this.chipBus = new _ChipBusCtor(this.engine);
+        this.chipBus.clear();
+        for (let i = 0; i < scene.chips.length; i++) {
+          const c = scene.chips[i];
+          if (!c || !c.id || !c.type) continue;
+          this.chipBus.addChip(c.id, c.type, c);
+          if (c.inVars && typeof c.inVars === 'object') {
+            for (const [pinStr, vName] of Object.entries(c.inVars)) {
+              this.chipBus.bindVarInput(vName, c.id, Number(pinStr));
+            }
+          }
+          if (c.outVars && typeof c.outVars === 'object') {
+            for (const [pinStr, vName] of Object.entries(c.outVars)) {
+              this.chipBus.bindVarOutput(c.id, Number(pinStr), vName);
+            }
+          }
+        }
+        if (Array.isArray(scene.chipWires)) {
+          for (let i = 0; i < scene.chipWires.length; i++) {
+            const w = scene.chipWires[i];
+            if (w && w.from && w.to) {
+              this.chipBus.connect(w.from, Number(w.fromPin || 3), w.to, Number(w.toPin || 1));
+            }
+          }
+        }
+      }
     }
 
     hasActive() {
-      return this.pools.size > 0 || this.grids.size > 0 || this.clips.size > 0 || this.crosswords.size > 0 || this.matchBoards.size > 0 || this.circuitLabs.size > 0;
+      return this.pools.size > 0 || this.grids.size > 0 || this.clips.size > 0 || this.crosswords.size > 0 || this.matchBoards.size > 0 || this.circuitLabs.size > 0 || Boolean(this.chipBus && this.chipBus.chipList.length > 0);
     }
 
     step(dt) {
@@ -4301,6 +4369,9 @@
         for (const cl of this.circuitLabs.values()) {
           cl.step(dt);
         }
+      }
+      if (this.chipBus && this.chipBus.chipList.length > 0) {
+        this.chipBus.step(dt);
       }
     }
 
@@ -4381,6 +4452,14 @@
       return first && !first.done ? first.value : null;
     }
 
+    getChip(chipId) {
+      return this.chipBus ? this.chipBus.getChip(chipId) : null;
+    }
+
+    getChipBus() {
+      return this.chipBus || null;
+    }
+
     syncVars() {
       for (const cw of this.crosswords.values()) {
         if (typeof cw._syncVars === 'function') cw._syncVars();
@@ -4399,7 +4478,11 @@
       for (const clip of this.clips.values()) clip.reset();
       for (const cw of this.crosswords.values()) cw.reset();
       for (const mb of this.matchBoards.values()) mb.reset();
-      for (const cl of this.circuitLabs.values()) cl.reset();
+      for (const cl of this.circuitLabs.values()) {
+        cl.reset();
+        if (cl.chipBus) cl.chipBus.reset();
+      }
+      if (this.chipBus) this.chipBus.reset();
     }
 
     destroy() {
@@ -4409,6 +4492,7 @@
       for (const cw of this.crosswords.values()) cw.destroy();
       for (const mb of this.matchBoards.values()) mb.destroy();
       for (const cl of this.circuitLabs.values()) cl.destroy();
+      if (this.chipBus) this.chipBus.clear();
       this.pools.clear();
       this.collisions.length = 0;
       this.grids.clear();
@@ -4419,6 +4503,501 @@
       this.stageSvg = null;
     }
   }
+
+  // ===========================================================================
+  // 8. Decoupled Gesture Plugin Registration (Crossword, Match-Board, Circuit-Lab)
+  // ===========================================================================
+  const ARCADE_SKILLS_AST = `(:skills
+    (:skill :id "crossword-puzzle"
+      :cw "crossword_1"
+      :prefix "cw"
+      (:controls (:arrow-step :off) (:space-play :off) (:num-jump :off) (:param-hud :off))
+      (:vars
+        (:var :name "{{prefix}}ActiveNum"   :val 0)
+        (:var :name "{{prefix}}ActiveDir"   :val "ACROSS")
+        (:var :name "{{prefix}}ActiveHint"  :val "")
+        (:var :name "{{prefix}}ActiveClue"  :val "")
+        (:var :name "{{prefix}}ActiveLen"   :val 0)
+        (:var :name "{{prefix}}SolvedWords" :val 0)
+        (:var :name "{{prefix}}TotalWords"  :val 0)
+        (:var :name "{{prefix}}SolvedCells" :val 0)
+        (:var :name "{{prefix}}TotalCells"  :val 0)
+        (:var :name "{{prefix}}Percent"     :val 0)
+        (:var :name "{{prefix}}Complete"    :val 0)
+        (:var :name "{{prefix}}HintsUsed"   :val 0)
+        (:var :name "{{prefix}}Status"      :val "Tap any white square or clue, then type letters!"))
+      (:gestures
+        (:clickable :target ".cw-cell"        :action "crossword-select-cell" :grid "{{cw}}" :tone "440")
+        (:clickable :target ".cw-clue"        :action "crossword-select-clue" :grid "{{cw}}" :tone "493.88")
+        (:clickable :target ".cw-key"         :action "crossword-type"        :grid "{{cw}}" :attr "data-key")
+        (:clickable :target "#cw-btn-back"    :action "crossword-backspace"   :grid "{{cw}}")
+        (:clickable :target "#cw-btn-dir"     :action "crossword-toggle-dir"  :grid "{{cw}}" :tone "440")
+        (:clickable :target "#cw-btn-next"    :action "crossword-next-clue"   :grid "{{cw}}" :delta 1 :tone "493.88")
+        (:clickable :target "#cw-btn-check"   :action "crossword-check"       :grid "{{cw}}")
+        (:clickable :target "#cw-btn-hint"    :action "crossword-hint"        :grid "{{cw}}")
+        (:clickable :target "#cw-btn-reveal"  :action "crossword-reveal"      :grid "{{cw}}")
+        (:clickable :target "#cw-btn-reset"   :action "crossword-reset"       :grid "{{cw}}")
+        (:clickable :target "#cw-btn-speak"   :speak-var "{{prefix}}ActiveClue" :tone "523.25")
+        (:key       :key "[A-Z]"              :action "crossword-type"        :grid "{{cw}}")
+        (:key       :code "Backspace"         :action "crossword-backspace"   :grid "{{cw}}")
+        (:key       :code "Delete"            :action "crossword-backspace"   :grid "{{cw}}")
+        (:key       :code "ArrowUp"           :action "crossword-move"        :grid "{{cw}}" :val "up")
+        (:key       :code "ArrowDown"         :action "crossword-move"        :grid "{{cw}}" :val "down")
+        (:key       :code "ArrowLeft"         :action "crossword-move"        :grid "{{cw}}" :val "left")
+        (:key       :code "ArrowRight"        :action "crossword-move"        :grid "{{cw}}" :val "right")
+        (:key       :code "Space"             :action "crossword-toggle-dir"  :grid "{{cw}}" :tone "440")
+        (:key       :code "Tab"               :action "crossword-next-clue"   :grid "{{cw}}" :delta 1 :tone "493.88")
+        (:key       :code "Enter"             :action "crossword-check"       :grid "{{cw}}")))
+    (:skill :id "drag-match"
+      :board "match_board_1"
+      :prefix "mb"
+      (:controls (:arrow-step :off) (:space-play :off) (:num-jump :off) (:param-hud :off))
+      (:vars
+        (:var :name "{{prefix}}Placed"        :val 0)
+        (:var :name "{{prefix}}Correct"       :val 0)
+        (:var :name "{{prefix}}Total"         :val 0)
+        (:var :name "{{prefix}}Percent"       :val 0)
+        (:var :name "{{prefix}}Complete"      :val 0)
+        (:var :name "{{prefix}}HintsUsed"     :val 0)
+        (:var :name "{{prefix}}Attempts"      :val 0)
+        (:var :name "{{prefix}}Selected"      :val "")
+        (:var :name "{{prefix}}SelectedLabel" :val "None")
+        (:var :name "{{prefix}}SelectedHint"  :val "Drag any label onto its matching zone, or tap a label then tap a zone.")
+        (:var :name "{{prefix}}Status"        :val "Drag a label onto a target — or tap a label, then tap a target.")
+        (:var :name "{{prefix}}Feedback"      :val ""))
+      (:gestures
+        (:clickable :target ".mb-item"        :action "match-pick"            :board "{{board}}" :tone "440")
+        (:clickable :target ".mb-zone"        :action "match-drop-zone"       :board "{{board}}")
+        (:clickable :target "#mb-tray-bg"     :action "match-return-tray"     :board "{{board}}")
+        (:clickable :target "#mb-btn-check"   :action "match-check"           :board "{{board}}")
+        (:clickable :target "#mb-btn-hint"    :action "match-hint"            :board "{{board}}")
+        (:clickable :target "#mb-btn-reveal"  :action "match-reveal"          :board "{{board}}")
+        (:clickable :target "#mb-btn-reset"   :action "match-reset"           :board "{{board}}")
+        (:clickable :target "#mb-btn-speak"   :speak-var "{{prefix}}SelectedHint" :tone "523.25")
+        (:key       :code "Tab"               :action "match-next-item"       :board "{{board}}" :delta 1 :tone "440")
+        (:key       :code "ArrowRight"        :action "match-next-zone"       :board "{{board}}" :delta 1 :tone "493.88")
+        (:key       :code "ArrowDown"         :action "match-next-zone"       :board "{{board}}" :delta 1 :tone "493.88")
+        (:key       :code "ArrowLeft"         :action "match-next-zone"       :board "{{board}}" :delta -1 :tone "493.88")
+        (:key       :code "ArrowUp"           :action "match-next-zone"       :board "{{board}}" :delta -1 :tone "493.88")
+        (:key       :code "Enter"             :action "match-place-selected"  :board "{{board}}")
+        (:key       :code "Space"             :action "match-check"           :board "{{board}}")
+        (:key       :code "Backspace"         :action "match-return-tray"     :board "{{board}}")
+        (:key       :code "Escape"            :action "match-return-tray"     :board "{{board}}")))
+    (:skill :id "electronic-lab"
+      :board "lab_150"
+      :prefix "cl"
+      (:controls (:arrow-step :off) (:space-play :off) (:num-jump :off))
+      (:vars
+        (:var :name "{{prefix}}ProjectIdx"    :val 0)
+        (:var :name "{{prefix}}ProjectNum"    :val 1)
+        (:var :name "{{prefix}}ProjectTitle"  :val "AM Crystal & Transistor Radio")
+        (:var :name "{{prefix}}ProjectHint"   :val "")
+        (:var :name "{{prefix}}ProjectMode"   :val "radio")
+        (:var :name "{{prefix}}WireCount"     :val 0)
+        (:var :name "{{prefix}}MatchedWires"  :val 0)
+        (:var :name "{{prefix}}RequiredWires" :val 6)
+        (:var :name "{{prefix}}CircuitReady"  :val 0)
+        (:var :name "{{prefix}}Short"         :val 0)
+        (:var :name "{{prefix}}AcStage"       :val 0)
+        (:var :name "{{prefix}}Signal"        :val 0)
+        (:var :name "{{prefix}}ScopeVal"      :val 0)
+        (:var :name "{{prefix}}FreqHz"        :val 0)
+        (:var :name "{{prefix}}Tuned"         :val 0)
+        (:var :name "{{prefix}}StationName"   :val "Off Air")
+        (:var :name "{{prefix}}LedRed"        :val 0)
+        (:var :name "{{prefix}}LedGreen"      :val 0)
+        (:var :name "{{prefix}}ViewId"        :val "full")
+        (:var :name "{{prefix}}ZoomLevel"     :val 1)
+        (:var :name "{{prefix}}SelectedTerm"  :val "")
+        (:var :name "{{prefix}}IcId"          :val "ne555")
+        (:var :name "{{prefix}}IcName"        :val "NE555")
+        (:var :name "{{prefix}}IcSubtitle"    :val "Timer / Osc")
+        (:var :name "{{prefix}}IcDesc"        :val "Classic 8-pin RC Timer & Oscillator IC")
+        (:var :name "{{prefix}}CounterStep"   :val 0)
+        (:var :name "{{prefix}}Status"        :val "Tap two numbered brass springs to clip a jumper wire — or press Auto-Wire!"))
+      (:gestures
+        (:clickable :target ".cl-terminal"      :action "circuit-tap-terminal"  :board "{{board}}")
+        (:clickable :target ".cl-wire"          :action "circuit-remove-wire"   :board "{{board}}")
+        (:clickable :target ".cl-seq-chip"      :action "circuit-toggle-wire"   :board "{{board}}")
+        (:clickable :target ".cl-view-btn"      :action "circuit-zoom"          :board "{{board}}")
+        (:clickable :target ".cl-ic-btn"        :action "circuit-select-ic"     :board "{{board}}")
+        (:clickable :target "#cl-btn-zoom-in"   :action "circuit-zoom-step"     :board "{{board}}" :delta 1)
+        (:clickable :target "#cl-btn-zoom-out"  :action "circuit-zoom-step"     :board "{{board}}" :delta -1)
+        (:clickable :target "#cl-btn-zoom-full" :action "circuit-zoom"          :board "{{board}}" :val "full")
+        (:clickable :target "#cl-btn-prev-proj" :action "circuit-step-project"  :board "{{board}}" :delta -1)
+        (:clickable :target "#cl-btn-next-proj" :action "circuit-step-project"  :board "{{board}}" :delta 1)
+        (:clickable :target "#cl-btn-hint"      :action "circuit-hint"          :board "{{board}}")
+        (:clickable :target "#cl-btn-autowire"  :action "circuit-autowire"      :board "{{board}}")
+        (:clickable :target "#cl-btn-clear"     :action "circuit-clear"         :board "{{board}}")
+        (:key       :code "Escape"              :action "circuit-zoom"          :board "{{board}}" :val "full")
+        (:key       :code "Digit0"              :action "circuit-zoom"          :board "{{board}}" :val "full"))))`;
+
+  function _getCw(vm, g, matchedEl) {
+    const cwId = String(g.cw || g.grid || (matchedEl && matchedEl.getAttribute && matchedEl.getAttribute('data-cw-id')) || '').trim();
+    return vm.engine && vm.engine.arcade && typeof vm.engine.arcade.getCrossword === 'function'
+      ? vm.engine.arcade.getCrossword(cwId) : null;
+  }
+
+  function _getMb(vm, g, matchedEl) {
+    const mbId = String(g.board || g.grid || (matchedEl && matchedEl.getAttribute && matchedEl.getAttribute('data-mb-id')) || '').trim();
+    return vm.engine && vm.engine.arcade && typeof vm.engine.arcade.getMatchBoard === 'function'
+      ? vm.engine.arcade.getMatchBoard(mbId) : null;
+  }
+
+  function _getCl(vm, g, matchedEl) {
+    const clId = String(g.board || g.grid || (matchedEl && matchedEl.getAttribute && matchedEl.getAttribute('data-cl-id')) || '').trim();
+    return vm.engine && vm.engine.arcade && typeof vm.engine.arcade.getCircuitLab === 'function'
+      ? vm.engine.arcade.getCircuitLab(clId) : null;
+  }
+
+  const CW_DIR_DELTAS = Object.freeze({ up: [-1, 0], down: [1, 0], left: [0, -1], right: [0, 1] });
+
+  const ARCADE_GESTURE_ACTIONS = {
+    'crossword-select-cell': function (g, scene, vm, matchedEl) {
+      const cw = _getCw(vm, g, matchedEl);
+      if (!cw) return false;
+      const r = g.row !== undefined ? g.row : (matchedEl && matchedEl.getAttribute ? matchedEl.getAttribute('data-row') : -1);
+      const c = g.col !== undefined ? g.col : (matchedEl && matchedEl.getAttribute ? matchedEl.getAttribute('data-col') : -1);
+      return cw.selectCell(r, c);
+    },
+    'crossword-select-clue': function (g, scene, vm, matchedEl, attrVal) {
+      const cw = _getCw(vm, g, matchedEl);
+      if (!cw) return false;
+      const idx = g.val !== undefined ? g.val : (attrVal !== undefined ? attrVal : (matchedEl && matchedEl.getAttribute ? matchedEl.getAttribute('data-clue-idx') : -1));
+      return cw.selectClue(idx);
+    },
+    'crossword-type': function (g, scene, vm, matchedEl, attrVal) {
+      const cw = _getCw(vm, g, matchedEl);
+      if (!cw) return false;
+      const ch = (matchedEl && matchedEl.getAttribute && matchedEl.getAttribute('data-key'))
+        || (attrVal !== undefined && attrVal !== '' ? String(attrVal) : '')
+        || (g.val !== undefined ? String(g.val) : '')
+        || (vm._lastKeyChar || '');
+      const res = cw.typeChar(ch);
+      if (res && res.changed) {
+        if (res.puzzleSolved) {
+          vm._playToneSpec('523.25,659.25,783.99,1046.50');
+          if (typeof vm._speakGestureText === 'function') vm._speakGestureText('Crossword complete! Brilliant work!');
+        } else if (res.wordSolved) vm._playToneSpec('523.25,659.25,783.99');
+        else vm._playToneSpec('480');
+        return true;
+      }
+      return false;
+    },
+    'crossword-backspace': function (g, scene, vm, matchedEl) {
+      const cw = _getCw(vm, g, matchedEl);
+      if (!cw) return false;
+      const ok = cw.backspace();
+      if (ok) vm._playToneSpec('280');
+      return ok;
+    },
+    'crossword-move': function (g, scene, vm, matchedEl, attrVal) {
+      const cw = _getCw(vm, g, matchedEl);
+      if (!cw) return false;
+      const d = CW_DIR_DELTAS[String(g.val || g.dir || attrVal || '').toLowerCase()];
+      return d ? cw.moveCursor(d[0], d[1]) : cw.moveCursor(g.dr || 0, g.dc || 0);
+    },
+    'crossword-toggle-dir': function (g, scene, vm, matchedEl) {
+      const cw = _getCw(vm, g, matchedEl);
+      return cw ? cw.toggleDir() : false;
+    },
+    'crossword-next-clue': function (g, scene, vm, matchedEl) {
+      const cw = _getCw(vm, g, matchedEl);
+      return cw ? cw.nextClue(typeof g.delta === 'number' ? g.delta : 1) : false;
+    },
+    'crossword-check': function (g, scene, vm, matchedEl) {
+      const cw = _getCw(vm, g, matchedEl);
+      if (!cw) return false;
+      const res = cw.check();
+      if (res) vm._playToneSpec(res.allCorrect ? '523.25,659.25,783.99,1046.50' : (res.wrongCount > 0 ? '220,196' : '523.25,659.25'));
+      return true;
+    },
+    'crossword-hint': function (g, scene, vm, matchedEl) {
+      const cw = _getCw(vm, g, matchedEl);
+      if (!cw) return false;
+      const res = cw.hint();
+      if (res && res.changed) {
+        vm._playToneSpec(res.puzzleSolved ? '523.25,659.25,783.99,1046.50' : '587.33,783.99');
+        return true;
+      }
+      return false;
+    },
+    'crossword-reveal': function (g, scene, vm, matchedEl) {
+      const cw = _getCw(vm, g, matchedEl);
+      if (!cw) return false;
+      vm._playToneSpec('440,554.37,659.25');
+      return cw.revealAll();
+    },
+    'crossword-reset': function (g, scene, vm, matchedEl) {
+      const cw = _getCw(vm, g, matchedEl);
+      if (!cw) return false;
+      vm._playToneSpec('330,261.63');
+      return cw.reset();
+    },
+    'match-pick': function (g, scene, vm, matchedEl) {
+      const mb = _getMb(vm, g, matchedEl);
+      if (!mb) return false;
+      const itemId = String(g.item || g.val || (matchedEl && matchedEl.getAttribute && matchedEl.getAttribute('data-item-id')) || '').trim();
+      if (!itemId) return false;
+      const ptrPt = vm._lastPointerSvgPt;
+      const ptrEv = vm._lastPointerEvent;
+      if (ptrPt && matchedEl) {
+        mb.beginDrag(itemId, ptrPt.x, ptrPt.y);
+        vm.isDragging = true;
+        vm.dragMode = 'match-board';
+        vm.dragTarget = matchedEl;
+        vm._activeMatchBoard = mb;
+        vm._activeMatchItemId = itemId;
+        vm._matchDragStartSvg = { x: ptrPt.x, y: ptrPt.y };
+        vm._matchDragMoved = false;
+        if (ptrEv && ptrEv.pointerId !== undefined && vm.stageSvg && typeof vm.stageSvg.setPointerCapture === 'function') {
+          try { vm.stageSvg.setPointerCapture(ptrEv.pointerId); } catch {}
+        }
+        return true;
+      }
+      return mb.cancelDragToggleSelect(itemId);
+    },
+    'match-drop-zone': function (g, scene, vm, matchedEl) {
+      const mb = _getMb(vm, g, matchedEl);
+      if (!mb) return false;
+      const zoneId = String(g.zone || g.val || (matchedEl && matchedEl.getAttribute && matchedEl.getAttribute('data-zone-id')) || '').trim();
+      if (!zoneId) return false;
+      const res = mb.selectOrDropZone(zoneId);
+      if (res && res.complete) {
+        vm._playToneSpec('523.25,659.25,783.99,1046.50');
+        if (typeof vm._speakGestureText === 'function') vm._speakGestureText('Brilliant work! Every label is matched correctly.');
+      } else if (res && res.bounced) vm._playToneSpec('220,185');
+      else if (res && res.placed) vm._playToneSpec(res.correct ? '587.33,783.99' : '493.88');
+      return Boolean(res && res.acted);
+    },
+    'match-return-tray': function (g, scene, vm, matchedEl) {
+      const mb = _getMb(vm, g, matchedEl);
+      if (!mb) return false;
+      const itemId = String(g.item || (matchedEl && matchedEl.getAttribute && matchedEl.getAttribute('data-item-id')) || '').trim();
+      const ok = mb.returnItemToTray(itemId);
+      if (ok) vm._playToneSpec('330');
+      return ok;
+    },
+    'match-check': function (g, scene, vm, matchedEl) {
+      const mb = _getMb(vm, g, matchedEl);
+      if (!mb) return false;
+      const res = mb.check();
+      if (res) {
+        if (res.allCorrect) {
+          vm._playToneSpec('523.25,659.25,783.99,1046.50');
+          if (typeof vm._speakGestureText === 'function') vm._speakGestureText('Perfect score! All labels are matched accurately.');
+        } else if (res.wrongCount > 0) vm._playToneSpec('220,196');
+        else vm._playToneSpec('523.25,659.25');
+      }
+      return true;
+    },
+    'match-hint': function (g, scene, vm, matchedEl) {
+      const mb = _getMb(vm, g, matchedEl);
+      if (!mb) return false;
+      const res = mb.hint();
+      if (res && res.changed) {
+        vm._playToneSpec(res.complete ? '523.25,659.25,783.99,1046.50' : '587.33,783.99');
+        return true;
+      }
+      return false;
+    },
+    'match-reveal': function (g, scene, vm, matchedEl) {
+      const mb = _getMb(vm, g, matchedEl);
+      if (!mb) return false;
+      vm._playToneSpec('440,554.37,659.25');
+      return mb.reveal();
+    },
+    'match-reset': function (g, scene, vm, matchedEl) {
+      const mb = _getMb(vm, g, matchedEl);
+      if (!mb) return false;
+      vm._playToneSpec('330,261.63');
+      mb.reset();
+      return true;
+    },
+    'match-next-item': function (g, scene, vm, matchedEl) {
+      const mb = _getMb(vm, g, matchedEl);
+      return mb ? mb.selectNextItem(typeof g.delta === 'number' ? g.delta : 1) : false;
+    },
+    'match-next-zone': function (g, scene, vm, matchedEl) {
+      const mb = _getMb(vm, g, matchedEl);
+      return mb ? mb.selectNextZone(typeof g.delta === 'number' ? g.delta : 1) : false;
+    },
+    'match-place-selected': function (g, scene, vm, matchedEl) {
+      const mb = _getMb(vm, g, matchedEl);
+      if (!mb) return false;
+      const res = mb.placeSelectedInFocusedZone();
+      if (res && typeof res === 'object') {
+        if (res.complete) vm._playToneSpec('523.25,659.25,783.99,1046.50');
+        else if (res.bounced) vm._playToneSpec('220,185');
+        else if (res.placed) vm._playToneSpec('587.33,783.99');
+      }
+      return Boolean(res);
+    },
+    'circuit-tap-terminal': function (g, scene, vm, matchedEl) {
+      const cl = _getCl(vm, g, matchedEl);
+      if (!cl) return false;
+      const tid = String(g.val || (matchedEl && matchedEl.getAttribute && matchedEl.getAttribute('data-term-id')) || '').trim();
+      const res = cl.tapTerminal(tid);
+      if (res && res.short) vm._playToneSpec('196,155');
+      else if (res && res.ready) vm._playToneSpec('523.25,659.25,783.99');
+      else if (res && res.added) vm._playToneSpec('587.33');
+      else if (res && res.removed) vm._playToneSpec('330');
+      else if (res && res.selected) vm._playToneSpec('440');
+      return Boolean(res && res.acted);
+    },
+    'circuit-remove-wire': function (g, scene, vm, matchedEl) {
+      const cl = _getCl(vm, g, matchedEl);
+      if (!cl) return false;
+      const key = String(g.val || (matchedEl && matchedEl.getAttribute && matchedEl.getAttribute('data-wire-key')) || '').trim();
+      const ok = cl.removeWire(key);
+      if (ok) vm._playToneSpec('330,261.63');
+      return ok;
+    },
+    'circuit-autowire': function (g, scene, vm, matchedEl) {
+      const cl = _getCl(vm, g, matchedEl);
+      if (!cl) return false;
+      const ok = cl.autoWire();
+      if (ok) vm._playToneSpec('440,554.37,659.25,880');
+      return ok;
+    },
+    'circuit-hint': function (g, scene, vm, matchedEl) {
+      const cl = _getCl(vm, g, matchedEl);
+      if (!cl) return false;
+      const res = cl.hintWire();
+      if (res && res.changed) {
+        vm._playToneSpec(res.ready ? '523.25,659.25,783.99' : '587.33,783.99');
+        return true;
+      }
+      return false;
+    },
+    'circuit-clear': function (g, scene, vm, matchedEl) {
+      const cl = _getCl(vm, g, matchedEl);
+      if (!cl) return false;
+      cl.clearWires();
+      vm._playToneSpec('330,246.94');
+      return true;
+    },
+    'circuit-step-project': function (g, scene, vm, matchedEl) {
+      const cl = _getCl(vm, g, matchedEl);
+      if (!cl) return false;
+      const delta = typeof g.delta === 'number' ? g.delta : 1;
+      cl.selectProject(delta, true);
+      vm._playToneSpec(delta >= 0 ? '523.25' : '392');
+      return true;
+    },
+    'circuit-select-project': function (g, scene, vm, matchedEl) {
+      const cl = _getCl(vm, g, matchedEl);
+      if (!cl) return false;
+      const idx = Number(g.val !== undefined ? g.val : (matchedEl && matchedEl.getAttribute && matchedEl.getAttribute('data-project')));
+      if (!Number.isFinite(idx)) return false;
+      cl.selectProject(idx, false);
+      vm._playToneSpec('493.88');
+      return true;
+    },
+    'circuit-zoom': function (g, scene, vm, matchedEl) {
+      const cl = _getCl(vm, g, matchedEl);
+      if (!cl) return false;
+      const vid = String(g.val || (matchedEl && matchedEl.getAttribute && matchedEl.getAttribute('data-view')) || 'full').trim();
+      const ok = cl.setView(vid);
+      if (ok) vm._playToneSpec(vid === 'full' ? '392' : '659.25');
+      return ok;
+    },
+    'circuit-zoom-step': function (g, scene, vm, matchedEl) {
+      const cl = _getCl(vm, g, matchedEl);
+      if (!cl) return false;
+      const delta = typeof g.delta === 'number' ? g.delta : 1;
+      cl.zoomStep(delta);
+      vm._playToneSpec(delta > 0 ? '659.25' : '440');
+      return true;
+    },
+    'circuit-select-ic': function (g, scene, vm, matchedEl) {
+      const cl = _getCl(vm, g, matchedEl);
+      if (!cl) return false;
+      const icId = String(g.val || (matchedEl && matchedEl.getAttribute && matchedEl.getAttribute('data-ic-id')) || '').trim();
+      if (icId && typeof cl.selectIc === 'function') {
+        const ok = cl.selectIc(icId);
+        if (ok) vm._playToneSpec('587.33');
+        return ok;
+      }
+      return false;
+    },
+    'circuit-toggle-wire': function (g, scene, vm, matchedEl) {
+      const cl = _getCl(vm, g, matchedEl);
+      if (!cl) return false;
+      const a = String((matchedEl && matchedEl.getAttribute && matchedEl.getAttribute('data-wire-a')) || '').trim();
+      const b = String((matchedEl && matchedEl.getAttribute && matchedEl.getAttribute('data-wire-b')) || '').trim();
+      if (a && b && typeof cl.toggleWirePair === 'function') {
+        const res = cl.toggleWirePair(a, b);
+        if (res && res.short) vm._playToneSpec('196,155');
+        else if (res && res.ready) vm._playToneSpec('523.25,659.25,783.99');
+        else if (res && res.added) vm._playToneSpec('587.33,783.99');
+        else if (res && res.removed) vm._playToneSpec('330,261.63');
+        return Boolean(res && res.acted);
+      }
+      return false;
+    }
+  };
+
+  const MATCH_BOARD_DRAG_HANDLER = {
+    onMove(svgPt, ev, vm) {
+      if (!vm._activeMatchBoard) return;
+      const start = vm._matchDragStartSvg || svgPt;
+      const dx = svgPt.x - start.x;
+      const dy = svgPt.y - start.y;
+      if (!vm._matchDragMoved && (dx * dx + dy * dy) >= 25) {
+        vm._matchDragMoved = true;
+      }
+      if (vm._matchDragMoved) {
+        vm._activeMatchBoard.moveDrag(svgPt.x, svgPt.y);
+      }
+    },
+    onEnd(e, vm) {
+      if (!vm._activeMatchBoard) return;
+      const mb = vm._activeMatchBoard;
+      const itemId = vm._activeMatchItemId;
+      const wasMoved = Boolean(vm._matchDragMoved);
+      vm._activeMatchBoard = null;
+      vm._activeMatchItemId = null;
+      vm._matchDragMoved = false;
+      vm._matchDragStartSvg = null;
+      if (wasMoved) {
+        const upPt = (e && typeof e.clientX === 'number') ? vm.screenToSvg(e.clientX, e.clientY) : null;
+        const res = mb.endDrag(upPt ? upPt.x : NaN, upPt ? upPt.y : NaN);
+        if (res && res.complete) {
+          vm._playToneSpec('523.25,659.25,783.99,1046.50');
+          if (typeof vm._speakGestureText === 'function') vm._speakGestureText('Brilliant work! Every label is matched correctly.');
+        } else if (res && res.bounced) vm._playToneSpec('220,185');
+        else if (res && res.placed) vm._playToneSpec(res.correct ? '587.33,783.99' : '493.88');
+        else vm._playToneSpec('330');
+      } else {
+        mb.cancelDragToggleSelect(itemId);
+      }
+      if (vm.engine && typeof vm.engine.applyBindings === 'function') {
+        vm.engine.applyBindings(vm.engine.progress || 0, 0, false);
+      }
+    }
+  };
+
+  ASTArcadeRuntime.ARCADE_SKILLS_AST = ARCADE_SKILLS_AST;
+  ASTArcadeRuntime.registerWithGestures = function (gesturesTarget) {
+    const target = gesturesTarget || global.ASTDirectGestureSubsystem || (typeof window !== 'undefined' ? window.ASTDirectGestureSubsystem : null);
+    if (!target) return false;
+    if (typeof target.registerAction === 'function') {
+      for (const [name, fn] of Object.entries(ARCADE_GESTURE_ACTIONS)) {
+        target.registerAction(name, fn);
+      }
+    }
+    if (typeof target.registerDragMode === 'function') {
+      target.registerDragMode('match-board', MATCH_BOARD_DRAG_HANDLER);
+    }
+    if (typeof target.registerSkillsAst === 'function') {
+      target.registerSkillsAst(ARCADE_SKILLS_AST);
+    }
+    return true;
+  };
+
+  // Auto-register when ASTDirectGestureSubsystem is already loaded
+  ASTArcadeRuntime.registerWithGestures();
 
   global.ASTArcadeRuntime = ASTArcadeRuntime;
   global.ASTEntityPool = ASTEntityPool;

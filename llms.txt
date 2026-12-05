@@ -6,7 +6,7 @@ St Joseph's Curriculum Portal operates with zero cloud data leakage, zero studen
 
 ## Core Portal Endpoints
 - [Portal Home](/): Overview, featured live simulation stage, and curriculum learning pathways
-- [Interactive Science, Maths & Faith Labs](/player): 60 FPS AST Vector Media Player with 79 compiled interactive simulations & books, parameter controls, smartboard ink, procedural sonification, strictly lazy native `.astb` game/simulation primitives (`:entity-pool`, `:collide`, `:grid`, `:clip-timeline`), and modular lazy pure-SVG offline Flash `.swf` import (FWS/CWS/ZWS LZMA, AVM1 & 164-opcode AVM2 JIT; zero `<canvas>` or WebGL)
+- [Interactive Science, Maths & Faith Labs](/player): 60 FPS AST Vector Media Player with 82 compiled interactive simulations & books, parameter controls, smartboard ink, procedural sonification, on-device A4 Lab Sheet / Subject Booklet / Technical Dossier PDF 1.4 generator (0 KB static PDFs, Chrome `Translator` API + `translate="no"` protection), strictly lazy native `.astb` game/simulation primitives (`:entity-pool`, `:collide`, `:grid`, `:clip-timeline`), and modular lazy pure-SVG offline Flash `.swf` import (FWS/CWS/ZWS LZMA, AVM1 & 164-opcode AVM2 JIT; zero `<canvas>` or WebGL)
 - [Standalone Micro-Vector Player](/player.html): Embeddable zero-dependency vector stage, OBS broadcast link, and live SlideScript / AST Code Studio
 - [Interactive Practice Lab](/practice-lab): Diagnostic curriculum drills with step-by-step hints and misconception checks
 - [GCSE Exam Prep & Flashcards](/revision): AQA, Edexcel, and OCR 6-mark walkthroughs, active-recall flashcards, and audio dictation
@@ -21,6 +21,7 @@ St Joseph's Curriculum Portal operates with zero cloud data leakage, zero studen
 - [Accessibility & System Settings](/settings): High-contrast mode, font scaling, data saver, BSL/Makaton interpreter controls, and on-device AI status
 
 ## Featured STEM & Computing Cartridges
+- [150-in-1 Electronic Project Lab](/player?preset=electronic-project-lab): 10 working DC/AC/Radio/Digital circuits across 40 numbered brass springs, universal 8-pin ZIF DIP IC socket with 6 swappable classic ICs (`NE555`, `CD4017`, `LM386`, `LM741`, `74HC00`, `74HC74`), and an interactive clickable `WIRING SEQ` checklist
 - [Kinetic Gas Theory & Boyle's Law](/player?preset=kinetic-gas): Molecular gas dynamics, PV = nRT pressure gauge, and phase transitions
 - [Electrical Circuits & Ohm's Law](/player?preset=electric-circuits): Series and parallel circuits, knife switches, and live ammeter/voltmeter telemetry
 - [Calculus: Tangent Slopes & Integrals](/player?preset=calculus-curves): Derivative tangent probes, turning points, and numerical integration
@@ -46,7 +47,7 @@ St Joseph's Curriculum Portal operates with zero cloud data leakage, zero studen
 
 ## Machine Manifests, Governance & Specifications
 - [Autonomous Agent & WebMCP Directory](/agents.txt): W3C WebMCP (`document.modelContext`) client-side tool schemas and capabilities
-- [AST Vector Scene Manifest](/player/scenes.manifest.json): Machine-readable index of all 79 compiled `.ast` / `.astb` curriculum cartridges
+- [AST Vector Scene Manifest](/player/scenes.manifest.json): Machine-readable index of all 82 compiled `.ast` / `.astb` curriculum cartridges
 - [AST Scene JSON Schema](/player/schema/ast-scene.schema.json): Validation schema for declarative S-Expression vector cartridges
 - [Master Curriculum Catalog](/manifests/catalog.json): Oak-aligned UK National Curriculum topic and unit catalog
 - [BSL 3D S-Expression Lexicon](/lexicons/bsl-signs.ast): Declarative 3D British Sign Language sign corpus and non-manual features
@@ -55,5 +56,5 @@ St Joseph's Curriculum Portal operates with zero cloud data leakage, zero studen
 - [Privacy & KCSIE Child Safety](/privacy): Zero-cloud student data architecture, UK GDPR Art. 25, and safeguarding policies
 
 ## Optional
-- [Full Technical & Architectural LLM Dossier](/llms-full.txt): Exhaustive engineering specification, complete 79-cartridge directory, native `.astb` game/simulation primitives, Static SWF Intent Lifter & pure-SVG SWF runtime notes, and thermodynamic benchmarks
-- [Raw System Architecture Slide Deck](/docs/lumina-architecture.ast): Hybrid SVG + S-Expression architecture cartridge source
+- [Full Technical & Architectural LLM Dossier](/llms-full.txt): Exhaustive engineering specification, complete 82-cartridge directory, zero-bloat on-device PDF 1.4 / Subject Booklet engine, native `.astb` game/simulation primitives, Static SWF Intent Lifter & pure-SVG SWF runtime notes, and thermodynamic benchmarks
+- [Raw System Architecture Slide Deck](/docs/lumina-architecture.ast): Hybrid SVG + S-Expression architecture cartridge source (compilable on-device to a 5-chapter A4 Technical Dossier PDF)

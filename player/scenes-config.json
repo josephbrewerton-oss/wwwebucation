@@ -1,6 +1,6 @@
 {
   "version": "2.6.0",
-  "generatedAt": "2026-12-04T13:50:50.495Z",
+  "generatedAt": "2026-12-05T08:44:09.607Z",
   "totalScenes": 82,
   "scenes": [
     {
@@ -507,7 +507,7 @@
       "videoFit": "contain",
       "keyframeCount": 4,
       "subtitleCount": 3,
-      "bindingsCount": 13
+      "bindingsCount": 54
     },
     {
       "id": "holy-oils",
@@ -771,7 +771,7 @@
       "videoFit": "contain",
       "keyframeCount": 4,
       "subtitleCount": 3,
-      "bindingsCount": 10
+      "bindingsCount": 31
     },
     {
       "id": "nicene-creed",
