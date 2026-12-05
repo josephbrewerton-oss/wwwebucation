@@ -1,61 +1,288 @@
 <svg viewBox="0 0 800 480" width="100%" height="100%" xmlns="http://www.w3.org/2000/svg">
   <defs>
-    <linearGradient id="goldBeam" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#f59e0b"/>
-      <stop offset="100%" stop-color="#d97706"/>
+    <radialGradient id="bal-bg" cx="50%" cy="35%" r="70%">
+      <stop offset="0%" stop-color="#1e293b" />
+      <stop offset="60%" stop-color="#0f172a" />
+      <stop offset="100%" stop-color="#020617" />
+    </radialGradient>
+    <linearGradient id="goldBeam" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#d97706" />
+      <stop offset="50%" stop-color="#fde047" />
+      <stop offset="100%" stop-color="#b45309" />
     </linearGradient>
+    <linearGradient id="xCrateGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#38bdf8" />
+      <stop offset="100%" stop-color="#1d4ed8" />
+    </linearGradient>
+    <linearGradient id="xSolvedGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#4ade80" />
+      <stop offset="100%" stop-color="#15803d" />
+    </linearGradient>
+    <linearGradient id="unitBlockGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#fde047" />
+      <stop offset="100%" stop-color="#d97706" />
+    </linearGradient>
+    <linearGradient id="panTrayGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#334155" />
+      <stop offset="100%" stop-color="#0f172a" />
+    </linearGradient>
+    <filter id="bal-glow" x="-20%" y="-20%" width="140%" height="140%">
+      <feGaussianBlur stdDeviation="3" result="b" />
+      <feMerge>
+        <feMergeNode in="b" />
+        <feMergeNode in="SourceGraphic" />
+      </feMerge>
+    </filter>
   </defs>
-  <rect width="800" height="480" fill="#090d16"/>
-  <!-- Title Header -->
-  <text x="400" y="40" fill="#f8fafc" font-size="20" font-weight="900" text-anchor="middle">Algebraic Balance Scale: Golden Rule of Equality</text>
-  <text id="eq-display" x="400" y="70" fill="#38bdf8" font-size="22" font-weight="900" text-anchor="middle">2x + 5 = 15</text>
-  
-  <!-- Fulcrum / Stand -->
-  <polygon points="400,240 370,410 430,410" fill="#334155" stroke="#475569" stroke-width="2"/>
-  <circle cx="400" cy="240" r="14" fill="#f59e0b" stroke="#ffffff" stroke-width="2"/>
-  <rect x="300" y="410" width="200" height="20" rx="4" fill="#1e293b" stroke="#334155" stroke-width="2"/>
-  
-  <!-- Moving Balance Beam Assembly -->
-  <g id="balance-beam" transform="rotate(0, 400, 240)">
-    <!-- Horizontal Beam -->
-    <rect x="120" y="235" width="560" height="10" rx="5" fill="url(#goldBeam)" stroke="#b45309" stroke-width="1.5"/>
-    
-    <!-- Left Pan Strings &amp; Tray -->
-    <line x1="200" y1="240" x2="160" y2="330" stroke="#94a3b8" stroke-width="2"/>
-    <line x1="200" y1="240" x2="240" y2="330" stroke="#94a3b8" stroke-width="2"/>
-    <ellipse cx="200" cy="330" rx="70" ry="12" fill="#1e293b" stroke="#f59e0b" stroke-width="2"/>
-    
-    <!-- Left Pan Weights Group -->
-    <g id="left-pan-weights">
-      <!-- 2x Boxes -->
-      <rect x="150" y="280" width="40" height="40" rx="6" fill="#3b82f6" stroke="#60a5fa" stroke-width="2"/>
-      <text x="170" y="306" fill="#ffffff" font-size="18" font-weight="900" text-anchor="middle">x</text>
-      <rect x="195" y="280" width="40" height="40" rx="6" fill="#3b82f6" stroke="#60a5fa" stroke-width="2"/>
-      <text x="215" y="306" fill="#ffffff" font-size="18" font-weight="900" text-anchor="middle">x</text>
-      <!-- 5 unit dots -->
-      <g id="left-5-units">
-        <circle cx="160" cy="265" r="7" fill="#f59e0b"/>
-        <circle cx="180" cy="265" r="7" fill="#f59e0b"/>
-        <circle cx="200" cy="265" r="7" fill="#f59e0b"/>
-        <circle cx="220" cy="265" r="7" fill="#f59e0b"/>
-        <circle cx="240" cy="265" r="7" fill="#f59e0b"/>
-        <text x="200" y="250" fill="#fde68a" font-size="12" font-weight="800" text-anchor="middle">+5 units</text>
-      </g>
+
+  <!-- Studio Canvas & Subtle Blueprint Grid -->
+  <rect width="800" height="480" fill="url(#bal-bg)" />
+  <g opacity="0.06" stroke="#94a3b8" stroke-width="1">
+    <line x1="0" y1="80" x2="800" y2="80" />
+    <line x1="0" y1="160" x2="800" y2="160" />
+    <line x1="0" y1="240" x2="800" y2="240" />
+    <line x1="0" y1="320" x2="800" y2="320" />
+    <line x1="200" y1="0" x2="200" y2="480" />
+    <line x1="400" y1="0" x2="400" y2="480" />
+    <line x1="600" y1="0" x2="600" y2="480" />
+  </g>
+
+  <!-- ======================================================================= -->
+  <!-- TOP HEADER & 3-LEVEL EQUATION SELECTOR                                  -->
+  <!-- ======================================================================= -->
+  <g transform="translate(24, 12)">
+    <text x="0" y="16" font-family="system-ui, sans-serif" font-size="16" font-weight="900" fill="#f8fafc" letter-spacing="0.6">
+      ALGEBRAIC BALANCE SCALE
+    </text>
+    <text x="0" y="32" font-family="system-ui, sans-serif" font-size="10.5" font-weight="600" fill="#94a3b8">
+      Golden Rule of Equality • Perform the Same Operation on Both Pans to Isolate x
+    </text>
+  </g>
+
+  <!-- 3 Progressive Equation Level Buttons -->
+  <g font-family="system-ui, sans-serif" font-size="11" font-weight="800" text-anchor="middle">
+    <g id="btn-lvl-1" cursor="pointer" data-pedagogical="Level 1 (2x + 5 = 15): Classic two-step linear equation. Subtract 5 from both pans, then divide both pans by 2!">
+      <rect id="btn-lvl-1-bg" x="434" y="13" width="106" height="30" rx="8" fill="#0369a1" stroke="#38bdf8" stroke-width="1.5" />
+      <text x="487" y="32" fill="#ffffff">L1: 2x+5=15</text>
     </g>
-    
-    <!-- Right Pan Strings &amp; Tray -->
-    <line x1="600" y1="240" x2="560" y2="330" stroke="#94a3b8" stroke-width="2"/>
-    <line x1="600" y1="240" x2="640" y2="330" stroke="#94a3b8" stroke-width="2"/>
-    <ellipse cx="600" cy="330" rx="70" ry="12" fill="#1e293b" stroke="#f59e0b" stroke-width="2"/>
-    
-    <!-- Right Pan Weights -->
-    <g id="right-pan-weights">
-      <rect x="560" y="280" width="80" height="40" rx="6" fill="#22c55e" stroke="#4ade80" stroke-width="2"/>
-      <text id="right-weight-text" x="600" y="306" fill="#ffffff" font-size="18" font-weight="900" text-anchor="middle">15</text>
+    <g id="btn-lvl-2" cursor="pointer" data-pedagogical="Level 2 (3x + 2 = 14): Three x crates! Subtract 2 from both pans, then divide both pans equally by 3!">
+      <rect id="btn-lvl-2-bg" x="546" y="13" width="106" height="30" rx="8" fill="#0f172a" stroke="#334155" stroke-width="1.5" />
+      <text x="599" y="32" fill="#cbd5e1">L2: 3x+2=14</text>
+    </g>
+    <g id="btn-lvl-3" cursor="pointer" data-pedagogical="Level 3 (2x + 4 = x + 9): Unknown x crates on BOTH pans! Click '−x Both' first to cancel one x from each pan!">
+      <rect id="btn-lvl-3-bg" x="658" y="13" width="118" height="30" rx="8" fill="#0f172a" stroke="#334155" stroke-width="1.5" />
+      <text x="717" y="32" fill="#cbd5e1">L3: 2x+4=x+9</text>
     </g>
   </g>
-  
-  <!-- Status Indicator -->
-  <rect x="230" y="440" width="340" height="30" rx="6" fill="rgba(34, 197, 94, 0.15)" stroke="#22c55e" stroke-width="1"/>
-  <text id="balance-status" x="400" y="460" fill="#4ade80" font-size="13" font-weight="800" text-anchor="middle">⚖️ Scale Balanced • Left (2x + 5) = Right (15)</text>
+
+  <!-- Live Equation Banner Card -->
+  <g transform="translate(170, 52)" data-pedagogical="Live Algebraic Equation: Updates automatically after every legal (or illegal!) move you make on the scale pans.">
+    <rect id="eq-card-bg" width="460" height="44" rx="11" fill="rgba(15, 23, 42, 0.9)" stroke="#38bdf8" stroke-width="1.6" />
+    <text id="eq-display" x="230" y="29" font-family="system-ui, monospace" font-size="22" font-weight="900" fill="#38bdf8" text-anchor="middle">
+      2x + 5  =  15
+    </text>
+  </g>
+
+  <!-- Test x Stepper Pill (Left of Equation Card) -->
+  <g transform="translate(24, 54)" font-family="system-ui, sans-serif" data-pedagogical="Test Value of x: Slide or step x to test whether the equation balances at different values of x!">
+    <rect width="132" height="40" rx="10" fill="#0f172a" stroke="#334155" stroke-width="1.4" />
+    <text x="66" y="14" font-size="8.5" font-weight="800" fill="#94a3b8" text-anchor="middle">TEST WEIGHT OF x</text>
+    <g id="btn-x-dec" cursor="pointer">
+      <rect x="6" y="17" width="26" height="19" rx="5" fill="#1e293b" />
+      <text x="19" y="30" font-size="13" font-weight="900" fill="#38bdf8" text-anchor="middle">−</text>
+    </g>
+    <text id="ctrl-x-val" x="66" y="31" font-family="system-ui, monospace" font-size="13" font-weight="900" fill="#38bdf8" text-anchor="middle">x = 5</text>
+    <g id="btn-x-inc" cursor="pointer">
+      <rect x="100" y="17" width="26" height="19" rx="5" fill="#1e293b" />
+      <text x="113" y="30" font-size="13" font-weight="900" fill="#38bdf8" text-anchor="middle">+</text>
+    </g>
+  </g>
+
+  <!-- Live Comparison Badge (Right of Equation Card) -->
+  <g transform="translate(644, 54)" font-family="system-ui, sans-serif" data-pedagogical="Live Equilibrium Meter: Shows the exact numeric weight on the Left Pan versus the Right Pan.">
+    <rect id="eq-meter-bg" width="132" height="40" rx="10" fill="rgba(22, 101, 52, 0.25)" stroke="#22c55e" stroke-width="1.4" />
+    <text x="66" y="14" font-size="8.5" font-weight="800" fill="#94a3b8" text-anchor="middle">PAN WEIGHTS (L vs R)</text>
+    <text id="pan-weight-compare" x="66" y="31" font-family="system-ui, monospace" font-size="13" font-weight="900" fill="#4ade80" text-anchor="middle">15  =  15</text>
+  </g>
+
+  <!-- ======================================================================= -->
+  <!-- PRECISION CALIBRATION ARC & FULCRUM STAND                               -->
+  <!-- ======================================================================= -->
+  <!-- Calibration Arc behind Pivot -->
+  <g transform="translate(400, 180)">
+    <path d="M -52 -32 A 60 60 0 0 1 52 -32" fill="none" stroke="#334155" stroke-width="2" stroke-dasharray="3 3" />
+    <line x1="0" y1="-66" x2="0" y2="-54" stroke="#4ade80" stroke-width="2.5" />
+    <text x="0" y="-71" font-family="system-ui, sans-serif" font-size="9" font-weight="900" fill="#4ade80" text-anchor="middle">BALANCED (0°)</text>
+  </g>
+
+  <!-- Fulcrum Pedestal -->
+  <g data-pedagogical="Central Fulcrum Pivot: Represents the equals sign (=). The beam stays horizontal ONLY when Left Pan weight equals Right Pan weight.">
+    <polygon points="400,180 374,344 426,344" fill="#1e293b" stroke="#475569" stroke-width="2" />
+    <rect x="314" y="344" width="172" height="18" rx="6" fill="#0f172a" stroke="#475569" stroke-width="2" />
+    <rect x="334" y="348" width="132" height="4" rx="2" fill="#334155" />
+    <!-- Equals Sign Badge on Pedestal -->
+    <circle cx="400" cy="276" r="22" fill="#0f172a" stroke="#f59e0b" stroke-width="2" />
+    <text id="fulcrum-sign" x="400" y="285" font-family="system-ui, monospace" font-size="26" font-weight="900" fill="#4ade80" text-anchor="middle">=</text>
+  </g>
+
+  <!-- ======================================================================= -->
+  <!-- DYNAMIC TILTING BALANCE BEAM + GRAVITY-ALIGNED HANGING PANS             -->
+  <!-- ======================================================================= -->
+  <g id="balance-beam" transform="rotate(0, 400, 180)">
+    <!-- Vertical Calibration Pointer Needle -->
+    <polygon points="400,126 395,166 405,166" fill="#fbbf24" />
+    <!-- Main Brass Beam -->
+    <rect x="130" y="174" width="540" height="12" rx="6" fill="url(#goldBeam)" stroke="#92400e" stroke-width="1.5" />
+    <!-- End Caps & Central Pivot Hub -->
+    <circle cx="190" cy="180" r="6" fill="#fef08a" stroke="#92400e" stroke-width="1.5" />
+    <circle cx="610" cy="180" r="6" fill="#fef08a" stroke="#92400e" stroke-width="1.5" />
+    <circle cx="400" cy="180" r="14" fill="#f59e0b" stroke="#fef3c7" stroke-width="2.5" />
+    <circle cx="400" cy="180" r="5" fill="#0f172a" />
+
+    <!-- LEFT HANGING PAN ASSEMBLY (Counter-rotated at (190, 180) to stay vertical!) -->
+    <g id="left-pan-hanger" transform="rotate(0, 190, 180)" data-pedagogical="Left Side of Equation: Holds your unknown 'x' crates (blue) and unit weights (gold).">
+      <!-- Suspension Chains -->
+      <line x1="190" y1="184" x2="108" y2="294" stroke="#94a3b8" stroke-width="2" />
+      <line x1="190" y1="184" x2="272" y2="294" stroke="#94a3b8" stroke-width="2" />
+      <!-- Pan Dish -->
+      <path d="M 96 294 L 284 294 Q 276 312 190 312 Q 104 312 96 294 Z" fill="url(#panTrayGrad)" stroke="#f59e0b" stroke-width="2" />
+
+      <!-- Left Pan Contents -->
+      <g id="left-pan-weights">
+        <!-- Up to 3 Blue x Crates (seated on pan y=252..292) -->
+        <g id="lx-1" transform="translate(110, 254)">
+          <rect id="lx-1-rect" width="38" height="38" rx="7" fill="url(#xCrateGrad)" stroke="#93c5fd" stroke-width="1.8" />
+          <text id="lx-1-txt" x="19" y="25" font-family="system-ui, monospace" font-size="18" font-weight="900" fill="#ffffff" text-anchor="middle">x</text>
+        </g>
+        <g id="lx-2" transform="translate(152, 254)">
+          <rect width="38" height="38" rx="7" fill="url(#xCrateGrad)" stroke="#93c5fd" stroke-width="1.8" />
+          <text x="19" y="25" font-family="system-ui, monospace" font-size="18" font-weight="900" fill="#ffffff" text-anchor="middle">x</text>
+        </g>
+        <g id="lx-3" transform="translate(194, 254)" display="none">
+          <rect width="38" height="38" rx="7" fill="url(#xCrateGrad)" stroke="#93c5fd" stroke-width="1.8" />
+          <text x="19" y="25" font-family="system-ui, monospace" font-size="18" font-weight="900" fill="#ffffff" text-anchor="middle">x</text>
+        </g>
+
+        <!-- Up to 15 Countable Gold Unit Blocks (3 rows × 5 cols above crates, y=198..248) -->
+        <g id="left-units-group" transform="translate(120, 232)">
+          <!-- Row 1 (1..5) -->
+          <g id="lu-1"><rect x="0" y="0" width="24" height="16" rx="4" fill="url(#unitBlockGrad)" stroke="#92400e" stroke-width="1" /><text x="12" y="12" font-family="system-ui, monospace" font-size="10" font-weight="900" fill="#451a03" text-anchor="middle">1</text></g>
+          <g id="lu-2"><rect x="28" y="0" width="24" height="16" rx="4" fill="url(#unitBlockGrad)" stroke="#92400e" stroke-width="1" /><text x="40" y="12" font-family="system-ui, monospace" font-size="10" font-weight="900" fill="#451a03" text-anchor="middle">1</text></g>
+          <g id="lu-3"><rect x="56" y="0" width="24" height="16" rx="4" fill="url(#unitBlockGrad)" stroke="#92400e" stroke-width="1" /><text x="68" y="12" font-family="system-ui, monospace" font-size="10" font-weight="900" fill="#451a03" text-anchor="middle">1</text></g>
+          <g id="lu-4"><rect x="84" y="0" width="24" height="16" rx="4" fill="url(#unitBlockGrad)" stroke="#92400e" stroke-width="1" /><text x="96" y="12" font-family="system-ui, monospace" font-size="10" font-weight="900" fill="#451a03" text-anchor="middle">1</text></g>
+          <g id="lu-5"><rect x="112" y="0" width="24" height="16" rx="4" fill="url(#unitBlockGrad)" stroke="#92400e" stroke-width="1" /><text x="124" y="12" font-family="system-ui, monospace" font-size="10" font-weight="900" fill="#451a03" text-anchor="middle">1</text></g>
+          <!-- Row 2 (6..10) -->
+          <g id="lu-6" display="none"><rect x="0" y="-20" width="24" height="16" rx="4" fill="url(#unitBlockGrad)" stroke="#92400e" stroke-width="1" /><text x="12" y="-8" font-family="system-ui, monospace" font-size="10" font-weight="900" fill="#451a03" text-anchor="middle">1</text></g>
+          <g id="lu-7" display="none"><rect x="28" y="-20" width="24" height="16" rx="4" fill="url(#unitBlockGrad)" stroke="#92400e" stroke-width="1" /><text x="40" y="-8" font-family="system-ui, monospace" font-size="10" font-weight="900" fill="#451a03" text-anchor="middle">1</text></g>
+          <g id="lu-8" display="none"><rect x="56" y="-20" width="24" height="16" rx="4" fill="url(#unitBlockGrad)" stroke="#92400e" stroke-width="1" /><text x="68" y="-8" font-family="system-ui, monospace" font-size="10" font-weight="900" fill="#451a03" text-anchor="middle">1</text></g>
+          <g id="lu-9" display="none"><rect x="84" y="-20" width="24" height="16" rx="4" fill="url(#unitBlockGrad)" stroke="#92400e" stroke-width="1" /><text x="96" y="-8" font-family="system-ui, monospace" font-size="10" font-weight="900" fill="#451a03" text-anchor="middle">1</text></g>
+          <g id="lu-10" display="none"><rect x="112" y="-20" width="24" height="16" rx="4" fill="url(#unitBlockGrad)" stroke="#92400e" stroke-width="1" /><text x="124" y="-8" font-family="system-ui, monospace" font-size="10" font-weight="900" fill="#451a03" text-anchor="middle">1</text></g>
+        </g>
+      </g>
+
+      <!-- Left Pan Label Pill -->
+      <rect x="126" y="318" width="128" height="24" rx="7" fill="#0f172a" stroke="#334155" stroke-width="1.2" />
+      <text id="left-pan-label" x="190" y="334" font-family="system-ui, monospace" font-size="12" font-weight="900" fill="#7dd3fc" text-anchor="middle">2x + 5</text>
+    </g>
+
+    <!-- RIGHT HANGING PAN ASSEMBLY (Counter-rotated at (610, 180) to stay vertical!) -->
+    <g id="right-pan-hanger" transform="rotate(0, 610, 180)" data-pedagogical="Right Side of Equation: Holds unit weights (and an x crate in Level 3). Count every gold '1' block directly!">
+      <!-- Suspension Chains -->
+      <line x1="610" y1="184" x2="528" y2="294" stroke="#94a3b8" stroke-width="2" />
+      <line x1="610" y1="184" x2="692" y2="294" stroke="#94a3b8" stroke-width="2" />
+      <!-- Pan Dish -->
+      <path d="M 516 294 L 704 294 Q 696 312 610 312 Q 524 312 516 294 Z" fill="url(#panTrayGrad)" stroke="#f59e0b" stroke-width="2" />
+
+      <!-- Right Pan Contents -->
+      <g id="right-pan-weights">
+        <!-- Optional Right x Crate (Level 3: 2x + 4 = x + 9) -->
+        <g id="rx-1" transform="translate(526, 254)" display="none">
+          <rect width="36" height="38" rx="7" fill="url(#xCrateGrad)" stroke="#93c5fd" stroke-width="1.8" />
+          <text x="18" y="25" font-family="system-ui, monospace" font-size="18" font-weight="900" fill="#ffffff" text-anchor="middle">x</text>
+        </g>
+
+        <!-- Up to 15 Countable Gold Unit Blocks (3 rows × 5 cols on Right Pan!) -->
+        <g id="right-units-group" transform="translate(566, 274)">
+          <!-- Row 1 (1..5) -->
+          <g id="ru-1"><rect x="0" y="0" width="22" height="16" rx="4" fill="url(#unitBlockGrad)" stroke="#92400e" stroke-width="1" /><text x="11" y="12" font-family="system-ui, monospace" font-size="10" font-weight="900" fill="#451a03" text-anchor="middle">1</text></g>
+          <g id="ru-2"><rect x="25" y="0" width="22" height="16" rx="4" fill="url(#unitBlockGrad)" stroke="#92400e" stroke-width="1" /><text x="36" y="12" font-family="system-ui, monospace" font-size="10" font-weight="900" fill="#451a03" text-anchor="middle">1</text></g>
+          <g id="ru-3"><rect x="50" y="0" width="22" height="16" rx="4" fill="url(#unitBlockGrad)" stroke="#92400e" stroke-width="1" /><text x="61" y="12" font-family="system-ui, monospace" font-size="10" font-weight="900" fill="#451a03" text-anchor="middle">1</text></g>
+          <g id="ru-4"><rect x="75" y="0" width="22" height="16" rx="4" fill="url(#unitBlockGrad)" stroke="#92400e" stroke-width="1" /><text x="86" y="12" font-family="system-ui, monospace" font-size="10" font-weight="900" fill="#451a03" text-anchor="middle">1</text></g>
+          <g id="ru-5"><rect x="100" y="0" width="22" height="16" rx="4" fill="url(#unitBlockGrad)" stroke="#92400e" stroke-width="1" /><text x="111" y="12" font-family="system-ui, monospace" font-size="10" font-weight="900" fill="#451a03" text-anchor="middle">1</text></g>
+          <!-- Row 2 (6..10) -->
+          <g id="ru-6"><rect x="0" y="-20" width="22" height="16" rx="4" fill="url(#unitBlockGrad)" stroke="#92400e" stroke-width="1" /><text x="11" y="-8" font-family="system-ui, monospace" font-size="10" font-weight="900" fill="#451a03" text-anchor="middle">1</text></g>
+          <g id="ru-7"><rect x="25" y="-20" width="22" height="16" rx="4" fill="url(#unitBlockGrad)" stroke="#92400e" stroke-width="1" /><text x="36" y="-8" font-family="system-ui, monospace" font-size="10" font-weight="900" fill="#451a03" text-anchor="middle">1</text></g>
+          <g id="ru-8"><rect x="50" y="-20" width="22" height="16" rx="4" fill="url(#unitBlockGrad)" stroke="#92400e" stroke-width="1" /><text x="61" y="-8" font-family="system-ui, monospace" font-size="10" font-weight="900" fill="#451a03" text-anchor="middle">1</text></g>
+          <g id="ru-9"><rect x="75" y="-20" width="22" height="16" rx="4" fill="url(#unitBlockGrad)" stroke="#92400e" stroke-width="1" /><text x="86" y="-8" font-family="system-ui, monospace" font-size="10" font-weight="900" fill="#451a03" text-anchor="middle">1</text></g>
+          <g id="ru-10"><rect x="100" y="-20" width="22" height="16" rx="4" fill="url(#unitBlockGrad)" stroke="#92400e" stroke-width="1" /><text x="111" y="-8" font-family="system-ui, monospace" font-size="10" font-weight="900" fill="#451a03" text-anchor="middle">1</text></g>
+          <!-- Row 3 (11..15) -->
+          <g id="ru-11"><rect x="0" y="-40" width="22" height="16" rx="4" fill="url(#unitBlockGrad)" stroke="#92400e" stroke-width="1" /><text x="11" y="-28" font-family="system-ui, monospace" font-size="10" font-weight="900" fill="#451a03" text-anchor="middle">1</text></g>
+          <g id="ru-12"><rect x="25" y="-40" width="22" height="16" rx="4" fill="url(#unitBlockGrad)" stroke="#92400e" stroke-width="1" /><text x="36" y="-28" font-family="system-ui, monospace" font-size="10" font-weight="900" fill="#451a03" text-anchor="middle">1</text></g>
+          <g id="ru-13"><rect x="50" y="-40" width="22" height="16" rx="4" fill="url(#unitBlockGrad)" stroke="#92400e" stroke-width="1" /><text x="61" y="-28" font-family="system-ui, monospace" font-size="10" font-weight="900" fill="#451a03" text-anchor="middle">1</text></g>
+          <g id="ru-14"><rect x="75" y="-40" width="22" height="16" rx="4" fill="url(#unitBlockGrad)" stroke="#92400e" stroke-width="1" /><text x="86" y="-28" font-family="system-ui, monospace" font-size="10" font-weight="900" fill="#451a03" text-anchor="middle">1</text></g>
+          <g id="ru-15"><rect x="100" y="-40" width="22" height="16" rx="4" fill="url(#unitBlockGrad)" stroke="#92400e" stroke-width="1" /><text x="111" y="-28" font-family="system-ui, monospace" font-size="10" font-weight="900" fill="#451a03" text-anchor="middle">1</text></g>
+        </g>
+      </g>
+
+      <!-- Right Pan Label Pill -->
+      <rect x="546" y="318" width="128" height="24" rx="7" fill="#0f172a" stroke="#334155" stroke-width="1.2" />
+      <text id="right-pan-label" x="610" y="334" font-family="system-ui, monospace" font-size="12" font-weight="900" fill="#fde68a" text-anchor="middle">15</text>
+    </g>
+  </g>
+
+  <!-- ======================================================================= -->
+  <!-- HANDS-ON ALGEBRA ACTION DOCK (Perform Legal & Illegal Moves!)           -->
+  <!-- ======================================================================= -->
+  <g transform="translate(24, 376)" font-family="system-ui, sans-serif" text-anchor="middle">
+    <rect width="752" height="54" rx="12" fill="rgba(15, 23, 42, 0.92)" stroke="#334155" stroke-width="1.4" />
+    <text x="16" y="16" font-size="9" font-weight="900" fill="#94a3b8" text-anchor="start" letter-spacing="0.6">
+      ALGEBRA ACTION DOCK — CLICK MOVES TO ISOLATE x ON THE LEFT PAN:
+    </text>
+
+    <!-- Action 1: -1 Both Pans -->
+    <g id="btn-sub1-both" cursor="pointer" transform="translate(12, 21)" data-pedagogical="Subtract 1 from BOTH Pans: Removes 1 gold unit from the left AND 1 from the right, keeping the scale balanced!">
+      <rect id="btn-sub1-bg" width="102" height="26" rx="7" fill="#0284c7" stroke="#38bdf8" stroke-width="1.2" />
+      <text x="51" y="17" font-size="11" font-weight="800" fill="#ffffff">−1 Both Pans</text>
+    </g>
+
+    <!-- Action 2: +1 Both Pans -->
+    <g id="btn-add1-both" cursor="pointer" transform="translate(122, 21)" data-pedagogical="Add 1 to BOTH Pans: Adds 1 gold unit to each pan simultaneously — equality is always preserved!">
+      <rect width="98" height="26" rx="7" fill="#1e293b" stroke="#475569" stroke-width="1.2" />
+      <text x="49" y="17" font-size="11" font-weight="800" fill="#cbd5e1">+1 Both Pans</text>
+    </g>
+
+    <!-- Action 3: -x Both Pans -->
+    <g id="btn-subx-both" cursor="pointer" transform="translate(228, 21)" data-pedagogical="Subtract x from BOTH Pans: Cancels one blue 'x' crate from each pan! Essential for equations with x on both sides (Level 3).">
+      <rect id="btn-subx-bg" width="104" height="26" rx="7" fill="#1e293b" stroke="#475569" stroke-width="1.2" />
+      <text x="52" y="17" font-size="11" font-weight="800" fill="#e2e8f0">−x Both Pans</text>
+    </g>
+
+    <!-- Action 4: ÷ Coeff Both Pans -->
+    <g id="btn-div-both" cursor="pointer" transform="translate(340, 21)" data-pedagogical="Divide BOTH Pans Equally: Once only x crates remain on the left (0 loose units), divide both pans by the number of x crates to find 1x!">
+      <rect id="btn-div-bg" width="122" height="26" rx="7" fill="#1e293b" stroke="#475569" stroke-width="1.2" />
+      <text id="btn-div-txt" x="61" y="17" font-size="11" font-weight="800" fill="#e2e8f0">÷2 Both Pans</text>
+    </g>
+
+    <!-- Action 5: Illegal Move Test (-1 Left ONLY!) -->
+    <g id="btn-break-rule" cursor="pointer" transform="translate(470, 21)" data-pedagogical="Break the Golden Rule (−1 Left ONLY): See what happens when you subtract from one side without touching the other — the scale immediately tips!">
+      <rect width="154" height="26" rx="7" fill="rgba(153, 27, 27, 0.45)" stroke="#ef4444" stroke-width="1.3" />
+      <text x="77" y="17" font-size="10.5" font-weight="800" fill="#fecaca">⚠️ −1 Left Only (Trap)</text>
+    </g>
+
+    <!-- Action 6: Reset Current Level -->
+    <g id="btn-reset-scale" cursor="pointer" transform="translate(632, 21)" data-pedagogical="Reset Scale: Restores the active level's starting equation.">
+      <rect width="108" height="26" rx="7" fill="#0f172a" stroke="#64748b" stroke-width="1.2" />
+      <text x="54" y="17" font-size="11" font-weight="800" fill="#e2e8f0">↺ Reset Level</text>
+    </g>
+  </g>
+
+  <!-- ======================================================================= -->
+  <!-- BOTTOM STATUS & FEEDBACK BANNER                                         -->
+  <!-- ======================================================================= -->
+  <g transform="translate(24, 440)">
+    <rect id="status-banner-bg" width="752" height="30" rx="8" fill="rgba(22, 101, 52, 0.25)" stroke="#22c55e" stroke-width="1.3" />
+    <text id="balance-status" x="376" y="19" font-family="system-ui, sans-serif" font-size="12" font-weight="800" fill="#4ade80" text-anchor="middle">
+      ⚖️ Scale Balanced! Click "−1 Both Pans" 5 times to remove the +5 units, then click "÷2 Both Pans" to isolate x!
+    </text>
+  </g>
 </svg>

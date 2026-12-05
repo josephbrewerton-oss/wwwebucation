@@ -16,7 +16,7 @@
     (:cartridge
       :id "algebra-balance"
       :type "Sim"
-      :title "⚖️ Algebraic Balance Scale: Preserving Equality (2x + 5 = 15)"
+      :title "⚖️ Algebraic Balance Scale: Hands-On Linear Equation Solver"
       :stage "KS2/KS3 MATHS"
       :oak-id "OAK-KS3-MAT-003"
       :bytecode "bytecode/algebra-balance.astb")
@@ -127,7 +127,7 @@
     (:cartridge
       :id "domino-multiplication"
       :type "Sim"
-      :title "🁊 Kinematic Domino Multiplication: Group Arrays"
+      :title "🁊 Kinematic Domino Multiplication: Equal Groups & Commutative Law"
       :stage "KS2 MATHS"
       :oak-id "OAK-KS2-MAT-DOM"
       :bytecode "bytecode/domino-multiplication.astb")
