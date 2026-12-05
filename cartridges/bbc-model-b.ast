@@ -1,17 +1,22 @@
 (:scene :id "bbc-model-b" :type "Sim" :oak-id "OAK-KS2-COM-012" :oak-unit "ks2-computing-history-algorithms-bbc-micro" :title "BBC Micro Model B: 6502 Computing & BBC BASIC" :stage "KS2 & KS3 COMPUTING" :duration 16.0 :boot-sound "bbc-beep"
   (:vars (
     (:var :name "clockMhz" :val 2.0 :min 0.5 :max 8.0 :step 0.5 :label "6502 Clock Frequency (MHz)")
-    (:var :name "progMode" :val 1 :min 1 :max 4 :step 1 :label "BBC BASIC Demo Routine")
+    (:var :name "progMode" :val 1 :min 1 :max 4 :step 1 :label "BBC BASIC Demo Routine (1:Hello 2:Loops 3:Ceefax 4:Fibonacci)")
+    (:var :name "screenMode" :val 0 :min 0 :max 1 :step 1 :label "Video Mode (0:MODE 7 1KB Teletext, 1:MODE 1 10KB Graphics)")
+    (:var :name "inspectMem" :val 0 :min 0 :max 5 :step 1 :label "32K Memory Inspector (0:Auto 1:OS 2:BASIC 3:Screen 4:User 5:ZeroPage)")
   ))
   (:inputs (
     (:slider :var "clockMhz" :label "6502 Clock Speed (MHz)" :min 0.5 :max 8.0 :step 0.5)
-    (:slider :var "progMode" :label "Program Routine (1:Hello 2:Loops 3:Teletext 4:Fibonacci)" :min 1 :max 4 :step 1)
+    (:slider :var "progMode" :label "Program Routine (1:Hello 2:Loops 3:Ceefax 4:Fibonacci)" :min 1 :max 4 :step 1)
+    (:slider :var "screenMode" :label "Video Mode (0: MODE 7 1KB • 1: MODE 1 10KB)" :min 0 :max 1 :step 1)
   ))
   (:computed (
     (:name "clampedT" :expr "Math.min(1.0, Math.max(0.0, t))")
     (:name "cycleCount" :expr "Math.round(vars.clockMhz * 1000000 * Math.min(1.0, t))")
-    ;; Mode 7 cursor flash: 2 Hz hardware square wave
-    (:name "cursorState" :expr "(Math.floor(t * 16 * (vars.clockMhz / 2)) % 2) === 0 ? 0.95 : 0.05")
+    (:name "cursorState" :expr "(Math.floor(t * 16 * (vars.clockMhz / 2)) % 2) === 0 ? 0.95 : 0.08")
+    (:name "loopStep" :expr "Math.min(8, Math.max(1, 1 + Math.floor(Math.min(0.999, t) * 8)))")
+    (:name "accVal" :expr "vars.progMode === 2 ? (Math.min(8, Math.max(1, 1 + Math.floor(Math.min(0.999, t) * 8))) * Math.min(8, Math.max(1, 1 + Math.floor(Math.min(0.999, t) * 8)))) : (vars.progMode === 4 ? ([1,1,2,3,5,8,13,21,34,55][Math.min(9, Math.floor(Math.min(0.999, t) * 10))]) : Math.round(65 + 25 * Math.sin(Math.min(1, t) * Math.PI * 4)))")
+    (:name "isCeefax" :expr "vars.progMode === 3 ? 1 : 0")
   ))
   (:subtitles (
     (:start 0.00 :end 0.25 :en "Welcome to the 1981 Acorn BBC Microcomputer Model B, powered by the 2 MHz MOS 6502 CPU and 32KB of RAM." :es "Bienvenidos al microordenador Acorn BBC Modelo B de 1981, con CPU MOS 6502 a 2 MHz y 32KB de RAM.")
@@ -27,36 +32,142 @@
     (:t 1.00 :title "ARM Heritage" :rule "Acorn RISC Machine architecture succeeds the 6502 microcomputer legacy.")
   ))
   (:gestures (
-    (:draggable :target "#key-spacebar" :axis "x" :min 115 :max 125)
+    ;; Red Acorn Function Keys (f0-f9 + BREAK)
+    (:clickable :target "#key-f0" :tone 880 (:set-var "progMode" 1) (:set-var "inspectMem" 0))
+    (:clickable :target "#key-f1" :tone 932 (:set-var "progMode" 2) (:set-var "inspectMem" 0))
+    (:clickable :target "#key-f2" :tone 988 (:set-var "progMode" 3) (:set-var "inspectMem" 0))
+    (:clickable :target "#key-f3" :tone 1046 (:set-var "progMode" 4) (:set-var "inspectMem" 0))
+    (:clickable :target "#key-f4" :tone 740 (:if "vars.screenMode" (:set-var "screenMode" 0) (:set-var "screenMode" 1)) (:set-var "inspectMem" 3))
+    (:clickable :target "#key-f5" :step-var "clockMhz" :delta -0.5 :min 0.5 :max 8.0 :tone 523)
+    (:clickable :target "#key-f6" :step-var "clockMhz" :delta 0.5 :min 0.5 :max 8.0 :tone 659)
+    (:clickable :target "#key-f7" :set-var "inspectMem" :val 5 :tone 698)
+    (:clickable :target "#key-f8" :set-var "inspectMem" :val 1 :tone 784)
+    (:clickable :target "#key-f9" :set-var "inspectMem" :val 2 :tone 831)
+    (:clickable :target "#key-break" :tone 1000 (:set-var "progMode" 1) (:set-var "clockMhz" 2.0) (:set-var "screenMode" 0) (:set-var "inspectMem" 0))
+
+    ;; Spacebar & RETURN cycle BBC BASIC routines (1 -> 2 -> 3 -> 4 -> 1)
+    (:clickable :target "#key-spacebar" :tone 620 (:if "vars.progMode >= 4" (:set-var "progMode" 1) (:step-var "progMode" :delta 1)) (:set-var "inspectMem" 0))
+    (:clickable :target "#key-return" :tone 780 (:if "vars.progMode >= 4" (:set-var "progMode" 1) (:step-var "progMode" :delta 1)) (:set-var "inspectMem" 0))
+
+    ;; CPU Panel Clock Controls
+    (:clickable :target "#btn-clk-down" :step-var "clockMhz" :delta -0.5 :min 0.5 :max 8.0 :tone 523)
+    (:clickable :target "#btn-clk-up" :step-var "clockMhz" :delta 0.5 :min 0.5 :max 8.0 :tone 659)
+
+    ;; Interactive 32K Memory Map Blocks & Video Mode Switch
+    (:clickable :target "#mem-os" :set-var "inspectMem" :val 1 :tone 587)
+    (:clickable :target "#mem-basic" :set-var "inspectMem" :val 2 :tone 659)
+    (:clickable :target "#mem-screen" :set-var "inspectMem" :val 3 :tone 740)
+    (:clickable :target "#mem-user" :set-var "inspectMem" :val 4 :tone 784)
+    (:clickable :target "#mem-zp" :set-var "inspectMem" :val 5 :tone 880)
+    (:clickable :target "#btn-toggle-mode" :tone 740 (:if "vars.screenMode" (:set-var "screenMode" 0) (:set-var "screenMode" 1)) (:set-var "inspectMem" 3))
   ))
   (:bindings (
+    ;; 1. MOS 6502 CPU Live Registers, Opcode, Flags & Clock
     (:target "#clock-freq-val" :attr "textContent" :expr "vars.clockMhz.toFixed(2) + ' MHz'")
-    
-    ;; 8-bit hex formatting (&00 - &FF) clamped to duration
-    (:target "#reg-a-val" :attr "textContent" 
-      :expr "'&' + Math.round(32 + 32 * Math.sin(Math.min(1, t) * Math.PI * 4)).toString(16).toUpperCase().padStart(2, '0') + ' (' + Math.round(32 + 32 * Math.sin(Math.min(1, t) * Math.PI * 4)) + ')'")
-    
-    (:target "#reg-x-val" :attr "textContent" 
-      :expr "'&' + Math.round(1 + ((Math.min(1, t) * 20) % 15)).toString(16).toUpperCase().padStart(2, '0') + ' (' + Math.round(1 + ((Math.min(1, t) * 20) % 15)) + ')'")
-    
-    ;; PC pointing to user PAGE (&1900 - &1950) instead of OS ROM space
-    (:target "#reg-pc-val" :attr "textContent" 
-      :expr "'&19' + Math.round(16 + (Math.min(1, t) * 64)).toString(16).toUpperCase().padStart(2, '0')")
-    
-    ;; Cursor blink rate scales naturally with CPU clock
+    (:target "#cycle-count-val" :attr "textContent" :expr "(Math.round(cycleCount / 1000)).toLocaleString() + 'k cycles • 1981'")
+    (:target "#cpu-activity-led" :attr "opacity" :expr "(Math.floor(t * 24 * (vars.clockMhz / 2)) % 2) === 0 ? 1.0 : 0.35")
+
+    (:target "#reg-a-val" :attr "textContent"
+      :expr "'&' + Math.max(0, Math.min(255, Math.round(accVal))).toString(16).toUpperCase().padStart(2, '0') + ' (' + Math.max(0, Math.min(255, Math.round(accVal))) + ')'")
+    (:target "#bar-a" :attr "width"
+      :expr "Math.max(4, Math.min(74, Math.round((accVal / 100) * 74)))")
+
+    (:target "#reg-x-val" :attr "textContent"
+      :expr "'&' + loopStep.toString(16).toUpperCase().padStart(2, '0') + ' (' + String(loopStep).padStart(2, '0') + ')'")
+
+    (:target "#reg-y-val" :attr "textContent"
+      :expr "'&' + Math.round((vars.progMode * 4 + loopStep) % 32).toString(16).toUpperCase().padStart(2, '0') + ' (' + String(Math.round((vars.progMode * 4 + loopStep) % 32)).padStart(2, '0') + ')'")
+
+    (:target "#reg-pc-val" :attr "textContent"
+      :expr "vars.inspectMem === 1 ? '&E040' : (vars.inspectMem === 2 ? '&8A20' : ('&19' + Math.round(16 + (clampedT * 64)).toString(16).toUpperCase().padStart(2, '0')))")
+
+    (:target "#reg-sp-val" :attr "textContent"
+      :expr "'&01F' + (['F','D','B','9','B','D','F','D'][loopStep - 1] || 'F')")
+
+    (:target "#opcode-val" :attr "textContent"
+      :expr "vars.progMode === 1 ? (clampedT < 0.5 ? 'JSR &FFEE (WRCH)' : 'LDA #&07 (BEEP)') : (vars.progMode === 2 ? (loopStep % 2 === 0 ? 'INX  ; NEXT I' : 'ADC #&01 ; I*I') : (vars.progMode === 3 ? 'STA &7C00,X (M7)' : 'ADC $70  ; FIB'))")
+
+    (:target "#cpu-flags-val" :attr "textContent"
+      :expr "((accVal > 127 ? '1' : '0') + ' 0 1 0 0 1 ' + (accVal === 0 ? '1' : '0') + ' ' + (loopStep % 2 === 0 ? '1' : '0'))")
+
+    ;; 2. CRT Mode Chin Badge & Layer Switching (Clean Zero-Overlap!)
+    (:target "#crt-mode-badge" :attr "textContent"
+      :expr "vars.progMode === 3 ? 'MODE 7 CEEFAX • SAA5050 • 1KB' : (vars.screenMode === 1 ? 'MODE 1 GRAPHICS • 320×256 • 10KB' : 'MODE 7 TELETEXT • 40×25 • 1KB')")
+
+    (:target "#basic-terminal-layer" :attr "opacity" :expr "isCeefax === 1 ? 0 : 1")
+    (:target "#teletext-art-layer" :attr "opacity" :expr "isCeefax === 1 ? 1 : 0")
+    (:target "#gfx-turtle-panel" :attr "opacity" :expr "(isCeefax === 0 && vars.screenMode === 1) ? 1 : 0")
+
+    ;; Cursor & Turtle Graphics Rotation & Ceefax Clock
     (:target "#screen-cursor" :attr "opacity" :expr "cursorState")
-    
-    ;; Turtle/Graphics demonstration tracer
-    (:target "#turtle-tracer" :attr "transform" :expr "'rotate(' + (Math.min(1, t) * 360 * vars.clockMhz * 0.5) + ' 80 122)'")
-    
-    (:target "#teletext-art-layer" :attr "opacity" :expr "vars.progMode === 3 ? 1.0 : (t > 0.65 ? 0.95 : 0.4)")
-    
-    ;; Proper BBC BASIC line listings (clean numbers, no leading > prompt on lines)
-    (:target "#basic-line-3" :attr "textContent" 
-      :expr "vars.progMode === 1 ? '30 PRINT \"HELLO WORLD FROM BBC BASIC!\"' : (vars.progMode === 2 ? '30 FOR I=1 TO 10 : PRINT I*I : NEXT' : (vars.progMode === 3 ? '30 MODE 7 : COLOUR 129 : REM CEEFAX' : '30 F1=1 : F2=1 : REPEAT : PRINT F1'))")
-    
-    (:target "#out-line-1" :attr "textContent" 
-      :expr "vars.progMode === 1 ? 'HELLO WORLD FROM BBC BASIC!' : (vars.progMode === 2 ? '1  4  9  16  25  36  49  64  81  100' : (vars.progMode === 3 ? 'BBC CEEFAX 100  CEEFAX 100  28 OCT' : 'FIBONACCI: 1, 1, 2, 3, 5, 8, 13, 21, 34, 55'))")
+    (:target "#turtle-tracer" :attr "transform" :expr "'rotate(' + (clampedT * 360 * vars.clockMhz * 0.5) + ' 57 58)'")
+    (:target "#ceefax-clock" :attr "textContent"
+      :expr "'19:81:' + String(Math.floor(clampedT * 59)).padStart(2, '0')")
+
+    ;; 3. Complete 5-Line BBC BASIC Listing & Output (Zero Stale Lines!)
+    (:target "#basic-line-1" :attr "textContent"
+      :expr "vars.progMode === 1 ? '10 REM *** ST JOSEPHS COMPUTING LAB ***' : (vars.progMode === 2 ? '10 REM *** FOR..NEXT SQUARES LOOP ***' : '10 REM *** FIBONACCI SEQUENCE ***')")
+
+    (:target "#basic-line-2" :attr "textContent"
+      :expr "vars.progMode === 1 ? (vars.screenMode === 1 ? '20 MODE 1 : GCOL 0,2 : CLG' : '20 MODE 7 : COLOUR 130 : CLS') : (vars.progMode === 2 ? '20 FOR I = 1 TO 8' : '20 A = 1 : B = 1 : PRINT A; \" \";')")
+
+    (:target "#basic-line-3" :attr "textContent"
+      :expr "vars.progMode === 1 ? '30 PRINT \"HELLO WORLD FROM BBC BASIC!\"' : (vars.progMode === 2 ? '30   PRINT I; \"^2=\"; I*I; \" \";' : '30 REPEAT : PRINT B; \" \";')")
+
+    (:target "#basic-line-4" :attr "textContent"
+      :expr "vars.progMode === 1 ? '40 SOUND 1,-15,53,10 : REM ACORN BEEP' : (vars.progMode === 2 ? '40 NEXT I : PRINT' : '40   C = A + B : A = B : B = C')")
+
+    (:target "#basic-line-5" :attr "textContent"
+      :expr "vars.progMode === 1 ? '>RUN' : (vars.progMode === 2 ? '>RUN   (STEP I = ' + loopStep + ' OF 8)' : '50 UNTIL B > 55  :  >RUN')")
+
+    (:target "#out-line-1" :attr "textContent"
+      :expr "vars.progMode === 1 ? 'HELLO WORLD FROM BBC BASIC!' : (vars.progMode === 2 ? '1  4  9  16  25  36  49  64' : 'FIBONACCI: 1  1  2  3  5  8  13  21  34  55')")
+
+    (:target "#out-line-2" :attr "textContent"
+      :expr "vars.progMode === 1 ? (vars.screenMode === 1 ? 'PLOT 69,640,512 : TURTLE GFX ACTIVE (10KB)' : 'SOUND CH1: 440Hz OK • PAGE=&1900 HIMEM=&7C00') : (vars.progMode === 2 ? 'LOOP TRACE: I=' + loopStep + ' → ACCUMULATOR A=' + (loopStep * loopStep) + ' (&' + (loopStep * loopStep).toString(16).toUpperCase().padStart(2,'0') + ')' : 'NEXT TERM: ' + accVal + ' (&' + accVal.toString(16).toUpperCase().padStart(2,'0') + ') • GOLDEN RATIO ~1.618')")
+
+    ;; 4. Interactive 32K Memory Map (Dynamic MODE 7 1KB vs MODE 1 10KB!)
+    (:target "#screen-ram-title" :attr "textContent"
+      :expr "vars.screenMode === 1 ? 'MODE 1: 10KB RAM' : 'MODE 7: 1KB RAM'")
+    (:target "#screen-ram-addr" :attr "textContent"
+      :expr "vars.screenMode === 1 ? 'HIMEM: &5800' : 'HIMEM: &7C00'")
+    (:target "#free-ram-val" :attr "textContent"
+      :expr "vars.screenMode === 1 ? 'User RAM: 16 KB Free' : 'User RAM: 25 KB Free'")
+    (:target "#btn-mode-line1" :attr "textContent"
+      :expr "vars.screenMode === 1 ? 'VIDEO: MODE 1' : 'VIDEO: MODE 7'")
+    (:target "#btn-mode-line2" :attr "textContent"
+      :expr "vars.screenMode === 1 ? '10KB Gfx • Switch M7' : '1KB Text • Try MODE 1'")
+    (:target "#btn-mode-bg" :attr "fill"
+      :expr "vars.screenMode === 1 ? '#7c2d12' : '#1e3a8a'")
+    (:target "#btn-mode-bg" :attr "stroke"
+      :expr "vars.screenMode === 1 ? '#fb923c' : '#60a5fa'")
+
+    ;; Highlight Selected Memory Map Region
+    (:target "#mem-os-bg" :attr "stroke-width" :expr "vars.inspectMem === 1 ? 2.4 : 1.2")
+    (:target "#mem-basic-bg" :attr "stroke-width" :expr "vars.inspectMem === 2 ? 2.4 : 1.2")
+    (:target "#screen-ram-block" :attr "stroke-width" :expr "vars.inspectMem === 3 ? 2.6 : 1.3")
+    (:target "#screen-ram-block" :attr "fill" :expr "vars.screenMode === 1 ? '#7c2d12' : '#451a03'")
+    (:target "#mem-user-bg" :attr "stroke-width" :expr "vars.inspectMem === 4 ? 2.4 : 1.2")
+    (:target "#mem-zp-bg" :attr "stroke-width" :expr "vars.inspectMem === 5 ? 2.4 : 1.2")
+
+    ;; 5. Active Red Function Key Highlights & Chassis LEDs
+    (:target "#key-f0-bg" :attr "stroke" :expr "vars.progMode === 1 ? '#fef08a' : '#7f1d1d'")
+    (:target "#key-f0-bg" :attr "stroke-width" :expr "vars.progMode === 1 ? 1.8 : 0.9")
+    (:target "#key-f1-bg" :attr "stroke" :expr "vars.progMode === 2 ? '#fef08a' : '#7f1d1d'")
+    (:target "#key-f1-bg" :attr "stroke-width" :expr "vars.progMode === 2 ? 1.8 : 0.9")
+    (:target "#key-f2-bg" :attr "stroke" :expr "vars.progMode === 3 ? '#fef08a' : '#7f1d1d'")
+    (:target "#key-f2-bg" :attr "stroke-width" :expr "vars.progMode === 3 ? 1.8 : 0.9")
+    (:target "#key-f3-bg" :attr "stroke" :expr "vars.progMode === 4 ? '#fef08a' : '#7f1d1d'")
+    (:target "#key-f3-bg" :attr "stroke-width" :expr "vars.progMode === 4 ? 1.8 : 0.9")
+    (:target "#key-f4-bg" :attr "stroke" :expr "vars.screenMode === 1 ? '#fef08a' : '#7f1d1d'")
+    (:target "#key-f4-bg" :attr "stroke-width" :expr "vars.screenMode === 1 ? 1.8 : 0.9")
+    (:target "#led-motor" :attr "opacity" :expr "(Math.floor(t * 10) % 2) === 0 ? 1.0 : 0.45")
+
+    ;; 6. Contextual Bottom Pedagogical Hardware Banner
+    (:target "#status-note" :attr "textContent"
+      :expr "vars.inspectMem === 1 ? 'MOS OS ROM (&C000–&FFFF): 16KB firmware handling screen, keyboard, cassette, and JSR &FFEE OSWRCH calls.' : (vars.inspectMem === 2 ? 'BBC BASIC II ROM (&8000–&BFFF): Written by Sophie Wilson in 16KB — with procedures & inline 6502 assembler!' : (vars.inspectMem === 3 ? (vars.screenMode === 1 ? 'MODE 1 Graphics (&5800–&7FFF): 320×256 4-colour pixels use 10KB RAM, leaving 16KB for your BASIC program.' : 'MODE 7 Teletext (&7C00–&7FFF): Hardware SAA5050 chip uses only 1KB RAM, leaving 25KB free for user code!') : (vars.inspectMem === 4 ? 'User RAM (PAGE=&1900): Holds your tokenised BBC BASIC lines, variables, arrays, and heap space.' : (vars.inspectMem === 5 ? 'Zero Page (&0000–&00FF) & Stack (&0100–&01FF): Fast 2-cycle 6502 scratchpad & subroutine return addresses.' : (vars.progMode === 3 ? 'MODE 7 Ceefax P100: The BBC Micro used the same Mullard SAA5050 Teletext chip found inside 1980s UK TVs!' : '1981 Acorn BBC Micro Model B — Click red keys f0–f4 or any 32K Memory Map block to explore the 6502!')))))")
+    (:target "#status-ready" :attr "textContent"
+      :expr "'● 6502 ' + vars.clockMhz.toFixed(1) + 'MHz READY'")
   ))
   (:interactive (
     (:checkpoint
