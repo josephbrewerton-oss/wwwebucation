@@ -1,6 +1,6 @@
 {
   "version": "2.6.0",
-  "generatedAt": "2026-12-05T10:03:39.617Z",
+  "generatedAt": "2026-12-05T10:10:53.914Z",
   "totalScenes": 82,
   "inputDirs": [
     "static/cartridges"
@@ -824,7 +824,7 @@
       "type": "Sim",
       "kind": "lab",
       "isPlayableScene": true,
-      "title": "⚖️ Algebraic Balance Scale: Preserving Equality (2x + 5 = 15)",
+      "title": "⚖️ Algebraic Balance Scale: Hands-On Linear Equation Solver",
       "stage": "KS2/KS3 MATHS",
       "duration": 14,
       "oakId": "OAK-KS3-MAT-003",
@@ -845,7 +845,7 @@
       "section": "Mathematics & Geometry",
       "keyframeCount": 4,
       "subtitleCount": 3,
-      "bindingsCount": 5,
+      "bindingsCount": 40,
       "hasCheckpoints": true,
       "checkpointCount": 2
     },
@@ -1754,7 +1754,7 @@
       "type": "Sim",
       "kind": "lab",
       "isPlayableScene": true,
-      "title": "🁊 Kinematic Domino Multiplication: Group Arrays",
+      "title": "🁊 Kinematic Domino Multiplication: Equal Groups & Commutative Law",
       "stage": "KS2 MATHS",
       "duration": 10,
       "oakId": "OAK-KS2-MAT-DOM",
@@ -1775,9 +1775,9 @@
       "section": "Mathematics & Geometry",
       "keyframeCount": 4,
       "subtitleCount": 3,
-      "bindingsCount": 56,
+      "bindingsCount": 20,
       "hasCheckpoints": true,
-      "checkpointCount": 1
+      "checkpointCount": 2
     },
     {
       "id": "electric-circuits",

@@ -1,118 +1,322 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 500" width="100%" height="100%">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 480" width="100%" height="100%">
   <defs>
-    <!-- Lighting & Table Gradients -->
-    <linearGradient id="track-surface" x1="0%" y1="0%" x2="0%" y2="100%">
-      <stop offset="0%" stop-color="#0f172a" />
-      <stop offset="60%" stop-color="#1e293b" />
-      <stop offset="100%" stop-color="#0b1120" />
+    <radialGradient id="dom-bg" cx="50%" cy="35%" r="72%">
+      <stop offset="0%" stop-color="#1e293b" />
+      <stop offset="60%" stop-color="#0f172a" />
+      <stop offset="100%" stop-color="#020617" />
+    </radialGradient>
+
+    <!-- 6 Distinct Group Domino Gradients -->
+    <linearGradient id="dom-g1" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#38bdf8" /><stop offset="100%" stop-color="#0284c7" />
+    </linearGradient>
+    <linearGradient id="dom-g2" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#34d399" /><stop offset="100%" stop-color="#059669" />
+    </linearGradient>
+    <linearGradient id="dom-g3" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#fbbf24" /><stop offset="100%" stop-color="#d97706" />
+    </linearGradient>
+    <linearGradient id="dom-g4" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#fb7185" /><stop offset="100%" stop-color="#e11d48" />
+    </linearGradient>
+    <linearGradient id="dom-g5" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#c084fc" /><stop offset="100%" stop-color="#7e22ce" />
+    </linearGradient>
+    <linearGradient id="dom-g6" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#60a5fa" /><stop offset="100%" stop-color="#2563eb" />
     </linearGradient>
 
-    <linearGradient id="domino-body" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#38bdf8" />
-      <stop offset="100%" stop-color="#0284c7" />
-    </linearGradient>
-
-    <linearGradient id="domino-side" x1="0%" y1="0%" x2="100%" y2="0%">
-      <stop offset="0%" stop-color="#0369a1" />
-      <stop offset="100%" stop-color="#075985" />
-    </linearGradient>
-
-    <!-- Master Reusable Domino Vector (Group template) -->
-    <g id="single-domino">
-      <!-- Shadow projection -->
-      <ellipse cx="6" cy="72" rx="14" ry="4" fill="#000000" opacity="0.45" />
-      <!-- Side depth -->
-      <polygon points="12,0 16,-4 16,66 12,70" fill="url(#domino-side)" />
-      <!-- Top depth -->
-      <polygon points="0,0 12,0 16,-4 4,-4" fill="#7dd3fc" />
-      <!-- Front face -->
-      <rect x="0" y="0" width="12" height="70" rx="2" fill="url(#domino-body)" stroke="#bae6fd" stroke-width="0.75" />
-      <line x1="2" y1="35" x2="10" y2="35" stroke="#0284c7" stroke-width="1" />
-      <!-- Dice dots (Pips) -->
-      <circle cx="6" cy="18" r="1.5" fill="#ffffff" />
-      <circle cx="6" cy="52" r="1.5" fill="#ffffff" />
+    <!-- 6 Reusable 3D-Beveled Domino Templates (width 14, height 56, base y=56) -->
+    <g id="tpl-dom-1">
+      <ellipse cx="7" cy="57" rx="10" ry="2.6" fill="#000000" opacity="0.45" />
+      <polygon points="14,0 18,-3 18,53 14,56" fill="#0369a1" />
+      <polygon points="0,0 14,0 18,-3 4,-3" fill="#bae6fd" />
+      <rect x="0" y="0" width="14" height="56" rx="2.5" fill="url(#dom-g1)" stroke="#e0f2fe" stroke-width="0.7" />
+      <line x1="2" y1="28" x2="12" y2="28" stroke="#0369a1" stroke-width="1" />
+      <circle cx="7" cy="14" r="1.7" fill="#ffffff" /><circle cx="7" cy="42" r="1.7" fill="#ffffff" />
+    </g>
+    <g id="tpl-dom-2">
+      <ellipse cx="7" cy="57" rx="10" ry="2.6" fill="#000000" opacity="0.45" />
+      <polygon points="14,0 18,-3 18,53 14,56" fill="#047857" />
+      <polygon points="0,0 14,0 18,-3 4,-3" fill="#a7f3d0" />
+      <rect x="0" y="0" width="14" height="56" rx="2.5" fill="url(#dom-g2)" stroke="#d1fae5" stroke-width="0.7" />
+      <line x1="2" y1="28" x2="12" y2="28" stroke="#047857" stroke-width="1" />
+      <circle cx="7" cy="14" r="1.7" fill="#ffffff" /><circle cx="7" cy="42" r="1.7" fill="#ffffff" />
+    </g>
+    <g id="tpl-dom-3">
+      <ellipse cx="7" cy="57" rx="10" ry="2.6" fill="#000000" opacity="0.45" />
+      <polygon points="14,0 18,-3 18,53 14,56" fill="#b45309" />
+      <polygon points="0,0 14,0 18,-3 4,-3" fill="#fde68a" />
+      <rect x="0" y="0" width="14" height="56" rx="2.5" fill="url(#dom-g3)" stroke="#fef3c7" stroke-width="0.7" />
+      <line x1="2" y1="28" x2="12" y2="28" stroke="#b45309" stroke-width="1" />
+      <circle cx="7" cy="14" r="1.7" fill="#ffffff" /><circle cx="7" cy="42" r="1.7" fill="#ffffff" />
+    </g>
+    <g id="tpl-dom-4">
+      <ellipse cx="7" cy="57" rx="10" ry="2.6" fill="#000000" opacity="0.45" />
+      <polygon points="14,0 18,-3 18,53 14,56" fill="#be123c" />
+      <polygon points="0,0 14,0 18,-3 4,-3" fill="#fecdd3" />
+      <rect x="0" y="0" width="14" height="56" rx="2.5" fill="url(#dom-g4)" stroke="#ffe4e6" stroke-width="0.7" />
+      <line x1="2" y1="28" x2="12" y2="28" stroke="#be123c" stroke-width="1" />
+      <circle cx="7" cy="14" r="1.7" fill="#ffffff" /><circle cx="7" cy="42" r="1.7" fill="#ffffff" />
+    </g>
+    <g id="tpl-dom-5">
+      <ellipse cx="7" cy="57" rx="10" ry="2.6" fill="#000000" opacity="0.45" />
+      <polygon points="14,0 18,-3 18,53 14,56" fill="#6b21a8" />
+      <polygon points="0,0 14,0 18,-3 4,-3" fill="#e9d5ff" />
+      <rect x="0" y="0" width="14" height="56" rx="2.5" fill="url(#dom-g5)" stroke="#f3e8ff" stroke-width="0.7" />
+      <line x1="2" y1="28" x2="12" y2="28" stroke="#6b21a8" stroke-width="1" />
+      <circle cx="7" cy="14" r="1.7" fill="#ffffff" /><circle cx="7" cy="42" r="1.7" fill="#ffffff" />
+    </g>
+    <g id="tpl-dom-6">
+      <ellipse cx="7" cy="57" rx="10" ry="2.6" fill="#000000" opacity="0.45" />
+      <polygon points="14,0 18,-3 18,53 14,56" fill="#1d4ed8" />
+      <polygon points="0,0 14,0 18,-3 4,-3" fill="#bfdbfe" />
+      <rect x="0" y="0" width="14" height="56" rx="2.5" fill="url(#dom-g6)" stroke="#dbeafe" stroke-width="0.7" />
+      <line x1="2" y1="28" x2="12" y2="28" stroke="#1d4ed8" stroke-width="1" />
+      <circle cx="7" cy="14" r="1.7" fill="#ffffff" /><circle cx="7" cy="42" r="1.7" fill="#ffffff" />
     </g>
   </defs>
 
-  <!-- Stage Backdrop -->
-  <rect width="800" height="500" fill="#020617" />
-
-  <!-- 3D Perspective Floor Track -->
-  <polygon points="180,140 620,140 760,440 40,440" fill="url(#track-surface)" stroke="#334155" stroke-width="1.5" />
-
-  <!-- Perspective Track Dividing Guide Marks -->
-  <line x1="180" y1="140" x2="40" y2="440" stroke="#38bdf8" stroke-dasharray="4,8" opacity="0.25" />
-  <line x1="620" y1="140" x2="760" y2="440" stroke="#38bdf8" stroke-dasharray="4,8" opacity="0.25" />
-  <line x1="400" y1="140" x2="400" y2="440" stroke="#64748b" stroke-dasharray="2,6" opacity="0.15" />
-
-  <!-- Mechanical Starting Pusher Lever -->
-  <g id="release-trigger-lever" transform="rotate(0, 110, 370)" style="cursor: pointer;">
-    <rect x="95" y="360" width="30" height="20" rx="4" fill="#334155" stroke="#64748b" />
-    <circle cx="110" cy="370" r="10" fill="#f59e0b" stroke="#d97706" stroke-width="2" />
-    <line x1="110" y1="370" x2="135" y2="340" stroke="#f59e0b" stroke-width="5" stroke-linecap="round" />
-    <circle cx="135" cy="340" r="7" fill="#ef4444" />
+  <!-- Stage Backdrop & Subtle Grid -->
+  <rect width="800" height="480" fill="url(#dom-bg)" />
+  <g opacity="0.06" stroke="#94a3b8" stroke-width="1">
+    <line x1="0" y1="112" x2="800" y2="112" />
+    <line x1="0" y1="270" x2="800" y2="270" />
+    <line x1="0" y1="428" x2="800" y2="428" />
+    <line x1="276" y1="112" x2="276" y2="428" />
+    <line x1="524" y1="112" x2="524" y2="428" />
   </g>
 
-  <!-- ================= FACTOR CLUSTERS ================= -->
-  <!-- Cluster 1 -->
-  <g id="cluster-1" transform="translate(140, 310)">
-    <use href="#single-domino" x="0" y="0" id="domino-1-1" transform="rotate(0, 6, 70)" />
-    <use href="#single-domino" x="18" y="0" id="domino-1-2" transform="rotate(0, 24, 70)" />
-    <use href="#single-domino" x="36" y="0" id="domino-1-3" transform="rotate(0, 42, 70)" />
-    <use href="#single-domino" x="54" y="0" id="domino-1-4" transform="rotate(0, 60, 70)" />
-    <use href="#single-domino" x="72" y="0" id="domino-1-5" transform="rotate(0, 78, 70)" />
-    <use href="#single-domino" x="90" y="0" id="domino-1-6" transform="rotate(0, 96, 70)" />
-    <text id="label-1" x="50" y="92" fill="#38bdf8" font-size="11" font-family="monospace" text-anchor="middle" opacity="0.85">Group 1 (6)</text>
-  </g>
-
-  <!-- Cluster 2 -->
-  <g id="cluster-2" transform="translate(270, 260)">
-    <use href="#single-domino" x="0" y="0" id="domino-2-1" transform="rotate(0, 6, 70)" />
-    <use href="#single-domino" x="16" y="0" id="domino-2-2" transform="rotate(0, 22, 70)" />
-    <use href="#single-domino" x="32" y="0" id="domino-2-3" transform="rotate(0, 38, 70)" />
-    <use href="#single-domino" x="48" y="0" id="domino-2-4" transform="rotate(0, 54, 70)" />
-    <use href="#single-domino" x="64" y="0" id="domino-2-5" transform="rotate(0, 70, 70)" />
-    <use href="#single-domino" x="80" y="0" id="domino-2-6" transform="rotate(0, 86, 70)" />
-    <text id="label-2" x="45" y="88" fill="#38bdf8" font-size="11" font-family="monospace" text-anchor="middle" opacity="0.85">Group 2 (12)</text>
-  </g>
-
-  <!-- Cluster 3 -->
-  <g id="cluster-3" transform="translate(390, 215)">
-    <use href="#single-domino" x="0" y="0" id="domino-3-1" transform="rotate(0, 6, 70)" />
-    <use href="#single-domino" x="14" y="0" id="domino-3-2" transform="rotate(0, 20, 70)" />
-    <use href="#single-domino" x="28" y="0" id="domino-3-3" transform="rotate(0, 34, 70)" />
-    <use href="#single-domino" x="42" y="0" id="domino-3-4" transform="rotate(0, 48, 70)" />
-    <use href="#single-domino" x="56" y="0" id="domino-3-5" transform="rotate(0, 62, 70)" />
-    <use href="#single-domino" x="70" y="0" id="domino-3-6" transform="rotate(0, 76, 70)" />
-    <text id="label-3" x="40" y="84" fill="#38bdf8" font-size="10" font-family="monospace" text-anchor="middle" opacity="0.85">Group 3 (18)</text>
-  </g>
-
-  <!-- Cluster 4 -->
-  <g id="cluster-4" transform="translate(495, 175)">
-    <use href="#single-domino" x="0" y="0" id="domino-4-1" transform="rotate(0, 6, 70)" />
-    <use href="#single-domino" x="12" y="0" id="domino-4-2" transform="rotate(0, 18, 70)" />
-    <use href="#single-domino" x="24" y="0" id="domino-4-3" transform="rotate(0, 30, 70)" />
-    <use href="#single-domino" x="36" y="0" id="domino-4-4" transform="rotate(0, 42, 70)" />
-    <use href="#single-domino" x="48" y="0" id="domino-4-5" transform="rotate(0, 54, 70)" />
-    <use href="#single-domino" x="60" y="0" id="domino-4-6" transform="rotate(0, 66, 70)" />
-    <text id="label-4" x="35" y="80" fill="#38bdf8" font-size="10" font-family="monospace" text-anchor="middle" opacity="0.85">Group 4 (24)</text>
-  </g>
-
-  <!-- Mechanical Finish Bell -->
-  <g id="finish-bell" transform="translate(640, 160)">
-    <path d="M 0,40 C 0,10 40,10 40,40 Z" fill="#eab308" stroke="#ca8a04" stroke-width="2" />
-    <circle cx="20" cy="42" r="5" fill="#a16207" />
-    <rect x="18" y="4" width="4" height="12" fill="#713f12" />
-  </g>
-
-  <!-- Realtime Heads-Up Display (Mathematical Counter) -->
-  <g id="hud-panel" transform="translate(230, 20)">
-    <rect width="340" height="62" rx="8" fill="#0f172a" opacity="0.95" stroke="#334155" stroke-width="1.5" />
-    <text id="math-display" x="170" y="29" fill="#38bdf8" font-size="19" font-weight="bold" font-family="monospace" text-anchor="middle">
-      4 groups × 6 tiles = 24
+  <!-- ======================================================================= -->
+  <!-- TOP HEADER + LIVE EQUATION & SKIP-COUNT HUD                             -->
+  <!-- ======================================================================= -->
+  <g transform="translate(24, 14)">
+    <text x="0" y="16" font-family="system-ui, sans-serif" font-size="16" font-weight="900" fill="#f8fafc" letter-spacing="0.6">
+      DOMINO MULTIPLICATION LAB
     </text>
-    <text id="cadence-status" x="170" y="49" fill="#cbd5e1" font-size="11" font-family="sans-serif" text-anchor="middle">
+    <text x="0" y="33" font-family="system-ui, sans-serif" font-size="10.5" font-weight="600" fill="#94a3b8">
+      Equal Groups • Skip-Counting Waves &amp; Commutative Law (a × b = b × a)
+    </text>
+  </g>
+
+  <!-- Live Equation & Fallen Counter HUD Card -->
+  <g id="hud-panel" transform="translate(364, 10)" data-pedagogical="Live Multiplication HUD: Shows the exact Groups × Dominoes equation, live fallen count, and repeated-addition sum.">
+    <rect width="412" height="52" rx="10" fill="rgba(15, 23, 42, 0.92)" stroke="#38bdf8" stroke-width="1.5" />
+    <text id="math-display" x="16" y="24" font-family="system-ui, monospace" font-size="16.5" font-weight="900" fill="#38bdf8">
+      4 groups × 6 dominoes = 24
+    </text>
+    <rect x="308" y="6" width="94" height="22" rx="6" fill="rgba(22, 101, 52, 0.35)" stroke="#22c55e" stroke-width="1" />
+    <text id="fallen-counter" x="355" y="21" font-family="system-ui, monospace" font-size="11" font-weight="900" fill="#4ade80" text-anchor="middle">
+      Fallen: 0 / 24
+    </text>
+    <text id="cadence-status" x="16" y="43" font-family="system-ui, sans-serif" font-size="11" font-weight="700" fill="#fde68a">
       Repeated Addition: 6 + 6 + 6 + 6 = 24
+    </text>
+  </g>
+
+  <!-- ======================================================================= -->
+  <!-- ON-STAGE INTERACTIVE CONTROLS STRIP                                     -->
+  <!-- ======================================================================= -->
+  <g transform="translate(24, 70)" font-family="system-ui, sans-serif" text-anchor="middle">
+    <!-- Groups Stepper (1..6) -->
+    <g data-pedagogical="Number of Equal Groups (1–6): Each colored lane holds one equal group of dominoes.">
+      <rect width="136" height="32" rx="8" fill="#0f172a" stroke="#334155" stroke-width="1.4" />
+      <g id="btn-grp-dec" cursor="pointer">
+        <rect x="3" y="3" width="26" height="26" rx="6" fill="#1e293b" />
+        <text x="16" y="21" font-size="15" font-weight="900" fill="#38bdf8">−</text>
+      </g>
+      <text id="ctrl-grp-val" x="68" y="20" font-size="11.5" font-weight="800" fill="#e2e8f0">Groups: 4</text>
+      <g id="btn-grp-inc" cursor="pointer">
+        <rect x="107" y="3" width="26" height="26" rx="6" fill="#1e293b" />
+        <text x="120" y="21" font-size="15" font-weight="900" fill="#38bdf8">+</text>
+      </g>
+    </g>
+
+    <!-- Per-Group Stepper (1..6) -->
+    <g transform="translate(144, 0)" data-pedagogical="Dominoes per Group (1–6): Every active group always gets this exact same number of dominoes!">
+      <rect width="148" height="32" rx="8" fill="#0f172a" stroke="#334155" stroke-width="1.4" />
+      <g id="btn-per-dec" cursor="pointer">
+        <rect x="3" y="3" width="26" height="26" rx="6" fill="#1e293b" />
+        <text x="16" y="21" font-size="15" font-weight="900" fill="#fbbf24">−</text>
+      </g>
+      <text id="ctrl-per-val" x="74" y="20" font-size="11.5" font-weight="800" fill="#fde68a">Per Grp: 6</text>
+      <g id="btn-per-inc" cursor="pointer">
+        <rect x="119" y="3" width="26" height="26" rx="6" fill="#1e293b" />
+        <text x="132" y="21" font-size="15" font-weight="900" fill="#fbbf24">+</text>
+      </g>
+    </g>
+
+    <!-- Commutative Law Flip Button -->
+    <g id="btn-flip-factors" cursor="pointer" transform="translate(300, 0)" data-pedagogical="Commutative Law Flip: Swap Groups and Dominoes per Group (e.g. 4 × 6 ↔ 6 × 4) and notice the Total Product NEVER changes!">
+      <rect id="btn-flip-bg" width="186" height="32" rx="8" fill="#1e293b" stroke="#a855f7" stroke-width="1.5" />
+      <text id="btn-flip-txt" x="93" y="20" font-size="11" font-weight="800" fill="#e9d5ff">⇄ Flip: 4×6 ↔ 6×4</text>
+    </g>
+
+    <!-- Quick Wave Controls: Stand Up / Halfway / All Toppled -->
+    <g id="btn-stand-up" cursor="pointer" transform="translate(494, 0)">
+      <rect width="84" height="32" rx="8" fill="#0f172a" stroke="#475569" stroke-width="1.3" />
+      <text x="42" y="20" font-size="11" font-weight="800" fill="#cbd5e1">↺ Stand Up</text>
+    </g>
+    <g id="btn-mid-wave" cursor="pointer" transform="translate(584, 0)">
+      <rect width="80" height="32" rx="8" fill="#0f172a" stroke="#0284c7" stroke-width="1.3" />
+      <text x="40" y="20" font-size="11" font-weight="800" fill="#7dd3fc">⚡ Halfway</text>
+    </g>
+    <g id="btn-all-down" cursor="pointer" transform="translate(670, 0)">
+      <rect width="82" height="32" rx="8" fill="#059669" stroke="#4ade80" stroke-width="1.3" />
+      <text x="41" y="20" font-size="11" font-weight="800" fill="#ffffff">💥 Topple!</text>
+    </g>
+  </g>
+
+  <!-- ======================================================================= -->
+  <!-- 6-LANE STUDIO DOMINO TRACK (2 Shelves × 3 Color-Coded Equal Groups)     -->
+  <!-- ======================================================================= -->
+  <!-- Track Outer Deck -->
+  <rect x="24" y="112" width="752" height="318" rx="14" fill="rgba(15, 23, 42, 0.72)" stroke="#334155" stroke-width="1.5" />
+
+  <!-- Kinetic Flow Connector Arrows between Groups -->
+  <g fill="none" stroke="#475569" stroke-width="2" stroke-dasharray="4 3">
+    <path d="M 270 198 L 284 198" />
+    <path d="M 514 198 L 528 198" />
+    <path d="M 642 254 L 642 266 L 154 266 L 154 278" />
+    <path d="M 270 350 L 284 350" />
+    <path d="M 514 350 L 528 350" />
+  </g>
+
+  <!-- GROUP 1 LANE (Cyan) -->
+  <g id="cluster-1" transform="translate(40, 124)" data-pedagogical="Group 1: The mechanical starter lever tips the first domino here, launching the first equal skip-count wave!">
+    <rect id="lane-1-bg" width="228" height="128" rx="10" fill="rgba(8, 145, 178, 0.12)" stroke="#38bdf8" stroke-width="1.5" />
+    <line x1="14" y1="106" x2="214" y2="106" stroke="#334155" stroke-width="2" />
+    <text id="label-1" x="12" y="20" font-family="system-ui, sans-serif" font-size="11" font-weight="800" fill="#38bdf8">Group 1 (6)</text>
+    <rect id="badge-1-bg" x="150" y="6" width="68" height="20" rx="6" fill="#0f172a" stroke="#38bdf8" stroke-width="1.2" />
+    <text id="badge-1-txt" x="184" y="20" font-family="system-ui, monospace" font-size="11" font-weight="900" fill="#7dd3fc" text-anchor="middle">Total: 6</text>
+
+    <!-- Fixed-Axle Mechanical Push Lever right next to Domino 1-1! -->
+    <g id="release-trigger-lever" transform="rotate(0, 16, 102)" cursor="pointer" data-pedagogical="Starter Push Lever: Click to launch or reset the domino chain reaction!">
+      <circle cx="16" cy="102" r="6" fill="#f59e0b" stroke="#fef3c7" stroke-width="1.5" />
+      <line x1="16" y1="102" x2="10" y2="62" stroke="#f59e0b" stroke-width="4" stroke-linecap="round" />
+      <circle cx="10" cy="62" r="5" fill="#ef4444" stroke="#fecaca" stroke-width="1" />
+    </g>
+
+    <g transform="translate(28, 48)">
+      <use href="#tpl-dom-1" x="0"   y="0" id="domino-1-1" transform="rotate(0, 7, 56)" />
+      <use href="#tpl-dom-1" x="28"  y="0" id="domino-1-2" transform="rotate(0, 35, 56)" />
+      <use href="#tpl-dom-1" x="56"  y="0" id="domino-1-3" transform="rotate(0, 63, 56)" />
+      <use href="#tpl-dom-1" x="84"  y="0" id="domino-1-4" transform="rotate(0, 91, 56)" />
+      <use href="#tpl-dom-1" x="112" y="0" id="domino-1-5" transform="rotate(0, 119, 56)" />
+      <use href="#tpl-dom-1" x="140" y="0" id="domino-1-6" transform="rotate(0, 147, 56)" />
+    </g>
+    <text id="skip-1-sub" x="114" y="121" font-family="system-ui, monospace" font-size="10" font-weight="700" fill="#94a3b8" text-anchor="middle">1 × 6 = 6</text>
+  </g>
+
+  <!-- GROUP 2 LANE (Emerald) -->
+  <g id="cluster-2" transform="translate(284, 124)" data-pedagogical="Group 2: Adds a second equal cluster — watch the skip-count total double (2 × perGroup)!">
+    <rect id="lane-2-bg" width="228" height="128" rx="10" fill="rgba(5, 150, 105, 0.12)" stroke="#34d399" stroke-width="1.5" />
+    <line x1="14" y1="106" x2="214" y2="106" stroke="#334155" stroke-width="2" />
+    <text id="label-2" x="12" y="20" font-family="system-ui, sans-serif" font-size="11" font-weight="800" fill="#34d399">Group 2 (+6)</text>
+    <rect id="badge-2-bg" x="150" y="6" width="68" height="20" rx="6" fill="#0f172a" stroke="#34d399" stroke-width="1.2" />
+    <text id="badge-2-txt" x="184" y="20" font-family="system-ui, monospace" font-size="11" font-weight="900" fill="#6ee7b7" text-anchor="middle">Total: 12</text>
+
+    <g transform="translate(26, 48)">
+      <use href="#tpl-dom-2" x="0"   y="0" id="domino-2-1" transform="rotate(0, 7, 56)" />
+      <use href="#tpl-dom-2" x="28"  y="0" id="domino-2-2" transform="rotate(0, 35, 56)" />
+      <use href="#tpl-dom-2" x="56"  y="0" id="domino-2-3" transform="rotate(0, 63, 56)" />
+      <use href="#tpl-dom-2" x="84"  y="0" id="domino-2-4" transform="rotate(0, 91, 56)" />
+      <use href="#tpl-dom-2" x="112" y="0" id="domino-2-5" transform="rotate(0, 119, 56)" />
+      <use href="#tpl-dom-2" x="140" y="0" id="domino-2-6" transform="rotate(0, 147, 56)" />
+    </g>
+    <text id="skip-2-sub" x="114" y="121" font-family="system-ui, monospace" font-size="10" font-weight="700" fill="#94a3b8" text-anchor="middle">2 × 6 = 12</text>
+  </g>
+
+  <!-- GROUP 3 LANE (Amber) -->
+  <g id="cluster-3" transform="translate(528, 124)" data-pedagogical="Group 3: Adds a third equal cluster — skip-count reaches 3 × perGroup!">
+    <rect id="lane-3-bg" width="228" height="128" rx="10" fill="rgba(217, 119, 6, 0.12)" stroke="#fbbf24" stroke-width="1.5" />
+    <line x1="14" y1="106" x2="214" y2="106" stroke="#334155" stroke-width="2" />
+    <text id="label-3" x="12" y="20" font-family="system-ui, sans-serif" font-size="11" font-weight="800" fill="#fbbf24">Group 3 (+6)</text>
+    <rect id="badge-3-bg" x="150" y="6" width="68" height="20" rx="6" fill="#0f172a" stroke="#fbbf24" stroke-width="1.2" />
+    <text id="badge-3-txt" x="184" y="20" font-family="system-ui, monospace" font-size="11" font-weight="900" fill="#fde68a" text-anchor="middle">Total: 18</text>
+
+    <g transform="translate(26, 48)">
+      <use href="#tpl-dom-3" x="0"   y="0" id="domino-3-1" transform="rotate(0, 7, 56)" />
+      <use href="#tpl-dom-3" x="28"  y="0" id="domino-3-2" transform="rotate(0, 35, 56)" />
+      <use href="#tpl-dom-3" x="56"  y="0" id="domino-3-3" transform="rotate(0, 63, 56)" />
+      <use href="#tpl-dom-3" x="84"  y="0" id="domino-3-4" transform="rotate(0, 91, 56)" />
+      <use href="#tpl-dom-3" x="112" y="0" id="domino-3-5" transform="rotate(0, 119, 56)" />
+      <use href="#tpl-dom-3" x="140" y="0" id="domino-3-6" transform="rotate(0, 147, 56)" />
+    </g>
+    <text id="skip-3-sub" x="114" y="121" font-family="system-ui, monospace" font-size="10" font-weight="700" fill="#94a3b8" text-anchor="middle">3 × 6 = 18</text>
+  </g>
+
+  <!-- GROUP 4 LANE (Rose) -->
+  <g id="cluster-4" transform="translate(40, 280)" data-pedagogical="Group 4: Adds a fourth equal cluster — skip-count reaches 4 × perGroup!">
+    <rect id="lane-4-bg" width="228" height="128" rx="10" fill="rgba(225, 29, 72, 0.12)" stroke="#fb7185" stroke-width="1.5" />
+    <line x1="14" y1="106" x2="214" y2="106" stroke="#334155" stroke-width="2" />
+    <text id="label-4" x="12" y="20" font-family="system-ui, sans-serif" font-size="11" font-weight="800" fill="#fb7185">Group 4 (+6)</text>
+    <rect id="badge-4-bg" x="150" y="6" width="68" height="20" rx="6" fill="#0f172a" stroke="#fb7185" stroke-width="1.2" />
+    <text id="badge-4-txt" x="184" y="20" font-family="system-ui, monospace" font-size="11" font-weight="900" fill="#fecdd3" text-anchor="middle">Total: 24</text>
+
+    <g transform="translate(26, 48)">
+      <use href="#tpl-dom-4" x="0"   y="0" id="domino-4-1" transform="rotate(0, 7, 56)" />
+      <use href="#tpl-dom-4" x="28"  y="0" id="domino-4-2" transform="rotate(0, 35, 56)" />
+      <use href="#tpl-dom-4" x="56"  y="0" id="domino-4-3" transform="rotate(0, 63, 56)" />
+      <use href="#tpl-dom-4" x="84"  y="0" id="domino-4-4" transform="rotate(0, 91, 56)" />
+      <use href="#tpl-dom-4" x="112" y="0" id="domino-4-5" transform="rotate(0, 119, 56)" />
+      <use href="#tpl-dom-4" x="140" y="0" id="domino-4-6" transform="rotate(0, 147, 56)" />
+    </g>
+    <text id="skip-4-sub" x="114" y="121" font-family="system-ui, monospace" font-size="10" font-weight="700" fill="#94a3b8" text-anchor="middle">4 × 6 = 24</text>
+  </g>
+
+  <!-- GROUP 5 LANE (Violet) -->
+  <g id="cluster-5" transform="translate(284, 280)" data-pedagogical="Group 5: Active when 5 or 6 groups are selected — try clicking Flip on 4×6 to see Group 5 &amp; 6 spring to life!">
+    <rect id="lane-5-bg" width="228" height="128" rx="10" fill="rgba(126, 34, 206, 0.12)" stroke="#c084fc" stroke-width="1.5" />
+    <line x1="14" y1="106" x2="214" y2="106" stroke="#334155" stroke-width="2" />
+    <text id="label-5" x="12" y="20" font-family="system-ui, sans-serif" font-size="11" font-weight="800" fill="#c084fc">Group 5 (+6)</text>
+    <rect id="badge-5-bg" x="150" y="6" width="68" height="20" rx="6" fill="#0f172a" stroke="#c084fc" stroke-width="1.2" />
+    <text id="badge-5-txt" x="184" y="20" font-family="system-ui, monospace" font-size="11" font-weight="900" fill="#e9d5ff" text-anchor="middle">Total: 30</text>
+
+    <g transform="translate(26, 48)">
+      <use href="#tpl-dom-5" x="0"   y="0" id="domino-5-1" transform="rotate(0, 7, 56)" />
+      <use href="#tpl-dom-5" x="28"  y="0" id="domino-5-2" transform="rotate(0, 35, 56)" />
+      <use href="#tpl-dom-5" x="56"  y="0" id="domino-5-3" transform="rotate(0, 63, 56)" />
+      <use href="#tpl-dom-5" x="84"  y="0" id="domino-5-4" transform="rotate(0, 91, 56)" />
+      <use href="#tpl-dom-5" x="112" y="0" id="domino-5-5" transform="rotate(0, 119, 56)" />
+      <use href="#tpl-dom-5" x="140" y="0" id="domino-5-6" transform="rotate(0, 147, 56)" />
+    </g>
+    <text id="skip-5-sub" x="114" y="121" font-family="system-ui, monospace" font-size="10" font-weight="700" fill="#94a3b8" text-anchor="middle">5 × 6 = 30</text>
+  </g>
+
+  <!-- GROUP 6 LANE (Royal Blue) -->
+  <g id="cluster-6" transform="translate(528, 280)" data-pedagogical="Group 6: Maximum 6th equal group — unlocks full 6 × 6 = 36 multiplication arrays and symmetrical commutative flips!">
+    <rect id="lane-6-bg" width="228" height="128" rx="10" fill="rgba(37, 99, 235, 0.12)" stroke="#60a5fa" stroke-width="1.5" />
+    <line x1="14" y1="106" x2="214" y2="106" stroke="#334155" stroke-width="2" />
+    <text id="label-6" x="12" y="20" font-family="system-ui, sans-serif" font-size="11" font-weight="800" fill="#60a5fa">Group 6 (+6)</text>
+    <rect id="badge-6-bg" x="150" y="6" width="68" height="20" rx="6" fill="#0f172a" stroke="#60a5fa" stroke-width="1.2" />
+    <text id="badge-6-txt" x="184" y="20" font-family="system-ui, monospace" font-size="11" font-weight="900" fill="#bfdbfe" text-anchor="middle">Total: 36</text>
+
+    <g transform="translate(26, 48)">
+      <use href="#tpl-dom-6" x="0"   y="0" id="domino-6-1" transform="rotate(0, 7, 56)" />
+      <use href="#tpl-dom-6" x="28"  y="0" id="domino-6-2" transform="rotate(0, 35, 56)" />
+      <use href="#tpl-dom-6" x="56"  y="0" id="domino-6-3" transform="rotate(0, 63, 56)" />
+      <use href="#tpl-dom-6" x="84"  y="0" id="domino-6-4" transform="rotate(0, 91, 56)" />
+      <use href="#tpl-dom-6" x="112" y="0" id="domino-6-5" transform="rotate(0, 119, 56)" />
+      <use href="#tpl-dom-6" x="140" y="0" id="domino-6-6" transform="rotate(0, 147, 56)" />
+    </g>
+    <text id="skip-6-sub" x="114" y="121" font-family="system-ui, monospace" font-size="10" font-weight="700" fill="#94a3b8" text-anchor="middle">6 × 6 = 36</text>
+  </g>
+
+  <!-- Mechanical Finish Bell (Right Side of Stage) -->
+  <g id="finish-bell" transform="translate(744, 246)" data-pedagogical="Finish Bell: Rings the moment the final domino in the last active group topples, confirming the complete product!">
+    <path d="M 0,24 C 0,4 28,4 28,24 Z" fill="#eab308" stroke="#fef08a" stroke-width="1.6" />
+    <circle cx="14" cy="26" r="4" fill="#a16207" />
+    <rect x="12" y="0" width="4" height="7" fill="#713f12" />
+  </g>
+
+  <!-- ======================================================================= -->
+  <!-- BOTTOM EXPLANATORY BANNER                                               -->
+  <!-- ======================================================================= -->
+  <g transform="translate(24, 440)">
+    <rect id="dom-banner-bg" width="752" height="30" rx="8" fill="#0f172a" stroke="#1e293b" stroke-width="1.2" />
+    <text id="dom-banner-txt" x="376" y="19" font-family="system-ui, sans-serif" font-size="11.5" font-weight="800" fill="#38bdf8" text-anchor="middle">
+      Equal Groups Rule: 4 groups of 6 dominoes = 6 + 6 + 6 + 6 = 24 — try clicking "⇄ Flip" to prove 4 × 6 = 6 × 4!
     </text>
   </g>
 </svg>

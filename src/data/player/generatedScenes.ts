@@ -553,7 +553,7 @@ export const PRESET_OPTIONS: ScenePresetOption[] = [
     "kind": "lab",
     "isPlayableScene": true,
     "has3D": false,
-    "label": "⚖️ Algebraic Balance Scale: Preserving Equality (2x + 5 = 15)",
+    "label": "⚖️ Algebraic Balance Scale: Hands-On Linear Equation Solver",
     "stage": "KS2/KS3 MATHS",
     "oakId": "OAK-KS3-MAT-003",
     "oakUnit": "ks3-maths-algebra-linear-equations",
@@ -1153,7 +1153,7 @@ export const PRESET_OPTIONS: ScenePresetOption[] = [
     "kind": "lab",
     "isPlayableScene": true,
     "has3D": false,
-    "label": "🁊 Kinematic Domino Multiplication: Group Arrays",
+    "label": "🁊 Kinematic Domino Multiplication: Equal Groups & Commutative Law",
     "stage": "KS2 MATHS",
     "oakId": "OAK-KS2-MAT-DOM",
     "oakUnit": "ks2-multiplication-arrays",
@@ -1164,7 +1164,7 @@ export const PRESET_OPTIONS: ScenePresetOption[] = [
     "mount": "/curriculum/mathematics/domino-multiplication",
     "section": "Mathematics & Geometry",
     "hasCheckpoints": true,
-    "checkpointCount": 1
+    "checkpointCount": 2
   },
   {
     "id": "electric-circuits",

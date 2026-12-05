@@ -1,43 +1,213 @@
-(:scene :id "algebra-balance" :type "Sim" :oak-id "OAK-KS3-MAT-003" :oak-unit "ks3-maths-algebra-linear-equations" :title "⚖️ Algebraic Balance Scale: Preserving Equality (2x + 5 = 15)" :stage "KS2/KS3 MATHS" :duration 14.0
+(:scene :id "algebra-balance" :type "Sim" :oak-id "OAK-KS3-MAT-003" :oak-unit "ks3-maths-algebra-linear-equations" :title "⚖️ Algebraic Balance Scale: Hands-On Linear Equation Solver" :stage "KS2/KS3 MATHS" :duration 14.0
   (:vars (
-    (:var :name "xVal" :val 5.0 :min 1.0 :max 10.0 :step 1.0 :label "Unknown Weight (x)")
+    (:var :name "level" :val 1 :min 1 :max 3 :step 1 :label "Equation Level (1: 2x+5=15, 2: 3x+2=14, 3: 2x+4=x+9)")
+    (:var :name "xVal" :val 5 :min 1 :max 10 :step 1 :label "Test Weight of Unknown (x)")
+    (:var :name "leftX" :val 2 :min 0 :max 3 :step 1 :label "Left Pan x Crates")
+    (:var :name "leftC" :val 5 :min 0 :max 10 :step 1 :label "Left Pan Unit Blocks")
+    (:var :name "rightX" :val 0 :min 0 :max 2 :step 1 :label "Right Pan x Crates")
+    (:var :name "rightC" :val 15 :min 0 :max 15 :step 1 :label "Right Pan Unit Blocks")
+    (:var :name "brokeRule" :val 0 :min 0 :max 1 :step 1 :label "One-Sided Illegal Move Flag")
   ))
   (:inputs (
-    (:slider :var "xVal" :label "Unknown Weight (x)" :min 1.0 :max 10.0 :step 1.0)
+    (:slider :var "xVal" :label "Test Weight of x (1–10)" :min 1 :max 10 :step 1)
+  ))
+  (:computed (
+    (:name "leftWeight" :expr "vars.leftX * vars.xVal + vars.leftC")
+    (:name "rightWeight" :expr "vars.rightX * vars.xVal + vars.rightC")
+    (:name "tiltDeg" :expr "Math.max(-14, Math.min(14, ((vars.rightX * vars.xVal + vars.rightC) - (vars.leftX * vars.xVal + vars.leftC)) * 2.2))")
+    (:name "isBalanced" :expr "(vars.leftX * vars.xVal + vars.leftC) === (vars.rightX * vars.xVal + vars.rightC)")
+    (:name "isSolved" :expr "vars.leftX === 1 && vars.leftC === 0 && vars.rightX === 0 && (vars.xVal === vars.rightC) && !vars.brokeRule")
   ))
   (:gestures (
-    (:draggable :target "#balance-beam" :axis "y" :min -30 :max 30)
-    (:draggable :target "#left-pan-weights" :axis "y" :min 200 :max 380)
-    (:draggable :target "#right-pan-weights" :axis "y" :min 200 :max 380)
+    ;; 3 Progressive Equation Presets
+    (:clickable :target "#btn-lvl-1"
+      (:seq
+        (:set-var "level" :val 1)
+        (:set-var "xVal" :val 5)
+        (:set-var "leftX" :val 2)
+        (:set-var "leftC" :val 5)
+        (:set-var "rightX" :val 0)
+        (:set-var "rightC" :val 15)
+        (:set-var "brokeRule" :val 0)
+        (:tone "440")))
+    (:clickable :target "#btn-lvl-2"
+      (:seq
+        (:set-var "level" :val 2)
+        (:set-var "xVal" :val 4)
+        (:set-var "leftX" :val 3)
+        (:set-var "leftC" :val 2)
+        (:set-var "rightX" :val 0)
+        (:set-var "rightC" :val 14)
+        (:set-var "brokeRule" :val 0)
+        (:tone "523.25")))
+    (:clickable :target "#btn-lvl-3"
+      (:seq
+        (:set-var "level" :val 3)
+        (:set-var "xVal" :val 5)
+        (:set-var "leftX" :val 2)
+        (:set-var "leftC" :val 4)
+        (:set-var "rightX" :val 1)
+        (:set-var "rightC" :val 9)
+        (:set-var "brokeRule" :val 0)
+        (:tone "587.33")))
+
+    ;; Test Weight of x Steppers
+    (:clickable :target "#btn-x-dec" (:seq (:step-var "xVal" :delta -1 :min 1 :max 10) (:tone "392")))
+    (:clickable :target "#btn-x-inc" (:seq (:step-var "xVal" :delta 1 :min 1 :max 10) (:tone "493.88")))
+
+    ;; Legal Algebra Action 1: Subtract 1 from BOTH pans
+    (:clickable :target "#btn-sub1-both"
+      (:if "vars.leftC >= 1 && vars.rightC >= 1"
+        (:seq
+          (:step-var "leftC" :delta -1 :min 0 :max 10)
+          (:step-var "rightC" :delta -1 :min 0 :max 15)
+          (:tone "523.25"))
+        (:tone "220")))
+
+    ;; Legal Algebra Action 2: Add 1 to BOTH pans
+    (:clickable :target "#btn-add1-both"
+      (:if "vars.leftC < 10 && vars.rightC < 15"
+        (:seq
+          (:step-var "leftC" :delta 1 :min 0 :max 10)
+          (:step-var "rightC" :delta 1 :min 0 :max 15)
+          (:tone "440"))
+        (:tone "220")))
+
+    ;; Legal Algebra Action 3: Subtract x from BOTH pans (Level 3!)
+    (:clickable :target "#btn-subx-both"
+      (:if "vars.leftX >= 1 && vars.rightX >= 1"
+        (:seq
+          (:step-var "leftX" :delta -1 :min 0 :max 3)
+          (:step-var "rightX" :delta -1 :min 0 :max 2)
+          (:tone "659.25"))
+        (:tone "220")))
+
+    ;; Legal Algebra Action 4: Divide BOTH pans equally by leftX (when isolated!)
+    (:clickable :target "#btn-div-both"
+      (:if "vars.leftC == 0 && vars.rightX == 0 && vars.leftX == 2 && (vars.rightC % 2 == 0)"
+        (:seq
+          (:set-var "leftX" :val 1)
+          (:set-var "rightC" :val-expr "vars.rightC / 2")
+          (:tone "783.99"))
+        (:if "vars.leftC == 0 && vars.rightX == 0 && vars.leftX == 3 && (vars.rightC % 3 == 0)"
+          (:seq
+            (:set-var "leftX" :val 1)
+            (:set-var "rightC" :val-expr "vars.rightC / 3")
+            (:tone "783.99"))
+          (:tone "220"))))
+
+    ;; Deliberate Illegal Move Demonstration: -1 Left Pan ONLY!
+    (:clickable :target "#btn-break-rule"
+      (:if "vars.leftC >= 1"
+        (:seq
+          (:step-var "leftC" :delta -1 :min 0 :max 10)
+          (:set-var "brokeRule" :val 1)
+          (:tone "185"))
+        (:tone "185")))
+
+    ;; Reset Active Level
+    (:clickable :target "#btn-reset-scale"
+      (:seq
+        (:if "vars.level == 1"
+          (:seq (:set-var "xVal" :val 5) (:set-var "leftX" :val 2) (:set-var "leftC" :val 5) (:set-var "rightX" :val 0) (:set-var "rightC" :val 15))
+          (:if "vars.level == 2"
+            (:seq (:set-var "xVal" :val 4) (:set-var "leftX" :val 3) (:set-var "leftC" :val 2) (:set-var "rightX" :val 0) (:set-var "rightC" :val 14))
+            (:seq (:set-var "xVal" :val 5) (:set-var "leftX" :val 2) (:set-var "leftC" :val 4) (:set-var "rightX" :val 1) (:set-var "rightC" :val 9))))
+        (:set-var "brokeRule" :val 0)
+        (:tone "392")))
   ))
   (:subtitles (
-    (:start 0.00 :end 3.50 :en "An equation is a physical balance scale! 2 unknown 'x' boxes plus 5 unit weights balance 15 weights." :es "¡Una ecuación es una balanza física! 2 cajas 'x' más 5 unidades equilibran 15 unidades.")
-    (:start 3.50 :end 7.00 :en "To solve for x, whatever you do to one side, you MUST do to the other. Subtract 5 from both pans!" :es "Para despejar x, lo que hagas a un lado, ¡DEBES hacerlo al otro! Resta 5 de ambos lados.")
-    (:start 7.00 :end 14.00 :en "Now 2x balances 10. Divide both pans in half: one single x equals exactly 5 units!" :es "Ahora 2x equilibra 10. Divide ambos lados a la mitad: ¡una sola x vale exactamente 5 unidades!")
+    (:start 0.00 :end 4.50 :en "An equation is a physical balance scale! Try clicking '−1 Both Pans' to remove unit weights equally from both sides." :es "¡Una ecuación es una balanza física! Pulsa '−1 Both Pans' para quitar unidades de ambos lados por igual.")
+    (:start 4.50 :end 9.00 :en "Try the red Trap button to see what happens when you only subtract from ONE pan — the scale immediately crashes out of balance!" :es "¡Prueba el botón rojo para ver qué pasa si solo restas de UN lado: la balanza se desequilibra al instante!")
+    (:start 9.00 :end 14.00 :en "Once only x crates remain on the left, divide both pans equally to discover x! Then test Level 3 with x on BOTH sides!" :es "Cuando solo queden cajas x a la izquierda, divide ambos lados por igual para hallar x. ¡Prueba el Nivel 3!")
   ))
   (:keyframes (
-    (:t 0.00 :title "1. Initial Equation" :rule "Left Pan: 2x + 5 blocks. Right Pan: 15 unit weights. Both sides balance equally")
-    (:t 0.35 :title "2. Isolate Variable Terms" :rule "Subtract 5 from BOTH pans simultaneously: (2x + 5 - 5) = (15 - 5) => 2x = 10")
-    (:t 0.70 :title "3. Divide Equally" :rule "Divide both pans by 2: (2x ÷ 2) = (10 ÷ 2) => x = 5")
-    (:t 1.00 :title "4. Equality Verified" :rule "Each x block weighs exactly 5 units! Scale remains in perfect equilibrium")
+    (:t 0.00 :title "1. Golden Rule of Equality" :rule "Whatever you do to the Left Pan, you MUST do to the Right Pan to keep the scale horizontal.")
+    (:t 0.35 :title "2. Eliminate Loose Units" :rule "Click '−1 Both Pans' until the loose gold blocks disappear from the Left Pan.")
+    (:t 0.70 :title "3. Divide Equally to Isolate x" :rule "Once 2x = 10 or 3x = 12, click '÷ Both Pans' to reveal the weight of a single x crate!")
+    (:t 1.00 :title "4. Master Variables on Both Sides" :rule "Switch to Level 3 (2x + 4 = x + 9) and use '−x Both Pans' to cancel x from both pans!")
   ))
   (:interactive (
-    (:checkpoint :t 0.34
-      :prompt "Why must we subtract 5 from BOTH sides of the equation simultaneously?"
-      :options ("To keep the balance scale in physical equilibrium" "Because the right side cannot have weights" "Because subtracting only from one side makes it heavier")
+    (:checkpoint :t 0.45
+      :prompt "Why must we subtract 5 from BOTH sides of 2x + 5 = 15 simultaneously?"
+      :options (
+        "To keep the balance scale in physical equilibrium (preserving equality)"
+        "Because the right pan cannot hold unit blocks"
+        "Because subtracting only from the left side makes x larger"
+      )
       :answer 0
-      :explanation "An equation states that two expressions have equal value. Performing the exact same operation to both sides preserves equality.")
-    (:checkpoint :t 0.69
-      :prompt "If 2x = 10, how do we find the weight of a single x box?"
-      :options ("Divide both sides by 2 (x = 10 ÷ 2 = 5)" "Subtract 2 from both sides (x = 8)" "Multiply both sides by 2 (x = 20)")
+      :explanation "An equals sign means both sides hold identical total value. Performing the exact same inverse operation on both pans preserves equilibrium."
+    )
+    (:checkpoint :t 0.90
+      :prompt "In Level 3 (2x + 4 = x + 9), what is the cleanest first move to get x on only ONE side?"
+      :options (
+        "Subtract x from BOTH pans simultaneously (leaving x + 4 = 9)"
+        "Divide both pans by 2 right away"
+        "Add 9 to the left pan only"
+      )
       :answer 0
-      :explanation "Since x is multiplied by 2, we apply the inverse operation: divide both sides by 2 to isolate a single x.")
+      :explanation "Removing one x crate from BOTH pans keeps the scale perfectly level and immediately simplifies 2x + 4 = x + 9 to x + 4 = 9, then −4 gives x = 5!"
+    )
   ))
   (:bindings (
-    (:target "#balance-beam" :attr "transform" :expr "'rotate(' + Math.max(-14, Math.min(14, (((t < 0.35 ? 15 : 10) - (2 * (vars.xVal !== undefined ? vars.xVal : 5) + (t < 0.35 ? 5 : 0))) * 2.2))).toFixed(1) + ', 400, 240)'")
-    (:target "#eq-display" :attr "textContent" :expr "t < 0.35 ? ('2x + 5 = 15' + (vars.xVal !== undefined && vars.xVal !== 5 ? ' (x=' + vars.xVal + ')' : '')) : (t < 0.70 ? 'Step 1: 2x = 10 (-5 both sides)' : 'Step 2: x = 5 (Divide both by 2)')")
-    (:target "#left-5-units" :attr "opacity" :expr "t < 0.35 ? '1' : '0'")
-    (:target "#right-weight-text" :attr "textContent" :expr "t < 0.35 ? '15' : (t < 0.70 ? '10' : '5')")
-    (:target "#balance-status" :attr "textContent" :expr "((vars.xVal !== undefined ? vars.xVal : 5) === 5) ? '⚖️ Scale in Perfect Equilibrium (2x + 5 = 15)' : (((vars.xVal || 5) < 5) ? '⚠️ Left Pan Too Light (' + (2*(vars.xVal||5) + (t < 0.35 ? 5 : 0)) + ' < ' + (t < 0.35 ? 15 : 10) + ')' : '⚠️ Left Pan Too Heavy (' + (2*(vars.xVal||5) + (t < 0.35 ? 5 : 0)) + ' > ' + (t < 0.35 ? 15 : 10) + ')')")
+    ;; 1. Level Pill Active States
+    (:target "#btn-lvl-1-bg" :attr "fill" :expr "vars.level == 1 ? '#0369a1' : '#0f172a'")
+    (:target "#btn-lvl-1-bg" :attr "stroke" :expr "vars.level == 1 ? '#38bdf8' : '#334155'")
+    (:target "#btn-lvl-2-bg" :attr "fill" :expr "vars.level == 2 ? '#0369a1' : '#0f172a'")
+    (:target "#btn-lvl-2-bg" :attr "stroke" :expr "vars.level == 2 ? '#38bdf8' : '#334155'")
+    (:target "#btn-lvl-3-bg" :attr "fill" :expr "vars.level == 3 ? '#7e22ce' : '#0f172a'")
+    (:target "#btn-lvl-3-bg" :attr "stroke" :expr "vars.level == 3 ? '#e879f9' : '#334155'")
+
+    ;; 2. Real Gravity-Aligned Beam & Hanging Pan Kinematics (Single-Matrix Rotation!)
+    (:target "#balance-beam" :attr "transform" :expr "'rotate(' + Math.max(-14, Math.min(14, ((vars.rightX * vars.xVal + vars.rightC) - (vars.leftX * vars.xVal + vars.leftC)) * 2.2)).toFixed(1) + ', 400, 180)'")
+    (:target "#left-pan-hanger" :attr "transform" :expr "'rotate(' + (-Math.max(-14, Math.min(14, ((vars.rightX * vars.xVal + vars.rightC) - (vars.leftX * vars.xVal + vars.leftC)) * 2.2))).toFixed(1) + ', 190, 180)'")
+    (:target "#right-pan-hanger" :attr "transform" :expr "'rotate(' + (-Math.max(-14, Math.min(14, ((vars.rightX * vars.xVal + vars.rightC) - (vars.leftX * vars.xVal + vars.leftC)) * 2.2))).toFixed(1) + ', 610, 180)'")
+
+    ;; 3. Live Equation Readout, Fulcrum Sign & Weight Meter
+    (:target "#ctrl-x-val" :attr "textContent" :expr "'x = ' + vars.xVal")
+    (:target "#fulcrum-sign" :attr "textContent" :expr "(vars.leftX * vars.xVal + vars.leftC) === (vars.rightX * vars.xVal + vars.rightC) ? '=' : ((vars.leftX * vars.xVal + vars.leftC) < (vars.rightX * vars.xVal + vars.rightC) ? '<' : '>')")
+    (:target "#fulcrum-sign" :attr "fill" :expr "(vars.leftX * vars.xVal + vars.leftC) === (vars.rightX * vars.xVal + vars.rightC) ? '#4ade80' : '#f87171'")
+    (:target "#pan-weight-compare" :attr "textContent" :expr "(vars.leftX * vars.xVal + vars.leftC) + ((vars.leftX * vars.xVal + vars.leftC) === (vars.rightX * vars.xVal + vars.rightC) ? '  =  ' : ((vars.leftX * vars.xVal + vars.leftC) < (vars.rightX * vars.xVal + vars.rightC) ? '  <  ' : '  >  ')) + (vars.rightX * vars.xVal + vars.rightC)")
+    (:target "#pan-weight-compare" :attr "fill" :expr "(vars.leftX * vars.xVal + vars.leftC) === (vars.rightX * vars.xVal + vars.rightC) ? '#4ade80' : '#f87171'")
+    (:target "#eq-meter-bg" :attr "stroke" :expr "(vars.leftX * vars.xVal + vars.leftC) === (vars.rightX * vars.xVal + vars.rightC) ? '#22c55e' : '#ef4444'")
+    (:target "#eq-meter-bg" :attr "fill" :expr "(vars.leftX * vars.xVal + vars.leftC) === (vars.rightX * vars.xVal + vars.rightC) ? 'rgba(22, 101, 52, 0.25)' : 'rgba(153, 27, 27, 0.28)'")
+
+    (:target "#left-pan-label" :attr "textContent" :expr "(vars.leftX > 0 ? ((vars.leftX == 1 ? '' : vars.leftX) + 'x') : '') + (vars.leftX > 0 && vars.leftC > 0 ? ' + ' : '') + (vars.leftC > 0 || vars.leftX == 0 ? String(vars.leftC) : '')")
+    (:target "#right-pan-label" :attr "textContent" :expr "(vars.rightX > 0 ? ((vars.rightX == 1 ? '' : vars.rightX) + 'x') : '') + (vars.rightX > 0 && vars.rightC > 0 ? ' + ' : '') + (vars.rightC > 0 || vars.rightX == 0 ? String(vars.rightC) : '')")
+
+    (:target "#eq-display" :attr "textContent" :expr "((vars.leftX > 0 ? ((vars.leftX == 1 ? '' : vars.leftX) + 'x') : '') + (vars.leftX > 0 && vars.leftC > 0 ? ' + ' : '') + (vars.leftC > 0 || vars.leftX == 0 ? String(vars.leftC) : '')) + ((vars.leftX * vars.xVal + vars.leftC) === (vars.rightX * vars.xVal + vars.rightC) ? '  =  ' : '  ≠  ') + ((vars.rightX > 0 ? ((vars.rightX == 1 ? '' : vars.rightX) + 'x') : '') + (vars.rightX > 0 && vars.rightC > 0 ? ' + ' : '') + (vars.rightC > 0 || vars.rightX == 0 ? String(vars.rightC) : '')) + (vars.leftX === 1 && vars.leftC === 0 && vars.rightX === 0 && (vars.xVal === vars.rightC) ? '  ✅ SOLVED!' : '')")
+    (:target "#eq-display" :attr "fill" :expr "(vars.leftX === 1 && vars.leftC === 0 && vars.rightX === 0 && (vars.xVal === vars.rightC)) ? '#4ade80' : ((vars.leftX * vars.xVal + vars.leftC) === (vars.rightX * vars.xVal + vars.rightC) ? '#38bdf8' : '#f87171')")
+    (:target "#eq-card-bg" :attr "stroke" :expr "(vars.leftX === 1 && vars.leftC === 0 && vars.rightX === 0 && (vars.xVal === vars.rightC)) ? '#22c55e' : ((vars.leftX * vars.xVal + vars.leftC) === (vars.rightX * vars.xVal + vars.rightC) ? '#38bdf8' : '#ef4444')")
+
+    ;; 4. Dynamic Left & Right x Crates (glows emerald with value when solved!)
+    (:target "#lx-1" :attr "display" :expr "vars.leftX >= 1 ? 'inline' : 'none'")
+    (:target "#lx-2" :attr "display" :expr "vars.leftX >= 2 ? 'inline' : 'none'")
+    (:target "#lx-3" :attr "display" :expr "vars.leftX >= 3 ? 'inline' : 'none'")
+    (:target "#lx-1-rect" :attr "fill" :expr "(vars.leftX === 1 && vars.leftC === 0 && vars.rightX === 0 && (vars.xVal === vars.rightC)) ? 'url(#xSolvedGrad)' : 'url(#xCrateGrad)'")
+    (:target "#lx-1-txt" :attr "textContent" :expr "(vars.leftX === 1 && vars.leftC === 0 && vars.rightX === 0 && (vars.xVal === vars.rightC)) ? ('x=' + vars.rightC) : 'x'")
+    (:target "#rx-1" :attr "display" :expr "vars.rightX >= 1 ? 'inline' : 'none'")
+
+    ;; 5. Countable 1-to-1 Gold Unit Blocks on Both Pans (using compact :for loops!)
+    (:for k (1 10)
+      (:target "#lu-{{k}}" :attr "display" :expr "vars.leftC >= {{k}} ? 'inline' : 'none'")
+    )
+    (:for r (1 15)
+      (:target "#ru-{{r}}" :attr "display" :expr "vars.rightC >= {{r}} ? 'inline' : 'none'")
+    )
+
+    ;; 6. Action Dock Smart Visual Hints (Highlight the next legal step!)
+    (:target "#btn-sub1-bg" :attr "fill" :expr "(vars.leftC >= 1 && vars.rightC >= 1 && vars.rightX == 0) ? '#0284c7' : '#1e293b'")
+    (:target "#btn-sub1-bg" :attr "stroke" :expr "(vars.leftC >= 1 && vars.rightC >= 1 && vars.rightX == 0) ? '#38bdf8' : '#475569'")
+    (:target "#btn-subx-bg" :attr "fill" :expr "(vars.leftX >= 1 && vars.rightX >= 1) ? '#7e22ce' : '#1e293b'")
+    (:target "#btn-subx-bg" :attr "stroke" :expr "(vars.leftX >= 1 && vars.rightX >= 1) ? '#e879f9' : '#475569'")
+    (:target "#btn-div-txt" :attr "textContent" :expr "vars.leftX == 3 ? '÷3 Both Pans' : '÷2 Both Pans'")
+    (:target "#btn-div-bg" :attr "fill" :expr "(vars.leftC == 0 && vars.rightX == 0 && vars.leftX >= 2) ? '#059669' : '#1e293b'")
+    (:target "#btn-div-bg" :attr "stroke" :expr "(vars.leftC == 0 && vars.rightX == 0 && vars.leftX >= 2) ? '#4ade80' : '#475569'")
+
+    ;; 7. Bottom Status & Pedagogical Feedback Banner
+    (:target "#status-banner-bg" :attr "stroke" :expr "(vars.leftX * vars.xVal + vars.leftC) === (vars.rightX * vars.xVal + vars.rightC) ? '#22c55e' : '#ef4444'")
+    (:target "#status-banner-bg" :attr "fill" :expr "(vars.leftX * vars.xVal + vars.leftC) === (vars.rightX * vars.xVal + vars.rightC) ? 'rgba(22, 101, 52, 0.25)' : 'rgba(153, 27, 27, 0.28)'")
+    (:target "#balance-status" :attr "fill" :expr "(vars.leftX * vars.xVal + vars.leftC) === (vars.rightX * vars.xVal + vars.rightC) ? '#4ade80' : '#fca5a5'")
+    (:target "#balance-status" :attr "textContent" :expr "(vars.leftX === 1 && vars.leftC === 0 && vars.rightX === 0 && (vars.xVal === vars.rightC)) ? ('🎉 SOLVED! Each x crate weighs exactly ' + vars.rightC + ' units! Try the next Equation Level above!') : (vars.brokeRule ? '🚨 GOLDEN RULE BROKEN! Removing 1 from the Left Pan ONLY tipped the scale! Click ↺ Reset Level to restore equality.' : ((vars.leftX * vars.xVal + vars.leftC) !== (vars.rightX * vars.xVal + vars.rightC) ? ('⚠️ Out of Balance: Left = ' + (vars.leftX * vars.xVal + vars.leftC) + ', Right = ' + (vars.rightX * vars.xVal + vars.rightC) + ' — adjust Test x until the needle hits 0°!') : (vars.rightX >= 1 ? '⚖️ Balanced! Hint: x appears on BOTH pans — click \"−x Both Pans\" first!' : (vars.leftC >= 1 ? ('⚖️ Balanced! Hint: Click \"−1 Both Pans\" (' + vars.leftC + ' left) to clear the loose gold blocks!') : ('⚖️ Balanced! Only ' + vars.leftX + 'x remains — click \"÷' + vars.leftX + ' Both Pans\" to find 1x!')))))")
   ))
 )

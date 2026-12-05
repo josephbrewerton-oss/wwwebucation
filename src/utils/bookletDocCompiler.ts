@@ -172,14 +172,18 @@ function extractSvgChapterText(rawSvgAst: string): { heading: string; bullets: s
     const seen = new Set<string>();
     const re = /<text\b[^>]*>([\s\S]*?)<\/text>/gi;
     let m: RegExpExecArray | null;
+    const entityMap: Record<string, string> = {
+      '&amp;': '&',
+      '&lt;': '<',
+      '&gt;': '>',
+      '&quot;': '"',
+      '&#39;': "'",
+      '&apos;': "'",
+    };
     while ((m = re.exec(chunk)) !== null) {
       const cleaned = m[1]
         .replace(/<[^>]+>/g, ' ')
-        .replace(/&amp;/g, '&')
-        .replace(/&lt;/g, '<')
-        .replace(/&gt;/g, '>')
-        .replace(/&quot;/g, '"')
-        .replace(/&#39;/g, "'")
+        .replace(/&(?:amp|lt|gt|quot|#39|apos);/g, (ent) => entityMap[ent] ?? ent)
         .replace(/\s+/g, ' ')
         .trim();
       if (cleaned.length < 14) continue;

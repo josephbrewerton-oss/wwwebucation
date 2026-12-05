@@ -1,7 +1,7 @@
 {
   "version": "2.6.0",
   "authority": "St Joseph's Curriculum Portal & Oak National Academy Standards Alignment",
-  "generatedAt": "2026-12-05T10:03:39.623Z",
+  "generatedAt": "2026-12-05T10:10:53.918Z",
   "totalCartridges": 82,
   "units": [
     {
@@ -244,7 +244,7 @@
       "subject": "Mathematics",
       "section": "Mathematics & Geometry",
       "stage": "KS2/KS3 MATHS",
-      "title": "⚖️ Algebraic Balance Scale: Preserving Equality (2x + 5 = 15)",
+      "title": "⚖️ Algebraic Balance Scale: Hands-On Linear Equation Solver",
       "cartridgeId": "algebra-balance"
     },
     {
@@ -478,7 +478,7 @@
       "subject": "Mathematics",
       "section": "Mathematics & Geometry",
       "stage": "KS2 MATHS",
-      "title": "🁊 Kinematic Domino Multiplication: Group Arrays",
+      "title": "🁊 Kinematic Domino Multiplication: Equal Groups & Commutative Law",
       "cartridgeId": "domino-multiplication"
     },
     {
@@ -1232,7 +1232,7 @@
       "id": "algebra-balance",
       "base": "algebra-balance",
       "type": "Sim",
-      "title": "⚖️ Algebraic Balance Scale: Preserving Equality (2x + 5 = 15)",
+      "title": "⚖️ Algebraic Balance Scale: Hands-On Linear Equation Solver",
       "stage": "KS2/KS3 MATHS",
       "oakId": "OAK-KS3-MAT-003",
       "oakUnit": "ks3-maths-algebra-linear-equations",
@@ -1832,7 +1832,7 @@
       "id": "domino-multiplication",
       "base": "domino-multiplication",
       "type": "Sim",
-      "title": "🁊 Kinematic Domino Multiplication: Group Arrays",
+      "title": "🁊 Kinematic Domino Multiplication: Equal Groups & Commutative Law",
       "stage": "KS2 MATHS",
       "oakId": "OAK-KS2-MAT-DOM",
       "oakUnit": "ks2-multiplication-arrays",
@@ -1846,7 +1846,7 @@
       "isCore": true,
       "tier": "core",
       "hasCheckpoints": true,
-      "checkpointCount": 1
+      "checkpointCount": 2
     },
     {
       "id": "electric-circuits",
