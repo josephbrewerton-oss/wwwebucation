@@ -5,7 +5,7 @@
  * Conforms to docs/WASM_ARCHITECTURE_CONTRACT.md (Page 4 Memory Layout: 0x040000)
  */
 
-import { AST_3D_WASM_BASE64 } from '../../static/player/wasm/ast-3d-engine.bin.js';
+import { AST_3D_WASM_BASE64 } from '../../static/player/wasm/ast-wasm-engine.bin.js';
 import { getAssetUrl } from './url';
 
 export interface Projected3DPoint {
@@ -72,9 +72,9 @@ export class AST3DWasmBridge {
       // 2. Fallback to base-aware .wasm binary fetch only if inline base64 is unavailable
       if ((!binaryBytes || binaryBytes.length === 0) && typeof fetch === 'function' && typeof window !== 'undefined' && window.location.protocol !== 'file:') {
         const candidates = Array.from(new Set([
-          getAssetUrl('/player/wasm/ast-3d-engine.wasm'),
-          './player/wasm/ast-3d-engine.wasm',
-          './wasm/ast-3d-engine.wasm',
+          getAssetUrl('/player/wasm/ast-wasm-engine.wasm'),
+          './player/wasm/ast-wasm-engine.wasm',
+          './wasm/ast-wasm-engine.wasm',
         ]));
         for (const url of candidates) {
           try {

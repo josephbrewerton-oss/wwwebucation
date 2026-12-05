@@ -13,17 +13,26 @@
  * - Zero external dependencies, pure O(n) streaming parsing and serialization.
  */
 
-import { Point3D, BslHandShape, BslBaseHandMode, BslPalmOrientation, BslEaseCurve } from './bslAlphabet';
-import { BslSign, BslSignKeyframe, BslCategory, BslNmf } from './bslLexicon';
+import type {
+  Point3D,
+  BslHandShape,
+  BslBaseHandMode,
+  BslPalmOrientation,
+  BslEaseCurve,
+  BslClassifierPredicate,
+  BslAspect,
+  BslBuoy,
+  BslBuoyType,
+} from './bslAlphabet';
+import type { BslSign, BslSignKeyframe, BslCategory, BslNmf } from './bslLexicon';
 import { parseSExpr } from './sexprParser';
-import { SExprNode } from '../types/sexpr';
 
 /**
- * Serializes a 3D Point to a compact AST coordinate vector: [x y z]
+ * Serializes a 3D Point to a compact lossless AST coordinate vector: [x y z]
  */
 export function point3DToAstVector(p: Point3D): string {
-  const round = (n: number) => (Number.isInteger(n) ? n.toString() : n.toFixed(1));
-  return `[${round(p.x)} ${round(p.y)} ${round(p.z)}]`;
+  const fmt = (n: number) => (Number.isInteger(n) ? n.toString() : String(Number(n.toFixed(4))));
+  return `[${fmt(p.x)} ${fmt(p.y)} ${fmt(p.z)}]`;
 }
 
 /**
@@ -53,8 +62,83 @@ export function escapeAstString(str?: string): string {
     .replace(/\r?\n/g, ' ');
 }
 
+function kvListToProps(raw: any): Record<string, any> | null {
+  if (!raw) return null;
+  if (Array.isArray(raw)) {
+    const out: Record<string, any> = {};
+    for (let i = 0; i < raw.length; i += 2) {
+      const k = String(raw[i]).replace(/^:/, '');
+      const v = raw[i + 1];
+      if (v !== undefined) out[k] = v;
+    }
+    return out;
+  }
+  if (typeof raw === 'object') {
+    return raw.props ? raw.props : raw;
+  }
+  return null;
+}
+
+function serializeClassifier(cl?: BslClassifierPredicate): string {
+  if (!cl) return '';
+  const parts = [`:type "${escapeAstString(cl.type)}"`];
+  if (cl.aspect) parts.push(`:aspect "${escapeAstString(cl.aspect)}"`);
+  if (cl.fromLocus) parts.push(`:from "${escapeAstString(cl.fromLocus)}"`);
+  if (cl.toLocus) parts.push(`:to "${escapeAstString(cl.toLocus)}"`);
+  if (cl.manner) parts.push(`:manner "${escapeAstString(cl.manner)}"`);
+  if (cl.entityLabel) parts.push(`:entity-label "${escapeAstString(cl.entityLabel)}"`);
+  return ` :classifier (cl ${parts.join(' ')})`;
+}
+
+function parseClassifier(raw: any): BslClassifierPredicate | undefined {
+  const cl = kvListToProps(raw);
+  if (!cl) return undefined;
+  const typeVal = cl.type ?? cl[':type'];
+  if (!typeVal) return undefined;
+  const result: BslClassifierPredicate = {
+    type: String(typeVal).replace(/^:/, '') as any,
+  };
+  const aspectVal = cl.aspect ?? cl[':aspect'];
+  if (aspectVal) result.aspect = String(aspectVal).replace(/^:/, '') as BslAspect;
+  const fromVal = cl.from ?? cl[':from'];
+  if (fromVal) result.fromLocus = String(fromVal);
+  const toVal = cl.to ?? cl[':to'];
+  if (toVal) result.toLocus = String(toVal);
+  const mannerVal = cl.manner ?? cl[':manner'];
+  if (mannerVal) result.manner = String(mannerVal) as BslClassifierPredicate['manner'];
+  const entityLabelVal = cl['entity-label'] ?? cl[':entity-label'] ?? cl.entityLabel;
+  if (entityLabelVal) result.entityLabel = String(entityLabelVal);
+  return result;
+}
+
+function serializeBuoy(buoy?: BslBuoy): string {
+  if (!buoy) return '';
+  const parts = [`:type "${escapeAstString(buoy.type)}"`];
+  if (buoy.locus) parts.push(`:locus "${escapeAstString(buoy.locus)}"`);
+  if (buoy.count !== undefined) parts.push(`:count ${buoy.count}`);
+  if (buoy.label) parts.push(`:label "${escapeAstString(buoy.label)}"`);
+  return ` :buoy (buoy ${parts.join(' ')})`;
+}
+
+function parseBuoy(raw: any): BslBuoy | undefined {
+  const b = kvListToProps(raw);
+  if (!b) return undefined;
+  const typeVal = b.type ?? b[':type'];
+  if (!typeVal) return undefined;
+  const result: BslBuoy = {
+    type: String(typeVal).replace(/^:/, '') as BslBuoyType,
+  };
+  const locusVal = b.locus ?? b[':locus'];
+  if (locusVal) result.locus = String(locusVal);
+  const countVal = b.count ?? b[':count'];
+  if (countVal !== undefined) result.count = Number(countVal);
+  const labelVal = b.label ?? b[':label'];
+  if (labelVal) result.label = String(labelVal);
+  return result;
+}
+
 /**
- * Serializes a single BSL sign into an AST S-Expression node.
+ * Serializes a single BSL sign into a lossless AST S-Expression node.
  */
 export function serializeSignToAst(sign: BslSign): string {
   const lines: string[] = [];
@@ -66,38 +150,67 @@ export function serializeSignToAst(sign: BslSign): string {
   lines.push(`    :label "${escapeAstString(sign.englishLabel)}"`);
   const makatonStr = sign.makatonStage !== undefined ? ` :makaton-stage ${sign.makatonStage}` : '';
   const directionalStr = sign.isDirectional ? ' :directional true' : '';
-  const lociStr = sign.defaultLoci ? ` :default-loci (:from "${escapeAstString(sign.defaultLoci.from)}" :to "${escapeAstString(sign.defaultLoci.to)}")` : '';
-  const classifierStr = sign.classifier
-    ? ` :classifier (:type "${escapeAstString(sign.classifier.type)}"${sign.classifier.aspect ? ` :aspect "${escapeAstString(sign.classifier.aspect)}"` : ''}${sign.classifier.fromLocus ? ` :from "${escapeAstString(sign.classifier.fromLocus)}"` : ''}${sign.classifier.toLocus ? ` :to "${escapeAstString(sign.classifier.toLocus)}"` : ''})`
-    : '';
+  const dirTypeStr = sign.directionalType ? ` :directional-type "${escapeAstString(sign.directionalType)}"` : '';
+  const lociStr = sign.defaultLoci ? ` :default-loci (loci :from "${escapeAstString(sign.defaultLoci.from)}" :to "${escapeAstString(sign.defaultLoci.to)}")` : '';
+  const classifierStr = serializeClassifier(sign.classifier);
   const aspectStr = sign.aspect ? ` :aspect :${sign.aspect}` : '';
-  lines.push(`    :desc "${escapeAstString(sign.description)}"${aliasesStr}${makatonStr}${directionalStr}${lociStr}${classifierStr}${aspectStr}`);
+  const buoyStr = serializeBuoy(sign.buoy);
+  lines.push(`    :desc "${escapeAstString(sign.description)}"${aliasesStr}${makatonStr}${directionalStr}${dirTypeStr}${lociStr}${classifierStr}${aspectStr}${buoyStr}`);
 
   for (let i = 0; i < sign.keyframes.length; i++) {
     const kf = sign.keyframes[i];
+    const weightStr = kf.durationWeight !== undefined ? ` :weight ${kf.durationWeight}` : '';
     const shapeStr = kf.shape ? ` :shape :${String(kf.shape).replace(/^:/, '')}` : '';
-    const palmStr = kf.palm
+    const palmStr = kf.palm !== undefined
       ? (typeof kf.palm === 'string'
           ? ` :palm :${String(kf.palm).replace(/^:/, '')}`
           : Array.isArray(kf.palm)
             ? ` :palm [${kf.palm.join(' ')}]`
-            : ` :palm [${(kf.palm as any).x} ${(kf.palm as any).y} ${(kf.palm as any).z}]`)
+            : ` :palm (pt :x ${(kf.palm as Point3D).x} :y ${(kf.palm as Point3D).y} :z ${(kf.palm as Point3D).z})`)
       : '';
     const holdStr = kf.hold !== undefined ? ` :hold ${kf.hold}` : '';
     const easeStr = kf.ease ? ` :ease :${String(kf.ease).replace(/^:/, '')}` : '';
     const baseModeStr = kf.baseHandMode ? ` :base-mode :${kf.baseHandMode}` : '';
-    const nmfStr = kf.nmf
-      ? ` :nmf (nmf :mouth "${escapeAstString(kf.nmf.mouth || '')}" :brows "${escapeAstString(kf.nmf.eyebrows || 'neutral')}"${kf.nmf.headTilt ? ` :tilt "${escapeAstString(kf.nmf.headTilt)}"` : ''})`
-      : '';
     const vowelStr = kf.activeVowelIndex !== undefined ? ` :vowel ${kf.activeVowelIndex}` : '';
-    const shiftStr = kf.baseHandOverride
-      ? ` :base-shift [${kf.baseHandOverride.shiftX || 0} ${kf.baseHandOverride.shiftY || 0} ${kf.baseHandOverride.shiftZ || 0}]`
-      : '';
+
+    let overrideStr = '';
+    if (kf.baseHandOverride) {
+      const ov = kf.baseHandOverride;
+      const ovParts: string[] = [];
+      if (ov.wrist) ovParts.push(`:wrist ${point3DToAstVector(ov.wrist)}`);
+      if (ov.palm) ovParts.push(`:palm ${point3DToAstVector(ov.palm)}`);
+      if (ov.shiftX !== undefined) ovParts.push(`:shift-x ${ov.shiftX}`);
+      if (ov.shiftY !== undefined) ovParts.push(`:shift-y ${ov.shiftY}`);
+      if (ov.shiftZ !== undefined) ovParts.push(`:shift-z ${ov.shiftZ}`);
+      if (ovParts.length > 0) {
+        overrideStr = ` :base-override (base-override ${ovParts.join(' ')})`;
+      }
+    }
+
+    let nmfStr = '';
+    if (kf.nmf) {
+      const nmfParts: string[] = [];
+      if (kf.nmf.eyebrows !== undefined) nmfParts.push(`:brows "${escapeAstString(kf.nmf.eyebrows)}"`);
+      if (kf.nmf.mouth !== undefined) nmfParts.push(`:mouth "${escapeAstString(kf.nmf.mouth)}"`);
+      if (kf.nmf.headTilt !== undefined) nmfParts.push(`:tilt "${escapeAstString(kf.nmf.headTilt)}"`);
+      if (kf.nmf.gaze !== undefined) {
+        if (typeof kf.nmf.gaze === 'string') {
+          nmfParts.push(`:gaze "${escapeAstString(kf.nmf.gaze)}"`);
+        } else {
+          nmfParts.push(`:gaze ${point3DToAstVector(kf.nmf.gaze)}`);
+        }
+      }
+      nmfStr = ` :nmf (nmf ${nmfParts.join(' ')})`;
+    }
+
+    const kfClStr = serializeClassifier(kf.classifier);
+    const kfAspectStr = kf.aspect ? ` :aspect :${kf.aspect}` : '';
+    const kfBuoyStr = serializeBuoy(kf.buoy);
 
     lines.push(
       `    (kf :idx ${i + 1} :label "${escapeAstString(kf.label)}" :rule "${escapeAstString(kf.rule)}"` +
-      ` :tip ${point3DToAstVector(kf.targetTip)} :knuckle ${point3DToAstVector(kf.targetKnuckle)} :wrist ${point3DToAstVector(kf.targetWrist)}` +
-      `${shapeStr}${palmStr}${holdStr}${easeStr}${baseModeStr}${vowelStr}${shiftStr}${nmfStr})`
+      `${weightStr} :tip ${point3DToAstVector(kf.targetTip)} :knuckle ${point3DToAstVector(kf.targetKnuckle)} :wrist ${point3DToAstVector(kf.targetWrist)}` +
+      `${shapeStr}${palmStr}${holdStr}${easeStr}${baseModeStr}${vowelStr}${overrideStr}${nmfStr}${kfClStr}${kfAspectStr}${kfBuoyStr})`
     );
   }
 
@@ -116,16 +229,24 @@ export function serializeLexiconToAst(
   const standard = metadata.standard || 'BANZSL';
   const title = metadata.title || "St Joseph's BSL Curriculum Lexicon";
 
+  // Deduplicate by canonical sign word in case an alias-indexed dictionary is passed
+  const uniqueSigns = new Map<string, BslSign>();
+  for (const sign of Object.values(lexicon)) {
+    if (sign && sign.word && !uniqueSigns.has(sign.word)) {
+      uniqueSigns.set(sign.word, sign);
+    }
+  }
+
   const header = [
     `;; =============================================================================`,
     `;; St Joseph's Curriculum Portal — British Sign Language (BSL) AST Lexicon`,
     `;; Canonical Procedural 3D Kinematic S-Expression Corpus (Phase 1)`,
     `;; Zero-Video Invariant: Ultra-compact mathematical representations of sign trajectories`,
     `;; =============================================================================`,
-    `(bsl-lexicon :version "${escapeAstString(version)}" :standard "${escapeAstString(standard)}" :title "${escapeAstString(title)}" :signs-count ${Object.keys(lexicon).length}`,
+    `(bsl-lexicon :version "${escapeAstString(version)}" :standard "${escapeAstString(standard)}" :title "${escapeAstString(title)}" :signs-count ${uniqueSigns.size}`,
   ];
 
-  const signEntries = Object.values(lexicon).map(sign => serializeSignToAst(sign));
+  const signEntries = Array.from(uniqueSigns.values()).map(sign => serializeSignToAst(sign));
 
   return `${header.join('\n')}\n${signEntries.join('\n\n')}\n)\n`;
 }
@@ -180,135 +301,110 @@ export function parseAstNodeToSign(node: any): BslSign | null {
       ? astVectorToPoint3D(kfProps.wrist || kfProps[':wrist'])
       : { x: pos.x, y: pos.y + 25, z: pos.z - 5 };
 
-    let shape: BslHandShape | undefined = undefined;
+    const kf: BslSignKeyframe = {
+      label: kfProps.label || kfProps[':label'] || (rawId ? String(rawId) : 'Pose'),
+      rule: kfProps.rule || kfProps[':rule'] || '',
+      targetTip: tip,
+      targetKnuckle: knuckle,
+      targetWrist: wrist,
+    };
+
+    const rawWeight = kfProps.weight !== undefined ? kfProps.weight : kfProps[':weight'];
+    if (rawWeight !== undefined) kf.durationWeight = Number(rawWeight);
+
     const shapeProp = kfProps.shape || kfProps[':shape'];
     if (shapeProp) {
-      const rawShape = String(shapeProp).replace(/^:/, '').toLowerCase();
-      shape = rawShape as BslHandShape;
+      kf.shape = String(shapeProp).replace(/^:/, '').toLowerCase() as BslHandShape;
     }
 
-    let palm: BslPalmOrientation | undefined = undefined;
-    const rawPalm = kfProps.palm || kfProps[':palm'] || kfProps.ori || kfProps[':ori'];
+    const rawPalm = kfProps.palm ?? kfProps[':palm'] ?? kfProps.ori ?? kfProps[':ori'];
     if (rawPalm !== undefined) {
       if (typeof rawPalm === 'string') {
-        const cleaned = String(rawPalm).replace(/^:/, '').toLowerCase();
-        palm = cleaned as any;
+        kf.palm = String(rawPalm).replace(/^:/, '').toLowerCase() as BslPalmOrientation;
       } else if (Array.isArray(rawPalm) && rawPalm.length >= 3) {
-        palm = [Number(rawPalm[0]) || 0, Number(rawPalm[1]) || 0, Number(rawPalm[2]) || 0];
+        kf.palm = [Number(rawPalm[0]) || 0, Number(rawPalm[1]) || 0, Number(rawPalm[2]) || 0];
+      } else if (typeof rawPalm === 'object' && rawPalm.props) {
+        kf.palm = {
+          x: Number(rawPalm.props.x) || 0,
+          y: Number(rawPalm.props.y) || 0,
+          z: Number(rawPalm.props.z) || 0,
+        };
       }
     }
 
     const rawHold = kfProps.hold !== undefined ? kfProps.hold : kfProps[':hold'];
-    const hold = rawHold !== undefined ? Number(rawHold) : undefined;
-    const rawEase = kfProps.ease || kfProps[':ease'];
-    const ease = rawEase ? String(rawEase).replace(/^:/, '').toLowerCase() : undefined;
+    if (rawHold !== undefined) kf.hold = Number(rawHold);
 
-    let nmf: BslNmf | undefined = undefined;
-    const nmfProp = kfProps.nmf || kfProps[':nmf'];
-    if (nmfProp) {
-      const nmfProps = typeof nmfProp === 'object' && nmfProp.props ? nmfProp.props : nmfProp;
-      nmf = {
-        mouth: nmfProps.mouth || nmfProps[':mouth'],
-        eyebrows: nmfProps.brows || nmfProps[':brows'] || nmfProps.eyebrows || 'neutral',
-        headTilt: nmfProps.tilt || nmfProps[':tilt'] || nmfProps.headTilt || 'neutral',
-      };
+    const rawEase = kfProps.ease || kfProps[':ease'];
+    if (rawEase) kf.ease = String(rawEase).replace(/^:/, '').toLowerCase() as BslEaseCurve;
+
+    const baseMode = kfProps['base-mode'] || kfProps[':base-mode'];
+    if (baseMode) {
+      kf.baseHandMode = String(baseMode).replace(/^:/, '').toLowerCase() as BslBaseHandMode;
     }
 
-    let baseHandOverride: BslSignKeyframe['baseHandOverride'] = undefined;
+    const vowelVal = kfProps.vowel !== undefined ? kfProps.vowel : kfProps[':vowel'];
+    if (vowelVal !== undefined) kf.activeVowelIndex = Number(vowelVal);
+
+    const rawOverride = kfProps['base-override'] || kfProps[':base-override'];
     const baseShift = kfProps['base-shift'] || kfProps[':base-shift'];
-    if (baseShift && Array.isArray(baseShift)) {
-      baseHandOverride = {
+    if (rawOverride) {
+      const ov = kvListToProps(rawOverride);
+      if (ov) {
+        const parsedOv: NonNullable<BslSignKeyframe['baseHandOverride']> = {};
+        if (ov.wrist) parsedOv.wrist = astVectorToPoint3D(ov.wrist);
+        if (ov.palm) parsedOv.palm = astVectorToPoint3D(ov.palm);
+        const sx = ov['shift-x'] ?? ov.shiftX;
+        const sy = ov['shift-y'] ?? ov.shiftY;
+        const sz = ov['shift-z'] ?? ov.shiftZ;
+        if (sx !== undefined) parsedOv.shiftX = Number(sx);
+        if (sy !== undefined) parsedOv.shiftY = Number(sy);
+        if (sz !== undefined) parsedOv.shiftZ = Number(sz);
+        if (Object.keys(parsedOv).length > 0) kf.baseHandOverride = parsedOv;
+      }
+    } else if (baseShift && Array.isArray(baseShift)) {
+      kf.baseHandOverride = {
         shiftX: Number(baseShift[0]) || 0,
         shiftY: Number(baseShift[1]) || 0,
         shiftZ: Number(baseShift[2]) || 0,
       };
     }
 
-    let baseHandMode: BslBaseHandMode | undefined = undefined;
-    const baseMode = kfProps['base-mode'] || kfProps[':base-mode'];
-    if (baseMode) {
-      const rawMode = String(baseMode).replace(/^:/, '').toLowerCase();
-      baseHandMode = rawMode as BslBaseHandMode;
-    }
-
-    const vowelVal = kfProps.vowel !== undefined ? kfProps.vowel : kfProps[':vowel'];
-
-    keyframes.push({
-      label: kfProps.label || kfProps[':label'] || (rawId ? String(rawId) : 'Pose'),
-      rule: kfProps.rule || kfProps[':rule'] || '',
-      targetTip: tip,
-      targetKnuckle: knuckle,
-      targetWrist: wrist,
-      shape,
-      palm,
-      hold,
-      ease,
-      baseHandMode,
-      activeVowelIndex: vowelVal !== undefined ? Number(vowelVal) : undefined,
-      baseHandOverride,
-      nmf,
-    });
-  }
-
-  // Parse aliases
-  let aliases: string[] | undefined = undefined;
-  const rawAliases = props.aliases || props[':aliases'];
-  if (Array.isArray(rawAliases)) {
-    aliases = rawAliases.map((a: any) => String(a).toUpperCase());
-  }
-
-  const isDirectional = Boolean(props.directional || props[':directional']);
-  let defaultLoci: { from: string; to: string } | undefined = undefined;
-  const dlProp = props['default-loci'] || props[':default-loci'];
-  if (dlProp) {
-    const dl = typeof dlProp === 'object' && dlProp.props ? dlProp.props : dlProp;
-    if (dl && (dl.from || dl[':from'])) {
-      defaultLoci = {
-        from: String(dl.from || dl[':from']),
-        to: String(dl.to || dl[':to']),
-      };
-    }
-  }
-
-  let classifier: any = undefined;
-  const rawCl = props.classifier || props[':classifier'];
-  if (rawCl) {
-    if (Array.isArray(rawCl)) {
-      classifier = {};
-      for (let i = 0; i < rawCl.length; i += 2) {
-        const k = String(rawCl[i]).replace(/^:/, '');
-        const v = rawCl[i + 1];
-        if (v !== undefined) {
-          classifier[k] = typeof v === 'string' ? v.replace(/^:/, '') : v;
+    const nmfProp = kfProps.nmf || kfProps[':nmf'];
+    if (nmfProp) {
+      const nmfProps = kvListToProps(nmfProp);
+      if (nmfProps) {
+        const nmfObj: BslNmf = {};
+        const brows = nmfProps.brows ?? nmfProps[':brows'] ?? nmfProps.eyebrows;
+        const mouth = nmfProps.mouth ?? nmfProps[':mouth'];
+        const tilt = nmfProps.tilt ?? nmfProps[':tilt'] ?? nmfProps.headTilt;
+        const gaze = nmfProps.gaze ?? nmfProps[':gaze'];
+        if (brows !== undefined) nmfObj.eyebrows = brows;
+        if (mouth !== undefined && mouth !== '') nmfObj.mouth = mouth;
+        if (tilt !== undefined) nmfObj.headTilt = tilt;
+        if (gaze !== undefined) {
+          nmfObj.gaze = Array.isArray(gaze) ? astVectorToPoint3D(gaze) : String(gaze);
         }
-      }
-    } else {
-      const cl = typeof rawCl === 'object' && rawCl.props ? rawCl.props : rawCl;
-      if (cl && (cl.type || cl[':type'])) {
-        classifier = {
-          type: String(cl.type || cl[':type']).replace(/^:/, ''),
-          aspect: cl.aspect || cl[':aspect'] ? String(cl.aspect || cl[':aspect']).replace(/^:/, '') : undefined,
-          fromLocus: cl.from || cl[':from'] ? String(cl.from || cl[':from']) : undefined,
-          toLocus: cl.to || cl[':to'] ? String(cl.to || cl[':to']) : undefined,
-        };
+        kf.nmf = nmfObj;
       }
     }
+
+    const kfCl = parseClassifier(kfProps.classifier || kfProps[':classifier']);
+    if (kfCl) kf.classifier = kfCl;
+
+    const kfAspect = kfProps.aspect || kfProps[':aspect'];
+    if (kfAspect) kf.aspect = String(kfAspect).replace(/^:/, '').toLowerCase() as BslAspect;
+
+    const kfBuoy = parseBuoy(kfProps.buoy || kfProps[':buoy']);
+    if (kfBuoy) kf.buoy = kfBuoy;
+
+    keyframes.push(kf);
   }
 
-  let aspect: any = undefined;
-  const aspectProp = props.aspect || props[':aspect'];
-  if (aspectProp) {
-    const rawAspect = String(aspectProp).replace(/^:/, '').toLowerCase();
-    aspect = rawAspect;
-  }
-
-  const rawMakaton = props['makaton-stage'] !== undefined ? props['makaton-stage'] : (props.makatonStage || props[':makaton-stage']);
-  const makatonStage = rawMakaton !== undefined ? Number(rawMakaton) : undefined;
-
-  const id = rawId ? String(rawId) : rawWord.toLowerCase();
+  const id = rawId ? String(rawId) : String(rawWord).toLowerCase();
   const word = String(rawWord).toUpperCase();
 
-  return {
+  const sign: BslSign = {
     id,
     word,
     category: ((props.cat || props[':cat']) as BslCategory) || 'conversation',
@@ -316,17 +412,73 @@ export function parseAstNodeToSign(node: any): BslSign | null {
     gloss: props.gloss || props[':gloss'] || word,
     description: props.desc || props[':desc'] || '',
     keyframes,
-    aliases,
-    isDirectional: isDirectional || undefined,
-    defaultLoci,
-    makatonStage: Number.isFinite(makatonStage) ? makatonStage : undefined,
-    classifier,
-    aspect,
   };
+
+  // Parse aliases
+  const rawAliases = props.aliases || props[':aliases'];
+  if (Array.isArray(rawAliases) && rawAliases.length > 0) {
+    sign.aliases = rawAliases.map((a: any) => String(a).toUpperCase());
+  }
+
+  if (props.directional || props[':directional']) {
+    sign.isDirectional = true;
+  }
+
+  const rawDirType = props['directional-type'] || props[':directional-type'] || props.directionalType;
+  if (rawDirType) {
+    sign.directionalType = String(rawDirType) as BslSign['directionalType'];
+  }
+
+  const dl = kvListToProps(props['default-loci'] || props[':default-loci']);
+  if (dl && (dl.from || dl[':from'])) {
+    sign.defaultLoci = {
+      from: String(dl.from || dl[':from']),
+      to: String(dl.to || dl[':to']),
+    };
+  }
+
+  const rawMakaton = props['makaton-stage'] !== undefined ? props['makaton-stage'] : (props.makatonStage ?? props[':makaton-stage']);
+  const makatonStage = rawMakaton !== undefined ? Number(rawMakaton) : undefined;
+  if (makatonStage !== undefined && Number.isFinite(makatonStage)) {
+    sign.makatonStage = makatonStage;
+  }
+
+  const signCl = parseClassifier(props.classifier || props[':classifier']);
+  if (signCl) sign.classifier = signCl;
+
+  const aspectProp = props.aspect || props[':aspect'];
+  if (aspectProp) {
+    sign.aspect = String(aspectProp).replace(/^:/, '').toLowerCase() as BslAspect;
+  }
+
+  const signBuoy = parseBuoy(props.buoy || props[':buoy']);
+  if (signBuoy) sign.buoy = signBuoy;
+
+  return sign;
 }
 
 /**
- * Parses full .ast or .lisp codebook content into an accessible dictionary of BslSign objects.
+ * Parses full .ast or .lisp codebook content into a canonical dictionary keyed strictly
+ * by uppercase sign word (1 entry per unique sign — matches BSL_CURRICULUM_LEXICON shape).
+ */
+export function parseAstToCanonicalLexicon(astContent: string): Record<string, BslSign> {
+  const astRoot = parseSExpr(astContent);
+  const result: Record<string, BslSign> = {};
+  if (!astRoot) return result;
+
+  const signNodes = extractSignNodes(astRoot);
+  for (const node of signNodes) {
+    const sign = parseAstNodeToSign(node);
+    if (sign) {
+      result[sign.word] = sign;
+    }
+  }
+  return result;
+}
+
+/**
+ * Parses full .ast or .lisp codebook content into an accessible dictionary of BslSign objects
+ * indexed by word, id, and all declared aliases for O(1) lookup.
  */
 export function parseAstToLexicon(astContent: string): Record<string, BslSign> {
   const astRoot = parseSExpr(astContent);

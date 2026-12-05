@@ -4,7 +4,6 @@
  * Compiles static/player/wasm/ast-wasm-engine.wat into:
  * 1. static/player/wasm/ast-wasm-engine.wasm (binary)
  * 2. static/player/wasm/ast-wasm-engine.bin.js (inlined base64)
- * 3. static/player/wasm/ast-3d-engine.wasm & .bin.js (compatibility aliases)
  */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -21,9 +20,6 @@ async function buildWasm() {
   const wasmBinaryPath = path.join(rootDir, 'static', 'player', 'wasm', 'ast-wasm-engine.wasm');
   const wasmJsPath = path.join(rootDir, 'static', 'player', 'wasm', 'ast-wasm-engine.bin.js');
 
-  const legacyWasmPath = path.join(rootDir, 'static', 'player', 'wasm', 'ast-3d-engine.wasm');
-  const legacyJsPath = path.join(rootDir, 'static', 'player', 'wasm', 'ast-3d-engine.bin.js');
-
   if (!fs.existsSync(watPath)) {
     console.error('WAT file not found at:', watPath);
     process.exit(1);
@@ -35,7 +31,6 @@ async function buildWasm() {
 
   // 1. Write standalone .wasm binary
   fs.writeFileSync(wasmBinaryPath, Buffer.from(binary));
-  fs.writeFileSync(legacyWasmPath, Buffer.from(binary));
   console.log(`[WASM BUILD] Successfully compiled .wasm (${binary.length} bytes) -> ${wasmBinaryPath}`);
 
   // 2. Write inlined base64 module for instant airgapped execution
@@ -46,7 +41,7 @@ async function buildWasm() {
  * Inlined WebAssembly binary (${binary.length} bytes) for zero-latency, air-gapped execution.
  */
 export const AST_WASM_BASE64 = "${base64}";
-export const AST_3D_WASM_BASE64 = "${base64}";
+export const AST_3D_WASM_BASE64 = AST_WASM_BASE64;
 export const AST_WASM_BYTE_LENGTH = ${binary.length};
 
 export function getWasmBinaryBytes() {
@@ -64,7 +59,6 @@ export function getWasmBinaryBytes() {
 `;
 
   fs.writeFileSync(wasmJsPath, jsContent, 'utf8');
-  fs.writeFileSync(legacyJsPath, jsContent, 'utf8');
   // 3. Compile Transpiler WASM Kernel
   const transpilerWatPath = path.join(rootDir, 'static', 'player', 'wasm', 'ast-transpiler-engine.wat');
   const transpilerWasmPath = path.join(rootDir, 'static', 'player', 'wasm', 'ast-transpiler-engine.wasm');

@@ -181,8 +181,19 @@ function astSceneAutoFinder(): import('vite').Plugin {
 }
 
 function rawAstPlugin(): import('vite').Plugin {
+  const bslSignsAstPath = path.resolve(import.meta.dirname, 'static/lexicons/bsl-signs.ast');
   return {
     name: 'vite-raw-ast',
+    load(id) {
+      const cleanId = id.split('?')[0].replace(/\\/g, '/');
+      if (cleanId.endsWith('/src/utils/bslSignsSource.ts')) {
+        this.addWatchFile(bslSignsAstPath);
+        const content = fs.existsSync(bslSignsAstPath)
+          ? fs.readFileSync(bslSignsAstPath, 'utf8')
+          : '';
+        return `export const BSL_SIGNS_AST_SOURCE = ${JSON.stringify(content)};`;
+      }
+    },
     transform(code, id) {
       const cleanId = id.split('?')[0];
       if (cleanId.endsWith('.ast') || cleanId.endsWith('.lisp')) {
@@ -289,7 +300,12 @@ export default defineConfig(({ mode }) => ({
           if (id.includes('node_modules/@mlc-ai/web-llm')) {
             return 'vendor-webllm';
           }
-          if (id.includes('bslLexicon') || id.includes('NativeBslInterpreter')) {
+          if (
+            id.includes('bslLexicon') ||
+            id.includes('bslSignsSource') ||
+            id.includes('bslAstCodec') ||
+            id.includes('NativeBslInterpreter')
+          ) {
             return 'bsl-engine';
           }
           if (id.includes('cartridgeStore') || id.includes('embeddedCoreCartridges')) {

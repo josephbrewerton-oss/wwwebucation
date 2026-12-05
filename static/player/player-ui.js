@@ -1055,7 +1055,6 @@
         // Candidate URLs for reliable resolution across root, /player/ subdirectory, and subpaths
         const candidateUrls = [];
         try {
-          candidateUrls.push(new URL('lumina-vector-player.zip', window.location.href).href);
           candidateUrls.push(new URL('../lumina-vector-player.zip', window.location.href).href);
         } catch (_) {}
 
@@ -1082,10 +1081,12 @@
         }
         const cleanBase = (basePath || '/').endsWith('/') ? (basePath || '/') : `${basePath}/`;
         const baseZipUrl = `${cleanBase}lumina-vector-player.zip`;
-        const basePlayerZipUrl = `${cleanBase}player/lumina-vector-player.zip`;
 
         if (!candidateUrls.includes(baseZipUrl)) candidateUrls.push(baseZipUrl);
-        if (!candidateUrls.includes(basePlayerZipUrl)) candidateUrls.push(basePlayerZipUrl);
+        try {
+          const siblingZipUrl = new URL('lumina-vector-player.zip', window.location.href).href;
+          if (!candidateUrls.includes(siblingZipUrl)) candidateUrls.push(siblingZipUrl);
+        } catch (_) {}
 
         const primaryUrl = candidateUrls[0] || baseZipUrl;
 

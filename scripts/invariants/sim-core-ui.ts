@@ -445,16 +445,14 @@ export async function runCoreUiInvariants(): Promise<number> {
   console.log('\n--- TEST 9: Offline Simulator Suite ZIP Export & Embed Protocol ---');
   {
     const staticZipPath = 'static/lumina-vector-player.zip';
-    const playerZipPath = 'static/player/lumina-vector-player.zip';
+    const duplicatePlayerZipPath = 'static/player/lumina-vector-player.zip';
 
     assert(fs.existsSync(staticZipPath), `Primary distribution zip '${staticZipPath}' must exist on disk`);
-    assert(fs.existsSync(playerZipPath), `Subdirectory relative zip '${playerZipPath}' must exist on disk`);
+    assert(!fs.existsSync(duplicatePlayerZipPath), `Duplicate zip '${duplicatePlayerZipPath}' must not exist (canonical archive lives at static/lumina-vector-player.zip)`);
 
     const staticZipSize = fs.statSync(staticZipPath).size;
-    const playerZipSize = fs.statSync(playerZipPath).size;
 
     assert(staticZipSize > 500000, `ZIP file size (${staticZipSize} bytes) must be comprehensive (> 500 KB)`);
-    assert.strictEqual(staticZipSize, playerZipSize, 'Static root and player folder zip files must be identical in size');
 
     // Verify display configuration defaults include showExportZip: true in suite and classroom profiles
     assert.strictEqual(SUITE_PRESET.showExportZip, true, 'SUITE_PRESET must have showExportZip enabled');

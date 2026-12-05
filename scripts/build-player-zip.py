@@ -3,7 +3,7 @@
 scripts/build-player-zip.py
 
 Packages the static/player engine, scenes, bytecode, and documentation into
-static/lumina-vector-player.zip and static/player/lumina-vector-player.zip.
+static/lumina-vector-player.zip (and syncs to dist/lumina-vector-player.zip).
 Ensures zero-dependency offline distribution is always current and functional.
 """
 
@@ -18,9 +18,7 @@ CARTRIDGES_DIR = os.path.join(STATIC_DIR, 'cartridges')
 BYTECODE_DIR = os.path.join(STATIC_DIR, 'bytecode')
 CHECKSUMS_FILE = os.path.join(STATIC_DIR, 'cartridge-checksums.json')
 STATIC_ZIP = os.path.join(STATIC_DIR, 'lumina-vector-player.zip')
-PLAYER_ZIP = os.path.join(PLAYER_DIR, 'lumina-vector-player.zip')
 DIST_ZIP = os.path.join(ROOT_DIR, 'dist', 'lumina-vector-player.zip')
-DIST_PLAYER_ZIP = os.path.join(ROOT_DIR, 'dist', 'player', 'lumina-vector-player.zip')
 
 def build_zip():
     print('📦 Packaging Lumina Vector Player Offline Suite...')
@@ -72,14 +70,11 @@ def build_zip():
             count += 1
 
     os.replace(temp_zip, STATIC_ZIP)
-    shutil.copy2(STATIC_ZIP, PLAYER_ZIP)
     print(f'✅ Successfully packaged {count} files into {STATIC_ZIP} ({os.path.getsize(STATIC_ZIP):,} bytes)')
 
     # Also copy to dist if dist exists
     if os.path.isdir(os.path.join(ROOT_DIR, 'dist')):
         shutil.copy2(STATIC_ZIP, DIST_ZIP)
-        if os.path.isdir(os.path.join(ROOT_DIR, 'dist', 'player')):
-            shutil.copy2(STATIC_ZIP, DIST_PLAYER_ZIP)
         print('✅ Synced ZIP bundle to dist/ output directory')
 
 if __name__ == '__main__':
