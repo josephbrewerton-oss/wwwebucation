@@ -1,6 +1,6 @@
 {
   "version": "2.6.0",
-  "generatedAt": "2026-12-05T08:44:09.607Z",
+  "generatedAt": "2026-12-05T08:55:20.012Z",
   "totalScenes": 82,
   "scenes": [
     {
@@ -727,7 +727,7 @@
       "videoFit": "contain",
       "keyframeCount": 4,
       "subtitleCount": 3,
-      "bindingsCount": 43
+      "bindingsCount": 93
     },
     {
       "id": "modular-bricks",
