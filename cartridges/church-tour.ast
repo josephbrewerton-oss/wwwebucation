@@ -1,14 +1,40 @@
-(:scene :id "church-tour" :type "Slide" :oak-id "OAK-KS2-RE-001" :oak-unit "ks2-re-catholic-sacred-architecture" :title "Tour of a Catholic Church: Sacred Architecture & Sacred Spaces" :stage "CATHOLIC LIFE" :duration 60.0
+(:scene :id "church-tour" :type "Slide" :oak-id "OAK-KS2-RE-001" :oak-unit "ks2-re-catholic-sacred-architecture" :title "Tour of a Catholic Church: Sacred Architecture & Liturgical Spaces" :stage "CATHOLIC LIFE" :duration 60.0
   (:vars (
-    (:var :name "candleGlow" :val 1.0 :min 0.2 :max 1.5 :step 0.1 :label "Sanctuary Lamp Flame")
-    (:var :name "pilgrimSpeed" :val 1.0 :min 0.5 :max 2.0 :step 0.25 :label "Tour Progression Pace")
+    (:var :name "candleGlow" :val 1.0 :min 0.2 :max 1.5 :step 0.1 :label "Sanctuary Lamp & Candlelight")
+    (:var :name "season" :val 1 :min 1 :max 4 :step 1 :label "Liturgical Season (1: Ordinary, 2: Advent/Lent, 3: Feast, 4: Pentecost)")
+    (:var :name "showVault" :val 1 :min 0 :max 1 :step 1 :label "Gothic Cruciform Vault Plan (0=OFF, 1=ON)")
   ))
   (:inputs (
-    (:slider :var "candleGlow" :label "Sanctuary Lamp Flame" :min 0.2 :max 1.5 :step 0.1)
-    (:slider :var "pilgrimSpeed" :label "Pilgrim Walk Pace" :min 0.5 :max 2.0 :step 0.25)
+    (:slider :var "candleGlow" :label "Sanctuary Candlelight & Glow" :min 0.2 :max 1.5 :step 0.1)
+    (:slider :var "season" :label "Liturgical Season Colour (1–4)" :min 1 :max 4 :step 1)
+    (:slider :var "showVault" :label "Cruciform Vault Overlay (0/1)" :min 0 :max 1 :step 1)
   ))
   (:gestures (
-    (:draggable :target "#spot-dot" :axis "xy" :min 80 :max 440)
+    ;; Direct Clickable Sacred Space Hotspots on the Basilica Floorplan
+    (:clickable :target "#spot-narthex"   :action "seek" :val 0.00 :tone "392")
+    (:clickable :target "#spot-nave"      :action "seek" :val 0.20 :tone "440")
+    (:clickable :target "#spot-ambo"      :action "seek" :val 0.40 :tone "493.88")
+    (:clickable :target "#spot-altar"     :action "seek" :val 0.60 :tone "523.25")
+    (:clickable :target "#spot-tabernacle" :action "seek" :val 0.80 :tone "587.33")
+    (:clickable :target "#spot-lady"      :action "seek" :val 0.93 :tone "659.25")
+    (:clickable :target "#spot-font"      :action "seek" :val 1.00 :tone "659.25")
+
+    ;; Right Panel 6-Stop Quick Navigator Pills
+    (:clickable :target "#nav-stop-1" :action "seek" :val 0.00 :tone "392")
+    (:clickable :target "#nav-stop-2" :action "seek" :val 0.20 :tone "440")
+    (:clickable :target "#nav-stop-3" :action "seek" :val 0.40 :tone "493.88")
+    (:clickable :target "#nav-stop-4" :action "seek" :val 0.60 :tone "523.25")
+    (:clickable :target "#nav-stop-5" :action "seek" :val 0.80 :tone "587.33")
+    (:clickable :target "#nav-stop-6" :action "seek" :val 0.94 :tone "659.25")
+
+    ;; Liturgical Season Altar Colour Switcher (1=Green, 2=Purple, 3=Gold, 4=Red)
+    (:clickable :target "#btn-season-1" (:seq (:set-var "season" :val 1) (:tone "440")))
+    (:clickable :target "#btn-season-2" (:seq (:set-var "season" :val 2) (:tone "493.88")))
+    (:clickable :target "#btn-season-3" (:seq (:set-var "season" :val 3) (:tone "523.25")))
+    (:clickable :target "#btn-season-4" (:seq (:set-var "season" :val 4) (:tone "587.33")))
+
+    ;; Toggle Cruciform Gothic Vault Overlay
+    (:clickable :target "#btn-toggle-vault" (:seq (:toggle-var "showVault") (:tone "523.25")))
   ))
   (:subtitles (
     (:start 0.00 :end 0.20 :en "We enter through the Narthex, blessing ourselves with Holy Water in the Name of the Father, Son, and Holy Spirit." :es "Entramos por el Nártex, bendiciéndonos con Agua Bendita en el Nombre del Padre, del Hijo y del Espíritu Santo." :la "In nomine Patris, et Filii, et Spiritus Sancti. Aqua benedicta ad memoriam baptismi.")
@@ -44,15 +70,69 @@
       :explanation "Canon Law specifies that a special lamp or candle must shine continuously beside the Tabernacle to honor and signify the Eucharistic Real Presence of Christ.")
   ))
   (:bindings (
-    (:target "#church-lamp" :attr "opacity" :expr "(0.70 + Math.sin(t * Math.PI * 8) * 0.30) * (vars.candleGlow || 1.0)")
-    (:target "#spot-dot" :attr "cx" :expr "t < 0.20 ? 400 : (t < 0.40 ? 400 : (t < 0.60 ? 400 - ((t - 0.40)/0.20)*59 : (t < 0.80 ? 341 + ((t - 0.60)/0.20)*59 : (t < 0.92 ? 400 : 400 - Math.cos(((t - 0.92)/0.08)*Math.PI)*180))))")
-    (:target "#spot-dot" :attr "cy" :expr "t < 0.20 ? 435 - (t/0.20)*35 : (t < 0.40 ? 400 - ((t - 0.20)/0.20)*120 : (t < 0.60 ? 280 - ((t - 0.40)/0.20)*140 : (t < 0.80 ? 140 - ((t - 0.60)/0.20)*12 : (t < 0.92 ? 128 - ((t - 0.80)/0.12)*56 : 190))))")
-    (:target "#spot-halo" :attr "cx" :expr "t < 0.20 ? 400 : (t < 0.40 ? 400 : (t < 0.60 ? 400 - ((t - 0.40)/0.20)*59 : (t < 0.80 ? 341 + ((t - 0.60)/0.20)*59 : (t < 0.92 ? 400 : 400 - Math.cos(((t - 0.92)/0.08)*Math.PI)*180))))")
-    (:target "#spot-halo" :attr "cy" :expr "t < 0.20 ? 435 - (t/0.20)*35 : (t < 0.40 ? 400 - ((t - 0.20)/0.20)*120 : (t < 0.60 ? 280 - ((t - 0.40)/0.20)*140 : (t < 0.80 ? 140 - ((t - 0.60)/0.20)*12 : (t < 0.92 ? 128 - ((t - 0.80)/0.12)*56 : 190))))")
-    (:target "#spot-core" :attr "cx" :expr "t < 0.20 ? 400 : (t < 0.40 ? 400 : (t < 0.60 ? 400 - ((t - 0.40)/0.20)*59 : (t < 0.80 ? 341 + ((t - 0.60)/0.20)*59 : (t < 0.92 ? 400 : 400 - Math.cos(((t - 0.92)/0.08)*Math.PI)*180))))")
-    (:target "#spot-core" :attr "cy" :expr "t < 0.20 ? 435 - (t/0.20)*35 : (t < 0.40 ? 400 - ((t - 0.20)/0.20)*120 : (t < 0.60 ? 280 - ((t - 0.40)/0.20)*140 : (t < 0.80 ? 140 - ((t - 0.60)/0.20)*12 : (t < 0.92 ? 128 - ((t - 0.80)/0.12)*56 : 190))))")
-    (:target "#church-hud-title" :attr "textContent" :expr "t < 0.20 ? '1. NARTHEX & HOLY WATER STOUP' : (t < 0.40 ? '2. THE NAVE & PEWS' : (t < 0.60 ? '3. THE AMBO (LECTERN)' : (t < 0.80 ? '4. THE HIGH ALTAR OF SACRIFICE' : (t < 0.92 ? '5. THE TABERNACLE & SANCTUARY LAMP' : '6. LADY CHAPEL & BAPTISMAL FONT'))))")
-    (:target "#church-hud-desc" :attr "textContent" :expr "t < 0.20 ? 'Vestibulum & Aqua Benedicta • Blessing ourselves with Holy Water...' : (t < 0.40 ? 'Navis Ecclesiae • The Pilgrim People of God genuflect to Tabernacle...' : (t < 0.60 ? 'Mensa Verbi Dei • Proclaiming Sacred Scriptures & Holy Gospel...' : (t < 0.80 ? 'Altare Christi • Holy Sacrifice of the Mass & Eucharist...' : (t < 0.92 ? 'Tabernaculum Domini • Real Presence watched by burning red lamp...' : 'Sacellum Marianum & Fons • Devotional prayer & new birth...'))))")
+    ;; =======================================================================
+    ;; 1. LIVE CANDLELIGHT, SANCTUARY LAMP & STAINED-GLASS ATMOSPHERE
+    ;; =======================================================================
+    (:target "#church-lamp" :attr "opacity" :expr "Math.min(1, (0.68 + Math.sin(t * Math.PI * 10) * 0.28) * (vars.candleGlow || 1.0))")
+    (:target "#altar-candles" :attr "opacity" :expr "Math.min(1, (0.72 + Math.cos(t * Math.PI * 14) * 0.22) * (vars.candleGlow || 1.0))")
+    (:target "#votive-candles" :attr "opacity" :expr "Math.min(1, (0.70 + Math.sin(t * Math.PI * 12) * 0.24) * (vars.candleGlow || 1.0))")
+    (:target "#paschal-flame" :attr "opacity" :expr "Math.min(1, (0.75 + Math.sin(t * Math.PI * 16) * 0.22) * (vars.candleGlow || 1.0))")
+    (:target "#tab-glow-ring" :attr "opacity" :expr "Math.min(0.85, 0.42 * (vars.candleGlow || 1.0))")
+    (:target "#stained-glass-rays" :attr "opacity" :expr "Math.min(0.95, 0.52 * (vars.candleGlow || 1.0))")
+
+    ;; =======================================================================
+    ;; 2. CRUCIFORM GOTHIC VAULT OVERLAY TOGGLE
+    ;; =======================================================================
+    (:target "#vault-overlay" :attr "opacity" :expr "vars.showVault ? '0.62' : '0'")
+    (:target "#btn-vault-bg" :attr "fill" :expr "vars.showVault ? '#1e3a8a' : '#0f172a'")
+    (:target "#btn-vault-bg" :attr "stroke" :expr "vars.showVault ? '#60a5fa' : '#475569'")
+    (:target "#btn-vault-txt" :attr "textContent" :expr "vars.showVault ? '✝ Vault Plan: ON' : '✝ Vault Plan: OFF'")
+
+    ;; =======================================================================
+    ;; 3. LITURGICAL SEASON ALTAR, AMBO & SANCTUARY BANNERS COLOUR DRESSING
+    ;; =======================================================================
+    (:target "#altar-frontal" :attr "fill" :expr "vars.season == 2 ? '#7e22ce' : (vars.season == 3 ? '#eab308' : (vars.season == 4 ? '#dc2626' : '#15803d'))")
+    (:target "#ambo-fall" :attr "fill" :expr "vars.season == 2 ? '#7e22ce' : (vars.season == 3 ? '#eab308' : (vars.season == 4 ? '#dc2626' : '#15803d'))")
+    (:target "#banner-left" :attr "fill" :expr "vars.season == 2 ? '#7e22ce' : (vars.season == 3 ? '#eab308' : (vars.season == 4 ? '#dc2626' : '#15803d'))")
+    (:target "#banner-right" :attr "fill" :expr "vars.season == 2 ? '#7e22ce' : (vars.season == 3 ? '#eab308' : (vars.season == 4 ? '#dc2626' : '#15803d'))")
+
+    (:target "#btn-season-1-bg" :attr "fill" :expr "vars.season == 1 ? '#15803d' : '#1e293b'")
+    (:target "#btn-season-2-bg" :attr "fill" :expr "vars.season == 2 ? '#7e22ce' : '#1e293b'")
+    (:target "#btn-season-3-bg" :attr "fill" :expr "vars.season == 3 ? '#ca8a04' : '#1e293b'")
+    (:target "#btn-season-4-bg" :attr "fill" :expr "vars.season == 4 ? '#dc2626' : '#1e293b'")
+    (:target "#season-caption" :attr "fill" :expr "vars.season == 2 ? '#e9d5ff' : (vars.season == 3 ? '#fef08a' : (vars.season == 4 ? '#fecaca' : '#86efac'))")
+    (:target "#season-caption" :attr "textContent" :expr "vars.season == 2 ? 'Advent & Lent • Penance & Preparation' : (vars.season == 3 ? 'Christmas & Easter • Joy & Resurrection' : (vars.season == 4 ? 'Pentecost & Martyrs • Fire of the Spirit' : 'Ordinary Time • Hope & Growth in Grace'))")
+
+    ;; =======================================================================
+    ;; 4. PILGRIM SPOTLIGHT GLIDE PATH (Aligned to New Basilica Coordinates!)
+    ;; =======================================================================
+    (:target "#spot-dot" :attr "cx" :expr "t < 0.20 ? 275 : (t < 0.40 ? 275 - ((t - 0.20)/0.20)*56 : (t < 0.60 ? 219 + ((t - 0.40)/0.20)*56 : (t < 0.92 ? 275 : 122 + ((t - 0.92)/0.08)*308)))")
+    (:target "#spot-dot" :attr "cy" :expr "t < 0.20 ? 404 - (t/0.20)*78 : (t < 0.40 ? 326 - ((t - 0.20)/0.20)*162 : (t < 0.60 ? 164 - ((t - 0.40)/0.20)*6 : (t < 0.80 ? 158 - ((t - 0.60)/0.20)*62 : (t < 0.92 ? 96 : 237))))")
+    (:target "#spot-halo" :attr "cx" :expr "t < 0.20 ? 275 : (t < 0.40 ? 275 - ((t - 0.20)/0.20)*56 : (t < 0.60 ? 219 + ((t - 0.40)/0.20)*56 : (t < 0.92 ? 275 : 122 + ((t - 0.92)/0.08)*308)))")
+    (:target "#spot-halo" :attr "cy" :expr "t < 0.20 ? 404 - (t/0.20)*78 : (t < 0.40 ? 326 - ((t - 0.20)/0.20)*162 : (t < 0.60 ? 164 - ((t - 0.40)/0.20)*6 : (t < 0.80 ? 158 - ((t - 0.60)/0.20)*62 : (t < 0.92 ? 96 : 237))))")
+    (:target "#spot-core" :attr "cx" :expr "t < 0.20 ? 275 : (t < 0.40 ? 275 - ((t - 0.20)/0.20)*56 : (t < 0.60 ? 219 + ((t - 0.40)/0.20)*56 : (t < 0.92 ? 275 : 122 + ((t - 0.92)/0.08)*308)))")
+    (:target "#spot-core" :attr "cy" :expr "t < 0.20 ? 404 - (t/0.20)*78 : (t < 0.40 ? 326 - ((t - 0.20)/0.20)*162 : (t < 0.60 ? 164 - ((t - 0.40)/0.20)*6 : (t < 0.80 ? 158 - ((t - 0.60)/0.20)*62 : (t < 0.92 ? 96 : 237))))")
+
+    ;; =======================================================================
+    ;; 5. TOP HUD, SACRED GUIDE INSPECTOR & 6-STOP NAV HIGHLIGHTING
+    ;; =======================================================================
+    (:target "#church-hud-title" :attr "textContent" :expr "t < 0.20 ? '1. NARTHEX & HOLY WATER STOUP' : (t < 0.40 ? '2. THE NAVE & CENTRAL AISLE' : (t < 0.60 ? '3. THE AMBO (TABLE OF THE WORD)' : (t < 0.80 ? '4. THE HIGH ALTAR OF SACRIFICE' : (t < 0.92 ? '5. THE TABERNACLE & SANCTUARY LAMP' : '6. LADY CHAPEL & BAPTISMAL FONT'))))")
+    (:target "#church-hud-desc" :attr "textContent" :expr "t < 0.20 ? 'Vestibulum & Aqua Benedicta • Blessing ourselves with Holy Water to recall our Baptism' : (t < 0.40 ? 'Navis Ecclesiae • The Pilgrim People of God genuflect toward the Tabernacle' : (t < 0.60 ? 'Mensa Verbi Dei • Proclaiming Sacred Scripture and the Holy Gospel' : (t < 0.80 ? 'Altare Christi • The focal centre of the Holy Sacrifice of the Mass' : (t < 0.92 ? 'Tabernaculum Domini • Real Presence of Christ watched by the burning red lamp' : 'Sacellum Marianum & Fons • Marian devotion and the octagonal Font of Baptism'))))")
+
+    (:target "#guide-title" :attr "textContent" :expr "t < 0.20 ? '1. Narthex & Stoups' : (t < 0.40 ? '2. The Nave & Pews' : (t < 0.60 ? '3. The Ambo' : (t < 0.80 ? '4. High Altar' : (t < 0.92 ? '5. Golden Tabernacle' : (t < 0.97 ? '6A. Lady Chapel' : '6B. Baptismal Font')))))")
+    (:target "#guide-latin" :attr "textContent" :expr "t < 0.20 ? 'Vestibulum • Aqua Benedicta' : (t < 0.40 ? 'Navis • Barque of St Peter' : (t < 0.60 ? 'Mensa Verbi • Table of the Word' : (t < 0.80 ? 'Altare Christi • Altar of Christ' : (t < 0.92 ? 'Tabernaculum • Sanctum Sanctorum' : (t < 0.97 ? 'Sacellum Marianum • Ave Maria' : 'Fons Baptismatis • Eighth Day')))))")
+    (:target "#guide-posture" :attr "textContent" :expr "t < 0.20 ? '🙏 Posture: Sign of the Cross' : (t < 0.40 ? '🧎 Posture: Genuflect (Right Knee)' : (t < 0.60 ? '🧍 Posture: Stand for the Gospel' : (t < 0.80 ? '🧎 Posture: Kneel at Consecration' : (t < 0.92 ? '🤫 Posture: Silent Adoration' : (t < 0.97 ? '🕯️ Posture: Light Votive Candle' : '💧 Posture: Recall Baptismal Vows')))))")
+    (:target "#guide-line1" :attr "textContent" :expr "t < 0.20 ? 'The holy threshold between the' : (t < 0.40 ? 'Named from Latin navis (ship),' : (t < 0.60 ? 'The elevated pulpit dedicated to' : (t < 0.80 ? 'Represents Christ Himself — Priest,' : (t < 0.92 ? 'Houses the consecrated Eucharist' : (t < 0.97 ? 'A tranquil side chapel honouring' : 'Eight-sided limestone basin for')))))")
+    (:target "#guide-line2" :attr "textContent" :expr "t < 0.20 ? 'outside world and God’s house.' : (t < 0.40 ? 'carrying the faithful together.' : (t < 0.60 ? 'proclaiming Scripture & Gospel.' : (t < 0.80 ? 'Altar, and Lamb of Sacrifice.' : (t < 0.92 ? 'inside the golden Ciborium.' : (t < 0.97 ? 'Mary, Mother of God and Church.' : 'the Sacrament of Holy Baptism.')))))")
+    (:target "#guide-line3" :attr "textContent" :expr "t < 0.20 ? 'Holy Water recalls our Baptism.' : (t < 0.40 ? '14 Stations line the outer walls.' : (t < 0.60 ? 'Christ speaks directly in the Word.' : (t < 0.80 ? 'Priest kisses it in deep reverence.' : (t < 0.92 ? 'Red lamp signals Real Presence.' : (t < 0.97 ? 'Pilgrims ask her maternal prayers.' : 'Paschal Candle burns beside it.')))))")
+    (:target "#guide-verse" :attr "textContent" :expr "t < 0.20 ? '\"Enter His gates with thanksgiving\" (Ps 100)' : (t < 0.40 ? '\"At the name of Jesus every knee bend\" (Phil 2)' : (t < 0.60 ? '\"Your word is a lamp to my feet\" (Ps 119)' : (t < 0.80 ? '\"Do this in memory of Me\" (Lk 22:19)' : (t < 0.92 ? '\"I am with you always\" (Mt 28:20)' : (t < 0.97 ? '\"Behold your Mother\" (Jn 19:27)' : '\"Born of water and the Spirit\" (Jn 3:5)')))))")
+
+    (:target "#nav-stop-1-bg" :attr "fill" :expr "t < 0.20 ? '#0369a1' : '#1e293b'")
+    (:target "#nav-stop-2-bg" :attr "fill" :expr "(t >= 0.20 && t < 0.40) ? '#0369a1' : '#1e293b'")
+    (:target "#nav-stop-3-bg" :attr "fill" :expr "(t >= 0.40 && t < 0.60) ? '#0369a1' : '#1e293b'")
+    (:target "#nav-stop-4-bg" :attr "fill" :expr "(t >= 0.60 && t < 0.80) ? '#0369a1' : '#1e293b'")
+    (:target "#nav-stop-5-bg" :attr "fill" :expr "(t >= 0.80 && t < 0.92) ? '#ca8a04' : '#1e293b'")
+    (:target "#nav-stop-6-bg" :attr "fill" :expr "t >= 0.92 ? '#059669' : '#1e293b'")
   ))
   (:camera-stops (
     (:stop :id "entrance" :aliases "nave" :yaw 0 :pitch 18 :scale 1.05 :t 0.05 :toast "⛪ Nave Entrance 3D Perspective")
@@ -156,4 +236,3 @@
     ))
   )
 )
-

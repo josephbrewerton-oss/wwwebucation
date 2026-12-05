@@ -1,7 +1,7 @@
 {
   "version": "2.6.0",
   "authority": "St Joseph's Curriculum Portal & Oak National Academy Standards Alignment",
-  "generatedAt": "2026-12-05T10:20:12.158Z",
+  "generatedAt": "2026-12-05T10:26:13.179Z",
   "totalCartridges": 82,
   "units": [
     {
@@ -19,7 +19,7 @@
       "subject": "Religious Education",
       "section": "Catholic Life & Faith Formation",
       "stage": "CATHOLIC LIFE",
-      "title": "Tour of a Catholic Church: Sacred Architecture & Sacred Spaces",
+      "title": "Tour of a Catholic Church: Sacred Architecture & Liturgical Spaces",
       "cartridgeId": "church-tour"
     },
     {
@@ -732,7 +732,7 @@
       "id": "church-tour",
       "base": "church-tour",
       "type": "Slide",
-      "title": "Tour of a Catholic Church: Sacred Architecture & Sacred Spaces",
+      "title": "Tour of a Catholic Church: Sacred Architecture & Liturgical Spaces",
       "stage": "CATHOLIC LIFE",
       "oakId": "OAK-KS2-RE-001",
       "oakUnit": "ks2-re-catholic-sacred-architecture",
