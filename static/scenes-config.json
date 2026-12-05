@@ -1,6 +1,6 @@
 {
   "version": "2.6.0",
-  "generatedAt": "2026-12-04T12:57:37.623Z",
+  "generatedAt": "2026-12-05T08:37:33.545Z",
   "totalScenes": 82,
   "inputDirs": [
     "static/cartridges"
@@ -783,9 +783,9 @@
       "section": "Mathematics & Geometry",
       "keyframeCount": 4,
       "subtitleCount": 3,
-      "bindingsCount": 13,
+      "bindingsCount": 54,
       "hasCheckpoints": true,
-      "checkpointCount": 1
+      "checkpointCount": 2
     },
     {
       "id": "pythagoras",
@@ -1372,9 +1372,9 @@
       "section": "Mathematics & Geometry",
       "keyframeCount": 4,
       "subtitleCount": 3,
-      "bindingsCount": 10,
+      "bindingsCount": 31,
       "hasCheckpoints": true,
-      "checkpointCount": 1
+      "checkpointCount": 2
     },
     {
       "id": "languages",

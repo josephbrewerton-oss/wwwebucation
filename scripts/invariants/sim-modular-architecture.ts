@@ -32,6 +32,7 @@ export async function runModularArchitectureInvariants(): Promise<number> {
       'ast-registry-fallbacks.js',
       'ast-parser.js',
       'ast-physics.js',
+      'ast-chips.js',
       'ast-arcade-runtime.js',
       'ast-3d.js',
       'ast-file-ingest.js',

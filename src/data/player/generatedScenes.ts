@@ -524,7 +524,7 @@ export const PRESET_OPTIONS: ScenePresetOption[] = [
     "mount": "/curriculum/mathematics/fractions",
     "section": "Mathematics & Geometry",
     "hasCheckpoints": true,
-    "checkpointCount": 1
+    "checkpointCount": 2
   },
   {
     "id": "pythagoras",
@@ -904,7 +904,7 @@ export const PRESET_OPTIONS: ScenePresetOption[] = [
     "mount": "/curriculum/mathematics/mountain-elevation",
     "section": "Mathematics & Geometry",
     "hasCheckpoints": true,
-    "checkpointCount": 1
+    "checkpointCount": 2
   },
   {
     "id": "languages",

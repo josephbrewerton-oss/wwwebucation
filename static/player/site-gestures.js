@@ -67,14 +67,16 @@
           skills: new Map()
         };
       this.activeControls = { ...(this.playerProfile.defaults || {}) };
+      this.controlMask = 0x7ff;
       this._profileLoaded = false;
 
       // Pointer Drag State
       this.isDragging = false;
       this.dragTarget = null;
-      this.dragMode = null; // 'generic', 'rotate', 'trackball', 'bind-input'
+      this.dragMode = null; // 'generic', 'rotate', 'trackball', 'bind-input', or registered plugin drag mode
       this.dragStart = { x: 0, y: 0 };
       this.targetInitial = { x: 0, y: 0 };
+      this._genericDragCfg = null;
       this._wasPlayingBeforeDrag = false;
 
       // Pen Annotation Whiteboard State
@@ -111,6 +113,7 @@
       this._windowListenersBound = false;
       this._customActions = new Map();
       this._customGestureSkills = new Map();
+      this._customDragModes = new Map();
       this._mediaInputSinks = new Map();
       this._mediaRouteThrottleTs = new Map();
       this._syncingTimelineVar = false;
@@ -182,6 +185,7 @@
           this.isDragging = false;
           this.dragTarget = null;
           this.dragMode = null;
+          this._genericDragCfg = null;
           this._wasPlayingBeforeDrag = false;
           this.hideXRayPopup();
           this._syncCartridgeControls();
@@ -1100,11 +1104,43 @@
     }
 
     /**
+     * Registers an extensible pointer drag mode handler ({ onMove?(svgPt, ev, vm), onEnd?(ev, vm) }).
+     */
+    registerDragMode(mode, handler) {
+      if (mode && handler && typeof handler === 'object') {
+        if (!this._customDragModes) this._customDragModes = new Map();
+        this._customDragModes.set(String(mode), handler);
+      }
+      return this;
+    }
+
+    /**
+     * Registers additional declarative (:skills ...) AST blocks dynamically on this instance.
+     */
+    registerSkillsAst(astText) {
+      if (!astText || typeof astText !== 'string') return this;
+      const _p = _getGesturesProfile();
+      if (_p && typeof _p._parseSkillsBlock === 'function' && this.playerProfile) {
+        const parsed = _p._parseSkillsBlock.call(this, astText);
+        if (!(this.playerProfile.skills instanceof Map)) {
+          this.playerProfile.skills = new Map();
+        }
+        parsed.forEach((def, k) => this.playerProfile.skills.set(k, def));
+        this.invalidateGestureCache();
+      }
+      return this;
+    }
+
+    /**
      * Returns active switches, parsed player-gestures.ast primitives, and registered skills.
      */
     getCapabilities() {
+      const mergedSkills = this._buildSceneSkillRegistry
+        ? this._buildSceneSkillRegistry(this.engine && this.engine.scene, this.playerProfile && this.playerProfile.skills)
+        : (this.playerProfile && this.playerProfile.skills instanceof Map ? this.playerProfile.skills : new Map());
       return {
         controls: { ...this.activeControls },
+        controlMask: this.controlMask,
         defaults: { ...this.playerProfile.defaults },
         primitives: Array.isArray(this.playerProfile.primitives) ? [...this.playerProfile.primitives] : [],
         mediaRoutes: Array.isArray(this.playerProfile.mediaRoutes) ? [...this.playerProfile.mediaRoutes] : [],
@@ -1127,53 +1163,35 @@
           'reset-vars',
           'reset-camera',
           'reset',
-          'crossword-select-cell',
-          'crossword-select-clue',
-          'crossword-type',
-          'crossword-backspace',
-          'crossword-move',
-          'crossword-toggle-dir',
-          'crossword-next-clue',
-          'crossword-check',
-          'crossword-hint',
-          'crossword-reveal',
-          'crossword-reset',
-          'match-pick',
-          'match-drop-zone',
-          'match-return-tray',
-          'match-check',
-          'match-hint',
-          'match-reveal',
-          'match-reset',
-          'match-next-item',
-          'match-next-zone',
-          'match-place-selected',
           ...Array.from(ASTDirectGestureSubsystem._customActions.keys()),
           ...Array.from(this._customActions.keys())
+        ])),
+        customDragModes: Array.from(new Set([
+          ...Array.from(ASTDirectGestureSubsystem._customDragModes.keys()),
+          ...(this._customDragModes ? Array.from(this._customDragModes.keys()) : [])
         ])),
         customGestureSkills: Array.from(new Set([
           ...Array.from(ASTDirectGestureSubsystem._customGestureSkills.keys()),
           ...Array.from(this._customGestureSkills.keys())
         ])),
-        astSkills: this.playerProfile && this.playerProfile.skills instanceof Map
-          ? Array.from(this.playerProfile.skills.keys())
-          : [],
-        astSkillGraph: this.playerProfile && this.playerProfile.skills instanceof Map
-          ? Array.from(this.playerProfile.skills.keys()).map((id) => {
-              const resolved = this._resolveSkillDefinition(id, this.playerProfile.skills);
-              return {
-                id,
-                extends: resolved ? resolved.extends : [],
-                chain: resolved ? resolved.chain : [id]
-              };
-            })
-          : []
+        astSkills: Array.from(mergedSkills.keys()),
+        astSkillGraph: Array.from(mergedSkills.keys()).map((id) => {
+          const resolved = this._resolveSkillDefinition(id, mergedSkills);
+          return {
+            id,
+            extends: resolved ? resolved.extends : [],
+            chain: resolved ? resolved.chain : [id]
+          };
+        })
       };
     }
   }
 
   ASTDirectGestureSubsystem._customActions = new Map();
   ASTDirectGestureSubsystem._customGestureSkills = new Map();
+  ASTDirectGestureSubsystem._customDragModes = new Map();
+  ASTDirectGestureSubsystem._pluginSkillsAst = [];
+  ASTDirectGestureSubsystem._pluginSkillsVersion = 0;
 
   ASTDirectGestureSubsystem.registerAction = function (name, handler) {
     if (name && typeof handler === 'function') {
@@ -1189,8 +1207,30 @@
     return ASTDirectGestureSubsystem;
   };
 
+  ASTDirectGestureSubsystem.registerDragMode = function (mode, handler) {
+    if (mode && handler && typeof handler === 'object') {
+      ASTDirectGestureSubsystem._customDragModes.set(String(mode), handler);
+    }
+    return ASTDirectGestureSubsystem;
+  };
+
+  ASTDirectGestureSubsystem.registerSkillsAst = function (astText) {
+    if (astText && typeof astText === 'string') {
+      if (!ASTDirectGestureSubsystem._pluginSkillsAst.includes(astText)) {
+        ASTDirectGestureSubsystem._pluginSkillsAst.push(astText);
+        ASTDirectGestureSubsystem._pluginSkillsVersion++;
+      }
+    }
+    return ASTDirectGestureSubsystem;
+  };
+
   // Expose globally (maintaining backward compatibility with existing index.html bootstrap)
   global.ASTDirectGestureSubsystem = ASTDirectGestureSubsystem;
   global.ASTSiteGestures = ASTDirectGestureSubsystem;
+
+  // Load-order safe hook: if lazy arcade runtime already loaded before site-gestures, attach its plugin actions/skills now.
+  if (global.ASTArcadeRuntime && typeof global.ASTArcadeRuntime.registerWithGestures === 'function') {
+    global.ASTArcadeRuntime.registerWithGestures(ASTDirectGestureSubsystem);
+  }
 
 })(typeof window !== 'undefined' ? window : globalThis);

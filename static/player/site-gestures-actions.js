@@ -380,138 +380,260 @@
     }
   }
 
-  /**
-   * Executes pure declarative AST actions natively in JS (zero inline JS in .ast files).
-   * Returns true if the action was handled so legacy bare-:var fallbacks don't double-apply.
-   */
-  function _executeDeclarativeAction(g, matchedEl, attrVal, scene) {
-    if (!g || !g.action || !this.engine) return false;
-    const action = g.action;
+  function _handleSlideAction(g, matchedEl, attrVal, scene) {
+    const keyframeCount = scene && Array.isArray(scene.keyframes) && scene.keyframes.length >= 2
+      ? scene.keyframes.length
+      : 2;
+    const parsedCount = Number(g.count);
+    const count = Number.isFinite(parsedCount) && parsedCount >= 2 ? Math.round(parsedCount) : keyframeCount;
+    const maxIdx = Math.max(1, count - 1);
 
-    // 0. Check extensible Action Registry (instance or global)
-    const globalCustom = _resolveGlobalCustomActions(this);
-    const customHandler = (this._customActions && this._customActions.get(action))
-      || (globalCustom && globalCustom.get(action));
-    if (typeof customHandler === 'function') {
-      return customHandler.call(this, g, scene, this, matchedEl, attrVal) !== false;
+    let targetIdx = 0;
+    if (g.action === 'step-slide') {
+      const delta = typeof g.delta === 'number' ? g.delta : 1;
+      const rawVarCur = g.var && this.engine.vars ? Number(this.engine.vars[g.var]) : NaN;
+      const curIdx = Number.isFinite(rawVarCur)
+        ? Math.max(0, Math.min(maxIdx, Math.round(rawVarCur)))
+        : Math.max(0, Math.min(maxIdx, Math.floor((this.engine.progress || 0) * count)));
+      targetIdx = Math.max(0, Math.min(maxIdx, curIdx + delta));
+    } else {
+      const rawTarget = attrVal !== undefined ? attrVal : g.val;
+      const numTarget = Number(rawTarget);
+      targetIdx = Math.max(0, Math.min(maxIdx, Number.isFinite(numTarget) ? Math.round(numTarget) : 0));
     }
 
-    if (action === 'step-slide' || action === 'goto-slide') {
-      const keyframeCount = scene && Array.isArray(scene.keyframes) && scene.keyframes.length >= 2
-        ? scene.keyframes.length
-        : 2;
-      const parsedCount = Number(g.count);
-      const count = Number.isFinite(parsedCount) && parsedCount >= 2 ? Math.round(parsedCount) : keyframeCount;
-      const maxIdx = Math.max(1, count - 1);
+    this._syncingTimelineVar = true;
+    try {
+      this._lastSyncedTimelineVal = targetIdx;
+      if (g.var) this._writeEngineVar(g.var, targetIdx);
+      if (g.clearVar) this._writeEngineVar(g.clearVar, '');
+      if (g.resetVar) this._writeEngineVar(g.resetVar, g.resetVal !== undefined ? g.resetVal : '');
+      if (typeof this.engine.seek === 'function') this.engine.seek(targetIdx / maxIdx);
+    } finally {
+      this._syncingTimelineVar = false;
+    }
+    return true;
+  }
 
-      let targetIdx = 0;
-      if (action === 'step-slide') {
-        const delta = typeof g.delta === 'number' ? g.delta : 1;
-        const rawVarCur = g.var && this.engine.vars ? Number(this.engine.vars[g.var]) : NaN;
-        const curIdx = Number.isFinite(rawVarCur)
-          ? Math.max(0, Math.min(maxIdx, Math.round(rawVarCur)))
-          : Math.max(0, Math.min(maxIdx, Math.floor((this.engine.progress || 0) * count)));
-        targetIdx = Math.max(0, Math.min(maxIdx, curIdx + delta));
-      } else {
-        const rawTarget = attrVal !== undefined ? attrVal : g.val;
-        const numTarget = Number(rawTarget);
-        targetIdx = Math.max(0, Math.min(maxIdx, Number.isFinite(numTarget) ? Math.round(numTarget) : 0));
+  function _handleTimelineAction(g, matchedEl, attrVal, scene) {
+    const action = g.action;
+    const vars = this.engine.vars;
+    if (!vars || typeof vars !== 'object') return false;
+
+    let prefix = typeof g.timeline === 'string' ? g.timeline.trim() : '';
+    if (!prefix) {
+      if (Object.prototype.hasOwnProperty.call(vars, 'stage_frame')) prefix = 'stage';
+      else if (Object.prototype.hasOwnProperty.call(vars, 'swf_frame')) prefix = 'swf';
+      else prefix = 'stage';
+    }
+
+    const frameVar = `${prefix}_frame`;
+    const playVar = `${prefix}_playing`;
+    const accVar = `${prefix}_acc`;
+    const loopVar = `${prefix}_loop`;
+    const framesVar = `${prefix}_frames`;
+
+    const sceneVars = scene && scene.vars && typeof scene.vars === 'object' ? scene.vars : null;
+    const frameMeta = sceneVars && sceneVars[frameVar];
+    let maxFrames = Number(vars[framesVar]);
+    if (!Number.isFinite(maxFrames) || maxFrames < 1) {
+      maxFrames = (frameMeta && typeof frameMeta === 'object' && typeof frameMeta.max === 'number')
+        ? frameMeta.max
+        : (prefix === 'swf' && Number.isFinite(Number(vars.swf_totalframes)) ? Number(vars.swf_totalframes) : Number(g.count));
+    }
+    if (!Number.isFinite(maxFrames) || maxFrames < 1) maxFrames = 1;
+    maxFrames = Math.round(maxFrames);
+
+    const minFrame = (frameMeta && typeof frameMeta === 'object' && typeof frameMeta.min === 'number' && Number.isFinite(frameMeta.min) && frameMeta.min >= 1)
+      ? Math.round(frameMeta.min)
+      : 1;
+    const curRaw = Number(vars[frameVar]);
+    const curFrame = Number.isFinite(curRaw) && curRaw >= minFrame ? Math.round(curRaw) : minFrame;
+
+    const parseOptBool = (raw) => {
+      if (typeof raw === 'boolean') return raw;
+      if (raw === 1 || raw === '1' || raw === 'true' || raw === ':on' || raw === 'on') return true;
+      if (raw === 0 || raw === '0' || raw === 'false' || raw === ':off' || raw === 'off') return false;
+      return null;
+    };
+
+    const resetAcc = (preservePrimedLegacyAcc = false) => {
+      if (Object.prototype.hasOwnProperty.call(vars, accVar)) this._writeEngineVar(accVar, 0);
+      if (prefix === 'swf') {
+        if (Object.prototype.hasOwnProperty.call(vars, 'stage_anim_acc')) this._writeEngineVar('stage_anim_acc', 0);
+        if (!preservePrimedLegacyAcc && Object.prototype.hasOwnProperty.call(vars, 'swf_anim_acc')) {
+          this._writeEngineVar('swf_anim_acc', 0);
+        }
       }
+    };
 
-      this._syncingTimelineVar = true;
-      try {
-        this._lastSyncedTimelineVal = targetIdx;
-        if (g.var) {
-          this._writeEngineVar(g.var, targetIdx);
-        }
-        if (g.clearVar) {
-          this._writeEngineVar(g.clearVar, '');
-        }
-        if (g.resetVar) {
-          this._writeEngineVar(g.resetVar, g.resetVal !== undefined ? g.resetVal : '');
-        }
-        if (typeof this.engine.seek === 'function') {
-          this.engine.seek(targetIdx / maxIdx);
-        }
-      } finally {
-        this._syncingTimelineVar = false;
+    const resolveLoop = () => {
+      const explicitLoop = parseOptBool(g.loop);
+      if (explicitLoop !== null) return explicitLoop;
+      if (Object.prototype.hasOwnProperty.call(vars, loopVar)) return Number(vars[loopVar]) > 0;
+      return false;
+    };
+
+    const lookupFrameLabel = (rawName) => {
+      if (rawName === undefined || rawName === null) return NaN;
+      const key = String(rawName).trim().toLowerCase();
+      if (!key) return NaN;
+      const tlLabels = scene && scene._timelineLabels && scene._timelineLabels[prefix];
+      if (tlLabels && typeof tlLabels[key] === 'number') return tlLabels[key];
+      if (scene && scene.frameLabels && typeof scene.frameLabels === 'object') {
+        if (typeof scene.frameLabels[key] === 'number') return scene.frameLabels[key];
+        if (typeof scene.frameLabels[String(rawName).trim()] === 'number') return scene.frameLabels[String(rawName).trim()];
+      }
+      return NaN;
+    };
+
+    const resolveFrameTarget = (candidate) => {
+      if (candidate === undefined || candidate === null || candidate === '') return NaN;
+      if (typeof candidate === 'number' && Number.isFinite(candidate)) return Math.round(candidate);
+      const s = String(candidate).trim();
+      if (!s) return NaN;
+      const n = Number(s);
+      if (Number.isFinite(n)) return Math.round(n);
+      return lookupFrameLabel(s);
+    };
+
+    if (action === 'timeline-play') {
+      if (!resolveLoop() && curFrame >= maxFrames && maxFrames > minFrame) this._writeEngineVar(frameVar, minFrame);
+      resetAcc(true);
+      this._writeEngineVar(playVar, 1);
+      this._ensureInteractiveSimPlaying();
+      return true;
+    }
+
+    if (action === 'timeline-stop') {
+      resetAcc(false);
+      this._writeEngineVar(playVar, 0);
+      return true;
+    }
+
+    if (action === 'timeline-toggle') {
+      if (Number(vars[playVar]) > 0) {
+        resetAcc(false);
+        this._writeEngineVar(playVar, 0);
+      } else {
+        if (!resolveLoop() && curFrame >= maxFrames && maxFrames > minFrame) this._writeEngineVar(frameVar, minFrame);
+        resetAcc(true);
+        this._writeEngineVar(playVar, 1);
+        this._ensureInteractiveSimPlaying();
       }
       return true;
     }
 
-    if (action === 'seek' || action === 'seek-if-paused') {
-      if (action === 'seek-if-paused' && this.engine.isPlaying) return false;
+    if (action === 'timeline-goto') {
+      const rawLabel = g.frameLabel !== undefined ? g.frameLabel : g['frame-label'];
+      const hasExplicitLabel = rawLabel !== undefined && rawLabel !== null && String(rawLabel).trim() !== '';
+      const hasExplicitFrame = g.frame !== undefined && g.frame !== '';
+      let targetFrame = NaN;
+      if (hasExplicitLabel) {
+        targetFrame = lookupFrameLabel(rawLabel);
+        if (!Number.isFinite(targetFrame) && !hasExplicitFrame) return false;
+      }
+      if (!Number.isFinite(targetFrame) && hasExplicitFrame) targetFrame = resolveFrameTarget(g.frame);
+      if (!Number.isFinite(targetFrame) && attrVal !== undefined && attrVal !== '') targetFrame = resolveFrameTarget(attrVal);
+      if (!Number.isFinite(targetFrame) && g.val !== undefined && g.val !== '') targetFrame = resolveFrameTarget(g.val);
+      if (!Number.isFinite(targetFrame)) return false;
+
+      const clamped = Math.max(minFrame, Math.min(maxFrames, Math.round(targetFrame)));
+      resetAcc(false);
+      this._writeEngineVar(frameVar, clamped);
+
+      const playOpt = parseOptBool(g.play);
+      if (playOpt === true) {
+        this._writeEngineVar(playVar, 1);
+        this._ensureInteractiveSimPlaying();
+      } else if (playOpt === false) {
+        this._writeEngineVar(playVar, 0);
+      }
+      return true;
+    }
+
+    const baseDelta = typeof g.delta === 'number' && Number.isFinite(g.delta) && g.delta !== 0
+      ? Math.round(g.delta)
+      : (action === 'timeline-next' ? 1 : -1);
+    const signedDelta = action === 'timeline-prev' && baseDelta > 0 ? -baseDelta : baseDelta;
+    const shouldLoop = resolveLoop();
+    const span = Math.max(1, maxFrames - minFrame + 1);
+    const nextFrame = (shouldLoop && span > 1)
+      ? ((((curFrame - minFrame) + signedDelta) % span) + span) % span + minFrame
+      : Math.max(minFrame, Math.min(maxFrames, curFrame + signedDelta));
+    resetAcc(false);
+    this._writeEngineVar(frameVar, nextFrame);
+    const playOpt = parseOptBool(g.play);
+    if (playOpt === true) {
+      this._writeEngineVar(playVar, 1);
+      this._ensureInteractiveSimPlaying();
+    } else {
+      this._writeEngineVar(playVar, 0);
+    }
+    return true;
+  }
+
+  // O(1) Core Declarative Action Jump Table (domain widgets register via registerAction)
+  const CORE_ACTION_HANDLERS = Object.assign(Object.create(null), {
+    'step-slide': _handleSlideAction,
+    'goto-slide': _handleSlideAction,
+    'seek': function (g, matchedEl, attrVal) {
       const rawT = g.t !== undefined ? g.t : (g.val !== undefined ? g.val : attrVal);
       const targetT = Number(rawT);
       if (!Number.isFinite(targetT) || typeof this.engine.seek !== 'function') return false;
       this.engine.seek(Math.max(0, Math.min(1, targetT)));
       return true;
-    }
-
-    if (action === 'reset-vars' || action === 'reset') {
-      if (typeof this.engine.resetVars === 'function') {
-        this.engine.resetVars();
-      }
-      if (action === 'reset' && typeof this.engine.resetCamera === 'function') {
-        this.engine.resetCamera();
-      }
+    },
+    'seek-if-paused': function (g, matchedEl, attrVal) {
+      if (this.engine.isPlaying) return false;
+      const rawT = g.t !== undefined ? g.t : (g.val !== undefined ? g.val : attrVal);
+      const targetT = Number(rawT);
+      if (!Number.isFinite(targetT) || typeof this.engine.seek !== 'function') return false;
+      this.engine.seek(Math.max(0, Math.min(1, targetT)));
       return true;
-    }
-
-    if (action === 'reset-camera') {
-      if (typeof this.engine.resetCamera === 'function') {
-        this.engine.resetCamera();
-      }
+    },
+    'reset-vars': function () {
+      if (typeof this.engine.resetVars === 'function') this.engine.resetVars();
       return true;
-    }
-
-    // Hypervisor-gated Site Directive Bridge (Cartridge -> Host Site Control Plane)
-    if (action === 'navigate') {
+    },
+    'reset': function () {
+      if (typeof this.engine.resetVars === 'function') this.engine.resetVars();
+      if (typeof this.engine.resetCamera === 'function') this.engine.resetCamera();
+      return true;
+    },
+    'reset-camera': function () {
+      if (typeof this.engine.resetCamera === 'function') this.engine.resetCamera();
+      return true;
+    },
+    'navigate': function (g, matchedEl, attrVal, scene) {
       const route = String(g.route || attrVal || '').trim();
-      if (!route) return false;
-      return this._emitSiteDirective({ action: 'navigate', route }, scene);
-    }
-
-    if (action === 'load-cartridge') {
+      return route ? this._emitSiteDirective({ action: 'navigate', route }, scene) : false;
+    },
+    'load-cartridge': function (g, matchedEl, attrVal, scene) {
       const presetId = String(g.preset || g.presetId || attrVal || '').trim();
-      if (!presetId) return false;
-      return this._emitSiteDirective({
-        action: 'load_cartridge',
-        presetId,
-        autoplay: Boolean(g.autoplay)
-      }, scene);
-    }
-
-    if (action === 'toggle-bsl') {
+      return presetId ? this._emitSiteDirective({ action: 'load_cartridge', presetId, autoplay: Boolean(g.autoplay) }, scene) : false;
+    },
+    'toggle-bsl': function (g, matchedEl, attrVal, scene) {
       const directive = { action: 'toggle_bsl' };
       if (typeof g.enabled === 'boolean') directive.enabled = g.enabled;
       return this._emitSiteDirective(directive, scene);
-    }
-
-    if (action === 'toggle-sound') {
+    },
+    'toggle-sound': function (g, matchedEl, attrVal, scene) {
       const directive = { action: 'toggle_sound' };
       if (typeof g.enabled === 'boolean') directive.enabled = g.enabled;
       return this._emitSiteDirective(directive, scene);
-    }
-
-    if (action === 'open-tutor') {
+    },
+    'open-tutor': function (g, matchedEl, attrVal, scene) {
       let prompt = typeof g.prompt === 'string' ? g.prompt : '';
-      if (!prompt && g.speakVar && this.engine.vars && this.engine.vars[g.speakVar]) {
-        prompt = String(this.engine.vars[g.speakVar]);
-      }
-      if (!prompt && attrVal !== undefined) {
-        prompt = String(attrVal);
-      }
+      if (!prompt && g.speakVar && this.engine.vars && this.engine.vars[g.speakVar]) prompt = String(this.engine.vars[g.speakVar]);
+      if (!prompt && attrVal !== undefined) prompt = String(attrVal);
       return this._emitSiteDirective({ action: 'open_tutor', prompt }, scene);
-    }
-
-    if (action === 'set-render-mode') {
+    },
+    'set-render-mode': function (g, matchedEl, attrVal, scene) {
       const mode = String(g.mode || g.renderMode || attrVal || '').trim();
-      if (!mode) return false;
-      return this._emitSiteDirective({ action: 'set_render_mode', mode }, scene);
-    }
-
-    if (action === 'site-directive') {
+      return mode ? this._emitSiteDirective({ action: 'set_render_mode', mode }, scene) : false;
+    },
+    'site-directive': function (g, matchedEl, attrVal, scene) {
       const subAction = String(g.directive || '').trim().replace(/-/g, '_');
       if (!subAction) return false;
       const directive = { action: subAction };
@@ -522,562 +644,91 @@
       if (g.prompt) directive.prompt = String(g.prompt);
       if (g.selector) directive.selector = String(g.selector);
       return this._emitSiteDirective(directive, scene);
-    }
-
-    // Native Zero-JS Declarative Arcade Primitives (:entity-pool, :grid, :clip-timeline)
-    if (action === 'spawn') {
+    },
+    'spawn': function (g, matchedEl, attrVal) {
       const poolId = String(g.pool || attrVal || '').trim();
       if (!poolId || !this.engine.arcade || typeof this.engine.arcade.spawn !== 'function') return false;
       this.engine.arcade.spawn(poolId, {
-        x: g.x,
-        y: g.y,
-        vx: g.vx,
-        vy: g.vy,
-        ttl: g.ttl,
-        hp: g.hp,
-        radius: g.radius,
-        rot: g.rot,
-        scale: g.scale
+        x: g.x, y: g.y, vx: g.vx, vy: g.vy, ttl: g.ttl, hp: g.hp, radius: g.radius, rot: g.rot, scale: g.scale
       });
       return true;
-    }
-
-    if (action === 'despawn') {
+    },
+    'despawn': function (g, matchedEl, attrVal) {
       const poolId = String(g.pool || attrVal || '').trim();
       if (!poolId || !this.engine.arcade || typeof this.engine.arcade.despawnAll !== 'function') return false;
       return this.engine.arcade.despawnAll(poolId);
-    }
-
-    if (action === 'grid-set' || action === 'grid-toggle') {
+    },
+    'grid-set': function (g, matchedEl) {
       const gridId = String(g.grid || (matchedEl && matchedEl.getAttribute && matchedEl.getAttribute('data-grid-id')) || '').trim();
       if (!gridId || !this.engine.arcade) return false;
-      const rawCol = g.col !== undefined ? g.col : (matchedEl && matchedEl.getAttribute ? Number(matchedEl.getAttribute('data-col')) : NaN);
-      const rawRow = g.row !== undefined ? g.row : (matchedEl && matchedEl.getAttribute ? Number(matchedEl.getAttribute('data-row')) : NaN);
-      const col = Number(rawCol);
-      const row = Number(rawRow);
+      const col = Number(g.col !== undefined ? g.col : (matchedEl && matchedEl.getAttribute ? matchedEl.getAttribute('data-col') : NaN));
+      const row = Number(g.row !== undefined ? g.row : (matchedEl && matchedEl.getAttribute ? matchedEl.getAttribute('data-row') : NaN));
       if (!Number.isFinite(col) || !Number.isFinite(row)) return false;
-      if (action === 'grid-toggle') {
-        return this.engine.arcade.toggleCell(gridId, col, row);
-      }
       const cellVal = g.val !== undefined ? Number(g.val) : 1;
       return this.engine.arcade.setCell(gridId, col, row, Number.isFinite(cellVal) ? cellVal : 1);
-    }
-
-    if (action === 'grid-step') {
+    },
+    'grid-toggle': function (g, matchedEl) {
+      const gridId = String(g.grid || (matchedEl && matchedEl.getAttribute && matchedEl.getAttribute('data-grid-id')) || '').trim();
+      if (!gridId || !this.engine.arcade) return false;
+      const col = Number(g.col !== undefined ? g.col : (matchedEl && matchedEl.getAttribute ? matchedEl.getAttribute('data-col') : NaN));
+      const row = Number(g.row !== undefined ? g.row : (matchedEl && matchedEl.getAttribute ? matchedEl.getAttribute('data-row') : NaN));
+      if (!Number.isFinite(col) || !Number.isFinite(row)) return false;
+      return this.engine.arcade.toggleCell(gridId, col, row);
+    },
+    'grid-step': function (g, matchedEl, attrVal) {
       const gridId = String(g.grid || attrVal || '').trim();
       if (!gridId || !this.engine.arcade || typeof this.engine.arcade.stepGrid !== 'function') return false;
       return this.engine.arcade.stepGrid(gridId);
-    }
-
-    if (action === 'grid-clear') {
+    },
+    'grid-clear': function (g, matchedEl, attrVal) {
       const gridId = String(g.grid || attrVal || '').trim();
       if (!gridId || !this.engine.arcade || typeof this.engine.arcade.clearGrid !== 'function') return false;
       return this.engine.arcade.clearGrid(gridId);
-    }
-
-    if (action === 'clip-play' || action === 'clip-stop' || action === 'clip-goto') {
+    },
+    'clip-play': function (g, matchedEl, attrVal) {
       const clipId = String(g.clip || attrVal || '').trim();
       if (!clipId || !this.engine.arcade || typeof this.engine.arcade.controlClip !== 'function') return false;
-      const cmd = action === 'clip-play' ? 'play' : (action === 'clip-stop' ? 'stop' : 'goto');
+      return this.engine.arcade.controlClip(clipId, 'play', 0);
+    },
+    'clip-stop': function (g, matchedEl, attrVal) {
+      const clipId = String(g.clip || attrVal || '').trim();
+      if (!clipId || !this.engine.arcade || typeof this.engine.arcade.controlClip !== 'function') return false;
+      return this.engine.arcade.controlClip(clipId, 'stop', 0);
+    },
+    'clip-goto': function (g, matchedEl, attrVal) {
+      const clipId = String(g.clip || attrVal || '').trim();
+      if (!clipId || !this.engine.arcade || typeof this.engine.arcade.controlClip !== 'function') return false;
       const frame = g.frame !== undefined ? Number(g.frame) : (g.val !== undefined ? Number(g.val) : 0);
-      return this.engine.arcade.controlClip(clipId, cmd, frame);
+      return this.engine.arcade.controlClip(clipId, 'goto', frame);
+    },
+    'timeline-play': _handleTimelineAction,
+    'timeline-stop': _handleTimelineAction,
+    'timeline-toggle': _handleTimelineAction,
+    'timeline-goto': _handleTimelineAction,
+    'timeline-next': _handleTimelineAction,
+    'timeline-prev': _handleTimelineAction
+  });
+
+  /**
+   * Executes pure declarative AST actions natively in JS via O(1) dispatch (zero inline JS in .ast files).
+   * Returns true if the action was handled so legacy bare-:var fallbacks don't double-apply.
+   */
+  function _executeDeclarativeAction(g, matchedEl, attrVal, scene) {
+    if (!g || !g.action || !this.engine) return false;
+    const action = g.action;
+
+    // 0. Check extensible Action Registry (instance or global plugin handlers)
+    const globalCustom = _resolveGlobalCustomActions(this);
+    const customHandler = (this._customActions && this._customActions.get(action))
+      || (globalCustom && globalCustom.get(action));
+    if (typeof customHandler === 'function') {
+      return customHandler.call(this, g, scene, this, matchedEl, attrVal) !== false;
     }
 
-    // Declarative Interactive Crossword Actions (:crossword)
-    if (action.startsWith('crossword-')) {
-      const cwId = String(g.cw || g.grid || (matchedEl && matchedEl.getAttribute && matchedEl.getAttribute('data-cw-id')) || '').trim();
-      const cw = this.engine.arcade && typeof this.engine.arcade.getCrossword === 'function'
-        ? this.engine.arcade.getCrossword(cwId)
-        : null;
-      if (!cw) return false;
-
-      if (action === 'crossword-select-cell') {
-        const r = g.row !== undefined ? g.row : (matchedEl && matchedEl.getAttribute ? matchedEl.getAttribute('data-row') : -1);
-        const c = g.col !== undefined ? g.col : (matchedEl && matchedEl.getAttribute ? matchedEl.getAttribute('data-col') : -1);
-        return cw.selectCell(r, c);
-      }
-      if (action === 'crossword-select-clue') {
-        const idx = g.val !== undefined ? g.val : (attrVal !== undefined ? attrVal : (matchedEl && matchedEl.getAttribute ? matchedEl.getAttribute('data-clue-idx') : -1));
-        return cw.selectClue(idx);
-      }
-      if (action === 'crossword-type') {
-        const ch = (matchedEl && matchedEl.getAttribute && matchedEl.getAttribute('data-key'))
-          || (attrVal !== undefined && attrVal !== '' ? String(attrVal) : '')
-          || (g.val !== undefined ? String(g.val) : '')
-          || (this._lastKeyChar || '');
-        const res = cw.typeChar(ch);
-        if (res && res.changed) {
-          if (res.puzzleSolved) {
-            this._playToneSpec('523.25,659.25,783.99,1046.50');
-            if (typeof this._speakGestureText === 'function') {
-              this._speakGestureText('Crossword complete! Brilliant work!');
-            }
-          } else if (res.wordSolved) {
-            this._playToneSpec('523.25,659.25,783.99');
-          } else {
-            this._playToneSpec('480');
-          }
-          return true;
-        }
-        return false;
-      }
-      if (action === 'crossword-backspace') {
-        const ok = cw.backspace();
-        if (ok) this._playToneSpec('280');
-        return ok;
-      }
-      if (action === 'crossword-move') {
-        const dir = String(g.val || g.dir || attrVal || '').toLowerCase();
-        if (dir === 'up') return cw.moveCursor(-1, 0);
-        if (dir === 'down') return cw.moveCursor(1, 0);
-        if (dir === 'left') return cw.moveCursor(0, -1);
-        if (dir === 'right') return cw.moveCursor(0, 1);
-        return cw.moveCursor(g.dr || 0, g.dc || 0);
-      }
-      if (action === 'crossword-toggle-dir') {
-        return cw.toggleDir();
-      }
-      if (action === 'crossword-next-clue') {
-        return cw.nextClue(typeof g.delta === 'number' ? g.delta : 1);
-      }
-      if (action === 'crossword-check') {
-        const res = cw.check();
-        if (res) {
-          if (res.allCorrect) {
-            this._playToneSpec('523.25,659.25,783.99,1046.50');
-          } else if (res.wrongCount > 0) {
-            this._playToneSpec('220,196');
-          } else {
-            this._playToneSpec('523.25,659.25');
-          }
-        }
-        return true;
-      }
-      if (action === 'crossword-hint') {
-        const res = cw.hint();
-        if (res && res.changed) {
-          this._playToneSpec(res.puzzleSolved ? '523.25,659.25,783.99,1046.50' : '587.33,783.99');
-          return true;
-        }
-        return false;
-      }
-      if (action === 'crossword-reveal') {
-        this._playToneSpec('440,554.37,659.25');
-        return cw.revealAll();
-      }
-      if (action === 'crossword-reset') {
-        this._playToneSpec('330,261.63');
-        return cw.reset();
-      }
-      return false;
-    }
-
-    // Declarative Drag-and-Drop Match / Label / Sort Actions (:match-board)
-    if (action.startsWith('match-')) {
-      const mbId = String(g.board || g.grid || (matchedEl && matchedEl.getAttribute && matchedEl.getAttribute('data-mb-id')) || '').trim();
-      const mb = this.engine.arcade && typeof this.engine.arcade.getMatchBoard === 'function'
-        ? this.engine.arcade.getMatchBoard(mbId)
-        : null;
-      if (!mb) return false;
-
-      if (action === 'match-pick') {
-        const itemId = String(g.item || g.val || (matchedEl && matchedEl.getAttribute && matchedEl.getAttribute('data-item-id')) || '').trim();
-        if (!itemId) return false;
-        const ptrPt = this._lastPointerSvgPt;
-        const ptrEv = this._lastPointerEvent;
-        if (ptrPt && matchedEl) {
-          mb.beginDrag(itemId, ptrPt.x, ptrPt.y);
-          this.isDragging = true;
-          this.dragMode = 'match-board';
-          this.dragTarget = matchedEl;
-          this._activeMatchBoard = mb;
-          this._activeMatchItemId = itemId;
-          this._matchDragStartSvg = { x: ptrPt.x, y: ptrPt.y };
-          this._matchDragMoved = false;
-          if (ptrEv && ptrEv.pointerId !== undefined && this.stageSvg && typeof this.stageSvg.setPointerCapture === 'function') {
-            try { this.stageSvg.setPointerCapture(ptrEv.pointerId); } catch {}
-          }
-          return true;
-        }
-        return mb.cancelDragToggleSelect(itemId);
-      }
-
-      if (action === 'match-drop-zone') {
-        const zoneId = String(g.zone || g.val || (matchedEl && matchedEl.getAttribute && matchedEl.getAttribute('data-zone-id')) || '').trim();
-        if (!zoneId) return false;
-        const res = mb.selectOrDropZone(zoneId);
-        if (res && res.complete) {
-          this._playToneSpec('523.25,659.25,783.99,1046.50');
-          if (typeof this._speakDeclarativeText === 'function') {
-            this._speakDeclarativeText('Brilliant work! Every label is matched correctly.');
-          }
-        } else if (res && res.bounced) {
-          this._playToneSpec('220,185');
-        } else if (res && res.placed) {
-          this._playToneSpec(res.correct ? '587.33,783.99' : '493.88');
-        }
-        return Boolean(res && res.acted);
-      }
-
-      if (action === 'match-return-tray') {
-        const itemId = String(g.item || (matchedEl && matchedEl.getAttribute && matchedEl.getAttribute('data-item-id')) || '').trim();
-        const ok = mb.returnItemToTray(itemId);
-        if (ok) this._playToneSpec('330');
-        return ok;
-      }
-
-      if (action === 'match-check') {
-        const res = mb.check();
-        if (res) {
-          if (res.allCorrect) {
-            this._playToneSpec('523.25,659.25,783.99,1046.50');
-            if (typeof this._speakDeclarativeText === 'function') {
-              this._speakDeclarativeText('Perfect score! All labels are matched accurately.');
-            }
-          } else if (res.wrongCount > 0) {
-            this._playToneSpec('220,196');
-          } else {
-            this._playToneSpec('523.25,659.25');
-          }
-        }
-        return true;
-      }
-
-      if (action === 'match-hint') {
-        const res = mb.hint();
-        if (res && res.changed) {
-          this._playToneSpec(res.complete ? '523.25,659.25,783.99,1046.50' : '587.33,783.99');
-          return true;
-        }
-        return false;
-      }
-
-      if (action === 'match-reveal') {
-        this._playToneSpec('440,554.37,659.25');
-        return mb.reveal();
-      }
-
-      if (action === 'match-reset') {
-        this._playToneSpec('330,261.63');
-        mb.reset();
-        return true;
-      }
-
-      if (action === 'match-next-item') {
-        return mb.selectNextItem(typeof g.delta === 'number' ? g.delta : 1);
-      }
-
-      if (action === 'match-next-zone') {
-        return mb.selectNextZone(typeof g.delta === 'number' ? g.delta : 1);
-      }
-
-      if (action === 'match-place-selected') {
-        const res = mb.placeSelectedInFocusedZone();
-        if (res && typeof res === 'object') {
-          if (res.complete) {
-            this._playToneSpec('523.25,659.25,783.99,1046.50');
-          } else if (res.bounced) {
-            this._playToneSpec('220,185');
-          } else if (res.placed) {
-            this._playToneSpec('587.33,783.99');
-          }
-        }
-        return Boolean(res);
-      }
-
-      return false;
-    }
-
-    // Declarative Spring-Terminal Electronic Circuit Lab Actions (:circuit-lab)
-    if (action.startsWith('circuit-')) {
-      const clId = String(g.board || g.grid || (matchedEl && matchedEl.getAttribute && matchedEl.getAttribute('data-cl-id')) || '').trim();
-      const cl = this.engine.arcade && typeof this.engine.arcade.getCircuitLab === 'function'
-        ? this.engine.arcade.getCircuitLab(clId)
-        : null;
-      if (!cl) return false;
-
-      if (action === 'circuit-tap-terminal') {
-        const tid = String(g.val || (matchedEl && matchedEl.getAttribute && matchedEl.getAttribute('data-term-id')) || '').trim();
-        const res = cl.tapTerminal(tid);
-        if (res && res.short) this._playToneSpec('196,155');
-        else if (res && res.ready) this._playToneSpec('523.25,659.25,783.99');
-        else if (res && res.added) this._playToneSpec('587.33');
-        else if (res && res.removed) this._playToneSpec('330');
-        else if (res && res.selected) this._playToneSpec('440');
-        return Boolean(res && res.acted);
-      }
-
-      if (action === 'circuit-remove-wire') {
-        const key = String(g.val || (matchedEl && matchedEl.getAttribute && matchedEl.getAttribute('data-wire-key')) || '').trim();
-        const ok = cl.removeWire(key);
-        if (ok) this._playToneSpec('330,261.63');
-        return ok;
-      }
-
-      if (action === 'circuit-autowire') {
-        const ok = cl.autoWire();
-        if (ok) this._playToneSpec('440,554.37,659.25,880');
-        return ok;
-      }
-
-      if (action === 'circuit-hint') {
-        const res = cl.hintWire();
-        if (res && res.changed) {
-          this._playToneSpec(res.ready ? '523.25,659.25,783.99' : '587.33,783.99');
-          return true;
-        }
-        return false;
-      }
-
-      if (action === 'circuit-clear') {
-        cl.clearWires();
-        this._playToneSpec('330,246.94');
-        return true;
-      }
-
-      if (action === 'circuit-step-project') {
-        const delta = typeof g.delta === 'number' ? g.delta : 1;
-        cl.selectProject(delta, true);
-        this._playToneSpec(delta >= 0 ? '523.25' : '392');
-        return true;
-      }
-
-      if (action === 'circuit-select-project') {
-        const idxRaw = g.val !== undefined ? g.val : (matchedEl && matchedEl.getAttribute && matchedEl.getAttribute('data-project'));
-        const idx = Number(idxRaw);
-        if (Number.isFinite(idx)) {
-          cl.selectProject(idx, false);
-          this._playToneSpec('493.88');
-          return true;
-        }
-        return false;
-      }
-
-      if (action === 'circuit-zoom') {
-        const vid = String(g.val || (matchedEl && matchedEl.getAttribute && matchedEl.getAttribute('data-view')) || 'full').trim();
-        const ok = cl.setView(vid);
-        if (ok) this._playToneSpec(vid === 'full' ? '392' : '659.25');
-        return ok;
-      }
-
-      if (action === 'circuit-zoom-step') {
-        const delta = typeof g.delta === 'number' ? g.delta : 1;
-        cl.zoomStep(delta);
-        this._playToneSpec(delta > 0 ? '659.25' : '440');
-        return true;
-      }
-
-      if (action === 'circuit-select-ic') {
-        const icId = String(g.val || (matchedEl && matchedEl.getAttribute && matchedEl.getAttribute('data-ic-id')) || '').trim();
-        if (icId && typeof cl.selectIc === 'function') {
-          const ok = cl.selectIc(icId);
-          if (ok) this._playToneSpec('587.33');
-          return ok;
-        }
-        return false;
-      }
-
-      if (action === 'circuit-toggle-wire') {
-        const a = String((matchedEl && matchedEl.getAttribute && matchedEl.getAttribute('data-wire-a')) || '').trim();
-        const b = String((matchedEl && matchedEl.getAttribute && matchedEl.getAttribute('data-wire-b')) || '').trim();
-        if (a && b && typeof cl.toggleWirePair === 'function') {
-          const res = cl.toggleWirePair(a, b);
-          if (res && res.short) this._playToneSpec('196,155');
-          else if (res && res.ready) this._playToneSpec('523.25,659.25,783.99');
-          else if (res && res.added) this._playToneSpec('587.33,783.99');
-          else if (res && res.removed) this._playToneSpec('330,261.63');
-          return Boolean(res && res.acted);
-        }
-        return false;
-      }
-      return false;
-    }
-
-    // Declarative Frame Timeline Control Actions (works with frame-timeline & legacy stage-timeline/swf_frame)
-    if (
-      action === 'timeline-play' ||
-      action === 'timeline-stop' ||
-      action === 'timeline-toggle' ||
-      action === 'timeline-goto' ||
-      action === 'timeline-next' ||
-      action === 'timeline-prev'
-    ) {
-      const vars = this.engine.vars;
-      if (!vars || typeof vars !== 'object') return false;
-
-      let prefix = typeof g.timeline === 'string' ? g.timeline.trim() : '';
-      if (!prefix) {
-        if (Object.prototype.hasOwnProperty.call(vars, 'stage_frame')) prefix = 'stage';
-        else if (Object.prototype.hasOwnProperty.call(vars, 'swf_frame')) prefix = 'swf';
-        else prefix = 'stage';
-      }
-
-      const frameVar = `${prefix}_frame`;
-      const playVar = `${prefix}_playing`;
-      const accVar = `${prefix}_acc`;
-      const loopVar = `${prefix}_loop`;
-      const framesVar = `${prefix}_frames`;
-
-      const sceneVars = scene && scene.vars && typeof scene.vars === 'object' ? scene.vars : null;
-      const frameMeta = sceneVars && sceneVars[frameVar];
-      let maxFrames = Number(vars[framesVar]);
-      if (!Number.isFinite(maxFrames) || maxFrames < 1) {
-        maxFrames = (frameMeta && typeof frameMeta === 'object' && typeof frameMeta.max === 'number')
-          ? frameMeta.max
-          : (prefix === 'swf' && Number.isFinite(Number(vars.swf_totalframes)) ? Number(vars.swf_totalframes) : Number(g.count));
-      }
-      if (!Number.isFinite(maxFrames) || maxFrames < 1) maxFrames = 1;
-      maxFrames = Math.round(maxFrames);
-
-      const minFrame = (frameMeta && typeof frameMeta === 'object' && typeof frameMeta.min === 'number' && Number.isFinite(frameMeta.min) && frameMeta.min >= 1)
-        ? Math.round(frameMeta.min)
-        : 1;
-      const curRaw = Number(vars[frameVar]);
-      const curFrame = Number.isFinite(curRaw) && curRaw >= minFrame ? Math.round(curRaw) : minFrame;
-
-      const parseOptBool = (raw) => {
-        if (typeof raw === 'boolean') return raw;
-        if (raw === 1 || raw === '1' || raw === 'true' || raw === ':on' || raw === 'on') return true;
-        if (raw === 0 || raw === '0' || raw === 'false' || raw === ':off' || raw === 'off') return false;
-        return null;
-      };
-
-      const resetAcc = (preservePrimedLegacyAcc = false) => {
-        if (Object.prototype.hasOwnProperty.call(vars, accVar)) {
-          this._writeEngineVar(accVar, 0);
-        }
-        if (prefix === 'swf') {
-          if (Object.prototype.hasOwnProperty.call(vars, 'stage_anim_acc')) this._writeEngineVar('stage_anim_acc', 0);
-          if (!preservePrimedLegacyAcc && Object.prototype.hasOwnProperty.call(vars, 'swf_anim_acc')) {
-            this._writeEngineVar('swf_anim_acc', 0);
-          }
-        }
-      };
-
-      const resolveLoop = () => {
-        const explicitLoop = parseOptBool(g.loop);
-        if (explicitLoop !== null) return explicitLoop;
-        if (Object.prototype.hasOwnProperty.call(vars, loopVar)) {
-          return Number(vars[loopVar]) > 0;
-        }
-        return false;
-      };
-
-      const lookupFrameLabel = (rawName) => {
-        if (rawName === undefined || rawName === null) return NaN;
-        const key = String(rawName).trim().toLowerCase();
-        if (!key) return NaN;
-        const tlLabels = scene && scene._timelineLabels && scene._timelineLabels[prefix];
-        if (tlLabels && typeof tlLabels[key] === 'number') return tlLabels[key];
-        if (scene && scene.frameLabels && typeof scene.frameLabels === 'object') {
-          if (typeof scene.frameLabels[key] === 'number') return scene.frameLabels[key];
-          if (typeof scene.frameLabels[String(rawName).trim()] === 'number') return scene.frameLabels[String(rawName).trim()];
-        }
-        return NaN;
-      };
-
-      const resolveFrameTarget = (candidate) => {
-        if (candidate === undefined || candidate === null || candidate === '') return NaN;
-        if (typeof candidate === 'number' && Number.isFinite(candidate)) return Math.round(candidate);
-        const s = String(candidate).trim();
-        if (!s) return NaN;
-        const n = Number(s);
-        if (Number.isFinite(n)) return Math.round(n);
-        return lookupFrameLabel(s);
-      };
-
-      if (action === 'timeline-play') {
-        const shouldLoop = resolveLoop();
-        if (!shouldLoop && curFrame >= maxFrames && maxFrames > minFrame) {
-          this._writeEngineVar(frameVar, minFrame);
-        }
-        resetAcc(true);
-        this._writeEngineVar(playVar, 1);
-        this._ensureInteractiveSimPlaying();
-        return true;
-      }
-
-      if (action === 'timeline-stop') {
-        resetAcc(false);
-        this._writeEngineVar(playVar, 0);
-        return true;
-      }
-
-      if (action === 'timeline-toggle') {
-        const isCurrentlyPlaying = Number(vars[playVar]) > 0;
-        if (isCurrentlyPlaying) {
-          resetAcc(false);
-          this._writeEngineVar(playVar, 0);
-        } else {
-          const shouldLoop = resolveLoop();
-          if (!shouldLoop && curFrame >= maxFrames && maxFrames > minFrame) {
-            this._writeEngineVar(frameVar, minFrame);
-          }
-          resetAcc(true);
-          this._writeEngineVar(playVar, 1);
-          this._ensureInteractiveSimPlaying();
-        }
-        return true;
-      }
-
-      if (action === 'timeline-goto') {
-        const rawLabel = g.frameLabel !== undefined ? g.frameLabel : g['frame-label'];
-        const hasExplicitLabel = rawLabel !== undefined && rawLabel !== null && String(rawLabel).trim() !== '';
-        const hasExplicitFrame = g.frame !== undefined && g.frame !== '';
-        let targetFrame = NaN;
-        if (hasExplicitLabel) {
-          targetFrame = lookupFrameLabel(rawLabel);
-          if (!Number.isFinite(targetFrame) && !hasExplicitFrame) return false;
-        }
-        if (!Number.isFinite(targetFrame) && hasExplicitFrame) {
-          targetFrame = resolveFrameTarget(g.frame);
-        }
-        if (!Number.isFinite(targetFrame) && attrVal !== undefined && attrVal !== '') {
-          targetFrame = resolveFrameTarget(attrVal);
-        }
-        if (!Number.isFinite(targetFrame) && g.val !== undefined && g.val !== '') {
-          targetFrame = resolveFrameTarget(g.val);
-        }
-        if (!Number.isFinite(targetFrame)) return false;
-
-        const clamped = Math.max(minFrame, Math.min(maxFrames, Math.round(targetFrame)));
-        resetAcc(false);
-        this._writeEngineVar(frameVar, clamped);
-
-        const playOpt = parseOptBool(g.play);
-        if (playOpt === true) {
-          this._writeEngineVar(playVar, 1);
-          this._ensureInteractiveSimPlaying();
-        } else if (playOpt === false) {
-          this._writeEngineVar(playVar, 0);
-        }
-        return true;
-      }
-
-      if (action === 'timeline-next' || action === 'timeline-prev') {
-        const baseDelta = typeof g.delta === 'number' && Number.isFinite(g.delta) && g.delta !== 0
-          ? Math.round(g.delta)
-          : (action === 'timeline-next' ? 1 : -1);
-        const signedDelta = action === 'timeline-prev' && baseDelta > 0 ? -baseDelta : baseDelta;
-        const shouldLoop = resolveLoop();
-        const span = Math.max(1, maxFrames - minFrame + 1);
-        let nextFrame;
-        if (shouldLoop && span > 1) {
-          nextFrame = ((((curFrame - minFrame) + signedDelta) % span) + span) % span + minFrame;
-        } else {
-          nextFrame = Math.max(minFrame, Math.min(maxFrames, curFrame + signedDelta));
-        }
-        resetAcc(false);
-        this._writeEngineVar(frameVar, nextFrame);
-        const playOpt = parseOptBool(g.play);
-        if (playOpt === true) {
-          this._writeEngineVar(playVar, 1);
-          this._ensureInteractiveSimPlaying();
-        } else {
-          this._writeEngineVar(playVar, 0);
-        }
-        return true;
-      }
+    // 1. O(1) Core Action Jump Table
+    const coreHandler = CORE_ACTION_HANDLERS[action];
+    if (typeof coreHandler === 'function') {
+      return coreHandler.call(this, g, matchedEl, attrVal, scene);
     }
 
     return false;

@@ -12,6 +12,7 @@ export const AST_PLAYER_RUNTIME_MODULES = [
   'ast-profiler.js',
   'ast-audio-speech.js',
   'ast-physics.js',
+  'ast-chips.js',
   'ast-arcade-runtime.js',
   'ast-maths-engine.js',
   'ast-expr.js',

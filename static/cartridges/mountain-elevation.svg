@@ -1,65 +1,295 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 480" width="100%" height="100%">
   <defs>
-    <!-- Sky &amp; Atmospheric Gradients -->
+    <!-- Stratospheric-to-Horizon Alpine Sky -->
     <linearGradient id="mtn-sky" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0%" stop-color="#0284c7" />
-      <stop offset="60%" stop-color="#38bdf8" />
-      <stop offset="100%" stop-color="#bae6fd" />
+      <stop offset="0%" stop-color="#0b1b3a" />
+      <stop offset="28%" stop-color="#0369a1" />
+      <stop offset="68%" stop-color="#38bdf8" />
+      <stop offset="100%" stop-color="#e0f2fe" />
     </linearGradient>
-    <linearGradient id="mtn-rock" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0%" stop-color="#64748b" />
-      <stop offset="50%" stop-color="#475569" />
-      <stop offset="100%" stop-color="#334155" />
+    <!-- Sunlit Warm Granite & Cool Shadow Alpine Rock Faces -->
+    <linearGradient id="mtn-rock-lit" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#94a3b8" />
+      <stop offset="45%" stop-color="#64748b" />
+      <stop offset="100%" stop-color="#475569" />
     </linearGradient>
-    <linearGradient id="mtn-snow" x1="0" y1="0" x2="0" y2="1">
+    <linearGradient id="mtn-rock-shadow" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#475569" />
+      <stop offset="55%" stop-color="#334155" />
+      <stop offset="100%" stop-color="#1e293b" />
+    </linearGradient>
+    <!-- Glacial Snowfield & Cornice -->
+    <linearGradient id="mtn-snow-lit" x1="0" y1="0" x2="0" y2="1">
       <stop offset="0%" stop-color="#ffffff" />
-      <stop offset="100%" stop-color="#cbd5e1" />
+      <stop offset="100%" stop-color="#e2e8f0" />
     </linearGradient>
+    <linearGradient id="mtn-snow-shade" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#cbd5e1" />
+      <stop offset="100%" stop-color="#94a3b8" />
+    </linearGradient>
+    <!-- Distant Ranges -->
+    <linearGradient id="mtn-far" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#7dd3fc" stop-opacity="0.55" />
+      <stop offset="100%" stop-color="#334155" stop-opacity="0.72" />
+    </linearGradient>
+    <!-- Alpine Valley Floor & Glacial River -->
     <linearGradient id="mtn-ground" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0%" stop-color="#16a34a" />
-      <stop offset="100%" stop-color="#14532d" />
+      <stop offset="0%" stop-color="#15803d" />
+      <stop offset="42%" stop-color="#166534" />
+      <stop offset="100%" stop-color="#052e16" />
+    </linearGradient>
+    <linearGradient id="mtn-river" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#38bdf8" stop-opacity="0.85" />
+      <stop offset="100%" stop-color="#0284c7" stop-opacity="0.75" />
+    </linearGradient>
+    <!-- Crisp Radial Sun & Climber Glow (Zero GPU Blur) -->
+    <radialGradient id="mtn-sun" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#fef9c3" stop-opacity="1" />
+      <stop offset="40%" stop-color="#fde047" stop-opacity="0.85" />
+      <stop offset="75%" stop-color="#f59e0b" stop-opacity="0.24" />
+      <stop offset="100%" stop-color="#f59e0b" stop-opacity="0" />
+    </radialGradient>
+    <radialGradient id="mtn-beacon-halo" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#fb7185" stop-opacity="0.75" />
+      <stop offset="60%" stop-color="#ef4444" stop-opacity="0.28" />
+      <stop offset="100%" stop-color="#ef4444" stop-opacity="0" />
+    </radialGradient>
+    <!-- HUD Glass Panel -->
+    <linearGradient id="mtn-hud-bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#0f172a" stop-opacity="0.93" />
+      <stop offset="100%" stop-color="#020617" stop-opacity="0.96" />
+    </linearGradient>
+    <!-- Dynamic Trigonometry Fill -->
+    <linearGradient id="mtn-trig-grad" x1="0" y1="1" x2="1" y2="0">
+      <stop offset="0%" stop-color="#38bdf8" stop-opacity="0.18" />
+      <stop offset="100%" stop-color="#10b981" stop-opacity="0.34" />
     </linearGradient>
   </defs>
 
-  <!-- Sky Backdrop -->
+  <!-- 1. Stratospheric Sky Backdrop & High-Altitude Stars -->
   <rect x="0" y="0" width="800" height="380" fill="url(#mtn-sky)" />
+  <g id="high-stars" opacity="0.45" aria-hidden="true">
+    <circle cx="330" cy="34" r="1.4" fill="#ffffff" />
+    <circle cx="445" cy="24" r="1.6" fill="#e0f2fe" />
+    <circle cx="515" cy="48" r="1.2" fill="#ffffff" />
+    <circle cx="595" cy="26" r="1.5" fill="#bae6fd" />
+    <circle cx="672" cy="42" r="1.3" fill="#ffffff" />
+    <circle cx="388" cy="58" r="1.1" fill="#e0f2fe" />
+  </g>
 
-  <!-- Distant Mountain Ranges -->
-  <polygon points="580,180 440,380 720,380" fill="#94a3b8" opacity="0.6" />
-  <polygon points="660,150 540,380 780,380" fill="#64748b" opacity="0.5" />
+  <!-- Atmospheric Layer Reference Bands -->
+  <g opacity="0.28" aria-hidden="true">
+    <line x1="0" y1="140" x2="735" y2="140" stroke="#e0f2fe" stroke-width="1" stroke-dasharray="4 6" />
+    <line x1="0" y1="200" x2="735" y2="200" stroke="#e0f2fe" stroke-width="1" stroke-dasharray="3 7" />
+    <line x1="0" y1="260" x2="735" y2="260" stroke="#bae6fd" stroke-width="1" stroke-dasharray="3 7" />
+    <line x1="0" y1="320" x2="735" y2="320" stroke="#bae6fd" stroke-width="1" stroke-dasharray="3 7" />
+  </g>
 
-  <!-- Main Alpine Mountain Pyramid -->
-  <polygon points="400,140 180,380 680,380" fill="url(#mtn-rock)" stroke="#1e293b" stroke-width="2" />
-  <!-- Snow Cap -->
-  <polygon points="400,140 365,195 400,205 435,195" fill="url(#mtn-snow)" />
+  <!-- Crisp Alpine Sun -->
+  <g aria-hidden="true">
+    <circle cx="655" cy="78" r="46" fill="url(#mtn-sun)" />
+    <circle cx="655" cy="78" r="16" fill="#fef9c3" />
+  </g>
 
-  <!-- Ground Sea Level Baseline -->
+  <!-- 2. Distant Layered Mountain Silhouettes -->
+  <g aria-hidden="true">
+    <polygon points="-20,380 95,212 225,380" fill="url(#mtn-far)" opacity="0.72" />
+    <polygon points="95,212 130,262 95,250 76,264" fill="#e0f2fe" opacity="0.45" />
+    <polygon points="465,380 582,195 725,380" fill="url(#mtn-far)" opacity="0.75" />
+    <polygon points="582,195 552,245 582,238 614,248" fill="#e0f2fe" opacity="0.55" />
+    <polygon points="575,380 676,225 795,380" fill="#475569" opacity="0.52" />
+  </g>
+
+  <!-- 3. Sculpted Hero Alpine Peak (Exact Ridge Base (180,380) to Summit (400,140)) -->
+  <g id="hero-mountain">
+    <!-- Sunlit Western Slope Face -->
+    <polygon points="400,140 180,380 422,380" fill="url(#mtn-rock-lit)" />
+    <!-- Shadowed Eastern Buttress Face -->
+    <polygon points="400,140 422,380 682,380" fill="url(#mtn-rock-shadow)" />
+    <!-- Secondary Ridge Spurs & Facets -->
+    <polygon points="400,140 315,285 385,380 422,380" fill="#334155" opacity="0.38" />
+    <polygon points="400,140 486,258 552,380 682,380" fill="#0f172a" opacity="0.28" />
+    <!-- Outer Profile Crisp Stroke -->
+    <polyline points="180,380 400,140 682,380" fill="none" stroke="#0f172a" stroke-width="2" stroke-linejoin="round" />
+
+    <!-- Glacial Snow Cap (Sunlit Left & Shaded Right) -->
+    <polygon points="400,140 342,203 368,214 385,198 408,218 415,204" fill="url(#mtn-snow-lit)" />
+    <polygon points="400,140 415,204 438,214 456,200 475,214" fill="url(#mtn-snow-shade)" />
+    <!-- Mid-Ridge Snow Gullies -->
+    <polygon points="348,225 322,254 345,256 364,236" fill="#e2e8f0" opacity="0.65" />
+    <polygon points="442,240 468,278 492,272 462,235" fill="#cbd5e1" opacity="0.45" />
+  </g>
+
+  <!-- 4. Dynamic 0°C Freezing Level / Snowline Indicator -->
+  <g id="freezing-band" data-pedagogical="mtn-freezing">
+    <line id="freezing-line" x1="192" y1="210" x2="728" y2="210" stroke="#7dd3fc" stroke-width="1.6" stroke-dasharray="6 4" opacity="0.88" />
+    <rect id="freezing-pill" x="560" y="198" width="160" height="22" rx="11" fill="#0c4a6e" opacity="0.92" stroke="#38bdf8" stroke-width="1" />
+    <text id="freezing-label" x="640" y="213" fill="#e0f2fe" font-size="10.5" font-weight="700" text-anchor="middle" font-family="system-ui, sans-serif">0°C Snowline: 3,077 m</text>
+  </g>
+
+  <!-- 5. Layered Cloud Deck (~1,600m band) -->
+  <g id="cloud-deck" data-pedagogical="mtn-clouds" opacity="0.86">
+    <path d="M 48 258 C 48 246 62 240 74 244 C 82 232 104 232 112 244 C 124 242 135 250 132 258 Z" fill="#ffffff" opacity="0.82" />
+    <path d="M 520 248 C 520 236 535 228 548 234 C 558 220 584 220 594 234 C 608 232 622 240 618 248 Z" fill="#f8fafc" opacity="0.78" />
+    <path d="M 102 276 C 102 268 113 263 122 266 C 128 257 146 257 152 266 C 162 265 169 271 166 276 Z" fill="#e0f2fe" opacity="0.65" />
+  </g>
+
+  <!-- 6. Pine Treeline Silhouettes around Base Camp & Valley -->
+  <g fill="#064e3b" aria-hidden="true">
+    <polygon points="62,380 71,352 80,380" />
+    <polygon points="78,380 88,346 98,380" />
+    <polygon points="94,380 102,358 110,380" />
+    <polygon points="122,380 131,350 140,380" />
+    <polygon points="138,380 146,360 154,380" />
+    <polygon points="642,380 652,350 662,380" />
+    <polygon points="660,380 669,356 678,380" />
+    <polygon points="684,380 695,345 706,380" />
+  </g>
+
+  <!-- 7. Valley Sea-Level Floor & Glacial Stream -->
   <rect x="0" y="380" width="800" height="100" fill="url(#mtn-ground)" />
-  <line x1="0" y1="380" x2="800" y2="380" stroke="#0f172a" stroke-width="2" stroke-dasharray="6,4" opacity="0.4" />
-  <text x="30" y="410" fill="#ffffff" font-size="13" font-weight="700">Sea Level (0m Altitude)</text>
+  <path d="M 0 398 Q 140 388 290 402 T 600 396 T 800 405 L 800 416 Q 600 406 290 412 T 0 408 Z" fill="url(#mtn-river)" opacity="0.45" aria-hidden="true" />
+  <line x1="0" y1="380" x2="735" y2="380" stroke="#0f172a" stroke-width="2" stroke-dasharray="6 4" opacity="0.45" />
 
-  <!-- Trigonometry Right-Angle Triangle Construction -->
-  <line id="base-line" x1="180" y1="380" x2="180" y2="380" stroke="#0284c7" stroke-width="3" stroke-dasharray="4,4" />
-  <line id="vertical-line" x1="180" y1="380" x2="180" y2="380" stroke="#10b981" stroke-width="3.5" />
-
-  <!-- Slope Guide (Hypotenuse) -->
-  <line x1="180" y1="380" x2="400" y2="140" stroke="#f59e0b" stroke-width="2" stroke-dasharray="5,3" opacity="0.8" />
-
-  <!-- Active Climber Beacon -->
-  <g id="climber-beacon" transform="translate(180, 380)" data-pedagogical="mtn-climber" style="cursor: grab;">
-    <circle id="climber-pulse" cx="0" cy="0" r="14" fill="#ef4444" opacity="0.25" />
-    <circle id="climber-marker" cx="0" cy="0" r="7" fill="#ef4444" stroke="#ffffff" stroke-width="2" />
+  <!-- Base Camp Tent Icon -->
+  <g transform="translate(154, 368)" aria-hidden="true">
+    <polygon points="0,12 10,0 20,12" fill="#f97316" stroke="#7c2d12" stroke-width="1.2" />
+    <polygon points="7,12 10,5 13,12" fill="#431407" />
+  </g>
+  <!-- Summit Flag -->
+  <g transform="translate(400, 118)" aria-hidden="true">
+    <line x1="0" y1="0" x2="0" y2="22" stroke="#f8fafc" stroke-width="2" />
+    <polygon points="0,1 16,6 0,11" fill="#ef4444" />
   </g>
 
-  <!-- HUD Telemetry Labels -->
-  <g id="telemetry-hud" transform="translate(20, 25)">
-    <rect width="250" height="95" rx="8" fill="#0f172a" opacity="0.88" stroke="#334155" stroke-width="1.5" />
-    <text id="altitude-text" x="15" y="28" fill="#34d399" font-size="15" font-weight="800" font-family="sans-serif">Altitude: 0 m</text>
-    <text id="hypotenuse-text" x="15" y="52" fill="#fbbf24" font-size="13" font-weight="600" font-family="sans-serif">Slope Distance: 0 m</text>
-    <text id="temp-text" x="15" y="74" fill="#38bdf8" font-size="13" font-weight="600" font-family="sans-serif">Temp: 20.0 °C</text>
+  <!-- 8. Dynamic Right-Angle Trigonometry Overlay (Preserves #base-line & #vertical-line) -->
+  <polygon id="trig-fill" points="180,380 180,380 180,380" fill="url(#mtn-trig-grad)" data-pedagogical="mtn-trigonometry" />
+  <!-- Right-Angle Corner Marker -->
+  <rect id="right-angle-mark" x="168" y="368" width="12" height="12" fill="none" stroke="#34d399" stroke-width="2" opacity="0" />
+  <!-- Base Horizontal Distance Line -->
+  <line id="base-line" x1="180" y1="380" x2="180" y2="380" stroke="#38bdf8" stroke-width="3.5" stroke-dasharray="6 4" />
+  <!-- True Vertical Altitude Line -->
+  <line id="vertical-line" x1="180" y1="380" x2="180" y2="380" stroke="#10b981" stroke-width="4" data-pedagogical="mtn-vertical-altitude" />
+  <!-- Full Slope Hypotenuse Guide -->
+  <line x1="180" y1="380" x2="400" y2="140" stroke="#fbbf24" stroke-width="2.2" stroke-dasharray="6 4" opacity="0.88" />
+  <!-- Slope Angle Arc at Base Camp -->
+  <path id="angle-arc" d="M 212 380 A 32 32 0 0 0 201 356" fill="none" stroke="#fbbf24" stroke-width="2" opacity="0.9" />
+  <text x="220" y="372" fill="#fef08a" font-size="11" font-weight="800" font-family="system-ui, sans-serif">θ ≈ 41°</text>
+
+  <!-- Camp Milestone Dots along Ridge -->
+  <g aria-hidden="true">
+    <circle cx="257" cy="296" r="4" fill="#fbbf24" stroke="#0f172a" stroke-width="1.5" />
+    <text x="247" y="290" fill="#fef3c7" font-size="10" font-weight="700" text-anchor="end" font-family="system-ui, sans-serif">Camp 1</text>
+    <circle cx="334" cy="212" r="4" fill="#7dd3fc" stroke="#0f172a" stroke-width="1.5" />
+    <text x="324" y="206" fill="#e0f2fe" font-size="10" font-weight="700" text-anchor="end" font-family="system-ui, sans-serif">Ice Shelf</text>
   </g>
 
-  <!-- Elevation Milestones -->
-  <text x="390" y="130" fill="#0f172a" font-size="13" font-weight="800" text-anchor="middle">Summit (3,000m)</text>
-  <text x="175" y="398" fill="#1e293b" font-size="12" font-weight="700">Base Camp (0m)</text>
+  <!-- Dynamic Floating Dimension Readout on Vertical Leg -->
+  <g id="vert-pill" transform="translate(188, 370)" opacity="0">
+    <rect x="0" y="-11" width="66" height="20" rx="10" fill="#064e3b" opacity="0.94" stroke="#34d399" stroke-width="1.2" />
+    <text id="vert-pill-txt" x="33" y="3" fill="#ecfdf5" font-size="10.5" font-weight="800" text-anchor="middle" font-family="system-ui, sans-serif">0 m</text>
+  </g>
+
+  <!-- 9. Draggable Climber Beacon (EXACT transform coordinate contract: (180,380) -> (400,140)) -->
+  <g id="climber-beacon" transform="translate(180, 380)" data-pedagogical="mtn-climber" style="cursor: grab;" role="slider" tabindex="0" aria-label="Draggable mountaineer along the alpine ridge">
+    <circle id="climber-pulse" cx="0" cy="0" r="22" fill="url(#mtn-beacon-halo)" />
+    <circle cx="0" cy="0" r="11" fill="#0f172a" fill-opacity="0.72" stroke="#fca5a5" stroke-width="1.6" stroke-dasharray="3 3" />
+    <!-- Stylized Mountaineer Figure -->
+    <circle cx="0" cy="-7" r="3.4" fill="#fef08a" stroke="#0f172a" stroke-width="1" />
+    <path d="M -4 4 L -2 -3 L 3 -3 L 5 4 Z" fill="#ef4444" stroke="#ffffff" stroke-width="1" />
+    <rect x="-5.5" y="-2.5" width="3" height="5.5" rx="1" fill="#f59e0b" />
+    <line x1="4" y1="-1" x2="8.5" y2="7" stroke="#e2e8f0" stroke-width="1.4" stroke-linecap="round" />
+    <circle id="climber-marker" cx="0" cy="0" r="2.2" fill="#ffffff" />
+  </g>
+
+  <!-- 10. Right-Margin Surveyor's Altimeter Ruler (y=380 -> y=140) -->
+  <g id="altimeter-ruler" transform="translate(735, 0)" data-pedagogical="mtn-altimeter">
+    <rect x="0" y="132" width="56" height="256" rx="8" fill="#0f172a" opacity="0.86" stroke="#334155" stroke-width="1.2" />
+    <line x1="12" y1="140" x2="12" y2="380" stroke="#475569" stroke-width="2" />
+    <!-- Tick Marks -->
+    <line x1="7" y1="140" x2="17" y2="140" stroke="#f8fafc" stroke-width="1.8" />
+    <line x1="8" y1="200" x2="16" y2="200" stroke="#94a3b8" stroke-width="1.4" />
+    <line x1="8" y1="260" x2="16" y2="260" stroke="#94a3b8" stroke-width="1.4" />
+    <line x1="8" y1="320" x2="16" y2="320" stroke="#94a3b8" stroke-width="1.4" />
+    <line x1="7" y1="380" x2="17" y2="380" stroke="#34d399" stroke-width="1.8" />
+    <!-- Dynamic Scale Labels -->
+    <text id="scale-top-txt" x="20" y="144" fill="#f8fafc" font-size="9.5" font-weight="800" font-family="system-ui, sans-serif">3000m</text>
+    <text id="scale-75-txt" x="20" y="204" fill="#cbd5e1" font-size="9" font-weight="600" font-family="system-ui, sans-serif">2250m</text>
+    <text id="scale-50-txt" x="20" y="264" fill="#cbd5e1" font-size="9" font-weight="600" font-family="system-ui, sans-serif">1500m</text>
+    <text id="scale-25-txt" x="20" y="324" fill="#cbd5e1" font-size="9" font-weight="600" font-family="system-ui, sans-serif">750m</text>
+    <text x="20" y="383" fill="#34d399" font-size="9.5" font-weight="800" font-family="system-ui, sans-serif">0m</text>
+    <!-- Live Sliding Altimeter Pointer -->
+    <g id="altimeter-needle" transform="translate(0, 0)">
+      <polygon points="0,380 11,374 11,386" fill="#ef4444" stroke="#ffffff" stroke-width="1" />
+    </g>
+  </g>
+
+  <!-- 11. Upgraded Atmospheric & Trig Telemetry HUD (Top-Left) -->
+  <g id="telemetry-hud" transform="translate(16, 14)" data-pedagogical="mtn-telemetry">
+    <rect x="3" y="4" width="268" height="150" rx="12" fill="#020617" opacity="0.55" aria-hidden="true" />
+    <rect width="268" height="150" rx="12" fill="url(#mtn-hud-bg)" stroke="#38bdf8" stroke-opacity="0.55" stroke-width="1.5" />
+    <rect x="12" y="2" width="244" height="2" rx="1" fill="#e0f2fe" opacity="0.22" aria-hidden="true" />
+    <!-- Dynamic Biome / Zone Badge -->
+    <rect x="12" y="10" width="244" height="22" rx="6" fill="#1e293b" stroke="#334155" stroke-width="1" />
+    <text id="zone-badge" x="134" y="25" fill="#7dd3fc" font-size="11" font-weight="800" text-anchor="middle" letter-spacing="0.4" font-family="system-ui, sans-serif">ZONE: VALLEY MEADOW (SEA LEVEL)</text>
+    <!-- Core Readouts (Exact IDs preserved for engine & invariant tests) -->
+    <text id="altitude-text" x="14" y="54" fill="#34d399" font-size="16" font-weight="800" font-family="system-ui, sans-serif">Altitude: 0 m</text>
+    <text id="hypotenuse-text" x="14" y="75" fill="#fbbf24" font-size="12.5" font-weight="700" font-family="system-ui, sans-serif">Slope Distance: 0 m</text>
+    <text id="temp-text" x="14" y="96" fill="#38bdf8" font-size="12.5" font-weight="700" font-family="system-ui, sans-serif">Temp: 20.0 °C</text>
+    <text id="pressure-text" x="14" y="117" fill="#c084fc" font-size="12" font-weight="700" font-family="system-ui, sans-serif">Pressure: 101.3 kPa  •  100% O₂</text>
+    <text id="boil-text" x="14" y="137" fill="#fb923c" font-size="11.5" font-weight="700" font-family="system-ui, sans-serif">Water Boils: 100.0 °C  •  Base: 0 m</text>
+  </g>
+
+  <!-- Summit & Base Camp Labels -->
+  <g>
+    <rect x="334" y="94" width="132" height="20" rx="10" fill="#0f172a" opacity="0.88" stroke="#f8fafc" stroke-opacity="0.45" stroke-width="1" />
+    <text id="summit-label" x="400" y="108" fill="#ffffff" font-size="11" font-weight="800" text-anchor="middle" font-family="system-ui, sans-serif">Summit (3,000 m)</text>
+  </g>
+  <text x="150" y="396" fill="#ecfdf5" font-size="11" font-weight="800" font-family="system-ui, sans-serif">Base Camp (0 m)</text>
+
+  <!-- 12. Bottom Interactive Control Dock (Camp Jumps + Real-World Peak Presets) -->
+  <g transform="translate(16, 422)">
+    <rect width="768" height="46" rx="10" fill="#020617" opacity="0.88" stroke="#1e293b" stroke-width="1.2" />
+
+    <!-- Camp Quick-Seek Buttons -->
+    <text x="12" y="16" fill="#94a3b8" font-size="9" font-weight="800" letter-spacing="0.6" font-family="system-ui, sans-serif">CLIMB STAGE</text>
+    <g id="btn-camp-base" style="cursor: pointer;" role="button" tabindex="0" aria-label="Jump to Base Camp">
+      <rect x="12" y="21" width="66" height="20" rx="6" fill="#1e293b" stroke="#34d399" stroke-width="1" />
+      <text x="45" y="34.5" fill="#ecfdf5" font-size="10" font-weight="700" text-anchor="middle" font-family="system-ui, sans-serif">Base (0%)</text>
+    </g>
+    <g id="btn-camp-1" style="cursor: pointer;" role="button" tabindex="0" aria-label="Jump to Camp 1 Ridge">
+      <rect x="84" y="21" width="76" height="20" rx="6" fill="#1e293b" stroke="#fbbf24" stroke-width="1" />
+      <text x="122" y="34.5" fill="#fef3c7" font-size="10" font-weight="700" text-anchor="middle" font-family="system-ui, sans-serif">Camp 1 (35%)</text>
+    </g>
+    <g id="btn-camp-2" style="cursor: pointer;" role="button" tabindex="0" aria-label="Jump to Ice Shelf Camp">
+      <rect x="166" y="21" width="84" height="20" rx="6" fill="#1e293b" stroke="#38bdf8" stroke-width="1" />
+      <text x="208" y="34.5" fill="#e0f2fe" font-size="10" font-weight="700" text-anchor="middle" font-family="system-ui, sans-serif">Ice Shelf (70%)</text>
+    </g>
+    <g id="btn-camp-summit" style="cursor: pointer;" role="button" tabindex="0" aria-label="Jump to Summit">
+      <rect x="256" y="21" width="74" height="20" rx="6" fill="#1e293b" stroke="#f87171" stroke-width="1" />
+      <text x="293" y="34.5" fill="#fee2e2" font-size="10" font-weight="700" text-anchor="middle" font-family="system-ui, sans-serif">Summit (100%)</text>
+    </g>
+
+    <!-- Divider -->
+    <line x1="344" y1="8" x2="344" y2="38" stroke="#334155" stroke-width="1.2" />
+
+    <!-- Real-World Peak Elevation Presets -->
+    <text x="358" y="16" fill="#94a3b8" font-size="9" font-weight="800" letter-spacing="0.6" font-family="system-ui, sans-serif">REAL-WORLD PEAK PRESETS</text>
+    <g id="btn-peak-nevis" style="cursor: pointer;" role="button" tabindex="0" aria-label="Set peak to Ben Nevis 1345 meters">
+      <rect x="358" y="21" width="96" height="20" rx="6" fill="#0f172a" stroke="#475569" stroke-width="1" />
+      <text x="406" y="34.5" fill="#cbd5e1" font-size="9.5" font-weight="700" text-anchor="middle" font-family="system-ui, sans-serif">Ben Nevis 1,345m</text>
+    </g>
+    <g id="btn-peak-alpine" style="cursor: pointer;" role="button" tabindex="0" aria-label="Set peak to Alpine Peak 3000 meters">
+      <rect x="460" y="21" width="90" height="20" rx="6" fill="#0369a1" stroke="#38bdf8" stroke-width="1.2" />
+      <text x="505" y="34.5" fill="#ffffff" font-size="9.5" font-weight="800" text-anchor="middle" font-family="system-ui, sans-serif">Alpine 3,000m</text>
+    </g>
+    <g id="btn-peak-blanc" style="cursor: pointer;" role="button" tabindex="0" aria-label="Set peak to Mont Blanc 4808 meters">
+      <rect x="556" y="21" width="102" height="20" rx="6" fill="#0f172a" stroke="#475569" stroke-width="1" />
+      <text x="607" y="34.5" fill="#cbd5e1" font-size="9.5" font-weight="700" text-anchor="middle" font-family="system-ui, sans-serif">Mont Blanc 4,808m</text>
+    </g>
+    <g id="btn-peak-everest" style="cursor: pointer;" role="button" tabindex="0" aria-label="Set peak to Mount Everest 8849 meters">
+      <rect x="664" y="21" width="92" height="20" rx="6" fill="#0f172a" stroke="#475569" stroke-width="1" />
+      <text x="710" y="34.5" fill="#cbd5e1" font-size="9.5" font-weight="700" text-anchor="middle" font-family="system-ui, sans-serif">Everest 8,849m</text>
+    </g>
+  </g>
 </svg>

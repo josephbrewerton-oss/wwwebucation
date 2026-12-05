@@ -94,7 +94,9 @@ Tier 2 (WebLLM via WebGPU): Local shader inference (SmolLM2-360M-Instruct-q4f16_
 
 Tier 3 (Deterministic S-Expression Synthesizer): Sub-5ms procedural rule engine executing offline without GPU or neural dependencies.
 
-Decentralized Virtual Console & Self-Mounting Cartridges: Operates as a completely air-gapped, stateless execution console with 0 bytes transmitted to remote servers. Includes 79 canonical compiled vector cartridges (2.5 KB to 25 KB) self-declaring coordinates (:mount "/curriculum/..."), subject tags (:section), and access levels (:tier), including Design & Technology modular brick engineering (`modular-bricks`), real-time vehicle kinematics (`vector-racing`), and five illustrated UK DfE decodable phonics storybooks. Cold starts in under 15 ms using < 8 MB RAM with zero external audio assets.
+Decentralized Virtual Console & Self-Mounting Cartridges: Operates as a completely air-gapped, stateless execution console with 0 bytes transmitted to remote servers. Includes 82 canonical compiled vector cartridges (2.5 KB to 25 KB) self-declaring coordinates (:mount "/curriculum/..."), subject tags (:section), and access levels (:tier), including the **150-in-1 Electronic Project Lab** (`electronic-project-lab`, featuring 10 DC/AC/Radio/Digital circuits, a universal 8-pin ZIF DIP IC socket with 6 swappable classic ICs `NE555`/`CD4017`/`LM386`/`LM741`/`74HC00`/`74HC74`, and an interactive `WIRING SEQ` checklist), Design & Technology modular brick engineering (`modular-bricks`), real-time vehicle kinematics (`vector-racing`), and five illustrated UK DfE decodable phonics storybooks. Cold starts in under 15 ms using < 8 MB RAM with zero external audio assets.
+
+Zero-Bloat Documentation & On-Device PDF 1.4 Engine (0 KB Static PDFs): Synthesizes A4 classroom lab sheets, 10-project electronics wiring manuals, multi-cartridge Subject Booklets (with cover + Table of Contents + consolidated Teacher Answer Keys), and a 5-chapter Technical Architecture Dossier directly on the learner's device from existing `.astb`/`.ast` + `.svg` sources. Supports native vector `@media print`, 1-click offline `.pdf` binary downloads via a zero-dependency pure-TypeScript PDF 1.4 writer (`microPdfWriter.ts`, ~4.7 KB gzipped lazy chunk, 0 KB embedded fonts), and 45-language on-device translation (`self.Translator` + offline lexicons with `translate="no"` protection for pinouts, IC codes, and formulas).
 
 Analytic 3D Ray-Math & Symbolic Spatial Telemetry (Zero-GPU): Replaces heavy vision frames and video streams with compact S-expression tokens ((:ray-hit :target "#coil-core" :dist 4.2 :norm [0.0 1.0 0.0])). CPU-bound analytic geometry (< 15 KB JS) providing exact spatial hit-testing for real-time robotic and scientific kinematics.
 
@@ -105,11 +107,11 @@ Live Engine Performance Profiler & Diagnostics: Built-in `ASTProfiler` overlay w
 Real-Time British Sign Language (BSL) & Shakespeare Globe Suites: Procedural, vector-driven BANZSL 2-handed signing overlays with 60 FPS Hermite spline co-articulation and Document PiP support. Mathematically accurate 1599 Bankside Globe Theatre 3D stage geometry with spoken iambic pentameter metronomes and multi-branch dramaturgy.
 
 🤖 Machine Dossiers & Interactive Architecture Show & Tell
-/docs/lumina-architecture.ast: Interactive 4-chapter Show & Tell Manifesto cartridge (`:type "Slide"`), loadable directly via `/player?preset=lumina-architecture` or `/player.html?src=/docs/lumina-architecture.ast`.
+/docs/lumina-architecture.ast: Interactive 4-chapter Show & Tell Manifesto cartridge (`:type "Slide"`), loadable directly via `/player?preset=lumina-architecture` or `/player.html?src=/docs/lumina-architecture.ast` (and compilable into a 5-chapter A4 Technical Dossier PDF on-device via the Player's **📄 Lab Sheet / PDF** drawer).
 
 /llms.txt: Concise machine context following the /llms.txt standard for fast agent retrieval.
 
-/llms-full.txt: Exhaustive technical dossier detailing the full 79-cartridge catalog, AST grammar, modular pure-SVG SWF runtime, and dual-track architecture.
+/llms-full.txt: Exhaustive technical dossier detailing the full 82-cartridge catalog, AST grammar, zero-bloat on-device PDF/Booklet engine, modular pure-SVG SWF runtime, and dual-track architecture.
 
 /robots.txt: Explicit permissions for search crawlers and AI agents (GPTBot, ClaudeBot, PerplexityBot, Google-Extended, etc.).
 
