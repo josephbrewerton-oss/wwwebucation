@@ -56,7 +56,7 @@
     (:cartridge
       :id "bodmas"
       :type "Slide"
-      :title "BODMAS / BIDMAS: Forcefield Clamping & Area Physics"
+      :title "BODMAS / BIDMAS: Area Physics, Brackets, Indices & Solve Arena"
       :stage "KS2/KS3 MATHS"
       :oak-id "OAK-KS2-MAT-004"
       :bytecode "bytecode/bodmas.astb")

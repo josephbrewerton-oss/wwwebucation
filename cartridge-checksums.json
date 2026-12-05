@@ -1,9 +1,9 @@
 {
   "version": "1.0.0",
   "issuer": "St Joseph's Catholic Primary School Curriculum Authority",
-  "generatedAt": "2026-12-05T08:55:19.352Z",
+  "generatedAt": "2026-12-05T10:10:42.996Z",
   "totalCartridges": 82,
-  "masterChecksum": "93de8db90dd1393735f5f546ca645bddab319d043e4704dd990a036de4b6de3c",
+  "masterChecksum": "bd49ece41cfb1361855d89d0b607f386b92d9048bff42b6bfa71248cd57c439f",
   "cartridges": {
     "acid-alkali-titration": {
       "id": "acid-alkali-titration",
@@ -103,18 +103,18 @@
     },
     "bodmas": {
       "id": "bodmas",
-      "title": "BODMAS / BIDMAS: Forcefield Clamping & Area Physics",
+      "title": "BODMAS / BIDMAS: Area Physics, Brackets, Indices & Solve Arena",
       "stage": "KS2/KS3 MATHS",
       "type": "Slide",
-      "astSha256": "f7059b6cd753c195bbc9bac5774f528ac981cf4ba62590eb1f8fa9c35dda7080",
-      "svgSha256": "a7beb9c188c31c3fa670731e775dadb6643cc2e8881ee8eb6227ffd6487f1f51",
-      "astbSha256": "d1a4c848922f762bd7255ae3f39ca637b546539c3b0005767db96d988525bff5",
-      "astbBytes": 3948,
-      "astBytes": 4071,
-      "svgBytes": 11101,
+      "astSha256": "7afc8e0b5fb7ef9cc9231d19122d72711e8c6f038436d312b6b5f1afcc59f612",
+      "svgSha256": "0f5a70f4793e76a48fb106b8bbda1c35c606f59d910fb0332f987488af7057bd",
+      "astbSha256": "900158d0cb72223b06eef9ce0e02714288e0cbb15a51d34403671d47e048e84a",
+      "astbBytes": 24567,
+      "astBytes": 29911,
+      "svgBytes": 56807,
       "tier": "native",
       "authority": "St Joseph's Catholic Primary School Curriculum Authority",
-      "seal": "6be016a5c0aed9bc1cd6d8c7ac96f6a29748e30bf7ee4d632d19e309a1efcd28",
+      "seal": "8587f36343b1ab5562b2789ffb78b545ed1933f6c2a50628ff1a9668752b09d3",
       "certified": true
     },
     "breadboard-components": {

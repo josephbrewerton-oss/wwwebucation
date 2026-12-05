@@ -1,7 +1,7 @@
 {
   "version": "2.6.0",
   "authority": "St Joseph's Curriculum Portal & Oak National Academy Standards Alignment",
-  "generatedAt": "2026-12-05T08:55:18.889Z",
+  "generatedAt": "2026-12-05T10:10:42.581Z",
   "totalCartridges": 82,
   "units": [
     {
@@ -217,7 +217,7 @@
       "subject": "Mathematics",
       "section": "Mathematics & Geometry",
       "stage": "KS2/KS3 MATHS",
-      "title": "BODMAS / BIDMAS: Forcefield Clamping & Area Physics",
+      "title": "BODMAS / BIDMAS: Area Physics, Brackets, Indices & Solve Arena",
       "cartridgeId": "bodmas"
     },
     {
@@ -1172,7 +1172,7 @@
       "id": "bodmas",
       "base": "bodmas",
       "type": "Slide",
-      "title": "BODMAS / BIDMAS: Forcefield Clamping & Area Physics",
+      "title": "BODMAS / BIDMAS: Area Physics, Brackets, Indices & Solve Arena",
       "stage": "KS2/KS3 MATHS",
       "oakId": "OAK-KS2-MAT-004",
       "oakUnit": "ks2-maths-arithmetic-order-operations",
@@ -1186,7 +1186,7 @@
       "isCore": true,
       "tier": "core",
       "hasCheckpoints": true,
-      "checkpointCount": 1
+      "checkpointCount": 2
     },
     {
       "id": "fractions",
