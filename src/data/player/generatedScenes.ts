@@ -829,11 +829,11 @@ export const PRESET_OPTIONS: ScenePresetOption[] = [
   {
     "id": "shakespeare",
     "base": "shakespeare",
-    "type": "Slide",
+    "type": "Sim",
     "kind": "lab",
     "isPlayableScene": true,
-    "has3D": true,
-    "label": "The Globe Theatre: Shakespeare & Iambic Pentameter",
+    "has3D": false,
+    "label": "The Globe Theatre (1599): Elizabethan Stage & Iambic Pentameter",
     "stage": "KS3/KS4 ENGLISH LITERATURE",
     "oakId": "OAK-KS3-ENG-004",
     "oakUnit": "BPM",
@@ -844,7 +844,7 @@ export const PRESET_OPTIONS: ScenePresetOption[] = [
     "mount": "/curriculum/english/shakespeare",
     "section": "English Literature & Phonics",
     "hasCheckpoints": true,
-    "checkpointCount": 2
+    "checkpointCount": 3
   },
   {
     "id": "shakespeare-macbeth",
@@ -852,8 +852,8 @@ export const PRESET_OPTIONS: ScenePresetOption[] = [
     "type": "Slide",
     "kind": "lab",
     "isPlayableScene": true,
-    "has3D": true,
-    "label": "Macbeth: 5-Act Dramatic Soliloquy & Moral Fall",
+    "has3D": false,
+    "label": "Macbeth: 5-Act Dramatic Tragedy, Moral Fall & Soliloquies",
     "stage": "KS3/KS4 ENGLISH LITERATURE",
     "oakId": "OAK-KS4-ENG-005",
     "oakUnit": "BPM",
@@ -864,7 +864,7 @@ export const PRESET_OPTIONS: ScenePresetOption[] = [
     "mount": "/curriculum/english/shakespeare-macbeth",
     "section": "English Literature & Phonics",
     "hasCheckpoints": true,
-    "checkpointCount": 2
+    "checkpointCount": 3
   },
   {
     "id": "water-cycle",

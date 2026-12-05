@@ -1,59 +1,124 @@
-(:scene :id "shakespeare-macbeth" :type "Slide" :oak-id "OAK-KS4-ENG-005" :title "Macbeth: 5-Act Dramatic Soliloquy & Moral Fall" :stage "KS3/KS4 ENGLISH LITERATURE" :duration 20.0
-  (:camera :distance 520 :pitch 24 :yaw "t * 40" :fov 60)
+(:scene :id "shakespeare-macbeth" :type "Slide" :oak-id "OAK-KS4-ENG-005" :title "Macbeth: 5-Act Dramatic Tragedy, Moral Fall & Soliloquies" :stage "KS3/KS4 ENGLISH LITERATURE" :duration 20.0
   (:vars (
-    (:var :name "tempo" :val 72 :min 40 :max 140 :step 2 :unit "BPM" :label "Heartbeat Metronome")
-    (:var :name "actProgress" :val 0.0 :min 0.0 :max 1.0 :step 0.05 :label "5-Act Timeline")
+    (:var :name "tempo" :val 72 :min 40 :max 140 :step 4 :unit "BPM" :label "Dramatic Heartbeat Tempo")
+    (:var :name "tension" :val 1.0 :min 0.4 :max 1.6 :step 0.1 :label "Tragic Tension & Glow Intensity")
+    (:var :name "lensMode" :val 0 :min 0 :max 1 :step 1 :label "Inspector Mode (0: Quotation, 1: Literary Device)")
   ))
   (:inputs (
-    (:slider :var "tempo" :label "Iambic Rhythm Heartbeat (BPM)" :min 40 :max 140 :step 2)
+    (:slider :var "tempo" :label "Heartbeat Rhythm (BPM)" :min 40 :max 140 :step 4)
+    (:slider :var "tension" :label "Dramatic Tension Multiplier" :min 0.4 :max 1.6 :step 0.1)
+    (:slider :var "lensMode" :label "Panel Lens (0=Quote, 1=Device)" :min 0 :max 1 :step 1)
   ))
   (:gestures (
-    (:trackball :target "#stage-svg")
-    (:draggable :target "#dagger-vision" :axis "xy" :min -60 :max 60)
-    (:key :code "ArrowUp" :step-var "tempo" :delta 4 :min 40 :max 140)
-    (:key :code "ArrowDown" :step-var "tempo" :delta -4 :min 40 :max 140)
+    ;; Top Ribbon 5-Act Selector Buttons (Synced to Timeline t)
+    (:clickable :target "#btn-act-1" :action "seek" :val 0.00 :tone "293.66")
+    (:clickable :target "#btn-act-2" :action "seek" :val 0.22 :tone "329.63")
+    (:clickable :target "#btn-act-3" :action "seek" :val 0.45 :tone "392.00")
+    (:clickable :target "#btn-act-4" :action "seek" :val 0.68 :tone "349.23")
+    (:clickable :target "#btn-act-5" :action "seek" :val 0.90 :tone "261.63")
+
+    ;; Bottom Freytag's Pyramid Milestone Nodes (Synced to Timeline t)
+    (:clickable :target "#pyr-act-1" :action "seek" :val 0.00 :tone "293.66")
+    (:clickable :target "#pyr-act-2" :action "seek" :val 0.22 :tone "329.63")
+    (:clickable :target "#pyr-act-3" :action "seek" :val 0.45 :tone "392.00")
+    (:clickable :target "#pyr-act-4" :action "seek" :val 0.68 :tone "349.23")
+    (:clickable :target "#pyr-act-5" :action "seek" :val 0.90 :tone "261.63")
+
+    ;; Switch Inspector Panel Between Key Quotation & GCSE Literary Device Analysis
+    (:clickable :target "#btn-toggle-lens" (:seq (:toggle-var "lensMode") (:tone "440")))
+
+    ;; Keyboard Controls for Heartbeat Tempo & Dramatic Tension
+    (:key :code "ArrowUp"   :step-var "tempo"   :delta 8    :min 40  :max 140)
+    (:key :code "ArrowDown" :step-var "tempo"   :delta -8   :min 40  :max 140)
   ))
   (:subtitles (
-    (:start 0.00 :end 0.20 :en "Act I: On the blasted heath, three weird sisters hail Macbeth as future King, sparking the fatal seed of ambition." :es "Acto I: En el brezal, tres hermanas profetizan que Macbeth será rey, sembrando la ambición fatal.")
-    (:start 0.20 :end 0.40 :en "Act II: 'Is this a dagger which I see before me?' Macbeth hallucinates a bloody blade leading him to assassinate King Duncan." :es "Acto II: '¿Es esto una daga que veo ante mí?' Macbeth alucina una hoja ensangrentada antes de asesinar a Duncan.")
-    (:start 0.40 :end 0.60 :en "Act III: Crowned King of Scotland, paranoia consumes Macbeth. At his royal feast, the bloodied ghost of Banquo sits in his chair." :es "Acto III: Coronado rey, la paranoia consume a Macbeth. En el banquete real, el fantasma ensangrentado de Banquo ocupa su trono.")
-    (:start 0.60 :end 0.80 :en "Act IV: Lady Macbeth unravels: 'Out, damned spot! out, I say!' No ocean can wash the guilt from her sleeping hands." :es "Acto IV: Lady Macbeth colapsa: '¡Fuera, mancha maldita!' Ningún océano puede lavar la culpa de sus manos sonámbulas.")
-    (:start 0.80 :end 1.00 :en "Act V: Birnam Wood marches on Dunsinane. 'Tomorrow, and tomorrow, and tomorrow, creeps in this petty pace from day to day.'" :es "Acto V: El bosque de Birnam avanza sobre Dunsinane. 'Mañana, y mañana, y mañana, se arrastra a paso lento día tras día.'")
+    (:start 0.00 :end 0.20 :en "Act I (Exposition): On the blasted heath, three Weird Sisters hail Macbeth as future King, planting the fatal seed of vaulting ambition." :es "Acto I: En el brezal, tres hermanas profetizan que Macbeth será rey, sembrando la ambición fatal.")
+    (:start 0.20 :end 0.40 :en "Act II (Rising Action): 'Is this a dagger which I see before me?' Macbeth hallucinates a bloody blade before murdering King Duncan at Inverness." :es "Acto II: '¿Es esto una daga que veo ante mí?' Macbeth alucina una hoja ensangrentada antes de asesinar al rey Duncan.")
+    (:start 0.40 :end 0.60 :en "Act III (Climax): Crowned King, Macbeth orders Banquo’s murder; at the royal feast, Banquo’s bloodied ghost occupies Macbeth’s throne." :es "Acto III: Coronado rey, la paranoia consume a Macbeth y el fantasma ensangrentado de Banquo ocupa su trono en el banquete.")
+    (:start 0.60 :end 0.80 :en "Act IV (Falling Action): At the bubbling cauldron, three Apparitions lull Macbeth into false hubris with equivocal prophecies before Macduff’s family is slain." :es "Acto IV: En el caldero, tres apariciones engañan a Macbeth con profecías equívocas que despiertan su arrogancia.")
+    (:start 0.80 :end 1.00 :en "Act V (Catastrophe): Lady Macbeth sleepwalks ('Out, damned spot!', V.1) and Birnam Wood advances on Dunsinane as Macbeth’s tragic reign collapses." :es "Acto V: Lady Macbeth camina sonámbula ('¡Fuera, mancha maldita!') y el bosque de Birnam avanza sobre Dunsinane.")
   ))
   (:keyframes (
-    (:t 0.00 :title "Act I: The Blasted Heath Prophecy" :rule "Fair is foul, and foul is fair: Hover through the fog and filthy air.")
-    (:t 0.20 :title "Act II: The Floating Dagger & Regicide" :rule "Macbeth murders Duncan. Neptune's ocean cannot wash the blood clean.")
-    (:t 0.40 :title "Act III: Banquo's Ghost at the Feast" :rule "Blood will have blood. Tyranny replaces rightful rule.")
-    (:t 0.60 :title "Act IV: Sleepwalking & Lady Macbeth's Guilt" :rule "Psychological collapse under unrepented sin.")
-    (:t 0.80 :title "Act V: The Tragic Catastrophe at Dunsinane" :rule "Life's but a walking shadow, a poor player that struts and frets his hour upon the stage.")
+    (:t 0.00 :title "Act I: The Blasted Heath Prophecy" :rule "Exposition — 'Fair is foul, and foul is fair': supernatural equivocation sparks Macbeth’s hamartia.")
+    (:t 0.22 :title "Act II: The Floating Dagger & Regicide" :rule "Rising Action — Macbeth shatters the Divine Right of Kings; 11-beat broken meter exposes inner torment.")
+    (:t 0.45 :title "Act III: Banquo’s Ghost at the Feast" :rule "Climax (Peripeteia) — 'Blood will have blood': paranoia fractures Macbeth’s public authority.")
+    (:t 0.68 :title "Act IV: The Cauldron & Three Apparitions" :rule "Falling Action — Equivocal riddles ('none of woman born', 'Birnam Wood') breed fatal hubris.")
+    (:t 0.90 :title "Act V: Sleepwalking & Fall of Dunsinane" :rule "Catastrophe — Lady Macbeth unravels (V.1); Macbeth faces nihilism ('brief candle', V.5) and justice.")
   ))
   (:interactive (
     (:checkpoint :t 0.30
-      :prompt "When Macbeth hallucinates the dagger in Act II, what does Shakespeare's broken 11-beat iambic meter symbolize?"
-      :options ("His moral mind collapsing under the weight of premeditated murder" "That Macbeth forgot his lines on stage" "That King Duncan was already awake" "Elizabethan musical tuning")
+      :prompt "When Macbeth hallucinates the dagger in Act II, Scene 1, what does Shakespeare’s broken 11-beat iambic meter symbolize?"
+      :options ("His moral mind fracturing under the weight of premeditated regicide" "That Macbeth forgot his lines on stage" "That King Duncan was already awake" "A standard comic ballad rhythm")
       :answer 0
-      :explanation "Shakespeare frequently adds an 11th unstressed syllable (a feminine ending) when characters experience severe moral disintegration or psychological conflict.")
-    (:checkpoint :t 0.75
-      :prompt "What is Lady Macbeth trying to wash from her hands during her sleepwalking scene in Act V?"
-      :options ("Symbolic bloodguilt that water cannot cleanse" "Real ink from Duncan's letters" "Poison from the witches' cauldron" "Dirt from the castle courtyard")
+      :explanation "Adding an 11th unstressed syllable (a feminine ending) disrupts the calm 10-beat heartbeat of iambic pentameter, mirroring Macbeth’s psychological collapse.")
+    (:checkpoint :t 0.70
+      :prompt "In Act IV, Scene 1, how do the Witches’ Three Apparitions deceive Macbeth?"
+      :options ("Through equivocation—literal half-truths that breed fatal overconfidence" "By telling him outright that he will lose" "By promising King Duncan will return to life" "By revealing Macduff’s birth secret clearly")
       :answer 0
-      :explanation "Her compulsive hand-washing externalizes her inescapable psychological torment and bloodguilt following the murders.")
+      :explanation "Equivocation was a major Jacobean anxiety: the prophecies ('none of woman born' and 'Birnam Wood') are technically true yet deliberately misleading, fueling Macbeth’s hubris.")
+    (:checkpoint :t 0.92
+      :prompt "What does Lady Macbeth’s obsessive hand-washing during Act V, Scene 1 ('Out, damned spot!') symbolize?"
+      :options ("Inescapable psychological bloodguilt that water cannot cleanse" "Real ink stains from Macbeth’s letter" "Poison brewed in the Witches’ cauldron" "Mud from Dunsinane castle walls")
+      :answer 0
+      :explanation "Earlier in Act II she claimed 'a little water clears us of this deed'; in Act V her fragmented prose and compulsive washing reveal complete moral ruin.")
   ))
   (:bindings (
-    <!-- 3D Amphitheatre & Cosmological Levels -->
-    (:target "#globe-gallery-ring" :type "3d-ring" :r "220" :tilt-x "22" :depth-fog true)
-    (:target "#globe-yard-ring" :type "3d-ring" :r "160" :tilt-x "22" :depth-fog true)
-    (:target "#globe-heavens-roof" :type "3d-polygon" :pts "[[-120, -110, -40], [120, -110, -40], [100, -110, 50], [-100, -110, 50]]" :depth-fog true)
-    (:target "#globe-stage-platform" :type "3d-polygon" :pts "[[-100, 30, -40], [100, 30, -40], [115, 30, 85], [-115, 30, 85]]" :depth-fog true)
+    ;; 5 Distinct Act Stage Diorama Cross-Fades
+    (:target "#scene-act-1" :attr "opacity" :expr "t < 0.20 ? '1' : '0'")
+    (:target "#scene-act-2" :attr "opacity" :expr "t >= 0.20 && t < 0.40 ? '1' : '0'")
+    (:target "#scene-act-3" :attr "opacity" :expr "t >= 0.40 && t < 0.60 ? '1' : '0'")
+    (:target "#scene-act-4" :attr "opacity" :expr "t >= 0.60 && t < 0.80 ? '1' : '0'")
+    (:target "#scene-act-5" :attr "opacity" :expr "t >= 0.80 ? '1' : '0'")
 
-    <!-- 3D Nodes: Hell Trapdoor, Banquo's Ghost & The Hallucinated Dagger -->
-    (:target "#hell-trapdoor" :type "3d-node" :x "0" :y "28" :z "35" :base-r 18 :depth-fog true)
-    (:target "#dagger-vision" :type "3d-node" :x "Math.sin(t * Math.PI * 4) * 35" :y "-20" :z "50" :base-r 14 :depth-fog true)
-    (:target "#actor-macbeth" :type "3d-node" :x "0" :y "18" :z "70" :base-r 15 :depth-fog true)
+    ;; Atmospheric Tension & Dynamic Motion Driven by Real tension + tempo Variables
+    (:target "#tension-vignette" :attr "opacity" :expr "String(Math.min(0.45, (0.06 + (t * 0.14)) * tension))")
+    (:target "#act1-lightning" :attr "opacity" :expr "String(Math.min(1, (0.45 + Math.abs(Math.sin((tempo / 20) + t * 25)) * 0.55) * tension))")
+    (:target "#dagger-vision" :attr "transform" :expr "'translate(249, ' + (178 + Math.sin(t * 24 + (tempo / 18)) * 7 * tension).toFixed(1) + ')'")
+    (:target "#dagger-pulse" :attr "opacity" :expr "String(Math.min(1, (0.55 + Math.abs(Math.sin(t * 18 + (tempo / 15))) * 0.45) * tension))")
+    (:target "#banquo-ghost" :attr "opacity" :expr "String(Math.min(1, (0.62 + Math.sin(t * 20 + (tempo / 14)) * 0.25) * tension))")
+    (:target "#cauldron-aura" :attr "opacity" :expr "String(Math.min(1, (0.55 + Math.abs(Math.sin(t * 22 + (tempo / 16))) * 0.35) * tension))")
+    (:target "#act5-candle-glow" :attr "r" :expr "String((40 + Math.sin(t * 30 + (tempo / 12)) * 6) * Math.min(1.25, tension))")
 
-    <!-- Dynamic Pulse Animations -->
-    (:target "#macbeth-act-status" :attr "textContent" :expr "t < 0.2 ? 'ACT I: The Blasted Heath Prophecy' : (t < 0.4 ? 'ACT II: The Dagger Soliloquy & Regicide' : (t < 0.6 ? 'ACT III: Banquo\'s Ghost at the Feast' : (t < 0.8 ? 'ACT IV: Lady Macbeth Sleepwalking' : 'ACT V: Birnam Wood & Dunsinane Fall')))")
-    (:target "#dagger-pulse" :attr "opacity" :expr "t >= 0.2 && t < 0.4 ? '1' : '0.1'")
-    (:target "#hell-sulfur-glow" :attr "opacity" :expr "0.3 + Math.sin(t * Math.PI * 6) * 0.3")
+    ;; Stage Bottom Readout & Lens Button Highlight
+    (:target "#stage-tension-readout" :attr "textContent" :expr "'Heart Pulse: ' + Math.round(tempo) + ' BPM • Tension ' + tension.toFixed(1) + '×'")
+    (:target "#lens-btn-bg" :attr "fill" :expr "lensMode == 1 ? '#1e3a8a' : '#1e293b'")
+    (:target "#lens-btn-txt" :attr "textContent" :expr "lensMode == 1 ? 'Showing: Literary Device (Click for Quote)' : 'Showing: Key Quotation (Click for Device)'")
+
+    ;; Top Ribbon 5-Act Tab Highlights
+    (:target "#tab-bg-1" :attr "fill" :expr "t < 0.20 ? '#991b1b' : '#1e293b'")
+    (:target "#tab-bg-1" :attr "stroke" :expr "t < 0.20 ? '#fde047' : '#475569'")
+    (:target "#tab-bg-2" :attr "fill" :expr "t >= 0.20 && t < 0.40 ? '#991b1b' : '#1e293b'")
+    (:target "#tab-bg-2" :attr "stroke" :expr "t >= 0.20 && t < 0.40 ? '#fde047' : '#475569'")
+    (:target "#tab-bg-3" :attr "fill" :expr "t >= 0.40 && t < 0.60 ? '#991b1b' : '#1e293b'")
+    (:target "#tab-bg-3" :attr "stroke" :expr "t >= 0.40 && t < 0.60 ? '#fde047' : '#475569'")
+    (:target "#tab-bg-4" :attr "fill" :expr "t >= 0.60 && t < 0.80 ? '#065f46' : '#1e293b'")
+    (:target "#tab-bg-4" :attr "stroke" :expr "t >= 0.60 && t < 0.80 ? '#fde047' : '#475569'")
+    (:target "#tab-bg-5" :attr "fill" :expr "t >= 0.80 ? '#991b1b' : '#1e293b'")
+    (:target "#tab-bg-5" :attr "stroke" :expr "t >= 0.80 ? '#fde047' : '#475569'")
+
+    ;; Freytag's Pyramid Status Banner & Active Beacon Position
+    (:target "#macbeth-act-status" :attr "textContent" :expr "t < 0.20 ? 'ACT I: The Blasted Heath Prophecy' : (t < 0.40 ? 'ACT II: The Dagger Soliloquy & Regicide' : (t < 0.60 ? 'ACT III: Banquo’s Ghost at the Banquet' : (t < 0.80 ? 'ACT IV: The Cauldron & Three Apparitions' : 'ACT V: Sleepwalking & Fall of Dunsinane')))")
+    (:target "#pyr-active-halo" :attr "cx" :expr "t < 0.20 ? '90' : (t < 0.40 ? '245' : (t < 0.60 ? '400' : (t < 0.80 ? '555' : '710')))")
+    (:target "#pyr-active-halo" :attr "cy" :expr "t < 0.20 ? '434' : (t < 0.40 ? '398' : (t < 0.60 ? '364' : (t < 0.80 ? '398' : '434')))")
+    (:target "#pyr-dot-1" :attr "fill" :expr "t < 0.20 ? '#fde047' : '#1e293b'")
+    (:target "#pyr-dot-2" :attr "fill" :expr "t >= 0.20 && t < 0.40 ? '#fde047' : '#1e293b'")
+    (:target "#pyr-dot-3" :attr "fill" :expr "t >= 0.40 && t < 0.60 ? '#fde047' : '#1e293b'")
+    (:target "#pyr-dot-4" :attr "fill" :expr "t >= 0.60 && t < 0.80 ? '#34d399' : '#1e293b'")
+    (:target "#pyr-dot-5" :attr "fill" :expr "t >= 0.80 ? '#fde047' : '#1e293b'")
+
+    ;; Right Panel Act Badge & Dual-Lens Content (Quote Mode vs Literary Device Mode)
+    (:target "#panel-act-badge" :attr "textContent" :expr "t < 0.20 ? 'ACT I • EXPOSITION & INCITING PROPHECY' : (t < 0.40 ? 'ACT II • RISING ACTION & REGICIDE' : (t < 0.60 ? 'ACT III • CLIMAX (PERIPETEIA)' : (t < 0.80 ? 'ACT IV • FALLING ACTION & HUBRIS' : 'ACT V • TRAGIC CATASTROPHE')))")
+    (:target "#panel-lens-heading" :attr "textContent" :expr "lensMode == 1 ? 'GCSE LITERARY DEVICE & JACOBEAN CONTEXT' : 'KEY QUOTATION & DRAMATIC MEANING'")
+
+    (:target "#panel-line-1" :attr "textContent" :expr "lensMode == 0 ? (t < 0.20 ? '“Fair is foul, and foul is fair:' : (t < 0.40 ? '“Is this a dagger which I see before me,' : (t < 0.60 ? '“It will have blood, they say:' : (t < 0.80 ? '“None of woman born shall harm Macbeth.”' : '“Out, damned spot! out, I say!” (V.1)')))) : (t < 0.20 ? 'Device: Chiasmus & Trochaic Tetrameter' : (t < 0.40 ? 'Device: Hallucination & Feminine Ending' : (t < 0.60 ? 'Device: Dramatic Irony & Blood Motif' : (t < 0.80 ? 'Device: Equivocation & Fatal Hubris' : 'Device: Fragmented Prose & Nihilism'))))")
+    (:target "#panel-line-2" :attr "textContent" :expr "lensMode == 0 ? (t < 0.20 ? 'Hover through the fog and filthy air.”' : (t < 0.40 ? 'The handle toward my hand?”' : (t < 0.60 ? 'blood will have blood.”' : (t < 0.80 ? '“Till Birnam Wood remove to Dunsinane.”' : '“Out, out, brief candle!” (V.5)')))) : (t < 0.20 ? 'Context: King James I’s Daemonologie' : (t < 0.40 ? 'Context: Divine Right of Kings shattered' : (t < 0.60 ? 'Context: Great Chain of Being in chaos' : (t < 0.80 ? 'Context: Post-1605 Gunpowder Plot fear' : 'Context: Aristotelian Catharsis & Order'))))")
+    (:target "#panel-line-3" :attr "textContent" :expr "lensMode == 0 ? (t < 0.20 ? 'Chiasmus & paradox invert moral order' : (t < 0.40 ? 'An 11th unstressed beat breaks the meter,' : (t < 0.60 ? 'Paranoia replaces rightful kingship as' : (t < 0.80 ? 'Half-truths lull Macbeth into ruthless' : 'Lady Macbeth’s prose shatters under guilt,')))) : (t < 0.20 ? 'Witches reverse human iambic rhythm to' : (t < 0.40 ? 'Killing an anointed king was seen as an' : (t < 0.60 ? 'Public breakdown at the feast signals' : (t < 0.80 ? 'Apparitions exploit literal loopholes' : 'Lady Macbeth drops from blank verse to'))))")
+    (:target "#panel-line-4" :attr "textContent" :expr "lensMode == 0 ? (t < 0.20 ? 'before Macbeth even steps onto stage.' : (t < 0.40 ? 'revealing Macbeth’s agonizing conscience.' : (t < 0.60 ? 'guilt manifests as Banquo’s bloody ghost.' : (t < 0.80 ? 'tyranny and the slaughter of Macduff’s kin.' : 'while Macbeth faces hollow nihilism.')))) : (t < 0.20 ? 'signal supernatural disorder and deceit.' : (t < 0.40 ? 'unnatural sin against God’s cosmic order.' : (t < 0.60 ? 'Macbeth’s irreversible turning point.' : (t < 0.80 ? 'that seal Macbeth’s tragic downfall.' : 'prose while Malcolm restores rightful rule.'))))")
+    (:target "#panel-citation" :attr "textContent" :expr "t < 0.20 ? 'The Weird Sisters — Act I, Scene 1' : (t < 0.40 ? 'Macbeth Soliloquy — Act II, Scene 1' : (t < 0.60 ? 'Macbeth at Banquet — Act III, Scene 4' : (t < 0.80 ? 'Second & Third Apparitions — Act IV, Scene 1' : 'Lady Macbeth (V.1) & Macbeth (V.5)')))")
+
+    ;; Psychological & Moral Arc Gauges (Modulated by Act & Tension Slider)
+    (:target "#bar-ambition" :attr "width" :expr "String(Math.min(158, Math.round((t < 0.20 ? 54 : (t < 0.40 ? 108 : (t < 0.60 ? 136 : (t < 0.80 ? 152 : 124)))) * Math.min(1.15, 0.75 + tension * 0.25))))")
+    (:target "#bar-conscience" :attr "width" :expr "String(Math.max(10, Math.round((t < 0.20 ? 138 : (t < 0.40 ? 74 : (t < 0.60 ? 38 : (t < 0.80 ? 18 : 12)))))))")
+    (:target "#bar-dread" :attr "width" :expr "String(Math.min(158, Math.round((t < 0.20 ? 86 : (t < 0.40 ? 134 : (t < 0.60 ? 150 : (t < 0.80 ? 142 : 118)))) * Math.min(1.15, 0.75 + tension * 0.25))))")
   ))
 )
