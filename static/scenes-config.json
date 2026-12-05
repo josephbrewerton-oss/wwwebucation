@@ -1,6 +1,6 @@
 {
   "version": "2.6.0",
-  "generatedAt": "2026-12-05T08:37:33.545Z",
+  "generatedAt": "2026-12-05T08:50:53.723Z",
   "totalScenes": 82,
   "inputDirs": [
     "static/cartridges"
@@ -721,7 +721,7 @@
       "section": "Mathematics & Geometry",
       "keyframeCount": 4,
       "subtitleCount": 3,
-      "bindingsCount": 43,
+      "bindingsCount": 93,
       "hasCheckpoints": false,
       "checkpointCount": 0
     },
