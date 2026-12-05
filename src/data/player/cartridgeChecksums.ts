@@ -30,9 +30,9 @@ export interface CartridgeRegistryManifest {
 export const CARTRIDGE_CHECKSUMS: CartridgeRegistryManifest = {
   "version": "1.0.0",
   "issuer": "St Joseph's Catholic Primary School Curriculum Authority",
-  "generatedAt": "2026-12-05T10:10:50.204Z",
+  "generatedAt": "2026-12-05T10:18:38.074Z",
   "totalCartridges": 82,
-  "masterChecksum": "37b06c32655aa3a7a633c34c4a948d5f72886e99ba7aad7f8e8b7cbfb9e825a0",
+  "masterChecksum": "78ceb39832aab0fe0f5f2e6a5dd6adc5dd91f4a497608167c5ef991c59840936",
   "cartridges": {
     "acid-alkali-titration": {
       "id": "acid-alkali-titration",
@@ -228,18 +228,18 @@ export const CARTRIDGE_CHECKSUMS: CartridgeRegistryManifest = {
     },
     "church-tour": {
       "id": "church-tour",
-      "title": "Tour of a Catholic Church: Sacred Architecture & Sacred Spaces",
+      "title": "Tour of a Catholic Church: Sacred Architecture & Liturgical Spaces",
       "stage": "CATHOLIC LIFE",
       "type": "Slide",
-      "astSha256": "face13a2a12d274a7fb4cc00f1c798c99a09aec92f8fa14adf885866acc5264a",
-      "svgSha256": "80b494ebbd819148930670f363807feef5a323911d58e5b78555378a48f80d80",
-      "astbSha256": "1d64dcfbf6d97d87254aa44144286232c7dff9e6e2bf83adf13ff266532013e0",
-      "astbBytes": 14277,
-      "astBytes": 16324,
-      "svgBytes": 9720,
+      "astSha256": "fc9eb0c519928accea6e1211eae62d765d22ca1d8398b3fc688e91eab246e69c",
+      "svgSha256": "f0ee05b8c6954f25b5e5c18a038a73c0d08fe67484a6792137a4427f70ab9ad3",
+      "astbSha256": "3260c11bd3934770699e50a74b1aa64d5a3c9d316c05ddaae05f69a8bdd35acc",
+      "astbBytes": 21062,
+      "astBytes": 25054,
+      "svgBytes": 32120,
       "tier": "native",
       "authority": "St Joseph's Catholic Primary School Curriculum Authority",
-      "seal": "e44e28206e44e680303cc6def99fd2d1effae2419d0fb7f09e4b0f4165fe3e74",
+      "seal": "8dd79b2695e642d10948045b3bded828beb48a486b6ce0d99151f1e210c9a3c1",
       "certified": true
     },
     "cst-virtues": {

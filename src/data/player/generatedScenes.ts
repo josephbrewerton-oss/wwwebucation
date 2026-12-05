@@ -53,7 +53,7 @@ export const PRESET_OPTIONS: ScenePresetOption[] = [
     "kind": "lab",
     "isPlayableScene": true,
     "has3D": false,
-    "label": "Tour of a Catholic Church: Sacred Architecture & Sacred Spaces",
+    "label": "Tour of a Catholic Church: Sacred Architecture & Liturgical Spaces",
     "stage": "CATHOLIC LIFE",
     "oakId": "OAK-KS2-RE-001",
     "oakUnit": "ks2-re-catholic-sacred-architecture",

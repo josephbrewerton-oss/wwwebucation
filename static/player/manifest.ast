@@ -103,7 +103,7 @@
     (:cartridge
       :id "church-tour"
       :type "Slide"
-      :title "Tour of a Catholic Church: Sacred Architecture & Sacred Spaces"
+      :title "Tour of a Catholic Church: Sacred Architecture & Liturgical Spaces"
       :stage "CATHOLIC LIFE"
       :oak-id "OAK-KS2-RE-001"
       :bytecode "bytecode/church-tour.astb")
