@@ -15,6 +15,7 @@
 
 import { getBaseUrl } from '../utils/url';
 import { getLocalState, setLocalState } from './localStateStore';
+import { parseAstOrJson } from '../utils/astDataCodec';
 import type { ScenePresetOption } from '../data/player/generatedScenes';
 
 export interface SiteNavItem {
@@ -308,7 +309,7 @@ function isAllowedRemoteUrl(raw: string): boolean {
   }
 }
 
-async function fetchJsonWithTimeout<T>(url: string, timeoutMs = 2500): Promise<T | null> {
+async function fetchManifestWithTimeout<T>(url: string, timeoutMs = 2500): Promise<T | null> {
   if (typeof fetch !== 'function') return null;
   const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
   const timer = controller ? setTimeout(() => controller.abort(), timeoutMs) : null;
@@ -318,7 +319,10 @@ async function fetchJsonWithTimeout<T>(url: string, timeoutMs = 2500): Promise<T
       cache: 'default',
     });
     if (!res.ok) return null;
-    return (await res.json()) as T;
+    const text = await res.text();
+    const trimmed = text.trim();
+    if (!trimmed || trimmed.startsWith('<')) return null;
+    return parseAstOrJson<T>(trimmed);
   } catch {
     return null;
   } finally {
@@ -377,7 +381,7 @@ async function loadExternalCatalogs(urls: string[]): Promise<ExternalScenePreset
 
   const results = await Promise.all(
     validUrls.map(async (catalogUrl) => {
-      const data = await fetchJsonWithTimeout<{ scenes?: any[]; cartridges?: any[] }>(catalogUrl, 3500);
+      const data = await fetchManifestWithTimeout<{ scenes?: any[]; cartridges?: any[] }>(catalogUrl, 3500);
       if (!data) return [];
       const list = Array.isArray(data.scenes)
         ? data.scenes
@@ -452,7 +456,7 @@ export async function initSiteConfigStore(): Promise<void> {
     } catch {}
 
     // 2. Check optional URL query overrides (?siteConfig=https://... & ?catalog=https://...)
-    let siteConfigUrl = `${base}manifests/site-config.json`;
+    let siteConfigUrl = `${base}manifests/site-config.ast`;
     const extraCatalogUrls: string[] = [];
     if (typeof window !== 'undefined') {
       try {
@@ -468,10 +472,10 @@ export async function initSiteConfigStore(): Promise<void> {
       } catch {}
     }
 
-    // 3. Fetch local/override JSON manifests concurrently
+    // 3. Fetch local AST (or external override) manifests concurrently
     const [fetchedCfg, fetchedCat] = await Promise.all([
-      fetchJsonWithTimeout<Partial<SiteConfig>>(siteConfigUrl),
-      fetchJsonWithTimeout<Partial<CartridgeCatalogManifest>>(`${base}manifests/cartridge-catalog.json`),
+      fetchManifestWithTimeout<Partial<SiteConfig>>(siteConfigUrl),
+      fetchManifestWithTimeout<Partial<CartridgeCatalogManifest>>(`${base}manifests/cartridge-catalog.ast`),
     ]);
 
     if (fetchedCfg) {

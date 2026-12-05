@@ -1,9 +1,9 @@
 {
   "version": "1.0.0",
   "issuer": "St Joseph's Catholic Primary School Curriculum Authority",
-  "generatedAt": "2026-12-05T10:18:38.074Z",
+  "generatedAt": "2026-12-05T10:41:25.541Z",
   "totalCartridges": 82,
-  "masterChecksum": "78ceb39832aab0fe0f5f2e6a5dd6adc5dd91f4a497608167c5ef991c59840936",
+  "masterChecksum": "133b48837ff967a28cc55b834bd11c2fa7e7dfe02dd8521d69f042bce7b701af",
   "cartridges": {
     "acid-alkali-titration": {
       "id": "acid-alkali-titration",
@@ -90,15 +90,15 @@
       "title": "BBC Micro Model B: 6502 Computing & BBC BASIC",
       "stage": "KS2 & KS3 COMPUTING",
       "type": "Sim",
-      "astSha256": "89e1086181693e8f36b2cfdb4a45fef72aa315411b974f1f0ded39cd162b68e3",
-      "svgSha256": "665ab247d6c4b3d5865226b4bff7c2ee4bdfe1250fa3f49f74f214a0b7724749",
-      "astbSha256": "8977b4719210216277a05dc757ac34bdf619d8e7d6b6c34cf7ca33cd6a38aeef",
-      "astbBytes": 5119,
-      "astBytes": 6066,
-      "svgBytes": 34896,
+      "astSha256": "6c3f65f7da914aa63f1ef250c4da34119c3b8bc27bcc1a0605d364263b0646ee",
+      "svgSha256": "6e7b13c5eff71e574a03bd50bc9c3c170cbc5961572a0c194cfba5c9d86cfb34",
+      "astbSha256": "2194cf000c236b1f06c8d11d6ebd56b7512fb273c451c414eeeadf38cb15cdef",
+      "astbBytes": 14333,
+      "astBytes": 16016,
+      "svgBytes": 50749,
       "tier": "native",
       "authority": "St Joseph's Catholic Primary School Curriculum Authority",
-      "seal": "3bd86cca2946bb6918c32a3ab845abddf5d55523269613e59c9d5dc3e60b05fe",
+      "seal": "5833300642a4dbf94967b85d14a236e7acc60efaa78b99227a1301a5847b309b",
       "certified": true
     },
     "bodmas": {

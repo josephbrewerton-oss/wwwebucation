@@ -17,9 +17,10 @@ import * as path from 'path';
 import assert from 'assert';
 import { decompileBytecodeToScene, isAstBytecode, ASTB_MAGIC } from '../src/utils/astBytecode';
 import { parseSExpr } from '../src/utils/sexprParser';
+import { parseAstOrJson } from '../src/utils/astDataCodec';
 
 const ROOT_DIR = process.cwd();
-const MANIFEST_PATH = path.join(ROOT_DIR, 'static', 'player', 'scenes.manifest.json');
+const MANIFEST_PATH = path.join(ROOT_DIR, 'static', 'player', 'scenes.manifest.ast');
 const BASE_SUBPATH = (process.env.BASE_URL || '').replace(/\/+$/, '');
 const DEV_SERVER_BASE = `http://localhost:3000${BASE_SUBPATH}`;
 
@@ -45,9 +46,9 @@ async function runSimulation() {
     process.exit(1);
   }
 
-  const manifestData = JSON.parse(fs.readFileSync(MANIFEST_PATH, 'utf8'));
+  const manifestData = parseAstOrJson<any>(fs.readFileSync(MANIFEST_PATH, 'utf8'));
   const scenes = manifestData.scenes;
-  console.log(`📋 Loaded ${scenes.length} curriculum scenes from scenes.manifest.json`);
+  console.log(`📋 Loaded ${scenes.length} curriculum scenes from scenes.manifest.ast`);
 
   const stats: SimStats = {
     totalCartridges: scenes.length,

@@ -1,493 +1,618 @@
 <svg viewBox="0 0 800 480" width="100%" height="100%" xmlns="http://www.w3.org/2000/svg">
   <defs>
-    <!-- CRT Monitor Gradients & Phosphor Glow -->
-    <radialGradient id="crt-tube-grad" cx="50%" cy="45%" r="65%">
-      <stop offset="0%" stop-color="#0a150a"/>
-      <stop offset="70%" stop-color="#040b04"/>
-      <stop offset="100%" stop-color="#010401"/>
-    </radialGradient>
-    <radialGradient id="crt-glass-glare" cx="30%" cy="20%" r="60%">
-      <stop offset="0%" stop-color="#ffffff" stop-opacity="0.08"/>
-      <stop offset="50%" stop-color="#ffffff" stop-opacity="0.02"/>
-      <stop offset="100%" stop-color="#ffffff" stop-opacity="0"/>
-    </radialGradient>
-    <linearGradient id="bezel-metallic" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0%" stop-color="#334155"/>
-      <stop offset="25%" stop-color="#1e293b"/>
+    <!-- Lab Backdrop & Desk -->
+    <linearGradient id="lab-bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#070c18"/>
+      <stop offset="68%" stop-color="#0d1526"/>
+      <stop offset="100%" stop-color="#131c31"/>
+    </linearGradient>
+    <linearGradient id="desk-surface" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#1e293b"/>
+      <stop offset="100%" stop-color="#0a0f1c"/>
+    </linearGradient>
+
+    <!-- Microvite 1431 CUB CRT Monitor Gradients -->
+    <linearGradient id="monitor-shell" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#3b475c"/>
+      <stop offset="12%" stop-color="#273244"/>
+      <stop offset="88%" stop-color="#192231"/>
       <stop offset="100%" stop-color="#0f172a"/>
     </linearGradient>
-    <!-- BBC Model B Casing Gradients -->
-    <linearGradient id="bbc-casing-cream" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0%" stop-color="#d8cfbc"/>
-      <stop offset="40%" stop-color="#cec3ad"/>
-      <stop offset="100%" stop-color="#b6aa92"/>
+    <radialGradient id="crt-tube-grad" cx="50%" cy="46%" r="65%">
+      <stop offset="0%" stop-color="#09190c"/>
+      <stop offset="72%" stop-color="#040c06"/>
+      <stop offset="100%" stop-color="#010402"/>
+    </radialGradient>
+    <radialGradient id="crt-glass-glare" cx="26%" cy="18%" r="58%">
+      <stop offset="0%" stop-color="#ffffff" stop-opacity="0.10"/>
+      <stop offset="48%" stop-color="#ffffff" stop-opacity="0.025"/>
+      <stop offset="100%" stop-color="#ffffff" stop-opacity="0"/>
+    </radialGradient>
+
+    <!-- BBC Model B Iconic Acorn Cream Wedge Casing -->
+    <linearGradient id="bbc-casing-top" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#e7dec9"/>
+      <stop offset="45%" stop-color="#d8ccb3"/>
+      <stop offset="100%" stop-color="#bfb197"/>
+    </linearGradient>
+    <linearGradient id="bbc-casing-front" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#c4b69c"/>
+      <stop offset="100%" stop-color="#9e9078"/>
     </linearGradient>
     <linearGradient id="bbc-keyboard-well" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0%" stop-color="#2a221b"/>
-      <stop offset="100%" stop-color="#191410"/>
+      <stop offset="0%" stop-color="#261e18"/>
+      <stop offset="50%" stop-color="#1b1511"/>
+      <stop offset="100%" stop-color="#120e0b"/>
     </linearGradient>
     <linearGradient id="red-key-grad" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0%" stop-color="#dc2626"/>
+      <stop offset="0%" stop-color="#ef4444"/>
+      <stop offset="35%" stop-color="#dc2626"/>
       <stop offset="100%" stop-color="#991b1b"/>
+    </linearGradient>
+    <linearGradient id="red-key-active" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#fca5a5"/>
+      <stop offset="40%" stop-color="#ef4444"/>
+      <stop offset="100%" stop-color="#b91c1c"/>
     </linearGradient>
     <linearGradient id="char-key-grad" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0%" stop-color="#3b3128"/>
-      <stop offset="100%" stop-color="#231b14"/>
+      <stop offset="0%" stop-color="#45392f"/>
+      <stop offset="28%" stop-color="#312820"/>
+      <stop offset="100%" stop-color="#1d1712"/>
     </linearGradient>
     <linearGradient id="space-key-grad" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0%" stop-color="#352b22"/>
-      <stop offset="100%" stop-color="#1c1611"/>
+      <stop offset="0%" stop-color="#3f3329"/>
+      <stop offset="40%" stop-color="#29211a"/>
+      <stop offset="100%" stop-color="#18130f"/>
     </linearGradient>
-    <linearGradient id="badge-red" x1="0" y1="0" x2="1" y2="0">
-      <stop offset="0%" stop-color="#b91c1c"/>
-      <stop offset="100%" stop-color="#991b1b"/>
+    <linearGradient id="badge-silver" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#0f172a"/>
+      <stop offset="100%" stop-color="#1e293b"/>
     </linearGradient>
-    <filter id="phosphor-glow" x="-10%" y="-10%" width="120%" height="120%">
-      <feGaussianBlur stdDeviation="1.5" result="blur"/>
+
+    <filter id="phosphor-glow" x="-8%" y="-8%" width="116%" height="116%">
+      <feGaussianBlur stdDeviation="1.15" result="blur"/>
       <feMerge>
         <feMergeNode in="blur"/>
         <feMergeNode in="SourceGraphic"/>
       </feMerge>
     </filter>
-    <pattern id="scanlines" width="100" height="4" patternUnits="userSpaceOnUse">
-      <line x1="0" y1="0" x2="100" y2="0" stroke="#000000" stroke-opacity="0.25" stroke-width="1.2"/>
+    <filter id="led-glow" x="-60%" y="-60%" width="220%" height="220%">
+      <feGaussianBlur stdDeviation="2.2" result="blur"/>
+      <feMerge>
+        <feMergeNode in="blur"/>
+        <feMergeNode in="SourceGraphic"/>
+      </feMerge>
+    </filter>
+
+    <pattern id="scanlines" width="120" height="3.5" patternUnits="userSpaceOnUse">
+      <line x1="0" y1="0" x2="120" y2="0" stroke="#000000" stroke-opacity="0.28" stroke-width="1.1"/>
+    </pattern>
+    <pattern id="pcb-grid" width="24" height="24" patternUnits="userSpaceOnUse">
+      <path d="M24 0 L0 0 0 24" fill="none" stroke="#1e293b" stroke-opacity="0.32" stroke-width="0.6"/>
     </pattern>
   </defs>
 
-  <!-- Background Lab Desktop -->
-  <rect width="800" height="480" fill="#090d16"/>
-  <rect x="0" y="440" width="800" height="40" fill="#04070e" stroke="#1e293b" stroke-width="1"/>
-
   <!-- ========================================== -->
-  <!-- 1. MICROVITE CUB CRT COLOR MONITOR (TOP)   -->
+  <!-- BACKGROUND LAB BENCH & SUBTLE PCB GRID     -->
   <!-- ========================================== -->
-  <g id="crt-monitor" transform="translate(140, 16)">
-    <!-- Monitor Outer Chasis -->
-    <rect x="0" y="0" width="520" height="248" rx="14" fill="url(#bezel-metallic)" stroke="#475569" stroke-width="2"/>
-    <rect x="6" y="6" width="508" height="236" rx="10" fill="#0f172a" stroke="#1e293b" stroke-width="1"/>
-    
-    <!-- Microvite CUB Branding Badge -->
-    <rect x="22" y="222" width="76" height="12" rx="2" fill="#0284c7" fill-opacity="0.3" stroke="#0284c7" stroke-width="0.8"/>
-    <text x="60" y="231" fill="#38bdf8" font-size="7.5" font-family="'Courier New', monospace" font-weight="900" text-anchor="middle" letter-spacing="1">MICROVITE 1431</text>
-    
-    <!-- Monitor Power LED (Green) -->
-    <circle cx="490" cy="228" r="3.5" fill="#22c55e" filter="url(#phosphor-glow)"/>
-    <circle cx="490" cy="228" r="1.5" fill="#ffffff"/>
+  <rect width="800" height="480" fill="url(#lab-bg)"/>
+  <rect width="800" height="310" fill="url(#pcb-grid)"/>
+  <!-- Desk Surface & Perspective Horizon -->
+  <polygon points="0,312 800,312 800,448 0,448" fill="url(#desk-surface)"/>
+  <line x1="0" y1="312" x2="800" y2="312" stroke="#334155" stroke-width="1.5"/>
+  <!-- Soft Cast Shadows Under Monitor & BBC Chassis -->
+  <ellipse cx="400" cy="272" rx="228" ry="12" fill="#020617" opacity="0.65"/>
+  <ellipse cx="400" cy="438" rx="318" ry="11" fill="#020617" opacity="0.72"/>
 
-    <!-- CRT Inner Bezel Curved Screen Frame -->
-    <rect x="22" y="14" width="476" height="198" rx="18" fill="#020408" stroke="#334155" stroke-width="3"/>
-
-    <!-- CRT Phosphor Screen Surface -->
-    <rect id="crt-screen" x="26" y="18" width="468" height="190" rx="14" fill="url(#crt-tube-grad)"/>
-
-    <!-- CRT Scanlines Overlay -->
-    <rect x="26" y="18" width="468" height="190" rx="14" fill="url(#scanlines)" pointer-events="none"/>
-
-    <!-- CRT Glass Glare Arc -->
-    <ellipse cx="140" cy="50" rx="100" ry="25" fill="url(#crt-glass-glare)" pointer-events="none"/>
-
-    <!-- ======================================== -->
-    <!-- 2. CRT SCREEN CONTENT (BBC BASIC / SAA5050) -->
-    <!-- ======================================== -->
-    <g id="screen-content" transform="translate(42, 36)" filter="url(#phosphor-glow)">
-      <!-- System Header -->
-      <text x="0" y="14" fill="#4ade80" font-size="11" font-family="'Courier New', monospace" font-weight="700" letter-spacing="0.5">BBC Computer 32K</text>
-      <text x="0" y="28" fill="#4ade80" font-size="11" font-family="'Courier New', monospace" font-weight="700" letter-spacing="0.5">Acorn 1770 DFS</text>
-      <text x="0" y="42" fill="#4ade80" font-size="11" font-family="'Courier New', monospace" font-weight="700" letter-spacing="0.5">BASIC</text>
-      
-      <!-- Interactive Terminal Program Listing Lines -->
-      <text id="basic-line-1" x="0" y="62" fill="#4ade80" font-size="10.5" font-family="'Courier New', monospace" font-weight="700">>10 REM *** ST JOSEPH'S COMPUTING LAB ***</text>
-      <text id="basic-line-2" x="0" y="76" fill="#4ade80" font-size="10.5" font-family="'Courier New', monospace" font-weight="700">>20 MODE 7 : COLOUR 130 : CLS</text>
-      <text id="basic-line-3" x="0" y="90" fill="#4ade80" font-size="10.5" font-family="'Courier New', monospace" font-weight="700">>30 PRINT "HELLO WORLD FROM BBC BASIC!"</text>
-      <text id="basic-line-4" x="0" y="104" fill="#4ade80" font-size="10.5" font-family="'Courier New', monospace" font-weight="700">>40 FOR N=1 TO 5 : PRINT "STEP "; N : NEXT</text>
-      <text id="basic-line-5" x="0" y="118" fill="#4ade80" font-size="10.5" font-family="'Courier New', monospace" font-weight="700">>RUN</text>
-
-      <!-- Program Execution Output / Graphics Canvas -->
-      <g id="program-output" transform="translate(0, 126)">
-        <text id="out-line-1" x="0" y="10" fill="#facc15" font-size="10" font-family="'Courier New', monospace" font-weight="700">HELLO WORLD FROM BBC BASIC!</text>
-        <text id="out-line-2" x="0" y="22" fill="#38bdf8" font-size="10" font-family="'Courier New', monospace" font-weight="700">STEP 1  STEP 2  STEP 3  STEP 4  STEP 5</text>
-        <text id="out-prompt" x="0" y="36" fill="#4ade80" font-size="10.5" font-family="'Courier New', monospace" font-weight="700">></text>
-        <!-- Flashing Cursor -->
-        <rect id="screen-cursor" x="10" y="27" width="7" height="10" fill="#4ade80" opacity="0.9"/>
-      </g>
-
-      <!-- Mini Teletext Ceefax Art Layer (Optional MODE 7 Overlay) -->
-      <g id="teletext-art-layer" transform="translate(260, 4)" opacity="0.92">
-        <rect width="160" height="150" fill="#040b04" stroke="#16a34a" stroke-width="1" rx="4"/>
-        <rect x="4" y="4" width="152" height="18" fill="#b91c1c"/>
-        <text x="80" y="16" fill="#ffffff" font-size="9" font-family="'Courier New', monospace" font-weight="900" text-anchor="middle" letter-spacing="1">CEEFAX P100</text>
-        <!-- Teletext Blocks -->
-        <rect x="10" y="28" width="40" height="14" fill="#3b82f6"/>
-        <rect x="54" y="28" width="40" height="14" fill="#facc15"/>
-        <rect x="98" y="28" width="52" height="14" fill="#22c55e"/>
-        <text x="10" y="55" fill="#f8fafc" font-size="8" font-family="'Courier New', monospace" font-weight="700">MOS 6502 @ 2 MHz</text>
-        <text x="10" y="68" fill="#f8fafc" font-size="8" font-family="'Courier New', monospace" font-weight="700">32KB USER RAM</text>
-        <text x="10" y="81" fill="#f8fafc" font-size="8" font-family="'Courier New', monospace" font-weight="700">TELETEXT SAA5050</text>
-        <text x="10" y="94" fill="#38bdf8" font-size="8" font-family="'Courier New', monospace" font-weight="700">SOPHIE WILSON 1981</text>
-        <!-- Geometric Turtle Graphics Preview -->
-        <circle id="turtle-tracer" cx="80" cy="122" r="16" fill="none" stroke="#e11d48" stroke-width="2" stroke-dasharray="3,3"/>
-        <polygon points="80,110 85,124 75,124" fill="#22c55e"/>
-      </g>
-    </g>
+  <!-- Subtle Bus Connector Traces (CPU <-> Monitor <-> Memory Map) -->
+  <g stroke="#0ea5e9" stroke-opacity="0.28" stroke-width="1.5" fill="none" stroke-dasharray="4,3">
+    <path d="M136,96 L150,96"/>
+    <path d="M136,144 L150,144"/>
+    <path d="M650,96 L664,96"/>
+    <path d="M650,144 L664,144"/>
   </g>
 
   <!-- ========================================== -->
-  <!-- 3. BBC MODEL B COMPUTER CHASSIS (LOWER)    -->
+  <!-- 1. LEFT PANEL: MOS 6502 CPU INSPECTOR      -->
   <!-- ========================================== -->
-  <g id="bbc-chassis" transform="translate(100, 268)">
-    <!-- Main Angled Wedge Casing (Cream / Beige) -->
-    <polygon points="0,30 20,0 580,0 600,30 600,165 0,165" fill="url(#bbc-casing-cream)" stroke="#8d816c" stroke-width="1.5"/>
-
-    <!-- Sloped Keyboard Surround (Dark Chocolate Brown) -->
-    <polygon points="35,28 45,10 555,10 565,28 565,155 35,155" fill="url(#bbc-keyboard-well)" stroke="#191410" stroke-width="1.5"/>
-
-    <!-- Official BBC Micro Red Branding Badge -->
-    <g id="bbc-badge" transform="translate(48, 14)">
-      <rect width="180" height="18" rx="2" fill="url(#badge-red)" stroke="#7f1d1d" stroke-width="0.8"/>
-      <text x="6" y="12" fill="#ffffff" font-size="8.5" font-family="'Arial Black', sans-serif" font-weight="900" letter-spacing="0.5">British Broadcasting Corporation</text>
-      <text x="175" y="12" fill="#fef08a" font-size="8" font-family="monospace" font-weight="900" text-anchor="end">32K</text>
-    </g>
-
-    <!-- Model B Identification Label -->
-    <text x="495" y="26" fill="#64748b" font-size="9" font-family="sans-serif" font-weight="800" letter-spacing="1">COMPUTER SYSTEM</text>
-
-    <!-- Cassette Motor & Power LEDs -->
-    <g id="bbc-leds" transform="translate(520, 138)">
-      <circle cx="0" cy="0" r="3" fill="#ef4444" filter="url(#phosphor-glow)"/>
-      <text x="8" y="2" fill="#cbd5e1" font-size="6.5" font-family="sans-serif" font-weight="700">MOTOR</text>
-      <circle cx="45" cy="0" r="3" fill="#ef4444" filter="url(#phosphor-glow)"/>
-      <text x="53" y="2" fill="#cbd5e1" font-size="6.5" font-family="sans-serif" font-weight="700">POWER</text>
-    </g>
-
-    <!-- ======================================== -->
-    <!-- 4. PHYSICAL KEYBOARD & RED FUNCTION KEYS  -->
-    <!-- ======================================== -->
-    <!-- Row 0: Red Function Keys (f0 - f9) -->
-    <g id="row-fn-keys" transform="translate(52, 34)">
-      <!-- f0 to f9 keys -->
-      <rect id="key-f0" x="0" width="38" height="12" rx="2" fill="url(#red-key-grad)" stroke="#7f1d1d" stroke-width="0.8" cursor="pointer"/>
-      <text x="19" y="9" fill="#ffffff" font-size="7" font-weight="900" font-family="monospace" text-anchor="middle">f0</text>
-
-      <rect id="key-f1" x="42" width="38" height="12" rx="2" fill="url(#red-key-grad)" stroke="#7f1d1d" stroke-width="0.8" cursor="pointer"/>
-      <text x="61" y="9" fill="#ffffff" font-size="7" font-weight="900" font-family="monospace" text-anchor="middle">f1</text>
-
-      <rect id="key-f2" x="84" width="38" height="12" rx="2" fill="url(#red-key-grad)" stroke="#7f1d1d" stroke-width="0.8" cursor="pointer"/>
-      <text x="103" y="9" fill="#ffffff" font-size="7" font-weight="900" font-family="monospace" text-anchor="middle">f2</text>
-
-      <rect id="key-f3" x="126" width="38" height="12" rx="2" fill="url(#red-key-grad)" stroke="#7f1d1d" stroke-width="0.8" cursor="pointer"/>
-      <text x="145" y="9" fill="#ffffff" font-size="7" font-weight="900" font-family="monospace" text-anchor="middle">f3</text>
-
-      <rect id="key-f4" x="168" width="38" height="12" rx="2" fill="url(#red-key-grad)" stroke="#7f1d1d" stroke-width="0.8" cursor="pointer"/>
-      <text x="187" y="9" fill="#ffffff" font-size="7" font-weight="900" font-family="monospace" text-anchor="middle">f4</text>
-
-      <rect id="key-f5" x="210" width="38" height="12" rx="2" fill="url(#red-key-grad)" stroke="#7f1d1d" stroke-width="0.8" cursor="pointer"/>
-      <text x="229" y="9" fill="#ffffff" font-size="7" font-weight="900" font-family="monospace" text-anchor="middle">f5</text>
-
-      <rect id="key-f6" x="252" width="38" height="12" rx="2" fill="url(#red-key-grad)" stroke="#7f1d1d" stroke-width="0.8" cursor="pointer"/>
-      <text x="271" y="9" fill="#ffffff" font-size="7" font-weight="900" font-family="monospace" text-anchor="middle">f6</text>
-
-      <rect id="key-f7" x="294" width="38" height="12" rx="2" fill="url(#red-key-grad)" stroke="#7f1d1d" stroke-width="0.8" cursor="pointer"/>
-      <text x="313" y="9" fill="#ffffff" font-size="7" font-weight="900" font-family="monospace" text-anchor="middle">f7</text>
-
-      <rect id="key-f8" x="336" width="38" height="12" rx="2" fill="url(#red-key-grad)" stroke="#7f1d1d" stroke-width="0.8" cursor="pointer"/>
-      <text x="355" y="9" fill="#ffffff" font-size="7" font-weight="900" font-family="monospace" text-anchor="middle">f8</text>
-
-      <rect id="key-f9" x="378" width="38" height="12" rx="2" fill="url(#red-key-grad)" stroke="#7f1d1d" stroke-width="0.8" cursor="pointer"/>
-      <text x="397" y="9" fill="#ffffff" font-size="7" font-weight="900" font-family="monospace" text-anchor="middle">f9</text>
-
-      <rect id="key-break" x="430" width="46" height="12" rx="2" fill="#b91c1c" stroke="#450a0a" stroke-width="1" cursor="pointer"/>
-      <text x="453" y="9" fill="#ffffff" font-size="7" font-weight="900" font-family="monospace" text-anchor="middle">BREAK</text>
-    </g>
-
-    <!-- Main Keyboard Key Matrix (Simulated Rows) -->
-    <!-- Main Keyboard Key Matrix (Full 5 Rows) -->
-    <g id="keyboard-keys" transform="translate(52, 48)">
-      <!-- Row 1: Number Row -->
-      <g id="row-numbers">
-        <rect x="0" y="0" width="28" height="15" rx="2" fill="url(#char-key-grad)" stroke="#191410"/>
-        <text x="14" y="10.5" fill="#ffffff" font-size="7" font-family="monospace" text-anchor="middle">ESC</text>
-
-        <rect x="30" y="0" width="26" height="15" rx="2" fill="url(#char-key-grad)" stroke="#191410"/>
-        <text x="43" y="10.5" fill="#ffffff" font-size="7" font-family="monospace" text-anchor="middle">1 !</text>
-
-        <rect x="58" y="0" width="26" height="15" rx="2" fill="url(#char-key-grad)" stroke="#191410"/>
-        <text x="71" y="10.5" fill="#ffffff" font-size="7" font-family="monospace" text-anchor="middle">2 "</text>
-
-        <rect x="86" y="0" width="26" height="15" rx="2" fill="url(#char-key-grad)" stroke="#191410"/>
-        <text x="99" y="10.5" fill="#ffffff" font-size="7" font-family="monospace" text-anchor="middle">3 £</text>
-
-        <rect x="114" y="0" width="26" height="15" rx="2" fill="url(#char-key-grad)" stroke="#191410"/>
-        <text x="127" y="10.5" fill="#ffffff" font-size="7" font-family="monospace" text-anchor="middle">4 $</text>
-
-        <rect x="142" y="0" width="26" height="15" rx="2" fill="url(#char-key-grad)" stroke="#191410"/>
-        <text x="155" y="10.5" fill="#ffffff" font-size="7" font-family="monospace" text-anchor="middle">5 %</text>
-
-        <rect x="170" y="0" width="26" height="15" rx="2" fill="url(#char-key-grad)" stroke="#191410"/>
-        <text x="183" y="10.5" fill="#ffffff" font-size="7" font-family="monospace" text-anchor="middle">6 &amp;</text>
-
-        <rect x="198" y="0" width="26" height="15" rx="2" fill="url(#char-key-grad)" stroke="#191410"/>
-        <text x="211" y="10.5" fill="#ffffff" font-size="7" font-family="monospace" text-anchor="middle">7 '</text>
-
-        <rect x="226" y="0" width="26" height="15" rx="2" fill="url(#char-key-grad)" stroke="#191410"/>
-        <text x="239" y="10.5" fill="#ffffff" font-size="7" font-family="monospace" text-anchor="middle">8 (</text>
-
-        <rect x="254" y="0" width="26" height="15" rx="2" fill="url(#char-key-grad)" stroke="#191410"/>
-        <text x="267" y="10.5" fill="#ffffff" font-size="7" font-family="monospace" text-anchor="middle">9 )</text>
-
-        <rect x="282" y="0" width="26" height="15" rx="2" fill="url(#char-key-grad)" stroke="#191410"/>
-        <text x="295" y="10.5" fill="#ffffff" font-size="7" font-family="monospace" text-anchor="middle">0</text>
-
-        <rect x="310" y="0" width="26" height="15" rx="2" fill="url(#char-key-grad)" stroke="#191410"/>
-        <text x="323" y="10.5" fill="#ffffff" font-size="7" font-family="monospace" text-anchor="middle">- =</text>
-
-        <rect x="338" y="0" width="26" height="15" rx="2" fill="url(#char-key-grad)" stroke="#191410"/>
-        <text x="351" y="10.5" fill="#ffffff" font-size="7" font-family="monospace" text-anchor="middle">^ ~</text>
-
-        <rect x="366" y="0" width="26" height="15" rx="2" fill="url(#char-key-grad)" stroke="#191410"/>
-        <text x="379" y="10.5" fill="#ffffff" font-size="7" font-family="monospace" text-anchor="middle">| \</text>
-
-        <rect x="394" y="0" width="46" height="15" rx="2" fill="url(#char-key-grad)" stroke="#191410"/>
-        <text x="417" y="10.5" fill="#ffffff" font-size="7" font-family="monospace" text-anchor="middle">DELETE</text>
-
-        <rect x="444" y="0" width="28" height="15" rx="2" fill="url(#char-key-grad)" stroke="#191410"/>
-        <text x="458" y="10.5" fill="#ffffff" font-size="8" font-family="monospace" text-anchor="middle">▲</text>
-      </g>
-
-      <!-- Row 2: QWERTY Row -->
-      <g id="row-qwerty" transform="translate(0, 18)">
-        <rect x="0" y="0" width="36" height="15" rx="2" fill="url(#char-key-grad)" stroke="#191410"/>
-        <text x="18" y="10.5" fill="#ffffff" font-size="7" font-family="monospace" text-anchor="middle">TAB</text>
-
-        <rect x="38" y="0" width="26" height="15" rx="2" fill="url(#char-key-grad)" stroke="#191410"/>
-        <text x="51" y="10.5" fill="#ffffff" font-size="7" font-family="monospace" text-anchor="middle">Q</text>
-        <rect x="66" y="0" width="26" height="15" rx="2" fill="url(#char-key-grad)" stroke="#191410"/>
-        <text x="79" y="10.5" fill="#ffffff" font-size="7" font-family="monospace" text-anchor="middle">W</text>
-        <rect x="94" y="0" width="26" height="15" rx="2" fill="url(#char-key-grad)" stroke="#191410"/>
-        <text x="107" y="10.5" fill="#ffffff" font-size="7" font-family="monospace" text-anchor="middle">E</text>
-        <rect x="122" y="0" width="26" height="15" rx="2" fill="url(#char-key-grad)" stroke="#191410"/>
-        <text x="135" y="10.5" fill="#ffffff" font-size="7" font-family="monospace" text-anchor="middle">R</text>
-        <rect x="150" y="0" width="26" height="15" rx="2" fill="url(#char-key-grad)" stroke="#191410"/>
-        <text x="163" y="10.5" fill="#ffffff" font-size="7" font-family="monospace" text-anchor="middle">T</text>
-        <rect x="178" y="0" width="26" height="15" rx="2" fill="url(#char-key-grad)" stroke="#191410"/>
-        <text x="191" y="10.5" fill="#ffffff" font-size="7" font-family="monospace" text-anchor="middle">Y</text>
-        <rect x="206" y="0" width="26" height="15" rx="2" fill="url(#char-key-grad)" stroke="#191410"/>
-        <text x="219" y="10.5" fill="#ffffff" font-size="7" font-family="monospace" text-anchor="middle">U</text>
-        <rect x="234" y="0" width="26" height="15" rx="2" fill="url(#char-key-grad)" stroke="#191410"/>
-        <text x="247" y="10.5" fill="#ffffff" font-size="7" font-family="monospace" text-anchor="middle">I</text>
-        <rect x="262" y="0" width="26" height="15" rx="2" fill="url(#char-key-grad)" stroke="#191410"/>
-        <text x="275" y="10.5" fill="#ffffff" font-size="7" font-family="monospace" text-anchor="middle">O</text>
-        <rect x="290" y="0" width="26" height="15" rx="2" fill="url(#char-key-grad)" stroke="#191410"/>
-        <text x="303" y="10.5" fill="#ffffff" font-size="7" font-family="monospace" text-anchor="middle">P</text>
-        <rect x="318" y="0" width="26" height="15" rx="2" fill="url(#char-key-grad)" stroke="#191410"/>
-        <text x="331" y="10.5" fill="#ffffff" font-size="7" font-family="monospace" text-anchor="middle">@</text>
-        <rect x="346" y="0" width="26" height="15" rx="2" fill="url(#char-key-grad)" stroke="#191410"/>
-        <text x="359" y="10.5" fill="#ffffff" font-size="7" font-family="monospace" text-anchor="middle">[</text>
-
-        <!-- Big BBC Return Key (spanning two rows) -->
-        <rect x="374" y="0" width="66" height="33" rx="2" fill="url(#char-key-grad)" stroke="#191410"/>
-        <text x="407" y="20" fill="#ffffff" font-size="8" font-family="monospace" font-weight="900" text-anchor="middle">RETURN</text>
-
-        <rect x="444" y="0" width="28" height="15" rx="2" fill="url(#char-key-grad)" stroke="#191410"/>
-        <text x="458" y="10.5" fill="#ffffff" font-size="8" font-family="monospace" text-anchor="middle">▼</text>
-      </g>
-
-      <!-- Row 3: ASDF / Home Row -->
-      <g id="row-asdf" transform="translate(0, 36)">
-        <rect x="0" y="0" width="44" height="15" rx="2" fill="url(#char-key-grad)" stroke="#191410"/>
-        <text x="22" y="10.5" fill="#ffffff" font-size="6.5" font-family="monospace" text-anchor="middle">LOCK</text>
-
-        <rect x="46" y="0" width="26" height="15" rx="2" fill="url(#char-key-grad)" stroke="#191410"/>
-        <text x="59" y="10.5" fill="#ffffff" font-size="7" font-family="monospace" text-anchor="middle">A</text>
-        <rect x="74" y="0" width="26" height="15" rx="2" fill="url(#char-key-grad)" stroke="#191410"/>
-        <text x="87" y="10.5" fill="#ffffff" font-size="7" font-family="monospace" text-anchor="middle">S</text>
-        <rect x="102" y="0" width="26" height="15" rx="2" fill="url(#char-key-grad)" stroke="#191410"/>
-        <text x="115" y="10.5" fill="#ffffff" font-size="7" font-family="monospace" text-anchor="middle">D</text>
-        <rect x="130" y="0" width="26" height="15" rx="2" fill="url(#char-key-grad)" stroke="#191410"/>
-        <text x="143" y="10.5" fill="#ffffff" font-size="7" font-family="monospace" text-anchor="middle">F</text>
-        <rect x="158" y="0" width="26" height="15" rx="2" fill="url(#char-key-grad)" stroke="#191410"/>
-        <text x="171" y="10.5" fill="#ffffff" font-size="7" font-family="monospace" text-anchor="middle">G</text>
-        <rect x="186" y="0" width="26" height="15" rx="2" fill="url(#char-key-grad)" stroke="#191410"/>
-        <text x="199" y="10.5" fill="#ffffff" font-size="7" font-family="monospace" text-anchor="middle">H</text>
-        <rect x="214" y="0" width="26" height="15" rx="2" fill="url(#char-key-grad)" stroke="#191410"/>
-        <text x="227" y="10.5" fill="#ffffff" font-size="7" font-family="monospace" text-anchor="middle">J</text>
-        <rect x="242" y="0" width="26" height="15" rx="2" fill="url(#char-key-grad)" stroke="#191410"/>
-        <text x="255" y="10.5" fill="#ffffff" font-size="7" font-family="monospace" text-anchor="middle">K</text>
-        <rect x="270" y="0" width="26" height="15" rx="2" fill="url(#char-key-grad)" stroke="#191410"/>
-        <text x="283" y="10.5" fill="#ffffff" font-size="7" font-family="monospace" text-anchor="middle">L</text>
-        <rect x="298" y="0" width="26" height="15" rx="2" fill="url(#char-key-grad)" stroke="#191410"/>
-        <text x="311" y="10.5" fill="#ffffff" font-size="7" font-family="monospace" text-anchor="middle">; +</text>
-        <rect x="326" y="0" width="26" height="15" rx="2" fill="url(#char-key-grad)" stroke="#191410"/>
-        <text x="339" y="10.5" fill="#ffffff" font-size="7" font-family="monospace" text-anchor="middle">: *</text>
-        <rect x="354" y="0" width="18" height="15" rx="2" fill="url(#char-key-grad)" stroke="#191410"/>
-        <text x="363" y="10.5" fill="#ffffff" font-size="7" font-family="monospace" text-anchor="middle">]</text>
-      </g>
-
-      <!-- Row 4: ZXCV Row -->
-      <g id="row-zxcv" transform="translate(0, 54)">
-        <rect x="0" y="0" width="54" height="15" rx="2" fill="url(#char-key-grad)" stroke="#191410"/>
-        <text x="27" y="10.5" fill="#ffffff" font-size="7" font-family="monospace" text-anchor="middle">SHIFT</text>
-
-        <rect x="56" y="0" width="26" height="15" rx="2" fill="url(#char-key-grad)" stroke="#191410"/>
-        <text x="69" y="10.5" fill="#ffffff" font-size="7" font-family="monospace" text-anchor="middle">Z</text>
-        <rect x="84" y="0" width="26" height="15" rx="2" fill="url(#char-key-grad)" stroke="#191410"/>
-        <text x="97" y="10.5" fill="#ffffff" font-size="7" font-family="monospace" text-anchor="middle">X</text>
-        <rect x="112" y="0" width="26" height="15" rx="2" fill="url(#char-key-grad)" stroke="#191410"/>
-        <text x="125" y="10.5" fill="#ffffff" font-size="7" font-family="monospace" text-anchor="middle">C</text>
-        <rect x="140" y="0" width="26" height="15" rx="2" fill="url(#char-key-grad)" stroke="#191410"/>
-        <text x="153" y="10.5" fill="#ffffff" font-size="7" font-family="monospace" text-anchor="middle">V</text>
-        <rect x="168" y="0" width="26" height="15" rx="2" fill="url(#char-key-grad)" stroke="#191410"/>
-        <text x="181" y="10.5" fill="#ffffff" font-size="7" font-family="monospace" text-anchor="middle">B</text>
-        <rect x="196" y="0" width="26" height="15" rx="2" fill="url(#char-key-grad)" stroke="#191410"/>
-        <text x="209" y="10.5" fill="#ffffff" font-size="7" font-family="monospace" text-anchor="middle">N</text>
-        <rect x="224" y="0" width="26" height="15" rx="2" fill="url(#char-key-grad)" stroke="#191410"/>
-        <text x="237" y="10.5" fill="#ffffff" font-size="7" font-family="monospace" text-anchor="middle">M</text>
-        <rect x="252" y="0" width="26" height="15" rx="2" fill="url(#char-key-grad)" stroke="#191410"/>
-        <text x="265" y="10.5" fill="#ffffff" font-size="7" font-family="monospace" text-anchor="middle">, &lt;</text>
-        <rect x="280" y="0" width="26" height="15" rx="2" fill="url(#char-key-grad)" stroke="#191410"/>
-        <text x="293" y="10.5" fill="#ffffff" font-size="7" font-family="monospace" text-anchor="middle">. &gt;</text>
-        <rect x="308" y="0" width="26" height="15" rx="2" fill="url(#char-key-grad)" stroke="#191410"/>
-        <text x="321" y="10.5" fill="#ffffff" font-size="7" font-family="monospace" text-anchor="middle">/ ?</text>
-
-        <rect x="336" y="0" width="58" height="15" rx="2" fill="url(#char-key-grad)" stroke="#191410"/>
-        <text x="365" y="10.5" fill="#ffffff" font-size="7" font-family="monospace" text-anchor="middle">SHIFT</text>
-
-        <rect x="402" y="0" width="34" height="15" rx="2" fill="url(#char-key-grad)" stroke="#191410"/>
-        <text x="419" y="10.5" fill="#ffffff" font-size="7" font-family="monospace" text-anchor="middle">COPY</text>
-      </g>
-
-      <!-- Row 5: Spacebar & Horizontal Arrows -->
-      <g id="row-space" transform="translate(0, 72)">
-        <rect x="0" y="0" width="46" height="16" rx="2" fill="url(#char-key-grad)" stroke="#191410"/>
-        <text x="23" y="11" fill="#ffffff" font-size="7" font-family="monospace" text-anchor="middle">CTRL</text>
-
-        <!-- Centered Authentic Spacebar -->
-        <rect id="key-spacebar" x="50" y="0" width="280" height="16" rx="2" fill="url(#space-key-grad)" stroke="#191410" cursor="pointer"/>
-
-        <rect x="334" y="0" width="44" height="16" rx="2" fill="url(#char-key-grad)" stroke="#191410"/>
-        <text x="356" y="11" fill="#ffffff" font-size="7" font-family="monospace" text-anchor="middle">CAPS</text>
-
-        <rect x="394" y="0" width="28" height="16" rx="2" fill="url(#char-key-grad)" stroke="#191410"/>
-        <text x="408" y="11" fill="#ffffff" font-size="8" font-family="monospace" text-anchor="middle">◀</text>
-
-        <rect x="424" y="0" width="28" height="16" rx="2" fill="url(#char-key-grad)" stroke="#191410"/>
-        <text x="438" y="11" fill="#ffffff" font-size="8" font-family="monospace" text-anchor="middle">▶</text>
-      </g>
-    </g>
-  </g>
-
-  <!-- ========================================== -->
-  <!-- 5. 6502 CPU ARCHITECTURE & HUD INSPECTOR   -->
-  <!-- ========================================== -->
-  <!-- Left Side: MOS 6502 Register Deck -->
-  <g id="cpu-hud" transform="translate(16, 26)">
-    <rect width="112" height="236" rx="8" fill="#0f172a" fill-opacity="0.9" stroke="#334155" stroke-width="1.5"/>
-    <rect x="4" y="4" width="104" height="20" rx="4" fill="#1e293b"/>
-    <text x="56" y="18" fill="#38bdf8" font-size="9" font-family="'Courier New', monospace" font-weight="900" text-anchor="middle">MOS 6502 CPU</text>
+  <g id="cpu-hud" transform="translate(10, 12)">
+    <rect width="128" height="252" rx="9" fill="#0b1222" fill-opacity="0.95" stroke="#334155" stroke-width="1.4"/>
+    <!-- Panel Header -->
+    <rect x="4" y="4" width="120" height="22" rx="5" fill="#172554" stroke="#2563eb" stroke-width="0.9"/>
+    <circle id="cpu-activity-led" cx="15" cy="15" r="3" fill="#22c55e" filter="url(#led-glow)"/>
+    <text x="68" y="18.5" fill="#7dd3fc" font-size="9" font-family="'Courier New', monospace" font-weight="900" text-anchor="middle">MOS 6502 CPU</text>
 
     <!-- Accumulator A -->
-    <g transform="translate(8, 34)">
-      <text x="0" y="10" fill="#94a3b8" font-size="8" font-family="monospace">A (Acc):</text>
-      <rect x="45" y="0" width="50" height="14" rx="2" fill="#020617" stroke="#0284c7" stroke-width="1"/>
-      <text id="reg-a-val" x="70" y="10" fill="#38bdf8" font-size="8" font-family="monospace" font-weight="900" text-anchor="middle">&amp;42 (66)</text>
+    <g transform="translate(8, 33)">
+      <text x="0" y="9.5" fill="#94a3b8" font-size="8" font-family="monospace" font-weight="700">A Acc</text>
+      <rect x="38" y="0" width="74" height="14" rx="2.5" fill="#020617" stroke="#0284c7" stroke-width="1"/>
+      <text id="reg-a-val" x="75" y="10" fill="#38bdf8" font-size="8" font-family="monospace" font-weight="900" text-anchor="middle">&amp;42 (66)</text>
+      <!-- Live 8-bit level bar -->
+      <rect x="38" y="16" width="74" height="3" rx="1.5" fill="#0f172a"/>
+      <rect id="bar-a" x="38" y="16" width="36" height="3" rx="1.5" fill="#38bdf8"/>
     </g>
 
-    <!-- Index Register X -->
-    <g transform="translate(8, 52)">
-      <text x="0" y="10" fill="#94a3b8" font-size="8" font-family="monospace">X Index:</text>
-      <rect x="45" y="0" width="50" height="14" rx="2" fill="#020617" stroke="#0284c7" stroke-width="1"/>
-      <text id="reg-x-val" x="70" y="10" fill="#38bdf8" font-size="8" font-family="monospace" font-weight="900" text-anchor="middle">&amp;05 (05)</text>
+    <!-- X Index Register -->
+    <g transform="translate(8, 56)">
+      <text x="0" y="9.5" fill="#94a3b8" font-size="8" font-family="monospace" font-weight="700">X Idx</text>
+      <rect x="38" y="0" width="74" height="14" rx="2.5" fill="#020617" stroke="#0284c7" stroke-width="1"/>
+      <text id="reg-x-val" x="75" y="10" fill="#38bdf8" font-size="8" font-family="monospace" font-weight="900" text-anchor="middle">&amp;01 (01)</text>
     </g>
 
-    <!-- Index Register Y -->
-    <g transform="translate(8, 70)">
-      <text x="0" y="10" fill="#94a3b8" font-size="8" font-family="monospace">Y Index:</text>
-      <rect x="45" y="0" width="50" height="14" rx="2" fill="#020617" stroke="#0284c7" stroke-width="1"/>
-      <text id="reg-y-val" x="70" y="10" fill="#38bdf8" font-size="8" font-family="monospace" font-weight="900" text-anchor="middle">&amp;00 (00)</text>
+    <!-- Y Index Register -->
+    <g transform="translate(8, 75)">
+      <text x="0" y="9.5" fill="#94a3b8" font-size="8" font-family="monospace" font-weight="700">Y Idx</text>
+      <rect x="38" y="0" width="74" height="14" rx="2.5" fill="#020617" stroke="#0284c7" stroke-width="1"/>
+      <text id="reg-y-val" x="75" y="10" fill="#38bdf8" font-size="8" font-family="monospace" font-weight="900" text-anchor="middle">&amp;00 (00)</text>
     </g>
 
     <!-- Program Counter PC -->
-    <g transform="translate(8, 88)">
-      <text x="0" y="10" fill="#94a3b8" font-size="8" font-family="monospace">PC Addr:</text>
-      <rect x="45" y="0" width="50" height="14" rx="2" fill="#020617" stroke="#059669" stroke-width="1"/>
-      <text id="reg-pc-val" x="70" y="10" fill="#34d399" font-size="8" font-family="monospace" font-weight="900" text-anchor="middle">&amp;E040</text>
+    <g transform="translate(8, 94)">
+      <text x="0" y="9.5" fill="#94a3b8" font-size="8" font-family="monospace" font-weight="700">PC</text>
+      <rect x="38" y="0" width="74" height="14" rx="2.5" fill="#020617" stroke="#059669" stroke-width="1"/>
+      <text id="reg-pc-val" x="75" y="10" fill="#34d399" font-size="8" font-family="monospace" font-weight="900" text-anchor="middle">&amp;1910</text>
     </g>
 
     <!-- Stack Pointer SP -->
-    <g transform="translate(8, 106)">
-      <text x="0" y="10" fill="#94a3b8" font-size="8" font-family="monospace">Stack SP:</text>
-      <rect x="45" y="0" width="50" height="14" rx="2" fill="#020617" stroke="#d97706" stroke-width="1"/>
-      <text id="reg-sp-val" x="70" y="10" fill="#fbbf24" font-size="8" font-family="monospace" font-weight="900" text-anchor="middle">&amp;01FF</text>
+    <g transform="translate(8, 113)">
+      <text x="0" y="9.5" fill="#94a3b8" font-size="8" font-family="monospace" font-weight="700">Stack</text>
+      <rect x="38" y="0" width="74" height="14" rx="2.5" fill="#020617" stroke="#d97706" stroke-width="1"/>
+      <text id="reg-sp-val" x="75" y="10" fill="#fbbf24" font-size="8" font-family="monospace" font-weight="900" text-anchor="middle">&amp;01FF</text>
     </g>
 
-    <!-- Processor Status Flags (NV-BDIZC) -->
-    <g transform="translate(8, 126)">
-      <text x="0" y="10" fill="#94a3b8" font-size="7.5" font-family="monospace">Flags NV-BDIZC:</text>
-      <rect x="0" y="14" width="96" height="16" rx="2" fill="#020617" stroke="#475569" stroke-width="1"/>
-      <text id="cpu-flags-val" x="48" y="25" fill="#f43f5e" font-size="8" font-family="monospace" font-weight="900" text-anchor="middle">0 0 1 0 0 1 0 0</text>
+    <!-- Live 6502 Opcode Execution Pill -->
+    <g transform="translate(8, 134)">
+      <text x="0" y="8" fill="#94a3b8" font-size="7.2" font-family="monospace" font-weight="700">ACTIVE 6502 OPCODE</text>
+      <rect x="0" y="11" width="112" height="18" rx="3" fill="#1e1b4b" stroke="#818cf8" stroke-width="1"/>
+      <text id="opcode-val" x="56" y="23" fill="#e0e7ff" font-size="8.5" font-family="monospace" font-weight="900" text-anchor="middle">JSR &amp;FFEE (WRCH)</text>
     </g>
 
-    <!-- Clock Frequency Readout -->
-    <g transform="translate(8, 164)">
-      <text x="0" y="10" fill="#94a3b8" font-size="7.5" font-family="monospace">Clock Speed:</text>
-      <rect x="0" y="14" width="96" height="18" rx="3" fill="#020617" stroke="#10b981" stroke-width="1"/>
-      <text id="clock-freq-val" x="48" y="27" fill="#10b981" font-size="10" font-family="monospace" font-weight="900" text-anchor="middle">2.00 MHz</text>
+    <!-- Processor Status Flags NV-BDIZC -->
+    <g transform="translate(8, 168)">
+      <text x="0" y="8" fill="#94a3b8" font-size="7.2" font-family="monospace" font-weight="700">STATUS  N V - B D I Z C</text>
+      <rect x="0" y="11" width="112" height="16" rx="3" fill="#020617" stroke="#475569" stroke-width="1"/>
+      <text id="cpu-flags-val" x="56" y="22" fill="#fb7185" font-size="8.2" font-family="monospace" font-weight="900" text-anchor="middle">0 0 1 0 0 1 0 0</text>
     </g>
 
-    <!-- Sophie Wilson Credit -->
-    <text x="56" y="222" fill="#64748b" font-size="6.5" font-family="sans-serif" text-anchor="middle">Sophie Wilson (1981)</text>
-  </g>
-
-  <!-- Right Side: 32K Memory Map Visualizer -->
-  <g id="memory-map" transform="translate(672, 26)">
-    <rect width="112" height="236" rx="8" fill="#0f172a" fill-opacity="0.9" stroke="#334155" stroke-width="1.5"/>
-    <rect x="4" y="4" width="104" height="20" rx="4" fill="#1e293b"/>
-    <text x="56" y="18" fill="#f59e0b" font-size="8.5" font-family="'Courier New', monospace" font-weight="900" text-anchor="middle">32K MEMORY MAP</text>
-
-    <!-- OS ROM Block (&C000-&FFFF 16K) -->
-    <g transform="translate(8, 30)">
-      <rect width="96" height="34" rx="3" fill="#1e1b4b" stroke="#6366f1" stroke-width="1"/>
-      <text x="48" y="14" fill="#a5b4fc" font-size="7.5" font-family="monospace" font-weight="700" text-anchor="middle">&amp;C000 - &amp;FFFF</text>
-      <text x="48" y="26" fill="#818cf8" font-size="7" font-family="sans-serif" text-anchor="middle">16KB OS / MOS ROM</text>
-    </g>
-
-    <!-- Sideways BASIC ROM (&8000-&BFFF 16K) -->
-    <g transform="translate(8, 70)">
-      <rect width="96" height="34" rx="3" fill="#064e3b" stroke="#10b981" stroke-width="1"/>
-      <text x="48" y="14" fill="#6ee7b7" font-size="7.5" font-family="monospace" font-weight="700" text-anchor="middle">&amp;8000 - &amp;BFFF</text>
-      <text x="48" y="26" fill="#34d399" font-size="7" font-family="sans-serif" text-anchor="middle">16KB BBC BASIC II</text>
-    </g>
-
-    <!-- Display / Screen RAM (HIMEM) -->
-    <g transform="translate(8, 110)">
-      <rect id="screen-ram-block" width="96" height="34" rx="3" fill="#451a03" stroke="#f59e0b" stroke-width="1"/>
-      <text x="48" y="14" fill="#fde68a" font-size="7.5" font-family="monospace" font-weight="700" text-anchor="middle">MODE 7: 1KB RAM</text>
-      <text x="48" y="26" fill="#f59e0b" font-size="7" font-family="sans-serif" text-anchor="middle">HIMEM: &amp;7C00</text>
-    </g>
-
-    <!-- User Program RAM (PAGE) -->
-    <g transform="translate(8, 150)">
-      <rect width="96" height="34" rx="3" fill="#022c22" stroke="#14b8a6" stroke-width="1"/>
-      <text x="48" y="14" fill="#5eead4" font-size="7.5" font-family="monospace" font-weight="700" text-anchor="middle">PAGE: &amp;0E00</text>
-      <text x="48" y="26" fill="#2dd4bf" font-size="7" font-family="sans-serif" text-anchor="middle">User BASIC Code</text>
-    </g>
-
-    <!-- Zero Page & Stack (&0000-&01FF) -->
-    <g transform="translate(8, 190)">
-      <rect width="96" height="34" rx="3" fill="#311042" stroke="#d946ef" stroke-width="1"/>
-      <text x="48" y="14" fill="#f0abfc" font-size="7.5" font-family="monospace" font-weight="700" text-anchor="middle">&amp;0000 - &amp;01FF</text>
-      <text x="48" y="26" fill="#e879f9" font-size="7" font-family="sans-serif" text-anchor="middle">Zero Page &amp; Stack</text>
+    <!-- Interactive Clock Frequency Deck -->
+    <g transform="translate(8, 200)">
+      <text x="0" y="8" fill="#94a3b8" font-size="7.2" font-family="monospace" font-weight="700">CLOCK &amp; CYCLES</text>
+      <g id="btn-clk-down" cursor="pointer" data-pedagogical="Decrease 6502 clock speed (-0.5 MHz)">
+        <rect x="0" y="11" width="20" height="18" rx="3" fill="#1e293b" stroke="#475569" stroke-width="1"/>
+        <text x="10" y="23.5" fill="#e2e8f0" font-size="11" font-family="monospace" font-weight="900" text-anchor="middle">−</text>
+      </g>
+      <rect x="23" y="11" width="66" height="18" rx="3" fill="#020617" stroke="#10b981" stroke-width="1"/>
+      <text id="clock-freq-val" x="56" y="23.5" fill="#34d399" font-size="9.5" font-family="monospace" font-weight="900" text-anchor="middle">2.00 MHz</text>
+      <g id="btn-clk-up" cursor="pointer" data-pedagogical="Overclock 6502 CPU (+0.5 MHz)">
+        <rect x="92" y="11" width="20" height="18" rx="3" fill="#1e293b" stroke="#475569" stroke-width="1"/>
+        <text x="102" y="23.5" fill="#e2e8f0" font-size="11" font-family="monospace" font-weight="900" text-anchor="middle">+</text>
+      </g>
+      <text id="cycle-count-val" x="56" y="42" fill="#64748b" font-size="7.2" font-family="monospace" font-weight="700" text-anchor="middle">0 cycles • 1981</text>
     </g>
   </g>
 
   <!-- ========================================== -->
-  <!-- 6. BOTTOM PEDAGOGICAL BANNER & HOTSPOTS   -->
+  <!-- 2. MICROVITE 1431 CUB CRT MONITOR (CENTER) -->
   <!-- ========================================== -->
-  <g id="bottom-status-bar" transform="translate(24, 452)">
-    <text x="0" y="12" fill="#94a3b8" font-size="10" font-family="sans-serif" font-weight="700">
-      🎓 St Joseph's Computing Laboratory: <tspan fill="#38bdf8">1981 Acorn BBC Microcomputer Model B</tspan> &bull; Father of the ARM Architecture
-    </text>
-    <text x="750" y="12" fill="#22c55e" font-size="9.5" font-family="monospace" font-weight="800" text-anchor="end">
-      ● 6502 SYSTEM READY
-    </text>
+  <g id="crt-monitor" transform="translate(148, 10)">
+    <!-- Monitor Pedestal Neck -->
+    <polygon points="150,248 354,248 370,260 134,260" fill="#111827" stroke="#334155" stroke-width="1"/>
+
+    <!-- Outer Steel Cabinet -->
+    <rect x="0" y="0" width="504" height="250" rx="14" fill="url(#monitor-shell)" stroke="#475569" stroke-width="2"/>
+    <rect x="7" y="7" width="490" height="236" rx="10" fill="#0f172a" stroke="#1e293b" stroke-width="1.2"/>
+
+    <!-- Top Bezel Cooling Vents -->
+    <g stroke="#334155" stroke-width="1.3" stroke-linecap="round" opacity="0.65">
+      <line x1="170" y1="3.5" x2="195" y2="3.5"/>
+      <line x1="205" y1="3.5" x2="230" y2="3.5"/>
+      <line x1="240" y1="3.5" x2="265" y2="3.5"/>
+      <line x1="275" y1="3.5" x2="300" y2="3.5"/>
+      <line x1="310" y1="3.5" x2="335" y2="3.5"/>
+    </g>
+
+    <!-- Bottom Bezel: Microvite 1431 CUB Badge & Mode Indicator & Power LED -->
+    <rect x="20" y="222" width="104" height="14" rx="2.5" fill="#0c4a6e" fill-opacity="0.45" stroke="#0284c7" stroke-width="0.9"/>
+    <text x="72" y="232" fill="#7dd3fc" font-size="7.8" font-family="'Courier New', monospace" font-weight="900" text-anchor="middle" letter-spacing="0.8">MICROVITE 1431 CUB</text>
+
+    <!-- Active Routine / Video Mode Status Pill on Monitor Chin -->
+    <rect x="174" y="222" width="176" height="14" rx="3" fill="#020617" stroke="#334155" stroke-width="0.8"/>
+    <text id="crt-mode-badge" x="262" y="231.5" fill="#facc15" font-size="7.5" font-family="monospace" font-weight="800" text-anchor="middle">MODE 7 TELETEXT • SAA5050 • 1KB</text>
+
+    <!-- Brightness / Contrast Rotary Micro-Dials -->
+    <circle cx="436" cy="229" r="4.5" fill="#1e293b" stroke="#475569" stroke-width="1"/>
+    <line x1="436" y1="229" x2="438" y2="225.5" stroke="#94a3b8" stroke-width="1"/>
+    <circle cx="452" cy="229" r="4.5" fill="#1e293b" stroke="#475569" stroke-width="1"/>
+    <line x1="452" y1="229" x2="455" y2="227" stroke="#94a3b8" stroke-width="1"/>
+
+    <!-- Monitor Power LED -->
+    <circle cx="476" cy="229" r="3.8" fill="#22c55e" filter="url(#led-glow)"/>
+    <circle cx="476" cy="229" r="1.4" fill="#dcfce7"/>
+
+    <!-- Curved CRT Bezel Recess -->
+    <rect x="18" y="14" width="468" height="200" rx="18" fill="#020509" stroke="#334155" stroke-width="2.8"/>
+
+    <!-- CRT Phosphor Glass Tube -->
+    <rect id="crt-screen" x="23" y="19" width="458" height="190" rx="14" fill="url(#crt-tube-grad)"/>
+
+    <!-- ======================================== -->
+    <!-- 2A. BBC BASIC TERMINAL LAYER (Modes 1,2,4) -->
+    <!-- ======================================== -->
+    <g id="basic-terminal-layer" transform="translate(36, 31)" filter="url(#phosphor-glow)">
+      <!-- Authentic Acorn OS Boot Header -->
+      <text id="crt-boot-1" x="0" y="12" fill="#f8fafc" font-size="10.5" font-family="'Courier New', monospace" font-weight="800">BBC Computer 32K</text>
+      <text id="crt-boot-2" x="0" y="25" fill="#38bdf8" font-size="10" font-family="'Courier New', monospace" font-weight="700">Acorn 1770 DFS  •  BASIC II</text>
+      <line x1="0" y1="31" x2="430" y2="31" stroke="#1e3a2f" stroke-width="1"/>
+
+      <!-- 5 Clean BBC BASIC Listing Lines (Zero Overlap!) -->
+      <text id="basic-line-1" x="0" y="46" fill="#4ade80" font-size="10" font-family="'Courier New', monospace" font-weight="700">10 REM *** ST JOSEPH'S COMPUTING LAB ***</text>
+      <text id="basic-line-2" x="0" y="60" fill="#4ade80" font-size="10" font-family="'Courier New', monospace" font-weight="700">20 MODE 7 : COLOUR 130 : CLS</text>
+      <text id="basic-line-3" x="0" y="74" fill="#4ade80" font-size="10" font-family="'Courier New', monospace" font-weight="700">30 PRINT "HELLO WORLD FROM BBC BASIC!"</text>
+      <text id="basic-line-4" x="0" y="88" fill="#4ade80" font-size="10" font-family="'Courier New', monospace" font-weight="700">40 SOUND 1,-15,53,10 : REM BBC BEEP</text>
+      <text id="basic-line-5" x="0" y="102" fill="#86efac" font-size="10" font-family="'Courier New', monospace" font-weight="700">&gt;RUN</text>
+
+      <!-- Execution Output Box -->
+      <rect x="0" y="110" width="430" height="58" rx="4" fill="#031208" stroke="#14532d" stroke-width="0.9"/>
+      <g id="program-output" transform="translate(8, 123)">
+        <text id="out-line-1" x="0" y="2" fill="#facc15" font-size="10.2" font-family="'Courier New', monospace" font-weight="800">HELLO WORLD FROM BBC BASIC!</text>
+        <text id="out-line-2" x="0" y="17" fill="#38bdf8" font-size="9.8" font-family="'Courier New', monospace" font-weight="700">READY: ACORN MOS 1.20 • 32KB RAM OK</text>
+        <text id="out-prompt" x="0" y="34" fill="#4ade80" font-size="10.5" font-family="'Courier New', monospace" font-weight="800">&gt;</text>
+        <!-- Flashing Block Cursor -->
+        <rect id="screen-cursor" x="9" y="24" width="7" height="11" fill="#4ade80" opacity="0.95"/>
+        <text id="out-hint" x="24" y="33.5" fill="#64748b" font-size="8.5" font-family="'Courier New', monospace" font-weight="700">PRESS f0–f3 FOR PROGRAMS • f4 FOR MODE 1 GFX</text>
+      </g>
+
+      <!-- MODE 1 High-Res Turtle Graphics Inset (Visible only when screenMode === 1, cleanly docked top-right above output) -->
+      <g id="gfx-turtle-panel" transform="translate(316, 2)" opacity="0">
+        <rect width="114" height="102" rx="4" fill="#020617" stroke="#facc15" stroke-width="1.2"/>
+        <rect x="2" y="2" width="110" height="14" rx="2" fill="#1e3a8a"/>
+        <text x="57" y="12" fill="#fef08a" font-size="7.5" font-family="monospace" font-weight="900" text-anchor="middle">MODE 1 • 320×256</text>
+        <!-- Coordinate Axes -->
+        <line x1="12" y1="58" x2="102" y2="58" stroke="#1e293b" stroke-width="0.8"/>
+        <line x1="57" y1="22" x2="57" y2="94" stroke="#1e293b" stroke-width="0.8"/>
+        <!-- Animated BBC Turtle Spirograph -->
+        <g id="turtle-tracer" transform="rotate(0 57 58)">
+          <polygon points="57,26 85,42 85,74 57,90 29,74 29,42" fill="none" stroke="#ef4444" stroke-width="1.6"/>
+          <polygon points="57,34 78,58 57,82 36,58" fill="none" stroke="#facc15" stroke-width="1.4"/>
+          <circle cx="57" cy="58" r="14" fill="none" stroke="#38bdf8" stroke-width="1.3" stroke-dasharray="3,2"/>
+          <polygon points="57,46 62,62 52,62" fill="#22c55e"/>
+        </g>
+        <text x="57" y="99" fill="#94a3b8" font-size="6.8" font-family="monospace" text-anchor="middle">10KB SCREEN RAM</text>
+      </g>
+    </g>
+
+    <!-- ======================================== -->
+    <!-- 2B. FULL-SCREEN MODE 7 CEEFAX P100 LAYER -->
+    <!-- ======================================== -->
+    <g id="teletext-art-layer" transform="translate(31, 25)" opacity="0" pointer-events="none">
+      <rect width="442" height="178" rx="8" fill="#020604" stroke="#15803d" stroke-width="1"/>
+      <!-- Teletext Top Header Row -->
+      <text x="10" y="14" fill="#f8fafc" font-size="9.5" font-family="'Courier New', monospace" font-weight="900">P100</text>
+      <text x="72" y="14" fill="#facc15" font-size="9.5" font-family="'Courier New', monospace" font-weight="900">CEEFAX 1</text>
+      <text x="184" y="14" fill="#38bdf8" font-size="9.5" font-family="'Courier New', monospace" font-weight="900">100</text>
+      <text x="242" y="14" fill="#4ade80" font-size="9.5" font-family="'Courier New', monospace" font-weight="900">BBC MICRO</text>
+      <text id="ceefax-clock" x="432" y="14" fill="#facc15" font-size="9.5" font-family="'Courier New', monospace" font-weight="900" text-anchor="end">19:81:00</text>
+
+      <!-- Iconic Double-Height Yellow-on-Blue CEEFAX Banner -->
+      <rect x="8" y="20" width="426" height="28" fill="#1d4ed8"/>
+      <text x="221" y="39" fill="#fde047" font-size="15.5" font-family="'Courier New', monospace" font-weight="900" text-anchor="middle" letter-spacing="2">★ BBC CEEFAX  P100 ★</text>
+
+      <!-- Authentic 7-Color Teletext SAA5050 Mosaic Strip -->
+      <g transform="translate(8, 52)">
+        <rect x="0" y="0" width="60" height="10" fill="#ef4444"/>
+        <rect x="61" y="0" width="60" height="10" fill="#22c55e"/>
+        <rect x="122" y="0" width="60" height="10" fill="#facc15"/>
+        <rect x="183" y="0" width="60" height="10" fill="#3b82f6"/>
+        <rect x="244" y="0" width="60" height="10" fill="#d946ef"/>
+        <rect x="305" y="0" width="60" height="10" fill="#06b6d4"/>
+        <rect x="366" y="0" width="60" height="10" fill="#f8fafc"/>
+      </g>
+
+      <!-- Left Teletext News/Spec Column -->
+      <g transform="translate(12, 78)">
+        <text x="0" y="0" fill="#38bdf8" font-size="10" font-family="'Courier New', monospace" font-weight="900">ACORN BBC MODEL B SPECS</text>
+        <text x="0" y="16" fill="#f8fafc" font-size="9.2" font-family="'Courier New', monospace" font-weight="700">■ CPU:   MOS 6502 @ 2.00 MHz</text>
+        <text x="0" y="30" fill="#4ade80" font-size="9.2" font-family="'Courier New', monospace" font-weight="700">■ RAM:   32 KB (MODE 7 = 1 KB)</text>
+        <text x="0" y="44" fill="#facc15" font-size="9.2" font-family="'Courier New', monospace" font-weight="700">■ VIDEO: MULLARD SAA5050 ROM</text>
+        <text x="0" y="58" fill="#f472b6" font-size="9.2" font-family="'Courier New', monospace" font-weight="700">■ BASIC: SOPHIE WILSON (1981)</text>
+        <text x="0" y="72" fill="#38bdf8" font-size="9.2" font-family="'Courier New', monospace" font-weight="700">■ LEGACY: INSPIRED ARM CHIPS</text>
+      </g>
+
+      <!-- Right Teletext Mosaic Emblem Box -->
+      <g transform="translate(304, 68)">
+        <rect width="128" height="86" fill="#052e16" stroke="#22c55e" stroke-width="1.2"/>
+        <text x="64" y="14" fill="#fef08a" font-size="8" font-family="'Courier New', monospace" font-weight="900" text-anchor="middle">MODE 7 MOSAIC</text>
+        <!-- Blocky 2x3 Teletext Pixel Owl / Emblem -->
+        <g id="ceefax-emblem" transform="translate(64, 48)">
+          <rect x="-26" y="-22" width="12" height="10" fill="#ef4444"/>
+          <rect x="-12" y="-22" width="12" height="10" fill="#facc15"/>
+          <rect x="2" y="-22" width="12" height="10" fill="#22c55e"/>
+          <rect x="16" y="-22" width="10" height="10" fill="#38bdf8"/>
+          <rect x="-20" y="-10" width="40" height="10" fill="#f8fafc"/>
+          <rect x="-14" y="-8" width="6" height="6" fill="#0f172a"/>
+          <rect x="8" y="-8" width="6" height="6" fill="#0f172a"/>
+          <rect x="-26" y="2" width="52" height="10" fill="#38bdf8"/>
+          <rect x="-16" y="14" width="32" height="8" fill="#facc15"/>
+        </g>
+        <text x="64" y="81" fill="#86efac" font-size="7.2" font-family="'Courier New', monospace" font-weight="700" text-anchor="middle">40×25 CHARS • 1KB</text>
+      </g>
+
+      <!-- Teletext Fastext Bottom Colour Bar -->
+      <g transform="translate(8, 160)">
+        <rect x="0" y="0" width="104" height="12" fill="#b91c1c"/>
+        <text x="52" y="9" fill="#ffffff" font-size="7.5" font-family="monospace" font-weight="900" text-anchor="middle">f0 HELLO</text>
+        <rect x="107" y="0" width="104" height="12" fill="#15803d"/>
+        <text x="159" y="9" fill="#ffffff" font-size="7.5" font-family="monospace" font-weight="900" text-anchor="middle">f1 LOOPS</text>
+        <rect x="214" y="0" width="104" height="12" fill="#ca8a04"/>
+        <text x="266" y="9" fill="#0f172a" font-size="7.5" font-family="monospace" font-weight="900" text-anchor="middle">f2 CEEFAX</text>
+        <rect x="321" y="0" width="105" height="12" fill="#1d4ed8"/>
+        <text x="373" y="9" fill="#ffffff" font-size="7.5" font-family="monospace" font-weight="900" text-anchor="middle">f3 FIBONACCI</text>
+      </g>
+    </g>
+
+    <!-- Scanlines & Glass Glare Over CRT -->
+    <rect x="23" y="19" width="458" height="190" rx="14" fill="url(#scanlines)" pointer-events="none"/>
+    <ellipse cx="145" cy="52" rx="115" ry="26" fill="url(#crt-glass-glare)" pointer-events="none"/>
   </g>
+
+  <!-- ========================================== -->
+  <!-- 3. RIGHT PANEL: INTERACTIVE 32K MEMORY MAP -->
+  <!-- ========================================== -->
+  <g id="memory-map" transform="translate(662, 12)">
+    <rect width="128" height="252" rx="9" fill="#0b1222" fill-opacity="0.95" stroke="#334155" stroke-width="1.4"/>
+    <rect x="4" y="4" width="120" height="22" rx="5" fill="#451a03" stroke="#d97706" stroke-width="0.9"/>
+    <text x="64" y="18.5" fill="#fcd34d" font-size="8.8" font-family="'Courier New', monospace" font-weight="900" text-anchor="middle">32K MEMORY MAP</text>
+
+    <!-- 1. OS ROM Block (&C000-&FFFF 16K) -->
+    <g id="mem-os" transform="translate(8, 32)" cursor="pointer" data-pedagogical="16KB Acorn MOS Operating System ROM (&amp;C000–&amp;FFFF): keyboard, sound, screen &amp; cassette drivers">
+      <rect id="mem-os-bg" width="112" height="31" rx="4" fill="#1e1b4b" stroke="#6366f1" stroke-width="1.2"/>
+      <text x="56" y="12.5" fill="#c7d2fe" font-size="7.6" font-family="monospace" font-weight="800" text-anchor="middle">&amp;C000 – &amp;FFFF</text>
+      <text x="56" y="24" fill="#818cf8" font-size="7" font-family="sans-serif" font-weight="700" text-anchor="middle">16KB Acorn MOS ROM</text>
+    </g>
+
+    <!-- 2. Sideways BBC BASIC II ROM (&8000-&BFFF 16K) -->
+    <g id="mem-basic" transform="translate(8, 67)" cursor="pointer" data-pedagogical="16KB Sideways BBC BASIC II ROM (&amp;8000–&amp;BFFF) authored by Sophie Wilson">
+      <rect id="mem-basic-bg" width="112" height="31" rx="4" fill="#064e3b" stroke="#10b981" stroke-width="1.2"/>
+      <text x="56" y="12.5" fill="#a7f3d0" font-size="7.6" font-family="monospace" font-weight="800" text-anchor="middle">&amp;8000 – &amp;BFFF</text>
+      <text x="56" y="24" fill="#34d399" font-size="7" font-family="sans-serif" font-weight="700" text-anchor="middle">16KB BBC BASIC II</text>
+    </g>
+
+    <!-- 3. Display / Screen RAM (Dynamically responds to MODE 7 vs MODE 1!) -->
+    <g id="mem-screen" transform="translate(8, 102)" cursor="pointer" data-pedagogical="Screen Video RAM: MODE 7 uses only 1KB (&amp;7C00), whereas MODE 1 graphics needs 10KB (&amp;5800)!">
+      <rect id="screen-ram-block" width="112" height="31" rx="4" fill="#451a03" stroke="#f59e0b" stroke-width="1.4"/>
+      <text id="screen-ram-title" x="56" y="12.5" fill="#fde68a" font-size="7.6" font-family="monospace" font-weight="800" text-anchor="middle">MODE 7: 1KB RAM</text>
+      <text id="screen-ram-addr" x="56" y="24" fill="#fbbf24" font-size="7" font-family="sans-serif" font-weight="700" text-anchor="middle">HIMEM: &amp;7C00</text>
+    </g>
+
+    <!-- 4. User Program RAM (PAGE) -->
+    <g id="mem-user" transform="translate(8, 137)" cursor="pointer" data-pedagogical="User Program RAM starting at PAGE (&amp;1900 with DFS) storing your BBC BASIC code &amp; variables">
+      <rect id="mem-user-bg" width="112" height="31" rx="4" fill="#042f2e" stroke="#14b8a6" stroke-width="1.2"/>
+      <text x="56" y="12.5" fill="#99f6e4" font-size="7.6" font-family="monospace" font-weight="800" text-anchor="middle">PAGE: &amp;1900</text>
+      <text id="free-ram-val" x="56" y="24" fill="#2dd4bf" font-size="7" font-family="sans-serif" font-weight="700" text-anchor="middle">User RAM: 25 KB Free</text>
+    </g>
+
+    <!-- 5. Zero Page & Hardware Stack (&0000-&01FF) -->
+    <g id="mem-zp" transform="translate(8, 172)" cursor="pointer" data-pedagogical="Zero Page (&amp;0000–&amp;00FF) for ultra-fast 6502 addressing &amp; Hardware Stack (&amp;0100–&amp;01FF)">
+      <rect id="mem-zp-bg" width="112" height="31" rx="4" fill="#3b0764" stroke="#d946ef" stroke-width="1.2"/>
+      <text x="56" y="12.5" fill="#f5d0fe" font-size="7.6" font-family="monospace" font-weight="800" text-anchor="middle">&amp;0000 – &amp;01FF</text>
+      <text x="56" y="24" fill="#e879f9" font-size="7" font-family="sans-serif" font-weight="700" text-anchor="middle">Zero Page &amp; Stack</text>
+    </g>
+
+    <!-- Interactive Video Mode Toggle Button -->
+    <g id="btn-toggle-mode" transform="translate(8, 211)" cursor="pointer" data-pedagogical="Switch between MODE 7 Teletext (1KB RAM) and MODE 1 Graphics (10KB RAM)">
+      <rect id="btn-mode-bg" width="112" height="32" rx="6" fill="#1e3a8a" stroke="#60a5fa" stroke-width="1.3"/>
+      <text id="btn-mode-line1" x="56" y="13.5" fill="#ffffff" font-size="8" font-family="monospace" font-weight="900" text-anchor="middle">VIDEO: MODE 7</text>
+      <text id="btn-mode-line2" x="56" y="25" fill="#bfdbfe" font-size="6.8" font-family="sans-serif" font-weight="700" text-anchor="middle">Click to test MODE 1</text>
+    </g>
+  </g>
+
+  <!-- ========================================== -->
+  <!-- 4. BBC MODEL B WEDGE CHASSIS (LOWER)       -->
+  <!-- ========================================== -->
+  <g id="bbc-chassis" transform="translate(76, 268)">
+    <!-- Main Molded Cream Wedge Casing -->
+    <polygon points="18,0 630,0 648,26 648,158 0,158 0,26" fill="url(#bbc-casing-top)" stroke="#8c7f6a" stroke-width="1.5"/>
+    <!-- Front Chamfer Lip -->
+    <polygon points="0,158 648,158 642,172 6,172" fill="url(#bbc-casing-front)" stroke="#786c58" stroke-width="1.2"/>
+
+    <!-- Authentic Acorn Top Cooling Vent Louvres (Left & Right) -->
+    <g fill="#574d40" opacity="0.72">
+      <rect x="26" y="4" width="116" height="2" rx="1"/>
+      <rect x="24" y="8" width="120" height="2" rx="1"/>
+      <rect x="506" y="4" width="116" height="2" rx="1"/>
+      <rect x="504" y="8" width="120" height="2" rx="1"/>
+    </g>
+
+    <!-- Recessed Chocolate-Brown Keyboard Deck -->
+    <polygon points="36,16 612,16 620,30 620,150 28,150 28,30" fill="url(#bbc-keyboard-well)" stroke="#120e0b" stroke-width="1.6"/>
+
+    <!-- Top Strip Above Keyboard: BBC Badge (Left) + Function Key Legend Strip (Center) + 3 Red LEDs (Right) -->
+    <!-- Official BBC Microcomputer Badge -->
+    <g id="bbc-badge" transform="translate(42, 20)">
+      <rect width="170" height="19" rx="2.5" fill="url(#badge-silver)" stroke="#475569" stroke-width="0.9"/>
+      <!-- BBC 3-Box Emblem -->
+      <rect x="5" y="4" width="11" height="11" rx="1" fill="#ffffff"/>
+      <text x="10.5" y="12.5" fill="#0f172a" font-size="8.5" font-family="'Arial Black', sans-serif" font-weight="900" text-anchor="middle">B</text>
+      <rect x="18" y="4" width="11" height="11" rx="1" fill="#ffffff"/>
+      <text x="23.5" y="12.5" fill="#0f172a" font-size="8.5" font-family="'Arial Black', sans-serif" font-weight="900" text-anchor="middle">B</text>
+      <rect x="31" y="4" width="11" height="11" rx="1" fill="#ffffff"/>
+      <text x="36.5" y="12.5" fill="#0f172a" font-size="8.5" font-family="'Arial Black', sans-serif" font-weight="900" text-anchor="middle">C</text>
+      <text x="48" y="10" fill="#f8fafc" font-size="6.4" font-family="sans-serif" font-weight="800" letter-spacing="0.4">MICROCOMPUTER</text>
+      <text x="48" y="17" fill="#facc15" font-size="6.2" font-family="monospace" font-weight="900">MODEL B • 32K</text>
+    </g>
+
+    <!-- Function Key Plastic Reference Strip (Authentic BBC Clear Strip!) -->
+    <g transform="translate(222, 21)">
+      <rect width="268" height="17" rx="2" fill="#e7dec9" stroke="#8c7f6a" stroke-width="0.8"/>
+      <text x="134" y="11" fill="#1e293b" font-size="6.6" font-family="monospace" font-weight="900" text-anchor="middle">f0:HELLO  f1:LOOPS  f2:CEEFAX  f3:FIB  f4:MODE  f5/f6:CLK</text>
+    </g>
+
+    <!-- Iconic BBC Top-Right 3 Red LEDs (Cassette Motor, Caps Lock, Shift Lock) -->
+    <g id="bbc-leds" transform="translate(500, 22)">
+      <rect width="106" height="16" rx="2" fill="#17120e" stroke="#3b3128" stroke-width="0.8"/>
+      <circle id="led-motor" cx="13" cy="8" r="2.8" fill="#ef4444" filter="url(#led-glow)"/>
+      <text x="20" y="10.2" fill="#cbd5e1" font-size="5.8" font-family="sans-serif" font-weight="800">MOTOR</text>
+      <circle id="led-caps" cx="52" cy="8" r="2.8" fill="#ef4444" filter="url(#led-glow)"/>
+      <text x="59" y="10.2" fill="#cbd5e1" font-size="5.8" font-family="sans-serif" font-weight="800">CAPS</text>
+      <circle id="led-shift" cx="84" cy="8" r="2.8" fill="#7f1d1d"/>
+      <text x="90" y="10.2" fill="#94a3b8" font-size="5.8" font-family="sans-serif" font-weight="800">SHF</text>
+    </g>
+
+    <!-- ======================================== -->
+    <!-- ROW 0: ICONIC RED FUNCTION KEYS (f0-f9 + BREAK) -->
+    <!-- ======================================== -->
+    <g id="row-fn-keys" transform="translate(42, 43)">
+      <g id="key-f0" cursor="pointer" data-pedagogical="f0: Load Program 1 — Hello World &amp; BBC Sound">
+        <rect id="key-f0-bg" x="0" y="0" width="44" height="14" rx="2.5" fill="url(#red-key-grad)" stroke="#fecaca" stroke-width="1.2"/>
+        <text x="22" y="10" fill="#ffffff" font-size="7.5" font-weight="900" font-family="monospace" text-anchor="middle">f0 HELLO</text>
+      </g>
+      <g id="key-f1" cursor="pointer" data-pedagogical="f1: Load Program 2 — FOR..NEXT Loops">
+        <rect id="key-f1-bg" x="48" y="0" width="44" height="14" rx="2.5" fill="url(#red-key-grad)" stroke="#7f1d1d" stroke-width="0.9"/>
+        <text x="70" y="10" fill="#ffffff" font-size="7.5" font-weight="900" font-family="monospace" text-anchor="middle">f1 LOOP</text>
+      </g>
+      <g id="key-f2" cursor="pointer" data-pedagogical="f2: Load Program 3 — MODE 7 Ceefax Teletext">
+        <rect id="key-f2-bg" x="96" y="0" width="44" height="14" rx="2.5" fill="url(#red-key-grad)" stroke="#7f1d1d" stroke-width="0.9"/>
+        <text x="118" y="10" fill="#ffffff" font-size="7.3" font-weight="900" font-family="monospace" text-anchor="middle">f2 CEEF</text>
+      </g>
+      <g id="key-f3" cursor="pointer" data-pedagogical="f3: Load Program 4 — Fibonacci REPEAT..UNTIL">
+        <rect id="key-f3-bg" x="144" y="0" width="44" height="14" rx="2.5" fill="url(#red-key-grad)" stroke="#7f1d1d" stroke-width="0.9"/>
+        <text x="166" y="10" fill="#ffffff" font-size="7.5" font-weight="900" font-family="monospace" text-anchor="middle">f3 FIB</text>
+      </g>
+      <g id="key-f4" cursor="pointer" data-pedagogical="f4: Toggle Video Mode (MODE 7 1KB vs MODE 1 10KB)">
+        <rect id="key-f4-bg" x="192" y="0" width="44" height="14" rx="2.5" fill="url(#red-key-grad)" stroke="#7f1d1d" stroke-width="0.9"/>
+        <text x="214" y="10" fill="#ffffff" font-size="7.3" font-weight="900" font-family="monospace" text-anchor="middle">f4 MODE</text>
+      </g>
+      <g id="key-f5" cursor="pointer" data-pedagogical="f5: Slow Down 6502 Clock (-0.5 MHz)">
+        <rect x="240" y="0" width="44" height="14" rx="2.5" fill="url(#red-key-grad)" stroke="#7f1d1d" stroke-width="0.9"/>
+        <text x="262" y="10" fill="#ffffff" font-size="7.3" font-weight="900" font-family="monospace" text-anchor="middle">f5 CLK−</text>
+      </g>
+      <g id="key-f6" cursor="pointer" data-pedagogical="f6: Speed Up 6502 Clock (+0.5 MHz)">
+        <rect x="288" y="0" width="44" height="14" rx="2.5" fill="url(#red-key-grad)" stroke="#7f1d1d" stroke-width="0.9"/>
+        <text x="310" y="10" fill="#ffffff" font-size="7.3" font-weight="900" font-family="monospace" text-anchor="middle">f6 CLK+</text>
+      </g>
+      <g id="key-f7" cursor="pointer" data-pedagogical="f7: Inspect 6502 Zero Page &amp; Stack">
+        <rect x="336" y="0" width="42" height="14" rx="2.5" fill="url(#red-key-grad)" stroke="#7f1d1d" stroke-width="0.9"/>
+        <text x="357" y="10" fill="#ffffff" font-size="7.5" font-weight="900" font-family="monospace" text-anchor="middle">f7 ZP</text>
+      </g>
+      <g id="key-f8" cursor="pointer" data-pedagogical="f8: Inspect Acorn MOS OS ROM">
+        <rect x="382" y="0" width="42" height="14" rx="2.5" fill="url(#red-key-grad)" stroke="#7f1d1d" stroke-width="0.9"/>
+        <text x="403" y="10" fill="#ffffff" font-size="7.5" font-weight="900" font-family="monospace" text-anchor="middle">f8 MOS</text>
+      </g>
+      <g id="key-f9" cursor="pointer" data-pedagogical="f9: Inspect BBC BASIC II ROM">
+        <rect x="428" y="0" width="42" height="14" rx="2.5" fill="url(#red-key-grad)" stroke="#7f1d1d" stroke-width="0.9"/>
+        <text x="449" y="10" fill="#ffffff" font-size="7.5" font-weight="900" font-family="monospace" text-anchor="middle">f9 BAS</text>
+      </g>
+      <g id="key-break" cursor="pointer" data-pedagogical="BREAK: Warm-reset BBC Micro Model B to 2.00 MHz MODE 7 defaults">
+        <rect x="486" y="0" width="78" height="14" rx="2.5" fill="#991b1b" stroke="#fca5a5" stroke-width="1"/>
+        <text x="525" y="10" fill="#fef08a" font-size="7.8" font-weight="900" font-family="monospace" text-anchor="middle">BREAK (RST)</text>
+      </g>
+    </g>
+
+    <!-- ======================================== -->
+    <!-- MAIN 5-ROW ACORN KEYBOARD MATRIX         -->
+    <!-- ======================================== -->
+    <g id="keyboard-keys" transform="translate(42, 62)">
+      <!-- Row 1: ESC & Numbers -->
+      <g id="row-numbers">
+        <rect x="0" y="0" width="32" height="14" rx="2" fill="url(#char-key-grad)" stroke="#120e0b"/><text x="16" y="9.8" fill="#e2e8f0" font-size="6.8" font-family="monospace" text-anchor="middle">ESC</text>
+        <rect x="35" y="0" width="28" height="14" rx="2" fill="url(#char-key-grad)" stroke="#120e0b"/><text x="49" y="9.8" fill="#e2e8f0" font-size="6.8" font-family="monospace" text-anchor="middle">1 !</text>
+        <rect x="66" y="0" width="28" height="14" rx="2" fill="url(#char-key-grad)" stroke="#120e0b"/><text x="80" y="9.8" fill="#e2e8f0" font-size="6.8" font-family="monospace" text-anchor="middle">2 "</text>
+        <rect x="97" y="0" width="28" height="14" rx="2" fill="url(#char-key-grad)" stroke="#120e0b"/><text x="111" y="9.8" fill="#e2e8f0" font-size="6.8" font-family="monospace" text-anchor="middle">3 #</text>
+        <rect x="128" y="0" width="28" height="14" rx="2" fill="url(#char-key-grad)" stroke="#120e0b"/><text x="142" y="9.8" fill="#e2e8f0" font-size="6.8" font-family="monospace" text-anchor="middle">4 $</text>
+        <rect x="159" y="0" width="28" height="14" rx="2" fill="url(#char-key-grad)" stroke="#120e0b"/><text x="173" y="9.8" fill="#e2e8f0" font-size="6.8" font-family="monospace" text-anchor="middle">5 %</text>
+        <rect x="190" y="0" width="28" height="14" rx="2" fill="url(#char-key-grad)" stroke="#120e0b"/><text x="204" y="9.8" fill="#e2e8f0" font-size="6.8" font-family="monospace" text-anchor="middle">6 &amp;</text>
+        <rect x="221" y="0" width="28" height="14" rx="2" fill="url(#char-key-grad)" stroke="#120e0b"/><text x="235" y="9.8" fill="#e2e8f0" font-size="6.8" font-family="monospace" text-anchor="middle">7 '</text>
+        <rect x="252" y="0" width="28" height="14" rx="2" fill="url(#char-key-grad)" stroke="#120e0b"/><text x="266" y="9.8" fill="#e2e8f0" font-size="6.8" font-family="monospace" text-anchor="middle">8 (</text>
+        <rect x="283" y="0" width="28" height="14" rx="2" fill="url(#char-key-grad)" stroke="#120e0b"/><text x="297" y="9.8" fill="#e2e8f0" font-size="6.8" font-family="monospace" text-anchor="middle">9 )</text>
+        <rect x="314" y="0" width="28" height="14" rx="2" fill="url(#char-key-grad)" stroke="#120e0b"/><text x="328" y="9.8" fill="#e2e8f0" font-size="6.8" font-family="monospace" text-anchor="middle">0</text>
+        <rect x="345" y="0" width="28" height="14" rx="2" fill="url(#char-key-grad)" stroke="#120e0b"/><text x="359" y="9.8" fill="#e2e8f0" font-size="6.8" font-family="monospace" text-anchor="middle">- =</text>
+        <rect x="376" y="0" width="28" height="14" rx="2" fill="url(#char-key-grad)" stroke="#120e0b"/><text x="390" y="9.8" fill="#e2e8f0" font-size="6.8" font-family="monospace" text-anchor="middle">^ ~</text>
+        <rect x="407" y="0" width="28" height="14" rx="2" fill="url(#char-key-grad)" stroke="#120e0b"/><text x="421" y="9.8" fill="#e2e8f0" font-size="6.8" font-family="monospace" text-anchor="middle">£ \</text>
+        <rect x="438" y="0" width="46" height="14" rx="2" fill="url(#char-key-grad)" stroke="#120e0b"/><text x="461" y="9.8" fill="#e2e8f0" font-size="6.8" font-family="monospace" text-anchor="middle">COPY</text>
+        <rect x="498" y="0" width="31" height="14" rx="2" fill="url(#char-key-grad)" stroke="#120e0b"/><text x="513.5" y="9.8" fill="#e2e8f0" font-size="8" font-family="monospace" text-anchor="middle">◀</text>
+        <rect x="533" y="0" width="31" height="14" rx="2" fill="url(#char-key-grad)" stroke="#120e0b"/><text x="548.5" y="9.8" fill="#e2e8f0" font-size="8" font-family="monospace" text-anchor="middle">▶</text>
+      </g>
+
+      <!-- Row 2: TAB & QWERTY -->
+      <g id="row-qwerty" transform="translate(0, 17)">
+        <rect x="0" y="0" width="42" height="14" rx="2" fill="url(#char-key-grad)" stroke="#120e0b"/><text x="21" y="9.8" fill="#e2e8f0" font-size="6.8" font-family="monospace" text-anchor="middle">TAB</text>
+        <rect x="45" y="0" width="28" height="14" rx="2" fill="url(#char-key-grad)" stroke="#120e0b"/><text x="59" y="9.8" fill="#e2e8f0" font-size="7" font-family="monospace" text-anchor="middle">Q</text>
+        <rect x="76" y="0" width="28" height="14" rx="2" fill="url(#char-key-grad)" stroke="#120e0b"/><text x="90" y="9.8" fill="#e2e8f0" font-size="7" font-family="monospace" text-anchor="middle">W</text>
+        <rect x="107" y="0" width="28" height="14" rx="2" fill="url(#char-key-grad)" stroke="#120e0b"/><text x="121" y="9.8" fill="#e2e8f0" font-size="7" font-family="monospace" text-anchor="middle">E</text>
+        <rect x="138" y="0" width="28" height="14" rx="2" fill="url(#char-key-grad)" stroke="#120e0b"/><text x="152" y="9.8" fill="#e2e8f0" font-size="7" font-family="monospace" text-anchor="middle">R</text>
+        <rect x="169" y="0" width="28" height="14" rx="2" fill="url(#char-key-grad)" stroke="#120e0b"/><text x="183" y="9.8" fill="#e2e8f0" font-size="7" font-family="monospace" text-anchor="middle">T</text>
+        <rect x="200" y="0" width="28" height="14" rx="2" fill="url(#char-key-grad)" stroke="#120e0b"/><text x="214" y="9.8" fill="#e2e8f0" font-size="7" font-family="monospace" text-anchor="middle">Y</text>
+        <rect x="231" y="0" width="28" height="14" rx="2" fill="url(#char-key-grad)" stroke="#120e0b"/><text x="245" y="9.8" fill="#e2e8f0" font-size="7" font-family="monospace" text-anchor="middle">U</text>
+        <rect x="262" y="0" width="28" height="14" rx="2" fill="url(#char-key-grad)" stroke="#120e0b"/><text x="276" y="9.8" fill="#e2e8f0" font-size="7" font-family="monospace" text-anchor="middle">I</text>
+        <rect x="293" y="0" width="28" height="14" rx="2" fill="url(#char-key-grad)" stroke="#120e0b"/><text x="307" y="9.8" fill="#e2e8f0" font-size="7" font-family="monospace" text-anchor="middle">O</text>
+        <rect x="324" y="0" width="28" height="14" rx="2" fill="url(#char-key-grad)" stroke="#120e0b"/><text x="338" y="9.8" fill="#e2e8f0" font-size="7" font-family="monospace" text-anchor="middle">P</text>
+        <rect x="355" y="0" width="28" height="14" rx="2" fill="url(#char-key-grad)" stroke="#120e0b"/><text x="369" y="9.8" fill="#e2e8f0" font-size="7" font-family="monospace" text-anchor="middle">@</text>
+        <rect x="386" y="0" width="28" height="14" rx="2" fill="url(#char-key-grad)" stroke="#120e0b"/><text x="400" y="9.8" fill="#e2e8f0" font-size="7" font-family="monospace" text-anchor="middle">[ {</text>
+        <rect x="417" y="0" width="67" height="14" rx="2" fill="url(#char-key-grad)" stroke="#120e0b"/><text x="450.5" y="9.8" fill="#e2e8f0" font-size="6.8" font-family="monospace" text-anchor="middle">DELETE</text>
+        <rect x="498" y="0" width="66" height="14" rx="2" fill="url(#char-key-grad)" stroke="#120e0b"/><text x="531" y="9.8" fill="#e2e8f0" font-size="8" font-family="monospace" text-anchor="middle">▲</text>
+      </g>
+
+      <!-- Row 3: CTRL / ASDF / RETURN -->
+      <g id="row-asdf" transform="translate(0, 34)">
+        <rect x="0" y="0" width="52" height="14" rx="2" fill="url(#char-key-grad)" stroke="#120e0b"/><text x="26" y="9.8" fill="#e2e8f0" font-size="6.8" font-family="monospace" text-anchor="middle">CTRL</text>
+        <rect x="55" y="0" width="28" height="14" rx="2" fill="url(#char-key-grad)" stroke="#120e0b"/><text x="69" y="9.8" fill="#e2e8f0" font-size="7" font-family="monospace" text-anchor="middle">A</text>
+        <rect x="86" y="0" width="28" height="14" rx="2" fill="url(#char-key-grad)" stroke="#120e0b"/><text x="100" y="9.8" fill="#e2e8f0" font-size="7" font-family="monospace" text-anchor="middle">S</text>
+        <rect x="117" y="0" width="28" height="14" rx="2" fill="url(#char-key-grad)" stroke="#120e0b"/><text x="131" y="9.8" fill="#e2e8f0" font-size="7" font-family="monospace" text-anchor="middle">D</text>
+        <rect x="148" y="0" width="28" height="14" rx="2" fill="url(#char-key-grad)" stroke="#120e0b"/><text x="162" y="9.8" fill="#e2e8f0" font-size="7" font-family="monospace" text-anchor="middle">F</text>
+        <rect x="179" y="0" width="28" height="14" rx="2" fill="url(#char-key-grad)" stroke="#120e0b"/><text x="193" y="9.8" fill="#e2e8f0" font-size="7" font-family="monospace" text-anchor="middle">G</text>
+        <rect x="210" y="0" width="28" height="14" rx="2" fill="url(#char-key-grad)" stroke="#120e0b"/><text x="224" y="9.8" fill="#e2e8f0" font-size="7" font-family="monospace" text-anchor="middle">H</text>
+        <rect x="241" y="0" width="28" height="14" rx="2" fill="url(#char-key-grad)" stroke="#120e0b"/><text x="255" y="9.8" fill="#e2e8f0" font-size="7" font-family="monospace" text-anchor="middle">J</text>
+        <rect x="272" y="0" width="28" height="14" rx="2" fill="url(#char-key-grad)" stroke="#120e0b"/><text x="286" y="9.8" fill="#e2e8f0" font-size="7" font-family="monospace" text-anchor="middle">K</text>
+        <rect x="303" y="0" width="28" height="14" rx="2" fill="url(#char-key-grad)" stroke="#120e0b"/><text x="317" y="9.8" fill="#e2e8f0" font-size="7" font-family="monospace" text-anchor="middle">L</text>
+        <rect x="334" y="0" width="28" height="14" rx="2" fill="url(#char-key-grad)" stroke="#120e0b"/><text x="348" y="9.8" fill="#e2e8f0" font-size="7" font-family="monospace" text-anchor="middle">; +</text>
+        <rect x="365" y="0" width="28" height="14" rx="2" fill="url(#char-key-grad)" stroke="#120e0b"/><text x="379" y="9.8" fill="#e2e8f0" font-size="7" font-family="monospace" text-anchor="middle">: *</text>
+        <rect x="396" y="0" width="24" height="14" rx="2" fill="url(#char-key-grad)" stroke="#120e0b"/><text x="408" y="9.8" fill="#e2e8f0" font-size="7" font-family="monospace" text-anchor="middle">]</text>
+        <!-- Clickable RETURN key: runs next BBC BASIC demo -->
+        <g id="key-return" cursor="pointer" data-pedagogical="RETURN: Execute next BBC BASIC program routine">
+          <rect x="423" y="0" width="61" height="31" rx="2.5" fill="url(#char-key-grad)" stroke="#64748b" stroke-width="1"/>
+          <text x="453.5" y="18.5" fill="#fde047" font-size="7.8" font-family="monospace" font-weight="900" text-anchor="middle">RETURN</text>
+        </g>
+        <rect x="498" y="0" width="66" height="14" rx="2" fill="url(#char-key-grad)" stroke="#120e0b"/><text x="531" y="9.8" fill="#e2e8f0" font-size="8" font-family="monospace" text-anchor="middle">▼</text>
+      </g>
+
+      <!-- Row 4: SHIFT / ZXCV -->
+      <g id="row-zxcv" transform="translate(0, 51)">
+        <rect x="0" y="0" width="64" height="14" rx="2" fill="url(#char-key-grad)" stroke="#120e0b"/><text x="32" y="9.8" fill="#e2e8f0" font-size="6.8" font-family="monospace" text-anchor="middle">SHIFT</text>
+        <rect x="67" y="0" width="28" height="14" rx="2" fill="url(#char-key-grad)" stroke="#120e0b"/><text x="81" y="9.8" fill="#e2e8f0" font-size="7" font-family="monospace" text-anchor="middle">Z</text>
+        <rect x="98" y="0" width="28" height="14" rx="2" fill="url(#char-key-grad)" stroke="#120e0b"/><text x="112" y="9.8" fill="#e2e8f0" font-size="7" font-family="monospace" text-anchor="middle">X</text>
+        <rect x="129" y="0" width="28" height="14" rx="2" fill="url(#char-key-grad)" stroke="#120e0b"/><text x="143" y="9.8" fill="#e2e8f0" font-size="7" font-family="monospace" text-anchor="middle">C</text>
+        <rect x="160" y="0" width="28" height="14" rx="2" fill="url(#char-key-grad)" stroke="#120e0b"/><text x="174" y="9.8" fill="#e2e8f0" font-size="7" font-family="monospace" text-anchor="middle">V</text>
+        <rect x="191" y="0" width="28" height="14" rx="2" fill="url(#char-key-grad)" stroke="#120e0b"/><text x="205" y="9.8" fill="#e2e8f0" font-size="7" font-family="monospace" text-anchor="middle">B</text>
+        <rect x="222" y="0" width="28" height="14" rx="2" fill="url(#char-key-grad)" stroke="#120e0b"/><text x="236" y="9.8" fill="#e2e8f0" font-size="7" font-family="monospace" text-anchor="middle">N</text>
+        <rect x="253" y="0" width="28" height="14" rx="2" fill="url(#char-key-grad)" stroke="#120e0b"/><text x="267" y="9.8" fill="#e2e8f0" font-size="7" font-family="monospace" text-anchor="middle">M</text>
+        <rect x="284" y="0" width="28" height="14" rx="2" fill="url(#char-key-grad)" stroke="#120e0b"/><text x="298" y="9.8" fill="#e2e8f0" font-size="7" font-family="monospace" text-anchor="middle">, &lt;</text>
+        <rect x="315" y="0" width="28" height="14" rx="2" fill="url(#char-key-grad)" stroke="#120e0b"/><text x="329" y="9.8" fill="#e2e8f0" font-size="7" font-family="monospace" text-anchor="middle">. &gt;</text>
+        <rect x="346" y="0" width="28" height="14" rx="2" fill="url(#char-key-grad)" stroke="#120e0b"/><text x="360" y="9.8" fill="#e2e8f0" font-size="7" font-family="monospace" text-anchor="middle">/ ?</text>
+        <rect x="377" y="0" width="43" height="14" rx="2" fill="url(#char-key-grad)" stroke="#120e0b"/><text x="398.5" y="9.8" fill="#e2e8f0" font-size="6.8" font-family="monospace" text-anchor="middle">SHIFT</text>
+        <rect x="498" y="0" width="66" height="14" rx="2" fill="url(#char-key-grad)" stroke="#120e0b"/><text x="531" y="9.8" fill="#94a3b8" font-size="6.5" font-family="monospace" text-anchor="middle">ACORN 1981</text>
+      </g>
+
+      <!-- Row 5: CAPS LOCK, Spacebar (clickable!), SHIFT LOCK -->
+      <g id="row-space" transform="translate(0, 68)">
+        <rect x="0" y="0" width="64" height="15" rx="2" fill="url(#char-key-grad)" stroke="#120e0b"/><text x="32" y="10.2" fill="#e2e8f0" font-size="6.6" font-family="monospace" text-anchor="middle">CAPS LOCK</text>
+        <g id="key-spacebar" cursor="pointer" data-pedagogical="Spacebar: Cycle BBC BASIC program routines (1→2→3→4)">
+          <rect x="68" y="0" width="346" height="15" rx="2.5" fill="url(#space-key-grad)" stroke="#475569" stroke-width="0.9"/>
+          <text x="241" y="10.2" fill="#94a3b8" font-size="6.8" font-family="monospace" font-weight="700" text-anchor="middle">SPACE — CLICK TO CYCLE BASIC PROGRAMS</text>
+        </g>
+        <rect x="418" y="0" width="66" height="15" rx="2" fill="url(#char-key-grad)" stroke="#120e0b"/><text x="451" y="10.2" fill="#e2e8f0" font-size="6.6" font-family="monospace" text-anchor="middle">SHIFT LOCK</text>
+        <rect x="498" y="0" width="66" height="15" rx="2" fill="#1e293b" stroke="#334155"/><text x="531" y="10.2" fill="#38bdf8" font-size="6.6" font-family="monospace" font-weight="800" text-anchor="middle">6502 • 2MHz</text>
+      </g>
+    </g>
+  </g>
+
+  <!-- ========================================== -->
+  <!-- 5. BOTTOM PEDAGOGICAL STATUS BAR           -->
+  <!-- ========================================== -->
+  <rect x="0" y="448" width="800" height="32" fill="#050914" stroke="#1e293b" stroke-width="1"/>
+  <text id="status-note" x="16" y="467.5" fill="#cbd5e1" font-size="9.5" font-family="sans-serif" font-weight="700">
+    1981 Acorn BBC Micro Model B — Click red keys f0–f4 or any 32K Memory Map block to inspect hardware!
+  </text>
+  <text id="status-ready" x="784" y="467.5" fill="#22c55e" font-size="9" font-family="monospace" font-weight="900" text-anchor="end">
+    ● 6502 READY
+  </text>
 </svg>

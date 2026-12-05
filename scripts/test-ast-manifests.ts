@@ -11,6 +11,7 @@ import fs from 'fs';
 import path from 'path';
 import assert from 'assert';
 import { parseSExpr, stripSExprComments, tokenize, parseAstNode, AstParser } from '../src/utils/sexprParser';
+import { parseAstOrJson } from '../src/utils/astDataCodec';
 import { AstCompiler } from '../packages/edge-runtime/src/core/AstCompiler';
 import { VFS_CURRICULUM_SEEDS } from '../src/manifests/vfsSeedModules';
 import { SCHOOL_MANIFEST } from '../src/manifests/school';
@@ -308,19 +309,21 @@ try {
   const lessonsDir = path.resolve(manifestsDir, 'lessons');
 
   const rootManifests = [
-    'catalog.json',
-    'rag-index.json',
-    'oak-angles-triangles.json',
-    'oak-states-of-matter.json',
-    'history-ks2.json',
-    'seasonal-changes.json',
+    'catalog.ast',
+    'rag-index.ast',
+    'site-config.ast',
+    'cartridge-catalog.ast',
+    'oak-angles-triangles.ast',
+    'oak-states-of-matter.ast',
+    'history-ks2.ast',
+    'seasonal-changes.ast',
   ];
 
   for (const rm of rootManifests) {
     const fullPath = path.resolve(manifestsDir, rm);
     if (fs.existsSync(fullPath)) {
       const raw = fs.readFileSync(fullPath, 'utf-8');
-      const data = JSON.parse(raw);
+      const data = parseAstOrJson(raw);
       assert(data, `Manifest ${rm} empty`);
       stats.filesTested++;
       console.log(`  ${GREEN}✓${RESET} static/manifests/${rm}`);
@@ -329,14 +332,14 @@ try {
 
   // Scan all individual unit manifests in static/manifests/lessons/
   if (fs.existsSync(lessonsDir)) {
-    const lessonFiles = fs.readdirSync(lessonsDir).filter((f) => f.endsWith('.json'));
+    const lessonFiles = fs.readdirSync(lessonsDir).filter((f) => f.endsWith('.ast') || f.endsWith('.json'));
     console.log(`  ${CYAN}• Validating ${lessonFiles.length} Oak curriculum lesson manifests...${RESET}`);
 
     let questionsChecked = 0;
     for (const lf of lessonFiles) {
       const fullPath = path.resolve(lessonsDir, lf);
       const raw = fs.readFileSync(fullPath, 'utf-8');
-      const manifest = JSON.parse(raw);
+      const manifest = parseAstOrJson<any>(raw);
 
       // Validate core manifest structure
       assert(manifest.m, `Manifest ${lf} missing metadata (m)`);

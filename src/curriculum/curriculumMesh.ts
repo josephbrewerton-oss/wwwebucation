@@ -501,8 +501,6 @@ export async function syncMeshToIndexedDB(): Promise<void> {
   try {
     const ast = exportCurriculumMeshToSExpr();
     await saveVfsView('/manifests/curriculum-mesh.ast', ast);
-    const json = JSON.stringify(exportCurriculumMeshToJSON());
-    await saveVfsView('/manifests/curriculum-mesh.json', json);
   } catch (err) {
     console.warn('[CurriculumMesh] IndexedDB sync error:', err);
   }

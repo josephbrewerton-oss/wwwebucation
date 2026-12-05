@@ -352,14 +352,12 @@
 
         const isInPlayerSubdir = currentDir.endsWith('/player/');
         const candidateUrls = Array.from(new Set([
+          `${base}scenes.manifest.ast`,
+          isInPlayerSubdir ? './scenes.manifest.ast' : './player/scenes.manifest.ast',
+          `${repoBase}player/scenes.manifest.ast`,
           `${base}scenes.manifest.json`,
           isInPlayerSubdir ? './scenes.manifest.json' : './player/scenes.manifest.json',
-          isInPlayerSubdir ? '../scenes.manifest.json' : './scenes.manifest.json',
-          `${repoBase}player/scenes.manifest.json`,
-          `${repoBase}scenes.manifest.json`,
-          `${base}scenes-config.json`,
-          isInPlayerSubdir ? './scenes-config.json' : './player/scenes-config.json',
-          `${repoBase}player/scenes-config.json`
+          `${repoBase}player/scenes.manifest.json`
         ].filter(Boolean)));
 
         let loadedManifest = null;
@@ -409,7 +407,74 @@
       }
     },
 
-    async loadConfig(url = './scenes.manifest.json') {
+    parseAstData(input) {
+      const len = input.length;
+      let i = 0;
+      const skip = () => {
+        while (i < len) {
+          const c = input.charCodeAt(i);
+          if (c === 32 || c === 9 || c === 10 || c === 13 || c === 44) i++;
+          else if (c === 59) { while (i < len && input.charCodeAt(i) !== 10) i++; }
+          else break;
+        }
+      };
+      const readStr = () => {
+        const s = i++;
+        while (i < len) {
+          const c = input.charCodeAt(i);
+          if (c === 92) i += 2;
+          else if (c === 34) { i++; return JSON.parse(input.slice(s, i)); }
+          else i++;
+        }
+        return '';
+      };
+      const readAtom = () => {
+        const s = i;
+        while (i < len) {
+          const c = input.charCodeAt(i);
+          if (c === 32 || c === 9 || c === 10 || c === 13 || c === 40 || c === 41 || c === 91 || c === 93 || c === 59 || c === 34) break;
+          i++;
+        }
+        return input.slice(s, i);
+      };
+      const val = () => {
+        skip();
+        if (i >= len) return null;
+        const c = input.charCodeAt(i);
+        if (c === 40) {
+          i++;
+          const o = Object.create(null);
+          while (true) {
+            skip();
+            if (i >= len || input.charCodeAt(i) === 41) { i++; return Object.assign({}, o); }
+            const kRaw = input.charCodeAt(i) === 34 ? readStr() : readAtom();
+            const k = kRaw.startsWith(':') ? kRaw.slice(1) : kRaw;
+            const v = val();
+            if (k && k !== '__proto__' && k !== 'constructor' && k !== 'prototype') o[k] = v;
+          }
+        }
+        if (c === 91) {
+          i++;
+          const a = [];
+          while (true) {
+            skip();
+            if (i >= len || input.charCodeAt(i) === 93) { i++; return a; }
+            a.push(val());
+          }
+        }
+        if (c === 34) return readStr();
+        const a = readAtom();
+        if (a === 'true') return true;
+        if (a === 'false') return false;
+        if (a === 'nil' || a === 'null') return null;
+        const n = Number(a);
+        if (a.length > 0 && !Number.isNaN(n)) return n;
+        return a.startsWith(':') ? a.slice(1) : a;
+      };
+      return val();
+    },
+
+    async loadConfig(url = './scenes.manifest.ast') {
       try {
         const res = await fetch(url).catch(() => null);
         if (!res || !res.ok) return null;
@@ -423,11 +488,24 @@
           return null; // Reject SPA HTML fallbacks
         }
 
-        const config = JSON.parse(trimmed);
+        const config = trimmed.startsWith('{') ? JSON.parse(trimmed) : this.parseAstData(trimmed);
         if (config && Array.isArray(config.scenes) && config.scenes.length > 0) {
+          const curPath = (typeof window !== 'undefined' && window.location && window.location.pathname) ? window.location.pathname : '/';
+          const inPlayerDir = curPath.substring(0, curPath.lastIndexOf('/') + 1).endsWith('/player/');
+          const fromPlayerSubdir = /(?:^|\/)player\/scenes\.manifest\.(?:ast|json)(?:\?|$)/.test(url);
+          const stripParent = !inPlayerDir && fromPlayerSubdir;
           config.scenes.forEach(sc => {
             if (sc && sc.id) {
-              SceneRegistry.register(sc.id, sc);
+              if (stripParent) {
+                const norm = Object.assign({}, sc);
+                if (typeof norm.svgFile === 'string' && norm.svgFile.startsWith('../')) norm.svgFile = norm.svgFile.slice(3);
+                if (typeof norm.astFile === 'string' && norm.astFile.startsWith('../')) norm.astFile = norm.astFile.slice(3);
+                if (typeof norm.astbFile === 'string' && norm.astbFile.startsWith('../')) norm.astbFile = norm.astbFile.slice(3);
+                if (typeof norm.video === 'string' && norm.video.startsWith('../')) norm.video = '/' + norm.video.slice(3);
+                SceneRegistry.register(norm.id, norm);
+              } else {
+                SceneRegistry.register(sc.id, sc);
+              }
             }
           });
           return config;

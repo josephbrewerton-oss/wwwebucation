@@ -17,7 +17,20 @@ import {
   setUserAiConsent,
   subscribeNanoState,
 } from '../engine/nanoAvailability';
-import settingsAST from './settings.ast.json';
+import { parseAstData } from '../utils/astDataCodec';
+import settingsAstRaw from './settings.ast?raw';
+
+const settingsAST = parseAstData<{
+  id: string;
+  version: number;
+  sections: Array<{
+    id: string;
+    icon: string;
+    title: string;
+    description?: string;
+    items: any[];
+  }>;
+}>(settingsAstRaw);
 
 type TupleSetting = [
   type: 'select' | 'toggle' | 'segmented',

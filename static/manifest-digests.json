@@ -1,7 +1,7 @@
 {
   "version": "1.0.0",
-  "compositeHash": "94c18ff747a0",
-  "generatedAt": "2026-12-05T10:18:39.136Z",
+  "compositeHash": "8c7cfe6b9f49",
+  "generatedAt": "2026-12-05T10:41:26.634Z",
   "files": {
     "nano-map.ast": "568a99c10f2f08b8",
     "manifest.json": "5b581a737ccec74d",
@@ -14,7 +14,7 @@
     "player/player-ui-controls.js": "5fc004922ffed6bc",
     "player/player-ui-events.js": "343b3eb4339c75ed",
     "player/player-ui.js": "abaff9b7b5e4deb8",
-    "player/ast-registry.js": "0e2bc6804618bb44",
+    "player/ast-registry.js": "e9a23ccdede45073",
     "player/ast-registry-fallbacks.js": "9e40ac9a7eda9b33",
     "player/ast-profiler.js": "93e47cedf10f067e",
     "player/ast-audio-speech.js": "2297de54da6d41cd",
@@ -52,15 +52,14 @@
     "patterns/media-player.ast": "0b265d6009c3a742",
     "patterns/numeric.ast": "ae97bf1a5d2591ff",
     "patterns/pair-sort.ast": "c40900be04c53763",
-    "manifests/cartridge-catalog.json": "cb60efac91b8f472",
-    "manifests/catalog.json": "4938995deb191abe",
+    "manifests/cartridge-catalog.ast": "a864ccf8301b7b07",
+    "manifests/catalog.ast": "a30405addda0007e",
     "manifests/curriculum-mesh.ast": "0d07b1bd17b71ee1",
-    "manifests/curriculum-mesh.json": "82b161b8042fdf62",
-    "manifests/history-ks2.json": "7c550309d1880c07",
-    "manifests/oak-angles-triangles.json": "8d23026f8cb8fc7a",
-    "manifests/oak-states-of-matter.json": "a8d7bc12c80bd1bf",
-    "manifests/rag-index.json": "489431211fd82313",
-    "manifests/seasonal-changes.json": "7d5635d852542c40",
-    "manifests/site-config.json": "9b1b723a566fa739"
+    "manifests/history-ks2.ast": "4215bf9c47aa3c6d",
+    "manifests/oak-angles-triangles.ast": "19f3bd49e6f015d5",
+    "manifests/oak-states-of-matter.ast": "74bd88d73819ee57",
+    "manifests/rag-index.ast": "2f5778ade84c8c42",
+    "manifests/seasonal-changes.ast": "743fbea4851dd69d",
+    "manifests/site-config.ast": "596afd0719daefad"
   }
 }

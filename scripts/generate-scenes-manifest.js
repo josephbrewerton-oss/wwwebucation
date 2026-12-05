@@ -12,12 +12,13 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { serializeAstData } from './lib/ast-data-codec.mjs';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const rootDir = path.resolve(__dirname, '..');
 
-const manifestPath = path.join(rootDir, 'static', 'player', 'scenes.manifest.json');
+const manifestPath = path.join(rootDir, 'static', 'player', 'scenes.manifest.ast');
 const tsExportPath = path.join(rootDir, 'src', 'data', 'player', 'generatedScenes.ts');
 
 function extractSlot(content, regex) {
@@ -477,18 +478,13 @@ export function generateScenesManifest(options = {}) {
     return a.title.localeCompare(b.title);
   });
 
-  // 1. Output runtime JSON manifests
-  const rootOutput = {
+  // 1. Output canonical compact AST runtime manifest (replaces 4 redundant ~80KB JSON files)
+  const playerOutput = {
     version: '2.6.0',
     generatedAt: new Date().toISOString(),
     totalScenes: manifest.length,
     inputDirs: inputDirs.map((d) => path.relative(rootDir, d) || '.'),
     types: ['Sim', 'Slide', 'App', 'Film'],
-    scenes: manifest
-  };
-
-  const playerOutput = {
-    ...rootOutput,
     scenes: manifest.map((s) => ({
       ...s,
       svgFile: `../${s.svgFile}`,
@@ -498,21 +494,15 @@ export function generateScenesManifest(options = {}) {
     }))
   };
 
-  const rootJsonStr = JSON.stringify(rootOutput, null, 2) + '\n';
-  const playerJsonStr = JSON.stringify(playerOutput, null, 2) + '\n';
+  const playerAstStr = serializeAstData(playerOutput, {
+    pretty: false,
+    headerComment: "St Joseph's AST Vector Player Scene Manifest (Canonical S-Expression AST)"
+  });
 
-  fs.writeFileSync(manifestPath, playerJsonStr, 'utf8');
+  fs.writeFileSync(manifestPath, playerAstStr, 'utf8');
   console.log(`[Manifest Generator] Successfully wrote ${manifest.length} scenes to ${manifestPath}`);
 
-  const rootManifestPath = path.join(rootDir, 'static', 'scenes.manifest.json');
-  fs.writeFileSync(rootManifestPath, rootJsonStr, 'utf8');
-
-  const legacyConfigPath = path.join(rootDir, 'static', 'player', 'scenes-config.json');
-  fs.writeFileSync(legacyConfigPath, playerJsonStr, 'utf8');
-  const rootLegacyConfigPath = path.join(rootDir, 'static', 'scenes-config.json');
-  fs.writeFileSync(rootLegacyConfigPath, rootJsonStr, 'utf8');
-
-  // 2. Output manifest.oak.json
+  // 2. Output canonical compact Oak standards manifest (replaces 2 redundant ~80KB JSON files)
   const oakUnits = [];
   const seenUnits = new Set();
   manifest.forEach((m) => {
@@ -558,12 +548,13 @@ export function generateScenesManifest(options = {}) {
     }))
   };
 
-  const oakJsonStr = JSON.stringify(oakManifest, null, 2) + '\n';
-  const playerOakManifestPath = path.join(rootDir, 'static', 'player', 'manifest.oak.json');
-  const rootOakManifestPath = path.join(rootDir, 'static', 'manifest.oak.json');
-  fs.writeFileSync(playerOakManifestPath, oakJsonStr, 'utf8');
-  fs.writeFileSync(rootOakManifestPath, oakJsonStr, 'utf8');
-  console.log(`[Manifest Generator] Successfully wrote Oak manifest to ${playerOakManifestPath} and ${rootOakManifestPath}`);
+  const oakAstStr = serializeAstData(oakManifest, {
+    pretty: false,
+    headerComment: "St Joseph's Curriculum Portal & Oak Standards Manifest (AST)"
+  });
+  const playerOakManifestPath = path.join(rootDir, 'static', 'player', 'manifest.oak.ast');
+  fs.writeFileSync(playerOakManifestPath, oakAstStr, 'utf8');
+  console.log(`[Manifest Generator] Successfully wrote Oak manifest to ${playerOakManifestPath}`);
 
   // 3. Ensure any external inputDir cartridges are registered in canonical static/cartridges/
   const rootCartridgesDir = path.join(rootDir, 'static', 'cartridges');
@@ -644,7 +635,7 @@ export const PRESET_OPTIONS: ScenePresetOption[] = ${JSON.stringify(presetEntrie
   fs.writeFileSync(tsExportPath, tsContent, 'utf8');
   console.log(`[Manifest Generator] Successfully wrote ${presetEntries.length} typed presets to ${tsExportPath}`);
 
-  return rootOutput;
+  return playerOutput;
 }
 
 if (process.argv[1] && process.argv[1].endsWith('generate-scenes-manifest.js')) {

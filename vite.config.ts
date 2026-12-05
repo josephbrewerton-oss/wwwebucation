@@ -2,6 +2,7 @@ import { defineConfig } from 'vite';
 import path from 'path';
 import fs from 'fs';
 import crypto from 'crypto';
+import { serializeAstData } from './src/utils/astDataCodec';
 
 function astSceneAutoFinder(): import('vite').Plugin {
   const getControlledInputDirs = () => {
@@ -132,12 +133,27 @@ function astSceneAutoFinder(): import('vite').Plugin {
       server.middlewares.use((req, res, next) => {
         const url = req.url ? req.url.split('?')[0] : '';
         if (
+          url === '/scenes.manifest.ast' ||
+          url === '/player/scenes.manifest.ast'
+        ) {
+          const scenes = getScenes();
+          const isPlayerSub = url.startsWith('/player/');
+          const payload = isPlayerSub
+            ? toPlayerRelativePayload(scenes)
+            : {
+                version: '2.6.0',
+                generatedAt: new Date().toISOString(),
+                totalScenes: scenes.length,
+                scenes
+              };
+          res.setHeader('Content-Type', 'text/plain; charset=utf-8');
+          res.setHeader('Cache-Control', 'no-cache');
+          res.end(serializeAstData(payload));
+          return;
+        }
+        if (
           url === '/api/scenes' ||
-          url === '/player/api/scenes' ||
-          url === '/scenes.manifest.json' ||
-          url === '/scenes-config.json' ||
-          url === '/player/scenes.manifest.json' ||
-          url === '/player/scenes-config.json'
+          url === '/player/api/scenes'
         ) {
           const scenes = getScenes();
           const isPlayerSub = url.startsWith('/player/');
@@ -158,26 +174,8 @@ function astSceneAutoFinder(): import('vite').Plugin {
       });
     },
     buildStart() {
+      // Canonical static/player/scenes.manifest.ast & manifest.oak.ast are emitted by scripts/generate-scenes-manifest.js
       if (!isBuildCommand) return;
-      const scenes = getScenes();
-      const rootPayload = {
-        version: '2.6.0',
-        generatedAt: new Date().toISOString(),
-        totalScenes: scenes.length,
-        scenes
-      };
-      const playerPayload = toPlayerRelativePayload(scenes);
-
-      const staticDir = path.resolve(import.meta.dirname, 'static');
-      const playerDir = path.resolve(import.meta.dirname, 'static/player');
-      if (!fs.existsSync(playerDir)) {
-        fs.mkdirSync(playerDir, { recursive: true });
-      }
-
-      fs.writeFileSync(path.join(playerDir, 'scenes.manifest.json'), JSON.stringify(playerPayload, null, 2));
-      fs.writeFileSync(path.join(playerDir, 'scenes-config.json'), JSON.stringify(playerPayload, null, 2));
-      fs.writeFileSync(path.join(staticDir, 'scenes.manifest.json'), JSON.stringify(rootPayload, null, 2));
-      fs.writeFileSync(path.join(staticDir, 'scenes-config.json'), JSON.stringify(rootPayload, null, 2));
     }
   };
 }

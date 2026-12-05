@@ -164,13 +164,13 @@ export async function runModularArchitectureInvariants(): Promise<number> {
     assert.ok(reg && reg.hasEmbeddedFallback('pythagoras') && reg.hasEmbeddedFallback('church-tour'), 'ast-registry.js must know emergency fallback IDs without inlining ~78 KB payloads');
     assert.strictEqual(reg.get('pythagoras'), null, 'ast-registry.js must not eagerly populate pythagoras before manifest or fallback hydration');
 
-    // Hydrate from disk-generated scenes.manifest.json and verify full metadata + dynamic alias resolution
-    const manifestJson = JSON.parse(fs.readFileSync(path.join(process.cwd(), 'static', 'player', 'scenes.manifest.json'), 'utf8'));
-    for (const sc of manifestJson.scenes) {
+    // Hydrate from disk-generated scenes.manifest.ast and verify full metadata + dynamic alias resolution
+    const manifestData = reg.parseAstData(fs.readFileSync(path.join(process.cwd(), 'static', 'player', 'scenes.manifest.ast'), 'utf8'));
+    for (const sc of manifestData.scenes) {
       reg.register(sc.id, sc);
     }
     const listed = reg.list();
-    assert.strictEqual(listed.length, manifestJson.scenes.length, 'ASTSceneRegistry.list() must emit every manifest scene');
+    assert.strictEqual(listed.length, manifestData.scenes.length, 'ASTSceneRegistry.list() must emit every manifest scene');
     const churchListed = listed.find((s: any) => s.id === 'church-tour');
     assert.ok(churchListed && churchListed.type === 'Slide', 'ASTSceneRegistry.list() must preserve scene type ("Slide") for church-tour');
     assert.strictEqual(reg.normalizeId('OAK-KS2-RE-001'), 'church-tour', 'normalizeId must resolve Oak IDs dynamically from manifest without hardcoded alias tables');

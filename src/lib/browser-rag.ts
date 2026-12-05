@@ -1,6 +1,7 @@
 // src/lib/browser-rag.ts
 import { findCurriculumKnowledge } from '../data/oakCurriculumKnowledge';
 import { getAssetUrl } from '../utils/url';
+import { parseAstOrJson } from '../utils/astDataCodec';
 
 const DB_NAME = 'SchoolCurriculumRAG';
 const DB_VERSION = 1;
@@ -45,9 +46,9 @@ export async function syncCurriculumIndex(db: IDBDatabase): Promise<void> {
   if (count > 0) return;
 
   try {
-    const res = await fetch(getAssetUrl('/manifests/rag-index.json'));
+    const res = await fetch(getAssetUrl('/manifests/rag-index.ast'));
     if (!res.ok) return;
-    const indexData = await res.json();
+    const indexData = parseAstOrJson<any[]>(await res.text());
     populateStore(db, indexData);
   } catch (err) {
     console.warn('[IndexedDB Sync Warning]:', err);
@@ -131,7 +132,8 @@ export async function getLessonManifest(
 
   if (cached?.manifest) return cached.manifest;
 
-  const cleanPath = manifestPath.startsWith('/') ? manifestPath : `/${manifestPath}`;
+  const rawCleanPath = manifestPath.startsWith('/') ? manifestPath : `/${manifestPath}`;
+  const cleanPath = rawCleanPath.replace(/\.json$/i, '.ast');
   const candidates = Array.from(
     new Set([
       getAssetUrl(cleanPath),
@@ -155,7 +157,7 @@ export async function getLessonManifest(
   }
 
   if (res && res.ok) {
-    const manifest = await res.json();
+    const manifest = parseAstOrJson<any>(await res.text());
     const tx = db.transaction('ast_cache', 'readwrite');
     tx.objectStore('ast_cache').put({ id, manifest });
     return manifest;

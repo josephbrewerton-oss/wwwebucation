@@ -1,6 +1,7 @@
 // scripts/ingest-oak.ts
 import fs from 'fs';
 import path from 'path';
+import { serializeAstData } from '../src/utils/astDataCodec';
 
 /**
  * Load Custom / Decoupled Faith & Parish Curriculum
@@ -115,7 +116,7 @@ async function buildSystem() {
   // 1. Ingest Custom Faith & Parish Streams (from decoupled data file)
   const customCurriculum = loadCustomCurriculum();
   for (const item of customCurriculum) {
-    const fileName = `${item.slug}.json`;
+    const fileName = `${item.slug}.ast`;
 
     const challenges = (item.questions || []).map((q: any, index: number) => {
       const distractors = q.distractors || [];
@@ -163,7 +164,7 @@ async function buildSystem() {
       c: challenges
     };
 
-    fs.writeFileSync(path.join(lessonsDir, fileName), JSON.stringify(manifest), 'utf-8');
+    fs.writeFileSync(path.join(lessonsDir, fileName), serializeAstData(manifest), 'utf-8');
 
     catalogItems.push({
       id: item.slug,
@@ -219,7 +220,7 @@ async function buildSystem() {
           const lessonSlug = `oak-${fileSlug}-unit-${lIdx + 1}`;
           const lessonTitle = lesson.lessonTitle || lesson.unitTitle || lesson.title || `${subjectTitle} Unit ${lIdx + 1}`;
           const rawQuestions = lesson.questions || lesson.quiz || lesson.keyLearningPoints || [];
-          const outFileName = `${lessonSlug}.json`;
+          const outFileName = `${lessonSlug}.ast`;
 
           const challenges = rawQuestions.slice(0, 8).map((q: any, qIdx: number) => {
             const defaultPrompt = buildChallengePrompt(lessonTitle, subjectTitle, phaseTitle);
@@ -283,7 +284,7 @@ async function buildSystem() {
             c: challenges
           };
 
-          fs.writeFileSync(path.join(lessonsDir, outFileName), JSON.stringify(manifest), 'utf-8');
+          fs.writeFileSync(path.join(lessonsDir, outFileName), serializeAstData(manifest), 'utf-8');
 
           catalogItems.push({
             id: lessonSlug,
@@ -331,12 +332,12 @@ async function buildSystem() {
     items: catalogItems,
   };
 
-  fs.writeFileSync(path.join(manifestsDir, 'catalog.json'), JSON.stringify(masterCatalog, null, 2), 'utf-8');
-  fs.writeFileSync(path.join(manifestsDir, 'rag-index.json'), JSON.stringify(ragIndex), 'utf-8');
+  fs.writeFileSync(path.join(manifestsDir, 'catalog.ast'), serializeAstData(masterCatalog, { headerComment: 'Master Lesson Catalog (AST)' }), 'utf-8');
+  fs.writeFileSync(path.join(manifestsDir, 'rag-index.ast'), serializeAstData(ragIndex, { headerComment: 'Offline Browser RAG Search Index (AST)' }), 'utf-8');
 
   console.log(`\n🚀 Ingestion Complete!`);
-  console.log(`✨ Generated ${catalogItems.length} interactive manifests in static/manifests/lessons/`);
-  console.log(`⚡ Generated static/manifests/rag-index.json (${ragIndex.length} indexed nodes)`);
+  console.log(`✨ Generated ${catalogItems.length} interactive AST manifests in static/manifests/lessons/`);
+  console.log(`⚡ Generated static/manifests/rag-index.ast (${ragIndex.length} indexed nodes)`);
 }
 
 buildSystem();

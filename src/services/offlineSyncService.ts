@@ -2,6 +2,7 @@
 // Offline-first curriculum preloader for low-connectivity schools and emerging nations
 import { getLocalState, setLocalState } from './localStateStore';
 import { getAssetUrl } from '../utils/url';
+import { parseAstOrJson } from '../utils/astDataCodec';
 
 export interface SyncProgress {
   total: number;
@@ -69,16 +70,16 @@ export async function downloadCurriculumForOffline(
       '/img/logo.svg',
       '/img/logo.png',
       '/nano-map.ast',
-      '/manifests/rag-index.json',
+      '/manifests/rag-index.ast',
     ].map((u) => getAssetUrl(u));
 
     let totalUrls = [...coreUrls];
 
     // 2. Discover all lesson manifests from RAG index
     try {
-      const ragRes = await fetch(getAssetUrl('/manifests/rag-index.json'));
+      const ragRes = await fetch(getAssetUrl('/manifests/rag-index.ast'));
       if (ragRes.ok) {
-        const ragData = await ragRes.json();
+        const ragData = parseAstOrJson<any[]>(await ragRes.text());
         if (Array.isArray(ragData)) {
           ragData.forEach((item: any) => {
             if (item.manifestPath) {

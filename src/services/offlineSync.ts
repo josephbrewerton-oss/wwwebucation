@@ -47,12 +47,15 @@ export const CORE_OFFLINE_URLS = [
   '/patterns/numeric.ast',
   '/patterns/pair-sort.ast',
   '/patterns/harmony.ast',
-  '/manifests/catalog.json',
-  '/manifests/rag-index.json',
-  '/manifests/oak-angles-triangles.json',
-  '/manifests/oak-states-of-matter.json',
-  '/manifests/history-ks2.json',
-  '/manifests/seasonal-changes.json',
+  '/manifests/catalog.ast',
+  '/manifests/rag-index.ast',
+  '/manifests/site-config.ast',
+  '/manifests/cartridge-catalog.ast',
+  '/manifests/oak-angles-triangles.ast',
+  '/manifests/oak-states-of-matter.ast',
+  '/manifests/history-ks2.ast',
+  '/manifests/seasonal-changes.ast',
+  '/player/scenes.manifest.ast',
 ];
 
 export interface SyncProgress {

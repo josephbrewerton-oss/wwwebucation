@@ -16,10 +16,11 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
+import { parseAstOrJson } from './lib/ast-data-codec.mjs';
 
 const ROOT_DIR = process.cwd();
 const CARTRIDGES_DIR = path.join(ROOT_DIR, 'static', 'cartridges');
-const SCENES_MANIFEST_PATH = path.join(ROOT_DIR, 'static', 'player', 'scenes.manifest.json');
+const SCENES_MANIFEST_PATH = path.join(ROOT_DIR, 'static', 'player', 'scenes.manifest.ast');
 const STATIC_DIR = path.join(ROOT_DIR, 'static');
 const DIST_DIR = path.join(ROOT_DIR, 'dist');
 
@@ -162,7 +163,7 @@ function loadSceneMetadataMap() {
   const map = new Map();
   try {
     if (!fs.existsSync(SCENES_MANIFEST_PATH)) return map;
-    const raw = JSON.parse(fs.readFileSync(SCENES_MANIFEST_PATH, 'utf8'));
+    const raw = parseAstOrJson(fs.readFileSync(SCENES_MANIFEST_PATH, 'utf8'));
     const scenes = Array.isArray(raw?.scenes) ? raw.scenes : [];
     for (const scene of scenes) {
       if (scene && typeof scene.id === 'string') {
