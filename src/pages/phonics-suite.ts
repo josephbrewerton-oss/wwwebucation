@@ -17,6 +17,7 @@
  *   - src/pages/phonics-suite.ts: lightweight page orchestrator & DOM event bindings
  */
 
+import './phonics/phonics-suite.css';
 import { getBaseUrl } from '../utils/url';
 import {
   PHONICS_GRAPHEMES,

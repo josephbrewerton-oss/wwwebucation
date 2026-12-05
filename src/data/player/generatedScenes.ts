@@ -493,7 +493,7 @@ export const PRESET_OPTIONS: ScenePresetOption[] = [
     "kind": "lab",
     "isPlayableScene": true,
     "has3D": false,
-    "label": "BODMAS / BIDMAS: Forcefield Clamping & Area Physics",
+    "label": "BODMAS / BIDMAS: Area Physics, Brackets, Indices & Solve Arena",
     "stage": "KS2/KS3 MATHS",
     "oakId": "OAK-KS2-MAT-004",
     "oakUnit": "ks2-maths-arithmetic-order-operations",
@@ -504,7 +504,7 @@ export const PRESET_OPTIONS: ScenePresetOption[] = [
     "mount": "/curriculum/mathematics/bodmas",
     "section": "Mathematics & Geometry",
     "hasCheckpoints": true,
-    "checkpointCount": 1
+    "checkpointCount": 2
   },
   {
     "id": "fractions",

@@ -1,231 +1,779 @@
 <svg viewBox="0 0 800 480" xmlns="http://www.w3.org/2000/svg">
   <defs>
-    <!-- Background Ambient Glow -->
-    <radialGradient id="bodmas-bg-glow" cx="50%" cy="40%" r="65%">
-      <stop offset="0%" stop-color="#1e1b4b" stop-opacity="0.8" />
-      <stop offset="60%" stop-color="#0f172a" stop-opacity="0.95" />
-      <stop offset="100%" stop-color="#020617" stop-opacity="1" />
+    <!-- Deep Blueprint Lab Background -->
+    <radialGradient id="bodmas-bg-glow" cx="42%" cy="32%" r="72%">
+      <stop offset="0%" stop-color="#1e1b4b" />
+      <stop offset="58%" stop-color="#0f172a" />
+      <stop offset="100%" stop-color="#020617" />
     </radialGradient>
 
-    <!-- Glowing Forcefield Gradient -->
-    <linearGradient id="bodmas-clamp-grad" x1="0%" y1="0%" x2="100%" y2="0%">
-      <stop offset="0%" stop-color="#06b6d4" stop-opacity="0.9" />
-      <stop offset="50%" stop-color="#3b82f6" stop-opacity="0.9" />
-      <stop offset="100%" stop-color="#8b5cf6" stop-opacity="0.9" />
+    <!-- Forcefield Gradients -->
+    <linearGradient id="bodmas-cyan-grad" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#06b6d4" />
+      <stop offset="50%" stop-color="#38bdf8" />
+      <stop offset="100%" stop-color="#3b82f6" />
     </linearGradient>
 
-    <!-- Tile Gradients -->
+    <linearGradient id="bodmas-purple-grad" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#a855f7" />
+      <stop offset="50%" stop-color="#c084fc" />
+      <stop offset="100%" stop-color="#ec4899" />
+    </linearGradient>
+
+    <!-- Tile & Coin Gradients -->
     <linearGradient id="bodmas-tile-blue" x1="0%" y1="0%" x2="100%" y2="100%">
       <stop offset="0%" stop-color="#38bdf8" />
       <stop offset="100%" stop-color="#1d4ed8" />
     </linearGradient>
 
-    <linearGradient id="bodmas-coin-gold" x1="0%" y1="0%" x2="100%" y2="100%">
+    <linearGradient id="bodmas-tile-gold" x1="0%" y1="0%" x2="100%" y2="100%">
       <stop offset="0%" stop-color="#fde047" />
       <stop offset="100%" stop-color="#d97706" />
     </linearGradient>
 
-    <!-- Glow Filter -->
-    <filter id="bodmas-glow" x="-20%" y="-20%" width="140%" height="140%">
-      <feGaussianBlur stdDeviation="4" result="blur" />
+    <linearGradient id="bodmas-tile-amber" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#fbbf24" />
+      <stop offset="100%" stop-color="#b45309" />
+    </linearGradient>
+
+    <linearGradient id="bodmas-tile-red" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#f87171" />
+      <stop offset="100%" stop-color="#b91c1c" />
+    </linearGradient>
+
+    <!-- Subtle Soft Glow Filter -->
+    <filter id="bodmas-glow" x="-15%" y="-15%" width="130%" height="130%">
+      <feGaussianBlur stdDeviation="3" result="blur" />
       <feMerge>
         <feMergeNode in="blur" />
         <feMergeNode in="SourceGraphic" />
       </feMerge>
     </filter>
+
+    <!-- Negative-Space Dynamic Clips for Exact 1-to-1 Countable Tile Arrays -->
+    <clipPath id="bt-grid-clip">
+      <rect id="bt-clip-rect" x="0" y="0" width="150" height="112" />
+    </clipPath>
+    <clipPath id="gt-grid-clip">
+      <rect id="gt-clip-rect" x="0" y="0" width="182" height="89" />
+    </clipPath>
+    <clipPath id="bgt-grid-clip">
+      <rect id="bgt-clip-rect" x="0" y="0" width="182" height="53" />
+    </clipPath>
   </defs>
 
-  <!-- Canvas Background -->
+  <!-- Canvas Background & Subtle Blueprint Grid -->
   <rect width="800" height="480" fill="url(#bodmas-bg-glow)" />
-
-  <!-- Subtle Blueprint Grid -->
-  <g opacity="0.08" stroke="#ffffff" stroke-width="1">
-    <line x1="0" y1="80" x2="800" y2="80" />
+  <g opacity="0.06" stroke="#94a3b8" stroke-width="1">
+    <line x1="0" y1="60" x2="800" y2="60" />
     <line x1="0" y1="160" x2="800" y2="160" />
-    <line x1="0" y1="240" x2="800" y2="240" />
-    <line x1="0" y1="320" x2="800" y2="320" />
-    <line x1="0" y1="400" x2="800" y2="400" />
+    <line x1="0" y1="260" x2="800" y2="260" />
+    <line x1="0" y1="360" x2="800" y2="360" />
     <line x1="200" y1="0" x2="200" y2="480" />
     <line x1="400" y1="0" x2="400" y2="480" />
     <line x1="600" y1="0" x2="600" y2="480" />
   </g>
 
-  <!-- Top Title Bar -->
-  <g transform="translate(40, 45)">
-    <text x="0" y="0" font-family="system-ui, sans-serif" font-size="20" font-weight="900" fill="#f8fafc" letter-spacing="1">
-      ORDER OF OPERATIONS: BODMAS / BIDMAS
+  <!-- ======================================================================= -->
+  <!-- TOP HEADER & 3-MODE SWITCHER                                            -->
+  <!-- ======================================================================= -->
+  <g transform="translate(24, 12)">
+    <text x="0" y="16" font-family="system-ui, sans-serif" font-size="16" font-weight="900" fill="#f8fafc" letter-spacing="0.8">
+      BODMAS / BIDMAS LAB
     </text>
-    <text x="0" y="22" font-family="system-ui, sans-serif" font-size="12" font-weight="600" fill="#94a3b8">
-      The Mathematical Physics of Operator Precedence • Grouping Before Loose Units
+    <text x="0" y="33" font-family="system-ui, sans-serif" font-size="10.5" font-weight="600" fill="#94a3b8">
+      Order of Operations • Area Physics, Brackets, Indices &amp; Tie-Breakers
     </text>
   </g>
 
-  <!-- Big Central Mathematical Expression Container -->
-  <g transform="translate(40, 100)">
-    <!-- Dark Card Backing -->
-    <rect width="720" height="90" rx="16" fill="#0f172a" stroke="#334155" stroke-width="1.5" />
-
-    <!-- Term 1: Loose 5 -->
-    <g transform="translate(100, 56)">
-      <text font-family="system-ui, monospace" font-size="44" font-weight="900" fill="#fbbf24" text-anchor="middle">
-        5
-      </text>
-      <text y="24" font-family="system-ui, sans-serif" font-size="10" font-weight="700" fill="#d97706" text-anchor="middle">
-        (5 LOOSE UNITS)
-      </text>
+  <!-- Mode Switcher Pills -->
+  <g font-family="system-ui, sans-serif" font-size="11" font-weight="800" text-anchor="middle">
+    <g id="btn-mode-1" cursor="pointer" data-pedagogical="Area &amp; Brackets Lab: See how loose units stay separate from multiplication rectangles unless Brackets lock them together.">
+      <rect id="btn-mode-1-bg" x="408" y="13" width="116" height="32" rx="8" fill="#0369a1" stroke="#38bdf8" stroke-width="1.5" />
+      <text x="466" y="33" fill="#f8fafc">1. Area &amp; ( )</text>
     </g>
+    <g id="btn-mode-2" cursor="pointer" data-pedagogical="Powers &amp; Ties Lab: Bust the biggest BODMAS traps — Indices like 2 × 3² and equal-priority Left-to-Right rules for +/− and ×/÷.">
+      <rect id="btn-mode-2-bg" x="530" y="13" width="120" height="32" rx="8" fill="#0f172a" stroke="#334155" stroke-width="1.5" />
+      <text x="590" y="33" fill="#cbd5e1">2. Powers &amp; Ties</text>
+    </g>
+    <g id="btn-mode-3" cursor="pointer" data-pedagogical="Solve-It Arena: Test your instincts by tapping which operator fires FIRST on 4 classic BODMAS expressions.">
+      <rect id="btn-mode-3-bg" x="656" y="13" width="120" height="32" rx="8" fill="#0f172a" stroke="#334155" stroke-width="1.5" />
+      <text x="716" y="33" fill="#cbd5e1">3. Solve Arena</text>
+    </g>
+  </g>
 
-    <!-- Plus Sign -->
-    <text x="210" y="60" font-family="system-ui, monospace" font-size="38" font-weight="900" fill="#64748b" text-anchor="middle">
-      +
+  <!-- ======================================================================= -->
+  <!-- RIGHT PERSISTENT 4-TIER BODMAS PRIORITY LADDER (Always Visible)         -->
+  <!-- ======================================================================= -->
+  <g transform="translate(598, 62)" data-pedagogical="The 4-Tier BODMAS/BIDMAS Priority Ladder: Brackets first, then Orders/Indices, then Division &amp; Multiplication as an EQUAL tier (left to right), then Addition &amp; Subtraction as an EQUAL tier (left to right).">
+    <rect width="178" height="368" rx="14" fill="rgba(15, 23, 42, 0.88)" stroke="#334155" stroke-width="1.5" />
+    <text x="89" y="21" font-family="system-ui, sans-serif" font-size="11" font-weight="900" fill="#f8fafc" letter-spacing="0.8" text-anchor="middle">
+      PRIORITY LADDER
+    </text>
+    <text x="89" y="34" font-family="system-ui, sans-serif" font-size="9.5" font-weight="600" fill="#94a3b8" text-anchor="middle">
+      Highest tier fires first!
     </text>
 
-    <!-- Term 2: Magnetic Clamping Box around 3 x 4 -->
-    <g id="bodmas-clamp" transform="translate(280, 14)">
-      <!-- Animated Forcefield Border -->
-      <rect id="bodmas-clamp-border" width="260" height="62" rx="12" fill="rgba(6, 182, 212, 0.12)" stroke="url(#bodmas-clamp-grad)" stroke-width="2.5" filter="url(#bodmas-glow)" />
-      
-      <!-- Expression 3 x 4 -->
-      <g id="bodmas-expr-3x4" transform="translate(130, 42)">
-        <text font-family="system-ui, monospace" font-size="42" font-weight="900" fill="#38bdf8" text-anchor="middle">
-          3 × 4
+    <!-- Tier 1: Brackets -->
+    <g transform="translate(10, 44)" data-pedagogical="Tier 1 — Brackets ( ): Anything inside brackets acts like a sealed capsule and MUST be solved first, overriding all other operators.">
+      <rect id="ladder-t1-bg" width="158" height="62" rx="10" fill="rgba(88, 28, 135, 0.25)" stroke="#6b21a8" stroke-width="1.5" />
+      <rect id="ladder-t1-badge" x="8" y="8" width="22" height="22" rx="6" fill="#a855f7" />
+      <text x="19" y="23" font-family="system-ui, sans-serif" font-size="12" font-weight="900" fill="#ffffff" text-anchor="middle">B</text>
+      <text x="38" y="22" font-family="system-ui, sans-serif" font-size="11.5" font-weight="800" fill="#e9d5ff">Brackets</text>
+      <text x="150" y="21" font-family="system-ui, sans-serif" font-size="9" font-weight="800" fill="#c084fc" text-anchor="end">TIER 1</text>
+      <text x="10" y="48" font-family="system-ui, monospace" font-size="11" font-weight="700" fill="#d8b4fe">( 5 + 3 )   always first</text>
+    </g>
+
+    <!-- Tier 2: Orders / Indices -->
+    <g transform="translate(10, 114)" data-pedagogical="Tier 2 — Orders / Indices (x², √): Powers and square roots apply ONLY to the number directly attached to them before multiplying or adding.">
+      <rect id="ladder-t2-bg" width="158" height="62" rx="10" fill="rgba(120, 53, 15, 0.22)" stroke="#92400e" stroke-width="1.5" />
+      <rect id="ladder-t2-badge" x="8" y="8" width="22" height="22" rx="6" fill="#f59e0b" />
+      <text x="19" y="23" font-family="system-ui, sans-serif" font-size="11" font-weight="900" fill="#0f172a" text-anchor="middle">O/I</text>
+      <text x="38" y="22" font-family="system-ui, sans-serif" font-size="11.5" font-weight="800" fill="#fef3c7">Orders / Indices</text>
+      <text x="150" y="21" font-family="system-ui, sans-serif" font-size="9" font-weight="800" fill="#fbbf24" text-anchor="end">TIER 2</text>
+      <text x="10" y="48" font-family="system-ui, monospace" font-size="11" font-weight="700" fill="#fde68a">3² = 9   √16 = 4</text>
+    </g>
+
+    <!-- Tier 3: Division & Multiplication (EQUAL TIER!) -->
+    <g transform="translate(10, 184)" data-pedagogical="Tier 3 — Division &amp; Multiplication (÷ ×): EQUAL priority! Multiplication creates solid 2D areas. When both ÷ and × appear, sweep strictly LEFT to RIGHT.">
+      <rect id="ladder-t3-bg" width="158" height="66" rx="10" fill="rgba(8, 145, 178, 0.35)" stroke="#38bdf8" stroke-width="2" />
+      <rect id="ladder-t3-badge" x="8" y="8" width="32" height="22" rx="6" fill="#06b6d4" />
+      <text x="24" y="23" font-family="system-ui, sans-serif" font-size="11" font-weight="900" fill="#0f172a" text-anchor="middle">D&amp;M</text>
+      <text x="46" y="22" font-family="system-ui, sans-serif" font-size="11" font-weight="800" fill="#e0f2fe">Equal Tier!</text>
+      <text x="150" y="21" font-family="system-ui, sans-serif" font-size="9" font-weight="800" fill="#38bdf8" text-anchor="end">TIER 3</text>
+      <text x="10" y="44" font-family="system-ui, monospace" font-size="11.5" font-weight="800" fill="#7dd3fc">÷  and  ×</text>
+      <text x="10" y="58" font-family="system-ui, sans-serif" font-size="9.5" font-weight="700" fill="#bae6fd">Tie-breaker: Left → Right</text>
+    </g>
+
+    <!-- Tier 4: Addition & Subtraction (EQUAL TIER!) -->
+    <g transform="translate(10, 258)" data-pedagogical="Tier 4 — Addition &amp; Subtraction (+ −): EQUAL priority! Loose units combine last. Addition does NOT beat Subtraction — always sweep LEFT to RIGHT.">
+      <rect id="ladder-t4-bg" width="158" height="66" rx="10" fill="rgba(6, 78, 59, 0.22)" stroke="#065f46" stroke-width="1.5" />
+      <rect id="ladder-t4-badge" x="8" y="8" width="32" height="22" rx="6" fill="#10b981" />
+      <text x="24" y="23" font-family="system-ui, sans-serif" font-size="11" font-weight="900" fill="#0f172a" text-anchor="middle">A&amp;S</text>
+      <text x="46" y="22" font-family="system-ui, sans-serif" font-size="11" font-weight="800" fill="#d1fae5">Equal Tier!</text>
+      <text x="150" y="21" font-family="system-ui, sans-serif" font-size="9" font-weight="800" fill="#34d399" text-anchor="end">TIER 4</text>
+      <text x="10" y="44" font-family="system-ui, monospace" font-size="11.5" font-weight="800" fill="#6ee7b7">+  and  −</text>
+      <text x="10" y="58" font-family="system-ui, sans-serif" font-size="9.5" font-weight="700" fill="#a7f3d0">Tie-breaker: Left → Right</text>
+    </g>
+
+    <!-- Myth-Buster Footer Pill -->
+    <rect x="10" y="332" width="158" height="26" rx="6" fill="rgba(245, 158, 11, 0.14)" stroke="#b45309" stroke-width="1" />
+    <text x="89" y="349" font-family="system-ui, sans-serif" font-size="9.5" font-weight="800" fill="#fcd34d" text-anchor="middle">
+      ★ 4 Tiers, NOT 6 Steps! ★
+    </text>
+  </g>
+
+  <!-- ======================================================================= -->
+  <!-- VIEW MODE 1: INTERACTIVE AREA & BRACKETS LAB                            -->
+  <!-- ======================================================================= -->
+  <g id="view-mode-1">
+    <!-- 1A. Live Interactive Equation Card -->
+    <g transform="translate(24, 62)">
+      <rect width="560" height="90" rx="14" fill="#0f172a" stroke="#334155" stroke-width="1.5" />
+
+      <!-- UNBRACKETED EQUATION: a + [ b × c ] = total -->
+      <g id="eq-unbracketed">
+        <!-- Term a -->
+        <g transform="translate(68, 54)" data-pedagogical="Loose Addend (a): Standalone unit coins waiting outside the multiplication clamp.">
+          <text id="eq-u-a" font-family="system-ui, monospace" font-size="38" font-weight="900" fill="#fbbf24" text-anchor="middle">5</text>
+          <text y="22" font-family="system-ui, sans-serif" font-size="9" font-weight="800" fill="#d97706" text-anchor="middle">LOOSE UNITS</text>
+        </g>
+        <!-- + -->
+        <text x="136" y="56" font-family="system-ui, monospace" font-size="32" font-weight="900" fill="#64748b" text-anchor="middle">+</text>
+        <!-- Cyan Clamp around b x c -->
+        <g transform="translate(174, 13)" data-pedagogical="Multiplication Forcefield Clamp (Tier 3): Binds b × c into a solid rectangular area before loose units can be added.">
+          <rect id="eq-u-clamp-border" width="214" height="64" rx="12" fill="rgba(6, 182, 212, 0.14)" stroke="url(#bodmas-cyan-grad)" stroke-width="2.5" filter="url(#bodmas-glow)" />
+          <text id="eq-u-expr" x="107" y="42" font-family="system-ui, monospace" font-size="34" font-weight="900" fill="#38bdf8" text-anchor="middle">3 × 4</text>
+          <text id="eq-u-collapsed" x="107" y="42" opacity="0" font-family="system-ui, monospace" font-size="36" font-weight="900" fill="#4ade80" text-anchor="middle">12</text>
+          <text id="eq-u-clamp-label" x="107" y="58" font-family="system-ui, sans-serif" font-size="8.5" font-weight="800" fill="#38bdf8" letter-spacing="0.8" text-anchor="middle">TIER 3: MULTIPLY FIRST</text>
+        </g>
+        <!-- = -->
+        <text x="424" y="56" font-family="system-ui, monospace" font-size="32" font-weight="900" fill="#64748b" text-anchor="middle">=</text>
+        <!-- Result box -->
+        <g transform="translate(454, 19)">
+          <rect width="86" height="52" rx="10" fill="#1e293b" stroke="#475569" stroke-width="1.5" />
+          <text id="eq-u-result" x="43" y="37" font-family="system-ui, monospace" font-size="30" font-weight="900" fill="#4ade80" text-anchor="middle">17</text>
+        </g>
+      </g>
+
+      <!-- BRACKETED EQUATION: [ ( a + b ) ] × c = total -->
+      <g id="eq-bracketed" display="none">
+        <!-- Purple Clamp around (a + b) -->
+        <g transform="translate(22, 13)" data-pedagogical="Brackets Forcefield (Tier 1): Locks (a + b) together FIRST so all a + b rows get multiplied by c columns!">
+          <rect id="eq-b-clamp-border" width="234" height="64" rx="12" fill="rgba(168, 85, 247, 0.16)" stroke="url(#bodmas-purple-grad)" stroke-width="2.5" filter="url(#bodmas-glow)" />
+          <text id="eq-b-expr" x="117" y="42" font-family="system-ui, monospace" font-size="34" font-weight="900" fill="#e879f9" text-anchor="middle">( 5 + 3 )</text>
+          <text id="eq-b-collapsed" x="117" y="42" opacity="0" font-family="system-ui, monospace" font-size="36" font-weight="900" fill="#4ade80" text-anchor="middle">8</text>
+          <text id="eq-b-clamp-label" x="117" y="58" font-family="system-ui, sans-serif" font-size="8.5" font-weight="800" fill="#d8b4fe" letter-spacing="0.8" text-anchor="middle">TIER 1: BRACKETS FIRST!</text>
+        </g>
+        <!-- × -->
+        <text x="292" y="56" font-family="system-ui, monospace" font-size="32" font-weight="900" fill="#38bdf8" text-anchor="middle">×</text>
+        <!-- Term c -->
+        <g transform="translate(352, 54)">
+          <text id="eq-b-c" font-family="system-ui, monospace" font-size="38" font-weight="900" fill="#38bdf8" text-anchor="middle">4</text>
+          <text y="22" font-family="system-ui, sans-serif" font-size="9" font-weight="800" fill="#38bdf8" text-anchor="middle">COLUMNS</text>
+        </g>
+        <!-- = -->
+        <text x="418" y="56" font-family="system-ui, monospace" font-size="32" font-weight="900" fill="#64748b" text-anchor="middle">=</text>
+        <!-- Result box -->
+        <g transform="translate(454, 19)">
+          <rect width="86" height="52" rx="10" fill="#1e293b" stroke="#a855f7" stroke-width="1.5" />
+          <text id="eq-b-result" x="43" y="37" font-family="system-ui, monospace" font-size="30" font-weight="900" fill="#e879f9" text-anchor="middle">32</text>
+        </g>
+      </g>
+    </g>
+
+    <!-- 1B. On-Stage Interactive Controls Row (Brackets Toggle + a,b,c Steppers + 1-4 Steps) -->
+    <g transform="translate(24, 160)" font-family="system-ui, sans-serif">
+      <!-- Brackets Toggle Button -->
+      <g id="btn-toggle-brackets" cursor="pointer" data-pedagogical="Toggle Brackets ON/OFF: Watch how brackets physically pull the loose gold coins INTO the rectangle, multiplying them by every column!">
+        <rect id="btn-brackets-bg" x="0" y="0" width="166" height="32" rx="8" fill="#1e293b" stroke="#64748b" stroke-width="1.5" />
+        <text id="btn-brackets-txt" x="83" y="20" font-size="11" font-weight="800" fill="#e2e8f0" text-anchor="middle">Brackets ( ): OFF</text>
+      </g>
+
+      <!-- Stepper a (1..5) -->
+      <g transform="translate(174, 0)">
+        <rect width="86" height="32" rx="8" fill="#0f172a" stroke="#78350f" stroke-width="1.2" />
+        <g id="btn-a-dec" cursor="pointer">
+          <rect x="2" y="2" width="24" height="28" rx="6" fill="#1e293b" />
+          <text x="14" y="20" font-size="14" font-weight="900" fill="#fbbf24" text-anchor="middle">−</text>
+        </g>
+        <text id="ctrl-a-val" x="43" y="20" font-size="11" font-weight="800" fill="#fde68a" text-anchor="middle">a=5</text>
+        <g id="btn-a-inc" cursor="pointer">
+          <rect x="60" y="2" width="24" height="28" rx="6" fill="#1e293b" />
+          <text x="72" y="20" font-size="14" font-weight="900" fill="#fbbf24" text-anchor="middle">+</text>
+        </g>
+      </g>
+
+      <!-- Stepper b (1..4) -->
+      <g transform="translate(266, 0)">
+        <rect width="86" height="32" rx="8" fill="#0f172a" stroke="#1e3a8a" stroke-width="1.2" />
+        <g id="btn-b-dec" cursor="pointer">
+          <rect x="2" y="2" width="24" height="28" rx="6" fill="#1e293b" />
+          <text x="14" y="20" font-size="14" font-weight="900" fill="#38bdf8" text-anchor="middle">−</text>
+        </g>
+        <text id="ctrl-b-val" x="43" y="20" font-size="11" font-weight="800" fill="#bae6fd" text-anchor="middle">b=3</text>
+        <g id="btn-b-inc" cursor="pointer">
+          <rect x="60" y="2" width="24" height="28" rx="6" fill="#1e293b" />
+          <text x="72" y="20" font-size="14" font-weight="900" fill="#38bdf8" text-anchor="middle">+</text>
+        </g>
+      </g>
+
+      <!-- Stepper c (1..5) -->
+      <g transform="translate(358, 0)">
+        <rect width="86" height="32" rx="8" fill="#0f172a" stroke="#1e3a8a" stroke-width="1.2" />
+        <g id="btn-c-dec" cursor="pointer">
+          <rect x="2" y="2" width="24" height="28" rx="6" fill="#1e293b" />
+          <text x="14" y="20" font-size="14" font-weight="900" fill="#38bdf8" text-anchor="middle">−</text>
+        </g>
+        <text id="ctrl-c-val" x="43" y="20" font-size="11" font-weight="800" fill="#bae6fd" text-anchor="middle">c=4</text>
+        <g id="btn-c-inc" cursor="pointer">
+          <rect x="60" y="2" width="24" height="28" rx="6" fill="#1e293b" />
+          <text x="72" y="20" font-size="14" font-weight="900" fill="#38bdf8" text-anchor="middle">+</text>
+        </g>
+      </g>
+
+      <!-- Timeline Quick-Step Buttons 1-4 -->
+      <g transform="translate(452, 0)" text-anchor="middle">
+        <g id="btn-step-1" cursor="pointer">
+          <rect id="btn-step-1-bg" x="0" y="0" width="24" height="32" rx="6" fill="#0284c7" stroke="#38bdf8" stroke-width="1" />
+          <text x="12" y="20" font-size="11" font-weight="800" fill="#ffffff">1</text>
+        </g>
+        <g id="btn-step-2" cursor="pointer">
+          <rect id="btn-step-2-bg" x="28" y="0" width="24" height="32" rx="6" fill="#1e293b" stroke="#334155" stroke-width="1" />
+          <text x="40" y="20" font-size="11" font-weight="800" fill="#cbd5e1">2</text>
+        </g>
+        <g id="btn-step-3" cursor="pointer">
+          <rect id="btn-step-3-bg" x="56" y="0" width="24" height="32" rx="6" fill="#1e293b" stroke="#334155" stroke-width="1" />
+          <text x="68" y="20" font-size="11" font-weight="800" fill="#cbd5e1">3</text>
+        </g>
+        <g id="btn-step-4" cursor="pointer">
+          <rect id="btn-step-4-bg" x="84" y="0" width="24" height="32" rx="6" fill="#1e293b" stroke="#334155" stroke-width="1" />
+          <text x="96" y="20" font-size="11" font-weight="800" fill="#cbd5e1">4</text>
+        </g>
+      </g>
+    </g>
+
+    <!-- 1C. Left Concrete Visual Model Box (x=24..392, y=202..430) -->
+    <g transform="translate(24, 202)">
+      <rect width="368" height="228" rx="14" fill="rgba(15, 23, 42, 0.85)" stroke="#334155" stroke-width="1.5" />
+      <text id="m1-stage-title" x="184" y="22" font-family="system-ui, sans-serif" font-size="11.5" font-weight="800" fill="#f8fafc" text-anchor="middle">
+        5 Loose Coins + (3 × 4 = 12 Tiles) = 17 Units
+      </text>
+
+      <!-- SUB-VIEW A: UNBRACKETED (Loose Coins + Separate Rectangular Area Block) -->
+      <g id="mode1-unbracketed">
+        <!-- Loose Coins Tray (1..5 Coins) -->
+        <g transform="translate(18, 36)" data-pedagogical="Loose Units (a): These coins are added AFTER multiplication. They are NOT multiplied by c because there are no brackets around (a + b).">
+          <rect width="106" height="154" rx="10" fill="rgba(120, 53, 15, 0.18)" stroke="#92400e" stroke-width="1.2" stroke-dasharray="4 3" />
+          <text id="coin-count-lbl" x="53" y="18" font-family="system-ui, sans-serif" font-size="10.5" font-weight="800" fill="#fbbf24" text-anchor="middle">5 Loose Coins</text>
+
+          <g id="coin-1" transform="translate(32, 48)">
+            <circle r="14" fill="url(#bodmas-tile-gold)" stroke="#b45309" stroke-width="1.5" />
+            <text y="4" font-family="system-ui, monospace" font-size="11" font-weight="900" fill="#451a03" text-anchor="middle">1</text>
+          </g>
+          <g id="coin-2" transform="translate(74, 48)">
+            <circle r="14" fill="url(#bodmas-tile-gold)" stroke="#b45309" stroke-width="1.5" />
+            <text y="4" font-family="system-ui, monospace" font-size="11" font-weight="900" fill="#451a03" text-anchor="middle">2</text>
+          </g>
+          <g id="coin-3" transform="translate(32, 86)">
+            <circle r="14" fill="url(#bodmas-tile-gold)" stroke="#b45309" stroke-width="1.5" />
+            <text y="4" font-family="system-ui, monospace" font-size="11" font-weight="900" fill="#451a03" text-anchor="middle">3</text>
+          </g>
+          <g id="coin-4" transform="translate(74, 86)">
+            <circle r="14" fill="url(#bodmas-tile-gold)" stroke="#b45309" stroke-width="1.5" />
+            <text y="4" font-family="system-ui, monospace" font-size="11" font-weight="900" fill="#451a03" text-anchor="middle">4</text>
+          </g>
+          <g id="coin-5" transform="translate(53, 124)">
+            <circle r="14" fill="url(#bodmas-tile-gold)" stroke="#b45309" stroke-width="1.5" />
+            <text y="4" font-family="system-ui, monospace" font-size="11" font-weight="900" fill="#451a03" text-anchor="middle">5</text>
+          </g>
+        </g>
+
+        <!-- Plus connector -->
+        <text x="140" y="122" font-family="system-ui, monospace" font-size="24" font-weight="900" fill="#64748b" text-anchor="middle">+</text>
+
+        <!-- Solid 2D Multiplication Array (4 rows × 5 cols, dynamically clipped to factorA × factorB) -->
+        <g transform="translate(158, 42)" data-pedagogical="2D Area Array (b × c): Multiplication locks b rows by c columns into a single intact area block. Count the tiles directly!">
+          <!-- Dynamic Forcefield Hugging Exact b × c Size -->
+          <rect id="bt-frame" x="-4" y="-4" width="156" height="118" rx="10" fill="rgba(6, 182, 212, 0.10)" stroke="#38bdf8" stroke-width="2" />
+          <g clip-path="url(#bt-grid-clip)">
+            <!-- Row 1 -->
+            <rect x="0" y="0" width="34" height="32" rx="5" fill="url(#bodmas-tile-blue)" />
+            <rect x="38" y="0" width="34" height="32" rx="5" fill="url(#bodmas-tile-blue)" />
+            <rect x="76" y="0" width="34" height="32" rx="5" fill="url(#bodmas-tile-blue)" />
+            <rect x="114" y="0" width="34" height="32" rx="5" fill="url(#bodmas-tile-blue)" />
+            <rect x="152" y="0" width="34" height="32" rx="5" fill="url(#bodmas-tile-blue)" />
+            <!-- Row 2 -->
+            <rect x="0" y="38" width="34" height="32" rx="5" fill="url(#bodmas-tile-blue)" />
+            <rect x="38" y="38" width="34" height="32" rx="5" fill="url(#bodmas-tile-blue)" />
+            <rect x="76" y="38" width="34" height="32" rx="5" fill="url(#bodmas-tile-blue)" />
+            <rect x="114" y="38" width="34" height="32" rx="5" fill="url(#bodmas-tile-blue)" />
+            <rect x="152" y="38" width="34" height="32" rx="5" fill="url(#bodmas-tile-blue)" />
+            <!-- Row 3 -->
+            <rect x="0" y="76" width="34" height="32" rx="5" fill="url(#bodmas-tile-blue)" />
+            <rect x="38" y="76" width="34" height="32" rx="5" fill="url(#bodmas-tile-blue)" />
+            <rect x="76" y="76" width="34" height="32" rx="5" fill="url(#bodmas-tile-blue)" />
+            <rect x="114" y="76" width="34" height="32" rx="5" fill="url(#bodmas-tile-blue)" />
+            <rect x="152" y="76" width="34" height="32" rx="5" fill="url(#bodmas-tile-blue)" />
+            <!-- Row 4 -->
+            <rect x="0" y="114" width="34" height="32" rx="5" fill="url(#bodmas-tile-blue)" />
+            <rect x="38" y="114" width="34" height="32" rx="5" fill="url(#bodmas-tile-blue)" />
+            <rect x="76" y="114" width="34" height="32" rx="5" fill="url(#bodmas-tile-blue)" />
+            <rect x="114" y="114" width="34" height="32" rx="5" fill="url(#bodmas-tile-blue)" />
+            <rect x="152" y="114" width="34" height="32" rx="5" fill="url(#bodmas-tile-blue)" />
+          </g>
+        </g>
+
+        <text id="bt-array-lbl" x="184" y="214" font-family="system-ui, sans-serif" font-size="10.5" font-weight="700" fill="#7dd3fc" text-anchor="middle">
+          No Brackets: Coins stay loose! 5 + (3 × 4) = 17
         </text>
       </g>
 
-      <!-- Evaluated 12 Replacement (Fades in at t >= 0.75) -->
-      <g id="bodmas-expr-12" opacity="0" transform="translate(130, 42)">
-        <text font-family="system-ui, monospace" font-size="42" font-weight="900" fill="#4ade80" text-anchor="middle">
-          12
+      <!-- SUB-VIEW B: BRACKETED (Gold rows stacked flush atop Blue rows, ALL × c columns!) -->
+      <g id="mode1-bracketed" display="none">
+        <!-- Left Labels -->
+        <g transform="translate(14, 52)" font-family="system-ui, sans-serif">
+          <rect width="84" height="44" rx="8" fill="rgba(251, 191, 36, 0.14)" stroke="#d97706" stroke-width="1" />
+          <text x="42" y="18" font-size="10" font-weight="800" fill="#fbbf24" text-anchor="middle">Gold Rows</text>
+          <text id="bgt-gold-lbl" x="42" y="34" font-size="10" font-weight="700" fill="#fde68a" text-anchor="middle">5 × 4 = 20</text>
+
+          <rect y="54" width="84" height="44" rx="8" fill="rgba(56, 189, 248, 0.14)" stroke="#0284c7" stroke-width="1" />
+          <text x="42" y="72" font-size="10" font-weight="800" fill="#38bdf8" text-anchor="middle">Blue Rows</text>
+          <text id="bgt-blue-lbl" x="42" y="88" font-size="10" font-weight="700" fill="#bae6fd" text-anchor="middle">3 × 4 = 12</text>
+        </g>
+
+        <!-- Unified Stacked Rectangle Grid (up to 5 Gold rows + 4 Blue rows × 5 Cols) -->
+        <g transform="translate(114, 38)" data-pedagogical="Bracketed Area (a + b) × c: Because Brackets wrap (a + b), BOTH the a gold rows and b blue rows get repeated across all c columns!">
+          <rect id="bgt-frame" x="-4" y="-4" width="190" height="150" rx="10" fill="rgba(168, 85, 247, 0.12)" stroke="#c084fc" stroke-width="2" />
+
+          <!-- Gold Rows (a rows × c cols) -->
+          <g clip-path="url(#gt-grid-clip)">
+            <rect x="0" y="0" width="42" height="15" rx="3" fill="url(#bodmas-tile-gold)" />
+            <rect x="46" y="0" width="42" height="15" rx="3" fill="url(#bodmas-tile-gold)" />
+            <rect x="92" y="0" width="42" height="15" rx="3" fill="url(#bodmas-tile-gold)" />
+            <rect x="138" y="0" width="42" height="15" rx="3" fill="url(#bodmas-tile-gold)" />
+            <rect x="184" y="0" width="42" height="15" rx="3" fill="url(#bodmas-tile-gold)" />
+
+            <rect x="0" y="18" width="42" height="15" rx="3" fill="url(#bodmas-tile-gold)" />
+            <rect x="46" y="18" width="42" height="15" rx="3" fill="url(#bodmas-tile-gold)" />
+            <rect x="92" y="18" width="42" height="15" rx="3" fill="url(#bodmas-tile-gold)" />
+            <rect x="138" y="18" width="42" height="15" rx="3" fill="url(#bodmas-tile-gold)" />
+            <rect x="184" y="18" width="42" height="15" rx="3" fill="url(#bodmas-tile-gold)" />
+
+            <rect x="0" y="36" width="42" height="15" rx="3" fill="url(#bodmas-tile-gold)" />
+            <rect x="46" y="36" width="42" height="15" rx="3" fill="url(#bodmas-tile-gold)" />
+            <rect x="92" y="36" width="42" height="15" rx="3" fill="url(#bodmas-tile-gold)" />
+            <rect x="138" y="36" width="42" height="15" rx="3" fill="url(#bodmas-tile-gold)" />
+            <rect x="184" y="36" width="42" height="15" rx="3" fill="url(#bodmas-tile-gold)" />
+
+            <rect x="0" y="54" width="42" height="15" rx="3" fill="url(#bodmas-tile-gold)" />
+            <rect x="46" y="54" width="42" height="15" rx="3" fill="url(#bodmas-tile-gold)" />
+            <rect x="92" y="54" width="42" height="15" rx="3" fill="url(#bodmas-tile-gold)" />
+            <rect x="138" y="54" width="42" height="15" rx="3" fill="url(#bodmas-tile-gold)" />
+            <rect x="184" y="54" width="42" height="15" rx="3" fill="url(#bodmas-tile-gold)" />
+
+            <rect x="0" y="72" width="42" height="15" rx="3" fill="url(#bodmas-tile-gold)" />
+            <rect x="46" y="72" width="42" height="15" rx="3" fill="url(#bodmas-tile-gold)" />
+            <rect x="92" y="72" width="42" height="15" rx="3" fill="url(#bodmas-tile-gold)" />
+            <rect x="138" y="72" width="42" height="15" rx="3" fill="url(#bodmas-tile-gold)" />
+            <rect x="184" y="72" width="42" height="15" rx="3" fill="url(#bodmas-tile-gold)" />
+          </g>
+
+          <!-- Blue Rows (b rows × c cols, dynamically translated flush beneath Gold rows!) -->
+          <g id="bgt-blue-rows" transform="translate(0, 90)">
+            <g clip-path="url(#bgt-grid-clip)">
+              <rect x="0" y="0" width="42" height="15" rx="3" fill="url(#bodmas-tile-blue)" />
+              <rect x="46" y="0" width="42" height="15" rx="3" fill="url(#bodmas-tile-blue)" />
+              <rect x="92" y="0" width="42" height="15" rx="3" fill="url(#bodmas-tile-blue)" />
+              <rect x="138" y="0" width="42" height="15" rx="3" fill="url(#bodmas-tile-blue)" />
+              <rect x="184" y="0" width="42" height="15" rx="3" fill="url(#bodmas-tile-blue)" />
+
+              <rect x="0" y="18" width="42" height="15" rx="3" fill="url(#bodmas-tile-blue)" />
+              <rect x="46" y="18" width="42" height="15" rx="3" fill="url(#bodmas-tile-blue)" />
+              <rect x="92" y="18" width="42" height="15" rx="3" fill="url(#bodmas-tile-blue)" />
+              <rect x="138" y="18" width="42" height="15" rx="3" fill="url(#bodmas-tile-blue)" />
+              <rect x="184" y="18" width="42" height="15" rx="3" fill="url(#bodmas-tile-blue)" />
+
+              <rect x="0" y="36" width="42" height="15" rx="3" fill="url(#bodmas-tile-blue)" />
+              <rect x="46" y="36" width="42" height="15" rx="3" fill="url(#bodmas-tile-blue)" />
+              <rect x="92" y="36" width="42" height="15" rx="3" fill="url(#bodmas-tile-blue)" />
+              <rect x="138" y="36" width="42" height="15" rx="3" fill="url(#bodmas-tile-blue)" />
+              <rect x="184" y="36" width="42" height="15" rx="3" fill="url(#bodmas-tile-blue)" />
+
+              <rect x="0" y="54" width="42" height="15" rx="3" fill="url(#bodmas-tile-blue)" />
+              <rect x="46" y="54" width="42" height="15" rx="3" fill="url(#bodmas-tile-blue)" />
+              <rect x="92" y="54" width="42" height="15" rx="3" fill="url(#bodmas-tile-blue)" />
+              <rect x="138" y="54" width="42" height="15" rx="3" fill="url(#bodmas-tile-blue)" />
+              <rect x="184" y="54" width="42" height="15" rx="3" fill="url(#bodmas-tile-blue)" />
+            </g>
+          </g>
+        </g>
+
+        <text id="bgt-total-lbl" x="184" y="216" font-family="system-ui, sans-serif" font-size="10.5" font-weight="700" fill="#e9d5ff" text-anchor="middle">
+          Brackets ON: All (5 + 3) = 8 rows repeat × 4 cols = 32 tiles!
         </text>
       </g>
-
-      <!-- Forcefield Clamp Label -->
-      <text id="bodmas-clamp-label" x="130" y="58" font-family="system-ui, sans-serif" font-size="9" font-weight="800" fill="#06b6d4" letter-spacing="1" text-anchor="middle">
-        ♦ HIGH-VOLTAGE MULTIPLICATION CLAMP ♦
-      </text>
     </g>
 
-    <!-- Equals Sign -->
-    <text x="590" y="60" font-family="system-ui, monospace" font-size="38" font-weight="900" fill="#64748b" text-anchor="middle">
-      =
-    </text>
+    <!-- 1D. Right Live Proof vs Trap Card (x=402..584, y=202..430) -->
+    <g transform="translate(402, 202)" data-pedagogical="Live Step-by-Step Proof &amp; Difference Calculator: Compares the exact active expression against the opposite grouping so you can see the true tile difference.">
+      <rect id="m1-card-border" width="182" height="228" rx="14" fill="rgba(15, 23, 42, 0.9)" stroke="#22c55e" stroke-width="1.8" />
+      <text id="m1-card-title" x="91" y="24" font-family="system-ui, sans-serif" font-size="11" font-weight="900" fill="#4ade80" text-anchor="middle">
+        ✅ CORRECT ORDER
+      </text>
+      <line x1="14" y1="34" x2="168" y2="34" stroke="#334155" stroke-width="1" />
 
-    <!-- Result Target Box -->
-    <g transform="translate(625, 20)">
-      <rect width="80" height="50" rx="10" fill="#1e293b" stroke="#475569" stroke-width="1.5" />
-      <text id="bodmas-result-txt" x="40" y="36" font-family="system-ui, monospace" font-size="28" font-weight="900" fill="#94a3b8" text-anchor="middle">
-        ?
+      <text x="14" y="52" font-family="system-ui, sans-serif" font-size="9.5" font-weight="800" fill="#94a3b8">STEP 1 (HIGHEST TIER):</text>
+      <text id="m1-step1-txt" x="14" y="70" font-family="system-ui, monospace" font-size="13.5" font-weight="800" fill="#38bdf8">3 × 4 = 12</text>
+
+      <text x="14" y="92" font-family="system-ui, sans-serif" font-size="9.5" font-weight="800" fill="#94a3b8">STEP 2 (COMBINE):</text>
+      <text id="m1-step2-txt" x="14" y="110" font-family="system-ui, monospace" font-size="13.5" font-weight="800" fill="#4ade80">5 + 12 = 17</text>
+
+      <!-- Divider + Trap Comparison -->
+      <rect x="10" y="124" width="162" height="92" rx="10" fill="rgba(153, 27, 27, 0.22)" stroke="#ef4444" stroke-width="1.2" stroke-dasharray="4 3" />
+      <text id="m1-vs-header" x="91" y="142" font-family="system-ui, sans-serif" font-size="9.5" font-weight="900" fill="#fca5a5" text-anchor="middle">
+        ⚠️ LEFT-TO-RIGHT TRAP
+      </text>
+      <text id="m1-vs-eq" x="91" y="162" font-family="system-ui, monospace" font-size="12.5" font-weight="800" fill="#fecaca" text-anchor="middle">
+        (5 + 3) × 4 = 32
+      </text>
+      <text id="m1-vs-diff" x="91" y="184" font-family="system-ui, sans-serif" font-size="11" font-weight="900" fill="#f87171" text-anchor="middle">
+        Invents +15 extra tiles!
+      </text>
+      <text id="m1-vs-note" x="91" y="203" font-family="system-ui, sans-serif" font-size="9.2" font-weight="600" fill="#fca5a5" text-anchor="middle">
+        (= 5 coins × 3 extra cols)
       </text>
     </g>
   </g>
 
-  <!-- Lower Visual Concrete Representations (Stage Area) -->
-  <g transform="translate(40, 210)">
-    
-    <!-- Left: 5 Loose Gold Coins -->
-    <g transform="translate(50, 20)">
-      <text x="45" y="0" font-family="system-ui, sans-serif" font-size="12" font-weight="800" fill="#fbbf24" text-anchor="middle">
-        5 Loose Coins
+  <!-- ======================================================================= -->
+  <!-- VIEW MODE 2: POWERS/INDICES & EQUAL-PRIORITY TIE-BREAKERS               -->
+  <!-- ======================================================================= -->
+  <g id="view-mode-2" display="none">
+    <!-- Sub-case Selector Tabs -->
+    <g transform="translate(24, 62)" font-family="system-ui, sans-serif" font-size="11" font-weight="800" text-anchor="middle">
+      <g id="btn-trap-1" cursor="pointer">
+        <rect id="btn-trap-1-bg" x="0" y="0" width="182" height="32" rx="8" fill="#b45309" stroke="#fbbf24" stroke-width="1.5" />
+        <text x="91" y="20" fill="#ffffff">A. Powers: 2 × 3²</text>
+      </g>
+      <g id="btn-trap-2" cursor="pointer">
+        <rect id="btn-trap-2-bg" x="189" y="0" width="182" height="32" rx="8" fill="#0f172a" stroke="#334155" stroke-width="1.5" />
+        <text x="280" y="20" fill="#cbd5e1">B. Tie: 12 − 4 + 3</text>
+      </g>
+      <g id="btn-trap-3" cursor="pointer">
+        <rect id="btn-trap-3-bg" x="378" y="0" width="182" height="32" rx="8" fill="#0f172a" stroke="#334155" stroke-width="1.5" />
+        <text x="469" y="20" fill="#cbd5e1">C. Tie: 24 ÷ 6 × 2</text>
+      </g>
+    </g>
+
+    <!-- TRAP CASE 1: 2 × 3² = 18 vs (2 × 3)² = 36 -->
+    <g id="trap-view-1" transform="translate(24, 104)">
+      <rect width="560" height="326" rx="14" fill="rgba(15, 23, 42, 0.88)" stroke="#334155" stroke-width="1.5" />
+      <text x="280" y="28" font-family="system-ui, monospace" font-size="20" font-weight="900" fill="#fef3c7" text-anchor="middle">
+        2 × 3²  =  18   (NOT 36!)
       </text>
-      <circle cx="20" cy="30" r="14" fill="url(#bodmas-coin-gold)" stroke="#b45309" stroke-width="1.5" />
-      <circle cx="50" cy="30" r="14" fill="url(#bodmas-coin-gold)" stroke="#b45309" stroke-width="1.5" />
-      <circle cx="80" cy="30" r="14" fill="url(#bodmas-coin-gold)" stroke="#b45309" stroke-width="1.5" />
-      <circle cx="35" cy="65" r="14" fill="url(#bodmas-coin-gold)" stroke="#b45309" stroke-width="1.5" />
-      <circle cx="65" cy="65" r="14" fill="url(#bodmas-coin-gold)" stroke="#b45309" stroke-width="1.5" />
-      
-      <text x="45" y="110" font-family="system-ui, sans-serif" font-size="11" font-weight="600" fill="#94a3b8" text-anchor="middle">
-        Units cannot join a
+      <text x="280" y="46" font-family="system-ui, sans-serif" font-size="11" font-weight="600" fill="#94a3b8" text-anchor="middle">
+        Tier 2 (Indices) fires BEFORE Tier 3 (Multiplication). Only the 3 is squared!
       </text>
-      <text x="45" y="125" font-family="system-ui, sans-serif" font-size="11" font-weight="600" fill="#94a3b8" text-anchor="middle">
-        rectangle halfway!
+
+      <!-- Left Card: Correct 2 × (3²) = 18 -->
+      <g transform="translate(18, 62)" data-pedagogical="Correct Indices Order: Square 3 first (3² = 9 tiles), then double that square to get 2 × 9 = 18 tiles.">
+        <rect width="256" height="214" rx="12" fill="rgba(22, 101, 52, 0.22)" stroke="#22c55e" stroke-width="1.8" />
+        <text x="128" y="22" font-family="system-ui, sans-serif" font-size="11.5" font-weight="900" fill="#4ade80" text-anchor="middle">✅ CORRECT: 2 × (3²)</text>
+        <text x="128" y="40" font-family="system-ui, monospace" font-size="12" font-weight="800" fill="#fde68a" text-anchor="middle">Step 1: 3² = 3 × 3 = 9</text>
+        <text x="128" y="57" font-family="system-ui, monospace" font-size="12" font-weight="800" fill="#86efac" text-anchor="middle">Step 2: 2 × 9 = 18</text>
+
+        <!-- Two 3×3 Amber Squares -->
+        <g transform="translate(28, 76)">
+          <rect x="-4" y="-4" width="84" height="84" rx="8" fill="rgba(245, 158, 11, 0.14)" stroke="#fbbf24" stroke-width="1.5" />
+          <g fill="url(#bodmas-tile-amber)">
+            <rect x="0" y="0" width="22" height="22" rx="3" /><rect x="27" y="0" width="22" height="22" rx="3" /><rect x="54" y="0" width="22" height="22" rx="3" />
+            <rect x="0" y="27" width="22" height="22" rx="3" /><rect x="27" y="27" width="22" height="22" rx="3" /><rect x="54" y="27" width="22" height="22" rx="3" />
+            <rect x="0" y="54" width="22" height="22" rx="3" /><rect x="27" y="54" width="22" height="22" rx="3" /><rect x="54" y="54" width="22" height="22" rx="3" />
+          </g>
+          <text x="38" y="100" font-family="system-ui, monospace" font-size="11" font-weight="800" fill="#fbbf24" text-anchor="middle">3² = 9</text>
+        </g>
+
+        <text x="128" y="122" font-family="system-ui, monospace" font-size="20" font-weight="900" fill="#4ade80" text-anchor="middle">+</text>
+
+        <g transform="translate(152, 76)">
+          <rect x="-4" y="-4" width="84" height="84" rx="8" fill="rgba(245, 158, 11, 0.14)" stroke="#fbbf24" stroke-width="1.5" />
+          <g fill="url(#bodmas-tile-amber)">
+            <rect x="0" y="0" width="22" height="22" rx="3" /><rect x="27" y="0" width="22" height="22" rx="3" /><rect x="54" y="0" width="22" height="22" rx="3" />
+            <rect x="0" y="27" width="22" height="22" rx="3" /><rect x="27" y="27" width="22" height="22" rx="3" /><rect x="54" y="27" width="22" height="22" rx="3" />
+            <rect x="0" y="54" width="22" height="22" rx="3" /><rect x="27" y="54" width="22" height="22" rx="3" /><rect x="54" y="54" width="22" height="22" rx="3" />
+          </g>
+          <text x="38" y="100" font-family="system-ui, monospace" font-size="11" font-weight="800" fill="#fbbf24" text-anchor="middle">3² = 9</text>
+        </g>
+        <text x="128" y="201" font-family="system-ui, sans-serif" font-size="11" font-weight="800" fill="#4ade80" text-anchor="middle">Two 3×3 squares = 18 tiles!</text>
+      </g>
+
+      <!-- Right Card: Wrong (2 × 3)² = 36 -->
+      <g transform="translate(286, 62)" data-pedagogical="Classic Indices Trap: Multiplying 2 × 3 first gives 6² = 36 — a huge 6×6 square that is DOUBLE the real answer! You would need brackets (2 × 3)² to get 36.">
+        <rect width="256" height="214" rx="12" fill="rgba(153, 27, 27, 0.22)" stroke="#ef4444" stroke-width="1.5" stroke-dasharray="5 4" />
+        <text x="128" y="22" font-family="system-ui, sans-serif" font-size="11.5" font-weight="900" fill="#f87171" text-anchor="middle">❌ TRAP: (2 × 3)² = 36</text>
+        <text x="128" y="40" font-family="system-ui, monospace" font-size="12" font-weight="800" fill="#fca5a5" text-anchor="middle">Wrong: 2 × 3 = 6 first</text>
+        <text x="128" y="57" font-family="system-ui, monospace" font-size="12" font-weight="800" fill="#fca5a5" text-anchor="middle">Then 6² = 36 (2× too big!)</text>
+
+        <!-- Giant 6x6 Red Square (114×114) -->
+        <g transform="translate(71, 68)">
+          <rect x="-3" y="-3" width="120" height="120" rx="8" fill="rgba(239, 68, 68, 0.14)" stroke="#ef4444" stroke-width="1.5" />
+          <g fill="url(#bodmas-tile-red)" opacity="0.85">
+            <rect x="2" y="2" width="15" height="15" rx="2" /><rect x="21" y="2" width="15" height="15" rx="2" /><rect x="40" y="2" width="15" height="15" rx="2" /><rect x="59" y="2" width="15" height="15" rx="2" /><rect x="78" y="2" width="15" height="15" rx="2" /><rect x="97" y="2" width="15" height="15" rx="2" />
+            <rect x="2" y="21" width="15" height="15" rx="2" /><rect x="21" y="21" width="15" height="15" rx="2" /><rect x="40" y="21" width="15" height="15" rx="2" /><rect x="59" y="21" width="15" height="15" rx="2" /><rect x="78" y="21" width="15" height="15" rx="2" /><rect x="97" y="21" width="15" height="15" rx="2" />
+            <rect x="2" y="40" width="15" height="15" rx="2" /><rect x="21" y="40" width="15" height="15" rx="2" /><rect x="40" y="40" width="15" height="15" rx="2" /><rect x="59" y="40" width="15" height="15" rx="2" /><rect x="78" y="40" width="15" height="15" rx="2" /><rect x="97" y="40" width="15" height="15" rx="2" />
+            <rect x="2" y="59" width="15" height="15" rx="2" /><rect x="21" y="59" width="15" height="15" rx="2" /><rect x="40" y="59" width="15" height="15" rx="2" /><rect x="59" y="59" width="15" height="15" rx="2" /><rect x="78" y="59" width="15" height="15" rx="2" /><rect x="97" y="59" width="15" height="15" rx="2" />
+            <rect x="2" y="78" width="15" height="15" rx="2" /><rect x="21" y="78" width="15" height="15" rx="2" /><rect x="40" y="78" width="15" height="15" rx="2" /><rect x="59" y="78" width="15" height="15" rx="2" /><rect x="78" y="78" width="15" height="15" rx="2" /><rect x="97" y="78" width="15" height="15" rx="2" />
+            <rect x="2" y="97" width="15" height="15" rx="2" /><rect x="21" y="97" width="15" height="15" rx="2" /><rect x="40" y="97" width="15" height="15" rx="2" /><rect x="59" y="97" width="15" height="15" rx="2" /><rect x="78" y="97" width="15" height="15" rx="2" /><rect x="97" y="97" width="15" height="15" rx="2" />
+          </g>
+          <line x1="6" y1="6" x2="108" y2="108" stroke="#fecaca" stroke-width="3" opacity="0.7" />
+          <line x1="108" y1="6" x2="6" y2="108" stroke="#fecaca" stroke-width="3" opacity="0.7" />
+        </g>
+        <text x="128" y="201" font-family="system-ui, sans-serif" font-size="10.5" font-weight="800" fill="#fca5a5" text-anchor="middle">Needs brackets (2 × 3)² to get 36!</text>
+      </g>
+
+      <text x="280" y="304" font-family="system-ui, sans-serif" font-size="11" font-weight="700" fill="#fde68a" text-anchor="middle">
+        Golden Rule: Also remember 3² = 3 × 3 = 9 (NOT 3 × 2 = 6)!
       </text>
     </g>
 
-    <!-- Center-Right: 3x4 Rectangular Blue Tile Array -->
-    <g id="bodmas-area-group" transform="translate(240, 10)">
-      <rect width="250" height="190" rx="14" fill="rgba(30, 41, 59, 0.5)" stroke="#1e3a8a" stroke-width="1.5" />
-      <text x="125" y="24" font-family="system-ui, sans-serif" font-size="12" font-weight="800" fill="#38bdf8" text-anchor="middle">
-        3 Rows × 4 Columns = 12 Tiles
+    <!-- TRAP CASE 2: 12 − 4 + 3 = 11 (NOT 5!) -->
+    <g id="trap-view-2" transform="translate(24, 104)" display="none">
+      <rect width="560" height="326" rx="14" fill="rgba(15, 23, 42, 0.88)" stroke="#334155" stroke-width="1.5" />
+      <text x="280" y="28" font-family="system-ui, monospace" font-size="20" font-weight="900" fill="#d1fae5" text-anchor="middle">
+        12 − 4 + 3  =  11   (NOT 5!)
+      </text>
+      <text x="280" y="46" font-family="system-ui, sans-serif" font-size="11" font-weight="600" fill="#94a3b8" text-anchor="middle">
+        Myth-Buster: Addition does NOT beat Subtraction! Both share Tier 4 → sweep LEFT to RIGHT.
       </text>
 
-      <!-- 12 Tiles Grid (3 x 4) -->
-      <g transform="translate(35, 40)">
-        <!-- Row 1 -->
-        <rect x="0" y="0" width="38" height="34" rx="6" fill="url(#bodmas-tile-blue)" />
-        <rect x="46" y="0" width="38" height="34" rx="6" fill="url(#bodmas-tile-blue)" />
-        <rect x="92" y="0" width="38" height="34" rx="6" fill="url(#bodmas-tile-blue)" />
-        <rect x="138" y="0" width="38" height="34" rx="6" fill="url(#bodmas-tile-blue)" />
+      <!-- Correct Number-Line Walk -->
+      <g transform="translate(22, 64)" data-pedagogical="Equal Priority Tie-Breaker (+ and −): Start at 12, walk LEFT 4 to 8, then walk RIGHT 3 to land on 11.">
+        <rect width="516" height="122" rx="12" fill="rgba(6, 78, 59, 0.24)" stroke="#10b981" stroke-width="1.8" />
+        <text x="16" y="22" font-family="system-ui, sans-serif" font-size="11.5" font-weight="900" fill="#34d399">✅ CORRECT (LEFT → RIGHT):   (12 − 4) + 3  =  8 + 3  =  11</text>
 
-        <!-- Row 2 -->
-        <rect x="0" y="42" width="38" height="34" rx="6" fill="url(#bodmas-tile-blue)" />
-        <rect x="46" y="42" width="38" height="34" rx="6" fill="url(#bodmas-tile-blue)" />
-        <rect x="92" y="42" width="38" height="34" rx="6" fill="url(#bodmas-tile-blue)" />
-        <rect x="138" y="42" width="38" height="34" rx="6" fill="url(#bodmas-tile-blue)" />
-
-        <!-- Row 3 -->
-        <rect x="0" y="84" width="38" height="34" rx="6" fill="url(#bodmas-tile-blue)" />
-        <rect x="46" y="84" width="38" height="34" rx="6" fill="url(#bodmas-tile-blue)" />
-        <rect x="92" y="84" width="38" height="34" rx="6" fill="url(#bodmas-tile-blue)" />
-        <rect x="138" y="84" width="38" height="34" rx="6" fill="url(#bodmas-tile-blue)" />
+        <!-- Number line 4..14 (10 units across x=38..478, step 44px) -->
+        <line x1="38" y1="88" x2="478" y2="88" stroke="#64748b" stroke-width="2" />
+        <g font-family="system-ui, monospace" font-size="10.5" font-weight="700" fill="#cbd5e1" text-anchor="middle">
+          <text x="38" y="106">4</text><text x="82" y="106">5</text><text x="126" y="106">6</text>
+          <text x="170" y="106">7</text><text x="214" y="106" fill="#38bdf8" font-weight="900">8</text>
+          <text x="258" y="106">9</text><text x="302" y="106">10</text>
+          <text x="346" y="106" fill="#4ade80" font-weight="900">11</text>
+          <text x="390" y="106" fill="#fbbf24" font-weight="900">12</text><text x="434" y="106">13</text><text x="478" y="106">14</text>
+        </g>
+        <!-- Jump 1: 12 -> 8 (-4) -->
+        <path d="M 390 82 Q 302 32 214 82" fill="none" stroke="#38bdf8" stroke-width="2.5" />
+        <circle cx="390" cy="88" r="5" fill="#fbbf24" />
+        <circle cx="214" cy="88" r="5" fill="#38bdf8" />
+        <text x="302" y="49" font-family="system-ui, sans-serif" font-size="10.5" font-weight="900" fill="#38bdf8" text-anchor="middle">1st: −4 (lands on 8)</text>
+        <!-- Jump 2: 8 -> 11 (+3) -->
+        <path d="M 214 82 Q 280 54 346 82" fill="none" stroke="#4ade80" stroke-width="2.5" />
+        <circle cx="346" cy="88" r="6" fill="#4ade80" />
+        <text x="280" y="75" font-family="system-ui, sans-serif" font-size="10.5" font-weight="900" fill="#4ade80" text-anchor="middle">2nd: +3 → 11 ✓</text>
       </g>
 
-      <text x="125" y="175" font-family="system-ui, sans-serif" font-size="11" font-weight="700" fill="#93c5fd" text-anchor="middle">
-        Solid 2D Area Block (Must Stay Intact)
+      <!-- Wrong Myth Card -->
+      <g transform="translate(22, 198)">
+        <rect width="516" height="82" rx="12" fill="rgba(153, 27, 27, 0.22)" stroke="#ef4444" stroke-width="1.5" stroke-dasharray="5 4" />
+        <text x="16" y="24" font-family="system-ui, sans-serif" font-size="11.5" font-weight="900" fill="#f87171">❌ THE "A BEFORE S" MYTH:   12 − (4 + 3)  =  12 − 7  =  5</text>
+        <text x="16" y="46" font-family="system-ui, sans-serif" font-size="11" font-weight="600" fill="#fecaca">
+          Adding 4 + 3 first secretly turns "+3" into "−3" because the minus sign only belongs to 4!
+        </text>
+        <text x="16" y="66" font-family="system-ui, monospace" font-size="11" font-weight="800" fill="#fca5a5">
+          Think of signs as attached to numbers:  (+12) + (−4) + (+3)  =  11
+        </text>
+      </g>
+
+      <text x="280" y="306" font-family="system-ui, sans-serif" font-size="11" font-weight="700" fill="#6ee7b7" text-anchor="middle">
+        Tier 4 Rule: + and − are equals — always read them Left → Right!
       </text>
     </g>
 
-    <!-- Right: Cognitive Trap vs Proof Callout Box -->
-    <g transform="translate(520, 10)">
-      <!-- Trap Card (Visible during middle phase) -->
-      <g id="bodmas-trap-card" opacity="0">
-        <rect width="200" height="190" rx="14" fill="rgba(153, 27, 27, 0.2)" stroke="#ef4444" stroke-width="1.5" stroke-dasharray="4 4" />
-        <text x="100" y="28" font-family="system-ui, sans-serif" font-size="12" font-weight="900" fill="#f87171" text-anchor="middle">
-          ⚠️ THE LEFT-TO-RIGHT TRAP
+    <!-- TRAP CASE 3: 24 ÷ 6 × 2 = 8 (NOT 2!) -->
+    <g id="trap-view-3" transform="translate(24, 104)" display="none">
+      <rect width="560" height="326" rx="14" fill="rgba(15, 23, 42, 0.88)" stroke="#334155" stroke-width="1.5" />
+      <text x="280" y="28" font-family="system-ui, monospace" font-size="20" font-weight="900" fill="#bae6fd" text-anchor="middle">
+        24 ÷ 6 × 2  =  8   (NOT 2!)
+      </text>
+      <text x="280" y="46" font-family="system-ui, sans-serif" font-size="11" font-weight="600" fill="#94a3b8" text-anchor="middle">
+        Myth-Buster: Division &amp; Multiplication share Tier 3 — neither outranks the other! Go LEFT → RIGHT.
+      </text>
+
+      <!-- Correct Pipeline -->
+      <g transform="translate(22, 64)" data-pedagogical="Equal Priority Tie-Breaker (÷ and ×): First split 24 into 6 equal groups (4 each), then take 2 of those groups (4 × 2 = 8).">
+        <rect width="516" height="122" rx="12" fill="rgba(8, 145, 178, 0.22)" stroke="#38bdf8" stroke-width="1.8" />
+        <text x="16" y="22" font-family="system-ui, sans-serif" font-size="11.5" font-weight="900" fill="#38bdf8">✅ CORRECT (LEFT → RIGHT):   (24 ÷ 6) × 2  =  4 × 2  =  8</text>
+
+        <!-- Pipeline boxes -->
+        <g transform="translate(20, 40)" font-family="system-ui, monospace" text-anchor="middle">
+          <rect width="98" height="62" rx="10" fill="#0f172a" stroke="#38bdf8" stroke-width="1.5" />
+          <text x="49" y="28" font-size="18" font-weight="900" fill="#f8fafc">24</text>
+          <text x="49" y="48" font-family="system-ui, sans-serif" font-size="9.5" font-weight="700" fill="#94a3b8">Start</text>
+
+          <text x="128" y="34" font-size="13" font-weight="900" fill="#38bdf8">÷ 6 →</text>
+
+          <rect x="158" width="128" height="62" rx="10" fill="rgba(56, 189, 248, 0.16)" stroke="#38bdf8" stroke-width="1.5" />
+          <text x="222" y="28" font-size="18" font-weight="900" fill="#38bdf8">4</text>
+          <text x="222" y="48" font-family="system-ui, sans-serif" font-size="9.5" font-weight="700" fill="#bae6fd">1st: 24 ÷ 6 = 4</text>
+
+          <text x="316" y="34" font-size="13" font-weight="900" fill="#4ade80">× 2 →</text>
+
+          <rect x="346" width="128" height="62" rx="10" fill="rgba(34, 197, 94, 0.2)" stroke="#4ade80" stroke-width="2" />
+          <text x="410" y="28" font-size="22" font-weight="900" fill="#4ade80">8 ✓</text>
+          <text x="410" y="48" font-family="system-ui, sans-serif" font-size="9.5" font-weight="700" fill="#86efac">2nd: 4 × 2 = 8</text>
+        </g>
+      </g>
+
+      <!-- Wrong Myth Card -->
+      <g transform="translate(22, 198)">
+        <rect width="516" height="82" rx="12" fill="rgba(153, 27, 27, 0.22)" stroke="#ef4444" stroke-width="1.5" stroke-dasharray="5 4" />
+        <text x="16" y="24" font-family="system-ui, sans-serif" font-size="11.5" font-weight="900" fill="#f87171">❌ THE "MULTIPLY FIRST" TRAP:   24 ÷ (6 × 2)  =  24 ÷ 12  =  2</text>
+        <text x="16" y="46" font-family="system-ui, sans-serif" font-size="11" font-weight="600" fill="#fecaca">
+          Multiplying 6 × 2 first accidentally puts the × 2 in the DENOMINATOR (dividing by 2 instead of multiplying!).
         </text>
-        <text x="100" y="56" font-family="system-ui, monospace" font-size="16" font-weight="800" fill="#fca5a5" text-anchor="middle">
-          5 + 3 = 8
-        </text>
-        <text x="100" y="82" font-family="system-ui, monospace" font-size="16" font-weight="800" fill="#fca5a5" text-anchor="middle">
-          8 × 4 = 32 ❌
-        </text>
-        <text x="100" y="118" font-family="system-ui, sans-serif" font-size="10" font-weight="700" fill="#fecaca" text-anchor="middle">
-          Turning 3 groups into 8
-        </text>
-        <text x="100" y="134" font-family="system-ui, sans-serif" font-size="10" font-weight="700" fill="#fecaca" text-anchor="middle">
-          invents 20 extra tiles
-        </text>
-        <text x="100" y="150" font-family="system-ui, sans-serif" font-size="10" font-weight="700" fill="#fecaca" text-anchor="middle">
-          out of thin air!
+        <text x="16" y="66" font-family="system-ui, monospace" font-size="11" font-weight="800" fill="#fca5a5">
+          Check: 24 ÷ 6 × 2 = (24 / 6) × 2 = 4 × 2 = 8  (NOT 24 / (6 × 2)!)
         </text>
       </g>
 
-      <!-- Proof Card (Visible at end phase) -->
-      <g id="bodmas-proof-card" opacity="0">
-        <rect width="200" height="190" rx="14" fill="rgba(22, 101, 52, 0.25)" stroke="#22c55e" stroke-width="2" />
-        <text x="100" y="28" font-family="system-ui, sans-serif" font-size="12" font-weight="900" fill="#4ade80" text-anchor="middle">
-          ✅ THE MATHEMATICAL PROOF
-        </text>
-        <text x="100" y="60" font-family="system-ui, monospace" font-size="15" font-weight="800" fill="#bbf7d0" text-anchor="middle">
-          Clamp 3 × 4 = 12
-        </text>
-        <text x="100" y="88" font-family="system-ui, monospace" font-size="15" font-weight="800" fill="#bbf7d0" text-anchor="middle">
-          Add 5 + 12 = 17
-        </text>
-        <text x="100" y="130" font-family="system-ui, sans-serif" font-size="11" font-weight="700" fill="#86efac" text-anchor="middle">
-          12 Area Units
-        </text>
-        <text x="100" y="148" font-family="system-ui, sans-serif" font-size="11" font-weight="700" fill="#86efac" text-anchor="middle">
-          + 5 Loose Units = 17
-        </text>
+      <text x="280" y="306" font-family="system-ui, sans-serif" font-size="11" font-weight="700" fill="#7dd3fc" text-anchor="middle">
+        Tier 3 Rule: ÷ and × are equals — always sweep Left → Right!
+      </text>
+    </g>
+  </g>
+
+  <!-- ======================================================================= -->
+  <!-- VIEW MODE 3: HANDS-ON "TAP WHICH OPERATOR FIRES FIRST!" ARENA           -->
+  <!-- ======================================================================= -->
+  <g id="view-mode-3" display="none">
+    <!-- 4 Puzzle Selector Buttons -->
+    <g transform="translate(24, 62)" font-family="system-ui, sans-serif" font-size="10.5" font-weight="800" text-anchor="middle">
+      <g id="btn-puz-1" cursor="pointer">
+        <rect id="btn-puz-1-bg" x="0" y="0" width="134" height="32" rx="8" fill="#0369a1" stroke="#38bdf8" stroke-width="1.5" />
+        <text x="67" y="20" fill="#ffffff">P1: 4 + 2 × 5</text>
+      </g>
+      <g id="btn-puz-2" cursor="pointer">
+        <rect id="btn-puz-2-bg" x="142" y="0" width="134" height="32" rx="8" fill="#0f172a" stroke="#334155" stroke-width="1.5" />
+        <text x="209" y="20" fill="#cbd5e1">P2: (4 + 2) × 5</text>
+      </g>
+      <g id="btn-puz-3" cursor="pointer">
+        <rect id="btn-puz-3-bg" x="284" y="0" width="134" height="32" rx="8" fill="#0f172a" stroke="#334155" stroke-width="1.5" />
+        <text x="351" y="20" fill="#cbd5e1">P3: 2 + 3² × 2</text>
+      </g>
+      <g id="btn-puz-4" cursor="pointer">
+        <rect id="btn-puz-4-bg" x="426" y="0" width="134" height="32" rx="8" fill="#0f172a" stroke="#334155" stroke-width="1.5" />
+        <text x="493" y="20" fill="#cbd5e1">P4: 15 − 6 + 4</text>
+      </g>
+    </g>
+
+    <!-- Main Interactive Expression & Operator Choice Deck -->
+    <g transform="translate(24, 104)">
+      <rect width="560" height="166" rx="14" fill="rgba(15, 23, 42, 0.9)" stroke="#334155" stroke-width="1.5" />
+      <text id="arena-puz-badge" x="280" y="24" font-family="system-ui, sans-serif" font-size="11" font-weight="900" fill="#38bdf8" letter-spacing="0.8" text-anchor="middle">
+        PUZZLE 1 OF 4 — TAP WHICH OPERATION FIRES FIRST!
+      </text>
+
+      <!-- Big Expression Readout -->
+      <text id="arena-eq-display" x="280" y="72" font-family="system-ui, monospace" font-size="36" font-weight="900" fill="#f8fafc" text-anchor="middle">
+        4  +  2  ×  5
+      </text>
+
+      <!-- Clickable Operator Choice Cards (2 or 3 depending on puzzle) -->
+      <g transform="translate(56, 94)" font-family="system-ui, sans-serif" text-anchor="middle">
+        <g id="arena-op-1" cursor="pointer" data-pedagogical="Operator Choice 1: Check the Priority Ladder on the right before tapping!">
+          <rect id="arena-op-1-bg" x="0" y="0" width="136" height="54" rx="10" fill="#1e293b" stroke="#475569" stroke-width="2" />
+          <text id="arena-op-1-txt" x="68" y="26" font-family="system-ui, monospace" font-size="19" font-weight="900" fill="#f8fafc">4 + 2</text>
+          <text id="arena-op-1-sub" x="68" y="44" font-size="10" font-weight="700" fill="#94a3b8">Addition (+)</text>
+        </g>
+
+        <g id="arena-op-2" cursor="pointer" transform="translate(156, 0)" data-pedagogical="Operator Choice 2: Does this sit higher on the Priority Ladder, or further left on an equal tier?">
+          <rect id="arena-op-2-bg" x="0" y="0" width="136" height="54" rx="10" fill="#1e293b" stroke="#475569" stroke-width="2" />
+          <text id="arena-op-2-txt" x="68" y="26" font-family="system-ui, monospace" font-size="19" font-weight="900" fill="#f8fafc">2 × 5</text>
+          <text id="arena-op-2-sub" x="68" y="44" font-size="10" font-weight="700" fill="#94a3b8">Multiply (×)</text>
+        </g>
+
+        <g id="arena-op-3" cursor="pointer" transform="translate(312, 0)" display="none" data-pedagogical="Operator Choice 3: Compare Indices (Tier 2) vs Multiplication (Tier 3) vs Addition (Tier 4)!">
+          <rect id="arena-op-3-bg" x="0" y="0" width="136" height="54" rx="10" fill="#1e293b" stroke="#475569" stroke-width="2" />
+          <text id="arena-op-3-txt" x="68" y="26" font-family="system-ui, monospace" font-size="19" font-weight="900" fill="#f8fafc">× 2</text>
+          <text id="arena-op-3-sub" x="68" y="44" font-size="10" font-weight="700" fill="#94a3b8">Multiply (×)</text>
+        </g>
+      </g>
+    </g>
+
+    <!-- Instant Feedback & Step-by-Step Reduction Tree Card -->
+    <g transform="translate(24, 280)">
+      <rect id="arena-feedback-box" width="560" height="150" rx="14" fill="rgba(15, 23, 42, 0.9)" stroke="#334155" stroke-width="1.8" />
+      <text id="arena-fb-title" x="24" y="30" font-family="system-ui, sans-serif" font-size="13.5" font-weight="900" fill="#94a3b8">
+        👆 Tap one of the operation buttons above to fire Step 1!
+      </text>
+      <text id="arena-fb-line1" x="24" y="56" font-family="system-ui, sans-serif" font-size="11.5" font-weight="600" fill="#cbd5e1">
+        Hint: Scan the Priority Ladder from top (Tier 1: Brackets) down to bottom (Tier 4: + / −).
+      </text>
+      <text id="arena-fb-line2" x="24" y="78" font-family="system-ui, sans-serif" font-size="11" font-weight="600" fill="#94a3b8">
+        If two operations sit on the SAME tier, always pick the leftmost one first!
+      </text>
+
+      <!-- Step-by-step collapse ribbon -->
+      <rect x="20" y="94" width="400" height="40" rx="9" fill="rgba(2, 6, 23, 0.7)" stroke="#334155" stroke-width="1" />
+      <text id="arena-fb-tree" x="220" y="119" font-family="system-ui, monospace" font-size="13" font-weight="800" fill="#38bdf8" text-anchor="middle">
+        Awaiting your Step 1 choice...
+      </text>
+
+      <!-- Next Puzzle Button -->
+      <g id="btn-arena-next" cursor="pointer" transform="translate(432, 94)">
+        <rect width="108" height="40" rx="9" fill="#0284c7" stroke="#38bdf8" stroke-width="1.5" />
+        <text x="54" y="25" font-family="system-ui, sans-serif" font-size="11.5" font-weight="900" fill="#ffffff" text-anchor="middle">Next Puzzle →</text>
       </g>
     </g>
   </g>
 
-  <!-- Bottom Explanatory Banner -->
-  <g transform="translate(40, 430)">
-    <rect width="720" height="36" rx="8" fill="#0f172a" stroke="#1e293b" />
-    <text id="bodmas-banner-txt" x="360" y="22" font-family="system-ui, sans-serif" font-size="12" font-weight="700" fill="#38bdf8" text-anchor="middle">
-      BODMAS Rule: Multiplication &amp; Division bind tighter than Addition &amp; Subtraction.
+  <!-- ======================================================================= -->
+  <!-- BOTTOM EXPLANATORY BANNER                                               -->
+  <!-- ======================================================================= -->
+  <g transform="translate(24, 440)">
+    <rect width="752" height="30" rx="8" fill="#0f172a" stroke="#1e293b" stroke-width="1.2" />
+    <text id="bodmas-banner-txt" x="376" y="19" font-family="system-ui, sans-serif" font-size="11.5" font-weight="700" fill="#38bdf8" text-anchor="middle">
+      BODMAS Rule: Multiplication &amp; Division bind tighter than Addition &amp; Subtraction — toggle Brackets to see why!
     </text>
   </g>
 </svg>
