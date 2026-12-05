@@ -1,71 +1,213 @@
-(:scene :id "shakespeare" :type "Slide" :oak-id "OAK-KS3-ENG-004" :title "The Globe Theatre: Shakespeare & Iambic Pentameter" :stage "KS3/KS4 ENGLISH LITERATURE" :duration 16.0
-  (:camera :distance 520 :pitch 24 :yaw "t * 40" :fov 60)
+(:scene :id "shakespeare" :type "Sim" :oak-id "OAK-KS3-ENG-004" :title "The Globe Theatre (1599): Elizabethan Stage & Iambic Pentameter" :stage "KS3/KS4 ENGLISH LITERATURE" :duration 16.0
   (:vars (
-    (:var :name "tempo" :val 72 :min 40 :max 140 :step 2 :unit "BPM" :label "Heartbeat Metronome Tempo")
-    (:var :name "cameraYaw" :val 0 :min -180 :max 180 :step 5 :label "Amphitheatre Perspective")
+    (:var :name "zone" :val 5 :min 1 :max 7 :step 1 :label "Theatre Architecture Zone (1–7)")
+    (:var :name "tempo" :val 72 :min 40 :max 140 :step 4 :unit "BPM" :label "Heartbeat Metronome Tempo")
+    (:var :name "playFlag" :val 2 :min 1 :max 3 :step 1 :label "Playhouse Flag (1: Comedy, 2: Tragedy, 3: History)")
+    (:var :name "daylight" :val 1 :min 0 :max 1 :step 1 :label "Open-Air 2pm Daylight (1=Day, 0=Night)")
+    (:var :name "meterMode" :val 1 :min 1 :max 3 :step 1 :label "Scansion Lab (1: Regular 10, 2: Broken 11, 3: Witches 8)")
   ))
   (:inputs (
-    (:slider :var "tempo" :label "Iambic Pulse Tempo (BPM)" :min 40 :max 140 :step 2)
-    (:slider :var "cameraYaw" :label "3D Orbit Rotation (°)" :min -180 :max 180 :step 5)
+    (:slider :var "zone" :label "Globe Theatre Zone (1–7)" :min 1 :max 7 :step 1)
+    (:slider :var "tempo" :label "Heartbeat Tempo (BPM)" :min 40 :max 140 :step 4)
+    (:slider :var "meterMode" :label "Verse Meter Preset (1–3)" :min 1 :max 3 :step 1)
   ))
   (:gestures (
-    (:trackball :target "#stage-svg")
-    (:draggable :target "#iambic-dot" :axis "x" :min 20 :max 580 :var "tempo")
-    (:draggable :target "#globe-actor-soliloquy" :axis "xy" :min -50 :max 50)
-    (:key :code "ArrowUp" :step-var "tempo" :delta 4 :min 40 :max 140)
-    (:key :code "ArrowDown" :step-var "tempo" :delta -4 :min 40 :max 140)
-    (:key :code "ArrowRight" :step-var "cameraYaw" :delta 10 :min -180 :max 180)
-    (:key :code "ArrowLeft" :step-var "cameraYaw" :delta -10 :min -180 :max 180)
+    ;; Clickable Cutaway Hotspots on the Globe Theatre Stage
+    (:clickable :target "#spot-flag"      (:seq (:set-var "zone" :val 1) (:tone "587.33")))
+    (:clickable :target "#spot-heavens"   (:seq (:set-var "zone" :val 2) (:tone "523.25")))
+    (:clickable :target "#spot-balcony"   (:seq (:set-var "zone" :val 3) (:tone "493.88")))
+    (:clickable :target "#spot-discovery" (:seq (:set-var "zone" :val 4) (:tone "440")))
+    (:clickable :target "#spot-stage"     (:seq (:set-var "zone" :val 5) (:tone "392")))
+    (:clickable :target "#spot-hell"      (:seq (:set-var "zone" :val 6) (:tone "261.63")))
+    (:clickable :target "#spot-galleries" (:seq (:set-var "zone" :val 7) (:tone "349.23")))
+    (:clickable :target "#spot-yard"      (:seq (:set-var "zone" :val 7) (:tone "349.23")))
+
+    ;; Right Panel Quick-Nav Buttons (1–7)
+    (:clickable :target "#nav-zone-1" (:seq (:set-var "zone" :val 1) (:tone "587.33")))
+    (:clickable :target "#nav-zone-2" (:seq (:set-var "zone" :val 2) (:tone "523.25")))
+    (:clickable :target "#nav-zone-3" (:seq (:set-var "zone" :val 3) (:tone "493.88")))
+    (:clickable :target "#nav-zone-4" (:seq (:set-var "zone" :val 4) (:tone "440")))
+    (:clickable :target "#nav-zone-5" (:seq (:set-var "zone" :val 5) (:tone "392")))
+    (:clickable :target "#nav-zone-6" (:seq (:set-var "zone" :val 6) (:tone "261.63")))
+    (:clickable :target "#nav-zone-7" (:seq (:set-var "zone" :val 7) (:tone "349.23")))
+
+    ;; 1599 Playhouse Flag Code Switcher (White = Comedy, Black = Tragedy, Red = History)
+    (:clickable :target "#btn-flag-1" (:seq (:set-var "playFlag" :val 1) (:tone "523.25")))
+    (:clickable :target "#btn-flag-2" (:seq (:set-var "playFlag" :val 2) (:tone "293.66")))
+    (:clickable :target "#btn-flag-3" (:seq (:set-var "playFlag" :val 3) (:tone "392")))
+
+    ;; Open-Air Daylight vs Dramatic Night Toggle
+    (:clickable :target "#btn-toggle-daylight" (:seq (:toggle-var "daylight") (:tone "440")))
+
+    ;; Interactive Scansion Lab Meter Presets
+    (:clickable :target "#btn-meter-1" (:seq (:set-var "meterMode" :val 1) (:tone "440")))
+    (:clickable :target "#btn-meter-2" (:seq (:set-var "meterMode" :val 2) (:tone "311.13")))
+    (:clickable :target "#btn-meter-3" (:seq (:set-var "meterMode" :val 3) (:tone "277.18")))
+
+    ;; Keyboard Controls (Tempo BPM & Zone Stepping)
+    (:key :code "ArrowUp"    :step-var "tempo" :delta 8  :min 40 :max 140)
+    (:key :code "ArrowDown"  :step-var "tempo" :delta -8 :min 40 :max 140)
+    (:key :code "ArrowRight" :step-var "zone"  :delta 1  :min 1  :max 7)
+    (:key :code "ArrowLeft"  :step-var "zone"  :delta -1 :min 1  :max 7)
   ))
   (:subtitles (
-    (:start 0.00 :end 0.25 :en "Welcome to the 1599 Globe Theatre on London's Bankside: a three-tiered wooden amphitheatre holding 3,000 spectators." :es "Bienvenidos al Globe Theatre de 1599: un anfiteatro de tres niveles para 3.000 espectadores.")
-    (:start 0.25 :end 0.50 :en "Actors advance onto a raised thrust stage, surrounded on three sides by groundlings paying one penny in the standing yard." :es "Los actores avanzan en un escenario rodeado en tres lados por plebeyos en el patio.")
-    (:start 0.50 :end 0.75 :en "Shakespeare writes in Iambic Pentameter: five pairs of unstressed and stressed beats mirroring the human heartbeat." :es "Shakespeare escribe en pentámetro yámbico: cinco pares de sílabas que siguen el latido del corazón.")
-    (:start 0.75 :end 1.00 :en "When Macbeth wavers—'Is this a dagger which I see before me'—Shakespeare adds an 11th beat: the meter fractures as his moral mind collapses." :es "Cuando Macbeth duda, Shakespeare añade un 11° tiempo: el metro se quiebra cuando su mente moral colapsa.")
+    (:start 0.00 :end 0.25 :en "Built in 1599 on London's Bankside, the Globe Theatre was an open-air wooden amphitheatre holding up to 3,000 spectators." :es "Construido en 1599 en Bankside, Londres, el Globe Theatre era un anfiteatro de madera al aire libre para 3.000 espectadores.")
+    (:start 0.25 :end 0.50 :en "Its vertical structure mirrored the Elizabethan Great Chain of Being: Hell below the trapdoor, Earth on the thrust stage, and The Heavens above." :es "Su estructura vertical reflejaba la Gran Cadena del Ser: el Infierno bajo la trampilla, la Tierra en el escenario y los Cielos arriba.")
+    (:start 0.50 :end 0.75 :en "Shakespeare wrote noble dialogue in Iambic Pentameter—five da-DUM heartbeats per line—while breaking the rhythm during moral crises." :es "Shakespeare escribió en pentámetro yámbico—cinco latidos por verso—y rompía el ritmo en las crisis morales.")
+    (:start 0.75 :end 1.00 :en "Switch between Regular 10-beat verse, Macbeth's broken 11-beat feminine ending, and the Witches' inverted Trochaic chant." :es "Alterna entre el verso regular de 10 sílabas, el final femenino quebrado de Macbeth y el canto trocaico de las brujas.")
   ))
   (:keyframes (
-    (:t 0.00 :title "1. The 'Wooden O' & 360° Amphitheatre" :rule "Built 1599 from timbers of The Theatre. 3 tiers of covered galleries with central open sky.")
-    (:t 0.25 :title "2. The Thrust Stage & Cosmological Levels" :rule "Cosmic vertical axis: Trapdoor (Hell below), Platform (Earth), Balcony (Juliet's window), Heavens (God above).")
-    (:t 0.50 :title "3. The Iambic Pentameter Heartbeat" :rule "Blank verse rhythm: da-DUM da-DUM da-DUM da-DUM da-DUM (5 iambic feet = 10 syllables).")
-    (:t 0.75 :title "4. The Broken Meter: Macbeth's Moral Fractures" :rule "Feminine endings (11th unstressed beat) and caesura pauses externalize psychological conflict.")
+    (:t 0.00 :title "1. The 1599 'Wooden O' & Playhouse Flag" :rule "Built on Bankside in 1599; White (Comedy), Black (Tragedy), or Red (History) flags advertised afternoon plays.")
+    (:t 0.25 :title "2. Cosmological Vertical Axis" :rule "Great Chain of Being in wood: Trapdoor (Hell), Thrust Stage (Earth), Upper Balcony, and Zodiac Canopy (Heavens).")
+    (:t 0.50 :title "3. Iambic Pentameter Heartbeat" :rule "Five iambs (∪ /) = 10 syllables per blank-verse line, matching natural spoken English and a steady heartbeat.")
+    (:t 0.75 :title "4. Broken Meter & Supernatural Rhythm" :rule "11-beat feminine endings betray fractured minds (Macbeth), while inverted Trochaic Tetrameter marks the supernatural (Witches).")
   ))
   (:interactive (
     (:checkpoint :t 0.35
-      :prompt "What cosmological symbol did the Globe's physical structure represent, from stage trapdoor up to the canopy roof?"
-      :options ("Hell below (trapdoor), Earth in the middle (thrust stage), and Heaven above (canopy roof)" "The four cardinal points of London" "The hierarchy of English Parliament" "The four humours of Elizabethan medicine")
+      :prompt "What cosmological hierarchy did the Globe Theatre's vertical structure represent from trapdoor up to canopy?"
+      :options ("Hell below (trapdoor), Earth in the middle (thrust stage), and Heaven above (zodiac canopy)" "The four compass points of Bankside" "The rooms of Elizabeth I's palace" "The four humours of Renaissance medicine")
       :answer 0
-      :explanation "Elizabethan theatre architecture mirrored the Elizabethan Great Chain of Being: the trapdoor represented Hell and ghosts, the stage was Earth, and the canopy ceiling painted with zodiac stars was called The Heavens.")
+      :explanation "The Globe embodied the Elizabethan Great Chain of Being: supernatural evil rose from the trapdoor ('Hell'), human drama unfolded on the thrust stage ('Earth'), and the painted zodiac ceiling represented 'The Heavens'.")
     (:checkpoint :t 0.65
-      :prompt "How many metrical feet (iambs) are found in a standard line of Shakespearean iambic pentameter?"
-      :options ("5 feet (10 syllables total: ∪ / ∪ / ∪ / ∪ / ∪ /)" "4 feet (8 syllables)" "6 feet (alexandrine)" "3 feet (trimeter)")
+      :prompt "How many metrical feet (iambs) make up a standard line of Shakespearean iambic pentameter?"
+      :options ("5 feet (10 syllables: ∪ / ∪ / ∪ / ∪ / ∪ /)" "4 feet (8 syllables)" "6 feet (12 syllables)" "3 feet (6 syllables)")
       :answer 0
-      :explanation "Penta means five: five iambs (unstressed + stressed pairs) produce 10 syllables per regular blank verse line.")
+      :explanation "Penta means five: five unstressed-stressed pairs (iambs) create 10 syllables per regular blank verse line, mirroring the rhythm of a human heartbeat.")
+    (:checkpoint :t 0.85
+      :prompt "Why did Shakespeare write the Witches' spells in Macbeth in Trochaic Tetrameter ('DOU-ble, DOU-ble TOIL and TROU-ble') instead of Iambic Pentameter?"
+      :options ("To reverse the natural heartbeat rhythm and make them sound uncanny and unnatural" "Because witches only spoke in prose" "To save ink in the First Folio" "Because actors could not memorize 10 syllables")
+      :answer 0
+      :explanation "By stressing the first syllable of each pair (/ ∪ instead of ∪ /) and shortening the line to 8 beats, Shakespeare creates an eerie incantatory rhythm that sets the Witches apart from natural human speech.")
   ))
   (:bindings (
-    <!-- 3D Amphitheatre Gallery Tiers -->
-    (:target "#globe-gallery-ring-1" :type "3d-ring" :r "210" :tilt-x "22" :depth-fog true)
-    (:target "#globe-gallery-ring-2" :type "3d-ring" :r "235" :tilt-x "22" :depth-fog true)
-    (:target "#globe-gallery-ring-3" :type "3d-ring" :r "260" :tilt-x "22" :depth-fog true)
-    (:target "#globe-yard-ring" :type "3d-ring" :r "165" :tilt-x "22" :depth-fog true)
+    ;; Header Tempo & Flag Readouts
+    (:target "#hdr-tempo-label" :attr "textContent" :expr "String(Math.round(tempo)) + ' BPM'")
+    (:target "#hdr-flag-dot" :attr "fill" :expr "playFlag == 1 ? '#f8fafc' : (playFlag == 2 ? '#09090b' : '#dc2626')")
+    (:target "#hdr-flag-label" :attr "textContent" :expr "playFlag == 1 ? 'COMEDY FLAG' : (playFlag == 2 ? 'TRAGEDY FLAG' : 'HISTORY FLAG')")
 
-    <!-- 3D Cosmological Stage Entities -->
-    (:target "#globe-frons-scenae" :type "3d-polygon" :pts "[[-110, -110, -40], [110, -110, -40], [110, 30, -40], [-110, 30, -40]]" :depth-fog true)
-    (:target "#globe-heavens-roof" :type "3d-polygon" :pts "[[-130, -120, -40], [130, -120, -40], [110, -120, 60], [-110, -120, 60]]" :depth-fog true)
-    (:target "#globe-stage-platform" :type "3d-polygon" :pts "[[-110, 30, -40], [110, 30, -40], [125, 30, 95], [-125, 30, 95]]" :depth-fog true)
+    ;; Playhouse Flag Colour & Gentle Wind Wave
+    (:target "#globe-flag-cloth" :attr "fill" :expr "playFlag == 1 ? '#f8fafc' : (playFlag == 2 ? '#111827' : '#dc2626')")
+    (:target "#globe-flag-cloth" :attr "stroke" :expr "playFlag == 1 ? '#64748b' : (playFlag == 2 ? '#f8fafc' : '#fecaca')")
+    (:target "#globe-flag-cloth" :attr "d" :expr "'M 250 59 Q 268 ' + (55 + Math.sin(t * 24) * 2.4).toFixed(1) + ' 286 ' + (61 - Math.sin(t * 24) * 2.2).toFixed(1) + ' L 281 66 L 286 ' + (71 - Math.sin(t * 24) * 2.2).toFixed(1) + ' Q 268 ' + (67 + Math.sin(t * 24) * 2.4).toFixed(1) + ' 250 71 Z'")
 
-    <!-- 3D Pillars of Hercules Supporting Heavens -->
-    (:target "#globe-pillar-left" :type "3d-line" :x1 "-85" :y1 "-120" :z1 "55" :x2 "-85" :y2 "30" :z2 "55" :depth-fog true)
-    (:target "#globe-pillar-right" :type "3d-line" :x1 "85" :y1 "-120" :z1 "55" :x2 "85" :y2 "30" :z2 "55" :depth-fog true)
+    ;; Flag Selector Button Highlights & Playbill
+    (:target "#flag-bg-1" :attr "fill" :expr "playFlag == 1 ? '#0369a1' : '#1e293b'")
+    (:target "#flag-bg-1" :attr "stroke" :expr "playFlag == 1 ? '#fde047' : '#475569'")
+    (:target "#flag-bg-2" :attr "fill" :expr "playFlag == 2 ? '#7f1d1d' : '#1e293b'")
+    (:target "#flag-bg-2" :attr "stroke" :expr "playFlag == 2 ? '#fde047' : '#475569'")
+    (:target "#flag-bg-3" :attr "fill" :expr "playFlag == 3 ? '#991b1b' : '#1e293b'")
+    (:target "#flag-bg-3" :attr "stroke" :expr "playFlag == 3 ? '#fde047' : '#475569'")
+    (:target "#flag-playbill-text" :attr "textContent" :expr "playFlag == 1 ? 'Today’s Bill: A Midsummer Night’s Dream (White)' : (playFlag == 2 ? 'Today’s Bill: Macbeth / Hamlet (Black Flag)' : 'Today’s Bill: Henry V / Richard III (Red Flag)')")
 
-    <!-- 3D Nodes: Hell Trapdoor, Balcony & Actor Macbeth -->
-    (:target "#globe-trapdoor-hell" :type "3d-node" :x "0" :y "28" :z "40" :base-r 18 :depth-fog true)
-    (:target "#globe-balcony-tarras" :type "3d-node" :x "0" :y "-65" :z "-38" :base-r 24 :depth-fog true)
-    (:target "#globe-discovery-space" :type "3d-node" :x "0" :y "-15" :z "-39" :base-r 20 :depth-fog true)
-    (:target "#globe-actor-soliloquy" :type "3d-node" :x "0" :y "18" :z "72" :base-r 14 :depth-fog true)
+    ;; Open-Air 2pm Daylight vs Dramatic Twilight Toggle
+    (:target "#sky-rect-day" :attr "opacity" :expr "daylight == 1 ? '1' : '0'")
+    (:target "#sky-rect-night" :attr "opacity" :expr "daylight == 1 ? '0' : '1'")
+    (:target "#sky-sun" :attr "opacity" :expr "daylight == 1 ? '0.92' : '0'")
+    (:target "#sky-stars" :attr "opacity" :expr "daylight == 1 ? '0' : '0.85'")
+    (:target "#sky-mode-tag" :attr "textContent" :expr "daylight == 1 ? 'OPEN-AIR SKY • 2:00 PM DAYLIGHT' : 'DRAMATIC TWILIGHT • TORCHLIGHT'")
+    (:target "#daylight-bg" :attr "fill" :expr "daylight == 1 ? '#1e3a5f' : '#1e1b4b'")
+    (:target "#daylight-btn-text" :attr "textContent" :expr "daylight == 1 ? '☀ Mode: 2pm Open-Air Daylight (Click for Night)' : '🌙 Mode: Dramatic Night (Click for 2pm Daylight)'")
 
-    <!-- Dynamic Pulse & Meter Animations -->
-    (:target "#iambic-dot" :attr "cx" :expr "String(20 + ((t * 4) % 1) * 560)")
-    (:target "#iambic-status-text" :attr "textContent" :expr "t < 0.25 ? 'THE 1599 GLOBE: 360° Amphitheatre & Cosmological Tiers' : (t < 0.50 ? 'THRUST STAGE: Hell (Trapdoor) ➔ Earth (Stage) ➔ Heavens (Roof)' : (t < 0.75 ? 'IAMBIC PENTAMETER (10 beats): da-DUM da-DUM da-DUM da-DUM da-DUM' : 'METER BREAK: Feminine Ending (11th beat waver in Macbeth)'))")
-    (:target "#globe-trapdoor-glow" :attr "opacity" :expr "0.4 + Math.sin(t * Math.PI * 6) * 0.35")
+    ;; Active Cutaway Zone Highlights (1–7)
+    (:target "#hl-zone-1" :attr "opacity" :expr "zone == 1 ? '1' : '0'")
+    (:target "#hl-zone-2" :attr "opacity" :expr "zone == 2 ? '1' : '0'")
+    (:target "#hl-zone-3" :attr "opacity" :expr "zone == 3 ? '1' : '0'")
+    (:target "#hl-zone-4" :attr "opacity" :expr "zone == 4 ? '1' : '0'")
+    (:target "#hl-zone-5" :attr "opacity" :expr "zone == 5 ? '1' : '0'")
+    (:target "#hl-zone-6" :attr "opacity" :expr "zone == 6 ? '1' : '0'")
+    (:target "#hl-zone-7a" :attr "opacity" :expr "zone == 7 ? '1' : '0'")
+    (:target "#hl-zone-7b" :attr "opacity" :expr "zone == 7 ? '1' : '0'")
+    (:target "#hl-zone-7c" :attr "opacity" :expr "zone == 7 ? '1' : '0'")
+    (:target "#hl-zone-7d" :attr "opacity" :expr "zone == 7 ? '1' : '0'")
+
+    ;; Discovery Space Curtains Part Smoothly When Zone 4 Selected
+    (:target "#curtain-left" :attr "width" :expr "zone == 4 ? '16' : '38'")
+    (:target "#curtain-right" :attr "x" :expr "zone == 4 ? '277' : '255'")
+    (:target "#curtain-right" :attr "width" :expr "zone == 4 ? '16' : '38'")
+
+    ;; Hell Trapdoor Underglow Pulses with Heartbeat Tempo
+    (:target "#globe-trapdoor-glow" :attr "opacity" :expr "(zone == 6 ? 0.65 : 0.35) + Math.sin(t * Math.PI * (tempo / 10)) * 0.28")
+    (:target "#hell-cellar-glow" :attr "opacity" :expr "(zone == 6 ? 0.62 : 0.32) + Math.sin(t * Math.PI * (tempo / 10)) * 0.25")
+
+    ;; Right Panel Nav Button Active Highlights (1–7)
+    (:target "#nav-bg-1" :attr "fill" :expr "zone == 1 ? '#b45309' : '#1e293b'")
+    (:target "#nav-bg-1" :attr "stroke" :expr "zone == 1 ? '#fde047' : '#475569'")
+    (:target "#nav-bg-2" :attr "fill" :expr "zone == 2 ? '#b45309' : '#1e293b'")
+    (:target "#nav-bg-2" :attr "stroke" :expr "zone == 2 ? '#fde047' : '#475569'")
+    (:target "#nav-bg-3" :attr "fill" :expr "zone == 3 ? '#b45309' : '#1e293b'")
+    (:target "#nav-bg-3" :attr "stroke" :expr "zone == 3 ? '#fde047' : '#475569'")
+    (:target "#nav-bg-4" :attr "fill" :expr "zone == 4 ? '#b45309' : '#1e293b'")
+    (:target "#nav-bg-4" :attr "stroke" :expr "zone == 4 ? '#fde047' : '#475569'")
+    (:target "#nav-bg-5" :attr "fill" :expr "zone == 5 ? '#b45309' : '#1e293b'")
+    (:target "#nav-bg-5" :attr "stroke" :expr "zone == 5 ? '#fde047' : '#475569'")
+    (:target "#nav-bg-6" :attr "fill" :expr "zone == 6 ? '#991b1b' : '#1e293b'")
+    (:target "#nav-bg-6" :attr "stroke" :expr "zone == 6 ? '#fde047' : '#475569'")
+    (:target "#nav-bg-7" :attr "fill" :expr "zone == 7 ? '#b45309' : '#1e293b'")
+    (:target "#nav-bg-7" :attr "stroke" :expr "zone == 7 ? '#fde047' : '#475569'")
+
+    ;; Right Panel Pedagogical Inspector Content (Zones 1–7)
+    (:target "#info-cosmos-badge" :attr "textContent" :expr "zone == 1 ? 'BANKSIDE SIGNAL • ROOF HUT' : (zone == 2 ? 'GREAT CHAIN OF BEING • HEAVEN' : (zone == 3 ? 'UPPER STAGE • ELEVATED REALM' : (zone == 4 ? 'BACKSTAGE • TIRING HOUSE' : (zone == 5 ? 'GREAT CHAIN OF BEING • EARTH' : (zone == 6 ? 'GREAT CHAIN OF BEING • HELL' : 'ELIZABETHAN SOCIAL HIERARCHY')))))")
+    (:target "#info-zone-title" :attr "textContent" :expr "zone == 1 ? '1. The Hut & Playhouse Flag' : (zone == 2 ? '2. The Heavens Canopy' : (zone == 3 ? '3. Upper Balcony (Tarras)' : (zone == 4 ? '4. Discovery Space & Doors' : (zone == 5 ? '5. Raised Thrust Stage' : (zone == 6 ? '6. Under-Stage Trapdoor' : '7. Groundlings & 3 Galleries')))))")
+    (:target "#info-line-1" :attr "textContent" :expr "zone == 1 ? 'Coloured flags announced each 2pm play:' : (zone == 2 ? 'Painted with golden sun, moon & zodiac' : (zone == 3 ? 'Overlooked the stage for royal entries,' : (zone == 4 ? 'Two flanking doors enabled brisk exits' : (zone == 5 ? 'Oak apron jutting into the yard on 3 sides.' : (zone == 6 ? 'Hinged hatch opened to dark cellarage' : '1 penny bought standing room in the pit;')))))")
+    (:target "#info-line-2" :attr "textContent" :expr "zone == 1 ? 'White=Comedy, Black=Tragedy, Red=History.' : (zone == 2 ? 'stars to mirror God and Divine Order.' : (zone == 3 ? 'siege battlements, and Juliet’s window.' : (zone == 4 ? 'while curtains hid surprise reveals like' : (zone == 5 ? 'Actors spoke soliloquies inches from crowds,' : (zone == 6 ? 'below, echoing ghostly voices and' : '2d–6d bought covered benches and cushions')))))")
+    (:target "#info-line-3" :attr "textContent" :expr "zone == 1 ? 'A cannon inside accidentally burned it in 1613!' : (zone == 2 ? 'A hidden winch lowered gods onto stage.' : (zone == 3 ? 'Playhouse musicians also played from here.' : (zone == 4 ? 'Prospero’s cell or Desdemona’s chamber.' : (zone == 5 ? 'relying on rich spoken imagery over scenery.' : (zone == 6 ? 'lifting witches, demons, or Ophelia’s grave.' : 'across three stacked timber gallery tiers.')))))")
+    (:target "#info-play-ref" :attr "textContent" :expr "zone == 1 ? 'History: Rebuilt with tiled roof in 1614' : (zone == 2 ? 'Context: Twin pillars were wood painted marble' : (zone == 3 ? 'Play link: Romeo & Juliet (Act II, Scene 2)' : (zone == 4 ? 'Play link: The Tempest & Othello reveals' : (zone == 5 ? 'Play link: Hamlet & Macbeth direct soliloquies' : (zone == 6 ? 'Play link: Hamlet’s Ghost & Macbeth Witches' : 'Capacity: ~1,000 standing + ~2,000 seated')))))")
+
+    ;; Scansion Lab Preset Tabs & Heading
+    (:target "#meter-bg-1" :attr "fill" :expr "meterMode == 1 ? '#0369a1' : '#1e293b'")
+    (:target "#meter-bg-1" :attr "stroke" :expr "meterMode == 1 ? '#7dd3fc' : '#475569'")
+    (:target "#meter-bg-2" :attr "fill" :expr "meterMode == 2 ? '#991b1b' : '#1e293b'")
+    (:target "#meter-bg-2" :attr "stroke" :expr "meterMode == 2 ? '#fca5a5' : '#475569'")
+    (:target "#meter-bg-3" :attr "fill" :expr "meterMode == 3 ? '#6b21a8' : '#1e293b'")
+    (:target "#meter-bg-3" :attr "stroke" :expr "meterMode == 3 ? '#d8b4fe' : '#475569'")
+    (:target "#meter-heading" :attr "textContent" :expr "meterMode == 1 ? 'IAMBIC PENTAMETER (10 SYLLABLES • 5 FEET) — SONNET 18' : (meterMode == 2 ? 'BROKEN METER: 11-BEAT FEMININE ENDING — MACBETH II.1' : 'TROCHAIC TETRAMETER (8 BEATS REVERSED) — WITCHES IV.1')")
+    (:target "#iambic-meter-sub" :attr "textContent" :expr "meterMode == 1 ? 'Regular da-DUM × 5 mirrors a calm human heartbeat (' + Math.round(tempo) + ' BPM) — ↑/↓ adjusts tempo.' : (meterMode == 2 ? 'Extra 11th unstressed syllable (me?) fractures the rhythm, exposing Macbeth’s inner moral collapse.' : 'Reversed DUM-da × 4 breaks the natural human heartbeat so the Witches’ chant sounds uncanny and eerie.')")
+
+    ;; Syllable Text Labels Across All 3 Meter Presets
+    (:target "#syl-txt-1"  :attr "textContent" :expr "meterMode == 1 ? 'Shall' : (meterMode == 2 ? 'Is' : 'DOU-')")
+    (:target "#syl-txt-2"  :attr "textContent" :expr "meterMode == 1 ? 'I' : (meterMode == 2 ? 'THIS' : 'ble,')")
+    (:target "#syl-txt-3"  :attr "textContent" :expr "meterMode == 1 ? 'com-' : (meterMode == 2 ? 'a' : 'DOU-')")
+    (:target "#syl-txt-4"  :attr "textContent" :expr "meterMode == 1 ? 'PARE' : (meterMode == 2 ? 'DAG-' : 'ble')")
+    (:target "#syl-txt-5"  :attr "textContent" :expr "meterMode == 1 ? 'thee' : (meterMode == 2 ? 'ger' : 'TOIL')")
+    (:target "#syl-txt-6"  :attr "textContent" :expr "meterMode == 1 ? 'TO' : (meterMode == 2 ? 'WHICH' : 'and')")
+    (:target "#syl-txt-7"  :attr "textContent" :expr "meterMode == 1 ? 'a' : (meterMode == 2 ? 'I' : 'TROU-')")
+    (:target "#syl-txt-8"  :attr "textContent" :expr "meterMode == 1 ? 'SUM-' : (meterMode == 2 ? 'SEE' : 'ble')")
+    (:target "#syl-txt-9"  :attr "textContent" :expr "meterMode == 1 ? 'mer’s' : (meterMode == 2 ? 'be-' : '—')")
+    (:target "#syl-txt-10" :attr "textContent" :expr "meterMode == 1 ? 'DAY?' : (meterMode == 2 ? 'FORE' : '—')")
+    (:target "#syl-txt-11" :attr "textContent" :expr "meterMode == 2 ? 'me?' : '—'")
+
+    ;; Stress Marks (∪ vs / — Reversed in Trochaic Preset 3!)
+    (:target "#syl-mark-1"  :attr "textContent" :expr "meterMode == 3 ? '/' : '∪'")
+    (:target "#syl-mark-2"  :attr "textContent" :expr "meterMode == 3 ? '∪' : '/'")
+    (:target "#syl-mark-3"  :attr "textContent" :expr "meterMode == 3 ? '/' : '∪'")
+    (:target "#syl-mark-4"  :attr "textContent" :expr "meterMode == 3 ? '∪' : '/'")
+    (:target "#syl-mark-5"  :attr "textContent" :expr "meterMode == 3 ? '/' : '∪'")
+    (:target "#syl-mark-6"  :attr "textContent" :expr "meterMode == 3 ? '∪' : '/'")
+    (:target "#syl-mark-7"  :attr "textContent" :expr "meterMode == 3 ? '/' : '∪'")
+    (:target "#syl-mark-8"  :attr "textContent" :expr "meterMode == 3 ? '∪' : '/'")
+    (:target "#syl-mark-9"  :attr "textContent" :expr "meterMode == 3 ? '—' : '∪'")
+    (:target "#syl-mark-10" :attr "textContent" :expr "meterMode == 3 ? '—' : '/'")
+
+    ;; Hide Unused Tiles 9–10 in Trochaic (8-beat) & Light Up Tile 11 Only in Broken (11-beat)
+    (:target "#syl-grp-9"  :attr "opacity" :expr "meterMode == 3 ? '0.18' : '1'")
+    (:target "#syl-grp-10" :attr "opacity" :expr "meterMode == 3 ? '0.18' : '1'")
+    (:target "#syl-grp-11" :attr "opacity" :expr "meterMode == 2 ? '1' : '0.18'")
+
+    ;; Live BPM-Synchronized Beat Highlighting Across Syllable Tiles
+    (:target "#syl-box-1"  :attr "fill" :expr "Math.floor((t * 16 * (tempo / 60)) % (meterMode == 1 ? 10 : (meterMode == 2 ? 11 : 8))) == 0 ? (meterMode == 3 ? '#7e22ce' : '#0284c7') : (meterMode == 3 ? '#3b0764' : '#1e293b')")
+    (:target "#syl-box-2"  :attr "fill" :expr "Math.floor((t * 16 * (tempo / 60)) % (meterMode == 1 ? 10 : (meterMode == 2 ? 11 : 8))) == 1 ? (meterMode == 3 ? '#0284c7' : '#d97706') : (meterMode == 3 ? '#1e293b' : '#451a03')")
+    (:target "#syl-box-3"  :attr "fill" :expr "Math.floor((t * 16 * (tempo / 60)) % (meterMode == 1 ? 10 : (meterMode == 2 ? 11 : 8))) == 2 ? (meterMode == 3 ? '#7e22ce' : '#0284c7') : (meterMode == 3 ? '#3b0764' : '#1e293b')")
+    (:target "#syl-box-4"  :attr "fill" :expr "Math.floor((t * 16 * (tempo / 60)) % (meterMode == 1 ? 10 : (meterMode == 2 ? 11 : 8))) == 3 ? (meterMode == 3 ? '#0284c7' : '#d97706') : (meterMode == 3 ? '#1e293b' : '#451a03')")
+    (:target "#syl-box-5"  :attr "fill" :expr "Math.floor((t * 16 * (tempo / 60)) % (meterMode == 1 ? 10 : (meterMode == 2 ? 11 : 8))) == 4 ? (meterMode == 3 ? '#7e22ce' : '#0284c7') : (meterMode == 3 ? '#3b0764' : '#1e293b')")
+    (:target "#syl-box-6"  :attr "fill" :expr "Math.floor((t * 16 * (tempo / 60)) % (meterMode == 1 ? 10 : (meterMode == 2 ? 11 : 8))) == 5 ? (meterMode == 3 ? '#0284c7' : '#d97706') : (meterMode == 3 ? '#1e293b' : '#451a03')")
+    (:target "#syl-box-7"  :attr "fill" :expr "Math.floor((t * 16 * (tempo / 60)) % (meterMode == 1 ? 10 : (meterMode == 2 ? 11 : 8))) == 6 ? (meterMode == 3 ? '#7e22ce' : '#0284c7') : (meterMode == 3 ? '#3b0764' : '#1e293b')")
+    (:target "#syl-box-8"  :attr "fill" :expr "Math.floor((t * 16 * (tempo / 60)) % (meterMode == 1 ? 10 : (meterMode == 2 ? 11 : 8))) == 7 ? (meterMode == 3 ? '#0284c7' : '#d97706') : (meterMode == 3 ? '#1e293b' : '#451a03')")
+    (:target "#syl-box-9"  :attr "fill" :expr "meterMode != 3 && Math.floor((t * 16 * (tempo / 60)) % (meterMode == 1 ? 10 : 11)) == 8 ? '#0284c7' : '#1e293b'")
+    (:target "#syl-box-10" :attr "fill" :expr "meterMode != 3 && Math.floor((t * 16 * (tempo / 60)) % (meterMode == 1 ? 10 : 11)) == 9 ? '#d97706' : '#451a03'")
+    (:target "#syl-box-11" :attr "fill" :expr "meterMode == 2 && Math.floor((t * 16 * (tempo / 60)) % 11) == 10 ? '#dc2626' : '#450a0a'")
+
+    ;; Heartbeat Metronome Sweeper Dot Synced to Active Beat & Real BPM Tempo
+    (:target "#iambic-dot" :attr "cx" :expr "String(59.5 + ((((t * 16 * (tempo / 60)) % (meterMode == 1 ? 10 : (meterMode == 2 ? 11 : 8))) / (meterMode == 1 ? 10 : (meterMode == 2 ? 11 : 8))) * (meterMode == 1 ? 612 : (meterMode == 2 ? 680 : 476))))")
+    (:target "#iambic-dot" :attr "r" :expr "String(5 + Math.abs(Math.sin(t * Math.PI * (tempo / 30))) * 2.2)")
   ))
 )

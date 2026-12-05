@@ -1,43 +1,70 @@
-<svg viewBox="0 0 800 480" width="100%" height="100%" xmlns="http://www.w3.org/2000/svg">
+<svg viewBox="0 0 800 480" width="100%" height="100%" xmlns="http://www.w3.org/2000/svg" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif">
   <defs>
-    <!-- Elizabethan Night Atmosphere Gradient -->
-    <radialGradient id="globe-night-sky" cx="50%" cy="40%" r="70%">
-      <stop offset="0%" stop-color="#0f172a"/>
-      <stop offset="60%" stop-color="#090d16"/>
-      <stop offset="100%" stop-color="#020617"/>
-    </radialGradient>
+    <!-- Afternoon Open-Air Sky (Authentic 2pm Elizabethan Performance) -->
+    <linearGradient id="globe-sky-day" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#1e3a5f"/>
+      <stop offset="55%" stop-color="#3b6998"/>
+      <stop offset="100%" stop-color="#d97706" stop-opacity="0.65"/>
+    </linearGradient>
 
-    <!-- Heavens Canopy Celestial Stars -->
-    <linearGradient id="heavens-celestial" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#0284c7"/>
+    <!-- Dramatic Twilight Sky -->
+    <linearGradient id="globe-sky-night" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#040712"/>
+      <stop offset="60%" stop-color="#0f172a"/>
+      <stop offset="100%" stop-color="#1e1b4b"/>
+    </linearGradient>
+
+    <!-- Heavens Celestial Canopy -->
+    <linearGradient id="heavens-canopy" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#1e3a8a"/>
       <stop offset="50%" stop-color="#1e1b4b"/>
       <stop offset="100%" stop-color="#312e81"/>
     </linearGradient>
 
-    <!-- Oak Timber Framing Gradient -->
-    <linearGradient id="oak-timber" x1="0%" y1="0%" x2="100%" y2="0%">
+    <!-- Tudor Oak Timber -->
+    <linearGradient id="oak-beam" x1="0%" y1="0%" x2="100%" y2="0%">
       <stop offset="0%" stop-color="#451a03"/>
       <stop offset="50%" stop-color="#78350f"/>
-      <stop offset="100%" stop-color="#451a03"/>
+      <stop offset="100%" stop-color="#3b1505"/>
     </linearGradient>
 
-    <!-- Stage Plank Floor -->
-    <linearGradient id="stage-wood" x1="0%" y1="0%" x2="0%" y2="100%">
-      <stop offset="0%" stop-color="#854d0e"/>
-      <stop offset="60%" stop-color="#a16207"/>
+    <!-- Lime-Plaster Wall -->
+    <linearGradient id="plaster-wall" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#fef3c7"/>
+      <stop offset="100%" stop-color="#d6c5a3"/>
+    </linearGradient>
+
+    <!-- Thatch Roof -->
+    <linearGradient id="thatch-roof" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#a16207"/>
+      <stop offset="100%" stop-color="#5c3a0a"/>
+    </linearGradient>
+
+    <!-- Thrust Stage Planks -->
+    <linearGradient id="stage-planks" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#92400e"/>
+      <stop offset="55%" stop-color="#b45309"/>
       <stop offset="100%" stop-color="#713f12"/>
     </linearGradient>
 
+    <!-- Marbled Pillars of Hercules -->
+    <linearGradient id="marble-pillar" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#92400e"/>
+      <stop offset="35%" stop-color="#fde68a"/>
+      <stop offset="65%" stop-color="#d97706"/>
+      <stop offset="100%" stop-color="#78350f"/>
+    </linearGradient>
+
     <!-- Hell Trapdoor Underglow -->
-    <radialGradient id="hell-fire" cx="50%" cy="50%" r="50%">
-      <stop offset="0%" stop-color="#ef4444" stop-opacity="0.9"/>
-      <stop offset="60%" stop-color="#f59e0b" stop-opacity="0.5"/>
+    <radialGradient id="hell-underglow" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#ef4444" stop-opacity="0.95"/>
+      <stop offset="55%" stop-color="#f97316" stop-opacity="0.55"/>
       <stop offset="100%" stop-color="#7f1d1d" stop-opacity="0"/>
     </radialGradient>
 
-    <!-- Ethereal Hallucinated Dagger Glow -->
-    <filter id="dagger-glow" x="-50%" y="-50%" width="200%" height="200%">
-      <feGaussianBlur stdDeviation="3.5" result="blur"/>
+    <!-- Spotlight / Highlight Glow -->
+    <filter id="gold-glow" x="-25%" y="-25%" width="150%" height="150%">
+      <feGaussianBlur stdDeviation="2.5" result="blur"/>
       <feMerge>
         <feMergeNode in="blur"/>
         <feMergeNode in="SourceGraphic"/>
@@ -45,122 +72,409 @@
     </filter>
   </defs>
 
-  <!-- Atmospheric Backdrop -->
-  <rect width="800" height="480" fill="url(#globe-night-sky)"/>
+  <!-- Canvas Backdrop -->
+  <rect width="800" height="480" fill="#0b0f19"/>
 
-  <!-- Static Stars / Bankside Night Sky -->
-  <g opacity="0.35">
-    <circle cx="80" cy="45" r="1.2" fill="#f8fafc"/>
-    <circle cx="140" cy="80" r="0.8" fill="#f8fafc"/>
-    <circle cx="210" cy="35" r="1.5" fill="#f8fafc"/>
-    <circle cx="620" cy="40" r="1.0" fill="#f8fafc"/>
-    <circle cx="710" cy="65" r="1.4" fill="#f8fafc"/>
-    <circle cx="750" cy="110" r="0.9" fill="#f8fafc"/>
-    <circle cx="340" cy="20" r="1.1" fill="#f8fafc"/>
+  <!-- ======================================================================= -->
+  <!-- TOP HEADER BAR (y: 0..46)                                               -->
+  <!-- ======================================================================= -->
+  <rect x="0" y="0" width="800" height="46" fill="#111827"/>
+  <line x1="0" y1="46" x2="800" y2="46" stroke="#334155" stroke-width="1"/>
+  <text x="18" y="21" fill="#fef08a" font-size="14" font-weight="900" letter-spacing="0.6">THE GLOBE THEATRE (1599) • ELIZABETHAN STAGE &amp; METER LAB</text>
+  <text x="18" y="37" fill="#94a3b8" font-size="10" font-weight="600">Bankside "Wooden O" • 3,000 Spectators • Click any theatre zone or meter preset below</text>
+
+  <!-- Header Right Badges -->
+  <g transform="translate(558, 10)">
+    <rect width="128" height="26" rx="6" fill="#1e293b" stroke="#475569" stroke-width="1"/>
+    <circle id="hdr-flag-dot" cx="14" cy="13" r="5" fill="#111827" stroke="#f8fafc" stroke-width="1.2"/>
+    <text id="hdr-flag-label" x="26" y="17" fill="#f8fafc" font-size="10" font-weight="700">TRAGEDY FLAG</text>
+  </g>
+  <g transform="translate(694, 10)">
+    <rect width="90" height="26" rx="6" fill="#1e293b" stroke="#f59e0b" stroke-width="1"/>
+    <text id="hdr-tempo-label" x="45" y="17" text-anchor="middle" fill="#fde68a" font-size="10.5" font-weight="800">72 BPM</text>
   </g>
 
-  <!-- HUD Title & 3D Spatial Badge -->
-  <g id="globe-header" transform="translate(400, 26)">
-    <text text-anchor="middle" fill="#fef08a" font-size="15" font-weight="900" letter-spacing="1">
-      THE GLOBE THEATRE (1599) • 3D SPATIAL VECTOR STAGE
-    </text>
-    <text y="16" text-anchor="middle" fill="#94a3b8" font-size="10" font-weight="600">
-      Bankside "Wooden O" • 360° Amphitheatre • Thrust Stage • Iambic Pentameter (da-DUM × 5)
-    </text>
-  </g>
+  <!-- ======================================================================= -->
+  <!-- LEFT ARCHITECTURAL CUTAWAY OF THE 1599 GLOBE (x: 16..482, y: 54..352)   -->
+  <!-- ======================================================================= -->
+  <g id="globe-cutaway-frame">
+    <rect x="16" y="54" width="466" height="298" rx="10" fill="#090d16" stroke="#334155" stroke-width="1.5"/>
 
-  <!-- 3D Root Layer: In-Stage Projected Spatial Geometry -->
-  <g id="globe-3d-stage-root">
-    <!-- 3D "Wooden O" Amphitheatre Galleries (Concentric Rings in 3D Space) -->
-    <ellipse id="globe-gallery-ring-3" cx="400" cy="210" rx="260" ry="105" fill="none" stroke="#78350f" stroke-width="8" opacity="0.45" stroke-dasharray="14 4"/>
-    <ellipse id="globe-gallery-ring-2" cx="400" cy="225" rx="230" ry="92" fill="none" stroke="#92400e" stroke-width="7" opacity="0.55" stroke-dasharray="12 4"/>
-    <ellipse id="globe-gallery-ring-1" cx="400" cy="240" rx="200" ry="80" fill="none" stroke="#b45309" stroke-width="6" opacity="0.65"/>
+    <!-- Sky Layer (Daylight vs Twilight) -->
+    <rect id="sky-rect-day" x="18" y="56" width="462" height="160" rx="8" fill="url(#globe-sky-day)" opacity="1"/>
+    <rect id="sky-rect-night" x="18" y="56" width="462" height="160" rx="8" fill="url(#globe-sky-night)" opacity="0"/>
 
-    <!-- Groundling Standing Yard (Inner 3D Floor Ring) -->
-    <ellipse id="globe-yard-ring" cx="400" cy="250" rx="165" ry="65" fill="#1c1917" stroke="#44403c" stroke-width="3" opacity="0.8"/>
-
-    <!-- Backstage Frons Scenae Wall (Projected 3D Polygon/Plane) -->
-    <polygon id="globe-frons-scenae" points="290,130 510,130 510,230 290,230" fill="url(#oak-timber)" stroke="#d97706" stroke-width="2"/>
-
-    <!-- The Heavens Canopy Roof (Projected 3D Overhang with Sun/Zodiac) -->
-    <polygon id="globe-heavens-roof" points="260,75 540,75 510,135 290,135" fill="url(#heavens-celestial)" stroke="#38bdf8" stroke-width="2.5"/>
-    <text id="globe-heavens-text" x="400" y="105" text-anchor="middle" fill="#fef08a" font-size="11" font-weight="900" letter-spacing="1">
-      THE HEAVENS (Stars &amp; Zodiac)
-    </text>
-
-    <!-- Balcony / Upper Tarras (Juliet's Window) -->
-    <rect id="globe-balcony-tarras" x="330" y="140" width="140" height="28" rx="2" fill="#292524" stroke="#f59e0b" stroke-width="1.8"/>
-    <text id="globe-balcony-label" x="400" y="158" text-anchor="middle" fill="#fef3c7" font-size="9" font-weight="800">
-      UPPER BALCONY / TARRAS (Juliet's Window)
-    </text>
-
-    <!-- Central Discovery Space (Inner Stage Doors) -->
-    <rect id="globe-discovery-space" x="355" y="178" width="90" height="52" rx="3" fill="#090d16" stroke="#38bdf8" stroke-width="1.5"/>
-    <text id="globe-discovery-label" x="400" y="206" text-anchor="middle" fill="#38bdf8" font-size="8" font-weight="bold">
-      DISCOVERY SPACE
-    </text>
-
-    <!-- Twin Pillars of Hercules Supporting the Heavens Canopy (3D Lines) -->
-    <line id="globe-pillar-left" x1="305" y1="130" x2="305" y2="255" stroke="#f59e0b" stroke-width="6" stroke-linecap="round"/>
-    <line id="globe-pillar-right" x1="495" y1="130" x2="495" y2="255" stroke="#f59e0b" stroke-width="6" stroke-linecap="round"/>
-
-    <!-- 3D Thrust Stage Platform (Extending into the Groundling Yard) -->
-    <polygon id="globe-stage-platform" points="290,230 510,230 540,315 260,315" fill="url(#stage-wood)" stroke="#f59e0b" stroke-width="2.5"/>
-    
-    <!-- Stage Trapdoor ("Hell" - Supernatural Entrances for Ghosts & Witches) -->
-    <rect id="globe-trapdoor-hell" x="365" y="260" width="70" height="24" rx="2" fill="#18181b" stroke="#ef4444" stroke-width="2"/>
-    <ellipse id="globe-trapdoor-glow" cx="400" cy="272" rx="32" ry="10" fill="url(#hell-fire)"/>
-    <text id="globe-trapdoor-label" x="400" y="276" text-anchor="middle" fill="#fca5a5" font-size="8" font-weight="bold">
-      TRAPDOOR (HELL)
-    </text>
-
-    <!-- 3D Actor Node: Macbeth Soliloquy Position -->
-    <circle id="globe-actor-soliloquy" cx="400" cy="292" r="14" fill="#f59e0b" stroke="#fef08a" stroke-width="2"/>
-    <text id="globe-actor-label" x="400" y="296" text-anchor="middle" fill="#451a03" font-size="9" font-weight="900">M</text>
-
-    <!-- Floating Hallucinated Dagger ("Is this a dagger which I see before me?") -->
-    <g id="globe-dagger" transform="translate(425, 270)" filter="url(#dagger-glow)">
-      <path d="M 0 0 L 12 -4 L 8 0 L 12 4 Z" fill="#38bdf8"/>
-      <line x1="-6" y1="0" x2="2" y2="0" stroke="#f8fafc" stroke-width="1.5"/>
-      <line x1="-2" y1="-3" x2="-2" y2="3" stroke="#e0e7ff" stroke-width="1.5"/>
+    <!-- Afternoon Sun (Daylight) & Stars (Night) -->
+    <g id="sky-sun" opacity="0.9">
+      <circle cx="84" cy="84" r="14" fill="#fef08a" opacity="0.9"/>
+      <circle cx="84" cy="84" r="24" fill="#fde047" opacity="0.22"/>
+    </g>
+    <g id="sky-stars" opacity="0">
+      <circle cx="52" cy="76" r="1.3" fill="#f8fafc"/>
+      <circle cx="96" cy="68" r="1.1" fill="#fde68a"/>
+      <circle cx="144" cy="82" r="1.4" fill="#f8fafc"/>
+      <circle cx="380" cy="72" r="1.2" fill="#f8fafc"/>
+      <circle cx="430" cy="84" r="1.4" fill="#fde68a"/>
+      <circle cx="454" cy="68" r="1.0" fill="#f8fafc"/>
     </g>
 
-    <!-- Groundling Spectator Points Around the 3-Sided Stage Yard -->
-    <g id="globe-groundlings" fill="#64748b" opacity="0.75">
-      <circle cx="240" cy="285" r="4.5"/>
-      <circle cx="230" cy="305" r="4.5"/>
-      <circle cx="245" cy="325" r="4.5"/>
-      <circle cx="280" cy="335" r="4.5"/>
-      <circle cx="320" cy="342" r="4.5"/>
-      <circle cx="360" cy="346" r="4.5"/>
-      <circle cx="400" cy="348" r="4.5"/>
-      <circle cx="440" cy="346" r="4.5"/>
-      <circle cx="480" cy="342" r="4.5"/>
-      <circle cx="520" cy="335" r="4.5"/>
-      <circle cx="555" cy="325" r="4.5"/>
-      <circle cx="570" cy="305" r="4.5"/>
-      <circle cx="560" cy="285" r="4.5"/>
+    <!-- Distant Bankside / Southwark Roofs & Open Sky Indicator -->
+    <text id="sky-mode-tag" x="468" y="72" text-anchor="end" fill="#fef3c7" font-size="8.5" font-weight="700" opacity="0.85">OPEN-AIR SKY • 2:00 PM DAYLIGHT</text>
+
+    <!-- ZONE 1: THE HUT & PLAYHOUSE FLAG (x: 196..302, y: 60..112) -->
+    <g id="spot-flag" cursor="pointer" data-pedagogical="The Hut and Flagpole: A coloured flag flew above the thatched hut on performance days — White for Comedy, Black for Tragedy, Red for History.">
+      <!-- Thatched Hut Structure -->
+      <polygon points="198,108 249,78 300,108" fill="url(#thatch-roof)" stroke="#d97706" stroke-width="1.5"/>
+      <rect x="214" y="102" width="70" height="14" fill="url(#plaster-wall)" stroke="#78350f" stroke-width="1.2"/>
+      <rect x="242" y="104" width="14" height="10" fill="#1e293b" stroke="#78350f" stroke-width="1"/>
+      <!-- Flagpole & Animated Pennant -->
+      <line x1="249" y1="78" x2="249" y2="57" stroke="#fef3c7" stroke-width="2"/>
+      <circle cx="249" cy="57" r="2.2" fill="#fbbf24"/>
+      <path id="globe-flag-cloth" d="M 250 59 Q 268 55 286 61 L 281 66 L 286 71 Q 268 67 250 71 Z" fill="#111827" stroke="#f8fafc" stroke-width="1.2"/>
+      <rect id="hl-zone-1" x="194" y="56" width="110" height="60" rx="6" fill="none" stroke="#fde047" stroke-width="2" stroke-dasharray="4 3" opacity="0"/>
+      <text x="308" y="72" fill="#fef08a" font-size="8.5" font-weight="800">1. HUT &amp; FLAG</text>
+    </g>
+
+    <!-- ZONE 7A: LEFT & RIGHT 3-TIER TIMBER GALLERIES (Wooden O Cutaway) -->
+    <g id="spot-galleries" cursor="pointer" data-pedagogical="Three-Tier Covered Galleries: Wealthier playgoers paid 2 to 6 pence for sheltered wooden benches and cushions across three stacked timber-framed tiers.">
+      <!-- Left Gallery Roof & 3 Tiers -->
+      <polygon points="24,132 128,116 144,128 36,144" fill="url(#thatch-roof)" stroke="#b45309" stroke-width="1.4"/>
+      <!-- Tier 3 (Top Left) -->
+      <rect x="34" y="142" width="96" height="40" fill="#291d14" stroke="#78350f" stroke-width="1.5"/>
+      <rect x="38" y="146" width="88" height="14" fill="url(#plaster-wall)" opacity="0.22"/>
+      <line x1="66" y1="142" x2="66" y2="182" stroke="#92400e" stroke-width="2.5"/>
+      <line x1="98" y1="142" x2="98" y2="182" stroke="#92400e" stroke-width="2.5"/>
+      <!-- Tier 2 (Middle Left) -->
+      <rect x="34" y="182" width="96" height="44" fill="#231710" stroke="#78350f" stroke-width="1.5"/>
+      <line x1="66" y1="182" x2="66" y2="226" stroke="#92400e" stroke-width="2.5"/>
+      <line x1="98" y1="182" x2="98" y2="226" stroke="#92400e" stroke-width="2.5"/>
+      <!-- Tier 1 (Lower Left) -->
+      <rect x="34" y="226" width="96" height="46" fill="#1c130d" stroke="#78350f" stroke-width="1.5"/>
+      <line x1="66" y1="226" x2="66" y2="272" stroke="#92400e" stroke-width="2.5"/>
+      <line x1="98" y1="226" x2="98" y2="272" stroke="#92400e" stroke-width="2.5"/>
+      <!-- Spectator heads in left galleries -->
+      <g fill="#d6b48c" opacity="0.65">
+        <circle cx="50" cy="172" r="3.2"/><circle cx="82" cy="172" r="3.2"/><circle cx="114" cy="172" r="3.2"/>
+        <circle cx="50" cy="215" r="3.2"/><circle cx="82" cy="215" r="3.2"/><circle cx="114" cy="215" r="3.2"/>
+        <circle cx="50" cy="260" r="3.2"/><circle cx="82" cy="260" r="3.2"/><circle cx="114" cy="260" r="3.2"/>
+      </g>
+
+      <!-- Right Gallery Roof & 3 Tiers -->
+      <polygon points="474,132 370,116 354,128 462,144" fill="url(#thatch-roof)" stroke="#b45309" stroke-width="1.4"/>
+      <rect x="368" y="142" width="96" height="40" fill="#291d14" stroke="#78350f" stroke-width="1.5"/>
+      <rect x="372" y="146" width="88" height="14" fill="url(#plaster-wall)" opacity="0.22"/>
+      <line x1="400" y1="142" x2="400" y2="182" stroke="#92400e" stroke-width="2.5"/>
+      <line x1="432" y1="142" x2="432" y2="182" stroke="#92400e" stroke-width="2.5"/>
+      <rect x="368" y="182" width="96" height="44" fill="#231710" stroke="#78350f" stroke-width="1.5"/>
+      <line x1="400" y1="182" x2="400" y2="226" stroke="#92400e" stroke-width="2.5"/>
+      <line x1="432" y1="182" x2="432" y2="226" stroke="#92400e" stroke-width="2.5"/>
+      <rect x="368" y="226" width="96" height="46" fill="#1c130d" stroke="#78350f" stroke-width="1.5"/>
+      <line x1="400" y1="226" x2="400" y2="272" stroke="#92400e" stroke-width="2.5"/>
+      <line x1="432" y1="226" x2="432" y2="272" stroke="#92400e" stroke-width="2.5"/>
+      <g fill="#d6b48c" opacity="0.65">
+        <circle cx="384" cy="172" r="3.2"/><circle cx="416" cy="172" r="3.2"/><circle cx="448" cy="172" r="3.2"/>
+        <circle cx="384" cy="215" r="3.2"/><circle cx="416" cy="215" r="3.2"/><circle cx="448" cy="215" r="3.2"/>
+        <circle cx="384" cy="260" r="3.2"/><circle cx="416" cy="260" r="3.2"/><circle cx="448" cy="260" r="3.2"/>
+      </g>
+
+      <!-- Gallery Label -->
+      <text x="82" y="156" text-anchor="middle" fill="#fde68a" font-size="7.8" font-weight="800">3-TIER GALLERIES</text>
+      <text x="416" y="156" text-anchor="middle" fill="#fde68a" font-size="7.8" font-weight="800">2d–6d SEATING</text>
+      <rect id="hl-zone-7a" x="30" y="138" width="104" height="138" rx="4" fill="none" stroke="#fde047" stroke-width="2" stroke-dasharray="4 3" opacity="0"/>
+      <rect id="hl-zone-7b" x="364" y="138" width="104" height="138" rx="4" fill="none" stroke="#fde047" stroke-width="2" stroke-dasharray="4 3" opacity="0"/>
+    </g>
+
+    <!-- ZONE 2: THE HEAVENS CANOPY (Painted Zodiac Roof, y: 112..152) -->
+    <g id="spot-heavens" cursor="pointer" data-pedagogical="The Heavens Canopy: Painted with golden sun, moon, and zodiac stars, representing Heaven in the Great Chain of Being and concealing a winch for lowering actors.">
+      <polygon points="140,114 358,114 374,146 124,146" fill="url(#heavens-canopy)" stroke="#38bdf8" stroke-width="2"/>
+      <!-- Gilded Sun, Moon & Stars on Underside -->
+      <circle cx="176" cy="130" r="5" fill="#fbbf24"/>
+      <path d="M 322 125 A 5.5 5.5 0 1 0 322 136 A 4.2 4.2 0 1 1 322 125 Z" fill="#fef08a"/>
+      <circle cx="204" cy="124" r="1.5" fill="#fef08a"/>
+      <circle cx="294" cy="124" r="1.5" fill="#fef08a"/>
+      <circle cx="156" cy="136" r="1.2" fill="#e0f2fe"/>
+      <circle cx="342" cy="136" r="1.2" fill="#e0f2fe"/>
+      <text x="249" y="134" text-anchor="middle" fill="#fef08a" font-size="9.5" font-weight="900" letter-spacing="0.8">2. THE HEAVENS (ZODIAC)</text>
+      <polygon id="hl-zone-2" points="138,112 360,112 377,148 121,148" fill="none" stroke="#fde047" stroke-width="2.5" filter="url(#gold-glow)" opacity="0"/>
+    </g>
+
+    <!-- BACKSTAGE FRONS SCENAE WALL (Timber-Framed Backdrop) -->
+    <rect x="148" y="146" width="202" height="108" fill="#2c1c12" stroke="#78350f" stroke-width="1.5"/>
+    <!-- Decorative Tudor Timber Studs -->
+    <line x1="184" y1="146" x2="184" y2="254" stroke="#78350f" stroke-width="2"/>
+    <line x1="314" y1="146" x2="314" y2="254" stroke="#78350f" stroke-width="2"/>
+    <line x1="148" y1="186" x2="350" y2="186" stroke="#92400e" stroke-width="2.5"/>
+
+    <!-- ZONE 3: UPPER TARRAS / BALCONY (Juliet's Window, y: 150..185) -->
+    <g id="spot-balcony" cursor="pointer" data-pedagogical="Upper Balcony (Tarras): Used for elevated scenes such as Juliet's window, castle battlements, and the Elizabethan playhouse musicians.">
+      <rect x="188" y="150" width="122" height="34" rx="2" fill="#18121e" stroke="#f59e0b" stroke-width="1.4"/>
+      <!-- Wooden Balustrade Rails -->
+      <line x1="188" y1="172" x2="310" y2="172" stroke="#d97706" stroke-width="2"/>
+      <line x1="202" y1="172" x2="202" y2="184" stroke="#b45309" stroke-width="1.5"/>
+      <line x1="220" y1="172" x2="220" y2="184" stroke="#b45309" stroke-width="1.5"/>
+      <line x1="238" y1="172" x2="238" y2="184" stroke="#b45309" stroke-width="1.5"/>
+      <line x1="256" y1="172" x2="256" y2="184" stroke="#b45309" stroke-width="1.5"/>
+      <line x1="274" y1="172" x2="274" y2="184" stroke="#b45309" stroke-width="1.5"/>
+      <line x1="292" y1="172" x2="292" y2="184" stroke="#b45309" stroke-width="1.5"/>
+      <text x="249" y="165" text-anchor="middle" fill="#fde68a" font-size="8.5" font-weight="800">3. BALCONY / TARRAS</text>
+      <rect id="hl-zone-3" x="186" y="148" width="126" height="38" rx="3" fill="none" stroke="#fde047" stroke-width="2.2" filter="url(#gold-glow)" opacity="0"/>
+    </g>
+
+    <!-- ZONE 4: TIRING HOUSE DOORS & CENTRAL DISCOVERY SPACE (y: 190..252) -->
+    <g id="spot-discovery" cursor="pointer" data-pedagogical="Discovery Space and Tiring House: Two flanking doors allowed rapid entrances while the central curtained alcove hid tableaux like Desdemona's bed or Prospero's cell.">
+      <!-- Left & Right Stage Doors -->
+      <path d="M 156 252 L 156 208 Q 168 198 180 208 L 180 252 Z" fill="#17100c" stroke="#b45309" stroke-width="1.4"/>
+      <path d="M 318 252 L 318 208 Q 330 198 342 208 L 342 252 Z" fill="#17100c" stroke="#b45309" stroke-width="1.4"/>
+      <!-- Central Alcove -->
+      <rect x="204" y="192" width="90" height="60" rx="2" fill="#090d16" stroke="#38bdf8" stroke-width="1.5"/>
+      <!-- Velvet Curtains (Part slightly when selected) -->
+      <rect id="curtain-left" x="205" y="193" width="38" height="58" fill="#7f1d1d" opacity="0.9"/>
+      <rect id="curtain-right" x="255" y="193" width="38" height="58" fill="#7f1d1d" opacity="0.9"/>
+      <text x="249" y="220" text-anchor="middle" fill="#e0f2fe" font-size="8" font-weight="800">4. DISCOVERY</text>
+      <text x="249" y="232" text-anchor="middle" fill="#93c5fd" font-size="7.5" font-weight="700">SPACE</text>
+      <rect id="hl-zone-4" x="201" y="190" width="96" height="64" rx="3" fill="none" stroke="#fde047" stroke-width="2.2" filter="url(#gold-glow)" opacity="0"/>
+    </g>
+
+    <!-- TWIN MARBLED PILLARS OF HERCULES (Supporting The Heavens) -->
+    <rect x="168" y="146" width="11" height="122" fill="url(#marble-pillar)" stroke="#451a03" stroke-width="1"/>
+    <rect x="164" y="146" width="19" height="6" rx="1" fill="#fbbf24"/>
+    <rect x="164" y="264" width="19" height="6" rx="1" fill="#92400e"/>
+
+    <rect x="319" y="146" width="11" height="122" fill="url(#marble-pillar)" stroke="#451a03" stroke-width="1"/>
+    <rect x="315" y="146" width="19" height="6" rx="1" fill="#fbbf24"/>
+    <rect x="315" y="264" width="19" height="6" rx="1" fill="#92400e"/>
+
+    <!-- ZONE 5: RAISED THRUST STAGE ("EARTH", y: 252..304) -->
+    <g id="spot-stage" cursor="pointer" data-pedagogical="Thrust Stage (Earth): A 5-foot high oak apron jutting into the yard so actors delivered soliloquies face-to-face with spectators on three sides.">
+      <!-- Stage Floor Perspective Polygon -->
+      <polygon points="146,252 352,252 384,300 114,300" fill="url(#stage-planks)" stroke="#f59e0b" stroke-width="2"/>
+      <!-- Perspective Wood Plank Lines -->
+      <line x1="176" y1="252" x2="154" y2="300" stroke="#78350f" stroke-width="1" opacity="0.6"/>
+      <line x1="212" y1="252" x2="200" y2="300" stroke="#78350f" stroke-width="1" opacity="0.6"/>
+      <line x1="249" y1="252" x2="249" y2="300" stroke="#78350f" stroke-width="1" opacity="0.6"/>
+      <line x1="286" y1="252" x2="298" y2="300" stroke="#78350f" stroke-width="1" opacity="0.6"/>
+      <line x1="322" y1="252" x2="344" y2="300" stroke="#78350f" stroke-width="1" opacity="0.6"/>
+      <!-- Front Stage Apron Edge -->
+      <rect x="114" y="300" width="270" height="8" fill="#5c2d0c" stroke="#92400e" stroke-width="1"/>
+
+      <!-- Elizabethan Actor Speaking Soliloquy -->
+      <g id="globe-actor" transform="translate(296, 260)">
+        <ellipse cx="0" cy="24" rx="11" ry="4" fill="#451a03" opacity="0.45"/>
+        <path d="M -7 22 L -5 6 L 5 6 L 7 22 Z" fill="#991b1b" stroke="#fde68a" stroke-width="0.9"/>
+        <ellipse cx="0" cy="5" rx="7" ry="2.2" fill="#f8fafc"/>
+        <circle cx="0" cy="0" r="4.5" fill="#fed7aa"/>
+        <line x1="5" y1="10" x2="14" y2="4" stroke="#fed7aa" stroke-width="2" stroke-linecap="round"/>
+      </g>
+      <text x="168" y="294" fill="#fef3c7" font-size="8.5" font-weight="900">5. THRUST STAGE ("EARTH")</text>
+      <polygon id="hl-zone-5" points="144,250 354,250 388,302 110,302" fill="none" stroke="#fde047" stroke-width="2.5" filter="url(#gold-glow)" opacity="0"/>
+    </g>
+
+    <!-- ZONE 6: UNDER-STAGE CELLARAGE & TRAPDOOR ("HELL", y: 266..346) -->
+    <g id="spot-hell" cursor="pointer" data-pedagogical="Hell Trapdoor: A hinged opening in the stage floor leading to the cellarage below, used for ghosts, witches, devils, and Ophelia's grave.">
+      <!-- Stage Floor Hinged Trapdoor -->
+      <polygon points="222,266 276,266 282,282 216,282" fill="#18181b" stroke="#ef4444" stroke-width="1.8"/>
+      <ellipse id="globe-trapdoor-glow" cx="249" cy="274" rx="26" ry="8" fill="url(#hell-underglow)" opacity="0.65"/>
+      <!-- Cutaway Cellarage Beneath Stage -->
+      <rect x="190" y="308" width="118" height="36" rx="4" fill="#14090a" stroke="#dc2626" stroke-width="1.5"/>
+      <ellipse id="hell-cellar-glow" cx="249" cy="326" rx="48" ry="13" fill="url(#hell-underglow)" opacity="0.5"/>
+      <text x="249" y="324" text-anchor="middle" fill="#fca5a5" font-size="8.5" font-weight="900">6. TRAPDOOR ("HELL")</text>
+      <text x="249" y="336" text-anchor="middle" fill="#f87171" font-size="7.2" font-weight="700">Ghosts • Witches • Cellarage</text>
+      <rect id="hl-zone-6" x="188" y="306" width="122" height="40" rx="5" fill="none" stroke="#fde047" stroke-width="2.2" filter="url(#gold-glow)" opacity="0"/>
+    </g>
+
+    <!-- ZONE 7B: GROUNDLINGS' STANDING YARD (1 Penny Pit, left & right of cellarage) -->
+    <g id="spot-yard" cursor="pointer" data-pedagogical="Groundlings' Yard: Up to 1,000 spectators stood open to rain and sun for 1 penny, reacting loudly inches from the actors.">
+      <rect x="26" y="308" width="156" height="36" rx="5" fill="#1c1917" stroke="#57534e" stroke-width="1.2"/>
+      <rect x="316" y="308" width="156" height="36" rx="5" fill="#1c1917" stroke="#57534e" stroke-width="1.2"/>
+      <!-- Groundling Crowd Silhouettes -->
+      <g fill="#94a3b8" opacity="0.85">
+        <circle cx="44" cy="320" r="4"/><circle cx="60" cy="322" r="4"/><circle cx="76" cy="319" r="4"/>
+        <circle cx="92" cy="322" r="4"/><circle cx="108" cy="320" r="4"/><circle cx="124" cy="322" r="4"/>
+        <circle cx="140" cy="319" r="4"/><circle cx="156" cy="322" r="4"/>
+        <circle cx="336" cy="320" r="4"/><circle cx="352" cy="322" r="4"/><circle cx="368" cy="319" r="4"/>
+        <circle cx="384" cy="322" r="4"/><circle cx="400" cy="320" r="4"/><circle cx="416" cy="322" r="4"/>
+        <circle cx="432" cy="319" r="4"/><circle cx="448" cy="322" r="4"/>
+      </g>
+      <text x="104" y="338" text-anchor="middle" fill="#cbd5e1" font-size="8" font-weight="800">7. GROUNDLINGS (1d YARD)</text>
+      <text x="394" y="338" text-anchor="middle" fill="#cbd5e1" font-size="8" font-weight="800">STANDING PIT (3 SIDES)</text>
+      <rect id="hl-zone-7c" x="24" y="306" width="160" height="40" rx="6" fill="none" stroke="#fde047" stroke-width="2" stroke-dasharray="4 3" opacity="0"/>
+      <rect id="hl-zone-7d" x="314" y="306" width="160" height="40" rx="6" fill="none" stroke="#fde047" stroke-width="2" stroke-dasharray="4 3" opacity="0"/>
     </g>
   </g>
 
-  <!-- Interactive 3D Orbit Camera Guide Prompt -->
-  <g id="globe-orbit-prompt" transform="translate(400, 375)">
-    <rect x="-180" y="-12" width="360" height="24" rx="12" fill="#0f172a" stroke="#334155" stroke-width="1" opacity="0.85"/>
-    <text text-anchor="middle" y="4" fill="#38bdf8" font-size="10" font-weight="700">
-      🔄 3D SPATIAL ORBIT • DRAG STAGE TO ROTATE CAMERA (θ, φ)
-    </text>
+  <!-- ======================================================================= -->
+  <!-- RIGHT INSPECTOR & CONTROLS PANEL (x: 494..784, y: 54..352)              -->
+  <!-- ======================================================================= -->
+  <g id="globe-inspector-panel">
+    <rect x="494" y="54" width="290" height="298" rx="10" fill="#111827" stroke="#334155" stroke-width="1.5"/>
+
+    <!-- Zone Selector Pills (2 compact rows) -->
+    <text x="506" y="71" fill="#94a3b8" font-size="9" font-weight="800" letter-spacing="0.6">INSPECT GLOBE ARCHITECTURE (1–7)</text>
+
+    <!-- Row 1: Zones 1..4 -->
+    <g id="nav-zone-1" cursor="pointer" transform="translate(506, 77)">
+      <rect id="nav-bg-1" width="63" height="22" rx="5" fill="#1e293b" stroke="#475569" stroke-width="1"/>
+      <text x="31.5" y="14.5" text-anchor="middle" fill="#e2e8f0" font-size="9" font-weight="700">1 Flag</text>
+    </g>
+    <g id="nav-zone-2" cursor="pointer" transform="translate(574, 77)">
+      <rect id="nav-bg-2" width="66" height="22" rx="5" fill="#1e293b" stroke="#475569" stroke-width="1"/>
+      <text x="33" y="14.5" text-anchor="middle" fill="#e2e8f0" font-size="9" font-weight="700">2 Heavens</text>
+    </g>
+    <g id="nav-zone-3" cursor="pointer" transform="translate(645, 77)">
+      <rect id="nav-bg-3" width="63" height="22" rx="5" fill="#1e293b" stroke="#475569" stroke-width="1"/>
+      <text x="31.5" y="14.5" text-anchor="middle" fill="#e2e8f0" font-size="9" font-weight="700">3 Balcony</text>
+    </g>
+    <g id="nav-zone-4" cursor="pointer" transform="translate(713, 77)">
+      <rect id="nav-bg-4" width="61" height="22" rx="5" fill="#1e293b" stroke="#475569" stroke-width="1"/>
+      <text x="30.5" y="14.5" text-anchor="middle" fill="#e2e8f0" font-size="9" font-weight="700">4 Alcove</text>
+    </g>
+
+    <!-- Row 2: Zones 5..7 -->
+    <g id="nav-zone-5" cursor="pointer" transform="translate(506, 104)">
+      <rect id="nav-bg-5" width="85" height="22" rx="5" fill="#b45309" stroke="#fde047" stroke-width="1.5"/>
+      <text x="42.5" y="14.5" text-anchor="middle" fill="#ffffff" font-size="9" font-weight="800">5 Thrust Stage</text>
+    </g>
+    <g id="nav-zone-6" cursor="pointer" transform="translate(596, 104)">
+      <rect id="nav-bg-6" width="82" height="22" rx="5" fill="#1e293b" stroke="#475569" stroke-width="1"/>
+      <text x="41" y="14.5" text-anchor="middle" fill="#e2e8f0" font-size="9" font-weight="700">6 Trapdoor</text>
+    </g>
+    <g id="nav-zone-7" cursor="pointer" transform="translate(683, 104)">
+      <rect id="nav-bg-7" width="91" height="22" rx="5" fill="#1e293b" stroke="#475569" stroke-width="1"/>
+      <text x="45.5" y="14.5" text-anchor="middle" fill="#e2e8f0" font-size="9" font-weight="700">7 Yard &amp; Tiers</text>
+    </g>
+
+    <!-- Inspector Detail Card -->
+    <rect x="506" y="134" width="268" height="114" rx="8" fill="#0f172a" stroke="#334155" stroke-width="1.2"/>
+    <text id="info-cosmos-badge" x="516" y="151" fill="#38bdf8" font-size="8.8" font-weight="800" letter-spacing="0.6">GREAT CHAIN OF BEING • EARTH</text>
+    <text id="info-zone-title" x="516" y="170" fill="#fef08a" font-size="13" font-weight="900">5. Raised Thrust Stage</text>
+    <text id="info-line-1" x="516" y="191" fill="#e2e8f0" font-size="10.2">Oak apron jutting into the yard on 3 sides.</text>
+    <text id="info-line-2" x="516" y="208" fill="#cbd5e1" font-size="10.2">Actors spoke soliloquies inches from crowds,</text>
+    <text id="info-line-3" x="516" y="225" fill="#cbd5e1" font-size="10.2">relying on rich spoken imagery over scenery.</text>
+    <text id="info-play-ref" x="516" y="241" fill="#fbbf24" font-size="9" font-weight="700">Play link: Hamlet &amp; Macbeth direct soliloquies</text>
+
+    <!-- Interactive Playhouse Flag & Lighting Controls -->
+    <text x="506" y="264" fill="#94a3b8" font-size="8.8" font-weight="800" letter-spacing="0.6">1599 PLAYHOUSE FLAG CODE (CLICK TO FLY)</text>
+    <g id="btn-flag-1" cursor="pointer" transform="translate(506, 270)">
+      <rect id="flag-bg-1" width="85" height="24" rx="5" fill="#1e293b" stroke="#475569" stroke-width="1"/>
+      <circle cx="13" cy="12" r="4.5" fill="#f8fafc" stroke="#94a3b8" stroke-width="1"/>
+      <text x="23" y="15.5" fill="#f8fafc" font-size="9.2" font-weight="700">Comedy</text>
+    </g>
+    <g id="btn-flag-2" cursor="pointer" transform="translate(597, 270)">
+      <rect id="flag-bg-2" width="85" height="24" rx="5" fill="#7f1d1d" stroke="#fde047" stroke-width="1.5"/>
+      <circle cx="13" cy="12" r="4.5" fill="#09090b" stroke="#f8fafc" stroke-width="1"/>
+      <text x="23" y="15.5" fill="#ffffff" font-size="9.2" font-weight="800">Tragedy</text>
+    </g>
+    <g id="btn-flag-3" cursor="pointer" transform="translate(688, 270)">
+      <rect id="flag-bg-3" width="86" height="24" rx="5" fill="#1e293b" stroke="#475569" stroke-width="1"/>
+      <circle cx="13" cy="12" r="4.5" fill="#dc2626" stroke="#fecaca" stroke-width="1"/>
+      <text x="23" y="15.5" fill="#f8fafc" font-size="9.2" font-weight="700">History</text>
+    </g>
+
+    <text id="flag-playbill-text" x="506" y="311" fill="#fde68a" font-size="9.2" font-weight="700">Today's Bill: Macbeth / Hamlet (Black Flag)</text>
+
+    <!-- Open-Air Daylight Toggle Button -->
+    <g id="btn-toggle-daylight" cursor="pointer" transform="translate(506, 319)">
+      <rect id="daylight-bg" width="268" height="24" rx="6" fill="#1e3a5f" stroke="#38bdf8" stroke-width="1.2"/>
+      <text id="daylight-btn-text" x="134" y="15.5" text-anchor="middle" fill="#e0f2fe" font-size="9.5" font-weight="800">☀ Mode: 2pm Open-Air Daylight (Click for Night)</text>
+    </g>
   </g>
 
-  <!-- Real-Time Iambic Pulse Line (EKG Heartbeat of the Bard) -->
-  <g id="iambic-pulse-bar" transform="translate(100, 396)">
-    <rect width="600" height="74" rx="10" fill="#0b1120" stroke="#38bdf8" stroke-width="1.5"/>
-    <text x="300" y="20" text-anchor="middle" fill="#38bdf8" font-size="11" font-weight="bold" id="iambic-status-text">
-      IAMBIC PENTAMETER (10 Syllables): da-DUM da-DUM da-DUM da-DUM da-DUM
-    </text>
-    <path id="iambic-wave" d="M 20 50 L 70 50 L 85 34 L 100 50 L 160 50 L 175 30 L 190 50 L 250 50 L 265 30 L 280 50 L 340 50 L 355 30 L 370 50 L 430 50 L 445 30 L 460 50 L 520 50 L 540 34 L 560 50 L 580 50" fill="none" stroke="#f59e0b" stroke-width="2.5" stroke-linecap="round"/>
-    <circle id="iambic-dot" cx="20" cy="50" r="6" fill="#ef4444" stroke="#ffffff" stroke-width="1.5"/>
-    <text x="300" y="66" text-anchor="middle" fill="#94a3b8" font-size="9" id="iambic-meter-sub">
-      Standard Elizabethan Meter: 5 Iambs (Unstressed ∪ + Stressed /) = Human Heartbeat Pulse
-    </text>
+  <!-- ======================================================================= -->
+  <!-- BOTTOM INTERACTIVE IAMBIC PENTAMETER & SCANSION LAB (y: 362..470)       -->
+  <!-- ======================================================================= -->
+  <g id="iambic-scansion-lab">
+    <rect x="16" y="362" width="768" height="108" rx="10" fill="#0f172a" stroke="#38bdf8" stroke-width="1.5"/>
+
+    <!-- Top Row: Lab Title + 3 Meter Presets -->
+    <text id="meter-heading" x="28" y="381" fill="#38bdf8" font-size="10.5" font-weight="900" letter-spacing="0.5">IAMBIC PENTAMETER (10 SYLLABLES • 5 FEET) — SONNET 18</text>
+
+    <g id="btn-meter-1" cursor="pointer" transform="translate(476, 368)">
+      <rect id="meter-bg-1" width="96" height="19" rx="4" fill="#0369a1" stroke="#7dd3fc" stroke-width="1.2"/>
+      <text x="48" y="12.5" text-anchor="middle" fill="#ffffff" font-size="8.8" font-weight="800">Regular (10)</text>
+    </g>
+    <g id="btn-meter-2" cursor="pointer" transform="translate(578, 368)">
+      <rect id="meter-bg-2" width="96" height="19" rx="4" fill="#1e293b" stroke="#475569" stroke-width="1"/>
+      <text x="48" y="12.5" text-anchor="middle" fill="#cbd5e1" font-size="8.8" font-weight="700">Broken (11)</text>
+    </g>
+    <g id="btn-meter-3" cursor="pointer" transform="translate(680, 368)">
+      <rect id="meter-bg-3" width="94" height="19" rx="4" fill="#1e293b" stroke="#475569" stroke-width="1"/>
+      <text x="47" y="12.5" text-anchor="middle" fill="#cbd5e1" font-size="8.8" font-weight="700">Witches (8)</text>
+    </g>
+
+    <!-- 11 Syllable Scansion Tiles (x: 28..772, 64px each + 4px gap) -->
+    <g id="scansion-tiles" transform="translate(28, 392)">
+      <!-- Tile 1 -->
+      <g transform="translate(0, 0)">
+        <rect id="syl-box-1" width="63" height="36" rx="5" fill="#1e293b" stroke="#475569" stroke-width="1.2"/>
+        <text id="syl-mark-1" x="31.5" y="13" text-anchor="middle" fill="#94a3b8" font-size="10" font-weight="800">∪</text>
+        <text id="syl-txt-1" x="31.5" y="29" text-anchor="middle" fill="#e2e8f0" font-size="10.5" font-weight="700">Shall</text>
+      </g>
+      <!-- Tile 2 -->
+      <g transform="translate(68, 0)">
+        <rect id="syl-box-2" width="63" height="36" rx="5" fill="#451a03" stroke="#f59e0b" stroke-width="1.4"/>
+        <text id="syl-mark-2" x="31.5" y="13" text-anchor="middle" fill="#fde047" font-size="10" font-weight="900">/</text>
+        <text id="syl-txt-2" x="31.5" y="29" text-anchor="middle" fill="#fef08a" font-size="10.5" font-weight="900">I</text>
+      </g>
+      <!-- Tile 3 -->
+      <g transform="translate(136, 0)">
+        <rect id="syl-box-3" width="63" height="36" rx="5" fill="#1e293b" stroke="#475569" stroke-width="1.2"/>
+        <text id="syl-mark-3" x="31.5" y="13" text-anchor="middle" fill="#94a3b8" font-size="10" font-weight="800">∪</text>
+        <text id="syl-txt-3" x="31.5" y="29" text-anchor="middle" fill="#e2e8f0" font-size="10.5" font-weight="700">com-</text>
+      </g>
+      <!-- Tile 4 -->
+      <g transform="translate(204, 0)">
+        <rect id="syl-box-4" width="63" height="36" rx="5" fill="#451a03" stroke="#f59e0b" stroke-width="1.4"/>
+        <text id="syl-mark-4" x="31.5" y="13" text-anchor="middle" fill="#fde047" font-size="10" font-weight="900">/</text>
+        <text id="syl-txt-4" x="31.5" y="29" text-anchor="middle" fill="#fef08a" font-size="10.5" font-weight="900">PARE</text>
+      </g>
+      <!-- Tile 5 -->
+      <g transform="translate(272, 0)">
+        <rect id="syl-box-5" width="63" height="36" rx="5" fill="#1e293b" stroke="#475569" stroke-width="1.2"/>
+        <text id="syl-mark-5" x="31.5" y="13" text-anchor="middle" fill="#94a3b8" font-size="10" font-weight="800">∪</text>
+        <text id="syl-txt-5" x="31.5" y="29" text-anchor="middle" fill="#e2e8f0" font-size="10.5" font-weight="700">thee</text>
+      </g>
+      <!-- Tile 6 -->
+      <g transform="translate(340, 0)">
+        <rect id="syl-box-6" width="63" height="36" rx="5" fill="#451a03" stroke="#f59e0b" stroke-width="1.4"/>
+        <text id="syl-mark-6" x="31.5" y="13" text-anchor="middle" fill="#fde047" font-size="10" font-weight="900">/</text>
+        <text id="syl-txt-6" x="31.5" y="29" text-anchor="middle" fill="#fef08a" font-size="10.5" font-weight="900">TO</text>
+      </g>
+      <!-- Tile 7 -->
+      <g transform="translate(408, 0)">
+        <rect id="syl-box-7" width="63" height="36" rx="5" fill="#1e293b" stroke="#475569" stroke-width="1.2"/>
+        <text id="syl-mark-7" x="31.5" y="13" text-anchor="middle" fill="#94a3b8" font-size="10" font-weight="800">∪</text>
+        <text id="syl-txt-7" x="31.5" y="29" text-anchor="middle" fill="#e2e8f0" font-size="10.5" font-weight="700">a</text>
+      </g>
+      <!-- Tile 8 -->
+      <g transform="translate(476, 0)">
+        <rect id="syl-box-8" width="63" height="36" rx="5" fill="#451a03" stroke="#f59e0b" stroke-width="1.4"/>
+        <text id="syl-mark-8" x="31.5" y="13" text-anchor="middle" fill="#fde047" font-size="10" font-weight="900">/</text>
+        <text id="syl-txt-8" x="31.5" y="29" text-anchor="middle" fill="#fef08a" font-size="10.5" font-weight="900">SUM-</text>
+      </g>
+      <!-- Tile 9 -->
+      <g id="syl-grp-9" transform="translate(544, 0)">
+        <rect id="syl-box-9" width="63" height="36" rx="5" fill="#1e293b" stroke="#475569" stroke-width="1.2"/>
+        <text id="syl-mark-9" x="31.5" y="13" text-anchor="middle" fill="#94a3b8" font-size="10" font-weight="800">∪</text>
+        <text id="syl-txt-9" x="31.5" y="29" text-anchor="middle" fill="#e2e8f0" font-size="10.5" font-weight="700">mer's</text>
+      </g>
+      <!-- Tile 10 -->
+      <g id="syl-grp-10" transform="translate(612, 0)">
+        <rect id="syl-box-10" width="63" height="36" rx="5" fill="#451a03" stroke="#f59e0b" stroke-width="1.4"/>
+        <text id="syl-mark-10" x="31.5" y="13" text-anchor="middle" fill="#fde047" font-size="10" font-weight="900">/</text>
+        <text id="syl-txt-10" x="31.5" y="29" text-anchor="middle" fill="#fef08a" font-size="10.5" font-weight="900">DAY?</text>
+      </g>
+      <!-- Tile 11 (Feminine Ending Extra Beat) -->
+      <g id="syl-grp-11" transform="translate(680, 0)" opacity="0.2">
+        <rect id="syl-box-11" width="64" height="36" rx="5" fill="#450a0a" stroke="#ef4444" stroke-width="1.5" stroke-dasharray="3 2"/>
+        <text id="syl-mark-11" x="32" y="13" text-anchor="middle" fill="#fca5a5" font-size="9.5" font-weight="900">+11 ∪</text>
+        <text id="syl-txt-11" x="32" y="29" text-anchor="middle" fill="#fecaca" font-size="10.5" font-weight="800">—</text>
+      </g>
+    </g>
+
+    <!-- Live Heartbeat Pulse Track (y: 438..462) -->
+    <line x1="28" y1="448" x2="772" y2="448" stroke="#1e293b" stroke-width="3" stroke-linecap="round"/>
+    <path id="iambic-wave" d="M 28 448 L 88 448 L 99 438 L 110 448 L 224 448 L 235 438 L 246 448 L 360 448 L 371 438 L 382 448 L 496 448 L 507 438 L 518 448 L 632 448 L 643 438 L 654 448 L 772 448" fill="none" stroke="#f59e0b" stroke-width="2" stroke-linecap="round" opacity="0.75"/>
+    <circle id="iambic-dot" cx="59" cy="448" r="5.5" fill="#ef4444" stroke="#ffffff" stroke-width="1.5"/>
+    <text id="iambic-meter-sub" x="400" y="464" text-anchor="middle" fill="#94a3b8" font-size="9.2" font-weight="600">da-DUM × 5 mirrors a calm human heartbeat — use ↑/↓ or Tempo slider to feel the pulse shift.</text>
   </g>
 </svg>

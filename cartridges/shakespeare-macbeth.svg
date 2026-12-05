@@ -1,79 +1,395 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 480" width="100%" height="100%">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 480" width="100%" height="100%" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif">
   <defs>
-    <radialGradient id="theatre-wood-glow" cx="50%" cy="40%" r="65%">
-      <stop offset="0%" stop-color="#451a03" stop-opacity="0.9" />
-      <stop offset="60%" stop-color="#1c1917" stop-opacity="0.95" />
-      <stop offset="100%" stop-color="#09090b" stop-opacity="1" />
+    <!-- Jacobean Castle Stage Vignette -->
+    <radialGradient id="mac-stage-bg" cx="50%" cy="42%" r="68%">
+      <stop offset="0%" stop-color="#2c1015"/>
+      <stop offset="55%" stop-color="#140c10"/>
+      <stop offset="100%" stop-color="#07070b"/>
     </radialGradient>
-    <radialGradient id="dagger-crimson-glow" cx="50%" cy="50%" r="50%">
-      <stop offset="0%" stop-color="#ef4444" stop-opacity="0.9" />
-      <stop offset="100%" stop-color="#991b1b" stop-opacity="0" />
+
+    <!-- Stormy Heath Sky (Act I) -->
+    <linearGradient id="heath-sky" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#0f172a"/>
+      <stop offset="65%" stop-color="#1e293b"/>
+      <stop offset="100%" stop-color="#312e81"/>
+    </linearGradient>
+
+    <!-- Crimson Hallucination Glow (Act II) -->
+    <radialGradient id="dagger-crimson" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#ef4444" stop-opacity="0.92"/>
+      <stop offset="55%" stop-color="#991b1b" stop-opacity="0.45"/>
+      <stop offset="100%" stop-color="#450a0a" stop-opacity="0"/>
     </radialGradient>
-    <filter id="theatre-shadow" x="-20%" y="-20%" width="140%" height="140%">
-      <feGaussianBlur stdDeviation="4" result="blur" />
-      <feComposite in="SourceGraphic" in2="blur" operator="over" />
+
+    <!-- Spectral Ghost Aura (Act III) -->
+    <radialGradient id="banquo-ghost-aura" cx="50%" cy="45%" r="55%">
+      <stop offset="0%" stop-color="#38bdf8" stop-opacity="0.78"/>
+      <stop offset="60%" stop-color="#0284c7" stop-opacity="0.28"/>
+      <stop offset="100%" stop-color="#082f49" stop-opacity="0"/>
+    </radialGradient>
+
+    <!-- Cauldron Emerald Flame (Act IV) -->
+    <radialGradient id="cauldron-glow" cx="50%" cy="60%" r="55%">
+      <stop offset="0%" stop-color="#34d399" stop-opacity="0.9"/>
+      <stop offset="55%" stop-color="#059669" stop-opacity="0.45"/>
+      <stop offset="100%" stop-color="#022c22" stop-opacity="0"/>
+    </radialGradient>
+
+    <!-- Candle Flame Halo (Act V) -->
+    <radialGradient id="candle-halo" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#fef08a" stop-opacity="0.95"/>
+      <stop offset="45%" stop-color="#f59e0b" stop-opacity="0.45"/>
+      <stop offset="100%" stop-color="#78350f" stop-opacity="0"/>
+    </radialGradient>
+
+    <!-- Freytag Pyramid Fill -->
+    <linearGradient id="pyramid-fill" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#dc2626" stop-opacity="0.42"/>
+      <stop offset="100%" stop-color="#450a0a" stop-opacity="0.06"/>
+    </linearGradient>
+
+    <!-- Dramatic Glow Filter -->
+    <filter id="mac-glow" x="-30%" y="-30%" width="160%" height="160%">
+      <feGaussianBlur stdDeviation="3" result="blur"/>
+      <feMerge>
+        <feMergeNode in="blur"/>
+        <feMergeNode in="SourceGraphic"/>
+      </feMerge>
     </filter>
   </defs>
 
-  <!-- Elizabethan Oak Background -->
-  <rect width="800" height="480" fill="url(#theatre-wood-glow)" />
+  <!-- Canvas Backdrop -->
+  <rect width="800" height="480" fill="#09090e"/>
 
-  <!-- 3D 1599 Globe Amphitheatre Tiers -->
-  <g id="globe-3d-amphitheatre" stroke="rgba(217, 119, 6, 0.25)" stroke-width="1.5">
-    <ellipse id="globe-gallery-ring" cx="400" cy="270" rx="220" ry="60" fill="none" />
-    <ellipse id="globe-yard-ring" cx="400" cy="275" rx="160" ry="45" fill="rgba(0, 0, 0, 0.4)" stroke="rgba(217, 119, 6, 0.4)" />
-    <!-- Pillars of Hercules Supporting Heavens -->
-    <line x1="320" y1="130" x2="320" y2="280" stroke="#78350f" stroke-width="6" />
-    <line x1="480" y1="130" x2="480" y2="280" stroke="#78350f" stroke-width="6" />
-    <!-- The Heavens Canopy Roof -->
-    <polygon id="globe-heavens-roof" points="290,130 510,130 490,100 310,100" fill="#1e293b" stroke="#f59e0b" stroke-width="2" />
-    <text x="400" y="120" text-anchor="middle" fill="#fde68a" font-size="10" font-family="system-ui, sans-serif" font-weight="800">
-      THE HEAVENS (STARS &amp; CANOPY)
-    </text>
+  <!-- ======================================================================= -->
+  <!-- TOP HEADER & 5-ACT SELECTOR RIBBON (y: 0..54)                           -->
+  <!-- ======================================================================= -->
+  <rect x="0" y="0" width="800" height="54" fill="#11121a"/>
+  <line x1="0" y1="54" x2="800" y2="54" stroke="#334155" stroke-width="1"/>
+  <text x="18" y="23" fill="#fecaca" font-size="14.5" font-weight="900" letter-spacing="0.6">MACBETH • 5-ACT TRAGIC STRUCTURE &amp; MORAL FALL</text>
+  <text x="18" y="40" fill="#94a3b8" font-size="10" font-weight="600">Shakespeare (1606) • Click Acts I–V or Freytag’s Pyramid below to explore soliloquies</text>
+
+  <!-- 5 Clickable Act Tabs (x: 424..784) -->
+  <g id="btn-act-1" cursor="pointer" transform="translate(424, 12)">
+    <rect id="tab-bg-1" width="66" height="30" rx="6" fill="#991b1b" stroke="#fde047" stroke-width="1.5"/>
+    <text x="33" y="19" text-anchor="middle" fill="#ffffff" font-size="10.5" font-weight="800">ACT I</text>
+  </g>
+  <g id="btn-act-2" cursor="pointer" transform="translate(496, 12)">
+    <rect id="tab-bg-2" width="66" height="30" rx="6" fill="#1e293b" stroke="#475569" stroke-width="1"/>
+    <text x="33" y="19" text-anchor="middle" fill="#cbd5e1" font-size="10.5" font-weight="800">ACT II</text>
+  </g>
+  <g id="btn-act-3" cursor="pointer" transform="translate(568, 12)">
+    <rect id="tab-bg-3" width="66" height="30" rx="6" fill="#1e293b" stroke="#475569" stroke-width="1"/>
+    <text x="33" y="19" text-anchor="middle" fill="#cbd5e1" font-size="10.5" font-weight="800">ACT III</text>
+  </g>
+  <g id="btn-act-4" cursor="pointer" transform="translate(640, 12)">
+    <rect id="tab-bg-4" width="66" height="30" rx="6" fill="#1e293b" stroke="#475569" stroke-width="1"/>
+    <text x="33" y="19" text-anchor="middle" fill="#cbd5e1" font-size="10.5" font-weight="800">ACT IV</text>
+  </g>
+  <g id="btn-act-5" cursor="pointer" transform="translate(712, 12)">
+    <rect id="tab-bg-5" width="72" height="30" rx="6" fill="#1e293b" stroke="#475569" stroke-width="1"/>
+    <text x="36" y="19" text-anchor="middle" fill="#cbd5e1" font-size="10.5" font-weight="800">ACT V</text>
   </g>
 
-  <!-- Thrust Stage Platform (Earth) -->
-  <g id="globe-thrust-stage">
-    <polygon id="globe-stage-platform" points="300,270 500,270 515,325 285,325" fill="#292524" stroke="#d97706" stroke-width="2" />
-    
-    <!-- Trapdoor to Hell with Sulfur Mist -->
-    <ellipse id="hell-trapdoor" cx="400" cy="285" rx="24" ry="11" fill="#0c0a09" stroke="#ef4444" stroke-width="1.5" />
-    <ellipse id="hell-sulfur-glow" cx="400" cy="285" rx="36" ry="16" fill="url(#dagger-crimson-glow)" opacity="0.4" pointer-events="none" />
-    <text x="400" y="288" text-anchor="middle" fill="#fca5a5" font-size="8" font-weight="700">HELL TRAPDOOR</text>
+  <!-- ======================================================================= -->
+  <!-- LEFT DRAMATIC STAGE DIORAMA (x: 16..482, y: 62..326)                    -->
+  <!-- ======================================================================= -->
+  <g id="macbeth-stage-frame">
+    <rect x="16" y="62" width="466" height="264" rx="10" fill="url(#mac-stage-bg)" stroke="#475569" stroke-width="1.5"/>
 
-    <!-- Actor Macbeth on Stage -->
-    <g id="actor-macbeth" transform="translate(400, 310)">
-      <circle cx="0" cy="-14" r="8" fill="#fbbf24" stroke="#d97706" stroke-width="1.5" />
-      <path d="M-8,-6 L8,-6 L10,12 L-10,12 Z" fill="#b91c1c" />
-      <text x="0" y="24" text-anchor="middle" fill="#fde68a" font-size="9" font-weight="800">MACBETH</text>
+    <!-- Permanent Jacobean Stage Proscenium Arch & Stone Floor -->
+    <path d="M 18 110 Q 249 66 480 110 L 480 64 L 18 64 Z" fill="#0d0b12" opacity="0.72"/>
+    <rect x="18" y="266" width="462" height="58" rx="6" fill="#141114" opacity="0.88"/>
+    <line x1="18" y1="266" x2="480" y2="266" stroke="#78350f" stroke-width="1.5"/>
+
+    <!-- Dynamic Dramatic Tension Overlay -->
+    <rect id="tension-vignette" x="18" y="64" width="462" height="260" rx="8" fill="#7f1d1d" opacity="0.08" pointer-events="none"/>
+
+    <!-- =================================================================== -->
+    <!-- SCENE ACT I: THE BLASTED HEATH & THREE WEIRD SISTERS                -->
+    <!-- =================================================================== -->
+    <g id="scene-act-1" opacity="1">
+      <rect x="18" y="64" width="462" height="202" rx="8" fill="url(#heath-sky)" opacity="0.88"/>
+      <!-- Storm Clouds -->
+      <ellipse cx="140" cy="96" rx="88" ry="20" fill="#0f172a" opacity="0.8"/>
+      <ellipse cx="330" cy="92" rx="96" ry="22" fill="#0f172a" opacity="0.85"/>
+      <!-- Forked Lightning Bolt -->
+      <path id="act1-lightning" d="M 254 72 L 236 112 L 252 114 L 228 164 L 246 130 L 232 128 Z" fill="#fef08a" filter="url(#mac-glow)" opacity="0.85"/>
+      <!-- Rolling Scottish Moor Silhouettes -->
+      <path d="M 18 266 Q 110 218 210 242 Q 330 206 480 244 L 480 266 Z" fill="#18181b"/>
+      <path d="M 18 266 Q 150 234 270 252 Q 380 232 480 260 L 480 266 Z" fill="#0f172a"/>
+      <!-- Prophetic Golden Crown Mirage in the Mist -->
+      <g id="act1-crown" transform="translate(249, 134)" filter="url(#mac-glow)">
+        <path d="M -22 10 L -18 -8 L -8 2 L 0 -14 L 8 2 L 18 -8 L 22 10 Z" fill="#fbbf24" stroke="#fef08a" stroke-width="1.4" opacity="0.9"/>
+        <rect x="-22" y="10" width="44" height="5" rx="1.5" fill="#d97706"/>
+      </g>
+      <!-- Three Hooded Weird Sisters -->
+      <g transform="translate(142, 210)" fill="#09090b" stroke="#64748b" stroke-width="1.2">
+        <!-- Witch 1 -->
+        <path d="M -38 54 L -26 6 Q -18 -8 -10 6 L 2 54 Z"/>
+        <circle cx="-18" cy="2" r="6" fill="#1e293b"/>
+        <!-- Witch 2 (Center) -->
+        <path d="M -8 54 L 6 -2 Q 16 -16 26 -2 L 40 54 Z"/>
+        <circle cx="16" cy="-4" r="6.5" fill="#1e293b"/>
+        <!-- Witch 3 -->
+        <path d="M 28 54 L 40 8 Q 48 -6 56 8 L 68 54 Z"/>
+        <circle cx="48" cy="4" r="6" fill="#1e293b"/>
+      </g>
+      <!-- Noble Thane Macbeth Silhouette Gazing at Prophecy -->
+      <g transform="translate(362, 218)">
+        <path d="M -14 48 L -10 8 L 10 8 L 18 48 Z" fill="#7f1d1d" stroke="#f59e0b" stroke-width="1.2"/>
+        <circle cx="0" cy="-2" r="7.5" fill="#fed7aa"/>
+        <line x1="-10" y1="16" x2="-34" y2="2" stroke="#94a3b8" stroke-width="2.2" stroke-linecap="round"/>
+      </g>
+      <text x="158" y="284" text-anchor="middle" fill="#93c5fd" font-size="9" font-weight="800">THE THREE WEIRD SISTERS</text>
+      <text x="362" y="284" text-anchor="middle" fill="#fde68a" font-size="9" font-weight="800">THANE OF GLAMIS</text>
     </g>
 
-    <!-- Floating Hallucinated Dagger (Act II) -->
-    <g id="dagger-vision" transform="translate(400, 220)" filter="url(#theatre-shadow)">
-      <circle id="dagger-pulse" cx="0" cy="0" r="22" fill="url(#dagger-crimson-glow)" opacity="0.8" />
-      <!-- Dagger Blade & Hilt -->
-      <path d="M0,-20 L5,-2 L0,3 L-5,-2 Z" fill="#f1f5f9" stroke="#94a3b8" stroke-width="1.2" />
-      <line x1="-8" y1="3" x2="8" y2="3" stroke="#d97706" stroke-width="2.5" />
-      <line x1="0" y1="3" x2="0" y2="12" stroke="#78350f" stroke-width="2.5" />
-      <circle cx="0" cy="13" r="2.5" fill="#d97706" />
-      <!-- Blood Drop -->
-      <circle cx="0" cy="-8" r="2.5" fill="#dc2626" />
+    <!-- =================================================================== -->
+    <!-- SCENE ACT II: THE FLOATING DAGGER & REGICIDE AT INVERNESS           -->
+    <!-- =================================================================== -->
+    <g id="scene-act-2" opacity="0">
+      <!-- Stone Castle Corridor & Lancet Window -->
+      <rect x="64" y="88" width="120" height="178" fill="#18181b" stroke="#334155" stroke-width="1.4"/>
+      <path d="M 96 196 L 96 130 Q 124 102 152 130 L 152 196 Z" fill="#0f172a" stroke="#64748b" stroke-width="1.6"/>
+      <circle cx="124" cy="142" r="14" fill="#e2e8f0" opacity="0.8"/>
+      <!-- Duncan's Chamber Door (Right) -->
+      <path d="M 358 266 L 358 144 Q 402 114 446 144 L 446 266 Z" fill="#27160c" stroke="#92400e" stroke-width="2"/>
+      <circle cx="374" cy="212" r="3.5" fill="#fbbf24"/>
+      <text x="402" y="138" text-anchor="middle" fill="#fde68a" font-size="8.5" font-weight="800">DUNCAN’S CHAMBER</text>
+      <!-- Midnight Bell -->
+      <g transform="translate(249, 96)">
+        <path d="M -10 12 Q -9 0 0 -4 Q 9 0 10 12 Z" fill="#d97706" stroke="#fde68a" stroke-width="1"/>
+        <circle cx="0" cy="14" r="2.5" fill="#fef08a"/>
+        <text x="0" y="27" text-anchor="middle" fill="#fbbf24" font-size="8" font-weight="700">“THE BELL INVITES ME”</text>
+      </g>
+      <!-- Floating Hallucinated Dagger (Animated Vertical Hover + Crimson Pulse) -->
+      <g id="dagger-vision" transform="translate(249, 178)" filter="url(#mac-glow)">
+        <circle id="dagger-pulse" cx="0" cy="0" r="36" fill="url(#dagger-crimson)" opacity="0.85"/>
+        <!-- Blade pointing toward Duncan's chamber -->
+        <path d="M -12 4 L 34 -14 L 4 14 Z" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.2"/>
+        <!-- Gilded Crossguard & Hilt -->
+        <line x1="-18" y1="-4" x2="-2" y2="18" stroke="#f59e0b" stroke-width="3.5" stroke-linecap="round"/>
+        <line x1="-10" y1="8" x2="-28" y2="18" stroke="#78350f" stroke-width="4.5" stroke-linecap="round"/>
+        <circle cx="-30" cy="19" r="3.5" fill="#fbbf24"/>
+        <!-- Gouts of Blood on Blade -->
+        <circle cx="14" cy="-5" r="3" fill="#dc2626"/>
+        <circle cx="24" cy="-9" r="2.2" fill="#ef4444"/>
+      </g>
+      <!-- Macbeth Reaching Out Toward the Hallucinated Blade -->
+      <g transform="translate(154, 214)">
+        <path d="M -14 52 L -10 10 L 10 10 L 16 52 Z" fill="#991b1b" stroke="#fbbf24" stroke-width="1.2"/>
+        <circle cx="0" cy="0" r="7.5" fill="#fed7aa"/>
+        <line x1="8" y1="14" x2="44" y2="-10" stroke="#fed7aa" stroke-width="2.6" stroke-linecap="round"/>
+      </g>
+      <text x="249" y="284" text-anchor="middle" fill="#fca5a5" font-size="9" font-weight="800">HALLUCINATED DAGGER • 11-BEAT BROKEN METER</text>
     </g>
+
+    <!-- =================================================================== -->
+    <!-- SCENE ACT III: BANQUO'S GHOST AT THE ROYAL BANQUET                  -->
+    <!-- =================================================================== -->
+    <g id="scene-act-3" opacity="0">
+      <!-- Royal Banquet Hall Drapes & Arches -->
+      <rect x="28" y="76" width="442" height="190" fill="#170d14" opacity="0.85"/>
+      <!-- Banquet Table & Golden Goblets -->
+      <rect x="86" y="218" width="326" height="48" rx="4" fill="#3f1d0b" stroke="#b45309" stroke-width="1.8"/>
+      <rect x="86" y="218" width="326" height="12" fill="#7f1d1d"/>
+      <!-- Candelabra & Goblets -->
+      <g fill="#fbbf24">
+        <rect x="130" y="204" width="6" height="14"/><circle cx="133" cy="201" r="4" fill="#fef08a"/>
+        <rect x="356" y="204" width="6" height="14"/><circle cx="359" cy="201" r="4" fill="#fef08a"/>
+        <path d="M 192 218 L 196 208 L 204 208 L 208 218 Z"/>
+        <path d="M 294 218 L 298 208 L 306 208 L 310 218 Z"/>
+      </g>
+      <!-- Royal Chair & Spectral Ghost of Banquo -->
+      <rect x="220" y="138" width="58" height="80" rx="4" fill="#27140d" stroke="#d97706" stroke-width="1.5"/>
+      <g id="banquo-ghost" transform="translate(249, 174)" filter="url(#mac-glow)">
+        <ellipse cx="0" cy="-6" rx="42" ry="52" fill="url(#banquo-ghost-aura)" opacity="0.85"/>
+        <path d="M -18 42 Q -22 4 0 -10 Q 22 4 18 42 Z" fill="#38bdf8" opacity="0.55" stroke="#bae6fd" stroke-width="1.4"/>
+        <circle cx="0" cy="-22" r="10" fill="#e0f2fe" opacity="0.82"/>
+        <!-- Gory Locks / Wounds -->
+        <line x1="-4" y1="-26" x2="2" y2="-20" stroke="#ef4444" stroke-width="2"/>
+        <line x1="3" y1="-27" x2="7" y2="-21" stroke="#ef4444" stroke-width="1.8"/>
+      </g>
+      <!-- Crowned King Macbeth Recoiling in Terror -->
+      <g transform="translate(116, 198)">
+        <path d="M -14 68 L -10 14 L 10 14 L 16 68 Z" fill="#991b1b" stroke="#fbbf24" stroke-width="1.4"/>
+        <circle cx="0" cy="2" r="8" fill="#fed7aa"/>
+        <!-- Jagged Gold Crown -->
+        <path d="M -9 -5 L -7 -14 L -2 -8 L 0 -16 L 2 -8 L 7 -14 L 9 -5 Z" fill="#fbbf24"/>
+        <line x1="8" y1="18" x2="36" y2="8" stroke="#fed7aa" stroke-width="2.4" stroke-linecap="round"/>
+      </g>
+      <text x="249" y="284" text-anchor="middle" fill="#7dd3fc" font-size="9" font-weight="800">“THOU CANST NOT SAY I DID IT!” — BANQUO’S GHOST</text>
+    </g>
+
+    <!-- =================================================================== -->
+    <!-- SCENE ACT IV: THE CAULDRON & THREE APPARITIONS (TEXTUALLY ACCURATE) -->
+    <!-- =================================================================== -->
+    <g id="scene-act-4" opacity="0">
+      <!-- Cavern Glow -->
+      <ellipse id="cauldron-aura" cx="249" cy="212" rx="130" ry="72" fill="url(#cauldron-glow)" opacity="0.72"/>
+      <!-- Iron Cauldron & Emerald Brew -->
+      <path d="M 194 218 Q 192 264 249 266 Q 306 264 304 218 Z" fill="#18181b" stroke="#475569" stroke-width="2"/>
+      <ellipse cx="249" cy="218" rx="55" ry="11" fill="#10b981" stroke="#34d399" stroke-width="1.5"/>
+      <!-- Rising Bubbles -->
+      <circle cx="230" cy="204" r="4" fill="#6ee7b7" opacity="0.75"/>
+      <circle cx="252" cy="196" r="5" fill="#34d399" opacity="0.8"/>
+      <circle cx="270" cy="205" r="3.5" fill="#6ee7b7" opacity="0.7"/>
+
+      <!-- 3 Apparition Medallions Floating Above Cauldron -->
+      <!-- Apparition 1: Armed Head -->
+      <g transform="translate(106, 134)">
+        <rect x="-58" y="-34" width="116" height="68" rx="8" fill="#0f172a" stroke="#34d399" stroke-width="1.4"/>
+        <path d="M -10 -4 L -10 -18 Q 0 -28 10 -18 L 10 -4 Z" fill="#94a3b8" stroke="#e2e8f0" stroke-width="1.2"/>
+        <line x1="-6" y1="-12" x2="6" y2="-12" stroke="#0f172a" stroke-width="2"/>
+        <text x="0" y="12" text-anchor="middle" fill="#6ee7b7" font-size="8.5" font-weight="900">1. ARMED HEAD</text>
+        <text x="0" y="24" text-anchor="middle" fill="#cbd5e1" font-size="7.8">“Beware Macduff”</text>
+      </g>
+      <!-- Apparition 2: Bloody Child -->
+      <g transform="translate(249, 118)">
+        <rect x="-64" y="-34" width="128" height="68" rx="8" fill="#1e0b10" stroke="#f87171" stroke-width="1.5"/>
+        <circle cx="0" cy="-14" r="9" fill="#fca5a5" stroke="#ef4444" stroke-width="1.4"/>
+        <text x="0" y="10" text-anchor="middle" fill="#fca5a5" font-size="8.5" font-weight="900">2. BLOODY CHILD</text>
+        <text x="0" y="22" text-anchor="middle" fill="#fecaca" font-size="7.6">“None of woman born”</text>
+      </g>
+      <!-- Apparition 3: Crowned Child with Tree -->
+      <g transform="translate(392, 134)">
+        <rect x="-58" y="-34" width="116" height="68" rx="8" fill="#0f172a" stroke="#fbbf24" stroke-width="1.4"/>
+        <path d="M -10 -16 L -8 -24 L 0 -19 L 8 -24 L 10 -16 Z" fill="#fbbf24"/>
+        <polygon points="0,-13 10,-2 -10,-2" fill="#22c55e"/>
+        <text x="0" y="12" text-anchor="middle" fill="#fde68a" font-size="8.5" font-weight="900">3. CROWN &amp; TREE</text>
+        <text x="0" y="24" text-anchor="middle" fill="#cbd5e1" font-size="7.6">“Till Birnam Wood”</text>
+      </g>
+      <text x="249" y="284" text-anchor="middle" fill="#6ee7b7" font-size="9" font-weight="800">EQUIVOCATION &amp; FALSE SECURITY — ACT IV SCENE 1</text>
+    </g>
+
+    <!-- =================================================================== -->
+    <!-- SCENE ACT V: SLEEPWALKING (V.1) & BIRNAM WOOD / DUNSINANE (V.5–V.8) -->
+    <!-- =================================================================== -->
+    <g id="scene-act-5" opacity="0">
+      <!-- Vertical Split Divider for Act V Climax -->
+      <line x1="248" y1="84" x2="248" y2="262" stroke="#334155" stroke-width="1" stroke-dasharray="4 3"/>
+
+      <!-- Left Half: Lady Macbeth's Candle & Sleepwalking (Act V, Scene 1) -->
+      <g transform="translate(132, 178)">
+        <circle id="act5-candle-glow" cx="0" cy="-34" r="46" fill="url(#candle-halo)" opacity="0.88"/>
+        <!-- Taper Candle -->
+        <rect x="-5" y="-20" width="10" height="58" rx="2" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1"/>
+        <ellipse cx="0" cy="-28" rx="5" ry="10" fill="#fef08a"/>
+        <ellipse cx="0" cy="-26" rx="2.5" ry="5" fill="#f97316"/>
+        <!-- Symbolic Crimson Spot -->
+        <circle cx="34" cy="18" r="7" fill="#dc2626" opacity="0.82"/>
+        <circle cx="44" cy="26" r="4" fill="#ef4444" opacity="0.72"/>
+        <text x="0" y="60" text-anchor="middle" fill="#fde68a" font-size="9" font-weight="900">V.1: LADY MACBETH</text>
+        <text x="0" y="73" text-anchor="middle" fill="#fca5a5" font-size="8">“Out, damned spot!”</text>
+      </g>
+
+      <!-- Right Half: Birnam Wood & Fallen Crown at Dunsinane (V.5–V.8) -->
+      <g transform="translate(364, 178)">
+        <!-- Dunsinane Battlements -->
+        <path d="M -78 68 L -78 -10 L -62 -10 L -62 4 L -46 4 L -46 -10 L -30 -10 L -30 4 L -14 4 L -14 -10 L 2 -10 L 2 68 Z" fill="#1e293b" stroke="#475569" stroke-width="1.4"/>
+        <!-- Marching Birnam Wood Boughs -->
+        <g fill="#15803d" stroke="#4ade80" stroke-width="1">
+          <polygon points="28,16 44,54 12,54"/>
+          <polygon points="56,10 74,54 38,54"/>
+          <polygon points="80,20 96,54 64,54"/>
+        </g>
+        <!-- Shattered Tilted Crown -->
+        <g transform="translate(-38, -28) rotate(-14)">
+          <path d="M -20 12 L -16 -6 L -6 4 L 0 -10 L 6 4 L 16 -6 L 20 12 Z" fill="#d97706" stroke="#fde68a" stroke-width="1.3"/>
+          <line x1="-2" y1="-8" x2="4" y2="12" stroke="#09090e" stroke-width="2.2"/>
+        </g>
+        <text x="6" y="60" text-anchor="middle" fill="#86efac" font-size="9" font-weight="900">V.5–8: BIRNAM WOOD</text>
+        <text x="6" y="73" text-anchor="middle" fill="#cbd5e1" font-size="8">“Out, out, brief candle!”</text>
+      </g>
+      <text x="249" y="284" text-anchor="middle" fill="#fca5a5" font-size="9" font-weight="800">TRAGIC CATASTROPHE • RESTORATION OF DIVINE ORDER</text>
+    </g>
+
+    <!-- Bottom Stage Control Strip (y: 294..318) -->
+    <g id="btn-toggle-lens" cursor="pointer" transform="translate(28, 296)">
+      <rect id="lens-btn-bg" width="240" height="22" rx="5" fill="#1e293b" stroke="#f59e0b" stroke-width="1.2"/>
+      <text id="lens-btn-txt" x="120" y="14.5" text-anchor="middle" fill="#fde68a" font-size="9" font-weight="800">Switch Panel: Quotation ⇄ Literary Device</text>
+    </g>
+    <text id="stage-tension-readout" x="470" y="311" text-anchor="end" fill="#fca5a5" font-size="9.5" font-weight="800">Heart Pulse: 72 BPM • Tension 1.0×</text>
   </g>
 
-  <!-- Act Progress Banner -->
-  <g transform="translate(400, 48)">
-    <rect x="-240" y="-16" width="480" height="32" rx="8" fill="rgba(15, 23, 42, 0.88)" stroke="rgba(220, 38, 38, 0.5)" stroke-width="1.5" />
-    <text id="macbeth-act-status" x="0" y="5" text-anchor="middle" fill="#fca5a5" font-size="12.5" font-weight="800" font-family="system-ui, sans-serif" letter-spacing="0.5">
-      ACT I: The Blasted Heath Prophecy
-    </text>
+  <!-- ======================================================================= -->
+  <!-- RIGHT SOLILOQUY, DEVICE & PSYCHE GAUGES PANEL (x: 494..784, y: 62..326) -->
+  <!-- ======================================================================= -->
+  <g id="macbeth-inspector-panel">
+    <rect x="494" y="62" width="290" height="264" rx="10" fill="#11121a" stroke="#334155" stroke-width="1.5"/>
+
+    <!-- Act & Freytag Stage Badge -->
+    <rect x="506" y="72" width="266" height="24" rx="5" fill="#450a0a" stroke="#dc2626" stroke-width="1"/>
+    <text id="panel-act-badge" x="639" y="88" text-anchor="middle" fill="#fecaca" font-size="10" font-weight="900" letter-spacing="0.5">ACT I • EXPOSITION &amp; INCITING PROPHECY</text>
+
+    <!-- Quote / Literary Device Analysis Box -->
+    <rect x="506" y="104" width="266" height="122" rx="8" fill="#0b0d14" stroke="#334155" stroke-width="1.2"/>
+    <text id="panel-lens-heading" x="516" y="121" fill="#fbbf24" font-size="8.8" font-weight="800" letter-spacing="0.6">KEY QUOTATION &amp; DRAMATIC MEANING</text>
+    <text id="panel-line-1" x="516" y="142" fill="#f8fafc" font-size="10.8" font-weight="700">“Fair is foul, and foul is fair:</text>
+    <text id="panel-line-2" x="516" y="160" fill="#f8fafc" font-size="10.8" font-weight="700">Hover through the fog and filthy air.”</text>
+    <text id="panel-line-3" x="516" y="182" fill="#cbd5e1" font-size="9.6">Chiasmus &amp; paradox invert moral order</text>
+    <text id="panel-line-4" x="516" y="198" fill="#cbd5e1" font-size="9.6">before Macbeth even steps onto stage.</text>
+    <text id="panel-citation" x="516" y="217" fill="#38bdf8" font-size="8.8" font-weight="700">The Weird Sisters — Act I, Scene 1 (Trochaic)</text>
+
+    <!-- Macbeth Moral & Psychological State Gauges -->
+    <text x="506" y="242" fill="#94a3b8" font-size="8.6" font-weight="800" letter-spacing="0.6">MACBETH’S PSYCHOLOGICAL &amp; MORAL ARC</text>
+
+    <!-- Gauge 1: Ambition / Tyranny -->
+    <text x="506" y="260" fill="#fca5a5" font-size="9" font-weight="700">Ambition / Tyranny</text>
+    <rect x="614" y="251" width="158" height="11" rx="4" fill="#1e293b"/>
+    <rect id="bar-ambition" x="614" y="251" width="56" height="11" rx="4" fill="#dc2626"/>
+
+    <!-- Gauge 2: Conscience / Honour -->
+    <text x="506" y="282" fill="#93c5fd" font-size="9" font-weight="700">Conscience / Honour</text>
+    <rect x="614" y="273" width="158" height="11" rx="4" fill="#1e293b"/>
+    <rect id="bar-conscience" x="614" y="273" width="138" height="11" rx="4" fill="#38bdf8"/>
+
+    <!-- Gauge 3: Supernatural Dread -->
+    <text x="506" y="304" fill="#c4b5fd" font-size="9" font-weight="700">Supernatural Dread</text>
+    <rect x="614" y="295" width="158" height="11" rx="4" fill="#1e293b"/>
+    <rect id="bar-dread" x="614" y="295" width="94" height="11" rx="4" fill="#8b5cf6"/>
   </g>
 
-  <!-- Interactive Control Prompt -->
-  <g transform="translate(400, 445)">
-    <rect x="-260" y="-14" width="520" height="28" rx="7" fill="rgba(15, 23, 42, 0.75)" stroke="rgba(255, 255, 255, 0.12)" stroke-width="1" />
-    <text x="0" y="4" text-anchor="middle" fill="#cbd5e1" font-size="11" font-family="system-ui, sans-serif">
-      ⚔️ Drag floating dagger &bull; Slider controls iambic heartbeat rhythm on the 1599 Globe stage
-    </text>
+  <!-- ======================================================================= -->
+  <!-- BOTTOM INTERACTIVE FREYTAG'S DRAMATIC PYRAMID (y: 334..470)             -->
+  <!-- ======================================================================= -->
+  <g id="freytag-pyramid-panel">
+    <rect x="16" y="334" width="768" height="136" rx="10" fill="#11121a" stroke="#334155" stroke-width="1.5"/>
+    <text x="28" y="352" fill="#fecaca" font-size="10" font-weight="900" letter-spacing="0.6">FREYTAG’S 5-ACT DRAMATIC PYRAMID (CLICK ANY MILESTONE TO JUMP)</text>
+    <text id="macbeth-act-status" x="772" y="352" text-anchor="end" fill="#fde68a" font-size="10" font-weight="800">ACT I: The Blasted Heath Prophecy</text>
+
+    <!-- Baseline & Pyramid Shaded Curve -->
+    <line x1="64" y1="440" x2="736" y2="440" stroke="#334155" stroke-width="1.2"/>
+    <path d="M 90 434 L 245 398 L 400 364 L 555 398 L 710 434 L 710 440 L 90 440 Z" fill="url(#pyramid-fill)"/>
+    <polyline points="90,434 245,398 400,364 555,398 710,434" fill="none" stroke="#ef4444" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+
+    <!-- Active Pulsing Beacon on Pyramid -->
+    <circle id="pyr-active-halo" cx="90" cy="434" r="14" fill="#ef4444" opacity="0.38" filter="url(#mac-glow)"/>
+
+    <!-- 5 Clickable Milestone Nodes -->
+    <g id="pyr-act-1" cursor="pointer" transform="translate(90, 434)">
+      <circle id="pyr-dot-1" r="7" fill="#fde047" stroke="#ffffff" stroke-width="2"/>
+      <text y="21" text-anchor="middle" fill="#f8fafc" font-size="8.8" font-weight="800">I. Exposition</text>
+    </g>
+    <g id="pyr-act-2" cursor="pointer" transform="translate(245, 398)">
+      <circle id="pyr-dot-2" r="6" fill="#1e293b" stroke="#f87171" stroke-width="1.8"/>
+      <text y="24" text-anchor="middle" fill="#cbd5e1" font-size="8.8" font-weight="700">II. Rising Action</text>
+      <text y="35" text-anchor="middle" fill="#94a3b8" font-size="7.8">(Regicide)</text>
+    </g>
+    <g id="pyr-act-3" cursor="pointer" transform="translate(400, 364)">
+      <circle id="pyr-dot-3" r="6" fill="#1e293b" stroke="#f87171" stroke-width="1.8"/>
+      <text y="24" text-anchor="middle" fill="#fde68a" font-size="8.8" font-weight="800">III. Climax</text>
+      <text y="35" text-anchor="middle" fill="#94a3b8" font-size="7.8">(Banquo’s Ghost)</text>
+    </g>
+    <g id="pyr-act-4" cursor="pointer" transform="translate(555, 398)">
+      <circle id="pyr-dot-4" r="6" fill="#1e293b" stroke="#f87171" stroke-width="1.8"/>
+      <text y="24" text-anchor="middle" fill="#cbd5e1" font-size="8.8" font-weight="700">IV. Falling Action</text>
+      <text y="35" text-anchor="middle" fill="#94a3b8" font-size="7.8">(3 Apparitions)</text>
+    </g>
+    <g id="pyr-act-5" cursor="pointer" transform="translate(710, 434)">
+      <circle id="pyr-dot-5" r="6" fill="#1e293b" stroke="#f87171" stroke-width="1.8"/>
+      <text y="21" text-anchor="middle" fill="#cbd5e1" font-size="8.8" font-weight="700">V. Catastrophe</text>
+    </g>
   </g>
 </svg>

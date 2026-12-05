@@ -555,15 +555,15 @@
     (:cartridge
       :id "shakespeare-macbeth"
       :type "Slide"
-      :title "Macbeth: 5-Act Dramatic Soliloquy & Moral Fall"
+      :title "Macbeth: 5-Act Dramatic Tragedy, Moral Fall & Soliloquies"
       :stage "KS3/KS4 ENGLISH LITERATURE"
       :oak-id "OAK-KS4-ENG-005"
       :bytecode "bytecode/shakespeare-macbeth.astb")
 
     (:cartridge
       :id "shakespeare"
-      :type "Slide"
-      :title "The Globe Theatre: Shakespeare & Iambic Pentameter"
+      :type "Sim"
+      :title "The Globe Theatre (1599): Elizabethan Stage & Iambic Pentameter"
       :stage "KS3/KS4 ENGLISH LITERATURE"
       :oak-id "OAK-KS3-ENG-004"
       :bytecode "bytecode/shakespeare.astb")
