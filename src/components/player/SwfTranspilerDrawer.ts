@@ -871,6 +871,15 @@ export function renderSwfTranspilerDrawer(props: SwfTranspilerDrawerProps): HTML
       const heading = document.createElement('strong');
       heading.style.cssText = 'font-size:0.74rem; letter-spacing:0.02em;';
       const extras: string[] = ['Header indexed in IndexedDB'];
+      if (meta.unwrappedFrom) {
+        const uwLabel =
+          meta.unwrappedFrom.wrapperKind === 'mochicrypt'
+            ? 'Unwrapped MochiCrypt'
+            : meta.unwrappedFrom.wrapperKind === 'zlib-embedded-swf'
+            ? 'Unwrapped zlib-SWF'
+            : 'Unwrapped embedded SWF';
+        extras.push(meta.unwrappedFrom.outerDocumentClass ? `${uwLabel} (${meta.unwrappedFrom.outerDocumentClass})` : uwLabel);
+      }
       if (c.scriptLimits) extras.push(`ScriptLimits ${c.scriptLimits.maxRecursionDepth}/${c.scriptLimits.scriptTimeoutSeconds}s`);
       if (c.binaryDataTagCount > 0) extras.push(`Tag 87 BinaryData: ${c.binaryDataTagCount} (${formatKb(c.binaryDataBytes)})`);
       if (meta.importDebugSummary?.skippedTagIds?.length) {

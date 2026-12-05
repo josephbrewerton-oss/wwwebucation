@@ -67,6 +67,15 @@ export interface SwfCentrifugeReport {
   hasXmlMetadata?: boolean;
 }
 
+export interface SwfUnwrapInfo {
+  wrapperKind: 'mochicrypt' | 'embedded-binary-swf' | 'zlib-embedded-swf';
+  outerDocumentClass?: string;
+  payloadClassName?: string;
+  outerBytes: number;
+  innerBytes: number;
+  depth: number;
+}
+
 export interface SwfMetadata {
   signature: 'FWS' | 'CWS' | 'ZWS' | 'UNKNOWN';
   version: number;
@@ -102,6 +111,7 @@ export interface SwfMetadata {
   intentLift?: SwfIntentLiftReport;
   videoStreams?: SwfVideoStreamInfo[];
   usesNetStream?: boolean;
+  unwrappedFrom?: SwfUnwrapInfo;
   importDebugSummary?: {
     totalTagsParsed: number;
     cachedDefsShapes: number;
@@ -458,4 +468,5 @@ export interface SwfParsedStageContext {
   binaryDatas: Map<number, string>;
   videoStreams?: SwfVideoStreamInfo[];
   usesNetStream?: boolean;
+  unwrappedFrom?: SwfUnwrapInfo;
 }

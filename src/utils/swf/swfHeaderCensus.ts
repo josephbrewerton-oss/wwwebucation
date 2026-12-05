@@ -9,8 +9,7 @@ import {
   type SwfHeaderIndexRecord,
   type SwfTagCensusSummary,
 } from "../../services/dbStore";
-import { decompressZwsSwf } from "../swfLzmaDecoder";
-import { BitReader, decompressSwfPayload } from "./swfBinaryReader";
+import { BitReader } from "./swfBinaryReader";
 import {
   SWF_PARSER_SCHEMA_VERSION,
   type SwfHeaderScanResult,
@@ -19,6 +18,7 @@ import {
   parseDefineVideoStreamTag,
   type SwfVideoStreamInfo,
 } from "./swfVideoRescue";
+import { unwrapNestedSwfContainer } from "./swfWrapperUnpacker";
 
 const SWF_TAG_BUCKET_CONFIG = new Set([9, 24, 41, 43, 58, 63, 64, 65, 66, 69, 77, 86]);
 const SWF_TAG_BUCKET_ASSETS = new Set([
@@ -27,7 +27,7 @@ const SWF_TAG_BUCKET_ASSETS = new Set([
 ]);
 const SWF_TAG_BUCKET_CODE = new Set([12, 56, 57, 59, 71, 72, 76, 82]);
 const SWF_TAG_BUCKET_DISPLAY = new Set([1, 4, 5, 15, 26, 28, 70, 89]);
-const SWF_TAG_UNSUPPORTED_NATIVE = new Set([6, 17, 57, 60, 61, 71, 78, 87, 88, 89, 90, 91]);
+const SWF_TAG_UNSUPPORTED_NATIVE = new Set([17, 57, 60, 61, 71, 78, 87, 89, 90, 91]);
 
 function computeFastSwfContentHash(bytes: Uint8Array): string {
   // Two-lane 32-bit FNV-1a fingerprint (deterministic, 0 crypto overhead, < 1 ms on 2 MB files)
@@ -60,32 +60,12 @@ export async function inspectSwfHeaderAndCensus(
 ): Promise<SwfHeaderScanResult> {
   try {
     const rawBytes = fileData instanceof Uint8Array ? fileData : new Uint8Array(fileData);
-    if (rawBytes.length < 8) {
-      return { success: false, error: 'File is too short to be a valid SWF binary (min 8 bytes required).' };
-    }
-    const sig = String.fromCharCode(rawBytes[0], rawBytes[1], rawBytes[2]);
-    if (sig !== 'FWS' && sig !== 'CWS' && sig !== 'ZWS') {
-      return {
-        success: false,
-        error: `Unsupported SWF signature: "${sig}". Only FWS, CWS (zlib), or ZWS (LZMA) headers are supported.`,
-      };
-    }
-
-    const swfVersion = rawBytes[3];
-    const fileLength =
-      (rawBytes[4] | (rawBytes[5] << 8) | (rawBytes[6] << 16) | (rawBytes[7] << 24)) >>> 0;
-
-    let payload: Uint8Array;
-    if (sig === 'CWS') {
-      const decompressed = await decompressSwfPayload(rawBytes.slice(8));
-      payload = new Uint8Array(8 + decompressed.length);
-      payload.set(rawBytes.subarray(0, 8), 0);
-      payload.set(decompressed, 8);
-    } else if (sig === 'ZWS') {
-      payload = decompressZwsSwf(rawBytes);
-    } else {
-      payload = rawBytes;
-    }
+    const container = await unwrapNestedSwfContainer(rawBytes);
+    const sig = container.sig;
+    const swfVersion = container.version;
+    const fileLength = container.fileLength;
+    const payload = container.payload;
+    const unwrappedFrom = container.unwrappedFrom;
 
     const reader = new BitReader(payload, 8);
     const frameRect = reader.readRect();
@@ -279,6 +259,18 @@ export async function inspectSwfHeaderAndCensus(
     if (tagCensus.abcTagCount > 0) {
       signalReasons.push(
         `AS3/AVM2 bytecode (${tagCensus.abcTagCount} DoABC tag(s), ${(tagCensus.abcTotalBytes / 1024).toFixed(1)} KB)`
+      );
+    }
+    if (unwrappedFrom) {
+      const kindLabel =
+        unwrappedFrom.wrapperKind === 'mochicrypt'
+          ? 'MochiCrypt preloader'
+          : unwrappedFrom.wrapperKind === 'zlib-embedded-swf'
+          ? 'zlib-embedded SWF wrapper'
+          : 'embedded SWF wrapper';
+      const outerCls = unwrappedFrom.outerDocumentClass ? ` (${unwrappedFrom.outerDocumentClass})` : '';
+      signalReasons.push(
+        `Auto-unwrapped ${kindLabel}${outerCls} -> inner ${sig} v${swfVersion} (${(unwrappedFrom.innerBytes / 1024).toFixed(1)} KB)`
       );
     }
     if (documentClass) {

@@ -3536,6 +3536,105 @@ async function testAvm1HitTestDefsGetBoundsUidAndKeyLatch() {
   console.log('✓ Test 16 passed: Pure-JS Vector hitTest(x,y,true) on <defs>/Hidden/Scrolled Clips, _uid Cache Isolation, getBounds Parity, Dot-Path/Key.getAscii Spec & 1-Tick Key Latch');
 }
 
+// ============================================================================
+// TEST 17: AVM1TextField Transform & Parent Bounds Invalidation + Tag 8 JPEGTables / Tag 6 DefineBits
+// ============================================================================
+
+async function testAvm1TextFieldBoundsAndJpegTablesDefineBits() {
+  // 1) AVM1TextField moved via _x/_y and resized via _width/_height must update parent MovieClip._height & getBounds()
+  const { ASTAVM1Runtime } = createAvm1Sandbox();
+  const prog = {
+    v: 1, swfVer: 8, fps: 30, w: 300, h: 500, bg: '#000000', fc: 1,
+    l: [], sh: {}, et: {}, bt: {}, sp: {}, exp: {},
+    fr: [[]],
+    ac: [],
+  };
+  const stage = new MockSvgNode('svg');
+  const rt = new ASTAVM1Runtime(Buffer.from(JSON.stringify(prog)).toString('base64'), { engine: { vars: {} } });
+  rt.mount(stage, stage);
+
+  const listBox = rt.rootClip.createEmptyMovieClip('listBox', 10);
+  // Create 5 stacked TextFields initialized offscreen (-10000, -10000) and then positioned via _setClipProp
+  const tfs: any[] = [];
+  for (let i = 0; i < 5; i++) {
+    const tf = listBox.createTextField(`row${i}`, i + 1, -10000, -10000, 150, 20);
+    tf.text = `Item ${i}`;
+    tfs.push(tf);
+  }
+  // Immediately reposition them into a vertical stack (y = 0, 20, 40, 60, 80)
+  for (let i = 0; i < 5; i++) {
+    rt._setClipProp(tfs[i], '_x', 75);
+    rt._setClipProp(tfs[i], '_y', i * 20);
+  }
+
+  assert.equal(rt._getClipProp(listBox, '_height'), 100, 'Parent MovieClip._height must reflect repositioned TextField stack (5 * 20 = 100, not stale 20)');
+  assert.equal(rt._getClipProp(listBox, '_width'), 150, 'Parent MovieClip._width must equal TextField width (150)');
+  const lb = listBox.getBounds(rt.rootClip);
+  assert.equal(lb.xMin, 75, 'Parent getBounds xMin must reflect TextField _x = 75');
+  assert.equal(lb.xMax, 225, 'Parent getBounds xMax must be 75 + 150 = 225');
+  assert.equal(lb.yMin, 0, 'Parent getBounds yMin must be 0');
+  assert.equal(lb.yMax, 100, 'Parent getBounds yMax must be 100');
+
+  // Mutating last TextField's _y and _height via _setClipProp must immediately invalidate parent bounds cache
+  rt._setClipProp(tfs[4], '_y', 120);
+  rt._setClipProp(tfs[4], '_height', 40);
+  assert.equal(rt._getClipProp(tfs[4], '_height'), 40, 'TextField._height setter must update reported height');
+  assert.equal(rt._getClipProp(listBox, '_height'), 160, 'Parent MovieClip._height must update to 120 + 40 = 160 after TextField mutation');
+
+  // Hiding the bottom TextField excludes it from visible getLocalBBox(0, false)
+  rt._setClipProp(tfs[4], '_visible', false);
+  assert.equal(listBox.getLocalBBox(0, false).h, 80, 'Hidden TextField must be excluded from visible parent getLocalBBox(0, false)');
+  assert.equal(listBox.getLocalBBox(0, true).h, 160, 'Hidden TextField must still be included in getLocalBBox(0, true)');
+  rt.destroy();
+
+  // 2) Binary SWF Tag 8 (JPEGTables with legacy FF D9 FF D8 prefix) + Tag 6 (DefineBits) stitching
+  // Shared DQT table payload (FF DB 00 05 00 10 10) wrapped with legacy SWF prefix FF D9 FF D8 ... FF D9
+  const jpegTablesTagPayload = [
+    0xff, 0xd9, 0xff, 0xd8, // legacy SWF erroneous prefix
+    0xff, 0xd8,             // SOI
+    0xff, 0xdb, 0x00, 0x05, 0x00, 0x10, 0x10, // DQT marker
+    0xff, 0xd9,             // EOI
+  ];
+  // DefineBits (Tag 6) charId=7 + legacy prefix + SOI + SOF0/SOS stub + EOI
+  const defineBitsPayload = [
+    ...u16le(7),
+    0xff, 0xd9, 0xff, 0xd8, // legacy SWF erroneous prefix
+    0xff, 0xd8,             // SOI (stripped when stitched after JPEGTables)
+    0xff, 0xc0, 0x00, 0x06, 0x08, 0x00, 0x01, 0x00, 0x01, // SOF0 stub
+    0xff, 0xda, 0x00, 0x02, 0x3f, // SOS stub
+    0xff, 0xd9,             // EOI
+  ];
+  const swfBytes = buildSwf([
+    makeTag(8, jpegTablesTagPayload),
+    makeTag(6, defineBitsPayload),
+    makeTag(12, [0x07, 0x00]), // DoAction: stop() so :swf-vm payload is emitted
+    makeTag(1, []), // ShowFrame
+  ], { width: 200, height: 150, fps: 24, version: 8 });
+
+  const transpiled = await transpileSwfToAst(swfBytes, 'jpeg-tables-test');
+  const vmMatch = transpiled.astSource.match(/:swf-vm\s+"([^"]+)"/);
+  assert.ok(vmMatch, 'Transpiled SWF must emit :swf-vm payload');
+  const vmProg = JSON.parse(Buffer.from(vmMatch[1], 'base64').toString('utf8'));
+  const bmp7 = vmProg.bm && vmProg.bm['7'];
+  assert.ok(bmp7 && typeof bmp7.u === 'string' && bmp7.u.startsWith('data:image/jpeg;base64,'), 'Tag 6 DefineBits must decode into a JPEG data URI');
+
+  const stitched = Buffer.from(bmp7.u.slice('data:image/jpeg;base64,'.length), 'base64');
+  assert.equal(stitched[0], 0xff, 'Stitched JPEG must start with SOI 0xFF');
+  assert.equal(stitched[1], 0xd8, 'Stitched JPEG must start with SOI 0xD8');
+  assert.equal(stitched[2], 0xff, 'Stitched JPEG must immediately follow SOI with JPEGTables DQT marker 0xFF');
+  assert.equal(stitched[3], 0xdb, 'Stitched JPEG must contain DQT marker 0xDB from Tag 8 JPEGTables');
+  // Verify SOF0 (FF C0) from DefineBits follows directly after the 7-byte DQT segment (at offset 9)
+  assert.equal(stitched[9], 0xff, 'DefineBits SOF0 marker must seamlessly follow stitched JPEGTables');
+  assert.equal(stitched[10], 0xc0, 'DefineBits SOF0 marker byte must be 0xC0');
+  assert.equal(stitched[stitched.length - 2], 0xff, 'Stitched JPEG must terminate with EOI 0xFF');
+  assert.equal(stitched[stitched.length - 1], 0xd9, 'Stitched JPEG must terminate with EOI 0xD9');
+
+  const skipped = transpiled.metadata.skippedTagIds || [];
+  assert.ok(!skipped.includes(6) && !skipped.includes(8), 'Tag 6 and Tag 8 must no longer be reported in skippedTagIds');
+
+  console.log('✓ Test 17 passed: AVM1TextField Transform & Parent Bounds Invalidation + Tag 8 JPEGTables / Tag 6 DefineBits Stitching');
+}
+
 (async () => {
   await testSwfSoundEngine();
   await testPureSvgVisualFx();
@@ -3553,9 +3652,11 @@ async function testAvm1HitTestDefsGetBoundsUidAndKeyLatch() {
   await testAvm2GameplaySpecParity();
   await testAvm1DeferredSpawnTransformAndFlash6Keys();
   await testAvm1HitTestDefsGetBoundsUidAndKeyLatch();
+  await testAvm1TextFieldBoundsAndJpegTablesDefineBits();
   console.log('ALL RUFFLE-PARITY SWF ENGINE TESTS PASSED!');
   process.exit(0);
 })();
+
 
 
 

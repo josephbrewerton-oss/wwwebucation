@@ -249,18 +249,88 @@ export function parseStartSoundTag(
 }
 
 // =========================================================================
-// SWF Bitmap Tag Parsers: DefineBitsJPEG2/3 (21, 35) & Lossless/2 (20, 36)
+// SWF Bitmap Tag Parsers: JPEGTables (8), DefineBits (6), JPEG2/3 (21, 35) & Lossless/2 (20, 36)
 // =========================================================================
+
+/**
+ * Parses SWF Tag 8 (JPEGTables) into a normalized JPEG header/table prefix
+ * starting at SOI (FF D8) and excluding any trailing EOI (FF D9), ready to be
+ * prepended to Tag 6 (DefineBits) scan payloads.
+ */
+export function parseSwfJpegTablesTag(
+  payload: Uint8Array,
+  startOffset: number,
+  endOffset: number
+): Uint8Array | null {
+  let s = startOffset;
+  let e = endOffset;
+  if (e - s < 4) return null;
+  // Strip legacy SWF erroneous 4-byte EOI+SOI prefix (FF D9 FF D8)
+  if (
+    e - s > 4 &&
+    payload[s] === 0xff &&
+    payload[s + 1] === 0xd9 &&
+    payload[s + 2] === 0xff &&
+    payload[s + 3] === 0xd8
+  ) {
+    s += 4;
+  }
+  if (e - s < 4 || payload[s] !== 0xff || payload[s + 1] !== 0xd8) {
+    return null;
+  }
+  // Strip trailing EOI (FF D9) if present so table segments merge seamlessly with DefineBits
+  if (e - s >= 2 && payload[e - 2] === 0xff && payload[e - 1] === 0xd9) {
+    e -= 2;
+  }
+  // Empty table block (just SOI+EOI) carries no quantization/Huffman tables
+  if (e - s <= 2) return null;
+  return payload.slice(s, e);
+}
 
 export async function parseSwfBitmapTag(
   tagType: number,
   payload: Uint8Array,
   startOffset: number,
   endOffset: number,
-  inflateFn: (compressed: Uint8Array) => Promise<Uint8Array>
+  inflateFn: (compressed: Uint8Array) => Promise<Uint8Array>,
+  jpegTables?: Uint8Array | null
 ): Promise<SwfBitmapDef | null> {
   if (endOffset - startOffset < 6) return null;
   const charId = payload[startOffset] | (payload[startOffset + 1] << 8);
+
+  if (tagType === 6) {
+    // DefineBits (6): JPEG scan data sharing quantization/Huffman tables from Tag 8 (JPEGTables)
+    let imgStart = startOffset + 2;
+    const imgEnd = endOffset;
+    if (
+      imgEnd - imgStart > 4 &&
+      payload[imgStart] === 0xff &&
+      payload[imgStart + 1] === 0xd9 &&
+      payload[imgStart + 2] === 0xff &&
+      payload[imgStart + 3] === 0xd8
+    ) {
+      imgStart += 4;
+    }
+    const bodyLen = imgEnd - imgStart;
+    if (bodyLen < 4 || bodyLen > MAX_BITMAP_BYTES) return null;
+    if (payload[imgStart] !== 0xff || payload[imgStart + 1] !== 0xd8) return null;
+
+    let jpegBytes: Uint8Array;
+    if (jpegTables && jpegTables.length > 2) {
+      const scanStart = imgStart + 2; // Skip DefineBits leading SOI (FF D8)
+      const scanLen = imgEnd - scanStart;
+      if (jpegTables.length + scanLen > MAX_BITMAP_BYTES) return null;
+      jpegBytes = new Uint8Array(jpegTables.length + scanLen);
+      jpegBytes.set(jpegTables, 0);
+      jpegBytes.set(payload.subarray(scanStart, imgEnd), jpegTables.length);
+    } else {
+      jpegBytes = payload.subarray(imgStart, imgEnd);
+    }
+    return {
+      id: charId,
+      uri: `data:image/jpeg;base64,${bytesToBase64(jpegBytes)}`,
+    };
+  }
 
   if (tagType === 21 || tagType === 35) {
     // DefineBitsJPEG2 (21) / DefineBitsJPEG3 (35)

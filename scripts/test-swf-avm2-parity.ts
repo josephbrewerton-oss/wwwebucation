@@ -16,8 +16,9 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import vm from 'node:vm';
+import zlib from 'node:zlib';
 import { loadAvm2RuntimeIntoSandbox } from './invariants/harness';
-import { transpileSwfToAst } from '../src/utils/swfAstParser';
+import { inspectSwfHeaderAndCensus, transpileSwfToAst } from '../src/utils/swfAstParser';
 import {
   AbcBuilder,
   buildDoAbc2Tag,
@@ -510,12 +511,390 @@ async function test4_InstructionBudgetSafety() {
   console.log(`  PASS: Infinite-loop ABC aborted safely in ${elapsed} ms (budgetHits=${runtime._budgetHits})`);
 }
 
+async function test5_NestedSwfUnwrapperAndLoaderLoadBytes() {
+  console.log('--- Test 5: Nested SWF Preloader Unwrapping (Raw + MochiCrypt) & Runtime Loader.loadBytes(SWF) ---');
+
+  const buildTag = (code: number, payload: Uint8Array): number[] => {
+    const out: number[] = [];
+    if (payload.length < 63) {
+      const hdr = ((code & 0x3ff) << 6) | payload.length;
+      out.push(hdr & 0xff, (hdr >>> 8) & 0xff);
+    } else {
+      const hdr = ((code & 0x3ff) << 6) | 0x3f;
+      out.push(hdr & 0xff, (hdr >>> 8) & 0xff);
+      out.push(
+        payload.length & 0xff,
+        (payload.length >>> 8) & 0xff,
+        (payload.length >>> 16) & 0xff,
+        (payload.length >>> 24) & 0xff
+      );
+    }
+    for (let i = 0; i < payload.length; i++) out.push(payload[i]);
+    return out;
+  };
+
+  const buildDefineBinaryDataTag = (charId: number, blob: Uint8Array): Uint8Array => {
+    const out = new Uint8Array(6 + blob.length);
+    out[0] = charId & 0xff;
+    out[1] = (charId >>> 8) & 0xff;
+    // reserved 4 zero bytes
+    out.set(blob, 6);
+    return out;
+  };
+
+  const wrapIntoPreloaderSwf = (
+    payloadBlob: Uint8Array,
+    docClass: string,
+    payloadClass: string
+  ): Uint8Array => {
+    const tags: number[] = [
+      ...buildTag(69, buildFileAttributesTag(true)),
+      ...buildTag(87, buildDefineBinaryDataTag(1, payloadBlob)),
+      ...buildTag(76, buildSymbolClassTag([
+        { id: 0, name: docClass },
+        { id: 1, name: payloadClass },
+      ])),
+      ...buildTag(1, new Uint8Array(0)),
+      ...buildTag(0, new Uint8Array(0)),
+    ];
+    const body = new Uint8Array([0x00, 0x00, 24, 1, 0, ...tags]);
+    const total = 8 + body.length;
+    const swf = new Uint8Array(total);
+    swf[0] = 0x46; swf[1] = 0x57; swf[2] = 0x53; swf[3] = 10;
+    swf[4] = total & 0xff; swf[5] = (total >>> 8) & 0xff; swf[6] = (total >>> 16) & 0xff; swf[7] = (total >>> 24) & 0xff;
+    swf.set(body, 8);
+    return swf;
+  };
+
+  const innerLabSwf = buildFlashAs3LabSampleSwf();
+
+  // 5A. Raw embedded SWF inside DefineBinaryData
+  const rawWrapped = wrapIntoPreloaderSwf(innerLabSwf, 'PreloaderStub', 'EmbeddedPayload');
+  const rawScan = await inspectSwfHeaderAndCensus(rawWrapped, 'raw-wrapped', 'raw-wrapped.swf');
+  assert.equal(rawScan.success, true, 'Raw-wrapped SWF header scan should succeed');
+  assert.equal(rawScan.record?.documentClass, 'As3PhysicsLab', 'Header scan should unwrap inner documentClass');
+  const rawRes = await transpileSwfToAst(rawWrapped, 'raw-wrapped');
+  assert.equal(rawRes.success, true, 'Raw-wrapped SWF transpile should succeed');
+  assert.equal(rawRes.metadata?.unwrappedFrom?.wrapperKind, 'embedded-binary-swf');
+  assert.equal(rawRes.metadata?.documentClass, 'As3PhysicsLab');
+
+  // 5B. Standard MochiCrypt RC4 + Zlib wrapper
+  const deflatedInner = zlib.deflateSync(Buffer.from(innerLabSwf));
+  const key = new Uint8Array(32);
+  for (let i = 0; i < 32; i++) key[i] = (i * 19 + 7) & 0xff;
+  const encrypted = new Uint8Array(deflatedInner.length);
+  encrypted.set(deflatedInner, 0);
+  const S = new Uint8Array(256);
+  for (let i = 0; i < 256; i++) S[i] = i;
+  let j = 0;
+  for (let i = 0; i < 256; i++) {
+    j = (j + S[i] + key[i & 31]) & 255;
+    const t = S[i]; S[i] = S[j]; S[j] = t;
+  }
+  let i2 = 0; j = 0;
+  for (let k = 0; k < Math.min(encrypted.length, 0x20000); k++) {
+    i2 = (i2 + 1) & 255;
+    j = (j + S[i2]) & 255;
+    const t = S[i2]; S[i2] = S[j]; S[j] = t;
+    encrypted[k] ^= S[(S[i2] + S[j]) & 255];
+  }
+  const mochiPayload = new Uint8Array(encrypted.length + 32);
+  mochiPayload.set(encrypted, 0);
+  mochiPayload.set(key, encrypted.length);
+
+  const mochiWrapped = wrapIntoPreloaderSwf(mochiPayload, 'mochicrypt.Preloader', 'mochicrypt.Payload');
+  const mochiScan = await inspectSwfHeaderAndCensus(mochiWrapped, 'mochi-wrapped', 'mochi-wrapped.swf');
+  assert.equal(mochiScan.success, true, 'MochiCrypt header scan should succeed');
+  assert.equal(mochiScan.record?.documentClass, 'As3PhysicsLab', 'MochiCrypt scan should unwrap inner documentClass');
+  const mochiRes = await transpileSwfToAst(mochiWrapped, 'mochi-wrapped');
+  assert.equal(mochiRes.success, true, 'MochiCrypt transpile should succeed');
+  assert.equal(mochiRes.metadata?.unwrappedFrom?.wrapperKind, 'mochicrypt');
+  assert.equal(mochiRes.metadata?.unwrappedFrom?.outerDocumentClass, 'mochicrypt.Preloader');
+  assert.equal(mochiRes.metadata?.documentClass, 'As3PhysicsLab');
+
+  // 5C. Runtime AVM2 Loader.loadBytes() with both FWS and CWS nested SWFs
+  const childAbc = new AbcBuilder();
+  const childInit = childAbc.addMethod({
+    name: 'NestedChildApp',
+    build: (c) => {
+      const prop = childAbc.addQName('', 'nestedReady');
+      c.op(0xd0).op(0x30); // getlocal_0; pushscope
+      c.op(0xd0).op(0x49).u30(0); // constructsuper 0
+      c.op(0xd0).op(0x24).u8(42).op(0x61).u30(prop); // this.nestedReady = 42
+      c.op(0x47);
+    },
+  });
+  const childClsIdx = childAbc.addClass({
+    ns: '',
+    name: 'NestedChildApp',
+    superNs: 'flash.display',
+    superName: 'MovieClip',
+    iinit: childInit,
+  });
+  const childScriptInit = childAbc.addMethod({ name: 'script_init', build: (c) => { c.op(0xd0).op(0x30).op(0x47); } });
+  childAbc.addScript(childScriptInit, [childClsIdx]);
+
+  const childTags: number[] = [
+    ...buildTag(69, buildFileAttributesTag(true)),
+    ...buildTag(82, buildDoAbc2Tag('NestedChildApp', childAbc.toUint8Array(), 1)),
+    ...buildTag(76, buildSymbolClassTag([{ id: 0, name: 'NestedChildApp' }])),
+    ...buildTag(1, new Uint8Array(0)),
+    ...buildTag(0, new Uint8Array(0)),
+  ];
+  const childBody = new Uint8Array([0x00, 0x00, 30, 1, 0, ...childTags]);
+  const childTotal = 8 + childBody.length;
+  const nestedFws = new Uint8Array(childTotal);
+  nestedFws[0] = 0x46; nestedFws[1] = 0x57; nestedFws[2] = 0x53; nestedFws[3] = 10;
+  nestedFws[4] = childTotal & 0xff; nestedFws[5] = (childTotal >>> 8) & 0xff; nestedFws[6] = (childTotal >>> 16) & 0xff; nestedFws[7] = (childTotal >>> 24) & 0xff;
+  nestedFws.set(childBody, 8);
+
+  const compressedBody = zlib.deflateSync(Buffer.from(childBody));
+  const nestedCws = new Uint8Array(8 + compressedBody.length);
+  nestedCws[0] = 0x43; nestedCws[1] = 0x57; nestedCws[2] = 0x53; nestedCws[3] = 10;
+  nestedCws[4] = childTotal & 0xff; nestedCws[5] = (childTotal >>> 8) & 0xff; nestedCws[6] = (childTotal >>> 16) & 0xff; nestedCws[7] = (childTotal >>> 24) & 0xff;
+  nestedCws.set(compressedBody, 8);
+
+  const { win, doc } = loadRuntimeSandbox();
+  const stageSvg = doc.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  const container = doc.createElementNS('http://www.w3.org/2000/svg', 'g');
+  stageSvg.appendChild(container);
+  const rt = new win.ASTAVM2Runtime({ as3: 1, w: 640, h: 400, fps: 30, bg: '#0f172a', abc: [], sym: {}, fr: [] }, { doc, stageSvg, container });
+  rt.mount(container, stageSvg);
+
+  for (const [label, swfBytes] of [['FWS', nestedFws], ['CWS', nestedCws]] as const) {
+    const loader = new win.__AST_AVM2__.AS3Loader(rt);
+    const events: string[] = [];
+    loader.contentLoaderInfo.addEventListener('open', () => events.push('open'));
+    loader.contentLoaderInfo.addEventListener('progress', () => events.push('progress'));
+    loader.contentLoaderInfo.addEventListener('init', () => events.push('init'));
+    loader.contentLoaderInfo.addEventListener('complete', () => events.push('complete'));
+    loader.contentLoaderInfo.addEventListener('ioError', (e: any) => {
+      throw new Error(`Unexpected ioError on ${label}: ${e?.text}`);
+    });
+    const ba = new win.__AST_AVM2__.AS3ByteArray();
+    for (let i = 0; i < swfBytes.length; i++) ba.writeByte(swfBytes[i]);
+    ba.position = 0;
+    loader.loadBytes(ba);
+
+    assert.deepEqual(events, ['open', 'progress', 'init', 'complete'], `${label} Loader.loadBytes must dispatch lifecycle events`);
+    assert.equal(loader.contentLoaderInfo.contentType, 'application/x-shockwave-flash');
+    assert.ok(loader.content, `${label} loader.content should be mounted`);
+    assert.equal(loader.content.nestedReady, 42, `${label} nested ABC documentClass constructor must execute`);
+    assert.equal(loader.content.loaderInfo, loader.contentLoaderInfo, `${label} child.loaderInfo must match contentLoaderInfo`);
+  }
+
+  rt.destroy();
+  console.log('  PASS: Raw + MochiCrypt unwrapping and runtime FWS/CWS Loader.loadBytes() verified');
+}
+
+async function test6_ClassCoercionPackagesForwardSuperAndTag88() {
+  console.log('--- Test 6: AS3 Class Type/Cast, Package Namespace Isolation, Forward Superclass, Lazy cinit & Tag 88 ---');
+
+  const abc = new AbcBuilder();
+  const noopCtor = abc.addMethod({ name: 'noop', build: (c) => { c.op(0xd0).op(0x30).op(0xd0).op(0x49).u30(0).op(0x47); } });
+
+  // 1. Sub-package class named "Event" (must NOT clobber flash.events.Event!)
+  const panelEventIdx = abc.addClass({
+    ns: 'assets.panel',
+    name: 'Event',
+    superNs: '',
+    superName: 'Object',
+    iinit: noopCtor,
+  });
+
+  // 2. Forward-referenced superclass: SubView (index 1) extends BaseView (index 2, defined AFTER SubView!)
+  const subViewIdx = abc.addClass({
+    ns: 'ui',
+    name: 'SubView',
+    superNs: 'ui',
+    superName: 'BaseView',
+    iinit: noopCtor,
+  });
+  const baseViewIdx = abc.addClass({
+    ns: 'ui',
+    name: 'BaseView',
+    superNs: 'flash.display',
+    superName: 'Sprite',
+    iinit: noopCtor,
+  });
+
+  // 3. Static cinit class whose static constant is accessed BEFORE its own script runs
+  const staticValQn = abc.addQName('', 'MAGIC');
+  const lazyHolderCinit = abc.addMethod({
+    name: 'LazyHolder_cinit',
+    build: (c) => {
+      c.op(0xd0).op(0x30);
+      c.op(0xd0).op(0x24).u8(77).op(0x61).u30(staticValQn);
+      c.op(0x47);
+    },
+  });
+  const lazyHolderIdx = abc.addClass({
+    ns: 'cfg',
+    name: 'LazyHolder',
+    superNs: '',
+    superName: 'Object',
+    iinit: noopCtor,
+    cinit: lazyHolderCinit,
+    staticTraits: [{ name: 'MAGIC', kind: 0, slotId: 1 }],
+  });
+
+  // 4. Package class pkg.Item AND a class pkg.Owner that ALSO has an instance method named Item()!
+  const itemCtor = abc.addMethod({
+    name: 'Item_ctor',
+    build: (c) => {
+      const okProp = abc.addQName('', 'isRealItem');
+      c.op(0xd0).op(0x30).op(0xd0).op(0x49).u30(0);
+      c.op(0xd0).op(0x26).op(0x61).u30(okProp); // this.isRealItem = true
+      c.op(0x47);
+    },
+  });
+  const pkgItemIdx = abc.addClass({
+    ns: 'pkg',
+    name: 'Item',
+    superNs: '',
+    superName: 'Object',
+    iinit: itemCtor,
+  });
+
+  // DocumentClass checks all invariants inside its constructor
+  const qFlashEvent = abc.addQName('flash.events', 'Event');
+  const qAddedToStage = abc.addQName('', 'ADDED_TO_STAGE');
+  const qClass = abc.addQName('', 'Class');
+  const qString = abc.addQName('', 'String');
+  const qSubView = abc.addQName('ui', 'SubView');
+  const qLazyHolder = abc.addQName('cfg', 'LazyHolder');
+  const qPkgItem = abc.addQName('pkg', 'Item');
+  const qOutEvent = abc.addQName('', 'outEventConst');
+  const qOutIsClass = abc.addQName('', 'outIsClass');
+  const qOutClassCast = abc.addQName('', 'outClassCastOk');
+  const qOutStrClass = abc.addQName('', 'outClassStr');
+  const qOutLazy = abc.addQName('', 'outLazyMagic');
+  const qOutSubSprite = abc.addQName('', 'outSubIsSprite');
+  const qOutItemOk = abc.addQName('', 'outPkgItemOk');
+  const qIsRealItem = abc.addQName('', 'isRealItem');
+  const qSprite = abc.addQName('flash.display', 'Sprite');
+
+  const docCtor = abc.addMethod({
+    name: 'SpecCheckDoc',
+    build: (c) => {
+      c.op(0xd0).op(0x30); // getlocal_0; pushscope
+      c.op(0xd0).op(0x49).u30(0); // constructsuper 0
+
+      // A. flash.events.Event.ADDED_TO_STAGE must NOT be clobbered by assets.panel.Event
+      c.op(0xd0).op(0x60).u30(qFlashEvent).op(0x66).u30(qAddedToStage).op(0x61).u30(qOutEvent);
+
+      // B. (SubView is Class) && (String is Class)
+      c.op(0xd0).op(0x60).u30(qSubView).op(0x60).u30(qClass).op(0xb3).op(0x61).u30(qOutIsClass);
+
+      // C. Class(String) === String (callable Class cast without throwing ES6 class error)
+      c.op(0xd0).op(0x5d).u30(qClass).op(0x60).u30(qString).op(0x46).u30(qClass).u30(1)
+        .op(0x60).u30(qString).op(0xac).op(0x61).u30(qOutClassCast);
+
+      // D. String(SubView) === "[class SubView]"
+      c.op(0xd0).op(0x5d).u30(qString).op(0x60).u30(qSubView).op(0x46).u30(qString).u30(1).op(0x61).u30(qOutStrClass);
+
+      // E. Lazy cinit: cfg.LazyHolder.MAGIC === 77 before LazyHolder's script runs
+      c.op(0xd0).op(0x60).u30(qLazyHolder).op(0x66).u30(staticValQn).op(0x61).u30(qOutLazy);
+
+      // F. Forward superclass: (new ui.SubView()) is flash.display.Sprite
+      c.op(0xd0).op(0x5d).u30(qSubView).op(0x4a).u30(qSubView).u30(0).op(0x60).u30(qSprite).op(0xb3).op(0x61).u30(qOutSubSprite);
+
+      // G. PackageNamespace QName pkg.Item must construct pkg.Item even though `this` has method Item()!
+      c.op(0xd0).op(0x5d).u30(qPkgItem).op(0x4a).u30(qPkgItem).u30(0).op(0x66).u30(qIsRealItem).op(0x61).u30(qOutItemOk);
+
+      c.op(0x47);
+    },
+  });
+  const collidingMethod = abc.addMethod({ name: 'Item', build: (c) => { c.op(0xd0).op(0x30).op(0x47); } });
+  const docClsIdx = abc.addClass({
+    ns: 'pkg',
+    name: 'SpecCheckDoc',
+    superNs: 'flash.display',
+    superName: 'Sprite',
+    iinit: docCtor,
+    methods: [{ name: 'Item', methodIdx: collidingMethod }],
+  });
+
+  const emptyScript = abc.addMethod({ name: 'script_init', build: (c) => { c.op(0xd0).op(0x30).op(0x47); } });
+  // Register scripts deliberately with SpecCheckDoc BEFORE LazyHolder and SubView BEFORE BaseView
+  abc.addScript(emptyScript, [panelEventIdx]);
+  abc.addScript(emptyScript, [subViewIdx]);
+  abc.addScript(emptyScript, [baseViewIdx]);
+  abc.addScript(emptyScript, [pkgItemIdx]);
+  abc.addScript(emptyScript, [docClsIdx]);
+  abc.addScript(emptyScript, [lazyHolderIdx]);
+
+  // Build SWF v10 with Tag 88 (DefineFontName) to verify zero suspect/skipped noise
+  const pushTag = (out: number[], code: number, payload: Uint8Array) => {
+    if (payload.length < 63) {
+      const hdr = ((code & 0x3ff) << 6) | payload.length;
+      out.push(hdr & 0xff, (hdr >>> 8) & 0xff);
+    } else {
+      const hdr = ((code & 0x3ff) << 6) | 0x3f;
+      out.push(hdr & 0xff, (hdr >>> 8) & 0xff);
+      out.push(payload.length & 0xff, (payload.length >>> 8) & 0xff, (payload.length >>> 16) & 0xff, (payload.length >>> 24) & 0xff);
+    }
+    for (let i = 0; i < payload.length; i++) out.push(payload[i]);
+  };
+  const tag88Payload = new Uint8Array([
+    0x01, 0x00, // FontID = 1
+    ...Array.from(Buffer.from('TestFont\0', 'utf8')),
+    ...Array.from(Buffer.from('Copyright 2026\0', 'utf8')),
+  ]);
+  const tagBytes: number[] = [];
+  pushTag(tagBytes, 69, buildFileAttributesTag(true));
+  pushTag(tagBytes, 88, tag88Payload);
+  pushTag(tagBytes, 82, buildDoAbc2Tag('SpecCheck', abc.toUint8Array(), 1));
+  pushTag(tagBytes, 76, buildSymbolClassTag([{ id: 0, name: 'pkg.SpecCheckDoc' }]));
+  pushTag(tagBytes, 1, new Uint8Array(0));
+  pushTag(tagBytes, 0, new Uint8Array(0));
+
+  const body = new Uint8Array([0x00, 0x00, 30, 1, 0, ...tagBytes]);
+  const total = 8 + body.length;
+  const swf = new Uint8Array(total);
+  swf[0] = 0x46; swf[1] = 0x57; swf[2] = 0x53; swf[3] = 10;
+  swf[4] = total & 0xff; swf[5] = (total >>> 8) & 0xff; swf[6] = (total >>> 16) & 0xff; swf[7] = (total >>> 24) & 0xff;
+  swf.set(body, 8);
+
+  const parsed = await transpileSwfToAst(swf, 'spec-check');
+  assert.equal(parsed.success, true, 'SpecCheck SWF transpile must succeed');
+  assert.ok(
+    !parsed.metadata?.importDebugSummary?.skippedTagIds.includes(88),
+    'Tag 88 (DefineFontName) must be parsed cleanly and excluded from skippedTagIds'
+  );
+
+  const vmB64 = extractSwfVmB64(parsed.astSource);
+  const { win, doc } = loadRuntimeSandbox();
+  const stageSvg = doc.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  const container = doc.createElementNS('http://www.w3.org/2000/svg', 'g');
+  stageSvg.appendChild(container);
+  const rt = new win.ASTAVM2Runtime(vmB64, { doc, stageSvg, container });
+  rt.mount(container, stageSvg);
+
+  assert.equal(rt._rtErrors.size, 0, `Expected zero runtime errors, got: ${[...rt._rtErrors].join('; ')}`);
+  assert.equal(rt.rootDoc.outEventConst, 'addedToStage', 'assets.panel.Event must not clobber flash.events.Event.ADDED_TO_STAGE');
+  assert.equal(rt.rootDoc.outIsClass, true, 'User AS3ClassDescriptor must satisfy `is Class`');
+  assert.equal(rt.rootDoc.outClassCastOk, true, 'Class(String) cast must succeed without throwing');
+  assert.equal(rt.rootDoc.outClassStr, '[class SubView]', 'String(SubView) must format as [class SubView]');
+  assert.equal(rt.rootDoc.outLazyMagic, 77, 'Lazy cinit must initialize static fields before script order reaches class');
+  assert.equal(rt.rootDoc.outSubIsSprite, true, 'Forward-referenced superclass chain must resolve to flash.display.Sprite');
+  assert.equal(rt.rootDoc.outPkgItemOk, true, 'PackageNamespace QName pkg.Item must not collide with instance method Item()');
+  // Package-qualified _resolveClass must never fall back to an unrelated package
+  assert.equal(rt._resolveClass('other.pkg.Event'), null, '_resolveClass(dotted) must not match unrelated package simpleName');
+  assert.equal(rt._resolveClass('assets.panel.Event')?.qname, 'assets.panel.Event');
+
+  rt.destroy();
+  console.log('  PASS: Class coercion, package isolation, forward superclass, lazy cinit & Tag 88 verified');
+}
+
 async function main() {
   await test1_As3LabEndToEnd();
   await test2_SharedEventDispatcherBubbling();
   await test3_UniversalGestureBusIndependence();
   await test4_InstructionBudgetSafety();
-  console.log('\nALL 4 AVM2 / AS3 PARITY & SHARED EVENT/TRAIT TESTS PASSED!');
+  await test5_NestedSwfUnwrapperAndLoaderLoadBytes();
+  await test6_ClassCoercionPackagesForwardSuperAndTag88();
+  console.log('\nALL 6 AVM2 / AS3 PARITY & SHARED EVENT/TRAIT TESTS PASSED!');
 }
 
 main().catch((err) => {

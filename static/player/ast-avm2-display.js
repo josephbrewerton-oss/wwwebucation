@@ -35,6 +35,7 @@
     AS3TextFormat,
     AS3Graphics,
     AS3ByteArray,
+    _inflateDeflateBytes,
   } = NS;
 
   class AS3DisplayObject extends BaseDispatcher {
@@ -165,7 +166,7 @@
       return null;
     }
     get root() { return this._vm ? this._vm.rootDoc : null; }
-    get loaderInfo() { return this._vm ? this._vm.loaderInfo : null; }
+    get loaderInfo() { return this._loaderInfo || (this._vm ? this._vm.loaderInfo : null); }
 
     addEventListener(type, listener, useCapture, priority, useWeakReference) {
       super.addEventListener(type, listener, useCapture, priority, useWeakReference);
@@ -630,10 +631,12 @@
     }
 
     _notifyAddedToStageSubtree(node) {
+      if (!node || typeof node.dispatchEvent !== 'function') return;
       node.dispatchEvent(new AS3Event(AS3Event.ADDED_TO_STAGE, false));
-      if (node._children) {
-        for (let i = 0; i < node._children.length; i++) {
-          this._notifyAddedToStageSubtree(node._children[i]);
+      if (node._children && node._children.length) {
+        const snapshot = node._children.slice();
+        for (let i = 0; i < snapshot.length; i++) {
+          this._notifyAddedToStageSubtree(snapshot[i]);
         }
       }
     }
@@ -1606,6 +1609,153 @@
     get applicationDomain() { return this._vm ? this._vm._currentDomain : null; }
   }
 
+  function _sniffSwfSignature(bytes) {
+    if (!bytes || bytes.length < 16) return null;
+    if (bytes[1] !== 0x57 || bytes[2] !== 0x53) return null; // 'W', 'S'
+    if (bytes[0] === 0x46) return 'FWS';
+    if (bytes[0] === 0x43) return 'CWS';
+    if (bytes[0] === 0x5a) return 'ZWS';
+    return null;
+  }
+
+  function _parseNestedSwfBytes(bytes) {
+    const sig = _sniffSwfSignature(bytes);
+    if (!sig) return null;
+    if (sig === 'ZWS') {
+      return { sig, error: 'Nested ZWS (LZMA) SWF requires import-time unwrapping' };
+    }
+    const version = bytes[3];
+    let payload = bytes;
+    if (sig === 'CWS') {
+      if (typeof _inflateDeflateBytes !== 'function') {
+        return { sig, error: 'Zlib inflate unavailable for nested CWS SWF' };
+      }
+      const inflated = _inflateDeflateBytes(bytes.subarray(8), bytes.length - 8, false);
+      payload = new Uint8Array(8 + inflated.length);
+      payload.set(bytes.subarray(0, 8), 0);
+      payload.set(inflated, 8);
+    }
+
+    // Read SWF header RECT (5-bit nbits + 4 signed twip fields), frameRate (8.8 fixed), frameCount (u16)
+    let bytePos = 8;
+    let bitPos = 0;
+    const readUB = (n) => {
+      let v = 0;
+      for (let i = 0; i < n; i++) {
+        if (bytePos >= payload.length) return v;
+        v = (v << 1) | ((payload[bytePos] >> (7 - bitPos)) & 1);
+        bitPos++;
+        if (bitPos === 8) { bitPos = 0; bytePos++; }
+      }
+      return v >>> 0;
+    };
+    const readSB = (n) => {
+      if (n === 0) return 0;
+      const u = readUB(n);
+      const sign = 1 << (n - 1);
+      return (u & sign) ? u - (1 << n) : u;
+    };
+    const nbits = readUB(5);
+    const xMin = readSB(nbits) / 20;
+    const xMax = readSB(nbits) / 20;
+    const yMin = readSB(nbits) / 20;
+    const yMax = readSB(nbits) / 20;
+    if (bitPos > 0) { bytePos++; bitPos = 0; }
+    const width = Math.max(1, Math.round(Math.abs(xMax - xMin))) || 550;
+    const height = Math.max(1, Math.round(Math.abs(yMax - yMin))) || 400;
+    const frameRate = bytePos + 1 < payload.length
+      ? ((payload[bytePos] | (payload[bytePos + 1] << 8)) / 256) || 24
+      : 24;
+    bytePos += 2;
+    const frameCount = bytePos + 1 < payload.length
+      ? Math.max(1, payload[bytePos] | (payload[bytePos + 1] << 8))
+      : 1;
+    bytePos += 2;
+
+    const readCString = (pos, end) => {
+      let s = '';
+      let p = pos;
+      while (p < end && payload[p] !== 0) {
+        s += String.fromCharCode(payload[p++]);
+      }
+      return { str: s, next: Math.min(end, p + 1) };
+    };
+
+    const abcList = [];
+    const symbolClasses = {};
+    const binaryDatas = {};
+    const labels = [];
+    let documentClass = '';
+    let curFrame = 1;
+
+    while (bytePos + 2 <= payload.length) {
+      const hdr = payload[bytePos] | (payload[bytePos + 1] << 8);
+      bytePos += 2;
+      const tagType = hdr >> 6;
+      let tagLen = hdr & 0x3f;
+      if (tagLen === 0x3f) {
+        if (bytePos + 4 > payload.length) break;
+        tagLen = (payload[bytePos] | (payload[bytePos + 1] << 8) | (payload[bytePos + 2] << 16) | (payload[bytePos + 3] << 24)) >>> 0;
+        bytePos += 4;
+      }
+      const tagStart = bytePos;
+      const tagEnd = Math.min(payload.length, tagStart + tagLen);
+      if (tagType === 0) break;
+
+      if (tagType === 1) {
+        curFrame++;
+      } else if (tagType === 43 && tagStart < tagEnd) {
+        const lbl = readCString(tagStart, tagEnd).str;
+        if (lbl) labels.push({ f: curFrame, n: lbl });
+      } else if (tagType === 76 && tagStart + 2 <= tagEnd) {
+        const count = payload[tagStart] | (payload[tagStart + 1] << 8);
+        let p = tagStart + 2;
+        for (let i = 0; i < count && p + 2 <= tagEnd; i++) {
+          const cid = payload[p] | (payload[p + 1] << 8);
+          p += 2;
+          const res = readCString(p, tagEnd);
+          p = res.next;
+          if (res.str) {
+            symbolClasses[cid] = res.str;
+            if (cid === 0) documentClass = res.str;
+          }
+        }
+      } else if (tagType === 72 && tagStart < tagEnd) {
+        abcList.push({ name: `nested_abc_${abcList.length}`, bytes: payload.slice(tagStart, tagEnd) });
+      } else if (tagType === 82 && tagStart + 4 < tagEnd) {
+        const nameRes = readCString(tagStart + 4, tagEnd);
+        if (nameRes.next < tagEnd) {
+          abcList.push({
+            name: nameRes.str || `nested_abc_${abcList.length}`,
+            bytes: payload.slice(nameRes.next, tagEnd),
+          });
+        }
+      } else if (tagType === 87 && tagStart + 6 < tagEnd) {
+        const cid = payload[tagStart] | (payload[tagStart + 1] << 8);
+        const bdSlice = payload.subarray(tagStart + 6, tagEnd);
+        if (bdSlice.length <= 8 * 1024 * 1024) {
+          binaryDatas[cid] = bytesToBase64(bdSlice);
+        }
+      }
+
+      bytePos = tagEnd;
+    }
+
+    return {
+      sig,
+      version,
+      width,
+      height,
+      frameRate,
+      frameCount,
+      documentClass,
+      symbolClasses,
+      binaryDatas,
+      abcList,
+      labels,
+    };
+  }
+
   class AS3Loader extends AS3DisplayObjectContainer {
     constructor(vm) {
       super(vm);
@@ -1617,8 +1767,19 @@
       info.bytesTotal = 0;
       info.width = 0;
       info.height = 0;
+      info.frameRate = (vm && vm.fps) || 24;
+      info.swfVersion = (vm && vm.swfVer) || 10;
+      info.actionScriptVersion = 3;
       info.url = '';
+      info.loaderURL = '';
       info.contentType = '';
+      info.parameters = {};
+      info.sharedEvents = new BaseDispatcher();
+      info.uncaughtErrorEvents = new BaseDispatcher();
+      info.childAllowsParent = true;
+      info.parentAllowsChild = true;
+      info.sameDomain = true;
+      info.applicationDomain = vm ? vm._currentDomain : null;
       this.contentLoaderInfo = info;
     }
 
@@ -1650,34 +1811,110 @@
         this.contentLoaderInfo.dispatchEvent(new AS3IOErrorEvent(AS3IOErrorEvent.IO_ERROR, false, false, 'Empty ByteArray in Loader.loadBytes'));
         return;
       }
+
+      // 1. Raster image formats (PNG / JPEG / GIF / WebP)
       const img = sniffImageBytes(bytes);
-      if (!img) {
-        if (this._vm) this._vm._warnings.push('Loader.loadBytes: unsupported binary format (supports PNG/JPEG/GIF/WebP offline)');
-        this.contentLoaderInfo.dispatchEvent(new AS3IOErrorEvent(AS3IOErrorEvent.IO_ERROR, false, false, 'Unsupported Loader.loadBytes format'));
+      if (img) {
+        if (this.content && this.content.parent === this) this.removeChild(this.content);
+        const bmd = new AS3BitmapData(img.width, img.height, true, 0, { w: img.width, h: img.height, u: img.dataUrl });
+        const bmp = new AS3Bitmap(this._vm, bmd, 'auto', true);
+        if (this._vm) {
+          const bmdCls = this._vm._classes.get('flash.display.BitmapData');
+          const bmpCls = this._vm._classes.get('flash.display.Bitmap');
+          if (bmdCls) bmd._as3Class = bmdCls;
+          if (bmpCls) bmp._as3Class = bmpCls;
+        }
+        this.content = bmp;
+        this.addChild(bmp);
+        const info = this.contentLoaderInfo;
+        info.content = bmp;
+        info.width = img.width;
+        info.height = img.height;
+        info.bytesLoaded = bytes.length;
+        info.bytesTotal = bytes.length;
+        info.contentType = img.mime;
+        info.dispatchEvent(new AS3Event(AS3Event.OPEN, false));
+        info.dispatchEvent(new AS3ProgressEvent(AS3ProgressEvent.PROGRESS, false, false, bytes.length, bytes.length));
+        info.dispatchEvent(new AS3Event(AS3Event.INIT, false));
+        info.dispatchEvent(new AS3Event(AS3Event.COMPLETE, false));
         return;
       }
-      if (this.content && this.content.parent === this) this.removeChild(this.content);
-      const bmd = new AS3BitmapData(img.width, img.height, true, 0, { w: img.width, h: img.height, u: img.dataUrl });
-      const bmp = new AS3Bitmap(this._vm, bmd, 'auto', true);
-      if (this._vm) {
-        const bmdCls = this._vm._classes.get('flash.display.BitmapData');
-        const bmpCls = this._vm._classes.get('flash.display.Bitmap');
-        if (bmdCls) bmd._as3Class = bmdCls;
-        if (bmpCls) bmp._as3Class = bmpCls;
+
+      // 2. Nested SWF binary (FWS / CWS) loaded dynamically via Loader.loadBytes()
+      if (_sniffSwfSignature(bytes)) {
+        let parsed = null;
+        try {
+          parsed = _parseNestedSwfBytes(bytes);
+        } catch (err) {
+          const msg = `Nested SWF parse error in Loader.loadBytes: ${err && err.message ? err.message : String(err)}`;
+          if (this._vm) this._vm._warnings.push(msg);
+          this.contentLoaderInfo.dispatchEvent(new AS3IOErrorEvent(AS3IOErrorEvent.IO_ERROR, false, false, msg));
+          return;
+        }
+        if (!parsed || parsed.error) {
+          const errMsg = (parsed && parsed.error) || 'Failed to parse nested SWF in Loader.loadBytes';
+          if (this._vm) this._vm._warnings.push(errMsg);
+          this.contentLoaderInfo.dispatchEvent(new AS3IOErrorEvent(AS3IOErrorEvent.IO_ERROR, false, false, errMsg));
+          return;
+        }
+
+        const vm = this._vm;
+        if (this.content && this.content.parent === this) this.removeChild(this.content);
+
+        let childRoot = null;
+        if (vm) {
+          if (!vm.program) vm.program = {};
+          if (!vm.program.sym) vm.program.sym = {};
+          if (!vm.program.bd) vm.program.bd = {};
+          const symKeys = Object.keys(parsed.symbolClasses);
+          for (let i = 0; i < symKeys.length; i++) {
+            const k = symKeys[i];
+            if (k !== '0' && !vm.program.sym[k]) vm.program.sym[k] = parsed.symbolClasses[k];
+          }
+          const bdKeys = Object.keys(parsed.binaryDatas);
+          for (let i = 0; i < bdKeys.length; i++) {
+            const k = bdKeys[i];
+            if (!vm.program.bd[k]) vm.program.bd[k] = parsed.binaryDatas[k];
+          }
+          if (parsed.abcList.length > 0 && typeof vm._loadAbcBuffers === 'function') {
+            vm._loadAbcBuffers(parsed.abcList);
+          }
+          if (parsed.documentClass && typeof vm._resolveClass === 'function') {
+            const dcDesc = vm._resolveClass(parsed.documentClass);
+            if (dcDesc) {
+              childRoot = vm._instantiateClass(dcDesc, []);
+            }
+          }
+        }
+        if (!childRoot) {
+          childRoot = new AS3MovieClip(vm, { fc: parsed.frameCount || 1, l: parsed.labels || [], fr: [] });
+          if (typeof childRoot._syncTimeline === 'function') childRoot._syncTimeline();
+        }
+
+        const info = this.contentLoaderInfo;
+        childRoot._loaderInfo = info;
+        info.content = childRoot;
+        info.width = parsed.width;
+        info.height = parsed.height;
+        info.frameRate = parsed.frameRate;
+        info.swfVersion = parsed.version;
+        info.actionScriptVersion = parsed.abcList.length > 0 ? 3 : 2;
+        info.bytesLoaded = bytes.length;
+        info.bytesTotal = bytes.length;
+        info.contentType = 'application/x-shockwave-flash';
+        info.applicationDomain = vm ? vm._currentDomain : null;
+
+        this.content = childRoot;
+        this.addChild(childRoot);
+        info.dispatchEvent(new AS3Event(AS3Event.OPEN, false));
+        info.dispatchEvent(new AS3ProgressEvent(AS3ProgressEvent.PROGRESS, false, false, bytes.length, bytes.length));
+        info.dispatchEvent(new AS3Event(AS3Event.INIT, false));
+        info.dispatchEvent(new AS3Event(AS3Event.COMPLETE, false));
+        return;
       }
-      this.content = bmp;
-      this.addChild(bmp);
-      const info = this.contentLoaderInfo;
-      info.content = bmp;
-      info.width = img.width;
-      info.height = img.height;
-      info.bytesLoaded = bytes.length;
-      info.bytesTotal = bytes.length;
-      info.contentType = img.mime;
-      info.dispatchEvent(new AS3Event(AS3Event.OPEN, false));
-      info.dispatchEvent(new AS3ProgressEvent(AS3ProgressEvent.PROGRESS, false, false, bytes.length, bytes.length));
-      info.dispatchEvent(new AS3Event(AS3Event.INIT, false));
-      info.dispatchEvent(new AS3Event(AS3Event.COMPLETE, false));
+
+      if (this._vm) this._vm._warnings.push('Loader.loadBytes: unsupported binary format (supports PNG/JPEG/GIF/WebP and FWS/CWS SWF offline)');
+      this.contentLoaderInfo.dispatchEvent(new AS3IOErrorEvent(AS3IOErrorEvent.IO_ERROR, false, false, 'Unsupported Loader.loadBytes format'));
     }
 
     load(req) {

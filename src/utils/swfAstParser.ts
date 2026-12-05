@@ -19,11 +19,11 @@ import {
   parseDefineSoundTag,
   parseStartSoundTag,
   parseSwfBitmapTag,
+  parseSwfJpegTablesTag,
   type SwfSoundDef,
   type SwfStartSoundEvent,
   type SwfBitmapDef,
 } from "./swfMediaDecoders";
-import { decompressZwsSwf } from "./swfLzmaDecoder";
 import {
   putSwfHeaderRecord,
   type SwfHeaderIndexRecord,
@@ -33,6 +33,7 @@ import {
   bytesToBase64,
   decompressSwfPayload,
 } from "./swf/swfBinaryReader";
+import { unwrapNestedSwfContainer } from "./swf/swfWrapperUnpacker";
 import {
   parseDefineFontTag,
   parseDefineTextTag,
@@ -89,12 +90,14 @@ import {
   type SwfSurfaceFilter,
   type SwfTranspileOptions,
   type SwfTranspileResult,
+  type SwfUnwrapInfo,
   type SwfVectorFontDef,
 } from "./swf/swfTypes";
 
 export {
   SWF_PARSER_SCHEMA_VERSION,
   inspectSwfHeaderAndCensus,
+  unwrapNestedSwfContainer,
   extractSwfVideoToFlv,
   buildFilmCartridgeFromSwfOverlay,
   type SwfVideoStreamInfo,
@@ -126,6 +129,7 @@ export {
   type SwfSurfaceFilter,
   type SwfTranspileOptions,
   type SwfTranspileResult,
+  type SwfUnwrapInfo,
 };
 
 /**
@@ -139,35 +143,12 @@ export async function transpileSwfToAst(
   resetSymbolicLiftBudget(25000);
   try {
     const rawBytes = fileData instanceof Uint8Array ? fileData : new Uint8Array(fileData);
-    if (rawBytes.length < 8) {
-      return { success: false, error: 'File is too short to be a valid SWF binary (min 8 bytes required).', svgMarkup: '', astSource: '' };
-    }
-
-    const sig = String.fromCharCode(rawBytes[0], rawBytes[1], rawBytes[2]);
-    if (sig !== 'FWS' && sig !== 'CWS' && sig !== 'ZWS') {
-      return { success: false, error: `Unsupported SWF signature: "${sig}". Only standard FWS, CWS (zlib), or ZWS (LZMA) Flash files are supported.`, svgMarkup: '', astSource: '' };
-    }
-
-    const version = rawBytes[3];
-    const fileLength = (
-      rawBytes[4] |
-      (rawBytes[5] << 8) |
-      (rawBytes[6] << 16) |
-      (rawBytes[7] << 24)
-    ) >>> 0;
-
-    let payload: Uint8Array;
-    if (sig === 'CWS') {
-      const compressedSlice = rawBytes.slice(8);
-      const decompressed = await decompressSwfPayload(compressedSlice);
-      payload = new Uint8Array(8 + decompressed.length);
-      payload.set(rawBytes.subarray(0, 8), 0);
-      payload.set(decompressed, 8);
-    } else if (sig === 'ZWS') {
-      payload = decompressZwsSwf(rawBytes);
-    } else {
-      payload = rawBytes;
-    }
+    const container = await unwrapNestedSwfContainer(rawBytes);
+    const sig = container.sig;
+    const version = container.version;
+    const fileLength = container.fileLength;
+    const payload = container.payload;
+    const unwrappedFrom = container.unwrappedFrom;
 
     const reader = new BitReader(payload, 8);
     const frameRect = reader.readRect();
@@ -263,6 +244,7 @@ export async function transpileSwfToAst(
     };
 
     const effectiveFileLength = Math.max(1024, fileLength || payload.length);
+    let jpegTables: Uint8Array | null = null;
 
     // Parse SWF tags
     while (reader.offset + 2 <= payload.length) {
@@ -359,16 +341,24 @@ export async function transpileSwfToAst(
             bucketErrors.assets++;
           }
         }
-      } else if (tagType === 20 || tagType === 21 || tagType === 35 || tagType === 36) {
-        // DefineBitsLossless (20), DefineBitsJPEG2 (21), DefineBitsJPEG3 (35), DefineBitsLossless2 (36)
-        if (totalBitmapBytes < 2 * 1024 * 1024) {
+      } else if (tagType === 8) {
+        // JPEGTables (Tag 8): shared quantization/Huffman tables for Tag 6 DefineBits
+        try {
+          jpegTables = parseSwfJpegTablesTag(payload, reader.offset, nextTagOffset);
+        } catch {
+          bucketErrors.assets++;
+        }
+      } else if (tagType === 6 || tagType === 20 || tagType === 21 || tagType === 35 || tagType === 36) {
+        // DefineBits (6), DefineBitsLossless (20), DefineBitsJPEG2 (21), DefineBitsJPEG3 (35), DefineBitsLossless2 (36)
+        if (totalBitmapBytes < 4 * 1024 * 1024) {
           try {
             const bmp = await parseSwfBitmapTag(
               tagType,
               payload,
               reader.offset,
               nextTagOffset,
-              decompressSwfPayload
+              decompressSwfPayload,
+              jpegTables
             );
             if (bmp) {
               bitmaps.set(bmp.id, bmp);
@@ -459,7 +449,7 @@ export async function transpileSwfToAst(
             reader.readUI32(); // reserved (0)
             const bdLen = Math.max(0, nextTagOffset - reader.offset);
             binaryDataBytes += bdLen;
-            if (bdLen > 0 && totalBinaryDataCap + bdLen <= 4 * 1024 * 1024) {
+            if (bdLen > 0 && totalBinaryDataCap + bdLen <= 8 * 1024 * 1024) {
               binaryDatas.set(bdCharId, bytesToBase64(payload.subarray(reader.offset, nextTagOffset)));
               totalBinaryDataCap += bdLen;
             }
@@ -668,6 +658,21 @@ export async function transpileSwfToAst(
         } catch {
           bucketErrors.assets++;
         }
+      } else if (tagType === 88) {
+        // DefineFontName (Tag 88): font display name + copyright metadata for an existing DefineFont2/3
+        try {
+          if (reader.offset + 2 <= nextTagOffset) {
+            const fontId = reader.readUI16();
+            const fontName = reader.offset < nextTagOffset ? reader.readString() : '';
+            if (reader.offset < nextTagOffset) reader.readString(); // copyright
+            const existingFont = vectorFonts.get(fontId);
+            if (existingFont && fontName && !existingFont.name) {
+              existingFont.name = fontName;
+            }
+          }
+        } catch {
+          bucketErrors.assets++;
+        }
       } else if (tagType === 11 || tagType === 33) {
         // DefineText (11), DefineText2 (33): static vector text rendered via DefineFont2/3 Bézier paths
         try {
@@ -756,6 +761,7 @@ export async function transpileSwfToAst(
       binaryDatas,
       videoStreams: videoStreamMap.size > 0 ? Array.from(videoStreamMap.values()) : undefined,
       usesNetStream,
+      unwrappedFrom,
     }, options);
   } catch (err: any) {
     return {

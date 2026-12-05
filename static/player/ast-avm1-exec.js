@@ -225,6 +225,10 @@
               clip._markTransformDirty();
               clip._markSvgDirty();
             }
+          } else if (clip._isTextField) {
+            const n = toAvm1Number(val);
+            if (Number.isNaN(n)) this._recordDbgNanFault(clip, '_width');
+            clip._width = n;
           }
           return true;
         }
@@ -239,6 +243,10 @@
               clip._markTransformDirty();
               clip._markSvgDirty();
             }
+          } else if (clip._isTextField) {
+            const n = toAvm1Number(val);
+            if (Number.isNaN(n)) this._recordDbgNanFault(clip, '_height');
+            clip._height = n;
           }
           return true;
         }

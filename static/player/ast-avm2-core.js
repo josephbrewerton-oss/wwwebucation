@@ -11,9 +11,10 @@
   const SWF_SHARED = global.__AST_SWF_SHARED__ || {};
 
   const SVG_NS = 'http://www.w3.org/2000/svg';
-  const MAX_OPS_PER_CALL = 40000000;
+  const MAX_OPS_PER_CALL = 15000000;
   const MAX_OPS_PER_TICK = 50000000;
   const TICK_TIME_BUDGET_MS = 200;
+  const BOOT_TIME_BUDGET_MS = 8000;
   const MAX_CALL_DEPTH = 96;
   function _nowMs() { return SWF_SHARED.nowMs ? SWF_SHARED.nowMs() : Date.now(); }
   const SAFE_DATA_IMAGE_RE = /^data:image\/(png|jpeg|jpg|gif|webp);base64,[A-Za-z0-9+/=\s]+$/i;
@@ -1101,6 +1102,7 @@
     MAX_OPS_PER_CALL,
     MAX_OPS_PER_TICK,
     TICK_TIME_BUDGET_MS,
+    BOOT_TIME_BUDGET_MS,
     MAX_CALL_DEPTH,
     _nowMs,
     SAFE_DATA_IMAGE_RE,

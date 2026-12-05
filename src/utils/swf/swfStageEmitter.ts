@@ -1529,7 +1529,9 @@ export function emitSwfStageAndAst(
       </g>`;
     }
 
-    const shapeDefsXml = shapeDefsEntries.length > 0 ? `\n${shapeDefsEntries.join('\n')}` : '';
+    // Complex VM SWFs hydrate all shapes lazily on demand from (:swf-vm) prog.sh;
+    // omit duplicate multi-MB <defs> shape XML from the static SVG shell when zero <use> refs exist.
+    const shapeDefsXml = !isComplexVmSwf && shapeDefsEntries.length > 0 ? `\n${shapeDefsEntries.join('\n')}` : '';
     const maskDefsXml = maskClipDefs.length > 0 ? `\n${maskClipDefs.join('\n')}` : '';
     const staticLayerXml = staticLayerInner.trim()
       ? `<g id="stage-static-layer" data-static="true">\n      ${staticLayerInner}\n    </g>`
@@ -2152,11 +2154,22 @@ ${keyframesAst}
       signalReasons.push(`behavioral core (${totalActionCount} action blocks, ${dynamicRules.length} rules)`);
     }
     if (labels.length > 0) signalReasons.push(`${labels.length} frame labels`);
+    if (ctx.unwrappedFrom) {
+      const kindLabel =
+        ctx.unwrappedFrom.wrapperKind === 'mochicrypt'
+          ? 'MochiCrypt preloader'
+          : ctx.unwrappedFrom.wrapperKind === 'zlib-embedded-swf'
+          ? 'zlib-embedded SWF wrapper'
+          : 'embedded SWF wrapper';
+      signalReasons.push(
+        `auto-unwrapped ${kindLabel}${ctx.unwrappedFrom.outerDocumentClass ? ` (${ctx.unwrappedFrom.outerDocumentClass})` : ''} -> ${(ctx.unwrappedFrom.innerBytes / 1024).toFixed(1)} KB inner SWF`
+      );
+    }
 
     if (binaryDataTagCount > 0 && binaryDatas.size < binaryDataTagCount) {
       suspectReasons.push(`Tag 87 DefineBinaryData (${binaryDataTagCount - binaryDatas.size} oversized payload(s) truncated)`);
     }
-    const partialMediaTags = skippedTagIds.filter((id) => id === 6 || id === 88 || id === 90);
+    const partialMediaTags = skippedTagIds.filter((id) => id === 90);
     if (partialMediaTags.length > 0) {
       suspectReasons.push(`partially unsupported media/font tag(s): ${partialMediaTags.join(', ')}`);
     }
@@ -2289,6 +2302,7 @@ ${keyframesAst}
       intentLift: intentLiftOut.report,
       videoStreams: ctx.videoStreams && ctx.videoStreams.length > 0 ? ctx.videoStreams : undefined,
       usesNetStream: Boolean(ctx.usesNetStream),
+      unwrappedFrom: ctx.unwrappedFrom,
       importDebugSummary,
     };
 
