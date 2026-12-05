@@ -3,7 +3,7 @@
  * High-Performance WebAssembly 3D Kernel Bridge
  * Conforms to docs/WASM_ARCHITECTURE_CONTRACT.md (Page 4 Memory Layout: 0x040000)
  */
-import { AST_3D_WASM_BASE64 } from './ast-3d-engine.bin.js';
+import { AST_3D_WASM_BASE64 } from './ast-wasm-engine.bin.js';
 
 class AST3DWasmBridgeImpl {
   constructor() {
@@ -59,10 +59,10 @@ class AST3DWasmBridgeImpl {
         }
         const cleanBase = basePath.endsWith('/') ? basePath : basePath + '/';
         const candidates = Array.from(new Set([
-          `${cleanBase}player/wasm/ast-3d-engine.wasm`,
-          './ast-3d-engine.wasm',
-          './wasm/ast-3d-engine.wasm',
-          'wasm/ast-3d-engine.wasm',
+          `${cleanBase}player/wasm/ast-wasm-engine.wasm`,
+          './ast-wasm-engine.wasm',
+          './wasm/ast-wasm-engine.wasm',
+          'wasm/ast-wasm-engine.wasm',
         ]));
         for (const url of candidates) {
           try {
