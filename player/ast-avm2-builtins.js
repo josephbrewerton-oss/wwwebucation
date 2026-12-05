@@ -107,6 +107,22 @@
       this._globalScope.String = String;
       this._globalScope.Number = Number;
       this._globalScope.Boolean = Boolean;
+      this._globalScope.Function = Function;
+      const AS3ClassType = function Class(v) {
+        if (v === null || v === undefined) return null;
+        if (
+          v instanceof AS3ClassDescriptor ||
+          (self._builtinClassNames && self._builtinClassNames.has(v)) ||
+          (typeof v === 'function' && (v._isAS3Class || v._isVectorClass || v === self._globalScope.Vector)) ||
+          (v && typeof v === 'object' && v._classDesc instanceof AS3ClassDescriptor)
+        ) {
+          return v;
+        }
+        throw new TypeError(`TypeError: Error #1034: Type Coercion failed: cannot convert ${v} to Class.`);
+      };
+      AS3ClassType._isAS3Class = true;
+      AS3ClassType._qname = 'Class';
+      this._globalScope.Class = AS3ClassType;
       this._globalScope.int = function int(v) { return Number(v) | 0; };
       this._globalScope.uint = function uint(v) { return Number(v) >>> 0; };
       class AS3Date extends Date {
@@ -177,9 +193,36 @@
         const dot = qname.lastIndexOf('.');
         return dot >= 0 ? `${qname.slice(0, dot)}::${qname.slice(dot + 1)}` : qname;
       };
+      this._builtinClassNames = new Map([
+        [Object, 'Object'],
+        [Array, 'Array'],
+        [String, 'String'],
+        [Number, 'Number'],
+        [Boolean, 'Boolean'],
+        [Function, 'Function'],
+        [AS3ClassType, 'Class'],
+        [AS3ClassDescriptor, 'Class'],
+        [this._globalScope.int, 'int'],
+        [this._globalScope.uint, 'uint'],
+        [AS3Date, 'Date'],
+        [this._globalScope.Namespace, 'Namespace'],
+        [RegExp, 'RegExp'],
+        [Error, 'Error'],
+        [RangeError, 'RangeError'],
+        [TypeError, 'TypeError'],
+        [AS3XML, 'XML'],
+        [AS3XMLList, 'XMLList'],
+        [AS3Vector, '__AS3__.vec::Vector'],
+      ]);
       const getQualifiedClassName = (val) => {
         if (val === null || val === undefined) return 'null';
         if (val instanceof AS3ClassDescriptor) return formatQualifiedName(val.qname);
+        if (self._builtinClassNames && self._builtinClassNames.has(val)) {
+          return self._builtinClassNames.get(val);
+        }
+        if (val && typeof val === 'function' && val._isAS3Class) {
+          return val._qname || val.name || 'Class';
+        }
         if (typeof val === 'number') return (val | 0) === val ? 'int' : 'Number';
         if (typeof val === 'boolean') return 'Boolean';
         if (typeof val === 'string') return 'String';
@@ -234,7 +277,12 @@
       this._globalScope['flash.utils.clearInterval'] = clearIntervalFn;
 
       // Global & flash.errors error classes
-      const mkErr = (name) => function (msg, id) { const e = new Error(String(msg || '')); e.name = name; e.errorID = Number(id) || 0; return e; };
+      const mkErr = (name) => {
+        const fn = function (msg, id) { const e = new Error(String(msg || '')); e.name = name; e.errorID = Number(id) || 0; return e; };
+        fn._isAS3Class = true;
+        fn._qname = name;
+        return fn;
+      };
       this._globalScope.ArgumentError = mkErr('ArgumentError');
       this._globalScope.RangeError = RangeError;
       this._globalScope.TypeError = TypeError;
@@ -537,22 +585,43 @@
     _resolveClass(name) {
       if (!name) return null;
       const clean = String(name).replace(/::/g, '.');
-      return this._classes.get(clean) || this._simpleClasses.get(clean) || this._simpleClasses.get(clean.split('.').pop()) || null;
+      const exact = this._classes.get(clean);
+      if (exact) return exact;
+      if (clean.indexOf('.') >= 0) return null;
+      return this._simpleClasses.get(clean) || null;
     }
 
     _loadAbcBlocks() {
       const blocks = Array.isArray(this.program.abc) ? this.program.abc : [];
       this._parsedAbcs = [];
+      const entries = [];
       for (let i = 0; i < blocks.length; i++) {
         const b = blocks[i];
         if (!b || !b.b64) continue;
         try {
-          const bytes = base64ToBytes(b.b64);
-          const abc = parseAbcFile(bytes, b.n || `abc_${i}`);
+          entries.push({ name: b.n || `abc_${i}`, bytes: base64ToBytes(b.b64) });
+        } catch (err) {
+          const msg = `ABC decode error (${b.n || i}): ${err.message}`;
+          this._warnings.push(msg);
+          if (this._rtErrors.size < 16) this._rtErrors.add(msg.slice(0, 120));
+        }
+      }
+      this._loadAbcBuffers(entries);
+    }
+
+    _loadAbcBuffers(abcEntries) {
+      if (!Array.isArray(abcEntries) || abcEntries.length === 0) return [];
+      const newlyParsed = [];
+      for (let i = 0; i < abcEntries.length; i++) {
+        const entry = abcEntries[i];
+        if (!entry || !entry.bytes || !entry.bytes.length) continue;
+        try {
+          const abc = parseAbcFile(entry.bytes, entry.name || `abc_${this._parsedAbcs.length}`);
           this._parsedAbcs.push(abc);
+          newlyParsed.push(abc);
           this._registerAbcBlueprintTraits(abc);
         } catch (err) {
-          const msg = `ABC parse error (${b.n || i}): ${err.message}`;
+          const msg = `ABC parse error (${entry.name || i}): ${err.message}`;
           this._warnings.push(msg);
           if (this._rtErrors.size < 16) this._rtErrors.add(msg.slice(0, 120));
         }
@@ -560,8 +629,8 @@
 
       // Pre-create per-script global objects & pre-register all script traits (slots, consts, package funcs, classes)
       const scriptEntries = [];
-      for (let i = 0; i < this._parsedAbcs.length; i++) {
-        const abc = this._parsedAbcs[i];
+      for (let i = 0; i < newlyParsed.length; i++) {
+        const abc = newlyParsed[i];
         for (let s = 0; s < abc.scripts.length; s++) {
           const script = abc.scripts[s];
           const scriptObj = Object.create(this._globalScope);
@@ -581,6 +650,7 @@
               const desc = this._ensureAbcClass(abc, tr.classIdx, [scriptObj], true);
               if (desc) {
                 scriptObj[tr.name] = desc;
+                if (tr.qname && tr.qname !== tr.name) scriptObj[tr.qname] = desc;
                 scriptClasses.push(desc);
               }
             } else if (tr.kind === 0 || tr.kind === 6) {
@@ -630,6 +700,13 @@
         }
       }
 
+      // Link forward-referenced superClass pointers now that every ABC class is registered
+      this._classes.forEach((desc) => {
+        if (!desc.superClass && desc.instInfo && desc.instInfo.superName) {
+          desc.superClass = this._resolveClass(desc.instInfo.superName);
+        }
+      });
+
       // Run script initializers in order
       for (let e = 0; e < scriptEntries.length; e++) {
         const { abc, script, scriptObj, scriptClasses } = scriptEntries[e];
@@ -639,13 +716,11 @@
         for (let ci = 0; ci < scriptClasses.length; ci++) {
           const desc = scriptClasses[ci];
           if (desc && !desc.cinitDone) {
-            desc.cinitDone = true;
-            if (desc.abc && desc.classInfo && desc.abc.methods[desc.classInfo.cinit] && desc.abc.methods[desc.classInfo.cinit].body) {
-              this._execMethod(desc.abc, desc.classInfo.cinit, desc.staticObj, [], desc.scopeChain, desc);
-            }
+            this._ensureClassCinit(desc);
           }
         }
       }
+      return newlyParsed;
     }
 
     _registerAbcBlueprintTraits(abc) {
@@ -781,19 +856,36 @@
       }
 
       this._classes.set(desc.qname, desc);
-      this._simpleClasses.set(desc.simpleName, desc);
-      this._globalScope[desc.simpleName] = desc;
       this._globalScope[desc.qname] = desc;
+      const isTopLevelPkg = desc.qname === desc.simpleName;
+      if (isTopLevelPkg || !this._simpleClasses.has(desc.simpleName)) {
+        this._simpleClasses.set(desc.simpleName, desc);
+      }
+      if (isTopLevelPkg) {
+        this._globalScope[desc.simpleName] = desc;
+      }
 
       // Run cinit once (unless deferred until script.init executes newclass)
       if (!skipCinit && !desc.cinitDone) {
-        desc.cinitDone = true;
-        if (abc.methods[cls.cinit] && abc.methods[cls.cinit].body) {
-          this._execMethod(abc, cls.cinit, desc.staticObj, [], desc.scopeChain, desc);
-        }
+        this._ensureClassCinit(desc);
       }
 
       return desc;
+    }
+
+    _ensureClassCinit(desc) {
+      if (!desc || desc.cinitDone || !desc.abc || !desc.classInfo) return;
+      if (!desc.superClass && desc.instInfo && desc.instInfo.superName) {
+        desc.superClass = this._resolveClass(desc.instInfo.superName);
+      }
+      desc.cinitDone = true;
+      if (desc.superClass && desc.superClass !== desc) {
+        this._ensureClassCinit(desc.superClass);
+      }
+      const cinitIdx = desc.classInfo.cinit;
+      if (desc.abc.methods[cinitIdx] && desc.abc.methods[cinitIdx].body) {
+        this._execMethod(desc.abc, cinitIdx, desc.staticObj, [], desc.scopeChain, desc);
+      }
     }
 
     _instantiateClass(clsDesc, args) {
@@ -801,8 +893,16 @@
       if (!(clsDesc instanceof AS3ClassDescriptor) && clsDesc._classDesc) {
         clsDesc = clsDesc._classDesc;
       }
+      if (clsDesc instanceof AS3ClassDescriptor && !clsDesc.cinitDone) {
+        this._ensureClassCinit(clsDesc);
+      }
       if (typeof clsDesc === 'function') {
-        return new clsDesc(...(args || []));
+        if (clsDesc.prototype !== undefined) {
+          return new clsDesc(...(args || []));
+        }
+        const inst = {};
+        const ret = clsDesc.apply(inst, args || []);
+        return (ret && (typeof ret === 'object' || typeof ret === 'function')) ? ret : inst;
       }
 
       // Built-in native class directly
@@ -1071,6 +1171,13 @@
       if (targetType === String || targetNameFallback === 'String') return typeof val === 'string';
       if (targetType === Array || targetNameFallback === 'Array') return Array.isArray(val);
       if (targetType === Function || targetNameFallback === 'Function') return typeof val === 'function';
+      if (targetType === this._globalScope.Class || targetType === AS3ClassDescriptor || targetNameFallback === 'Class') {
+        if (val instanceof AS3ClassDescriptor) return true;
+        if (this._builtinClassNames && this._builtinClassNames.has(val)) return true;
+        if (val && typeof val === 'object' && val._classDesc instanceof AS3ClassDescriptor) return true;
+        if (val && typeof val === 'function' && (val._isAS3Class || val._isVectorClass || val === this._globalScope.Vector)) return true;
+        return false;
+      }
 
       let targetDesc = targetType instanceof AS3ClassDescriptor ? targetType : null;
       if (!targetDesc && targetNameFallback) {
@@ -1255,25 +1362,52 @@
     }
 
     _findInScopes(scopes, mnInfo, strict, ownerClass) {
+      // Explicit non-empty PackageNamespace QName (e.g. pkg.Item, flash.events.Event):
+      // package-level declarations live in global/script scope, never as public instance traits on `this`.
+      const rawMn = mnInfo && mnInfo.mn;
+      if (rawMn && rawMn.nsKind === 0x16 && mnInfo.ns && !rawMn.isRuntimeNs) {
+        if (this._classes.has(mnInfo.qname) || (mnInfo.qname in this._globalScope)) {
+          return this._globalScope;
+        }
+        for (let i = scopes.length - 1; i >= 0; i--) {
+          const sc = scopes[i];
+          if (sc && typeof sc === 'object' && Object.getPrototypeOf(sc) === this._globalScope && Object.prototype.hasOwnProperty.call(sc, mnInfo.qname)) {
+            return sc;
+          }
+        }
+        return this._globalScope;
+      }
       // Search scope chain top-down (skipping globalScope until after ownerClass static scope)
       for (let i = scopes.length - 1; i >= 0; i--) {
         const sc = scopes[i];
         if (!sc || sc === this._globalScope || (typeof sc !== 'object' && typeof sc !== 'function')) continue;
         if (sc instanceof AS3ClassDescriptor) {
-          if (mnInfo.name in sc.staticObj || sc.staticTraits.has(mnInfo.name)) return sc.staticObj;
+          if (mnInfo.name in sc.staticObj || sc.staticTraits.has(mnInfo.name)) {
+            this._ensureClassCinit(sc);
+            return sc.staticObj;
+          }
         } else {
           if (ownerClass && ownerClass.privateTraits && ownerClass.privateTraits.has(mnInfo.name) && (mnInfo.isPrivate || sc._as3Class)) {
             const pk = ownerClass._privKey(mnInfo.name);
             if (pk in sc) return sc;
           }
-          if (mnInfo.name in sc) return sc;
-          if (mnInfo.qname && mnInfo.qname in sc) return sc;
+          if (Object.getPrototypeOf(sc) === this._globalScope) {
+            if (mnInfo.qname && Object.prototype.hasOwnProperty.call(sc, mnInfo.qname)) return sc;
+            if ((!mnInfo.qname || mnInfo.qname.indexOf('.') < 0) && Object.prototype.hasOwnProperty.call(sc, mnInfo.name)) {
+              const ownVal = sc[mnInfo.name];
+              if (!(ownVal instanceof AS3ClassDescriptor && ownVal.qname !== mnInfo.name)) return sc;
+            }
+          } else {
+            if (mnInfo.name in sc) return sc;
+            if (mnInfo.qname && mnInfo.qname in sc) return sc;
+          }
         }
       }
       // Lexical class static scope (instance methods can reference static traits of their class & superclasses)
       let curCls = ownerClass;
       while (curCls) {
         if (curCls.staticObj && (mnInfo.name in curCls.staticObj || (curCls.staticTraits && curCls.staticTraits.has(mnInfo.name)))) {
+          this._ensureClassCinit(curCls);
           return curCls.staticObj;
         }
         curCls = curCls.superClass;
@@ -1289,7 +1423,9 @@
         }
         return this._globalScope;
       }
-      const cls = this._resolveClass(mnInfo.qname) || this._resolveClass(mnInfo.name);
+      const cls = mnInfo.qname && mnInfo.qname.indexOf('.') >= 0
+        ? this._resolveClass(mnInfo.qname)
+        : (this._resolveClass(mnInfo.qname) || this._resolveClass(mnInfo.name));
       if (cls) return this._globalScope;
       if (mnInfo.qname && mnInfo.qname in this._globalScope) return this._globalScope;
       if (mnInfo.name in this._globalScope) return this._globalScope;
@@ -1297,7 +1433,7 @@
       return this._globalScope;
     }
 
-    _getProp(obj, name, qname, ownerClass, isPrivateAccess, isAttr, rawKey) {
+    _getProp(obj, name, qname, ownerClass, isPrivateAccess, isAttr, rawKey, mnObj) {
       if (obj === null || obj === undefined) return undefined;
       if (obj instanceof AS3XML || obj instanceof AS3XMLList) {
         if (isAttr) return obj.attribute(name);
@@ -1309,14 +1445,46 @@
         return obj.child(name);
       }
       if (obj instanceof AS3ClassDescriptor) {
-        if (name in obj.staticObj) return obj.staticObj[name];
+        let cur = obj;
+        while (cur) {
+          this._ensureClassCinit(cur);
+          if (name in cur.staticObj) return cur.staticObj[name];
+          cur = cur.superClass;
+        }
         return obj[name];
       }
       if (obj === this._globalScope) {
         if (qname && this._classes.has(qname)) return this._classes.get(qname);
-        if (qname && qname in this._globalScope) return this._globalScope[qname];
-        if (name in this._globalScope) return this._globalScope[name];
-        const c = this._resolveClass(qname) || this._resolveClass(name);
+        if (qname && qname in this._globalScope) {
+          const direct = this._globalScope[qname];
+          if (qname.indexOf('.') >= 0 || !(direct instanceof AS3ClassDescriptor && direct.qname !== qname)) {
+            return direct;
+          }
+        }
+        const rawMn = mnObj && (mnObj.mn || mnObj);
+        if (rawMn && rawMn.nsSet && rawMn.nsSet.length > 0 && name) {
+          for (let i = 0; i < rawMn.nsSet.length; i++) {
+            const nsEntry = rawMn.nsSet[i];
+            if (!nsEntry) continue;
+            if (nsEntry.name) {
+              const cand = `${nsEntry.name}.${name}`;
+              if (this._classes.has(cand)) return this._classes.get(cand);
+              if (cand in this._globalScope) return this._globalScope[cand];
+            } else {
+              if (this._classes.has(name)) return this._classes.get(name);
+              if (name in this._globalScope) {
+                const topVal = this._globalScope[name];
+                if (!(topVal instanceof AS3ClassDescriptor && topVal.qname !== name)) {
+                  return topVal;
+                }
+              }
+            }
+          }
+        }
+        if (name in this._globalScope && (!qname || qname.indexOf('.') < 0)) return this._globalScope[name];
+        const c = qname && qname.indexOf('.') >= 0
+          ? this._resolveClass(qname)
+          : (this._resolveClass(qname) || this._resolveClass(name));
         if (c) return c;
         if (this._isFlashPackageQName(qname)) {
           this._recordMissingApi(qname);
@@ -1413,7 +1581,13 @@
     }
 
     _opCallValue(fn, receiver, callArgs) {
-      if (typeof fn === 'function') return fn.apply(receiver, callArgs);
+      if (typeof fn === 'function') {
+        if (fn === AS3XML) return callArgs[0] instanceof AS3XML ? callArgs[0] : new AS3XML(callArgs[0]);
+        if (fn === AS3XMLList) return callArgs[0] instanceof AS3XMLList ? callArgs[0] : new AS3XMLList(callArgs[0]);
+        if (fn === this._globalScope.Date) return new fn(...callArgs).toString();
+        if (fn === this._globalScope.Namespace) return callArgs[0] instanceof fn ? callArgs[0] : new fn(...callArgs);
+        return fn.apply(receiver, callArgs);
+      }
       if (fn instanceof AS3ClassDescriptor) {
         if (fn.simpleName && fn.simpleName.startsWith('Vector.<') && typeof fn.nativeCtor === 'function') {
           return fn.nativeCtor.apply(null, callArgs);
@@ -1424,10 +1598,14 @@
     }
 
     _opCallProp(op, mn, receiver, callArgs, ownerClass) {
-      const fn = this._getProp(receiver, mn.name, mn.qname, ownerClass, mn.isPrivate);
+      const fn = this._getProp(receiver, mn.name, mn.qname, ownerClass, mn.isPrivate, mn.isAttr, undefined, mn);
       let ret;
       if (typeof fn === 'function') {
-        ret = fn.apply(op === 0x4c ? null : receiver, callArgs);
+        if (fn === AS3XML || fn === AS3XMLList || fn === this._globalScope.Date || fn === this._globalScope.Namespace) {
+          ret = this._opCallValue(fn, null, callArgs);
+        } else {
+          ret = fn.apply(op === 0x4c ? null : receiver, callArgs);
+        }
       } else if (fn instanceof AS3ClassDescriptor) {
         ret = this._opCallValue(fn, null, callArgs);
       } else if (mn.name) {
@@ -1455,7 +1633,10 @@
     }
 
     _opConstructProp(mn, obj, callArgs, ownerClass) {
-      const ctor = this._getProp(obj, mn.name, mn.qname, ownerClass, mn.isPrivate) || this._resolveClass(mn.qname) || this._resolveClass(mn.name);
+      const hasPkg = Boolean(mn.qname && mn.qname.indexOf('.') >= 0);
+      const ctor = this._getProp(obj, mn.name, mn.qname, ownerClass, mn.isPrivate, mn.isAttr, undefined, mn)
+        || this._resolveClass(mn.qname)
+        || (hasPkg ? null : this._resolveClass(mn.name));
       if (!ctor && this._isFlashPackageQName(mn.qname)) {
         this._recordMissingApi(`new ${mn.qname}()`);
       }

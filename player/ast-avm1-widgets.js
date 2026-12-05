@@ -353,8 +353,49 @@
     get variable() { return this._variable; }
     set variable(v) { this._variable = String(v || ''); }
 
-    get _width() { return this.def.w || 80; }
-    get _height() { return this.def.h || 20; }
+    get _width() {
+      const bw = (this.def && typeof this.def.w === 'number') ? this.def.w : 80;
+      return bw * Math.abs((this._xscale ?? 100) / 100);
+    }
+    set _width(v) {
+      const n = Math.max(0, toAvm1Number(v) || 0);
+      const scale = Math.abs((this._xscale ?? 100) / 100) || 1;
+      if (this.def) this.def.w = n / scale;
+      if (this.bgRect) this.bgRect.setAttribute('width', fmtNum(Math.max(1, this.def ? this.def.w : n)));
+      this._markSubtreeDirty();
+    }
+    get _height() {
+      const bh = (this.def && typeof this.def.h === 'number') ? this.def.h : 20;
+      return bh * Math.abs((this._yscale ?? 100) / 100);
+    }
+    set _height(v) {
+      const n = Math.max(0, toAvm1Number(v) || 0);
+      const scale = Math.abs((this._yscale ?? 100) / 100) || 1;
+      if (this.def) this.def.h = n / scale;
+      if (this.bgRect) this.bgRect.setAttribute('height', fmtNum(Math.max(1, this.def ? this.def.h : n)));
+      this._markSubtreeDirty();
+    }
+
+    getLocalMatrix() {
+      if (this._scriptModifiedTransform) {
+        return composeMat(this._x, this._y, this._xscale, this._yscale, this._rotation);
+      }
+      return this._rawMatrix || IDENTITY_MAT;
+    }
+
+    _markSubtreeDirty() {
+      if (this._parent && typeof this._parent._markSubtreeDirty === 'function') {
+        this._parent._markSubtreeDirty();
+      }
+    }
+
+    _markTransformDirty() {
+      this._markSubtreeDirty();
+    }
+
+    _markSvgDirty() {
+      this.commitSvg();
+    }
 
     syncVariableFromScope() {
       if (!this._variable || !this._parent || this._focused) return;
@@ -388,6 +429,7 @@
         this._xscale = dec.xscale;
         this._yscale = dec.yscale;
         this._rotation = dec.rotation;
+        this._markSubtreeDirty();
       }
       if (alpha !== undefined && !this._scriptModifiedAlpha) {
         this._alpha = alpha * 100;
@@ -396,9 +438,7 @@
     }
 
     commitSvg() {
-      const mat = this._scriptModifiedTransform
-        ? composeMat(this._x, this._y, this._xscale, this._yscale, this._rotation)
-        : (this._rawMatrix || [1, 0, 0, 1, 0, 0]);
+      const mat = this.getLocalMatrix();
       const tStr = `matrix(${fmtNum(mat[0])} ${fmtNum(mat[1])} ${fmtNum(mat[2])} ${fmtNum(mat[3])} ${fmtNum(mat[4])} ${fmtNum(mat[5])})`;
       if (tStr !== this._lastTransform) {
         this._lastTransform = tStr;

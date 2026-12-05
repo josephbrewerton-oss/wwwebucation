@@ -417,7 +417,7 @@
           case 0x59: lines.push(`_mn = ${emitMnExpr(i)}; _a = st[--sp]; st[sp++] = (_a && typeof _a.descendants === "function") ? _a.descendants(_mn.name) : rt._instantiateClass(rt._classes.get("XMLList"), _EMPTY);`); return;
 
           case 0x5d: case 0x5e: case 0x5f: lines.push(`_mn = ${emitMnExpr(i)}; st[sp++] = rt._findInScopes(sc, _mn, ${op === 0x5d}, ownerCls);`); return;
-          case 0x60: lines.push(`_mn = ${emitMnExpr(i)}; _a = rt._findInScopes(sc, _mn, true, ownerCls); st[sp++] = rt._getProp(_a, _mn.name, _mn.qname, ownerCls, _mn.isPrivate, _mn.isAttr, _mn.rawKey);`); return;
+          case 0x60: lines.push(`_mn = ${emitMnExpr(i)}; _a = rt._findInScopes(sc, _mn, true, ownerCls); st[sp++] = rt._getProp(_a, _mn.name, _mn.qname, ownerCls, _mn.isPrivate, _mn.isAttr, _mn.rawKey, _mn);`); return;
           case 0x61: case 0x68: {
             const rawMn = abc.cpool.multinames[a1];
             if (rawMn && rawMn.kind === 0x1b && !rawMn.isRuntimeNs) {
@@ -439,7 +439,7 @@
               // Fast inline path for arr[i] and dict[obj] (MultinameL 0x1b)
               lines.push('_b = st[--sp]; _a = st[sp - 1]; st[sp - 1] = (Array.isArray(_a) && typeof _b === "number") ? _a[_b] : (_a instanceof Map ? _a.get(_b) : rt._getProp(_a, String(_b), String(_b), ownerCls, false, false, _b));');
             } else {
-              lines.push(`_mn = ${emitMnExpr(i)}; _a = st[--sp]; st[sp++] = rt._getProp(_a, _mn.name, _mn.qname, ownerCls, _mn.isPrivate, _mn.isAttr, _mn.rawKey);`);
+              lines.push(`_mn = ${emitMnExpr(i)}; _a = st[--sp]; st[sp++] = rt._getProp(_a, _mn.name, _mn.qname, ownerCls, _mn.isPrivate, _mn.isAttr, _mn.rawKey, _mn);`);
             }
             return;
           }
@@ -927,7 +927,7 @@
               case 0x60: { // getlex
                 const mn = mnCache[curIp] || this._resolveMultiname(cpool, arg1[curIp], stack);
                 const owner = this._findInScopes(scopes, mn, true, ownerCls);
-                stack.push(this._getProp(owner, mn.name, mn.qname, ownerCls, mn.isPrivate, mn.isAttr, mn.rawKey));
+                stack.push(this._getProp(owner, mn.name, mn.qname, ownerCls, mn.isPrivate, mn.isAttr, mn.rawKey, mn));
                 break;
               }
               case 0x61: case 0x68: { // setproperty / initproperty
@@ -949,7 +949,7 @@
               case 0x66: { // getproperty
                 const mn = mnCache[curIp] || this._resolveMultiname(cpool, arg1[curIp], stack);
                 const obj = stack.pop();
-                stack.push(this._getProp(obj, mn.name, mn.qname, ownerCls, mn.isPrivate, mn.isAttr, mn.rawKey));
+                stack.push(this._getProp(obj, mn.name, mn.qname, ownerCls, mn.isPrivate, mn.isAttr, mn.rawKey, mn));
                 break;
               }
               case 0x6a: { // deleteproperty

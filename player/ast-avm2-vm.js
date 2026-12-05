@@ -34,6 +34,7 @@
     SVG_NS,
     MAX_OPS_PER_TICK,
     TICK_TIME_BUDGET_MS,
+    BOOT_TIME_BUDGET_MS,
     MAX_CALL_DEPTH,
     _nowMs,
     SAFE_DATA_IMAGE_RE,
@@ -757,7 +758,7 @@
         this._container.appendChild(clipWrap);
       }
 
-      this._resetTickBudget();
+      this._resetTickBudget(BOOT_TIME_BUDGET_MS);
       this._inTickBudget = true;
       try {
         this.loaderInfo = new AS3LoaderInfo(this);
@@ -768,6 +769,9 @@
 
         // Parse & execute DoABC scripts
         this._loadAbcBlocks();
+
+        // Grant fresh cold-boot budget after heavy ABC parsing for DocumentClass construction
+        this._resetTickBudget(BOOT_TIME_BUDGET_MS);
 
         // Instantiate Document Class (SymbolClass charId === 0) or fallback root MovieClip
         let docInst = null;

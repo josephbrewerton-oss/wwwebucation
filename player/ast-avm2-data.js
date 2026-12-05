@@ -67,6 +67,9 @@
     _privKey(name) {
       return `__p${this._uid}_${name}`;
     }
+    toString() {
+      return `[class ${this.simpleName || 'Object'}]`;
+    }
   }
 
   class AVM2BudgetExceededError extends Error {
@@ -1118,6 +1121,7 @@
     MAX_BYTEARRAY_BYTES,
     encodeUtf8Bytes,
     decodeUtf8Bytes,
+    _inflateDeflateBytes,
     AS3ByteArray,
     _escapeXmlElem,
     _escapeXmlAttr,

@@ -440,9 +440,10 @@
           rx = bb.x; ry = bb.y; rw = bb.w; rh = bb.h;
           m = obj.getLocalMatrix();
         } else if (obj && obj._isTextField) {
+          if (!incH && !obj._visible) continue;
           rx = obj.def.x; ry = obj.def.y; rw = obj.def.w; rh = obj.def.h;
           if (rw <= 0 && rh <= 0) continue;
-          m = obj._rawMatrix || IDENTITY_MAT;
+          m = typeof obj.getLocalMatrix === 'function' ? obj.getLocalMatrix() : (obj._rawMatrix || IDENTITY_MAT);
         } else if (slot.bbox) {
           rx = slot.bbox[0]; ry = slot.bbox[1]; rw = slot.bbox[2]; rh = slot.bbox[3];
           if (rw <= 0 && rh <= 0) continue;
