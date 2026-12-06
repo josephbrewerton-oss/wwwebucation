@@ -1,7 +1,7 @@
 {
   "version": "1.0.0",
-  "compositeHash": "b6755dd3a86d",
-  "generatedAt": "2026-12-06T10:51:59.368Z",
+  "compositeHash": "541c75bd71bf",
+  "generatedAt": "2026-12-06T11:50:41.835Z",
   "files": {
     "nano-map.ast": "568a99c10f2f08b8",
     "manifest.json": "5b581a737ccec74d",
@@ -52,7 +52,7 @@
     "patterns/media-player.ast": "0b265d6009c3a742",
     "patterns/numeric.ast": "ae97bf1a5d2591ff",
     "patterns/pair-sort.ast": "c40900be04c53763",
-    "manifests/cartridge-catalog.ast": "a864ccf8301b7b07",
+    "manifests/cartridge-catalog.ast": "84ddc6e9f5e52ff9",
     "manifests/catalog.ast": "a30405addda0007e",
     "manifests/curriculum-mesh.ast": "0d07b1bd17b71ee1",
     "manifests/history-ks2.ast": "4215bf9c47aa3c6d",
@@ -60,6 +60,6 @@
     "manifests/oak-states-of-matter.ast": "74bd88d73819ee57",
     "manifests/rag-index.ast": "2f5778ade84c8c42",
     "manifests/seasonal-changes.ast": "743fbea4851dd69d",
-    "manifests/site-config.ast": "35f4540730df7329"
+    "manifests/site-config.ast": "719712f43e95cf28"
   }
 }

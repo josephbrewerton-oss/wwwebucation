@@ -1,0 +1,447 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 540" width="960" height="540">
+  <defs>
+    <linearGradient id="pg-bg-grad" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#071122" />
+      <stop offset="100%" stop-color="#0b172c" />
+    </linearGradient>
+    <linearGradient id="pg-sky-day" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#0369a1" />
+      <stop offset="65%" stop-color="#38bdf8" />
+      <stop offset="100%" stop-color="#bae6fd" />
+    </linearGradient>
+    <linearGradient id="pg-sky-dusk" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#1e1b4b" />
+      <stop offset="55%" stop-color="#9a3412" />
+      <stop offset="100%" stop-color="#fb923c" />
+    </linearGradient>
+    <linearGradient id="pg-sky-night" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#020617" />
+      <stop offset="65%" stop-color="#0f172a" />
+      <stop offset="100%" stop-color="#1e293b" />
+    </linearGradient>
+    <linearGradient id="pg-hill-far" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#14532d" />
+      <stop offset="100%" stop-color="#052e16" />
+    </linearGradient>
+    <linearGradient id="pg-hill-near" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#166534" />
+      <stop offset="100%" stop-color="#064e3b" />
+    </linearGradient>
+    <linearGradient id="pg-solar-panel" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#1d4ed8" />
+      <stop offset="100%" stop-color="#0f172a" />
+    </linearGradient>
+    <radialGradient id="pg-sun-glow" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#fef08a" stop-opacity="0.95" />
+      <stop offset="45%" stop-color="#facc15" stop-opacity="0.45" />
+      <stop offset="100%" stop-color="#f59e0b" stop-opacity="0" />
+    </radialGradient>
+    <clipPath id="pg-sky-clip">
+      <rect x="24" y="56" width="580" height="272" rx="12" />
+    </clipPath>
+  </defs>
+
+  <!-- Outer Control Room Chassis -->
+  <rect x="0" y="0" width="960" height="540" fill="url(#pg-bg-grad)" />
+
+  <!-- Top Telemetry Header -->
+  <rect x="24" y="12" width="912" height="36" rx="8" fill="#0f172a" stroke="#1e293b" stroke-width="1.5" />
+  <circle id="grid-status-dot" cx="42" cy="30" r="6" fill="#22c55e" />
+  <text x="56" y="34" font-family="system-ui, sans-serif" font-size="13" font-weight="800" fill="#f8fafc">
+    NATIONAL POWER GRID &amp; RENEWABLES CONTROL ROOM
+  </text>
+  <rect x="520" y="18" width="122" height="24" rx="6" fill="#1e293b" stroke="#334155" stroke-width="1" />
+  <text id="clock-readout" x="581" y="34" font-family="ui-monospace, monospace" font-size="12" font-weight="800" fill="#38bdf8" text-anchor="middle">
+    12:00 · NOON
+  </text>
+  <rect id="status-pill-bg" x="652" y="18" width="274" height="24" rx="6" fill="#064e3b" stroke="#10b981" stroke-width="1" />
+  <text id="status-pill-txt" x="789" y="34" font-family="system-ui, sans-serif" font-size="11.5" font-weight="800" fill="#a7f3d0" text-anchor="middle">
+    50.00 Hz · GRID BALANCED
+  </text>
+
+  <!-- ====================================================================== -->
+  <!-- LEFT PANEL: LIVE 24-HOUR RENEWABLES LANDSCAPE & TRANSMISSION GRID      -->
+  <!-- ====================================================================== -->
+  <g clip-path="url(#pg-sky-clip)">
+    <!-- Layered Sky Gradients (Cross-faded by time of day) -->
+    <rect x="24" y="56" width="580" height="272" fill="url(#pg-sky-night)" />
+    <rect id="sky-dusk-layer" x="24" y="56" width="580" height="272" fill="url(#pg-sky-dusk)" opacity="0" />
+    <rect id="sky-day-layer" x="24" y="56" width="580" height="272" fill="url(#pg-sky-day)" opacity="1" />
+
+    <!-- Night Stars -->
+    <g id="night-stars" opacity="0">
+      <circle cx="66" cy="82" r="1.4" fill="#f8fafc" />
+      <circle cx="118" cy="70" r="1.1" fill="#cbd5e1" />
+      <circle cx="174" cy="96" r="1.6" fill="#fef08a" />
+      <circle cx="242" cy="74" r="1.2" fill="#f8fafc" />
+      <circle cx="316" cy="88" r="1.5" fill="#e2e8f0" />
+      <circle cx="390" cy="72" r="1.3" fill="#fef08a" />
+      <circle cx="468" cy="86" r="1.5" fill="#f8fafc" />
+      <circle cx="536" cy="76" r="1.2" fill="#cbd5e1" />
+      <circle cx="574" cy="102" r="1.4" fill="#f8fafc" />
+    </g>
+
+    <!-- Moon -->
+    <g id="moon-group" transform="translate(500, 96)" opacity="0">
+      <circle cx="0" cy="0" r="14" fill="#e2e8f0" />
+      <circle cx="6" cy="-4" r="12" fill="#0f172a" />
+    </g>
+
+    <!-- Sun Arc -->
+    <g id="sun-group" transform="translate(314, 86)" opacity="1">
+      <circle cx="0" cy="0" r="36" fill="url(#pg-sun-glow)" />
+      <circle cx="0" cy="0" r="15" fill="#fde047" stroke="#fef08a" stroke-width="2" />
+    </g>
+
+    <!-- Moving Clouds (opacity driven by cloudCover) -->
+    <g id="cloud-layer" opacity="0.25">
+      <g id="cloud-1" transform="translate(110, 98)">
+        <ellipse cx="0" cy="8" rx="34" ry="13" fill="#e2e8f0" />
+        <ellipse cx="-14" cy="0" rx="18" ry="12" fill="#f1f5f9" />
+        <ellipse cx="12" cy="-2" rx="20" ry="14" fill="#f8fafc" />
+      </g>
+      <g id="cloud-2" transform="translate(340, 112)">
+        <ellipse cx="0" cy="8" rx="42" ry="14" fill="#cbd5e1" />
+        <ellipse cx="-18" cy="-2" rx="22" ry="13" fill="#e2e8f0" />
+        <ellipse cx="16" cy="-1" rx="22" ry="14" fill="#f1f5f9" />
+      </g>
+      <g id="cloud-3" transform="translate(510, 92)">
+        <ellipse cx="0" cy="8" rx="32" ry="12" fill="#cbd5e1" />
+        <ellipse cx="-10" cy="0" rx="18" ry="11" fill="#e2e8f0" />
+      </g>
+    </g>
+
+    <!-- Wind Gust Lines -->
+    <g id="wind-streaks" opacity="0.65" stroke="#e0f2fe" stroke-width="1.8" stroke-linecap="round" fill="none">
+      <path d="M52,134 Q90,126 128,134" stroke-dasharray="28 48" id="wind-streak-1" />
+      <path d="M180,152 Q225,144 270,152" stroke-dasharray="32 52" id="wind-streak-2" />
+      <path d="M350,136 Q392,128 434,136" stroke-dasharray="24 44" id="wind-streak-3" />
+    </g>
+
+    <!-- Rolling Hills & Ground -->
+    <path d="M24,220 Q160,188 310,214 T604,206 L604,328 L24,328 Z" fill="url(#pg-hill-far)" />
+    <path d="M24,244 Q210,224 410,248 T604,238 L604,328 L24,328 Z" fill="url(#pg-hill-near)" />
+    <rect x="24" y="294" width="580" height="34" fill="#0f172a" fill-opacity="0.88" />
+
+    <!-- High-Voltage Transmission Bus & Animated Power Flow Cables -->
+    <path d="M98,256 L220,256 L360,256 L516,256" fill="none" stroke="#334155" stroke-width="5" stroke-linecap="round" />
+    <!-- Solar -> Bus -->
+    <path id="flow-solar" d="M88,248 L145,256 L260,256 L470,256" fill="none" stroke="#facc15" stroke-width="3" stroke-dasharray="8 8" stroke-linecap="round" />
+    <!-- Wind -> Bus -->
+    <path id="flow-wind" d="M210,216 L210,256 L470,256" fill="none" stroke="#38bdf8" stroke-width="3" stroke-dasharray="8 8" stroke-linecap="round" />
+    <!-- Battery <-> Bus (bi-directional) -->
+    <path id="flow-battery" d="M312,248 L312,256 L470,256" fill="none" stroke="#34d399" stroke-width="3" stroke-dasharray="7 7" stroke-linecap="round" />
+    <!-- Nuclear + Gas -> Bus -->
+    <path id="flow-dispatch" d="M404,248 L404,256 L470,256" fill="none" stroke="#f97316" stroke-width="3" stroke-dasharray="8 8" stroke-linecap="round" />
+
+    <!-- Pylon Towers -->
+    <g stroke="#94a3b8" stroke-width="1.5" fill="none">
+      <path d="M148,274 L154,242 L160,274 M146,252 L162,252 M148,262 L160,262" />
+      <path d="M254,274 L260,242 L266,274 M252,252 L268,252 M254,262 L266,262" />
+      <path d="M446,274 L452,242 L458,274 M444,252 L460,252 M446,262 L458,262" />
+    </g>
+
+    <!-- 1. SOLAR FARM -->
+    <g id="station-solar" data-pedagogical="Solar PV Farm: Turns sunlight into electricity with zero carbon, but drops to 0 GW at night and weakens under heavy cloud cover.">
+      <polygon points="44,250 112,236 124,264 56,278" fill="url(#pg-solar-panel)" stroke="#38bdf8" stroke-width="1.5" />
+      <line x1="66" y1="246" x2="78" y2="274" stroke="#60a5fa" stroke-width="1" opacity="0.7" />
+      <line x1="89" y1="241" x2="101" y2="269" stroke="#60a5fa" stroke-width="1" opacity="0.7" />
+      <line x1="50" y1="264" x2="118" y2="250" stroke="#60a5fa" stroke-width="1" opacity="0.7" />
+      <polygon id="solar-glint" points="44,250 112,236 124,264 56,278" fill="#fef08a" opacity="0.35" />
+      <rect x="40" y="299" width="92" height="24" rx="5" fill="#1e293b" stroke="#facc15" stroke-width="1" />
+      <text id="lbl-solar-gw" x="86" y="315" font-family="ui-monospace, monospace" font-size="10.5" font-weight="800" fill="#fde047" text-anchor="middle">☀ 14.0 GW</text>
+    </g>
+
+    <!-- 2. WIND TURBINE FARM (3 Animated Spinning Rotors) -->
+    <g id="station-wind" data-pedagogical="Wind Turbines: Generate clean power day or night whenever wind blows, but output falls sharply during calm weather (Dunkelflaute).">
+      <!-- Turbine 1 -->
+      <line x1="176" y1="256" x2="176" y2="196" stroke="#e2e8f0" stroke-width="3.2" />
+      <g transform="translate(176, 196)">
+        <g id="turbine-rotor-1">
+          <path d="M0,0 L-3,-26 L3,-26 Z" fill="#f8fafc" />
+          <path d="M0,0 L23,11 L20,16 Z" fill="#f8fafc" />
+          <path d="M0,0 L-20,16 L-23,11 Z" fill="#f8fafc" />
+          <circle cx="0" cy="0" r="3.2" fill="#38bdf8" />
+        </g>
+      </g>
+      <!-- Turbine 2 (Larger) -->
+      <line x1="210" y1="256" x2="210" y2="176" stroke="#f8fafc" stroke-width="4" />
+      <g transform="translate(210, 176)">
+        <g id="turbine-rotor-2">
+          <path d="M0,0 L-3.5,-32 L3.5,-32 Z" fill="#ffffff" />
+          <path d="M0,0 L28,13 L25,19 Z" fill="#ffffff" />
+          <path d="M0,0 L-25,19 L-28,13 Z" fill="#ffffff" />
+          <circle cx="0" cy="0" r="4" fill="#38bdf8" />
+        </g>
+      </g>
+      <!-- Turbine 3 -->
+      <line x1="240" y1="254" x2="240" y2="202" stroke="#cbd5e1" stroke-width="3" />
+      <g transform="translate(240, 202)">
+        <g id="turbine-rotor-3">
+          <path d="M0,0 L-2.8,-22 L2.8,-22 Z" fill="#e2e8f0" />
+          <path d="M0,0 L19,9 L16,14 Z" fill="#e2e8f0" />
+          <path d="M0,0 L-16,14 L-19,9 Z" fill="#e2e8f0" />
+          <circle cx="0" cy="0" r="3" fill="#38bdf8" />
+        </g>
+      </g>
+      <rect x="150" y="299" width="96" height="24" rx="5" fill="#1e293b" stroke="#38bdf8" stroke-width="1" />
+      <text id="lbl-wind-gw" x="198" y="315" font-family="ui-monospace, monospace" font-size="10.5" font-weight="800" fill="#7dd3fc" text-anchor="middle">💨 11.2 GW</text>
+    </g>
+
+    <!-- 3. GRID BATTERY & PUMPED HYDRO STORAGE -->
+    <g id="station-battery" data-pedagogical="Grid Battery &amp; Pumped Hydro: Stores surplus cheap renewable electricity at midday or windy nights, then discharges fast during the 18:00 evening peak!">
+      <rect x="282" y="218" width="60" height="54" rx="6" fill="#0f172a" stroke="#34d399" stroke-width="2" />
+      <rect x="301" y="212" width="22" height="6" rx="2" fill="#34d399" />
+      <rect x="288" y="226" width="48" height="38" rx="3" fill="#1e293b" />
+      <rect id="battery-level-bar" x="288" y="242" width="48" height="22" rx="3" fill="#10b981" />
+      <text id="battery-mode-icon" x="312" y="250" font-family="system-ui, sans-serif" font-size="11" font-weight="900" fill="#ffffff" text-anchor="middle">IDLE</text>
+      <rect x="262" y="299" width="100" height="24" rx="5" fill="#1e293b" stroke="#10b981" stroke-width="1" />
+      <text id="lbl-battery-gw" x="312" y="315" font-family="ui-monospace, monospace" font-size="10.5" font-weight="800" fill="#6ee7b7" text-anchor="middle">🔋 0.0 GW</text>
+    </g>
+
+    <!-- 4. NUCLEAR BASELOAD + GAS PEAKER STATION -->
+    <g id="station-dispatch" data-pedagogical="Nuclear Baseload (steady 8 GW low-carbon) + Gas Peaker Plant (fast backup up to 24 GW that prevents blackouts when renewables drop, but emits CO2).">
+      <!-- Nuclear Dome -->
+      <path d="M372,268 L372,238 A14,14 0 0,1 400,238 L400,268 Z" fill="#cbd5e1" stroke="#475569" stroke-width="1.5" />
+      <circle cx="386" cy="248" r="5" fill="#a855f7" opacity="0.85" />
+      <!-- Gas Peaker Stack + Plume -->
+      <rect x="406" y="232" width="32" height="36" rx="3" fill="#334155" stroke="#94a3b8" stroke-width="1.2" />
+      <rect x="412" y="204" width="9" height="28" fill="#64748b" />
+      <rect x="425" y="210" width="8" height="22" fill="#64748b" />
+      <g id="gas-smoke-plume" opacity="0.45">
+        <circle cx="417" cy="196" r="7" fill="#cbd5e1" />
+        <circle cx="426" cy="186" r="9" fill="#94a3b8" />
+        <circle cx="437" cy="176" r="11" fill="#64748b" />
+      </g>
+      <rect x="376" y="299" width="106" height="24" rx="5" fill="#1e293b" stroke="#f97316" stroke-width="1" />
+      <text id="lbl-dispatch-gw" x="429" y="315" font-family="ui-monospace, monospace" font-size="10.5" font-weight="800" fill="#fdba74" text-anchor="middle">⚛8 + 🔥2 GW</text>
+    </g>
+
+    <!-- 5. LIVING TOWN SKYLINE (Demand + Blackout Visual Feedback) -->
+    <g id="town-skyline" data-pedagogical="Town Electricity Demand: Low overnight (~22 GW), rises for school &amp; work (~32 GW), and spikes at 18:00–20:00 (~44 GW) when families cook, heat homes, and charge EVs.">
+      <!-- Buildings -->
+      <rect x="476" y="214" width="26" height="58" rx="2" fill="#1e293b" stroke="#475569" stroke-width="1.2" />
+      <rect x="506" y="196" width="32" height="76" rx="2" fill="#1e293b" stroke="#475569" stroke-width="1.2" />
+      <rect x="542" y="222" width="24" height="50" rx="2" fill="#1e293b" stroke="#475569" stroke-width="1.2" />
+      <rect x="569" y="232" width="24" height="40" rx="2" fill="#1e293b" stroke="#475569" stroke-width="1.2" />
+      <!-- Hospital Cross -->
+      <rect x="519" y="201" width="6" height="2" fill="#ef4444" />
+      <rect x="521" y="199" width="2" height="6" fill="#ef4444" />
+      <!-- Lit Windows (dim dark during blackout!) -->
+      <g id="town-windows" fill="#fde047" opacity="0.95">
+        <rect x="481" y="222" width="6" height="7" rx="1" />
+        <rect x="491" y="222" width="6" height="7" rx="1" />
+        <rect x="481" y="236" width="6" height="7" rx="1" />
+        <rect x="491" y="236" width="6" height="7" rx="1" />
+        <rect x="481" y="250" width="6" height="7" rx="1" />
+        <rect x="512" y="212" width="7" height="8" rx="1" />
+        <rect x="525" y="212" width="7" height="8" rx="1" />
+        <rect x="512" y="228" width="7" height="8" rx="1" />
+        <rect x="525" y="228" width="7" height="8" rx="1" />
+        <rect x="512" y="244" width="7" height="8" rx="1" />
+        <rect x="525" y="244" width="7" height="8" rx="1" />
+        <rect x="547" y="230" width="6" height="7" rx="1" />
+        <rect x="556" y="230" width="6" height="7" rx="1" />
+        <rect x="547" y="244" width="6" height="7" rx="1" />
+        <rect x="574" y="240" width="6" height="7" rx="1" />
+        <rect x="583" y="240" width="6" height="7" rx="1" />
+      </g>
+      <!-- Blackout Warning Banner inside Stage -->
+      <g id="blackout-banner" opacity="0">
+        <rect x="472" y="164" width="124" height="24" rx="5" fill="#991b1b" stroke="#f87171" stroke-width="1.5" />
+        <text x="534" y="180" font-family="system-ui, sans-serif" font-size="10.5" font-weight="900" fill="#fef2f2" text-anchor="middle">⚠ BLACKOUT RISK!</text>
+      </g>
+      <rect x="492" y="299" width="102" height="24" rx="5" fill="#1e293b" stroke="#e2e8f0" stroke-width="1" />
+      <text id="lbl-demand-gw" x="543" y="315" font-family="ui-monospace, monospace" font-size="10.5" font-weight="800" fill="#f8fafc" text-anchor="middle">🏘 30.0 GW</text>
+    </g>
+  </g>
+  <!-- Crisp Frame Border Around Landscape -->
+  <rect x="24" y="56" width="580" height="272" rx="12" fill="none" stroke="#1e293b" stroke-width="2" />
+
+  <!-- ====================================================================== -->
+  <!-- RIGHT PANEL: 50 Hz FREQUENCY DIAL, SUPPLY VS DEMAND & CARBON METER     -->
+  <!-- ====================================================================== -->
+  <rect x="618" y="56" width="318" height="272" rx="12" fill="#0f172a" stroke="#1e293b" stroke-width="1.8" />
+
+  <!-- 50.00 Hz Frequency Dial -->
+  <g id="freq-gauge" transform="translate(777, 134)" data-pedagogical="UK Grid Frequency (50.00 Hz): Must stay tightly balanced between 49.5 Hz and 50.5 Hz. Too little supply slows generators (frequency drops); too much supply speeds them up!">
+    <text x="0" y="-58" font-family="system-ui, sans-serif" font-size="10.5" font-weight="800" fill="#94a3b8" text-anchor="middle" letter-spacing="0.8">
+      GRID FREQUENCY METER (TARGET: 50.00 Hz)
+    </text>
+    <!-- Red Low Arc, Green Safe Arc, Amber High Arc -->
+    <path d="M-76,0 A76,76 0 0,1 -28,-70" fill="none" stroke="#ef4444" stroke-width="11" stroke-linecap="round" />
+    <path d="M-24,-72 A76,76 0 0,1 24,-72" fill="none" stroke="#22c55e" stroke-width="11" stroke-linecap="round" />
+    <path d="M28,-70 A76,76 0 0,1 76,0" fill="none" stroke="#f59e0b" stroke-width="11" stroke-linecap="round" />
+    <text x="-80" y="14" font-family="ui-monospace, monospace" font-size="9" font-weight="700" fill="#f87171" text-anchor="middle">48.5</text>
+    <text x="0" y="-44" font-family="ui-monospace, monospace" font-size="9.5" font-weight="800" fill="#4ade80" text-anchor="middle">50.0 Hz</text>
+    <text x="80" y="14" font-family="ui-monospace, monospace" font-size="9" font-weight="700" fill="#fbbf24" text-anchor="middle">51.5</text>
+    <!-- Needle -->
+    <g id="freq-needle" transform="rotate(0 0 0)">
+      <line x1="0" y1="6" x2="0" y2="-64" stroke="#f8fafc" stroke-width="3" stroke-linecap="round" />
+    </g>
+    <circle cx="0" cy="0" r="6" fill="#38bdf8" stroke="#0f172a" stroke-width="2" />
+    <text id="freq-readout" x="0" y="26" font-family="ui-monospace, monospace" font-size="16" font-weight="900" fill="#4ade80" text-anchor="middle">50.00 Hz</text>
+  </g>
+
+  <!-- Live Supply vs Demand Bars -->
+  <g transform="translate(634, 174)">
+    <text x="0" y="0" font-family="system-ui, sans-serif" font-size="10" font-weight="800" fill="#94a3b8">TOTAL SUPPLY</text>
+    <text id="supply-total-txt" x="286" y="0" font-family="ui-monospace, monospace" font-size="10.5" font-weight="800" fill="#38bdf8" text-anchor="end">35.2 GW</text>
+    <rect x="0" y="6" width="286" height="12" rx="4" fill="#1e293b" />
+    <rect id="bar-supply" x="0" y="6" width="168" height="12" rx="4" fill="#38bdf8" />
+
+    <text x="0" y="34" font-family="system-ui, sans-serif" font-size="10" font-weight="800" fill="#94a3b8">TOWN DEMAND</text>
+    <text id="demand-total-txt" x="286" y="34" font-family="ui-monospace, monospace" font-size="10.5" font-weight="800" fill="#f8fafc" text-anchor="end">30.0 GW</text>
+    <rect x="0" y="40" width="286" height="12" rx="4" fill="#1e293b" />
+    <rect id="bar-demand" x="0" y="40" width="144" height="12" rx="4" fill="#f8fafc" />
+  </g>
+
+  <!-- Clean Energy % & Carbon Intensity Readouts -->
+  <g transform="translate(634, 240)">
+    <rect x="0" y="0" width="138" height="44" rx="7" fill="#111827" stroke="#1e293b" stroke-width="1" />
+    <text x="10" y="15" font-family="system-ui, sans-serif" font-size="9" font-weight="700" fill="#94a3b8">LOW-CARBON SHARE</text>
+    <text id="clean-pct-txt" x="10" y="35" font-family="ui-monospace, monospace" font-size="15" font-weight="900" fill="#4ade80">94%</text>
+
+    <rect x="148" y="0" width="138" height="44" rx="7" fill="#111827" stroke="#1e293b" stroke-width="1" />
+    <text x="158" y="15" font-family="system-ui, sans-serif" font-size="9" font-weight="700" fill="#94a3b8">CARBON INTENSITY</text>
+    <text id="carbon-txt" x="158" y="35" font-family="ui-monospace, monospace" font-size="14" font-weight="900" fill="#34d399">38 gCO₂/kWh</text>
+  </g>
+
+  <!-- Live Generation Ledger Anchor -->
+  <g id="grid-mix-ledger" transform="translate(0, 0)"></g>
+
+  <!-- ====================================================================== -->
+  <!-- BOTTOM PANEL: OPERATOR CONSOLE (TIME, WEATHER, BATTERY, GAS BACKUP)    -->
+  <!-- ====================================================================== -->
+  <rect x="24" y="340" width="912" height="186" rx="12" fill="#0f172a" stroke="#1e293b" stroke-width="1.8" />
+
+  <!-- Column 1: Time of Day & 24h Shift Controls -->
+  <g transform="translate(38, 356)">
+    <text x="0" y="12" font-family="system-ui, sans-serif" font-size="10.5" font-weight="800" fill="#38bdf8" letter-spacing="0.6">
+      1. TIME OF DAY (SOLAR &amp; DEMAND CURVE)
+    </text>
+    <!-- 4 Quick-Jump Time Buttons -->
+    <g id="btn-time-morning" style="cursor:pointer;">
+      <rect id="bg-time-morning" x="0" y="22" width="66" height="30" rx="6" fill="#1e293b" stroke="#334155" stroke-width="1.2" />
+      <text x="33" y="41" font-family="system-ui, sans-serif" font-size="10" font-weight="800" fill="#e2e8f0" text-anchor="middle">🌅 07:00</text>
+    </g>
+    <g id="btn-time-noon" style="cursor:pointer;">
+      <rect id="bg-time-noon" x="72" y="22" width="66" height="30" rx="6" fill="#0369a1" stroke="#38bdf8" stroke-width="1.2" />
+      <text x="105" y="41" font-family="system-ui, sans-serif" font-size="10" font-weight="800" fill="#ffffff" text-anchor="middle">☀️ 12:00</text>
+    </g>
+    <g id="btn-time-evening" style="cursor:pointer;">
+      <rect id="bg-time-evening" x="144" y="22" width="76" height="30" rx="6" fill="#1e293b" stroke="#f59e0b" stroke-width="1.2" />
+      <text x="182" y="41" font-family="system-ui, sans-serif" font-size="10" font-weight="800" fill="#fde68a" text-anchor="middle">🌇 18:00 Peak</text>
+    </g>
+    <g id="btn-time-night" style="cursor:pointer;">
+      <rect id="bg-time-night" x="226" y="22" width="66" height="30" rx="6" fill="#1e293b" stroke="#334155" stroke-width="1.2" />
+      <text x="259" y="41" font-family="system-ui, sans-serif" font-size="10" font-weight="800" fill="#e2e8f0" text-anchor="middle">🌙 23:00</text>
+    </g>
+
+    <!-- Step -1h, +1h, and Live 24h Day Cycle Toggle -->
+    <g id="btn-hour-prev" style="cursor:pointer;">
+      <rect x="0" y="60" width="54" height="28" rx="6" fill="#1e293b" stroke="#475569" stroke-width="1.2" />
+      <text x="27" y="78" font-family="system-ui, sans-serif" font-size="10.5" font-weight="800" fill="#f8fafc" text-anchor="middle">− 1 hr</text>
+    </g>
+    <g id="btn-hour-next" style="cursor:pointer;">
+      <rect x="60" y="60" width="54" height="28" rx="6" fill="#1e293b" stroke="#475569" stroke-width="1.2" />
+      <text x="87" y="78" font-family="system-ui, sans-serif" font-size="10.5" font-weight="800" fill="#f8fafc" text-anchor="middle">+ 1 hr</text>
+    </g>
+    <g id="btn-auto-day" style="cursor:pointer;">
+      <rect id="bg-auto-day" x="122" y="60" width="170" height="28" rx="6" fill="#1e293b" stroke="#38bdf8" stroke-width="1.2" />
+      <text id="txt-auto-day" x="207" y="78" font-family="system-ui, sans-serif" font-size="10.5" font-weight="800" fill="#7dd3fc" text-anchor="middle">▶ Run 24h Day Shift</text>
+    </g>
+
+    <!-- Weather Scenario Buttons -->
+    <text x="0" y="109" font-family="system-ui, sans-serif" font-size="10.5" font-weight="800" fill="#38bdf8" letter-spacing="0.6">
+      2. WEATHER SCENARIO (INTERMITTENCY TEST)
+    </text>
+    <g id="btn-weather-sunny" style="cursor:pointer;">
+      <rect id="bg-weather-sunny" x="0" y="118" width="92" height="32" rx="6" fill="#0369a1" stroke="#38bdf8" stroke-width="1.2" />
+      <text x="46" y="138" font-family="system-ui, sans-serif" font-size="9.5" font-weight="800" fill="#ffffff" text-anchor="middle">☀ Sunny Breeze</text>
+    </g>
+    <g id="btn-weather-calm" style="cursor:pointer;">
+      <rect id="bg-weather-calm" x="98" y="118" width="102" height="32" rx="6" fill="#1e293b" stroke="#475569" stroke-width="1.2" />
+      <text x="149" y="138" font-family="system-ui, sans-serif" font-size="9.5" font-weight="800" fill="#e2e8f0" text-anchor="middle">☁ Calm &amp; Cloudy</text>
+    </g>
+    <g id="btn-weather-gale" style="cursor:pointer;">
+      <rect id="bg-weather-gale" x="206" y="118" width="86" height="32" rx="6" fill="#1e293b" stroke="#475569" stroke-width="1.2" />
+      <text x="249" y="138" font-family="system-ui, sans-serif" font-size="9.5" font-weight="800" fill="#e2e8f0" text-anchor="middle">💨 Windy Gale</text>
+    </g>
+  </g>
+
+  <!-- Vertical Divider 1 -->
+  <line x1="346" y1="354" x2="346" y2="512" stroke="#1e293b" stroke-width="1.5" />
+
+  <!-- Column 2: Operator Dispatch Controls (Battery & Gas Peaker) -->
+  <g transform="translate(362, 356)">
+    <text x="0" y="12" font-family="system-ui, sans-serif" font-size="10.5" font-weight="800" fill="#34d399" letter-spacing="0.6">
+      3. GRID BATTERY STORAGE (CHARGE OR DISCHARGE)
+    </text>
+    <g id="btn-bat-charge" style="cursor:pointer;">
+      <rect id="bg-bat-charge" x="0" y="22" width="76" height="32" rx="6" fill="#1e293b" stroke="#06b6d4" stroke-width="1.2" />
+      <text x="38" y="42" font-family="system-ui, sans-serif" font-size="10" font-weight="800" fill="#67e8f9" text-anchor="middle">⬇ Charge −6</text>
+    </g>
+    <g id="btn-bat-idle" style="cursor:pointer;">
+      <rect id="bg-bat-idle" x="82" y="22" width="58" height="32" rx="6" fill="#047857" stroke="#34d399" stroke-width="1.2" />
+      <text x="111" y="42" font-family="system-ui, sans-serif" font-size="10" font-weight="800" fill="#ffffff" text-anchor="middle">Idle 0</text>
+    </g>
+    <g id="btn-bat-dis1" style="cursor:pointer;">
+      <rect id="bg-bat-dis1" x="146" y="22" width="68" height="32" rx="6" fill="#1e293b" stroke="#10b981" stroke-width="1.2" />
+      <text x="180" y="42" font-family="system-ui, sans-serif" font-size="10" font-weight="800" fill="#a7f3d0" text-anchor="middle">⬆ Help +6</text>
+    </g>
+    <g id="btn-bat-dis2" style="cursor:pointer;">
+      <rect id="bg-bat-dis2" x="220" y="22" width="70" height="32" rx="6" fill="#1e293b" stroke="#10b981" stroke-width="1.2" />
+      <text x="255" y="42" font-family="system-ui, sans-serif" font-size="10" font-weight="800" fill="#a7f3d0" text-anchor="middle">⚡ Boost +10</text>
+    </g>
+
+    <!-- Gas Peaker Backup Controls -->
+    <text x="0" y="78" font-family="system-ui, sans-serif" font-size="10.5" font-weight="800" fill="#fb923c" letter-spacing="0.6">
+      4. GAS PEAKER BACKUP (FAST POWER · ADDS CO₂)
+    </text>
+    <g id="btn-gas-down" style="cursor:pointer;">
+      <rect x="0" y="88" width="66" height="32" rx="6" fill="#1e293b" stroke="#f97316" stroke-width="1.2" />
+      <text x="33" y="108" font-family="system-ui, sans-serif" font-size="11" font-weight="900" fill="#fdba74" text-anchor="middle">− 2 GW</text>
+    </g>
+    <rect x="72" y="88" width="146" height="32" rx="6" fill="#111827" stroke="#334155" stroke-width="1.2" />
+    <text id="gas-control-readout" x="145" y="109" font-family="ui-monospace, monospace" font-size="12.5" font-weight="900" fill="#fb923c" text-anchor="middle">🔥 2.0 / 24 GW</text>
+    <g id="btn-gas-up" style="cursor:pointer;">
+      <rect x="224" y="88" width="66" height="32" rx="6" fill="#9a3412" stroke="#fb923c" stroke-width="1.2" />
+      <text x="257" y="108" font-family="system-ui, sans-serif" font-size="11" font-weight="900" fill="#fff7ed" text-anchor="middle">+ 2 GW</text>
+    </g>
+
+    <!-- Operator Hint / Live Coaching Box -->
+    <rect x="0" y="128" width="290" height="28" rx="6" fill="#111827" stroke="#1e293b" stroke-width="1" />
+    <text id="operator-coach-txt" x="10" y="146" font-family="system-ui, sans-serif" font-size="10" font-weight="700" fill="#cbd5e1">
+      Try 18:00 Peak — watch solar drop as families cook!
+    </text>
+  </g>
+
+  <!-- Vertical Divider 2 -->
+  <line x1="668" y1="354" x2="668" y2="512" stroke="#1e293b" stroke-width="1.5" />
+
+  <!-- Column 3: Live Oscilloscope & Supply/Demand Trace -->
+  <g transform="translate(682, 356)">
+    <text x="0" y="12" font-family="system-ui, sans-serif" font-size="10.5" font-weight="800" fill="#a78bfa" letter-spacing="0.6">
+      LIVE 24-HOUR SUPPLY TRACE (GW)
+    </text>
+    <rect x="0" y="20" width="240" height="104" rx="8" fill="#070d19" stroke="#1e293b" stroke-width="1.2" />
+    <!-- Reference Grid Lines -->
+    <line x1="0" y1="46" x2="240" y2="46" stroke="#1e293b" stroke-width="1" stroke-dasharray="3 3" />
+    <line x1="0" y1="72" x2="240" y2="72" stroke="#1e293b" stroke-width="1" stroke-dasharray="3 3" />
+    <line x1="0" y1="98" x2="240" y2="98" stroke="#1e293b" stroke-width="1" stroke-dasharray="3 3" />
+    <!-- Static Reference UK Daily Demand Curve ("Duck Curve" Evening Peak) -->
+    <path d="M6,92 Q46,96 76,72 T146,74 Q182,42 204,48 T236,84" fill="none" stroke="#f8fafc" stroke-width="1.6" stroke-dasharray="4 3" opacity="0.55" />
+    <text x="234" y="34" font-family="system-ui, sans-serif" font-size="8.5" font-weight="700" fill="#94a3b8" text-anchor="end">--- Demand</text>
+    <!-- Live Scope Line plotted by :scope -->
+    <polyline id="grid-scope-line" points="" fill="none" stroke="#38bdf8" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round" />
+
+    <!-- Scope Legend + Keys -->
+    <text id="imbalance-txt" x="0" y="142" font-family="ui-monospace, monospace" font-size="10.5" font-weight="800" fill="#4ade80">
+      Balance: +0.0 GW (Steady)
+    </text>
+    <text x="0" y="156" font-family="system-ui, sans-serif" font-size="9" font-weight="600" fill="#64748b">
+      Keys: ←/→ Time • ↑/↓ Gas • B Battery • Space 24h
+    </text>
+  </g>
+</svg>

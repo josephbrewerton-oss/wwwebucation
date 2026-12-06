@@ -27,14 +27,8 @@ import { navigate } from '../router';
 import { getBaseUrl } from '../utils/url';
 import { getLocalState, setLocalState } from '../services/localStateStore';
 import { subscribeToPlayerCalls } from '../services/playerLauncher';
-import {
-  NAV_GROUPS,
-  ENGINE_BUILD_ITEMS,
-  CATHOLIC_SANCTUARY_ITEMS,
-  CURRICULUM_LAB_ITEMS,
-  SCHOOL_GOVERNANCE_ITEMS,
-} from '../data/navigationManifest';
-import { getSiteConfig } from '../services/siteConfigStore';
+import { NAV_GROUPS, getDesktopMenus, type ResolvedDesktopMenu } from '../data/navigationManifest';
+import { getSiteConfig, subscribeSiteConfig } from '../services/siteConfigStore';
 
 function escShell(s: string): string {
   return String(s || '')
@@ -61,6 +55,7 @@ export class PersistentAppShellElement extends HTMLElement {
   private unsubscribeLang?: () => void;
   private unsubscribePlayerCalls?: () => void;
   private unsubscribeVoice?: () => void;
+  private unsubscribeSiteConfig?: () => void;
   private cleanupNanoEco?: () => void;
   private cleanupWebMcp?: () => void;
   private cleanupNanoSite?: () => void;
@@ -193,18 +188,14 @@ export class PersistentAppShellElement extends HTMLElement {
 
   // Dedicated class handlers for clean event detachment
   private handleDocumentClick = () => {
-    const menuEngine = this.querySelector<HTMLDivElement>('#nav-dropdown-engine-menu');
-    const menuLearning = this.querySelector<HTMLDivElement>('#nav-dropdown-learning-menu');
-    const menuAdmin = this.querySelector<HTMLDivElement>('#nav-dropdown-admin-menu');
+    this.querySelectorAll<HTMLDivElement>('[data-nav-dropdown-menu]').forEach((menu) => {
+      menu.style.display = 'none';
+    });
+    this.querySelectorAll<HTMLButtonElement>('[data-nav-dropdown-btn]').forEach((btn) => {
+      btn.setAttribute('aria-expanded', 'false');
+    });
     const nanoPopover = this.querySelector<HTMLDivElement>('#nano-eco-popover');
-    if (menuEngine) menuEngine.style.display = 'none';
-    if (menuLearning) menuLearning.style.display = 'none';
-    if (menuAdmin) menuAdmin.style.display = 'none';
     if (nanoPopover) nanoPopover.style.display = 'none';
-
-    this.querySelector('#nav-dropdown-engine-btn')?.setAttribute('aria-expanded', 'false');
-    this.querySelector('#nav-dropdown-learning-btn')?.setAttribute('aria-expanded', 'false');
-    this.querySelector('#nav-dropdown-admin-btn')?.setAttribute('aria-expanded', 'false');
     this.querySelector('#top-bar-nano-eco-btn')?.setAttribute('aria-expanded', 'false');
   };
 
@@ -353,13 +344,94 @@ export class PersistentAppShellElement extends HTMLElement {
     });
   }
 
+  private renderDesktopMenusHtml(base: string, menus: ResolvedDesktopMenu[]): string {
+    return menus.map((menu) => {
+      if (menu.path && menu.columns.length === 0) {
+        return `
+          <a href="${base}${escShell(menu.path)}" class="shell-nav-link" style="white-space:nowrap;" title="${escShell(menu.title || menu.label)}">
+            ${escShell(menu.label)}
+          </a>
+        `;
+      }
+      const safeId = menu.id.replace(/[^a-zA-Z0-9_-]/g, '');
+      const menuElId = `nav-dropdown-${safeId}-menu`;
+      const btnElId = `nav-dropdown-${safeId}-btn`;
+      const isMultiCol = menu.columns.length > 1;
+      const computedWidth = menu.width
+        ? `${isMultiCol ? menu.width : Math.min(menu.width, 320)}px`
+        : (isMultiCol ? `${Math.min(menu.columns.length * 270, 760)}px` : (menu.showDescriptions ? '310px' : '270px'));
+      const alignCss = menu.align === 'right'
+        ? 'right:0; left:auto;'
+        : (menu.align === 'center' ? 'left:50%; transform:translateX(-50%);' : '');
+      const padCss = isMultiCol ? 'padding:0.75rem;' : '';
+
+      const innerHtml = isMultiCol
+        ? `
+          <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(220px, 1fr)); gap:0.75rem;">
+            ${menu.columns.map((col, colIdx) => `
+              <div>
+                ${col.heading ? `
+                  <div style="font-size:0.72rem; font-weight:700; color:${colIdx > 0 && col.color ? escShell(col.color) : 'var(--stj-text-muted, #475569)'}; padding:4px 10px 6px; border-bottom:1px solid var(--stj-border, #e2e8f0); margin-bottom:4px;">
+                    ${escShell(col.heading)}
+                  </div>
+                ` : ''}
+                ${col.items.map((item) => `
+                  <a href="${base}${escShell(item.path)}" class="shell-dropdown-item">
+                    <span style="width:18px; text-align:center; flex-shrink:0;">${escShell(item.icon)}</span>
+                    ${menu.showDescriptions && item.description
+                      ? `<span><strong style="display:block;">${escShell(item.label)}</strong><span style="display:block; font-size:0.74rem; color:var(--stj-text-muted, #475569);">${escShell(item.description)}</span></span>`
+                      : `<strong>${escShell(item.label)}</strong>`}
+                  </a>
+                `).join('')}
+              </div>
+            `).join('')}
+          </div>
+        `
+        : (menu.columns[0]?.items || []).map((item) => `
+          <a href="${base}${escShell(item.path)}" class="shell-dropdown-item">
+            <span style="width:18px; text-align:center; flex-shrink:0;">${escShell(item.icon)}</span>
+            ${menu.showDescriptions && item.description
+              ? `<span><strong style="display:block;">${escShell(item.label)}</strong><span style="display:block; font-size:0.74rem; color:var(--stj-text-muted, #475569);">${escShell(item.description)}</span></span>`
+              : `<strong>${escShell(item.label)}</strong>`}
+          </a>
+        `).join('');
+
+      return `
+        <div class="nav-dropdown-wrapper" style="position:relative; display:inline-block;">
+          <button type="button" id="${btnElId}" data-nav-dropdown-btn="${menuElId}" aria-haspopup="true" aria-expanded="false" aria-controls="${menuElId}" aria-label="${escShell(menu.label)} Menu" class="shell-nav-link" style="background:transparent; border:none; cursor:pointer; white-space:nowrap;">
+            <span>${escShell(menu.label)}</span>
+            <span style="font-size:0.6rem; opacity:0.7;">▾</span>
+          </button>
+          <div id="${menuElId}" data-nav-dropdown-menu="1" class="shell-dropdown-menu" style="width:${computedWidth}; max-width:92vw; ${alignCss} ${padCss}">
+            ${innerHtml}
+          </div>
+        </div>
+      `;
+    }).join('');
+  }
+
+  private bindDesktopDropdowns() {
+    this.querySelectorAll<HTMLButtonElement>('[data-nav-dropdown-btn]').forEach((btn) => {
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const menuId = btn.dataset.navDropdownBtn;
+        const menu = menuId ? this.querySelector<HTMLDivElement>(`#${menuId}`) : null;
+        const willOpen = menu?.style.display !== 'flex';
+        this.handleDocumentClick();
+        if (menu && willOpen) {
+          menu.style.display = 'flex';
+          btn.setAttribute('aria-expanded', 'true');
+        }
+      });
+    });
+  }
+
   private render() {
     const base = getBaseUrl();
     const currentLang = getSavedLanguage();
     const cfg = getSiteConfig();
     const brand = cfg.brand;
-    const navCfg = cfg.navigation;
-    const hasSecondaryPack = CATHOLIC_SANCTUARY_ITEMS.length > 0;
+    const desktopMenus = getDesktopMenus();
     const visibleGroups = NAV_GROUPS.filter((g) => g.items && g.items.length > 0);
     const logoUrl = /^https?:\/\//i.test(brand.logoSrc) ? brand.logoSrc : `${base}${brand.logoSrc}`;
     const logoFallbackUrl = /^https?:\/\//i.test(brand.logoFallbackSrc) ? brand.logoFallbackSrc : `${base}${brand.logoFallbackSrc}`;
@@ -440,76 +512,9 @@ export class PersistentAppShellElement extends HTMLElement {
                 </a>
               </div>
 
-              <!-- Desktop Navigation Links (Capability-First, Single-Line) -->
-              <div class="desktop-nav-items" style="display:flex; align-items:center; gap:0.25rem;">
-                <a href="${base}${escShell(navCfg.primaryLink.path)}" class="shell-nav-link" style="white-space:nowrap;" title="${escShell(navCfg.primaryLink.title)}">
-                  ${escShell(navCfg.primaryLink.label)}
-                </a>
-
-                <!-- Build, Author & Lift Dropdown -->
-                <div class="nav-dropdown-wrapper" style="position:relative; display:inline-block;">
-                  <button type="button" id="nav-dropdown-engine-btn" aria-haspopup="true" aria-expanded="false" aria-controls="nav-dropdown-engine-menu" aria-label="${escShell(navCfg.dropdownLabels.engine)} Menu" class="shell-nav-link" style="background:transparent; border:none; cursor:pointer; white-space:nowrap;">
-                    <span>${escShell(navCfg.dropdownLabels.engine)}</span>
-                    <span style="font-size:0.6rem; opacity:0.7;">▾</span>
-                  </button>
-                  <div id="nav-dropdown-engine-menu" class="shell-dropdown-menu" style="width:310px;">
-                    ${ENGINE_BUILD_ITEMS.map((item) => `
-                      <a href="${base}${escShell(item.path)}" class="shell-dropdown-item">
-                        <span style="width:18px; text-align:center; flex-shrink:0;">${escShell(item.icon)}</span>
-                        <span><strong style="display:block;">${escShell(item.label)}</strong><span style="display:block; font-size:0.74rem; color:var(--stj-text-muted, #475569);">${escShell(item.description || '')}</span></span>
-                      </a>
-                    `).join('')}
-                  </div>
-                </div>
-
-                <!-- Installed Curriculum Packs Dropdown -->
-                <div class="nav-dropdown-wrapper" style="position:relative; display:inline-block;">
-                  <button type="button" id="nav-dropdown-learning-btn" aria-haspopup="true" aria-expanded="false" aria-controls="nav-dropdown-learning-menu" aria-label="${escShell(navCfg.dropdownLabels.learning)} Menu" class="shell-nav-link" style="background:transparent; border:none; cursor:pointer; white-space:nowrap;">
-                    <span>${escShell(navCfg.dropdownLabels.learning)}</span>
-                    <span style="font-size:0.6rem; opacity:0.7;">▾</span>
-                  </button>
-                  <div id="nav-dropdown-learning-menu" class="shell-dropdown-menu" style="width:${hasSecondaryPack ? '540px' : '290px'}; max-width:92vw; left:50%; transform:translateX(-50%); padding:0.75rem;">
-                    <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(220px, 1fr)); gap:0.75rem;">
-                      <div>
-                        <div style="font-size:0.72rem; font-weight:700; color:var(--stj-text-muted, #475569); padding:4px 10px 6px; border-bottom:1px solid var(--stj-border, #e2e8f0); margin-bottom:4px;">
-                          ${escShell(navCfg.dropdownLabels.learningPrimaryHeading)}
-                        </div>
-                        ${CURRICULUM_LAB_ITEMS.map((item) => `
-                          <a href="${base}${escShell(item.path)}" class="shell-dropdown-item">
-                            <span style="width:18px; text-align:center; flex-shrink:0;">${escShell(item.icon)}</span> <strong>${escShell(item.label)}</strong>
-                          </a>
-                        `).join('')}
-                      </div>
-                      ${hasSecondaryPack ? `
-                      <div>
-                        <div style="font-size:0.72rem; font-weight:700; color:var(--stj-warning, #b45309); padding:4px 10px 6px; border-bottom:1px solid var(--stj-border, #e2e8f0); margin-bottom:4px;">
-                          ${escShell(navCfg.dropdownLabels.learningSecondaryHeading)}
-                        </div>
-                        ${CATHOLIC_SANCTUARY_ITEMS.map((item) => `
-                          <a href="${base}${escShell(item.path)}" class="shell-dropdown-item">
-                            <span style="width:18px; text-align:center; flex-shrink:0;">${escShell(item.icon)}</span> <strong>${escShell(item.label)}</strong>
-                          </a>
-                        `).join('')}
-                      </div>
-                      ` : ''}
-                    </div>
-                  </div>
-                </div>
-
-                <!-- Schools & Governance Dropdown -->
-                <div class="nav-dropdown-wrapper" style="position:relative; display:inline-block;">
-                  <button type="button" id="nav-dropdown-admin-btn" aria-haspopup="true" aria-expanded="false" aria-controls="nav-dropdown-admin-menu" aria-label="${escShell(navCfg.dropdownLabels.admin)} Menu" class="shell-nav-link" style="background:transparent; border:none; cursor:pointer; white-space:nowrap;">
-                    <span>${escShell(navCfg.dropdownLabels.admin)}</span>
-                    <span style="font-size:0.6rem; opacity:0.7;">▾</span>
-                  </button>
-                  <div id="nav-dropdown-admin-menu" class="shell-dropdown-menu" style="width:270px; max-width:90vw; right:0; left:auto;">
-                    ${SCHOOL_GOVERNANCE_ITEMS.map((item) => `
-                      <a href="${base}${escShell(item.path)}" class="shell-dropdown-item">
-                        <span style="width:18px; text-align:center; flex-shrink:0;">${escShell(item.icon)}</span> <strong>${escShell(item.label)}</strong>
-                      </a>
-                    `).join('')}
-                  </div>
-                </div>
+              <!-- Desktop Navigation Links (100% Manifest-Driven from site-config.ast / .json) -->
+              <div id="desktop-nav-items" class="desktop-nav-items" style="display:flex; align-items:center; gap:0.25rem;">
+                ${this.renderDesktopMenusHtml(base, desktopMenus)}
               </div>
 
               <!-- Right Actions -->
@@ -634,43 +639,15 @@ export class PersistentAppShellElement extends HTMLElement {
   private bindEvents() {
     const base = getBaseUrl();
 
-    // 1. Hoist all dropdown menu references
-    const btnEngine = this.querySelector<HTMLButtonElement>('#nav-dropdown-engine-btn');
-    const menuEngine = this.querySelector<HTMLDivElement>('#nav-dropdown-engine-menu');
+    // 1. Bind all manifest-driven desktop dropdown menus generically
+    this.bindDesktopDropdowns();
 
-    const btnLearning = this.querySelector<HTMLButtonElement>('#nav-dropdown-learning-btn');
-    const menuLearning = this.querySelector<HTMLDivElement>('#nav-dropdown-learning-menu');
-
-    const btnAdmin = this.querySelector<HTMLDivElement | HTMLButtonElement>('#nav-dropdown-admin-btn');
-    const menuAdmin = this.querySelector<HTMLDivElement>('#nav-dropdown-admin-menu');
-
-    btnEngine?.addEventListener('click', (e) => {
-      e.stopPropagation();
-      const willOpen = menuEngine?.style.display !== 'flex';
-      this.handleDocumentClick();
-      if (menuEngine && willOpen) {
-        menuEngine.style.display = 'flex';
-        btnEngine.setAttribute('aria-expanded', 'true');
-      }
-    });
-
-    btnLearning?.addEventListener('click', (e) => {
-      e.stopPropagation();
-      const willOpen = menuLearning?.style.display !== 'flex';
-      this.handleDocumentClick();
-      if (menuLearning && willOpen) {
-        menuLearning.style.display = 'flex';
-        btnLearning.setAttribute('aria-expanded', 'true');
-      }
-    });
-
-    btnAdmin?.addEventListener('click', (e) => {
-      e.stopPropagation();
-      const willOpen = menuAdmin?.style.display !== 'flex';
-      this.handleDocumentClick();
-      if (menuAdmin && willOpen) {
-        menuAdmin.style.display = 'flex';
-        btnAdmin.setAttribute('aria-expanded', 'true');
+    // Live-refresh desktop nav menus if an external ?siteConfig= manifest resolves asynchronously
+    this.unsubscribeSiteConfig = subscribeSiteConfig(() => {
+      const desktopSlot = this.querySelector<HTMLDivElement>('#desktop-nav-items');
+      if (desktopSlot) {
+        desktopSlot.innerHTML = this.renderDesktopMenusHtml(base, getDesktopMenus());
+        this.bindDesktopDropdowns();
       }
     });
 
@@ -1001,6 +978,7 @@ export class PersistentAppShellElement extends HTMLElement {
     this.unsubscribeLang?.();
     this.unsubscribePlayerCalls?.();
     this.unsubscribeVoice?.();
+    this.unsubscribeSiteConfig?.();
     this.cleanupNanoEco?.();
     this.cleanupWebMcp?.();
     this.cleanupNanoSite?.();

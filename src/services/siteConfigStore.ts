@@ -75,18 +75,32 @@ export interface SiteSubjectSection {
   border: string;
 }
 
+export interface SiteDesktopMenu {
+  id: string;
+  label: string;
+  path?: string;
+  title?: string;
+  groupIds?: string[];
+  columnHeadings?: Record<string, string>;
+  items?: SiteNavItem[];
+  align?: 'left' | 'center' | 'right';
+  showDescriptions?: boolean;
+  width?: number;
+}
+
 export interface SiteConfig {
   version: string;
   brand: SiteBrandConfig;
   externalCatalogs: string[];
   navigation: {
-    primaryLink: { label: string; path: string; title: string };
-    dropdownLabels: {
-      engine: string;
-      learning: string;
-      learningPrimaryHeading: string;
-      learningSecondaryHeading: string;
-      admin: string;
+    primaryLink?: { label: string; path: string; title: string };
+    desktopMenus?: SiteDesktopMenu[];
+    dropdownLabels?: {
+      engine?: string;
+      learning?: string;
+      learningPrimaryHeading?: string;
+      learningSecondaryHeading?: string;
+      admin?: string;
     };
     groups: SiteNavGroup[];
   };
@@ -357,9 +371,12 @@ function mergeSiteConfig(incoming: Partial<SiteConfig> | null | undefined): Site
     brand: { ...MINIMAL_FALLBACK_SITE_CONFIG.brand, ...(incoming.brand || {}) },
     externalCatalogs: Array.isArray(incoming.externalCatalogs) ? incoming.externalCatalogs : [],
     navigation: {
-      primaryLink: incoming.navigation?.primaryLink || MINIMAL_FALLBACK_SITE_CONFIG.navigation.primaryLink,
+      primaryLink: incoming.navigation?.primaryLink ?? MINIMAL_FALLBACK_SITE_CONFIG.navigation.primaryLink,
+      desktopMenus: Array.isArray(incoming.navigation?.desktopMenus) && incoming.navigation.desktopMenus.length > 0
+        ? incoming.navigation.desktopMenus
+        : undefined,
       dropdownLabels: {
-        ...MINIMAL_FALLBACK_SITE_CONFIG.navigation.dropdownLabels,
+        ...(MINIMAL_FALLBACK_SITE_CONFIG.navigation.dropdownLabels || {}),
         ...(incoming.navigation?.dropdownLabels || {}),
       },
       groups: Array.isArray(incoming.navigation?.groups) && incoming.navigation.groups.length > 0
@@ -492,11 +509,15 @@ export async function initSiteConfigStore(): Promise<void> {
       } catch {}
     }
 
-    // 3. Fetch local AST (or external override) manifests concurrently
-    const [fetchedCfg, fetchedCat] = await Promise.all([
+    // 3. Fetch local AST/JSON (or external override) manifests concurrently
+    const isCustomCfg = siteConfigUrl !== `${base}manifests/site-config.ast`;
+    const [fetchedCfgAst, fetchedCat] = await Promise.all([
       fetchManifestWithTimeout<Partial<SiteConfig>>(siteConfigUrl),
       fetchManifestWithTimeout<Partial<CartridgeCatalogManifest>>(`${base}manifests/cartridge-catalog.ast`),
     ]);
+    const fetchedCfg = fetchedCfgAst || (!isCustomCfg
+      ? await fetchManifestWithTimeout<Partial<SiteConfig>>(`${base}manifests/site-config.json`)
+      : null);
 
     if (fetchedCfg) {
       activeSiteConfig = mergeSiteConfig(fetchedCfg);

@@ -29,6 +29,7 @@ export type VectorPresetId =
   | 'spelling-bee'
   | 'kinetic-gas'
   | 'electric-circuits'
+  | 'power-grid'
   | 'math-fishing'
   | 'calculus-curves'
   | 'algebra-balance'

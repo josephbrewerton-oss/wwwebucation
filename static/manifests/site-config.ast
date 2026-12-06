@@ -24,13 +24,12 @@
   :externalCatalogs []
   :navigation (
     :primaryLink (:label "Player" :path "player" :title "Launch Interactive AST Vector Player")
-    :dropdownLabels (
-      :engine "Build & Lift"
-      :learning "Curriculum Packs"
-      :learningPrimaryHeading "Pre-Loaded · UK Curriculum"
-      :learningSecondaryHeading "Pre-Loaded · Catholic Sanctuary"
-      :admin "Schools & Privacy"
-    )
+    :desktopMenus [
+      (:id "player" :label "Player" :path "player" :title "Launch Interactive AST Vector Player")
+      (:id "engine" :label "Build & Lift" :groupIds ["engine"] :showDescriptions true :width 310 :align "left")
+      (:id "learning" :label "Curriculum Packs" :groupIds ["curriculum" "catholic"] :columnHeadings (:curriculum "Pre-Loaded · UK Curriculum" :catholic "Pre-Loaded · Catholic Sanctuary") :width 540 :align "center")
+      (:id "admin" :label "Schools & Privacy" :groupIds ["school"] :width 270 :align "right")
+    ]
     :groups [
       (
         :id "engine"
@@ -319,6 +318,7 @@
       :title "Drag wires on the 150-in-1 Electronic Lab — built in minutes, runs offline, remixable by any teacher"
       :featuredIds [
         "electronic-project-lab"
+        "power-grid"
         "welcome"
         "languages"
         "practice-arena"
@@ -329,7 +329,6 @@
         "bsl-fingerspelling"
         "liturgical-postures"
         "altar-anatomy"
-        "church-tour"
       ]
       :packTabs [
         (:id "featured" :labelTemplate "Featured Mix")

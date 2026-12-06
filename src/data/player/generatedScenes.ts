@@ -1547,6 +1547,26 @@ export const PRESET_OPTIONS: ScenePresetOption[] = [
     "checkpointCount": 0
   },
   {
+    "id": "power-grid",
+    "base": "power-grid",
+    "type": "Sim",
+    "kind": "lab",
+    "isPlayableScene": true,
+    "has3D": false,
+    "label": "National Power Grid & Renewables Balancer",
+    "stage": "KS2/KS3/KS4 SCIENCE & GEOGRAPHY",
+    "oakId": "OAK-KS3-SCI-POWERGRID",
+    "oakUnit": "hr",
+    "subject": "Science",
+    "isCore": true,
+    "featured": false,
+    "tier": "core",
+    "mount": "/curriculum/science/power-grid",
+    "section": "Natural Sciences & Physics",
+    "hasCheckpoints": true,
+    "checkpointCount": 3
+  },
+  {
     "id": "practice-arena",
     "base": "practice-arena",
     "type": "Slide",
