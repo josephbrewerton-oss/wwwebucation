@@ -2,7 +2,7 @@
 // Ultra-Low-Bandwidth Offline Engine & Service Worker for St Joseph's Learning Portal
 // Designed for developing nations, metered data plans, and air-gapped schools.
 // Cache key is bound directly to the curriculum composite digest for content-addressed immutability.
-const MANIFEST_HASH = 'd0d6e8088bc0';
+const MANIFEST_HASH = 'bf9a01c854bc';
 const CACHE_NAME = `stj-manifest-v3-${MANIFEST_HASH}`;
 
 // Critical core assets to pre-cache on install for instant offline boot
