@@ -40,6 +40,7 @@ const PRECACHE_ASSETS = [
   './player/ast-phet-gestures.js',
   './player/ast-event-bus.js',
   './player/ast-swf-shared.js',
+  './player/ast-swf-shape-decoder.js',
   './player/ast-avm1-core.js',
   './player/ast-avm1-widgets.js',
   './player/ast-avm1-movieclip.js',

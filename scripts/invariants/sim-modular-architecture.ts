@@ -54,6 +54,7 @@ export async function runModularArchitectureInvariants(): Promise<number> {
       'player-ui-broadcast.js',
       'ast-event-bus.js',
       'ast-swf-shared.js',
+      'ast-swf-shape-decoder.js',
       'ast-avm1-core.js',
       'ast-avm1-widgets.js',
       'ast-avm1-movieclip.js',

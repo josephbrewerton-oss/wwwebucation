@@ -2961,6 +2961,19 @@
       this.icSocketRoot = null;
       this.checklistRoot = null;
       this._icPinDots = [];
+      this._wireFlowEls = [];
+      this._wireFlowPhase = 0;
+      this._wireFlowLastStyle = '';
+      this._meterSignal = 0;
+      this._meterVel = 0;
+      this._icSeatAnim = 1;
+      this._dragWireFrom = '';
+      this._dragWireHover = '';
+      this._dragPreviewGroup = null;
+      this._dragPreviewShadow = null;
+      this._dragPreviewPath = null;
+      this._dragPreviewHi = null;
+      this._dragPreviewSnap = null;
       this.termDom = new Map();
 
       this._buildDom();
@@ -2988,6 +3001,9 @@
       }
       if (this.wiresRoot) {
         while (this.wiresRoot.firstChild) this.wiresRoot.removeChild(this.wiresRoot.firstChild);
+        if (this.stageSvg && this.stageSvg.querySelector && this.stageSvg.querySelector('#cl-wire-shadow')) {
+          this.wiresRoot.setAttribute('filter', 'url(#cl-wire-shadow)');
+        }
       }
 
       if (this.terminalsRoot) {
@@ -3064,6 +3080,9 @@
       this._icPinDots = [];
       if (!this.icSocketRoot || typeof document === 'undefined') return;
       while (this.icSocketRoot.firstChild) this.icSocketRoot.removeChild(this.icSocketRoot.firstChild);
+      if (this.stageSvg && this.stageSvg.querySelector && this.stageSvg.querySelector('#cl-ic-shadow')) {
+        this.icSocketRoot.setAttribute('filter', 'url(#cl-ic-shadow)');
+      }
       const ic = this.icById.get(this.activeIcId) || this.ics[0] || {
         id: 'ne555', name: 'NE555', subtitle: 'Timer / Osc',
         pinout: ['GND', 'TRIG', 'OUT', 'RST', 'CTRL', 'THRES', 'DISCH', 'VCC']
@@ -3179,11 +3198,29 @@
       this._cap555 = 0.34;
       this._out555 = 1;
       this._counterStep = 0;
+      this._icSeatAnim = 0;
       this._renderIcChip();
+      this._applyIcSeatTransform();
       this.statusMsg = `Swapped IC Socket → ${ic.name} (${ic.subtitle || 'DIP-8'}): ${ic.desc || ''}`;
       this._evaluateTopology();
       this._syncVars();
       return true;
+    }
+
+    _applyIcSeatTransform() {
+      if (!this.icSocketRoot || typeof this.icSocketRoot.setAttribute !== 'function') return;
+      if (this._icSeatAnim >= 0.995) {
+        if (this.icSocketRoot.getAttribute && this.icSocketRoot.getAttribute('transform')) {
+          this.icSocketRoot.removeAttribute('transform');
+        }
+        this.icSocketRoot.setAttribute('opacity', '1');
+        return;
+      }
+      const u = 1 - Math.pow(1 - Math.max(0, this._icSeatAnim), 3);
+      const liftY = -(1 - u) * 9.5;
+      const op = 0.45 + 0.55 * u;
+      this.icSocketRoot.setAttribute('transform', `translate(0 ${liftY.toFixed(2)})`);
+      this.icSocketRoot.setAttribute('opacity', op.toFixed(2));
     }
 
     _renderTerminals() {
@@ -3199,16 +3236,19 @@
         }
       }
       for (const [tid, dom] of this.termDom.entries()) {
-        const isSel = this.selectedTermId === tid;
+        const isSel = this.selectedTermId === tid || this._dragWireFrom === tid;
+        const isHover = this._dragWireHover === tid;
         const isNeeded = neededTerms.has(tid);
-        dom.halo.setAttribute('opacity', isSel ? '1' : (isNeeded ? '0.45' : '0'));
-        dom.halo.setAttribute('stroke', isSel ? '#facc15' : '#38bdf8');
-        dom.halo.setAttribute('stroke-dasharray', isSel ? 'none' : '3 2');
-        dom.outer.setAttribute('stroke', isSel ? '#facc15' : '#f59e0b');
+        dom.halo.setAttribute('opacity', isHover ? '1' : (isSel ? '1' : (isNeeded ? '0.45' : '0')));
+        dom.halo.setAttribute('stroke', isHover ? '#4ade80' : (isSel ? '#facc15' : '#38bdf8'));
+        dom.halo.setAttribute('stroke-dasharray', (isHover || isSel) ? 'none' : '3 2');
+        dom.outer.setAttribute('stroke', isHover ? '#4ade80' : (isSel ? '#facc15' : '#f59e0b'));
       }
     }
 
     _renderWires() {
+      this._wireFlowEls = [];
+      this._wireFlowLastStyle = '';
       if (!this.wiresRoot || typeof document === 'undefined') return;
       while (this.wiresRoot.firstChild) this.wiresRoot.removeChild(this.wiresRoot.firstChild);
 
@@ -3270,6 +3310,20 @@
         hi.setAttribute('opacity', '0.4');
         g.appendChild(hi);
 
+        // Retained live AC/DC electron-flow overlay path (zero per-frame DOM allocations)
+        const flow = document.createElementNS(SVG_NS, 'path');
+        flow.setAttribute('class', 'cl-wire-flow');
+        flow.setAttribute('d', d);
+        flow.setAttribute('fill', 'none');
+        flow.setAttribute('stroke', '#38bdf8');
+        flow.setAttribute('stroke-width', '2.1');
+        flow.setAttribute('stroke-linecap', 'round');
+        flow.setAttribute('stroke-dasharray', '3.5 10.5');
+        flow.setAttribute('pointer-events', 'none');
+        flow.setAttribute('opacity', '0');
+        g.appendChild(flow);
+        this._wireFlowEls.push(flow);
+
         const pinA = document.createElementNS(SVG_NS, 'circle');
         pinA.setAttribute('cx', String(ta.x));
         pinA.setAttribute('cy', String(ta.y));
@@ -3290,7 +3344,220 @@
 
         this.wiresRoot.appendChild(g);
       }
+
+      // Re-attach retained rubber-band drag preview layer above wires
+      this._ensureDragPreviewEls();
       this._renderTerminals();
+    }
+
+    _ensureDragPreviewEls() {
+      if (!this.wiresRoot || typeof document === 'undefined') return;
+      if (!this._dragPreviewGroup) {
+        const g = document.createElementNS(SVG_NS, 'g');
+        g.setAttribute('class', 'cl-wire-preview');
+        g.setAttribute('pointer-events', 'none');
+        g.setAttribute('display', 'none');
+
+        const sh = document.createElementNS(SVG_NS, 'path');
+        sh.setAttribute('fill', 'none');
+        sh.setAttribute('stroke', '#020617');
+        sh.setAttribute('stroke-width', '5');
+        sh.setAttribute('stroke-linecap', 'round');
+        sh.setAttribute('opacity', '0.4');
+        sh.setAttribute('transform', 'translate(0 2.5)');
+
+        const p = document.createElementNS(SVG_NS, 'path');
+        p.setAttribute('fill', 'none');
+        p.setAttribute('stroke', '#facc15');
+        p.setAttribute('stroke-width', '3.4');
+        p.setAttribute('stroke-linecap', 'round');
+        p.setAttribute('stroke-dasharray', '6 4');
+
+        const hi = document.createElementNS(SVG_NS, 'path');
+        hi.setAttribute('fill', 'none');
+        hi.setAttribute('stroke', '#ffffff');
+        hi.setAttribute('stroke-width', '1');
+        hi.setAttribute('stroke-linecap', 'round');
+        hi.setAttribute('opacity', '0.55');
+
+        const snap = document.createElementNS(SVG_NS, 'circle');
+        snap.setAttribute('r', '10.5');
+        snap.setAttribute('fill', 'none');
+        snap.setAttribute('stroke', '#4ade80');
+        snap.setAttribute('stroke-width', '2.2');
+        snap.setAttribute('display', 'none');
+
+        g.appendChild(sh);
+        g.appendChild(p);
+        g.appendChild(hi);
+        g.appendChild(snap);
+        this._dragPreviewGroup = g;
+        this._dragPreviewShadow = sh;
+        this._dragPreviewPath = p;
+        this._dragPreviewHi = hi;
+        this._dragPreviewSnap = snap;
+      }
+      this.wiresRoot.appendChild(this._dragPreviewGroup);
+    }
+
+    _findNearestTerminal(svgX, svgY, excludeId, maxRadius = 22) {
+      let bestId = '';
+      let bestDist2 = maxRadius * maxRadius;
+      for (let i = 0; i < this.terminals.length; i++) {
+        const t = this.terminals[i];
+        const tid = String(t.id);
+        if (tid === excludeId) continue;
+        const dx = t.x - svgX;
+        const dy = t.y - svgY;
+        const d2 = dx * dx + dy * dy;
+        if (d2 <= bestDist2) {
+          bestDist2 = d2;
+          bestId = tid;
+        }
+      }
+      return bestId;
+    }
+
+    beginWireDrag(termId, svgX, svgY) {
+      const tid = String(termId || '');
+      if (!this.termById.has(tid)) return false;
+      this._unlockAudio();
+      this._dragWireFrom = tid;
+      this._dragWireHover = '';
+      this._ensureDragPreviewEls();
+      return true;
+    }
+
+    moveWireDrag(svgX, svgY) {
+      if (!this._dragWireFrom || !Number.isFinite(svgX) || !Number.isFinite(svgY)) return false;
+      const ta = this.termById.get(this._dragWireFrom);
+      if (!ta) return false;
+
+      const snapId = this._findNearestTerminal(svgX, svgY, this._dragWireFrom, 22);
+      const snapChanged = snapId !== this._dragWireHover;
+      this._dragWireHover = snapId;
+      const tb = snapId ? this.termById.get(snapId) : null;
+      const ex = tb ? tb.x : svgX;
+      const ey = tb ? tb.y : svgY;
+
+      const mx = (ta.x + ex) * 0.5;
+      const my = (ta.y + ey) * 0.5;
+      const dx = ex - ta.x;
+      const dy = ey - ta.y;
+      const dist = Math.hypot(dx, dy) || 1;
+      const sag = Math.min(44, Math.max(12, dist * 0.16));
+      const cx = mx - (dy / dist) * sag * 0.35;
+      const cy = my + (dx / dist) * sag * 0.35 - sag * 0.28;
+      const d = `M ${ta.x} ${ta.y} Q ${cx.toFixed(1)} ${cy.toFixed(1)} ${ex.toFixed(1)} ${ey.toFixed(1)}`;
+
+      if (this._dragPreviewGroup) {
+        const previewColor = tb
+          ? '#4ade80'
+          : CIRCUIT_WIRE_PALETTE[this.wires.length % CIRCUIT_WIRE_PALETTE.length];
+        this._dragPreviewGroup.setAttribute('display', '');
+        this._dragPreviewShadow.setAttribute('d', d);
+        this._dragPreviewPath.setAttribute('d', d);
+        this._dragPreviewPath.setAttribute('stroke', previewColor);
+        this._dragPreviewPath.setAttribute('stroke-dasharray', tb ? 'none' : '6 4');
+        this._dragPreviewHi.setAttribute('d', d);
+        if (tb) {
+          this._dragPreviewSnap.setAttribute('display', '');
+          this._dragPreviewSnap.setAttribute('cx', String(tb.x));
+          this._dragPreviewSnap.setAttribute('cy', String(tb.y));
+        } else {
+          this._dragPreviewSnap.setAttribute('display', 'none');
+        }
+      }
+      if (snapChanged) {
+        this._renderTerminals();
+      }
+      return true;
+    }
+
+    endWireDrag(svgX, svgY) {
+      const fromId = this._dragWireFrom;
+      const snapId = this._dragWireHover || (Number.isFinite(svgX) && Number.isFinite(svgY)
+        ? this._findNearestTerminal(svgX, svgY, fromId, 24)
+        : '');
+      this.cancelWireDrag();
+      if (!fromId || !snapId || fromId === snapId) {
+        return { acted: false, cancelled: true };
+      }
+      return this.toggleWirePair(fromId, snapId);
+    }
+
+    cancelWireDrag() {
+      this._dragWireFrom = '';
+      this._dragWireHover = '';
+      if (this._dragPreviewGroup) {
+        this._dragPreviewGroup.setAttribute('display', 'none');
+      }
+      if (this._dragPreviewSnap) {
+        this._dragPreviewSnap.setAttribute('display', 'none');
+      }
+      this._renderTerminals();
+    }
+
+    _updateWireFlowAnimation(dt, powerOn, acMode, acFreq) {
+      if (!this._wireFlowEls || this._wireFlowEls.length === 0) return;
+      const isShort = this._isShort === 1;
+      const isLive = Boolean(powerOn && this._circuitReady === 1 && !isShort);
+
+      if (!isLive && !isShort) {
+        if (this._wireFlowLastStyle !== 'off') {
+          this._wireFlowLastStyle = 'off';
+          for (let i = 0; i < this._wireFlowEls.length; i++) {
+            this._wireFlowEls[i].setAttribute('opacity', '0');
+          }
+        }
+        return;
+      }
+
+      let color = '#38bdf8';
+      let opacity = '0.78';
+      let offset = 0;
+
+      if (isShort) {
+        this._wireFlowPhase += dt * 42;
+        color = '#ef4444';
+        opacity = (0.45 + 0.55 * Math.abs(Math.sin(this._elapsed * 16))).toFixed(2);
+        offset = -(this._wireFlowPhase % 14);
+      } else if (acMode && this._acStage === 1) {
+        // Raw 12V AC: alternating back-and-forth sinusoidal electron oscillation
+        const omega = 2 * Math.PI * (Math.max(15, acFreq || 50) / 25);
+        color = '#fde047';
+        opacity = '0.85';
+        offset = Math.sin(this._elapsed * omega) * 14;
+      } else if (acMode && this._acStage === 2) {
+        // Half-wave rectified: forward surges only during positive half-cycle
+        const omega = 2 * Math.PI * (Math.max(15, acFreq || 50) / 25);
+        const posWave = Math.max(0, Math.sin(this._elapsed * omega));
+        this._wireFlowPhase += dt * (4 + posWave * 36);
+        color = '#38bdf8';
+        opacity = (0.2 + 0.72 * posWave).toFixed(2);
+        offset = -(this._wireFlowPhase % 14);
+      } else {
+        // Smooth DC, filtered AC->DC, radio, or live DIP IC flow
+        const speed = 14 + Math.max(0, Math.min(100, this._meterSignal || this._signal)) * 0.28;
+        this._wireFlowPhase += dt * speed;
+        color = this._tuned ? '#4ade80' : '#38bdf8';
+        opacity = (0.42 + 0.42 * Math.min(1, (this._meterSignal || this._signal) / 85)).toFixed(2);
+        offset = -(this._wireFlowPhase % 14);
+      }
+
+      const styleKey = `${color}|${opacity}`;
+      const styleChanged = styleKey !== this._wireFlowLastStyle;
+      this._wireFlowLastStyle = styleKey;
+      const offStr = offset.toFixed(1);
+
+      for (let i = 0; i < this._wireFlowEls.length; i++) {
+        const el = this._wireFlowEls[i];
+        el.setAttribute('stroke-dashoffset', offStr);
+        if (styleChanged) {
+          el.setAttribute('stroke', color);
+          el.setAttribute('opacity', opacity);
+        }
+      }
     }
 
     _buildNetUnionFind() {
@@ -3559,7 +3826,9 @@
       }
       if (proj.ic && this.icById.has(proj.ic) && this.activeIcId !== proj.ic) {
         this.activeIcId = proj.ic;
+        this._icSeatAnim = 0;
         this._renderIcChip();
+        this._applyIcSeatTransform();
       }
       if (this.engine && typeof this.engine.setVar === 'function') {
         this.engine.setVar('acMode', proj.ac ? 1 : 0);
@@ -4145,8 +4414,24 @@
         stationName = this._isShort ? 'BREAKER TRIPPED (SHORT)' : (!powerOn ? 'Power Switch OFF' : 'Clip wires to power circuit');
       }
 
+      // 2nd-order damped moving-coil galvanometer spring physics for authentic analogue S-meter needle inertia
+      const safeDt = Math.min(0.05, Math.max(0.004, Number.isFinite(dt) ? dt : 0.016));
+      const accel = (signal - this._meterSignal) * 145 - this._meterVel * 14.5;
+      this._meterVel += accel * safeDt;
+      this._meterSignal = Math.max(0, Math.min(100, this._meterSignal + this._meterVel * safeDt));
+      if (Math.abs(signal - this._meterSignal) < 0.08 && Math.abs(this._meterVel) < 0.08) {
+        this._meterSignal = signal;
+        this._meterVel = 0;
+      }
+
+      // Smooth ZIF DIP IC seat-in descent animation
+      if (this._icSeatAnim < 1) {
+        this._icSeatAnim = Math.min(1, this._icSeatAnim + safeDt * 4.5);
+        this._applyIcSeatTransform();
+      }
+
       this._prevMorseDown = morseDown;
-      this._signal = signal;
+      this._signal = this._meterSignal;
       this._scopeVal = scopeVal;
       this._freqHz = freqHz;
       this._tuned = tuned;
@@ -4155,6 +4440,7 @@
       this._ledGreen = ledGreen;
 
       this._updateIcPinDots();
+      this._updateWireFlowAnimation(safeDt, powerOn, acMode, acFreq);
       this._renderScopeWave(proj.mode, powerOn, acMode, acFreq, lightLevel, morseDown, touchDown, tuningKhz);
       this._updateAudio(oscHz, oscAmp, noiseAmp, waveType);
       this._syncVars();
@@ -4228,6 +4514,12 @@
       if (this.icSocketRoot) while (this.icSocketRoot.firstChild) this.icSocketRoot.removeChild(this.icSocketRoot.firstChild);
       if (this.checklistRoot) while (this.checklistRoot.firstChild) this.checklistRoot.removeChild(this.checklistRoot.firstChild);
       this._icPinDots = [];
+      this._wireFlowEls = [];
+      this._dragPreviewGroup = null;
+      this._dragPreviewShadow = null;
+      this._dragPreviewPath = null;
+      this._dragPreviewHi = null;
+      this._dragPreviewSnap = null;
       this.termDom.clear();
     }
   }
@@ -4837,6 +5129,23 @@
       const cl = _getCl(vm, g, matchedEl);
       if (!cl) return false;
       const tid = String(g.val || (matchedEl && matchedEl.getAttribute && matchedEl.getAttribute('data-term-id')) || '').trim();
+      const ptrPt = vm._lastPointerSvgPt;
+      const ptrEv = vm._lastPointerEvent;
+      // Support both press-and-drag rubber-band wiring AND classic tap-A -> tap-B wiring
+      if (ptrPt && matchedEl && typeof cl.beginWireDrag === 'function') {
+        cl.beginWireDrag(tid, ptrPt.x, ptrPt.y);
+        vm.isDragging = true;
+        vm.dragMode = 'circuit-wire';
+        vm.dragTarget = matchedEl;
+        vm._activeCircuitLab = cl;
+        vm._activeCircuitTermId = tid;
+        vm._circuitDragStartSvg = { x: ptrPt.x, y: ptrPt.y };
+        vm._circuitDragMoved = false;
+        if (ptrEv && ptrEv.pointerId !== undefined && vm.stageSvg && typeof vm.stageSvg.setPointerCapture === 'function') {
+          try { vm.stageSvg.setPointerCapture(ptrEv.pointerId); } catch {}
+        }
+        return true;
+      }
       const res = cl.tapTerminal(tid);
       if (res && res.short) vm._playToneSpec('196,155');
       else if (res && res.ready) vm._playToneSpec('523.25,659.25,783.99');
@@ -4978,6 +5287,48 @@
     }
   };
 
+  const CIRCUIT_WIRE_DRAG_HANDLER = {
+    onMove(svgPt, ev, vm) {
+      if (!vm._activeCircuitLab) return;
+      const start = vm._circuitDragStartSvg || svgPt;
+      const dx = svgPt.x - start.x;
+      const dy = svgPt.y - start.y;
+      if (!vm._circuitDragMoved && (dx * dx + dy * dy) >= 25) {
+        vm._circuitDragMoved = true;
+      }
+      if (vm._circuitDragMoved && typeof vm._activeCircuitLab.moveWireDrag === 'function') {
+        vm._activeCircuitLab.moveWireDrag(svgPt.x, svgPt.y);
+      }
+    },
+    onEnd(e, vm) {
+      if (!vm._activeCircuitLab) return;
+      const cl = vm._activeCircuitLab;
+      const tid = vm._activeCircuitTermId;
+      const wasMoved = Boolean(vm._circuitDragMoved);
+      vm._activeCircuitLab = null;
+      vm._activeCircuitTermId = null;
+      vm._circuitDragMoved = false;
+      vm._circuitDragStartSvg = null;
+
+      let res = null;
+      if (wasMoved && typeof cl.endWireDrag === 'function') {
+        const upPt = (e && typeof e.clientX === 'number') ? vm.screenToSvg(e.clientX, e.clientY) : null;
+        res = cl.endWireDrag(upPt ? upPt.x : NaN, upPt ? upPt.y : NaN);
+      } else {
+        if (typeof cl.cancelWireDrag === 'function') cl.cancelWireDrag();
+        res = cl.tapTerminal(tid);
+      }
+      if (res && res.short) vm._playToneSpec('196,155');
+      else if (res && res.ready) vm._playToneSpec('523.25,659.25,783.99');
+      else if (res && res.added) vm._playToneSpec('587.33');
+      else if (res && res.removed) vm._playToneSpec('330');
+      else if (res && res.selected) vm._playToneSpec('440');
+      if (vm.engine && typeof vm.engine.applyBindings === 'function') {
+        vm.engine.applyBindings(vm.engine.progress || 0, 0, false);
+      }
+    }
+  };
+
   ASTArcadeRuntime.ARCADE_SKILLS_AST = ARCADE_SKILLS_AST;
   ASTArcadeRuntime.registerWithGestures = function (gesturesTarget) {
     const target = gesturesTarget || global.ASTDirectGestureSubsystem || (typeof window !== 'undefined' ? window.ASTDirectGestureSubsystem : null);
@@ -4989,6 +5340,7 @@
     }
     if (typeof target.registerDragMode === 'function') {
       target.registerDragMode('match-board', MATCH_BOARD_DRAG_HANDLER);
+      target.registerDragMode('circuit-wire', CIRCUIT_WIRE_DRAG_HANDLER);
     }
     if (typeof target.registerSkillsAst === 'function') {
       target.registerSkillsAst(ARCADE_SKILLS_AST);

@@ -46,13 +46,12 @@ import {
   buildBslQuickPillsMarkup,
   getMakatonSymbolPictogram,
 } from './bsl/bslInterpreterTemplate';
+import { BslRetainedSvgRig } from './bsl/bslRetainedSvgRig';
 import {
-  buildLociLayerSvg,
-  buildBodyLayerSvg,
-  buildHeadLayerSvg,
-  buildBaseHandLayerSvg,
-  buildDominantHandLayerSvg,
-} from './bsl/bslAvatarSvgRenderer';
+  BslFacialMorphState,
+  buildFacialMorphStateFromNmf,
+  lerpFacialMorphState,
+} from './bsl/bslAvatarMorph';
 import {
   subscribeBslSpeech,
   getLastBslSpeech,
@@ -141,6 +140,11 @@ export class NativeBslInterpreterElement extends HTMLElement {
   private liveRolePitch = 0;
   private prevRoleYaw = 0;
   private prevRolePitch = 0;
+
+  // Retained Zero-innerHTML SVG Rig & Continuous NMF Facial Morphing State
+  private svgRig = new BslRetainedSvgRig();
+  private prevFacialMorph: BslFacialMorphState = buildFacialMorphStateFromNmf(undefined, 1, true);
+  private liveFacialMorph: BslFacialMorphState = buildFacialMorphStateFromNmf(undefined, 1, true);
 
   // Active Telemetry
   private currentGloss = 'READY';
@@ -1081,6 +1085,7 @@ export class NativeBslInterpreterElement extends HTMLElement {
     this.prevBaseTip = { ...this.liveBaseTip };
     this.prevRoleYaw = this.liveRoleYaw;
     this.prevRolePitch = this.liveRolePitch;
+    this.prevFacialMorph = this.liveFacialMorph;
   }
 
   private resetHudToStandby() {
@@ -1353,67 +1358,33 @@ export class NativeBslInterpreterElement extends HTMLElement {
       z: -5,
     };
 
-    // Render Layers
-    this.renderLociLayer(activeCam, originX, originY);
-    this.renderBodyLayer(activeCam, originX, originY, leftElbow3D, rightElbow3D);
-    this.renderHeadLayer(activeCam, originX, originY, activeNmf);
-    this.renderBaseHandLayer(activeCam, originX, originY, baseMode, activeShape, activePalm, easeT, leftElbow3D, idleBreathY);
-    this.renderDominantHandLayer(activeCam, originX, originY, wrist, knuckle, tip, activeShape, activePalm, rightElbow3D);
-  }
+    // Smoothly morph eyebrow tension, forehead creases & mouth morphemes across pose transitions
+    const targetFacialMorph = buildFacialMorphStateFromNmf(activeNmf, this.currentAnimProgress, this.isIdle);
+    const liveFacialMorph = lerpFacialMorphState(this.prevFacialMorph, targetFacialMorph, easeT);
+    this.liveFacialMorph = liveFacialMorph;
 
-  private renderLociLayer(cam: any, ox: number, oy: number) {
-    const lociGroup = this.queryAvatarElement('#bsl-layer-loci');
-    if (!lociGroup) return;
-    const html = buildLociLayerSvg(cam, ox, oy, this.grammarMode);
-    if (!html) {
-      if (lociGroup.innerHTML) lociGroup.innerHTML = '';
-      return;
-    }
-    lociGroup.innerHTML = html;
-  }
-
-  private renderBodyLayer(cam: any, ox: number, oy: number, leftElbow3D: Point3D, rightElbow3D: Point3D) {
-    const bodyGroup = this.queryAvatarElement('#bsl-layer-body');
-    if (!bodyGroup) return;
-    bodyGroup.innerHTML = buildBodyLayerSvg(cam, ox, oy, leftElbow3D, rightElbow3D);
-  }
-
-  private renderHeadLayer(cam: any, ox: number, oy: number, nmf: BslNmf) {
-    const headGroup = this.queryAvatarElement('#bsl-layer-head');
-    if (!headGroup) return;
-    headGroup.innerHTML = buildHeadLayerSvg({
-      cam,
-      ox,
-      oy,
-      nmf,
+    // Render all 5 layers via retained zero-innerHTML SVG scene graph with dynamic Z-ordering
+    const frameRes = this.svgRig.renderFrame(svg, {
+      cam: activeCam,
+      ox: originX,
+      oy: originY,
+      grammarMode: this.grammarMode,
+      leftElbow3D,
+      rightElbow3D,
+      nmf: activeNmf,
+      facialMorph: liveFacialMorph,
       currentAnimProgress: this.currentAnimProgress,
       eyeBlinkProgress: this.eyeBlinkProgress,
       isIdle: this.isIdle,
-    });
-  }
-
-  private renderBaseHandLayer(
-    cam: any,
-    ox: number,
-    oy: number,
-    mode: BslBaseHandMode,
-    activeShape: any,
-    activePalm: any,
-    easeT = 1.0,
-    leftElbow3D: Point3D = { x: -66, y: 35, z: -5 },
-    idleBreathY = 0
-  ) {
-    const baseGroup = this.queryAvatarElement('#bsl-layer-base-hand');
-    if (!baseGroup) return;
-    const result = buildBaseHandLayerSvg({
-      cam,
-      ox,
-      oy,
-      mode,
+      wrist,
+      knuckle,
+      tip,
+      prevShape: this.currentPose.shape,
       activeShape,
+      prevPalm: this.currentPose.palm,
       activePalm,
+      baseMode,
       easeT,
-      leftElbow3D,
       idleBreathY,
       targetPose: this.targetPose,
       prevBaseWrist: this.prevBaseWrist,
@@ -1421,28 +1392,12 @@ export class NativeBslInterpreterElement extends HTMLElement {
       prevBasePalm: this.prevBasePalm,
       prevBaseTip: this.prevBaseTip,
     });
-    this.liveBaseForearm = result.liveBaseForearm;
-    this.liveBaseWrist = result.liveBaseWrist;
-    this.liveBaseKnuckle = result.liveBaseKnuckle;
-    this.liveBasePalm = result.liveBasePalm;
-    this.liveBaseTip = result.liveBaseTip;
-    baseGroup.innerHTML = result.html;
-  }
 
-  private renderDominantHandLayer(
-    cam: any,
-    ox: number,
-    oy: number,
-    wrist: Point3D,
-    knuckle: Point3D,
-    tip: Point3D,
-    shape: any,
-    palm: any,
-    rightElbow3D: Point3D = { x: 66, y: 35, z: -5 }
-  ) {
-    const domGroup = this.queryAvatarElement('#bsl-layer-dominant-hand');
-    if (!domGroup) return;
-    domGroup.innerHTML = buildDominantHandLayerSvg(cam, ox, oy, wrist, knuckle, tip, shape, palm, rightElbow3D);
+    this.liveBaseForearm = frameRes.liveBaseForearm;
+    this.liveBaseWrist = frameRes.liveBaseWrist;
+    this.liveBaseKnuckle = frameRes.liveBaseKnuckle;
+    this.liveBasePalm = frameRes.liveBasePalm;
+    this.liveBaseTip = frameRes.liveBaseTip;
   }
 
   private dockBackFromPiP(closeWindow = false) {

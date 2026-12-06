@@ -37,6 +37,12 @@ import {
   worldPointToMediaPipe,
   MP_POSE,
 } from '../src/utils/bslMediaPipeMapper';
+import {
+  solveBlendedHandKinematics,
+  buildFacialMorphStateFromNmf,
+  lerpFacialMorphState,
+} from '../src/components/bsl/bslAvatarMorph';
+import { BslRetainedSvgRig } from '../src/components/bsl/bslRetainedSvgRig';
 
 console.log('🧪 Starting BSL In-Vision Interpreter Verification Harness...\n');
 
@@ -1074,6 +1080,202 @@ assert(
   helloMp.frames[0].poseLandmarks[MP_POSE.RIGHT_SHOULDER].visibility === 1.0 &&
     helloMp.frames[0].poseLandmarks[32].visibility === 0.0,
   'MediaPipe Pose export marks visible upper-body joints (1.0) and hidden lower-body joints (0.0)'
+);
+
+// ---------------------------------------------------------
+// Test 21: Retained Zero-innerHTML SVG Rig, Smooth Handshape & NMF Morphing
+// ---------------------------------------------------------
+console.log('\n21. Testing Retained Zero-innerHTML SVG Rig, Smooth Handshape & NMF Morphing:');
+
+// 21a. Continuous 3D Handshape & 180-degree Palm Orientation Morphing
+const mw = { x: 24, y: 12, z: 16 };
+const mk = { x: 24, y: -14, z: 16 };
+const mt = { x: 24, y: -38, z: 16 };
+const blend0 = solveBlendedHandKinematics(mw, mk, mt, 'flat-closed', 'fist', 'in', 'out', 0.0);
+const blendMid = solveBlendedHandKinematics(mw, mk, mt, 'flat-closed', 'fist', 'in', 'out', 0.5);
+const blend1 = solveBlendedHandKinematics(mw, mk, mt, 'flat-closed', 'fist', 'in', 'out', 1.0);
+assert(
+  blend0.fingerCurl[0] === 0 &&
+    Math.abs(blendMid.fingerCurl[0] - 0.5) < 0.02 &&
+    blend1.fingerCurl[0] === 1,
+  `3D handshape morph blends finger curl smoothly (0 -> ${blendMid.fingerCurl[0].toFixed(2)} -> 1)`
+);
+const midNormLen = Math.hypot(blendMid.palmNormal.x, blendMid.palmNormal.y, blendMid.palmNormal.z);
+assert(
+  Math.abs(midNormLen - 1.0) < 0.02,
+  `180° palm-in -> palm-out flip preserves unit normal cleanly without zero collapse (|n|=${midNormLen.toFixed(3)})`
+);
+
+// 21b. Continuous NMF Eyebrow & Mouth Morpheme Morphing
+const faceNeutral = buildFacialMorphStateFromNmf({ eyebrows: 'neutral', mouth: 'closed', headTilt: 'neutral' }, 0, true);
+const facePuffed = buildFacialMorphStateFromNmf({ eyebrows: 'raised', mouth: 'puffed-cheeks', headTilt: 'neutral' }, 0.5, false);
+const faceTh = buildFacialMorphStateFromNmf({ eyebrows: 'furrowed', mouth: 'th', headTilt: 'neutral' }, 0.5, false);
+const faceMidPuff = lerpFacialMorphState(faceNeutral, facePuffed, 0.5);
+const faceMidTh = lerpFacialMorphState(faceNeutral, faceTh, 0.5);
+assert(
+  faceMidPuff.brow.browDeltaY < -2 &&
+    faceMidPuff.brow.browDeltaY > -5 &&
+    faceMidPuff.mouth.cheekPuffOpacity > 0.25 &&
+    faceMidPuff.mouth.cheekPuffOpacity < 0.4,
+  `NMF morph smoothly interpolates raised eyebrows & puffed cheeks (browY=${faceMidPuff.brow.browDeltaY.toFixed(2)}, puff=${faceMidPuff.mouth.cheekPuffOpacity.toFixed(2)})`
+);
+assert(
+  faceMidTh.brow.browDeltaY > 1 &&
+    faceMidTh.mouth.teethOpacity > 0.4 &&
+    faceMidTh.mouth.tongueOpacity > 0.4,
+  `NMF morph smoothly interpolates furrowed brows & 'th' tongue/teeth morpheme (browY=${faceMidTh.brow.browDeltaY.toFixed(2)})`
+);
+
+// 21c. Retained Zero-innerHTML SVG Rig, Dirty-Layer Skipping & Dynamic Z-Order
+let innerHtmlWrites = 0;
+class MockSvgNode {
+  tagName: string;
+  attrs = new Map<string, string>();
+  children: MockSvgNode[] = [];
+  parentNode: MockSvgNode | null = null;
+  ownerDocument: any;
+  constructor(tag: string, doc: any) {
+    this.tagName = tag;
+    this.ownerDocument = doc;
+  }
+  get firstChild() {
+    return this.children[0] || null;
+  }
+  set innerHTML(_v: string) {
+    innerHtmlWrites++;
+  }
+  get innerHTML() {
+    return '';
+  }
+  setAttribute(k: string, v: string) {
+    this.attrs.set(k, String(v));
+  }
+  getAttribute(k: string) {
+    return this.attrs.get(k) ?? null;
+  }
+  appendChild(child: MockSvgNode) {
+    if (child.parentNode) {
+      const i = child.parentNode.children.indexOf(child);
+      if (i >= 0) child.parentNode.children.splice(i, 1);
+    }
+    child.parentNode = this;
+    this.children.push(child);
+    return child;
+  }
+  removeChild(child: MockSvgNode) {
+    const i = this.children.indexOf(child);
+    if (i >= 0) this.children.splice(i, 1);
+    child.parentNode = null;
+    return child;
+  }
+  querySelector(sel: string): MockSvgNode | null {
+    if (sel.startsWith('#')) {
+      const id = sel.slice(1);
+      for (const c of this.children) {
+        if (c.attrs.get('id') === id) return c;
+        const found = c.querySelector(sel);
+        if (found) return found;
+      }
+    }
+    return null;
+  }
+}
+
+const mockDoc = {
+  createElementNS(_ns: string, tag: string) {
+    return new MockSvgNode(tag, mockDoc);
+  },
+};
+const mockSvg = new MockSvgNode('svg', mockDoc);
+const layerIds = ['bsl-layer-loci', 'bsl-layer-body', 'bsl-layer-head', 'bsl-layer-base-hand', 'bsl-layer-dominant-hand'];
+for (const lid of layerIds) {
+  const g = new MockSvgNode('g', mockDoc);
+  g.setAttribute('id', lid);
+  mockSvg.appendChild(g);
+}
+
+const rig = new BslRetainedSvgRig();
+const baseCam = { yaw: 180, pitch: -8, distance: 360, fov: 60 };
+const restTargetPose = {
+  letter: 'REST',
+  label: 'Ready',
+  rule: 'Rest',
+  isVowel: false,
+  targetTip: { ...DOMINANT_REST_POSE },
+  targetKnuckle: { ...DOMINANT_REST_KNUCKLE },
+  targetWrist: { ...DOMINANT_REST_WRIST },
+  shape: 'flat-closed' as const,
+  palm: 'in' as const,
+};
+
+const commonFrame = {
+  cam: baseCam,
+  ox: 120,
+  oy: 120,
+  grammarMode: 'bsl-natural' as const,
+  leftElbow3D: { x: -64, y: 36, z: -5 },
+  rightElbow3D: { x: 64, y: 36, z: -5 },
+  nmf: { eyebrows: 'neutral' as const, mouth: 'closed' as const, headTilt: 'neutral' as const },
+  facialMorph: faceNeutral,
+  currentAnimProgress: 1,
+  eyeBlinkProgress: 0,
+  isIdle: true,
+  wrist: { ...DOMINANT_REST_WRIST },
+  knuckle: { ...DOMINANT_REST_KNUCKLE },
+  tip: { ...DOMINANT_REST_POSE },
+  prevShape: 'flat-closed' as const,
+  activeShape: 'flat-closed' as const,
+  prevPalm: 'in' as const,
+  activePalm: 'in' as const,
+  baseMode: 'rest' as const,
+  easeT: 1,
+  idleBreathY: 0,
+  targetPose: restTargetPose,
+  prevBaseWrist: { x: -DOMINANT_REST_WRIST.x, y: DOMINANT_REST_WRIST.y, z: DOMINANT_REST_WRIST.z },
+  prevBaseKnuckle: { x: -DOMINANT_REST_KNUCKLE.x, y: DOMINANT_REST_KNUCKLE.y, z: DOMINANT_REST_KNUCKLE.z },
+  prevBasePalm: { x: -38, y: 54, z: 14 },
+  prevBaseTip: { x: -DOMINANT_REST_POSE.x, y: DOMINANT_REST_POSE.y, z: DOMINANT_REST_POSE.z },
+};
+
+// Frame 1: initial mount
+rig.renderFrame(mockSvg as any, commonFrame);
+const allocsAfterMount = rig.getStats().nodeAllocCount;
+
+// Frames 2..21: 20 static idle frames
+for (let f = 0; f < 20; f++) {
+  rig.renderFrame(mockSvg as any, commonFrame);
+}
+const statsStatic = rig.getStats();
+assert(innerHtmlWrites === 0, `Retained SVG rig performs ZERO innerHTML writes across 21 frames (writes=${innerHtmlWrites})`);
+assert(
+  statsStatic.nodeAllocCount === allocsAfterMount && allocsAfterMount > 40,
+  `Zero per-frame DOM node allocations after initial mount (retained nodes=${allocsAfterMount})`
+);
+assert(
+  statsStatic.lociSkipped === 20 && statsStatic.bodySkipped === 20 && statsStatic.headSkipped === 20,
+  `Dirty-checking skipped unchanged loci/body/head layers (skipped=${statsStatic.lociSkipped}/${statsStatic.bodySkipped}/${statsStatic.headSkipped})`
+);
+assert(
+  mockSvg.querySelector('#bsl-layer-dominant-hand')?.getAttribute('filter') === 'url(#bsl-hand-depth-shadow)' &&
+    mockSvg.querySelector('#bsl-layer-base-hand')?.getAttribute('filter') === 'url(#bsl-hand-depth-shadow)',
+  'Pure-SVG depth-separation shadow filter (#bsl-hand-depth-shadow) applied to both signing hands'
+);
+
+// Frame 22: push dominant hand behind base hand in Z so dynamic Z-order swaps cleanly
+rig.renderFrame(mockSvg as any, {
+  ...commonFrame,
+  wrist: { x: 24, y: 20, z: -20 },
+  knuckle: { x: 24, y: 0, z: -20 },
+  tip: { x: 24, y: -18, z: -20 },
+  baseMode: 'vowel-board',
+  prevBaseWrist: { x: -24, y: 20, z: 45 },
+  prevBasePalm: { x: -24, y: 10, z: 48 },
+});
+const statsZ = rig.getStats();
+assert(
+  statsZ.zOrderSwaps >= 1 &&
+    mockSvg.children[mockSvg.children.length - 1].attrs.get('id') === 'bsl-layer-base-hand',
+  `Dynamic hand Z-ordering brings closer hand to front automatically (swaps=${statsZ.zOrderSwaps})`
 );
 
 console.log(`\n==================================================`);

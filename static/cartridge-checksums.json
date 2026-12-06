@@ -1,9 +1,9 @@
 {
   "version": "1.0.0",
   "issuer": "St Joseph's Catholic Primary School Curriculum Authority",
-  "generatedAt": "2026-12-05T19:44:17.655Z",
+  "generatedAt": "2026-12-06T01:40:17.176Z",
   "totalCartridges": 82,
-  "masterChecksum": "bbaf85d69dd5ac212478b63e26b177190034afed0748686b321155ef87c8b961",
+  "masterChecksum": "138000a9f2907a9e53e441e79b3a71798752a135496ccba0a1ae15806c4387b8",
   "cartridges": {
     "acid-alkali-titration": {
       "id": "acid-alkali-titration",
@@ -283,14 +283,14 @@
       "stage": "KS3/KS4 ELECTRONICS & PHYSICS",
       "type": "Sim",
       "astSha256": "b5d55ac8af1d2e6edfa4bd57cef280f0ced36aae74ef57d171e7ecf8fb130877",
-      "svgSha256": "65bbdb1fbef5737de5b702fc4a8344f5df4378862d5106adc54467a32163c283",
+      "svgSha256": "f1f17614b82530701bbf9215509964146aafd80ca5071bafe752f40c21a31eed",
       "astbSha256": "29a5c403466390102e471e3b36c2ac365e3e43dc33aa9d6cd5492078ee5216b6",
       "astbBytes": 20065,
       "astBytes": 21561,
-      "svgBytes": 51007,
+      "svgBytes": 51389,
       "tier": "native",
       "authority": "St Joseph's Catholic Primary School Curriculum Authority",
-      "seal": "77877280aafab8d985cec8018574d6caf45c63720fed3e6e0535e434bfc30d5e",
+      "seal": "d83ff95d08dcba9289d584820277c342c425d9d2f1ce79c8f0ad5a98ee3a399e",
       "certified": true
     },
     "enzyme-denaturation": {
