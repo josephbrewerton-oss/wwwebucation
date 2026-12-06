@@ -1,31 +1,39 @@
-import{b as e}from"./cartridge-vault-Bc21H2XS.js";import{n as t,t as n}from"./curriculumMesh-BR5zQBg_.js";import{n as r,t as i}from"./curriculumSimMapping-D36MBWmC.js";import{G as a}from"./bsl-engine-DSjmjX9F.js";import{n as o,r as s}from"./index-BkuweBcc.js";function c(e){return e?e.replace(/&/g,`&amp;`).replace(/</g,`&lt;`).replace(/>/g,`&gt;`).replace(/"/g,`&quot;`).replace(/'/g,`&#39;`):``}function l(){let l=e(),u=document.createElement(`div`);u.className=`learning-zone-stage`,u.style.cssText=`max-width: 1200px; margin: 0 auto; padding: 2rem 1rem 4rem; color: #0f172a;`;let d=new URLSearchParams(window.location.search),f=(d.get(`stage`)||`All`).replace(/[<>"']/g,``),p=(d.get(`subject`)||`All`).replace(/[<>"']/g,``),m=f||`All`,h=p||`All`,g=(d.get(`q`)||``).slice(0,100),_=d.get(`simOnly`)===`1`,v=d.get(`tab`)===`constellation`?`constellation`:d.get(`tab`)===`simulators`?`simulators`:`curriculum`,y=new Set;function b(){let e=[`Key Stage 1`,`Key Stage 2`,`Key Stage 3`,`Key Stage 4`],t=new Set,r=new Set;n.forEach(n=>{n.stageTitle&&!e.includes(n.stageTitle)&&t.add(n.stageTitle),n.subjectTitle&&r.add(n.subjectTitle)});let i=[`All`,...e,...Array.from(t)],a=[`All`,...Array.from(r).sort()];return m!==`All`&&!i.includes(m)&&t.size>0&&(m=`All`),{stages:i,subjects:a}}function x(){let e=g.toLowerCase().trim();return n.filter(t=>{if(m!==`All`&&t.stageTitle!==m||h!==`All`&&t.subjectTitle!==h||_&&!r(t.topicId,t.topicTitle,t.subjectTitle))return!1;if(e){let n=t.topicTitle.toLowerCase().includes(e),r=t.subjectTitle.toLowerCase().includes(e),i=t.axiom.toLowerCase().includes(e),a=t.cognitiveTrap.toLowerCase().includes(e),o=t.csn.toLowerCase().includes(e),s=(t.countryOrRegion||``).toLowerCase().includes(e)||(t.packTitle||``).toLowerCase().includes(e),c=t.lessons.some(t=>t.title.toLowerCase().includes(e));if(!n&&!r&&!i&&!a&&!o&&!s&&!c)return!1}return!0})}function S(){return n.filter(e=>r(e.topicId,e.topicTitle,e.subjectTitle)!==null).length}function C(){return n.reduce((e,t)=>e+(t.lessons?.length||0),0)}function w(e){if(!(`speechSynthesis`in window))return;window.speechSynthesis.cancel(),a({subtitle:e,isSpeaking:!0});let t=new SpeechSynthesisUtterance(e);t.rate=.9,t.pitch=1,t.lang=`en-GB`,t.onend=()=>a({isSpeaking:!1}),t.onerror=()=>a({isSpeaking:!1}),window.speechSynthesis.speak(t)}function T(){let e=n.length,t=S(),r=C();return`
+import{b as e}from"./cartridge-vault-Bc21H2XS.js";import{n as t,t as n}from"./curriculumMesh-BYI84ECM.js";import{n as r,t as i}from"./curriculumSimMapping-D36MBWmC.js";import{G as a}from"./bsl-engine-DSjmjX9F.js";import{n as o,r as s}from"./index--35RksTL.js";function c(e){return e?e.replace(/&/g,`&amp;`).replace(/</g,`&lt;`).replace(/>/g,`&gt;`).replace(/"/g,`&quot;`).replace(/'/g,`&#39;`):``}function l(){let l=e(),u=document.createElement(`div`);u.className=`learning-zone-stage`,u.style.cssText=`max-width: 1200px; margin: 0 auto; padding: 2rem 1rem 4rem; color: #0f172a;`;let d=new URLSearchParams(window.location.search),f=(d.get(`stage`)||`All`).replace(/[<>"']/g,``),p=(d.get(`subject`)||`All`).replace(/[<>"']/g,``),m=f||`All`,h=p||`All`,g=(d.get(`q`)||``).slice(0,100),_=d.get(`simOnly`)===`1`,v=d.get(`tab`)===`constellation`?`constellation`:d.get(`tab`)===`simulators`?`simulators`:`curriculum`,y=new Set;function b(){let e=[`Key Stage 1`,`Key Stage 2`,`Key Stage 3`,`Key Stage 4`],t=new Set,r=new Set;n.forEach(n=>{n.stageTitle&&!e.includes(n.stageTitle)&&t.add(n.stageTitle),n.subjectTitle&&r.add(n.subjectTitle)});let i=[`All`,...e,...Array.from(t)],a=[`All`,...Array.from(r).sort()];return m!==`All`&&!i.includes(m)&&t.size>0&&(m=`All`),{stages:i,subjects:a}}function x(){let e=g.toLowerCase().trim();return n.filter(t=>{if(m!==`All`&&t.stageTitle!==m||h!==`All`&&t.subjectTitle!==h||_&&!r(t.topicId,t.topicTitle,t.subjectTitle))return!1;if(e){let n=t.topicTitle.toLowerCase().includes(e),r=t.subjectTitle.toLowerCase().includes(e),i=t.axiom.toLowerCase().includes(e),a=t.cognitiveTrap.toLowerCase().includes(e),o=t.csn.toLowerCase().includes(e),s=(t.countryOrRegion||``).toLowerCase().includes(e)||(t.packTitle||``).toLowerCase().includes(e),c=t.lessons.some(t=>t.title.toLowerCase().includes(e));if(!n&&!r&&!i&&!a&&!o&&!s&&!c)return!1}return!0})}function S(){return n.filter(e=>r(e.topicId,e.topicTitle,e.subjectTitle)!==null).length}function C(){return n.reduce((e,t)=>e+(t.lessons?.length||0),0)}function w(e){if(!(`speechSynthesis`in window))return;window.speechSynthesis.cancel(),a({subtitle:e,isSpeaking:!0});let t=new SpeechSynthesisUtterance(e);t.rate=.9,t.pitch=1,t.lang=`en-GB`,t.onend=()=>a({isSpeaking:!1}),t.onerror=()=>a({isSpeaking:!1}),window.speechSynthesis.speak(t)}function T(){let e=n.length,t=S(),r=C();return`
       <section style="margin-bottom: 2rem;">
         <div style="display:flex; align-items:center; gap:8px; margin-bottom:0.75rem;">
-          <a href="${l}" style="font-size:0.82rem; color:#64748b; text-decoration:none; font-weight:600;">&larr; Home</a>
+          <a href="${l}" style="font-size:0.82rem; color:#475569; text-decoration:none; font-weight:600;">&larr; Home</a>
           <span style="color:#cbd5e1;">/</span>
-          <span style="font-size:0.82rem; color:#0284c7; font-weight:700;">📖 Learning Zone</span>
+          <span style="font-size:0.82rem; color:#0369a1; font-weight:700;">📖 Learning Zone</span>
         </div>
 
         <div style="display:flex; justify-content:space-between; align-items:flex-start; flex-wrap:wrap; gap:16px;">
           <div style="max-width:760px;">
             <div style="display:flex; align-items:center; gap:10px; margin-bottom:6px;">
               <span style="font-size:1.6rem;">📚</span>
-              <span style="font-size:0.75rem; font-weight:800; color:#0284c7; text-transform:uppercase; letter-spacing:0.06em;">
-                St Joseph's Curriculum Library &bull; Oak National Curriculum
+              <span style="font-size:0.75rem; font-weight:800; color:#0369a1; text-transform:uppercase; letter-spacing:0.06em;">
+                Expandable Curriculum Library &bull; UK National Curriculum + Your Custom Packs
               </span>
             </div>
             <h1 style="font-size:2.25rem; font-weight:800; color:#0f172a; margin:0 0 8px 0; letter-spacing:-0.02em;">
-              National Curriculum Learning Zone
+              Curriculum Learning Zone
             </h1>
-            <p style="font-size:1rem; color:#475569; margin:0; line-height:1.6;">
-              Structured unit pathways across Key Stages 1 to 4. Every topic includes the core big idea, a step-by-step worked method, common mistakes to avoid, and matching interactive labs.
+            <p style="font-size:1rem; color:#475569; margin:0 0 12px 0; line-height:1.6;">
+              Browse pre-loaded Key Stage 1–4 units—or expand this library without limits by importing your own school CSV/JSON syllabus, overseas Ministry packs, or AI-authored lessons.
             </p>
+            <div style="display:flex; gap:8px; flex-wrap:wrap;">
+              <a href="${l}curriculum-studio?tab=overseas" style="padding:7px 14px; border-radius:8px; background:#0369a1; color:#ffffff; font-weight:800; font-size:0.82rem; text-decoration:none;">
+                + Add School / National Syllabus &rarr;
+              </a>
+              <a href="${l}curriculum-studio" style="padding:7px 14px; border-radius:8px; background:#f0f9ff; border:1px solid #bae6fd; color:#0369a1; font-weight:700; font-size:0.82rem; text-decoration:none;">
+                ⚡ Draft New Lesson with AI
+              </a>
+            </div>
           </div>
 
           <!-- Stats Counter Card -->
           <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:12px; padding:12px 18px; display:flex; gap:20px; align-items:center;">
             <div>
-              <div style="font-size:1.35rem; font-weight:800; color:#0284c7; line-height:1;">${e}</div>
+              <div style="font-size:1.35rem; font-weight:800; color:#0369a1; line-height:1;">${e}</div>
               <div style="font-size:0.7rem; font-weight:700; color:#64748b; text-transform:uppercase;">Curriculum Topics</div>
             </div>
             <div style="width:1px; height:28px; background:#e2e8f0;"></div>
@@ -44,13 +52,13 @@ import{b as e}from"./cartridge-vault-Bc21H2XS.js";import{n as t,t as n}from"./cu
         <!-- Navigation Tabs Bar -->
         <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-top:1.5rem; border-bottom:1px solid #e2e8f0; padding-bottom:12px; flex-wrap:wrap;">
           <div style="display:flex; gap:8px; flex-wrap:wrap;">
-            <button type="button" id="tab-btn-curriculum" style="padding:8px 18px; border-radius:8px; font-weight:700; font-size:0.86rem; cursor:pointer; border:1px solid ${v===`curriculum`?`#0284c7`:`#cbd5e1`}; background:${v===`curriculum`?`#0284c7`:`#ffffff`}; color:${v===`curriculum`?`#ffffff`:`#334155`};">
+            <button type="button" id="tab-btn-curriculum" style="padding:8px 18px; border-radius:8px; font-weight:700; font-size:0.86rem; cursor:pointer; border:1px solid ${v===`curriculum`?`#0369a1`:`#cbd5e1`}; background:${v===`curriculum`?`#0369a1`:`#ffffff`}; color:${v===`curriculum`?`#ffffff`:`#334155`};">
               📖 Units &amp; Lessons (${e})
             </button>
-            <button type="button" id="tab-btn-simulators" style="padding:8px 18px; border-radius:8px; font-weight:700; font-size:0.86rem; cursor:pointer; border:1px solid ${v===`simulators`?`#0284c7`:`#cbd5e1`}; background:${v===`simulators`?`#0284c7`:`#ffffff`}; color:${v===`simulators`?`#ffffff`:`#334155`};">
+            <button type="button" id="tab-btn-simulators" style="padding:8px 18px; border-radius:8px; font-weight:700; font-size:0.86rem; cursor:pointer; border:1px solid ${v===`simulators`?`#0369a1`:`#cbd5e1`}; background:${v===`simulators`?`#0369a1`:`#ffffff`}; color:${v===`simulators`?`#ffffff`:`#334155`};">
               🎮 Interactive Labs (${t})
             </button>
-            <button type="button" id="tab-btn-constellation" style="padding:8px 18px; border-radius:8px; font-weight:700; font-size:0.86rem; cursor:pointer; border:1px solid ${v===`constellation`?`#0284c7`:`#cbd5e1`}; background:${v===`constellation`?`#0284c7`:`#ffffff`}; color:${v===`constellation`?`#ffffff`:`#334155`};">
+            <button type="button" id="tab-btn-constellation" style="padding:8px 18px; border-radius:8px; font-weight:700; font-size:0.86rem; cursor:pointer; border:1px solid ${v===`constellation`?`#0369a1`:`#cbd5e1`}; background:${v===`constellation`?`#0369a1`:`#ffffff`}; color:${v===`constellation`?`#ffffff`:`#334155`};">
               ✨ Topic Map
             </button>
           </div>
@@ -104,7 +112,7 @@ import{b as e}from"./cartridge-vault-Bc21H2XS.js";import{n as t,t as n}from"./cu
         <div style="display:flex; justify-content:space-between; align-items:center; margin-top:10px; font-size:0.78rem; color:#64748b;">
           <span>Showing <strong>${e}</strong> curriculum units matching current filter</span>
           ${m!==`All`||h!==`All`||g||_?`
-            <button type="button" id="reset-filters-btn" style="background:none; border:none; color:#0284c7; font-weight:700; cursor:pointer; text-decoration:underline;">
+            <button type="button" id="reset-filters-btn" style="background:none; border:none; color:#0369a1; font-weight:700; cursor:pointer; text-decoration:underline;">
               Reset all filters
             </button>
           `:``}
@@ -160,7 +168,7 @@ import{b as e}from"./cartridge-vault-Bc21H2XS.js";import{n as t,t as n}from"./cu
               <span>${n?`📊 Interactive Drill`:`🎯 Practice Lab`}</span>
             </a>
             ${t?`
-              <a href="${l}player?preset=${t.presetId}" title="${c(t.label)}" style="padding:6px 14px; border-radius:6px; background:#0284c7; color:#ffffff; text-decoration:none; font-weight:700; font-size:0.78rem; display:inline-flex; align-items:center; gap:6px;">
+              <a href="${l}player?preset=${t.presetId}" title="${c(t.label)}" style="padding:6px 14px; border-radius:6px; background:#0369a1; color:#ffffff; text-decoration:none; font-weight:700; font-size:0.78rem; display:inline-flex; align-items:center; gap:6px;">
                 <span>${t.icon} ${c(t.label)}</span> &rarr;
               </a>
             `:``}
@@ -178,7 +186,7 @@ import{b as e}from"./cartridge-vault-Bc21H2XS.js";import{n as t,t as n}from"./cu
         </div>
 
         <!-- 2. Step-by-Step Method / Reasoning Scaffold -->
-        <div style="margin-bottom:12px; background:#f8fafc; border-left:3px solid #0284c7; padding:10px 14px; border-radius:0 8px 8px 0;">
+        <div style="margin-bottom:12px; background:#f8fafc; border-left:3px solid #0369a1; padding:10px 14px; border-radius:0 8px 8px 0;">
           <div style="font-size:0.76rem; font-weight:800; color:#0f172a; text-transform:uppercase; letter-spacing:0.04em; margin-bottom:3px;">
             📋 2. Step-by-Step Method &amp; Reasoning
           </div>
@@ -208,7 +216,7 @@ import{b as e}from"./cartridge-vault-Bc21H2XS.js";import{n as t,t as n}from"./cu
         <!-- Lessons Accordion -->
         ${o?`
           <div style="border-top:1px solid #f1f5f9; padding-top:10px; margin-top:8px;">
-            <button type="button" class="toggle-lessons-btn" data-urn="${e.urn}" style="background:none; border:none; font-size:0.8rem; font-weight:700; color:#0284c7; cursor:pointer; padding:0; display:inline-flex; align-items:center; gap:4px;">
+            <button type="button" class="toggle-lessons-btn" data-urn="${e.urn}" style="background:none; border:none; font-size:0.8rem; font-weight:700; color:#0369a1; cursor:pointer; padding:0; display:inline-flex; align-items:center; gap:4px;">
               <span>${a?`▼`:`▶`} View ${e.lessons.length} Constituent Oak Lessons</span>
             </button>
 
@@ -266,7 +274,7 @@ import{b as e}from"./cartridge-vault-Bc21H2XS.js";import{n as t,t as n}from"./cu
                     ${e.axiom.slice(0,110)}...
                   </p>
                 </div>
-                <a href="${l}player?preset=${t.presetId}" style="display:block; text-align:center; padding:8px 12px; border-radius:6px; background:#0284c7; color:#ffffff; font-weight:700; font-size:0.82rem; text-decoration:none;">
+                <a href="${l}player?preset=${t.presetId}" style="display:block; text-align:center; padding:8px 12px; border-radius:6px; background:#0369a1; color:#ffffff; font-weight:700; font-size:0.82rem; text-decoration:none;">
                   Open Interactive Lab &rarr;
                 </a>
               </div>
@@ -359,7 +367,7 @@ import{b as e}from"./cartridge-vault-Bc21H2XS.js";import{n as t,t as n}from"./cu
                 <p style="font-size:0.86rem; color:#64748b; margin:0 0 1rem 0;">
                   No topics match your current filter selection. Try clearing your search or picking 'All' Key Stages.
                 </p>
-                <button type="button" id="empty-reset-btn" style="padding:6px 14px; border-radius:6px; background:#0284c7; color:#fff; border:none; font-weight:700; font-size:0.82rem; cursor:pointer;">
+                <button type="button" id="empty-reset-btn" style="padding:6px 14px; border-radius:6px; background:#0369a1; color:#fff; border:none; font-weight:700; font-size:0.82rem; cursor:pointer;">
                   Clear All Filters
                 </button>
               </div>

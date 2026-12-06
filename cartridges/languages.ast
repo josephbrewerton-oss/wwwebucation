@@ -1,61 +1,220 @@
 (:scene :id "languages" :type "Sim" :oak-id "OAK-KS2-MFL-001" :oak-unit "ks2-languages-mfl-polyglot-studio" :title "MFL & Polyglot Studio: Spanish, French & Latin" :stage "KS2/KS3 MFL" :duration 18.0
   (:vars (
-    (:var :name "personIndex" :val 0 :min 0 :max 5 :step 1 :label "Grammatical Person (1sg–3pl)")
-    (:var :name "langIdx"     :val 0 :min 0 :max 2 :step 1 :label "Language (0=ES, 1=FR, 2=LA)")
-    (:var :name "verbIdx"     :val 0 :min 0 :max 3 :step 1 :label "Verb Family (0–3)")
-    (:var :name "showPronoun" :val true :label "Show Subject Pronoun")
+    (:var :name "studioMode"     :val 0 :min 0 :max 2 :step 1 :label "Studio Mode (0=Verbs, 1=Phrases, 2=Quiz)")
+    (:var :name "langIdx"        :val 0 :min 0 :max 2 :step 1 :label "Language (0=ES, 1=FR, 2=LA)")
+    (:var :name "verbIdx"        :val 0 :min 0 :max 5 :step 1 :label "Verb (0–3 Regular, 4=To Be, 5=To Have)")
+    (:var :name "tenseIdx"       :val 0 :min 0 :max 2 :step 1 :label "Tense (0=Present, 1=Past, 2=Future)")
+    (:var :name "personIndex"    :val 0 :min 0 :max 5 :step 1 :label "Grammatical Person (1sg–3pl)")
+    (:var :name "showPronoun"    :val true :label "Show Subject Pronoun")
+    (:var :name "phraseIdx"      :val 0 :min 0 :max 7 :step 1 :label "Built-in Phrase Index")
+    (:var :name "hostPhraseMode" :val 0 :min 0 :max 1 :step 1 :label "Host Phrase Override Active")
+    (:var :name "hTheme"         :val "Greetings")
+    (:var :name "hEn"            :val "Good morning! How are you?")
+    (:var :name "hEs"            :val "¡Buenos días! ¿Cómo estás?")
+    (:var :name "hEsPhon"        :val "BWEH-nohs DEE-ahs! KOH-moh eh-STAHS?")
+    (:var :name "hFr"            :val "Bonjour ! Comment ça va ?")
+    (:var :name "hFrPhon"        :val "bohn-ZHOOR! koh-mahn sah vah?")
+    (:var :name "hLa"            :val "Salvē! Quōmodo valēs?")
+    (:var :name "hLaPhon"        :val "SAHL-way! KWOH-moh-doh WAH-lays?")
+    (:var :name "hNote"          :val "Spanish uses inverted punctuation (¡ ¿) at the start of questions and exclamations.")
+    (:var :name "quizIdx"        :val 0 :min 0 :max 5 :step 1 :label "Listening Quiz Question Index")
+    (:var :name "quizPicked"     :val -1 :min -1 :max 3 :step 1 :label "Selected Quiz Option (-1=None)")
+    (:var :name "quizScore"      :val 0 :min 0 :max 99 :step 1 :label "Listening Quiz Score")
+    (:var :name "quizStreak"     :val 0 :min 0 :max 99 :step 1 :label "Listening Quiz Streak")
+    (:var :name "quizRevealText" :val false :label "Reveal Written Prompt in Quiz")
   ))
   (:inputs (
+    (:slider :var "studioMode"  :label "Studio Mode (0: Verbs & Tenses, 1: Phrases, 2: Listening Quiz)" :min 0 :max 2 :step 1)
     (:slider :var "langIdx"     :label "Language (0: Spanish, 1: French, 2: Latin)" :min 0 :max 2 :step 1)
-    (:slider :var "verbIdx"     :label "Verb (0: Sing, 1: Love, 2: Carry, 3: Speak/Call)" :min 0 :max 3 :step 1)
+    (:slider :var "verbIdx"     :label "Verb (0: Sing, 1: Love, 2: Carry, 3: Speak, 4: To Be, 5: To Have)" :min 0 :max 5 :step 1)
+    (:slider :var "tenseIdx"    :label "Tense (0: Present, 1: Past, 2: Future)" :min 0 :max 2 :step 1)
     (:slider :var "personIndex" :label "Grammatical Person (1st sg to 3rd pl)" :min 0 :max 5 :step 1)
     (:switch :var "showPronoun" :label "Display Subject Pronoun (Compare Pro-Drop)")
   ))
   (:computed (
-    (:name "pIdx" :expr "Math.max(0, Math.min(5, Math.round(vars.personIndex || 0)))")
-    (:name "lIdx" :expr "Math.max(0, Math.min(2, Math.round(vars.langIdx || 0)))")
-    (:name "vIdx" :expr "Math.max(0, Math.min(3, Math.round(vars.verbIdx || 0)))")
-    (:name "activeStem" :expr "[['cant', 'am', 'port', 'habl'], ['chant', 'aim', 'port', 'parl'], ['cant', 'am', 'port', 'voc']][Math.max(0, Math.min(2, Math.round(vars.langIdx || 0)))][Math.max(0, Math.min(3, Math.round(vars.verbIdx || 0)))]")
-    (:name "activeInf" :expr "[['cantar', 'amar', 'portar', 'hablar'], ['chanter', 'aimer', 'porter', 'parler'], ['cantāre', 'amāre', 'portāre', 'vocāre']][Math.max(0, Math.min(2, Math.round(vars.langIdx || 0)))][Math.max(0, Math.min(3, Math.round(vars.verbIdx || 0)))]")
-    (:name "activeSuffix" :expr "[['o', 'as', 'a', 'amos', 'áis', 'an'], ['e', 'es', 'e', 'ons', 'ez', 'ent'], ['ō', 'ās', 'at', 'āmus', 'ātis', 'ant']][Math.max(0, Math.min(2, Math.round(vars.langIdx || 0)))][Math.max(0, Math.min(5, Math.round(vars.personIndex || 0)))]")
-    (:name "rawPronoun" :expr "[['Yo', 'Tú', 'Él / Ella', 'Nosotros', 'Vosotros', 'Ellos'], [((Math.max(0, Math.min(3, Math.round(vars.verbIdx || 0))) === 1) ? 'J’' : 'Je'), 'Tu', 'Il / Elle', 'Nous', 'Vous', 'Ils / Elles'], ['Ego', 'Tū', 'Is / Ea', 'Nōs', 'Vōs', 'Iī / Eae']][Math.max(0, Math.min(2, Math.round(vars.langIdx || 0)))][Math.max(0, Math.min(5, Math.round(vars.personIndex || 0)))]")
-    (:name "enVerb" :expr "[['sing', 'sing', 'sings', 'sing', 'sing', 'sing'], ['love', 'love', 'loves', 'love', 'love', 'love'], ['carry', 'carry', 'carries', 'carry', 'carry', 'carry'], [vars.lIdx === 2 ? 'call' : 'speak', vars.lIdx === 2 ? 'call' : 'speak', vars.lIdx === 2 ? 'calls' : 'speaks', vars.lIdx === 2 ? 'call' : 'speak', vars.lIdx === 2 ? 'call' : 'speak', vars.lIdx === 2 ? 'call' : 'speak']][vars.vIdx][vars.pIdx]")
-    (:name "shortPronoun" :expr "[['Yo', 'Tú', 'Él', 'Nosotros', 'Vosotros', 'Ellos'], [vars.vIdx === 1 ? 'J’' : 'Je', 'Tu', 'Il', 'Nous', 'Vous', 'Ils'], ['Ego', 'Tū', 'Is', 'Nōs', 'Vōs', 'Iī']][vars.lIdx][vars.pIdx]")
-    (:name "assembledWord" :expr "vars.lIdx === 1 ? (vars.shortPronoun === 'J’' ? (vars.shortPronoun + vars.activeStem + vars.activeSuffix) : (vars.shortPronoun + ' ' + vars.activeStem + vars.activeSuffix)) : (vars.showPronoun ? (vars.shortPronoun + ' ' + vars.activeStem + vars.activeSuffix) : (vars.activeStem + vars.activeSuffix))")
-    (:name "spokenForm" :expr "vars.assembledWord + '. English: ' + ['I', 'You', 'He or she', 'We', 'You all', 'They'][vars.pIdx] + ' ' + vars.enVerb + '.'")
+    (:name "sMode"   :expr "Math.max(0, Math.min(2, Math.round(vars.studioMode || 0)))")
+    (:name "lIdx"    :expr "Math.max(0, Math.min(2, Math.round(vars.langIdx || 0)))")
+    (:name "vIdx"    :expr "Math.max(0, Math.min(5, Math.round(vars.verbIdx || 0)))")
+    (:name "tIdx"    :expr "Math.max(0, Math.min(2, Math.round(vars.tenseIdx || 0)))")
+    (:name "pIdx"    :expr "Math.max(0, Math.min(5, Math.round(vars.personIndex || 0)))")
+    (:name "phIdx"   :expr "Math.max(0, Math.min(7, Math.round(vars.phraseIdx || 0)))")
+    (:name "qIdx"    :expr "Math.max(0, Math.min(5, Math.round(vars.quizIdx || 0)))")
+    (:name "ttsLang" :expr "['es-ES', 'fr-FR', 'it-IT'][vars.lIdx]")
+
+    ;; Regular Stems & Infinitives (0..5)
+    (:name "activeInf" :expr "[['cantar', 'amar', 'portar', 'hablar', 'ser', 'tener'], ['chanter', 'aimer', 'porter', 'parler', 'être', 'avoir'], ['cantāre', 'amāre', 'portāre', 'vocāre', 'esse', 'habēre']][vars.lIdx][vars.vIdx]")
+    (:name "isIrreg"   :expr "vars.vIdx >= 4")
+    (:name "regStem"   :expr "[['cant', 'am', 'port', 'habl', 'ser', 'ten'], ['chant', 'aim', 'port', 'parl', 'êtr', 'av'], ['cant', 'am', 'port', 'voc', 'es', 'hab']][vars.lIdx][vars.vIdx]")
+
+    ;; Regular endings by [lang][tense][person]
+    (:name "regSuffix" :expr "[[['o', 'as', 'a', 'amos', 'áis', 'an'], ['é', 'aste', 'ó', 'amos', 'asteis', 'aron'], ['aré', 'arás', 'ará', 'aremos', 'aréis', 'arán']], [['e', 'es', 'e', 'ons', 'ez', 'ent'], ['ais', 'ais', 'ait', 'ions', 'iez', 'aient'], ['erai', 'eras', 'era', 'erons', 'erez', 'eront']], [['ō', 'ās', 'at', 'āmus', 'ātis', 'ant'], ['ābam', 'ābās', 'ābat', 'ābāmus', 'ābātis', 'ābant'], ['ābō', 'ābis', 'ābit', 'ābimus', 'ābitis', 'ābunt']]][vars.lIdx][vars.tIdx][vars.pIdx]")
+
+    ;; Irregular full verb forms: verb 4 (to be) and verb 5 (to have) by [verb4or5][lang][tense][person]
+    (:name "irregForm" :expr "[[[['soy', 'eres', 'es', 'somos', 'sois', 'son'], ['fui', 'fuiste', 'fue', 'fuimos', 'fuisteis', 'fueron'], ['seré', 'serás', 'será', 'seremos', 'seréis', 'serán']], [['suis', 'es', 'est', 'sommes', 'êtes', 'sont'], ['étais', 'étais', 'était', 'étions', 'étiez', 'étaient'], ['serai', 'seras', 'sera', 'serons', 'serez', 'seront']], [['sum', 'es', 'est', 'sumus', 'estis', 'sunt'], ['eram', 'erās', 'erat', 'erāmus', 'erātis', 'erant'], ['erō', 'eris', 'erit', 'erimus', 'eritis', 'erunt']]], [[['tengo', 'tienes', 'tiene', 'tenemos', 'tenéis', 'tienen'], ['tuve', 'tuviste', 'tuvo', 'tuvimos', 'tuvisteis', 'tuvieron'], ['tendré', 'tendrás', 'tendrá', 'tendremos', 'tendréis', 'tendrán']], [['ai', 'as', 'a', 'avons', 'avez', 'ont'], ['avais', 'avais', 'avait', 'avions', 'aviez', 'avaient'], ['aurai', 'auras', 'aura', 'aurons', 'aurez', 'auront']], [['habeō', 'habēs', 'habet', 'habēmus', 'habētis', 'habent'], ['habēbam', 'habēbās', 'habēbat', 'habēbāmus', 'habēbātis', 'habēbant'], ['habēbō', 'habēbis', 'habēbit', 'habēbimus', 'habēbitis', 'habēbunt']]]][vars.vIdx >= 5 ? 1 : 0][vars.lIdx][vars.tIdx][vars.pIdx]")
+
+    (:name "verbCoreForm" :expr "vars.isIrreg ? vars.irregForm : (vars.regStem + vars.regSuffix)")
+
+    ;; French elision check (J' before vowel-initial French forms)
+    (:name "frNeedsElision" :expr "vars.lIdx === 1 && vars.pIdx === 0 && (vars.vIdx === 1 || vars.vIdx === 5 || (vars.vIdx === 4 && vars.tIdx === 1))")
+    (:name "rawPronoun"     :expr "[['Yo', 'Tú', 'Él / Ella', 'Nosotros', 'Vosotros', 'Ellos'], [vars.frNeedsElision ? 'J’' : 'Je', 'Tu', 'Il / Elle', 'Nous', 'Vous', 'Ils / Elles'], ['Ego', 'Tū', 'Is / Ea', 'Nōs', 'Vōs', 'Iī / Eae']][vars.lIdx][vars.pIdx]")
+    (:name "shortPronoun"   :expr "[['Yo', 'Tú', 'Él', 'Nosotros', 'Vosotros', 'Ellos'], [vars.frNeedsElision ? 'J’' : 'Je', 'Tu', 'Il', 'Nous', 'Vous', 'Ils'], ['Ego', 'Tū', 'Is', 'Nōs', 'Vōs', 'Iī']][vars.lIdx][vars.pIdx]")
+
+    (:name "assembledWord" :expr "vars.lIdx === 1 ? (vars.frNeedsElision ? ('J’' + vars.verbCoreForm) : (vars.shortPronoun + ' ' + vars.verbCoreForm)) : (vars.showPronoun ? (vars.shortPronoun + ' ' + vars.verbCoreForm) : vars.verbCoreForm)")
+
+    ;; English translation by [verb][tense][person]
+    (:name "enVerbPhrase" :expr "[[['I sing', 'You sing', 'He / She sings', 'We sing', 'You all sing', 'They sing'], ['I sang', 'You sang', 'He / She sang', 'We sang', 'You all sang', 'They sang'], ['I will sing', 'You will sing', 'He / She will sing', 'We will sing', 'You all will sing', 'They will sing']], [['I love', 'You love', 'He / She loves', 'We love', 'You all love', 'They love'], ['I loved', 'You loved', 'He / She loved', 'We loved', 'You all loved', 'They loved'], ['I will love', 'You will love', 'He / She will love', 'We will love', 'You all will love', 'They will love']], [['I carry', 'You carry', 'He / She carries', 'We carry', 'You all carry', 'They carry'], ['I carried', 'You carried', 'He / She carried', 'We carried', 'You all carried', 'They carried'], ['I will carry', 'You will carry', 'He / She will carry', 'We will carry', 'You all will carry', 'They will carry']], [[vars.lIdx === 2 ? 'I call' : 'I speak', vars.lIdx === 2 ? 'You call' : 'You speak', vars.lIdx === 2 ? 'He / She calls' : 'He / She speaks', vars.lIdx === 2 ? 'We call' : 'We speak', vars.lIdx === 2 ? 'You all call' : 'You all speak', vars.lIdx === 2 ? 'They call' : 'They speak'], [vars.lIdx === 2 ? 'I called' : 'I spoke', vars.lIdx === 2 ? 'You called' : 'You spoke', vars.lIdx === 2 ? 'He / She called' : 'He / She spoke', vars.lIdx === 2 ? 'We called' : 'We spoke', vars.lIdx === 2 ? 'You all called' : 'You all spoke', vars.lIdx === 2 ? 'They called' : 'They spoke'], [vars.lIdx === 2 ? 'I will call' : 'I will speak', vars.lIdx === 2 ? 'You will call' : 'You will speak', vars.lIdx === 2 ? 'He / She will call' : 'He / She will speak', vars.lIdx === 2 ? 'We will call' : 'We will speak', vars.lIdx === 2 ? 'You all will call' : 'You all will speak', vars.lIdx === 2 ? 'They will call' : 'They will speak']], [['I am', 'You are', 'He / She is', 'We are', 'You all are', 'They are'], ['I was', 'You were', 'He / She was', 'We were', 'You all were', 'They were'], ['I will be', 'You will be', 'He / She will be', 'We will be', 'You all will be', 'They will be']], [['I have', 'You have', 'He / She has', 'We have', 'You all have', 'They have'], ['I had', 'You had', 'He / She had', 'We had', 'You all had', 'They had'], ['I will have', 'You will have', 'He / She will have', 'We will have', 'You all will have', 'They will have']]][vars.vIdx][vars.tIdx][vars.pIdx]")
+
+    (:name "nativeSpeakText"  :expr "vars.assembledWord")
+    (:name "englishSpeakText" :expr "vars.enVerbPhrase")
+
+    ;; ==================== MODE 1: PHRASES (Built-in 8 + Host SET_VARS Override) ====================
+    (:name "curTheme"  :expr "vars.hostPhraseMode === 1 ? vars.hTheme : ['Greetings', 'Greetings', 'Classroom', 'Classroom', 'Daily Life', 'Daily Life', 'Numbers & Time', 'Numbers & Time'][vars.phIdx]")
+    (:name "curEn"     :expr "vars.hostPhraseMode === 1 ? vars.hEn : ['Good morning! How are you?', 'My name is Maria.', 'Can you repeat more slowly?', 'Thank you very much!', 'I would like some water, please.', 'I like music and science.', 'One, two, three, four, five.', 'What time is it? It is nine o’clock.'][vars.phIdx]")
+    (:name "curEs"     :expr "vars.hostPhraseMode === 1 ? vars.hEs : ['¡Buenos días! ¿Cómo estás?', 'Me llamo María.', '¿Puedes repetir más despacio?', '¡Muchas gracias!', 'Quisiera agua, por favor.', 'Me gustan la música y la ciencia.', 'Uno, dos, tres, cuatro, cinco.', '¿Qué hora es? Son las nueve.'][vars.phIdx]")
+    (:name "curEsPhon" :expr "vars.hostPhraseMode === 1 ? vars.hEsPhon : ['BWEH-nohs DEE-ahs! KOH-moh eh-STAHS?', 'meh YAH-moh mah-REE-ah', 'PWEH-dehs reh-peh-TEER mahs deh-SPAH-syoh?', 'MOO-chahs GRAH-syahs!', 'kee-SYEH-rah AH-gwah, pohr fah-BOHR', 'meh GOO-stahn lah MOO-see-kah ee lah SYEHN-syah', 'OO-noh, dohs, trehs, KWAH-troh, SEEN-koh', 'keh OH-rah ehs? sohn lahs NWEH-beh'][vars.phIdx]")
+    (:name "curFr"     :expr "vars.hostPhraseMode === 1 ? vars.hFr : ['Bonjour ! Comment ça va ?', 'Je m’appelle Marie.', 'Peux-tu répéter plus lentement ?', 'Merci beaucoup !', 'Je voudrais de l’eau, s’il vous plaît.', 'J’aime la musique et les sciences.', 'Un, deux, trois, quatre, cinq.', 'Quelle heure est-il ? Il est neuf heures.'][vars.phIdx]")
+    (:name "curFrPhon" :expr "vars.hostPhraseMode === 1 ? vars.hFrPhon : ['bohn-ZHOOR! koh-mahn sah vah?', 'zhuh mah-PEHL mah-REE', 'puh-too ray-pay-TAY ploo lahn-tuh-MAHN?', 'mehr-SEE boh-KOO!', 'zhuh voo-DREH duh LOH, seel voo PLEH', 'zhem lah moo-ZEEK ay lay SYAHNS', 'uhn, duh, trwah, KAH-truh, sank', 'kehl uhr eh-TEEL? eel eh nuhf UHR'][vars.phIdx]")
+    (:name "curLa"     :expr "vars.hostPhraseMode === 1 ? vars.hLa : ['Salvē! Quōmodo valēs?', 'Mihi nōmen est Maria.', 'Potesne lentē repetere?', 'Grātiās tibi agō!', 'Aquam velim, quaesō.', 'Mūsicam et scientiam amō.', 'Ūnus, duo, trēs, quattuor, quīnque.', 'Quota hōra est? Hōra nōna est.'][vars.phIdx]")
+    (:name "curLaPhon" :expr "vars.hostPhraseMode === 1 ? vars.hLaPhon : ['SAHL-way! KWOH-moh-doh WAH-lays?', 'MEE-hee NOH-men est mah-REE-ah', 'poh-TES-neh LEN-tay reh-PEH-teh-reh?', 'GRAH-tee-ahs TEE-bee AH-goh!', 'AH-kwahm WEH-lim, KWY-soh', 'MOO-see-kahm et skee-EN-tee-ahm AH-moh', 'OO-noos, DOO-oh, trays, KWAHT-too-ohr, KWEEN-kweh', 'KWOH-tah HOH-rah est? HOH-rah NOH-nah est'][vars.phIdx]")
+    (:name "curNote"   :expr "vars.hostPhraseMode === 1 ? vars.hNote : ['Spanish uses inverted punctuation (¡ ¿) at the start of questions and exclamations.', 'Reflexive verbs: Spanish me llamo and French je m’appelle literally mean I call myself.', 'In Latin, attach -ne to the first word to turn a statement into a yes/no question.', 'Latin grātia (grace/thanks) directly produces Spanish gracias and English gratitude.', 'Look at aqua → agua → eau: three stages of sound evolution from Latin to modern French!', 'Spanish uses gustan (plural) when two things are pleasing to you.', 'Latin numerals power English science prefixes: uni-, duo-, tri-, quad-, quint-!', 'Latin hōra nōna (ninth hour) is the origin of both Catholic None and English noon!'][vars.phIdx]")
+
+    (:name "activePhraseNative" :expr "[vars.curEs, vars.curFr, vars.curLa][vars.lIdx]")
+    (:name "activePhrasePhon"   :expr "[vars.curEsPhon, vars.curFrPhon, vars.curLaPhon][vars.lIdx]")
+
+    ;; ==================== MODE 2: LISTENING & RECOGNITION DRILL (6 Questions) ====================
+    (:name "quizSpeakText" :expr "[[ '¡Buenos días! ¿Cómo estás?', '¡Muchas gracias!', 'Quisiera agua, por favor.', 'Uno, dos, tres, cuatro, cinco.', '¿Qué hora es? Son las nueve.', 'Comprendo la lección.' ], [ 'Bonjour ! Comment ça va ?', 'Merci beaucoup !', 'Je voudrais de l’eau, s’il vous plaît.', 'Un, deux, trois, quatre, cinq.', 'Quelle heure est-il ? Il est neuf heures.', 'Je comprends la leçon.' ], [ 'Salvē! Quōmodo valēs?', 'Grātiās tibi agō!', 'Aquam velim, quaesō.', 'Ūnus, duo, trēs, quattuor, quīnque.', 'Quota hōra est? Hōra nōna est.', 'Lēctiōnem intellegō.' ]][vars.lIdx][vars.qIdx]")
+    (:name "quizCorrectIdx" :expr "[0, 1, 2, 3, 1, 0][vars.qIdx]")
+    (:name "quizOpt0" :expr "['A. Good morning! How are you?', 'A. I have a question.', 'A. My name is Maria.', 'A. Monday, Tuesday, Wednesday.', 'A. I live in England.', 'A. I understand the lesson.'][vars.qIdx]")
+    (:name "quizOpt1" :expr "['B. Thank you very much!', 'B. Thank you very much!', 'B. What time is it?', 'B. I like music and science.', 'B. What time is it? It is nine o’clock.', 'B. Can you repeat more slowly?'][vars.qIdx]")
+    (:name "quizOpt2" :expr "['C. I would like some water, please.', 'C. Goodnight, see you tomorrow.', 'C. I would like some water, please.', 'C. My friend is kind and brave.', 'C. We study mathematics every day.', 'C. Where is the library?'][vars.qIdx]")
+    (:name "quizOpt3" :expr "['D. What time is it?', 'D. We sing together.', 'D. Can you repeat more slowly?', 'D. One, two, three, four, five.', 'D. Thank you very much!', 'D. Good morning! How are you?'][vars.qIdx]")
+    (:name "quizExplain" :expr "['¡Buenos días! / Bonjour! / Salvē! are classic everyday greetings.', 'Gracias / Merci / Grātiās express gratitude — linked to English grace & gratitude.', 'Agua / Eau / Aqua all descend from Latin aqua (water, aquatic, aquarium).', 'Latin numerals ūnus–quīnque give Spanish uno–cinco and French un–cinq.', 'Hora / Heure / Hōra give English hour — hōra nōna gives noon!', 'Comprendo / Comprends / Intellegō mean I understand the lesson.'][vars.qIdx]")
   ))
   (:gestures (
-    (:clickable :target "#lang-card-0"       :set-var "langIdx"     :val 0 :tone "523.25")
-    (:clickable :target "#lang-card-1"       :set-var "langIdx"     :val 1 :tone "587.33")
-    (:clickable :target "#lang-card-2"       :set-var "langIdx"     :val 2 :tone "659.25")
-    (:clickable :target "#verb-btn-0"        :set-var "verbIdx"     :val 0 :tone "440")
-    (:clickable :target "#verb-btn-1"        :set-var "verbIdx"     :val 1 :tone "493.88")
-    (:clickable :target "#verb-btn-2"        :set-var "verbIdx"     :val 2 :tone "523.25")
-    (:clickable :target "#verb-btn-3"        :set-var "verbIdx"     :val 3 :tone "587.33")
-    (:clickable :target "#person-btn-0"      :set-var "personIndex" :val 0 :tone "392")
-    (:clickable :target "#person-btn-1"      :set-var "personIndex" :val 1 :tone "440")
-    (:clickable :target "#person-btn-2"      :set-var "personIndex" :val 2 :tone "493.88")
-    (:clickable :target "#person-btn-3"      :set-var "personIndex" :val 3 :tone "523.25")
-    (:clickable :target "#person-btn-4"      :set-var "personIndex" :val 4 :tone "587.33")
-    (:clickable :target "#person-btn-5"      :set-var "personIndex" :val 5 :tone "659.25")
-    (:clickable :target "#btn-prev-person"   :step-var "personIndex" :delta -1 :tone "392")
-    (:clickable :target "#btn-next-person"   :step-var "personIndex" :delta 1  :tone "523.25")
+    ;; Studio Mode Tabs
+    (:clickable :target "#mode-tab-0" :set-var "studioMode" :val 0 :tone "523.25")
+    (:clickable :target "#mode-tab-1" :set-var "studioMode" :val 1 :tone "587.33")
+    (:clickable :target "#mode-tab-2" :set-var "studioMode" :val 2 :tone "659.25")
+
+    ;; Language Selector Cards
+    (:clickable :target "#lang-card-0" :set-var "langIdx" :val 0 :tone "523.25")
+    (:clickable :target "#lang-card-1" :set-var "langIdx" :val 1 :tone "587.33")
+    (:clickable :target "#lang-card-2" :set-var "langIdx" :val 2 :tone "659.25")
+
+    ;; Mode 0: Verbs (0..5), Tenses (0..2), Persons (0..5), Pro-drop & Speech
+    (:clickable :target "#verb-btn-0" :set-var "verbIdx" :val 0 :tone "440")
+    (:clickable :target "#verb-btn-1" :set-var "verbIdx" :val 1 :tone "493.88")
+    (:clickable :target "#verb-btn-2" :set-var "verbIdx" :val 2 :tone "523.25")
+    (:clickable :target "#verb-btn-3" :set-var "verbIdx" :val 3 :tone "587.33")
+    (:clickable :target "#verb-btn-4" :set-var "verbIdx" :val 4 :tone "659.25")
+    (:clickable :target "#verb-btn-5" :set-var "verbIdx" :val 5 :tone "698.46")
+
+    (:clickable :target "#tense-btn-0" :set-var "tenseIdx" :val 0 :tone "523.25")
+    (:clickable :target "#tense-btn-1" :set-var "tenseIdx" :val 1 :tone "587.33")
+    (:clickable :target "#tense-btn-2" :set-var "tenseIdx" :val 2 :tone "659.25")
+
+    (:clickable :target "#person-btn-0" :set-var "personIndex" :val 0 :tone "392")
+    (:clickable :target "#person-btn-1" :set-var "personIndex" :val 1 :tone "440")
+    (:clickable :target "#person-btn-2" :set-var "personIndex" :val 2 :tone "493.88")
+    (:clickable :target "#person-btn-3" :set-var "personIndex" :val 3 :tone "523.25")
+    (:clickable :target "#person-btn-4" :set-var "personIndex" :val 4 :tone "587.33")
+    (:clickable :target "#person-btn-5" :set-var "personIndex" :val 5 :tone "659.25")
+    (:clickable :target "#btn-prev-person" :step-var "personIndex" :delta -1 :tone "392")
+    (:clickable :target "#btn-next-person" :step-var "personIndex" :delta 1  :tone "523.25")
     (:clickable :target "#btn-toggle-pronoun" :toggle-var "showPronoun" :tone "493.88")
-    (:clickable :target "#btn-speak-form"    :speak-var "spokenForm" :tone "523.25,659.25")
-    (:clickable :target "#assembled-word-btn" :speak-var "spokenForm" :tone "523.25,659.25")
-    (:key       :code "ArrowLeft"            :step-var "personIndex" :delta -1 :tone "392")
-    (:key       :code "ArrowRight"           :step-var "personIndex" :delta 1  :tone "523.25")
+
+    (:clickable :target "#btn-speak-form"     :speak-var "nativeSpeakText" :speak-lang-var "ttsLang" :speak-rate 0.94 :tone "523.25,659.25")
+    (:clickable :target "#assembled-word-btn" :speak-var "nativeSpeakText" :speak-lang-var "ttsLang" :speak-rate 0.94 :tone "523.25,659.25")
+    (:clickable :target "#btn-speak-slow"     :speak-var "nativeSpeakText" :speak-lang-var "ttsLang" :speak-rate 0.68 :tone "440")
+    (:clickable :target "#btn-speak-en"       :speak-var "englishSpeakText" :speak-lang "en-GB" :speak-rate 0.96 :tone "587.33")
+
+    ;; Mode 1: Phrase Studio Controls & Parallel Language Cards
+    (:clickable :target "#btn-prev-phrase" :tone "392"
+      :steps (
+        (:set-var "hostPhraseMode" :val 0)
+        (:set-var "phraseIdx" :val-expr "(vars.phIdx + 7) % 8")
+      ))
+    (:clickable :target "#btn-next-phrase" :tone "523.25"
+      :steps (
+        (:set-var "hostPhraseMode" :val 0)
+        (:set-var "phraseIdx" :val-expr "(vars.phIdx + 1) % 8")
+      ))
+    (:clickable :target "#btn-phrase-speak" :speak-var "activePhraseNative" :speak-lang-var "ttsLang" :speak-rate 0.94 :tone "523.25,659.25")
+    (:clickable :target "#btn-phrase-slow"  :speak-var "activePhraseNative" :speak-lang-var "ttsLang" :speak-rate 0.65 :tone "440")
+    (:clickable :target "#btn-phrase-en"    :speak-var "curEn" :speak-lang "en-GB" :speak-rate 0.96 :tone "587.33")
+
+    (:clickable :target "#phrase-cmp-0" :set-var "langIdx" :val 0 :speak-var "curEs" :speak-lang "es-ES" :speak-rate 0.92 :tone "523.25")
+    (:clickable :target "#phrase-cmp-1" :set-var "langIdx" :val 1 :speak-var "curFr" :speak-lang "fr-FR" :speak-rate 0.92 :tone "587.33")
+    (:clickable :target "#phrase-cmp-2" :set-var "langIdx" :val 2 :speak-var "curLa" :speak-lang "it-IT" :speak-rate 0.88 :tone "659.25")
+
+    ;; Mode 2: Listening & Recognition Quiz Controls
+    (:clickable :target "#btn-quiz-play" :speak-var "quizSpeakText" :speak-lang-var "ttsLang" :speak-rate 0.94 :tone "523.25")
+    (:clickable :target "#btn-quiz-slow" :speak-var "quizSpeakText" :speak-lang-var "ttsLang" :speak-rate 0.65 :tone "440")
+    (:clickable :target "#btn-quiz-peek" :toggle-var "quizRevealText" :tone "493.88")
+    (:clickable :target "#btn-quiz-next" :tone "587.33"
+      :steps (
+        (:set-var "quizIdx" :val-expr "(vars.qIdx + 1) % 6")
+        (:set-var "quizPicked" :val -1)
+        (:set-var "quizRevealText" :val false)
+      ))
+    (:clickable :target "#btn-quiz-reset" :tone "392"
+      :steps (
+        (:set-var "quizIdx" :val 0)
+        (:set-var "quizPicked" :val -1)
+        (:set-var "quizScore" :val 0)
+        (:set-var "quizStreak" :val 0)
+        (:set-var "quizRevealText" :val false)
+      ))
+
+    (:clickable :target "#quiz-opt-0" :if "vars.quizPicked === -1"
+      :steps (
+        (:set-var "quizPicked" :val 0)
+        (:if "vars.quizCorrectIdx === 0"
+          (:seq (:set-var "quizScore" :val-expr "vars.quizScore + 1") (:set-var "quizStreak" :val-expr "vars.quizStreak + 1") (:tone "523.25,659.25,783.99"))
+          (:seq (:set-var "quizStreak" :val 0) (:tone "220,196")))
+      ))
+    (:clickable :target "#quiz-opt-1" :if "vars.quizPicked === -1"
+      :steps (
+        (:set-var "quizPicked" :val 1)
+        (:if "vars.quizCorrectIdx === 1"
+          (:seq (:set-var "quizScore" :val-expr "vars.quizScore + 1") (:set-var "quizStreak" :val-expr "vars.quizStreak + 1") (:tone "523.25,659.25,783.99"))
+          (:seq (:set-var "quizStreak" :val 0) (:tone "220,196")))
+      ))
+    (:clickable :target "#quiz-opt-2" :if "vars.quizPicked === -1"
+      :steps (
+        (:set-var "quizPicked" :val 2)
+        (:if "vars.quizCorrectIdx === 2"
+          (:seq (:set-var "quizScore" :val-expr "vars.quizScore + 1") (:set-var "quizStreak" :val-expr "vars.quizStreak + 1") (:tone "523.25,659.25,783.99"))
+          (:seq (:set-var "quizStreak" :val 0) (:tone "220,196")))
+      ))
+    (:clickable :target "#quiz-opt-3" :if "vars.quizPicked === -1"
+      :steps (
+        (:set-var "quizPicked" :val 3)
+        (:if "vars.quizCorrectIdx === 3"
+          (:seq (:set-var "quizScore" :val-expr "vars.quizScore + 1") (:set-var "quizStreak" :val-expr "vars.quizStreak + 1") (:tone "523.25,659.25,783.99"))
+          (:seq (:set-var "quizStreak" :val 0) (:tone "220,196")))
+      ))
+
+    ;; Keyboard shortcuts
+    (:key :code "ArrowLeft"  :if "vars.sMode === 0" :step-var "personIndex" :delta -1 :tone "392")
+    (:key :code "ArrowRight" :if "vars.sMode === 0" :step-var "personIndex" :delta 1  :tone "523.25")
+    (:key :code "ArrowLeft"  :if "vars.sMode === 1" :tone "392" :steps ((:set-var "hostPhraseMode" :val 0) (:set-var "phraseIdx" :val-expr "(vars.phIdx + 7) % 8")))
+    (:key :code "ArrowRight" :if "vars.sMode === 1" :tone "523.25" :steps ((:set-var "hostPhraseMode" :val 0) (:set-var "phraseIdx" :val-expr "(vars.phIdx + 1) % 8")))
+    (:key :code "Digit1" :if "vars.sMode === 2 && vars.quizPicked === -1" :steps ((:set-var "quizPicked" :val 0) (:if "vars.quizCorrectIdx === 0" (:seq (:set-var "quizScore" :val-expr "vars.quizScore + 1") (:set-var "quizStreak" :val-expr "vars.quizStreak + 1") (:tone "523.25,659.25,783.99")) (:seq (:set-var "quizStreak" :val 0) (:tone "220,196")))))
+    (:key :code "Digit2" :if "vars.sMode === 2 && vars.quizPicked === -1" :steps ((:set-var "quizPicked" :val 1) (:if "vars.quizCorrectIdx === 1" (:seq (:set-var "quizScore" :val-expr "vars.quizScore + 1") (:set-var "quizStreak" :val-expr "vars.quizStreak + 1") (:tone "523.25,659.25,783.99")) (:seq (:set-var "quizStreak" :val 0) (:tone "220,196")))))
+    (:key :code "Digit3" :if "vars.sMode === 2 && vars.quizPicked === -1" :steps ((:set-var "quizPicked" :val 2) (:if "vars.quizCorrectIdx === 2" (:seq (:set-var "quizScore" :val-expr "vars.quizScore + 1") (:set-var "quizStreak" :val-expr "vars.quizStreak + 1") (:tone "523.25,659.25,783.99")) (:seq (:set-var "quizStreak" :val 0) (:tone "220,196")))))
+    (:key :code "Digit4" :if "vars.sMode === 2 && vars.quizPicked === -1" :steps ((:set-var "quizPicked" :val 3) (:if "vars.quizCorrectIdx === 3" (:seq (:set-var "quizScore" :val-expr "vars.quizScore + 1") (:set-var "quizStreak" :val-expr "vars.quizStreak + 1") (:tone "523.25,659.25,783.99")) (:seq (:set-var "quizStreak" :val 0) (:tone "220,196")))))
   ))
   (:subtitles (
-    (:start 0.00 :end 0.30 :en "Welcome to the Polyglot Conjugation Studio. Tap Spanish, French, or Latin above and spin the verb wheel to see how one stem builds six grammatical forms." :es "Bienvenido al Estudio Políglota. Toca español, francés o latín y gira la rueda verbal para construir las seis formas.")
-    (:start 0.30 :end 0.65 :en "Notice the morphology pattern: strip the infinitive ending (-ar, -er, or -āre) to reveal the stem, then attach the person ending." :es "Observa la morfología: quita la terminación del infinitivo para hallar la raíz y añade la terminación personal.")
+    (:start 0.00 :end 0.30 :en "Welcome to the MFL & Latin Language Studio. Switch between Verbs & Tenses, Everyday Phrases, and the Listening Quiz while comparing Spanish, French, and Latin." :es "Bienvenido al Estudio de Idiomas. Cambia entre Verbos y Tiempos, Frases Cotidianas y el Test de Audición comparando español, francés y latín.")
+    (:start 0.30 :end 0.65 :en "Compare Present, Past, and Future tenses across regular verbs and essential irregulars (To Be and To Have), and tap Slow Study to hear every syllable." :es "Compara presente, pasado y futuro en verbos regulares e irregulares (ser y tener), y pulsa Lento para escuchar cada sílaba.")
     (:start 0.65 :end 1.00 :en "Spanish and Latin are pro-drop languages because each ending is pronounced clearly. French requires subject pronouns because -e, -es, and -ent are silent!" :es "El español y el latín pueden omitir el pronombre porque cada terminación suena distinta. El francés lo necesita porque -e, -es y -ent son mudas.")
   ))
   (:keyframes (
-    (:t 0.00 :title "1. Compare 3 Languages" :rule "Switch live between Spanish (-ar), French (-er), and Classical Latin (-āre).")
-    (:t 0.35 :title "2. Stem + Person Ending" :rule "Strip the infinitive suffix to isolate the stem, then attach one of six person endings.")
+    (:t 0.00 :title "1. Compare 3 Languages" :rule "Switch live between Spanish (es-ES), French (fr-FR), and Classical Latin with native speech synthesis.")
+    (:t 0.35 :title "2. Stems, Tenses & Irregulars" :rule "Explore Present, Past, and Future tenses across regular paradigms plus essential irregular verbs (to be, to have).")
     (:t 0.70 :title "3. Pro-Drop vs French Pronouns" :rule "Spanish & Latin encode the subject in audible endings; French keeps je/tu/il because final -e/-es/-ent are silent.")
-    (:t 1.00 :title "4. Latin-to-English Cognates" :rule "Over 60% of academic English connects back to Latin and Romance roots (cantāre → chant, portāre → portable).")
+    (:t 1.00 :title "4. Phrases, Listening & Cognates" :rule "Practise everyday dialogues with Slow Study audio and test listening comprehension in Mode 3.")
   ))
   (:interactive (
     (:checkpoint :t 0.35
@@ -75,7 +234,22 @@
       :explanation "Latin 'portāre' (to carry) gives English 'portable', 'transport', 'import', and 'export'—sharing the exact same stem 'port-'!")
   ))
   (:bindings (
-    ;; Language card active highlight
+    ;; Studio Mode Tab Highlight & Panel Visibility
+    (:target "#mode-tab-0-bg"  :attr "fill"    :expr "vars.sMode === 0 ? '#0369a1' : '#1e293b'")
+    (:target "#mode-tab-0-bg"  :attr "stroke"  :expr "vars.sMode === 0 ? '#38bdf8' : '#334155'")
+    (:target "#mode-tab-0-txt" :attr "fill"    :expr "vars.sMode === 0 ? '#ffffff' : '#cbd5e1'")
+    (:target "#mode-tab-1-bg"  :attr "fill"    :expr "vars.sMode === 1 ? '#0369a1' : '#1e293b'")
+    (:target "#mode-tab-1-bg"  :attr "stroke"  :expr "vars.sMode === 1 ? '#38bdf8' : '#334155'")
+    (:target "#mode-tab-1-txt" :attr "fill"    :expr "vars.sMode === 1 ? '#ffffff' : '#cbd5e1'")
+    (:target "#mode-tab-2-bg"  :attr "fill"    :expr "vars.sMode === 2 ? '#0369a1' : '#1e293b'")
+    (:target "#mode-tab-2-bg"  :attr "stroke"  :expr "vars.sMode === 2 ? '#38bdf8' : '#334155'")
+    (:target "#mode-tab-2-txt" :attr "fill"    :expr "vars.sMode === 2 ? '#ffffff' : '#cbd5e1'")
+
+    (:target "#panel-conjugation" :attr "display" :expr "vars.sMode === 0 ? 'inline' : 'none'")
+    (:target "#panel-phrases"     :attr "display" :expr "vars.sMode === 1 ? 'inline' : 'none'")
+    (:target "#panel-quiz"        :attr "display" :expr "vars.sMode === 2 ? 'inline' : 'none'")
+
+    ;; Universal Language Cards
     (:target "#lang-card-0-bg" :attr "fill"   :expr "vars.lIdx === 0 ? '#1e3a8a' : '#0f172a'")
     (:target "#lang-card-0-bg" :attr "stroke" :expr "vars.lIdx === 0 ? '#38bdf8' : '#334155'")
     (:target "#lang-card-1-bg" :attr "fill"   :expr "vars.lIdx === 1 ? '#1e3a8a' : '#0f172a'")
@@ -83,12 +257,11 @@
     (:target "#lang-card-2-bg" :attr "fill"   :expr "vars.lIdx === 2 ? '#4c1d95' : '#0f172a'")
     (:target "#lang-card-2-bg" :attr "stroke" :expr "vars.lIdx === 2 ? '#c084fc' : '#334155'")
 
-    ;; Live infinitive previews on the 3 language cards for the active verb family
-    (:target "#lang-card-0-ex" :attr "textContent" :expr "['cantar', 'amar', 'portar', 'hablar'][vars.vIdx]")
-    (:target "#lang-card-1-ex" :attr "textContent" :expr "['chanter', 'aimer', 'porter', 'parler'][vars.vIdx]")
-    (:target "#lang-card-2-ex" :attr "textContent" :expr "['cantāre', 'amāre', 'portāre', 'vocāre'][vars.vIdx]")
+    (:target "#lang-card-0-ex" :attr "textContent" :expr "['cantar', 'amar', 'portar', 'hablar', 'ser', 'tener'][vars.vIdx]")
+    (:target "#lang-card-1-ex" :attr "textContent" :expr "['chanter', 'aimer', 'porter', 'parler', 'être', 'avoir'][vars.vIdx]")
+    (:target "#lang-card-2-ex" :attr "textContent" :expr "['cantāre', 'amāre', 'portāre', 'vocāre', 'esse', 'habēre'][vars.vIdx]")
 
-    ;; Verb family active highlight
+    ;; Mode 0: Verb buttons (0..5)
     (:target "#verb-btn-0-bg" :attr "fill"   :expr "vars.vIdx === 0 ? '#0369a1' : '#1e293b'")
     (:target "#verb-btn-0-bg" :attr "stroke" :expr "vars.vIdx === 0 ? '#38bdf8' : '#334155'")
     (:target "#verb-btn-1-bg" :attr "fill"   :expr "vars.vIdx === 1 ? '#0369a1' : '#1e293b'")
@@ -97,12 +270,27 @@
     (:target "#verb-btn-2-bg" :attr "stroke" :expr "vars.vIdx === 2 ? '#38bdf8' : '#334155'")
     (:target "#verb-btn-3-bg" :attr "fill"   :expr "vars.vIdx === 3 ? '#0369a1' : '#1e293b'")
     (:target "#verb-btn-3-bg" :attr "stroke" :expr "vars.vIdx === 3 ? '#38bdf8' : '#334155'")
+    (:target "#verb-btn-4-bg" :attr "fill"   :expr "vars.vIdx === 4 ? '#6d28d9' : '#1e293b'")
+    (:target "#verb-btn-4-bg" :attr "stroke" :expr "vars.vIdx === 4 ? '#c084fc' : '#6b21a8'")
+    (:target "#verb-btn-5-bg" :attr "fill"   :expr "vars.vIdx === 5 ? '#6d28d9' : '#1e293b'")
+    (:target "#verb-btn-5-bg" :attr "stroke" :expr "vars.vIdx === 5 ? '#c084fc' : '#6b21a8'")
 
-    ;; Rotating conjugation wheel pointer & center stem
-    (:target "#wheel-pointer"  :attr "transform"   :expr "'rotate(' + ([-58, -98, -142, 58, 98, 142][vars.pIdx]) + ')'")
-    (:target "#wheel-stem-txt" :attr "textContent" :expr "vars.activeStem + '-'")
+    ;; Mode 0: Tense buttons (0..2)
+    (:target "#tense-btn-0-bg"  :attr "fill"   :expr "vars.tIdx === 0 ? '#0369a1' : '#1e293b'")
+    (:target "#tense-btn-0-bg"  :attr "stroke" :expr "vars.tIdx === 0 ? '#38bdf8' : '#334155'")
+    (:target "#tense-btn-0-txt" :attr "fill"   :expr "vars.tIdx === 0 ? '#ffffff' : '#cbd5e1'")
+    (:target "#tense-btn-1-bg"  :attr "fill"   :expr "vars.tIdx === 1 ? '#0369a1' : '#1e293b'")
+    (:target "#tense-btn-1-bg"  :attr "stroke" :expr "vars.tIdx === 1 ? '#38bdf8' : '#334155'")
+    (:target "#tense-btn-1-txt" :attr "fill"   :expr "vars.tIdx === 1 ? '#ffffff' : '#cbd5e1'")
+    (:target "#tense-btn-2-bg"  :attr "fill"   :expr "vars.tIdx === 2 ? '#0369a1' : '#1e293b'")
+    (:target "#tense-btn-2-bg"  :attr "stroke" :expr "vars.tIdx === 2 ? '#38bdf8' : '#334155'")
+    (:target "#tense-btn-2-txt" :attr "fill"   :expr "vars.tIdx === 2 ? '#ffffff' : '#cbd5e1'")
 
-    ;; 6 Person wheel nodes active styling
+    ;; Mode 0: Wheel & Persons
+    (:target "#wheel-pointer"   :attr "transform"   :expr "'rotate(' + ([-58, -98, -142, 58, 98, 142][vars.pIdx]) + ')'")
+    (:target "#wheel-stem-txt"  :attr "textContent" :expr "vars.isIrreg ? vars.activeInf : (vars.regStem + '-')")
+    (:target "#wheel-tense-tag" :attr "textContent" :expr "['PRESENT', 'PAST', 'FUTURE'][vars.tIdx]")
+
     (:target "#person-btn-0-bg"  :attr "fill" :expr "vars.pIdx === 0 ? '#f59e0b' : '#1e293b'")
     (:target "#person-btn-0-txt" :attr "fill" :expr "vars.pIdx === 0 ? '#0f172a' : '#cbd5e1'")
     (:target "#person-btn-1-bg"  :attr "fill" :expr "vars.pIdx === 1 ? '#f59e0b' : '#1e293b'")
@@ -116,21 +304,68 @@
     (:target "#person-btn-5-bg"  :attr "fill" :expr "vars.pIdx === 5 ? '#f59e0b' : '#1e293b'")
     (:target "#person-btn-5-txt" :attr "fill" :expr "vars.pIdx === 5 ? '#0f172a' : '#cbd5e1'")
 
-    ;; Morphology Builder header, pronoun toggle & tiles
-    (:target "#builder-header-txt"     :attr "textContent" :expr "['SPANISH', 'FRENCH', 'CLASSICAL LATIN'][vars.lIdx] + ' PRESENT — ' + vars.activeInf.toUpperCase() + ' (' + ['TO SING', 'TO LOVE', 'TO CARRY', (vars.lIdx === 2 ? 'TO CALL' : 'TO SPEAK')][vars.vIdx] + ')'")
+    ;; Mode 0: Morphology Builder & Assembled Hero
+    (:target "#builder-header-txt"     :attr "textContent" :expr "['SPANISH', 'FRENCH', 'CLASSICAL LATIN'][vars.lIdx] + ' ' + ['PRESENT', 'PAST', 'FUTURE'][vars.tIdx] + ' — ' + vars.activeInf.toUpperCase() + ' (' + ['TO SING', 'TO LOVE', 'TO CARRY', (vars.lIdx === 2 ? 'TO CALL' : 'TO SPEAK'), 'TO BE', 'TO HAVE'][vars.vIdx] + ')'")
     (:target "#btn-toggle-pronoun-txt" :attr "textContent" :expr "vars.lIdx === 1 ? 'Pronoun: REQUIRED' : (vars.showPronoun ? 'Pronoun: SHOWN' : 'Pronoun: DROPPED')")
     (:target "#btn-toggle-pronoun-bg"  :attr "stroke"      :expr "vars.lIdx === 1 ? '#f59e0b' : (vars.showPronoun ? '#38bdf8' : '#34d399')")
     (:target "#pronoun-display"        :attr "textContent" :expr "(vars.lIdx === 1 || vars.showPronoun) ? vars.rawPronoun : '(dropped)'")
     (:target "#pronoun-display"        :attr "opacity"     :expr "(vars.lIdx === 1 || vars.showPronoun) ? '1' : '0.45'")
-    (:target "#stem-display"           :attr "textContent" :expr "vars.activeStem + '-'")
-    (:target "#suffix-display"         :attr "textContent" :expr "'-' + vars.activeSuffix")
+    (:target "#stem-tile-label"        :attr "textContent" :expr "vars.isIrreg ? 'INFINITIVE' : 'VERB STEM'")
+    (:target "#stem-display"           :attr "textContent" :expr "vars.isIrreg ? vars.activeInf : (vars.regStem + '-')")
+    (:target "#suffix-tile-label"      :attr "textContent" :expr "vars.isIrreg ? 'IRREGULAR FORM' : 'PERSON ENDING'")
+    (:target "#suffix-display"         :attr "textContent" :expr "vars.isIrreg ? vars.irregForm : ('-' + vars.regSuffix)")
 
-    ;; Assembled phrase & English translation
     (:target "#assembled-form-txt"    :attr "textContent" :expr "vars.assembledWord")
-    (:target "#assembled-meaning-txt" :attr "textContent" :expr "'English: \"' + ['I', 'You', 'He / She', 'We', 'You all', 'They'][vars.pIdx] + ' ' + [['sing', 'sing', 'sings', 'sing', 'sing', 'sing'], ['love', 'love', 'loves', 'love', 'love', 'love'], ['carry', 'carry', 'carries', 'carry', 'carry', 'carry'], [vars.lIdx === 2 ? 'call' : 'speak', vars.lIdx === 2 ? 'call' : 'speak', vars.lIdx === 2 ? 'calls' : 'speaks', vars.lIdx === 2 ? 'call' : 'speak', vars.lIdx === 2 ? 'call' : 'speak', vars.lIdx === 2 ? 'call' : 'speak']][vars.vIdx][vars.pIdx] + '\" • ' + ['1st singular', '2nd singular', '3rd singular', '1st plural', '2nd plural', '3rd plural'][vars.pIdx]")
+    (:target "#assembled-meaning-txt" :attr "textContent" :expr "'English: \"' + vars.enVerbPhrase + '\" • ' + ['Present', 'Past', 'Future'][vars.tIdx] + ' • ' + ['1st singular', '2nd singular', '3rd singular', '1st plural', '2nd plural', '3rd plural'][vars.pIdx]")
+    (:target "#btn-speak-native-txt"  :attr "textContent" :expr "'🔊 Hear ' + ['Spanish', 'French', 'Latin'][vars.lIdx] + ' (1.0×)'")
 
-    ;; Etymology & grammar insight
-    (:target "#cognate-line-txt" :attr "textContent" :expr "['Latin Root: cantāre → English Cognates: chant, canticle, incantation', 'Latin Root: amāre → English Cognates: amiable, amity, amateur', 'Latin Root: portāre → English Cognates: portable, transport, export', 'Latin Root: vocāre / fābulārī → English: vocal, parlour, fable'][vars.vIdx]")
-    (:target "#grammar-rule-txt" :attr "textContent" :expr "vars.lIdx === 1 ? 'French rule: -e, -es, -ent are silent in speech, so subject pronouns are mandatory!' : (vars.lIdx === 2 ? 'Latin rule: Inflected ending -' + vars.activeSuffix + ' carries person & number directly.' : 'Spanish pro-drop: -' + vars.activeSuffix + ' signals the subject, so the pronoun is optional.')")
+    (:target "#cognate-line-txt" :attr "textContent" :expr "['Latin Root: cantāre → English Cognates: chant, canticle, incantation', 'Latin Root: amāre → English Cognates: amiable, amity, amateur', 'Latin Root: portāre → English Cognates: portable, transport, export', 'Latin Root: vocāre / fābulārī → English: vocal, parlour, fable', 'Latin Root: esse → English Cognates: essence, essential, future (futūrus)', 'Latin Root: habēre → English Cognates: habit, habitat, exhibit, prohibit'][vars.vIdx]")
+    (:target "#grammar-rule-txt" :attr "textContent" :expr "vars.isIrreg ? ('Irregular verb alert: ' + vars.activeInf + ' shifts stems across persons and tenses — listen & repeat to build fluency!') : (vars.lIdx === 1 ? 'French rule: -e, -es, -ent are silent in speech, so subject pronouns are mandatory!' : (vars.lIdx === 2 ? 'Latin rule: Inflected ending -' + vars.regSuffix + ' carries person, number, and tense directly.' : 'Spanish pro-drop: -' + vars.regSuffix + ' signals who is acting, so the subject pronoun is optional.'))")
+
+    ;; Mode 1: Phrase Studio Bindings
+    (:target "#phrase-theme-badge"  :attr "textContent" :expr "vars.hostPhraseMode === 1 ? ('STUDIO PHRASE • THEME: ' + String(vars.curTheme).toUpperCase()) : ('THEME: ' + String(vars.curTheme).toUpperCase() + ' • PHRASE ' + (vars.phIdx + 1) + ' / 8')")
+    (:target "#phrase-lang-label"   :attr "textContent" :expr "'ACTIVE LANGUAGE: ' + ['SPANISH (ES-ES)', 'FRENCH (FR-FR)', 'CLASSICAL & ECCLESIASTICAL LATIN'][vars.lIdx]")
+    (:target "#phrase-native-txt"   :attr "textContent" :expr "vars.activePhraseNative")
+    (:target "#phrase-phonetic-txt" :attr "textContent" :expr "'/ ' + vars.activePhrasePhon + ' /'")
+    (:target "#phrase-english-txt"  :attr "textContent" :expr "'English: \"' + vars.curEn + '\"'")
+
+    (:target "#phrase-cmp-0-bg"   :attr "fill"        :expr "vars.lIdx === 0 ? '#172554' : '#0f172a'")
+    (:target "#phrase-cmp-0-bg"   :attr "stroke"      :expr "vars.lIdx === 0 ? '#38bdf8' : '#334155'")
+    (:target "#phrase-cmp-1-bg"   :attr "fill"        :expr "vars.lIdx === 1 ? '#172554' : '#0f172a'")
+    (:target "#phrase-cmp-1-bg"   :attr "stroke"      :expr "vars.lIdx === 1 ? '#38bdf8' : '#334155'")
+    (:target "#phrase-cmp-2-bg"   :attr "fill"        :expr "vars.lIdx === 2 ? '#3b0764' : '#0f172a'")
+    (:target "#phrase-cmp-2-bg"   :attr "stroke"      :expr "vars.lIdx === 2 ? '#c084fc' : '#334155'")
+    (:target "#phrase-cmp-es-txt" :attr "textContent" :expr "vars.curEs")
+    (:target "#phrase-cmp-es-phon" :attr "textContent" :expr "vars.curEsPhon")
+    (:target "#phrase-cmp-fr-txt" :attr "textContent" :expr "vars.curFr")
+    (:target "#phrase-cmp-fr-phon" :attr "textContent" :expr "vars.curFrPhon")
+    (:target "#phrase-cmp-la-txt" :attr "textContent" :expr "vars.curLa")
+    (:target "#phrase-cmp-la-phon" :attr "textContent" :expr "vars.curLaPhon")
+    (:target "#phrase-note-txt"   :attr "textContent" :expr "vars.curNote")
+
+    ;; Mode 2: Listening Quiz Bindings
+    (:target "#quiz-progress-txt" :attr "textContent" :expr "'LISTENING CHALLENGE ' + (vars.qIdx + 1) + ' OF 6 • ' + ['SPANISH', 'FRENCH', 'LATIN'][vars.lIdx]")
+    (:target "#quiz-score-txt"    :attr "textContent" :expr "'Score: ' + vars.quizScore + ' · Streak: ' + vars.quizStreak")
+    (:target "#quiz-clue-txt"     :attr "textContent" :expr "(vars.quizRevealText || vars.quizPicked >= 0) ? vars.quizSpeakText : '🎧 Tap Play Audio to listen — or tap Peek Text'")
+    (:target "#btn-quiz-peek-txt" :attr "textContent" :expr "vars.quizRevealText ? '🙈 Hide Text' : '👁️ Peek Text'")
+
+    (:target "#quiz-opt-0-txt" :attr "textContent" :expr "vars.quizOpt0")
+    (:target "#quiz-opt-1-txt" :attr "textContent" :expr "vars.quizOpt1")
+    (:target "#quiz-opt-2-txt" :attr "textContent" :expr "vars.quizOpt2")
+    (:target "#quiz-opt-3-txt" :attr "textContent" :expr "vars.quizOpt3")
+
+    (:target "#quiz-opt-0-bg" :attr "fill"   :expr "vars.quizPicked === -1 ? '#1e293b' : (vars.quizCorrectIdx === 0 ? '#064e3b' : (vars.quizPicked === 0 ? '#7f1d1d' : '#0f172a'))")
+    (:target "#quiz-opt-0-bg" :attr "stroke" :expr "vars.quizPicked === -1 ? '#334155' : (vars.quizCorrectIdx === 0 ? '#34d399' : (vars.quizPicked === 0 ? '#f87171' : '#1e293b'))")
+    (:target "#quiz-opt-1-bg" :attr "fill"   :expr "vars.quizPicked === -1 ? '#1e293b' : (vars.quizCorrectIdx === 1 ? '#064e3b' : (vars.quizPicked === 1 ? '#7f1d1d' : '#0f172a'))")
+    (:target "#quiz-opt-1-bg" :attr "stroke" :expr "vars.quizPicked === -1 ? '#334155' : (vars.quizCorrectIdx === 1 ? '#34d399' : (vars.quizPicked === 1 ? '#f87171' : '#1e293b'))")
+    (:target "#quiz-opt-2-bg" :attr "fill"   :expr "vars.quizPicked === -1 ? '#1e293b' : (vars.quizCorrectIdx === 2 ? '#064e3b' : (vars.quizPicked === 2 ? '#7f1d1d' : '#0f172a'))")
+    (:target "#quiz-opt-2-bg" :attr "stroke" :expr "vars.quizPicked === -1 ? '#334155' : (vars.quizCorrectIdx === 2 ? '#34d399' : (vars.quizPicked === 2 ? '#f87171' : '#1e293b'))")
+    (:target "#quiz-opt-3-bg" :attr "fill"   :expr "vars.quizPicked === -1 ? '#1e293b' : (vars.quizCorrectIdx === 3 ? '#064e3b' : (vars.quizPicked === 3 ? '#7f1d1d' : '#0f172a'))")
+    (:target "#quiz-opt-3-bg" :attr "stroke" :expr "vars.quizPicked === -1 ? '#334155' : (vars.quizCorrectIdx === 3 ? '#34d399' : (vars.quizPicked === 3 ? '#f87171' : '#1e293b'))")
+
+    (:target "#quiz-feedback-bg"    :attr "stroke"      :expr "vars.quizPicked === -1 ? '#1e293b' : (vars.quizPicked === vars.quizCorrectIdx ? '#34d399' : '#f87171')")
+    (:target "#quiz-feedback-title" :attr "fill"        :expr "vars.quizPicked === -1 ? '#94a3b8' : (vars.quizPicked === vars.quizCorrectIdx ? '#34d399' : '#fca5a5')")
+    (:target "#quiz-feedback-title" :attr "textContent" :expr "vars.quizPicked === -1 ? 'READY TO LISTEN' : (vars.quizPicked === vars.quizCorrectIdx ? '✓ CORRECT! WELL LISTENED!' : '✕ NOT QUITE — LISTEN AGAIN AND CHECK THE CLUE')")
+    (:target "#quiz-feedback-sub"   :attr "textContent" :expr "vars.quizPicked === -1 ? 'Press Play Audio and select option A, B, C, or D.' : vars.quizExplain")
   ))
 )

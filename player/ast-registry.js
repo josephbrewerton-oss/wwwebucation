@@ -351,7 +351,13 @@
         }
 
         const isInPlayerSubdir = currentDir.endsWith('/player/');
-        const hasExplicitCustomBase = Boolean(basePath && basePath !== './' && basePath !== '/');
+        const hasExplicitCustomBase = Boolean(
+          basePath &&
+          basePath !== './' &&
+          basePath !== '/' &&
+          base !== repoBase &&
+          base !== currentDir
+        );
         const playerManifestAst = isInPlayerSubdir
           ? './scenes.manifest.ast'
           : `${repoBase}player/scenes.manifest.ast`;
@@ -484,7 +490,13 @@
       return val();
     },
 
-    async loadConfig(url = './scenes.manifest.ast') {
+    async loadConfig(url) {
+      if (!url) {
+        const loc = (typeof window !== 'undefined' && window.location) ? window.location : null;
+        const pathname = (loc && loc.pathname) ? loc.pathname : '/';
+        const currentDir = pathname.substring(0, pathname.lastIndexOf('/') + 1) || './';
+        url = currentDir.endsWith('/player/') ? './scenes.manifest.ast' : './player/scenes.manifest.ast';
+      }
       try {
         const res = await fetch(url).catch(() => null);
         if (!res || !res.ok) return null;
