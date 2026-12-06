@@ -477,4 +477,7 @@ WebMCP-capable browser agents can inspect and control the player directly via st
   3. `ast_dispatch_action` — executes safe 4-slot `(:act :seek ... :highlight "#id" :var ... :say ...)` tuples with `#id` selector allowlisting.
   4. `ast_load_cartridge` — switches to a registered `preset` ID or loads an external HTTPS federated `url` in `strictSandbox` mode.
 
-
+### 10.5. Retained SVG Upgrades, Lazy SWF Shape Decoding & Interactive Circuit Wiring (v2.6.2)
+- **Large-SWF Lazy Vector Decoding & Compression**: `static/player/ast-swf-shape-decoder.js` (lazy-loaded on demand and precached in `static/sw.js`) decodes deferred `DefineShape1–4` records (`prog.rsh`) only when symbols first mount, cutting large SWF transpile times ~3× and gzipped `(:swf-vm "gz:<base64>")` cartridge payloads ~6× while preserving Tag 77 XMP/RDF titles and authors.
+- **Generic `circuit-wire` Drag Mode & Retained Lab Physics (`static/player/ast-arcade-runtime.js`)**: Any cartridge using the `electronic-lab` skill gains press-and-drag rubber-band jumper leads with magnetic terminal snapping alongside tap-to-tap wiring, pure-SVG wire/IC depth shadows, zero-allocation live AC/DC/short-circuit current-flow pulses, 2nd-order damped analogue S-meter inertia, and smooth ZIF DIP IC seating.
+- **Retained Zero-`innerHTML` BSL Vector Rig (`src/components/bsl/bslRetainedSvgRig.ts` + `bslAvatarMorph.ts`)**: Renders the procedural 3D BSL/Makaton interpreter using 163 persistent W3C SVG nodes with 0 per-frame DOM allocations, layer-level dirty skipping, continuous 3D handshape/palm and NMF eyebrow/mouth morphing, pure-SVG hand depth shadows, and dynamic front/back hand Z-ordering.

@@ -1,5 +1,6 @@
 import { getBaseUrl } from '../utils/url';
 import { getLocalState, setLocalState } from '../services/localStateStore';
+import { isDataSaverActive, setDataSaverMode } from '../services/dataSaverStore';
 import { getSignLanguage, setSignLanguage, SignLanguageCode } from '../services/bslGlobalStore';
 import {
   getSavedLanguage,
@@ -57,6 +58,9 @@ export function renderSettingsPage(): HTMLElement {
     if (key === 'app_language') {
       return getSavedLanguage();
     }
+    if (key === 'app_data_saver') {
+      return isDataSaverActive();
+    }
     const raw = getLocalState(key);
     if (raw === null) return fallback;
     if (raw === 'true') return true;
@@ -76,7 +80,15 @@ export function renderSettingsPage(): HTMLElement {
       window.dispatchEvent(new CustomEvent('app-setting-changed', { detail: { key, value: val } }));
       return;
     }
+    if (key === 'app_data_saver') {
+      setDataSaverMode(Boolean(val));
+      window.dispatchEvent(new CustomEvent('app-setting-changed', { detail: { key, value: Boolean(val) } }));
+      return;
+    }
     setLocalState(key, String(val));
+    if (key === 'app_font_size') {
+      document.documentElement.setAttribute('data-font-size', String(val));
+    }
     if (attr) document.documentElement.setAttribute(attr, String(val));
     window.dispatchEvent(new CustomEvent('app-setting-changed', { detail: { key, value: val } }));
   }

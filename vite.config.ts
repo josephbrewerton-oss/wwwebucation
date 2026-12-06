@@ -195,7 +195,8 @@ function rawAstPlugin(): import('vite').Plugin {
       }
     },
     transform(code, id) {
-      const cleanId = id.split('?')[0];
+      const [cleanId, query = ''] = id.split('?');
+      if (/(?:^|&)(?:raw|url|inline)(?:=|&|$)/.test(query)) return;
       if (cleanId.endsWith('.ast') || cleanId.endsWith('.lisp')) {
         return {
           code: `export default ${JSON.stringify(code)};`,
