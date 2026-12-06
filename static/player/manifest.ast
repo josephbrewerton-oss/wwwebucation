@@ -3,7 +3,7 @@
 ;; Zero-Alloc Linear WASM Registry
 (:manifest
   :registry "Cartridge Bytecode Registry"
-  :count 82
+  :count 83
   (:cartridges (
     (:cartridge
       :id "acid-alkali-titration"
@@ -463,6 +463,14 @@
       :title "Sample Physics Knowledge Nodes"
       :stage "KS3"
       :bytecode "bytecode/pipeline-sample.astb")
+
+    (:cartridge
+      :id "practice-arena"
+      :type "Slide"
+      :title "Interactive Practice Arena: Diagnostic Checkpoints"
+      :stage "PRACTICE ARENA"
+      :oak-id "OAK-CROSS-PRACTICE-001"
+      :bytecode "bytecode/practice-arena.astb")
 
     (:cartridge
       :id "pythagoras"

@@ -351,11 +351,21 @@
         }
 
         const isInPlayerSubdir = currentDir.endsWith('/player/');
+        const hasExplicitCustomBase = Boolean(basePath && basePath !== './' && basePath !== '/');
+        const playerManifestAst = isInPlayerSubdir
+          ? './scenes.manifest.ast'
+          : `${repoBase}player/scenes.manifest.ast`;
+        const playerManifestJson = isInPlayerSubdir
+          ? './scenes.manifest.json'
+          : `${repoBase}player/scenes.manifest.json`;
+
         const candidateUrls = Array.from(new Set([
-          `${base}scenes.manifest.ast`,
+          ...(hasExplicitCustomBase ? [`${base}scenes.manifest.ast`] : []),
+          playerManifestAst,
           isInPlayerSubdir ? './scenes.manifest.ast' : './player/scenes.manifest.ast',
           `${repoBase}player/scenes.manifest.ast`,
-          `${base}scenes.manifest.json`,
+          ...(hasExplicitCustomBase ? [`${base}scenes.manifest.json`] : []),
+          playerManifestJson,
           isInPlayerSubdir ? './scenes.manifest.json' : './player/scenes.manifest.json',
           `${repoBase}player/scenes.manifest.json`
         ].filter(Boolean)));

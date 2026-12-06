@@ -202,6 +202,56 @@
     }
   };
 
+  handlers.SET_VARS = ({ engine, data }) => {
+    if (!engine || !data || !data.vars || typeof data.vars !== 'object' || Array.isArray(data.vars)) return;
+    if (!engine.vars) engine.vars = {};
+    const applied = {};
+    const keys = Object.keys(data.vars);
+    for (let i = 0; i < keys.length; i++) {
+      const rawKey = keys[i];
+      if (!rawKey || FORBIDDEN_KEYS.has(rawKey)) continue;
+      const cleanName = typeof engine.normalizeVarName === 'function'
+        ? engine.normalizeVarName(rawKey)
+        : rawKey;
+      if (!cleanName || FORBIDDEN_KEYS.has(cleanName)) continue;
+      let nextVal = data.vars[rawKey];
+      if (nextVal === undefined) continue;
+      if (typeof nextVal === 'number' && !Number.isFinite(nextVal)) continue;
+
+      const metaEntry = engine.scene && engine.scene.vars && Object.prototype.hasOwnProperty.call(engine.scene.vars, cleanName)
+        ? engine.scene.vars[cleanName]
+        : null;
+      if (typeof nextVal === 'number' && metaEntry && typeof metaEntry === 'object') {
+        if (typeof metaEntry.min === 'number' && nextVal < metaEntry.min) nextVal = metaEntry.min;
+        if (typeof metaEntry.max === 'number' && nextVal > metaEntry.max) nextVal = metaEntry.max;
+      }
+
+      engine.vars[cleanName] = nextVal;
+      engine.vars[rawKey] = nextVal;
+      engine.vars[`*${cleanName}*`] = nextVal;
+      if (metaEntry && typeof metaEntry === 'object') {
+        metaEntry.value = nextVal;
+      }
+      if (typeof engine.syncBindInputs === 'function') {
+        engine.syncBindInputs(cleanName, nextVal);
+      }
+      applied[cleanName] = nextVal;
+    }
+
+    if (typeof engine.updateComputedVars === 'function') engine.updateComputedVars();
+    if (typeof engine.applyBindings === 'function') engine.applyBindings(engine.progress || 0);
+    if (typeof engine.render === 'function') engine.render(engine.progress || 0);
+
+    if (data.requestId && typeof engine.notifyParent === 'function') {
+      engine.notifyParent({
+        type: 'SET_VARS_ACK',
+        requestId: data.requestId,
+        vars: applied,
+        state: typeof engine.getEngineStateSummary === 'function' ? engine.getEngineStateSummary(false) : null
+      });
+    }
+  };
+
   handlers.DISPATCH_ACTION = ({ engine, data }) => {
     if (data.action && typeof engine.dispatchAction === 'function') {
       engine.dispatchAction(data.action, data.args);

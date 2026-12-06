@@ -30,9 +30,9 @@ export interface CartridgeRegistryManifest {
 export const CARTRIDGE_CHECKSUMS: CartridgeRegistryManifest = {
   "version": "1.0.0",
   "issuer": "St Joseph's Catholic Primary School Curriculum Authority",
-  "generatedAt": "2026-12-06T08:13:09.390Z",
-  "totalCartridges": 82,
-  "masterChecksum": "df0b4513b4b2b5bb40e4c66f4d605b7bdacdbad4aa8acadfebdc9db9c4b2e37a",
+  "generatedAt": "2026-12-06T08:32:05.489Z",
+  "totalCartridges": 83,
+  "masterChecksum": "35e14906b96bc4c50fcf57bbeb3f2f16af7c6b162712c6e49dd5bed56b7fd56d",
   "cartridges": {
     "acid-alkali-titration": {
       "id": "acid-alkali-titration",
@@ -976,6 +976,22 @@ export const CARTRIDGE_CHECKSUMS: CartridgeRegistryManifest = {
       "tier": "native",
       "authority": "St Joseph's Catholic Primary School Curriculum Authority",
       "seal": "fbcffb08c7e2d8209c16aaa29a2cedf0ace0351af7613c30c9c4cbe7d95f51b0",
+      "certified": true
+    },
+    "practice-arena": {
+      "id": "practice-arena",
+      "title": "Interactive Practice Arena: Diagnostic Checkpoints",
+      "stage": "PRACTICE ARENA",
+      "type": "Slide",
+      "astSha256": "3bf6e5b507c72a82f257d99189a18ac54a7d2fb17dd3831f90df3c085cb1c86d",
+      "svgSha256": "a1bdc6e44153f759cf85f36c5dd9ca1591392e34ac8d54468f2e0a04f927f55c",
+      "astbSha256": "040cc7a2e8ac24b99a0117ed9ce6b1f0e13438662d7bdaa3ae1082df8434ef06",
+      "astbBytes": 16783,
+      "astBytes": 18402,
+      "svgBytes": 12450,
+      "tier": "native",
+      "authority": "St Joseph's Catholic Primary School Curriculum Authority",
+      "seal": "82c1713cf4acd669673c6def4d5d6037a018520acf4a9e8d2ba66e0ae635a6e1",
       "certified": true
     },
     "pythagoras": {

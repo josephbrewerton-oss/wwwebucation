@@ -1547,6 +1547,26 @@ export const PRESET_OPTIONS: ScenePresetOption[] = [
     "checkpointCount": 0
   },
   {
+    "id": "practice-arena",
+    "base": "practice-arena",
+    "type": "Slide",
+    "kind": "lab",
+    "isPlayableScene": true,
+    "has3D": true,
+    "label": "Interactive Practice Arena: Diagnostic Checkpoints",
+    "stage": "PRACTICE ARENA",
+    "oakId": "OAK-CROSS-PRACTICE-001",
+    "oakUnit": "national-curriculum-practice-arena",
+    "subject": "General Curriculum",
+    "isCore": true,
+    "featured": false,
+    "tier": "core",
+    "mount": "/curriculum/general/practice-arena",
+    "section": "Curriculum Cartridges",
+    "hasCheckpoints": false,
+    "checkpointCount": 0
+  },
+  {
     "id": "reader-cake-lake",
     "base": "reader-cake-lake",
     "type": "Slide",
