@@ -32,6 +32,7 @@ import {
   BitReader,
   bytesToBase64,
   decompressSwfPayload,
+  parseSwfXmpMetadata,
 } from "./swf/swfBinaryReader";
 import { unwrapNestedSwfContainer } from "./swf/swfWrapperUnpacker";
 import {
@@ -85,6 +86,7 @@ import {
   type SwfKeyBindingSpec,
   type SwfMetadata,
   type SwfMorphShape,
+  type SwfRawShapeDef,
   type SwfShapePrimitive,
   type SwfSpriteDefinition,
   type SwfSurfaceFilter,
@@ -92,6 +94,7 @@ import {
   type SwfTranspileResult,
   type SwfUnwrapInfo,
   type SwfVectorFontDef,
+  type SwfXmpMetadata,
 } from "./swf/swfTypes";
 
 export {
@@ -130,6 +133,7 @@ export {
   type SwfTranspileOptions,
   type SwfTranspileResult,
   type SwfUnwrapInfo,
+  type SwfXmpMetadata,
 };
 
 /**
@@ -157,6 +161,10 @@ export async function transpileSwfToAst(
 
     let backgroundColor = '#0f172a';
     const shapes: { id: string; charId: number; svg: string; primitives?: SwfShapePrimitive[]; bbox: { x: number; y: number; w: number; h: number } }[] = [];
+    const rawShapes = new Map<number, SwfRawShapeDef>();
+    const useLazyShapes =
+      options?.lazyShapes === true ||
+      (options?.lazyShapes !== false && payload.length > 256 * 1024);
     const morphShapes: SwfMorphShape[] = [];
     const sprites = new Map<number, SwfSpriteDefinition>();
     const buttons = new Map<number, SwfButtonDefinition>();
@@ -192,6 +200,7 @@ export async function transpileSwfToAst(
     const bucketErrors = { config: 0, assets: 0, code: 0, display: 0 };
     let scriptLimits: { maxRecursionDepth: number; scriptTimeoutSeconds: number } | undefined;
     let hasXmlMetadata = false;
+    let xmpMetadata: SwfXmpMetadata | undefined;
     let binaryDataTagCount = 0;
     let binaryDataBytes = 0;
     const binaryDatas = new Map<number, string>();
@@ -371,17 +380,44 @@ export async function transpileSwfToAst(
       } else if (tagType === 2 || tagType === 22 || tagType === 32 || tagType === 83) {
         const shapeId = reader.readUI16();
         const tagVer = tagType === 2 ? 1 : (tagType === 22 ? 2 : (tagType === 32 ? 3 : 4));
-        try {
-          const shape = parseSwfShape(reader, shapeId, tagVer, nextTagOffset, fillDefsCollector);
-          shapes.push(shape);
-        } catch {
-          bucketErrors.assets++;
-          shapes.push({
-            id: `swf-shape-${shapeId}`,
-            charId: shapeId,
-            svg: `<g id="swf-shape-${shapeId}" />`,
-            bbox: { x: 0, y: 0, w: 0, h: 0 },
-          });
+        if (useLazyShapes) {
+          try {
+            const shapeBodyStart = reader.offset;
+            const shapeBounds = reader.readRect();
+            const rawSlice = payload.subarray(shapeBodyStart, nextTagOffset);
+            rawShapes.set(shapeId, {
+              charId: shapeId,
+              tagVer,
+              bbox: {
+                x: shapeBounds.xMin,
+                y: shapeBounds.yMin,
+                w: shapeBounds.width,
+                h: shapeBounds.height,
+              },
+              b64: bytesToBase64(rawSlice),
+            });
+          } catch {
+            bucketErrors.assets++;
+            shapes.push({
+              id: `swf-shape-${shapeId}`,
+              charId: shapeId,
+              svg: `<g id="swf-shape-${shapeId}" />`,
+              bbox: { x: 0, y: 0, w: 0, h: 0 },
+            });
+          }
+        } else {
+          try {
+            const shape = parseSwfShape(reader, shapeId, tagVer, nextTagOffset, fillDefsCollector);
+            shapes.push(shape);
+          } catch {
+            bucketErrors.assets++;
+            shapes.push({
+              id: `swf-shape-${shapeId}`,
+              charId: shapeId,
+              svg: `<g id="swf-shape-${shapeId}" />`,
+              bbox: { x: 0, y: 0, w: 0, h: 0 },
+            });
+          }
         }
       } else if (tagType === 46 || tagType === 84) {
         const shapeId = reader.readUI16();
@@ -438,8 +474,28 @@ export async function transpileSwfToAst(
           bucketErrors.config++;
         }
       } else if (tagType === 77) {
-        // Metadata (Tag 77): Bucket A XML metadata envelope
+        // Metadata (Tag 77): Bucket A XMP/RDF XML metadata envelope
         hasXmlMetadata = true;
+        try {
+          const metaEnd = Math.min(nextTagOffset, reader.offset + 128 * 1024);
+          let endPos = metaEnd;
+          for (let p = reader.offset; p < metaEnd; p++) {
+            if (payload[p] === 0) {
+              endPos = p;
+              break;
+            }
+          }
+          if (endPos > reader.offset) {
+            const xmlBytes = payload.subarray(reader.offset, endPos);
+            const xmlStr = typeof TextDecoder !== 'undefined'
+              ? new TextDecoder('utf-8', { fatal: false }).decode(xmlBytes)
+              : Array.from(xmlBytes).map((b) => String.fromCharCode(b)).join('');
+            const parsedMeta = parseSwfXmpMetadata(xmlStr);
+            if (parsedMeta) xmpMetadata = parsedMeta;
+          }
+        } catch {
+          bucketErrors.config++;
+        }
       } else if (tagType === 87) {
         // DefineBinaryData (Tag 87): embedded AS3 ByteArray / ByteArrayAsset payload
         binaryDataTagCount++;
@@ -716,7 +772,7 @@ export async function transpileSwfToAst(
     }
     flushActiveSoundStream();
 
-    return emitSwfStageAndAst({
+    return await emitSwfStageAndAst({
       sceneId,
       sig: sig as "FWS" | "CWS" | "ZWS",
       version,
@@ -728,6 +784,7 @@ export async function transpileSwfToAst(
       currentFrame,
       backgroundColor,
       shapes,
+      rawShapes,
       morphShapes,
       sprites,
       buttons,
@@ -756,6 +813,7 @@ export async function transpileSwfToAst(
       bucketErrors,
       scriptLimits,
       hasXmlMetadata,
+      xmpMetadata,
       binaryDataTagCount,
       binaryDataBytes,
       binaryDatas,

@@ -20,6 +20,7 @@
   if ((!global.__AST_AVM2__ || !global.__AST_AVM2__._Avm2ExecMethods) && typeof require === "function") {
     try { require("./ast-event-bus.js"); } catch (_) {}
     try { require("./ast-swf-shared.js"); } catch (_) {}
+    try { require("./ast-swf-shape-decoder.js"); } catch (_) {}
     try { require("./ast-avm2-core.js"); } catch (_) {}
     try { require("./ast-avm2-types.js"); } catch (_) {}
     try { require("./ast-avm2-data.js"); } catch (_) {}
@@ -96,10 +97,14 @@
       this._container = options.container || null;
 
       if (typeof programOrB64 === 'string') {
-        this.program = JSON.parse(base64ToUtf8(programOrB64));
+        this.program = SWF_SHARED.decodeBase64Json
+          ? SWF_SHARED.decodeBase64Json(programOrB64)
+          : JSON.parse(base64ToUtf8(programOrB64));
       } else {
         this.program = programOrB64 || {};
       }
+      this._lazyDefsState = { gradSeq: 0, patSeq: 0 };
+      this._lazyDecodedShapeCount = 0;
 
       this.swfVer = this.program.swfVer || 10;
       this.width = this.program.w || 800;
@@ -213,52 +218,115 @@
       // Gradients
       const grads = Array.isArray(this.program.gr) ? this.program.gr : [];
       for (let i = 0; i < grads.length; i++) {
-        const g = grads[i];
-        const el = doc.createElementNS(SVG_NS, g.t === 'r' ? 'radialGradient' : 'linearGradient');
-        el.setAttribute('id', g.id);
-        el.setAttribute('data-swf-vm-def', '1');
-        el.setAttribute('gradientUnits', 'userSpaceOnUse');
-        if (g.t === 'r') {
-          el.setAttribute('cx', '0'); el.setAttribute('cy', '0'); el.setAttribute('r', '819.2');
-        } else {
-          el.setAttribute('x1', '-819.2'); el.setAttribute('y1', '0'); el.setAttribute('x2', '819.2'); el.setAttribute('y2', '0');
-        }
-        if (Array.isArray(g.m) && g.m.length === 6) {
-          el.setAttribute('gradientTransform', `matrix(${g.m.join(' ')})`);
-        }
-        const stops = Array.isArray(g.st) ? g.st : [];
-        for (let s = 0; s < stops.length; s++) {
-          const st = doc.createElementNS(SVG_NS, 'stop');
-          st.setAttribute('offset', `${Number(stops[s][0]) * 100}%`);
-          st.setAttribute('stop-color', String(stops[s][1] || '#ffffff'));
-          el.appendChild(st);
-        }
-        defs.appendChild(el);
+        this._appendGradientDef(defs, grads[i], doc);
       }
 
       // Bitmap Patterns (strict data:image/* allowlist)
       const pats = Array.isArray(this.program.bp) ? this.program.bp : [];
-      const bms = this.program.bm || {};
       for (let i = 0; i < pats.length; i++) {
-        const p = pats[i];
-        const bm = bms[p.b];
-        if (!bm || !bm.u || !SAFE_DATA_IMAGE_RE.test(bm.u)) continue;
-        const pat = doc.createElementNS(SVG_NS, 'pattern');
-        pat.setAttribute('id', p.id);
-        pat.setAttribute('data-swf-vm-def', '1');
-        pat.setAttribute('patternUnits', 'userSpaceOnUse');
-        pat.setAttribute('width', String(bm.w || 64));
-        pat.setAttribute('height', String(bm.h || 64));
-        if (Array.isArray(p.m) && p.m.length === 6) {
-          pat.setAttribute('patternTransform', `matrix(${p.m.join(' ')})`);
-        }
-        const img = doc.createElementNS(SVG_NS, 'image');
-        img.setAttribute('href', bm.u);
-        img.setAttribute('width', String(bm.w || 64));
-        img.setAttribute('height', String(bm.h || 64));
-        pat.appendChild(img);
-        defs.appendChild(pat);
+        this._appendBitmapPatternDef(defs, pats[i], doc);
       }
+    }
+
+    _appendGradientDef(defs, g, docOverride) {
+      const doc = docOverride || this._doc;
+      if (!defs || !doc || !g || !g.id || !Array.isArray(g.st)) return;
+      const el = doc.createElementNS(SVG_NS, g.t === 'r' ? 'radialGradient' : 'linearGradient');
+      el.setAttribute('id', g.id);
+      el.setAttribute('data-swf-vm-def', '1');
+      el.setAttribute('gradientUnits', 'userSpaceOnUse');
+      if (g.t === 'r') {
+        el.setAttribute('cx', '0'); el.setAttribute('cy', '0'); el.setAttribute('r', '819.2');
+        if (g.fp) el.setAttribute('fx', fmtN(g.fp * 819.2));
+      } else {
+        el.setAttribute('x1', '-819.2'); el.setAttribute('y1', '0'); el.setAttribute('x2', '819.2'); el.setAttribute('y2', '0');
+      }
+      if (Array.isArray(g.m) && g.m.length === 6) {
+        el.setAttribute('gradientTransform', `matrix(${g.m.join(' ')})`);
+      }
+      const stops = Array.isArray(g.st) ? g.st : [];
+      for (let s = 0; s < stops.length; s++) {
+        const st = doc.createElementNS(SVG_NS, 'stop');
+        st.setAttribute('offset', `${Number(stops[s][0]) * 100}%`);
+        st.setAttribute('stop-color', String(stops[s][1] || '#ffffff'));
+        el.appendChild(st);
+      }
+      defs.appendChild(el);
+    }
+
+    _appendBitmapPatternDef(defs, p, docOverride) {
+      const doc = docOverride || this._doc;
+      if (!defs || !doc || !p) return;
+      const bms = this.program.bm || {};
+      const bm = bms[p.b];
+      if (!bm || !bm.u || !SAFE_DATA_IMAGE_RE.test(bm.u)) return;
+      const pat = doc.createElementNS(SVG_NS, 'pattern');
+      pat.setAttribute('id', p.id);
+      pat.setAttribute('data-swf-vm-def', '1');
+      pat.setAttribute('patternUnits', 'userSpaceOnUse');
+      pat.setAttribute('width', String(bm.w || 64));
+      pat.setAttribute('height', String(bm.h || 64));
+      if (Array.isArray(p.m) && p.m.length === 6) {
+        pat.setAttribute('patternTransform', `matrix(${p.m.join(' ')})`);
+      }
+      const img = doc.createElementNS(SVG_NS, 'image');
+      img.setAttribute('href', bm.u);
+      img.setAttribute('width', String(bm.w || 64));
+      img.setAttribute('height', String(bm.h || 64));
+      pat.appendChild(img);
+      defs.appendChild(pat);
+    }
+
+    _hasShapeDef(charId) {
+      return Boolean(
+        (this.program.sh && this.program.sh[charId]) ||
+        (this.program.rsh && this.program.rsh[charId])
+      );
+    }
+
+    _resolveShapeDef(charId) {
+      if (this.program.sh && this.program.sh[charId]) {
+        return this.program.sh[charId];
+      }
+      const raw = this.program.rsh && this.program.rsh[charId];
+      if (!raw) return null;
+      const decoder =
+        global.__AST_SWF_SHAPE_DECODER__ ||
+        (typeof window !== 'undefined' ? window.__AST_SWF_SHAPE_DECODER__ : null);
+      if (!decoder || typeof decoder.decodeRawShape !== 'function') return null;
+      if (!this._lazyDefsState) this._lazyDefsState = { gradSeq: 0, patSeq: 0 };
+      const decoded = decoder.decodeRawShape(charId, raw, this._lazyDefsState);
+      const entry = { p: decoded.p || [], bb: decoded.bb || raw.bb || [0, 0, 0, 0] };
+      if (!this.program.sh) this.program.sh = {};
+      this.program.sh[charId] = entry;
+      delete this.program.rsh[charId];
+      this._lazyDecodedShapeCount = (this._lazyDecodedShapeCount || 0) + 1;
+
+      if (decoded.newGradients && decoded.newGradients.length > 0) {
+        if (this._defsEl && this._doc) {
+          for (let i = 0; i < decoded.newGradients.length; i++) {
+            this._appendGradientDef(this._defsEl, decoded.newGradients[i]);
+          }
+        } else {
+          if (!Array.isArray(this.program.gr)) this.program.gr = [];
+          for (let i = 0; i < decoded.newGradients.length; i++) {
+            this.program.gr.push(decoded.newGradients[i]);
+          }
+        }
+      }
+      if (decoded.newPatterns && decoded.newPatterns.length > 0) {
+        if (this._defsEl && this._doc) {
+          for (let i = 0; i < decoded.newPatterns.length; i++) {
+            this._appendBitmapPatternDef(this._defsEl, decoded.newPatterns[i]);
+          }
+        } else {
+          if (!Array.isArray(this.program.bp)) this.program.bp = [];
+          for (let i = 0; i < decoded.newPatterns.length; i++) {
+            this.program.bp.push(decoded.newPatterns[i]);
+          }
+        }
+      }
+      return entry;
     }
 
     _normalizeBlendModeName(bm) {
@@ -397,7 +465,7 @@
     }
 
     _buildShapeDisplayObject(charId) {
-      const shDef = this.program.sh && this.program.sh[charId];
+      const shDef = this._resolveShapeDef(charId);
       if (!shDef) return null;
       const shape = new AS3Shape(this);
       if (Array.isArray(shDef.bb) && shDef.bb.length === 4) {
@@ -520,7 +588,7 @@
         } else if (this.program.sp && this.program.sp[rec.c]) {
           part = new AS3MovieClip(this, this.program.sp[rec.c]);
           part._syncTimeline();
-        } else if (this.program.sh && this.program.sh[rec.c]) {
+        } else if (this._hasShapeDef(rec.c)) {
           part = this._buildShapeDisplayObject(rec.c);
         }
         if (!part) continue;
@@ -662,7 +730,7 @@
               child = new AS3MovieClip(this, this.program.sp[item.c]);
               child._syncTimeline();
             }
-          } else if (this.program.sh && this.program.sh[item.c]) {
+          } else if (this._hasShapeDef(item.c)) {
             child = this._buildShapeDisplayObject(item.c);
           } else if (this.program.mo && this.program.mo[item.c]) {
             child = this._buildMorphDisplayObject(item.c, item.r || 0);

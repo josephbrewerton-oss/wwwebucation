@@ -112,6 +112,9 @@ export interface SwfMetadata {
   videoStreams?: SwfVideoStreamInfo[];
   usesNetStream?: boolean;
   unwrappedFrom?: SwfUnwrapInfo;
+  xmpMetadata?: SwfXmpMetadata;
+  lazyShapeCount?: number;
+  vmCompressed?: boolean;
   importDebugSummary?: {
     totalTagsParsed: number;
     cachedDefsShapes: number;
@@ -119,6 +122,19 @@ export interface SwfMetadata {
     bucketErrors?: SwfCentrifugeReport['bucketErrors'];
     centrifugeVerdict?: SwfCentrifugeVerdict;
   };
+}
+
+export interface SwfXmpMetadata {
+  title?: string;
+  description?: string;
+  creator?: string;
+}
+
+export interface SwfRawShapeDef {
+  charId: number;
+  tagVer: number;
+  bbox: { x: number; y: number; w: number; h: number };
+  b64: string;
 }
 
 export type SwfIntentLiftMode = 'pure-native-ast' | 'hybrid-vm' | 'vm-fallback';
@@ -181,6 +197,16 @@ export interface SwfTranspileOptions {
    * they execute with zero AVM1/AVM2 VM overhead.
    */
   preferNativeIntentLift?: boolean;
+  /**
+   * Defer DefineShape1-4 edge decoding until runtime render via prog.rsh.
+   * Defaults to automatic (enabled when decompressed SWF > 256 KB).
+   */
+  lazyShapes?: boolean;
+  /**
+   * Compress large (:swf-vm) JSON payloads using native gzip ("gz:<base64>").
+   * Defaults to automatic (enabled when serialized JSON > 64 KB).
+   */
+  compressVmPayload?: boolean;
 }
 
 export interface SwfColorTransform {
@@ -435,6 +461,7 @@ export interface SwfParsedStageContext {
   currentFrame: number;
   backgroundColor: string;
   shapes: SwfParsedShape[];
+  rawShapes?: Map<number, SwfRawShapeDef>;
   morphShapes: SwfMorphShape[];
   sprites: Map<number, SwfSpriteDefinition>;
   buttons: Map<number, SwfButtonDefinition>;
@@ -463,6 +490,7 @@ export interface SwfParsedStageContext {
   bucketErrors: { config: number; assets: number; code: number; display: number };
   scriptLimits?: { maxRecursionDepth: number; scriptTimeoutSeconds: number };
   hasXmlMetadata: boolean;
+  xmpMetadata?: SwfXmpMetadata;
   binaryDataTagCount: number;
   binaryDataBytes: number;
   binaryDatas: Map<number, string>;

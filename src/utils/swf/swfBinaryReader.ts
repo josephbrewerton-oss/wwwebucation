@@ -10,6 +10,7 @@ import type {
   SwfKeyBindingSpec,
   SwfMatrix,
   SwfSurfaceFilter,
+  SwfXmpMetadata,
 } from "./swfTypes";
 
 export class BitReader {
@@ -361,6 +362,118 @@ export function utf8ToBase64(str: string): string {
   const bytes = new Uint8Array(str.length);
   for (let i = 0; i < str.length; i++) bytes[i] = str.charCodeAt(i) & 0xff;
   return bytesToBase64(bytes);
+}
+
+/**
+ * Compresses a UTF-8 string using zero-dependency native gzip (Node zlib or Web CompressionStream).
+ * Returns null if gzip is unavailable in the current environment.
+ */
+export async function compressGzipUtf8(str: string): Promise<Uint8Array | null> {
+  if (typeof process !== 'undefined' && process.versions && process.versions.node) {
+    try {
+      const zlibModule = await import('node:zlib');
+      const zlib = zlibModule.default || zlibModule;
+      const out = zlib.gzipSync(Buffer.from(str, 'utf8'), { level: 6 });
+      return new Uint8Array(out.buffer, out.byteOffset, out.byteLength);
+    } catch (_) {}
+  }
+
+  if (typeof CompressionStream !== 'undefined' && typeof TextEncoder !== 'undefined') {
+    try {
+      const input = new TextEncoder().encode(str);
+      const cs = new CompressionStream('gzip');
+      const writer = cs.writable.getWriter();
+      const reader = cs.readable.getReader();
+      const chunks: Uint8Array[] = [];
+      let totalLen = 0;
+      const writePromise = writer.write(input as unknown as BufferSource).then(() => writer.close()).catch(() => {});
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        if (value && value.byteLength > 0) {
+          chunks.push(value);
+          totalLen += value.byteLength;
+        }
+      }
+      await writePromise;
+      const merged = new Uint8Array(totalLen);
+      let off = 0;
+      for (const c of chunks) {
+        merged.set(c, off);
+        off += c.byteLength;
+      }
+      return merged;
+    } catch (_) {}
+  }
+
+  return null;
+}
+
+function decodeXmlEntities(raw: string): string {
+  return raw
+    .replace(/&#x([0-9a-fA-F]+);/g, (_, hex) => {
+      const cp = parseInt(hex, 16);
+      return Number.isFinite(cp) && cp > 0 && cp <= 0x10ffff ? String.fromCodePoint(cp) : '';
+    })
+    .replace(/&#([0-9]+);/g, (_, dec) => {
+      const cp = parseInt(dec, 10);
+      return Number.isFinite(cp) && cp > 0 && cp <= 0x10ffff ? String.fromCodePoint(cp) : '';
+    })
+    .replace(/&quot;/g, '"')
+    .replace(/&apos;/g, "'")
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&amp;/g, '&');
+}
+
+function extractRdfElementValue(xml: string, tagNames: string[], maxLen: number): string | undefined {
+  for (const tag of tagNames) {
+    const openRe = new RegExp(`<${tag}(?:\\s[^>]*)?>([\\s\\S]*?)</${tag}>`, 'i');
+    const match = openRe.exec(xml);
+    if (!match || !match[1]) continue;
+    const inner = match[1];
+    // Prefer <rdf:li> entries inside rdf:Alt / rdf:Seq / rdf:Bag when present
+    const liMatches: string[] = [];
+    const liRe = /<rdf:li(?:\s[^>]*)?>([\s\S]*?)<\/rdf:li>/gi;
+    let lm: RegExpExecArray | null;
+    while ((lm = liRe.exec(inner)) !== null) {
+      const cleaned = decodeXmlEntities(lm[1].replace(/<[^>]*>/g, ' '))
+        .replace(/[\r\n\t]+/g, ' ')
+        .replace(/\s+/g, ' ')
+        .trim();
+      if (cleaned) liMatches.push(cleaned);
+    }
+    let val = '';
+    if (liMatches.length > 0) {
+      val = tag.toLowerCase().includes('creator') ? liMatches.join(', ') : liMatches[0];
+    } else {
+      val = decodeXmlEntities(inner.replace(/<[^>]*>/g, ' '))
+        .replace(/[\r\n\t]+/g, ' ')
+        .replace(/\s+/g, ' ')
+        .trim();
+    }
+    if (val) {
+      return val.length > maxLen ? val.slice(0, maxLen).trim() : val;
+    }
+  }
+  return undefined;
+}
+
+/**
+ * Extracts Dublin Core / XMP title, description, and creator from SWF Tag 77 (Metadata) XML.
+ */
+export function parseSwfXmpMetadata(xml: string): SwfXmpMetadata | undefined {
+  if (!xml || xml.length < 10) return undefined;
+  const bounded = xml.length > 128 * 1024 ? xml.slice(0, 128 * 1024) : xml;
+  const title = extractRdfElementValue(bounded, ['dc:title', 'xmp:Title', 'rdf:title'], 120);
+  const description = extractRdfElementValue(bounded, ['dc:description', 'xmp:Description'], 320);
+  const creator = extractRdfElementValue(bounded, ['dc:creator', 'xmp:CreatorTool'], 120);
+  if (!title && !description && !creator) return undefined;
+  const out: SwfXmpMetadata = {};
+  if (title) out.title = title;
+  if (description) out.description = description;
+  if (creator) out.creator = creator;
+  return out;
 }
 
 export function swfBlendModeToCss(bm?: number): string {

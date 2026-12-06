@@ -1010,9 +1010,9 @@
         const mat = matrix || [1, 0, 0, 1, 0, 0];
         svgEl.setAttribute('transform', `matrix(${mat.map(fmtNum).join(' ')})`);
         if (alpha !== undefined && alpha < 1) svgEl.setAttribute('opacity', fmtNum(alpha));
-        const sh = prog.sh && prog.sh[charId];
+        const shBb = this._vm._getShapeBBoxFast ? this._vm._getShapeBBoxFast(charId) : (prog.sh && prog.sh[charId] && prog.sh[charId].bb);
         const mo = prog.mo && prog.mo[charId];
-        bbox = (sh && sh.bb) || (mo && mo.bb) || null;
+        bbox = shBb || (mo && mo.bb) || null;
       }
 
       // Outer un-transformed wrapper allows clip-path in parent coordinate space!
@@ -1601,7 +1601,7 @@
         };
 
         const testShapeChar = (charId, sx, sy) => {
-          const sh = prog.sh && prog.sh[charId];
+          const sh = vm._resolveShapeDef ? vm._resolveShapeDef(charId) : (prog.sh && prog.sh[charId]);
           if (sh && Array.isArray(sh.p)) {
             if (!sh._hitPrims) {
               sh._hitPrims = S.compileSwfPrimitivesForHitTest(sh.p);

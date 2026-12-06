@@ -17,7 +17,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import vm from 'node:vm';
 import zlib from 'node:zlib';
-import { loadAvm2RuntimeIntoSandbox } from './invariants/harness';
+import { loadAvm1RuntimeIntoSandbox, loadAvm2RuntimeIntoSandbox } from './invariants/harness';
 import { inspectSwfHeaderAndCensus, transpileSwfToAst } from '../src/utils/swfAstParser';
 import {
   AbcBuilder,
@@ -168,6 +168,8 @@ function loadRuntimeSandbox() {
     btoa: (s: string) => Buffer.from(s, 'binary').toString('base64'),
     TextDecoder,
     TextEncoder,
+    DecompressionStream,
+    CompressionStream,
     Uint8Array,
     Int32Array,
     Float32Array,
@@ -887,6 +889,211 @@ async function test6_ClassCoercionPackagesForwardSuperAndTag88() {
   console.log('  PASS: Class coercion, package isolation, forward superclass, lazy cinit & Tag 88 verified');
 }
 
+/**
+ * Test 7: Tag 77 XMP/RDF Metadata & Title Extraction, Native Gzip ("gz:") SWF VM Codec,
+ * and Lazy On-Demand DefineShape3 Decoding (prog.rsh -> dynamic <defs> linearGradient).
+ */
+async function test7_XmpMetadataGzipAndLazyShapes() {
+  console.log('--- Test 7: Tag 77 XMP Metadata, Native Gzip (:swf-vm), & Lazy prog.rsh Shape Decoding ---');
+
+  // Helper bit writer for clean binary SWF DefineShape3 (Tag 32) synthesis
+  class BitWriter {
+    bytes: number[] = [];
+    cur = 0;
+    bits = 0;
+    writeUBits(val: number, nbits: number) {
+      for (let i = nbits - 1; i >= 0; i--) {
+        this.cur = (this.cur << 1) | ((val >>> i) & 1);
+        this.bits++;
+        if (this.bits === 8) {
+          this.bytes.push(this.cur);
+          this.cur = 0;
+          this.bits = 0;
+        }
+      }
+    }
+    writeSBits(val: number, nbits: number) {
+      this.writeUBits(val < 0 ? (1 << nbits) + val : val, nbits);
+    }
+    syncBits() {
+      if (this.bits > 0) {
+        this.bytes.push(this.cur << (8 - this.bits));
+        this.cur = 0;
+        this.bits = 0;
+      }
+    }
+    writeUI8(v: number) { this.syncBits(); this.bytes.push(v & 0xff); }
+    writeUI16(v: number) { this.syncBits(); this.bytes.push(v & 0xff, (v >>> 8) & 0xff); }
+    writeRect(xMin: number, xMax: number, yMin: number, yMax: number) {
+      this.syncBits();
+      const nbits = 15;
+      this.writeUBits(nbits, 5);
+      this.writeSBits(xMin, nbits);
+      this.writeSBits(xMax, nbits);
+      this.writeSBits(yMin, nbits);
+      this.writeSBits(yMax, nbits);
+      this.syncBits();
+    }
+    writeIdentityMatrix() {
+      this.syncBits();
+      this.writeUBits(0, 1); // hasScale = 0
+      this.writeUBits(0, 1); // hasRotate = 0
+      this.writeUBits(0, 5); // nTransBits = 0
+      this.syncBits();
+    }
+  }
+
+  // Build DefineShape3 (Tag 32) with charId, linear gradient fill (0x10) or solid fill (0x00), and 40x20 px rect
+  const buildDefineShape3 = (charId: number, useLinearGradient: boolean): Uint8Array => {
+    const bw = new BitWriter();
+    bw.writeUI16(charId);
+    bw.writeRect(0, 800, 0, 400); // 0..40 x 0..20 px (twips)
+    bw.writeUI8(1); // 1 fill style
+    if (useLinearGradient) {
+      bw.writeUI8(0x10); // Linear gradient fill
+      bw.writeIdentityMatrix();
+      bw.writeUI8(2); // 2 stops (spread=0, interp=0)
+      bw.writeUI8(0); bw.writeUI8(255); bw.writeUI8(0); bw.writeUI8(0); bw.writeUI8(255); // 0%: red
+      bw.writeUI8(255); bw.writeUI8(0); bw.writeUI8(0); bw.writeUI8(255); bw.writeUI8(255); // 100%: blue
+    } else {
+      bw.writeUI8(0x00); // Solid fill
+      bw.writeUI8(16); bw.writeUI8(185); bw.writeUI8(129); bw.writeUI8(255); // #10b981
+    }
+    bw.writeUI8(0); // 0 line styles
+    bw.writeUBits(1, 4); // numFillBits = 1
+    bw.writeUBits(0, 4); // numLineBits = 0
+    // StyleChangeRecord: MoveTo(0,0) + FillStyle1 = 1
+    bw.writeUBits(0, 1); // non-edge
+    bw.writeUBits(0x05, 5); // stateMoveTo (0x01) | stateFillStyle1 (0x04)
+    bw.writeUBits(1, 5); // moveBits = 1
+    bw.writeSBits(0, 1);
+    bw.writeSBits(0, 1);
+    bw.writeUBits(1, 1); // fill1 = 1
+    // 4 straight edges closing 800x400 twips rectangle
+    const writeStraight = (dx: number, dy: number) => {
+      bw.writeUBits(1, 1); // edge
+      bw.writeUBits(1, 1); // straight
+      bw.writeUBits(12 - 2, 4); // nbits = 12
+      bw.writeUBits(1, 1); // general line
+      bw.writeSBits(dx, 12);
+      bw.writeSBits(dy, 12);
+    };
+    writeStraight(800, 0);
+    writeStraight(0, 400);
+    writeStraight(-800, 0);
+    writeStraight(0, -400);
+    // EndShapeRecord
+    bw.writeUBits(0, 1);
+    bw.writeUBits(0, 5);
+    bw.syncBits();
+    return new Uint8Array(bw.bytes);
+  };
+
+  const pushTag = (out: number[], code: number, payload: Uint8Array) => {
+    if (payload.length < 63) {
+      const hdr = ((code & 0x3ff) << 6) | payload.length;
+      out.push(hdr & 0xff, (hdr >>> 8) & 0xff);
+    } else {
+      const hdr = ((code & 0x3ff) << 6) | 0x3f;
+      out.push(hdr & 0xff, (hdr >>> 8) & 0xff);
+      out.push(payload.length & 0xff, (payload.length >>> 8) & 0xff, (payload.length >>> 16) & 0xff, (payload.length >>> 24) & 0xff);
+    }
+    for (let i = 0; i < payload.length; i++) out.push(payload[i]);
+  };
+
+  // Tag 77 XMP/RDF Metadata XML
+  const xmpXml = `<rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">
+    <rdf:Description xmlns:dc="http://purl.org/dc/elements/1.1/">
+      <dc:title><rdf:Alt><rdf:li xml:lang="x-default">Solar System &amp; Orbit Lab</rdf:li></rdf:Alt></dc:title>
+      <dc:creator><rdf:Seq><rdf:li>St Joseph&apos;s Archive</rdf:li></rdf:Seq></dc:creator>
+      <dc:description>Interactive planetary motion.</dc:description>
+    </rdf:Description>
+  </rdf:RDF>\0`;
+
+  // PlaceObject2 (Tag 26): place ONLY shape #1 at depth 1 (leave shape #2 unused!)
+  const place1 = new Uint8Array([
+    0x02,       // HasCharacter
+    0x01, 0x00, // Depth = 1
+    0x01, 0x00, // CharId = 1
+  ]);
+  // Minimal DoAction (Tag 12): ActionStop (0x07) + End (0x00) so AVM1 VM path stays active
+  const stopAction = new Uint8Array([0x07, 0x00]);
+
+  const tagBytes: number[] = [];
+  pushTag(tagBytes, 77, new Uint8Array(Buffer.from(xmpXml, 'utf8')));
+  pushTag(tagBytes, 32, buildDefineShape3(1, true));  // Gradient shape (placed)
+  pushTag(tagBytes, 32, buildDefineShape3(2, false)); // Solid shape (unused at boot)
+  pushTag(tagBytes, 26, place1);
+  pushTag(tagBytes, 12, stopAction);
+  pushTag(tagBytes, 1, new Uint8Array(0));
+  pushTag(tagBytes, 0, new Uint8Array(0));
+
+  const body = new Uint8Array([0x00, 0x00, 24, 1, 0, ...tagBytes]);
+  const total = 8 + body.length;
+  const swf = new Uint8Array(total);
+  swf[0] = 0x46; swf[1] = 0x57; swf[2] = 0x53; swf[3] = 8;
+  swf[4] = total & 0xff; swf[5] = (total >>> 8) & 0xff; swf[6] = (total >>> 16) & 0xff; swf[7] = (total >>> 24) & 0xff;
+  swf.set(body, 8);
+
+  const parsed = await transpileSwfToAst(swf, 'solar-test', {
+    lazyShapes: true,
+    compressVmPayload: true,
+  });
+  assert.equal(parsed.success, true, 'Tag 77 + Lazy + Gzip SWF transpile must succeed');
+  assert.equal(parsed.metadata?.xmpMetadata?.title, 'Solar System & Orbit Lab', 'Must extract & unescape dc:title from Tag 77');
+  assert.equal(parsed.metadata?.xmpMetadata?.creator, "St Joseph's Archive", 'Must extract dc:creator from Tag 77');
+  assert.equal(parsed.metadata?.xmpMetadata?.description, 'Interactive planetary motion.', 'Must extract dc:description from Tag 77');
+  assert.ok(parsed.astSource.includes(':title "Solar System & Orbit Lab"'), 'AST :title must reflect Tag 77 title');
+  assert.equal(parsed.metadata?.lazyShapeCount, 2, 'Both shapes must be deferred into prog.rsh');
+  assert.equal(parsed.metadata?.vmCompressed, true, 'Metadata must flag vmCompressed=true');
+
+  const vmPayload = extractSwfVmB64(parsed.astSource);
+  assert.ok(vmPayload.startsWith('gz:'), `Expected gz: prefix on compressed (:swf-vm), got ${vmPayload.slice(0, 12)}`);
+
+  // Verify browser Web DecompressionStream('gzip') async decode inside sandbox
+  const { win, doc, ctx } = loadRuntimeSandbox();
+  loadAvm1RuntimeIntoSandbox(ctx, true);
+  const decodedAsync = await win.__AST_SWF_SHARED__.decodeSwfVmProgramAsync(vmPayload);
+  assert.ok(decodedAsync && decodedAsync.rsh && decodedAsync.rsh[1] && decodedAsync.rsh[2], 'Async DecompressionStream decode must recover prog.rsh[1..2]');
+  assert.equal(Object.keys(decodedAsync.sh || {}).length, 0, 'prog.sh must start empty when all shapes are lazy');
+
+  // Mount in AVM1Runtime and verify lazy decoding + dynamic <defs> linearGradient injection
+  const stageSvg1 = doc.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  const container1 = doc.createElementNS('http://www.w3.org/2000/svg', 'g');
+  stageSvg1.appendChild(container1);
+  const avm1 = new win.ASTAVM1Runtime(JSON.parse(JSON.stringify(decodedAsync)), { doc, stageSvg: stageSvg1, container: container1 });
+  avm1.mount(container1, stageSvg1);
+
+  // Fast bbox query for unused shape #2 must NOT trigger lazy decode!
+  const unusedBb = avm1._getShapeBBoxFast(2);
+  assert.deepEqual(unusedBb, [0, 0, 40, 20], 'Fast bbox query on undecoded prog.rsh[2] must return exact bounds');
+  assert.equal(avm1._lazyDecodedShapeCount, 1, 'Only placed shape #1 should be lazily decoded at mount');
+  assert.ok(avm1.program.rsh[2] && !avm1.program.rsh[1], 'Shape #1 must migrate from rsh->sh while unused shape #2 stays lazy');
+  const avm1Grads = stageSvg1.querySelectorAll('linearGradient');
+  assert.equal(avm1Grads.length, 1, 'Lazy-decoded gradient shape must dynamically append <linearGradient> into <defs> (AVM1)');
+  assert.ok(avm1Grads[0].getAttribute('id')?.startsWith('swf-lg-'), 'Lazy gradient id must use swf-lg- namespace');
+  avm1.destroy();
+
+  // Mount same lazy program in AVM2Runtime and verify lazy shape + gradient injection parity
+  const stageSvg2 = doc.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  const container2 = doc.createElementNS('http://www.w3.org/2000/svg', 'g');
+  stageSvg2.appendChild(container2);
+  const avm2Prog = JSON.parse(JSON.stringify(decodedAsync));
+  avm2Prog.as3 = 1;
+  const avm2 = new win.ASTAVM2Runtime(avm2Prog, { doc, stageSvg: stageSvg2, container: container2 });
+  avm2.mount(container2, stageSvg2);
+
+  assert.equal(avm2._lazyDecodedShapeCount, 1, 'AVM2 must lazily decode ONLY placed shape #1');
+  assert.ok(avm2.program.rsh[2] && !avm2.program.rsh[1], 'AVM2 must leave unused shape #2 untouched in prog.rsh');
+  const avm2Grads = stageSvg2.querySelectorAll('linearGradient');
+  assert.equal(avm2Grads.length, 1, 'Lazy-decoded gradient shape must dynamically append <linearGradient> into <defs> (AVM2)');
+  const avm2Paths = stageSvg2.querySelectorAll('path');
+  assert.ok(avm2Paths.length >= 1 && avm2Paths[0].getAttribute('fill')?.startsWith('url(#swf-lg-'), 'AVM2 rendered path must bind lazy gradient fill');
+  avm2.destroy();
+
+  console.log('  PASS: Tag 77 XMP metadata, native gz: roundtrip, and AVM1/AVM2 lazy prog.rsh decoding verified');
+}
+
 async function main() {
   await test1_As3LabEndToEnd();
   await test2_SharedEventDispatcherBubbling();
@@ -894,7 +1101,8 @@ async function main() {
   await test4_InstructionBudgetSafety();
   await test5_NestedSwfUnwrapperAndLoaderLoadBytes();
   await test6_ClassCoercionPackagesForwardSuperAndTag88();
-  console.log('\nALL 6 AVM2 / AS3 PARITY & SHARED EVENT/TRAIT TESTS PASSED!');
+  await test7_XmpMetadataGzipAndLazyShapes();
+  console.log('\nALL 7 AVM2 / AS3 PARITY & SHARED EVENT/TRAIT TESTS PASSED!');
 }
 
 main().catch((err) => {

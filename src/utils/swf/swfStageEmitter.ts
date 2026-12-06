@@ -9,6 +9,8 @@ import {
   composeAvm1When,
 } from "./swfActionAndTagDecoders";
 import {
+  bytesToBase64,
+  compressGzipUtf8,
   domKeyFromDomCode,
   formatMatrixAttr as _sharedFormatMatrixAttr,
   mapFlashKeyCode,
@@ -44,10 +46,10 @@ import type {
   SwfTranspileResult,
 } from "./swfTypes";
 
-export function emitSwfStageAndAst(
+export async function emitSwfStageAndAst(
   ctx: SwfParsedStageContext,
   options?: SwfTranspileOptions
-): SwfTranspileResult {
+): Promise<SwfTranspileResult> {
   const preferNativeIntentLift = options?.preferNativeIntentLift !== false;
   const {
     sceneId,
@@ -61,6 +63,7 @@ export function emitSwfStageAndAst(
     currentFrame,
     backgroundColor,
     shapes,
+    rawShapes = new Map(),
     morphShapes,
     sprites,
     buttons,
@@ -89,10 +92,12 @@ export function emitSwfStageAndAst(
     bucketErrors,
     scriptLimits,
     hasXmlMetadata,
+    xmpMetadata,
     binaryDataTagCount,
     binaryDataBytes,
     binaryDatas,
   } = ctx;
+  const totalShapeCount = shapes.length + rawShapes.size;
 
   void _sharedFormatMatrixAttr;
 
@@ -1105,7 +1110,8 @@ export function emitSwfStageAndAst(
       // bypass multi-MB throwaway legacy SVG unrolling and per-frame (case swf_frame ...) bindings.
       isComplexVmSwf =
         totalFrames > 60 ||
-        shapes.length > 80 ||
+        totalShapeCount > 80 ||
+        rawShapes.size > 0 ||
         sprites.size > 20 ||
         activeTracks.length > 40 ||
         activeActionBlocks.length > 25;
@@ -1737,12 +1743,14 @@ export function emitSwfStageAndAst(
     // Compact AVM1 Micro-VM Program Payload (Option 2: lazy-loaded pure-SVG AVM1 runtime)
     // Omitted completely when Static SWF Intent Lifter achieves 100% pure native .ast / .astb lifting!
     let swfVmAst = '';
+    let vmCompressed = false;
     const hasAvm1Content =
       !intentLiftOut.omitSwfVm &&
       (isDynamicSwf ||
         hasAvm1Bytecode ||
         isActionScript3 ||
         abcBlocks.length > 0 ||
+        rawShapes.size > 0 ||
         sprites.size > 0 ||
         buttons.size > 0 ||
         editTexts.size > 0 ||
@@ -2036,18 +2044,53 @@ export function emitSwfStageAndAst(
           v: spec.varName,
         }));
       }
+      if (rawShapes.size > 0) {
+        const vmRawShapes: Record<number, { v: number; bb: number[]; b64: string }> = {};
+        rawShapes.forEach((rs, cid) => {
+          if (!editTexts.has(cid)) {
+            vmRawShapes[cid] = {
+              v: rs.tagVer,
+              bb: [
+                Number(formatNum(rs.bbox.x)),
+                Number(formatNum(rs.bbox.y)),
+                Number(formatNum(rs.bbox.w)),
+                Number(formatNum(rs.bbox.h)),
+              ],
+              b64: rs.b64,
+            };
+          }
+        });
+        if (Object.keys(vmRawShapes).length > 0) vmProgram.rsh = vmRawShapes;
+      }
       if (documentClass) vmProgram.dc = documentClass;
       if (Object.keys(symbolClassMap).length > 0) vmProgram.sym = symbolClassMap;
       if (abcBlocks.length > 0) vmProgram.abc = abcBlocks;
       if (abcTraits.length > 0) vmProgram.traits = abcTraits;
-      const vmB64 = utf8ToBase64(JSON.stringify(vmProgram));
-      swfVmAst = `\n  (:swf-vm "${vmB64}")\n`;
+      const vmJson = JSON.stringify(vmProgram);
+      const shouldCompressVm =
+        options?.compressVmPayload === true ||
+        (options?.compressVmPayload !== false && vmJson.length > 65536);
+      let vmPayloadStr = '';
+      if (shouldCompressVm) {
+        const gzBytes = await compressGzipUtf8(vmJson);
+        if (gzBytes && gzBytes.length > 0 && (options?.compressVmPayload === true || gzBytes.length + 3 < vmJson.length)) {
+          vmPayloadStr = `gz:${bytesToBase64(gzBytes)}`;
+          vmCompressed = true;
+        }
+      }
+      if (!vmPayloadStr) {
+        vmPayloadStr = utf8ToBase64(vmJson);
+      }
+      swfVmAst = `\n  (:swf-vm "${vmPayloadStr}")\n`;
     }
+
+    const escapeTitleStr = (s: string) => s.replace(/\\/g, '\\\\').replace(/"/g, '\\"').replace(/[\r\n]+/g, ' ').trim();
+    const resolvedTitle = xmpMetadata?.title ? escapeTitleStr(xmpMetadata.title) : `Imported Flash (${sceneId})`;
 
     const astSource = `(:scene
   :id "${sceneId}"
   :type "Sim"
-  :title "Imported Flash (${sceneId})"
+  :title "${resolvedTitle}"
   :subject "Transpiled Legacy SWF"
   :duration ${duration}
   :fps ${Math.round(frameRate) || 24}
@@ -2139,7 +2182,7 @@ ${keyframesAst}
     const suspectReasons: string[] = [];
     const sludgeReasons: string[] = [];
 
-    const drawableAssetCount = shapes.length + sprites.size + buttons.size + editTexts.size + morphShapes.length;
+    const drawableAssetCount = totalShapeCount + sprites.size + buttons.size + editTexts.size + morphShapes.length;
     const totalActionCount =
       actionBlocks.length +
       Array.from(sprites.values()).reduce((a, sp) => a + (sp.actions ? sp.actions.length : 0), 0) +
@@ -2188,7 +2231,7 @@ ${keyframesAst}
     }
     const isLoaderOnlyStub =
       externalDependencyHits.some((h) => h === 'loadMovie' || h === 'Loader/URLLoader' || h === 'NetworkSocket') &&
-      shapes.length <= 2 &&
+      totalShapeCount <= 2 &&
       sprites.size === 0 &&
       buttons.size === 0 &&
       dynamicRules.length === 0;
@@ -2276,7 +2319,7 @@ ${keyframesAst}
       frameRate,
       frameCount: totalFrames,
       backgroundColor,
-      shapeCount: shapes.length,
+      shapeCount: totalShapeCount,
       morphShapeCount: morphShapes.length,
       fontCount: vectorFonts.size,
       staticTextCount,
@@ -2303,6 +2346,9 @@ ${keyframesAst}
       videoStreams: ctx.videoStreams && ctx.videoStreams.length > 0 ? ctx.videoStreams : undefined,
       usesNetStream: Boolean(ctx.usesNetStream),
       unwrappedFrom: ctx.unwrappedFrom,
+      xmpMetadata,
+      lazyShapeCount: rawShapes.size > 0 ? rawShapes.size : undefined,
+      vmCompressed: vmCompressed || undefined,
       importDebugSummary,
     };
 

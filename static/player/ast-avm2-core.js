@@ -11,7 +11,7 @@
   const SWF_SHARED = global.__AST_SWF_SHARED__ || {};
 
   const SVG_NS = 'http://www.w3.org/2000/svg';
-  const MAX_OPS_PER_CALL = 15000000;
+  const MAX_OPS_PER_CALL = 25000000;
   const MAX_OPS_PER_TICK = 50000000;
   const TICK_TIME_BUDGET_MS = 200;
   const BOOT_TIME_BUDGET_MS = 8000;

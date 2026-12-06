@@ -372,6 +372,9 @@ export function analyzeAndLiftSwfIntent(input: SwfIntentLiftInput): SwfIntentLif
   if (isComplexVmSwf) {
     vmFallbackReasons.add('complex-swf-scale');
   }
+  if (ctx.rawShapes && ctx.rawShapes.size > 0) {
+    vmFallbackReasons.add('swf-lazy-raw-shapes');
+  }
 
   // Inspect all frame display entries for surface FX, RGB ColorTransforms, and ClipActions
   const checkDisplayList = (entries: Iterable<SwfDisplayEntry>) => {

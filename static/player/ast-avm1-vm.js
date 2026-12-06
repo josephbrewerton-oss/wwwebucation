@@ -16,6 +16,7 @@
   if ((!global.__AST_AVM1__ || !global.__AST_AVM1__.installExecMethods) && typeof require === "function") {
     try {
       require("./ast-swf-shared.js");
+      require("./ast-swf-shape-decoder.js");
       require("./ast-avm1-core.js");
       require("./ast-avm1-widgets.js");
       require("./ast-avm1-movieclip.js");
@@ -59,6 +60,8 @@
       this._decodedCache = new Map();
       this._shapeTemplateCache = new Map();
       this._shapeDefsMap = new Map();
+      this._lazyDefsState = { gradSeq: 0, patSeq: 0 };
+      this._lazyDecodedShapeCount = 0;
       this._targetPathCache = new Map();
       this._treeVersion = 1;
       this._lastTelemetrySyncMs = 0;

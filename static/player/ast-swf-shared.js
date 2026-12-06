@@ -48,19 +48,93 @@
     return new Uint8Array(0);
   }
 
-  function decodeBase64Utf8(b64) {
-    const bytes = decodeBase64ToBytes(b64);
+  function isGzipSwfPayload(raw) {
+    return typeof raw === 'string' && raw.startsWith('gz:');
+  }
+
+  function decodeUtf8Bytes(bytes) {
     if (typeof TextDecoder !== 'undefined') {
-      return new TextDecoder('utf-8').decode(bytes);
+      return new TextDecoder('utf-8', { fatal: false }).decode(bytes);
     }
     let s = '';
     for (let i = 0; i < bytes.length; i++) s += String.fromCharCode(bytes[i]);
     return s;
   }
 
+  function decompressGzipBytesSync(bytes) {
+    if (!bytes || bytes.length === 0) return new Uint8Array(0);
+    if (typeof require === 'function') {
+      try {
+        const zlib = require('node:zlib');
+        const out = zlib.gunzipSync(Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength));
+        return new Uint8Array(out.buffer, out.byteOffset, out.byteLength);
+      } catch (_) {}
+    }
+    return null;
+  }
+
+  async function decompressGzipBytesAsync(bytes) {
+    const syncOut = decompressGzipBytesSync(bytes);
+    if (syncOut) return syncOut;
+    if (typeof DecompressionStream !== 'undefined') {
+      const ds = new DecompressionStream('gzip');
+      const writer = ds.writable.getWriter();
+      const reader = ds.readable.getReader();
+      const chunks = [];
+      let totalLen = 0;
+      const writePromise = writer.write(bytes).then(() => writer.close()).catch(() => {});
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        if (value && value.byteLength > 0) {
+          chunks.push(value);
+          totalLen += value.byteLength;
+        }
+      }
+      await writePromise;
+      const out = new Uint8Array(totalLen);
+      let off = 0;
+      for (let i = 0; i < chunks.length; i++) {
+        out.set(chunks[i], off);
+        off += chunks[i].byteLength;
+      }
+      return out;
+    }
+    throw new Error('[AST SWF] Gzip decompression unavailable in this runtime.');
+  }
+
+  function decodeBase64Utf8(b64) {
+    const bytes = decodeBase64ToBytes(b64);
+    return decodeUtf8Bytes(bytes);
+  }
+
+  function decodeSwfVmProgramSync(raw) {
+    if (raw && typeof raw === 'object') return raw;
+    if (typeof raw !== 'string' || !raw) return {};
+    if (raw.startsWith('gz:')) {
+      const gzBytes = decodeBase64ToBytes(raw.slice(3));
+      const inflated = decompressGzipBytesSync(gzBytes);
+      if (!inflated) {
+        throw new Error('[AST SWF] Synchronous gunzip unavailable in browser; use decodeSwfVmProgramAsync().');
+      }
+      return JSON.parse(decodeUtf8Bytes(inflated));
+    }
+    return JSON.parse(decodeBase64Utf8(raw));
+  }
+
+  async function decodeSwfVmProgramAsync(raw) {
+    if (raw && typeof raw === 'object') return raw;
+    if (typeof raw !== 'string' || !raw) return {};
+    if (raw.startsWith('gz:')) {
+      const gzBytes = decodeBase64ToBytes(raw.slice(3));
+      const inflated = await decompressGzipBytesAsync(gzBytes);
+      return JSON.parse(decodeUtf8Bytes(inflated));
+    }
+    return JSON.parse(decodeBase64Utf8(raw));
+  }
+
   function decodeBase64Json(b64) {
-    const text = decodeBase64Utf8(b64);
-    return JSON.parse(text);
+    return decodeSwfVmProgramSync(b64);
   }
 
   function bytesToBase64(bytes) {
@@ -744,6 +818,11 @@
     decodeBase64ToBytes,
     decodeBase64Utf8,
     decodeBase64Json,
+    isGzipSwfPayload,
+    decompressGzipBytesSync,
+    decompressGzipBytesAsync,
+    decodeSwfVmProgramSync,
+    decodeSwfVmProgramAsync,
     bytesToBase64,
     ADPCM_STEP_TABLE,
     decodeSwfAdpcm,

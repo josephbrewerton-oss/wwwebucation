@@ -39,6 +39,7 @@
     broadcast: { file: 'player-ui-broadcast.js', check: () => Boolean(global.ASTPlayerUIBroadcast) },
     eventBus: { file: 'ast-event-bus.js', check: () => Boolean(global.ASTEventBus) },
     swfShared: { file: 'ast-swf-shared.js', check: () => Boolean(global.__AST_SWF_SHARED__) },
+    swfShapeDecoder: { file: 'ast-swf-shape-decoder.js', check: () => Boolean(global.__AST_SWF_SHAPE_DECODER__) },
     avm1Core: { file: 'ast-avm1-core.js', check: () => Boolean(global.__AST_AVM1__ && global.__AST_AVM1__.decodeBytecodeSlice) },
     avm1Widgets: { file: 'ast-avm1-widgets.js', check: () => Boolean(global.__AST_AVM1__ && global.__AST_AVM1__.AVM1Button) },
     avm1MovieClip: { file: 'ast-avm1-movieclip.js', check: () => Boolean(global.__AST_AVM1__ && global.__AST_AVM1__.AVM1MovieClip) },
@@ -265,6 +266,7 @@
   async function ensureAvm1Vm() {
     await loadKeys([
       'swfShared',
+      'swfShapeDecoder',
       'avm1Core',
       'avm1Widgets',
       'avm1MovieClip',
@@ -280,6 +282,7 @@
     await loadKeys([
       'eventBus',
       'swfShared',
+      'swfShapeDecoder',
       'avm2Core',
       'avm2Types',
       'avm2Data',

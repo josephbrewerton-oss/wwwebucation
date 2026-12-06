@@ -67,6 +67,7 @@ export function loadSiteGesturesRuntimeIntoSandbox(sandbox: any, isExistingConte
 
 export const AVM1_RUNTIME_MODULES = [
   'ast-swf-shared.js',
+  'ast-swf-shape-decoder.js',
   'ast-avm1-core.js',
   'ast-avm1-widgets.js',
   'ast-avm1-movieclip.js',
@@ -89,6 +90,7 @@ export function loadAvm1RuntimeIntoSandbox(sandbox: any, isExistingContext?: boo
 export const AVM2_RUNTIME_MODULES = [
   'ast-event-bus.js',
   'ast-swf-shared.js',
+  'ast-swf-shape-decoder.js',
   'ast-avm2-core.js',
   'ast-avm2-types.js',
   'ast-avm2-data.js',

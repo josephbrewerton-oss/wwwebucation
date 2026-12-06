@@ -327,20 +327,22 @@ export async function importSingleCartridgeFileDetailed(
 
     const meta = swfRes.metadata;
     const isAs3 = Boolean(meta?.isActionScript3);
+    const xmp = meta?.xmpMetadata;
+    const baseDesc = meta
+      ? `Transpiled from Flash SWF v${meta.version} (${meta.signature}, ${meta.width}×${meta.height}, ${meta.shapeCount} vector shapes, ${meta.frameCount} frames) into 60 FPS native SVG + AST.`
+      : 'Transpiled from legacy Adobe Flash SWF into 60 FPS deterministic vector SVG + AST.';
     const cart: CartridgeDefinition = {
       id: cleanId,
-      title: `Flash: ${cleanTitle}`,
+      title: xmp?.title ? xmp.title : `Flash: ${cleanTitle}`,
       stage: 'FLASH TRANSLATED',
       category: 'Imported Flash',
       type: 'Sim',
-      desc: meta
-        ? `Transpiled from Flash SWF v${meta.version} (${meta.signature}, ${meta.width}×${meta.height}, ${meta.shapeCount} vector shapes, ${meta.frameCount} frames) into 60 FPS native SVG + AST.`
-        : 'Transpiled from legacy Adobe Flash SWF into 60 FPS deterministic vector SVG + AST.',
+      desc: xmp?.description ? `${xmp.description} — ${baseDesc}` : baseDesc,
       icon: '⚡',
       source: 'imported',
       svgMarkup: swfRes.svgMarkup,
       astSource: swfRes.astSource,
-      author: 'Flash Archive',
+      author: xmp?.creator || 'Flash Archive',
       version: `Flash v${meta?.version || 9}`,
       invariants: [
         'Legacy Vector Timeline',
