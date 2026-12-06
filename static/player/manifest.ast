@@ -231,7 +231,7 @@
     (:cartridge
       :id "latin-mass-prayers"
       :type "Slide"
-      :title "Latin Prayers & Gregorian Chant: The Universal Voice of the Catholic Church"
+      :title "Latin Mass Prayers Chapel: 15 Sacred Prayers & Gregorian Chant"
       :stage "CATHOLIC LIFE"
       :oak-id "OAK-KS3-RE-013"
       :bytecode "bytecode/latin-mass-prayers.astb")
