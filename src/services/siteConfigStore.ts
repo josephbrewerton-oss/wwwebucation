@@ -239,7 +239,7 @@ const MINIMAL_FALLBACK_SITE_CONFIG: SiteConfig = {
   },
   externalCatalogs: [],
   navigation: {
-    primaryLink: { label: 'Player', path: 'player', title: 'Launch Interactive AST Vector Player' },
+    primaryLink: { label: 'Player', path: 'media-player', title: 'Launch Interactive AST Vector Player' },
     dropdownLabels: {
       engine: 'Build & Lift',
       learning: 'Curriculum Packs',
@@ -254,8 +254,8 @@ const MINIMAL_FALLBACK_SITE_CONFIG: SiteConfig = {
         icon: '⚡',
         color: '#0284c7',
         items: [
-          { id: 'simulators', path: 'player', label: 'Interactive Vector Player', icon: '▶' },
-          { id: 'create-lesson', path: 'player?tool=create', label: 'Author & Remix (.ast)', icon: '✎' },
+          { id: 'simulators', path: 'media-player', label: 'Interactive Vector Player', icon: '▶' },
+          { id: 'create-lesson', path: 'media-player?tool=create', label: 'Author & Remix (.ast)', icon: '✎' },
           { id: 'curriculum-studio', path: 'curriculum-studio', label: 'Curriculum & Pack Studio', icon: '⧉' },
         ],
       },
@@ -286,7 +286,7 @@ const MINIMAL_FALLBACK_SITE_CONFIG: SiteConfig = {
     kickerItems: ['Open AST Vector Engine', '100% Offline Pure SVG'],
     heroHeadline: 'Open AST Vector Cartridge Portal',
     heroLeadTemplate: 'Pre-loaded with {totalPlayable} interactive offline cartridges.',
-    heroCtas: [{ label: 'Launch Vector Player', path: 'player', variant: 'primary' }],
+    heroCtas: [{ label: 'Launch Vector Player', path: 'media-player', variant: 'primary' }],
     heroSecondaryLinks: [],
     stage: {
       subtitleTemplate: 'Live Engine · {totalPlayable} Cartridges',

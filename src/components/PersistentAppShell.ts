@@ -19,7 +19,7 @@ import {
   getSavedLanguage,
   setSavedLanguage,
   listenToLanguageChange,
-  buildLanguageSelectOptionsHtml,
+  populateLanguageSelect,
   isRtlLanguage,
 } from '../engine/operational-language';
 import { recoverFromStaleChunk } from '../registerServiceWorker';
@@ -27,16 +27,47 @@ import { navigate } from '../router';
 import { getBaseUrl } from '../utils/url';
 import { getLocalState, setLocalState } from '../services/localStateStore';
 import { subscribeToPlayerCalls } from '../services/playerLauncher';
-import { NAV_GROUPS, getDesktopMenus, type ResolvedDesktopMenu } from '../data/navigationManifest';
-import { getSiteConfig, subscribeSiteConfig } from '../services/siteConfigStore';
+import { NAV_GROUPS, getDesktopMenus, type ResolvedDesktopMenu, type NavGroup } from '../data/navigationManifest';
+import { getSiteConfig, subscribeSiteConfig, type SiteBrandConfig } from '../services/siteConfigStore';
 
-function escShell(s: string): string {
-  return String(s || '')
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&#39;');
+const SAFE_COLOR_RE = /^(?:#[0-9a-fA-F]{3,8}|(?:rgb|rgba|hsl|hsla)\([0-9.,%\s/+-]+\)|var\(--[a-zA-Z0-9_-]+(?:,\s*#[0-9a-fA-F]{3,8})?\)|[a-zA-Z]{3,24})$/;
+
+function safeInternalHref(base: string, rawPath?: string): string {
+  const cleanBase = base.endsWith('/') ? base : `${base}/`;
+  if (!rawPath || typeof rawPath !== 'string') return cleanBase;
+  const trimmed = rawPath.trim();
+  if (!trimmed) return cleanBase;
+  // Block dangerous schemes and protocol-relative URLs
+  if (/^[a-zA-Z][a-zA-Z0-9+.-]*:/i.test(trimmed) || trimmed.startsWith('//')) {
+    return cleanBase;
+  }
+  return `${cleanBase}${trimmed.replace(/^\/+/, '')}`;
+}
+
+function safeExternalUrl(rawUrl: string | undefined, fallback: string): string {
+  if (!rawUrl || typeof rawUrl !== 'string') return fallback;
+  try {
+    const parsed = new URL(rawUrl.trim());
+    if (parsed.protocol === 'https:' || parsed.protocol === 'http:') {
+      return parsed.href;
+    }
+  } catch {}
+  return fallback;
+}
+
+function safeAssetUrl(base: string, rawSrc: string | undefined, fallbackRel: string): string {
+  if (!rawSrc || typeof rawSrc !== 'string') return safeInternalHref(base, fallbackRel);
+  const trimmed = rawSrc.trim();
+  if (/^https?:\/\//i.test(trimmed)) {
+    return safeExternalUrl(trimmed, safeInternalHref(base, fallbackRel));
+  }
+  return safeInternalHref(base, trimmed || fallbackRel);
+}
+
+function safeCssColor(rawColor: string | undefined, fallback: string): string {
+  if (!rawColor || typeof rawColor !== 'string') return fallback;
+  const trimmed = rawColor.trim();
+  return SAFE_COLOR_RE.test(trimmed) ? trimmed : fallback;
 }
 
 export class PersistentAppShellElement extends HTMLElement {
@@ -339,21 +370,63 @@ export class PersistentAppShellElement extends HTMLElement {
 
     this.unsubscribePlayerCalls = subscribeToPlayerCalls((options) => {
       if (options && options.preset) {
-        navigate(`/player?preset=${encodeURIComponent(options.preset)}`);
+        navigate(`/media-player?preset=${encodeURIComponent(options.preset)}`);
       }
     });
   }
 
-  private renderDesktopMenusHtml(base: string, menus: ResolvedDesktopMenu[]): string {
-    return menus.map((menu) => {
+  private buildDropdownItemLink(
+    base: string,
+    item: { path: string; icon: string; label: string; description?: string },
+    showDescriptions: boolean
+  ): HTMLAnchorElement {
+    const a = document.createElement('a');
+    a.href = safeInternalHref(base, item.path);
+    a.className = 'shell-dropdown-item';
+
+    const iconSpan = document.createElement('span');
+    iconSpan.style.width = '18px';
+    iconSpan.style.textAlign = 'center';
+    iconSpan.style.flexShrink = '0';
+    iconSpan.textContent = item.icon || '';
+    a.appendChild(iconSpan);
+
+    if (showDescriptions && item.description) {
+      const wrap = document.createElement('span');
+      const strong = document.createElement('strong');
+      strong.style.display = 'block';
+      strong.textContent = item.label || '';
+      const desc = document.createElement('span');
+      desc.style.display = 'block';
+      desc.style.fontSize = '0.74rem';
+      desc.style.color = 'var(--stj-text-muted, #475569)';
+      desc.textContent = item.description;
+      wrap.append(strong, desc);
+      a.appendChild(wrap);
+    } else {
+      const strong = document.createElement('strong');
+      strong.textContent = item.label || '';
+      a.appendChild(strong);
+    }
+
+    return a;
+  }
+
+  private renderDesktopMenus(slot: HTMLElement, base: string, menus: ResolvedDesktopMenu[]): void {
+    const frag = document.createDocumentFragment();
+    for (const menu of menus) {
       if (menu.path && menu.columns.length === 0) {
-        return `
-          <a href="${base}${escShell(menu.path)}" class="shell-nav-link" style="white-space:nowrap;" title="${escShell(menu.title || menu.label)}">
-            ${escShell(menu.label)}
-          </a>
-        `;
+        const a = document.createElement('a');
+        a.href = safeInternalHref(base, menu.path);
+        a.className = 'shell-nav-link';
+        a.style.whiteSpace = 'nowrap';
+        a.title = menu.title || menu.label || '';
+        a.textContent = menu.label || '';
+        frag.appendChild(a);
+        continue;
       }
-      const safeId = menu.id.replace(/[^a-zA-Z0-9_-]/g, '');
+
+      const safeId = String(menu.id || 'menu').replace(/[^a-zA-Z0-9_-]/g, '');
       const menuElId = `nav-dropdown-${safeId}-menu`;
       const btnElId = `nav-dropdown-${safeId}-btn`;
       const isMultiCol = menu.columns.length > 1;
@@ -364,54 +437,269 @@ export class PersistentAppShellElement extends HTMLElement {
       const computedWidth = safeMenuWidth !== null
         ? `${isMultiCol ? safeMenuWidth : Math.min(safeMenuWidth, 320)}px`
         : (isMultiCol ? `${Math.min(menu.columns.length * 270, 760)}px` : (menu.showDescriptions ? '310px' : '270px'));
-      const alignCss = menu.align === 'right'
-        ? 'right:0; left:auto;'
-        : (menu.align === 'center' ? 'left:50%; transform:translateX(-50%);' : '');
-      const padCss = isMultiCol ? 'padding:0.75rem;' : '';
 
-      const innerHtml = isMultiCol
-        ? `
-          <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(220px, 1fr)); gap:0.75rem;">
-            ${menu.columns.map((col, colIdx) => `
-              <div>
-                ${col.heading ? `
-                  <div style="font-size:0.72rem; font-weight:700; color:${colIdx > 0 && col.color ? escShell(col.color) : 'var(--stj-text-muted, #475569)'}; padding:4px 10px 6px; border-bottom:1px solid var(--stj-border, #e2e8f0); margin-bottom:4px;">
-                    ${escShell(col.heading)}
-                  </div>
-                ` : ''}
-                ${col.items.map((item) => `
-                  <a href="${base}${escShell(item.path)}" class="shell-dropdown-item">
-                    <span style="width:18px; text-align:center; flex-shrink:0;">${escShell(item.icon)}</span>
-                    ${menu.showDescriptions && item.description
-                      ? `<span><strong style="display:block;">${escShell(item.label)}</strong><span style="display:block; font-size:0.74rem; color:var(--stj-text-muted, #475569);">${escShell(item.description)}</span></span>`
-                      : `<strong>${escShell(item.label)}</strong>`}
-                  </a>
-                `).join('')}
-              </div>
-            `).join('')}
-          </div>
-        `
-        : (menu.columns[0]?.items || []).map((item) => `
-          <a href="${base}${escShell(item.path)}" class="shell-dropdown-item">
-            <span style="width:18px; text-align:center; flex-shrink:0;">${escShell(item.icon)}</span>
-            ${menu.showDescriptions && item.description
-              ? `<span><strong style="display:block;">${escShell(item.label)}</strong><span style="display:block; font-size:0.74rem; color:var(--stj-text-muted, #475569);">${escShell(item.description)}</span></span>`
-              : `<strong>${escShell(item.label)}</strong>`}
-          </a>
-        `).join('');
+      const wrapper = document.createElement('div');
+      wrapper.className = 'nav-dropdown-wrapper';
+      wrapper.style.position = 'relative';
+      wrapper.style.display = 'inline-block';
 
-      return `
-        <div class="nav-dropdown-wrapper" style="position:relative; display:inline-block;">
-          <button type="button" id="${btnElId}" data-nav-dropdown-btn="${menuElId}" aria-haspopup="true" aria-expanded="false" aria-controls="${menuElId}" aria-label="${escShell(menu.label)} Menu" class="shell-nav-link" style="background:transparent; border:none; cursor:pointer; white-space:nowrap;">
-            <span>${escShell(menu.label)}</span>
-            <span style="font-size:0.6rem; opacity:0.7;">▾</span>
-          </button>
-          <div id="${menuElId}" data-nav-dropdown-menu="1" class="shell-dropdown-menu" style="width:${computedWidth}; max-width:92vw; ${alignCss} ${padCss}">
-            ${innerHtml}
-          </div>
-        </div>
-      `;
-    }).join('');
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.id = btnElId;
+      btn.dataset.navDropdownBtn = menuElId;
+      btn.setAttribute('aria-haspopup', 'true');
+      btn.setAttribute('aria-expanded', 'false');
+      btn.setAttribute('aria-controls', menuElId);
+      btn.setAttribute('aria-label', `${menu.label || ''} Menu`);
+      btn.className = 'shell-nav-link';
+      btn.style.background = 'transparent';
+      btn.style.border = 'none';
+      btn.style.cursor = 'pointer';
+      btn.style.whiteSpace = 'nowrap';
+
+      const labelSpan = document.createElement('span');
+      labelSpan.textContent = menu.label || '';
+      const caretSpan = document.createElement('span');
+      caretSpan.style.fontSize = '0.6rem';
+      caretSpan.style.opacity = '0.7';
+      caretSpan.textContent = '▾';
+      btn.append(labelSpan, caretSpan);
+
+      const panel = document.createElement('div');
+      panel.id = menuElId;
+      panel.dataset.navDropdownMenu = '1';
+      panel.className = 'shell-dropdown-menu';
+      panel.style.width = computedWidth;
+      panel.style.maxWidth = '92vw';
+      if (menu.align === 'right') {
+        panel.style.right = '0';
+        panel.style.left = 'auto';
+      } else if (menu.align === 'center') {
+        panel.style.left = '50%';
+        panel.style.transform = 'translateX(-50%)';
+      }
+      if (isMultiCol) {
+        panel.style.padding = '0.75rem';
+        const grid = document.createElement('div');
+        grid.style.display = 'grid';
+        grid.style.gridTemplateColumns = 'repeat(auto-fit, minmax(220px, 1fr))';
+        grid.style.gap = '0.75rem';
+        menu.columns.forEach((col, colIdx) => {
+          const colDiv = document.createElement('div');
+          if (col.heading) {
+            const headingEl = document.createElement('div');
+            headingEl.style.fontSize = '0.72rem';
+            headingEl.style.fontWeight = '700';
+            headingEl.style.color = colIdx > 0
+              ? safeCssColor(col.color, 'var(--stj-text-muted, #475569)')
+              : 'var(--stj-text-muted, #475569)';
+            headingEl.style.padding = '4px 10px 6px';
+            headingEl.style.borderBottom = '1px solid var(--stj-border, #e2e8f0)';
+            headingEl.style.marginBottom = '4px';
+            headingEl.textContent = col.heading;
+            colDiv.appendChild(headingEl);
+          }
+          for (const item of col.items) {
+            colDiv.appendChild(this.buildDropdownItemLink(base, item, menu.showDescriptions));
+          }
+          grid.appendChild(colDiv);
+        });
+        panel.appendChild(grid);
+      } else {
+        for (const item of menu.columns[0]?.items || []) {
+          panel.appendChild(this.buildDropdownItemLink(base, item, menu.showDescriptions));
+        }
+      }
+
+      wrapper.append(btn, panel);
+      frag.appendChild(wrapper);
+    }
+    slot.replaceChildren(frag);
+  }
+
+  private renderMobileDrawerLinks(slot: HTMLElement, base: string, groups: NavGroup[]): void {
+    const frag = document.createDocumentFragment();
+    const homeLink = document.createElement('a');
+    homeLink.href = safeInternalHref(base);
+    homeLink.className = 'mobile-nav-link';
+    homeLink.style.padding = '8px';
+    homeLink.style.borderRadius = '6px';
+    homeLink.style.textDecoration = 'none';
+    homeLink.style.color = 'inherit';
+    homeLink.style.fontWeight = '700';
+    homeLink.textContent = '🏠 Home';
+    frag.appendChild(homeLink);
+
+    for (const group of groups) {
+      const groupHeading = document.createElement('div');
+      groupHeading.style.fontSize = '0.72rem';
+      groupHeading.style.fontWeight = '800';
+      groupHeading.style.color = safeCssColor(group.color, '#ca8a04');
+      groupHeading.style.textTransform = 'uppercase';
+      groupHeading.style.letterSpacing = '0.05em';
+      groupHeading.style.padding = '8px 8px 2px';
+      groupHeading.textContent = `${group.icon || ''} ${group.label || ''}`.trim();
+      frag.appendChild(groupHeading);
+
+      for (const item of group.items) {
+        const a = document.createElement('a');
+        a.href = safeInternalHref(base, item.path);
+        a.className = 'mobile-nav-link';
+        a.style.padding = '6px 8px 6px 14px';
+        a.style.borderRadius = '6px';
+        a.style.textDecoration = 'none';
+        a.style.color = 'inherit';
+        a.style.fontSize = '0.84rem';
+        a.textContent = `${item.icon || ''} ${item.label || ''}`.trim();
+        frag.appendChild(a);
+      }
+    }
+    slot.replaceChildren(frag);
+  }
+
+  private renderFooterContent(
+    footerGrid: HTMLElement,
+    footerLegal: HTMLElement,
+    base: string,
+    brand: SiteBrandConfig,
+    groups: NavGroup[]
+  ): void {
+    const logoUrl = safeAssetUrl(base, brand.logoSrc, 'img/logo.svg');
+    const logoFallbackUrl = safeAssetUrl(base, brand.logoFallbackSrc, 'img/favicon-32x32.png');
+
+    const gridFrag = document.createDocumentFragment();
+    const brandCol = document.createElement('div');
+
+    const brandTitleRow = document.createElement('div');
+    brandTitleRow.style.display = 'flex';
+    brandTitleRow.style.alignItems = 'center';
+    brandTitleRow.style.gap = '8px';
+    brandTitleRow.style.marginBottom = '12px';
+
+    const footerImg = document.createElement('img');
+    footerImg.src = logoUrl;
+    footerImg.alt = brand.logoAlt || 'Portal Logo';
+    footerImg.width = 24;
+    footerImg.height = 24;
+    footerImg.style.width = '24px';
+    footerImg.style.height = '24px';
+    footerImg.addEventListener('error', () => {
+      if (footerImg.src !== logoFallbackUrl) footerImg.src = logoFallbackUrl;
+    }, { once: true });
+
+    const brandStrong = document.createElement('strong');
+    brandStrong.style.color = '#f8fafc';
+    brandStrong.style.fontSize = '1.05rem';
+    brandStrong.textContent = brand.fullName || '';
+    brandTitleRow.append(footerImg, brandStrong);
+
+    const descP = document.createElement('p');
+    descP.style.color = '#cbd5e1';
+    descP.style.fontSize = '0.84rem';
+    descP.style.lineHeight = '1.6';
+    descP.style.margin = '0 0 12px 0';
+    descP.textContent = brand.footerDescription || '';
+
+    const badgesRow = document.createElement('div');
+    badgesRow.style.display = 'flex';
+    badgesRow.style.gap = '8px';
+    badgesRow.style.flexWrap = 'wrap';
+    badgesRow.style.fontSize = '0.78rem';
+    badgesRow.style.color = '#7dd3fc';
+    (brand.footerBadges || []).forEach((badge, idx) => {
+      if (idx > 0) badgesRow.appendChild(document.createTextNode(' · '));
+      const span = document.createElement('span');
+      span.textContent = badge;
+      badgesRow.appendChild(span);
+    });
+
+    brandCol.append(brandTitleRow, descP, badgesRow);
+    gridFrag.appendChild(brandCol);
+
+    for (const group of groups) {
+      const col = document.createElement('div');
+      col.className = 'shell-footer-col';
+
+      const colHeading = document.createElement('strong');
+      colHeading.style.display = 'block';
+      colHeading.style.color = '#f8fafc';
+      colHeading.style.marginBottom = '12px';
+      colHeading.style.fontSize = '0.92rem';
+      colHeading.textContent = `${group.icon || ''} ${group.label || ''}`.trim();
+
+      const linksCol = document.createElement('div');
+      linksCol.style.display = 'flex';
+      linksCol.style.flexDirection = 'column';
+      linksCol.style.gap = '6px';
+      linksCol.style.fontSize = '0.84rem';
+
+      for (const item of group.items) {
+        const a = document.createElement('a');
+        a.href = safeInternalHref(base, item.path);
+        a.style.display = 'inline-flex';
+        a.style.alignItems = 'center';
+        a.style.minHeight = '34px';
+        a.style.padding = '4px 0';
+        a.style.gap = '8px';
+        const iconSpan = document.createElement('span');
+        iconSpan.textContent = item.icon || '';
+        a.append(iconSpan, document.createTextNode(` ${item.label || ''}`));
+        linksCol.appendChild(a);
+      }
+
+      col.append(colHeading, linksCol);
+      gridFrag.appendChild(col);
+    }
+    footerGrid.replaceChildren(gridFrag);
+
+    const makeFooterLink = (href: string, text: string, external = false, bold = false, downloadName?: string) => {
+      const a = document.createElement('a');
+      a.href = href;
+      a.style.color = '#7dd3fc';
+      a.style.textDecoration = 'underline';
+      a.style.textUnderlineOffset = '2px';
+      if (bold) a.style.fontWeight = '600';
+      if (external) {
+        a.target = '_blank';
+        a.rel = 'noreferrer';
+      }
+      if (downloadName) a.setAttribute('download', downloadName);
+      a.textContent = text;
+      return a;
+    };
+
+    const legalFrag = document.createDocumentFragment();
+    legalFrag.append(
+      document.createTextNode(`${brand.legalName || ''} • Curriculum content licensed under `),
+      makeFooterLink(
+        safeExternalUrl(brand.licenseUrl, 'https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/'),
+        brand.licenseLabel || 'OGL v3.0',
+        true
+      ),
+      document.createTextNode('. Open-source learning platform ('),
+      makeFooterLink(
+        safeExternalUrl(brand.repoUrl, 'https://github.com/josephbrewerton-oss/wwwebucation'),
+        brand.repoLabel || 'AGPLv3 Source',
+        true
+      ),
+      document.createTextNode(') • '),
+      makeFooterLink(
+        safeInternalHref(base, `media-player?preset=${encodeURIComponent(brand.architecturePreset || 'lumina-architecture')}`),
+        'Technical Architecture (.ast)',
+        false,
+        true
+      ),
+      document.createTextNode(' ('),
+      makeFooterLink(
+        safeInternalHref(base, brand.architectureFile || 'docs/lumina-architecture.ast'),
+        'Download',
+        false,
+        false,
+        'lumina-architecture.ast'
+      ),
+      document.createTextNode(`). ${brand.footerTagline || ''}`)
+    );
+    footerLegal.replaceChildren(legalFrag);
   }
 
   private bindDesktopDropdowns() {
@@ -437,9 +725,10 @@ export class PersistentAppShellElement extends HTMLElement {
     const brand = cfg.brand;
     const desktopMenus = getDesktopMenus();
     const visibleGroups = NAV_GROUPS.filter((g) => g.items && g.items.length > 0);
-    const logoUrl = /^https?:\/\//i.test(brand.logoSrc) ? brand.logoSrc : `${base}${brand.logoSrc}`;
-    const logoFallbackUrl = /^https?:\/\//i.test(brand.logoFallbackSrc) ? brand.logoFallbackSrc : `${base}${brand.logoFallbackSrc}`;
+    const logoUrl = safeAssetUrl(base, brand.logoSrc, 'img/logo.svg');
+    const logoFallbackUrl = safeAssetUrl(base, brand.logoFallbackSrc, 'img/favicon-32x32.png');
 
+    // Static structural shell template — zero dynamic config/URL string interpolation into innerHTML
     this.innerHTML = `
       <div id="app-root-shell" style="display:flex; flex-direction:column; min-height:100vh; width:100%;">
         <div id="broadcast-banner" role="alert" style="display:none; padding:10px 16px; background:#0369a1; color:#fff; font-weight:700; font-size:0.9rem; align-items:center; justify-content:center; gap:8px;"></div>
@@ -449,14 +738,12 @@ export class PersistentAppShellElement extends HTMLElement {
           <div id="stj-universal-translator-bar" style="background:#0f172a; color:#f8fafc; font-size:0.75rem; padding:4px 1rem; border-bottom:1px solid #1e293b; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
             <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
               <span style="display:inline-flex; align-items:center; gap:4px; color:#38bdf8; font-weight:700;">
-                <span>🌐</span> ${escShell(brand.accessBarLabel)}
+                <span>🌐</span> <span id="shell-access-bar-label"></span>
               </span>
               <span aria-hidden="true" style="color:#94a3b8;">|</span>
               <div class="notranslate" translate="no" style="display:inline-flex; align-items:center; gap:5px;">
                 <label for="stj-lang-select" style="color:#cbd5e1; font-size:0.72rem;">Language:</label>
-                <select id="stj-lang-select" aria-label="Select Portal Language" style="background:#1e293b; color:#f8fafc; border:1px solid #334155; border-radius:4px; font-size:0.72rem; padding:2px 6px; max-width:210px; cursor:pointer;">
-                  ${buildLanguageSelectOptionsHtml(currentLang)}
-                </select>
+                <select id="stj-lang-select" aria-label="Select Portal Language" style="background:#1e293b; color:#f8fafc; border:1px solid #334155; border-radius:4px; font-size:0.72rem; padding:2px 6px; max-width:210px; cursor:pointer;"></select>
                 <button type="button" id="stj-lang-speak-btn" title="Read Page Aloud in Selected Language" aria-label="Read Page Aloud in Selected Language" style="background:#1e293b; color:#38bdf8; border:1px solid #334155; border-radius:4px; font-size:0.72rem; padding:2px 6px; cursor:pointer; font-weight:700;">
                   🗣️
                 </button>
@@ -477,18 +764,12 @@ export class PersistentAppShellElement extends HTMLElement {
               </button>
 
               <!-- Master Audio / Sound Mute Toggle -->
-              <button type="button" id="top-bar-sound-btn" aria-pressed="${this.sound ? 'true' : 'false'}" style="background:${this.sound ? '#0369a1' : '#1e293b'}; border:1px solid ${this.sound ? '#38bdf8' : '#334155'}; color:#ffffff; border-radius:6px; font-size:0.75rem; min-height:36px; padding:4px 10px; font-weight:800; cursor:pointer; min-width:88px; text-align:center; flex-shrink:0; display:inline-flex; align-items:center; justify-content:center;" title="Toggle Classroom Sound Effects and Narration (M)" aria-label="Toggle Sound Effects and Narration Audio">
-                ${this.sound ? '🔊 Sound: ON' : '🔇 Mute'}
-              </button>
+              <button type="button" id="top-bar-sound-btn" aria-pressed="true" style="background:#0369a1; border:1px solid #38bdf8; color:#ffffff; border-radius:6px; font-size:0.75rem; min-height:36px; padding:4px 10px; font-weight:800; cursor:pointer; min-width:88px; text-align:center; flex-shrink:0; display:inline-flex; align-items:center; justify-content:center;" title="Toggle Classroom Sound Effects and Narration (M)" aria-label="Toggle Sound Effects and Narration Audio"></button>
 
               <!-- BSL / Makaton Quick Toggle & Mode Switcher -->
               <div style="display:inline-flex; align-items:center; gap:4px; flex-shrink:0;">
-                <button type="button" id="top-bar-bsl-btn" aria-pressed="${this.bsl ? 'true' : 'false'}" style="background:${this.bsl ? (this.signLang === 'MAKATON' ? '#047857' : '#0369a1') : '#1e293b'}; border:1px solid ${this.bsl ? (this.signLang === 'MAKATON' ? '#34d399' : '#38bdf8') : '#334155'}; color:#ffffff; border-radius:6px; font-size:0.75rem; min-height:36px; padding:4px 10px; font-weight:800; cursor:pointer; min-width:88px; text-align:center; display:inline-flex; align-items:center; justify-content:center;" title="Toggle In-Vision Sign Interpreter (Shift+B)" aria-label="Toggle In-Vision Sign Interpreter">
-                  ${this.bsl ? (this.signLang === 'MAKATON' ? '🤝 Makaton: ON' : '🖐️ BSL: ON') : '🖐️ BSL: OFF'}
-                </button>
-                <button type="button" id="top-bar-sign-mode-btn" style="display:${this.bsl ? 'inline-flex' : 'none'}; align-items:center; justify-content:center; background:#1e293b; border:1px solid ${this.signLang === 'MAKATON' ? '#34d399' : '#38bdf8'}; color:${this.signLang === 'MAKATON' ? '#34d399' : '#38bdf8'}; border-radius:6px; font-size:0.7rem; min-height:36px; padding:4px 8px; font-weight:800; cursor:pointer;" title="Switch between BSL Level 6 (OSV) and Makaton Key Word Signing (SVO + Symbols)" aria-label="Switch between BSL and Makaton">
-                  ${this.signLang === 'MAKATON' ? '⇄ Switch to BSL' : '⇄ Makaton'}
-                </button>
+                <button type="button" id="top-bar-bsl-btn" aria-pressed="false" style="background:#1e293b; border:1px solid #334155; color:#ffffff; border-radius:6px; font-size:0.75rem; min-height:36px; padding:4px 10px; font-weight:800; cursor:pointer; min-width:88px; text-align:center; display:inline-flex; align-items:center; justify-content:center;" title="Toggle In-Vision Sign Interpreter (Shift+B)" aria-label="Toggle In-Vision Sign Interpreter"></button>
+                <button type="button" id="top-bar-sign-mode-btn" style="display:none; align-items:center; justify-content:center; background:#1e293b; border:1px solid #38bdf8; color:#38bdf8; border-radius:6px; font-size:0.7rem; min-height:36px; padding:4px 8px; font-weight:800; cursor:pointer;" title="Switch between BSL Level 6 (OSV) and Makaton Key Word Signing (SVO + Symbols)" aria-label="Switch between BSL and Makaton"></button>
               </div>
 
               <!-- Eco Mode & On-Device Gemini Nano Hardware Detector -->
@@ -508,36 +789,26 @@ export class PersistentAppShellElement extends HTMLElement {
               
               <!-- Brand -->
               <div style="display:flex; align-items:center; gap:0.75rem; flex-shrink:0;">
-                <a href="${base}" aria-label="${escShell(brand.homeAriaLabel)}" style="display:flex; align-items:center; gap:0.55rem; text-decoration:none; color:inherit; white-space:nowrap;">
-                  <img src="${escShell(logoUrl)}" alt="${escShell(brand.logoAlt)}" width="28" height="28" style="width:28px; height:28px; display:block;" onerror="this.onerror=null; this.src='${escShell(logoFallbackUrl)}';" />
-                  <span style="font-weight:800; font-size:1.02rem; letter-spacing:-0.015em; color:var(--stj-text, #0f172a);">
-                    ${escShell(brand.shortName)}
-                  </span>
+                <a id="shell-brand-link" href="./" style="display:flex; align-items:center; gap:0.55rem; text-decoration:none; color:inherit; white-space:nowrap;">
+                  <img id="shell-brand-logo" alt="Portal Logo" width="28" height="28" style="width:28px; height:28px; display:block;" />
+                  <span id="shell-brand-name" style="font-weight:800; font-size:1.02rem; letter-spacing:-0.015em; color:var(--stj-text, #0f172a);"></span>
                 </a>
               </div>
 
               <!-- Desktop Navigation Links (100% Manifest-Driven from site-config.ast / .json) -->
-              <div id="desktop-nav-items" class="desktop-nav-items" style="display:flex; align-items:center; gap:0.25rem;">
-                ${this.renderDesktopMenusHtml(base, desktopMenus)}
-              </div>
+              <div id="desktop-nav-items" class="desktop-nav-items" style="display:flex; align-items:center; gap:0.25rem;"></div>
 
               <!-- Right Actions -->
               <div style="display:flex; align-items:center; gap:0.5rem; flex-shrink:0;">
-                <button type="button" id="nav-btn-offline-sync" aria-pressed="${this.isOfflineSynced ? 'true' : 'false'}" class="hidden sm:inline-flex" style="background:${this.isOfflineSynced ? '#ecfdf5' : '#eff6ff'}; color:${this.isOfflineSynced ? '#065f46' : '#1d4ed8'}; border:1px solid ${this.isOfflineSynced ? '#10b981' : '#93c5fd'}; border-radius:6px; padding:0.35rem 0.6rem; font-size:0.78rem; font-weight:700; cursor:pointer;" title="Sync Curriculum for 100% Zero-Data Offline Operation" aria-label="Sync Curriculum for Zero Data Offline Operation">
-                  ${this.isOfflineSynced ? '💾 Saved (0 Data)' : '💾 Save Offline'}
-                </button>
+                <button type="button" id="nav-btn-offline-sync" aria-pressed="false" class="hidden sm:inline-flex" style="border-radius:6px; padding:0.35rem 0.6rem; font-size:0.78rem; font-weight:700; cursor:pointer;" title="Sync Curriculum for 100% Zero-Data Offline Operation" aria-label="Sync Curriculum for Zero Data Offline Operation"></button>
 
-                <button type="button" id="nav-btn-data-saver" aria-pressed="${this.dataSaver ? 'true' : 'false'}" class="hidden sm:inline-flex" style="background:${this.dataSaver ? '#ecfdf5' : 'transparent'}; color:${this.dataSaver ? '#065f46' : '#475569'}; border:1px solid ${this.dataSaver ? '#10b981' : '#cbd5e1'}; border-radius:6px; padding:0.35rem 0.6rem; font-size:0.78rem; font-weight:700; cursor:pointer;" title="Low Bandwidth Data Saver" aria-label="Toggle Low Bandwidth Data Saver Mode">
-                  📶 ${this.dataSaver ? 'Data Saver: ON' : 'Data Saver'}
-                </button>
+                <button type="button" id="nav-btn-data-saver" aria-pressed="false" class="hidden sm:inline-flex" style="border-radius:6px; padding:0.35rem 0.6rem; font-size:0.78rem; font-weight:700; cursor:pointer;" title="Low Bandwidth Data Saver" aria-label="Toggle Low Bandwidth Data Saver Mode"></button>
 
-                <a href="${base}settings" id="nav-btn-settings" class="hidden sm:inline-flex" style="padding:0.35rem 0.6rem; font-size:0.8rem; font-weight:700; color:#475569; border:1px solid #cbd5e1; border-radius:6px; text-decoration:none; align-items:center; gap:4px;" title="Accessibility &amp; System Settings" aria-label="Accessibility and System Settings">
+                <a href="./settings" id="nav-btn-settings" class="hidden sm:inline-flex" style="padding:0.35rem 0.6rem; font-size:0.8rem; font-weight:700; color:#475569; border:1px solid #cbd5e1; border-radius:6px; text-decoration:none; align-items:center; gap:4px;" title="Accessibility &amp; System Settings" aria-label="Accessibility and System Settings">
                   <span>⚙️</span> <span>Settings</span>
                 </a>
 
-                <button type="button" id="nav-btn-theme" style="background:transparent; border:1px solid #cbd5e1; border-radius:6px; cursor:pointer; padding:0.35rem 0.55rem; font-size:0.9rem;" title="Toggle Dark/Light Mode" aria-label="Toggle Dark or Light Mode">
-                  ${this.colorMode === 'dark' ? '☀️' : '🌙'}
-                </button>
+                <button type="button" id="nav-btn-theme" style="background:transparent; border:1px solid #cbd5e1; border-radius:6px; cursor:pointer; padding:0.35rem 0.55rem; font-size:0.9rem;" title="Toggle Dark/Light Mode" aria-label="Toggle Dark or Light Mode"></button>
 
                 <button type="button" id="nav-btn-mobile" class="mobile-menu-button" aria-expanded="false" aria-controls="nav-mobile-drawer" style="background:transparent; border:1px solid #cbd5e1; border-radius:6px; cursor:pointer; padding:0.35rem 0.55rem; font-size:1rem;" aria-label="Toggle Navigation Menu">
                   ☰
@@ -548,21 +819,8 @@ export class PersistentAppShellElement extends HTMLElement {
             <!-- Mobile Drawer -->
             <div id="nav-mobile-drawer" class="shell-mobile-drawer">
               <div style="font-weight:700; font-size:0.8rem; color:#475569; text-transform:uppercase;">Navigation Menu</div>
-              <button type="button" id="mobile-btn-offline-sync" style="padding:10px; border-radius:6px; background:${this.isOfflineSynced ? '#ecfdf5' : '#eff6ff'}; color:${this.isOfflineSynced ? '#065f46' : '#1d4ed8'}; border:1px solid ${this.isOfflineSynced ? '#10b981' : '#93c5fd'}; font-weight:700; font-size:0.85rem; cursor:pointer; text-align:left;">
-                ${this.isOfflineSynced ? '💾 Saved to Device (0 Data)' : '💾 Save to Device (0 Data Offline)'}
-              </button>
-              <a href="${base}" class="mobile-nav-link" style="padding:8px; border-radius:6px; text-decoration:none; color:inherit; font-weight:700;">🏠 Home</a>
-              
-              ${visibleGroups.map((group) => `
-                <div style="font-size:0.72rem; font-weight:800; color:${escShell(group.color || '#ca8a04')}; text-transform:uppercase; letter-spacing:0.05em; padding:8px 8px 2px;">
-                  ${escShell(group.icon)} ${escShell(group.label)}
-                </div>
-                ${group.items.map((item) => `
-                  <a href="${base}${escShell(item.path)}" class="mobile-nav-link" style="padding:6px 8px 6px 14px; border-radius:6px; text-decoration:none; color:inherit; font-size:0.84rem;">
-                    ${escShell(item.icon)} ${escShell(item.label)}
-                  </a>
-                `).join('')}
-              `).join('')}
+              <button type="button" id="mobile-btn-offline-sync" style="padding:10px; border-radius:6px; font-weight:700; font-size:0.85rem; cursor:pointer; text-align:left;"></button>
+              <div id="mobile-drawer-links-slot" style="display:flex; flex-direction:column;"></div>
             </div>
           </nav>
         </header>
@@ -574,54 +832,112 @@ export class PersistentAppShellElement extends HTMLElement {
 
         <!-- Persistent Footer -->
         <footer id="persistent-footer" class="shell-footer">
-          <div class="shell-footer-grid">
-            <div>
-              <div style="display:flex; align-items:center; gap:8px; margin-bottom:12px;">
-                <img src="${escShell(logoUrl)}" alt="${escShell(brand.logoAlt)}" width="24" height="24" style="width:24px; height:24px;" onerror="this.onerror=null; this.src='${escShell(logoFallbackUrl)}';" />
-                <strong style="color:#f8fafc; font-size:1.05rem;">${escShell(brand.fullName)}</strong>
-              </div>
-              <p style="color:#cbd5e1; font-size:0.84rem; line-height:1.6; margin:0 0 12px 0;">
-                ${escShell(brand.footerDescription)}
-              </p>
-              <div style="display:flex; gap:8px; flex-wrap:wrap; font-size:0.78rem; color:#7dd3fc;">
-                ${(brand.footerBadges || []).map((b) => `<span>${escShell(b)}</span>`).join(' &middot; ')}
-              </div>
-            </div>
-
-            ${visibleGroups.map((group) => `
-              <div class="shell-footer-col">
-                <strong style="display:block; color:#f8fafc; margin-bottom:12px; font-size:0.92rem;">${escShell(group.icon)} ${escShell(group.label)}</strong>
-                <div style="display:flex; flex-direction:column; gap:6px; font-size:0.84rem;">
-                  ${group.items.map((item) => `
-                    <a href="${base}${escShell(item.path)}" style="display:inline-flex; align-items:center; min-height:34px; padding:4px 0; gap:8px;">
-                      <span>${escShell(item.icon)}</span> ${escShell(item.label)}
-                    </a>
-                  `).join('')}
-                </div>
-              </div>
-            `).join('')}
-          </div>
-
-         <div style="max-width:1200px; margin:0 auto; padding-top:1.5rem; border-top:1px solid #1e293b; text-align:center; font-size:0.8rem; color:#cbd5e1;">
-  ${escShell(brand.legalName)} &bull; Curriculum content licensed under 
-  <a href="${escShell(brand.licenseUrl)}" target="_blank" rel="noreferrer" style="color:#7dd3fc; text-decoration:underline; text-underline-offset:2px;">${escShell(brand.licenseLabel)}</a>. 
-  Open-source learning platform (<a href="${escShell(brand.repoUrl)}" target="_blank" rel="noreferrer" style="color:#7dd3fc; text-decoration:underline; text-underline-offset:2px;">${escShell(brand.repoLabel)}</a>) 
-  &bull; <a href="${base}player?preset=${encodeURIComponent(brand.architecturePreset)}" style="color:#7dd3fc; text-decoration:underline; text-underline-offset:2px; font-weight:600;">Technical Architecture (.ast)</a> (<a href="${base}${escShell(brand.architectureFile)}" download="lumina-architecture.ast" style="color:#7dd3fc; text-decoration:underline; text-underline-offset:2px;">Download</a>). 
-  ${escShell(brand.footerTagline)}
-</div>
-</footer>
+          <div id="shell-footer-grid" class="shell-footer-grid"></div>
+          <div id="shell-footer-legal" style="max-width:1200px; margin:0 auto; padding-top:1.5rem; border-top:1px solid #1e293b; text-align:center; font-size:0.8rem; color:#cbd5e1;"></div>
+        </footer>
 
         <div id="bsl-overlay-slot" style="position:fixed; bottom:0; right:0; pointer-events:none; z-index:9995;"></div>
         <div id="modal-slot"></div>
       </div>
     `;
 
+    // Hydrate all dynamic config/state slots strictly via safe DOM APIs (zero innerHTML taint)
+    const accessLabelEl = this.querySelector<HTMLElement>('#shell-access-bar-label');
+    if (accessLabelEl) accessLabelEl.textContent = brand.accessBarLabel || 'Universal Access';
+
+    const langSelectEl = this.querySelector<HTMLSelectElement>('#stj-lang-select');
+    if (langSelectEl) populateLanguageSelect(langSelectEl, currentLang);
+
+    this.updateSoundUi(this.sound);
+
+    const btnBsl = this.querySelector<HTMLButtonElement>('#top-bar-bsl-btn');
+    if (btnBsl) {
+      const isMakaton = this.signLang === 'MAKATON';
+      btnBsl.textContent = this.bsl ? (isMakaton ? '🤝 Makaton: ON' : '🖐️ BSL: ON') : '🖐️ BSL: OFF';
+      btnBsl.style.background = this.bsl ? (isMakaton ? '#047857' : '#0369a1') : '#1e293b';
+      btnBsl.style.borderColor = this.bsl ? (isMakaton ? '#34d399' : '#38bdf8') : '#334155';
+      btnBsl.setAttribute('aria-pressed', String(this.bsl));
+    }
+
+    const btnSignMode = this.querySelector<HTMLButtonElement>('#top-bar-sign-mode-btn');
+    if (btnSignMode) {
+      const isMakaton = this.signLang === 'MAKATON';
+      btnSignMode.style.display = this.bsl ? 'inline-flex' : 'none';
+      btnSignMode.style.borderColor = isMakaton ? '#34d399' : '#38bdf8';
+      btnSignMode.style.color = isMakaton ? '#34d399' : '#38bdf8';
+      btnSignMode.textContent = isMakaton ? '⇄ Switch to BSL' : '⇄ Makaton';
+    }
+
+    const brandLink = this.querySelector<HTMLAnchorElement>('#shell-brand-link');
+    if (brandLink) {
+      brandLink.href = safeInternalHref(base);
+      brandLink.setAttribute('aria-label', brand.homeAriaLabel || 'Portal Homepage');
+    }
+
+    const brandLogo = this.querySelector<HTMLImageElement>('#shell-brand-logo');
+    if (brandLogo) {
+      brandLogo.src = logoUrl;
+      brandLogo.alt = brand.logoAlt || 'Portal Logo';
+      brandLogo.addEventListener('error', () => {
+        if (brandLogo.src !== logoFallbackUrl) brandLogo.src = logoFallbackUrl;
+      }, { once: true });
+    }
+
+    const brandName = this.querySelector<HTMLElement>('#shell-brand-name');
+    if (brandName) brandName.textContent = brand.shortName || '';
+
+    const desktopSlot = this.querySelector<HTMLDivElement>('#desktop-nav-items');
+    if (desktopSlot) this.renderDesktopMenus(desktopSlot, base, desktopMenus);
+
+    const btnOfflineSync = this.querySelector<HTMLButtonElement>('#nav-btn-offline-sync');
+    if (btnOfflineSync) {
+      btnOfflineSync.setAttribute('aria-pressed', String(this.isOfflineSynced));
+      btnOfflineSync.style.background = this.isOfflineSynced ? '#ecfdf5' : '#eff6ff';
+      btnOfflineSync.style.color = this.isOfflineSynced ? '#065f46' : '#1d4ed8';
+      btnOfflineSync.style.border = `1px solid ${this.isOfflineSynced ? '#10b981' : '#93c5fd'}`;
+      btnOfflineSync.textContent = this.isOfflineSynced ? '💾 Saved (0 Data)' : '💾 Save Offline';
+    }
+
+    const btnMobileOfflineSync = this.querySelector<HTMLButtonElement>('#mobile-btn-offline-sync');
+    if (btnMobileOfflineSync) {
+      btnMobileOfflineSync.style.background = this.isOfflineSynced ? '#ecfdf5' : '#eff6ff';
+      btnMobileOfflineSync.style.color = this.isOfflineSynced ? '#065f46' : '#1d4ed8';
+      btnMobileOfflineSync.style.border = `1px solid ${this.isOfflineSynced ? '#10b981' : '#93c5fd'}`;
+      btnMobileOfflineSync.textContent = this.isOfflineSynced
+        ? '💾 Saved to Device (0 Data)'
+        : '💾 Save to Device (0 Data Offline)';
+    }
+
+    const btnDataSaver = this.querySelector<HTMLButtonElement>('#nav-btn-data-saver');
+    if (btnDataSaver) {
+      btnDataSaver.setAttribute('aria-pressed', String(this.dataSaver));
+      btnDataSaver.style.background = this.dataSaver ? '#ecfdf5' : 'transparent';
+      btnDataSaver.style.color = this.dataSaver ? '#065f46' : '#475569';
+      btnDataSaver.style.border = `1px solid ${this.dataSaver ? '#10b981' : '#cbd5e1'}`;
+      btnDataSaver.textContent = this.dataSaver ? '📶 Data Saver: ON' : '📶 Data Saver';
+    }
+
+    const settingsLink = this.querySelector<HTMLAnchorElement>('#nav-btn-settings');
+    if (settingsLink) settingsLink.href = safeInternalHref(base, 'settings');
+
+    const btnTheme = this.querySelector<HTMLButtonElement>('#nav-btn-theme');
+    if (btnTheme) btnTheme.textContent = this.colorMode === 'dark' ? '☀️' : '🌙';
+
+    const mobileLinksSlot = this.querySelector<HTMLDivElement>('#mobile-drawer-links-slot');
+    if (mobileLinksSlot) this.renderMobileDrawerLinks(mobileLinksSlot, base, visibleGroups);
+
+    const footerGrid = this.querySelector<HTMLDivElement>('#shell-footer-grid');
+    const footerLegal = this.querySelector<HTMLDivElement>('#shell-footer-legal');
+    if (footerGrid && footerLegal) {
+      this.renderFooterContent(footerGrid, footerLegal, base, brand, visibleGroups);
+    }
+
     // Defer neural guest VM creation & hypervisor module load until main thread is idle
     const mountGuestVm = () => {
       if (this.querySelector('#neural-worker-guest-vm')) return;
       const vmFrame = document.createElement('iframe');
       vmFrame.id = 'neural-worker-guest-vm';
-      vmFrame.src = `${base}worker.html?v=1.3.0`;
+      vmFrame.src = safeInternalHref(base, 'worker.html?v=1.3.0');
       vmFrame.style.display = 'none';
       vmFrame.title = 'neural-worker-guest-vm';
       this.appendChild(vmFrame);
@@ -650,7 +966,7 @@ export class PersistentAppShellElement extends HTMLElement {
     this.unsubscribeSiteConfig = subscribeSiteConfig(() => {
       const desktopSlot = this.querySelector<HTMLDivElement>('#desktop-nav-items');
       if (desktopSlot) {
-        desktopSlot.innerHTML = this.renderDesktopMenusHtml(base, getDesktopMenus());
+        this.renderDesktopMenus(desktopSlot, base, getDesktopMenus());
         this.bindDesktopDropdowns();
       }
     });
@@ -859,11 +1175,11 @@ export class PersistentAppShellElement extends HTMLElement {
           }
           await import('./NativeBslInterpreter');
           if (this.bsl && !bslSlot.querySelector('native-bsl-interpreter')) {
-            bslSlot.innerHTML = `<native-bsl-interpreter></native-bsl-interpreter>`;
+            bslSlot.replaceChildren(document.createElement('native-bsl-interpreter'));
           }
         }
       } else {
-        bslSlot.innerHTML = '';
+        bslSlot.replaceChildren();
       }
     };
     this.syncBslOverlay = syncBslOverlay;
@@ -949,7 +1265,7 @@ export class PersistentAppShellElement extends HTMLElement {
         if (command.type === 'BROADCAST_AST_SCENE' && command.preset) {
           playSuccessChime();
           triggerHapticSuccess();
-          navigate(`/player?preset=${encodeURIComponent(command.preset)}`);
+          navigate(`/media-player?preset=${encodeURIComponent(command.preset)}`);
         }
         setTimeout(() => { banner.style.display = 'none'; }, 6000);
       }

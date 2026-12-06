@@ -80,15 +80,16 @@ export function registerServiceWorker(): void {
     return;
   }
 
-  // Defer SW registration until post-load idle so critical navigation & agent discovery fetches (/llms.txt) finish uncongested
+  // Register & check for SW updates promptly after load without blocking FCP
   window.addEventListener('load', () => {
     const mountSw = () => {
       const swUrl = getAssetUrl('/sw.js');
 
       navigator.serviceWorker
-        .register(swUrl)
+        .register(swUrl, { updateViaCache: 'none' })
         .then((registration) => {
           console.log('[PWA] Service Worker active. Offline-first zero-data engine initialized.');
+          registration.update().catch(() => {});
 
           registration.onupdatefound = () => {
             const installingWorker = registration.installing;
@@ -110,13 +111,11 @@ export function registerServiceWorker(): void {
         });
     };
 
-    setTimeout(() => {
-      if ('requestIdleCallback' in window) {
-        (window as Window & { requestIdleCallback: (cb: () => void, opts?: { timeout: number }) => number })
-          .requestIdleCallback(mountSw, { timeout: 4000 });
-      } else {
-        mountSw();
-      }
-    }, 2500);
+    if ('requestIdleCallback' in window) {
+      (window as Window & { requestIdleCallback: (cb: () => void, opts?: { timeout: number }) => number })
+        .requestIdleCallback(mountSw, { timeout: 600 });
+    } else {
+      setTimeout(mountSw, 300);
+    }
   });
 }

@@ -61,7 +61,7 @@ jobs:
           fi
 
           # Smoke-check critical SPA, player, offline PWA, and bytecode endpoints
-          for endpoint in "/" "/player.html" "/manifest.json" "/sw.js" "/player/scenes.manifest.json" "/bytecode/welcome.astb"; do
+          for endpoint in "/" "/player.html" "/manifest.json" "/sw.js" "/player/scenes.manifest.ast" "/bytecode/welcome.astb"; do
             curl -sf "http://localhost:3000${endpoint}" >/dev/null || {
               echo "Smoke check failed for ${endpoint}"
               exit 1

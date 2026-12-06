@@ -5,14 +5,24 @@
  * - AI Studio preview environments
  * - Local development
  */
+const SAFE_SEGMENT_RE = /^[a-zA-Z0-9._-]+$/;
+const SAFE_BASE_PATH_RE = /^\/(?:[a-zA-Z0-9._-]+\/)*$/;
+
+function sanitizeBasePath(raw: string): string {
+  const normalized = String(raw || '/').trim().replace(/\/?$/, '/');
+  if (normalized === './') return '/';
+  const withLeading = normalized.startsWith('/') ? normalized : `/${normalized}`;
+  return SAFE_BASE_PATH_RE.test(withLeading) ? withLeading : '/';
+}
+
 export function getBaseUrl(): string {
   if (typeof window === 'undefined') {
-    return (import.meta.env?.BASE_URL || '/').replace(/\/?$/, '/');
+    return sanitizeBasePath(import.meta.env?.BASE_URL || '/');
   }
 
-  // 1. Explicit global runtime override if set
+  // 1. Explicit global runtime override if set (strictly validated path segments)
   if ((window as any).__AST_BASE_URL__) {
-    return String((window as any).__AST_BASE_URL__).replace(/\/?$/, '/');
+    return sanitizeBasePath(String((window as any).__AST_BASE_URL__));
   }
 
   const currentPath = window.location.pathname;
@@ -21,7 +31,7 @@ export function getBaseUrl(): string {
   const hostname = window.location.hostname;
   if (hostname === 'github.io' || hostname.endsWith('.github.io')) {
     const parts = currentPath.split('/').filter(Boolean);
-    if (parts.length > 0) {
+    if (parts.length > 0 && SAFE_SEGMENT_RE.test(parts[0])) {
       return `/${parts[0]}/`;
     }
     return '/';
@@ -30,13 +40,13 @@ export function getBaseUrl(): string {
   // 3. If import.meta.env.BASE_URL is explicitly configured and matches the path
   const configuredBase = import.meta.env?.BASE_URL;
   if (configuredBase && configuredBase !== '/' && configuredBase !== './') {
-    const cleanConfigured = configuredBase.replace(/\/?$/, '/');
+    const cleanConfigured = sanitizeBasePath(configuredBase);
     if (currentPath.startsWith(cleanConfigured) || (currentPath + '/') === cleanConfigured) {
       return cleanConfigured;
     }
   }
 
-  return (configuredBase && configuredBase !== './' ? configuredBase : '/').replace(/\/?$/, '/');
+  return configuredBase && configuredBase !== './' ? sanitizeBasePath(configuredBase) : '/';
 }
 
 /**
@@ -49,4 +59,3 @@ export function getAssetUrl(path: string): string {
   const cleanPath = path.startsWith('/') ? path : '/' + path;
   return base + cleanPath;
 }
-

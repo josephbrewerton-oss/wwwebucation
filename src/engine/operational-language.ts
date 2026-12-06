@@ -177,6 +177,35 @@ export function buildLanguageSelectOptionsHtml(currentLang: string): string {
   }).join('');
 }
 
+export function populateLanguageSelect(select: HTMLSelectElement, currentLang: string): void {
+  const frag = document.createDocumentFragment();
+  for (const region of REGION_ORDER) {
+    const items = LANGUAGE_LIST.filter((l) => l.region === region);
+    const container: DocumentFragment | HTMLOptGroupElement =
+      region === 'core'
+        ? frag
+        : (() => {
+            const grp = document.createElement('optgroup');
+            grp.label = LANGUAGE_REGION_LABELS[region];
+            frag.appendChild(grp);
+            return grp;
+          })();
+    for (const l of items) {
+      const opt = document.createElement('option');
+      opt.value = l.code;
+      const offlineTag = OFFLINE_PACK_LANG_CODES.has(l.code) ? ' · Offline' : '';
+      const display =
+        l.nativeLabel === l.label
+          ? `${l.flag || ''} ${l.label}${offlineTag}`
+          : `${l.flag || ''} ${l.nativeLabel} (${l.label})${offlineTag}`;
+      opt.textContent = display.trim();
+      if (currentLang === l.code) opt.selected = true;
+      container.appendChild(opt);
+    }
+  }
+  select.replaceChildren(frag);
+}
+
 export function getSavedLanguage(): string {
   if (typeof window === 'undefined') return 'en';
   const saved = getLocalState(PORTAL_LANG_STORAGE_KEY) || 'en';

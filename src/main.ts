@@ -22,6 +22,7 @@ async function bootstrapOfflinePortal(): Promise<void> {
   // 3. Mount native app-shell directly into #root
   const rootElement = document.getElementById('root');
   if (rootElement) {
+    (window as any).__STJ_BOOT_OK?.();
     rootElement.innerHTML = `<app-shell></app-shell>`;
     // 4. Start native router to load the current page into #page-outlet
     initRouter();

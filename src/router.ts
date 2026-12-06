@@ -82,8 +82,15 @@ export async function navigate(path: string) {
   const base = getBaseUrl();
   let targetUrl = path;
   if (!path.startsWith('http://') && !path.startsWith('https://')) {
-    if (base !== '/' && !path.startsWith(base)) {
-      targetUrl = base + path.replace(/^\//, '');
+    // Avoid GitHub Pages collision with static/player.html & static/player/index.html
+    const canonicalPath = path.replace(/^(\/?)player(?=$|[?#])/, '$1media-player');
+    if (base !== '/' && !canonicalPath.startsWith(base)) {
+      targetUrl = base + canonicalPath.replace(/^\//, '');
+    } else if (base !== '/' && canonicalPath.startsWith(base)) {
+      const rest = canonicalPath.slice(base.length).replace(/^player(?=$|[?#])/, 'media-player');
+      targetUrl = base + rest;
+    } else {
+      targetUrl = canonicalPath;
     }
   }
   window.history.pushState({}, '', targetUrl);

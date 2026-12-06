@@ -3,14 +3,23 @@
 // Designed for developing nations, metered data plans, and air-gapped schools.
 // Cache key is bound directly to the curriculum composite digest for content-addressed immutability.
 const MANIFEST_HASH = '541c75bd71bf';
-const CACHE_NAME = `stj-manifest-v3-${MANIFEST_HASH}`;
+const CACHE_NAME = `stj-manifest-v4-${MANIFEST_HASH}`;
 
-// Critical core assets to pre-cache on install for instant offline boot
-const PRECACHE_ASSETS = [
+// Tiny critical shell precached synchronously during install (< 200ms activation)
+const CRITICAL_BOOT_ASSETS = [
   './',
   './index.html',
+  './player.html',
   './manifest.json',
   './manifest-digests.json',
+  './manifests/site-config.ast',
+  './manifests/cartridge-catalog.ast',
+  './player/scenes.manifest.ast',
+];
+
+// Full offline player & curriculum runtime warmed asynchronously after activation
+const PRECACHE_ASSETS = [
+  ...CRITICAL_BOOT_ASSETS,
   './favicon.ico',
   './img/logo.svg',
   './img/logo.png',
@@ -26,11 +35,7 @@ const PRECACHE_ASSETS = [
   './patterns/harmony.ast',
   './manifests/catalog.ast',
   './manifests/rag-index.ast',
-  './manifests/site-config.ast',
-  './manifests/cartridge-catalog.ast',
-  './player.html',
   './player/index.html',
-  './player/scenes.manifest.ast',
   './player/player.css',
   './player/ast-lazy-loader.js',
   './player/ast-local-store.js',
@@ -103,25 +108,65 @@ const PRECACHE_ASSETS = [
   './player/player-gestures.ast'
 ];
 
+function isStandaloneSubAppPath(pathname) {
+  return (
+    /\/player\.html$/i.test(pathname) ||
+    /\/worker\.html$/i.test(pathname) ||
+    /\/player\/(?:index\.html)?$/i.test(pathname)
+  );
+}
+
+function isMutableRuntimeAsset(pathname) {
+  return (
+    /\/player\/[^/]+\.(?:js|css|ast|json)$/i.test(pathname) ||
+    /\/manifests\/[^/]+\.(?:ast|json)$/i.test(pathname) ||
+    /\/(?:manifest-digests|cartridge-checksums|manifest)\.json$/i.test(pathname) ||
+    /\/player\.html$/i.test(pathname)
+  );
+}
+
+function isHtmlErrorForDataOrCode(pathname, response) {
+  if (!response || !response.headers) return false;
+  const ct = (response.headers.get('content-type') || '').toLowerCase();
+  const expectsNonHtml = /\.(?:m?js|css|json|ast|astb|svg|wasm)$/i.test(pathname);
+  return expectsNonHtml && ct.includes('text/html');
+}
+
+async function warmOfflineCacheInBackground() {
+  try {
+    const cache = await caches.open(CACHE_NAME);
+    const batchSize = 4;
+    for (let i = CRITICAL_BOOT_ASSETS.length; i < PRECACHE_ASSETS.length; i += batchSize) {
+      const batch = PRECACHE_ASSETS.slice(i, i + batchSize);
+      await Promise.allSettled(
+        batch.map(async (url) => {
+          const existing = await cache.match(url);
+          if (existing) return;
+          const res = await fetch(url, { cache: 'no-cache' });
+          if (res && res.ok && res.status === 200) {
+            await cache.put(url, res);
+          }
+        })
+      );
+    }
+  } catch {}
+}
+
 self.addEventListener('install', (event) => {
   event.waitUntil(
     (async () => {
       const cache = await caches.open(CACHE_NAME);
-      // Precache in small batches of 4 using HTTP cache so foreground fetches are never starved
-      const batchSize = 4;
-      for (let i = 0; i < PRECACHE_ASSETS.length; i += batchSize) {
-        const batch = PRECACHE_ASSETS.slice(i, i + batchSize);
-        await Promise.allSettled(
-          batch.map((url) => {
-            const isEntryShell = url === './' || url === './index.html' || url === './player.html';
-            return fetch(url, isEntryShell ? { cache: 'no-cache' } : undefined)
-              .then((res) => {
-                if (res.ok) return cache.put(url, res);
-              })
-              .catch(() => {});
-          })
-        );
-      }
+      await Promise.allSettled(
+        CRITICAL_BOOT_ASSETS.map((url) =>
+          fetch(url, { cache: 'no-cache' })
+            .then((res) => {
+              if (res && res.ok && res.status === 200) {
+                return cache.put(url, res);
+              }
+            })
+            .catch(() => {})
+        )
+      );
       await self.skipWaiting();
     })()
   );
@@ -144,6 +189,8 @@ self.addEventListener('activate', (event) => {
         })
       );
       await self.clients.claim();
+      // Warm full offline player runtime asynchronously without delaying activation
+      void warmOfflineCacheInBackground();
     })()
   );
 });
@@ -156,7 +203,7 @@ self.addEventListener('message', (event) => {
     caches.open(CACHE_NAME).then((cache) => {
       event.data.urls.forEach((u) => {
         fetch(u).then((r) => {
-          if (r.ok) cache.put(u, r);
+          if (r && r.ok && r.status === 200) cache.put(u, r);
         }).catch(() => {});
       });
     });
@@ -175,7 +222,7 @@ self.addEventListener('fetch', (event) => {
   // crawler/agent discovery text files, preview hosts, or Vite dev server internals
   if (
     request.headers.has('range') ||
-    url.protocol !== 'http:' && url.protocol !== 'https:' ||
+    (url.protocol !== 'http:' && url.protocol !== 'https:') ||
     /\.(?:mp4|webm)$/i.test(url.pathname) ||
     url.pathname.endsWith('/llms.txt') ||
     url.pathname.endsWith('/llms-full.txt') ||
@@ -201,39 +248,52 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Navigation requests (HTML pages): Network-first with Navigation Preload for sub-100ms mobile FCP
+  // Navigation requests (HTML pages & embedded player.html iframes): Network-first with clean cache separation
   if (request.mode === 'navigate') {
+    const isSubApp = isStandaloneSubAppPath(url.pathname) || request.destination === 'iframe';
+    const cacheKey = isSubApp
+      ? (/\/player\.html$/i.test(url.pathname) ? './player.html' : request)
+      : './index.html';
+
     event.respondWith(
       (async () => {
         try {
-          // 1. Check if browser parallel preloaded the network response
           const preload = await event.preloadResponse;
           if (preload && preload.ok) {
             const clone = preload.clone();
             caches.open(CACHE_NAME).then((cache) => {
-              cache.put('./index.html', clone.clone());
-              cache.put(request, clone);
+              if (!isSubApp) {
+                cache.put('./index.html', clone.clone());
+              }
+              cache.put(cacheKey, clone);
             }).catch(() => {});
             return preload;
           }
 
-          // 2. Direct network fetch
-          const networkResponse = await fetch(request);
+          const networkResponse = await fetch(request, { cache: 'no-cache' });
           if (networkResponse && networkResponse.ok) {
             const clone = networkResponse.clone();
             caches.open(CACHE_NAME).then((cache) => {
-              cache.put('./index.html', clone.clone());
-              cache.put(request, clone);
+              if (!isSubApp) {
+                cache.put('./index.html', clone.clone());
+              }
+              cache.put(cacheKey, clone);
             }).catch(() => {});
           }
           return networkResponse;
         } catch {
-          // 3. Instant offline fallback
-          const cachedShell =
-            (await caches.match('./index.html')) ||
-            (await caches.match(request)) ||
-            (await caches.match('./'));
-          if (cachedShell) return cachedShell;
+          if (isSubApp) {
+            const cachedSub =
+              (await caches.match(request, { ignoreSearch: true })) ||
+              (await caches.match(cacheKey));
+            if (cachedSub) return cachedSub;
+          } else {
+            const cachedShell =
+              (await caches.match('./index.html')) ||
+              (await caches.match('./')) ||
+              (await caches.match(request));
+            if (cachedShell) return cachedShell;
+          }
           return new Response('Offline Portal Ready', {
             status: 200,
             headers: { 'Content-Type': 'text/html' },
@@ -244,29 +304,54 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Cache-First Strategy for all static assets (scripts, styles, player runtime, images, manifests, AST files)
-  // This guarantees 0 bytes of cellular data and zero background network calls once cached.
-  // This guarantees 0 bytes of cellular data are used for any asset already stored on the device.
+  // Network-First with instant offline cache fallback for unhashed mutable runtime files & manifests
+  // Prevents stale pre-deploy player scripts or manifests from breaking cartridges after a GitHub Pages update
+  if (isMutableRuntimeAsset(url.pathname)) {
+    event.respondWith(
+      fetch(request, { cache: 'no-cache' })
+        .then((networkResponse) => {
+          if (
+            networkResponse &&
+            networkResponse.ok &&
+            networkResponse.status === 200 &&
+            !isHtmlErrorForDataOrCode(url.pathname, networkResponse)
+          ) {
+            const clone = networkResponse.clone();
+            caches.open(CACHE_NAME).then((cache) => cache.put(request, clone)).catch(() => {});
+          }
+          return networkResponse;
+        })
+        .catch(async () => {
+          const cached = await caches.match(request, { ignoreSearch: true });
+          if (cached) return cached;
+          return new Response('Asset offline', { status: 503, statusText: 'Offline Resource' });
+        })
+    );
+    return;
+  }
+
+  // Cache-First Strategy for immutable hashed bundles (/assets/*-<hash>.js), bytecode (.astb), SVGs, images & fonts
+  // Guarantees 0 bytes of ongoing cellular data once stored on device.
   event.respondWith(
     caches.match(request).then((cachedResponse) => {
       if (cachedResponse) {
         return cachedResponse;
       }
 
-      // If not yet in cache, fetch once from network, clone into cache, then return
       return fetch(request)
         .then((networkResponse) => {
-          const ct = (networkResponse && networkResponse.headers && networkResponse.headers.get('content-type')) || '';
-          const isCodeAsset = /\.(?:m?js|css)(?:$|\?)/i.test(url.pathname);
-          const isHtmlFallbackForCode = isCodeAsset && ct.toLowerCase().includes('text/html');
-          if (networkResponse && networkResponse.ok && networkResponse.status === 200 && !isHtmlFallbackForCode) {
+          if (
+            networkResponse &&
+            networkResponse.ok &&
+            networkResponse.status === 200 &&
+            !isHtmlErrorForDataOrCode(url.pathname, networkResponse)
+          ) {
             const clone = networkResponse.clone();
-            caches.open(CACHE_NAME).then((cache) => cache.put(request, clone));
+            caches.open(CACHE_NAME).then((cache) => cache.put(request, clone)).catch(() => {});
           }
           return networkResponse;
         })
         .catch(async () => {
-          // Offline fallback
           const fallback = await caches.match(request);
           if (fallback) return fallback;
           return new Response('Asset offline', { status: 503, statusText: 'Offline Resource' });

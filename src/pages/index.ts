@@ -135,9 +135,9 @@ export function renderHomePage(): HTMLElement {
 
   function buildFullPlayerUrl(cartridge: CartridgeRoute | undefined, fallbackId: string): string {
     if (cartridge?.externalUrl) {
-      return `${base}player?src=${encodeURIComponent(cartridge.externalUrl)}`;
+      return `${base}media-player?src=${encodeURIComponent(cartridge.externalUrl)}`;
     }
-    return `${base}player?preset=${encodeURIComponent(fallbackId)}`;
+    return `${base}media-player?preset=${encodeURIComponent(fallbackId)}`;
   }
 
   const ctaClassFor = (variant: string) =>
@@ -209,7 +209,7 @@ export function renderHomePage(): HTMLElement {
         <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
           <select id="sim-selector" aria-label="Select Pre-Loaded Cartridge" style="padding: 8px 12px; border-radius: 8px; background: #111827; color: #f8fafc; border: 1px solid #334155; font-weight: 600; font-size: 0.84rem; cursor: pointer; max-width: 260px;">
           </select>
-          <a href="${base}player?tool=create" style="padding: 8px 13px; font-size: 0.82rem; background: #0369a1; color: #ffffff; border: 1px solid #38bdf8; border-radius: 8px; text-decoration: none; font-weight: 700; white-space: nowrap;">
+          <a href="${base}media-player?tool=create" style="padding: 8px 13px; font-size: 0.82rem; background: #0369a1; color: #ffffff; border: 1px solid #38bdf8; border-radius: 8px; text-decoration: none; font-weight: 700; white-space: nowrap;">
             + Build a Lab
           </a>
           <a id="open-full-activity" href="${esc(buildFullPlayerUrl(activeCartridge, activePreset))}" style="padding: 8px 14px; font-size: 0.82rem; background: #1e293b; color: #ffffff; border: 1px solid #334155; border-radius: 8px; text-decoration: none; font-weight: 700; white-space: nowrap;">
@@ -229,13 +229,15 @@ export function renderHomePage(): HTMLElement {
       <nav id="sim-pill-nav" class="home-sim-list" aria-label="Quick cartridge selector"></nav>
 
       <!-- Live Pure-SVG Stage -->
-      <div style="border-radius: 12px; overflow: hidden; min-height: 480px; background: #090d16; border: 1px solid #1e293b;">
+      <div style="position: relative; border-radius: 12px; overflow: hidden; min-height: 480px; background: #090d16; border: 1px solid #1e293b;">
+        <div id="stage-loading-banner" style="position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; color: #94a3b8; font-size: 0.9rem; font-weight: 600; pointer-events: none; z-index: 1;">
+          Loading interactive vector cartridge...
+        </div>
         <iframe
           id="stage-viewport"
           src="about:blank"
           data-initial-src="${esc(buildStageIframeUrl(activeCartridge, activePreset))}"
-          loading="lazy"
-          style="width: 100%; height: 500px; border: none; display: block;"
+          style="position: relative; z-index: 2; width: 100%; height: 500px; border: none; display: block; background: transparent;"
           title="Live AST Vector Player Stage">
         </iframe>
       </div>
@@ -457,8 +459,14 @@ export function renderHomePage(): HTMLElement {
   // 4. Populate initial selectors from canonical compiled + external manifest
   renderSelectors(false);
 
-  // 5. Hydrate featured stage iframe during idle window so initial paint finishes uncongested
+  // 5. Hydrate featured stage iframe promptly on next frame so initial paint finishes uncongested without stalling
   let unbindHomeNano: (() => void) | null = null;
+  const stageLoadingBanner = container.querySelector<HTMLElement>('#stage-loading-banner');
+  iframe?.addEventListener('load', () => {
+    if (stageLoadingBanner && iframe.getAttribute('src') !== 'about:blank') {
+      stageLoadingBanner.style.display = 'none';
+    }
+  });
   const mountFeaturedStage = () => {
     if (!iframe || !iframe.isConnected) return;
     if (iframe.getAttribute('src') === 'about:blank') {
@@ -475,11 +483,12 @@ export function renderHomePage(): HTMLElement {
       })
       .catch(() => {});
   };
-  if (typeof window !== 'undefined' && 'requestIdleCallback' in window) {
-    (window as Window & { requestIdleCallback: (cb: () => void, opts?: { timeout: number }) => number })
-      .requestIdleCallback(mountFeaturedStage, { timeout: 1800 });
+  if (typeof window !== 'undefined' && typeof window.requestAnimationFrame === 'function') {
+    window.requestAnimationFrame(() => {
+      setTimeout(mountFeaturedStage, 60);
+    });
   } else {
-    setTimeout(mountFeaturedStage, 600);
+    setTimeout(mountFeaturedStage, 120);
   }
 
   if (typeof MutationObserver !== 'undefined') {

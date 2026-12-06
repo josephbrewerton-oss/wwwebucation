@@ -250,6 +250,32 @@
         </div>
       </div>
     </div>
+    <script>
+      (function () {
+        var booted = false;
+        window.__STJ_BOOT_OK = function () { booted = true; };
+        window.addEventListener('error', function (ev) {
+          var t = ev && ev.target;
+          if (booted || !t || t.tagName !== 'SCRIPT') return;
+          if (navigator.onLine === false) return;
+          try {
+            var k = 'stj_boot_heal_at';
+            var last = Number(sessionStorage.getItem(k) || '0');
+            if (last && Date.now() - last < 30000) return;
+            sessionStorage.setItem(k, String(Date.now()));
+          } catch (_) { return; }
+          var reload = function () { window.location.reload(); };
+          if ('serviceWorker' in navigator) {
+            navigator.serviceWorker.getRegistrations()
+              .then(function (rs) { return Promise.all(rs.map(function (r) { return r.update().catch(function () {}); })); })
+              .then(function () { return 'caches' in window ? caches.keys().then(function (ks) { return Promise.all(ks.map(function (k) { return caches.delete(k); })); }) : null; })
+              .finally(reload);
+          } else {
+            reload();
+          }
+        }, true);
+      })();
+    </script>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>
