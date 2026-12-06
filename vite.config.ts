@@ -302,6 +302,18 @@ export default defineConfig(({ mode }) => ({
             return 'vendor-webllm';
           }
           if (
+            id.includes('vite/preload-helper') ||
+            id.includes('/src/services/dbStore') ||
+            id.includes('/src/services/localStateStore') ||
+            id.includes('/src/services/siteConfigStore') ||
+            id.includes('/src/services/bslGlobalStore') ||
+            id.includes('/src/services/soundHaptics') ||
+            id.includes('/src/utils/astDataCodec') ||
+            id.includes('/src/utils/url')
+          ) {
+            return 'boot-core';
+          }
+          if (
             id.includes('bslLexicon') ||
             id.includes('bslSignsSource') ||
             id.includes('bslAstCodec') ||

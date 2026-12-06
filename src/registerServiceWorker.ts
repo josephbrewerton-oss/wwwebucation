@@ -85,6 +85,23 @@ export function registerServiceWorker(): void {
     const mountSw = () => {
       const swUrl = getAssetUrl('/sw.js');
 
+      // On shared *.github.io origins, remove abandoned Service Workers from the old /schoolsample/ repo name
+      if (host.endsWith('.github.io') && !window.location.pathname.startsWith('/schoolsample/')) {
+        navigator.serviceWorker
+          .getRegistrations()
+          .then((regs) => {
+            regs.forEach((reg) => {
+              try {
+                const scopePath = new URL(reg.scope).pathname;
+                if (scopePath === '/schoolsample/' || scopePath.startsWith('/schoolsample/')) {
+                  reg.unregister().catch(() => {});
+                }
+              } catch {}
+            });
+          })
+          .catch(() => {});
+      }
+
       navigator.serviceWorker
         .register(swUrl, { updateViaCache: 'none' })
         .then((registration) => {
