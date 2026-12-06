@@ -14,12 +14,29 @@
   ))
 
   (:gestures (
-    (:draggable :target "#cst-compass-dial" :axis "x" :min 120 :max 680
-      (:bind-var "activePillar" :map "linear" :from-min 120 :from-max 680 :to-min 1.0 :to-max 7.0)
+    (:clickable :target ".pillar-btn" :set-var "activePillar" :from-attr "data-pillar")
+    (:clickable :target "#justice-section" :set-var "activePillar" :val 1.0)
+    (:clickable :target "#solidarity-section" :set-var "activePillar" :val 3.0)
+    (:clickable :target "#creation-section" :set-var "activePillar" :val 7.0)
+    (:clickable :target "#btn-cst-speak" :speak-var "pillarSpeech" :speak-lang "en" :speak-rate 0.94)
+    (:draggable :target "#cst-compass-dial" :axis "x" :min 82 :max 718
+      (:bind-var "activePillar" :map "linear" :from-min 82 :from-max 718 :to-min 1.0 :to-max 7.0)
     )
-    (:draggable :target "#creation-seedling-node" :axis "y" :min 140 :max 280
-      (:bind-var "creationGrowth" :map "linear" :from-min 280 :from-max 140 :to-min 0.5 :to-max 1.8)
+    (:draggable :target "#creation-seedling-node" :axis "y" :min 120 :max 240
+      (:bind-var "creationGrowth" :map "linear" :from-min 240 :from-max 120 :to-min 0.5 :to-max 1.8)
     )
+  ))
+
+  (:computed (
+    (:name "pillarIdx" :expr "Math.max(1, Math.min(7, Math.round(vars.activePillar || 1)))")
+    (:name "knobX" :expr "82 + (computed.pillarIdx - 1) * 106")
+    (:name "pillarBadge" :expr "'PILLAR ' + computed.pillarIdx + ' OF 7'")
+    (:name "pillarTitle" :expr "['', '1. Dignity of the Human Person', '2. The Common Good', '3. Solidarity', '4. Subsidiarity & Participation', '5. Preferential Option for the Poor', '6. Dignity of Work & Workers', '7. Care for God\u2019s Creation'][computed.pillarIdx]")
+    (:name "pillarVirtue" :expr "['', 'VIRTUE: JUSTICE & RESPECT', 'VIRTUE: PRUDENCE & CHARITY', 'VIRTUE: LOVE & COMPASSION', 'VIRTUE: FORTITUDE & SERVICE', 'VIRTUE: MERCY & GENEROSITY', 'VIRTUE: JUSTICE & DILIGENCE', 'VIRTUE: TEMPERANCE & HOPE'][computed.pillarIdx]")
+    (:name "pillarSource" :expr "['', 'Genesis 1:27 \u2022 Gaudium et Spes', 'Acts 2:44 \u2022 Mater et Magistra', 'Luke 10:25-37 \u2022 Sollicitudo Rei Socialis', '1 Cor 12:14-26 \u2022 Quadragesimo Anno', 'Matthew 25:35-40 \u2022 Evangelii Gaudium', 'Colossians 3:23 \u2022 Rerum Novarum', 'Genesis 2:15 \u2022 Laudato Si\u2019'][computed.pillarIdx]")
+    (:name "pillarDesc" :expr "['', 'Every human being is made in the image and likeness of God (Imago Dei) with sacred, inviolable worth.', 'True flourishing happens when every family and neighbour has what they need to thrive together.', 'We belong to one global human family; when one sister or brother suffers, we stand beside them.', 'Decisions should involve the people most affected, empowering local families, parishes, and schools.', 'Christ asks us to put the poor, hungry, lonely, and vulnerable first in our prayers and choices.', 'Work shares in God\u2019s creation; every worker deserves dignity, safe conditions, rest, and a just wage.', 'The Earth is Our Common Home, a gift from God entrusted to us as loving stewards for all generations.'][computed.pillarIdx]")
+    (:name "pillarAction" :expr "['', 'Gospel Action: Welcome every classmate with respect and stand up for anyone treated unfairly.', 'Gospel Action: Share classroom resources fairly and care for spaces that everyone uses.', 'Gospel Action: Support global charities like CAFOD and pray for communities in need.', 'Gospel Action: Listen to quieter voices in group work and serve responsibly in school council.', 'Gospel Action: Donate to the local foodbank and notice anyone sitting alone at break.', 'Gospel Action: Thank those who clean, cook, and teach, and buy Fairtrade where possible.', 'Gospel Action: Reduce waste, switch off unused lights, and protect wildlife around school.'][computed.pillarIdx]")
+    (:name "pillarSpeech" :expr "computed.pillarTitle + '. ' + computed.pillarDesc + ' ' + computed.pillarAction")
   ))
 
   (:subtitles (
@@ -46,9 +63,38 @@
 
   (:bindings (
     (:target "#solidarity-halo" :attr "opacity" :expr "0.3 + 0.35 * (vars.solidarityGlow || 1.0)")
-    (:target "#solidarity-halo" :attr "r" :expr "45 + 15 * (vars.solidarityGlow || 1.0)")
-    ;; Scale around local plant origin (assumes seedling base is around x: 550, y: 380)
-    (:target "#seedling-stem" :attr "transform" :expr "'translate(550, 380) scale(' + (vars.creationGrowth || 1.0) + ') translate(-550, -380)'")
-    (:target "#justice-scales" :attr "transform" :expr "'rotate(' + (Math.sin(t * 1.2) * 5) + ' 220 240)'")
+    (:target "#solidarity-halo" :attr "r" :expr "44 + 14 * (vars.solidarityGlow || 1.0)")
+    (:target "#seedling-stem" :attr "transform" :expr "'translate(0, 10) scale(' + (vars.creationGrowth || 1.0) + ') translate(0, -10)'")
+    (:target "#justice-scales" :attr "transform" :expr "'rotate(' + (Math.sin(t * 1.4) * 6.5) + ' 0 0)'")
+    (:target "#cst-compass-dial" :attr "transform" :expr "'translate(' + computed.knobX + ', 11)'")
+
+    ;; Medallion Spotlight Rings
+    (:target "#ring-justice" :attr "opacity" :expr "(computed.pillarIdx === 1 || computed.pillarIdx === 5 || computed.pillarIdx === 6) ? 0.9 : 0.16")
+    (:target "#ring-solidarity" :attr "opacity" :expr "(computed.pillarIdx === 2 || computed.pillarIdx === 3 || computed.pillarIdx === 4) ? 0.9 : 0.16")
+    (:target "#ring-creation" :attr "opacity" :expr "computed.pillarIdx === 7 ? 0.9 : 0.16")
+
+    ;; Pillar Spotlight Card Text
+    (:target "#cst-pillar-badge" :attr "textContent" :expr "computed.pillarBadge")
+    (:target "#cst-virtue-badge" :attr "textContent" :expr "computed.pillarVirtue")
+    (:target "#cst-encyclical-badge" :attr "textContent" :expr "computed.pillarSource")
+    (:target "#cst-pillar-title" :attr "textContent" :expr "computed.pillarTitle")
+    (:target "#cst-pillar-desc" :attr "textContent" :expr "computed.pillarDesc")
+    (:target "#cst-pillar-action" :attr "textContent" :expr "computed.pillarAction")
+
+    ;; Active Pillar Button Highlights
+    (:target "#pillar-bg-1" :attr "fill" :expr "computed.pillarIdx === 1 ? '#065f46' : '#042f2e'")
+    (:target "#pillar-bg-1" :attr "stroke" :expr "computed.pillarIdx === 1 ? '#facc15' : '#10b981'")
+    (:target "#pillar-bg-2" :attr "fill" :expr "computed.pillarIdx === 2 ? '#065f46' : '#042f2e'")
+    (:target "#pillar-bg-2" :attr "stroke" :expr "computed.pillarIdx === 2 ? '#facc15' : '#10b981'")
+    (:target "#pillar-bg-3" :attr "fill" :expr "computed.pillarIdx === 3 ? '#065f46' : '#042f2e'")
+    (:target "#pillar-bg-3" :attr "stroke" :expr "computed.pillarIdx === 3 ? '#facc15' : '#10b981'")
+    (:target "#pillar-bg-4" :attr "fill" :expr "computed.pillarIdx === 4 ? '#065f46' : '#042f2e'")
+    (:target "#pillar-bg-4" :attr "stroke" :expr "computed.pillarIdx === 4 ? '#facc15' : '#10b981'")
+    (:target "#pillar-bg-5" :attr "fill" :expr "computed.pillarIdx === 5 ? '#065f46' : '#042f2e'")
+    (:target "#pillar-bg-5" :attr "stroke" :expr "computed.pillarIdx === 5 ? '#facc15' : '#10b981'")
+    (:target "#pillar-bg-6" :attr "fill" :expr "computed.pillarIdx === 6 ? '#065f46' : '#042f2e'")
+    (:target "#pillar-bg-6" :attr "stroke" :expr "computed.pillarIdx === 6 ? '#facc15' : '#10b981'")
+    (:target "#pillar-bg-7" :attr "fill" :expr "computed.pillarIdx === 7 ? '#065f46' : '#042f2e'")
+    (:target "#pillar-bg-7" :attr "stroke" :expr "computed.pillarIdx === 7 ? '#facc15' : '#10b981'")
   ))
 )

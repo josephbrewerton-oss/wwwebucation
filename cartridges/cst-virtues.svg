@@ -1,16 +1,16 @@
 <svg viewBox="0 0 800 480" xmlns="http://www.w3.org/2000/svg">
   <defs>
     <!-- Background Gradient -->
-    <radialGradient id="cst-sky" cx="50%" cy="40%" r="75%">
-      <stop offset="0%" stop-color="#064e3b" />
-      <stop offset="45%" stop-color="#0f172a" />
+    <radialGradient id="cst-sky" cx="50%" cy="35%" r="78%">
+      <stop offset="0%" stop-color="#065f46" />
+      <stop offset="48%" stop-color="#0f172a" />
       <stop offset="100%" stop-color="#022c22" />
     </radialGradient>
 
     <!-- Emerald Glow -->
     <radialGradient id="emerald-glow" cx="50%" cy="50%" r="50%">
       <stop offset="0%" stop-color="rgba(52, 211, 153, 0.9)" />
-      <stop offset="60%" stop-color="rgba(16, 185, 129, 0.4)" />
+      <stop offset="60%" stop-color="rgba(16, 185, 129, 0.42)" />
       <stop offset="100%" stop-color="rgba(6, 78, 59, 0)" />
     </radialGradient>
 
@@ -28,8 +28,14 @@
       <stop offset="100%" stop-color="#1e3a8a" />
     </linearGradient>
 
+    <!-- Header & Card Panels -->
+    <linearGradient id="cst-panel" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#0a2e26" stop-opacity="0.94" />
+      <stop offset="100%" stop-color="#061b17" stop-opacity="0.96" />
+    </linearGradient>
+
     <filter id="soft-glow-cst" x="-20%" y="-20%" width="140%" height="140%">
-      <feGaussianBlur stdDeviation="4" result="blur" />
+      <feGaussianBlur stdDeviation="3.5" result="blur" />
       <feComposite in="SourceGraphic" in2="blur" operator="over" />
     </filter>
   </defs>
@@ -38,122 +44,194 @@
   <rect width="800" height="480" fill="url(#cst-sky)" />
 
   <!-- Radiating Rays of Caritas (Divine Charity) -->
-  <g opacity="0.25">
-    <line x1="400" y1="180" x2="100" y2="40" stroke="#facc15" stroke-width="2" />
-    <line x1="400" y1="180" x2="250" y2="20" stroke="#facc15" stroke-width="2" />
-    <line x1="400" y1="180" x2="400" y2="10" stroke="#facc15" stroke-width="2.5" />
-    <line x1="400" y1="180" x2="550" y2="20" stroke="#facc15" stroke-width="2" />
-    <line x1="400" y1="180" x2="700" y2="40" stroke="#facc15" stroke-width="2" />
+  <g opacity="0.22" pointer-events="none">
+    <line x1="400" y1="162" x2="80" y2="48" stroke="#facc15" stroke-width="2" />
+    <line x1="400" y1="162" x2="230" y2="44" stroke="#facc15" stroke-width="1.8" />
+    <line x1="400" y1="162" x2="400" y2="42" stroke="#facc15" stroke-width="2.2" />
+    <line x1="400" y1="162" x2="570" y2="44" stroke="#facc15" stroke-width="1.8" />
+    <line x1="400" y1="162" x2="720" y2="48" stroke="#facc15" stroke-width="2" />
   </g>
 
-  <!-- LEFT: Scales of Justice & Human Dignity Crown -->
-  <g id="justice-section" transform="translate(180, 220)">
-    <circle cx="0" cy="0" r="70" fill="#0f172a" stroke="#10b981" stroke-width="2" opacity="0.6" />
-    
+  <!-- TOP HEADER BAR -->
+  <rect x="0" y="0" width="800" height="42" fill="#041915" fill-opacity="0.9" />
+  <line x1="0" y1="42" x2="800" y2="42" stroke="#10b981" stroke-opacity="0.35" stroke-width="1" />
+  <text x="24" y="20" fill="#fef08a" font-size="13.5" font-weight="800" letter-spacing="0.8" font-family="sans-serif">CATHOLIC SOCIAL TEACHING &amp; VIRTUES</text>
+  <text x="24" y="34" fill="#a7f3d0" font-size="9.5" letter-spacing="0.5" font-family="sans-serif">SEVEN PILLARS OF GOSPEL LOVE IN DAILY ACTION  &#8226;  TAP ANY PILLAR OR MEDALLION</text>
+
+  <!-- Read Aloud Button -->
+  <g id="btn-cst-speak" cursor="pointer" data-pedagogical="Listen to the selected Catholic Social Teaching pillar and its daily Gospel action.">
+    <rect x="656" y="8" width="122" height="26" rx="13" fill="#065f46" stroke="#34d399" stroke-width="1.4" />
+    <polygon points="671,16 671,26 680,21" fill="#fef08a" />
+    <text x="724" y="24.5" text-anchor="middle" fill="#ecfdf5" font-size="10.5" font-weight="700" font-family="sans-serif">Read Pillar</text>
+  </g>
+
+  <!-- LEFT MEDALLION: Human Dignity, Option for the Poor & Dignity of Work -->
+  <g id="justice-section" transform="translate(155, 162)" cursor="pointer" data-pillar="1" data-pedagogical="Human Dignity, Preferential Option for the Poor, and Dignity of Work: every person bears God's image (Imago Dei).">
+    <circle id="ring-justice" cx="0" cy="0" r="76" fill="none" stroke="#facc15" stroke-width="3" opacity="0.85" filter="url(#soft-glow-cst)" />
+    <circle cx="0" cy="0" r="68" fill="#0f172a" stroke="#10b981" stroke-width="2" opacity="0.78" />
+
     <!-- Imago Dei Golden Crown -->
-    <path d="M -30,-45 L -20,-20 L 0,-38 L 20,-20 L 30,-45 L 30,-15 L -30,-15 Z" fill="url(#cst-gold)" stroke="#a16207" stroke-width="1.5" filter="url(#soft-glow-cst)" />
-    <circle cx="-30" cy="-45" r="3" fill="#ffffff" />
-    <circle cx="0" cy="-38" r="3.5" fill="#ffffff" />
-    <circle cx="30" cy="-45" r="3" fill="#ffffff" />
-    
-    <!-- Balance Scales of Social Justice (Rotatable) -->
+    <path d="M -28,-46 L -18,-23 L 0,-40 L 18,-23 L 28,-46 L 28,-17 L -28,-17 Z" fill="url(#cst-gold)" stroke="#a16207" stroke-width="1.4" filter="url(#soft-glow-cst)" />
+    <circle cx="-28" cy="-46" r="2.8" fill="#ffffff" />
+    <circle cx="0" cy="-40" r="3.2" fill="#ffffff" />
+    <circle cx="28" cy="-46" r="2.8" fill="#ffffff" />
+
+    <!-- Static Fulcrum Column -->
+    <line x1="0" y1="-8" x2="0" y2="48" stroke="#94a3b8" stroke-width="3" />
+    <polygon points="-15,52 15,52 0,42" fill="#64748b" />
+    <circle cx="0" cy="0" r="4" fill="#fef08a" />
+
+    <!-- Balance Scales Crossbeam & Pans (Pivots cleanly around local 0,0) -->
     <g id="justice-scales">
-      <!-- Fulcrum Column -->
-      <line x1="0" y1="-10" x2="0" y2="50" stroke="#94a3b8" stroke-width="3" />
-      <polygon points="-15,55 15,55 0,45" fill="#64748b" />
-      <!-- Crossbeam -->
-      <line x1="-40" y1="0" x2="40" y2="0" stroke="#e2e8f0" stroke-width="3" />
+      <line x1="-38" y1="0" x2="38" y2="0" stroke="#e2e8f0" stroke-width="3" stroke-linecap="round" />
       <!-- Left Pan -->
-      <line x1="-35" y1="0" x2="-45" y2="25" stroke="#cbd5e1" stroke-width="1.5" />
-      <line x1="-35" y1="0" x2="-25" y2="25" stroke="#cbd5e1" stroke-width="1.5" />
-      <path d="M -50,25 Q -35,35 -20,25 Z" fill="#facc15" stroke="#ca8a04" stroke-width="1.5" />
+      <line x1="-34" y1="0" x2="-44" y2="24" stroke="#cbd5e1" stroke-width="1.4" />
+      <line x1="-34" y1="0" x2="-24" y2="24" stroke="#cbd5e1" stroke-width="1.4" />
+      <path d="M -48,24 Q -34,34 -20,24 Z" fill="#facc15" stroke="#ca8a04" stroke-width="1.4" />
       <!-- Right Pan -->
-      <line x1="35" y1="0" x2="25" y2="25" stroke="#cbd5e1" stroke-width="1.5" />
-      <line x1="35" y1="0" x2="45" y2="25" stroke="#cbd5e1" stroke-width="1.5" />
-      <path d="M 20,25 Q 35,35 50,25 Z" fill="#facc15" stroke="#ca8a04" stroke-width="1.5" />
+      <line x1="34" y1="0" x2="24" y2="24" stroke="#cbd5e1" stroke-width="1.4" />
+      <line x1="34" y1="0" x2="44" y2="24" stroke="#cbd5e1" stroke-width="1.4" />
+      <path d="M 20,24 Q 34,34 48,24 Z" fill="#facc15" stroke="#ca8a04" stroke-width="1.4" />
     </g>
 
-    <text x="0" y="80" text-anchor="middle" fill="#86efac" font-size="12" font-weight="bold" font-family="sans-serif">
-      1. Human Dignity
-    </text>
-    <text x="0" y="96" text-anchor="middle" fill="#cbd5e1" font-size="9" font-family="sans-serif">
-      Imago Dei &bull; Infinite Worth
-    </text>
+    <text x="0" y="92" text-anchor="middle" fill="#86efac" font-size="12" font-weight="800" font-family="sans-serif">Human Dignity &amp; Justice</text>
+    <text x="0" y="106" text-anchor="middle" fill="#cbd5e1" font-size="9.5" font-family="sans-serif">Imago Dei &#8226; Poor &amp; Workers</text>
   </g>
 
-  <!-- CENTER: Global Neighbour Solidarity & Common Good (Earth in Hands) -->
-  <g id="solidarity-section" transform="translate(400, 180)">
+  <!-- CENTER MEDALLION: Solidarity, Common Good & Subsidiarity -->
+  <g id="solidarity-section" transform="translate(400, 160)" cursor="pointer" data-pillar="3" data-pedagogical="Solidarity, Common Good, and Subsidiarity: we belong to one human family called to share responsibility.">
+    <circle id="ring-solidarity" cx="0" cy="0" r="80" fill="none" stroke="#facc15" stroke-width="3" opacity="0.2" filter="url(#soft-glow-cst)" />
     <!-- Expanding Halo -->
-    <circle id="solidarity-halo" cx="0" cy="0" r="55" fill="url(#emerald-glow)" opacity="0.6" filter="url(#soft-glow-cst)" />
+    <circle id="solidarity-halo" cx="0" cy="0" r="56" fill="url(#emerald-glow)" opacity="0.65" filter="url(#soft-glow-cst)" />
 
     <!-- Planet Earth (Common Home) -->
-    <circle cx="0" cy="0" r="42" fill="url(#earth-ocean)" stroke="#38bdf8" stroke-width="2" />
-    <!-- Continents Shape -->
-    <path d="M -25,-15 Q -10,-30 5,-20 Q 20,-10 15,10 Q 0,25 -15,15 Q -30,5 -25,-15 Z" fill="#22c55e" opacity="0.8" />
-    <path d="M 10,10 Q 25,15 20,30 Q 5,30 10,10 Z" fill="#16a34a" opacity="0.8" />
+    <circle cx="0" cy="0" r="43" fill="url(#earth-ocean)" stroke="#38bdf8" stroke-width="2" />
+    <!-- Continents -->
+    <path d="M -25,-15 Q -10,-30 6,-20 Q 20,-10 15,10 Q 0,25 -15,15 Q -30,5 -25,-15 Z" fill="#22c55e" opacity="0.82" />
+    <path d="M 10,10 Q 25,15 20,30 Q 5,30 10,10 Z" fill="#16a34a" opacity="0.82" />
 
-    <!-- Embracing Hands of Solidarity underneath -->
-    <path d="M -55,30 C -45,10 -25,40 0,45 C 25,40 45,10 55,30 C 40,55 -40,55 -55,30 Z" fill="#ca8a04" opacity="0.9" stroke="#facc15" stroke-width="1.5" />
+    <!-- Embracing Hands of Solidarity -->
+    <path d="M -56,30 C -46,10 -26,40 0,46 C 26,40 46,10 56,30 C 40,56 -40,56 -56,30 Z" fill="#ca8a04" opacity="0.92" stroke="#facc15" stroke-width="1.5" />
 
     <!-- Cross of Caritas rising from Earth -->
-    <line x1="0" y1="-42" x2="0" y2="-65" stroke="#facc15" stroke-width="3.5" stroke-linecap="round" />
-    <line x1="-12" y1="-56" x2="12" y2="-56" stroke="#facc15" stroke-width="3" stroke-linecap="round" />
+    <line x1="0" y1="-43" x2="0" y2="-67" stroke="#facc15" stroke-width="3.5" stroke-linecap="round" />
+    <line x1="-12" y1="-57" x2="12" y2="-57" stroke="#facc15" stroke-width="3" stroke-linecap="round" />
 
-    <text x="0" y="70" text-anchor="middle" fill="#fef08a" font-size="13" font-weight="800" font-family="sans-serif">
-      Solidarity &amp; Common Good
-    </text>
-    <text x="0" y="85" text-anchor="middle" fill="#a7f3d0" font-size="9.5" font-family="sans-serif">
-      "We Are One Global Family" &bull; Luke 10
-    </text>
+    <text x="0" y="94" text-anchor="middle" fill="#fef08a" font-size="12.5" font-weight="800" font-family="sans-serif">Solidarity &amp; Common Good</text>
+    <text x="0" y="108" text-anchor="middle" fill="#a7f3d0" font-size="9.5" font-family="sans-serif">"One Global Family" &#8226; Luke 10</text>
   </g>
 
-  <!-- RIGHT: Care for Creation (Laudato Si' Living Seedling) -->
-  <g id="creation-section" transform="translate(620, 220)">
-    <circle cx="0" cy="0" r="70" fill="#0f172a" stroke="#10b981" stroke-width="2" opacity="0.6" />
+  <!-- RIGHT MEDALLION: Care for Creation (Laudato Si') -->
+  <g id="creation-section" transform="translate(645, 162)" cursor="pointer" data-pillar="7" data-pedagogical="Care for Creation (Laudato Si'): drag the living sprout upward to grow our stewardship of God's Earth.">
+    <circle id="ring-creation" cx="0" cy="0" r="76" fill="none" stroke="#facc15" stroke-width="3" opacity="0.2" filter="url(#soft-glow-cst)" />
+    <circle cx="0" cy="0" r="68" fill="#0f172a" stroke="#10b981" stroke-width="2" opacity="0.78" />
 
     <!-- Rich Earth Soil Mound -->
-    <path d="M -45,35 Q 0,15 45,35 Q 0,48 -45,35 Z" fill="#78350f" stroke="#92400e" stroke-width="1.5" />
+    <path d="M -44,34 Q 0,14 44,34 Q 0,48 -44,34 Z" fill="#78350f" stroke="#92400e" stroke-width="1.5" />
 
-    <!-- Sprouting Living Seedling (Scalable) -->
-    <g id="seedling-node" transform="translate(0, 20)">
+    <!-- Draggable Sprouting Living Seedling (Scales cleanly around local 0,10) -->
+    <g id="creation-seedling-node" transform="translate(0, 18)" cursor="ns-resize">
+      <circle cx="0" cy="-16" r="34" fill="transparent" />
       <g id="seedling-stem">
         <!-- Sprout Stalk -->
-        <path d="M 0,10 Q -5,-15 0,-35" fill="none" stroke="#22c55e" stroke-width="3" stroke-linecap="round" />
+        <path d="M 0,10 Q -5,-15 0,-36" fill="none" stroke="#22c55e" stroke-width="3.2" stroke-linecap="round" />
         <!-- Left Leaf -->
-        <path d="M -2,-25 Q -25,-40 -15,-15 Q -5,-18 -2,-25 Z" fill="#4ade80" stroke="#16a34a" stroke-width="1" />
+        <path d="M -2,-24 Q -26,-40 -15,-14 Q -5,-17 -2,-24 Z" fill="#4ade80" stroke="#16a34a" stroke-width="1" />
         <!-- Right Leaf -->
-        <path d="M 0,-32 Q 25,-45 15,-20 Q 5,-24 0,-32 Z" fill="#22c55e" stroke="#15803d" stroke-width="1" />
+        <path d="M 0,-32 Q 26,-46 15,-19 Q 5,-23 0,-32 Z" fill="#22c55e" stroke="#15803d" stroke-width="1" />
         <!-- Dewdrop Glistening on Tip -->
-        <circle cx="0" cy="-36" r="3" fill="#bae6fd" filter="url(#soft-glow-cst)" />
+        <circle cx="0" cy="-37" r="3" fill="#bae6fd" filter="url(#soft-glow-cst)" />
       </g>
     </g>
 
-    <text x="0" y="80" text-anchor="middle" fill="#86efac" font-size="12" font-weight="bold" font-family="sans-serif">
-      Care for Creation
-    </text>
-    <text x="0" y="96" text-anchor="middle" fill="#cbd5e1" font-size="9" font-family="sans-serif">
-      Laudato Si' &bull; Our Common Home
-    </text>
+    <text x="0" y="54" text-anchor="middle" fill="#6ee7b7" font-size="8.5" font-weight="700" font-family="sans-serif">&#8597; DRAG SPROUT</text>
+    <text x="0" y="92" text-anchor="middle" fill="#86efac" font-size="12" font-weight="800" font-family="sans-serif">Care for Creation</text>
+    <text x="0" y="106" text-anchor="middle" fill="#cbd5e1" font-size="9.5" font-family="sans-serif">Laudato Si' &#8226; Common Home</text>
   </g>
 
-  <!-- Interactive 7-Pillars Dial at Bottom -->
-  <g id="cst-dial-container" transform="translate(0, 420)">
-    <!-- Selector Track -->
-    <rect x="110" y="5" width="580" height="24" rx="12" fill="#064e3b" stroke="#059669" stroke-width="2" />
-    
-    <!-- Ticks & Labels for the 7 CST Pillars -->
-    <text x="135" y="21" fill="#ecfdf5" font-size="9.5" font-weight="bold" font-family="sans-serif">1. Dignity</text>
-    <text x="215" y="21" fill="#ecfdf5" font-size="9.5" font-weight="bold" font-family="sans-serif">2. Common Good</text>
-    <text x="320" y="21" fill="#ecfdf5" font-size="9.5" font-weight="bold" font-family="sans-serif">3. Solidarity</text>
-    <text x="400" y="21" fill="#ecfdf5" font-size="9.5" font-weight="bold" font-family="sans-serif">4. Subsidiarity</text>
-    <text x="495" y="21" fill="#ecfdf5" font-size="9.5" font-weight="bold" font-family="sans-serif">5. Option for Poor</text>
-    <text x="595" y="21" fill="#ecfdf5" font-size="9.5" font-weight="bold" font-family="sans-serif">6. Work</text>
-    <text x="655" y="21" fill="#ecfdf5" font-size="9.5" font-weight="bold" font-family="sans-serif">7. Creation</text>
+  <!-- PILLAR SPOTLIGHT CARD -->
+  <g id="cst-spotlight-card">
+    <rect x="24" y="292" width="752" height="100" rx="12" fill="url(#cst-panel)" stroke="#10b981" stroke-opacity="0.55" stroke-width="1.5" />
+    <!-- Top Meta Badges -->
+    <rect x="38" y="303" width="96" height="18" rx="9" fill="#facc15" fill-opacity="0.18" stroke="#facc15" stroke-opacity="0.7" stroke-width="1" />
+    <text id="cst-pillar-badge" x="86" y="315" text-anchor="middle" fill="#fef08a" font-size="9.5" font-weight="800" letter-spacing="0.5" font-family="sans-serif">PILLAR 1 OF 7</text>
 
-    <!-- Draggable Knob -->
-    <g id="cst-compass-dial" cursor="ew-resize" transform="translate(135, 17)">
-      <circle cx="0" cy="0" r="14" fill="#facc15" stroke="#ca8a04" stroke-width="2" filter="url(#soft-glow-cst)" />
-      <circle cx="0" cy="0" r="6" fill="#064e3b" />
+    <rect x="142" y="303" width="184" height="18" rx="9" fill="#065f46" stroke="#34d399" stroke-opacity="0.55" stroke-width="1" />
+    <text id="cst-virtue-badge" x="234" y="315" text-anchor="middle" fill="#a7f3d0" font-size="9.2" font-weight="700" letter-spacing="0.4" font-family="sans-serif">VIRTUE: JUSTICE &amp; RESPECT</text>
+
+    <text id="cst-encyclical-badge" x="760" y="315" text-anchor="end" fill="#6ee7b7" font-size="9.5" font-weight="700" font-family="sans-serif">Genesis 1:27 &#8226; Gaudium et Spes</text>
+
+    <!-- Main Pillar Title -->
+    <text id="cst-pillar-title" x="38" y="342" fill="#ffffff" font-size="16" font-weight="800" font-family="sans-serif">1. Dignity of the Human Person</text>
+
+    <!-- Core Teaching -->
+    <text id="cst-pillar-desc" x="38" y="362" fill="#e2e8f0" font-size="11.5" font-family="sans-serif">Every human being is made in the image and likeness of God (Imago Dei) with sacred, inviolable worth.</text>
+
+    <!-- Daily School Action -->
+    <text id="cst-pillar-action" x="38" y="381" fill="#fde047" font-size="10.8" font-weight="700" font-family="sans-serif">Gospel Action: Welcome every classmate with respect and stand up for anyone treated unfairly.</text>
+  </g>
+
+  <!-- INTERACTIVE 7-PILLARS TRACK & CLICKABLE DOCK -->
+  <g id="cst-dial-container" transform="translate(0, 404)">
+    <!-- Track Rail -->
+    <rect x="66" y="6" width="668" height="10" rx="5" fill="#064e3b" stroke="#059669" stroke-width="1.5" />
+
+    <!-- 7 Rail Tick Marks -->
+    <circle cx="82" cy="11" r="2.5" fill="#6ee7b7" />
+    <circle cx="188" cy="11" r="2.5" fill="#6ee7b7" />
+    <circle cx="294" cy="11" r="2.5" fill="#6ee7b7" />
+    <circle cx="400" cy="11" r="2.5" fill="#6ee7b7" />
+    <circle cx="506" cy="11" r="2.5" fill="#6ee7b7" />
+    <circle cx="612" cy="11" r="2.5" fill="#6ee7b7" />
+    <circle cx="718" cy="11" r="2.5" fill="#6ee7b7" />
+
+    <!-- Draggable Gold Knob -->
+    <g id="cst-compass-dial" cursor="ew-resize" transform="translate(82, 11)">
+      <circle cx="0" cy="0" r="10" fill="#facc15" stroke="#a16207" stroke-width="2" filter="url(#soft-glow-cst)" />
+      <circle cx="0" cy="0" r="4" fill="#064e3b" />
+    </g>
+
+    <!-- 7 Clickable Pillar Buttons -->
+    <g id="pillar-btn-1" class="pillar-btn" data-pillar="1" cursor="pointer">
+      <rect id="pillar-bg-1" x="32" y="26" width="100" height="36" rx="8" fill="#065f46" stroke="#facc15" stroke-width="1.8" />
+      <text x="82" y="42" text-anchor="middle" fill="#fef08a" font-size="9.5" font-weight="800" font-family="sans-serif">1. Dignity</text>
+      <text x="82" y="54" text-anchor="middle" fill="#a7f3d0" font-size="8" font-family="sans-serif">Imago Dei</text>
+    </g>
+
+    <g id="pillar-btn-2" class="pillar-btn" data-pillar="2" cursor="pointer">
+      <rect id="pillar-bg-2" x="138" y="26" width="100" height="36" rx="8" fill="#042f2e" stroke="#10b981" stroke-width="1.2" />
+      <text x="188" y="42" text-anchor="middle" fill="#ecfdf5" font-size="9.5" font-weight="800" font-family="sans-serif">2. Common Good</text>
+      <text x="188" y="54" text-anchor="middle" fill="#94a3b8" font-size="8" font-family="sans-serif">All Flourish</text>
+    </g>
+
+    <g id="pillar-btn-3" class="pillar-btn" data-pillar="3" cursor="pointer">
+      <rect id="pillar-bg-3" x="244" y="26" width="100" height="36" rx="8" fill="#042f2e" stroke="#10b981" stroke-width="1.2" />
+      <text x="294" y="42" text-anchor="middle" fill="#ecfdf5" font-size="9.5" font-weight="800" font-family="sans-serif">3. Solidarity</text>
+      <text x="294" y="54" text-anchor="middle" fill="#94a3b8" font-size="8" font-family="sans-serif">One Family</text>
+    </g>
+
+    <g id="pillar-btn-4" class="pillar-btn" data-pillar="4" cursor="pointer">
+      <rect id="pillar-bg-4" x="350" y="26" width="100" height="36" rx="8" fill="#042f2e" stroke="#10b981" stroke-width="1.2" />
+      <text x="400" y="42" text-anchor="middle" fill="#ecfdf5" font-size="9.5" font-weight="800" font-family="sans-serif">4. Subsidiarity</text>
+      <text x="400" y="54" text-anchor="middle" fill="#94a3b8" font-size="8" font-family="sans-serif">Local Voice</text>
+    </g>
+
+    <g id="pillar-btn-5" class="pillar-btn" data-pillar="5" cursor="pointer">
+      <rect id="pillar-bg-5" x="456" y="26" width="100" height="36" rx="8" fill="#042f2e" stroke="#10b981" stroke-width="1.2" />
+      <text x="506" y="42" text-anchor="middle" fill="#ecfdf5" font-size="9.5" font-weight="800" font-family="sans-serif">5. The Poor</text>
+      <text x="506" y="54" text-anchor="middle" fill="#94a3b8" font-size="8" font-family="sans-serif">Option for Poor</text>
+    </g>
+
+    <g id="pillar-btn-6" class="pillar-btn" data-pillar="6" cursor="pointer">
+      <rect id="pillar-bg-6" x="562" y="26" width="100" height="36" rx="8" fill="#042f2e" stroke="#10b981" stroke-width="1.2" />
+      <text x="612" y="42" text-anchor="middle" fill="#ecfdf5" font-size="9.5" font-weight="800" font-family="sans-serif">6. Work</text>
+      <text x="612" y="54" text-anchor="middle" fill="#94a3b8" font-size="8" font-family="sans-serif">Fair Rights</text>
+    </g>
+
+    <g id="pillar-btn-7" class="pillar-btn" data-pillar="7" cursor="pointer">
+      <rect id="pillar-bg-7" x="668" y="26" width="100" height="36" rx="8" fill="#042f2e" stroke="#10b981" stroke-width="1.2" />
+      <text x="718" y="42" text-anchor="middle" fill="#ecfdf5" font-size="9.5" font-weight="800" font-family="sans-serif">7. Creation</text>
+      <text x="718" y="54" text-anchor="middle" fill="#94a3b8" font-size="8" font-family="sans-serif">Laudato Si'</text>
     </g>
   </g>
 </svg>
