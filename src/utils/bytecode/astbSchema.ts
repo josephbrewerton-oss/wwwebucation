@@ -329,6 +329,21 @@ export interface BytecodeCompiledScene {
     ics?: Array<{ id: string; name: string; subtitle?: string; family?: string; pins: number; pinout: string[]; desc?: string }>;
     projects: Array<{ id: string; num: number; title: string; mode: string; ac: number; ic?: string; wires: Array<[string, string]>; hint: string; view?: string }>;
   }>;
+  brickBuilders?: Array<{
+    id: string;
+    target?: string;
+    prefix?: string;
+    cols?: number;
+    rows?: number;
+    maxZ?: number;
+    originX?: number;
+    originY?: number;
+    tileW?: number;
+    tileH?: number;
+    layerH?: number;
+    initialPreset?: string;
+    presets?: Array<{ id: string; label: string; bricks: Array<{ type: string; color: string; gx: number; gy: number; gz: number; rot: number }> }>;
+  }>;
   controls?: Record<string, any> | null;
   skills?: Array<any>;
   definedSkills?: string | Array<any>;

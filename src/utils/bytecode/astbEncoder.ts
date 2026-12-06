@@ -697,6 +697,9 @@ export function compileSceneToBytecode(scene: BytecodeCompiledScene): Uint8Array
   if (Array.isArray(scene.circuitLabs) && scene.circuitLabs.length > 0) {
     appendExt('circuitLabs', scene.circuitLabs);
   }
+  if (Array.isArray(scene.brickBuilders) && scene.brickBuilders.length > 0) {
+    appendExt('brickBuilders', scene.brickBuilders);
+  }
 
   // 9. EOF
   appendU8(OP_EOF);

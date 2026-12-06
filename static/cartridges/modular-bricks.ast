@@ -1,5 +1,16 @@
 (:scene :id "modular-bricks" :type "Sim" :oak-id "OAK-KS3-DT-001" :oak-unit "ks3-design-technology-modular-structures-spatial-geometry" :title "Modular Brick Engineering & 3D Spatial Geometry" :stage "KS2/KS3 DESIGN & TECH" :duration 16.0
+  (:use-skill "brick-builder" :board "brick_studio" :prefix "bb")
+  (:brick-builder :id "brick_studio" :target "#brick-builder-root" :prefix "bb"
+    :cols 8 :rows 8 :max-z 18 :origin-x 0 :origin-y 44 :tile-w 20 :tile-h 10 :layer-h 7.0
+    :initial-preset "staggered"
+    (:preset :id "staggered" :label "Staggered Wall"
+      :bricks "2x4,red,0,3,0,0;2x4,red,4,3,0,0;2x2,blue,0,3,3,0;2x4,blue,2,3,3,0;2x2,blue,6,3,3,0;2x4,yellow,0,3,6,0;2x4,yellow,4,3,6,0")
+    (:preset :id "stack" :label "Stack-Bond Wall"
+      :bricks "2x4,red,0,3,0,0;2x4,orange,4,3,0,0;2x4,red,0,3,3,0;2x4,orange,4,3,3,0;2x4,red,0,3,6,0;2x4,orange,4,3,6,0")
+    (:preset :id "house" :label "Pitched House"
+      :bricks "2x4,white,2,1,0,0;1x2,cyan,2,3,0,1;1x2,cyan,5,3,0,1;2x4,white,2,5,0,0;2x4,white,2,2,3,1;2x4,white,4,2,3,1;1x2,yellow,2,1,3,0;1x2,yellow,4,1,3,0;1x2,yellow,2,6,3,0;1x2,yellow,4,6,3,0;slope,red,2,1,6,2;2x4,red,2,3,6,0;slope,red,2,5,6,0;tile,orange,2,3,9,0"))
   (:vars (
+    (:var :name "workspaceMode" :val "build" :label "Studio Mode (Build 3D / Clutch CAD)")
     (:var :name "brickType" :val "2x4" :label "Brick Geometry Form Factor")
     (:var :name "brickColor" :val "red" :label "ABS Injection Color")
     (:var :name "turntableYaw" :val 0 :min 0 :max 360 :step 1 :unit "deg" :label "Turntable Orbit Yaw")
@@ -13,24 +24,27 @@
     (:var :name "spinSpeed" :val 1.0 :min 0.2 :max 4.0 :step 0.2 :label "Turntable Rotation Velocity")
   ))
   (:inputs (
-    (:select :var "brickType" :label "Brick Geometry Form Factor" :options ("2x4" "2x2" "1x2" "slope" "tile"))
+    (:select :var "workspaceMode" :label "Studio Workspace" :options ("build" "inspect"))
+    (:select :var "brickType" :label "Brick Geometry Form Factor" :options ("2x4" "2x2" "1x2" "slope" "tile" "plate2x2"))
     (:select :var "brickColor" :label "ABS Injection Color" :options ("red" "blue" "yellow" "green" "orange" "white" "black" "cyan"))
-    (:switch :var "autoSpin" :label "Auto-Turntable 360° Spin")
-    (:slider :var "spinSpeed" :label "Turntable Velocity (×)" :min 0.2 :max 4.0 :step 0.2)
-    (:switch :var "flipUnderside" :label "Flip to Underside Cavity")
-    (:slider :var "turntableYaw" :label "Manual Orbit Yaw Angle" :min 0 :max 360 :step 1)
-    (:slider :var "cameraPitch" :label "Camera Pitch Angle" :min -65 :max 65 :step 1)
-    (:switch :var "explodeView" :label "Explode Assembly Toggle")
-    (:slider :var "explodeOffset" :label "Explode Assembly Offset (mm)" :min 0 :max 50 :step 2)
-    (:switch :var "stackMode" :label "3-Layer Staggered Wall")
-    (:switch :var "showDimensions" :label "Engineering Dimensions")
+    (:switch :var "autoSpin" :label "CAD Auto-Turntable 360° Spin")
+    (:slider :var "spinSpeed" :label "CAD Turntable Velocity (×)" :min 0.2 :max 4.0 :step 0.2)
+    (:switch :var "flipUnderside" :label "CAD Flip to Underside Cavity")
+    (:slider :var "turntableYaw" :label "CAD Manual Orbit Yaw Angle" :min 0 :max 360 :step 1)
+    (:slider :var "cameraPitch" :label "CAD Camera Pitch Angle" :min -65 :max 65 :step 1)
+    (:switch :var "explodeView" :label "CAD Explode Assembly Toggle")
+    (:slider :var "explodeOffset" :label "CAD Explode Offset (mm)" :min 0 :max 50 :step 2)
+    (:switch :var "stackMode" :label "CAD 3-Layer Staggered Wall")
+    (:switch :var "showDimensions" :label "CAD Engineering Dimensions")
   ))
   (:computed (
+    (:name "isBuildMode" :expr "vars.workspaceMode !== 'inspect'")
     (:name "currentYaw" :expr "Math.round((vars.turntableYaw + (vars.autoSpin ? t * 36 * vars.spinSpeed : 0)) % 360)")
     (:name "isUnderside" :expr "Boolean(vars.flipUnderside || vars.cameraPitch < 0)")
     (:name "effectiveExplode" :expr "vars.explodeOffset > 0 ? vars.explodeOffset : (vars.explodeView ? 28 : 0)")
-    (:name "volumeMm3" :expr "vars.brickType === '2x2' ? 2458 : (vars.brickType === '1x2' ? 1229 : (vars.brickType === 'slope' ? 3277 : (vars.brickType === 'tile' ? 1638 : 4915)))")
-    (:name "studCount" :expr "vars.brickType === '2x2' ? 4 : (vars.brickType === '1x2' ? 2 : (vars.brickType === 'slope' ? 4 : (vars.brickType === 'tile' ? 0 : 8)))")
+    (:name "volumeMm3" :expr "vars.brickType === '2x2' ? 2458 : (vars.brickType === '1x2' ? 1229 : (vars.brickType === 'slope' ? 3277 : (vars.brickType === 'tile' ? 1638 : (vars.brickType === 'plate2x2' ? 819 : 4915))))")
+    (:name "studCount" :expr "vars.brickType === '2x2' ? 4 : (vars.brickType === '1x2' ? 2 : (vars.brickType === 'slope' ? 4 : (vars.brickType === 'tile' ? 0 : (vars.brickType === 'plate2x2' ? 4 : 8))))")
+    (:name "bondColor" :expr "(Number(vars.bbBondScore) >= 80) ? '#34d399' : ((Number(vars.bbBondScore) >= 55) ? '#facc15' : '#ef4444')")
     (:name "absTop0" :expr "vars.brickColor === 'blue' ? '#3b82f6' : (vars.brickColor === 'yellow' ? '#fde047' : (vars.brickColor === 'green' ? '#22c55e' : (vars.brickColor === 'orange' ? '#fb923c' : (vars.brickColor === 'white' ? '#ffffff' : ((vars.brickColor === 'black' || vars.brickColor === 'dark-gray') ? '#475569' : (vars.brickColor === 'cyan' ? '#38bdf8' : '#f43f5e'))))))")
     (:name "absTop1" :expr "vars.brickColor === 'blue' ? '#2563eb' : (vars.brickColor === 'yellow' ? '#eab308' : (vars.brickColor === 'green' ? '#16a34a' : (vars.brickColor === 'orange' ? '#ea580c' : (vars.brickColor === 'white' ? '#e2e8f0' : ((vars.brickColor === 'black' || vars.brickColor === 'dark-gray') ? '#334155' : (vars.brickColor === 'cyan' ? '#0284c7' : '#e11d48'))))))")
     (:name "absLeft0" :expr "vars.brickColor === 'blue' ? '#1d4ed8' : (vars.brickColor === 'yellow' ? '#ca8a04' : (vars.brickColor === 'green' ? '#15803d' : (vars.brickColor === 'orange' ? '#c2410c' : (vars.brickColor === 'white' ? '#cbd5e1' : ((vars.brickColor === 'black' || vars.brickColor === 'dark-gray') ? '#1e293b' : (vars.brickColor === 'cyan' ? '#0369a1' : '#be123c'))))))")
@@ -41,33 +55,41 @@
     (:name "absTubeStroke" :expr "vars.brickColor === 'blue' ? '#60a5fa' : (vars.brickColor === 'yellow' ? '#fde047' : (vars.brickColor === 'green' ? '#4ade80' : (vars.brickColor === 'orange' ? '#fdba74' : (vars.brickColor === 'white' ? '#ffffff' : ((vars.brickColor === 'black' || vars.brickColor === 'dark-gray') ? '#64748b' : (vars.brickColor === 'cyan' ? '#7dd3fc' : '#f43f5e'))))))")
   ))
   (:gestures (
-    (:trackball :target "#stage-svg" :yaw-var "turntableYaw" :pitch-var "cameraPitch" :pitch-min -65 :pitch-max 65)
+    ;; Mode Switching (3D Builder <-> Clutch CAD Inspector)
+    (:clickable :target "#btn-mode-build" :set "workspaceMode" :val "build" :tone "523.25")
+    (:clickable :target "#btn-mode-inspect" :set "workspaceMode" :val "inspect" :tone "440")
+    (:clickable :target "#btn-switch-cad" :set "workspaceMode" :val "inspect" :tone "440")
+
+    ;; Inspect Mode Turntable Trackball & Yaw Scrubber
     (:trackball :target "#turntable-root" :yaw-var "turntableYaw" :pitch-var "cameraPitch" :pitch-min -65 :pitch-max 65)
     (:trackball :target "#brick-3d-stage" :yaw-var "turntableYaw" :pitch-var "cameraPitch" :pitch-min -65 :pitch-max 65)
     (:draggable :target "#brick-yaw-knob" :axis "x" :min-x 42 :max-x 166 :var "turntableYaw" :relative true)
 
-    ;; Brick Form Factor Buttons
-    (:clickable :target "#btn-type-2x4" :set "brickType" :val "2x4")
-    (:clickable :target "#btn-type-2x2" :set "brickType" :val "2x2")
-    (:clickable :target "#btn-type-1x2" :set "brickType" :val "1x2")
-    (:clickable :target "#btn-type-slope" :set "brickType" :val "slope")
-    (:clickable :target "#btn-type-tile" :set "brickType" :val "tile")
+    ;; Brick Form Factor Buttons (Synced cleanly to both Builder and CAD Inspector)
+    (:clickable :target "#btn-type-2x4" :set "brickType" :val "2x4" :tone "523.25")
+    (:clickable :target "#btn-type-2x2" :set "brickType" :val "2x2" :tone "523.25")
+    (:clickable :target "#btn-type-1x2" :set "brickType" :val "1x2" :tone "523.25")
+    (:clickable :target "#btn-type-slope" :set "brickType" :val "slope" :tone "523.25")
+    (:clickable :target "#btn-type-tile" :set "brickType" :val "tile" :tone "523.25")
+    (:clickable :target "#btn-type-plate2x2" :set "brickType" :val "plate2x2" :tone "523.25")
 
     ;; All 8 ABS Color Swatches
-    (:clickable :target "#col-swatch-red" :set "brickColor" :val "red")
-    (:clickable :target "#col-swatch-blue" :set "brickColor" :val "blue")
-    (:clickable :target "#col-swatch-yellow" :set "brickColor" :val "yellow")
-    (:clickable :target "#col-swatch-green" :set "brickColor" :val "green")
-    (:clickable :target "#col-swatch-orange" :set "brickColor" :val "orange")
-    (:clickable :target "#col-swatch-white" :set "brickColor" :val "white")
-    (:clickable :target "#col-swatch-black" :set "brickColor" :val "black")
-    (:clickable :target "#col-swatch-cyan" :set "brickColor" :val "cyan")
+    (:clickable :target "#col-swatch-red" :set "brickColor" :val "red" :tone "493.88")
+    (:clickable :target "#col-swatch-blue" :set "brickColor" :val "blue" :tone "493.88")
+    (:clickable :target "#col-swatch-yellow" :set "brickColor" :val "yellow" :tone "493.88")
+    (:clickable :target "#col-swatch-green" :set "brickColor" :val "green" :tone "493.88")
+    (:clickable :target "#col-swatch-orange" :set "brickColor" :val "orange" :tone "493.88")
+    (:clickable :target "#col-swatch-white" :set "brickColor" :val "white" :tone "493.88")
+    (:clickable :target "#col-swatch-black" :set "brickColor" :val "black" :tone "493.88")
+    (:clickable :target "#col-swatch-cyan" :set "brickColor" :val "cyan" :tone "493.88")
 
-    ;; View Flip, Stack Mode & Bottom Action Toolbar Controls
+    ;; View Flip, Stack Mode & CAD Action Toolbar Controls
     (:clickable :target "#btn-toggle-flip"
-      (:if "(or flipUnderside (< cameraPitch 0))"
-        (:seq (:set-var "flipUnderside" :val false) (:if "(< cameraPitch 0)" (:set-var "cameraPitch" :val 32)))
-        (:set-var "flipUnderside" :val true)))
+      (:if "(= workspaceMode \"build\")"
+        (:seq (:set-var "workspaceMode" :val "inspect") (:set-var "flipUnderside" :val true))
+        (:if "(or flipUnderside (< cameraPitch 0))"
+          (:seq (:set-var "flipUnderside" :val false) (:if "(< cameraPitch 0)" (:set-var "cameraPitch" :val 32)))
+          (:set-var "flipUnderside" :val true))))
     (:clickable :target "#btn-action-flip"
       (:if "(or flipUnderside (< cameraPitch 0))"
         (:seq (:set-var "flipUnderside" :val false) (:if "(< cameraPitch 0)" (:set-var "cameraPitch" :val 32)))
@@ -82,16 +104,16 @@
     (:clickable :target "#btn-action-reset" :action "reset")
   ))
   (:subtitles (
-    (:start 0.00 :end 0.28 :en "Welcome to the Modular Brick Lab! The universal 2×4 brick is engineered around an exact 8.0 mm modular stud matrix." :es "¡Bienvenidos al laboratorio de bloques modulares! El ladrillo clásico de 2×4 está diseñado con una matriz modular exacta de 8.0 mm.")
-    (:start 0.28 :end 0.60 :en "Observe the 3D isometric turntable. Tap Explode or View: Underside to reveal the internal cylindrical friction clutch tubes!" :es "Observa la plataforma giratoria isométrica 3D. ¡Activa Despiece o Vista Inferior para ver los tubos de fricción!")
-    (:start 0.60 :end 0.85 :en "In structural engineering, overlapping bricks across seams distributes lateral shear forces, preventing wall collapse." :es "En ingeniería estructural, solapar ladrillos distribuye las fuerzas de corte y evita el colapso.")
-    (:start 0.85 :end 1.00 :en "Experiment with different block types, vibrant palettes, and spin controls to master 3D spatial geometry." :es "Experimenta con diferentes tipos de bloques, paletas de colores y controles de giro para dominar la geometría espacial 3D.")
+    (:start 0.00 :end 0.28 :en "Welcome to the Modular Brick Engineering Studio! Click any stud on the 8×8 isometric baseplate to snap bricks and stack structures." :es "¡Bienvenidos al Estudio de Ingeniería de Bloques Modulares! Haz clic en la base 8×8 para encajar ladrillos.")
+    (:start 0.28 :end 0.60 :en "Compare Staggered Wall versus Stack-Bond Wall, then press Shear Stress Test to watch continuous vertical seams fracture under lateral load!" :es "Compara el muro escalonado frente al apilado y pulsa Prueba de Corte para observar la fractura.")
+    (:start 0.60 :end 0.85 :en "Switch to Clutch CAD mode anytime to inspect the internal Ø6.51 mm cylindrical friction tubes and 3:1 brick-to-plate height geometry." :es "Cambia al modo CAD para inspeccionar los tubos internos de fricción y la proporción 3:1 de altura.")
+    (:start 0.85 :end 1.00 :en "Rotate bricks with [R], orbit the 3D camera, and engineer your own interlocking modular creations." :es "Gira los bloques con [R], orbita la cámara 3D y diseña tus propias estructuras modulares.")
   ))
   (:keyframes (
-    (:t 0.00 :title "Modular Grid Standard" :rule "The 8.0 mm stud pitch allows endless modular combinations across any axis.")
-    (:t 0.28 :title "Friction Clutch Mechanics" :rule "Internal cylindrical tubes press against top studs with ~3.2 N of holding tension.")
-    (:t 0.60 :title "Shear Load Distribution" :rule "Staggered brick overlapping eliminates continuous vertical fracture lines.")
-    (:t 0.85 :title "Spatial Volume & Geometry" :rule "Standard brick height is 9.6 mm—exactly three stacked 3.2 mm plates.")
+    (:t 0.00 :title "8×8 Isometric Snap Studio" :rule "The 8.0 mm stud pitch allows endless modular combinations across any axis.")
+    (:t 0.28 :title "Shear Stress & Bond Integrity" :rule "Staggered overlapping bridges vertical seams; stack bonding creates fracture lines.")
+    (:t 0.60 :title "Friction Clutch Mechanics" :rule "Internal cylindrical tubes press against top studs with ~3.2 N of holding tension.")
+    (:t 0.85 :title "3:1 Plate-to-Brick Ratio" :rule "Standard brick height is 9.6 mm—exactly three stacked 3.2 mm plates.")
     (:t 1.00 :title "Master Structural Assembly" :rule "Interlocking modular bricks combine isometric math with tactile engineering.")
   ))
   (:interactive (
@@ -107,7 +129,52 @@
       :explanation "Stack bonding creates unbroken vertical lines of weakness. Staggered interlocking distributes tensile and lateral forces across adjacent bricks, eliminating fault lines.")
   ))
   (:bindings (
-    ;; 1. Turntable Rotation & Explode Offsets
+    ;; 0. Workspace Mode Switching (Build 3D vs Clutch CAD)
+    (:target "#brick-builder-stage" :attr "display" :expr "vars.isBuildMode ? 'inline' : 'none'")
+    (:target "#turntable-root" :attr "display" :expr "vars.isBuildMode ? 'none' : 'inline'")
+    (:target "#brick-build-toolbar" :attr "display" :expr "vars.isBuildMode ? 'inline' : 'none'")
+    (:target "#brick-inspect-toolbar" :attr "display" :expr "vars.isBuildMode ? 'none' : 'inline'")
+    (:target "#telemetry-build-mode" :attr "display" :expr "vars.isBuildMode ? 'inline' : 'none'")
+    (:target "#telemetry-inspect-mode" :attr "display" :expr "vars.isBuildMode ? 'none' : 'inline'")
+    (:target "#right-card-heading" :attr "text" :expr "vars.isBuildMode ? '📐 STRUCTURAL TELEMETRY' : '📐 CAD CLUTCH SPECS'")
+
+    (:target "#btn-mode-build-rect" :attr "fill" :expr "vars.isBuildMode ? '#0284c7' : '#0f172a'")
+    (:target "#btn-mode-build-rect" :attr "stroke" :expr "vars.isBuildMode ? '#38bdf8' : '#1e293b'")
+    (:target "#btn-mode-build-txt" :attr "fill" :expr "vars.isBuildMode ? '#ffffff' : '#94a3b8'")
+    (:target "#btn-mode-inspect-rect" :attr "fill" :expr "vars.isBuildMode ? '#0f172a' : '#0284c7'")
+    (:target "#btn-mode-inspect-rect" :attr "stroke" :expr "vars.isBuildMode ? '#1e293b' : '#38bdf8'")
+    (:target "#btn-mode-inspect-txt" :attr "fill" :expr "vars.isBuildMode ? '#94a3b8' : '#ffffff'")
+
+    ;; 0B. Live Build Mode Telemetry, Presets, Tools & Bond Integrity Meter
+    (:target "#bb-status-text" :attr "text" :expr "String(vars.bbStatus || 'Click the 8×8 baseplate to snap bricks!')")
+    (:target "#bb-cam-angle-txt" :attr "text" :expr "(Number(vars.bbCamRot) || 0) + '°'")
+    (:target "#bb-txt-rotate" :attr "text" :expr "'↻ Rot ' + (Number(vars.bbPieceRot) || 0) + '° [R]'")
+    (:target "#bb-erase-rect" :attr "fill" :expr "vars.bbTool === 'erase' ? '#7f1d1d' : '#1e293b'")
+    (:target "#bb-erase-rect" :attr "stroke" :expr "vars.bbTool === 'erase' ? '#ef4444' : '#334155'")
+    (:target "#bb-txt-erase" :attr "fill" :expr "vars.bbTool === 'erase' ? '#fecaca' : '#94a3b8'")
+    (:target "#bb-txt-erase" :attr "text" :expr "vars.bbTool === 'erase' ? '🧹 Erase: ON' : '🧹 Erase [E]'")
+
+    (:target "#bb-preset-staggered-rect" :attr "stroke" :expr "vars.bbPreset === 'staggered' ? '#34d399' : '#334155'")
+    (:target "#bb-preset-staggered-rect" :attr "fill" :expr "vars.bbPreset === 'staggered' ? '#064e3b' : '#0f172a'")
+    (:target "#bb-preset-stack-rect" :attr "stroke" :expr "vars.bbPreset === 'stack' ? '#f97316' : '#334155'")
+    (:target "#bb-preset-stack-rect" :attr "fill" :expr "vars.bbPreset === 'stack' ? '#431407' : '#0f172a'")
+    (:target "#bb-preset-house-rect" :attr "stroke" :expr "vars.bbPreset === 'house' ? '#38bdf8' : '#334155'")
+    (:target "#bb-preset-house-rect" :attr "fill" :expr "vars.bbPreset === 'house' ? '#0c4a6e' : '#0f172a'")
+
+    (:target "#bb-stat-count" :attr "text" :expr "(Number(vars.bbBrickCount) || 0) + (Number(vars.bbBrickCount) === 1 ? ' brick' : ' bricks')")
+    (:target "#bb-stat-height" :attr "text" :expr "(Number(vars.bbHeightMm) || 0).toFixed(1) + ' mm (' + (Number(vars.bbHeightPlates) || 0) + 'p)'")
+    (:target "#bb-stat-studs" :attr "text" :expr "(Number(vars.bbTotalStuds) || 0) + ' studs'")
+    (:target "#bb-stat-volume" :attr "text" :expr "((Number(vars.bbTotalVolume) || 0) / 1000).toFixed(1) + ' cm³'")
+    (:target "#bb-stat-clutch" :attr "text" :expr "'~' + (Number(vars.bbTotalClutch) || 0).toFixed(1) + ' N'")
+    (:target "#bb-stat-bond-pct" :attr "text" :expr "(Number(vars.bbBondScore) || 0) + '%'")
+    (:target "#bb-stat-bond-pct" :attr "fill" :expr "vars.bondColor")
+    (:target "#bb-bond-bar-fill" :attr "width" :expr "Math.max(4, Math.round(149 * Math.min(100, Math.max(0, Number(vars.bbBondScore) || 0)) / 100))")
+    (:target "#bb-bond-bar-fill" :attr "fill" :expr "vars.bondColor")
+    (:target "#bb-stat-bond-label" :attr "text" :expr "String(vars.bbBondLabel || 'READY')")
+    (:target "#bb-stat-bond-label" :attr "fill" :expr "vars.bondColor")
+    (:target "#bb-stat-piece-info" :attr "text" :expr "'PART: ' + String(vars.brickType || '2x4').toUpperCase() + ' • ROT ' + (Number(vars.bbPieceRot) || 0) + '°'")
+
+    ;; 1. Turntable Rotation & Explode Offsets (Inspect CAD Mode)
     (:target "#brick-3d-stage" :attr "transform" :expr "'rotate(' + vars.currentYaw + ' 0 60)'")
     (:target "#brick-top-view" :attr "opacity" :expr "vars.isUnderside ? 0 : 1")
     (:target "#brick-top-view" :attr "display" :expr "vars.isUnderside ? 'none' : 'inline'")
@@ -120,24 +187,24 @@
 
     ;; 2. Active Brick Form Factor Switching (Top + Underside + Explode Clutch Geometry)
     (:target "#brick-geom-2x4" :attr "display" :expr "vars.brickType === '2x4' ? 'inline' : 'none'")
-    (:target "#brick-geom-2x2" :attr "display" :expr "vars.brickType === '2x2' ? 'inline' : 'none'")
+    (:target "#brick-geom-2x2" :attr "display" :expr "(vars.brickType === '2x2' || vars.brickType === 'plate2x2') ? 'inline' : 'none'")
     (:target "#brick-geom-1x2" :attr "display" :expr "vars.brickType === '1x2' ? 'inline' : 'none'")
     (:target "#brick-geom-slope" :attr "display" :expr "vars.brickType === 'slope' ? 'inline' : 'none'")
     (:target "#brick-geom-tile" :attr "display" :expr "vars.brickType === 'tile' ? 'inline' : 'none'")
 
     (:target "#under-geom-2x4" :attr "display" :expr "(vars.brickType === '2x4' || vars.brickType === 'slope') ? 'inline' : 'none'")
-    (:target "#under-geom-2x2" :attr "display" :expr "vars.brickType === '2x2' ? 'inline' : 'none'")
+    (:target "#under-geom-2x2" :attr "display" :expr "(vars.brickType === '2x2' || vars.brickType === 'plate2x2') ? 'inline' : 'none'")
     (:target "#under-geom-1x2" :attr "display" :expr "vars.brickType === '1x2' ? 'inline' : 'none'")
     (:target "#under-geom-tile" :attr "display" :expr "vars.brickType === 'tile' ? 'inline' : 'none'")
 
     (:target "#explode-cavity-2x4" :attr "display" :expr "(vars.brickType === '2x4' || vars.brickType === 'slope' || vars.brickType === 'tile') ? 'inline' : 'none'")
-    (:target "#explode-cavity-2x2" :attr "display" :expr "vars.brickType === '2x2' ? 'inline' : 'none'")
+    (:target "#explode-cavity-2x2" :attr "display" :expr "(vars.brickType === '2x2' || vars.brickType === 'plate2x2') ? 'inline' : 'none'")
     (:target "#explode-cavity-1x2" :attr "display" :expr "vars.brickType === '1x2' ? 'inline' : 'none'")
     (:target "#explode-tubes-outer" :attr "display" :expr "(vars.brickType === '2x4' || vars.brickType === 'slope' || vars.brickType === 'tile') ? 'inline' : 'none'")
     (:target "#explode-tube-center" :attr "display" :expr "vars.brickType === '1x2' ? 'none' : 'inline'")
     (:target "#explode-pin-1x2" :attr "display" :expr "vars.brickType === '1x2' ? 'inline' : 'none'")
-    (:target "#explode-callout-text" :attr "text" :expr "vars.brickType === '1x2' ? '▲ 1× SOLID CENTER CLUTCH PIN' : (vars.brickType === '2x2' ? '▲ 1× CENTRAL CLUTCH TUBE (8mm PITCH)' : '▲ 3× CLUTCH FRICTION TUBES (8mm PITCH)')")
-    (:target "#under-callout-text" :attr "text" :expr "vars.brickType === '1x2' ? '▲ SUBTRACTIVE CSG CAVITY: 1.2mm WALLS • Ø3.2mm PIN' : (vars.brickType === '2x2' ? '▲ SUBTRACTIVE CSG CAVITY: 1.2mm WALLS • 1× Ø6.51mm TUBE' : (vars.brickType === 'tile' ? '▲ SHALLOW 3.2mm TILE CAVITY • 3× FRICTION TUBES' : '▲ SUBTRACTIVE CSG CAVITY: 1.2mm WALLS • Ø6.51mm TUBES'))")
+    (:target "#explode-callout-text" :attr "text" :expr "vars.brickType === '1x2' ? '▲ 1× SOLID CENTER CLUTCH PIN' : ((vars.brickType === '2x2' || vars.brickType === 'plate2x2') ? '▲ 1× CENTRAL CLUTCH TUBE (8mm PITCH)' : '▲ 3× CLUTCH FRICTION TUBES (8mm PITCH)')")
+    (:target "#under-callout-text" :attr "text" :expr "vars.brickType === '1x2' ? '▲ SUBTRACTIVE CSG CAVITY: 1.2mm WALLS • Ø3.2mm PIN' : ((vars.brickType === '2x2' || vars.brickType === 'plate2x2') ? '▲ SUBTRACTIVE CSG CAVITY: 1.2mm WALLS • 1× Ø6.51mm TUBE' : (vars.brickType === 'tile' ? '▲ SHALLOW 3.2mm TILE CAVITY • 3× FRICTION TUBES' : '▲ SUBTRACTIVE CSG CAVITY: 1.2mm WALLS • Ø6.51mm TUBES'))")
 
     ;; 3. Dynamic ABS Material Color Gradients, Studs, Tubes & Header Badge
     (:target "#brick-grad-top-0" :attr "stop-color" :expr "vars.absTop0")
@@ -167,7 +234,7 @@
     (:target "#tube-3-rim" :attr "fill" :expr "vars.absLeft0")
     (:target "#tube-3-rim" :attr "stroke" :expr "vars.absTubeStroke")
 
-    ;; 4. Left Deck Active Button Highlights (Brick Geometry + Swatches + Toggles)
+    ;; 4. Left Deck Active Button Highlights (6 Brick Geometries + 8 Swatches)
     (:target "#btn-type-2x4-rect" :attr "fill" :expr "vars.brickType === '2x4' ? '#1e293b' : '#0f172a'")
     (:target "#btn-type-2x4-rect" :attr "stroke" :expr "vars.brickType === '2x4' ? '#38bdf8' : '#334155'")
     (:target "#btn-type-2x4-rect" :attr "stroke-width" :expr "vars.brickType === '2x4' ? '1.8' : '1'")
@@ -193,6 +260,11 @@
     (:target "#btn-type-tile-rect" :attr "stroke-width" :expr "vars.brickType === 'tile' ? '1.8' : '1'")
     (:target "#btn-type-tile-txt" :attr "fill" :expr "vars.brickType === 'tile' ? '#ffffff' : '#94a3b8'")
 
+    (:target "#btn-type-plate2x2-rect" :attr "fill" :expr "vars.brickType === 'plate2x2' ? '#1e293b' : '#0f172a'")
+    (:target "#btn-type-plate2x2-rect" :attr "stroke" :expr "vars.brickType === 'plate2x2' ? '#38bdf8' : '#334155'")
+    (:target "#btn-type-plate2x2-rect" :attr "stroke-width" :expr "vars.brickType === 'plate2x2' ? '1.8' : '1'")
+    (:target "#btn-type-plate2x2-txt" :attr "fill" :expr "vars.brickType === 'plate2x2' ? '#ffffff' : '#94a3b8'")
+
     (:target "#col-swatch-red" :attr "stroke" :expr "vars.brickColor === 'red' ? '#ffffff' : '#334155'")
     (:target "#col-swatch-red" :attr "stroke-width" :expr "vars.brickColor === 'red' ? '2.5' : '1.5'")
     (:target "#col-swatch-blue" :attr "stroke" :expr "vars.brickColor === 'blue' ? '#ffffff' : '#334155'")
@@ -215,9 +287,9 @@
     (:target "#brick-bottom-layer" :attr "opacity" :expr "vars.stackMode ? 1 : 0")
     (:target "#brick-dimension-overlays" :attr "opacity" :expr "vars.showDimensions ? 1 : 0")
     (:target "#dim-pitch-group" :attr "opacity" :expr "vars.brickType === 'tile' ? 0 : 1")
-    (:target "#dim-length-text" :attr "text" :expr "(vars.brickType === '2x2' || vars.brickType === '1x2') ? '16.0 mm' : '32.0 mm'")
+    (:target "#dim-length-text" :attr "text" :expr "(vars.brickType === '2x2' || vars.brickType === '1x2' || vars.brickType === 'plate2x2') ? '16.0 mm' : '32.0 mm'")
     (:target "#dim-width-text" :attr "text" :expr "vars.brickType === '1x2' ? '8.0 mm' : '16.0 mm'")
-    (:target "#dim-height-text" :attr "text" :expr "vars.brickType === 'tile' ? '3.2 mm' : '9.6 mm'")
+    (:target "#dim-height-text" :attr "text" :expr "(vars.brickType === 'tile' || vars.brickType === 'plate2x2') ? '3.2 mm' : '9.6 mm'")
 
     (:target "#btn-dimensions-rect" :attr "stroke" :expr "vars.showDimensions ? '#facc15' : '#334155'")
     (:target "#txt-dimensions-btn" :attr "fill" :expr "vars.showDimensions ? '#facc15' : '#94a3b8'")
@@ -235,22 +307,22 @@
     (:target "#txt-flip-btn" :attr "fill" :expr "vars.isUnderside ? '#f43f5e' : '#38bdf8'")
     (:target "#txt-flip-btn" :attr "text" :expr "vars.isUnderside ? '🔄 View: UNDERSIDE' : '🔄 View: TOP STUDS'")
 
-    (:target "#btn-toggle-flip-rect" :attr "stroke" :expr "vars.isUnderside ? '#f43f5e' : '#38bdf8'")
-    (:target "#txt-toggle-flip" :attr "fill" :expr "vars.isUnderside ? '#f43f5e' : '#38bdf8'")
-    (:target "#txt-toggle-flip" :attr "text" :expr "vars.isUnderside ? '🔄 UNDERSIDE VIEW' : '🔄 TOP STUDS VIEW'")
+    (:target "#btn-toggle-flip-rect" :attr "stroke" :expr "(!vars.isBuildMode && vars.isUnderside) ? '#f43f5e' : '#38bdf8'")
+    (:target "#txt-toggle-flip" :attr "fill" :expr "(!vars.isBuildMode && vars.isUnderside) ? '#f43f5e' : '#38bdf8'")
+    (:target "#txt-toggle-flip" :attr "text" :expr "vars.isBuildMode ? '🔄 INSPECT UNDERSIDE' : (vars.isUnderside ? '🔄 UNDERSIDE VIEW' : '🔄 TOP STUDS VIEW')")
 
     (:target "#btn-toggle-stack-rect" :attr "stroke" :expr "vars.stackMode ? '#34d399' : '#334155'")
     (:target "#txt-stack-mode" :attr "fill" :expr "vars.stackMode ? '#34d399' : '#94a3b8'")
-    (:target "#txt-stack-mode" :attr "text" :expr "vars.stackMode ? '🧱 WALL STACK: ACTIVE' : '🧱 WALL STACK: OFF'")
+    (:target "#txt-stack-mode" :attr "text" :expr "vars.stackMode ? '🧱 CAD STACK: ON' : '🧱 CAD STACK: OFF'")
 
     (:target "#brick-yaw-knob" :attr "cx" :expr "42 + (vars.currentYaw / 360) * 124")
 
     ;; 6. Engineering Telemetry & Header Readouts
-    (:target "#brick-badge-text" :attr "text" :expr "vars.brickType === '2x2' ? '16×16×9.6 mm • 2.5 cm³' : (vars.brickType === '1x2' ? '16×8×9.6 mm • 1.2 cm³' : (vars.brickType === 'slope' ? '32×16×9.6 mm • 3.3 cm³' : (vars.brickType === 'tile' ? '32×16×3.2 mm • 1.6 cm³' : '32×16×9.6 mm • 4.9 cm³')))")
+    (:target "#brick-badge-text" :attr "text" :expr "vars.isBuildMode ? ((Number(vars.bbBrickCount) || 0) + ' BRICKS • ' + (Number(vars.bbBondScore) || 0) + '%') : (vars.brickType === '2x2' ? '16×16×9.6 • 2.5cm³' : (vars.brickType === '1x2' ? '16×8×9.6 • 1.2cm³' : (vars.brickType === 'slope' ? '32×16×9.6 • 3.3cm³' : (vars.brickType === 'tile' ? '32×16×3.2 • 1.6cm³' : (vars.brickType === 'plate2x2' ? '16×16×3.2 • 0.8cm³' : '32×16×9.6 • 4.9cm³')))))")
     (:target "#stat-brick-type" :attr "text" :expr "vars.brickType.toUpperCase()")
-    (:target "#stat-brick-height" :attr "text" :expr "vars.brickType === 'tile' ? '3.2 mm (1p)' : '9.6 mm (3p)'")
+    (:target "#stat-brick-height" :attr "text" :expr "(vars.brickType === 'tile' || vars.brickType === 'plate2x2') ? '3.2 mm (1p)' : '9.6 mm (3p)'")
     (:target "#stat-studs" :attr "text" :expr "vars.brickType === 'slope' ? '4 ridge studs' : (vars.brickType === 'tile' ? '0 (smooth)' : (vars.studCount + ' studs'))")
     (:target "#stat-volume" :attr "text" :expr "Number(vars.volumeMm3).toLocaleString('en-US') + ' mm³'")
-    (:target "#stat-clutch" :attr "text" :expr "vars.brickType === '1x2' ? '~1.4 N (1 pin)' : (vars.brickType === '2x2' ? '~2.0 N (1 tube)' : '~3.2 N (3 tubes)')")
+    (:target "#stat-clutch" :attr "text" :expr "vars.brickType === '1x2' ? '~1.4 N (1 pin)' : ((vars.brickType === '2x2' || vars.brickType === 'plate2x2') ? '~2.0 N (1 tube)' : '~3.2 N (3 tubes)')")
   ))
 )

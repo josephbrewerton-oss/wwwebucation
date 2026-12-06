@@ -2921,6 +2921,19 @@
       this._matchedWires = 0;
       this._requiredWires = 0;
       this._circuitReady = 0;
+      this._freeformActive = 0;
+      this._freeformWaveKind = 'dc';
+      this._freeformSummary = '';
+      this._freeformNetOf = new Int16Array(64);
+      this._freeformNetOf.fill(-1);
+      this._freeformNetCount = 0;
+      this._freeformWiredMask = new Uint8Array(64);
+      this._ffV = new Float32Array(64);
+      this._ffNum = new Float32Array(64);
+      this._ffDen = new Float32Array(64);
+      this._ffFixed = new Uint8Array(64);
+      this._ffFixedVal = new Float32Array(64);
+      this._ffRecipeIdx = 0;
       this._isShort = 0;
       this._acStage = 0;
       this._signal = 0;
@@ -3582,23 +3595,150 @@
       return { find, sameNet: (a, b) => find(String(a)) === find(String(b)) };
     }
 
+    _rebuildFreeformNets(uf) {
+      this._freeformNetOf.fill(-1);
+      this._freeformWiredMask.fill(0);
+      for (let i = 0; i < this.wires.length; i++) {
+        const aNum = parseInt(this.wires[i].a, 10);
+        const bNum = parseInt(this.wires[i].b, 10);
+        if (aNum >= 1 && aNum < 64) this._freeformWiredMask[aNum] = 1;
+        if (bNum >= 1 && bNum < 64) this._freeformWiredMask[bNum] = 1;
+      }
+      const rootToIdx = new Map();
+      let nextIdx = 0;
+      for (let i = 0; i < this.terminals.length; i++) {
+        const tid = String(this.terminals[i].id);
+        const tNum = parseInt(tid, 10);
+        if (!(tNum >= 1 && tNum < 64)) continue;
+        const root = uf.find(tid);
+        let idx = rootToIdx.get(root);
+        if (idx === undefined) {
+          idx = nextIdx++;
+          rootToIdx.set(root, idx);
+        }
+        this._freeformNetOf[tNum] = idx;
+      }
+      this._freeformNetCount = nextIdx;
+    }
+
+    _hasFreeformPath() {
+      if (this.wires.length < 2 || this._isShort) return false;
+      const m = this._freeformWiredMask;
+      const netOf = this._freeformNetOf;
+      const nCount = this._freeformNetCount;
+      if (nCount <= 0) return false;
+
+      const hasDcSupply = m[1] && m[2];
+      const hasAcSupply = m[3] && m[4];
+      const hasRfLoop = m[5] && m[6] && ((m[21] && m[22]) || (m[19] && m[20]));
+      if (!hasDcSupply && !hasAcSupply && !hasRfLoop) return false;
+
+      // Static graph reachability across closable components (checks if + rail can reach - rail through >=1 component)
+      const pairs = [
+        [5, 6], [7, 8], [9, 11], [10, 11], [13, 14], [15, 16],
+        [17, 18], [19, 20], [21, 22], [23, 24], [25, 26], [27, 28],
+        // DIP-8 IC internal input/output bridges when powered
+        [29, 31], [30, 31], [31, 32], [31, 33], [31, 34], [34, 32], [33, 32], [36, 31], [35, 34]
+      ];
+      const visited = new Uint8Array(nCount);
+      const queue = new Int16Array(nCount);
+
+      const canReach = (srcTerm, dstTerm) => {
+        const sNet = netOf[srcTerm];
+        const dNet = netOf[dstTerm];
+        if (sNet < 0 || dNet < 0 || sNet === dNet) return false;
+        visited.fill(0);
+        let qh = 0, qt = 0;
+        visited[sNet] = 1;
+        queue[qt++] = sNet;
+        while (qh < qt) {
+          const cur = queue[qh++];
+          if (cur === dNet) return true;
+          for (let i = 0; i < pairs.length; i++) {
+            const a = pairs[i][0], b = pairs[i][1];
+            if (!m[a] || !m[b]) continue;
+            const na = netOf[a], nb = netOf[b];
+            if (na < 0 || nb < 0 || na === nb) continue;
+            if (na === cur && !visited[nb]) { visited[nb] = 1; queue[qt++] = nb; }
+            else if (nb === cur && !visited[na]) { visited[na] = 1; queue[qt++] = na; }
+          }
+        }
+        return false;
+      };
+
+      const hasLoad = (m[25] && m[26]) || (m[21] && m[22]) || (m[19] && m[20]) ||
+        (m[36] && (m[29] || m[32])) || (m[35] && m[32]) || (m[34] && m[32]);
+      if (!hasLoad) return false;
+
+      if (hasDcSupply && canReach(1, 2)) return true;
+      if (hasAcSupply && canReach(3, 4)) return true;
+      if (hasRfLoop && canReach(5, 6)) return true;
+      return false;
+    }
+
+    _getFreeformRecipes() {
+      return [
+        { id: 'led-key',   label: 'LED+Key',  ac: 0, ic: null,    wires: [['1','23'], ['24','25'], ['26','2']], hint: 'Hold Morse Key [M] to light the Dual LED!' },
+        { id: 'ldr-dim',   label: 'LDR Dim',  ac: 0, ic: null,    wires: [['1','15'], ['16','25'], ['26','2']], hint: 'Adjust CdS Light (☾/☀) to dim or brighten the LED!' },
+        { id: 'npn-amp',   label: 'NPN Sw',   ac: 0, ic: null,    wires: [['1','10'], ['11','25'], ['26','2'], ['1','27'], ['28','9']], hint: 'Hold Touch Pad [T] to bias the NPN base and switch the LED!' },
+        { id: 'ac-rect',   label: 'AC+LED',   ac: 1, ic: null,    wires: [['3','13'], ['14','25'], ['26','4'], ['14','17'], ['18','4']], hint: '12V AC → 1N4007 Diode → 100µF Filter Cap → LED!' },
+        { id: 'ic-555-ff', label: '555 LED',  ac: 0, ic: 'ne555', wires: [['1','36'], ['29','2'], ['31','25'], ['26','2']], hint: 'NE555 Pin 3 OUT wired straight to Dual LED — rotate dial for tempo!' }
+      ];
+    }
+
+    loadFreeformRecipe(recipeId) {
+      const recipes = this._getFreeformRecipes();
+      const rec = recipes.find((r) => r.id === recipeId) || recipes[this._ffRecipeIdx % recipes.length];
+      if (!rec) return false;
+      this._unlockAudio();
+      this.wires.length = 0;
+      this.wireSet.clear();
+      this.selectedTermId = '';
+      for (let i = 0; i < rec.wires.length; i++) {
+        const [a, b] = rec.wires[i];
+        const key = this._wireKey(a, b);
+        if (!this.wireSet.has(key)) {
+          this.wires.push({ key, a, b, color: CIRCUIT_WIRE_PALETTE[i % CIRCUIT_WIRE_PALETTE.length] });
+          this.wireSet.add(key);
+        }
+      }
+      if (rec.ic && this.icById.has(rec.ic) && this.activeIcId !== rec.ic) {
+        this.activeIcId = rec.ic;
+        this._icSeatAnim = 0;
+        this._renderIcChip();
+        this._applyIcSeatTransform();
+      }
+      if (this.engine && typeof this.engine.setVar === 'function') {
+        this.engine.setVar('acMode', rec.ac ? 1 : 0);
+        this.engine.setVar('powerOn', 1);
+      }
+      this._renderWires();
+      this._evaluateTopology();
+      this.statusMsg = `⚡ Freeform Starter (${rec.label}): ${rec.hint}`;
+      this._syncVars();
+      return true;
+    }
+
     _evaluateTopology() {
       const uf = this._buildNetUnionFind();
+      this._rebuildFreeformNets(uf);
       const dcShort = this.termById.has('1') && this.termById.has('2') && uf.sameNet('1', '2');
       const acShort = this.termById.has('3') && this.termById.has('4') && uf.sameNet('3', '4');
       this._isShort = (dcShort || acShort) ? 1 : 0;
 
       const proj = this.projects[this.projectIdx] || null;
-      if (!proj || !Array.isArray(proj.wires)) {
+      const isFreeformProj = Boolean(proj && proj.mode === 'freeform');
+      if (!proj || (!isFreeformProj && !Array.isArray(proj.wires))) {
         this._matchedWires = 0;
         this._requiredWires = 0;
         this._circuitReady = 0;
+        this._freeformActive = 0;
         this._acStage = 0;
         return;
       }
 
       let matched = 0;
-      const req = proj.wires.length;
+      const req = Array.isArray(proj.wires) ? proj.wires.length : 0;
       for (let i = 0; i < req; i++) {
         const [a, b] = proj.wires[i];
         if (uf.sameNet(a, b)) matched++;
@@ -3606,7 +3746,11 @@
       this._matchedWires = matched;
       this._requiredWires = req;
 
-      if (proj.mode === 'ac-rectifier') {
+      let presetReady = 0;
+      if (isFreeformProj) {
+        this._acStage = 0;
+        presetReady = 0;
+      } else if (proj.mode === 'ac-rectifier') {
         const hasAcToLoad = (uf.sameNet('3', '19') || uf.sameNet('3', '13')) && uf.sameNet('20', '4');
         const hasDiodeInSeries = uf.sameNet('3', '13') && uf.sameNet('14', '19') && uf.sameNet('20', '4');
         const hasFilterCap = hasDiodeInSeries && uf.sameNet('19', '17') && uf.sameNet('18', '20');
@@ -3614,21 +3758,31 @@
         else if (hasDiodeInSeries) this._acStage = 2;
         else if (hasAcToLoad) this._acStage = 1;
         else this._acStage = 0;
-        this._circuitReady = (!this._isShort && this._acStage > 0) ? 1 : 0;
+        presetReady = (!this._isShort && this._acStage > 0) ? 1 : 0;
       } else {
         this._acStage = 0;
-        this._circuitReady = (!this._isShort && req > 0 && matched >= req) ? 1 : 0;
+        presetReady = (!this._isShort && req > 0 && matched >= req) ? 1 : 0;
       }
+
+      const ffPath = (!presetReady && !this._isShort) ? this._hasFreeformPath() : false;
+      this._freeformActive = ffPath ? 1 : 0;
+      this._circuitReady = (presetReady || ffPath) ? 1 : 0;
 
       if (this._isShort) {
         this.statusMsg = '⚠ SHORT CIRCUIT! Unclip the direct power-to-ground wire to reset breaker.';
-      } else if (this._circuitReady) {
+      } else if (presetReady) {
         if (proj.mode === 'ac-rectifier') {
           const stLabel = this._acStage === 3 ? 'Stage 3: Filtered Smooth DC!' : (this._acStage === 2 ? 'Stage 2: Half-Wave Rectified DC (add Cap 17–18 to filter!)' : 'Stage 1: Raw 12V AC Sine Wave');
           this.statusMsg = `✓ ${proj.title} LIVE — ${stLabel}`;
         } else {
           this.statusMsg = `✓ #${proj.num} ${proj.title} LIVE! Toggle Speaker Audio & test controls.`;
         }
+      } else if (ffPath) {
+        this.statusMsg = this._freeformSummary || `⚡ FREEFORM CIRCUIT LIVE (${this.wires.length} wires)! Test switches, CdS light, dial & ICs.`;
+      } else if (isFreeformProj) {
+        this.statusMsg = this.wires.length === 0
+          ? '⚡ Freeform Sandbox: drag or tap any springs (e.g. 1→23, 24→25, 26→2) or pick a starter below!'
+          : `⚡ Freeform: ${this.wires.length} wire(s) clipped — complete a loop from Power (1–2 DC or 3–4 AC) through a load!`;
       } else if (!this.selectedTermId) {
         this.statusMsg = `#${proj.num} ${proj.title}: ${matched}/${req} wires clipped. ${proj.hint}`;
       }
@@ -3640,7 +3794,58 @@
       if (!this.checklistRoot || typeof document === 'undefined') return;
       while (this.checklistRoot.firstChild) this.checklistRoot.removeChild(this.checklistRoot.firstChild);
       const proj = this.projects[this.projectIdx];
-      if (!proj || !Array.isArray(proj.wires) || proj.wires.length === 0) return;
+      if (!proj) return;
+
+      // Freeform Sandbox renders 1-tap clickable starter recipe chips
+      if (proj.mode === 'freeform') {
+        const recipes = this._getFreeformRecipes();
+        const startX = 114;
+        const availW = 660;
+        const gap = 8;
+        const chipW = Math.min(124, Math.floor((availW - gap * (recipes.length - 1)) / recipes.length));
+        const chipY = 450;
+        const chipH = 22;
+        for (let i = 0; i < recipes.length; i++) {
+          const rec = recipes[i];
+          const x = startX + i * (chipW + gap);
+          const g = document.createElementNS(SVG_NS, 'g');
+          g.setAttribute('class', 'cl-recipe-chip');
+          g.setAttribute('data-cl-id', this.id);
+          g.setAttribute('data-recipe-id', rec.id);
+          g.setAttribute('role', 'button');
+          g.setAttribute('tabindex', '0');
+          g.setAttribute('aria-label', `Load freeform starter circuit: ${rec.label}`);
+          if (g.style) g.style.cursor = 'pointer';
+
+          const rect = document.createElementNS(SVG_NS, 'rect');
+          rect.setAttribute('x', String(x));
+          rect.setAttribute('y', String(chipY));
+          rect.setAttribute('width', String(chipW));
+          rect.setAttribute('height', String(chipH));
+          rect.setAttribute('rx', '4');
+          rect.setAttribute('fill', '#172554');
+          rect.setAttribute('stroke', '#38bdf8');
+          rect.setAttribute('stroke-width', '1.2');
+          g.appendChild(rect);
+
+          const txt = document.createElementNS(SVG_NS, 'text');
+          txt.setAttribute('x', String(x + chipW * 0.5));
+          txt.setAttribute('y', String(chipY + 14.5));
+          txt.setAttribute('text-anchor', 'middle');
+          txt.setAttribute('font-family', 'monospace');
+          txt.setAttribute('font-size', '9');
+          txt.setAttribute('font-weight', '800');
+          txt.setAttribute('fill', '#bae6fd');
+          txt.setAttribute('pointer-events', 'none');
+          txt.textContent = `⚡ ${rec.label}`;
+          g.appendChild(txt);
+
+          this.checklistRoot.appendChild(g);
+        }
+        return;
+      }
+
+      if (!Array.isArray(proj.wires) || proj.wires.length === 0) return;
 
       const uf = ufArg || this._buildNetUnionFind();
       const count = proj.wires.length;
@@ -3811,7 +4016,14 @@
     autoWire() {
       this._unlockAudio();
       const proj = this.projects[this.projectIdx];
-      if (!proj || !Array.isArray(proj.wires)) return false;
+      if (!proj) return false;
+      if (proj.mode === 'freeform') {
+        const recipes = this._getFreeformRecipes();
+        const rec = recipes[this._ffRecipeIdx % recipes.length];
+        this._ffRecipeIdx = (this._ffRecipeIdx + 1) % recipes.length;
+        return this.loadFreeformRecipe(rec.id);
+      }
+      if (!Array.isArray(proj.wires)) return false;
       this.wires.length = 0;
       this.wireSet.clear();
       this.selectedTermId = '';
@@ -4087,6 +4299,30 @@
             const ldr = lightLevel / 100;
             yNorm = (ldr < thresh) ? 0.82 : -0.76;
             yNormB = -0.8 + thresh * 1.6;
+          } else if (mode === 'freeform') {
+            const ffKind = this._freeformWaveKind || 'dc';
+            const amp = Math.max(-0.92, Math.min(0.92, (this._scopeVal || 0) / 92));
+            if (ffKind === 'ac-sine') {
+              const cycles = acFreq >= 58 ? 3.6 : 3.0;
+              yNorm = Math.sin(u * Math.PI * 2 * cycles - ph * 0.85) * 0.88;
+            } else if (ffKind === 'ac-half') {
+              const cycles = acFreq >= 58 ? 3.6 : 3.0;
+              yNorm = Math.max(0, Math.sin(u * Math.PI * 2 * cycles - ph * 0.85)) * 0.88;
+            } else if (ffKind === 'ac-smooth') {
+              const cycles = acFreq >= 58 ? 3.6 : 3.0;
+              yNorm = 0.76 + 0.08 * Math.sin(u * Math.PI * 2 * cycles - ph * 0.85);
+            } else if (ffKind === 'square') {
+              const cyc = 2.0 + ((tuningKhz - 530) / 1070) * 4.5;
+              const sq = Math.sin(u * Math.PI * 2 * cyc - ph * 1.1) >= 0 ? 1 : -1;
+              yNorm = sq * Math.max(0.25, Math.abs(amp));
+            } else if (ffKind === 'radio') {
+              const carrier = Math.sin(u * Math.PI * 2 * 13 - ph * 2.0);
+              const env = 0.45 + 0.55 * Math.sin(u * Math.PI * 2 * 2 - ph * 0.5);
+              yNorm = carrier * env * Math.max(0.35, Math.abs(amp));
+            } else {
+              // Steady DC / switched DC level with subtle harmonic ripple
+              yNorm = amp + (Math.abs(amp) > 0.08 ? Math.sin(u * Math.PI * 2 * 6 - ph * 1.8) * 0.04 : 0);
+            }
           }
         }
         const py = yMid - yNorm * ampMax;
@@ -4101,6 +4337,319 @@
         this._scopeWaveBEl.setAttribute('d', showB ? ptsB.join(' ') : '');
         this._scopeWaveBEl.setAttribute('opacity', showB ? '0.92' : '0');
       }
+    }
+
+    _solveFreeformStep(dt, acMode, acFreq, tuningKhz, lightLevel, morseDown, touchDown) {
+      const nCount = this._freeformNetCount;
+      const netOf = this._freeformNetOf;
+      const m = this._freeformWiredMask;
+      const V = this._ffV;
+      const num = this._ffNum;
+      const den = this._ffDen;
+      const fixed = this._ffFixed;
+      const fixedVal = this._ffFixedVal;
+
+      for (let i = 0; i < nCount; i++) {
+        V[i] = 0;
+        fixed[i] = 0;
+        fixedVal[i] = 0;
+      }
+
+      const hasDcWired = Boolean(m[1] && m[2]);
+      const hasAcWired = Boolean(m[3] && m[4]);
+      const hasRfWired = Boolean(m[5] && m[6]);
+
+      const omega = 2 * Math.PI * (acFreq / 25);
+      const acSin = Math.sin(this._elapsed * omega);
+      let supplyKind = 'none';
+
+      if (hasDcWired && !acMode) {
+        const nPos = netOf[1], nGnd = netOf[2];
+        if (nPos >= 0 && nGnd >= 0) {
+          fixed[nPos] = 1; fixedVal[nPos] = 1.0; V[nPos] = 1.0;
+          fixed[nGnd] = 1; fixedVal[nGnd] = 0.0; V[nGnd] = 0.0;
+          supplyKind = 'dc';
+        }
+      } else if (hasAcWired && acMode) {
+        const nA = netOf[3], nB = netOf[4];
+        if (nA >= 0 && nB >= 0) {
+          fixed[nA] = 1; fixedVal[nA] = acSin; V[nA] = acSin;
+          fixed[nB] = 1; fixedVal[nB] = 0.0; V[nB] = 0.0;
+          supplyKind = 'ac';
+        }
+      } else if (hasDcWired && acMode && !hasAcWired) {
+        return {
+          signal: 6, scopeVal: 0, freqHz: 0, tuned: 0,
+          stationName: 'Switch Power to DC (9V) for terminals 1–2!',
+          ledRed: 0.15, ledGreen: 0, oscHz: 440, oscAmp: 0, noiseAmp: 0, waveType: 'sine',
+          waveKind: 'dc', summary: '⚡ Freeform DC circuit wired — toggle Supply to DC 9V!'
+        };
+      } else if (hasAcWired && !acMode && !hasDcWired) {
+        return {
+          signal: 6, scopeVal: 0, freqHz: 0, tuned: 0,
+          stationName: 'Switch Power to AC (~12V) for terminals 3–4!',
+          ledRed: 0.15, ledGreen: 0, oscHz: 440, oscAmp: 0, noiseAmp: 0, waveType: 'sine',
+          waveKind: 'dc', summary: '⚡ Freeform AC circuit wired — toggle Supply to AC 12V!'
+        };
+      }
+
+      // Check whether seated DIP-8 IC has power pins connected to active DC rails
+      let icPowered = false;
+      let icOutPinA = -1, icOutValA = 0;
+      let icOutPinB = -1, icOutValB = 0;
+      let icOutFreq = 0;
+      const dialNorm = (tuningKhz - 530) / 1070;
+
+      if (supplyKind === 'dc') {
+        const id = this.activeIcId;
+        const pNet = (pin) => netOf[28 + pin];
+        const isHi = (pin) => m[28 + pin] && pNet(pin) === netOf[1];
+        const isLo = (pin) => m[28 + pin] && pNet(pin) === netOf[2];
+        if (id === 'ne555' && isHi(8) && isLo(1)) {
+          icPowered = true;
+          const rcRate = 1.4 + dialNorm * 8.5;
+          const c555 = this.chipBus ? this.chipBus.getChip('ne555') : null;
+          if (c555) {
+            c555._rcRate = rcRate;
+            c555.setPin(4, 1); c555.setPin(8, 1);
+            c555.step(dt);
+            this._cap555 = c555._cap;
+            this._out555 = c555.getPin(3) >= 0.5 ? 1 : 0;
+            this._icPinLevels.set(c555.pins);
+          } else {
+            if (this._out555) {
+              this._cap555 += dt * rcRate * 0.58;
+              if (this._cap555 >= 0.667) { this._cap555 = 0.667; this._out555 = 0; }
+            } else {
+              this._cap555 -= dt * rcRate * 0.92;
+              if (this._cap555 <= 0.333) { this._cap555 = 0.333; this._out555 = 1; }
+            }
+            this._icPinLevels[2] = this._out555; this._icPinLevels[7] = 1;
+          }
+          icOutPinA = 31; icOutValA = this._out555;
+          icOutFreq = Math.round(140 + dialNorm * 780);
+        } else if ((id === '74hc86' || id === '74hc00') && isHi(8) && isLo(4)) {
+          icPowered = true;
+          const inA = (m[29] && (pNet(1) === netOf[1] || (m[23] && m[24] && morseDown))) ? 1 : (morseDown ? 1 : 0);
+          const inB = (m[30] && (pNet(2) === netOf[1] || (m[27] && m[28] && touchDown))) ? 1 : (touchDown ? 1 : 0);
+          const logicChip = this.chipBus ? this.chipBus.getChip(id) : null;
+          if (logicChip) {
+            logicChip.setPin(1, inA); logicChip.setPin(2, inB); logicChip.setPin(8, 1);
+            logicChip.step(dt);
+            icOutValA = logicChip.getPin(3) >= 0.5 ? 1 : 0;
+            icOutValB = logicChip.getPin(5) >= 0.5 ? 1 : 0;
+            this._icPinLevels.set(logicChip.pins);
+          } else {
+            icOutValA = id === '74hc86' ? (inA ^ inB) : ((inA & inB) ? 0 : 1);
+            icOutValB = id === '74hc86' ? (inA & inB) : (icOutValA ? 0 : 1);
+          }
+          icOutPinA = 31; icOutPinB = 33;
+          icOutFreq = icOutValB ? 880 : (icOutValA ? 587 : 0);
+        } else if (id === 'cd4017' && isHi(8) && isLo(4)) {
+          icPowered = true;
+          const rate = 1.0 + dialNorm * 6.5;
+          const cntChip = this.chipBus ? this.chipBus.getChip('cd4017') : null;
+          if (cntChip) {
+            cntChip._autoRate = rate;
+            cntChip.setPin(1, morseDown ? 1 : 0); cntChip.setPin(2, touchDown ? 1 : 0); cntChip.setPin(8, 1);
+            cntChip.step(dt);
+            this._counterStep = cntChip._step;
+            this._icPinLevels.set(cntChip.pins);
+          }
+          const qPins = [31, 33, 34, 35];
+          const notes = [523.25, 659.25, 783.99, 987.77];
+          icOutPinA = qPins[this._counterStep % 4];
+          icOutValA = 1;
+          icOutFreq = Math.round(notes[this._counterStep % 4]);
+        } else if (id === 'lm741' && isHi(7) && isLo(4)) {
+          icPowered = true;
+          const ldrNorm = lightLevel / 100;
+          const opChip = this.chipBus ? this.chipBus.getChip('lm741') : null;
+          let hi = ldrNorm < dialNorm;
+          if (opChip) {
+            opChip.setPin(2, dialNorm); opChip.setPin(3, ldrNorm); opChip.setPin(7, 1);
+            opChip.step(dt);
+            hi = opChip.getPin(6) >= 0.5;
+            this._icPinLevels.set(opChip.pins);
+          }
+          icOutPinA = 34; icOutValA = hi ? 1 : 0;
+          icOutFreq = hi ? 659 : 0;
+        } else if (id === 'lm386' && isHi(6) && isLo(4)) {
+          icPowered = true;
+          icOutPinA = 33; icOutValA = 0.85;
+          icOutFreq = Math.round(320 + dialNorm * 660);
+          this._icPinLevels[5] = 1; this._icPinLevels[4] = 0.85;
+        }
+      }
+
+      // Gauss-Seidel nodal voltage relaxation (14 passes, 0 allocations)
+      const addBranch = (tA, tB, g) => {
+        if (!(g > 0) || !m[tA] || !m[tB]) return;
+        const na = netOf[tA], nb = netOf[tB];
+        if (na < 0 || nb < 0 || na === nb) return;
+        num[na] += g * V[nb]; den[na] += g;
+        num[nb] += g * V[na]; den[nb] += g;
+      };
+
+      const ldrG = 0.08 + 2.4 * (lightLevel / 100);
+      const hasDiodeInCircuit = Boolean((m[13] && m[14]) || (m[7] && m[8]));
+      const hasCapInCircuit = Boolean(m[17] && m[18]);
+      const hasLdrInCircuit = Boolean(m[15] && m[16]);
+      const hasNpnInCircuit = Boolean(m[9] && m[10] && m[11]);
+
+      if (supplyKind !== 'none') {
+        for (let iter = 0; iter < 14; iter++) {
+          for (let i = 0; i < nCount; i++) { num[i] = 0; den[i] = 0; }
+          // Passive & switch branches
+          if (morseDown) addBranch(23, 24, 24.0);
+          if (touchDown) addBranch(27, 28, 10.0);
+          addBranch(15, 16, ldrG);
+          addBranch(5, 6, 4.0);
+          addBranch(25, 26, 1.0); // Dual LED
+          addBranch(21, 22, 1.0); // Speaker 8 Ohm
+          addBranch(19, 20, 0.02); // High-Z Scope Probe
+          if (hasCapInCircuit) addBranch(17, 18, 0.08);
+          // Diodes (forward bias conducts, reverse blocks)
+          if (m[13] && m[14]) {
+            const na = netOf[13], nb = netOf[14];
+            if (na >= 0 && nb >= 0 && V[na] >= V[nb] - 0.02) addBranch(13, 14, 16.0);
+          }
+          if (m[7] && m[8]) {
+            const na = netOf[7], nb = netOf[8];
+            if (na >= 0 && nb >= 0 && V[na] >= V[nb] - 0.02) addBranch(7, 8, 12.0);
+          }
+          // NPN Transistor (9=B, 10=C, 11=E)
+          if (hasNpnInCircuit) {
+            const nB = netOf[9], nE = netOf[11];
+            const vbe = (nB >= 0 && nE >= 0) ? (V[nB] - V[nE]) : 0;
+            if (vbe > 0.05) {
+              addBranch(9, 11, 0.35);
+              addBranch(10, 11, Math.min(20.0, (vbe - 0.05) * 26.0));
+            }
+          }
+          // DIP-8 IC output pin drivers
+          if (icPowered && icOutPinA > 0 && m[icOutPinA]) {
+            const no = netOf[icOutPinA];
+            if (no >= 0 && !fixed[no]) { num[no] += 12.0 * icOutValA; den[no] += 12.0; }
+          }
+          if (icPowered && icOutPinB > 0 && m[icOutPinB]) {
+            const no = netOf[icOutPinB];
+            if (no >= 0 && !fixed[no]) { num[no] += 12.0 * icOutValB; den[no] += 12.0; }
+          }
+
+          for (let i = 0; i < nCount; i++) {
+            if (fixed[i]) { V[i] = fixedVal[i]; continue; }
+            if (den[i] > 1e-6) V[i] = num[i] / den[i];
+          }
+        }
+      }
+
+      // Compute physical load responses from solved voltages
+      let vLed = (m[25] && m[26]) ? (V[netOf[25]] - V[netOf[26]]) : 0;
+      let vSpk = (m[21] && m[22]) ? (V[netOf[21]] - V[netOf[22]]) : 0;
+      let vScope = (m[19] && m[20]) ? (V[netOf[19]] - V[netOf[20]]) : 0;
+
+      // Capacitor smoothing on rectified AC
+      let waveKind = 'dc';
+      if (supplyKind === 'ac') {
+        if (hasDiodeInCircuit && hasCapInCircuit) {
+          waveKind = 'ac-smooth';
+          const ripple = 0.80 + 0.08 * acSin;
+          if (m[25] && m[26]) vLed = ripple;
+          if (m[21] && m[22]) vSpk = ripple * 0.4;
+          if (m[19] && m[20]) vScope = ripple;
+        } else if (hasDiodeInCircuit) {
+          waveKind = 'ac-half';
+        } else {
+          waveKind = 'ac-sine';
+        }
+      } else if (icPowered) {
+        waveKind = 'square';
+      }
+
+      // Passive RF crystal detector fallback (RF coil + diode + speaker works even without DC rail!)
+      let tuned = 0;
+      let radioName = '';
+      let oscHz = 660;
+      let oscAmp = 0;
+      let noiseAmp = 0;
+      let waveType = 'sine';
+      if (hasRfWired && (m[21] && m[22])) {
+        let bestDist = 9999, bestSt = null;
+        for (let i = 0; i < this.stations.length; i++) {
+          const st = this.stations[i];
+          const d = Math.abs(tuningKhz - st.khz);
+          if (d < bestDist) { bestDist = d; bestSt = st; }
+        }
+        const lock = bestSt ? Math.exp(-(bestDist * bestDist) / (2 * 18 * 18)) : 0;
+        tuned = lock > 0.55 ? 1 : 0;
+        if (Math.abs(vSpk) < 0.15) vSpk = Math.max(0.25, lock * 0.85);
+        waveKind = 'radio';
+        radioName = (bestSt && lock > 0.45) ? bestSt.name : 'AM Band Static';
+        oscHz = bestSt ? bestSt.freq : 440;
+        oscAmp = lock > 0.45 ? 0.55 * lock : 0.12;
+        noiseAmp = Math.max(0.05, (1 - lock) * 0.35);
+      }
+
+      const ledGreen = vLed > 0.04 ? Math.min(1, vLed * 1.15) : 0;
+      const ledRed = vLed < -0.04 ? Math.min(1, -vLed * 1.15) : 0;
+      const spkAbs = Math.abs(vSpk);
+      const scopeAbs = Math.abs(vScope);
+      const peakLoad = Math.max(Math.abs(vLed), spkAbs, scopeAbs, icPowered ? Math.max(icOutValA, icOutValB) * 0.65 : 0);
+      const voltsScale = supplyKind === 'ac' ? 12.0 : 9.0;
+      const readV = (Math.abs(vScope) > 0.03 ? vScope : (Math.abs(vLed) > 0.03 ? vLed : vSpk)) * voltsScale;
+
+      if (spkAbs > 0.05 && waveKind !== 'radio') {
+        if (icPowered && icOutFreq > 0) {
+          oscHz = icOutFreq;
+          waveType = 'square';
+        } else if (hasLdrInCircuit) {
+          oscHz = Math.round(180 + (lightLevel / 100) * 1180);
+          waveType = 'triangle';
+        } else if (supplyKind === 'ac') {
+          oscHz = acFreq * 2;
+          waveType = hasDiodeInCircuit ? 'sawtooth' : 'sine';
+        } else {
+          oscHz = Math.round(340 + dialNorm * 620);
+          waveType = 'sine';
+        }
+        oscAmp = Math.min(0.75, spkAbs * 0.72);
+      }
+
+      const signal = Math.min(100, Math.round(peakLoad * 96));
+      const scopeVal = (Math.abs(vScope) > 0.02 ? vScope : (Math.abs(vLed) > 0.02 ? vLed : vSpk)) * 88;
+      const freqHz = oscAmp > 0.04 ? Math.round(oscHz) : (supplyKind === 'ac' ? acFreq : 0);
+
+      // Build human-readable freeform bench readout
+      const parts = [];
+      if (supplyKind === 'dc') parts.push('9V');
+      else if (supplyKind === 'ac') parts.push('12V~');
+      if (hasRfWired) parts.push('RF');
+      if (m[23] && m[24]) parts.push(morseDown ? 'Key[ON]' : 'Key[OPEN]');
+      if (m[27] && m[28]) parts.push(touchDown ? 'Touch[ON]' : 'Touch[OPEN]');
+      if (hasLdrInCircuit) parts.push('LDR');
+      if (hasDiodeInCircuit) parts.push('Diode');
+      if (hasCapInCircuit) parts.push('100µF');
+      if (hasNpnInCircuit) parts.push('NPN');
+      if (icPowered) parts.push(this.activeIcId.toUpperCase());
+      if (m[25] && m[26]) parts.push('LED');
+      if (m[21] && m[22]) parts.push('Spkr');
+      if (m[19] && m[20]) parts.push('Scope');
+
+      const chain = parts.join('→');
+      const stationName = radioName
+        ? `FREEFORM RF: ${radioName}`
+        : (peakLoad > 0.04
+          ? `FREEFORM: ${chain} (${readV.toFixed(1)}V)`
+          : `FREEFORM ARMED: ${chain} — press switch/sensor`);
+      const summary = peakLoad > 0.04
+        ? `⚡ FREEFORM LIVE: ${chain} • ${Math.abs(readV).toFixed(1)}V${freqHz ? ` • ${freqHz} Hz` : ''}`
+        : `⚡ FREEFORM READY: ${chain} — hold [M], [T], or adjust CdS Light/Dial!`;
+
+      return {
+        signal, scopeVal, freqHz, tuned, stationName,
+        ledRed, ledGreen, oscHz, oscAmp, noiseAmp, waveType, waveKind, summary
+      };
     }
 
     step(dt) {
@@ -4133,7 +4682,25 @@
 
       for (let p = 0; p < 8; p++) this._icPinLevels[p] = 0;
 
-      if (powerOn && this._circuitReady && !this._isShort) {
+      let effectiveMode = proj.mode;
+      if (powerOn && this._freeformActive && !this._isShort) {
+        const ff = this._solveFreeformStep(dt, acMode, acFreq, tuningKhz, lightLevel, morseDown, touchDown);
+        signal = ff.signal;
+        scopeVal = ff.scopeVal;
+        freqHz = ff.freqHz;
+        tuned = ff.tuned;
+        stationName = ff.stationName;
+        ledRed = ff.ledRed;
+        ledGreen = ff.ledGreen;
+        oscHz = ff.oscHz;
+        oscAmp = ff.oscAmp;
+        noiseAmp = ff.noiseAmp;
+        waveType = ff.waveType;
+        this._freeformWaveKind = ff.waveKind;
+        this._freeformSummary = ff.summary;
+        if (!this.selectedTermId) this.statusMsg = ff.summary;
+        effectiveMode = 'freeform';
+      } else if (powerOn && this._circuitReady && !this._isShort) {
         const mode = proj.mode;
         if (mode === 'radio') {
           let bestDist = 9999;
@@ -4441,7 +5008,7 @@
 
       this._updateIcPinDots();
       this._updateWireFlowAnimation(safeDt, powerOn, acMode, acFreq);
-      this._renderScopeWave(proj.mode, powerOn, acMode, acFreq, lightLevel, morseDown, touchDown, tuningKhz);
+      this._renderScopeWave(effectiveMode, powerOn, acMode, acFreq, lightLevel, morseDown, touchDown, tuningKhz);
       this._updateAudio(oscHz, oscAmp, noiseAmp, waveType);
       this._syncVars();
     }
@@ -4459,7 +5026,8 @@
       write(`${p}ProjectNum`, proj.num);
       write(`${p}ProjectTitle`, proj.title);
       write(`${p}ProjectHint`, proj.hint);
-      write(`${p}ProjectMode`, proj.mode);
+      write(`${p}ProjectMode`, this._freeformActive ? 'freeform' : proj.mode);
+      write(`${p}Freeform`, this._freeformActive);
       write(`${p}WireCount`, this.wires.length);
       write(`${p}MatchedWires`, this._matchedWires);
       write(`${p}RequiredWires`, this._requiredWires);
@@ -4525,6 +5093,1369 @@
   }
 
   // ===========================================================================
+  // 8. Declarative Isometric 3D Snap-to-Stud Brick Builder (:brick-builder)
+  //    - Pure W3C SVG DOM isometric projection with 4-angle camera orbit
+  //    - Topological painter's algorithm depth sorting (zero overlap glitches)
+  //    - Stud-aware vertical stacking (blocks stacking on studless smooth tiles)
+  //    - Structural bond analyzer & animated lateral Shear Stress Test
+  // ===========================================================================
+  const BRICK_SPECS = Object.freeze({
+    '2x4':      Object.freeze({ w: 4, d: 2, h: 3, studs: 8, vol: 4915, clutch: 3.2, label: '2×4 Brick',      smoothTop: false, isSlope: false }),
+    '2x2':      Object.freeze({ w: 2, d: 2, h: 3, studs: 4, vol: 2458, clutch: 2.0, label: '2×2 Cube',       smoothTop: false, isSlope: false }),
+    '1x2':      Object.freeze({ w: 2, d: 1, h: 3, studs: 2, vol: 1229, clutch: 1.4, label: '1×2 Beam',       smoothTop: false, isSlope: false }),
+    'slope':    Object.freeze({ w: 4, d: 2, h: 3, studs: 4, vol: 3277, clutch: 3.2, label: '2×4 Slope 45°',  smoothTop: false, isSlope: true  }),
+    'tile':     Object.freeze({ w: 4, d: 2, h: 1, studs: 0, vol: 1638, clutch: 2.8, label: '2×4 Smooth Tile', smoothTop: true,  isSlope: false }),
+    'plate2x2': Object.freeze({ w: 2, d: 2, h: 1, studs: 4, vol: 819,  clutch: 2.0, label: '2×2 Plate',      smoothTop: false, isSlope: false })
+  });
+
+  const BRICK_PALETTE = Object.freeze({
+    red:    Object.freeze({ top: '#f43f5e', left: '#be123c', right: '#9f1239', studTop: '#fb7185', studSide: '#9f1239', rim: '#fda4af' }),
+    blue:   Object.freeze({ top: '#3b82f6', left: '#1d4ed8', right: '#1e40af', studTop: '#60a5fa', studSide: '#1e3a8a', rim: '#93c5fd' }),
+    yellow: Object.freeze({ top: '#facc15', left: '#ca8a04', right: '#a16207', studTop: '#fde047', studSide: '#854d0e', rim: '#fef08a' }),
+    green:  Object.freeze({ top: '#22c55e', left: '#15803d', right: '#166534', studTop: '#4ade80', studSide: '#14532d', rim: '#86efac' }),
+    orange: Object.freeze({ top: '#fb923c', left: '#c2410c', right: '#9a3412', studTop: '#fdba74', studSide: '#7c2d12', rim: '#fed7aa' }),
+    white:  Object.freeze({ top: '#f8fafc', left: '#cbd5e1', right: '#94a3b8', studTop: '#ffffff', studSide: '#94a3b8', rim: '#ffffff' }),
+    black:  Object.freeze({ top: '#475569', left: '#1e293b', right: '#0f172a', studTop: '#64748b', studSide: '#0f172a', rim: '#94a3b8' }),
+    cyan:   Object.freeze({ top: '#38bdf8', left: '#0369a1', right: '#075985', studTop: '#7dd3fc', studSide: '#0c4a6e', rim: '#bae6fd' })
+  });
+
+  class ASTBrickBuilder {
+    constructor(cfg, engine, stageSvg) {
+      this.id = String(cfg.id || 'brick_builder_1');
+      this.targetSelector = String(cfg.target || '#brick-builder-root');
+      this.prefix = String(cfg.prefix || 'bb');
+      this.cols = Math.max(4, Math.min(16, Number(cfg.cols) || 8));
+      this.rows = Math.max(4, Math.min(16, Number(cfg.rows) || 8));
+      this.maxZ = Math.max(6, Math.min(36, Number(cfg.maxZ) || 18));
+      this.originX = Number.isFinite(Number(cfg.originX)) ? Number(cfg.originX) : 0;
+      this.originY = Number.isFinite(Number(cfg.originY)) ? Number(cfg.originY) : 34;
+      this.tileW = Number(cfg.tileW) || 20;
+      this.tileH = Number(cfg.tileH) || 10;
+      this.layerH = Number(cfg.layerH) || 7.2;
+      this.initialPreset = String(cfg.initialPreset || '');
+      this.presets = Array.isArray(cfg.presets) ? cfg.presets.map(p => ({
+        id: String(p.id || ''),
+        label: String(p.label || p.id || ''),
+        bricks: Array.isArray(p.bricks) ? p.bricks : []
+      })) : [];
+
+      this.engine = engine;
+      this.stageSvg = stageSvg;
+      this.targetGroup = null;
+
+      this.bricks = [];
+      this.undoStack = [];
+      this._nextUid = 1;
+
+      this.activeType = '2x4';
+      this.activeColor = 'red';
+      this.pieceRot = 0; // 0..3 (90 deg steps)
+      this.camRot = 0;   // 0..3 (0, 90, 180, 270 deg)
+      this.tool = 'place'; // 'place' | 'erase'
+      this.activePresetId = '';
+
+      this.hoverCell = null; // { gx, gy, gz, valid, reason }
+      this.hoverEraseUid = 0;
+
+      // Structural analysis telemetry
+      this.stats = {
+        brickCount: 0,
+        totalStuds: 0,
+        totalVolumeMm3: 0,
+        totalClutchN: 0,
+        heightPlates: 0,
+        heightMm: 0,
+        bondScore: 100,
+        bondLabel: 'READY',
+        seamCount: 0,
+        bridgedCount: 0,
+        faultX: -1,
+        faultAxis: ''
+      };
+      this.statusMsg = 'Hover the 8×8 baseplate and click to snap bricks! Press [R] to rotate.';
+
+      // Zero-GC animation state
+      this._dropUid = 0;
+      this._dropTimer = 0;
+      this._shearActive = false;
+      this._shearTimer = 0;
+      this._shearDuration = 1.9;
+      this._shearPassed = true;
+      this._brickDomMap = new Map();
+      this._shearOverlayGroup = null;
+      this._shearArrowEl = null;
+      this._shearFaultLineEl = null;
+      this._shearBadgeEl = null;
+      this._baseGroup = null;
+      this._bricksGroup = null;
+      this._ghostGroup = null;
+      this._hitSurface = null;
+      this._boundOnMove = null;
+      this._boundOnLeave = null;
+      this._boundOnContextMenu = null;
+
+      this._mountDom();
+      if (this.initialPreset && this.presets.some(p => p.id === this.initialPreset)) {
+        this.loadPreset(this.initialPreset, true);
+      } else {
+        this._analyzeStructure();
+        this._renderAll();
+        this._syncVars();
+      }
+    }
+
+    _getSpec(type) {
+      return BRICK_SPECS[type] || BRICK_SPECS['2x4'];
+    }
+
+    _getPalette(color) {
+      return BRICK_PALETTE[color] || BRICK_PALETTE.red;
+    }
+
+    _footprint(type, rot) {
+      const spec = this._getSpec(type);
+      return (rot & 1) ? { w: spec.d, d: spec.w, h: spec.h } : { w: spec.w, d: spec.d, h: spec.h };
+    }
+
+    _toViewRect(gx, gy, w, d) {
+      const r = this.camRot & 3;
+      if (r === 0) return { rx: gx, ry: gy, rw: w, rd: d };
+      if (r === 1) return { rx: gy, ry: this.cols - gx - w, rw: d, rd: w };
+      if (r === 2) return { rx: this.cols - gx - w, ry: this.rows - gy - d, rw: w, rd: d };
+      return { rx: this.rows - gy - d, ry: gx, rw: d, rd: w };
+    }
+
+    _viewDims() {
+      return (this.camRot & 1) ? { vCols: this.rows, vRows: this.cols } : { vCols: this.cols, vRows: this.rows };
+    }
+
+    _iso(vx, vy, vz) {
+      const vd = this._viewDims();
+      const cx = vx - vd.vCols * 0.5;
+      const cy = vy - vd.vRows * 0.5;
+      return {
+        x: this.originX + (cx - cy) * this.tileW,
+        y: this.originY + (cx + cy) * this.tileH - vz * this.layerH
+      };
+    }
+
+    _screenToWorldAtZ(lx, ly, vz) {
+      const vd = this._viewDims();
+      const dx = (lx - this.originX) / this.tileW;
+      const dy = (ly - this.originY + vz * this.layerH) / this.tileH;
+      const cx = (dx + dy) * 0.5;
+      const cy = (dy - dx) * 0.5;
+      const vx = cx + vd.vCols * 0.5;
+      const vy = cy + vd.vRows * 0.5;
+      const r = this.camRot & 3;
+      if (r === 0) return { wx: vx, wy: vy };
+      if (r === 1) return { wx: this.cols - vy, wy: vx };
+      if (r === 2) return { wx: this.cols - vx, wy: this.rows - vy };
+      return { wx: vy, wy: this.rows - vx };
+    }
+
+    _cellHasStudOnBrick(b, cx, cy) {
+      const spec = this._getSpec(b.type);
+      if (spec.smoothTop) return false;
+      if (!spec.isSlope) return true;
+      // For 45-degree slope, only the back 1-stud ridge strip has studs
+      const lx = cx - b.gx;
+      const ly = cy - b.gy;
+      const rot = b.rot & 3;
+      if (rot === 0) return ly === 0;
+      if (rot === 1) return lx === b.w - 1;
+      if (rot === 2) return ly === b.d - 1;
+      return lx === 0;
+    }
+
+    _findLandingZ(gx, gy, w, d) {
+      let maxZ = 0;
+      for (let i = 0; i < this.bricks.length; i++) {
+        const b = this.bricks[i];
+        if (gx < b.gx + b.w && gx + w > b.gx && gy < b.gy + b.d && gy + d > b.gy) {
+          const top = b.gz + b.h;
+          if (top > maxZ) maxZ = top;
+        }
+      }
+      let blockedReason = '';
+      if (maxZ > 0) {
+        let supportedCells = 0;
+        let studlessHit = false;
+        for (let y = gy; y < gy + d; y++) {
+          for (let x = gx; x < gx + w; x++) {
+            for (let i = 0; i < this.bricks.length; i++) {
+              const b = this.bricks[i];
+              if (b.gz + b.h === maxZ && x >= b.gx && x < b.gx + b.w && y >= b.gy && y < b.gy + b.d) {
+                if (!this._cellHasStudOnBrick(b, x, y)) {
+                  studlessHit = true;
+                } else {
+                  supportedCells++;
+                }
+              }
+            }
+          }
+        }
+        if (studlessHit && supportedCells === 0) {
+          blockedReason = 'Cannot stack on smooth studless surface!';
+        } else if (supportedCells === 0) {
+          blockedReason = 'No stud support under brick!';
+        }
+      }
+      return { gz: maxZ, blockedReason };
+    }
+
+    _resolveHoverPlacement(lx, ly) {
+      const fp = this._footprint(this.activeType, this.pieceRot);
+      // Collect distinct top elevations sorted descending so hovering over tall walls snaps to their top
+      const zLevels = [0];
+      for (let i = 0; i < this.bricks.length; i++) {
+        const top = this.bricks[i].gz + this.bricks[i].h;
+        if (zLevels.indexOf(top) === -1) zLevels.push(top);
+      }
+      zLevels.sort((a, b) => b - a);
+
+      let chosenWx = NaN;
+      let chosenWy = NaN;
+      for (let zi = 0; zi < zLevels.length; zi++) {
+        const z = zLevels[zi];
+        const wpt = this._screenToWorldAtZ(lx, ly, z);
+        const cx = Math.floor(wpt.wx);
+        const cy = Math.floor(wpt.wy);
+        if (cx < 0 || cx >= this.cols || cy < 0 || cy >= this.rows) continue;
+        if (z === 0) {
+          chosenWx = wpt.wx;
+          chosenWy = wpt.wy;
+          break;
+        }
+        // Check if an existing brick has its top face at (cx, cy, z)
+        let hitBrick = false;
+        for (let i = 0; i < this.bricks.length; i++) {
+          const b = this.bricks[i];
+          if (b.gz + b.h === z && cx >= b.gx && cx < b.gx + b.w && cy >= b.gy && cy < b.gy + b.d) {
+            hitBrick = true;
+            break;
+          }
+        }
+        if (hitBrick) {
+          chosenWx = wpt.wx;
+          chosenWy = wpt.wy;
+          break;
+        }
+      }
+      if (!Number.isFinite(chosenWx) || !Number.isFinite(chosenWy)) return null;
+
+      const gx = Math.max(0, Math.min(this.cols - fp.w, Math.floor(chosenWx - fp.w * 0.5 + 0.5)));
+      const gy = Math.max(0, Math.min(this.rows - fp.d, Math.floor(chosenWy - fp.d * 0.5 + 0.5)));
+      const land = this._findLandingZ(gx, gy, fp.w, fp.d);
+      const tooHigh = (land.gz + fp.h) > this.maxZ;
+      const valid = !tooHigh && !land.blockedReason;
+      const reason = tooHigh ? 'Maximum build height reached!' : land.blockedReason;
+      return { gx, gy, gz: land.gz, w: fp.w, d: fp.d, h: fp.h, valid, reason };
+    }
+
+    _mountDom() {
+      if (!this.stageSvg || typeof document === 'undefined') return;
+      this.targetGroup = this.stageSvg.querySelector(this.targetSelector);
+      if (!this.targetGroup) return;
+      while (this.targetGroup.firstChild) this.targetGroup.removeChild(this.targetGroup.firstChild);
+
+      // Transparent pointer-capture surface covering the isometric workspace
+      this._hitSurface = document.createElementNS(SVG_NS, 'rect');
+      this._hitSurface.setAttribute('id', `${this.id}-hit-surface`);
+      this._hitSurface.setAttribute('class', 'bb-hit-surface');
+      this._hitSurface.setAttribute('data-bb-id', this.id);
+      this._hitSurface.setAttribute('x', String(this.originX - 196));
+      this._hitSurface.setAttribute('y', String(this.originY - 210));
+      this._hitSurface.setAttribute('width', '392');
+      this._hitSurface.setAttribute('height', '318');
+      this._hitSurface.setAttribute('fill', '#000000');
+      this._hitSurface.setAttribute('fill-opacity', '0.001');
+      this._hitSurface.setAttribute('pointer-events', 'all');
+      this._hitSurface.style.cursor = 'crosshair';
+      this.targetGroup.appendChild(this._hitSurface);
+
+      this._baseGroup = document.createElementNS(SVG_NS, 'g');
+      this._baseGroup.setAttribute('id', `${this.id}-baseplate`);
+      this._baseGroup.setAttribute('pointer-events', 'none');
+      this.targetGroup.appendChild(this._baseGroup);
+
+      this._bricksGroup = document.createElementNS(SVG_NS, 'g');
+      this._bricksGroup.setAttribute('id', `${this.id}-bricks`);
+      this.targetGroup.appendChild(this._bricksGroup);
+
+      this._ghostGroup = document.createElementNS(SVG_NS, 'g');
+      this._ghostGroup.setAttribute('id', `${this.id}-ghost`);
+      this._ghostGroup.setAttribute('pointer-events', 'none');
+      this.targetGroup.appendChild(this._ghostGroup);
+
+      this._shearOverlayGroup = document.createElementNS(SVG_NS, 'g');
+      this._shearOverlayGroup.setAttribute('id', `${this.id}-shear-overlay`);
+      this._shearOverlayGroup.setAttribute('pointer-events', 'none');
+      this._shearOverlayGroup.setAttribute('opacity', '0');
+      this.targetGroup.appendChild(this._shearOverlayGroup);
+
+      // Attach lightweight hover listeners for live stud ghost preview
+      this._boundOnMove = (ev) => this._handlePointerMove(ev);
+      this._boundOnLeave = () => this._handlePointerLeave();
+      this._boundOnContextMenu = (ev) => {
+        if (ev && typeof ev.preventDefault === 'function') ev.preventDefault();
+        if (this.bricks.length > 0) {
+          const hitUid = this._findBrickUidFromEvent(ev);
+          if (hitUid > 0) this.removeBrick(hitUid);
+          else this.rotatePiece();
+        }
+      };
+      this.targetGroup.addEventListener('pointermove', this._boundOnMove);
+      this.targetGroup.addEventListener('pointerleave', this._boundOnLeave);
+      this.targetGroup.addEventListener('contextmenu', this._boundOnContextMenu);
+    }
+
+    _eventToLocalPt(ev) {
+      if (!ev || !this.targetGroup || typeof this.targetGroup.getScreenCTM !== 'function') return null;
+      const ctm = this.targetGroup.getScreenCTM();
+      if (!ctm || typeof ctm.inverse !== 'function') return null;
+      const inv = ctm.inverse();
+      return {
+        x: inv.a * ev.clientX + inv.c * ev.clientY + inv.e,
+        y: inv.b * ev.clientX + inv.d * ev.clientY + inv.f
+      };
+    }
+
+    _findBrickUidFromEvent(ev) {
+      let node = ev && ev.target ? ev.target : null;
+      while (node && node !== this.targetGroup) {
+        if (node.getAttribute) {
+          const uid = Number(node.getAttribute('data-brick-uid'));
+          if (Number.isFinite(uid) && uid > 0) return uid;
+        }
+        node = node.parentNode;
+      }
+      return 0;
+    }
+
+    _handlePointerMove(ev) {
+      if (this._shearActive) return;
+      if (this.tool === 'erase') {
+        const uid = this._findBrickUidFromEvent(ev);
+        if (uid !== this.hoverEraseUid) {
+          this.hoverEraseUid = uid;
+          this._renderGhost();
+        }
+        return;
+      }
+      const pt = this._eventToLocalPt(ev);
+      if (!pt) return;
+      const next = this._resolveHoverPlacement(pt.x, pt.y);
+      const same = (!next && !this.hoverCell) || (next && this.hoverCell &&
+        next.gx === this.hoverCell.gx && next.gy === this.hoverCell.gy &&
+        next.gz === this.hoverCell.gz && next.valid === this.hoverCell.valid);
+      if (!same) {
+        this.hoverCell = next;
+        this._renderGhost();
+      }
+    }
+
+    _handlePointerLeave() {
+      if (this.hoverCell || this.hoverEraseUid) {
+        this.hoverCell = null;
+        this.hoverEraseUid = 0;
+        this._renderGhost();
+      }
+    }
+
+    _sortBricks() {
+      const n = this.bricks.length;
+      if (n <= 1) return this.bricks.slice();
+      const views = new Array(n);
+      for (let i = 0; i < n; i++) {
+        const b = this.bricks[i];
+        const vr = this._toViewRect(b.gx, b.gy, b.w, b.d);
+        views[i] = { b, rx: vr.rx, ry: vr.ry, rw: vr.rw, rd: vr.rd, z0: b.gz, z1: b.gz + b.h };
+      }
+      // Build topological DAG: i -> j if brick i must be drawn strictly behind brick j
+      const adj = new Array(n);
+      const indeg = new Int32Array(n);
+      for (let i = 0; i < n; i++) adj[i] = [];
+      for (let i = 0; i < n; i++) {
+        const a = views[i];
+        for (let j = i + 1; j < n; j++) {
+          const c = views[j];
+          // Check strict separation along view axes (+rx, +ry, +z go towards viewer/up)
+          const aBehindC = (a.rx + a.rw <= c.rx) || (a.ry + a.rd <= c.ry) || (a.z1 <= c.z0);
+          const cBehindA = (c.rx + c.rw <= a.rx) || (c.ry + c.rd <= a.ry) || (c.z1 <= a.z0);
+          if (aBehindC && !cBehindA) {
+            adj[i].push(j);
+            indeg[j]++;
+          } else if (cBehindA && !aBehindC) {
+            adj[j].push(i);
+            indeg[i]++;
+          } else {
+            // Deterministic tie-breaker by depth key then z
+            const da = (a.rx + a.rw * 0.5) + (a.ry + a.rd * 0.5) + a.z0 * 0.01;
+            const dc = (c.rx + c.rw * 0.5) + (c.ry + c.rd * 0.5) + c.z0 * 0.01;
+            if (da <= dc) { adj[i].push(j); indeg[j]++; }
+            else { adj[j].push(i); indeg[i]++; }
+          }
+        }
+      }
+      // Kahn's algorithm with deterministic min-depth queue
+      const ready = [];
+      for (let i = 0; i < n; i++) if (indeg[i] === 0) ready.push(i);
+      const out = [];
+      while (ready.length > 0) {
+        ready.sort((ia, ib) => {
+          const a = views[ia], c = views[ib];
+          if (a.z0 !== c.z0) return a.z0 - c.z0;
+          return ((a.rx + a.ry) - (c.rx + c.ry));
+        });
+        const u = ready.shift();
+        out.push(views[u].b);
+        const list = adj[u];
+        for (let k = 0; k < list.length; k++) {
+          const v = list[k];
+          indeg[v]--;
+          if (indeg[v] === 0) ready.push(v);
+        }
+      }
+      if (out.length < n) {
+        // Fallback for any degenerate cycle
+        for (let i = 0; i < n; i++) if (indeg[i] > 0) out.push(views[i].b);
+      }
+      return out;
+    }
+
+    _ptsStr(pts) {
+      let s = '';
+      for (let i = 0; i < pts.length; i++) {
+        if (i > 0) s += ' ';
+        s += `${pts[i].x.toFixed(1)},${pts[i].y.toFixed(1)}`;
+      }
+      return s;
+    }
+
+    _drawStud(parent, vx, vy, vz, pal, isGhost) {
+      const c = this._iso(vx + 0.5, vy + 0.5, vz);
+      const rx = this.tileW * 0.34;
+      const ry = this.tileH * 0.34;
+      const sh = this.layerH * 0.42;
+      const wall = document.createElementNS(SVG_NS, 'path');
+      wall.setAttribute('d', `M ${(c.x - rx).toFixed(1)} ${c.y.toFixed(1)} A ${rx.toFixed(1)} ${ry.toFixed(1)} 0 0 0 ${(c.x + rx).toFixed(1)} ${c.y.toFixed(1)} L ${(c.x + rx).toFixed(1)} ${(c.y - sh).toFixed(1)} A ${rx.toFixed(1)} ${ry.toFixed(1)} 0 0 1 ${(c.x - rx).toFixed(1)} ${(c.y - sh).toFixed(1)} Z`);
+      wall.setAttribute('fill', pal.studSide);
+      if (isGhost) wall.setAttribute('fill-opacity', '0.55');
+      parent.appendChild(wall);
+
+      const top = document.createElementNS(SVG_NS, 'ellipse');
+      top.setAttribute('cx', c.x.toFixed(1));
+      top.setAttribute('cy', (c.y - sh).toFixed(1));
+      top.setAttribute('rx', rx.toFixed(1));
+      top.setAttribute('ry', ry.toFixed(1));
+      top.setAttribute('fill', pal.studTop);
+      top.setAttribute('stroke', pal.rim);
+      top.setAttribute('stroke-width', '0.6');
+      if (isGhost) top.setAttribute('fill-opacity', '0.6');
+      parent.appendChild(top);
+    }
+
+    _buildBrickElement(b, isGhost, ghostValid) {
+      const spec = this._getSpec(b.type);
+      const pal = isGhost
+        ? (ghostValid
+          ? { top: '#38bdf8', left: '#0284c7', right: '#0369a1', studTop: '#7dd3fc', studSide: '#0369a1', rim: '#e0f2fe' }
+          : { top: '#ef4444', left: '#b91c1c', right: '#991b1b', studTop: '#f87171', studSide: '#991b1b', rim: '#fecaca' })
+        : this._getPalette(b.color);
+
+      const vr = this._toViewRect(b.gx, b.gy, b.w, b.d);
+      const x0 = vr.rx, x1 = vr.rx + vr.rw;
+      const y0 = vr.ry, y1 = vr.ry + vr.rd;
+      const z0 = b.gz, z1 = b.gz + b.h;
+
+      const g = document.createElementNS(SVG_NS, 'g');
+      if (!isGhost) {
+        g.setAttribute('class', 'bb-placed-brick');
+        g.setAttribute('data-brick-uid', String(b.uid));
+        g.setAttribute('data-bb-id', this.id);
+        g.style.cursor = this.tool === 'erase' ? 'not-allowed' : 'crosshair';
+      } else {
+        g.setAttribute('opacity', ghostValid ? '0.68' : '0.78');
+      }
+
+      const strokeCol = isGhost ? (ghostValid ? '#e0f2fe' : '#fecaca') : '#020617';
+      const strokeOp = isGhost ? '0.9' : '0.48';
+
+      // Isometric box corners
+      const b00 = this._iso(x0, y0, z0); // back
+      const b10 = this._iso(x1, y0, z0); // right
+      const b11 = this._iso(x1, y1, z0); // front
+      const b01 = this._iso(x0, y1, z0); // left
+      const t00 = this._iso(x0, y0, z1);
+      const t10 = this._iso(x1, y0, z1);
+      const t11 = this._iso(x1, y1, z1);
+      const t01 = this._iso(x0, y1, z1);
+
+      const addPoly = (pts, fill, sCol, sOp, sW) => {
+        const p = document.createElementNS(SVG_NS, 'polygon');
+        p.setAttribute('points', this._ptsStr(pts));
+        p.setAttribute('fill', fill);
+        p.setAttribute('stroke', sCol || strokeCol);
+        p.setAttribute('stroke-opacity', sOp || strokeOp);
+        p.setAttribute('stroke-width', sW || '0.95');
+        p.setAttribute('stroke-linejoin', 'round');
+        if (isGhost) p.setAttribute('stroke-dasharray', '3 2');
+        g.appendChild(p);
+      };
+
+      if (spec.isSlope) {
+        // Compute slope orientation in view space: effRot = (b.rot + camRot) & 3
+        // Ridge is 1 stud wide along the high edge, ramp slopes down to lip (z0 + 0.65)
+        const effRot = (b.rot + this.camRot) & 3;
+        const zLip = z0 + 0.65;
+        if (effRot === 0 || effRot === 2) {
+          // Ridge along y0 (effRot=0, slopes toward +y front-left) or y1 (effRot=2, slopes toward -y back-right)
+          const rY = effRot === 0 ? y0 + 1 : y1 - 1;
+          const m0 = this._iso(x0, rY, z1);
+          const m1 = this._iso(x1, rY, z1);
+          const l0 = this._iso(x0, effRot === 0 ? y1 : y0, zLip);
+          const l1 = this._iso(x1, effRot === 0 ? y1 : y0, zLip);
+          if (effRot === 0) {
+            // Left-front lip, right gable, ramp, top ridge
+            addPoly([l0, l1, b11, b01], pal.left);
+            addPoly([t10, m1, l1, b11, b10], pal.right);
+            addPoly([m0, m1, l1, l0], pal.left, '#ffffff', '0.28', '0.8');
+            addPoly([t00, t10, m1, m0], pal.top, '#ffffff', '0.35', '0.85');
+          } else {
+            // Ridge on front-left (y1), slopes toward back-right (y0)
+            addPoly([t01, t11, b11, b01], pal.left);
+            addPoly([m1, t11, b11, b10, l1], pal.right);
+            addPoly([l0, l1, m1, m0], pal.right, '#ffffff', '0.22', '0.8');
+            addPoly([m0, m1, t11, t01], pal.top, '#ffffff', '0.35', '0.85');
+          }
+        } else {
+          // Ridge along x1 (effRot=1) or x0 (effRot=3)
+          const rX = effRot === 1 ? x1 - 1 : x0 + 1;
+          const m0 = this._iso(rX, y0, z1);
+          const m1 = this._iso(rX, y1, z1);
+          const l0 = this._iso(effRot === 1 ? x0 : x1, y0, zLip);
+          const l1 = this._iso(effRot === 1 ? x0 : x1, y1, zLip);
+          if (effRot === 3) {
+            // Ridge on back-left (x0), slopes down to front-right (+x)
+            addPoly([t01, m1, l1, b11, b01], pal.left);
+            addPoly([l0, l1, b11, b10], pal.right);
+            addPoly([m0, l0, l1, m1], pal.right, '#ffffff', '0.28', '0.8');
+            addPoly([t00, m0, m1, t01], pal.top, '#ffffff', '0.35', '0.85');
+          } else {
+            // Ridge on front-right (x1), slopes down toward back-left (x0)
+            addPoly([l1, m1, t11, b11, b01], pal.left);
+            addPoly([t10, t11, b11, b10], pal.right);
+            addPoly([l0, m0, m1, l1], pal.left, '#ffffff', '0.22', '0.8');
+            addPoly([m0, t10, t11, m1], pal.top, '#ffffff', '0.35', '0.85');
+          }
+        }
+      } else {
+        // Standard rectangular prism (brick, plate, or smooth tile)
+        addPoly([t01, t11, b11, b01], pal.left);
+        addPoly([t11, t10, b10, b11], pal.right);
+        addPoly([t00, t10, t11, t01], pal.top, '#ffffff', isGhost ? '0.6' : '0.35', '0.9');
+
+        // Crisp front corner specular highlight
+        if (!isGhost) {
+          const edge = document.createElementNS(SVG_NS, 'line');
+          edge.setAttribute('x1', t11.x.toFixed(1));
+          edge.setAttribute('y1', t11.y.toFixed(1));
+          edge.setAttribute('x2', b11.x.toFixed(1));
+          edge.setAttribute('y2', b11.y.toFixed(1));
+          edge.setAttribute('stroke', '#ffffff');
+          edge.setAttribute('stroke-opacity', '0.25');
+          edge.setAttribute('stroke-width', '1');
+          g.appendChild(edge);
+        }
+
+        // Smooth tile bevel groove
+        if (spec.smoothTop) {
+          const inset = 0.14;
+          const g00 = this._iso(x0 + inset, y0 + inset, z1);
+          const g10 = this._iso(x1 - inset, y0 + inset, z1);
+          const g11 = this._iso(x1 - inset, y1 - inset, z1);
+          const g01 = this._iso(x0 + inset, y1 - inset, z1);
+          addPoly([g00, g10, g11, g01], 'none', '#ffffff', '0.28', '0.75');
+        }
+      }
+
+      // Draw cylindrical top studs in painter order (back to front)
+      if (!spec.smoothTop) {
+        for (let vx = x0; vx < x1; vx++) {
+          for (let vy = y0; vy < y1; vy++) {
+            // Convert view stud cell back to world cell to check slope ridge membership
+            const wpt = this._viewCellToWorld(vx, vy);
+            if (this._cellHasStudOnBrick(b, wpt.gx, wpt.gy)) {
+              this._drawStud(g, vx, vy, z1, pal, isGhost);
+            }
+          }
+        }
+      }
+
+      // Highlight brick in red if hovered in Erase mode
+      if (!isGhost && this.tool === 'erase' && this.hoverEraseUid === b.uid) {
+        addPoly([t00, t10, t11, t01], '#ef4444', '#fecaca', '0.95', '1.8');
+        const last = g.lastChild;
+        if (last) last.setAttribute('fill-opacity', '0.45');
+      }
+
+      return g;
+    }
+
+    _viewCellToWorld(vx, vy) {
+      const r = this.camRot & 3;
+      if (r === 0) return { gx: vx, gy: vy };
+      if (r === 1) return { gx: this.cols - 1 - vy, gy: vx };
+      if (r === 2) return { gx: this.cols - 1 - vx, gy: this.rows - 1 - vy };
+      return { gx: vy, gy: this.rows - 1 - vx };
+    }
+
+    _renderBaseplate() {
+      if (!this._baseGroup || typeof document === 'undefined') return;
+      while (this._baseGroup.firstChild) this._baseGroup.removeChild(this._baseGroup.firstChild);
+
+      const vd = this._viewDims();
+      const p00 = this._iso(0, 0, 0);
+      const p10 = this._iso(vd.vCols, 0, 0);
+      const p11 = this._iso(vd.vCols, vd.vRows, 0);
+      const p01 = this._iso(0, vd.vRows, 0);
+      const thickness = 9;
+      const b10 = { x: p10.x, y: p10.y + thickness };
+      const b11 = { x: p11.x, y: p11.y + thickness };
+      const b01 = { x: p01.x, y: p01.y + thickness };
+
+      // Cast drop shadow under baseplate
+      const sh = document.createElementNS(SVG_NS, 'polygon');
+      sh.setAttribute('points', this._ptsStr([
+        { x: p00.x, y: p00.y + 14 }, { x: p10.x, y: p10.y + 14 },
+        { x: p11.x, y: p11.y + 16 }, { x: p01.x, y: p01.y + 14 }
+      ]));
+      sh.setAttribute('fill', '#020617');
+      sh.setAttribute('fill-opacity', '0.62');
+      this._baseGroup.appendChild(sh);
+
+      // Left & Right baseplate edges
+      const leftEdge = document.createElementNS(SVG_NS, 'polygon');
+      leftEdge.setAttribute('points', this._ptsStr([p01, p11, b11, b01]));
+      leftEdge.setAttribute('fill', '#14532d');
+      leftEdge.setAttribute('stroke', '#052e16');
+      leftEdge.setAttribute('stroke-width', '1');
+      this._baseGroup.appendChild(leftEdge);
+
+      const rightEdge = document.createElementNS(SVG_NS, 'polygon');
+      rightEdge.setAttribute('points', this._ptsStr([p11, p10, b10, b11]));
+      rightEdge.setAttribute('fill', '#166534');
+      rightEdge.setAttribute('stroke', '#052e16');
+      rightEdge.setAttribute('stroke-width', '1');
+      this._baseGroup.appendChild(rightEdge);
+
+      // Top green ABS stud baseplate surface
+      const topPlate = document.createElementNS(SVG_NS, 'polygon');
+      topPlate.setAttribute('points', this._ptsStr([p00, p10, p11, p01]));
+      topPlate.setAttribute('fill', '#15803d');
+      topPlate.setAttribute('stroke', '#22c55e');
+      topPlate.setAttribute('stroke-opacity', '0.55');
+      topPlate.setAttribute('stroke-width', '1.2');
+      this._baseGroup.appendChild(topPlate);
+
+      // Subtle stud grid lines & 8x8 baseplate stud nubs
+      for (let i = 1; i < vd.vCols; i++) {
+        const a = this._iso(i, 0, 0);
+        const c = this._iso(i, vd.vRows, 0);
+        const ln = document.createElementNS(SVG_NS, 'line');
+        ln.setAttribute('x1', a.x.toFixed(1)); ln.setAttribute('y1', a.y.toFixed(1));
+        ln.setAttribute('x2', c.x.toFixed(1)); ln.setAttribute('y2', c.y.toFixed(1));
+        ln.setAttribute('stroke', '#166534'); ln.setAttribute('stroke-width', '0.75');
+        this._baseGroup.appendChild(ln);
+      }
+      for (let j = 1; j < vd.vRows; j++) {
+        const a = this._iso(0, j, 0);
+        const c = this._iso(vd.vCols, j, 0);
+        const ln = document.createElementNS(SVG_NS, 'line');
+        ln.setAttribute('x1', a.x.toFixed(1)); ln.setAttribute('y1', a.y.toFixed(1));
+        ln.setAttribute('x2', c.x.toFixed(1)); ln.setAttribute('y2', c.y.toFixed(1));
+        ln.setAttribute('stroke', '#166534'); ln.setAttribute('stroke-width', '0.75');
+        this._baseGroup.appendChild(ln);
+      }
+
+      const rx = (this.tileW * 0.28).toFixed(1);
+      const ry = (this.tileH * 0.28).toFixed(1);
+      for (let vx = 0; vx < vd.vCols; vx++) {
+        for (let vy = 0; vy < vd.vRows; vy++) {
+          const pt = this._iso(vx + 0.5, vy + 0.5, 0);
+          const stud = document.createElementNS(SVG_NS, 'ellipse');
+          stud.setAttribute('cx', pt.x.toFixed(1));
+          stud.setAttribute('cy', (pt.y - 1.5).toFixed(1));
+          stud.setAttribute('rx', rx);
+          stud.setAttribute('ry', ry);
+          stud.setAttribute('fill', '#16a34a');
+          stud.setAttribute('stroke', '#4ade80');
+          stud.setAttribute('stroke-opacity', '0.45');
+          stud.setAttribute('stroke-width', '0.6');
+          this._baseGroup.appendChild(stud);
+        }
+      }
+
+      // Compass orientation label at front corner
+      const deg = (this.camRot & 3) * 90;
+      const lbl = document.createElementNS(SVG_NS, 'text');
+      lbl.setAttribute('x', p11.x.toFixed(1));
+      lbl.setAttribute('y', (p11.y + 22).toFixed(1));
+      lbl.setAttribute('fill', '#64748b');
+      lbl.setAttribute('font-size', '8.5');
+      lbl.setAttribute('font-weight', '800');
+      lbl.setAttribute('text-anchor', 'middle');
+      lbl.setAttribute('font-family', 'ui-monospace, monospace');
+      lbl.textContent = `${this.cols}×${this.rows} STUD BASEPLATE • CAM ${deg}°`;
+      this._baseGroup.appendChild(lbl);
+    }
+
+    _renderBricks() {
+      if (!this._bricksGroup || typeof document === 'undefined') return;
+      while (this._bricksGroup.firstChild) this._bricksGroup.removeChild(this._bricksGroup.firstChild);
+      this._brickDomMap.clear();
+      const sorted = this._sortBricks();
+      for (let i = 0; i < sorted.length; i++) {
+        const b = sorted[i];
+        const el = this._buildBrickElement(b, false, true);
+        this._bricksGroup.appendChild(el);
+        this._brickDomMap.set(b.uid, el);
+      }
+    }
+
+    _renderGhost() {
+      if (!this._ghostGroup || typeof document === 'undefined') return;
+      while (this._ghostGroup.firstChild) this._ghostGroup.removeChild(this._ghostGroup.firstChild);
+      if (this.tool === 'erase') {
+        this._renderBricks(); // refresh red erase hover highlight
+        return;
+      }
+      if (!this.hoverCell) return;
+      const ghostBrick = {
+        uid: 0,
+        type: this.activeType,
+        color: this.activeColor,
+        gx: this.hoverCell.gx,
+        gy: this.hoverCell.gy,
+        gz: this.hoverCell.gz,
+        w: this.hoverCell.w,
+        d: this.hoverCell.d,
+        h: this.hoverCell.h,
+        rot: this.pieceRot
+      };
+      this._ghostGroup.appendChild(this._buildBrickElement(ghostBrick, true, this.hoverCell.valid));
+    }
+
+    _renderAll() {
+      this._renderBaseplate();
+      this._renderBricks();
+      this._renderGhost();
+    }
+
+    // -------------------------------------------------------------------------
+    // Structural Bond Analyzer (Interlocking vs Stack-Bond Fault Seams)
+    // -------------------------------------------------------------------------
+    _analyzeStructure() {
+      const n = this.bricks.length;
+      if (n === 0) {
+        this.stats = {
+          brickCount: 0, totalStuds: 0, totalVolumeMm3: 0, totalClutchN: 0,
+          heightPlates: 0, heightMm: 0, bondScore: 100, bondLabel: 'EMPTY BASE',
+          seamCount: 0, bridgedCount: 0, faultX: -1, faultAxis: ''
+        };
+        return this.stats;
+      }
+
+      let totalVol = 0;
+      let totalClutch = 0;
+      let maxTopZ = 0;
+      let upperCount = 0;
+      let bridgedCount = 0;
+      let totalSupportRatio = 0;
+
+      // Map top occupied cells per layer for exposed stud count
+      const occupiedCellTop = new Map();
+      for (let i = 0; i < n; i++) {
+        const b = this.bricks[i];
+        const spec = this._getSpec(b.type);
+        totalVol += spec.vol;
+        const top = b.gz + b.h;
+        if (top > maxTopZ) maxTopZ = top;
+
+        for (let y = b.gy; y < b.gy + b.d; y++) {
+          for (let x = b.gx; x < b.gx + b.w; x++) {
+            const k = `${x},${y}`;
+            const cur = occupiedCellTop.get(k);
+            if (!cur || top > cur.z) {
+              occupiedCellTop.set(k, { z: top, hasStud: this._cellHasStudOnBrick(b, x, y) });
+            }
+          }
+        }
+
+        // Support & interlocking bridge analysis
+        if (b.gz === 0) {
+          totalClutch += spec.clutch;
+        } else {
+          upperCount++;
+          const supportIds = new Set();
+          let supportedCells = 0;
+          const totalCells = b.w * b.d;
+          for (let y = b.gy; y < b.gy + b.d; y++) {
+            for (let x = b.gx; x < b.gx + b.w; x++) {
+              for (let j = 0; j < n; j++) {
+                if (i === j) continue;
+                const below = this.bricks[j];
+                if (below.gz + below.h === b.gz && x >= below.gx && x < below.gx + below.w && y >= below.gy && y < below.gy + below.d) {
+                  supportIds.add(below.uid);
+                  supportedCells++;
+                  break;
+                }
+              }
+            }
+          }
+          if (supportIds.size >= 2) bridgedCount++;
+          const ratio = totalCells > 0 ? (supportedCells / totalCells) : 0;
+          totalSupportRatio += ratio;
+          totalClutch += spec.clutch * Math.max(0.25, ratio);
+        }
+      }
+
+      let exposedStuds = 0;
+      for (const entry of occupiedCellTop.values()) {
+        if (entry.hasStud) exposedStuds++;
+      }
+
+      // Detect continuous vertical fault seams (two adjacent bricks sharing a seam across >=2 courses with no bridging brick)
+      const seamLayersX = new Map(); // key "x|y" -> Set(gz)
+      const seamLayersY = new Map();
+      const bridgedSeamX = new Set(); // key "x|y" where at least one brick spans x-1..x
+      const bridgedSeamY = new Set();
+
+      for (let i = 0; i < n; i++) {
+        const a = this.bricks[i];
+        // Record seams this brick bridges across
+        for (let y = a.gy; y < a.gy + a.d; y++) {
+          for (let x = a.gx + 1; x < a.gx + a.w; x++) bridgedSeamX.add(`${x}|${y}`);
+        }
+        for (let x = a.gx; x < a.gx + a.w; x++) {
+          for (let y = a.gy + 1; y < a.gy + a.d; y++) bridgedSeamY.add(`${x}|${y}`);
+        }
+        // Record vertical joints between adjacent same-layer bricks
+        for (let j = i + 1; j < n; j++) {
+          const c = this.bricks[j];
+          if (a.gz !== c.gz) continue;
+          // Shared X seam
+          if (a.gx + a.w === c.gx || c.gx + c.w === a.gx) {
+            const sx = (a.gx + a.w === c.gx) ? c.gx : a.gx;
+            const yStart = Math.max(a.gy, c.gy);
+            const yEnd = Math.min(a.gy + a.d, c.gy + c.d);
+            for (let y = yStart; y < yEnd; y++) {
+              const key = `${sx}|${y}`;
+              if (!seamLayersX.has(key)) seamLayersX.set(key, new Set());
+              seamLayersX.get(key).add(a.gz);
+            }
+          }
+          // Shared Y seam
+          if (a.gy + a.d === c.gy || c.gy + c.d === a.gy) {
+            const sy = (a.gy + a.d === c.gy) ? c.gy : a.gy;
+            const xStart = Math.max(a.gx, c.gx);
+            const xEnd = Math.min(a.gx + a.w, c.gx + c.w);
+            for (let x = xStart; x < xEnd; x++) {
+              const key = `${x}|${sy}`;
+              if (!seamLayersY.has(key)) seamLayersY.set(key, new Set());
+              seamLayersY.get(key).add(a.gz);
+            }
+          }
+        }
+      }
+
+      const faultCoordsX = new Set();
+      const faultCoordsY = new Set();
+      for (const [key, zSet] of seamLayersX.entries()) {
+        if (zSet.size >= 2 && !bridgedSeamX.has(key)) {
+          faultCoordsX.add(Number(key.split('|')[0]));
+        }
+      }
+      for (const [key, zSet] of seamLayersY.entries()) {
+        if (zSet.size >= 2 && !bridgedSeamY.has(key)) {
+          faultCoordsY.add(Number(key.split('|')[1]));
+        }
+      }
+
+      const seamCount = faultCoordsX.size + faultCoordsY.size;
+      let faultX = -1;
+      let faultAxis = '';
+      if (faultCoordsX.size > 0) {
+        faultX = faultCoordsX.values().next().value;
+        faultAxis = 'x';
+      } else if (faultCoordsY.size > 0) {
+        faultX = faultCoordsY.values().next().value;
+        faultAxis = 'y';
+      }
+
+      let bondScore = 100;
+      if (upperCount > 0) {
+        const avgSupport = totalSupportRatio / upperCount;
+        const bridgeRatio = bridgedCount / upperCount;
+        bondScore = Math.round(52 + bridgeRatio * 48 - (1 - avgSupport) * 28 - seamCount * 32);
+        bondScore = Math.max(12, Math.min(100, bondScore));
+      }
+
+      let bondLabel = 'BASE ANCHORED';
+      if (upperCount > 0) {
+        if (seamCount > 0 || bondScore < 55) bondLabel = `FAULT SEAM (${seamCount})`;
+        else if (bondScore >= 85) bondLabel = 'STRONG INTERLOCK';
+        else bondLabel = 'MODERATE BOND';
+      }
+
+      this.stats = {
+        brickCount: n,
+        totalStuds: exposedStuds,
+        totalVolumeMm3: Math.round(totalVol),
+        totalClutchN: Math.round(totalClutch * 10) / 10,
+        heightPlates: maxTopZ,
+        heightMm: Math.round(maxTopZ * 3.2 * 10) / 10,
+        bondScore,
+        bondLabel,
+        seamCount,
+        bridgedCount,
+        faultX,
+        faultAxis
+      };
+      return this.stats;
+    }
+
+    _pushUndo() {
+      this.undoStack.push(this.bricks.map(b => ({ ...b })));
+      if (this.undoStack.length > 40) this.undoStack.shift();
+    }
+
+    placeBrick(gx, gy, type, color, rot) {
+      const t = BRICK_SPECS[type] ? type : this.activeType;
+      const c = BRICK_PALETTE[color] ? color : this.activeColor;
+      const r = (typeof rot === 'number' ? rot : this.pieceRot) & 3;
+      const fp = this._footprint(t, r);
+      const cx = Math.max(0, Math.min(this.cols - fp.w, Math.floor(gx)));
+      const cy = Math.max(0, Math.min(this.rows - fp.d, Math.floor(gy)));
+      const land = this._findLandingZ(cx, cy, fp.w, fp.d);
+      if (land.blockedReason) {
+        this.statusMsg = `⚠ ${land.blockedReason}`;
+        this._syncVars();
+        return { placed: false, reason: land.blockedReason };
+      }
+      if (land.gz + fp.h > this.maxZ) {
+        this.statusMsg = '⚠ Max height reached (18 plates / 57.6 mm).';
+        this._syncVars();
+        return { placed: false, reason: 'max-height' };
+      }
+      this._pushUndo();
+      this.activePresetId = '';
+      const brick = {
+        uid: this._nextUid++,
+        type: t,
+        color: c,
+        gx: cx,
+        gy: cy,
+        gz: land.gz,
+        w: fp.w,
+        d: fp.d,
+        h: fp.h,
+        rot: r
+      };
+      this.bricks.push(brick);
+      this._dropUid = brick.uid;
+      this._dropTimer = 0.14;
+      this._analyzeStructure();
+      this.statusMsg = `Snapped ${this._getSpec(t).label} at (${cx},${cy}) • Layer ${land.gz}p (${(land.gz * 3.2).toFixed(1)} mm)`;
+      this._renderBricks();
+      // Refresh hover cell above newly placed brick
+      if (this.hoverCell) {
+        const nextLand = this._findLandingZ(this.hoverCell.gx, this.hoverCell.gy, this.hoverCell.w, this.hoverCell.d);
+        this.hoverCell = {
+          ...this.hoverCell,
+          gz: nextLand.gz,
+          valid: !nextLand.blockedReason && (nextLand.gz + this.hoverCell.h <= this.maxZ),
+          reason: nextLand.blockedReason
+        };
+      }
+      this._renderGhost();
+      this._syncVars();
+      return { placed: true, brick, stats: this.stats };
+    }
+
+    placeAtPointer(svgPt, shiftKey, matchedEl) {
+      if (this._shearActive) return { acted: false };
+      if (this.tool === 'erase' || shiftKey) {
+        let uid = 0;
+        if (matchedEl && matchedEl.getAttribute) {
+          uid = Number(matchedEl.getAttribute('data-brick-uid')) || 0;
+        }
+        if (!uid && this.hoverEraseUid) uid = this.hoverEraseUid;
+        if (uid > 0) {
+          const ok = this.removeBrick(uid);
+          return { acted: ok, erased: ok };
+        }
+        return { acted: false };
+      }
+
+      let target = this.hoverCell;
+      if (svgPt && this.targetGroup && typeof this.targetGroup.getScreenCTM === 'function') {
+        // Compute directly from hoverCell if valid; otherwise convert svgPt using root offset
+        if (!target) {
+          const lx = svgPt.x - 400;
+          const ly = svgPt.y - 260;
+          target = this._resolveHoverPlacement(lx, ly);
+        }
+      }
+      if (!target) {
+        // Fallback center placement for keyboard / headless clicks
+        const fp = this._footprint(this.activeType, this.pieceRot);
+        return { acted: true, ...this.placeBrick(Math.floor((this.cols - fp.w) / 2), Math.floor((this.rows - fp.d) / 2)) };
+      }
+      if (!target.valid) {
+        this.statusMsg = `⚠ ${target.reason || 'Cannot place brick here!'}`;
+        this._syncVars();
+        return { acted: true, placed: false, blocked: true };
+      }
+      const res = this.placeBrick(target.gx, target.gy, this.activeType, this.activeColor, this.pieceRot);
+      return { acted: true, ...res };
+    }
+
+    removeBrick(uid) {
+      const idx = this.bricks.findIndex(b => b.uid === Number(uid));
+      if (idx < 0) return false;
+      this._pushUndo();
+      this.activePresetId = '';
+      const removed = this.bricks.splice(idx, 1)[0];
+      if (this.hoverEraseUid === removed.uid) this.hoverEraseUid = 0;
+      this._analyzeStructure();
+      this.statusMsg = `Removed ${this._getSpec(removed.type).label} • ${this.bricks.length} brick${this.bricks.length === 1 ? '' : 's'} remaining.`;
+      this._renderBricks();
+      this._renderGhost();
+      this._syncVars();
+      return true;
+    }
+
+    undo() {
+      if (this.undoStack.length === 0) {
+        this.statusMsg = 'Nothing to undo.';
+        this._syncVars();
+        return false;
+      }
+      this.bricks = this.undoStack.pop();
+      this.activePresetId = '';
+      this._analyzeStructure();
+      this.statusMsg = `Undid last step • ${this.bricks.length} brick${this.bricks.length === 1 ? '' : 's'} on baseplate.`;
+      this._renderAll();
+      this._syncVars();
+      return true;
+    }
+
+    clear() {
+      if (this.bricks.length === 0) return false;
+      this._pushUndo();
+      this.bricks = [];
+      this.activePresetId = '';
+      this._shearActive = false;
+      this._analyzeStructure();
+      this.statusMsg = 'Baseplate cleared! Click any stud to start building.';
+      this._renderAll();
+      this._syncVars();
+      return true;
+    }
+
+    setType(type) {
+      if (!BRICK_SPECS[type]) return false;
+      this.activeType = type;
+      this.tool = 'place';
+      if (this.engine && typeof this.engine.setVar === 'function') this.engine.setVar('brickType', type);
+      this.statusMsg = `Selected ${BRICK_SPECS[type].label} (${BRICK_SPECS[type].studs} studs). Click baseplate to snap!`;
+      this._renderGhost();
+      this._syncVars();
+      return true;
+    }
+
+    setColor(color) {
+      if (!BRICK_PALETTE[color]) return false;
+      this.activeColor = color;
+      if (this.engine && typeof this.engine.setVar === 'function') this.engine.setVar('brickColor', color);
+      this._renderGhost();
+      this._syncVars();
+      return true;
+    }
+
+    setTool(tool) {
+      const next = (tool === 'erase' || (tool === 'toggle' && this.tool !== 'erase')) ? 'erase' : 'place';
+      this.tool = next;
+      this.hoverCell = null;
+      this.hoverEraseUid = 0;
+      if (this._hitSurface) this._hitSurface.style.cursor = next === 'erase' ? 'not-allowed' : 'crosshair';
+      this.statusMsg = next === 'erase'
+        ? 'Eraser active — click any placed brick to remove it.'
+        : `Place tool active (${this._getSpec(this.activeType).label}). Click baseplate to snap!`;
+      this._renderAll();
+      this._syncVars();
+      return true;
+    }
+
+    rotatePiece() {
+      this.pieceRot = (this.pieceRot + 1) & 3;
+      this.statusMsg = `Rotated piece to ${this.pieceRot * 90}° (${this._getSpec(this.activeType).label}).`;
+      if (this.hoverCell) {
+        const fp = this._footprint(this.activeType, this.pieceRot);
+        const gx = Math.max(0, Math.min(this.cols - fp.w, this.hoverCell.gx));
+        const gy = Math.max(0, Math.min(this.rows - fp.d, this.hoverCell.gy));
+        const land = this._findLandingZ(gx, gy, fp.w, fp.d);
+        this.hoverCell = { gx, gy, gz: land.gz, w: fp.w, d: fp.d, h: fp.h, valid: !land.blockedReason && land.gz + fp.h <= this.maxZ, reason: land.blockedReason };
+      }
+      this._renderGhost();
+      this._syncVars();
+      return true;
+    }
+
+    orbitCamera(delta) {
+      this.camRot = (this.camRot + (delta >= 0 ? 1 : 3)) & 3;
+      this.hoverCell = null;
+      this.statusMsg = `Isometric camera orbited to ${this.camRot * 90}°.`;
+      this._renderAll();
+      this._syncVars();
+      return true;
+    }
+
+    loadPreset(presetId, silent) {
+      const p = this.presets.find(item => item.id === String(presetId || ''));
+      if (!p) return false;
+      if (!silent && this.bricks.length > 0) this._pushUndo();
+      this.bricks = [];
+      this._shearActive = false;
+      this.activePresetId = p.id;
+      for (let i = 0; i < p.bricks.length; i++) {
+        const pb = p.bricks[i];
+        const fp = this._footprint(pb.type, pb.rot || 0);
+        this.bricks.push({
+          uid: this._nextUid++,
+          type: BRICK_SPECS[pb.type] ? pb.type : '2x4',
+          color: BRICK_PALETTE[pb.color] ? pb.color : 'red',
+          gx: Number(pb.gx) || 0,
+          gy: Number(pb.gy) || 0,
+          gz: Number(pb.gz) || 0,
+          w: fp.w,
+          d: fp.d,
+          h: fp.h,
+          rot: (Number(pb.rot) || 0) & 3
+        });
+      }
+      this._analyzeStructure();
+      this.statusMsg = `Loaded "${p.label}" (${this.bricks.length} bricks) — press ⚡ Shear Test to test bond strength!`;
+      this._renderAll();
+      this._syncVars();
+      return true;
+    }
+
+    runShearTest() {
+      this._analyzeStructure();
+      if (this.bricks.length === 0) {
+        this.statusMsg = 'Place at least 2 stacked layers (or load a Wall preset) to run a Shear Test!';
+        this._syncVars();
+        return { tested: false, passed: false };
+      }
+      this._shearActive = true;
+      this._shearTimer = this._shearDuration;
+      this._shearPassed = this.stats.bondScore >= 65;
+
+      if (this._shearPassed) {
+        this.statusMsg = `✓ SHEAR TEST PASSED (${this.stats.bondScore}%)! Interlocking clutch tubes distributed the 12 N lateral load.`;
+      } else {
+        this.statusMsg = `⚡ SHEAR FRACTURE (${this.stats.bondScore}%)! Unbroken vertical stack-bond seam split under 12 N load — stagger joints to reinforce!`;
+      }
+      this._buildShearOverlay();
+      this._syncVars();
+      return { tested: true, passed: this._shearPassed, bondScore: this.stats.bondScore, seamCount: this.stats.seamCount };
+    }
+
+    _buildShearOverlay() {
+      if (!this._shearOverlayGroup || typeof document === 'undefined') return;
+      while (this._shearOverlayGroup.firstChild) this._shearOverlayGroup.removeChild(this._shearOverlayGroup.firstChild);
+
+      // Lateral force arrow pushing from upper-left onto the wall
+      const arrowG = document.createElementNS(SVG_NS, 'g');
+      const aPath = document.createElementNS(SVG_NS, 'path');
+      aPath.setAttribute('d', `M ${this.originX - 150} ${this.originY - 78} L ${this.originX - 96} ${this.originY - 52}`);
+      aPath.setAttribute('stroke', this._shearPassed ? '#38bdf8' : '#f97316');
+      aPath.setAttribute('stroke-width', '4');
+      aPath.setAttribute('stroke-linecap', 'round');
+      arrowG.appendChild(aPath);
+
+      const aHead = document.createElementNS(SVG_NS, 'polygon');
+      aHead.setAttribute('points', `${this.originX - 90},${this.originY - 49} ${this.originX - 104},${this.originY - 62} ${this.originX - 107},${this.originY - 48}`);
+      aHead.setAttribute('fill', this._shearPassed ? '#38bdf8' : '#f97316');
+      arrowG.appendChild(aHead);
+
+      const aTxt = document.createElementNS(SVG_NS, 'text');
+      aTxt.setAttribute('x', String(this.originX - 154));
+      aTxt.setAttribute('y', String(this.originY - 86));
+      aTxt.setAttribute('fill', this._shearPassed ? '#38bdf8' : '#fb923c');
+      aTxt.setAttribute('font-size', '9.5');
+      aTxt.setAttribute('font-weight', '800');
+      aTxt.setAttribute('font-family', 'ui-monospace, monospace');
+      aTxt.textContent = 'F_shear = 12.0 N →';
+      arrowG.appendChild(aTxt);
+      this._shearOverlayGroup.appendChild(arrowG);
+
+      // Result badge
+      const badge = document.createElementNS(SVG_NS, 'g');
+      const rect = document.createElementNS(SVG_NS, 'rect');
+      rect.setAttribute('x', String(this.originX - 92));
+      rect.setAttribute('y', String(this.originY - 150));
+      rect.setAttribute('width', '184');
+      rect.setAttribute('height', '22');
+      rect.setAttribute('rx', '5');
+      rect.setAttribute('fill', this._shearPassed ? '#052e16' : '#450a0a');
+      rect.setAttribute('stroke', this._shearPassed ? '#34d399' : '#ef4444');
+      rect.setAttribute('stroke-width', '1.4');
+      badge.appendChild(rect);
+
+      const bTxt = document.createElementNS(SVG_NS, 'text');
+      bTxt.setAttribute('x', String(this.originX));
+      bTxt.setAttribute('y', String(this.originY - 135.5));
+      bTxt.setAttribute('fill', this._shearPassed ? '#34d399' : '#fca5a5');
+      bTxt.setAttribute('font-size', '9.5');
+      bTxt.setAttribute('font-weight', '800');
+      bTxt.setAttribute('text-anchor', 'middle');
+      bTxt.setAttribute('font-family', 'ui-monospace, monospace');
+      bTxt.textContent = this._shearPassed
+        ? `✓ INTERLOCK HELD (${this.stats.bondScore}%)`
+        : `⚡ STACK-SEAM SHEARED (${this.stats.bondScore}%)`;
+      badge.appendChild(bTxt);
+      this._shearOverlayGroup.appendChild(badge);
+      this._shearOverlayGroup.setAttribute('opacity', '1');
+    }
+
+    step(dt) {
+      // Passively mirror brickType / brickColor changes made via CAD panel or sidebar inputs
+      if (this.engine && this.engine.vars) {
+        const vt = this.engine.vars.brickType;
+        if (vt && BRICK_SPECS[vt] && vt !== this.activeType) {
+          this.activeType = vt;
+          this._renderGhost();
+        }
+        const vc = this.engine.vars.brickColor;
+        if (vc && BRICK_PALETTE[vc] && vc !== this.activeColor) {
+          this.activeColor = vc;
+          this._renderGhost();
+        }
+      }
+
+      // Snap-in drop animation (zero allocations)
+      if (this._dropTimer > 0 && this._dropUid > 0) {
+        this._dropTimer = Math.max(0, this._dropTimer - dt);
+        const el = this._brickDomMap.get(this._dropUid);
+        if (el) {
+          const frac = this._dropTimer / 0.14;
+          const dy = -16 * frac * frac;
+          el.setAttribute('transform', dy < -0.1 ? `translate(0 ${dy.toFixed(1)})` : '');
+        }
+        if (this._dropTimer <= 0) this._dropUid = 0;
+      }
+
+      // Animated lateral shear stress test (zero allocations)
+      if (this._shearActive) {
+        this._shearTimer = Math.max(0, this._shearTimer - dt);
+        const elapsed = this._shearDuration - this._shearTimer;
+        const p = elapsed / this._shearDuration;
+        // Envelope ramps up quickly, holds, then settles smoothly back
+        const env = p < 0.2 ? (p / 0.2) : (p < 0.78 ? 1.0 : Math.max(0, (1 - p) / 0.22));
+        const vibe = Math.sin(elapsed * 42) * 1.4 * env;
+
+        for (let i = 0; i < this.bricks.length; i++) {
+          const b = this.bricks[i];
+          const el = this._brickDomMap.get(b.uid);
+          if (!el) continue;
+          const hFactor = b.gz / 9;
+          if (this._shearPassed) {
+            const dx = (2.4 * hFactor * env) + vibe * 0.45 * hFactor;
+            el.setAttribute('transform', Math.abs(dx) > 0.05 ? `translate(${dx.toFixed(1)} 0)` : '');
+          } else {
+            // Split apart along detected vertical fault seam
+            const side = this.stats.faultAxis === 'y'
+              ? (b.gy >= this.stats.faultX ? 1 : -1)
+              : (this.stats.faultX >= 0 ? (b.gx >= this.stats.faultX ? 1 : -1) : (b.gx >= 4 ? 1 : -1));
+            const sep = side * (b.gz > 0 ? (11.5 * Math.min(1.5, 0.55 + hFactor)) : 2.5) * env;
+            const dy = side > 0 && b.gz > 0 ? (4.5 * env) : 0;
+            el.setAttribute('transform', `translate(${(sep + vibe).toFixed(1)} ${dy.toFixed(1)})`);
+          }
+        }
+
+        if (this._shearOverlayGroup) {
+          this._shearOverlayGroup.setAttribute('opacity', env.toFixed(2));
+        }
+
+        if (this._shearTimer <= 0) {
+          this._shearActive = false;
+          for (const el of this._brickDomMap.values()) el.removeAttribute('transform');
+          if (this._shearOverlayGroup) this._shearOverlayGroup.setAttribute('opacity', '0');
+        }
+      }
+    }
+
+    _syncVars() {
+      if (!this.engine) return;
+      const p = this.prefix;
+      const write = (k, v) => {
+        if (typeof this.engine.setVar === 'function') this.engine.setVar(k, v);
+        else if (this.engine.vars) this.engine.vars[k] = v;
+      };
+      const s = this.stats;
+      write(`${p}BrickCount`, s.brickCount);
+      write(`${p}TotalStuds`, s.totalStuds);
+      write(`${p}TotalVolume`, s.totalVolumeMm3);
+      write(`${p}TotalClutch`, s.totalClutchN);
+      write(`${p}HeightPlates`, s.heightPlates);
+      write(`${p}HeightMm`, s.heightMm);
+      write(`${p}BondScore`, s.bondScore);
+      write(`${p}BondLabel`, s.bondLabel);
+      write(`${p}SeamCount`, s.seamCount);
+      write(`${p}Tool`, this.tool);
+      write(`${p}PieceRot`, this.pieceRot * 90);
+      write(`${p}CamRot`, this.camRot * 90);
+      write(`${p}Preset`, this.activePresetId);
+      write(`${p}Status`, this.statusMsg);
+    }
+
+    reset() {
+      this._shearActive = false;
+      this.camRot = 0;
+      this.pieceRot = 0;
+      this.tool = 'place';
+      this.undoStack = [];
+      if (this.initialPreset && this.presets.some(p => p.id === this.initialPreset)) {
+        this.loadPreset(this.initialPreset, true);
+      } else {
+        this.bricks = [];
+        this._analyzeStructure();
+        this._renderAll();
+        this._syncVars();
+      }
+    }
+
+    destroy() {
+      if (this.targetGroup) {
+        if (this._boundOnMove) this.targetGroup.removeEventListener('pointermove', this._boundOnMove);
+        if (this._boundOnLeave) this.targetGroup.removeEventListener('pointerleave', this._boundOnLeave);
+        if (this._boundOnContextMenu) this.targetGroup.removeEventListener('contextmenu', this._boundOnContextMenu);
+        while (this.targetGroup.firstChild) this.targetGroup.removeChild(this.targetGroup.firstChild);
+      }
+      this._brickDomMap.clear();
+      this._hitSurface = null;
+      this._baseGroup = null;
+      this._bricksGroup = null;
+      this._ghostGroup = null;
+      this._shearOverlayGroup = null;
+    }
+  }
+
+  // ===========================================================================
   // Unified Lazy Arcade / Simulation Runtime Controller
   // ===========================================================================
   class ASTArcadeRuntime {
@@ -4538,6 +6469,7 @@
       this.crosswords = new Map();
       this.matchBoards = new Map();
       this.circuitLabs = new Map();
+      this.brickBuilders = new Map();
     }
 
     mount(scene, stageSvg) {
@@ -4600,6 +6532,14 @@
         }
       }
 
+      if (Array.isArray(scene.brickBuilders)) {
+        for (let i = 0; i < scene.brickBuilders.length; i++) {
+          const cfg = scene.brickBuilders[i];
+          if (!cfg || !cfg.id) continue;
+          this.brickBuilders.set(String(cfg.id), new ASTBrickBuilder(cfg, this.engine, this.stageSvg));
+        }
+      }
+
       // Mount standalone reusable Silicon Chips (scene.chips / scene.chipWires) for any cartridge
       const _ChipBusCtor = global.ASTChipBus || (typeof window !== 'undefined' ? window.ASTChipBus : null);
       if (_ChipBusCtor && Array.isArray(scene.chips) && scene.chips.length > 0) {
@@ -4632,7 +6572,7 @@
     }
 
     hasActive() {
-      return this.pools.size > 0 || this.grids.size > 0 || this.clips.size > 0 || this.crosswords.size > 0 || this.matchBoards.size > 0 || this.circuitLabs.size > 0 || Boolean(this.chipBus && this.chipBus.chipList.length > 0);
+      return this.pools.size > 0 || this.grids.size > 0 || this.clips.size > 0 || this.crosswords.size > 0 || this.matchBoards.size > 0 || this.circuitLabs.size > 0 || this.brickBuilders.size > 0 || Boolean(this.chipBus && this.chipBus.chipList.length > 0);
     }
 
     step(dt) {
@@ -4660,6 +6600,11 @@
       if (this.circuitLabs.size > 0) {
         for (const cl of this.circuitLabs.values()) {
           cl.step(dt);
+        }
+      }
+      if (this.brickBuilders.size > 0) {
+        for (const bb of this.brickBuilders.values()) {
+          bb.step(dt);
         }
       }
       if (this.chipBus && this.chipBus.chipList.length > 0) {
@@ -4744,6 +6689,12 @@
       return first && !first.done ? first.value : null;
     }
 
+    getBrickBuilder(bbId) {
+      if (bbId && this.brickBuilders.has(String(bbId))) return this.brickBuilders.get(String(bbId));
+      const first = this.brickBuilders.values().next();
+      return first && !first.done ? first.value : null;
+    }
+
     getChip(chipId) {
       return this.chipBus ? this.chipBus.getChip(chipId) : null;
     }
@@ -4762,6 +6713,9 @@
       for (const cl of this.circuitLabs.values()) {
         if (typeof cl._syncVars === 'function') cl._syncVars();
       }
+      for (const bb of this.brickBuilders.values()) {
+        if (typeof bb._syncVars === 'function') bb._syncVars();
+      }
     }
 
     reset() {
@@ -4774,6 +6728,7 @@
         cl.reset();
         if (cl.chipBus) cl.chipBus.reset();
       }
+      for (const bb of this.brickBuilders.values()) bb.reset();
       if (this.chipBus) this.chipBus.reset();
     }
 
@@ -4784,6 +6739,7 @@
       for (const cw of this.crosswords.values()) cw.destroy();
       for (const mb of this.matchBoards.values()) mb.destroy();
       for (const cl of this.circuitLabs.values()) cl.destroy();
+      for (const bb of this.brickBuilders.values()) bb.destroy();
       if (this.chipBus) this.chipBus.clear();
       this.pools.clear();
       this.collisions.length = 0;
@@ -4792,6 +6748,7 @@
       this.crosswords.clear();
       this.matchBoards.clear();
       this.circuitLabs.clear();
+      this.brickBuilders.clear();
       this.stageSvg = null;
     }
   }
@@ -4911,6 +6868,7 @@
         (:clickable :target ".cl-terminal"      :action "circuit-tap-terminal"  :board "{{board}}")
         (:clickable :target ".cl-wire"          :action "circuit-remove-wire"   :board "{{board}}")
         (:clickable :target ".cl-seq-chip"      :action "circuit-toggle-wire"   :board "{{board}}")
+        (:clickable :target ".cl-recipe-chip"   :action "circuit-load-recipe"   :board "{{board}}")
         (:clickable :target ".cl-view-btn"      :action "circuit-zoom"          :board "{{board}}")
         (:clickable :target ".cl-ic-btn"        :action "circuit-select-ic"     :board "{{board}}")
         (:clickable :target "#cl-btn-zoom-in"   :action "circuit-zoom-step"     :board "{{board}}" :delta 1)
@@ -4922,7 +6880,43 @@
         (:clickable :target "#cl-btn-autowire"  :action "circuit-autowire"      :board "{{board}}")
         (:clickable :target "#cl-btn-clear"     :action "circuit-clear"         :board "{{board}}")
         (:key       :code "Escape"              :action "circuit-zoom"          :board "{{board}}" :val "full")
-        (:key       :code "Digit0"              :action "circuit-zoom"          :board "{{board}}" :val "full"))))`;
+        (:key       :code "Digit0"              :action "circuit-zoom"          :board "{{board}}" :val "full")))
+    (:skill :id "brick-builder"
+      :board "brick_studio"
+      :prefix "bb"
+      (:controls (:arrow-step :off) (:space-play :off) (:num-jump :off))
+      (:vars
+        (:var :name "{{prefix}}BrickCount"   :val 0)
+        (:var :name "{{prefix}}TotalStuds"   :val 0)
+        (:var :name "{{prefix}}TotalVolume"  :val 0)
+        (:var :name "{{prefix}}TotalClutch"  :val 0)
+        (:var :name "{{prefix}}HeightPlates" :val 0)
+        (:var :name "{{prefix}}HeightMm"     :val 0)
+        (:var :name "{{prefix}}BondScore"    :val 100)
+        (:var :name "{{prefix}}BondLabel"    :val "READY")
+        (:var :name "{{prefix}}SeamCount"    :val 0)
+        (:var :name "{{prefix}}Tool"         :val "place")
+        (:var :name "{{prefix}}PieceRot"     :val 0)
+        (:var :name "{{prefix}}CamRot"       :val 0)
+        (:var :name "{{prefix}}Preset"       :val "")
+        (:var :name "{{prefix}}Status"       :val "Click the 8×8 baseplate to snap bricks — press [R] to rotate!"))
+      (:gestures
+        (:clickable :target ".bb-hit-surface"   :action "brick-place"       :board "{{board}}")
+        (:clickable :target ".bb-placed-brick"  :action "brick-place"       :board "{{board}}")
+        (:clickable :target "#bb-btn-rotate"    :action "brick-rotate"      :board "{{board}}")
+        (:clickable :target "#bb-btn-erase"     :action "brick-tool"        :board "{{board}}" :val "toggle")
+        (:clickable :target "#bb-btn-undo"      :action "brick-undo"        :board "{{board}}")
+        (:clickable :target "#bb-btn-clear"     :action "brick-clear"       :board "{{board}}")
+        (:clickable :target "#bb-btn-shear"     :action "brick-shear-test"  :board "{{board}}")
+        (:clickable :target "#bb-btn-cam-left"  :action "brick-camera"      :board "{{board}}" :delta -1)
+        (:clickable :target "#bb-btn-cam-right" :action "brick-camera"      :board "{{board}}" :delta 1)
+        (:clickable :target ".bb-preset-btn"    :action "brick-preset"      :board "{{board}}")
+        (:key       :code "KeyR"                :action "brick-rotate"      :board "{{board}}")
+        (:key       :code "KeyE"                :action "brick-tool"        :board "{{board}}" :val "toggle")
+        (:key       :code "KeyQ"                :action "brick-camera"      :board "{{board}}" :delta -1)
+        (:key       :code "KeyW"                :action "brick-camera"      :board "{{board}}" :delta 1)
+        (:key       :code "KeyZ"                :action "brick-undo"        :board "{{board}}")
+        (:key       :code "KeyT"                :action "brick-shear-test"  :board "{{board}}"))))`;
 
   function _getCw(vm, g, matchedEl) {
     const cwId = String(g.cw || g.grid || (matchedEl && matchedEl.getAttribute && matchedEl.getAttribute('data-cw-id')) || '').trim();
@@ -4940,6 +6934,12 @@
     const clId = String(g.board || g.grid || (matchedEl && matchedEl.getAttribute && matchedEl.getAttribute('data-cl-id')) || '').trim();
     return vm.engine && vm.engine.arcade && typeof vm.engine.arcade.getCircuitLab === 'function'
       ? vm.engine.arcade.getCircuitLab(clId) : null;
+  }
+
+  function _getBb(vm, g, matchedEl) {
+    const bbId = String(g.board || g.grid || (matchedEl && matchedEl.getAttribute && matchedEl.getAttribute('data-bb-id')) || '').trim();
+    return vm.engine && vm.engine.arcade && typeof vm.engine.arcade.getBrickBuilder === 'function'
+      ? vm.engine.arcade.getBrickBuilder(bbId) : null;
   }
 
   const CW_DIR_DELTAS = Object.freeze({ up: [-1, 0], down: [1, 0], left: [0, -1], right: [0, 1] });
@@ -5244,6 +7244,78 @@
         return Boolean(res && res.acted);
       }
       return false;
+    },
+    'circuit-load-recipe': function (g, scene, vm, matchedEl) {
+      const cl = _getCl(vm, g, matchedEl);
+      if (!cl || typeof cl.loadFreeformRecipe !== 'function') return false;
+      const rid = String(g.val || (matchedEl && matchedEl.getAttribute && matchedEl.getAttribute('data-recipe-id')) || '').trim();
+      const ok = cl.loadFreeformRecipe(rid);
+      if (ok) vm._playToneSpec('440,554.37,659.25,880');
+      return ok;
+    },
+    'brick-place': function (g, scene, vm, matchedEl) {
+      const bb = _getBb(vm, g, matchedEl);
+      if (!bb) return false;
+      const ev = vm._lastPointerEvent;
+      const res = bb.placeAtPointer(vm._lastPointerSvgPt, Boolean(ev && ev.shiftKey), matchedEl);
+      if (res && res.placed) vm._playToneSpec('587.33,880');
+      else if (res && res.erased) vm._playToneSpec('330,246.94');
+      else if (res && res.blocked) vm._playToneSpec('220,185');
+      return Boolean(res && res.acted);
+    },
+    'brick-rotate': function (g, scene, vm, matchedEl) {
+      const bb = _getBb(vm, g, matchedEl);
+      if (!bb) return false;
+      bb.rotatePiece();
+      vm._playToneSpec('523.25');
+      return true;
+    },
+    'brick-tool': function (g, scene, vm, matchedEl) {
+      const bb = _getBb(vm, g, matchedEl);
+      if (!bb) return false;
+      bb.setTool(String(g.val || 'toggle'));
+      vm._playToneSpec(bb.tool === 'erase' ? '311.13' : '493.88');
+      return true;
+    },
+    'brick-camera': function (g, scene, vm, matchedEl) {
+      const bb = _getBb(vm, g, matchedEl);
+      if (!bb) return false;
+      bb.orbitCamera(typeof g.delta === 'number' ? g.delta : 1);
+      vm._playToneSpec('440');
+      return true;
+    },
+    'brick-undo': function (g, scene, vm, matchedEl) {
+      const bb = _getBb(vm, g, matchedEl);
+      if (!bb) return false;
+      const ok = bb.undo();
+      if (ok) vm._playToneSpec('392,329.63');
+      return ok;
+    },
+    'brick-clear': function (g, scene, vm, matchedEl) {
+      const bb = _getBb(vm, g, matchedEl);
+      if (!bb) return false;
+      const ok = bb.clear();
+      if (ok) vm._playToneSpec('329.63,246.94');
+      return ok;
+    },
+    'brick-preset': function (g, scene, vm, matchedEl) {
+      const bb = _getBb(vm, g, matchedEl);
+      if (!bb) return false;
+      const pid = String(g.val || (matchedEl && matchedEl.getAttribute && matchedEl.getAttribute('data-preset')) || '').trim();
+      const ok = bb.loadPreset(pid);
+      if (ok) vm._playToneSpec('440,554.37,659.25');
+      return ok;
+    },
+    'brick-shear-test': function (g, scene, vm, matchedEl) {
+      const bb = _getBb(vm, g, matchedEl);
+      if (!bb) return false;
+      const res = bb.runShearTest();
+      if (res && res.tested) {
+        vm._playToneSpec(res.passed ? '523.25,659.25,783.99,1046.50' : '220,185,146.83');
+      } else {
+        vm._playToneSpec('261.63');
+      }
+      return Boolean(res && res.tested);
     }
   };
 
@@ -5358,6 +7430,7 @@
   global.ASTCrosswordGrid = ASTCrosswordGrid;
   global.ASTMatchBoard = ASTMatchBoard;
   global.ASTCircuitLab = ASTCircuitLab;
+  global.ASTBrickBuilder = ASTBrickBuilder;
 
   if (typeof window !== 'undefined') {
     window.ASTArcadeRuntime = ASTArcadeRuntime;
@@ -5367,8 +7440,9 @@
     window.ASTCrosswordGrid = ASTCrosswordGrid;
     window.ASTMatchBoard = ASTMatchBoard;
     window.ASTCircuitLab = ASTCircuitLab;
+    window.ASTBrickBuilder = ASTBrickBuilder;
   }
   if (typeof module !== 'undefined' && module.exports) {
-    module.exports = { ASTArcadeRuntime, ASTEntityPool, ASTTileGrid, ASTClipTimeline, ASTCrosswordGrid, ASTMatchBoard, ASTCircuitLab };
+    module.exports = { ASTArcadeRuntime, ASTEntityPool, ASTTileGrid, ASTClipTimeline, ASTCrosswordGrid, ASTMatchBoard, ASTCircuitLab, ASTBrickBuilder };
   }
 })(typeof globalThis !== 'undefined' ? globalThis : (typeof window !== 'undefined' ? window : this));

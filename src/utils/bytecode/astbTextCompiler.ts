@@ -1659,6 +1659,56 @@ export function compileAstTextToBytecode(astText: string, options?: AstBytecodeC
     }
   });
 
+  const brickBuilders: Array<any> = [];
+  extractSexprBlocks(astText, ':brick-builder').forEach((bbb, idx) => {
+    const bbId = extractQuoted(bbb, 'id') || `brick_builder_${idx + 1}`;
+    const target = extractQuoted(bbb, 'target') || '#brick-builder-root';
+    const prefix = extractQuoted(bbb, 'prefix') || 'bb';
+    const cols = parseGestureValTs(bbb, 'cols');
+    const rows = parseGestureValTs(bbb, 'rows');
+    const maxZ = parseGestureValTs(bbb, 'max-z') ?? parseGestureValTs(bbb, 'maxZ');
+    const originX = parseGestureValTs(bbb, 'origin-x') ?? parseGestureValTs(bbb, 'originX');
+    const originY = parseGestureValTs(bbb, 'origin-y') ?? parseGestureValTs(bbb, 'originY');
+    const tileW = parseGestureValTs(bbb, 'tile-w') ?? parseGestureValTs(bbb, 'tileW');
+    const tileH = parseGestureValTs(bbb, 'tile-h') ?? parseGestureValTs(bbb, 'tileH');
+    const layerH = parseGestureValTs(bbb, 'layer-h') ?? parseGestureValTs(bbb, 'layerH');
+    const initialPreset = extractQuoted(bbb, 'initial-preset') || extractQuoted(bbb, 'initialPreset') || '';
+    const presets: Array<any> = [];
+    extractSexprBlocks(bbb, ':preset').forEach((pb, pIdx) => {
+      const pid = extractQuoted(pb, 'id') || `preset_${pIdx + 1}`;
+      const label = extractQuoted(pb, 'label') || pid;
+      const bricksStr = extractQuoted(pb, 'bricks') || '';
+      const bricks = bricksStr.split(';').map(s => s.trim()).filter(Boolean).map(entry => {
+        const parts = entry.split(',').map(x => x.trim());
+        if (parts.length < 5) return null;
+        return {
+          type: parts[0],
+          color: parts[1],
+          gx: Number(parts[2]) || 0,
+          gy: Number(parts[3]) || 0,
+          gz: Number(parts[4]) || 0,
+          rot: Number(parts[5]) || 0,
+        };
+      }).filter(Boolean);
+      presets.push({ id: pid, label, bricks });
+    });
+    brickBuilders.push({
+      id: bbId,
+      target,
+      prefix,
+      cols: typeof cols === 'number' ? cols : 8,
+      rows: typeof rows === 'number' ? rows : 8,
+      maxZ: typeof maxZ === 'number' ? maxZ : 18,
+      originX: typeof originX === 'number' ? originX : 0,
+      originY: typeof originY === 'number' ? originY : 34,
+      tileW: typeof tileW === 'number' ? tileW : 20,
+      tileH: typeof tileH === 'number' ? tileH : 10,
+      layerH: typeof layerH === 'number' ? layerH : 7.2,
+      ...(initialPreset ? { initialPreset } : {}),
+      presets,
+    });
+  });
+
   return compileSceneToBytecode({
     id,
     type,
@@ -1687,9 +1737,10 @@ export function compileAstTextToBytecode(astText: string, options?: AstBytecodeC
     ...(crosswords.length > 0 ? { crosswords } : {}),
     ...(matchBoards.length > 0 ? { matchBoards } : {}),
     ...(circuitLabs.length > 0 ? { circuitLabs } : {}),
+    ...(brickBuilders.length > 0 ? { brickBuilders } : {}),
     ...(skills.length > 0 ? { skills } : {}),
     ...(definedSkills ? { definedSkills } : {}),
-    ...(hasRichGestures || skills.length > 0 || definedSkills || crosswords.length > 0 || matchBoards.length > 0 || circuitLabs.length > 0 ? { completeBinary: true } : {}),
+    ...(hasRichGestures || skills.length > 0 || definedSkills || crosswords.length > 0 || matchBoards.length > 0 || circuitLabs.length > 0 || brickBuilders.length > 0 ? { completeBinary: true } : {}),
     ...(options?.svgMarkup ? { svgMarkup: options.svgMarkup } : {}),
   });
 }

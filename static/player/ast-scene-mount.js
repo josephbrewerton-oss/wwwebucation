@@ -1067,6 +1067,7 @@
           (Array.isArray(scene.crosswords) && scene.crosswords.length > 0) ||
           (Array.isArray(scene.matchBoards) && scene.matchBoards.length > 0) ||
           (Array.isArray(scene.circuitLabs) && scene.circuitLabs.length > 0) ||
+          (Array.isArray(scene.brickBuilders) && scene.brickBuilders.length > 0) ||
           (Array.isArray(scene.chips) && scene.chips.length > 0)
         )
       );
