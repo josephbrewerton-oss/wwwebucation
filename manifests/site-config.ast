@@ -23,9 +23,9 @@
   )
   :externalCatalogs []
   :navigation (
-    :primaryLink (:label "Player" :path "player" :title "Launch Interactive AST Vector Player")
+    :primaryLink (:label "Player" :path "media-player" :title "Launch Interactive AST Vector Player")
     :desktopMenus [
-      (:id "player" :label "Player" :path "player" :title "Launch Interactive AST Vector Player")
+      (:id "player" :label "Player" :path "media-player" :title "Launch Interactive AST Vector Player")
       (:id "engine" :label "Build & Lift" :groupIds ["engine"] :showDescriptions true :width 310 :align "left")
       (:id "learning" :label "Curriculum Packs" :groupIds ["curriculum" "catholic"] :columnHeadings (:curriculum "Pre-Loaded · UK Curriculum" :catholic "Pre-Loaded · Catholic Sanctuary") :width 540 :align "center")
       (:id "admin" :label "Schools & Privacy" :groupIds ["school"] :width 270 :align "right")
@@ -39,21 +39,21 @@
         :items [
           (
             :id "simulators"
-            :path "player"
+            :path "media-player"
             :label "Interactive Vector Player"
             :icon "▶"
             :description "Run pre-loaded .astb labs, simulations & readers offline"
           )
           (
             :id "create-lesson"
-            :path "player?tool=create"
+            :path "media-player?tool=create"
             :label "Author & Remix (.ast)"
             :icon "✎"
             :description "Draft pure-SVG cartridges with AI and hand-finish them"
           )
           (
             :id "upgrade-swf"
-            :path "player?import=swf"
+            :path "media-player?import=swf"
             :label "Lift Legacy Flash (.swf)"
             :icon "⚡"
             :description "Lift clean .swf assets to native .ast or run in pure SVG"
@@ -81,7 +81,7 @@
           )
           (
             :id "architecture-spec"
-            :path "player?preset=lumina-architecture"
+            :path "media-player?preset=lumina-architecture"
             :label "Engine Architecture (.ast)"
             :icon "◈"
             :description "Interactive specification of the AST player & WASM pool"
@@ -252,14 +252,14 @@
     :heroHeadline "You build the curriculum. Real interactive labs, built in minutes—with no limits."
     :heroLeadTemplate "Not another subscription worksheet site. Every module here—even the working 36-spring 150-in-1 Electronic Project Lab below—is a tiny pure-SVG cartridge you can build or remix in minutes. Start with {totalPlayable} starter modules, then author new 60 FPS labs with AI, plug in any country's syllabus, rescue legacy Flash (.swf), or rebrand the entire site for your own school—100% offline."
     :heroCtas [
-      (:label "Build a Lesson in Minutes" :path "player?tool=create" :variant "primary")
+      (:label "Build a Lesson in Minutes" :path "media-player?tool=create" :variant "primary")
       (:label "Expand & Import Syllabus" :path "curriculum-studio" :variant "dark")
-      (:label "Open Full Vector Player" :path "player" :variant "outline")
+      (:label "Open Full Vector Player" :path "media-player" :variant "outline")
     ]
     :heroSecondaryLinks [
       (:label "Wire the 150-in-1 Lab below (live proof) ↓" :href "#featured-simulations" :isAnchor true)
       (:label "Import any country or school syllabus →" :path "curriculum-studio?tab=overseas" :isAnchor false)
-      (:label "Lift legacy Flash (.swf) files →" :path "player?import=swf" :isAnchor false)
+      (:label "Lift legacy Flash (.swf) files →" :path "media-player?import=swf" :isAnchor false)
     ]
     :studentPathways (
       :eyebrow "Pupil Quick-Start · Pick Your Age"
@@ -286,7 +286,7 @@
           :actions [
             (:label "1. KS2 Units & Lessons" :path "learning-zone?stage=Key%20Stage%202" :primary true)
             (:label "2. KS2 Practice Arena" :path "practice-lab?stage=Key%20Stage%202")
-            (:label "3. Fractions & Circuits" :path "player?preset=fractions")
+            (:label "3. Fractions & Circuits" :path "media-player?preset=fractions")
           ]
         )
         (
@@ -411,7 +411,7 @@
           :primaryLabel "Browse STEM Units →"
           :primaryPath "learning-zone"
           :sublinks [
-            (:label "150-in-1 Bench" :path "player?preset=electronic-project-lab")
+            (:label "150-in-1 Bench" :path "media-player?preset=electronic-project-lab")
             (:label "Topic Map" :path "learning-zone?tab=constellation")
             (:label "Practice Arena" :path "practice-lab")
           ]
@@ -424,7 +424,7 @@
           :primaryPath "catholic-life"
           :sublinks [
             (:label "High Altar" :path "catholic-life?tab=altar-anatomy")
-            (:label "Sacred Postures" :path "player?preset=liturgical-postures")
+            (:label "Sacred Postures" :path "media-player?preset=liturgical-postures")
             (:label "Latin Prayers" :path "catholic-life?tab=latin-prayers")
             (:label "First Communion" :path "first-communion")
           ]
@@ -436,9 +436,9 @@
           :primaryLabel "Open Phonics Lab →"
           :primaryPath "phonics"
           :sublinks [
-            (:label "Pat Sat Book" :path "player?preset=reader-pat-sat")
-            (:label "Screening Check" :path "player?preset=phonics-screening")
-            (:label "Spelling Bee" :path "player?preset=spelling-bee")
+            (:label "Pat Sat Book" :path "media-player?preset=reader-pat-sat")
+            (:label "Screening Check" :path "media-player?preset=phonics-screening")
+            (:label "Spelling Bee" :path "media-player?preset=spelling-bee")
           ]
         )
         (
@@ -449,7 +449,7 @@
           :primaryPath "languages"
           :sublinks [
             (:label "Shakespeare Theatre" :path "shakespeare")
-            (:label "BSL Fingerspelling" :path "player?preset=bsl-fingerspelling")
+            (:label "BSL Fingerspelling" :path "media-player?preset=bsl-fingerspelling")
           ]
         )
         (
@@ -472,7 +472,7 @@
           :sublinks [
             (:label "Overseas Syllabi" :path "curriculum-studio?tab=overseas")
             (:label "Classroom Beacon" :path "teacher-beacon")
-            (:label "Author (.ast)" :path "player?tool=create")
+            (:label "Author (.ast)" :path "media-player?tool=create")
           ]
         )
       ]
