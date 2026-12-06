@@ -87,6 +87,66 @@
       return [];
     }
 
+    _hasShapeDef(charId) {
+      return Boolean(
+        (this.program.sh && this.program.sh[charId]) ||
+        (this.program.rsh && this.program.rsh[charId])
+      );
+    }
+
+    _getShapeBBoxFast(charId) {
+      const sh = this.program.sh && this.program.sh[charId];
+      if (sh && Array.isArray(sh.bb) && sh.bb.length === 4) return sh.bb;
+      const rsh = this.program.rsh && this.program.rsh[charId];
+      if (rsh && Array.isArray(rsh.bb) && rsh.bb.length === 4) return rsh.bb;
+      return null;
+    }
+
+    _resolveShapeDef(charId) {
+      if (this.program.sh && this.program.sh[charId]) {
+        return this.program.sh[charId];
+      }
+      const raw = this.program.rsh && this.program.rsh[charId];
+      if (!raw) return null;
+      const decoder =
+        global.__AST_SWF_SHAPE_DECODER__ ||
+        (typeof window !== 'undefined' ? window.__AST_SWF_SHAPE_DECODER__ : null);
+      if (!decoder || typeof decoder.decodeRawShape !== 'function') return null;
+      if (!this._lazyDefsState) this._lazyDefsState = { gradSeq: 0, patSeq: 0 };
+      const decoded = decoder.decodeRawShape(charId, raw, this._lazyDefsState);
+      const entry = { p: decoded.p || [], bb: decoded.bb || raw.bb || [0, 0, 0, 0] };
+      if (!this.program.sh) this.program.sh = {};
+      this.program.sh[charId] = entry;
+      delete this.program.rsh[charId];
+      this._lazyDecodedShapeCount = (this._lazyDecodedShapeCount || 0) + 1;
+
+      if (decoded.newGradients && decoded.newGradients.length > 0) {
+        if (this.defsEl && this.doc) {
+          for (let i = 0; i < decoded.newGradients.length; i++) {
+            this._appendGradientDef(this.defsEl, decoded.newGradients[i]);
+          }
+        } else {
+          if (!Array.isArray(this.program.gr)) this.program.gr = [];
+          for (let i = 0; i < decoded.newGradients.length; i++) {
+            this.program.gr.push(decoded.newGradients[i]);
+          }
+        }
+      }
+      if (decoded.newPatterns && decoded.newPatterns.length > 0) {
+        if (this.defsEl && this.doc) {
+          for (let i = 0; i < decoded.newPatterns.length; i++) {
+            this._appendBitmapPatternDef(this.defsEl, decoded.newPatterns[i]);
+          }
+        } else {
+          if (!Array.isArray(this.program.bp)) this.program.bp = [];
+          for (let i = 0; i < decoded.newPatterns.length; i++) {
+            this.program.bp.push(decoded.newPatterns[i]);
+          }
+        }
+      }
+      return entry;
+    }
+
     _ensureShapeDef(charId) {
       if (!this.defsEl || !this.doc) return null;
       if (this._shapeDefsMap.has(charId)) {
@@ -94,7 +154,7 @@
       }
       const defId = `swf-shape-${charId}`;
       let g = null;
-      const sh = this.program.sh && this.program.sh[charId];
+      const sh = this._resolveShapeDef(charId);
       if (sh && Array.isArray(sh.p)) {
         g = createSvgEl(this.doc, 'g');
         g.setAttribute('id', defId);
@@ -144,7 +204,7 @@
     _instantiateStaticCharSvg(charId, visited = null, depth = 0) {
       if (depth > 16) return null;
       // Primary path: cache shape once inside <defs> as <g id="swf-shape-{charId}"> and instance via <use>
-      if (this.defsEl && ((this.program.sh && this.program.sh[charId]) || (this.program.mo && this.program.mo[charId]))) {
+      if (this.defsEl && (this._hasShapeDef(charId) || (this.program.mo && this.program.mo[charId]))) {
         const defG = this._ensureShapeDef(charId);
         if (defG) {
           const useEl = createSvgEl(this.doc, 'use');
@@ -155,7 +215,7 @@
       if (this._shapeTemplateCache.has(charId)) {
         return this._shapeTemplateCache.get(charId).cloneNode(true);
       }
-      const sh = this.program.sh && this.program.sh[charId];
+      const sh = this._resolveShapeDef(charId);
       if (sh && Array.isArray(sh.p)) {
         const g = createSvgEl(this.doc, 'g');
         const prims = sh.p;
@@ -246,8 +306,8 @@
 
     _getStaticCharBBox(charId, depth = 0) {
       if (depth > 8) return null;
-      const sh = this.program.sh && this.program.sh[charId];
-      if (sh && Array.isArray(sh.bb) && sh.bb.length === 4) return sh.bb;
+      const shBb = this._getShapeBBoxFast(charId);
+      if (shBb) return shBb;
       const mo = this.program.mo && this.program.mo[charId];
       if (mo && Array.isArray(mo.bb) && mo.bb.length === 4) return mo.bb;
       const et = this.program.et && this.program.et[charId];
@@ -486,7 +546,7 @@
         if (!e || e.cd || e.n || e.ca || e.ci !== undefined) return false;
         if (isMasked(e.d)) return false;
         if ((prog.sp && prog.sp[e.c]) || (prog.bt && prog.bt[e.c]) || (prog.et && prog.et[e.c])) return false;
-        if (!(prog.sh && prog.sh[e.c]) && !(prog.mo && prog.mo[e.c])) return false;
+        if (!this._hasShapeDef(e.c) && !(prog.mo && prog.mo[e.c])) return false;
         return true;
       };
 
@@ -979,66 +1039,73 @@
       }
     }
 
+    _appendGradientDef(defs, g) {
+      if (!defs || !this.doc || !g || !g.id || !Array.isArray(g.st)) return;
+      const el = createSvgEl(this.doc, g.t === 'r' ? 'radialGradient' : 'linearGradient');
+      el.setAttribute('id', g.id);
+      el.setAttribute('data-swf-vm-def', '1');
+      el.setAttribute('gradientUnits', 'userSpaceOnUse');
+      if (g.t === 'r') {
+        el.setAttribute('cx', '0');
+        el.setAttribute('cy', '0');
+        el.setAttribute('r', '819.2');
+        if (g.fp) el.setAttribute('fx', fmtNum(g.fp * 819.2));
+      } else {
+        el.setAttribute('x1', '-819.2');
+        el.setAttribute('y1', '0');
+        el.setAttribute('x2', '819.2');
+        el.setAttribute('y2', '0');
+      }
+      if (Array.isArray(g.m) && g.m.length === 6) {
+        el.setAttribute('gradientTransform', `matrix(${g.m.map(fmtNum).join(' ')})`);
+      }
+      for (let s = 0; s < g.st.length; s++) {
+        const stop = createSvgEl(this.doc, 'stop');
+        stop.setAttribute('offset', `${fmtNum((g.st[s][0] || 0) * 100)}%`);
+        stop.setAttribute('stop-color', String(g.st[s][1] || '#ffffff'));
+        el.appendChild(stop);
+      }
+      defs.appendChild(el);
+    }
+
+    _appendBitmapPatternDef(defs, pat) {
+      if (!defs || !this.doc || !pat) return;
+      const bitmaps = this.program.bm || {};
+      const safeDataUriRe = /^data:image\/(?:png|jpeg|gif);base64,[A-Za-z0-9+/=]+$/;
+      const bmp = bitmaps[pat.b];
+      if (!bmp || !bmp.u || !safeDataUriRe.test(bmp.u)) return;
+      const w = bmp.w || 64;
+      const h = bmp.h || 64;
+      const pel = createSvgEl(this.doc, 'pattern');
+      pel.setAttribute('id', pat.id);
+      pel.setAttribute('data-swf-vm-def', '1');
+      pel.setAttribute('patternUnits', 'userSpaceOnUse');
+      pel.setAttribute('width', String(w));
+      pel.setAttribute('height', String(h));
+      if (Array.isArray(pat.m) && pat.m.length === 6) {
+        pel.setAttribute('patternTransform', `matrix(${pat.m.map(fmtNum).join(' ')})`);
+      }
+      const img = createSvgEl(this.doc, 'image');
+      img.setAttribute('href', bmp.u);
+      img.setAttribute('width', String(w));
+      img.setAttribute('height', String(h));
+      img.setAttribute('preserveAspectRatio', 'none');
+      pel.appendChild(img);
+      defs.appendChild(pel);
+    }
+
     _installProgramDefs(defs) {
       if (!defs) return;
       // 1. SWF Linear & Radial Gradients (Flash canonical gradient square: -819.2..+819.2 px)
       const grads = this.program.gr || [];
       for (let i = 0; i < grads.length; i++) {
-        const g = grads[i];
-        if (!g || !g.id || !Array.isArray(g.st)) continue;
-        const el = createSvgEl(this.doc, g.t === 'r' ? 'radialGradient' : 'linearGradient');
-        el.setAttribute('id', g.id);
-        el.setAttribute('data-swf-vm-def', '1');
-        el.setAttribute('gradientUnits', 'userSpaceOnUse');
-        if (g.t === 'r') {
-          el.setAttribute('cx', '0');
-          el.setAttribute('cy', '0');
-          el.setAttribute('r', '819.2');
-          if (g.fp) el.setAttribute('fx', fmtNum(g.fp * 819.2));
-        } else {
-          el.setAttribute('x1', '-819.2');
-          el.setAttribute('y1', '0');
-          el.setAttribute('x2', '819.2');
-          el.setAttribute('y2', '0');
-        }
-        if (Array.isArray(g.m) && g.m.length === 6) {
-          el.setAttribute('gradientTransform', `matrix(${g.m.map(fmtNum).join(' ')})`);
-        }
-        for (let s = 0; s < g.st.length; s++) {
-          const stop = createSvgEl(this.doc, 'stop');
-          stop.setAttribute('offset', `${fmtNum((g.st[s][0] || 0) * 100)}%`);
-          stop.setAttribute('stop-color', String(g.st[s][1] || '#ffffff'));
-          el.appendChild(stop);
-        }
-        defs.appendChild(el);
+        this._appendGradientDef(defs, grads[i]);
       }
 
       // 2. SWF Bitmap Fill Patterns (DefineBitsJPEG2/3 & DefineBitsLossless/2 -> pure SVG <pattern><image>)
       const patterns = this.program.bp || [];
-      const bitmaps = this.program.bm || {};
-      const safeDataUriRe = /^data:image\/(?:png|jpeg|gif);base64,[A-Za-z0-9+/=]+$/;
       for (let i = 0; i < patterns.length; i++) {
-        const pat = patterns[i];
-        const bmp = pat && bitmaps[pat.b];
-        if (!bmp || !bmp.u || !safeDataUriRe.test(bmp.u)) continue;
-        const w = bmp.w || 64;
-        const h = bmp.h || 64;
-        const pel = createSvgEl(this.doc, 'pattern');
-        pel.setAttribute('id', pat.id);
-        pel.setAttribute('data-swf-vm-def', '1');
-        pel.setAttribute('patternUnits', 'userSpaceOnUse');
-        pel.setAttribute('width', String(w));
-        pel.setAttribute('height', String(h));
-        if (Array.isArray(pat.m) && pat.m.length === 6) {
-          pel.setAttribute('patternTransform', `matrix(${pat.m.map(fmtNum).join(' ')})`);
-        }
-        const img = createSvgEl(this.doc, 'image');
-        img.setAttribute('href', bmp.u);
-        img.setAttribute('width', String(w));
-        img.setAttribute('height', String(h));
-        img.setAttribute('preserveAspectRatio', 'none');
-        pel.appendChild(img);
-        defs.appendChild(pel);
+        this._appendBitmapPatternDef(defs, patterns[i]);
       }
     }
 

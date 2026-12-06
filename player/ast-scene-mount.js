@@ -1166,95 +1166,162 @@
       if (swfVm && container) {
         const stageSvgEl = this.getStageSvg();
         const docRef = typeof document !== 'undefined' ? document : null;
-        let swfProgramObj = null;
-        let isAs3Executable = false;
-        try {
-          if (typeof swfVm === 'string') {
-            const binStr = typeof atob === 'function' ? atob(swfVm) : '';
-            if (binStr) {
-              const bytes = new Uint8Array(binStr.length);
-              for (let bi = 0; bi < binStr.length; bi++) bytes[bi] = binStr.charCodeAt(bi);
-              const jsonStr = typeof TextDecoder !== 'undefined'
-                ? new TextDecoder('utf-8', { fatal: false }).decode(bytes)
-                : binStr;
-              swfProgramObj = JSON.parse(jsonStr);
-            }
-          } else if (typeof swfVm === 'object') {
-            swfProgramObj = swfVm;
-          }
-          isAs3Executable = Boolean(
+
+        const mountDecodedSwfProgram = (swfProgramObj) => {
+          if (this._mountGeneration !== mountGen || this._mountedContainer !== container) return;
+          const isAs3Executable = Boolean(
             swfProgramObj &&
             swfProgramObj.as3 === 1 &&
             Array.isArray(swfProgramObj.abc) &&
             swfProgramObj.abc.length > 0
           );
-        } catch (_) {}
 
-        const bootSwfVm = (RuntimeCtor) => {
-          if (this._mountGeneration !== mountGen || this._mountedContainer !== container) return;
-          this._avm1VmPending = false;
-          if (!RuntimeCtor) return;
-          if (this._avm1Vm) {
-            try { this._avm1Vm.destroy(); } catch (_) {}
-            this._avm1Vm = null;
-            this._swfVm = null;
-          }
-          try {
-            const vm = new RuntimeCtor(swfProgramObj || swfVm, {
-              engine: this,
-              doc: docRef,
-              stageSvg: stageSvgEl,
-              container
-            });
-            if (scene && vm.program) {
-              scene._swfProgram = vm.program;
+          const bootSwfVm = (RuntimeCtor) => {
+            if (this._mountGeneration !== mountGen || this._mountedContainer !== container) return;
+            this._avm1VmPending = false;
+            if (!RuntimeCtor) return;
+            if (this._avm1Vm) {
+              try { this._avm1Vm.destroy(); } catch (_) {}
+              this._avm1Vm = null;
+              this._swfVm = null;
             }
-            vm.mount(container, stageSvgEl);
-            const activeQ = this._renderQuality || this._swfQuality || 'HIGH';
-            if (typeof vm.setQuality === 'function') {
-              vm.setQuality(activeQ);
-            }
-            this._avm1Vm = vm;
-            this._swfVm = vm;
-            this.emit('avm1mounted', {
-              id: scene.id,
-              swfVer: vm.swfVer,
-              frameCount: vm.rootClip ? vm.rootClip._totalframes : 1,
-              entryFrame: (vm.program && vm.program.ef) || 1,
-              isAs3: Boolean(vm.program && vm.program.as3),
-              runtime: isAs3Executable ? 'avm2' : 'avm1'
-            });
-            if (typeof this.notifyParent === 'function') {
-              this.notifyParent({
-                type: 'MEDIA_INPUT_STATE',
-                active: true,
-                preset: scene.id,
+            try {
+              const vm = new RuntimeCtor(swfProgramObj || swfVm, {
+                engine: this,
+                doc: docRef,
+                stageSvg: stageSvgEl,
+                container
+              });
+              if (scene && vm.program) {
+                scene._swfProgram = vm.program;
+              }
+              vm.mount(container, stageSvgEl);
+              const activeQ = this._renderQuality || this._swfQuality || 'HIGH';
+              if (typeof vm.setQuality === 'function') {
+                vm.setQuality(activeQ);
+              }
+              this._avm1Vm = vm;
+              this._swfVm = vm;
+              this.emit('avm1mounted', {
+                id: scene.id,
+                swfVer: vm.swfVer,
+                frameCount: vm.rootClip ? vm.rootClip._totalframes : 1,
+                entryFrame: (vm.program && vm.program.ef) || 1,
+                isAs3: Boolean(vm.program && vm.program.as3),
                 runtime: isAs3Executable ? 'avm2' : 'avm1'
               });
+              if (typeof this.notifyParent === 'function') {
+                this.notifyParent({
+                  type: 'MEDIA_INPUT_STATE',
+                  active: true,
+                  preset: scene.id,
+                  runtime: isAs3Executable ? 'avm2' : 'avm1'
+                });
+              }
+            } catch (avmErr) {
+              console.warn(`[AST Engine] ${isAs3Executable ? 'AVM2' : 'AVM1'} Micro-VM boot fallback to declarative AST:`, avmErr);
             }
-          } catch (avmErr) {
-            console.warn(`[AST Engine] ${isAs3Executable ? 'AVM2' : 'AVM1'} Micro-VM boot fallback to declarative AST:`, avmErr);
+          };
+
+          const existingCtor = isAs3Executable
+            ? (global.ASTAVM2Runtime || (typeof window !== 'undefined' ? window.ASTAVM2Runtime : null))
+            : (global.ASTAVM1Runtime || (typeof window !== 'undefined' ? window.ASTAVM1Runtime : null));
+
+          if (existingCtor) {
+            bootSwfVm(existingCtor);
+          } else {
+            const lazy = global.ASTLazyLoader || (typeof window !== 'undefined' ? window.ASTLazyLoader : null);
+            const loaderFn = isAs3Executable ? (lazy && lazy.ensureAvm2Vm) : (lazy && lazy.ensureAvm1Vm);
+            if (typeof loaderFn === 'function') {
+              this._avm1VmPending = true;
+              loaderFn().then(bootSwfVm).catch((loadErr) => {
+                if (this._mountGeneration === mountGen) {
+                  this._avm1VmPending = false;
+                }
+                console.warn(`[AST Engine] Failed lazy-loading ${isAs3Executable ? 'ast-avm2-vm.js' : 'ast-avm1-vm.js'}:`, loadErr);
+              });
+            }
           }
         };
 
-        const existingCtor = isAs3Executable
-          ? (global.ASTAVM2Runtime || (typeof window !== 'undefined' ? window.ASTAVM2Runtime : null))
-          : (global.ASTAVM1Runtime || (typeof window !== 'undefined' ? window.ASTAVM1Runtime : null));
-
-        if (existingCtor) {
-          bootSwfVm(existingCtor);
-        } else {
-          const lazy = global.ASTLazyLoader || (typeof window !== 'undefined' ? window.ASTLazyLoader : null);
-          const loaderFn = isAs3Executable ? (lazy && lazy.ensureAvm2Vm) : (lazy && lazy.ensureAvm1Vm);
-          if (typeof loaderFn === 'function') {
-            this._avm1VmPending = true;
-            loaderFn().then(bootSwfVm).catch((loadErr) => {
-              if (this._mountGeneration === mountGen) {
-                this._avm1VmPending = false;
+        if (typeof swfVm === 'string' && swfVm.startsWith('gz:')) {
+          this._avm1VmPending = true;
+          const decodeGzipSwfPayload = async (rawGz) => {
+            const shared = global.__AST_SWF_SHARED__ || (typeof window !== 'undefined' ? window.__AST_SWF_SHARED__ : null);
+            if (shared && typeof shared.decodeSwfVmProgramAsync === 'function') {
+              return shared.decodeSwfVmProgramAsync(rawGz);
+            }
+            const b64 = rawGz.slice(3);
+            let gzBytes;
+            if (typeof Buffer !== 'undefined' && typeof Buffer.from === 'function') {
+              const buf = Buffer.from(b64, 'base64');
+              gzBytes = new Uint8Array(buf.buffer, buf.byteOffset, buf.byteLength);
+            } else {
+              const bin = atob(b64);
+              gzBytes = new Uint8Array(bin.length);
+              for (let i = 0; i < bin.length; i++) gzBytes[i] = bin.charCodeAt(i);
+            }
+            if (typeof require === 'function') {
+              try {
+                const zlib = require('node:zlib');
+                const out = zlib.gunzipSync(Buffer.from(gzBytes.buffer, gzBytes.byteOffset, gzBytes.byteLength));
+                return JSON.parse(new TextDecoder('utf-8', { fatal: false }).decode(out));
+              } catch (_) {}
+            }
+            if (typeof DecompressionStream !== 'undefined') {
+              const ds = new DecompressionStream('gzip');
+              const writer = ds.writable.getWriter();
+              const reader = ds.readable.getReader();
+              const chunks = [];
+              let totalLen = 0;
+              const writePromise = writer.write(gzBytes).then(() => writer.close()).catch(() => {});
+              while (true) {
+                const { done, value } = await reader.read();
+                if (done) break;
+                if (value && value.byteLength > 0) {
+                  chunks.push(value);
+                  totalLen += value.byteLength;
+                }
               }
-              console.warn(`[AST Engine] Failed lazy-loading ${isAs3Executable ? 'ast-avm2-vm.js' : 'ast-avm1-vm.js'}:`, loadErr);
+              await writePromise;
+              const merged = new Uint8Array(totalLen);
+              let off = 0;
+              for (let i = 0; i < chunks.length; i++) {
+                merged.set(chunks[i], off);
+                off += chunks[i].byteLength;
+              }
+              return JSON.parse(new TextDecoder('utf-8', { fatal: false }).decode(merged));
+            }
+            throw new Error('Gzip decompression unavailable.');
+          };
+
+          decodeGzipSwfPayload(swfVm)
+            .then((decodedObj) => {
+              if (this._mountGeneration !== mountGen || this._mountedContainer !== container) return;
+              mountDecodedSwfProgram(decodedObj);
+            })
+            .catch((gzErr) => {
+              if (this._mountGeneration === mountGen) this._avm1VmPending = false;
+              console.warn('[AST Engine] Failed decompressing gzip (:swf-vm) payload:', gzErr);
             });
-          }
+        } else {
+          let swfProgramObj = null;
+          try {
+            if (typeof swfVm === 'string') {
+              const binStr = typeof atob === 'function' ? atob(swfVm) : '';
+              if (binStr) {
+                const bytes = new Uint8Array(binStr.length);
+                for (let bi = 0; bi < binStr.length; bi++) bytes[bi] = binStr.charCodeAt(bi);
+                const jsonStr = typeof TextDecoder !== 'undefined'
+                  ? new TextDecoder('utf-8', { fatal: false }).decode(bytes)
+                  : binStr;
+                swfProgramObj = JSON.parse(jsonStr);
+              }
+            } else if (typeof swfVm === 'object') {
+              swfProgramObj = swfVm;
+            }
+          } catch (_) {}
+          mountDecodedSwfProgram(swfProgramObj);
         }
       }
 

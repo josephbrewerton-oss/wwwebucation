@@ -59,6 +59,12 @@
     <pattern id="cl-crt-grid" width="26" height="18" patternUnits="userSpaceOnUse">
       <path d="M 26 0 L 0 0 0 18" fill="none" stroke="#10b981" stroke-width="0.5" opacity="0.22"/>
     </pattern>
+    <filter id="cl-wire-shadow" x="-12%" y="-12%" width="124%" height="124%">
+      <feDropShadow dx="0" dy="2.2" stdDeviation="1.8" flood-color="#020617" flood-opacity="0.52"/>
+    </filter>
+    <filter id="cl-ic-shadow" x="-14%" y="-14%" width="128%" height="128%">
+      <feDropShadow dx="0" dy="2.6" stdDeviation="2.0" flood-color="#020617" flood-opacity="0.55"/>
+    </filter>
   </defs>
 
   <!-- Outer Classic 1980s Walnut Cabinet -->
