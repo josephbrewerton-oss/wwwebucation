@@ -469,7 +469,78 @@
       :start-y 300
       :speed 10
       :hp-var "p2_hp"
-      :damage 35)))`;
+      :damage 35)
+    (:skill :id "slide-deck"
+      :slides 5
+      :sync-timeline-var "slide"
+      :sync-count "{{slides}}"
+      :notes-default ""
+      (:controls (:param-hud :off) (:space-play :off))
+      (:vars
+        (:var :name "slide"     :val 0 :min 0 :max "{{maxIndex}}" :step 1)
+        (:var :name "showNotes" :val 0 :min 0 :max 1))
+      (:gestures
+        (:key       :code "ArrowLeft"        :action "step-slide" :delta -1 :count "{{slides}}" :var "slide" :tone "392")
+        (:key       :code "PageUp"           :action "step-slide" :delta -1 :count "{{slides}}" :var "slide" :tone "392")
+        (:key       :code "ArrowRight"       :action "step-slide" :delta  1 :count "{{slides}}" :var "slide" :tone "523.25")
+        (:key       :code "PageDown"         :action "step-slide" :delta  1 :count "{{slides}}" :var "slide" :tone "523.25")
+        (:key       :code "Home"             :action "goto-slide" :val 0    :count "{{slides}}" :var "slide" :tone "440")
+        (:key       :code "End"              :action "goto-slide" :val "{{maxIndex}}" :count "{{slides}}" :var "slide" :tone "587.33")
+        (:key       :code "KeyN"             :toggle-var "showNotes" :tone "493.88")
+        (:key       :code "KeyR"             :speak-var "slideText"  :tone "523.25,659.25")
+        (:clickable :target "#btn-prev-slide"   :action "step-slide" :delta -1 :count "{{slides}}" :var "slide" :tone "392")
+        (:clickable :target "#btn-next-slide"   :action "step-slide" :delta  1 :count "{{slides}}" :var "slide" :tone "523.25")
+        (:clickable :target ".slide-dot"        :action "goto-slide" :attr "data-slide" :count "{{slides}}" :var "slide" :tone "440")
+        (:clickable :target "#btn-toggle-notes" :toggle-var "showNotes" :tone "493.88")
+        (:clickable :target "#btn-read-slide"   :speak-var "slideText"  :tone "523.25,659.25")))
+    (:skill :id "hotspot-diagram"
+      :pins 5
+      :hint-default "Select any numbered hotspot to inspect its role and safety details."
+      (:controls (:param-hud :off) (:space-play :off))
+      (:vars
+        (:var :name "activePin"    :val 1 :min 1 :max "{{pins}}" :step 1)
+        (:var :name "activeTitle"  :val "Overview")
+        (:var :name "activeDetail" :val "{{hintDefault}}"))
+      (:gestures
+        (:key       :code "ArrowLeft"         :step-var "activePin" :delta -1 :hold false :tone "392")
+        (:key       :code "ArrowRight"        :step-var "activePin" :delta  1 :hold false :tone "523.25")
+        (:key       :code "KeyR"              :speak-var "pinSpeakText" :fallback-var "activeDetail" :tone "523.25,659.25")
+        (:clickable :target "#btn-prev-pin"   :step-var "activePin" :delta -1 :hold false :tone "392")
+        (:clickable :target "#btn-next-pin"   :step-var "activePin" :delta  1 :hold false :tone "523.25")
+        (:clickable :target ".hotspot-pin"    :set-var "activePin"    :from-attr "data-pin"    :tone "523.25")
+        (:clickable :target ".hotspot-pin"    :set-var "activeTitle"  :from-attr "data-title")
+        (:clickable :target ".hotspot-pin"    :set-var "activeDetail" :from-attr "data-detail" :speak-attr "data-title")
+        (:clickable :target "#btn-read-pin"   :speak-var "pinSpeakText" :fallback-var "activeDetail" :tone "523.25,659.25")
+        (:clickable :target "#btn-reset-pins" (:seq (:set-var "activePin" :val 1) (:set-var "activeTitle" :val "Overview") (:set-var "activeDetail" :val "{{hintDefault}}")))))
+    (:skill :id "scenario-quiz"
+      :questions 4
+      :sync-timeline-var "qIndex"
+      :sync-count "{{questions}}"
+      :prompt-default "Select the best response below to check your decision."
+      (:controls (:param-hud :off) (:space-play :off) (:arrow-step :off) (:num-jump :off))
+      (:vars
+        (:var :name "qIndex"      :val 0  :min 0 :max "{{maxIndex}}" :step 1)
+        (:var :name "selectedOpt" :val -1 :min -1 :max 4)
+        (:var :name "answered"    :val 0  :min 0 :max 1)
+        (:var :name "isCorrect"   :val 0  :min 0 :max 1)
+        (:var :name "score"       :val 0  :min 0 :max "{{questions}}")
+        (:var :name "completed"   :val 0  :min 0 :max "{{questions}}")
+        (:var :name "feedback"    :val "{{promptDefault}}"))
+      (:gestures
+        (:clickable :target ".choice-correct" :if "(= answered 0)" :step-var "score" :delta 1 :hold false :tone "523.25,659.25")
+        (:clickable :target ".choice-wrong"   :if "(= answered 0)" :tone "220")
+        (:clickable :target ".choice-btn"     :if "(= answered 0)" :set-var "selectedOpt" :from-attr "data-opt")
+        (:clickable :target ".choice-btn"     :if "(= answered 0)" :set-var "isCorrect"   :from-attr "data-correct")
+        (:clickable :target ".choice-btn"     :if "(= answered 0)" :set-var "feedback"    :from-attr "data-feedback" :speak-attr "data-feedback")
+        (:clickable :target ".choice-btn"     :if "(= answered 0)" :step-var "completed"  :delta 1 :hold false)
+        (:clickable :target ".choice-btn"     :if "(= answered 0)" :set-var "answered"    :val 1)
+        (:clickable :target "#btn-next-q"     :action "step-slide" :delta 1 :count "{{questions}}" :var "qIndex" :reset-var "feedback" :reset-val "{{promptDefault}}" :tone "440")
+        (:clickable :target "#btn-next-q"     (:seq (:set-var "answered" :val 0) (:set-var "selectedOpt" :val -1) (:set-var "isCorrect" :val 0)))
+        (:clickable :target "#btn-prev-q"     :action "step-slide" :delta -1 :count "{{questions}}" :var "qIndex" :reset-var "feedback" :reset-val "{{promptDefault}}" :tone "392")
+        (:clickable :target "#btn-prev-q"     (:seq (:set-var "answered" :val 0) (:set-var "selectedOpt" :val -1) (:set-var "isCorrect" :val 0)))
+        (:clickable :target "#btn-read-q"     :speak-var "questionText" :tone "523.25,659.25")
+        (:clickable :target "#btn-reset-quiz" :action "goto-slide" :val 0 :count "{{questions}}" :var "qIndex" :reset-var "feedback" :reset-val "{{promptDefault}}" :tone "330")
+        (:clickable :target "#btn-reset-quiz" (:seq (:set-var "score" :val 0) (:set-var "completed" :val 0) (:set-var "answered" :val 0) (:set-var "selectedOpt" :val -1) (:set-var "isCorrect" :val 0))))))`;
 
   // Resolve script base URL at load time so player-gestures.ast can be fetched reliably
   const PROFILE_SCRIPT_BASE_URL = (() => {
@@ -744,13 +815,17 @@
         resolved[camel] = v;
       }
     });
-    if (resolved.pages !== undefined) {
-      const pagesNum = Number(resolved.pages);
-      if (Number.isFinite(pagesNum) && pagesNum >= 1) {
-        const roundedPages = Math.round(pagesNum);
-        resolved.pages = roundedPages;
+    const countKey =
+      resolved.pages !== undefined ? 'pages' :
+      resolved.slides !== undefined ? 'slides' :
+      resolved.questions !== undefined ? 'questions' : null;
+    if (countKey) {
+      const countNum = Number(resolved[countKey]);
+      if (Number.isFinite(countNum) && countNum >= 1) {
+        const roundedCount = Math.round(countNum);
+        resolved[countKey] = roundedCount;
         if (resolved.maxIndex === undefined && resolved['max-index'] === undefined) {
-          const maxIdx = Math.max(1, roundedPages - 1);
+          const maxIdx = Math.max(1, roundedCount - 1);
           resolved.maxIndex = maxIdx;
           resolved['max-index'] = maxIdx;
         }

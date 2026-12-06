@@ -110,7 +110,7 @@ export function renderDevStudioDrawer(props: DevStudioDrawerProps): HTMLElement 
     { id: 'svg', label: '🎨 Raw SVG Source' },
     { id: 'ast', label: '⚡ AST Expressions' },
     { id: 'inspector', label: '🎯 Live Inspector' },
-    { id: 'templates', label: '🚀 Scratchpad Templates' },
+    { id: 'templates', label: '🧩 Skill Templates' },
     { id: 'swf', label: '📦 SWF / Flash Importer', title: 'Transpile legacy Adobe Flash (.swf) into modern SVG + AST vectors' },
     { id: 'phet', label: '⚛️ HTML5 Sim Importer', title: 'Transpile standalone HTML5 simulations into lightweight 3.5 KB AST S-Expressions' },
   ];
@@ -248,63 +248,106 @@ export function renderDevStudioDrawer(props: DevStudioDrawerProps): HTMLElement 
     astWrap.appendChild(textarea);
     contentArea.appendChild(astWrap);
   } else if (studioTab === 'templates') {
-    const tmplGrid = document.createElement('div');
-    tmplGrid.style.cssText = 'display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 10px;';
+    const tmplHost = document.createElement('div');
+    tmplHost.innerHTML = `<div style="padding: 0.75rem; color: var(--stj-text-muted, #94a3b8); font-size: 0.78rem;">Loading Skill &amp; Template Library…</div>`;
+    contentArea.appendChild(tmplHost);
 
-    const tmpls = [
-      {
-        title: '🪐 Orbital Gravity & Vector Physics',
-        desc: 'Direct simulation of Keplerian planetary orbital motion and gravitational velocity vector tangent lines.',
-        svg: `<svg viewBox="0 0 800 480" xmlns="http://www.w3.org/2000/svg"><circle cx="400" cy="240" r="32" fill="#fbbf24" filter="url(#glow)" /><circle id="planet-body" cx="400" cy="80" r="14" fill="#38bdf8" /><line id="velocity-vector" x1="400" y1="80" x2="450" y2="80" stroke="#f43f5e" stroke-width="3" /><text id="velocity-label" x="400" y="50" fill="#f8fafc" font-size="14" font-weight="bold" text-anchor="middle">v = 29.8 km/s</text></svg>`,
-        ast: `(:scene :id "orbital-physics" :title "Orbital Mechanics" :stage "KS4 ASTRONOMY" :duration 6.0 (:keyframes ((:t 0.00 :title "Aphelion" :rule "Minimum orbital velocity") (:t 0.50 :title "Perihelion" :rule "Maximum gravitational acceleration"))) (:bindings ((:target "#planet-body" :attr "cx" :expr "400 + Math.cos(t * Math.PI * 2) * 220") (:target "#planet-body" :attr "cy" :expr "240 + Math.sin(t * Math.PI * 2) * 140") (:target "#velocity-vector" :attr "x1" :expr "400 + Math.cos(t * Math.PI * 2) * 220") (:target "#velocity-vector" :attr "y1" :expr "240 + Math.sin(t * Math.PI * 2) * 140") (:target "#velocity-vector" :attr "x2" :expr "400 + Math.cos(t * Math.PI * 2) * 220 - Math.sin(t * Math.PI * 2) * 60") (:target "#velocity-vector" :attr "y2" :expr "240 + Math.sin(t * Math.PI * 2) * 140 + Math.cos(t * Math.PI * 2) * 60") (:target "#velocity-label" :attr "textContent" :expr "'Orbital speed: ' + (29.8 + Math.cos(t * Math.PI * 2) * 5).toFixed(1) + ' km/s'"))))`,
-      },
-      {
-        title: '🌊 Harmonic Wave',
-        desc: 'Continuous wave motion demonstrating frequency, amplitude, and crests.',
-        svg: `<svg viewBox="0 0 800 480" xmlns="http://www.w3.org/2000/svg"><line x1="100" y1="240" x2="700" y2="240" stroke="#334155" stroke-width="2" /><path id="harmonic-wave" d="M 100 240 Q 250 140 400 240 T 700 240" fill="none" stroke="#38bdf8" stroke-width="4" /><circle id="wave-tracer" cx="400" cy="240" r="10" fill="#f43f5e" filter="url(#glow)" /><text id="wave-label" x="400" y="80" fill="#38bdf8" font-size="20" font-weight="bold" text-anchor="middle">y = A · sin(ωt + φ)</text></svg>`,
-        ast: `(:scene :id "sine-wave" :title "Harmonic Sine Wave" :stage "KS4 PHYSICS" :duration 4.0 (:keyframes ((:t 0.00 :title "Initial Phase" :rule "Zero displacement at origin") (:t 0.25 :title "Crest Amplitude" :rule "Maximum positive displacement +A"))) (:bindings ((:target "#wave-tracer" :attr "cy" :expr "240 - Math.sin(t * Math.PI * 2) * 90") (:target "#wave-tracer" :attr "cx" :expr "100 + (t * 600)") (:target "#wave-label" :attr "textContent" :expr "'Displacement y = ' + (Math.sin(t * Math.PI * 2) * 10).toFixed(1) + ' cm'"))))`,
-      },
-      {
-        title: '⏱️ Harmonic Pendulum',
-        desc: 'Conservation of energy demonstrating kinetic vs potential oscillation.',
-        svg: `<svg viewBox="0 0 800 480" xmlns="http://www.w3.org/2000/svg"><circle cx="400" cy="80" r="6" fill="#64748b" /><line id="pendulum-rod" x1="400" y1="80" x2="400" y2="340" stroke="#94a3b8" stroke-width="3" /><circle id="pendulum-bob" cx="400" cy="340" r="28" fill="#10b981" stroke="#34d399" stroke-width="2" /><text id="energy-txt" x="400" y="420" fill="#34d399" font-size="16" font-weight="bold" text-anchor="middle">E = Ep + Ek</text></svg>`,
-        ast: `(:scene :id "physics-pendulum" :title "Harmonic Pendulum" :stage "KS3 PHYSICS" :duration 3.0 (:keyframes ((:t 0.00 :title "Max Left Amplitude" :rule "Ep is maximal, Ek = 0") (:t 0.25 :title "Equilibrium Pass" :rule "Ek is maximal at center, Ep is minimum"))) (:bindings ((:target "#pendulum-rod" :attr "transform" :expr "'rotate(' + (Math.sin(t * Math.PI * 2) * 40) + ' 400 80)'") (:target "#pendulum-bob" :attr "transform" :expr "'rotate(' + (Math.sin(t * Math.PI * 2) * 40) + ' 400 80)'") (:target "#energy-txt" :attr "textContent" :expr "'Potential Energy: ' + (Math.abs(Math.sin(t * Math.PI * 2)) * 100).toFixed(0) + '% | Kinetic: ' + ((1 - Math.abs(Math.sin(t * Math.PI * 2))) * 100).toFixed(0) + '%'"))))`,
-      },
-    ];
+    import('../../services/skillTemplateRegistry')
+      .then(({ SKILL_TEMPLATE_CATALOG, LOW_LEVEL_SKILLS, compileStarterTemplate }) => {
+        tmplHost.innerHTML = '';
 
-    tmpls.forEach((tmpl) => {
-      const card = document.createElement('div');
-      card.style.cssText = `
-        background: var(--stj-canvas, #090d16);
-        border: 1px solid var(--stj-border, #334155);
-        padding: 12px;
-        border-radius: var(--stj-radius-sm, 6px);
-        display: flex;
-        flex-direction: column;
-        justify-content: space-between;
-      `;
-      card.innerHTML = `
-        <div>
-          <h5 style="margin: 0 0 4px; font-size: 0.85rem; color: var(--stj-text, #f8fafc);">${tmpl.title}</h5>
-          <p style="margin: 0; font-size: 0.75rem; color: var(--stj-text-muted, #94a3b8);">${tmpl.desc}</p>
-        </div>
-      `;
-      const loadBtn = document.createElement('button');
-      loadBtn.type = 'button';
-      loadBtn.className = 'stj-btn stj-btn-primary stj-btn-sm';
-      loadBtn.style.cssText = 'margin-top: 10px; font-size: 0.74rem; cursor: pointer;';
-      loadBtn.textContent = 'Load Template ➜';
-      loadBtn.onclick = () => {
-        postToPlayer({ type: 'HOT_RELOAD_SVG', svg: tmpl.svg });
-        postToPlayer({ type: 'HOT_RELOAD_AST', ast: tmpl.ast });
-        setHotReloadFlash(true);
-        setTimeout(() => setHotReloadFlash(false), 2000);
-      };
-      card.appendChild(loadBtn);
-      tmplGrid.appendChild(card);
-    });
+        const headerNote = document.createElement('div');
+        headerNote.style.cssText =
+          'display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:10px; padding:8px 10px; border-radius:6px; background:#090d16; border:1px solid #1e293b; font-size:0.75rem; color:#cbd5e1;';
+        headerNote.innerHTML = `
+          <span><strong>Reuse-First Library:</strong> Click any pre-written skill template to hot-reload onto stage &amp; populate the SVG/AST editors (saves 75–85% AI tokens).</span>
+          <code style="color:#7dd3fc; font-size:0.72rem;">/manifests/skill-templates.ast</code>
+        `;
+        tmplHost.appendChild(headerNote);
 
-    contentArea.appendChild(tmplGrid);
+        const tmplGrid = document.createElement('div');
+        tmplGrid.style.cssText = 'display: grid; grid-template-columns: repeat(auto-fit, minmax(235px, 1fr)); gap: 10px;';
+
+        SKILL_TEMPLATE_CATALOG.forEach((tmpl) => {
+          const card = document.createElement('div');
+          card.style.cssText = `
+            background: var(--stj-canvas, #090d16);
+            border: 1px solid var(--stj-border, #334155);
+            padding: 11px;
+            border-radius: var(--stj-radius-sm, 6px);
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            gap: 8px;
+          `;
+          card.innerHTML = `
+            <div>
+              <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; margin-bottom:4px;">
+                <h5 style="margin: 0; font-size: 0.84rem; color: var(--stj-text, #f8fafc);">${tmpl.icon} ${tmpl.label}</h5>
+                <span style="font-size:0.65rem; font-weight:800; color:#38bdf8; background:#0c2440; padding:2px 6px; border-radius:999px;">${tmpl.category}</span>
+              </div>
+              <p style="margin: 0 0 6px; font-size: 0.73rem; color: var(--stj-text-muted, #94a3b8); line-height:1.4;">${tmpl.bestFor}</p>
+              <code style="display:block; font-size:0.69rem; color:#7dd3fc; background:#020617; padding:4px 6px; border-radius:4px; overflow-x:auto; white-space:nowrap;">${tmpl.useSkillSnippet}</code>
+            </div>
+          `;
+
+          const btnRow = document.createElement('div');
+          btnRow.style.cssText = 'display:flex; gap:6px; align-items:center;';
+
+          const loadBtn = document.createElement('button');
+          loadBtn.type = 'button';
+          loadBtn.className = 'stj-btn stj-btn-primary stj-btn-sm';
+          loadBtn.style.cssText = 'flex:1; font-size: 0.72rem; cursor: pointer;';
+          loadBtn.textContent = 'Load Template ➜';
+          loadBtn.onclick = () => {
+            const compiled = compileStarterTemplate(tmpl.kind);
+            setCustomSvgCode(compiled.svgText);
+            setCustomAstCode(compiled.astText);
+            postToPlayer({ type: 'HOT_RELOAD_SVG', svg: compiled.svgText });
+            postToPlayer({ type: 'HOT_RELOAD_AST', ast: compiled.astText });
+            setHotReloadFlash(true);
+            setTimeout(() => setHotReloadFlash(false), 2000);
+          };
+
+          const copyBtn = document.createElement('button');
+          copyBtn.type = 'button';
+          copyBtn.className = 'stj-btn stj-btn-ghost stj-btn-sm';
+          copyBtn.style.cssText = 'font-size: 0.7rem; cursor: pointer;';
+          copyBtn.textContent = '📋 Skill';
+          copyBtn.title = 'Copy (:use-skill ...) snippet';
+          copyBtn.onclick = () => {
+            navigator.clipboard?.writeText(tmpl.useSkillSnippet).catch(() => {});
+            copyBtn.textContent = '✓ Copied';
+            setTimeout(() => { copyBtn.textContent = '📋 Skill'; }, 1400);
+          };
+
+          btnRow.appendChild(loadBtn);
+          btnRow.appendChild(copyBtn);
+          card.appendChild(btnRow);
+          tmplGrid.appendChild(card);
+        });
+
+        tmplHost.appendChild(tmplGrid);
+
+        // Low-level composable skills reference strip
+        const refDetails = document.createElement('details');
+        refDetails.style.cssText = 'margin-top:10px; background:#090d16; border:1px solid #334155; border-radius:6px; padding:8px 10px;';
+        refDetails.innerHTML = `
+          <summary style="cursor:pointer; font-size:0.75rem; font-weight:700; color:#7dd3fc;">
+            ⚙️ Composable Low-Level Engine Skills (${LOW_LEVEL_SKILLS.length} built-in)
+          </summary>
+          <div style="display:grid; gap:5px; margin-top:8px;">
+            ${LOW_LEVEL_SKILLS.map(
+              (sk) =>
+                `<div style="display:flex; justify-content:space-between; gap:8px; flex-wrap:wrap; font-size:0.71rem; padding:4px 6px; background:#020617; border-radius:4px;"><code style="color:#38bdf8;">${sk.snippet}</code><span style="color:#94a3b8;">${sk.purpose}</span></div>`
+            ).join('')}
+          </div>
+        `;
+        tmplHost.appendChild(refDetails);
+      })
+      .catch(() => {
+        tmplHost.innerHTML = `<div style="padding: 0.75rem; color: #f87171; font-size: 0.78rem;">Failed to load Skill &amp; Template Library.</div>`;
+      });
   } else if (studioTab === 'swf') {
     const swfHost = document.createElement('div');
     swfHost.innerHTML = `<div style="padding: 1rem; color: var(--stj-text-muted, #94a3b8); font-size: 0.78rem;">Loading SWF Transpiler…</div>`;

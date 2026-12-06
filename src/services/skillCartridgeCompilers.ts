@@ -12,7 +12,67 @@
  *  3. Phonics Storybook -> (:use-skill "storybook-reader") with clickable .book-word tiles
  */
 
-export type SkillCartridgeKind = 'crossword' | 'drag-bucket' | 'drag-order' | 'storybook';
+export type SkillCartridgeKind =
+  | 'slide-deck'
+  | 'hotspot-diagram'
+  | 'scenario-quiz'
+  | 'crossword'
+  | 'drag-bucket'
+  | 'drag-order'
+  | 'storybook';
+
+export interface SlideDeckSlideInput {
+  heading: string;
+  subtitle?: string;
+  bullets: string[];
+  callout?: string;
+  notes?: string;
+  badge?: string;
+}
+
+export interface SlideDeckCartridgeSpec {
+  kind: 'slide-deck';
+  id?: string;
+  title: string;
+  stage: string;
+  slides: SlideDeckSlideInput[];
+}
+
+export interface HotspotPinInput {
+  label: string;
+  detail: string;
+  x?: number;
+  y?: number;
+  tag?: string;
+}
+
+export interface HotspotDiagramCartridgeSpec {
+  kind: 'hotspot-diagram';
+  id?: string;
+  title: string;
+  stage: string;
+  subtitle?: string;
+  motif?: 'safety' | 'architecture' | 'machinery' | 'generic';
+  pins: HotspotPinInput[];
+}
+
+export interface ScenarioQuestionInput {
+  situation: string;
+  options: Array<{
+    label: string;
+    correct: boolean;
+    feedback: string;
+  }>;
+}
+
+export interface ScenarioQuizCartridgeSpec {
+  kind: 'scenario-quiz';
+  id?: string;
+  title: string;
+  stage: string;
+  subtitle?: string;
+  questions: ScenarioQuestionInput[];
+}
 
 export interface CrosswordWordInput {
   word: string;
@@ -70,6 +130,9 @@ export interface StorybookCartridgeSpec {
 }
 
 export type AnySkillCartridgeSpec =
+  | SlideDeckCartridgeSpec
+  | HotspotDiagramCartridgeSpec
+  | ScenarioQuizCartridgeSpec
   | CrosswordCartridgeSpec
   | DragMatchCartridgeSpec
   | StorybookCartridgeSpec;
@@ -93,7 +156,7 @@ export function slugifyCartridgeId(raw: string, prefix: string): string {
     .replace(/^-+|-+$/g, '')
     .slice(0, 38);
   if (!clean) return `${prefix}-${Date.now().toString(36)}`;
-  if (/^(?:cw|xword|sort|order|book|reader|it)-/.test(clean)) return clean;
+  if (/^(?:cw|xword|sort|order|book|reader|it|deck|hot|drill)-/.test(clean)) return clean;
   return `${prefix}-${clean}`;
 }
 
@@ -905,7 +968,614 @@ ${dotSvgs.join('\n')}
   };
 }
 
+// =============================================================================
+// 4. DETERMINISTIC INTERACTIVE SLIDE DECK COMPILER (:use-skill "slide-deck")
+// =============================================================================
+
+function wrapSvgTextLines(raw: string, maxChars: number, maxLines: number): string[] {
+  const words = String(raw || '').trim().split(/\s+/).filter(Boolean);
+  if (words.length === 0) return [];
+  const lines: string[] = [];
+  let cur = '';
+  for (const w of words) {
+    const next = cur ? `${cur} ${w}` : w;
+    if (next.length > maxChars && cur) {
+      lines.push(cur);
+      cur = w;
+      if (lines.length >= maxLines - 1) break;
+    } else {
+      cur = next;
+    }
+  }
+  if (cur && lines.length < maxLines) lines.push(cur);
+  if (lines.length === maxLines && words.join(' ').length > lines.join(' ').length + 3) {
+    const last = lines[maxLines - 1];
+    lines[maxLines - 1] = last.length > maxChars - 1 ? `${last.slice(0, maxChars - 1)}…` : `${last}…`;
+  }
+  return lines;
+}
+
+export function compileSlideDeckCartridge(spec: SlideDeckCartridgeSpec): CompiledSkillCartridge {
+  const id = spec.id ? slugifyCartridgeId(spec.id, 'deck') : slugifyCartridgeId(spec.title, 'deck');
+  const title = (spec.title || 'Interactive Briefing Deck').trim().slice(0, 72);
+  const stage = (spec.stage || 'PRESENTATION DECK').trim().toUpperCase().slice(0, 32);
+  const slides = (spec.slides || []).slice(0, 8);
+  if (slides.length === 0) {
+    slides.push(
+      {
+        heading: 'Executive Overview',
+        subtitle: 'Core objectives and operational standards',
+        bullets: [
+          'Standardise procedures with a single offline-ready interactive deck',
+          'Use arrow keys, slide dots, or Read Aloud for consistent delivery',
+          'Press N or click Notes anytime to reveal presenter guidance',
+        ],
+        callout: 'Key Metric: < 10 KB offline cartridge with zero cloud dependencies',
+        notes: 'Welcome participants and outline the core objectives for this briefing.',
+        badge: 'OVERVIEW',
+      },
+      {
+        heading: 'Standard Operating Steps',
+        subtitle: 'Follow each stage in sequence before signing off',
+        bullets: [
+          'Verify equipment readiness and clear access routes before starting',
+          'Log anomalies immediately using the designated escalation channel',
+          'Confirm completion checks with the shift supervisor',
+        ],
+        callout: 'Tip: Toggle the whiteboard pen (W) to annotate directly on any slide',
+        notes: 'Walk through the three operational checkpoints and invite questions.',
+        badge: 'PROCEDURE',
+      }
+    );
+  }
+  const n = slides.length;
+
+  let slideTextExpr = `'${escLispSingle(`${slides[n - 1].heading}. ${(slides[n - 1].bullets || []).join('. ')}`)}'`;
+  let slideNotesExpr = `'${escLispSingle(slides[n - 1].notes || slides[n - 1].callout || 'Use arrow keys or Next to step through this deck.')}'`;
+  for (let i = n - 2; i >= 0; i--) {
+    const s = slides[i];
+    const spoken = `${s.heading}. ${s.subtitle ? `${s.subtitle}. ` : ''}${(s.bullets || []).join('. ')}`;
+    const note = s.notes || s.callout || `Presenter guidance for slide ${i + 1}: ${s.heading}.`;
+    slideTextExpr = `(if (= (round slide) ${i}) '${escLispSingle(spoken)}' ${slideTextExpr})`;
+    slideNotesExpr = `(if (= (round slide) ${i}) '${escLispSingle(note)}' ${slideNotesExpr})`;
+  }
+
+  const slideBindings: string[] = [];
+  const subtitles: string[] = [];
+  const keyframes: string[] = [];
+  const slideSvgs: string[] = [];
+  const dotSvgs: string[] = [];
+
+  for (let i = 0; i < n; i++) {
+    const sl = slides[i];
+    const accent = PALETTE[i % PALETTE.length];
+    const startT = (i / n).toFixed(2);
+    const endT = ((i + 1) / n).toFixed(2);
+    const keyT = n > 1 ? (i / (n - 1)).toFixed(2) : '0.00';
+
+    subtitles.push(`    (:start ${startT} :end ${endT} :en "${escAst(`${sl.heading}: ${(sl.bullets || []).slice(0, 2).join('; ')}`)}")`);
+    keyframes.push(`    (:t ${keyT} :title "${escAst(sl.heading)}" :rule "${escAst(sl.subtitle || sl.callout || sl.heading)}")`);
+    slideBindings.push(
+      `    (:target "#slide-${i}"     :attr "display" :expr "(if (= (round slide) ${i}) 'inline' 'none')")`,
+      `    (:target "#slide-dot-${i}" :attr "fill"    :expr "(if (= (round slide) ${i}) '#38bdf8' '#334155')")`,
+      `    (:target "#slide-dot-${i}" :attr "r"       :expr "(if (= (round slide) ${i}) '7' '5')")`
+    );
+
+    const dotX = Math.round(400 - ((n - 1) * 24) / 2 + i * 24);
+    dotSvgs.push(
+      `  <circle id="slide-dot-${i}" class="slide-dot" data-slide="${i}" cx="${dotX}" cy="456" r="${i === 0 ? 7 : 5}" fill="${i === 0 ? '#38bdf8' : '#334155'}" stroke="#0f172a" stroke-width="1.2" role="button" tabindex="0" style="cursor:pointer"/>`
+    );
+
+    const bullets = (sl.bullets || []).slice(0, 4);
+    const bulletRows = bullets.map((b, bIdx) => {
+      const by = 166 + bIdx * 48;
+      const lines = wrapSvgTextLines(b, 64, 2);
+      const tspans = lines
+        .map((ln, lIdx) => `<tspan x="74" dy="${lIdx === 0 ? 0 : 17}">${escXml(ln)}</tspan>`)
+        .join('');
+      return (
+        `    <g>` +
+        `<rect x="44" y="${by - 18}" width="712" height="40" rx="8" fill="#0b1526" stroke="#1e293b" stroke-width="1.1"/>` +
+        `<circle cx="60" cy="${by + 2}" r="4.5" fill="${accent}"/>` +
+        `<text x="74" y="${lines.length > 1 ? by - 2 : by + 6}" font-family="system-ui,-apple-system,sans-serif" font-size="13.5" font-weight="600" fill="#e2e8f0">${tspans}</text>` +
+        `</g>`
+      );
+    });
+
+    const calloutSvg = sl.callout
+      ? `    <rect x="44" y="362" width="712" height="40" rx="9" fill="#0c2440" stroke="${accent}" stroke-width="1.4"/>` +
+        `<text x="60" y="387" font-family="system-ui,-apple-system,sans-serif" font-size="12.5" font-weight="800" fill="#f8fafc">★ ${escXml(sl.callout.slice(0, 84))}</text>`
+      : '';
+
+    const badgeText = (sl.badge || `SLIDE ${i + 1}`).toUpperCase().slice(0, 18);
+    slideSvgs.push(`  <g id="slide-${i}" display="${i === 0 ? 'inline' : 'none'}">
+    <rect x="24" y="64" width="752" height="354" rx="14" fill="#0f172a" stroke="#1e293b" stroke-width="1.5"/>
+    <rect x="24" y="64" width="752" height="6" rx="3" fill="${accent}"/>
+    <rect x="44" y="84" width="${Math.max(76, badgeText.length * 8 + 22)}" height="22" rx="6" fill="${accent}" fill-opacity="0.18" stroke="${accent}" stroke-width="1"/>
+    <text x="${44 + Math.max(76, badgeText.length * 8 + 22) / 2}" y="99" text-anchor="middle" font-family="system-ui,-apple-system,sans-serif" font-size="10" font-weight="900" fill="${accent}" letter-spacing="0.6">${escXml(badgeText)}</text>
+    <text x="44" y="132" font-family="system-ui,-apple-system,sans-serif" font-size="22" font-weight="900" fill="#f8fafc">${escXml(sl.heading.slice(0, 56))}</text>
+    ${sl.subtitle ? `<text x="44" y="150" font-family="system-ui,-apple-system,sans-serif" font-size="12" font-weight="600" fill="#94a3b8">${escXml(sl.subtitle.slice(0, 86))}</text>` : ''}
+${bulletRows.join('\n')}
+${calloutSvg}
+  </g>`);
+  }
+
+  const astText = `;; ${escAst(title)} — Generated Zero-JS Slide Deck Cartridge
+(:scene :id "${escAst(id)}"
+  :title "${escAst(title)}"
+  :stage "${escAst(stage)}"
+  :type "Slide"
+  :duration ${n * 4}
+
+  (:use-skill "slide-deck" :slides ${n})
+
+  (:computed
+    (:name "slideText"  :expr "${slideTextExpr}")
+    (:name "slideNotes" :expr "${slideNotesExpr}"))
+
+  (:subtitles
+${subtitles.join('\n')})
+
+  (:keyframes
+${keyframes.join('\n')})
+
+  (:bindings
+${slideBindings.join('\n')}
+    (:target "#deck-slide-num"   :text "(concat 'Slide ' (+ (round slide) 1) ' of ${n}')")
+    (:target "#deck-prog-bar"    :attr "width" :expr "(* (/ (+ (round slide) 1) ${n}) 200)")
+    (:target "#deck-notes-panel" :attr "display" :expr "(if (> showNotes 0) 'inline' 'none')")
+    (:target "#deck-notes-text"  :text "(str slideNotes)")
+    (:target "#btn-notes-txt"    :text "(if (> showNotes 0) '📝 Notes: ON' '📝 Notes')"))
+)
+`;
+
+  const svgText = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 480" width="800" height="480" role="img" aria-label="${escXml(title)}">
+  <defs>
+    <linearGradient id="bg-deck-gen" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#07111f"/>
+      <stop offset="100%" stop-color="#0f172a"/>
+    </linearGradient>
+  </defs>
+  <rect x="0" y="0" width="800" height="480" fill="url(#bg-deck-gen)"/>
+  <rect x="0" y="0" width="800" height="48" fill="#0b1526" stroke="#1e293b" stroke-width="1"/>
+  <text x="18" y="21" font-family="system-ui,-apple-system,sans-serif" font-size="14" font-weight="900" fill="#f8fafc" letter-spacing="0.5">${escXml(title.toUpperCase())}</text>
+  <text x="18" y="38" font-family="system-ui,-apple-system,sans-serif" font-size="10" font-weight="700" fill="#94a3b8">${escXml(stage)} • Arrow keys to step • N for Notes • R to Read Aloud</text>
+
+  <text id="deck-slide-num" x="782" y="19" text-anchor="end" font-family="system-ui,-apple-system,sans-serif" font-size="11.5" font-weight="800" fill="#38bdf8">Slide 1 of ${n}</text>
+  <rect x="582" y="27" width="200" height="8" rx="4" fill="#1e293b" stroke="#334155" stroke-width="1"/>
+  <rect id="deck-prog-bar" x="582" y="27" width="${Math.round(200 / n)}" height="8" rx="4" fill="#38bdf8"/>
+
+${slideSvgs.join('\n')}
+
+  <!-- Presenter Notes Overlay (Toggled by #btn-toggle-notes or N) -->
+  <g id="deck-notes-panel" display="none">
+    <rect x="36" y="356" width="728" height="58" rx="10" fill="#020617" fill-opacity="0.96" stroke="#38bdf8" stroke-width="1.6"/>
+    <text x="52" y="375" font-family="system-ui,-apple-system,sans-serif" font-size="10" font-weight="900" fill="#38bdf8" letter-spacing="0.6">PRESENTER NOTES</text>
+    <text id="deck-notes-text" x="52" y="396" font-family="system-ui,-apple-system,sans-serif" font-size="12" font-weight="600" fill="#e2e8f0">Presenter guidance appears here.</text>
+  </g>
+
+  <!-- Uniform Footer Navigation Bar -->
+  <rect x="0" y="432" width="800" height="48" fill="#0b1526" stroke="#1e293b" stroke-width="1"/>
+  <g id="btn-prev-slide" role="button" tabindex="0" style="cursor:pointer">
+    <rect x="18" y="440" width="96" height="32" rx="7" fill="#1e293b" stroke="#475569" stroke-width="1.2"/>
+    <text x="66" y="460" text-anchor="middle" font-family="system-ui,-apple-system,sans-serif" font-size="11.5" font-weight="800" fill="#f8fafc" pointer-events="none">◀ Prev</text>
+  </g>
+  <g id="btn-read-slide" role="button" tabindex="0" style="cursor:pointer">
+    <rect x="122" y="440" width="108" height="32" rx="7" fill="#059669" stroke="#34d399" stroke-width="1.2"/>
+    <text x="176" y="460" text-anchor="middle" font-family="system-ui,-apple-system,sans-serif" font-size="11.5" font-weight="800" fill="#ffffff" pointer-events="none">🔊 Read</text>
+  </g>
+${dotSvgs.join('\n')}
+  <g id="btn-toggle-notes" role="button" tabindex="0" style="cursor:pointer">
+    <rect x="556" y="440" width="118" height="32" rx="7" fill="#1e293b" stroke="#475569" stroke-width="1.2"/>
+    <text id="btn-notes-txt" x="615" y="460" text-anchor="middle" font-family="system-ui,-apple-system,sans-serif" font-size="11" font-weight="800" fill="#e2e8f0" pointer-events="none">📝 Notes</text>
+  </g>
+  <g id="btn-next-slide" role="button" tabindex="0" style="cursor:pointer">
+    <rect x="682" y="440" width="100" height="32" rx="7" fill="#0284c7" stroke="#38bdf8" stroke-width="1.2"/>
+    <text x="732" y="460" text-anchor="middle" font-family="system-ui,-apple-system,sans-serif" font-size="11.5" font-weight="800" fill="#ffffff" pointer-events="none">Next ▶</text>
+  </g>
+</svg>
+`;
+
+  return {
+    id,
+    title,
+    stage,
+    kind: 'slide-deck',
+    astText,
+    svgText,
+    stats: `${n} interactive slides • speaker notes • TTS & keyboard nav`,
+  };
+}
+
+// =============================================================================
+// 5. DETERMINISTIC HOTSPOT DIAGRAM INSPECTOR COMPILER (:use-skill "hotspot-diagram")
+// =============================================================================
+
+function buildDiagramBackdropSvg(motif: HotspotDiagramCartridgeSpec['motif']): string {
+  if (motif === 'safety') {
+    return `  <!-- Workplace / Safety Floorplan Schematic -->
+  <rect x="26" y="72" width="430" height="340" rx="12" fill="#0b1526" stroke="#1e293b" stroke-width="1.4"/>
+  <rect x="44" y="92" width="394" height="300" rx="6" fill="#091322" stroke="#334155" stroke-width="1.5" stroke-dasharray="6 4"/>
+  <rect x="62" y="110" width="150" height="110" rx="6" fill="#1e293b" fill-opacity="0.45" stroke="#475569" stroke-width="1.2"/>
+  <text x="137" y="170" text-anchor="middle" font-family="system-ui,sans-serif" font-size="11" font-weight="800" fill="#64748b">OPERATIONS BAY</text>
+  <rect x="236" y="110" width="184" height="110" rx="6" fill="#1e293b" fill-opacity="0.45" stroke="#475569" stroke-width="1.2"/>
+  <text x="328" y="170" text-anchor="middle" font-family="system-ui,sans-serif" font-size="11" font-weight="800" fill="#64748b">CONTROL &amp; STORAGE</text>
+  <rect x="62" y="242" width="358" height="44" rx="6" fill="#065f46" fill-opacity="0.22" stroke="#10b981" stroke-width="1.2"/>
+  <text x="241" y="268" text-anchor="middle" font-family="system-ui,sans-serif" font-size="10.5" font-weight="800" fill="#34d399" letter-spacing="1">CLEAR ESCAPE CORRIDOR → MUSTER POINT</text>
+  <rect x="62" y="304" width="358" height="72" rx="6" fill="#1e293b" fill-opacity="0.35" stroke="#475569" stroke-width="1.2"/>
+  <text x="241" y="344" text-anchor="middle" font-family="system-ui,sans-serif" font-size="10.5" font-weight="800" fill="#64748b">LOADING &amp; ACCESS PERIMETER</text>`;
+  }
+  if (motif === 'architecture') {
+    return `  <!-- Layered System Architecture Schematic -->
+  <rect x="26" y="72" width="430" height="340" rx="12" fill="#0b1526" stroke="#1e293b" stroke-width="1.4"/>
+  <line x1="241" y1="115" x2="241" y2="365" stroke="#38bdf8" stroke-width="2" stroke-dasharray="5 5" opacity="0.5"/>
+  <line x1="118" y1="240" x2="364" y2="240" stroke="#10b981" stroke-width="2" stroke-dasharray="5 5" opacity="0.5"/>
+  <rect x="76" y="96" width="330" height="58" rx="9" fill="#0c2440" stroke="#38bdf8" stroke-width="1.3"/>
+  <text x="241" y="130" text-anchor="middle" font-family="system-ui,sans-serif" font-size="11" font-weight="800" fill="#7dd3fc">CLIENT / EDGE INTERFACE LAYER</text>
+  <rect x="52" y="198" width="166" height="84" rx="9" fill="#1e293b" stroke="#64748b" stroke-width="1.2"/>
+  <text x="135" y="244" text-anchor="middle" font-family="system-ui,sans-serif" font-size="10.5" font-weight="800" fill="#cbd5e1">CORE RUNTIME</text>
+  <rect x="264" y="198" width="166" height="84" rx="9" fill="#1e293b" stroke="#64748b" stroke-width="1.2"/>
+  <text x="347" y="244" text-anchor="middle" font-family="system-ui,sans-serif" font-size="10.5" font-weight="800" fill="#cbd5e1">POLICY &amp; AUTH</text>
+  <rect x="76" y="322" width="330" height="64" rx="9" fill="#064e3b" fill-opacity="0.35" stroke="#10b981" stroke-width="1.3"/>
+  <text x="241" y="358" text-anchor="middle" font-family="system-ui,sans-serif" font-size="11" font-weight="800" fill="#6ee7b7">PERSISTENT DATA &amp; OFFLINE VAULT</text>`;
+  }
+  return `  <!-- Generic Equipment / Technical Schematic -->
+  <rect x="26" y="72" width="430" height="340" rx="12" fill="#0b1526" stroke="#1e293b" stroke-width="1.4"/>
+  <g stroke="#1e293b" stroke-width="1" opacity="0.6">
+    <line x1="26" y1="140" x2="456" y2="140"/><line x1="26" y1="208" x2="456" y2="208"/>
+    <line x1="26" y1="276" x2="456" y2="276"/><line x1="26" y1="344" x2="456" y2="344"/>
+    <line x1="112" y1="72" x2="112" y2="412"/><line x1="198" y1="72" x2="198" y2="412"/>
+    <line x1="284" y1="72" x2="284" y2="412"/><line x1="370" y1="72" x2="370" y2="412"/>
+  </g>
+  <rect x="86" y="114" width="310" height="256" rx="18" fill="#0f172a" stroke="#38bdf8" stroke-width="1.6" stroke-dasharray="6 4"/>
+  <circle cx="241" cy="242" r="76" fill="#0c2440" stroke="#38bdf8" stroke-width="1.4" opacity="0.65"/>
+  <text x="241" y="247" text-anchor="middle" font-family="system-ui,sans-serif" font-size="11" font-weight="800" fill="#7dd3fc" letter-spacing="0.8">INSPECTION STAGE</text>`;
+}
+
+export function compileHotspotDiagramCartridge(spec: HotspotDiagramCartridgeSpec): CompiledSkillCartridge {
+  const id = spec.id ? slugifyCartridgeId(spec.id, 'hot') : slugifyCartridgeId(spec.title, 'hot');
+  const title = (spec.title || 'Interactive Hotspot Diagram').trim().slice(0, 72);
+  const stage = (spec.stage || 'INTERACTIVE DIAGRAM').trim().toUpperCase().slice(0, 32);
+  const subtitle = (spec.subtitle || 'Click any numbered hotspot pin or use Arrow keys to inspect each component').trim();
+  const pins = (spec.pins || []).slice(0, 6);
+  if (pins.length === 0) {
+    pins.push(
+      { label: 'Emergency Stop Switch', detail: 'Red mushroom button immediately isolates primary power to all actuators.', tag: 'SAFETY' },
+      { label: 'Isolation Breaker', detail: 'Lock-out/tag-out rotary isolator used before any maintenance begins.', tag: 'LOTO' },
+      { label: 'Pressure Gauge', detail: 'Verify needle remains inside the green 4–6 bar operating band.', tag: 'MONITOR' },
+      { label: 'Ventilation Intake', detail: 'Keep unobstructed by at least 500 mm to prevent thermal shutdown.', tag: 'COOLING' }
+    );
+  }
+  const n = pins.length;
+  const defaultCoords = [
+    { x: 132, y: 146 },
+    { x: 342, y: 146 },
+    { x: 241, y: 242 },
+    { x: 132, y: 336 },
+    { x: 342, y: 336 },
+    { x: 241, y: 112 },
+  ];
+
+  let pinTitleExpr = `'${escLispSingle(pins[n - 1].label)}'`;
+  let pinDetailExpr = `'${escLispSingle(pins[n - 1].detail)}'`;
+  let pinTagExpr = `'${escLispSingle((pins[n - 1].tag || `HOTSPOT ${n}`).toUpperCase())}'`;
+  let pinSpeakExpr = `'${escLispSingle(`${pins[n - 1].label}. ${pins[n - 1].detail}`)}'`;
+  for (let i = n - 2; i >= 0; i--) {
+    const p = pins[i];
+    const pNum = i + 1;
+    pinTitleExpr = `(if (= (round activePin) ${pNum}) '${escLispSingle(p.label)}' ${pinTitleExpr})`;
+    pinDetailExpr = `(if (= (round activePin) ${pNum}) '${escLispSingle(p.detail)}' ${pinDetailExpr})`;
+    pinTagExpr = `(if (= (round activePin) ${pNum}) '${escLispSingle((p.tag || `HOTSPOT ${pNum}`).toUpperCase())}' ${pinTagExpr})`;
+    pinSpeakExpr = `(if (= (round activePin) ${pNum}) '${escLispSingle(`${p.label}. ${p.detail}`)}' ${pinSpeakExpr})`;
+  }
+
+  const pinBindings: string[] = [];
+  const pinSvgs: string[] = [];
+  const indexRows: string[] = [];
+  const keyframes: string[] = [];
+
+  pins.forEach((p, idx) => {
+    const num = idx + 1;
+    const coord = defaultCoords[idx % defaultCoords.length];
+    const px = typeof p.x === 'number' && p.x >= 50 && p.x <= 430 ? Math.round(p.x) : coord.x;
+    const py = typeof p.y === 'number' && p.y >= 94 && p.y <= 390 ? Math.round(p.y) : coord.y;
+    const accent = PALETTE[idx % PALETTE.length];
+
+    keyframes.push(`    (:t ${(n > 1 ? idx / (n - 1) : 0).toFixed(2)} :title "${escAst(p.label)}" :rule "${escAst(p.detail)}")`);
+    pinBindings.push(
+      `    (:target "#pin-ring-${num}" :attr "opacity" :expr "(if (= (round activePin) ${num}) '1' '0.25')")`,
+      `    (:target "#pin-dot-${num}"  :attr "r"       :expr "(if (= (round activePin) ${num}) '17' '14')")`,
+      `    (:target "#pin-row-${num}"  :attr "fill"    :expr "(if (= (round activePin) ${num}) '#0c2440' '#0b1526')")`,
+      `    (:target "#pin-row-${num}"  :attr "stroke"  :expr "(if (= (round activePin) ${num}) '#38bdf8' '#1e293b')")`,
+      `    (:target "#pin-detail-card-${num}" :attr "display" :expr "(if (= (round activePin) ${num}) 'inline' 'none')")`
+    );
+
+    pinSvgs.push(
+      `  <g id="hotspot-pin-${num}" class="hotspot-pin" data-pin="${num}" data-title="${escXml(p.label)}" data-detail="${escXml(p.detail)}" role="button" tabindex="0" style="cursor:pointer">` +
+      `<circle id="pin-ring-${num}" cx="${px}" cy="${py}" r="24" fill="${accent}" fill-opacity="0.2" stroke="${accent}" stroke-width="1.6" opacity="${idx === 0 ? '1' : '0.25'}"/>` +
+      `<circle id="pin-dot-${num}" cx="${px}" cy="${py}" r="${idx === 0 ? 17 : 14}" fill="${accent}" stroke="#020617" stroke-width="2.5"/>` +
+      `<text x="${px}" y="${py + 5}" text-anchor="middle" font-family="system-ui,sans-serif" font-size="13" font-weight="900" fill="#020617" pointer-events="none">${num}</text>` +
+      `<rect x="${Math.max(32, Math.min(324, px - 56))}" y="${py + 20}" width="112" height="19" rx="5" fill="#020617" fill-opacity="0.88" stroke="#334155" stroke-width="1" pointer-events="none"/>` +
+      `<text x="${Math.max(32, Math.min(324, px - 56)) + 56}" y="${py + 33}" text-anchor="middle" font-family="system-ui,sans-serif" font-size="9.5" font-weight="800" fill="#f8fafc" pointer-events="none">${escXml(p.label.slice(0, 17))}</text>` +
+      `</g>`
+    );
+
+    const rowY = 232 + idx * 29;
+    indexRows.push(
+      `  <g id="hotspot-row-${num}" class="hotspot-pin" data-pin="${num}" data-title="${escXml(p.label)}" data-detail="${escXml(p.detail)}" role="button" tabindex="0" style="cursor:pointer">` +
+      `<rect id="pin-row-${num}" x="472" y="${rowY}" width="302" height="25" rx="6" fill="${idx === 0 ? '#0c2440' : '#0b1526'}" stroke="${idx === 0 ? '#38bdf8' : '#1e293b'}" stroke-width="1.2"/>` +
+      `<circle cx="488" cy="${rowY + 12.5}" r="8" fill="${accent}"/>` +
+      `<text x="488" y="${rowY + 16}" text-anchor="middle" font-family="system-ui,sans-serif" font-size="10" font-weight="900" fill="#020617" pointer-events="none">${num}</text>` +
+      `<text x="504" y="${rowY + 16}" font-family="system-ui,sans-serif" font-size="11" font-weight="700" fill="#e2e8f0" pointer-events="none">${escXml(p.label.slice(0, 34))}</text>` +
+      `</g>`
+    );
+  });
+
+  // Pre-wrapped detail cards per pin so multi-line prose never clips inside SVG
+  const detailCardSvgs = pins.map((p, idx) => {
+    const num = idx + 1;
+    const accent = PALETTE[idx % PALETTE.length];
+    const lines = wrapSvgTextLines(p.detail, 40, 4);
+    const tspans = lines
+      .map((ln, lIdx) => `<tspan x="484" dy="${lIdx === 0 ? 0 : 17}">${escXml(ln)}</tspan>`)
+      .join('');
+    return (
+      `  <g id="pin-detail-card-${num}" display="${idx === 0 ? 'inline' : 'none'}">` +
+      `<text x="484" y="102" font-family="system-ui,sans-serif" font-size="10" font-weight="900" fill="${accent}" letter-spacing="0.7">PIN ${num} OF ${n} • ${escXml((p.tag || 'INSPECTION POINT').toUpperCase().slice(0, 20))}</text>` +
+      `<text x="484" y="126" font-family="system-ui,sans-serif" font-size="16" font-weight="900" fill="#f8fafc">${escXml(p.label.slice(0, 28))}</text>` +
+      `<text x="484" y="150" font-family="system-ui,sans-serif" font-size="12" font-weight="600" fill="#cbd5e1">${tspans}</text>` +
+      `</g>`
+    );
+  });
+
+  const astText = `;; ${escAst(title)} — Generated Zero-JS Hotspot Diagram Cartridge
+(:scene :id "${escAst(id)}"
+  :title "${escAst(title)}"
+  :stage "${escAst(stage)}"
+  :type "App"
+  :duration 10
+
+  (:use-skill "hotspot-diagram" :pins ${n})
+
+  (:computed
+    (:name "pinTitle"     :expr "${pinTitleExpr}")
+    (:name "pinDetail"    :expr "${pinDetailExpr}")
+    (:name "pinTag"       :expr "${pinTagExpr}")
+    (:name "pinSpeakText" :expr "${pinSpeakExpr}"))
+
+  (:keyframes
+${keyframes.join('\n')})
+
+  (:bindings
+${pinBindings.join('\n')}
+    (:target "#hot-counter-text" :text "(concat 'Hotspot ' (round activePin) ' / ${n}')")
+    (:target "#hot-prog-bar"     :attr "width" :expr "(* (/ (round activePin) ${n}) 200)"))
+)
+`;
+
+  const svgText = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 480" width="800" height="480" role="img" aria-label="${escXml(title)}">
+  <defs>
+    <linearGradient id="bg-hot-gen" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#07111f"/>
+      <stop offset="100%" stop-color="#0f172a"/>
+    </linearGradient>
+  </defs>
+  <rect x="0" y="0" width="800" height="480" fill="url(#bg-hot-gen)"/>
+  <rect x="0" y="0" width="800" height="48" fill="#0b1526" stroke="#1e293b" stroke-width="1"/>
+  <text x="18" y="21" font-family="system-ui,-apple-system,sans-serif" font-size="14" font-weight="900" fill="#f8fafc" letter-spacing="0.5">${escXml(title.toUpperCase())}</text>
+  <text x="18" y="38" font-family="system-ui,-apple-system,sans-serif" font-size="10" font-weight="700" fill="#94a3b8">${escXml(stage)} • ${escXml(subtitle.slice(0, 74))}</text>
+
+  <text id="hot-counter-text" x="782" y="19" text-anchor="end" font-family="system-ui,-apple-system,sans-serif" font-size="11.5" font-weight="800" fill="#34d399">Hotspot 1 / ${n}</text>
+  <rect x="582" y="27" width="200" height="8" rx="4" fill="#1e293b" stroke="#334155" stroke-width="1"/>
+  <rect id="hot-prog-bar" x="582" y="27" width="${Math.round(200 / n)}" height="8" rx="4" fill="#10b981"/>
+
+${buildDiagramBackdropSvg(spec.motif)}
+
+  <!-- Interactive Numbered Hotspot Pins -->
+${pinSvgs.join('\n')}
+
+  <!-- Right Panel: Active Detail Inspector Card + Index List -->
+  <rect x="472" y="72" width="302" height="148" rx="12" fill="#0c2440" stroke="#38bdf8" stroke-width="1.5"/>
+${detailCardSvgs.join('\n')}
+${indexRows.join('\n')}
+
+  <!-- Uniform Footer Controls -->
+  <rect x="0" y="432" width="800" height="48" fill="#0b1526" stroke="#1e293b" stroke-width="1"/>
+  <g id="btn-prev-pin" role="button" tabindex="0" style="cursor:pointer">
+    <rect x="18" y="440" width="108" height="32" rx="7" fill="#1e293b" stroke="#475569" stroke-width="1.2"/>
+    <text x="72" y="460" text-anchor="middle" font-family="system-ui,sans-serif" font-size="11.5" font-weight="800" fill="#f8fafc" pointer-events="none">◀ Prev Pin</text>
+  </g>
+  <g id="btn-next-pin" role="button" tabindex="0" style="cursor:pointer">
+    <rect x="134" y="440" width="108" height="32" rx="7" fill="#0284c7" stroke="#38bdf8" stroke-width="1.2"/>
+    <text x="188" y="460" text-anchor="middle" font-family="system-ui,sans-serif" font-size="11.5" font-weight="800" fill="#ffffff" pointer-events="none">Next Pin ▶</text>
+  </g>
+  <g id="btn-read-pin" role="button" tabindex="0" style="cursor:pointer">
+    <rect x="546" y="440" width="124" height="32" rx="7" fill="#059669" stroke="#34d399" stroke-width="1.2"/>
+    <text x="608" y="460" text-anchor="middle" font-family="system-ui,sans-serif" font-size="11.5" font-weight="800" fill="#ffffff" pointer-events="none">🔊 Read Detail</text>
+  </g>
+  <g id="btn-reset-pins" role="button" tabindex="0" style="cursor:pointer">
+    <rect x="678" y="440" width="104" height="32" rx="7" fill="#334155" stroke="#64748b" stroke-width="1.2"/>
+    <text x="730" y="460" text-anchor="middle" font-family="system-ui,sans-serif" font-size="11.5" font-weight="800" fill="#f8fafc" pointer-events="none">↺ Reset</text>
+  </g>
+</svg>
+`;
+
+  return {
+    id,
+    title,
+    stage,
+    kind: 'hotspot-diagram',
+    astText,
+    svgText,
+    stats: `${n} interactive hotspots • click or keyboard step • TTS`,
+  };
+}
+
+// =============================================================================
+// 6. DETERMINISTIC DECISION & COMPLIANCE SCENARIO DRILL (:use-skill "scenario-quiz")
+// =============================================================================
+
+export function compileScenarioQuizCartridge(spec: ScenarioQuizCartridgeSpec): CompiledSkillCartridge {
+  const id = spec.id ? slugifyCartridgeId(spec.id, 'drill') : slugifyCartridgeId(spec.title, 'drill');
+  const title = (spec.title || 'Decision & Compliance Drill').trim().slice(0, 72);
+  const stage = (spec.stage || 'DECISION DRILL').trim().toUpperCase().slice(0, 32);
+  const subtitle = (spec.subtitle || 'Evaluate each scenario and choose the safest, most compliant action').trim();
+  const questions = (spec.questions || []).slice(0, 6);
+  if (questions.length === 0) {
+    questions.push(
+      {
+        situation: 'You spot a frayed power cable feeding a workshop drill with exposed copper wires. What should you do first?',
+        options: [
+          { label: 'Isolate power, tag the tool Out of Service, and report it', correct: true, feedback: 'Correct! Isolating and tagging prevents anyone else from receiving a shock.' },
+          { label: 'Wrap electrical tape around it and finish the job quickly', correct: false, feedback: 'Unsafe: temporary tape repairs on damaged mains cables violate electrical safety rules.' },
+          { label: 'Leave it plugged in and mention it at next week’s meeting', correct: false, feedback: 'Unsafe: leaving a live hazard puts the next colleague at immediate risk.' },
+        ],
+      },
+      {
+        situation: 'A fire alarm sounds continuously while you are midway through saving a report. What is the required response?',
+        options: [
+          { label: 'Leave immediately via the nearest safe fire exit to the muster point', correct: true, feedback: 'Correct! Evacuate immediately without collecting belongings and report to your fire warden.' },
+          { label: 'Wait two minutes to see if it is only a drill', correct: false, feedback: 'Incorrect: always treat every continuous alarm as a real emergency.' },
+          { label: 'Take the lift down to the lobby to save time', correct: false, feedback: 'Unsafe: never use lifts during a fire evacuation.' },
+        ],
+      }
+    );
+  }
+  const n = questions.length;
+
+  let qTextExpr = `'${escLispSingle(questions[n - 1].situation)}'`;
+  for (let i = n - 2; i >= 0; i--) {
+    qTextExpr = `(if (= (round qIndex) ${i}) '${escLispSingle(questions[i].situation)}' ${qTextExpr})`;
+  }
+
+  const qBindings: string[] = [];
+  const qCards: string[] = [];
+  const keyframes: string[] = [];
+  const letters = ['A', 'B', 'C', 'D'];
+
+  questions.forEach((q, qIdx) => {
+    keyframes.push(`    (:t ${(n > 1 ? qIdx / (n - 1) : 0).toFixed(2)} :title "Scenario ${qIdx + 1}" :rule "${escAst(q.situation.slice(0, 90))}")`);
+    qBindings.push(`    (:target "#q-card-${qIdx}" :attr "display" :expr "(if (= (round qIndex) ${qIdx}) 'inline' 'none')")`);
+
+    const sitLines = wrapSvgTextLines(q.situation, 76, 3);
+    const sitTspans = sitLines
+      .map((ln, lIdx) => `<tspan x="44" dy="${lIdx === 0 ? 0 : 20}">${escXml(ln)}</tspan>`)
+      .join('');
+
+    const opts = (q.options || []).slice(0, 3);
+    const optSvgs = opts.map((opt, oIdx) => {
+      const oy = 186 + oIdx * 54;
+      const cls = opt.correct ? 'choice-btn choice-correct' : 'choice-btn choice-wrong';
+      const optId = `q-${qIdx}-opt-${oIdx}`;
+      qBindings.push(
+        `    (:target "#${optId}-bg" :attr "stroke" :expr "(if (and (= answered 1) (= (round selectedOpt) ${oIdx})) (if (= isCorrect 1) '#10b981' '#f43f5e') '#334155')")`,
+        `    (:target "#${optId}-bg" :attr "fill"   :expr "(if (and (= answered 1) (= (round selectedOpt) ${oIdx})) (if (= isCorrect 1) '#064e3b' '#4c0519') '#0b1526')")`
+      );
+      const optLines = wrapSvgTextLines(opt.label, 70, 2);
+      const optTspans = optLines
+        .map((ln, lIdx) => `<tspan x="86" dy="${lIdx === 0 ? 0 : 15}">${escXml(ln)}</tspan>`)
+        .join('');
+      return (
+        `    <g id="${optId}" class="${cls}" data-opt="${oIdx}" data-correct="${opt.correct ? 1 : 0}" data-feedback="${escXml(opt.feedback)}" role="button" tabindex="0" style="cursor:pointer">` +
+        `<rect id="${optId}-bg" x="44" y="${oy}" width="712" height="44" rx="9" fill="#0b1526" stroke="#334155" stroke-width="1.4"/>` +
+        `<rect x="54" y="${oy + 9}" width="24" height="26" rx="6" fill="#1e293b" stroke="#475569" stroke-width="1"/>` +
+        `<text x="66" y="${oy + 27}" text-anchor="middle" font-family="system-ui,sans-serif" font-size="12" font-weight="900" fill="#38bdf8" pointer-events="none">${letters[oIdx]}</text>` +
+        `<text x="86" y="${optLines.length > 1 ? oy + 18 : oy + 27}" font-family="system-ui,sans-serif" font-size="12.5" font-weight="700" fill="#f8fafc" pointer-events="none">${optTspans}</text>` +
+        `</g>`
+      );
+    });
+
+    qCards.push(`  <g id="q-card-${qIdx}" display="${qIdx === 0 ? 'inline' : 'none'}">
+    <rect x="24" y="64" width="752" height="106" rx="12" fill="#0c2440" stroke="#38bdf8" stroke-width="1.4"/>
+    <text x="44" y="88" font-family="system-ui,sans-serif" font-size="10.5" font-weight="900" fill="#38bdf8" letter-spacing="0.8">SCENARIO ${qIdx + 1} OF ${n}</text>
+    <text x="44" y="114" font-family="system-ui,sans-serif" font-size="15.5" font-weight="800" fill="#f8fafc">${sitTspans}</text>
+${optSvgs.join('\n')}
+  </g>`);
+  });
+
+  const astText = `;; ${escAst(title)} — Generated Zero-JS Decision & Compliance Scenario Cartridge
+(:scene :id "${escAst(id)}"
+  :title "${escAst(title)}"
+  :stage "${escAst(stage)}"
+  :type "App"
+  :duration ${n * 4}
+
+  (:use-skill "scenario-quiz" :questions ${n})
+
+  (:computed
+    (:name "questionText" :expr "${qTextExpr}"))
+
+  (:keyframes
+${keyframes.join('\n')})
+
+  (:bindings
+${qBindings.join('\n')}
+    (:target "#quiz-score-text" :text "(concat 'Score: ' (round score) ' / ${n}  •  Scenario ' (+ (round qIndex) 1) ' of ${n}')")
+    (:target "#quiz-prog-bar"   :attr "width" :expr "(* (/ (+ (round qIndex) 1) ${n}) 200)")
+    (:target "#quiz-fb-box"     :attr "stroke" :expr "(if (= answered 0) '#334155' (if (= isCorrect 1) '#10b981' '#f43f5e'))")
+    (:target "#quiz-fb-box"     :attr "fill"   :expr "(if (= answered 0) '#0b1526' (if (= isCorrect 1) '#052e16' '#450a0a'))")
+    (:target "#quiz-fb-text"    :text "(str feedback)"))
+)
+`;
+
+  const svgText = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 480" width="800" height="480" role="img" aria-label="${escXml(title)}">
+  <defs>
+    <linearGradient id="bg-quiz-gen" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#07111f"/>
+      <stop offset="100%" stop-color="#0f172a"/>
+    </linearGradient>
+  </defs>
+  <rect x="0" y="0" width="800" height="480" fill="url(#bg-quiz-gen)"/>
+  <rect x="0" y="0" width="800" height="48" fill="#0b1526" stroke="#1e293b" stroke-width="1"/>
+  <text x="18" y="21" font-family="system-ui,-apple-system,sans-serif" font-size="14" font-weight="900" fill="#f8fafc" letter-spacing="0.5">${escXml(title.toUpperCase())}</text>
+  <text x="18" y="38" font-family="system-ui,-apple-system,sans-serif" font-size="10" font-weight="700" fill="#94a3b8">${escXml(stage)} • ${escXml(subtitle.slice(0, 68))}</text>
+
+  <text id="quiz-score-text" x="782" y="19" text-anchor="end" font-family="system-ui,sans-serif" font-size="11.5" font-weight="800" fill="#34d399">Score: 0 / ${n}  •  Scenario 1 of ${n}</text>
+  <rect x="582" y="27" width="200" height="8" rx="4" fill="#1e293b" stroke="#334155" stroke-width="1"/>
+  <rect id="quiz-prog-bar" x="582" y="27" width="${Math.round(200 / n)}" height="8" rx="4" fill="#10b981"/>
+
+${qCards.join('\n')}
+
+  <!-- Live Feedback Banner -->
+  <rect id="quiz-fb-box" x="24" y="362" width="752" height="56" rx="10" fill="#0b1526" stroke="#334155" stroke-width="1.5"/>
+  <text id="quiz-fb-text" x="42" y="395" font-family="system-ui,sans-serif" font-size="12.5" font-weight="700" fill="#e2e8f0">Select the best response below to check your decision.</text>
+
+  <!-- Uniform Footer Controls -->
+  <rect x="0" y="432" width="800" height="48" fill="#0b1526" stroke="#1e293b" stroke-width="1"/>
+  <g id="btn-prev-q" role="button" tabindex="0" style="cursor:pointer">
+    <rect x="18" y="440" width="96" height="32" rx="7" fill="#1e293b" stroke="#475569" stroke-width="1.2"/>
+    <text x="66" y="460" text-anchor="middle" font-family="system-ui,sans-serif" font-size="11.5" font-weight="800" fill="#f8fafc" pointer-events="none">◀ Prev</text>
+  </g>
+  <g id="btn-read-q" role="button" tabindex="0" style="cursor:pointer">
+    <rect x="122" y="440" width="124" height="32" rx="7" fill="#059669" stroke="#34d399" stroke-width="1.2"/>
+    <text x="184" y="460" text-anchor="middle" font-family="system-ui,sans-serif" font-size="11.5" font-weight="800" fill="#ffffff" pointer-events="none">🔊 Read Prompt</text>
+  </g>
+  <g id="btn-reset-quiz" role="button" tabindex="0" style="cursor:pointer">
+    <rect x="546" y="440" width="104" height="32" rx="7" fill="#334155" stroke="#64748b" stroke-width="1.2"/>
+    <text x="598" y="460" text-anchor="middle" font-family="system-ui,sans-serif" font-size="11.5" font-weight="800" fill="#f8fafc" pointer-events="none">↺ Restart</text>
+  </g>
+  <g id="btn-next-q" role="button" tabindex="0" style="cursor:pointer">
+    <rect x="658" y="440" width="124" height="32" rx="7" fill="#0284c7" stroke="#38bdf8" stroke-width="1.2"/>
+    <text x="720" y="460" text-anchor="middle" font-family="system-ui,sans-serif" font-size="11.5" font-weight="800" fill="#ffffff" pointer-events="none">Next Scenario ▶</text>
+  </g>
+</svg>
+`;
+
+  return {
+    id,
+    title,
+    stage,
+    kind: 'scenario-quiz',
+    astText,
+    svgText,
+    stats: `${n} decision scenarios • locked scoring • instant feedback`,
+  };
+}
+
 export function compileAnySkillCartridge(spec: AnySkillCartridgeSpec): CompiledSkillCartridge {
+  if (spec.kind === 'slide-deck') return compileSlideDeckCartridge(spec);
+  if (spec.kind === 'hotspot-diagram') return compileHotspotDiagramCartridge(spec);
+  if (spec.kind === 'scenario-quiz') return compileScenarioQuizCartridge(spec);
   if (spec.kind === 'crossword') return compileCrosswordCartridge(spec);
   if (spec.kind === 'storybook') return compileStorybookCartridge(spec);
   return compileDragMatchCartridge(spec);

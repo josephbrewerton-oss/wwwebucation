@@ -36,86 +36,12 @@ import {
   type NanoStateSnapshot,
 } from '../engine/nanoAvailability';
 
-interface FormatMeta {
-  kind: SkillCartridgeKind;
-  icon: string;
-  label: string;
-  skill: string;
-  desc: string;
-  placeholderTopic: string;
-  customPlaceholder: string;
-  examples: Array<{ label: string; topic: string; stage: string }>;
-}
-
-const FORMATS: FormatMeta[] = [
-  {
-    kind: 'crossword',
-    icon: '🧩',
-    label: 'Crossword Puzzle',
-    skill: 'crossword-puzzle',
-    desc: 'Auto-interlocking grid, Across & Down clues, keyboard/touch input, Hints & Reset.',
-    placeholderTopic: 'e.g. The Tudors, Solar System, Water Cycle, Catholic Sacraments...',
-    customPlaceholder:
-      'One WORD: clue per line (optional)\nTUDOR: Royal dynasty from 1485 to 1603\nARMADA: Spanish fleet defeated in 1588\nCROWN: Golden emblem worn by a monarch',
-    examples: [
-      { label: '👑 The Tudors (KS2)', topic: 'The Tudors', stage: 'KS2 HISTORY' },
-      { label: '🪐 Solar System (KS2)', topic: 'Solar System & Planets', stage: 'KS2 SCIENCE' },
-      { label: '💧 Rivers & Water Cycle', topic: 'Rivers and the Water Cycle', stage: 'KS3 GEOGRAPHY' },
-      { label: '✝️ Catholic Faith & Liturgy', topic: 'Catholic Faith and Liturgy', stage: 'KS2 / KS3 RE' },
-      { label: '🇫🇷 French Vocabulary', topic: 'French Classroom Vocabulary', stage: 'KS3 FRENCH' },
-    ],
-  },
-  {
-    kind: 'drag-bucket',
-    icon: '🗂️',
-    label: 'Category Sorting',
-    skill: 'drag-match',
-    desc: 'Drag-and-drop tiles into 2–3 category buckets with tap-to-place & instant feedback.',
-    placeholderTopic: 'e.g. States of Matter, Renewable Energy, Parts of Speech, Vertebrates...',
-    customPlaceholder:
-      'One Category: item 1, item 2, item 3 per line (optional)\nSolid: Ice Cube, Iron Nail, Granite\nLiquid: Rainwater, Olive Oil, Milk\nGas: Oxygen, Steam, Helium',
-    examples: [
-      { label: '🧊 States of Matter', topic: 'States of Matter (Solid, Liquid, Gas)', stage: 'KS2 SCIENCE' },
-      { label: '⚡ Renewable vs Fossil', topic: 'Renewable vs Non-Renewable Energy', stage: 'KS3 PHYSICS' },
-      { label: '📝 Nouns, Verbs, Adjectives', topic: 'English Word Classes Grammar', stage: 'KS2 ENGLISH' },
-      { label: '🔌 Conductors & Insulators', topic: 'Electrical Conductors and Insulators', stage: 'KS2 SCIENCE' },
-      { label: '⛪ Seven Sacraments', topic: 'The Seven Sacraments', stage: 'KS3 RE' },
-    ],
-  },
-  {
-    kind: 'drag-order',
-    icon: '🔢',
-    label: 'Step Sequencing',
-    skill: 'drag-match',
-    desc: 'Scrambled tiles students drag into exact chronological, biological, or logical order.',
-    placeholderTopic: 'e.g. The Water Cycle, Tudor Monarchs Timeline, Digestion, Scientific Method...',
-    customPlaceholder:
-      'One step per line in the correct order (optional)\n1. Evaporation: Sun warms ocean water into vapour\n2. Condensation: Cooling vapour forms clouds\n3. Precipitation: Rain or snow falls back to Earth\n4. Collection: Rivers carry water back to the sea',
-    examples: [
-      { label: '🌧️ Order the Water Cycle', topic: 'The Water Cycle Stages', stage: 'KS2 GEOGRAPHY' },
-      { label: '👑 Tudor Monarchs Timeline', topic: 'Tudor Monarchs Timeline', stage: 'KS2 HISTORY' },
-      { label: '🫁 Journey of Digestion', topic: 'Human Digestion Journey', stage: 'KS3 BIOLOGY' },
-      { label: '🔬 Scientific Method', topic: 'The Scientific Method', stage: 'KS3 SCIENCE' },
-      { label: '⛪ Order of the Mass', topic: 'Order of the Catholic Mass', stage: 'KS2 / KS3 RE' },
-    ],
-  },
-  {
-    kind: 'storybook',
-    icon: '📖',
-    label: 'Phonics Storybook',
-    skill: 'storybook-reader',
-    desc: 'Illustrated 5-page decodable book with clickable words, DfE sound buttons & TTS.',
-    placeholderTopic: 'e.g. Moon Rocket Adventure, Green Seed in the Rain, Kind Friend Story...',
-    customPlaceholder:
-      'One short decodable sentence per page (up to 5 lines, optional)\nSam got in the big red ship to zoom to the moon.\nThe ship went far up into the dark night sky.\nSam stepped out onto the soft grey moon dust.',
-    examples: [
-      { label: '🚀 Moon Trip (oo / ar)', topic: 'Space Moon Rocket Adventure', stage: 'KS1 PHONICS' },
-      { label: '🌱 Green Seed (ee / ai)', topic: 'Garden Seed in the Spring Rain', stage: 'KS1 PHONICS' },
-      { label: '🤝 Kind Friend (sh / ch)', topic: 'Sharing and Kindness at School', stage: 'EYFS / KS1' },
-      { label: '🐕 Pup at the Beach', topic: 'Chip the Pup at the Beach', stage: 'KS1 PHONICS' },
-    ],
-  },
-];
+import {
+  SKILL_TEMPLATE_CATALOG,
+  LOW_LEVEL_SKILLS,
+  getSkillTemplateByKind,
+  type SkillTemplateDescriptor,
+} from '../services/skillTemplateRegistry';
 
 function escapeHtml(raw: string): string {
   return String(raw || '')
@@ -141,6 +67,24 @@ function downloadText(filename: string, content: string, mime: string): void {
 }
 
 function specToEditableLines(spec: AnySkillCartridgeSpec): string {
+  if (spec.kind === 'slide-deck') {
+    return spec.slides
+      .map((s) => `${s.heading} | ${s.bullets.join(' ; ')}${s.callout ? ` | ${s.callout}` : ''}`)
+      .join('\n');
+  }
+  if (spec.kind === 'hotspot-diagram') {
+    return spec.pins
+      .map((p) => `${p.label} | ${p.detail}${p.tag ? ` | ${p.tag}` : ''}`)
+      .join('\n');
+  }
+  if (spec.kind === 'scenario-quiz') {
+    return spec.questions
+      .map((q) => {
+        const opts = q.options.map((o) => `${o.correct ? '*' : ''}${o.label}`).join(' | ');
+        return `${q.situation} | ${opts}`;
+      })
+      .join('\n');
+  }
   if (spec.kind === 'crossword') {
     return spec.words.map((w) => `${w.word}: ${w.clue}`).join('\n');
   }
@@ -177,24 +121,31 @@ export function createAiLessonGeneratorPane(): HTMLElement {
   const base = getBaseUrl();
   const root = document.createElement('div');
 
-  let selectedKind: SkillCartridgeKind = 'crossword';
+  let selectedKind: SkillCartridgeKind = 'slide-deck';
   let forceEco = false;
   let currentResult: GeneratedCartridgeResult | null = null;
   let currentArtifact: BuiltCartridgeArtifact | null = null;
   let isGenerating = false;
 
-  const getFormatMeta = (): FormatMeta =>
-    FORMATS.find((f) => f.kind === selectedKind) || FORMATS[0];
+  const getFormatMeta = (): SkillTemplateDescriptor => getSkillTemplateByKind(selectedKind);
+
+  const lowLevelRowsHtml = LOW_LEVEL_SKILLS.map(
+    (sk) => `
+      <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; padding:6px 8px; border-radius:6px; background:#0f172a; border:1px solid #1e293b;">
+        <code style="font-size:0.74rem; color:#7dd3fc;">${escapeHtml(sk.snippet)}</code>
+        <span style="font-size:0.72rem; color:#cbd5e1;">${escapeHtml(sk.purpose)}</span>
+      </div>`
+  ).join('');
 
   root.innerHTML = `
     <!-- Top On-Device AI / Eco Status Bar -->
-    <div id="gen-nano-bar" style="background:#f8fafc; border:1px solid #cbd5e1; border-radius:12px; padding:12px 16px; margin-bottom:1.25rem; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
+    <div id="gen-nano-bar" style="background:#f8fafc; border:1px solid #cbd5e1; border-radius:12px; padding:12px 16px; margin-bottom:1rem; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
       <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
         <span id="gen-nano-badge" style="font-size:0.78rem; font-weight:800; padding:4px 10px; border-radius:999px; background:#ecfdf5; color:#065f46; border:1px solid #a7f3d0;">
           🌿 0-Watt Offline Eco Mode
         </span>
         <span id="gen-nano-desc" style="font-size:0.82rem; color:#475569;">
-          100% private &amp; local. Zero cloud APIs — uses Chrome Gemini Nano (when enabled) or instant offline curriculum synthesis.
+          100% private &amp; local. Pick a pre-written skill template for consistent UX and 75–85% token savings.
         </span>
       </div>
       <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
@@ -208,34 +159,57 @@ export function createAiLessonGeneratorPane(): HTMLElement {
       </div>
     </div>
 
-    <!-- Step 1: Reusable Skill Format Picker -->
+    <!-- Step 1: Reusable Skill & Template Library Picker -->
     <section style="margin-bottom:1.25rem;">
-      <div style="font-size:0.74rem; font-weight:800; text-transform:uppercase; letter-spacing:0.06em; color:#0369a1; margin-bottom:8px;">
-        1. Choose an Engine Skill Cartridge Format
+      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:8px;">
+        <div style="font-size:0.74rem; font-weight:800; text-transform:uppercase; letter-spacing:0.06em; color:#0369a1;">
+          1. Pick a Pre-Written Skill Template (Consistent Look &amp; Feel • Zero Boilerplate)
+        </div>
+        <span style="font-size:0.72rem; color:#475569; font-weight:600;">
+          Manifest: <code>/manifests/skill-templates.ast</code>
+        </span>
       </div>
       <div id="gen-format-grid" style="display:grid; grid-template-columns:repeat(auto-fit, minmax(220px, 1fr)); gap:10px;"></div>
+      <details style="margin-top:10px; background:#f8fafc; border:1px solid #cbd5e1; border-radius:10px; padding:8px 12px;">
+        <summary style="font-size:0.78rem; font-weight:800; color:#0f172a; cursor:pointer;">
+          🧭 How do I (or AI) know which skill template to use?
+        </summary>
+        <div style="margin-top:8px; font-size:0.76rem; color:#334155; line-height:1.5;">
+          <p style="margin:0 0 8px;">
+            Start with one of the 7 templates above whenever your deck fits a briefing, diagram tour, scenario check, crossword, sorting board, SOP sequence, or guided reader. Every template expands into the same consistent <strong>800×480</strong> visual shell and shared player skill, cutting AI tokens by <strong>75–85%</strong>. Only write bespoke raw SVG+AST for custom physics or machines.
+          </p>
+          <div style="font-size:0.72rem; font-weight:800; color:#0369a1; text-transform:uppercase; margin-bottom:4px;">
+            Composable Low-Level Skills (for custom cartridges)
+          </div>
+          <div style="display:grid; gap:5px;">${lowLevelRowsHtml}</div>
+        </div>
+      </details>
     </section>
 
-    <!-- Step 2: Topic Prompt & Optional Teacher List -->
+    <!-- Step 2: Topic Prompt & Optional Custom Content -->
     <section style="background:#ffffff; border:1px solid #cbd5e1; border-radius:14px; padding:1.25rem; margin-bottom:1.25rem; box-shadow:0 2px 10px rgba(15,23,42,0.04);">
       <div style="font-size:0.74rem; font-weight:800; text-transform:uppercase; letter-spacing:0.06em; color:#0369a1; margin-bottom:8px;">
-        2. Describe Your Lesson Topic (or Paste Your Own List)
+        2. Describe Your Topic or Paste Structured Lines
       </div>
-      <div style="display:grid; grid-template-columns:1fr 190px auto; gap:10px; align-items:end; margin-bottom:10px;">
+      <div style="display:grid; grid-template-columns:1fr 195px auto; gap:10px; align-items:end; margin-bottom:10px;">
         <div>
           <label for="gen-topic-input" style="display:block; font-size:0.78rem; font-weight:700; color:#334155; margin-bottom:4px;">
-            Lesson Topic or Prompt
+            Deck / Module Topic or Prompt
           </label>
-          <input id="gen-topic-input" type="text" value="The Tudors" style="width:100%; box-sizing:border-box; padding:9px 12px; border-radius:8px; border:1px solid #94a3b8; font-size:0.9rem; color:#0f172a; background:#ffffff;" />
+          <input id="gen-topic-input" type="text" value="Workplace Fire Safety Induction" style="width:100%; box-sizing:border-box; padding:9px 12px; border-radius:8px; border:1px solid #94a3b8; font-size:0.9rem; color:#0f172a; background:#ffffff;" />
         </div>
         <div>
           <label for="gen-stage-select" style="display:block; font-size:0.78rem; font-weight:700; color:#334155; margin-bottom:4px;">
-            Key Stage / Level
+            Audience / Track
           </label>
           <select id="gen-stage-select" style="width:100%; box-sizing:border-box; padding:9px 10px; border-radius:8px; border:1px solid #94a3b8; font-size:0.86rem; color:#0f172a; background:#ffffff;">
+            <option value="HEALTH & SAFETY" selected>Health &amp; Safety</option>
+            <option value="WORKPLACE / PLC">Workplace / PLC Training</option>
+            <option value="ENGINEERING">Engineering / Dev</option>
+            <option value="COMPLIANCE">Compliance / GDPR</option>
             <option value="EYFS / KS1">EYFS / KS1</option>
             <option value="KS1 PHONICS">KS1 Phonics</option>
-            <option value="KS2" selected>KS2 (Years 3–6)</option>
+            <option value="KS2">KS2 (Years 3–6)</option>
             <option value="KS3">KS3 (Years 7–9)</option>
             <option value="KS4 / GCSE">KS4 / GCSE</option>
           </select>
@@ -435,18 +409,21 @@ export function createAiLessonGeneratorPane(): HTMLElement {
   };
 
   const renderFormatCards = () => {
-    formatGrid.innerHTML = FORMATS.map((f) => {
+    formatGrid.innerHTML = SKILL_TEMPLATE_CATALOG.map((f) => {
       const active = f.kind === selectedKind;
       return `
-        <button type="button" data-gen-format="${f.kind}" style="text-align:left; padding:12px 14px; border-radius:12px; cursor:pointer; border:2px solid ${active ? '#0284c7' : '#cbd5e1'}; background:${active ? '#f0f9ff' : '#ffffff'}; transition:border-color 0.15s;">
-          <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; margin-bottom:4px;">
-            <span style="font-size:0.95rem; font-weight:800; color:#0f172a;">${f.icon} ${escapeHtml(f.label)}</span>
-            <span style="font-size:0.66rem; font-weight:800; color:${active ? '#0369a1' : '#64748b'}; background:${active ? '#e0f2fe' : '#f1f5f9'}; padding:2px 6px; border-radius:999px;">
+        <button type="button" data-gen-format="${f.kind}" style="text-align:left; padding:12px 14px; border-radius:12px; cursor:pointer; border:2px solid ${active ? '#0284c7' : '#cbd5e1'}; background:${active ? '#f0f9ff' : '#ffffff'}; transition:border-color 0.15s; display:flex; flex-direction:column; gap:5px;">
+          <div style="display:flex; justify-content:space-between; align-items:center; gap:6px;">
+            <span style="font-size:0.92rem; font-weight:800; color:#0f172a;">${f.icon} ${escapeHtml(f.label)}</span>
+            <span style="font-size:0.64rem; font-weight:800; color:${active ? '#0369a1' : '#64748b'}; background:${active ? '#e0f2fe' : '#f1f5f9'}; padding:2px 6px; border-radius:999px;">
               ${escapeHtml(f.skill)}
             </span>
           </div>
-          <div style="font-size:0.76rem; color:#475569; line-height:1.4;">
+          <div style="font-size:0.75rem; color:#475569; line-height:1.4;">
             ${escapeHtml(f.desc)}
+          </div>
+          <div style="font-size:0.69rem; color:#065f46; font-weight:700; margin-top:auto;">
+            Best for: ${escapeHtml(f.bestFor.slice(0, 74))}${f.bestFor.length > 74 ? '…' : ''}
           </div>
         </button>
       `;

@@ -30,6 +30,9 @@ import {
   slugifyCartridgeId,
   type SkillCartridgeKind,
   type AnySkillCartridgeSpec,
+  type SlideDeckCartridgeSpec,
+  type HotspotDiagramCartridgeSpec,
+  type ScenarioQuizCartridgeSpec,
   type CrosswordCartridgeSpec,
   type DragMatchCartridgeSpec,
   type StorybookCartridgeSpec,
@@ -38,6 +41,9 @@ import {
   type DragMatchZoneInput,
   type DragMatchItemInput,
   type StorybookPageInput,
+  type SlideDeckSlideInput,
+  type HotspotPinInput,
+  type ScenarioQuestionInput,
 } from '../services/skillCartridgeCompilers';
 
 export type GeneratorEngineTier =
@@ -159,6 +165,90 @@ const STORYBOOK_JSON_SCHEMA = {
     },
   },
   required: ['title', 'pages'],
+};
+
+const SLIDE_DECK_JSON_SCHEMA = {
+  type: 'object',
+  properties: {
+    title: { type: 'string' },
+    slides: {
+      type: 'array',
+      minItems: 3,
+      maxItems: 6,
+      items: {
+        type: 'object',
+        properties: {
+          badge: { type: 'string' },
+          heading: { type: 'string' },
+          subtitle: { type: 'string' },
+          bullets: { type: 'array', minItems: 2, maxItems: 4, items: { type: 'string' } },
+          callout: { type: 'string' },
+          notes: { type: 'string' },
+        },
+        required: ['heading', 'bullets'],
+      },
+    },
+  },
+  required: ['title', 'slides'],
+};
+
+const HOTSPOT_DIAGRAM_JSON_SCHEMA = {
+  type: 'object',
+  properties: {
+    title: { type: 'string' },
+    subtitle: { type: 'string' },
+    motif: { type: 'string', enum: ['safety', 'architecture', 'machinery', 'generic'] },
+    pins: {
+      type: 'array',
+      minItems: 4,
+      maxItems: 6,
+      items: {
+        type: 'object',
+        properties: {
+          label: { type: 'string' },
+          tag: { type: 'string' },
+          detail: { type: 'string' },
+        },
+        required: ['label', 'detail'],
+      },
+    },
+  },
+  required: ['title', 'pins'],
+};
+
+const SCENARIO_QUIZ_JSON_SCHEMA = {
+  type: 'object',
+  properties: {
+    title: { type: 'string' },
+    subtitle: { type: 'string' },
+    questions: {
+      type: 'array',
+      minItems: 3,
+      maxItems: 5,
+      items: {
+        type: 'object',
+        properties: {
+          situation: { type: 'string' },
+          options: {
+            type: 'array',
+            minItems: 3,
+            maxItems: 3,
+            items: {
+              type: 'object',
+              properties: {
+                label: { type: 'string' },
+                correct: { type: 'boolean' },
+                feedback: { type: 'string' },
+              },
+              required: ['label', 'correct', 'feedback'],
+            },
+          },
+        },
+        required: ['situation', 'options'],
+      },
+    },
+  },
+  required: ['title', 'questions'],
 };
 
 // ============================================================================
@@ -381,6 +471,102 @@ function normalizeStorybookFromJson(
   };
 }
 
+function normalizeSlideDeckFromJson(
+  obj: any,
+  topic: string,
+  stage: string
+): SlideDeckCartridgeSpec | null {
+  if (!obj || !Array.isArray(obj.slides)) return null;
+  const slides: SlideDeckSlideInput[] = [];
+  obj.slides.slice(0, 6).forEach((s: any, idx: number) => {
+    const heading = cleanShortLabel(s?.heading || `Slide ${idx + 1}`, 54);
+    const bullets = (Array.isArray(s?.bullets) ? s.bullets : [])
+      .map((b: any) => cleanShortLabel(typeof b === 'string' ? b : b?.text || '', 96))
+      .filter(Boolean)
+      .slice(0, 4);
+    if (!heading || bullets.length === 0) return;
+    slides.push({
+      badge: cleanShortLabel(s?.badge || `SLIDE ${idx + 1}`, 18),
+      heading,
+      subtitle: cleanShortLabel(s?.subtitle || '', 84) || undefined,
+      bullets,
+      callout: cleanShortLabel(s?.callout || '', 84) || undefined,
+      notes: cleanShortLabel(s?.notes || '', 140) || undefined,
+    });
+  });
+  if (slides.length < 2) return null;
+  const title = cleanShortLabel(obj.title || `${topic} Deck`, 56);
+  return { kind: 'slide-deck', id: slugifyCartridgeId(title, 'deck'), title, stage, slides };
+}
+
+function normalizeHotspotDiagramFromJson(
+  obj: any,
+  topic: string,
+  stage: string
+): HotspotDiagramCartridgeSpec | null {
+  if (!obj || !Array.isArray(obj.pins)) return null;
+  const pins: HotspotPinInput[] = [];
+  obj.pins.slice(0, 6).forEach((p: any, idx: number) => {
+    const label = cleanShortLabel(p?.label || `Point ${idx + 1}`, 28);
+    const detail = cleanShortLabel(p?.detail || '', 150);
+    if (!label || !detail) return;
+    pins.push({
+      label,
+      detail,
+      tag: cleanShortLabel(p?.tag || `POINT ${idx + 1}`, 18),
+    });
+  });
+  if (pins.length < 3) return null;
+  const title = cleanShortLabel(obj.title || `${topic} Diagram`, 56);
+  const motif =
+    obj.motif === 'safety' || obj.motif === 'architecture' || obj.motif === 'machinery'
+      ? obj.motif
+      : 'generic';
+  return {
+    kind: 'hotspot-diagram',
+    id: slugifyCartridgeId(title, 'hot'),
+    title,
+    stage,
+    subtitle: cleanShortLabel(obj.subtitle || 'Inspect every numbered checkpoint on stage', 76),
+    motif,
+    pins,
+  };
+}
+
+function normalizeScenarioQuizFromJson(
+  obj: any,
+  topic: string,
+  stage: string
+): ScenarioQuizCartridgeSpec | null {
+  if (!obj || !Array.isArray(obj.questions)) return null;
+  const questions: ScenarioQuestionInput[] = [];
+  obj.questions.slice(0, 5).forEach((q: any) => {
+    const situation = cleanShortLabel(q?.situation || '', 160);
+    const rawOpts = Array.isArray(q?.options) ? q.options : [];
+    const options = rawOpts
+      .slice(0, 3)
+      .map((o: any) => ({
+        label: cleanShortLabel(o?.label || '', 96),
+        correct: Boolean(o?.correct),
+        feedback: cleanShortLabel(o?.feedback || (o?.correct ? 'Correct decision.' : 'Review policy and try the safer action.'), 120),
+      }))
+      .filter((o: any) => o.label.length > 0);
+    if (!situation || options.length < 2) return;
+    if (!options.some((o: any) => o.correct)) options[0].correct = true;
+    questions.push({ situation, options });
+  });
+  if (questions.length < 2) return null;
+  const title = cleanShortLabel(obj.title || `${topic} Drill`, 56);
+  return {
+    kind: 'scenario-quiz',
+    id: slugifyCartridgeId(title, 'drill'),
+    title,
+    stage,
+    subtitle: cleanShortLabel(obj.subtitle || 'Select the best compliant action for each scenario', 76),
+    questions,
+  };
+}
+
 // ============================================================================
 // 3. TEACHER CUSTOM-LIST PARSER (0-MS DETERMINISTIC)
 // ============================================================================
@@ -469,6 +655,76 @@ export function parseCustomTeacherLines(
         baseTitle,
         stage
       );
+    }
+    return null;
+  }
+
+  if (kind === 'slide-deck') {
+    const slides: SlideDeckSlideInput[] = lines.slice(0, 8).map((line, idx) => {
+      const parts = line.split('|').map((p) => p.trim());
+      const heading = cleanShortLabel(parts[0] || `Slide ${idx + 1}`, 54);
+      const bullets = (parts[1] || parts[0] || '')
+        .split(';')
+        .map((b) => cleanShortLabel(b, 96))
+        .filter(Boolean)
+        .slice(0, 4);
+      const callout = parts[2] ? cleanShortLabel(parts[2], 84) : undefined;
+      return {
+        badge: `SLIDE ${idx + 1}`,
+        heading,
+        bullets: bullets.length > 0 ? bullets : [heading],
+        callout,
+        notes: callout || `Presenter summary for ${heading}.`,
+      };
+    });
+    if (slides.length >= 1) {
+      return { kind: 'slide-deck', id: slugifyCartridgeId(baseTitle, 'deck'), title: baseTitle, stage, slides };
+    }
+    return null;
+  }
+
+  if (kind === 'hotspot-diagram') {
+    const pins: HotspotPinInput[] = lines.slice(0, 6).map((line, idx) => {
+      const parts = line.split('|').map((p) => p.trim());
+      const label = cleanShortLabel(parts[0] || `Hotspot ${idx + 1}`, 28);
+      const detail = cleanShortLabel(parts[1] || `Inspect ${label} before operating.`, 150);
+      const tag = cleanShortLabel(parts[2] || `POINT ${idx + 1}`, 18);
+      return { label, detail, tag };
+    });
+    if (pins.length >= 2) {
+      return {
+        kind: 'hotspot-diagram',
+        id: slugifyCartridgeId(baseTitle, 'hot'),
+        title: baseTitle,
+        stage,
+        motif: /safety|fire|hazard|workshop/i.test(baseTitle) ? 'safety' : /arch|web|server|cloud|code/i.test(baseTitle) ? 'architecture' : 'generic',
+        pins,
+      };
+    }
+    return null;
+  }
+
+  if (kind === 'scenario-quiz') {
+    const questions: ScenarioQuestionInput[] = [];
+    for (const line of lines.slice(0, 6)) {
+      const parts = line.split('|').map((p) => p.trim()).filter(Boolean);
+      if (parts.length < 3) continue;
+      const situation = cleanShortLabel(parts[0], 160);
+      const options = parts.slice(1, 4).map((raw, oIdx) => {
+        const isCorrect = raw.startsWith('*') || (oIdx === 0 && !parts.slice(1).some((p) => p.startsWith('*')));
+        const label = cleanShortLabel(raw.replace(/^\*\s*/, ''), 96);
+        return {
+          label,
+          correct: isCorrect,
+          feedback: isCorrect
+            ? `Correct: ${label} follows standard procedure.`
+            : `Review protocol: "${label}" is not the safest or compliant choice.`,
+        };
+      });
+      questions.push({ situation, options });
+    }
+    if (questions.length >= 1) {
+      return { kind: 'scenario-quiz', id: slugifyCartridgeId(baseTitle, 'drill'), title: baseTitle, stage, questions };
     }
     return null;
   }
@@ -918,6 +1174,335 @@ const ECO_STORYBOOKS: EcoBankEntry<Omit<StorybookCartridgeSpec, 'kind' | 'stage'
   },
 ];
 
+const ECO_SLIDE_DECKS: EcoBankEntry<Omit<SlideDeckCartridgeSpec, 'kind' | 'stage'>>[] = [
+  {
+    keywords: ['fire', 'safety', 'hse', 'health', 'ppe', 'evacuation', 'induction', 'hazard'],
+    spec: {
+      title: 'Workplace Fire Safety Induction',
+      slides: [
+        {
+          badge: 'PREVENTION',
+          heading: 'Preventing Workplace Fires',
+          subtitle: 'Daily habits that stop ignition before it starts',
+          bullets: [
+            'Keep fire doors closed and escape corridors 100% unobstructed at all times',
+            'Inspect power cables before use—never overload extension leads or sockets',
+            'Store solvents and aerosols in locked, ventilated COSHH cabinets',
+          ],
+          callout: 'Report damaged leads or wedged fire doors immediately',
+          notes: 'Confirm every attendee knows the nearest fire exit from their workstation.',
+        },
+        {
+          badge: 'RESPONSE',
+          heading: 'Raise Alarm & Evacuate',
+          subtitle: 'Act within seconds when smoke or flames appear',
+          bullets: [
+            'Activate the nearest red manual call point and warn nearby colleagues',
+            'Close doors behind you to contain smoke; never stop to collect belongings',
+            'Use stairs only—lifts automatically isolate during an alarm',
+          ],
+          callout: 'Only tackle a small bin fire if trained and your exit stays behind you',
+          notes: 'Remind staff that personal safety always overrides equipment recovery.',
+        },
+        {
+          badge: 'MUSTER',
+          heading: 'Assembly Point & Roll Call',
+          subtitle: 'Account for every colleague and visitor',
+          bullets: [
+            'Walk briskly to Assembly Point A and stay clear of emergency vehicle lanes',
+            'Check in with your Floor Fire Warden and report anyone missing',
+            'Never re-enter the building until the Incident Commander gives all-clear',
+          ],
+          callout: 'Zero unrecorded departures—sign in/out whenever entering site',
+          notes: 'Review who the appointed Fire Wardens are for this shift.',
+        },
+      ],
+    },
+  },
+  {
+    keywords: ['git', 'code', 'ci', 'cd', 'software', 'program', 'engineering', 'dev', 'deploy'],
+    spec: {
+      title: 'Git Branching & CI/CD Workflow',
+      slides: [
+        {
+          badge: 'BRANCHING',
+          heading: 'Clean Feature Branches',
+          subtitle: 'Keep main deployable at every commit',
+          bullets: [
+            'Branch from an up-to-date main using clear names (feat/, fix/, chore/)',
+            'Keep commits atomic so code review and git bisect stay effortless',
+            'Never commit API keys, secrets, or unreviewed binary blobs',
+          ],
+          callout: 'Small PRs (< 300 lines) get reviewed 3× faster with fewer bugs',
+          notes: 'Show how protected branches enforce status checks before merge.',
+        },
+        {
+          badge: 'AUTOMATION',
+          heading: 'Continuous Integration Gates',
+          subtitle: 'Automated checks catch regressions before humans do',
+          bullets: [
+            'TypeScript strict type-checking and linter run on every push',
+            'Unit and invariant tests verify critical runtime guarantees',
+            'Production bundle budget check blocks accidental dependency bloat',
+          ],
+          callout: 'Treat broken CI as top priority before starting new features',
+          notes: 'Walk through the local build & test commands developers run pre-push.',
+        },
+        {
+          badge: 'DELIVERY',
+          heading: 'Safe Staging & Rollback',
+          subtitle: 'Ship incrementally with deterministic rollback',
+          bullets: [
+            'Deploy immutable build artifacts to staging and smoke-test live paths',
+            'Tag releases semantically and keep rollback steps one command away',
+            'Monitor error rates and latency for 15 minutes after promotion',
+          ],
+          callout: 'If a release degrades health metrics, roll back first and debug second',
+          notes: 'Highlight where release logs and rollback runbooks live.',
+        },
+      ],
+    },
+  },
+  {
+    keywords: ['gdpr', 'cyber', 'security', 'privacy', 'compliance', 'data', 'phishing'],
+    spec: {
+      title: 'GDPR & Data Security Essentials',
+      slides: [
+        {
+          badge: 'PRINCIPLES',
+          heading: 'Handling Personal Data Lawfully',
+          subtitle: 'Collect only what is needed and protect it end to end',
+          bullets: [
+            'Apply data minimisation—never store sensitive fields without clear purpose',
+            'Lock workstations whenever stepping away and encrypt portable drives',
+            'Share personal records strictly over approved, access-controlled channels',
+          ],
+          callout: 'When in doubt, ask the Data Protection Officer before exporting data',
+          notes: 'Give concrete examples of personal vs special-category data.',
+        },
+        {
+          badge: 'DEFENCE',
+          heading: 'Spotting Phishing & Social Engineering',
+          subtitle: 'Pause before clicking urgent requests',
+          bullets: [
+            'Inspect sender domains closely for look-alike spelling or external tags',
+            'Verify bank, password, or data requests via a known phone number',
+            'Use strong unique passphrases with hardware or app-based MFA',
+          ],
+          callout: 'Report suspicious emails in 1 click—even if you accidentally clicked',
+          notes: 'Emphasise a blame-free reporting culture so incidents are caught fast.',
+        },
+        {
+          badge: 'BREACHES',
+          heading: '72-Hour Breach Escalation',
+          subtitle: 'Fast internal reporting protects individuals and the organisation',
+          bullets: [
+            'Misdirected emails, lost laptops, or unauthorised access count as incidents',
+            'Notify IT Security & DPO immediately—do not try to quietly cover up',
+            'Preserve logs and timestamps so containment starts within minutes',
+          ],
+          callout: 'Regulatory clock starts at discovery: escalate within 1 hour internally',
+          notes: 'Share the internal security hotline and incident form URL.',
+        },
+      ],
+    },
+  },
+  {
+    keywords: ['solar', 'planet', 'space', 'science', 'orbit', 'school', 'lesson'],
+    spec: {
+      title: 'Solar System & Planetary Orbits',
+      slides: [
+        {
+          badge: 'INNER PLANETS',
+          heading: 'Rocky Terrestrial Worlds',
+          subtitle: 'Mercury, Venus, Earth, and Mars orbit close to the Sun',
+          bullets: [
+            'Dense silicate crusts and metallic cores formed in the warm inner disc',
+            'Earth sits inside the habitable zone where liquid water remains stable',
+            'Shorter orbital radii mean much faster orbital speeds and shorter years',
+          ],
+          callout: 'Earth completes one orbit in 365.25 days at ~29.8 km/s',
+          notes: 'Compare orbital speed of Mercury (~47 km/s) vs Mars (~24 km/s).',
+        },
+        {
+          badge: 'OUTER GIANTS',
+          heading: 'Gas & Ice Giants Beyond the Frost Line',
+          subtitle: 'Jupiter, Saturn, Uranus, and Neptune dominate outer mass',
+          bullets: [
+            'Jupiter holds more than twice the mass of all other planets combined',
+            'Saturn’s bright rings consist of billions of water-ice and rock particles',
+            'Uranus and Neptune are ice giants rich in water, ammonia, and methane',
+          ],
+          callout: 'Gravity from Jupiter helps deflect many long-period comets',
+          notes: 'Highlight Galileo’s discovery of Jupiter’s four largest moons.',
+        },
+        {
+          badge: 'GRAVITY',
+          heading: 'Why Planets Stay in Orbit',
+          subtitle: 'Forward velocity balanced by solar gravitational pull',
+          bullets: [
+            'Every planet constantly falls toward the Sun while moving sideways fast enough to miss',
+            'Kepler’s laws describe elliptical paths that sweep equal areas in equal times',
+            'Doubling orbital distance reduces gravitational pull by a factor of four',
+          ],
+          callout: 'Inverse-square law: F = G · m1 · m2 / r²',
+          notes: 'Launch the Solar System 3D simulation next for hands-on orbital trials.',
+        },
+      ],
+    },
+  },
+];
+
+const ECO_HOTSPOT_DIAGRAMS: EcoBankEntry<Omit<HotspotDiagramCartridgeSpec, 'kind' | 'stage'>>[] = [
+  {
+    keywords: ['safety', 'workshop', 'fire', 'hse', 'ppe', 'emergency', 'floor'],
+    spec: {
+      title: 'Workshop Safety & Emergency Station',
+      motif: 'safety',
+      subtitle: 'Inspect every mandatory safety checkpoint around the floor',
+      pins: [
+        { label: 'Emergency Stop Switch', tag: 'ISOLATION', detail: 'Red mushroom button isolates 3-phase power across the operations bay within 200 ms.' },
+        { label: 'Fire Extinguisher Point', tag: 'FIRE', detail: 'CO2 for live electrical panels; Foam for flammable liquids. Verify green pressure gauge weekly.' },
+        { label: 'Clear Escape Corridor', tag: 'EGRESS', detail: 'Maintain 1.2 m clear width to the North Muster Point. Never park pallets or trolleys here.' },
+        { label: 'Eye Wash & First Aid', tag: 'MEDICAL', detail: 'Flush chemical splashes for 15 minutes continuously and log every kit item used.' },
+        { label: 'Mandatory PPE Locker', tag: 'PPE', detail: 'Safety spectacles, hearing protection, and steel-toe boots required beyond the yellow line.' },
+      ],
+    },
+  },
+  {
+    keywords: ['arch', 'web', 'software', 'system', 'server', 'offline', 'code', 'engineering'],
+    spec: {
+      title: 'Offline-First Web Architecture',
+      motif: 'architecture',
+      subtitle: 'Inspect how decoupled layers achieve sub-20 KB boot and 100% offline execution',
+      pins: [
+        { label: 'Zero-Bloat SPA Shell', tag: 'FRONTEND', detail: 'Native TypeScript shell (< 20 KB gzipped) renders routes in-memory with zero framework overhead.' },
+        { label: 'Declarative AST VM', tag: 'ENGINE', detail: 'Generic 60 FPS vector & physics runtime loads compact .astb bytecode with zero GC churn.' },
+        { label: 'Hypervisor & Policy Gate', tag: 'SECURITY', detail: 'Allowlisted directive bridge validates every route, variable, and WebMCP tool invocation.' },
+        { label: 'Service Worker Cache', tag: 'OFFLINE', detail: 'Precaches shell, player, and lexicons so classrooms and air-gapped sites run at 0 bytes/session.' },
+        { label: 'Local IndexedDB Vault', tag: 'STORAGE', detail: 'Persists user-authored cartridges, notes, and custom packs privately on-device.' },
+      ],
+    },
+  },
+  {
+    keywords: ['machine', 'panel', 'loto', 'plc', 'control', 'lab', 'science', 'apparatus'],
+    spec: {
+      title: 'Machinery Lockout & Control Panel',
+      motif: 'machinery',
+      subtitle: 'Verify every isolation and monitoring point prior to servicing',
+      pins: [
+        { label: 'Main Rotary Isolator', tag: 'LOTO', detail: 'Turn to OFF and apply your personal padlock and signed danger tag before opening guards.' },
+        { label: 'Pressure Relief Valve', tag: 'PNEUMATIC', detail: 'Bleed stored compressed air lines until the manifold gauge reads 0.0 bar.' },
+        { label: 'PLC Status Display', tag: 'TELEMETRY', detail: 'Confirm RUN indicator drops to SAFE-STOP and zero active interlock faults remain.' },
+        { label: 'Guard Interlock Switch', tag: 'SAFETY', detail: 'Magnetic door switch halts drive motors immediately if inspection panels open.' },
+        { label: 'Zero-Energy Test Button', tag: 'VERIFY', detail: 'Press Start after locking out to prove zero residual electrical or mechanical energy.' },
+      ],
+    },
+  },
+];
+
+const ECO_SCENARIO_QUIZZES: EcoBankEntry<Omit<ScenarioQuizCartridgeSpec, 'kind' | 'stage'>>[] = [
+  {
+    keywords: ['safety', 'hazard', 'hse', 'fire', 'ppe', 'workplace', 'health'],
+    spec: {
+      title: 'Workplace Hazard Response Drill',
+      subtitle: 'Evaluate each real-world hazard and select the compliant response',
+      questions: [
+        {
+          situation: 'You spot a frayed power lead on a corded workshop drill with exposed copper wires. What should you do first?',
+          options: [
+            { label: 'Unplug safely, attach an Out-of-Service tag, and report it', correct: true, feedback: 'Correct! Isolating and tagging stops anyone else from receiving an electric shock.' },
+            { label: 'Wrap insulating tape over the nick and finish the shift', correct: false, feedback: 'Unsafe: temporary tape repairs on damaged mains cables violate electrical safety rules.' },
+            { label: 'Place it back on the rack and mention it next week', correct: false, feedback: 'Unsafe: leaving defective electrical equipment unmarked puts colleagues at immediate risk.' },
+          ],
+        },
+        {
+          situation: 'A delivery pallet has been left blocking half of the marked fire exit corridor. What is the required action?',
+          options: [
+            { label: 'Move the pallet immediately to a designated bay and log a near-miss', correct: true, feedback: 'Correct! Fire exits must remain 100% clear at all times—never defer clearance.' },
+            { label: 'Leave it because the driver expects to collect it in 20 minutes', correct: false, feedback: 'Non-compliant: emergencies happen without warning; blocked egress is an immediate hazard.' },
+            { label: 'Put a cone next to it so colleagues walk carefully past', correct: false, feedback: 'Non-compliant: a cone does not restore required legal escape route width.' },
+          ],
+        },
+        {
+          situation: 'You find an unlabelled bottle of clear solvent sitting on a shared bench. How should you handle it?',
+          options: [
+            { label: 'Quarantine it without sniffing and notify the COSHH supervisor', correct: true, feedback: 'Correct! Unlabelled chemicals must be quarantined until identified or safely disposed of.' },
+            { label: 'Sniff the open cap carefully to check if it is water or alcohol', correct: false, feedback: 'Hazardous: inhaling unknown chemical vapour can cause severe respiratory harm.' },
+            { label: 'Pour it down the nearest sink with plenty of cold water', correct: false, feedback: 'Hazardous: unknown solvents can react violently or contaminate drainage systems.' },
+          ],
+        },
+      ],
+    },
+  },
+  {
+    keywords: ['cyber', 'phishing', 'gdpr', 'security', 'data', 'compliance', 'email'],
+    spec: {
+      title: 'Phishing & Data Security Compliance',
+      subtitle: 'Decide how to handle realistic cyber and data protection incidents',
+      questions: [
+        {
+          situation: 'An email appearing to be from the Finance Director demands an urgent invoice transfer to a new bank account within 30 minutes.',
+          options: [
+            { label: 'Verify independently using a known internal phone number and report the email', correct: true, feedback: 'Correct! Out-of-band callback verification defeats CEO fraud and BEC phishing.' },
+            { label: 'Reply to the email asking the sender to confirm the sort code', correct: false, feedback: 'Risky: replying only reaches the attacker who controls the spoofed thread.' },
+            { label: 'Process the transfer immediately so the supplier is not delayed', correct: false, feedback: 'High risk: artificial urgency is the #1 hallmark of payment-diversion fraud.' },
+          ],
+        },
+        {
+          situation: 'You accidentally send a spreadsheet containing customer phone numbers to the wrong external recipient. What must you do?',
+          options: [
+            { label: 'Report immediately to IT Security and the Data Protection Officer', correct: true, feedback: 'Correct! Fast internal escalation lets the DPO assess risk within the 72-hour GDPR window.' },
+            { label: 'Delete the sent email from your outbox and say nothing', correct: false, feedback: 'Non-compliant: deleting your local copy does not erase the recipient’s copy or resolve the breach.' },
+            { label: 'Wait to see if the recipient replies before escalating', correct: false, feedback: 'Non-compliant: delaying breach notification increases legal and customer harm.' },
+          ],
+        },
+        {
+          situation: 'You need to work on a confidential report on a train using a company laptop. What is best practice?',
+          options: [
+            { label: 'Use a privacy screen filter, mobile hotspot/VPN, and lock the screen whenever stepping away', correct: true, feedback: 'Correct! Combining visual privacy, encrypted network, and screen lock protects data in transit.' },
+            { label: 'Connect to open public Wi-Fi without VPN because the page uses HTTP', correct: false, feedback: 'Unsafe: unencrypted public Wi-Fi exposes traffic to interception.' },
+            { label: 'Copy the database to an unencrypted USB stick for quick offline edits', correct: false, feedback: 'Non-compliant: unencrypted removable media risks severe breach if misplaced.' },
+          ],
+        },
+      ],
+    },
+  },
+  {
+    keywords: ['code', 'programming', 'software', 'review', 'sql', 'dev', 'engineering'],
+    spec: {
+      title: 'Secure Coding & Review Drill',
+      subtitle: 'Spot and remediate common production security pitfalls',
+      questions: [
+        {
+          situation: 'A pull request builds a SQL query by concatenating req.query.email directly into a SELECT string. What review decision should you make?',
+          options: [
+            { label: 'Request changes: replace string concatenation with parameterized queries', correct: true, feedback: 'Correct! Parameterized queries eliminate SQL injection completely.' },
+            { label: 'Approve if the frontend already validates the email format', correct: false, feedback: 'Unsafe: attackers bypass client-side validation trivially with direct HTTP calls.' },
+            { label: 'Approve after adding a regex that strips single quotes', correct: false, feedback: 'Fragile: denylist escaping misses edge cases; always use bound parameters.' },
+          ],
+        },
+        {
+          situation: 'A developer proposes putting a third-party secret API key into VITE_API_SECRET so browser code can call the vendor directly.',
+          options: [
+            { label: 'Block merge: keep secrets server-side in process.env behind an /api proxy route', correct: true, feedback: 'Correct! Anything prefixed VITE_ is compiled straight into public browser bundles.' },
+            { label: 'Allow it as long as the key is Base64-encoded in the client bundle', correct: false, feedback: 'Unsafe: Base64 is trivially reversible in seconds from DevTools.' },
+            { label: 'Allow it for staging builds only and remember to remove it later', correct: false, feedback: 'Unsafe: leaked staging keys often grant real infrastructure or billing access.' },
+          ],
+        },
+        {
+          situation: 'An interactive page renders user-submitted notes directly via element.innerHTML. What is the safest fix?',
+          options: [
+            { label: 'Render untrusted strings with textContent or properly escaped templates', correct: true, feedback: 'Correct! textContent treats input strictly as text and prevents XSS script execution.' },
+            { label: 'Keep innerHTML and strip <script> tags with replace()', correct: false, feedback: 'Unsafe: event handlers like <img onerror=...> bypass naive <script> stripping.' },
+            { label: 'Leave innerHTML since only logged-in users can submit notes', correct: false, feedback: 'Unsafe: authenticated XSS still compromises other users and admins.' },
+          ],
+        },
+      ],
+    },
+  },
+];
+
 function scoreBankMatch(topicLower: string, keywords: string[]): number {
   let score = 0;
   for (const kw of keywords) {
@@ -933,6 +1518,75 @@ function buildEcoFallbackSpec(
 ): { spec: AnySkillCartridgeSpec; matchedBank: boolean } {
   const cleanTopic = cleanShortLabel(topic || 'Classroom Lesson', 46);
   const topicLower = cleanTopic.toLowerCase();
+
+  if (kind === 'slide-deck') {
+    let best: EcoBankEntry<Omit<SlideDeckCartridgeSpec, 'kind' | 'stage'>> | null = null;
+    let bestScore = 0;
+    for (const entry of ECO_SLIDE_DECKS) {
+      const s = scoreBankMatch(topicLower, entry.keywords);
+      if (s > bestScore) { bestScore = s; best = entry; }
+    }
+    const chosen = best || ECO_SLIDE_DECKS[0];
+    const title = bestScore > 0 ? chosen.spec.title : `${cleanTopic} Briefing Deck`;
+    return {
+      matchedBank: bestScore > 0,
+      spec: {
+        kind: 'slide-deck',
+        id: slugifyCartridgeId(title, 'deck'),
+        title,
+        stage,
+        slides: chosen.spec.slides.map((sl) => ({ ...sl, bullets: [...sl.bullets] })),
+      },
+    };
+  }
+
+  if (kind === 'hotspot-diagram') {
+    let best: EcoBankEntry<Omit<HotspotDiagramCartridgeSpec, 'kind' | 'stage'>> | null = null;
+    let bestScore = 0;
+    for (const entry of ECO_HOTSPOT_DIAGRAMS) {
+      const s = scoreBankMatch(topicLower, entry.keywords);
+      if (s > bestScore) { bestScore = s; best = entry; }
+    }
+    const chosen = best || ECO_HOTSPOT_DIAGRAMS[0];
+    const title = bestScore > 0 ? chosen.spec.title : `${cleanTopic} Inspector`;
+    return {
+      matchedBank: bestScore > 0,
+      spec: {
+        kind: 'hotspot-diagram',
+        id: slugifyCartridgeId(title, 'hot'),
+        title,
+        stage,
+        subtitle: chosen.spec.subtitle,
+        motif: chosen.spec.motif,
+        pins: chosen.spec.pins.map((p) => ({ ...p })),
+      },
+    };
+  }
+
+  if (kind === 'scenario-quiz') {
+    let best: EcoBankEntry<Omit<ScenarioQuizCartridgeSpec, 'kind' | 'stage'>> | null = null;
+    let bestScore = 0;
+    for (const entry of ECO_SCENARIO_QUIZZES) {
+      const s = scoreBankMatch(topicLower, entry.keywords);
+      if (s > bestScore) { bestScore = s; best = entry; }
+    }
+    const chosen = best || ECO_SCENARIO_QUIZZES[0];
+    const title = bestScore > 0 ? chosen.spec.title : `${cleanTopic} Scenario Drill`;
+    return {
+      matchedBank: bestScore > 0,
+      spec: {
+        kind: 'scenario-quiz',
+        id: slugifyCartridgeId(title, 'drill'),
+        title,
+        stage,
+        subtitle: chosen.spec.subtitle,
+        questions: chosen.spec.questions.map((q) => ({
+          situation: q.situation,
+          options: q.options.map((o) => ({ ...o })),
+        })),
+      },
+    };
+  }
 
   if (kind === 'crossword') {
     let best: EcoBankEntry<Omit<CrosswordCartridgeSpec, 'kind' | 'stage'>> | null = null;
@@ -1042,11 +1696,35 @@ function buildNanoPrompt(kind: SkillCartridgeKind, topic: string, stage: string)
   prompt: string;
   schema: any;
 } {
+  if (kind === 'slide-deck') {
+    return {
+      schema: SLIDE_DECK_JSON_SCHEMA,
+      prompt:
+        `Create a concise 4-slide interactive presentation deck JSON about "${topic}" for audience "${stage}". ` +
+        `Each slide must have a short badge, clear heading, 3 crisp bullet points, one key callout, and presenter notes. Output ONLY valid JSON.`,
+    };
+  }
+  if (kind === 'hotspot-diagram') {
+    return {
+      schema: HOTSPOT_DIAGRAM_JSON_SCHEMA,
+      prompt:
+        `Create an interactive 5-pin hotspot diagram inspector JSON about "${topic}" for "${stage}". ` +
+        `Pick the best schematic motif (safety, architecture, machinery, or generic) and provide 5 labelled inspection pins with a short tag and 1-2 sentence detail. Output ONLY valid JSON.`,
+    };
+  }
+  if (kind === 'scenario-quiz') {
+    return {
+      schema: SCENARIO_QUIZ_JSON_SCHEMA,
+      prompt:
+        `Create a 3-scenario decision and compliance drill JSON about "${topic}" for "${stage}". ` +
+        `Each scenario must describe a realistic situation and provide 3 options (exactly 1 correct: true, 2 correct: false) with concise feedback for each choice. Output ONLY valid JSON.`,
+    };
+  }
   if (kind === 'crossword') {
     return {
       schema: CROSSWORD_JSON_SCHEMA,
       prompt:
-        `Create a classroom crossword JSON for topic "${topic}" at level "${stage}". ` +
+        `Create a crossword JSON for topic "${topic}" at level "${stage}". ` +
         `Provide 6 single-word uppercase English answers (4 to 9 letters each, letters A-Z only, sharing common vowels so they interlock) and clear, concise clues under 75 characters. Output ONLY valid JSON.`,
     };
   }
@@ -1069,8 +1747,8 @@ function buildNanoPrompt(kind: SkillCartridgeKind, topic: string, stage: string)
   return {
     schema: STORYBOOK_JSON_SCHEMA,
     prompt:
-      `Create a 5-page children's decodable phonics storybook JSON about "${topic}" for "${stage}". ` +
-      `Each page must have a short heading, one simple decodable sentence (7 to 13 words, age-appropriate), and one relevant emoji. Output ONLY valid JSON.`,
+      `Create a 5-page guided decodable reader JSON about "${topic}" for "${stage}". ` +
+      `Each page must have a short heading, one simple sentence (7 to 13 words), and one relevant emoji. Output ONLY valid JSON.`,
   };
 }
 
@@ -1131,7 +1809,10 @@ export async function generateSkillCartridge(
 
         const parsed = extractJsonObject(raw);
         let spec: AnySkillCartridgeSpec | null = null;
-        if (req.kind === 'crossword') spec = normalizeCrosswordFromJson(parsed, safeTopic, safeStage);
+        if (req.kind === 'slide-deck') spec = normalizeSlideDeckFromJson(parsed, safeTopic, safeStage);
+        else if (req.kind === 'hotspot-diagram') spec = normalizeHotspotDiagramFromJson(parsed, safeTopic, safeStage);
+        else if (req.kind === 'scenario-quiz') spec = normalizeScenarioQuizFromJson(parsed, safeTopic, safeStage);
+        else if (req.kind === 'crossword') spec = normalizeCrosswordFromJson(parsed, safeTopic, safeStage);
         else if (req.kind === 'drag-bucket') spec = normalizeDragBucketFromJson(parsed, safeTopic, safeStage);
         else if (req.kind === 'drag-order') spec = normalizeDragOrderFromJson(parsed, safeTopic, safeStage);
         else spec = normalizeStorybookFromJson(parsed, safeTopic, safeStage);

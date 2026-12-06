@@ -1,0 +1,91 @@
+;; St Joseph's / Universal AST Engine — Cartridge Skill & Template Library Manifest
+;; Declarative catalog for humans, on-device Gemini Nano, WebMCP agents, and coding assistants.
+;; Rule of thumb: Pick a pre-written skill template first (saves 70-85% tokens, guarantees consistent UX).
+;; Only author custom raw SVG + AST for bespoke physics, circuit solvers, or custom machines.
+
+(:skill-template-library
+  :version "1.0"
+  :design-system "800x480 Slate/Sky/Emerald High-Contrast Vector Suite"
+
+  (:templates
+    (:template
+      :id "slide-deck"
+      :skill "slide-deck"
+      :label "Interactive Slide Deck"
+      :category "presentation"
+      :token-savings "80%"
+      :best-for "PowerPoint-style briefings, Health & Safety inductions, PLC SOPs, onboarding decks, and lectures with speaker notes and read-aloud."
+      :snippet "(:use-skill \"slide-deck\" :slides 5)"
+      :dom-ids "#slide-0..N #btn-prev-slide #btn-next-slide .slide-dot #btn-toggle-notes #btn-read-slide")
+
+    (:template
+      :id "hotspot-diagram"
+      :skill "hotspot-diagram"
+      :label "Hotspot Diagram Inspector"
+      :category "training"
+      :token-savings "78%"
+      :best-for "Labelled equipment tours, fire safety stations, architecture diagrams, machinery panels, and anatomy callouts."
+      :snippet "(:use-skill \"hotspot-diagram\" :pins 5)"
+      :dom-ids ".hotspot-pin #btn-prev-pin #btn-next-pin #btn-read-pin #btn-reset-pins")
+
+    (:template
+      :id "scenario-quiz"
+      :skill "scenario-quiz"
+      :label "Decision & Compliance Drill"
+      :category "assessment"
+      :token-savings "82%"
+      :best-for "Health & Safety hazard response, GDPR/compliance scenarios, incident triage, code review checks, and formative quizzes."
+      :snippet "(:use-skill \"scenario-quiz\" :questions 4)"
+      :dom-ids "#q-card-0..N .choice-btn .choice-correct .choice-wrong #btn-prev-q #btn-next-q #btn-read-q #btn-reset-quiz")
+
+    (:template
+      :id "crossword"
+      :skill "crossword-puzzle"
+      :label "Interactive Crossword"
+      :category "assessment"
+      :token-savings "85%"
+      :best-for "Terminology reinforcement, safety acronyms, technical glossary drills, and vocabulary revision."
+      :snippet "(:use-skill \"crossword-puzzle\" :cw \"grid-id\" :prefix \"cw\")"
+      :dom-ids "#cw-grid-root #cw-clues-root #cw-btn-check #cw-btn-hint #cw-btn-reveal #cw-btn-reset")
+
+    (:template
+      :id "drag-bucket"
+      :skill "drag-match"
+      :label "Category Sorting Board"
+      :category "training"
+      :token-savings "82%"
+      :best-for "Hazard classification, PPE vs non-PPE, renewable vs fossil, compliance vs breach, and taxonomy sorting."
+      :snippet "(:use-skill \"drag-match\" :board \"board-id\" :prefix \"mb\")"
+      :dom-ids "#mb-zones-root #mb-tray-root #mb-btn-check #mb-btn-hint #mb-btn-reveal #mb-btn-reset")
+
+    (:template
+      :id "drag-order"
+      :skill "drag-match"
+      :label "Step-by-Step Sequencer"
+      :category "training"
+      :token-savings "82%"
+      :best-for "Emergency lock-out/tag-out SOPs, deployment pipelines, timelines, biological processes, and ordered procedures."
+      :snippet "(:use-skill \"drag-match\" :board \"board-id\" :prefix \"mb\")"
+      :dom-ids "#mb-zones-root #mb-tray-root #mb-btn-check #mb-btn-hint #mb-btn-reveal #mb-btn-reset")
+
+    (:template
+      :id "storybook"
+      :skill "storybook-reader"
+      :label "Guided Reader / Storybook"
+      :category "reading"
+      :token-savings "75%"
+      :best-for "Phonics decodable books, accessible word-by-word read-aloud guides, and early literacy/ESL decks."
+      :snippet "(:use-skill \"storybook-reader\" :pages 5)"
+      :dom-ids "#book-page-0..N .book-word .page-dot #btn-prev-page #btn-next-page #btn-read-page #btn-toggle-sb"))
+
+  (:composable-skills
+    (:skill-ref :id "state-button"   :use "Accessible Up/Over/Down/Active SVG button with ARIA & keyboard Enter/Space")
+    (:skill-ref :id "hold-button"    :use "Press-and-hold / auto-repeat tactile SVG button + keyboard binding")
+    (:skill-ref :id "hold-axis"      :use "Dual-direction continuous hold slider/axis with SOCD cleaning (60/120Hz)")
+    (:skill-ref :id "frame-timeline" :use "Refresh-rate-independent frame animation clock with named :labels")
+    (:skill-ref :id "mode-screens"   :use "Multi-screen modal state machine (#screen-1..4 display gating)")
+    (:skill-ref :id "actor-2d"       :use "Zero-GC 2D transform/opacity/visibility actor bindings")
+    (:skill-ref :id "wasd-mover"     :use "Inherits actor-2d with WASD movement")
+    (:skill-ref :id "arrow-mover"    :use "Inherits actor-2d with Arrow-key movement")
+    (:skill-ref :id "entity-pool"    :use "Zero-GC 4-slot pre-allocated projectile/particle pool"))
+)

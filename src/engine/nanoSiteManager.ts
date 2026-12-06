@@ -939,6 +939,10 @@ export async function registerNanoSiteWebMcpTools(
         const mod = await import('../services/portalCurriculumSearch');
         return mod.searchPortalCurriculum(query, scope, limit);
       },
+      listSkillTemplates: async () => {
+        const mod = await import('../services/skillTemplateRegistry');
+        return mod.getSkillTemplateManifestSummary();
+      },
     };
   }
 
@@ -1092,6 +1096,26 @@ export async function registerNanoSiteWebMcpTools(
           null,
           2
         ),
+    },
+    {
+      name: 'site_list_skill_templates',
+      title: 'List Pre-Written Cartridge Skill Templates',
+      description:
+        'Returns the canonical Cartridge Skill & Template Library (slide-deck, hotspot-diagram, scenario-quiz, crossword, drag-bucket, drag-order, storybook) plus composable low-level skills, best-for guidance, and exact (:use-skill ...) snippets.',
+      annotations: { readOnlyHint: true },
+      inputSchema: {
+        type: 'object',
+        properties: {},
+      },
+      outputSchema: {
+        type: 'string',
+        description:
+          'Pretty-printed JSON summary of all reusable cartridge skill templates, token savings, required DOM IDs, and authoring rule.',
+      },
+      execute: async () => {
+        const mod = await import('../services/skillTemplateRegistry');
+        return JSON.stringify(mod.getSkillTemplateManifestSummary(), null, 2);
+      },
     },
   ];
 

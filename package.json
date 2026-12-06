@@ -5,7 +5,7 @@
   "type": "module",
   "license": "AGPL-3.0-or-later",
   "scripts": {
-    "dev": "vite --host 0.0.0.0 --port 3000",
+    "dev": "vite",
     "prebuild": "node scripts/generate-cartridge-manifest.mjs && node scripts/generate-scenes-manifest.js",
     "manifest": "node scripts/generate-cartridge-manifest.mjs",
     "manifest:scenes": "npx tsx scripts/compile-ast-bytecode.ts && node scripts/generate-cartridge-manifest.mjs && node scripts/generate-scenes-manifest.js && npx tsx scripts/generate-cartridge-checksums.ts && python3 scripts/build-player-zip.py && npx tsx scripts/generate-manifest-digests.ts",

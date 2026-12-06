@@ -13,6 +13,11 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 import * as vm from 'node:vm';
 import { compileAstTextToBytecode, decompileBytecodeToScene, isAstBytecode } from '../src/utils/astBytecode';
+import {
+  SKILL_TEMPLATE_CATALOG,
+  compileStarterTemplate,
+  getSkillTemplateManifestSummary,
+} from '../src/services/skillTemplateRegistry';
 
 let passed = 0;
 let failed = 0;
@@ -61,7 +66,17 @@ function createHeadlessPlayer(
       hasAttribute(k: string) { return attrs.has(k); },
       matches(sel: string) {
         if (!sel) return false;
-        return sel.split(',').some((part) => part.trim() === `#${id}`);
+        const clsList = String(attrs.get('class') || '').split(/\s+/).filter(Boolean);
+        return sel.split(',').some((rawPart) => {
+          const part = rawPart.trim();
+          if (!part) return false;
+          if (part === `#${id}`) return true;
+          if (part.startsWith('.')) {
+            const reqClasses = part.split('.').filter(Boolean);
+            return reqClasses.length > 0 && reqClasses.every((c) => clsList.includes(c));
+          }
+          return false;
+        });
       },
       closest(sel: string) {
         let cur: any = node;
@@ -113,17 +128,28 @@ function createHeadlessPlayer(
   const container: any = {
     style: {},
     querySelector(sel: string) {
-      if (!sel || !sel.startsWith('#')) return null;
-      return mockNodes.get(sel.slice(1)) || null;
+      if (!sel) return null;
+      if (sel.startsWith('#') && !sel.includes(',') && !sel.includes('.')) {
+        return mockNodes.get(sel.slice(1)) || null;
+      }
+      for (const n of mockNodes.values()) {
+        if (n.matches(sel)) return n;
+      }
+      return null;
     },
     querySelectorAll(sel: string) {
       if (!sel) return [];
       const out: any[] = [];
       for (const part of sel.split(',')) {
         const trimmed = part.trim();
-        if (trimmed.startsWith('#')) {
+        if (!trimmed) continue;
+        if (trimmed.startsWith('#') && !trimmed.includes('.')) {
           const el = mockNodes.get(trimmed.slice(1));
-          if (el) out.push(el);
+          if (el && !out.includes(el)) out.push(el);
+        } else {
+          for (const n of mockNodes.values()) {
+            if (n.matches(trimmed) && !out.includes(n)) out.push(n);
+          }
         }
       }
       return out;
@@ -1536,6 +1562,168 @@ console.log('\n20. Testing .astb Round-Trip Parity for hold-button, hold-axis & 
     tsDecoded.gestures[1].repeatMs === 90 &&
     JSON.stringify(tsDecoded.gestures) === JSON.stringify(jsDecoded.gestures),
     'Explicit :hold-delay-ms, :repeat-ms, and :hold-rate fields round-trip identically through TS and JS .astb decoders'
+  );
+}
+
+// 21. slide-deck Skill & Compiler (Synchronous Boot, Slide Stepping, Notes Toggle, Dot Jump, Zero-Alloc)
+console.log('\n21. Testing slide-deck Skill & Starter Template Compiler:');
+{
+  const compiled = compileStarterTemplate('slide-deck');
+  const rt = createHeadlessPlayer(compiled.astText, compiled.svgText, { skipDiskProfile: true });
+  assert(
+    rt.engine.vars.slide === 0 && !rt.engine.vars.showNotes,
+    `slide-deck initializes synchronously at slide=0, showNotes=off (got ${rt.engine.vars.slide}, ${rt.engine.vars.showNotes})`
+  );
+
+  // Next button & ArrowRight advance slide
+  rt.pointerDown('btn-next-slide');
+  rt.pointerUp();
+  assert(rt.engine.vars.slide === 1, `Clicking #btn-next-slide advances slide to 1 (got ${rt.engine.vars.slide})`);
+
+  rt.keyDown('ArrowRight', 'ArrowRight');
+  rt.keyUp('ArrowRight', 'ArrowRight');
+  assert(rt.engine.vars.slide === 2, `Pressing ArrowRight advances slide to 2 (got ${rt.engine.vars.slide})`);
+
+  // KeyN toggles speaker notes
+  rt.keyDown('KeyN', 'n');
+  rt.keyUp('KeyN', 'n');
+  assert(Boolean(rt.engine.vars.showNotes) === true, `Pressing KeyN toggles showNotes on (got ${rt.engine.vars.showNotes})`);
+  rt.pointerDown('btn-toggle-notes');
+  rt.pointerUp();
+  assert(Boolean(rt.engine.vars.showNotes) === false, `Clicking #btn-toggle-notes toggles showNotes back off (got ${rt.engine.vars.showNotes})`);
+
+  // Home / End & dot jump (starter deck has 3 slides -> indices 0, 1, 2)
+  rt.keyDown('Home', 'Home');
+  rt.keyUp('Home', 'Home');
+  assert(rt.engine.vars.slide === 0, `Pressing Home jumps back to slide=0 (got ${rt.engine.vars.slide})`);
+  rt.keyDown('End', 'End');
+  rt.keyUp('End', 'End');
+  assert(rt.engine.vars.slide === 2, `Pressing End jumps to final slide=2 (got ${rt.engine.vars.slide})`);
+
+  rt.pointerDown('slide-dot-1');
+  rt.pointerUp();
+  assert(rt.engine.vars.slide === 1, `Clicking .slide-dot #slide-dot-1 jumps directly to slide=1 (got ${rt.engine.vars.slide})`);
+  assert(rt.getPostMountDomAllocs() === 0, `Zero post-mount DOM allocations in slide-deck (allocs=${rt.getPostMountDomAllocs()})`);
+}
+
+// 22. hotspot-diagram Skill & Compiler (Pin Click Inspection, Next/Prev Stepping, Reset)
+console.log('\n22. Testing hotspot-diagram Skill & Starter Template Compiler:');
+{
+  const compiled = compileStarterTemplate('hotspot-diagram');
+  const rt = createHeadlessPlayer(compiled.astText, compiled.svgText, { skipDiskProfile: true });
+  assert(
+    rt.engine.vars.activePin === 1,
+    `hotspot-diagram initializes at 1-indexed activePin=1 (got ${rt.engine.vars.activePin})`
+  );
+
+  // Clicking hotspot-pin-2 sets activePin=2, activeTitle, activeDetail from data-* attrs
+  rt.pointerDown('hotspot-pin-2');
+  rt.pointerUp();
+  assert(
+    rt.engine.vars.activePin === 2 &&
+    String(rt.engine.vars.activeTitle || '') !== 'Overview' &&
+    String(rt.engine.vars.activeDetail || '').length > 0,
+    `Clicking .hotspot-pin #hotspot-pin-2 updates activePin=2, activeTitle="${rt.engine.vars.activeTitle}"`
+  );
+
+  // Next / Prev pin buttons
+  rt.pointerDown('btn-next-pin');
+  rt.pointerUp();
+  assert(rt.engine.vars.activePin === 3, `Clicking #btn-next-pin advances activePin to 3 (got ${rt.engine.vars.activePin})`);
+  rt.pointerDown('btn-prev-pin');
+  rt.pointerUp();
+  assert(rt.engine.vars.activePin === 2, `Clicking #btn-prev-pin steps activePin back to 2 (got ${rt.engine.vars.activePin})`);
+
+  // Reset pins
+  rt.pointerDown('btn-reset-pins');
+  rt.pointerUp();
+  assert(rt.engine.vars.activePin === 1, `Clicking #btn-reset-pins resets activePin back to 1 (got ${rt.engine.vars.activePin})`);
+  assert(rt.getPostMountDomAllocs() === 0, `Zero post-mount DOM allocations in hotspot-diagram (allocs=${rt.getPostMountDomAllocs()})`);
+}
+
+// 23. scenario-quiz Skill & Compiler (Single-Attempt Scoring Lock, Next Question Unlock, Reset)
+console.log('\n23. Testing scenario-quiz Skill & Starter Template Compiler:');
+{
+  const compiled = compileStarterTemplate('scenario-quiz');
+  const rt = createHeadlessPlayer(compiled.astText, compiled.svgText, { skipDiskProfile: true });
+  assert(
+    rt.engine.vars.qIndex === 0 && rt.engine.vars.score === 0 && rt.engine.vars.answered === 0,
+    `scenario-quiz initializes cleanly (qIndex=${rt.engine.vars.qIndex}, score=${rt.engine.vars.score}, answered=${rt.engine.vars.answered})`
+  );
+
+  // Find a correct choice element on Q0 and a wrong choice element on Q1 from compiled SVG
+  const correctQ0 = Array.from(rt.mockNodes.values()).find(
+    (n: any) => String(n.id || '').startsWith('q-0-opt-') && n.matches('.choice-correct')
+  );
+  const wrongQ1 = Array.from(rt.mockNodes.values()).find(
+    (n: any) => String(n.id || '').startsWith('q-1-opt-') && n.matches('.choice-wrong')
+  );
+  assert(Boolean(correctQ0 && wrongQ1), 'Compiled scenario-quiz SVG exposes .choice-correct (Q0) and .choice-wrong (Q1) targets');
+
+  if (correctQ0) {
+    // First click on correct option -> score increments to 1 and answered locks to 1
+    rt.pointerDown(correctQ0.id);
+    rt.pointerUp();
+    assert(
+      rt.engine.vars.score === 1 && rt.engine.vars.answered === 1 && String(rt.engine.vars.feedback || '').length > 0,
+      `Clicking correct option #${correctQ0.id} sets score=1, answered=1, and populates feedback`
+    );
+
+    // Second click on same option MUST NOT double-increment score
+    rt.pointerDown(correctQ0.id);
+    rt.pointerUp();
+    assert(
+      rt.engine.vars.score === 1,
+      `Re-clicking #${correctQ0.id} while answered=1 does NOT double-increment score (score=${rt.engine.vars.score})`
+    );
+  }
+
+  // Next question advances qIndex to 1 and unlocks answered=0
+  rt.pointerDown('btn-next-q');
+  rt.pointerUp();
+  assert(
+    rt.engine.vars.qIndex === 1 && rt.engine.vars.answered === 0,
+    `Clicking #btn-next-q advances to qIndex=1 and unlocks answered=0 (got qIndex=${rt.engine.vars.qIndex}, answered=${rt.engine.vars.answered})`
+  );
+
+  if (wrongQ1) {
+    // Clicking wrong option on Q1 keeps score=1 and locks answered=1
+    rt.pointerDown(wrongQ1.id);
+    rt.pointerUp();
+    assert(
+      rt.engine.vars.score === 1 && rt.engine.vars.answered === 1,
+      `Clicking wrong option #${wrongQ1.id} keeps score=1 and locks answered=1 (got score=${rt.engine.vars.score}, answered=${rt.engine.vars.answered})`
+    );
+  }
+
+  // Reset quiz restores all vars
+  rt.pointerDown('btn-reset-quiz');
+  rt.pointerUp();
+  assert(
+    rt.engine.vars.qIndex === 0 && rt.engine.vars.score === 0 && rt.engine.vars.answered === 0,
+    `Clicking #btn-reset-quiz resets qIndex=0, score=0, answered=0`
+  );
+  assert(rt.getPostMountDomAllocs() === 0, `Zero post-mount DOM allocations in scenario-quiz (allocs=${rt.getPostMountDomAllocs()})`);
+}
+
+// 24. Canonical Skill Template Registry Completeness & Zero-JS Bytecode Parity
+console.log('\n24. Testing Canonical 7-Template Registry & Compact Discovery Summary:');
+{
+  assert(SKILL_TEMPLATE_CATALOG.length === 7, `SKILL_TEMPLATE_CATALOG exposes all 7 canonical templates (got ${SKILL_TEMPLATE_CATALOG.length})`);
+  for (const entry of SKILL_TEMPLATE_CATALOG) {
+    const out = compileStarterTemplate(entry.kind);
+    const bytes = compileAstTextToBytecode(out.astText, { svgMarkup: out.svgText });
+    const hasInlineJs = /:expr\s+"[^"]*(?:var |function |=>|document\.|window\.)/i.test(out.astText);
+    assert(
+      isAstBytecode(bytes) && !hasInlineJs && out.astText.includes(`:use-skill "${entry.skill}"`),
+      `Template "${entry.kind}" compiles to valid .astb (${bytes.length} B), declares (:use-skill "${entry.skill}"), and contains 0 inline JS`
+    );
+  }
+  const summary = getSkillTemplateManifestSummary();
+  const summaryBytes = Buffer.byteLength(JSON.stringify(summary), 'utf8');
+  assert(
+    summary.templates.length === 7 && summary.composableSkills.length >= 6 && summaryBytes < 6144,
+    `WebMCP discovery summary lists 7 templates & ${summary.composableSkills.length} low-level skills in ${summaryBytes} bytes (< 6 KB)`
   );
 }
 

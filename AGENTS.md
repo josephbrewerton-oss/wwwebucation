@@ -165,3 +165,14 @@ You are operating inside **wwwebucation**, a zero-bloat, deterministic, W3C-comp
 2. When authoring, editing, or parsing .ast files in /cartridges/, always read and obey cartridges/TUPLES.md first.
 3. **Verify Before Finishing**: After any edit to `.ts` generators or `.ast` files, run the build/compile step and confirm zero TypeScript errors and updated `.astb` output.
 
+### 7. Cartridge Skill & Template Library (Reuse-First Authoring Rule)
+- **Check Pre-Written Skills First**: Before hand-writing a new cartridge from scratch, consult `static/manifests/skill-templates.ast` and `src/services/skillTemplateRegistry.ts` (also exposed to on-device AI via WebMCP `site_list_skill_templates`). Reusing a skill template cuts authoring tokens by **75–85%** and guarantees a consistent 800×480 visual shell and keyboard/TTS UX:
+  - Briefing / SOP / Induction / Lecture deck -> `(:use-skill "slide-deck" :slides N)` (`compileSlideDeckCartridge`)
+  - Labelled equipment / floorplan / architecture tour -> `(:use-skill "hotspot-diagram" :pins N)` (`compileHotspotDiagramCartridge`)
+  - Hazard / GDPR / compliance / code-review decision drill -> `(:use-skill "scenario-quiz" :questions N)` (`compileScenarioQuizCartridge`)
+  - Glossary / acronym crossword -> `(:use-skill "crossword-puzzle" ...)` (`compileCrosswordCartridge`)
+  - Classification / bucket sort or ordered SOP sequence -> `(:use-skill "drag-match" ...)` (`compileDragMatchCartridge`)
+  - Word-by-word decodable / easy-read book -> `(:use-skill "storybook-reader" :pages N)` (`compileStorybookCartridge`)
+- **Bespoke Sims**: Only author raw custom SVG + AST for bespoke physics, circuit solvers, or custom machines (and still compose low-level skills like `state-button`, `hold-button`, `hold-axis`, `frame-timeline`, `mode-screens`, `actor-2d`, `entity-pool` where helpful).
+
+
