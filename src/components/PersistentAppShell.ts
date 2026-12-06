@@ -357,8 +357,12 @@ export class PersistentAppShellElement extends HTMLElement {
       const menuElId = `nav-dropdown-${safeId}-menu`;
       const btnElId = `nav-dropdown-${safeId}-btn`;
       const isMultiCol = menu.columns.length > 1;
-      const computedWidth = menu.width
-        ? `${isMultiCol ? menu.width : Math.min(menu.width, 320)}px`
+      const rawMenuWidth = typeof menu.width === 'number' ? menu.width : Number.NaN;
+      const safeMenuWidth = Number.isFinite(rawMenuWidth) && rawMenuWidth > 0
+        ? Math.min(rawMenuWidth, 1200)
+        : null;
+      const computedWidth = safeMenuWidth !== null
+        ? `${isMultiCol ? safeMenuWidth : Math.min(safeMenuWidth, 320)}px`
         : (isMultiCol ? `${Math.min(menu.columns.length * 270, 760)}px` : (menu.showDescriptions ? '310px' : '270px'));
       const alignCss = menu.align === 'right'
         ? 'right:0; left:auto;'
