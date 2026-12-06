@@ -77,10 +77,10 @@
   <rect width="800" height="480" fill="url(#brick-grid)" />
 
   <!-- 2. Header Status & Title Bar -->
-  <g id="brick-header" data-interactive="true" transform="translate(24, 20)">
-    <rect width="752" height="42" rx="8" fill="#0b1120" stroke="#1e293b" stroke-width="1.5" />
+  <g id="brick-header" data-interactive="true" transform="translate(24, 16)">
+    <rect width="752" height="44" rx="8" fill="#0b1120" stroke="#1e293b" stroke-width="1.5" />
 
-    <g transform="translate(14, 13)">
+    <g transform="translate(14, 14)">
       <rect id="brick-logo-base" x="0" y="0" width="16" height="16" rx="3" fill="#e11d48" />
       <circle cx="5" cy="5" r="2.2" fill="#ffffff" fill-opacity="0.35" />
       <circle cx="11" cy="5" r="2.2" fill="#ffffff" fill-opacity="0.35" />
@@ -88,18 +88,74 @@
       <circle cx="11" cy="11" r="2.2" fill="#000000" fill-opacity="0.25" />
     </g>
 
-    <text x="44" y="22" fill="#f8fafc" font-size="13" font-weight="800" letter-spacing="0.5">MODULAR BRICK LAB: 3D SPATIAL KINEMATICS</text>
-    <text x="44" y="34" fill="#94a3b8" font-size="9.5" font-weight="600">KS2/KS3 Design &amp; Technology &bull; 8.0 mm Modular Pitch Matrix &bull; Real-Time Isometric Turntable</text>
+    <text x="42" y="21" fill="#f8fafc" font-size="12.5" font-weight="800" letter-spacing="0.4">MODULAR BRICK ENGINEERING STUDIO</text>
+    <text x="42" y="34" fill="#94a3b8" font-size="9" font-weight="600">KS2/KS3 Design &amp; Tech &bull; 8.0 mm Stud Matrix &bull; Interactive 3D Builder &amp; Clutch CAD</text>
+
+    <!-- Mode Switcher: Build 3D vs Inspect Clutch CAD -->
+    <g transform="translate(420, 9)">
+      <rect x="0" y="0" width="184" height="26" rx="6" fill="#020617" stroke="#334155" stroke-width="1" />
+      <g id="btn-mode-build" cursor="pointer">
+        <rect id="btn-mode-build-rect" x="2" y="2" width="88" height="22" rx="4" fill="#0284c7" stroke="#38bdf8" stroke-width="1" />
+        <text id="btn-mode-build-txt" x="46" y="16" fill="#ffffff" font-size="9.5" font-weight="800" text-anchor="middle">🏗️ BUILD 3D</text>
+      </g>
+      <g id="btn-mode-inspect" transform="translate(92, 0)" cursor="pointer">
+        <rect id="btn-mode-inspect-rect" x="2" y="2" width="88" height="22" rx="4" fill="#0f172a" stroke="#1e293b" stroke-width="1" />
+        <text id="btn-mode-inspect-txt" x="46" y="16" fill="#94a3b8" font-size="9.5" font-weight="800" text-anchor="middle">🔍 CLUTCH CAD</text>
+      </g>
+    </g>
 
     <!-- Real-time Quick Metric Badge -->
-    <g transform="translate(552, 9)">
-      <rect x="0" y="0" width="188" height="24" rx="5" fill="#1e293b" stroke="#334155" stroke-width="1" />
-      <text id="brick-badge-text" x="94" y="16" fill="#38bdf8" font-size="10" font-weight="700" text-anchor="middle" font-family="ui-monospace, monospace">32×16×9.6 mm • 4.9 cm³</text>
+    <g transform="translate(612, 9)">
+      <rect x="0" y="0" width="128" height="26" rx="5" fill="#1e293b" stroke="#334155" stroke-width="1" />
+      <text id="brick-badge-text" x="64" y="16.5" fill="#38bdf8" font-size="9.5" font-weight="800" text-anchor="middle" font-family="ui-monospace, monospace">7 BRICKS • 81%</text>
     </g>
   </g>
 
-  <!-- 3. The 3D Turntable Platform & Ground Plane -->
-  <g id="turntable-root" transform="translate(400, 260)">
+  <!-- 2B. Interactive Isometric 3D Brick Builder Workspace (Default Active Mode) -->
+  <g id="brick-builder-stage" display="inline">
+    <!-- Top Preset & Camera Orbit Strip (Centered between Left & Right Decks) -->
+    <g id="bb-top-strip" data-interactive="true" transform="translate(212, 68)">
+      <rect width="376" height="30" rx="7" fill="#0b1120" fill-opacity="0.92" stroke="#1e293b" stroke-width="1.2" />
+
+      <g id="bb-preset-staggered" class="bb-preset-btn" data-preset="staggered" transform="translate(6, 4)" cursor="pointer">
+        <rect id="bb-preset-staggered-rect" width="88" height="22" rx="4" fill="#1e293b" stroke="#34d399" stroke-width="1.2" />
+        <text x="44" y="14.5" fill="#e2e8f0" font-size="8.5" font-weight="800" text-anchor="middle">🧱 Staggered</text>
+      </g>
+
+      <g id="bb-preset-stack" class="bb-preset-btn" data-preset="stack" transform="translate(99, 4)" cursor="pointer">
+        <rect id="bb-preset-stack-rect" width="90" height="22" rx="4" fill="#0f172a" stroke="#334155" stroke-width="1" />
+        <text x="45" y="14.5" fill="#cbd5e1" font-size="8.5" font-weight="800" text-anchor="middle">⚠️ Stack-Bond</text>
+      </g>
+
+      <g id="bb-preset-house" class="bb-preset-btn" data-preset="house" transform="translate(194, 4)" cursor="pointer">
+        <rect id="bb-preset-house-rect" width="76" height="22" rx="4" fill="#0f172a" stroke="#334155" stroke-width="1" />
+        <text x="38" y="14.5" fill="#cbd5e1" font-size="8.5" font-weight="800" text-anchor="middle">🏠 House</text>
+      </g>
+
+      <!-- Isometric Camera 90° Orbit Controls -->
+      <g id="bb-btn-cam-left" transform="translate(277, 4)" cursor="pointer">
+        <rect width="28" height="22" rx="4" fill="#0f172a" stroke="#38bdf8" stroke-opacity="0.55" stroke-width="1" />
+        <text x="14" y="15" fill="#38bdf8" font-size="11" font-weight="800" text-anchor="middle">⟲</text>
+      </g>
+      <text id="bb-cam-angle-txt" x="323" y="18.5" fill="#94a3b8" font-size="8.5" font-weight="800" text-anchor="middle" font-family="ui-monospace, monospace">0°</text>
+      <g id="bb-btn-cam-right" transform="translate(342, 4)" cursor="pointer">
+        <rect width="28" height="22" rx="4" fill="#0f172a" stroke="#38bdf8" stroke-opacity="0.55" stroke-width="1" />
+        <text x="14" y="15" fill="#38bdf8" font-size="11" font-weight="800" text-anchor="middle">⟳</text>
+      </g>
+    </g>
+
+    <!-- Declarative :brick-builder Mount Target -->
+    <g id="brick-builder-root" transform="translate(400, 260)"></g>
+
+    <!-- Live Builder Status Banner -->
+    <g transform="translate(212, 398)">
+      <rect width="376" height="20" rx="5" fill="#0b1120" fill-opacity="0.92" stroke="#1e293b" stroke-width="1" />
+      <text id="bb-status-text" x="188" y="13.5" fill="#cbd5e1" font-size="8.3" font-weight="700" text-anchor="middle">Click the 8×8 baseplate to snap bricks • [R] Rotate • [T] Shear Test</text>
+    </g>
+  </g>
+
+  <!-- 3. The 3D Turntable Platform & Ground Plane (Clutch CAD Inspector Mode) -->
+  <g id="turntable-root" display="none" transform="translate(400, 260)">
     <!-- Turntable Catch Hitbox for Smooth Pointer Grab Anywhere Across Disc -->
     <ellipse id="turntable-hitbox" cx="0" cy="65" rx="260" ry="110" fill="#000000" fill-opacity="0.001" pointer-events="all" style="cursor: grab;" />
 
@@ -358,117 +414,154 @@
   </g>
 
   <!-- 6. Left Control Deck: Brick Models & Color Palette -->
-  <g id="brick-left-deck" data-interactive="true" transform="translate(24, 75)">
-    <rect width="180" height="340" rx="10" fill="#0b1120" stroke="#1e293b" stroke-width="1.5" />
+  <g id="brick-left-deck" data-interactive="true" transform="translate(24, 68)">
+    <rect width="180" height="350" rx="10" fill="#0b1120" stroke="#1e293b" stroke-width="1.5" />
 
-    <text x="16" y="24" fill="#94a3b8" font-size="9.5" font-weight="800" letter-spacing="0.5">SELECT BRICK GEOMETRY:</text>
+    <text x="14" y="20" fill="#94a3b8" font-size="9" font-weight="800" letter-spacing="0.5">SELECT BRICK GEOMETRY:</text>
 
-    <!-- Brick Type Selector Buttons -->
-    <g id="btn-type-2x4" class="brick-btn" transform="translate(14, 34)" cursor="pointer">
-      <rect id="btn-type-2x4-rect" width="152" height="30" rx="6" fill="#1e293b" stroke="#38bdf8" stroke-width="1.6" />
-      <text id="btn-type-2x4-txt" x="12" y="19" fill="#ffffff" font-size="11" font-weight="800">🧱 2×4 Standard (8 Stud)</text>
+    <!-- Brick Type Selector Buttons (6 Modular Parts) -->
+    <g id="btn-type-2x4" class="brick-btn" transform="translate(14, 28)" cursor="pointer">
+      <rect id="btn-type-2x4-rect" width="152" height="25" rx="5" fill="#1e293b" stroke="#38bdf8" stroke-width="1.6" />
+      <text id="btn-type-2x4-txt" x="10" y="16" fill="#ffffff" font-size="10.2" font-weight="800">🧱 2×4 Brick (8 Stud)</text>
     </g>
 
-    <g id="btn-type-2x2" class="brick-btn" transform="translate(14, 70)" cursor="pointer">
-      <rect id="btn-type-2x2-rect" width="152" height="30" rx="6" fill="#0f172a" stroke="#334155" stroke-width="1" />
-      <text id="btn-type-2x2-txt" x="12" y="19" fill="#94a3b8" font-size="11" font-weight="700">📦 2×2 Cube (4 Stud)</text>
+    <g id="btn-type-2x2" class="brick-btn" transform="translate(14, 57)" cursor="pointer">
+      <rect id="btn-type-2x2-rect" width="152" height="25" rx="5" fill="#0f172a" stroke="#334155" stroke-width="1" />
+      <text id="btn-type-2x2-txt" x="10" y="16" fill="#94a3b8" font-size="10.2" font-weight="700">📦 2×2 Cube (4 Stud)</text>
     </g>
 
-    <g id="btn-type-1x2" class="brick-btn" transform="translate(14, 106)" cursor="pointer">
-      <rect id="btn-type-1x2-rect" width="152" height="30" rx="6" fill="#0f172a" stroke="#334155" stroke-width="1" />
-      <text id="btn-type-1x2-txt" x="12" y="19" fill="#94a3b8" font-size="11" font-weight="700">📏 1×2 Beam (2 Stud)</text>
+    <g id="btn-type-1x2" class="brick-btn" transform="translate(14, 86)" cursor="pointer">
+      <rect id="btn-type-1x2-rect" width="152" height="25" rx="5" fill="#0f172a" stroke="#334155" stroke-width="1" />
+      <text id="btn-type-1x2-txt" x="10" y="16" fill="#94a3b8" font-size="10.2" font-weight="700">📏 1×2 Beam (2 Stud)</text>
     </g>
 
-    <g id="btn-type-slope" class="brick-btn" transform="translate(14, 142)" cursor="pointer">
-      <rect id="btn-type-slope-rect" width="152" height="30" rx="6" fill="#0f172a" stroke="#334155" stroke-width="1" />
-      <text id="btn-type-slope-txt" x="12" y="19" fill="#94a3b8" font-size="11" font-weight="700">📐 2×4 Roof Slope 45°</text>
+    <g id="btn-type-slope" class="brick-btn" transform="translate(14, 115)" cursor="pointer">
+      <rect id="btn-type-slope-rect" width="152" height="25" rx="5" fill="#0f172a" stroke="#334155" stroke-width="1" />
+      <text id="btn-type-slope-txt" x="10" y="16" fill="#94a3b8" font-size="10.2" font-weight="700">📐 2×4 Slope 45°</text>
     </g>
 
-    <g id="btn-type-tile" class="brick-btn" transform="translate(14, 178)" cursor="pointer">
-      <rect id="btn-type-tile-rect" width="152" height="30" rx="6" fill="#0f172a" stroke="#334155" stroke-width="1" />
-      <text id="btn-type-tile-txt" x="12" y="19" fill="#94a3b8" font-size="11" font-weight="700">🛡️ 2×4 Smooth Tile</text>
+    <g id="btn-type-tile" class="brick-btn" transform="translate(14, 144)" cursor="pointer">
+      <rect id="btn-type-tile-rect" width="152" height="25" rx="5" fill="#0f172a" stroke="#334155" stroke-width="1" />
+      <text id="btn-type-tile-txt" x="10" y="16" fill="#94a3b8" font-size="10.2" font-weight="700">🛡️ 2×4 Smooth Tile</text>
+    </g>
+
+    <g id="btn-type-plate2x2" class="brick-btn" transform="translate(14, 173)" cursor="pointer">
+      <rect id="btn-type-plate2x2-rect" width="152" height="25" rx="5" fill="#0f172a" stroke="#334155" stroke-width="1" />
+      <text id="btn-type-plate2x2-txt" x="10" y="16" fill="#94a3b8" font-size="10.2" font-weight="700">▫️ 2×2 Plate (3.2mm)</text>
     </g>
 
     <!-- Color Palette Section -->
-    <text x="16" y="230" fill="#94a3b8" font-size="9.5" font-weight="800" letter-spacing="0.5">MATERIAL &amp; COLOR:</text>
+    <text x="14" y="216" fill="#94a3b8" font-size="9" font-weight="800" letter-spacing="0.5">ABS POLYMER COLOR:</text>
 
     <!-- Color Swatches Grid -->
-    <g transform="translate(16, 242)">
-      <circle id="col-swatch-red" cx="14" cy="14" r="12" fill="#e11d48" stroke="#ffffff" stroke-width="2.5" cursor="pointer" />
-      <circle id="col-swatch-blue" cx="48" cy="14" r="12" fill="#2563eb" stroke="#334155" stroke-width="1.5" cursor="pointer" />
-      <circle id="col-swatch-yellow" cx="82" cy="14" r="12" fill="#facc15" stroke="#334155" stroke-width="1.5" cursor="pointer" />
-      <circle id="col-swatch-green" cx="116" cy="14" r="12" fill="#16a34a" stroke="#334155" stroke-width="1.5" cursor="pointer" />
+    <g transform="translate(18, 226)">
+      <circle id="col-swatch-red" cx="14" cy="14" r="11.5" fill="#e11d48" stroke="#ffffff" stroke-width="2.5" cursor="pointer" />
+      <circle id="col-swatch-blue" cx="48" cy="14" r="11.5" fill="#2563eb" stroke="#334155" stroke-width="1.5" cursor="pointer" />
+      <circle id="col-swatch-yellow" cx="82" cy="14" r="11.5" fill="#facc15" stroke="#334155" stroke-width="1.5" cursor="pointer" />
+      <circle id="col-swatch-green" cx="116" cy="14" r="11.5" fill="#16a34a" stroke="#334155" stroke-width="1.5" cursor="pointer" />
 
-      <circle id="col-swatch-orange" cx="14" cy="46" r="12" fill="#ea580c" stroke="#334155" stroke-width="1.5" cursor="pointer" />
-      <circle id="col-swatch-white" cx="48" cy="46" r="12" fill="#f8fafc" stroke="#334155" stroke-width="1.5" cursor="pointer" />
-      <circle id="col-swatch-black" cx="82" cy="46" r="12" fill="#1e293b" stroke="#334155" stroke-width="1.5" cursor="pointer" />
-      <circle id="col-swatch-cyan" cx="116" cy="46" r="12" fill="#38bdf8" stroke="#334155" stroke-width="1.5" cursor="pointer" />
+      <circle id="col-swatch-orange" cx="14" cy="44" r="11.5" fill="#ea580c" stroke="#334155" stroke-width="1.5" cursor="pointer" />
+      <circle id="col-swatch-white" cx="48" cy="44" r="11.5" fill="#f8fafc" stroke="#334155" stroke-width="1.5" cursor="pointer" />
+      <circle id="col-swatch-black" cx="82" cy="44" r="11.5" fill="#1e293b" stroke="#334155" stroke-width="1.5" cursor="pointer" />
+      <circle id="col-swatch-cyan" cx="116" cy="44" r="11.5" fill="#38bdf8" stroke="#334155" stroke-width="1.5" cursor="pointer" />
     </g>
 
-    <!-- View Flip Toggle (Studs vs Underside Cavity) -->
-    <g id="btn-toggle-flip" transform="translate(14, 296)" cursor="pointer">
-      <rect id="btn-toggle-flip-rect" width="152" height="18" rx="4" fill="#1e293b" stroke="#38bdf8" stroke-width="1.2" />
-      <text id="txt-toggle-flip" x="76" y="12.5" fill="#38bdf8" font-size="8.5" font-weight="800" text-anchor="middle">🔄 TOP STUDS VIEW</text>
+    <!-- Quick CAD View Flip Toggle (Opens Underside Clutch Cavity) -->
+    <g id="btn-toggle-flip" transform="translate(14, 294)" cursor="pointer">
+      <rect id="btn-toggle-flip-rect" width="152" height="22" rx="5" fill="#1e293b" stroke="#38bdf8" stroke-width="1.2" />
+      <text id="txt-toggle-flip" x="76" y="14.5" fill="#38bdf8" font-size="8.5" font-weight="800" text-anchor="middle">🔄 INSPECT UNDERSIDE</text>
     </g>
 
-    <!-- Stack Interlock Mode Toggle -->
-    <g id="btn-toggle-stack" transform="translate(14, 318)" cursor="pointer">
-      <rect id="btn-toggle-stack-rect" width="152" height="16" rx="4" fill="#1e293b" stroke="#334155" stroke-width="1" />
-      <text id="txt-stack-mode" x="76" y="11.5" fill="#94a3b8" font-size="8.5" font-weight="700" text-anchor="middle">🧱 WALL STACK: OFF</text>
+    <!-- Stack Interlock Toggle -->
+    <g id="btn-toggle-stack" transform="translate(14, 321)" cursor="pointer">
+      <rect id="btn-toggle-stack-rect" width="152" height="20" rx="5" fill="#1e293b" stroke="#334155" stroke-width="1" />
+      <text id="txt-stack-mode" x="76" y="13.5" fill="#94a3b8" font-size="8.5" font-weight="700" text-anchor="middle">🧱 WALL STACK: OFF</text>
     </g>
   </g>
 
   <!-- 7. Right Telemetry & Engineering Card -->
-  <g id="brick-right-card" data-interactive="true" transform="translate(596, 75)">
-    <rect width="180" height="340" rx="10" fill="#0b1120" stroke="#1e293b" stroke-width="1.5" />
+  <g id="brick-right-card" data-interactive="true" transform="translate(596, 68)">
+    <rect width="180" height="350" rx="10" fill="#0b1120" stroke="#1e293b" stroke-width="1.5" />
 
-    <text x="16" y="24" fill="#38bdf8" font-size="10" font-weight="800" letter-spacing="0.5">📐 SPATIAL DIMENSIONS</text>
+    <text id="right-card-heading" x="14" y="21" fill="#38bdf8" font-size="9.5" font-weight="800" letter-spacing="0.4">📐 STRUCTURAL TELEMETRY</text>
 
-    <!-- Metric Specs -->
-    <g transform="translate(16, 38)">
+    <!-- Build Mode Assembly Telemetry -->
+    <g id="telemetry-build-mode" transform="translate(14, 34)" display="inline">
+      <text x="0" y="10" fill="#94a3b8" font-size="8.2" font-weight="700">PLACED BRICKS:</text>
+      <text id="bb-stat-count" x="152" y="10" fill="#f8fafc" font-size="9.2" font-weight="800" text-anchor="end" font-family="ui-monospace, monospace">7 bricks</text>
+
+      <text x="0" y="26" fill="#94a3b8" font-size="8.2" font-weight="700">WALL HEIGHT:</text>
+      <text id="bb-stat-height" x="152" y="26" fill="#f8fafc" font-size="9.2" font-weight="800" text-anchor="end" font-family="ui-monospace, monospace">28.8 mm (9p)</text>
+
+      <text x="0" y="42" fill="#94a3b8" font-size="8.2" font-weight="700">EXPOSED STUDS:</text>
+      <text id="bb-stat-studs" x="152" y="42" fill="#38bdf8" font-size="9.2" font-weight="800" text-anchor="end" font-family="ui-monospace, monospace">16 studs</text>
+
+      <text x="0" y="58" fill="#94a3b8" font-size="8.2" font-weight="700">ABS VOLUME:</text>
+      <text id="bb-stat-volume" x="152" y="58" fill="#facc15" font-size="9.2" font-weight="800" text-anchor="end" font-family="ui-monospace, monospace">29.5 cm³</text>
+
+      <text x="0" y="74" fill="#94a3b8" font-size="8.2" font-weight="700">CLUTCH FORCE:</text>
+      <text id="bb-stat-clutch" x="152" y="74" fill="#34d399" font-size="9.2" font-weight="800" text-anchor="end" font-family="ui-monospace, monospace">~20.0 N</text>
+
+      <line x1="0" y1="86" x2="152" y2="86" stroke="#1e293b" stroke-width="1" />
+
+      <text x="0" y="102" fill="#facc15" font-size="8.5" font-weight="800">BOND INTEGRITY:</text>
+      <text id="bb-stat-bond-pct" x="152" y="102" fill="#34d399" font-size="10" font-weight="900" text-anchor="end" font-family="ui-monospace, monospace">81%</text>
+
+      <!-- Live Bond Integrity Progress Bar -->
+      <rect x="0" y="110" width="152" height="10" rx="4" fill="#020617" stroke="#334155" stroke-width="1" />
+      <rect id="bb-bond-bar-fill" x="1.5" y="111.5" width="121" height="7" rx="3" fill="#34d399" />
+
+      <text id="bb-stat-bond-label" x="76" y="135" fill="#34d399" font-size="8.5" font-weight="800" text-anchor="middle" font-family="ui-monospace, monospace">STRONG INTERLOCK</text>
+      <text id="bb-stat-piece-info" x="76" y="150" fill="#94a3b8" font-size="8" font-weight="700" text-anchor="middle" font-family="ui-monospace, monospace">PART: 2X4 • ROT 0°</text>
+    </g>
+
+    <!-- Inspect Mode Single-Brick CAD Telemetry -->
+    <g id="telemetry-inspect-mode" transform="translate(14, 34)" display="none">
       <text x="0" y="10" fill="#94a3b8" font-size="8.5" font-weight="700">GRID PITCH:</text>
-      <text x="148" y="10" fill="#f8fafc" font-size="9" font-weight="800" text-anchor="end" font-family="ui-monospace, monospace">8.0 mm</text>
+      <text x="152" y="10" fill="#f8fafc" font-size="9" font-weight="800" text-anchor="end" font-family="ui-monospace, monospace">8.0 mm</text>
 
       <text x="0" y="26" fill="#94a3b8" font-size="8.5" font-weight="700">BRICK HEIGHT:</text>
-      <text id="stat-brick-height" x="148" y="26" fill="#f8fafc" font-size="9" font-weight="800" text-anchor="end" font-family="ui-monospace, monospace">9.6 mm (3p)</text>
+      <text id="stat-brick-height" x="152" y="26" fill="#f8fafc" font-size="9" font-weight="800" text-anchor="end" font-family="ui-monospace, monospace">9.6 mm (3p)</text>
 
       <text x="0" y="42" fill="#94a3b8" font-size="8.5" font-weight="700">FORM FACTOR:</text>
-      <text id="stat-brick-type" x="148" y="42" fill="#38bdf8" font-size="9" font-weight="800" text-anchor="end" font-family="ui-monospace, monospace">2X4</text>
+      <text id="stat-brick-type" x="152" y="42" fill="#38bdf8" font-size="9" font-weight="800" text-anchor="end" font-family="ui-monospace, monospace">2X4</text>
 
       <text x="0" y="58" fill="#94a3b8" font-size="8.5" font-weight="700">STUD DIAMETER:</text>
-      <text x="148" y="58" fill="#f8fafc" font-size="9" font-weight="800" text-anchor="end" font-family="ui-monospace, monospace">4.8 mm</text>
+      <text x="152" y="58" fill="#f8fafc" font-size="9" font-weight="800" text-anchor="end" font-family="ui-monospace, monospace">4.8 mm</text>
 
       <text x="0" y="74" fill="#94a3b8" font-size="8.5" font-weight="700">STUD COUNT:</text>
-      <text id="stat-studs" x="148" y="74" fill="#f8fafc" font-size="9" font-weight="800" text-anchor="end" font-family="ui-monospace, monospace">8 studs</text>
+      <text id="stat-studs" x="152" y="74" fill="#f8fafc" font-size="9" font-weight="800" text-anchor="end" font-family="ui-monospace, monospace">8 studs</text>
 
       <text x="0" y="90" fill="#94a3b8" font-size="8.5" font-weight="700">WALL THICKNESS:</text>
-      <text x="148" y="90" fill="#f8fafc" font-size="9" font-weight="800" text-anchor="end" font-family="ui-monospace, monospace">1.6 mm</text>
+      <text x="152" y="90" fill="#f8fafc" font-size="9" font-weight="800" text-anchor="end" font-family="ui-monospace, monospace">1.6 mm</text>
 
-      <line x1="0" y1="102" x2="148" y2="102" stroke="#1e293b" stroke-width="1" />
+      <line x1="0" y1="102" x2="152" y2="102" stroke="#1e293b" stroke-width="1" />
 
       <text x="0" y="118" fill="#38bdf8" font-size="9" font-weight="800">TOTAL VOLUME:</text>
-      <text id="stat-volume" x="148" y="118" fill="#facc15" font-size="9.5" font-weight="800" text-anchor="end" font-family="ui-monospace, monospace">4,915 mm³</text>
+      <text id="stat-volume" x="152" y="118" fill="#facc15" font-size="9.5" font-weight="800" text-anchor="end" font-family="ui-monospace, monospace">4,915 mm³</text>
 
       <text x="0" y="134" fill="#38bdf8" font-size="9" font-weight="800">CLUTCH FORCE:</text>
-      <text id="stat-clutch" x="148" y="134" fill="#34d399" font-size="9.5" font-weight="800" text-anchor="end" font-family="ui-monospace, monospace">~3.2 N (3 tubes)</text>
+      <text id="stat-clutch" x="152" y="134" fill="#34d399" font-size="9.5" font-weight="800" text-anchor="end" font-family="ui-monospace, monospace">~3.2 N (3 tubes)</text>
     </g>
 
     <!-- Structural Engineering Lesson Card -->
-    <g transform="translate(14, 195)">
-      <rect width="152" height="132" rx="6" fill="#070b14" stroke="#1e293b" stroke-width="1" />
-      <text x="10" y="16" fill="#facc15" font-size="8.5" font-weight="800">💡 STAGGERED BOND RULE:</text>
-      <text x="10" y="32" fill="#94a3b8" font-size="7.8" font-weight="600">Overlapping bricks across joints</text>
-      <text x="10" y="44" fill="#94a3b8" font-size="7.8" font-weight="600">distributes shear tension,</text>
-      <text x="10" y="56" fill="#94a3b8" font-size="7.8" font-weight="600">preventing continuous vertical</text>
-      <text x="10" y="68" fill="#94a3b8" font-size="7.8" font-weight="600">fracture lines in structures!</text>
+    <g transform="translate(14, 198)">
+      <rect width="152" height="140" rx="6" fill="#070b14" stroke="#1e293b" stroke-width="1" />
+      <text x="10" y="16" fill="#facc15" font-size="8.3" font-weight="800">💡 STAGGERED BOND RULE:</text>
+      <text x="10" y="31" fill="#94a3b8" font-size="7.6" font-weight="600">Overlapping bricks across joints</text>
+      <text x="10" y="43" fill="#94a3b8" font-size="7.6" font-weight="600">distributes shear tension,</text>
+      <text x="10" y="55" fill="#94a3b8" font-size="7.6" font-weight="600">preventing vertical fracture</text>
+      <text x="10" y="67" fill="#94a3b8" font-size="7.6" font-weight="600">seams under lateral load!</text>
 
-      <g transform="translate(10, 80)">
+      <g transform="translate(10, 77)">
         <rect x="0" y="4" width="28" height="12" fill="#e11d48" rx="2" />
         <rect x="30" y="4" width="28" height="12" fill="#e11d48" rx="2" />
         <rect x="14" y="20" width="30" height="12" fill="#2563eb" rx="2" />
-        <text x="64" y="14" fill="#34d399" font-size="8" font-weight="800">✓ Overlap</text>
-        <text x="64" y="28" fill="#ef4444" font-size="8" font-weight="800">✕ Stack Seam</text>
+        <text x="64" y="14" fill="#34d399" font-size="7.8" font-weight="800">✓ Overlap</text>
+        <text x="64" y="28" fill="#ef4444" font-size="7.8" font-weight="800">✕ Stack Seam</text>
       </g>
+
+      <text x="10" y="128" fill="#38bdf8" font-size="7.4" font-weight="700">Try Stack-Bond → ⚡ Shear Test!</text>
     </g>
   </g>
 
@@ -476,41 +569,71 @@
   <g id="brick-bottom-bar" data-interactive="true" transform="translate(24, 426)">
     <rect width="752" height="42" rx="8" fill="#0b1120" stroke="#1e293b" stroke-width="1.5" />
 
-    <!-- 360° Turntable Spin Control -->
-    <g id="btn-action-spin" class="brick-btn" transform="translate(12, 7)" cursor="pointer">
-      <rect id="btn-spin-rect" width="116" height="28" rx="6" fill="#1e293b" stroke="#38bdf8" stroke-width="1.2" />
-      <text id="txt-spin-btn" x="58" y="18" fill="#38bdf8" font-size="10" font-weight="800" text-anchor="middle">⚡ Spin 360°: ON</text>
+    <!-- 8A. Build Mode Toolbar -->
+    <g id="brick-build-toolbar" display="inline">
+      <g id="bb-btn-rotate" class="brick-btn" transform="translate(10, 7)" cursor="pointer">
+        <rect width="106" height="28" rx="6" fill="#1e293b" stroke="#38bdf8" stroke-width="1.2" />
+        <text id="bb-txt-rotate" x="53" y="18" fill="#38bdf8" font-size="9.5" font-weight="800" text-anchor="middle">↻ Rot 0° [R]</text>
+      </g>
+
+      <g id="bb-btn-erase" class="brick-btn" transform="translate(122, 7)" cursor="pointer">
+        <rect id="bb-erase-rect" width="96" height="28" rx="6" fill="#1e293b" stroke="#334155" stroke-width="1.2" />
+        <text id="bb-txt-erase" x="48" y="18" fill="#94a3b8" font-size="9.5" font-weight="800" text-anchor="middle">🧹 Erase [E]</text>
+      </g>
+
+      <g id="bb-btn-undo" class="brick-btn" transform="translate(224, 7)" cursor="pointer">
+        <rect width="84" height="28" rx="6" fill="#1e293b" stroke="#334155" stroke-width="1" />
+        <text x="42" y="18" fill="#cbd5e1" font-size="9.5" font-weight="800" text-anchor="middle">↩ Undo [Z]</text>
+      </g>
+
+      <g id="bb-btn-clear" class="brick-btn" transform="translate(314, 7)" cursor="pointer">
+        <rect width="74" height="28" rx="6" fill="#1e293b" stroke="#334155" stroke-width="1" />
+        <text x="37" y="18" fill="#cbd5e1" font-size="9.5" font-weight="800" text-anchor="middle">🗑️ Clear</text>
+      </g>
+
+      <g id="bb-btn-shear" class="brick-btn" transform="translate(396, 7)" cursor="pointer">
+        <rect id="bb-shear-rect" width="194" height="28" rx="6" fill="#7c2d12" stroke="#fb923c" stroke-width="1.5" />
+        <text x="97" y="18" fill="#ffedd5" font-size="10" font-weight="800" text-anchor="middle">⚡ SHEAR STRESS TEST [T]</text>
+      </g>
+
+      <g id="btn-switch-cad" class="brick-btn" transform="translate(598, 7)" cursor="pointer">
+        <rect width="144" height="28" rx="6" fill="#0f172a" stroke="#38bdf8" stroke-width="1.2" />
+        <text x="72" y="18" fill="#38bdf8" font-size="9.5" font-weight="800" text-anchor="middle">🔍 Inspect Clutch CAD</text>
+      </g>
     </g>
 
-    <!-- Flip Underside View Toggle -->
-    <g id="btn-action-flip" class="brick-btn" transform="translate(134, 7)" cursor="pointer">
-      <rect id="btn-flip-rect" width="134" height="28" rx="6" fill="#1e293b" stroke="#38bdf8" stroke-width="1.2" />
-      <text id="txt-flip-btn" x="67" y="18" fill="#38bdf8" font-size="10" font-weight="800" text-anchor="middle">🔄 View: TOP STUDS</text>
-    </g>
+    <!-- 8B. Inspect CAD Mode Toolbar (Preserved 100%) -->
+    <g id="brick-inspect-toolbar" display="none">
+      <g id="btn-action-spin" class="brick-btn" transform="translate(12, 7)" cursor="pointer">
+        <rect id="btn-spin-rect" width="116" height="28" rx="6" fill="#1e293b" stroke="#38bdf8" stroke-width="1.2" />
+        <text id="txt-spin-btn" x="58" y="18" fill="#38bdf8" font-size="10" font-weight="800" text-anchor="middle">⚡ Spin 360°: ON</text>
+      </g>
 
-    <!-- Explode View Toggle -->
-    <g id="btn-action-explode" class="brick-btn" transform="translate(274, 7)" cursor="pointer">
-      <rect id="btn-explode-rect" width="116" height="28" rx="6" fill="#1e293b" stroke="#334155" stroke-width="1" />
-      <text id="txt-explode-btn" x="58" y="18" fill="#94a3b8" font-size="10" font-weight="800" text-anchor="middle">💥 Explode: OFF</text>
-    </g>
+      <g id="btn-action-flip" class="brick-btn" transform="translate(134, 7)" cursor="pointer">
+        <rect id="btn-flip-rect" width="134" height="28" rx="6" fill="#1e293b" stroke="#38bdf8" stroke-width="1.2" />
+        <text id="txt-flip-btn" x="67" y="18" fill="#38bdf8" font-size="10" font-weight="800" text-anchor="middle">🔄 View: TOP STUDS</text>
+      </g>
 
-    <!-- Engineering Dimensions Toggle -->
-    <g id="btn-action-dimensions" class="brick-btn" transform="translate(396, 7)" cursor="pointer">
-      <rect id="btn-dimensions-rect" width="116" height="28" rx="6" fill="#1e293b" stroke="#facc15" stroke-width="1.2" />
-      <text id="txt-dimensions-btn" x="58" y="18" fill="#facc15" font-size="10" font-weight="800" text-anchor="middle">📏 Dimensions: ON</text>
-    </g>
+      <g id="btn-action-explode" class="brick-btn" transform="translate(274, 7)" cursor="pointer">
+        <rect id="btn-explode-rect" width="116" height="28" rx="6" fill="#1e293b" stroke="#334155" stroke-width="1" />
+        <text id="txt-explode-btn" x="58" y="18" fill="#94a3b8" font-size="10" font-weight="800" text-anchor="middle">💥 Explode: OFF</text>
+      </g>
 
-    <!-- Manual Turntable Scrubber Track -->
-    <g transform="translate(518, 9)">
-      <text x="0" y="16" fill="#94a3b8" font-size="8.5" font-weight="700">ORBIT:</text>
-      <rect x="42" y="6" width="124" height="10" rx="5" fill="#1e293b" stroke="#334155" stroke-width="1" />
-      <circle id="brick-yaw-knob" cx="42" cy="11" r="7" fill="#38bdf8" stroke="#ffffff" stroke-width="1.5" cursor="ew-resize" />
-    </g>
+      <g id="btn-action-dimensions" class="brick-btn" transform="translate(396, 7)" cursor="pointer">
+        <rect id="btn-dimensions-rect" width="116" height="28" rx="6" fill="#1e293b" stroke="#facc15" stroke-width="1.2" />
+        <text id="txt-dimensions-btn" x="58" y="18" fill="#facc15" font-size="10" font-weight="800" text-anchor="middle">📏 Dimensions: ON</text>
+      </g>
 
-    <!-- Reset View Button -->
-    <g id="btn-action-reset" class="brick-btn" transform="translate(696, 7)" cursor="pointer">
-      <rect width="44" height="28" rx="6" fill="#1e293b" stroke="#334155" stroke-width="1" />
-      <text x="22" y="18" fill="#cbd5e1" font-size="11" font-weight="800" text-anchor="middle">↺</text>
+      <g transform="translate(518, 9)">
+        <text x="0" y="16" fill="#94a3b8" font-size="8.5" font-weight="700">ORBIT:</text>
+        <rect x="42" y="6" width="124" height="10" rx="5" fill="#1e293b" stroke="#334155" stroke-width="1" />
+        <circle id="brick-yaw-knob" cx="42" cy="11" r="7" fill="#38bdf8" stroke="#ffffff" stroke-width="1.5" cursor="ew-resize" />
+      </g>
+
+      <g id="btn-action-reset" class="brick-btn" transform="translate(696, 7)" cursor="pointer">
+        <rect width="44" height="28" rx="6" fill="#1e293b" stroke="#334155" stroke-width="1" />
+        <text x="22" y="18" fill="#cbd5e1" font-size="11" font-weight="800" text-anchor="middle">↺</text>
+      </g>
     </g>
   </g>
 </svg>

@@ -1879,6 +1879,8 @@
     if (norm.valExpr === undefined && norm['val-expr'] !== undefined) norm.valExpr = norm['val-expr'];
     if (norm.toneExpr === undefined && norm['tone-expr'] !== undefined) norm.toneExpr = norm['tone-expr'];
     if (norm.speakExpr === undefined && norm['speak-expr'] !== undefined) norm.speakExpr = norm['speak-expr'];
+    if (norm.speakLang === undefined && norm['speak-lang'] !== undefined) norm.speakLang = norm['speak-lang'];
+    if (norm.speakRate === undefined && norm['speak-rate'] !== undefined) norm.speakRate = norm['speak-rate'];
     if (norm.speakRateVar === undefined && norm['speak-rate-var'] !== undefined) norm.speakRateVar = norm['speak-rate-var'];
     if (norm.speakPitch === undefined && norm['speak-pitch'] !== undefined) norm.speakPitch = norm['speak-pitch'];
     if (norm.frameLabel === undefined && norm['frame-label'] !== undefined) norm.frameLabel = norm['frame-label'];

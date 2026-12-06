@@ -168,6 +168,11 @@
       :title "LM741 Op-Amp Auto Night-Light Comparator"
       :wires "1-35, 32-2, 15-31, 16-2, 34-25, 26-2"
       :hint "Dial sets reference threshold (amber CRT line); shade the CdS sensor (☾) below threshold to snap Pin 6 HIGH!")
+
+    (:project :num 11 :id "freeform-lab"  :mode "freeform"     :ac 0
+      :title "Freeform Bench Sandbox (Build Any Circuit!)"
+      :wires ""
+      :hint "Drag or tap ANY brass springs to invent your own DC, AC, Transistor, LDR, or DIP-8 IC circuit — or click a starter below!")
   )
 
   ;; Rotary Knob Drag Gesture on the AM Tuning Dial
@@ -221,7 +226,7 @@
   (:bindings (
     ;; Header Project Label & Wire Count
     (:target "#cl-proj-label"  :attr "textContent" :expr "'#' + String(vars.clProjectNum || 1).padStart(2, '0') + ' ' + (vars.clProjectTitle || 'AM Radio')")
-    (:target "#cl-wire-badge"  :attr "textContent" :expr "Number(vars.clShort || 0) > 0 ? '⚠ SHORT CIRCUIT — UNCLIP POWER WIRE!' : ('WIRES: ' + (vars.clMatchedWires || 0) + ' / ' + (vars.clRequiredWires || 6) + (Number(vars.clCircuitReady || 0) > 0 ? ' • LIVE ✓' : ' • WIRING...'))")
+    (:target "#cl-wire-badge"  :attr "textContent" :expr "Number(vars.clShort || 0) > 0 ? '⚠ SHORT CIRCUIT — UNCLIP POWER WIRE!' : (vars.clProjectMode === 'freeform' ? ('FREEFORM: ' + (vars.clWireCount || 0) + ' WIRES' + (Number(vars.clCircuitReady || 0) > 0 ? ' • LIVE ⚡' : ' • SANDBOX')) : ('WIRES: ' + (vars.clMatchedWires || 0) + ' / ' + (vars.clRequiredWires || 6) + (Number(vars.clCircuitReady || 0) > 0 ? ' • LIVE ✓' : ' • WIRING...')))")
     (:target "#cl-wire-badge"  :attr "fill"        :expr "Number(vars.clShort || 0) > 0 ? '#f87171' : (Number(vars.clCircuitReady || 0) > 0 ? '#4ade80' : '#38bdf8')")
 
     ;; Zoom-to-View Tab Active Highlights

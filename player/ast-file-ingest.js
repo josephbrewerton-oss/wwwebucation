@@ -595,6 +595,7 @@
           crosswords: (parsed && parsed.crosswords) || [],
           matchBoards: (parsed && parsed.matchBoards) || [],
           circuitLabs: (parsed && parsed.circuitLabs) || [],
+          brickBuilders: (parsed && parsed.brickBuilders) || [],
           controls: (parsed && parsed.controls) || null,
           skills: (parsed && parsed.skills) || [],
           actors: (parsed && parsed.actors) || [],

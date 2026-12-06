@@ -810,6 +810,9 @@
                 if (textParsed.circuitLabs && textParsed.circuitLabs.length > 0 && (!parsedAst.circuitLabs || parsedAst.circuitLabs.length === 0)) {
                   parsedAst.circuitLabs = textParsed.circuitLabs;
                 }
+                if (textParsed.brickBuilders && textParsed.brickBuilders.length > 0 && (!parsedAst.brickBuilders || parsedAst.brickBuilders.length === 0)) {
+                  parsedAst.brickBuilders = textParsed.brickBuilders;
+                }
               }
             }
           } catch (err) {
@@ -886,7 +889,8 @@
           clipTimelines: (parsedAst && parsedAst.clipTimelines) || registryScene.clipTimelines || [],
           crosswords: (parsedAst && parsedAst.crosswords) || registryScene.crosswords || [],
           matchBoards: (parsedAst && parsedAst.matchBoards) || registryScene.matchBoards || [],
-          circuitLabs: (parsedAst && parsedAst.circuitLabs) || registryScene.circuitLabs || []
+          circuitLabs: (parsedAst && parsedAst.circuitLabs) || registryScene.circuitLabs || [],
+          brickBuilders: (parsedAst && parsedAst.brickBuilders) || registryScene.brickBuilders || []
         };
 
         this.sceneCache[presetId] = scene;
@@ -985,7 +989,8 @@
           (Array.isArray(scene.clipTimelines) && scene.clipTimelines.length > 0) ||
           (Array.isArray(scene.crosswords) && scene.crosswords.length > 0) ||
           (Array.isArray(scene.matchBoards) && scene.matchBoards.length > 0) ||
-          (Array.isArray(scene.circuitLabs) && scene.circuitLabs.length > 0)
+          (Array.isArray(scene.circuitLabs) && scene.circuitLabs.length > 0) ||
+          (Array.isArray(scene.brickBuilders) && scene.brickBuilders.length > 0)
         );
         if (needsArcade && !global.ASTArcadeRuntime && !(typeof window !== 'undefined' && window.ASTArcadeRuntime) && typeof _llSubs.ensureArcade === 'function') {
           subTasks.push(_llSubs.ensureArcade(this).catch(() => null));
@@ -1259,6 +1264,7 @@
       crosswords: sceneData.crosswords || (parsedAst && parsedAst.crosswords) || [],
       matchBoards: sceneData.matchBoards || (parsedAst && parsedAst.matchBoards) || [],
       circuitLabs: sceneData.circuitLabs || (parsedAst && parsedAst.circuitLabs) || [],
+      brickBuilders: sceneData.brickBuilders || (parsedAst && parsedAst.brickBuilders) || [],
       svgText: svgText,
       astSource: astText || '',
       astbBase64: sceneData.astbBase64 || '',

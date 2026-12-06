@@ -1341,13 +1341,17 @@
         const text = firstStr || extractQuoted(hdr, 'text') || extractQuoted(hdr, 'val');
         const speakExpr = extractQuoted(hdr, 'expr') || undefined;
         const speakRateVar = extractQuoted(hdr, 'rate-var') || extractQuoted(hdr, 'speak-rate-var') || undefined;
+        const speakRateRaw = extractSlotValue(hdr, 'rate');
+        const speakLang = extractQuoted(hdr, 'lang') || extractQuoted(hdr, 'speak-lang') || undefined;
         const speakPitchRaw = extractSlotValue(hdr, 'pitch');
-        return (text || speakExpr) ? { type: 'speak', speak: text, speakExpr, speakRateVar, speakPitch: typeof speakPitchRaw === 'number' ? speakPitchRaw : undefined } : null;
+        return (text || speakExpr) ? { type: 'speak', speak: text, speakExpr, speakLang, speakRate: typeof speakRateRaw === 'number' ? speakRateRaw : undefined, speakRateVar, speakPitch: typeof speakPitchRaw === 'number' ? speakPitchRaw : undefined } : null;
       }
       if (kind === 'speak-var') {
         const varName = firstStr || extractQuoted(hdr, 'var') || extractQuoted(hdr, 'name');
         const fallbackVar = extractQuoted(hdr, 'fallback-var') || extractQuoted(hdr, 'fallback') || undefined;
-        return varName ? { type: 'speak-var', speakVar: varName, fallbackVar } : null;
+        const speakLang = extractQuoted(hdr, 'lang') || extractQuoted(hdr, 'speak-lang') || undefined;
+        const speakRateRaw = extractSlotValue(hdr, 'rate');
+        return varName ? { type: 'speak-var', speakVar: varName, fallbackVar, speakLang, speakRate: typeof speakRateRaw === 'number' ? speakRateRaw : undefined } : null;
       }
       if (kind === 'speak-attr') {
         const attrName = firstStr || extractQuoted(hdr, 'attr') || extractQuoted(hdr, 'name');
@@ -1464,6 +1468,10 @@
         const resetVal = extractSlotValue(bodyText, 'reset-val');
         const countRaw = extractSlotValue(bodyText, 'count');
         const count = typeof countRaw === 'number' ? countRaw : undefined;
+        const speakLang = extractQuoted(bodyText, 'speak-lang') || extractQuoted(bodyText, 'speakLang') || undefined;
+        const speakRateRaw = extractSlotValue(bodyText, 'speak-rate');
+        const speakRateAlt = speakRateRaw === undefined ? extractSlotValue(bodyText, 'speakRate') : speakRateRaw;
+        const speakRate = typeof speakRateAlt === 'number' ? speakRateAlt : undefined;
         const speakRateVar = extractQuoted(bodyText, 'speak-rate-var') || extractQuoted(bodyText, 'speakRateVar');
         const speakPitchRaw = extractSlotValue(bodyText, 'speak-pitch');
         const speakPitchAlt = speakPitchRaw === undefined ? extractSlotValue(bodyText, 'speakPitch') : speakPitchRaw;
@@ -1602,6 +1610,8 @@
             resetVar,
             resetVal,
             count,
+            speakLang,
+            speakRate,
             speakRateVar,
             speakPitch,
             val,
@@ -2639,6 +2649,60 @@
       }
     });
 
+    // 8. Declarative Isometric 3D Brick Builder (:brick-builder)
+    const brickBuilders = [];
+    const bbBlocks = extractSexprBlocks(astContent, ':brick-builder');
+    bbBlocks.forEach((bbb, idx) => {
+      const bbId = extractQuoted(bbb, 'id') || `brick_builder_${idx + 1}`;
+      const target = extractQuoted(bbb, 'target') || '#brick-builder-root';
+      const prefix = extractQuoted(bbb, 'prefix') || 'bb';
+      const cols = extractSlotValue(bbb, 'cols');
+      const rows = extractSlotValue(bbb, 'rows');
+      const maxZ = extractSlotValue(bbb, 'max-z') ?? extractSlotValue(bbb, 'maxZ');
+      const originX = extractSlotValue(bbb, 'origin-x') ?? extractSlotValue(bbb, 'originX');
+      const originY = extractSlotValue(bbb, 'origin-y') ?? extractSlotValue(bbb, 'originY');
+      const tileW = extractSlotValue(bbb, 'tile-w') ?? extractSlotValue(bbb, 'tileW');
+      const tileH = extractSlotValue(bbb, 'tile-h') ?? extractSlotValue(bbb, 'tileH');
+      const layerH = extractSlotValue(bbb, 'layer-h') ?? extractSlotValue(bbb, 'layerH');
+      const initialPreset = extractQuoted(bbb, 'initial-preset') || extractQuoted(bbb, 'initialPreset') || '';
+
+      const presets = [];
+      extractSexprBlocks(bbb, ':preset').forEach((pb, pIdx) => {
+        const pid = extractQuoted(pb, 'id') || `preset_${pIdx + 1}`;
+        const label = extractQuoted(pb, 'label') || pid;
+        const bricksStr = extractQuoted(pb, 'bricks') || '';
+        const bricks = bricksStr.split(';').map(s => s.trim()).filter(Boolean).map(entry => {
+          const parts = entry.split(',').map(x => x.trim());
+          if (parts.length < 5) return null;
+          return {
+            type: parts[0],
+            color: parts[1],
+            gx: Number(parts[2]) || 0,
+            gy: Number(parts[3]) || 0,
+            gz: Number(parts[4]) || 0,
+            rot: Number(parts[5]) || 0
+          };
+        }).filter(Boolean);
+        presets.push({ id: pid, label, bricks });
+      });
+
+      brickBuilders.push({
+        id: bbId,
+        target,
+        prefix,
+        cols: typeof cols === 'number' ? cols : 8,
+        rows: typeof rows === 'number' ? rows : 8,
+        maxZ: typeof maxZ === 'number' ? maxZ : 18,
+        originX: typeof originX === 'number' ? originX : 0,
+        originY: typeof originY === 'number' ? originY : 34,
+        tileW: typeof tileW === 'number' ? tileW : 20,
+        tileH: typeof tileH === 'number' ? tileH : 10,
+        layerH: typeof layerH === 'number' ? layerH : 7.2,
+        ...(initialPreset ? { initialPreset } : {}),
+        presets
+      });
+    });
+
     const has3D = Boolean((camBlocks && camBlocks.length > 0) || bindings.some(b => b.type && b.type.startsWith('3d-')));
 
     return {
@@ -2672,6 +2736,7 @@
       ...(crosswords.length > 0 ? { crosswords } : {}),
       ...(matchBoards.length > 0 ? { matchBoards } : {}),
       ...(circuitLabs.length > 0 ? { circuitLabs } : {}),
+      ...(brickBuilders.length > 0 ? { brickBuilders } : {}),
       vars,
       inputs,
       uiControls,
