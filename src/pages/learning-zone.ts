@@ -7,6 +7,8 @@ import { ALL_CURRICULUM_ROUTES, CurriculumRouteNode, refreshCustomPacksInMesh } 
 import { resolveTopicSimulator, SimPresetBadge, hasDataCartridge } from '../curriculum/curriculumSimMapping';
 import { broadcastBslSpeech } from '../services/bslGlobalStore';
 import { initCurriculumPackStore, getInstalledCurriculumPacks } from '../services/curriculumPackStore';
+import { PRESET_OPTIONS } from '../data/player/generatedScenes';
+import { getSiteConfig, getExternalCatalogScenes, getCartridgeCatalogManifest } from '../services/siteConfigStore';
 
 function escapeHtml(str: string): string {
   if (!str) return '';
@@ -94,7 +96,7 @@ export function renderLearningZonePage(): HTMLElement {
   }
 
   function countSimulatorsAvailable(): number {
-    return ALL_CURRICULUM_ROUTES.filter(r => resolveTopicSimulator(r.topicId, r.topicTitle, r.subjectTitle) !== null).length;
+    return PRESET_OPTIONS.filter((p) => p.isPlayableScene && p.isCore).length + getExternalCatalogScenes().length;
   }
 
   function countTotalLessons(): number {
@@ -380,16 +382,25 @@ export function renderLearningZonePage(): HTMLElement {
   }
 
   function renderSimulatorsShowcase(): string {
-    const simsList = ALL_CURRICULUM_ROUTES
-      .map(r => ({ route: r, sim: resolveTopicSimulator(r.topicId, r.topicTitle, r.subjectTitle) }))
-      .filter(item => item.sim !== null) as Array<{ route: CurriculumRouteNode; sim: SimPresetBadge }>;
+    const featuredIds = getSiteConfig().home?.stage?.featuredIds || [];
+    const featuredRank = new Map<string, number>(featuredIds.map((id, i) => [id, i]));
+    const catalogMeta = new Map(
+      (getCartridgeCatalogManifest().cartridges || []).map((c) => [c.id, c])
+    );
 
-    // De-duplicate by presetId
     const seen = new Set<string>();
-    const uniqueSims = simsList.filter(item => {
-      if (seen.has(item.sim.presetId)) return false;
-      seen.add(item.sim.presetId);
+    const allPlayable = [
+      ...getExternalCatalogScenes(),
+      ...PRESET_OPTIONS.filter((p) => p.isPlayableScene && p.isCore),
+    ].filter((p) => {
+      if (!p || !p.id || seen.has(p.id)) return false;
+      seen.add(p.id);
       return true;
+    }).sort((a, b) => {
+      const ra = featuredRank.has(a.id) ? featuredRank.get(a.id)! : 9999;
+      const rb = featuredRank.has(b.id) ? featuredRank.get(b.id)! : 9999;
+      if (ra !== rb) return ra - rb;
+      return (a.label || a.id).localeCompare(b.label || b.id);
     });
 
     return `
@@ -398,41 +409,46 @@ export function renderLearningZonePage(): HTMLElement {
           <div style="display:flex; align-items:center; gap:10px; margin-bottom:6px;">
             <span style="font-size:1.6rem;">🎮</span>
             <span style="font-size:0.76rem; font-weight:800; color:#38bdf8; text-transform:uppercase; letter-spacing:0.05em;">
-              Hands-On Classroom Models &bull; Works 100% Offline
+              Hands-On Classroom Models &bull; ${allPlayable.length} Live Cartridges &bull; 100% Offline
             </span>
           </div>
           <h2 style="font-size:1.85rem; font-weight:800; color:#ffffff; margin:0 0 8px 0;">
             Interactive Curriculum Labs &amp; Simulators
           </h2>
           <p style="font-size:0.96rem; color:#cbd5e1; max-width:800px; margin:0 0 1.5rem 0; line-height:1.6;">
-            Explore science experiments, maths manipulatives, computing models, and faith walkthroughs—tested to run smoothly offline on school Chromebooks, tablets, and interactive whiteboards.
+            Every playable cartridge from the live manifest appears here automatically—science benches, power grids, maths manipulatives, decodable books, languages, and faith walkthroughs.
           </p>
 
           <div style="display:grid; grid-template-columns:repeat(auto-fill, minmax(280px, 1fr)); gap:1.25rem;">
-            ${uniqueSims.map(({ route, sim }) => `
+            ${allPlayable.map((preset) => {
+              const meta = catalogMeta.get(preset.id);
+              const icon = meta?.icon || (preset.type === 'App' ? '💻' : preset.type === 'Slide' ? '📖' : '⚡');
+              const desc = meta?.desc || `${preset.subject || 'Curriculum'} interactive cartridge (${preset.stage || 'All Stages'}).`;
+              return `
               <div style="background:#090d16; border:1px solid #1e293b; border-radius:12px; padding:1.25rem; display:flex; flex-direction:column; justify-content:space-between;">
                 <div>
                   <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
-                    <span style="font-size:1.4rem;">${sim.icon}</span>
+                    <span style="font-size:1.4rem;">${escapeHtml(icon)}</span>
                     <span style="font-size:0.68rem; background:#1e293b; color:#38bdf8; padding:2px 8px; border-radius:4px; font-weight:700;">
-                      ${sim.type} &bull; Interactive
+                      ${escapeHtml(preset.type || 'Sim')} &bull; Interactive
                     </span>
                   </div>
                   <h3 style="font-size:1.05rem; font-weight:800; color:#f8fafc; margin:0 0 6px 0;">
-                    ${sim.label}
+                    ${escapeHtml(preset.label)}
                   </h3>
                   <div style="font-size:0.75rem; color:#94a3b8; margin-bottom:8px;">
-                    ${route.stageTitle} &bull; ${route.subjectTitle}
+                    ${escapeHtml(preset.stage || 'CURRICULUM')} &bull; ${escapeHtml(preset.subject || 'General')}
                   </div>
-                  <p style="font-size:0.8rem; color:#64748b; line-height:1.4; margin:0 0 12px 0;">
-                    ${route.axiom.slice(0, 110)}...
+                  <p style="font-size:0.8rem; color:#94a3b8; line-height:1.4; margin:0 0 12px 0;">
+                    ${escapeHtml(desc.slice(0, 120))}${desc.length > 120 ? '...' : ''}
                   </p>
                 </div>
-                <a href="${base}player?preset=${sim.presetId}" style="display:block; text-align:center; padding:8px 12px; border-radius:6px; background:#0369a1; color:#ffffff; font-weight:700; font-size:0.82rem; text-decoration:none;">
+                <a href="${base}player?preset=${encodeURIComponent(preset.id)}" style="display:block; text-align:center; padding:8px 12px; border-radius:6px; background:#0369a1; color:#ffffff; font-weight:700; font-size:0.82rem; text-decoration:none;">
                   Open Interactive Lab &rarr;
                 </a>
               </div>
-            `).join('')}
+            `;
+            }).join('')}
           </div>
         </div>
       </section>

@@ -350,7 +350,7 @@ async function fetchManifestWithTimeout<T>(url: string, timeoutMs = 2500): Promi
   try {
     const res = await fetch(url, {
       signal: controller?.signal,
-      cache: 'default',
+      cache: 'no-cache',
     });
     if (!res.ok) return null;
     const text = await res.text();

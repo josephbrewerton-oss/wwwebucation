@@ -20,6 +20,7 @@ import {
 } from '../../utils/cartridgeIntegrity';
 import {
   getSiteConfig,
+  getCartridgeCatalogManifest,
   getExternalCatalogScenes,
   findExternalSceneById,
 } from '../../services/siteConfigStore';
@@ -221,8 +222,36 @@ export function getPresetMeta(id: string): ScenePresetOption {
   return ALL_BUILTIN_PRESETS[0];
 }
 
+export function getRuntimeManifestPresets(): ScenePresetOption[] {
+  const seen = new Set(ALL_BUILTIN_PRESETS.map((p) => p.id));
+  const manifestEntries = getCartridgeCatalogManifest().cartridges || [];
+  const extras: ScenePresetOption[] = [];
+  for (const c of manifestEntries) {
+    if (!c || !c.id || seen.has(c.id)) continue;
+    seen.add(c.id);
+    extras.push({
+      id: c.id,
+      base: c.id,
+      type: (c.type as ScenePresetOption['type']) || 'Sim',
+      kind: c.type === 'Data' ? 'data' : 'lab',
+      isPlayableScene: c.type !== 'Data',
+      label: c.title || c.id,
+      stage: c.stage || 'CURRICULUM',
+      oakId: c.oakId,
+      oakUnit: c.oakUnit,
+      subject: c.subject || c.category || 'Science',
+      section: c.section || 'Curriculum Cartridges',
+      mount: c.mount,
+      isCore: c.isCore !== false,
+      tier: c.tier || 'core',
+    });
+  }
+  return extras;
+}
+
 export function getAllAvailablePresets(includeNonMediaExtras: boolean): ScenePresetOption[] {
   const externalList: ScenePresetOption[] = [...getExternalCatalogScenes()];
+  const runtimeExtras = getRuntimeManifestPresets().filter((p) => includeNonMediaExtras || !isNonMediaOrUtility(p));
   const customList: ScenePresetOption[] = getCustomCartridgesList().map((c) => ({
     id: c.id,
     label: c.title,
@@ -233,7 +262,7 @@ export function getAllAvailablePresets(includeNonMediaExtras: boolean): ScenePre
     subject: c.subject || 'Custom Ingested',
   }));
   const baseList = includeNonMediaExtras ? ALL_BUILTIN_PRESETS : CORE_PLAYABLE_LABS;
-  return [...externalList, ...customList, ...baseList];
+  return [...externalList, ...runtimeExtras, ...customList, ...baseList];
 }
 
 export function buildOptionsHtml(selectedId: string): string {
@@ -244,8 +273,9 @@ export function buildOptionsHtml(selectedId: string): string {
     </optgroup>
   ` : '';
 
-  const dropdownLabs = CORE_PLAYABLE_LABS.filter((p) => !p.id.startsWith('phet-'));
-  const phetLabs = CORE_PLAYABLE_LABS.filter((p) => p.id.startsWith('phet-'));
+  const allPlayable = [...getRuntimeManifestPresets().filter((p) => !isNonMediaOrUtility(p)), ...CORE_PLAYABLE_LABS];
+  const dropdownLabs = allPlayable.filter((p) => !p.id.startsWith('phet-'));
+  const phetLabs = allPlayable.filter((p) => p.id.startsWith('phet-'));
 
   const scienceOpts = dropdownLabs.filter((p) => getNormalizedSubject(p) === 'Science');
   const mathOpts = dropdownLabs.filter((p) => getNormalizedSubject(p) === 'Maths');
@@ -340,8 +370,9 @@ export function buildOptionsFragment(selectedId: string): DocumentFragment {
     frag.appendChild(extraGrp);
   }
 
-  const dropdownLabs = CORE_PLAYABLE_LABS.filter((p) => !p.id.startsWith('phet-'));
-  const phetLabs = CORE_PLAYABLE_LABS.filter((p) => p.id.startsWith('phet-'));
+  const allPlayable = [...getRuntimeManifestPresets().filter((p) => !isNonMediaOrUtility(p)), ...CORE_PLAYABLE_LABS];
+  const dropdownLabs = allPlayable.filter((p) => !p.id.startsWith('phet-'));
+  const phetLabs = allPlayable.filter((p) => p.id.startsWith('phet-'));
 
   const appendPresetGroup = (label: string, color: string, items: ScenePresetOption[]) => {
     const grp = makeGroup(label, color);

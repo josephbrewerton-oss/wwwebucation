@@ -2,6 +2,7 @@ import { getBaseUrl } from '../utils/url';
 import { PRESET_OPTIONS, ScenePresetOption } from '../data/player/generatedScenes';
 import {
   getSiteConfig,
+  getCartridgeCatalogManifest,
   getExternalCatalogScenes,
   interpolateTemplate,
 } from '../services/siteConfigStore';
@@ -48,8 +49,25 @@ export function renderHomePage(): HTMLElement {
   const home = cfg.home;
   const externalScenes = getExternalCatalogScenes();
 
-  // 1. Derive live pre-loaded + external HTTPS repo cartridges from compiled manifest + siteConfig
-  const playableCore = PRESET_OPTIONS.filter((p) => p.isPlayableScene && p.isCore);
+  // 1. Derive live pre-loaded + runtime manifest + external HTTPS repo cartridges
+  const builtInIds = new Set(PRESET_OPTIONS.map((p) => p.id));
+  const runtimeCatalogExtras: ScenePresetOption[] = (getCartridgeCatalogManifest().cartridges || [])
+    .filter((c) => c && c.id && !builtInIds.has(c.id) && c.type !== 'Data')
+    .map((c) => ({
+      id: c.id,
+      base: c.id,
+      type: (c.type as ScenePresetOption['type']) || 'Sim',
+      kind: 'lab',
+      isPlayableScene: true,
+      label: c.title || c.id,
+      stage: c.stage || 'CURRICULUM',
+      subject: c.subject || c.category || 'Science',
+      section: c.section || 'Curriculum Cartridges',
+      mount: c.mount,
+      isCore: true,
+      tier: c.tier || 'core',
+    }));
+  const playableCore = [...runtimeCatalogExtras, ...PRESET_OPTIONS.filter((p) => p.isPlayableScene && p.isCore)];
   const combinedScenes: Array<ScenePresetOption & { externalUrl?: string }> = [
     ...externalScenes,
     ...playableCore,
@@ -66,6 +84,7 @@ export function renderHomePage(): HTMLElement {
   }));
 
   const featuredIds = home.stage.featuredIds || [];
+  const featuredRank = new Map<string, number>(featuredIds.map((id, idx) => [id, idx]));
   const featuredSet = new Set(featuredIds);
   const featuredList = [
     ...externalScenes
@@ -98,7 +117,13 @@ export function renderHomePage(): HTMLElement {
 
   function getFilteredCartridges(pack: PackFilterId): CartridgeRoute[] {
     if (pack === 'featured') return featuredList.slice(0, 12);
-    return allCartridges.filter((c) => c.pack === pack);
+    return allCartridges
+      .filter((c) => c.pack === pack)
+      .sort((a, b) => {
+        const ra = featuredRank.has(a.id) ? featuredRank.get(a.id)! : 9999;
+        const rb = featuredRank.has(b.id) ? featuredRank.get(b.id)! : 9999;
+        return ra - rb;
+      });
   }
 
   function buildStageIframeUrl(cartridge: CartridgeRoute | undefined, fallbackId: string): string {

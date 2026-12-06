@@ -27,6 +27,8 @@ const EXACT_TOPIC_MAP: Record<string, SimPresetBadge> = {
   'kinetic-gas': { presetId: 'kinetic-gas', label: 'Kinetic Gas Theory & Boyle’s Law', type: 'Sim', icon: '💨' },
   'electric-circuits': { presetId: 'electric-circuits', label: 'Electric Circuits & Ohm’s Law', type: 'Sim', icon: '⚡' },
   'electricity': { presetId: 'electric-circuits', label: 'Circuits, Voltage & Current', type: 'Sim', icon: '⚡' },
+  'power-grid': { presetId: 'power-grid', label: 'National Power Grid & Renewables Balancer', type: 'Sim', icon: '⚡' },
+  'energy-resources': { presetId: 'power-grid', label: 'National Power Grid & Renewables Balancer', type: 'Sim', icon: '⚡' },
   'atom': { presetId: 'atom', label: 'Atomic Structure & Electron Shells', type: 'Sim', icon: '⚛️' },
   'atomic-structure': { presetId: 'atom', label: 'Atomic Structure & Orbitals', type: 'Sim', icon: '⚛️' },
   'velocity': { presetId: 'velocity', label: 'Velocity, Vectors & Acceleration', type: 'Sim', icon: '🚀' },
@@ -87,6 +89,9 @@ export function resolveTopicSimulator(topicId: string, topicTitle: string, subje
   }
   if (normId.includes('pythag') || normTitle.includes('pythag')) {
     return EXACT_TOPIC_MAP['pythagoras'];
+  }
+  if (normId.includes('power-grid') || normId.includes('renewable') || normTitle.includes('power grid') || normTitle.includes('renewable') || normTitle.includes('energy resource') || normTitle.includes('national grid')) {
+    return EXACT_TOPIC_MAP['power-grid'];
   }
   if (normId.includes('circuit') || normTitle.includes('circuit') || normTitle.includes('ohm')) {
     return EXACT_TOPIC_MAP['electric-circuits'];
