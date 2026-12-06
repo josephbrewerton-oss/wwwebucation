@@ -12,7 +12,7 @@ export function renderNotFoundPage(): HTMLElement {
       We couldn't find the lesson or cartridge you were looking for. It may have moved or been renamed.
     </p>
     <div style="display: flex; gap: 12px; justify-content: center; flex-wrap: wrap;">
-      <a href="${base}" style="padding: 10px 20px; background: #0284c7; color: #fff; border-radius: 8px; font-weight: 700; text-decoration: none;">
+      <a href="${base}" style="padding: 10px 20px; background: #0369a1; color: #fff; border-radius: 8px; font-weight: 700; text-decoration: none;">
         Return to Home &rarr;
       </a>
       <a href="${base}player" style="padding: 10px 20px; background: #0f172a; color: #fff; border-radius: 8px; font-weight: 700; text-decoration: none;">

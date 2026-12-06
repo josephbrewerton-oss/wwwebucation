@@ -141,7 +141,7 @@ export function renderHomePage(): HTMLElement {
       ${(home.heroSecondaryLinks || []).length > 0 ? `
         <div class="home-secondary-links">
           ${home.heroSecondaryLinks.map((link) => `
-            <a href="${link.isAnchor ? esc(link.href || '#') : `${base}${esc(link.path || '')}`}">${esc(link.label)}</a>
+            <a href="${link.isAnchor ? esc(link.href || '#') : `${base}${esc(link.path || '')}`}">${esc(interpolateTemplate(link.label, templateVars))}</a>
           `).join('')}
         </div>
       ` : ''}
@@ -231,7 +231,7 @@ export function renderHomePage(): HTMLElement {
       <div class="home-section-head">
         <div>
           <h2 id="heading-installed-packs">${esc(home.installedPacks.heading)}</h2>
-          <p>${esc(home.installedPacks.subheading)}</p>
+          <p>${esc(interpolateTemplate(home.installedPacks.subheading, templateVars))}</p>
         </div>
         ${home.installedPacks.actionLabel ? `<a href="${base}${esc(home.installedPacks.actionPath)}" class="home-card-link">${esc(home.installedPacks.actionLabel)}</a>` : ''}
       </div>
@@ -342,17 +342,41 @@ export function renderHomePage(): HTMLElement {
   renderSelectors(false);
 
   // 5. Hydrate featured stage iframe during idle window so initial paint finishes uncongested
+  let unbindHomeNano: (() => void) | null = null;
   const mountFeaturedStage = () => {
     if (!iframe || !iframe.isConnected) return;
     if (iframe.getAttribute('src') === 'about:blank') {
       iframe.src = buildStageIframeUrl(activeCartridge, activePreset);
     }
+    void import('../engine/nanoSiteManager')
+      .then(({ bindEmbeddedPlayerAdapter }) => {
+        if (!container.isConnected) return;
+        unbindHomeNano = bindEmbeddedPlayerAdapter({
+          getIframe: () => iframe,
+          getActivePreset: () => activePreset,
+          onLoadPreset: (presetId: string) => updateActivePreset(presetId),
+        });
+      })
+      .catch(() => {});
   };
   if (typeof window !== 'undefined' && 'requestIdleCallback' in window) {
     (window as Window & { requestIdleCallback: (cb: () => void, opts?: { timeout: number }) => number })
       .requestIdleCallback(mountFeaturedStage, { timeout: 1800 });
   } else {
     setTimeout(mountFeaturedStage, 600);
+  }
+
+  if (typeof MutationObserver !== 'undefined') {
+    const cleanupObserver = new MutationObserver(() => {
+      if (!document.body.contains(container)) {
+        if (unbindHomeNano) {
+          unbindHomeNano();
+          unbindHomeNano = null;
+        }
+        cleanupObserver.disconnect();
+      }
+    });
+    cleanupObserver.observe(document.body, { childList: true, subtree: true });
   }
 
   return container;

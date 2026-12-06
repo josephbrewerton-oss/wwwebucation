@@ -1,4 +1,5 @@
 import { getBaseUrl } from '../utils/url';
+import { bindEmbeddedPlayerAdapter } from '../engine/nanoSiteManager';
 // src/pages/catholic-life.ts
 // St Joseph's Catholic Life & Faith Sanctuary
 // Pure Native TypeScript Single-Page View (Zero React)
@@ -247,7 +248,7 @@ export function renderCatholicLifePage(): HTMLElement {
               </p>
             </div>
             <div style="display:flex; gap:8px; margin-top:8px;">
-              <button type="button" class="view-tab-direct" data-target="church-tour" style="flex:1; padding:8px 12px; border-radius:6px; background:#0284c7; color:#fff; border:none; font-weight:700; font-size:0.82rem; cursor:pointer;">
+              <button type="button" class="view-tab-direct" data-target="church-tour" style="flex:1; padding:8px 12px; border-radius:6px; background:#0369a1; color:#fff; border:none; font-weight:700; font-size:0.82rem; cursor:pointer;">
                 🏛️ Launch Church Tour Sim
               </button>
               <a href="${base}player?preset=church-tour" style="padding:8px 12px; border-radius:6px; background:#1e293b; color:#38bdf8; text-decoration:none; font-weight:700; font-size:0.82rem; border:1px solid #334155;">
@@ -311,7 +312,7 @@ export function renderCatholicLifePage(): HTMLElement {
           <p style="font-size:0.85rem; color:#64748b; margin:0 0 12px 0; line-height:1.5;">
             Step-by-step liturgical exploration of the Introductory Rites, Liturgy of the Word, Liturgy of the Eucharist, and Concluding Rites with real postures and responses.
           </p>
-          <button type="button" class="view-tab-direct" data-target="mass" style="padding:6px 14px; border-radius:6px; background:#0284c7; color:#fff; border:none; font-weight:700; font-size:0.8rem; cursor:pointer;">
+          <button type="button" class="view-tab-direct" data-target="mass" style="padding:6px 14px; border-radius:6px; background:#0369a1; color:#fff; border:none; font-weight:700; font-size:0.8rem; cursor:pointer;">
             Explore The Mass &rarr;
           </button>
         </div>
@@ -323,7 +324,7 @@ export function renderCatholicLifePage(): HTMLElement {
           <p style="font-size:0.85rem; color:#64748b; margin:0 0 12px 0; line-height:1.5;">
             Sacraments of Christian Initiation (Baptism, Confirmation, Eucharist), Healing (Reconciliation, Anointing), and Service of Communion (Holy Orders, Matrimony).
           </p>
-          <button type="button" class="view-tab-direct" data-target="sacraments" style="padding:6px 14px; border-radius:6px; background:#0284c7; color:#fff; border:none; font-weight:700; font-size:0.8rem; cursor:pointer;">
+          <button type="button" class="view-tab-direct" data-target="sacraments" style="padding:6px 14px; border-radius:6px; background:#0369a1; color:#fff; border:none; font-weight:700; font-size:0.8rem; cursor:pointer;">
             Explore Sacraments &rarr;
           </button>
         </div>
@@ -335,7 +336,7 @@ export function renderCatholicLifePage(): HTMLElement {
           <p style="font-size:0.85rem; color:#64748b; margin:0 0 12px 0; line-height:1.5;">
             Contemplate the mysteries of Christ through Mary’s eyes: the Joyful, Luminous, Sorrowful, and Glorious mysteries with scripture and daily devotion guide.
           </p>
-          <button type="button" class="view-tab-direct" data-target="rosary" style="padding:6px 14px; border-radius:6px; background:#0284c7; color:#fff; border:none; font-weight:700; font-size:0.8rem; cursor:pointer;">
+          <button type="button" class="view-tab-direct" data-target="rosary" style="padding:6px 14px; border-radius:6px; background:#0369a1; color:#fff; border:none; font-weight:700; font-size:0.8rem; cursor:pointer;">
             Pray The Rosary &rarr;
           </button>
         </div>
@@ -347,7 +348,7 @@ export function renderCatholicLifePage(): HTMLElement {
           <p style="font-size:0.85rem; color:#64748b; margin:0 0 12px 0; line-height:1.5;">
             Human dignity, the common good, solidarity, care for God’s creation (Laudato Si’), and preferential option for the poor, lived daily through St Joseph’s virtues.
           </p>
-          <button type="button" class="view-tab-direct" data-target="cst" style="padding:6px 14px; border-radius:6px; background:#0284c7; color:#fff; border:none; font-weight:700; font-size:0.8rem; cursor:pointer;">
+          <button type="button" class="view-tab-direct" data-target="cst" style="padding:6px 14px; border-radius:6px; background:#0369a1; color:#fff; border:none; font-weight:700; font-size:0.8rem; cursor:pointer;">
             Discover CST &rarr;
           </button>
         </div>
@@ -406,7 +407,7 @@ export function renderCatholicLifePage(): HTMLElement {
                 'Interactive 60 FPS vector simulation grounded in Catholic theology and GIRM.'}
             </p>
           </div>
-          <a href="${escapeHtml(base)}player?preset=${encodeURIComponent(safeActiveId)}" style="padding:8px 16px; background:#0284c7; color:#fff; border-radius:8px; font-weight:700; text-decoration:none; font-size:0.86rem; display:inline-flex; align-items:center; gap:6px;">
+          <a href="${escapeHtml(base)}player?preset=${encodeURIComponent(safeActiveId)}" style="padding:8px 16px; background:#0369a1; color:#fff; border-radius:8px; font-weight:700; text-decoration:none; font-size:0.86rem; display:inline-flex; align-items:center; gap:6px;">
             <span>↗ Fullscreen Studio</span>
           </a>
         </div>
@@ -419,7 +420,7 @@ export function renderCatholicLifePage(): HTMLElement {
               type="button" 
               class="catholic-sim-pill" 
               data-preset="${escapeHtml(p.id)}" 
-              style="padding:5px 12px; border-radius:999px; font-weight:700; font-size:0.78rem; cursor:pointer; border:1px solid ${p.id === safeActiveId ? '#0284c7' : '#cbd5e1'}; background:${p.id === safeActiveId ? '#0284c7' : '#ffffff'}; color:${p.id === safeActiveId ? '#ffffff' : '#334155'};">
+              style="padding:5px 12px; border-radius:999px; font-weight:700; font-size:0.78rem; cursor:pointer; border:1px solid ${p.id === safeActiveId ? '#0369a1' : '#cbd5e1'}; background:${p.id === safeActiveId ? '#0369a1' : '#ffffff'}; color:${p.id === safeActiveId ? '#ffffff' : '#334155'};">
               ${escapeHtml(p.label)}
             </button>
           `).join('')}
@@ -477,7 +478,7 @@ export function renderCatholicLifePage(): HTMLElement {
             return `
               <div style="background:#ffffff; border:1.5px solid #e2e8f0; border-radius:14px; padding:1.5rem; box-shadow:0 2px 6px rgba(0,0,0,0.03);">
                 <div style="display:flex; align-items:center; gap:10px; margin-bottom:1rem; padding-bottom:0.75rem; border-bottom:1px solid #f1f5f9;">
-                  <span style="font-size:0.8rem; font-weight:800; padding:3px 10px; border-radius:999px; background:#0284c7; color:#fff;">
+                  <span style="font-size:0.8rem; font-weight:800; padding:3px 10px; border-radius:999px; background:#0369a1; color:#fff;">
                     Part ${idx + 1}
                   </span>
                   <h3 style="font-size:1.2rem; font-weight:800; color:#0f172a; margin:0;">${partName}</h3>
@@ -488,7 +489,7 @@ export function renderCatholicLifePage(): HTMLElement {
                     <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:10px; padding:1rem;">
                       <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:4px;">
                         <strong style="color:#0f172a; font-size:0.92rem;">${step.title}</strong>
-                        ${step.catechismRef ? `<span style="font-size:0.7rem; color:#0284c7; font-weight:700;">${step.catechismRef}</span>` : ''}
+                        ${step.catechismRef ? `<span style="font-size:0.7rem; color:#0369a1; font-weight:700;">${step.catechismRef}</span>` : ''}
                       </div>
                       <p style="font-size:0.82rem; color:#475569; margin:0 0 8px 0; line-height:1.4;">${step.mystery}</p>
                       <div style="font-size:0.76rem; background:#eff6ff; color:#1e40af; padding:6px 8px; border-radius:6px; margin-bottom:6px;">
@@ -540,7 +541,7 @@ export function renderCatholicLifePage(): HTMLElement {
               <p style="font-size:0.85rem; color:#334155; line-height:1.5; margin:0 0 10px 0;">${sac.summary}</p>
               
               <div style="font-size:0.78rem; background:#f8fafc; border:1px solid #e2e8f0; border-radius:8px; padding:8px 10px; margin-bottom:8px; line-height:1.4;">
-                <div style="color:#0284c7; font-weight:700; margin-bottom:2px;">Biblical Foundation:</div>
+                <div style="color:#0369a1; font-weight:700; margin-bottom:2px;">Biblical Foundation:</div>
                 <div style="color:#475569;">${sac.biblicalAnchor}</div>
               </div>
 
@@ -569,14 +570,14 @@ export function renderCatholicLifePage(): HTMLElement {
 
           <div style="display:flex; gap:8px; flex-wrap:wrap;">
             ${(['Joyful', 'Luminous', 'Sorrowful', 'Glorious'] as const).map(c => `
-              <button type="button" class="rosary-cycle-btn" data-cycle="${c}" style="padding:6px 14px; border-radius:8px; font-weight:700; font-size:0.84rem; cursor:pointer; border:1px solid ${c === activeRosaryCycle ? '#0284c7' : '#cbd5e1'}; background:${c === activeRosaryCycle ? '#0284c7' : '#ffffff'}; color:${c === activeRosaryCycle ? '#ffffff' : '#334155'};">
+              <button type="button" class="rosary-cycle-btn" data-cycle="${c}" style="padding:6px 14px; border-radius:8px; font-weight:700; font-size:0.84rem; cursor:pointer; border:1px solid ${c === activeRosaryCycle ? '#0369a1' : '#cbd5e1'}; background:${c === activeRosaryCycle ? '#0369a1' : '#ffffff'}; color:${c === activeRosaryCycle ? '#ffffff' : '#334155'};">
                 ${c} Mysteries
               </button>
             `).join('')}
           </div>
         </div>
 
-        <div style="background:#f8fafc; border:1.5px solid #0284c7; border-radius:14px; padding:1.5rem; margin-bottom:1.5rem;">
+        <div style="background:#f8fafc; border:1.5px solid #0369a1; border-radius:14px; padding:1.5rem; margin-bottom:1.5rem;">
           <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:1rem; flex-wrap:wrap; gap:8px;">
             <h3 style="font-size:1.25rem; font-weight:800; color:#0369a1; margin:0;">
               The ${activeRosaryCycle} Mysteries
@@ -625,7 +626,7 @@ export function renderCatholicLifePage(): HTMLElement {
                 <span style="font-size:1.5rem;">${cst.icon}</span>
                 <div>
                   <h3 style="font-size:1.05rem; font-weight:800; color:#0f172a; margin:0;">${cst.title}</h3>
-                  <span style="font-size:0.74rem; color:#0284c7; font-weight:600;">${cst.childTitle}</span>
+                  <span style="font-size:0.74rem; color:#0369a1; font-weight:600;">${cst.childTitle}</span>
                 </div>
               </div>
               <p style="font-size:0.84rem; color:#475569; line-height:1.5; margin:0 0 10px 0;">${cst.summary}</p>
@@ -740,6 +741,34 @@ export function renderCatholicLifePage(): HTMLElement {
         updateView();
       });
     });
+
+    // Bind embedded Catholic sanctuary iframe into Nano site control plane when mounted
+    const simIframe = container.querySelector<HTMLIFrameElement>('#catholic-sim-iframe');
+    if (simIframe) {
+      if (unbindCatholicNano) unbindCatholicNano();
+      unbindCatholicNano = bindEmbeddedPlayerAdapter({
+        getIframe: () => container.querySelector<HTMLIFrameElement>('#catholic-sim-iframe'),
+        getActivePreset: () => activeCatholicSim,
+        onLoadPreset: (presetId: string) => {
+          activeCatholicSim = sanitizeSimPreset(presetId);
+          updateView();
+        },
+      });
+    }
+  }
+
+  let unbindCatholicNano: (() => void) | null = null;
+  if (typeof MutationObserver !== 'undefined') {
+    const cleanupObserver = new MutationObserver(() => {
+      if (!document.body.contains(container)) {
+        if (unbindCatholicNano) {
+          unbindCatholicNano();
+          unbindCatholicNano = null;
+        }
+        cleanupObserver.disconnect();
+      }
+    });
+    cleanupObserver.observe(document.body, { childList: true, subtree: true });
   }
 
   updateView();

@@ -93,7 +93,9 @@ export interface NanoSiteManifest {
   } | null;
   catalog: {
     total: number;
+    activePreset: string | null;
     featuredIds: string[];
+    indexCsv: string;
   };
 }
 
@@ -383,6 +385,68 @@ export function bindSitePlayerAdapter(adapter: PlayerBridgeAdapter | null): void
   boundPlayerBridge = adapter;
 }
 
+/**
+ * Safely binds an embedded player iframe (Home, Practice Arena, Languages Studio,
+ * Catholic Life, Latin Chapel) into the Nano site control plane so Nano can inspect
+ * `activePreset`, set simulation variables, or spotlight SVG targets on any hub page.
+ * Returns an identity-checked unbind callback so departing pages never clobber
+ * a newly mounted page's adapter.
+ */
+export function bindEmbeddedPlayerAdapter(options: {
+  getIframe: () => HTMLIFrameElement | null;
+  getActivePreset: () => string;
+  onLoadPreset?: (presetId: string, autoplay?: boolean) => void;
+}): () => void {
+  const origin =
+    typeof window !== 'undefined' && window.location && window.location.origin !== 'null'
+      ? window.location.origin
+      : '*';
+
+  const adapter: PlayerBridgeAdapter = {
+    getActivePreset: () => options.getActivePreset(),
+    loadPreset: (presetId: string, autoplay?: boolean) => {
+      if (options.onLoadPreset) {
+        options.onLoadPreset(presetId, autoplay);
+        return;
+      }
+      const win = options.getIframe()?.contentWindow;
+      if (win) {
+        try {
+          win.postMessage({ type: 'SET_PRESET', preset: presetId, autoplay: Boolean(autoplay) }, origin);
+          return;
+        } catch (_) {}
+      }
+      if (boundNavigator) {
+        boundNavigator(`/player?preset=${encodeURIComponent(presetId)}`);
+      }
+    },
+    setVar: (name: string, value: number) => {
+      const win = options.getIframe()?.contentWindow;
+      if (win) {
+        try {
+          win.postMessage({ type: 'SET_VAR', name, value }, origin);
+        } catch (_) {}
+      }
+    },
+    highlight: (selector: string) => {
+      const win = options.getIframe()?.contentWindow;
+      if (win) {
+        try {
+          win.postMessage({ type: 'HIGHLIGHT_TARGET', selector }, origin);
+        } catch (_) {}
+      }
+    },
+  };
+
+  boundPlayerBridge = adapter;
+
+  return () => {
+    if (boundPlayerBridge === adapter) {
+      boundPlayerBridge = null;
+    }
+  };
+}
+
 function getActiveBiosFromBoundary(surfaceId?: string): { surfaceId: string; bios: EverymanBios } | null {
   try {
     const boundary = getSharedRenderBoundary();
@@ -413,7 +477,7 @@ export function getSiteManifest(surfaceId?: string): NanoSiteManifest {
   let wasmKernel: NanoSiteManifest['wasmKernel'] = null;
   if (activeBios) {
     const tel = activeBios.bios.readTelemetry();
-    const rows = activeBios.bios.readManifest().slice(0, 14);
+    const rows = activeBios.bios.readManifest().slice(0, 10);
     wasmKernel = {
       active: true,
       surfaceId: activeBios.surfaceId,
@@ -434,11 +498,15 @@ export function getSiteManifest(surfaceId?: string): NanoSiteManifest {
 
   let catalogTotal = 0;
   let featuredIds: string[] = [];
+  let indexCsv = '';
   try {
     const all = getAllCartridges();
     catalogTotal = all.length;
-    featuredIds = all.slice(0, 12).map((c) => c.id);
+    featuredIds = all.slice(0, 10).map((c) => c.id);
+    indexCsv = all.map((c) => c.id).join(',');
   } catch (_) {}
+
+  const activePreset = boundPlayerBridge?.getActivePreset ? boundPlayerBridge.getActivePreset() || null : null;
 
   const currentRoute =
     typeof window !== 'undefined' && window.location ? window.location.pathname || '/' : '/';
@@ -455,7 +523,9 @@ export function getSiteManifest(surfaceId?: string): NanoSiteManifest {
     wasmKernel,
     catalog: {
       total: catalogTotal,
+      activePreset,
       featuredIds,
+      indexCsv,
     },
   };
 }
@@ -791,11 +861,57 @@ function parseDeterministicSiteGoal(goal: string, manifest: NanoSiteManifest): N
       return { action: 'navigate', route: r };
     }
   }
-  for (const cid of manifest.catalog.featuredIds) {
-    if (g.includes(cid.toLowerCase())) {
+
+  // Natural-language route aliases for common pupil/teacher goals
+  if (g.includes('spanish') || g.includes('french') || g.includes('mfl') || g.includes('etymology')) {
+    return { action: 'navigate', route: '/languages' };
+  }
+  if (g.includes('flashcard') || g.includes('gcse') || g.includes('6-mark') || g.includes('exam prep')) {
+    return { action: 'navigate', route: '/revision' };
+  }
+  if (g.includes('practice') || g.includes('quiz arena')) {
+    return { action: 'navigate', route: '/practice-lab' };
+  }
+  if (g.includes('sign language') || g.includes('makaton')) {
+    return { action: 'navigate', route: '/bsl' };
+  }
+
+  // Check all registered cartridge IDs (not just featuredIds)
+  const allIds = manifest.catalog.indexCsv
+    ? manifest.catalog.indexCsv.split(',').filter(Boolean)
+    : manifest.catalog.featuredIds;
+  for (const cid of allIds) {
+    const lower = cid.toLowerCase();
+    if (g.includes(lower) || g.includes(lower.replace(/-/g, ' '))) {
       return { action: 'load_cartridge', presetId: cid, autoplay: true };
     }
   }
+
+  // Friendly cartridge aliases
+  const aliasMap: Array<[string, string]> = [
+    ['150-in-1', 'electronic-project-lab'],
+    ['150 in 1', 'electronic-project-lab'],
+    ['electronics lab', 'electronic-project-lab'],
+    ['lego', 'modular-bricks'],
+    ['brick', 'modular-bricks'],
+    ['posture', 'liturgical-postures'],
+    ['genuflect', 'liturgical-postures'],
+    ['breviary', 'liturgy-of-the-hours'],
+    ['vespers', 'liturgy-of-the-hours'],
+    ['lauds', 'liturgy-of-the-hours'],
+    ['latin prayer', 'latin-mass-prayers'],
+    ['pater noster', 'latin-mass-prayers'],
+    ['ave maria', 'latin-mass-prayers'],
+    ['virtue', 'cst-virtues'],
+    ['social teaching', 'cst-virtues'],
+    ['liturgical year', 'liturgical-calendar'],
+  ];
+  for (const [needle, presetId] of aliasMap) {
+    if (g.includes(needle)) {
+      return { action: 'load_cartridge', presetId, autoplay: true };
+    }
+  }
+
   return { action: 'read_manifest' };
 }
 
@@ -815,6 +931,14 @@ export async function registerNanoSiteWebMcpTools(
       getManifest: getSiteManifest,
       executeDirective: executeSiteDirective,
       runPrompt: runNanoSitePrompt,
+      searchCurriculum: async (
+        query: string,
+        scope?: 'all' | 'cartridges' | 'practice' | 'revision' | 'languages' | 'catholic',
+        limit?: number
+      ) => {
+        const mod = await import('../services/portalCurriculumSearch');
+        return mod.searchPortalCurriculum(query, scope, limit);
+      },
     };
   }
 

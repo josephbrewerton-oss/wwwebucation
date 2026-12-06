@@ -1,9 +1,9 @@
 {
   "version": "1.0.0",
   "issuer": "St Joseph's Catholic Primary School Curriculum Authority",
-  "generatedAt": "2026-12-06T08:32:05.489Z",
+  "generatedAt": "2026-12-06T10:30:39.990Z",
   "totalCartridges": 83,
-  "masterChecksum": "35e14906b96bc4c50fcf57bbeb3f2f16af7c6b162712c6e49dd5bed56b7fd56d",
+  "masterChecksum": "14d0423d0d2c5496ad25b17b3197703492672da16884a82cf36da08141a1e041",
   "cartridges": {
     "acid-alkali-titration": {
       "id": "acid-alkali-titration",
@@ -442,15 +442,15 @@
       "title": "MFL & Polyglot Studio: Spanish, French & Latin",
       "stage": "KS2/KS3 MFL",
       "type": "Sim",
-      "astSha256": "bd2b25a1ed48237cc653617902932d0b66b8f1f7df08a4badf4b7fae34637050",
-      "svgSha256": "bd29ec46156b714272d0b368db60b7c067c1127e290025c31575cac0b0d2795b",
-      "astbSha256": "61d16c9e183cceded4e3be9dda7777c4df1b99dcb6b3df14554f61ce7f958379",
-      "astbBytes": 12646,
-      "astBytes": 14397,
-      "svgBytes": 16655,
+      "astSha256": "de8b990242a3eb1841fac9090f5b4c828b0097694aa30cd9eefab67d21dc709c",
+      "svgSha256": "9e7b0a67c2a1e5b01d34799c831571e3b272641dce67fc92a6e41f2aebe42755",
+      "astbSha256": "84f579df90e67ce06950c80da2a4a390a21c9c2f7a06b056db630937c4e843c7",
+      "astbBytes": 33516,
+      "astBytes": 40845,
+      "svgBytes": 28932,
       "tier": "native",
       "authority": "St Joseph's Catholic Primary School Curriculum Authority",
-      "seal": "eeae4cd13e0aa5d1d2daf9fc157857fa414a858b340dd05eca9279ead14c3041",
+      "seal": "7a5a72a4636cdcf00115acb765a010fb739552e32e1196a7cda44223204fc3fa",
       "certified": true
     },
     "latin-mass-prayers": {

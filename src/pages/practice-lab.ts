@@ -10,6 +10,7 @@ import { BUILTIN_DATA_CARTRIDGES } from '../data/player/dataCartridges';
 import { getLearnerProfile, recordAssessmentAttempt } from '../services/studentProfileStore';
 import { initCurriculumPackStore, getInstalledCurriculumPacks } from '../services/curriculumPackStore';
 import { broadcastBslSpeech } from '../services/bslGlobalStore';
+import { bindEmbeddedPlayerAdapter } from '../engine/nanoSiteManager';
 
 export interface PracticeQuestion {
   id: string;
@@ -814,11 +815,17 @@ export function renderPracticePage(): HTMLElement {
   };
   window.addEventListener('curriculum_mesh_updated', onMeshUpdated);
 
-  // Clean up window listeners automatically when route unmounts
+  const unbindNano = bindEmbeddedPlayerAdapter({
+    getIframe: () => getIframe(),
+    getActivePreset: () => 'practice-arena',
+  });
+
+  // Clean up window listeners and Nano adapter automatically when route unmounts
   const cleanupObserver = new MutationObserver(() => {
     if (!document.body.contains(container)) {
       window.removeEventListener('message', onPlayerMessage);
       window.removeEventListener('curriculum_mesh_updated', onMeshUpdated);
+      unbindNano();
       cleanupObserver.disconnect();
     }
   });

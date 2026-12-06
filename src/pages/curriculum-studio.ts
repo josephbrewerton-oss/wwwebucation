@@ -110,26 +110,49 @@ export function renderCurriculumStudioPage(): HTMLElement {
       </div>
       <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px;">
         <div>
-          <h1 style="font-size:2rem; font-weight:800; color:#0f172a; margin:0 0 6px 0;">
-            Overseas Curriculums &amp; Offline Lesson Studio
+          <h1 style="font-size:2rem; font-weight:900; color:#0f172a; margin:0 0 6px 0; letter-spacing:-0.02em;">
+            Build Your Own Curriculum — No-Limits Studio
           </h1>
-          <p style="font-size:0.95rem; color:#475569; margin:0; max-width:780px; line-height:1.5;">
-            Import international Ministry syllabi (Kenya KICD, India CBSE/NCERT, Ghana GES/NaCCA, Philippines DepEd MATATAG), upload custom school CSV/JSON packs, or compile paired <code>.ast + .svg</code> labs into offline <code>.astb</code> cartridges.
+          <p style="font-size:0.95rem; color:#475569; margin:0; max-width:780px; line-height:1.55;">
+            This site has no fixed ceiling. Draft brand-new lessons with on-device AI, plug in any school or national syllabus (CSV, JSON, or Ministry packs), compile paired <code>.ast + .svg</code> simulations into offline <code>.astb</code> cartridges, or rescue retired Flash <code>.swf</code> modules—everything integrates straight into your Learning Zone, Practice Arena, and Player.
           </p>
         </div>
         <div style="display:flex; gap:8px; flex-wrap:wrap;">
           <a href="${base}learning-zone" style="padding:10px 14px; border-radius:8px; border:1px solid #cbd5e1; background:#ffffff; color:#0f172a; font-weight:700; font-size:0.84rem; text-decoration:none;">
             📖 Learning Zone
           </a>
-          <a href="${base}player" style="padding:10px 16px; border-radius:8px; background:#0284c7; color:#fff; font-weight:700; font-size:0.84rem; text-decoration:none;">
-            🎮 Interactive Player &rarr;
+          <a href="${base}player?import=swf" style="padding:10px 14px; border-radius:8px; border:1px solid #cbd5e1; background:#f8fafc; color:#0f172a; font-weight:700; font-size:0.84rem; text-decoration:none;">
+            ⚡ Lift Flash (.swf)
+          </a>
+          <a href="${base}player" style="padding:10px 16px; border-radius:8px; background:#0369a1; color:#ffffff; font-weight:800; font-size:0.84rem; text-decoration:none;">
+            ▶ Interactive Player &rarr;
           </a>
         </div>
       </div>
 
+      <!-- 4-Way Unlimited Expansion Guide -->
+      <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(220px, 1fr)); gap:10px; margin-top:1.15rem;">
+        <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:10px; padding:10px 12px;">
+          <div style="font-size:0.74rem; font-weight:800; color:#0369a1; text-transform:uppercase; letter-spacing:0.04em;">1 · Draft Any Lesson</div>
+          <div style="font-size:0.8rem; color:#334155; margin-top:3px; line-height:1.4;">Generate interactive labs &amp; quizzes offline with Gemini Nano or Eco templates.</div>
+        </div>
+        <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:10px; padding:10px 12px;">
+          <div style="font-size:0.74rem; font-weight:800; color:#047857; text-transform:uppercase; letter-spacing:0.04em;">2 · Plug In Any Syllabus</div>
+          <div style="font-size:0.8rem; color:#334155; margin-top:3px; line-height:1.4;">Import your school CSV/JSON or 1-click national syllabi directly into Practice Arena.</div>
+        </div>
+        <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:10px; padding:10px 12px;">
+          <div style="font-size:0.74rem; font-weight:800; color:#6d28d9; text-transform:uppercase; letter-spacing:0.04em;">3 · Package Custom Labs</div>
+          <div style="font-size:0.8rem; color:#334155; margin-top:3px; line-height:1.4;">Compile <code>.ast + .svg</code> folders into fast offline <code>.astb</code> cartridges.</div>
+        </div>
+        <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:10px; padding:10px 12px;">
+          <div style="font-size:0.74rem; font-weight:800; color:#b45309; text-transform:uppercase; letter-spacing:0.04em;">4 · Share With Zero Wi-Fi</div>
+          <div style="font-size:0.8rem; color:#334155; margin-top:3px; line-height:1.4;">Push custom packs to pupil devices via <a href="${base}teacher-beacon" style="color:#0369a1; font-weight:700;">Classroom Beacon</a> or external catalogs.</div>
+        </div>
+      </div>
+
       <!-- Studio Mode Tabs -->
-      <div style="display:flex; gap:8px; flex-wrap:wrap; margin-top:1.25rem; border-bottom:1px solid #e2e8f0; padding-bottom:12px;">
-        <button type="button" id="studio-tab-generator" style="padding:9px 18px; border-radius:8px; font-weight:800; font-size:0.86rem; cursor:pointer; border:1px solid #0284c7; background:#0284c7; color:#ffffff;">
+      <div style="display:flex; gap:8px; flex-wrap:wrap; margin-top:1.15rem; border-bottom:1px solid #e2e8f0; padding-bottom:12px;">
+        <button type="button" id="studio-tab-generator" style="padding:9px 18px; border-radius:8px; font-weight:800; font-size:0.86rem; cursor:pointer; border:1px solid #0369a1; background:#0369a1; color:#ffffff;">
           ⚡ AI Lesson Generator (Nano / Eco)
         </button>
         <button type="button" id="studio-tab-overseas" style="padding:9px 18px; border-radius:8px; font-weight:800; font-size:0.86rem; cursor:pointer; border:1px solid #cbd5e1; background:#ffffff; color:#334155;">
@@ -168,7 +191,7 @@ export function renderCurriculumStudioPage(): HTMLElement {
               🌍 Overseas Ministry Curriculum Packs
             </h2>
           </div>
-          <button type="button" id="btn-install-all-overseas" style="padding:7px 14px; border-radius:8px; border:1px solid #0284c7; background:#f0f9ff; color:#0369a1; font-weight:700; font-size:0.8rem; cursor:pointer;">
+          <button type="button" id="btn-install-all-overseas" style="padding:7px 14px; border-radius:8px; border:1px solid #0369a1; background:#f0f9ff; color:#0369a1; font-weight:700; font-size:0.8rem; cursor:pointer;">
             ⬇️ Install All 4 Ministry Packs
           </button>
         </div>
@@ -316,7 +339,7 @@ export function renderCurriculumStudioPage(): HTMLElement {
           <button type="button" id="btn-nominate-folder" style="padding:8px 14px; border-radius:8px; border:none; background:#0f172a; color:#fff; font-weight:700; font-size:0.82rem; cursor:pointer;">
             📁 Pick School Folder
           </button>
-          <button type="button" id="btn-run-folder-build" disabled style="padding:8px 14px; border-radius:8px; border:none; background:#0284c7; color:#fff; font-weight:700; font-size:0.82rem; cursor:pointer; opacity:0.55;">
+          <button type="button" id="btn-run-folder-build" disabled style="padding:8px 14px; border-radius:8px; border:none; background:#0369a1; color:#fff; font-weight:700; font-size:0.82rem; cursor:pointer; opacity:0.55;">
             ⚡ Build All Lessons in Folder
           </button>
           <button type="button" id="btn-fallback-dir" style="padding:8px 12px; border-radius:8px; border:1px solid #cbd5e1; background:#fff; color:#334155; font-weight:700; font-size:0.8rem; cursor:pointer;">
@@ -413,7 +436,7 @@ export function renderCurriculumStudioPage(): HTMLElement {
           <button type="button" id="btn-bios-nano-manifest" style="padding:6px 10px; border-radius:6px; border:1px solid #7c3aed; background:#1e1b4b; color:#ddd6fe; font-weight:700; font-size:0.76rem; cursor:pointer;">
             🤖 Nano Manifest
           </button>
-          <button type="button" id="btn-bios-play-pause" style="padding:6px 12px; border-radius:6px; border:none; background:#0284c7; color:#fff; font-weight:700; font-size:0.78rem; cursor:pointer;">
+          <button type="button" id="btn-bios-play-pause" style="padding:6px 12px; border-radius:6px; border:none; background:#0369a1; color:#fff; font-weight:700; font-size:0.78rem; cursor:pointer;">
             ⏯ Play / Pause (Op 6)
           </button>
           <button type="button" id="btn-bios-reset" style="padding:6px 12px; border-radius:6px; border:1px solid #475569; background:#1e293b; color:#e2e8f0; font-weight:700; font-size:0.78rem; cursor:pointer;">
@@ -458,7 +481,7 @@ export function renderCurriculumStudioPage(): HTMLElement {
               <span style="font-size:0.7rem; color:#64748b; font-weight:600;">${p.stage}</span>
             </div>
             <strong style="font-size:0.85rem; color:#0f172a; display:block; margin-bottom:4px;">${p.label}</strong>
-            <a href="${base}player?preset=${p.id}" style="font-size:0.75rem; color:#0284c7; font-weight:700; text-decoration:none;">Test in Player &rarr;</a>
+            <a href="${base}player?preset=${p.id}" style="font-size:0.75rem; color:#0369a1; font-weight:700; text-decoration:none;">Test in Player &rarr;</a>
           </div>
         `).join('')}
       </div>
@@ -509,9 +532,9 @@ export function renderCurriculumStudioPage(): HTMLElement {
     ];
     for (const [btn, key] of tabs) {
       const isAct = tab === key;
-      btn.style.background = isAct ? '#0284c7' : '#ffffff';
+      btn.style.background = isAct ? '#0369a1' : '#ffffff';
       btn.style.color = isAct ? '#ffffff' : '#334155';
-      btn.style.borderColor = isAct ? '#0284c7' : '#cbd5e1';
+      btn.style.borderColor = isAct ? '#0369a1' : '#cbd5e1';
     }
     if (pushQuery) {
       const nextUrl = `${window.location.pathname}?tab=${tab}`;
@@ -591,7 +614,7 @@ export function renderCurriculumStudioPage(): HTMLElement {
             ${
               isInstalled
                 ? `
-                  <a href="${base}learning-zone?stage=${encodeURIComponent(firstStage)}" style="flex:1; text-align:center; padding:7px 10px; border-radius:7px; background:#0284c7; color:#ffffff; font-weight:700; font-size:0.76rem; text-decoration:none;">
+                  <a href="${base}learning-zone?stage=${encodeURIComponent(firstStage)}" style="flex:1; text-align:center; padding:7px 10px; border-radius:7px; background:#0369a1; color:#ffffff; font-weight:700; font-size:0.76rem; text-decoration:none;">
                     📖 Lessons
                   </a>
                   <a href="${base}practice-lab?stage=${encodeURIComponent(firstStage)}" style="flex:1; text-align:center; padding:7px 10px; border-radius:7px; background:#ecfdf5; border:1px solid #a7f3d0; color:#065f46; font-weight:700; font-size:0.76rem; text-decoration:none;">
@@ -602,7 +625,7 @@ export function renderCurriculumStudioPage(): HTMLElement {
                   </button>
                 `
                 : `
-                  <button type="button" data-install-preset="${escapeHtml(preset.id)}" style="width:100%; padding:8px 12px; border-radius:7px; border:none; background:#0284c7; color:#ffffff; font-weight:700; font-size:0.8rem; cursor:pointer;">
+                  <button type="button" data-install-preset="${escapeHtml(preset.id)}" style="width:100%; padding:8px 12px; border-radius:7px; border:none; background:#0369a1; color:#ffffff; font-weight:700; font-size:0.8rem; cursor:pointer;">
                     ⬇️ Install Offline Ministry Pack
                   </button>
                 `
@@ -642,7 +665,7 @@ export function renderCurriculumStudioPage(): HTMLElement {
                       </div>
                     </div>
                     <div style="display:flex; gap:6px; flex-wrap:wrap;">
-                      <a href="${base}learning-zone?stage=${encodeURIComponent(firstStage)}" style="padding:6px 11px; border-radius:7px; background:#0284c7; color:#ffffff; font-weight:700; font-size:0.76rem; text-decoration:none;">
+                      <a href="${base}learning-zone?stage=${encodeURIComponent(firstStage)}" style="padding:6px 11px; border-radius:7px; background:#0369a1; color:#ffffff; font-weight:700; font-size:0.76rem; text-decoration:none;">
                         📖 Learning Zone
                       </a>
                       <a href="${base}practice-lab?stage=${encodeURIComponent(firstStage)}" style="padding:6px 11px; border-radius:7px; border:1px solid #a7f3d0; background:#ecfdf5; color:#065f46; font-weight:700; font-size:0.76rem; text-decoration:none;">
@@ -797,7 +820,7 @@ export function renderCurriculumStudioPage(): HTMLElement {
   overseasDropzone.onclick = () => inputOverseasFile.click();
   overseasDropzone.ondragover = (e) => {
     e.preventDefault();
-    overseasDropzone.style.borderColor = '#0284c7';
+    overseasDropzone.style.borderColor = '#0369a1';
     overseasDropzone.style.background = '#eff6ff';
   };
   overseasDropzone.ondragleave = () => {
@@ -1027,7 +1050,7 @@ export function renderCurriculumStudioPage(): HTMLElement {
         <td style="padding:9px 6px; text-align:right; white-space:nowrap;">
           <button type="button" data-dl-idx="${idx}" style="padding:4px 8px; border-radius:5px; border:1px solid #cbd5e1; background:#fff; color:#0f172a; font-weight:700; font-size:0.74rem; cursor:pointer;">⬇ .astb</button>
           <button type="button" data-wasm-idx="${idx}" style="padding:4px 8px; border-radius:5px; border:none; background:#0f172a; color:#38bdf8; font-weight:700; font-size:0.74rem; cursor:pointer;">⚡ WASM</button>
-          <button type="button" data-mount-idx="${idx}" style="padding:4px 8px; border-radius:5px; border:none; background:#0284c7; color:#fff; font-weight:700; font-size:0.74rem; cursor:pointer;">▶ Player</button>
+          <button type="button" data-mount-idx="${idx}" style="padding:4px 8px; border-radius:5px; border:none; background:#0369a1; color:#fff; font-weight:700; font-size:0.74rem; cursor:pointer;">▶ Player</button>
         </td>
       </tr>
     `
@@ -1152,7 +1175,7 @@ export function renderCurriculumStudioPage(): HTMLElement {
   dropzone.onclick = () => inputDuoFiles.click();
   dropzone.ondragover = (e) => {
     e.preventDefault();
-    dropzone.style.borderColor = '#0284c7';
+    dropzone.style.borderColor = '#0369a1';
     dropzone.style.background = '#eff6ff';
   };
   dropzone.ondragleave = () => {

@@ -11,8 +11,8 @@
     :logoSrc "img/logo.svg"
     :logoFallbackSrc "img/favicon-32x32.png"
     :logoAlt "St Joseph's Logo"
-    :footerDescription "Open, under-20 KB offline pure-SVG cartridge engine for AI-drafted, hand-finished lessons and legacy Flash lifting—shipped pre-loaded with UK National Curriculum and St Joseph's Catholic Sanctuary packs."
-    :footerBadges ["Open AST Engine" "100% Offline" "Free Forever"]
+    :footerDescription "Expandable, under-21 KB offline learning platform with no limits—build your own curriculum with AI-drafted lessons, CSV/JSON syllabi, legacy Flash lifting, and external catalogs, pre-loaded with UK National Curriculum and St Joseph's Catholic Sanctuary starter packs."
+    :footerBadges ["You Build the Curriculum" "100% Offline" "Free Forever"]
     :licenseLabel "OGL v3.0"
     :licenseUrl "https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/"
     :repoLabel "AGPLv3 Source"
@@ -36,7 +36,7 @@
         :id "engine"
         :label "Engine & Authoring"
         :icon "⚡"
-        :color "#0284c7"
+        :color "#0369a1"
         :items [
           (
             :id "simulators"
@@ -133,9 +133,9 @@
           (
             :id "languages"
             :path "languages"
-            :label "Languages & MFL"
+            :label "Languages & MFL Studio"
             :icon "🗣️"
-            :description "Spanish, French, German & Latin verb wheels"
+            :description "Spanish, French & Latin tenses, phrases, listening quiz & etymology"
           )
           (
             :id "shakespeare"
@@ -249,106 +249,109 @@
     ]
   )
   :home (
-    :kickerItems ["Open AST Vector Engine" "Under 20 KB Initial Boot" "100% Offline Pure SVG" "BSL & 45 Languages Built In"]
-    :heroHeadline "The open vector engine for AI-drafted, hand-finished lessons."
-    :heroLeadTemplate "Draft interactive pure-SVG .ast cartridges with AI in seconds, refine them by hand, or lift retired Flash .swf files into fast offline modules. This portal ships pre-loaded with {totalPlayable} playable cartridges across the UK National Curriculum and St Joseph's Catholic Sanctuary."
+    :kickerItems ["You Build the Curriculum" "Expandable With No Limits" "100% Offline & Free Forever" "BSL & 45 Languages Built In"]
+    :heroHeadline "You build the curriculum. A learning platform with no limits."
+    :heroLeadTemplate "Start with {totalPlayable} ready-to-teach interactive modules across STEM, Phonics, Languages, Exam Prep, and Catholic Life—then expand in any direction. Draft new lessons with AI, import any school or national syllabus (CSV/JSON), rescue legacy Flash (.swf) files, or connect your own school library—all running 100% offline."
     :heroCtas [
-      (:label "Launch Vector Player" :path "player" :variant "primary")
-      (:label "Author or Remix (.ast)" :path "player?tool=create" :variant "dark")
-      (:label "Lift Legacy Flash (.swf)" :path "player?import=swf" :variant "outline")
+      (:label "Build & Expand Curriculum" :path "curriculum-studio" :variant "primary")
+      (:label "Launch Vector Player" :path "player" :variant "dark")
+      (:label "Author or Remix (.ast)" :path "player?tool=create" :variant "outline")
     ]
     :heroSecondaryLinks [
-      (:label "Explore installed curriculum packs ↓" :href "#installed-packs" :isAnchor true)
-      (:label "Read interactive architecture spec (.ast) →" :path "player?preset=lumina-architecture" :isAnchor false)
+      (:label "Try {totalPlayable} starter modules below ↓" :href "#featured-simulations" :isAnchor true)
+      (:label "Import any country or school syllabus →" :path "curriculum-studio?tab=overseas" :isAnchor false)
+      (:label "Lift legacy Flash (.swf) files →" :path "player?import=swf" :isAnchor false)
     ]
     :stage (
-      :subtitleTemplate "Live Engine · {totalPlayable} Pre-Loaded Cartridges"
-      :title "Switch cartridge packs right inside the same pure-SVG player"
+      :subtitleTemplate "Open Expandable Engine · {totalPlayable} Starter Cartridges + Unlimited Custom Modules"
+      :title "Try the pre-loaded starter packs — or add your own lessons in seconds"
       :featuredIds [
         "welcome"
-        "breadboard-components"
-        "jacobs-ladder-primes"
-        "kinetic-gas"
+        "electronic-project-lab"
+        "languages"
+        "practice-arena"
         "modular-bricks"
+        "kinetic-gas"
         "vector-racing"
         "reader-pat-sat"
         "bsl-fingerspelling"
+        "liturgical-postures"
         "altar-anatomy"
         "church-tour"
       ]
       :packTabs [
         (:id "featured" :labelTemplate "Featured Mix")
         (:id "stem" :labelTemplate "STEM & Computing ({stemCount})")
-        (:id "literacy" :labelTemplate "Phonics & English ({literacyCount})")
+        (:id "literacy" :labelTemplate "Phonics & Languages ({literacyCount})")
         (:id "catholic" :labelTemplate "Catholic Pack ({catholicCount})")
       ]
     )
     :howItWorks (
-      :heading "One compact engine. Three ways to build cartridges."
-      :subheading "Every interactive lab, decodable storybook, quiz, and sanctuary tour on this site is just a tiny declarative cartridge running on the same zero-dependency runtime."
+      :heading "No locked syllabus. Grow this site however your school teaches."
+      :subheading "Every simulation, decodable book, practice drill, and faith unit here is a tiny open cartridge. Add a single classroom lesson or an entire nation's curriculum—with zero paywalls, zero vendor lock-in, and no ceiling."
       :cards [
         (
-          :index "01. AI-Drafted, Hand-Finished"
-          :title "Write readable .ast S-expressions"
-          :body "Because stage art is standard W3C SVG and logic is declarative S-expressions, an AI can draft a complete working simulation or illustrated reader in seconds—and teachers or engineers can hand-finish every detail cleanly."
-          :linkLabel "Open Lesson Creator →"
+          :index "01. Draft & Remix Any Lesson"
+          :title "Turn any topic into an interactive lab"
+          :body "Generate working pure-SVG lessons, quizzes, and simulations on-device with AI in seconds, or remix any existing .ast cartridge by hand—every custom creation saves offline straight to your local vault."
+          :linkLabel "Create a Lesson Now →"
           :linkPath "player?tool=create"
         )
         (
-          :index "02. Legacy Flash Lifting"
-          :title "Lift retired .swf files into open SVG"
-          :body "Drop old classroom Flash files locally. Clean vector animations, morphs, tilemaps, and buttons lift straight into native .ast primitives with zero VM overhead; complex ActionScript runs inside our lazy pure-SVG AVM1/AVM2 runtime."
-          :linkLabel "Lift a Flash (.swf) File →"
-          :linkPath "player?import=swf"
+          :index "02. Plug In Any Syllabus"
+          :title "Import any school, diocese, or country"
+          :body "Drop in CSV/JSON syllabi, install 1-click Ministry packs (Kenya, India, Ghana, Philippines), or connect external HTTPS school catalogs—your topics appear instantly in the Learning Zone and Practice Arena."
+          :linkLabel "Open Curriculum Studio →"
+          :linkPath "curriculum-studio?tab=overseas"
         )
         (
-          :index "03. Swappable School Packs"
-          :title "Load any country or diocese syllabus"
-          :body "Package custom .astb bytecode modules, import national syllabi from CSV or JSON (Kenya, India, Ghana, Philippines, or your own school), and push lessons across a classroom over local Wi-Fi or QR with zero internet."
-          :linkLabel "Open Curriculum & Pack Studio →"
-          :linkPath "curriculum-studio"
+          :index "03. Rescue & Broadcast Offline"
+          :title "Lift Flash (.swf) & share with zero Wi-Fi"
+          :body "Rescue retired classroom Flash (.swf) lessons into fast open SVG, compile your own .astb bundles, and broadcast live lessons to every pupil device via local Classroom Beacon, USB, or QR."
+          :linkLabel "Lift Flash or Broadcast →"
+          :linkPath "player?import=swf"
         )
       ]
       :proofStrip [
-        (:value "< 20 KB" :label "Initial boot shell gzipped — zero frameworks or external CDNs")
-        (:value "~4.1 KB" :label "Average compiled .astb cartridge (99.8% smaller than SCORM/PhET)")
-        (:value "0 B / session" :label "Ongoing mobile data once cached — works in air-gapped schools")
-        (:value "45 + BSL" :label "Languages & real-time vector BSL / Makaton avatar with zero video")
+        (:value "∞ Expandable" :label "Add unlimited subjects, CSV/JSON syllabi, custom labs & external school catalogs")
+        (:value "~20 KB boot" :label "Initial shell gzipped — boots fast on 2G links with zero external CDNs")
+        (:value "0 B / session" :label "Ongoing mobile data once cached — works in rural & air-gapped classrooms")
+        (:value "45 + BSL" :label "Languages & real-time vector BSL / Makaton avatar with zero video streams")
       ]
     )
     :installedPacks (
-      :heading "Installed Packs on St Joseph's Portal"
-      :subheading "To show what the engine carries in a real school, this deployment comes pre-loaded with our full UK National Curriculum and St Joseph's Catholic Sanctuary packs."
-      :actionLabel "Import another syllabus →"
+      :heading "Pre-Loaded Starter Packs — Swap, Remix, or Expand"
+      :subheading "These {totalPlayable} UK National Curriculum and Catholic Sanctuary modules are your starting point, not your ceiling. Import another syllabus or build new labs at any time."
+      :actionLabel "+ Add your own syllabus →"
       :actionPath "curriculum-studio?tab=overseas"
       :cards [
         (
-          :metaTemplate "Pre-Loaded Pack · {stemCount} interactive labs"
+          :metaTemplate "Starter Pack · {stemCount} interactive labs"
           :title "UK National Curriculum — STEM"
-          :body "Hands-on models for kinetic gases, electric circuits, titrations, osmosis, Pythagoras, calculus curves, modular 3D bricks, and the solar system alongside KS1–KS4 units."
+          :body "Hands-on models for the 150-in-1 electronics bench, kinetic gases, titrations, osmosis, Pythagoras, calculus curves, modular 3D bricks, and the solar system alongside KS1–KS4 units."
           :primaryLabel "Browse STEM Units →"
           :primaryPath "learning-zone"
           :sublinks [
             (:label "All Labs" :path "player")
             (:label "Topic Map" :path "learning-zone?tab=constellation")
-            (:label "Practice Drills" :path "practice-lab")
+            (:label "Practice Arena" :path "practice-lab")
           ]
         )
         (
-          :metaTemplate "Pre-Loaded Pack · {catholicCount} liturgical & catechesis modules"
+          :metaTemplate "Starter Pack · {catholicCount} liturgical & catechesis modules"
           :title "St Joseph's Catholic Sanctuary"
-          :body "Whole-school Catholic ethos, High Altar rubrics, 3D church architecture walkthrough, Latin Mass prayers with audio recitation, sacramental preparation, and Catholic Social Teaching."
+          :body "Whole-school Catholic ethos, High Altar rubrics, Sacred Postures, Liturgy of the Hours, 3D church walkthrough, 15 Latin Mass prayers with audio recitation, and Catholic Social Teaching."
           :primaryLabel "Open Catholic Sanctuary →"
           :primaryPath "catholic-life"
           :sublinks [
             (:label "High Altar" :path "catholic-life?tab=altar-anatomy")
-            (:label "3D Tour" :path "catholic-life?tab=church-tour")
+            (:label "Sacred Postures" :path "player?preset=liturgical-postures")
             (:label "Latin Prayers" :path "catholic-life?tab=latin-prayers")
             (:label "First Communion" :path "first-communion")
           ]
         )
         (
-          :metaTemplate "Pre-Loaded Pack · EYFS & KS1"
+          :metaTemplate "Starter Pack · EYFS & KS1"
           :title "Phonics & Decodable Readers"
           :body "Systematic synthetic phonics sound mats across Phases 2–5 with procedural audio blending and 5-page illustrated pure-SVG decodable storybooks (~6 KB each)."
           :primaryLabel "Open Phonics Lab →"
@@ -360,9 +363,9 @@
           ]
         )
         (
-          :metaTemplate "Pre-Loaded Pack · KS2 – KS4"
-          :title "Languages & Shakespeare Theatre"
-          :body "Interactive verb conjugation wheels for Spanish, French, German, and Latin, paired with line-by-line Globe Theatre studies for Macbeth, Romeo and Juliet, and Hamlet."
+          :metaTemplate "Starter Pack · KS2 – KS4"
+          :title "Languages Studio & Shakespeare"
+          :body "Player-first Spanish, French, and Latin studio with Present/Past/Future tenses, irregular verbs, slow-study native audio, listening drills, phonics, and etymology trees—plus Shakespeare Theatre."
           :primaryLabel "Open Language Studio →"
           :primaryPath "languages"
           :sublinks [
@@ -371,34 +374,35 @@
           ]
         )
         (
-          :metaTemplate "Pre-Loaded Pack · Diagnostic & GCSE"
-          :title "Exam Prep, Drills & Mastery"
-          :body "AQA, Edexcel, and OCR 6-mark walkthroughs, active-recall flashcards, misconception coaching, and private on-device topic badges with zero accounts or tracking."
+          :metaTemplate "Starter Pack · Diagnostic & GCSE"
+          :title "Practice Arena, Exam Prep & Mastery"
+          :body "587+ interactive Practice Arena questions inside the player, AQA/Edexcel/OCR 6-mark mark schemes, active-recall flashcards, and private on-device badges with zero tracking."
           :primaryLabel "Open Exam & Flashcard Studio →"
           :primaryPath "revision"
           :sublinks [
-            (:label "Practice Lab" :path "practice-lab")
+            (:label "Practice Arena" :path "practice-lab")
             (:label "Student Badges" :path "profile")
           ]
         )
         (
-          :metaTemplate "Extensible · Any School or Region"
-          :title "Overseas Packs & Classroom Beacon"
-          :body "Drop in Kenya, India, Ghana, Philippines, or custom CSV/JSON syllabi and broadcast live activities to pupil screens across the classroom with no internet connection required."
-          :primaryLabel "Import Overseas Syllabus →"
-          :primaryPath "curriculum-studio?tab=overseas"
+          :metaTemplate "Unlimited Expansion · Any School or Region"
+          :title "Build & Import Your Own Curriculum"
+          :body "Add your own school CSV/JSON syllabus, install overseas Ministry packs (Kenya, India, Ghana, Philippines), compile custom .astb cartridges, or push lessons live via Classroom Beacon."
+          :primaryLabel "Build Your Curriculum →"
+          :primaryPath "curriculum-studio"
           :sublinks [
+            (:label "Overseas Syllabi" :path "curriculum-studio?tab=overseas")
             (:label "Classroom Beacon" :path "teacher-beacon")
-            (:label "Pack Studio" :path "curriculum-studio")
+            (:label "Author (.ast)" :path "player?tool=create")
           ]
         )
       ]
     )
     :trustBand [
-      (:heading "Education Should Be Free" :body "No subscriptions, no paywalls, and no tracking. Perpetually free under the Open Government Licence (OGL v3.0) and AGPLv3 open source.")
-      (:heading "Built for Air-Gapped & 2G Links" :body "Once cached locally, the entire {totalPlayable}-module platform runs from device storage with zero ongoing bandwidth — ready for rural schools and offline classrooms.")
-      (:heading "Zero-Cloud Pupil Privacy" :body "Student work, quiz responses, and optional on-device Gemini Nano tutoring never leave the browser, meeting UK GDPR Art. 25 and KCSIE standards.")
-      (:heading "Inclusive by Default" :body "Toggle the procedural British Sign Language / Makaton vector avatar or offline translation across 45 languages on any cartridge at any time.")
+      (:heading "Your Curriculum, No Limits" :body "Never trapped in a fixed textbook or subscription. Author new labs, upload CSV/JSON syllabi, or point to external HTTPS school catalogs—perpetually free under OGL v3.0 & AGPLv3.")
+      (:heading "Built for Air-Gapped & 2G Links" :body "Once cached locally, the entire {totalPlayable}-module platform—plus every custom pack you add—runs from device storage with zero ongoing bandwidth.")
+      (:heading "Zero-Cloud Pupil Privacy" :body "Student work, quiz responses, custom curricula, and optional on-device Gemini Nano tutoring never leave the browser, meeting UK GDPR Art. 25 and KCSIE standards.")
+      (:heading "Inclusive by Default" :body "Toggle the procedural British Sign Language / Makaton vector avatar or offline translation across 45 languages on any built-in or custom-built cartridge.")
     ]
     :featuredLessons [
       (

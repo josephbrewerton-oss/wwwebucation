@@ -256,7 +256,8 @@ export async function runAiWebMcpInvariants(): Promise<number> {
 
       const portalOk = await registerPortalWebMcpTools();
       assert.strictEqual(portalOk, true, 'Portal WebMCP bridge must register on shared document.modelContext');
-      assert.strictEqual(registeredToolMap.size, 5, `Expected 5 portal tools, got ${registeredToolMap.size}`);
+      assert.strictEqual(registeredToolMap.size, 6, `Expected 6 portal tools, got ${registeredToolMap.size}`);
+      assert(registeredToolMap.has('portal_curriculum_search'), 'Portal tool portal_curriculum_search registered');
 
       const noopTransport: PlayerMcpTransport = {
         readState: async () => null,
@@ -269,14 +270,15 @@ export async function runAiWebMcpInvariants(): Promise<number> {
       assert.strictEqual(playerHandle.registered, true, 'Player WebMCP bridge must register cleanly');
       assert.strictEqual(playerHandle.surface, 'document.modelContext', 'Player WebMCP bridge must use document.modelContext');
       assert.strictEqual(playerHandle.mode, 'registerTool', 'Player WebMCP bridge must use registerTool mode');
-      assert.strictEqual(registeredToolMap.size, 8, `Expected 5 portal + 3 player = 8 coexisting tools, got ${registeredToolMap.size}`);
+      assert.strictEqual(registeredToolMap.size, 9, `Expected 6 portal + 3 player = 9 coexisting tools, got ${registeredToolMap.size}`);
       assert.strictEqual(provideContextCalls, 0, 'Must never call provideContext fallback');
 
-      // Unregistering player tools must preserve all 5 portal tools untouched
+      // Unregistering player tools must preserve all 6 portal tools untouched
       playerHandle.unregister();
       assert.strictEqual(clearContextCalls, 0, 'Player unregister must never wipe portal context via clearContext');
-      assert.strictEqual(registeredToolMap.size, 5, `Portal tools must remain intact after player unmount, got ${registeredToolMap.size}`);
+      assert.strictEqual(registeredToolMap.size, 6, `Portal tools must remain intact after player unmount, got ${registeredToolMap.size}`);
       assert(registeredToolMap.has('catholic_catechism_search'), 'Portal tool catholic_catechism_search preserved');
+      assert(registeredToolMap.has('portal_curriculum_search'), 'Portal tool portal_curriculum_search preserved');
       assert(!registeredToolMap.has('ast_set_var'), 'Player tool ast_set_var cleanly aborted');
 
       unregisterPortalWebMcpTools();

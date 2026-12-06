@@ -871,14 +871,21 @@
         speakText = String(attrSpeech);
       }
     }
+    const readSpeechStateVar = (key) => {
+      if (!key) return undefined;
+      if (this.engine.computed && this.engine.computed[key] !== undefined && this.engine.computed[key] !== null) {
+        return this.engine.computed[key];
+      }
+      return this.engine.vars[key];
+    };
     if (!speakText && g.speakVar) {
-      const vSpeech = this.engine.vars[g.speakVar];
+      const vSpeech = readSpeechStateVar(g.speakVar);
       if (vSpeech !== undefined && vSpeech !== null && String(vSpeech).trim() !== '') {
         speakText = String(vSpeech);
       }
     }
     if (!speakText && g.fallbackVar) {
-      const fSpeech = this.engine.vars[g.fallbackVar];
+      const fSpeech = readSpeechStateVar(g.fallbackVar);
       if (fSpeech !== undefined && fSpeech !== null && String(fSpeech).trim() !== '') {
         speakText = String(fSpeech);
       }
@@ -898,11 +905,20 @@
       if (typeof g.speakLang === 'string' && g.speakLang.trim()) {
         speechOpts.lang = g.speakLang.trim();
       }
+      if (typeof g.speakLangVar === 'string' && g.speakLangVar.trim()) {
+        const dynLang = readSpeechStateVar(g.speakLangVar.trim());
+        if (typeof dynLang === 'string' && dynLang.trim()) {
+          speechOpts.lang = dynLang.trim();
+        }
+      }
       if (typeof g.speakRate === 'number' && Number.isFinite(g.speakRate)) {
         speechOpts.rate = g.speakRate;
       }
-      if (g.speakRateVar && typeof this.engine.vars[g.speakRateVar] === 'number') {
-        speechOpts.rate = this.engine.vars[g.speakRateVar];
+      if (g.speakRateVar) {
+        const dynRate = readSpeechStateVar(g.speakRateVar);
+        if (typeof dynRate === 'number' && Number.isFinite(dynRate)) {
+          speechOpts.rate = dynRate;
+        }
       }
       if (typeof g.speakPitch === 'number') {
         speechOpts.pitch = g.speakPitch;

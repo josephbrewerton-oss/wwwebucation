@@ -1,25 +1,32 @@
 (:sitemap
   :portal "St Joseph's Curriculum Portal"
   :version "2.6.0"
-  :generated "2026-11-04"
-  :license "GNU-AGPLv3"[cite: 6]
+  :generated "2026-12-06"
+  :license "GNU-AGPLv3"
   :governance "Zero-Cloud Egress / Sovereign On-Device Execution"
 
   ;; Core Application Routes
   (:routes (
-    (:route :path "/"                  :view "home"            :title "Home Portal & Apparatus Stage")
-    (:route :path "/player"            :view "media-player"    :title "AST Vector Simulation Studio")
-    (:route :path "/learning-zone"     :view "learning-zone"   :title "Curriculum Units & Lessons")[cite: 4]
-    (:route :path "/practice-lab"      :view "practice-lab"    :title "Socratic Edge Practice Lab")[cite: 4]
-    (:route :path "/catholic-life"     :view "catholic-life"   :title "Catholic Sanctuary & Faith Formation")
-    (:route :path "/curriculum-studio" :view "studio"          :title "Overseas Importer & CSV Editor")[cite: 4]
-    (:route :path "/teacher-beacon"    :view "beacon"          :title "P2P WebRTC Classroom Mesh")[cite: 4]
-    (:route :path "/news"              :view "blog"            :title "Technical Architecture Dispatches")
-    (:route :path "/licensing"         :view "licensing"       :title "Dual-Licensing Charter & Covenant")[cite: 4, 6]
-    (:route :path "/privacy"           :view "privacy"         :title "Statutory Safeguarding & Privacy")[cite: 4]
+    (:route :path "/"                     :view "home"                :title "Home Portal & Apparatus Stage")
+    (:route :path "/player"               :view "media-player"        :title "AST Vector Simulation Studio")
+    (:route :path "/learning-zone"        :view "learning-zone"       :title "Curriculum Units & Lessons")
+    (:route :path "/practice-lab"         :view "practice-lab"        :title "Player-First Interactive Practice Arena")
+    (:route :path "/revision"             :view "revision-hub"        :title "GCSE Exam Prep, Flashcards & Spelling")
+    (:route :path "/languages"            :view "languages-suite"     :title "MFL & Latin Language Studio")
+    (:route :path "/phonics"              :view "phonics-suite"       :title "Systematic Synthetic Phonics & Early Readers")
+    (:route :path "/bsl"                  :view "bsl-suite"           :title "BSL & Makaton Interactive Interpreter")
+    (:route :path "/shakespeare"          :view "shakespeare-suite"   :title "Shakespeare & Literature Studio")
+    (:route :path "/catholic-life"        :view "catholic-life"       :title "Catholic Sanctuary & Faith Formation")
+    (:route :path "/overseas-curriculums" :view "overseas-hub"        :title "International & Overseas Curriculum Packs")
+    (:route :path "/curriculum-studio"    :view "studio"              :title "Cartridge Builder & CSV Importer")
+    (:route :path "/teacher-beacon"       :view "beacon"              :title "P2P WebRTC Classroom Mesh")
+    (:route :path "/news"                 :view "blog"                :title "Technical Architecture Dispatches")
+    (:route :path "/licensing"            :view "licensing"           :title "Dual-Licensing Charter & Covenant")
+    (:route :path "/privacy"              :view "privacy"             :title "Statutory Safeguarding & Privacy")
+    (:route :path "/child-safety"         :view "child-safety"        :title "KCSIE Child Safety Charter")
   ))
 
-  ;; Production Cartridge Registry (ROMs & Binary Bytecode)
+  ;; Flagship Production Cartridges (Full 83-module index in /player/scenes.manifest.json)
   (:cartridges (
     (:cartridge
       :id "welcome"
@@ -27,11 +34,69 @@
       :title "Welcome to AST Vector Player & Educational Simulator"
       :stage "PORTAL APPARATUS & SIMULATOR"
       :tier "core"
-      :oak-id "OAK-PORTAL-000"
-      :mount "/curriculum/general/welcome"
       :svg "cartridges/welcome.svg"
       :ast "cartridges/welcome.ast"
       :bytecode "bytecode/welcome.astb")
+
+    (:cartridge
+      :id "practice-arena"
+      :type "App"
+      :title "Interactive Practice Arena: 587+ Diagnostic Curriculum Questions"
+      :stage "KS1–KS4 ALL SUBJECTS"
+      :tier "core"
+      :svg "cartridges/practice-arena.svg"
+      :ast "cartridges/practice-arena.ast"
+      :bytecode "bytecode/practice-arena.astb")
+
+    (:cartridge
+      :id "languages"
+      :type "App"
+      :title "MFL & Latin Language Studio: Conjugation, Tenses, Phrases & Listening"
+      :stage "KS2–KS4 MODERN & CLASSICAL LANGUAGES"
+      :tier "core"
+      :svg "cartridges/languages.svg"
+      :ast "cartridges/languages.ast"
+      :bytecode "bytecode/languages.astb")
+
+    (:cartridge
+      :id "electronic-project-lab"
+      :type "Sim"
+      :title "150-in-1 Electronic Project Lab: Nodal Circuit Solver & DIP-8 IC Bench"
+      :stage "KS3/KS4 PHYSICS & ELECTRONICS"
+      :tier "core"
+      :svg "cartridges/electronic-project-lab.svg"
+      :ast "cartridges/electronic-project-lab.ast"
+      :bytecode "bytecode/electronic-project-lab.astb")
+
+    (:cartridge
+      :id "modular-bricks"
+      :type "Sim"
+      :title "Modular Brick Engineering Studio: Isometric CAD & Shear Stress Test"
+      :stage "DESIGN & TECHNOLOGY / ENGINEERING"
+      :tier "core"
+      :svg "cartridges/modular-bricks.svg"
+      :ast "cartridges/modular-bricks.ast"
+      :bytecode "bytecode/modular-bricks.astb")
+
+    (:cartridge
+      :id "liturgical-postures"
+      :type "Slide"
+      :title "Sacred Postures & Gestures at Mass: GIRM Rubrics & Interactive Explorer"
+      :stage "CATHOLIC LIFE"
+      :tier "core"
+      :svg "cartridges/liturgical-postures.svg"
+      :ast "cartridges/liturgical-postures.ast"
+      :bytecode "bytecode/liturgical-postures.astb")
+
+    (:cartridge
+      :id "latin-mass-prayers"
+      :type "Slide"
+      :title "Latin Mass Prayers Chapel: Ordinary of the Mass & Universal Prayers"
+      :stage "CATHOLIC LIFE"
+      :tier "core"
+      :svg "cartridges/latin-mass-prayers.svg"
+      :ast "cartridges/latin-mass-prayers.ast"
+      :bytecode "bytecode/latin-mass-prayers.astb")
 
     (:cartridge
       :id "church-tour"
@@ -39,71 +104,9 @@
       :title "Tour of a Catholic Church: Sacred Architecture & Sacred Spaces"
       :stage "CATHOLIC LIFE"
       :tier "core"
-      :oak-id "OAK-KS2-RE-001"
-      :mount "/curriculum/religious/church-tour"
       :svg "cartridges/church-tour.svg"
       :ast "cartridges/church-tour.ast"
       :bytecode "bytecode/church-tour.astb")
-
-    (:cartridge
-      :id "altar-anatomy"
-      :type "Slide"
-      :title "The Catholic Altar: Sacred Anatomy, Types & Appointments"
-      :stage "CATHOLIC LIFE"
-      :tier "core"
-      :oak-id "OAK-KS2-RE-002"
-      :mount "/curriculum/science/altar-anatomy"
-      :svg "cartridges/altar-anatomy.svg"
-      :ast "cartridges/altar-anatomy.ast"
-      :bytecode "bytecode/altar-anatomy.astb")
-
-    (:cartridge
-      :id "times-tables"
-      :type "Sim"
-      :title "Times Tables: 1× to 12× Standard School Multiplication Chart & Grid"
-      :stage "KS1/KS2 MATHS"
-      :tier "core"
-      :oak-id "OAK-KS1-MAT-006"
-      :mount "/curriculum/mathematics/times-tables"
-      :svg "cartridges/times-tables.svg"
-      :ast "cartridges/times-tables.ast"
-      :bytecode "bytecode/times-tables.astb")
-
-    (:cartridge
-      :id "fractions"
-      :type "Slide"
-      :title "Fractions: Why Common Denominators Rule"
-      :stage "KS2 MATHS"
-      :tier "core"
-      :oak-id "OAK-KS2-MAT-005"
-      :mount "/curriculum/mathematics/fractions"
-      :svg "cartridges/fractions.svg"
-      :ast "cartridges/fractions.ast"
-      :bytecode "bytecode/fractions.astb")
-
-    (:cartridge
-      :id "pythagoras"
-      :type "Sim"
-      :title "Pythagoras' Theorem (a² + b² = c²)"
-      :stage "KS3 GEOMETRY"
-      :tier "core"
-      :oak-id "OAK-KS3-MAT-001"
-      :mount "/curriculum/mathematics/pythagoras"
-      :svg "cartridges/pythagoras.svg"
-      :ast "cartridges/pythagoras.ast"
-      :bytecode "bytecode/pythagoras.astb")
-
-    (:cartridge
-      :id "kinetic-gas"
-      :type "Sim"
-      :title "Kinetic Gas Theory & Boyle's Law"
-      :stage "KS3/KS4 PHYSICS & CHEMISTRY"
-      :tier "core"
-      :oak-id "OAK-KS3-SCI-001"
-      :mount "/curriculum/science/kinetic-gas"
-      :svg "cartridges/kinetic-gas.svg"
-      :ast "cartridges/kinetic-gas.ast"
-      :bytecode "bytecode/kinetic-gas.astb")
 
     (:cartridge
       :id "bsl-fingerspelling"
@@ -111,8 +114,6 @@
       :title "BSL: 3D British Sign Language Two-Handed Fingerspelling"
       :stage "ACCESSIBILITY & LANGUAGES"
       :tier "core"
-      :oak-id "OAK-KS2-INC-001"
-      :mount "/curriculum/english/bsl-fingerspelling"
       :svg "cartridges/bsl-fingerspelling.svg"
       :ast "cartridges/bsl-fingerspelling.ast"
       :bytecode "bytecode/bsl-fingerspelling.astb")
@@ -123,8 +124,6 @@
       :title "BBC Micro Model B: 6502 Computing & BBC BASIC"
       :stage "KS2 & KS3 COMPUTING"
       :tier "core"
-      :oak-id "OAK-KS2-COM-012"
-      :mount "/curriculum/computing/bbc-model-b"
       :svg "cartridges/bbc-model-b.svg"
       :ast "cartridges/bbc-model-b.ast"
       :bytecode "bytecode/bbc-model-b.astb")
@@ -134,7 +133,9 @@
   (:agent-discovery
     (:llms-txt "%BASE_URL%llms.txt")
     (:llms-full "%BASE_URL%llms-full.txt")
+    (:manifest-json "%BASE_URL%player/scenes.manifest.json")
     (:spec "%BASE_URL%docs/AST_PLAYER_SPECIFICATION.md")
+    (:webmcp-tools "site_get_manifest, site_manage_surface, site_dispatch_wasm_tuple, portal_curriculum_search, catholic_catechism_search, list_ast_simulations, launch_simulation, navigate_portal, get_learner_status")
     (:invariants
       (:memory-pool "448 KB Fixed Linear WASM (7 Pages)")
       (:gc-pressure "0 bytes dynamic allocations during 60 FPS loop")

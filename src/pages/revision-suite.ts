@@ -255,7 +255,7 @@ export function renderRevisionSuitePage(): HTMLElement {
           <span style="color:#cbd5e1;">/</span>
           <a href="${base}learning-zone" style="font-size:0.82rem; color:#64748b; text-decoration:none; font-weight:600;">Curriculum Library</a>
           <span style="color:#cbd5e1;">/</span>
-          <span style="font-size:0.82rem; color:#0284c7; font-weight:700;">📝 Exam Prep &amp; Flashcards</span>
+          <span style="font-size:0.82rem; color:#0369a1; font-weight:700;">📝 Exam Prep &amp; Flashcards</span>
         </div>
 
         <div style="display:flex; justify-content:space-between; align-items:flex-start; flex-wrap:wrap; gap:16px;">
@@ -273,7 +273,7 @@ export function renderRevisionSuitePage(): HTMLElement {
 
           <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:12px; padding:12px 18px; display:flex; gap:18px; align-items:center;">
             <div>
-              <div style="font-size:1.3rem; font-weight:800; color:#0284c7; line-height:1;">${GCSE_EXAM_QUESTIONS.length}</div>
+              <div style="font-size:1.3rem; font-weight:800; color:#0369a1; line-height:1;">${GCSE_EXAM_QUESTIONS.length}</div>
               <div style="font-size:0.7rem; font-weight:700; color:#64748b; text-transform:uppercase;">Exam Tasks</div>
             </div>
             <div style="width:1px; height:28px; background:#e2e8f0;"></div>
@@ -291,13 +291,13 @@ export function renderRevisionSuitePage(): HTMLElement {
 
         <!-- Mode Tabs -->
         <div style="display:flex; gap:8px; margin-top:1.5rem; border-bottom:1px solid #e2e8f0; padding-bottom:12px; flex-wrap:wrap;">
-          <button type="button" id="rev-tab-exam" style="padding:9px 18px; border-radius:8px; font-weight:700; font-size:0.88rem; cursor:pointer; border:1px solid ${activeTab === 'exam' ? '#0284c7' : '#cbd5e1'}; background:${activeTab === 'exam' ? '#0284c7' : '#ffffff'}; color:${activeTab === 'exam' ? '#ffffff' : '#334155'};">
+          <button type="button" id="rev-tab-exam" style="padding:9px 18px; border-radius:8px; font-weight:700; font-size:0.88rem; cursor:pointer; border:1px solid ${activeTab === 'exam' ? '#0369a1' : '#cbd5e1'}; background:${activeTab === 'exam' ? '#0369a1' : '#ffffff'}; color:${activeTab === 'exam' ? '#ffffff' : '#334155'};">
             📝 GCSE 6-Mark Walkthroughs
           </button>
-          <button type="button" id="rev-tab-flashcards" style="padding:9px 18px; border-radius:8px; font-weight:700; font-size:0.88rem; cursor:pointer; border:1px solid ${activeTab === 'flashcards' ? '#0284c7' : '#cbd5e1'}; background:${activeTab === 'flashcards' ? '#0284c7' : '#ffffff'}; color:${activeTab === 'flashcards' ? '#ffffff' : '#334155'};">
+          <button type="button" id="rev-tab-flashcards" style="padding:9px 18px; border-radius:8px; font-weight:700; font-size:0.88rem; cursor:pointer; border:1px solid ${activeTab === 'flashcards' ? '#0369a1' : '#cbd5e1'}; background:${activeTab === 'flashcards' ? '#0369a1' : '#ffffff'}; color:${activeTab === 'flashcards' ? '#ffffff' : '#334155'};">
             🃏 Active-Recall Flashcards
           </button>
-          <button type="button" id="rev-tab-dictation" style="padding:9px 18px; border-radius:8px; font-weight:700; font-size:0.88rem; cursor:pointer; border:1px solid ${activeTab === 'dictation' ? '#0284c7' : '#cbd5e1'}; background:${activeTab === 'dictation' ? '#0284c7' : '#ffffff'}; color:${activeTab === 'dictation' ? '#ffffff' : '#334155'};">
+          <button type="button" id="rev-tab-dictation" style="padding:9px 18px; border-radius:8px; font-weight:700; font-size:0.88rem; cursor:pointer; border:1px solid ${activeTab === 'dictation' ? '#0369a1' : '#cbd5e1'}; background:${activeTab === 'dictation' ? '#0369a1' : '#ffffff'}; color:${activeTab === 'dictation' ? '#ffffff' : '#334155'};">
             🎧 Listen &amp; Spell Dictation
           </button>
         </div>
@@ -315,7 +315,7 @@ export function renderRevisionSuitePage(): HTMLElement {
           <div style="display:flex; align-items:center; gap:6px;">
             <span style="font-size:0.8rem; font-weight:800; color:#475569;">Exam Board:</span>
             ${(['All', 'AQA', 'Edexcel', 'OCR'] as const).map((board) => `
-              <button type="button" class="exam-board-btn" data-board="${board}" style="padding:5px 12px; border-radius:999px; font-size:0.78rem; font-weight:700; cursor:pointer; border:1px solid ${selectedBoard === board ? '#0284c7' : '#cbd5e1'}; background:${selectedBoard === board ? '#0284c7' : '#f8fafc'}; color:${selectedBoard === board ? '#ffffff' : '#334155'};">
+              <button type="button" class="exam-board-btn" data-board="${board}" style="padding:5px 12px; border-radius:999px; font-size:0.78rem; font-weight:700; cursor:pointer; border:1px solid ${selectedBoard === board ? '#0369a1' : '#cbd5e1'}; background:${selectedBoard === board ? '#0369a1' : '#f8fafc'}; color:${selectedBoard === board ? '#ffffff' : '#334155'};">
                 ${board}
               </button>
             `).join('')}
@@ -329,7 +329,7 @@ export function renderRevisionSuitePage(): HTMLElement {
           </div>
         </div>
 
-        <button type="button" id="btn-toggle-command-guide" style="padding:6px 14px; border-radius:8px; border:1px solid #0284c7; background:${showCommandGuide ? '#0284c7' : '#eff6ff'}; color:${showCommandGuide ? '#ffffff' : '#0369a1'}; font-size:0.8rem; font-weight:700; cursor:pointer;">
+        <button type="button" id="btn-toggle-command-guide" style="padding:6px 14px; border-radius:8px; border:1px solid #0369a1; background:${showCommandGuide ? '#0369a1' : '#eff6ff'}; color:${showCommandGuide ? '#ffffff' : '#0369a1'}; font-size:0.8rem; font-weight:700; cursor:pointer;">
           📘 ${showCommandGuide ? 'Hide' : 'Show'} UK Command-Word Guide
         </button>
       </section>
@@ -388,14 +388,14 @@ export function renderRevisionSuitePage(): HTMLElement {
                     🔊 Read Aloud + BSL
                   </button>
                   ${q.simPresetId ? `
-                    <a href="${base}player?preset=${encodeURIComponent(q.simPresetId)}" style="padding:6px 12px; border-radius:6px; background:#0284c7; color:#ffffff; text-decoration:none; font-size:0.78rem; font-weight:700;">
+                    <a href="${base}player?preset=${encodeURIComponent(q.simPresetId)}" style="padding:6px 12px; border-radius:6px; background:#0369a1; color:#ffffff; text-decoration:none; font-size:0.78rem; font-weight:700;">
                       🎮 Open Linked Lab &rarr;
                     </a>
                   ` : ''}
                 </div>
               </div>
 
-              <div style="background:#f8fafc; border-left:4px solid #0284c7; padding:12px 16px; border-radius:0 10px 10px 0; margin-bottom:12px;">
+              <div style="background:#f8fafc; border-left:4px solid #0369a1; padding:12px 16px; border-radius:0 10px 10px 0; margin-bottom:12px;">
                 <p style="font-size:0.98rem; color:#0f172a; font-weight:600; margin:0; line-height:1.55;">
                   ${escapeHtml(q.prompt)}
                 </p>
@@ -410,7 +410,7 @@ export function renderRevisionSuitePage(): HTMLElement {
                   <label for="exam-textarea-${escapeHtml(q.id)}" style="font-size:0.8rem; font-weight:700; color:#334155;">
                     Your Extended Response (${draft.text.trim() ? draft.text.trim().split(/\s+/).length : 0} words)
                   </label>
-                  <button type="button" class="exam-starter-btn" data-qid="${escapeHtml(q.id)}" style="background:none; border:none; color:#0284c7; font-size:0.78rem; font-weight:700; cursor:pointer; padding:0;">
+                  <button type="button" class="exam-starter-btn" data-qid="${escapeHtml(q.id)}" style="background:none; border:none; color:#0369a1; font-size:0.78rem; font-weight:700; cursor:pointer; padding:0;">
                     💡 ${isStarterOpen ? 'Hide Sentence Starter' : 'Need a Sentence Starter?'}
                   </button>
                 </div>
@@ -541,7 +541,7 @@ export function renderRevisionSuitePage(): HTMLElement {
           <div style="font-size:2.2rem; margin-bottom:8px;">🎉</div>
           <h2 style="margin:0 0 6px 0; font-size:1.3rem; color:#0f172a;">All cards in this filter marked "Got It"!</h2>
           <p style="margin:0 0 1rem 0; color:#64748b; font-size:0.9rem;">Uncheck "Hide Got It Cards" or switch decks to keep revising.</p>
-          <button type="button" id="fc-show-all-btn" style="padding:8px 16px; border-radius:8px; border:none; background:#0284c7; color:#ffffff; font-weight:700; cursor:pointer;">
+          <button type="button" id="fc-show-all-btn" style="padding:8px 16px; border-radius:8px; border:none; background:#0369a1; color:#ffffff; font-weight:700; cursor:pointer;">
             Show All Cards Again
           </button>
         </div>
@@ -557,10 +557,10 @@ export function renderRevisionSuitePage(): HTMLElement {
             role="button"
             tabindex="0"
             aria-label="Flip flashcard"
-            style="background:${isCardFlipped ? '#0f172a' : '#ffffff'}; color:${isCardFlipped ? '#f8fafc' : '#0f172a'}; border:2px solid ${isCardFlipped ? '#0284c7' : '#cbd5e1'}; border-radius:18px; padding:2.5rem 2rem; min-height:240px; display:flex; flex-direction:column; justify-content:space-between; cursor:pointer; box-shadow:0 8px 24px rgba(15,23,42,0.08); transition:background 0.15s ease;"
+            style="background:${isCardFlipped ? '#0f172a' : '#ffffff'}; color:${isCardFlipped ? '#f8fafc' : '#0f172a'}; border:2px solid ${isCardFlipped ? '#0369a1' : '#cbd5e1'}; border-radius:18px; padding:2.5rem 2rem; min-height:240px; display:flex; flex-direction:column; justify-content:space-between; cursor:pointer; box-shadow:0 8px 24px rgba(15,23,42,0.08); transition:background 0.15s ease;"
           >
             <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
-              <span style="font-size:0.74rem; font-weight:800; text-transform:uppercase; letter-spacing:0.06em; color:${isCardFlipped ? '#38bdf8' : '#0284c7'};">
+              <span style="font-size:0.74rem; font-weight:800; text-transform:uppercase; letter-spacing:0.06em; color:${isCardFlipped ? '#38bdf8' : '#0369a1'};">
                 ${isCardFlipped ? 'ANSWER / EXPLANATION' : 'QUESTION / PROMPT'}
               </span>
               ${current.boards ? `
@@ -643,7 +643,7 @@ export function renderRevisionSuitePage(): HTMLElement {
       ${item ? `
         <div style="max-width:700px; margin:0 auto; background:#ffffff; border:1px solid #cbd5e1; border-radius:18px; padding:2rem; box-shadow:0 4px 16px rgba(15,23,42,0.05);">
           <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px; flex-wrap:wrap; gap:8px;">
-            <span style="font-size:0.78rem; font-weight:800; color:#0284c7; text-transform:uppercase;">
+            <span style="font-size:0.78rem; font-weight:800; color:#0369a1; text-transform:uppercase;">
               ${escapeHtml(item.deckTitle)} &bull; Word ${dictationIndex + 1} of ${items.length}
             </span>
             <span style="font-size:0.74rem; font-weight:700; color:#475569; background:#f1f5f9; padding:2px 8px; border-radius:999px;">
@@ -656,7 +656,7 @@ export function renderRevisionSuitePage(): HTMLElement {
           </p>
 
           <div style="display:flex; gap:10px; flex-wrap:wrap; margin-bottom:1.25rem;">
-            <button type="button" id="dic-play-word-btn" style="padding:10px 16px; border-radius:8px; border:none; background:#0284c7; color:#ffffff; font-weight:800; font-size:0.88rem; cursor:pointer;">
+            <button type="button" id="dic-play-word-btn" style="padding:10px 16px; border-radius:8px; border:none; background:#0369a1; color:#ffffff; font-weight:800; font-size:0.88rem; cursor:pointer;">
               🔊 Play Word
             </button>
             <button type="button" id="dic-play-sentence-btn" style="padding:10px 16px; border-radius:8px; border:1px solid #cbd5e1; background:#f8fafc; color:#0f172a; font-weight:700; font-size:0.86rem; cursor:pointer;">
@@ -699,7 +699,7 @@ export function renderRevisionSuitePage(): HTMLElement {
             <button type="button" id="dic-prev-btn" style="padding:7px 14px; border-radius:8px; border:1px solid #cbd5e1; background:#ffffff; color:#0f172a; font-weight:700; cursor:pointer;">
               &larr; Previous Word
             </button>
-            <button type="button" id="dic-next-btn" style="padding:7px 16px; border-radius:8px; border:1px solid #0284c7; background:#eff6ff; color:#0369a1; font-weight:700; cursor:pointer;">
+            <button type="button" id="dic-next-btn" style="padding:7px 16px; border-radius:8px; border:1px solid #0369a1; background:#eff6ff; color:#0369a1; font-weight:700; cursor:pointer;">
               Next Word &rarr;
             </button>
           </div>

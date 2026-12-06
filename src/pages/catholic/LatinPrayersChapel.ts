@@ -4,6 +4,7 @@
 
 import { LATIN_PRAYERS_DATA, LatinPrayerItem } from '../../data/catholic';
 import { broadcastBslSpeech } from '../../services/bslGlobalStore';
+import { bindEmbeddedPlayerAdapter } from '../../engine/nanoSiteManager';
 import { getBaseUrl } from '../../utils/url';
 
 function escapeHtml(str: string): string {
@@ -78,10 +79,16 @@ export function renderLatinPrayersChapel(baseArg?: string): HTMLElement {
 
   window.addEventListener('message', onPlayerMessage);
 
-  // Clean up listener automatically if element is unmounted from DOM
+  const unbindNano = bindEmbeddedPlayerAdapter({
+    getIframe: () => getIframe(),
+    getActivePreset: () => 'latin-mass-prayers',
+  });
+
+  // Clean up listener and Nano adapter automatically if element is unmounted from DOM
   const cleanupObserver = new MutationObserver(() => {
     if (!document.body.contains(container)) {
       window.removeEventListener('message', onPlayerMessage);
+      unbindNano();
       if (copyResetTimer !== null) window.clearTimeout(copyResetTimer);
       cleanupObserver.disconnect();
     }

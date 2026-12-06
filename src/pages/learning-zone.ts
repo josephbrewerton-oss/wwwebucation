@@ -122,31 +122,39 @@ export function renderLearningZonePage(): HTMLElement {
     return `
       <section style="margin-bottom: 2rem;">
         <div style="display:flex; align-items:center; gap:8px; margin-bottom:0.75rem;">
-          <a href="${base}" style="font-size:0.82rem; color:#64748b; text-decoration:none; font-weight:600;">&larr; Home</a>
+          <a href="${base}" style="font-size:0.82rem; color:#475569; text-decoration:none; font-weight:600;">&larr; Home</a>
           <span style="color:#cbd5e1;">/</span>
-          <span style="font-size:0.82rem; color:#0284c7; font-weight:700;">📖 Learning Zone</span>
+          <span style="font-size:0.82rem; color:#0369a1; font-weight:700;">📖 Learning Zone</span>
         </div>
 
         <div style="display:flex; justify-content:space-between; align-items:flex-start; flex-wrap:wrap; gap:16px;">
           <div style="max-width:760px;">
             <div style="display:flex; align-items:center; gap:10px; margin-bottom:6px;">
               <span style="font-size:1.6rem;">📚</span>
-              <span style="font-size:0.75rem; font-weight:800; color:#0284c7; text-transform:uppercase; letter-spacing:0.06em;">
-                St Joseph's Curriculum Library &bull; Oak National Curriculum
+              <span style="font-size:0.75rem; font-weight:800; color:#0369a1; text-transform:uppercase; letter-spacing:0.06em;">
+                Expandable Curriculum Library &bull; UK National Curriculum + Your Custom Packs
               </span>
             </div>
             <h1 style="font-size:2.25rem; font-weight:800; color:#0f172a; margin:0 0 8px 0; letter-spacing:-0.02em;">
-              National Curriculum Learning Zone
+              Curriculum Learning Zone
             </h1>
-            <p style="font-size:1rem; color:#475569; margin:0; line-height:1.6;">
-              Structured unit pathways across Key Stages 1 to 4. Every topic includes the core big idea, a step-by-step worked method, common mistakes to avoid, and matching interactive labs.
+            <p style="font-size:1rem; color:#475569; margin:0 0 12px 0; line-height:1.6;">
+              Browse pre-loaded Key Stage 1–4 units—or expand this library without limits by importing your own school CSV/JSON syllabus, overseas Ministry packs, or AI-authored lessons.
             </p>
+            <div style="display:flex; gap:8px; flex-wrap:wrap;">
+              <a href="${base}curriculum-studio?tab=overseas" style="padding:7px 14px; border-radius:8px; background:#0369a1; color:#ffffff; font-weight:800; font-size:0.82rem; text-decoration:none;">
+                + Add School / National Syllabus &rarr;
+              </a>
+              <a href="${base}curriculum-studio" style="padding:7px 14px; border-radius:8px; background:#f0f9ff; border:1px solid #bae6fd; color:#0369a1; font-weight:700; font-size:0.82rem; text-decoration:none;">
+                ⚡ Draft New Lesson with AI
+              </a>
+            </div>
           </div>
 
           <!-- Stats Counter Card -->
           <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:12px; padding:12px 18px; display:flex; gap:20px; align-items:center;">
             <div>
-              <div style="font-size:1.35rem; font-weight:800; color:#0284c7; line-height:1;">${totalTopics}</div>
+              <div style="font-size:1.35rem; font-weight:800; color:#0369a1; line-height:1;">${totalTopics}</div>
               <div style="font-size:0.7rem; font-weight:700; color:#64748b; text-transform:uppercase;">Curriculum Topics</div>
             </div>
             <div style="width:1px; height:28px; background:#e2e8f0;"></div>
@@ -165,13 +173,13 @@ export function renderLearningZonePage(): HTMLElement {
         <!-- Navigation Tabs Bar -->
         <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-top:1.5rem; border-bottom:1px solid #e2e8f0; padding-bottom:12px; flex-wrap:wrap;">
           <div style="display:flex; gap:8px; flex-wrap:wrap;">
-            <button type="button" id="tab-btn-curriculum" style="padding:8px 18px; border-radius:8px; font-weight:700; font-size:0.86rem; cursor:pointer; border:1px solid ${activeTab === 'curriculum' ? '#0284c7' : '#cbd5e1'}; background:${activeTab === 'curriculum' ? '#0284c7' : '#ffffff'}; color:${activeTab === 'curriculum' ? '#ffffff' : '#334155'};">
+            <button type="button" id="tab-btn-curriculum" style="padding:8px 18px; border-radius:8px; font-weight:700; font-size:0.86rem; cursor:pointer; border:1px solid ${activeTab === 'curriculum' ? '#0369a1' : '#cbd5e1'}; background:${activeTab === 'curriculum' ? '#0369a1' : '#ffffff'}; color:${activeTab === 'curriculum' ? '#ffffff' : '#334155'};">
               📖 Units &amp; Lessons (${totalTopics})
             </button>
-            <button type="button" id="tab-btn-simulators" style="padding:8px 18px; border-radius:8px; font-weight:700; font-size:0.86rem; cursor:pointer; border:1px solid ${activeTab === 'simulators' ? '#0284c7' : '#cbd5e1'}; background:${activeTab === 'simulators' ? '#0284c7' : '#ffffff'}; color:${activeTab === 'simulators' ? '#ffffff' : '#334155'};">
+            <button type="button" id="tab-btn-simulators" style="padding:8px 18px; border-radius:8px; font-weight:700; font-size:0.86rem; cursor:pointer; border:1px solid ${activeTab === 'simulators' ? '#0369a1' : '#cbd5e1'}; background:${activeTab === 'simulators' ? '#0369a1' : '#ffffff'}; color:${activeTab === 'simulators' ? '#ffffff' : '#334155'};">
               🎮 Interactive Labs (${totalSims})
             </button>
-            <button type="button" id="tab-btn-constellation" style="padding:8px 18px; border-radius:8px; font-weight:700; font-size:0.86rem; cursor:pointer; border:1px solid ${activeTab === 'constellation' ? '#0284c7' : '#cbd5e1'}; background:${activeTab === 'constellation' ? '#0284c7' : '#ffffff'}; color:${activeTab === 'constellation' ? '#ffffff' : '#334155'};">
+            <button type="button" id="tab-btn-constellation" style="padding:8px 18px; border-radius:8px; font-weight:700; font-size:0.86rem; cursor:pointer; border:1px solid ${activeTab === 'constellation' ? '#0369a1' : '#cbd5e1'}; background:${activeTab === 'constellation' ? '#0369a1' : '#ffffff'}; color:${activeTab === 'constellation' ? '#ffffff' : '#334155'};">
               ✨ Topic Map
             </button>
           </div>
@@ -230,7 +238,7 @@ export function renderLearningZonePage(): HTMLElement {
         <div style="display:flex; justify-content:space-between; align-items:center; margin-top:10px; font-size:0.78rem; color:#64748b;">
           <span>Showing <strong>${routesCount}</strong> curriculum units matching current filter</span>
           ${(selectedStage !== 'All' || selectedSubject !== 'All' || searchQuery || filterSimOnly) ? `
-            <button type="button" id="reset-filters-btn" style="background:none; border:none; color:#0284c7; font-weight:700; cursor:pointer; text-decoration:underline;">
+            <button type="button" id="reset-filters-btn" style="background:none; border:none; color:#0369a1; font-weight:700; cursor:pointer; text-decoration:underline;">
               Reset all filters
             </button>
           ` : ''}
@@ -298,7 +306,7 @@ export function renderLearningZonePage(): HTMLElement {
               <span>${hasCart ? '📊 Interactive Drill' : '🎯 Practice Lab'}</span>
             </a>
             ${sim ? `
-              <a href="${base}player?preset=${sim.presetId}" title="${escapeHtml(sim.label)}" style="padding:6px 14px; border-radius:6px; background:#0284c7; color:#ffffff; text-decoration:none; font-weight:700; font-size:0.78rem; display:inline-flex; align-items:center; gap:6px;">
+              <a href="${base}player?preset=${sim.presetId}" title="${escapeHtml(sim.label)}" style="padding:6px 14px; border-radius:6px; background:#0369a1; color:#ffffff; text-decoration:none; font-weight:700; font-size:0.78rem; display:inline-flex; align-items:center; gap:6px;">
                 <span>${sim.icon} ${escapeHtml(sim.label)}</span> &rarr;
               </a>
             ` : ''}
@@ -316,7 +324,7 @@ export function renderLearningZonePage(): HTMLElement {
         </div>
 
         <!-- 2. Step-by-Step Method / Reasoning Scaffold -->
-        <div style="margin-bottom:12px; background:#f8fafc; border-left:3px solid #0284c7; padding:10px 14px; border-radius:0 8px 8px 0;">
+        <div style="margin-bottom:12px; background:#f8fafc; border-left:3px solid #0369a1; padding:10px 14px; border-radius:0 8px 8px 0;">
           <div style="font-size:0.76rem; font-weight:800; color:#0f172a; text-transform:uppercase; letter-spacing:0.04em; margin-bottom:3px;">
             📋 2. Step-by-Step Method &amp; Reasoning
           </div>
@@ -346,7 +354,7 @@ export function renderLearningZonePage(): HTMLElement {
         <!-- Lessons Accordion -->
         ${hasLessons ? `
           <div style="border-top:1px solid #f1f5f9; padding-top:10px; margin-top:8px;">
-            <button type="button" class="toggle-lessons-btn" data-urn="${node.urn}" style="background:none; border:none; font-size:0.8rem; font-weight:700; color:#0284c7; cursor:pointer; padding:0; display:inline-flex; align-items:center; gap:4px;">
+            <button type="button" class="toggle-lessons-btn" data-urn="${node.urn}" style="background:none; border:none; font-size:0.8rem; font-weight:700; color:#0369a1; cursor:pointer; padding:0; display:inline-flex; align-items:center; gap:4px;">
               <span>${isExpanded ? '▼' : '▶'} View ${node.lessons.length} Constituent Oak Lessons</span>
             </button>
 
@@ -420,7 +428,7 @@ export function renderLearningZonePage(): HTMLElement {
                     ${route.axiom.slice(0, 110)}...
                   </p>
                 </div>
-                <a href="${base}player?preset=${sim.presetId}" style="display:block; text-align:center; padding:8px 12px; border-radius:6px; background:#0284c7; color:#ffffff; font-weight:700; font-size:0.82rem; text-decoration:none;">
+                <a href="${base}player?preset=${sim.presetId}" style="display:block; text-align:center; padding:8px 12px; border-radius:6px; background:#0369a1; color:#ffffff; font-weight:700; font-size:0.82rem; text-decoration:none;">
                   Open Interactive Lab &rarr;
                 </a>
               </div>
@@ -525,7 +533,7 @@ export function renderLearningZonePage(): HTMLElement {
                 <p style="font-size:0.86rem; color:#64748b; margin:0 0 1rem 0;">
                   No topics match your current filter selection. Try clearing your search or picking 'All' Key Stages.
                 </p>
-                <button type="button" id="empty-reset-btn" style="padding:6px 14px; border-radius:6px; background:#0284c7; color:#fff; border:none; font-weight:700; font-size:0.82rem; cursor:pointer;">
+                <button type="button" id="empty-reset-btn" style="padding:6px 14px; border-radius:6px; background:#0369a1; color:#fff; border:none; font-weight:700; font-size:0.82rem; cursor:pointer;">
                   Clear All Filters
                 </button>
               </div>

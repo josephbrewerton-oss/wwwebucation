@@ -120,7 +120,7 @@ export async function registerWebMcpTools(navigator?: NavigateFunction): Promise
           },
           category: {
             type: 'string',
-            enum: ['all', 'holy-water', 'thurifer', 'altar', 'sacred-objects', 'holy-oils', 'sanctuary'],
+            enum: ['all', 'holy-water', 'thurifer', 'altar', 'sacred-objects', 'holy-oils', 'sanctuary', 'latin-prayers'],
             description: 'Optional category filter to constrain results.',
           },
         },
@@ -129,7 +129,7 @@ export async function registerWebMcpTools(navigator?: NavigateFunction): Promise
       outputSchema: {
         type: 'string',
         description:
-          'Pretty-printed JSON string containing query, category, and matching arrays/objects for holyWater, thuriferAndIncense, altarAppointments, sacredObjects, holyOils, and sanctuaryStations.',
+          'Pretty-printed JSON string containing query, category, and matching arrays/objects for holyWater, thuriferAndIncense, altarAppointments, sacredObjects, holyOils, sanctuaryStations, and latinPrayers.',
       },
       execute: async ({ query, category = 'all' }: { query: string; category?: string }) => {
         const q = (query || '').toLowerCase().trim();
@@ -284,7 +284,84 @@ export async function registerWebMcpTools(navigator?: NavigateFunction): Promise
           }
         }
 
+        // Search Latin Mass Prayers (lazy-loaded to preserve < 24 KB initial boot bundle)
+        if (category === 'all' || category === 'latin-prayers') {
+          try {
+            const { LATIN_PRAYERS_DATA } = await import('../data/catholic/latinPrayers');
+            const matchedPrayers = LATIN_PRAYERS_DATA.filter(
+              (p) =>
+                q === 'all' ||
+                p.titleLatin.toLowerCase().includes(q) ||
+                p.titleEnglish.toLowerCase().includes(q) ||
+                p.liturgicalMoment.toLowerCase().includes(q) ||
+                p.sacredContext.toLowerCase().includes(q) ||
+                p.verses.some(
+                  (v) => v.latin.toLowerCase().includes(q) || v.english.toLowerCase().includes(q)
+                )
+            );
+            if (matchedPrayers.length > 0) {
+              results.latinPrayers = matchedPrayers.slice(0, 6).map((p) => ({
+                id: p.id,
+                titleLatin: p.titleLatin,
+                titleEnglish: p.titleEnglish,
+                category: p.category,
+                liturgicalMoment: p.liturgicalMoment,
+                openingLatin: p.verses[0]?.latin || '',
+                openingEnglish: p.verses[0]?.english || '',
+                sacredContext: p.sacredContext,
+              }));
+            }
+          } catch (_) {}
+        }
+
         return JSON.stringify(results, null, 2);
+      },
+    },
+
+    // 1b. Unified Offline Curriculum Search Tool (All 83 Cartridges, Practice Arena, GCSE Revision, MFL, Catholic Life)
+    {
+      name: 'portal_curriculum_search',
+      title: 'Search Entire St Joseph’s Curriculum Portal Offline',
+      description:
+        'Search across all 83+ AST interactive cartridges, 587+ Practice Arena diagnostic questions, GCSE 6-mark exam questions & flashcards, Spanish/French/Latin MFL phrases/phonics/verbs/etymology, and Catholic Life / Latin Mass prayers.',
+      annotations: { readOnlyHint: true },
+      inputSchema: {
+        type: 'object',
+        properties: {
+          query: {
+            type: 'string',
+            description:
+              'Topic, keyword, phrase, verb, science law, prayer, or exam term to search (e.g., "Pythagoras", "cantamos", "osmosis", "Pater Noster", "555 timer", "genuflection").',
+          },
+          scope: {
+            type: 'string',
+            enum: ['all', 'cartridges', 'practice', 'revision', 'languages', 'catholic'],
+            description: 'Optional domain scope filter (defaults to "all").',
+          },
+          limit: {
+            type: 'number',
+            description: 'Maximum number of ranked hits to return (1–25, default 8).',
+          },
+        },
+        required: ['query'],
+      },
+      outputSchema: {
+        type: 'string',
+        description:
+          'Pretty-printed JSON string containing ok, query, scope, totalMatched, and ranked hits with title, subtitle, snippet, route, and optional presetId.',
+      },
+      execute: async ({
+        query,
+        scope = 'all',
+        limit = 8,
+      }: {
+        query: string;
+        scope?: 'all' | 'cartridges' | 'practice' | 'revision' | 'languages' | 'catholic';
+        limit?: number;
+      }) => {
+        const mod = await import('./portalCurriculumSearch');
+        const result = mod.searchPortalCurriculum(query, scope, limit);
+        return JSON.stringify(result, null, 2);
       },
     },
 

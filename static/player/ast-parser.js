@@ -1343,15 +1343,17 @@
         const speakRateVar = extractQuoted(hdr, 'rate-var') || extractQuoted(hdr, 'speak-rate-var') || undefined;
         const speakRateRaw = extractSlotValue(hdr, 'rate');
         const speakLang = extractQuoted(hdr, 'lang') || extractQuoted(hdr, 'speak-lang') || undefined;
+        const speakLangVar = extractQuoted(hdr, 'lang-var') || extractQuoted(hdr, 'speak-lang-var') || undefined;
         const speakPitchRaw = extractSlotValue(hdr, 'pitch');
-        return (text || speakExpr) ? { type: 'speak', speak: text, speakExpr, speakLang, speakRate: typeof speakRateRaw === 'number' ? speakRateRaw : undefined, speakRateVar, speakPitch: typeof speakPitchRaw === 'number' ? speakPitchRaw : undefined } : null;
+        return (text || speakExpr) ? { type: 'speak', speak: text, speakExpr, speakLang, speakLangVar, speakRate: typeof speakRateRaw === 'number' ? speakRateRaw : undefined, speakRateVar, speakPitch: typeof speakPitchRaw === 'number' ? speakPitchRaw : undefined } : null;
       }
       if (kind === 'speak-var') {
         const varName = firstStr || extractQuoted(hdr, 'var') || extractQuoted(hdr, 'name');
         const fallbackVar = extractQuoted(hdr, 'fallback-var') || extractQuoted(hdr, 'fallback') || undefined;
         const speakLang = extractQuoted(hdr, 'lang') || extractQuoted(hdr, 'speak-lang') || undefined;
+        const speakLangVar = extractQuoted(hdr, 'lang-var') || extractQuoted(hdr, 'speak-lang-var') || undefined;
         const speakRateRaw = extractSlotValue(hdr, 'rate');
-        return varName ? { type: 'speak-var', speakVar: varName, fallbackVar, speakLang, speakRate: typeof speakRateRaw === 'number' ? speakRateRaw : undefined } : null;
+        return varName ? { type: 'speak-var', speakVar: varName, fallbackVar, speakLang, speakLangVar, speakRate: typeof speakRateRaw === 'number' ? speakRateRaw : undefined } : null;
       }
       if (kind === 'speak-attr') {
         const attrName = firstStr || extractQuoted(hdr, 'attr') || extractQuoted(hdr, 'name');
@@ -1469,6 +1471,7 @@
         const countRaw = extractSlotValue(bodyText, 'count');
         const count = typeof countRaw === 'number' ? countRaw : undefined;
         const speakLang = extractQuoted(bodyText, 'speak-lang') || extractQuoted(bodyText, 'speakLang') || undefined;
+        const speakLangVar = extractQuoted(bodyText, 'speak-lang-var') || extractQuoted(bodyText, 'speakLangVar') || undefined;
         const speakRateRaw = extractSlotValue(bodyText, 'speak-rate');
         const speakRateAlt = speakRateRaw === undefined ? extractSlotValue(bodyText, 'speakRate') : speakRateRaw;
         const speakRate = typeof speakRateAlt === 'number' ? speakRateAlt : undefined;
@@ -1611,6 +1614,7 @@
             resetVal,
             count,
             speakLang,
+            speakLangVar,
             speakRate,
             speakRateVar,
             speakPitch,

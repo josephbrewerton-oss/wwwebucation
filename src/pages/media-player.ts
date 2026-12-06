@@ -304,7 +304,7 @@ export function renderPlayerPage(): HTMLElement {
   function updateBslUi(enabled: boolean) {
     if (dom.bslBtn) {
       dom.bslBtn.textContent = `🖐️ BSL Signing: ${enabled ? 'ON' : 'OFF'}`;
-      dom.bslBtn.style.background = enabled ? '#0284c7' : '#1e293b';
+      dom.bslBtn.style.background = enabled ? '#0369a1' : '#1e293b';
       dom.bslBtn.style.borderColor = enabled ? '#38bdf8' : '#334155';
     }
   }
