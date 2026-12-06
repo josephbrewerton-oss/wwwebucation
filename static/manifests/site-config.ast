@@ -249,25 +249,77 @@
     ]
   )
   :home (
-    :kickerItems ["You Build the Curriculum" "Expandable With No Limits" "100% Offline & Free Forever" "BSL & 45 Languages Built In"]
-    :heroHeadline "You build the curriculum. A learning platform with no limits."
-    :heroLeadTemplate "Start with {totalPlayable} ready-to-teach interactive modules across STEM, Phonics, Languages, Exam Prep, and Catholic Life—then expand in any direction. Draft new lessons with AI, import any school or national syllabus (CSV/JSON), rescue legacy Flash (.swf) files, or connect your own school library—all running 100% offline."
+    :kickerItems ["You Build the Curriculum" "Live Interactive Labs, Not Static Worksheets" "White-Label for Any School or Country" "100% Offline & Free Forever"]
+    :heroHeadline "You build the curriculum. Real interactive labs, built in minutes—with no limits."
+    :heroLeadTemplate "Not another subscription worksheet site. Every module here—even the working 36-spring 150-in-1 Electronic Project Lab below—is a tiny pure-SVG cartridge you can build or remix in minutes. Start with {totalPlayable} starter modules, then author new 60 FPS labs with AI, plug in any country's syllabus, rescue legacy Flash (.swf), or rebrand the entire site for your own school—100% offline."
     :heroCtas [
-      (:label "Build & Expand Curriculum" :path "curriculum-studio" :variant "primary")
-      (:label "Launch Vector Player" :path "player" :variant "dark")
-      (:label "Author or Remix (.ast)" :path "player?tool=create" :variant "outline")
+      (:label "Build a Lesson in Minutes" :path "player?tool=create" :variant "primary")
+      (:label "Expand & Import Syllabus" :path "curriculum-studio" :variant "dark")
+      (:label "Open Full Vector Player" :path "player" :variant "outline")
     ]
     :heroSecondaryLinks [
-      (:label "Try {totalPlayable} starter modules below ↓" :href "#featured-simulations" :isAnchor true)
+      (:label "Wire the 150-in-1 Lab below (live proof) ↓" :href "#featured-simulations" :isAnchor true)
       (:label "Import any country or school syllabus →" :path "curriculum-studio?tab=overseas" :isAnchor false)
       (:label "Lift legacy Flash (.swf) files →" :path "player?import=swf" :isAnchor false)
     ]
+    :studentPathways (
+      :eyebrow "Pupil Quick-Start · Pick Your Age"
+      :heading "Here to learn? Jump straight into your Key Stage"
+      :profileLabel "My Stars & Badges →"
+      :profilePath "profile"
+      :stages [
+        (
+          :id "ks1"
+          :label "Key Stage 1"
+          :ageRange "Ages 5–7"
+          :summary "Phonics sound mats, 5-page illustrated decodable storybooks, spelling bee, and early maths & science."
+          :actions [
+            (:label "1. Phonics & Storybooks" :path "phonics" :primary true)
+            (:label "2. KS1 Lessons & Labs" :path "learning-zone?stage=Key%20Stage%201")
+            (:label "3. KS1 Practice Quiz" :path "practice-lab?stage=Key%20Stage%201")
+          ]
+        )
+        (
+          :id "ks2"
+          :label "Key Stage 2"
+          :ageRange "Ages 7–11"
+          :summary "Fractions, times tables, circuits, solar system, First Communion, and interactive KS2 practice drills."
+          :actions [
+            (:label "1. KS2 Units & Lessons" :path "learning-zone?stage=Key%20Stage%202" :primary true)
+            (:label "2. KS2 Practice Arena" :path "practice-lab?stage=Key%20Stage%202")
+            (:label "3. Fractions & Circuits" :path "player?preset=fractions")
+          ]
+        )
+        (
+          :id "ks3"
+          :label "Key Stage 3"
+          :ageRange "Ages 11–14"
+          :summary "150-in-1 electronics bench, cells, forces, algebra balance, Spanish/French/Latin studio, and Shakespeare."
+          :actions [
+            (:label "1. KS3 Units & Labs" :path "learning-zone?stage=Key%20Stage%203" :primary true)
+            (:label "2. Languages Studio" :path "languages")
+            (:label "3. KS3 Practice Arena" :path "practice-lab?stage=Key%20Stage%203")
+          ]
+        )
+        (
+          :id "ks4"
+          :label "GCSE / KS4"
+          :ageRange "Ages 14–16"
+          :summary "AQA, Edexcel & OCR 6-mark exam walkthroughs, active-recall flashcards, titrations, osmosis, and calculus."
+          :actions [
+            (:label "1. 6-Mark Exam & Flashcards" :path "revision" :primary true)
+            (:label "2. KS4 Units & Labs" :path "learning-zone?stage=Key%20Stage%204")
+            (:label "3. KS4 Practice Arena" :path "practice-lab?stage=Key%20Stage%204")
+          ]
+        )
+      ]
+    )
     :stage (
-      :subtitleTemplate "Open Expandable Engine · {totalPlayable} Starter Cartridges + Unlimited Custom Modules"
-      :title "Try the pre-loaded starter packs — or add your own lessons in seconds"
+      :subtitleTemplate "Live Proof · ~12 KB Open Cartridge · {totalPlayable} Starter Modules + Unlimited Custom Labs"
+      :title "Drag wires on the 150-in-1 Electronic Lab — built in minutes, runs offline, remixable by any teacher"
       :featuredIds [
-        "welcome"
         "electronic-project-lab"
+        "welcome"
         "languages"
         "practice-arena"
         "modular-bricks"
@@ -287,41 +339,69 @@
       ]
     )
     :howItWorks (
-      :heading "No locked syllabus. Grow this site however your school teaches."
-      :subheading "Every simulation, decodable book, practice drill, and faith unit here is a tiny open cartridge. Add a single classroom lesson or an entire nation's curriculum—with zero paywalls, zero vendor lock-in, and no ceiling."
+      :heading "Not static worksheets. Real interactive instruments built in minutes."
+      :subheading "Most teacher authoring sites only make flat slides or multiple-choice quizzes. Because this engine runs declarative pure-SVG + AST cartridges, an entire 150-in-1 electronics workbench—with nodal circuit physics, 6 swappable ICs, printable wiring manuals, and BSL—takes ~12 KB and minutes to build, with zero vendor lock-in."
       :cards [
         (
-          :index "01. Draft & Remix Any Lesson"
-          :title "Turn any topic into an interactive lab"
-          :body "Generate working pure-SVG lessons, quizzes, and simulations on-device with AI in seconds, or remix any existing .ast cartridge by hand—every custom creation saves offline straight to your local vault."
-          :linkLabel "Create a Lesson Now →"
+          :index "01. Build Live Labs in Minutes"
+          :title "Author 60 FPS simulations, not flat PDFs"
+          :body "Describe a science bench, phonics book, language drill, or maths model and generate a working interactive pure-SVG cartridge with AI in minutes—or hand-remix any existing .ast file and save straight to your offline vault."
+          :linkLabel "Draft a Cartridge Now →"
           :linkPath "player?tool=create"
         )
         (
-          :index "02. Plug In Any Syllabus"
-          :title "Import any school, diocese, or country"
-          :body "Drop in CSV/JSON syllabi, install 1-click Ministry packs (Kenya, India, Ghana, Philippines), or connect external HTTPS school catalogs—your topics appear instantly in the Learning Zone and Practice Arena."
+          :index "02. White-Label & Plug In Any Syllabus"
+          :title "Rebrand for any school, prison, or ministry"
+          :body "St Joseph's is just one starter skin. Swap the name, logo, and packs in one manifest, import CSV/JSON syllabi or Kenya/India/Ghana/Philippines Ministry packs, or connect your school's own HTTPS catalog."
           :linkLabel "Open Curriculum Studio →"
           :linkPath "curriculum-studio?tab=overseas"
         )
         (
-          :index "03. Rescue & Broadcast Offline"
-          :title "Lift Flash (.swf) & share with zero Wi-Fi"
-          :body "Rescue retired classroom Flash (.swf) lessons into fast open SVG, compile your own .astb bundles, and broadcast live lessons to every pupil device via local Classroom Beacon, USB, or QR."
+          :index "03. Rescue Flash & Share Without Wi-Fi"
+          :title "Lift .swf archives & broadcast offline"
+          :body "Rescue retired classroom Flash (.swf) lessons into fast open SVG, generate printable A4 PDF lab sheets on-device, and push live cartridges across pupil tablets via local Classroom Beacon, USB, or QR."
           :linkLabel "Lift Flash or Broadcast →"
           :linkPath "player?import=swf"
         )
       ]
       :proofStrip [
-        (:value "∞ Expandable" :label "Add unlimited subjects, CSV/JSON syllabi, custom labs & external school catalogs")
-        (:value "~20 KB boot" :label "Initial shell gzipped — boots fast on 2G links with zero external CDNs")
-        (:value "0 B / session" :label "Ongoing mobile data once cached — works in rural & air-gapped classrooms")
-        (:value "45 + BSL" :label "Languages & real-time vector BSL / Makaton avatar with zero video streams")
+        (:value "~5 min / lab" :label "Go from a teaching idea to a live, interactive ~12 KB SVG cartridge (like the 150-in-1 bench)")
+        (:value "∞ Expandable" :label "White-label for any school or country—add unlimited syllabi, labs & external catalogs")
+        (:value "~20 KB boot" :label "0 B/session once cached — built for rural 2G links, USB sticks & air-gapped prisons")
+        (:value "45 + BSL" :label "Built-in vector BSL / Makaton avatar, 45 languages & printable offline PDF lab sheets")
+      ]
+    )
+    :comparison (
+      :heading "How this differs from typical cloud EdTech"
+      :subheading "Hundreds of platforms let teachers make worksheets or quiz decks behind a paywall. Almost none let a school own an offline, white-label interactive simulation engine."
+      :otherColumnLabel "Typical Cloud EdTech (Quiz / Worksheet SaaS)"
+      :thisColumnLabel "This Open Cartridge Platform"
+      :rows [
+        (
+          :aspect "What teachers can build"
+          :other "Static slides, printable worksheets, or multiple-choice quiz games"
+          :ours "Live 60 FPS interactive labs (like the 36-spring 150-in-1 electronics bench), decodable books, language studios & full syllabi in minutes"
+        )
+        (
+          :aspect "Branding & ownership"
+          :other "Locked to the vendor's brand, syllabus, and cloud account"
+          :ours "100% white-label & rebrandable via one file—any school, diocese, prison, or Ministry of Education can host and own it"
+        )
+        (
+          :aspect "Internet & licence cost"
+          :other "Per-pupil annual subscriptions; stalls without fast broadband"
+          :ours "£0 forever (OGL v3.0 / AGPLv3), ~20 KB initial boot, 0 bytes/session once cached—works on 2G, USB, LAN & air-gapped networks"
+        )
+        (
+          :aspect "Accessibility & legacy files"
+          :other "Paid accessibility add-ons; retired Flash (.swf) libraries lost"
+          :ours "Built-in vector BSL/Makaton avatar, 45 offline languages, 1-click PDF lab manuals & pure-SVG Flash (.swf) lifter"
+        )
       ]
     )
     :installedPacks (
       :heading "Pre-Loaded Starter Packs — Swap, Remix, or Expand"
-      :subheading "These {totalPlayable} UK National Curriculum and Catholic Sanctuary modules are your starting point, not your ceiling. Import another syllabus or build new labs at any time."
+      :subheading "These {totalPlayable} UK National Curriculum and St Joseph's Catholic Sanctuary modules are a working example and starting library, not a closed wall. Keep them, remix them, or swap in your own country's curriculum."
       :actionLabel "+ Add your own syllabus →"
       :actionPath "curriculum-studio?tab=overseas"
       :cards [
@@ -332,7 +412,7 @@
           :primaryLabel "Browse STEM Units →"
           :primaryPath "learning-zone"
           :sublinks [
-            (:label "All Labs" :path "player")
+            (:label "150-in-1 Bench" :path "player?preset=electronic-project-lab")
             (:label "Topic Map" :path "learning-zone?tab=constellation")
             (:label "Practice Arena" :path "practice-lab")
           ]
@@ -385,9 +465,9 @@
           ]
         )
         (
-          :metaTemplate "Unlimited Expansion · Any School or Region"
-          :title "Build & Import Your Own Curriculum"
-          :body "Add your own school CSV/JSON syllabus, install overseas Ministry packs (Kenya, India, Ghana, Philippines), compile custom .astb cartridges, or push lessons live via Classroom Beacon."
+          :metaTemplate "White-Label & Unlimited · Any School or Region"
+          :title "Build, Rebrand & Import Your Own"
+          :body "Rebrand the portal in one file, upload your own CSV/JSON syllabus, install Kenya/India/Ghana/Philippines Ministry packs, compile custom .astb labs, or push lessons via Classroom Beacon."
           :primaryLabel "Build Your Curriculum →"
           :primaryPath "curriculum-studio"
           :sublinks [
@@ -399,10 +479,10 @@
       ]
     )
     :trustBand [
-      (:heading "Your Curriculum, No Limits" :body "Never trapped in a fixed textbook or subscription. Author new labs, upload CSV/JSON syllabi, or point to external HTTPS school catalogs—perpetually free under OGL v3.0 & AGPLv3.")
-      (:heading "Built for Air-Gapped & 2G Links" :body "Once cached locally, the entire {totalPlayable}-module platform—plus every custom pack you add—runs from device storage with zero ongoing bandwidth.")
+      (:heading "Own the Engine, Not a Rental" :body "Rebrand the entire portal for any school, diocese, prison, or country—author new interactive labs in minutes and keep full control forever under OGL v3.0 & AGPLv3.")
+      (:heading "Built for Air-Gapped & 2G Links" :body "Once cached locally, the entire {totalPlayable}-module platform—plus every custom pack you build—runs from device storage with zero ongoing mobile data.")
       (:heading "Zero-Cloud Pupil Privacy" :body "Student work, quiz responses, custom curricula, and optional on-device Gemini Nano tutoring never leave the browser, meeting UK GDPR Art. 25 and KCSIE standards.")
-      (:heading "Inclusive by Default" :body "Toggle the procedural British Sign Language / Makaton vector avatar or offline translation across 45 languages on any built-in or custom-built cartridge.")
+      (:heading "Inclusive on Every Cartridge" :body "Every built-in or teacher-authored cartridge automatically gains the procedural BSL / Makaton avatar, smartboard ink, offline translation across 45 languages, and printable PDF lab sheets.")
     ]
     :featuredLessons [
       (

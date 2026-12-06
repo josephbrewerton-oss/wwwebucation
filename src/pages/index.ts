@@ -147,6 +147,30 @@ export function renderHomePage(): HTMLElement {
       ` : ''}
     </header>
 
+    <!-- 1b. Student Quick-Start Doorway (Pick Your Age / Key Stage) -->
+    ${home.studentPathways && (home.studentPathways.stages || []).length > 0 ? `
+    <section id="student-quickstart" class="home-student-bar" aria-labelledby="heading-student-quickstart">
+      <div class="home-student-head">
+        <div>
+          <div class="home-student-eyebrow">${esc(home.studentPathways.eyebrow)}</div>
+          <h2 id="heading-student-quickstart">${esc(home.studentPathways.heading)}</h2>
+        </div>
+        <a href="${base}${esc(home.studentPathways.profilePath)}" class="home-card-link">${esc(home.studentPathways.profileLabel)}</a>
+      </div>
+
+      <div class="home-student-tabs" role="group" aria-label="Choose your age group or Key Stage">
+        ${home.studentPathways.stages.map((st, i) => `
+          <button type="button" class="home-student-tab" data-stage-idx="${i}" aria-pressed="${String(i === 1)}">
+            <strong>${esc(st.label)}</strong>
+            <span>${esc(st.ageRange)}</span>
+          </button>
+        `).join('')}
+      </div>
+
+      <div id="home-student-panel" class="home-student-panel"></div>
+    </section>
+    ` : ''}
+
     <!-- 2. Live Engine Stage with Pack Switcher -->
     <section id="featured-simulations" class="home-stage-shell" aria-label="Live AST Vector Engine Demo">
       <div class="home-stage-header">
@@ -158,8 +182,11 @@ export function renderHomePage(): HTMLElement {
         </div>
 
         <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
-          <select id="sim-selector" aria-label="Select Pre-Loaded Cartridge" style="padding: 8px 12px; border-radius: 8px; background: #111827; color: #f8fafc; border: 1px solid #334155; font-weight: 600; font-size: 0.84rem; cursor: pointer; max-width: 280px;">
+          <select id="sim-selector" aria-label="Select Pre-Loaded Cartridge" style="padding: 8px 12px; border-radius: 8px; background: #111827; color: #f8fafc; border: 1px solid #334155; font-weight: 600; font-size: 0.84rem; cursor: pointer; max-width: 260px;">
           </select>
+          <a href="${base}player?tool=create" style="padding: 8px 13px; font-size: 0.82rem; background: #0369a1; color: #ffffff; border: 1px solid #38bdf8; border-radius: 8px; text-decoration: none; font-weight: 700; white-space: nowrap;">
+            + Build a Lab
+          </a>
           <a id="open-full-activity" href="${esc(buildFullPlayerUrl(activeCartridge, activePreset))}" style="padding: 8px 14px; font-size: 0.82rem; background: #1e293b; color: #ffffff; border: 1px solid #334155; border-radius: 8px; text-decoration: none; font-weight: 700; white-space: nowrap;">
             Open Full Player &nearr;
           </a>
@@ -225,6 +252,39 @@ export function renderHomePage(): HTMLElement {
     </section>
     ` : ''}
 
+    <!-- 3b. Open Cartridge Engine vs Typical Cloud EdTech -->
+    ${home.comparison && (home.comparison.rows || []).length > 0 ? `
+    <section class="home-section" aria-labelledby="heading-comparison">
+      <div class="home-section-head">
+        <div>
+          <h2 id="heading-comparison">${esc(home.comparison.heading)}</h2>
+          <p>${esc(home.comparison.subheading)}</p>
+        </div>
+      </div>
+
+      <div class="home-compare-wrap">
+        <table class="home-compare-table">
+          <thead>
+            <tr>
+              <th scope="col">Capability</th>
+              <th scope="col">${esc(home.comparison.otherColumnLabel)}</th>
+              <th scope="col" class="home-compare-ours-head">${esc(home.comparison.thisColumnLabel)}</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${home.comparison.rows.map((row) => `
+              <tr>
+                <th scope="row">${esc(row.aspect)}</th>
+                <td class="home-compare-other">${esc(row.other)}</td>
+                <td class="home-compare-ours">${esc(row.ours)}</td>
+              </tr>
+            `).join('')}
+          </tbody>
+        </table>
+      </div>
+    </section>
+    ` : ''}
+
     <!-- 4. Pre-Loaded Curriculum Packs -->
     ${(home.installedPacks.cards || []).length > 0 ? `
     <section id="installed-packs" class="home-section" aria-labelledby="heading-installed-packs">
@@ -271,7 +331,38 @@ export function renderHomePage(): HTMLElement {
     ` : ''}
   `;
 
-  // 3. Interactive Stage & Pack Filter Wiring
+  // 3. Interactive Student Quick-Start & Stage Pack Filter Wiring
+  const studentStages = home.studentPathways?.stages || [];
+  const studentPanel = container.querySelector<HTMLElement>('#home-student-panel');
+  const studentTabButtons = container.querySelectorAll<HTMLButtonElement>('.home-student-tab');
+
+  function renderStudentStage(idx: number) {
+    const st = studentStages[idx] || studentStages[0];
+    if (!st || !studentPanel) return;
+    studentTabButtons.forEach((btn) => {
+      btn.setAttribute('aria-pressed', String(Number(btn.dataset.stageIdx) === idx));
+    });
+    studentPanel.innerHTML = `
+      <p class="home-student-summary">${esc(st.summary)}</p>
+      <div class="home-student-actions">
+        ${(st.actions || []).map((act) => `
+          <a href="${base}${esc(act.path)}" class="${act.primary ? 'home-btn-primary' : 'home-btn-outline'}">${esc(act.label)} &rarr;</a>
+        `).join('')}
+      </div>
+    `;
+  }
+
+  if (studentStages.length > 0) {
+    const defaultStageIdx = studentStages.length > 1 ? 1 : 0;
+    renderStudentStage(defaultStageIdx);
+    studentTabButtons.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const idx = Number(btn.dataset.stageIdx || 0);
+        renderStudentStage(Number.isFinite(idx) ? idx : 0);
+      });
+    });
+  }
+
   const iframe = container.querySelector<HTMLIFrameElement>('#stage-viewport');
   const select = container.querySelector<HTMLSelectElement>('#sim-selector');
   const pillNav = container.querySelector<HTMLElement>('#sim-pill-nav');

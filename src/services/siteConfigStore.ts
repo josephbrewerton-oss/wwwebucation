@@ -96,6 +96,19 @@ export interface SiteConfig {
     heroLeadTemplate: string;
     heroCtas: Array<{ label: string; path: string; variant: 'primary' | 'dark' | 'outline' }>;
     heroSecondaryLinks: Array<{ label: string; href?: string; path?: string; isAnchor?: boolean }>;
+    studentPathways?: {
+      eyebrow: string;
+      heading: string;
+      profileLabel: string;
+      profilePath: string;
+      stages: Array<{
+        id: string;
+        label: string;
+        ageRange: string;
+        summary: string;
+        actions: Array<{ label: string; path: string; primary?: boolean }>;
+      }>;
+    };
     stage: {
       subtitleTemplate: string;
       title: string;
@@ -121,6 +134,13 @@ export interface SiteConfig {
         primaryPath: string;
         sublinks: Array<{ label: string; path: string }>;
       }>;
+    };
+    comparison?: {
+      heading: string;
+      subheading: string;
+      otherColumnLabel: string;
+      thisColumnLabel: string;
+      rows: Array<{ aspect: string; other: string; ours: string }>;
     };
     trustBand: Array<{ heading: string; body: string }>;
     featuredLessons: SiteHomeLessonCard[];
