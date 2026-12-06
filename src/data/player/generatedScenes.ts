@@ -413,7 +413,7 @@ export const PRESET_OPTIONS: ScenePresetOption[] = [
     "kind": "lab",
     "isPlayableScene": true,
     "has3D": false,
-    "label": "Latin Prayers & Gregorian Chant: The Universal Voice of the Catholic Church",
+    "label": "Latin Mass Prayers Chapel: 15 Sacred Prayers & Gregorian Chant",
     "stage": "CATHOLIC LIFE",
     "oakId": "OAK-KS3-RE-013",
     "oakUnit": "ks3-re-catholic-traditional-latin-prayers",
@@ -424,7 +424,7 @@ export const PRESET_OPTIONS: ScenePresetOption[] = [
     "mount": "/curriculum/religious/latin-mass-prayers",
     "section": "Catholic Life & Faith Formation",
     "hasCheckpoints": true,
-    "checkpointCount": 2
+    "checkpointCount": 4
   },
   {
     "id": "nicene-creed",

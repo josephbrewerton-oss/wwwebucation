@@ -272,6 +272,9 @@ export function renderCatholicLifePage(): HTMLElement {
               <button type="button" class="view-tab-direct" data-target="latin-prayers" style="flex:1; padding:8px 12px; border-radius:6px; background:#eab308; color:#0f172a; border:none; font-weight:800; font-size:0.82rem; cursor:pointer;">
                 🇻🇦 Enter Latin Chapel &rarr;
               </button>
+              <a href="${base}player?preset=latin-mass-prayers" style="padding:8px 12px; border-radius:6px; background:#1e293b; color:#fde047; text-decoration:none; font-weight:700; font-size:0.82rem; border:1px solid #334155;">
+                ↗ Studio
+              </a>
             </div>
           </div>
 
@@ -663,7 +666,7 @@ export function renderCatholicLifePage(): HTMLElement {
     } else if (currentTab === 'altar-anatomy') {
       customElement = renderAltarExplorer();
     } else if (currentTab === 'latin-prayers') {
-      customElement = renderLatinPrayersChapel();
+      customElement = renderLatinPrayersChapel(base);
     } else if (currentTab === 'church-tour') {
       contentHtml = renderInteractiveSim(activeCatholicSim);
     } else if (currentTab === 'mass') {

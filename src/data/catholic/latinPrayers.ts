@@ -270,6 +270,58 @@ export const LATIN_PRAYERS_DATA: LatinPrayerItem[] = [
     ],
   },
   {
+    id: 'salve-regina',
+    titleLatin: 'Salve, Regína',
+    titleEnglish: 'Hail, Holy Queen',
+    category: 'Universal Prayers',
+    liturgicalMoment: 'Concluding antiphon of the Holy Rosary and Night Prayer (Compline)',
+    sacredContext: 'Turning to Mary as Queen of Mercy and Mother of Hope during our earthly pilgrimage, asking her to show us Jesus.',
+    historicalNote: 'Attributed to Blessed Hermann of Reichenau (11th century), chanted by monks and pilgrims across Europe for a millennium.',
+    verses: [
+      {
+        latin: 'Salve, Regína, Mater misericórdiæ, vita, dulcédo, et spes nostra, salve.',
+        english: 'Hail, holy Queen, Mother of mercy, our life, our sweetness, and our hope.',
+        phonetic: 'SAHL-vay, ray-JEE-nah, MAH-tair mee-zay-ree-KOHR-dee-ay, VEE-tah, dool-CHAY-doh, et spes NOH-strah, SAHL-vay.',
+      },
+      {
+        latin: 'Ad te clamámus, éxsules fílii Hevæ; ad te suspirámus, geméntes et flentes in hac lacrimárum valle.',
+        english: 'To thee do we cry, poor banished children of Eve; to thee do we send up our sighs, mourning and weeping in this valley of tears.',
+        phonetic: 'Ahd tay klah-MAH-moos, EK-soo-les FEE-lee-ee AY-vay; ahd tay soo-spee-RAH-moos, jay-MEN-tes et FLEN-tes een ahk lah-kree-MAH-room VAHL-lay.',
+      },
+      {
+        latin: 'Eia, ergo, advocáta nostra, illos tuos misericórdes óculos ad nos convérte.',
+        english: 'Turn then, most gracious advocate, thine eyes of mercy toward us.',
+        phonetic: 'AY-yah, AIR-goh, ahd-voh-KAH-tah NOH-strah, EEL-lohs TOO-ohs mee-zay-ree-KOHR-des OH-koo-lohs ahd nohs kon-VAIR-tay.',
+      },
+      {
+        latin: 'Et Iesum, benedíctum fructum ventris tui, nobis post hoc exsílium osténde. O clemens, O pia, O dulcis Virgo María.',
+        english: 'And after this our exile, show unto us the blessed fruit of thy womb, Jesus. O clement, O loving, O sweet Virgin Mary.',
+        phonetic: 'Et YAY-zoom, bay-nay-DEEK-toom FROOK-toom VEN-trees TOO-ee, NOH-bees pohst ohk ek-SEE-lee-oom oh-STEN-day. Oh KLAY-mens, Oh PEE-ah, Oh DOOL-chees VEER-goh mah-REE-ah.',
+      },
+    ],
+  },
+  {
+    id: 'veni-sancte-spiritus',
+    titleLatin: 'Veni, Sancte Spíritus',
+    titleEnglish: 'Come, Holy Spirit',
+    category: 'Universal Prayers',
+    liturgicalMoment: 'Invocation before study, Confirmation, and Pentecost',
+    sacredContext: 'Calling upon the Third Person of the Blessed Trinity to kindle the fire of divine wisdom and charity in our hearts.',
+    historicalNote: 'The classic Pentecost invocation of the Roman Rite, prayed before every school lesson and council of the Church.',
+    verses: [
+      {
+        latin: 'Veni, Sancte Spíritus, reple tuórum corda fidélium, et tui amóris in eis ignem accénde.',
+        english: 'Come, Holy Spirit, fill the hearts of your faithful, and kindle in them the fire of your love.',
+        phonetic: 'VAY-nee, SAHNK-tay SPEE-ree-toos, RAY-play too-OH-room KOHR-dah fee-DAY-lee-oom, et TOO-ee ah-MOH-rees een AY-ees EEN-yem ahk-CHEN-day.',
+      },
+      {
+        latin: 'Emítte Spíritum tuum et creabúntur, et renovábis fáciem terræ. Amen.',
+        english: 'Send forth your Spirit and they shall be created, and you shall renew the face of the earth. Amen.',
+        phonetic: 'Ay-MEET-tay SPEE-ree-toom TOO-oom et kray-ah-BOON-toor, et ray-noh-VAH-bees FAH-chee-em TAIR-ray. AH-men.',
+      },
+    ],
+  },
+  {
     id: 'anima-christi',
     titleLatin: 'Anima Christi',
     titleEnglish: 'Soul of Christ (Thanksgiving Prayer)',
@@ -327,6 +379,79 @@ export const LATIN_PRAYERS_DATA: LatinPrayerItem[] = [
         latin: 'In hora mortis meæ voca me, et iube me veníre ad te, ut cum Sanctis tuis laudem te in sǽcula sæculórum. Amen.',
         english: 'In the hour of my death call me, and bid me come unto you, that with your saints I may praise you forever and ever. Amen.',
         phonetic: 'Een OH-rah MOHR-tees MAY-ay VOH-kah may, et YOO-bay may vay-NEE-ray ahd tay, oot koom SAHNK-tees TOO-ees LOW-dem tay een SAY-koo-lah say-koo-LOH-room. AH-men.',
+      },
+    ],
+  },
+  {
+    id: 'tantum-ergo',
+    titleLatin: 'Tantum Ergo Sacraméntum',
+    titleEnglish: 'Down in Adoration Falling',
+    category: 'Thanksgiving & Adoration',
+    liturgicalMoment: 'Eucharistic Benediction and Holy Thursday Procession',
+    sacredContext: 'Bowing low in adoration before the Blessed Sacrament, where faith supplies what our human senses cannot see.',
+    historicalNote: 'Final two stanzas of Pange Lingua, composed by Saint Thomas Aquinas in 1264 for the Feast of Corpus Christi.',
+    verses: [
+      {
+        latin: 'Tantum ergo Sacraméntum venerémur cérnui, et antíquum documéntum novo cedat rítui.',
+        english: 'Down in adoration falling, lo the sacred Host we hail; lo o’er ancient forms departing, newer rites of grace prevail.',
+        phonetic: 'TAHN-toom AIR-goh sah-krah-MEN-toom vay-nay-RAY-moor CHAIR-noo-ee, et ahn-TEE-kwoom doh-koo-MEN-toom NOH-voh CHAY-daht REE-too-ee.',
+      },
+      {
+        latin: 'Præstet fides suppleméntum sénsuum deféctui.',
+        english: 'Faith for all defects supplying, where the feeble senses fail.',
+        phonetic: 'PRAY-stet FEE-des soop-play-MEN-toom SEN-soo-oom day-FEK-too-ee.',
+      },
+      {
+        latin: 'Genitóri, Genitóque laus et iubilátio, salus, honor, virtus quoque sit et benedíctio; procedénti ab utróque compar sit laudátio. Amen.',
+        english: 'To the everlasting Father, and the Son who reigns on high, with the Spirit blest proceeding forth from each eternally, be salvation, honour, blessing, might, and endless majesty. Amen.',
+        phonetic: 'Jay-nee-TOH-ree, jay-nee-TOH-kway low-s et yoo-bee-LAH-tsyo, SAH-loos, OH-nohr, VEER-toos KWOH-kway seet et bay-nay-DEEK-tsyo; proh-chay-DEN-tee ahb oo-TROH-kway KOHM-pahr seet low-DAH-tsyo. AH-men.',
+      },
+    ],
+  },
+  {
+    id: 'o-salutaris-hostia',
+    titleLatin: 'O Salutáris Hóstia',
+    titleEnglish: 'O Saving Victim',
+    category: 'Thanksgiving & Adoration',
+    liturgicalMoment: 'Opening hymn of Exposition of the Blessed Sacrament',
+    sacredContext: 'Welcoming Christ exposed in the golden Monstrance, asking for His strength amidst the trials of life.',
+    historicalNote: 'Final stanzas of Verbum Supernum Prodiens by Saint Thomas Aquinas (1264), sung as the priest incenses the Monstrance.',
+    verses: [
+      {
+        latin: 'O salutáris Hóstia, quæ cæli pandis óstium: bella premunt hostília, da robur, fer auxílium.',
+        english: 'O saving Victim, opening wide the gate of heaven to us below; our foes press on from every side; your aid supply, your strength bestow.',
+        phonetic: 'Oh sah-loo-TAH-rees OH-stee-ah, kway CHAY-lee PAHN-dees OH-stee-oom: BEL-lah PRAY-moont oh-STEE-lee-ah, dah ROH-boor, fair owk-SEE-lee-oom.',
+      },
+      {
+        latin: 'Uni trinóque Dómino sit sempitérna glória, qui vitam sine término nobis donet in pátria. Amen.',
+        english: 'To your great name be endless praise, immortal Godhead, One in Three; O grant us endless length of days in our true native land with thee. Amen.',
+        phonetic: 'OO-nee tree-NOH-kway DOH-mee-noh seet sem-pee-TAIR-nah GLOH-ree-ah, kwee VEE-tahm SEE-nay TAIR-mee-noh NOH-bees DOH-net een PAH-tree-ah. AH-men.',
+      },
+    ],
+  },
+  {
+    id: 'adoro-te-devote',
+    titleLatin: 'Adóro te Devóte',
+    titleEnglish: 'Godhead Here in Hiding',
+    category: 'Thanksgiving & Adoration',
+    liturgicalMoment: 'Eucharistic Adoration and Private Thanksgiving',
+    sacredContext: 'A meditative hymn of faith affirming that beneath the appearances of bread and wine lies the true Body and Blood of Christ.',
+    historicalNote: 'Composed by Saint Thomas Aquinas as a personal prayer of thanksgiving; famously translated by Gerard Manley Hopkins.',
+    verses: [
+      {
+        latin: 'Adóro te devóte, latens Déitas, quæ sub his figúris vere látitas.',
+        english: 'Godhead here in hiding, whom I do adore, masked by these bare shadows, shape and nothing more.',
+        phonetic: 'Ah-DOH-roh tay day-VOH-tay, LAH-tens DAY-ee-tahs, kway soob ees fee-GOO-rees VAY-ray LAH-tee-tahs.',
+      },
+      {
+        latin: 'Tibi se cor meum totum súbicit, quia te contémplans totum déficit.',
+        english: 'See, Lord, at thy service low lies here a heart, lost, all lost in wonder at the God thou art.',
+        phonetic: 'TEE-bee say kohr MAY-oom TOH-toom SOO-bee-cheet, KWEE-ah tay kon-TEM-plahns TOH-toom DAY-fee-cheet.',
+      },
+      {
+        latin: 'Visus, tactus, gustus in te fállitur, sed audítu solo tuto créditur. Credo quidquid dixit Dei Fílius: nil hoc verbo veritátis vérius. Amen.',
+        english: 'Seeing, touching, tasting are in thee deceived; how says trusty hearing? That shall be believed. What God’s Son has told me, take for truth I do; truth himself speaks truly or there’s nothing true. Amen.',
+        phonetic: 'VEE-zoos, TAHK-toos, GOO-stoos een tay FAHL-lee-toor, sed ow-DEE-too SOH-loh TOO-toh KRAY-dee-toor. KRAY-doh KWEED-kweed DEEK-seet DAY-ee FEE-lee-oos: neel ohk VAIR-boh vay-ree-TAH-tees VAY-ree-oos. AH-men.',
       },
     ],
   },

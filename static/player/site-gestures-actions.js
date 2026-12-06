@@ -605,6 +605,17 @@
       if (typeof this.engine.resetCamera === 'function') this.engine.resetCamera();
       return true;
     },
+    'stop-speech': function () {
+      if (typeof this.engine.stopSpeech === 'function') {
+        this.engine.stopSpeech();
+      } else if (typeof window !== 'undefined' && window.speechSynthesis) {
+        try { window.speechSynthesis.cancel(); } catch (_) {}
+      }
+      if (typeof this.engine.notifyParent === 'function') {
+        this.engine.notifyParent({ type: 'SPEECH_END' });
+      }
+      return true;
+    },
     'navigate': function (g, matchedEl, attrVal, scene) {
       const route = String(g.route || attrVal || '').trim();
       return route ? this._emitSiteDirective({ action: 'navigate', route }, scene) : false;
@@ -764,7 +775,11 @@
       let val = g.val;
       if (g.fromAttr && matchedEl && typeof matchedEl.getAttribute === 'function') {
         const fromVal = matchedEl.getAttribute(g.fromAttr);
-        if (fromVal !== null) val = fromVal;
+        if (fromVal !== null) {
+          const curVal = this.engine && this.engine.vars ? this.engine.vars[setKey] : undefined;
+          const trimmed = String(fromVal).trim();
+          val = (typeof curVal === 'number' && /^-?\d+(?:\.\d+)?$/.test(trimmed)) ? Number(trimmed) : fromVal;
+        }
       } else if (attrVal !== undefined) {
         val = attrVal;
       }
@@ -880,6 +895,12 @@
     }
     if (speakText) {
       const speechOpts = {};
+      if (typeof g.speakLang === 'string' && g.speakLang.trim()) {
+        speechOpts.lang = g.speakLang.trim();
+      }
+      if (typeof g.speakRate === 'number' && Number.isFinite(g.speakRate)) {
+        speechOpts.rate = g.speakRate;
+      }
       if (g.speakRateVar && typeof this.engine.vars[g.speakRateVar] === 'number') {
         speechOpts.rate = this.engine.vars[g.speakRateVar];
       }
