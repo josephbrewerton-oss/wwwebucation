@@ -1,0 +1,157 @@
+<svg viewBox="0 0 800 480" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <linearGradient id="pa-bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0b1222" />
+      <stop offset="55%" stop-color="#0f172a" />
+      <stop offset="100%" stop-color="#111c34" />
+    </linearGradient>
+
+    <linearGradient id="pa-card-bg" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#16223a" />
+      <stop offset="100%" stop-color="#101a2e" />
+    </linearGradient>
+
+    <linearGradient id="pa-progress-grad" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#38bdf8" />
+      <stop offset="100%" stop-color="#34d399" />
+    </linearGradient>
+
+    <pattern id="pa-grid" width="32" height="32" patternUnits="userSpaceOnUse">
+      <path d="M 32 0 L 0 0 0 32" fill="none" stroke="#94a3b8" stroke-opacity="0.06" stroke-width="1" />
+    </pattern>
+  </defs>
+
+  <!-- Focused Slate Classroom Stage (high contrast for text & smartboard ink) -->
+  <rect width="800" height="480" fill="url(#pa-bg)" />
+  <rect width="800" height="480" fill="url(#pa-grid)" pointer-events="none" />
+
+  <!-- TOP HUD BAR -->
+  <rect x="0" y="0" width="800" height="46" fill="#080e1c" fill-opacity="0.94" />
+  <line x1="0" y1="45" x2="800" y2="45" stroke="#1e293b" stroke-width="1.5" />
+  <rect id="pa-progress-fill" x="0" y="43.5" width="133" height="2.5" fill="url(#pa-progress-grad)" />
+
+  <!-- Stage / Subject Breadcrumb & Counter -->
+  <text id="pa-meta-line" x="24" y="19" fill="#7dd3fc" font-size="10.2" font-weight="800" letter-spacing="0.6" font-family="sans-serif">KEY STAGE 2  &#8226;  SCIENCE  &#8226;  STATES OF MATTER</text>
+  <text id="pa-counter" x="24" y="36" fill="#cbd5e1" font-size="11" font-weight="700" font-family="sans-serif">Question 1 of 6  &#8226;  Interactive Practice Arena</text>
+
+  <!-- Score & Streak Badges -->
+  <g transform="translate(494, 9)" data-pedagogical="Live Practice Arena score (+10 stars on first correct answer).">
+    <rect x="0" y="0" width="86" height="28" rx="8" fill="#052e16" stroke="#22c55e" stroke-opacity="0.65" stroke-width="1.2" />
+    <text id="pa-score-text" x="43" y="18" text-anchor="middle" fill="#86efac" font-size="11.5" font-weight="800" font-family="sans-serif">&#9733; 0</text>
+  </g>
+  <g transform="translate(588, 9)" data-pedagogical="Consecutive correct answers streak.">
+    <rect x="0" y="0" width="86" height="28" rx="8" fill="#2e1a05" stroke="#f59e0b" stroke-opacity="0.65" stroke-width="1.2" />
+    <text id="pa-streak-text" x="43" y="18" text-anchor="middle" fill="#fde047" font-size="11.5" font-weight="800" font-family="sans-serif">Streak 0</text>
+  </g>
+
+  <!-- Read Question Aloud + BSL Trigger -->
+  <g id="btn-pa-speak" transform="translate(682, 9)" cursor="pointer" data-pedagogical="Read the active question and options aloud with synchronized BSL signing (Shortcut: R).">
+    <rect x="0" y="0" width="96" height="28" rx="8" fill="#0369a1" stroke="#38bdf8" stroke-width="1.2" />
+    <polygon points="14,9 14,19 22,14" fill="#fef08a" />
+    <text x="58" y="18" text-anchor="middle" fill="#ffffff" font-size="11" font-weight="800" font-family="sans-serif">Read (R)</text>
+  </g>
+
+  <!-- QUESTION PROMPT CARD -->
+  <g id="pa-question-card" data-pedagogical="Active National Curriculum diagnostic checkpoint. Use the player whiteboard pen (W) to underline key terms or sketch working.">
+    <rect x="24" y="56" width="752" height="104" rx="12" fill="url(#pa-card-bg)" stroke="#334155" stroke-width="1.5" />
+
+    <!-- Deck Tag -->
+    <text id="pa-deck-label" x="42" y="76" fill="#34d399" font-size="10.2" font-weight="800" letter-spacing="0.4" font-family="sans-serif">STATES OF MATTER &amp; PARTICLE THEORY</text>
+
+    <!-- Linked 60 FPS Simulator Launch Button (shown when question has a linked sim) -->
+    <g id="btn-pa-sim" transform="translate(596, 62)" cursor="pointer" data-pedagogical="Open the linked 60 FPS interactive simulation for this topic.">
+      <rect x="0" y="0" width="166" height="24" rx="6" fill="#0c4a6e" stroke="#38bdf8" stroke-width="1.2" />
+      <text id="pa-sim-label" x="83" y="15.5" text-anchor="middle" fill="#e0f2fe" font-size="10.2" font-weight="800" font-family="sans-serif">Open Linked Sim &#8594;</text>
+    </g>
+
+    <!-- 3 Wrapped Question Lines -->
+    <text id="pa-prompt-1" x="42" y="102" fill="#f8fafc" font-size="16" font-weight="800" font-family="sans-serif">Why does liquid water take the shape of its container,</text>
+    <text id="pa-prompt-2" x="42" y="124" fill="#f8fafc" font-size="16" font-weight="800" font-family="sans-serif">whereas ice retains a rigid fixed shape?</text>
+    <text id="pa-prompt-3" x="42" y="146" fill="#f8fafc" font-size="16" font-weight="800" font-family="sans-serif"></text>
+  </g>
+
+  <!-- 2x2 MULTIPLE CHOICE OPTION CARDS (Clickable + Keys 1-4 / A-D) -->
+  <!-- Option A (index 0) -->
+  <g id="opt-card-0" class="pa-option" data-opt="0" transform="translate(24, 172)" cursor="pointer" data-pedagogical="Answer Choice A (Shortcut: 1 or A).">
+    <rect id="opt-bg-0" x="0" y="0" width="368" height="76" rx="10" fill="#111c33" stroke="#334155" stroke-width="1.6" />
+    <circle id="opt-badge-0" cx="26" cy="38" r="14" fill="#1e293b" stroke="#38bdf8" stroke-width="1.2" />
+    <text id="opt-letter-0" x="26" y="42.5" text-anchor="middle" fill="#7dd3fc" font-size="12.5" font-weight="800" font-family="sans-serif">A</text>
+    <text id="opt-0-l1" x="50" y="33" fill="#f1f5f9" font-size="12.2" font-weight="700" font-family="sans-serif">Water particles can slide past each other,</text>
+    <text id="opt-0-l2" x="50" y="51" fill="#cbd5e1" font-size="12.2" font-weight="700" font-family="sans-serif">while ice particles vibrate in a fixed lattice</text>
+    <text id="opt-icon-0" x="348" y="43" text-anchor="middle" fill="#34d399" font-size="16" font-weight="800" font-family="sans-serif"></text>
+  </g>
+
+  <!-- Option B (index 1) -->
+  <g id="opt-card-1" class="pa-option" data-opt="1" transform="translate(408, 172)" cursor="pointer" data-pedagogical="Answer Choice B (Shortcut: 2 or B).">
+    <rect id="opt-bg-1" x="0" y="0" width="368" height="76" rx="10" fill="#111c33" stroke="#334155" stroke-width="1.6" />
+    <circle id="opt-badge-1" cx="26" cy="38" r="14" fill="#1e293b" stroke="#38bdf8" stroke-width="1.2" />
+    <text id="opt-letter-1" x="26" y="42.5" text-anchor="middle" fill="#7dd3fc" font-size="12.5" font-weight="800" font-family="sans-serif">B</text>
+    <text id="opt-1-l1" x="50" y="33" fill="#f1f5f9" font-size="12.2" font-weight="700" font-family="sans-serif">Ice particles are completely motionless</text>
+    <text id="opt-1-l2" x="50" y="51" fill="#cbd5e1" font-size="12.2" font-weight="700" font-family="sans-serif">with zero kinetic energy at any temperature</text>
+    <text id="opt-icon-1" x="348" y="43" text-anchor="middle" fill="#34d399" font-size="16" font-weight="800" font-family="sans-serif"></text>
+  </g>
+
+  <!-- Option C (index 2) -->
+  <g id="opt-card-2" class="pa-option" data-opt="2" transform="translate(24, 258)" cursor="pointer" data-pedagogical="Answer Choice C (Shortcut: 3 or C).">
+    <rect id="opt-bg-2" x="0" y="0" width="368" height="76" rx="10" fill="#111c33" stroke="#334155" stroke-width="1.6" />
+    <circle id="opt-badge-2" cx="26" cy="38" r="14" fill="#1e293b" stroke="#38bdf8" stroke-width="1.2" />
+    <text id="opt-letter-2" x="26" y="42.5" text-anchor="middle" fill="#7dd3fc" font-size="12.5" font-weight="800" font-family="sans-serif">C</text>
+    <text id="opt-2-l1" x="50" y="33" fill="#f1f5f9" font-size="12.2" font-weight="700" font-family="sans-serif">Water molecules are physically smaller</text>
+    <text id="opt-2-l2" x="50" y="51" fill="#cbd5e1" font-size="12.2" font-weight="700" font-family="sans-serif">and lighter than ice molecules</text>
+    <text id="opt-icon-2" x="348" y="43" text-anchor="middle" fill="#34d399" font-size="16" font-weight="800" font-family="sans-serif"></text>
+  </g>
+
+  <!-- Option D (index 3) -->
+  <g id="opt-card-3" class="pa-option" data-opt="3" transform="translate(408, 258)" cursor="pointer" data-pedagogical="Answer Choice D (Shortcut: 4 or D).">
+    <rect id="opt-bg-3" x="0" y="0" width="368" height="76" rx="10" fill="#111c33" stroke="#334155" stroke-width="1.6" />
+    <circle id="opt-badge-3" cx="26" cy="38" r="14" fill="#1e293b" stroke="#38bdf8" stroke-width="1.2" />
+    <text id="opt-letter-3" x="26" y="42.5" text-anchor="middle" fill="#7dd3fc" font-size="12.5" font-weight="800" font-family="sans-serif">D</text>
+    <text id="opt-3-l1" x="50" y="33" fill="#f1f5f9" font-size="12.2" font-weight="700" font-family="sans-serif">Ice particles are held together by gravity</text>
+    <text id="opt-3-l2" x="50" y="51" fill="#cbd5e1" font-size="12.2" font-weight="700" font-family="sans-serif">rather than intermolecular forces</text>
+    <text id="opt-icon-3" x="348" y="43" text-anchor="middle" fill="#34d399" font-size="16" font-weight="800" font-family="sans-serif"></text>
+  </g>
+
+  <!-- FEEDBACK / CLUE / RUBRIC TRAY -->
+  <g id="pa-feedback-tray" data-pedagogical="Immediate diagnostic feedback, teaching explanation, or guided clue.">
+    <rect id="pa-tray-bg" x="24" y="346" width="752" height="68" rx="10" fill="#0d172a" stroke="#1e293b" stroke-width="1.5" />
+    <text id="pa-tray-head" x="40" y="366" fill="#7dd3fc" font-size="10.2" font-weight="800" letter-spacing="0.5" font-family="sans-serif">READY  &#8226;  PRESS 1&#8211;4 OR A&#8211;D TO ANSWER  &#8226;  W FOR WHITEBOARD INK</text>
+    <text id="pa-tray-l1" x="40" y="385" fill="#e2e8f0" font-size="11.8" font-weight="600" font-family="sans-serif">Select an option above, press H for a clue, or click Read to hear the question with BSL signing.</text>
+    <text id="pa-tray-l2" x="40" y="402" fill="#cbd5e1" font-size="11.5" font-weight="600" font-family="sans-serif"></text>
+  </g>
+
+  <!-- BOTTOM INTERACTIVE CONTROL DOCK -->
+  <g id="pa-dock" transform="translate(0, 426)">
+    <!-- Prev -->
+    <g id="btn-pa-prev" transform="translate(24, 0)" cursor="pointer" data-pedagogical="Go to previous question (Shortcut: Left Arrow).">
+      <rect x="0" y="0" width="94" height="36" rx="8" fill="#1e293b" stroke="#475569" stroke-width="1.3" />
+      <text x="47" y="22.5" text-anchor="middle" fill="#f1f5f9" font-size="11.5" font-weight="800" font-family="sans-serif">&#8592; Prev</text>
+    </g>
+
+    <!-- Next -->
+    <g id="btn-pa-next" transform="translate(126, 0)" cursor="pointer" data-pedagogical="Advance to next question (Shortcut: Right Arrow).">
+      <rect id="btn-pa-next-bg" x="0" y="0" width="102" height="36" rx="8" fill="#0369a1" stroke="#38bdf8" stroke-width="1.4" />
+      <text x="51" y="22.5" text-anchor="middle" fill="#ffffff" font-size="11.5" font-weight="800" font-family="sans-serif">Next &#8594;</text>
+    </g>
+
+    <!-- Shuffle -->
+    <g id="btn-pa-shuffle" transform="translate(236, 0)" cursor="pointer" data-pedagogical="Jump to a random question from the active filter.">
+      <rect x="0" y="0" width="96" height="36" rx="8" fill="#1e293b" stroke="#475569" stroke-width="1.3" />
+      <text x="48" y="22.5" text-anchor="middle" fill="#e2e8f0" font-size="11.2" font-weight="800" font-family="sans-serif">Shuffle</text>
+    </g>
+
+    <!-- Clue Toggle -->
+    <g id="btn-pa-hint" transform="translate(342, 0)" cursor="pointer" data-pedagogical="Toggle guided clue without revealing the answer (Shortcut: H).">
+      <rect id="btn-pa-hint-bg" x="0" y="0" width="94" height="36" rx="8" fill="#1e293b" stroke="#64748b" stroke-width="1.3" />
+      <text id="btn-pa-hint-txt" x="47" y="22.5" text-anchor="middle" fill="#fde047" font-size="11.2" font-weight="800" font-family="sans-serif">Clue (H)</text>
+    </g>
+
+    <!-- Read Explanation / Feedback -->
+    <g id="btn-pa-read-fb" transform="translate(444, 0)" cursor="pointer" data-pedagogical="Read the clue or explanation aloud with BSL signing.">
+      <rect x="0" y="0" width="128" height="36" rx="8" fill="#1e293b" stroke="#38bdf8" stroke-opacity="0.65" stroke-width="1.3" />
+      <text id="btn-pa-read-fb-txt" x="64" y="22.5" text-anchor="middle" fill="#bae6fd" font-size="11" font-weight="800" font-family="sans-serif">Speak Explanation</text>
+    </g>
+
+    <!-- Keyboard Shortcut Reference -->
+    <text x="774" y="22" text-anchor="end" fill="#94a3b8" font-size="10" font-weight="700" font-family="sans-serif">1&#8211;4 / A&#8211;D Answer &#8226; &#8592;/&#8594; Step &#8226; W Ink</text>
+  </g>
+</svg>

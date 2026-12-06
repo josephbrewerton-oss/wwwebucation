@@ -1,7 +1,7 @@
 {
   "version": "1.0.0",
-  "compositeHash": "198de3078416",
-  "generatedAt": "2026-12-06T08:20:05.025Z",
+  "compositeHash": "dc8d5a63a7c1",
+  "generatedAt": "2026-12-06T08:57:36.523Z",
   "files": {
     "nano-map.ast": "568a99c10f2f08b8",
     "manifest.json": "5b581a737ccec74d",
@@ -14,7 +14,7 @@
     "player/player-ui-controls.js": "5fc004922ffed6bc",
     "player/player-ui-events.js": "343b3eb4339c75ed",
     "player/player-ui.js": "63338e049a8d9f23",
-    "player/ast-registry.js": "e9a23ccdede45073",
+    "player/ast-registry.js": "e23ed9d4dd085b4d",
     "player/ast-registry-fallbacks.js": "9e40ac9a7eda9b33",
     "player/ast-profiler.js": "93e47cedf10f067e",
     "player/ast-audio-speech.js": "2297de54da6d41cd",
@@ -24,7 +24,7 @@
     "player/ast-parser.js": "4066c8c3a73d45c8",
     "player/ast-3d.js": "8e4649282dfed526",
     "player/ast-bridge-playback.js": "fda68df84330caa5",
-    "player/ast-bridge-cartridge.js": "c264f5d6dcc5e1d6",
+    "player/ast-bridge-cartridge.js": "84e6dd5f823cc458",
     "player/ast-bridge-telemetry.js": "afde2db7cb609634",
     "player/ast-bridge.js": "7bc9e8b591de78e0",
     "player/ast-exporter.js": "38ddb1fe4e1806cb",
