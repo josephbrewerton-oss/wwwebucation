@@ -1,9 +1,9 @@
 {
   "version": "1.0.0",
   "issuer": "St Joseph's Catholic Primary School Curriculum Authority",
-  "generatedAt": "2026-12-06T10:57:36.763Z",
-  "totalCartridges": 83,
-  "masterChecksum": "14d0423d0d2c5496ad25b17b3197703492672da16884a82cf36da08141a1e041",
+  "generatedAt": "2026-12-06T11:55:48.867Z",
+  "totalCartridges": 84,
+  "masterChecksum": "d74720bd5ae121a276caf8212ee8c77f81e9c7236077793e35dfcdd2f89c4b2e",
   "cartridges": {
     "acid-alkali-titration": {
       "id": "acid-alkali-titration",
@@ -947,6 +947,22 @@
       "tier": "native",
       "authority": "St Joseph's Catholic Primary School Curriculum Authority",
       "seal": "fbcffb08c7e2d8209c16aaa29a2cedf0ace0351af7613c30c9c4cbe7d95f51b0",
+      "certified": true
+    },
+    "power-grid": {
+      "id": "power-grid",
+      "title": "National Power Grid & Renewables Balancer",
+      "stage": "KS2/KS3/KS4 SCIENCE & GEOGRAPHY",
+      "type": "Sim",
+      "astSha256": "3c7a6a79e2d5f3ec0bfa1260d5225fe91466fa16dfd8a780c5cd699340773e80",
+      "svgSha256": "663cbb0e0a9aac129c9d284f4730e77ca20b3276a66bafe78995a7f0fa5ce91d",
+      "astbSha256": "0c956e1864c8cd02dcdc6e9204d19c8bde7d3738123a1f3ba1f89dca63f9c117",
+      "astbBytes": 20472,
+      "astBytes": 23275,
+      "svgBytes": 29332,
+      "tier": "native",
+      "authority": "St Joseph's Catholic Primary School Curriculum Authority",
+      "seal": "5bcdd1bc2f00eead9c8e14fcea7fb4ec9c7458bc9bc9b3cc4c60c6935eef5805",
       "certified": true
     },
     "practice-arena": {
