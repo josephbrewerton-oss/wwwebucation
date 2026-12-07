@@ -1,6 +1,6 @@
 ;; Cartridge: Jacob's Ladder of Prime Bricks (jacobs-ladder-primes)
 ;; Stage: KS2/KS3 MATHEMATICS | Mode: Sim | Skills: declarative-gestures
-;; Remix: vars=[sigma, tHeight, zeroHarmonics, brickSpin] | checkpoints=1 | zero-js .astb compatible
+;; Remix: vars=[sigma, tHeight, zeroHarmonics, brickSpin] | checkpoints=3 | zero-js .astb compatible
 (:scene
   :id "jacobs-ladder-primes"
   :title "Jacob's Ladder of Prime Bricks"
@@ -50,23 +50,35 @@
   (:keyframes (
     (:t 0.00 :title "The Critical Strip" :rule "All non-trivial Riemann zeta zeros sit inside 0 < σ < 1, centered on the σ = 0.5 Critical Line.")
     (:t 0.35 :title "Jacob's Ladder of Zeros" :rule "The 15 zeta-zero rungs act like musical harmonics governing prime brick rhythm.")
-    (:t 0.70 :title "Prime Staircase π(x) & Li(x)" :rule "Keeping σ = 0.5 locks the prime brick staircase tightly to the smooth Li(x) ramp.")
-    (:t 1.00 :title "Lean Formalization (Nov 2026)" :rule "A ~17M-line Lean formalization was announced Nov 2026 (under mathematical review); every zero on σ = 0.5 guarantees optimal O(√x) prime error bounds.")
+    (:t 0.68 :title "Prime Gaps & Guth–Maynard Bound" :rule "Keeping σ = 0.5 locks π(x) within O(√x) of Li(x); Guth–Maynard's 30/13 zero-density breakthrough tightened short-interval primes to x^(17/30).")
+    (:t 1.00 :title "Lean 4 Verification (Nov 2026)" :rule "Alpöge's Nov 2026 Lean 4 proof of RH & GRH passed independent Mathlib kernel checks (Nov 21–22) and was condensed from ~17M to ~76k–300k lines (Nov 25).")
   ))
 
   (:subtitles (
-    (:start 0.00 :end 0.35 :en "Welcome to Jacob's Ladder of Prime Bricks! Drag the spinning brick off σ = 0.5 to see prime harmonics wobble." :es "¡Bienvenido a la Escalera de Jacob de los Ladrillos Primos! Arrastra el bloque fuera de σ = 0.5 para ver oscilar los primos.")
-    (:start 0.35 :end 0.70 :en "Each glowing green rung is a Riemann zeta zero on the Critical Line, tuning the rhythm of indivisible prime bricks." :es "Cada peldaño verde brillante es un cero de la función zeta en la línea crítica σ = 0.5.")
-    (:start 0.70 :end 1.00 :en "Lock the brick on σ = 0.5 and climb to at least 10 zero harmonics to complete the Riemann mastery challenge!" :es "¡Bloquea el ladrillo en σ = 0.5 y activa al menos 10 armónicos para completar el desafío!")
+    (:start 0.00 :end 0.35 :en "Welcome to Jacob's Ladder of Prime Bricks! Drag the brick or use ←/→ keys to drift off σ = 0.5 and watch prime harmonics wobble." :es "¡Bienvenido a la Escalera de Jacob! Arrastra el bloque o usa ←/→ para salir de σ = 0.5 y ver oscilar los primos.")
+    (:start 0.35 :end 0.70 :en "Each glowing green rung is a Riemann zeta zero on the Critical Line; use ↑/↓ or tap rungs to tune the rhythm of primes." :es "Cada peldaño verde es un cero de zeta en la línea crítica; usa ↑/↓ o toca los peldaños para afinar el ritmo.")
+    (:start 0.70 :end 1.00 :en "Press [C] to snap onto σ = 0.5 and climb to 10+ rungs to master the Critical Line—now kernel-checked in Lean 4!" :es "¡Pulsa [C] para fijar σ = 0.5 y sube a 10+ peldaños para dominar la línea crítica, verificada en Lean 4!")
   ))
 
   (:interactive (
-    (:checkpoint :t 0.50
+    (:checkpoint :t 0.35
       :title "Lock the Critical Line"
-      :prompt "Lock the spinning brick onto the σ = 0.5 Critical Line and activate at least 10 Jacob's Ladder zeta-zero rungs."
+      :prompt "Lock the spinning brick onto the σ = 0.5 Critical Line (drag or press [C]) and activate at least 10 Jacob's Ladder zeta-zero rungs."
       :pass-expr "(and (< (abs (- sigma 0.5)) 0.015) (>= zeroHarmonics 10))"
       :hold-duration 1.0
       :explanation "With σ locked at 0.5 and 10+ zeta-zero harmonics active, every non-trivial zero contributes pure harmonic balance, keeping the prime staircase π(x) aligned to Li(x).")
+    (:checkpoint :t 0.68
+      :prompt "If a non-trivial Riemann zeta zero sat off the Critical Line at σ = 0.75 instead of σ = 0.5, what would happen to the prime-count error |π(x) − Li(x)|?"
+      :options ("It would worsen from O(√x) to O(x^0.75), allowing much larger prime-count swings" "Prime numbers would stop existing above 100" "The prime error would drop to exactly zero")
+      :answer 0
+      :on-wrong ((1 "Euclid proved there are infinitely many primes regardless of zero locations — off-line zeros widen prime-distribution oscillations.") (2 "Watch the top-right badge as you drag σ away from 0.5: the exponent climbs from 0.5 (√x) to max(σ, 1−σ)!"))
+      :explanation "By Riemann's explicit formula, any zero at real part σ drives oscillations of size O(x^σ). That is why zero-density milestones like Guth–Maynard's 30/13 bound (short-interval primes in x^(17/30)) matter so much.")
+    (:checkpoint :t 0.92
+      :prompt "In November 2026, independent Lean 4 kernels checked Levent Alpöge's formalization of the Riemann Hypothesis with zero errors (later condensed from ~17M to ~76k–300k lines). Why are mathematicians still actively studying it?"
+      :options ("A kernel proves logical validity, but mathematicians also seek compact human-readable insight and explanations" "Lean 4 can only check primes smaller than 29" "Formal computer-checked proofs cannot verify theorems about infinite sets")
+      :answer 0
+      :on-wrong ((1 "Lean 4 verifies universal symbolic proofs across all numbers, not finite brute-force tables.") (2 "Proof assistants like Lean 4 routinely verify theorems over infinite sets via formal logic kernels."))
+      :explanation "Independent kernel verification confirms every logical step matches Mathlib's statement without banned axioms, while condensing and distilling the proof into human-readable mathematics remains vital for deeper understanding.")
   ))
 
   (:gestures (
@@ -100,6 +112,12 @@
     (:clickable :target "#ladder-rung-group-12" (:seq (:set-var "tHeight" :val 59.35) (:set-var "zeroHarmonics" :val 13) (:tone "880.00")))
     (:clickable :target "#ladder-rung-group-13" (:seq (:set-var "tHeight" :val 60.83) (:set-var "zeroHarmonics" :val 14) (:tone "987.77")))
     (:clickable :target "#ladder-rung-group-14" (:seq (:set-var "tHeight" :val 65.11) (:set-var "zeroHarmonics" :val 15) (:tone "1046.50")))
+    ;; Keyboard Shortcuts (Accessible & Smartboard Friendly)
+    (:key :code "ArrowLeft"  :step-var "sigma" :delta -0.02 :min 0.1 :max 0.9)
+    (:key :code "ArrowRight" :step-var "sigma" :delta 0.02  :min 0.1 :max 0.9)
+    (:key :code "ArrowUp"    :step-var "zeroHarmonics" :delta 1  :min 0 :max 15 :tone "659.25")
+    (:key :code "ArrowDown"  :step-var "zeroHarmonics" :delta -1 :min 0 :max 15 :tone "392.00")
+    (:key :code "KeyC"       :set-var  "sigma" :val 0.5 :tone "523.25")
   ))
 
   (:bindings (

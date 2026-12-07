@@ -584,7 +584,7 @@ export const PRESET_OPTIONS: ScenePresetOption[] = [
     "mount": "/curriculum/mathematics/jacobs-ladder-primes",
     "section": "Mathematics & Geometry",
     "hasCheckpoints": true,
-    "checkpointCount": 1
+    "checkpointCount": 3
   },
   {
     "id": "calculus-curves",
