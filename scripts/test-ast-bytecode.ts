@@ -357,7 +357,7 @@ async function runTests() {
   assert(splineIdxExprs.length === 6, `All 18 DNA rungs share exactly 6 deduplicated splineIndex expressions (found ${splineIdxExprs.length})`);
 
   // Verify OP_CAMERA (0x80) and OP_3D_LINE (0x33) emit zero JSON.parse during non-ext hydration
-  const dnaCoreBin = compileAstTextToBytecode(dnaAstText);
+  const dnaCoreBin = compileAstTextToBytecode(dnaAstText, { completeBinary: false });
   const origJsonParse = JSON.parse;
   let jsonParseCalls = 0;
   (JSON as any).parse = (...args: any[]) => {

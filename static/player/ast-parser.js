@@ -631,8 +631,13 @@
         if (when) entry.when = when;
         bindings.push(entry);
       } else {
+        const textExpr = extractQuoted(headerBlock, 'text');
         if (target && attr && expr) {
           const entry = { type: '2d-attr', target, attr, expr };
+          if (when) entry.when = when;
+          bindings.push(entry);
+        } else if (target && textExpr) {
+          const entry = { type: '2d-attr', target, attr: 'textContent', expr: textExpr };
           if (when) entry.when = when;
           bindings.push(entry);
         }

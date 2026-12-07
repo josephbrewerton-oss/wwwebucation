@@ -15,7 +15,6 @@
   (:gestures (
     (:trackball :target "#stage-svg" :yaw-var "cameraYaw")
     (:draggable :target "#pointer-hand" :axis "xy" :min -120 :max 120)
-    (:draggable :target "#orbit-control-dot" :axis "x" :min -180 :max 180 :var "cameraYaw")
     (:key :code "ArrowRight" :step-var "cameraYaw" :delta 8 :min -180 :max 180)
     (:key :code "ArrowLeft" :step-var "cameraYaw" :delta -8 :min -180 :max 180)
     (:key :code "ArrowUp" :step-var "speed" :delta 0.1 :min 0.2 :max 2.0)

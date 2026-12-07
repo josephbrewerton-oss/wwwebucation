@@ -544,7 +544,7 @@ export const PRESET_OPTIONS: ScenePresetOption[] = [
     "mount": "/curriculum/mathematics/pythagoras",
     "section": "Mathematics & Geometry",
     "hasCheckpoints": true,
-    "checkpointCount": 3
+    "checkpointCount": 4
   },
   {
     "id": "algebra-balance",

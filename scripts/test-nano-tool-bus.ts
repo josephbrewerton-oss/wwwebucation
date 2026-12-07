@@ -334,18 +334,68 @@ async function main() {
     `verify_cartridge compiled & dry-ran electronic-project-lab.ast (${labRep?.astbBytes} B .astb, :rotatable preserved, both lab goals passed)`
   );
 
+  const pythAst = fs.readFileSync(path.join(process.cwd(), 'static', 'cartridges', 'pythagoras.ast'), 'utf8');
+  const pythSvg = fs.readFileSync(path.join(process.cwd(), 'static', 'cartridges', 'pythagoras.svg'), 'utf8');
+  const pythVerify = await invokeNanoTool(
+    {
+      tool: 'verify_cartridge',
+      args: {
+        testCases: [
+          { label: 'Default 3-4-5', vars: { sideA: 3, sideB: 4 }, expectPass: false },
+          { label: '5-12-13 Larger Triple', vars: { sideA: 5, sideB: 12 }, expectPass: true },
+          { label: '4-4 Isosceles 45-45-90', vars: { sideA: 4, sideB: 4 }, expectPass: true },
+        ],
+      },
+    },
+    { astText: pythAst, svgText: pythSvg }
+  );
+  const pythRep = pythVerify.data as any;
+  assert(
+    pythVerify.ok &&
+      pythRep?.missingTargets?.length === 0 &&
+      pythRep?.warnings?.length === 0 &&
+      pythRep?.counts?.goalCheckpoints === 2 &&
+      pythRep?.simulations?.[2]?.checkpoints?.[0]?.passed === true &&
+      pythRep?.simulations?.[3]?.checkpoints?.[1]?.passed === true,
+    `verify_cartridge compiled & dry-ran pythagoras.ast (${pythRep?.astbBytes} B .astb, 0 warnings, both lab goals passed)`
+  );
+
   const missingIdVerify = await invokeNanoTool(
     { tool: 'verify_cartridge' },
     {
       astText: `(:scene :id "broken" :title "Broken Target" :stage "TEST" :duration 5.0
+        (:gestures ((:clickable :target "#ghost-handle" :set-var "x" :val 1)))
         (:bindings ((:target "#does-not-exist" :text "(str 'hi')")))
       )`,
       svgText: baseSimSvg,
     }
   );
   assert(
-    !missingIdVerify.ok && ((missingIdVerify.data as any)?.missingTargets || []).includes('#does-not-exist'),
-    'verify_cartridge catches missing SVG target IDs referenced by bindings'
+    !missingIdVerify.ok &&
+      ((missingIdVerify.data as any)?.missingTargets || []).includes('#does-not-exist') &&
+      ((missingIdVerify.data as any)?.missingTargets || []).includes('#ghost-handle'),
+    'verify_cartridge catches missing SVG target IDs referenced by both bindings and gestures'
+  );
+
+  const quotedWindowVerify = await invokeNanoTool(
+    { tool: 'verify_cartridge' },
+    {
+      astText: `;; Cartridge: Quoted Caption Check (quoted-window)
+;; Stage: TEST | Mode: Sim
+;; Remix: vars=[] | checkpoints=0 | zero-js .astb
+(:scene :id "quoted-window" :title "Quoted Caption" :stage "TEST" :duration 5.0
+  (:bindings (
+    (:target "#lbl-title" :text "(str 'Look through Juliet’s window.')")
+  ))
+)`,
+      svgText: baseSimSvg,
+    }
+  );
+  assert(
+    quotedWindowVerify.ok &&
+      atomRep?.counts?.gestures >= 20 &&
+      (dnaVerify.data as any)?.counts?.gestures >= 18,
+    'verify_cartridge ignores English words inside string literals and preserves all browser-compiled gestures'
   );
 
   const inlineJsVerify = await invokeNanoTool(

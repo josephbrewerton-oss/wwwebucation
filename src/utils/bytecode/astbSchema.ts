@@ -363,4 +363,5 @@ export interface AstBytecodeCompileOptions {
   idOverride?: string;
   titleOverride?: string;
   stageOverride?: string;
+  completeBinary?: boolean;
 }

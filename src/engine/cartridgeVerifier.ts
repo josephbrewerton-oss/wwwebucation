@@ -323,6 +323,18 @@ function evalLispNode(
           return Math.cos(toNum(vals[0]));
         case 'tan':
           return Math.tan(toNum(vals[0]));
+        case 'asin':
+          return Math.asin(Math.max(-1, Math.min(1, toNum(vals[0]))));
+        case 'acos':
+          return Math.acos(Math.max(-1, Math.min(1, toNum(vals[0]))));
+        case 'atan':
+          return Math.atan(toNum(vals[0]));
+        case 'atan2':
+          return Math.atan2(toNum(vals[0]), toNum(vals[1]));
+        case 'exp':
+          return Math.exp(toNum(vals[0]));
+        case 'log':
+          return Math.log(Math.max(1e-12, toNum(vals[0])));
         case 'min':
           return Math.min(...vals.map(toNum));
         case 'max':
@@ -445,11 +457,34 @@ function collectDynamicPrefixes(scene: BytecodeCompiledScene): string[] {
   return prefixes;
 }
 
+function stripQuotedLiterals(expr: string): string {
+  let out = '';
+  let i = 0;
+  while (i < expr.length) {
+    const ch = expr[i];
+    if (ch === '"' || ch === "'") {
+      const q = ch;
+      out += ' ';
+      i++;
+      while (i < expr.length && expr[i] !== q) {
+        if (expr[i] === '\\' && i + 1 < expr.length) i += 2;
+        else i++;
+      }
+      if (i < expr.length) i++;
+    } else {
+      out += ch;
+      i++;
+    }
+  }
+  return out;
+}
+
 function scanSceneExpressionsForForbiddenJs(scene: BytecodeCompiledScene, errors: string[]): void {
   const check = (label: string, expr: unknown) => {
     if (typeof expr !== 'string' || !expr.trim()) return;
+    const codeOnly = stripQuotedLiterals(expr);
     for (const pat of FORBIDDEN_EXPR_PATTERNS) {
-      if (pat.re.test(expr)) {
+      if (pat.re.test(codeOnly)) {
         errors.push(`Forbidden ${pat.label} in ${label}`);
       }
     }
@@ -657,20 +692,29 @@ export function verifyCartridge(options: VerifyCartridgeOptions): CartridgeVerif
     const dynamicPrefixes = collectDynamicPrefixes(scene);
     const runtimeBuiltins = new Set(['#stage-svg', '#scene-root', '#annotation-ink-root']);
     const seenMissing = new Set<string>();
-    for (const b of scene.bindings || []) {
-      const target = typeof b?.target === 'string' ? b.target.trim() : '';
-      if (!target.startsWith('#') || target.includes('{{')) continue;
-      if (runtimeBuiltins.has(target)) continue;
-      if (dynamicPrefixes.some((p) => target.startsWith(p))) continue;
-      const bareId = target.slice(1);
-      if (!svgIdSet.has(bareId) && !seenMissing.has(target)) {
-        seenMissing.add(target);
-        missingTargets.push(target);
+    const checkTargetSelector = (rawTarget: unknown) => {
+      const target = typeof rawTarget === 'string' ? rawTarget.trim() : '';
+      if (!target.startsWith('#') || target.includes('{{')) return;
+      // Extract leading #id root from compound CSS selectors (e.g. "#btn-sa-large rect" -> "#btn-sa-large")
+      const rootMatch = target.match(/^#([a-zA-Z_][a-zA-Z0-9_:-]*)/);
+      if (!rootMatch) return;
+      const rootTarget = `#${rootMatch[1]}`;
+      if (runtimeBuiltins.has(rootTarget)) return;
+      if (dynamicPrefixes.some((p) => rootTarget.startsWith(p))) return;
+      if (!svgIdSet.has(rootMatch[1]) && !seenMissing.has(rootTarget)) {
+        seenMissing.add(rootTarget);
+        missingTargets.push(rootTarget);
       }
+    };
+    for (const b of scene.bindings || []) {
+      checkTargetSelector(b?.target);
+    }
+    for (const g of scene.gestures || []) {
+      checkTargetSelector(g?.target);
     }
     if (missingTargets.length > 0) {
       errors.push(
-        `Missing ${missingTargets.length} SVG target ID(s) referenced by bindings: ${missingTargets.slice(0, 8).join(', ')}${missingTargets.length > 8 ? '…' : ''}`
+        `Missing ${missingTargets.length} SVG target ID(s) referenced by bindings/gestures: ${missingTargets.slice(0, 8).join(', ')}${missingTargets.length > 8 ? '…' : ''}`
       );
     }
   } else {

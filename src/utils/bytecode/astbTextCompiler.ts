@@ -743,6 +743,60 @@ export function compileAstTextToBytecode(astText: string, options?: AstBytecodeC
     }
   }
 
+  // Fallback: extract (:q ...) / (:question ...) blocks (e.g. oak-data-* cartridges) when no :checkpoint entries exist
+  if (checkpoints.length === 0) {
+    const nonQuestAst = extractSexprBlocks(astText, ':quests').reduce((acc, qb) => acc.replace(qb, ''), astText);
+    const qEntryBlocks = extractSexprBlocks(nonQuestAst, ':q').concat(extractSexprBlocks(nonQuestAst, ':question'));
+    if (qEntryBlocks.length > 0) {
+      const count = qEntryBlocks.length;
+      const dur = Math.max(12.0, count * 3.0);
+      qEntryBlocks.forEach((qText, qIdx) => {
+        const qPrompt = extractQuoted(qText, 'prompt') || extractQuoted(qText, 'q') || '';
+        const qAnsMatch = qText.match(/:answer\s+(\d+)/i) || qText.match(/:ans\s+(\d+)/i);
+        const qExplanation = extractQuoted(qText, 'explanation') || extractQuoted(qText, 'hint') || '';
+        const qOpts: string[] = [];
+        const optTagIdx = qText.search(/:options\b/i);
+        if (optTagIdx !== -1) {
+          const startParen = qText.indexOf('(', optTagIdx);
+          if (startParen !== -1) {
+            let depth = 0;
+            let inStr = false;
+            let endParen = -1;
+            for (let i = startParen; i < qText.length; i++) {
+              const ch = qText[i];
+              if (ch === '"' && (i === 0 || qText[i - 1] !== '\\')) inStr = !inStr;
+              else if (!inStr) {
+                if (ch === '(') depth++;
+                else if (ch === ')') {
+                  depth--;
+                  if (depth === 0) { endParen = i; break; }
+                }
+              }
+            }
+            if (endParen !== -1) {
+              const inside = qText.slice(startParen + 1, endParen);
+              const optRegex = /"((?:[^"\\]|\\.)*)"/g;
+              let om: RegExpExecArray | null;
+              while ((om = optRegex.exec(inside)) !== null) {
+                qOpts.push(om[1].replace(/\\"/g, '"'));
+              }
+            }
+          }
+        }
+        if (qPrompt) {
+          checkpoints.push({
+            t: parseFloat((((qIdx + 1) / (count + 1)) * dur).toFixed(2)),
+            title: `Question ${qIdx + 1} of ${count}`,
+            prompt: qPrompt,
+            options: qOpts.length > 0 ? qOpts : ['Correct', 'Incorrect'],
+            answer: qAnsMatch ? parseInt(qAnsMatch[1], 10) : 0,
+            explanation: qExplanation,
+          });
+        }
+      });
+    }
+  }
+
   // Scopes (:scope :target "#id" :x-expr "..." :y-expr "..." :samples 96 :x-range (0 30) :y-range (0 100))
   const scopes: AstScopeConfig[] = [];
   const scopeBlocks = extractSexprBlocks(astText, ':scope');
@@ -925,7 +979,8 @@ export function compileAstTextToBytecode(astText: string, options?: AstBytecodeC
     const isKey = /^\(\s*:(?:key|on-key)\b/i.test(gText);
     const isHoldable = /^\(\s*:holdable\b/i.test(gText);
     const isHoverable = /^\(\s*:(?:hoverable|on-hover)\b/i.test(gText);
-    if (!isDraggable && !isTrackball && !isRotatable && !isClickable && !isKey && !isHoldable && !isHoverable) continue;
+    const isInteractive = /^\(\s*:interactive\b/i.test(gText);
+    if (!isDraggable && !isTrackball && !isRotatable && !isClickable && !isKey && !isHoldable && !isHoverable && !isInteractive) continue;
     const nestedForms = extractChildFormsTs(gText);
     const steps = nestedForms.map(parseStepTs).filter(Boolean);
     let hdr = gText;
@@ -990,7 +1045,7 @@ export function compileAstTextToBytecode(astText: string, options?: AstBytecodeC
     const attrName = extractQuoted(body, 'attr');
     const cxVal = parseGestureValTs(body, 'cx');
     const cyVal = parseGestureValTs(body, 'cy');
-    const gType = isTrackball ? 'trackball' : (isRotatable ? 'rotatable' : (isKey ? 'key' : (isHoverable ? 'hoverable' : (isClickable ? 'clickable' : (isHoldable ? 'holdable' : 'draggable')))));
+    const gType = isTrackball ? 'trackball' : (isRotatable ? 'rotatable' : (isKey ? 'key' : (isHoverable ? 'hoverable' : (isInteractive ? 'interactive' : (isClickable ? 'clickable' : (isHoldable ? 'holdable' : 'draggable'))))));
     const isExplicitEventGesture = /^\(\s*:(?:on-click|on-key|hoverable|on-hover|holdable|rotatable)\b/i.test(gText);
     if (isExplicitEventGesture || steps.length > 0 || holdVar || holdDelayMs !== undefined || repeatMs !== undefined || rate !== undefined || hoverVar || pressVar || activeVar || hitTarget || stateButton || bubble || action || timelineId || frameLabel || onVal !== undefined || offVal !== undefined) hasRichGestures = true;
     const resolvedHold = (isHoldable || holdRaw === true || Boolean(holdVar) || repeatMs !== undefined)
@@ -1080,13 +1135,13 @@ export function compileAstTextToBytecode(astText: string, options?: AstBytecodeC
   const varBlocks = extractSexprBlocks(astText, ':var');
   varBlocks.forEach(vb => {
     const vName = extractSlot(vb, /:name\s+"([^"]+)"/i);
-    const rawValMatch = vb.match(/:val\s+([\d\.\-]+|"([^"]+)"|true|false)/i);
+    const rawValMatch = vb.match(/:(?:val|initial)\s+([\d\.\-]+|"((?:[^"\\]|\\.)*)"|true|false)/i);
     if (!vName || !rawValMatch) return;
     const rawVal = rawValMatch[1];
     let val: any = 0;
     if (rawVal === 'true') val = true;
     else if (rawVal === 'false') val = false;
-    else if (rawVal.startsWith('"')) val = rawValMatch[2] || '';
+    else if (rawVal.startsWith('"')) val = (rawValMatch[2] || '').replace(/\\"/g, '"');
     else val = parseFloat(rawVal);
 
     const minStr = extractSlot(vb, /:min\s+([\d\.\-]+)/i);
@@ -1115,14 +1170,14 @@ export function compileAstTextToBytecode(astText: string, options?: AstBytecodeC
 
   // Flat var regex fallback
   if (Object.keys(vars).length === 0) {
-    const varRegex = /\(:var\s+:name\s+"([^"]+)"\s+:val\s+([\d\.\-]+|"([^"]+)"|true|false)/gi;
+    const varRegex = /\(:var\s+:name\s+"([^"]+)"\s+:(?:val|initial)\s+([\d\.\-]+|"((?:[^"\\]|\\.)*)"|true|false)/gi;
     let vm: RegExpExecArray | null;
     while ((vm = varRegex.exec(astText)) !== null) {
       const vName = vm[1];
       const rawVal = vm[2];
       if (rawVal === 'true') vars[vName] = true;
       else if (rawVal === 'false') vars[vName] = false;
-      else if (rawVal.startsWith('"')) vars[vName] = vm[3];
+      else if (rawVal.startsWith('"')) vars[vName] = (vm[3] || '').replace(/\\"/g, '"');
       else vars[vName] = parseFloat(rawVal);
     }
   }
@@ -1738,6 +1793,72 @@ export function compileAstTextToBytecode(astText: string, options?: AstBytecodeC
     });
   });
 
+  // Particle Emitters (:emitters / :emitter / :particle-pool)
+  const emitters: Array<any> = [];
+  const emitterContainerBlocks = extractSexprBlocks(astText, ':emitters');
+  const emitterBlocks = emitterContainerBlocks.length > 0
+    ? extractSexprBlocks(emitterContainerBlocks[0], ':emitter').concat(extractSexprBlocks(emitterContainerBlocks[0], ':particle-pool'))
+    : extractSexprBlocks(astText, ':emitter').concat(extractSexprBlocks(astText, ':particle-pool'));
+  emitterBlocks.forEach((emText) => {
+    const emId = extractSlot(emText, /:id\s+"([^"]+)"/i) || extractSlot(emText, /:id\s+([^\s\)]+)/i) || `emitter_${emitters.length + 1}`;
+    const count = parseInt(extractSlot(emText, /:count\s+(\d+)/i) || '80', 10);
+    const speed = parseFloat(extractSlot(emText, /:speed\s+([\d\.\-]+)/i) || '120');
+    const radius = parseFloat(extractSlot(emText, /:radius\s+([\d\.]+)/i) || '4');
+    const gravity = parseFloat(extractSlot(emText, /:gravity\s+([\d\.\-]+)/i) || '0');
+    const fill = extractSlot(emText, /:fill\s+"([^"]+)"/i) || '#38bdf8';
+    const wrapMode = extractSlot(emText, /:wrapMode\s+"([^"]+)"/i) || 'bounce';
+    const boundsEl = extractSlot(emText, /:boundsElement\s+"([^"]+)"/i) || extractSlot(emText, /:boundsElement\s+([^\s\)]+)/i);
+    const emRestStr = extractSlot(emText, /:(?:restitution|bounce)\s+([\d\.]+)/i);
+    const emFricStr = extractSlot(emText, /:friction\s+([\d\.]+)/i);
+    const emSubStr = extractSlot(emText, /:substeps\s+(\d+)/i);
+    const speedExpr = extractQuoted(emText, 'speed-expr') || extractQuoted(emText, 'speedExpr') || null;
+    const countExpr = extractQuoted(emText, 'count-expr') || extractQuoted(emText, 'countExpr') || null;
+    const phaseExpr = extractQuoted(emText, 'phase-expr') || extractQuoted(emText, 'phaseExpr') || null;
+    const clampXExpr = extractQuoted(emText, 'clamp-x-expr') || extractQuoted(emText, 'clampXExpr') || null;
+    const placeholderSelector = extractQuoted(emText, 'placeholder-selector') || extractQuoted(emText, 'placeholderSelector') || null;
+    const liquidMinYStr = extractSlot(emText, /:liquid-min-y\s+([\d\.\-]+)/i);
+    const liquidMinY = liquidMinYStr !== null ? parseFloat(liquidMinYStr) : undefined;
+    const phaseSyncMatch = emText.match(/:phase-?sync\s+(true|false)/i);
+    const phaseSync = phaseSyncMatch ? phaseSyncMatch[1] === 'true' : false;
+    const minX = parseFloat(extractSlot(emText, /:minX\s+([\d\.\-]+)/i) || '40');
+    const maxX = parseFloat(extractSlot(emText, /:maxX\s+([\d\.\-]+)/i) || '760');
+    const minY = parseFloat(extractSlot(emText, /:minY\s+([\d\.\-]+)/i) || '40');
+    const maxY = parseFloat(extractSlot(emText, /:maxY\s+([\d\.\-]+)/i) || '440');
+    const obstacles: Array<any> = [];
+    const obsContainerBlocks = extractSexprBlocks(emText, ':obstacles');
+    if (obsContainerBlocks.length > 0) {
+      extractSexprBlocks(obsContainerBlocks[0], ':obstacle').forEach((obText) => {
+        const obsTarget = extractSlot(obText, /:target\s+"([^"]+)"/i) || extractSlot(obText, /:target\s+([^\s\)]+)/i);
+        const bounce = parseFloat(extractSlot(obText, /:(?:restitution|bounce)\s+([\d\.]+)/i) || '1.0');
+        const refract = parseFloat(extractSlot(obText, /:refract\s+([\d\.]+)/i) || '0');
+        const friction = parseFloat(extractSlot(obText, /:friction\s+([\d\.]+)/i) || '0');
+        if (obsTarget) obstacles.push({ target: obsTarget, bounce, refract, friction });
+      });
+    }
+    emitters.push({
+      id: emId,
+      count,
+      speed,
+      speedExpr,
+      countExpr,
+      phaseExpr,
+      clampXExpr,
+      placeholderSelector,
+      liquidMinY,
+      phaseSync,
+      radius,
+      gravity,
+      fill,
+      wrapMode,
+      restitution: emRestStr !== null ? parseFloat(emRestStr) : 1.0,
+      friction: emFricStr !== null ? parseFloat(emFricStr) : 0.0,
+      substeps: emSubStr !== null ? parseInt(emSubStr, 10) : 4,
+      bounds: { minX, maxX, minY, maxY },
+      boundsElement: boundsEl,
+      obstacles,
+    });
+  });
+
   // Computed Reactive Variables (:computed ((:name "..." :expr "...") ...))
   const computed: Array<{ name: string; expr: string }> = [];
   const computedRootBlocks = extractKeywordBlocksTs(astText, ':computed');
@@ -1756,6 +1877,21 @@ export function compileAstTextToBytecode(astText: string, options?: AstBytecodeC
   computedRootBlocks.forEach((cb) => {
     extractChildFormsTs(cb).forEach(pushComputedForm);
   });
+
+  const hasNonDraggableGestures = gestures.some((g) => g && g.type && g.type !== 'draggable');
+  const shouldCompleteBinary = options?.completeBinary !== undefined
+    ? Boolean(options.completeBinary)
+    : Boolean(
+        hasRichGestures ||
+        hasNonDraggableGestures ||
+        emitters.length > 0 ||
+        skills.length > 0 ||
+        definedSkills ||
+        crosswords.length > 0 ||
+        matchBoards.length > 0 ||
+        circuitLabs.length > 0 ||
+        brickBuilders.length > 0
+      );
 
   return compileSceneToBytecode({
     id,
@@ -1777,6 +1913,7 @@ export function compileAstTextToBytecode(astText: string, options?: AstBytecodeC
     gestures,
     vars,
     ...(computed.length > 0 ? { computed } : {}),
+    ...(emitters.length > 0 ? { emitters } : {}),
     inputs,
     uiControls,
     ...(entityPools.length > 0 ? { entityPools } : {}),
@@ -1789,7 +1926,7 @@ export function compileAstTextToBytecode(astText: string, options?: AstBytecodeC
     ...(brickBuilders.length > 0 ? { brickBuilders } : {}),
     ...(skills.length > 0 ? { skills } : {}),
     ...(definedSkills ? { definedSkills } : {}),
-    ...(hasRichGestures || skills.length > 0 || definedSkills || crosswords.length > 0 || matchBoards.length > 0 || circuitLabs.length > 0 || brickBuilders.length > 0 ? { completeBinary: true } : {}),
+    ...(shouldCompleteBinary ? { completeBinary: true } : {}),
     ...(options?.svgMarkup ? { svgMarkup: options.svgMarkup } : {}),
   });
 }
