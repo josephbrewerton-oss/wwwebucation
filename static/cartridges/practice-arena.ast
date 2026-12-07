@@ -1,3 +1,6 @@
+;; Cartridge: Interactive Practice Arena: Diagnostic Checkpoints (practice-arena)
+;; Stage: PRACTICE ARENA | Mode: Slide | Skills: declarative-gestures
+;; Remix: vars=[hostMode, qIndex, qTotal, selectedOpt, showHint, qScore (+27 more)] | checkpoints=0 | zero-js .astb compatible
 (:scene :id "practice-arena" :type "Slide" :oak-id "OAK-CROSS-PRACTICE-001" :oak-unit "national-curriculum-practice-arena" :title "Interactive Practice Arena: Diagnostic Checkpoints" :stage "PRACTICE ARENA" :duration 12.0
   (:controls (:num-jump :off) (:arrow-step :off) (:space-play :off) (:param-hud :off))
 

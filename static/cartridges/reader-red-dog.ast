@@ -1,3 +1,6 @@
+;; Cartridge: Decodable Book 2: The Red Dog (Level 2 · Phase 2 CVC) (reader-red-dog)
+;; Stage: EYFS/KS1 PHONICS | Mode: Slide | Skills: storybook-reader
+;; Remix: vars=[page, showButtons, activeWord, activePhonemes] | checkpoints=2 | zero-js .astb compatible
 (:scene :id "reader-red-dog" :type "Slide" :oak-id "OAK-KS1-ENG-R02" :oak-unit "eyfs-english-decodable-book-2-red-dog" :title "Decodable Book 2: The Red Dog (Level 2 · Phase 2 CVC)" :stage "EYFS/KS1 PHONICS" :duration 20.0
   (:use-skill "storybook-reader" :pages 5)
   (:vars (

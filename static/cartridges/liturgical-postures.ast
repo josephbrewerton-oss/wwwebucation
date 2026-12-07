@@ -1,3 +1,6 @@
+;; Cartridge: Sacred Postures & Gestures: Praying with Mind, Heart & Body (liturgical-postures)
+;; Stage: CATHOLIC LIFE | Mode: Sim | Skills: declarative-gestures
+;; Remix: vars=[postureStep, reverenceAngle, crossPoint] | checkpoints=3 | zero-js .astb compatible
 (:scene
   :id "liturgical-postures"
   :type "Sim"

@@ -1,3 +1,6 @@
+;; Cartridge: Rates of Reaction & Collision Theory (rates-of-reaction)
+;; Stage: KS4 GCSE CHEMISTRY | Mode: Sim | Skills: declarative-gestures
+;; Remix: vars=[temp, conc, surfaceArea] | checkpoints=2 | zero-js .astb compatible
 (:scene :id "rates-of-reaction" :type "Sim" :oak-id "OAK-KS4-CHM-001" :subject "Science" :section "Natural Sciences & Physics" :title "Rates of Reaction & Collision Theory" :stage "KS4 GCSE CHEMISTRY" :duration 25.0
   (:vars (
     (:var :name "temp" :val 30 :min 20 :max 80 :step 2 :unit "°C" :label "Temperature (T)")

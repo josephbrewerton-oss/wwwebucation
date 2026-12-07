@@ -768,7 +768,15 @@
     const holdKey = g.holdVar;
 
     if (toggleKey) {
-      this._writeEngineVar(toggleKey, !this.engine.vars[toggleKey]);
+      const cur = this.engine.vars[toggleKey];
+      if (g.onVal !== undefined || g.offVal !== undefined) {
+        const onVal = g.onVal !== undefined ? g.onVal : 1;
+        const offVal = g.offVal !== undefined ? g.offVal : 0;
+        const isOn = cur === onVal || (typeof cur === 'number' && typeof onVal === 'number' && cur >= onVal && onVal > offVal);
+        this._writeEngineVar(toggleKey, isOn ? offVal : onVal);
+      } else {
+        this._writeEngineVar(toggleKey, !cur);
+      }
       changed = true;
     }
     if (setKey) {

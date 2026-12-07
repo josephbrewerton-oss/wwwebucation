@@ -35,7 +35,7 @@ function assert(cond: boolean, msg: string): void {
 function createHeadlessPlayer(
   astSource: string,
   svgMarkup: string,
-  opts: { skipDiskProfile?: boolean; loadHud?: boolean } = {}
+  opts: { skipDiskProfile?: boolean; loadHud?: boolean; loadArcade?: boolean } = {}
 ) {
   const playerDir = path.resolve(process.cwd(), 'static/player');
   const mockNodes = new Map<string, any>();
@@ -233,6 +233,7 @@ function createHeadlessPlayer(
   loadScript('site-gestures-actions.js');
   loadScript('site-gestures-input.js');
   loadScript('site-gestures.js');
+  if (opts.loadArcade) loadScript('ast-arcade-runtime.js');
 
   // Parse player-gestures.ast from disk unless testing synchronous DEFAULT_SKILLS_AST boot
   const profileAstText = fs.readFileSync(path.join(playerDir, 'player-gestures.ast'), 'utf8');
@@ -1724,6 +1725,80 @@ console.log('\n24. Testing Canonical 7-Template Registry & Compact Discovery Sum
   assert(
     summary.templates.length === 7 && summary.composableSkills.length >= 6 && summaryBytes < 6144,
     `WebMCP discovery summary lists 7 templates & ${summary.composableSkills.length} low-level skills in ${summaryBytes} bytes (< 6 KB)`
+  );
+}
+
+// 25. Consolidated Gesture Power Bank (stepped-pager, toggle-var :on-val/:off-val, puzzle-grid, unified puzzle-* actions, createTapOrDragMode & MCP manifest)
+console.log('\n25. Testing Consolidated Gesture Power Bank & MCP Manifest:');
+{
+  // 25a. Standalone stepped-pager & toggle-var :on-val / :off-val
+  const powerAst = `(:scene
+    :id "power-bank-demo"
+    :type "Sim"
+    :duration 10
+    (:use-skill "stepped-pager" :var "step" :count 4 :prev-target "#btn-p" :next-target "#btn-n" :dot-target ".step-dot" :dot-attr "data-step")
+    (:vars
+      (:var :name "powerLevel" :val 0)
+      (:var :name "modeTag" :val "eco"))
+    (:gestures
+      (:clickable :target "#btn-power" :action "toggle-var" :var "powerLevel" :on-val 10 :off-val 0)
+      (:clickable :target "#btn-mode"  :action "toggle-var" :var "modeTag"    :on-val "turbo" :off-val "eco"))
+  )`;
+  const powerSvg = `<svg xmlns="http://www.w3.org/2000/svg">
+    <g id="btn-p"></g><g id="btn-n"></g>
+    <g id="dot-2" class="step-dot" data-step="2"></g>
+    <g id="btn-power"></g><g id="btn-mode"></g>
+  </svg>`;
+  const rt = createHeadlessPlayer(powerAst, powerSvg, { loadArcade: true });
+
+  // stepped-pager navigation + auto maxIndex from :count
+  assert(rt.engine.vars.step === 0, `stepped-pager initializes :var "step" to 0 (got ${rt.engine.vars.step})`);
+  rt.pointerDown('btn-n'); rt.pointerUp();
+  assert(rt.engine.vars.step === 1, `stepped-pager next button steps to 1 (got ${rt.engine.vars.step})`);
+  rt.keyDown('End', 'End'); rt.keyUp('End', 'End');
+  assert(rt.engine.vars.step === 3, `stepped-pager auto-computes maxIndex=3 from :count 4 (got ${rt.engine.vars.step})`);
+  rt.pointerDown('dot-2'); rt.pointerUp();
+  assert(rt.engine.vars.step === 2, `stepped-pager dot click jumps directly to data-step=2 (got ${rt.engine.vars.step})`);
+
+  // slide-deck inherits cleanly from stepped-pager
+  const caps = rt.gestures.getCapabilities();
+  const slideNode = caps.astSkillGraph.find((s: any) => s.id === 'slide-deck');
+  const slideChain = slideNode?.chain || [];
+  assert(
+    slideChain.length === 2 && slideChain[0] === 'stepped-pager' && slideChain[1] === 'slide-deck',
+    `slide-deck cleanly extends stepped-pager (chain=[${slideChain.join(' -> ')}])`
+  );
+
+  // toggle-var with custom numeric & string :on-val / :off-val
+  rt.pointerDown('btn-power'); rt.pointerUp();
+  assert(rt.engine.vars.powerLevel === 10, `toggle-var :on-val 10 :off-val 0 toggles 0 -> 10 (got ${rt.engine.vars.powerLevel})`);
+  rt.pointerDown('btn-power'); rt.pointerUp();
+  assert(rt.engine.vars.powerLevel === 0, `toggle-var :on-val 10 :off-val 0 toggles 10 -> 0 (got ${rt.engine.vars.powerLevel})`);
+  rt.pointerDown('btn-mode'); rt.pointerUp();
+  assert(rt.engine.vars.modeTag === 'turbo', `toggle-var :on-val "turbo" :off-val "eco" toggles eco -> turbo (got ${rt.engine.vars.modeTag})`);
+  rt.pointerDown('btn-mode'); rt.pointerUp();
+  assert(rt.engine.vars.modeTag === 'eco', `toggle-var :on-val "turbo" :off-val "eco" toggles turbo -> eco (got ${rt.engine.vars.modeTag})`);
+
+  // MCP-style getPowerBankManifest() cleanly separates canonical skills from legacy aliases
+  const manifest = rt.gestures.getPowerBankManifest();
+  assert(
+    manifest &&
+    manifest.version === 'power-bank-v1' &&
+    manifest.canonical.pagers.includes('stepped-pager') &&
+    manifest.canonical.puzzles.includes('puzzle-grid') &&
+    manifest.unifiedPuzzleActions.includes('puzzle-check') &&
+    manifest.unifiedPuzzleActions.length === 8 &&
+    manifest.legacyAliases.includes('stage-timeline') &&
+    !manifest.canonical.timelines.includes('stage-timeline'),
+    'getPowerBankManifest() exposes canonical Power Bank skills & 8 unified puzzle actions separate from legacy SWF aliases'
+  );
+
+  // Arcade runtime: puzzle-grid skill, unified puzzle-* actions & shared createTapOrDragMode factory
+  const hasPuzzleGrid = caps.astSkillGraph.some((s: any) => s.id === 'puzzle-grid');
+  const allUnifiedRegistered = manifest.unifiedPuzzleActions.every((a: string) => caps.universalActions.includes(a));
+  assert(
+    hasPuzzleGrid && allUnifiedRegistered && typeof rt.sandbox.ASTArcadeRuntime?.createTapOrDragMode === 'function',
+    'ast-arcade-runtime registers puzzle-grid base skill, all 8 unified puzzle-* actions, and createTapOrDragMode factory'
   );
 }
 

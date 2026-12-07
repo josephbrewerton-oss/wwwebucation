@@ -470,29 +470,43 @@
       :speed 10
       :hp-var "p2_hp"
       :damage 35)
+    (:skill :id "stepped-pager"
+      :var "slide"
+      :count 5
+      :prev-target "#btn-prev-slide"
+      :next-target "#btn-next-slide"
+      :dot-target ".slide-dot"
+      :dot-attr "data-slide"
+      :read-target "#btn-read-slide"
+      :speak-var "slideText"
+      (:controls (:param-hud :off) (:space-play :off))
+      (:vars
+        (:var :name "{{var}}" :val 0 :min 0 :max "{{maxIndex}}" :step 1))
+      (:gestures
+        (:key       :code "ArrowLeft"      :action "step-slide" :delta -1 :count "{{count}}" :var "{{var}}" :tone "392")
+        (:key       :code "PageUp"         :action "step-slide" :delta -1 :count "{{count}}" :var "{{var}}" :tone "392")
+        (:key       :code "ArrowRight"     :action "step-slide" :delta  1 :count "{{count}}" :var "{{var}}" :tone "523.25")
+        (:key       :code "PageDown"       :action "step-slide" :delta  1 :count "{{count}}" :var "{{var}}" :tone "523.25")
+        (:key       :code "Home"           :action "goto-slide" :val 0    :count "{{count}}" :var "{{var}}" :tone "440")
+        (:key       :code "End"            :action "goto-slide" :val "{{maxIndex}}" :count "{{count}}" :var "{{var}}" :tone "587.33")
+        (:key       :code "KeyR"           :speak-var "{{speakVar}}" :tone "523.25,659.25")
+        (:clickable :target "{{prevTarget}}" :action "step-slide" :delta -1 :count "{{count}}" :var "{{var}}" :tone "392")
+        (:clickable :target "{{nextTarget}}" :action "step-slide" :delta  1 :count "{{count}}" :var "{{var}}" :tone "523.25")
+        (:clickable :target "{{dotTarget}}"  :action "goto-slide" :attr "{{dotAttr}}" :count "{{count}}" :var "{{var}}" :tone "440")
+        (:clickable :target "{{readTarget}}" :speak-var "{{speakVar}}" :tone "523.25,659.25")))
     (:skill :id "slide-deck"
+      :extends "stepped-pager"
       :slides 5
+      :count "{{slides}}"
+      :var "slide"
       :sync-timeline-var "slide"
       :sync-count "{{slides}}"
       :notes-default ""
-      (:controls (:param-hud :off) (:space-play :off))
       (:vars
-        (:var :name "slide"     :val 0 :min 0 :max "{{maxIndex}}" :step 1)
         (:var :name "showNotes" :val 0 :min 0 :max 1))
       (:gestures
-        (:key       :code "ArrowLeft"        :action "step-slide" :delta -1 :count "{{slides}}" :var "slide" :tone "392")
-        (:key       :code "PageUp"           :action "step-slide" :delta -1 :count "{{slides}}" :var "slide" :tone "392")
-        (:key       :code "ArrowRight"       :action "step-slide" :delta  1 :count "{{slides}}" :var "slide" :tone "523.25")
-        (:key       :code "PageDown"         :action "step-slide" :delta  1 :count "{{slides}}" :var "slide" :tone "523.25")
-        (:key       :code "Home"             :action "goto-slide" :val 0    :count "{{slides}}" :var "slide" :tone "440")
-        (:key       :code "End"              :action "goto-slide" :val "{{maxIndex}}" :count "{{slides}}" :var "slide" :tone "587.33")
         (:key       :code "KeyN"             :toggle-var "showNotes" :tone "493.88")
-        (:key       :code "KeyR"             :speak-var "slideText"  :tone "523.25,659.25")
-        (:clickable :target "#btn-prev-slide"   :action "step-slide" :delta -1 :count "{{slides}}" :var "slide" :tone "392")
-        (:clickable :target "#btn-next-slide"   :action "step-slide" :delta  1 :count "{{slides}}" :var "slide" :tone "523.25")
-        (:clickable :target ".slide-dot"        :action "goto-slide" :attr "data-slide" :count "{{slides}}" :var "slide" :tone "440")
-        (:clickable :target "#btn-toggle-notes" :toggle-var "showNotes" :tone "493.88")
-        (:clickable :target "#btn-read-slide"   :speak-var "slideText"  :tone "523.25,659.25")))
+        (:clickable :target "#btn-toggle-notes" :toggle-var "showNotes" :tone "493.88")))
     (:skill :id "hotspot-diagram"
       :pins 5
       :hint-default "Select any numbered hotspot to inspect its role and safety details."
@@ -818,7 +832,8 @@
     const countKey =
       resolved.pages !== undefined ? 'pages' :
       resolved.slides !== undefined ? 'slides' :
-      resolved.questions !== undefined ? 'questions' : null;
+      resolved.questions !== undefined ? 'questions' :
+      resolved.count !== undefined ? 'count' : null;
     if (countKey) {
       const countNum = Number(resolved[countKey]);
       if (Number.isFinite(countNum) && countNum >= 1) {
@@ -1934,6 +1949,8 @@
     if (norm.leaveVal === undefined && norm['leave-val'] !== undefined) norm.leaveVal = norm['leave-val'];
     if (norm.hoverTone === undefined && norm['hover-tone'] !== undefined) norm.hoverTone = norm['hover-tone'];
     if (norm.releaseVal === undefined && norm['release-val'] !== undefined) norm.releaseVal = norm['release-val'];
+    if (norm.onVal === undefined && norm['on-val'] !== undefined) norm.onVal = norm['on-val'];
+    if (norm.offVal === undefined && norm['off-val'] !== undefined) norm.offVal = norm['off-val'];
     if (norm.yawVar === undefined && norm['yaw-var'] !== undefined) norm.yawVar = norm['yaw-var'];
     if (norm.pitchVar === undefined && norm['pitch-var'] !== undefined) norm.pitchVar = norm['pitch-var'];
     if (norm.pitchMin === undefined && norm['pitch-min'] !== undefined) norm.pitchMin = norm['pitch-min'];

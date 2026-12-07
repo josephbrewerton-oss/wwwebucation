@@ -1,3 +1,6 @@
+;; Cartridge: Kinematics: Velocity & Distance-Time Vectors (velocity)
+;; Stage: KS3 PHYSICS | Mode: Sim | Skills: declarative-gestures
+;; Remix: vars=[initialV, accel] | checkpoints=2 | zero-js .astb compatible
 (:scene :id "velocity" :type "Sim" :oak-id "OAK-KS3-SCI-007" :title "Kinematics: Velocity & Distance-Time Vectors" :stage "KS3 PHYSICS" :duration 10.0
   (:vars (
     (:var :name "initialV" :val 0 :min 0 :max 20 :step 1 :unit "m/s" :label "Initial Velocity (u)")

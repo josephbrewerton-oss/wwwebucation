@@ -1,3 +1,6 @@
+;; Cartridge: Jacob's Ladder of Prime Bricks (jacobs-ladder-primes)
+;; Stage: KS2/KS3 MATHEMATICS | Mode: Sim | Skills: declarative-gestures
+;; Remix: vars=[sigma, tHeight, zeroHarmonics, brickSpin] | checkpoints=1 | zero-js .astb compatible
 (:scene
   :id "jacobs-ladder-primes"
   :title "Jacob's Ladder of Prime Bricks"

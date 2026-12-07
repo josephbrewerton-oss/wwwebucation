@@ -1,3 +1,6 @@
+;; Cartridge: The Order of the Holy Mass: Source & Summit of Catholic Life (order-of-the-mass)
+;; Stage: CATHOLIC LIFE | Mode: Sim | Skills: declarative-gestures
+;; Remix: vars=[massPart, elevationHeight, sanctuaryLampGlow] | checkpoints=2 | zero-js .astb compatible
 (:scene :id "order-of-the-mass" :type "Sim" :oak-id "OAK-KS2-RE-016" :oak-unit "ks2-re-catholic-order-of-mass" :title "The Order of the Holy Mass: Source & Summit of Catholic Life" :stage "CATHOLIC LIFE" :duration 28.0
   (:vars (
     (:var :name "massPart" :val 3.0 :min 1.0 :max 4.0 :step 1.0 :label "Part of Holy Mass (1: Introductory, 2: Word, 3: Eucharist, 4: Concluding)")

@@ -1185,6 +1185,40 @@
         })
       };
     }
+
+    /**
+     * Returns an MCP-style, non-overlapping canonical Gesture Power Bank manifest
+     * separating recommended authoring blocks from legacy SWF/compatibility aliases
+     * so on-device Gemini Nano never gets confused by duplicate skill names.
+     */
+    getPowerBankManifest() {
+      const caps = this.getCapabilities();
+      const available = new Set(caps.astSkills || []);
+      const legacyAliases = ['stage-timeline', 'wasd-mover', 'arrow-mover', 'hover-button'];
+      const pick = (ids) => ids.filter((id) => available.has(id));
+      return {
+        version: 'power-bank-v1',
+        canonical: {
+          pagers: pick(['stepped-pager', 'slide-deck', 'storybook-reader', 'hotspot-diagram', 'scenario-quiz']),
+          puzzles: pick(['puzzle-grid', 'crossword-puzzle', 'drag-match']),
+          controls: pick(['state-button', 'hold-button', 'hold-axis', 'mode-screens']),
+          timelines: pick(['frame-timeline']),
+          workbenches: pick(['electronic-lab', 'brick-builder'])
+        },
+        unifiedPuzzleActions: [
+          'puzzle-select',
+          'puzzle-move',
+          'puzzle-input',
+          'puzzle-backspace',
+          'puzzle-check',
+          'puzzle-hint',
+          'puzzle-reveal',
+          'puzzle-reset'
+        ].filter((a) => caps.universalActions.includes(a)),
+        dragModes: caps.customDragModes,
+        legacyAliases: pick(legacyAliases)
+      };
+    }
   }
 
   ASTDirectGestureSubsystem._customActions = new Map();

@@ -1,3 +1,6 @@
+;; Cartridge: The Ten Commandments & Moral Law: The Two Tablets of Sinai (ten-commandments)
+;; Stage: CATHOLIC LIFE | Mode: Slide | Skills: declarative-gestures
+;; Remix: vars=[sinaiGlory, selectedTablet] | checkpoints=2 | zero-js .astb compatible
 (:scene :id "ten-commandments" :type "Slide" :oak-id "OAK-KS2-RE-015" :oak-unit "ks2-re-catholic-decalogue-moral-law" :title "The Ten Commandments & Moral Law: The Two Tablets of Sinai" :stage "CATHOLIC LIFE" :duration 28.0
   (:vars (
     (:var :name "sinaiGlory" :val 1.0 :min 0.2 :max 2.0 :step 0.1 :label "Mount Sinai Cloud of Glory")

@@ -1,3 +1,6 @@
+;; Cartridge: The Nicene & Apostles' Creed: Credo in Unum Deum (nicene-creed)
+;; Stage: CATHOLIC LIFE | Mode: Slide | Skills: declarative-gestures
+;; Remix: vars=[creedGlow, creedArticle] | checkpoints=2 | zero-js .astb compatible
 (:scene :id "nicene-creed" :type "Slide" :oak-id "OAK-KS3-RE-014" :oak-unit "ks3-re-catholic-creed-profession-faith" :title "The Nicene & Apostles' Creed: Credo in Unum Deum" :stage "CATHOLIC LIFE" :duration 28.0
   (:vars (
     (:var :name "creedGlow" :val 1.0 :min 0.2 :max 2.0 :step 0.1 :label "Divine Light of Faith")

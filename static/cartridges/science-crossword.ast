@@ -1,3 +1,6 @@
+;; Cartridge: KS3 Science Vocabulary Crossword (science-crossword)
+;; Stage: KS3 SCIENCE | Mode: App | Skills: crossword-puzzle
+;; Remix: vars=[none] | checkpoints=0 | zero-js .astb compatible
 (:scene :id "science-crossword" :type "App" :oak-id "OAK-KS3-SCI-010" :oak-unit "ks3-science-vocabulary-crossword" :title "KS3 Science Vocabulary Crossword" :stage "KS3 SCIENCE" :duration 12.0
   (:use-skill "crossword-puzzle" :cw "science-cw" :prefix "cw")
 

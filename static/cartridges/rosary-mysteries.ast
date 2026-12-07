@@ -1,3 +1,6 @@
+;; Cartridge: The Holy Rosary: 3D Beads & 20 Scriptural Mysteries (rosary-mysteries)
+;; Stage: CATHOLIC LIFE & RE | Mode: Sim | Skills: declarative-gestures
+;; Remix: vars=[decade, beadProgress] | checkpoints=2 | zero-js .astb compatible
 (:scene :id "rosary-mysteries" :type "Sim" :oak-id "OAK-KS2-RE-019" :oak-unit "ks2-re-catholic-rosary-twenty-mysteries" :title "The Holy Rosary: 3D Beads & 20 Scriptural Mysteries" :stage "CATHOLIC LIFE & RE" :duration 20.0
   (:camera :distance 460 :pitch 22 :yaw "t * 36" :fov 60)
   (:vars (

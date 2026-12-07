@@ -1,3 +1,6 @@
+;; Cartridge: Modular Brick Engineering & 3D Spatial Geometry (modular-bricks)
+;; Stage: KS2/KS3 DESIGN & TECH | Mode: Sim | Skills: brick-builder
+;; Remix: vars=[workspaceMode, brickType, brickColor, turntableYaw, cameraPitch, flipUnderside (+6 more)] | checkpoints=2 | zero-js .astb compatible
 (:scene :id "modular-bricks" :type "Sim" :oak-id "OAK-KS3-DT-001" :oak-unit "ks3-design-technology-modular-structures-spatial-geometry" :title "Modular Brick Engineering & 3D Spatial Geometry" :stage "KS2/KS3 DESIGN & TECH" :duration 16.0
   (:use-skill "brick-builder" :board "brick_studio" :prefix "bb")
   (:brick-builder :id "brick_studio" :target "#brick-builder-root" :prefix "bb"

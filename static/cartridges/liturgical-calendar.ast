@@ -1,3 +1,6 @@
+;; Cartridge: The Catholic Liturgical Year: Sacred Seasons & Colors (liturgical-calendar)
+;; Stage: CATHOLIC LIFE | Mode: Sim | Skills: declarative-gestures
+;; Remix: vars=[seasonAngle, vestmentGlow, sundayCycle] | checkpoints=3 | zero-js .astb compatible
 (:scene :id "liturgical-calendar" :type "Sim" :oak-id "OAK-KS2-RE-009" :oak-unit "ks2-re-catholic-liturgical-seasons" :title "The Catholic Liturgical Year: Sacred Seasons & Colors" :stage "CATHOLIC LIFE" :duration 26.0
   (:vars (
     (:var :name "seasonAngle" :val 28.0 :min 0.0 :max 360.0 :step 1.0 :label "Liturgical Year Wheel Dial")

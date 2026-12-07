@@ -1,3 +1,6 @@
+;; Cartridge: States of Matter & Particle Theory (oak-data-states-of-matter)
+;; Stage: Key Stage 2 | Subject: Science | Mode: Data
+;; Remix: items=6 | zero-js offline curriculum substrate
 (:cartridge :type :data :id "oak-data-states-of-matter" :title "States of Matter & Particle Theory" :stage "Key Stage 2" :subject "Science" :unit "States of Matter"
   (:axiom "Matter consists of particles in continuous motion; thermal energy transfers alter physical state without changing chemical identity.")
   (:trap "Believing that gases have zero mass, or confusing boiling with smoke.")

@@ -1,3 +1,6 @@
+;; Cartridge: Decodable Book 5: The Cake by the Lake (Level 5 · Split Digraphs & Alternatives) (reader-cake-lake)
+;; Stage: EYFS/KS1 PHONICS | Mode: Slide | Skills: storybook-reader
+;; Remix: vars=[page, showButtons, activeWord, activePhonemes] | checkpoints=2 | zero-js .astb compatible
 (:scene :id "reader-cake-lake" :type "Slide" :oak-id "OAK-KS1-ENG-R05" :oak-unit "ks1-english-decodable-book-5-cake-lake" :title "Decodable Book 5: The Cake by the Lake (Level 5 · Split Digraphs & Alternatives)" :stage "EYFS/KS1 PHONICS" :duration 20.0
   (:use-skill "storybook-reader" :pages 5)
   (:vars (

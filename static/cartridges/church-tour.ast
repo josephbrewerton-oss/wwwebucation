@@ -1,3 +1,6 @@
+;; Cartridge: Tour of a Catholic Church: Sacred Architecture & Liturgical Spaces (church-tour)
+;; Stage: CATHOLIC LIFE | Mode: Slide | Skills: declarative-gestures
+;; Remix: vars=[candleGlow, season, showVault] | checkpoints=3 | zero-js .astb compatible
 (:scene :id "church-tour" :type "Slide" :oak-id "OAK-KS2-RE-001" :oak-unit "ks2-re-catholic-sacred-architecture" :title "Tour of a Catholic Church: Sacred Architecture & Liturgical Spaces" :stage "CATHOLIC LIFE" :duration 60.0
   (:vars (
     (:var :name "candleGlow" :val 1.0 :min 0.2 :max 1.5 :step 0.1 :label "Sanctuary Lamp & Candlelight")

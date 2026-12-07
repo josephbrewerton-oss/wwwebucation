@@ -315,13 +315,14 @@ async function runTests() {
   });
   try {
     const nanoHandle = await registerNanoSiteWebMcpTools();
-    assert(nanoHandle.registered && nanoHandle.toolNames.length === 4, 'Registered 4 additive Nano site WebMCP tools');
+    assert(nanoHandle.registered && nanoHandle.toolNames.length === 5, 'Registered 5 additive Nano site WebMCP tools');
     assert(
       mockRegistered.has('site_get_manifest') &&
         mockRegistered.has('site_manage_surface') &&
         mockRegistered.has('site_dispatch_wasm_tuple') &&
-        mockRegistered.has('site_list_skill_templates'),
-      'All 4 Nano site WebMCP tools present on modelContext'
+        mockRegistered.has('site_list_skill_templates') &&
+        mockRegistered.has('site_invoke_nano_tool'),
+      'All 5 Nano site WebMCP tools present on modelContext'
     );
     nanoHandle.unregister();
     assert(mockRegistered.size === 0, 'Nano site WebMCP tools abort cleanly on unregister');

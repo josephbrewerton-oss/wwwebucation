@@ -1,3 +1,6 @@
+;; Cartridge: The Globe Theatre (1599): Elizabethan Stage & Iambic Pentameter (shakespeare)
+;; Stage: KS3/KS4 ENGLISH LITERATURE | Mode: Sim | Skills: declarative-gestures
+;; Remix: vars=[zone, tempo, playFlag, daylight, meterMode] | checkpoints=3 | zero-js .astb compatible
 (:scene :id "shakespeare" :type "Sim" :oak-id "OAK-KS3-ENG-004" :title "The Globe Theatre (1599): Elizabethan Stage & Iambic Pentameter" :stage "KS3/KS4 ENGLISH LITERATURE" :duration 16.0
   (:vars (
     (:var :name "zone" :val 5 :min 1 :max 7 :step 1 :label "Theatre Architecture Zone (1–7)")

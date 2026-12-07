@@ -1,3 +1,6 @@
+;; Cartridge: Acid-Base Titration Lab (phet-acid-base)
+;; Stage: KS3/KS4 CHEMISTRY | Mode: Sim | Skills: declarative-gestures
+;; Remix: vars=[v_added, addingAcid, addingBase] | checkpoints=2 | zero-js .astb compatible
 (:scene :id "phet-acid-base" :type "Sim" :oak-id "OAK-KS4-SCI-PHETACID" :oak-unit "ks4-science-phet-acid-base" :title "Acid-Base Titration Lab" :stage "KS3/KS4 CHEMISTRY" :duration 14.0
   (:vars (
     (:var :name "v_added" :val 0.0 :min -50.0 :max 50.0 :step 1.0 :unit "mL" :label "Net Titrant Added (mL)")

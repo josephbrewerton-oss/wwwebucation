@@ -1,3 +1,6 @@
+;; Cartridge: Inverted Pendulum Dynamical System: Cart-Pole State Control (inverted-pendulum-dyno)
+;; Stage: KS3 PHYSICS | Mode: Sim | Skills: declarative-gestures
+;; Remix: vars=[cartX, poleAngle, kp, kd] | checkpoints=2 | zero-js .astb compatible
 (:scene :id "inverted-pendulum-dyno" :type "Sim" :oak-id "OAK-KS3-SCI-010" :oak-unit "ks3-physics-inverted-pendulum-dyno" :title "Inverted Pendulum Dynamical System: Cart-Pole State Control" :stage "KS3 PHYSICS" :duration 16.0
   (:vars (
     (:var :name "cartX" :val 0 :min -250 :max 250 :step 1 :unit "px" :label "Cart Position (x)")

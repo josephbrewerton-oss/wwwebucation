@@ -1,3 +1,6 @@
+;; Cartridge: Sacred Vessels, Linens, Sanctuary Appointments & Vestments of the Catholic Church (sacred-objects)
+;; Stage: CATHOLIC LIFE | Mode: Slide | Skills: declarative-gestures
+;; Remix: vars=[categoryIndex, candleGlow, specularGlow] | checkpoints=2 | zero-js .astb compatible
 (:scene :id "sacred-objects" :type "Slide" :oak-id "OAK-KS2-RE-017" :oak-unit "ks2-re-catholic-sacred-vessels-vestments" :title "Sacred Vessels, Linens, Sanctuary Appointments & Vestments of the Catholic Church" :stage "CATHOLIC LIFE" :duration 28.0
   (:vars (
     (:var :name "categoryIndex" :val 1.0 :min 1.0 :max 5.0 :step 1.0 :label "Sacred Category (1: Vessels, 2: Linens, 3: Appointments, 4: Vestments, 5: Monstrance)")

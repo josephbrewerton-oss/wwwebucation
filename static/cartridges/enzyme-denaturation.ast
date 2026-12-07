@@ -1,3 +1,6 @@
+;; Cartridge: Enzyme Catalysis & Denaturation (enzyme-denaturation)
+;; Stage: KS4 GCSE BIOLOGY | Mode: Sim | Skills: declarative-gestures
+;; Remix: vars=[temp, ph] | checkpoints=2 | zero-js .astb compatible
 (:scene :id "enzyme-denaturation" :type "Sim" :oak-id "OAK-KS4-BIO-001" :subject "Science" :section "Natural Sciences & Physics" :title "Enzyme Catalysis & Denaturation" :stage "KS4 GCSE BIOLOGY" :duration 16.0
   (:vars (
     (:var :name "temp" :val 20 :min 0 :max 80 :step 1 :unit "°C" :label "Temperature")

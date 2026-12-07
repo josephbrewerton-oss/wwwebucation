@@ -1,3 +1,6 @@
+;; Cartridge: 🁊 Kinematic Domino Multiplication: Equal Groups & Commutative Law (domino-multiplication)
+;; Stage: KS2 MATHS | Mode: Sim | Skills: declarative-gestures
+;; Remix: vars=[groups, perGroup, commuteView] | checkpoints=2 | zero-js .astb compatible
 (:scene :id "domino-multiplication" :type "Sim" :oak-id "OAK-KS2-MAT-DOM" :oak-unit "ks2-multiplication-arrays" :title "🁊 Kinematic Domino Multiplication: Equal Groups & Commutative Law" :stage "KS2 MATHS" :duration 10.0
   (:vars (
     (:var :name "groups" :val 4 :min 1 :max 6 :step 1 :label "Number of Groups (1–6)")
@@ -98,7 +101,7 @@
     ;; 6. Live Equation HUD, Running Fallen Counter & Repeated Addition Ribbon
     (:target "#math-display" :attr "textContent" :expr "(vars.commuteView ? Math.round(vars.perGroup || 6) : Math.round(vars.groups || 4)) + ((vars.commuteView ? Math.round(vars.perGroup || 6) : Math.round(vars.groups || 4)) === 1 ? ' group × ' : ' groups × ') + (vars.commuteView ? Math.round(vars.groups || 4) : Math.round(vars.perGroup || 6)) + ' dominoes = ' + (Math.round(vars.groups || 4) * Math.round(vars.perGroup || 6))")
     (:target "#fallen-counter" :attr "textContent" :expr "'Fallen: ' + (t <= 0.03 ? 0 : Math.min(Math.round(vars.groups || 4) * Math.round(vars.perGroup || 6), Math.floor(((t - 0.03) / 0.86) * (Math.round(vars.groups || 4) * Math.round(vars.perGroup || 6))) + 1)) + ' / ' + (Math.round(vars.groups || 4) * Math.round(vars.perGroup || 6))")
-    (:target "#cadence-status" :attr "textContent" :expr "'Repeated Addition: ' + Array.from({length: (vars.commuteView ? Math.round(vars.perGroup || 6) : Math.round(vars.groups || 4))}, () => (vars.commuteView ? Math.round(vars.groups || 4) : Math.round(vars.perGroup || 6))).join(' + ') + ' = ' + (Math.round(vars.groups || 4) * Math.round(vars.perGroup || 6))")
+    (:target "#cadence-status" :attr "textContent" :expr "'Repeated Addition: ' + (String(vars.commuteView ? Math.round(vars.groups || 4) : Math.round(vars.perGroup || 6)) + ' + ').repeat(Math.max(1, (vars.commuteView ? Math.round(vars.perGroup || 6) : Math.round(vars.groups || 4)))).slice(0, -3) + ' = ' + (Math.round(vars.groups || 4) * Math.round(vars.perGroup || 6))")
 
     ;; 7. Bottom Explanatory Banner
     (:target "#dom-banner-bg" :attr "stroke" :expr "vars.commuteView ? '#a855f7' : '#1e293b'")

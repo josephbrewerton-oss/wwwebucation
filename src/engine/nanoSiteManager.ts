@@ -943,6 +943,22 @@ export async function registerNanoSiteWebMcpTools(
         const mod = await import('../services/skillTemplateRegistry');
         return mod.getSkillTemplateManifestSummary();
       },
+      getNanoToolCatalog: async () => {
+        const mod = await import('./nanoToolBus');
+        return mod.getNanoToolCatalog();
+      },
+      invokeNanoTool: async (call: { tool: string; args?: Record<string, unknown> }, context?: Record<string, unknown>) => {
+        const mod = await import('./nanoToolBus');
+        return mod.invokeNanoTool(call, context as any);
+      },
+      runNanoToolPlan: async (calls: Array<{ tool: string; args?: Record<string, unknown> }>, initialContext?: Record<string, unknown>) => {
+        const mod = await import('./nanoToolBus');
+        return mod.runNanoToolPlan(calls, initialContext as any);
+      },
+      runNanoToolGoal: async (goal: string, context?: Record<string, unknown>) => {
+        const mod = await import('./nanoToolBus');
+        return mod.runNanoToolGoal(goal, context as any);
+      },
     };
   }
 
@@ -1115,6 +1131,62 @@ export async function registerNanoSiteWebMcpTools(
       execute: async () => {
         const mod = await import('../services/skillTemplateRegistry');
         return JSON.stringify(mod.getSkillTemplateManifestSummary(), null, 2);
+      },
+    },
+    {
+      name: 'site_invoke_nano_tool',
+      title: 'Invoke Hypervisor-Gated Nano MCP Cartridge Tool',
+      description:
+        'Executes one allowlisted, schema-validated Nano MCP block behind the Hypervisor: list_blocks, inspect_cartridge, verify_cartridge (compile-check .astb, SVG target IDs & dry-run testCases), build_from_template (all 7 skill templates), patch_checkpoints, patch_vars, patch_labels, or add_visual_part (gauge, meter-bar, readout-card, led-indicator, callout-badge, axis-plot). Zero raw HTML/JS execution.',
+      inputSchema: {
+        type: 'object',
+        properties: {
+          tool: {
+            type: 'string',
+            enum: [
+              'list_blocks',
+              'inspect_cartridge',
+              'verify_cartridge',
+              'build_from_template',
+              'patch_checkpoints',
+              'patch_vars',
+              'patch_labels',
+              'add_visual_part',
+            ],
+            description: 'Allowlisted Hypervisor Nano MCP tool to invoke.',
+          },
+          args: {
+            type: 'object',
+            description: 'Structured JSON arguments for the selected tool (e.g. template fields, checkpoints array, vars array, label patches, or visual part config).',
+          },
+          astText: {
+            type: 'string',
+            description: 'Optional existing .ast source context when inspecting or patching a cartridge.',
+          },
+          svgText: {
+            type: 'string',
+            description: 'Optional existing .svg source context when inspecting, patching labels, or stamping visual parts.',
+          },
+        },
+        required: ['tool'],
+      },
+      outputSchema: {
+        type: 'string',
+        description:
+          'Pretty-printed JSON NanoToolResult envelope: { ok, tool, summary, error?, data?, astText?, svgText?, audit }.',
+      },
+      execute: async (input: {
+        tool: string;
+        args?: Record<string, unknown>;
+        astText?: string;
+        svgText?: string;
+      }) => {
+        const mod = await import('./nanoToolBus');
+        const res = await mod.invokeNanoTool(
+          { tool: input?.tool || '', args: input?.args || {} },
+          { astText: input?.astText, svgText: input?.svgText }
+        );
+        return JSON.stringify(res, null, 2);
       },
     },
   ];

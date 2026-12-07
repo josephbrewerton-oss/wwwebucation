@@ -120,7 +120,7 @@ export async function runGesturesStemParamsInvariants(): Promise<number> {
       gVm.createTouchRipple = () => {};
       gVm.init(stageSvg, null);
 
-      return { parsedScene, vmEngine, gVm, tones };
+      return { parsedScene, parseEng, vmEngine, gVm, tones };
     };
 
     // 1. Electric Circuits
@@ -179,11 +179,12 @@ export async function runGesturesStemParamsInvariants(): Promise<number> {
       const btnUnzip50 = makeEl('btn-dna-unzip-50');
       const btnFilterAt = makeEl('btn-dna-filter-at');
       const btnSpeed2 = makeEl('btn-dna-speed-2');
+      const btnMrna = makeEl('btn-dna-mrna');
       const rung0 = makeEl('dna-line-0', { class: 'dna-rung-at', 'data-rung': '1' });
       const rung1 = makeEl('dna-ca-1', { class: 'dna-rung-cg', 'data-rung': '2' });
 
-      const { parsedScene, vmEngine, gVm, tones } = await bootHeadlessStage('dna-helix', [
-        btnUnzip50, btnFilterAt, btnSpeed2, rung0, rung1,
+      const { parsedScene, parseEng, vmEngine, gVm, tones } = await bootHeadlessStage('dna-helix', [
+        btnUnzip50, btnFilterAt, btnSpeed2, btnMrna, rung0, rung1,
       ]);
 
       // First click rung 0 (A=T), verify chord + inspectedRung=1
@@ -202,8 +203,8 @@ export async function runGesturesStemParamsInvariants(): Promise<number> {
       assert.strictEqual(vmEngine.vars.inspectedRung, 0, 'clicking #btn-dna-unzip-50 must clear inspectedRung to 0');
       assert(tones.includes(554.37), 'clicking #btn-dna-unzip-50 must play 554.37Hz');
 
-      // Click speed 2x and filter AT
-      gVm.handlePointerDown({ target: btnSpeed2, clientX: 730, clientY: 440, pointerId: 4, preventDefault: () => {} });
+      // Click speed 2x, filter AT, and mRNA mode toggle
+      gVm.handlePointerDown({ target: btnSpeed2, clientX: 700, clientY: 440, pointerId: 4, preventDefault: () => {} });
       assert.strictEqual(vmEngine.vars.rotSpeed, 2.0, 'clicking #btn-dna-speed-2 must set rotSpeed=2.0');
       assert(tones.includes(600), 'clicking #btn-dna-speed-2 must play 600Hz');
 
@@ -211,12 +212,15 @@ export async function runGesturesStemParamsInvariants(): Promise<number> {
       assert.strictEqual(vmEngine.vars.baseFilter, 'at', 'clicking #btn-dna-filter-at must set baseFilter="at"');
       assert(tones.includes(659.25), 'clicking #btn-dna-filter-at must play 659.25Hz');
 
-      // Verify binding expressions for DNA status & baseFilter exist
+      gVm.handlePointerDown({ target: btnMrna, clientX: 560, clientY: 440, pointerId: 6, preventDefault: () => {} });
+      assert.strictEqual(Boolean(vmEngine.vars.mrnaMode), true, 'clicking #btn-dna-mrna must toggle mrnaMode on');
+
+      // Verify binding expressions for DNA status & baseFilter exist (supports Pure-Lisp expressions)
       const cgLineBinding = (parsedScene.bindings || []).find((b: any) => b.target === '#dna-line-1' && b.attr === 'stroke-opacity');
       assert(cgLineBinding, 'dna-helix.ast must declare stroke-opacity binding for #dna-line-1');
-      const evalFilter = new Function('vars', 'return ' + cgLineBinding.expr);
-      assert.strictEqual(evalFilter({ baseFilter: 'at' }), '0.12', 'dna-line-1 stroke-opacity must dim to 0.12 when baseFilter="at"');
-      assert.strictEqual(evalFilter({ baseFilter: 'all' }), '1.0', 'dna-line-1 stroke-opacity must be 1.0 when baseFilter="all"');
+      const compiledFilter = parseEng.compileAstFn(cgLineBinding.expr);
+      assert.strictEqual(compiledFilter(0, { baseFilter: 'at' }, {}, Math), '0.12', 'dna-line-1 stroke-opacity must dim to 0.12 when baseFilter="at"');
+      assert.strictEqual(compiledFilter(0, { baseFilter: 'all' }, {}, Math), '1.0', 'dna-line-1 stroke-opacity must be 1.0 when baseFilter="all"');
     }
 
     console.log('[✅ PASS] Sim 24: Batch 2 STEM declarative VM migration (electric-circuits, kinetic-gas, dna-helix) verified cleanly.');

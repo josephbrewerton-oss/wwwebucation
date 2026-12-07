@@ -1,3 +1,6 @@
+;; Cartridge: BSL: 3D British Sign Language Two-Handed Fingerspelling (bsl-fingerspelling)
+;; Stage: ACCESSIBILITY & LANGUAGES | Mode: Sim | Skills: declarative-gestures
+;; Remix: vars=[cameraYaw, speed, letterIndex] | checkpoints=2 | zero-js .astb compatible
 (:scene :id "bsl-fingerspelling" :type "Sim" :oak-id "OAK-KS2-INC-001" :title "BSL: 3D British Sign Language Two-Handed Fingerspelling" :stage "ACCESSIBILITY & LANGUAGES" :duration 16.0
   (:camera :distance 420 :pitch 18 :yaw "cameraYaw" :fov 60)
   (:vars (

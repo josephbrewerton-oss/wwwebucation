@@ -1,3 +1,6 @@
+;; Cartridge: Vector Racing: 2D Kinematics Grand Prix (vector-racing)
+;; Stage: STEM | Mode: Sim | Skills: declarative-gestures
+;; Remix: vars=[carX, carY, heading, speed, steerInput, throttleInput (+6 more)] | checkpoints=2 | zero-js .astb compatible
 (:scene :id "vector-racing" :oak-id "OAK-KS3-GEN-VECTORRAC" :oak-unit "ks3-generalcurriculum-vector-racing" :title "Vector Racing: 2D Kinematics Grand Prix" :stage "STEM" :subject "Science" :type "Sim" :duration 60.0
 
   (:controls

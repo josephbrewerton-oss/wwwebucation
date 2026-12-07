@@ -1,3 +1,6 @@
+;; Cartridge: Angles, Triangles & Geometry (oak-data-angles-triangles)
+;; Stage: Key Stage 2 | Subject: Mathematics | Mode: Data
+;; Remix: items=5 | zero-js offline curriculum substrate
 (:cartridge :type :data :id "oak-data-angles-triangles" :title "Angles, Triangles & Geometry" :stage "Key Stage 2" :subject "Mathematics" :unit "Angles and Triangles"
   (:axiom "The interior angles of any planar triangle always sum to exactly 180 degrees (a straight line angle).")
   (:trap "Confusing obtuse angles (> 90°) with reflex angles (> 180°), or assuming longer triangle sides must contain larger total interior angles.")

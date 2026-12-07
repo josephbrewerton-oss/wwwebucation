@@ -1,3 +1,6 @@
+;; Cartridge: Acid-Alkali Titration & pH Curve (acid-alkali-titration)
+;; Stage: KS4 GCSE CHEMISTRY | Mode: Sim | Skills: declarative-gestures
+;; Remix: vars=[volBase, autoDrip] | checkpoints=2 | zero-js .astb compatible
 (:scene :id "acid-alkali-titration" :type "Sim" :oak-id "OAK-KS4-CHM-002" :subject "Science" :section "Natural Sciences & Physics" :title "Acid-Alkali Titration & pH Curve" :stage "KS4 GCSE CHEMISTRY" :duration 20.0
   (:vars (
     (:var :name "volBase" :val 0.0 :min 0.0 :max 50.0 :step 0.2 :unit "cm³" :label "NaOH Added")

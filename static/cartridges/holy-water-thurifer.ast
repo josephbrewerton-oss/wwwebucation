@@ -1,3 +1,6 @@
+;; Cartridge: Holy Water & The Thurible: Asperges, Incense & Sacramental Purification (holy-water-thurifer)
+;; Stage: CATHOLIC LIFE | Mode: Sim | Skills: declarative-gestures
+;; Remix: vars=[swingArc, smokeDensity, holyWaterSprinkled] | checkpoints=3 | zero-js .astb compatible
 (:scene :id "holy-water-thurifer" :type "Sim" :oak-id "OAK-KS2-RE-004" :oak-unit "ks2-re-catholic-asperges-incensations" :title "Holy Water & The Thurible: Asperges, Incense & Sacramental Purification" :stage "CATHOLIC LIFE" :duration 24.0
   (:vars (
     (:var :name "swingArc" :val 25.0 :min 5.0 :max 50.0 :step 5.0 :label "Thurible Chain Swing Arc")

@@ -633,10 +633,10 @@ export const PRESET_OPTIONS: ScenePresetOption[] = [
     "kind": "lab",
     "isPlayableScene": true,
     "has3D": true,
-    "label": "Atomic Structure: Bohr Electron Shells",
+    "label": "Atomic Structure: Bohr Shells, Ions & Isotopes",
     "stage": "KS3 CHEMISTRY",
     "oakId": "OAK-KS3-SCI-003",
-    "oakUnit": "protons",
+    "oakUnit": "ks3-chemistry-atomic-structure-ions-isotopes",
     "subject": "Science",
     "isCore": true,
     "featured": false,
@@ -644,7 +644,7 @@ export const PRESET_OPTIONS: ScenePresetOption[] = [
     "mount": "/curriculum/science/atom",
     "section": "Natural Sciences & Physics",
     "hasCheckpoints": true,
-    "checkpointCount": 2
+    "checkpointCount": 3
   },
   {
     "id": "photosynthesis",
@@ -684,7 +684,7 @@ export const PRESET_OPTIONS: ScenePresetOption[] = [
     "mount": "/curriculum/science/dna-helix",
     "section": "Natural Sciences & Physics",
     "hasCheckpoints": true,
-    "checkpointCount": 2
+    "checkpointCount": 3
   },
   {
     "id": "solar-system",

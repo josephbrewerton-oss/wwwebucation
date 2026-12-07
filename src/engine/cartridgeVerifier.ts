@@ -1,0 +1,725 @@
+// src/engine/cartridgeVerifier.ts
+/**
+ * Deterministic Zero-Eval AST Cartridge Verifier & Dry-Run Simulator
+ *
+ * Single canonical verification entry point shared by:
+ *  1. Gemini Nano (`verify_cartridge` tool in `nanoToolBus.ts`)
+ *  2. External WebMCP browser agents (`site_invoke_nano_tool` in `nanoSiteManager.ts`)
+ *  3. Studio UI, CLI audits, and developer/agent smoke tests
+ *
+ * Guarantees:
+ *  - Zero `eval` / `new Function` / DOM / Node-only dependencies (100% browser & Node safe).
+ *  - Real `.astb` binary compilation & round-trip deserialization via `astBytecode.ts`.
+ *  - Safe Pure-Lisp evaluation of `:computed` vars and `:pass-expr` lab goals across test cases.
+ *  - Expanded SVG `#id` target cross-checking, inline-JS rejection, and performance advisories.
+ */
+
+import { hasBalancedParens } from './nanoRemixCopilot';
+import {
+  compileAstTextToBytecode,
+  decompileBytecodeToScene,
+  type BytecodeCompiledScene,
+} from '../utils/astBytecode';
+
+export interface CartridgeTestCase {
+  label?: string;
+  vars?: Record<string, number | string | boolean>;
+  t?: number;
+  expectPass?: boolean;
+}
+
+export interface VerifyCartridgeOptions {
+  astText: string;
+  svgText?: string;
+  testCases?: CartridgeTestCase[];
+  maxComputedKeys?: number;
+}
+
+export interface CartridgeCheckpointEval {
+  index: number;
+  title?: string;
+  passExpr: string;
+  passed: boolean;
+}
+
+export interface CartridgeSimulationCheck {
+  label: string;
+  t: number;
+  vars: Record<string, number | string | boolean>;
+  computed: Record<string, number | string | boolean>;
+  checkpoints: CartridgeCheckpointEval[];
+  expectPassMatched?: boolean;
+  evalErrors: string[];
+}
+
+export interface CartridgeVerificationReport {
+  ok: boolean;
+  id: string;
+  title: string;
+  type: string;
+  astbBytes: number;
+  counts: {
+    vars: number;
+    computed: number;
+    bindings: number;
+    gestures: number;
+    checkpoints: number;
+    goalCheckpoints: number;
+    skills: number;
+    svgIds: number;
+  };
+  errors: string[];
+  warnings: string[];
+  missingTargets: string[];
+  simulations: CartridgeSimulationCheck[];
+}
+
+type LispNode =
+  | { kind: 'num'; val: number }
+  | { kind: 'str'; val: string }
+  | { kind: 'bool'; val: boolean }
+  | { kind: 'nil' }
+  | { kind: 'sym'; name: string }
+  | { kind: 'list'; items: LispNode[] };
+
+const MAX_LISP_DEPTH = 48;
+const MAX_TEST_CASES = 8;
+
+const LEGACY_SKILL_ALIASES = ['stage-timeline', 'swf-timeline', 'sprite-timeline'];
+
+const FORBIDDEN_EXPR_PATTERNS: Array<{ re: RegExp; label: string }> = [
+  { re: /=>/, label: 'inline JS arrow function (=>)' },
+  { re: /\bfunction\s*\(/, label: 'inline JS function()' },
+  { re: /\bdocument\s*\./, label: 'raw DOM access (document.)' },
+  { re: /\bwindow\s*\./, label: 'raw global access (window.)' },
+  { re: /\beval\s*\(/, label: 'forbidden eval()' },
+  { re: /\bnew\s+Function\b/, label: 'forbidden new Function' },
+];
+
+function tokenizeLispExpr(src: string): string[] {
+  const tokens: string[] = [];
+  let i = 0;
+  const n = src.length;
+  while (i < n) {
+    const ch = src[i];
+    if (ch <= ' ') {
+      i++;
+      continue;
+    }
+    if (ch === ';') {
+      while (i < n && src[i] !== '\n') i++;
+      continue;
+    }
+    if (ch === '(' || ch === ')') {
+      tokens.push(ch);
+      i++;
+      continue;
+    }
+    if (ch === '"' || ch === "'") {
+      const quote = ch;
+      let out = quote;
+      i++;
+      while (i < n && src[i] !== quote) {
+        if (src[i] === '\\' && i + 1 < n) {
+          out += src[i] + src[i + 1];
+          i += 2;
+        } else {
+          out += src[i];
+          i++;
+        }
+      }
+      if (i >= n) throw new Error('Unterminated string literal in expression');
+      out += quote;
+      i++;
+      tokens.push(out);
+      continue;
+    }
+    let start = i;
+    while (i < n && src[i] > ' ' && src[i] !== '(' && src[i] !== ')' && src[i] !== ';') {
+      i++;
+    }
+    tokens.push(src.slice(start, i));
+  }
+  return tokens;
+}
+
+function unescapeStringToken(tok: string): string {
+  const inner = tok.slice(1, -1);
+  return inner.replace(/\\(["'\\nrt])/g, (_m, c: string) => {
+    if (c === 'n') return '\n';
+    if (c === 'r') return '\r';
+    if (c === 't') return '\t';
+    return c;
+  });
+}
+
+function parseLispTokens(tokens: string[]): LispNode {
+  let pos = 0;
+  const parseOne = (depth: number): LispNode => {
+    if (depth > MAX_LISP_DEPTH) throw new Error('Expression nesting depth exceeded');
+    if (pos >= tokens.length) throw new Error('Unexpected end of expression');
+    const tok = tokens[pos++];
+    if (tok === '(') {
+      const items: LispNode[] = [];
+      while (pos < tokens.length && tokens[pos] !== ')') {
+        items.push(parseOne(depth + 1));
+      }
+      if (pos >= tokens.length || tokens[pos] !== ')') {
+        throw new Error('Missing closing parenthesis in expression');
+      }
+      pos++;
+      return { kind: 'list', items };
+    }
+    if (tok === ')') {
+      throw new Error('Unexpected closing parenthesis in expression');
+    }
+    if ((tok.startsWith('"') && tok.endsWith('"')) || (tok.startsWith("'") && tok.endsWith("'"))) {
+      return { kind: 'str', val: unescapeStringToken(tok) };
+    }
+    if (tok === 'true') return { kind: 'bool', val: true };
+    if (tok === 'false') return { kind: 'bool', val: false };
+    if (tok === 'nil' || tok === 'null') return { kind: 'nil' };
+    if (/^-?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?$/.test(tok)) {
+      return { kind: 'num', val: Number(tok) };
+    }
+    return { kind: 'sym', name: tok };
+  };
+
+  const root = parseOne(0);
+  if (pos < tokens.length) {
+    throw new Error(`Unexpected trailing token "${tokens[pos]}"`);
+  }
+  return root;
+}
+
+function toNum(v: unknown): number {
+  if (typeof v === 'number') return v;
+  if (typeof v === 'boolean') return v ? 1 : 0;
+  if (v === null || v === undefined || v === '') return 0;
+  const n = Number(v);
+  return Number.isNaN(n) ? 0 : n;
+}
+
+function isTruthy(v: unknown): boolean {
+  return Boolean(v);
+}
+
+function evalLispNode(
+  node: LispNode,
+  env: Record<string, unknown>,
+  computed: Record<string, unknown>,
+  depth = 0
+): unknown {
+  if (depth > MAX_LISP_DEPTH) throw new Error('Evaluation recursion depth exceeded');
+
+  switch (node.kind) {
+    case 'num':
+      return node.val;
+    case 'str':
+      return node.val;
+    case 'bool':
+      return node.val;
+    case 'nil':
+      return null;
+    case 'sym': {
+      const name = node.name;
+      if (name === 'PI' || name === 'Math.PI') return Math.PI;
+      if (name === 'TAU') return Math.PI * 2;
+      if (name === 'E' || name === 'Math.E') return Math.E;
+      if (name.startsWith('computed.')) {
+        const key = name.slice(9);
+        return key in computed ? computed[key] : env[key];
+      }
+      if (name.startsWith('vars.')) {
+        return env[name.slice(5)];
+      }
+      if (name in env) return env[name];
+      if (name in computed) return computed[name];
+      return undefined;
+    }
+    case 'list': {
+      if (node.items.length === 0) return null;
+      const head = node.items[0];
+      if (head.kind !== 'sym') {
+        throw new Error('Expression head must be an operator symbol');
+      }
+      const op = head.name;
+      const args = node.items.slice(1);
+      const ev = (n: LispNode) => evalLispNode(n, env, computed, depth + 1);
+
+      // Short-circuiting special forms
+      if (op === 'if') {
+        if (args.length < 2) return null;
+        return isTruthy(ev(args[0])) ? ev(args[1]) : args[2] ? ev(args[2]) : null;
+      }
+      if (op === 'cond') {
+        for (const clause of args) {
+          if (clause.kind !== 'list' || clause.items.length < 2) continue;
+          const testNode = clause.items[0];
+          const isElse = testNode.kind === 'sym' && (testNode.name === 'else' || testNode.name === 'default');
+          if (isElse || isTruthy(ev(testNode))) {
+            return ev(clause.items[1]);
+          }
+        }
+        return null;
+      }
+      if (op === 'and') {
+        let last: unknown = true;
+        for (const a of args) {
+          last = ev(a);
+          if (!isTruthy(last)) return false;
+        }
+        return last;
+      }
+      if (op === 'or') {
+        for (const a of args) {
+          const val = ev(a);
+          if (isTruthy(val)) return val;
+        }
+        return false;
+      }
+      if (op === 'not') {
+        return !isTruthy(args[0] ? ev(args[0]) : false);
+      }
+
+      // Eager operators
+      const vals = args.map(ev);
+      switch (op) {
+        case '+':
+          return vals.reduce<number>((acc, v) => acc + toNum(v), 0);
+        case '-':
+          if (vals.length === 0) return 0;
+          if (vals.length === 1) return -toNum(vals[0]);
+          return vals.slice(1).reduce<number>((acc, v) => acc - toNum(v), toNum(vals[0]));
+        case '*':
+          return vals.reduce<number>((acc, v) => acc * toNum(v), 1);
+        case '/': {
+          if (vals.length === 0) return 0;
+          return vals.slice(1).reduce<number>((acc, v) => {
+            const d = toNum(v);
+            return d === 0 ? 0 : acc / d;
+          }, toNum(vals[0]));
+        }
+        case '%':
+        case 'mod': {
+          const d = toNum(vals[1]);
+          return d === 0 ? 0 : toNum(vals[0]) % d;
+        }
+        case 'pow':
+          return Math.pow(toNum(vals[0]), toNum(vals[1]));
+        case 'abs':
+          return Math.abs(toNum(vals[0]));
+        case 'round':
+          return Math.round(toNum(vals[0]));
+        case 'floor':
+          return Math.floor(toNum(vals[0]));
+        case 'ceil':
+          return Math.ceil(toNum(vals[0]));
+        case 'sqrt':
+          return Math.sqrt(Math.max(0, toNum(vals[0])));
+        case 'sin':
+          return Math.sin(toNum(vals[0]));
+        case 'cos':
+          return Math.cos(toNum(vals[0]));
+        case 'tan':
+          return Math.tan(toNum(vals[0]));
+        case 'min':
+          return Math.min(...vals.map(toNum));
+        case 'max':
+          return Math.max(...vals.map(toNum));
+        case 'clamp': {
+          const x = toNum(vals[0]);
+          const lo = toNum(vals[1]);
+          const hi = toNum(vals[2]);
+          return Math.max(lo, Math.min(hi, x));
+        }
+        case 'lerp': {
+          const a = toNum(vals[0]);
+          const b = toNum(vals[1]);
+          const f = toNum(vals[2]);
+          return a + (b - a) * f;
+        }
+        case 'map': {
+          const x = toNum(vals[0]);
+          const inMin = toNum(vals[1]);
+          const inMax = toNum(vals[2]);
+          const outMin = toNum(vals[3]);
+          const outMax = toNum(vals[4]);
+          if (inMax === inMin) return outMin;
+          return outMin + ((x - inMin) / (inMax - inMin)) * (outMax - outMin);
+        }
+        case 'rad':
+          return (toNum(vals[0]) * Math.PI) / 180;
+        case 'deg':
+          return (toNum(vals[0]) * 180) / Math.PI;
+        case 'dist':
+          return Math.hypot(toNum(vals[2]) - toNum(vals[0]), toNum(vals[3]) - toNum(vals[1]));
+        case 'smoothstep': {
+          const e0 = toNum(vals[0]);
+          const e1 = toNum(vals[1]);
+          const x = toNum(vals[2]);
+          const u = e1 === e0 ? 0 : Math.max(0, Math.min(1, (x - e0) / (e1 - e0)));
+          return u * u * (3 - 2 * u);
+        }
+        case '=':
+        case '==':
+          return vals[0] === vals[1] || (typeof vals[0] === 'number' && typeof vals[1] === 'number' && vals[0] === vals[1]);
+        case '!=':
+          return vals[0] !== vals[1];
+        case '<':
+          return toNum(vals[0]) < toNum(vals[1]);
+        case '<=':
+          return toNum(vals[0]) <= toNum(vals[1]);
+        case '>':
+          return toNum(vals[0]) > toNum(vals[1]);
+        case '>=':
+          return toNum(vals[0]) >= toNum(vals[1]);
+        case 'str':
+        case 'concat':
+          return vals.map((v) => (v === null || v === undefined ? '' : String(v))).join('');
+        case 'nth': {
+          const idx = Math.floor(toNum(vals[0]));
+          const list = vals.slice(1);
+          if (idx < 0 || idx >= list.length) return '';
+          return list[idx];
+        }
+        case 'len': {
+          const target = vals[0];
+          return typeof target === 'string' || Array.isArray(target) ? target.length : 0;
+        }
+        case 'upper':
+          return String(vals[0] ?? '').toUpperCase();
+        case 'lower':
+          return String(vals[0] ?? '').toLowerCase();
+        case 'fixed':
+          return toNum(vals[0]).toFixed(Math.max(0, Math.min(8, Math.floor(toNum(vals[1] ?? 1)))));
+        case 'includes':
+          return String(vals[0] ?? '').includes(String(vals[1] ?? ''));
+        case 'substr':
+          return String(vals[0] ?? '').slice(toNum(vals[1]), vals[2] !== undefined ? toNum(vals[2]) : undefined);
+        default:
+          throw new Error(`Unsupported Lisp operator "${op}"`);
+      }
+    }
+  }
+}
+
+/**
+ * Safely evaluates a single Pure-Lisp AST expression with zero `eval` / `new Function`.
+ */
+export function evaluateSafeLispExpression(
+  expr: string,
+  env: Record<string, unknown>,
+  computed: Record<string, unknown> = {}
+): { ok: true; value: unknown } | { ok: false; error: string } {
+  const trimmed = String(expr || '').trim();
+  if (!trimmed) return { ok: true, value: '' };
+  try {
+    const tokens = tokenizeLispExpr(trimmed);
+    if (tokens.length === 0) return { ok: true, value: '' };
+    const ast = parseLispTokens(tokens);
+    const value = evalLispNode(ast, env, computed, 0);
+    if (typeof value === 'number' && !Number.isFinite(value)) {
+      return { ok: false, error: `Expression evaluated to non-finite number (${String(value)})` };
+    }
+    return { ok: true, value };
+  } catch (err) {
+    return { ok: false, error: err instanceof Error ? err.message : String(err) };
+  }
+}
+
+function collectDynamicPrefixes(scene: BytecodeCompiledScene): string[] {
+  const prefixes: string[] = [];
+  for (const cw of scene.crosswords || []) {
+    if (cw.prefix) prefixes.push(`#${cw.prefix}`);
+  }
+  for (const mb of scene.matchBoards || []) {
+    if (mb.prefix) prefixes.push(`#${mb.prefix}`);
+  }
+  for (const cl of scene.circuitLabs || []) {
+    if (cl.prefix) prefixes.push(`#${cl.prefix}`);
+  }
+  for (const bb of scene.brickBuilders || []) {
+    if (bb.prefix) prefixes.push(`#${bb.prefix}`);
+  }
+  return prefixes;
+}
+
+function scanSceneExpressionsForForbiddenJs(scene: BytecodeCompiledScene, errors: string[]): void {
+  const check = (label: string, expr: unknown) => {
+    if (typeof expr !== 'string' || !expr.trim()) return;
+    for (const pat of FORBIDDEN_EXPR_PATTERNS) {
+      if (pat.re.test(expr)) {
+        errors.push(`Forbidden ${pat.label} in ${label}`);
+      }
+    }
+  };
+
+  for (const c of scene.computed || []) {
+    check(`computed "${c.name}"`, c.expr);
+  }
+  for (const b of scene.bindings || []) {
+    check(`binding "${b.target || b.var || 'unknown'}"`, b.expr);
+    check(`binding :when "${b.target || 'unknown'}"`, b.when);
+  }
+  for (const cp of scene.checkpoints || []) {
+    check(`checkpoint :pass-expr`, cp.passExpr);
+  }
+  for (const g of scene.gestures || []) {
+    check(`gesture "${g.target || g.type || 'unknown'}"`, g.valExpr || g.expr);
+    check(`gesture :if "${g.target || 'unknown'}"`, g.ifExpr || g.if);
+  }
+}
+
+function runSimulationCase(
+  scene: BytecodeCompiledScene,
+  label: string,
+  baseVars: Record<string, number | string | boolean>,
+  overrideVars: Record<string, number | string | boolean> | undefined,
+  t: number,
+  expectPass: boolean | undefined,
+  maxComputedKeys: number
+): CartridgeSimulationCheck {
+  const mergedVars: Record<string, number | string | boolean> = {
+    ...baseVars,
+    ...(overrideVars || {}),
+  };
+  const env: Record<string, unknown> = {
+    ...mergedVars,
+    t,
+    clock: t * (scene.duration || 10),
+    simClock: t * (scene.duration || 10),
+    PI: Math.PI,
+  };
+  const computedAll: Record<string, unknown> = {};
+  const evalErrors: string[] = [];
+
+  for (const comp of scene.computed || []) {
+    const res = evaluateSafeLispExpression(comp.expr, env, computedAll);
+    if (!res.ok) {
+      evalErrors.push(`computed "${comp.name}": ${res.error}`);
+    } else {
+      computedAll[comp.name] = res.value;
+      env[comp.name] = res.value;
+    }
+  }
+
+  const checkpoints: CartridgeCheckpointEval[] = [];
+  (scene.checkpoints || []).forEach((cp, idx) => {
+    if (!cp.passExpr) return;
+    const res = evaluateSafeLispExpression(cp.passExpr, env, computedAll);
+    if (!res.ok) {
+      evalErrors.push(`checkpoint[${idx}] :pass-expr: ${res.error}`);
+      checkpoints.push({ index: idx, title: cp.title, passExpr: cp.passExpr, passed: false });
+    } else {
+      checkpoints.push({
+        index: idx,
+        title: cp.title,
+        passExpr: cp.passExpr,
+        passed: Boolean(res.value),
+      });
+    }
+  });
+
+  // Compact computed snapshot for Nano prompt budget
+  const computedCompact: Record<string, number | string | boolean> = {};
+  let kept = 0;
+  for (const [k, v] of Object.entries(computedAll)) {
+    if (kept >= maxComputedKeys) break;
+    if (typeof v === 'number' || typeof v === 'string' || typeof v === 'boolean') {
+      computedCompact[k] = typeof v === 'string' && v.length > 96 ? `${v.slice(0, 93)}...` : v;
+      kept++;
+    }
+  }
+
+  let expectPassMatched: boolean | undefined;
+  if (typeof expectPass === 'boolean') {
+    const anyPassed = checkpoints.some((c) => c.passed);
+    expectPassMatched = anyPassed === expectPass;
+    if (!expectPassMatched) {
+      evalErrors.push(
+        `Test case "${label}" expected pass=${expectPass} but goal checkpoint evaluated to ${anyPassed}.`
+      );
+    }
+  }
+
+  return {
+    label,
+    t,
+    vars: mergedVars,
+    computed: computedCompact,
+    checkpoints,
+    expectPassMatched,
+    evalErrors,
+  };
+}
+
+/**
+ * Compiles, round-trips, cross-checks SVG targets, and dry-run simulates a cartridge.
+ * Works identically in the browser (Nano / WebMCP / Studio) and Node.js CLI tests.
+ */
+export function verifyCartridge(options: VerifyCartridgeOptions): CartridgeVerificationReport {
+  const astText = String(options.astText || '').trim();
+  const svgText = typeof options.svgText === 'string' ? options.svgText : '';
+  const maxComputedKeys = Math.max(4, Math.min(32, options.maxComputedKeys ?? 12));
+
+  const errors: string[] = [];
+  const warnings: string[] = [];
+  const missingTargets: string[] = [];
+  const simulations: CartridgeSimulationCheck[] = [];
+
+  if (!astText) {
+    return {
+      ok: false,
+      id: 'unknown',
+      title: 'Empty Cartridge',
+      type: 'Sim',
+      astbBytes: 0,
+      counts: { vars: 0, computed: 0, bindings: 0, gestures: 0, checkpoints: 0, goalCheckpoints: 0, skills: 0, svgIds: 0 },
+      errors: ['No .ast source text supplied to verify_cartridge.'],
+      warnings,
+      missingTargets,
+      simulations,
+    };
+  }
+
+  // 1. Structural parenthesis & header checks
+  if (!hasBalancedParens(astText)) {
+    errors.push('Unbalanced parentheses in .ast S-expression source.');
+  }
+  const firstLines = astText.split(/\r?\n/).slice(0, 3);
+  if (!firstLines.some((l) => l.trim().startsWith(';; Cartridge:'))) {
+    warnings.push('Missing canonical 3-line ;; Nano-readable cartridge header.');
+  }
+  for (const legacy of LEGACY_SKILL_ALIASES) {
+    if (astText.includes(`:use-skill "${legacy}"`)) {
+      errors.push(`Deprecated legacy skill "${legacy}" used; migrate to canonical Power Bank skill.`);
+    }
+  }
+
+  // 2. Real .astb bytecode compilation & round-trip deserialization
+  let astbBytes = 0;
+  let scene: BytecodeCompiledScene | null = null;
+  if (errors.length === 0) {
+    try {
+      const bin = compileAstTextToBytecode(astText);
+      astbBytes = bin.byteLength;
+      if (astbBytes < 16) {
+        errors.push(`Compiled .astb binary too small (${astbBytes} B).`);
+      } else {
+        scene = decompileBytecodeToScene(bin);
+      }
+    } catch (err) {
+      errors.push(`AST bytecode compile error: ${err instanceof Error ? err.message : String(err)}`);
+    }
+  }
+
+  if (!scene) {
+    return {
+      ok: false,
+      id: 'unknown',
+      title: 'Uncompiled Cartridge',
+      type: 'Sim',
+      astbBytes,
+      counts: { vars: 0, computed: 0, bindings: 0, gestures: 0, checkpoints: 0, goalCheckpoints: 0, skills: 0, svgIds: 0 },
+      errors,
+      warnings,
+      missingTargets,
+      simulations,
+    };
+  }
+
+  // 3. Scan compiled expressions for forbidden inline JavaScript
+  scanSceneExpressionsForForbiddenJs(scene, errors);
+
+  // 4. SVG hygiene & expanded binding target cross-check
+  const svgIdSet = new Set<string>();
+  if (svgText.trim()) {
+    if (/<script\b/i.test(svgText)) {
+      errors.push('Forbidden <script> element detected in SVG stage.');
+    }
+    if (/\son[a-z]+\s*=/i.test(svgText)) {
+      errors.push('Forbidden inline DOM event handler (on*=) detected in SVG stage.');
+    }
+    if (/javascript:/i.test(svgText)) {
+      errors.push('Forbidden javascript: URI detected in SVG stage.');
+    }
+    if (/<feGaussianBlur\b/i.test(svgText)) {
+      warnings.push('SVG contains <feGaussianBlur>; prefer blur-free radial/linear gradients for 60 FPS on Chromebooks.');
+    }
+
+    const idRe = /\bid\s*=\s*["']([^"']+)["']/g;
+    let m: RegExpExecArray | null;
+    while ((m = idRe.exec(svgText)) !== null) {
+      svgIdSet.add(m[1]);
+    }
+
+    const dynamicPrefixes = collectDynamicPrefixes(scene);
+    const runtimeBuiltins = new Set(['#stage-svg', '#scene-root', '#annotation-ink-root']);
+    const seenMissing = new Set<string>();
+    for (const b of scene.bindings || []) {
+      const target = typeof b?.target === 'string' ? b.target.trim() : '';
+      if (!target.startsWith('#') || target.includes('{{')) continue;
+      if (runtimeBuiltins.has(target)) continue;
+      if (dynamicPrefixes.some((p) => target.startsWith(p))) continue;
+      const bareId = target.slice(1);
+      if (!svgIdSet.has(bareId) && !seenMissing.has(target)) {
+        seenMissing.add(target);
+        missingTargets.push(target);
+      }
+    }
+    if (missingTargets.length > 0) {
+      errors.push(
+        `Missing ${missingTargets.length} SVG target ID(s) referenced by bindings: ${missingTargets.slice(0, 8).join(', ')}${missingTargets.length > 8 ? '…' : ''}`
+      );
+    }
+  } else {
+    warnings.push('No svgText provided; skipped SVG target ID cross-check.');
+  }
+
+  // 5. Dry-run simulation of :computed & :pass-expr checkpoints
+  const baseVars: Record<string, number | string | boolean> = {};
+  for (const [k, raw] of Object.entries(scene.vars || {})) {
+    const val = raw && typeof raw === 'object' && 'val' in raw ? (raw as any).val : raw;
+    if (typeof val === 'number' || typeof val === 'string' || typeof val === 'boolean') {
+      baseVars[k] = val;
+    }
+  }
+
+  const defaultRun = runSimulationCase(scene, 'default', baseVars, undefined, 0.5, undefined, maxComputedKeys);
+  simulations.push(defaultRun);
+  for (const e of defaultRun.evalErrors) errors.push(`[default] ${e}`);
+
+  const userCases = Array.isArray(options.testCases) ? options.testCases.slice(0, MAX_TEST_CASES) : [];
+  userCases.forEach((tc, idx) => {
+    const label = tc.label || `case-${idx + 1}`;
+    const t = typeof tc.t === 'number' && Number.isFinite(tc.t) ? Math.max(0, Math.min(1, tc.t)) : 0.5;
+    const run = runSimulationCase(scene!, label, baseVars, tc.vars, t, tc.expectPass, maxComputedKeys);
+    simulations.push(run);
+    for (const e of run.evalErrors) errors.push(`[${label}] ${e}`);
+  });
+
+  const goalCheckpoints = (scene.checkpoints || []).filter((c) => Boolean(c.passExpr)).length;
+
+  return {
+    ok: errors.length === 0,
+    id: scene.id || 'unknown',
+    title: scene.title || 'Untitled',
+    type: scene.type || 'Sim',
+    astbBytes,
+    counts: {
+      vars: Object.keys(scene.vars || {}).length,
+      computed: (scene.computed || []).length,
+      bindings: (scene.bindings || []).length,
+      gestures: (scene.gestures || []).length,
+      checkpoints: (scene.checkpoints || []).length,
+      goalCheckpoints,
+      skills: (scene.skills || []).length,
+      svgIds: svgIdSet.size,
+    },
+    errors,
+    warnings,
+    missingTargets,
+    simulations,
+  };
+}

@@ -466,8 +466,11 @@ export function compileAstTextToBytecode(astText: string, options?: AstBytecodeC
       const cullBackface = cullBackfaceStr === 'true';
       bindings.push({ type: '3d-polygon', target, pointsExpr: ptsStr, depthFog, cullBackface, zLayer, sortAfter, zBias });
     } else {
+      const textExpr = extractQuoted(headerBlock, 'text');
       if (target && attr && expr) {
         bindings.push({ type: '2d-attr', target, attr, expr, ...(when ? { when } : {}) });
+      } else if (target && textExpr) {
+        bindings.push({ type: '2d-attr', target, attr: 'textContent', expr: textExpr, ...(when ? { when } : {}) });
       }
       if (target && childForms.length > 0) {
         childForms.forEach((cf) => walkBindingTs(cf, when, target));
@@ -890,8 +893,16 @@ export function compileAstTextToBytecode(astText: string, options?: AstBytecodeC
   };
   const gestureRootBlocks = extractKeywordBlocksTs(astText, ':gestures');
   const rawGestureForms: string[] = [];
+  const pushGestureFormUnwrapped = (form: string) => {
+    if (!form) return;
+    if (!/^\(\s*:[a-zA-Z]/i.test(form)) {
+      extractChildFormsTs(form).forEach(pushGestureFormUnwrapped);
+      return;
+    }
+    rawGestureForms.push(form);
+  };
   gestureRootBlocks.forEach((gb) => {
-    extractChildFormsTs(gb).forEach((f) => rawGestureForms.push(f));
+    extractChildFormsTs(gb).forEach(pushGestureFormUnwrapped);
   });
   if (astText.includes(':on-click') || astText.includes(':on-key') || astText.includes(':hoverable')) {
     const seenG = new Set(rawGestureForms);
@@ -908,11 +919,12 @@ export function compileAstTextToBytecode(astText: string, options?: AstBytecodeC
   let hasRichGestures = false;
   for (const gText of rawGestureForms) {
     const isDraggable = /^\(\s*:draggable\b/i.test(gText);
+    const isTrackball = /^\(\s*:trackball\b/i.test(gText);
     const isClickable = /^\(\s*:(?:clickable|on-click)\b/i.test(gText);
     const isKey = /^\(\s*:(?:key|on-key)\b/i.test(gText);
     const isHoldable = /^\(\s*:holdable\b/i.test(gText);
     const isHoverable = /^\(\s*:(?:hoverable|on-hover)\b/i.test(gText);
-    if (!isDraggable && !isClickable && !isKey && !isHoldable && !isHoverable) continue;
+    if (!isDraggable && !isTrackball && !isClickable && !isKey && !isHoldable && !isHoverable) continue;
     const nestedForms = extractChildFormsTs(gText);
     const steps = nestedForms.map(parseStepTs).filter(Boolean);
     let hdr = gText;
@@ -947,6 +959,8 @@ export function compileAstTextToBytecode(astText: string, options?: AstBytecodeC
     const rate = typeof rateRaw === 'number' && Number.isFinite(rateRaw) ? rateRaw : undefined;
     const val = parseGestureValTs(body, 'val');
     const releaseVal = parseGestureValTs(body, 'release-val');
+    const onVal = parseGestureValTs(body, 'on-val') ?? parseGestureValTs(body, 'onVal');
+    const offVal = parseGestureValTs(body, 'off-val') ?? parseGestureValTs(body, 'offVal');
     const leaveVal = parseGestureValTs(body, 'leave-val');
     const hoverTone = parseGestureValTs(body, 'hover-tone');
     const valExpr = extractQuoted(body, 'val-expr') || extractQuoted(body, 'valExpr');
@@ -971,9 +985,11 @@ export function compileAstTextToBytecode(astText: string, options?: AstBytecodeC
     const actRadius = parseGestureValTs(body, 'radius');
     const actRot = parseGestureValTs(body, 'rot');
     const actScale = parseGestureValTs(body, 'scale');
-    const gType = isKey ? 'key' : (isHoverable ? 'hoverable' : (isClickable ? 'clickable' : (isHoldable ? 'holdable' : 'draggable')));
+    const fromAttr = extractQuoted(body, 'from-attr') || extractQuoted(body, 'fromAttr');
+    const attrName = extractQuoted(body, 'attr');
+    const gType = isTrackball ? 'trackball' : (isKey ? 'key' : (isHoverable ? 'hoverable' : (isClickable ? 'clickable' : (isHoldable ? 'holdable' : 'draggable'))));
     const isExplicitEventGesture = /^\(\s*:(?:on-click|on-key|hoverable|on-hover|holdable)\b/i.test(gText);
-    if (isExplicitEventGesture || steps.length > 0 || holdVar || holdDelayMs !== undefined || repeatMs !== undefined || rate !== undefined || hoverVar || pressVar || activeVar || hitTarget || stateButton || bubble || action || timelineId || frameLabel) hasRichGestures = true;
+    if (isExplicitEventGesture || steps.length > 0 || holdVar || holdDelayMs !== undefined || repeatMs !== undefined || rate !== undefined || hoverVar || pressVar || activeVar || hitTarget || stateButton || bubble || action || timelineId || frameLabel || onVal !== undefined || offVal !== undefined) hasRichGestures = true;
     const resolvedHold = (isHoldable || holdRaw === true || Boolean(holdVar) || repeatMs !== undefined)
       ? true
       : (holdRaw === false ? false : undefined);
@@ -990,6 +1006,8 @@ export function compileAstTextToBytecode(astText: string, options?: AstBytecodeC
         ...(toggleVar ? { toggleVar } : {}),
         ...(stepVar ? { stepVar } : {}),
         ...(holdVar ? { holdVar } : {}),
+        ...(fromAttr ? { fromAttr } : {}),
+        ...(attrName ? { attr: attrName } : {}),
         ...(resolvedHold !== undefined ? { hold: resolvedHold } : {}),
         ...(holdDelayMs !== undefined ? { holdDelayMs } : {}),
         ...(repeatMs !== undefined ? { repeatMs } : {}),
@@ -1004,6 +1022,8 @@ export function compileAstTextToBytecode(astText: string, options?: AstBytecodeC
         ...(bubble ? { bubble: true } : {}),
         ...(val !== undefined ? { val } : {}),
         ...(releaseVal !== undefined ? { releaseVal } : {}),
+        ...(onVal !== undefined ? { onVal } : {}),
+        ...(offVal !== undefined ? { offVal } : {}),
         ...(leaveVal !== undefined ? { leaveVal } : {}),
         ...(hoverTone !== undefined ? { hoverTone: String(hoverTone) } : {}),
         ...(valExpr ? { valExpr } : {}),
@@ -1709,6 +1729,25 @@ export function compileAstTextToBytecode(astText: string, options?: AstBytecodeC
     });
   });
 
+  // Computed Reactive Variables (:computed ((:name "..." :expr "...") ...))
+  const computed: Array<{ name: string; expr: string }> = [];
+  const computedRootBlocks = extractKeywordBlocksTs(astText, ':computed');
+  const pushComputedForm = (form: string) => {
+    if (!form) return;
+    if (!/^\(\s*:[a-zA-Z]/i.test(form)) {
+      extractChildFormsTs(form).forEach(pushComputedForm);
+      return;
+    }
+    const cname = extractQuoted(form, 'name') || extractQuoted(form, 'var');
+    const cexpr = extractQuoted(form, 'expr');
+    if (cname && cexpr !== null) {
+      computed.push({ name: cname, expr: cexpr });
+    }
+  };
+  computedRootBlocks.forEach((cb) => {
+    extractChildFormsTs(cb).forEach(pushComputedForm);
+  });
+
   return compileSceneToBytecode({
     id,
     type,
@@ -1728,6 +1767,7 @@ export function compileAstTextToBytecode(astText: string, options?: AstBytecodeC
     ledgers,
     gestures,
     vars,
+    ...(computed.length > 0 ? { computed } : {}),
     inputs,
     uiControls,
     ...(entityPools.length > 0 ? { entityPools } : {}),

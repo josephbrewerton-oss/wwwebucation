@@ -1,3 +1,6 @@
+;; Cartridge: First Holy Communion & Eucharistic Adoration: Receiving Jesus with Reverence & Love (first-communion)
+;; Stage: CATHOLIC LIFE | Mode: Sim | Skills: declarative-gestures
+;; Remix: vars=[communionStep, adorationRadiance, reverentBow] | checkpoints=3 | zero-js .astb compatible
 (:scene :id "first-communion" :type "Sim" :oak-id "OAK-KS2-RE-005" :oak-unit "ks2-re-catholic-first-holy-communion" :subject "Catholic Life" :section "Sacred Liturgy & Sacraments" :title "First Holy Communion & Eucharistic Adoration: Receiving Jesus with Reverence & Love" :stage "CATHOLIC LIFE" :duration 28.0
   (:vars (
     (:var :name "communionStep" :val 1.0 :min 1.0 :max 5.0 :step 1.0 :label "Steps of First Holy Communion")

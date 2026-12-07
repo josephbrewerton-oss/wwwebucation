@@ -1,3 +1,6 @@
+;; Cartridge: The Liturgy of the Hours: Sanctifying Time Through the Divine Office (liturgy-of-the-hours)
+;; Stage: CATHOLIC LIFE | Mode: Sim | Skills: declarative-gestures
+;; Remix: vars=[canonicalHourIdx, sunElevation] | checkpoints=3 | zero-js .astb compatible
 (:scene :id "liturgy-of-the-hours" :type "Sim" :oak-id "OAK-KS3-RE-007" :oak-unit "ks3-re-catholic-divine-office-psalms" :title "The Liturgy of the Hours: Sanctifying Time Through the Divine Office" :stage "CATHOLIC LIFE" :duration 28.0
   (:controls
     (:arrow-step :on)

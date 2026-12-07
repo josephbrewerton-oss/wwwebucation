@@ -1,3 +1,6 @@
+;; Cartridge: Math Pond: Number Bonds Fishing Game (math-fishing)
+;; Stage: KS1/KS2 MATHS | Mode: App | Skills: declarative-gestures
+;; Remix: vars=[targetSum, caughtA, caughtB, bondsCount, streakCount, hookX (+6 more)] | checkpoints=0 | zero-js .astb compatible
 (:scene :id "math-fishing" :type "App" :oak-id "OAK-KS1-MAT-007" :oak-unit "ks1-maths-arithmetic-number-bonds" :title "Math Pond: Number Bonds Fishing Game" :stage "KS1/KS2 MATHS" :duration 28.0
   (:vars (
     (:var :name "targetSum" :val 10 :min 5 :max 20 :step 1 :label "Target Bond Goal")

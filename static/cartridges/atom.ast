@@ -1,84 +1,151 @@
-(:scene :id "atom" :type "Sim" :oak-id "OAK-KS3-SCI-003" :title "Atomic Structure: Bohr Electron Shells" :stage "KS3 CHEMISTRY" :duration 12.0
+;; Cartridge: Atomic Structure: Bohr Shells, Ions & Isotopes (atom)
+;; Stage: KS3 CHEMISTRY | Mode: Sim | Skills: declarative-gestures
+;; Remix: vars=[atomicNumber, ionCharge, neutronOffset, orbitSpeed] | checkpoints=3 | zero-js .astb compatible
+(:scene :id "atom" :type "Sim" :oak-id "OAK-KS3-SCI-003" :oak-unit "ks3-chemistry-atomic-structure-ions-isotopes" :title "Atomic Structure: Bohr Shells, Ions & Isotopes" :stage "KS3 CHEMISTRY" :duration 12.0
   (:camera :distance 460 :pitch 22 :yaw "(* t 15)" :fov 60)
   (:vars (
     (:var :name "atomicNumber" :val 6 :min 1 :max 18 :step 1 :unit "protons" :label "Atomic Number (Z)")
+    (:var :name "ionCharge" :val 0 :min -2 :max 2 :step 1 :unit "charge" :label "Ion Charge (p⁺ − e⁻)")
+    (:var :name "neutronOffset" :val 0 :min -2 :max 2 :step 1 :unit "neutrons" :label "Isotope Neutron Offset")
     (:var :name "orbitSpeed" :val 1.0 :min 0.2 :max 3.0 :step 0.1 :label "Orbital Velocity Scale")
   ))
   (:inputs (
     (:slider :var "atomicNumber" :label "Atomic Number (Element Z)" :min 1 :max 18 :step 1)
+    (:slider :var "ionCharge" :label "Ion Charge (−2 Anion to +2 Cation)" :min -2 :max 2 :step 1)
+    (:slider :var "neutronOffset" :label "Isotope Neutron Offset (−2 to +2)" :min -2 :max 2 :step 1)
     (:slider :var "orbitSpeed" :label "Electron Orbital Velocity" :min 0.2 :max 3.0 :step 0.1)
   ))
   (:computed (
     (:name "z" :expr "(clamp (round (or atomicNumber 6)) 1 18)")
-    (:name "neutrons" :expr "(nth z 0 0 2 4 5 6 6 7 8 10 10 12 12 14 14 16 16 18 22)")
+    (:name "charge" :expr "(clamp (round (or ionCharge 0)) -2 2)")
+    (:name "nOff" :expr "(clamp (round (or neutronOffset 0)) -2 2)")
+    (:name "baseNeutrons" :expr "(nth z 0 0 2 4 5 6 6 7 8 10 10 12 12 14 14 16 16 18 22)")
+    (:name "neutrons" :expr "(clamp (+ baseNeutrons nOff) 0 22)")
     (:name "massNumber" :expr "(+ z neutrons)")
-    (:name "elName" :expr "(nth z \"\" \"Hydrogen (H)\" \"Helium (He)\" \"Lithium (Li)\" \"Beryllium (Be)\" \"Boron (B)\" \"Carbon (C)\" \"Nitrogen (N)\" \"Oxygen (O)\" \"Fluorine (F)\" \"Neon (Ne)\" \"Sodium (Na)\" \"Magnesium (Mg)\" \"Aluminium (Al)\" \"Silicon (Si)\" \"Phosphorus (P)\" \"Sulfur (S)\" \"Chlorine (Cl)\" \"Argon (Ar)\")")
-    (:name "electronsK" :expr "(min 2 z)")
-    (:name "electronsL" :expr "(min 8 (max 0 (- z 2)))")
-    (:name "electronsM" :expr "(min 8 (max 0 (- z 10)))")
-    (:name "valence" :expr "(or electronsM electronsL electronsK)")
-    (:name "legendText" :expr "(str \"● \" z \" Protons (+) | ● \" neutrons \" Neutrons (0) | ● \" z \" Electrons (-) ➔ \" elName \"-\" massNumber)")
-    (:name "configText" :expr "(str \"Bohr Shell Distribution: K: \" electronsK \" | L: \" electronsL \" | M: \" electronsM \" (Valence Electrons: \" valence \")\")")
+    (:name "eCount" :expr "(clamp (- z charge) 0 18)")
+    (:name "netCharge" :expr "(- z eCount)")
+    (:name "electronsK" :expr "(min 2 eCount)")
+    (:name "electronsL" :expr "(min 8 (max 0 (- eCount 2)))")
+    (:name "electronsM" :expr "(min 8 (max 0 (- eCount 10)))")
+    (:name "valence" :expr "(cond ((> electronsM 0) electronsM) ((> electronsL 0) electronsL) (else electronsK))")
+    (:name "isStable" :expr "(or (= eCount 2) (= eCount 10) (= eCount 18))")
+    (:name "chargeSup" :expr "(cond ((= netCharge 2) \"2+\") ((= netCharge 1) \"+\") ((= netCharge -1) \"−\") ((= netCharge -2) \"2−\") (else \"\"))")
+    (:name "chargeLabel" :expr "(cond ((> netCharge 0) (str \"+\" netCharge \" Cation\")) ((< netCharge 0) (str netCharge \" Anion\")) (else \"Neutral Atom (0)\"))")
     (:name "cardZ" :expr "(str z)")
+    (:name "cardMassNum" :expr "(str massNumber)")
     (:name "cardSymbol" :expr "(nth z \"\" \"H\" \"He\" \"Li\" \"Be\" \"B\" \"C\" \"N\" \"O\" \"F\" \"Ne\" \"Na\" \"Mg\" \"Al\" \"Si\" \"P\" \"S\" \"Cl\" \"Ar\")")
     (:name "cardName" :expr "(nth z \"\" \"Hydrogen\" \"Helium\" \"Lithium\" \"Beryllium\" \"Boron\" \"Carbon\" \"Nitrogen\" \"Oxygen\" \"Fluorine\" \"Neon\" \"Sodium\" \"Magnesium\" \"Aluminium\" \"Silicon\" \"Phosphorus\" \"Sulfur\" \"Chlorine\" \"Argon\")")
-    (:name "cardMass" :expr "(str \"Atomic Mass: \" (nth z \"\" \"1.008\" \"4.003\" \"6.940\" \"9.012\" \"10.81\" \"12.011\" \"14.007\" \"15.999\" \"18.998\" \"20.180\" \"22.990\" \"24.305\" \"26.982\" \"28.085\" \"30.974\" \"32.06\" \"35.45\" \"39.948\") \" u\")")
-    (:name "cardShells" :expr "(str \"Shells: \" (cond ((<= z 2) z) ((<= z 10) (str \"2, \" (- z 2))) (else (str \"2, 8, \" (- z 10)))) \" • Valence: \" valence)")
+    (:name "legendText" :expr "(str \"● \" z \" Protons (+) | ● \" neutrons \" Neutrons (0) | ● \" eCount \" Electrons (-) ➔ \" cardName \"-\" massNumber chargeSup)")
+    (:name "configText" :expr "(str \"Bohr Shells: K: \" electronsK \" | L: \" electronsL \" | M: \" electronsM \" (Valence: \" valence \") • \" chargeLabel)")
+    (:name "cardMass" :expr "(str \"Mass: \" massNumber \" u (\" z \"p + \" neutrons \"n)\")")
+    (:name "cardShells" :expr "(str \"Shells: \" (cond ((= eCount 0) \"0\") ((<= eCount 2) (str eCount)) ((<= eCount 10) (str \"2, \" (- eCount 2))) (else (str \"2, 8, \" (- eCount 10)))) \" • Valence: \" valence)")
     (:name "cardCat" :expr "(nth z \"\" \"Reactive Non-metal (Gr 1)\" \"Noble Gas (Gr 18)\" \"Alkali Metal (Gr 1)\" \"Alkaline Earth (Gr 2)\" \"Metalloid (Gr 13)\" \"Reactive Non-metal (Gr 14)\" \"Reactive Non-metal (Gr 15)\" \"Reactive Non-metal (Gr 16)\" \"Halogen (Gr 17)\" \"Noble Gas (Gr 18)\" \"Alkali Metal (Gr 1)\" \"Alkaline Earth (Gr 2)\" \"Post-Transition Metal (Gr 13)\" \"Metalloid (Gr 14)\" \"Reactive Non-metal (Gr 15)\" \"Reactive Non-metal (Gr 16)\" \"Halogen (Gr 17)\" \"Noble Gas (Gr 18)\")")
+    (:name "chargeReadout" :expr "(cond ((> netCharge 0) (str \"Net Charge: +\" netCharge \" (Cation, −\" netCharge \"e⁻)\")) ((< netCharge 0) (str \"Net Charge: \" netCharge \" (Anion, +\" (abs netCharge) \"e⁻)\")) (else \"Net Charge: 0 (Neutral Atom)\"))")
+    (:name "isotopeReadout" :expr "(str \"Isotope: \" cardSymbol \"-\" massNumber (cond ((= neutrons baseNeutrons) \" (Standard)\") ((> neutrons baseNeutrons) (str \" (+\" (- neutrons baseNeutrons) \"n Heavy)\")) (else (str \" (\" (- neutrons baseNeutrons) \"n Light)\"))))")
+    (:name "stabilityText" :expr "(cond (isStable (if (= netCharge 0) \"✓ STABLE NOBLE GAS\" \"✓ STABLE FULL-SHELL ION\")) ((= eCount 0) \"⚡ BARE PROTON (H⁺)\") (else (str \"⚡ REACTIVE (Valence: \" valence \")\")))")
   ))
   (:gestures (
     (:trackball :target "#stage-svg")
     (:draggable :target "#nucleus-p1" :axis "xy" :min -30 :max 30)
+
+    ;; Periodic Table Ribbon (100% Declarative Click Targets)
+    (:clickable :target ".atom-elem-chip" :set-var "atomicNumber" :from-attr "data-z" :tone "523.25")
+    (:clickable :target ".atom-elem-chip" :set-var "ionCharge" :val 0)
+    (:clickable :target ".atom-elem-chip" :set-var "neutronOffset" :val 0)
+    (:clickable :target "#btn-atom-prev-z" :step-var "atomicNumber" :delta -1 :min 1 :max 18 :tone "392")
+    (:clickable :target "#btn-atom-prev-z" :set-var "ionCharge" :val 0)
+    (:clickable :target "#btn-atom-prev-z" :set-var "neutronOffset" :val 0)
+    (:clickable :target "#btn-atom-next-z" :step-var "atomicNumber" :delta 1 :min 1 :max 18 :tone "587.33")
+    (:clickable :target "#btn-atom-next-z" :set-var "ionCharge" :val 0)
+    (:clickable :target "#btn-atom-next-z" :set-var "neutronOffset" :val 0)
+
+    ;; Ionisation Workbench (Gain / Reset / Lose Electrons)
+    (:clickable :target "#btn-atom-gain-e" :step-var "ionCharge" :delta -1 :min -2 :max 2 :tone "440")
+    (:clickable :target "#btn-atom-neutral" :set-var "ionCharge" :val 0 :tone "523.25")
+    (:clickable :target "#btn-atom-lose-e" :step-var "ionCharge" :delta 1 :min -2 :max 2 :tone "659.25")
+
+    ;; Isotope Workbench (Subtract / Standard / Add Neutrons)
+    (:clickable :target "#btn-atom-sub-n" :step-var "neutronOffset" :delta -1 :min -2 :max 2 :tone "349.23")
+    (:clickable :target "#btn-atom-std-n" :set-var "neutronOffset" :val 0 :tone "493.88")
+    (:clickable :target "#btn-atom-add-n" :step-var "neutronOffset" :delta 1 :min -2 :max 2 :tone "622.25")
+
+    ;; Keyboard Shortcuts
     (:key :code "ArrowRight" :step-var "atomicNumber" :delta 1 :min 1 :max 18)
     (:key :code "ArrowLeft" :step-var "atomicNumber" :delta -1 :min 1 :max 18)
     (:key :code "ArrowUp" :step-var "orbitSpeed" :delta 0.2 :min 0.2 :max 3.0)
     (:key :code "ArrowDown" :step-var "orbitSpeed" :delta -0.2 :min 0.2 :max 3.0)
   ))
   (:subtitles (
-    (:start 0.00 :end 0.33 :en "At the center is the dense nucleus made of positively charged protons and neutral neutrons." :es "En el centro está el núcleo denso con protones positivos y neutrones neutros.")
-    (:start 0.33 :end 0.66 :en "Electrons orbit in quantized 3D shells: K holds 2, L holds 8, M holds 8 according to 2n² rules." :es "Los electrones orbitan en capas cuánticas: K tiene 2, L tiene 8, M tiene 8 según 2n².")
-    (:start 0.66 :end 1.00 :en "Adjust the Atomic Number slider to observe all elements from Hydrogen (Z=1) to Argon (Z=18)!" :es "¡Ajusta el control de Número Atómico para explorar desde el Hidrógeno (Z=1) hasta el Argón (Z=18)!")
+    (:start 0.00 :end 0.33 :en "Protons (+) define the element Z; changing neutrons creates isotopes with a new mass number A." :es "Los protones (+) definen el elemento Z; cambiar neutrones crea isótopos con nuevo número másico A.")
+    (:start 0.33 :end 0.66 :en "Electrons fill quantized shells (2, 8, 8). Gain or lose outer electrons to form stable full-shell ions." :es "Los electrones llenan capas (2, 8, 8). Gana o pierde electrones externos para formar iones estables.")
+    (:start 0.66 :end 1.00 :en "Click any element chip from H to Ar, adjust ions and isotopes, and drag to orbit in 3D!" :es "¡Haz clic en cualquier elemento de H a Ar, ajusta iones e isótopos y arrastra en 3D!")
   ))
   (:keyframes (
-    (:t 0.00 :title "Dense Nucleus" :rule "Protons (+) and Neutrons (0) tightly bound in the atomic core.")
-    (:t 0.33 :title "Inner K-Shell (n=1)" :rule "Holds a maximum of 2 electrons in the lowest ground energy state.")
-    (:t 0.66 :title "L-Shell (n=2)" :rule "Holds up to 8 electrons (Carbon has 4 valence electrons; Neon has full 8).")
-    (:t 1.00 :title "M-Shell (n=3)" :rule "Holds up to 8 electrons (Sodium Z=11 starts M-shell; Argon Z=18 completes octet).")
+    (:t 0.00 :title "Nucleus & Isotopes" :rule "Protons (Z) set element identity; Neutrons (N) set isotope mass A = Z + N.")
+    (:t 0.33 :title "Bohr Shell Filling" :rule "K-shell holds 2, L-shell holds 8, M-shell holds 8 electrons.")
+    (:t 0.66 :title "Ionisation & Octet" :rule "Metals lose outer electrons (+ cations); non-metals gain electrons (− anions).")
+    (:t 1.00 :title "Noble Gas Stability" :rule "Full shells (2; 2,8; 2,8,8) achieve unreactive noble-gas electron configurations.")
   ))
   (:interactive (
-    (:checkpoint :t 0.50
+    (:checkpoint :t 0.38
       :prompt "What is the maximum capacity of electrons for the first inner shell (K shell, n = 1)?"
       :options ("2 electrons (2n² = 2(1)²)" "8 electrons" "18 electrons" "4 electrons")
       :answer 0
-      :explanation "The Pauli exclusion principle and Bohr orbital rules dictate that shell n holds up to 2n² electrons. For n=1, maximum capacity is 2(1)² = 2 electrons.")
-    (:checkpoint :t 0.85
-      :prompt "Why are Helium (Z=2), Neon (Z=10), and Argon (Z=18) chemically unreactive Noble Gases?"
-      :options ("Their outermost valence electron shells are completely full" "They have zero neutrons in their nuclei" "Their electrons do not carry negative charge" "They only have protons and no electrons")
+      :explanation "Bohr orbital rules give up to 2n² electrons per shell. For n=1 (K-shell), maximum capacity is 2 electrons.")
+    (:checkpoint :t 0.68
+      :title "Lab Goal: Form a Stable Na⁺ Ion"
+      :prompt "Select Sodium (Na, Z=11) on the ribbon and remove 1 electron (−1e⁻) to form a stable Na⁺ cation."
+      :pass-expr "(and (= z 11) (= netCharge 1))"
+      :hold-duration 0.4
+      :explanation "Sodium (2, 8, 1) loses its single outer M-shell electron to form Na⁺ with a stable full 2, 8 Neon-like shell.")
+    (:checkpoint :t 0.90
+      :prompt "How do Carbon-12 and Carbon-14 differ at the atomic level?"
+      :options ("Carbon-14 has 2 more neutrons in its nucleus (same 6 protons)" "Carbon-14 has 2 more protons" "Carbon-14 has 2 fewer electrons" "Carbon-14 has no K-shell")
       :answer 0
-      :explanation "Elements with completely filled outer valence shells (2 for He; 2,8 for Ne; 2,8,8 for Ar) are energetically stable and rarely gain, lose, or share electrons.")
+      :explanation "Isotopes of the same element share the same proton count (Z=6) and chemical behaviour, differing only in neutron count (6n vs 8n).")
   ))
   (:bindings (
-    ; Dynamic HUD Telemetry Text Bindings
+    ;; 1. Dynamic HUD Telemetry, Periodic Tile & Ion/Isotope Workbench Bindings
     (:target "#atom-legend-text" :attr "textContent" :expr "computed.legendText")
     (:target "#atom-config-text" :attr "textContent" :expr "computed.configText")
+    (:target "#atom-card-mass-num" :attr "textContent" :expr "computed.cardMassNum")
     (:target "#atom-card-z" :attr "textContent" :expr "computed.cardZ")
     (:target "#atom-card-symbol" :attr "textContent" :expr "computed.cardSymbol")
+    (:target "#atom-card-charge" :attr "textContent" :expr "computed.chargeSup")
     (:target "#atom-card-name" :attr "textContent" :expr "computed.cardName")
     (:target "#atom-card-mass" :attr "textContent" :expr "computed.cardMass")
     (:target "#atom-card-shells" :attr "textContent" :expr "computed.cardShells")
     (:target "#atom-card-cat" :attr "textContent" :expr "computed.cardCat")
 
-    ; 3D Inclined Orbital Rings & M-Shell Visibility
+    (:target "#atom-charge-readout" :attr "textContent" :expr "computed.chargeReadout")
+    (:target "#atom-isotope-readout" :attr "textContent" :expr "computed.isotopeReadout")
+    (:target "#atom-stability-txt"
+      (:attr "textContent" "computed.stabilityText")
+      (:attr "fill" "(if isStable \"#6ee7b7\" \"#fde68a\")"))
+    (:target "#atom-stability-bg"
+      (:attr "fill" "(if isStable \"#064e3b\" \"#451a03\")")
+      (:attr "stroke" "(if isStable \"#10b981\" \"#f59e0b\")"))
+
+    ;; 2. Active Periodic Table Ribbon Chip Highlights (Z = 1..18)
+    (:for el (1 18)
+      (:target "#chip-bg-{{el}}" :attr "fill" :expr "(if (= z {{el}}) \"#0284c7\" \"#1e293b\")")
+      (:target "#chip-bg-{{el}}" :attr "stroke" :expr "(if (= z {{el}}) \"#38bdf8\" \"#334155\")")
+    )
+
+    ;; 3. 3D Inclined Orbital Rings & Electron-Driven Shell Visibility
     (:target "#atom-ring-k" :type "3d-ring" :r "75" :tilt-x "20" :depth-fog true)
     (:target "#atom-ring-l1" :type "3d-ring" :r "145" :tilt-x "-40" :tilt-z "30" :depth-fog true)
     (:target "#atom-ring-l2" :type "3d-ring" :r "145" :tilt-x "45" :tilt-z "-25" :depth-fog true)
     (:target "#atom-ring-m1" :type "3d-ring" :r "215" :tilt-x "-30" :tilt-z "45" :depth-fog true)
     (:target "#atom-ring-m2" :type "3d-ring" :r "215" :tilt-x "35" :tilt-z "-35" :depth-fog true)
+    (:for l (1 2)
+      (:target "#atom-ring-l{{l}}" :attr "display" :expr "(if (>= eCount 3) \"inline\" \"none\")")
+    )
     (:for m (1 2)
-      (:target "#atom-ring-m{{m}}" :attr "display" :expr "(if (>= atomicNumber 11) \"inline\" \"none\")")
+      (:target "#atom-ring-m{{m}}" :attr "display" :expr "(if (>= eCount 11) \"inline\" \"none\")")
     )
 
-    ; 3D Protons in Nucleus (Zero-GC constant positions + tuple visibility loop)
+    ;; 4. 3D Protons in Nucleus (1..18, Zero-GC constant positions)
     (:target "#nucleus-p1" :type "3d-node" :x "7" :y "5" :z "4" :base-r 9 :depth-fog true)
     (:target "#nucleus-p2" :type "3d-node" :x "-5" :y "6" :z "-5" :base-r 9 :depth-fog true)
     (:target "#nucleus-p3" :type "3d-node" :x "0" :y "-7" :z "6" :base-r 9 :depth-fog true)
@@ -98,10 +165,10 @@
     (:target "#nucleus-p17" :type "3d-node" :x "7" :y "-3" :z "6" :base-r 9 :depth-fog true)
     (:target "#nucleus-p18" :type "3d-node" :x "-7" :y "-3" :z "-6" :base-r 9 :depth-fog true)
     (:for p (1 18)
-      (:target "#nucleus-p{{p}}" :attr "display" :expr "(if (>= atomicNumber {{p}}) \"inline\" \"none\")")
+      (:target "#nucleus-p{{p}}" :attr "display" :expr "(if (>= z {{p}}) \"inline\" \"none\")")
     )
 
-    ; 3D Neutrons in Nucleus (Zero-GC constant positions + tuple visibility loop)
+    ;; 5. 3D Neutrons in Nucleus (1..22 for Argon-40 & heavy isotopes)
     (:target "#nucleus-n1" :type "3d-node" :x "-6" :y "-5" :z "5" :base-r 9 :depth-fog true)
     (:target "#nucleus-n2" :type "3d-node" :x "6" :y "-4" :z "-6" :base-r 9 :depth-fog true)
     (:target "#nucleus-n3" :type "3d-node" :x "0" :y "7" :z "-5" :base-r 9 :depth-fog true)
@@ -120,11 +187,15 @@
     (:target "#nucleus-n16" :type "3d-node" :x "-4" :y "6" :z "6" :base-r 9 :depth-fog true)
     (:target "#nucleus-n17" :type "3d-node" :x "7" :y "5" :z "2" :base-r 9 :depth-fog true)
     (:target "#nucleus-n18" :type "3d-node" :x "-7" :y "5" :z "-2" :base-r 9 :depth-fog true)
-    (:for n (1 18)
+    (:target "#nucleus-n19" :type "3d-node" :x "0" :y "-9" :z "-5" :base-r 9 :depth-fog true)
+    (:target "#nucleus-n20" :type "3d-node" :x "9" :y "0" :z "-4" :base-r 9 :depth-fog true)
+    (:target "#nucleus-n21" :type "3d-node" :x "-9" :y "0" :z "4" :base-r 9 :depth-fog true)
+    (:target "#nucleus-n22" :type "3d-node" :x "0" :y "9" :z "5" :base-r 9 :depth-fog true)
+    (:for n (1 22)
       (:target "#nucleus-n{{n}}" :attr "display" :expr "(if (>= neutrons {{n}}) \"inline\" \"none\")")
     )
 
-    ; K-Shell Electrons (n=1, 2 positions)
+    ;; 6. K-Shell Electrons (n=1, max 2, driven by live eCount)
     (:target "#atom-e1" :type "3d-node"
       :x "(* (cos (* t PI 2 0.8 (or orbitSpeed 1))) 75)"
       :y "(* (sin (* t PI 2 0.8 (or orbitSpeed 1))) 35)"
@@ -136,27 +207,27 @@
       :z "(* -75 (sin (* t PI 2 3 (or orbitSpeed 1))))"
       :base-r 6)
     (:for k (1 2)
-      (:target "#atom-e{{k}}" :attr "display" :expr "(if (>= atomicNumber {{k}}) \"inline\" \"none\")")
+      (:target "#atom-e{{k}}" :attr "display" :expr "(if (>= eCount {{k}}) \"inline\" \"none\")")
     )
 
-    ; L-Shell Electrons (n=2, 8 positions)
+    ;; 7. L-Shell Electrons (n=2, max 8, driven by live eCount)
     (:for i (0 7)
       (:target "#atom-oe-{{i}}" :type "3d-node"
         :x "(* (cos (+ (* t PI 2 1.5 (or orbitSpeed 1)) (* {{i}} (/ PI 4)))) 145)"
         :y "(* (sin (+ (* t PI 2 1.5 (or orbitSpeed 1)) (* {{i}} (/ PI 4)))) 80)"
         :z "(* (sin (+ (* t PI 2 1.5 (or orbitSpeed 1)) (* {{i}} (/ PI 4)))) 145)"
         :base-r 6)
-      (:target "#atom-oe-{{i}}" :attr "display" :expr "(if (>= atomicNumber {{i+3}}) \"inline\" \"none\")")
+      (:target "#atom-oe-{{i}}" :attr "display" :expr "(if (>= eCount {{i+3}}) \"inline\" \"none\")")
     )
 
-    ; M-Shell Electrons (n=3, 8 positions)
+    ;; 8. M-Shell Electrons (n=3, max 8, driven by live eCount)
     (:for i (0 7)
       (:target "#atom-me-{{i}}" :type "3d-node"
         :x "(* (cos (+ (* t PI 2 0.9 (or orbitSpeed 1)) (* {{i}} (/ PI 4)))) 215)"
         :y "(* (sin (+ (* t PI 2 0.9 (or orbitSpeed 1)) (* {{i}} (/ PI 4)))) 110)"
         :z "(* (sin (+ (* t PI 2 0.9 (or orbitSpeed 1)) (* {{i}} (/ PI 4)))) 215)"
         :base-r 6)
-      (:target "#atom-me-{{i}}" :attr "display" :expr "(if (>= atomicNumber {{i+11}}) \"inline\" \"none\")")
+      (:target "#atom-me-{{i}}" :attr "display" :expr "(if (>= eCount {{i+11}}) \"inline\" \"none\")")
     )
   ))
 )

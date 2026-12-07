@@ -1,3 +1,6 @@
+;; Cartridge: Algorithms, Sequencing & Logic (oak-data-algorithms-sequencing)
+;; Stage: Key Stage 2 | Subject: Computing | Mode: Data
+;; Remix: items=5 | zero-js offline curriculum substrate
 (:cartridge :type :data :id "oak-data-algorithms-sequencing" :title "Algorithms, Sequencing & Logic" :stage "Key Stage 2" :subject "Computing" :unit "Algorithms and Sequencing"
   (:axiom "An algorithm is an unambiguous, finite sequence of precise instructions designed to solve a problem or accomplish a specific task.")
   (:trap "Assuming a computer knows what you mean without explicit instructions, or thinking bugs are hardware defects rather than logic errors.")

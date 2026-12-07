@@ -1,3 +1,6 @@
+;; Cartridge: Solemn Eucharistic Procession: Liturgical Film & Sacred Vectors (eucharistic-procession-film)
+;; Stage: CATHOLIC LIFE | Mode: Film | Skills: declarative-gestures
+;; Remix: vars=[incenseSwirl, monstranceGlow, cameraSpotlight] | checkpoints=2 | zero-js .astb compatible
 (:scene :id "eucharistic-procession-film" :type "Film" :oak-id "OAK-KS2-RE-018" :oak-unit "ks2-re-catholic-eucharistic-procession" :video "/media/eucharistic-procession.mp4" :video-fit "contain" :title "Solemn Eucharistic Procession: Liturgical Film & Sacred Vectors" :stage "CATHOLIC LIFE" :duration 26.0
   (:vars (
     (:var :name "incenseSwirl" :val 1.0 :min 0.2 :max 2.0 :step 0.2 :label "Censer Smoke Diffusion")
