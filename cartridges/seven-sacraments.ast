@@ -51,8 +51,8 @@
       :explanation "In the Latin Rite (CCC 1623), the spouses, as ministers of Christ's grace, mutually confer upon each other the Sacrament of Matrimony by expressing their irrevocable consent before the Church's authorized witness (priest or deacon).")
   ))
   (:bindings (
-    (:target "#sacrament-center-icon" :attr "transform" :expr "'scale(' + (0.95 + Math.sin(t * Math.PI * 14) * 0.08) + ') rotate(' + (t * 40) + ')'")
-    (:target "#indelible-seal-glow" :attr "opacity" :expr "vars.indelibleMark > 0.5 ? (t < 0.28 || (t >= 0.72 && t < 0.86) ? 0.95 : 0.1) : 0.0")
-    (:target "#seven-rays-radiance" :attr "stroke-width" :expr "(2 + Math.sin(t * 16) * 1.5) * (vars.graceGlow || 1.0)")
+    (:target "#sacrament-center-icon" :attr "transform" :expr "(str 'scale(' (+ 0.95 (* (sin (* t PI 14)) 0.08)) ') rotate(' (* t 40) ')')")
+    (:target "#indelible-seal-glow" :attr "opacity" :expr "(if (> indelibleMark 0.5) (if (or (< t 0.28) (and (>= t 0.72) (< t 0.86))) 0.95 0.1) 0.0)")
+    (:target "#seven-rays-radiance" :attr "stroke-width" :expr "(* (+ 2 (* (sin (* t 16)) 1.5)) (or graceGlow 1.0))")
   ))
 )

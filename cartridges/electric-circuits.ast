@@ -24,8 +24,8 @@
   )
 
   (:computed (
-    (:name "current" :expr "vars.switchClosed ? (vars.voltage / (vars.resistance || 1.0)) : 0")
-    (:name "power" :expr "vars.switchClosed ? ((vars.voltage * vars.voltage) / (vars.resistance || 1.0)) : 0")
+    (:name "current" :expr "(if switchClosed (/ voltage (or resistance 1.0)) 0)")
+    (:name "power" :expr "(if switchClosed (/ (* voltage voltage) (or resistance 1.0)) 0)")
   ))
 
   (:gestures (
@@ -38,8 +38,8 @@
   ))
 
   (:scope :target "#iv-scope-line"
-    :x-expr "vars.voltage || 12"
-    :y-expr "Number(vars.current || 0)"
+    :x-expr "(or voltage 12)"
+    :y-expr "(num (or current 0))"
     :samples 90
     :x-range (0 24)
     :y-range (0 12)
@@ -47,8 +47,8 @@
 
   (:ledger :id "power-ledger" :target "#power-ledger" :x 236 :y 282 :width 328 :height 12 :unit "W" :max "144"
     :terms (
-      (:label "Light Output (15%)" :expr "Number(vars.power || 0) * 0.15" :color "#facc15")
-      (:label "Thermal Heat (85%)" :expr "Number(vars.power || 0) * 0.85" :color "#f97316")
+      (:label "Light Output (15%)" :expr "(* (num (or power 0)) 0.15)" :color "#facc15")
+      (:label "Thermal Heat (85%)" :expr "(* (num (or power 0)) 0.85)" :color "#f97316")
     ))
 
   (:keyframes (
@@ -68,7 +68,7 @@
     (:checkpoint :t 0.0
       :title "Goal Challenge: Tune a 6.0 A Circuit"
       :prompt "Ensure the knife switch is CLOSED and adjust Battery Voltage (V) or Resistance (Ω) until circuit current reaches at least 6.0 A and holds for 1.5 seconds."
-      :pass-expr "Boolean(vars.switchClosed) && Number(vars.current || 0) >= 6.0"
+      :pass-expr "(and (bool switchClosed) (>= (num (or current 0)) 6.0))"
       :hold-duration 1.5
       :explanation "By Ohm's Law (I = V / R), raising EMF voltage or lowering ohmic resistance boosts electron flow rate across the closed loop.")
     (:checkpoint :t 0.34
@@ -87,26 +87,26 @@
 
   (:bindings (
     ;; Telemetry & Formula Overlays
-    (:target "#telemetry-display" :attr "textContent" :expr "'Voltage: ' + (vars.voltage || 0) + 'V | Resistance: ' + (vars.resistance || 1) + 'Ω | Current: ' + Number(computed.current || 0).toFixed(2) + 'A | Power: ' + Number(computed.power || 0).toFixed(1) + 'W'")
-    (:target "#battery-voltage-text" :attr "textContent" :expr "(vars.voltage || 12) + 'V'")
-    (:target "#resistor-ohms-text" :attr "textContent" :expr "(vars.resistance || 4) + ' Ω'")
-    (:target "#formula-legend-text" :attr "textContent" :expr "'Formula: Current I = ' + (vars.voltage || 12) + 'V ÷ ' + (vars.resistance || 4) + 'Ω = ' + Number(computed.current || 0).toFixed(2) + ' Amperes • Power P = ' + (vars.voltage || 12) + 'V × ' + Number(computed.current || 0).toFixed(2) + 'A = ' + Number(computed.power || 0).toFixed(1) + ' Watts'")
+    (:target "#telemetry-display" :attr "textContent" :expr "(str 'Voltage: ' (or voltage 0) 'V | Resistance: ' (or resistance 1) 'Ω | Current: ' (fixed (num (or current 0)) 2) 'A | Power: ' (fixed (num (or power 0)) 1) 'W')")
+    (:target "#battery-voltage-text" :attr "textContent" :expr "(str (or voltage 12) 'V')")
+    (:target "#resistor-ohms-text" :attr "textContent" :expr "(str (or resistance 4) ' Ω')")
+    (:target "#formula-legend-text" :attr "textContent" :expr "(str 'Formula: Current I = ' (or voltage 12) 'V ÷ ' (or resistance 4) 'Ω = ' (fixed (num (or current 0)) 2) ' Amperes • Power P = ' (or voltage 12) 'V × ' (fixed (num (or current 0)) 2) 'A = ' (fixed (num (or power 0)) 1) ' Watts')")
 
     ;; Physical Knife Switch Arm & Label Visuals (Local hinge at x=0, y=20 inside #circuit-switch)
-    (:target "#circuit-switch" :attr "data-state" :expr "vars.switchClosed ? 'closed' : 'open'")
-    (:target "#switch-blade" :attr "transform" :expr "vars.switchClosed ? 'rotate(0 0 20)' : 'rotate(-32 0 20)'")
-    (:target "#switch-blade" :attr "stroke" :expr "vars.switchClosed ? '#22c55e' : '#ef4444'")
-    (:target "#switch-text" :attr "fill" :expr "vars.switchClosed ? '#4ade80' : '#f87171'")
-    (:target "#switch-text" :attr "textContent" :expr "vars.switchClosed ? 'SWITCH: CLOSED (Click or Space)' : 'SWITCH: OPEN (Click or Space)'")
+    (:target "#circuit-switch" :attr "data-state" :expr "(if switchClosed 'closed' 'open')")
+    (:target "#switch-blade" :attr "transform" :expr "(if switchClosed 'rotate(0 0 20)' 'rotate(-32 0 20)')")
+    (:target "#switch-blade" :attr "stroke" :expr "(if switchClosed '#22c55e' '#ef4444')")
+    (:target "#switch-text" :attr "fill" :expr "(if switchClosed '#4ade80' '#f87171')")
+    (:target "#switch-text" :attr "textContent" :expr "(if switchClosed 'SWITCH: CLOSED (Click or Space)' 'SWITCH: OPEN (Click or Space)')")
 
     ;; Bulb Glow & Filament
-    (:target "#bulb-halo" :attr "opacity" :expr "vars.switchClosed ? Math.min(1.0, 0.15 + (Number(computed.power || 0) / 120)) : 0.05")
-    (:target "#bulb-halo" :attr "r" :expr "vars.switchClosed ? (25 + Math.min(65, Number(computed.power || 0) * 0.5)) : 15")
-    (:target "#bulb-filament" :attr "stroke" :expr "vars.switchClosed && Number(computed.power || 0) > 2 ? '#fff5a0' : '#444'")
+    (:target "#bulb-halo" :attr "opacity" :expr "(if switchClosed (min 1.0 (+ 0.15 (/ (num (or power 0)) 120))) 0.05)")
+    (:target "#bulb-halo" :attr "r" :expr "(if switchClosed (+ 25 (min 65 (* (num (or power 0)) 0.5))) 15)")
+    (:target "#bulb-filament" :attr "stroke" :expr "(if (and switchClosed (> (num (or power 0)) 2)) '#fff5a0' '#444')")
 
     ;; Dynamic Current Flow & Electron Drift
-    (:target "#wire-flow" :attr "stroke-dashoffset" :expr "vars.switchClosed ? -(t * 60 * Number(computed.current || 1)) : 0")
-    (:target "#wire-flow" :attr "stroke" :expr "vars.switchClosed ? '#facc15' : '#475569'")
-    (:target "#electron-charges" :attr "opacity" :expr "vars.switchClosed ? 1.0 : 0.2")
+    (:target "#wire-flow" :attr "stroke-dashoffset" :expr "(if switchClosed (- 0 (* t 60 (num (or current 1)))) 0)")
+    (:target "#wire-flow" :attr "stroke" :expr "(if switchClosed '#facc15' '#475569')")
+    (:target "#electron-charges" :attr "opacity" :expr "(if switchClosed 1.0 0.2)")
   ))
 )

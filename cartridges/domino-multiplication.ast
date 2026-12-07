@@ -13,9 +13,9 @@
     (:slider :var "commuteView" :label "Commutative Flip (0=a×b, 1=b×a)" :min 0 :max 1 :step 1)
   ))
   (:computed (
-    (:name "effGroups" :expr "vars.commuteView ? Math.round(vars.perGroup || 6) : Math.round(vars.groups || 4)")
-    (:name "effPerGroup" :expr "vars.commuteView ? Math.round(vars.groups || 4) : Math.round(vars.perGroup || 6)")
-    (:name "totalProduct" :expr "Math.round(vars.groups || 4) * Math.round(vars.perGroup || 6)")
+    (:name "effGroups" :expr "(if commuteView (round (or perGroup 6)) (round (or groups 4)))")
+    (:name "effPerGroup" :expr "(if commuteView (round (or groups 4)) (round (or perGroup 6)))")
+    (:name "totalProduct" :expr "(* (round (or groups 4)) (round (or perGroup 6)))")
   ))
   (:gestures (
     ;; On-Stage Steppers
@@ -68,44 +68,44 @@
   ))
   (:bindings (
     ;; 1. Fixed-Axle Mechanical Push Lever (pivots cleanly around (16, 102)!)
-    (:target "#release-trigger-lever" :attr "transform" :expr "'rotate(' + (t > 0.01 ? Math.min(44, t * 750) : 0).toFixed(1) + ', 16, 102)'")
+    (:target "#release-trigger-lever" :attr "transform" :expr "(str 'rotate(' (fixed (if (> t 0.01) (min 44 (* t 750)) 0) 1) ', 16, 102)')")
 
     ;; 2. On-Stage Control Readouts & Commutative Flip Button
-    (:target "#ctrl-grp-val" :attr "textContent" :expr "'Groups: ' + (vars.commuteView ? Math.round(vars.perGroup || 6) : Math.round(vars.groups || 4))")
-    (:target "#ctrl-per-val" :attr "textContent" :expr "'Per Grp: ' + (vars.commuteView ? Math.round(vars.groups || 4) : Math.round(vars.perGroup || 6))")
-    (:target "#btn-flip-bg" :attr "fill" :expr "vars.commuteView ? '#7e22ce' : '#1e293b'")
-    (:target "#btn-flip-bg" :attr "stroke" :expr "vars.commuteView ? '#e879f9' : '#a855f7'")
-    (:target "#btn-flip-txt" :attr "textContent" :expr "vars.commuteView ? ('✓ Flipped: ' + Math.round(vars.perGroup || 6) + '×' + Math.round(vars.groups || 4) + ' = ' + (Math.round(vars.groups || 4) * Math.round(vars.perGroup || 6))) : ('⇄ Flip: ' + Math.round(vars.groups || 4) + '×' + Math.round(vars.perGroup || 6) + ' ↔ ' + Math.round(vars.perGroup || 6) + '×' + Math.round(vars.groups || 4))")
+    (:target "#ctrl-grp-val" :attr "textContent" :expr "(str 'Groups: ' (if commuteView (round (or perGroup 6)) (round (or groups 4))))")
+    (:target "#ctrl-per-val" :attr "textContent" :expr "(str 'Per Grp: ' (if commuteView (round (or groups 4)) (round (or perGroup 6))))")
+    (:target "#btn-flip-bg" :attr "fill" :expr "(if commuteView '#7e22ce' '#1e293b')")
+    (:target "#btn-flip-bg" :attr "stroke" :expr "(if commuteView '#e879f9' '#a855f7')")
+    (:target "#btn-flip-txt" :attr "textContent" :expr "(if commuteView (str '✓ Flipped: ' (round (or perGroup 6)) '×' (round (or groups 4)) ' = ' (* (round (or groups 4)) (round (or perGroup 6)))) (str '⇄ Flip: ' (round (or groups 4)) '×' (round (or perGroup 6)) ' ↔ ' (round (or perGroup 6)) '×' (round (or groups 4))))")
 
     ;; 3. Group Lanes 1..6 Visibility, Dynamic Labels & Skip-Count Milestone Badges!
     (:for g (1 6)
-      (:target "#cluster-{{g}}" :attr "opacity" :expr "(vars.commuteView ? Math.round(vars.perGroup || 6) : Math.round(vars.groups || 4)) >= {{g}} ? '1' : '0.14'")
-      (:target "#label-{{g}}" :attr "textContent" :expr "'Group {{g}} (' + ({{g}} === 1 ? '' : '+') + (vars.commuteView ? Math.round(vars.groups || 4) : Math.round(vars.perGroup || 6)) + ')'")
-      (:target "#badge-{{g}}-txt" :attr "textContent" :expr "'= ' + ({{g}} * (vars.commuteView ? Math.round(vars.groups || 4) : Math.round(vars.perGroup || 6)))")
-      (:target "#skip-{{g}}-sub" :attr "textContent" :expr "'{{g}} × ' + (vars.commuteView ? Math.round(vars.groups || 4) : Math.round(vars.perGroup || 6)) + ' = ' + ({{g}} * (vars.commuteView ? Math.round(vars.groups || 4) : Math.round(vars.perGroup || 6)))")
-      (:target "#badge-{{g}}-bg" :attr "fill" :expr "((vars.commuteView ? Math.round(vars.perGroup || 6) : Math.round(vars.groups || 4)) >= {{g}} && t >= (({{g}} / Math.max(1, (vars.commuteView ? Math.round(vars.perGroup || 6) : Math.round(vars.groups || 4)))) * 0.90)) ? '#065f46' : '#0f172a'")
+      (:target "#cluster-{{g}}" :attr "opacity" :expr "(if (>= (if commuteView (round (or perGroup 6)) (round (or groups 4))) {{g}}) '1' '0.14')")
+      (:target "#label-{{g}}" :attr "textContent" :expr "(str 'Group {{g}} (' (if (= {{g}} 1) '' '+') (if commuteView (round (or groups 4)) (round (or perGroup 6))) ')')")
+      (:target "#badge-{{g}}-txt" :attr "textContent" :expr "(str '= ' (* {{g}} (if commuteView (round (or groups 4)) (round (or perGroup 6)))))")
+      (:target "#skip-{{g}}-sub" :attr "textContent" :expr "(str '{{g}} × ' (if commuteView (round (or groups 4)) (round (or perGroup 6))) ' = ' (* {{g}} (if commuteView (round (or groups 4)) (round (or perGroup 6)))))")
+      (:target "#badge-{{g}}-bg" :attr "fill" :expr "(if (and (>= (if commuteView (round (or perGroup 6)) (round (or groups 4))) {{g}}) (>= t (* (/ {{g}} (max 1 (if commuteView (round (or perGroup 6)) (round (or groups 4))))) 0.90))) '#065f46' '#0f172a')")
     )
 
     ;; 4. All 36 Dominoes (6 Groups × 6 Dominoes): Dynamic Visibility + Normalized Wave Cascade!
     ;; Normalized wave spreads cleanly across [0.03 .. 0.92] regardless of active group/tile count!
     (:for g (1 6)
       (:for i (1 6)
-        (:target "#domino-{{g}}-{{i}}" :attr "display" :expr "(vars.commuteView ? Math.round(vars.groups || 4) : Math.round(vars.perGroup || 6)) >= {{i}} ? 'inline' : 'none'")
-        (:target "#domino-{{g}}-{{i}}" :attr "transform" :expr "'rotate(' + (((vars.commuteView ? Math.round(vars.perGroup || 6) : Math.round(vars.groups || 4)) >= {{g}} && (vars.commuteView ? Math.round(vars.groups || 4) : Math.round(vars.perGroup || 6)) >= {{i}} && t > (0.03 + ((({{g}} - 1) * (vars.commuteView ? Math.round(vars.groups || 4) : Math.round(vars.perGroup || 6)) + ({{i}} - 1)) / Math.max(1, (Math.round(vars.groups || 4) * Math.round(vars.perGroup || 6)))) * 0.86)) ? Math.min(66, (t - (0.03 + ((({{g}} - 1) * (vars.commuteView ? Math.round(vars.groups || 4) : Math.round(vars.perGroup || 6)) + ({{i}} - 1)) / Math.max(1, (Math.round(vars.groups || 4) * Math.round(vars.perGroup || 6)))) * 0.86)) * 900) : 0).toFixed(1) + ', ' + (7 + ({{i}} - 1) * 28) + ', 56)'")
+        (:target "#domino-{{g}}-{{i}}" :attr "display" :expr "(if (>= (if commuteView (round (or groups 4)) (round (or perGroup 6))) {{i}}) 'inline' 'none')")
+        (:target "#domino-{{g}}-{{i}}" :attr "transform" :expr "(str 'rotate(' (fixed (if (and (>= (if commuteView (round (or perGroup 6)) (round (or groups 4))) {{g}}) (>= (if commuteView (round (or groups 4)) (round (or perGroup 6))) {{i}}) (> t (+ 0.03 (* (/ (+ (* (- {{g}} 1) (if commuteView (round (or groups 4)) (round (or perGroup 6)))) (- {{i}} 1)) (max 1 (* (round (or groups 4)) (round (or perGroup 6))))) 0.86)))) (min 66 (* (- t (+ 0.03 (* (/ (+ (* (- {{g}} 1) (if commuteView (round (or groups 4)) (round (or perGroup 6)))) (- {{i}} 1)) (max 1 (* (round (or groups 4)) (round (or perGroup 6))))) 0.86))) 900)) 0) 1) ', ' (+ 7 (* (- {{i}} 1) 28)) ', 56)')")
       )
     )
 
     ;; 5. Finish Bell rings cleanly once the final active domino finishes toppling!
-    (:target "#finish-bell" :attr "transform" :expr "t >= 0.90 ? ('translate(744, 246) rotate(' + (Math.sin(t * 95) * 14).toFixed(1) + ', 14, 6)') : 'translate(744, 246)'")
+    (:target "#finish-bell" :attr "transform" :expr "(if (>= t 0.90) (str 'translate(744, 246) rotate(' (fixed (* (sin (* t 95)) 14) 1) ', 14, 6)') 'translate(744, 246)')")
 
     ;; 6. Live Equation HUD, Running Fallen Counter & Repeated Addition Ribbon
-    (:target "#math-display" :attr "textContent" :expr "(vars.commuteView ? Math.round(vars.perGroup || 6) : Math.round(vars.groups || 4)) + ((vars.commuteView ? Math.round(vars.perGroup || 6) : Math.round(vars.groups || 4)) === 1 ? ' group × ' : ' groups × ') + (vars.commuteView ? Math.round(vars.groups || 4) : Math.round(vars.perGroup || 6)) + ' dominoes = ' + (Math.round(vars.groups || 4) * Math.round(vars.perGroup || 6))")
-    (:target "#fallen-counter" :attr "textContent" :expr "'Fallen: ' + (t <= 0.03 ? 0 : Math.min(Math.round(vars.groups || 4) * Math.round(vars.perGroup || 6), Math.floor(((t - 0.03) / 0.86) * (Math.round(vars.groups || 4) * Math.round(vars.perGroup || 6))) + 1)) + ' / ' + (Math.round(vars.groups || 4) * Math.round(vars.perGroup || 6))")
-    (:target "#cadence-status" :attr "textContent" :expr "'Repeated Addition: ' + (String(vars.commuteView ? Math.round(vars.groups || 4) : Math.round(vars.perGroup || 6)) + ' + ').repeat(Math.max(1, (vars.commuteView ? Math.round(vars.perGroup || 6) : Math.round(vars.groups || 4)))).slice(0, -3) + ' = ' + (Math.round(vars.groups || 4) * Math.round(vars.perGroup || 6))")
+    (:target "#math-display" :attr "textContent" :expr "(str (if commuteView (round (or perGroup 6)) (round (or groups 4))) (if (= (if commuteView (round (or perGroup 6)) (round (or groups 4))) 1) ' group × ' ' groups × ') (if commuteView (round (or groups 4)) (round (or perGroup 6))) ' dominoes = ' (* (round (or groups 4)) (round (or perGroup 6))))")
+    (:target "#fallen-counter" :attr "textContent" :expr "(str 'Fallen: ' (if (<= t 0.03) 0 (min (* (round (or groups 4)) (round (or perGroup 6))) (+ (floor (* (/ (- t 0.03) 0.86) (round (or groups 4)) (round (or perGroup 6)))) 1))) ' / ' (* (round (or groups 4)) (round (or perGroup 6))))")
+    (:target "#cadence-status" :attr "textContent" :expr "(str 'Repeated Addition: ' (substr (repeat (str (str (if commuteView (round (or groups 4)) (round (or perGroup 6)))) ' + ') (max 1 (if commuteView (round (or perGroup 6)) (round (or groups 4))))) 0 -3) ' = ' (* (round (or groups 4)) (round (or perGroup 6))))")
 
     ;; 7. Bottom Explanatory Banner
-    (:target "#dom-banner-bg" :attr "stroke" :expr "vars.commuteView ? '#a855f7' : '#1e293b'")
-    (:target "#dom-banner-txt" :attr "fill" :expr "vars.commuteView ? '#e9d5ff' : '#38bdf8'")
-    (:target "#dom-banner-txt" :attr "textContent" :expr "vars.commuteView ? ('Commutative Proof: ' + Math.round(vars.groups || 4) + ' × ' + Math.round(vars.perGroup || 6) + ' = ' + Math.round(vars.perGroup || 6) + ' × ' + Math.round(vars.groups || 4) + ' = ' + (Math.round(vars.groups || 4) * Math.round(vars.perGroup || 6)) + ' dominoes! Order of factors never changes the product!') : ('Equal Groups: ' + Math.round(vars.groups || 4) + ' lanes × ' + Math.round(vars.perGroup || 6) + ' dominoes = ' + (Math.round(vars.groups || 4) * Math.round(vars.perGroup || 6)) + ' — click \"⇄ Flip\" or \"💥 Topple!\" to see the skip-count wave!')" )
+    (:target "#dom-banner-bg" :attr "stroke" :expr "(if commuteView '#a855f7' '#1e293b')")
+    (:target "#dom-banner-txt" :attr "fill" :expr "(if commuteView '#e9d5ff' '#38bdf8')")
+    (:target "#dom-banner-txt" :attr "textContent" :expr "(if commuteView (str 'Commutative Proof: ' (round (or groups 4)) ' × ' (round (or perGroup 6)) ' = ' (round (or perGroup 6)) ' × ' (round (or groups 4)) ' = ' (* (round (or groups 4)) (round (or perGroup 6))) ' dominoes! Order of factors never changes the product!') (str 'Equal Groups: ' (round (or groups 4)) ' lanes × ' (round (or perGroup 6)) ' dominoes = ' (* (round (or groups 4)) (round (or perGroup 6))) ' — click \"⇄ Flip\" or \"💥 Topple!\" to see the skip-count wave!'))" )
   ))
 )

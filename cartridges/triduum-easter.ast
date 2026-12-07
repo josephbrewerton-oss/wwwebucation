@@ -47,9 +47,9 @@
       :explanation "At the church entrance (low pitch), in the middle of the nave (middle pitch), and before the altar (high pitch), the cry 'Lumen Christi' rises in key. As the assembly lights their individual tapers from the single flame, the darkness is systematically replaced by the radiant light of the Risen Christ.")
   ))
   (:bindings (
-    (:target "#paschal-candle-flame" :attr "r" :expr "(12 + Math.sin(t * Math.PI * 14) * 3) * (vars.candleGlow || 1.0)")
-    (:target "#lucernarium-glow" :attr "opacity" :expr "t >= 0.55 ? (0.35 + (vars.elevationStep || 3) * 0.22) : (t >= 0.20 && t < 0.55 ? 0.08 : 0.45)")
-    (:target "#glory-cross-rays" :attr "opacity" :expr "t >= 0.75 ? (0.85 + Math.sin(t * Math.PI * 18) * 0.15) : 0.0")
-    (:target "#easter-carillon-wave" :attr "stroke-width" :expr "t >= 0.75 ? (2 + Math.sin(t * 20) * 2) : 0")
+    (:target "#paschal-candle-flame" :attr "r" :expr "(* (+ 12 (* (sin (* t PI 14)) 3)) (or candleGlow 1.0))")
+    (:target "#lucernarium-glow" :attr "opacity" :expr "(if (>= t 0.55) (+ 0.35 (* (or elevationStep 3) 0.22)) (if (and (>= t 0.20) (< t 0.55)) 0.08 0.45))")
+    (:target "#glory-cross-rays" :attr "opacity" :expr "(if (>= t 0.75) (+ 0.85 (* (sin (* t PI 18)) 0.15)) 0.0)")
+    (:target "#easter-carillon-wave" :attr "stroke-width" :expr "(if (>= t 0.75) (+ 2 (* (sin (* t 20)) 2)) 0)")
   ))
 )

@@ -14,10 +14,10 @@
     (control:slider :id "surfaceArea" :label "Surface Area (1=Large, 3=Powder)" :min 1 :max 3 :default 1 :step 1 :bind *surfaceArea*)
   )
   (:computed (
-    (:name "kRate" :expr "Number((Math.pow(1.06, (vars.temp || 30) - 20) * (vars.conc || 1.0) * (vars.surfaceArea || 1)).toFixed(2))")
-    (:name "productVol" :expr "Number((80 * (1 - Math.exp(-0.08 * (vars.kRate || 1) * (vars.simClock || 0)))).toFixed(2))")
-    (:name "reactantRem" :expr "Number(Math.max(0, 80 - (vars.productVol || 0)).toFixed(2))")
-    (:name "instRate" :expr "Number((80 * 0.08 * (vars.kRate || 1) * Math.exp(-0.08 * (vars.kRate || 1) * (vars.simClock || 0))).toFixed(2))")
+    (:name "kRate" :expr "(num (fixed (* (pow 1.06 (- (or temp 30) 20)) (or conc 1.0) (or surfaceArea 1)) 2))")
+    (:name "productVol" :expr "(num (fixed (* 80 (- 1 (exp (* -0.08 (or kRate 1) (or simClock 0))))) 2))")
+    (:name "reactantRem" :expr "(num (fixed (max 0 (- 80 (or productVol 0))) 2))")
+    (:name "instRate" :expr "(num (fixed (* 80 0.08 (or kRate 1) (exp (* -0.08 (or kRate 1) (or simClock 0)))) 2))")
   ))
   (:gestures (
     (:clickable :target "#btn-sa-large" :set-var "surfaceArea" :val 1)
@@ -26,25 +26,25 @@
   ))
   (:emitters (
     (:particle-pool :id "acid-ions" :phase-sync false :count 24 :speed 95
-      :speed-expr "75 * (1 + ((vars.temp || 30) - 20) / 35)"
-      :count-expr "Math.round(16 * (vars.conc || 1.0) + 8)"
+      :speed-expr "(* 75 (+ 1 (/ (- (or temp 30) 20) 35)))"
+      :count-expr "(round (+ (* 16 (or conc 1.0)) 8))"
       :radius 4.2 :fill "#38bdf8" :minX 58 :maxX 256 :minY 166 :maxY 338 :wrapMode "bounce")
     (:particle-pool :id "gas-bubbles" :phase-sync false :count 12 :speed 70
-      :speed-expr "45 + (vars.instRate || 0) * 14"
-      :count-expr "Math.max(5, Math.min(40, Math.round((vars.instRate || 1) * 4)))"
+      :speed-expr "(+ 45 (* (or instRate 0) 14))"
+      :count-expr "(clamp (round (* (or instRate 1) 4)) 5 40)"
       :radius 3.5 :fill "#4ade80" :minX 70 :maxX 240 :minY 170 :maxY 325 :wrapMode "bounce")
   ))
   (:scope :target "#rate-scope-line"
-    :x-expr "vars.simClock || 0"
-    :y-expr "vars.productVol || 0"
+    :x-expr "(or simClock 0)"
+    :y-expr "(or productVol 0)"
     :samples 120
     :x-range (0 25)
     :y-range (0 80)
     :plot (455 114 295 160))
   (:ledger :id "reaction-ledger" :target "#reaction-ledger" :x 434 :y 348 :width 322 :height 14 :unit "cm³" :max "80"
     :terms (
-      (:label "Reactant Left" :expr "vars.reactantRem || 0" :color "#38bdf8")
-      (:label "CO2 Gas Evolved" :expr "vars.productVol || 0" :color "#22c55e")
+      (:label "Reactant Left" :expr "(or reactantRem 0)" :color "#38bdf8")
+      (:label "CO2 Gas Evolved" :expr "(or productVol 0)" :color "#22c55e")
     ))
   (:subtitles (
     (:start 0.00 :end 0.40 :en "Reacting marble chips (CaCO3) with hydrochloric acid produces carbon dioxide gas. Watch the gas syringe and scope curve climb.")
@@ -60,7 +60,7 @@
     (:checkpoint :t 0.0
       :title "Goal Challenge: Fast Collision Rate"
       :prompt "Increase temperature, HCl concentration, or marble chip surface area until the collision rate factor (kRate) reaches at least 4.5x and holds steady for 1.5 seconds."
-      :pass-expr "(vars.kRate || 0) >= 4.5"
+      :pass-expr "(>= (or kRate 0) 4.5)"
       :hold-duration 1.5
       :explanation "Raising temperature, acid concentration, or surface area increases the frequency of successful collisions above activation energy.")
     (:checkpoint :t 0.65
@@ -72,17 +72,17 @@
       :explanation "Temperature increases the rate of reaction (steeper curve), while the final product yield stays fixed by limiting reactant stoichiometry.")
   ))
   (:bindings (
-    (:target "#syringe-piston" :attr "transform" :expr "'translate(' + (226 + ((vars.productVol || 0) / 80) * 100).toFixed(1) + ', 89)'")
-    (:target "#co2-fill-bar" :attr "width" :expr "(((vars.productVol || 0) / 80) * 100).toFixed(1)")
-    (:target "#syringe-readout" :attr "textContent" :expr "'CO₂ Gas: ' + (vars.productVol || 0).toFixed(1) + ' cm³'")
-    (:target "#val-temp" :attr "textContent" :expr "Math.round(vars.temp || 30) + ' °C'")
-    (:target "#val-conc" :attr "textContent" :expr "Number(vars.conc || 1.0).toFixed(2) + ' M'")
-    (:target "#val-sa" :attr "textContent" :expr "(vars.surfaceArea >= 3 ? 'Powder (3x)' : (vars.surfaceArea >= 2 ? 'Medium (2x)' : 'Large (1x)'))")
-    (:target "#val-krate" :attr "textContent" :expr "Number(vars.kRate || 1).toFixed(2) + 'x'")
-    (:target "#val-rate" :attr "textContent" :expr "Number(vars.instRate || 0).toFixed(2) + ' cm³/s'")
-    (:target "#marble-chips-group" :attr "opacity" :expr "Math.max(0.15, (vars.reactantRem || 80) / 80).toFixed(2)")
-    (:target "#btn-sa-large rect" :attr "fill" :expr "Math.round(vars.surfaceArea || 1) === 1 ? '#0284c7' : '#1e293b'")
-    (:target "#btn-sa-med rect" :attr "fill" :expr "Math.round(vars.surfaceArea || 1) === 2 ? '#0284c7' : '#1e293b'")
-    (:target "#btn-sa-powder rect" :attr "fill" :expr "Math.round(vars.surfaceArea || 1) === 3 ? '#0284c7' : '#1e293b'")
+    (:target "#syringe-piston" :attr "transform" :expr "(str 'translate(' (fixed (+ 226 (* (/ (or productVol 0) 80) 100)) 1) ', 89)')")
+    (:target "#co2-fill-bar" :attr "width" :expr "(fixed (* (/ (or productVol 0) 80) 100) 1)")
+    (:target "#syringe-readout" :attr "textContent" :expr "(str 'CO₂ Gas: ' (fixed (or productVol 0) 1) ' cm³')")
+    (:target "#val-temp" :attr "textContent" :expr "(str (round (or temp 30)) ' °C')")
+    (:target "#val-conc" :attr "textContent" :expr "(str (fixed (num (or conc 1.0)) 2) ' M')")
+    (:target "#val-sa" :attr "textContent" :expr "(if (>= surfaceArea 3) 'Powder (3x)' (if (>= surfaceArea 2) 'Medium (2x)' 'Large (1x)'))")
+    (:target "#val-krate" :attr "textContent" :expr "(str (fixed (num (or kRate 1)) 2) 'x')")
+    (:target "#val-rate" :attr "textContent" :expr "(str (fixed (num (or instRate 0)) 2) ' cm³/s')")
+    (:target "#marble-chips-group" :attr "opacity" :expr "(fixed (max 0.15 (/ (or reactantRem 80) 80)) 2)")
+    (:target "#btn-sa-large rect" :attr "fill" :expr "(if (= (round (or surfaceArea 1)) 1) '#0284c7' '#1e293b')")
+    (:target "#btn-sa-med rect" :attr "fill" :expr "(if (= (round (or surfaceArea 1)) 2) '#0284c7' '#1e293b')")
+    (:target "#btn-sa-powder rect" :attr "fill" :expr "(if (= (round (or surfaceArea 1)) 3) '#0284c7' '#1e293b')")
   ))
 )

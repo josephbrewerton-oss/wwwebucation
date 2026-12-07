@@ -9,9 +9,9 @@
     (:slider :var "probeX" :label "Probe Position (x)" :min -1.5 :max 3.5 :step 0.05)
   ))
   (:computed (
-    (:name "clampProbeX" :expr "Math.max(-1.5, Math.min(3.5, Number(vars.probeX) || 0))")
-    (:name "slope" :expr "(2 * vars.clampProbeX - 2).toFixed(2)")
-    (:name "curveY" :expr "(vars.clampProbeX * vars.clampProbeX - 2 * vars.clampProbeX).toFixed(2)")
+    (:name "clampProbeX" :expr "(clamp (or (num probeX) 0) -1.5 3.5)")
+    (:name "slope" :expr "(fixed (- (* 2 clampProbeX) 2) 2)")
+    (:name "curveY" :expr "(fixed (- (* clampProbeX clampProbeX) (* 2 clampProbeX)) 2)")
   ))
   (:gestures (
     (:draggable :target "#tangent-assembly" :axis "x" :min 175 :max 425 :var "probeX" :step 0.05 :tone 520)
@@ -19,16 +19,16 @@
     (:key :code "ArrowLeft" :step-var "probeX" :delta -0.1 :min -1.5 :max 3.5)
   ))
   (:scope :target "#deriv-scope-line"
-    :x-expr "vars.clampProbeX"
-    :y-expr "2 * vars.clampProbeX - 2"
+    :x-expr "clampProbeX"
+    :y-expr "(- (* 2 clampProbeX) 2)"
     :samples 100
     :x-range (-1.5 3.5)
     :y-range (-5 5)
     :plot (598 228 150 66))
   (:ledger :id "calc-gradient-ledger" :target "#calc-gradient-ledger" :x 494 :y 424 :width 248 :height 11 :unit "u" :max "8"
     :terms (
-      (:label "|dy/dx|" :expr "Math.abs(2 * vars.clampProbeX - 2)" :color "#f43f5e")
-      (:label "|f(x)|" :expr "Math.abs(vars.clampProbeX * vars.clampProbeX - 2 * vars.clampProbeX)" :color "#38bdf8")
+      (:label "|dy/dx|" :expr "(abs (- (* 2 clampProbeX) 2))" :color "#f43f5e")
+      (:label "|f(x)|" :expr "(abs (- (* clampProbeX clampProbeX) (* 2 clampProbeX)))" :color "#38bdf8")
     ))
   (:subtitles (
     (:start 0.00 :end 3.50 :en "Calculus reveals how mathematical curves change locally and accumulate globally." :es "El cálculo revela cómo las curvas matemáticas cambian localmente y se acumulan globalmente.")
@@ -46,7 +46,7 @@
     (:checkpoint :t 0.0
       :title "Goal Challenge: Find the Steep Positive Gradient"
       :prompt "Drag the red tangent probe right (or press →) along the parabola until the derivative slope dy/dx reaches at least +3.0 (x ≥ 2.5) and holds for 1.5 seconds."
-      :pass-expr "(2 * Number(vars.clampProbeX || 0) - 2) >= 3.0"
+      :pass-expr "(>= (- (* 2 (num (or clampProbeX 0))) 2) 3.0)"
       :hold-duration 1.5
       :explanation "Because f'(x) = 2x - 2 increases linearly with x, moving right past x = 2.5 drives the instantaneous tangent gradient above +3.0.")
     (:checkpoint :t 0.69
@@ -57,11 +57,11 @@
       :explanation "The derivative is f'(x) = 2x - 2. Substituting x = 1 gives 2(1) - 2 = 0. A gradient of 0 defines a stationary turning point.")
   ))
   (:bindings (
-    (:var "probeX" :expr "-1.5 + 5.0 * Math.min(1, t / 11.9)")
-    (:target "#tangent-assembly" :attr "transform" :expr "'translate(' + (250 + 50 * vars.clampProbeX).toFixed(1) + ', ' + (210 - (vars.clampProbeX * vars.clampProbeX - 2 * vars.clampProbeX) * 25).toFixed(1) + ')'")
-    (:target "#tangent-line" :attr "transform" :expr "'rotate(' + (-Math.atan(2 * vars.clampProbeX - 2) * 180 / Math.PI).toFixed(1) + ')'")
-    (:target "#card-slope-val" :attr "textContent" :expr "'m = ' + ((2 * vars.clampProbeX - 2) >= 0 ? '+' : '') + (2 * vars.clampProbeX - 2).toFixed(2)")
-    (:target "#integral-shaded-area" :attr "opacity" :expr "t > 9.1 ? Math.min(1.0, (t - 9.1) / 3.5) : 0.2")
-    (:target "#calc-theorem-note" :attr "textContent" :expr "t < 9.1 ? 'Differentiation: Tangent slope dy/dx = lim(Δy/Δx) evaluates instantaneous rate of change.' : 'Fundamental Theorem: ∫[a,b] f(x)dx = F(b) - F(a) calculates exact geometric area.'")
+    (:var "probeX" :expr "(+ -1.5 (* 5.0 (min 1 (/ t 11.9))))")
+    (:target "#tangent-assembly" :attr "transform" :expr "(str 'translate(' (fixed (+ 250 (* 50 clampProbeX)) 1) ', ' (fixed (- 210 (* (- (* clampProbeX clampProbeX) (* 2 clampProbeX)) 25)) 1) ')')")
+    (:target "#tangent-line" :attr "transform" :expr "(str 'rotate(' (fixed (/ (* (- 0 (atan (- (* 2 clampProbeX) 2))) 180) PI) 1) ')')")
+    (:target "#card-slope-val" :attr "textContent" :expr "(str 'm = ' (if (>= (- (* 2 clampProbeX) 2) 0) '+' '') (fixed (- (* 2 clampProbeX) 2) 2))")
+    (:target "#integral-shaded-area" :attr "opacity" :expr "(if (> t 9.1) (min 1.0 (/ (- t 9.1) 3.5)) 0.2)")
+    (:target "#calc-theorem-note" :attr "textContent" :expr "(if (< t 9.1) 'Differentiation: Tangent slope dy/dx = lim(Δy/Δx) evaluates instantaneous rate of change.' 'Fundamental Theorem: ∫[a,b] f(x)dx = F(b) - F(a) calculates exact geometric area.')")
   ))
 )

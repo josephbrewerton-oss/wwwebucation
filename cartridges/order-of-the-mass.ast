@@ -58,29 +58,29 @@
 
   (:bindings (
     ;; Sanctuary Lamp flame flicker
-    (:target "#sanctuary-flame-halo" :attr "opacity" :expr "0.4 + 0.35 * (vars.sanctuaryLampGlow || 1.0)")
-    (:target "#sanctuary-flame-halo" :attr "r" :expr "20 + 8 * (vars.sanctuaryLampGlow || 1.0)")
+    (:target "#sanctuary-flame-halo" :attr "opacity" :expr "(+ 0.4 (* 0.35 (or sanctuaryLampGlow 1.0)))")
+    (:target "#sanctuary-flame-halo" :attr "r" :expr "(+ 20 (* 8 (or sanctuaryLampGlow 1.0)))")
 
     ;; Preserves x=400 center coordinate, lifts Chalice & Host upwards
-    (:target "#elevation-host-chalice" :attr "transform" :expr "'translate(400, ' + (160 - 50 * (vars.elevationHeight || 1.0)) + ')'")
-    (:target "#host-divine-radiance" :attr "opacity" :expr "0.45 + 0.35 * Math.sin(t * 3.0)")
+    (:target "#elevation-host-chalice" :attr "transform" :expr "(str 'translate(400, ' (- 160 (* 50 (or elevationHeight 1.0))) ')')")
+    (:target "#host-divine-radiance" :attr "opacity" :expr "(+ 0.45 (* 0.35 (sin (* t 3.0))))")
 
     ;; Bottom Slider Knob track translation (180px, 328px, 477px, 625px)
-    (:target "#mass-parts-knob" :attr "transform" :expr "'translate(' + (180 + ((vars.massPart || 3.0) - 1.0) * 148.33) + ', 0)'")
+    (:target "#mass-parts-knob" :attr "transform" :expr "(str 'translate(' (+ 180 (* (- (or massPart 3.0) 1.0) 148.33)) ', 0)')")
 
     ;; HUD Badge Title
-    (:target "#mass-part-heading" :attr "textContent" :expr "Math.round(vars.massPart || 3) === 1 ? '1. INTRODUCTORY RITES' : Math.round(vars.massPart || 3) === 2 ? '2. LITURGY OF THE WORD' : Math.round(vars.massPart || 3) === 3 ? '3. LITURGY OF THE EUCHARIST' : '4. CONCLUDING RITES'")
+    (:target "#mass-part-heading" :attr "textContent" :expr "(cond ((= (round (or massPart 3)) 1) '1. INTRODUCTORY RITES') ((= (round (or massPart 3)) 2) '2. LITURGY OF THE WORD') ((= (round (or massPart 3)) 3) '3. LITURGY OF THE EUCHARIST') (else '4. CONCLUDING RITES'))")
 
     ;; Part Layer Opacities
-    (:target "#layer-part-1" :attr "opacity" :expr "Math.round(vars.massPart || 3) === 1 ? 1.0 : 0.0")
-    (:target "#layer-part-2" :attr "opacity" :expr "Math.round(vars.massPart || 3) === 2 ? 1.0 : 0.0")
-    (:target "#layer-part-3" :attr "opacity" :expr "Math.round(vars.massPart || 3) === 3 ? 1.0 : 0.0")
-    (:target "#layer-part-4" :attr "opacity" :expr "Math.round(vars.massPart || 3) === 4 ? 1.0 : 0.0")
+    (:target "#layer-part-1" :attr "opacity" :expr "(if (= (round (or massPart 3)) 1) 1.0 0.0)")
+    (:target "#layer-part-2" :attr "opacity" :expr "(if (= (round (or massPart 3)) 2) 1.0 0.0)")
+    (:target "#layer-part-3" :attr "opacity" :expr "(if (= (round (or massPart 3)) 3) 1.0 0.0)")
+    (:target "#layer-part-4" :attr "opacity" :expr "(if (= (round (or massPart 3)) 4) 1.0 0.0)")
 
     ;; Bottom Label Highlights (gold when active, slate when inactive)
-    (:target "#lbl-mass-1" :attr "fill" :expr "Math.round(vars.massPart || 3) === 1 ? '#fef08a' : '#cbd5e1'")
-    (:target "#lbl-mass-2" :attr "fill" :expr "Math.round(vars.massPart || 3) === 2 ? '#fef08a' : '#cbd5e1'")
-    (:target "#lbl-mass-3" :attr "fill" :expr "Math.round(vars.massPart || 3) === 3 ? '#fef08a' : '#cbd5e1'")
-    (:target "#lbl-mass-4" :attr "fill" :expr "Math.round(vars.massPart || 3) === 4 ? '#fef08a' : '#cbd5e1'")
+    (:target "#lbl-mass-1" :attr "fill" :expr "(if (= (round (or massPart 3)) 1) '#fef08a' '#cbd5e1')")
+    (:target "#lbl-mass-2" :attr "fill" :expr "(if (= (round (or massPart 3)) 2) '#fef08a' '#cbd5e1')")
+    (:target "#lbl-mass-3" :attr "fill" :expr "(if (= (round (or massPart 3)) 3) '#fef08a' '#cbd5e1')")
+    (:target "#lbl-mass-4" :attr "fill" :expr "(if (= (round (or massPart 3)) 4) '#fef08a' '#cbd5e1')")
   ))
 )

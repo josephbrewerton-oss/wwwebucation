@@ -11,10 +11,10 @@
     (:slider :var "accel" :label "Linear Acceleration (a)" :min -10 :max 10 :step 0.5)
   ))
   (:computed (
-    (:name "finalV" :expr "(vars.initialV + vars.accel * 5).toFixed(1)")
-    (:name "distance" :expr "(vars.initialV * 5 + 0.5 * vars.accel * 25).toFixed(1)")
-    (:name "instVel" :expr "Math.max(0, (vars.initialV || 0) + (vars.accel || 0) * (t * 10)).toFixed(1)")
-    (:name "instDist" :expr "Math.max(0, (vars.initialV || 0) * (t * 10) + 0.5 * (vars.accel || 0) * (t * 10) * (t * 10)).toFixed(1)")
+    (:name "finalV" :expr "(fixed (+ initialV (* accel 5)) 1)")
+    (:name "distance" :expr "(fixed (+ (* initialV 5) (* 0.5 accel 25)) 1)")
+    (:name "instVel" :expr "(fixed (max 0 (+ (or initialV 0) (* (or accel 0) t 10))) 1)")
+    (:name "instDist" :expr "(fixed (max 0 (+ (* (or initialV 0) t 10) (* 0.5 (or accel 0) t 10 t 10))) 1)")
   ))
   (:gestures (
     (:draggable :target "#vel-particle" :axis "x" :min 120 :max 680)
@@ -24,16 +24,16 @@
     (:key :code "ArrowLeft" :step-var "accel" :delta -0.5 :min -10 :max 10)
   ))
   (:scope :target "#vel-scope-line"
-    :x-expr "t * 10"
-    :y-expr "Math.max(0, (vars.initialV || 0) * (t * 10) + 0.5 * (vars.accel || 0) * (t * 10) * (t * 10))"
+    :x-expr "(* t 10)"
+    :y-expr "(max 0 (+ (* (or initialV 0) t 10) (* 0.5 (or accel 0) t 10 t 10)))"
     :samples 100
     :x-range (0 10)
     :y-range (0 250)
     :plot (100 226 320 135))
   (:ledger :id "vel-kinematics-ledger" :target "#vel-kinematics-ledger" :x 494 :y 350 :width 250 :height 12 :unit "m/s" :max "70"
     :terms (
-      (:label "Initial u" :expr "Math.max(0, vars.initialV || 0)" :color "#38bdf8")
-      (:label "Accel Δv (at)" :expr "Math.max(0, (vars.accel || 0) * 5)" :color "#10b981")
+      (:label "Initial u" :expr "(max 0 (or initialV 0))" :color "#38bdf8")
+      (:label "Accel Δv (at)" :expr "(max 0 (* (or accel 0) 5))" :color "#10b981")
     ))
   (:subtitles (
     (:start 0.00 :end 0.35 :en "Watch the particle accelerate from rest along the vector track." :es "Observa cómo la partícula acelera desde el reposo en la pista vectorial.")
@@ -50,7 +50,7 @@
     (:checkpoint :t 0.0
       :title "Goal Challenge: High-Speed Launch"
       :prompt "Adjust Initial Speed (u) and Acceleration (a) until the 5-second Final Velocity (v = u + 5a) reaches at least 35.0 m/s and holds for 1.5 seconds."
-      :pass-expr "Number(vars.finalV || 0) >= 35"
+      :pass-expr "(>= (num (or finalV 0)) 35)"
       :hold-duration 1.5
       :explanation "Using SUVAT equation v = u + at, combining initial velocity u with positive acceleration a linearly increases final velocity.")
     (:checkpoint :t 0.45
@@ -61,14 +61,14 @@
       :explanation "Velocity is defined as the rate of change of displacement with respect to time (v = ds/dt), which is geometrically represented by the gradient/slope.")
   ))
   (:bindings (
-    (:target "#vel-particle" :attr "cx" :expr "120 + t * 560")
-    (:target "#vel-arrow-line" :attr "x1" :expr "120 + t * 560")
-    (:target "#vel-arrow-line" :attr "x2" :expr "120 + t * 560 + Math.min(90, Math.max(15, Number(vars.instVel || 15) * 1.4))")
-    (:target "#vel-graph-dot" :attr "cx" :expr "(60 + t * 320).toFixed(1)")
-    (:target "#vel-graph-dot" :attr "cy" :expr "(165 - Math.min(135, Math.max(0, (Number(vars.instDist || 0) / 250) * 135))).toFixed(1)")
-    (:target "#val-u" :attr "textContent" :expr "Number(vars.initialV || 0).toFixed(1) + ' m/s'")
-    (:target "#val-a" :attr "textContent" :expr "Number(vars.accel || 0).toFixed(1) + ' m/s²'")
-    (:target "#val-vf" :attr "textContent" :expr "Number(vars.finalV || 0).toFixed(1) + ' m/s'")
-    (:target "#val-dist" :attr "textContent" :expr "Number(vars.distance || 0).toFixed(1) + ' m'")
+    (:target "#vel-particle" :attr "cx" :expr "(+ 120 (* t 560))")
+    (:target "#vel-arrow-line" :attr "x1" :expr "(+ 120 (* t 560))")
+    (:target "#vel-arrow-line" :attr "x2" :expr "(+ 120 (* t 560) (min 90 (max 15 (* (num (or instVel 15)) 1.4))))")
+    (:target "#vel-graph-dot" :attr "cx" :expr "(fixed (+ 60 (* t 320)) 1)")
+    (:target "#vel-graph-dot" :attr "cy" :expr "(fixed (- 165 (min 135 (max 0 (* (/ (num (or instDist 0)) 250) 135)))) 1)")
+    (:target "#val-u" :attr "textContent" :expr "(str (fixed (num (or initialV 0)) 1) ' m/s')")
+    (:target "#val-a" :attr "textContent" :expr "(str (fixed (num (or accel 0)) 1) ' m/s²')")
+    (:target "#val-vf" :attr "textContent" :expr "(str (fixed (num (or finalV 0)) 1) ' m/s')")
+    (:target "#val-dist" :attr "textContent" :expr "(str (fixed (num (or distance 0)) 1) ' m')")
   ))
 )

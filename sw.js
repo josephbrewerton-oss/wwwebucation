@@ -2,7 +2,7 @@
 // Ultra-Low-Bandwidth Offline Engine & Service Worker for St Joseph's Learning Portal
 // Designed for developing nations, metered data plans, and air-gapped schools.
 // Cache key is bound directly to the curriculum composite digest for content-addressed immutability.
-const MANIFEST_HASH = '2bcbf5671d9f';
+const MANIFEST_HASH = '557ba1c4ac4b';
 const CACHE_NAME = `stj-manifest-v4-${MANIFEST_HASH}`;
 
 // Tiny critical shell precached synchronously during install (< 200ms activation)
@@ -132,22 +132,43 @@ function isHtmlErrorForDataOrCode(pathname, response) {
   return expectsNonHtml && ct.includes('text/html');
 }
 
+function delay(ms) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+async function fetchWithRetry(request, init) {
+  try {
+    return await fetch(request, init);
+  } catch (firstErr) {
+    await delay(200);
+    return await fetch(request, init);
+  }
+}
+
 async function warmOfflineCacheInBackground() {
   try {
+    // Respect metered/Save-Data connections; users can still tap "Save Offline" explicitly.
+    if (self.navigator && self.navigator.connection && self.navigator.connection.saveData) {
+      return;
+    }
+    // Wait until initial route chunks & manifest finish loading so background warming
+    // never competes for HTTP/2 streams or triggers CDN connection resets on first boot.
+    await delay(4000);
     const cache = await caches.open(CACHE_NAME);
-    const batchSize = 4;
+    const batchSize = 2;
     for (let i = CRITICAL_BOOT_ASSETS.length; i < PRECACHE_ASSETS.length; i += batchSize) {
       const batch = PRECACHE_ASSETS.slice(i, i + batchSize);
       await Promise.allSettled(
         batch.map(async (url) => {
           const existing = await cache.match(url);
           if (existing) return;
-          const res = await fetch(url, { cache: 'no-cache' });
+          const res = await fetch(url);
           if (res && res.ok && res.status === 200) {
             await cache.put(url, res);
           }
         })
       );
+      await delay(120);
     }
   } catch {}
 }
@@ -158,7 +179,7 @@ self.addEventListener('install', (event) => {
       const cache = await caches.open(CACHE_NAME);
       await Promise.allSettled(
         CRITICAL_BOOT_ASSETS.map((url) =>
-          fetch(url, { cache: 'no-cache' })
+          fetchWithRetry(url, { cache: 'no-cache' })
             .then((res) => {
               if (res && res.ok && res.status === 200) {
                 return cache.put(url, res);
@@ -189,7 +210,7 @@ self.addEventListener('activate', (event) => {
         })
       );
       await self.clients.claim();
-      // Warm full offline player runtime asynchronously without delaying activation
+      // Warm full offline player runtime asynchronously after initial boot settles
       void warmOfflineCacheInBackground();
     })()
   );
@@ -258,7 +279,13 @@ self.addEventListener('fetch', (event) => {
     event.respondWith(
       (async () => {
         try {
-          const preload = await event.preloadResponse;
+          // Isolate preloadResponse so a transient preload reset still falls through to a fresh network fetch
+          let preload = null;
+          try {
+            preload = await event.preloadResponse;
+          } catch {
+            preload = null;
+          }
           if (preload && preload.ok) {
             const clone = preload.clone();
             caches.open(CACHE_NAME).then((cache) => {
@@ -270,7 +297,7 @@ self.addEventListener('fetch', (event) => {
             return preload;
           }
 
-          const networkResponse = await fetch(request, { cache: 'no-cache' });
+          const networkResponse = await fetchWithRetry(request, { cache: 'no-cache' });
           if (networkResponse && networkResponse.ok) {
             const clone = networkResponse.clone();
             caches.open(CACHE_NAME).then((cache) => {
@@ -308,7 +335,7 @@ self.addEventListener('fetch', (event) => {
   // Prevents stale pre-deploy player scripts or manifests from breaking cartridges after a GitHub Pages update
   if (isMutableRuntimeAsset(url.pathname)) {
     event.respondWith(
-      fetch(request, { cache: 'no-cache' })
+      fetchWithRetry(request, { cache: 'no-cache' })
         .then((networkResponse) => {
           if (
             networkResponse &&
@@ -322,7 +349,9 @@ self.addEventListener('fetch', (event) => {
           return networkResponse;
         })
         .catch(async () => {
-          const cached = await caches.match(request, { ignoreSearch: true });
+          const cached =
+            (await caches.match(request, { ignoreSearch: true })) ||
+            (/\/manifest\.json$/i.test(url.pathname) ? await caches.match('./manifest.json') : null);
           if (cached) return cached;
           return new Response('Asset offline', { status: 503, statusText: 'Offline Resource' });
         })
@@ -338,7 +367,7 @@ self.addEventListener('fetch', (event) => {
         return cachedResponse;
       }
 
-      return fetch(request)
+      return fetchWithRetry(request)
         .then((networkResponse) => {
           if (
             networkResponse &&
@@ -354,6 +383,11 @@ self.addEventListener('fetch', (event) => {
         .catch(async () => {
           const fallback = await caches.match(request);
           if (fallback) return fallback;
+          // Return a standard network error for uncached code/style assets so Vite's
+          // dynamic-import retry & stale-chunk recovery trigger cleanly instead of a 503 MIME error
+          if (/\.(?:m?js|css)$/i.test(url.pathname)) {
+            return Response.error();
+          }
           return new Response('Asset offline', { status: 503, statusText: 'Offline Resource' });
         });
     })

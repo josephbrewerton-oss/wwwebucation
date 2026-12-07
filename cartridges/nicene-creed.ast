@@ -49,10 +49,10 @@
   ))
 
   (:bindings (
-    (:target "#trinity-halo" :attr "opacity" :expr "(0.35 + 0.35 * Math.sin(t * 6.28)) * (vars.creedGlow || 1.0)")
-    (:target "#creed-trinity-slider" :attr "transform" :expr "'translate(' + (vars.creedArticle ? (175 + (vars.creedArticle - 1) * 205) : (t < 0.35 ? 175 : (t < 0.75 ? 380 : 585))) + ', 17)'")
-    (:target "#father-creation-panel" :attr "opacity" :expr "(vars.creedArticle === 1 || (!vars.creedArticle && t < 0.35)) ? 1.0 : 0.4")
-    (:target "#son-redemption-panel" :attr "opacity" :expr "(vars.creedArticle === 2 || (!vars.creedArticle && t >= 0.35 && t < 0.75)) ? 1.0 : 0.4")
-    (:target "#spirit-church-panel" :attr "opacity" :expr "(vars.creedArticle === 3 || (!vars.creedArticle && t >= 0.75)) ? 1.0 : 0.4")
+    (:target "#trinity-halo" :attr "opacity" :expr "(* (+ 0.35 (* 0.35 (sin (* t 6.28)))) (or creedGlow 1.0))")
+    (:target "#creed-trinity-slider" :attr "transform" :expr "(str 'translate(' (cond (creedArticle (+ 175 (* (- creedArticle 1) 205))) ((< t 0.35) 175) ((< t 0.75) 380) (else 585)) ', 17)')")
+    (:target "#father-creation-panel" :attr "opacity" :expr "(if (or (= creedArticle 1) (and (not creedArticle) (< t 0.35))) 1.0 0.4)")
+    (:target "#son-redemption-panel" :attr "opacity" :expr "(if (or (= creedArticle 2) (and (not creedArticle) (>= t 0.35) (< t 0.75))) 1.0 0.4)")
+    (:target "#spirit-church-panel" :attr "opacity" :expr "(if (or (= creedArticle 3) (and (not creedArticle) (>= t 0.75))) 1.0 0.4)")
   ))
 )
