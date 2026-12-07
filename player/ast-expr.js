@@ -272,12 +272,16 @@
             const LISP_OPS = new Set([
               '+', '-', '*', '/', '%', 'mod',
               '>', '<', '>=', '<=', '=', '==', '===', '!=', '!==',
-              'and', 'or', 'not', 'if', ':if',
+              'and', 'or', 'not', '??', 'if', ':if',
               'let', 'let*', 'cond', 'case', 'match', 'nth', 'pick',
               'clamp', 'lerp', 'map', 'sin', 'cos', 'tan', 'asin', 'acos', 'atan', 'atan2',
-              'sqrt', 'abs', 'round', 'floor', 'ceil', 'min', 'max', 'pow', 'exp', 'log',
-              'random', 'bitand', 'bitor', 'bitxor',
-              'concat', 'str', 'rad', 'deg', 'dist', 'sineWave', 'smoothstep', 'fixed'
+              'sqrt', 'abs', 'round', 'floor', 'ceil', 'min', 'max', 'pow', 'exp', 'log', 'log10',
+              'random', 'bitand', 'bitor', 'bitxor', 'shl', 'shr',
+              'concat', 'str', 'rad', 'deg', 'dist', 'sineWave', 'smoothstep', 'fixed',
+              'translate', 'rotate', 'scale', 'step', 'spring',
+              'len', 'upper', 'lower', 'slice', 'substr', 'replace', 'contains', 'includes',
+              'int', 'num', 'bool', 'char-at', 'hex', 'pad-start', 'fmt-int', 'repeat',
+              'morph-path', 'morph-color'
             ]);
             if (LISP_OPS.has(head)) {
               const emitNode = (node, locals) => {
@@ -372,16 +376,52 @@
                     return `(${args[0]} === ${args[1]})`;
                   case 'and': return `(${args.join(' && ')})`;
                   case 'or': return `(${args.join(' || ')})`;
+                  case '??': return `(${args.join(' ?? ')})`;
                   case 'not': return `(!(${args[0]}))`;
                   case 'if': case ':if':
                     return `((${args[0]}) ? (${args[1] !== undefined ? args[1] : 'undefined'}) : (${args[2] !== undefined ? args[2] : 'undefined'}))`;
                   case 'concat': case 'str':
                     return `("" + ${args.map(a => `(${a})`).join(' + ')})`;
                   case 'clamp': case 'lerp': case 'map': case 'rad': case 'deg': case 'dist': case 'sineWave': case 'smoothstep': case 'fixed':
+                  case 'translate': case 'rotate': case 'scale': case 'step': case 'spring':
                     return `${op}(${args.join(', ')})`;
                   case 'sin': case 'cos': case 'tan': case 'asin': case 'acos': case 'atan': case 'atan2':
-                  case 'sqrt': case 'abs': case 'round': case 'floor': case 'ceil': case 'min': case 'max': case 'pow': case 'exp': case 'log':
+                  case 'sqrt': case 'abs': case 'round': case 'floor': case 'ceil': case 'min': case 'max': case 'pow': case 'exp': case 'log': case 'log10':
                     return `Math.${op}(${args.join(', ')})`;
+                  case 'len':
+                    return `String(${args[0]} ?? "").length`;
+                  case 'upper':
+                    return `String(${args[0]} ?? "").toUpperCase()`;
+                  case 'lower':
+                    return `String(${args[0]} ?? "").toLowerCase()`;
+                  case 'slice': case 'substr':
+                    return args[2] !== undefined
+                      ? `String(${args[0]} ?? "").slice(Number(${args[1]}), Number(${args[2]}))`
+                      : `String(${args[0]} ?? "").slice(Number(${args[1]}))`;
+                  case 'replace':
+                    return `String(${args[0]} ?? "").split(String(${args[1]} ?? "")).join(String(${args[2]} ?? ""))`;
+                  case 'contains': case 'includes':
+                    return `String(${args[0]} ?? "").includes(String(${args[1]} ?? ""))`;
+                  case 'int':
+                    return `Math.trunc(Number(${args[0]}) || 0)`;
+                  case 'num':
+                    return `(Number(${args[0]}) || 0)`;
+                  case 'bool':
+                    return `Boolean(${args[0]})`;
+                  case 'char-at':
+                    return `String(${args[0]} ?? "").charAt(Math.trunc(Number(${args[1]}) || 0))`;
+                  case 'hex':
+                    return `Math.max(0, Math.round(Number(${args[0]}) || 0)).toString(16).toUpperCase()`;
+                  case 'pad-start':
+                    return `String(${args[0]} ?? "").padStart(Math.max(0, Math.min(32, Math.trunc(Number(${args[1]}) || 0))), String(${args[2] !== undefined ? args[2] : '"0"'}))`;
+                  case 'fmt-int':
+                    return `Math.round(Number(${args[0]}) || 0).toLocaleString("en-US")`;
+                  case 'repeat':
+                    return `String(${args[0]} ?? "").repeat(Math.max(0, Math.min(64, Math.floor(Number(${args[1]}) || 0))))`;
+                  case 'morph-path':
+                    return `astMorphPath(${args[0]}, ${args[1]}, ${args[2]})`;
+                  case 'morph-color':
+                    return `astMorphColor(${args[0]}, ${args[1]}, ${args[2]})`;
                   case 'random':
                     return args.length === 0 ? 'Math.random()' : `Math.floor(Math.random() * (${args[0]}))`;
                   case 'bitand':
@@ -390,6 +430,10 @@
                     return `((${args[0]}) | (${args[1]}))`;
                   case 'bitxor':
                     return `((${args[0]}) ^ (${args[1]}))`;
+                  case 'shl':
+                    return `((${args[0]}) << (${args[1]}))`;
+                  case 'shr':
+                    return `((${args[0]}) >> (${args[1]}))`;
                   default:
                     return '0';
                 }
@@ -717,6 +761,7 @@
                 case '!=': case '!==': return (t, v, c, M) => f0(t, v, c, M) !== f1(t, v, c, M);
                 case 'and': return (t, v, c, M) => { let r = true; for (let i = 0; i < len; i++) { r = fns[i](t, v, c, M); if (!r) return r; } return r; };
                 case 'or': return (t, v, c, M) => { let r = false; for (let i = 0; i < len; i++) { r = fns[i](t, v, c, M); if (r) return r; } return r; };
+                case '??': return (t, v, c, M) => { for (let i = 0; i < len; i++) { const r = fns[i](t, v, c, M); if (r !== null && r !== undefined) return r; } return null; };
                 case 'not': return (t, v, c, M) => !f0(t, v, c, M);
                 case 'if': case ':if': return (t, v, c, M) => (f0(t, v, c, M) ? (f1 ? f1(t, v, c, M) : undefined) : (f2 ? f2(t, v, c, M) : undefined));
                 case 'concat': case 'str': return (t, v, c, M) => {
@@ -733,7 +778,7 @@
                 };
                 case 'upper': return (t, v, c, M) => String(f0 ? (f0(t, v, c, M) ?? '') : '').toUpperCase();
                 case 'lower': return (t, v, c, M) => String(f0 ? (f0(t, v, c, M) ?? '') : '').toLowerCase();
-                case 'slice': return (t, v, c, M) => {
+                case 'slice': case 'substr': return (t, v, c, M) => {
                   const s = String(f0 ? (f0(t, v, c, M) ?? '') : '');
                   const start = f1 ? Number(f1(t, v, c, M)) : 0;
                   return f2 ? s.slice(start, Number(f2(t, v, c, M))) : s.slice(start);
@@ -749,7 +794,7 @@
                   const digits = f1 ? Math.max(0, Math.min(12, Math.trunc(Number(f1(t, v, c, M)) || 0))) : 0;
                   return Number.isFinite(numVal) ? numVal.toFixed(digits) : (0).toFixed(digits);
                 };
-                case 'contains': return (t, v, c, M) => {
+                case 'contains': case 'includes': return (t, v, c, M) => {
                   const s = String(f0 ? (f0(t, v, c, M) ?? '') : '');
                   const sub = String(f1 ? (f1(t, v, c, M) ?? '') : '');
                   return s.includes(sub);
@@ -762,6 +807,31 @@
                   const n = Number(f0 ? f0(t, v, c, M) : 0);
                   return Number.isFinite(n) ? n : 0;
                 };
+                case 'bool': return (t, v, c, M) => Boolean(f0 ? f0(t, v, c, M) : false);
+                case 'log10': return (t, v, c, M) => Math.log10(Math.max(1e-12, Number(f0 ? f0(t, v, c, M) : 1)));
+                case 'hex': return (t, v, c, M) => Math.max(0, Math.round(Number(f0 ? f0(t, v, c, M) : 0) || 0)).toString(16).toUpperCase();
+                case 'pad-start': return (t, v, c, M) => {
+                  const s = String(f0 ? (f0(t, v, c, M) ?? '') : '');
+                  const n = Math.max(0, Math.min(32, Math.trunc(Number(f1 ? f1(t, v, c, M) : 0) || 0)));
+                  const ch = String(f2 ? (f2(t, v, c, M) ?? '0') : '0');
+                  return s.padStart(n, ch);
+                };
+                case 'fmt-int': return (t, v, c, M) => Math.round(Number(f0 ? f0(t, v, c, M) : 0) || 0).toLocaleString('en-US');
+                case 'repeat': return (t, v, c, M) => {
+                  const s = String(f0 ? (f0(t, v, c, M) ?? '') : '');
+                  const n = Math.max(0, Math.min(64, Math.floor(Number(f1 ? f1(t, v, c, M) : 0) || 0)));
+                  return s.repeat(n);
+                };
+                case 'morph-path': return (t, v, c, M) => astMorphPath(
+                  String(f0 ? (f0(t, v, c, M) ?? '') : ''),
+                  String(f1 ? (f1(t, v, c, M) ?? '') : ''),
+                  Number(f2 ? f2(t, v, c, M) : 0)
+                );
+                case 'morph-color': return (t, v, c, M) => astMorphColor(
+                  String(f0 ? (f0(t, v, c, M) ?? '#000000') : '#000000'),
+                  String(f1 ? (f1(t, v, c, M) ?? '#ffffff') : '#ffffff'),
+                  Number(f2 ? f2(t, v, c, M) : 0)
+                );
                 case 'attr': return (t, v, c, M) => {
                   const attrName = String(f0 ? (f0(t, v, c, M) ?? '') : '');
                   if (!attrName || !v || !v._el || typeof v._el.getAttribute !== 'function') return '';
@@ -786,6 +856,8 @@
                 case 'bitand': return (t, v, c, M) => (f0(t, v, c, M) & f1(t, v, c, M));
                 case 'bitor': return (t, v, c, M) => (f0(t, v, c, M) | f1(t, v, c, M));
                 case 'bitxor': return (t, v, c, M) => (f0(t, v, c, M) ^ f1(t, v, c, M));
+                case 'shl': return (t, v, c, M) => (f0(t, v, c, M) << f1(t, v, c, M));
+                case 'shr': return (t, v, c, M) => (f0(t, v, c, M) >> f1(t, v, c, M));
                 default:
                   return makeHelperCall(op, fns);
               }
