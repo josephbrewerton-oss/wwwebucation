@@ -1188,7 +1188,7 @@
 
     /**
      * Returns an MCP-style, non-overlapping canonical Gesture Power Bank manifest
-     * separating recommended authoring blocks from legacy SWF/compatibility aliases
+     * separating recommended authoring blocks from legacy compatibility aliases
      * so on-device Gemini Nano never gets confused by duplicate skill names.
      */
     getPowerBankManifest() {
