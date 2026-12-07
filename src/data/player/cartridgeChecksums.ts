@@ -30,9 +30,9 @@ export interface CartridgeRegistryManifest {
 export const CARTRIDGE_CHECKSUMS: CartridgeRegistryManifest = {
   "version": "1.0.0",
   "issuer": "St Joseph's Catholic Primary School Curriculum Authority",
-  "generatedAt": "2026-12-07T12:10:52.492Z",
+  "generatedAt": "2026-12-07T12:43:39.961Z",
   "totalCartridges": 84,
-  "masterChecksum": "8f62b8060e69eb27afa74467fc9c213f845e9bbeaffbf4b60d4a69e860d55e74",
+  "masterChecksum": "00da7bb61a9fc5597faaa89ede143094f27fb1f6c841163954708c29d2062dfd",
   "cartridges": {
     "acid-alkali-titration": {
       "id": "acid-alkali-titration",
@@ -311,15 +311,15 @@ export const CARTRIDGE_CHECKSUMS: CartridgeRegistryManifest = {
       "title": "150-in-1 Electronic Project Lab (DC, AC, Radio & Swappable ICs)",
       "stage": "KS3/KS4 ELECTRONICS & PHYSICS",
       "type": "Sim",
-      "astSha256": "4d70308e2dffded5607a00ac6ce6af00c52a9eef6659671bf970c6a9ad97c79c",
+      "astSha256": "7040fe733708234d0106eecf85f0aef487cf21e8c40f3c1948523d36a9b24bee",
       "svgSha256": "f1f17614b82530701bbf9215509964146aafd80ca5071bafe752f40c21a31eed",
-      "astbSha256": "a1be7859e784618ad5b9fc86509f70ca8597aa27aac2f115e9f75565d133091a",
-      "astbBytes": 20487,
-      "astBytes": 22411,
+      "astbSha256": "8e618674e2a41d0d810babbf637615acbb52df32cd46624c450667e9bb380787",
+      "astbBytes": 20583,
+      "astBytes": 23085,
       "svgBytes": 51389,
       "tier": "native",
       "authority": "St Joseph's Catholic Primary School Curriculum Authority",
-      "seal": "fff83c3ddc30485e2e44104db37d4957fefc82858b93e7fd339a678d8061ff9e",
+      "seal": "b2c83a3f8b3cb0252d08e08a48b40e91be9f93e7f342973c5062e0725836c243",
       "certified": true
     },
     "enzyme-denaturation": {

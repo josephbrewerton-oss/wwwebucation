@@ -920,11 +920,12 @@ export function compileAstTextToBytecode(astText: string, options?: AstBytecodeC
   for (const gText of rawGestureForms) {
     const isDraggable = /^\(\s*:draggable\b/i.test(gText);
     const isTrackball = /^\(\s*:trackball\b/i.test(gText);
+    const isRotatable = /^\(\s*:rotatable\b/i.test(gText);
     const isClickable = /^\(\s*:(?:clickable|on-click)\b/i.test(gText);
     const isKey = /^\(\s*:(?:key|on-key)\b/i.test(gText);
     const isHoldable = /^\(\s*:holdable\b/i.test(gText);
     const isHoverable = /^\(\s*:(?:hoverable|on-hover)\b/i.test(gText);
-    if (!isDraggable && !isTrackball && !isClickable && !isKey && !isHoldable && !isHoverable) continue;
+    if (!isDraggable && !isTrackball && !isRotatable && !isClickable && !isKey && !isHoldable && !isHoverable) continue;
     const nestedForms = extractChildFormsTs(gText);
     const steps = nestedForms.map(parseStepTs).filter(Boolean);
     let hdr = gText;
@@ -987,8 +988,10 @@ export function compileAstTextToBytecode(astText: string, options?: AstBytecodeC
     const actScale = parseGestureValTs(body, 'scale');
     const fromAttr = extractQuoted(body, 'from-attr') || extractQuoted(body, 'fromAttr');
     const attrName = extractQuoted(body, 'attr');
-    const gType = isTrackball ? 'trackball' : (isKey ? 'key' : (isHoverable ? 'hoverable' : (isClickable ? 'clickable' : (isHoldable ? 'holdable' : 'draggable'))));
-    const isExplicitEventGesture = /^\(\s*:(?:on-click|on-key|hoverable|on-hover|holdable)\b/i.test(gText);
+    const cxVal = parseGestureValTs(body, 'cx');
+    const cyVal = parseGestureValTs(body, 'cy');
+    const gType = isTrackball ? 'trackball' : (isRotatable ? 'rotatable' : (isKey ? 'key' : (isHoverable ? 'hoverable' : (isClickable ? 'clickable' : (isHoldable ? 'holdable' : 'draggable')))));
+    const isExplicitEventGesture = /^\(\s*:(?:on-click|on-key|hoverable|on-hover|holdable|rotatable)\b/i.test(gText);
     if (isExplicitEventGesture || steps.length > 0 || holdVar || holdDelayMs !== undefined || repeatMs !== undefined || rate !== undefined || hoverVar || pressVar || activeVar || hitTarget || stateButton || bubble || action || timelineId || frameLabel || onVal !== undefined || offVal !== undefined) hasRichGestures = true;
     const resolvedHold = (isHoldable || holdRaw === true || Boolean(holdVar) || repeatMs !== undefined)
       ? true
@@ -1001,6 +1004,12 @@ export function compileAstTextToBytecode(astText: string, options?: AstBytecodeC
         ...(key ? { key } : {}),
         ...(action ? { action } : {}),
         ...(isDraggable ? { axis, min: typeof min === 'number' ? min : 0, max: typeof max === 'number' ? max : 100 } : {}),
+        ...(isRotatable ? {
+          ...(typeof min === 'number' ? { min } : {}),
+          ...(typeof max === 'number' ? { max } : {}),
+          ...(typeof cxVal === 'number' ? { cx: cxVal } : {}),
+          ...(typeof cyVal === 'number' ? { cy: cyVal } : {}),
+        } : {}),
         ...(varName ? { var: varName } : {}),
         ...(setVar ? { setVar } : {}),
         ...(toggleVar ? { toggleVar } : {}),

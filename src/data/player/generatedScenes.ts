@@ -1204,7 +1204,7 @@ export const PRESET_OPTIONS: ScenePresetOption[] = [
     "mount": "/curriculum/science/electronic-project-lab",
     "section": "Natural Sciences & Physics",
     "hasCheckpoints": true,
-    "checkpointCount": 3
+    "checkpointCount": 4
   },
   {
     "id": "oak-data-algorithms-sequencing",

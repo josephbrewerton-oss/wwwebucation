@@ -309,6 +309,31 @@ async function main() {
     `verify_cartridge compiled & dry-ran dna-helix.ast cleanly (${(dnaVerify.data as any)?.astbBytes} B .astb)`
   );
 
+  const labAst = fs.readFileSync(path.join(process.cwd(), 'static', 'cartridges', 'electronic-project-lab.ast'), 'utf8');
+  const labSvg = fs.readFileSync(path.join(process.cwd(), 'static', 'cartridges', 'electronic-project-lab.svg'), 'utf8');
+  const labVerify = await invokeNanoTool(
+    {
+      tool: 'verify_cartridge',
+      args: {
+        testCases: [
+          { label: 'Unwired Bench', vars: { powerOn: 1, clCircuitReady: 0 }, expectPass: false },
+          { label: 'AM Radio Live', vars: { powerOn: 1, clCircuitReady: 1, clTuned: 1, tuningKhz: 990 }, expectPass: true },
+          { label: '74HC86 1+1 Carry', vars: { powerOn: 1, clCircuitReady: 1, clProjectMode: 'ic-logic', clIcId: '74hc86', morseDown: 1, touchDown: 1 }, expectPass: true },
+        ],
+      },
+    },
+    { astText: labAst, svgText: labSvg }
+  );
+  const labRep = labVerify.data as any;
+  assert(
+    labVerify.ok &&
+      labRep?.missingTargets?.length === 0 &&
+      labRep?.counts?.gestures >= 1 &&
+      labRep?.counts?.goalCheckpoints === 2 &&
+      labRep?.simulations?.[3]?.checkpoints?.[1]?.passed === true,
+    `verify_cartridge compiled & dry-ran electronic-project-lab.ast (${labRep?.astbBytes} B .astb, :rotatable preserved, both lab goals passed)`
+  );
+
   const missingIdVerify = await invokeNanoTool(
     { tool: 'verify_cartridge' },
     {
