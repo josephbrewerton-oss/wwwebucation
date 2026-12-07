@@ -99,12 +99,18 @@ export async function navigate(path: string) {
 
 export const navigateTo = navigate;
 
+function getRouteHandler(path: string): RouteHandler | undefined {
+  if (!Object.prototype.hasOwnProperty.call(routes, path)) return undefined;
+  const candidate = routes[path as keyof typeof routes];
+  return typeof candidate === 'function' ? candidate : undefined;
+}
+
 export async function handleRouteChange() {
   let rawCurrentPath = window.location.pathname;
-  if (window.location.hash && (normalizePath(rawCurrentPath) === '/' || !routes[normalizePath(rawCurrentPath)])) {
+  if (window.location.hash && (normalizePath(rawCurrentPath) === '/' || !getRouteHandler(normalizePath(rawCurrentPath)))) {
     const rawHash = window.location.hash.split('?')[0].replace(/^#\/?/, '/');
     const cleanHash = normalizePath(rawHash);
-    if (routes[cleanHash]) {
+    if (getRouteHandler(cleanHash)) {
       rawCurrentPath = cleanHash;
     }
   }
@@ -116,7 +122,7 @@ export async function handleRouteChange() {
   const pathCartridgeMatch = normalized.match(/^\/c\/([a-z0-9_-]+)$/i);
   const pathCartridgeId = pathCartridgeMatch ? pathCartridgeMatch[1] : null;
   const launcherCartridge = normalized === '/' ? (searchParams.get('app') || searchParams.get('preset')) : null;
-  let handler = (launcherCartridge || pathCartridgeId) ? routes['/player'] : routes[normalized];
+  let handler = (launcherCartridge || pathCartridgeId) ? getRouteHandler('/player') : getRouteHandler(normalized);
 
   if (!handler) {
     // 1. Check if route matches a declared cartridge mount address (e.g. /curriculum/geometry/pythagoras)
@@ -132,11 +138,18 @@ export async function handleRouteChange() {
       if (resolution && resolution.targetPath && resolution.targetPath !== normalized && resolution.targetPath !== '/') {
         window.history.replaceState({}, '', `${getBaseUrl()}${resolution.targetPath.replace(/^\//, '')}`);
         const resolvedPath = normalizePath(resolution.targetPath);
-        handler = routes[resolvedPath] || routes['/404'];
+        handler = getRouteHandler(resolvedPath) || getRouteHandler('/404');
       } else {
-        handler = routes['/404'];
+        handler = getRouteHandler('/404');
       }
     }
+  }
+
+  if (typeof handler !== 'function') {
+    handler = getRouteHandler('/404');
+  }
+  if (typeof handler !== 'function') {
+    throw new Error('Failed to resolve route handler');
   }
 
   const loadRouteView = async (fn: RouteHandler): Promise<RouteView> => {
