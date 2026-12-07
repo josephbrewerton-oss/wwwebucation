@@ -61,7 +61,7 @@ const routes: Record<string, RouteHandler> = {
 };
 
 import { getBaseUrl } from './utils/url';
-import { recoverFromStaleChunk } from './registerServiceWorker';
+import { isDynamicImportError, isStaleChunkReloadPending, recoverFromStaleChunk } from './registerServiceWorker';
 
 export function normalizePath(rawPath: string): string {
   const base = getBaseUrl();
@@ -139,13 +139,25 @@ export async function handleRouteChange() {
     }
   }
 
+  const loadRouteView = async (fn: RouteHandler): Promise<RouteView> => {
+    try {
+      return await fn();
+    } catch (firstErr) {
+      if (!isDynamicImportError(firstErr)) throw firstErr;
+      await new Promise((resolve) => setTimeout(resolve, 250));
+      return await fn();
+    }
+  };
+
   try {
-    const view = await handler();
-    if (typeof view === 'string') {
+    const view = await loadRouteView(handler);
+    if (typeof view === 'string' && view.trim().length > 0) {
       outlet.innerHTML = view;
     } else if (view instanceof HTMLElement) {
       outlet.innerHTML = '';
       outlet.appendChild(view);
+    } else {
+      throw new Error('Failed to load route module: empty view returned');
     }
 
     // Keep <link rel="canonical"> synchronized with the active URL for search engine crawlers
@@ -188,7 +200,16 @@ export async function handleRouteChange() {
     });
   } catch (err) {
     console.error('Route navigation error:', err);
-    if (recoverFromStaleChunk(err)) {
+    if (isStaleChunkReloadPending() || recoverFromStaleChunk(err)) {
+      outlet.innerHTML = `
+        <div style="padding: 3rem 1.5rem; text-align: center; max-width: 520px; margin: 0 auto;">
+          <h2 style="font-size: 1.25rem; color: #0369a1; font-weight: 800; margin-bottom: 0.5rem;">Updating Portal…</h2>
+          <p style="color: #64748b; margin-bottom: 1.25rem;">A newer version is available. Refreshing to load the latest curriculum modules.</p>
+          <button type="button" onclick="window.location.reload()" style="padding: 8px 16px; background: #0369a1; color: #fff; border: none; border-radius: 8px; font-weight: 700; cursor: pointer;">
+            Reload Now
+          </button>
+        </div>
+      `;
       return;
     }
     outlet.innerHTML = `

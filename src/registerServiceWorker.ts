@@ -3,6 +3,11 @@
 import { getAssetUrl } from './utils/url';
 
 const STALE_CHUNK_RELOAD_KEY = 'stj_stale_chunk_reload_at';
+let staleChunkReloadPending = false;
+
+export function isStaleChunkReloadPending(): boolean {
+  return staleChunkReloadPending;
+}
 
 export function isDynamicImportError(err: unknown): boolean {
   const msg = String((err as any)?.message || err || '').toLowerCase();
@@ -10,8 +15,13 @@ export function isDynamicImportError(err: unknown): boolean {
     msg.includes('failed to fetch dynamically imported module') ||
     msg.includes('importing a module script failed') ||
     msg.includes('error loading dynamically imported module') ||
+    msg.includes('unable to preload css') ||
     msg.includes('chunkloaderror') ||
-    msg.includes('loading chunk')
+    msg.includes('loading chunk') ||
+    msg.includes('failed to fetch') ||
+    msg.includes('load failed') ||
+    msg.includes('networkerror') ||
+    msg.includes('err_connection_reset')
   );
 }
 
@@ -36,17 +46,33 @@ export function recoverFromStaleChunk(err?: unknown): boolean {
     return false;
   }
 
+  staleChunkReloadPending = true;
+  let reloaded = false;
   const triggerReload = () => {
+    if (reloaded) return;
+    reloaded = true;
     window.location.reload();
   };
+
+  // Guarantee reload cannot stall if a Service Worker or CacheStorage promise hangs
+  const safetyTimer = window.setTimeout(triggerReload, 1500);
 
   if ('serviceWorker' in navigator) {
     navigator.serviceWorker
       .getRegistrations()
       .then((regs) => Promise.allSettled(regs.map((r) => r.update())))
-      .then(() => ('caches' in window ? caches.keys().then((ks) => Promise.allSettled(ks.map((k) => caches.delete(k)))) : undefined))
-      .finally(triggerReload);
+      .then(() =>
+        'caches' in window
+          ? caches.keys().then((ks) => Promise.allSettled(ks.map((k) => caches.delete(k))))
+          : undefined
+      )
+      .catch(() => {})
+      .finally(() => {
+        window.clearTimeout(safetyTimer);
+        triggerReload();
+      });
   } else {
+    window.clearTimeout(safetyTimer);
     triggerReload();
   }
   return true;
@@ -57,10 +83,13 @@ export function registerServiceWorker(): void {
     return;
   }
 
-  // Catch Vite chunk preload/dynamic-import mismatches after fresh deployments
+  // Catch Vite chunk preload/dynamic-import mismatches after fresh deployments.
+  // Only suppress Vite's error if reload recovery actually triggered; otherwise let
+  // the rejection propagate to router.ts so retry & visible recovery UI can run.
   window.addEventListener('vite:preloadError', (event) => {
-    event.preventDefault();
-    recoverFromStaleChunk();
+    if (recoverFromStaleChunk()) {
+      event.preventDefault();
+    }
   });
 
   if (!('serviceWorker' in navigator)) {
