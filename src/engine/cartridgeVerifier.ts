@@ -248,16 +248,48 @@ function evalLispNode(
       const ev = (n: LispNode) => evalLispNode(n, env, computed, depth + 1);
 
       // Short-circuiting special forms
-      if (op === 'if') {
+      if (op === 'if' || op === ':if') {
         if (args.length < 2) return null;
         return isTruthy(ev(args[0])) ? ev(args[1]) : args[2] ? ev(args[2]) : null;
+      }
+      if (op === 'let' || op === 'let*') {
+        const localEnv: Record<string, unknown> = { ...env };
+        const bindingsNode = args[0];
+        if (bindingsNode && bindingsNode.kind === 'list') {
+          for (const pair of bindingsNode.items) {
+            if (pair.kind === 'list' && pair.items.length >= 2 && pair.items[0].kind === 'sym') {
+              localEnv[pair.items[0].name] = evalLispNode(pair.items[1], localEnv, computed, depth + 1);
+            }
+          }
+        }
+        let result: unknown = null;
+        for (let bi = 1; bi < args.length; bi++) {
+          result = evalLispNode(args[bi], localEnv, computed, depth + 1);
+        }
+        return result;
       }
       if (op === 'cond') {
         for (const clause of args) {
           if (clause.kind !== 'list' || clause.items.length < 2) continue;
           const testNode = clause.items[0];
-          const isElse = testNode.kind === 'sym' && (testNode.name === 'else' || testNode.name === 'default');
+          const isElse = testNode.kind === 'sym' && (testNode.name === 'else' || testNode.name === ':else' || testNode.name === 'default' || testNode.name === ':default' || testNode.name === 'true');
           if (isElse || isTruthy(ev(testNode))) {
+            return ev(clause.items[1]);
+          }
+        }
+        return null;
+      }
+      if (op === 'case' || op === 'match') {
+        const targetVal = args[0] ? ev(args[0]) : undefined;
+        for (let ci = 1; ci < args.length; ci++) {
+          const clause = args[ci];
+          if (clause.kind !== 'list' || clause.items.length < 2) continue;
+          const keyNode = clause.items[0];
+          const isElse = keyNode.kind === 'sym' && (keyNode.name === 'else' || keyNode.name === ':else' || keyNode.name === 'default' || keyNode.name === ':default');
+          if (isElse) return ev(clause.items[1]);
+          if (keyNode.kind === 'list') {
+            if (keyNode.items.some((kn) => ev(kn) === targetVal)) return ev(clause.items[1]);
+          } else if (ev(keyNode) === targetVal) {
             return ev(clause.items[1]);
           }
         }
@@ -267,16 +299,24 @@ function evalLispNode(
         let last: unknown = true;
         for (const a of args) {
           last = ev(a);
-          if (!isTruthy(last)) return false;
+          if (!isTruthy(last)) return last;
         }
         return last;
       }
       if (op === 'or') {
+        let last: unknown = false;
+        for (const a of args) {
+          last = ev(a);
+          if (isTruthy(last)) return last;
+        }
+        return last;
+      }
+      if (op === '??') {
         for (const a of args) {
           const val = ev(a);
-          if (isTruthy(val)) return val;
+          if (val !== null && val !== undefined) return val;
         }
-        return false;
+        return null;
       }
       if (op === 'not') {
         return !isTruthy(args[0] ? ev(args[0]) : false);
@@ -335,6 +375,8 @@ function evalLispNode(
           return Math.exp(toNum(vals[0]));
         case 'log':
           return Math.log(Math.max(1e-12, toNum(vals[0])));
+        case 'log10':
+          return Math.log10(Math.max(1e-12, toNum(vals[0])));
         case 'min':
           return Math.min(...vals.map(toNum));
         case 'max':
@@ -375,8 +417,10 @@ function evalLispNode(
         }
         case '=':
         case '==':
+        case '===':
           return vals[0] === vals[1] || (typeof vals[0] === 'number' && typeof vals[1] === 'number' && vals[0] === vals[1]);
         case '!=':
+        case '!==':
           return vals[0] !== vals[1];
         case '<':
           return toNum(vals[0]) < toNum(vals[1]);
@@ -389,10 +433,11 @@ function evalLispNode(
         case 'str':
         case 'concat':
           return vals.map((v) => (v === null || v === undefined ? '' : String(v))).join('');
-        case 'nth': {
-          const idx = Math.floor(toNum(vals[0]));
+        case 'nth':
+        case 'pick': {
           const list = vals.slice(1);
-          if (idx < 0 || idx >= list.length) return '';
+          if (list.length === 0) return '';
+          const idx = Math.max(0, Math.min(list.length - 1, Math.round(toNum(vals[0]))));
           return list[idx];
         }
         case 'len': {
@@ -404,11 +449,86 @@ function evalLispNode(
         case 'lower':
           return String(vals[0] ?? '').toLowerCase();
         case 'fixed':
-          return toNum(vals[0]).toFixed(Math.max(0, Math.min(8, Math.floor(toNum(vals[1] ?? 1)))));
+          return toNum(vals[0]).toFixed(Math.max(0, Math.min(12, Math.floor(toNum(vals[1] ?? 1)))));
         case 'includes':
+        case 'contains':
           return String(vals[0] ?? '').includes(String(vals[1] ?? ''));
         case 'substr':
+        case 'slice':
           return String(vals[0] ?? '').slice(toNum(vals[1]), vals[2] !== undefined ? toNum(vals[2]) : undefined);
+        case 'replace': {
+          const s = String(vals[0] ?? '');
+          const from = String(vals[1] ?? '');
+          const to = String(vals[2] ?? '');
+          return from ? s.split(from).join(to) : s;
+        }
+        case 'char-at': {
+          const s = String(vals[0] ?? '');
+          const idx = Math.trunc(toNum(vals[1]));
+          return idx >= 0 && idx < s.length ? s.charAt(idx) : '';
+        }
+        case 'int':
+          return Math.trunc(toNum(vals[0]));
+        case 'num':
+          return toNum(vals[0]);
+        case 'bool':
+          return Boolean(vals[0]);
+        case 'hex':
+          return Math.max(0, Math.round(toNum(vals[0]))).toString(16).toUpperCase();
+        case 'pad-start': {
+          const s = String(vals[0] ?? '');
+          const n = Math.max(0, Math.min(32, Math.trunc(toNum(vals[1]))));
+          const ch = String(vals[2] ?? '0');
+          return s.padStart(n, ch);
+        }
+        case 'fmt-int':
+          return Math.round(toNum(vals[0])).toLocaleString('en-US');
+        case 'repeat': {
+          const s = String(vals[0] ?? '');
+          const n = Math.max(0, Math.min(64, Math.floor(toNum(vals[1]))));
+          return s.repeat(n);
+        }
+        case 'bitand':
+          return (Math.trunc(toNum(vals[0])) & Math.trunc(toNum(vals[1])));
+        case 'bitor':
+          return (Math.trunc(toNum(vals[0])) | Math.trunc(toNum(vals[1])));
+        case 'bitxor':
+          return (Math.trunc(toNum(vals[0])) ^ Math.trunc(toNum(vals[1])));
+        case 'shl':
+          return (Math.trunc(toNum(vals[0])) << Math.trunc(toNum(vals[1])));
+        case 'shr':
+          return (Math.trunc(toNum(vals[0])) >> Math.trunc(toNum(vals[1])));
+        case 'sineWave': {
+          const tVal = toNum(vals[0]);
+          const freq = vals[1] !== undefined ? toNum(vals[1]) : 1;
+          const amp = vals[2] !== undefined ? toNum(vals[2]) : 1;
+          const phase = vals[3] !== undefined ? toNum(vals[3]) : 0;
+          return amp * Math.sin(tVal * Math.PI * 2 * freq + phase);
+        }
+        case 'spring': {
+          const p = Math.max(0, toNum(vals[0]));
+          const damp = vals[1] !== undefined ? toNum(vals[1]) : 6;
+          const freq = vals[2] !== undefined ? toNum(vals[2]) : 15;
+          return Math.exp(-damp * p) * Math.cos(freq * p);
+        }
+        case 'step':
+          return toNum(vals[1]) < toNum(vals[0]) ? 0 : 1;
+        case 'translate':
+          return `translate(${toNum(vals[0]).toFixed(2)}, ${toNum(vals[1] ?? 0).toFixed(2)})`;
+        case 'rotate': {
+          const d = toNum(vals[0]).toFixed(2);
+          return vals[1] != null && vals[2] != null
+            ? `rotate(${d} ${toNum(vals[1]).toFixed(2)} ${toNum(vals[2]).toFixed(2)})`
+            : `rotate(${d})`;
+        }
+        case 'scale': {
+          const sx = (vals[0] !== undefined ? toNum(vals[0]) : 1).toFixed(3);
+          return vals[1] != null ? `scale(${sx}, ${toNum(vals[1]).toFixed(3)})` : `scale(${sx})`;
+        }
+        case 'morph-path':
+          return String(toNum(vals[2]) >= 0.5 ? vals[1] ?? '' : vals[0] ?? '');
+        case 'morph-color':
+          return String(toNum(vals[2]) >= 0.5 ? vals[1] ?? '#ffffff' : vals[0] ?? '#000000');
         default:
           throw new Error(`Unsupported Lisp operator "${op}"`);
       }
