@@ -1,3 +1,6 @@
+;; Cartridge: Solderless Breadboard & Ohm's Law Lab (breadboard-components)
+;; Stage: KS3/GCSE PHYSICS & D&T | Mode: Sim | Skills: drag-match, state-button, hold-button, hold-axis, hold-axis
+;; Remix: vars=[supplyV, resistance, ledType, switchLatched, momentaryPressed, bb_item_jumper_correct (+7 more)] | checkpoints=3 | zero-js .astb compatible
 (:scene
   :id "breadboard-components"
   :title "Solderless Breadboard & Ohm's Law Lab"

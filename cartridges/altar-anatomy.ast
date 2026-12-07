@@ -1,3 +1,6 @@
+;; Cartridge: The Catholic Altar: Sacred Anatomy, Types & Appointments (altar-anatomy)
+;; Stage: CATHOLIC LIFE | Mode: Slide | Skills: declarative-gestures
+;; Remix: vars=[candleGlow, xrayRelics] | checkpoints=2 | zero-js .astb compatible
 (:scene :id "altar-anatomy" :type "Slide" :oak-id "OAK-KS2-RE-002" :oak-unit "ks2-re-catholic-altar-mensa-relics" :title "The Catholic Altar: Sacred Anatomy, Types & Appointments" :stage "CATHOLIC LIFE" :duration 18.0
   (:vars (
     (:var :name "candleGlow" :val 1.0 :min 0.2 :max 1.5 :step 0.1 :label "Altar Candles Flame")

@@ -6757,6 +6757,35 @@
   // 8. Decoupled Gesture Plugin Registration (Crossword, Match-Board, Circuit-Lab)
   // ===========================================================================
   const ARCADE_SKILLS_AST = `(:skills
+    ;; Unified Puzzle Grid & Toolbar base skill (shared progress vars, toolbar buttons & 2D grid cursor navigation
+    ;; for Crossword, Word Search, Sudoku, and future grid-based puzzle cartridges)
+    (:skill :id "puzzle-grid"
+      :grid "puzzle_1"
+      :prefix "pz"
+      :cell-target ".{{prefix}}-cell"
+      :key-target ".{{prefix}}-key"
+      :status-default "Select a cell to begin!"
+      (:controls (:arrow-step :off) (:space-play :off) (:num-jump :off) (:param-hud :off))
+      (:vars
+        (:var :name "{{prefix}}Percent"   :val 0)
+        (:var :name "{{prefix}}Complete"  :val 0)
+        (:var :name "{{prefix}}HintsUsed" :val 0)
+        (:var :name "{{prefix}}Status"    :val "{{statusDefault}}"))
+      (:gestures
+        (:clickable :target "{{cellTarget}}"        :action "puzzle-select"    :grid "{{grid}}" :tone "440")
+        (:clickable :target "{{keyTarget}}"         :action "puzzle-input"     :grid "{{grid}}" :attr "data-key")
+        (:clickable :target "#{{prefix}}-btn-back"  :action "puzzle-backspace" :grid "{{grid}}")
+        (:clickable :target "#{{prefix}}-btn-check" :action "puzzle-check"     :grid "{{grid}}")
+        (:clickable :target "#{{prefix}}-btn-hint"  :action "puzzle-hint"      :grid "{{grid}}")
+        (:clickable :target "#{{prefix}}-btn-reveal" :action "puzzle-reveal"   :grid "{{grid}}")
+        (:clickable :target "#{{prefix}}-btn-reset" :action "puzzle-reset"     :grid "{{grid}}")
+        (:key       :code "Backspace"               :action "puzzle-backspace" :grid "{{grid}}")
+        (:key       :code "Delete"                  :action "puzzle-backspace" :grid "{{grid}}")
+        (:key       :code "ArrowUp"                 :action "puzzle-move"      :grid "{{grid}}" :val "up")
+        (:key       :code "ArrowDown"               :action "puzzle-move"      :grid "{{grid}}" :val "down")
+        (:key       :code "ArrowLeft"               :action "puzzle-move"      :grid "{{grid}}" :val "left")
+        (:key       :code "ArrowRight"              :action "puzzle-move"      :grid "{{grid}}" :val "right")
+        (:key       :code "Enter"                   :action "puzzle-check"     :grid "{{grid}}")))
     (:skill :id "crossword-puzzle"
       :cw "crossword_1"
       :prefix "cw"
@@ -7316,90 +7345,155 @@
         vm._playToneSpec('261.63');
       }
       return Boolean(res && res.tested);
+    },
+
+    // Unified Polymorphic Puzzle Actions (single clean verb family for Crossword, Match-Board, Word Search & Sudoku)
+    'puzzle-select': function (g, scene, vm, matchedEl, attrVal) {
+      if (_getCw(vm, g, matchedEl)) return ARCADE_GESTURE_ACTIONS['crossword-select-cell'](g, scene, vm, matchedEl, attrVal);
+      if (_getMb(vm, g, matchedEl)) return ARCADE_GESTURE_ACTIONS['match-pick'](g, scene, vm, matchedEl, attrVal);
+      return false;
+    },
+    'puzzle-move': function (g, scene, vm, matchedEl, attrVal) {
+      if (_getCw(vm, g, matchedEl)) return ARCADE_GESTURE_ACTIONS['crossword-move'](g, scene, vm, matchedEl, attrVal);
+      if (_getMb(vm, g, matchedEl)) {
+        const dir = String(g.val || attrVal || 'right').toLowerCase();
+        return ARCADE_GESTURE_ACTIONS['match-next-zone'](
+          Object.assign({}, g, { delta: (dir === 'left' || dir === 'up') ? -1 : 1 }),
+          scene, vm, matchedEl, attrVal
+        );
+      }
+      return false;
+    },
+    'puzzle-input': function (g, scene, vm, matchedEl, attrVal) {
+      if (_getCw(vm, g, matchedEl)) return ARCADE_GESTURE_ACTIONS['crossword-type'](g, scene, vm, matchedEl, attrVal);
+      return false;
+    },
+    'puzzle-backspace': function (g, scene, vm, matchedEl, attrVal) {
+      if (_getCw(vm, g, matchedEl)) return ARCADE_GESTURE_ACTIONS['crossword-backspace'](g, scene, vm, matchedEl, attrVal);
+      if (_getMb(vm, g, matchedEl)) return ARCADE_GESTURE_ACTIONS['match-return-tray'](g, scene, vm, matchedEl, attrVal);
+      return false;
+    },
+    'puzzle-check': function (g, scene, vm, matchedEl, attrVal) {
+      if (_getCw(vm, g, matchedEl)) return ARCADE_GESTURE_ACTIONS['crossword-check'](g, scene, vm, matchedEl, attrVal);
+      if (_getMb(vm, g, matchedEl)) return ARCADE_GESTURE_ACTIONS['match-check'](g, scene, vm, matchedEl, attrVal);
+      return false;
+    },
+    'puzzle-hint': function (g, scene, vm, matchedEl, attrVal) {
+      if (_getCw(vm, g, matchedEl)) return ARCADE_GESTURE_ACTIONS['crossword-hint'](g, scene, vm, matchedEl, attrVal);
+      if (_getMb(vm, g, matchedEl)) return ARCADE_GESTURE_ACTIONS['match-hint'](g, scene, vm, matchedEl, attrVal);
+      return false;
+    },
+    'puzzle-reveal': function (g, scene, vm, matchedEl, attrVal) {
+      if (_getCw(vm, g, matchedEl)) return ARCADE_GESTURE_ACTIONS['crossword-reveal'](g, scene, vm, matchedEl, attrVal);
+      if (_getMb(vm, g, matchedEl)) return ARCADE_GESTURE_ACTIONS['match-reveal'](g, scene, vm, matchedEl, attrVal);
+      return false;
+    },
+    'puzzle-reset': function (g, scene, vm, matchedEl, attrVal) {
+      if (_getCw(vm, g, matchedEl)) return ARCADE_GESTURE_ACTIONS['crossword-reset'](g, scene, vm, matchedEl, attrVal);
+      if (_getMb(vm, g, matchedEl)) return ARCADE_GESTURE_ACTIONS['match-reset'](g, scene, vm, matchedEl, attrVal);
+      return false;
     }
   };
 
-  const MATCH_BOARD_DRAG_HANDLER = {
-    onMove(svgPt, ev, vm) {
-      if (!vm._activeMatchBoard) return;
-      const start = vm._matchDragStartSvg || svgPt;
-      const dx = svgPt.x - start.x;
-      const dy = svgPt.y - start.y;
-      if (!vm._matchDragMoved && (dx * dx + dy * dy) >= 25) {
-        vm._matchDragMoved = true;
+  /**
+   * Shared Tap-vs-Drag pointer handler factory (25px^2 threshold, SVG coordinate conversion,
+   * and automatic engine binding flush) used by Match-Board, Circuit Wiring, and future Word Search swiping.
+   */
+  function createTapOrDragMode(cfg) {
+    const threshSq = typeof cfg.thresholdSq === 'number' ? cfg.thresholdSq : 25;
+    return {
+      onMove(svgPt, ev, vm) {
+        const inst = cfg.getActive(vm);
+        if (!inst) return;
+        const start = cfg.getStartSvg(vm) || svgPt;
+        const dx = svgPt.x - start.x;
+        const dy = svgPt.y - start.y;
+        if (!cfg.getMoved(vm) && (dx * dx + dy * dy) >= threshSq) {
+          cfg.setMoved(vm, true);
+        }
+        if (cfg.getMoved(vm)) {
+          cfg.onDragMove(inst, svgPt, ev, vm);
+        }
+      },
+      onEnd(e, vm) {
+        const inst = cfg.getActive(vm);
+        if (!inst) return;
+        const payload = cfg.takeState(vm);
+        const upPt = (e && typeof e.clientX === 'number') ? vm.screenToSvg(e.clientX, e.clientY) : null;
+        if (payload.wasMoved) {
+          cfg.onDragEnd(inst, upPt, payload, vm);
+        } else {
+          cfg.onTap(inst, payload, vm);
+        }
+        if (vm.engine && typeof vm.engine.applyBindings === 'function') {
+          vm.engine.applyBindings(vm.engine.progress || 0, 0, false);
+        }
       }
-      if (vm._matchDragMoved) {
-        vm._activeMatchBoard.moveDrag(svgPt.x, svgPt.y);
-      }
-    },
-    onEnd(e, vm) {
-      if (!vm._activeMatchBoard) return;
-      const mb = vm._activeMatchBoard;
-      const itemId = vm._activeMatchItemId;
-      const wasMoved = Boolean(vm._matchDragMoved);
+    };
+  }
+
+  const MATCH_BOARD_DRAG_HANDLER = createTapOrDragMode({
+    getActive: (vm) => vm._activeMatchBoard,
+    getStartSvg: (vm) => vm._matchDragStartSvg,
+    getMoved: (vm) => Boolean(vm._matchDragMoved),
+    setMoved: (vm, v) => { vm._matchDragMoved = v; },
+    onDragMove: (mb, svgPt) => { mb.moveDrag(svgPt.x, svgPt.y); },
+    takeState: (vm) => {
+      const state = { itemId: vm._activeMatchItemId, wasMoved: Boolean(vm._matchDragMoved) };
       vm._activeMatchBoard = null;
       vm._activeMatchItemId = null;
       vm._matchDragMoved = false;
       vm._matchDragStartSvg = null;
-      if (wasMoved) {
-        const upPt = (e && typeof e.clientX === 'number') ? vm.screenToSvg(e.clientX, e.clientY) : null;
-        const res = mb.endDrag(upPt ? upPt.x : NaN, upPt ? upPt.y : NaN);
-        if (res && res.complete) {
-          vm._playToneSpec('523.25,659.25,783.99,1046.50');
-          if (typeof vm._speakGestureText === 'function') vm._speakGestureText('Brilliant work! Every label is matched correctly.');
-        } else if (res && res.bounced) vm._playToneSpec('220,185');
-        else if (res && res.placed) vm._playToneSpec(res.correct ? '587.33,783.99' : '493.88');
-        else vm._playToneSpec('330');
-      } else {
-        mb.cancelDragToggleSelect(itemId);
-      }
-      if (vm.engine && typeof vm.engine.applyBindings === 'function') {
-        vm.engine.applyBindings(vm.engine.progress || 0, 0, false);
-      }
-    }
-  };
-
-  const CIRCUIT_WIRE_DRAG_HANDLER = {
-    onMove(svgPt, ev, vm) {
-      if (!vm._activeCircuitLab) return;
-      const start = vm._circuitDragStartSvg || svgPt;
-      const dx = svgPt.x - start.x;
-      const dy = svgPt.y - start.y;
-      if (!vm._circuitDragMoved && (dx * dx + dy * dy) >= 25) {
-        vm._circuitDragMoved = true;
-      }
-      if (vm._circuitDragMoved && typeof vm._activeCircuitLab.moveWireDrag === 'function') {
-        vm._activeCircuitLab.moveWireDrag(svgPt.x, svgPt.y);
-      }
+      return state;
     },
-    onEnd(e, vm) {
-      if (!vm._activeCircuitLab) return;
-      const cl = vm._activeCircuitLab;
-      const tid = vm._activeCircuitTermId;
-      const wasMoved = Boolean(vm._circuitDragMoved);
+    onDragEnd: (mb, upPt, _state, vm) => {
+      const res = mb.endDrag(upPt ? upPt.x : NaN, upPt ? upPt.y : NaN);
+      if (res && res.complete) {
+        vm._playToneSpec('523.25,659.25,783.99,1046.50');
+        if (typeof vm._speakGestureText === 'function') vm._speakGestureText('Brilliant work! Every label is matched correctly.');
+      } else if (res && res.bounced) vm._playToneSpec('220,185');
+      else if (res && res.placed) vm._playToneSpec(res.correct ? '587.33,783.99' : '493.88');
+      else vm._playToneSpec('330');
+    },
+    onTap: (mb, state) => { mb.cancelDragToggleSelect(state.itemId); }
+  });
+
+  const CIRCUIT_WIRE_DRAG_HANDLER = createTapOrDragMode({
+    getActive: (vm) => vm._activeCircuitLab,
+    getStartSvg: (vm) => vm._circuitDragStartSvg,
+    getMoved: (vm) => Boolean(vm._circuitDragMoved),
+    setMoved: (vm, v) => { vm._circuitDragMoved = v; },
+    onDragMove: (cl, svgPt) => {
+      if (typeof cl.moveWireDrag === 'function') cl.moveWireDrag(svgPt.x, svgPt.y);
+    },
+    takeState: (vm) => {
+      const state = { termId: vm._activeCircuitTermId, wasMoved: Boolean(vm._circuitDragMoved) };
       vm._activeCircuitLab = null;
       vm._activeCircuitTermId = null;
       vm._circuitDragMoved = false;
       vm._circuitDragStartSvg = null;
-
-      let res = null;
-      if (wasMoved && typeof cl.endWireDrag === 'function') {
-        const upPt = (e && typeof e.clientX === 'number') ? vm.screenToSvg(e.clientX, e.clientY) : null;
-        res = cl.endWireDrag(upPt ? upPt.x : NaN, upPt ? upPt.y : NaN);
-      } else {
-        if (typeof cl.cancelWireDrag === 'function') cl.cancelWireDrag();
-        res = cl.tapTerminal(tid);
-      }
+      return state;
+    },
+    onDragEnd: (cl, upPt, _state, vm) => {
+      const res = typeof cl.endWireDrag === 'function' ? cl.endWireDrag(upPt ? upPt.x : NaN, upPt ? upPt.y : NaN) : null;
       if (res && res.short) vm._playToneSpec('196,155');
       else if (res && res.ready) vm._playToneSpec('523.25,659.25,783.99');
       else if (res && res.added) vm._playToneSpec('587.33');
       else if (res && res.removed) vm._playToneSpec('330');
       else if (res && res.selected) vm._playToneSpec('440');
-      if (vm.engine && typeof vm.engine.applyBindings === 'function') {
-        vm.engine.applyBindings(vm.engine.progress || 0, 0, false);
-      }
+    },
+    onTap: (cl, state, vm) => {
+      if (typeof cl.cancelWireDrag === 'function') cl.cancelWireDrag();
+      const res = cl.tapTerminal(state.termId);
+      if (res && res.short) vm._playToneSpec('196,155');
+      else if (res && res.ready) vm._playToneSpec('523.25,659.25,783.99');
+      else if (res && res.added) vm._playToneSpec('587.33');
+      else if (res && res.removed) vm._playToneSpec('330');
+      else if (res && res.selected) vm._playToneSpec('440');
     }
-  };
+  });
+
+  ASTArcadeRuntime.createTapOrDragMode = createTapOrDragMode;
 
   ASTArcadeRuntime.ARCADE_SKILLS_AST = ARCADE_SKILLS_AST;
   ASTArcadeRuntime.registerWithGestures = function (gesturesTarget) {

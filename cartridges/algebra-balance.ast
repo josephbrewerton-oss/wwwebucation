@@ -1,3 +1,6 @@
+;; Cartridge: ⚖️ Algebraic Balance Scale: Hands-On Linear Equation Solver (algebra-balance)
+;; Stage: KS2/KS3 MATHS | Mode: Sim | Skills: declarative-gestures
+;; Remix: vars=[level, xVal, leftX, leftC, rightX, rightC (+1 more)] | checkpoints=2 | zero-js .astb compatible
 (:scene :id "algebra-balance" :type "Sim" :oak-id "OAK-KS3-MAT-003" :oak-unit "ks3-maths-algebra-linear-equations" :title "⚖️ Algebraic Balance Scale: Hands-On Linear Equation Solver" :stage "KS2/KS3 MATHS" :duration 14.0
   (:vars (
     (:var :name "level" :val 1 :min 1 :max 3 :step 1 :label "Equation Level (1: 2x+5=15, 2: 3x+2=14, 3: 2x+4=x+9)")

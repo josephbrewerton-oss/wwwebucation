@@ -1,3 +1,6 @@
+;; Cartridge: Electric Circuits & Conductors (oak-data-electric-circuits)
+;; Stage: Key Stage 2 | Subject: Science | Mode: Data
+;; Remix: items=5 | zero-js offline curriculum substrate
 (:cartridge :type :data :id "oak-data-electric-circuits" :title "Electric Circuits & Conductors" :stage "Key Stage 2" :subject "Science" :unit "Circuits and Conductors"
   (:axiom "An electric current requires a continuous unbroken loop of conducting material driven by a voltage source (cell) for electrons to flow.")
   (:trap "Believing electricity \"gets used up\" by a component, or confusing an open switch with a working connection.")

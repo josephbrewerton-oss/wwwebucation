@@ -1,3 +1,6 @@
+;; Cartridge: Times Tables: 1× to 12× Standard School Multiplication Chart & Grid (times-tables)
+;; Stage: KS1/KS2 MATHS | Mode: Sim | Skills: declarative-gestures
+;; Remix: vars=[table, multiplier, mode, hideAnswers, revealedMask, tmpSwap (+5 more)] | checkpoints=2 | zero-js .astb compatible
 (:scene :id "times-tables" :type "Sim" :oak-id "OAK-KS1-MAT-006" :oak-unit "ks1-maths-arithmetic-multiplication-arrays" :title "Times Tables: 1× to 12× Standard School Multiplication Chart & Grid" :stage "KS1/KS2 MATHS" :duration 14.0
   (:vars (
     (:var :name "table" :val 7 :min 1 :max 12 :step 1 :label "Times Table (1 to 12)")

@@ -1,3 +1,6 @@
+;; Cartridge: Cell Biology & Organelles (oak-data-cell-biology)
+;; Stage: Key Stage 3 | Subject: Science | Mode: Data
+;; Remix: items=4 | zero-js offline curriculum substrate
 (:cartridge :type :data :id "oak-data-cell-biology" :title "Cell Biology & Organelles" :stage "Key Stage 3" :subject "Science" :unit "Cell Biology"
   (:axiom "Cells are the fundamental structural and functional units of all living organisms; eukaryotic plant and animal cells share organelles but plant cells possess unique rigid walls, chloroplasts, and permanent vacuoles.")
   (:trap "Confusing cell walls with cell membranes, or believing animal cells have chloroplasts.")

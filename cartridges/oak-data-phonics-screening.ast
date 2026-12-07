@@ -1,3 +1,6 @@
+;; Cartridge: Phonics, Digraphs & Alien Words (oak-data-phonics-screening)
+;; Stage: Key Stage 1 | Subject: English | Mode: Data
+;; Remix: items=5 | zero-js offline curriculum substrate
 (:cartridge :type :data :id "oak-data-phonics-screening" :title "Phonics, Digraphs & Alien Words" :stage "Key Stage 1" :subject "English" :unit "Phonics & Simple Sentences"
   (:axiom "Spoken English words are constructed from individual sound units (phonemes) represented by letters or letter groups (graphemes) decoded through synthetic blending.")
   (:trap "Guessing whole words from initial letters or shapes rather than decoding grapheme-phoneme correspondences sequentially.")

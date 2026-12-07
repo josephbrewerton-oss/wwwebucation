@@ -1,3 +1,6 @@
+;; Cartridge: Water Cycle: Continuous Earth Cycle (water-cycle)
+;; Stage: KS2 GEOGRAPHY | Mode: Slide | Skills: declarative-gestures
+;; Remix: vars=[oceanTemp, cloudCover] | checkpoints=1 | zero-js .astb compatible
 (:scene :id "water-cycle" :type "Slide" :oak-id "OAK-KS2-GEO-001" :title "Water Cycle: Continuous Earth Cycle" :stage "KS2 GEOGRAPHY" :duration 10.0
   (:vars (
     (:var :name "oceanTemp" :val 24 :min 10 :max 40 :step 1 :unit "°C" :label "Sea Surface Temp")

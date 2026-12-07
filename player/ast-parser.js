@@ -1482,6 +1482,10 @@
 
         const val = extractSlotValue(bodyText, 'val');
         const releaseVal = extractSlotValue(bodyText, 'release-val');
+        const onValRaw = extractSlotValue(bodyText, 'on-val');
+        const onVal = onValRaw !== undefined ? onValRaw : extractSlotValue(bodyText, 'onVal');
+        const offValRaw = extractSlotValue(bodyText, 'off-val');
+        const offVal = offValRaw !== undefined ? offValRaw : extractSlotValue(bodyText, 'offVal');
         const hoverVar = extractQuoted(bodyText, 'hover-var') || extractQuoted(bodyText, 'hoverVar');
         const pressVar = extractQuoted(bodyText, 'press-var') || extractQuoted(bodyText, 'pressVar');
         const leaveVal = extractSlotValue(bodyText, 'leave-val');
@@ -1620,6 +1624,8 @@
             speakPitch,
             val,
             releaseVal,
+            ...(onVal !== undefined ? { onVal } : {}),
+            ...(offVal !== undefined ? { offVal } : {}),
             hold,
             ...(holdDelayMs !== undefined ? { holdDelayMs } : {}),
             ...(repeatMs !== undefined ? { repeatMs } : {}),

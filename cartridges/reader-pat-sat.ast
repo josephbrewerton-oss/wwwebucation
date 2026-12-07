@@ -1,3 +1,6 @@
+;; Cartridge: Decodable Book 1: Pat Sat (Level 1 · Set 1 & 2 (SATPIN)) (reader-pat-sat)
+;; Stage: EYFS/KS1 PHONICS | Mode: Slide | Skills: storybook-reader
+;; Remix: vars=[page, showButtons, activeWord, activePhonemes] | checkpoints=2 | zero-js .astb compatible
 (:scene :id "reader-pat-sat" :type "Slide" :oak-id "OAK-KS1-ENG-R01" :oak-unit "eyfs-english-decodable-book-1-pat-sat" :title "Decodable Book 1: Pat Sat (Level 1 · Set 1 & 2 (SATPIN))" :stage "EYFS/KS1 PHONICS" :duration 20.0
   (:use-skill "storybook-reader" :pages 5)
   (:vars (

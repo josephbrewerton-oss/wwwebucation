@@ -20,7 +20,7 @@
   ;; 2. Supported Declarative Gesture Primitives (Extracted from ASTDirectGestureSubsystem)
   ;; Zero-JS declarative actions handled natively by site-gestures.js so Nano can reason in pure AST.
   (:primitives
-    (:primitive :type "clickable" :actions ("step-slide" "goto-slide" "timeline-play" "timeline-stop" "timeline-toggle" "timeline-goto" "timeline-next" "timeline-prev" "navigate" "load-cartridge" "toggle-bsl" "toggle-sound" "open-tutor" "set-render-mode" "site-directive" "set-var" "toggle-var" "step-var" "from-attr" "speak-var" "fallback-var" "speak-attr" "tone" "speak") :attrs ("hover-var" "press-var" "leave-val" "hover-tone" "hold-delay-ms" "repeat-ms" "hold-rate" "timeline" "frame" "frame-label" "play" "loop"))
+    (:primitive :type "clickable" :actions ("step-slide" "goto-slide" "timeline-play" "timeline-stop" "timeline-toggle" "timeline-goto" "timeline-next" "timeline-prev" "navigate" "load-cartridge" "toggle-bsl" "toggle-sound" "open-tutor" "set-render-mode" "site-directive" "set-var" "toggle-var" "step-var" "from-attr" "speak-var" "fallback-var" "speak-attr" "tone" "speak") :attrs ("hover-var" "press-var" "leave-val" "hover-tone" "on-val" "off-val" "hold-delay-ms" "repeat-ms" "hold-rate" "timeline" "frame" "frame-label" "play" "loop"))
     (:primitive :type "holdable"  :actions ("hold-var" "step-var" "timeline-play" "timeline-stop" "timeline-toggle" "timeline-goto" "timeline-next" "timeline-prev" "spawn" "grid-step") :hold-delay-ms 160 :attrs ("hover-var" "press-var" "hit-target" "label" "state-button" "hold-delay-ms" "repeat-ms" "rate" "hold-rate" "timeline" "frame" "frame-label" "play" "loop"))
     (:primitive :type "hoverable" :attrs ("target" "var" "hover-var" "press-var" "val" "leave-val" "hover-tone" "tone"))
     (:primitive :type "draggable" :axes ("x" "y" "xy") :modes ("generic" "bind-input") :attrs ("minX" "maxX" "minY" "maxY" "step" "invert" "relative" "seek" "tone"))
@@ -507,30 +507,47 @@
       :hp-var "p2_hp"
       :damage 35)
 
-    ;; Universal Presentation & Briefing Deck skill (PowerPoint-style slides, speaker notes toggle, read-aloud, keyboard & dot nav)
+    ;; Canonical Stepped Pager base skill (arrow/PageUp/PageDown/Home/End, prev/next buttons, dot jumps, Read Aloud TTS)
+    ;; Inherited by slide-deck and any future multi-page/multi-step module via (:extends "stepped-pager").
+    (:skill :id "stepped-pager"
+      :var "slide"
+      :count 5
+      :prev-target "#btn-prev-slide"
+      :next-target "#btn-next-slide"
+      :dot-target ".slide-dot"
+      :dot-attr "data-slide"
+      :read-target "#btn-read-slide"
+      :speak-var "slideText"
+      (:controls (:param-hud :off) (:space-play :off))
+      (:vars
+        (:var :name "{{var}}" :val 0 :min 0 :max "{{maxIndex}}" :step 1))
+      (:gestures
+        (:key       :code "ArrowLeft"      :action "step-slide" :delta -1 :count "{{count}}" :var "{{var}}" :tone "392")
+        (:key       :code "PageUp"         :action "step-slide" :delta -1 :count "{{count}}" :var "{{var}}" :tone "392")
+        (:key       :code "ArrowRight"     :action "step-slide" :delta  1 :count "{{count}}" :var "{{var}}" :tone "523.25")
+        (:key       :code "PageDown"       :action "step-slide" :delta  1 :count "{{count}}" :var "{{var}}" :tone "523.25")
+        (:key       :code "Home"           :action "goto-slide" :val 0    :count "{{count}}" :var "{{var}}" :tone "440")
+        (:key       :code "End"            :action "goto-slide" :val "{{maxIndex}}" :count "{{count}}" :var "{{var}}" :tone "587.33")
+        (:key       :code "KeyR"           :speak-var "{{speakVar}}" :tone "523.25,659.25")
+        (:clickable :target "{{prevTarget}}" :action "step-slide" :delta -1 :count "{{count}}" :var "{{var}}" :tone "392")
+        (:clickable :target "{{nextTarget}}" :action "step-slide" :delta  1 :count "{{count}}" :var "{{var}}" :tone "523.25")
+        (:clickable :target "{{dotTarget}}"  :action "goto-slide" :attr "{{dotAttr}}" :count "{{count}}" :var "{{var}}" :tone "440")
+        (:clickable :target "{{readTarget}}" :speak-var "{{speakVar}}" :tone "523.25,659.25")))
+
+    ;; Universal Presentation & Briefing Deck skill (inherits stepped-pager + adds presenter notes toggle)
     (:skill :id "slide-deck"
+      :extends "stepped-pager"
       :slides 5
+      :count "{{slides}}"
+      :var "slide"
       :sync-timeline-var "slide"
       :sync-count "{{slides}}"
       :notes-default ""
-      (:controls (:param-hud :off) (:space-play :off))
       (:vars
-        (:var :name "slide"     :val 0 :min 0 :max "{{maxIndex}}" :step 1)
         (:var :name "showNotes" :val 0 :min 0 :max 1))
       (:gestures
-        (:key       :code "ArrowLeft"        :action "step-slide" :delta -1 :count "{{slides}}" :var "slide" :tone "392")
-        (:key       :code "PageUp"           :action "step-slide" :delta -1 :count "{{slides}}" :var "slide" :tone "392")
-        (:key       :code "ArrowRight"       :action "step-slide" :delta  1 :count "{{slides}}" :var "slide" :tone "523.25")
-        (:key       :code "PageDown"         :action "step-slide" :delta  1 :count "{{slides}}" :var "slide" :tone "523.25")
-        (:key       :code "Home"             :action "goto-slide" :val 0    :count "{{slides}}" :var "slide" :tone "440")
-        (:key       :code "End"              :action "goto-slide" :val "{{maxIndex}}" :count "{{slides}}" :var "slide" :tone "587.33")
         (:key       :code "KeyN"             :toggle-var "showNotes" :tone "493.88")
-        (:key       :code "KeyR"             :speak-var "slideText"  :tone "523.25,659.25")
-        (:clickable :target "#btn-prev-slide"   :action "step-slide" :delta -1 :count "{{slides}}" :var "slide" :tone "392")
-        (:clickable :target "#btn-next-slide"   :action "step-slide" :delta  1 :count "{{slides}}" :var "slide" :tone "523.25")
-        (:clickable :target ".slide-dot"        :action "goto-slide" :attr "data-slide" :count "{{slides}}" :var "slide" :tone "440")
-        (:clickable :target "#btn-toggle-notes" :toggle-var "showNotes" :tone "493.88")
-        (:clickable :target "#btn-read-slide"   :speak-var "slideText"  :tone "523.25,659.25")))
+        (:clickable :target "#btn-toggle-notes" :toggle-var "showNotes" :tone "493.88")))
 
     ;; Universal Interactive Hotspot & Equipment Inspector skill (clickable numbered pins, detail card, prev/next stepping, TTS)
     (:skill :id "hotspot-diagram"

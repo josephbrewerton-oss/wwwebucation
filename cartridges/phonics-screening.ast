@@ -1,3 +1,6 @@
+;; Cartridge: Year 1 Phonics Screening Check & Alien Words (phonics-screening)
+;; Stage: EARLY YEARS & KS1 PHONICS | Mode: Sim | Skills: declarative-gestures
+;; Remix: vars=[wordIdx, sweepProgress] | checkpoints=0 | zero-js .astb compatible
 (:scene :id "phonics-screening" :type "Sim" :oak-id "OAK-KS1-ENG-002" :oak-unit "ks1-english-reading-phonics-alien-words" :title "Year 1 Phonics Screening Check & Alien Words" :stage "EARLY YEARS & KS1 PHONICS" :duration 18.0
   (:camera :distance 400 :pitch 0 :yaw 0 :fov 60)
   (:vars (

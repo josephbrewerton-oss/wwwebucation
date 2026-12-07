@@ -1,3 +1,6 @@
+;; Cartridge: The Nicene Creed & Trinity (oak-data-re-nicene-creed)
+;; Stage: Key Stage 2 | Subject: Religious Education (Catholic) | Mode: Data
+;; Remix: items=3 | zero-js offline curriculum substrate
 (:cartridge :type :data :id "oak-data-re-nicene-creed" :title "The Nicene Creed & Trinity" :stage "Key Stage 2" :subject "Religious Education (Catholic)" :unit "The Nicene Creed & Trinity"
   (:axiom "The central Christian mystery is the Most Holy Trinity: one God in three distinct Divine Persons (Father, Son, and Holy Spirit), co-equal, co-eternal, and of one substance (consubstantial).")
   (:trap "Modalism (believing God merely wears 3 different masks), or Tritheism (believing in 3 separate gods).")

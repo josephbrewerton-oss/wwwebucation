@@ -1,3 +1,6 @@
+;; Cartridge: 150-in-1 Electronic Project Lab (DC, AC, Radio & Swappable ICs) (electronic-project-lab)
+;; Stage: KS3/KS4 ELECTRONICS & PHYSICS | Mode: Sim | Skills: electronic-lab, state-button, state-button, state-button, hold-button, hold-button, hold-axis, hold-axis
+;; Remix: vars=[powerOn, acMode, acFreq, tuningKhz, lightLevel, morseDown (+3 more)] | checkpoints=3 | zero-js .astb compatible
 (:scene
   :id "electronic-project-lab"
   :type "Sim"

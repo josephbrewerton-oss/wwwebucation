@@ -1,3 +1,6 @@
+;; Cartridge: MFL & Polyglot Studio: Spanish, French & Latin (languages)
+;; Stage: KS2/KS3 MFL | Mode: Sim | Skills: declarative-gestures
+;; Remix: vars=[studioMode, langIdx, verbIdx, tenseIdx, personIndex, showPronoun (+16 more)] | checkpoints=3 | zero-js .astb compatible
 (:scene :id "languages" :type "Sim" :oak-id "OAK-KS2-MFL-001" :oak-unit "ks2-languages-mfl-polyglot-studio" :title "MFL & Polyglot Studio: Spanish, French & Latin" :stage "KS2/KS3 MFL" :duration 18.0
   (:vars (
     (:var :name "studioMode"     :val 0 :min 0 :max 2 :step 1 :label "Studio Mode (0=Verbs, 1=Phrases, 2=Quiz)")

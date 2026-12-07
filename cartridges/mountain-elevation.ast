@@ -1,3 +1,6 @@
+;; Cartridge: Mountain Altitude: Elevation, Hypotenuse & Atmospheric Science (mountain-elevation)
+;; Stage: KS2/KS3 MATHS & GEOGRAPHY | Mode: Slide | Skills: declarative-gestures
+;; Remix: vars=[seaLevelTemp, peakHeight] | checkpoints=2 | zero-js .astb compatible
 (:scene :id "mountain-elevation" :type "Slide" :oak-id "OAK-KS2-GEO-002" :title "Mountain Altitude: Elevation, Hypotenuse & Atmospheric Science" :stage "KS2/KS3 MATHS & GEOGRAPHY" :duration 16.0
   (:vars (
     (:var :name "seaLevelTemp" :val 20 :min 0 :max 35 :step 1 :unit "°C" :label "Sea Level Temperature")

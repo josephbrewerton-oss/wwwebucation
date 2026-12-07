@@ -1,3 +1,6 @@
+;; Cartridge: Fractions: Why Common Denominators Rule (fractions)
+;; Stage: KS2 MATHS | Mode: Slide | Skills: declarative-gestures
+;; Remix: vars=[problemMode, scaleMultiplier] | checkpoints=2 | zero-js .astb compatible
 (:scene :id "fractions" :type "Slide" :oak-id "OAK-KS2-MAT-005" :oak-unit "ks2-maths-arithmetic-common-denominators" :title "Fractions: Why Common Denominators Rule" :stage "KS2 MATHS" :duration 12.0
   (:vars (
     (:var :name "problemMode" :val 1 :min 1 :max 3 :step 1 :label "Challenge Mode (1: 1/2+1/4, 2: 1/3+1/6, 3: 1/2+1/3)")

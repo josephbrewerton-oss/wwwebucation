@@ -1,3 +1,6 @@
+;; Cartridge: Spelling Bee Championship: KS1 to KS3 Orthography (spelling-bee)
+;; Stage: KS1/KS2/KS3 ENGLISH | Mode: App | Skills: declarative-gestures
+;; Remix: vars=[keyStage, ksIdx, wordIdx, typedWord, score, streak (+5 more)] | checkpoints=0 | zero-js .astb compatible
 (:scene :id "spelling-bee" :type "App" :oak-id "OAK-KS2-ENG-003" :oak-unit "ks2-english-writing-orthography-spelling" :title "Spelling Bee Championship: KS1 to KS3 Orthography" :stage "KS1/KS2/KS3 ENGLISH" :duration 14.0
   (:vars (
     (:var :name "keyStage" :val "KS2U" :label "Key Stage (KS1, KS2L, KS2U, KS3)")

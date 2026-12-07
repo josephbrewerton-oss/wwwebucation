@@ -1,3 +1,6 @@
+;; Cartridge: Macbeth: 5-Act Dramatic Tragedy, Moral Fall & Soliloquies (shakespeare-macbeth)
+;; Stage: KS3/KS4 ENGLISH LITERATURE | Mode: Slide | Skills: declarative-gestures
+;; Remix: vars=[tempo, tension, lensMode] | checkpoints=3 | zero-js .astb compatible
 (:scene :id "shakespeare-macbeth" :type "Slide" :oak-id "OAK-KS4-ENG-005" :title "Macbeth: 5-Act Dramatic Tragedy, Moral Fall & Soliloquies" :stage "KS3/KS4 ENGLISH LITERATURE" :duration 20.0
   (:vars (
     (:var :name "tempo" :val 72 :min 40 :max 140 :step 4 :unit "BPM" :label "Dramatic Heartbeat Tempo")

@@ -1,3 +1,6 @@
+;; Cartridge: National Power Grid & Renewables Balancer (power-grid)
+;; Stage: KS2/KS3/KS4 SCIENCE & GEOGRAPHY | Mode: Sim | Skills: declarative-gestures
+;; Remix: vars=[hour, windSpeed, cloudCover, batteryDispatch, gasGW, solarCap (+2 more)] | checkpoints=3 | zero-js .astb compatible
 (:scene
   :id "power-grid"
   :type "Sim"

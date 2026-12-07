@@ -1,17 +1,23 @@
+;; Cartridge: Genetics: DNA Base Pairing & Transcription (dna-helix)
+;; Stage: KS3 GENETICS | Mode: Sim | Skills: declarative-gestures
+;; Remix: vars=[rotSpeed, unzipProgress, baseFilter, mrnaMode, inspectedRung] | checkpoints=3 | zero-js .astb compatible
 (:scene :id "dna-helix" :type "Sim" :oak-id "OAK-KS3-SCI-005" :oak-unit "ks3-biology-genetics-dna-transcription" :title "Genetics: DNA Base Pairing & Transcription" :stage "KS3 GENETICS" :duration 12.0
-  (:camera :distance 440 :pitch 18 :yaw "((vars.rotSpeed != null ? vars.rotSpeed : 1.0) * (clock != null ? clock : (t * 12.0)) * 25.0)" :fov 60)
+  (:camera :distance 440 :pitch 18 :yaw "(* (or rotSpeed 1.0) (if (> clock 0) clock (* t 12.0)) 25.0)" :fov 60)
   (:vars (
     (:var :name "rotSpeed" :val 1.0 :min 0.2 :max 3.0 :step 0.2 :label "Helix Spin Rate")
     (:var :name "unzipProgress" :val 0.0 :min 0.0 :max 1.0 :step 0.05 :label "Helicase Unzip Progress")
     (:var :name "baseFilter" :val "all" :label "Base Pair Filter")
+    (:var :name "mrnaMode" :val false :label "Transcribe mRNA (U replaces T)")
     (:var :name "inspectedRung" :val 0 :min 0 :max 18 :step 1 :label "Inspected Rung Index")
   ))
   (:inputs (
     (:slider :var "rotSpeed" :label "Rotation Velocity" :min 0.2 :max 3.0 :step 0.2)
     (:slider :var "unzipProgress" :label "Transcription Unzip" :min 0.0 :max 1.0 :step 0.05)
+    (:switch :var "mrnaMode" :label "Transcribe mRNA (U replaces T)")
   ))
   (:computed (
     (:name "hydrogenBonds" :expr "(round (* (- 1.0 unzipProgress) 45))")
+    (:name "isCg" :expr "(or (= inspectedRung 2) (= inspectedRung 6) (= inspectedRung 7) (= inspectedRung 8) (= inspectedRung 10) (= inspectedRung 11) (= inspectedRung 15) (= inspectedRung 16) (= inspectedRung 18))")
   ))
   (:gestures (
     (:trackball :target "#stage-svg")
@@ -24,6 +30,7 @@
     (:clickable :target "#btn-dna-filter-all" :set-var "baseFilter" :val "all" :tone "523.25")
     (:clickable :target "#btn-dna-filter-at" :set-var "baseFilter" :val "at" :tone "659.25")
     (:clickable :target "#btn-dna-filter-cg" :set-var "baseFilter" :val "cg" :tone "783.99")
+    (:clickable :target "#btn-dna-mrna" :toggle-var "mrnaMode" :tone "587.33")
     (:clickable :target "#btn-dna-speed-1" :set-var "rotSpeed" :val 1.0 :tone "480")
     (:clickable :target "#btn-dna-speed-2" :set-var "rotSpeed" :val 2.0 :tone "600")
     (:clickable :target ".dna-rung-at" :set-var "inspectedRung" :attr "data-rung" :tone "523.25,659.25")
@@ -34,63 +41,76 @@
     (:key :code "ArrowLeft" :step-var "rotSpeed" :delta -0.2 :min 0.2 :max 3.0)
   ))
   (:subtitles (
-    (:start 0.00 :end 0.35 :en "DNA contains hereditary code structured as an anti-parallel double helix spiraling in 3D." :es "El ADN contiene el código genético estructurado como una doble hélice en 3D.")
-    (:start 0.35 :end 0.70 :en "Complementary base rule: Adenine (Red) pairs with Thymine (Green); Cytosine (Blue) with Guanine (Gold)." :es "Regla complementaria: Adenina se une a Timina; Citosina se une a Guanina.")
-    (:start 0.70 :end 1.00 :en "Hydrogen bonds hold the rungs together. Drag anywhere on stage to orbit this DNA helix in 3D!" :es "Los puentes de hidrógeno unen las bases. ¡Arrastra para rotar la hélice en 3D!")
+    (:start 0.00 :end 0.35 :en "DNA encodes genes in codons along an anti-parallel 3D double helix." :es "El ADN codifica genes en codones en una doble hélice en 3D.")
+    (:start 0.35 :end 0.70 :en "A pairs with T (2 dashed H-bonds); C with G (3 dense H-bonds)." :es "A se une a T (2 puentes); C a G (3 puentes).")
+    (:start 0.70 :end 1.00 :en "Unzip with Helicase, toggle mRNA (T→U), and drag to orbit in 3D!" :es "Abre con helicasa, activa ARNm (T→U) y arrastra en 3D.")
   ))
   (:keyframes (
-    (:t 0.00 :title "Double Helix Geometry" :rule "Anti-parallel sugar-phosphate backbones spiraling in 3D.")
-    (:t 0.35 :title "Watson-Crick Base Pairs" :rule "Adenine (A) always pairs with Thymine (T) via 2 hydrogen bonds.")
-    (:t 0.70 :title "Cytosine-Guanine Pairs" :rule "Cytosine (C) pairs with Guanine (G) via 3 hydrogen bonds.")
-    (:t 1.00 :title "Replication Fork Unzip" :rule "Helicase enzyme unzips hydrogen bonds for semi-conservative replication.")
+    (:t 0.00 :title "Codon Helix" :rule "6 codons (ACA·TAC·GGA·CGT·TTC·CAG) in 3D.")
+    (:t 0.35 :title "2 vs 3 H-Bonds" :rule "A=T has 2 H-bonds; C≡G has 3 stronger H-bonds.")
+    (:t 0.70 :title "Helicase Fork" :rule "Helicase unzips H-bonds at the fork.")
+    (:t 1.00 :title "mRNA Mode" :rule "Uracil (U) replaces Thymine (T) in mRNA.")
   ))
   (:interactive (
-    (:checkpoint :t 0.50
-      :prompt "According to Watson-Crick base-pairing rules, which nitrogenous base pairs with Adenine (A) in DNA?"
-      :options ("Thymine (T) via 2 hydrogen bonds" "Cytosine (C)" "Guanine (G)" "Uracil (only in RNA)")
+    (:checkpoint :t 0.40
+      :prompt "Which base pairs with Adenine (A) in DNA?"
+      :options ("Thymine (T) — 2 H-bonds" "Cytosine (C)" "Guanine (G)" "Uracil (RNA only)")
       :answer 0
-      :explanation "In double-stranded DNA, Adenine (A) always pairs specifically with Thymine (T) via 2 hydrogen bonds, while Guanine (G) pairs with Cytosine (C) via 3 hydrogen bonds.")
-    (:checkpoint :t 0.85
-      :prompt "Which enzyme unzips the hydrogen bonds between DNA strands at the replication fork?"
+      :explanation "In DNA, A pairs with T (2 H-bonds); in mRNA, Uracil replaces T.")
+    (:checkpoint :t 0.72
+      :title "Lab Goal: Fork & C≡G"
+      :prompt "Unzip to 50%+ and click any C≡G rung (3 H-bonds)."
+      :pass-expr "(and (>= unzipProgress 0.5) isCg)"
+      :hold-duration 0.4
+      :explanation "Helicase opens the fork, exposing triple-bonded C≡G pairs.")
+    (:checkpoint :t 0.92
+      :prompt "Which enzyme unzips DNA hydrogen bonds?"
       :options ("DNA Helicase" "Amylase" "Lipase" "Hemoglobin")
       :answer 0
-      :explanation "DNA Helicase unwinds the double helix and breaks weak hydrogen bonds between complementary bases so each strand can serve as a template.")
+      :explanation "DNA Helicase breaks H-bonds to separate the strands.")
   ))
   (:bindings (
-    ; Status HUD & Active Pill Highlights
+    ;; 1. Live Status HUD, Codon Card, H-Bond Bar & Active Pills
     (:target "#dna-status-text"
-      (:text "(if (> inspectedRung 0) (str \"Inspected Rung #\" inspectedRung \": \" (if (= (% inspectedRung 2) 1) \"Adenine = Thymine (2 Hydrogen Bonds)\" \"Cytosine ≡ Guanine (3 Hydrogen Bonds)\")) (if (> unzipProgress 0) (str \"Replication Fork: Helicase Active! \" hydrogenBonds \" / 45 H-Bonds Intact (\" (round (* (- 1 unzipProgress) 100)) \"%)\") \"Strand A 5'→3' • Strand B 3'→5' • 45 Hydrogen Bonds (100% Intact)\"))")
-      (:attr "fill" "(if (> inspectedRung 0) (if (= (% inspectedRung 2) 1) \"#f87171\" \"#60a5fa\") \"#94a3b8\")"))
+      (:text "(if (> inspectedRung 0) (str \"Rung #\" inspectedRung \": \" (if isCg \"C≡G (3H)\" (if mrnaMode \"A=U (2H mRNA)\" \"A=T (2H)\"))) (if (> unzipProgress 0) (str \"Helicase: \" hydrogenBonds \"/45 H-Bonds\") (if mrnaMode \"mRNA Mode: U replaces T\" \"3'→5' • 5'→3' • 45/45 H-Bonds\")))")
+      (:attr "fill" "(if (> inspectedRung 0) (if isCg \"#60a5fa\" \"#f87171\") \"#94a3b8\")"))
+    (:target "#dna-hbond-bar" :attr "width" :expr "(str (round (* (- 1.0 (or unzipProgress 0)) 180)))")
+    (:target "#dna-hbond-label" :text "(str hydrogenBonds \"/45 H-Bonds (9 A=T · 9 C≡G)\")")
+    (:target "#dna-pair-strand-seq"
+      (:text "(if mrnaMode \"RNA: UGU·AUG·CCU·GCA·AAG·GUC\" \"DNA: TGT·ATG·CCT·GCA·AAG·GTC\")")
+      (:attr "fill" "(if mrnaMode \"#e9d5ff\" \"#86efac\")"))
+    (:target "#dna-key-t-txt" :text "(if mrnaMode \"U · Uracil\" \"T · Thymine\")")
+    (:target "#dna-backbone-b" :attr "stroke" :expr "(if mrnaMode \"#c084fc\" \"#f472b6\")")
+
+    ;; Active Pill Highlights
     (:target "#btn-dna-unzip-0-bg" :attr "fill" :expr "(if (= (or unzipProgress 0) 0) \"#0284c7\" \"#1e293b\")")
     (:target "#btn-dna-unzip-50-bg" :attr "fill" :expr "(if (< (abs (- (or unzipProgress 0) 0.5)) 0.1) \"#0284c7\" \"#1e293b\")")
     (:target "#btn-dna-unzip-100-bg" :attr "fill" :expr "(if (= unzipProgress 1.0) \"#0284c7\" \"#1e293b\")")
     (:target "#btn-dna-filter-all-bg" :attr "fill" :expr "(if (= (or baseFilter \"all\") \"all\") \"#0284c7\" \"#1e293b\")")
     (:target "#btn-dna-filter-at-bg" :attr "fill" :expr "(if (= baseFilter \"at\") \"#0284c7\" \"#1e293b\")")
     (:target "#btn-dna-filter-cg-bg" :attr "fill" :expr "(if (= baseFilter \"cg\") \"#0284c7\" \"#1e293b\")")
+    (:target "#btn-dna-mrna-bg" :attr "fill" :expr "(if mrnaMode \"#7c3aed\" \"#1e293b\")")
+    (:target "#btn-dna-mrna-txt" :text "(if mrnaMode \"🧬 mRNA: ON\" \"🧬 mRNA: OFF\")")
     (:target "#btn-dna-speed-1-bg" :attr "fill" :expr "(if (<= (or rotSpeed 1.0) 1.2) \"#0284c7\" \"#1e293b\")")
     (:target "#btn-dna-speed-2-bg" :attr "fill" :expr "(if (> (or rotSpeed 1.0) 1.2) \"#0284c7\" \"#1e293b\")")
 
-    ; Base-Pair Filter Opacity (Even Rungs = A-T, Odd Rungs = C-G)
-    (:for i (0 16 2)
-      (:target "#dna-line-{{i}}" :attr "stroke-opacity" :expr "vars.baseFilter === 'cg' ? '0.12' : '1.0'")
-      (:target "#dna-ca-{{i}}"
-        (:attr "fill-opacity" "vars.baseFilter === 'cg' ? '0.12' : '1.0'")
-        (:attr "stroke-opacity" "vars.baseFilter === 'cg' ? '0.12' : '1.0'"))
-      (:target "#dna-cb-{{i}}"
-        (:attr "fill-opacity" "vars.baseFilter === 'cg' ? '0.12' : '1.0'")
-        (:attr "stroke-opacity" "vars.baseFilter === 'cg' ? '0.12' : '1.0'"))
-    )
-    (:for i (1 17 2)
-      (:target "#dna-line-{{i}}" :attr "stroke-opacity" :expr "vars.baseFilter === 'at' ? '0.12' : '1.0'")
-      (:target "#dna-ca-{{i}}"
-        (:attr "fill-opacity" "vars.baseFilter === 'at' ? '0.12' : '1.0'")
-        (:attr "stroke-opacity" "vars.baseFilter === 'at' ? '0.12' : '1.0'"))
-      (:target "#dna-cb-{{i}}"
-        (:attr "fill-opacity" "vars.baseFilter === 'at' ? '0.12' : '1.0'")
-        (:attr "stroke-opacity" "vars.baseFilter === 'at' ? '0.12' : '1.0'"))
-    )
+    ;; 2. mRNA Transcription Uracil Sphere Swaps (Strand B Thymine -> Uracil)
+    (:target "#dna-cb-0" :attr "fill" :expr "(if mrnaMode \"url(#grad-uracil)\" \"url(#grad-thymine)\")")
+    (:target "#dna-cb-2" :attr "fill" :expr "(if mrnaMode \"url(#grad-uracil)\" \"url(#grad-thymine)\")")
+    (:target "#dna-cb-4" :attr "fill" :expr "(if mrnaMode \"url(#grad-uracil)\" \"url(#grad-thymine)\")")
+    (:target "#dna-cb-8" :attr "fill" :expr "(if mrnaMode \"url(#grad-uracil)\" \"url(#grad-thymine)\")")
+    (:target "#dna-cb-16" :attr "fill" :expr "(if mrnaMode \"url(#grad-uracil)\" \"url(#grad-thymine)\")")
 
-    ; 18 Anti-Parallel 3D Helical Base-Pair Rungs & Catmull-Rom Backbones
+    ;; 3. O(1) Group-Level Base-Pair Filter Opacity (Cuts 51 per-frame DOM writes!)
+    (:target "#dna-group-at" :attr "opacity" :expr "(if (= baseFilter \"cg\") \"0.12\" \"1.0\")")
+    (:target "#dna-group-cg" :attr "opacity" :expr "(if (= baseFilter \"at\") \"0.12\" \"1.0\")")
+    (:target "#dna-line-1" :attr "stroke-opacity" :expr "(if (= baseFilter \"at\") \"0.12\" \"1.0\")")
+
+    ;; 4. 3D Helicase Enzyme Marker riding the Replication Fork
+    (:target "#dna-helicase-node" :type "3d-node" :x "0" :y "(- (* unzipProgress 360) 180)" :z "0" :base-r 14)
+    (:target "#dna-helicase-node" :attr "opacity" :expr "(if (> unzipProgress 0) \"0.95\" \"0\")")
+
+    ;; 5. 18 Anti-Parallel 3D Helical Base-Pair Rungs & Catmull-Rom Backbones
     (:for i (0 17)
       (:target "#dna-line-{{i}}" :type "3d-line"
         :x1 "(* -110 (cos (* (/ {{i}} 18) PI 3)))" :y1 "(- (* (/ {{i}} 18) 360) 180)" :z1 "(* -110 (sin (* (/ {{i}} 18) PI 3)))"

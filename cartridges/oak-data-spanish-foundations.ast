@@ -1,3 +1,6 @@
+;; Cartridge: Spanish Greetings & Verbs (oak-data-spanish-foundations)
+;; Stage: Key Stage 2 | Subject: Spanish | Mode: Data
+;; Remix: items=3 | zero-js offline curriculum substrate
 (:cartridge :type :data :id "oak-data-spanish-foundations" :title "Spanish Greetings & Verbs" :stage "Key Stage 2" :subject "Spanish" :unit "Spanish Greetings & Introductions"
   (:axiom "In Spanish, noun gender (masculine/feminine) dictates article and adjective agreement, while verb inflection encodes subject person without requiring explicit pronouns.")
   (:trap "Assuming Spanish word order mirrors English literally, or forgetting agreement with feminine nouns ending in \"-a\".")

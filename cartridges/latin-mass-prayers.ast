@@ -1,3 +1,6 @@
+;; Cartridge: Latin Mass Prayers Chapel: 15 Sacred Prayers & Gregorian Chant (latin-mass-prayers)
+;; Stage: CATHOLIC LIFE | Mode: Slide | Skills: declarative-gestures
+;; Remix: vars=[prayerIndex, viewMode, candleFlicker] | checkpoints=4 | zero-js .astb compatible
 (:scene :id "latin-mass-prayers" :type "Slide" :oak-id "OAK-KS3-RE-013" :oak-unit "ks3-re-catholic-traditional-latin-prayers" :title "Latin Mass Prayers Chapel: 15 Sacred Prayers & Gregorian Chant" :stage "CATHOLIC LIFE" :duration 45.0
   (:controls
     (:arrow-step :on)

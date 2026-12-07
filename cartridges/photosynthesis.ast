@@ -1,3 +1,6 @@
+;; Cartridge: Photosynthesis: The Green Solar Engine (photosynthesis)
+;; Stage: KS3 BIOLOGY | Mode: Slide | Skills: declarative-gestures
+;; Remix: vars=[sunlight, co2Ppm] | checkpoints=1 | zero-js .astb compatible
 (:scene :id "photosynthesis" :type "Slide" :oak-id "OAK-KS3-SCI-004" :title "Photosynthesis: The Green Solar Engine" :stage "KS3 BIOLOGY" :duration 10.0
   (:vars (
     (:var :name "sunlight" :val 85 :min 10 :max 100 :step 5 :unit "%" :label "Solar Light Intensity")

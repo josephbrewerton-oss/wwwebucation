@@ -1,3 +1,6 @@
+;; Cartridge: Early Phonics: Sound Buttons & Blending Mat (phonics-lab)
+;; Stage: EYFS/KS1 ENGLISH | Mode: Sim | Skills: declarative-gestures
+;; Remix: vars=[wordIdx, sweepProgress, sweepSpeed, pureSoundsOnly, showButtons, activeTile] | checkpoints=3 | zero-js .astb compatible
 (:scene :id "phonics-lab" :type "Sim" :oak-id "OAK-KS1-ENG-001" :oak-unit "ks1-english-reading-phonics-sound-buttons" :title "Early Phonics: Sound Buttons & Blending Mat" :stage "EYFS/KS1 ENGLISH" :duration 16.0
   (:vars (
     (:var :name "wordIdx"        :val 0    :min 0   :max 5   :step 1    :label "Decodable Word (Phase 2–5)")

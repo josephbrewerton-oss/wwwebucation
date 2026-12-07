@@ -1,3 +1,6 @@
+;; Cartridge: Seasonal Changes & Earth Cycles (oak-data-seasonal-changes)
+;; Stage: Key Stage 1 | Subject: Science | Mode: Data
+;; Remix: items=5 | zero-js offline curriculum substrate
 (:cartridge :type :data :id "oak-data-seasonal-changes" :title "Seasonal Changes & Earth Cycles" :stage "Key Stage 1" :subject "Science" :unit "Seasonal Changes"
   (:axiom "Earth experiences four continuous seasons (Spring, Summer, Autumn, Winter) caused by its tilted orbit around the Sun, altering daylight hours and weather.")
   (:trap "Thinking summer is warmer because Earth is physically closer to the Sun, or that trees die in winter rather than entering dormancy.")

@@ -1,3 +1,6 @@
+;; Cartridge: BODMAS / BIDMAS: Area Physics, Brackets, Indices & Solve Arena (bodmas)
+;; Stage: KS2/KS3 MATHS | Mode: Slide | Skills: declarative-gestures
+;; Remix: vars=[mode, addend, factorA, factorB, useBrackets, trapCase (+2 more)] | checkpoints=2 | zero-js .astb compatible
 (:scene :id "bodmas" :type "Slide" :oak-id "OAK-KS2-MAT-004" :oak-unit "ks2-maths-arithmetic-order-operations" :title "BODMAS / BIDMAS: Area Physics, Brackets, Indices & Solve Arena" :stage "KS2/KS3 MATHS" :duration 14.0
   (:vars (
     (:var :name "mode" :val 1 :min 1 :max 3 :step 1 :label "Lab Mode (1: Area & Brackets, 2: Powers & Ties, 3: Solve Arena)")

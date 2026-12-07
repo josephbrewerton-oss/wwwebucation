@@ -1,3 +1,6 @@
+;; Cartridge: The Seven Sacraments & Holy Eucharist (oak-data-re-sacraments)
+;; Stage: Key Stage 2 | Subject: Religious Education (Catholic) | Mode: Data
+;; Remix: items=6 | zero-js offline curriculum substrate
 (:cartridge :type :data :id "oak-data-re-sacraments" :title "The Seven Sacraments & Holy Eucharist" :stage "Key Stage 2" :subject "Religious Education (Catholic)" :unit "The Holy Eucharist & Sacraments"
   (:axiom "A Sacrament is an outward, visible sign of inward grace instituted by Christ to confer divine life upon the soul.")
   (:trap "Confusing the Holy Eucharist with a mere symbolic cracker, or believing sacraments are only human rituals without divine efficacy.")

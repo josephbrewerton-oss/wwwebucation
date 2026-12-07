@@ -1,3 +1,6 @@
+;; Cartridge: Alphabet Basics: Paired Case & Sound Bridge (alphabet-basics)
+;; Stage: EYFS & LANGUAGES | Mode: Sim | Skills: declarative-gestures
+;; Remix: vars=[letterPage, showGuides, caseFocus] | checkpoints=2 | zero-js .astb compatible
 (:scene :id "alphabet-basics" :type "Sim" :oak-id "EYFS-LIT-001" :oak-unit "eyfs-send-alphabet-basics" :title "Alphabet Basics: Paired Case & Sound Bridge" :stage "EYFS & LANGUAGES" :duration 36.0
   (:vars (
     (:var :name "letterPage" :val 1.0 :min 1.0 :max 9.0 :step 1.0 :label "Letter Group (1: ABC, 2: DEF, 3: GHI, 4: JKL, 5: MNO, 6: PQR, 7: STU, 8: VWX, 9: YZ)")

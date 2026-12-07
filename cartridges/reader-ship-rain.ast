@@ -1,3 +1,6 @@
+;; Cartridge: Decodable Book 3: A Ship in the Rain (Level 3 · Phase 3 Digraphs) (reader-ship-rain)
+;; Stage: EYFS/KS1 PHONICS | Mode: Slide | Skills: storybook-reader
+;; Remix: vars=[page, showButtons, activeWord, activePhonemes] | checkpoints=2 | zero-js .astb compatible
 (:scene :id "reader-ship-rain" :type "Slide" :oak-id "OAK-KS1-ENG-R03" :oak-unit "ks1-english-decodable-book-3-ship-rain" :title "Decodable Book 3: A Ship in the Rain (Level 3 · Phase 3 Digraphs)" :stage "EYFS/KS1 PHONICS" :duration 20.0
   (:use-skill "storybook-reader" :pages 5)
   (:vars (

@@ -40,7 +40,7 @@
     (:cartridge
       :id "atom"
       :type "Sim"
-      :title "Atomic Structure: Bohr Electron Shells"
+      :title "Atomic Structure: Bohr Shells, Ions & Isotopes"
       :stage "KS3 CHEMISTRY"
       :oak-id "OAK-KS3-SCI-003"
       :bytecode "bytecode/atom.astb")

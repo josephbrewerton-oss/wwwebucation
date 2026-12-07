@@ -1,3 +1,6 @@
+;; Cartridge: Pythagoras' Theorem (a² + b² = c²) (pythagoras)
+;; Stage: KS3 GEOMETRY | Mode: Sim | Skills: declarative-gestures
+;; Remix: vars=[sideA, sideB, showGrid] | checkpoints=3 | zero-js .astb compatible
 (:scene :id "pythagoras" :type "Sim" :oak-id "OAK-KS3-MAT-001" :title "Pythagoras' Theorem (a² + b² = c²)" :stage "KS3 GEOMETRY" :duration 11.0
   (:vars (
     (:var :name "sideA" :val 3 :min 1 :max 15 :step 1 :unit "units" :label "Leg a")

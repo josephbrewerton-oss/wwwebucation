@@ -1,3 +1,6 @@
+;; Cartridge: Electrical Circuits & Ohm's Law (V = I × R) (electric-circuits)
+;; Stage: KS2/KS3 PHYSICS | Mode: Sim | Skills: declarative-gestures
+;; Remix: vars=[voltage, resistance, switchClosed] | checkpoints=3 | zero-js .astb compatible
 (:scene 
   :id "electric-circuits" 
   :type "Sim" 
