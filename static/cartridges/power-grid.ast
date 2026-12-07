@@ -34,38 +34,38 @@
 
   (:computed (
     ;; Active 24-hour clock (manual or live 24h operator shift)
-    (:name "effHour" :expr "vars.autoDay >= 0.5 ? ((Number(vars.hour || 0) + t * 1.6) % 24) : Number(vars.hour || 0)")
+    (:name "effHour" :expr "(if (>= autoDay 0.5) (% (+ (num (or hour 0)) (* t 1.6)) 24) (num (or hour 0)))")
     ;; Solar elevation curve: rises at 06:00, peaks at 12:30, zero at night
-    (:name "sunFactor" :expr "(computed.effHour > 5.5 && computed.effHour < 19.5) ? Math.sin(Math.PI * (computed.effHour - 5.5) / 14.0) : 0")
-    (:name "cloudFactor" :expr "1.0 - (Number(vars.cloudCover || 0) / 100.0) * 0.72")
-    (:name "solarGW" :expr "Math.max(0, Number(vars.solarCap || 18) * computed.sunFactor * computed.cloudFactor)")
+    (:name "sunFactor" :expr "(if (and (> effHour 5.5) (< effHour 19.5)) (sin (/ (* PI (- effHour 5.5)) 14.0)) 0)")
+    (:name "cloudFactor" :expr "(- 1.0 (* (/ (num (or cloudCover 0)) 100.0) 0.72))")
+    (:name "solarGW" :expr "(max 0 (* (num (or solarCap 18)) sunFactor cloudFactor))")
     ;; Wind output follows realistic cubic-capped turbine curve
-    (:name "windFactor" :expr "Math.min(1.0, Math.pow(Number(vars.windSpeed || 0) / 88.0, 1.35))")
-    (:name "windGW" :expr "Math.max(0, Number(vars.windCap || 18) * computed.windFactor)")
+    (:name "windFactor" :expr "(min 1.0 (pow (/ (num (or windSpeed 0)) 88.0) 1.35))")
+    (:name "windGW" :expr "(max 0 (* (num (or windCap 18)) windFactor))")
     ;; Steady low-carbon nuclear baseload
     (:name "nuclearGW" :expr "8.0")
     ;; Battery dispatch: positive discharges to grid, negative charges from grid
-    (:name "batGW" :expr "Number(vars.batteryDispatch || 0)")
-    (:name "gasOut" :expr "Math.max(0, Number(vars.gasGW || 0))")
+    (:name "batGW" :expr "(num (or batteryDispatch 0))")
+    (:name "gasOut" :expr "(max 0 (num (or gasGW 0)))")
     ;; Realistic UK Daily Demand Curve: night trough ~21 GW, morning ramp ~33 GW, 18:30 tea-time peak ~44 GW
-    (:name "demandGW" :expr "21.0 + 11.5 * Math.exp(-Math.pow((computed.effHour - 9.5) / 3.4, 2)) + 22.5 * Math.exp(-Math.pow((computed.effHour - 18.5) / 2.8, 2)) + 4.5 * Math.exp(-Math.pow((computed.effHour - 13.5) / 3.2, 2))")
+    (:name "demandGW" :expr "(+ 21.0 (* 11.5 (exp (- 0 (pow (/ (- effHour 9.5) 3.4) 2)))) (* 22.5 (exp (- 0 (pow (/ (- effHour 18.5) 2.8) 2)))) (* 4.5 (exp (- 0 (pow (/ (- effHour 13.5) 3.2) 2)))))")
     ;; Total net supply on transmission bus
-    (:name "supplyGW" :expr "Math.max(0, computed.solarGW + computed.windGW + computed.nuclearGW + computed.batGW + computed.gasOut)")
-    (:name "imbalanceGW" :expr "computed.supplyGW - computed.demandGW")
+    (:name "supplyGW" :expr "(max 0 (+ solarGW windGW nuclearGW batGW gasOut))")
+    (:name "imbalanceGW" :expr "(- supplyGW demandGW)")
     ;; UK 50.00 Hz Grid Frequency response (target 49.50 - 50.50 Hz)
-    (:name "freqHz" :expr "Math.max(48.5, Math.min(51.5, 50.0 + computed.imbalanceGW * 0.12))")
-    (:name "isBlackout" :expr "computed.imbalanceGW < -2.5 ? 1 : 0")
-    (:name "isSurplus" :expr "computed.imbalanceGW > 3.5 ? 1 : 0")
-    (:name "isBalanced" :expr "(computed.imbalanceGW >= -2.5 && computed.imbalanceGW <= 3.5) ? 1 : 0")
+    (:name "freqHz" :expr "(clamp (+ 50.0 (* imbalanceGW 0.12)) 48.5 51.5)")
+    (:name "isBlackout" :expr "(if (< imbalanceGW -2.5) 1 0)")
+    (:name "isSurplus" :expr "(if (> imbalanceGW 3.5) 1 0)")
+    (:name "isBalanced" :expr "(if (and (>= imbalanceGW -2.5) (<= imbalanceGW 3.5)) 1 0)")
     ;; Clean energy share & carbon intensity (gCO2/kWh)
-    (:name "cleanGW" :expr "computed.solarGW + computed.windGW + computed.nuclearGW + Math.max(0, computed.batGW)")
-    (:name "grossGen" :expr "Math.max(0.1, computed.cleanGW + computed.gasOut)")
-    (:name "cleanPct" :expr "Math.round((computed.cleanGW / computed.grossGen) * 100)")
-    (:name "carbonG" :expr "Math.round(((computed.gasOut * 390) + (computed.solarGW * 20) + (computed.windGW * 11) + (computed.nuclearGW * 12)) / computed.grossGen)")
+    (:name "cleanGW" :expr "(+ solarGW windGW nuclearGW (max 0 batGW))")
+    (:name "grossGen" :expr "(max 0.1 (+ cleanGW gasOut))")
+    (:name "cleanPct" :expr "(round (* (/ cleanGW grossGen) 100))")
+    (:name "carbonG" :expr "(round (/ (+ (* gasOut 390) (* solarGW 20) (* windGW 11) (* nuclearGW 12)) grossGen))")
     ;; Sky blending weights
-    (:name "dayAlpha" :expr "Math.max(0, Math.min(1, computed.sunFactor * 1.35))")
-    (:name "duskAlpha" :expr "Math.max(0, Math.min(1, Math.exp(-Math.pow((computed.effHour - 6.3) / 1.3, 2)) + Math.exp(-Math.pow((computed.effHour - 18.7) / 1.3, 2))))")
-    (:name "nightAlpha" :expr "Math.max(0, Math.min(1, 1.0 - computed.dayAlpha - computed.duskAlpha * 0.65))")
+    (:name "dayAlpha" :expr "(clamp (* sunFactor 1.35) 0 1)")
+    (:name "duskAlpha" :expr "(clamp (+ (exp (- 0 (pow (/ (- effHour 6.3) 1.3) 2))) (exp (- 0 (pow (/ (- effHour 18.7) 1.3) 2)))) 0 1)")
+    (:name "nightAlpha" :expr "(clamp (- (- 1.0 dayAlpha) (* duskAlpha 0.65)) 0 1)")
   ))
 
   (:gestures (
@@ -74,9 +74,9 @@
     (:clickable :target "#btn-time-noon" :tone "440" (:set-var "autoDay" :val 0) (:set-var "hour" :val 12))
     (:clickable :target "#btn-time-evening" :tone "293.66" (:set-var "autoDay" :val 0) (:set-var "hour" :val 18))
     (:clickable :target "#btn-time-night" :tone "220" (:set-var "autoDay" :val 0) (:set-var "hour" :val 23))
-    (:clickable :target "#btn-hour-prev" :tone "311" (:set-var "autoDay" :val 0) (:set-var "hour" :val-expr "(Math.round(vars.hour) + 23) % 24"))
-    (:clickable :target "#btn-hour-next" :tone "370" (:set-var "autoDay" :val 0) (:set-var "hour" :val-expr "(Math.round(vars.hour) + 1) % 24"))
-    (:clickable :target "#btn-auto-day" :tone "523.25" :set-var "autoDay" :val-expr "vars.autoDay >= 0.5 ? 0 : 1")
+    (:clickable :target "#btn-hour-prev" :tone "311" (:set-var "autoDay" :val 0) (:set-var "hour" :val-expr "(% (+ (round hour) 23) 24)"))
+    (:clickable :target "#btn-hour-next" :tone "370" (:set-var "autoDay" :val 0) (:set-var "hour" :val-expr "(% (+ (round hour) 1) 24)"))
+    (:clickable :target "#btn-auto-day" :tone "523.25" :set-var "autoDay" :val-expr "(if (>= autoDay 0.5) 0 1)")
 
     ;; Weather Stress-Test Presets
     (:clickable :target "#btn-weather-sunny" :tone "587.33" (:set-var "windSpeed" :val 65) (:set-var "cloudCover" :val 15))
@@ -94,18 +94,18 @@
     (:clickable :target "#btn-gas-up" :tone "392.00" :step-var "gasGW" :delta 2 :min 0 :max 24)
 
     ;; Keyboard Controls
-    (:key :code "ArrowRight" (:set-var "autoDay" :val 0) (:set-var "hour" :val-expr "(Math.round(vars.hour) + 1) % 24"))
-    (:key :code "ArrowLeft" (:set-var "autoDay" :val 0) (:set-var "hour" :val-expr "(Math.round(vars.hour) + 23) % 24"))
+    (:key :code "ArrowRight" (:set-var "autoDay" :val 0) (:set-var "hour" :val-expr "(% (+ (round hour) 1) 24)"))
+    (:key :code "ArrowLeft" (:set-var "autoDay" :val 0) (:set-var "hour" :val-expr "(% (+ (round hour) 23) 24)"))
     (:key :code "ArrowUp" :step-var "gasGW" :delta 2 :min 0 :max 24)
     (:key :code "ArrowDown" :step-var "gasGW" :delta -2 :min 0 :max 24)
-    (:key :code "KeyB" :set-var "batteryDispatch" :val-expr "vars.batteryDispatch <= -4 ? 0 : (vars.batteryDispatch < 6 ? 6 : (vars.batteryDispatch < 10 ? 10 : -6))")
-    (:key :code "Space" :set-var "autoDay" :val-expr "vars.autoDay >= 0.5 ? 0 : 1")
+    (:key :code "KeyB" :set-var "batteryDispatch" :val-expr "(cond ((<= batteryDispatch -4) 0) ((< batteryDispatch 6) 6) ((< batteryDispatch 10) 10) (else -6))")
+    (:key :code "Space" :set-var "autoDay" :val-expr "(if (>= autoDay 0.5) 0 1)")
   ))
 
   ;; Live 24h Supply Scope Overlay
   (:scope :target "#grid-scope-line"
-    :x-expr "Number(computed.effHour || 0)"
-    :y-expr "Number(computed.supplyGW || 0)"
+    :x-expr "(num (or effHour 0))"
+    :y-expr "(num (or supplyGW 0))"
     :samples 96
     :x-range (0 24)
     :y-range (0 55)
@@ -114,11 +114,11 @@
   ;; Live Generation Mix Ledger (Bottom of Right Panel)
   (:ledger :id "grid-mix-ledger" :target "#grid-mix-ledger" :x 634 :y 296 :width 286 :height 10 :unit "GW" :max "50"
     :terms (
-      (:label "Solar" :expr "Number(computed.solarGW || 0)" :color "#facc15")
-      (:label "Wind" :expr "Number(computed.windGW || 0)" :color "#38bdf8")
-      (:label "Nuclear" :expr "Number(computed.nuclearGW || 0)" :color "#a855f7")
-      (:label "Battery" :expr "Math.max(0, Number(computed.batGW || 0))" :color "#10b981")
-      (:label "Gas" :expr "Number(computed.gasOut || 0)" :color "#f97316")
+      (:label "Solar" :expr "(num (or solarGW 0))" :color "#facc15")
+      (:label "Wind" :expr "(num (or windGW 0))" :color "#38bdf8")
+      (:label "Nuclear" :expr "(num (or nuclearGW 0))" :color "#a855f7")
+      (:label "Battery" :expr "(max 0 (num (or batGW 0)))" :color "#10b981")
+      (:label "Gas" :expr "(num (or gasOut 0))" :color "#f97316")
     ))
 
   (:keyframes (
@@ -139,7 +139,7 @@
     (:checkpoint :t 0.0
       :title "Goal Challenge: Rescue the 18:00 Evening Peak!"
       :prompt "Click '18:00 Peak' (so solar drops as families get home), then use the Grid Battery and Gas Peaker Backup to balance the grid between 49.70 Hz and 50.40 Hz for 1.5 seconds!"
-      :pass-expr "Number(computed.effHour || 0) >= 17 && Number(computed.effHour || 0) <= 20 && Number(computed.isBalanced || 0) >= 0.5"
+      :pass-expr "(and (>= (num (or effHour 0)) 17) (<= (num (or effHour 0)) 20) (>= (num (or isBalanced 0)) 0.5))"
       :hold-duration 1.5
       :explanation "Great grid balancing! At 18:00, solar drops off while evening demand spikes to ~44 GW — discharging grid batteries and ramping fast backup keeps the town lit at 50.00 Hz.")
     (:checkpoint :t 0.45
@@ -158,107 +158,107 @@
 
   (:bindings (
     ;; Header Clock & Status Pill
-    (:target "#clock-readout" :attr "textContent" :expr "(Math.floor(computed.effHour) < 10 ? '0' : '') + Math.floor(computed.effHour) + ':00 · ' + (computed.effHour < 6 ? 'NIGHT' : (computed.effHour < 11 ? 'MORNING' : (computed.effHour < 16 ? 'DAYTIME' : (computed.effHour < 21 ? 'EVENING' : 'NIGHT'))))")
-    (:target "#grid-status-dot" :attr "fill" :expr "computed.isBlackout ? '#ef4444' : (computed.isSurplus ? '#f59e0b' : '#22c55e')")
-    (:target "#status-pill-bg" :attr "fill" :expr "computed.isBlackout ? '#7f1d1d' : (computed.isSurplus ? '#78350f' : '#064e3b')")
-    (:target "#status-pill-bg" :attr "stroke" :expr "computed.isBlackout ? '#f87171' : (computed.isSurplus ? '#fbbf24' : '#10b981')")
-    (:target "#status-pill-txt" :attr "fill" :expr "computed.isBlackout ? '#fecaca' : (computed.isSurplus ? '#fde68a' : '#a7f3d0')")
-    (:target "#status-pill-txt" :attr "textContent" :expr "Number(computed.freqHz || 50).toFixed(2) + ' Hz · ' + (computed.isBlackout ? 'BLACKOUT RISK! ADD POWER' : (computed.isSurplus ? 'OVER-SUPPLY! CHARGE BATTERY' : 'GRID BALANCED'))")
+    (:target "#clock-readout" :attr "textContent" :expr "(str (if (< (floor effHour) 10) '0' '') (floor effHour) ':00 · ' (cond ((< effHour 6) 'NIGHT') ((< effHour 11) 'MORNING') ((< effHour 16) 'DAYTIME') ((< effHour 21) 'EVENING') (else 'NIGHT')))")
+    (:target "#grid-status-dot" :attr "fill" :expr "(if isBlackout '#ef4444' (if isSurplus '#f59e0b' '#22c55e'))")
+    (:target "#status-pill-bg" :attr "fill" :expr "(if isBlackout '#7f1d1d' (if isSurplus '#78350f' '#064e3b'))")
+    (:target "#status-pill-bg" :attr "stroke" :expr "(if isBlackout '#f87171' (if isSurplus '#fbbf24' '#10b981'))")
+    (:target "#status-pill-txt" :attr "fill" :expr "(if isBlackout '#fecaca' (if isSurplus '#fde68a' '#a7f3d0'))")
+    (:target "#status-pill-txt" :attr "textContent" :expr "(str (fixed (num (or freqHz 50)) 2) ' Hz · ' (if isBlackout 'BLACKOUT RISK! ADD POWER' (if isSurplus 'OVER-SUPPLY! CHARGE BATTERY' 'GRID BALANCED')))")
 
     ;; Sky Day / Dusk / Night Crossfade & Celestial Motion
-    (:target "#sky-day-layer" :attr "opacity" :expr "Number(computed.dayAlpha || 0).toFixed(2)")
-    (:target "#sky-dusk-layer" :attr "opacity" :expr "Number(computed.duskAlpha || 0).toFixed(2)")
-    (:target "#night-stars" :attr "opacity" :expr "Number(computed.nightAlpha || 0).toFixed(2)")
-    (:target "#moon-group" :attr "opacity" :expr "Number(computed.nightAlpha || 0).toFixed(2)")
-    (:target "#sun-group" :attr "opacity" :expr "computed.sunFactor > 0.02 ? Math.min(1, computed.sunFactor * 1.8).toFixed(2) : 0")
-    (:target "#sun-group" :attr "transform" :expr "'translate(' + Math.round(70 + ((computed.effHour - 5.5) / 14.0) * 480) + ',' + Math.round(205 - computed.sunFactor * 124) + ')'")
+    (:target "#sky-day-layer" :attr "opacity" :expr "(fixed (num (or dayAlpha 0)) 2)")
+    (:target "#sky-dusk-layer" :attr "opacity" :expr "(fixed (num (or duskAlpha 0)) 2)")
+    (:target "#night-stars" :attr "opacity" :expr "(fixed (num (or nightAlpha 0)) 2)")
+    (:target "#moon-group" :attr "opacity" :expr "(fixed (num (or nightAlpha 0)) 2)")
+    (:target "#sun-group" :attr "opacity" :expr "(if (> sunFactor 0.02) (fixed (min 1 (* sunFactor 1.8)) 2) 0)")
+    (:target "#sun-group" :attr "transform" :expr "(str 'translate(' (round (+ 70 (* (/ (- effHour 5.5) 14.0) 480))) ',' (round (- 205 (* sunFactor 124))) ')')")
 
     ;; Clouds & Wind Streaks
-    (:target "#cloud-layer" :attr "opacity" :expr "(0.08 + (Number(vars.cloudCover || 0) / 100.0) * 0.88).toFixed(2)")
-    (:target "#cloud-1" :attr "transform" :expr "'translate(' + (40 + ((t * (12 + Number(vars.windSpeed || 0) * 0.45) + 70) % 540)).toFixed(1) + ',98)'")
-    (:target "#cloud-2" :attr "transform" :expr "'translate(' + (40 + ((t * (10 + Number(vars.windSpeed || 0) * 0.35) + 290) % 540)).toFixed(1) + ',112)'")
-    (:target "#cloud-3" :attr "transform" :expr "'translate(' + (40 + ((t * (14 + Number(vars.windSpeed || 0) * 0.5) + 460) % 540)).toFixed(1) + ',92)'")
-    (:target "#wind-streaks" :attr "opacity" :expr "(Number(vars.windSpeed || 0) / 115.0).toFixed(2)")
-    (:target "#wind-streak-1" :attr "stroke-dashoffset" :expr "-(t * (20 + Number(vars.windSpeed || 0) * 2.4))")
-    (:target "#wind-streak-2" :attr "stroke-dashoffset" :expr "-(t * (25 + Number(vars.windSpeed || 0) * 2.8))")
-    (:target "#wind-streak-3" :attr "stroke-dashoffset" :expr "-(t * (18 + Number(vars.windSpeed || 0) * 2.2))")
+    (:target "#cloud-layer" :attr "opacity" :expr "(fixed (+ 0.08 (* (/ (num (or cloudCover 0)) 100.0) 0.88)) 2)")
+    (:target "#cloud-1" :attr "transform" :expr "(str 'translate(' (fixed (+ 40 (% (+ (* t (+ 12 (* (num (or windSpeed 0)) 0.45))) 70) 540)) 1) ',98)')")
+    (:target "#cloud-2" :attr "transform" :expr "(str 'translate(' (fixed (+ 40 (% (+ (* t (+ 10 (* (num (or windSpeed 0)) 0.35))) 290) 540)) 1) ',112)')")
+    (:target "#cloud-3" :attr "transform" :expr "(str 'translate(' (fixed (+ 40 (% (+ (* t (+ 14 (* (num (or windSpeed 0)) 0.5))) 460) 540)) 1) ',92)')")
+    (:target "#wind-streaks" :attr "opacity" :expr "(fixed (/ (num (or windSpeed 0)) 115.0) 2)")
+    (:target "#wind-streak-1" :attr "stroke-dashoffset" :expr "(- 0 (* t (+ 20 (* (num (or windSpeed 0)) 2.4))))")
+    (:target "#wind-streak-2" :attr "stroke-dashoffset" :expr "(- 0 (* t (+ 25 (* (num (or windSpeed 0)) 2.8))))")
+    (:target "#wind-streak-3" :attr "stroke-dashoffset" :expr "(- 0 (* t (+ 18 (* (num (or windSpeed 0)) 2.2))))")
 
     ;; Spinning Wind Turbine Rotors
-    (:target "#turbine-rotor-1" :attr "transform" :expr "'rotate(' + ((t * (10 + Number(vars.windSpeed || 0) * 3.2)) % 360).toFixed(1) + ')'")
-    (:target "#turbine-rotor-2" :attr "transform" :expr "'rotate(' + ((t * (12 + Number(vars.windSpeed || 0) * 3.8) + 40) % 360).toFixed(1) + ')'")
-    (:target "#turbine-rotor-3" :attr "transform" :expr "'rotate(' + ((t * (9 + Number(vars.windSpeed || 0) * 2.9) + 80) % 360).toFixed(1) + ')'")
+    (:target "#turbine-rotor-1" :attr "transform" :expr "(str 'rotate(' (fixed (% (* t (+ 10 (* (num (or windSpeed 0)) 3.2))) 360) 1) ')')")
+    (:target "#turbine-rotor-2" :attr "transform" :expr "(str 'rotate(' (fixed (% (+ (* t (+ 12 (* (num (or windSpeed 0)) 3.8))) 40) 360) 1) ')')")
+    (:target "#turbine-rotor-3" :attr "transform" :expr "(str 'rotate(' (fixed (% (+ (* t (+ 9 (* (num (or windSpeed 0)) 2.9))) 80) 360) 1) ')')")
 
     ;; Solar Panel Glint & Gas Smoke Plume
-    (:target "#solar-glint" :attr "opacity" :expr "(Math.min(0.65, Number(computed.solarGW || 0) / 24.0)).toFixed(2)")
-    (:target "#gas-smoke-plume" :attr "opacity" :expr "(Math.min(0.95, Number(computed.gasOut || 0) / 14.0)).toFixed(2)")
+    (:target "#solar-glint" :attr "opacity" :expr "(fixed (min 0.65 (/ (num (or solarGW 0)) 24.0)) 2)")
+    (:target "#gas-smoke-plume" :attr "opacity" :expr "(fixed (min 0.95 (/ (num (or gasOut 0)) 14.0)) 2)")
 
     ;; Animated High-Voltage Power Flow Lines
-    (:target "#flow-solar" :attr "opacity" :expr "computed.solarGW > 0.3 ? 0.95 : 0.12")
-    (:target "#flow-solar" :attr "stroke-dashoffset" :expr "computed.solarGW > 0.3 ? -(t * (18 + computed.solarGW * 5.5)) : 0")
-    (:target "#flow-wind" :attr "opacity" :expr "computed.windGW > 0.3 ? 0.95 : 0.12")
-    (:target "#flow-wind" :attr "stroke-dashoffset" :expr "computed.windGW > 0.3 ? -(t * (18 + computed.windGW * 5.5)) : 0")
-    (:target "#flow-battery" :attr "opacity" :expr "Math.abs(computed.batGW) > 0.2 ? 0.95 : 0.14")
-    (:target "#flow-battery" :attr "stroke" :expr "computed.batGW < 0 ? '#06b6d4' : '#34d399'")
-    (:target "#flow-battery" :attr "stroke-dashoffset" :expr "computed.batGW < 0 ? (t * 68) : (computed.batGW > 0 ? -(t * 68) : 0)")
-    (:target "#flow-dispatch" :attr "stroke-dashoffset" :expr "-(t * (28 + computed.gasOut * 4.5))")
+    (:target "#flow-solar" :attr "opacity" :expr "(if (> solarGW 0.3) 0.95 0.12)")
+    (:target "#flow-solar" :attr "stroke-dashoffset" :expr "(if (> solarGW 0.3) (- 0 (* t (+ 18 (* solarGW 5.5)))) 0)")
+    (:target "#flow-wind" :attr "opacity" :expr "(if (> windGW 0.3) 0.95 0.12)")
+    (:target "#flow-wind" :attr "stroke-dashoffset" :expr "(if (> windGW 0.3) (- 0 (* t (+ 18 (* windGW 5.5)))) 0)")
+    (:target "#flow-battery" :attr "opacity" :expr "(if (> (abs batGW) 0.2) 0.95 0.14)")
+    (:target "#flow-battery" :attr "stroke" :expr "(if (< batGW 0) '#06b6d4' '#34d399')")
+    (:target "#flow-battery" :attr "stroke-dashoffset" :expr "(if (< batGW 0) (* t 68) (if (> batGW 0) (- 0 (* t 68)) 0))")
+    (:target "#flow-dispatch" :attr "stroke-dashoffset" :expr "(- 0 (* t (+ 28 (* gasOut 4.5))))")
 
     ;; Battery Visual Level & Icon
-    (:target "#battery-level-bar" :attr "height" :expr "computed.batGW < 0 ? 34 : (computed.batGW === 0 ? 22 : (computed.batGW <= 6 ? 15 : 9))")
-    (:target "#battery-level-bar" :attr "y" :expr "computed.batGW < 0 ? 230 : (computed.batGW === 0 ? 242 : (computed.batGW <= 6 ? 249 : 255))")
-    (:target "#battery-level-bar" :attr "fill" :expr "computed.batGW < 0 ? '#06b6d4' : (computed.batGW > 0 ? '#10b981' : '#334155')")
-    (:target "#battery-mode-icon" :attr "textContent" :expr "computed.batGW < 0 ? 'CHG' : (computed.batGW > 0 ? 'OUT' : 'IDLE')")
+    (:target "#battery-level-bar" :attr "height" :expr "(cond ((< batGW 0) 34) ((= batGW 0) 22) ((<= batGW 6) 15) (else 9))")
+    (:target "#battery-level-bar" :attr "y" :expr "(cond ((< batGW 0) 230) ((= batGW 0) 242) ((<= batGW 6) 249) (else 255))")
+    (:target "#battery-level-bar" :attr "fill" :expr "(if (< batGW 0) '#06b6d4' (if (> batGW 0) '#10b981' '#334155'))")
+    (:target "#battery-mode-icon" :attr "textContent" :expr "(if (< batGW 0) 'CHG' (if (> batGW 0) 'OUT' 'IDLE'))")
 
     ;; Town Lights & Blackout Alarm
-    (:target "#town-windows" :attr "fill" :expr "computed.isBlackout ? '#334155' : '#fde047'")
-    (:target "#town-windows" :attr "opacity" :expr "computed.isBlackout ? (0.18 + 0.12 * Math.sin(t * 14)).toFixed(2) : (0.55 + Math.min(0.45, (computed.demandGW - 20) / 26)).toFixed(2)")
-    (:target "#blackout-banner" :attr "opacity" :expr "computed.isBlackout ? 1 : 0")
+    (:target "#town-windows" :attr "fill" :expr "(if isBlackout '#334155' '#fde047')")
+    (:target "#town-windows" :attr "opacity" :expr "(if isBlackout (fixed (+ 0.18 (* 0.12 (sin (* t 14)))) 2) (fixed (+ 0.55 (min 0.45 (/ (- demandGW 20) 26))) 2))")
+    (:target "#blackout-banner" :attr "opacity" :expr "(if isBlackout 1 0)")
 
     ;; Landscape Station Readouts
-    (:target "#lbl-solar-gw" :attr "textContent" :expr "'☀ ' + Number(computed.solarGW || 0).toFixed(1) + ' GW'")
-    (:target "#lbl-wind-gw" :attr "textContent" :expr "'💨 ' + Number(computed.windGW || 0).toFixed(1) + ' GW'")
-    (:target "#lbl-battery-gw" :attr "textContent" :expr "'🔋 ' + (computed.batGW > 0 ? '+' : '') + Number(computed.batGW || 0).toFixed(1) + ' GW'")
-    (:target "#lbl-dispatch-gw" :attr "textContent" :expr "'⚛8 + 🔥' + Number(computed.gasOut || 0).toFixed(0) + ' GW'")
-    (:target "#lbl-demand-gw" :attr "textContent" :expr "'🏘 ' + Number(computed.demandGW || 0).toFixed(1) + ' GW'")
+    (:target "#lbl-solar-gw" :attr "textContent" :expr "(str '☀ ' (fixed (num (or solarGW 0)) 1) ' GW')")
+    (:target "#lbl-wind-gw" :attr "textContent" :expr "(str '💨 ' (fixed (num (or windGW 0)) 1) ' GW')")
+    (:target "#lbl-battery-gw" :attr "textContent" :expr "(str '🔋 ' (if (> batGW 0) '+' '') (fixed (num (or batGW 0)) 1) ' GW')")
+    (:target "#lbl-dispatch-gw" :attr "textContent" :expr "(str '⚛8 + 🔥' (fixed (num (or gasOut 0)) 0) ' GW')")
+    (:target "#lbl-demand-gw" :attr "textContent" :expr "(str '🏘 ' (fixed (num (or demandGW 0)) 1) ' GW')")
 
     ;; Right Panel Frequency Gauge & Bars
-    (:target "#freq-needle" :attr "transform" :expr "'rotate(' + Math.max(-85, Math.min(85, (Number(computed.freqHz || 50) - 50.0) * 56)).toFixed(1) + ' 0 0)'")
-    (:target "#freq-readout" :attr "textContent" :expr "Number(computed.freqHz || 50).toFixed(2) + ' Hz'")
-    (:target "#freq-readout" :attr "fill" :expr "computed.isBlackout ? '#f87171' : (computed.isSurplus ? '#fbbf24' : '#4ade80')")
-    (:target "#supply-total-txt" :attr "textContent" :expr "Number(computed.supplyGW || 0).toFixed(1) + ' GW'")
-    (:target "#demand-total-txt" :attr "textContent" :expr "Number(computed.demandGW || 0).toFixed(1) + ' GW'")
-    (:target "#bar-supply" :attr "width" :expr "Math.max(4, Math.min(286, (Number(computed.supplyGW || 0) / 55.0) * 286)).toFixed(1)")
-    (:target "#bar-supply" :attr "fill" :expr "computed.isBlackout ? '#ef4444' : (computed.isSurplus ? '#f59e0b' : '#38bdf8')")
-    (:target "#bar-demand" :attr "width" :expr "Math.max(4, Math.min(286, (Number(computed.demandGW || 0) / 55.0) * 286)).toFixed(1)")
+    (:target "#freq-needle" :attr "transform" :expr "(str 'rotate(' (fixed (clamp (* (- (num (or freqHz 50)) 50.0) 56) -85 85) 1) ' 0 0)')")
+    (:target "#freq-readout" :attr "textContent" :expr "(str (fixed (num (or freqHz 50)) 2) ' Hz')")
+    (:target "#freq-readout" :attr "fill" :expr "(if isBlackout '#f87171' (if isSurplus '#fbbf24' '#4ade80'))")
+    (:target "#supply-total-txt" :attr "textContent" :expr "(str (fixed (num (or supplyGW 0)) 1) ' GW')")
+    (:target "#demand-total-txt" :attr "textContent" :expr "(str (fixed (num (or demandGW 0)) 1) ' GW')")
+    (:target "#bar-supply" :attr "width" :expr "(fixed (clamp (* (/ (num (or supplyGW 0)) 55.0) 286) 4 286) 1)")
+    (:target "#bar-supply" :attr "fill" :expr "(if isBlackout '#ef4444' (if isSurplus '#f59e0b' '#38bdf8'))")
+    (:target "#bar-demand" :attr "width" :expr "(fixed (clamp (* (/ (num (or demandGW 0)) 55.0) 286) 4 286) 1)")
 
     ;; Clean % & Carbon Intensity
-    (:target "#clean-pct-txt" :attr "textContent" :expr "computed.cleanPct + '%'")
-    (:target "#clean-pct-txt" :attr "fill" :expr "computed.cleanPct >= 75 ? '#4ade80' : (computed.cleanPct >= 50 ? '#fbbf24' : '#f87171')")
-    (:target "#carbon-txt" :attr "textContent" :expr "computed.carbonG + ' gCO₂/kWh'")
-    (:target "#carbon-txt" :attr "fill" :expr "computed.carbonG <= 90 ? '#34d399' : (computed.carbonG <= 200 ? '#fbbf24' : '#f87171')")
+    (:target "#clean-pct-txt" :attr "textContent" :expr "(str cleanPct '%')")
+    (:target "#clean-pct-txt" :attr "fill" :expr "(if (>= cleanPct 75) '#4ade80' (if (>= cleanPct 50) '#fbbf24' '#f87171'))")
+    (:target "#carbon-txt" :attr "textContent" :expr "(str carbonG ' gCO₂/kWh')")
+    (:target "#carbon-txt" :attr "fill" :expr "(if (<= carbonG 90) '#34d399' (if (<= carbonG 200) '#fbbf24' '#f87171'))")
 
     ;; Bottom Console Active Button Highlights
-    (:target "#bg-time-morning" :attr "fill" :expr "(Math.round(computed.effHour) >= 6 && Math.round(computed.effHour) <= 9) ? '#0369a1' : '#1e293b'")
-    (:target "#bg-time-noon" :attr "fill" :expr "(Math.round(computed.effHour) >= 11 && Math.round(computed.effHour) <= 14) ? '#0369a1' : '#1e293b'")
-    (:target "#bg-time-evening" :attr "fill" :expr "(Math.round(computed.effHour) >= 17 && Math.round(computed.effHour) <= 20) ? '#b45309' : '#1e293b'")
-    (:target "#bg-time-night" :attr "fill" :expr "(Math.round(computed.effHour) >= 22 || Math.round(computed.effHour) <= 4) ? '#4338ca' : '#1e293b'")
-    (:target "#bg-auto-day" :attr "fill" :expr "vars.autoDay >= 0.5 ? '#0369a1' : '#1e293b'")
-    (:target "#txt-auto-day" :attr "textContent" :expr "vars.autoDay >= 0.5 ? '⏸ Pause 24h Shift' : '▶ Run 24h Day Shift'")
-    (:target "#txt-auto-day" :attr "fill" :expr "vars.autoDay >= 0.5 ? '#ffffff' : '#7dd3fc'")
+    (:target "#bg-time-morning" :attr "fill" :expr "(if (and (>= (round effHour) 6) (<= (round effHour) 9)) '#0369a1' '#1e293b')")
+    (:target "#bg-time-noon" :attr "fill" :expr "(if (and (>= (round effHour) 11) (<= (round effHour) 14)) '#0369a1' '#1e293b')")
+    (:target "#bg-time-evening" :attr "fill" :expr "(if (and (>= (round effHour) 17) (<= (round effHour) 20)) '#b45309' '#1e293b')")
+    (:target "#bg-time-night" :attr "fill" :expr "(if (or (>= (round effHour) 22) (<= (round effHour) 4)) '#4338ca' '#1e293b')")
+    (:target "#bg-auto-day" :attr "fill" :expr "(if (>= autoDay 0.5) '#0369a1' '#1e293b')")
+    (:target "#txt-auto-day" :attr "textContent" :expr "(if (>= autoDay 0.5) '⏸ Pause 24h Shift' '▶ Run 24h Day Shift')")
+    (:target "#txt-auto-day" :attr "fill" :expr "(if (>= autoDay 0.5) '#ffffff' '#7dd3fc')")
 
-    (:target "#bg-weather-sunny" :attr "fill" :expr "(vars.cloudCover <= 30 && vars.windSpeed >= 45 && vars.windSpeed <= 80) ? '#0369a1' : '#1e293b'")
-    (:target "#bg-weather-calm" :attr "fill" :expr "(vars.cloudCover >= 70 && vars.windSpeed <= 25) ? '#0369a1' : '#1e293b'")
-    (:target "#bg-weather-gale" :attr "fill" :expr "vars.windSpeed >= 85 ? '#0369a1' : '#1e293b'")
+    (:target "#bg-weather-sunny" :attr "fill" :expr "(if (and (<= cloudCover 30) (>= windSpeed 45) (<= windSpeed 80)) '#0369a1' '#1e293b')")
+    (:target "#bg-weather-calm" :attr "fill" :expr "(if (and (>= cloudCover 70) (<= windSpeed 25)) '#0369a1' '#1e293b')")
+    (:target "#bg-weather-gale" :attr "fill" :expr "(if (>= windSpeed 85) '#0369a1' '#1e293b')")
 
-    (:target "#bg-bat-charge" :attr "fill" :expr "computed.batGW < 0 ? '#0e7490' : '#1e293b'")
-    (:target "#bg-bat-idle" :attr "fill" :expr "computed.batGW === 0 ? '#047857' : '#1e293b'")
-    (:target "#bg-bat-dis1" :attr "fill" :expr "(computed.batGW > 0 && computed.batGW <= 6) ? '#047857' : '#1e293b'")
-    (:target "#bg-bat-dis2" :attr "fill" :expr "computed.batGW > 6 ? '#047857' : '#1e293b'")
+    (:target "#bg-bat-charge" :attr "fill" :expr "(if (< batGW 0) '#0e7490' '#1e293b')")
+    (:target "#bg-bat-idle" :attr "fill" :expr "(if (= batGW 0) '#047857' '#1e293b')")
+    (:target "#bg-bat-dis1" :attr "fill" :expr "(if (and (> batGW 0) (<= batGW 6)) '#047857' '#1e293b')")
+    (:target "#bg-bat-dis2" :attr "fill" :expr "(if (> batGW 6) '#047857' '#1e293b')")
 
-    (:target "#gas-control-readout" :attr "textContent" :expr "'🔥 ' + Number(computed.gasOut || 0).toFixed(1) + ' / 24 GW'")
+    (:target "#gas-control-readout" :attr "textContent" :expr "(str '🔥 ' (fixed (num (or gasOut 0)) 1) ' / 24 GW')")
 
     ;; Live Coaching & Imbalance Telemetry
-    (:target "#imbalance-txt" :attr "textContent" :expr "'Balance: ' + (computed.imbalanceGW >= 0 ? '+' : '') + Number(computed.imbalanceGW || 0).toFixed(1) + ' GW (' + (computed.isBlackout ? 'Shortfall!' : (computed.isSurplus ? 'Surplus!' : 'Steady')) + ')'")
-    (:target "#imbalance-txt" :attr "fill" :expr "computed.isBlackout ? '#f87171' : (computed.isSurplus ? '#fbbf24' : '#4ade80')")
-    (:target "#operator-coach-txt" :attr "textContent" :expr "computed.isBlackout ? '⚠ Shortfall! Discharge Battery (+6/+10) or add Gas (+2 GW).' : (computed.isSurplus ? '⚡ Surplus power! Charge Battery (−6 GW) or lower Gas.' : (computed.effHour >= 17 && computed.effHour <= 20 ? '✓ Great job holding 50 Hz through the 18:00 Evening Peak!' : '✓ Grid balanced! Try 18:00 Peak or Calm & Cloudy weather.'))")
+    (:target "#imbalance-txt" :attr "textContent" :expr "(str 'Balance: ' (if (>= imbalanceGW 0) '+' '') (fixed (num (or imbalanceGW 0)) 1) ' GW (' (if isBlackout 'Shortfall!' (if isSurplus 'Surplus!' 'Steady')) ')')")
+    (:target "#imbalance-txt" :attr "fill" :expr "(if isBlackout '#f87171' (if isSurplus '#fbbf24' '#4ade80'))")
+    (:target "#operator-coach-txt" :attr "textContent" :expr "(cond (isBlackout '⚠ Shortfall! Discharge Battery (+6/+10) or add Gas (+2 GW).') (isSurplus '⚡ Surplus power! Charge Battery (−6 GW) or lower Gas.') ((and (>= effHour 17) (<= effHour 20)) '✓ Great job holding 50 Hz through the 18:00 Evening Peak!') (else '✓ Grid balanced! Try 18:00 Peak or Calm & Cloudy weather.'))")
   ))
 )

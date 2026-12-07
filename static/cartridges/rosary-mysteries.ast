@@ -2,7 +2,7 @@
 ;; Stage: CATHOLIC LIFE & RE | Mode: Sim | Skills: declarative-gestures
 ;; Remix: vars=[decade, beadProgress] | checkpoints=2 | zero-js .astb compatible
 (:scene :id "rosary-mysteries" :type "Sim" :oak-id "OAK-KS2-RE-019" :oak-unit "ks2-re-catholic-rosary-twenty-mysteries" :title "The Holy Rosary: 3D Beads & 20 Scriptural Mysteries" :stage "CATHOLIC LIFE & RE" :duration 20.0
-  (:camera :distance 460 :pitch 22 :yaw "t * 36" :fov 60)
+  (:camera :distance 460 :pitch 22 :yaw "(* t 36)" :fov 60)
   (:vars (
     (:var :name "decade" :val 1 :min 1 :max 5 :step 1 :label "Decade (1 to 5)")
     (:var :name "beadProgress" :val 0.0 :min 0.0 :max 1.0 :step 0.05 :label "Mystery Orbit")
@@ -51,8 +51,8 @@
     (:target "#pendent-line" :type "3d-line" :x1 "0" :y1 "35" :z1 "10" :x2 "0" :y2 "110" :z2 "0" :depth-fog true)
 
     <!-- Dynamic Prayer Title & Active Bead Highlight -->
-    (:target "#rosary-prayer-status" :attr "textContent" :expr "t < 0.25 ? 'CRUCIFIX: Credo in Deum (Apostles\' Creed)' : (t < 0.5 ? 'LARGE BEAD: Pater Noster (The Lord\'s Prayer)' : (t < 0.75 ? '10 SMALL BEADS: Ave Maria (Contemplating the Mystery)' : 'GLORIA PATRI: Glory be to the Father'))")
-    (:target "#active-bead-halo" :attr "cx" :expr "String(400 + Math.cos(t * Math.PI * 4) * 140)")
-    (:target "#active-bead-halo" :attr "cy" :expr "String(235 + Math.sin(t * Math.PI * 4) * 60)")
+    (:target "#rosary-prayer-status" :attr "textContent" :expr "(cond ((< t 0.25) 'CRUCIFIX: Credo in Deum (Apostles\' Creed)') ((< t 0.5) 'LARGE BEAD: Pater Noster (The Lord\'s Prayer)') ((< t 0.75) '10 SMALL BEADS: Ave Maria (Contemplating the Mystery)') (else 'GLORIA PATRI: Glory be to the Father'))")
+    (:target "#active-bead-halo" :attr "cx" :expr "(str (+ 400 (* (cos (* t PI 4)) 140)))")
+    (:target "#active-bead-halo" :attr "cy" :expr "(str (+ 235 (* (sin (* t PI 4)) 60)))")
   ))
 )

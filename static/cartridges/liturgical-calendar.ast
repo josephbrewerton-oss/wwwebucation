@@ -14,17 +14,17 @@
   ))
 
   (:computed (
-    (:name "activeAngle" :expr "(vars.seasonAngle > 0 ? vars.seasonAngle : (Math.min(1.0, t) * 360)) % 360")
-    (:name "yearNorm" :expr "computed.activeAngle / 360")
-    (:name "seasonIdx" :expr "computed.activeAngle < 58 ? 0 : (computed.activeAngle < 115 ? 1 : (computed.activeAngle < 173 ? 2 : (computed.activeAngle < 234 ? 3 : (computed.activeAngle < 282 ? 4 : (computed.activeAngle < 296 ? 5 : 6)))))")
-    (:name "cycleIdx" :expr "Math.max(0, Math.min(2, Math.round(Number(vars.sundayCycle) || 0)))")
-    (:name "latinSpeech" :expr "['Tempus Adventus: Veni, veni Emmanuel, captivum solve Israel. Gaudete in Domino semper.', 'Tempus Nativitatis: Verbum caro factum est, et habitavit in nobis.', 'Tempus per Annum: Dominus illuminatio mea et salus mea.', 'Tempus Quadragesimae: Memento, homo, quia pulvis es, et in pulverem reverteris.', 'Tempus Paschale: Surrexit Dominus vere, alleluia!', 'Pentecoste: Veni, Sancte Spiritus, reple tuorum corda fidelium.', 'Christus Vincit, Christus Regnat, Christus Imperat!'][computed.seasonIdx]")
-    (:name "englishSpeech" :expr "['Advent: Four weeks of joyful expectation and preparation awaiting Christ, with Rose vestments on Gaudete Sunday.', 'Christmas Season: White and Gold celebrating the Incarnation from Christmas Day through the Epiphany and Baptism of the Lord.', 'Ordinary Time Part One: Green vestments symbolizing hope and growth as we follow Jesus’ public ministry and parables.', 'Lent: Forty days of prayer, fasting, and almsgiving from Ash Wednesday to Holy Week, with Rose on Laetare Sunday.', 'Easter Season: Fifty uninterrupted days of resurrection joy in White and Gold from Easter Sunday to Pentecost.', 'Pentecost Sunday: Red vestments recalling the tongues of fire as the Holy Spirit descends upon Mary and the Apostles.', 'Ordinary Time Part Two culminating in the Solemnity of Christ the King of the Universe.'][computed.seasonIdx]")
+    (:name "activeAngle" :expr "(% (if (> seasonAngle 0) seasonAngle (* (min 1.0 t) 360)) 360)")
+    (:name "yearNorm" :expr "(/ activeAngle 360)")
+    (:name "seasonIdx" :expr "(cond ((< activeAngle 58) 0) ((< activeAngle 115) 1) ((< activeAngle 173) 2) ((< activeAngle 234) 3) ((< activeAngle 282) 4) ((< activeAngle 296) 5) (else 6))")
+    (:name "cycleIdx" :expr "(clamp (round (or (num sundayCycle) 0)) 0 2)")
+    (:name "latinSpeech" :expr "(nth seasonIdx 'Tempus Adventus: Veni, veni Emmanuel, captivum solve Israel. Gaudete in Domino semper.' 'Tempus Nativitatis: Verbum caro factum est, et habitavit in nobis.' 'Tempus per Annum: Dominus illuminatio mea et salus mea.' 'Tempus Quadragesimae: Memento, homo, quia pulvis es, et in pulverem reverteris.' 'Tempus Paschale: Surrexit Dominus vere, alleluia!' 'Pentecoste: Veni, Sancte Spiritus, reple tuorum corda fidelium.' 'Christus Vincit, Christus Regnat, Christus Imperat!')")
+    (:name "englishSpeech" :expr "(nth seasonIdx 'Advent: Four weeks of joyful expectation and preparation awaiting Christ, with Rose vestments on Gaudete Sunday.' 'Christmas Season: White and Gold celebrating the Incarnation from Christmas Day through the Epiphany and Baptism of the Lord.' 'Ordinary Time Part One: Green vestments symbolizing hope and growth as we follow Jesus’ public ministry and parables.' 'Lent: Forty days of prayer, fasting, and almsgiving from Ash Wednesday to Holy Week, with Rose on Laetare Sunday.' 'Easter Season: Fifty uninterrupted days of resurrection joy in White and Gold from Easter Sunday to Pentecost.' 'Pentecost Sunday: Red vestments recalling the tongues of fire as the Holy Spirit descends upon Mary and the Apostles.' 'Ordinary Time Part Two culminating in the Solemnity of Christ the King of the Universe.')")
   ))
   (:gestures (
     (:rotatable :target "#liturgical-dial-needle" :cx 400 :cy 232 :var "seasonAngle")
     (:clickable :target ".season-slice" :set-var "seasonAngle" :from-attr "data-angle" :tone "440")
-    (:clickable :target "#btn-cycle-sunday" :set-var "sundayCycle" :val-expr "(Math.round(Number(vars.sundayCycle || 0)) + 1) % 3" :tone "523.25")
+    (:clickable :target "#btn-cycle-sunday" :set-var "sundayCycle" :val-expr "(% (+ (round (num (or sundayCycle 0))) 1) 3)" :tone "523.25")
     (:clickable :target "#btn-cal-latin" :speak-var "latinSpeech" :speak-lang "la" :speak-rate 0.82 :tone "523.25,659.25")
     (:clickable :target "#btn-cal-english" :speak-var "englishSpeech" :speak-lang "en" :speak-rate 0.92 :tone "440,523.25")
     (:key :code "ArrowRight" :step-var "seasonAngle" :delta 10.0 :min 0.0 :max 360.0)
@@ -67,18 +67,18 @@
   ))
   (:bindings (
     (:target "#liturgical-dial-needle" :attr "transform"
-      :expr "'rotate(' + computed.activeAngle.toFixed(1) + ' 0 0)'")
+      :expr "(str 'rotate(' (fixed activeAngle 1) ' 0 0)')")
     (:target "#season-glow-halo" :attr "stroke"
-      :expr "['#a855f7', '#facc15', '#22c55e', '#9333ea', '#f59e0b', '#ef4444', '#22c55e'][computed.seasonIdx]")
+      :expr "(nth seasonIdx '#a855f7' '#facc15' '#22c55e' '#9333ea' '#f59e0b' '#ef4444' '#22c55e')")
     (:target "#season-center-badge" :attr "fill"
-      :expr "['#581c87', '#854d0e', '#14532d', '#581c87', '#a16207', '#7f1d1d', '#14532d'][computed.seasonIdx]")
+      :expr "(nth seasonIdx '#581c87' '#854d0e' '#14532d' '#581c87' '#a16207' '#7f1d1d' '#14532d')")
     (:target "#season-glow-halo" :attr "stroke-width"
-      :expr "(4 * (vars.vestmentGlow || 1.0)) + 'px'")
+      :expr "(str (* 4 (or vestmentGlow 1.0)) 'px')")
     (:target "#season-name-display" :attr "textContent"
-      :expr "['ADVENT (VIOLET · GAUDETE ROSE)', 'CHRISTMASTIDE (WHITE & GOLD)', 'ORDINARY TIME PART I (GREEN)', 'LENT & PASSIONTIDE (VIOLET · LAETARE ROSE)', 'EASTER SEASON — 50 DAYS (WHITE & GOLD)', 'PENTECOST SUNDAY (RED)', 'ORDINARY TIME PART II & CHRIST THE KING (GREEN)'][computed.seasonIdx]")
+      :expr "(nth seasonIdx 'ADVENT (VIOLET · GAUDETE ROSE)' 'CHRISTMASTIDE (WHITE & GOLD)' 'ORDINARY TIME PART I (GREEN)' 'LENT & PASSIONTIDE (VIOLET · LAETARE ROSE)' 'EASTER SEASON — 50 DAYS (WHITE & GOLD)' 'PENTECOST SUNDAY (RED)' 'ORDINARY TIME PART II & CHRIST THE KING (GREEN)')")
     (:target "#season-detail-display" :attr "textContent"
-      :expr "['4 weeks awaiting Christ · Prepare the way of the Lord', 'Nativity, Holy Family, Epiphany & Baptism of the Lord', 'Tempus per Annum · Hope, parables & Christ’s public ministry', '40 days of prayer, fasting & almsgiving from Ash Wednesday', 'Triduum & 50 joyful days celebrating the Resurrection', 'Descent of the Holy Spirit in tongues of fire (Acts 2)', 'Growing in discipleship to the Solemnity of Christ the King'][computed.seasonIdx]")
+      :expr "(nth seasonIdx '4 weeks awaiting Christ · Prepare the way of the Lord' 'Nativity, Holy Family, Epiphany & Baptism of the Lord' 'Tempus per Annum · Hope, parables & Christ’s public ministry' '40 days of prayer, fasting & almsgiving from Ash Wednesday' 'Triduum & 50 joyful days celebrating the Resurrection' 'Descent of the Holy Spirit in tongues of fire (Acts 2)' 'Growing in discipleship to the Solemnity of Christ the King')")
     (:target "#cycle-year-title" :attr "textContent"
-      :expr "['Year A — St Matthew', 'Year B — St Mark', 'Year C — St Luke'][computed.cycleIdx]")
+      :expr "(nth cycleIdx 'Year A — St Matthew' 'Year B — St Mark' 'Year C — St Luke')")
   ))
 )

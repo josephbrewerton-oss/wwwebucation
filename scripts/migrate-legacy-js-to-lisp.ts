@@ -109,6 +109,7 @@ function isAtomicLisp(expr: string): boolean {
   if (s === 'true' || s === 'false' || s === 'null' || s === 't' || s === 'PI' || s === 'E') return true;
   if (/^[a-zA-Z_$][a-zA-Z0-9_$-]*$/.test(s)) return true;
   if (/^\{\{[^}]+\}\}$/.test(s)) return true;
+  if (/^'(?:[^'\\]|\\.)*'$/.test(s)) return true;
   return false;
 }
 

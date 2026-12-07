@@ -47,20 +47,20 @@
  (:bindings (
     ;; 1. Solemn, stately thurible swing (clamped and phased)
     (:target "#thurible-swing-group" :attr "transform" 
-      :expr "'rotate(' + (t >= 0.55 ? Math.sin((t - 0.55) * Math.PI * 3) * (vars.swingArc || 25) : 0) + ' 400 60)'")
+      :expr "(str 'rotate(' (if (>= t 0.55) (* (sin (* (- t 0.55) PI 3)) (or swingArc 25)) 0) ' 400 60)')")
 
     ;; 2. Smoke Vertical Rise & Drift: Sways in harmonic cadence with the thurible (PI * 8)
     (:target "#incense-smoke-cloud" :attr "transform" 
-      :expr "t >= 0.55 ? 'translate(' + (Math.sin((t - 0.55) * Math.PI * 3) * 16) + ',' + (-((t - 0.55) * 200) % 180) + ') scale(' + (1.0 + (((t - 0.55) * 1.5) % 1.1)) + ')' : 'translate(0,0) scale(0)'")
+      :expr "(if (>= t 0.55) (str 'translate(' (* (sin (* (- t 0.55) PI 3)) 16) ',' (% (- 0 (* (- t 0.55) 200)) 180) ') scale(' (+ 1.0 (% (* (- t 0.55) 1.5) 1.1)) ')') 'translate(0,0) scale(0)')")
 
     ;; 3. Smoke Opacity: Fades in at the thurible, remains dense, fades toward top
     (:target "#incense-smoke-cloud" :attr "opacity" 
-      :expr "t >= 0.55 ? Math.max(0, (0.75 - (((t - 0.55) * 1.5) % 0.8)) * (vars.smokeDensity || 1.0)) : 0.0")
+      :expr "(if (>= t 0.55) (max 0 (* (- 0.75 (% (* (- t 0.55) 1.5) 0.8)) (or smokeDensity 1.0))) 0.0)")
 
     ;; 4. Asperges Droplets: Active only during Step 2 (0.28 to 0.55), pulsating outward
     (:target "#water-droplet-burst" :attr "opacity" 
-      :expr "t >= 0.28 && t < 0.55 && (vars.holyWaterSprinkled !== 0) ? (0.85 + Math.sin(t * 18) * 0.15) : 0.0")
+      :expr "(if (and (>= t 0.28) (< t 0.55) (!= holyWaterSprinkled 0)) (+ 0.85 (* (sin (* t 18)) 0.15)) 0.0)")
     (:target "#water-droplet-burst" :attr "transform" 
-      :expr "t >= 0.28 && t < 0.55 ? 'translate(0,' + ((t * 80) % 25) + ') scale(' + (1.0 + ((t * 3) % 0.4)) + ')' : 'scale(1)'")
+      :expr "(if (and (>= t 0.28) (< t 0.55)) (str 'translate(0,' (% (* t 80) 25) ') scale(' (+ 1.0 (% (* t 3) 0.4)) ')') 'scale(1)')")
  ))
 )
