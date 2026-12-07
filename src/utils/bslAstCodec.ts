@@ -179,6 +179,12 @@ export function serializeSignToAst(sign: BslSign): string {
       const ovParts: string[] = [];
       if (ov.wrist) ovParts.push(`:wrist ${point3DToAstVector(ov.wrist)}`);
       if (ov.palm) ovParts.push(`:palm ${point3DToAstVector(ov.palm)}`);
+      if (ov.knuckle) ovParts.push(`:knuckle ${point3DToAstVector(ov.knuckle)}`);
+      if (ov.tip) ovParts.push(`:tip ${point3DToAstVector(ov.tip)}`);
+      if (ov.shape) ovParts.push(`:shape :${ov.shape}`);
+      if (ov.palmOri && typeof ov.palmOri === 'string') {
+        ovParts.push(`:palm-ori :${ov.palmOri.replace(/^:/, '')}`);
+      }
       if (ov.shiftX !== undefined) ovParts.push(`:shift-x ${ov.shiftX}`);
       if (ov.shiftY !== undefined) ovParts.push(`:shift-y ${ov.shiftY}`);
       if (ov.shiftZ !== undefined) ovParts.push(`:shift-z ${ov.shiftZ}`);
@@ -354,6 +360,13 @@ export function parseAstNodeToSign(node: any): BslSign | null {
         const parsedOv: NonNullable<BslSignKeyframe['baseHandOverride']> = {};
         if (ov.wrist) parsedOv.wrist = astVectorToPoint3D(ov.wrist);
         if (ov.palm) parsedOv.palm = astVectorToPoint3D(ov.palm);
+        if (ov.knuckle) parsedOv.knuckle = astVectorToPoint3D(ov.knuckle);
+        if (ov.tip) parsedOv.tip = astVectorToPoint3D(ov.tip);
+        if (ov.shape) parsedOv.shape = String(ov.shape).replace(/^:/, '').toLowerCase() as BslHandShape;
+        const rawPalmOri = ov['palm-ori'] ?? ov.palmOri;
+        if (rawPalmOri && typeof rawPalmOri === 'string') {
+          parsedOv.palmOri = rawPalmOri.replace(/^:/, '').toLowerCase() as BslPalmOrientation;
+        }
         const sx = ov['shift-x'] ?? ov.shiftX;
         const sy = ov['shift-y'] ?? ov.shiftY;
         const sz = ov['shift-z'] ?? ov.shiftZ;

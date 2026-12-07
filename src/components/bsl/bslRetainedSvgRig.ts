@@ -1573,6 +1573,15 @@ export class BslRetainedSvgRig {
           };
           const [rB, rM, rT] = digitRadii[idx];
           const isTarget = Boolean(targetPose.isVowel && targetPose.activeVowelIndex === idx);
+          const vowelGuide = targetPose.isWholeWordSign
+            ? null
+            : {
+                outerR: isTarget ? 4.6 * s : 2.9 * s,
+                innerR: isTarget ? 1.6 * s : 1.0 * s,
+                color: isTarget ? '#f59e0b' : '#38bdf8',
+                opacity: isTarget ? '0.92' : '0.78',
+                glow: isTarget,
+              };
           this.updateDigit(
             pool.digits[idx],
             pBase,
@@ -1585,13 +1594,7 @@ export class BslRetainedSvgRig {
             '#c98050',
             true,
             0,
-            {
-              outerR: isTarget ? 4.6 * s : 2.9 * s,
-              innerR: isTarget ? 1.6 * s : 1.0 * s,
-              color: isTarget ? '#f59e0b' : '#38bdf8',
-              opacity: isTarget ? '0.92' : '0.78',
-              glow: isTarget,
-            }
+            vowelGuide
           );
         }
         this.reorderHandDigits(pool, [], [0, 1, 2, 3, 4]);
@@ -1645,7 +1648,61 @@ export class BslRetainedSvgRig {
       };
     }
 
-    // 3b. Override spatial anchor & Level 6 Discourse Buoys
+    // 3a. Articulated non-dominant hand override ('override' without a Level 6 discourse buoy)
+    if (baseMode === 'override' && !targetPose.buoy) {
+      const ov = targetPose.baseHandOverride;
+      const basePalmPos: Point3D = ov?.palm || {
+        x: BSL_BASE_HAND.palm.x + (ov?.shiftX || 0),
+        y: BSL_BASE_HAND.palm.y + (ov?.shiftY || 0),
+        z: BSL_BASE_HAND.palm.z + (ov?.shiftZ || 10),
+      };
+      const targetWrist: Point3D = ov?.wrist || {
+        x: basePalmPos.x - 20,
+        y: basePalmPos.y + 30,
+        z: basePalmPos.z - 10,
+      };
+      const targetKnuckle: Point3D = ov?.knuckle || basePalmPos;
+      const targetTip: Point3D = ov?.tip || {
+        x: targetKnuckle.x + 18,
+        y: targetKnuckle.y - 22,
+        z: targetKnuckle.z + 8,
+      };
+
+      const bWrist = lerpRaw3D(prevBaseWrist, targetWrist, easeT);
+      const bKnuckle = lerpRaw3D(prevBaseKnuckle, targetKnuckle, easeT);
+      const bTip = lerpRaw3D(prevBaseTip, targetTip, easeT);
+
+      const bilateralShapes: BslHandShape[] = ['c-shape', 'claw', 'fist', 'flat', 'flat-closed', 'spread'];
+      const baseShape: BslHandShape =
+        ov?.shape || (bilateralShapes.includes(activeShape) ? activeShape : 'flat-closed');
+      const basePalmOri: BslPalmOrientation =
+        ov?.palmOri || (ov?.shape ? activePalm : bilateralShapes.includes(activeShape) ? activePalm : 'up');
+
+      const solvedBase = solveBlendedHandKinematics(
+        { x: -bWrist.x, y: bWrist.y, z: bWrist.z },
+        { x: -bKnuckle.x, y: bKnuckle.y, z: bKnuckle.z },
+        { x: -bTip.x, y: bTip.y, z: bTip.z },
+        prevShape,
+        baseShape,
+        prevPalm,
+        basePalmOri,
+        easeT
+      );
+      const depth = pool
+        ? this.renderBlendedHandIntoPool(pool, solvedBase, leftElbow3D, true, cam, ox, oy)
+        : 0;
+
+      return {
+        liveBaseForearm: { ...leftElbow3D },
+        liveBaseWrist: bWrist,
+        liveBaseKnuckle: { x: -solvedBase.knuckleIndex.x, y: solvedBase.knuckleIndex.y, z: solvedBase.knuckleIndex.z },
+        liveBasePalm: { x: -solvedBase.palm.x, y: solvedBase.palm.y, z: solvedBase.palm.z },
+        liveBaseTip: { x: -solvedBase.tipIndex.x, y: solvedBase.tipIndex.y, z: solvedBase.tipIndex.z },
+        depth,
+      };
+    }
+
+    // 3b. Level 6 Discourse Buoys ('buoy-list', 'buoy-pointer', or 'override' with explicit buoy)
     if (baseMode === 'override' || baseMode === 'buoy-list' || baseMode === 'buoy-pointer') {
       const ov = targetPose.baseHandOverride;
       const targetPalm: Point3D = ov?.palm || {

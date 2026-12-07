@@ -371,8 +371,21 @@
   (kf :idx 2 :shape :claw :pos [70 -70 35] :ori :outward :aspect :durative :nmf (nmf :brows "raised" :tilt "tilt-right")))
 
 (sign :g 4 :w 11 :id "science" :hex #x040009013 :viseme "science"
-  (kf :idx 1 :shape :c-shape :pos [30 -10 25] :ori :prone :nmf (nmf :brows "neutral"))
-  (kf :idx 2 :shape :c-shape :pos [-30 0 25]  :ori :prone :aspect :habitual :base-shift [20 -15 10] :nmf (nmf :brows "neutral")))
+  (kf :idx 1 :shape :c-shape :pos [18 8 28] :ori :medial :nmf (nmf :brows "neutral"))
+  (kf :idx 2 :shape :c-shape :pos [32 6 24] :ori :medial :aspect :habitual :nmf (nmf :brows "neutral"))
+  (kf :idx 3 :shape :c-shape :pos [18 8 28] :ori :medial :aspect :habitual :nmf (nmf :brows "neutral")))
+
+(sign :g 4 :w 28 :id "chemistry" :hex #x040009023 :viseme "chemistry"
+  (kf :idx 1 :shape :c-shape :pos [28 0 30] :ori :inward :nmf (nmf :brows "neutral"))
+  (kf :idx 2 :shape :c-shape :pos [14 14 34] :ori :prone :aspect :habitual :nmf (nmf :brows "neutral")))
+
+(sign :g 4 :w 29 :id "biology" :hex #x070403021 :viseme "biology"
+  (kf :idx 1 :shape :pinch :pos [-15 24 22] :ori :supine :nmf (nmf :brows "neutral"))
+  (kf :idx 2 :shape :spread :pos [5 -28 32] :ori :supine :aspect :durative :nmf (nmf :brows "raised")))
+
+(sign :g 4 :w 30 :id "physics" :hex #x020003042 :viseme "physics"
+  (kf :idx 1 :shape :fist :pos [22 4 28] :ori :inward :base-mode :mirror :nmf (nmf :brows "neutral"))
+  (kf :idx 2 :shape :fist :pos [54 -4 44] :ori :outward :aspect :intensive :base-mode :mirror :nmf (nmf :brows "neutral" :tilt "nod")))
 
 (sign :g 4 :w 12 :id "maths" :hex #x010407013 :viseme "maths"
   (kf :idx 1 :shape :flat :pos [-50 25 12] :ori :prone :nmf (nmf :brows "neutral"))

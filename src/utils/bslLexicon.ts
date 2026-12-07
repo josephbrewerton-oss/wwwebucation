@@ -65,6 +65,10 @@ export interface BslSignKeyframe {
   baseHandOverride?: {
     wrist?: Point3D;
     palm?: Point3D;
+    knuckle?: Point3D;
+    tip?: Point3D;
+    shape?: BslHandShape;
+    palmOri?: BslPalmOrientation;
     shiftX?: number;
     shiftY?: number;
     shiftZ?: number;

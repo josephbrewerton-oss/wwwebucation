@@ -251,7 +251,7 @@ export function getMakatonSymbolPictogram(wordUpper: string): string {
   if (wordUpper === 'SUN' || wordUpper === 'LIGHT' || wordUpper === 'DAY' || wordUpper === 'MORNING' || wordUpper === 'ENERGY') {
     return `<svg viewBox="0 0 36 36" width="32" height="32"><circle cx="18" cy="18" r="6.5" ${s}/><line x1="18" y1="5" x2="18" y2="8.5" ${s}/><line x1="18" y1="27.5" x2="18" y2="31" ${s}/><line x1="5" y1="18" x2="8.5" y2="18" ${s}/><line x1="27.5" y1="18" x2="31" y2="18" ${s}/><line x1="9" y1="9" x2="11.5" y2="11.5" ${s}/><line x1="24.5" y1="24.5" x2="27" y2="27" ${s}/></svg>`;
   }
-  if (wordUpper === 'SCIENCE' || wordUpper === 'ATOM' || wordUpper === 'PLANET' || wordUpper === 'EARTH' || wordUpper === 'ORBIT' || wordUpper === 'GRAVITY') {
+  if (wordUpper === 'SCIENCE' || wordUpper === 'CHEMISTRY' || wordUpper === 'BIOLOGY' || wordUpper === 'PHYSICS' || wordUpper === 'ATOM' || wordUpper === 'PLANET' || wordUpper === 'EARTH' || wordUpper === 'ORBIT' || wordUpper === 'GRAVITY') {
     return `<svg viewBox="0 0 36 36" width="32" height="32"><circle cx="18" cy="18" r="3" fill="#0f172a"/><ellipse cx="18" cy="18" rx="13" ry="5.5" transform="rotate(28 18 18)" ${s}/><ellipse cx="18" cy="18" rx="13" ry="5.5" transform="rotate(-28 18 18)" ${s}/></svg>`;
   }
   if (wordUpper === 'MATHS' || wordUpper === 'EQUAL' || wordUpper === 'NUMBER' || wordUpper === 'FRACTION' || wordUpper === 'MORE' || wordUpper === 'AGAIN') {

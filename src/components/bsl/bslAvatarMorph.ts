@@ -108,9 +108,9 @@ function palmKey(p?: BslPalmOrientation): string {
  */
 export function getShapeFingerWeights(shape?: BslHandShape): BslFingerMorphWeights {
   const s = shape || 'flat-closed';
-  const idxCurled = s === 'fist' ? 1 : 0;
+  const idxCurled = s === 'fist' || s === 'thumb-up' ? 1 : 0;
   const midCurled =
-    s === 'fist' || s === 'point' || s === 'point-l' || s === 'pinch' ? 1 : 0;
+    s === 'fist' || s === 'thumb-up' || s === 'point' || s === 'point-l' || s === 'pinch' ? 1 : 0;
   const ringCurled = midCurled || s === 'v' ? 1 : 0;
   const pinkyCurled = ringCurled;
 

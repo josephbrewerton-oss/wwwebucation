@@ -53,7 +53,8 @@ export type BslHandShape =
   | 'fist'
   | 'v'
   | 'c-shape'
-  | 'pinch';
+  | 'pinch'
+  | 'thumb-up';
 
 export type BslPalmOrientation = 'in' | 'out' | 'down' | 'up' | 'side' | 'lateral' | Point3D | [number, number, number];
 
@@ -159,6 +160,10 @@ export interface BslHandPose {
   baseHandOverride?: {
     wrist?: Point3D;
     palm?: Point3D;
+    knuckle?: Point3D;
+    tip?: Point3D;
+    shape?: BslHandShape;
+    palmOri?: BslPalmOrientation;
     shiftX?: number;
     shiftY?: number;
     shiftZ?: number;
@@ -996,6 +1001,23 @@ export function solveHandKinematics(
         x: k.x + ulx * 6 + ufx * 2,
         y: k.y + uly * 6 + ufy * 2,
         z: k.z + 10,
+      };
+      break;
+
+    case 'thumb-up':
+      // BSL GOOD / HELP thumbs-up handshape: 4 fingers tightly curled, thumb extended cleanly upward
+      tipIndex = {
+        x: palm.x - ulx * 3 - ufx * 4,
+        y: palm.y - uly * 3 - ufy * 4,
+        z: palm.z + 8,
+      };
+      tipMid = tipMidCurled;
+      tipRing = tipRingCurled;
+      tipPinky = tipPinkyCurled;
+      thumbTip = {
+        x: thumbKnuckle.x + ufx * 10 - ulx * 16,
+        y: thumbKnuckle.y + ufy * 10 - uly * 16 - 14,
+        z: thumbKnuckle.z + 10,
       };
       break;
 

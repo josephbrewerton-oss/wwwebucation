@@ -9,6 +9,8 @@
 import {
   Point3D,
   BslHandPose,
+  BslHandShape,
+  BslPalmOrientation,
   BslNmf,
   BslBaseHandMode,
   BSL_BASE_HAND,
@@ -580,8 +582,8 @@ function renderSolvedArticulatedHandSvg(
   const thumbKnuckle3D = lerpRaw3D(thumbBase3D, rawThumbKnuckle, 0.86);
 
   const shape = solved.shape || 'flat-closed';
-  const idxCurled = shape === 'fist';
-  const midCurled = shape === 'fist' || shape === 'point' || shape === 'point-l' || shape === 'pinch';
+  const idxCurled = shape === 'fist' || shape === 'thumb-up';
+  const midCurled = shape === 'fist' || shape === 'thumb-up' || shape === 'point' || shape === 'point-l' || shape === 'pinch';
   const ringCurled = midCurled || shape === 'v';
   const pinkyCurled = ringCurled;
   const isCurved = shape === 'claw' || shape === 'c-shape';
@@ -865,13 +867,15 @@ export function buildBaseHandLayerSvg(params: BaseHandLayerParams): BaseHandLaye
       const [rB, rM, rT] = digitRadii[idx];
       fingersSvg += buildArticulatedFingerSvg(pBase, pMid, pTip, rB, rM, rT, 'bsl-hand-palm', '#c98050', true, false);
 
-      // Clean vowel target guide (amber highlight for active vowel, subtle sky marker for others)
-      const isTarget = targetPose.isVowel && targetPose.activeVowelIndex === idx;
-      const color = isTarget ? '#f59e0b' : '#38bdf8';
-      fingersSvg += `
-        <circle cx="${f1(pTip.x)}" cy="${f1(pTip.y)}" r="${isTarget ? f1(4.6 * s) : f1(2.9 * s)}" fill="${color}" fill-opacity="${isTarget ? '0.92' : '0.78'}" stroke="#ffffff" stroke-width="1" filter="${isTarget ? 'url(#bsl-glow)' : 'none'}" />
-        <circle cx="${f1(pTip.x)}" cy="${f1(pTip.y)}" r="${isTarget ? f1(1.6 * s) : f1(1.0 * s)}" fill="#ffffff" />
-      `;
+      // Clean vowel target guide ONLY during fingerspelling (never on whole-word signs)
+      if (!targetPose.isWholeWordSign) {
+        const isTarget = targetPose.isVowel && targetPose.activeVowelIndex === idx;
+        const color = isTarget ? '#f59e0b' : '#38bdf8';
+        fingersSvg += `
+          <circle cx="${f1(pTip.x)}" cy="${f1(pTip.y)}" r="${isTarget ? f1(4.6 * s) : f1(2.9 * s)}" fill="${color}" fill-opacity="${isTarget ? '0.92' : '0.78'}" stroke="#ffffff" stroke-width="1" filter="${isTarget ? 'url(#bsl-glow)' : 'none'}" />
+          <circle cx="${f1(pTip.x)}" cy="${f1(pTip.y)}" r="${isTarget ? f1(1.6 * s) : f1(1.0 * s)}" fill="#ffffff" />
+        `;
+      }
     }
 
     const palmSvg = buildContouredPalmSvg(
@@ -924,7 +928,55 @@ export function buildBaseHandLayerSvg(params: BaseHandLayerParams): BaseHandLaye
     return { html, liveBaseForearm, liveBaseWrist, liveBaseKnuckle, liveBasePalm, liveBaseTip };
   }
 
-  // 3b. Override spatial anchor & Level 6 Discourse Buoys ('override', 'buoy-list', 'buoy-pointer')
+  // 3a. Articulated non-dominant hand override ('override' without a Level 6 discourse buoy)
+  if (mode === 'override' && !targetPose.buoy) {
+    const ov = targetPose.baseHandOverride;
+    const basePalmPos: Point3D = ov?.palm || {
+      x: BSL_BASE_HAND.palm.x + (ov?.shiftX || 0),
+      y: BSL_BASE_HAND.palm.y + (ov?.shiftY || 0),
+      z: BSL_BASE_HAND.palm.z + (ov?.shiftZ || 10),
+    };
+    const targetWrist: Point3D = ov?.wrist || {
+      x: basePalmPos.x - 20,
+      y: basePalmPos.y + 30,
+      z: basePalmPos.z - 10,
+    };
+    const targetKnuckle: Point3D = ov?.knuckle || basePalmPos;
+    const targetTip: Point3D = ov?.tip || {
+      x: targetKnuckle.x + 18,
+      y: targetKnuckle.y - 22,
+      z: targetKnuckle.z + 8,
+    };
+
+    const bWrist = lerpRaw3D(prevBaseWrist, targetWrist, easeT);
+    const bKnuckle = lerpRaw3D(prevBaseKnuckle, targetKnuckle, easeT);
+    const bTip = lerpRaw3D(prevBaseTip, targetTip, easeT);
+
+    const bilateralShapes: BslHandShape[] = ['c-shape', 'claw', 'fist', 'flat', 'flat-closed', 'spread'];
+    const baseShape: BslHandShape =
+      ov?.shape || (bilateralShapes.includes(activeShape) ? activeShape : 'flat-closed');
+    const basePalmOri: BslPalmOrientation =
+      ov?.palmOri || (ov?.shape ? activePalm : bilateralShapes.includes(activeShape) ? activePalm : 'up');
+
+    const solvedBase = solveHandKinematics(
+      { x: -bWrist.x, y: bWrist.y, z: bWrist.z },
+      { x: -bKnuckle.x, y: bKnuckle.y, z: bKnuckle.z },
+      { x: -bTip.x, y: bTip.y, z: bTip.z },
+      baseShape,
+      basePalmOri
+    );
+    const html = renderSolvedArticulatedHandSvg(solvedBase, leftElbow3D, true, cam, ox, oy);
+    return {
+      html,
+      liveBaseForearm: { ...leftElbow3D },
+      liveBaseWrist: bWrist,
+      liveBaseKnuckle: { x: -solvedBase.knuckleIndex.x, y: solvedBase.knuckleIndex.y, z: solvedBase.knuckleIndex.z },
+      liveBasePalm: { x: -solvedBase.palm.x, y: solvedBase.palm.y, z: solvedBase.palm.z },
+      liveBaseTip: { x: -solvedBase.tipIndex.x, y: solvedBase.tipIndex.y, z: solvedBase.tipIndex.z },
+    };
+  }
+
+  // 3b. Level 6 Discourse Buoys ('buoy-list', 'buoy-pointer', or 'override' with explicit buoy)
   if (mode === 'override' || mode === 'buoy-list' || mode === 'buoy-pointer') {
     const ov = targetPose.baseHandOverride;
     const targetPalm: Point3D = ov?.palm || {
