@@ -1,6 +1,6 @@
 ;; Cartridge: 150-in-1 Electronic Project Lab (DC, AC, Radio & Swappable ICs) (electronic-project-lab)
-;; Stage: KS3/KS4 ELECTRONICS & PHYSICS | Mode: Sim | Skills: electronic-lab, state-button, state-button, state-button, hold-button, hold-button, hold-axis, hold-axis
-;; Remix: vars=[powerOn, acMode, acFreq, tuningKhz, lightLevel, morseDown (+3 more)] | checkpoints=3 | zero-js .astb compatible
+;; Stage: KS3/KS4 ELECTRONICS & PHYSICS | Mode: Sim | Skills: electronic-lab, state-button, hold-button, hold-axis
+;; Remix: vars=[powerOn, acMode, acFreq, tuningKhz, lightLevel, morseDown (+3 more)] | checkpoints=4 | zero-js .astb compatible
 (:scene
   :id "electronic-project-lab"
   :type "Sim"
@@ -30,6 +30,22 @@
     (:var :name "touchDown"  :val 0   :min 0   :max 1    :step 1  :label "Touch Pad / Logic Bit B")
     (:var :name "audioOn"    :val 0   :min 0   :max 1    :step 1  :label "Speaker Audio (0/1)")
     (:var :name "volume"     :val 0.7 :min 0   :max 1    :step 0.1 :label "Speaker Volume")
+  ))
+
+  (:computed (
+    (:name "isShort"          :expr "(> (or clShort 0) 0)")
+    (:name "isReady"          :expr "(> (or clCircuitReady 0) 0)")
+    (:name "isPowerOn"        :expr "(> (or powerOn 0) 0)")
+    (:name "isTuned"          :expr "(> (or clTuned 0) 0)")
+    (:name "isAcReady"        :expr "(>= (or clAcStage 0) 2)")
+    (:name "isIcMode"         :expr "(or (= clProjectMode \"ic-555\") (= clProjectMode \"ic-logic\") (= clProjectMode \"ic-counter\") (= clProjectMode \"ic-opamp\"))")
+    (:name "isHalfAdderCarry" :expr "(and isPowerOn isReady (= clProjectMode \"ic-logic\") (= (or clIcId \"ne555\") \"74hc86\") (> (or morseDown 0) 0) (> (or touchDown 0) 0))")
+    (:name "projNumStr"       :expr "(if (< (or clProjectNum 1) 10) (str \"0\" (or clProjectNum 1)) (str (or clProjectNum 1)))")
+    (:name "luxVal"           :expr "(if (= lightLevel 0) 0 (or lightLevel 55))")
+    (:name "dialDeg"          :expr "(+ -130 (* (/ (- (or tuningKhz 990) 530) 1070) 260))")
+    (:name "meterDeg"         :expr "(+ -52 (* (/ (clamp (or clSignal 0) 0 100) 100) 104))")
+    (:name "redLed"           :expr "(clamp (or clLedRed 0) 0 1)")
+    (:name "greenLed"         :expr "(clamp (or clLedGreen 0) 0 1)")
   ))
 
   (ui:controls
@@ -121,7 +137,7 @@
     (:station :khz 990  :name "990 kHz • St Joseph's Radio"   :pattern "melody" :freq 523)
     (:station :khz 1380 :name "1380 kHz • Shipping Beacon"    :pattern "beacon" :freq 440)
 
-    ;; 10 Interactive Experiments (6 Classic DC/AC/RF + 4 Swappable DIP IC Labs!)
+    ;; 10 Interactive Experiments (6 Classic DC/AC/RF + 4 Swappable DIP IC Labs!) + Freeform Sandbox
     (:project :num 1 :id "am-radio"       :mode "radio"        :ac 0 :ic "lm386"
       :title "AM Crystal & Transistor Radio"
       :wires "1-10, 5-7, 8-9, 11-21, 22-2, 6-2"
@@ -186,7 +202,7 @@
   ;; Live Vector Oscilloscope Telemetry Logger
   (:scope :target "#cl-scope-line"
     :x-expr "t"
-    :y-expr "Number(vars.clScopeVal || 0)"
+    :y-expr "(or clScopeVal 0)"
     :samples 96
     :x-range (0 1)
     :y-range (-100 100)
@@ -209,16 +225,22 @@
     (:checkpoint :t 0.0
       :title "Hands-On Lab Challenge: Power Up an AM Radio, AC Rectifier, or DIP IC!"
       :prompt "Wire Project #01 (AM Radio), Project #04 (AC Rectifier), or Project #07 (NE555 Timer) using springs or ⚡ Auto-Wire Kit, and keep Main Power ON for 1.5 seconds!"
-      :pass-expr "Number(vars.powerOn || 0) > 0 && Number(vars.clCircuitReady || 0) > 0 && (Number(vars.clTuned || 0) > 0 || Number(vars.clAcStage || 0) >= 2 || vars.clProjectMode === 'ic-555' || vars.clProjectMode === 'ic-logic' || vars.clProjectMode === 'ic-counter' || vars.clProjectMode === 'ic-opamp')"
+      :pass-expr "(and isPowerOn isReady (or isTuned isAcReady isIcMode))"
       :hold-duration 1.5
       :explanation "Outstanding bench engineering! You wired a complete live circuit and verified its real-time signal on the S-Meter, DIP pin LEDs, and CRT Oscilloscope.")
-    (:checkpoint :t 0.48
+    (:checkpoint :t 0.38
       :prompt "In Project #07 (NE555 Astable Timer), between which two voltage thresholds does the timing capacitor (amber CRT trace) charge and discharge?"
       :options ("Between 1/3 Vcc and 2/3 Vcc, flipping Pin 3 OUT HIGH and LOW" "Between 0V and 100V alternating mains" "It stays permanently locked at 0V")
       :answer 0
       :on-wrong ((1 "The NE555 runs on low-voltage DC (9V here) and uses an internal three-5kΩ voltage divider.") (2 "Watch the amber sawtooth wave on the CRT scope — the capacitor continuously charges and discharges!"))
       :explanation "Inside every NE555 are three equal 5 kΩ resistors (giving the chip its name!) creating 1/3 Vcc and 2/3 Vcc comparator thresholds that flip the output latch cleanly.")
-    (:checkpoint :t 0.85
+    (:checkpoint :t 0.68
+      :title "Lab Goal: Add 1 + 1 = 10₂ on the 74HC86 Binary Half-Adder"
+      :prompt "Select Project #08 (74HC86 Binary Half-Adder), wire the springs (or tap ⚡ Auto-Wire), keep Main Power ON, and hold BOTH [M] (Bit A = 1) and [T] (Bit B = 1) to fire the CARRY bit!"
+      :pass-expr "isHalfAdderCarry"
+      :hold-duration 0.6
+      :explanation "With Bit A = 1 and Bit B = 1 on the 74HC86, SUM (A XOR B) is 0 while CARRY (A AND B) fires HIGH (1) — computing binary 10₂ (decimal 2) live on silicon!")
+    (:checkpoint :t 0.90
       :prompt "In Project #08 with the 74HC86 Binary Half-Adder seated, if you hold BOTH Bit A [M] = 1 and Bit B [T] = 1, what are SUM (Pin 3) and CARRY (Pin 5)?"
       :options ("SUM = 0 and CARRY = 1 (binary 10₂ = 2)" "SUM = 1 and CARRY = 0 (binary 01₂ = 1)" "SUM = 0 and CARRY = 0 (binary 00₂ = 0)")
       :answer 0
@@ -228,56 +250,56 @@
 
   (:bindings (
     ;; Header Project Label & Wire Count
-    (:target "#cl-proj-label"  :attr "textContent" :expr "'#' + String(vars.clProjectNum || 1).padStart(2, '0') + ' ' + (vars.clProjectTitle || 'AM Radio')")
-    (:target "#cl-wire-badge"  :attr "textContent" :expr "Number(vars.clShort || 0) > 0 ? '⚠ SHORT CIRCUIT — UNCLIP POWER WIRE!' : (vars.clProjectMode === 'freeform' ? ('FREEFORM: ' + (vars.clWireCount || 0) + ' WIRES' + (Number(vars.clCircuitReady || 0) > 0 ? ' • LIVE ⚡' : ' • SANDBOX')) : ('WIRES: ' + (vars.clMatchedWires || 0) + ' / ' + (vars.clRequiredWires || 6) + (Number(vars.clCircuitReady || 0) > 0 ? ' • LIVE ✓' : ' • WIRING...')))")
-    (:target "#cl-wire-badge"  :attr "fill"        :expr "Number(vars.clShort || 0) > 0 ? '#f87171' : (Number(vars.clCircuitReady || 0) > 0 ? '#4ade80' : '#38bdf8')")
+    (:target "#cl-proj-label"  :attr "textContent" :expr "(str \"#\" projNumStr \" \" (or clProjectTitle \"AM Radio\"))")
+    (:target "#cl-wire-badge"  :attr "textContent" :expr "(cond (isShort \"⚠ SHORT CIRCUIT — UNCLIP POWER WIRE!\") ((= clProjectMode \"freeform\") (str \"FREEFORM: \" (or clWireCount 0) \" WIRES\" (if isReady \" • LIVE ⚡\" \" • SANDBOX\"))) (else (str \"WIRES: \" (or clMatchedWires 0) \" / \" (or clRequiredWires 6) (if isReady \" • LIVE ✓\" \" • WIRING...\"))))")
+    (:target "#cl-wire-badge"  :attr "fill"        :expr "(cond (isShort \"#f87171\") (isReady \"#4ade80\") (else \"#38bdf8\"))")
 
     ;; Zoom-to-View Tab Active Highlights
-    (:target "#cl-tab-full-bg"     :attr "fill" :expr "(vars.clViewId || 'full') === 'full' ? '#0284c7' : '#1e293b'")
-    (:target "#cl-tab-rf-bg"       :attr "fill" :expr "vars.clViewId === 'rf' ? '#0284c7' : '#1e293b'")
-    (:target "#cl-tab-active-bg"   :attr "fill" :expr "vars.clViewId === 'active' ? '#0284c7' : '#1e293b'")
-    (:target "#cl-tab-meter-bg"    :attr "fill" :expr "vars.clViewId === 'meter' ? '#0284c7' : '#1e293b'")
-    (:target "#cl-tab-ic-bg"       :attr "fill" :expr "vars.clViewId === 'ic' ? '#b45309' : '#1e293b'")
-    (:target "#cl-tab-controls-bg" :attr "fill" :expr "vars.clViewId === 'controls' ? '#0284c7' : '#1e293b'")
+    (:target "#cl-tab-full-bg"     :attr "fill" :expr "(if (= (or clViewId \"full\") \"full\") \"#0284c7\" \"#1e293b\")")
+    (:target "#cl-tab-rf-bg"       :attr "fill" :expr "(if (= clViewId \"rf\") \"#0284c7\" \"#1e293b\")")
+    (:target "#cl-tab-active-bg"   :attr "fill" :expr "(if (= clViewId \"active\") \"#0284c7\" \"#1e293b\")")
+    (:target "#cl-tab-meter-bg"    :attr "fill" :expr "(if (= clViewId \"meter\") \"#0284c7\" \"#1e293b\")")
+    (:target "#cl-tab-ic-bg"       :attr "fill" :expr "(if (= clViewId \"ic\") \"#b45309\" \"#1e293b\")")
+    (:target "#cl-tab-controls-bg" :attr "fill" :expr "(if (= clViewId \"controls\") \"#0284c7\" \"#1e293b\")")
 
     ;; Click-to-Swap IC Drawer Active Card Highlights
-    (:target "#cl-ic-card-ne555"  :attr "fill" :expr "(vars.clIcId || 'ne555') === 'ne555' ? '#0284c7' : '#1e293b'")
-    (:target "#cl-ic-card-74hc00" :attr "fill" :expr "vars.clIcId === '74hc00' ? '#0284c7' : '#1e293b'")
-    (:target "#cl-ic-card-74hc86" :attr "fill" :expr "vars.clIcId === '74hc86' ? '#0284c7' : '#1e293b'")
-    (:target "#cl-ic-card-cd4017" :attr "fill" :expr "vars.clIcId === 'cd4017' ? '#0284c7' : '#1e293b'")
-    (:target "#cl-ic-card-lm741"  :attr "fill" :expr "vars.clIcId === 'lm741' ? '#0284c7' : '#1e293b'")
-    (:target "#cl-ic-card-lm386"  :attr "fill" :expr "vars.clIcId === 'lm386' ? '#0284c7' : '#1e293b'")
+    (:target "#cl-ic-card-ne555"  :attr "fill" :expr "(if (= (or clIcId \"ne555\") \"ne555\") \"#0284c7\" \"#1e293b\")")
+    (:target "#cl-ic-card-74hc00" :attr "fill" :expr "(if (= clIcId \"74hc00\") \"#0284c7\" \"#1e293b\")")
+    (:target "#cl-ic-card-74hc86" :attr "fill" :expr "(if (= clIcId \"74hc86\") \"#0284c7\" \"#1e293b\")")
+    (:target "#cl-ic-card-cd4017" :attr "fill" :expr "(if (= clIcId \"cd4017\") \"#0284c7\" \"#1e293b\")")
+    (:target "#cl-ic-card-lm741"  :attr "fill" :expr "(if (= clIcId \"lm741\") \"#0284c7\" \"#1e293b\")")
+    (:target "#cl-ic-card-lm386"  :attr "fill" :expr "(if (= clIcId \"lm386\") \"#0284c7\" \"#1e293b\")")
 
     ;; Rotary Tuning Dial Pointer & kHz Readout
-    (:target "#tuning-dial-pointer" :attr "transform"   :expr "'rotate(' + (-130 + ((Number(vars.tuningKhz || 990) - 530) / 1070) * 260).toFixed(1) + ')'")
-    (:target "#cl-khz-text"         :attr "textContent" :expr "Math.round(Number(vars.tuningKhz || 990)) + ' kHz'")
-    (:target "#cl-khz-text"         :attr "fill"        :expr "Number(vars.clTuned || 0) > 0 ? '#fde047' : '#34d399'")
+    (:target "#tuning-dial-pointer" :attr "transform"   :expr "(str \"rotate(\" (fixed dialDeg 1) \")\")")
+    (:target "#cl-khz-text"         :attr "textContent" :expr "(str (round (or tuningKhz 990)) \" kHz\")")
+    (:target "#cl-khz-text"         :attr "fill"        :expr "(if isTuned \"#fde047\" \"#34d399\")")
 
     ;; CdS Light Sensor Visual Brightness
-    (:target "#cl-ldr-glow"   :attr "opacity"     :expr "(0.08 + (Number(vars.lightLevel || 55) / 100) * 0.85).toFixed(2)")
-    (:target "#cl-light-text" :attr "textContent" :expr "Math.round(Number(vars.lightLevel || 55)) + '% LUX'")
+    (:target "#cl-ldr-glow"   :attr "opacity"     :expr "(fixed (+ 0.08 (* (/ luxVal 100) 0.85)) 2)")
+    (:target "#cl-light-text" :attr "textContent" :expr "(str (round luxVal) \"% LUX\")")
 
     ;; Analogue Moving-Coil S-Meter Needle (-52° to +52° around pivot 662,152)
-    (:target "#cl-meter-needle" :attr "transform" :expr "'rotate(' + (-52 + (Math.max(0, Math.min(100, Number(vars.clSignal || 0))) / 100) * 104).toFixed(1) + ' 662 152)'")
+    (:target "#cl-meter-needle" :attr "transform" :expr "(str \"rotate(\" (fixed meterDeg 1) \" 662 152)\")")
 
     ;; Dual Red & Green Status LEDs
-    (:target "#cl-led-red-glow"   :attr "opacity" :expr "Math.max(0.08, Math.min(1, Number(vars.clLedRed || 0))).toFixed(2)")
-    (:target "#cl-led-red-halo"   :attr "opacity" :expr "(Math.max(0, Math.min(1, Number(vars.clLedRed || 0))) * 0.55).toFixed(2)")
-    (:target "#cl-led-green-glow" :attr "opacity" :expr "Math.max(0.08, Math.min(1, Number(vars.clLedGreen || 0))).toFixed(2)")
-    (:target "#cl-led-green-halo" :attr "opacity" :expr "(Math.max(0, Math.min(1, Number(vars.clLedGreen || 0))) * 0.55).toFixed(2)")
+    (:target "#cl-led-red-glow"   :attr "opacity" :expr "(fixed (max 0.08 redLed) 2)")
+    (:target "#cl-led-red-halo"   :attr "opacity" :expr "(fixed (* redLed 0.55) 2)")
+    (:target "#cl-led-green-glow" :attr "opacity" :expr "(fixed (max 0.08 greenLed) 2)")
+    (:target "#cl-led-green-halo" :attr "opacity" :expr "(fixed (* greenLed 0.55) 2)")
 
     ;; Speaker Acoustic Wave Rings when Circuit Live & Audio Active
-    (:target "#cl-spkr-ring-1" :attr "opacity" :expr "(Number(vars.clCircuitReady || 0) > 0 && Number(vars.powerOn || 0) > 0 && Number(vars.clSignal || 0) > 15) ? (0.35 + 0.45 * Math.abs(Math.sin(t * 28))).toFixed(2) : '0'")
-    (:target "#cl-spkr-ring-2" :attr "opacity" :expr "(Number(vars.clCircuitReady || 0) > 0 && Number(vars.powerOn || 0) > 0 && Number(vars.audioOn || 0) > 0 && Number(vars.clSignal || 0) > 15) ? (0.25 + 0.55 * Math.abs(Math.cos(t * 22))).toFixed(2) : '0'")
+    (:target "#cl-spkr-ring-1" :attr "opacity" :expr "(if (and isReady isPowerOn (> (or clSignal 0) 15)) (fixed (+ 0.35 (* 0.45 (abs (sin (* t 28))))) 2) \"0\")")
+    (:target "#cl-spkr-ring-2" :attr "opacity" :expr "(if (and isReady isPowerOn (> (or audioOn 0) 0) (> (or clSignal 0) 15)) (fixed (+ 0.25 (* 0.55 (abs (cos (* t 22))))) 2) \"0\")")
 
     ;; Station / Signal Readout & Compact Bottom Telemetry Pill
-    (:target "#cl-station-text"       :attr "textContent" :expr "vars.clStationName || 'Clip wires to power circuit'")
-    (:target "#cl-station-text"       :attr "fill"        :expr "Number(vars.clShort || 0) > 0 ? '#f87171' : (Number(vars.clTuned || 0) > 0 || Number(vars.clAcStage || 0) >= 2 || Number(vars.clCircuitReady || 0) > 0 ? '#4ade80' : '#fbbf24')")
-    (:target "#cl-compact-telemetry"  :attr "textContent" :expr "Number(vars.clShort || 0) > 0 ? '⚠ BREAKER TRIPPED!' : ('IC:' + (vars.clIcName || 'NE555') + ' • ' + (Number(vars.acMode || 0) > 0 ? 'AC12V' : 'DC9V') + ' • ' + Number(vars.clZoomLevel || 1).toFixed(1) + '×')")
-    (:target "#cl-compact-telemetry"  :attr "fill"        :expr "Number(vars.clShort || 0) > 0 ? '#f87171' : '#7dd3fc'")
+    (:target "#cl-station-text"       :attr "textContent" :expr "(or clStationName \"Clip wires to power circuit\")")
+    (:target "#cl-station-text"       :attr "fill"        :expr "(cond (isShort \"#f87171\") ((or isTuned isAcReady isReady) \"#4ade80\") (else \"#fbbf24\"))")
+    (:target "#cl-compact-telemetry"  :attr "textContent" :expr "(if isShort \"⚠ BREAKER TRIPPED!\" (str \"IC:\" (or clIcName \"NE555\") \" • \" (if (> (or acMode 0) 0) \"AC12V\" \"DC9V\") \" • \" (fixed (or clZoomLevel 1) 1) \"×\"))")
+    (:target "#cl-compact-telemetry"  :attr "fill"        :expr "(if isShort \"#f87171\" \"#7dd3fc\")")
 
     ;; Bottom Live Guidance Banner
-    (:target "#cl-status-text" :attr "textContent" :expr "vars.clStatus || 'Tap two brass springs to clip a jumper wire!'")
-    (:target "#cl-status-text" :attr "fill"        :expr "Number(vars.clShort || 0) > 0 ? '#fca5a5' : (Number(vars.clCircuitReady || 0) > 0 ? '#86efac' : '#e2e8f0')")
+    (:target "#cl-status-text" :attr "textContent" :expr "(or clStatus \"Tap two brass springs to clip a jumper wire!\")")
+    (:target "#cl-status-text" :attr "fill"        :expr "(cond (isShort \"#fca5a5\") (isReady \"#86efac\") (else \"#e2e8f0\"))")
   ))
 )
