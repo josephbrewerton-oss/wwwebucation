@@ -100,9 +100,10 @@ export async function navigate(path: string) {
 export const navigateTo = navigate;
 
 function getRouteHandler(path: string): RouteHandler | undefined {
-  if (!Object.prototype.hasOwnProperty.call(routes, path)) return undefined;
-  const candidate = routes[path as keyof typeof routes];
-  return typeof candidate === 'function' ? candidate : undefined;
+  const routeMap = new Map<string, unknown>(Object.entries(routes));
+  if (!routeMap.has(path)) return undefined;
+  const candidate = routeMap.get(path);
+  return typeof candidate === 'function' ? (candidate as RouteHandler) : undefined;
 }
 
 export async function handleRouteChange() {
