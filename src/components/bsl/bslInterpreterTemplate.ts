@@ -7,29 +7,57 @@
 
 import type { BslGrammarMode } from '../../utils/bslSpatialMaps';
 
+export { getMakatonSymbolPictogram } from './bslMakatonSymbols';
+
 export function buildBslQuickPillsMarkup(grammarMode: BslGrammarMode): string {
-  const words =
-    grammarMode === 'makaton'
-      ? ['EAT', 'DRINK', 'HELP', 'PLEASE', 'THANK YOU', 'MORE']
-      : ['PRAY', 'CHURCH', 'SCIENCE', 'WHAT', 'EQUAL'];
+  const isMakaton = grammarMode === 'makaton';
+  const isAsl = grammarMode === 'asl-natural' || grammarMode === 'asl-fingerspell';
+  const words = isMakaton
+    ? ['EAT', 'DRINK', 'HELP', 'PLEASE', 'THANK YOU', 'MORE']
+    : isAsl
+    ? ['HELLO', 'THANK YOU', 'PLEASE', 'SCIENCE', 'FRIEND', 'LOVE']
+    : ['PRAY', 'CHURCH', 'SCIENCE', 'WHAT', 'EQUAL'];
+  const pillColor = isMakaton ? '#34d399' : isAsl ? '#818cf8' : '#38bdf8';
   return words
     .map(
       (w) =>
-        `<button type="button" class="bsl-pill-btn" data-word="${w}" style="background:#1e293b; border:1px solid #334155; color:${
-          grammarMode === 'makaton' ? '#34d399' : '#38bdf8'
-        }; font-size:0.6rem; padding:2px 5px; border-radius:3px; cursor:pointer; white-space:nowrap;">${w}</button>`
+        `<button type="button" class="bsl-pill-btn" data-word="${w}" style="background:#1e293b; border:1px solid #334155; color:${pillColor}; font-size:0.6rem; padding:2px 5px; border-radius:3px; cursor:pointer; white-space:nowrap;">${w}</button>`
     )
     .join('');
 }
 
 export function buildBslInterpreterShellHtml(voiceEnabled: boolean, grammarMode: BslGrammarMode): string {
+  const isMakaton = grammarMode === 'makaton';
+  const isAsl = grammarMode === 'asl-natural' || grammarMode === 'asl-fingerspell';
+  const accentColor = isMakaton ? '#34d399' : isAsl ? '#818cf8' : '#38bdf8';
+  const accentBorder = isMakaton
+    ? 'rgba(52,211,153,0.45)'
+    : isAsl
+    ? 'rgba(129,140,248,0.5)'
+    : 'rgba(56,189,248,0.45)';
+  const glossBg = isMakaton
+    ? 'rgba(5,150,105,0.9)'
+    : isAsl
+    ? 'rgba(79,70,229,0.9)'
+    : 'rgba(2,132,199,0.85)';
+  const headerBadge = isMakaton ? '🤝 MAKATON' : isAsl ? '🇺🇸 ASL' : '🇬🇧 BSL L6';
+  const modeBadge = isMakaton
+    ? 'MAKATON'
+    : grammarMode === 'asl-natural'
+    ? 'ASL'
+    : grammarMode === 'asl-fingerspell'
+    ? 'ASL A–Z'
+    : grammarMode === 'fingerspell'
+    ? 'SPELLING'
+    : 'BSL L6';
+  const clBadge = isMakaton ? 'SEN SVO' : isAsl ? 'ASL OSV' : 'CL: NONE';
   return `
       <div id="bsl-floating-card" class="bsl-interpreter-dock" data-dock-corner="bottom-right" style="position:fixed; bottom:12px; right:12px; width:224px; background:#020617; border:1.5px solid #1e293b; border-radius:12px; box-shadow:0 20px 40px -8px rgba(0,0,0,0.7); z-index:9995; overflow:hidden; font-family:system-ui, -apple-system, sans-serif; display:flex; flex-direction:column; user-select:none; pointer-events:auto;">
         
         <!-- Header Bar / Drag Handle -->
         <div id="bsl-header-bar" style="background:#0f172a; padding:6px 8px; border-bottom:1px solid #1e293b; display:flex; align-items:center; justify-content:space-between; gap:4px; cursor:grab; touch-action:none;">
           <div style="display:flex; align-items:center; gap:4px; min-width:0;">
-            <button type="button" id="bsl-header-title" style="background:rgba(15,23,42,0.9); border:1px solid rgba(56,189,248,0.45); border-radius:4px; padding:1px 5px; font-size:0.66rem; font-weight:800; color:#38bdf8; letter-spacing:0.35px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; cursor:pointer;" title="Click to switch between BSL Level 6 (OSV) and Makaton Key Word Signing (SVO + Symbols)">🇬🇧 BSL L6</button>
+            <button type="button" id="bsl-header-title" style="background:rgba(15,23,42,0.9); border:1px solid ${accentBorder}; border-radius:4px; padding:1px 5px; font-size:0.66rem; font-weight:800; color:${accentColor}; letter-spacing:0.35px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; cursor:pointer;" title="Click to switch between BSL Level 6, Makaton Key Word Signing, and ASL (American Sign Language)">${headerBadge}</button>
           </div>
           <div style="display:flex; align-items:center; gap:3px; flex-shrink:0;">
             <button type="button" id="bsl-btn-redock" style="display:none; align-items:center; justify-content:center; background:#0369a1; border:1px solid #38bdf8; color:#ffffff; border-radius:4px; font-size:0.65rem; font-weight:700; padding:1px 5px; cursor:pointer;" title="Return to docked corner">
@@ -164,18 +192,18 @@ export function buildBslInterpreterShellHtml(voiceEnabled: boolean, grammarMode:
             <!-- Dedicated Non-Overlapping Gloss & NMF Caption Bar (keeps face & eyebrows 100% clear) -->
             <div id="bsl-telemetry-strip" style="flex-shrink:0; background:#090d16; border-top:1px solid #1e293b; padding:4px 7px; display:flex; flex-direction:column; gap:2px; pointer-events:none;">
               <div style="display:flex; align-items:center; justify-content:space-between; gap:4px; min-width:0;">
-                <span id="bsl-hud-gloss" style="flex:1; min-width:0; background:${grammarMode === 'makaton' ? 'rgba(5,150,105,0.9)' : 'rgba(2,132,199,0.85)'}; color:#ffffff; font-size:0.61rem; font-weight:800; padding:1px 5px; border-radius:3px; letter-spacing:0.35px; text-transform:uppercase; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">
-                  ${grammarMode === 'makaton' ? 'KEY WORD: READY' : 'GLOSS: READY'}
+                <span id="bsl-hud-gloss" style="flex:1; min-width:0; background:${glossBg}; color:#ffffff; font-size:0.61rem; font-weight:800; padding:1px 5px; border-radius:3px; letter-spacing:0.35px; text-transform:uppercase; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">
+                  ${isMakaton ? 'KEY WORD: READY' : isAsl ? 'ASL GLOSS: READY' : 'GLOSS: READY'}
                 </span>
-                <span id="bsl-hud-mode" style="flex-shrink:0; background:rgba(15,23,42,0.9); border:1px solid #1e293b; color:${grammarMode === 'makaton' ? '#34d399' : '#38bdf8'}; font-size:0.55rem; font-weight:800; padding:1px 4px; border-radius:3px;">
-                  ${grammarMode === 'makaton' ? 'MAKATON' : 'BSL L6'}
+                <span id="bsl-hud-mode" style="flex-shrink:0; background:rgba(15,23,42,0.9); border:1px solid #1e293b; color:${accentColor}; font-size:0.55rem; font-weight:800; padding:1px 4px; border-radius:3px;">
+                  ${modeBadge}
                 </span>
-                <span id="bsl-hud-cl" style="flex-shrink:0; background:rgba(15,23,42,0.9); border:1px solid #334155; color:${grammarMode === 'makaton' ? '#34d399' : '#a855f7'}; font-size:0.54rem; font-weight:700; padding:1px 4px; border-radius:3px;">
-                  ${grammarMode === 'makaton' ? 'SEN SVO' : 'CL: NONE'}
+                <span id="bsl-hud-cl" style="flex-shrink:0; background:rgba(15,23,42,0.9); border:1px solid #334155; color:${isMakaton ? '#34d399' : isAsl ? '#818cf8' : '#a855f7'}; font-size:0.54rem; font-weight:700; padding:1px 4px; border-radius:3px;">
+                  ${clBadge}
                 </span>
               </div>
               <span id="bsl-hud-nmf" style="color:#94a3b8; font-size:0.55rem; line-height:1.25; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">
-                ${grammarMode === 'makaton' ? 'Speech + Sign + Symbol (SVO)' : 'NMF: Neutral'}
+                ${isMakaton ? 'Speech + Sign + Symbol (SVO)' : isAsl ? 'ASL Topic-Comment • 1-Hand A–Z' : 'NMF: Neutral'}
               </span>
             </div>
 
@@ -184,9 +212,11 @@ export function buildBslInterpreterShellHtml(voiceEnabled: boolean, grammarMode:
               <!-- Mode selector & Quick Pills -->
               <div style="display:flex; align-items:center; justify-content:space-between; gap:6px;">
                 <select id="bsl-select-mode" style="background:#1e293b; border:1px solid #334155; color:#f8fafc; font-size:0.68rem; padding:3px 6px; border-radius:4px; cursor:pointer;">
-                  <option value="bsl-natural" ${grammarMode === 'bsl-natural' ? 'selected' : ''}>BSL L6 (Natural OSV)</option>
+                  <option value="bsl-natural" ${grammarMode === 'bsl-natural' ? 'selected' : ''}>BSL L6 (UK OSV)</option>
                   <option value="makaton" ${grammarMode === 'makaton' ? 'selected' : ''}>Makaton (Key Word)</option>
-                  <option value="fingerspell" ${grammarMode === 'fingerspell' ? 'selected' : ''}>Fingerspelling (A–Z)</option>
+                  <option value="fingerspell" ${grammarMode === 'fingerspell' ? 'selected' : ''}>BSL Fingerspelling (2-Hand)</option>
+                  <option value="asl-natural" ${grammarMode === 'asl-natural' ? 'selected' : ''}>ASL (American OSV)</option>
+                  <option value="asl-fingerspell" ${grammarMode === 'asl-fingerspell' ? 'selected' : ''}>ASL Fingerspelling (1-Hand)</option>
                 </select>
 
                 <div id="bsl-quick-pills" style="display:flex; gap:3px; overflow-x:auto; padding-bottom:2px; max-width:180px;">
@@ -214,56 +244,3 @@ export function buildBslInterpreterShellHtml(voiceEnabled: boolean, grammarMode:
     `;
 }
 
-/**
- * Generates a crisp black-on-white procedural SEN line-art pictogram for Makaton Concept Symbol cards.
- */
-export function getMakatonSymbolPictogram(wordUpper: string): string {
-  const s = 'stroke="#0f172a" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" fill="none"';
-  if (wordUpper === 'EAT' || wordUpper === 'FOOD') {
-    return `<svg viewBox="0 0 36 36" width="32" height="32"><circle cx="18" cy="19" r="10" ${s}/><circle cx="18" cy="19" r="5.5" ${s}/><line x1="5" y1="11" x2="5" y2="27" ${s}/><line x1="31" y1="11" x2="31" y2="27" ${s}/></svg>`;
-  }
-  if (wordUpper === 'DRINK' || wordUpper === 'WATER' || wordUpper === 'RAIN' || wordUpper === 'WASH') {
-    return `<svg viewBox="0 0 36 36" width="32" height="32"><path d="M10 9 L26 9 L23 29 L13 29 Z" ${s}/><path d="M12 16 Q18 19 24 16" ${s}/></svg>`;
-  }
-  if (wordUpper === 'BOOK' || wordUpper === 'READ' || wordUpper === 'WRITE' || wordUpper === 'BIBLE' || wordUpper === 'LEARN') {
-    return `<svg viewBox="0 0 36 36" width="32" height="32"><path d="M6 10 Q12 8 18 11 Q24 8 30 10 L30 27 Q24 25 18 28 Q12 25 6 27 Z" ${s}/><line x1="18" y1="11" x2="18" y2="28" ${s}/></svg>`;
-  }
-  if (wordUpper === 'SCHOOL' || wordUpper === 'HOME' || wordUpper === 'HOUSE' || wordUpper === 'CHURCH' || wordUpper === 'TABERNACLE') {
-    const cross = (wordUpper === 'CHURCH' || wordUpper === 'TABERNACLE') ? `<line x1="18" y1="3" x2="18" y2="9" ${s}/><line x1="15" y1="5.5" x2="21" y2="5.5" ${s}/>` : '';
-    return `<svg viewBox="0 0 36 36" width="32" height="32">${cross}<path d="M6 17 L18 8 L30 17" ${s}/><path d="M9 16 L9 29 L27 29 L27 16" ${s}/><rect x="15" y="21" width="6" height="8" ${s}/></svg>`;
-  }
-  if (wordUpper === 'JESUS' || wordUpper === 'GOD' || wordUpper === 'PRAY' || wordUpper === 'CROSS' || wordUpper === 'HOLY' || wordUpper === 'CHALICE' || wordUpper === 'EUCHARIST' || wordUpper === 'CONSECRATE' || wordUpper === 'INCENSE' || wordUpper === 'GENUFLECT') {
-    if (wordUpper === 'CHALICE' || wordUpper === 'EUCHARIST' || wordUpper === 'CONSECRATE') {
-      return `<svg viewBox="0 0 36 36" width="32" height="32"><circle cx="18" cy="9" r="4.5" ${s}/><path d="M11 16 Q18 26 25 16 Z" ${s}/><line x1="18" y1="22" x2="18" y2="30" ${s}/><line x1="12" y1="30" x2="24" y2="30" ${s}/></svg>`;
-    }
-    return `<svg viewBox="0 0 36 36" width="32" height="32"><line x1="18" y1="6" x2="18" y2="30" ${s}/><line x1="9" y1="14" x2="27" y2="14" ${s}/></svg>`;
-  }
-  if (wordUpper === 'LOVE' || wordUpper === 'LIKE' || wordUpper === 'PLEASE' || wordUpper === 'THANK YOU' || wordUpper === 'FRIEND' || wordUpper === 'PEACE') {
-    return `<svg viewBox="0 0 36 36" width="32" height="32"><path d="M18 29 C18 29 7 21 7 13.5 C7 9.5 10.5 7 14 7 C16.2 7 18 8.6 18 10.2 C18 8.6 19.8 7 22 7 C25.5 7 29 9.5 29 13.5 C29 21 18 29 18 29 Z" ${s}/></svg>`;
-  }
-  if (wordUpper === 'HAPPY' || wordUpper === 'GOOD' || wordUpper === 'YES' || wordUpper === 'CORRECT') {
-    return `<svg viewBox="0 0 36 36" width="32" height="32"><circle cx="18" cy="18" r="12" ${s}/><circle cx="13.5" cy="15" r="1.3" fill="#0f172a"/><circle cx="22.5" cy="15" r="1.3" fill="#0f172a"/><path d="M12.5 21 Q18 26 23.5 21" ${s}/></svg>`;
-  }
-  if (wordUpper === 'SAD' || wordUpper === 'NO' || wordUpper === 'WRONG' || wordUpper === 'SORRY') {
-    return `<svg viewBox="0 0 36 36" width="32" height="32"><circle cx="18" cy="18" r="12" ${s}/><circle cx="13.5" cy="15" r="1.3" fill="#0f172a"/><circle cx="22.5" cy="15" r="1.3" fill="#0f172a"/><path d="M13 24 Q18 19.5 23 24" ${s}/></svg>`;
-  }
-  if (wordUpper === 'SUN' || wordUpper === 'LIGHT' || wordUpper === 'DAY' || wordUpper === 'MORNING' || wordUpper === 'ENERGY') {
-    return `<svg viewBox="0 0 36 36" width="32" height="32"><circle cx="18" cy="18" r="6.5" ${s}/><line x1="18" y1="5" x2="18" y2="8.5" ${s}/><line x1="18" y1="27.5" x2="18" y2="31" ${s}/><line x1="5" y1="18" x2="8.5" y2="18" ${s}/><line x1="27.5" y1="18" x2="31" y2="18" ${s}/><line x1="9" y1="9" x2="11.5" y2="11.5" ${s}/><line x1="24.5" y1="24.5" x2="27" y2="27" ${s}/></svg>`;
-  }
-  if (wordUpper === 'SCIENCE' || wordUpper === 'CHEMISTRY' || wordUpper === 'BIOLOGY' || wordUpper === 'PHYSICS' || wordUpper === 'ATOM' || wordUpper === 'PLANET' || wordUpper === 'EARTH' || wordUpper === 'ORBIT' || wordUpper === 'GRAVITY') {
-    return `<svg viewBox="0 0 36 36" width="32" height="32"><circle cx="18" cy="18" r="3" fill="#0f172a"/><ellipse cx="18" cy="18" rx="13" ry="5.5" transform="rotate(28 18 18)" ${s}/><ellipse cx="18" cy="18" rx="13" ry="5.5" transform="rotate(-28 18 18)" ${s}/></svg>`;
-  }
-  if (wordUpper === 'MATHS' || wordUpper === 'EQUAL' || wordUpper === 'NUMBER' || wordUpper === 'FRACTION' || wordUpper === 'MORE' || wordUpper === 'AGAIN') {
-    return `<svg viewBox="0 0 36 36" width="32" height="32"><line x1="8" y1="13" x2="18" y2="13" ${s}/><line x1="13" y1="8" x2="13" y2="18" ${s}/><line x1="19" y1="21" x2="29" y2="21" ${s}/><line x1="19" y1="26" x2="29" y2="26" ${s}/></svg>`;
-  }
-  if (wordUpper === 'WHAT' || wordUpper === 'WHERE' || wordUpper === 'WHO' || wordUpper === 'WHEN' || wordUpper === 'HOW' || wordUpper === 'QUESTION') {
-    return `<svg viewBox="0 0 36 36" width="32" height="32"><path d="M13 12.5 C13 9 23 9 23 14 C23 17.5 18 18 18 22" ${s}/><circle cx="18" cy="27.5" r="1.6" fill="#0f172a"/></svg>`;
-  }
-  if (wordUpper === 'LOOK') {
-    return `<svg viewBox="0 0 36 36" width="32" height="32"><path d="M5 18 Q18 8 31 18 Q18 28 5 18 Z" ${s}/><circle cx="18" cy="18" r="3.5" fill="#0f172a"/></svg>`;
-  }
-  if (wordUpper === 'STOP' || wordUpper === 'WAIT' || wordUpper === 'HELLO' || wordUpper === 'GOODBYE' || wordUpper === 'HELP') {
-    return `<svg viewBox="0 0 36 36" width="32" height="32"><path d="M13 18 L13 9 M17 17 L17 7 M21 17 L21 8 M25 19 L25 11 M10 19 L10 14 C10 25 13 29 19 29 C24 29 26 25 26 19" ${s}/></svg>`;
-  }
-  return `<svg viewBox="0 0 36 36" width="32" height="32"><rect x="7" y="7" width="22" height="22" rx="5" ${s}/><circle cx="18" cy="15" r="3.5" ${s}/><path d="M12 24 Q18 20 24 24" ${s}/></svg>`;
-}

@@ -17,7 +17,7 @@ import type {
 } from './bslAlphabet';
 import type { BslSign } from './bslLexicon';
 
-export type BslGrammarMode = 'bsl-natural' | 'sse' | 'makaton' | 'fingerspell';
+export type BslGrammarMode = 'bsl-natural' | 'sse' | 'makaton' | 'fingerspell' | 'asl-natural' | 'asl-fingerspell';
 
 export type BslLocusId =
   | 'ME'

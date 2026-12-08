@@ -324,7 +324,7 @@ export function shouldEnhanceBslWithNano(
   mode: BslGrammarMode,
   baseline: BslGrammarAnalysis
 ): boolean {
-  if (mode === 'fingerspell') return false;
+  if (mode === 'fingerspell' || mode === 'asl-natural' || mode === 'asl-fingerspell') return false;
   const trimmed = text.trim();
   if (!trimmed || trimmed.length > 260) return false;
 

@@ -864,19 +864,23 @@ export class PersistentAppShellElement extends HTMLElement {
     const btnBsl = this.querySelector<HTMLButtonElement>('#top-bar-bsl-btn');
     if (btnBsl) {
       const isMakaton = this.signLang === 'MAKATON';
-      btnBsl.textContent = this.bsl ? (isMakaton ? '🤝 Makaton: ON' : '🖐️ BSL: ON') : '🖐️ BSL: OFF';
-      btnBsl.style.background = this.bsl ? (isMakaton ? '#047857' : '#0369a1') : '#1e293b';
-      btnBsl.style.borderColor = this.bsl ? (isMakaton ? '#34d399' : '#38bdf8') : '#334155';
+      const isAsl = this.signLang === 'ASL';
+      btnBsl.textContent = this.bsl
+        ? (isMakaton ? '🤝 Makaton: ON' : isAsl ? '🇺🇸 ASL: ON' : '🖐️ BSL: ON')
+        : '🖐️ BSL: OFF';
+      btnBsl.style.background = this.bsl ? (isMakaton ? '#047857' : isAsl ? '#4f46e5' : '#0369a1') : '#1e293b';
+      btnBsl.style.borderColor = this.bsl ? (isMakaton ? '#34d399' : isAsl ? '#818cf8' : '#38bdf8') : '#334155';
       btnBsl.setAttribute('aria-pressed', String(this.bsl));
     }
 
     const btnSignMode = this.querySelector<HTMLButtonElement>('#top-bar-sign-mode-btn');
     if (btnSignMode) {
       const isMakaton = this.signLang === 'MAKATON';
+      const isAsl = this.signLang === 'ASL';
       btnSignMode.style.display = this.bsl ? 'inline-flex' : 'none';
-      btnSignMode.style.borderColor = isMakaton ? '#34d399' : '#38bdf8';
-      btnSignMode.style.color = isMakaton ? '#34d399' : '#38bdf8';
-      btnSignMode.textContent = isMakaton ? '⇄ Switch to BSL' : '⇄ Makaton';
+      btnSignMode.style.borderColor = isMakaton ? '#34d399' : isAsl ? '#818cf8' : '#38bdf8';
+      btnSignMode.style.color = isMakaton ? '#34d399' : isAsl ? '#818cf8' : '#38bdf8';
+      btnSignMode.textContent = isMakaton ? '⇄ ASL' : isAsl ? '⇄ BSL' : '⇄ Makaton';
     }
 
     const brandLink = this.querySelector<HTMLAnchorElement>('#shell-brand-link');
@@ -1040,7 +1044,8 @@ export class PersistentAppShellElement extends HTMLElement {
       toggleBsl();
     });
     btnSignMode?.addEventListener('click', () => {
-      const next = getSignLanguage() === 'MAKATON' ? 'BSL' : 'MAKATON';
+      const current = getSignLanguage();
+      const next: SignLanguageCode = current === 'BSL' ? 'MAKATON' : current === 'MAKATON' ? 'ASL' : 'BSL';
       setSignLanguage(next);
     });
 
@@ -1160,18 +1165,21 @@ export class PersistentAppShellElement extends HTMLElement {
       this.bsl = enabled;
       this.signLang = code;
       const isMakaton = code === 'MAKATON';
+      const isAsl = code === 'ASL';
       if (btnBsl) {
-        btnBsl.textContent = enabled ? (isMakaton ? '🤝 Makaton: ON' : '🖐️ BSL: ON') : '🖐️ BSL: OFF';
-        btnBsl.style.background = enabled ? (isMakaton ? '#047857' : '#0369a1') : '#1e293b';
-        btnBsl.style.borderColor = enabled ? (isMakaton ? '#34d399' : '#38bdf8') : '#334155';
+        btnBsl.textContent = enabled
+          ? (isMakaton ? '🤝 Makaton: ON' : isAsl ? '🇺🇸 ASL: ON' : '🖐️ BSL: ON')
+          : '🖐️ BSL: OFF';
+        btnBsl.style.background = enabled ? (isMakaton ? '#047857' : isAsl ? '#4f46e5' : '#0369a1') : '#1e293b';
+        btnBsl.style.borderColor = enabled ? (isMakaton ? '#34d399' : isAsl ? '#818cf8' : '#38bdf8') : '#334155';
         btnBsl.style.color = '#ffffff';
         btnBsl.setAttribute('aria-pressed', String(enabled));
       }
       if (btnSignMode) {
         btnSignMode.style.display = enabled ? 'inline-flex' : 'none';
-        btnSignMode.textContent = isMakaton ? '⇄ Switch to BSL' : '⇄ Makaton';
-        btnSignMode.style.borderColor = isMakaton ? '#34d399' : '#38bdf8';
-        btnSignMode.style.color = isMakaton ? '#34d399' : '#38bdf8';
+        btnSignMode.textContent = isMakaton ? '⇄ ASL' : isAsl ? '⇄ BSL' : '⇄ Makaton';
+        btnSignMode.style.borderColor = isMakaton ? '#34d399' : isAsl ? '#818cf8' : '#38bdf8';
+        btnSignMode.style.color = isMakaton ? '#34d399' : isAsl ? '#818cf8' : '#38bdf8';
       }
     };
     let bslLoadPromise: Promise<boolean> | null = null;

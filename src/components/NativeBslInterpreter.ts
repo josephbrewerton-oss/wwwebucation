@@ -35,6 +35,7 @@ import {
   BslGrammarMode,
   BslGrammarAnalysis,
 } from '../utils/bslGrammarEngine';
+import { ensureAslLexiconLoaded, isAslLexiconLoaded } from '../utils/aslLexicon';
 import {
   isNanoBslEnhancementReady,
   shouldEnhanceBslWithNano,
@@ -204,7 +205,15 @@ export class NativeBslInterpreterElement extends HTMLElement {
       return;
     }
     this.voiceEnabled = getVoiceEnabled();
-    this.grammarMode = getSignLanguage() === 'MAKATON' ? 'makaton' : 'bsl-natural';
+    const initLang = getSignLanguage();
+    this.grammarMode = initLang === 'MAKATON' ? 'makaton' : initLang === 'ASL' ? 'asl-natural' : 'bsl-natural';
+    if (this.grammarMode === 'asl-natural' && !isAslLexiconLoaded()) {
+      void ensureAslLexiconLoaded().then(() => {
+        if (this.grammarMode === 'asl-natural' && this.lastUtteranceText) {
+          this.processUtterance(this.lastUtteranceText, false);
+        }
+      });
+    }
     this.loadSavedLayout();
     this.render();
     this.applyPipLayout();
@@ -405,14 +414,20 @@ export class NativeBslInterpreterElement extends HTMLElement {
     }
     if (titleEl) {
       const isMakaton = this.grammarMode === 'makaton';
+      const isAsl = this.grammarMode === 'asl-natural';
+      const isAslSpell = this.grammarMode === 'asl-fingerspell';
       const isSpell = this.grammarMode === 'fingerspell';
       titleEl.textContent = isMakaton
         ? (isCompact ? '🤝 MAKATON' : '🤝 MAKATON (KEY WORD)')
+        : isAsl
+        ? (isCompact ? '🇺🇸 ASL' : '🇺🇸 ASL (AMERICAN OSV)')
+        : isAslSpell
+        ? (isCompact ? '🇺🇸 A–Z' : '🇺🇸 ASL FINGERSPELL')
         : isSpell
         ? (isCompact ? '🔤 A–Z' : '🔤 FINGERSPELLING')
         : (isCompact ? '🇬🇧 BSL L6' : '🇬🇧 BSL LEVEL 6 (OSV)');
-      titleEl.style.color = isMakaton ? '#34d399' : isSpell ? '#fbbf24' : '#38bdf8';
-      titleEl.style.borderColor = isMakaton ? 'rgba(52,211,153,0.45)' : isSpell ? 'rgba(251,191,36,0.45)' : 'rgba(56,189,248,0.45)';
+      titleEl.style.color = isMakaton ? '#34d399' : (isAsl || isAslSpell) ? '#818cf8' : isSpell ? '#fbbf24' : '#38bdf8';
+      titleEl.style.borderColor = isMakaton ? 'rgba(52,211,153,0.45)' : (isAsl || isAslSpell) ? 'rgba(129,140,248,0.5)' : isSpell ? 'rgba(251,191,36,0.45)' : 'rgba(56,189,248,0.45)';
     }
     if (povBtn) {
       povBtn.textContent = this.cameraMode === 'receiver'
@@ -491,46 +506,81 @@ export class NativeBslInterpreterElement extends HTMLElement {
   private applyModeUI(mode: BslGrammarMode, replayLast = false) {
     this.grammarMode = mode;
     const isMakaton = mode === 'makaton';
+    const isAsl = mode === 'asl-natural';
+    const isAslSpell = mode === 'asl-fingerspell';
+    const isAnyAsl = isAsl || isAslSpell;
     const isSpell = mode === 'fingerspell';
+
+    if (isAsl && !isAslLexiconLoaded()) {
+      void ensureAslLexiconLoaded().then(() => {
+        if (this.grammarMode === 'asl-natural' && this.lastUtteranceText) {
+          this.processUtterance(this.lastUtteranceText, false);
+        }
+      });
+    }
 
     const isCompact = this.layoutState.compact && !(this.pipWindow && !this.pipWindow.closed);
     const titleEl = this.querySelector<HTMLElement>('#bsl-header-title');
     if (titleEl) {
       titleEl.textContent = isMakaton
         ? (isCompact ? '🤝 MAKATON' : '🤝 MAKATON (KEY WORD)')
+        : isAsl
+        ? (isCompact ? '🇺🇸 ASL' : '🇺🇸 ASL (AMERICAN OSV)')
+        : isAslSpell
+        ? (isCompact ? '🇺🇸 A–Z' : '🇺🇸 ASL FINGERSPELL')
         : isSpell
         ? (isCompact ? '🔤 A–Z' : '🔤 FINGERSPELLING')
         : (isCompact ? '🇬🇧 BSL L6' : '🇬🇧 BSL LEVEL 6 (OSV)');
-      titleEl.style.color = isMakaton ? '#34d399' : isSpell ? '#fbbf24' : '#38bdf8';
-      titleEl.style.borderColor = isMakaton ? 'rgba(52,211,153,0.45)' : isSpell ? 'rgba(251,191,36,0.45)' : 'rgba(56,189,248,0.45)';
+      titleEl.style.color = isMakaton ? '#34d399' : isAnyAsl ? '#818cf8' : isSpell ? '#fbbf24' : '#38bdf8';
+      titleEl.style.borderColor = isMakaton ? 'rgba(52,211,153,0.45)' : isAnyAsl ? 'rgba(129,140,248,0.5)' : isSpell ? 'rgba(251,191,36,0.45)' : 'rgba(56,189,248,0.45)';
     }
     this.syncPipHeaderControls();
 
     const hudMode = this.queryAvatarElement<HTMLSpanElement>('#bsl-hud-mode');
     if (hudMode) {
       hudMode.textContent =
-        mode === 'bsl-natural' ? 'BSL L6' : isMakaton ? 'MAKATON' : 'SPELLING';
-      hudMode.style.color = isMakaton ? '#34d399' : isSpell ? '#fbbf24' : '#38bdf8';
+        mode === 'bsl-natural'
+          ? 'BSL L6'
+          : isMakaton
+          ? 'MAKATON'
+          : isAsl
+          ? 'ASL'
+          : isAslSpell
+          ? 'ASL A–Z'
+          : 'SPELLING';
+      hudMode.style.color = isMakaton ? '#34d399' : isAnyAsl ? '#818cf8' : isSpell ? '#fbbf24' : '#38bdf8';
     }
 
     const hudGloss = this.queryAvatarElement<HTMLSpanElement>('#bsl-hud-gloss');
     if (hudGloss) {
-      hudGloss.style.background = isMakaton ? 'rgba(5,150,105,0.9)' : 'rgba(2,132,199,0.85)';
+      hudGloss.style.background = isMakaton
+        ? 'rgba(5,150,105,0.9)'
+        : isAnyAsl
+        ? 'rgba(79,70,229,0.9)'
+        : 'rgba(2,132,199,0.85)';
       if (this.isIdle) {
-        hudGloss.textContent = isMakaton ? 'KEY WORD: READY' : 'GLOSS: READY';
+        hudGloss.textContent = isMakaton
+          ? 'KEY WORD: READY'
+          : isAnyAsl
+          ? 'ASL GLOSS: READY'
+          : 'GLOSS: READY';
       }
     }
 
     const hudNmf = this.queryAvatarElement<HTMLSpanElement>('#bsl-hud-nmf');
     if (hudNmf && this.isIdle) {
-      hudNmf.textContent = isMakaton ? 'Speech + Sign + Symbol (SVO)' : 'NMF: Neutral';
+      hudNmf.textContent = isMakaton
+        ? 'Speech + Sign + Symbol (SVO)'
+        : isAnyAsl
+        ? 'ASL Topic-Comment • 1-Hand A–Z'
+        : 'NMF: Neutral';
     }
 
     const hudCl = this.queryAvatarElement<HTMLSpanElement>('#bsl-hud-cl');
     if (hudCl) {
-      hudCl.style.color = isMakaton ? '#34d399' : '#a855f7';
+      hudCl.style.color = isMakaton ? '#34d399' : isAnyAsl ? '#818cf8' : '#a855f7';
       if (this.isIdle) {
-        hudCl.textContent = isMakaton ? 'SEN SVO' : 'CL: NONE';
+        hudCl.textContent = isMakaton ? 'SEN SVO' : isAnyAsl ? 'ASL OSV' : 'CL: NONE';
       }
     }
 
@@ -553,14 +603,23 @@ export class NativeBslInterpreterElement extends HTMLElement {
     }
   }
 
+  private cyclePrimarySignMode() {
+    const nextMode: BslGrammarMode =
+      this.grammarMode === 'bsl-natural' || this.grammarMode === 'fingerspell' || this.grammarMode === 'sse'
+        ? 'makaton'
+        : this.grammarMode === 'makaton'
+        ? 'asl-natural'
+        : 'bsl-natural';
+    this.applyModeUI(nextMode, true);
+    setSignLanguage(nextMode === 'makaton' ? 'MAKATON' : nextMode === 'asl-natural' ? 'ASL' : 'BSL');
+  }
+
   private bindDomEvents() {
-    // 1-Click Header Mode Badge Toggle (works even in Compact docked mode)
+    // 1-Click Header Mode Badge Cycle: BSL -> Makaton -> ASL -> BSL (works even in Compact docked mode)
     const btnHeaderMode = this.querySelector<HTMLButtonElement>('#bsl-header-title');
     btnHeaderMode?.addEventListener('click', (e) => {
       e.stopPropagation();
-      const nextMode: BslGrammarMode = this.grammarMode === 'makaton' ? 'bsl-natural' : 'makaton';
-      this.applyModeUI(nextMode, true);
-      setSignLanguage(nextMode === 'makaton' ? 'MAKATON' : 'BSL');
+      this.cyclePrimarySignMode();
     });
 
     // POV toggle
@@ -655,14 +714,16 @@ export class NativeBslInterpreterElement extends HTMLElement {
       setBslEnabled(false);
     });
 
-    // Mode select (synchronizes Makaton / BSL choice with global store)
+    // Mode select (synchronizes BSL / Makaton / ASL choice with global store)
     const selectMode = this.querySelector<HTMLSelectElement>('#bsl-select-mode');
     selectMode?.addEventListener('change', (e) => {
       const nextMode = (e.target as HTMLSelectElement).value as BslGrammarMode;
       this.applyModeUI(nextMode, true);
       if (nextMode === 'makaton') {
         setSignLanguage('MAKATON');
-      } else if (nextMode === 'bsl-natural') {
+      } else if (nextMode === 'asl-natural' || nextMode === 'asl-fingerspell') {
+        setSignLanguage('ASL');
+      } else if (nextMode === 'bsl-natural' || nextMode === 'fingerspell') {
         setSignLanguage('BSL');
       }
     });
@@ -826,7 +887,9 @@ export class NativeBslInterpreterElement extends HTMLElement {
     this.unsubscribeSignLang = subscribeSignLanguage((code) => {
       if (code === 'MAKATON' && this.grammarMode !== 'makaton') {
         this.applyModeUI('makaton', true);
-      } else if (code === 'BSL' && this.grammarMode === 'makaton') {
+      } else if (code === 'ASL' && this.grammarMode !== 'asl-natural' && this.grammarMode !== 'asl-fingerspell') {
+        this.applyModeUI('asl-natural', true);
+      } else if (code === 'BSL' && (this.grammarMode === 'makaton' || this.grammarMode === 'asl-natural' || this.grammarMode === 'asl-fingerspell')) {
         this.applyModeUI('bsl-natural', true);
       }
     });
@@ -880,10 +943,20 @@ export class NativeBslInterpreterElement extends HTMLElement {
     const pipTitle = this.pipWindow.document.querySelector<HTMLButtonElement>('#pip-header-title');
     if (pipTitle) {
       const isMakaton = this.grammarMode === 'makaton';
+      const isAsl = this.grammarMode === 'asl-natural';
+      const isAslSpell = this.grammarMode === 'asl-fingerspell';
       const isSpell = this.grammarMode === 'fingerspell';
-      pipTitle.textContent = isMakaton ? '🤝 MAKATON' : isSpell ? '🔤 A–Z' : '🇬🇧 BSL L6';
-      pipTitle.style.color = isMakaton ? '#34d399' : isSpell ? '#fbbf24' : '#38bdf8';
-      pipTitle.style.borderColor = isMakaton ? 'rgba(52,211,153,0.45)' : isSpell ? 'rgba(251,191,36,0.45)' : 'rgba(56,189,248,0.45)';
+      pipTitle.textContent = isMakaton
+        ? '🤝 MAKATON'
+        : isAsl
+        ? '🇺🇸 ASL'
+        : isAslSpell
+        ? '🇺🇸 A–Z'
+        : isSpell
+        ? '🔤 A–Z'
+        : '🇬🇧 BSL L6';
+      pipTitle.style.color = isMakaton ? '#34d399' : (isAsl || isAslSpell) ? '#818cf8' : isSpell ? '#fbbf24' : '#38bdf8';
+      pipTitle.style.borderColor = isMakaton ? 'rgba(52,211,153,0.45)' : (isAsl || isAslSpell) ? 'rgba(129,140,248,0.5)' : isSpell ? 'rgba(251,191,36,0.45)' : 'rgba(56,189,248,0.45)';
     }
     const pipPov = this.pipWindow.document.querySelector<HTMLButtonElement>('#pip-btn-pov');
     if (pipPov) {
@@ -1043,6 +1116,7 @@ export class NativeBslInterpreterElement extends HTMLElement {
     nanoEnhanced: boolean = false
   ) {
     const isMakaton = this.grammarMode === 'makaton';
+    const isAnyAsl = this.grammarMode === 'asl-natural' || this.grammarMode === 'asl-fingerspell';
     const nanoPrefix = nanoEnhanced ? '✨ ' : '';
 
     this.currentGloss = analysis.glossSequence || cleanText.toUpperCase();
@@ -1054,16 +1128,22 @@ export class NativeBslInterpreterElement extends HTMLElement {
     // Update HUD
     const hudGloss = this.queryAvatarElement<HTMLSpanElement>('#bsl-hud-gloss');
     if (hudGloss) {
-      hudGloss.style.background = isMakaton ? 'rgba(5,150,105,0.9)' : 'rgba(2,132,199,0.85)';
+      hudGloss.style.background = isMakaton
+        ? 'rgba(5,150,105,0.9)'
+        : isAnyAsl
+        ? 'rgba(79,70,229,0.9)'
+        : 'rgba(2,132,199,0.85)';
       hudGloss.textContent = isMakaton
         ? `${nanoPrefix}KEY WORDS: ${this.currentGloss.slice(0, 22)}`
+        : isAnyAsl
+        ? `ASL: ${this.currentGloss.slice(0, 24)}`
         : `${nanoPrefix}GLOSS: ${this.currentGloss.slice(0, 24)}`;
     }
 
     const hudNmf = this.queryAvatarElement('#bsl-hud-nmf');
     if (hudNmf) hudNmf.textContent = this.currentNmfText;
 
-    // Distinguish Makaton Stage telemetry vs BSL Level 6 Classifier telemetry
+    // Distinguish Makaton Stage telemetry vs ASL / BSL Level 6 Classifier telemetry
     if (isMakaton) {
       const signedStages = Array.from(
         new Set(analysis.tokens.filter((t) => t.makatonStage !== undefined).map((t) => `S${t.makatonStage}`))
@@ -1074,12 +1154,12 @@ export class NativeBslInterpreterElement extends HTMLElement {
       if (clToken && clToken.classifier) {
         this.activeClassifierText = `CL: ${clToken.classifier.type} (${clToken.aspect || 'normal'})`;
       } else {
-        this.activeClassifierText = nanoEnhanced ? 'NANO BSL-6' : 'CL: NONE';
+        this.activeClassifierText = isAnyAsl ? 'ASL OSV' : nanoEnhanced ? 'NANO BSL-6' : 'CL: NONE';
       }
     }
     const hudCl = this.queryAvatarElement<HTMLSpanElement>('#bsl-hud-cl');
     if (hudCl) {
-      hudCl.style.color = isMakaton ? '#34d399' : '#a855f7';
+      hudCl.style.color = isMakaton ? '#34d399' : isAnyAsl ? '#818cf8' : '#a855f7';
       hudCl.textContent = this.activeClassifierText;
     }
 
@@ -1117,20 +1197,33 @@ export class NativeBslInterpreterElement extends HTMLElement {
 
   private resetHudToStandby() {
     const isMakaton = this.grammarMode === 'makaton';
+    const isAnyAsl = this.grammarMode === 'asl-natural' || this.grammarMode === 'asl-fingerspell';
     this.currentGloss = 'READY';
     this.currentSentenceType = 'STANDBY';
-    this.currentNmfText = isMakaton ? 'Speech + Sign + Symbol (SVO)' : 'NMF: Neutral';
-    this.activeClassifierText = isMakaton ? 'SEN SVO' : 'CL: NONE';
+    this.currentNmfText = isMakaton
+      ? 'Speech + Sign + Symbol (SVO)'
+      : isAnyAsl
+      ? 'ASL Topic-Comment • 1-Hand A–Z'
+      : 'NMF: Neutral';
+    this.activeClassifierText = isMakaton ? 'SEN SVO' : isAnyAsl ? 'ASL OSV' : 'CL: NONE';
     const hudGloss = this.queryAvatarElement<HTMLSpanElement>('#bsl-hud-gloss');
     if (hudGloss) {
-      hudGloss.style.background = isMakaton ? 'rgba(5,150,105,0.9)' : 'rgba(2,132,199,0.85)';
-      hudGloss.textContent = isMakaton ? 'KEY WORD: READY' : 'GLOSS: READY';
+      hudGloss.style.background = isMakaton
+        ? 'rgba(5,150,105,0.9)'
+        : isAnyAsl
+        ? 'rgba(79,70,229,0.9)'
+        : 'rgba(2,132,199,0.85)';
+      hudGloss.textContent = isMakaton
+        ? 'KEY WORD: READY'
+        : isAnyAsl
+        ? 'ASL GLOSS: READY'
+        : 'GLOSS: READY';
     }
     const hudNmf = this.queryAvatarElement('#bsl-hud-nmf');
     if (hudNmf) hudNmf.textContent = this.currentNmfText;
     const hudCl = this.queryAvatarElement<HTMLSpanElement>('#bsl-hud-cl');
     if (hudCl) {
-      hudCl.style.color = isMakaton ? '#34d399' : '#a855f7';
+      hudCl.style.color = isMakaton ? '#34d399' : isAnyAsl ? '#818cf8' : '#a855f7';
       hudCl.textContent = this.activeClassifierText;
     }
     this.updateMakatonSymbolCard(null);
@@ -1329,7 +1422,8 @@ export class NativeBslInterpreterElement extends HTMLElement {
     let baseMode: BslBaseHandMode = this.targetPose.baseHandMode || 'rest';
     if (!this.targetPose.baseHandMode) {
       const letter = this.targetPose.letter;
-      if (this.targetPose.isVowel || (letter && letter.length === 1 && letter >= 'A' && letter <= 'Z')) {
+      const isAslMode = this.grammarMode === 'asl-natural' || this.grammarMode === 'asl-fingerspell';
+      if (!isAslMode && (this.targetPose.isVowel || (letter && letter.length === 1 && letter >= 'A' && letter <= 'Z'))) {
         baseMode = (letter === 'B' || letter === 'W') ? 'mirror' : letter === 'G' ? 'base-hold' : 'vowel-board';
       } else if (!this.isIdle) {
         const wordClean = (this.targetPose.label || '').toUpperCase();
@@ -1570,9 +1664,7 @@ export class NativeBslInterpreterElement extends HTMLElement {
       pipWin.document.body.appendChild(pipHeader);
 
       pipHeader.querySelector('#pip-header-title')?.addEventListener('click', () => {
-        const nextMode: BslGrammarMode = this.grammarMode === 'makaton' ? 'bsl-natural' : 'makaton';
-        this.applyModeUI(nextMode, true);
-        setSignLanguage(nextMode === 'makaton' ? 'MAKATON' : 'BSL');
+        this.cyclePrimarySignMode();
       });
       pipHeader.querySelector('#pip-btn-pov')?.addEventListener('click', () => {
         this.toggleCameraPov();

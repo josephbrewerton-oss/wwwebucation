@@ -108,19 +108,41 @@ function palmKey(p?: BslPalmOrientation): string {
  */
 export function getShapeFingerWeights(shape?: BslHandShape): BslFingerMorphWeights {
   const s = shape || 'flat-closed';
-  const idxCurled = s === 'fist' || s === 'thumb-up' ? 1 : 0;
-  const midCurled =
-    s === 'fist' || s === 'thumb-up' || s === 'point' || s === 'point-l' || s === 'pinch' ? 1 : 0;
-  const ringCurled = midCurled || s === 'v' ? 1 : 0;
-  const pinkyCurled = ringCurled;
+  switch (s) {
+    case 'asl-f':
+      return { curl: [0, 0, 0, 0], curve: [1, 0, 0, 0] };
+    case 'asl-i':
+    case 'asl-y':
+      return { curl: [1, 1, 1, 0], curve: [0, 0, 0, 0] };
+    case 'asl-k':
+    case 'asl-r':
+      return { curl: [0, 0, 1, 1], curve: [0, 0, 0, 0] };
+    case 'asl-m':
+      return { curl: [0.85, 0.85, 0.85, 1], curve: [0.6, 0.6, 0.6, 0] };
+    case 'asl-n':
+      return { curl: [0.85, 0.85, 1, 1], curve: [0.6, 0.6, 0, 0] };
+    case 'asl-t':
+      return { curl: [1, 1, 1, 1], curve: [0, 0, 0, 0] };
+    case 'asl-w':
+      return { curl: [0, 0, 0, 1], curve: [0, 0, 0, 0] };
+    case 'asl-x':
+      return { curl: [0.25, 1, 1, 1], curve: [1, 0, 0, 0] };
+    default: {
+      const idxCurled = s === 'fist' || s === 'thumb-up' ? 1 : 0;
+      const midCurled =
+        s === 'fist' || s === 'thumb-up' || s === 'point' || s === 'point-l' || s === 'pinch' ? 1 : 0;
+      const ringCurled = midCurled || s === 'v' ? 1 : 0;
+      const pinkyCurled = ringCurled;
 
-  const isCurved = s === 'claw' || s === 'c-shape' ? 1 : 0;
-  const idxCurve = isCurved || s === 'pinch' ? 1 : 0;
+      const isCurved = s === 'claw' || s === 'c-shape' ? 1 : 0;
+      const idxCurve = isCurved || s === 'pinch' ? 1 : 0;
 
-  return {
-    curl: [idxCurled, midCurled, ringCurled, pinkyCurled],
-    curve: [idxCurve, isCurved, isCurved, isCurved],
-  };
+      return {
+        curl: [idxCurled, midCurled, ringCurled, pinkyCurled],
+        curve: [idxCurve, isCurved, isCurved, isCurved],
+      };
+    }
+  }
 }
 
 /**

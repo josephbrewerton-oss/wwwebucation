@@ -41,6 +41,8 @@ import {
   BSL_ALPHABET_POSES,
 } from './bslAlphabet';
 import { BslSign, BslSignKeyframe, BslCategory, lookupBslSign, signKeyframeToHandPose, lookupMakatonSign } from './bslLexicon';
+import { getAslLetterPoses } from './aslAlphabet';
+import { lookupAslSign } from './aslLexicon';
 import {
   resolveBslWordByMorphology,
   resolveBslNumberTimePhrase,
@@ -289,8 +291,9 @@ export function analyzeAndTransformBslGrammar(
     sentenceType = 'negation';
   }
 
-  // 1. If explicit Fingerspell mode
-  if (mode === 'fingerspell') {
+  // 1. If explicit Fingerspell mode (BANZSL 2-handed or ASL 1-handed)
+  if (mode === 'fingerspell' || mode === 'asl-fingerspell') {
+    const isAslSpell = mode === 'asl-fingerspell';
     const tokens: BslGrammarToken[] = [];
     const stream: BslHandPose[] = [];
 
@@ -306,7 +309,12 @@ export function analyzeAndTransformBslGrammar(
       });
 
       for (const char of clean) {
-        if (BSL_ALPHABET_POSES[char]) {
+        if (isAslSpell) {
+          const aslPoses = getAslLetterPoses(char);
+          if (aslPoses.length > 0) {
+            aslPoses.forEach((p) => stream.push({ ...p, baseHandMode: 'rest' }));
+          }
+        } else if (BSL_ALPHABET_POSES[char]) {
           stream.push(BSL_ALPHABET_POSES[char]);
         }
       }
@@ -319,6 +327,7 @@ export function analyzeAndTransformBslGrammar(
           targetTip: DOMINANT_REST_POSE,
           targetKnuckle: DOMINANT_REST_KNUCKLE,
           targetWrist: DOMINANT_REST_WRIST,
+          baseHandMode: 'rest',
         });
       }
     });
@@ -602,7 +611,10 @@ export function analyzeAndTransformBslGrammar(
     };
   }
 
-  // 4. Natural BSL Level 2 / Level 3 Syntactic Transformation
+  // 4. Natural BSL Level 6 / ASL (Francosign) Topic-Comment Syntactic Transformation
+  const isAsl = mode === 'asl-natural';
+  const lookupSign = isAsl ? lookupAslSign : lookupBslSign;
+
   // Parse semantic constituents:
   const timeTokens: BslGrammarToken[] = [];
   const whQuestionTokens: BslGrammarToken[] = [];
@@ -625,8 +637,8 @@ export function analyzeAndTransformBslGrammar(
   for (let i = 0; i < rawWords.length; i++) {
     const raw = rawWords[i];
 
-    // Generative Rule E: Phrase-level Number + Time/Frequency Incorporation (e.g. "3 days", "2 hours", "5 times")
-    if (i < rawWords.length - 1) {
+    // Generative Rule E (UK BSL only): Phrase-level Number + Time/Frequency Incorporation (e.g. "3 days", "2 hours", "5 times")
+    if (!isAsl && i < rawWords.length - 1) {
       const numTime = resolveBslNumberTimePhrase(raw, rawWords[i + 1]);
       if (numTime) {
         if (numTime.aspect === 'habitual') {
@@ -662,7 +674,7 @@ export function analyzeAndTransformBslGrammar(
     if (i < rawWords.length - 1) {
       const nextClean = rawWords[i + 1].toUpperCase().replace(/[^A-Z-]/g, '');
       const twoWord = `${clean} ${nextClean}`;
-      const phraseSign = lookupBslSign(twoWord);
+      const phraseSign = lookupSign(twoWord);
       if (phraseSign) {
         coreTokens.push({
           raw: `${raw} ${rawWords[i + 1]}`,
@@ -678,7 +690,7 @@ export function analyzeAndTransformBslGrammar(
 
     // Temporal markers -> extracted for timeline fronting
     if (TIME_WORDS.has(clean)) {
-      const timeSign = lookupBslSign(clean) || lookupBslSign(normalizeToBslLemma(clean));
+      const timeSign = lookupSign(clean) || lookupSign(normalizeToBslLemma(clean));
       timeTokens.push({
         originalWord: raw,
         cleanWord: clean,
@@ -692,7 +704,7 @@ export function analyzeAndTransformBslGrammar(
 
     // WH-Questions -> extracted for sentence-final positioning with furrowed eyebrows
     if (WH_QUESTION_WORDS.has(clean)) {
-      const whSign = lookupBslSign(clean);
+      const whSign = lookupSign(clean);
       whQuestionTokens.push({
         originalWord: raw,
         cleanWord: clean,
@@ -706,7 +718,7 @@ export function analyzeAndTransformBslGrammar(
 
     // Negations -> extracted for post-predicate placement with head shake
     if (NEGATION_WORDS.has(clean)) {
-      const negSign = lookupBslSign('NO') || lookupBslSign('NOT');
+      const negSign = lookupSign('NOT') || lookupSign('NO');
       negationTokens.push({
         originalWord: raw,
         cleanWord: clean,
@@ -720,7 +732,7 @@ export function analyzeAndTransformBslGrammar(
 
     // Level 6 Causal Conjunctions (BECAUSE, SINCE) -> Transpile into Rhetorical Question WHY[RHQ]
     if (clean === 'BECAUSE' || clean === 'SINCE') {
-      const whyRhqSign = lookupBslSign('WHY-RHQ');
+      const whyRhqSign = lookupSign('WHY-RHQ') || lookupSign('WHY');
       coreTokens.push({
         raw,
         clean: 'WHY-RHQ',
@@ -734,7 +746,7 @@ export function analyzeAndTransformBslGrammar(
 
     // Level 6 Conditional Markers (IF, SUPPOSE) -> Transpile into SUPPOSE with raised brows
     if (clean === 'IF' || clean === 'SUPPOSE') {
-      const supposeSign = lookupBslSign('SUPPOSE');
+      const supposeSign = lookupSign('SUPPOSE') || lookupSign('IF');
       coreTokens.push({
         raw,
         clean: 'SUPPOSE',
@@ -748,7 +760,7 @@ export function analyzeAndTransformBslGrammar(
 
     // Level 6 Consequential Markers (THEREFORE, THUS) -> Transpile into RESULT
     if (clean === 'THEREFORE' || clean === 'THUS') {
-      const resultSign = lookupBslSign('RESULT');
+      const resultSign = lookupSign('RESULT');
       coreTokens.push({
         raw,
         clean: 'RESULT',
@@ -776,7 +788,7 @@ export function analyzeAndTransformBslGrammar(
     }
 
     const lemma = normalizeToBslLemma(clean);
-    const directSign = lookupBslSign(lemma) || lookupBslSign(clean);
+    const directSign = lookupSign(lemma) || lookupSign(clean);
 
     let role: BslGrammarRole = 'topic';
     const isPronoun1 = PRONOUN_1P.has(clean);
@@ -788,8 +800,8 @@ export function analyzeAndTransformBslGrammar(
 
     // Apply UK BSL productive word-building rules (compounding, derivation+mouthing,
     // negative incorporation, automatic compound splitting, number incorporation)
-    // only when direct lexicon, classifier predicate, and directional verb lookups do not match.
-    const morphResult = !directSign && !classifierType && !isDirectionalWord
+    // strictly for UK BSL so British signs never leak into ASL mode.
+    const morphResult = !isAsl && !directSign && !classifierType && !isDirectionalWord
       ? resolveBslWordByMorphology(clean)
       : null;
     const sign = directSign || morphResult?.sign || null;
@@ -1005,7 +1017,7 @@ export function analyzeAndTransformBslGrammar(
       cleanWord: 'WHY-RHQ',
       gloss: 'WHY[RHQ]',
       role: 'rhq',
-      sign: rhqTok.sign || lookupBslSign('WHY-RHQ') || undefined,
+      sign: rhqTok.sign || lookupSign('WHY-RHQ') || lookupSign('WHY') || undefined,
       nmf: {
         eyebrows: 'raised',
         headTilt: 'tilt-right',
@@ -1045,7 +1057,7 @@ export function analyzeAndTransformBslGrammar(
       cleanWord: 'SUPPOSE',
       gloss: 'SUPPOSE',
       role: 'conditional',
-      sign: condTok?.sign || lookupBslSign('SUPPOSE') || undefined,
+      sign: condTok?.sign || lookupSign('SUPPOSE') || lookupSign('IF') || undefined,
       nmf: {
         eyebrows: 'raised',
         headTilt: 'tilt-left',
@@ -1276,10 +1288,19 @@ export function analyzeAndTransformBslGrammar(
           stream.push(pose);
         });
       } else {
-        // 2. Un-lexiconed word without spatial proform: fallback to BANZSL manual fingerspelling
+        // 2. Un-lexiconed word without spatial proform: fallback to manual fingerspelling
+        //    (ASL 1-handed Francosign alphabet when in ASL mode; BANZSL 2-handed alphabet in BSL mode)
         tok.isFingerspelled = true;
         for (const char of tok.cleanWord) {
-          if (BSL_ALPHABET_POSES[char]) {
+          if (isAsl) {
+            const aslPoses = getAslLetterPoses(char);
+            for (const basePose of aslPoses) {
+              const pose = { ...basePose, baseHandMode: 'rest' as BslBaseHandMode };
+              if (tok.nmf) pose.nmf = tok.nmf;
+              if (tok.buoy) pose.buoy = tok.buoy;
+              stream.push(pose);
+            }
+          } else if (BSL_ALPHABET_POSES[char]) {
             const pose = { ...BSL_ALPHABET_POSES[char] };
             if (tok.nmf) pose.nmf = tok.nmf;
             if (tok.buoy) pose.buoy = tok.buoy;

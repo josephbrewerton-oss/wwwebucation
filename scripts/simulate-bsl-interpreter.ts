@@ -21,8 +21,18 @@ import {
   decomposeTextToBslStream,
   interpolatePoint3D,
   project3DToSvg,
+  solveHandKinematics,
+  BslHandShape,
   Point3D,
 } from '../src/utils/bslAlphabet';
+import { ASL_ALPHABET_POSES, getAslLetterPoses } from '../src/utils/aslAlphabet';
+import {
+  ensureAslLexiconLoaded,
+  isAslLexiconLoaded,
+  getAllAslSigns,
+  lookupAslSign,
+} from '../src/utils/aslLexicon';
+import { getMakatonSymbolPictogram } from '../src/components/bsl/bslMakatonSymbols';
 import {
   buildVerifiedNanoBslAnalysis,
   isNanoBslEnhancementReady,
@@ -887,11 +897,11 @@ const makDiscourse = analyzeAndTransformBslGrammar(diffSentence2, 'makaton');
 
 assert(bslDiscourse.tokens.some((t) => t.role === 'rhq' && t.cleanWord === 'WHY-RHQ'),
   "BSL Level 6 transforms 'because' into [RHQ] WHY-RHQ");
-assert(lookupMakatonSign('WHY-RHQ') === null && lookupMakatonSign('WANT') === null && lookupMakatonSign('UNDERSTAND') === null,
-  'lookupMakatonSign strictly rejects non-Makaton BSL discourse operators and secondary verbs');
+assert(lookupMakatonSign('WHY-RHQ') === null && lookupMakatonSign('SUPPOSE') === null && lookupMakatonSign('UNDERSTAND') === null,
+  'lookupMakatonSign strictly rejects non-Makaton BSL discourse operators and abstract secondary verbs');
 const makDiscourseSigned = makDiscourse.tokens.filter((t) => t.sign).map((t) => t.cleanWord);
-assert(makDiscourseSigned.length === 2 && makDiscourseSigned[0] === 'PUPIL' && makDiscourseSigned[1] === 'EAT',
-  `Makaton filters sentence strictly down to Core Key Words [PUPIL, EAT] (got ${makDiscourseSigned.join(', ')})`);
+assert(makDiscourseSigned.length === 3 && makDiscourseSigned[0] === 'PUPIL' && makDiscourseSigned[1] === 'WANTS' && makDiscourseSigned[2] === 'EAT',
+  `Makaton filters sentence strictly down to Core Key Words [PUPIL, WANTS, EAT] (got ${makDiscourseSigned.join(', ')})`);
 
 const diffSentence3 = 'Hello Joseph';
 const bslName = analyzeAndTransformBslGrammar(diffSentence3, 'bsl-natural');
@@ -1699,15 +1709,207 @@ assert(
   `End-to-end generative BSL sentence (timeline fronting + agent + instrument, 0 fingerspelling): ${numTimeUtterance.glossSequence}`
 );
 
-console.log(`\n==================================================`);
-console.log(`Results: ${passedTests} passed, ${failedTests} failed.`);
-console.log(`==================================================\n`);
+// ---------------------------------------------------------
+// Test 25: Authentic ASL Support (1-Hand A–Z, J/Z Trajectories, 10 ASL Handshapes, Lazy Lexicon & Grammar)
+// ---------------------------------------------------------
+async function runAsyncSuitesAndFinish() {
+  console.log('\n25. Testing Authentic ASL (Francosign) Alphabet, Handshapes, Lazy Lexicon & Grammar:');
 
-if (failedTests > 0) {
-  process.exit(1);
-} else {
-  console.log('🎉 All BSL In-Vision Interpreter Invariants & Level 6 Turn 2 Verified!');
-  process.exit(0);
+  // 25a. Complete 26-letter 1-handed ASL alphabet + dynamic J/Z trajectories
+  const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('');
+  const allAslLettersPresent = alphabet.every(
+    (ch) => Boolean(ASL_ALPHABET_POSES[ch]) && ASL_ALPHABET_POSES[ch].baseHandMode === 'rest'
+  );
+  assert(allAslLettersPresent, 'All 26 one-handed ASL A–Z alphabet poses present with resting non-dominant hand');
+
+  const jPoses = getAslLetterPoses('J');
+  const zPoses = getAslLetterPoses('Z');
+  assert(
+    jPoses.length === 2 && zPoses.length === 3,
+    `Dynamic ASL fingerspelling trajectories verified (J=${jPoses.length} poses, Z=${zPoses.length} poses)`
+  );
+
+  // 25b. All 10 new ASL-specific handshapes solve cleanly with finite 3D joint coordinates & smooth morphing
+  const newAslShapes: BslHandShape[] = [
+    'asl-f', 'asl-i', 'asl-y', 'asl-k', 'asl-m', 'asl-n', 'asl-r', 'asl-t', 'asl-w', 'asl-x',
+  ];
+  let aslShapesValid = true;
+  for (const sh of newAslShapes) {
+    const geom = solveHandKinematics(
+      { x: 24, y: 12, z: 16 },
+      { x: 24, y: -14, z: 16 },
+      { x: 24, y: -38, z: 16 },
+      sh,
+      'out'
+    );
+    const morph = solveBlendedHandKinematics(
+      { x: 24, y: 12, z: 16 },
+      { x: 24, y: -14, z: 16 },
+      { x: 24, y: -38, z: 16 },
+      'flat-closed',
+      sh,
+      'in',
+      'out',
+      0.5
+    );
+    const handPts = [
+      geom.wrist,
+      geom.palm,
+      geom.knuckleIndex,
+      geom.tipIndex,
+      geom.kMid,
+      geom.tipMid,
+      geom.kRing,
+      geom.tipRing,
+      geom.kPinky,
+      geom.tipPinky,
+      geom.thumbBase,
+      geom.thumbKnuckle,
+      geom.thumbTip,
+      geom.forearm,
+      geom.palmNormal,
+    ];
+    const allFinite =
+      geom.shape === sh &&
+      handPts.every((p) => Number.isFinite(p.x) && Number.isFinite(p.y) && Number.isFinite(p.z)) &&
+      Number.isFinite(morph.palmNormal.x) &&
+      Number.isFinite(morph.palmNormal.y) &&
+      Number.isFinite(morph.palmNormal.z);
+    if (!allFinite) {
+      aslShapesValid = false;
+      break;
+    }
+  }
+  assert(aslShapesValid, `All ${newAslShapes.length} ASL-specific handshapes solve & morph cleanly with finite 3D coordinates`);
+
+  // 25c. Strictly lazy ASL lexicon loading (not preloaded at boot) & corpus quality invariants
+  assert(!isAslLexiconLoaded(), 'ASL lexicon stays unloaded until explicitly activated (0 KB initial boot)');
+  const loadedAsl = await ensureAslLexiconLoaded();
+  const aslSigns = getAllAslSigns();
+  assert(loadedAsl && isAslLexiconLoaded() && aslSigns.length >= 80, `Lazy ASL lexicon hydrated on demand (${aslSigns.length} authentic ASL signs)`);
+
+  let aslMissingShapeOrPalm = 0;
+  const aslFrozen: string[] = [];
+  const aslAliasCollisions: string[] = [];
+  const aslCanonical = new Map<string, string>();
+  const aslAliases = new Map<string, string>();
+  for (const s of aslSigns) aslCanonical.set(s.word.toUpperCase(), s.id);
+  for (const s of aslSigns) {
+    for (const kf of s.keyframes) {
+      if (!kf.shape || !kf.palm) aslMissingShapeOrPalm++;
+    }
+    if (s.keyframes.length >= 2) {
+      let moved = false;
+      for (let i = 1; i < s.keyframes.length; i++) {
+        const a = s.keyframes[i - 1];
+        const b = s.keyframes[i];
+        const d =
+          Math.hypot(b.targetTip.x - a.targetTip.x, b.targetTip.y - a.targetTip.y, b.targetTip.z - a.targetTip.z) +
+          Math.hypot(b.targetWrist.x - a.targetWrist.x, b.targetWrist.y - a.targetWrist.y, b.targetWrist.z - a.targetWrist.z);
+        if (d > 0.5 || a.shape !== b.shape || a.palm !== b.palm || a.baseHandMode !== b.baseHandMode) {
+          moved = true;
+          break;
+        }
+      }
+      if (!moved) aslFrozen.push(s.id);
+    }
+    for (const al of s.aliases || []) {
+      const up = al.toUpperCase();
+      const canOwner = aslCanonical.get(up);
+      if (canOwner && canOwner !== s.id) aslAliasCollisions.push(`${s.id}:${up}->${canOwner}`);
+      const prevOwner = aslAliases.get(up);
+      if (prevOwner && prevOwner !== s.id) aslAliasCollisions.push(`${s.id}:${up}<->${prevOwner}`);
+      else aslAliases.set(up, s.id);
+    }
+  }
+  assert(aslMissingShapeOrPalm === 0, `100% explicit :shape and :palm across all ${aslSigns.length} ASL signs`);
+  assert(aslFrozen.length === 0, `Zero frozen multi-keyframe signs in ASL corpus (frozen=${aslFrozen.join(',') || 'none'})`);
+  assert(aslAliasCollisions.length === 0, `Zero alias collisions in ASL corpus (collisions=${aslAliasCollisions.length})`);
+
+  // 25d. ASL Natural OSV grammar, authentic ASL sign lookup, one-handed fallback & Nano bypass
+  const aslWater = lookupAslSign('WATER');
+  assert(
+    Boolean(aslWater && aslWater.keyframes.some((kf) => kf.shape === 'asl-w')),
+    'ASL WATER uses authentic W-handshape at chin (distinct from UK BSL)'
+  );
+  const aslSentence = analyzeAndTransformBslGrammar('Tomorrow I learn science', 'asl-natural');
+  assert(
+    aslSentence.tokens[0]?.role === 'time' &&
+      aslSentence.tokens.every((t) => !t.isFingerspelled) &&
+      aslSentence.stream.length > 0,
+    `ASL Natural OSV sentence fronts time marker and resolves authentic ASL signs: ${aslSentence.glossSequence}`
+  );
+  const aslSpell = analyzeAndTransformBslGrammar('JAZZ', 'asl-fingerspell');
+  assert(
+    aslSpell.stream.length === 9 && aslSpell.stream.every((p) => p.baseHandMode === 'rest'),
+    `ASL 1-handed fingerspelling expands J (2) + A (1) + Z (3) + Z (3) = 9 poses with resting base hand (actual=${aslSpell.stream.length})`
+  );
+  const aslFallback = analyzeAndTransformBslGrammar('Quark', 'asl-natural');
+  assert(
+    aslFallback.tokens.some((t) => t.isFingerspelled) &&
+      aslFallback.stream.length >= 5 &&
+      aslFallback.stream.every((p) => p.baseHandMode === 'rest'),
+    'Un-lexiconed ASL words fall back strictly to 1-handed ASL fingerspelling (never 2-handed BSL)'
+  );
+  assert(
+    !shouldEnhanceBslWithNano('Tomorrow I learn science', 'asl-natural', aslSentence) &&
+      !shouldEnhanceBslWithNano('JAZZ', 'asl-fingerspell', aslSpell),
+    'BSL Gemini Nano enhancer cleanly skips ASL modes so UK BSL signs never overwrite ASL'
+  );
+
+  // ---------------------------------------------------------
+  // Test 26: Expanded Makaton Stages 1–6 Everyday Vocabulary & Licence-Safe SVG Concept Pictograms
+  // ---------------------------------------------------------
+  console.log('\n26. Testing Expanded Makaton Core Vocabulary (Stages 1–6) & SVG Pictogram Coverage:');
+
+  const sampleEverydayMakaton = [
+    // Colours
+    'RED', 'BLUE', 'YELLOW', 'GREEN', 'ORANGE', 'BLACK', 'WHITE', 'PINK', 'PURPLE', 'BROWN',
+    // Animals
+    'DOG', 'CAT', 'BIRD', 'FISH', 'FROG', 'DUCK', 'HORSE', 'COW', 'SHEEP', 'PIG',
+    // Body parts
+    'HEAD', 'EYE', 'EAR', 'NOSE', 'MOUTH', 'HAND', 'HEART', 'FOOT',
+    // Feelings & sensory
+    'HAPPY', 'SAD', 'ANGRY', 'SCARED', 'TIRED', 'EXCITED', 'HUNGRY', 'HURT', 'SICK', 'QUIET', 'LOUD', 'DIRTY',
+    // Food, clothes, home & transport
+    'APPLE', 'MILK', 'CAKE', 'BISCUIT', 'BREAD', 'CHAIR', 'TABLE', 'COAT', 'SHOE', 'HAT', 'CAR', 'BUS', 'TREE', 'FLOWER', 'TOY',
+    // Everyday actions & weather
+    'COME', 'RUN', 'JUMP', 'OPEN', 'CLOSE', 'TAKE', 'SHARE', 'TURN', 'COLD', 'WIND', 'SNOW', 'CLOUD',
+  ];
+
+  const missingMakatonSigns = sampleEverydayMakaton.filter((w) => !lookupMakatonSign(w));
+  assert(
+    missingMakatonSigns.length === 0,
+    `All ${sampleEverydayMakaton.length} everyday Makaton Stages 1–6 core words resolve to verified UK BSL Makaton signs (missing=${missingMakatonSigns.join(',') || 'none'})`
+  );
+
+  const genericFallbackMarker = '<rect x="7" y="7" width="22" height="22" rx="5"';
+  const genericPictogramWords = sampleEverydayMakaton.filter((w) => getMakatonSymbolPictogram(w).includes(genericFallbackMarker));
+  assert(
+    genericPictogramWords.length === 0,
+    `All ${sampleEverydayMakaton.length} everyday Makaton core words render bespoke licence-safe SVG pictograms (genericFallbacks=${genericPictogramWords.join(',') || 'none'})`
+  );
+
+  const makEverydayUtterance = analyzeAndTransformBslGrammar('The happy dog runs in the snow', 'makaton');
+  assert(
+    makEverydayUtterance.tokens.filter((t) => t.makatonStage !== undefined).length >= 4 &&
+      makEverydayUtterance.tokens.every((t) => !t.isFingerspelled),
+    `Makaton everyday sentence resolves Stage 1–6 key words cleanly with 0 fingerspelling: ${makEverydayUtterance.glossSequence}`
+  );
+
+  console.log(`\n==================================================`);
+  console.log(`Results: ${passedTests} passed, ${failedTests} failed.`);
+  console.log(`==================================================\n`);
+
+  if (failedTests > 0) {
+    process.exit(1);
+  } else {
+    console.log('🎉 All BSL, Makaton & ASL In-Vision Interpreter Invariants Verified!');
+    process.exit(0);
+  }
 }
+
+void runAsyncSuitesAndFinish();
+
 
 

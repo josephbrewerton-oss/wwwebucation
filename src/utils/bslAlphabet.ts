@@ -54,7 +54,17 @@ export type BslHandShape =
   | 'v'
   | 'c-shape'
   | 'pinch'
-  | 'thumb-up';
+  | 'thumb-up'
+  | 'asl-f'
+  | 'asl-i'
+  | 'asl-y'
+  | 'asl-k'
+  | 'asl-m'
+  | 'asl-n'
+  | 'asl-r'
+  | 'asl-t'
+  | 'asl-w'
+  | 'asl-x';
 
 export type BslPalmOrientation = 'in' | 'out' | 'down' | 'up' | 'side' | 'lateral' | Point3D | [number, number, number];
 
@@ -1039,6 +1049,224 @@ export function solveHandKinematics(
         x: kRing.x - ufx * 2,
         y: kRing.y - ufy * 2,
         z: kRing.z + 8,
+      };
+      break;
+
+    case 'asl-f':
+      // ASL F-hand (OK circle): thumb + index pinch together, middle/ring/pinky extended & splayed
+      tipIndex = {
+        x: k.x + ufx * 11 - ulx * 4 - unormX * 10,
+        y: k.y + ufy * 11 - uly * 4 - unormY * 10,
+        z: k.z + ufz * 11 - unormZ * 10,
+      };
+      thumbTip = {
+        x: tipIndex.x + 1,
+        y: tipIndex.y + 1,
+        z: tipIndex.z + 1,
+      };
+      tipMid = {
+        x: kMid.x + ufx * 27 - ulx * 1,
+        y: kMid.y + ufy * 27 - uly * 1,
+        z: kMid.z + ufz * 27,
+      };
+      tipRing = {
+        x: kRing.x + ufx * 25 + ulx * 5,
+        y: kRing.y + ufy * 25 + uly * 5,
+        z: kRing.z + ufz * 25,
+      };
+      tipPinky = {
+        x: kPinky.x + ufx * 21 + ulx * 11,
+        y: kPinky.y + ufy * 21 + uly * 11,
+        z: kPinky.z + ufz * 21,
+      };
+      break;
+
+    case 'asl-i':
+      // ASL I-hand: pinky extended straight up, index/middle/ring curled, thumb across front
+      tipIndex = {
+        x: palm.x - ulx * 3 - ufx * 4,
+        y: palm.y - uly * 3 - ufy * 4,
+        z: palm.z + 8,
+      };
+      tipMid = tipMidCurled;
+      tipRing = tipRingCurled;
+      tipPinky = {
+        x: kPinky.x + ufx * 23 + ulx * 3,
+        y: kPinky.y + ufy * 23 + uly * 3,
+        z: kPinky.z + ufz * 23,
+      };
+      thumbTip = {
+        x: kMid.x + ulx * 2 + ufx * 2,
+        y: kMid.y + uly * 2 + ufy * 2,
+        z: kMid.z + 9,
+      };
+      break;
+
+    case 'asl-y':
+      // ASL Y-hand: thumb and pinky extended wide, index/middle/ring tightly curled
+      tipIndex = {
+        x: palm.x - ulx * 3 - ufx * 4,
+        y: palm.y - uly * 3 - ufy * 4,
+        z: palm.z + 8,
+      };
+      tipMid = tipMidCurled;
+      tipRing = tipRingCurled;
+      tipPinky = {
+        x: kPinky.x + ufx * 22 + ulx * 12,
+        y: kPinky.y + ufy * 22 + uly * 12,
+        z: kPinky.z + ufz * 22,
+      };
+      thumbTip = {
+        x: thumbKnuckle.x + ufx * 10 - ulx * 18,
+        y: thumbKnuckle.y + ufy * 10 - uly * 18,
+        z: thumbKnuckle.z + 8,
+      };
+      break;
+
+    case 'asl-k':
+      // ASL K-hand: index straight up, middle angled forward, thumb tucked between index & middle
+      tipIndex = {
+        x: k.x + ufx * 26 - ulx * 2,
+        y: k.y + ufy * 26 - uly * 2,
+        z: k.z + ufz * 26,
+      };
+      tipMid = {
+        x: kMid.x + ufx * 18 + ulx * 3 - unormX * 14,
+        y: kMid.y + ufy * 18 + uly * 3 - unormY * 14,
+        z: kMid.z + ufz * 18 - unormZ * 14,
+      };
+      tipRing = tipRingCurled;
+      tipPinky = tipPinkyCurled;
+      thumbTip = {
+        x: kMid.x + ufx * 8 - ulx * 2 - unormX * 4,
+        y: kMid.y + ufy * 8 - uly * 2 - unormY * 4,
+        z: kMid.z + ufz * 8 + 4,
+      };
+      break;
+
+    case 'asl-m':
+      // ASL M-hand: 3 fingers (index/mid/ring) draped cleanly over tucked thumb
+      tipIndex = {
+        x: palm.x - ulx * 3 + ufx * 2 - unormX * 6,
+        y: palm.y - uly * 3 + ufy * 2 - unormY * 6,
+        z: palm.z + 10,
+      };
+      tipMid = {
+        x: palm.x + ulx * 1 + ufx * 2 - unormX * 6,
+        y: palm.y + uly * 1 + ufy * 2 - unormY * 6,
+        z: palm.z + 10,
+      };
+      tipRing = {
+        x: palm.x + ulx * 5 + ufx * 1 - unormX * 6,
+        y: palm.y + uly * 5 + ufy * 1 - unormY * 6,
+        z: palm.z + 10,
+      };
+      tipPinky = tipPinkyCurled;
+      thumbTip = {
+        x: kPinky.x - ulx * 2 + ufx * 1,
+        y: kPinky.y - uly * 2 + ufy * 1,
+        z: kPinky.z + 6,
+      };
+      break;
+
+    case 'asl-n':
+      // ASL N-hand: 2 fingers (index/mid) draped over tucked thumb
+      tipIndex = {
+        x: palm.x - ulx * 3 + ufx * 2 - unormX * 6,
+        y: palm.y - uly * 3 + ufy * 2 - unormY * 6,
+        z: palm.z + 10,
+      };
+      tipMid = {
+        x: palm.x + ulx * 2 + ufx * 2 - unormX * 6,
+        y: palm.y + uly * 2 + ufy * 2 - unormY * 6,
+        z: palm.z + 10,
+      };
+      tipRing = tipRingCurled;
+      tipPinky = tipPinkyCurled;
+      thumbTip = {
+        x: kRing.x - ulx * 2 + ufx * 1,
+        y: kRing.y - uly * 2 + ufy * 1,
+        z: kRing.z + 7,
+      };
+      break;
+
+    case 'asl-r':
+      // ASL R-hand: index & middle extended and crossed tightly over each other
+      tipIndex = {
+        x: k.x + ufx * 25 + ulx * 4,
+        y: k.y + ufy * 25 + uly * 4,
+        z: k.z + ufz * 25 + 2,
+      };
+      tipMid = {
+        x: kMid.x + ufx * 25 - ulx * 4,
+        y: kMid.y + ufy * 25 - uly * 4,
+        z: kMid.z + ufz * 25 - 1,
+      };
+      tipRing = tipRingCurled;
+      tipPinky = tipPinkyCurled;
+      thumbTip = {
+        x: kRing.x - ufx * 2,
+        y: kRing.y - ufy * 2,
+        z: kRing.z + 8,
+      };
+      break;
+
+    case 'asl-t':
+      // ASL T-hand: fist with thumb tip peeking cleanly between index and middle fingers
+      tipIndex = {
+        x: palm.x - ulx * 4 - ufx * 2,
+        y: palm.y - uly * 4 - ufy * 2,
+        z: palm.z + 9,
+      };
+      tipMid = tipMidCurled;
+      tipRing = tipRingCurled;
+      tipPinky = tipPinkyCurled;
+      thumbTip = {
+        x: k.x + ulx * 3 + ufx * 6 - unormX * 4,
+        y: k.y + uly * 3 + ufy * 6 - unormY * 4,
+        z: k.z + 11,
+      };
+      break;
+
+    case 'asl-w':
+      // ASL W-hand (3-finger fan): index, middle, ring extended & splayed; pinky curled under thumb
+      tipIndex = {
+        x: k.x + ufx * 25 - ulx * 7,
+        y: k.y + ufy * 25 - uly * 7,
+        z: k.z + ufz * 25,
+      };
+      tipMid = {
+        x: kMid.x + ufx * 27,
+        y: kMid.y + ufy * 27,
+        z: kMid.z + ufz * 27,
+      };
+      tipRing = {
+        x: kRing.x + ufx * 25 + ulx * 7,
+        y: kRing.y + ufy * 25 + uly * 7,
+        z: kRing.z + ufz * 25,
+      };
+      tipPinky = tipPinkyCurled;
+      thumbTip = {
+        x: kPinky.x - ulx * 2 - ufx * 1,
+        y: kPinky.y - uly * 2 - ufy * 1,
+        z: kPinky.z + 9,
+      };
+      break;
+
+    case 'asl-x':
+      // ASL X-hand (hooked index): index bent in a crisp hook, middle/ring/pinky curled
+      tipIndex = {
+        x: k.x + ufx * 12 - unormX * 14,
+        y: k.y + ufy * 12 - unormY * 14,
+        z: k.z + ufz * 12 - unormZ * 14,
+      };
+      tipMid = tipMidCurled;
+      tipRing = tipRingCurled;
+      tipPinky = tipPinkyCurled;
+      thumbTip = {
+        x: kMid.x - ulx * 2 + ufx * 1,
+        y: kMid.y - uly * 2 + ufy * 1,
+        z: kMid.z + 8,
       };
       break;
 
