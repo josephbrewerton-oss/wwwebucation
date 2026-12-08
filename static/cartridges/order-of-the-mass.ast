@@ -1,7 +1,7 @@
 ;; Cartridge: The Order of the Holy Mass: Source & Summit of Catholic Life (order-of-the-mass)
 ;; Stage: CATHOLIC LIFE | Mode: Sim | Skills: declarative-gestures
 ;; Remix: vars=[massPart, elevationHeight, sanctuaryLampGlow] | checkpoints=2 | zero-js .astb compatible
-(:scene :id "order-of-the-mass" :type "Sim" :oak-id "OAK-KS2-RE-016" :oak-unit "ks2-re-catholic-order-of-mass" :title "The Order of the Holy Mass: Source & Summit of Catholic Life" :stage "CATHOLIC LIFE" :duration 28.0
+(:scene :id "order-of-the-mass" :type "Sim" :oak-id "OAK-KS2-RE-016" :oak-unit "ks2-re-catholic-order-of-mass" :title "The Order of the Holy Mass: Source & Summit of Catholic Life" :stage "CATHOLIC LIFE" :duration 36.0
   (:vars (
     (:var :name "massPart" :val 3.0 :min 1.0 :max 4.0 :step 1.0 :label "Part of Holy Mass (1: Introductory, 2: Word, 3: Eucharist, 4: Concluding)")
     (:var :name "elevationHeight" :val 1.0 :min 0.0 :max 1.5 :step 0.1 :label "Elevation Height of Host & Chalice")
@@ -25,12 +25,12 @@
   ))
 
   (:subtitles (
-    (:start 0.0 :end 4.5 :text "The Holy Sacrifice of the Mass is the source and summit of the entire Christian life, uniting heaven and earth.")
-    (:start 4.5 :end 9.0 :text "In the Introductory Rites, we gather as one family, begin in the Name of the Trinity, and pray 'Kyrie Eleison' (Lord have mercy).")
-    (:start 9.0 :end 14.0 :text "In the Liturgy of the Word, God speaks living truth to us through the Old Testament, Psalms, Epistles, and the Holy Gospel.")
-    (:start 14.0 :end 19.5 :text "In the Liturgy of the Eucharist, bread and wine are offered. Through the Epiclesis and Words of Consecration, they truly become the Body and Blood of Christ.")
-    (:start 19.5 :end 24.5 :text "The Priest elevates the Consecrated Host and Chalice as altar bells chime, and we respond with 'The Great Amen'.")
-    (:start 24.5 :end 28.0 :text "Fed by Christ in Holy Communion, we receive the Final Blessing and are sent forth: 'Ite, missa est' — go announce the Gospel of the Lord!")
+    (:start 0.0 :end 5.5 :text "The Holy Sacrifice of the Mass is the source and summit of the entire Christian life, uniting heaven and earth.")
+    (:start 5.5 :end 11.5 :text "In the Introductory Rites, we gather as one family, begin in the Name of the Trinity, and pray 'Kyrie Eleison' (Lord have mercy).")
+    (:start 11.5 :end 17.5 :text "In the Liturgy of the Word, God speaks living truth to us through the Old Testament, Psalms, Epistles, and the Holy Gospel.")
+    (:start 17.5 :end 24.5 :text "In the Liturgy of the Eucharist, bread and wine are offered. Through the Epiclesis and Words of Consecration, they truly become the Body and Blood of Christ.")
+    (:start 24.5 :end 30.5 :text "The Priest elevates the Consecrated Host and Chalice as altar bells chime, and we respond with 'The Great Amen'.")
+    (:start 30.5 :end 36.0 :text "Fed by Christ in Holy Communion, we receive the Final Blessing and are sent forth: 'Ite, missa est' — go announce the Gospel of the Lord!")
   ))
 
   (:interactive (
@@ -65,8 +65,8 @@
     (:target "#elevation-host-chalice" :attr "transform" :expr "(str 'translate(400, ' (- 160 (* 50 (or elevationHeight 1.0))) ')')")
     (:target "#host-divine-radiance" :attr "opacity" :expr "(+ 0.45 (* 0.35 (sin (* t 3.0))))")
 
-    ;; Bottom Slider Knob track translation (180px, 328px, 477px, 625px)
-    (:target "#mass-parts-knob" :attr "transform" :expr "(str 'translate(' (+ 180 (* (- (or massPart 3.0) 1.0) 148.33)) ', 0)')")
+    ;; Bottom Active Underline Indicator (201px, 336px, 471px, 602px)
+    (:target "#mass-parts-knob" :attr "transform" :expr "(str 'translate(' (+ 201 (* (- (or massPart 3.0) 1.0) 134)) ', 0)')")
 
     ;; HUD Badge Title
     (:target "#mass-part-heading" :attr "textContent" :expr "(cond ((= (round (or massPart 3)) 1) '1. INTRODUCTORY RITES') ((= (round (or massPart 3)) 2) '2. LITURGY OF THE WORD') ((= (round (or massPart 3)) 3) '3. LITURGY OF THE EUCHARIST') (else '4. CONCLUDING RITES'))")

@@ -1,19 +1,23 @@
 ;; Cartridge: Solemn Eucharistic Procession: Liturgical Film & Sacred Vectors (eucharistic-procession-film)
 ;; Stage: CATHOLIC LIFE | Mode: Film | Skills: declarative-gestures
-;; Remix: vars=[incenseSwirl, monstranceGlow, cameraSpotlight] | checkpoints=2 | zero-js .astb compatible
-(:scene :id "eucharistic-procession-film" :type "Film" :oak-id "OAK-KS2-RE-018" :oak-unit "ks2-re-catholic-eucharistic-procession" :video "/media/eucharistic-procession.mp4" :video-fit "contain" :title "Solemn Eucharistic Procession: Liturgical Film & Sacred Vectors" :stage "CATHOLIC LIFE" :duration 26.0
+;; Remix: vars=[incenseSwirl, monstranceGlow, cameraSpotlight, activeNote] | checkpoints=2 | zero-js .astb compatible
+(:scene :id "eucharistic-procession-film" :type "Film" :oak-id "OAK-KS2-RE-018" :oak-unit "ks2-re-catholic-eucharistic-procession" :title "Solemn Eucharistic Procession: Liturgical Film & Sacred Vectors" :stage "CATHOLIC LIFE" :duration 48.0
   (:vars (
     (:var :name "incenseSwirl" :val 1.0 :min 0.2 :max 2.0 :step 0.2 :label "Censer Smoke Diffusion")
-    (:var :name "monstranceGlow" :val 0.85 :min 0.2 :max 1.5 :step 0.1 :label "Eucharistic Halo Radiance")
-    (:var :name "cameraSpotlight" :val 1.0 :min 0.0 :max 1.0 :step 1.0 :label "Pedagogical Vector Overlay")
+    (:var :name "monstranceGlow" :val 0.95 :min 0.2 :max 1.5 :step 0.1 :label "Eucharistic Halo Radiance")
+    (:var :name "cameraSpotlight" :val 1.0 :min 0.0 :max 1.0 :step 1.0 :label "Show Liturgical Labels")
+    (:var :name "activeNote" :val "Tap any golden label above to explore the sacred vessels and symbols of the procession." :label "Selected Liturgical Symbol")
   ))
   (:inputs (
     (:slider :var "incenseSwirl" :label "Thurible Incense Cloud" :min 0.2 :max 2.0 :step 0.2)
     (:slider :var "monstranceGlow" :label "Blessed Sacrament Radiance" :min 0.2 :max 1.5 :step 0.1)
-    (:switch :var "cameraSpotlight" :label "Show Vector HUD Annotations")
+    (:switch :var "cameraSpotlight" :label "Show Liturgical Labels")
   ))
   (:gestures (
-    (:draggable :target "#film-interactive-probe" :axis "xy" :min 80 :max 720)
+    (:clickable :target "#hotspot-canopy" :set-var "activeNote" :from-attr "data-info" :speak-attr "data-info" :tone "523.25")
+    (:clickable :target "#hotspot-thurible" :set-var "activeNote" :from-attr "data-info" :speak-attr "data-info" :tone "587.33")
+    (:clickable :target "#hotspot-monstrance" :set-var "activeNote" :from-attr "data-info" :speak-attr "data-info" :tone "659.25")
+    (:clickable :target "#hotspot-veil" :set-var "activeNote" :from-attr "data-info" :speak-attr "data-info" :tone "783.99")
   ))
   (:subtitles (
     (:start 0.00 :end 0.25 :en "Solemn Eucharistic Procession: The Blessed Sacrament is borne triumphantly through the sanctuary under an embroidered silk canopy (Ombrellino / Baldachinum)." :es "Solemne Procesión Eucarística: El Santísimo Sacramento es llevado triunfalmente bajo el palio de seda bordada." :la "Processio Solemnis: Pange, lingua, gloriosi Corporis mysterium, Sanguinisque pretiosi, quem in mundi pretium effudit Rex gentium.")
@@ -30,7 +34,7 @@
   (:interactive (
     (:checkpoint :t 0.35
       :prompt "Why does the priest wear the silk Humeral Veil when raising the Monstrance for Eucharistic Benediction?"
-      :options ("To signify that it is Christ Himself blessing the people, not the human priest using his bare hands" "To keep his hands warm in cold stone stone churches" "As a sign of apostolic mourning" "To prevent fingerprints on the polished gold stem")
+      :options ("To signify that it is Christ Himself blessing the people, not the human priest using his bare hands" "To keep his hands warm in cold stone churches" "As a sign of apostolic mourning" "To prevent fingerprints on the polished gold stem")
       :answer 0
       :explanation "Under Roman Rite liturgical rubrics, the priest covers his hands with the humeral veil so that the faithful look past the human minister and receive the blessing directly from Christ Jesus present in the Blessed Sacrament.")
     (:checkpoint :t 0.75
@@ -40,12 +44,38 @@
       :explanation "St. Thomas Aquinas composed 'Pange Lingua' at the request of Pope Urban IV in 1264 for the newly instituted Solemnity of Corpus Christi. The last two stanzas form the beloved Eucharistic hymn 'Tantum Ergo'.")
   ))
   (:bindings (
-    (:target "#film-monstrance-halo" :attr "r" :expr "(+ 55 (* (sin (* t PI 6)) 12 (or monstranceGlow 0.85)))")
-    (:target "#film-monstrance-halo" :attr "opacity" :expr "(* (+ 0.65 (* (sin (* t 14)) 0.18)) (or monstranceGlow 0.85))")
-    (:target "#film-incense-stream-1" :attr "transform" :expr "(str 'translate(' (* (sin (* t PI 8)) 20 (or incenseSwirl 1.0)) ', ' (* (- 0 t) 30) ')')")
-    (:target "#film-incense-stream-1" :attr "opacity" :expr "(* (+ 0.45 (* (cos (* t 10)) 0.2)) (or incenseSwirl 1.0))")
-    (:target "#film-incense-stream-2" :attr "transform" :expr "(str 'translate(' (* (- 0 (sin (+ (* t PI 8) 0.5))) 28 (or incenseSwirl 1.0)) ', ' (* (- 0 t) 45) ')')")
-    (:target "#film-hud-group" :attr "opacity" :expr "(if (= cameraSpotlight 0) 0 0.95)")
+    ;; Act 1 & 2: Procession glides reverently along the nave toward the High Altar, then crossfades into Sanctuary Adoration
+    (:target "#procession-march-group" :attr "opacity" :expr "(- 1.0 (smoothstep 0.46 0.56 t))")
+    (:target "#procession-march-mover" :attr "transform" :expr "(str 'translate(' (lerp -25 185 (smoothstep 0.0 0.52 t)) ', ' (* (abs (sin (* t PI 22))) -2.5) ')')")
+    (:target "#proc-monstrance-halo" :attr "r" :expr "(+ 22 (* (sin (* t PI 10)) 5 (or monstranceGlow 0.95)))")
+    (:target "#proc-thurible-swing" :attr "transform" :expr "(str 'rotate(' (* (sin (* t PI 18)) 26 (min 1.4 (or incenseSwirl 1.0))) ')')")
+    (:target "#proc-incense-stream" :attr "transform" :expr "(str 'translate(' (* (sin (* t PI 14)) 7 (or incenseSwirl 1.0)) ', ' (* (sin (* t PI 8)) -6) ')')")
+    (:target "#proc-incense-stream" :attr "opacity" :expr "(min 1.0 (* (+ 0.55 (* (cos (* t PI 10)) 0.2)) (or incenseSwirl 1.0)))")
+
+    ;; Act 3 & 4: High Altar Adoration (Tantum Ergo) & Eucharistic Blessing (Sign of the Cross)
+    (:target "#altar-adoration-group" :attr "opacity" :expr "(smoothstep 0.46 0.56 t)")
+    (:target "#film-monstrance-halo" :attr "r" :expr "(+ 50 (* (sin (* t PI 8)) 12 (or monstranceGlow 0.95)) (* (smoothstep 0.78 0.94 t) 18))")
+    (:target "#film-monstrance-halo" :attr "opacity" :expr "(min 1.0 (* (+ 0.68 (* (sin (* t 16)) 0.16)) (or monstranceGlow 0.95)))")
+
+    ;; Act 4 Sign of the Cross motion: lift up -> lower -> sweep left -> sweep right -> center
+    (:target "#film-monstrance-group" :attr "transform" :expr "(str 'translate(' (cond ((< t 0.89) 0) ((< t 0.94) (lerp 0 -36 (smoothstep 0.89 0.94 t))) ((< t 0.98) (lerp -36 36 (smoothstep 0.94 0.98 t))) (else (lerp 36 0 (smoothstep 0.98 1.0 t)))) ', ' (cond ((< t 0.78) 0) ((< t 0.84) (lerp 0 -34 (smoothstep 0.78 0.84 t))) ((< t 0.89) (lerp -34 10 (smoothstep 0.84 0.89 t))) (else (lerp 10 -12 (smoothstep 0.89 0.95 t)))) ')')")
+    (:target "#humeral-veil-blessing" :attr "opacity" :expr "(smoothstep 0.76 0.82 t)")
+    (:target "#blessing-cross-rays" :attr "opacity" :expr "(* (smoothstep 0.78 0.88 t) (+ 0.65 (* (sin (* t PI 16)) 0.2)) (or monstranceGlow 0.95))")
+
+    ;; Anchored Sanctuary Incense Plumes (nested inside anchored world groups so they rise gently beside the High Altar)
+    (:target "#film-incense-stream-1" :attr "transform" :expr "(str 'translate(' (* (sin (* t PI 10)) 10 (or incenseSwirl 1.0)) ', ' (* (sin (* t PI 6)) -10) ')')")
+    (:target "#film-incense-stream-1" :attr "opacity" :expr "(min 1.0 (* (+ 0.45 (* (cos (* t 12)) 0.18)) (or incenseSwirl 1.0)))")
+    (:target "#film-incense-stream-2" :attr "transform" :expr "(str 'translate(' (* (- 0 (sin (+ (* t PI 10) 0.7))) 11 (or incenseSwirl 1.0)) ', ' (* (cos (* t PI 6)) -10) ')')")
+    (:target "#film-incense-stream-2" :attr "opacity" :expr "(min 1.0 (* (+ 0.45 (* (sin (* t 12)) 0.18)) (or incenseSwirl 1.0)))")
+
+    ;; Gentle Candle & Rose Window Atmosphere
+    (:target "#altar-flames" :attr "opacity" :expr "(+ 0.82 (* (sin (* t PI 28)) 0.14))")
+    (:target "#proc-light-shafts" :attr "opacity" :expr "(+ 0.55 (* (smoothstep 0.48 0.85 t) 0.35))")
+
+    ;; Dynamic Liturgical Act Title, Interactive Note & Clean Progress Cursor
+    (:target "#proc-act-title" :attr "textContent" :expr "(cond ((< t 0.25) 'I. THE CANOPY & PROCESSIONAL CROSS') ((< t 0.52) 'II. FRANKINCENSE & THE ROYAL PATH') ((< t 0.78) 'III. TANTUM ERGO & ALTAR ADORATION') (else 'IV. THE EUCHARISTIC BLESSING'))")
+    (:target "#proc-inspector-note" :attr "textContent" :expr "(or activeNote 'Tap any golden label above to explore the sacred vessels and symbols of the procession.')")
+    (:target "#film-hud-group" :attr "opacity" :expr "(if (= cameraSpotlight 0) 0 0.96)")
     (:target "#film-progress-cursor" :attr "cx" :expr "(+ 120 (* t 560))")
   ))
 )
