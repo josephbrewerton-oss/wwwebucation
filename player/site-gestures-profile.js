@@ -1688,7 +1688,20 @@
       const progress = data && typeof data.progress === 'number'
         ? data.progress
         : (this.engine.progress || 0);
-      const nextIdx = Math.max(0, Math.min(spec.maxIdx, Math.floor((progress || 0) * spec.count)));
+      const sceneSubs = this.engine.scene && Array.isArray(this.engine.scene.subtitles) && this.engine.scene.subtitles.length === spec.count
+        ? this.engine.scene.subtitles
+        : null;
+      let nextIdx = Math.max(0, Math.min(spec.maxIdx, Math.floor((progress || 0) * spec.count)));
+      if (sceneSubs) {
+        for (let i = 0; i < sceneSubs.length; i++) {
+          const s = sceneSubs[i];
+          const isLast = i === sceneSubs.length - 1;
+          if (progress >= s.start && (progress < s.end || (isLast && progress <= s.end))) {
+            nextIdx = i;
+            break;
+          }
+        }
+      }
       const rawCur = this.engine.vars ? this.engine.vars[spec.varName] : undefined;
       const curNum = Number(rawCur);
       const curIdx = Number.isFinite(curNum) ? Math.max(0, Math.min(spec.maxIdx, Math.round(curNum))) : -1;
@@ -1714,7 +1727,13 @@
 
       const rawVal = Number(data.value);
       const targetIdx = Math.max(0, Math.min(spec.maxIdx, Number.isFinite(rawVal) ? Math.round(rawVal) : 0));
-      const targetProgress = targetIdx / spec.maxIdx;
+      let targetProgress = targetIdx / spec.maxIdx;
+      const sceneSubs = this.engine.scene && Array.isArray(this.engine.scene.subtitles) && this.engine.scene.subtitles.length === spec.count
+        ? this.engine.scene.subtitles
+        : null;
+      if (sceneSubs && sceneSubs[targetIdx] && Number.isFinite(Number(sceneSubs[targetIdx].start))) {
+        targetProgress = Math.max(0, Math.min(0.995, Number(sceneSubs[targetIdx].start)));
+      }
       const needsClamp = !Number.isFinite(rawVal) || rawVal !== targetIdx;
       const pageChanged = this._lastSyncedTimelineVal !== targetIdx;
       const needsSeek = typeof this.engine.seek === 'function'

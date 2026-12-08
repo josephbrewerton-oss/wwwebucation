@@ -736,7 +736,9 @@
             if (ctx._activeUtterance === utterance) ctx._activeUtterance = null;
             ctx._speechPending = false;
             ctx._isSpeechActive = false;
-            ctx._speechEndedAtMs = Date.now();
+            if (!(opts && opts.interactive)) {
+              ctx._speechEndedAtMs = Date.now();
+            }
             if (typeof ctx.notifyParent === 'function') {
               ctx.notifyParent({ type: 'SPEECH_END' });
             }
@@ -777,7 +779,9 @@
             if (ctx._activeUtterance === utterance) ctx._activeUtterance = null;
             ctx._speechPending = false;
             ctx._isSpeechActive = false;
-            ctx._speechEndedAtMs = Date.now();
+            if (!(opts && opts.interactive)) {
+              ctx._speechEndedAtMs = Date.now();
+            }
             if (typeof ctx.notifyParent === 'function') {
               ctx.notifyParent({ type: 'SPEECH_END' });
             }
