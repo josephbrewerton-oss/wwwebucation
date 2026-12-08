@@ -3515,3 +3515,20 @@ body.ast-reduced-motion *::after {
   color: #38bdf8;
 }
 
+/* WCAG 2.2 Keyboard Focus Visibility inside Player HUD & Interactive SVG Stages */
+button:focus-visible,
+select:focus-visible,
+input:focus-visible,
+[role="button"]:focus-visible,
+[tabindex="0"]:focus-visible {
+  outline: 3px solid #38bdf8;
+  outline-offset: 2px;
+}
+
+svg [role="button"]:focus-visible,
+svg [tabindex="0"]:focus-visible {
+  outline: 2.5px solid #facc15;
+  outline-offset: 2px;
+}
+
+
