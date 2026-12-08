@@ -152,18 +152,19 @@ export async function handleRouteChange() {
     throw new Error('Failed to resolve route handler');
   }
 
-  const loadRouteView = async (fn: RouteHandler): Promise<RouteView> => {
+  const safeHandler: RouteHandler = handler;
+  const loadRouteView = async (): Promise<RouteView> => {
     try {
-      return await fn();
+      return await safeHandler();
     } catch (firstErr) {
       if (!isDynamicImportError(firstErr)) throw firstErr;
       await new Promise((resolve) => setTimeout(resolve, 250));
-      return await fn();
+      return await safeHandler();
     }
   };
 
   try {
-    const view = await loadRouteView(handler);
+    const view = await loadRouteView();
     if (typeof view === 'string' && view.trim().length > 0) {
       outlet.innerHTML = view;
     } else if (view instanceof HTMLElement) {
