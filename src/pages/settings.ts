@@ -89,6 +89,13 @@ export function renderSettingsPage(): HTMLElement {
     if (key === 'app_font_size') {
       document.documentElement.setAttribute('data-font-size', String(val));
     }
+    if (key === 'app_reading_tint') {
+      if (String(val) === 'none') {
+        document.documentElement.removeAttribute('data-reading-tint');
+      } else {
+        document.documentElement.setAttribute('data-reading-tint', String(val));
+      }
+    }
     if (attr) document.documentElement.setAttribute(attr, String(val));
     window.dispatchEvent(new CustomEvent('app-setting-changed', { detail: { key, value: val } }));
   }
@@ -312,7 +319,7 @@ export function renderSettingsPage(): HTMLElement {
           const isActive = meta.activeVal ? currentVal === meta.activeVal : Boolean(currentVal);
           const buttonText = isActive ? meta.activeLabel : meta.inactiveLabel;
           controlHtml = `
-            <button type="button" id="${id}" style="padding:8px 16px; border-radius:8px; border:1.5px solid ${isActive ? '#0369a1' : '#cbd5e1'}; background:${isActive ? '#f0f9ff' : '#f8fafc'}; color:${isActive ? '#0369a1' : '#334155'}; font-weight:700; font-size:0.88rem; cursor:pointer;">
+            <button type="button" id="${id}" aria-pressed="${isActive}" style="padding:8px 16px; border-radius:8px; border:1.5px solid ${isActive ? '#0369a1' : '#cbd5e1'}; background:${isActive ? '#f0f9ff' : '#f8fafc'}; color:${isActive ? '#0369a1' : '#334155'}; font-weight:700; font-size:0.88rem; cursor:pointer;">
               ${buttonText}
             </button>
           `;
@@ -336,10 +343,10 @@ export function renderSettingsPage(): HTMLElement {
           const buttons = (meta as [string, string][])
             .map(([val, optLabel]) => {
               const sel = currentVal === val;
-              return `<button type="button" class="${id}-btn" data-val="${val}" style="padding:6px 14px; border-radius:6px; border:1px solid ${sel ? '#0369a1' : '#cbd5e1'}; background:${sel ? '#0369a1' : '#f8fafc'}; color:${sel ? '#fff' : '#334155'}; font-weight:700; cursor:pointer;">${optLabel}</button>`;
+              return `<button type="button" class="${id}-btn" data-val="${val}" aria-pressed="${sel}" style="padding:6px 14px; border-radius:6px; border:1px solid ${sel ? '#0369a1' : '#cbd5e1'}; background:${sel ? '#0369a1' : '#f8fafc'}; color:${sel ? '#fff' : '#334155'}; font-weight:700; cursor:pointer;">${optLabel}</button>`;
             })
             .join(' ');
-          controlHtml = `<div style="display:flex; gap:6px;">${buttons}</div>`;
+          controlHtml = `<div style="display:flex; gap:6px; flex-wrap:wrap;">${buttons}</div>`;
         }
 
         itemsHtml += `

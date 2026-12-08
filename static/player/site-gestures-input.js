@@ -843,6 +843,13 @@
     this.setupSimParametersHud();
 
     const scene = this.engine && this.engine.scene;
+    if (scene && typeof this.stageSvg.setAttribute === 'function') {
+      const stageTitle = scene.title || (scene.id ? String(scene.id).replace(/[-_]+/g, ' ') : 'Interactive Simulation Stage');
+      if (!this.stageSvg.hasAttribute || !this.stageSvg.hasAttribute('role')) {
+        this.stageSvg.setAttribute('role', 'application');
+      }
+      this.stageSvg.setAttribute('aria-label', String(stageTitle));
+    }
     const gestures = this._getSceneGestureCache(scene).all;
     const scrubAllowed = this._isControlEnabled('scrub');
     const globalSkills = _resolveGlobalCustomGestureSkills(this);
@@ -885,8 +892,11 @@
           } else if (g.type === 'clickable') {
             el.setAttribute('data-declarative-clickable', 'true');
           }
-          if (g.stateButton && el !== this.stageSvg) {
-            el.setAttribute('data-state-button', 'true');
+          // Universal WCAG 2.1/2.2 keyboard & screen-reader semantics for every interactive SVG control
+          if ((g.type === 'clickable' || g.type === 'holdable' || g.stateButton) && el !== this.stageSvg) {
+            if (g.stateButton) {
+              el.setAttribute('data-state-button', 'true');
+            }
             if (typeof el.hasAttribute !== 'function' || !el.hasAttribute('role')) {
               el.setAttribute('role', 'button');
             }
@@ -894,10 +904,21 @@
               el.setAttribute('tabindex', '0');
             }
             if (typeof el.hasAttribute !== 'function' || !el.hasAttribute('aria-label')) {
-              const fallbackLabel = g.label || (typeof el.getAttribute === 'function' && el.getAttribute('data-label')) || (el.id ? el.id.replace(/[-_]+/g, ' ') : '');
+              const rawText = typeof el.textContent === 'string' ? el.textContent.replace(/\s+/g, ' ').trim() : '';
+              const fallbackLabel =
+                g.label ||
+                (typeof el.getAttribute === 'function' &&
+                  (el.getAttribute('data-label') ||
+                    el.getAttribute('data-title') ||
+                    el.getAttribute('data-word') ||
+                    el.getAttribute('data-pedagogical'))) ||
+                (rawText && rawText.length <= 64 ? rawText : '') ||
+                (el.id ? el.id.replace(/[-_]+/g, ' ') : '');
               if (fallbackLabel) el.setAttribute('aria-label', String(fallbackLabel));
             }
-            _syncStateButtonAria(this, g, el);
+            if (g.stateButton) {
+              _syncStateButtonAria(this, g, el);
+            }
           }
         } else if (g.type === 'trackball' || g.axis === 'trackball') {
           if (el !== this.stageSvg) el.style.cursor = scrubAllowed ? 'grab' : 'default';

@@ -207,10 +207,26 @@ export async function handleRouteChange() {
         } catch (_) {}
       }
 
-      // On initial boot, the document is already at (0, 0). Never call scrollTo on boot.
-      // On subsequent SPA navigations, only scroll to top if the viewport was scrolled.
-      if (!isBoot && typeof window !== 'undefined' && (window.scrollY || window.pageYOffset)) {
-        window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
+      // On initial boot, the document is already at (0, 0). Never call scrollTo or steal focus on boot.
+      // On subsequent SPA navigations, only scroll to top if scrolled and move keyboard focus cleanly to main content.
+      if (!isBoot) {
+        if (typeof window !== 'undefined' && (window.scrollY || window.pageYOffset)) {
+          window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
+        }
+        const activeEl = document.activeElement;
+        if (!activeEl || !outlet.contains(activeEl)) {
+          const focusTarget = outlet.querySelector<HTMLElement>('h1') || document.getElementById('ast-persistent-viewport');
+          if (focusTarget) {
+            if (!focusTarget.hasAttribute('tabindex')) {
+              focusTarget.setAttribute('tabindex', '-1');
+            }
+            try {
+              focusTarget.focus({ preventScroll: true });
+            } catch (_) {
+              focusTarget.focus();
+            }
+          }
+        }
       }
     });
   } catch (err) {

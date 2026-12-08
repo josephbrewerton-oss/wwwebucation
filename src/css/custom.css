@@ -233,6 +233,135 @@ html[data-high-contrast="true"] .stj-card {
   border-width: 0;
 }
 
+/* Accessibility: Skip to Main Content Link (WCAG 2.4.1) */
+.skip-to-content {
+  position: fixed;
+  top: -120px;
+  left: 12px;
+  z-index: 10050;
+  padding: 10px 18px;
+  background: #0284c7;
+  color: #ffffff;
+  font-weight: 800;
+  font-size: 0.92rem;
+  border: 2px solid #ffffff;
+  border-radius: 8px;
+  text-decoration: none;
+  box-shadow: 0 10px 25px rgba(0, 0, 0, 0.35);
+  transition: top 0.12s ease;
+}
+
+.skip-to-content:focus,
+.skip-to-content:focus-visible {
+  top: 12px;
+  outline: 3px solid #facc15;
+  outline-offset: 2px;
+}
+
+/* Accessibility: Universal High-Visibility Keyboard Focus Rings (WCAG 2.4.7 / 2.4.11) */
+a:focus-visible,
+button:focus-visible,
+select:focus-visible,
+input:focus-visible,
+textarea:focus-visible,
+summary:focus-visible,
+[role="button"]:focus-visible,
+[tabindex]:not([tabindex="-1"]):focus-visible {
+  outline: 3px solid #0284c7;
+  outline-offset: 2px;
+}
+
+[data-theme='dark'] a:focus-visible,
+[data-theme='dark'] button:focus-visible,
+[data-theme='dark'] select:focus-visible,
+[data-theme='dark'] input:focus-visible,
+[data-theme='dark'] textarea:focus-visible,
+[data-theme='dark'] [role="button"]:focus-visible,
+[data-theme='dark'] [tabindex]:not([tabindex="-1"]):focus-visible,
+#stj-universal-translator-bar button:focus-visible,
+#stj-universal-translator-bar select:focus-visible,
+#bsl-floating-card button:focus-visible,
+#bsl-floating-card select:focus-visible,
+#bsl-floating-card input:focus-visible {
+  outline: 3px solid #38bdf8;
+  outline-offset: 2px;
+}
+
+html[data-high-contrast="true"] :focus-visible {
+  outline: 3px solid #facc15 !important;
+  outline-offset: 2px !important;
+}
+
+main#ast-persistent-viewport:focus {
+  outline: none;
+}
+
+/* Accessibility: Dyslexia-Friendly Easy Read Mode (WCAG 1.4.12 Text Spacing) */
+html[data-dyslexia-reading="true"] body {
+  font-family: Verdana, Arial, system-ui, -apple-system, sans-serif;
+  letter-spacing: 0.045em;
+  word-spacing: 0.14em;
+  line-height: 1.75;
+}
+
+html[data-dyslexia-reading="true"] p,
+html[data-dyslexia-reading="true"] li,
+html[data-dyslexia-reading="true"] dd,
+html[data-dyslexia-reading="true"] blockquote {
+  line-height: 1.85;
+  max-width: 72ch;
+}
+
+html[data-dyslexia-reading="true"] h1,
+html[data-dyslexia-reading="true"] h2,
+html[data-dyslexia-reading="true"] h3 {
+  letter-spacing: 0.03em;
+  line-height: 1.35;
+}
+
+/* Accessibility: Irlen / Visual-Stress Pastel Reading Tint Overlays */
+#stj-reading-tint-overlay {
+  display: none;
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 9990;
+  mix-blend-mode: multiply;
+}
+
+html[data-reading-tint="cream"]:not([data-high-contrast="true"]) #stj-reading-tint-overlay {
+  display: block;
+  background: rgba(254, 243, 199, 0.24);
+}
+
+html[data-reading-tint="blue"]:not([data-high-contrast="true"]) #stj-reading-tint-overlay {
+  display: block;
+  background: rgba(186, 230, 253, 0.22);
+}
+
+html[data-reading-tint="mint"]:not([data-high-contrast="true"]) #stj-reading-tint-overlay {
+  display: block;
+  background: rgba(167, 243, 208, 0.2);
+}
+
+html[data-reading-tint="rose"]:not([data-high-contrast="true"]) #stj-reading-tint-overlay {
+  display: block;
+  background: rgba(254, 205, 211, 0.2);
+}
+
+[data-theme='dark'] #stj-reading-tint-overlay {
+  mix-blend-mode: screen;
+  opacity: 0.45;
+}
+
+/* Compact Interpreter Dock WCAG 2.2 AA 24x24px Minimum Target Size Override */
+.bsl-interpreter-dock button,
+.bsl-interpreter-dock select,
+.bsl-interpreter-dock input {
+  min-height: 24px;
+}
+
+
 .sr-only-focusable:focus,
 .sr-only-focusable:focus-within {
   position: static;

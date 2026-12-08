@@ -330,7 +330,7 @@ export class NativeBslInterpreterElement extends HTMLElement {
     const isCompact = this.layoutState.compact;
     const floatingCard = this.querySelector<HTMLElement>('#bsl-floating-card');
     const minTop = this.getHeaderClearancePx();
-    const cardW = isCompact ? 224 : 300;
+    const cardW = isCompact ? 248 : 300;
     const estimatedCardH = isCompact ? 286 : 454;
     const measuredH = floatingCard && floatingCard.offsetHeight > 40 ? floatingCard.offsetHeight : estimatedCardH;
     const vw = typeof window !== 'undefined' ? window.innerWidth : 1280;
@@ -359,7 +359,7 @@ export class NativeBslInterpreterElement extends HTMLElement {
     const isCompact = this.layoutState.compact;
     const isPoppedOut = Boolean(this.pipWindow && !this.pipWindow.closed);
     const vh = typeof window !== 'undefined' ? window.innerHeight : 720;
-    const cardW = isCompact ? 224 : 300;
+    const cardW = isCompact ? 248 : 300;
     const maxAllowedStageH = Math.max(185, vh - (isCompact ? 110 : 190));
     const stageH = Math.min(isCompact ? 248 : 344, maxAllowedStageH);
 
@@ -461,7 +461,9 @@ export class NativeBslInterpreterElement extends HTMLElement {
     cornerBtns.forEach((btn) => {
       const c = btn.getAttribute('data-corner');
       const isActive = this.layoutState.mode === 'docked' && c === this.layoutState.corner;
-      btn.style.background = isActive ? '#38bdf8' : '#334155';
+      btn.style.background = isActive ? '#0369a1' : '#1e293b';
+      btn.style.borderColor = isActive ? '#38bdf8' : '#334155';
+      btn.style.color = isActive ? '#ffffff' : '#cbd5e1';
       btn.setAttribute('aria-pressed', isActive ? 'true' : 'false');
     });
   }
@@ -634,7 +636,14 @@ export class NativeBslInterpreterElement extends HTMLElement {
       this.toggleCompactMode();
     });
 
-    // 4-Corner Dock Presets
+    // 4-Corner Dock Presets & 1-Click Accessible Header Corner Cycle Button
+    const cornerOrder: BslDockCorner[] = ['bottom-right', 'bottom-left', 'top-left', 'top-right'];
+    const btnCornerCycle = this.querySelector<HTMLButtonElement>('#bsl-btn-corner-cycle');
+    btnCornerCycle?.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const idx = cornerOrder.indexOf(this.layoutState.corner || 'bottom-right');
+      this.setDockCorner(cornerOrder[(idx + 1) % cornerOrder.length]);
+    });
     const cornerBtns = this.querySelectorAll<HTMLButtonElement>('.bsl-corner-btn');
     cornerBtns.forEach((btn) => {
       btn.addEventListener('click', () => {
@@ -797,7 +806,9 @@ export class NativeBslInterpreterElement extends HTMLElement {
           const redockBtn = this.querySelector<HTMLButtonElement>('#bsl-btn-redock');
           if (redockBtn) redockBtn.style.display = 'inline-flex';
           this.querySelectorAll<HTMLButtonElement>('.bsl-corner-btn').forEach((btn) => {
-            btn.style.background = '#334155';
+            btn.style.background = '#1e293b';
+            btn.style.borderColor = '#334155';
+            btn.style.color = '#cbd5e1';
             btn.setAttribute('aria-pressed', 'false');
           });
         }

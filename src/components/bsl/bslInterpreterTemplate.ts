@@ -52,36 +52,33 @@ export function buildBslInterpreterShellHtml(voiceEnabled: boolean, grammarMode:
     : 'BSL L6';
   const clBadge = isMakaton ? 'SEN SVO' : isAsl ? 'ASL OSV' : 'CL: NONE';
   return `
-      <div id="bsl-floating-card" class="bsl-interpreter-dock" data-dock-corner="bottom-right" style="position:fixed; bottom:12px; right:12px; width:224px; background:#020617; border:1.5px solid #1e293b; border-radius:12px; box-shadow:0 20px 40px -8px rgba(0,0,0,0.7); z-index:9995; overflow:hidden; font-family:system-ui, -apple-system, sans-serif; display:flex; flex-direction:column; user-select:none; pointer-events:auto;">
+      <div id="bsl-floating-card" class="bsl-interpreter-dock" data-dock-corner="bottom-right" style="position:fixed; bottom:12px; right:12px; width:248px; background:#020617; border:1.5px solid #1e293b; border-radius:12px; box-shadow:0 20px 40px -8px rgba(0,0,0,0.7); z-index:9995; overflow:hidden; font-family:system-ui, -apple-system, sans-serif; display:flex; flex-direction:column; user-select:none; pointer-events:auto;">
         
         <!-- Header Bar / Drag Handle -->
         <div id="bsl-header-bar" style="background:#0f172a; padding:6px 8px; border-bottom:1px solid #1e293b; display:flex; align-items:center; justify-content:space-between; gap:4px; cursor:grab; touch-action:none;">
           <div style="display:flex; align-items:center; gap:4px; min-width:0;">
-            <button type="button" id="bsl-header-title" style="background:rgba(15,23,42,0.9); border:1px solid ${accentBorder}; border-radius:4px; padding:1px 5px; font-size:0.66rem; font-weight:800; color:${accentColor}; letter-spacing:0.35px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; cursor:pointer;" title="Click to switch between BSL Level 6, Makaton Key Word Signing, and ASL (American Sign Language)">${headerBadge}</button>
+            <button type="button" id="bsl-header-title" style="background:rgba(15,23,42,0.9); border:1px solid ${accentBorder}; border-radius:4px; min-height:24px; padding:2px 6px; font-size:0.66rem; font-weight:800; color:${accentColor}; letter-spacing:0.35px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; cursor:pointer;" title="Click to switch between BSL Level 6, Makaton Key Word Signing, and ASL (American Sign Language)" aria-label="Switch sign language mode">${headerBadge}</button>
           </div>
           <div style="display:flex; align-items:center; gap:3px; flex-shrink:0;">
-            <button type="button" id="bsl-btn-redock" style="display:none; align-items:center; justify-content:center; background:#0369a1; border:1px solid #38bdf8; color:#ffffff; border-radius:4px; font-size:0.65rem; font-weight:700; padding:1px 5px; cursor:pointer;" title="Return to docked corner">
+            <button type="button" id="bsl-btn-redock" style="display:none; align-items:center; justify-content:center; min-width:24px; min-height:24px; background:#0369a1; border:1px solid #38bdf8; color:#ffffff; border-radius:4px; font-size:0.68rem; font-weight:700; padding:0 4px; cursor:pointer;" title="Return to docked corner" aria-label="Return interpreter to docked corner">
               ⚓
             </button>
-            <button type="button" id="bsl-btn-pov" style="background:#1e293b; border:1px solid #334155; color:#cbd5e1; border-radius:4px; font-size:0.65rem; font-weight:700; padding:2px 5px; cursor:pointer;" title="Toggle Camera POV (Receiver Front / Signer 1P)">
+            <button type="button" id="bsl-btn-pov" style="min-width:24px; min-height:24px; display:inline-flex; align-items:center; justify-content:center; background:#1e293b; border:1px solid #334155; color:#cbd5e1; border-radius:4px; font-size:0.65rem; font-weight:700; padding:0 5px; cursor:pointer;" title="Toggle Camera POV (Receiver Front / Signer 1P)" aria-label="Toggle camera perspective">
               POV
             </button>
-            <button type="button" id="bsl-btn-voice" style="background:${voiceEnabled ? '#0284c7' : '#1e293b'}; border:1px solid ${voiceEnabled ? '#38bdf8' : '#334155'}; color:#f8fafc; border-radius:4px; font-size:0.65rem; font-weight:700; padding:2px 5px; cursor:pointer;" title="Speech Narration Audio Toggle">
+            <button type="button" id="bsl-btn-voice" style="min-width:24px; min-height:24px; display:inline-flex; align-items:center; justify-content:center; background:${voiceEnabled ? '#0284c7' : '#1e293b'}; border:1px solid ${voiceEnabled ? '#38bdf8' : '#334155'}; color:#f8fafc; border-radius:4px; font-size:0.68rem; font-weight:700; padding:0 4px; cursor:pointer;" title="Speech Narration Audio Toggle" aria-label="Toggle interpreter speech narration">
               ${voiceEnabled ? '🔊' : '🔇'}
             </button>
-            <button type="button" id="bsl-btn-compact" style="background:#1e293b; border:1px solid #334155; color:#cbd5e1; border-radius:4px; font-size:0.72rem; font-weight:700; padding:1px 5px; cursor:pointer;" title="Expand signing deck">
+            <button type="button" id="bsl-btn-compact" style="min-width:24px; min-height:24px; display:inline-flex; align-items:center; justify-content:center; background:#1e293b; border:1px solid #334155; color:#cbd5e1; border-radius:4px; font-size:0.74rem; font-weight:700; padding:0 4px; cursor:pointer;" title="Expand signing deck" aria-label="Expand signing deck">
               ⊞
             </button>
-            <div id="bsl-corner-grid" role="group" aria-label="Dock corner presets" title="Snap to any screen corner" style="display:grid; grid-template-columns:1fr 1fr; gap:1.5px; padding:2px; background:#020617; border:1px solid #334155; border-radius:4px;">
-              <button type="button" class="bsl-corner-btn" data-corner="top-left" title="Dock Top-Left" aria-label="Dock Top-Left" style="width:9px; height:7px; padding:0; border:none; border-radius:1px; cursor:pointer; background:#334155;"></button>
-              <button type="button" class="bsl-corner-btn" data-corner="top-right" title="Dock Top-Right" aria-label="Dock Top-Right" style="width:9px; height:7px; padding:0; border:none; border-radius:1px; cursor:pointer; background:#334155;"></button>
-              <button type="button" class="bsl-corner-btn" data-corner="bottom-left" title="Dock Bottom-Left" aria-label="Dock Bottom-Left" style="width:9px; height:7px; padding:0; border:none; border-radius:1px; cursor:pointer; background:#334155;"></button>
-              <button type="button" class="bsl-corner-btn" data-corner="bottom-right" title="Dock Bottom-Right" aria-label="Dock Bottom-Right" style="width:9px; height:7px; padding:0; border:none; border-radius:1px; cursor:pointer; background:#38bdf8;"></button>
-            </div>
-            <button type="button" id="bsl-btn-pip" style="background:#1e293b; border:1px solid #334155; color:#38bdf8; border-radius:4px; font-size:0.72rem; font-weight:700; padding:1px 5px; cursor:pointer;" title="Pop-out Window (Document Picture-in-Picture)">
+            <button type="button" id="bsl-btn-corner-cycle" style="min-width:24px; min-height:24px; display:inline-flex; align-items:center; justify-content:center; background:#1e293b; border:1px solid #334155; color:#38bdf8; border-radius:4px; font-size:0.74rem; font-weight:700; padding:0 4px; cursor:pointer;" title="Move interpreter to next screen corner" aria-label="Move interpreter to next screen corner">
+              ◰
+            </button>
+            <button type="button" id="bsl-btn-pip" style="min-width:24px; min-height:24px; display:inline-flex; align-items:center; justify-content:center; background:#1e293b; border:1px solid #334155; color:#38bdf8; border-radius:4px; font-size:0.74rem; font-weight:700; padding:0 4px; cursor:pointer;" title="Pop-out Window (Document Picture-in-Picture)" aria-label="Pop out interpreter window">
               ⧉
             </button>
-            <button type="button" id="bsl-btn-close" style="background:#1e293b; border:1px solid #334155; color:#94a3b8; border-radius:4px; font-size:0.72rem; font-weight:700; padding:1px 5px; cursor:pointer;" title="Close BSL Interpreter">
+            <button type="button" id="bsl-btn-close" style="min-width:24px; min-height:24px; display:inline-flex; align-items:center; justify-content:center; background:#1e293b; border:1px solid #334155; color:#94a3b8; border-radius:4px; font-size:0.74rem; font-weight:700; padding:0 4px; cursor:pointer;" title="Close Sign Interpreter" aria-label="Close sign interpreter">
               ✕
             </button>
           </div>
@@ -232,8 +229,19 @@ export function buildBslInterpreterShellHtml(voiceEnabled: boolean, grammarMode:
                 </button>
               </form>
 
+              <!-- Accessible 4-Corner Dock Presets (WCAG 2.2 AA 24x24px minimum targets) -->
+              <div id="bsl-corner-grid" role="group" aria-label="Dock corner presets" style="display:flex; align-items:center; justify-content:space-between; gap:4px;">
+                <span style="font-size:0.62rem; color:#94a3b8; font-weight:700;">Dock:</span>
+                <div style="display:flex; gap:4px;">
+                  <button type="button" class="bsl-corner-btn" data-corner="top-left" title="Dock Top-Left" aria-label="Dock Top-Left" style="min-width:24px; min-height:24px; padding:0 5px; border:1px solid #334155; border-radius:4px; cursor:pointer; background:#1e293b; color:#e2e8f0; font-size:0.62rem; font-weight:700;">↖</button>
+                  <button type="button" class="bsl-corner-btn" data-corner="top-right" title="Dock Top-Right" aria-label="Dock Top-Right" style="min-width:24px; min-height:24px; padding:0 5px; border:1px solid #334155; border-radius:4px; cursor:pointer; background:#1e293b; color:#e2e8f0; font-size:0.62rem; font-weight:700;">↗</button>
+                  <button type="button" class="bsl-corner-btn" data-corner="bottom-left" title="Dock Bottom-Left" aria-label="Dock Bottom-Left" style="min-width:24px; min-height:24px; padding:0 5px; border:1px solid #334155; border-radius:4px; cursor:pointer; background:#1e293b; color:#e2e8f0; font-size:0.62rem; font-weight:700;">↙</button>
+                  <button type="button" class="bsl-corner-btn" data-corner="bottom-right" title="Dock Bottom-Right" aria-label="Dock Bottom-Right" style="min-width:24px; min-height:24px; padding:0 5px; border:1px solid #38bdf8; border-radius:4px; cursor:pointer; background:#0369a1; color:#ffffff; font-size:0.62rem; font-weight:700;">↘</button>
+                </div>
+              </div>
+
               <p style="margin:0; font-size:0.63rem; color:#94a3b8; line-height:1.35;">
-                Educational training &amp; practice aid — supports learning and is not a replacement for a qualified human BSL interpreter or accredited tutor.
+                Educational training &amp; practice aid — supports learning and is not a replacement for a qualified human sign language interpreter or accredited tutor.
               </p>
             </div>
 

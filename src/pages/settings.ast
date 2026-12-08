@@ -63,6 +63,7 @@
           [
             ["normal" "Standard (A)"]
             ["large" "Large (A+)"]
+            ["xlarge" "Extra Large (A++)"]
           ]
           nil
         ]
@@ -74,6 +75,30 @@
           false
           (:activeLabel "🌓 High Contrast: ON" :inactiveLabel "🌓 High Contrast: OFF" :attr "data-high-contrast")
           nil
+        ]
+        [
+          "toggle"
+          "setting-dyslexia-reading"
+          "Dyslexia-Friendly Easy Read Spacing"
+          "app_dyslexia_reading"
+          false
+          (:activeLabel "📖 Easy Read Spacing: ON" :inactiveLabel "📖 Easy Read Spacing: OFF" :attr "data-dyslexia-reading")
+          "Increases letter spacing, word spacing, and line height (WCAG 1.4.12) to reduce crowding and eye fatigue."
+        ]
+        [
+          "select"
+          "setting-reading-tint"
+          "Reading Comfort Tint (Visual Stress / Irlen Overlay)"
+          "app_reading_tint"
+          "none"
+          [
+            ["none" "⚪ No Tint (Default)"]
+            ["cream" "🟡 Soft Cream / Yellow (Glare Reduction)"]
+            ["blue" "🔵 Soft Pastel Blue"]
+            ["mint" "🟢 Soft Pastel Mint"]
+            ["rose" "🩷 Soft Pastel Rose"]
+          ]
+          "Applies a gentle colour-tinted screen filter to reduce white-page glare for visual stress (automatically paused in High Contrast mode)."
         ]
       ]
     )
@@ -101,8 +126,9 @@
             ["OFF" "🚫 Sign Interpreter: OFF"]
             ["BSL" "🇬🇧 British Sign Language — BSL Level 6 (OSV + Classifiers)"]
             ["MAKATON" "🤝 Makaton — SEN Key Word Signing + Symbols (English SVO)"]
+            ["ASL" "🇺🇸 American Sign Language — ASL (OSV + 1-Hand A–Z)"]
           ]
-          "Educational practice & training aid for BSL visual-spatial grammar and Makaton-style key word signing — designed to help learners practise, not to replace a qualified human BSL interpreter or accredited tutor."
+          "Educational practice & training aid for BSL, Makaton key word signing, and ASL — designed to help learners practise, not to replace a qualified human sign language interpreter or accredited tutor."
         ]
       ]
     )

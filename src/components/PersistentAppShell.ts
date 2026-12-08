@@ -94,6 +94,7 @@ export class PersistentAppShellElement extends HTMLElement {
   private cleanupWebMcp?: () => void;
   private cleanupNanoSite?: () => void;
   private syncBslOverlay?: (enabled: boolean) => Promise<void>;
+  private handleAppSettingChanged?: (ev: Event) => void;
   private translationApplied = false;
 
   private syncIframesLanguage(langCode: string) {
@@ -197,12 +198,33 @@ export class PersistentAppShellElement extends HTMLElement {
     }
   }
 
+  private hasAnnouncedInitialRoute = false;
+
+  private announceCurrentRoute = () => {
+    const announcer = this.querySelector<HTMLElement>('#stj-route-announcer');
+    if (!announcer) return;
+    if (!this.hasAnnouncedInitialRoute) {
+      this.hasAnnouncedInitialRoute = true;
+      return;
+    }
+    requestAnimationFrame(() => {
+      const outlet = this.querySelector('#page-outlet');
+      const heading = outlet?.querySelector('h1, h2');
+      const titleText = (heading?.textContent || document.title || 'Page loaded').replace(/\s+/g, ' ').trim();
+      announcer.textContent = '';
+      requestAnimationFrame(() => {
+        announcer.textContent = `Navigated to ${titleText}`;
+      });
+    });
+  };
+
   private handleRouteRendered = () => {
     const activeLang = getSavedLanguage();
     this.syncIframesLanguage(activeLang);
     if (activeLang && activeLang !== 'en') {
       void this.applyPageTranslation(activeLang);
     }
+    this.announceCurrentRoute();
   };
     
 
@@ -270,6 +292,39 @@ export class PersistentAppShellElement extends HTMLElement {
   };
 
   private handleKeyDown = (e: KeyboardEvent) => {
+    if (e.key === 'Escape') {
+      const openDropdownBtn = this.querySelector<HTMLButtonElement>('[data-nav-dropdown-btn][aria-expanded="true"]');
+      const nanoPopover = this.querySelector<HTMLDivElement>('#nano-eco-popover');
+      const nanoOpen = Boolean(nanoPopover && nanoPopover.style.display !== 'none' && nanoPopover.style.display !== '');
+      const mobileDrawer = this.querySelector<HTMLDivElement>('#nav-mobile-drawer');
+      const mobileOpen = this.mobileMenuOpen;
+
+      if (openDropdownBtn || nanoOpen || mobileOpen) {
+        e.preventDefault();
+        this.handleDocumentClick();
+        if (mobileOpen) {
+          this.mobileMenuOpen = false;
+          if (mobileDrawer) mobileDrawer.style.display = 'none';
+          const btnMobile = this.querySelector<HTMLButtonElement>('#nav-btn-mobile');
+          if (btnMobile) {
+            btnMobile.textContent = '☰';
+            btnMobile.setAttribute('aria-expanded', 'false');
+            btnMobile.focus();
+            return;
+          }
+        }
+        if (openDropdownBtn) {
+          openDropdownBtn.focus();
+          return;
+        }
+        if (nanoOpen) {
+          this.querySelector<HTMLButtonElement>('#top-bar-nano-eco-btn')?.focus();
+          return;
+        }
+      }
+      return;
+    }
+
     const active = document.activeElement?.tagName;
     if (active === 'INPUT' || active === 'TEXTAREA' || active === 'SELECT') return;
 
@@ -369,6 +424,12 @@ export class PersistentAppShellElement extends HTMLElement {
     if (savedFontSize) document.documentElement.setAttribute('data-font-size', savedFontSize);
     const savedHighContrast = getLocalState('app_high_contrast');
     if (savedHighContrast) document.documentElement.setAttribute('data-high-contrast', savedHighContrast);
+    const savedDyslexia = getLocalState('app_dyslexia_reading');
+    if (savedDyslexia === 'true') document.documentElement.setAttribute('data-dyslexia-reading', 'true');
+    const savedReadingTint = getLocalState('app_reading_tint');
+    if (savedReadingTint && savedReadingTint !== 'none') {
+      document.documentElement.setAttribute('data-reading-tint', savedReadingTint);
+    }
 
     this.render();
     this.bindEvents();
@@ -715,15 +776,54 @@ export class PersistentAppShellElement extends HTMLElement {
 
   private bindDesktopDropdowns() {
     this.querySelectorAll<HTMLButtonElement>('[data-nav-dropdown-btn]').forEach((btn) => {
+      const menuId = btn.dataset.navDropdownBtn;
+      const getMenu = () => (menuId ? this.querySelector<HTMLDivElement>(`#${menuId}`) : null);
+
       btn.addEventListener('click', (e) => {
         e.stopPropagation();
-        const menuId = btn.dataset.navDropdownBtn;
-        const menu = menuId ? this.querySelector<HTMLDivElement>(`#${menuId}`) : null;
+        const menu = getMenu();
         const willOpen = menu?.style.display !== 'flex';
         this.handleDocumentClick();
         if (menu && willOpen) {
           menu.style.display = 'flex';
           btn.setAttribute('aria-expanded', 'true');
+        }
+      });
+
+      btn.addEventListener('keydown', (e) => {
+        if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+          e.preventDefault();
+          const menu = getMenu();
+          if (!menu) return;
+          if (menu.style.display !== 'flex') {
+            this.handleDocumentClick();
+            menu.style.display = 'flex';
+            btn.setAttribute('aria-expanded', 'true');
+          }
+          const items = Array.from(menu.querySelectorAll<HTMLAnchorElement>('a.shell-dropdown-item'));
+          if (items.length > 0) {
+            (e.key === 'ArrowUp' ? items[items.length - 1] : items[0]).focus();
+          }
+        }
+      });
+
+      const menuEl = getMenu();
+      menuEl?.addEventListener('keydown', (e) => {
+        const items = Array.from(menuEl.querySelectorAll<HTMLAnchorElement>('a.shell-dropdown-item'));
+        if (items.length === 0) return;
+        const idx = items.indexOf(document.activeElement as HTMLAnchorElement);
+        if (e.key === 'ArrowDown') {
+          e.preventDefault();
+          items[(idx + 1 + items.length) % items.length].focus();
+        } else if (e.key === 'ArrowUp') {
+          e.preventDefault();
+          items[(idx - 1 + items.length) % items.length].focus();
+        } else if (e.key === 'Home') {
+          e.preventDefault();
+          items[0].focus();
+        } else if (e.key === 'End') {
+          e.preventDefault();
+          items[items.length - 1].focus();
         }
       });
     });
@@ -742,6 +842,9 @@ export class PersistentAppShellElement extends HTMLElement {
     // Static structural shell template — zero dynamic config/URL string interpolation into innerHTML
     this.innerHTML = `
       <div id="app-root-shell" style="display:flex; flex-direction:column; min-height:100vh; width:100%;">
+        <a href="#ast-persistent-viewport" id="skip-to-main-link" class="skip-to-content">Skip to main content</a>
+        <div id="stj-route-announcer" class="sr-only" role="status" aria-live="polite" aria-atomic="true"></div>
+        <div id="stj-reading-tint-overlay" aria-hidden="true"></div>
         <div id="broadcast-banner" role="alert" style="display:none; padding:10px 16px; background:#0369a1; color:#fff; font-weight:700; font-size:0.9rem; align-items:center; justify-content:center; gap:8px;"></div>
         
         <header id="persistent-header-group" style="position:sticky; top:0; z-index:990; width:100%; box-shadow:0 1px 3px rgba(0,0,0,0.08);">
@@ -774,13 +877,18 @@ export class PersistentAppShellElement extends HTMLElement {
                 🌓 Contrast
               </button>
 
+              <!-- Dyslexia-Friendly Reading Spacing Toggle -->
+              <button type="button" id="btn-dyslexia-toggle" aria-pressed="false" style="background:#1e293b; border:1px solid #334155; color:#ffffff; border-radius:6px; font-size:0.75rem; min-height:36px; padding:4px 10px; cursor:pointer; display:inline-flex; align-items:center; font-weight:700;" title="Toggle Dyslexia-Friendly Spacing &amp; Readability" aria-label="Toggle Dyslexia-Friendly Reading Mode">
+                📖 Easy Read
+              </button>
+
               <!-- Master Audio / Sound Mute Toggle -->
               <button type="button" id="top-bar-sound-btn" aria-pressed="true" style="background:#0369a1; border:1px solid #38bdf8; color:#ffffff; border-radius:6px; font-size:0.75rem; min-height:36px; padding:4px 10px; font-weight:800; cursor:pointer; min-width:88px; text-align:center; flex-shrink:0; display:inline-flex; align-items:center; justify-content:center;" title="Toggle Classroom Sound Effects and Narration (M)" aria-label="Toggle Sound Effects and Narration Audio"></button>
 
-              <!-- BSL / Makaton Quick Toggle & Mode Switcher -->
+              <!-- BSL / Makaton / ASL Quick Toggle & Mode Switcher -->
               <div style="display:inline-flex; align-items:center; gap:4px; flex-shrink:0;">
                 <button type="button" id="top-bar-bsl-btn" aria-pressed="false" style="background:#1e293b; border:1px solid #334155; color:#ffffff; border-radius:6px; font-size:0.75rem; min-height:36px; padding:4px 10px; font-weight:800; cursor:pointer; min-width:88px; text-align:center; display:inline-flex; align-items:center; justify-content:center;" title="Toggle In-Vision Sign Interpreter (Shift+B)" aria-label="Toggle In-Vision Sign Interpreter"></button>
-                <button type="button" id="top-bar-sign-mode-btn" style="display:none; align-items:center; justify-content:center; background:#1e293b; border:1px solid #38bdf8; color:#38bdf8; border-radius:6px; font-size:0.7rem; min-height:36px; padding:4px 8px; font-weight:800; cursor:pointer;" title="Switch between BSL Level 6 (OSV) and Makaton Key Word Signing (SVO + Symbols)" aria-label="Switch between BSL and Makaton"></button>
+                <button type="button" id="top-bar-sign-mode-btn" style="display:none; align-items:center; justify-content:center; background:#1e293b; border:1px solid #38bdf8; color:#38bdf8; border-radius:6px; font-size:0.7rem; min-height:36px; padding:4px 8px; font-weight:800; cursor:pointer;" title="Cycle between BSL, Makaton, and ASL" aria-label="Cycle between BSL, Makaton, and ASL"></button>
               </div>
 
               <!-- Eco Mode & On-Device Gemini Nano Hardware Detector -->
@@ -837,7 +945,7 @@ export class PersistentAppShellElement extends HTMLElement {
         </header>
 
         <!-- Main Page Outlet -->
-        <main id="ast-persistent-viewport" class="ast-viewport-stage" style="flex:1 0 auto; display:flex; flex-direction:column; width:100%;">
+        <main id="ast-persistent-viewport" tabindex="-1" class="ast-viewport-stage" style="flex:1 0 auto; display:flex; flex-direction:column; width:100%;">
           <div id="page-outlet"></div>
         </main>
 
@@ -1027,15 +1135,60 @@ export class PersistentAppShellElement extends HTMLElement {
       setLocalState('app_font_size', 'large');
     });
 
+    // Skip to main content link (avoids SPA hash interception and moves focus cleanly to main landmark)
+    const skipLink = this.querySelector<HTMLAnchorElement>('#skip-to-main-link');
+    skipLink?.addEventListener('click', (e) => {
+      e.preventDefault();
+      const mainEl = this.querySelector<HTMLElement>('#ast-persistent-viewport');
+      const heading = mainEl?.querySelector<HTMLElement>('h1');
+      if (heading) {
+        if (!heading.hasAttribute('tabindex')) heading.setAttribute('tabindex', '-1');
+        heading.focus();
+      } else {
+        mainEl?.focus();
+      }
+    });
+
     // Contrast
     const btnContrast = this.querySelector<HTMLButtonElement>('#btn-contrast-toggle');
+    const syncContrastUi = (active: boolean) => {
+      if (!btnContrast) return;
+      btnContrast.setAttribute('aria-pressed', String(active));
+      btnContrast.style.background = active ? '#0369a1' : '#1e293b';
+      btnContrast.style.borderColor = active ? '#38bdf8' : '#334155';
+    };
+    syncContrastUi(document.documentElement.getAttribute('data-high-contrast') === 'true');
     btnContrast?.addEventListener('click', () => {
       const current = document.documentElement.getAttribute('data-high-contrast') === 'true';
       const next = !current;
       document.documentElement.setAttribute('data-high-contrast', String(next));
-      btnContrast.setAttribute('aria-pressed', String(next));
+      syncContrastUi(next);
       setLocalState('app_high_contrast', String(next));
     });
+
+    // Dyslexia-Friendly Easy Read Spacing Toggle
+    const btnDyslexia = this.querySelector<HTMLButtonElement>('#btn-dyslexia-toggle');
+    const syncDyslexiaUi = (active: boolean) => {
+      if (!btnDyslexia) return;
+      btnDyslexia.setAttribute('aria-pressed', String(active));
+      btnDyslexia.style.background = active ? '#047857' : '#1e293b';
+      btnDyslexia.style.borderColor = active ? '#34d399' : '#334155';
+    };
+    syncDyslexiaUi(document.documentElement.getAttribute('data-dyslexia-reading') === 'true');
+    btnDyslexia?.addEventListener('click', () => {
+      const next = document.documentElement.getAttribute('data-dyslexia-reading') !== 'true';
+      document.documentElement.setAttribute('data-dyslexia-reading', String(next));
+      syncDyslexiaUi(next);
+      setLocalState('app_dyslexia_reading', String(next));
+    });
+
+    this.handleAppSettingChanged = (ev: Event) => {
+      const detail = (ev as CustomEvent).detail as { key?: string; value?: unknown } | undefined;
+      if (!detail) return;
+      if (detail.key === 'app_high_contrast') syncContrastUi(String(detail.value) === 'true');
+      if (detail.key === 'app_dyslexia_reading') syncDyslexiaUi(String(detail.value) === 'true');
+    };
+    window.addEventListener('app-setting-changed', this.handleAppSettingChanged);
 
     // BSL / Makaton top buttons
     const btnBsl = this.querySelector<HTMLButtonElement>('#top-bar-bsl-btn');
@@ -1374,6 +1527,9 @@ export class PersistentAppShellElement extends HTMLElement {
     window.removeEventListener('message', this.handleWindowMessage);
     window.removeEventListener('spa:route-rendered', this.handleRouteRendered);
     window.removeEventListener('portal_translation_status', this.handleTranslationStatus);
+    if (this.handleAppSettingChanged) {
+      window.removeEventListener('app-setting-changed', this.handleAppSettingChanged);
+    }
   }
 }
 
