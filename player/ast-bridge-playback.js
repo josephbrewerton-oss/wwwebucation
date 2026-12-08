@@ -255,13 +255,22 @@
   handlers.STEP_TO_KEYFRAME = handleGotoSlide;
   handlers.GOTO_SLIDE = handleGotoSlide;
 
-  const handleToggleBsl = ({ uiController, data }) => {
+  const handleToggleBsl = ({ engine, uiController, data }) => {
+    if (typeof data.enabled === 'boolean' && engine && typeof engine.setBslSigningState === 'function') {
+      engine.setBslSigningState(data.enabled, Boolean(engine._bslSigning && data.enabled));
+    }
     if (uiController && typeof uiController.toggleBsl === 'function') {
       uiController.toggleBsl(typeof data.enabled === 'boolean' ? data.enabled : undefined, false);
     }
   };
   handlers.TOGGLE_BSL = handleToggleBsl;
   handlers.SET_BSL = handleToggleBsl;
+
+  handlers.BSL_SIGNING_STATE = ({ engine, data }) => {
+    if (engine && typeof engine.setBslSigningState === 'function') {
+      engine.setBslSigningState(Boolean(data.active), Boolean(data.signing));
+    }
+  };
 
   handlers.REQUEST_SUBTITLE = ({ engine }) => {
     const curSub = typeof engine.getCurrentSubtitle === 'function' ? engine.getCurrentSubtitle() : '';

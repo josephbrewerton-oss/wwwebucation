@@ -159,6 +159,18 @@
       this.progress = 0.0; // 0.000 to 1.000
       this.voiceEnabled = this.options.voiceEnabled;
       this.lastSpokenIndex = -1;
+      this.lastSubtitleIndex = -1;
+      this._speechSeq = 0;
+      this._isSpeechActive = false;
+      this._speechPending = false;
+      this._speechStartedAtMs = 0;
+      this._speechEndedAtMs = 0;
+      this._bslActive = false;
+      this._bslSigning = false;
+      this._bslEndedAtMs = 0;
+      this._cueEnteredAtMs = 0;
+      this._cachedCueScene = null;
+      this._cachedNarrativeCues = null;
       this.lastTimestamp = null;
       this.animationFrameId = null;
 
@@ -840,12 +852,18 @@
       // On desktop, Android, and iOS PWAs, initial scene load speech is often blocked before the first user tap.
       // Speaking the current subtitle synchronously inside play() unlocks SpeechSynthesis and plays keyframe 0.
       const hasActiveUserGesture = Boolean(typeof navigator !== 'undefined' && navigator.userActivation && navigator.userActivation.isActive);
+      if (!wasPlaying && !this._cueEnteredAtMs) {
+        this._cueEnteredAtMs = Date.now();
+      }
       if ((!wasPlaying || (!this._speechStartedOnDevice && hasActiveUserGesture)) && this.voiceEnabled && !this.muted && this.scene) {
         const synth = this._getSpeechSynth ? this._getSpeechSynth() : null;
         const notCurrentlySpeaking = !synth || (!synth.speaking && !synth.pending);
         if (notCurrentlySpeaking && (!this._speechStartedOnDevice || this.progress <= 0.01)) {
           const currentSub = this.getCurrentSubtitle() || (this.scene.keyframes && this.scene.keyframes[0] ? `${this.scene.keyframes[0].title}. ${this.scene.keyframes[0].rule}` : '');
           if (currentSub) {
+            this._cueEnteredAtMs = Date.now();
+            this._speechEndedAtMs = 0;
+            this._bslEndedAtMs = 0;
             this.speakText(currentSub, { immediate: true, allowTopFallback: true });
           }
         }
@@ -891,6 +909,11 @@
           this.backdropVideo.currentTime = this.progress * vDur;
         }
       }
+      if (!isAutoLoad) {
+        this._cueEnteredAtMs = Date.now();
+        this._speechEndedAtMs = 0;
+        this._bslEndedAtMs = 0;
+      }
       this.updateActiveKeyframeAndSpeech(!isAutoLoad);
       if (!this.vars) this.vars = {};
       const currentSec = this.progress * (this.durationSec || 10.0);
@@ -925,6 +948,9 @@
     setLanguage(langCode) {
       this.currentLang = langCode || 'en';
       this.lastSpokenIndex = -1;
+      this.lastSubtitleIndex = -1;
+      this._cachedCueScene = null;
+      this._cachedNarrativeCues = null;
       this.cancelSpeech();
       this.translateInStageLabels();
       this.emit('langchange', { lang: this.currentLang });
@@ -1514,11 +1540,150 @@
       }
     }
 
+    setBslSigningState(active, signing) {
+      const wasSigning = Boolean(this._bslSigning);
+      this._bslActive = Boolean(active);
+      this._bslSigning = this._bslActive && Boolean(signing);
+      if (wasSigning && !this._bslSigning) {
+        this._bslEndedAtMs = Date.now();
+      }
+    }
+
+    _getNarrativeCues() {
+      if (!this.scene) return [];
+      if (this._cachedCueScene === this.scene && Array.isArray(this._cachedNarrativeCues)) {
+        return this._cachedNarrativeCues;
+      }
+      const cues = [];
+      const subs = Array.isArray(this.scene.subtitles) ? this.scene.subtitles : [];
+      const kfs = Array.isArray(this.scene.keyframes) ? this.scene.keyframes : [];
+
+      if (subs.length > 0) {
+        const sorted = subs
+          .map((s, idx) => ({
+            index: idx,
+            start: Math.max(0, Math.min(1, Number(s.start) || 0)),
+            end: Math.max(0, Math.min(1, Number(s.end) || 1)),
+            raw: s,
+          }))
+          .sort((a, b) => a.start - b.start);
+
+        for (let i = 0; i < sorted.length; i++) {
+          const item = sorted[i];
+          const nextStart = i < sorted.length - 1 ? sorted[i + 1].start : 1.0;
+          const end = item.end > item.start ? item.end : Math.max(item.start + 0.01, nextStart);
+          const rawText = String(item.raw[this.currentLang] || item.raw.en || '').trim();
+          const wordCount = rawText ? rawText.split(/\s+/).filter(Boolean).length : 0;
+          cues.push({ index: item.index, start: item.start, end: Math.min(1.0, end), wordCount });
+        }
+      } else if (kfs.length > 0) {
+        const sorted = kfs
+          .map((kf, idx) => ({
+            index: idx,
+            start: Math.max(0, Math.min(1, Number(kf.t) || 0)),
+            raw: kf,
+          }))
+          .sort((a, b) => a.start - b.start);
+
+        for (let i = 0; i < sorted.length; i++) {
+          const item = sorted[i];
+          const nextStart = i < sorted.length - 1 ? sorted[i + 1].start : 1.0;
+          const rawText = [item.raw.title, item.raw.rule].filter(Boolean).join('. ').trim();
+          const wordCount = rawText ? rawText.split(/\s+/).filter(Boolean).length : 0;
+          cues.push({ index: item.index, start: item.start, end: Math.min(1.0, Math.max(item.start + 0.01, nextStart)), wordCount });
+        }
+      }
+
+      this._cachedCueScene = this.scene;
+      this._cachedNarrativeCues = cues;
+      return cues;
+    }
+
+    _getActiveCueAt(progress) {
+      const cues = this._getNarrativeCues();
+      if (!cues.length) return null;
+      let matched = null;
+      for (let i = 0; i < cues.length; i++) {
+        const c = cues[i];
+        const isLast = i === cues.length - 1;
+        if (progress >= c.start && (progress < c.end || (isLast && progress <= c.end))) {
+          matched = c;
+          break;
+        }
+        if (progress >= c.start) matched = c;
+      }
+      return matched || cues[0];
+    }
+
+    _shouldHoldAtCueBoundary(curCue, nowMs) {
+      if (!curCue || !this.isPlaying) return false;
+      const speedMult = Math.max(0.25, this.speed || 1.0);
+      const enteredAt = this._cueEnteredAtMs || nowMs;
+      const elapsedSec = Math.max(0, (nowMs - enteredAt) / 1000);
+      const words = Math.max(3, curCue.wordCount || 8);
+
+      // 1. Hold while spoken narration is actively speaking (plus brief 0.55s breath pause)
+      if (this.voiceEnabled && !this.muted) {
+        const maxSpeechSec = Math.max(12.0, words * 0.95 + 5.0) / speedMult;
+        if ((this._isSpeechActive || this._speechPending) && elapsedSec < maxSpeechSec) {
+          return true;
+        }
+        if (this._speechEndedAtMs >= enteredAt && (nowMs - this._speechEndedAtMs) < (550 / speedMult)) {
+          return true;
+        }
+      }
+
+      // 2. Hold while BSL / Makaton interpreter is active and signing the current cue
+      if (this._bslActive) {
+        const maxBslSec = Math.max(15.0, words * 1.45 + 6.0) / speedMult;
+        // 600ms initial handshake window allows async postMessage + optional Nano race to engage
+        if ((this._bslSigning || elapsedSec < 0.6) && elapsedSec < maxBslSec) {
+          return true;
+        }
+        if (this._bslEndedAtMs >= enteredAt && (nowMs - this._bslEndedAtMs) < (450 / speedMult)) {
+          return true;
+        }
+      }
+
+      // 3. Readable silent-reading floor on fast Slide decks whose authored slice exceeds 3.5 words/sec
+      // (Only applies when neither speech nor BSL already paced & completed this cue)
+      const pacedBySpeechOrBsl =
+        (this.voiceEnabled && !this.muted && this._speechEndedAtMs >= enteredAt) ||
+        (this._bslActive && this._bslEndedAtMs >= enteredAt);
+      if (!pacedBySpeechOrBsl && this._isSlideScene && curCue.wordCount > 0) {
+        const sliceSec = Math.max(0.1, (curCue.end - curCue.start) * (this.durationSec || 10.0));
+        if ((words / sliceSec) > 3.5) {
+          const minReadSec = Math.min(8.0, Math.max(2.6, words / 2.8)) / speedMult;
+          if (elapsedSec < minReadSec) {
+            return true;
+          }
+        }
+      }
+
+      return false;
+    }
+
+    getCurrentSubtitleIndex() {
+      if (!this.scene || !Array.isArray(this.scene.subtitles) || !this.scene.subtitles.length) return -1;
+      const subs = this.scene.subtitles;
+      for (let i = 0; i < subs.length; i++) {
+        const s = subs[i];
+        const isLast = i === subs.length - 1;
+        if (this.progress >= s.start && (this.progress < s.end || (isLast && this.progress <= s.end))) {
+          return i;
+        }
+      }
+      return -1;
+    }
+
     getCurrentSubtitle() {
       if (!this.scene || !Array.isArray(this.scene.subtitles) || !this.scene.subtitles.length) return '';
-      const sub = this.scene.subtitles.find(s => this.progress >= s.start && this.progress <= s.end);
+      const idx = this.getCurrentSubtitleIndex();
+      const sub = idx >= 0
+        ? this.scene.subtitles[idx]
+        : this.scene.subtitles.find(s => this.progress >= s.start && this.progress <= s.end);
       if (!sub) return '';
-      
+
       const localized = sub[this.currentLang] || sub.en || '';
       if (this.bilingualSubtitles && this.currentLang !== 'en' && sub.en && localized !== sub.en) {
         return {
@@ -1529,32 +1694,59 @@
       return localized;
     }
 
-updateActiveKeyframeAndSpeech(userSeeking = false) {
-  if (!this.scene?.keyframes?.length) return;
+    updateActiveKeyframeAndSpeech(userSeeking = false) {
+      if (!this.scene) return;
+      const hasKfs = Array.isArray(this.scene.keyframes) && this.scene.keyframes.length > 0;
+      const hasSubs = Array.isArray(this.scene.subtitles) && this.scene.subtitles.length > 0;
+      if (!hasKfs && !hasSubs) return;
 
-  let activeIndex = 0;
-  for (let i = 0; i < this.scene.keyframes.length; i++) {
-    if (this.progress >= this.scene.keyframes[i].t) {
-      activeIndex = i;
-    }
-  }
-      if (activeIndex !== this.lastSpokenIndex) {
-        const kf = this.scene.keyframes[activeIndex];
-        this.emit('keyframe', {
-          index: activeIndex,
-          title: kf.title,
-          rule: kf.rule,
-          progress: this.progress
-        });
+      let activeKfIndex = -1;
+      if (hasKfs) {
+        activeKfIndex = 0;
+        for (let i = 0; i < this.scene.keyframes.length; i++) {
+          if (this.progress >= this.scene.keyframes[i].t) {
+            activeKfIndex = i;
+          }
+        }
+        if (activeKfIndex !== this.lastSpokenIndex) {
+          const kf = this.scene.keyframes[activeKfIndex];
+          this.emit('keyframe', {
+            index: activeKfIndex,
+            title: kf.title,
+            rule: kf.rule,
+            progress: this.progress
+          });
+        }
+      }
 
-        const subText = this.getCurrentSubtitle() || `${kf.title}. ${kf.rule}`;
-        this.notifyParent({ type: 'SUBTITLE_UPDATE', text: subText });
+      const activeSubIndex = hasSubs ? this.getCurrentSubtitleIndex() : -1;
+      const subChanged = hasSubs && activeSubIndex >= 0 && activeSubIndex !== this.lastSubtitleIndex;
+      const kfChangedWithoutSubs = !hasSubs && hasKfs && activeKfIndex !== this.lastSpokenIndex;
 
-        if (this.voiceEnabled && !this.muted && (this.isPlaying || userSeeking)) {
-          this.speakText(subText, { immediate: Boolean(userSeeking), allowTopFallback: Boolean(userSeeking) });
+      if (subChanged || kfChangedWithoutSubs) {
+        const kf = (hasKfs && activeKfIndex >= 0) ? this.scene.keyframes[activeKfIndex] : null;
+        const subText = this.getCurrentSubtitle() || (kf ? `${kf.title}. ${kf.rule}` : '');
+
+        this._cueEnteredAtMs = Date.now();
+        this._speechEndedAtMs = 0;
+        this._bslEndedAtMs = 0;
+
+        if (subText) {
+          this.notifyParent({ type: 'SUBTITLE_UPDATE', text: subText });
+          if (this.voiceEnabled && !this.muted && (this.isPlaying || userSeeking)) {
+            this.speakText(subText, {
+              immediate: Boolean(userSeeking),
+              allowTopFallback: Boolean(userSeeking),
+              suppressSubtitleBroadcast: true,
+            });
+          }
         }
 
-        this.lastSpokenIndex = activeIndex;
+        if (hasSubs) this.lastSubtitleIndex = activeSubIndex;
+      }
+
+      if (hasKfs && activeKfIndex !== this.lastSpokenIndex) {
+        this.lastSpokenIndex = activeKfIndex;
       }
     }
 
@@ -1628,6 +1820,16 @@ updateActiveKeyframeAndSpeech(userSeeking = false) {
       this.scene = scene;
       this.activePresetId = scene.id || this.activePresetId;
       this.durationSec = scene.duration || 10.0;
+      this.lastSpokenIndex = -1;
+      this.lastSubtitleIndex = -1;
+      this._cachedCueScene = null;
+      this._cachedNarrativeCues = null;
+      this._cueEnteredAtMs = Date.now();
+      this._isSpeechActive = false;
+      this._speechPending = false;
+      this._speechEndedAtMs = 0;
+      this._bslSigning = false;
+      this._bslEndedAtMs = 0;
       const isSlide = scene.type === 'Slide' || scene.cartridgeType === 'Slide';
       const isFilmOrVideo = Boolean(
         scene.type === 'Film' ||
@@ -1882,26 +2084,64 @@ updateActiveKeyframeAndSpeech(userSeeking = false) {
           this.progress = nextProg < 0 ? 0 : (nextProg > 1 ? 1 : nextProg);
           this.updateActiveKeyframeAndSpeech(false);
         } else if (!isDynamicScene) {
+          const prevProgress = this.progress || 0;
+          let candidateProgress = prevProgress;
+          let wrapped = false;
+          let shouldEnd = false;
+
           if (clockRes && clockRes.ok) {
-            this.progress = clockRes.progress;
-            if (clockRes.wrapped) {
+            candidateProgress = clockRes.progress;
+            wrapped = Boolean(clockRes.wrapped);
+            shouldEnd = Boolean(clockRes.shouldPause);
+          } else {
+            candidateProgress = prevProgress + (deltaSec / (this.durationSec || 10.0)) * (this.speed || 1.0);
+            if (candidateProgress >= 1.0) {
+              if (this.loop) {
+                wrapped = true;
+              } else {
+                shouldEnd = true;
+              }
+            }
+          }
+
+          // Smart Speech & BSL Pacing Gate + Anti-Skip Sequential Cue Stepping:
+          // Never outrun active spoken dialogue or BSL signing, and never leap over a cue in one frame.
+          const curCue = this._getActiveCueAt(prevProgress);
+          const cues = this._getNarrativeCues();
+          let heldAtBoundary = false;
+
+          if (curCue) {
+            const cueBoundary = curCue.end >= 1.0 ? 1.0 : curCue.end;
+            const eps = 0.0004;
+            const crossingBoundary = wrapped || shouldEnd || candidateProgress >= (cueBoundary - eps);
+
+            if (crossingBoundary && this._shouldHoldAtCueBoundary(curCue, Date.now())) {
+              this.progress = Math.max(prevProgress, Math.min(cueBoundary - eps, 0.9996));
+              heldAtBoundary = true;
+              wrapped = false;
+              shouldEnd = false;
+            } else if (!wrapped && !shouldEnd && candidateProgress >= cueBoundary) {
+              // Anti-skip clamp: if a single frame would leap completely past the NEXT cue,
+              // land cleanly at the start of the next cue so every slide/station plays in order.
+              const curArrIdx = cues.indexOf(curCue);
+              const nextCue = (curArrIdx >= 0 && curArrIdx + 1 < cues.length) ? cues[curArrIdx + 1] : null;
+              if (nextCue && candidateProgress >= (nextCue.end - eps)) {
+                candidateProgress = Math.min(nextCue.start + eps, 0.9995);
+              }
+            }
+          }
+
+          if (!heldAtBoundary) {
+            if (wrapped) {
+              this.progress = (clockRes && clockRes.ok) ? clockRes.progress : (candidateProgress % 1.0);
               this.lastSpokenIndex = -1;
-            } else if (clockRes.shouldPause) {
+              this.lastSubtitleIndex = -1;
+            } else if (shouldEnd) {
+              this.progress = 1.0;
               this.pause();
               this.emit('ended', { duration: this.durationSec });
-            }
-          } else {
-            this.progress += (deltaSec / (this.durationSec || 10.0)) * (this.speed || 1.0);
-
-            if (this.progress >= 1.0) {
-              if (this.loop) {
-                this.progress = this.progress % 1.0;
-                this.lastSpokenIndex = -1;
-              } else {
-                this.progress = 1.0;
-                this.pause();
-                this.emit('ended', { duration: this.durationSec });
-              }
+            } else {
+              this.progress = Math.max(0, Math.min(1.0, candidateProgress));
             }
           }
 
