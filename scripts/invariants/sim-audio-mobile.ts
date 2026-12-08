@@ -373,5 +373,216 @@ export async function runAudioMobileInvariants(): Promise<number> {
     passedTests++;
   }
 
+  // =========================================================================
+  // 29. Speech & BSL Cue Pacing Gate, Anti-Skip Clamping & Stale-Speech Guard
+  // =========================================================================
+  {
+    let fakeNow = 10_000;
+    const postedMessages: any[] = [];
+    const spokenUtt: any[] = [];
+
+    class PacingMockUtterance {
+      text: string;
+      lang = '';
+      rate = 1;
+      pitch = 1;
+      volume = 1;
+      voice: any = null;
+      onstart: any = null;
+      onend: any = null;
+      onerror: any = null;
+      onboundary: any = null;
+      constructor(text: string) { this.text = text; }
+    }
+
+    const pacingSynth: any = {
+      speaking: false,
+      pending: false,
+      paused: false,
+      getVoices: () => [{ name: 'Local en-GB', lang: 'en-GB', localService: true }],
+      cancel() {
+        this.speaking = false;
+        this.pending = false;
+      },
+      resume() { this.paused = false; },
+      speak(u: any) {
+        this.speaking = true;
+        spokenUtt.push(u);
+        if (typeof u.onstart === 'function') u.onstart();
+      },
+    };
+
+    const pacingWin: any = {
+      location: { origin: 'https://example.test', search: '' },
+      parent: {
+        postMessage(msg: any) { postedMessages.push(msg); },
+      },
+      speechSynthesis: pacingSynth,
+      SpeechSynthesisUtterance: PacingMockUtterance,
+      addEventListener: () => {},
+    };
+    pacingWin.top = pacingWin;
+
+    const pacingSb: any = {
+      console, Math, Number, String, Boolean, Array, Object, Map, Set, WeakSet,
+      ArrayBuffer, DataView, Float32Array, Float64Array, Int32Array, Uint8Array,
+      TextDecoder, TextEncoder, RegExp, Error, JSON, URLSearchParams, Function,
+      parseInt, parseFloat, isNaN, isFinite,
+      Date: { now: () => fakeNow },
+      performance: { now: () => fakeNow },
+      setTimeout: (fn: Function, ms = 0) => {
+        // Execute short debounce / cancel-handoff timers immediately in deterministic pacing tests,
+        // skip long stall watchdogs (>500ms) so we control onend explicitly
+        if (ms <= 100) fn();
+        return 1;
+      },
+      clearTimeout: () => {},
+      requestAnimationFrame: () => 1,
+      cancelAnimationFrame: () => {},
+      navigator: { userAgent: 'Mozilla/5.0 (X11; Linux x86_64) Gecko/20100101 Firefox/126.0' },
+      location: pacingWin.location,
+      window: pacingWin,
+    };
+    pacingSb.globalThis = pacingSb;
+    pacingSb.self = pacingWin;
+    loadAstPlayerRuntimeIntoSandbox(pacingSb);
+
+    const EngineCtor = pacingSb.ASTVectorPlayerEngine || pacingWin.ASTVectorPlayerEngine;
+    const stationsSrc = fs.readFileSync(
+      path.join(process.cwd(), 'static', 'cartridges', 'stations-of-the-cross.ast'),
+      'utf8'
+    );
+    const stationsScene = pacingSb.parseAst(stationsSrc);
+    assert.ok(stationsScene && stationsScene.subtitles && stationsScene.subtitles.length >= 15, 'stations-of-the-cross.ast must parse all stations');
+
+    const eng = new EngineCtor({ muted: false, voiceEnabled: true, speed: 1.0 });
+    eng.initScene(stationsScene);
+    const cues = eng._getNarrativeCues();
+    assert.ok(cues.length >= 15, 'stations-of-the-cross must expose >= 15 narrative cues');
+    const st1End = cues[0].end;
+    const st2Start = cues[1].start;
+    const st2End = cues[1].end;
+
+    // 29a. Speech hold: start playing Station I; while utterance is still speaking, timeline must HOLD before Station II
+    eng.isPlaying = true;
+    eng.lastTimestamp = fakeNow;
+    eng._cueEnteredAtMs = fakeNow;
+    eng.updateActiveKeyframeAndSpeech(false);
+    assert.strictEqual(spokenUtt.length, 1, 'Station I speech must trigger immediately');
+    assert.strictEqual(eng._isSpeechActive, true, 'Active utterance must set _isSpeechActive = true');
+
+    // Advance 3.0 seconds in 50ms steps while Station I speech is still running (duration is 28s, so Station I would normally end in ~1.96s)
+    for (let i = 0; i < 60; i++) {
+      fakeNow += 50;
+      eng.tick(fakeNow);
+    }
+    assert.ok(eng.progress < st1End, `Timeline must hold before Station II (${st1End.toFixed(4)}) while Station I speech is still active (got ${eng.progress.toFixed(4)})`);
+    assert.ok(eng.progress >= st1End - 0.001, `Timeline must actually reach and hold at the Station I boundary (got ${eng.progress.toFixed(4)})`);
+    assert.strictEqual(eng.lastSubtitleIndex, 0, 'Station I must remain active while speaking');
+
+    // Finish Station I speech + pass 550ms breath pause -> must advance cleanly into Station II
+    const utt1 = spokenUtt[0];
+    pacingSynth.speaking = false;
+    utt1.onend();
+    assert.strictEqual(eng._isSpeechActive, false, 'onend of active utterance must clear _isSpeechActive');
+    for (let i = 0; i < 16; i++) {
+      fakeNow += 50;
+      eng.tick(fakeNow);
+    }
+    assert.ok(eng.progress >= st2Start && eng.progress < st2End, `After speech + breath pause, timeline must enter Station II (got ${eng.progress.toFixed(4)})`);
+    assert.strictEqual(eng.lastSubtitleIndex, 1, 'Station II subtitle index must be active');
+    assert.strictEqual(spokenUtt.length, 2, 'Station II speech must trigger without skipping');
+
+    // 29b. Stale utterance onerror('interrupted') guard:
+    // Firing utt1.onerror AFTER utt2 started must NOT clear _isSpeechActive or emit stale SPEECH_END
+    const speechEndsBefore = postedMessages.filter((m) => m && m.type === 'SPEECH_END').length;
+    utt1.onerror({ error: 'interrupted' });
+    assert.strictEqual(eng._isSpeechActive, true, 'Stale cancelled utterance onerror must NOT clear _isSpeechActive for utterance #2');
+    const speechEndsAfter = postedMessages.filter((m) => m && m.type === 'SPEECH_END').length;
+    assert.strictEqual(speechEndsAfter, speechEndsBefore, 'Stale cancelled utterance must NOT post SPEECH_END');
+
+    // 29c. BSL signing hold: finish spoken Station II, but keep BSL actively signing -> must hold until BSL finishes
+    const utt2 = spokenUtt[1];
+    pacingSynth.speaking = false;
+    utt2.onend();
+    eng.setBslSigningState(true, true);
+    for (let i = 0; i < 80; i++) {
+      fakeNow += 50;
+      eng.tick(fakeNow);
+    }
+    assert.ok(eng.progress < st2End, `Timeline must hold before Station III (${st2End.toFixed(4)}) while BSL interpreter is signing (got ${eng.progress.toFixed(4)})`);
+    assert.ok(eng.progress >= st2End - 0.001, `Timeline must hold at Station II boundary while BSL is signing (got ${eng.progress.toFixed(4)})`);
+    assert.strictEqual(eng.lastSubtitleIndex, 1, 'Station II must stay active while BSL is signing');
+
+    // Release BSL signing + breath pause -> advances into Station III
+    eng.setBslSigningState(true, false);
+    for (let i = 0; i < 16; i++) {
+      fakeNow += 50;
+      eng.tick(fakeNow);
+    }
+    assert.strictEqual(eng.lastSubtitleIndex, 2, 'Station III must trigger cleanly after BSL finishes signing');
+
+    // 29d. Fast Slide reading floor (even when voice & BSL are both OFF) + Anti-Skip clamping
+    const silentEng = new EngineCtor({ muted: true, voiceEnabled: false, speed: 1.0 });
+    silentEng.initScene(stationsScene);
+    silentEng.isPlaying = true;
+    silentEng.lastTimestamp = fakeNow;
+    silentEng._cueEnteredAtMs = fakeNow;
+    silentEng.updateActiveKeyframeAndSpeech(false);
+    // Advance 2.2s in 50ms steps (longer than raw 1.96s Station I slice, shorter than readable floor)
+    for (let i = 0; i < 44; i++) {
+      fakeNow += 50;
+      silentEng.tick(fakeNow);
+    }
+    assert.strictEqual(silentEng.lastSubtitleIndex, 0, 'Fast Slide deck must hold for readable floor even when voice & BSL are muted');
+
+    // Explicit anti-skip clamp check: a high-speed short scene where a single 50ms frame at 5x speed
+    // would advance progress by 0.25 (leaping straight over Cue 2 [0.10..0.20] into Cue 3 [0.20..0.30])
+    const rapidScene = pacingSb.parseAst(`(:scene :id "rapid-skip" :type "Film" :title "Rapid" :duration 1.0
+      (:subtitles
+        (:start 0.00 :end 0.10 :en "One")
+        (:start 0.10 :end 0.20 :en "Two")
+        (:start 0.20 :end 0.30 :en "Three")
+      )
+    )`);
+    const rapidEng = new EngineCtor({ muted: true, voiceEnabled: false, speed: 5.0 });
+    rapidEng.initScene(rapidScene);
+    rapidEng.isPlaying = true;
+    rapidEng.lastTimestamp = fakeNow;
+    rapidEng._cueEnteredAtMs = fakeNow - 10_000;
+    rapidEng.updateActiveKeyframeAndSpeech(false);
+    assert.strictEqual(rapidEng.lastSubtitleIndex, 0, 'Rapid scene starts at Cue 1');
+    fakeNow += 50;
+    rapidEng.tick(fakeNow);
+    assert.strictEqual(rapidEng.lastSubtitleIndex, 1, 'Anti-skip clamp must land on immediate next cue (Cue 2) instead of leaping across to Cue 3');
+
+    // 29e. Subtitles without matching keyframes must NEVER be silently skipped
+    const subOnlyScene = pacingSb.parseAst(`(:scene :id "sub-only" :type "Slide" :title "Sub Only" :duration 9.0
+      (:keyframes (
+        (:t 0.0 :title "Intro" :rule "Only one keyframe")
+      ))
+      (:subtitles (
+        (:start 0.00 :end 0.33 :en "First caption line.")
+        (:start 0.33 :end 0.66 :en "Second caption without keyframe.")
+        (:start 0.66 :end 1.00 :en "Third caption without keyframe.")
+      ))
+    )`);
+    const subEng = new EngineCtor({ muted: false, voiceEnabled: true, speed: 1.0 });
+    const spokenBeforeSub = spokenUtt.length;
+    subEng.initScene(subOnlyScene);
+    subEng.seek(0.0);
+    subEng.seek(0.4);
+    subEng.seek(0.7);
+    const newlySpoken = spokenUtt.slice(spokenBeforeSub).map((u) => u.text);
+    assert.deepStrictEqual(
+      newlySpoken,
+      ['First caption line.', 'Second caption without keyframe.', 'Third caption without keyframe.'],
+      'All subtitles must fire speech and SUBTITLE_UPDATE even when no keyframe exists at that timestamp'
+    );
+
+    console.log('[✅ PASS] Sim 29: Speech/BSL cue pacing hold, stale-speech sequence guard, anti-skip clamping & subtitle-only cue firing verified.');
+    passedTests++;
+  }
+
   return passedTests;
 }

@@ -89,6 +89,7 @@ const CHANGE_EVENT = 'stj_bsl_change';
 const SIGN_LANG_EVENT = 'stj_sign_lang_change';
 const TUPLE_EVENT = 'stj_language_tuple_change';
 const SPEECH_EVENT = 'stj_bsl_speech';
+const SIGNING_STATE_EVENT = 'stj_bsl_signing_state';
 const STUDIO_EVENT = 'stj_bsl_studio_toggle';
 const VOICE_CHANGE_EVENT = 'stj_voice_change';
 
@@ -407,6 +408,30 @@ export function subscribeBslSpeech(callback: (payload: BslSpeechPayload) => void
   return () => {
     window.removeEventListener(SPEECH_EVENT, handler);
   };
+}
+
+let lastBslSigningActive = false;
+
+export function broadcastBslSigningState(signing: boolean): void {
+  if (typeof window === 'undefined') return;
+  lastBslSigningActive = Boolean(signing);
+  try {
+    window.dispatchEvent(new CustomEvent<{ signing: boolean }>(SIGNING_STATE_EVENT, { detail: { signing: lastBslSigningActive } }));
+  } catch (_) {}
+}
+
+export function getBslSigningState(): boolean {
+  return lastBslSigningActive;
+}
+
+export function subscribeBslSigningState(callback: (signing: boolean) => void): () => void {
+  if (typeof window === 'undefined') return () => {};
+  const handler = (e: Event) => {
+    const custom = e as CustomEvent<{ signing: boolean }>;
+    callback(Boolean(custom.detail?.signing));
+  };
+  window.addEventListener(SIGNING_STATE_EVENT, handler);
+  return () => window.removeEventListener(SIGNING_STATE_EVENT, handler);
 }
 
 /**

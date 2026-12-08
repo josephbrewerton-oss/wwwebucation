@@ -41,6 +41,16 @@ import {
   BSL_ALPHABET_POSES,
 } from './bslAlphabet';
 import { BslSign, BslSignKeyframe, BslCategory, lookupBslSign, signKeyframeToHandPose, lookupMakatonSign } from './bslLexicon';
+import {
+  resolveBslWordByMorphology,
+  resolveBslNumberTimePhrase,
+  synthesizeBslCompound,
+  BslMorphologyResult,
+  BslMorphologyRuleType,
+} from './bslMorphologyEngine';
+
+export { resolveBslWordByMorphology, resolveBslNumberTimePhrase, synthesizeBslCompound };
+export type { BslMorphologyResult, BslMorphologyRuleType };
 
 export type {
   BslClassifierType,
@@ -332,6 +342,32 @@ export function analyzeAndTransformBslGrammar(
 
     for (let wIdx = 0; wIdx < rawWords.length; wIdx++) {
       const raw = rawWords[wIdx];
+
+      // Generative Rule E: Phrase-level Number + Time/Frequency Incorporation (e.g. "3 days", "2 hours", "5 times")
+      if (wIdx < rawWords.length - 1) {
+        const numTime = resolveBslNumberTimePhrase(raw, rawWords[wIdx + 1]);
+        if (numTime) {
+          tokens.push({
+            originalWord: `${raw} ${rawWords[wIdx + 1]}`,
+            cleanWord: numTime.sign.word,
+            gloss: numTime.gloss,
+            role: numTime.aspect === 'habitual' ? 'modifier' : 'time',
+            sign: numTime.sign,
+            nmf: numTime.nmfOverride,
+            aspect: numTime.aspect,
+          });
+          const total = numTime.sign.keyframes.length;
+          numTime.sign.keyframes.forEach((kf, idx) => {
+            const pose = signKeyframeToHandPose(numTime.sign, kf, idx, total);
+            if (numTime.aspect) pose.aspect = numTime.aspect;
+            if (numTime.nmfOverride) pose.nmf = { ...pose.nmf, ...numTime.nmfOverride };
+            stream.push(pose);
+          });
+          wIdx++;
+          continue;
+        }
+      }
+
       const clean = raw.toUpperCase().replace(/[^A-Z-]/g, '');
       if (!clean) continue;
 
@@ -346,19 +382,27 @@ export function analyzeAndTransformBslGrammar(
       }
 
       const lemma = normalizeToBslLemma(clean);
-      const sign = lookupBslSign(lemma) || lookupBslSign(clean);
+      const directSign = lookupBslSign(lemma) || lookupBslSign(clean);
+      const morphResult = directSign ? null : resolveBslWordByMorphology(clean);
+      const sign = directSign || morphResult?.sign || null;
 
       if (sign) {
+        const tokenNmf = morphResult?.nmfOverride;
         tokens.push({
           originalWord: raw,
           cleanWord: clean,
-          gloss: sign.gloss || sign.word,
+          gloss: morphResult?.gloss || sign.gloss || sign.word,
           role: 'verb',
           sign,
+          nmf: tokenNmf,
         });
         const total = sign.keyframes.length;
         sign.keyframes.forEach((kf, idx) => {
-          stream.push(signKeyframeToHandPose(sign, kf, idx, total));
+          const pose = signKeyframeToHandPose(sign, kf, idx, total);
+          if (tokenNmf) {
+            pose.nmf = { ...pose.nmf, ...tokenNmf };
+          }
+          stream.push(pose);
         });
       } else {
         tokens.push({
@@ -575,10 +619,42 @@ export function analyzeAndTransformBslGrammar(
     gloss?: string;
     classifier?: BslClassifierPredicate;
     aspect?: BslAspect;
+    nmfOverride?: Partial<BslNmf>;
   }[] = [];
 
   for (let i = 0; i < rawWords.length; i++) {
     const raw = rawWords[i];
+
+    // Generative Rule E: Phrase-level Number + Time/Frequency Incorporation (e.g. "3 days", "2 hours", "5 times")
+    if (i < rawWords.length - 1) {
+      const numTime = resolveBslNumberTimePhrase(raw, rawWords[i + 1]);
+      if (numTime) {
+        if (numTime.aspect === 'habitual') {
+          coreTokens.push({
+            raw: `${raw} ${rawWords[i + 1]}`,
+            clean: numTime.sign.word,
+            lemma: numTime.sign.word,
+            sign: numTime.sign,
+            role: 'modifier',
+            gloss: numTime.gloss,
+            aspect: numTime.aspect,
+            nmfOverride: numTime.nmfOverride,
+          });
+        } else {
+          timeTokens.push({
+            originalWord: `${raw} ${rawWords[i + 1]}`,
+            cleanWord: numTime.sign.word,
+            gloss: numTime.gloss,
+            role: 'time',
+            sign: numTime.sign,
+            nmf: { eyebrows: 'neutral', ...(numTime.nmfOverride || {}) },
+          });
+        }
+        i++;
+        continue;
+      }
+    }
+
     const clean = raw.toUpperCase().replace(/[^A-Z-]/g, '');
     if (!clean) continue;
 
@@ -700,7 +776,7 @@ export function analyzeAndTransformBslGrammar(
     }
 
     const lemma = normalizeToBslLemma(clean);
-    const sign = lookupBslSign(lemma) || lookupBslSign(clean);
+    const directSign = lookupBslSign(lemma) || lookupBslSign(clean);
 
     let role: BslGrammarRole = 'topic';
     const isPronoun1 = PRONOUN_1P.has(clean);
@@ -708,10 +784,19 @@ export function analyzeAndTransformBslGrammar(
     const isPronoun3 = PRONOUN_3P.has(clean);
 
     const classifierType = CLASSIFIER_VERB_MAP[clean] || CLASSIFIER_VERB_MAP[lemma];
+    const isDirectionalWord = DIRECTIONAL_VERB_WORDS.has(clean) || DIRECTIONAL_VERB_WORDS.has(lemma);
+
+    // Apply UK BSL productive word-building rules (compounding, derivation+mouthing,
+    // negative incorporation, automatic compound splitting, number incorporation)
+    // only when direct lexicon, classifier predicate, and directional verb lookups do not match.
+    const morphResult = !directSign && !classifierType && !isDirectionalWord
+      ? resolveBslWordByMorphology(clean)
+      : null;
+    const sign = directSign || morphResult?.sign || null;
 
     if (classifierType) {
       role = 'classifier-predicate';
-    } else if (DIRECTIONAL_VERB_WORDS.has(clean) || DIRECTIONAL_VERB_WORDS.has(lemma)) {
+    } else if (isDirectionalWord) {
       role = 'directional-verb';
     } else if (isPronoun1 || isPronoun2 || isPronoun3) {
       role = 'subject';
@@ -725,6 +810,8 @@ export function analyzeAndTransformBslGrammar(
       lemma,
       sign: sign ?? undefined,
       role,
+      gloss: morphResult?.gloss,
+      nmfOverride: morphResult?.nmfOverride,
       isPronoun1P: isPronoun1,
       isPronoun2P: isPronoun2,
       isPronoun3P: isPronoun3,
@@ -907,6 +994,7 @@ export function analyzeAndTransformBslGrammar(
         nmf: {
           eyebrows: 'neutral',
           mouth: t.clean.toLowerCase(),
+          ...(t.nmfOverride || {}),
         },
       });
     });
@@ -937,6 +1025,7 @@ export function analyzeAndTransformBslGrammar(
           eyebrows: 'neutral',
           headTilt: 'nod',
           mouth: t.clean.toLowerCase(),
+          ...(t.nmfOverride || {}),
         },
       });
     });
@@ -980,6 +1069,7 @@ export function analyzeAndTransformBslGrammar(
           eyebrows: 'raised',
           headTilt: 'tilt-left',
           mouth: t.clean.toLowerCase(),
+          ...(t.nmfOverride || {}),
         },
       });
     });
@@ -995,6 +1085,7 @@ export function analyzeAndTransformBslGrammar(
           eyebrows: 'neutral',
           headTilt: 'nod',
           mouth: t.clean.toLowerCase(),
+          ...(t.nmfOverride || {}),
         },
       });
     });
@@ -1011,13 +1102,14 @@ export function analyzeAndTransformBslGrammar(
       reorderedTokens.push({
         originalWord: objectEntity.raw,
         cleanWord: objectEntity.clean,
-        gloss: objectEntity.sign?.gloss || objectEntity.clean,
+        gloss: objectEntity.gloss || objectEntity.sign?.gloss || objectEntity.clean,
         role: 'topic',
         locus: toLocus,
         sign: objectEntity.sign,
         nmf: {
           eyebrows: 'neutral',
           mouth: (detectedAdverbMouth as any) || objectEntity.clean.toLowerCase(),
+          ...(objectEntity.nmfOverride || {}),
         },
       });
     }
@@ -1026,7 +1118,7 @@ export function analyzeAndTransformBslGrammar(
       reorderedTokens.push({
         originalWord: subjectEntity.raw,
         cleanWord: subjectEntity.clean,
-        gloss: subjectEntity.sign?.gloss || subjectEntity.clean,
+        gloss: subjectEntity.gloss || subjectEntity.sign?.gloss || subjectEntity.clean,
         role: 'subject',
         locus: fromLocus,
         sign: subjectEntity.sign,
@@ -1034,6 +1126,7 @@ export function analyzeAndTransformBslGrammar(
           eyebrows: 'neutral',
           mouth: objectEntity ? subjectEntity.clean.toLowerCase() : (detectedAdverbMouth as any) || subjectEntity.clean.toLowerCase(),
           roleShift: activeRoleShift,
+          ...(subjectEntity.nmfOverride || {}),
         },
       });
     }
@@ -1051,7 +1144,7 @@ export function analyzeAndTransformBslGrammar(
       reorderedTokens.push({
         originalWord: token.raw,
         cleanWord: token.clean,
-        gloss: token.sign?.gloss || token.clean,
+        gloss: token.gloss || token.sign?.gloss || token.clean,
         role: token.role,
         locus: tokenLocus,
         sign: token.sign,
@@ -1059,6 +1152,7 @@ export function analyzeAndTransformBslGrammar(
           eyebrows: 'neutral',
           mouth: (detectedAdverbMouth as any) || token.clean.toLowerCase(),
           roleShift: activeRoleShift,
+          ...(token.nmfOverride || {}),
         },
       });
     });

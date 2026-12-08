@@ -10,6 +10,8 @@ import {
   subscribeSignLanguage,
   SignLanguageCode,
   broadcastBslSpeech,
+  subscribeBslSigningState,
+  getBslSigningState,
   setVoiceEnabled,
   subscribeVoice,
 } from '../services/bslGlobalStore';
@@ -81,6 +83,7 @@ export class PersistentAppShellElement extends HTMLElement {
   private sound = true;
   private isOfflineSynced = false;
   private unsubscribeBsl?: () => void;
+  private unsubscribeBslSigning?: () => void;
   private unsubscribeSignLang?: () => void;
   private unsubscribeDataSaver?: () => void;
   private unsubscribeLang?: () => void;
@@ -286,9 +289,17 @@ export class PersistentAppShellElement extends HTMLElement {
 
     if (e.data.type === 'PLAYER_READY' || e.data.type === 'AST_READY' || e.data.type === 'SCENE_LOADED') {
       const activeLang = getSavedLanguage();
-      if (activeLang && activeLang !== 'en' && e.source && typeof (e.source as Window).postMessage === 'function') {
+      if (e.source && typeof (e.source as Window).postMessage === 'function') {
+        if (activeLang && activeLang !== 'en') {
+          try {
+            (e.source as Window).postMessage({ type: 'SET_LANGUAGE', lang: activeLang }, '*');
+          } catch {}
+        }
         try {
-          (e.source as Window).postMessage({ type: 'SET_LANGUAGE', lang: activeLang }, '*');
+          (e.source as Window).postMessage(
+            { type: 'BSL_SIGNING_STATE', active: getBslEnabled(), signing: getBslSigningState() },
+            '*'
+          );
         } catch {}
       }
     }
@@ -1163,18 +1174,55 @@ export class PersistentAppShellElement extends HTMLElement {
         btnSignMode.style.color = isMakaton ? '#34d399' : '#38bdf8';
       }
     };
-    const syncBslOverlay = async (enabled: boolean) => {
-      updateTopSignButtons(enabled, getSignLanguage());
-      if (enabled) {
-        if (!bslSlot.querySelector('native-bsl-interpreter')) {
+    let bslLoadPromise: Promise<boolean> | null = null;
+    const loadBslInterpreter = (): Promise<boolean> => {
+      if (customElements.get('native-bsl-interpreter')) {
+        return Promise.resolve(true);
+      }
+      if (!bslLoadPromise) {
+        bslLoadPromise = (async () => {
           try {
             const { initCustomSignsIntoLexicon } = await import('../services/customSignStore');
             initCustomSignsIntoLexicon();
           } catch (err) {
             console.warn('[PersistentAppShell] Custom BSL lexicon init skipped:', err);
           }
-          await import('./NativeBslInterpreter');
-          if (this.bsl && !bslSlot.querySelector('native-bsl-interpreter')) {
+          try {
+            await import('./NativeBslInterpreter');
+            return true;
+          } catch (firstErr) {
+            // Retry once after a brief pause to self-heal transient dev-server / proxy resets
+            await new Promise((resolve) => setTimeout(resolve, 350));
+            try {
+              await import('./NativeBslInterpreter');
+              return true;
+            } catch (retryErr) {
+              console.warn('[PersistentAppShell] BSL interpreter deferred after module load error:', retryErr || firstErr);
+              return false;
+            }
+          }
+        })().finally(() => {
+          bslLoadPromise = null;
+        });
+      }
+      return bslLoadPromise;
+    };
+
+    const postBslSigningStateToPlayers = (active: boolean, signing: boolean) => {
+      document.querySelectorAll<HTMLIFrameElement>('iframe[src*="player"], #ast-player-iframe').forEach((frame) => {
+        try {
+          frame.contentWindow?.postMessage({ type: 'BSL_SIGNING_STATE', active, signing }, '*');
+        } catch {}
+      });
+    };
+
+    const syncBslOverlay = async (enabled: boolean) => {
+      updateTopSignButtons(enabled, getSignLanguage());
+      postBslSigningStateToPlayers(enabled, enabled ? getBslSigningState() : false);
+      if (enabled) {
+        if (!bslSlot.querySelector('native-bsl-interpreter')) {
+          const loaded = await loadBslInterpreter();
+          if (loaded && this.bsl && !bslSlot.querySelector('native-bsl-interpreter')) {
             bslSlot.replaceChildren(document.createElement('native-bsl-interpreter'));
           }
         }
@@ -1185,6 +1233,9 @@ export class PersistentAppShellElement extends HTMLElement {
     this.syncBslOverlay = syncBslOverlay;
     this.unsubscribeBsl = subscribeBsl((enabled) => {
       void syncBslOverlay(enabled);
+    });
+    this.unsubscribeBslSigning = subscribeBslSigningState((signing) => {
+      postBslSigningStateToPlayers(getBslEnabled(), signing);
     });
     this.unsubscribeSignLang = subscribeSignLanguage((code) => {
       updateTopSignButtons(code !== 'OFF', code);
@@ -1293,6 +1344,7 @@ export class PersistentAppShellElement extends HTMLElement {
   disconnectedCallback() {
     // 1. Reactive store unsubscribes
     this.unsubscribeBsl?.();
+    this.unsubscribeBslSigning?.();
     this.unsubscribeSignLang?.();
     this.unsubscribeDataSaver?.();
     this.unsubscribeLang?.();

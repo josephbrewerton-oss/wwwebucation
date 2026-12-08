@@ -43,6 +43,15 @@ import {
   lerpFacialMorphState,
 } from '../src/components/bsl/bslAvatarMorph';
 import { BslRetainedSvgRig } from '../src/components/bsl/bslRetainedSvgRig';
+import {
+  resolveBslWordByMorphology,
+  resolveBslNumberTimePhrase,
+  BSL_COMPOUND_RULES,
+  BSL_GENERATIVE_PREFIX_RULES,
+  BSL_GENERATIVE_SUFFIX_COMPOUNDS,
+  DERIVATIONAL_STEM_MAP,
+  getBslMorphologyStats,
+} from '../src/utils/bslMorphologyEngine';
 
 console.log('🧪 Starting BSL In-Vision Interpreter Verification Harness...\n');
 
@@ -1276,6 +1285,418 @@ assert(
   statsZ.zOrderSwaps >= 1 &&
     mockSvg.children[mockSvg.children.length - 1].attrs.get('id') === 'bsl-layer-base-hand',
   `Dynamic hand Z-ordering brings closer hand to front automatically (swaps=${statsZ.zOrderSwaps})`
+);
+
+// ---------------------------------------------------------
+// Test 22: UK BSL Phonological Completeness, Purity & Codebook Parity Audit
+// ---------------------------------------------------------
+console.log('\n22. Testing UK BSL Phonological Completeness, Purity & Codebook Parity:');
+
+const { parseAstToCanonicalLexicon } = await import('../src/utils/bslAstCodec');
+const canonicalDiskLexicon = parseAstToCanonicalLexicon(astContent);
+const canonicalSigns = Object.values(canonicalDiskLexicon);
+assert(
+  canonicalSigns.length >= 230,
+  `Canonical BSL AST corpus contains ${canonicalSigns.length} unique signs (>= 230)`
+);
+
+// 22a. Mandatory 5-parameter specification: explicit :shape and :palm on every keyframe
+const missingShapeSigns: string[] = [];
+const missingPalmSigns: string[] = [];
+for (const sign of canonicalSigns) {
+  if (sign.keyframes.some((kf) => !kf.shape)) missingShapeSigns.push(sign.id);
+  if (sign.keyframes.some((kf) => !kf.palm)) missingPalmSigns.push(sign.id);
+}
+assert(
+  missingShapeSigns.length === 0,
+  `100% of ${canonicalSigns.length} signs declare explicit :shape on every keyframe (missing=${missingShapeSigns.length})`
+);
+assert(
+  missingPalmSigns.length === 0,
+  `100% of ${canonicalSigns.length} signs declare explicit :palm on every keyframe (missing=${missingPalmSigns.length})`
+);
+
+// 22b. Zero frozen/static multi-keyframe signs
+const frozenSigns: string[] = [];
+for (const sign of canonicalSigns) {
+  if (sign.keyframes.length < 2) continue;
+  let hasMotion = false;
+  for (let i = 1; i < sign.keyframes.length; i++) {
+    const a = sign.keyframes[i - 1];
+    const b = sign.keyframes[i];
+    const posDelta =
+      Math.hypot(
+        b.targetTip.x - a.targetTip.x,
+        b.targetTip.y - a.targetTip.y,
+        b.targetTip.z - a.targetTip.z
+      ) +
+      Math.hypot(
+        b.targetWrist.x - a.targetWrist.x,
+        b.targetWrist.y - a.targetWrist.y,
+        b.targetWrist.z - a.targetWrist.z
+      );
+    const shapeChanged = a.shape !== b.shape;
+    const palmChanged = a.palm !== b.palm;
+    const baseChanged =
+      JSON.stringify(a.baseHandOverride || null) !== JSON.stringify(b.baseHandOverride || null) ||
+      a.baseHandMode !== b.baseHandMode;
+    if (posDelta > 0.5 || shapeChanged || palmChanged || baseChanged) {
+      hasMotion = true;
+      break;
+    }
+  }
+  if (!hasMotion) frozenSigns.push(sign.id);
+}
+assert(
+  frozenSigns.length === 0,
+  `Zero frozen/static multi-keyframe signs across all ${canonicalSigns.length} signs (frozen=${frozenSigns.join(',') || 'none'})`
+);
+
+// 22c. Zero alias collisions (canonical-word shadowing or duplicate shared aliases)
+const canonicalWordToId = new Map<string, string>();
+for (const sign of canonicalSigns) {
+  canonicalWordToId.set(sign.word.toUpperCase(), sign.id);
+}
+const aliasToOwner = new Map<string, string>();
+const aliasCollisions: string[] = [];
+for (const sign of canonicalSigns) {
+  for (const alias of sign.aliases || []) {
+    const up = alias.toUpperCase();
+    const canonicalOwner = canonicalWordToId.get(up);
+    if (canonicalOwner && canonicalOwner !== sign.id) {
+      aliasCollisions.push(`${sign.id}:${up}->canonical:${canonicalOwner}`);
+    }
+    const existingOwner = aliasToOwner.get(up);
+    if (existingOwner && existingOwner !== sign.id) {
+      aliasCollisions.push(`${sign.id}:${up}<->${existingOwner}`);
+    } else {
+      aliasToOwner.set(up, sign.id);
+    }
+  }
+}
+assert(
+  aliasCollisions.length === 0,
+  `Zero alias collisions across all ${canonicalSigns.length} signs (collisions=${aliasCollisions.length})`
+);
+
+// 22d. UK BSL (BANZSL) purity: zero ASL one-handed alphabet terminology in descriptions
+const aslLeakPattern = /\b(E-finger|G-shape|S-handshape|W-handshape|D-handshape|H\/V shape|L-hand)\b/i;
+const aslLeaks = canonicalSigns
+  .filter((s) => aslLeakPattern.test(s.description || '') || s.keyframes.some((kf) => aslLeakPattern.test(kf.rule || '')))
+  .map((s) => s.id);
+assert(
+  aslLeaks.length === 0,
+  `Zero ASL one-handed alphabet terminology leaks in UK BSL corpus (leaks=${aslLeaks.join(',') || 'none'})`
+);
+
+// 22e. Distinct STEM signs & articulated two-handed sign invariants
+const sciLookup = lookupBslSign('SCIENCE');
+const chemLookup = lookupBslSign('CHEMISTRY');
+const bioLookup = lookupBslSign('BIOLOGY');
+const physLookup = lookupBslSign('PHYSICS');
+assert(
+  sciLookup?.id === 'science' &&
+    chemLookup?.id === 'chemistry' &&
+    bioLookup?.id === 'biology' &&
+    physLookup?.id === 'physics',
+  'SCIENCE, CHEMISTRY, BIOLOGY, and PHYSICS resolve to 4 distinct canonical BSL signs'
+);
+assert(
+  Boolean(
+    sciLookup &&
+      sciLookup.keyframes.length === 3 &&
+      sciLookup.keyframes.every((kf) => kf.shape === 'c-shape' && kf.baseHandMode === 'override')
+  ),
+  'SCIENCE uses authentic 3-keyframe alternating two-handed C-shape pouring kinematics'
+);
+const requiredTwoHandIds = ['death', 'first', 'correct', 'word', 'make', 'science', 'chemistry', 'biology'];
+const badTwoHand = requiredTwoHandIds.filter((id) => {
+  const s = canonicalSigns.find((c) => c.id === id);
+  return !s || !s.keyframes.every((kf) => kf.baseHandMode && kf.baseHandMode !== 'rest');
+});
+assert(
+  badTwoHand.length === 0,
+  `Verified articulated two-handed base-mode on ${requiredTwoHandIds.join(', ')} (missing=${badTwoHand.join(',') || 'none'})`
+);
+
+// 22f. 100% single-source ID parity between bsl-signs.ast and bsl-codebook.lisp
+const fullCodebookText = fs.readFileSync('static/lexicons/bsl-codebook.lisp', 'utf-8');
+const codebookIdSet = new Set([...fullCodebookText.matchAll(/:id "([^"]+)"/g)].map((m) => m[1]));
+const missingInCodebook = canonicalSigns.filter((s) => !codebookIdSet.has(s.id)).map((s) => s.id);
+assert(
+  missingInCodebook.length === 0,
+  `100% ID parity between bsl-signs.ast (${canonicalSigns.length}) and bsl-codebook.lisp (missing=${missingInCodebook.length})`
+);
+
+// ---------------------------------------------------------
+// Test 23: UK BSL Productive Morphology & Word-Building Foundation Rules
+// ---------------------------------------------------------
+console.log('\n23. Testing UK BSL Productive Morphology & Word-Building Foundation Rules:');
+
+// 23a. Zero broken root references across all curated compound & derivational maps
+const brokenCompoundRoots: string[] = [];
+for (const [word, [r1, r2]] of Object.entries(BSL_COMPOUND_RULES)) {
+  if (!lookupBslSign(r1)) brokenCompoundRoots.push(`${word}:r1=${r1}`);
+  if (!lookupBslSign(r2)) brokenCompoundRoots.push(`${word}:r2=${r2}`);
+}
+assert(
+  brokenCompoundRoots.length === 0,
+  `100% of curated BSL_COMPOUND_RULES (${Object.keys(BSL_COMPOUND_RULES).length}) reference verified canonical roots (broken=${brokenCompoundRoots.join(',') || 'none'})`
+);
+
+const brokenStemRoots: string[] = [];
+for (const [word, root] of Object.entries(DERIVATIONAL_STEM_MAP)) {
+  if (!lookupBslSign(root)) brokenStemRoots.push(`${word}->${root}`);
+}
+assert(
+  brokenStemRoots.length === 0,
+  `100% of DERIVATIONAL_STEM_MAP (${Object.keys(DERIVATIONAL_STEM_MAP).length}) reference verified canonical roots (broken=${brokenStemRoots.join(',') || 'none'})`
+);
+
+// 23b. Rule 1: Derivational & Inflectional Stemming + Mouthing Disambiguation
+const morphResistor = resolveBslWordByMorphology('RESISTOR');
+const morphEucharistic = resolveBslWordByMorphology('EUCHARISTIC');
+const morphElectrical = resolveBslWordByMorphology('ELECTRICAL');
+const morphMolecules = resolveBslWordByMorphology('MOLECULES');
+const morphBalancing = resolveBslWordByMorphology('BALANCING');
+assert(
+  Boolean(morphResistor && morphResistor.roots[0] === 'RESISTANCE' && morphResistor.nmfOverride?.mouth === 'resistor'),
+  `Derivation: RESISTOR -> ${morphResistor?.gloss} [mouth: "${morphResistor?.nmfOverride?.mouth}"]`
+);
+assert(
+  Boolean(morphEucharistic && morphEucharistic.roots[0] === 'EUCHARIST' && morphEucharistic.nmfOverride?.mouth === 'eucharistic'),
+  `Derivation: EUCHARISTIC -> ${morphEucharistic?.gloss} [mouth: "${morphEucharistic?.nmfOverride?.mouth}"]`
+);
+assert(
+  Boolean(morphElectrical && morphElectrical.roots[0] === 'CURRENT' && morphElectrical.nmfOverride?.mouth === 'electrical'),
+  `Derivation: ELECTRICAL -> ${morphElectrical?.gloss} [mouth: "${morphElectrical?.nmfOverride?.mouth}"]`
+);
+assert(
+  Boolean(morphMolecules && morphMolecules.roots[0] === 'ATOM' && morphMolecules.nmfOverride?.mouth === 'molecules'),
+  `Derivation: MOLECULES -> ${morphMolecules?.gloss} [mouth: "${morphMolecules?.nmfOverride?.mouth}"]`
+);
+assert(
+  Boolean(morphBalancing && morphBalancing.roots[0] === 'BALANCE' && morphBalancing.nmfOverride?.mouth === 'balancing'),
+  `Inflection (silent-e restore): BALANCING -> ${morphBalancing?.gloss} [mouth: "${morphBalancing?.nmfOverride?.mouth}"]`
+);
+
+// 23c. Rule 2: Curated UK BSL Productive Compounds with Phonological Assimilation
+const morphCircuit = resolveBslWordByMorphology('CIRCUIT');
+const morphTemp = resolveBslWordByMorphology('TEMPERATURE');
+const morphPhoto = resolveBslWordByMorphology('PHOTOSYNTHESIS');
+assert(
+  Boolean(
+    morphCircuit &&
+      morphCircuit.rule === 'compound-curated' &&
+      morphCircuit.gloss === 'CURRENT+CIRCLE' &&
+      morphCircuit.sign.keyframes.length >= 4 &&
+      morphCircuit.sign.keyframes.every((kf) => Boolean(kf.shape && kf.palm && kf.baseHandMode))
+  ),
+  `Curated Compound: CIRCUIT -> ${morphCircuit?.gloss} (${morphCircuit?.sign.keyframes.length} keyframes, 100% shape/palm/baseHandMode)`
+);
+assert(
+  Boolean(morphTemp && morphTemp.gloss === 'HOT+BALANCE' && morphTemp.sign.keyframes.length >= 4),
+  `Curated Compound: TEMPERATURE -> ${morphTemp?.gloss}`
+);
+assert(
+  Boolean(morphPhoto && morphPhoto.gloss === 'LIGHT+PLANT' && morphPhoto.sign.keyframes.length >= 4),
+  `Curated Compound: PHOTOSYNTHESIS -> ${morphPhoto?.gloss}`
+);
+
+// 23d. Rule 3: Automatic 2-Part English Compound Splitting
+const morphRainfall = resolveBslWordByMorphology('RAINFALL');
+const morphSchoolgirl = resolveBslWordByMorphology('SCHOOLGIRL');
+const morphWaterline = resolveBslWordByMorphology('WATERLINE');
+assert(
+  Boolean(morphRainfall && morphRainfall.rule === 'compound-split' && morphRainfall.gloss === 'RAIN+FALL'),
+  `Auto Compound Split: RAINFALL -> ${morphRainfall?.gloss}`
+);
+assert(
+  Boolean(morphSchoolgirl && morphSchoolgirl.rule === 'compound-split' && morphSchoolgirl.gloss === 'SCHOOL+GIRL'),
+  `Auto Compound Split: SCHOOLGIRL -> ${morphSchoolgirl?.gloss}`
+);
+assert(
+  Boolean(morphWaterline && morphWaterline.rule === 'compound-split' && morphWaterline.gloss === 'WATER+LINE'),
+  `Auto Compound Split: WATERLINE -> ${morphWaterline?.gloss}`
+);
+
+// 23e. Rule 4: BSL Negative Incorporation (Furrowed Brows + Head-Shake + Negation Release)
+const morphDislike = resolveBslWordByMorphology('DISLIKE');
+const morphUnbalanced = resolveBslWordByMorphology('UNBALANCED');
+const morphPowerless = resolveBslWordByMorphology('POWERLESS');
+assert(
+  Boolean(
+    morphDislike &&
+      morphDislike.rule === 'negative-incorporation' &&
+      morphDislike.gloss === 'NEG(LIKE)' &&
+      morphDislike.nmfOverride?.eyebrows === 'furrowed' &&
+      morphDislike.nmfOverride?.headTilt === 'shake'
+  ),
+  `Negative Incorporation (prefix): DISLIKE -> ${morphDislike?.gloss} (furrowed + shake)`
+);
+assert(
+  Boolean(
+    morphUnbalanced &&
+      morphUnbalanced.rule === 'negative-incorporation' &&
+      morphUnbalanced.gloss === 'NEG(BALANCE)' &&
+      morphUnbalanced.nmfOverride?.headTilt === 'shake'
+  ),
+  `Negative Incorporation (prefix+inflection): UNBALANCED -> ${morphUnbalanced?.gloss}`
+);
+assert(
+  Boolean(
+    morphPowerless &&
+      morphPowerless.rule === 'negative-incorporation' &&
+      morphPowerless.gloss === 'NEG(ENERGY)' &&
+      morphPowerless.nmfOverride?.headTilt === 'shake'
+  ),
+  `Negative Incorporation (-LESS): POWERLESS -> ${morphPowerless?.gloss}`
+);
+
+// 23f. Rule 5: Number & Quantifier Incorporation
+const morphZero = resolveBslWordByMorphology('ZERO');
+const morphTwice = resolveBslWordByMorphology('TWICE');
+const morphHalf = resolveBslWordByMorphology('HALF');
+const morphFour = resolveBslWordByMorphology('FOUR');
+assert(
+  Boolean(morphZero && morphZero.rule === 'number-incorporation' && morphZero.nmfOverride?.mouth === 'zero'),
+  `Number Incorporation: ZERO -> ${morphZero?.gloss} [mouth: "${morphZero?.nmfOverride?.mouth}"]`
+);
+assert(
+  Boolean(morphTwice && morphTwice.gloss === 'TWO+AGAIN'),
+  `Number Incorporation: TWICE -> ${morphTwice?.gloss}`
+);
+assert(
+  Boolean(morphHalf && morphHalf.gloss === 'FRACTION+TWO'),
+  `Number Incorporation: HALF -> ${morphHalf?.gloss}`
+);
+assert(
+  Boolean(morphFour && morphFour.roots[0] === 'NUMBER' && morphFour.nmfOverride?.mouth === 'four'),
+  `Number Incorporation: FOUR -> ${morphFour?.gloss} [mouth: "${morphFour?.nmfOverride?.mouth}"]`
+);
+
+// 23g. Proper nouns, acronyms, and unmapped scientific tokens strictly preserve fingerspelling fallback
+assert(resolveBslWordByMorphology('QUARK') === null, 'Unmapped term QUARK returns null for fingerspelling fallback');
+assert(resolveBslWordByMorphology('LED') === null, 'Acronym LED returns null for fingerspelling fallback');
+assert(resolveBslWordByMorphology('CAD') === null, 'Acronym CAD returns null for fingerspelling fallback');
+
+// 23h. End-to-end Grammar Engine integration (BSL-Natural & SSE)
+const stemSentence = analyzeAndTransformBslGrammar('The resistor increases circuit temperature', 'bsl-natural');
+assert(
+  stemSentence.tokens.every((t) => !t.isFingerspelled) &&
+    stemSentence.glossSequence.includes('CURRENT+CIRCLE') &&
+    stemSentence.glossSequence.includes('HOT+BALANCE'),
+  `BSL-Natural sentence signed with 0 fingerspelling: ${stemSentence.glossSequence}`
+);
+
+const negSentence = analyzeAndTransformBslGrammar('Pupil dislikes unbalanced equation', 'bsl-natural');
+const morphNegToken = negSentence.tokens.find((t) => t.gloss.startsWith('NEG('));
+const morphNegStreamPose = negSentence.stream.find((p) => p.nmf?.headTilt === 'shake' && p.nmf?.eyebrows === 'furrowed');
+assert(
+  Boolean(morphNegToken && morphNegStreamPose && negSentence.tokens.every((t) => !t.isFingerspelled)),
+  `BSL-Natural negative incorporation propagates furrowed+shake NMF into stream: ${negSentence.glossSequence}`
+);
+
+const sseSentence = analyzeAndTransformBslGrammar('Photosynthesis uses sunlight and water', 'sse');
+assert(
+  sseSentence.tokens.some((t) => t.gloss === 'LIGHT+PLANT') &&
+    !sseSentence.tokens.some((t) => t.gloss === 'WE') &&
+    sseSentence.stream.length > 0,
+  `SSE mode resolves compound PHOTOSYNTHESIS and verb USES cleanly: ${sseSentence.glossSequence}`
+);
+
+const morphStats = getBslMorphologyStats();
+assert(
+  morphStats.curatedCompoundCount >= 100 && morphStats.derivationalStemCount >= 80,
+  `Morphology rulebank loaded (${morphStats.curatedCompoundCount} compounds, ${morphStats.derivationalStemCount} derivational stems, ${morphStats.suffixRuleCount} suffix rules)`
+);
+
+// ---------------------------------------------------------
+// Test 24: True Generative UK BSL Compound Rules (Prefix, Agent, Degree, Place/Instrument, Number+Time)
+// ---------------------------------------------------------
+console.log('\n24. Testing Generative UK BSL Compound Rules:');
+
+// 24a. 100% root integrity on generative prefix & suffix rule tables
+const brokenGenPrefixRoots = BSL_GENERATIVE_PREFIX_RULES.filter((r) => !lookupBslSign(r.root)).map((r) => `${r.prefix}->${r.root}`);
+const brokenGenSuffixRoots = BSL_GENERATIVE_SUFFIX_COMPOUNDS.filter((r) => !lookupBslSign(r.root)).map((r) => `${r.suffix}->${r.root}`);
+assert(
+  brokenGenPrefixRoots.length === 0 && brokenGenSuffixRoots.length === 0,
+  `100% of generative prefix (${BSL_GENERATIVE_PREFIX_RULES.length}) and suffix (${BSL_GENERATIVE_SUFFIX_COMPOUNDS.length}) rules reference verified canonical roots`
+);
+
+// 24b. Generative Rule A: Productive Semantic & STEM Prefix Compounds
+const genReheat = resolveBslWordByMorphology('REHEAT');
+const genRewrite = resolveBslWordByMorphology('REWRITE');
+const genOverheat = resolveBslWordByMorphology('OVERHEAT');
+const genSubatomic = resolveBslWordByMorphology('SUBATOMIC');
+const genSemicircle = resolveBslWordByMorphology('SEMICIRCLE');
+const genMulticellular = resolveBslWordByMorphology('MULTICELLULAR');
+const genBiochem = resolveBslWordByMorphology('BIOCHEMISTRY');
+const genHydro = resolveBslWordByMorphology('HYDROELECTRIC');
+assert(Boolean(genReheat && genReheat.rule === 'compound-prefix' && genReheat.gloss === 'HOT+AGAIN'), `Prefix RE-: REHEAT -> ${genReheat?.gloss}`);
+assert(Boolean(genRewrite && genRewrite.rule === 'compound-prefix' && genRewrite.gloss === 'WRITE+AGAIN'), `Prefix RE-: REWRITE -> ${genRewrite?.gloss}`);
+assert(Boolean(genOverheat && genOverheat.rule === 'compound-prefix' && genOverheat.gloss === 'MORE+HOT'), `Prefix OVER-: OVERHEAT -> ${genOverheat?.gloss}`);
+assert(Boolean(genSubatomic && genSubatomic.rule === 'compound-prefix' && genSubatomic.gloss === 'UNDER+ATOM'), `Prefix SUB-: SUBATOMIC -> ${genSubatomic?.gloss}`);
+assert(Boolean(genSemicircle && genSemicircle.rule === 'compound-prefix' && genSemicircle.gloss === 'FRACTION+CIRCLE'), `Prefix SEMI-: SEMICIRCLE -> ${genSemicircle?.gloss}`);
+assert(Boolean(genMulticellular && genMulticellular.rule === 'compound-prefix' && genMulticellular.gloss === 'ALL+CELL'), `Prefix MULTI-: MULTICELLULAR -> ${genMulticellular?.gloss}`);
+assert(Boolean(genBiochem && genBiochem.rule === 'compound-prefix' && genBiochem.gloss === 'BIOLOGY+CHEMISTRY'), `STEM Prefix BIO-: BIOCHEMISTRY -> ${genBiochem?.gloss}`);
+assert(Boolean(genHydro && genHydro.rule === 'compound-prefix' && genHydro.gloss === 'WATER+CURRENT'), `STEM Prefix HYDRO-: HYDROELECTRIC -> ${genHydro?.gloss}`);
+
+// 24c. Generative Rule B: Comparative & Superlative Degree Compounds
+const genFaster = resolveBslWordByMorphology('FASTER');
+const genHotter = resolveBslWordByMorphology('HOTTER');
+const genSmaller = resolveBslWordByMorphology('SMALLER');
+const genHottest = resolveBslWordByMorphology('HOTTEST');
+const genBrightest = resolveBslWordByMorphology('BRIGHTEST');
+assert(Boolean(genFaster && genFaster.rule === 'compound-degree' && genFaster.gloss === 'FAST+MORE'), `Comparative: FASTER -> ${genFaster?.gloss}`);
+assert(Boolean(genHotter && genHotter.rule === 'compound-degree' && genHotter.gloss === 'HOT+MORE'), `Comparative: HOTTER -> ${genHotter?.gloss}`);
+assert(Boolean(genSmaller && genSmaller.rule === 'compound-degree' && genSmaller.gloss === 'SMALL+MORE'), `Comparative: SMALLER -> ${genSmaller?.gloss}`);
+assert(Boolean(genHottest && genHottest.rule === 'compound-degree' && genHottest.gloss === 'HOT+UP' && genHottest.aspect === 'intensive'), `Superlative: HOTTEST -> ${genHottest?.gloss} (intensive)`);
+assert(Boolean(genBrightest && genBrightest.rule === 'compound-degree' && genBrightest.gloss === 'LIGHT+UP'), `Superlative: BRIGHTEST -> ${genBrightest?.gloss}`);
+
+// 24d. Generative Rule C: Agent / Person Nominalization (ROOT + PERSON)
+const genWriter = resolveBslWordByMorphology('WRITER');
+const genHelper = resolveBslWordByMorphology('HELPER');
+const genScientist = resolveBslWordByMorphology('SCIENTIST');
+const genMusician = resolveBslWordByMorphology('MUSICIAN');
+const genWriters = resolveBslWordByMorphology('WRITERS');
+assert(Boolean(genWriter && genWriter.rule === 'compound-agent' && genWriter.gloss === 'WRITE+PERSON'), `Agent: WRITER -> ${genWriter?.gloss}`);
+assert(Boolean(genHelper && genHelper.rule === 'compound-agent' && genHelper.gloss === 'HELP+PERSON'), `Agent: HELPER -> ${genHelper?.gloss}`);
+assert(Boolean(genScientist && genScientist.rule === 'compound-agent' && genScientist.gloss === 'SCIENCE+PERSON'), `Agent: SCIENTIST -> ${genScientist?.gloss}`);
+assert(Boolean(genMusician && genMusician.rule === 'compound-agent' && genMusician.gloss === 'MUSIC+PERSON'), `Agent: MUSICIAN -> ${genMusician?.gloss}`);
+assert(Boolean(genWriters && genWriters.rule === 'compound-agent' && genWriters.gloss === 'WRITE+PERSON'), `Plural Agent: WRITERS -> ${genWriters?.gloss}`);
+
+// 24e. Generative Rule D: Place, Container, Time & Instrument Suffix Compounds
+const genPlayroom = resolveBslWordByMorphology('PLAYROOM');
+const genGreenhouse = resolveBslWordByMorphology('GREENHOUSE');
+const genVoltmeter = resolveBslWordByMorphology('VOLTMETER');
+const genMicroscope = resolveBslWordByMorphology('MICROSCOPE');
+const genPhotograph = resolveBslWordByMorphology('PHOTOGRAPH');
+const genPrayerbook = resolveBslWordByMorphology('PRAYERBOOK');
+const genPlaytime = resolveBslWordByMorphology('PLAYTIME');
+assert(Boolean(genPlayroom && genPlayroom.rule === 'compound-place-instrument' && genPlayroom.gloss === 'PLAY+AREA'), `Place -ROOM: PLAYROOM -> ${genPlayroom?.gloss}`);
+assert(Boolean(genGreenhouse && genGreenhouse.rule === 'compound-place-instrument' && genGreenhouse.gloss === 'GREEN+HOME'), `Place -HOUSE: GREENHOUSE -> ${genGreenhouse?.gloss}`);
+assert(Boolean(genVoltmeter && genVoltmeter.rule === 'compound-place-instrument' && genVoltmeter.gloss === 'VOLTAGE+BALANCE'), `Instrument -METER: VOLTMETER -> ${genVoltmeter?.gloss}`);
+assert(Boolean(genMicroscope && genMicroscope.rule === 'compound-place-instrument' && genMicroscope.gloss === 'SMALL+LOOK'), `Instrument -SCOPE: MICROSCOPE -> ${genMicroscope?.gloss}`);
+assert(Boolean(genPhotograph && genPhotograph.rule === 'compound-place-instrument' && genPhotograph.gloss === 'LIGHT+GRAPH'), `Instrument -GRAPH: PHOTOGRAPH -> ${genPhotograph?.gloss}`);
+assert(Boolean(genPrayerbook && genPrayerbook.rule === 'compound-place-instrument' && genPrayerbook.gloss === 'PRAY+BOOK'), `Container -BOOK: PRAYERBOOK -> ${genPrayerbook?.gloss}`);
+assert(Boolean(genPlaytime && genPlaytime.rule === 'compound-place-instrument' && genPlaytime.gloss === 'PLAY+TIME'), `Temporal -TIME: PLAYTIME -> ${genPlaytime?.gloss}`);
+
+// 24f. Generative Rule E: Phrase-Level Number + Time / Frequency Incorporation
+const numDays = resolveBslNumberTimePhrase('3', 'days');
+const numTimes = resolveBslNumberTimePhrase('5', 'times');
+assert(Boolean(numDays && numDays.gloss === 'THREE+DAY'), `Number+Time phrase: "3 days" -> ${numDays?.gloss}`);
+assert(Boolean(numTimes && numTimes.gloss === 'NUMBER+AGAIN' && numTimes.aspect === 'habitual'), `Number+Frequency phrase: "5 times" -> ${numTimes?.gloss} (habitual)`);
+
+const numTimeUtterance = analyzeAndTransformBslGrammar('Scientist used microscope 3 days', 'bsl-natural');
+assert(
+  numTimeUtterance.tokens[0]?.role === 'time' &&
+    numTimeUtterance.tokens[0]?.gloss === 'THREE+DAY' &&
+    numTimeUtterance.glossSequence.includes('SCIENCE+PERSON') &&
+    numTimeUtterance.glossSequence.includes('SMALL+LOOK') &&
+    !numTimeUtterance.tokens.some((t) => t.gloss === 'WE') &&
+    numTimeUtterance.tokens.every((t) => !t.isFingerspelled),
+  `End-to-end generative BSL sentence (timeline fronting + agent + instrument, 0 fingerspelling): ${numTimeUtterance.glossSequence}`
 );
 
 console.log(`\n==================================================`);

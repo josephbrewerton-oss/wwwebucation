@@ -187,28 +187,34 @@ export function lookupBslSign(word: string): BslSign | null {
   // -S / -ES (plurals & 3rd-person: PLANETS -> PLANET, ORBITS -> ORBIT, STARS -> STAR)
   if (clean.length > 3 && clean.endsWith('S')) {
     const root = clean.endsWith('ES') ? clean.slice(0, -2) : clean.slice(0, -1);
-    const id = ALIAS_MAP[root];
-    if (id && BSL_CURRICULUM_LEXICON[id]) return BSL_CURRICULUM_LEXICON[id];
+    if (root.length >= 3) {
+      const id = ALIAS_MAP[root];
+      if (id && BSL_CURRICULUM_LEXICON[id]) return BSL_CURRICULUM_LEXICON[id];
+    }
   }
 
   // -ING (continuous participle: PRAYING -> PRAY, LEARNING -> LEARN, ORBITING -> ORBIT)
   if (clean.length > 4 && clean.endsWith('ING')) {
     const root = clean.slice(0, -3);
-    const id = ALIAS_MAP[root];
-    if (id && BSL_CURRICULUM_LEXICON[id]) return BSL_CURRICULUM_LEXICON[id];
-    // Double consonant check (e.g. TAPPING -> TAP)
-    if (root.length > 2 && root[root.length - 1] === root[root.length - 2]) {
-      const single = root.slice(0, -1);
-      const id2 = ALIAS_MAP[single];
-      if (id2 && BSL_CURRICULUM_LEXICON[id2]) return BSL_CURRICULUM_LEXICON[id2];
+    if (root.length >= 3) {
+      const id = ALIAS_MAP[root];
+      if (id && BSL_CURRICULUM_LEXICON[id]) return BSL_CURRICULUM_LEXICON[id];
+      // Double consonant check (e.g. TAPPING -> TAP)
+      if (root.length > 3 && root[root.length - 1] === root[root.length - 2]) {
+        const single = root.slice(0, -1);
+        const id2 = ALIAS_MAP[single];
+        if (id2 && BSL_CURRICULUM_LEXICON[id2]) return BSL_CURRICULUM_LEXICON[id2];
+      }
     }
   }
 
   // -ED (past tense: PRAYED -> PRAY, ORBITED -> ORBIT, LEARNED -> LEARN)
   if (clean.length > 3 && clean.endsWith('ED')) {
     const root = clean.slice(0, -2);
-    const id = ALIAS_MAP[root];
-    if (id && BSL_CURRICULUM_LEXICON[id]) return BSL_CURRICULUM_LEXICON[id];
+    if (root.length >= 3) {
+      const id = ALIAS_MAP[root];
+      if (id && BSL_CURRICULUM_LEXICON[id]) return BSL_CURRICULUM_LEXICON[id];
+    }
   }
 
   return null;

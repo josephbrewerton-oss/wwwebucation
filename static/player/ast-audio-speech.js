@@ -581,7 +581,10 @@
       } catch (_) {}
     }
     if (ctx) {
+      ctx._speechSeq = (ctx._speechSeq || 0) + 1;
       ctx._activeUtterance = null;
+      ctx._isSpeechActive = false;
+      ctx._speechPending = false;
     } else {
       _standaloneActiveUtterance = null;
     }
@@ -603,13 +606,21 @@
     const isMuted = ctx ? Boolean(ctx.muted) : false;
     const vol = ctx && typeof ctx.volume === 'number' ? ctx.volume : 1.0;
     if (isMuted || vol <= 0) {
-      if (ctx && typeof ctx.notifyParent === 'function') {
+      if (ctx) {
+        ctx._isSpeechActive = false;
+        ctx._speechPending = false;
+      }
+      if (!opts.suppressSubtitleBroadcast && ctx && typeof ctx.notifyParent === 'function') {
         ctx.notifyParent({ type: 'SUBTITLE_UPDATE', text: spokenText });
       }
       return;
     }
 
+    const mySeq = ctx ? ((ctx._speechSeq = (ctx._speechSeq || 0) + 1)) : 0;
     if (ctx) {
+      ctx._isSpeechActive = true;
+      ctx._speechPending = true;
+      ctx._speechStartedAtMs = Date.now();
       if (ctx._speakDebounceTimer) {
         clearTimeout(ctx._speakDebounceTimer);
         ctx._speakDebounceTimer = null;
@@ -625,11 +636,17 @@
     _clearAndroidSpeakTimer(ctx);
 
     const performSpeak = (skipExplicitVoice = false, useTopFallback = false) => {
-      if (ctx && (!ctx.voiceEnabled || ctx.muted || ctx.volume === 0)) return;
+      if (ctx && (ctx._speechSeq !== mySeq || !ctx.voiceEnabled || ctx.muted || ctx.volume === 0)) return;
       const topWin = useTopFallback ? _getSameOriginTopWindow() : null;
       const activeSynth = (useTopFallback && topWin && topWin.speechSynthesis) ? topWin.speechSynthesis : _getSpeechSynth();
       const ActiveUtterance = (useTopFallback && topWin && topWin.SpeechSynthesisUtterance) ? topWin.SpeechSynthesisUtterance : _getSpeechUtteranceCtor();
-      if (!activeSynth || !ActiveUtterance) return;
+      if (!activeSynth || !ActiveUtterance) {
+        if (ctx && ctx._speechSeq === mySeq) {
+          ctx._isSpeechActive = false;
+          ctx._speechPending = false;
+        }
+        return;
+      }
 
       try {
         let didCancel = false;
@@ -689,6 +706,7 @@
           }
         };
         utterance.onboundary = (e) => {
+          if (ctx && ctx._speechSeq !== mySeq) return;
           if (e.name === 'word') {
             const word = spokenText.slice(e.charIndex).split(/\s+/)[0].replace(/[^a-zA-Z]/g, '');
             if (ctx && typeof ctx.notifyParent === 'function') {
@@ -697,10 +715,13 @@
           }
         };
         utterance.onstart = () => {
+          if (ctx && ctx._speechSeq !== mySeq) return;
           started = true;
           clearStallTimer();
           if (ctx) {
             ctx._speechStartedOnDevice = true;
+            ctx._speechPending = false;
+            ctx._isSpeechActive = true;
             ctx._pendingAutoSpeech = null;
             if (typeof ctx.notifyParent === 'function') {
               ctx.notifyParent({ type: 'SPEECH_START', text: spokenText });
@@ -708,10 +729,14 @@
           }
         };
         utterance.onend = () => {
+          if (ctx && ctx._speechSeq !== mySeq) return;
           settled = true;
           clearStallTimer();
           if (ctx) {
             if (ctx._activeUtterance === utterance) ctx._activeUtterance = null;
+            ctx._speechPending = false;
+            ctx._isSpeechActive = false;
+            ctx._speechEndedAtMs = Date.now();
             if (typeof ctx.notifyParent === 'function') {
               ctx.notifyParent({ type: 'SPEECH_END' });
             }
@@ -720,6 +745,7 @@
           }
         };
         utterance.onerror = (errEv) => {
+          if (ctx && ctx._speechSeq !== mySeq) return;
           settled = true;
           clearStallTimer();
           const errCode = errEv && errEv.error ? String(errEv.error) : '';
@@ -749,6 +775,9 @@
           }
           if (ctx) {
             if (ctx._activeUtterance === utterance) ctx._activeUtterance = null;
+            ctx._speechPending = false;
+            ctx._isSpeechActive = false;
+            ctx._speechEndedAtMs = Date.now();
             if (typeof ctx.notifyParent === 'function') {
               ctx.notifyParent({ type: 'SPEECH_END' });
             }
@@ -756,18 +785,26 @@
             _standaloneActiveUtterance = null;
           }
         };
-        if (!skipExplicitVoice && !useTopFallback && ctx && typeof ctx.notifyParent === 'function') {
+        if (!opts.suppressSubtitleBroadcast && !skipExplicitVoice && !useTopFallback && ctx && typeof ctx.notifyParent === 'function') {
           ctx.notifyParent({ type: 'SUBTITLE_UPDATE', text: spokenText });
         }
 
         const startStallWatchdog = () => {
-          if (!boundExplicitVoice || skipExplicitVoice || !ctx) return;
+          if (!ctx) return;
           ctx._speechStallTimer = setTimeout(() => {
             ctx._speechStallTimer = null;
+            if (ctx._speechSeq !== mySeq) return;
             if (!started && !settled && ctx._activeUtterance === utterance && !activeSynth.speaking) {
-              performSpeak(true, useTopFallback);
+              if (boundExplicitVoice && !skipExplicitVoice) {
+                performSpeak(true, useTopFallback);
+              } else {
+                // Browser TTS never started (e.g. headless / blocked audio) — release pacing gate cleanly
+                ctx._speechPending = false;
+                ctx._isSpeechActive = false;
+                ctx._speechEndedAtMs = Date.now();
+              }
             }
-          }, 750);
+          }, boundExplicitVoice && !skipExplicitVoice ? 750 : 1200);
         };
 
         // On Android Chrome & Chromium Desktop, calling speak() synchronously in the same tick as cancel()

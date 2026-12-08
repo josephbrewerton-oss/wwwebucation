@@ -62,6 +62,7 @@ import {
   getVoiceEnabled,
   toggleVoice,
   subscribeVoice,
+  broadcastBslSigningState,
   BslSpeechPayload,
 } from '../services/bslGlobalStore';
 import { isSoundEnabled } from '../services/soundHaptics';
@@ -178,6 +179,14 @@ export class NativeBslInterpreterElement extends HTMLElement {
   // Blinking & Idle Breathing
   private eyeBlinkProgress = 0;
   private nextBlinkTime = 0;
+  private lastBroadcastSigning = false;
+
+  private emitSigningState(signing: boolean) {
+    const next = Boolean(signing);
+    if (next === this.lastBroadcastSigning) return;
+    this.lastBroadcastSigning = next;
+    broadcastBslSigningState(next);
+  }
 
   constructor() {
     super();
@@ -213,6 +222,7 @@ export class NativeBslInterpreterElement extends HTMLElement {
     if (this.dataset.reparenting === '1') {
       return;
     }
+    this.emitSigningState(false);
     this.stopPipWatchdog();
     this.stopAnimationLoop();
     this.unsubscribeSpeech?.();
@@ -948,6 +958,7 @@ export class NativeBslInterpreterElement extends HTMLElement {
     const cleanText = text.trim();
     if (!cleanText) return;
     this.lastUtteranceText = cleanText;
+    this.emitSigningState(true);
 
     // Optional audio narration via Web Speech API (only if explicitly requested by manual user action,
     // and both voice narration and master sound are active)
@@ -1068,6 +1079,8 @@ export class NativeBslInterpreterElement extends HTMLElement {
       // In Makaton, sentences with zero core keywords remain in calm ready posture without fingerspelling clutter
       this.updateMakatonSymbolCard(null);
       this.returnToRest();
+    } else {
+      this.emitSigningState(false);
     }
   }
 
@@ -1117,6 +1130,7 @@ export class NativeBslInterpreterElement extends HTMLElement {
       this.pendingNanoRaceTimer = null;
     }
     this.poseQueue = [];
+    this.emitSigningState(false);
     this.updateMakatonSymbolCard(null);
     if (this.isIdle && this.targetPose.letter === 'REST') {
       if (this.currentAnimProgress >= 1.0) {
@@ -1139,6 +1153,7 @@ export class NativeBslInterpreterElement extends HTMLElement {
 
     if (this.poseQueue.length === 0) {
       // Spring briskly from exact live 3D pose back to neutral chest rest pose
+      this.emitSigningState(false);
       this.updateMakatonSymbolCard(null);
       this.targetPose = this.createRestPose();
       this.currentPoseDuration = 340;

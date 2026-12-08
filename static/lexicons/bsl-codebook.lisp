@@ -144,12 +144,12 @@
   (kf :idx 2 :shape :spread :pos [45 20 35] :ori :outward :aspect :intensive :base-mode :mirror :nmf (nmf :brows "raised" :tilt "nod")))
 
 (sign :g 1 :w 15 :id "correct" :hex #x030407013 :viseme "correct"
-  (kf :idx 1 :shape :point :pos [-45 15 18] :ori :prone :base-mode :vowel-board :nmf (nmf :brows "raised"))
-  (kf :idx 2 :shape :point :pos [-45 15 18] :ori :prone :aspect :habitual :base-mode :vowel-board :nmf (nmf :brows "raised" :tilt "nod")))
+  (kf :idx 1 :shape :point :pos [-42 -4 22] :ori :prone :base-mode :override :nmf (nmf :brows "raised"))
+  (kf :idx 2 :shape :point :pos [-45 18 16] :ori :prone :aspect :habitual :base-mode :override :nmf (nmf :brows "raised" :tilt "nod")))
 
 (sign :g 1 :w 16 :id "wrong" :hex #x060107053 :viseme "wrong"
-  (kf :idx 1 :shape :claw :pos [25 -45 24] :ori :lateral :nmf (nmf :brows "furrowed" :tilt "tilt-left"))
-  (kf :idx 2 :shape :claw :pos [25 -45 24] :ori :lateral :aspect :habitual :nmf (nmf :brows "furrowed" :tilt "tilt-right")))
+  (kf :idx 1 :shape :claw :pos [22 -46 22] :ori :lateral :nmf (nmf :brows "furrowed" :tilt "tilt-left"))
+  (kf :idx 2 :shape :claw :pos [36 -40 32] :ori :outward :aspect :habitual :nmf (nmf :brows "furrowed" :tilt "shake")))
 
 (sign :g 1 :w 17 :id "eat" :hex #x020107033 :viseme "eat"
   (kf :idx 1 :shape :fist :pos [5 -45 22] :ori :inward :hold 120 :nmf (nmf :brows "neutral"))
@@ -348,7 +348,7 @@
 
 (sign :g 4 :w 5 :id "water" :hex #x030107033 :viseme "water"
   (kf :idx 1 :shape :point :pos [25 -45 22] :ori :inward :nmf (nmf :brows "neutral"))
-  (kf :idx 2 :shape :point :pos [25 -45 22] :ori :inward :aspect :habitual :nmf (nmf :brows "neutral")))
+  (kf :idx 2 :shape :point :pos [32 -42 26] :ori :inward :aspect :habitual :nmf (nmf :brows "neutral")))
 
 (sign :g 4 :w 6 :id "light" :hex #x0A0205041 :viseme "light"
   (kf :idx 1 :shape :pinch  :pos [50 -55 25] :ori :outward :nmf (nmf :brows "raised"))
@@ -751,4 +751,416 @@
   (kf :idx 1 :shape :v     :pos [25 -45 25]  :ori :outward :nmf (nmf :brows "raised"))
   (kf :idx 2 :shape :v     :pos [35 -20 65]  :ori :outward :aspect :durative :hold 200 :nmf (nmf :brows "raised" :tilt "nod")))
 )
+
+;; ===========================================================================
+;; GROUP 09: CURRICULUM LEXICON PARITY SYNC (100% AST CORPUS COVERAGE)
+;; ===========================================================================
+(group :id 9 :label "CURRICULUM_LEXICON_SYNC"
+(sign :g 9 :w 0 :id "bohr-model" :hex #x002040031 :viseme "bohr"
+  (kf :idx 1 :shape :fist :pos [-15 5 22] :ori :inward :base-mode :vowel-board :nmf (nmf :brows "neutral"))
+  (kf :idx 2 :shape :point :pos [5 -5 30] :ori :prone :hold 140 :base-mode :vowel-board :nmf (nmf :brows "neutral"))
+  (kf :idx 3 :shape :point :pos [35 -15 40] :ori :prone :aspect :standard :hold 180 :base-mode :vowel-board :nmf (nmf :brows "neutral")))
+
+(sign :g 9 :w 1 :id "kepler-law" :hex #x003040111 :viseme "kepler"
+  (kf :idx 1 :shape :point :pos [-20 0 25] :ori :prone :base-mode :vowel-board :nmf (nmf :brows "neutral"))
+  (kf :idx 2 :shape :point :pos [30 15 45] :ori :prone :aspect :standard :hold 180 :base-mode :vowel-board :nmf (nmf :brows "neutral")))
+
+(sign :g 9 :w 2 :id "name" :hex #x005040231 :viseme "name"
+  (kf :idx 1 :shape :v :pos [-15 -65 25] :ori :inward :nmf (nmf :brows "neutral"))
+  (kf :idx 2 :shape :v :pos [45 -65 32] :ori :outward :aspect :standard :nmf (nmf :brows "neutral")))
+
+(sign :g 9 :w 3 :id "remember" :hex #x002040331 :viseme "remember"
+  (kf :idx 1 :shape :fist :pos [25 -55 22] :ori :inward :nmf (nmf :brows "neutral"))
+  (kf :idx 2 :shape :fist :pos [-15 10 25] :ori :lateral :aspect :standard :base-mode :vowel-board :nmf (nmf :brows "neutral")))
+
+(sign :g 9 :w 4 :id "forget" :hex #x001040431 :viseme "forget"
+  (kf :idx 1 :shape :flat :pos [0 -60 25] :ori :inward :nmf (nmf :brows "neutral"))
+  (kf :idx 2 :shape :flat :pos [45 -60 25] :ori :outward :aspect :standard :nmf (nmf :brows "neutral")))
+
+(sign :g 9 :w 5 :id "need" :hex #x003040531 :viseme "need"
+  (kf :idx 1 :shape :point :pos [20 5 30] :ori :inward :nmf (nmf :brows "neutral"))
+  (kf :idx 2 :shape :point :pos [20 28 30] :ori :prone :aspect :standard :nmf (nmf :brows "neutral")))
+
+(sign :g 9 :w 6 :id "must" :hex #x003040641 :viseme "must"
+  (kf :idx 1 :shape :point :pos [20 -10 30] :ori :outward :nmf (nmf :brows "neutral"))
+  (kf :idx 2 :shape :point :pos [20 35 30] :ori :prone :aspect :standard :nmf (nmf :brows "neutral")))
+
+(sign :g 9 :w 7 :id "pupil" :hex #x006040711 :viseme "student"
+  (kf :idx 1 :shape :claw :pos [-40 20 15] :ori :prone :base-mode :vowel-board :nmf (nmf :brows "neutral"))
+  (kf :idx 2 :shape :flat :pos [22 -52 22] :ori :inward :aspect :standard :base-mode :vowel-board :nmf (nmf :brows "neutral")))
+
+(sign :g 9 :w 8 :id "bed" :hex #x001040851 :viseme "bed"
+  (kf :idx 1 :shape :flat :pos [35 -45 20] :ori :lateral :hold 150 :base-mode :mirror :nmf (nmf :brows "neutral"))
+  (kf :idx 2 :shape :flat :pos [38 -42 22] :ori :lateral :aspect :standard :hold 200 :base-mode :mirror :nmf (nmf :brows "neutral")))
+
+(sign :g 9 :w 9 :id "mum" :hex #x003040931 :viseme "Mum"
+  (kf :idx 1 :shape :point :pos [18 -42 22] :ori :inward :hold 120 :nmf (nmf :brows "neutral"))
+  (kf :idx 2 :shape :point :pos [20 -40 22] :ori :inward :aspect :standard :hold 150 :nmf (nmf :brows "neutral")))
+
+(sign :g 9 :w 10 :id "dad" :hex #x003040A11 :viseme "Dad"
+  (kf :idx 1 :shape :point :pos [-5 10 25] :ori :prone :hold 120 :base-mode :vowel-board :nmf (nmf :brows "neutral"))
+  (kf :idx 2 :shape :point :pos [-5 8 26] :ori :prone :aspect :standard :hold 150 :base-mode :vowel-board :nmf (nmf :brows "neutral")))
+
+(sign :g 9 :w 11 :id "home" :hex #x001040B31 :viseme "home"
+  (kf :idx 1 :shape :flat :pos [0 -15 28] :ori :inward :hold 150 :base-mode :mirror :nmf (nmf :brows "neutral"))
+  (kf :idx 2 :shape :flat :pos [0 -12 28] :ori :inward :aspect :standard :hold 180 :base-mode :mirror :nmf (nmf :brows "neutral")))
+
+(sign :g 9 :w 12 :id "play" :hex #x001040C21 :viseme "play"
+  (kf :idx 1 :shape :flat :pos [25 20 25] :ori :supine :hold 120 :base-mode :mirror :nmf (nmf :brows "neutral"))
+  (kf :idx 2 :shape :flat :pos [35 15 30] :ori :supine :aspect :standard :hold 150 :base-mode :mirror :nmf (nmf :brows "neutral")))
+
+(sign :g 9 :w 13 :id "baby" :hex #x001040D21 :viseme "smile"
+  (kf :idx 1 :shape :flat :pos [-20 12 24] :ori :supine :hold 130 :base-mode :mirror :nmf (nmf :brows "neutral"))
+  (kf :idx 2 :shape :flat :pos [-10 14 26] :ori :supine :aspect :standard :hold 150 :base-mode :mirror :nmf (nmf :brows "neutral")))
+
+(sign :g 9 :w 14 :id "boy" :hex #x004040E31 :viseme "boy"
+  (kf :idx 1 :shape :c-shape :pos [4 -38 20] :ori :inward :hold 110 :nmf (nmf :brows "neutral"))
+  (kf :idx 2 :shape :c-shape :pos [6 -34 32] :ori :inward :aspect :standard :hold 140 :nmf (nmf :brows "neutral")))
+
+(sign :g 9 :w 15 :id "girl" :hex #x003040F31 :viseme "girl"
+  (kf :idx 1 :shape :point :pos [18 -56 18] :ori :inward :hold 110 :nmf (nmf :brows "neutral"))
+  (kf :idx 2 :shape :point :pos [14 -42 22] :ori :inward :aspect :standard :hold 140 :nmf (nmf :brows "neutral")))
+
+(sign :g 9 :w 16 :id "music" :hex #x001041011 :viseme "music"
+  (kf :idx 1 :shape :flat :pos [-45 5 24] :ori :prone :hold 120 :base-mode :base-hold :nmf (nmf :brows "neutral"))
+  (kf :idx 2 :shape :flat :pos [10 2 28] :ori :prone :aspect :standard :hold 150 :base-mode :base-hold :nmf (nmf :brows "neutral")))
+
+(sign :g 9 :w 17 :id "ball" :hex #x006041131 :viseme "round"
+  (kf :idx 1 :shape :claw :pos [18 -4 28] :ori :inward :hold 120 :base-mode :mirror :nmf (nmf :brows "neutral"))
+  (kf :idx 2 :shape :claw :pos [18 -14 30] :ori :inward :aspect :standard :hold 150 :base-mode :mirror :nmf (nmf :brows "neutral")))
+
+(sign :g 9 :w 18 :id "go" :hex #x003041231 :viseme "go"
+  (kf :idx 1 :shape :point :pos [12 -15 22] :ori :inward :hold 100 :base-mode :mirror :nmf (nmf :brows "neutral"))
+  (kf :idx 2 :shape :point :pos [12 -8 54] :ori :outward :aspect :standard :hold 150 :base-mode :mirror :nmf (nmf :brows "neutral")))
+
+(sign :g 9 :w 19 :id "night" :hex #x001041331 :viseme "night"
+  (kf :idx 1 :shape :flat :pos [35 -25 26] :ori :inward :hold 120 :base-mode :mirror :nmf (nmf :brows "neutral"))
+  (kf :idx 2 :shape :flat :pos [-12 -8 24] :ori :inward :aspect :standard :hold 160 :base-mode :mirror :nmf (nmf :brows "neutral")))
+
+(sign :g 9 :w 20 :id "rain" :hex #x00A041411 :viseme "rain"
+  (kf :idx 1 :shape :spread :pos [24 -45 28] :ori :prone :hold 110 :base-mode :mirror :nmf (nmf :brows "neutral"))
+  (kf :idx 2 :shape :spread :pos [24 15 28] :ori :prone :aspect :standard :hold 160 :base-mode :mirror :nmf (nmf :brows "neutral")))
+
+(sign :g 9 :w 21 :id "star" :hex #x007041541 :viseme "star"
+  (kf :idx 1 :shape :pinch :pos [32 -62 32] :ori :outward :hold 110 :nmf (nmf :brows "neutral"))
+  (kf :idx 2 :shape :spread :pos [34 -66 34] :ori :outward :aspect :standard :hold 160 :nmf (nmf :brows "neutral")))
+
+(sign :g 9 :w 22 :id "altar" :hex #x001041611 :viseme "altar"
+  (kf :idx 1 :shape :flat :pos [0 15 30] :ori :prone :hold 120 :base-mode :mirror :nmf (nmf :brows "neutral"))
+  (kf :idx 2 :shape :flat :pos [35 15 30] :ori :prone :hold 140 :base-mode :mirror :nmf (nmf :brows "neutral"))
+  (kf :idx 3 :shape :flat :pos [40 40 30] :ori :inward :aspect :standard :hold 180 :base-mode :mirror :nmf (nmf :brows "neutral")))
+
+(sign :g 9 :w 23 :id "priest" :hex #x007041731 :viseme "priest"
+  (kf :idx 1 :shape :pinch :pos [15 -45 18] :ori :inward :hold 120 :nmf (nmf :brows "neutral"))
+  (kf :idx 2 :shape :pinch :pos [-15 -45 18] :ori :inward :aspect :standard :hold 200 :nmf (nmf :brows "neutral")))
+
+(sign :g 9 :w 24 :id "mass" :hex #x004041831 :viseme "mass"
+  (kf :idx 1 :shape :c-shape :pos [5 -50 32] :ori :inward :hold 180 :base-mode :mirror :nmf (nmf :brows "neutral"))
+  (kf :idx 2 :shape :point :pos [10 -20 28] :ori :outward :aspect :standard :hold 180 :nmf (nmf :brows "neutral")))
+
+(sign :g 9 :w 25 :id "sacrament" :hex #x001041931 :viseme "sacrament"
+  (kf :idx 1 :shape :flat :pos [-10 -5 20] :ori :inward :hold 140 :nmf (nmf :brows "neutral"))
+  (kf :idx 2 :shape :flat :pos [15 20 35] :ori :prone :aspect :standard :hold 200 :base-mode :mirror :nmf (nmf :brows "neutral")))
+
+(sign :g 9 :w 26 :id "spirit" :hex #x001041A11 :viseme "spirit"
+  (kf :idx 1 :shape :flat-spread :pos [10 -70 35] :ori :prone :hold 140 :base-mode :mirror :nmf (nmf :brows "neutral"))
+  (kf :idx 2 :shape :flat :pos [5 -10 25] :ori :inward :aspect :standard :hold 220 :base-mode :mirror :nmf (nmf :brows "neutral")))
+
+(sign :g 9 :w 27 :id "easter" :hex #x003041B41 :viseme "Easter"
+  (kf :idx 1 :shape :point :pos [0 -30 25] :ori :outward :hold 120 :nmf (nmf :brows "neutral"))
+  (kf :idx 2 :shape :spread :pos [18 -65 32] :ori :supine :aspect :standard :hold 220 :base-mode :mirror :nmf (nmf :brows "neutral")))
+
+(sign :g 9 :w 28 :id "catholic" :hex #x004041C31 :viseme "Catholic"
+  (kf :idx 1 :shape :c-shape :pos [28 -30 25] :ori :inward :hold 120 :nmf (nmf :brows "neutral"))
+  (kf :idx 2 :shape :c-shape :pos [-18 -25 25] :ori :inward :aspect :standard :hold 200 :nmf (nmf :brows "neutral")))
+
+(sign :g 9 :w 29 :id "bless" :hex #x003041D41 :viseme "bless"
+  (kf :idx 1 :shape :point :pos [12 -35 32] :ori :outward :hold 140 :nmf (nmf :brows "neutral"))
+  (kf :idx 2 :shape :flat :pos [15 10 42] :ori :prone :aspect :standard :hold 220 :base-mode :mirror :nmf (nmf :brows "neutral")))
+
+(sign :g 9 :w 30 :id "saint" :hex #x002041E31 :viseme "saint"
+  (kf :idx 1 :shape :fist :pos [-18 -30 20] :ori :inward :hold 130 :nmf (nmf :brows "neutral"))
+  (kf :idx 2 :shape :point :pos [12 -80 25] :ori :prone :aspect :standard :hold 200 :nmf (nmf :brows "neutral")))
+
+(sign :g 9 :w 31 :id "station" :hex #x003041F11 :viseme "station"
+  (kf :idx 1 :shape :point :pos [-35 -10 25] :ori :prone :hold 120 :base-mode :vowel-board :nmf (nmf :brows "neutral"))
+  (kf :idx 2 :shape :point :pos [-42 20 14] :ori :prone :aspect :standard :hold 200 :base-mode :vowel-board :nmf (nmf :brows "neutral")))
+
+(sign :g 9 :w 32 :id "bread" :hex #x001042051 :viseme "bread"
+  (kf :idx 1 :shape :flat :pos [-35 0 22] :ori :lateral :hold 120 :base-mode :vowel-board :nmf (nmf :brows "neutral"))
+  (kf :idx 2 :shape :flat :pos [-38 25 16] :ori :lateral :aspect :standard :hold 180 :base-mode :vowel-board :nmf (nmf :brows "neutral")))
+
+(sign :g 9 :w 33 :id "wine" :hex #x00A042131 :viseme "wine"
+  (kf :idx 1 :shape :spread :pos [26 -45 18] :ori :inward :hold 140 :nmf (nmf :brows "neutral"))
+  (kf :idx 2 :shape :spread :pos [28 -42 18] :ori :inward :aspect :standard :hold 180 :nmf (nmf :brows "neutral")))
+
+(sign :g 9 :w 34 :id "body" :hex #x001042231 :viseme "body"
+  (kf :idx 1 :shape :flat :pos [0 -20 18] :ori :inward :hold 130 :base-mode :mirror :nmf (nmf :brows "neutral"))
+  (kf :idx 2 :shape :flat :pos [0 30 18] :ori :inward :aspect :standard :hold 180 :base-mode :mirror :nmf (nmf :brows "neutral")))
+
+(sign :g 9 :w 35 :id "blood" :hex #x003042331 :viseme "blood"
+  (kf :idx 1 :shape :point :pos [6 -48 16] :ori :inward :hold 120 :nmf (nmf :brows "neutral"))
+  (kf :idx 2 :shape :spread :pos [10 15 25] :ori :prone :aspect :standard :hold 180 :nmf (nmf :brows "neutral")))
+
+(sign :g 9 :w 36 :id "divine" :hex #x001042431 :viseme "divine"
+  (kf :idx 1 :shape :flat :pos [0 -10 22] :ori :inward :hold 120 :base-mode :mirror :nmf (nmf :brows "neutral"))
+  (kf :idx 2 :shape :spread :pos [25 -75 35] :ori :supine :aspect :standard :hold 220 :base-mode :mirror :nmf (nmf :brows "neutral")))
+
+(sign :g 9 :w 37 :id "glory" :hex #x001042511 :viseme "glory"
+  (kf :idx 1 :shape :flat :pos [-40 15 15] :ori :prone :hold 110 :base-mode :vowel-board :nmf (nmf :brows "neutral"))
+  (kf :idx 2 :shape :spread :pos [20 -70 35] :ori :supine :aspect :standard :hold 220 :nmf (nmf :brows "neutral")))
+
+(sign :g 9 :w 38 :id "king" :hex #x006042611 :viseme "king"
+  (kf :idx 1 :shape :claw :pos [18 -85 22] :ori :prone :hold 140 :base-mode :mirror :nmf (nmf :brows "neutral"))
+  (kf :idx 2 :shape :claw :pos [16 -72 20] :ori :prone :aspect :standard :hold 200 :base-mode :mirror :nmf (nmf :brows "neutral")))
+
+(sign :g 9 :w 39 :id "life" :hex #x001042731 :viseme "life"
+  (kf :idx 1 :shape :flat :pos [0 40 22] :ori :inward :hold 120 :base-mode :mirror :nmf (nmf :brows "neutral"))
+  (kf :idx 2 :shape :flat :pos [0 -15 25] :ori :inward :aspect :standard :hold 200 :base-mode :mirror :nmf (nmf :brows "neutral")))
+
+(sign :g 9 :w 40 :id "death" :hex #x001042811 :viseme "die"
+  (kf :idx 1 :shape :flat :pos [15 10 30] :ori :prone :hold 120 :base-mode :override :nmf (nmf :brows "neutral"))
+  (kf :idx 2 :shape :flat :pos [15 10 30] :ori :supine :aspect :standard :hold 200 :base-mode :override :nmf (nmf :brows "neutral")))
+
+(sign :g 9 :w 41 :id "cell" :hex #x004042931 :viseme "cell"
+  (kf :idx 1 :shape :c-shape :pos [8 -10 30] :ori :inward :hold 120 :base-mode :mirror :nmf (nmf :brows "neutral"))
+  (kf :idx 2 :shape :c-shape :pos [0 -5 30] :ori :inward :aspect :standard :hold 200 :base-mode :mirror :nmf (nmf :brows "neutral")))
+
+(sign :g 9 :w 42 :id "leaf" :hex #x007042A51 :viseme "leaf"
+  (kf :idx 1 :shape :pinch :pos [-30 -5 24] :ori :lateral :hold 120 :base-mode :vowel-board :nmf (nmf :brows "neutral"))
+  (kf :idx 2 :shape :flat :pos [0 -12 28] :ori :prone :aspect :standard :hold 180 :nmf (nmf :brows "neutral")))
+
+(sign :g 9 :w 43 :id "plant" :hex #x007042B21 :viseme "grow"
+  (kf :idx 1 :shape :pinch :pos [-35 25 18] :ori :supine :hold 120 :base-mode :vowel-board :nmf (nmf :brows "neutral"))
+  (kf :idx 2 :shape :spread :pos [-10 -35 30] :ori :supine :aspect :standard :hold 220 :nmf (nmf :brows "neutral")))
+
+(sign :g 9 :w 44 :id "gas" :hex #x007042C31 :viseme "gas"
+  (kf :idx 1 :shape :pinch :pos [0 5 25] :ori :inward :hold 110 :base-mode :mirror :nmf (nmf :brows "neutral"))
+  (kf :idx 2 :shape :spread :pos [40 -35 35] :ori :outward :aspect :standard :hold 200 :base-mode :mirror :nmf (nmf :brows "neutral")))
+
+(sign :g 9 :w 45 :id "solid" :hex #x002042D11 :viseme "solid"
+  (kf :idx 1 :shape :fist :pos [-35 5 25] :ori :prone :hold 110 :base-mode :vowel-board :nmf (nmf :brows "neutral"))
+  (kf :idx 2 :shape :fist :pos [-38 22 18] :ori :prone :aspect :standard :hold 200 :base-mode :vowel-board :nmf (nmf :brows "neutral")))
+
+(sign :g 9 :w 46 :id "heat" :hex #x006042E31 :viseme "f-mouth"
+  (kf :idx 1 :shape :claw :pos [10 -45 16] :ori :inward :hold 110 :nmf (nmf :brows "neutral"))
+  (kf :idx 2 :shape :claw :pos [22 -20 35] :ori :outward :aspect :standard :hold 180 :nmf (nmf :brows "neutral")))
+
+(sign :g 9 :w 47 :id "oxygen" :hex #x007042F41 :viseme "round"
+  (kf :idx 1 :shape :pinch :pos [10 -42 22] :ori :outward :hold 140 :nmf (nmf :brows "neutral"))
+  (kf :idx 2 :shape :flat :pos [0 -18 20] :ori :inward :aspect :standard :hold 180 :nmf (nmf :brows "neutral")))
+
+(sign :g 9 :w 48 :id "carbon" :hex #x004043051 :viseme "carbon"
+  (kf :idx 1 :shape :c-shape :pos [15 -20 28] :ori :lateral :hold 130 :nmf (nmf :brows "neutral"))
+  (kf :idx 2 :shape :c-shape :pos [18 -15 35] :ori :lateral :aspect :standard :hold 180 :nmf (nmf :brows "neutral")))
+
+(sign :g 9 :w 49 :id "graph" :hex #x003043141 :viseme "graph"
+  (kf :idx 1 :shape :point-l :pos [-35 0 25] :ori :outward :hold 120 :base-mode :vowel-board :nmf (nmf :brows "neutral"))
+  (kf :idx 2 :shape :point :pos [15 -30 28] :ori :outward :aspect :standard :hold 200 :nmf (nmf :brows "neutral")))
+
+(sign :g 9 :w 50 :id "curve" :hex #x001043251 :viseme "curve"
+  (kf :idx 1 :shape :flat :pos [-25 15 26] :ori :lateral :hold 110 :nmf (nmf :brows "neutral"))
+  (kf :idx 2 :shape :flat :pos [8 -35 30] :ori :lateral :hold 130 :nmf (nmf :brows "neutral"))
+  (kf :idx 3 :shape :flat :pos [35 15 26] :ori :lateral :aspect :standard :hold 180 :nmf (nmf :brows "neutral")))
+
+(sign :g 9 :w 51 :id "vertical" :hex #x001043351 :viseme "vertical"
+  (kf :idx 1 :shape :flat :pos [12 -50 25] :ori :lateral :hold 120 :nmf (nmf :brows "neutral"))
+  (kf :idx 2 :shape :flat :pos [12 25 25] :ori :lateral :aspect :standard :hold 180 :nmf (nmf :brows "neutral")))
+
+(sign :g 9 :w 52 :id "horizontal" :hex #x001043411 :viseme "horizontal"
+  (kf :idx 1 :shape :flat :pos [-28 5 28] :ori :prone :hold 120 :nmf (nmf :brows "neutral"))
+  (kf :idx 2 :shape :flat :pos [32 5 28] :ori :prone :aspect :standard :hold 190 :nmf (nmf :brows "neutral")))
+
+(sign :g 9 :w 53 :id "vector" :hex #x003043511 :viseme "vector"
+  (kf :idx 1 :shape :point :pos [-30 15 20] :ori :prone :hold 110 :base-mode :vowel-board :nmf (nmf :brows "neutral"))
+  (kf :idx 2 :shape :point :pos [25 -25 45] :ori :outward :aspect :standard :hold 200 :nmf (nmf :brows "neutral")))
+
+(sign :g 9 :w 54 :id "equation" :hex #x001043621 :viseme "equation"
+  (kf :idx 1 :shape :flat :pos [15 15 30] :ori :supine :hold 140 :base-mode :mirror :nmf (nmf :brows "neutral"))
+  (kf :idx 2 :shape :flat :pos [15 20 30] :ori :supine :aspect :standard :hold 200 :base-mode :mirror :nmf (nmf :brows "neutral")))
+
+(sign :g 9 :w 55 :id "word" :hex #x007043751 :viseme "word"
+  (kf :idx 1 :shape :pinch :pos [-32 -6 24] :ori :lateral :hold 120 :base-mode :override :nmf (nmf :brows "neutral"))
+  (kf :idx 2 :shape :pinch :pos [-18 -10 30] :ori :lateral :aspect :standard :hold 180 :base-mode :override :nmf (nmf :brows "neutral")))
+
+(sign :g 9 :w 56 :id "sound" :hex #x003043831 :viseme "sound"
+  (kf :idx 1 :shape :point :pos [35 -55 15] :ori :inward :hold 130 :nmf (nmf :brows "neutral"))
+  (kf :idx 2 :shape :spread :pos [25 -15 38] :ori :outward :aspect :standard :hold 190 :nmf (nmf :brows "neutral")))
+
+(sign :g 9 :w 57 :id "sign" :hex #x001043931 :viseme "sign"
+  (kf :idx 1 :shape :flat :pos [12 -10 28] :ori :inward :hold 140 :base-mode :mirror :nmf (nmf :brows "neutral"))
+  (kf :idx 2 :shape :flat :pos [8 -18 28] :ori :inward :aspect :standard :hold 190 :base-mode :mirror :nmf (nmf :brows "neutral")))
+
+(sign :g 9 :w 58 :id "table" :hex #x001043A11 :viseme "table"
+  (kf :idx 1 :shape :flat :pos [-30 15 24] :ori :prone :hold 130 :base-mode :vowel-board :nmf (nmf :brows "neutral"))
+  (kf :idx 2 :shape :flat :pos [-30 20 24] :ori :prone :aspect :standard :hold 180 :base-mode :vowel-board :nmf (nmf :brows "neutral")))
+
+(sign :g 9 :w 59 :id "red" :hex #x003043B31 :viseme "red"
+  (kf :idx 1 :shape :point :pos [5 -48 16] :ori :inward :hold 120 :nmf (nmf :brows "neutral"))
+  (kf :idx 2 :shape :point :pos [5 -38 16] :ori :inward :aspect :standard :hold 180 :nmf (nmf :brows "neutral")))
+
+(sign :g 9 :w 60 :id "green" :hex #x001043C21 :viseme "green"
+  (kf :idx 1 :shape :flat-spread :pos [-45 30 15] :ori :supine :hold 120 :base-mode :vowel-board :nmf (nmf :brows "neutral"))
+  (kf :idx 2 :shape :flat-spread :pos [-35 15 18] :ori :supine :aspect :standard :hold 180 :base-mode :vowel-board :nmf (nmf :brows "neutral")))
+
+(sign :g 9 :w 61 :id "pure" :hex #x001043D11 :viseme "pure"
+  (kf :idx 1 :shape :flat :pos [-40 12 16] :ori :prone :hold 120 :base-mode :vowel-board :nmf (nmf :brows "neutral"))
+  (kf :idx 2 :shape :flat :pos [-15 5 35] :ori :prone :aspect :standard :hold 190 :nmf (nmf :brows "neutral")))
+
+(sign :g 9 :w 62 :id "day" :hex #x001043E31 :viseme "day"
+  (kf :idx 1 :shape :flat :pos [-25 10 26] :ori :inward :hold 110 :nmf (nmf :brows "neutral"))
+  (kf :idx 2 :shape :flat :pos [30 10 26] :ori :inward :aspect :standard :hold 180 :nmf (nmf :brows "neutral")))
+
+(sign :g 9 :w 63 :id "sunday" :hex #x001043F41 :viseme "Sunday"
+  (kf :idx 1 :shape :flat :pos [12 -15 28] :ori :outward :hold 130 :base-mode :mirror :nmf (nmf :brows "neutral"))
+  (kf :idx 2 :shape :flat :pos [0 -10 26] :ori :inward :aspect :standard :hold 190 :base-mode :mirror :nmf (nmf :brows "neutral")))
+
+(sign :g 9 :w 64 :id "we" :hex #x003044031 :viseme "we"
+  (kf :idx 1 :shape :point :pos [15 -25 18] :ori :inward :hold 120 :nmf (nmf :brows "neutral"))
+  (kf :idx 2 :shape :point :pos [-15 -25 18] :ori :inward :aspect :standard :hold 200 :nmf (nmf :brows "neutral")))
+
+(sign :g 9 :w 65 :id "from" :hex #x003044111 :viseme "from"
+  (kf :idx 1 :shape :point :pos [-30 0 28] :ori :prone :hold 110 :base-mode :vowel-board :nmf (nmf :brows "neutral"))
+  (kf :idx 2 :shape :point :pos [10 -10 20] :ori :inward :aspect :standard :hold 180 :nmf (nmf :brows "neutral")))
+
+(sign :g 9 :w 66 :id "into" :hex #x001044211 :viseme "into"
+  (kf :idx 1 :shape :flat :pos [-30 -15 25] :ori :prone :hold 110 :base-mode :vowel-board :nmf (nmf :brows "neutral"))
+  (kf :idx 2 :shape :flat :pos [-30 20 20] :ori :prone :aspect :standard :hold 190 :base-mode :vowel-board :nmf (nmf :brows "neutral")))
+
+(sign :g 9 :w 67 :id "through" :hex #x001044351 :viseme "through"
+  (kf :idx 1 :shape :flat :pos [-35 10 22] :ori :lateral :hold 120 :base-mode :vowel-board :nmf (nmf :brows "neutral"))
+  (kf :idx 2 :shape :flat :pos [-20 5 40] :ori :lateral :aspect :standard :hold 190 :nmf (nmf :brows "neutral")))
+
+(sign :g 9 :w 68 :id "under" :hex #x001044421 :viseme "under"
+  (kf :idx 1 :shape :flat :pos [-35 25 20] :ori :supine :hold 120 :base-mode :vowel-board :nmf (nmf :brows "neutral"))
+  (kf :idx 2 :shape :flat :pos [-30 28 32] :ori :supine :aspect :standard :hold 180 :base-mode :vowel-board :nmf (nmf :brows "neutral")))
+
+(sign :g 9 :w 69 :id "fall" :hex #x005044511 :viseme "fall"
+  (kf :idx 1 :shape :v :pos [-35 -10 25] :ori :prone :hold 110 :base-mode :vowel-board :nmf (nmf :brows "neutral"))
+  (kf :idx 2 :shape :v :pos [-38 22 15] :ori :supine :aspect :standard :hold 200 :base-mode :vowel-board :nmf (nmf :brows "neutral")))
+
+(sign :g 9 :w 70 :id "first" :hex #x009044651 :viseme "first"
+  (kf :idx 1 :shape :thumb-up :pos [12 -20 25] :ori :lateral :hold 120 :base-mode :override :nmf (nmf :brows "neutral"))
+  (kf :idx 2 :shape :thumb-up :pos [15 -18 32] :ori :outward :aspect :standard :hold 180 :base-mode :override :nmf (nmf :brows "neutral")))
+
+(sign :g 9 :w 71 :id "second" :hex #x005044731 :viseme "second"
+  (kf :idx 1 :shape :v :pos [12 -20 25] :ori :inward :hold 120 :nmf (nmf :brows "neutral"))
+  (kf :idx 2 :shape :v :pos [15 -18 32] :ori :outward :aspect :standard :hold 180 :nmf (nmf :brows "neutral")))
+
+(sign :g 9 :w 72 :id "third" :hex #x00A044831 :viseme "third"
+  (kf :idx 1 :shape :spread :pos [12 -20 25] :ori :inward :hold 120 :nmf (nmf :brows "neutral"))
+  (kf :idx 2 :shape :spread :pos [15 -18 32] :ori :outward :aspect :standard :hold 180 :nmf (nmf :brows "neutral")))
+
+(sign :g 9 :w 73 :id "one" :hex #x003044931 :viseme "one"
+  (kf :idx 1 :shape :point :pos [12 -10 22] :ori :inward :hold 110 :nmf (nmf :brows "neutral"))
+  (kf :idx 2 :shape :point :pos [15 -30 25] :ori :inward :aspect :standard :hold 180 :nmf (nmf :brows "neutral")))
+
+(sign :g 9 :w 74 :id "two" :hex #x005044A31 :viseme "two"
+  (kf :idx 1 :shape :v :pos [12 -10 22] :ori :inward :hold 110 :nmf (nmf :brows "neutral"))
+  (kf :idx 2 :shape :v :pos [15 -30 25] :ori :inward :aspect :standard :hold 180 :nmf (nmf :brows "neutral")))
+
+(sign :g 9 :w 75 :id "three" :hex #x00A044B31 :viseme "three"
+  (kf :idx 1 :shape :spread :pos [12 -10 22] :ori :inward :hold 110 :nmf (nmf :brows "neutral"))
+  (kf :idx 2 :shape :spread :pos [15 -30 25] :ori :inward :aspect :standard :hold 180 :nmf (nmf :brows "neutral")))
+
+(sign :g 9 :w 76 :id "his" :hex #x001044C41 :viseme "his"
+  (kf :idx 1 :shape :flat :pos [20 -5 25] :ori :outward :hold 110 :nmf (nmf :brows "neutral"))
+  (kf :idx 2 :shape :flat :pos [35 -10 35] :ori :outward :aspect :standard :hold 180 :nmf (nmf :brows "neutral")))
+
+(sign :g 9 :w 77 :id "my" :hex #x001044D31 :viseme "my"
+  (kf :idx 1 :shape :flat :pos [0 -15 26] :ori :inward :hold 110 :nmf (nmf :brows "neutral"))
+  (kf :idx 2 :shape :flat :pos [0 -20 18] :ori :inward :aspect :standard :hold 180 :nmf (nmf :brows "neutral")))
+
+(sign :g 9 :w 78 :id "your" :hex #x001044E41 :viseme "your"
+  (kf :idx 1 :shape :flat :pos [8 -5 28] :ori :outward :hold 110 :nmf (nmf :brows "neutral"))
+  (kf :idx 2 :shape :flat :pos [10 -10 42] :ori :outward :aspect :standard :hold 180 :nmf (nmf :brows "neutral")))
+
+(sign :g 9 :w 79 :id "hand" :hex #x001044F11 :viseme "hand"
+  (kf :idx 1 :shape :flat :pos [-30 0 28] :ori :prone :hold 110 :base-mode :vowel-board :nmf (nmf :brows "neutral"))
+  (kf :idx 2 :shape :flat :pos [-30 10 24] :ori :prone :aspect :standard :hold 180 :base-mode :vowel-board :nmf (nmf :brows "neutral")))
+
+(sign :g 9 :w 80 :id "hold" :hex #x006045031 :viseme "hold"
+  (kf :idx 1 :shape :claw :pos [12 -5 32] :ori :inward :hold 110 :base-mode :mirror :nmf (nmf :brows "neutral"))
+  (kf :idx 2 :shape :fist :pos [12 0 28] :ori :inward :aspect :standard :hold 190 :base-mode :mirror :nmf (nmf :brows "neutral")))
+
+(sign :g 9 :w 81 :id "real" :hex #x003045151 :viseme "true"
+  (kf :idx 1 :shape :point :pos [5 -45 16] :ori :lateral :hold 110 :nmf (nmf :brows "neutral"))
+  (kf :idx 2 :shape :point :pos [10 -35 35] :ori :lateral :aspect :standard :hold 190 :nmf (nmf :brows "neutral")))
+
+(sign :g 9 :w 82 :id "act" :hex #x006045211 :viseme "action"
+  (kf :idx 1 :shape :claw :pos [-20 15 28] :ori :prone :hold 130 :base-mode :mirror :nmf (nmf :brows "neutral"))
+  (kf :idx 2 :shape :claw :pos [25 15 28] :ori :prone :aspect :standard :hold 180 :base-mode :mirror :nmf (nmf :brows "neutral")))
+
+(sign :g 9 :w 83 :id "times" :hex #x003045331 :viseme "times"
+  (kf :idx 1 :shape :point :pos [12 -5 25] :ori :inward :hold 110 :base-mode :mirror :nmf (nmf :brows "neutral"))
+  (kf :idx 2 :shape :point :pos [0 -10 28] :ori :inward :aspect :standard :hold 200 :base-mode :mirror :nmf (nmf :brows "neutral")))
+
+(sign :g 9 :w 84 :id "bishop" :hex #x001045431 :viseme "bishop"
+  (kf :idx 1 :shape :flat :pos [0 -95 22] :ori :inward :hold 140 :base-mode :mirror :nmf (nmf :brows "neutral"))
+  (kf :idx 2 :shape :point :pos [8 -45 16] :ori :inward :aspect :standard :hold 200 :nmf (nmf :brows "neutral")))
+
+(sign :g 9 :w 85 :id "commandment" :hex #x001045541 :viseme "law"
+  (kf :idx 1 :shape :flat :pos [-30 -15 24] :ori :outward :hold 120 :base-mode :vowel-board :nmf (nmf :brows "neutral"))
+  (kf :idx 2 :shape :flat :pos [-30 15 24] :ori :outward :aspect :standard :hold 200 :base-mode :vowel-board :nmf (nmf :brows "neutral")))
+
+(sign :g 9 :w 86 :id "baptism" :hex #x004045621 :viseme "baptism"
+  (kf :idx 1 :shape :c-shape :pos [10 15 28] :ori :supine :hold 120 :nmf (nmf :brows "neutral"))
+  (kf :idx 2 :shape :c-shape :pos [12 -15 32] :ori :prone :aspect :standard :hold 200 :nmf (nmf :brows "neutral")))
+
+(sign :g 9 :w 87 :id "adoration" :hex #x001045741 :viseme "adore"
+  (kf :idx 1 :shape :flat :pos [15 -45 32] :ori :outward :hold 150 :base-mode :mirror :nmf (nmf :brows "neutral"))
+  (kf :idx 2 :shape :flat :pos [0 -10 25] :ori :inward :aspect :standard :hold 220 :base-mode :mirror :nmf (nmf :brows "neutral")))
+
+(sign :g 9 :w 88 :id "anointing" :hex #x003045831 :viseme "anoint"
+  (kf :idx 1 :shape :point :pos [0 -65 18] :ori :inward :hold 130 :nmf (nmf :brows "neutral"))
+  (kf :idx 2 :shape :point :pos [0 -50 18] :ori :inward :aspect :standard :hold 200 :nmf (nmf :brows "neutral")))
+
+(sign :g 9 :w 89 :id "slide" :hex #x001045911 :viseme "slide"
+  (kf :idx 1 :shape :flat :pos [-45 15 18] :ori :prone :hold 110 :base-mode :vowel-board :nmf (nmf :brows "neutral"))
+  (kf :idx 2 :shape :flat :pos [-15 10 38] :ori :prone :aspect :standard :hold 190 :nmf (nmf :brows "neutral")))
+
+(sign :g 9 :w 90 :id "golden" :hex #x003045A31 :viseme "gold"
+  (kf :idx 1 :shape :point :pos [35 -55 15] :ori :inward :hold 120 :nmf (nmf :brows "neutral"))
+  (kf :idx 2 :shape :spread :pos [20 -15 32] :ori :supine :aspect :standard :hold 200 :nmf (nmf :brows "neutral")))
+
+(sign :g 9 :w 91 :id "faith" :hex #x003045B31 :viseme "faith"
+  (kf :idx 1 :shape :point :pos [20 -65 18] :ori :inward :hold 120 :nmf (nmf :brows "neutral"))
+  (kf :idx 2 :shape :fist :pos [-30 10 22] :ori :prone :aspect :standard :hold 200 :base-mode :vowel-board :nmf (nmf :brows "neutral")))
+
+(sign :g 9 :w 92 :id "white" :hex #x001045C31 :viseme "white"
+  (kf :idx 1 :shape :flat :pos [0 -20 20] :ori :inward :hold 110 :nmf (nmf :brows "neutral"))
+  (kf :idx 2 :shape :flat :pos [0 -40 20] :ori :inward :aspect :standard :hold 180 :nmf (nmf :brows "neutral")))
+
+(sign :g 9 :w 93 :id "stone" :hex #x002045D11 :viseme "stone"
+  (kf :idx 1 :shape :fist :pos [10 -25 16] :ori :prone :hold 110 :nmf (nmf :brows "neutral"))
+  (kf :idx 2 :shape :fist :pos [10 -38 16] :ori :prone :aspect :standard :hold 180 :nmf (nmf :brows "neutral")))
+
+(sign :g 9 :w 94 :id "lamp" :hex #x007045E21 :viseme "lamp"
+  (kf :idx 1 :shape :pinch :pos [10 -25 28] :ori :supine :hold 120 :nmf (nmf :brows "neutral"))
+  (kf :idx 2 :shape :spread :pos [12 -45 32] :ori :supine :aspect :standard :hold 190 :nmf (nmf :brows "neutral")))
+
+(sign :g 9 :w 95 :id "balance" :hex #x001045F21 :viseme "balance"
+  (kf :idx 1 :shape :flat :pos [15 10 30] :ori :supine :hold 130 :base-mode :mirror :nmf (nmf :brows "neutral"))
+  (kf :idx 2 :shape :flat :pos [15 15 30] :ori :supine :aspect :standard :hold 190 :base-mode :mirror :nmf (nmf :brows "neutral")))
+
+(sign :g 9 :w 96 :id "center" :hex #x006046011 :viseme "center"
+  (kf :idx 1 :shape :claw :pos [-30 -5 25] :ori :prone :hold 120 :base-mode :vowel-board :nmf (nmf :brows "neutral"))
+  (kf :idx 2 :shape :point :pos [-35 15 18] :ori :prone :aspect :standard :hold 190 :base-mode :vowel-board :nmf (nmf :brows "neutral")))
+
+(sign :g 9 :w 97 :id "make" :hex #x002046111 :viseme "make"
+  (kf :idx 1 :shape :fist :pos [-32 4 24] :ori :prone :hold 120 :base-mode :override :nmf (nmf :brows "neutral"))
+  (kf :idx 2 :shape :fist :pos [-20 10 28] :ori :inward :aspect :standard :hold 180 :base-mode :override :nmf (nmf :brows "neutral")))
+
+(sign :g 9 :w 98 :id "out" :hex #x001046231 :viseme "out"
+  (kf :idx 1 :shape :flat :pos [-30 20 20] :ori :inward :hold 110 :base-mode :vowel-board :nmf (nmf :brows "neutral"))
+  (kf :idx 2 :shape :flat :pos [10 -20 35] :ori :outward :aspect :standard :hold 190 :nmf (nmf :brows "neutral")))
+
+(sign :g 9 :w 99 :id "up" :hex #x003046331 :viseme "up"
+  (kf :idx 1 :shape :point :pos [15 -30 25] :ori :inward :hold 110 :nmf (nmf :brows "neutral"))
+  (kf :idx 2 :shape :point :pos [15 -70 25] :ori :inward :aspect :standard :hold 180 :nmf (nmf :brows "neutral")))
+
+(sign :g 9 :w 100 :id "base" :hex #x001046421 :viseme "base"
+  (kf :idx 1 :shape :flat :pos [-35 40 20] :ori :supine :hold 110 :base-mode :vowel-board :nmf (nmf :brows "neutral"))
+  (kf :idx 2 :shape :flat :pos [-35 25 20] :ori :supine :aspect :standard :hold 180 :base-mode :vowel-board :nmf (nmf :brows "neutral")))
+
 )
