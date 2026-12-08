@@ -1,102 +1,459 @@
 <svg viewBox="0 0 800 480" xmlns="http://www.w3.org/2000/svg">
   <defs>
-    <!-- Translucent Sanctuary Overlay Vignette (allows video to show through clearly) -->
-    <radialGradient id="film-overlay-vignette" cx="50%" cy="40%" r="75%">
-      <stop offset="0%" stop-color="#020617" stop-opacity="0.08" />
-      <stop offset="65%" stop-color="#020617" stop-opacity="0.45" />
-      <stop offset="100%" stop-color="#020617" stop-opacity="0.82" />
+    <!-- Cathedral Nave & Sanctuary Sky Gradient -->
+    <radialGradient id="proc-cathedral-bg" cx="50%" cy="32%" r="78%">
+      <stop offset="0%" stop-color="#3b2214" />
+      <stop offset="38%" stop-color="#191632" />
+      <stop offset="78%" stop-color="#0b1024" />
+      <stop offset="100%" stop-color="#040712" />
     </radialGradient>
 
-    <!-- Divine Golden Halo Glow Filter -->
-    <filter id="film-golden-radiance" x="-30%" y="-30%" width="160%" height="160%">
-      <feGaussianBlur stdDeviation="6" result="blur" />
+    <!-- Warm Stained-Glass Rose Window Glow -->
+    <radialGradient id="proc-rose-glow" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#fef08a" stop-opacity="0.95" />
+      <stop offset="35%" stop-color="#f59e0b" stop-opacity="0.72" />
+      <stop offset="68%" stop-color="#b91c1c" stop-opacity="0.45" />
+      <stop offset="100%" stop-color="#1e3a8a" stop-opacity="0.0" />
+    </radialGradient>
+
+    <!-- Volumetric Sanctuary Light Shafts -->
+    <linearGradient id="proc-light-shaft" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#fde68a" stop-opacity="0.24" />
+      <stop offset="55%" stop-color="#f59e0b" stop-opacity="0.09" />
+      <stop offset="100%" stop-color="#f59e0b" stop-opacity="0.0" />
+    </linearGradient>
+
+    <!-- Divine Eucharistic Monstrance Halo -->
+    <radialGradient id="proc-monstrance-glow" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#ffffff" stop-opacity="0.95" />
+      <stop offset="28%" stop-color="#fef08a" stop-opacity="0.75" />
+      <stop offset="65%" stop-color="#f59e0b" stop-opacity="0.28" />
+      <stop offset="100%" stop-color="#b45309" stop-opacity="0.0" />
+    </radialGradient>
+
+    <!-- Liturgical Gold Metallic Gradient -->
+    <linearGradient id="proc-gold" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#fef9c3" />
+      <stop offset="45%" stop-color="#eab308" />
+      <stop offset="100%" stop-color="#a16207" />
+    </linearGradient>
+
+    <!-- Embroidered Silk Canopy Crimson & Gold -->
+    <linearGradient id="proc-canopy-silk" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#fef3c7" />
+      <stop offset="55%" stop-color="#fde68a" />
+      <stop offset="100%" stop-color="#d97706" />
+    </linearGradient>
+
+    <!-- Sanctuary Marble Floor Perspective -->
+    <linearGradient id="proc-aisle-floor" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#1e293b" />
+      <stop offset="50%" stop-color="#0f172a" />
+      <stop offset="100%" stop-color="#020617" />
+    </linearGradient>
+
+    <!-- Red Sanctuary Carpet Runner -->
+    <linearGradient id="proc-carpet" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#991b1b" />
+      <stop offset="100%" stop-color="#450a0a" />
+    </linearGradient>
+
+    <!-- Translucent Rising Frankincense Smoke -->
+    <linearGradient id="proc-incense-grad" x1="0" y1="1" x2="0" y2="0">
+      <stop offset="0%" stop-color="#f8fafc" stop-opacity="0.62" />
+      <stop offset="52%" stop-color="#e2e8f0" stop-opacity="0.30" />
+      <stop offset="100%" stop-color="#cbd5e1" stop-opacity="0.0" />
+    </linearGradient>
+
+    <!-- Soft Radiance Filter -->
+    <filter id="proc-soft-glow" x="-30%" y="-30%" width="160%" height="160%">
+      <feGaussianBlur stdDeviation="5" result="blur" />
       <feMerge>
         <feMergeNode in="blur" />
         <feMergeNode in="SourceGraphic" />
       </feMerge>
     </filter>
-
-    <!-- Translucent Incense Smoke Gradient -->
-    <linearGradient id="film-incense-grad" x1="0" y1="1" x2="0" y2="0">
-      <stop offset="0%" stop-color="#f8fafc" stop-opacity="0.55" />
-      <stop offset="60%" stop-color="#e2e8f0" stop-opacity="0.25" />
-      <stop offset="100%" stop-color="#cbd5e1" stop-opacity="0.0" />
-    </linearGradient>
   </defs>
 
-  <!-- Ambient Backdrop Tint (Translucent to allow native video decoding beneath) -->
-  <rect width="800" height="480" fill="url(#film-overlay-vignette)" />
+  <!-- 1. CATHEDRAL BACKDROP -->
+  <rect width="800" height="480" fill="url(#proc-cathedral-bg)" />
 
-  <!-- Architectural Gothic Arch Frame Vector HUD -->
-  <g id="film-hud-group" opacity="0.95">
-    <!-- Top Sanctuary Border Header -->
-    <path d="M 40 40 L 760 40 M 40 44 L 760 44" stroke="#d97706" stroke-width="1.2" stroke-opacity="0.4" stroke-dasharray="8 4" />
-    
-    <!-- Film Mode Architectural Corner Badges -->
-    <g transform="translate(48, 48)">
-      <path d="M 0 20 L 0 0 L 20 0" fill="none" stroke="#fbbf24" stroke-width="2" />
-      <text x="28" y="14" fill="#fbbf24" font-size="10" font-weight="800" letter-spacing="1.5">FILM ARCHETYPE • SYNCHRONIZED VECTOR HUD</text>
+  <!-- Gothic Vaulted Ribbing & Pointed Apse Arches -->
+  <g stroke="#334155" stroke-opacity="0.45" fill="none">
+    <!-- Far Apse Central Pointed Arch -->
+    <path d="M 250 340 L 250 175 Q 325 60 400 38 Q 475 60 550 175 L 550 340" stroke="#92400e" stroke-opacity="0.42" stroke-width="2.5" />
+    <path d="M 275 340 L 275 182 Q 338 82 400 62 Q 462 82 525 182 L 525 340" stroke="#b45309" stroke-opacity="0.28" stroke-width="1.5" />
+    <!-- Left Nave Colonnade Arches -->
+    <path d="M 35 420 L 35 160 Q 95 75 155 160 L 155 390" stroke-width="2" />
+    <path d="M 155 390 L 155 185 Q 202 125 250 185 L 250 340" stroke-width="1.5" />
+    <!-- Right Nave Colonnade Arches -->
+    <path d="M 765 420 L 765 160 Q 705 75 645 160 L 645 390" stroke-width="2" />
+    <path d="M 645 390 L 645 185 Q 598 125 550 185 L 550 340" stroke-width="1.5" />
+    <!-- Side Lancet Stained-Glass Windows -->
+    <path d="M 80 250 L 80 170 Q 95 140 110 170 L 110 250 Z" fill="#1e3a8a" fill-opacity="0.25" stroke="#ca8a04" stroke-opacity="0.38" stroke-width="1.2" />
+    <path d="M 690 250 L 690 170 Q 705 140 720 170 L 720 250 Z" fill="#1e3a8a" fill-opacity="0.25" stroke="#ca8a04" stroke-opacity="0.38" stroke-width="1.2" />
+  </g>
+
+  <!-- Central Stained-Glass Rose Window -->
+  <g id="proc-rose-window" transform="translate(400, 126)">
+    <circle cx="0" cy="0" r="64" fill="url(#proc-rose-glow)" opacity="0.65" />
+    <circle cx="0" cy="0" r="46" fill="#0f172a" fill-opacity="0.45" stroke="#d97706" stroke-width="2" />
+    <circle cx="0" cy="0" r="28" fill="none" stroke="#f59e0b" stroke-width="1.2" stroke-opacity="0.7" />
+    <circle cx="0" cy="0" r="11" fill="#fef08a" fill-opacity="0.55" stroke="#fbbf24" stroke-width="1.2" />
+    <g stroke="#f59e0b" stroke-width="1.1" stroke-opacity="0.55">
+      <line x1="0" y1="-46" x2="0" y2="46" />
+      <line x1="-46" y1="0" x2="46" y2="0" />
+      <line x1="-32.5" y1="-32.5" x2="32.5" y2="32.5" />
+      <line x1="-32.5" y1="32.5" x2="32.5" y2="-32.5" />
+    </g>
+  </g>
+
+  <!-- Volumetric Golden Light Shafts from Rose Window -->
+  <g id="proc-light-shafts" opacity="0.75" pointer-events="none">
+    <polygon points="365,135 435,135 555,375 245,375" fill="url(#proc-light-shaft)" />
+    <polygon points="382,135 418,135 475,355 325,355" fill="url(#proc-light-shaft)" opacity="0.8" />
+  </g>
+
+  <!-- 2. SANCTUARY FLOOR, STEPS & RED PROCESSIONAL RUNNER -->
+  <polygon points="0,365 800,365 800,480 0,480" fill="url(#proc-aisle-floor)" />
+  <!-- Sanctuary Marble Steps -->
+  <polygon points="150,365 650,365 680,382 120,382" fill="#334155" stroke="#475569" stroke-width="1" />
+  <polygon points="195,347 605,347 640,365 160,365" fill="#475569" stroke="#64748b" stroke-width="1" />
+  <polygon points="235,332 565,332 595,347 205,347" fill="#334155" stroke="#64748b" stroke-width="1" />
+  <!-- Crimson Sanctuary Carpet Runner -->
+  <polygon points="330,332 470,332 540,480 260,480" fill="url(#proc-carpet)" fill-opacity="0.72" />
+  <line x1="336" y1="332" x2="274" y2="480" stroke="#f59e0b" stroke-opacity="0.45" stroke-width="1.5" />
+  <line x1="464" y1="332" x2="526" y2="480" stroke="#f59e0b" stroke-opacity="0.45" stroke-width="1.5" />
+
+  <!-- 3. THE HIGH ALTAR & SIX SANCTUARY CANDLES -->
+  <g id="proc-high-altar" data-pedagogical="The High Altar: the sacred focal point of the sanctuary where the Monstrance is enthroned for Eucharistic Adoration and Benediction.">
+    <!-- Altar Mensa Stone Base & Gold Antependium -->
+    <rect x="285" y="274" width="230" height="58" rx="3" fill="#451a03" stroke="#92400e" stroke-width="1.5" />
+    <rect x="295" y="282" width="210" height="42" rx="2" fill="#7f1d1d" stroke="#d97706" stroke-width="1.2" />
+    <!-- Gold Antependium Cross Emblem -->
+    <circle cx="400" cy="303" r="13" fill="none" stroke="#facc15" stroke-width="1.2" stroke-opacity="0.85" />
+    <path d="M 400 294 L 400 312 M 393 301 L 407 301" stroke="#fde68a" stroke-width="1.6" stroke-linecap="round" />
+    <!-- White Linen Altar Cloth -->
+    <rect x="274" y="268" width="252" height="12" rx="2" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1" />
+    <line x1="274" y1="280" x2="526" y2="280" stroke="#f59e0b" stroke-width="1.2" stroke-dasharray="4 3" />
+
+    <!-- Six Lit Altar Candlesticks (3 left, 3 right) -->
+    <g id="altar-candles-group">
+      <!-- Left trio -->
+      <rect x="294" y="236" width="5" height="32" fill="#fef3c7" stroke="#d97706" stroke-width="0.6" />
+      <rect x="312" y="240" width="5" height="28" fill="#fef3c7" stroke="#d97706" stroke-width="0.6" />
+      <rect x="330" y="244" width="5" height="24" fill="#fef3c7" stroke="#d97706" stroke-width="0.6" />
+      <!-- Right trio -->
+      <rect x="465" y="244" width="5" height="24" fill="#fef3c7" stroke="#d97706" stroke-width="0.6" />
+      <rect x="483" y="240" width="5" height="28" fill="#fef3c7" stroke="#d97706" stroke-width="0.6" />
+      <rect x="501" y="236" width="5" height="32" fill="#fef3c7" stroke="#d97706" stroke-width="0.6" />
+
+      <!-- Animated Candle Flames -->
+      <g id="altar-flames" fill="#fde047" filter="url(#proc-soft-glow)">
+        <ellipse cx="296.5" cy="231" rx="2.8" ry="5.5" />
+        <ellipse cx="314.5" cy="235" rx="2.6" ry="5" />
+        <ellipse cx="332.5" cy="239" rx="2.4" ry="4.8" />
+        <ellipse cx="467.5" cy="239" rx="2.4" ry="4.8" />
+        <ellipse cx="485.5" cy="235" rx="2.6" ry="5" />
+        <ellipse cx="503.5" cy="231" rx="2.8" ry="5.5" />
+      </g>
     </g>
 
-    <g transform="translate(752, 48)">
-      <path d="M 0 20 L 0 0 L -20 0" fill="none" stroke="#fbbf24" stroke-width="2" />
-      <text x="-28" y="14" fill="#38bdf8" font-size="10" font-weight="700" text-anchor="end" letter-spacing="1">PROPER FILM + VECTOR OVERLAY</text>
+    <!-- Hanging Red Sanctuary Lamp -->
+    <g transform="translate(560, 198)" data-pedagogical="The Red Sanctuary Lamp burns continuously to signify the Real Presence of Christ in the Blessed Sacrament.">
+      <line x1="0" y1="-58" x2="0" y2="0" stroke="#ca8a04" stroke-width="1.2" stroke-dasharray="2 2" />
+      <path d="M -8 0 L 8 0 L 5 16 L -5 16 Z" fill="#dc2626" stroke="#7f1d1d" stroke-width="1" />
+      <circle cx="0" cy="6" r="10" fill="#ef4444" fill-opacity="0.38" filter="url(#proc-soft-glow)" />
+      <circle cx="0" cy="5" r="2.6" fill="#fef08a" />
     </g>
+  </g>
 
-    <!-- Center Cross Finial -->
-    <g transform="translate(400, 36)">
-      <circle cx="0" cy="0" r="14" fill="#0f172a" stroke="#d97706" stroke-width="1.5" />
-      <path d="M 0 -8 L 0 8 M -6 -2 L 6 -2" stroke="#fbbf24" stroke-width="2" stroke-linecap="round" />
-    </g>
+  <!-- ====================================================================== -->
+  <!-- 4. ACTS 1 & 2: SOLEMN EUCHARISTIC PROCESSION MARCHING TOWARD THE ALTAR -->
+  <!-- ====================================================================== -->
+  <g id="procession-march-group" opacity="1.0">
+    <!-- Sub-group shifted smoothly along the nave aisle by AST binding -->
+    <g id="procession-march-mover" transform="translate(0, 0)">
 
-    <!-- Translucent Procession Canopy (Ombrellino) Silhouette Outline -->
-    <path d="M 280 140 Q 400 90 520 140 L 530 160 Q 400 130 270 160 Z" fill="#b45309" fill-opacity="0.22" stroke="#f59e0b" stroke-width="1.5" stroke-opacity="0.6" />
-    <line x1="280" y1="160" x2="280" y2="420" stroke="#f59e0b" stroke-width="2" stroke-opacity="0.3" stroke-dasharray="4 4" />
-    <line x1="520" y1="160" x2="520" y2="420" stroke="#f59e0b" stroke-width="2" stroke-opacity="0.3" stroke-dasharray="4 4" />
+      <!-- A. THE SILK PROCESSIONAL CANOPY (BALDACHINUM / OMBRELLINO) -->
+      <g id="proc-canopy" transform="translate(155, 222)" data-pedagogical="Silk Canopy (Baldachinum / Ombrellino): carried over the Blessed Sacrament as a sign of royal honour for Christ the King.">
+        <!-- Back canopy poles -->
+        <line x1="-58" y1="8" x2="-58" y2="152" stroke="#ca8a04" stroke-width="2.5" stroke-opacity="0.7" />
+        <line x1="58" y1="8" x2="58" y2="152" stroke="#ca8a04" stroke-width="2.5" stroke-opacity="0.7" />
+        <!-- Domed Embroidered Canopy Roof -->
+        <path d="M -68 6 Q 0 -22 68 6 L 62 22 Q 0 12 -62 22 Z" fill="url(#proc-canopy-silk)" stroke="#b45309" stroke-width="1.6" />
+        <!-- Crimson & Gold Scalloped Valance Fringe -->
+        <path d="M -64 20 Q -48 31 -32 20 Q -16 31 0 20 Q 16 31 32 20 Q 48 31 64 20 L 64 14 L -64 14 Z" fill="#991b1b" stroke="#f59e0b" stroke-width="1.2" />
+        <!-- Corner Golden Tassels & Finials -->
+        <circle cx="-64" cy="4" r="3.5" fill="#fde047" />
+        <circle cx="64" cy="4" r="3.5" fill="#fde047" />
+        <circle cx="0" cy="-12" r="4" fill="#fde047" />
+        <path d="M 0 -22 L 0 -10 M -4 -18 L 4 -18" stroke="#fde047" stroke-width="1.6" />
 
-    <!-- Central Monstrance Vector Focal Point & Divine Halo -->
-    <g id="film-monstrance-group" transform="translate(400, 240)">
-      <!-- Pulsing Divine Radiance Ring (driven by AST expression) -->
-      <circle id="film-monstrance-halo" cx="0" cy="0" r="55" fill="#fef08a" fill-opacity="0.25" stroke="#fbbf24" stroke-width="2" filter="url(#film-golden-radiance)" />
-      
-      <!-- Monstrance Sunburst Radiance Rays -->
-      <g stroke="#f59e0b" stroke-width="1.5" stroke-opacity="0.75" stroke-linecap="round">
-        <line x1="0" y1="-32" x2="0" y2="-48" />
-        <line x1="0" y1="32" x2="0" y2="48" />
-        <line x1="-32" y1="0" x2="-48" y2="0" />
-        <line x1="32" y1="0" x2="48" y2="0" />
-        <line x1="-22" y1="-22" x2="-35" y2="-35" />
-        <line x1="22" y1="-22" x2="35" y2="-35" />
-        <line x1="-22" y1="22" x2="-35" y2="35" />
-        <line x1="22" y1="22" x2="35" y2="35" />
+        <!-- Canopy Bearers (left and right silhouettes in alb) -->
+        <g transform="translate(-60, 102)">
+          <circle cx="0" cy="-24" r="7.5" fill="#e2c7a8" />
+          <path d="M -9 -14 Q 0 -18 9 -14 L 12 46 L -12 46 Z" fill="#e2e8f0" stroke="#94a3b8" stroke-width="0.8" />
+          <path d="M -9 -14 L 9 -14 L 10 8 L -10 8 Z" fill="#1e293b" />
+        </g>
+        <g transform="translate(60, 102)">
+          <circle cx="0" cy="-24" r="7.5" fill="#e2c7a8" />
+          <path d="M -9 -14 Q 0 -18 9 -14 L 12 46 L -12 46 Z" fill="#e2e8f0" stroke="#94a3b8" stroke-width="0.8" />
+          <path d="M -9 -14 L 9 -14 L 10 8 L -10 8 Z" fill="#1e293b" />
+        </g>
+
+        <!-- THE PRIEST BEARING THE MONSTRANCE UNDER THE CANOPY -->
+        <g id="proc-priest" transform="translate(0, 96)">
+          <!-- Priest Head -->
+          <circle cx="0" cy="-26" r="8" fill="#e6c8a8" />
+          <!-- White Alb Under-vestment -->
+          <path d="M -12 -15 L 12 -15 L 16 54 L -16 54 Z" fill="#f8fafc" stroke="#cbd5e1" stroke-width="0.9" />
+          <!-- Golden Liturgical Cope -->
+          <path d="M -14 -16 Q 0 -20 14 -16 L 19 42 Q 0 48 -19 42 Z" fill="url(#proc-gold)" stroke="#92400e" stroke-width="1.2" />
+          <!-- Silk Humeral Veil over shoulders & hands -->
+          <path d="M -15 -8 Q 0 -13 15 -8 L 24 8 Q 10 14 -10 14 Z" fill="#fffbeb" stroke="#f59e0b" stroke-width="1.2" />
+          <line x1="12" y1="-4" x2="22" y2="8" stroke="#d97706" stroke-width="1" />
+
+          <!-- Portable Monstrance Held High in Veiled Hands -->
+          <g transform="translate(26, -12)">
+            <circle id="proc-monstrance-halo" cx="0" cy="-14" r="26" fill="url(#proc-monstrance-glow)" filter="url(#proc-soft-glow)" />
+            <!-- Stem & Base -->
+            <rect x="-2" y="2" width="4" height="16" fill="url(#proc-gold)" />
+            <ellipse cx="0" cy="18" rx="7" ry="2.5" fill="#d97706" />
+            <!-- Sunburst Rays -->
+            <g stroke="#fde047" stroke-width="1.4" stroke-linecap="round">
+              <line x1="0" y1="-28" x2="0" y2="-1" />
+              <line x1="-14" y1="-14" x2="14" y2="-14" />
+              <line x1="-10" y1="-24" x2="10" y2="-4" />
+              <line x1="-10" y1="-4" x2="10" y2="-24" />
+            </g>
+            <!-- Sacred Host -->
+            <circle cx="0" cy="-14" r="6.5" fill="#ffffff" stroke="#f59e0b" stroke-width="1.4" />
+            <text x="0" y="-11.5" fill="#b45309" font-size="5" font-weight="900" text-anchor="middle" font-family="serif">IHS</text>
+          </g>
+        </g>
+
+        <!-- Front canopy poles (rendered in front for natural depth) -->
+        <line x1="-64" y1="8" x2="-64" y2="156" stroke="url(#proc-gold)" stroke-width="3" />
+        <line x1="64" y1="8" x2="64" y2="156" stroke="url(#proc-gold)" stroke-width="3" />
       </g>
 
-      <!-- Sacred Host (Luna) -->
-      <circle cx="0" cy="0" r="16" fill="#ffffff" stroke="#fef08a" stroke-width="2" />
-      <!-- Eucharistic IHS Monogram -->
-      <text x="0" y="4" fill="#b45309" font-size="10" font-weight="900" text-anchor="middle" font-family="serif">IHS</text>
+      <!-- B. ACOLYTE CANDLE BEARER -->
+      <g id="proc-acolyte" transform="translate(278, 326)">
+        <circle cx="0" cy="-24" r="7.5" fill="#e6c8a8" />
+        <!-- Crimson Cassock + White Surplice -->
+        <path d="M -9 -14 L 9 -14 L 13 48 L -13 48 Z" fill="#7f1d1d" stroke="#450a0a" stroke-width="0.9" />
+        <path d="M -10 -14 L 10 -14 L 12 18 L -12 18 Z" fill="#f8fafc" stroke="#cbd5e1" stroke-width="0.8" />
+        <!-- Tall Processional Candlestick -->
+        <line x1="13" y1="-28" x2="13" y2="24" stroke="url(#proc-gold)" stroke-width="2.6" />
+        <rect x="10.5" y="-44" width="5" height="17" fill="#fef9c3" />
+        <ellipse cx="13" cy="-48" rx="3" ry="6" fill="#fde047" filter="url(#proc-soft-glow)" />
+      </g>
+
+      <!-- C. THE THURIFER SWINGING THE GOLDEN CENSER & RISING FRANKINCENSE -->
+      <g id="proc-thurifer" transform="translate(345, 324)" data-pedagogical="The Thurifer & Boat Bearer lead the procession, swinging burning frankincense as a biblical sign of prayer ascending to heaven (Psalm 141; Revelation 8:3).">
+        <circle cx="0" cy="-24" r="7.5" fill="#e6c8a8" />
+        <path d="M -9 -14 L 9 -14 L 13 50 L -13 50 Z" fill="#1e293b" stroke="#0f172a" stroke-width="0.9" />
+        <path d="M -10 -14 L 10 -14 L 12 18 L -12 18 Z" fill="#f8fafc" stroke="#cbd5e1" stroke-width="0.8" />
+        <!-- Raised Arm Holding Censer Chains -->
+        <line x1="7" y1="-6" x2="22" y2="-4" stroke="#f8fafc" stroke-width="4" stroke-linecap="round" />
+
+        <!-- Anchored Pivot at Hand (22, -4) so AST rotation swings cleanly! -->
+        <g transform="translate(22, -4)">
+          <g id="proc-thurible-swing" transform="rotate(0)">
+            <line x1="0" y1="0" x2="-3" y2="28" stroke="#facc15" stroke-width="1.2" />
+            <line x1="0" y1="0" x2="3" y2="28" stroke="#facc15" stroke-width="1.2" />
+            <!-- Golden Censer Bowl -->
+            <path d="M -7 28 L 7 28 L 4 38 L -4 38 Z" fill="url(#proc-gold)" stroke="#92400e" stroke-width="1" />
+            <path d="M -6 28 Q 0 21 6 28 Z" fill="#fde047" stroke="#92400e" stroke-width="0.9" />
+            <!-- Glowing Ember Hint -->
+            <line x1="-5" y1="28" x2="5" y2="28" stroke="#fb923c" stroke-width="1.6" />
+          </g>
+
+          <!-- Rising Incense Plume Anchored Properly Above the Thurible (NEVER overwritten!) -->
+          <g transform="translate(4, 18)">
+            <g id="proc-incense-stream">
+              <path d="M 0 0 Q -14 -32 6 -66 T -6 -132" fill="none" stroke="url(#proc-incense-grad)" stroke-width="13" stroke-linecap="round" />
+              <path d="M 6 -6 Q 20 -38 2 -74 T 16 -140" fill="none" stroke="url(#proc-incense-grad)" stroke-width="9" stroke-linecap="round" opacity="0.8" />
+            </g>
+          </g>
+        </g>
+      </g>
+
+      <!-- D. THE CRUCIFER WITH PROCESSIONAL CROSS AT THE HEAD OF THE PROCESSION -->
+      <g id="proc-crucifer" transform="translate(428, 326)" data-pedagogical="The Processional Cross leads every solemn Catholic procession, reminding the faithful that Christ's Cross goes before His pilgrim Church.">
+        <circle cx="0" cy="-24" r="7.5" fill="#e6c8a8" />
+        <path d="M -9 -14 L 9 -14 L 13 48 L -13 48 Z" fill="#1e293b" stroke="#0f172a" stroke-width="0.9" />
+        <path d="M -10 -14 L 10 -14 L 12 18 L -12 18 Z" fill="#f8fafc" stroke="#cbd5e1" stroke-width="0.8" />
+        <!-- Tall Golden Processional Cross -->
+        <line x1="15" y1="-72" x2="15" y2="44" stroke="url(#proc-gold)" stroke-width="3.2" stroke-linecap="round" />
+        <line x1="2" y1="-55" x2="28" y2="-55" stroke="url(#proc-gold)" stroke-width="3.2" stroke-linecap="round" />
+        <circle cx="15" cy="-55" r="4" fill="#fef08a" stroke="#b45309" stroke-width="1" />
+      </g>
+    </g>
+  </g>
+
+  <!-- ====================================================================== -->
+  <!-- 5. ACTS 3 & 4: ALTAR ADORATION (TANTUM ERGO) & EUCHARISTIC BENEDICTION -->
+  <!-- ====================================================================== -->
+  <g id="altar-adoration-group" opacity="0.0">
+
+    <!-- Luminous Cross of Blessing radiating softly during Act 4 (Benedictio) -->
+    <g id="blessing-cross-rays" transform="translate(400, 198)" opacity="0.0" pointer-events="none">
+      <line x1="0" y1="-125" x2="0" y2="125" stroke="#fef08a" stroke-width="16" stroke-linecap="round" stroke-opacity="0.28" filter="url(#proc-soft-glow)" />
+      <line x1="-145" y1="-15" x2="145" y2="-15" stroke="#fef08a" stroke-width="16" stroke-linecap="round" stroke-opacity="0.28" filter="url(#proc-soft-glow)" />
+      <line x1="0" y1="-115" x2="0" y2="115" stroke="#ffffff" stroke-width="3" stroke-linecap="round" stroke-opacity="0.7" />
+      <line x1="-130" y1="-15" x2="130" y2="-15" stroke="#ffffff" stroke-width="3" stroke-linecap="round" stroke-opacity="0.7" />
     </g>
 
-    <!-- Reactive Incense Smoke Vector Streams (driven by AST expression) -->
-    <g id="film-incense-stream-1" transform="translate(320, 360)">
-      <path d="M 0 0 Q 30 -60 10 -130 T 40 -220" fill="none" stroke="url(#film-incense-grad)" stroke-width="18" stroke-linecap="round" />
+    <!-- Sanctuary Rising Incense Plumes (Anchored cleanly at left & right of High Altar) -->
+    <g transform="translate(310, 326)" pointer-events="none">
+      <g id="film-incense-stream-1">
+        <path d="M 0 0 Q 22 -52 6 -112 T 24 -195" fill="none" stroke="url(#proc-incense-grad)" stroke-width="16" stroke-linecap="round" />
+      </g>
     </g>
-    <g id="film-incense-stream-2" transform="translate(480, 360)">
-      <path d="M 0 0 Q -30 -60 -10 -130 T -40 -220" fill="none" stroke="url(#film-incense-grad)" stroke-width="22" stroke-linecap="round" />
-    </g>
-
-    <!-- Smartboard & Stylus Direct Touch Target -->
-    <g id="film-interactive-probe" transform="translate(640, 240)" cursor="grab">
-      <circle cx="0" cy="0" r="28" fill="#0f172a" fill-opacity="0.8" stroke="#38bdf8" stroke-width="2" />
-      <circle cx="0" cy="0" r="6" fill="#38bdf8" />
-      <text x="0" y="44" fill="#38bdf8" font-size="10" font-weight="700" text-anchor="middle">STYLUS PROBE</text>
+    <g transform="translate(490, 326)" pointer-events="none">
+      <g id="film-incense-stream-2">
+        <path d="M 0 0 Q -22 -52 -6 -112 T -24 -195" fill="none" stroke="url(#proc-incense-grad)" stroke-width="18" stroke-linecap="round" />
+      </g>
     </g>
 
-    <!-- Bottom Timeline Track Overlay -->
-    <g transform="translate(0, 440)">
-      <rect x="120" y="0" width="560" height="4" rx="2" fill="#334155" fill-opacity="0.6" />
-      <!-- Synchronized Progress Indicator -->
-      <circle id="film-progress-cursor" cx="120" cy="2" r="5" fill="#f59e0b" stroke="#ffffff" stroke-width="1.5" />
+    <!-- Enthroned / Elevated Monstrance & Silk Humeral Veil (Centered above High Altar) -->
+    <g transform="translate(400, 218)">
+      <!-- Driven by AST binding during Act 4 Blessing to trace the Sign of the Cross -->
+      <g id="film-monstrance-group" transform="translate(0, 0)" data-pedagogical="The Monstrance (Ostensorium) displays the Consecrated Host in a golden sunburst so the faithful may adore Christ's Real Presence.">
+        <!-- Pulsing Divine Radiance Ring -->
+        <circle id="film-monstrance-halo" cx="0" cy="-16" r="56" fill="url(#proc-monstrance-glow)" filter="url(#proc-soft-glow)" />
+
+        <!-- Ornate Monstrance Sunburst (16 alternating rays) -->
+        <g stroke="#f59e0b" stroke-linecap="round">
+          <g stroke-width="2.2" stroke="#fde047">
+            <line x1="0" y1="-56" x2="0" y2="-24" />
+            <line x1="0" y1="24" x2="0" y2="-8" />
+            <line x1="-40" y1="-16" x2="-10" y2="-16" />
+            <line x1="40" y1="-16" x2="10" y2="-16" />
+            <line x1="-29" y1="-45" x2="-9" y2="-25" />
+            <line x1="29" y1="-45" x2="9" y2="-25" />
+            <line x1="-29" y1="13" x2="-9" y2="-7" />
+            <line x1="29" y1="13" x2="9" y2="-7" />
+          </g>
+          <g stroke-width="1.3" stroke-opacity="0.8">
+            <line x1="-15" y1="-50" x2="-6" y2="-28" />
+            <line x1="15" y1="-50" x2="6" y2="-28" />
+            <line x1="-36" y1="-31" x2="-15" y2="-22" />
+            <line x1="36" y1="-31" x2="15" y2="-22" />
+            <line x1="-36" y1="-1" x2="-15" y2="-10" />
+            <line x1="36" y1="-1" x2="15" y2="-10" />
+            <line x1="-15" y1="18" x2="-6" y2="-4" />
+            <line x1="15" y1="18" x2="6" y2="-4" />
+          </g>
+        </g>
+
+        <!-- Small Cross Finial atop Monstrance -->
+        <path d="M 0 -66 L 0 -55 M -4 -62 L 4 -62" stroke="#fef08a" stroke-width="2" stroke-linecap="round" />
+
+        <!-- Golden Stem, Knop & Pedestal Base -->
+        <rect x="-4" y="12" width="8" height="28" fill="url(#proc-gold)" stroke="#92400e" stroke-width="1" />
+        <ellipse cx="0" cy="24" rx="8" ry="4" fill="#fde047" stroke="#92400e" stroke-width="1" />
+        <path d="M -18 40 L 18 40 L 24 49 L -24 49 Z" fill="url(#proc-gold)" stroke="#92400e" stroke-width="1.2" />
+
+        <!-- Golden Lunette Bezel & Consecrated Sacred Host -->
+        <circle cx="0" cy="-16" r="19" fill="none" stroke="#eab308" stroke-width="3" />
+        <circle cx="0" cy="-16" r="15.5" fill="#ffffff" stroke="#fef08a" stroke-width="1.5" />
+        <text x="0" y="-12.5" fill="#b45309" font-size="9.5" font-weight="900" text-anchor="middle" font-family="serif">IHS</text>
+
+        <!-- Silk Humeral Veil Draping Priest's Hands (Appears in Act 4 Blessing) -->
+        <g id="humeral-veil-blessing" opacity="0.0">
+          <path d="M -38 24 Q -20 14 -6 22 L -6 46 Q -24 54 -44 48 Z" fill="#fffbeb" stroke="#d97706" stroke-width="1.4" />
+          <path d="M 38 24 Q 20 14 6 22 L 6 46 Q 24 54 44 48 Z" fill="#fffbeb" stroke="#d97706" stroke-width="1.4" />
+          <line x1="-38" y1="44" x2="-8" y2="44" stroke="#f59e0b" stroke-width="1.6" stroke-dasharray="3 2" />
+          <line x1="8" y1="44" x2="38" y2="44" stroke="#f59e0b" stroke-width="1.6" stroke-dasharray="3 2" />
+        </g>
+      </g>
+    </g>
+
+    <!-- Kneeling Faithful Silhouettes in Foreground Adoration -->
+    <g id="kneeling-faithful" fill="#0f172a" stroke="#334155" stroke-width="1">
+      <!-- Left kneeling cluster -->
+      <g transform="translate(155, 392)">
+        <circle cx="0" cy="-24" r="8.5" />
+        <path d="M -12 -14 Q 2 -16 14 -8 L 16 26 L -16 26 Z" />
+      </g>
+      <g transform="translate(215, 396)">
+        <circle cx="0" cy="-22" r="8" />
+        <path d="M -11 -12 Q 2 -14 13 -6 L 15 24 L -15 24 Z" />
+      </g>
+      <!-- Right kneeling cluster -->
+      <g transform="translate(585, 396)">
+        <circle cx="0" cy="-22" r="8" />
+        <path d="M 11 -12 Q -2 -14 -13 -6 L -15 24 L 15 24 Z" />
+      </g>
+      <g transform="translate(645, 392)">
+        <circle cx="0" cy="-24" r="8.5" />
+        <path d="M 12 -14 Q -2 -16 -14 -8 L -16 26 L 16 26 Z" />
+      </g>
+    </g>
+  </g>
+
+  <!-- ====================================================================== -->
+  <!-- 6. DIGNIFIED LITURGICAL CALLOUTS & INTERACTIVE INSPECTOR HUD           -->
+  <!-- ====================================================================== -->
+  <g id="film-hud-group" opacity="0.95">
+    <!-- Top Liturgical Chapter Header Ribbon -->
+    <g transform="translate(400, 30)">
+      <rect x="-215" y="-16" width="430" height="32" rx="16" fill="#0f172a" fill-opacity="0.88" stroke="#d97706" stroke-width="1.4" />
+      <text id="proc-act-title" x="0" y="4.5" fill="#fef3c7" font-size="11.5" font-weight="800" text-anchor="middle" letter-spacing="0.8" font-family="sans-serif">
+        I. THE CANOPY &amp; PROCESSIONAL CROSS
+      </text>
+    </g>
+
+    <!-- Clickable Sacred Object Callout Pills (Keyboard & Pointer Accessible) -->
+    <g id="hotspot-canopy" transform="translate(94, 108)" cursor="pointer"
+       data-title="Silk Canopy (Baldachinum)"
+       data-info="Silk Canopy (Baldachinum): borne over the Blessed Sacrament as a sign of royal honour for Christ the King.">
+      <rect x="-72" y="-14" width="144" height="28" rx="14" fill="#0f172a" fill-opacity="0.86" stroke="#f59e0b" stroke-width="1.2" />
+      <text x="0" y="4" fill="#fde68a" font-size="10.5" font-weight="700" text-anchor="middle" font-family="sans-serif">✦ Silk Canopy</text>
+    </g>
+
+    <g id="hotspot-thurible" transform="translate(94, 146)" cursor="pointer"
+       data-title="Thurible &amp; Frankincense"
+       data-info="Thurible &amp; Frankincense: rising clouds of incense signify the prayers of the faithful ascending to God (Psalm 141).">
+      <rect x="-72" y="-14" width="144" height="28" rx="14" fill="#0f172a" fill-opacity="0.86" stroke="#f59e0b" stroke-width="1.2" />
+      <text x="0" y="4" fill="#fde68a" font-size="10.5" font-weight="700" text-anchor="middle" font-family="sans-serif">✦ Thurible &amp; Incense</text>
+    </g>
+
+    <g id="hotspot-monstrance" transform="translate(706, 108)" cursor="pointer"
+       data-title="Monstrance (Ostensorium)"
+       data-info="Monstrance (Ostensorium): a sacred golden sunburst vessel displaying the Consecrated Host for adoration and blessing.">
+      <rect x="-72" y="-14" width="144" height="28" rx="14" fill="#0f172a" fill-opacity="0.86" stroke="#f59e0b" stroke-width="1.2" />
+      <text x="0" y="4" fill="#fde68a" font-size="10.5" font-weight="700" text-anchor="middle" font-family="sans-serif">✦ Monstrance</text>
+    </g>
+
+    <g id="hotspot-veil" transform="translate(706, 146)" cursor="pointer"
+       data-title="Humeral Veil"
+       data-info="Humeral Veil: worn over the priest's shoulders and hands so the faithful receive the blessing directly from Christ Himself.">
+      <rect x="-72" y="-14" width="144" height="28" rx="14" fill="#0f172a" fill-opacity="0.86" stroke="#f59e0b" stroke-width="1.2" />
+      <text x="0" y="4" fill="#fde68a" font-size="10.5" font-weight="700" text-anchor="middle" font-family="sans-serif">✦ Humeral Veil</text>
+    </g>
+
+    <!-- Bottom Interactive Liturgical Note Bar -->
+    <g transform="translate(400, 424)">
+      <rect x="-320" y="-15" width="640" height="26" rx="13" fill="#020617" fill-opacity="0.84" stroke="#334155" stroke-width="1" />
+      <text id="proc-inspector-note" x="0" y="2" fill="#e2e8f0" font-size="10.5" font-weight="600" text-anchor="middle" font-family="sans-serif">
+        Tap any golden label above to explore the sacred vessels and symbols of the procession.
+      </text>
+    </g>
+
+    <!-- Clean 4-Act Progress Ribbon at Foot of Stage -->
+    <g transform="translate(0, 456)">
+      <rect x="120" y="0" width="560" height="4" rx="2" fill="#334155" fill-opacity="0.7" />
+      <!-- 4 Act Markers -->
+      <circle cx="120" cy="2" r="3.5" fill="#94a3b8" />
+      <circle cx="260" cy="2" r="3.5" fill="#94a3b8" />
+      <circle cx="411" cy="2" r="3.5" fill="#94a3b8" />
+      <circle cx="557" cy="2" r="3.5" fill="#94a3b8" />
+      <!-- Synchronized Golden Progress Cursor -->
+      <circle id="film-progress-cursor" cx="120" cy="2" r="5.5" fill="#f59e0b" stroke="#ffffff" stroke-width="1.6" />
     </g>
   </g>
 </svg>

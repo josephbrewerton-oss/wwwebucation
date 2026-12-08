@@ -158,30 +158,29 @@
 
   <!-- Interactive Mass Movements Selector Track at Bottom -->
   <g id="mass-parts-container" transform="translate(0, 420)">
-    <rect x="130" y="5" width="540" height="24" rx="12" fill="#0f172a" stroke="#334155" stroke-width="2" />
-    
+    <rect x="130" y="2" width="540" height="34" rx="12" fill="#0f172a" stroke="#334155" stroke-width="1.6" />
+
     <!-- Tap Buttons with Hitboxes -->
-    <g id="btn-mass-1">
-      <rect x="135" y="5" width="130" height="24" fill="transparent" />
-      <text id="lbl-mass-1" x="145" y="21" fill="#cbd5e1" font-size="10.5" font-weight="bold" font-family="sans-serif">1. Introductory</text>
+    <g id="btn-mass-1" cursor="pointer" data-label="Part 1: Introductory Rites">
+      <rect x="135" y="4" width="132" height="30" rx="8" fill="transparent" />
+      <text id="lbl-mass-1" x="201" y="21" text-anchor="middle" fill="#cbd5e1" font-size="10.5" font-weight="bold" font-family="sans-serif">1. Introductory</text>
     </g>
-    <g id="btn-mass-2">
-      <rect x="275" y="5" width="130" height="24" fill="transparent" />
-      <text id="lbl-mass-2" x="290" y="21" fill="#cbd5e1" font-size="10.5" font-weight="bold" font-family="sans-serif">2. Word</text>
+    <g id="btn-mass-2" cursor="pointer" data-label="Part 2: Liturgy of the Word">
+      <rect x="270" y="4" width="132" height="30" rx="8" fill="transparent" />
+      <text id="lbl-mass-2" x="336" y="21" text-anchor="middle" fill="#cbd5e1" font-size="10.5" font-weight="bold" font-family="sans-serif">2. Word</text>
     </g>
-    <g id="btn-mass-3">
-      <rect x="415" y="5" width="145" height="24" fill="transparent" />
-      <text id="lbl-mass-3" x="425" y="21" fill="#fef08a" font-size="10.5" font-weight="bold" font-family="sans-serif">3. Eucharist</text>
+    <g id="btn-mass-3" cursor="pointer" data-label="Part 3: Liturgy of the Eucharist">
+      <rect x="405" y="4" width="132" height="30" rx="8" fill="transparent" />
+      <text id="lbl-mass-3" x="471" y="21" text-anchor="middle" fill="#fef08a" font-size="10.5" font-weight="bold" font-family="sans-serif">3. Eucharist</text>
     </g>
-    <g id="btn-mass-4">
-      <rect x="570" y="5" width="100" height="24" fill="transparent" />
-      <text id="lbl-mass-4" x="590" y="21" fill="#cbd5e1" font-size="10.5" font-weight="bold" font-family="sans-serif">4. Concluding</text>
+    <g id="btn-mass-4" cursor="pointer" data-label="Part 4: Concluding Rites">
+      <rect x="540" y="4" width="125" height="30" rx="8" fill="transparent" />
+      <text id="lbl-mass-4" x="602" y="21" text-anchor="middle" fill="#cbd5e1" font-size="10.5" font-weight="bold" font-family="sans-serif">4. Concluding</text>
     </g>
 
-    <!-- Indicator Knob (moves smoothly across track: 180 to 625) -->
-    <g id="mass-parts-knob" pointer-events="none" transform="translate(477, 0)">
-      <circle cx="0" cy="17" r="14" fill="#facc15" stroke="#ca8a04" stroke-width="2" filter="url(#soft-glow-mass)" />
-      <circle cx="0" cy="17" r="6" fill="#311042" />
+    <!-- Sleek Golden Active Underline Indicator (glides smoothly below labels without obscuring text) -->
+    <g id="mass-parts-knob" pointer-events="none" transform="translate(471, 0)">
+      <rect x="-46" y="27" width="92" height="4" rx="2" fill="#facc15" filter="url(#soft-glow-mass)" />
     </g>
   </g>
 </svg>
