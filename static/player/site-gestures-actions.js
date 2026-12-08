@@ -59,7 +59,18 @@
     if (!rawText || !this.engine) return;
     const text = String(rawText).trim();
     if (!text) return;
-    const speakOpts = Object.assign({ immediate: true }, opts || {});
+    // If a pupil taps an interactive word tile or Sound Out button while a Slide / decodable book
+    // is auto-playing, pause auto-play so the page never turns out from under their finger.
+    const isSlide = Boolean(
+      this.engine && (
+        this.engine._isSlideScene ||
+        (this.engine.scene && (this.engine.scene.type === 'Slide' || this.engine.scene.cartridgeType === 'Slide'))
+      )
+    );
+    if (isSlide && this.engine.isPlaying && typeof this.engine.pause === 'function') {
+      this.engine.pause();
+    }
+    const speakOpts = Object.assign({ immediate: true, interactive: true }, opts || {});
     if (typeof this.engine.speak === 'function') {
       this.engine.speak(text, speakOpts);
     } else if (typeof this.engine.speakText === 'function') {
@@ -408,7 +419,16 @@
       if (g.var) this._writeEngineVar(g.var, targetIdx);
       if (g.clearVar) this._writeEngineVar(g.clearVar, '');
       if (g.resetVar) this._writeEngineVar(g.resetVar, g.resetVal !== undefined ? g.resetVal : '');
-      if (typeof this.engine.seek === 'function') this.engine.seek(targetIdx / maxIdx);
+      // When a multi-page book/deck has 1-to-1 subtitles per page, seek to the exact start
+      // of that page's subtitle slice so Page N lands at e.g. 0.80 (not 1.00 end-of-timeline).
+      let targetSeek = targetIdx / maxIdx;
+      if (scene && Array.isArray(scene.subtitles) && scene.subtitles.length === count) {
+        const sub = scene.subtitles[targetIdx];
+        if (sub && Number.isFinite(Number(sub.start))) {
+          targetSeek = Math.max(0, Math.min(0.995, Number(sub.start)));
+        }
+      }
+      if (typeof this.engine.seek === 'function') this.engine.seek(targetSeek);
     } finally {
       this._syncingTimelineVar = false;
     }

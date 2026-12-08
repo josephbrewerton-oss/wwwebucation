@@ -1,7 +1,7 @@
 ;; Cartridge: Decodable Book 2: The Red Dog (Level 2 · Phase 2 CVC) (reader-red-dog)
 ;; Stage: EYFS/KS1 PHONICS | Mode: Slide | Skills: storybook-reader
 ;; Remix: vars=[page, showButtons, activeWord, activePhonemes] | checkpoints=2 | zero-js .astb compatible
-(:scene :id "reader-red-dog" :type "Slide" :oak-id "OAK-KS1-ENG-R02" :oak-unit "eyfs-english-decodable-book-2-red-dog" :title "Decodable Book 2: The Red Dog (Level 2 · Phase 2 CVC)" :stage "EYFS/KS1 PHONICS" :duration 20.0
+(:scene :id "reader-red-dog" :type "Slide" :oak-id "OAK-KS1-ENG-R02" :oak-unit "eyfs-english-decodable-book-2-red-dog" :title "Decodable Book 2: The Red Dog (Level 2 · Phase 2 CVC)" :stage "EYFS/KS1 PHONICS" :duration 40.0
   (:use-skill "storybook-reader" :pages 5)
   (:vars (
     (:var :name "page" :val 0 :min 0 :max 4 :step 1 :label "Story Page")
@@ -25,10 +25,10 @@
   ))
   (:keyframes (
     (:t 0.00 :title "Page 1: The Red Dog" :rule "The big red dog ran in the sun.")
-    (:t 0.25 :title "Page 2: The Red Dog" :rule "The dog can hop on a big log.")
-    (:t 0.50 :title "Page 3: The Red Dog" :rule "A duck is in the mud. No, dog, no!")
-    (:t 0.75 :title "Page 4: The Red Dog" :rule "Go into the tub, red dog!")
-    (:t 1.00 :title "Page 5: The Red Dog" :rule "The dog sat on a bed in a red hat.")
+    (:t 0.20 :title "Page 2: The Red Dog" :rule "The dog can hop on a big log.")
+    (:t 0.40 :title "Page 3: The Red Dog" :rule "A duck is in the mud. No, dog, no!")
+    (:t 0.60 :title "Page 4: The Red Dog" :rule "Go into the tub, red dog!")
+    (:t 0.80 :title "Page 5: The Red Dog" :rule "The dog sat on a bed in a red hat.")
   ))
   (:interactive (
     (:checkpoint :t 0.50

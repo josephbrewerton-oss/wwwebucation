@@ -810,11 +810,16 @@ export function compileStorybookCartridge(spec: StorybookCartridgeSpec): Compile
   const pageSvgs: string[] = [];
   const dotSvgs: string[] = [];
 
+  let totalDurationSec = 0;
   for (let i = 0; i < n; i++) {
     const pg = pages[i];
     const startT = (i / n).toFixed(2);
     const endT = ((i + 1) / n).toFixed(2);
-    const keyT = n > 1 ? (i / (n - 1)).toFixed(2) : '0.00';
+    // Align keyframe timestamp to the exact subtitle & page slice start (i / n) so page header,
+    // captions, BSL signing, and Next/Prev jumps stay 100% locked together without a 1.00 end-of-book jump.
+    const keyT = startT;
+    const wordCount = pg.text.split(/\s+/).filter(Boolean).length;
+    totalDurationSec += Math.max(6, Math.ceil(wordCount * 0.85 + 2.5));
 
     subtitles.push(`    (:start ${startT} :end ${endT} :en "${escAst(pg.text)}")`);
     keyframes.push(`    (:t ${keyT} :title "${escAst(pg.heading || `Page ${i + 1}`)}" :rule "${escAst(pg.text)}")`);
@@ -892,7 +897,7 @@ ${sbMarkers.join('\n')}
   :title "${escAst(title)}"
   :stage "${escAst(stage)}"
   :type "Slide"
-  :duration ${n * 4}
+  :duration ${Math.max(n * 6, totalDurationSec)}
 
   (:use-skill "storybook-reader" :pages ${n})
 

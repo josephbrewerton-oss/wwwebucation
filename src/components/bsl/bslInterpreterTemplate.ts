@@ -66,13 +66,13 @@ export function buildBslInterpreterShellHtml(voiceEnabled: boolean, grammarMode:
         </div>
 
         <!-- Stage Container Hosting Live Avatar Wrapper -->
-        <div id="bsl-stage-container" style="background:#020617; position:relative; width:100%; height:210px; display:flex; flex-direction:column; overflow:hidden;">
+        <div id="bsl-stage-container" style="background:#020617; position:relative; width:100%; height:248px; display:flex; flex-direction:column; overflow:hidden;">
           
           <div id="bsl-avatar-wrapper" style="width:100%; height:100%; display:flex; flex-direction:column; position:relative;">
             
-            <!-- SVG Avatar 60 FPS Viewport -->
-            <div style="flex:1; width:100%; position:relative; overflow:hidden; background:radial-gradient(circle at 50% 40%, #0f172a 0%, #020617 100%);">
-              <svg id="bsl-avatar-svg" viewBox="0 0 240 240" style="width:100%; height:100%; display:block; shape-rendering:geometricPrecision;">
+            <!-- SVG Avatar 60 FPS Viewport (100% unobstructed face & signing box) -->
+            <div style="flex:1; min-height:0; width:100%; position:relative; overflow:hidden; background:radial-gradient(circle at 50% 42%, #0f172a 0%, #020617 100%);">
+              <svg id="bsl-avatar-svg" viewBox="0 -8 240 248" preserveAspectRatio="xMidYMid meet" style="width:100%; height:100%; display:block; shape-rendering:geometricPrecision;">
                 <defs>
                   <linearGradient id="bsl-skin-base" x1="0%" y1="0%" x2="100%" y2="100%">
                     <stop offset="0%" stop-color="#fee2cd" />
@@ -154,30 +154,29 @@ export function buildBslInterpreterShellHtml(voiceEnabled: boolean, grammarMode:
                 <g id="bsl-layer-dominant-hand"></g>
               </svg>
 
-              <!-- In-Stage HUD Telemetry -->
-              <div style="position:absolute; top:6px; left:8px; pointer-events:none; display:flex; flex-direction:column; gap:2px; max-width:62%;">
-                <span id="bsl-hud-gloss" style="background:${grammarMode === 'makaton' ? 'rgba(5,150,105,0.9)' : 'rgba(2,132,199,0.85)'}; color:#ffffff; font-size:0.63rem; font-weight:800; padding:1px 5px; border-radius:3px; letter-spacing:0.4px; text-transform:uppercase; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">
-                  ${grammarMode === 'makaton' ? 'KEY WORD: READY' : 'GLOSS: READY'}
-                </span>
-                <span id="bsl-hud-nmf" style="background:rgba(15,23,42,0.82); border:1px solid #334155; color:#94a3b8; font-size:0.56rem; padding:1px 4px; border-radius:3px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">
-                  ${grammarMode === 'makaton' ? 'Speech + Sign + Symbol (SVO)' : 'NMF: Neutral'}
-                </span>
-              </div>
-
-              <div style="position:absolute; top:6px; right:8px; pointer-events:none; text-align:right; display:flex; flex-direction:column; gap:2px;">
-                <span id="bsl-hud-mode" style="background:rgba(15,23,42,0.85); border:1px solid #1e293b; color:${grammarMode === 'makaton' ? '#34d399' : '#38bdf8'}; font-size:0.58rem; font-weight:800; padding:1px 4px; border-radius:3px;">
-                  ${grammarMode === 'makaton' ? 'MAKATON' : 'BSL L6'}
-                </span>
-                <span id="bsl-hud-cl" style="background:rgba(15,23,42,0.85); border:1px solid #334155; color:${grammarMode === 'makaton' ? '#34d399' : '#a855f7'}; font-size:0.56rem; font-weight:700; padding:1px 4px; border-radius:3px;">
-                  ${grammarMode === 'makaton' ? 'SEN SVO' : 'CL: NONE'}
-                </span>
-              </div>
-
               <!-- Makaton High-Contrast Pictographic Concept Symbol Card (Active Exclusively in Makaton Mode) -->
-              <div id="bsl-makaton-symbol-card" style="display:none; position:absolute; bottom:7px; left:8px; width:56px; background:#ffffff; border:2px solid #059669; border-radius:7px; box-shadow:0 6px 14px rgba(0,0,0,0.45); padding:3px 3px 2px; flex-direction:column; align-items:center; justify-content:center; pointer-events:none;">
+              <div id="bsl-makaton-symbol-card" style="display:none; position:absolute; bottom:6px; left:6px; width:56px; background:#ffffff; border:2px solid #059669; border-radius:7px; box-shadow:0 6px 14px rgba(0,0,0,0.45); padding:3px 3px 2px; flex-direction:column; align-items:center; justify-content:center; pointer-events:none;">
                 <div id="bsl-makaton-symbol-svg" style="width:34px; height:34px; display:flex; align-items:center; justify-content:center;"></div>
                 <span id="bsl-makaton-symbol-word" style="font-size:0.58rem; font-weight:800; color:#0f172a; line-height:1.1; text-align:center; text-transform:lowercase; max-width:50px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;"></span>
               </div>
+            </div>
+
+            <!-- Dedicated Non-Overlapping Gloss & NMF Caption Bar (keeps face & eyebrows 100% clear) -->
+            <div id="bsl-telemetry-strip" style="flex-shrink:0; background:#090d16; border-top:1px solid #1e293b; padding:4px 7px; display:flex; flex-direction:column; gap:2px; pointer-events:none;">
+              <div style="display:flex; align-items:center; justify-content:space-between; gap:4px; min-width:0;">
+                <span id="bsl-hud-gloss" style="flex:1; min-width:0; background:${grammarMode === 'makaton' ? 'rgba(5,150,105,0.9)' : 'rgba(2,132,199,0.85)'}; color:#ffffff; font-size:0.61rem; font-weight:800; padding:1px 5px; border-radius:3px; letter-spacing:0.35px; text-transform:uppercase; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">
+                  ${grammarMode === 'makaton' ? 'KEY WORD: READY' : 'GLOSS: READY'}
+                </span>
+                <span id="bsl-hud-mode" style="flex-shrink:0; background:rgba(15,23,42,0.9); border:1px solid #1e293b; color:${grammarMode === 'makaton' ? '#34d399' : '#38bdf8'}; font-size:0.55rem; font-weight:800; padding:1px 4px; border-radius:3px;">
+                  ${grammarMode === 'makaton' ? 'MAKATON' : 'BSL L6'}
+                </span>
+                <span id="bsl-hud-cl" style="flex-shrink:0; background:rgba(15,23,42,0.9); border:1px solid #334155; color:${grammarMode === 'makaton' ? '#34d399' : '#a855f7'}; font-size:0.54rem; font-weight:700; padding:1px 4px; border-radius:3px;">
+                  ${grammarMode === 'makaton' ? 'SEN SVO' : 'CL: NONE'}
+                </span>
+              </div>
+              <span id="bsl-hud-nmf" style="color:#94a3b8; font-size:0.55rem; line-height:1.25; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">
+                ${grammarMode === 'makaton' ? 'Speech + Sign + Symbol (SVO)' : 'NMF: Neutral'}
+              </span>
             </div>
 
             <!-- Bottom Interactive Deck -->

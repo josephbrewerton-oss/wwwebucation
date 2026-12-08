@@ -580,7 +580,77 @@ export async function runAudioMobileInvariants(): Promise<number> {
       'All subtitles must fire speech and SUBTITLE_UPDATE even when no keyframe exists at that timestamp'
     );
 
-    console.log('[✅ PASS] Sim 29: Speech/BSL cue pacing hold, stale-speech sequence guard, anti-skip clamping & subtitle-only cue firing verified.');
+    // 29f. Decodable book invariants: final page lands at 0.80 (not 1.00), word-tap pauses auto-play
+    // and interactive speech does NOT prematurely satisfy timeline pacing
+    const patSatSrc = fs.readFileSync(
+      path.join(process.cwd(), 'static', 'cartridges', 'reader-pat-sat.ast'),
+      'utf8'
+    );
+    const patSatScene = pacingSb.parseAst(patSatSrc);
+    assert.strictEqual(patSatScene.keyframes[4].t, 0.8, 'reader-pat-sat Page 5 keyframe must align with Page 5 subtitle start (0.80)');
+    assert.ok(patSatScene.duration >= 30, 'reader-pat-sat must have comfortable early-reader duration (>= 30s)');
+
+    const bookEng = new EngineCtor({ muted: false, voiceEnabled: true, speed: 1.0 });
+    bookEng.initScene(patSatScene);
+    bookEng.isPlaying = true;
+    bookEng._isSlideScene = true;
+    bookEng._cueEnteredAtMs = fakeNow;
+    bookEng._speechEndedAtMs = 0;
+
+    // Interactive word-tap speech (opts.interactive = true) must NOT stamp _speechEndedAtMs on finish
+    const spokenBeforeWord = spokenUtt.length;
+    bookEng.speak('mat', { immediate: true, interactive: true });
+    const wordUtt = spokenUtt[spokenBeforeWord];
+    assert.ok(wordUtt, 'Interactive word tap must speak immediately');
+    pacingSynth.speaking = false;
+    wordUtt.onend();
+    assert.strictEqual(bookEng._speechEndedAtMs, 0, 'Interactive word-tap speech must NOT stamp timeline _speechEndedAtMs');
+
+    // _speakGestureText on an auto-playing Slide must pause auto-play before speaking
+    let bookPausedCount = 0;
+    const bookSgMockEngine: any = {
+      isPlaying: true,
+      _isSlideScene: true,
+      progress: 0,
+      vars: { page: 0, activeWord: '', activePhonemes: '' },
+      scene: patSatScene,
+      pause() { this.isPlaying = false; bookPausedCount++; },
+      seek(t: number) { this.progress = t; },
+      speak() {},
+      setVar(k: string, v: any) { this.vars[k] = v; },
+      applyBindings() {},
+      updateComputedVars() {},
+    };
+    const bookSgWin: any = { addEventListener: () => {}, focus: () => {} };
+    const bookSgSb: any = {
+      window: bookSgWin,
+      document: { getElementById: () => null, querySelector: () => null },
+      performance: { now: () => fakeNow },
+      setTimeout: (fn: Function) => { fn(); return 1; },
+      clearTimeout: () => {},
+      console, Math, Number, String, Boolean, Array, Object, Set, Map, Date, Function, parseFloat, parseInt, isNaN,
+    };
+    bookSgSb.globalThis = bookSgSb;
+    bookSgSb.self = bookSgWin;
+    loadSiteGesturesRuntimeIntoSandbox(bookSgSb);
+    const bookSg = new bookSgSb.window.ASTDirectGestureSubsystem(bookSgMockEngine);
+    bookSg._speakGestureText('mat', {});
+    assert.strictEqual(bookPausedCount, 1, 'Tapping an interactive word/Sound Out during Slide auto-play must pause auto-play');
+    assert.strictEqual(bookSgMockEngine.isPlaying, false, 'Slide must be paused after interactive word tap');
+
+    // Stepping to Page 5 (index 4) of a 5-page subtitled decodable book must seek to 0.80 (not 1.00)
+    bookSg._applyGesturePress({ action: 'goto-slide', val: 4, count: 5, var: 'page' }, null, patSatScene);
+    assert.strictEqual(bookSgMockEngine.progress, 0.8, 'Jumping to Page 5 of 5 must seek to 0.80 (start of Page 5) instead of 1.00 end-of-book');
+
+    // Verify BSL template keeps HUD telemetry in dedicated #bsl-telemetry-strip outside the avatar SVG overlay
+    const bslTplSrc = fs.readFileSync(
+      path.join(process.cwd(), 'src', 'components', 'bsl', 'bslInterpreterTemplate.ts'),
+      'utf8'
+    );
+    assert.ok(bslTplSrc.includes('id="bsl-telemetry-strip"'), 'BSL template must render telemetry in dedicated non-overlapping #bsl-telemetry-strip');
+    assert.ok(!bslTplSrc.includes('position:absolute; top:6px;'), 'BSL template must NOT overlay position:absolute top HUD pills over the avatar face');
+
+    console.log('[✅ PASS] Sim 29: Speech/BSL cue pacing hold, stale-speech sequence guard, anti-skip clamping, decodable book sync & unobstructed BSL layout verified.');
     passedTests++;
   }
 

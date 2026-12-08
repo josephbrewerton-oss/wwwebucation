@@ -305,23 +305,38 @@ export class NativeBslInterpreterElement extends HTMLElement {
     setLocalJson(BSL_PIP_LAYOUT_STORAGE_KEY, this.layoutState);
   }
 
+  private getHeaderClearancePx(): number {
+    if (typeof document === 'undefined') return 108;
+    const header = document.getElementById('persistent-header-group');
+    if (header) {
+      const rect = header.getBoundingClientRect();
+      if (rect && Number.isFinite(rect.bottom) && rect.bottom > 40) {
+        return Math.max(88, Math.ceil(rect.bottom) + 8);
+      }
+    }
+    return 108;
+  }
+
   private computeClampedFloatingCoords(rawLeft: number, rawTop: number): { left: number; top: number } {
     const isCompact = this.layoutState.compact;
     const floatingCard = this.querySelector<HTMLElement>('#bsl-floating-card');
+    const minTop = this.getHeaderClearancePx();
     const cardW = isCompact ? 224 : 300;
-    const estimatedCardH = isCompact ? 252 : 420;
+    const estimatedCardH = isCompact ? 286 : 454;
     const measuredH = floatingCard && floatingCard.offsetHeight > 40 ? floatingCard.offsetHeight : estimatedCardH;
     const vw = typeof window !== 'undefined' ? window.innerWidth : 1280;
     const vh = typeof window !== 'undefined' ? window.innerHeight : 720;
     const maxLeft = Math.max(8, vw - cardW - 8);
-    const maxTop = Math.max(56, vh - Math.min(measuredH, vh - 68) - 12);
+    const maxTop = Math.max(minTop, vh - Math.min(measuredH, vh - minTop - 12) - 12);
     return {
       left: Math.max(8, Math.min(maxLeft, rawLeft)),
-      top: Math.max(56, Math.min(maxTop, rawTop)),
+      top: Math.max(minTop, Math.min(maxTop, rawTop)),
     };
   }
 
   private applyPipLayout() {
+    // Read header clearance BEFORE mutating any DOM styles (zero forced reflow)
+    const topOffset = this.getHeaderClearancePx();
     const floatingCard = this.querySelector<HTMLElement>('#bsl-floating-card');
     const stageContainer = this.querySelector<HTMLElement>('#bsl-stage-container');
     const pipDockedNotice = this.querySelector<HTMLElement>('#bsl-pip-docked-notice');
@@ -336,8 +351,8 @@ export class NativeBslInterpreterElement extends HTMLElement {
     const isPoppedOut = Boolean(this.pipWindow && !this.pipWindow.closed);
     const vh = typeof window !== 'undefined' ? window.innerHeight : 720;
     const cardW = isCompact ? 224 : 300;
-    const maxAllowedStageH = Math.max(160, vh - (isCompact ? 110 : 190));
-    const stageH = Math.min(isCompact ? 210 : 308, maxAllowedStageH);
+    const maxAllowedStageH = Math.max(185, vh - (isCompact ? 110 : 190));
+    const stageH = Math.min(isCompact ? 248 : 344, maxAllowedStageH);
 
     if (floatingCard) {
       floatingCard.style.width = `${cardW}px`;
@@ -353,7 +368,6 @@ export class NativeBslInterpreterElement extends HTMLElement {
         floatingCard.style.bottom = 'auto';
       } else {
         const c = this.layoutState.corner;
-        const topOffset = 74;
         const edgeOffset = 12;
         if (c === 'top-left') {
           floatingCard.style.top = `${topOffset}px`;
