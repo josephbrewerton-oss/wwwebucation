@@ -204,16 +204,22 @@ export function subscribeLanguageTuple(callback: (tuple: LanguageTuple) => void)
 
 export function subscribeSignLanguage(callback: (code: SignLanguageCode) => void): () => void {
   if (typeof window === 'undefined') return () => {};
+  let lastNotified: SignLanguageCode = getSignLanguage();
+  const notify = (next: SignLanguageCode) => {
+    if (next === lastNotified) return;
+    lastNotified = next;
+    callback(next);
+  };
   const handler = (e: Event) => {
     const custom = e as CustomEvent<{ signLanguage: SignLanguageCode }>;
     if (custom.detail && custom.detail.signLanguage) {
-      callback(custom.detail.signLanguage);
+      notify(custom.detail.signLanguage);
     } else {
-      callback(getSignLanguage());
+      notify(getSignLanguage());
     }
   };
   window.addEventListener(SIGN_LANG_EVENT, handler);
-  const unsubState = subscribeLocalState(() => callback(getSignLanguage()), STORAGE_KEY_SIGN_LANG);
+  const unsubState = subscribeLocalState(() => notify(getSignLanguage()), STORAGE_KEY_SIGN_LANG);
   return () => {
     window.removeEventListener(SIGN_LANG_EVENT, handler);
     unsubState();

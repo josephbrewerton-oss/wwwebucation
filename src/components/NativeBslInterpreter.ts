@@ -223,11 +223,7 @@ export class NativeBslInterpreterElement extends HTMLElement {
     const initLang = getSignLanguage();
     this.grammarMode = initLang === 'MAKATON' ? 'makaton' : initLang === 'ASL' ? 'asl-natural' : 'bsl-natural';
     if (this.grammarMode === 'asl-natural' && !isAslLexiconLoaded()) {
-      void ensureAslLexiconLoaded().then(() => {
-        if (this.grammarMode === 'asl-natural' && this.lastUtteranceText) {
-          this.processUtterance(this.lastUtteranceText, false);
-        }
-      });
+      void ensureAslLexiconLoaded();
     }
     this.loadSavedLayout();
     this.render();
@@ -269,6 +265,8 @@ export class NativeBslInterpreterElement extends HTMLElement {
       window.clearTimeout(this.pendingNanoRaceTimer);
       this.pendingNanoRaceTimer = null;
     }
+    this.poseQueue = [];
+    this.holdRemaining = 0;
     this.utteranceSeqId++;
     if (this.pipWindow) {
       this.dockBackFromPiP(true);
@@ -570,7 +568,18 @@ export class NativeBslInterpreterElement extends HTMLElement {
     });
   }
 
+  private cancelActiveSpeechSynthesis() {
+    if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+      try {
+        if (window.speechSynthesis.speaking || window.speechSynthesis.pending) {
+          window.speechSynthesis.cancel();
+        }
+      } catch (_) {}
+    }
+  }
+
   private applyModeUI(mode: BslGrammarMode, replayLast = false) {
+    const modeChanged = this.grammarMode !== mode;
     this.grammarMode = mode;
     const isMakaton = mode === 'makaton';
     const isAsl = mode === 'asl-natural';
@@ -578,12 +587,17 @@ export class NativeBslInterpreterElement extends HTMLElement {
     const isAnyAsl = isAsl || isAslSpell;
     const isSpell = mode === 'fingerspell';
 
+    // Always flush stale signing queues, async Nano/ASL races, speech synthesis, badges,
+    // role-shift/NMF posture, and duplicate-subtitle caches cleanly on mode switch.
+    if (modeChanged || !replayLast) {
+      this.cancelActiveSpeechSynthesis();
+      this.lastSpokenSubtitle = '';
+      this.returnToRest();
+      this.resetHudToStandby();
+    }
+
     if (isAsl && !isAslLexiconLoaded()) {
-      void ensureAslLexiconLoaded().then(() => {
-        if (this.grammarMode === 'asl-natural' && this.lastUtteranceText) {
-          this.processUtterance(this.lastUtteranceText, false);
-        }
-      });
+      void ensureAslLexiconLoaded();
     }
 
     const isCompact = this.layoutState.compact && !(this.pipWindow && !this.pipWindow.closed);
@@ -616,43 +630,6 @@ export class NativeBslInterpreterElement extends HTMLElement {
           ? 'ASL A–Z'
           : 'SPELLING';
       hudMode.style.color = isMakaton ? '#34d399' : isAnyAsl ? '#818cf8' : isSpell ? '#fbbf24' : '#38bdf8';
-    }
-
-    const hudGloss = this.queryAvatarElement<HTMLSpanElement>('#bsl-hud-gloss');
-    if (hudGloss) {
-      hudGloss.style.background = isMakaton
-        ? 'rgba(5,150,105,0.9)'
-        : isAnyAsl
-        ? 'rgba(79,70,229,0.9)'
-        : 'rgba(2,132,199,0.85)';
-      if (this.isIdle) {
-        hudGloss.textContent = isMakaton
-          ? 'KEY WORD: READY'
-          : isAnyAsl
-          ? 'ASL GLOSS: READY'
-          : 'GLOSS: READY';
-      }
-    }
-
-    const hudNmf = this.queryAvatarElement<HTMLSpanElement>('#bsl-hud-nmf');
-    if (hudNmf && this.isIdle) {
-      hudNmf.textContent = isMakaton
-        ? 'Speech + Sign + Symbol (SVO)'
-        : isAnyAsl
-        ? 'ASL Topic-Comment • 1-Hand A–Z'
-        : 'NMF: Neutral';
-    }
-
-    const hudCl = this.queryAvatarElement<HTMLSpanElement>('#bsl-hud-cl');
-    if (hudCl) {
-      hudCl.style.color = isMakaton ? '#34d399' : isAnyAsl ? '#818cf8' : '#a855f7';
-      if (this.isIdle) {
-        hudCl.textContent = isMakaton ? 'SEN SVO' : isAnyAsl ? 'ASL OSV' : 'CL: NONE';
-      }
-    }
-
-    if (!isMakaton) {
-      this.updateMakatonSymbolCard(null);
     }
 
     const selectMode = this.queryAvatarElement<HTMLSelectElement>('#bsl-select-mode');
@@ -977,7 +954,12 @@ export class NativeBslInterpreterElement extends HTMLElement {
     });
 
     this.unsubscribeSignLang = subscribeSignLanguage((code) => {
-      if (code === 'MAKATON' && this.grammarMode !== 'makaton') {
+      if (code === 'OFF') {
+        this.cancelActiveSpeechSynthesis();
+        this.lastSpokenSubtitle = '';
+        this.returnToRest();
+        this.resetHudToStandby();
+      } else if (code === 'MAKATON' && this.grammarMode !== 'makaton') {
         this.applyModeUI('makaton', true);
       } else if (code === 'ASL' && this.grammarMode !== 'asl-natural' && this.grammarMode !== 'asl-fingerspell') {
         this.applyModeUI('asl-natural', true);
@@ -1161,8 +1143,24 @@ export class NativeBslInterpreterElement extends HTMLElement {
       this.pendingNanoRaceTimer = null;
     }
 
-    // Fast <1ms Deterministic Linguistic Grammar Analysis (BSL Level 6 / Makaton / Fingerspelling)
+    // Fast <1ms Deterministic Linguistic Grammar Analysis (BSL Level 6 / Makaton / ASL / Fingerspelling)
     const activeMode = this.grammarMode;
+
+    // Wait cleanly for the lazy ASL lexicon (~15ms local fetch) before queueing poses so the
+    // avatar never flashes 1-handed fingerspelling and then double-signs when switching to ASL.
+    if (activeMode === 'asl-natural' && !isAslLexiconLoaded()) {
+      const hudGloss = this.queryAvatarElement<HTMLSpanElement>('#bsl-hud-gloss');
+      if (hudGloss) hudGloss.textContent = 'ASL: LOADING LEXICON...';
+      void ensureAslLexiconLoaded().then(() => {
+        if (seqId !== this.utteranceSeqId || this.grammarMode !== 'asl-natural') {
+          return;
+        }
+        const aslBaseline = analyzeAndTransformBslGrammar(cleanText, 'asl-natural');
+        this.applyGrammarAnalysis(cleanText, aslBaseline, false);
+      });
+      return;
+    }
+
     const baseline: BslGrammarAnalysis = analyzeAndTransformBslGrammar(cleanText, activeMode);
 
     // Optional On-Device Gemini Nano Boost (strictly gated on consent + Tier-1 Nano availability):
@@ -1332,6 +1330,7 @@ export class NativeBslInterpreterElement extends HTMLElement {
     this.poseQueue = [];
     this.emitSigningState(false);
     this.updateMakatonSymbolCard(null);
+    this.updateRegionalVariantBadge(null);
     if (this.isIdle && this.targetPose.letter === 'REST') {
       if (this.currentAnimProgress >= 1.0) {
         this.resetHudToStandby();
@@ -1355,6 +1354,7 @@ export class NativeBslInterpreterElement extends HTMLElement {
       // Spring briskly from exact live 3D pose back to neutral chest rest pose
       this.emitSigningState(false);
       this.updateMakatonSymbolCard(null);
+      this.updateRegionalVariantBadge(null);
       this.targetPose = this.createRestPose();
       this.currentPoseDuration = 340;
       this.currentPoseStartTime = performance.now();
@@ -1367,6 +1367,7 @@ export class NativeBslInterpreterElement extends HTMLElement {
 
     this.targetPose = this.poseQueue.shift()!;
     const isMakaton = this.grammarMode === 'makaton';
+    const isAnyAsl = this.grammarMode === 'asl-natural' || this.grammarMode === 'asl-fingerspell';
     const isBoundary = this.targetPose.letter === ' ';
 
     // Scale pose transition and apex hold smoothly by reviewSpeed (0.5x = slow-motion inspection)
@@ -1391,6 +1392,8 @@ export class NativeBslInterpreterElement extends HTMLElement {
     if (hudGloss && !isBoundary) {
       hudGloss.textContent = isMakaton
         ? `KEY WORD: ${this.targetPose.label || this.targetPose.letter}`
+        : isAnyAsl
+        ? `ASL: ${this.targetPose.label || this.targetPose.letter}`
         : `SIGN: ${this.targetPose.label || this.targetPose.letter}`;
     }
   }
