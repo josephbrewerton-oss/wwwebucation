@@ -11,7 +11,7 @@
     :logoSrc "img/logo.svg"
     :logoFallbackSrc "img/favicon-32x32.png"
     :logoAlt "St Joseph's Logo"
-    :footerDescription "Expandable, under-21 KB offline learning platform with no limits—build your own curriculum with AI-drafted lessons, CSV/JSON syllabi, legacy Flash lifting, and external catalogs, pre-loaded with UK National Curriculum and St Joseph's Catholic Sanctuary starter packs."
+    :footerDescription "Expandable, under-21 KB offline learning platform with no limits—build your own curriculum with AI-drafted lessons, CSV/JSON syllabi, legacy Flash lifting, and external catalogues, pre-loaded with UK National Curriculum and St Joseph's Catholic Sanctuary starter packs."
     :footerBadges ["You Build the Curriculum" "100% Offline" "Free Forever"]
     :licenseLabel "OGL v3.0"
     :licenseUrl "https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/"
@@ -177,7 +177,7 @@
             :path "catholic-life?tab=church-tour"
             :label "Church 3D Tour"
             :icon "🏛"
-            :description "Interactive walkthrough of Catholic sanctuary"
+            :description "Interactive walkthrough of a Catholic sanctuary"
           )
           (
             :id "latin-prayers"
@@ -271,7 +271,7 @@
           :id "ks1"
           :label "Key Stage 1"
           :ageRange "Ages 5–7"
-          :summary "Phonics sound mats, 5-page illustrated decodable storybooks, spelling bee, and early maths & science."
+          :summary "Phonics sound mats, 7 illustrated 5-page decodable storybooks, spelling bee, and early maths & science."
           :actions [
             (:label "1. Phonics & Storybooks" :path "phonics" :primary true)
             (:label "2. KS1 Lessons & Labs" :path "learning-zone?stage=Key%20Stage%201")
@@ -351,7 +351,7 @@
         (
           :index "02. White-Label & Plug In Any Syllabus"
           :title "Rebrand for any school, prison, or ministry"
-          :body "St Joseph's is just one starter skin. Swap the name, logo, and packs in one manifest, import CSV/JSON syllabi or Kenya/India/Ghana/Philippines Ministry packs, or connect your school's own HTTPS catalog."
+          :body "St Joseph's is just one starter skin. Swap the name, logo, and packs in one manifest, import CSV/JSON syllabi or Kenya/India/Ghana/Philippines Ministry packs, or connect your school's own HTTPS catalogue."
           :linkLabel "Open Curriculum Studio →"
           :linkPath "curriculum-studio?tab=overseas"
         )
@@ -365,7 +365,7 @@
       ]
       :proofStrip [
         (:value "~5 min / lab" :label "Go from a teaching idea to a live, interactive ~12 KB SVG cartridge (like the 150-in-1 bench)")
-        (:value "∞ Expandable" :label "White-label for any school or country—add unlimited syllabi, labs & external catalogs")
+        (:value "∞ Expandable" :label "White-label for any school or country—add unlimited syllabi, labs & external catalogues")
         (:value "~20 KB boot" :label "0 B/session once cached — built for rural 2G links, USB sticks & air-gapped prisons")
         (:value "45 + BSL" :label "Built-in vector BSL / Makaton avatar, 45 languages & printable offline PDF lab sheets")
       ]
@@ -432,7 +432,7 @@
         (
           :metaTemplate "Starter Pack · EYFS & KS1"
           :title "Phonics & Decodable Readers"
-          :body "Systematic synthetic phonics sound mats across Phases 2–5 with procedural audio blending and 5-page illustrated pure-SVG decodable storybooks (~6 KB each)."
+          :body "Systematic synthetic phonics sound mats across Phases 2–5 with procedural audio blending and 7 illustrated 5-page pure-SVG decodable storybooks (~6 KB each)."
           :primaryLabel "Open Phonics Lab →"
           :primaryPath "phonics"
           :sublinks [
@@ -496,7 +496,7 @@
         :subject "Catholic RE"
         :title "The Liturgy of the Eucharist & Real Presence"
         :description "Master the Mass parts, liturgical colours, and spiritual preparation."
-        :preset "catholic-life"
+        :preset "order-of-the-mass"
       )
     ]
   )
@@ -504,7 +504,7 @@
     :extraDocPresets [
       (
         :id "lumina-architecture"
-        :label "Lumina: Sovereign Architectural Manifesto (4-Chapter Show & Tell)"
+        :label "Lumina: Sovereign Architectural Manifesto (5-Chapter Show & Tell)"
         :type "Slide"
         :kind "doc"
         :isPlayableScene true

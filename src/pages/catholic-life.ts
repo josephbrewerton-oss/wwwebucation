@@ -453,7 +453,7 @@ export function renderCatholicLifePage(): HTMLElement {
           <div style="background:#ffffff; border:1px solid #e2e8f0; border-radius:12px; padding:1.25rem;">
             <strong style="color:#0f172a; font-size:0.95rem; display:block; margin-bottom:4px;">3. Ambo (Table of the Word) &amp; Altar</strong>
             <p style="font-size:0.84rem; color:#475569; line-height:1.5; margin:0;">
-              The Ambo is where Sacred Scripture and the Holy Gospel are proclaimed. The High Altar is the sacred center where the Holy Sacrifice of the Mass is offered.
+              The Ambo is where Sacred Scripture and the Holy Gospel are proclaimed. The High Altar is the sacred centre where the Holy Sacrifice of the Mass is offered.
             </p>
           </div>
         </div>

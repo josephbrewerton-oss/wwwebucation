@@ -44,6 +44,18 @@ const routes: Record<string, RouteHandler> = {
   '/settings': () => import('./pages/settings').then(m => resolveView(m, 'renderSettingsPage')),
   '/phonics': () => import('./pages/phonics-suite').then(m => resolveView(m, 'renderPhonicsPage')),
   '/languages': () => import('./pages/languages-suite').then(m => resolveView(m, 'renderLanguagesPage')),
+  '/bsl': () => {
+    if (typeof window !== 'undefined' && !window.location.search.includes('preset=')) {
+      window.history.replaceState({}, '', `${getBaseUrl()}media-player?preset=bsl-fingerspelling`);
+    }
+    return import('./pages/media-player').then(m => resolveView(m, 'renderPlayerPage'));
+  },
+  '/bsl-interpreting': () => {
+    if (typeof window !== 'undefined' && !window.location.search.includes('preset=')) {
+      window.history.replaceState({}, '', `${getBaseUrl()}media-player?preset=bsl-fingerspelling`);
+    }
+    return import('./pages/media-player').then(m => resolveView(m, 'renderPlayerPage'));
+  },
   '/shakespeare': () => import('./pages/shakespeare-theatre').then(m => resolveView(m, 'renderShakespearePage')),
   '/news': () => import('./pages/blog').then(m => resolveView(m, 'renderBlogPage')),
   '/blog': () => import('./pages/blog').then(m => resolveView(m, 'renderBlogPage')),

@@ -183,7 +183,7 @@ export function mountChalkboard(
     background: rgba(15, 23, 42, 0.92);
     backdrop-filter: blur(8px);
     border: 1px solid rgba(255, 255, 255, 0.2);
-    borderRadius: 30px;
+    border-radius: 30px;
     padding: 6px 14px;
     display: flex;
     align-items: center;

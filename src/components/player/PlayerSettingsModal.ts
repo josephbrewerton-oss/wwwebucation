@@ -54,8 +54,8 @@ export function renderPlayerSettingsModal(props: PlayerSettingsModalProps): HTML
         ${displayConfig.mode} MODE
       </span>
     </div>
-    <p style="margin: 3px 0 0; fontSize: 0.78rem; color: var(--stj-text-muted, #94a3b8);">
-      Select a profile preset or customize individual links so only required controls are shown.
+    <p style="margin: 3px 0 0; font-size: 0.78rem; color: var(--stj-text-muted, #94a3b8);">
+      Select a profile preset or customise individual links so only required controls are shown.
     </p>
   `;
   header.appendChild(leftHeader);

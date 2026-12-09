@@ -37,7 +37,7 @@ export function renderTeacherBeaconPage(): HTMLElement {
           <span class="stj-meta-separator" aria-hidden="true">/</span>
           <span class="stj-breadcrumb-current">Teacher Beacon &amp; MIS Console</span>
         </nav>
-        <h1 class="stj-page-heading">Classroom Synchronizer &amp; MIS Markbook Console</h1>
+        <h1 class="stj-page-heading">Classroom Synchroniser &amp; MIS Markbook Console</h1>
         <p class="stj-page-lead">
           Broadcast interactive 60 FPS cartridges to pupil devices over local peer channels and export RFC 4180 attainment sheets directly into Arbor, Bromcom, or ESS SIMS.
         </p>
@@ -105,7 +105,7 @@ export function renderTeacherBeaconPage(): HTMLElement {
             <span class="stj-stat-desc">${analytics.totalCorrect} correct responses</span>
           </div>
           <div class="stj-stat-card">
-            <span class="stj-stat-label">Units Practiced</span>
+            <span class="stj-stat-label">Units Practised</span>
             <strong class="stj-stat-value tabular-nums">${analytics.topicsPracticedCount}</strong>
             <span class="stj-stat-desc">${analytics.topicsMasteredCount} units mastered</span>
           </div>

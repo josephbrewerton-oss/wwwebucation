@@ -274,7 +274,7 @@ export function renderNanoAiTutorDrawer(props: NanoAiTutorDrawerProps): HTMLElem
           </span>
         </div>
         <p style="margin: 2px 0 0; font-size: 0.74rem; color: #94a3b8;">
-          100% on-device local execution &bull; 0ms cloud egress &bull; UK DfE &amp; GDPR compliant
+          100% on-device local execution &bull; 0 ms cloud egress &bull; UK DfE &amp; GDPR compliant
         </p>
       </div>
     `;
@@ -283,7 +283,7 @@ export function renderNanoAiTutorDrawer(props: NanoAiTutorDrawerProps): HTMLElem
     headerRight.style.cssText = 'display: flex; align-items: center; gap: 8px;';
 
     const tabGroup = document.createElement('div');
-    tabGroup.style.cssText = 'display: flex; background: #1e293b; padding: 3px; borderRadius: 8px; gap: 4px; border-radius: 8px;';
+    tabGroup.style.cssText = 'display: flex; background: #1e293b; padding: 3px; border-radius: 8px; gap: 4px;';
 
     const tabs: Array<{ id: 'copilot' | 'generator' | 'grader'; label: string }> = [
       { id: 'copilot', label: '💬 Ask Nano' },
@@ -668,7 +668,7 @@ export function renderNanoAiTutorDrawer(props: NanoAiTutorDrawerProps): HTMLElem
       if (isInferring) {
         const inferDiv = document.createElement('div');
         inferDiv.style.cssText = 'align-self: flex-start; color: #38bdf8; font-size: 0.75rem; font-style: italic;';
-        inferDiv.textContent = '✨ Nano is synthesizing action tuples on-device...';
+        inferDiv.textContent = '✨ Nano is synthesising action tuples on-device...';
         chatWindow.appendChild(inferDiv);
       }
 
@@ -751,7 +751,7 @@ export function renderNanoAiTutorDrawer(props: NanoAiTutorDrawerProps): HTMLElem
       const genInput = document.createElement('input');
       genInput.type = 'text';
       genInput.value = generatorPrompt;
-      genInput.placeholder = 'Describe an interactive vector simulation to synthesize (e.g. Archimedes buoyancy lever)...';
+      genInput.placeholder = 'Describe an interactive vector simulation to synthesise (e.g. Archimedes buoyancy lever)...';
       genInput.disabled = isInferring;
       genInput.style.cssText = 'flex: 1; background: #1e293b; border: 1px solid #334155; border-radius: 8px; padding: 8px 12px; color: #ffffff; font-size: 0.82rem;';
       genInput.oninput = (e) => {
