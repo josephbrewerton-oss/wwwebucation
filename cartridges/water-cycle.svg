@@ -1,6 +1,6 @@
 <svg viewBox="0 0 800 480" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Interactive Water Cycle: Evaporation, Condensation, Precipitation, Runoff and Groundwater">
   <defs>
-    <!-- Atmospheric Sky Gradient (multi-stop horizon warmth) -->
+    <!-- Atmospheric Sky Gradient -->
     <linearGradient id="wc-sky-grad" x1="0" y1="0" x2="0" y2="1">
       <stop offset="0%" stop-color="#0369a1"/>
       <stop offset="46%" stop-color="#38bdf8"/>
@@ -8,7 +8,7 @@
       <stop offset="100%" stop-color="#fef3c7"/>
     </linearGradient>
 
-    <!-- Off-Center Focal Solar Core (zero blur filter needed) -->
+    <!-- Off-Center Focal Solar Core -->
     <radialGradient id="wc-sun-core" cx="50%" cy="50%" r="52%" fx="36%" fy="32%">
       <stop offset="0%" stop-color="#ffffff"/>
       <stop offset="28%" stop-color="#fef08a"/>
@@ -16,7 +16,7 @@
       <stop offset="100%" stop-color="#ea580c"/>
     </radialGradient>
 
-    <!-- Concentric Solar Corona Halo (replaces expensive feGaussianBlur) -->
+    <!-- Concentric Solar Corona Halo -->
     <radialGradient id="wc-sun-halo" cx="50%" cy="50%" r="50%">
       <stop offset="0%" stop-color="#fef08a" stop-opacity="0.72"/>
       <stop offset="45%" stop-color="#fde047" stop-opacity="0.28"/>
@@ -24,7 +24,7 @@
       <stop offset="100%" stop-color="#fb923c" stop-opacity="0"/>
     </radialGradient>
 
-    <!-- Mountain Facet Gradients (lit face vs cool shadow face) -->
+    <!-- Mountain Facet Gradients -->
     <linearGradient id="wc-mtn-far" x1="0" y1="0" x2="0" y2="1">
       <stop offset="0%" stop-color="#64748b"/>
       <stop offset="100%" stop-color="#94a3b8"/>
@@ -67,7 +67,7 @@
       <stop offset="100%" stop-color="#020617"/>
     </linearGradient>
 
-    <!-- Focal Specular Water Vapor Bubble (replaces blur filter on 6 animated orbs) -->
+    <!-- Focal Specular Water Vapor Bubble -->
     <radialGradient id="wc-vapor-orb" cx="50%" cy="50%" r="50%" fx="34%" fy="30%">
       <stop offset="0%" stop-color="#ffffff" stop-opacity="0.96"/>
       <stop offset="48%" stop-color="#bae6fd" stop-opacity="0.85"/>
@@ -82,7 +82,7 @@
       <stop offset="100%" stop-color="#1d4ed8"/>
     </linearGradient>
 
-    <!-- Reusable Flash-Style Vector Symbols (drawn once, stamped via <use>) -->
+    <!-- Reusable Vector Symbols -->
     <g id="sym-pine" aria-hidden="true">
       <path d="M0 -24 L9 -7 L4 -7 L11 6 L-11 6 L-4 -7 L-9 -7 Z" fill="#14532d"/>
       <path d="M0 -24 L9 -7 L4 -7 L11 6 L0 6 Z" fill="#22c55e" opacity="0.32"/>
@@ -94,7 +94,6 @@
       <ellipse cx="-1.1" cy="9.5" rx="0.9" ry="1.8" fill="#ffffff" opacity="0.72"/>
     </g>
 
-    <!-- Cloud Clip Path for Cel-Shading Shadow & Highlight Crescents -->
     <clipPath id="wc-cloud-clip">
       <path d="M276 148 Q276 122 304 118 Q320 92 356 96 Q382 70 426 78 Q466 68 494 98 Q530 96 544 124 Q566 132 560 156 Q556 178 524 180 L304 180 Q274 176 276 148 Z"/>
     </clipPath>
@@ -106,8 +105,8 @@
   <!-- Subtle Distant Atmospheric Haze Band -->
   <path d="M0 286 Q220 264 460 288 T800 278 L800 356 L0 356 Z" fill="#e0f2fe" opacity="0.42" aria-hidden="true"/>
 
-  <!-- 2. The Sun (Thermal Solar Engine — zero GPU blur filters) -->
-  <g id="wc-sun-group" transform="translate(706, 84)" aria-hidden="true">
+  <!-- 2. The Sun (Thermal Solar Engine — Clickable + X-Ray) -->
+  <g id="wc-sun-group" transform="translate(706, 84)" style="cursor: pointer;" role="button" tabindex="0" aria-label="Inspect Solar Heating and Evaporation" data-pedagogical="Solar Radiation (Engine of the Water Cycle): Heat energy from the Sun warms ocean and river surfaces, giving liquid water molecules enough kinetic energy to evaporate into invisible water vapor.">
     <circle id="wc-sun-halo-ring" cx="0" cy="0" r="88" fill="url(#wc-sun-halo)" opacity="0.85"/>
     <g id="wc-sun-rays" transform="rotate(0)">
       <path d="M0 -48 L4 -66 L-4 -66 Z M34 -34 L49 -44 L44 -49 Z M48 0 L66 4 L66 -4 Z M34 34 L44 49 L49 44 Z M0 48 L-4 66 L4 66 Z M-34 34 L-49 44 L-44 49 Z M-48 0 L-66 -4 L-66 4 Z M-34 -34 L-44 -49 L-49 -44 Z" fill="#fef08a" opacity="0.78"/>
@@ -118,20 +117,16 @@
 
   <!-- 3. Distant & Midground Cel-Faceted Mountain Ranges -->
   <g aria-hidden="true">
-    <!-- Far Hazy Range -->
     <path d="M-10 340 L92 192 L174 268 L236 218 L340 340 Z" fill="url(#wc-mtn-far)" opacity="0.58"/>
-    <!-- Hero Alpine Peak (Lit Right Facet + Cool Shadow Left Facet) -->
     <path d="M88 346 L248 142 L416 346 Z" fill="url(#wc-mtn-lit)"/>
     <path d="M248 142 L264 236 L220 346 L88 346 Z" fill="#1e293b" opacity="0.42"/>
-    <!-- Faceted Snow Cap (Sunlit & Shaded Planes) -->
     <path d="M248 142 L212 190 L236 184 L250 202 L266 186 L286 194 Z" fill="#f8fafc"/>
     <path d="M248 142 L212 190 L236 184 L250 202 Z" fill="#bae6fd" opacity="0.55"/>
 
-    <!-- Terraced Coastal Foothills -->
-    <path d="M0 326 Q116 254 242 292 Q328 318 424 352 L424 422 L0 422 Z" fill="url(#wc-hill-grass)"/>
-    <path d="M0 346 Q128 292 276 326 Q340 340 404 358 L404 422 L0 422 Z" fill="#1e293b" opacity="0.48"/>
+    <path d="M0 326 Q116 254 242 292 Q328 318 424 352 L424 416 L0 416 Z" fill="url(#wc-hill-grass)"/>
+    <path d="M0 346 Q128 292 276 326 Q340 340 404 358 L404 416 L0 416 Z" fill="#1e293b" opacity="0.48"/>
 
-    <!-- Instanced Alpine Forest (11 trees from 1 <defs> symbol — Flash PlaceObject2 technique) -->
+    <!-- Instanced Alpine Forest (Transpiration contributors) -->
     <use href="#sym-pine" transform="matrix(0.85 0 0 0.85 32 316)"/>
     <use href="#sym-pine" transform="matrix(1.05 0 0 1.05 56 308)"/>
     <use href="#sym-pine" transform="matrix(0.75 0 0 0.75 84 298)"/>
@@ -145,18 +140,16 @@
     <use href="#sym-pine" transform="matrix(0.55 0 0 0.55 352 338)"/>
   </g>
 
-  <!-- 4. Winding Alpine Surface Runoff River (tapered ribbon + animated foam) -->
-  <g aria-hidden="true">
+  <!-- 4. Winding Alpine Surface Runoff River (Clickable + X-Ray) -->
+  <g id="wc-river-group" style="cursor: pointer;" role="button" tabindex="0" aria-label="Inspect Surface Runoff River" data-pedagogical="Surface Runoff: Gravity pulls melted snow and rainwater downhill through streams and rivers back into the ocean reservoir.">
     <path d="M250 198 Q266 244 300 278 Q340 318 426 352 L448 352 Q364 316 314 274 Q276 240 256 198 Z" fill="#0ea5e9" opacity="0.92"/>
     <path id="wc-river-foam" d="M253 200 Q271 244 306 277 Q348 316 436 352" fill="none" stroke="#e0f2fe" stroke-width="2.4" stroke-linecap="round" stroke-dasharray="9 11" opacity="0.9"/>
   </g>
 
   <!-- 5. Deep Ocean Reservoir + Animated Surface Shimmer -->
-  <g aria-hidden="true">
-    <path d="M362 350 Q480 338 610 348 Q710 354 800 344 L800 422 L362 422 Z" fill="url(#wc-ocean-grad)"/>
-    <!-- Coastal Shallow Shelf Glow -->
+  <g id="wc-ocean-group" style="cursor: pointer;" role="button" tabindex="0" aria-label="Inspect Ocean Reservoir and Evaporation" data-pedagogical="Ocean Reservoir (97% of Earth's Water): Heated by the Sun, surface water evaporates into rising invisible vapor, leaving dissolved salt behind.">
+    <path d="M362 350 Q480 338 610 348 Q710 354 800 344 L800 416 L362 416 Z" fill="url(#wc-ocean-grad)"/>
     <path d="M362 350 Q480 338 610 348 Q710 354 800 344 L800 364 Q690 370 570 362 Q460 356 362 366 Z" fill="#38bdf8" opacity="0.45"/>
-    <!-- Animated Ocean Sunlit Wave Sheen -->
     <g id="wc-ocean-sheen" stroke="#bae6fd" stroke-width="2" stroke-linecap="round" opacity="0.72">
       <path d="M474 358 Q502 354 530 358"/>
       <path d="M582 364 Q616 359 650 364"/>
@@ -166,24 +159,18 @@
     </g>
   </g>
 
-  <!-- 6. Subterranean Geological Strata & Porous Aquifer Table -->
-  <g aria-hidden="true">
-    <path d="M0 416 Q210 410 420 418 Q620 424 800 414 L800 480 L0 480 Z" fill="url(#wc-bedrock-grad)"/>
-    <path d="M0 416 Q210 410 420 418 Q620 424 800 414" fill="none" stroke="#38bdf8" stroke-width="2" stroke-dasharray="7 5" opacity="0.75"/>
-    <path id="wc-aquifer-flow" d="M24 442 Q190 436 370 444 Q560 450 776 440" fill="none" stroke="#0ea5e9" stroke-width="2.5" stroke-linecap="round" stroke-dasharray="14 18" opacity="0.55"/>
-    <path d="M120 422 L120 436 M116 432 L120 438 L124 432 M248 422 L248 436 M244 432 L248 438 L252 432" fill="none" stroke="#38bdf8" stroke-width="1.6" stroke-linecap="round" opacity="0.65"/>
+  <!-- 6. Subterranean Geological Strata, Aquifer & Interactive Stage Dock -->
+  <g id="wc-aquifer-zone" data-pedagogical="Infiltration &amp; Groundwater Aquifer: Rainwater percolates through porous soil and permeable rock layers, recharging deep underground aquifers that slowly feed rivers and seas.">
+    <path d="M0 408 Q210 402 420 410 Q620 416 800 406 L800 480 L0 480 Z" fill="url(#wc-bedrock-grad)"/>
+    <path d="M0 408 Q210 402 420 410 Q620 416 800 406" fill="none" stroke="#38bdf8" stroke-width="2" stroke-dasharray="7 5" opacity="0.75"/>
+    <path id="wc-aquifer-flow" d="M24 417 Q190 413 370 419 Q560 423 776 416" fill="none" stroke="#0ea5e9" stroke-width="2" stroke-linecap="round" stroke-dasharray="14 18" opacity="0.55"/>
   </g>
-  <text x="24" y="466" fill="#7dd3fc" font-size="11.5" font-weight="700" font-family="system-ui, -apple-system, sans-serif" letter-spacing="0.03em">SUBTERRANEAN AQUIFER &amp; GROUNDWATER INFILTRATION</text>
 
-  <!-- 7. Volumetric Cel-Shaded Cumulus Cloud (clipped shadow crescent + sunlit top + storm tint, 0 filters) -->
-  <g id="wc-cloud-group" transform="translate(0,0)">
-    <!-- Soft Grounded Cloud Shadow Rim (pure vector, 0 blur cost) -->
+  <!-- 7. Volumetric Cel-Shaded Cumulus Cloud (Clickable + X-Ray) -->
+  <g id="wc-cloud-group" transform="translate(0,0)" style="cursor: pointer;" role="button" tabindex="0" aria-label="Inspect Cloud Condensation" data-pedagogical="Condensation (Gas ➔ Liquid): As warm moist air rises and cools at high altitude, invisible water vapor condenses around microscopic dust particles into billions of tiny cloud droplets.">
     <path d="M294 182 Q418 192 542 182 Q524 188 418 190 Q314 188 294 182 Z" fill="#0f172a" opacity="0.16" aria-hidden="true"/>
-    <!-- Main Cloud Body -->
     <path d="M276 148 Q276 122 304 118 Q320 92 356 96 Q382 70 426 78 Q466 68 494 98 Q530 96 544 124 Q566 132 560 156 Q556 178 524 180 L304 180 Q274 176 276 148 Z" fill="url(#wc-cloud-grad)"/>
-    <!-- Storm Darkening Overlay (opacity driven by vars.cloudCover) -->
     <path id="wc-cloud-storm-tint" d="M276 148 Q276 122 304 118 Q320 92 356 96 Q382 70 426 78 Q466 68 494 98 Q530 96 544 124 Q566 132 560 156 Q556 178 524 180 L304 180 Q274 176 276 148 Z" fill="url(#wc-cloud-storm)" opacity="0.24"/>
-    <!-- Clipped Cel-Shading Underside Crescent & Sunlit Top Rim -->
     <g clip-path="url(#wc-cloud-clip)" aria-hidden="true">
       <path d="M268 158 Q330 148 398 160 Q474 170 570 152 L570 190 L268 190 Z" fill="#334155" opacity="0.22"/>
       <path d="M354 96 Q386 76 426 84 Q462 74 490 100 Q458 84 422 92 Q388 86 354 96 Z" fill="#ffffff" opacity="0.72"/>
@@ -191,9 +178,9 @@
     </g>
   </g>
 
-  <!-- 8. Rising Evaporation Vapor Droplets (focal specular orbs — 0 blur filters, #wc-vapor-0 draggable) -->
+  <!-- 8. Rising Evaporation Vapor Droplets -->
   <g id="wc-vapors">
-    <circle id="wc-vapor-0" cx="520" cy="330" r="8" fill="url(#wc-vapor-orb)" opacity="0.88" role="button" tabindex="0" aria-label="Draggable rising water vapor droplet"/>
+    <circle id="wc-vapor-0" cx="520" cy="330" r="8" fill="url(#wc-vapor-orb)" opacity="0.88" style="cursor: grab;" role="button" tabindex="0" aria-label="Draggable rising water vapor droplet"/>
     <circle id="wc-vapor-1" cx="555" cy="330" r="7" fill="url(#wc-vapor-orb)" opacity="0.84" aria-hidden="true"/>
     <circle id="wc-vapor-2" cx="590" cy="330" r="8.5" fill="url(#wc-vapor-orb)" opacity="0.88" aria-hidden="true"/>
     <circle id="wc-vapor-3" cx="625" cy="330" r="6.5" fill="url(#wc-vapor-orb)" opacity="0.82" aria-hidden="true"/>
@@ -201,7 +188,7 @@
     <circle id="wc-vapor-5" cx="695" cy="330" r="7" fill="url(#wc-vapor-orb)" opacity="0.82" aria-hidden="true"/>
   </g>
 
-  <!-- 9. Falling Precipitation Glossy Teardrops (stamped from #sym-drop) -->
+  <!-- 9. Falling Precipitation Glossy Teardrops -->
   <g id="wc-rains" aria-hidden="true">
     <use id="wc-rain-0" href="#sym-drop" transform="translate(320, 190)" opacity="0"/>
     <use id="wc-rain-1" href="#sym-drop" transform="translate(345, 190)" opacity="0"/>
@@ -213,37 +200,49 @@
     <use id="wc-rain-7" href="#sym-drop" transform="translate(495, 190)" opacity="0"/>
   </g>
 
-  <!-- 10. Clean Typographic Stage Labels & Live Telemetry Readout -->
-  <g font-family="system-ui, -apple-system, sans-serif" font-weight="800" font-size="11.5" letter-spacing="0.05em">
-    <g transform="translate(556, 236)">
-      <rect width="140" height="24" rx="4" fill="#0f172a" fill-opacity="0.76"/>
+  <!-- 10. Clickable In-Stage Callout Badges & Live Telemetry Readout -->
+  <g font-family="system-ui, -apple-system, sans-serif" font-weight="800" font-size="11" letter-spacing="0.05em">
+    <g id="wc-stage-evap" transform="translate(556, 236)" style="cursor: pointer;" role="button" tabindex="0" aria-label="Select Evaporation" data-pedagogical="Evaporation: Liquid water absorbs solar thermal energy and escapes into the air as invisible water vapor gas.">
+      <rect id="wc-badge-1" width="142" height="24" rx="4" fill="#0f172a" fill-opacity="0.82" stroke="#38bdf8" stroke-width="1.2"/>
       <rect width="3.5" height="24" rx="1.5" fill="#38bdf8"/>
-      <text x="14" y="16" fill="#e0f2fe">EVAPORATION</text>
+      <text x="14" y="16" fill="#e0f2fe">1 · EVAPORATION</text>
     </g>
 
-    <g transform="translate(348, 38)">
-      <rect width="146" height="24" rx="4" fill="#0f172a" fill-opacity="0.76"/>
+    <g id="wc-stage-cond" transform="translate(342, 34)" style="cursor: pointer;" role="button" tabindex="0" aria-label="Select Condensation" data-pedagogical="Condensation: Rising air expands and cools below its dew point, turning invisible vapor back into visible cloud droplets.">
+      <rect id="wc-badge-2" width="154" height="24" rx="4" fill="#0f172a" fill-opacity="0.82" stroke="#94a3b8" stroke-width="1"/>
       <rect width="3.5" height="24" rx="1.5" fill="#f8fafc"/>
-      <text x="14" y="16" fill="#f8fafc">CONDENSATION</text>
+      <text x="14" y="16" fill="#f8fafc">2 · CONDENSATION</text>
     </g>
 
-    <g transform="translate(334, 240)">
-      <rect width="144" height="24" rx="4" fill="#0f172a" fill-opacity="0.76"/>
+    <g id="wc-stage-precip" transform="translate(330, 236)" style="cursor: pointer;" role="button" tabindex="0" aria-label="Select Precipitation" data-pedagogical="Precipitation: Cloud droplets collide and coalesce until gravity overcomes updrafts, falling as rain, sleet, hail, or snow.">
+      <rect id="wc-badge-3" width="150" height="24" rx="4" fill="#0f172a" fill-opacity="0.82" stroke="#94a3b8" stroke-width="1"/>
       <rect width="3.5" height="24" rx="1.5" fill="#60a5fa"/>
-      <text x="14" y="16" fill="#dbeafe">PRECIPITATION</text>
+      <text x="14" y="16" fill="#dbeafe">3 · PRECIPITATION</text>
     </g>
 
-    <g transform="translate(154, 368)">
-      <rect width="136" height="24" rx="4" fill="#0f172a" fill-opacity="0.76"/>
+    <g id="wc-stage-runoff" transform="translate(132, 360)" style="cursor: pointer;" role="button" tabindex="0" aria-label="Select Surface Runoff" data-pedagogical="Surface Runoff: Streams and rivers drain rainwater and mountain snowmelt downhill back to seas and oceans.">
+      <rect id="wc-badge-4" width="154" height="24" rx="4" fill="#0f172a" fill-opacity="0.82" stroke="#94a3b8" stroke-width="1"/>
       <rect width="3.5" height="24" rx="1.5" fill="#34d399"/>
-      <text x="14" y="16" fill="#d1fae5">SURFACE RUNOFF</text>
+      <text x="14" y="16" fill="#d1fae5">4 · SURFACE RUNOFF</text>
     </g>
 
-    <!-- Live Hydrological Readout -->
-    <g transform="translate(20, 18)">
-      <rect width="218" height="44" rx="5" fill="#0f172a" fill-opacity="0.78"/>
-      <text x="12" y="18" fill="#7dd3fc" font-size="10" letter-spacing="0.06em">HYDROLOGICAL CYCLE TELEMETRY</text>
-      <text id="wc-rainfall-readout" x="12" y="35" fill="#f8fafc" font-size="12" font-weight="700" letter-spacing="0.01em">24°C · 70% Cloud · 5.0 mm/h</text>
+    <!-- Live Hydrological Telemetry -->
+    <g transform="translate(18, 16)">
+      <rect width="236" height="44" rx="6" fill="#0f172a" fill-opacity="0.84" stroke="#38bdf8" stroke-width="1"/>
+      <text x="12" y="17" fill="#7dd3fc" font-size="9.5" letter-spacing="0.06em">HYDROLOGICAL CYCLE TELEMETRY</text>
+      <text id="wc-rainfall-readout" x="12" y="34" fill="#f8fafc" font-size="12" font-weight="700" letter-spacing="0.01em">24°C · 70% Cloud · 5.0 mm/h</text>
     </g>
+  </g>
+
+  <!-- 11. Subterranean Interactive Stage Inspector (Nested cleanly in Bedrock) -->
+  <g transform="translate(14, 422)" font-family="system-ui, -apple-system, sans-serif">
+    <g id="wc-tab-1" style="cursor: pointer;" role="button" tabindex="0"><rect id="wc-tab-bg-1" x="0" y="0" width="146" height="20" rx="5" fill="#0369a1"/><text x="73" y="14" fill="#f0f9ff" font-size="10" font-weight="800" text-anchor="middle">1. Evaporation</text></g>
+    <g id="wc-tab-2" style="cursor: pointer;" role="button" tabindex="0"><rect id="wc-tab-bg-2" x="156" y="0" width="146" height="20" rx="5" fill="#1e293b"/><text x="229" y="14" fill="#cbd5e1" font-size="10" font-weight="800" text-anchor="middle">2. Condensation</text></g>
+    <g id="wc-tab-3" style="cursor: pointer;" role="button" tabindex="0"><rect id="wc-tab-bg-3" x="312" y="0" width="146" height="20" rx="5" fill="#1e293b"/><text x="385" y="14" fill="#cbd5e1" font-size="10" font-weight="800" text-anchor="middle">3. Precipitation</text></g>
+    <g id="wc-tab-4" style="cursor: pointer;" role="button" tabindex="0"><rect id="wc-tab-bg-4" x="468" y="0" width="146" height="20" rx="5" fill="#1e293b"/><text x="541" y="14" fill="#cbd5e1" font-size="10" font-weight="800" text-anchor="middle">4. Surface Runoff</text></g>
+    <g id="wc-tab-5" style="cursor: pointer;" role="button" tabindex="0"><rect id="wc-tab-bg-5" x="624" y="0" width="148" height="20" rx="5" fill="#1e293b"/><text x="698" y="14" fill="#cbd5e1" font-size="10" font-weight="800" text-anchor="middle">5. Aquifer &amp; Infiltration</text></g>
+
+    <text id="wc-stage-title" x="4" y="36" fill="#7dd3fc" font-size="11.5" font-weight="800">1. Evaporation &amp; Transpiration — Powered by Solar Energy</text>
+    <text id="wc-stage-desc" x="4" y="50" fill="#cbd5e1" font-size="10.5" font-weight="600">Warmth from the Sun turns ocean water (and leaf moisture via transpiration) into rising invisible water vapor.</text>
   </g>
 </svg>

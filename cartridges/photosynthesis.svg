@@ -1,8 +1,8 @@
-<svg viewBox="0 0 800 480" xmlns="http://www.w3.org/2000/svg">
+<svg viewBox="0 0 800 480" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Interactive Photosynthesis Lab: Solar Energy, Chloroplasts, Stomata, Xylem, and Limiting Factors">
   <defs>
     <!-- Ambient Bio-Lab Backdrop -->
-    <radialGradient id="ps-bg-glow" cx="50%" cy="48%" r="70%">
-      <stop offset="0%" stop-color="#064e3b" stop-opacity="0.48" />
+    <radialGradient id="ps-bg-glow" cx="50%" cy="46%" r="72%">
+      <stop offset="0%" stop-color="#064e3b" stop-opacity="0.52" />
       <stop offset="60%" stop-color="#0f172a" stop-opacity="0.96" />
       <stop offset="100%" stop-color="#020617" />
     </radialGradient>
@@ -38,9 +38,15 @@
       <stop offset="100%" stop-color="#ca8a04" />
     </radialGradient>
 
-    <!-- Arrowhead Marker (fixes previously undefined url(#arrow)) -->
+    <!-- Arrowhead Markers -->
     <marker id="arrow" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
       <path d="M 0 1 L 10 5 L 0 9 z" fill="#38bdf8" />
+    </marker>
+    <marker id="arrow-green" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#34d399" />
+    </marker>
+    <marker id="arrow-amber" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#fbbf24" />
     </marker>
 
     <!-- Instanced Chloroplast Thylakoid Symbol (<use> Reuse) -->
@@ -54,81 +60,119 @@
   <!-- Dark Ambient Bio-Lab Backdrop -->
   <rect width="800" height="480" fill="url(#ps-bg-glow)" aria-hidden="true" />
 
-  <!-- Sun Solar Engine in Upper Sky (Zero GPU Blurs) -->
-  <g id="ps-sun-engine" transform="translate(400, 15)" aria-hidden="true">
-    <circle id="ps-sun-glow" cx="0" cy="0" r="45" fill="url(#ps-sun-grad)" opacity="0.9" />
-    <circle cx="0" cy="0" r="20" fill="#fef08a" stroke="#facc15" stroke-width="2" />
-    <g id="ps-sun-rays" stroke="#facc15" stroke-width="2.2" stroke-linecap="round" opacity="0.8">
-      <line x1="0" y1="-26" x2="0" y2="-42" />
-      <line x1="0" y1="26" x2="0" y2="42" />
-      <line x1="-26" y1="0" x2="-42" y2="0" />
-      <line x1="26" y1="0" x2="42" y2="0" />
+  <!-- Sun Solar Engine in Upper Left Sky (Clickable + X-Ray) -->
+  <g id="ps-sun-engine" transform="translate(86, 62)" style="cursor: pointer;" role="button" tabindex="0" aria-label="Inspect Solar Light Energy" data-pedagogical="Solar Photons (Light Energy): Photosynthesis is endothermic—it absorbs light energy (mainly red and blue wavelengths) to split water molecules and power glucose synthesis.">
+    <circle id="ps-sun-glow" cx="0" cy="0" r="48" fill="url(#ps-sun-grad)" opacity="0.9" />
+    <circle cx="0" cy="0" r="22" fill="#fef08a" stroke="#facc15" stroke-width="2" />
+    <g id="ps-sun-rays" stroke="#facc15" stroke-width="2.2" stroke-linecap="round" opacity="0.85">
+      <line x1="0" y1="-27" x2="0" y2="-42" />
+      <line x1="0" y1="27" x2="0" y2="42" />
+      <line x1="-27" y1="0" x2="-42" y2="0" />
+      <line x1="27" y1="0" x2="42" y2="0" />
       <line x1="-19" y1="-19" x2="-31" y2="-31" />
       <line x1="19" y1="19" x2="31" y2="31" />
       <line x1="-19" y1="19" x2="-31" y2="31" />
       <line x1="19" y1="-19" x2="31" y2="-31" />
     </g>
+    <text x="0" y="54" fill="#fde047" font-size="10" font-weight="800" text-anchor="middle" font-family="system-ui, sans-serif">LIGHT ENERGY</text>
   </g>
 
   <!-- Top Chemical Equation Banner -->
-  <g transform="translate(140, 16)">
-    <rect x="3" y="4" width="520" height="42" rx="10" fill="#020617" opacity="0.55" aria-hidden="true" />
-    <rect width="520" height="42" rx="10" fill="#0f172a" fill-opacity="0.94" stroke="#10b981" stroke-width="1.5" />
-    <text id="ps-formula-txt" x="260" y="27" fill="#4ade80" font-size="16" font-weight="800" text-anchor="middle" font-family="system-ui, sans-serif">
+  <g transform="translate(152, 12)">
+    <rect x="3" y="3" width="496" height="40" rx="10" fill="#020617" opacity="0.55" aria-hidden="true" />
+    <rect width="496" height="40" rx="10" fill="#0f172a" fill-opacity="0.94" stroke="#10b981" stroke-width="1.5" />
+    <text id="ps-formula-txt" x="248" y="25" fill="#4ade80" font-size="14.5" font-weight="800" text-anchor="middle" font-family="system-ui, sans-serif">
       <tspan fill="#38bdf8">6CO₂</tspan> + <tspan fill="#60a5fa">6H₂O</tspan> + <tspan fill="#facc15">Light ⚡</tspan> ➔ <tspan fill="#f59e0b">C₆H₁₂O₆ (Glucose)</tspan> + <tspan fill="#34d399">6O₂</tspan>
     </text>
   </g>
 
-  <!-- Botanical Leaf Structure (Crisp Cel-Shadow, 0 GPU Filters) -->
-  <g>
-    <!-- Hard Cel Drop Shadow Beneath Leaf -->
-    <path d="M 124 252 C 204 92, 604 92, 684 252 C 604 412, 204 412, 124 252 Z" fill="#02180c" opacity="0.58" aria-hidden="true" />
-    <!-- Main Leaf Body -->
-    <path id="ps-leaf" d="M 120 240 C 200 80, 600 80, 680 240 C 600 400, 200 400, 120 240 Z" fill="url(#grad-leaf)" stroke="#4ade80" stroke-width="3" />
-    <!-- Upper Cuticle Specular Rim Highlight -->
-    <path d="M 164 226 C 240 116, 540 114, 626 218 C 520 138, 260 138, 164 226 Z" fill="#bbf7d0" opacity="0.16" aria-hidden="true" />
+  <!-- Live Yield & Limiting Factor Telemetry Badge -->
+  <g transform="translate(658, 12)" data-pedagogical="Limiting Factors: The rate of photosynthesis is capped by whichever factor is in shortest supply—light intensity, CO₂ concentration, or temperature.">
+    <rect width="128" height="72" rx="10" fill="#0f172a" fill-opacity="0.92" stroke="#334155" stroke-width="1.4" />
+    <text x="64" y="17" fill="#94a3b8" font-size="9" font-weight="800" text-anchor="middle" font-family="system-ui, sans-serif" letter-spacing="0.06em">LIVE YIELD RATE</text>
+    <text id="ps-yield-readout" x="64" y="35" fill="#fbbf24" font-size="12.5" font-weight="800" text-anchor="middle" font-family="system-ui, sans-serif">10.2 mg/h C₆H₁₂O₆</text>
+    <text id="ps-o2-readout" x="64" y="50" fill="#34d399" font-size="11" font-weight="700" text-anchor="middle" font-family="system-ui, sans-serif">O₂: 12.8 mL/h</text>
+    <text id="ps-limit-badge" x="64" y="65" fill="#38bdf8" font-size="9.5" font-weight="800" text-anchor="middle" font-family="system-ui, sans-serif">Optimal Balance</text>
+  </g>
 
-    <!-- Instanced Mesophyll Chloroplast Organelles (<use>) -->
-    <g id="ps-chloroplasts" opacity="0.45" aria-hidden="true">
-      <use href="#ps-organelle-sym" x="260" y="200" />
-      <use href="#ps-organelle-sym" x="340" y="180" />
-      <use href="#ps-organelle-sym" x="440" y="185" />
-      <use href="#ps-organelle-sym" x="520" y="205" />
-      <use href="#ps-organelle-sym" x="270" y="275" />
-      <use href="#ps-organelle-sym" x="360" y="290" />
-      <use href="#ps-organelle-sym" x="460" y="285" />
-      <use href="#ps-organelle-sym" x="540" y="270" />
+  <!-- Botanical Leaf Structure (Shifted slightly up to make room for inspector bar) -->
+  <g transform="translate(0, -16)">
+    <!-- Hard Cel Drop Shadow Beneath Leaf -->
+    <path d="M 134 250 C 214 106, 594 106, 674 250 C 594 394, 214 394, 134 250 Z" fill="#02180c" opacity="0.58" aria-hidden="true" />
+    <!-- Main Leaf Body -->
+    <path id="ps-leaf" d="M 130 238 C 210 94, 590 94, 670 238 C 590 382, 210 382, 130 238 Z" fill="url(#grad-leaf)" stroke="#4ade80" stroke-width="3" />
+    <!-- Upper Cuticle Specular Rim Highlight -->
+    <path d="M 174 224 C 246 126, 534 124, 616 218 C 514 146, 266 146, 174 224 Z" fill="#bbf7d0" opacity="0.16" aria-hidden="true" />
+
+    <!-- Instanced Mesophyll Chloroplast Organelles (Clickable + X-Ray) -->
+    <g id="ps-chloroplasts" opacity="0.65" style="cursor: pointer;" role="button" tabindex="0" aria-label="Inspect Chloroplasts" data-pedagogical="Chloroplasts &amp; Chlorophyll: Palisade mesophyll cells pack dozens of chloroplasts containing green chlorophyll pigment, which traps photons to power glucose synthesis.">
+      <use href="#ps-organelle-sym" x="266" y="198" />
+      <use href="#ps-organelle-sym" x="346" y="180" />
+      <use href="#ps-organelle-sym" x="444" y="184" />
+      <use href="#ps-organelle-sym" x="524" y="202" />
+      <use href="#ps-organelle-sym" x="276" y="272" />
+      <use href="#ps-organelle-sym" x="364" y="286" />
+      <use href="#ps-organelle-sym" x="458" y="282" />
+      <use href="#ps-organelle-sym" x="536" y="268" />
     </g>
 
-    <!-- Vascular Vein Network (Xylem & Phloem) with Trim Paths -->
-    <path id="ps-veins" d="M 120 240 L 680 240 M 260 240 L 340 160 M 380 240 L 460 160 M 500 240 L 570 175 M 260 240 L 340 320 M 380 240 L 460 320 M 500 240 L 570 305" stroke="#86efac" stroke-width="2.5" fill="none" opacity="0.88" stroke-linecap="round" stroke-dasharray="1205" stroke-dashoffset="0" />
+    <!-- Vascular Vein Network (Xylem & Phloem) -->
+    <g id="ps-xylem-zone" style="cursor: pointer;" role="button" tabindex="0" aria-label="Inspect Xylem and Phloem Veins" data-pedagogical="Vascular Bundle (Xylem &amp; Phloem): Xylem vessels transport water (H₂O) from the roots up the petiole; phloem tubes carry newly made glucose sugar to the rest of the plant.">
+      <path id="ps-veins" d="M 130 238 L 670 238 M 266 238 L 344 162 M 384 238 L 462 162 M 502 238 L 570 176 M 266 238 L 344 314 M 384 238 L 462 314 M 502 238 L 570 300" stroke="#86efac" stroke-width="3" fill="none" opacity="0.9" stroke-linecap="round" stroke-dasharray="1205" stroke-dashoffset="0" />
+      <!-- Water Uptake via Petiole -->
+      <path d="M 38 238 L 122 238" stroke="#38bdf8" stroke-width="3.2" stroke-dasharray="5,3" marker-end="url(#arrow)" />
+      <text x="20" y="224" fill="#38bdf8" font-size="11.5" font-weight="800" font-family="system-ui, sans-serif">H₂O (Xylem)</text>
+      <!-- Glucose Export -->
+      <path d="M 674 238 L 722 238" stroke="#fbbf24" stroke-width="3.2" stroke-dasharray="5,3" marker-end="url(#arrow-amber)" />
+      <text x="684" y="224" fill="#fbbf24" font-size="11.5" font-weight="800" font-family="system-ui, sans-serif">C₆H₁₂O₆</text>
+      <text x="684" y="256" fill="#fde68a" font-size="10.5" font-weight="700" font-family="system-ui, sans-serif">(Phloem)</text>
+    </g>
+
+    <!-- Stomata Gas Exchange Zone (Clickable + X-Ray) -->
+    <g id="ps-stomata-zone" style="cursor: pointer;" role="button" tabindex="0" aria-label="Inspect Stomata Gas Exchange" data-pedagogical="Stomata &amp; Guard Cells: Microscopic pores on the lower epidermis open in daylight so CO₂ diffuses in for photosynthesis and waste O₂ diffuses out into the atmosphere.">
+      <!-- Guard cell pore icons on lower leaf rim -->
+      <ellipse cx="300" cy="340" rx="14" ry="6" fill="#064e3b" stroke="#6ee7b7" stroke-width="1.8" />
+      <ellipse cx="500" cy="340" rx="14" ry="6" fill="#064e3b" stroke="#67e8f9" stroke-width="1.8" />
+      <path d="M 300 384 L 300 350" stroke="#34d399" stroke-width="2.6" stroke-dasharray="4,3" marker-end="url(#arrow-green)" />
+      <text x="300" y="399" fill="#a7f3d0" font-size="11.5" font-weight="800" text-anchor="middle" font-family="system-ui, sans-serif">CO₂ Influx (Stomata)</text>
+      <path d="M 500 348 L 500 382" stroke="#67e8f9" stroke-width="2.6" stroke-dasharray="4,3" marker-end="url(#arrow)" />
+      <text x="500" y="399" fill="#67e8f9" font-size="11.5" font-weight="800" text-anchor="middle" font-family="system-ui, sans-serif">O₂ Released (Stomata)</text>
+    </g>
   </g>
 
-  <!-- Cellular Anatomy Labels -->
-  <g font-family="system-ui, sans-serif" font-size="12" font-weight="700">
-    <!-- Water Uptake via Petiole -->
-    <path d="M 46 240 L 110 240" stroke="#38bdf8" stroke-width="3" stroke-dasharray="5,3" marker-end="url(#arrow)" />
-    <text x="38" y="228" fill="#38bdf8" text-anchor="start">H₂O from Roots</text>
-
-    <!-- Stomata CO2 Influx -->
-    <text x="300" y="388" fill="#a7f3d0" text-anchor="middle">CO₂ Influx (Stomata)</text>
-    <path d="M 300 370 L 300 322" stroke="#34d399" stroke-width="2.5" stroke-dasharray="4,3" />
-
-    <!-- Oxygen Release -->
-    <text x="500" y="388" fill="#67e8f9" text-anchor="middle">O₂ Released</text>
-    <path d="M 500 322 L 500 370" stroke="#67e8f9" stroke-width="2.5" stroke-dasharray="4,3" />
-
-    <!-- Glucose Formation -->
-    <text x="692" y="244" fill="#fbbf24" text-anchor="start">C₆H₁₂O₆ (Sugar)</text>
-  </g>
-
-  <!-- Radiant Light Photon Particles Streaming into Chloroplasts (Zero GPU Blurs) -->
+  <!-- Radiant Light Photon Particles Streaming into Chloroplasts -->
   <g id="ps-photons">
-    <circle id="ps-photon-0" cx="200" cy="30" r="6" fill="url(#ps-photon-grad)" stroke="#fef9c3" stroke-width="1" style="cursor: grab;" role="button" tabindex="0" aria-label="Draggable sunlight photon" />
-    <circle id="ps-photon-1" cx="270" cy="30" r="6" fill="url(#ps-photon-grad)" stroke="#fef9c3" stroke-width="1" aria-hidden="true" />
-    <circle id="ps-photon-2" cx="340" cy="30" r="6" fill="url(#ps-photon-grad)" stroke="#fef9c3" stroke-width="1" aria-hidden="true" />
-    <circle id="ps-photon-3" cx="410" cy="30" r="6" fill="url(#ps-photon-grad)" stroke="#fef9c3" stroke-width="1" aria-hidden="true" />
-    <circle id="ps-photon-4" cx="480" cy="30" r="6" fill="url(#ps-photon-grad)" stroke="#fef9c3" stroke-width="1" aria-hidden="true" />
-    <circle id="ps-photon-5" cx="550" cy="30" r="6" fill="url(#ps-photon-grad)" stroke="#fef9c3" stroke-width="1" aria-hidden="true" />
+    <circle id="ps-photon-0" cx="210" cy="60" r="6" fill="url(#ps-photon-grad)" stroke="#fef9c3" stroke-width="1" style="cursor: grab;" role="button" tabindex="0" aria-label="Draggable sunlight photon" />
+    <circle id="ps-photon-1" cx="280" cy="60" r="6" fill="url(#ps-photon-grad)" stroke="#fef9c3" stroke-width="1" aria-hidden="true" />
+    <circle id="ps-photon-2" cx="350" cy="60" r="6" fill="url(#ps-photon-grad)" stroke="#fef9c3" stroke-width="1" aria-hidden="true" />
+    <circle id="ps-photon-3" cx="420" cy="60" r="6" fill="url(#ps-photon-grad)" stroke="#fef9c3" stroke-width="1" aria-hidden="true" />
+    <circle id="ps-photon-4" cx="490" cy="60" r="6" fill="url(#ps-photon-grad)" stroke="#fef9c3" stroke-width="1" aria-hidden="true" />
+    <circle id="ps-photon-5" cx="560" cy="60" r="6" fill="url(#ps-photon-grad)" stroke="#fef9c3" stroke-width="1" aria-hidden="true" />
+  </g>
+
+  <!-- Interactive Anatomical Inspector Bar (Bottom Dock) -->
+  <g transform="translate(18, 396)" font-family="system-ui, -apple-system, sans-serif">
+    <rect width="764" height="74" rx="12" fill="#0f172a" fill-opacity="0.95" stroke="#1e293b" stroke-width="1.5" />
+    <!-- 4 Interactive Zone Tabs -->
+    <g id="ps-tab-1" style="cursor: pointer;" role="button" tabindex="0" aria-label="Solar Photons">
+      <rect id="ps-tab-bg-1" x="10" y="8" width="178" height="24" rx="6" fill="#065f46" stroke="#34d399" stroke-width="1.2" />
+      <text x="99" y="24" fill="#ecfdf5" font-size="11" font-weight="800" text-anchor="middle">1 · Light &amp; Photons</text>
+    </g>
+    <g id="ps-tab-2" style="cursor: pointer;" role="button" tabindex="0" aria-label="Chloroplasts">
+      <rect id="ps-tab-bg-2" x="198" y="8" width="178" height="24" rx="6" fill="#1e293b" stroke="#334155" stroke-width="1.2" />
+      <text x="287" y="24" fill="#cbd5e1" font-size="11" font-weight="800" text-anchor="middle">2 · Chloroplasts</text>
+    </g>
+    <g id="ps-tab-3" style="cursor: pointer;" role="button" tabindex="0" aria-label="Stomata Gas Exchange">
+      <rect id="ps-tab-bg-3" x="386" y="8" width="178" height="24" rx="6" fill="#1e293b" stroke="#334155" stroke-width="1.2" />
+      <text x="475" y="24" fill="#cbd5e1" font-size="11" font-weight="800" text-anchor="middle">3 · Stomata Pores</text>
+    </g>
+    <g id="ps-tab-4" style="cursor: pointer;" role="button" tabindex="0" aria-label="Xylem and Phloem">
+      <rect id="ps-tab-bg-4" x="574" y="8" width="180" height="24" rx="6" fill="#1e293b" stroke="#334155" stroke-width="1.2" />
+      <text x="664" y="24" fill="#cbd5e1" font-size="11" font-weight="800" text-anchor="middle">4 · Xylem &amp; Phloem</text>
+    </g>
+
+    <!-- Live Inspector Description -->
+    <text id="ps-stage-title" x="16" y="50" fill="#4ade80" font-size="12" font-weight="800">1. Solar Photons — Endothermic Activation Energy</text>
+    <text id="ps-stage-desc" x="16" y="65" fill="#cbd5e1" font-size="11" font-weight="600">Sunlight streams onto the leaf cuticle; chlorophyll absorbs red &amp; blue light to split H₂O molecules.</text>
   </g>
 </svg>

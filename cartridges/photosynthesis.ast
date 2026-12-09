@@ -1,62 +1,109 @@
 ;; Cartridge: Photosynthesis: The Green Solar Engine (photosynthesis)
 ;; Stage: KS3 BIOLOGY | Mode: Slide | Skills: declarative-gestures
-;; Remix: vars=[sunlight, co2Ppm] | checkpoints=1 | zero-js .astb compatible
-(:scene :id "photosynthesis" :type "Slide" :oak-id "OAK-KS3-SCI-004" :title "Photosynthesis: The Green Solar Engine" :stage "KS3 BIOLOGY" :duration 10.0
+;; Remix: vars=[sunlight, co2Ppm, activePart] | checkpoints=3 | zero-js .astb compatible
+(:scene :id "photosynthesis" :type "Slide" :oak-id "OAK-KS3-SCI-004" :title "Photosynthesis: The Green Solar Engine" :stage "KS3 BIOLOGY" :duration 12.0
   (:vars (
     (:var :name "sunlight" :val 85 :min 10 :max 100 :step 5 :unit "%" :label "Solar Light Intensity")
     (:var :name "co2Ppm" :val 400 :min 150 :max 1000 :step 25 :unit "ppm" :label "Atmospheric CO2")
+    (:var :name "activePart" :val 1 :min 1 :max 4 :step 1 :label "Anatomical Focus (1-4)")
   ))
   (:inputs (
-    (:slider :var "sunlight" :label "Solar Light Flux" :min 10 :max 100 :step 5)
-    (:slider :var "co2Ppm" :label "Carbon Dioxide Level" :min 150 :max 1000 :step 25)
+    (:slider :var "sunlight" :label "Solar Light Flux (%)" :min 10 :max 100 :step 5)
+    (:slider :var "co2Ppm" :label "Carbon Dioxide Level (ppm)" :min 150 :max 1000 :step 25)
   ))
   (:computed (
-    (:name "glucoseYield" :expr "(fixed (* sunlight (/ co2Ppm 400) 0.12) 1)")
-    (:name "o2Emission" :expr "(fixed (* sunlight 0.15) 1)")
+    (:name "lightFactor" :expr "(/ sunlight 100)")
+    (:name "co2Factor" :expr "(clamp (/ co2Ppm 400) 0.25 1.5)")
+    (:name "rateFactor" :expr "(min (/ sunlight 100) (clamp (/ co2Ppm 400) 0.25 1.3))")
+    (:name "glucoseYield" :expr "(fixed (* (min (/ sunlight 100) (clamp (/ co2Ppm 400) 0.25 1.3)) 12.0) 1)")
+    (:name "o2Emission" :expr "(fixed (* (min (/ sunlight 100) (clamp (/ co2Ppm 400) 0.25 1.3)) 15.0) 1)")
   ))
   (:gestures (
-    (:draggable :target "#ps-photon-0" :axis "y" :min 20 :max 220)
+    (:draggable :target "#ps-photon-0" :axis "y" :min 55 :max 230)
+    (:clickable :target "#ps-sun-engine" :set-var "activePart" :val 1)
+    (:clickable :target "#ps-chloroplasts" :set-var "activePart" :val 2)
+    (:clickable :target "#ps-stomata-zone" :set-var "activePart" :val 3)
+    (:clickable :target "#ps-xylem-zone" :set-var "activePart" :val 4)
+    (:clickable :target "#ps-tab-1" :set-var "activePart" :val 1)
+    (:clickable :target "#ps-tab-2" :set-var "activePart" :val 2)
+    (:clickable :target "#ps-tab-3" :set-var "activePart" :val 3)
+    (:clickable :target "#ps-tab-4" :set-var "activePart" :val 4)
+    (:key :code "ArrowRight" :step-var "activePart" :delta 1 :min 1 :max 4)
+    (:key :code "ArrowLeft" :step-var "activePart" :delta -1 :min 1 :max 4)
+    (:key :code "1" :set-var "activePart" :val 1)
+    (:key :code "2" :set-var "activePart" :val 2)
+    (:key :code "3" :set-var "activePart" :val 3)
+    (:key :code "4" :set-var "activePart" :val 4)
   ))
   (:subtitles (
-    (:start 0.00 :end 0.40 :en "The plant leaf absorbs sunlight, water from veins, and carbon dioxide from air." :es "La hoja de la planta absorbe luz solar, agua de las venas y dióxido de carbono del aire.")
-    (:start 0.40 :end 0.75 :en "Inside chloroplasts, chlorophyll traps light photons to power the chemical synthesis." :es "Dentro de los cloroplastos, la clorofila atrapa fotones para impulsar la síntesis química.")
-    (:start 0.75 :end 1.00 :en "The equation: 6CO2 + 6H2O + Light makes Glucose (energy) and releases Oxygen!" :es "Ecuación: 6CO2 + 6H2O + Luz produce Glucosa (energía) y libera Oxígeno.")
+    (:start 0.00 :end 0.35 :en "The plant leaf absorbs sunlight, water from xylem veins, and carbon dioxide through tiny stomata." :es "La hoja absorbe luz solar, agua por el xilema y dióxido de carbono por los estomas.")
+    (:start 0.35 :end 0.70 :en "Inside chloroplasts, green chlorophyll traps light photons to split water and build glucose." :es "Dentro de los cloroplastos, la clorofila atrapa fotones para dividir el agua y crear glucosa.")
+    (:start 0.70 :end 1.00 :en "6CO2 + 6H2O + Light makes Glucose (C6H12O6) for energy and releases Oxygen (6O2)!" :es "¡6CO2 + 6H2O + Luz produce Glucosa (C6H12O6) y libera Oxígeno (6O2)!")
   ))
   (:keyframes (
-    (:t 0.00 :title "Phase 1: Reactant Influx" :rule "Leaves absorb Water (H2O) through roots and Carbon Dioxide (CO2) through stomata.")
-    (:t 0.40 :title "Phase 2: Light Absorption" :rule "Chlorophyll in chloroplasts absorbs light energy to split water molecules.")
-    (:t 0.75 :title "Phase 3: Glucose Synthesis" :rule "Chemical rearrangement produces Glucose (C6H12O6) for plant food.")
-    (:t 1.00 :title "Phase 4: Oxygen Release" :rule "Oxygen (O2) is released as a vital by-product through stomatal pores.")
+    (:t 0.00 :title "Phase 1: Reactant Influx" :rule "Leaves absorb Water (H2O) through roots/xylem and Carbon Dioxide (CO2) through stomata.")
+    (:t 0.35 :title "Phase 2: Light Absorption" :rule "Chlorophyll in chloroplasts absorbs light energy to split water molecules.")
+    (:t 0.70 :title "Phase 3: Glucose Synthesis" :rule "Chemical rearrangement produces Glucose (C6H12O6) for plant growth and starch storage.")
+    (:t 1.00 :title "Phase 4: Oxygen Release" :rule "Oxygen (O2) diffuses out through stomatal pores as an essential by-product.")
   ))
   (:interactive (
-    (:checkpoint :t 0.74
+    (:checkpoint :t 0.35
       :prompt "What are the two primary chemical products generated during photosynthesis?"
       :options ("Glucose (sugar) and Oxygen gas (O2)" "Carbon Dioxide and Water" "Nitrogen and Methane" "Starch and Carbon Monoxide")
       :answer 0
-      :explanation "The photosynthetic equation is 6CO2 + 6H2O + Light Energy ➔ C6H12O6 (glucose) + 6O2 (oxygen).")
+      :explanation "The balanced equation is 6CO2 + 6H2O + Light Energy ➔ C6H12O6 (glucose) + 6O2 (oxygen).")
+    (:checkpoint :t 0.68
+      :prompt "If sunlight is turned up to 100% but CO2 is kept very low (150 ppm), why does glucose yield stay low?"
+      :options ("CO2 acts as a limiting factor capping the reaction rate" "Chlorophyll turns blue and stops absorbing light" "Water freezes inside the xylem vessels" "Oxygen blocks the Sun from reaching the leaf")
+      :answer 0
+      :explanation "In photosynthesis, the overall rate is restricted by whichever essential factor (light intensity, CO2 concentration, or temperature) is in shortest supply.")
+    (:checkpoint :t 0.96
+      :prompt "Through which microscopic pores on the underside of the leaf does CO2 enter and O2 exit?"
+      :options ("Stomata (controlled by guard cells)" "Root hairs" "Xylem vessels" "Waxy cuticle")
+      :answer 0
+      :explanation "Stomata are tiny pores flanked by guard cells that open in daylight to allow CO2 diffusion in and O2 release out.")
   ))
   (:bindings (
-    ;; 1. Illustrator Trim Paths: Vascular Veins draw-on as water circulates from roots
-    (:target "#ps-veins" :attr "stroke-dashoffset" :expr "(fixed (* 1205 (- 1 (smoothstep 0.02 0.40 t))) 1)")
+    ;; 1. Vascular Veins draw-on as water circulates from roots
+    (:target "#ps-veins" :attr "stroke-dashoffset" :expr "(fixed (* 1205 (- 1 (smoothstep 0.02 0.36 t))) 1)")
 
-    ;; 2. Local Pivot Rotation: Coronal Solar Flare Rays rotate around Sun's center
-    (:target "#ps-sun-rays" :attr "transform" :expr "(rotate (* t 180) 0 0)")
+    ;; 2. Solar Flare Rays rotate & scale with live sunlight slider
+    (:target "#ps-sun-rays" :attr "transform" :expr "(str 'rotate(' (fixed (* t 180) 1) ') scale(' (fixed (+ 0.75 (* (/ sunlight 100) 0.4)) 3) ')')")
+    (:target "#ps-sun-glow" :attr "r" :expr "(fixed (+ 32 (* (/ sunlight 100) 24) (* 4 (sin (* t 12)))) 1)")
+    (:target "#ps-sun-glow" :attr "opacity" :expr "(fixed (+ 0.35 (* (/ sunlight 100) 0.62)) 2)")
 
-    ;; 3. Vector Radial Lighting: Sun corona expands and pulses with solar irradiance
-    (:target "#ps-sun-glow" :attr "r" :expr "(fixed (+ 45 (* 5 (sin (* t 12)))) 1)")
+    ;; 3. Chloroplast luminescence reacts to limiting factor (both sunlight & CO2)
+    (:target "#ps-chloroplasts" :attr "opacity" :expr "(fixed (+ 0.25 (* 0.72 (min (/ sunlight 100) (clamp (/ co2Ppm 400) 0.25 1.1)) (+ 0.88 (* 0.12 (sin (* t 14)))))) 2)")
 
-    ;; 4. Atmospheric Organelle Luminescence: Chloroplasts excite as photons strike
-    (:target "#ps-chloroplasts" :attr "opacity" :expr "(fixed (+ 0.35 (* 0.45 (smoothstep 0.15 0.45 t) (+ 0.85 (* 0.15 (sin (* t 16)))))) 2)")
+    ;; 4. Leaf perimeter vitality responds to activePart & rate
+    (:target "#ps-leaf" :attr "stroke" :expr "(morph-color '#22c55e' '#86efac' (+ 0.5 (* 0.5 (sin (* t 8)))))")
 
-    ;; 5. Living Vector Metabolic Color Morph: Leaf perimeter pulses with chlorophyll vitality
-    (:target "#ps-leaf" :attr "stroke" :expr "(morph-color '#4ade80' '#86efac' (+ 0.5 (* 0.5 (sin (* t 8)))))")
+    ;; 5. Streaming Light Photons: speed and brightness driven by sunlight slider
+    (:target "#ps-photons" :attr "opacity" :expr "(fixed (+ 0.22 (* (/ sunlight 100) 0.78)) 2)")
+    (:target "#ps-photon-0" :attr "cy" :expr "(+ 56 (* (% (+ (* t (+ 0.8 (* (/ sunlight 100) 2.2))) (/ 0 6)) 1) 170))")
+    (:target "#ps-photon-1" :attr "cy" :expr "(+ 56 (* (% (+ (* t (+ 0.8 (* (/ sunlight 100) 2.2))) (/ 1 6)) 1) 170))")
+    (:target "#ps-photon-2" :attr "cy" :expr "(+ 56 (* (% (+ (* t (+ 0.8 (* (/ sunlight 100) 2.2))) (/ 2 6)) 1) 170))")
+    (:target "#ps-photon-3" :attr "cy" :expr "(+ 56 (* (% (+ (* t (+ 0.8 (* (/ sunlight 100) 2.2))) (/ 3 6)) 1) 170))")
+    (:target "#ps-photon-4" :attr "cy" :expr "(+ 56 (* (% (+ (* t (+ 0.8 (* (/ sunlight 100) 2.2))) (/ 4 6)) 1) 170))")
+    (:target "#ps-photon-5" :attr "cy" :expr "(+ 56 (* (% (+ (* t (+ 0.8 (* (/ sunlight 100) 2.2))) (/ 5 6)) 1) 170))")
 
-    ;; 6. Streaming Light Photons: Dynamic trajectory into mesophyll thylakoids
-    (:target "#ps-photon-0" :attr "cy" :expr "(+ 30 (* (% (+ (* t 2) (/ 0 6)) 1) 180))")
-    (:target "#ps-photon-1" :attr "cy" :expr "(+ 30 (* (% (+ (* t 2) (/ 1 6)) 1) 180))")
-    (:target "#ps-photon-2" :attr "cy" :expr "(+ 30 (* (% (+ (* t 2) (/ 2 6)) 1) 180))")
-    (:target "#ps-photon-3" :attr "cy" :expr "(+ 30 (* (% (+ (* t 2) (/ 3 6)) 1) 180))")
-    (:target "#ps-photon-4" :attr "cy" :expr "(+ 30 (* (% (+ (* t 2) (/ 4 6)) 1) 180))")
-    (:target "#ps-photon-5" :attr "cy" :expr "(+ 30 (* (% (+ (* t 2) (/ 5 6)) 1) 180))")
+    ;; 6. Live Yield & Limiting Factor Telemetry Readout
+    (:target "#ps-yield-readout" :attr "textContent" :expr "(str (fixed (* (min (/ sunlight 100) (clamp (/ co2Ppm 400) 0.25 1.3)) 12.0) 1) ' mg/h Sugar')")
+    (:target "#ps-o2-readout" :attr "textContent" :expr "(str 'O₂: ' (fixed (* (min (/ sunlight 100) (clamp (/ co2Ppm 400) 0.25 1.3)) 15.0) 1) ' mL/h')")
+    (:target "#ps-limit-badge" :attr "textContent" :expr "(cond (< sunlight 45) 'Limiting: Low Light' (< co2Ppm 300) 'Limiting: Low CO₂' true 'Optimal Rate')")
+    (:target "#ps-limit-badge" :attr "fill" :expr "(cond (< sunlight 45) '#facc15' (< co2Ppm 300) '#38bdf8' true '#4ade80')")
+
+    ;; 7. Interactive Bottom Inspector Tabs & Text
+    (:target "#ps-tab-bg-1" :attr "fill" :expr "(if (= (round activePart) 1) '#065f46' '#1e293b')")
+    (:target "#ps-tab-bg-2" :attr "fill" :expr "(if (= (round activePart) 2) '#065f46' '#1e293b')")
+    (:target "#ps-tab-bg-3" :attr "fill" :expr "(if (= (round activePart) 3) '#065f46' '#1e293b')")
+    (:target "#ps-tab-bg-4" :attr "fill" :expr "(if (= (round activePart) 4) '#065f46' '#1e293b')")
+    (:target "#ps-tab-bg-1" :attr "stroke" :expr "(if (= (round activePart) 1) '#34d399' '#334155')")
+    (:target "#ps-tab-bg-2" :attr "stroke" :expr "(if (= (round activePart) 2) '#34d399' '#334155')")
+    (:target "#ps-tab-bg-3" :attr "stroke" :expr "(if (= (round activePart) 3) '#34d399' '#334155')")
+    (:target "#ps-tab-bg-4" :attr "stroke" :expr "(if (= (round activePart) 4) '#34d399' '#334155')")
+
+    (:target "#ps-stage-title" :attr "textContent" :expr "(cond (= (round activePart) 1) '1. Solar Photons — Endothermic Activation Energy' (= (round activePart) 2) '2. Chloroplasts — Chlorophyll & Light-Driven Synthesis' (= (round activePart) 3) '3. Stomata — Guard Cells & Atmospheric Gas Exchange' true '4. Xylem & Phloem — Vascular Water & Glucose Transport')")
+    (:target "#ps-stage-desc" :attr "textContent" :expr "(cond (= (round activePart) 1) 'Sunlight streams onto the leaf cuticle; chlorophyll absorbs red & blue light to split H₂O molecules.' (= (round activePart) 2) 'Palisade mesophyll chloroplasts combine hydrogen from water with CO₂ to synthesize C₆H₁₂O₆ glucose.' (= (round activePart) 3) 'Microscopic pores on the underside open in daylight so CO₂ diffuses in and oxygen (O₂) exits.' true 'Xylem vessels draw H₂O up from roots while phloem tubes export glucose to power growth & respiration.')")
   ))
 )

@@ -1,45 +1,77 @@
 ;; Cartridge: Water Cycle: Continuous Earth Cycle (water-cycle)
 ;; Stage: KS2 GEOGRAPHY | Mode: Slide | Skills: declarative-gestures
-;; Remix: vars=[oceanTemp, cloudCover] | checkpoints=1 | zero-js .astb compatible
-(:scene :id "water-cycle" :type "Slide" :oak-id "OAK-KS2-GEO-001" :title "Water Cycle: Continuous Earth Cycle" :stage "KS2 GEOGRAPHY" :duration 10.0
+;; Remix: vars=[oceanTemp, cloudCover, focusStage] | checkpoints=3 | zero-js .astb compatible
+(:scene :id "water-cycle" :type "Slide" :oak-id "OAK-KS2-GEO-001" :title "Water Cycle: Continuous Earth Cycle" :stage "KS2 GEOGRAPHY" :duration 12.0
   (:vars (
     (:var :name "oceanTemp" :val 24 :min 10 :max 40 :step 1 :unit "°C" :label "Sea Surface Temp")
     (:var :name "cloudCover" :val 70 :min 10 :max 100 :step 5 :unit "%" :label "Cloud Density")
+    (:var :name "focusStage" :val 1 :min 1 :max 5 :step 1 :label "Cycle Stage Focus (1-5)")
   ))
   (:inputs (
-    (:slider :var "oceanTemp" :label "Ocean Heat Index" :min 10 :max 40 :step 1)
-    (:slider :var "cloudCover" :label "Cloud Condensation" :min 10 :max 100 :step 5)
+    (:slider :var "oceanTemp" :label "Ocean Heat Index (°C)" :min 10 :max 40 :step 1)
+    (:slider :var "cloudCover" :label "Cloud Condensation (%)" :min 10 :max 100 :step 5)
   ))
   (:computed (
     (:name "rainfallRate" :expr "(fixed (* oceanTemp 0.15 (/ cloudCover 50)) 1)")
   ))
   (:gestures (
     (:draggable :target "#wc-vapor-0" :axis "y" :min 140 :max 350)
+    (:clickable :target "#wc-sun-group" :set-var "focusStage" :val 1)
+    (:clickable :target "#wc-ocean-group" :set-var "focusStage" :val 1)
+    (:clickable :target "#wc-stage-evap" :set-var "focusStage" :val 1)
+    (:clickable :target "#wc-cloud-group" :set-var "focusStage" :val 2)
+    (:clickable :target "#wc-stage-cond" :set-var "focusStage" :val 2)
+    (:clickable :target "#wc-stage-precip" :set-var "focusStage" :val 3)
+    (:clickable :target "#wc-river-group" :set-var "focusStage" :val 4)
+    (:clickable :target "#wc-stage-runoff" :set-var "focusStage" :val 4)
+    (:clickable :target "#wc-aquifer-zone" :set-var "focusStage" :val 5)
+    (:clickable :target "#wc-tab-1" :set-var "focusStage" :val 1)
+    (:clickable :target "#wc-tab-2" :set-var "focusStage" :val 2)
+    (:clickable :target "#wc-tab-3" :set-var "focusStage" :val 3)
+    (:clickable :target "#wc-tab-4" :set-var "focusStage" :val 4)
+    (:clickable :target "#wc-tab-5" :set-var "focusStage" :val 5)
+    (:key :code "ArrowRight" :step-var "focusStage" :delta 1 :min 1 :max 5)
+    (:key :code "ArrowLeft" :step-var "focusStage" :delta -1 :min 1 :max 5)
+    (:key :code "1" :set-var "focusStage" :val 1)
+    (:key :code "2" :set-var "focusStage" :val 2)
+    (:key :code "3" :set-var "focusStage" :val 3)
+    (:key :code "4" :set-var "focusStage" :val 4)
+    (:key :code "5" :set-var "focusStage" :val 5)
   ))
   (:subtitles (
-    (:start 0.00 :end 0.35 :en "Solar energy heats water surfaces, causing evaporation into rising gas molecules." :es "La energía solar calienta el agua provocando la evaporación en moléculas de gas.")
-    (:start 0.35 :end 0.70 :en "As vapor climbs into cold upper air, it condenses into visible fluffy clouds." :es "Al subir al aire frío, el vapor se condensa en nubes esponjosas.")
-    (:start 0.70 :end 1.00 :en "When droplets become too heavy, gravity pulls them down as precipitation." :es "Cuando las gotas son pesadas, la gravedad las hace caer en precipitación.")
+    (:start 0.00 :end 0.35 :en "Solar energy heats ocean surfaces, causing evaporation into rising invisible water vapor." :es "La energía solar calienta los océanos provocando la evaporación en vapor invisible.")
+    (:start 0.35 :end 0.70 :en "As vapor climbs into cold upper air, it condenses into visible droplets forming clouds." :es "Al subir al aire frío, el vapor se condensa en gotitas formando nubes.")
+    (:start 0.70 :end 1.00 :en "Gravity pulls heavy droplets down as precipitation, returning via rivers and underground aquifers." :es "La gravedad atrae la precipitación, regresando por ríos y acuíferos subterráneos.")
   ))
   (:keyframes (
     (:t 0.00 :title "Solar Heating & Evaporation" :rule "Sun warms ocean water, converting liquid into invisible water vapor.")
     (:t 0.35 :title "Atmospheric Condensation" :rule "Rising vapor cools and condenses into cloud water droplets.")
-    (:t 0.70 :title "Precipitation" :rule "Heavy clouds release moisture as rain, sleet, or snow.")
-    (:t 1.00 :title "Runoff & Collection" :rule "Rivers carry precipitation back to oceans, completing the closed cycle.")
+    (:t 0.70 :title "Precipitation" :rule "Heavy clouds release moisture as rain, sleet, hail, or snow.")
+    (:t 1.00 :title "Runoff & Aquifer Infiltration" :rule "Rivers and porous rock aquifers carry water back to the ocean, completing the closed cycle.")
   ))
   (:interactive (
+    (:checkpoint :t 0.30
+      :prompt "What primary energy source drives evaporation from Earth's oceans, lakes, and rivers?"
+      :options ("Solar heat energy from the Sun" "Earth's magnetic field" "Tidal pull from Jupiter" "Underground volcanic wind")
+      :answer 0
+      :explanation "Solar radiation warms liquid water at the surface, giving water molecules enough energy to escape into the air as water vapor.")
     (:checkpoint :t 0.65
       :prompt "What state change occurs when rising invisible water vapor cools in the upper atmosphere to form clouds?"
       :options ("Condensation (gas to liquid droplets)" "Evaporation" "Sublimation" "Freezing directly to rock")
       :answer 0
       :explanation "Condensation occurs as warm water vapor rises, expands, and cools, changing from a gas into tiny suspended liquid droplets that form clouds.")
+    (:checkpoint :t 0.95
+      :prompt "What happens when rainwater soaks slowly through porous soil and permeable rock to recharge underground aquifers?"
+      :options ("Infiltration and percolation" "Evaporation" "Condensation" "Solar radiation")
+      :answer 0
+      :explanation "Infiltration and percolation move rainwater down into subterranean aquifers, storing fresh groundwater that slowly feeds springs, rivers, and oceans.")
   ))
   (:bindings (
-    ;; Flash-style living solar corona, rays & thermal glow driven by oceanTemp
+    ;; Living solar corona, rays & thermal glow driven by oceanTemp
     (:target "#wc-sun-rays" :attr "transform" :expr "(str 'rotate(' (fixed (* t 90) 1) ') scale(' (fixed (+ 0.88 (* (- oceanTemp 10) 0.008) (* (sin (* t 12.566)) 0.03)) 3) ')')")
     (:target "#wc-sun-halo-ring" :attr "opacity" :expr "(fixed (+ 0.45 (* (/ (- oceanTemp 10) 30) 0.5)) 2)")
 
-    ;; Volumetric cloud squash-stretch drift & storm darkening driven by cloudCover
+    ;; Volumetric cloud drift & storm darkening driven by cloudCover
     (:target "#wc-cloud-group" :attr "transform" :expr "(str 'translate(' (fixed (* (sin (* t 6.283)) 14) 1) ',' (fixed (* (cos (* t 6.283)) 3.5) 1) ')')")
     (:target "#wc-cloud-storm-tint" :attr "opacity" :expr "(fixed (+ 0.06 (* (/ cloudCover 100) 0.62)) 2)")
 
@@ -51,7 +83,7 @@
     ;; Live telemetry readout synced to sliders
     (:target "#wc-rainfall-readout" :attr "textContent" :expr "(str (round oceanTemp) '°C · ' (round cloudCover) '% Cloud · ' (fixed (* oceanTemp 0.15 (/ cloudCover 50)) 1) ' mm/h')")
 
-    ;; Rising evaporation vapor orbs (speed scales with oceanTemp)
+    ;; Rising evaporation vapor orbs
     (:target "#wc-vapor-0" :attr "cy" :expr "(- 336 (* (% (+ (* t (+ 1.4 (* oceanTemp 0.04))) (/ 0 6)) 1) 165))")
     (:target "#wc-vapor-1" :attr "cy" :expr "(- 336 (* (% (+ (* t (+ 1.4 (* oceanTemp 0.04))) (/ 1 6)) 1) 165))")
     (:target "#wc-vapor-2" :attr "cy" :expr "(- 336 (* (% (+ (* t (+ 1.4 (* oceanTemp 0.04))) (/ 2 6)) 1) 165))")
@@ -59,22 +91,36 @@
     (:target "#wc-vapor-4" :attr "cy" :expr "(- 336 (* (% (+ (* t (+ 1.4 (* oceanTemp 0.04))) (/ 4 6)) 1) 165))")
     (:target "#wc-vapor-5" :attr "cy" :expr "(- 336 (* (% (+ (* t (+ 1.4 (* oceanTemp 0.04))) (/ 5 6)) 1) 165))")
 
-    ;; Falling glossy precipitation teardrops (intensity scales with cloudCover)
-    (:target "#wc-rain-0" :attr "opacity" :expr "(if (> t 0.42) (fixed (+ 0.35 (* (/ cloudCover 100) 0.65)) 2) 0)")
+    ;; Falling glossy precipitation teardrops
+    (:target "#wc-rain-0" :attr "opacity" :expr "(if (> t 0.35) (fixed (+ 0.35 (* (/ cloudCover 100) 0.65)) 2) 0)")
     (:target "#wc-rain-0" :attr "transform" :expr "(str 'translate(320,' (fixed (+ 182 (* (% (+ (* t 3) (/ 0 8)) 1) 138)) 1) ')')")
-    (:target "#wc-rain-1" :attr "opacity" :expr "(if (> t 0.42) (fixed (+ 0.35 (* (/ cloudCover 100) 0.65)) 2) 0)")
+    (:target "#wc-rain-1" :attr "opacity" :expr "(if (> t 0.35) (fixed (+ 0.35 (* (/ cloudCover 100) 0.65)) 2) 0)")
     (:target "#wc-rain-1" :attr "transform" :expr "(str 'translate(345,' (fixed (+ 182 (* (% (+ (* t 3) (/ 1 8)) 1) 138)) 1) ')')")
-    (:target "#wc-rain-2" :attr "opacity" :expr "(if (> t 0.42) (fixed (+ 0.35 (* (/ cloudCover 100) 0.65)) 2) 0)")
+    (:target "#wc-rain-2" :attr "opacity" :expr "(if (> t 0.35) (fixed (+ 0.35 (* (/ cloudCover 100) 0.65)) 2) 0)")
     (:target "#wc-rain-2" :attr "transform" :expr "(str 'translate(370,' (fixed (+ 182 (* (% (+ (* t 3) (/ 2 8)) 1) 138)) 1) ')')")
-    (:target "#wc-rain-3" :attr "opacity" :expr "(if (> t 0.42) (fixed (+ 0.35 (* (/ cloudCover 100) 0.65)) 2) 0)")
+    (:target "#wc-rain-3" :attr "opacity" :expr "(if (> t 0.35) (fixed (+ 0.35 (* (/ cloudCover 100) 0.65)) 2) 0)")
     (:target "#wc-rain-3" :attr "transform" :expr "(str 'translate(395,' (fixed (+ 182 (* (% (+ (* t 3) (/ 3 8)) 1) 138)) 1) ')')")
-    (:target "#wc-rain-4" :attr "opacity" :expr "(if (> t 0.42) (fixed (+ 0.35 (* (/ cloudCover 100) 0.65)) 2) 0)")
+    (:target "#wc-rain-4" :attr "opacity" :expr "(if (> t 0.35) (fixed (+ 0.35 (* (/ cloudCover 100) 0.65)) 2) 0)")
     (:target "#wc-rain-4" :attr "transform" :expr "(str 'translate(420,' (fixed (+ 182 (* (% (+ (* t 3) (/ 4 8)) 1) 138)) 1) ')')")
-    (:target "#wc-rain-5" :attr "opacity" :expr "(if (> t 0.42) (fixed (+ 0.35 (* (/ cloudCover 100) 0.65)) 2) 0)")
+    (:target "#wc-rain-5" :attr "opacity" :expr "(if (> t 0.35) (fixed (+ 0.35 (* (/ cloudCover 100) 0.65)) 2) 0)")
     (:target "#wc-rain-5" :attr "transform" :expr "(str 'translate(445,' (fixed (+ 182 (* (% (+ (* t 3) (/ 5 8)) 1) 138)) 1) ')')")
-    (:target "#wc-rain-6" :attr "opacity" :expr "(if (> t 0.42) (fixed (+ 0.35 (* (/ cloudCover 100) 0.65)) 2) 0)")
+    (:target "#wc-rain-6" :attr "opacity" :expr "(if (> t 0.35) (fixed (+ 0.35 (* (/ cloudCover 100) 0.65)) 2) 0)")
     (:target "#wc-rain-6" :attr "transform" :expr "(str 'translate(470,' (fixed (+ 182 (* (% (+ (* t 3) (/ 6 8)) 1) 138)) 1) ')')")
-    (:target "#wc-rain-7" :attr "opacity" :expr "(if (> t 0.42) (fixed (+ 0.35 (* (/ cloudCover 100) 0.65)) 2) 0)")
+    (:target "#wc-rain-7" :attr "opacity" :expr "(if (> t 0.35) (fixed (+ 0.35 (* (/ cloudCover 100) 0.65)) 2) 0)")
     (:target "#wc-rain-7" :attr "transform" :expr "(str 'translate(495,' (fixed (+ 182 (* (% (+ (* t 3) (/ 7 8)) 1) 138)) 1) ')')")
+
+    ;; Interactive stage badge highlights & bottom inspector bar
+    (:target "#wc-badge-1" :attr "stroke" :expr "(if (= (round focusStage) 1) '#38bdf8' '#475569')")
+    (:target "#wc-badge-2" :attr "stroke" :expr "(if (= (round focusStage) 2) '#f8fafc' '#475569')")
+    (:target "#wc-badge-3" :attr "stroke" :expr "(if (= (round focusStage) 3) '#60a5fa' '#475569')")
+    (:target "#wc-badge-4" :attr "stroke" :expr "(if (= (round focusStage) 4) '#34d399' '#475569')")
+    (:target "#wc-tab-bg-1" :attr "fill" :expr "(if (= (round focusStage) 1) '#0369a1' '#1e293b')")
+    (:target "#wc-tab-bg-2" :attr "fill" :expr "(if (= (round focusStage) 2) '#0369a1' '#1e293b')")
+    (:target "#wc-tab-bg-3" :attr "fill" :expr "(if (= (round focusStage) 3) '#0369a1' '#1e293b')")
+    (:target "#wc-tab-bg-4" :attr "fill" :expr "(if (= (round focusStage) 4) '#0369a1' '#1e293b')")
+    (:target "#wc-tab-bg-5" :attr "fill" :expr "(if (= (round focusStage) 5) '#0369a1' '#1e293b')")
+
+    (:target "#wc-stage-title" :attr "textContent" :expr "(cond (= (round focusStage) 1) '1. Evaporation & Transpiration — Powered by Solar Energy' (= (round focusStage) 2) '2. Condensation — Cooling Vapor Forms Clouds' (= (round focusStage) 3) '3. Precipitation — Rain, Sleet, Hail & Snow' (= (round focusStage) 4) '4. Surface Runoff — Mountain Streams & Rivers' true '5. Infiltration & Subterranean Aquifer — Groundwater Storage')")
+    (:target "#wc-stage-desc" :attr "textContent" :expr "(cond (= (round focusStage) 1) 'Warmth from the Sun turns ocean water (and leaf moisture via transpiration) into rising invisible water vapor.' (= (round focusStage) 2) 'As warm vapor rises into colder upper air, it cools and condenses around dust specks into cloud droplets.' (= (round focusStage) 3) 'When droplets merge and grow too heavy for air currents, gravity pulls them to Earth as rain or snow.' (= (round focusStage) 4) 'Gravity channels snowmelt and rainwater down mountain slopes into streams and rivers bound for the sea.' true 'Rainwater percolates through porous soil and permeable bedrock, recharging underground aquifers.')")
   ))
 )

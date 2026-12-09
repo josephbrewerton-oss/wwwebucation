@@ -3,7 +3,7 @@
 ;; Zero-Alloc Linear WASM Registry
 (:manifest
   :registry "Cartridge Bytecode Registry"
-  :count 84
+  :count 88
   (:cartridges (
     (:cartridge
       :id "acid-alkali-titration"
@@ -505,6 +505,14 @@
       :bytecode "bytecode/reader-cake-lake.astb")
 
     (:cartridge
+      :id "reader-cloud-owl"
+      :type "Slide"
+      :title "Decodable Book 7: The Cloud Owl (Level 7 · Phase 5 Diphthongs & Fluency)"
+      :stage "EYFS/KS1 PHONICS"
+      :oak-id "OAK-KS1-ENG-R07"
+      :bytecode "bytecode/reader-cloud-owl.astb")
+
+    (:cartridge
       :id "reader-frog-log"
       :type "Slide"
       :title "Decodable Book 4: The Frog on a Log (Level 4 · Consonant Blends)"
@@ -535,6 +543,22 @@
       :stage "EYFS/KS1 PHONICS"
       :oak-id "OAK-KS1-ENG-R03"
       :bytecode "bytecode/reader-ship-rain.astb")
+
+    (:cartridge
+      :id "reader-star-train"
+      :type "Slide"
+      :title "Decodable Book 6: The Star Train (Level 6 · Phase 4–5 Digraphs & Trigraphs)"
+      :stage "EYFS/KS1 PHONICS"
+      :oak-id "OAK-KS1-ENG-R06"
+      :bytecode "bytecode/reader-star-train.astb")
+
+    (:cartridge
+      :id "river-landforms"
+      :type "Slide"
+      :title "River Course & Landforms: Source to Estuary"
+      :stage "KS2/KS3 GEOGRAPHY"
+      :oak-id "OAK-KS3-GEO-002"
+      :bytecode "bytecode/river-landforms.astb")
 
     (:cartridge
       :id "rosary-mysteries"
@@ -631,6 +655,14 @@
       :stage "CATHOLIC LIFE"
       :oak-id "OAK-KS2-RE-006"
       :bytecode "bytecode/triduum-easter.astb")
+
+    (:cartridge
+      :id "tudor-timeline"
+      :type "Slide"
+      :title "Tudor Britain & The Reformation (1485–1603)"
+      :stage "KS2/KS3 HISTORY"
+      :oak-id "OAK-KS3-HIS-001"
+      :bytecode "bytecode/tudor-timeline.astb")
 
     (:cartridge
       :id "vector-racing"
