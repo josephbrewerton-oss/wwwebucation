@@ -280,6 +280,8 @@
       this.displayConfig = this.initDisplayConfig();
       this.interactiveMode = this.displayConfig.showInteractiveCheckpoints !== false;
       this.completedCheckpoints = new Set();
+      this.assessmentResults = new Map();
+      this._assessmentSummaryShown = false;
       this.activeCheckpoint = null;
       this.minimizedCheckpoint = null;
       this.stepMode = false;
@@ -468,6 +470,19 @@
 
     triggerCheckpoint(checkpoint, index) {
       this._withCheckpoints('triggerCheckpoint', [checkpoint, index]);
+    }
+
+    remediateCheckpoint(index, checkpoint) {
+      this._withCheckpoints('remediateCheckpoint', [index, checkpoint]);
+    }
+
+    getAssessmentSummary() {
+      const _c = _getPlayerUICheckpoints();
+      return _c && typeof _c.getAssessmentSummary === 'function' ? _c.getAssessmentSummary.call(this) : null;
+    }
+
+    showAssessmentSummary(force = false) {
+      this._withCheckpoints('showAssessmentSummary', [force]);
     }
 
     updateGoalCheckpointProgress() {

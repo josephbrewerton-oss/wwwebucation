@@ -567,6 +567,229 @@ async function runTests() {
   const vecWasmBoot = bios.bootCartridge(binaryVecAstb);
   assert(vecWasmBoot.status === 0 && vecWasmBoot.manifest.length > 0 && vecWasmBoot.telemetry.linearMemoryBytes === WASM_MAX_BYTES, `448 KiB Everyman WASM BIOS booted binary vector .astb cleanly (status=${vecWasmBoot.status}, rows=${vecWasmBoot.manifest.length}, memory=${vecWasmBoot.telemetry.linearMemoryBytes} B)`);
 
+  // -------------------------------------------------------------------------
+  // Test 12: Generic :aimable, :drop-zone, Checkpoint Remediation & Summary
+  // -------------------------------------------------------------------------
+  console.log('\n12. Verifying :aimable, :drop-zone, Remediation Loops & Assessment Summary...');
+  const interactiveScenarioAst = `
+(:scene :id "generic-scenario-test" :title "Generic Practical Scenario" :stage "TRAINING" :duration 12.0 :type "Sim"
+  (:vars (
+    (:var :name "aim_angle" :val 0)
+    (:var :name "aim_dist" :val 0)
+    (:var :name "firing" :val 0)
+    (:var :name "on_target" :val 0)
+    (:var :name "coverage" :val 0)
+    (:var :name "dropped_zone" :val "")
+    (:var :name "hover_zone" :val "")
+    (:var :name "miss_count" :val 0)
+  ))
+  (:gestures (
+    (:aimable :target "#nozzle" :cx 100 :cy 100 :angle-var "aim_angle" :dist-var "aim_dist"
+      :angle-offset 0 :min -60 :max 60 :hold-var "firing" :release-val 0
+      :target-min -20 :target-max 20 :in-zone-var "on_target"
+      :sweep-var "coverage" :sweep-rate 1.5 :stage-aim true :track-hover true)
+    (:drop-zone :target "#item-token" :zones "#zone-a, #zone-b" :snap true :snap-radius 60
+      :return-on-miss true :hover-zone-var "hover_zone" :drop-var "dropped_zone"
+      :zone-attr "data-zone" :miss-var "miss_count" :miss-delta 1
+      :drop-tone "success" :miss-tone "error")
+    (:clickable :target "#btn-review" :action "remediate" :t 0.15 :play true)
+  ))
+  (:interactive :pass-mark 80 :summary true :require-all true
+    (:checkpoint :t 0.35 :title "Zone Placement" :topic "Classification"
+      :prompt "Which zone is correct?"
+      :options ("Zone A" "Zone B")
+      :answer 0
+      :explanation "Zone A matches the hazard class."
+      :rewind-to 0.10 :required true :auto-rewind false)
+    (:checkpoint :t 0.75 :title "Aim & Sweep Practical" :topic "Practical Control"
+      :prompt "Aim within target window and sweep across the base."
+      :pass-expr "on_target == 1 && coverage >= 50"
+      :hold-duration 1.5 :timeout 15 :rewind-to 0.45 :required true :auto-rewind true
+      :explanation "Sweep smoothly across the target band.")
+  )
+)
+`;
+  const scenAstb = compileAstTextToBytecode(interactiveScenarioAst);
+  const scenTs = decompileBytecodeToScene(scenAstb);
+  const parserJsCtx: any = { console, TextDecoder };
+  parserJsCtx.window = parserJsCtx;
+  parserJsCtx.globalThis = parserJsCtx;
+  vm.createContext(parserJsCtx);
+  vm.runInContext(fs.readFileSync(path.join(ROOT_DIR, 'static', 'player', 'ast-parser.js'), 'utf8'), parserJsCtx);
+  vm.runInContext(fs.readFileSync(path.join(ROOT_DIR, 'static', 'player', 'ast-bytecode-decoder.js'), 'utf8'), parserJsCtx);
+  const scenJsText = parserJsCtx.parseAst(interactiveScenarioAst);
+  const scenJsBin = parserJsCtx.decompileBytecode(scenAstb);
+
+  assert(
+    scenTs.assessment?.passMark === 80 && scenTs.assessment?.summary === true && scenTs.assessment?.requireAll === true &&
+    scenJsBin.assessment?.passMark === 80 && scenJsText.assessment?.passMark === 80,
+    'Scene-level assessment config (:pass-mark 80 :summary true :require-all true) matches across text parser, TS bytecode, and JS bytecode'
+  );
+  const cp0Ts = scenTs.checkpoints?.[0];
+  const cp1Ts = scenTs.checkpoints?.[1];
+  const cp0Js = scenJsBin.checkpoints?.[0];
+  const cp1Js = scenJsBin.checkpoints?.[1];
+  assert(
+    cp0Ts?.rewindTo === 0.1 && cp0Ts?.required === true && !cp0Ts?.autoRewind && cp0Ts?.topic === 'Classification' &&
+    cp1Ts?.timeout === 15 && cp1Ts?.rewindTo === 0.45 && cp1Ts?.autoRewind === true && cp1Ts?.topic === 'Practical Control' &&
+    cp0Js?.rewindTo === 0.1 && cp1Js?.timeout === 15 && scenJsText.interactive?.checkpoints?.[1]?.timeout === 15,
+    'Checkpoint remediation metadata (:rewind-to, :required, :auto-rewind, :topic, :timeout) round-trips cleanly across TS & JS'
+  );
+  const aimTs = scenTs.gestures?.find((g: any) => g.type === 'aimable');
+  const dropTs = scenTs.gestures?.find((g: any) => g.type === 'drop-zone');
+  const remTs = scenTs.gestures?.find((g: any) => g.action === 'remediate');
+  const aimJs = scenJsBin.gestures?.find((g: any) => g.type === 'aimable');
+  const dropJs = scenJsBin.gestures?.find((g: any) => g.type === 'drop-zone');
+  assert(
+    aimTs?.angleVar === 'aim_angle' && aimTs?.distVar === 'aim_dist' && aimTs?.targetMin === -20 && aimTs?.targetMax === 20 &&
+    aimTs?.inZoneVar === 'on_target' && aimTs?.sweepVar === 'coverage' && aimTs?.sweepRate === 1.5 && aimTs?.stageAim === true && aimTs?.trackHover === true &&
+    aimJs?.sweepVar === 'coverage' && aimJs?.inZoneVar === 'on_target',
+    ':aimable gesture with target window, sweep accumulation, and stageAim round-trips cleanly across TS & JS'
+  );
+  assert(
+    dropTs?.zones === '#zone-a, #zone-b' && dropTs?.snap === true && dropTs?.snapRadius === 60 &&
+    dropTs?.returnOnMiss === true && dropTs?.hoverZoneVar === 'hover_zone' && dropTs?.dropVar === 'dropped_zone' &&
+    dropTs?.zoneAttr === 'data-zone' && dropTs?.missVar === 'miss_count' && dropTs?.missDelta === 1 &&
+    dropJs?.zones === '#zone-a, #zone-b' && dropJs?.dropTone === 'success' && dropJs?.missTone === 'error' &&
+    remTs?.t === 0.15 && remTs?.play === true,
+    ':drop-zone gesture and :action "remediate" round-trip cleanly across TS & JS'
+  );
+  const scenBiosBoot = bios.bootCartridge(scenAstb);
+  assert(scenBiosBoot.status === 0, `448 KiB Everyman WASM BIOS boots scenario .astb with OP_SCENE_EXT metadata cleanly (status=${scenBiosBoot.status})`);
+
+  // Runtime unit check for :aimable, :drop-zone, :action "remediate", and assessment summary/remediation
+  const rtCtx: any = { console, setTimeout, clearTimeout };
+  rtCtx.window = rtCtx;
+  rtCtx.globalThis = rtCtx;
+  vm.createContext(rtCtx);
+  vm.runInContext(fs.readFileSync(path.join(ROOT_DIR, 'static', 'player', 'site-gestures-profile.js'), 'utf8'), rtCtx);
+  vm.runInContext(fs.readFileSync(path.join(ROOT_DIR, 'static', 'player', 'site-gestures-actions.js'), 'utf8'), rtCtx);
+  vm.runInContext(fs.readFileSync(path.join(ROOT_DIR, 'static', 'player', 'site-gestures-input.js'), 'utf8'), rtCtx);
+  vm.runInContext(fs.readFileSync(path.join(ROOT_DIR, 'static', 'player', 'player-ui-checkpoints.js'), 'utf8'), rtCtx);
+
+  const mockAttrs = (init: Record<string, string> = {}) => {
+    const map = new Map<string, string>(Object.entries(init));
+    const classes = new Set<string>();
+    return {
+      dataset: {} as Record<string, string>,
+      style: {} as Record<string, string>,
+      classList: {
+        add: (c: string) => classes.add(c),
+        remove: (c: string) => classes.delete(c),
+        contains: (c: string) => classes.has(c),
+      },
+      getAttribute: (k: string) => (map.has(k) ? map.get(k)! : null),
+      setAttribute: (k: string, v: string) => map.set(k, String(v)),
+      removeAttribute: (k: string) => map.delete(k),
+      getBBox: () => ({ x: 80, y: 80, width: 40, height: 40 }),
+    };
+  };
+  const nozzleEl = mockAttrs({ id: 'nozzle' });
+  const tokenEl = mockAttrs({ id: 'item-token', transform: 'translate(20, 20)' });
+  const zoneAEl = { ...mockAttrs({ id: 'zone-a', 'data-zone': 'A' }), getBBox: () => ({ x: 200, y: 100, width: 80, height: 80 }) };
+  const zoneBEl = { ...mockAttrs({ id: 'zone-b', 'data-zone': 'B' }), getBBox: () => ({ x: 400, y: 100, width: 80, height: 80 }) };
+  const mockVars: Record<string, any> = { aim_angle: 0, aim_dist: 0, firing: 0, on_target: 0, coverage: 0, dropped_zone: '', hover_zone: '', miss_count: 0 };
+  let seekedT = -1;
+  let playingState = false;
+  const tonesPlayed: string[] = [];
+  const mockSvg = {
+    querySelector: (sel: string) => (sel === '#nozzle' ? nozzleEl : sel === '#item-token' ? tokenEl : sel === '#zone-a' ? zoneAEl : sel === '#zone-b' ? zoneBEl : null),
+    querySelectorAll: (sel: string) => {
+      const out: any[] = [];
+      for (const part of sel.split(',').map((s: string) => s.trim())) {
+        if (part === '#zone-a') out.push(zoneAEl);
+        if (part === '#zone-b') out.push(zoneBEl);
+        if (part === '#nozzle') out.push(nozzleEl);
+        if (part === '#item-token') out.push(tokenEl);
+      }
+      return out;
+    },
+  };
+  const mockEngine = {
+    scene: scenJsBin,
+    duration: 12,
+    currentTime: 5,
+    progress: 0.4,
+    isPlaying: false,
+    vars: mockVars,
+    setVar: (k: string, v: any) => { mockVars[k] = v; },
+    seek: (t: number) => { seekedT = t; mockEngine.currentTime = t * mockEngine.duration; },
+    play: () => { playingState = true; mockEngine.isPlaying = true; },
+    pause: () => { playingState = false; mockEngine.isPlaying = false; },
+    emit: () => {},
+    applyBindings: () => {},
+  };
+  const mockSub: any = {
+    engine: mockEngine,
+    stageSvg: mockSvg,
+    targetInitial: { transform: 'translate(20, 20)', initTx: 20, initTy: 20 },
+    _writeEngineVar: (k: string, v: any) => { mockVars[k] = v; },
+    _playNamedTone: (t: string) => tonesPlayed.push(t),
+    playAudioTone: (hz: number) => tonesPlayed.push(String(hz)),
+  };
+
+  // Exercise :aimable across target window (-15 deg -> +15 deg) while active
+  const aimState: any = { gesture: aimJs, lastAngle: null };
+  rtCtx.ASTGesturesInput._applyAimAtPoint(mockSub, nozzleEl, aimJs, { x: 200, y: 100 }, aimState); // angle = 0 deg, dist = 100 -> inside [-20, 20]
+  assert(
+    Math.abs(mockVars.aim_angle - 0) < 0.01 && Math.abs(mockVars.aim_dist - 100) < 0.01 && mockVars.on_target === 1,
+    ':aimable computes exact pivot angle, distance, and inZoneVar=1 inside target window'
+  );
+  rtCtx.ASTGesturesInput._applyAimAtPoint(mockSub, nozzleEl, aimJs, { x: 200, y: 126.8 }, aimState); // ~ +15 deg
+  rtCtx.ASTGesturesInput._applyAimAtPoint(mockSub, nozzleEl, aimJs, { x: 200, y: 73.2 }, aimState);  // ~ -15 deg (delta ~30 deg -> +22.5% + prior 11.25% = ~33.8%)
+  assert(mockVars.coverage > 30 && mockVars.on_target === 1, `:aimable accumulates sweep coverage across back-and-forth motion (coverage=${mockVars.coverage.toFixed(1)}%)`);
+  rtCtx.ASTGesturesInput._applyAimAtPoint(mockSub, nozzleEl, aimJs, { x: 100, y: 200 }, aimState); // 90 deg -> clamped to 60 deg, outside [-20, 20]
+  assert(mockVars.aim_angle === 60 && mockVars.on_target === 0, ':aimable clamps to :max=60 and clears inZoneVar=0 outside target window');
+
+  // Exercise :drop-zone miss (returnOnMiss + missVar) and hit (snap + dropVar + zoneAttr)
+  const dropCfg: any = {
+    dropZoneSpec: dropJs,
+    lastHoveredZoneEl: null,
+    lastSvgPt: { x: 600, y: 450 },
+  };
+  tokenEl.setAttribute('transform', 'translate(500, 400)');
+  rtCtx.ASTGesturesInput._finalizeDropZone(mockSub, tokenEl, dropCfg, null);
+  assert(
+    mockVars.miss_count === 1 && tokenEl.getAttribute('transform') === 'translate(20, 20)' && tonesPlayed.includes('error'),
+    ':drop-zone miss increments missVar, restores origin (returnOnMiss), and plays missTone'
+  );
+  tokenEl.setAttribute('transform', 'translate(145, 45)'); // center at (100+145, 100+45) = (245, 145) vs zone-a center (240, 140)
+  dropCfg.lastSvgPt = { x: 245, y: 145 };
+  rtCtx.ASTGesturesInput._updateDropZoneHover(mockSub, tokenEl, dropCfg, { x: 245, y: 145 });
+  assert(zoneAEl.classList.contains('ast-drop-zone-active') && mockVars.hover_zone === 'A', ':drop-zone hover highlights target zone and updates hoverZoneVar');
+  rtCtx.ASTGesturesInput._finalizeDropZone(mockSub, tokenEl, dropCfg, null);
+  assert(
+    mockVars.dropped_zone === 'A' && tokenEl.getAttribute('transform') === 'translate(140.0, 40.0)' && tonesPlayed.includes('success'),
+    ':drop-zone hit snaps element to zone centre, sets dropVar from zoneAttr, and plays dropTone'
+  );
+
+  // Exercise :action "remediate"
+  rtCtx.ASTGesturesActions._executeDeclarativeAction.call(mockSub, remTs, null);
+  assert(seekedT === 0.15 && playingState === true, ':action "remediate" seeks to target t and resumes playback');
+
+  // Exercise ASTPlayerUICheckpoints remediation & assessment summary
+  const completedSet = new Set<number>([0, 1]);
+  const mockUi: any = {
+    engine: mockEngine,
+    completedCheckpoints: completedSet,
+    assessmentResults: new Map(),
+    _assessmentSummaryShown: false,
+    closeInteractiveCard: () => {},
+    showToast: () => {},
+  };
+  rtCtx.ASTPlayerUICheckpoints._recordCheckpointOutcome.call(mockUi, 0, cp0Js, true, 'multiple-choice');
+  rtCtx.ASTPlayerUICheckpoints._recordCheckpointOutcome.call(mockUi, 1, cp1Js, false, 'pass-expr');
+  const summary = rtCtx.ASTPlayerUICheckpoints.getAssessmentSummary.call(mockUi);
+  assert(
+    summary.total === 2 && summary.passedCount === 1 && summary.scorePct === 50 && summary.passed === false && summary.missed.length === 1 && summary.passMark === 80,
+    `Assessment summary computes scorePct=${summary.scorePct}% vs passMark=${summary.passMark}% with ${summary.missed.length} missed topic`
+  );
+  rtCtx.ASTPlayerUICheckpoints.remediateCheckpoint.call(mockUi, 1, cp1Js);
+  assert(
+    !completedSet.has(1) && seekedT === 0.45 && playingState === true,
+    'remediateCheckpoint clears checkpoint completion state, seeks to rewindTo=0.45, and resumes playback'
+  );
+
   console.log('\n==================================================');
   console.log(`Results: ${passedCount} passed, ${failedCount} failed.`);
   console.log('==================================================\n');

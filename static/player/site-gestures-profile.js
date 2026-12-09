@@ -2001,6 +2001,30 @@
     if (norm.rate === undefined && norm.holdRate !== undefined) norm.rate = norm.holdRate;
     if (norm.rate === undefined && norm['hold-rate'] !== undefined) norm.rate = norm['hold-rate'];
 
+    // Generic :aimable & :drop-zone gesture normalizations
+    if (norm.angleVar === undefined && norm['angle-var'] !== undefined) norm.angleVar = norm['angle-var'];
+    if (norm.distVar === undefined && norm['dist-var'] !== undefined) norm.distVar = norm['dist-var'];
+    if (norm.angleOffset === undefined && norm['angle-offset'] !== undefined) norm.angleOffset = norm['angle-offset'];
+    if (norm.targetMin === undefined && norm['target-min'] !== undefined) norm.targetMin = norm['target-min'];
+    if (norm.targetMax === undefined && norm['target-max'] !== undefined) norm.targetMax = norm['target-max'];
+    if (norm.inZoneVar === undefined && norm['in-zone-var'] !== undefined) norm.inZoneVar = norm['in-zone-var'];
+    if (norm.sweepVar === undefined && norm['sweep-var'] !== undefined) norm.sweepVar = norm['sweep-var'];
+    if (norm.sweepRate === undefined && norm['sweep-rate'] !== undefined) norm.sweepRate = norm['sweep-rate'];
+    if (norm.stageAim === undefined && norm['stage-aim'] !== undefined) norm.stageAim = norm['stage-aim'];
+    if (norm.trackHover === undefined && norm['track-hover'] !== undefined) norm.trackHover = norm['track-hover'];
+    if (norm.noTransform === undefined && norm['no-transform'] !== undefined) norm.noTransform = norm['no-transform'];
+    if (norm.dropZone === undefined && norm['drop-zone'] !== undefined) norm.dropZone = norm['drop-zone'];
+    if (norm.snapRadius === undefined && norm['snap-radius'] !== undefined) norm.snapRadius = norm['snap-radius'];
+    if (norm.returnOnMiss === undefined && norm['return-on-miss'] !== undefined) norm.returnOnMiss = norm['return-on-miss'];
+    if (norm.hoverZoneVar === undefined && norm['hover-zone-var'] !== undefined) norm.hoverZoneVar = norm['hover-zone-var'];
+    if (norm.dropVar === undefined && norm['drop-var'] !== undefined) norm.dropVar = norm['drop-var'];
+    if (norm.dropVal === undefined && norm['drop-val'] !== undefined) norm.dropVal = norm['drop-val'];
+    if (norm.zoneAttr === undefined && norm['zone-attr'] !== undefined) norm.zoneAttr = norm['zone-attr'];
+    if (norm.missVar === undefined && norm['miss-var'] !== undefined) norm.missVar = norm['miss-var'];
+    if (norm.missDelta === undefined && norm['miss-delta'] !== undefined) norm.missDelta = norm['miss-delta'];
+    if (norm.dropTone === undefined && norm['drop-tone'] !== undefined) norm.dropTone = norm['drop-tone'];
+    if (norm.missTone === undefined && norm['miss-tone'] !== undefined) norm.missTone = norm['miss-tone'];
+
     // Normalize optional numeric hold/repeat fields (empty skill template strings -> undefined)
     const parseOptNum = (v) => {
       if (typeof v === 'number') return Number.isFinite(v) ? v : undefined;
@@ -2052,7 +2076,9 @@
     keysWildcard: Object.freeze([]),
     pointer: Object.freeze([]),
     hover: Object.freeze([]),
-    trackball: Object.freeze([])
+    trackball: Object.freeze([]),
+    aimable: Object.freeze([]),
+    dropZones: Object.freeze([])
   });
 
   function _tryPrecompileGestureExpr(compileFn, rawExpr) {
@@ -2154,6 +2180,8 @@
     const pointer = [];
     const hover = [];
     const trackball = [];
+    const aimable = [];
+    const dropZones = [];
 
     const indexKey = (map, k, g) => {
       let bucket = map.get(k);
@@ -2197,6 +2225,10 @@
         pointer.push(g);
       } else if (g.type === 'trackball' && g.target) {
         trackball.push(g);
+      } else if (g.type === 'aimable' && g.target) {
+        aimable.push(g);
+      } else if ((g.type === 'drop-zone' || (g.type === 'draggable' && (g.dropZone || g.zones))) && g.target) {
+        dropZones.push(g);
       }
 
       const hv = g.type === 'hoverable' ? (g.hoverVar || g.var || g.setVar) : g.hoverVar;
@@ -2229,7 +2261,9 @@
       keysWildcard,
       pointer,
       hover,
-      trackball
+      trackball,
+      aimable,
+      dropZones
     };
     this._gestureCache = nextCache;
     return nextCache;

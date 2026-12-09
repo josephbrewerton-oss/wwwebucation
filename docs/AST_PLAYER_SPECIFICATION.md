@@ -175,8 +175,10 @@ ClipTimeline     ::= "(:clip-timeline" ws ":id" ws String (ws ":target" ws Strin
 * Coordinates mapped via SVG inverse screen transformation matrix:
   $$\begin{pmatrix} x_{\text{svg}} \\ y_{\text{svg}} \end{pmatrix} = \mathbf{M}_{\text{CTM}}^{-1} \begin{pmatrix} x_{\text{screen}} \\ y_{\text{screen}} \end{pmatrix}$$
 * Supported declarative manipulation primitives:
-  - `:draggable`: Direct 1D/2D/curve pointer dragging (`x`, `y`, `xy`, `curve`) bound to element geometry or `:var`.
-  - `:clickable` / `:holdable`: Instant or conditional (`:if`) state mutation (`:set-var`, `:val-expr`, `:toggle-var`, `:attr`), continuous hold/step loops (`:hold-var`, `:step-var`, `:delta`, `:rate`), and expression audio/speech (`:tone-expr`, `:speak-expr`, `:speak-rate-var`, `:speak-pitch`).
+  - `:draggable`: Direct 1D/2D/curve pointer dragging (`x`, `y`, `xy`, `curve`) bound to element geometry or `:var`, with optional drop-zone snapping (`:drop-zone`, `:zones`, `:snap`, `:return-on-miss`).
+  - `:aimable`: Pivot-to-pointer aiming for nozzles, torches, lasers, instruments, and pointers (`:cx`/`:cy` pivot, `:angle-var`, `:dist-var`, `:angle-offset`, `:min`/`:max` angle clamping, `:hold-var`/`:release-val` press-to-activate, `:target-min`/`:target-max` + `:in-zone-var` target window detection, `:sweep-var`/`:sweep-rate` continuous back-and-forth coverage 0..100, `:stage-aim` press-anywhere aiming, `:track-hover`, `:no-transform`).
+  - `:drop-zone`: Drag-to-target matching and spatial placement (`:drop-zone` / `:zones` comma-separated CSS selectors, `:snap`, `:snap-radius`, `:return-on-miss`, `:hover-zone-var`, `:drop-var`, `:drop-val`, `:zone-attr`, `:miss-var`, `:miss-delta`, `:drop-tone`, `:miss-tone`).
+  - `:clickable` / `:holdable`: Instant or conditional (`:if`) state mutation (`:set-var`, `:val-expr`, `:toggle-var`, `:attr`), continuous hold/step loops (`:hold-var`, `:step-var`, `:delta`, `:rate`), timeline actions (`:action "seek"` with `:play`, `:action "remediate"` with `:t`), and expression audio/speech (`:tone-expr`, `:speak-expr`, `:speak-rate-var`, `:speak-pitch`).
   - `:key`: Keyboard event bindings (`:code`, `:key`) with discrete press and continuous `requestAnimationFrame` hold evaluation.
   - `:trackball` / `:rotatable`: 3D spherical orbit rotation on 3D projected cartridges.
 
@@ -204,9 +206,10 @@ ClipTimeline     ::= "(:clip-timeline" ws ":id" ws String (ws ":target" ws Strin
   $$x_s = \frac{X' \cdot d}{Z' + d} + 400, \quad y_s = 240 - \frac{Y' \cdot d}{Z' + d}$$
 * Depth-sorting via Painter's algorithm with simulated exponential depth fog.
 
-### 3.6. Formative Assessment Checkpoints
-* Checkpoints trigger automatic pause at time $t$ on the timeline.
-* Embeds self-marking pedagogical questions with instant formative remediation.
+### 3.6. Formative Assessment Checkpoints, Remediation Loops & Mastery Summary
+* Checkpoints trigger automatic pause at normalised time $t \in [0, 1]$ on the timeline, supporting both multiple-choice questions and hands-on reactive practical goals (`:pass-expr`, `:hold-duration`, `:timeout`).
+* **Declarative Remediation Loops**: Any `:checkpoint` may declare `:rewind-to` (or `:remediate-to`) pointing to an earlier teaching segment, `:topic` for reporting, `:required true` to require review/retry before continuing, and `:auto-rewind true` to seek back automatically after feedback. Learners can re-attempt remediated checkpoints on the next pass.
+* **End-of-Module Assessment Summary Card**: Declaring `(:interactive :pass-mark 80 :summary true :require-all true ...)` automatically presents a mastery summary card on timeline completion showing overall score, pass/fail status, per-topic breakdown, one-click **"↺ Review"** / **"↺ Review Missed"** jump-backs, and **"🔄 Retake All"**—while synchronising results to SCORM (`cmi.score.raw`, `cmi.core.lesson_status`) and emitting `ASSESSMENT_COMPLETED` via `postMessage`.
 
 ### 3.7. Declarative State Transitions (:state-machine / :transition / :emitter-set)
 * Replaces imperative state management with declarative discrete state models (solid/liquid/gas, open/closed, charging/discharging).

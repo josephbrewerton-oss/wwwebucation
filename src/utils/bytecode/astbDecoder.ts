@@ -741,6 +741,19 @@ export function decompileBytecodeToScene(buffer: ArrayBuffer | Uint8Array): Byte
           else if (extKey === 'matchBoards' && Array.isArray(parsed)) scene.matchBoards = parsed;
           else if (extKey === 'circuitLabs' && Array.isArray(parsed)) scene.circuitLabs = parsed;
           else if (extKey === 'brickBuilders' && Array.isArray(parsed)) scene.brickBuilders = parsed;
+          else if (extKey === 'assessment' && parsed && typeof parsed === 'object') scene.assessment = parsed;
+          else if (extKey === 'checkpointMeta' && Array.isArray(parsed)) {
+            for (const m of parsed) {
+              if (!m || typeof m.index !== 'number') continue;
+              const targetCp = scene.checkpoints[m.index];
+              if (!targetCp) continue;
+              if (typeof m.rewindTo === 'number') targetCp.rewindTo = m.rewindTo;
+              if (m.required === true) targetCp.required = true;
+              if (m.autoRewind === true) targetCp.autoRewind = true;
+              if (m.topic) targetCp.topic = String(m.topic);
+              if (typeof m.timeout === 'number') targetCp.timeout = m.timeout;
+            }
+          }
         } catch {}
         break;
       }

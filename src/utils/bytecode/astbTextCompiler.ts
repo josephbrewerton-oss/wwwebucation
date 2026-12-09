@@ -4,6 +4,7 @@
  */
 
 import type {
+  AstAssessmentConfig,
   AstBytecodeCompileOptions,
   AstCheckpointConfig,
   AstLedgerConfig,
@@ -643,8 +644,26 @@ export function compileAstTextToBytecode(astText: string, options?: AstBytecodeC
     }
   }
 
-  // Checkpoints (:pass-expr, :hold-duration, :on-wrong supported)
+  // Checkpoints (:pass-expr, :hold-duration, :on-wrong, remediation & assessment summary supported)
   const checkpoints: AstCheckpointConfig[] = [];
+  let hasCheckpointMeta = false;
+  let assessment: AstAssessmentConfig | undefined;
+  const interactiveBlocks = extractSexprBlocks(astText, ':interactive');
+  for (const ib of interactiveBlocks) {
+    let ibHdr = ib;
+    for (const childCp of extractSexprBlocks(ib, ':checkpoint')) ibHdr = ibHdr.replace(childCp, ' ');
+    for (const childHs of extractSexprBlocks(ib, ':hotspot')) ibHdr = ibHdr.replace(childHs, ' ');
+    const passMarkStr = extractSlot(ibHdr, /:pass-?mark\s+([\d\.]+)/i);
+    const summaryStr = extractSlot(ibHdr, /:summary\s+(true|false)/i);
+    const requireAllStr = extractSlot(ibHdr, /:require-?all\s+(true|false)/i);
+    if (passMarkStr !== null || summaryStr !== null || requireAllStr !== null) {
+      assessment = { ...(assessment || {}) };
+      if (passMarkStr !== null) assessment.passMark = parseFloat(passMarkStr);
+      if (summaryStr !== null) assessment.summary = summaryStr.toLowerCase() === 'true';
+      if (requireAllStr !== null) assessment.requireAll = requireAllStr.toLowerCase() === 'true';
+    }
+  }
+
   const cpBlocks = extractSexprBlocks(astText, ':checkpoint');
   for (const cpBlock of cpBlocks) {
     const tStr = extractSlot(cpBlock, /:t\s+([\d\.]+)/i);
@@ -655,6 +674,15 @@ export function compileAstTextToBytecode(astText: string, options?: AstBytecodeC
     const passExpr = extractQuoted(cpBlock, 'pass-expr') || extractQuoted(cpBlock, 'passExpr') || undefined;
     const holdDurStr = extractSlot(cpBlock, /:hold-?duration\s+([\d\.]+)/i);
     const holdDuration = holdDurStr !== null ? parseFloat(holdDurStr) : undefined;
+    const rewindToStr = extractSlot(cpBlock, /:(?:rewind-?to|remediate-?to)\s+([\d\.]+)/i);
+    const rewindTo = rewindToStr !== null ? parseFloat(rewindToStr) : undefined;
+    const requiredStr = extractSlot(cpBlock, /:required\s+(true|false)/i);
+    const required = requiredStr !== null ? requiredStr.toLowerCase() === 'true' : undefined;
+    const autoRewindStr = extractSlot(cpBlock, /:auto-?rewind\s+(true|false)/i);
+    const autoRewind = autoRewindStr !== null ? autoRewindStr.toLowerCase() === 'true' : undefined;
+    const topic = extractQuoted(cpBlock, 'topic') || undefined;
+    const timeoutStr = extractSlot(cpBlock, /:timeout\s+([\d\.]+)/i);
+    const timeout = timeoutStr !== null ? parseFloat(timeoutStr) : undefined;
 
     const opts: string[] = [];
     const optTagIdx = cpBlock.search(/:options\b/i);
@@ -739,6 +767,11 @@ export function compileAstTextToBytecode(astText: string, options?: AstBytecodeC
       if (passExpr) cpObj.passExpr = passExpr;
       if (holdDuration !== undefined) cpObj.holdDuration = holdDuration;
       if (Object.keys(onWrong).length > 0) cpObj.onWrong = onWrong;
+      if (rewindTo !== undefined) { cpObj.rewindTo = rewindTo; hasCheckpointMeta = true; }
+      if (required !== undefined) { cpObj.required = required; hasCheckpointMeta = true; }
+      if (autoRewind !== undefined) { cpObj.autoRewind = autoRewind; hasCheckpointMeta = true; }
+      if (topic) { cpObj.topic = topic; hasCheckpointMeta = true; }
+      if (timeout !== undefined) { cpObj.timeout = timeout; hasCheckpointMeta = true; }
       checkpoints.push(cpObj);
     }
   }
@@ -958,11 +991,13 @@ export function compileAstTextToBytecode(astText: string, options?: AstBytecodeC
   gestureRootBlocks.forEach((gb) => {
     extractChildFormsTs(gb).forEach(pushGestureFormUnwrapped);
   });
-  if (astText.includes(':on-click') || astText.includes(':on-key') || astText.includes(':hoverable')) {
+  if (astText.includes(':on-click') || astText.includes(':on-key') || astText.includes(':hoverable') || astText.includes(':aimable') || astText.includes(':drop-zone')) {
     const seenG = new Set(rawGestureForms);
     const extras = (astText.includes(':on-click') ? extractSexprBlocks(astText, ':on-click') : [])
       .concat(astText.includes(':on-key') ? extractSexprBlocks(astText, ':on-key') : [])
-      .concat(astText.includes(':hoverable') ? extractSexprBlocks(astText, ':hoverable') : []);
+      .concat(astText.includes(':hoverable') ? extractSexprBlocks(astText, ':hoverable') : [])
+      .concat(astText.includes(':aimable') ? extractSexprBlocks(astText, ':aimable') : [])
+      .concat(astText.includes(':drop-zone') ? extractSexprBlocks(astText, ':drop-zone') : []);
     for (const extra of extras) {
       if (!seenG.has(extra)) {
         seenG.add(extra);
@@ -975,12 +1010,14 @@ export function compileAstTextToBytecode(astText: string, options?: AstBytecodeC
     const isDraggable = /^\(\s*:draggable\b/i.test(gText);
     const isTrackball = /^\(\s*:trackball\b/i.test(gText);
     const isRotatable = /^\(\s*:rotatable\b/i.test(gText);
+    const isAimable = /^\(\s*:aimable\b/i.test(gText);
+    const isDropZone = /^\(\s*:drop-zone\b/i.test(gText);
     const isClickable = /^\(\s*:(?:clickable|on-click)\b/i.test(gText);
     const isKey = /^\(\s*:(?:key|on-key)\b/i.test(gText);
     const isHoldable = /^\(\s*:holdable\b/i.test(gText);
     const isHoverable = /^\(\s*:(?:hoverable|on-hover)\b/i.test(gText);
     const isInteractive = /^\(\s*:interactive\b/i.test(gText);
-    if (!isDraggable && !isTrackball && !isRotatable && !isClickable && !isKey && !isHoldable && !isHoverable && !isInteractive) continue;
+    if (!isDraggable && !isTrackball && !isRotatable && !isAimable && !isDropZone && !isClickable && !isKey && !isHoldable && !isHoverable && !isInteractive) continue;
     const nestedForms = extractChildFormsTs(gText);
     const steps = nestedForms.map(parseStepTs).filter(Boolean);
     let hdr = gText;
@@ -993,7 +1030,13 @@ export function compileAstTextToBytecode(astText: string, options?: AstBytecodeC
     const axis = extractQuoted(body, 'axis') || 'xy';
     const min = parseGestureValTs(body, 'min');
     const max = parseGestureValTs(body, 'max');
+    const minX = parseGestureValTs(body, 'min-x') ?? parseGestureValTs(body, 'minX');
+    const maxX = parseGestureValTs(body, 'max-x') ?? parseGestureValTs(body, 'maxX');
+    const minY = parseGestureValTs(body, 'min-y') ?? parseGestureValTs(body, 'minY');
+    const maxY = parseGestureValTs(body, 'max-y') ?? parseGestureValTs(body, 'maxY');
     const varName = extractQuoted(body, 'var') || extractQuoted(body, 'bind-var');
+    const varX = extractQuoted(body, 'var-x') || extractQuoted(body, 'varX');
+    const varY = extractQuoted(body, 'var-y') || extractQuoted(body, 'varY');
     const setVar = extractQuoted(body, 'set-var') || extractQuoted(body, 'set');
     const toggleVar = extractQuoted(body, 'toggle-var') || extractQuoted(body, 'toggle');
     const stepVar = extractQuoted(body, 'step-var');
@@ -1041,13 +1084,41 @@ export function compileAstTextToBytecode(astText: string, options?: AstBytecodeC
     const actRadius = parseGestureValTs(body, 'radius');
     const actRot = parseGestureValTs(body, 'rot');
     const actScale = parseGestureValTs(body, 'scale');
+    const actT = parseGestureValTs(body, 't');
     const fromAttr = extractQuoted(body, 'from-attr') || extractQuoted(body, 'fromAttr');
     const attrName = extractQuoted(body, 'attr');
     const cxVal = parseGestureValTs(body, 'cx');
     const cyVal = parseGestureValTs(body, 'cy');
-    const gType = isTrackball ? 'trackball' : (isRotatable ? 'rotatable' : (isKey ? 'key' : (isHoverable ? 'hoverable' : (isInteractive ? 'interactive' : (isClickable ? 'clickable' : (isHoldable ? 'holdable' : 'draggable'))))));
-    const isExplicitEventGesture = /^\(\s*:(?:on-click|on-key|hoverable|on-hover|holdable|rotatable)\b/i.test(gText);
-    if (isExplicitEventGesture || steps.length > 0 || holdVar || holdDelayMs !== undefined || repeatMs !== undefined || rate !== undefined || hoverVar || pressVar || activeVar || hitTarget || stateButton || bubble || action || timelineId || frameLabel || onVal !== undefined || offVal !== undefined) hasRichGestures = true;
+    // Declarative :aimable & :drop-zone slots
+    const angleVar = extractQuoted(body, 'angle-var') || extractQuoted(body, 'angleVar');
+    const distVar = extractQuoted(body, 'dist-var') || extractQuoted(body, 'distVar');
+    const angleOffset = parseGestureValTs(body, 'angle-offset') ?? parseGestureValTs(body, 'angleOffset');
+    const targetMin = parseGestureValTs(body, 'target-min') ?? parseGestureValTs(body, 'targetMin');
+    const targetMax = parseGestureValTs(body, 'target-max') ?? parseGestureValTs(body, 'targetMax');
+    const inZoneVar = extractQuoted(body, 'in-zone-var') || extractQuoted(body, 'inZoneVar');
+    const sweepVar = extractQuoted(body, 'sweep-var') || extractQuoted(body, 'sweepVar');
+    const sweepRate = parseGestureValTs(body, 'sweep-rate') ?? parseGestureValTs(body, 'sweepRate');
+    const stageAim = parseGestureValTs(body, 'stage-aim') === true || parseGestureValTs(body, 'stageAim') === true;
+    const trackHover = parseGestureValTs(body, 'track-hover') === true || parseGestureValTs(body, 'trackHover') === true;
+    const noTransform = parseGestureValTs(body, 'no-transform') === true || parseGestureValTs(body, 'noTransform') === true;
+    const dropZone = extractQuoted(body, 'drop-zone') || extractQuoted(body, 'dropZone');
+    const zones = extractQuoted(body, 'zones');
+    const snapRaw = parseGestureValTs(body, 'snap');
+    const snap = typeof snapRaw === 'boolean' ? snapRaw : undefined;
+    const snapRadius = parseGestureValTs(body, 'snap-radius') ?? parseGestureValTs(body, 'snapRadius');
+    const returnOnMissRaw = parseGestureValTs(body, 'return-on-miss') ?? parseGestureValTs(body, 'returnOnMiss');
+    const returnOnMiss = typeof returnOnMissRaw === 'boolean' ? returnOnMissRaw : undefined;
+    const hoverZoneVar = extractQuoted(body, 'hover-zone-var') || extractQuoted(body, 'hoverZoneVar');
+    const dropVar = extractQuoted(body, 'drop-var') || extractQuoted(body, 'dropVar');
+    const dropVal = parseGestureValTs(body, 'drop-val') ?? parseGestureValTs(body, 'dropVal');
+    const zoneAttr = extractQuoted(body, 'zone-attr') || extractQuoted(body, 'zoneAttr');
+    const missVar = extractQuoted(body, 'miss-var') || extractQuoted(body, 'missVar');
+    const missDelta = parseGestureValTs(body, 'miss-delta') ?? parseGestureValTs(body, 'missDelta');
+    const dropToneVal = parseGestureValTs(body, 'drop-tone') ?? parseGestureValTs(body, 'dropTone');
+    const missToneVal = parseGestureValTs(body, 'miss-tone') ?? parseGestureValTs(body, 'missTone');
+    const gType = isTrackball ? 'trackball' : (isAimable ? 'aimable' : (isDropZone ? 'drop-zone' : (isRotatable ? 'rotatable' : (isKey ? 'key' : (isHoverable ? 'hoverable' : (isInteractive ? 'interactive' : (isClickable ? 'clickable' : (isHoldable ? 'holdable' : 'draggable'))))))));
+    const isExplicitEventGesture = /^\(\s*:(?:on-click|on-key|hoverable|on-hover|holdable|rotatable|aimable|drop-zone)\b/i.test(gText);
+    if (isExplicitEventGesture || steps.length > 0 || holdVar || holdDelayMs !== undefined || repeatMs !== undefined || rate !== undefined || hoverVar || pressVar || activeVar || hitTarget || stateButton || bubble || action || timelineId || frameLabel || onVal !== undefined || offVal !== undefined || dropZone || zones || typeof actT === 'number') hasRichGestures = true;
     const resolvedHold = (isHoldable || holdRaw === true || Boolean(holdVar) || repeatMs !== undefined)
       ? true
       : (holdRaw === false ? false : undefined);
@@ -1059,7 +1130,20 @@ export function compileAstTextToBytecode(astText: string, options?: AstBytecodeC
         ...(key ? { key } : {}),
         ...(action ? { action } : {}),
         ...(isDraggable ? { axis, min: typeof min === 'number' ? min : 0, max: typeof max === 'number' ? max : 100 } : {}),
-        ...(isRotatable ? {
+        ...(isDropZone ? {
+          axis,
+          ...(typeof min === 'number' ? { min } : {}),
+          ...(typeof max === 'number' ? { max } : {}),
+        } : {}),
+        ...((isDraggable || isDropZone) ? {
+          ...(typeof minX === 'number' ? { minX } : {}),
+          ...(typeof maxX === 'number' ? { maxX } : {}),
+          ...(typeof minY === 'number' ? { minY } : {}),
+          ...(typeof maxY === 'number' ? { maxY } : {}),
+          ...(varX ? { varX } : {}),
+          ...(varY ? { varY } : {}),
+        } : {}),
+        ...((isRotatable || isAimable) ? {
           ...(typeof min === 'number' ? { min } : {}),
           ...(typeof max === 'number' ? { max } : {}),
           ...(typeof cxVal === 'number' ? { cx: cxVal } : {}),
@@ -1112,6 +1196,31 @@ export function compileAstTextToBytecode(astText: string, options?: AstBytecodeC
         ...(actRadius !== undefined ? { radius: actRadius } : {}),
         ...(actRot !== undefined ? { rot: actRot } : {}),
         ...(actScale !== undefined ? { scale: actScale } : {}),
+        ...(typeof actT === 'number' ? { t: actT } : {}),
+        ...(angleVar ? { angleVar } : {}),
+        ...(distVar ? { distVar } : {}),
+        ...(typeof angleOffset === 'number' ? { angleOffset } : {}),
+        ...(typeof targetMin === 'number' ? { targetMin } : {}),
+        ...(typeof targetMax === 'number' ? { targetMax } : {}),
+        ...(inZoneVar ? { inZoneVar } : {}),
+        ...(sweepVar ? { sweepVar } : {}),
+        ...(typeof sweepRate === 'number' ? { sweepRate } : {}),
+        ...(stageAim ? { stageAim: true } : {}),
+        ...(trackHover ? { trackHover: true } : {}),
+        ...(noTransform ? { noTransform: true } : {}),
+        ...(dropZone ? { dropZone } : {}),
+        ...(zones ? { zones } : {}),
+        ...(snap !== undefined ? { snap } : {}),
+        ...(typeof snapRadius === 'number' ? { snapRadius } : {}),
+        ...(returnOnMiss !== undefined ? { returnOnMiss } : {}),
+        ...(hoverZoneVar ? { hoverZoneVar } : {}),
+        ...(dropVar ? { dropVar } : {}),
+        ...(dropVal !== undefined ? { dropVal } : {}),
+        ...(zoneAttr ? { zoneAttr } : {}),
+        ...(missVar ? { missVar } : {}),
+        ...(typeof missDelta === 'number' ? { missDelta } : {}),
+        ...(dropToneVal !== undefined ? { dropTone: String(dropToneVal) } : {}),
+        ...(missToneVal !== undefined ? { missTone: String(missToneVal) } : {}),
         ...(steps.length > 0 ? { steps } : {}),
       });
     }
@@ -1884,6 +1993,8 @@ export function compileAstTextToBytecode(astText: string, options?: AstBytecodeC
     : Boolean(
         hasRichGestures ||
         hasNonDraggableGestures ||
+        hasCheckpointMeta ||
+        assessment ||
         emitters.length > 0 ||
         skills.length > 0 ||
         definedSkills ||
@@ -1908,6 +2019,7 @@ export function compileAstTextToBytecode(astText: string, options?: AstBytecodeC
     subtitles,
     bindings,
     checkpoints,
+    ...(assessment ? { assessment } : {}),
     scopes,
     ledgers,
     gestures,

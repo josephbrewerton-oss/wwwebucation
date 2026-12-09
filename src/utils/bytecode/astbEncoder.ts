@@ -647,6 +647,25 @@ export function compileSceneToBytecode(scene: BytecodeCompiledScene): Uint8Array
     if (Array.isArray(scene.stateMachines) && scene.stateMachines.length > 0) {
       appendExt('stateMachines', scene.stateMachines);
     }
+    if (Array.isArray(scene.checkpoints) && scene.checkpoints.length > 0) {
+      const cpMeta: Array<Record<string, any>> = [];
+      for (let i = 0; i < scene.checkpoints.length; i++) {
+        const cp = scene.checkpoints[i];
+        if (!cp) continue;
+        const m: Record<string, any> = { index: i };
+        let hasExtra = false;
+        if (typeof cp.rewindTo === 'number' && Number.isFinite(cp.rewindTo)) { m.rewindTo = cp.rewindTo; hasExtra = true; }
+        if (cp.required === true) { m.required = true; hasExtra = true; }
+        if (cp.autoRewind === true) { m.autoRewind = true; hasExtra = true; }
+        if (cp.topic) { m.topic = cp.topic; hasExtra = true; }
+        if (typeof cp.timeout === 'number' && Number.isFinite(cp.timeout) && cp.timeout > 0) { m.timeout = cp.timeout; hasExtra = true; }
+        if (hasExtra) cpMeta.push(m);
+      }
+      if (cpMeta.length > 0) appendExt('checkpointMeta', cpMeta);
+    }
+    if (scene.assessment && typeof scene.assessment === 'object' && Object.keys(scene.assessment).length > 0) {
+      appendExt('assessment', scene.assessment);
+    }
     if (scene.controls && Object.keys(scene.controls).length > 0) {
       appendExt('controls', scene.controls);
     }

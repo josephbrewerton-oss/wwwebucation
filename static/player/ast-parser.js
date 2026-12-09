@@ -749,12 +749,29 @@
       });
     }
 
-    // Checkpoints (Interactive Formative Assessment)
+    // Checkpoints (Interactive Formative Assessment & Remediation Summary)
     const checkpoints = [];
+    let assessment = null;
+    const interactiveBlocks = extractSexprBlocks(astContent, ':interactive');
     const isInteractiveExplicitlyDisabled = /:interactive\s+(false|nil|none)\b/i.test(astContent) ||
       /:questions\s+(false|nil|none)\b/i.test(astContent) ||
       /:type\s+"App"/i.test(astContent) ||
-      extractSexprBlocks(astContent, ':interactive').some(b => /:(?:enabled|active|questions)\s+(false|nil)\b/i.test(b));
+      interactiveBlocks.some(b => /:(?:enabled|active|questions)\s+(false|nil)\b/i.test(b));
+
+    interactiveBlocks.forEach(ib => {
+      let ibHdr = ib;
+      extractSexprBlocks(ib, ':checkpoint').forEach(cp => { ibHdr = ibHdr.replace(cp, ' '); });
+      extractSexprBlocks(ib, ':hotspot').forEach(hs => { ibHdr = ibHdr.replace(hs, ' '); });
+      const passMarkStr = extractSlot.call(null, ibHdr, /:pass-?mark\s+([\d\.]+)/i);
+      const summaryStr = extractSlot.call(null, ibHdr, /:summary\s+(true|false)/i);
+      const requireAllStr = extractSlot.call(null, ibHdr, /:require-?all\s+(true|false)/i);
+      if (passMarkStr !== null || summaryStr !== null || requireAllStr !== null) {
+        if (!assessment) assessment = {};
+        if (passMarkStr !== null) assessment.passMark = parseFloat(passMarkStr);
+        if (summaryStr !== null) assessment.summary = summaryStr.toLowerCase() === 'true';
+        if (requireAllStr !== null) assessment.requireAll = requireAllStr.toLowerCase() === 'true';
+      }
+    });
 
     if (!isInteractiveExplicitlyDisabled) {
       const cpEntryBlocks = extractSexprBlocks(astContent, ':checkpoint');
@@ -767,6 +784,15 @@
       const passExpr = extractQuoted(cpText, 'pass-expr') || extractQuoted(cpText, 'passExpr') || null;
       const holdDurStr = extractSlot.call(null, cpText, /:hold-?duration\s+([\d\.]+)/i);
       const holdDuration = holdDurStr !== null ? parseFloat(holdDurStr) : undefined;
+      const rewindToStr = extractSlot.call(null, cpText, /:(?:rewind-?to|remediate-?to)\s+([\d\.]+)/i);
+      const rewindTo = rewindToStr !== null ? parseFloat(rewindToStr) : undefined;
+      const requiredStr = extractSlot.call(null, cpText, /:required\s+(true|false)/i);
+      const required = requiredStr !== null ? requiredStr.toLowerCase() === 'true' : undefined;
+      const autoRewindStr = extractSlot.call(null, cpText, /:auto-?rewind\s+(true|false)/i);
+      const autoRewind = autoRewindStr !== null ? autoRewindStr.toLowerCase() === 'true' : undefined;
+      const topic = extractQuoted(cpText, 'topic') || undefined;
+      const timeoutStr = extractSlot.call(null, cpText, /:timeout\s+([\d\.]+)/i);
+      const timeout = timeoutStr !== null ? parseFloat(timeoutStr) : undefined;
 
       const options = [];
       const optTagIdx = cpText.indexOf(':options');
@@ -849,6 +875,11 @@
         if (passExpr) cpEntry.passExpr = passExpr;
         if (holdDuration !== undefined) cpEntry.holdDuration = holdDuration;
         if (Object.keys(onWrong).length > 0) cpEntry.onWrong = onWrong;
+        if (rewindTo !== undefined) cpEntry.rewindTo = rewindTo;
+        if (required !== undefined) cpEntry.required = required;
+        if (autoRewind !== undefined) cpEntry.autoRewind = autoRewind;
+        if (topic) cpEntry.topic = topic;
+        if (timeout !== undefined) cpEntry.timeout = timeout;
         checkpoints.push(cpEntry);
       }
     });
@@ -1378,8 +1409,10 @@
     const topLevelOnClick = extractSexprBlocks(astContent, ':on-click');
     const topLevelOnKey = extractSexprBlocks(astContent, ':on-key');
     const topLevelHoverable = extractSexprBlocks(astContent, ':hoverable');
+    const topLevelAimable = extractSexprBlocks(astContent, ':aimable');
+    const topLevelDropZone = extractSexprBlocks(astContent, ':drop-zone');
     const seenGestureTexts = new Set(gestureEntries);
-    topLevelOnClick.concat(topLevelOnKey, topLevelHoverable).forEach(entry => {
+    topLevelOnClick.concat(topLevelOnKey, topLevelHoverable, topLevelAimable, topLevelDropZone).forEach(entry => {
       if (!seenGestureTexts.has(entry)) {
         seenGestureTexts.add(entry);
         gestureEntries.push(entry);
@@ -1390,6 +1423,8 @@
         if (gText.startsWith('(:interactive (') || gText.startsWith('(:interactive\n')) return;
         const isDraggable = /^\(\s*:draggable\b/i.test(gText);
         const isRotatable = /^\(\s*:rotatable\b/i.test(gText);
+        const isAimable = /^\(\s*:aimable\b/i.test(gText);
+        const isDropZone = /^\(\s*:drop-zone\b/i.test(gText);
         const isTrackball = /^\(\s*:trackball\b/i.test(gText);
         const isClickable = /^\(\s*:(?:clickable|on-click)\b/i.test(gText);
         const isHoldable = /^\(\s*:holdable\b/i.test(gText);
@@ -1398,7 +1433,7 @@
         const isInteractive = /^\(\s*:interactive\b/i.test(gText);
         const phetHeadMatch = gText.match(/^\(\s*:(phet-[a-z0-9-]+)\b/i);
         const phetGestureType = phetHeadMatch ? phetHeadMatch[1].toLowerCase() : null;
-        if (!isDraggable && !isRotatable && !isTrackball && !isClickable && !isHoldable && !isHoverable && !isKey && !isInteractive && !phetGestureType) return;
+        if (!isDraggable && !isRotatable && !isAimable && !isDropZone && !isTrackball && !isClickable && !isHoldable && !isHoverable && !isKey && !isInteractive && !phetGestureType) return;
 
         // Extract nested step forms (:seq, :if, :set-var, etc.) and strip them from header before parsing flat attrs
         const nestedStepForms = extractChildForms(gText);
@@ -1530,7 +1565,7 @@
         const minPx = minPxStr !== null ? parseFloat(minPxStr) : undefined;
         const maxPx = maxPxStr !== null ? parseFloat(maxPxStr) : undefined;
         const socketsStr = phetGestureType ? extractQuoted(bodyText, 'sockets') : null;
-        const snapRadiusStr = phetGestureType ? extractSlot.call(null, bodyText, /:snap-radius\s+([\d\.\-]+)/i) : null;
+        const snapRadiusStr = extractSlot.call(null, bodyText, /:snap-?radius\s+([\d\.\-]+)/i);
         const snapRadius = snapRadiusStr !== null ? parseFloat(snapRadiusStr) : undefined;
         const slotVar = phetGestureType ? (extractQuoted(bodyText, 'slot-var') || extractQuoted(bodyText, 'slotVar')) : null;
         const slotVals = phetGestureType ? (extractQuoted(bodyText, 'slot-vals') || extractQuoted(bodyText, 'slotVals')) : null;
@@ -1540,8 +1575,44 @@
         const bubble = extractSlotValue(bodyText, 'bubble') === true;
         const impulseStr = phetGestureType ? extractSlot.call(null, bodyText, /:impulse\s+([\d\.\-]+)/i) : null;
         const impulse = impulseStr !== null ? parseFloat(impulseStr) : undefined;
-        const angleOffsetStr = phetGestureType ? extractSlot.call(null, bodyText, /:angle-offset\s+([\d\.\-]+)/i) : null;
+        const angleOffsetStr = extractSlot.call(null, bodyText, /:angle-?offset\s+([\d\.\-]+)/i);
         const angleOffset = angleOffsetStr !== null ? parseFloat(angleOffsetStr) : undefined;
+
+        // Declarative :aimable & :drop-zone slots
+        const angleVar = extractQuoted(bodyText, 'angle-var') || extractQuoted(bodyText, 'angleVar');
+        const distVar = extractQuoted(bodyText, 'dist-var') || extractQuoted(bodyText, 'distVar');
+        const targetMinStr = extractSlot.call(null, bodyText, /:target-?min\s+([\d\.\-]+)/i);
+        const targetMin = targetMinStr !== null ? parseFloat(targetMinStr) : undefined;
+        const targetMaxStr = extractSlot.call(null, bodyText, /:target-?max\s+([\d\.\-]+)/i);
+        const targetMax = targetMaxStr !== null ? parseFloat(targetMaxStr) : undefined;
+        const inZoneVar = extractQuoted(bodyText, 'in-zone-var') || extractQuoted(bodyText, 'inZoneVar');
+        const sweepVar = extractQuoted(bodyText, 'sweep-var') || extractQuoted(bodyText, 'sweepVar');
+        const sweepRateStr = extractSlot.call(null, bodyText, /:sweep-?rate\s+([\d\.\-]+)/i);
+        const sweepRate = sweepRateStr !== null ? parseFloat(sweepRateStr) : undefined;
+        const stageAim = extractSlotValue(bodyText, 'stage-aim') === true || extractSlotValue(bodyText, 'stageAim') === true;
+        const trackHover = extractSlotValue(bodyText, 'track-hover') === true || extractSlotValue(bodyText, 'trackHover') === true;
+        const noTransform = extractSlotValue(bodyText, 'no-transform') === true || extractSlotValue(bodyText, 'noTransform') === true;
+        const dropZone = extractQuoted(bodyText, 'drop-zone') || extractQuoted(bodyText, 'dropZone');
+        const zones = extractQuoted(bodyText, 'zones');
+        const snapRaw = extractSlotValue(bodyText, 'snap');
+        const snap = typeof snapRaw === 'boolean' ? snapRaw : undefined;
+        const returnOnMissRaw = extractSlotValue(bodyText, 'return-on-miss');
+        const returnOnMissAlt = returnOnMissRaw === undefined ? extractSlotValue(bodyText, 'returnOnMiss') : returnOnMissRaw;
+        const returnOnMiss = typeof returnOnMissAlt === 'boolean' ? returnOnMissAlt : undefined;
+        const hoverZoneVar = extractQuoted(bodyText, 'hover-zone-var') || extractQuoted(bodyText, 'hoverZoneVar');
+        const dropVar = extractQuoted(bodyText, 'drop-var') || extractQuoted(bodyText, 'dropVar');
+        const dropValRaw = extractSlotValue(bodyText, 'drop-val');
+        const dropVal = dropValRaw !== undefined ? dropValRaw : extractSlotValue(bodyText, 'dropVal');
+        const zoneAttr = extractQuoted(bodyText, 'zone-attr') || extractQuoted(bodyText, 'zoneAttr');
+        const missVar = extractQuoted(bodyText, 'miss-var') || extractQuoted(bodyText, 'missVar');
+        const missDeltaStr = extractSlot.call(null, bodyText, /:miss-?delta\s+([\d\.\-]+)/i);
+        const missDelta = missDeltaStr !== null ? parseFloat(missDeltaStr) : undefined;
+        const dropToneRaw = extractSlotValue(bodyText, 'drop-tone');
+        const dropToneAlt = dropToneRaw === undefined ? extractSlotValue(bodyText, 'dropTone') : dropToneRaw;
+        const dropTone = dropToneAlt !== undefined && dropToneAlt !== null ? String(dropToneAlt) : null;
+        const missToneRaw = extractSlotValue(bodyText, 'miss-tone');
+        const missToneAlt = missToneRaw === undefined ? extractSlotValue(bodyText, 'missTone') : missToneRaw;
+        const missTone = missToneAlt !== undefined && missToneAlt !== null ? String(missToneAlt) : null;
 
         // Declarative Arcade & Timeline Runtime action slots (:action "spawn" | "despawn" | "grid-*" | "clip-*" | "timeline-*")
         const poolId = extractQuoted(bodyText, 'pool');
@@ -1569,6 +1640,8 @@
           let gestureType = 'draggable';
           if (phetGestureType) gestureType = phetGestureType;
           else if (isKey) gestureType = 'key';
+          else if (isAimable) gestureType = 'aimable';
+          else if (isDropZone) gestureType = 'drop-zone';
           else if (isHoverable) gestureType = 'hoverable';
           else if (isHoldable) gestureType = 'holdable';
           else if (isClickable) gestureType = 'clickable';
@@ -1661,6 +1734,28 @@
             ...(bubble ? { bubble: true } : {}),
             ...(impulse !== undefined ? { impulse } : {}),
             ...(angleOffset !== undefined ? { angleOffset } : {}),
+            ...(angleVar ? { angleVar } : {}),
+            ...(distVar ? { distVar } : {}),
+            ...(targetMin !== undefined ? { targetMin } : {}),
+            ...(targetMax !== undefined ? { targetMax } : {}),
+            ...(inZoneVar ? { inZoneVar } : {}),
+            ...(sweepVar ? { sweepVar } : {}),
+            ...(sweepRate !== undefined ? { sweepRate } : {}),
+            ...(stageAim ? { stageAim: true } : {}),
+            ...(trackHover ? { trackHover: true } : {}),
+            ...(noTransform ? { noTransform: true } : {}),
+            ...(dropZone ? { dropZone } : {}),
+            ...(zones ? { zones } : {}),
+            ...(snap !== undefined ? { snap } : {}),
+            ...(returnOnMiss !== undefined ? { returnOnMiss } : {}),
+            ...(hoverZoneVar ? { hoverZoneVar } : {}),
+            ...(dropVar ? { dropVar } : {}),
+            ...(dropVal !== undefined ? { dropVal } : {}),
+            ...(zoneAttr ? { zoneAttr } : {}),
+            ...(missVar ? { missVar } : {}),
+            ...(missDelta !== undefined ? { missDelta } : {}),
+            ...(dropTone ? { dropTone } : {}),
+            ...(missTone ? { missTone } : {}),
             ...(poolId ? { pool: poolId } : {}),
             ...(gridId ? { grid: gridId } : {}),
             ...(clipId ? { clip: clipId } : {}),
@@ -2764,6 +2859,7 @@
       ...(definedSkills ? { definedSkills } : {}),
       controls,
       ...(swfVmPayload ? { swfVm: swfVmPayload, swfVmPayload } : {}),
+      ...(assessment ? { assessment } : {}),
       interactive: checkpoints.length > 0 ? { checkpoints, hotspots: [] } : null
     };
   }

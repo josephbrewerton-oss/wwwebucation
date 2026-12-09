@@ -224,17 +224,20 @@
 
     if (checkpoint.passExpr) {
       this._activeGoalCheckpointIndex = index;
+      this._goalCheckpointStartedAt = Date.now();
+      this._goalCheckpointTimedOut = false;
       this.elements.interactiveCard.classList.add('goal-mode');
       if (this.elements.interactiveBadge) {
-        this.elements.interactiveBadge.textContent = checkpoint.title || 'LAB GOAL CHALLENGE';
+        this.elements.interactiveBadge.textContent = checkpoint.title || 'PRACTICAL CHALLENGE';
       }
       const holdDur = Number(checkpoint.holdDuration || 0);
+      const timeoutSec = Number(checkpoint.timeout || 0);
       const holdLabel = holdDur > 0 ? `0.0s / ${holdDur.toFixed(1)}s` : 'Adjust controls to satisfy goal';
       this.elements.interactiveBody.replaceChildren(
         this._h('div', { className: 'interactive-prompt', text: checkpoint.prompt }),
         this._h('div', { className: 'goal-progress-wrap' },
           this._h('div', { className: 'goal-progress-header' },
-            this._h('span', { text: 'Live Condition Status' }),
+            this._h('span', { text: timeoutSec > 0 ? `Live Condition Status (${timeoutSec}s drill)` : 'Live Condition Status' }),
             this._h('span', { id: 'goal-hold-readout', className: 'goal-hold-readout', text: holdLabel })
           ),
           this._h('div', { className: 'goal-progress-track' },
@@ -245,20 +248,32 @@
         this._h('div', { className: 'interactive-nano-actions' },
           this._h('button', {
             type: 'button', id: 'interactive-ask-nano-btn', className: 'interactive-ask-nano-btn',
-            title: 'Ask Gemini Nano Co-Pilot for a guided hint on this lab challenge', text: '🤖 Ask Nano'
+            title: 'Ask Gemini Nano Co-Pilot for a guided hint on this challenge', text: '🤖 Ask Nano'
           }),
-          this._h('button', {
-            type: 'button', id: 'interactive-mute-popups-btn', className: 'interactive-dismiss-popups-btn',
-            title: 'Turn off popup questions (re-enable via Interactive button or Settings)', text: '🔕 Turn Off Popups'
-          })
+          this._h('div', { css: 'display:flex; gap:6px; align-items:center;' },
+            this._h('button', {
+              type: 'button', id: 'interactive-remediate-btn', className: 'interactive-dismiss-popups-btn',
+              css: 'display:none; color:#fbbf24; border-color:#d97706; font-weight:700;', text: '↺ Review & Retry'
+            }),
+            this._h('button', {
+              type: 'button', id: 'interactive-mute-popups-btn', className: 'interactive-dismiss-popups-btn',
+              title: 'Turn off popup questions (re-enable via Interactive button or Settings)', text: '🔕 Turn Off Popups'
+            })
+          )
         ),
         this._h('div', { id: 'interactive-nano-response', className: 'interactive-nano-response' })
       );
       this.elements.interactiveCard.classList.remove('hidden');
       const askGoalBtn = this.elements.interactiveBody.querySelector('#interactive-ask-nano-btn');
       const muteGoalBtn = this.elements.interactiveBody.querySelector('#interactive-mute-popups-btn');
+      const remediateGoalBtn = this.elements.interactiveBody.querySelector('#interactive-remediate-btn');
       if (askGoalBtn) {
         askGoalBtn.addEventListener('click', () => this.askNanoAboutCheckpoint(checkpoint, index, {}));
+      }
+      if (remediateGoalBtn) {
+        remediateGoalBtn.addEventListener('click', () => {
+          this.remediateCheckpoint(index, checkpoint);
+        });
       }
       if (muteGoalBtn) {
         muteGoalBtn.addEventListener('click', () => {
@@ -325,6 +340,10 @@
         }),
         this._h('div', { css: 'display:flex; gap:6px; align-items:center;' },
           this._h('button', {
+            type: 'button', id: 'interactive-remediate-btn', className: 'interactive-dismiss-popups-btn',
+            css: 'display:none; color:#fbbf24; border-color:#d97706; font-weight:700;', text: '↺ Review Section & Retry'
+          }),
+          this._h('button', {
             type: 'button', id: 'interactive-continue-btn', className: 'interactive-dismiss-popups-btn',
             css: 'display:none; color:#38bdf8; border-color:#0284c7;', text: 'Continue ▶'
           }),
@@ -342,6 +361,7 @@
     const resultBox = this.elements.interactiveBody.querySelector('#interactive-result');
     const askNanoBtn = this.elements.interactiveBody.querySelector('#interactive-ask-nano-btn');
     const mutePopupsBtn = this.elements.interactiveBody.querySelector('#interactive-mute-popups-btn');
+    const remediateBtn = this.elements.interactiveBody.querySelector('#interactive-remediate-btn');
     const continueBtn = this.elements.interactiveBody.querySelector('#interactive-continue-btn');
     const lastAttempt = { chosenOrigIdx: null, chosenText: '', distractorNudge: '', isCorrect: null };
 
@@ -349,6 +369,11 @@
       askNanoBtn.addEventListener('click', () => {
         askNanoBtn.classList.remove('nudge-highlight');
         this.askNanoAboutCheckpoint(checkpoint, index, lastAttempt);
+      });
+    }
+    if (remediateBtn) {
+      remediateBtn.addEventListener('click', () => {
+        this.remediateCheckpoint(index, checkpoint);
       });
     }
     if (mutePopupsBtn) {
@@ -394,11 +419,14 @@
           }, '*');
         }
 
+        _recordCheckpointOutcome.call(this, index, checkpoint, isCorrect, 'multiple-choice');
+
         if (isCorrect) {
           optBtns.forEach(b => { b.disabled = true; });
           btn.classList.add('correct');
           this.playChime(784, 'triangle'); // G5 happy chime
           this.completedCheckpoints.add(index);
+          if (remediateBtn) remediateBtn.style.display = 'none';
           if (resultBox) {
             resultBox.style.display = 'block';
             resultBox.style.color = '#34d399';
@@ -428,6 +456,9 @@
               ` ${distractorNudge}`
             );
           }
+          if (typeof checkpoint.rewindTo === 'number' && remediateBtn) {
+            remediateBtn.style.display = 'inline-flex';
+          }
           if (askNanoBtn) {
             askNanoBtn.textContent = '🤖 Ask Nano Why';
             askNanoBtn.classList.add('nudge-highlight');
@@ -436,34 +467,327 @@
             this.engine.speak(distractorNudge);
           }
         } else {
-          optBtns.forEach(b => { b.disabled = true; });
+          const hasRewind = typeof checkpoint.rewindTo === 'number' && Number.isFinite(checkpoint.rewindTo);
+          const isRequired = checkpoint.required === true;
+          const autoRewind = checkpoint.autoRewind === true;
           btn.classList.add('incorrect');
-          const correctBtn = this.elements.interactiveBody.querySelector('[data-is-correct="true"]');
-          if (correctBtn) correctBtn.classList.add('correct');
           this.playChime(220, 'sawtooth'); // Error buzz
-          if (resultBox) {
-            resultBox.style.display = 'block';
-            resultBox.style.color = '#f87171';
-            resultBox.replaceChildren(
-              this._h('strong', { text: 'Hint:' }),
-              ` ${checkpoint.explanation || 'Try reviewing the simulation parameters!'}`
-            );
+
+          if (isRequired && !hasRewind) {
+            // Required check without rewind: lock this wrong option and require retry until correct
+            btn.disabled = true;
+            if (resultBox) {
+              resultBox.style.display = 'block';
+              resultBox.style.color = '#fbbf24';
+              resultBox.replaceChildren(
+                this._h('strong', { text: 'Try Again:' }),
+                ` ${checkpoint.explanation || 'Review the scenario and select the correct option to continue.'}`
+              );
+            }
+          } else {
+            optBtns.forEach(b => { b.disabled = true; });
+            if (!hasRewind) {
+              const correctBtn = this.elements.interactiveBody.querySelector('[data-is-correct="true"]');
+              if (correctBtn) correctBtn.classList.add('correct');
+            }
+            if (resultBox) {
+              resultBox.style.display = 'block';
+              resultBox.style.color = '#f87171';
+              resultBox.replaceChildren(
+                this._h('strong', { text: hasRewind ? 'Review Required:' : 'Hint:' }),
+                ` ${checkpoint.explanation || 'Review this section and try again.'}`
+              );
+            }
+            if (hasRewind && remediateBtn) {
+              remediateBtn.style.display = 'inline-flex';
+            }
+            if ((!hasRewind || !isRequired) && continueBtn) {
+              continueBtn.style.display = 'inline-flex';
+            }
+            if (hasRewind && autoRewind) {
+              this._interactiveCloseTimer = setTimeout(() => {
+                this.remediateCheckpoint(index, checkpoint);
+              }, 3400);
+            } else if (!hasRewind && !isRequired) {
+              // Keep open slightly longer so pupil can click Ask Nano Why or Continue
+              this._interactiveCloseTimer = setTimeout(() => {
+                this.closeInteractiveCard(true);
+              }, 4800);
+            }
           }
           if (askNanoBtn) {
             askNanoBtn.textContent = '🤖 Ask Nano Why';
             askNanoBtn.classList.add('nudge-highlight');
           }
-          if (continueBtn) continueBtn.style.display = 'inline-flex';
           if (this.engine.voiceEnabled) {
             this.engine.speak(`Remember: ${checkpoint.explanation || ''}`);
           }
-          // Keep open slightly longer so pupil can click Ask Nano Why or Continue
-          this._interactiveCloseTimer = setTimeout(() => {
-            this.closeInteractiveCard(true);
-          }, 4800);
         }
       });
     });
+  }
+
+  function _recordCheckpointOutcome(index, checkpoint, isCorrect, mode) {
+    if (!this.assessmentResults) this.assessmentResults = new Map();
+    const prev = this.assessmentResults.get(index);
+    const title = (checkpoint && checkpoint.title) || `Checkpoint ${index + 1}`;
+    const topic = (checkpoint && checkpoint.topic) || title;
+    const next = {
+      index,
+      title,
+      topic,
+      prompt: (checkpoint && checkpoint.prompt) || '',
+      t: (checkpoint && typeof checkpoint.t === 'number') ? checkpoint.t : 0,
+      rewindTo: (checkpoint && typeof checkpoint.rewindTo === 'number' && Number.isFinite(checkpoint.rewindTo)) ? checkpoint.rewindTo : undefined,
+      attempts: (prev ? prev.attempts : 0) + 1,
+      firstTryCorrect: prev ? prev.firstTryCorrect : Boolean(isCorrect),
+      passed: Boolean(isCorrect) || Boolean(prev && prev.passed),
+      lastCorrect: Boolean(isCorrect),
+      mode: mode || 'multiple-choice'
+    };
+    this.assessmentResults.set(index, next);
+    return next;
+  }
+
+  function remediateCheckpoint(index, checkpoint) {
+    if (this._interactiveCloseTimer) {
+      clearTimeout(this._interactiveCloseTimer);
+      this._interactiveCloseTimer = null;
+    }
+    const scene = this.engine && this.engine.scene;
+    const cps = (scene && scene.interactive && Array.isArray(scene.interactive.checkpoints))
+      ? scene.interactive.checkpoints
+      : [];
+    const cp = checkpoint || cps[index] || {};
+    const rewindT = (typeof cp.rewindTo === 'number' && Number.isFinite(cp.rewindTo))
+      ? Math.max(0, Math.min(1, cp.rewindTo))
+      : Math.max(0, (typeof cp.t === 'number' ? cp.t : 0) - 0.12);
+
+    this.completedCheckpoints.delete(index);
+    for (let i = 0; i < cps.length; i++) {
+      if (cps[i] && typeof cps[i].t === 'number' && cps[i].t >= rewindT - 0.005) {
+        this.completedCheckpoints.delete(i);
+      }
+    }
+    this._assessmentSummaryShown = false;
+    this.closeInteractiveCard(false);
+    this._lastCheckedT = rewindT;
+    if (this.engine && typeof this.engine.seek === 'function') {
+      this.engine.seek(rewindT);
+    }
+    if (this.engine && typeof this.engine.play === 'function') {
+      this.engine.play();
+    }
+    this.showToast(`↺ Reviewing "${cp.topic || cp.title || 'section'}" — retry when ready`);
+  }
+
+  function getAssessmentSummary() {
+    const scene = this.engine && this.engine.scene;
+    const cps = (scene && scene.interactive && Array.isArray(scene.interactive.checkpoints))
+      ? scene.interactive.checkpoints
+      : [];
+    const results = this.assessmentResults || new Map();
+    const cfg = (scene && scene.assessment && typeof scene.assessment === 'object') ? scene.assessment : {};
+    const passMark = (typeof cfg.passMark === 'number' && Number.isFinite(cfg.passMark)) ? cfg.passMark : 80;
+    const requireAll = cfg.requireAll === true;
+
+    let passedCount = 0;
+    let firstTryCount = 0;
+    let attemptedCount = 0;
+    const items = [];
+    const missed = [];
+
+    for (let i = 0; i < cps.length; i++) {
+      const cp = cps[i];
+      const rec = results.get(i) || null;
+      const isPassed = Boolean(rec ? rec.passed : this.completedCheckpoints.has(i));
+      const isAttempted = Boolean(rec || this.completedCheckpoints.has(i));
+      if (isAttempted) attemptedCount++;
+      if (isPassed) passedCount++;
+      if (rec && rec.firstTryCorrect) firstTryCount++;
+      const item = {
+        index: i,
+        title: (cp && cp.title) || `Checkpoint ${i + 1}`,
+        topic: (cp && (cp.topic || cp.title)) || `Question ${i + 1}`,
+        t: (cp && typeof cp.t === 'number') ? cp.t : 0,
+        rewindTo: (cp && typeof cp.rewindTo === 'number' && Number.isFinite(cp.rewindTo)) ? cp.rewindTo : undefined,
+        attempts: rec ? rec.attempts : 0,
+        firstTryCorrect: rec ? rec.firstTryCorrect : false,
+        passed: isPassed,
+        attempted: isAttempted
+      };
+      items.push(item);
+      if (!isPassed) missed.push(item);
+    }
+
+    const total = cps.length;
+    const scorePct = total > 0 ? Math.round((passedCount / total) * 100) : 100;
+    const passed = total === 0 ? true : (scorePct >= passMark && (!requireAll || passedCount === total));
+
+    return {
+      sceneId: (scene && scene.id) || '',
+      sceneTitle: (scene && scene.title) || '',
+      total,
+      attemptedCount,
+      passedCount,
+      firstTryCount,
+      scorePct,
+      passMark,
+      passed,
+      items,
+      missed
+    };
+  }
+
+  function showAssessmentSummary(force = false) {
+    if (!this.elements.interactiveCard || !this.elements.interactiveBody) return false;
+    const scene = this.engine && this.engine.scene;
+    const cps = (scene && scene.interactive && Array.isArray(scene.interactive.checkpoints))
+      ? scene.interactive.checkpoints
+      : [];
+    if (cps.length === 0) return false;
+
+    const cfg = (scene && scene.assessment && typeof scene.assessment === 'object') ? scene.assessment : {};
+    if (!force) {
+      if (!this.interactiveMode || this._assessmentSummaryShown) return false;
+      const explicitlyEnabled = cfg.summary === true;
+      const implicitlyRelevant = cfg.summary !== false && cps.length >= 2 && this.assessmentResults && this.assessmentResults.size > 0;
+      if (!explicitlyEnabled && !implicitlyRelevant) return false;
+    }
+
+    this._assessmentSummaryShown = true;
+    const summary = this.getAssessmentSummary();
+
+    if (this.engine && this.engine.scormBridge) {
+      try {
+        this.engine.scormBridge.setScore(summary.scorePct);
+        this.engine.scormBridge.setStatus(summary.passed ? 'passed' : 'failed');
+      } catch (_) {}
+    }
+
+    if (typeof window !== 'undefined' && window.parent && window.parent !== window) {
+      window.parent.postMessage({
+        type: 'ASSESSMENT_COMPLETED',
+        sceneId: summary.sceneId,
+        sceneTitle: summary.sceneTitle,
+        scorePct: summary.scorePct,
+        passedCount: summary.passedCount,
+        firstTryCount: summary.firstTryCount,
+        total: summary.total,
+        passMark: summary.passMark,
+        passed: summary.passed,
+        missedCount: summary.missed.length,
+      }, '*');
+    }
+
+    if (this.engine && typeof this.engine.pause === 'function') {
+      this.engine.pause();
+    }
+    this.activeCheckpoint = 'summary';
+    this.minimizedCheckpoint = null;
+    this._activeGoalCheckpointIndex = null;
+    this.elements.interactiveCard.classList.remove('goal-mode');
+
+    if (this.elements.interactiveBadge) {
+      this.elements.interactiveBadge.textContent = summary.passed ? 'ASSESSMENT PASSED' : 'ASSESSMENT SUMMARY';
+    }
+
+    const statusColor = summary.passed ? '#34d399' : '#fbbf24';
+    const statusText = summary.passed
+      ? `✓ Passed (${summary.scorePct}% — pass mark ${summary.passMark}%)`
+      : `↺ Review Needed (${summary.scorePct}% — pass mark ${summary.passMark}%)`;
+
+    const listNodes = summary.items.map((item) => {
+      const rowChildren = [
+        this._h('span', {
+          css: `font-weight:800; color:${item.passed ? '#34d399' : '#f87171'}; margin-right:8px;`,
+          text: item.passed ? '✓' : '✗'
+        }),
+        this._h('span', {
+          css: 'flex:1; font-size:0.84rem; color:#e2e8f0;',
+          text: `${item.topic}${item.attempts > 1 ? ` (${item.attempts} tries)` : ''}`
+        })
+      ];
+      if (!item.passed) {
+        const revBtn = this._h('button', {
+          type: 'button',
+          className: 'interactive-dismiss-popups-btn',
+          css: 'padding:2px 8px; font-size:0.74rem; color:#fbbf24; border-color:#d97706;',
+          text: '↺ Review'
+        });
+        revBtn.addEventListener('click', () => {
+          this.remediateCheckpoint(item.index, cps[item.index]);
+        });
+        rowChildren.push(revBtn);
+      }
+      return this._h('div', {
+        css: 'display:flex; align-items:center; gap:6px; padding:6px 8px; border-radius:6px; background:rgba(15,23,42,0.55); border:1px solid rgba(148,163,184,0.18);'
+      }, ...rowChildren);
+    });
+
+    const actionButtons = [];
+    if (summary.missed.length > 0) {
+      const firstMissed = summary.missed[0];
+      const reviewMissedBtn = this._h('button', {
+        type: 'button',
+        id: 'assessment-review-missed-btn',
+        className: 'interactive-ask-nano-btn',
+        css: 'background:#d97706; color:#0f172a; font-weight:800;',
+        text: `↺ Review Missed (${summary.missed.length})`
+      });
+      reviewMissedBtn.addEventListener('click', () => {
+        this.remediateCheckpoint(firstMissed.index, cps[firstMissed.index]);
+      });
+      actionButtons.push(reviewMissedBtn);
+    }
+
+    const retakeBtn = this._h('button', {
+      type: 'button',
+      id: 'assessment-retake-btn',
+      className: 'interactive-dismiss-popups-btn',
+      css: 'color:#38bdf8; border-color:#0284c7;',
+      text: '🔄 Retake All'
+    });
+    retakeBtn.addEventListener('click', () => {
+      this.completedCheckpoints.clear();
+      if (this.assessmentResults) this.assessmentResults.clear();
+      this._assessmentSummaryShown = false;
+      this.closeInteractiveCard(false);
+      this._lastCheckedT = 0;
+      if (this.engine && typeof this.engine.seek === 'function') this.engine.seek(0);
+      if (this.engine && typeof this.engine.play === 'function') this.engine.play();
+    });
+    actionButtons.push(retakeBtn);
+
+    const closeBtn = this._h('button', {
+      type: 'button',
+      id: 'assessment-close-btn',
+      className: 'interactive-dismiss-popups-btn',
+      text: 'Close'
+    });
+    closeBtn.addEventListener('click', () => {
+      this.closeInteractiveCard(false);
+    });
+    actionButtons.push(closeBtn);
+
+    this.elements.interactiveBody.replaceChildren(
+      this._h('div', {
+        css: `font-size:1.05rem; font-weight:800; color:${statusColor}; margin-bottom:4px;`,
+        text: statusText
+      }),
+      this._h('div', {
+        css: 'font-size:0.84rem; color:#cbd5e1; margin-bottom:10px;',
+        text: `Completed ${summary.passedCount} of ${summary.total} checks${summary.firstTryCount > 0 ? ` • ${summary.firstTryCount} right first time` : ''}.`
+      }),
+      this._h('div', {
+        css: 'display:flex; flex-direction:column; gap:6px; max-height:190px; overflow-y:auto; margin-bottom:12px;'
+      }, ...listNodes),
+      this._h('div', { className: 'interactive-nano-actions' }, ...actionButtons)
+    );
+    this.elements.interactiveCard.classList.remove('hidden');
+    if (summary.passed) this.playChime(784, 'triangle');
+    else this.playChime(330, 'triangle');
+    return true;
   }
 
   function updateGoalCheckpointProgress() {
@@ -473,6 +797,12 @@
     const readoutEl = this.elements.interactiveBody && this.elements.interactiveBody.querySelector('#goal-hold-readout');
     if (!fillEl && !readoutEl) return;
     const st = this.engine.getCheckpointGoalStatus(this._activeGoalCheckpointIndex);
+    const scene = this.engine && this.engine.scene;
+    const cp = scene && scene.interactive && Array.isArray(scene.interactive.checkpoints)
+      ? scene.interactive.checkpoints[this._activeGoalCheckpointIndex]
+      : null;
+    const timeoutSec = cp && typeof cp.timeout === 'number' && cp.timeout > 0 ? cp.timeout : 0;
+
     if (fillEl) {
       fillEl.style.width = `${Math.round(Math.max(0, Math.min(1, st.holdProgress)) * 100)}%`;
     }
@@ -480,6 +810,28 @@
       if (st.passed) {
         readoutEl.textContent = 'Target achieved';
         readoutEl.style.color = '#34d399';
+      } else if (timeoutSec > 0 && this._goalCheckpointStartedAt) {
+        const elapsedSec = (Date.now() - this._goalCheckpointStartedAt) / 1000;
+        const remaining = Math.max(0, timeoutSec - elapsedSec);
+        if (remaining <= 0 && !this._goalCheckpointTimedOut) {
+          this._goalCheckpointTimedOut = true;
+          _recordCheckpointOutcome.call(this, this._activeGoalCheckpointIndex, cp, false, 'pass-expr');
+          this.playChime(220, 'sawtooth');
+          const resultBox = this.elements.interactiveBody.querySelector('#interactive-result');
+          const remBtn = this.elements.interactiveBody.querySelector('#interactive-remediate-btn');
+          if (resultBox) {
+            resultBox.style.display = 'block';
+            resultBox.style.color = '#fbbf24';
+            resultBox.replaceChildren(
+              this._h('strong', { text: '⏱ Time Expired:' }),
+              ` ${(cp && cp.explanation) || 'Review the procedure and try the drill again.'}`
+            );
+          }
+          if (remBtn) remBtn.style.display = 'inline-flex';
+        }
+        const holdPart = st.holdDuration > 0 ? `${st.holdElapsed.toFixed(1)}s / ${st.holdDuration.toFixed(1)}s • ` : '';
+        readoutEl.textContent = remaining > 0 ? `${holdPart}${remaining.toFixed(0)}s left` : 'Drill timed out';
+        readoutEl.style.color = remaining <= 3 ? '#f87171' : (st.holdElapsed > 0 ? '#34d399' : '#38bdf8');
       } else if (st.holdDuration > 0) {
         readoutEl.textContent = `${st.holdElapsed.toFixed(1)}s / ${st.holdDuration.toFixed(1)}s`;
         readoutEl.style.color = st.holdElapsed > 0 ? '#34d399' : '#38bdf8';
@@ -494,6 +846,7 @@
     const idx = data.index;
     const cp = data.checkpoint;
     this.completedCheckpoints.add(idx);
+    _recordCheckpointOutcome.call(this, idx, cp, true, 'pass-expr');
     this.playChime(784, 'triangle');
     const scene = this.engine && this.engine.scene;
 
@@ -516,7 +869,9 @@
       const fillEl = this.elements.interactiveBody.querySelector('#goal-progress-fill');
       const readoutEl = this.elements.interactiveBody.querySelector('#goal-hold-readout');
       const resultBox = this.elements.interactiveBody.querySelector('#interactive-result');
+      const remBtn = this.elements.interactiveBody.querySelector('#interactive-remediate-btn');
       if (fillEl) fillEl.style.width = '100%';
+      if (remBtn) remBtn.style.display = 'none';
       if (readoutEl) {
         readoutEl.textContent = 'Target achieved';
         readoutEl.style.color = '#34d399';
@@ -964,6 +1319,10 @@
     _resolveQuizTargetSelector,
     askNanoAboutCheckpoint,
     triggerCheckpoint,
+    _recordCheckpointOutcome,
+    remediateCheckpoint,
+    getAssessmentSummary,
+    showAssessmentSummary,
     updateGoalCheckpointProgress,
     handleGoalCheckpointPassed,
     logDataToJotterCsv,

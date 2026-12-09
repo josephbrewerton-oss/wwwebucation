@@ -1053,6 +1053,12 @@
       this.handleGoalCheckpointPassed(data);
     });
 
+    this.engine.on('ended', () => {
+      if (this.activeCheckpoint === null) {
+        this.showAssessmentSummary(false);
+      }
+    });
+
     this.engine.on('statechange', (data) => {
       if (typeof data.isPlaying === 'boolean') {
         this.updateHeaderPlayUI(data.isPlaying);
@@ -1133,6 +1139,8 @@
         this.elements.presetSelector.value = data.preset;
       }
       this.completedCheckpoints.clear();
+      if (this.assessmentResults) this.assessmentResults.clear();
+      this._assessmentSummaryShown = false;
       this.closeInteractiveCard(false);
       this.closeQuestMode();
       this.setupKeyframeMarkers();

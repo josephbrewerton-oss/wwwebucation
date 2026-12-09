@@ -77,6 +77,7 @@
       this.dragStart = { x: 0, y: 0 };
       this.targetInitial = { x: 0, y: 0 };
       this._genericDragCfg = null;
+      this._activeAimState = null;
       this._wasPlayingBeforeDrag = false;
 
       // Pen Annotation Whiteboard State
@@ -186,6 +187,7 @@
           this.dragTarget = null;
           this.dragMode = null;
           this._genericDragCfg = null;
+          this._activeAimState = null;
           this._wasPlayingBeforeDrag = false;
           this.hideXRayPopup();
           this._syncCartridgeControls();
@@ -904,6 +906,11 @@
     handleRotateDrag(target, svgPt) {
       const _i = _getGesturesInput();
       if (_i && typeof _i.handleRotateDrag === 'function') _i.handleRotateDrag.call(this, target, svgPt);
+    }
+
+    handleAimDrag(target, svgPt) {
+      const _i = _getGesturesInput();
+      if (_i && typeof _i.handleAimDrag === 'function') _i.handleAimDrag.call(this, target, svgPt);
     }
 
     handleBindInputDrag(target, svgPt) {

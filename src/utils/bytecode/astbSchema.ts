@@ -94,6 +94,17 @@ export interface AstCheckpointConfig {
   passExpr?: string;
   holdDuration?: number;
   onWrong?: Record<number, string>;
+  rewindTo?: number;
+  required?: boolean;
+  autoRewind?: boolean;
+  topic?: string;
+  timeout?: number;
+}
+
+export interface AstAssessmentConfig {
+  passMark?: number;
+  summary?: boolean;
+  requireAll?: boolean;
 }
 
 export interface AstEntityPoolConfig {
@@ -270,6 +281,7 @@ export interface BytecodeCompiledScene {
   subtitles: Array<{ start: number; end: number; en: string; es?: string; la?: string; [k: string]: any }>;
   bindings: Array<any>;
   checkpoints: AstCheckpointConfig[];
+  assessment?: AstAssessmentConfig;
   scopes?: AstScopeConfig[];
   ledgers?: AstLedgerConfig[];
   gestures?: Array<any>;
