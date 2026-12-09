@@ -529,6 +529,189 @@ const BOOK_CARTRIDGE_SPECS: BookCartridgeMeta[] = [
       `,
     ],
   },
+  {
+    bookId: 'book-6-phase5',
+    cartridgeId: 'reader-star-train',
+    oakId: 'OAK-KS1-ENG-R06',
+    oakUnit: 'ks1-english-decodable-book-6-star-train',
+    accent: '#0284c7',
+    accentLight: '#e0f2fe',
+    scenes: [
+      // Page 0: Mark got on the bright green star train.
+      `
+        <rect x="36" y="64" width="728" height="156" fill="#0f172a"/>
+        <rect x="36" y="216" width="728" height="68" fill="#334155"/>
+        <line x1="36" y1="246" x2="764" y2="246" stroke="#94a3b8" stroke-width="5"/>
+        <circle cx="150" cy="100" r="3" fill="#fde047"/><circle cx="240" cy="88" r="4" fill="#fde047"/><circle cx="620" cy="96" r="3.5" fill="#fde047"/>
+        <!-- Bright Green Star Train -->
+        <rect x="240" y="156" width="230" height="72" rx="12" fill="#16a34a" stroke="#14532d" stroke-width="3"/>
+        <rect x="440" y="132" width="110" height="96" rx="10" fill="#15803d" stroke="#14532d" stroke-width="3"/>
+        <rect x="266" y="122" width="30" height="36" rx="4" fill="#1e293b"/>
+        <rect x="462" y="150" width="64" height="36" rx="6" fill="#fef08a"/>
+        <polygon points="355,172 361,188 378,188 364,198 370,214 355,204 340,214 346,198 332,188 349,188" fill="#facc15"/>
+        <circle cx="288" cy="236" r="20" fill="#1e293b" stroke="#facc15" stroke-width="3"/>
+        <circle cx="364" cy="236" r="20" fill="#1e293b" stroke="#facc15" stroke-width="3"/>
+        <circle cx="494" cy="236" r="22" fill="#1e293b" stroke="#facc15" stroke-width="3"/>
+      `,
+      // Page 1: The train went far past a dark green park.
+      `
+        <rect x="36" y="64" width="728" height="148" fill="#1e293b"/>
+        <rect x="36" y="206" width="728" height="78" fill="#14532d"/>
+        <circle cx="650" cy="108" r="26" fill="#fef08a"/>
+        <!-- Dark Green Park Trees -->
+        <circle cx="148" cy="170" r="34" fill="#15803d"/><rect x="142" y="198" width="12" height="32" fill="#78350f"/>
+        <circle cx="250" cy="162" r="40" fill="#166534"/><rect x="243" y="196" width="14" height="34" fill="#78350f"/>
+        <!-- Train Puffing Past -->
+        <circle cx="392" cy="126" r="14" fill="#e2e8f0" opacity="0.8"/><circle cx="362" cy="112" r="18" fill="#e2e8f0" opacity="0.6"/>
+        <rect x="404" y="174" width="180" height="58" rx="10" fill="#16a34a" stroke="#052e16" stroke-width="3"/>
+        <rect x="418" y="148" width="22" height="28" fill="#0f172a"/>
+        <circle cx="446" cy="238" r="16" fill="#0f172a" stroke="#fde047" stroke-width="2.5"/>
+        <circle cx="536" cy="238" r="16" fill="#0f172a" stroke="#fde047" stroke-width="2.5"/>
+      `,
+      // Page 2: High up in the night sky, bright stars shine.
+      `
+        <rect x="36" y="64" width="728" height="220" fill="#020617"/>
+        <circle cx="620" cy="122" r="34" fill="#fef08a"/>
+        <circle cx="634" cy="114" r="30" fill="#020617"/>
+        <!-- Bright Shining Stars -->
+        <polygon points="180,96 188,116 210,116 192,128 198,150 180,136 162,150 168,128 150,116 172,116" fill="#facc15"/>
+        <polygon points="360,84 366,100 384,100 370,110 375,126 360,116 345,126 350,110 336,100 354,100" fill="#fde047"/>
+        <polygon points="484,132 490,148 508,148 494,158 499,174 484,164 469,174 474,158 460,148 478,148" fill="#facc15"/>
+        <polygon points="274,174 279,186 292,186 282,194 286,206 274,198 262,206 266,194 256,186 269,186" fill="#fef08a"/>
+        <!-- Distant Hills -->
+        <path d="M 36 284 Q 220 220 420 256 Q 600 220 764 284 Z" fill="#0f172a"/>
+      `,
+      // Page 3: We can see sheep sleeping by a tall oak tree.
+      `
+        <rect x="36" y="64" width="728" height="142" fill="#1e293b"/>
+        <rect x="36" y="202" width="728" height="82" fill="#22c55e"/>
+        <!-- Tall Oak Tree -->
+        <rect x="518" y="148" width="28" height="88" rx="6" fill="#78350f"/>
+        <circle cx="532" cy="126" r="48" fill="#15803d"/>
+        <circle cx="494" cy="144" r="34" fill="#16a34a"/>
+        <circle cx="570" cy="144" r="34" fill="#16a34a"/>
+        <!-- Sleeping Sheep -->
+        <g transform="translate(270, 224)">
+          <circle cx="0" cy="0" r="20" fill="#f8fafc"/><circle cx="18" cy="-4" r="18" fill="#f8fafc"/><circle cx="-16" cy="2" r="16" fill="#f8fafc"/>
+          <ellipse cx="32" cy="2" rx="11" ry="9" fill="#1e293b"/>
+          <path d="M 28 2 Q 32 5 36 2" stroke="#ffffff" stroke-width="1.5" fill="none"/>
+        </g>
+        <g transform="translate(384, 232)">
+          <circle cx="0" cy="0" r="18" fill="#f8fafc"/><circle cx="16" cy="-4" r="16" fill="#f8fafc"/><circle cx="-14" cy="2" r="15" fill="#f8fafc"/>
+          <ellipse cx="-26" cy="2" rx="10" ry="8" fill="#1e293b"/>
+        </g>
+      `,
+      // Page 4: Wait at the track! The star train is back at dawn.
+      `
+        <rect x="36" y="64" width="728" height="150" fill="url(#sunsetGrad)"/>
+        <circle cx="400" cy="212" r="46" fill="#facc15"/>
+        <rect x="36" y="210" width="728" height="74" fill="#475569"/>
+        <line x1="36" y1="248" x2="764" y2="248" stroke="#cbd5e1" stroke-width="5"/>
+        <!-- Star Train Arriving at Station -->
+        <rect x="264" y="162" width="220" height="68" rx="12" fill="#16a34a" stroke="#14532d" stroke-width="3"/>
+        <rect x="462" y="138" width="94" height="92" rx="10" fill="#15803d" stroke="#14532d" stroke-width="3"/>
+        <rect x="480" y="156" width="54" height="32" rx="6" fill="#bae6fd"/>
+        <polygon points="366,176 372,190 388,190 375,199 380,213 366,204 352,213 357,199 344,190 360,190" fill="#fde047"/>
+        <circle cx="308" cy="238" r="18" fill="#0f172a" stroke="#facc15" stroke-width="3"/>
+        <circle cx="402" cy="238" r="18" fill="#0f172a" stroke="#facc15" stroke-width="3"/>
+        <circle cx="508" cy="238" r="20" fill="#0f172a" stroke="#facc15" stroke-width="3"/>
+      `,
+    ],
+  },
+  {
+    bookId: 'book-7-phase5',
+    cartridgeId: 'reader-cloud-owl',
+    oakId: 'OAK-KS1-ENG-R07',
+    oakUnit: 'ks1-english-decodable-book-7-cloud-owl',
+    accent: '#0f766e',
+    accentLight: '#ccfbf1',
+    scenes: [
+      // Page 0: A brown owl flew up into a loud grey cloud.
+      `
+        <rect x="36" y="64" width="728" height="220" fill="url(#skyGrad)"/>
+        <!-- Loud Grey Cloud -->
+        <g fill="#94a3b8" stroke="#64748b" stroke-width="2">
+          <circle cx="470" cy="134" r="38"/><circle cx="520" cy="118" r="46"/><circle cx="574" cy="134" r="36"/><rect x="470" y="134" width="104" height="36" stroke="none"/>
+        </g>
+        <!-- Flying Brown Owl -->
+        <g transform="translate(300, 164)">
+          <path d="M -54 -14 Q -24 -36 0 -8 Q 24 -36 54 -14 Q 24 8 0 6 Q -24 8 -54 -14 Z" fill="#92400e"/>
+          <ellipse cx="0" cy="8" rx="22" ry="26" fill="#78350f"/>
+          <ellipse cx="0" cy="14" rx="14" ry="16" fill="#fde68a"/>
+          <circle cx="-8" cy="-4" r="7" fill="#fef08a"/><circle cx="8" cy="-4" r="7" fill="#fef08a"/>
+          <circle cx="-8" cy="-4" r="3" fill="#0f172a"/><circle cx="8" cy="-4" r="3" fill="#0f172a"/>
+          <polygon points="-4,2 4,2 0,10" fill="#f59e0b"/>
+        </g>
+      `,
+      // Page 1: Down on the ground, a boy found a shiny coin.
+      `
+        <rect x="36" y="64" width="728" height="140" fill="url(#skyGrad)"/>
+        <rect x="36" y="200" width="728" height="84" fill="#4ade80"/>
+        <!-- Boy Bending Over -->
+        <circle cx="310" cy="168" r="20" fill="#fed7aa" stroke="#9a3412" stroke-width="2"/>
+        <rect x="294" y="188" width="34" height="44" rx="8" fill="#0f766e"/>
+        <rect x="296" y="230" width="12" height="28" rx="4" fill="#1e293b"/>
+        <rect x="314" y="230" width="12" height="28" rx="4" fill="#1e293b"/>
+        <!-- Shiny Gold Coin on Soil Patch -->
+        <ellipse cx="448" cy="248" rx="54" ry="14" fill="#78350f"/>
+        <circle cx="448" cy="240" r="14" fill="#facc15" stroke="#b45309" stroke-width="3"/>
+        <text x="448" y="245" text-anchor="middle" font-size="14" font-weight="800" fill="#92400e">★</text>
+      `,
+      // Page 2: The owl saw the coin glow in the cool soil.
+      `
+        <rect x="36" y="64" width="728" height="140" fill="#bae6fd"/>
+        <rect x="36" y="200" width="728" height="84" fill="#78350f"/>
+        <!-- Tree Branch & Perching Owl -->
+        <rect x="36" y="138" width="248" height="14" rx="7" fill="#713f12"/>
+        <g transform="translate(220, 114)">
+          <ellipse cx="0" cy="6" rx="22" ry="26" fill="#78350f"/>
+          <ellipse cx="0" cy="12" rx="13" ry="16" fill="#fef3c7"/>
+          <circle cx="-7" cy="-5" r="7" fill="#fef08a"/><circle cx="7" cy="-5" r="7" fill="#fef08a"/>
+          <circle cx="-7" cy="-5" r="3" fill="#0f172a"/><circle cx="7" cy="-5" r="3" fill="#0f172a"/>
+          <polygon points="-4,2 4,2 0,9" fill="#f59e0b"/>
+        </g>
+        <!-- Glowing Coin in Soil -->
+        <circle cx="516" cy="236" r="34" fill="#fde047" opacity="0.35"/>
+        <circle cx="516" cy="236" r="18" fill="#facc15" stroke="#ca8a04" stroke-width="3"/>
+      `,
+      // Page 3: Out of the cloud, the owl swooped down low.
+      `
+        <rect x="36" y="64" width="728" height="154" fill="url(#skyGrad)"/>
+        <rect x="36" y="214" width="728" height="70" fill="#4ade80"/>
+        <g fill="#cbd5e1"><circle cx="176" cy="108" r="28"/><circle cx="212" cy="98" r="34"/><circle cx="250" cy="108" r="26"/></g>
+        <!-- Swoop Motion Curve -->
+        <path d="M 244 122 Q 350 130 436 196" stroke="#0f766e" stroke-width="3" stroke-dasharray="8 6" fill="none"/>
+        <!-- Swooping Owl -->
+        <g transform="translate(476, 194) rotate(12)">
+          <path d="M -56 -12 Q -24 -34 0 -6 Q 24 -34 56 -12 Q 24 8 0 6 Q -24 8 -56 -12 Z" fill="#92400e"/>
+          <ellipse cx="0" cy="6" rx="20" ry="22" fill="#78350f"/>
+          <circle cx="-7" cy="-3" r="6" fill="#fef08a"/><circle cx="7" cy="-3" r="6" fill="#fef08a"/>
+          <circle cx="-7" cy="-3" r="2.8" fill="#0f172a"/><circle cx="7" cy="-3" r="2.8" fill="#0f172a"/>
+        </g>
+      `,
+      // Page 4: Now the boy and the brown owl share a new song!
+      `
+        <rect x="36" y="64" width="728" height="140" fill="url(#warmRoomGrad)"/>
+        <rect x="36" y="200" width="728" height="84" fill="#4ade80"/>
+        <!-- Boy Smiling -->
+        <circle cx="310" cy="166" r="22" fill="#fed7aa" stroke="#9a3412" stroke-width="2"/>
+        <path d="M 301 172 Q 310 180 319 172" stroke="#7c2d12" stroke-width="2.5" fill="none"/>
+        <rect x="292" y="188" width="36" height="46" rx="8" fill="#0f766e"/>
+        <!-- Owl on Fence Post -->
+        <rect x="444" y="190" width="24" height="66" rx="4" fill="#92400e"/>
+        <g transform="translate(456, 162)">
+          <ellipse cx="0" cy="6" rx="22" ry="26" fill="#78350f"/>
+          <ellipse cx="0" cy="12" rx="13" ry="16" fill="#fef3c7"/>
+          <circle cx="-7" cy="-5" r="7" fill="#fef08a"/><circle cx="7" cy="-5" r="7" fill="#fef08a"/>
+          <circle cx="-7" cy="-5" r="3" fill="#0f172a"/><circle cx="7" cy="-5" r="3" fill="#0f172a"/>
+          <polygon points="-4,2 4,2 0,9" fill="#f59e0b"/>
+        </g>
+        <!-- Musical Notes -->
+        <text x="372" y="132" font-size="28" fill="#0f766e">♪</text>
+        <text x="404" y="114" font-size="32" fill="#0284c7">♫</text>
+      `,
+    ],
+  },
 ];
 
 function xmlEsc(s: string): string {
@@ -835,17 +1018,17 @@ function generateBookCartridge(book: DecodableMiniBook, spec: BookCartridgeMeta)
 </svg>
 `;
 
-  const jsSingleQuoteEsc = (s: string): string =>
+  const lispSingleQuoteEsc = (s: string): string =>
     s
       .replace(/\\/g, '\\\\')
-      .replace(/'/g, "\\'")
-      .replace(/\r/g, '\\r')
-      .replace(/\n/g, '\\n');
+      .replace(/'/g, '')
+      .replace(/\r/g, ' ')
+      .replace(/\n/g, ' ');
 
-  // Strict integer page index [0..maxPageIdx] driven directly by vars.page while the
-  // storybook-reader skill keeps vars.page and timeline progress t synchronized both ways.
-  const activePageExpr = `Math.max(0, Math.min(${maxPageIdx}, Math.round(vars.page || 0)))`;
-  const pageTextExpr = `[${book.pages.map((p) => `'${jsSingleQuoteEsc(p.text)}'`).join(', ')}][${activePageExpr}] || ''`;
+  // Pure-Lisp zero-JS expressions for .astb binary bytecode compatibility
+  const activePageExpr = `(clamp (round (or page 0)) 0 ${maxPageIdx})`;
+  const pageTextArgs = book.pages.map((p) => `'${lispSingleQuoteEsc(p.text)}'`).join(' ');
+  const pageTextExpr = `(if (and (>= ${activePageExpr} 0) (< ${activePageExpr} ${pageCount})) (or (nth ${activePageExpr} ${pageTextArgs}) '') '')`;
 
   const subtitlesBlock = book.pages
     .map((p, idx) => {
@@ -857,7 +1040,7 @@ function generateBookCartridge(book: DecodableMiniBook, spec: BookCartridgeMeta)
 
   const keyframesBlock = book.pages
     .map((p, idx) => {
-      const tVal = (idx / maxPageIdx).toFixed(2);
+      const tVal = (idx / pageCount).toFixed(2);
       return `    (:t ${tVal} :title "Page ${idx + 1}: ${lispEsc(book.title)}" :rule "${lispEsc(p.text)}")`;
     })
     .join('\n');
@@ -878,13 +1061,16 @@ function generateBookCartridge(book: DecodableMiniBook, spec: BookCartridgeMeta)
 
   const pageBindings = book.pages
     .map(
-      (_, idx) => `    (:target "#book-page-${idx}" :attr "display" :expr "${activePageExpr} === ${idx} ? 'inline' : 'none'")
-    (:target "#sb-page-${idx}" :attr "opacity" :expr "vars.showButtons ? '1' : '0'")
-    (:target "#page-dot-${idx}" :attr "fill" :expr "${activePageExpr} === ${idx} ? '${spec.accent}' : '#cbd5e1'")`
+      (_, idx) => `    (:target "#book-page-${idx}" :attr "display" :expr "(if (= ${activePageExpr} ${idx}) 'inline' 'none')")
+    (:target "#sb-page-${idx}" :attr "opacity" :expr "(if showButtons '1' '0')")
+    (:target "#page-dot-${idx}" :attr "fill" :expr "(if (= ${activePageExpr} ${idx}) '${spec.accent}' '#cbd5e1')")`
     )
     .join('\n');
 
-  const astContent = `(:scene :id "${spec.cartridgeId}" :type "Slide" :oak-id "${spec.oakId}" :oak-unit "${spec.oakUnit}" :title "Decodable Book ${book.level}: ${lispEsc(book.title)} (${lispEsc(book.levelLabel)})" :stage "EYFS/KS1 PHONICS" :duration 20.0
+  const astContent = `;; Cartridge: Decodable Book ${book.level}: ${book.title} (${book.levelLabel}) (${spec.cartridgeId})
+;; Stage: EYFS/KS1 PHONICS | Mode: Slide | Skills: storybook-reader
+;; Remix: vars=[page, showButtons, activeWord, activePhonemes] | checkpoints=${book.quiz.length} | zero-js .astb compatible
+(:scene :id "${spec.cartridgeId}" :type "Slide" :oak-id "${spec.oakId}" :oak-unit "${spec.oakUnit}" :title "Decodable Book ${book.level}: ${lispEsc(book.title)} (${lispEsc(book.levelLabel)})" :stage "EYFS/KS1 PHONICS" :duration 45.0
   (:use-skill "storybook-reader" :pages ${pageCount})
   (:vars (
     (:var :name "page" :val 0 :min 0 :max ${maxPageIdx} :step 1 :label "Story Page")
@@ -910,10 +1096,10 @@ ${checkpointsBlock}
   ))
   (:bindings (
 ${pageBindings}
-    (:target "#book-page-num" :attr "textContent" :expr "'Page ' + (${activePageExpr} + 1) + ' of ${pageCount}'")
-    (:target "#decoder-hint-txt" :attr "textContent" :expr "vars.activeWord || 'Tap any word above to see & hear its sounds'")
-    (:target "#btn-toggle-sb-txt" :attr "textContent" :expr "vars.showButtons ? '● Sound Buttons: ON' : '○ Sound Buttons: OFF'")
-    (:target "#btn-toggle-sb-rect" :attr "fill" :expr "vars.showButtons ? '${spec.accentLight}' : '#f1f5f9'")
+    (:target "#book-page-num" :attr "textContent" :expr "(str 'Page ' (+ ${activePageExpr} 1) ' of ${pageCount}')")
+    (:target "#decoder-hint-txt" :attr "textContent" :expr "(or activeWord 'Tap any word above to see & hear its sounds')")
+    (:target "#btn-toggle-sb-txt" :attr "textContent" :expr "(if showButtons '● Sound Buttons: ON' '○ Sound Buttons: OFF')")
+    (:target "#btn-toggle-sb-rect" :attr "fill" :expr "(if showButtons '${spec.accentLight}' '#f1f5f9')")
   ))
 )
 `;
@@ -930,4 +1116,4 @@ for (const spec of BOOK_CARTRIDGE_SPECS) {
   }
   generateBookCartridge(book, spec);
 }
-console.log('[ReaderBooks] Successfully generated all 5 decodable storybook cartridges.');
+console.log(`[ReaderBooks] Successfully generated all ${BOOK_CARTRIDGE_SPECS.length} decodable storybook cartridges.`);

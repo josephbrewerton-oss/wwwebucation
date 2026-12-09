@@ -1,17 +1,32 @@
 ;; Cartridge: The Catholic Altar: Sacred Anatomy, Types & Appointments (altar-anatomy)
 ;; Stage: CATHOLIC LIFE | Mode: Slide | Skills: declarative-gestures
-;; Remix: vars=[candleGlow, xrayRelics] | checkpoints=2 | zero-js .astb compatible
-(:scene :id "altar-anatomy" :type "Slide" :oak-id "OAK-KS2-RE-002" :oak-unit "ks2-re-catholic-altar-mensa-relics" :title "The Catholic Altar: Sacred Anatomy, Types & Appointments" :stage "CATHOLIC LIFE" :duration 18.0
+;; Remix: vars=[station, candleGlow, xrayRelics] | checkpoints=3 | zero-js .astb compatible
+(:scene :id "altar-anatomy" :type "Slide" :oak-id "OAK-KS2-RE-002" :oak-unit "ks2-re-catholic-altar-mensa-relics" :title "The Catholic Altar: Sacred Anatomy, Types & Appointments" :stage "CATHOLIC LIFE" :duration 20.0
   (:vars (
+    (:var :name "station" :val 1 :min 1 :max 6 :step 1 :label "Altar Feature (1: Mensa, 2: Relics, 3: Linens, 4: Crucifix, 5: Vessels, 6: Missal)")
     (:var :name "candleGlow" :val 1.0 :min 0.2 :max 1.5 :step 0.1 :label "Altar Candles Flame")
     (:var :name "xrayRelics" :val 0.0 :min 0.0 :max 1.0 :step 1.0 :label "Relic Stone X-Ray")
   ))
   (:inputs (
+    (:slider :var "station" :label "Altar Appointment (1–6)" :min 1 :max 6 :step 1)
     (:slider :var "candleGlow" :label "Altar Candles Flame" :min 0.2 :max 1.5 :step 0.1)
     (:slider :var "xrayRelics" :label "Relic Stone X-Ray" :min 0.0 :max 1.0 :step 1.0)
   ))
   (:gestures (
-    (:draggable :target "#altar-probe" :axis "xy" :min 100 :max 700)
+    (:clickable :target "#zone-mensa" :tone "440" (:seq (:set-var "station" :val 1) (:action "seek-if-paused" :t 0.04)))
+    (:clickable :target "#zone-ara-relics" :tone "493.88" (:seq (:set-var "station" :val 2) (:set-var "xrayRelics" :val 1) (:action "seek-if-paused" :t 0.20)))
+    (:clickable :target "#zone-antependium" :tone "523.25" (:seq (:set-var "station" :val 3) (:action "seek-if-paused" :t 0.36)))
+    (:clickable :target "#zone-crucifix-candles" :tone "587.33" (:seq (:set-var "station" :val 4) (:action "seek-if-paused" :t 0.52)))
+    (:clickable :target "#zone-sacred-vessels" :tone "659.25" (:seq (:set-var "station" :val 5) (:action "seek-if-paused" :t 0.68)))
+    (:clickable :target "#zone-missal-credence" :tone "739.99" (:seq (:set-var "station" :val 6) (:action "seek-if-paused" :t 0.86)))
+    (:clickable :target "#btn-altar-1" :tone "440" (:seq (:set-var "station" :val 1) (:action "seek-if-paused" :t 0.04)))
+    (:clickable :target "#btn-altar-2" :tone "493.88" (:seq (:set-var "station" :val 2) (:set-var "xrayRelics" :val 1) (:action "seek-if-paused" :t 0.20)))
+    (:clickable :target "#btn-altar-3" :tone "523.25" (:seq (:set-var "station" :val 3) (:action "seek-if-paused" :t 0.36)))
+    (:clickable :target "#btn-altar-4" :tone "587.33" (:seq (:set-var "station" :val 4) (:action "seek-if-paused" :t 0.52)))
+    (:clickable :target "#btn-altar-5" :tone "659.25" (:seq (:set-var "station" :val 5) (:action "seek-if-paused" :t 0.68)))
+    (:clickable :target "#btn-altar-6" :tone "739.99" (:seq (:set-var "station" :val 6) (:action "seek-if-paused" :t 0.86)))
+    (:key :code "ArrowRight" :step-var "station" :delta 1 :min 1 :max 6)
+    (:key :code "ArrowLeft" :step-var "station" :delta -1 :min 1 :max 6)
   ))
   (:subtitles (
     (:start 0.00 :end 0.16 :en "The Mensa is the consecrated stone table representing Jesus Christ Himself, the living Cornerstone of the Church." :es "La Mensa es la mesa de piedra consagrada que representa a Jesucristo, la Piedra Angular de la Iglesia." :la "Mensa altaris est Christus lapis angularis: hic sacrificium eucharisticum perenne celebratur.")
@@ -19,36 +34,60 @@
     (:start 0.32 :end 0.48 :en "Pure white linens cover the mensa to recall Christ's clean burial shroud, while the front is adorned with the seasonal Antependium." :es "El mantel de lino blanco recuerda la sábana santa del sepulcro, y el frontal o antependio muestra el color litúrgico." :la "Linteum album sepulcrum Christi significat; antependium sacrum colorem temporis praefert.")
     (:start 0.48 :end 0.64 :en "The central Crucifix is flanked by pure beeswax candles: 2 for daily Mass, 6 for Sunday, and 7 whenever the Diocesan Bishop celebrates." :es "El crucifijo central está flanqueado por cirios de cera: 2 para misa diaria, 6 para domingo y 7 cuando el obispo celebra." :la "Crux altaris candelis cingitur: duae feriales, sex dominicales, septem cum episcopo dioecesano.")
     (:start 0.64 :end 0.80 :en "Upon the unfolded Corporal rest the golden Chalice, Paten with host, Purificator, and protective linen Pall." :es "Sobre el Corporal desplegado reposan el Cáliz dorado, la Patena con la hostia, el Purificador y la Pala." :la "In corporali calix, patena cum hostia, purificatorium et palla ad sanctissima mysteria parantur.")
-    (:start 0.80 :end 1.00 :en "On the left stands the Roman Missal; on the right, the Credence Table; and in the elevated apse sits the Sacred Tabernacle watched by the burning red lamp (GIRM 314)." :es "A la izquierda el Misal Romano, a la derecha la credencia, y en el ábside se alza el Sagrario custodiado por la lámpara roja (OGMR 314)." :la "Missale, abacus et in sanctuario eminenti Tabernaculum Domini cum lampade perpetua custoditum.")
+    (:start 0.80 :end 1.00 :en "On the left stands the Roman Missal; on the right, the Credence Table with cruets, lavabo dish, and Sanctus bells (GIRM 314)." :es "A la izquierda el Misal Romano, a la derecha la credencia con vinajeras, lavabo y campanillas (OGMR 314)." :la "Missale, abacus et in sanctuario eminenti Tabernaculum Domini cum lampade perpetua custoditum.")
   ))
   (:keyframes (
     (:t 0.00 :title "1. Consecrated Mensa (Stone Table)" :rule "Mensa Altaris: Anointed with Sacred Chrism, representing Christ the Cornerstone.")
     (:t 0.16 :title "2. Altar Stone & Relics of Martyrs" :rule "Ara Sacra: Sealed sepulchrum with martyrs' relics and five engraved crosses for Christ's wounds.")
-    (:t 0.32 :title "3. Altar Linens & Seasonal Antependium" :rule "Lintea & Frontale: White burial shroud linen and seasonal liturgical color frontal.")
-    (:t 0.48 :title "4. Crucifix & Beeswax Candles (2, 6, 7 Rule)" :rule "Crux & Candelae: 2 for weekday Mass, 6 for Sunday, 7 when the Bishop celebrates (GIRM 117 / Caeremoniale Episcoporum 125).")
+    (:t 0.32 :title "3. Altar Linens & Seasonal Antependium" :rule "Lintea & Frontale: White burial shroud linen and seasonal liturgical colour frontal.")
+    (:t 0.48 :title "4. Crucifix & Beeswax Candles (2, 6, 7 Rule)" :rule "Crux & Candelae: 2 for weekday Mass, 6 for Sunday, 7 when the Bishop celebrates (GIRM 117).")
     (:t 0.64 :title "5. The Corporal, Chalice, Paten & Pall" :rule "Vasa Sacra: Unfolded nine-square corporal catching every sacred particle of the Eucharist.")
     (:t 0.80 :title "6. Roman Missal & Credence Appointments" :rule "Missale & Abacus: Order of Mass book, water and wine cruets, lavabo dish and sanctus bells.")
-    (:t 0.92 :title "7. Sacred Tabernacle & Red Lamp" :rule "Tabernaculum: Noble sanctuary place of Eucharistic reservation (GIRM 314-317) with undying red flame (Canon 940).")
   ))
   (:interactive (
-    (:checkpoint :t 0.20
+    (:checkpoint :t 0.24
       :prompt "Why does a consecrated Catholic Altar Stone contain five engraved crosses and sealed relics of martyrs?"
-      :options ("To represent the Five Wounds of Christ on the Cross, echoing Revelation 6:9 where Mass was celebrated on the tombs of martyrs" "To indicate the four cardinal directions plus Rome" "As architectural measurement markers for the stone mason" "To mark where the four Gospels and the Acts of the Apostles sit")
+      :options ("To represent the Five Wounds of Christ on the Cross, echoing Revelation 6:9 where Mass was celebrated on martyrs' tombs" "To indicate the four cardinal directions plus Rome" "As architectural measurement markers for the stone mason" "To mark where the four Gospels sit")
       :answer 0
       :explanation "The five crosses cut into the altar stone represent the Five Sacred Wounds of Jesus (hands, feet, side). In the catacombs, early Christians celebrated Mass on the tombs of martyrs, fulfilled in Revelation 6:9.")
-    (:checkpoint :t 0.54
+    (:checkpoint :t 0.56
       :prompt "How many candles are lit on the altar for Sunday Mass versus when the Diocesan Bishop celebrates?"
-      :options ("6 for Sunday Mass, and 7 when the Diocesan Bishop celebrates (2 for weekday normal Mass)" "Always 2 candles for every celebration" "12 candles for Sunday and 24 for the Bishop" "3 candles representing the Holy Trinity on all days")
+      :options ("6 for Sunday Mass, and 7 when the Diocesan Bishop celebrates (2 for weekday Mass)" "Always 2 candles for every celebration" "12 candles for Sunday and 24 for the Bishop" "3 candles representing the Holy Trinity on all days")
       :answer 0
       :explanation "Under GIRM 117 and Ceremonial of Bishops §125, at least 2 candles are lit for weekday Mass, 4 or 6 for Sunday Mass, and 7 when the Diocesan Bishop celebrates, symbolizing the fullness of Holy Orders and Revelation 1:12.")
+    (:checkpoint :t 0.82
+      :prompt "What is the purpose of the unfolded nine-square white linen Corporal placed at the centre of the altar?"
+      :options ("To serve as a sacred linen cloth beneath the Chalice and Paten so every tiny particle of the consecrated Host is reverently caught" "To dry the priest's hands at the Lavabo" "To bookmark pages in the Roman Missal" "To decorate the Credence Table only")
+      :answer 0
+      :explanation "From Latin 'corpus' (body), the Corporal is unfolded at the centre of the altar beneath the Chalice and Paten to safeguard every consecrated particle of the Body of Christ.")
   ))
   (:bindings (
     (:target "#altar-candle-glow-1" :attr "opacity" :expr "(* (+ 0.80 (* (sin (* t PI 12)) 0.20)) (or candleGlow 1.0))")
     (:target "#altar-candle-glow-2" :attr "opacity" :expr "(* (+ 0.80 (* (cos (* t PI 10)) 0.20)) (or candleGlow 1.0))")
-    (:target "#altar-relic-glow" :attr "opacity" :expr "(if (> xrayRelics 0.5) 0.95 (if (and (>= t 0.16) (< t 0.32)) 0.85 0.0))")
-    (:target "#altar-probe" :attr "cx" :expr "(cond ((< t 0.16) 400) ((< t 0.32) 400) ((< t 0.48) (+ 320 (* (/ (- t 0.32) 0.16) 160))) ((< t 0.64) 400) ((< t 0.80) 418) (else 340))")
-    (:target "#altar-probe" :attr "cy" :expr "(cond ((< t 0.16) 230) ((< t 0.32) 222) ((< t 0.48) 260) ((< t 0.64) 118) ((< t 0.80) 212) (else 210))")
-    (:target "#altar-step-title" :attr "textContent" :expr "(cond ((< t 0.16) '1. THE CONSECRATED MENSA (CHRIST THE CORNERSTONE)') ((< t 0.32) '2. ALTAR STONE & MARTYRS RELICS (FIVE SACRED WOUNDS)') ((< t 0.48) '3. WHITE ALTAR LINEN & SEASONAL ANTEPENDIUM') ((< t 0.64) '4. THE CENTRAL CRUCIFIX & PURE BEESWAX CANDLES') ((< t 0.80) '5. THE CORPORAL, CHALICE, PATEN & SACRED PALL') (else '6. THE ROMAN MISSAL & CREDENCE TABLE APPOINTMENTS'))")
-    (:target "#altar-step-desc" :expr "(cond ((< t 0.16) 'Mensa Altaris • Anointed with Holy Chrism representing Christ Himself...') ((< t 0.32) 'Ara & Sepulchrum • Five crosses for the wounds of Jesus and sealed relics of martyrs...') ((< t 0.48) 'Linteum & Antependium • Pure white burial shroud and royal seasonal frontal...') ((< t 0.64) 'Crux & Candelae • Proclaiming the one sacrifice of Calvary and Christ the Light...') ((< t 0.80) 'Corporale & Calix • Safeguarding every sacred particle of the Holy Eucharist...') (else 'Missale & Abacus • Apostolic liturgy, water and wine cruets, and sanctus bells...'))" :attr "textContent")
+    (:target "#altar-relic-glow" :attr "opacity" :expr "(if (or (> (or xrayRelics 0) 0.5) (= (round (or station 1)) 2)) 0.95 0.0)")
+
+    ;; Spotlight probe snaps cleanly to whichever altar feature is selected (1..6)
+    (:target "#altar-probe" :attr "cx" :expr "(cond ((= (round (or station 1)) 1) '400') ((= (round (or station 1)) 2) '400') ((= (round (or station 1)) 3) '400') ((= (round (or station 1)) 4) '400') ((= (round (or station 1)) 5) '405') (else '705'))")
+    (:target "#altar-probe" :attr "cy" :expr "(cond ((= (round (or station 1)) 1) '206') ((= (round (or station 1)) 2) '204') ((= (round (or station 1)) 3) '265') ((= (round (or station 1)) 4) '105') ((= (round (or station 1)) 5) '184') (else '256'))")
+    (:target "#altar-probe-halo" :attr "cx" :expr "(cond ((= (round (or station 1)) 1) '400') ((= (round (or station 1)) 2) '400') ((= (round (or station 1)) 3) '400') ((= (round (or station 1)) 4) '400') ((= (round (or station 1)) 5) '405') (else '705'))")
+    (:target "#altar-probe-halo" :attr "cy" :expr "(cond ((= (round (or station 1)) 1) '206') ((= (round (or station 1)) 2) '204') ((= (round (or station 1)) 3) '265') ((= (round (or station 1)) 4) '105') ((= (round (or station 1)) 5) '184') (else '256'))")
+
+    ;; Bottom 6 appointment tab highlights
+    (:target "#btn-altar-bg-1" :attr "fill" :expr "(if (= (round (or station 1)) 1) '#451a03' '#0f172a')")
+    (:target "#btn-altar-bg-1" :attr "stroke" :expr "(if (= (round (or station 1)) 1) '#facc15' '#334155')")
+    (:target "#btn-altar-bg-2" :attr "fill" :expr "(if (= (round (or station 1)) 2) '#451a03' '#0f172a')")
+    (:target "#btn-altar-bg-2" :attr "stroke" :expr "(if (= (round (or station 1)) 2) '#facc15' '#334155')")
+    (:target "#btn-altar-bg-3" :attr "fill" :expr "(if (= (round (or station 1)) 3) '#064e3b' '#0f172a')")
+    (:target "#btn-altar-bg-3" :attr "stroke" :expr "(if (= (round (or station 1)) 3) '#34d399' '#334155')")
+    (:target "#btn-altar-bg-4" :attr "fill" :expr "(if (= (round (or station 1)) 4) '#451a03' '#0f172a')")
+    (:target "#btn-altar-bg-4" :attr "stroke" :expr "(if (= (round (or station 1)) 4) '#facc15' '#334155')")
+    (:target "#btn-altar-bg-5" :attr "fill" :expr "(if (= (round (or station 1)) 5) '#451a03' '#0f172a')")
+    (:target "#btn-altar-bg-5" :attr "stroke" :expr "(if (= (round (or station 1)) 5) '#facc15' '#334155')")
+    (:target "#btn-altar-bg-6" :attr "fill" :expr "(if (= (round (or station 1)) 6) '#7f1d1d' '#0f172a')")
+    (:target "#btn-altar-bg-6" :attr "stroke" :expr "(if (= (round (or station 1)) 6) '#f87171' '#334155')")
+
+    ;; Top HUD Banner text driven by active station
+    (:target "#altar-step-title" :attr "textContent" :expr "(cond ((= (round (or station 1)) 1) '1. THE CONSECRATED MENSA (CHRIST THE CORNERSTONE)') ((= (round (or station 1)) 2) '2. ALTAR STONE & MARTYRS RELICS (FIVE SACRED WOUNDS)') ((= (round (or station 1)) 3) '3. WHITE ALTAR LINENS & SEASONAL ANTEPENDIUM') ((= (round (or station 1)) 4) '4. CENTRAL CRUCIFIX & BEESWAX CANDLES (2 / 6 / 7 RULE)') ((= (round (or station 1)) 5) '5. THE CORPORAL, CHALICE, PATEN & SACRED PALL') (else '6. ROMAN MISSAL, CREDENCE TABLE & SANCTUS BELLS'))")
+    (:target "#altar-step-desc" :attr "textContent" :expr "(cond ((= (round (or station 1)) 1) 'Mensa Altaris • Anointed with Sacred Chrism representing Christ Himself (GIRM 298).') ((= (round (or station 1)) 2) 'Ara & Sepulchrum • Five carved crosses for Christs Wounds and sealed relics of martyrs (Rev 6:9).') ((= (round (or station 1)) 3) 'Lintea & Antependium • Pure white burial shroud linen and seasonal liturgical frontal.') ((= (round (or station 1)) 4) 'Crux & Candelae • 2 candles weekday, 6 Sunday, 7 when the Diocesan Bishop celebrates (GIRM 117).') ((= (round (or station 1)) 5) 'Corporale & Vasa Sacra • Nine-square linen safeguarding every sacred particle of the Eucharist.') (else 'Missale & Abacus • Order of Mass book, water and wine cruets, lavabo dish, and Sanctus bells.'))")
   ))
 )

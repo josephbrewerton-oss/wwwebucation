@@ -72,15 +72,28 @@ import { getLocalJson, setLocalJson } from '../services/localStateStore';
 
 type BslDockCorner = 'bottom-right' | 'bottom-left' | 'top-right' | 'top-left';
 
+type BslReviewSpeed = 1 | 0.75 | 0.5;
+
 interface BslPipLayoutState {
   mode: 'docked' | 'floating';
   corner: BslDockCorner;
   compact: boolean;
+  reviewSpeed?: BslReviewSpeed;
   left?: number;
   top?: number;
 }
 
 const BSL_PIP_LAYOUT_STORAGE_KEY = 'stj_bsl_pip_layout';
+
+// High-frequency UK BSL signs with well-known regional lexical variation across the UK
+// (e.g. London/South, Scotland, Manchester, Bristol, Northern England, Northern Ireland)
+const UK_BSL_REGIONAL_VARIANTS = new Set<string>([
+  'RED', 'BLUE', 'GREEN', 'YELLOW', 'ORANGE', 'PURPLE', 'PINK', 'BROWN', 'BLACK', 'WHITE', 'GREY',
+  'ONE', 'TWO', 'THREE', 'FOUR', 'FIVE', 'SIX', 'SEVEN', 'EIGHT', 'NINE', 'TEN',
+  'MONDAY', 'TUESDAY', 'WEDNESDAY', 'THURSDAY', 'FRIDAY', 'SATURDAY', 'SUNDAY',
+  'MUM', 'MOTHER', 'DAD', 'FATHER', 'BROTHER', 'SISTER', 'FRIEND', 'SCHOOL', 'HOME',
+  'WATER', 'MILK', 'BREAD', 'APPLE', 'CAKE', 'DOG', 'CAT', 'BIRD', 'MORNING', 'NIGHT', 'TOMORROW', 'YESTERDAY',
+]);
 
 export class NativeBslInterpreterElement extends HTMLElement {
   // PiP and Window state
@@ -103,8 +116,9 @@ export class NativeBslInterpreterElement extends HTMLElement {
     signer: { yaw: 0, pitch: 26, distance: 360, fov: 60 },
   };
 
-  // Grammar & Mode
+  // Grammar, Mode & Slow-Motion Sign Review Speed
   private grammarMode: BslGrammarMode = 'bsl-natural';
+  private reviewSpeed: BslReviewSpeed = 1;
   private voiceEnabled = true;
   private lastUtteranceText = '';
   private utteranceSeqId = 0;
@@ -296,6 +310,10 @@ export class NativeBslInterpreterElement extends HTMLElement {
     if (typeof saved.compact === 'boolean') {
       this.layoutState.compact = saved.compact;
     }
+    if (saved.reviewSpeed === 0.5 || saved.reviewSpeed === 0.75 || saved.reviewSpeed === 1) {
+      this.reviewSpeed = saved.reviewSpeed;
+      this.layoutState.reviewSpeed = saved.reviewSpeed;
+    }
     if (
       saved.mode === 'floating' &&
       typeof saved.left === 'number' &&
@@ -467,6 +485,52 @@ export class NativeBslInterpreterElement extends HTMLElement {
       btn.style.color = isActive ? '#ffffff' : '#cbd5e1';
       btn.setAttribute('aria-pressed', isActive ? 'true' : 'false');
     });
+
+    this.syncSpeedControlsUI();
+  }
+
+  private setReviewSpeed(speed: BslReviewSpeed) {
+    this.reviewSpeed = speed;
+    this.layoutState.reviewSpeed = speed;
+    this.syncSpeedControlsUI();
+    this.saveLayout();
+  }
+
+  private cycleReviewSpeed() {
+    const next: BslReviewSpeed = this.reviewSpeed === 1 ? 0.75 : this.reviewSpeed === 0.75 ? 0.5 : 1;
+    this.setReviewSpeed(next);
+  }
+
+  private syncSpeedControlsUI() {
+    const label = this.reviewSpeed === 1 ? '1×' : `${this.reviewSpeed}×`;
+    const headerSpeedBtn = this.querySelector<HTMLButtonElement>('#bsl-btn-speed');
+    if (headerSpeedBtn) {
+      headerSpeedBtn.textContent = label;
+      headerSpeedBtn.style.background = this.reviewSpeed < 1 ? '#854d0e' : '#1e293b';
+      headerSpeedBtn.style.borderColor = this.reviewSpeed < 1 ? '#facc15' : '#334155';
+      headerSpeedBtn.style.color = this.reviewSpeed < 1 ? '#fef9c3' : '#fde047';
+    }
+    const speedBtns = this.querySelectorAll<HTMLButtonElement>('.bsl-speed-btn');
+    speedBtns.forEach((btn) => {
+      const val = Number(btn.getAttribute('data-speed'));
+      const active = val === this.reviewSpeed;
+      btn.style.background = active ? '#854d0e' : '#1e293b';
+      btn.style.borderColor = active ? '#facc15' : '#334155';
+      btn.style.color = active ? '#fef9c3' : '#cbd5e1';
+      btn.setAttribute('aria-pressed', active ? 'true' : 'false');
+    });
+  }
+
+  private updateRegionalVariantBadge(wordToken?: string | null) {
+    const badge = this.queryAvatarElement<HTMLSpanElement>('#bsl-hud-regional');
+    if (!badge) return;
+    const isUkBsl = this.grammarMode === 'bsl-natural';
+    const clean = (wordToken || '').toUpperCase().replace(/[^A-Z]/g, '');
+    const show = isUkBsl && clean.length > 0 && UK_BSL_REGIONAL_VARIANTS.has(clean);
+    badge.style.display = show ? 'inline-block' : 'none';
+    if (show) {
+      badge.textContent = `UK Regional: ${clean}`;
+    }
   }
 
   public setDockCorner(corner: BslDockCorner) {
@@ -623,6 +687,22 @@ export class NativeBslInterpreterElement extends HTMLElement {
     btnHeaderMode?.addEventListener('click', (e) => {
       e.stopPropagation();
       this.cyclePrimarySignMode();
+    });
+
+    // Slow-Motion Sign Review speed controls
+    const btnSpeed = this.querySelector<HTMLButtonElement>('#bsl-btn-speed');
+    btnSpeed?.addEventListener('click', (e) => {
+      e.stopPropagation();
+      this.cycleReviewSpeed();
+    });
+    const speedBtns = this.querySelectorAll<HTMLButtonElement>('.bsl-speed-btn');
+    speedBtns.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const raw = Number(btn.getAttribute('data-speed'));
+        if (raw === 0.5 || raw === 0.75 || raw === 1) {
+          this.setReviewSpeed(raw);
+        }
+      });
     });
 
     // POV toggle
@@ -1239,6 +1319,7 @@ export class NativeBslInterpreterElement extends HTMLElement {
       hudCl.textContent = this.activeClassifierText;
     }
     this.updateMakatonSymbolCard(null);
+    this.updateRegionalVariantBadge(null);
     this.hasResetIdleHud = true;
   }
 
@@ -1288,14 +1369,14 @@ export class NativeBslInterpreterElement extends HTMLElement {
     const isMakaton = this.grammarMode === 'makaton';
     const isBoundary = this.targetPose.letter === ' ';
 
-    // Makaton uses a measured, deliberate SEN Key Word cadence (~540ms + 240ms visual apex hold)
-    // whereas BSL Level 6 executes crisp fluent natural signing (~360ms + 60ms hold)
+    // Scale pose transition and apex hold smoothly by reviewSpeed (0.5x = slow-motion inspection)
+    const speedScale = 1 / (this.reviewSpeed || 1);
     if (isMakaton) {
-      this.currentPoseDuration = isBoundary ? 260 : (this.targetPose.hold ? Math.max(480, this.targetPose.hold + 280) : 540);
-      this.holdRemaining = isBoundary ? 140 : Math.max(240, (this.targetPose.hold || 120) + 120);
+      this.currentPoseDuration = Math.round((isBoundary ? 260 : (this.targetPose.hold ? Math.max(480, this.targetPose.hold + 280) : 540)) * speedScale);
+      this.holdRemaining = Math.round((isBoundary ? 140 : Math.max(240, (this.targetPose.hold || 120) + 120)) * speedScale);
     } else {
-      this.currentPoseDuration = isBoundary ? 190 : (this.targetPose.hold ? Math.max(240, this.targetPose.hold + 150) : 360);
-      this.holdRemaining = isBoundary ? 30 : (this.targetPose.hold || 60);
+      this.currentPoseDuration = Math.round((isBoundary ? 190 : (this.targetPose.hold ? Math.max(240, this.targetPose.hold + 150) : 360)) * speedScale);
+      this.holdRemaining = Math.round((isBoundary ? 30 : (this.targetPose.hold || 60)) * speedScale);
     }
 
     this.currentPoseStartTime = performance.now();
@@ -1304,6 +1385,7 @@ export class NativeBslInterpreterElement extends HTMLElement {
     this.hasResetIdleHud = false;
 
     this.updateMakatonSymbolCard(isBoundary ? null : this.targetPose);
+    this.updateRegionalVariantBadge(isBoundary ? null : (this.targetPose.letter || this.targetPose.nmf?.mouth));
 
     const hudGloss = this.queryAvatarElement('#bsl-hud-gloss');
     if (hudGloss && !isBoundary) {

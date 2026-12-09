@@ -158,11 +158,19 @@ export function resolveCartridgeCurriculumMetadata(id, astContent, stage) {
   } else if (
     oakSubjCode === 'GEO' ||
     /\bGEOGRAPHY\b/.test(normStage) ||
-    /\b(water-cycle|mountain-elevation)\b/i.test(id)
+    /\b(water-cycle|mountain-elevation|river-landforms)\b/i.test(id)
   ) {
     inferSubject = 'Geography';
     inferSection = 'Geography & Earth Sciences';
     inferPrefix = 'GEO';
+  } else if (
+    oakSubjCode === 'HIS' ||
+    /\bHISTORY\b/.test(normStage) ||
+    /\b(tudor|medieval|roman|victorian|timeline)\b/i.test(id)
+  ) {
+    inferSubject = 'History';
+    inferSection = 'History & Humanities';
+    inferPrefix = 'HIS';
   } else if (
     oakSubjCode === 'MFL' || oakSubjCode === 'LAN' || oakSubjCode === 'INC' ||
     /\b(LANGUAGES|MFL|INCLUSION|BSL|SPANISH|FRENCH|LATIN)\b/.test(normStage) ||

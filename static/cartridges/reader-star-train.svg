@@ -1,0 +1,448 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 500" width="100%" height="100%" id="reader-star-train-root" style="background:#0f172a; font-family:system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;">
+  <defs>
+    <clipPath id="art-clip">
+      <rect x="36" y="64" width="728" height="220" rx="14"/>
+    </clipPath>
+    <linearGradient id="skyGrad" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#bae6fd"/>
+      <stop offset="100%" stop-color="#f0f9ff"/>
+    </linearGradient>
+    <linearGradient id="warmRoomGrad" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#fef9c3"/>
+      <stop offset="100%" stop-color="#fef3c7"/>
+    </linearGradient>
+    <linearGradient id="sunsetGrad" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#fed7aa"/>
+      <stop offset="100%" stop-color="#fef08a"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Picture Book Cream Spread -->
+  <rect x="16" y="12" width="768" height="476" rx="18" fill="#fffdf7" stroke="#cbd5e1" stroke-width="2"/>
+
+  <!-- Top Book Chrome -->
+  <text x="36" y="34" font-size="11" font-weight="800" fill="#0284c7" letter-spacing="0.06em">LEVEL 6 · PHASE 4–5 DIGRAPHS &amp; TRIGRAPHS</text>
+  <text x="36" y="53" font-size="19" font-weight="800" fill="#0f172a">The Star Train</text>
+
+  <!-- Toggle Sound Buttons Control -->
+  <g id="btn-toggle-sb" style="cursor:pointer;">
+    <rect id="btn-toggle-sb-rect" x="394" y="21" width="154" height="32" rx="10" fill="#e0f2fe" stroke="#0284c7" stroke-width="1.5"/>
+    <text id="btn-toggle-sb-txt" x="471" y="42" text-anchor="middle" font-size="12" font-weight="800" fill="#0284c7">● Sound Buttons: ON</text>
+  </g>
+
+  <!-- Read Page Aloud Control -->
+  <g id="btn-read-page" style="cursor:pointer;">
+    <rect x="558" y="21" width="122" height="32" rx="10" fill="#0284c7"/>
+    <text x="619" y="42" text-anchor="middle" font-size="12" font-weight="800" fill="#ffffff">🔊 Read Page</text>
+  </g>
+
+  <!-- Page Indicator -->
+  <text id="book-page-num" x="764" y="42" text-anchor="end" font-size="13" font-weight="800" fill="#475569">Page 1 of 5</text>
+
+  <!-- 5 Illustrated Story Pages -->
+  
+      <g id="book-page-0" display="inline">
+        <g clip-path="url(#art-clip)">
+          
+        <rect x="36" y="64" width="728" height="156" fill="#0f172a"/>
+        <rect x="36" y="216" width="728" height="68" fill="#334155"/>
+        <line x1="36" y1="246" x2="764" y2="246" stroke="#94a3b8" stroke-width="5"/>
+        <circle cx="150" cy="100" r="3" fill="#fde047"/><circle cx="240" cy="88" r="4" fill="#fde047"/><circle cx="620" cy="96" r="3.5" fill="#fde047"/>
+        <!-- Bright Green Star Train -->
+        <rect x="240" y="156" width="230" height="72" rx="12" fill="#16a34a" stroke="#14532d" stroke-width="3"/>
+        <rect x="440" y="132" width="110" height="96" rx="10" fill="#15803d" stroke="#14532d" stroke-width="3"/>
+        <rect x="266" y="122" width="30" height="36" rx="4" fill="#1e293b"/>
+        <rect x="462" y="150" width="64" height="36" rx="6" fill="#fef08a"/>
+        <polygon points="355,172 361,188 378,188 364,198 370,214 355,204 340,214 346,198 332,188 349,188" fill="#facc15"/>
+        <circle cx="288" cy="236" r="20" fill="#1e293b" stroke="#facc15" stroke-width="3"/>
+        <circle cx="364" cy="236" r="20" fill="#1e293b" stroke="#facc15" stroke-width="3"/>
+        <circle cx="494" cy="236" r="22" fill="#1e293b" stroke="#facc15" stroke-width="3"/>
+      
+        </g>
+        <rect x="36" y="64" width="728" height="220" rx="14" fill="none" stroke="#cbd5e1" stroke-width="2"/>
+        
+        <g class="book-word" data-word="Mark" data-hint="m · ar · k  ➔  Mark" data-phonemes="mmm, ar, kuh ... Mark" style="cursor:pointer;">
+          <rect x="69" y="290" width="94" height="45" rx="10" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.8"/>
+          <text x="116" y="318" text-anchor="middle" font-size="25" font-weight="800" fill="#0f172a">Mark</text>
+        </g>
+      
+        <g class="book-word" data-word="got" data-hint="g · o · t  ➔  got" data-phonemes="guh, off, tuh ... got" style="cursor:pointer;">
+          <rect x="175" y="290" width="72" height="45" rx="10" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.8"/>
+          <text x="211" y="318" text-anchor="middle" font-size="25" font-weight="800" fill="#0f172a">got</text>
+        </g>
+      
+        <g class="book-word" data-word="on" data-hint="o · n  ➔  on" data-phonemes="off, nnn ... on" style="cursor:pointer;">
+          <rect x="259" y="290" width="62" height="45" rx="10" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.8"/>
+          <text x="290" y="318" text-anchor="middle" font-size="25" font-weight="800" fill="#0f172a">on</text>
+        </g>
+      
+        <g class="book-word" data-word="the" data-hint="♥ the — Tricky Word: The &quot;e&quot; doesn’t say /e/, it makes a soft unaccented &quot;uh&quot; (schwa) sound." data-phonemes="the. Tricky word. the" style="cursor:pointer;">
+          <rect x="333" y="290" width="72" height="45" rx="10" fill="#fff1f2" stroke="#fda4af" stroke-width="1.8"/>
+          <text x="369" y="318" text-anchor="middle" font-size="25" font-weight="800" fill="#be123c">the</text>
+        </g>
+      
+        <g class="book-word" data-word="bright" data-hint="b · r · igh · t  ➔  bright" data-phonemes="buh, rrr, eye, tuh ... bright" style="cursor:pointer;">
+          <rect x="417" y="290" width="106" height="45" rx="10" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.8"/>
+          <text x="470" y="318" text-anchor="middle" font-size="25" font-weight="800" fill="#0f172a">bright</text>
+        </g>
+      
+        <g class="book-word" data-word="green" data-hint="g · r · ee · n  ➔  green" data-phonemes="guh, rrr, ee, nnn ... green" style="cursor:pointer;">
+          <rect x="535" y="290" width="102" height="45" rx="10" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.8"/>
+          <text x="586" y="318" text-anchor="middle" font-size="25" font-weight="800" fill="#0f172a">green</text>
+        </g>
+      
+        <g class="book-word" data-word="star" data-hint="s · t · ar  ➔  star" data-phonemes="ssss, tuh, ar ... star" style="cursor:pointer;">
+          <rect x="649" y="290" width="83" height="45" rx="10" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.8"/>
+          <text x="690.5" y="318" text-anchor="middle" font-size="25" font-weight="800" fill="#0f172a">star</text>
+        </g>
+      
+        <g class="book-word" data-word="train" data-hint="t · r · ai · n  ➔  train" data-phonemes="tuh, rrr, ay, nnn ... train" style="cursor:pointer;">
+          <rect x="351" y="340" width="99" height="45" rx="10" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.8"/>
+          <text x="400.5" y="368" text-anchor="middle" font-size="25" font-weight="800" fill="#0f172a">train.</text>
+        </g>
+      
+        <g id="sb-page-0" pointer-events="none"><circle cx="96.0" cy="326" r="3.4" fill="#0284c7"/><rect x="108.4" y="323.6" width="21.8" height="4.8" rx="2.4" fill="#0284c7"/><circle cx="139.4" cy="326" r="3.4" fill="#0284c7"/><circle cx="198.3" cy="326" r="3.4" fill="#0284c7"/><circle cx="213.2" cy="326" r="3.4" fill="#0284c7"/><circle cx="225.8" cy="326" r="3.4" fill="#0284c7"/><circle cx="282.6" cy="326" r="3.4" fill="#0284c7"/><circle cx="297.4" cy="326" r="3.4" fill="#0284c7"/>
+          <line x1="346.9" y1="326" x2="391.1" y2="326" stroke="#e11d48" stroke-width="2.5" stroke-dasharray="4 3"/>
+          <text x="369.0" y="327" text-anchor="middle" font-size="9" font-weight="800" fill="#e11d48">♥</text>
+        <circle cx="440.5" cy="326" r="3.4" fill="#0284c7"/><circle cx="453.1" cy="326" r="3.4" fill="#0284c7"/><rect x="460.1" y="323.6" width="34.6" height="4.8" rx="2.4" fill="#0284c7"/><circle cx="501.7" cy="326" r="3.4" fill="#0284c7"/><circle cx="558.5" cy="326" r="3.4" fill="#0284c7"/><circle cx="571.2" cy="326" r="3.4" fill="#0284c7"/><rect x="578.2" y="323.6" width="26.1" height="4.8" rx="2.4" fill="#0284c7"/><circle cx="613.4" cy="326" r="3.4" fill="#0284c7"/><circle cx="672.6" cy="326" r="3.4" fill="#0284c7"/><circle cx="685.3" cy="326" r="3.4" fill="#0284c7"/><rect x="692.3" y="323.6" width="21.8" height="4.8" rx="2.4" fill="#0284c7"/><circle cx="372.4" cy="376" r="3.4" fill="#0284c7"/><circle cx="382.9" cy="376" r="3.4" fill="#0284c7"/><rect x="389.4" y="373.6" width="21.0" height="4.8" rx="2.4" fill="#0284c7"/><circle cx="418.9" cy="376" r="3.4" fill="#0284c7"/></g>
+      </g>
+    
+
+      <g id="book-page-1" display="none">
+        <g clip-path="url(#art-clip)">
+          
+        <rect x="36" y="64" width="728" height="148" fill="#1e293b"/>
+        <rect x="36" y="206" width="728" height="78" fill="#14532d"/>
+        <circle cx="650" cy="108" r="26" fill="#fef08a"/>
+        <!-- Dark Green Park Trees -->
+        <circle cx="148" cy="170" r="34" fill="#15803d"/><rect x="142" y="198" width="12" height="32" fill="#78350f"/>
+        <circle cx="250" cy="162" r="40" fill="#166534"/><rect x="243" y="196" width="14" height="34" fill="#78350f"/>
+        <!-- Train Puffing Past -->
+        <circle cx="392" cy="126" r="14" fill="#e2e8f0" opacity="0.8"/><circle cx="362" cy="112" r="18" fill="#e2e8f0" opacity="0.6"/>
+        <rect x="404" y="174" width="180" height="58" rx="10" fill="#16a34a" stroke="#052e16" stroke-width="3"/>
+        <rect x="418" y="148" width="22" height="28" fill="#0f172a"/>
+        <circle cx="446" cy="238" r="16" fill="#0f172a" stroke="#fde047" stroke-width="2.5"/>
+        <circle cx="536" cy="238" r="16" fill="#0f172a" stroke="#fde047" stroke-width="2.5"/>
+      
+        </g>
+        <rect x="36" y="64" width="728" height="220" rx="14" fill="none" stroke="#cbd5e1" stroke-width="2"/>
+        
+        <g class="book-word" data-word="The" data-hint="♥ The — Tricky Word: The &quot;e&quot; doesn’t say /e/, it makes a soft unaccented &quot;uh&quot; (schwa) sound." data-phonemes="The. Tricky word. The" style="cursor:pointer;">
+          <rect x="88" y="290" width="79" height="45" rx="10" fill="#fff1f2" stroke="#fda4af" stroke-width="1.8"/>
+          <text x="127.5" y="318" text-anchor="middle" font-size="25" font-weight="800" fill="#be123c">The</text>
+        </g>
+      
+        <g class="book-word" data-word="train" data-hint="t · r · ai · n  ➔  train" data-phonemes="tuh, rrr, ay, nnn ... train" style="cursor:pointer;">
+          <rect x="179" y="290" width="91" height="45" rx="10" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.8"/>
+          <text x="224.5" y="318" text-anchor="middle" font-size="25" font-weight="800" fill="#0f172a">train</text>
+        </g>
+      
+        <g class="book-word" data-word="went" data-hint="w · e · n · t  ➔  went" data-phonemes="wuh, eh, nnn, tuh ... went" style="cursor:pointer;">
+          <rect x="282" y="290" width="94" height="45" rx="10" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.8"/>
+          <text x="329" y="318" text-anchor="middle" font-size="25" font-weight="800" fill="#0f172a">went</text>
+        </g>
+      
+        <g class="book-word" data-word="far" data-hint="f · ar  ➔  far" data-phonemes="fff, ar ... far" style="cursor:pointer;">
+          <rect x="388" y="290" width="68" height="45" rx="10" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.8"/>
+          <text x="422" y="318" text-anchor="middle" font-size="25" font-weight="800" fill="#0f172a">far</text>
+        </g>
+      
+        <g class="book-word" data-word="past" data-hint="p · a · s · t  ➔  past" data-phonemes="puh, ah, ssss, tuh ... past" style="cursor:pointer;">
+          <rect x="468" y="290" width="87" height="45" rx="10" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.8"/>
+          <text x="511.5" y="318" text-anchor="middle" font-size="25" font-weight="800" fill="#0f172a">past</text>
+        </g>
+      
+        <g class="book-word" data-word="a" data-hint="a  ➔  a" data-phonemes="ah ... a" style="cursor:pointer;">
+          <rect x="567" y="290" width="47" height="45" rx="10" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.8"/>
+          <text x="590.5" y="318" text-anchor="middle" font-size="25" font-weight="800" fill="#0f172a">a</text>
+        </g>
+      
+        <g class="book-word" data-word="dark" data-hint="d · ar · k  ➔  dark" data-phonemes="duh, ar, kuh ... dark" style="cursor:pointer;">
+          <rect x="626" y="290" width="87" height="45" rx="10" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.8"/>
+          <text x="669.5" y="318" text-anchor="middle" font-size="25" font-weight="800" fill="#0f172a">dark</text>
+        </g>
+      
+        <g class="book-word" data-word="green" data-hint="g · r · ee · n  ➔  green" data-phonemes="guh, rrr, ee, nnn ... green" style="cursor:pointer;">
+          <rect x="296" y="340" width="102" height="45" rx="10" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.8"/>
+          <text x="347" y="368" text-anchor="middle" font-size="25" font-weight="800" fill="#0f172a">green</text>
+        </g>
+      
+        <g class="book-word" data-word="park" data-hint="p · ar · k  ➔  park" data-phonemes="puh, ar, kuh ... park" style="cursor:pointer;">
+          <rect x="410" y="340" width="94" height="45" rx="10" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.8"/>
+          <text x="457" y="368" text-anchor="middle" font-size="25" font-weight="800" fill="#0f172a">park.</text>
+        </g>
+      
+        <g id="sb-page-1" pointer-events="none">
+          <line x1="102.0" y1="326" x2="153.1" y2="326" stroke="#e11d48" stroke-width="2.5" stroke-dasharray="4 3"/>
+          <text x="127.5" y="327" text-anchor="middle" font-size="9" font-weight="800" fill="#e11d48">♥</text>
+        <circle cx="200.2" cy="326" r="3.4" fill="#0284c7"/><circle cx="210.7" cy="326" r="3.4" fill="#0284c7"/><rect x="217.1" y="323.6" width="21.0" height="4.8" rx="2.4" fill="#0284c7"/><circle cx="246.7" cy="326" r="3.4" fill="#0284c7"/><circle cx="308.9" cy="326" r="3.4" fill="#0284c7"/><circle cx="327.1" cy="326" r="3.4" fill="#0284c7"/><circle cx="341.9" cy="326" r="3.4" fill="#0284c7"/><circle cx="354.6" cy="326" r="3.4" fill="#0284c7"/><circle cx="409.4" cy="326" r="3.4" fill="#0284c7"/><rect x="416.4" y="323.6" width="21.8" height="4.8" rx="2.4" fill="#0284c7"/><circle cx="491.5" cy="326" r="3.4" fill="#0284c7"/><circle cx="506.3" cy="326" r="3.4" fill="#0284c7"/><circle cx="521.0" cy="326" r="3.4" fill="#0284c7"/><circle cx="533.7" cy="326" r="3.4" fill="#0284c7"/><circle cx="590.5" cy="326" r="3.4" fill="#0284c7"/><circle cx="649.4" cy="326" r="3.4" fill="#0284c7"/><rect x="658.6" y="323.6" width="21.8" height="4.8" rx="2.4" fill="#0284c7"/><circle cx="689.5" cy="326" r="3.4" fill="#0284c7"/><circle cx="319.5" cy="376" r="3.4" fill="#0284c7"/><circle cx="332.2" cy="376" r="3.4" fill="#0284c7"/><rect x="339.2" y="373.6" width="26.1" height="4.8" rx="2.4" fill="#0284c7"/><circle cx="374.5" cy="376" r="3.4" fill="#0284c7"/><circle cx="433.2" cy="376" r="3.4" fill="#0284c7"/><rect x="442.4" y="373.6" width="21.8" height="4.8" rx="2.4" fill="#0284c7"/><circle cx="473.3" cy="376" r="3.4" fill="#0284c7"/></g>
+      </g>
+    
+
+      <g id="book-page-2" display="none">
+        <g clip-path="url(#art-clip)">
+          
+        <rect x="36" y="64" width="728" height="220" fill="#020617"/>
+        <circle cx="620" cy="122" r="34" fill="#fef08a"/>
+        <circle cx="634" cy="114" r="30" fill="#020617"/>
+        <!-- Bright Shining Stars -->
+        <polygon points="180,96 188,116 210,116 192,128 198,150 180,136 162,150 168,128 150,116 172,116" fill="#facc15"/>
+        <polygon points="360,84 366,100 384,100 370,110 375,126 360,116 345,126 350,110 336,100 354,100" fill="#fde047"/>
+        <polygon points="484,132 490,148 508,148 494,158 499,174 484,164 469,174 474,158 460,148 478,148" fill="#facc15"/>
+        <polygon points="274,174 279,186 292,186 282,194 286,206 274,198 262,206 266,194 256,186 269,186" fill="#fef08a"/>
+        <!-- Distant Hills -->
+        <path d="M 36 284 Q 220 220 420 256 Q 600 220 764 284 Z" fill="#0f172a"/>
+      
+        </g>
+        <rect x="36" y="64" width="728" height="220" rx="14" fill="none" stroke="#cbd5e1" stroke-width="2"/>
+        
+        <g class="book-word" data-word="High" data-hint="h · igh  ➔  High" data-phonemes="huh, eye ... High" style="cursor:pointer;">
+          <rect x="83" y="290" width="88" height="45" rx="10" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.8"/>
+          <text x="127" y="318" text-anchor="middle" font-size="25" font-weight="800" fill="#0f172a">High</text>
+        </g>
+      
+        <g class="book-word" data-word="up" data-hint="u · p  ➔  up" data-phonemes="uh, puh ... up" style="cursor:pointer;">
+          <rect x="183" y="290" width="62" height="45" rx="10" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.8"/>
+          <text x="214" y="318" text-anchor="middle" font-size="25" font-weight="800" fill="#0f172a">up</text>
+        </g>
+      
+        <g class="book-word" data-word="in" data-hint="i · n  ➔  in" data-phonemes="ih, nnn ... in" style="cursor:pointer;">
+          <rect x="257" y="290" width="55" height="45" rx="10" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.8"/>
+          <text x="284.5" y="318" text-anchor="middle" font-size="25" font-weight="800" fill="#0f172a">in</text>
+        </g>
+      
+        <g class="book-word" data-word="the" data-hint="♥ the — Tricky Word: The &quot;e&quot; doesn’t say /e/, it makes a soft unaccented &quot;uh&quot; (schwa) sound." data-phonemes="the. Tricky word. the" style="cursor:pointer;">
+          <rect x="324" y="290" width="72" height="45" rx="10" fill="#fff1f2" stroke="#fda4af" stroke-width="1.8"/>
+          <text x="360" y="318" text-anchor="middle" font-size="25" font-weight="800" fill="#be123c">the</text>
+        </g>
+      
+        <g class="book-word" data-word="night" data-hint="n · igh · t  ➔  night" data-phonemes="nnn, eye, tuh ... night" style="cursor:pointer;">
+          <rect x="408" y="290" width="95" height="45" rx="10" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.8"/>
+          <text x="455.5" y="318" text-anchor="middle" font-size="25" font-weight="800" fill="#0f172a">night</text>
+        </g>
+      
+        <g class="book-word" data-word="sky" data-hint="s · k · y  ➔  sky" data-phonemes="ssss, kuh, yuh ... sky" style="cursor:pointer;">
+          <rect x="515" y="290" width="84" height="45" rx="10" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.8"/>
+          <text x="557" y="318" text-anchor="middle" font-size="25" font-weight="800" fill="#0f172a">sky,</text>
+        </g>
+      
+        <g class="book-word" data-word="bright" data-hint="b · r · igh · t  ➔  bright" data-phonemes="buh, rrr, eye, tuh ... bright" style="cursor:pointer;">
+          <rect x="611" y="290" width="106" height="45" rx="10" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.8"/>
+          <text x="664" y="318" text-anchor="middle" font-size="25" font-weight="800" fill="#0f172a">bright</text>
+        </g>
+      
+        <g class="book-word" data-word="stars" data-hint="s · t · ar · s  ➔  stars" data-phonemes="ssss, tuh, ar, ssss ... stars" style="cursor:pointer;">
+          <rect x="292" y="340" width="97" height="45" rx="10" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.8"/>
+          <text x="340.5" y="368" text-anchor="middle" font-size="25" font-weight="800" fill="#0f172a">stars</text>
+        </g>
+      
+        <g class="book-word" data-word="shine" data-hint="sh · i · n · e  ➔  shine" data-phonemes="shhh, ih, nnn, eh ... shine" style="cursor:pointer;">
+          <rect x="401" y="340" width="107" height="45" rx="10" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.8"/>
+          <text x="454.5" y="368" text-anchor="middle" font-size="25" font-weight="800" fill="#0f172a">shine.</text>
+        </g>
+      
+        <g id="sb-page-2" pointer-events="none"><circle cx="108.0" cy="326" r="3.4" fill="#0284c7"/><rect x="118.4" y="323.6" width="34.6" height="4.8" rx="2.4" fill="#0284c7"/><circle cx="206.6" cy="326" r="3.4" fill="#0284c7"/><circle cx="221.4" cy="326" r="3.4" fill="#0284c7"/><circle cx="277.1" cy="326" r="3.4" fill="#0284c7"/><circle cx="288.8" cy="326" r="3.4" fill="#0284c7"/>
+          <line x1="337.9" y1="326" x2="382.1" y2="326" stroke="#e11d48" stroke-width="2.5" stroke-dasharray="4 3"/>
+          <text x="360.0" y="327" text-anchor="middle" font-size="9" font-weight="800" fill="#e11d48">♥</text>
+        <circle cx="431.2" cy="326" r="3.4" fill="#0284c7"/><rect x="440.4" y="323.6" width="34.6" height="4.8" rx="2.4" fill="#0284c7"/><circle cx="482.0" cy="326" r="3.4" fill="#0284c7"/><circle cx="538.4" cy="326" r="3.4" fill="#0284c7"/><circle cx="553.2" cy="326" r="3.4" fill="#0284c7"/><circle cx="568.0" cy="326" r="3.4" fill="#0284c7"/><circle cx="634.4" cy="326" r="3.4" fill="#0284c7"/><circle cx="647.1" cy="326" r="3.4" fill="#0284c7"/><rect x="654.1" y="323.6" width="34.6" height="4.8" rx="2.4" fill="#0284c7"/><circle cx="695.7" cy="326" r="3.4" fill="#0284c7"/><circle cx="315.2" cy="376" r="3.4" fill="#0284c7"/><circle cx="327.9" cy="376" r="3.4" fill="#0284c7"/><rect x="334.9" y="373.6" width="21.8" height="4.8" rx="2.4" fill="#0284c7"/><circle cx="365.8" cy="376" r="3.4" fill="#0284c7"/><rect x="418.6" y="373.6" width="26.1" height="4.8" rx="2.4" fill="#0284c7"/><circle cx="450.8" cy="376" r="3.4" fill="#0284c7"/><circle cx="462.4" cy="376" r="3.4" fill="#0284c7"/><circle cx="477.2" cy="376" r="3.4" fill="#0284c7"/></g>
+      </g>
+    
+
+      <g id="book-page-3" display="none">
+        <g clip-path="url(#art-clip)">
+          
+        <rect x="36" y="64" width="728" height="142" fill="#1e293b"/>
+        <rect x="36" y="202" width="728" height="82" fill="#22c55e"/>
+        <!-- Tall Oak Tree -->
+        <rect x="518" y="148" width="28" height="88" rx="6" fill="#78350f"/>
+        <circle cx="532" cy="126" r="48" fill="#15803d"/>
+        <circle cx="494" cy="144" r="34" fill="#16a34a"/>
+        <circle cx="570" cy="144" r="34" fill="#16a34a"/>
+        <!-- Sleeping Sheep -->
+        <g transform="translate(270, 224)">
+          <circle cx="0" cy="0" r="20" fill="#f8fafc"/><circle cx="18" cy="-4" r="18" fill="#f8fafc"/><circle cx="-16" cy="2" r="16" fill="#f8fafc"/>
+          <ellipse cx="32" cy="2" rx="11" ry="9" fill="#1e293b"/>
+          <path d="M 28 2 Q 32 5 36 2" stroke="#ffffff" stroke-width="1.5" fill="none"/>
+        </g>
+        <g transform="translate(384, 232)">
+          <circle cx="0" cy="0" r="18" fill="#f8fafc"/><circle cx="16" cy="-4" r="16" fill="#f8fafc"/><circle cx="-14" cy="2" r="15" fill="#f8fafc"/>
+          <ellipse cx="-26" cy="2" rx="10" ry="8" fill="#1e293b"/>
+        </g>
+      
+        </g>
+        <rect x="36" y="64" width="728" height="220" rx="14" fill="none" stroke="#cbd5e1" stroke-width="2"/>
+        
+        <g class="book-word" data-word="We" data-hint="♥ We — Tricky Word: The single &quot;e&quot; makes a long /ee/ sound." data-phonemes="We. Tricky word. We" style="cursor:pointer;">
+          <rect x="78" y="290" width="68" height="45" rx="10" fill="#fff1f2" stroke="#fda4af" stroke-width="1.8"/>
+          <text x="112" y="318" text-anchor="middle" font-size="25" font-weight="800" fill="#be123c">We</text>
+        </g>
+      
+        <g class="book-word" data-word="can" data-hint="c · a · n  ➔  can" data-phonemes="kuh, ah, nnn ... can" style="cursor:pointer;">
+          <rect x="158" y="290" width="76" height="45" rx="10" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.8"/>
+          <text x="196" y="318" text-anchor="middle" font-size="25" font-weight="800" fill="#0f172a">can</text>
+        </g>
+      
+        <g class="book-word" data-word="see" data-hint="s · ee  ➔  see" data-phonemes="ssss, ee ... see" style="cursor:pointer;">
+          <rect x="246" y="290" width="76" height="45" rx="10" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.8"/>
+          <text x="284" y="318" text-anchor="middle" font-size="25" font-weight="800" fill="#0f172a">see</text>
+        </g>
+      
+        <g class="book-word" data-word="sheep" data-hint="sh · ee · p  ➔  sheep" data-phonemes="shhh, ee, puh ... sheep" style="cursor:pointer;">
+          <rect x="334" y="290" width="106" height="45" rx="10" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.8"/>
+          <text x="387" y="318" text-anchor="middle" font-size="25" font-weight="800" fill="#0f172a">sheep</text>
+        </g>
+      
+        <g class="book-word" data-word="sleeping" data-hint="s · l · ee · p · i · ng  ➔  sleeping" data-phonemes="ssss, lll, ee, puh, ih, ing ... sleeping" style="cursor:pointer;">
+          <rect x="452" y="290" width="138" height="45" rx="10" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.8"/>
+          <text x="521" y="318" text-anchor="middle" font-size="25" font-weight="800" fill="#0f172a">sleeping</text>
+        </g>
+      
+        <g class="book-word" data-word="by" data-hint="♥ by — Tricky Word: The &quot;y&quot; acts as a vowel making a long /eye/ sound, just like &quot;my&quot;." data-phonemes="by. Tricky word. by" style="cursor:pointer;">
+          <rect x="602" y="290" width="62" height="45" rx="10" fill="#fff1f2" stroke="#fda4af" stroke-width="1.8"/>
+          <text x="633" y="318" text-anchor="middle" font-size="25" font-weight="800" fill="#be123c">by</text>
+        </g>
+      
+        <g class="book-word" data-word="a" data-hint="a  ➔  a" data-phonemes="ah ... a" style="cursor:pointer;">
+          <rect x="676" y="290" width="47" height="45" rx="10" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.8"/>
+          <text x="699.5" y="318" text-anchor="middle" font-size="25" font-weight="800" fill="#0f172a">a</text>
+        </g>
+      
+        <g class="book-word" data-word="tall" data-hint="t · a · ll  ➔  tall" data-phonemes="tuh, ah, lll ... tall" style="cursor:pointer;">
+          <rect x="268" y="340" width="74" height="45" rx="10" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.8"/>
+          <text x="305" y="368" text-anchor="middle" font-size="25" font-weight="800" fill="#0f172a">tall</text>
+        </g>
+      
+        <g class="book-word" data-word="oak" data-hint="oa · k  ➔  oak" data-phonemes="oh, kuh ... oak" style="cursor:pointer;">
+          <rect x="354" y="340" width="76" height="45" rx="10" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.8"/>
+          <text x="392" y="368" text-anchor="middle" font-size="25" font-weight="800" fill="#0f172a">oak</text>
+        </g>
+      
+        <g class="book-word" data-word="tree" data-hint="t · r · ee  ➔  tree" data-phonemes="tuh, rrr, ee ... tree" style="cursor:pointer;">
+          <rect x="442" y="340" width="90" height="45" rx="10" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.8"/>
+          <text x="487" y="368" text-anchor="middle" font-size="25" font-weight="800" fill="#0f172a">tree.</text>
+        </g>
+      
+        <g id="sb-page-3" pointer-events="none">
+          <line x1="91.8" y1="326" x2="132.1" y2="326" stroke="#e11d48" stroke-width="2.5" stroke-dasharray="4 3"/>
+          <text x="112.0" y="327" text-anchor="middle" font-size="9" font-weight="800" fill="#e11d48">♥</text>
+        <circle cx="181.2" cy="326" r="3.4" fill="#0284c7"/><circle cx="196.0" cy="326" r="3.4" fill="#0284c7"/><circle cx="210.8" cy="326" r="3.4" fill="#0284c7"/><circle cx="269.2" cy="326" r="3.4" fill="#0284c7"/><rect x="278.4" y="323.6" width="26.1" height="4.8" rx="2.4" fill="#0284c7"/><rect x="351.8" y="323.6" width="26.1" height="4.8" rx="2.4" fill="#0284c7"/><rect x="381.4" y="323.6" width="26.1" height="4.8" rx="2.4" fill="#0284c7"/><circle cx="416.6" cy="326" r="3.4" fill="#0284c7"/><circle cx="475.5" cy="326" r="3.4" fill="#0284c7"/><circle cx="487.2" cy="326" r="3.4" fill="#0284c7"/><rect x="493.2" y="323.6" width="26.1" height="4.8" rx="2.4" fill="#0284c7"/><circle cx="528.4" cy="326" r="3.4" fill="#0284c7"/><circle cx="540.0" cy="326" r="3.4" fill="#0284c7"/><rect x="546.0" y="323.6" width="26.1" height="4.8" rx="2.4" fill="#0284c7"/>
+          <line x1="616.2" y1="326" x2="649.8" y2="326" stroke="#e11d48" stroke-width="2.5" stroke-dasharray="4 3"/>
+          <text x="633.0" y="327" text-anchor="middle" font-size="9" font-weight="800" fill="#e11d48">♥</text>
+        <circle cx="699.5" cy="326" r="3.4" fill="#0284c7"/><circle cx="289.1" cy="376" r="3.4" fill="#0284c7"/><circle cx="301.8" cy="376" r="3.4" fill="#0284c7"/><rect x="307.7" y="373.6" width="20.0" height="4.8" rx="2.4" fill="#0284c7"/><rect x="371.6" y="373.6" width="26.1" height="4.8" rx="2.4" fill="#0284c7"/><circle cx="406.8" cy="376" r="3.4" fill="#0284c7"/><circle cx="463.2" cy="376" r="3.4" fill="#0284c7"/><circle cx="473.7" cy="376" r="3.4" fill="#0284c7"/><rect x="480.7" y="373.6" width="26.1" height="4.8" rx="2.4" fill="#0284c7"/></g>
+      </g>
+    
+
+      <g id="book-page-4" display="none">
+        <g clip-path="url(#art-clip)">
+          
+        <rect x="36" y="64" width="728" height="150" fill="url(#sunsetGrad)"/>
+        <circle cx="400" cy="212" r="46" fill="#facc15"/>
+        <rect x="36" y="210" width="728" height="74" fill="#475569"/>
+        <line x1="36" y1="248" x2="764" y2="248" stroke="#cbd5e1" stroke-width="5"/>
+        <!-- Star Train Arriving at Station -->
+        <rect x="264" y="162" width="220" height="68" rx="12" fill="#16a34a" stroke="#14532d" stroke-width="3"/>
+        <rect x="462" y="138" width="94" height="92" rx="10" fill="#15803d" stroke="#14532d" stroke-width="3"/>
+        <rect x="480" y="156" width="54" height="32" rx="6" fill="#bae6fd"/>
+        <polygon points="366,176 372,190 388,190 375,199 380,213 366,204 352,213 357,199 344,190 360,190" fill="#fde047"/>
+        <circle cx="308" cy="238" r="18" fill="#0f172a" stroke="#facc15" stroke-width="3"/>
+        <circle cx="402" cy="238" r="18" fill="#0f172a" stroke="#facc15" stroke-width="3"/>
+        <circle cx="508" cy="238" r="20" fill="#0f172a" stroke="#facc15" stroke-width="3"/>
+      
+        </g>
+        <rect x="36" y="64" width="728" height="220" rx="14" fill="none" stroke="#cbd5e1" stroke-width="2"/>
+        
+        <g class="book-word" data-word="Wait" data-hint="w · ai · t  ➔  Wait" data-phonemes="wuh, ay, tuh ... Wait" style="cursor:pointer;">
+          <rect x="77" y="290" width="87" height="45" rx="10" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.8"/>
+          <text x="120.5" y="318" text-anchor="middle" font-size="25" font-weight="800" fill="#0f172a">Wait</text>
+        </g>
+      
+        <g class="book-word" data-word="at" data-hint="a · t  ➔  at" data-phonemes="ah, tuh ... at" style="cursor:pointer;">
+          <rect x="176" y="290" width="57" height="45" rx="10" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.8"/>
+          <text x="204.5" y="318" text-anchor="middle" font-size="25" font-weight="800" fill="#0f172a">at</text>
+        </g>
+      
+        <g class="book-word" data-word="the" data-hint="♥ the — Tricky Word: The &quot;e&quot; doesn’t say /e/, it makes a soft unaccented &quot;uh&quot; (schwa) sound." data-phonemes="the. Tricky word. the" style="cursor:pointer;">
+          <rect x="245" y="290" width="72" height="45" rx="10" fill="#fff1f2" stroke="#fda4af" stroke-width="1.8"/>
+          <text x="281" y="318" text-anchor="middle" font-size="25" font-weight="800" fill="#be123c">the</text>
+        </g>
+      
+        <g class="book-word" data-word="track" data-hint="t · r · a · ck  ➔  track" data-phonemes="tuh, rrr, ah, kuh ... track" style="cursor:pointer;">
+          <rect x="329" y="290" width="105" height="45" rx="10" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.8"/>
+          <text x="381.5" y="318" text-anchor="middle" font-size="25" font-weight="800" fill="#0f172a">track!</text>
+        </g>
+      
+        <g class="book-word" data-word="The" data-hint="♥ The — Tricky Word: The &quot;e&quot; doesn’t say /e/, it makes a soft unaccented &quot;uh&quot; (schwa) sound." data-phonemes="The. Tricky word. The" style="cursor:pointer;">
+          <rect x="446" y="290" width="79" height="45" rx="10" fill="#fff1f2" stroke="#fda4af" stroke-width="1.8"/>
+          <text x="485.5" y="318" text-anchor="middle" font-size="25" font-weight="800" fill="#be123c">The</text>
+        </g>
+      
+        <g class="book-word" data-word="star" data-hint="s · t · ar  ➔  star" data-phonemes="ssss, tuh, ar ... star" style="cursor:pointer;">
+          <rect x="537" y="290" width="83" height="45" rx="10" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.8"/>
+          <text x="578.5" y="318" text-anchor="middle" font-size="25" font-weight="800" fill="#0f172a">star</text>
+        </g>
+      
+        <g class="book-word" data-word="train" data-hint="t · r · ai · n  ➔  train" data-phonemes="tuh, rrr, ay, nnn ... train" style="cursor:pointer;">
+          <rect x="632" y="290" width="91" height="45" rx="10" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.8"/>
+          <text x="677.5" y="318" text-anchor="middle" font-size="25" font-weight="800" fill="#0f172a">train</text>
+        </g>
+      
+        <g class="book-word" data-word="is" data-hint="i · s  ➔  is" data-phonemes="ih, ssss ... is" style="cursor:pointer;">
+          <rect x="228" y="340" width="55" height="45" rx="10" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.8"/>
+          <text x="255.5" y="368" text-anchor="middle" font-size="25" font-weight="800" fill="#0f172a">is</text>
+        </g>
+      
+        <g class="book-word" data-word="back" data-hint="b · a · ck  ➔  back" data-phonemes="buh, ah, kuh ... back" style="cursor:pointer;">
+          <rect x="295" y="340" width="91" height="45" rx="10" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.8"/>
+          <text x="340.5" y="368" text-anchor="middle" font-size="25" font-weight="800" fill="#0f172a">back</text>
+        </g>
+      
+        <g class="book-word" data-word="at" data-hint="a · t  ➔  at" data-phonemes="ah, tuh ... at" style="cursor:pointer;">
+          <rect x="398" y="340" width="57" height="45" rx="10" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.8"/>
+          <text x="426.5" y="368" text-anchor="middle" font-size="25" font-weight="800" fill="#0f172a">at</text>
+        </g>
+      
+        <g class="book-word" data-word="dawn" data-hint="d · aw · n  ➔  dawn" data-phonemes="duh, or, nnn ... dawn" style="cursor:pointer;">
+          <rect x="467" y="340" width="105" height="45" rx="10" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.8"/>
+          <text x="519.5" y="368" text-anchor="middle" font-size="25" font-weight="800" fill="#0f172a">dawn.</text>
+        </g>
+      
+        <g id="sb-page-4" pointer-events="none"><circle cx="103.6" cy="326" r="3.4" fill="#0284c7"/><rect x="115.5" y="323.6" width="21.0" height="4.8" rx="2.4" fill="#0284c7"/><circle cx="142.9" cy="326" r="3.4" fill="#0284c7"/><circle cx="199.3" cy="326" r="3.4" fill="#0284c7"/><circle cx="211.9" cy="326" r="3.4" fill="#0284c7"/>
+          <line x1="258.9" y1="326" x2="303.1" y2="326" stroke="#e11d48" stroke-width="2.5" stroke-dasharray="4 3"/>
+          <text x="281.0" y="327" text-anchor="middle" font-size="9" font-weight="800" fill="#e11d48">♥</text>
+        <circle cx="350.3" cy="326" r="3.4" fill="#0284c7"/><circle cx="360.8" cy="326" r="3.4" fill="#0284c7"/><circle cx="373.5" cy="326" r="3.4" fill="#0284c7"/><rect x="382.6" y="323.6" width="26.1" height="4.8" rx="2.4" fill="#0284c7"/>
+          <line x1="459.9" y1="326" x2="511.0" y2="326" stroke="#e11d48" stroke-width="2.5" stroke-dasharray="4 3"/>
+          <text x="485.5" y="327" text-anchor="middle" font-size="9" font-weight="800" fill="#e11d48">♥</text>
+        <circle cx="560.6" cy="326" r="3.4" fill="#0284c7"/><circle cx="573.3" cy="326" r="3.4" fill="#0284c7"/><rect x="580.3" y="323.6" width="21.8" height="4.8" rx="2.4" fill="#0284c7"/><circle cx="653.2" cy="326" r="3.4" fill="#0284c7"/><circle cx="663.7" cy="326" r="3.4" fill="#0284c7"/><rect x="670.1" y="323.6" width="21.0" height="4.8" rx="2.4" fill="#0284c7"/><circle cx="699.6" cy="326" r="3.4" fill="#0284c7"/><circle cx="248.1" cy="376" r="3.4" fill="#0284c7"/><circle cx="259.8" cy="376" r="3.4" fill="#0284c7"/><circle cx="318.3" cy="376" r="3.4" fill="#0284c7"/><circle cx="333.1" cy="376" r="3.4" fill="#0284c7"/><rect x="342.3" y="373.6" width="26.1" height="4.8" rx="2.4" fill="#0284c7"/><circle cx="421.3" cy="376" r="3.4" fill="#0284c7"/><circle cx="433.9" cy="376" r="3.4" fill="#0284c7"/><circle cx="490.2" cy="376" r="3.4" fill="#0284c7"/><rect x="499.4" y="373.6" width="32.8" height="4.8" rx="2.4" fill="#0284c7"/><circle cx="541.3" cy="376" r="3.4" fill="#0284c7"/></g>
+      </g>
+    
+
+  <!-- Bottom Interactive Word Decoder & Page Navigation Bar -->
+  <line x1="36" y1="406" x2="764" y2="406" stroke="#e2e8f0" stroke-width="1.5"/>
+
+  <!-- Word Decoder Helper Box -->
+  <rect x="36" y="418" width="388" height="48" rx="12" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.5"/>
+  <text id="decoder-hint-txt" x="52" y="447" font-size="14" font-weight="700" fill="#334155">Tap any word above to see &amp; hear its sounds</text>
+
+  <!-- Sound Out Pure Phonemes Button -->
+  <g id="btn-sound-out" style="cursor:pointer;">
+    <rect x="434" y="418" width="110" height="48" rx="12" fill="#0284c7"/>
+    <text x="489" y="447" text-anchor="middle" font-size="13" font-weight="800" fill="#ffffff">🌊 Sound Out</text>
+  </g>
+
+  <!-- Page Navigation -->
+  <g id="btn-prev-page" style="cursor:pointer;">
+    <rect x="554" y="422" width="58" height="40" rx="10" fill="#f1f5f9" stroke="#cbd5e1" stroke-width="1.5"/>
+    <text x="583" y="447" text-anchor="middle" font-size="13" font-weight="800" fill="#334155">◀ Prev</text>
+  </g>
+
+  <circle id="page-dot-0" class="page-dot" data-page="0" cx="626" cy="442" r="5.5" fill="#0284c7" style="cursor:pointer;"/>
+      <circle id="page-dot-1" class="page-dot" data-page="1" cx="642" cy="442" r="5.5" fill="#cbd5e1" style="cursor:pointer;"/>
+      <circle id="page-dot-2" class="page-dot" data-page="2" cx="658" cy="442" r="5.5" fill="#cbd5e1" style="cursor:pointer;"/>
+      <circle id="page-dot-3" class="page-dot" data-page="3" cx="674" cy="442" r="5.5" fill="#cbd5e1" style="cursor:pointer;"/>
+      <circle id="page-dot-4" class="page-dot" data-page="4" cx="690" cy="442" r="5.5" fill="#cbd5e1" style="cursor:pointer;"/>
+
+  <g id="btn-next-page" style="cursor:pointer;">
+    <rect x="706" y="422" width="58" height="40" rx="10" fill="#0f172a"/>
+    <text x="735" y="447" text-anchor="middle" font-size="13" font-weight="800" fill="#ffffff">Next ▶</text>
+  </g>
+</svg>

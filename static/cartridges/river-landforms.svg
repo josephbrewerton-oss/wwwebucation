@@ -1,0 +1,148 @@
+<svg viewBox="0 0 800 480" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="River Course &amp; Landforms: Source, V-Shaped Valley, Waterfall, Meander, Oxbow Lake, and Estuary">
+  <defs>
+    <linearGradient id="rl-sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#0c4a6e"/>
+      <stop offset="55%" stop-color="#38bdf8"/>
+      <stop offset="100%" stop-color="#e0f2fe"/>
+    </linearGradient>
+    <linearGradient id="rl-mtn" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#475569"/>
+      <stop offset="60%" stop-color="#334155"/>
+      <stop offset="100%" stop-color="#1e293b"/>
+    </linearGradient>
+    <linearGradient id="rl-valley" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#3f6212"/>
+      <stop offset="55%" stop-color="#4d7c0f"/>
+      <stop offset="100%" stop-color="#166534"/>
+    </linearGradient>
+    <linearGradient id="rl-floodplain" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#65a30d"/>
+      <stop offset="100%" stop-color="#15803d"/>
+    </linearGradient>
+    <linearGradient id="rl-water" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#38bdf8"/>
+      <stop offset="50%" stop-color="#0284c7"/>
+      <stop offset="100%" stop-color="#1d4ed8"/>
+    </linearGradient>
+    <linearGradient id="rl-bedrock" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#1e293b"/>
+      <stop offset="100%" stop-color="#020617"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Sky Backdrop -->
+  <rect width="800" height="390" fill="url(#rl-sky)" aria-hidden="true"/>
+
+  <!-- Course Zone Dividers (Upper / Middle / Lower) -->
+  <g stroke="#ffffff" stroke-width="1" stroke-dasharray="5 5" opacity="0.45" aria-hidden="true">
+    <line x1="274" y1="62" x2="274" y2="386"/>
+    <line x1="566" y1="62" x2="566" y2="386"/>
+  </g>
+  <g font-family="system-ui, sans-serif" font-size="10.5" font-weight="800" letter-spacing="0.08em">
+    <rect x="18" y="64" width="128" height="20" rx="4" fill="#0f172a" fill-opacity="0.72"/>
+    <text x="82" y="78" fill="#fde047" text-anchor="middle">UPPER COURSE</text>
+    <rect x="344" y="64" width="136" height="20" rx="4" fill="#0f172a" fill-opacity="0.72"/>
+    <text x="412" y="78" fill="#7dd3fc" text-anchor="middle">MIDDLE COURSE</text>
+    <rect x="614" y="64" width="136" height="20" rx="4" fill="#0f172a" fill-opacity="0.72"/>
+    <text x="682" y="78" fill="#6ee7b7" text-anchor="middle">LOWER COURSE</text>
+  </g>
+
+  <!-- Mountain Highland (Upper Course) -->
+  <path d="M 0 386 L 0 132 L 74 98 L 154 150 L 210 198 L 284 236 L 284 386 Z" fill="url(#rl-mtn)"/>
+  <path d="M 74 98 L 46 132 L 74 126 L 98 136 Z" fill="#f8fafc" opacity="0.88" aria-hidden="true"/>
+
+  <!-- Middle Course Rolling Valley & Floodplain -->
+  <path d="M 274 236 Q 366 248 458 268 Q 528 282 580 296 L 580 386 L 274 386 Z" fill="url(#rl-valley)"/>
+  <!-- Lower Course Wide Flat Floodplain & Coastal Sea -->
+  <path d="M 566 294 L 800 318 L 800 386 L 566 386 Z" fill="url(#rl-floodplain)"/>
+  <path d="M 676 312 Q 736 310 800 306 L 800 386 L 676 386 Z" fill="#1d4ed8"/>
+
+  <!-- Hard Rock / Soft Rock Strata Layer at Waterfall Cliff -->
+  <g id="rl-waterfall-rock" aria-hidden="true">
+    <path d="M 206 196 L 254 196 L 254 214 L 206 214 Z" fill="#64748b"/>
+    <path d="M 206 214 L 246 214 L 240 248 L 206 248 Z" fill="#92400e" opacity="0.72"/>
+  </g>
+
+  <!-- Main Continuous River Channel (Source -> V-Valley -> Waterfall -> Meander -> Estuary) -->
+  <path d="M 72 132 Q 112 162 152 178 Q 186 190 250 198 L 254 252 Q 316 266 364 294 Q 406 320 444 292 Q 484 264 524 298 Q 564 332 628 328 L 796 346 L 796 320 L 634 312 Q 568 312 528 280 Q 484 246 440 274 Q 404 298 366 276 Q 318 250 264 244 L 258 194 Q 190 182 156 170 Q 116 154 78 128 Z" fill="url(#rl-water)"/>
+
+  <!-- Animated River Current Streamlines -->
+  <path id="rl-flow-stream" d="M 75 130 Q 114 158 154 174 Q 188 186 254 196 L 256 248 Q 316 258 365 285 Q 405 309 442 283 Q 484 255 526 289 Q 566 322 630 320 L 794 333" fill="none" stroke="#e0f2fe" stroke-width="2.6" stroke-linecap="round" stroke-dasharray="10 12" opacity="0.92"/>
+
+  <!-- Waterfall Spray & Plunge Pool -->
+  <g id="rl-plunge-spray" aria-hidden="true">
+    <ellipse cx="258" cy="252" rx="18" ry="6" fill="#bae6fd" opacity="0.82"/>
+    <circle id="rl-mist-1" cx="250" cy="242" r="5" fill="#ffffff" opacity="0.72"/>
+    <circle id="rl-mist-2" cx="264" cy="240" r="4.5" fill="#e0f2fe" opacity="0.68"/>
+  </g>
+
+  <!-- Detached Oxbow Lake (Middle-Lower Floodplain) -->
+  <g id="rl-oxbow-feature" style="cursor: pointer;" role="button" tabindex="0" aria-label="Inspect Oxbow Lake" data-pedagogical="Oxbow Lake: Erosion narrows the neck of a tight meander until floodwater cuts straight across; deposition seals off the old loop into a crescent-shaped oxbow lake.">
+    <path d="M 484 328 Q 518 364 554 334 Q 536 346 518 344 Q 502 342 484 328 Z" fill="#0284c7" stroke="#bae6fd" stroke-width="1.6"/>
+  </g>
+
+  <!-- Estuary Mudflats / Sediment Bars -->
+  <g aria-hidden="true">
+    <ellipse cx="672" cy="346" rx="28" ry="6" fill="#ca8a04" opacity="0.75"/>
+    <ellipse cx="726" cy="322" rx="24" ry="5" fill="#ca8a04" opacity="0.7"/>
+  </g>
+
+  <!-- Top Telemetry & Title Banner -->
+  <g transform="translate(18, 12)" font-family="system-ui, -apple-system, sans-serif">
+    <rect width="764" height="42" rx="10" fill="#0f172a" fill-opacity="0.92" stroke="#38bdf8" stroke-width="1.4"/>
+    <text x="16" y="20" fill="#7dd3fc" font-size="10.5" font-weight="800" letter-spacing="0.06em">KS2/KS3 GEOGRAPHY · FLUVIAL GEOMORPHOLOGY</text>
+    <text x="16" y="35" fill="#f8fafc" font-size="13" font-weight="800">River Course &amp; Landforms — From Highland Source to Coastal Estuary</text>
+    <text id="rl-telemetry" x="748" y="26" fill="#fde047" font-size="12" font-weight="800" text-anchor="end">Discharge: 60 m³/s · Erosion: Moderate</text>
+  </g>
+
+  <!-- 6 Clickable Landform Pin Hotspots (with Pedagogical X-Ray) -->
+  <g font-family="system-ui, sans-serif" font-size="10.5" font-weight="800">
+    <!-- 1. Source -->
+    <g id="rl-pin-1" transform="translate(76, 126)" style="cursor: pointer;" role="button" tabindex="0" aria-label="1. River Source" data-pedagogical="River Source: The highland starting point of a river—fed by mountain springs, rainwater bogs, or melting snow—where gradient is steep and discharge is small.">
+      <circle id="rl-dot-1" cx="0" cy="0" r="11" fill="#0284c7" stroke="#fde047" stroke-width="2.5"/>
+      <text x="0" y="4" fill="#ffffff" text-anchor="middle">1</text>
+    </g>
+    <!-- 2. V-Shaped Valley -->
+    <g id="rl-pin-2" transform="translate(154, 174)" style="cursor: pointer;" role="button" tabindex="0" aria-label="2. V-Shaped Valley" data-pedagogical="V-Shaped Valley &amp; Interlocking Spurs: Fast vertical erosion cuts downward into bedrock while weathering loosens the steep valley sides into a classic V profile.">
+      <circle id="rl-dot-2" cx="0" cy="0" r="11" fill="#0f172a" stroke="#38bdf8" stroke-width="2"/>
+      <text x="0" y="4" fill="#ffffff" text-anchor="middle">2</text>
+    </g>
+    <!-- 3. Waterfall & Gorge -->
+    <g id="rl-pin-3" transform="translate(254, 218)" style="cursor: pointer;" role="button" tabindex="0" aria-label="3. Waterfall and Plunge Pool" data-pedagogical="Waterfall &amp; Plunge Pool: Water erodes softer rock faster beneath a cap of hard rock, creating an undercut overhang that collapses repeatedly to carve a gorge.">
+      <circle id="rl-dot-3" cx="0" cy="0" r="11" fill="#0f172a" stroke="#38bdf8" stroke-width="2"/>
+      <text x="0" y="4" fill="#ffffff" text-anchor="middle">3</text>
+    </g>
+    <!-- 4. Meander -->
+    <g id="rl-pin-4" transform="translate(418, 286)" style="cursor: pointer;" role="button" tabindex="0" aria-label="4. Meander Bend" data-pedagogical="Meander Bend: Lateral erosion scours the fast-flowing outside bank (river cliff), while slower water on the inside bend deposits sand and gravel (slip-off slope).">
+      <circle id="rl-dot-4" cx="0" cy="0" r="11" fill="#0f172a" stroke="#38bdf8" stroke-width="2"/>
+      <text x="0" y="4" fill="#ffffff" text-anchor="middle">4</text>
+    </g>
+    <!-- 5. Oxbow Lake -->
+    <g id="rl-pin-5" transform="translate(520, 344)" style="cursor: pointer;" role="button" tabindex="0" aria-label="5. Oxbow Lake" data-pedagogical="Oxbow Lake: When a meander loop bends tightly, floodwater cuts through the narrow neck and sediment seals the old bend into a still crescent lake.">
+      <circle id="rl-dot-5" cx="0" cy="0" r="11" fill="#0f172a" stroke="#38bdf8" stroke-width="2"/>
+      <text x="0" y="4" fill="#ffffff" text-anchor="middle">5</text>
+    </g>
+    <!-- 6. Estuary & Floodplain -->
+    <g id="rl-pin-6" transform="translate(706, 330)" style="cursor: pointer;" role="button" tabindex="0" aria-label="6. Estuary and Floodplain" data-pedagogical="Estuary &amp; Floodplain: Near sea level the river widens across flat fertile alluvium; fresh river water mixes with salty sea tides, depositing rich silt mudflats.">
+      <circle id="rl-dot-6" cx="0" cy="0" r="11" fill="#0f172a" stroke="#38bdf8" stroke-width="2"/>
+      <text x="0" y="4" fill="#ffffff" text-anchor="middle">6</text>
+    </g>
+  </g>
+
+  <!-- Subterranean Bedrock & 6-Landform Interactive Inspector Dock -->
+  <rect x="0" y="386" width="800" height="94" fill="url(#rl-bedrock)"/>
+  <line x1="0" y1="386" x2="800" y2="386" stroke="#38bdf8" stroke-width="2" opacity="0.6"/>
+
+  <g transform="translate(14, 396)" font-family="system-ui, -apple-system, sans-serif">
+    <g id="rl-tab-1" style="cursor: pointer;" role="button" tabindex="0"><rect id="rl-tab-bg-1" x="0" y="0" width="122" height="24" rx="6" fill="#0369a1"/><text x="61" y="16" fill="#f8fafc" font-size="10.5" font-weight="800" text-anchor="middle">1 · Source</text></g>
+    <g id="rl-tab-2" style="cursor: pointer;" role="button" tabindex="0"><rect id="rl-tab-bg-2" x="130" y="0" width="122" height="24" rx="6" fill="#1e293b"/><text x="191" y="16" fill="#cbd5e1" font-size="10.5" font-weight="800" text-anchor="middle">2 · V-Valley</text></g>
+    <g id="rl-tab-3" style="cursor: pointer;" role="button" tabindex="0"><rect id="rl-tab-bg-3" x="260" y="0" width="122" height="24" rx="6" fill="#1e293b"/><text x="321" y="16" fill="#cbd5e1" font-size="10.5" font-weight="800" text-anchor="middle">3 · Waterfall</text></g>
+    <g id="rl-tab-4" style="cursor: pointer;" role="button" tabindex="0"><rect id="rl-tab-bg-4" x="390" y="0" width="122" height="24" rx="6" fill="#1e293b"/><text x="451" y="16" fill="#cbd5e1" font-size="10.5" font-weight="800" text-anchor="middle">4 · Meander</text></g>
+    <g id="rl-tab-5" style="cursor: pointer;" role="button" tabindex="0"><rect id="rl-tab-bg-5" x="520" y="0" width="122" height="24" rx="6" fill="#1e293b"/><text x="581" y="16" fill="#cbd5e1" font-size="10.5" font-weight="800" text-anchor="middle">5 · Oxbow Lake</text></g>
+    <g id="rl-tab-6" style="cursor: pointer;" role="button" tabindex="0"><rect id="rl-tab-bg-6" x="650" y="0" width="122" height="24" rx="6" fill="#1e293b"/><text x="711" y="16" fill="#cbd5e1" font-size="10.5" font-weight="800" text-anchor="middle">6 · Estuary</text></g>
+
+    <text id="rl-stage-title" x="4" y="45" fill="#7dd3fc" font-size="12.5" font-weight="800">1. River Source (Upper Course) — Highland Springs &amp; Steep Gradient</text>
+    <text id="rl-stage-desc" x="4" y="62" fill="#e2e8f0" font-size="11" font-weight="600">High in the hills, rainfall and springs collect into a narrow, shallow stream that erodes vertically downwards.</text>
+    <text id="rl-stage-process" x="4" y="77" fill="#fde047" font-size="10.5" font-weight="700">Dominant Process: Vertical Erosion (Hydraulic Action &amp; Abrasion) · Narrow Channel</text>
+  </g>
+</svg>

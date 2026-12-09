@@ -1,0 +1,100 @@
+;; Cartridge: River Course & Landforms: Source to Estuary (river-landforms)
+;; Stage: KS2/KS3 GEOGRAPHY | Mode: Slide | Skills: declarative-gestures
+;; Remix: vars=[landform, discharge] | checkpoints=3 | zero-js .astb compatible
+(:scene :id "river-landforms" :type "Slide" :oak-id "OAK-KS3-GEO-002" :title "River Course & Landforms: Source to Estuary" :stage "KS2/KS3 GEOGRAPHY" :duration 12.0
+  (:vars (
+    (:var :name "landform" :val 1 :min 1 :max 6 :step 1 :label "Landform Stage (1-6)")
+    (:var :name "discharge" :val 60 :min 20 :max 120 :step 10 :unit "m³/s" :label "River Discharge")
+  ))
+  (:inputs (
+    (:slider :var "discharge" :label "Rainfall & River Discharge (m³/s)" :min 20 :max 120 :step 10)
+  ))
+  (:computed (
+    (:name "flowSpeed" :expr "(fixed (* discharge 0.04) 2)")
+  ))
+  (:gestures (
+    (:clickable :target "#rl-pin-1" :set-var "landform" :val 1)
+    (:clickable :target "#rl-pin-2" :set-var "landform" :val 2)
+    (:clickable :target "#rl-pin-3" :set-var "landform" :val 3)
+    (:clickable :target "#rl-pin-4" :set-var "landform" :val 4)
+    (:clickable :target "#rl-pin-5" :set-var "landform" :val 5)
+    (:clickable :target "#rl-oxbow-feature" :set-var "landform" :val 5)
+    (:clickable :target "#rl-pin-6" :set-var "landform" :val 6)
+    (:clickable :target "#rl-tab-1" :set-var "landform" :val 1)
+    (:clickable :target "#rl-tab-2" :set-var "landform" :val 2)
+    (:clickable :target "#rl-tab-3" :set-var "landform" :val 3)
+    (:clickable :target "#rl-tab-4" :set-var "landform" :val 4)
+    (:clickable :target "#rl-tab-5" :set-var "landform" :val 5)
+    (:clickable :target "#rl-tab-6" :set-var "landform" :val 6)
+    (:key :code "ArrowRight" :step-var "landform" :delta 1 :min 1 :max 6)
+    (:key :code "ArrowLeft" :step-var "landform" :delta -1 :min 1 :max 6)
+    (:key :code "1" :set-var "landform" :val 1)
+    (:key :code "2" :set-var "landform" :val 2)
+    (:key :code "3" :set-var "landform" :val 3)
+    (:key :code "4" :set-var "landform" :val 4)
+    (:key :code "5" :set-var "landform" :val 5)
+    (:key :code "6" :set-var "landform" :val 6)
+  ))
+  (:subtitles (
+    (:start 0.00 :end 0.34 :en "In the Upper Course, steep highland streams cut V-shaped valleys and plunge over hard-rock waterfalls." :es "En el curso alto, los arroyos excavan valles en V y caen en cascadas.")
+    (:start 0.34 :end 0.68 :en "In the Middle Course, lateral erosion carves sweeping meanders and eventually isolates crescent oxbow lakes." :es "En el curso medio, la erosión lateral forma meandros y lagos en herradura.")
+    (:start 0.68 :end 1.00 :en "In the Lower Course, a wide river crosses flat floodplains and deposits fertile silt in a tidal estuary." :es "En el curso bajo, el río cruza llanuras aluviales y deposita sedimentos en el estuario.")
+  ))
+  (:keyframes (
+    (:t 0.00 :title "Upper Course: Source & V-Valley" :rule "Steep gradient drives vertical erosion downward into highland rock.")
+    (:t 0.34 :title "Upper-Middle: Waterfall & Gorge" :rule "Soft rock undercuts beneath hard caprock, retreating upstream to form a gorge.")
+    (:t 0.68 :title "Middle Course: Meanders & Oxbow Lakes" :rule "Outside bends erode rapidly while inside bends deposit sediment.")
+    (:t 1.00 :title "Lower Course: Floodplain & Estuary" :rule "Gentle gradient promotes deposition where freshwater meets sea tides.")
+  ))
+  (:interactive (
+    (:checkpoint :t 0.32
+      :prompt "How does a waterfall form when a river flows over a layer of hard rock lying on top of softer rock?"
+      :options ("The softer rock erodes faster underneath, creating an overhang that eventually collapses" "The hard rock melts in cold river water" "Deposition builds a stone wall upward from the sea" "Wind blows the river uphill over the cliff")
+      :answer 0
+      :explanation "Hydraulic action and abrasion erode the less-resistant soft rock beneath the hard caprock, forming a plunge pool and an unsupported overhang that collapses and retreats upstream.")
+    (:checkpoint :t 0.66
+      :prompt "On a river meander bend, where does erosion happen fastest and where does deposition occur?"
+      :options ("Fast erosion on the outside bend; deposition on the slower inside bend" "Fast erosion on the inside bend; deposition on the outside bend" "No erosion occurs anywhere in the middle course" "Only vertical erosion happens at the estuary")
+      :answer 0
+      :explanation "Water travels fastest along the outer bend, eroding a steep river cliff; slower flow on the inner bend drops sand and gravel to build a slip-off slope.")
+    (:checkpoint :t 0.96
+      :prompt "How is a crescent-shaped oxbow lake created on a river floodplain?"
+      :options ("Floodwater cuts straight through a narrow meander neck and deposition seals off the old loop" "A glacier pushes ocean water into the hills" "Rainwater freezes permanently inside a V-shaped valley" "Salt tides carve a vertical gorge at the river source")
+      :answer 0
+      :explanation "Continued lateral erosion narrows the meander neck until high flood discharge breaks straight through; sediment then seals off the abandoned bend as an oxbow lake.")
+  ))
+  (:bindings (
+    ;; Animated river streamlines & waterfall plunge spray driven by discharge slider
+    (:target "#rl-flow-stream" :attr "stroke-dashoffset" :expr "(fixed (* (- 0 t) (+ 160 (* discharge 3.2))) 1)")
+    (:target "#rl-mist-1" :attr "cy" :expr "(fixed (+ 238 (* (sin (* t 18.85)) 4)) 1)")
+    (:target "#rl-mist-2" :attr "cy" :expr "(fixed (+ 238 (* (cos (* t 18.85)) 4)) 1)")
+    (:target "#rl-telemetry" :attr "textContent" :expr "(str 'Discharge: ' (round discharge) ' m³/s · Energy: ' (cond (< discharge 45) 'Low Flow' (< discharge 85) 'Moderate Erosion' true 'Flood Peak!'))")
+
+    ;; Active pin highlights
+    (:target "#rl-dot-1" :attr "fill" :expr "(if (= (round landform) 1) '#0284c7' '#0f172a')")
+    (:target "#rl-dot-2" :attr "fill" :expr "(if (= (round landform) 2) '#0284c7' '#0f172a')")
+    (:target "#rl-dot-3" :attr "fill" :expr "(if (= (round landform) 3) '#0284c7' '#0f172a')")
+    (:target "#rl-dot-4" :attr "fill" :expr "(if (= (round landform) 4) '#0284c7' '#0f172a')")
+    (:target "#rl-dot-5" :attr "fill" :expr "(if (= (round landform) 5) '#0284c7' '#0f172a')")
+    (:target "#rl-dot-6" :attr "fill" :expr "(if (= (round landform) 6) '#0284c7' '#0f172a')")
+    (:target "#rl-dot-1" :attr "stroke" :expr "(if (= (round landform) 1) '#fde047' '#38bdf8')")
+    (:target "#rl-dot-2" :attr "stroke" :expr "(if (= (round landform) 2) '#fde047' '#38bdf8')")
+    (:target "#rl-dot-3" :attr "stroke" :expr "(if (= (round landform) 3) '#fde047' '#38bdf8')")
+    (:target "#rl-dot-4" :attr "stroke" :expr "(if (= (round landform) 4) '#fde047' '#38bdf8')")
+    (:target "#rl-dot-5" :attr "stroke" :expr "(if (= (round landform) 5) '#fde047' '#38bdf8')")
+    (:target "#rl-dot-6" :attr "stroke" :expr "(if (= (round landform) 6) '#fde047' '#38bdf8')")
+
+    ;; Bottom tab highlights
+    (:target "#rl-tab-bg-1" :attr "fill" :expr "(if (= (round landform) 1) '#0369a1' '#1e293b')")
+    (:target "#rl-tab-bg-2" :attr "fill" :expr "(if (= (round landform) 2) '#0369a1' '#1e293b')")
+    (:target "#rl-tab-bg-3" :attr "fill" :expr "(if (= (round landform) 3) '#0369a1' '#1e293b')")
+    (:target "#rl-tab-bg-4" :attr "fill" :expr "(if (= (round landform) 4) '#0369a1' '#1e293b')")
+    (:target "#rl-tab-bg-5" :attr "fill" :expr "(if (= (round landform) 5) '#0369a1' '#1e293b')")
+    (:target "#rl-tab-bg-6" :attr "fill" :expr "(if (= (round landform) 6) '#0369a1' '#1e293b')")
+
+    ;; Live inspector text
+    (:target "#rl-stage-title" :attr "textContent" :expr "(cond (= (round landform) 1) '1. River Source (Upper Course) — Highland Springs & Steep Gradient' (= (round landform) 2) '2. V-Shaped Valley (Upper Course) — Interlocking Spurs & Vertical Cut' (= (round landform) 3) '3. Waterfall & Gorge (Upper-Middle) — Hard Caprock Over Soft Strata' (= (round landform) 4) '4. Meander Bend (Middle Course) — River Cliff & Slip-Off Slope' (= (round landform) 5) '5. Oxbow Lake (Middle-Lower) — Flood Neck Cut-Off & Deposition Seal' true '6. Estuary & Floodplain (Lower Course) — Tidal Mudflats & Fertile Silt')")
+    (:target "#rl-stage-desc" :attr "textContent" :expr "(cond (= (round landform) 1) 'High in the hills, rainfall and springs collect into a narrow, shallow stream that cuts vertically downwards.' (= (round landform) 2) 'Fast turbulent flow cuts straight down into bedrock while weathering slopes the valley walls into a V.' (= (round landform) 3) 'Softer rock erodes beneath hard rock to form a plunge pool; repeated overhang collapses carve a steep gorge.' (= (round landform) 4) 'Fast flow scours the outside bank (erosion) while slower flow drops pebbles and sand on the inside bend.' (= (round landform) 5) 'Erosion narrows a meander neck until a flood cuts straight across; silt seals the old loop into a crescent lake.' true 'Near sea level the wide river meets salty ocean tides, slowing down to deposit fertile alluvium and mudflats.')")
+    (:target "#rl-stage-process" :attr "textContent" :expr "(cond (= (round landform) 1) 'Dominant Process: Vertical Erosion (Hydraulic Action & Abrasion) · Narrow Channel' (= (round landform) 2) 'Dominant Process: Vertical Erosion + Freeze-Thaw Weathering · Large Angular Boulders' (= (round landform) 3) 'Dominant Process: Differential Erosion (Hard vs Soft Rock) · Plunge Pool Undercutting' (= (round landform) 4) 'Dominant Process: Lateral Erosion (Outer Bank) & Deposition (Inner Bank)' (= (round landform) 5) 'Dominant Process: Flood Cut-Off + Sediment Deposition · Abandoned Meander Loop' true 'Dominant Process: Deposition (Fine Silt & Alluvium) · Wide Deep Tidal Channel')")
+  ))
+)

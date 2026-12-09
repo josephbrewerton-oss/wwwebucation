@@ -63,6 +63,9 @@ export function buildBslInterpreterShellHtml(voiceEnabled: boolean, grammarMode:
             <button type="button" id="bsl-btn-redock" style="display:none; align-items:center; justify-content:center; min-width:24px; min-height:24px; background:#0369a1; border:1px solid #38bdf8; color:#ffffff; border-radius:4px; font-size:0.68rem; font-weight:700; padding:0 4px; cursor:pointer;" title="Return to docked corner" aria-label="Return interpreter to docked corner">
               ⚓
             </button>
+            <button type="button" id="bsl-btn-speed" style="min-width:24px; min-height:24px; display:inline-flex; align-items:center; justify-content:center; background:#1e293b; border:1px solid #334155; color:#fde047; border-radius:4px; font-size:0.62rem; font-weight:800; padding:0 4px; cursor:pointer;" title="Sign Review Speed (1.0x / 0.75x / 0.5x slow-motion)" aria-label="Cycle sign review playback speed">
+              1×
+            </button>
             <button type="button" id="bsl-btn-pov" style="min-width:24px; min-height:24px; display:inline-flex; align-items:center; justify-content:center; background:#1e293b; border:1px solid #334155; color:#cbd5e1; border-radius:4px; font-size:0.65rem; font-weight:700; padding:0 5px; cursor:pointer;" title="Toggle Camera POV (Receiver Front / Signer 1P)" aria-label="Toggle camera perspective">
               POV
             </button>
@@ -199,9 +202,14 @@ export function buildBslInterpreterShellHtml(voiceEnabled: boolean, grammarMode:
                   ${clBadge}
                 </span>
               </div>
-              <span id="bsl-hud-nmf" style="color:#94a3b8; font-size:0.55rem; line-height:1.25; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">
-                ${isMakaton ? 'Speech + Sign + Symbol (SVO)' : isAsl ? 'ASL Topic-Comment • 1-Hand A–Z' : 'NMF: Neutral'}
-              </span>
+              <div style="display:flex; align-items:center; justify-content:space-between; gap:4px; min-width:0;">
+                <span id="bsl-hud-nmf" style="flex:1; min-width:0; color:#94a3b8; font-size:0.55rem; line-height:1.25; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">
+                  ${isMakaton ? 'Speech + Sign + Symbol (SVO)' : isAsl ? 'ASL Topic-Comment • 1-Hand A–Z' : 'NMF: Neutral'}
+                </span>
+                <span id="bsl-hud-regional" style="display:none; flex-shrink:0; background:rgba(180,83,9,0.28); border:1px solid rgba(251,191,36,0.55); color:#fde68a; font-size:0.52rem; font-weight:800; padding:0px 4px; border-radius:3px; white-space:nowrap;" title="UK BSL varies across regions (e.g. London, Scotland, Manchester, Northern England). Check local sign preference with your Deaf tutor.">
+                  UK Regional Variant
+                </span>
+              </div>
             </div>
 
             <!-- Bottom Interactive Deck -->
@@ -229,19 +237,25 @@ export function buildBslInterpreterShellHtml(voiceEnabled: boolean, grammarMode:
                 </button>
               </form>
 
-              <!-- Accessible 4-Corner Dock Presets (WCAG 2.2 AA 24x24px minimum targets) -->
-              <div id="bsl-corner-grid" role="group" aria-label="Dock corner presets" style="display:flex; align-items:center; justify-content:space-between; gap:4px;">
-                <span style="font-size:0.62rem; color:#94a3b8; font-weight:700;">Dock:</span>
-                <div style="display:flex; gap:4px;">
-                  <button type="button" class="bsl-corner-btn" data-corner="top-left" title="Dock Top-Left" aria-label="Dock Top-Left" style="min-width:24px; min-height:24px; padding:0 5px; border:1px solid #334155; border-radius:4px; cursor:pointer; background:#1e293b; color:#e2e8f0; font-size:0.62rem; font-weight:700;">↖</button>
-                  <button type="button" class="bsl-corner-btn" data-corner="top-right" title="Dock Top-Right" aria-label="Dock Top-Right" style="min-width:24px; min-height:24px; padding:0 5px; border:1px solid #334155; border-radius:4px; cursor:pointer; background:#1e293b; color:#e2e8f0; font-size:0.62rem; font-weight:700;">↗</button>
-                  <button type="button" class="bsl-corner-btn" data-corner="bottom-left" title="Dock Bottom-Left" aria-label="Dock Bottom-Left" style="min-width:24px; min-height:24px; padding:0 5px; border:1px solid #334155; border-radius:4px; cursor:pointer; background:#1e293b; color:#e2e8f0; font-size:0.62rem; font-weight:700;">↙</button>
-                  <button type="button" class="bsl-corner-btn" data-corner="bottom-right" title="Dock Bottom-Right" aria-label="Dock Bottom-Right" style="min-width:24px; min-height:24px; padding:0 5px; border:1px solid #38bdf8; border-radius:4px; cursor:pointer; background:#0369a1; color:#ffffff; font-size:0.62rem; font-weight:700;">↘</button>
+              <!-- Slow-Motion Sign Review Speed & Accessible 4-Corner Dock Presets -->
+              <div style="display:flex; align-items:center; justify-content:space-between; gap:6px; flex-wrap:wrap;">
+                <div id="bsl-speed-group" role="group" aria-label="Sign review playback speed" style="display:flex; align-items:center; gap:3px;">
+                  <span style="font-size:0.6rem; color:#94a3b8; font-weight:700;">Speed:</span>
+                  <button type="button" class="bsl-speed-btn" data-speed="0.5" title="0.5x Slow-Motion Sign Review" aria-label="0.5x slow motion" style="min-width:24px; min-height:22px; padding:0 4px; border:1px solid #334155; border-radius:4px; cursor:pointer; background:#1e293b; color:#cbd5e1; font-size:0.58rem; font-weight:800;">0.5×</button>
+                  <button type="button" class="bsl-speed-btn" data-speed="0.75" title="0.75x Learning Pace" aria-label="0.75x learning pace" style="min-width:24px; min-height:22px; padding:0 4px; border:1px solid #334155; border-radius:4px; cursor:pointer; background:#1e293b; color:#cbd5e1; font-size:0.58rem; font-weight:800;">0.75×</button>
+                  <button type="button" class="bsl-speed-btn" data-speed="1" title="1.0x Normal Signing Pace" aria-label="1.0x normal pace" style="min-width:24px; min-height:22px; padding:0 4px; border:1px solid #facc15; border-radius:4px; cursor:pointer; background:#854d0e; color:#fef9c3; font-size:0.58rem; font-weight:800;">1×</button>
+                </div>
+                <div id="bsl-corner-grid" role="group" aria-label="Dock corner presets" style="display:flex; align-items:center; gap:3px;">
+                  <span style="font-size:0.6rem; color:#94a3b8; font-weight:700;">Dock:</span>
+                  <button type="button" class="bsl-corner-btn" data-corner="top-left" title="Dock Top-Left" aria-label="Dock Top-Left" style="min-width:22px; min-height:22px; padding:0 4px; border:1px solid #334155; border-radius:4px; cursor:pointer; background:#1e293b; color:#e2e8f0; font-size:0.6rem; font-weight:700;">↖</button>
+                  <button type="button" class="bsl-corner-btn" data-corner="top-right" title="Dock Top-Right" aria-label="Dock Top-Right" style="min-width:22px; min-height:22px; padding:0 4px; border:1px solid #334155; border-radius:4px; cursor:pointer; background:#1e293b; color:#e2e8f0; font-size:0.6rem; font-weight:700;">↗</button>
+                  <button type="button" class="bsl-corner-btn" data-corner="bottom-left" title="Dock Bottom-Left" aria-label="Dock Bottom-Left" style="min-width:22px; min-height:22px; padding:0 4px; border:1px solid #334155; border-radius:4px; cursor:pointer; background:#1e293b; color:#e2e8f0; font-size:0.6rem; font-weight:700;">↙</button>
+                  <button type="button" class="bsl-corner-btn" data-corner="bottom-right" title="Dock Bottom-Right" aria-label="Dock Bottom-Right" style="min-width:22px; min-height:22px; padding:0 4px; border:1px solid #38bdf8; border-radius:4px; cursor:pointer; background:#0369a1; color:#ffffff; font-size:0.6rem; font-weight:700;">↘</button>
                 </div>
               </div>
 
-              <p style="margin:0; font-size:0.63rem; color:#94a3b8; line-height:1.35;">
-                Educational training &amp; practice aid — supports learning and is not a replacement for a qualified human sign language interpreter or accredited tutor.
+              <p style="margin:0; font-size:0.62rem; color:#94a3b8; line-height:1.35;">
+                Educational training &amp; practice aid (with 0.5× slow-motion review) — supports learning and does not replace a qualified human sign language interpreter or Deaf tutor.
               </p>
             </div>
 

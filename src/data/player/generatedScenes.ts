@@ -84,7 +84,7 @@ export const PRESET_OPTIONS: ScenePresetOption[] = [
     "mount": "/curriculum/religious/altar-anatomy",
     "section": "Catholic Life & Faith Formation",
     "hasCheckpoints": true,
-    "checkpointCount": 2
+    "checkpointCount": 3
   },
   {
     "id": "holy-oils",
@@ -664,7 +664,7 @@ export const PRESET_OPTIONS: ScenePresetOption[] = [
     "mount": "/curriculum/science/photosynthesis",
     "section": "Natural Sciences & Physics",
     "hasCheckpoints": true,
-    "checkpointCount": 1
+    "checkpointCount": 3
   },
   {
     "id": "dna-helix",
@@ -884,7 +884,7 @@ export const PRESET_OPTIONS: ScenePresetOption[] = [
     "mount": "/curriculum/geography/water-cycle",
     "section": "Geography & Earth Sciences",
     "hasCheckpoints": true,
-    "checkpointCount": 1
+    "checkpointCount": 3
   },
   {
     "id": "mountain-elevation",
@@ -905,6 +905,26 @@ export const PRESET_OPTIONS: ScenePresetOption[] = [
     "section": "Mathematics & Geometry",
     "hasCheckpoints": true,
     "checkpointCount": 2
+  },
+  {
+    "id": "river-landforms",
+    "base": "river-landforms",
+    "type": "Slide",
+    "kind": "lab",
+    "isPlayableScene": true,
+    "has3D": false,
+    "label": "River Course & Landforms: Source to Estuary",
+    "stage": "KS2/KS3 GEOGRAPHY",
+    "oakId": "OAK-KS3-GEO-002",
+    "oakUnit": "m³/s",
+    "subject": "Geography",
+    "isCore": true,
+    "featured": false,
+    "tier": "core",
+    "mount": "/curriculum/geography/river-landforms",
+    "section": "Geography & Earth Sciences",
+    "hasCheckpoints": true,
+    "checkpointCount": 3
   },
   {
     "id": "languages",
@@ -1005,6 +1025,26 @@ export const PRESET_OPTIONS: ScenePresetOption[] = [
     "section": "Computing & Design Technology",
     "hasCheckpoints": true,
     "checkpointCount": 2
+  },
+  {
+    "id": "tudor-timeline",
+    "base": "tudor-timeline",
+    "type": "Slide",
+    "kind": "lab",
+    "isPlayableScene": true,
+    "has3D": false,
+    "label": "Tudor Britain & The Reformation (1485–1603)",
+    "stage": "KS2/KS3 HISTORY",
+    "oakId": "OAK-KS3-HIS-001",
+    "oakUnit": "ks2-history-tudor-timeline",
+    "subject": "History",
+    "isCore": true,
+    "featured": false,
+    "tier": "core",
+    "mount": "/curriculum/history/tudor-timeline",
+    "section": "History & Humanities",
+    "hasCheckpoints": true,
+    "checkpointCount": 3
   },
   {
     "id": "breadboard-components",
@@ -1607,6 +1647,26 @@ export const PRESET_OPTIONS: ScenePresetOption[] = [
     "checkpointCount": 2
   },
   {
+    "id": "reader-cloud-owl",
+    "base": "reader-cloud-owl",
+    "type": "Slide",
+    "kind": "lab",
+    "isPlayableScene": true,
+    "has3D": false,
+    "label": "Decodable Book 7: The Cloud Owl (Level 7 · Phase 5 Diphthongs & Fluency)",
+    "stage": "EYFS/KS1 PHONICS",
+    "oakId": "OAK-KS1-ENG-R07",
+    "oakUnit": "ks1-english-decodable-book-7-cloud-owl",
+    "subject": "English",
+    "isCore": true,
+    "featured": false,
+    "tier": "core",
+    "mount": "/curriculum/english/reader-cloud-owl",
+    "section": "English Literature & Phonics",
+    "hasCheckpoints": true,
+    "checkpointCount": 2
+  },
+  {
     "id": "reader-frog-log",
     "base": "reader-frog-log",
     "type": "Slide",
@@ -1682,6 +1742,26 @@ export const PRESET_OPTIONS: ScenePresetOption[] = [
     "featured": false,
     "tier": "core",
     "mount": "/curriculum/english/reader-ship-rain",
+    "section": "English Literature & Phonics",
+    "hasCheckpoints": true,
+    "checkpointCount": 2
+  },
+  {
+    "id": "reader-star-train",
+    "base": "reader-star-train",
+    "type": "Slide",
+    "kind": "lab",
+    "isPlayableScene": true,
+    "has3D": false,
+    "label": "Decodable Book 6: The Star Train (Level 6 · Phase 4–5 Digraphs & Trigraphs)",
+    "stage": "EYFS/KS1 PHONICS",
+    "oakId": "OAK-KS1-ENG-R06",
+    "oakUnit": "ks1-english-decodable-book-6-star-train",
+    "subject": "English",
+    "isCore": true,
+    "featured": false,
+    "tier": "core",
+    "mount": "/curriculum/english/reader-star-train",
     "section": "English Literature & Phonics",
     "hasCheckpoints": true,
     "checkpointCount": 2

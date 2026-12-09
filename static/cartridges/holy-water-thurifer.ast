@@ -3,17 +3,27 @@
 ;; Remix: vars=[swingArc, smokeDensity, holyWaterSprinkled] | checkpoints=3 | zero-js .astb compatible
 (:scene :id "holy-water-thurifer" :type "Sim" :oak-id "OAK-KS2-RE-004" :oak-unit "ks2-re-catholic-asperges-incensations" :title "Holy Water & The Thurible: Asperges, Incense & Sacramental Purification" :stage "CATHOLIC LIFE" :duration 24.0
   (:vars (
+    (:var :name "activeRite" :val 3 :min 1 :max 4 :step 1 :label "Liturgical Rite (1: Stoup, 2: Asperges, 3: Boat, 4: Incensations)")
     (:var :name "swingArc" :val 25.0 :min 5.0 :max 50.0 :step 5.0 :label "Thurible Chain Swing Arc")
     (:var :name "smokeDensity" :val 1.0 :min 0.2 :max 2.0 :step 0.2 :label "Incense Smoke Density")
     (:var :name "holyWaterSprinkled" :val 1.0 :min 0.0 :max 1.0 :step 1.0 :label "Asperges Sprinkling")
   ))
   (:inputs (
+    (:slider :var "activeRite" :label "Liturgical Rite (1–4)" :min 1 :max 4 :step 1)
     (:slider :var "swingArc" :label "Thurible Swing Amplitude" :min 5.0 :max 50.0 :step 5.0)
     (:slider :var "smokeDensity" :label "Sweet Frankincense Smoke" :min 0.2 :max 2.0 :step 0.2)
     (:slider :var "holyWaterSprinkled" :label "Asperges Sprinkling" :min 0.0 :max 1.0 :step 1.0)
   ))
   (:gestures (
-    (:draggable :target "#thurible-censer-handle" :axis "xy" :min 100 :max 700)
+    (:clickable :target "#holy-water-section" :tone "440" (:seq (:set-var "activeRite" :val 2) (:action "seek-if-paused" :t 0.36)))
+    (:clickable :target "#boat-section" :tone "523.25" (:seq (:set-var "activeRite" :val 3) (:action "seek-if-paused" :t 0.62)))
+    (:clickable :target "#thurible-swing-group" :tone "659.25" (:seq (:set-var "activeRite" :val 4) (:action "seek-if-paused" :t 0.84)))
+    (:clickable :target "#btn-hwt-1" :tone "440" (:seq (:set-var "activeRite" :val 1) (:action "seek-if-paused" :t 0.08)))
+    (:clickable :target "#btn-hwt-2" :tone "493.88" (:seq (:set-var "activeRite" :val 2) (:action "seek-if-paused" :t 0.36)))
+    (:clickable :target "#btn-hwt-3" :tone "523.25" (:seq (:set-var "activeRite" :val 3) (:action "seek-if-paused" :t 0.62)))
+    (:clickable :target "#btn-hwt-4" :tone "659.25" (:seq (:set-var "activeRite" :val 4) (:action "seek-if-paused" :t 0.84)))
+    (:key :code "ArrowRight" :step-var "activeRite" :delta 1 :min 1 :max 4)
+    (:key :code "ArrowLeft" :step-var "activeRite" :delta -1 :min 1 :max 4)
   ))
   (:subtitles (
     (:start 0.00 :end 0.28 :en "Holy Water (Aqua Benedicta) is a sacramental of the Church, blessed by the priest with salt. Entering the church, we dip our fingers and make the Sign of the Cross to recall our baptismal rebirth and cleanse venial faults." :es "El Agua Bendita es un sacramental de la Iglesia bendecido con sal. Al entrar, mojamos los dedos y nos persignamos recordando nuestro bautismo y purificando las faltas veniales." :la "Aqua Benedicta: In nomine Patris, et Filii, et Spiritus Sancti. Per hanc aquam benedictam et per tuam misericordiam indulge mihi, Domine, delicta mea.")
@@ -44,23 +54,26 @@
       :answer 0
       :explanation "Psalm 141:2 proclaims: 'Let my prayer rise before you like incense, the lifting up of my hands like an evening sacrifice.' In Revelation 8:3-4, the angel offers the incense with the prayers of all God's people on the golden altar before the throne.")
   ))
- (:bindings (
-    ;; 1. Solemn, stately thurible swing (clamped and phased)
-    (:target "#thurible-swing-group" :attr "transform" 
-      :expr "(str 'rotate(' (if (>= t 0.55) (* (sin (* (- t 0.55) PI 3)) (or swingArc 25)) 0) ' 400 60)')")
+  (:bindings (
+    (:target "#thurible-swing-group" :attr "transform" :expr "(str 'rotate(' (if (>= (round (or activeRite 3)) 3) (* (sin (* t PI 6)) (or swingArc 25)) 0) ' 400 74)')")
+    (:target "#incense-smoke-cloud" :attr "transform" :expr "(if (>= (round (or activeRite 3)) 3) (str 'translate(' (* (sin (* t PI 6)) 14) ',' (% (- 0 (* t 180)) 160) ') scale(' (+ 0.9 (% (* t 1.4) 0.9)) ')') 'translate(0,0) scale(0)')")
+    (:target "#incense-smoke-cloud" :attr "opacity" :expr "(if (>= (round (or activeRite 3)) 3) (max 0.15 (* (- 0.82 (% (* t 1.4) 0.65)) (or smokeDensity 1.0))) 0.0)")
+    (:target "#water-droplet-burst" :attr "opacity" :expr "(if (and (<= (round (or activeRite 3)) 2) (!= holyWaterSprinkled 0)) (+ 0.85 (* (sin (* t 18)) 0.15)) 0.0)")
+    (:target "#water-droplet-burst" :attr "transform" :expr "(if (<= (round (or activeRite 3)) 2) (str 'translate(45,' (+ -30 (% (* t 60) 18)) ')') 'translate(45,-30)')")
 
-    ;; 2. Smoke Vertical Rise & Drift: Sways in harmonic cadence with the thurible (PI * 8)
-    (:target "#incense-smoke-cloud" :attr "transform" 
-      :expr "(if (>= t 0.55) (str 'translate(' (* (sin (* (- t 0.55) PI 3)) 16) ',' (% (- 0 (* (- t 0.55) 200)) 180) ') scale(' (+ 1.0 (% (* (- t 0.55) 1.5) 1.1)) ')') 'translate(0,0) scale(0)')")
+    (:target "#hwt-hl-1" :attr "stroke-opacity" :expr "(if (<= (round (or activeRite 3)) 2) 1.0 0.2)")
+    (:target "#hwt-hl-3" :attr "stroke-opacity" :expr "(if (= (round (or activeRite 3)) 3) 1.0 0.2)")
 
-    ;; 3. Smoke Opacity: Fades in at the thurible, remains dense, fades toward top
-    (:target "#incense-smoke-cloud" :attr "opacity" 
-      :expr "(if (>= t 0.55) (max 0 (* (- 0.75 (% (* (- t 0.55) 1.5) 0.8)) (or smokeDensity 1.0))) 0.0)")
+    (:target "#btn-hwt-bg-1" :attr "fill" :expr "(if (= (round (or activeRite 3)) 1) '#0c4a6e' '#0f172a')")
+    (:target "#btn-hwt-bg-1" :attr "stroke" :expr "(if (= (round (or activeRite 3)) 1) '#38bdf8' '#334155')")
+    (:target "#btn-hwt-bg-2" :attr "fill" :expr "(if (= (round (or activeRite 3)) 2) '#0c4a6e' '#0f172a')")
+    (:target "#btn-hwt-bg-2" :attr "stroke" :expr "(if (= (round (or activeRite 3)) 2) '#38bdf8' '#334155')")
+    (:target "#btn-hwt-bg-3" :attr "fill" :expr "(if (= (round (or activeRite 3)) 3) '#451a03' '#0f172a')")
+    (:target "#btn-hwt-bg-3" :attr "stroke" :expr "(if (= (round (or activeRite 3)) 3) '#f59e0b' '#334155')")
+    (:target "#btn-hwt-bg-4" :attr "fill" :expr "(if (= (round (or activeRite 3)) 4) '#451a03' '#0f172a')")
+    (:target "#btn-hwt-bg-4" :attr "stroke" :expr "(if (= (round (or activeRite 3)) 4) '#facc15' '#334155')")
 
-    ;; 4. Asperges Droplets: Active only during Step 2 (0.28 to 0.55), pulsating outward
-    (:target "#water-droplet-burst" :attr "opacity" 
-      :expr "(if (and (>= t 0.28) (< t 0.55) (!= holyWaterSprinkled 0)) (+ 0.85 (* (sin (* t 18)) 0.15)) 0.0)")
-    (:target "#water-droplet-burst" :attr "transform" 
-      :expr "(if (and (>= t 0.28) (< t 0.55)) (str 'translate(0,' (% (* t 80) 25) ') scale(' (+ 1.0 (% (* t 3) 0.4)) ')') 'scale(1)')")
- ))
+    (:target "#hwt-rite-title" :attr "textContent" :expr "(cond ((= (round (or activeRite 3)) 1) '1. AQUA BENEDICTA: HOLY WATER STOUP & BAPTISMAL SIGN') ((= (round (or activeRite 3)) 2) '2. SUNDAY ASPERGES ME & EASTERTIDE VIDI AQUAM') ((= (round (or activeRite 3)) 3) '3. NAVICULA (INCENSE BOAT) & GLOWING CHARCOAL') (else '4. THE SEVEN MASS INCENSATIONS (PSALM 141:2 & REV 8:3)'))")
+    (:target "#hwt-rite-desc" :attr "textContent" :expr "(cond ((= (round (or activeRite 3)) 1) 'A Sacramental (CCC 1667) recalling Baptism as we enter church and make the Sign of the Cross.') ((= (round (or activeRite 3)) 2) 'Priest sprinkles altar & people with Aspergillum & Situla chanting Psalm 51 or Vidi Aquam.') ((= (round (or activeRite 3)) 3) 'Priest spoons 3 measures of pure frankincense onto red-hot charcoal and blesses the offering.') (else 'Thurifer incenses Altar, Cross, Gospel, Gifts, Priest & Congregation — prayers rising to God!'))")
+  ))
 )

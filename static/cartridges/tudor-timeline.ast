@@ -1,0 +1,96 @@
+;; Cartridge: Tudor Britain & The Reformation (1485-1603) (tudor-timeline)
+;; Stage: KS2/KS3 HISTORY | Mode: Slide | Skills: declarative-gestures
+;; Remix: vars=[era] | checkpoints=3 | zero-js .astb compatible
+(:scene :id "tudor-timeline" :type "Slide" :oak-id "OAK-KS3-HIS-001" :title "Tudor Britain & The Reformation (1485–1603)" :stage "KS2/KS3 HISTORY" :duration 12.0
+  (:vars (
+    (:var :name "era" :val 1 :min 1 :max 6 :step 1 :label "Tudor Timeline Station (1-6)")
+  ))
+  (:inputs (
+    (:slider :var "era" :label "Timeline Era (1: 1485 ➔ 6: 1603)" :min 1 :max 6 :step 1)
+  ))
+  (:gestures (
+    (:clickable :target "#td-node-1" :set-var "era" :val 1)
+    (:clickable :target "#td-node-2" :set-var "era" :val 2)
+    (:clickable :target "#td-node-3" :set-var "era" :val 3)
+    (:clickable :target "#td-node-4" :set-var "era" :val 4)
+    (:clickable :target "#td-node-5" :set-var "era" :val 5)
+    (:clickable :target "#td-node-6" :set-var "era" :val 6)
+    (:key :code "ArrowRight" :step-var "era" :delta 1 :min 1 :max 6)
+    (:key :code "ArrowLeft" :step-var "era" :delta -1 :min 1 :max 6)
+    (:key :code "1" :set-var "era" :val 1)
+    (:key :code "2" :set-var "era" :val 2)
+    (:key :code "3" :set-var "era" :val 3)
+    (:key :code "4" :set-var "era" :val 4)
+    (:key :code "5" :set-var "era" :val 5)
+    (:key :code "6" :set-var "era" :val 6)
+  ))
+  (:subtitles (
+    (:start 0.00 :end 0.34 :en "Henry VII ended the Wars of the Roses at Bosworth in 1485, uniting Lancaster and York under the Tudor Rose." :es "Enrique VII terminó la Guerra de las Dos Rosas en 1485, uniendo a Lancaster y York.")
+    (:start 0.34 :end 0.68 :en "Henry VIII's 1534 Act of Supremacy broke England from Rome; St Thomas More and St John Fisher stood firm for conscience." :es "En 1534 Enrique VIII rompió con Roma; Santo Tomás Moro defendió la libertad de conciencia.")
+    (:start 0.68 :end 1.00 :en "Religious change swung under Edward VI and Mary I before Elizabeth I's 45-year reign and defeat of the Armada." :es "Los cambios religiosos continuaron bajo Eduardo VI y María I hasta el reinado de Isabel I.")
+  ))
+  (:keyframes (
+    (:t 0.00 :title "1485: Bosworth & Henry VII" :rule "Henry VII united Lancaster and York, founding the Tudor dynasty.")
+    (:t 0.34 :title "1534–1535: Break with Rome & Conscience" :rule "Act of Supremacy, Dissolution of the Monasteries, and martyrdom of St Thomas More.")
+    (:t 0.68 :title "1547–1558: Edward VI & Mary I" :rule "England shifted rapidly between Protestant reform and Catholic restoration.")
+    (:t 1.00 :title "1558–1603: Elizabethan Age" :rule "Elizabethan Settlement, Shakespearean theatre, Spanish Armada (1588), and Catholic recusancy.")
+  ))
+  (:interactive (
+    (:checkpoint :t 0.32
+      :prompt "How did Henry VII symbolise peace after defeating Richard III at the Battle of Bosworth in 1485?"
+      :options ("By marrying Elizabeth of York and uniting the Red and White Roses into the Tudor Rose" "By moving the capital of England to Paris" "By banning all English parliaments for 100 years" "By sailing with the Spanish Armada")
+      :answer 0
+      :explanation "Henry Tudor (House of Lancaster, Red Rose) married Elizabeth of York (White Rose) in 1486, ending the 30-year Wars of the Roses.")
+    (:checkpoint :t 0.66
+      :prompt "Why were St Thomas More (Lord Chancellor) and Bishop St John Fisher executed by Henry VIII in 1535?"
+      :options ("They refused in conscience to swear the Oath of Supremacy declaring the King head of the Church" "They plotted to crown the King of France" "They refused to pay wool taxes to Parliament" "They lost the Battle of Bosworth Field")
+      :answer 0
+      :explanation "Both men remained loyal subjects in civil matters, yet refused to deny Papal authority or violate their Catholic conscience—More famously declaring himself 'the King's good servant, but God's first.'")
+    (:checkpoint :t 0.96
+      :prompt "Which major naval event took place in 1588 during the reign of Queen Elizabeth I?"
+      :options ("The defeat of the Spanish Armada in the English Channel" "The signing of Magna Carta at Runnymede" "The Great Fire of London" "The Battle of Hastings")
+      :answer 0
+      :explanation "In July–August 1588, nimble English ships, fireships at Calais, and fierce storms defeated King Philip II's Spanish Armada.")
+  ))
+  (:bindings (
+    ;; Gentle Tudor Rose rotation accent
+    (:target "#td-rose-spin" :attr "transform" :expr "(str 'translate(83,66) rotate(' (fixed (* (sin (* t 6.283)) 8) 1) ')')")
+
+    ;; Progress rail extends to selected era node (68 + (era - 1) * 132.8)
+    (:target "#td-progress-rail" :attr "x2" :expr "(fixed (+ 68 (* (- (round era) 1) 132.8)) 1)")
+
+    ;; Active node medallion highlight
+    (:target "#td-ring-1" :attr "fill" :expr "(if (= (round era) 1) '#991b1b' '#292524')")
+    (:target "#td-ring-2" :attr "fill" :expr "(if (= (round era) 2) '#991b1b' '#292524')")
+    (:target "#td-ring-3" :attr "fill" :expr "(if (= (round era) 3) '#991b1b' '#292524')")
+    (:target "#td-ring-4" :attr "fill" :expr "(if (= (round era) 4) '#991b1b' '#292524')")
+    (:target "#td-ring-5" :attr "fill" :expr "(if (= (round era) 5) '#991b1b' '#292524')")
+    (:target "#td-ring-6" :attr "fill" :expr "(if (= (round era) 6) '#991b1b' '#292524')")
+    (:target "#td-ring-1" :attr "stroke" :expr "(if (= (round era) 1) '#facc15' '#78716c')")
+    (:target "#td-ring-2" :attr "stroke" :expr "(if (= (round era) 2) '#facc15' '#78716c')")
+    (:target "#td-ring-3" :attr "stroke" :expr "(if (= (round era) 3) '#facc15' '#78716c')")
+    (:target "#td-ring-4" :attr "stroke" :expr "(if (= (round era) 4) '#facc15' '#78716c')")
+    (:target "#td-ring-5" :attr "stroke" :expr "(if (= (round era) 5) '#facc15' '#78716c')")
+    (:target "#td-ring-6" :attr "stroke" :expr "(if (= (round era) 6) '#facc15' '#78716c')")
+
+    ;; Year badge & heraldry label
+    (:target "#td-year-badge" :attr "textContent" :expr "(cond (= (round era) 1) '1485–1509' (= (round era) 2) '1509–1547' (= (round era) 3) '1535' (= (round era) 4) '1547–1553' (= (round era) 5) '1553–1558' true '1558–1603')")
+    (:target "#td-emblem-label" :attr "textContent" :expr "(cond (= (round era) 1) 'TUDOR ROSE · 1485' (= (round era) 2) 'ACT OF SUPREMACY' (= (round era) 3) 'GODS SERVANT FIRST' (= (round era) 4) 'PRAYER BOOK · 1549' (= (round era) 5) 'FIRST QUEEN REGNANT' true 'GOLDEN AGE · 1588')")
+
+    ;; Parchment chronicle content
+    (:target "#td-monarch-tag" :attr "textContent" :expr "(cond (= (round era) 1) 'STATION 1 OF 6 · FIRST TUDOR MONARCH' (= (round era) 2) 'STATION 2 OF 6 · THE ENGLISH REFORMATION' (= (round era) 3) 'STATION 3 OF 6 · CONSCIENCE & MARTYRDOM' (= (round era) 4) 'STATION 4 OF 6 · THE BOY KING' (= (round era) 5) 'STATION 5 OF 6 · CATHOLIC RESTORATION' true 'STATION 6 OF 6 · THE ELIZABETHAN AGE')")
+    (:target "#td-monarch-title" :attr "textContent" :expr "(cond (= (round era) 1) 'Henry VII & The Battle of Bosworth (1485–1509)' (= (round era) 2) 'Henry VIII & The Break with Rome (1509–1547)' (= (round era) 3) 'St Thomas More & St John Fisher (1535)' (= (round era) 4) 'Edward VI & Protestant Reform (1547–1553)' (= (round era) 5) 'Mary I & Reconciliation with Rome (1553–1558)' true 'Elizabeth I, Settlement & The Armada (1558–1603)')")
+    (:target "#td-detail-1" :attr "textContent" :expr "(cond (= (round era) 1) '• Defeated Richard III at Bosworth Field, ending the 30-year Wars of the Roses.' (= (round era) 2) '• Seeking a male heir and annulment, Parliament passed the Act of Supremacy (1534).' (= (round era) 3) '• Lord Chancellor Thomas More and Bishop John Fisher upheld Catholic conscience.' (= (round era) 4) '• Crowned aged 9; his regents issued Cranmer’s English Book of Common Prayer.' (= (round era) 5) '• Daughter of Catherine of Aragon; England’s first crowned sovereign Queen Regnant.' true '• Passed the 1559 Religious Settlement aiming for a Protestant via media.')")
+    (:target "#td-detail-2" :attr "textContent" :expr "(cond (= (round era) 1) '• Married Elizabeth of York, uniting the Red & White Roses into the Tudor Rose.' (= (round era) 2) '• Dissolved over 800 monasteries (1536–40), ending centuries of monastic charity & schools.' (= (round era) 3) '• Both refused to swear the Oath declaring the King Supreme Head of the Church.' (= (round era) 4) '• Stone altars, stained glass, and Latin Mass were replaced across parish churches.' (= (round era) 5) '• Restored communion with the Pope and Latin Mass; married Philip II of Spain.' true '• Defeated the Spanish Armada (1588); patronised Shakespeare & global voyagers.')")
+    (:target "#td-detail-3" :attr "textContent" :expr "(cond (= (round era) 1) '• Rebuilt royal finances, curbed private armies, and brought peace to England.' (= (round era) 2) '• Married six wives and expanded the Royal Navy (including the flagship Mary Rose).' (= (round era) 3) '• Executed on Tower Hill; honoured worldwide as champions of religious liberty.' (= (round era) 4) '• Sparked the 1549 Western Prayer Book Rebellion before dying at age 15.' (= (round era) 5) '• Harsh heresy laws burned nearly 300 Protestants, deepening national division.' true '• Penal laws fined Catholic recusants; priests like St Edmund Campion were martyred.')")
+    (:target "#td-quote" :attr "textContent" :expr "(cond (= (round era) 1) 'Key Legacy: Dynasty founded; stability restored across England and Wales.' (= (round era) 2) 'Key Legacy: Crown seized Church lands; Parliament grew central to English law.' (= (round era) 3) 'Primary Quote: “I die the King’s good servant, and God’s first.” — St Thomas More' (= (round era) 4) 'Key Legacy: English liturgy reshaped worship and English prose.' (= (round era) 5) 'Key Legacy: Proved a woman could rule England in her own right.' true 'Key Legacy: Literary Golden Age; Tudor line ended in 1603 with James VI & I.')")
+
+    ;; Bottom 3 Historical Lens Cards
+    (:target "#td-lens-faith" :attr "textContent" :expr "(cond (= (round era) 1) 'England in communion with Rome;' (= (round era) 2) 'King named Supreme Head (1534);' (= (round era) 3) 'Conscience vs royal supremacy;' (= (round era) 4) 'Protestant theology & English' (= (round era) 5) 'Catholic Mass & Papal communion' true 'Church of England Settlement;')")
+    (:target "#td-lens-faith-2" :attr "textContent" :expr "(cond (= (round era) 1) 'parish guilds & abbeys flourish.' (= (round era) 2) '800+ monasteries dissolved.' (= (round era) 3) 'quiet martyrdom of More & Fisher.' (= (round era) 4) 'Book of Common Prayer enforced.' (= (round era) 5) 'restored amid harsh persecutions.' true 'Catholic recusants & priest holes.')")
+    (:target "#td-lens-power" :attr "textContent" :expr "(cond (= (round era) 1) 'Royal authority restored after' (= (round era) 2) 'Statute law used to break from' (= (round era) 3) 'Treason Act extended to spoken' (= (round era) 4) 'Protectors Somerset & Dudley' (= (round era) 5) 'First crowned Queen Regnant;' (= (round era) 6) 'Privy Council (Cecil/Walsingham)' true 'Privy Council')")
+    (:target "#td-lens-power-2" :attr "textContent" :expr "(cond (= (round era) 1) 'civil war; royal treasury balanced.' (= (round era) 2) 'Rome; Wales unified by 1536 Acts.' (= (round era) 3) 'words and silent refusal of oaths.' (= (round era) 4) 'governed for the young monarch.' (= (round era) 5) 'Spanish alliance unpopular.' true 'steered foreign policy & defence.')")
+    (:target "#td-lens-life" :attr "textContent" :expr "(cond (= (round era) 1) 'Printing press spreads books;' (= (round era) 2) 'Loss of monastic hospitals left' (= (round era) 3) 'Humanist scholarship (Utopia)' (= (round era) 4) 'Grammar schools endowed from' (= (round era) 5) 'Trade & coinage reform begun' true 'Globe Theatre & Shakespeare;')")
+    (:target "#td-lens-life-2" :attr "textContent" :expr "(cond (= (round era) 1) 'wool trade enriches market towns.' (= (round era) 2) 'villages facing rising poverty.' (= (round era) 3) 'linked England to Renaissance.' (= (round era) 4) 'former chantry endowments.' (= (round era) 5) 'despite poor 1550s harvests.' true '1601 Poor Law aided parishes.')")
+  ))
+)

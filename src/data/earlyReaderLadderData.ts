@@ -800,6 +800,122 @@ export const DECODABLE_MINI_BOOKS: DecodableMiniBook[] = [
       },
     ],
   },
+  {
+    id: 'book-6-phase5',
+    cartridgeId: 'reader-star-train',
+    level: 6,
+    levelLabel: 'Level 6 · Phase 4–5 Digraphs & Trigraphs',
+    title: 'The Star Train',
+    subtitle: 'Blend longer vowel digraphs and trigraphs: ar, ai, ee, igh, oa.',
+    coverEmoji: '🚂',
+    targetSounds: ['ar', 'ai', 'ee', 'igh', 'oa', 'aw'],
+    trickyPreview: ['the', 'we', 'a', 'by'],
+    pages: [
+      {
+        sceneEmoji: '🚂⭐',
+        sceneCaption: 'Mark boards the bright green star train.',
+        text: 'Mark got on the bright green star train.',
+      },
+      {
+        sceneEmoji: '🌳🌙',
+        sceneCaption: 'The train rushes past a dark green park.',
+        text: 'The train went far past a dark green park.',
+      },
+      {
+        sceneEmoji: '✨🌌',
+        sceneCaption: 'Bright stars sparkle high in the night sky.',
+        text: 'High up in the night sky, bright stars shine.',
+      },
+      {
+        sceneEmoji: '🐑🌳',
+        sceneCaption: 'Sheep rest peacefully beside a tall oak tree.',
+        text: 'We can see sheep sleeping by a tall oak tree.',
+      },
+      {
+        sceneEmoji: '🌅🚉',
+        sceneCaption: 'The star train returns safely at dawn.',
+        text: 'Wait at the track! The star train is back at dawn.',
+      },
+    ],
+    quiz: [
+      {
+        id: 'b6-q1',
+        question: 'What colour was the star train?',
+        options: [
+          { label: 'Green', icon: '💚', isCorrect: true },
+          { label: 'Red', icon: '❤️', isCorrect: false },
+          { label: 'Pink', icon: '🩷', isCorrect: false },
+        ],
+      },
+      {
+        id: 'b6-q2',
+        question: 'Which animals were sleeping by the oak tree?',
+        options: [
+          { label: 'Crabs', icon: '🦀', isCorrect: false },
+          { label: 'Sheep', icon: '🐑', isCorrect: true },
+          { label: 'Frogs', icon: '🐸', isCorrect: false },
+        ],
+      },
+    ],
+  },
+  {
+    id: 'book-7-phase5',
+    cartridgeId: 'reader-cloud-owl',
+    level: 7,
+    levelLabel: 'Level 7 · Phase 5 Diphthongs & Fluency',
+    title: 'The Cloud Owl',
+    subtitle: 'Read Phase 5 diphthongs (ou, ow, oi, ew, aw) ready for Year 1 Screening.',
+    coverEmoji: '🦉',
+    targetSounds: ['ou', 'ow', 'oi', 'ew', 'aw', 'oy'],
+    trickyPreview: ['the', 'into', 'of', 'a'],
+    pages: [
+      {
+        sceneEmoji: '🦉☁️',
+        sceneCaption: 'A brown owl flies up into a grey cloud.',
+        text: 'A brown owl flew up into a loud grey cloud.',
+      },
+      {
+        sceneEmoji: '👦🪙',
+        sceneCaption: 'A boy spots a shiny coin on the ground.',
+        text: 'Down on the ground, a boy found a shiny coin.',
+      },
+      {
+        sceneEmoji: '✨🌱',
+        sceneCaption: 'The owl sees the bright coin glow in the soil.',
+        text: 'The owl saw the coin glow in the cool soil.',
+      },
+      {
+        sceneEmoji: '🦉💨',
+        sceneCaption: 'The owl swoops softly down from the cloud.',
+        text: 'Out of the cloud, the owl swooped down low.',
+      },
+      {
+        sceneEmoji: '🎵🦉',
+        sceneCaption: 'The boy and the brown owl share a cheerful song.',
+        text: 'Now the boy and the brown owl share a new song!',
+      },
+    ],
+    quiz: [
+      {
+        id: 'b7-q1',
+        question: 'What did the boy find on the ground?',
+        options: [
+          { label: 'A coin', icon: '🪙', isCorrect: true },
+          { label: 'A boat', icon: '⛵', isCorrect: false },
+          { label: 'A cake', icon: '🎂', isCorrect: false },
+        ],
+      },
+      {
+        id: 'b7-q2',
+        question: 'Where did the brown owl fly?',
+        options: [
+          { label: 'Into a pond', icon: '💧', isCorrect: false },
+          { label: 'Into a cloud', icon: '☁️', isCorrect: true },
+          { label: 'Into a box', icon: '📦', isCorrect: false },
+        ],
+      },
+    ],
+  },
 ];
 
 // Explicit sound-button overrides for story words not already in DECODABLE_WORDS
