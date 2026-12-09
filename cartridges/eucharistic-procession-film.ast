@@ -31,13 +31,17 @@
     (:t 0.52 :title "3. Tantum Ergo & Altar Genuflection" :rule "Adoratio • Deep double genuflection before the True Body and Blood of Christ.")
     (:t 0.78 :title "4. The Humeral Blessing with the Monstrance" :rule "Benedictio • Blessing of the faithful; the priest's hands covered by sacred silk.")
   ))
-  (:interactive (
+  (:interactive :pass-mark 80 :summary true (
     (:checkpoint :t 0.35
+      :topic "Humeral Veil & Benediction"
+      :rewind-to 0.00
       :prompt "Why does the priest wear the silk Humeral Veil when raising the Monstrance for Eucharistic Benediction?"
       :options ("To signify that it is Christ Himself blessing the people, not the human priest using his bare hands" "To keep his hands warm in cold stone churches" "As a sign of apostolic mourning" "To prevent fingerprints on the polished gold stem")
       :answer 0
       :explanation "Under Roman Rite liturgical rubrics, the priest covers his hands with the humeral veil so that the faithful look past the human minister and receive the blessing directly from Christ Jesus present in the Blessed Sacrament.")
     (:checkpoint :t 0.75
+      :topic "Tantum Ergo & Adoration"
+      :rewind-to 0.52
       :prompt "What classic hymn composed by St. Thomas Aquinas for Corpus Christi concludes with the famous 'Tantum Ergo' verses?"
       :options ("Pange Lingua Gloriosi" "Dies Irae" "Adeste Fideles" "Salve Regina")
       :answer 0

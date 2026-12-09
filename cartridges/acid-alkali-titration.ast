@@ -44,15 +44,18 @@
     (:t 0.50 :title "2. Equivalence Point" :rule "n(HCl) = n(NaOH) = 2.50 mmol at V(NaOH) = 25.0 cm³ -> pH 7.00")
     (:t 0.90 :title "3. Alkaline Endpoint" :rule "Excess OH- shifts pH above 8.2, turning phenolphthalein magenta pink")
   ))
-  (:interactive (
+  (:interactive :pass-mark 80 :summary true (
     (:checkpoint :t 0.0
       :title "Goal Challenge: Hit Equivalence Point"
+      :topic "Stoichiometric Equivalence"
       :prompt "Carefully add NaOH until you neutralise the 25.0 cm³ of 0.10 M HCl at the equivalence point (pH near 7.0, volume between 24.6 and 25.4 cm³) and hold for 1.2s."
       :pass-expr "(and (<= (abs (- (or ph 1) 7.0)) 1.2) (>= (or volBase 0) 24.6) (<= (or volBase 0) 25.4))"
       :hold-duration 1.2
       :explanation "Exact 1:1 stoichiometric neutralisation of 25.0 cm³ of 0.10 M HCl requires 25.0 cm³ of 0.10 M NaOH.")
     (:checkpoint :t 0.70
       :title "Strong Acid – Strong Base Equivalence"
+      :topic "Logarithmic pH Jump"
+      :rewind-to 0.35
       :prompt "Why does adding a single 0.2 cm³ drop of NaOH around 25.0 cm³ cause a sudden jump from pH 3 to pH 11?"
       :options ("Because almost all H⁺ ions are already neutralised, so one drop shifts pH steeply on the logarithmic scale" "Because NaOH spontaneously doubles its molarity at 25.0 cm³" "Because water stops dissociating above 25 cm³" "Because HCl evaporates during titration")
       :answer 0

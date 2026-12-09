@@ -51,15 +51,18 @@
     (:t 0.50 :title "2. Dynamic Isotonic Balance" :rule "Equal sucrose inside & outside gives zero net flux")
     (:t 0.90 :title "3. Hypertonic Plasmolysis" :rule "Concentrated bath draws intracellular water out, reducing potato mass")
   ))
-  (:interactive (
+  (:interactive :pass-mark 80 :summary true (
     (:checkpoint :t 0.0
       :title "Goal Challenge: Isotonic Point"
+      :topic "Isotonic Equilibrium"
       :prompt "Adjust extracellular [Sucrose] to match the cytoplasm concentration (|soluteOut - soluteIn| <= 0.04 M) and hold isotonic equilibrium for 1.5 seconds."
       :pass-expr "(<= (abs (- (or soluteOut 0) (or soluteIn 0.4))) 0.04)"
       :hold-duration 1.5
       :explanation "Isotonic solutions share the same water potential: forward and reverse osmosis rates balance so percentage mass change is 0%.")
     (:checkpoint :t 0.65
       :title "Membrane Selectivity in Osmosis"
+      :topic "Selective Permeability"
+      :rewind-to 0.00
       :prompt "In a potato cylinder placed into 0.90 M concentrated sucrose solution, which particles undergo net movement across the membrane?"
       :options ("Water molecules diffuse out of the potato cells into the sucrose bath" "Sucrose molecules rush into the potato cells down their gradient" "Both sucrose and starch diffuse out equally" "All water stops crossing the membrane completely")
       :answer 0

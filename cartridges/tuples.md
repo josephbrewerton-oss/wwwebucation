@@ -257,11 +257,13 @@ Skills live declaratively in `static/player/player-gestures.ast` and are activat
 - **`(:holdable :target "#btn" :hold-var "throttle" :val 1 :release-val 0 :rate 2.5 ...)`** — Continuous press-and-hold (pointer + keyboard).
 - **`(:draggable :target "#slider-knob" :var "x" :axis "x" :min 0 :max 100 ...)`** — Direct SVG pointer drag (`:axis "x" | "y" | "xy"`).
 - **`(:rotatable :target "#dial" :var "angle" :cx 200 :cy 200 :min 0 :max 360)`** — Angular dial rotation around pivot.
-- **`(:trackball :target "#stage-3d" :yaw-var "yaw" :pitch-var "pitch")` — 3D camera orbit drag.**
+- **`(:aimable :target "#nozzle" :cx 200 :cy 260 :angle-var "aimAngle" :dist-var "aimDist" :target-min -25 :target-max 25 :in-zone-var "aimInZone" :sweep-var "aimSweep" :sweep-rate 1.0 :stage-aim true)`** — Pivot aiming toward pointer with target-angle zone detection and cumulative sweep tracking (reusable via `(:use-skill "aim-target" ...)`).
+- **`(:drop-zone :target ".draggable-item" :zones ".drop-target" :snap true :snap-radius 56 :return-on-miss true :hover-zone-var "hoverZone" :drop-var "lastDrop" :zone-attr "data-zone" :miss-var "dropMisses" :drop-tone "success" :miss-tone "error")`** — Freeform SVG drag-and-drop onto target zones with proximity snap, return-on-miss, and hit/miss tracking (reusable via `(:use-skill "stage-drop-zone" ...)`).
+- **`(:trackball :target "#stage-3d" :yaw-var "yaw" :pitch-var "pitch")`** — 3D camera orbit drag.
 - **`(:key :code "ArrowRight" ...)`** — Scoped keyboard shortcut.
 
 ### 6.3 Flat Declarative Gesture Attributes
-`(:action "step-slide" | "goto-slide" | "spawn" | "despawn" | "grid-set" | "grid-toggle" | "grid-step" | "grid-clear" | "clip-play" | "clip-stop" | "clip-goto" | "<registered>")`, `:pool`, `:grid`, `:clip`, `:frame`, `:delta`, `:count`, `:from-attr`, `:attr`, `:set-var`, `:val`, `:val-expr`, `:toggle-var`, `:step-var`, `:min`, `:max`, `:clear-var`, `:reset-var`, `:reset-val`, `:tone`, `:tone-expr`, `:speak`, `:speak-var`, `:fallback-var`, `:speak-attr`, `:speak-rate-var`, `:speak-pitch`, `:if`.
+`(:action "step-slide" | "goto-slide" | "seek" | "remediate" | "spawn" | "despawn" | "grid-set" | "grid-toggle" | "grid-step" | "grid-clear" | "clip-play" | "clip-stop" | "clip-goto" | "<registered>")`, `:t`, `:rewind-to`, `:pool`, `:grid`, `:clip`, `:frame`, `:delta`, `:count`, `:from-attr`, `:attr`, `:set-var`, `:val`, `:val-expr`, `:toggle-var`, `:step-var`, `:min`, `:max`, `:clear-var`, `:reset-var`, `:reset-val`, `:tone`, `:tone-expr`, `:speak`, `:speak-var`, `:fallback-var`, `:speak-attr`, `:speak-rate-var`, `:speak-pitch`, `:if`.
 When `:attr "data-foo"` is set on a gesture, `_attr` is automatically bound inside Pure-Lisp `:if`, `:val-expr`, and `:tone-expr` expressions (zero allocation).
 
 ### 6.4 Composable Nested Gesture Action Trees (`:seq` & `:if`)
@@ -386,20 +388,27 @@ Strictly lazy-loaded on demand (`0 KB` added to initial SPA boot) and encoded lo
   (:cue :start 0.0 :end 0.4 :text "Heat increases particle kinetic energy."))
 ```
 
-### Formative Checkpoints (`:interactive`)
+### Formative Checkpoints, Remediation Loops & Mastery Summary (`:interactive`)
+Optional module-level assessment header slots on `(:interactive ...)`: `:pass-mark <0..100>` (default `80`), `:summary true|false` (renders an end-of-module mastery summary card with topic breakdown, SCORM sync, `ASSESSMENT_COMPLETED` `postMessage`, and one-click "Review Missed" loops), and `:require-all true|false`.
+Optional per-checkpoint slots: `:topic "<label>"`, `:rewind-to <0..1>` (alias `:remediate-to`, rewinds timeline & resets checkpoint on miss), `:required true|false`, `:auto-rewind true|false`, and `:timeout <seconds>` (timed decision/practical task).
 ```lisp
-(:interactive
-  (:checkpoint :id "q1" :at 0.5
+(:interactive :pass-mark 80 :summary true (
+  (:checkpoint :t 0.50
+    :topic "Neutral pH"
+    :rewind-to 0.20
     :prompt "Which pH value is neutral?"
     :options ("pH 2" "pH 7" "pH 12")
     :answer 1
     :explanation "Pure water has an equal concentration of H+ and OH- ions (pH 7).")
-  ; Sandbox mastery checkpoint using a Pure-Lisp pass predicate:
-  (:checkpoint :id "balance-task" :at 1.0
+  ; Sandbox mastery checkpoint using a Pure-Lisp pass predicate + optional timer:
+  (:checkpoint :t 1.00
+    :topic "Torque Equilibrium"
+    :rewind-to 0.60
+    :timeout 30
     :prompt "Balance the beam by setting torque to 0 N·m."
     :pass-expr "(< (abs netTorque) 0.2)"
     :hold-duration 1.2
-    :on-wrong "Check the distance of the heavier weight from the fulcrum."))
+    :explanation "Equal clockwise and anticlockwise moments bring net torque to zero.")))
 ```
 
 ### Quests (`:quests`)

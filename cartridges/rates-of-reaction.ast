@@ -56,15 +56,18 @@
     (:t 0.45 :title "2. Decelerating Rate" :rule "As acid ions are consumed, successful collisions per second fall exponentially")
     (:t 0.90 :title "3. Reaction Complete" :rule "Stoichiometric yield of 80 cm³ CO2 reached regardless of catalyst or temperature")
   ))
-  (:interactive (
+  (:interactive :pass-mark 80 :summary true (
     (:checkpoint :t 0.0
       :title "Goal Challenge: Fast Collision Rate"
+      :topic "Collision Frequency"
       :prompt "Increase temperature, HCl concentration, or marble chip surface area until the collision rate factor (kRate) reaches at least 4.5x and holds steady for 1.5 seconds."
       :pass-expr "(>= (or kRate 0) 4.5)"
       :hold-duration 1.5
       :explanation "Raising temperature, acid concentration, or surface area increases the frequency of successful collisions above activation energy.")
     (:checkpoint :t 0.65
       :title "Limiting Reactant Stoichiometry"
+      :topic "Limiting Reactant Yield"
+      :rewind-to 0.40
       :prompt "When marble chips react at 60 °C instead of 20 °C (using identical masses and acid volumes), how does the final total volume of CO₂ gas compare?"
       :options ("Same total gas volume, reached in less time" "Double the final CO₂ gas volume is created" "Less final CO₂ gas is produced" "Reaction never finishes")
       :answer 0
