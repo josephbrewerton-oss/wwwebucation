@@ -10,7 +10,7 @@ import{d as e}from"./boot-core-BSSB1y3P.js";function t(){let t=e(),n=document.cr
         Privacy, Data Protection &amp; Edge Architecture
       </h1>
       <p style="color: #64748b; font-size: 1rem; margin: 0; line-height: 1.6;">
-        St Joseph's Curriculum Portal is engineered with privacy-by-design at the metal tier. Pupil activity, test answers, and voice inputs never leave the local browser.
+        St Joseph's Curriculum Portal is engineered with privacy-by-design by architecture. Pupil activity, test answers, and voice inputs never leave the local browser.
       </p>
     </div>
 

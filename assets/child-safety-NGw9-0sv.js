@@ -1,7 +1,7 @@
 import{d as e}from"./boot-core-BSSB1y3P.js";function t(){let t=e(),n=document.createElement(`div`);return n.className=`child-safety-page-stage`,n.style.cssText=`max-width: 960px; margin: 0 auto; padding: 2.5rem 1.5rem 4rem; color: #1e293b;`,n.innerHTML=`
     <!-- Header Banner -->
     <div style="background: linear-gradient(135deg, #065f46 0%, #047857 100%); border-radius: 18px; padding: 2.5rem 2rem; color: #ffffff; margin-bottom: 2.5rem; box-shadow: 0 10px 25px -5px rgba(4, 120, 87, 0.25);">
-      <div style="display: inline-flex; align-items: center; gap: 8px; background: rgba(255, 255, 255, 0.15); padding: 4px 12px; border-radius: 20px; fontSize: 0.85rem; font-weight: 700; margin-bottom: 1rem;">
+      <div style="display: inline-flex; align-items: center; gap: 8px; background: rgba(255, 255, 255, 0.15); padding: 4px 12px; border-radius: 20px; font-size: 0.85rem; font-weight: 700; margin-bottom: 1rem;">
         <span>🛡️ Verified Child-Safe Environment</span>
       </div>
       <h1 style="font-size: 2.2rem; font-weight: 800; margin: 0 0 1rem; letter-spacing: -0.02em; line-height: 1.2;">
@@ -13,7 +13,7 @@ import{d as e}from"./boot-core-BSSB1y3P.js";function t(){let t=e(),n=document.cr
       </p>
     </div>
 
-    <!-- 5 KCSIE Standards -->
+    <!-- Core KCSIE Standards -->
     <div style="display: flex; flex-direction: column; gap: 1.25rem; margin-bottom: 2.5rem;">
       <div style="background: #ffffff; border: 1px solid #e2e8f0; border-radius: 12px; padding: 1.5rem; box-shadow: 0 2px 4px rgba(0,0,0,0.03);">
         <strong style="color: #047857; font-size: 1.05rem; display: block; margin-bottom: 6px;">1. Zero External Chat &amp; Zero Inappropriate Content</strong>

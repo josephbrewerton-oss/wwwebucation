@@ -1,11 +1,11 @@
-import{d as e}from"./boot-core-BSSB1y3P.js";import{y as t}from"./index-CaNgcnp-.js";import{u as n}from"./cartridge-vault-DKRBZ3Zm.js";import{downloadLearnerCertificateHtml as r,exportLearnerArborCsv as i,exportLearnerPassportJson as a,getLearnerAnalytics as o}from"./studentProfileStore-gq7Qw6Q4.js";function s(e){return(e||``).replace(/[&<>'"]/g,e=>{switch(e){case`&`:return`&amp;`;case`<`:return`&lt;`;case`>`:return`&gt;`;case`'`:return`&#39;`;case`"`:return`&quot;`;default:return e}})}function c(){let c=e(),l=document.createElement(`div`);l.className=`stj-page-shell`;async function u(){let e=await o(),u=e.profile;l.innerHTML=`
+import{d as e}from"./boot-core-BSSB1y3P.js";import{y as t}from"./index-vNttklUz.js";import{u as n}from"./cartridge-vault-DKRBZ3Zm.js";import{downloadLearnerCertificateHtml as r,exportLearnerArborCsv as i,exportLearnerPassportJson as a,getLearnerAnalytics as o}from"./studentProfileStore-gq7Qw6Q4.js";function s(e){return(e||``).replace(/[&<>'"]/g,e=>{switch(e){case`&`:return`&amp;`;case`<`:return`&lt;`;case`>`:return`&gt;`;case`'`:return`&#39;`;case`"`:return`&quot;`;default:return e}})}function c(){let c=e(),l=document.createElement(`div`);l.className=`stj-page-shell`;async function u(){let e=await o(),u=e.profile;l.innerHTML=`
       <header>
         <nav class="stj-breadcrumb" aria-label="Breadcrumb">
           <a href="${c}">Home</a>
           <span class="stj-meta-separator" aria-hidden="true">/</span>
           <span class="stj-breadcrumb-current">Teacher Beacon &amp; MIS Console</span>
         </nav>
-        <h1 class="stj-page-heading">Classroom Synchronizer &amp; MIS Markbook Console</h1>
+        <h1 class="stj-page-heading">Classroom Synchroniser &amp; MIS Markbook Console</h1>
         <p class="stj-page-lead">
           Broadcast interactive 60 FPS cartridges to pupil devices over local peer channels and export RFC 4180 attainment sheets directly into Arbor, Bromcom, or ESS SIMS.
         </p>
@@ -71,7 +71,7 @@ import{d as e}from"./boot-core-BSSB1y3P.js";import{y as t}from"./index-CaNgcnp-.
             <span class="stj-stat-desc">${e.totalCorrect} correct responses</span>
           </div>
           <div class="stj-stat-card">
-            <span class="stj-stat-label">Units Practiced</span>
+            <span class="stj-stat-label">Units Practised</span>
             <strong class="stj-stat-value tabular-nums">${e.topicsPracticedCount}</strong>
             <span class="stj-stat-desc">${e.topicsMasteredCount} units mastered</span>
           </div>

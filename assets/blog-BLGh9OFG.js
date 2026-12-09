@@ -36,8 +36,8 @@ import{d as e}from"./boot-core-BSSB1y3P.js";function t(){let t=e(),n=document.cr
           zero WebGL, and zero multi-megabyte WebAssembly emulator downloads.
         </p>
         <p style="margin-bottom: 1.5rem;">
-          Both micro-VMs (<code style="background:#f1f5f9; padding:1px 5px; border-radius:4px;">ast-avm1-vm.js</code> at 69.3 KB gzipped and 
-          <code style="background:#f1f5f9; padding:1px 5px; border-radius:4px;">ast-avm2-vm.js</code> at 38.9 KB gzipped) are strictly lazy-loaded 
+          Both modular peer stacks (<code style="background:#f1f5f9; padding:1px 5px; border-radius:4px;">ast-avm1-*.js</code> at ~88 KB gzipped and 
+          <code style="background:#f1f5f9; padding:1px 5px; border-radius:4px;">ast-avm2-*.js</code> at ~85 KB gzipped) are strictly lazy-loaded 
           on demand only when a teacher imports a <code style="background:#f1f5f9; padding:1px 5px; border-radius:4px;">.swf</code> into the offline 
           Local Vault&mdash;adding <strong>0 bytes</strong> to the initial portal boot or native <code style="background:#f1f5f9; padding:1px 5px; border-radius:4px;">.astb</code> 
           curriculum labs.
@@ -73,7 +73,7 @@ import{d as e}from"./boot-core-BSSB1y3P.js";function t(){let t=e(),n=document.cr
           ★ NEW INTERACTIVE LAB &bull; 22 NOVEMBER 2026
         </span>
         <h2 style="font-size: 2rem; font-weight: 800; color: #0f172a; line-height: 1.25; margin: 0 0 0.5rem 0;">
-          Jacob's Ladder of Prime Bricks: Hands-On Riemann Hypothesis Lab Following the November 2026 Lean Formalization
+          Jacob's Ladder of Prime Bricks: A Hands-On Riemann Hypothesis &amp; Prime Harmonics Lab
         </h2>
         <p style="color: #64748b; font-size: 0.92rem; margin: 0;">
           Published 22 November 2026 &bull; By St Joseph's Mathematics &amp; Curriculum Engineering Lab
@@ -82,10 +82,9 @@ import{d as e}from"./boot-core-BSSB1y3P.js";function t(){let t=e(),n=document.cr
 
       <div style="line-height: 1.75; font-size: 1.02rem; color: #334155;">
         <p style="font-size: 1.1rem; color: #1e293b; font-weight: 500; margin-bottom: 1.25rem;">
-          Following the landmark <strong>20 November 2026</strong> announcement of a ~17-million-line Lean formalization of the 
-          <strong>Riemann Hypothesis</strong>—currently undergoing independent mathematical review and Clay Mathematics Institute verification—we 
-          have published <strong>Jacob's Ladder of Prime Bricks</strong>, a live, zero-bloat interactive vector lab that makes the core 
-          geometry of prime number distribution tangible for KS2/KS3 pupils and curious learners worldwide.
+          One of mathematics' deepest open mysteries—the <strong>Riemann Hypothesis</strong>—connects the seemingly random spacing of prime 
+          numbers to the harmonic zeros of the zeta function. We have published <strong>Jacob's Ladder of Prime Bricks</strong>, a live, 
+          zero-bloat interactive vector lab that makes the core geometry of prime number distribution tangible for KS2/KS3 pupils and curious learners worldwide.
         </p>
         <p style="margin-bottom: 1.5rem;">
           Rather than treating the Critical Line (&sigma; = 0.5) and Riemann zeta zeros as abstract university notation, pupils drag a 
@@ -107,11 +106,11 @@ import{d as e}from"./boot-core-BSSB1y3P.js";function t(){let t=e(),n=document.cr
         </div>
 
         <div style="display: flex; gap: 1rem; flex-wrap: wrap;">
-          <a href="${t}?app=jacobs-ladder-primes" style="padding: 10px 20px; background: #2563eb; color: #fff; border-radius: 8px; font-weight: 700; text-decoration: none;">
+          <a href="${t}media-player?preset=jacobs-ladder-primes" style="padding: 10px 20px; background: #2563eb; color: #fff; border-radius: 8px; font-weight: 700; text-decoration: none;">
             Launch Jacob's Ladder Lab &rarr;
           </a>
           <a href="${t}learning-zone" style="padding: 10px 20px; background: #0f172a; color: #fff; border-radius: 8px; font-weight: 700; text-decoration: none;">
-            Explore All 79 Offline Labs &rarr;
+            Explore All 88 Offline Labs &rarr;
           </a>
         </div>
       </div>
@@ -135,7 +134,7 @@ import{d as e}from"./boot-core-BSSB1y3P.js";function t(){let t=e(),n=document.cr
         <p style="font-size: 1.1rem; color: #1e293b; font-weight: 500; margin-bottom: 1.5rem;">
           In traditional digital education, children are passive consumers of software written by adults. 
           With our isomorphic <strong>SlideScript Compiler</strong>, primary and secondary pupils become cartridge creators—writing 
-          plain-English markdown to synthesize full 60 FPS kinetic simulations, physics state machines, and self-grading quizzes.
+          plain-English markdown to synthesise full 60 FPS kinetic simulations, physics state machines, and self-grading quizzes.
         </p>
 
         <div style="background: #f0fdf4; border-left: 4px solid #10b981; padding: 1.25rem 1.5rem; margin-bottom: 2rem; border-radius: 0 8px 8px 0;">
@@ -144,8 +143,8 @@ import{d as e}from"./boot-core-BSSB1y3P.js";function t(){let t=e(),n=document.cr
           </h3>
           <ul style="margin: 0; padding-left: 1.25rem; font-size: 0.95rem; color: #047857; line-height: 1.6;">
             <li><strong>Plain-English Markdown Syntax:</strong> Simple directives (<code style="background:#d1fae5; padding:1px 4px; border-radius:4px;">Shape: circle</code>, <code style="background:#d1fae5; padding:1px 4px; border-radius:4px;">## Step 1:</code>, <code style="background:#d1fae5; padding:1px 4px; border-radius:4px;">Question:</code>) compile automatically into hardware-accelerated vector graphics and physical invariants.</li>
-            <li><strong>Remix Any Existing Cartridge:</strong> With one click, pupils can de-compile any of the 79 production cartridges (from Pythagoras to Jacob's Ladder of Prime Bricks) back into human SlideScript, modify variables, and run their remixes instantly.</li>
-            <li><strong>Local AI Co-Authoring:</strong> Pupils can prompt local Gemini Nano (<code style="background:#d1fae5; padding:1px 4px; border-radius:4px;">"Create a simulation of photosynthesis with moving sunlight"</code>), which synthesizes mathematically valid AST specifications in ~500 ms with zero cloud data egress.</li>
+            <li><strong>Remix Any Existing Cartridge:</strong> With one click, pupils can de-compile any of the 88 production cartridges (from Pythagoras to Jacob's Ladder of Prime Bricks) back into human SlideScript, modify variables, and run their remixes instantly.</li>
+            <li><strong>Local AI Co-Authoring:</strong> Pupils can prompt local Gemini Nano (<code style="background:#d1fae5; padding:1px 4px; border-radius:4px;">"Create a simulation of photosynthesis with moving sunlight"</code>), which synthesises mathematically valid AST specifications in ~500 ms with zero cloud data egress.</li>
             <li><strong>Zero Setup or Toolchains:</strong> Runs entirely client-side in the browser on standard school Chromebooks with zero build tools or dependencies.</li>
           </ul>
         </div>
@@ -178,9 +177,9 @@ import{d as e}from"./boot-core-BSSB1y3P.js";function t(){let t=e(),n=document.cr
       <div style="line-height: 1.75; font-size: 1.02rem; color: #334155;">
         <p style="font-size: 1.1rem; color: #1e293b; font-weight: 500; margin-bottom: 1.5rem;">
           Under the BSL Act 2022, providing high-quality British Sign Language across digital curricula has required 
-          costly, static MP4 video overlays that consume hundreds of megabytes. We have deployed the world's first 
-          <strong>pure procedural SVG skeletal vector avatar</strong> (&lt;15KB runtime), translating complex STEM and sacred liturgical 
-          formation in real time at 60 FPS.
+          costly, static MP4 video overlays that consume hundreds of megabytes. We have deployed a 
+          <strong>pure procedural SVG skeletal vector avatar</strong> (~64 KB lazy-loaded with full UK BSL, Makaton, and ASL lexicons), translating complex STEM and sacred liturgical 
+          formation in real time at 60 FPS with zero video streams.
         </p>
 
         <div style="background: #eef2ff; border-left: 4px solid #6366f1; padding: 1.25rem 1.5rem; margin-bottom: 2rem; border-radius: 0 8px 8px 0;">
@@ -190,16 +189,16 @@ import{d as e}from"./boot-core-BSSB1y3P.js";function t(){let t=e(),n=document.cr
           <ul style="margin: 0; padding-left: 1.25rem; font-size: 0.95rem; color: #4338ca; line-height: 1.6;">
             <li><strong>10-Point 3D Spatial Register:</strong> Real directional agreement verbs dynamically orienting between loci in 3D signing space.</li>
             <li><strong>Polycomponential Classifiers:</strong> Proform handshapes for bipedal motion, cylindrical vessels, and sacred handling predicates.</li>
-            <li><strong>Aspectual Inflection &amp; NMFs:</strong> Durative/intensive kinematic cadences and synchronized mouth morphemes (<code style="background:#e0e7ff; padding:1px 4px; border-radius:4px;">th</code>, <code style="background:#e0e7ff; padding:1px 4px; border-radius:4px;">mm</code>, <code style="background:#e0e7ff; padding:1px 4px; border-radius:4px;">puffed</code>).</li>
-            <li><strong>Deaf-Cultural Contrast Palette:</strong> High-contrast charcoal/navy silhouette optimized for smartboard clarity without uncanny-valley eye strain.</li>
+            <li><strong>Aspectual Inflection &amp; NMFs:</strong> Durative/intensive kinematic cadences and synchronised mouth morphemes (<code style="background:#e0e7ff; padding:1px 4px; border-radius:4px;">th</code>, <code style="background:#e0e7ff; padding:1px 4px; border-radius:4px;">mm</code>, <code style="background:#e0e7ff; padding:1px 4px; border-radius:4px;">puffed</code>).</li>
+            <li><strong>Deaf-Cultural Contrast Palette:</strong> High-contrast charcoal/navy silhouette optimised for smartboard clarity without uncanny-valley eye strain.</li>
           </ul>
         </div>
 
         <div style="display: flex; gap: 1rem; flex-wrap: wrap;">
-          <a href="${t}bsl-interpreting" style="padding: 10px 20px; background: #4f46e5; color: #fff; border-radius: 8px; font-weight: 700; text-decoration: none;">
-            Explore BSL Translation Suite &rarr;
+          <a href="${t}media-player?preset=bsl-fingerspelling" style="padding: 10px 20px; background: #4f46e5; color: #fff; border-radius: 8px; font-weight: 700; text-decoration: none;">
+            Explore BSL Signing Lab &rarr;
           </a>
-          <a href="${t}player" style="padding: 10px 20px; background: #0f172a; color: #fff; border-radius: 8px; font-weight: 700; text-decoration: none;">
+          <a href="${t}media-player" style="padding: 10px 20px; background: #0f172a; color: #fff; border-radius: 8px; font-weight: 700; text-decoration: none;">
             Test Avatar in Player &rarr;
           </a>
         </div>
@@ -213,7 +212,7 @@ import{d as e}from"./boot-core-BSSB1y3P.js";function t(){let t=e(),n=document.cr
           ★ ARCHITECTURAL DISPATCH &bull; NOVEMBER 2026
         </span>
         <h2 style="font-size: 2rem; font-weight: 800; color: #0f172a; line-height: 1.25; margin: 0 0 0.5rem 0;">
-          Zero-Cloud Socratic Tutoring: Air-Gapped Gemini Nano &amp; Deterministic Hallucination Defenses
+          Zero-Cloud Socratic Tutoring: Air-Gapped Gemini Nano &amp; Deterministic Hallucination Defences
         </h2>
         <p style="color: #64748b; font-size: 0.92rem; margin: 0;">
           Published November 2026 &bull; By St Joseph's AI Architecture Lab
@@ -222,7 +221,7 @@ import{d as e}from"./boot-core-BSSB1y3P.js";function t(){let t=e(),n=document.cr
 
       <div style="line-height: 1.75; font-size: 1.02rem; color: #334155;">
         <p style="font-size: 1.1rem; color: #1e293b; font-weight: 500; margin-bottom: 1.5rem;">
-          School Data Protection Officers face a legal bind: classroom AI promises personalized scaffolding, but cloud LLM 
+          School Data Protection Officers face a legal bind: classroom AI promises personalised scaffolding, but cloud LLM 
           egress violates UK GDPR Art. 25, COPPA, and DfE KCSIE safeguarding guidance. Our platform solves this with a 3-tier 
           local-only inference hierarchy anchored strictly to verifiable S-Expression truth.
         </p>
@@ -232,10 +231,10 @@ import{d as e}from"./boot-core-BSSB1y3P.js";function t(){let t=e(),n=document.cr
             Zero-Cloud Safeguarding Guarantees
           </h3>
           <ul style="margin: 0; padding-left: 1.25rem; font-size: 0.95rem; color: #92400e; line-height: 1.6;">
-            <li><strong>0 Bytes Cloud Egress:</strong> Student inquiries and voice inputs run directly on the local NPU/GPU via Chromium Prompt API and WebLLM.</li>
+            <li><strong>0 Bytes Cloud Egress:</strong> Student enquiries and voice inputs run directly on the local NPU/GPU via Chromium Prompt API and WebLLM.</li>
             <li><strong>Hallucination Anchored:</strong> Feedback is constrained by signed cartridge keyframe rules—no confabulated answers.</li>
             <li><strong>Zero Per-Token Bills:</strong> Multi-Academy Trusts pay zero recurring cloud API subscription fees.</li>
-            <li><strong>Deterministic Tier-3 Fallback:</strong> Operates at 0ms latency even when fully disconnected from the internet.</li>
+            <li><strong>Deterministic Tier-3 Fallback:</strong> Operates at 0 ms latency even when fully disconnected from the internet.</li>
           </ul>
         </div>
       </div>
@@ -248,7 +247,7 @@ import{d as e}from"./boot-core-BSSB1y3P.js";function t(){let t=e(),n=document.cr
           FOUNDATION RELEASE &bull; SEPTEMBER 2026
         </span>
         <h2 style="font-size: 2rem; font-weight: 800; color: #0f172a; line-height: 1.25; margin: 0 0 0.5rem 0;">
-          AST Vector Player &amp; SlideScript: Replacing Heavy Video with 15KB Interactive Simulations
+          AST Vector Player &amp; SlideScript: Replacing Heavy Video with Compact Interactive Simulations
         </h2>
         <p style="color: #64748b; font-size: 0.92rem; margin: 0;">
           Published September 2026 &bull; By St Joseph's Curriculum Engineering Team
@@ -257,7 +256,7 @@ import{d as e}from"./boot-core-BSSB1y3P.js";function t(){let t=e(),n=document.cr
 
       <div style="line-height: 1.75; font-size: 1.02rem; color: #334155;">
         <p style="font-size: 1.1rem; color: #1e293b; font-weight: 500; margin-bottom: 1.5rem;">
-          Schools have long faced an uncomfortable compromise: passive, bandwidth-hungry video streams (50–100MB per lesson) 
+          Schools have long faced an uncomfortable compromise: passive, bandwidth-hungry video streams (50–100 MB per lesson) 
           or isolated, engineer-only simulation applets. Our foundation release combines procedural vector graphics, 
           plain-text authoring, and clicker-driven active pedagogy.
         </p>
@@ -267,15 +266,15 @@ import{d as e}from"./boot-core-BSSB1y3P.js";function t(){let t=e(),n=document.cr
             Key Architectural Achievements
           </h3>
           <ul style="margin: 0; padding-left: 1.25rem; font-size: 0.95rem; color: #15803d; line-height: 1.6;">
-            <li><strong>70&times; Lighter Than Legacy Simulation Bundles:</strong> Runtime engine is under 35KB gzipped compared to 2,500KB monolithic HTML5 bundles.</li>
-            <li><strong>Sub-15ms Cold Start:</strong> Instant visual model launch with zero frame stutter or layout shift.</li>
+            <li><strong>Over 99% Lighter Than Conventional EdTech:</strong> Under 20 KB critical SPA boot and ~4–6 KB average per compiled cartridge compared to multi-megabyte HTML5 bundles.</li>
+            <li><strong>Sub-15 ms Cold Start:</strong> Instant visual model launch with zero frame stutter or layout shift.</li>
             <li><strong>Zero Video Data Bills:</strong> 60 FPS animated SVG lessons run 100% on device with zero streaming costs.</li>
             <li><strong>Classroom Whiteboard Native:</strong> Touch &amp; stylus pen inking directly over live animated simulations.</li>
           </ul>
         </div>
 
         <div style="display: flex; gap: 1rem; flex-wrap: wrap;">
-          <a href="${t}player" style="padding: 10px 20px; background: #0284c7; color: #fff; border-radius: 8px; font-weight: 700; text-decoration: none;">
+          <a href="${t}media-player" style="padding: 10px 20px; background: #0284c7; color: #fff; border-radius: 8px; font-weight: 700; text-decoration: none;">
             Launch Interactive Player &rarr;
           </a>
           <a href="${t}learning-zone" style="padding: 10px 20px; background: #0f172a; color: #fff; border-radius: 8px; font-weight: 700; text-decoration: none;">
