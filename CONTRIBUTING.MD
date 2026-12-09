@@ -54,28 +54,17 @@ Modifying or adding an interactive simulation involves a synchronized toolchain:
    * Test your branch on low-spec hardware or a throttled CPU profile (4x–6x slowdown in DevTools).
    * Verify that Garbage Collection allocation profiles remain flat during active simulation playback.
 3. **Accessibility Verification:**
-   * Ensure new visual nodes retain semantic SVG descriptions and that textual transcrip
-[scene.svg] (Vector Geometry & Semantic IDs)
-+
-[scene.ast] (Lisp S-expression bindings & easing)
-│
-▼ (compile-ast-bytecode.ts)
-[scene.astb] (Packed Binary Bytecode Cartridge)
-│
-▼
-[ast-engine.js + WASM] (Zero-GC Execution @ 60 FPS)
-
-* **Do not edit compiled output:** Never manually edit generated `.astb` or distribution bundle files.
-* **ID Alignment:** Every animated entity in `scene.svg` must possess a semantic `id` directly addressed by bindings in `scene.ast`.
-* **Grammar Verification:** Ensure any changes to declarative actions parse cleanly against the repository's GBNF grammar definitions.
+   * Ensure new visual nodes retain semantic SVG descriptions and that textual transcripts (`:say`) are properly synchronised for assistive outputs.
 
 ---
-## 4. How to Submit Contributions
 
-1. **Open an Issue First:**
-   * For any substantive changes to kinematics, compiler logic, or memory layout, open an issue describing the mathematical and architectural implications before submitting a PR.
-2. **Run Performance & Frame Audits:**
-   * Test your branch on low-spec hardware or a throttled CPU profile (4x–6x slowdown in DevTools).
-   * Verify that Garbage Collection allocation profiles remain flat during active simulation playback.
-3. **Accessibility Verification:**
-   * Ensure new visual nodes retain semantic SVG descriptions and that textual transcripts (`:say`) are properly synchronized for assistive outputs.
+## 4. Dual-Licensing & Contributor Licence Agreement (CLA)
+
+This repository is dual-licensed under **Track A (GNU AGPLv3)** and **Track B (Enterprise Commercial Licence)** (see `LICENSE.md`).
+
+To preserve clean intellectual property provenance for both open-source and commercial licensing:
+
+1. **Original Work Confirmation:** By submitting a Pull Request, you confirm that your contribution is your own original work (or that you hold full legal authority to submit it) and is not encumbered by conflicting third-party copyrights or employer IP claims.
+2. **Dual-Licensing Permission (CLA):** Before any external Pull Request can be merged into core engine, compiler, or signing-runtime modules, contributors must grant the copyright holder (**Joseph Brewerton**) a perpetual, worldwide, non-exclusive, royalty-free licence to distribute, sublicence, and re-licence the contribution under both **GNU AGPLv3** and **Track B Commercial Licence** terms.
+3. **Standalone Community Cartridges:** Educational `.ast` / `.svg` cartridges submitted strictly as public curriculum packs may remain under AGPLv3 / OGL v3.0 without commercial relicensing where explicitly marked in the Pull Request.
+
