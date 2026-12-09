@@ -34,6 +34,14 @@ import {
 } from '../src/utils/aslLexicon';
 import { getMakatonSymbolPictogram } from '../src/components/bsl/bslMakatonSymbols';
 import {
+  computeHeadTiltOffset,
+  computeProjectedAvatarLandmarks,
+  solve3DPointForSvgTarget,
+  measureTipToLandmarkErrorPx,
+  auditAndCalibrateLexicon,
+  HEAD_TRACKED_LANDMARKS,
+} from '../src/utils/bslAnatomy';
+import {
   buildVerifiedNanoBslAnalysis,
   isNanoBslEnhancementReady,
   shouldEnhanceBslWithNano,
@@ -1895,6 +1903,76 @@ async function runAsyncSuitesAndFinish() {
     makEverydayUtterance.tokens.filter((t) => t.makatonStage !== undefined).length >= 4 &&
       makEverydayUtterance.tokens.every((t) => !t.isFingerspelled),
     `Makaton everyday sentence resolves Stage 1–6 key words cleanly with 0 fingerspelling: ${makEverydayUtterance.glossSequence}`
+  );
+
+  // ---------------------------------------------------------
+  // Test 27: Avatar Anatomical Proprioception, Inverse-Perspective Solver & Face Calibration
+  // ---------------------------------------------------------
+  console.log('\n27. Testing Avatar Anatomical Proprioception, Live Head Tracking & Face Calibration:');
+
+  const neutralLandmarks = computeProjectedAvatarLandmarks();
+  assert(
+    neutralLandmarks.forehead.y < neutralLandmarks.eye.y &&
+      neutralLandmarks.eye.y < neutralLandmarks.nose.y &&
+      neutralLandmarks.nose.y < neutralLandmarks.lips.y &&
+      neutralLandmarks.lips.y < neutralLandmarks.chin.y &&
+      neutralLandmarks.chin.y < neutralLandmarks.neck.y,
+    'Anatomical vertical ordering verified: forehead < eye < nose < lips < chin < neck'
+  );
+
+  // Inverse-perspective solver round-trips every facial landmark to < 0.2 px error
+  let maxInverseErrPx = 0;
+  for (const lmId of Array.from(HEAD_TRACKED_LANDMARKS)) {
+    const lm = neutralLandmarks[lmId];
+    const solved3D = solve3DPointForSvgTarget(lm.x, lm.y, lm.defaultSigningZ);
+    const reprojected = project3DToSvg(solved3D, { yaw: 180, pitch: -8, distance: 360, fov: 60 }, 120, 120);
+    const err = Math.hypot(reprojected.x - lm.x, reprojected.y - lm.y);
+    if (err > maxInverseErrPx) maxInverseErrPx = err;
+  }
+  assert(
+    maxInverseErrPx < 0.2,
+    `Inverse-perspective solver hits all ${HEAD_TRACKED_LANDMARKS.size} cranial landmarks within < 0.2 px (max=${maxInverseErrPx.toFixed(3)} px)`
+  );
+
+  // Live head nod/shake tracking shifts landmarks coherently with computeHeadTiltOffset
+  const nodDelta = computeHeadTiltOffset({ headTilt: 'nod' }, 0.25);
+  const noddedLandmarks = computeProjectedAvatarLandmarks(undefined, undefined, undefined, nodDelta.x, nodDelta.y);
+  assert(
+    nodDelta.y > 4.0 && noddedLandmarks.lips.y > neutralLandmarks.lips.y + 3.5,
+    `Live head-nod tracking shifts facial landmarks cleanly (nodDeltaY=${nodDelta.y.toFixed(2)}, lipsDelta=${(noddedLandmarks.lips.y - neutralLandmarks.lips.y).toFixed(2)} px)`
+  );
+
+  // Verify calibrated BSL/Makaton & ASL lexicons maintain tight face-contact precision & lossless :anchor round-trip
+  const bslCalAudit = auditAndCalibrateLexicon(BSL_CURRICULUM_LEXICON, { maxAllowedErrorPx: 6.5 });
+  assert(
+    bslCalAudit.summary.faceAnchoredKeyframes >= 80 &&
+      bslCalAudit.summary.meanErrorBeforePx <= 2.0 &&
+      bslCalAudit.summary.maxErrorBeforePx <= 6.5,
+    `Calibrated BSL/Makaton corpus precision verified (${bslCalAudit.summary.faceAnchoredKeyframes} face-anchored frames, mean=${bslCalAudit.summary.meanErrorBeforePx} px, max=${bslCalAudit.summary.maxErrorBeforePx} px)`
+  );
+
+  const aslMap: Record<string, typeof aslSigns[number]> = {};
+  for (const s of aslSigns) aslMap[s.word] = s;
+  const aslCalAudit = auditAndCalibrateLexicon(aslMap, { maxAllowedErrorPx: 6.5 });
+  assert(
+    aslCalAudit.summary.faceAnchoredKeyframes >= 40 &&
+      aslCalAudit.summary.meanErrorBeforePx <= 2.2 &&
+      aslCalAudit.summary.maxErrorBeforePx <= 6.5,
+    `Calibrated ASL corpus precision verified (${aslCalAudit.summary.faceAnchoredKeyframes} face-anchored frames, mean=${aslCalAudit.summary.meanErrorBeforePx} px, max=${aslCalAudit.summary.maxErrorBeforePx} px)`
+  );
+
+  // Spot-check iconic face signs (HELLO temple, KNOW forehead, EAT lips, LISTEN ear)
+  const helloErr = measureTipToLandmarkErrorPx(BSL_CURRICULUM_LEXICON.HELLO.keyframes[0].targetTip, 'temple').distPx;
+  const knowErr = measureTipToLandmarkErrorPx(BSL_CURRICULUM_LEXICON.KNOW.keyframes[0].targetTip, 'forehead').distPx;
+  const eatErr = measureTipToLandmarkErrorPx(BSL_CURRICULUM_LEXICON.EAT.keyframes[0].targetTip, 'lips').distPx;
+  const listenErr = measureTipToLandmarkErrorPx(BSL_CURRICULUM_LEXICON.LISTEN.keyframes[0].targetTip, 'ear').distPx;
+  assert(
+    helloErr < 2.0 && knowErr < 2.0 && eatErr < 6.5 && listenErr < 2.0 &&
+      BSL_CURRICULUM_LEXICON.HELLO.keyframes[0].anchor === 'temple' &&
+      BSL_CURRICULUM_LEXICON.KNOW.keyframes[0].anchor === 'forehead' &&
+      BSL_CURRICULUM_LEXICON.EAT.keyframes[0].anchor === 'lips' &&
+      BSL_CURRICULUM_LEXICON.LISTEN.keyframes[0].anchor === 'ear',
+    `Iconic face signs land accurately & carry live :anchor metadata (HELLO=${helloErr.toFixed(2)}px, KNOW=${knowErr.toFixed(2)}px, EAT=${eatErr.toFixed(2)}px, LISTEN=${listenErr.toFixed(2)}px)`
   );
 
   console.log(`\n==================================================`);

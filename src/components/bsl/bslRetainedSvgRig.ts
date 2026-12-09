@@ -30,6 +30,7 @@ import {
   project3DToSvg,
 } from '../../utils/bslAlphabet';
 import { DEFAULT_BSL_LOCI, type BslGrammarMode } from '../../utils/bslSpatialMaps';
+import { computeHeadTiltOffset } from '../../utils/bslAnatomy';
 import {
   BslBlendedHandKinematics,
   BslFacialMorphState,
@@ -769,16 +770,7 @@ export class BslRetainedSvgRig {
     const h = this.headNodes;
     if (!h) return;
 
-    const tiltModX =
-      nmf.headTilt === 'shake'
-        ? Math.sin(currentAnimProgress * Math.PI * 3.5) * 6.5
-        : nmf.headTilt === 'tilt-left'
-        ? -6
-        : nmf.headTilt === 'tilt-right'
-        ? 6
-        : 0;
-    const tiltModY =
-      nmf.headTilt === 'nod' ? Math.sin(currentAnimProgress * Math.PI * 2) * 4.5 : 0;
+    const { x: tiltModX, y: tiltModY } = computeHeadTiltOffset(nmf, currentAnimProgress);
 
     const headKey = `${f1(cam.yaw)}|${f1(cam.pitch)}|${f1(tiltModX)}|${f1(tiltModY)}|${f2(eyeBlinkProgress)}|${f2(facial.brow.browDeltaY)}|${f2(facial.brow.browAngle)}|${f2(facial.mouth.mouthHalfW)}|${f2(facial.mouth.cavityRy)}|${f2(facial.mouth.lowerLipCurveY)}|${f2(facial.mouth.cheekPuffOpacity)}|${f2(facial.mouth.teethOpacity)}|${f2(facial.mouth.tongueOpacity)}|${f2(facial.mouth.lipFillOpacity)}`;
     if (headKey === this.lastHeadKey) {

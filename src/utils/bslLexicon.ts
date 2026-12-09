@@ -34,6 +34,7 @@ import {
 import { BSL_LEXICON_ALIASES } from '../../static/lexicons/bslLexiconAliases';
 import { parseAstToCanonicalLexicon } from './bslAstCodec';
 import { BSL_SIGNS_AST_SOURCE } from './bslSignsSource';
+import type { BslAnatomicalLandmark } from './bslAnatomy';
 
 export type {
   BslNmf,
@@ -77,6 +78,7 @@ export interface BslSignKeyframe {
   classifier?: BslClassifierPredicate;
   aspect?: BslAspect;
   buoy?: BslBuoy;
+  anchor?: BslAnatomicalLandmark;
 }
 
 export interface BslSign {
@@ -270,6 +272,7 @@ export function signKeyframeToHandPose(sign: BslSign, kf: BslSignKeyframe, index
     classifier: kf.classifier || sign.classifier,
     aspect: kf.aspect || sign.aspect,
     buoy: kf.buoy || sign.buoy,
+    anchor: kf.anchor,
   };
 }
 

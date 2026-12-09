@@ -36,6 +36,7 @@ import {
   BslGrammarAnalysis,
 } from '../utils/bslGrammarEngine';
 import { ensureAslLexiconLoaded, isAslLexiconLoaded } from '../utils/aslLexicon';
+import { computeHeadTiltOffset, HEAD_TRACKED_LANDMARKS } from '../utils/bslAnatomy';
 import {
   isNanoBslEnhancementReady,
   shouldEnhanceBslWithNano,
@@ -1415,20 +1416,41 @@ export class NativeBslInterpreterElement extends HTMLElement {
     // Subtle idle breathing oscillation once hands settle at rest
     const idleBreathY = this.isIdle && progress >= 1.0 ? Math.sin(now * 0.0026) * 1.4 : 0;
 
+    const activeShape = this.targetPose.shape || 'flat-closed';
+    const activePalm = this.targetPose.palm || 'in';
+    const activeNmf = this.targetPose.nmf || { eyebrows: 'neutral', mouth: 'closed', headTilt: 'neutral' };
+
+    // Live anatomical proprioception: when a sign is anchored to a cranial/facial landmark
+    // (forehead, temple, lips, chin, ear, eye, nose, cheek), track the moving head during nods/tilts.
+    const isTargetFaceAnchored = Boolean(
+      this.targetPose.anchor && HEAD_TRACKED_LANDMARKS.has(this.targetPose.anchor)
+    );
+    const isPrevFaceAnchored = Boolean(
+      this.currentPose.anchor && HEAD_TRACKED_LANDMARKS.has(this.currentPose.anchor)
+    );
+    const headTrackWeight = isTargetFaceAnchored && isPrevFaceAnchored
+      ? 1.0
+      : isTargetFaceAnchored
+      ? easeT
+      : isPrevFaceAnchored
+      ? 1.0 - easeT
+      : 0;
+    const headTilt = headTrackWeight > 0.001
+      ? computeHeadTiltOffset(activeNmf, this.currentAnimProgress)
+      : { x: 0, y: 0 };
+    const headTrackX = headTilt.x * headTrackWeight;
+    const headTrackY = headTilt.y * headTrackWeight;
+
     // Single-pass kinematic interpolation (no double-smoothstep sluggishness)
     const rawTip = this.lerpRaw3D(this.currentPose.targetTip, this.targetPose.targetTip, easeT);
     const rawKnuckle = this.lerpRaw3D(this.currentPose.targetKnuckle, this.targetPose.targetKnuckle, easeT);
     const rawWrist = this.lerpRaw3D(this.currentPose.targetWrist, this.targetPose.targetWrist, easeT);
-    const tip: Point3D = { x: rawTip.x, y: rawTip.y + idleBreathY, z: rawTip.z };
-    const knuckle: Point3D = { x: rawKnuckle.x, y: rawKnuckle.y + idleBreathY, z: rawKnuckle.z };
-    const wrist: Point3D = { x: rawWrist.x, y: rawWrist.y + idleBreathY, z: rawWrist.z };
+    const tip: Point3D = { x: rawTip.x + headTrackX, y: rawTip.y + idleBreathY + headTrackY, z: rawTip.z };
+    const knuckle: Point3D = { x: rawKnuckle.x + headTrackX, y: rawKnuckle.y + idleBreathY + headTrackY, z: rawKnuckle.z };
+    const wrist: Point3D = { x: rawWrist.x + headTrackX * 0.75, y: rawWrist.y + idleBreathY + headTrackY * 0.75, z: rawWrist.z };
     this.liveTip = tip;
     this.liveKnuckle = knuckle;
     this.liveWrist = wrist;
-
-    const activeShape = this.targetPose.shape || 'flat-closed';
-    const activePalm = this.targetPose.palm || 'in';
-    const activeNmf = this.targetPose.nmf || { eyebrows: 'neutral', mouth: 'closed', headTilt: 'neutral' };
 
     let baseMode: BslBaseHandMode = this.targetPose.baseHandMode || 'rest';
     if (!this.targetPose.baseHandMode) {

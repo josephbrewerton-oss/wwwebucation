@@ -1,58 +1,117 @@
-;; Cartridge: The Holy Rosary: 3D Beads & 20 Scriptural Mysteries (rosary-mysteries)
+;; Cartridge: The Holy Rosary: 20 Scriptural Mysteries & Chaplet Explorer (rosary-mysteries)
 ;; Stage: CATHOLIC LIFE & RE | Mode: Sim | Skills: declarative-gestures
-;; Remix: vars=[decade, beadProgress] | checkpoints=2 | zero-js .astb compatible
-(:scene :id "rosary-mysteries" :type "Sim" :oak-id "OAK-KS2-RE-019" :oak-unit "ks2-re-catholic-rosary-twenty-mysteries" :title "The Holy Rosary: 3D Beads & 20 Scriptural Mysteries" :stage "CATHOLIC LIFE & RE" :duration 20.0
-  (:camera :distance 460 :pitch 22 :yaw "(* t 36)" :fov 60)
+;; Remix: vars=[cycle, decade] | checkpoints=3 | zero-js .astb compatible
+(:scene :id "rosary-mysteries" :type "Sim" :oak-id "OAK-KS2-RE-019" :oak-unit "ks2-re-catholic-rosary-twenty-mysteries" :title "The Holy Rosary: 20 Scriptural Mysteries & Chaplet Explorer" :stage "CATHOLIC LIFE & RE" :duration 24.0
   (:vars (
-    (:var :name "decade" :val 1 :min 1 :max 5 :step 1 :label "Decade (1 to 5)")
-    (:var :name "beadProgress" :val 0.0 :min 0.0 :max 1.0 :step 0.05 :label "Mystery Orbit")
+    (:var :name "cycle" :val 1 :min 1 :max 4 :step 1 :label "Mystery Cycle (1: Joyful, 2: Luminous, 3: Sorrowful, 4: Glorious)")
+    (:var :name "decade" :val 1 :min 1 :max 5 :step 1 :label "Rosary Decade (1 to 5)")
   ))
   (:inputs (
+    (:slider :var "cycle" :label "Mystery Cycle (1: Joyful, 2: Luminous, 3: Sorrowful, 4: Glorious)" :min 1 :max 4 :step 1)
     (:slider :var "decade" :label "Rosary Decade (1 to 5)" :min 1 :max 5 :step 1)
   ))
   (:gestures (
-    (:trackball :target "#stage-svg")
-    (:draggable :target "#crucifix-node" :axis "xy" :min -80 :max 80)
+    (:clickable :target "#cycle-tab-1" :tone "523.25" (:set-var "cycle" :val 1))
+    (:clickable :target "#cycle-tab-2" :tone "587.33" (:set-var "cycle" :val 2))
+    (:clickable :target "#cycle-tab-3" :tone "659.25" (:set-var "cycle" :val 3))
+    (:clickable :target "#cycle-tab-4" :tone "783.99" (:set-var "cycle" :val 4))
+    (:clickable :target "#decade-btn-1" :tone "440" (:set-var "decade" :val 1))
+    (:clickable :target "#decade-btn-2" :tone "493.88" (:set-var "decade" :val 2))
+    (:clickable :target "#decade-btn-3" :tone "523.25" (:set-var "decade" :val 3))
+    (:clickable :target "#decade-btn-4" :tone "587.33" (:set-var "decade" :val 4))
+    (:clickable :target "#decade-btn-5" :tone "659.25" (:set-var "decade" :val 5))
+    (:clickable :target "#btn-prev-decade" :tone "392" (:step-var "decade" :delta -1 :min 1 :max 5))
+    (:clickable :target "#btn-next-decade" :tone "587.33" (:step-var "decade" :delta 1 :min 1 :max 5))
+    (:draggable :target "#crucifix-node" :axis "xy" :min -40 :max 40)
     (:key :code "ArrowRight" :step-var "decade" :delta 1 :min 1 :max 5)
     (:key :code "ArrowLeft" :step-var "decade" :delta -1 :min 1 :max 5)
   ))
   (:subtitles (
-    (:start 0.00 :end 0.25 :en "The Holy Rosary is a scriptural, contemplative prayer meditating on the Life, Passion, and Glory of Jesus Christ across 20 Mysteries." :es "El Santo Rosario es una oración contemplativa y bíblica que medita en la Vida, Pasión y Gloria de Jesucristo en 20 Misterios.")
-    (:start 0.25 :end 0.50 :en "Each decade begins with the Lord's Prayer (Pater Noster), followed by 10 Hail Marys (Ave Maria) reflecting on the scriptural mystery, and the Glory Be." :es "Cada misterio comienza con el Padre Nuestro, seguido de 10 Avemarías y el Gloria.")
-    (:start 0.50 :end 0.75 :en "The 4 Cycles of Mysteries: Joyful (Incarnation), Luminous (Public Ministry), Sorrowful (Passion), and Glorious (Resurrection & Eternal Life)." :es "Los 4 ciclos de misterios: Gozosos (Encarnación), Luminosos (Ministerio), Dolorosos (Pasión) y Gloriosos (Resurrección).")
-    (:start 0.75 :end 1.00 :en "The Rosary beads act as a physical tactile contemplative anchor: holding the beads frees the mind to meditate on the Gospel." :es "Las cuentas del rosario sirven de ancla táctil contemplativa: sostenerlas libera la mente para meditar en el Evangelio.")
+    (:start 0.00 :end 0.25 :en "The Holy Rosary is a Gospel-centred contemplative prayer: holding the beads frees our hearts to meditate with Mary on the 20 Mysteries of Christ's life." :es "El Santo Rosario es una oración contemplativa centrada en el Evangelio que medita con María los 20 Misterios de la vida de Cristo." :la "Rosarium Beatae Mariae Virginis est compendium Evangelii quo mysteria Christi cum Maria contemplamur.")
+    (:start 0.25 :end 0.50 :en "We begin at the Crucifix with the Sign of the Cross and Apostles' Creed, then pray one Our Father and three Hail Marys for Faith, Hope, and Charity." :es "Comenzamos en el Crucifijo con la Señal de la Cruz y el Credo, seguido de un Padre Nuestro y tres Avemarías por la Fe, Esperanza y Caridad." :la "Ad Crucifixum incipimus cum Symbolo Apostolorum, Pater Noster et tribus Ave Maria pro Fide, Spe et Caritate.")
+    (:start 0.50 :end 0.75 :en "Each of the five decades opens with 1 Our Father (Pater Noster), continues with 10 Hail Marys (Ave Maria) contemplating the Gospel Mystery, and closes with the Glory Be and Fatima Prayer." :es "Cada una de las cinco decenas comienza con 1 Padre Nuestro, continúa con 10 Avemarías contemplando el Misterio y concluye con el Gloria." :la "Quaelibet decas constat ex uno Pater Noster, decem Ave Maria in meditatione mysterii, et Gloria Patri.")
+    (:start 0.75 :end 1.00 :en "The 20 Mysteries span four cycles: Joyful (Incarnation), Luminous (Public Ministry, added by St John Paul II in 2002), Sorrowful (Passion), and Glorious (Resurrection & Heaven)." :es "Los 20 Misterios abarcan cuatro ciclos: Gozosos (Encarnación), Luminosos (Ministerio Público), Dolorosos (Pasión) y Gloriosos (Resurrección)." :la "Viginti Mysteria in quattuor cyclos dividuntur: Gaudiosa, Luminosa, Dolorosa et Gloriosa.")
   ))
   (:keyframes (
-    (:t 0.00 :title "1. The Apostles' Creed & Crucifix" :rule "Begins at the Crucifix: Credo in Deum Patrem omnipotentem.")
-    (:t 0.25 :title "2. The Our Father (Pater Noster)" :rule "Pater noster, qui es in caelis, sanctificetur nomen tuum.")
-    (:t 0.50 :title "3. The 10 Hail Marys (Ave Maria)" :rule "Ave Maria, gratia plena, Dominus tecum. Benedicta tu in mulieribus.")
-    (:t 0.75 :title "4. The Glory Be & Fatima Prayer" :rule "Gloria Patri, et Filio, et Spiritui Sancto. Sicut erat in principio.")
+    (:t 0.00 :title "1. Crucifix & Opening Prayers" :rule "Sign of the Cross, Apostles' Creed, Our Father, and 3 Hail Marys for Faith, Hope, and Charity.")
+    (:t 0.25 :title "2. Joyful & Luminous Mysteries (1–10)" :rule "Christ's hidden life in Nazareth (Joyful) and His public revelation of the Kingdom (Luminous).")
+    (:t 0.50 :title "3. Sorrowful Mysteries (11–15)" :rule "Christ's redemptive Passion from Gethsemane to Mount Calvary, prayed on Tuesdays and Fridays.")
+    (:t 0.75 :title "4. Glorious Mysteries & Salve Regina (16–20)" :rule "Resurrection, Ascension, Pentecost, Assumption, and Coronation, closing with the Hail Holy Queen.")
   ))
   (:interactive (
-    (:checkpoint :t 0.42
-      :prompt "Which three prayers structure each single decade of the Holy Rosary?"
-      :options ("1 Our Father (Pater Noster), 10 Hail Marys (Ave Maria), and 1 Glory Be (Gloria Patri)" "50 Apostles' Creeds" "3 Hail Holy Queens only" "7 Psalms of David")
+    (:checkpoint :t 0.30
+      :prompt "Which prayers form each individual decade of the Holy Rosary?"
+      :options ("1 Our Father (Pater Noster), 10 Hail Marys (Ave Maria), and 1 Glory Be (plus the Fatima Prayer)" "50 Apostles' Creeds without Scripture meditation" "3 Hail Holy Queens only" "7 Psalms of David")
       :answer 0
-      :explanation "Every Rosary decade opens with one Our Father on the large bead, followed by ten Hail Marys while meditating on the Gospel Mystery, and concludes with the Glory Be.")
-    (:checkpoint :t 0.72
-      :prompt "What are the four Scriptural Mystery cycles of the 20-decade Rosary?"
-      :options ("Joyful, Luminous, Sorrowful, and Glorious Mysteries" "Advent, Lent, Easter, and Pentecost" "North, South, East, and West" "Matins, Lauds, Vespers, and Compline")
+      :explanation "Every Rosary decade begins on the large bead with one Our Father, moves across ten small beads praying Hail Marys while meditating on the Gospel Mystery, and concludes with the Glory Be and Fatima Prayer.")
+    (:checkpoint :t 0.62
+      :prompt "Which Pope added the five Luminous Mysteries (Mysteries of Light) in 2002 to complete the 20 Mysteries of the Rosary?"
+      :options ("Pope St John Paul II (in Rosarium Virginis Mariae, 2002)" "Pope St Gregory the Great (AD 600)" "Pope Innocent III (AD 1200)" "Pope Pius V (AD 1569)")
       :answer 0
-      :explanation "The twenty Mysteries contemplate Christ's Incarnation (Joyful), Public Ministry (Luminous, added by St John Paul II in 2002), Passion (Sorrowful), and Resurrection (Glorious).")
+      :explanation "In his 2002 Apostolic Letter Rosarium Virginis Mariae, St John Paul II proposed the five Luminous Mysteries — Christ's Baptism, Wedding at Cana, Proclamation of the Kingdom, Transfiguration, and Institution of the Eucharist — so the Rosary truly becomes a compendium of the entire Gospel.")
+    (:checkpoint :t 0.86
+      :prompt "According to the Catechism (CCC 2708), what is the primary purpose of the physical Rosary beads and repeated Hail Marys?"
+      :options ("To anchor the rhythm of vocal prayer so the mind and heart are free to contemplate Christ in the Gospel Mysteries" "To count prayers as fast as possible without thinking" "To replace Sunday Mass and the Sacraments" "To serve only as a decorative necklace")
+      :answer 0
+      :explanation "The beads gently hold the cadence of vocal prayer so our minds are freed to enter contemplatively into the scenes of Christ's life, death, and resurrection alongside Mary.")
   ))
   (:bindings (
-    <!-- 3D Bead Circle (Chaplet Decades) -->
-    (:target "#rosary-ring" :type "3d-ring" :r "130" :tilt-x "25" :depth-fog true)
-    
-    <!-- 3D Pendent Strand & Crucifix -->
-    (:target "#crucifix-node" :type "3d-node" :x "0" :y "110" :z "0" :base-r 16 :depth-fog true)
-    (:target "#our-father-pendent" :type "3d-node" :x "0" :y "70" :z "5" :base-r 12 :depth-fog true)
-    (:target "#centerpiece-medal" :type "3d-node" :x "0" :y "35" :z "10" :base-r 14 :depth-fog true)
-    (:target "#pendent-line" :type "3d-line" :x1 "0" :y1 "35" :z1 "10" :x2 "0" :y2 "110" :z2 "0" :depth-fog true)
+    ;; Cycle tab active highlighting
+    (:target "#cycle-tab-bg-1" :attr "fill" :expr "(if (= (round (or cycle 1)) 1) '#064e3b' '#0f172a')")
+    (:target "#cycle-tab-bg-1" :attr "stroke" :expr "(if (= (round (or cycle 1)) 1) '#34d399' '#334155')")
+    (:target "#cycle-tab-bg-2" :attr "fill" :expr "(if (= (round (or cycle 1)) 2) '#0c4a6e' '#0f172a')")
+    (:target "#cycle-tab-bg-2" :attr "stroke" :expr "(if (= (round (or cycle 1)) 2) '#38bdf8' '#334155')")
+    (:target "#cycle-tab-bg-3" :attr "fill" :expr "(if (= (round (or cycle 1)) 3) '#7f1d1d' '#0f172a')")
+    (:target "#cycle-tab-bg-3" :attr "stroke" :expr "(if (= (round (or cycle 1)) 3) '#f87171' '#334155')")
+    (:target "#cycle-tab-bg-4" :attr "fill" :expr "(if (= (round (or cycle 1)) 4) '#713f12' '#0f172a')")
+    (:target "#cycle-tab-bg-4" :attr "stroke" :expr "(if (= (round (or cycle 1)) 4) '#fde047' '#334155')")
 
-    <!-- Dynamic Prayer Title & Active Bead Highlight -->
-    (:target "#rosary-prayer-status" :attr "textContent" :expr "(cond ((< t 0.25) 'CRUCIFIX: Credo in Deum (Apostles\' Creed)') ((< t 0.5) 'LARGE BEAD: Pater Noster (The Lord\'s Prayer)') ((< t 0.75) '10 SMALL BEADS: Ave Maria (Contemplating the Mystery)') (else 'GLORIA PATRI: Glory be to the Father'))")
-    (:target "#active-bead-halo" :attr "cx" :expr "(str (+ 400 (* (cos (* t PI 4)) 140)))")
-    (:target "#active-bead-halo" :attr "cy" :expr "(str (+ 235 (* (sin (* t PI 4)) 60)))")
+    ;; Header day badge & inner chaplet emblem
+    (:target "#cycle-day-badge" :attr "textContent" :expr "(cond ((= (round (or cycle 1)) 1) 'JOYFUL • MON & SAT') ((= (round (or cycle 1)) 2) 'LUMINOUS • THURSDAY') ((= (round (or cycle 1)) 3) 'SORROWFUL • TUE & FRI') (else 'GLORIOUS • WED & SUN'))")
+    (:target "#cycle-day-badge" :attr "fill" :expr "(cond ((= (round (or cycle 1)) 1) '#6ee7b7') ((= (round (or cycle 1)) 2) '#7dd3fc') ((= (round (or cycle 1)) 3) '#fca5a5') (else '#fde047'))")
+    (:target "#chaplet-cycle-label" :attr "textContent" :expr "(cond ((= (round (or cycle 1)) 1) 'JOYFUL') ((= (round (or cycle 1)) 2) 'LUMINOUS') ((= (round (or cycle 1)) 3) 'SORROWFUL') (else 'GLORIOUS'))")
+    (:target "#chaplet-cycle-label" :attr "fill" :expr "(cond ((= (round (or cycle 1)) 1) '#6ee7b7') ((= (round (or cycle 1)) 2) '#7dd3fc') ((= (round (or cycle 1)) 3) '#fca5a5') (else '#fde047'))")
+    (:target "#chaplet-decade-num" :attr "textContent" :expr "(cond ((= (round (or decade 1)) 1) '1st') ((= (round (or decade 1)) 2) '2nd') ((= (round (or decade 1)) 3) '3rd') ((= (round (or decade 1)) 4) '4th') (else '5th'))")
+
+    ;; Active decade ring glow & bead arc opacity
+    (:target "#active-bead-halo" :attr "cx" :expr "(cond ((= (round (or decade 1)) 1) '101') ((= (round (or decade 1)) 2) '118') ((= (round (or decade 1)) 3) '204') ((= (round (or decade 1)) 4) '290') (else '307'))")
+    (:target "#active-bead-halo" :attr "cy" :expr "(cond ((= (round (or decade 1)) 1) '229') ((= (round (or decade 1)) 2) '134') ((= (round (or decade 1)) 3) '88') ((= (round (or decade 1)) 4) '134') (else '229'))")
+    (:target "#decade-ring-1" :attr "stroke" :expr "(if (= (round (or decade 1)) 1) '#fde047' '#64748b')")
+    (:target "#decade-ring-2" :attr "stroke" :expr "(if (= (round (or decade 1)) 2) '#fde047' '#64748b')")
+    (:target "#decade-ring-3" :attr "stroke" :expr "(if (= (round (or decade 1)) 3) '#fde047' '#64748b')")
+    (:target "#decade-ring-4" :attr "stroke" :expr "(if (= (round (or decade 1)) 4) '#fde047' '#64748b')")
+    (:target "#decade-ring-5" :attr "stroke" :expr "(if (= (round (or decade 1)) 5) '#fde047' '#64748b')")
+    (:target "#arc-decade-1" :attr "opacity" :expr "(if (= (round (or decade 1)) 1) 1.0 0.48)")
+    (:target "#arc-decade-2" :attr "opacity" :expr "(if (= (round (or decade 1)) 2) 1.0 0.48)")
+    (:target "#arc-decade-3" :attr "opacity" :expr "(if (= (round (or decade 1)) 3) 1.0 0.48)")
+    (:target "#arc-decade-4" :attr "opacity" :expr "(if (= (round (or decade 1)) 4) 1.0 0.48)")
+    (:target "#arc-decade-5" :attr "opacity" :expr "(if (= (round (or decade 1)) 5) 1.0 0.48)")
+
+    ;; Mystery Counter (1..20)
+    (:target "#decade-counter-text" :attr "textContent" :expr "(str 'Mystery ' (+ (* (- (round (or cycle 1)) 1) 5) (round (or decade 1))) ' of 20')")
+
+    ;; Mystery Kicker
+    (:target "#mystery-kicker" :attr "fill" :expr "(cond ((= (round (or cycle 1)) 1) '#6ee7b7') ((= (round (or cycle 1)) 2) '#7dd3fc') ((= (round (or cycle 1)) 3) '#fca5a5') (else '#fde047'))")
+    (:target "#mystery-kicker" :attr "textContent" :expr "(str (cond ((= (round (or decade 1)) 1) '1ST ') ((= (round (or decade 1)) 2) '2ND ') ((= (round (or decade 1)) 3) '3RD ') ((= (round (or decade 1)) 4) '4TH ') (else '5TH ')) (cond ((= (round (or cycle 1)) 1) 'JOYFUL MYSTERY • THE INCARNATION') ((= (round (or cycle 1)) 2) 'LUMINOUS MYSTERY • PUBLIC MINISTRY') ((= (round (or cycle 1)) 3) 'SORROWFUL MYSTERY • THE PASSION') (else 'GLORIOUS MYSTERY • RESURRECTION & GLORY')))")
+
+    ;; All 20 Mystery Titles (index = (cycle - 1) * 5 + decade)
+    (:target "#mystery-title" :attr "textContent" :expr "(cond ((= (+ (* (- (round (or cycle 1)) 1) 5) (round (or decade 1))) 1) 'The Annunciation') ((= (+ (* (- (round (or cycle 1)) 1) 5) (round (or decade 1))) 2) 'The Visitation') ((= (+ (* (- (round (or cycle 1)) 1) 5) (round (or decade 1))) 3) 'The Nativity of Our Lord') ((= (+ (* (- (round (or cycle 1)) 1) 5) (round (or decade 1))) 4) 'The Presentation in the Temple') ((= (+ (* (- (round (or cycle 1)) 1) 5) (round (or decade 1))) 5) 'Finding Jesus in the Temple') ((= (+ (* (- (round (or cycle 1)) 1) 5) (round (or decade 1))) 6) 'The Baptism in the Jordan') ((= (+ (* (- (round (or cycle 1)) 1) 5) (round (or decade 1))) 7) 'The Wedding Feast at Cana') ((= (+ (* (- (round (or cycle 1)) 1) 5) (round (or decade 1))) 8) 'Proclamation of the Kingdom') ((= (+ (* (- (round (or cycle 1)) 1) 5) (round (or decade 1))) 9) 'The Transfiguration') ((= (+ (* (- (round (or cycle 1)) 1) 5) (round (or decade 1))) 10) 'Institution of the Eucharist') ((= (+ (* (- (round (or cycle 1)) 1) 5) (round (or decade 1))) 11) 'The Agony in the Garden') ((= (+ (* (- (round (or cycle 1)) 1) 5) (round (or decade 1))) 12) 'The Scourging at the Pillar') ((= (+ (* (- (round (or cycle 1)) 1) 5) (round (or decade 1))) 13) 'The Crowning with Thorns') ((= (+ (* (- (round (or cycle 1)) 1) 5) (round (or decade 1))) 14) 'The Carrying of the Cross') ((= (+ (* (- (round (or cycle 1)) 1) 5) (round (or decade 1))) 15) 'The Crucifixion & Death') ((= (+ (* (- (round (or cycle 1)) 1) 5) (round (or decade 1))) 16) 'The Resurrection of Jesus') ((= (+ (* (- (round (or cycle 1)) 1) 5) (round (or decade 1))) 17) 'The Ascension into Heaven') ((= (+ (* (- (round (or cycle 1)) 1) 5) (round (or decade 1))) 18) 'The Descent of the Holy Spirit') ((= (+ (* (- (round (or cycle 1)) 1) 5) (round (or decade 1))) 19) 'The Assumption of Mary') (else 'The Coronation of Mary'))")
+
+    ;; All 20 Gospel Citations
+    (:target "#mystery-scripture" :attr "textContent" :expr "(cond ((= (+ (* (- (round (or cycle 1)) 1) 5) (round (or decade 1))) 1) 'Luke 1:26–38') ((= (+ (* (- (round (or cycle 1)) 1) 5) (round (or decade 1))) 2) 'Luke 1:39–56') ((= (+ (* (- (round (or cycle 1)) 1) 5) (round (or decade 1))) 3) 'Luke 2:1–20') ((= (+ (* (- (round (or cycle 1)) 1) 5) (round (or decade 1))) 4) 'Luke 2:22–38') ((= (+ (* (- (round (or cycle 1)) 1) 5) (round (or decade 1))) 5) 'Luke 2:41–52') ((= (+ (* (- (round (or cycle 1)) 1) 5) (round (or decade 1))) 6) 'Matthew 3:13–17') ((= (+ (* (- (round (or cycle 1)) 1) 5) (round (or decade 1))) 7) 'John 2:1–12') ((= (+ (* (- (round (or cycle 1)) 1) 5) (round (or decade 1))) 8) 'Mark 1:14–15') ((= (+ (* (- (round (or cycle 1)) 1) 5) (round (or decade 1))) 9) 'Matthew 17:1–8') ((= (+ (* (- (round (or cycle 1)) 1) 5) (round (or decade 1))) 10) 'Luke 22:14–20') ((= (+ (* (- (round (or cycle 1)) 1) 5) (round (or decade 1))) 11) 'Luke 22:39–46') ((= (+ (* (- (round (or cycle 1)) 1) 5) (round (or decade 1))) 12) 'John 19:1') ((= (+ (* (- (round (or cycle 1)) 1) 5) (round (or decade 1))) 13) 'Matthew 27:27–31') ((= (+ (* (- (round (or cycle 1)) 1) 5) (round (or decade 1))) 14) 'John 19:17 • Lk 23') ((= (+ (* (- (round (or cycle 1)) 1) 5) (round (or decade 1))) 15) 'John 19:18–30') ((= (+ (* (- (round (or cycle 1)) 1) 5) (round (or decade 1))) 16) 'Mark 16:1–8') ((= (+ (* (- (round (or cycle 1)) 1) 5) (round (or decade 1))) 17) 'Acts 1:6–11') ((= (+ (* (- (round (or cycle 1)) 1) 5) (round (or decade 1))) 18) 'Acts 2:1–13') ((= (+ (* (- (round (or cycle 1)) 1) 5) (round (or decade 1))) 19) 'Revelation 12:1') (else 'Revelation 12:1–5'))")
+
+    ;; All 20 Spiritual Fruits
+    (:target "#mystery-fruit" :attr "textContent" :expr "(cond ((= (+ (* (- (round (or cycle 1)) 1) 5) (round (or decade 1))) 1) 'Fruit: Humility & Fiat') ((= (+ (* (- (round (or cycle 1)) 1) 5) (round (or decade 1))) 2) 'Fruit: Love of Neighbour') ((= (+ (* (- (round (or cycle 1)) 1) 5) (round (or decade 1))) 3) 'Fruit: Poverty of Spirit') ((= (+ (* (- (round (or cycle 1)) 1) 5) (round (or decade 1))) 4) 'Fruit: Obedience & Purity') ((= (+ (* (- (round (or cycle 1)) 1) 5) (round (or decade 1))) 5) 'Fruit: Joy in Finding Jesus') ((= (+ (* (- (round (or cycle 1)) 1) 5) (round (or decade 1))) 6) 'Fruit: Openness to the Spirit') ((= (+ (* (- (round (or cycle 1)) 1) 5) (round (or decade 1))) 7) 'Fruit: To Jesus Through Mary') ((= (+ (* (- (round (or cycle 1)) 1) 5) (round (or decade 1))) 8) 'Fruit: Repentance & Trust') ((= (+ (* (- (round (or cycle 1)) 1) 5) (round (or decade 1))) 9) 'Fruit: Desire for Holiness') ((= (+ (* (- (round (or cycle 1)) 1) 5) (round (or decade 1))) 10) 'Fruit: Eucharistic Adoration') ((= (+ (* (- (round (or cycle 1)) 1) 5) (round (or decade 1))) 11) 'Fruit: Sorrow for Sin') ((= (+ (* (- (round (or cycle 1)) 1) 5) (round (or decade 1))) 12) 'Fruit: Purity & Self-Control') ((= (+ (* (- (round (or cycle 1)) 1) 5) (round (or decade 1))) 13) 'Fruit: Moral Courage') ((= (+ (* (- (round (or cycle 1)) 1) 5) (round (or decade 1))) 14) 'Fruit: Patience in Trials') ((= (+ (* (- (round (or cycle 1)) 1) 5) (round (or decade 1))) 15) 'Fruit: Forgiveness & Salvation') ((= (+ (* (- (round (or cycle 1)) 1) 5) (round (or decade 1))) 16) 'Fruit: Living Faith') ((= (+ (* (- (round (or cycle 1)) 1) 5) (round (or decade 1))) 17) 'Fruit: Christian Hope') ((= (+ (* (- (round (or cycle 1)) 1) 5) (round (or decade 1))) 18) 'Fruit: Love & Apostolic Zeal') ((= (+ (* (- (round (or cycle 1)) 1) 5) (round (or decade 1))) 19) 'Fruit: Grace of a Happy Death') (else 'Fruit: Trust in Marys Intercession'))")
+
+    ;; All 20 Gospel Meditation Lines (Line 1, Line 2, Scriptural Quote Line 3)
+    (:target "#mystery-desc-1" :attr "textContent" :expr "(cond ((= (+ (* (- (round (or cycle 1)) 1) 5) (round (or decade 1))) 1) 'Archangel Gabriel announces to Mary in Nazareth that she will') ((= (+ (* (- (round (or cycle 1)) 1) 5) (round (or decade 1))) 2) 'Mary travels in haste to serve her cousin Elizabeth in the hill') ((= (+ (* (- (round (or cycle 1)) 1) 5) (round (or decade 1))) 3) 'Jesus the Saviour is born in a humble stable in Bethlehem and') ((= (+ (* (- (round (or cycle 1)) 1) 5) (round (or decade 1))) 4) 'Mary and Joseph present the Child Jesus in Jerusalem, where') ((= (+ (* (- (round (or cycle 1)) 1) 5) (round (or decade 1))) 5) 'After three days of anxious searching, Mary and Joseph find') ((= (+ (* (- (round (or cycle 1)) 1) 5) (round (or decade 1))) 6) 'As John baptises Jesus in the Jordan, the heavens open, the') ((= (+ (* (- (round (or cycle 1)) 1) 5) (round (or decade 1))) 7) 'At Marys loving intercession during a wedding feast, Jesus') ((= (+ (* (- (round (or cycle 1)) 1) 5) (round (or decade 1))) 8) 'Jesus walks through Galilee preaching the Good News, healing') ((= (+ (* (- (round (or cycle 1)) 1) 5) (round (or decade 1))) 9) 'On Mount Tabor before Peter, James, and John, Christs face') ((= (+ (* (- (round (or cycle 1)) 1) 5) (round (or decade 1))) 10) 'At the Last Supper on Holy Thursday, Jesus takes bread and') ((= (+ (* (- (round (or cycle 1)) 1) 5) (round (or decade 1))) 11) 'In the Garden of Gethsemane, Jesus sweats blood in prayer and') ((= (+ (* (- (round (or cycle 1)) 1) 5) (round (or decade 1))) 12) 'Condemned unjustly by Pontius Pilate, the innocent Lamb of God') ((= (+ (* (- (round (or cycle 1)) 1) 5) (round (or decade 1))) 13) 'Soldiers weave sharp thorns into a crown and mock Jesus as') ((= (+ (* (- (round (or cycle 1)) 1) 5) (round (or decade 1))) 14) 'Weakened and bruised, Jesus embraces the heavy wooden Cross on') ((= (+ (* (- (round (or cycle 1)) 1) 5) (round (or decade 1))) 15) 'Nailed to the Cross for three hours, Jesus forgives His enemies,') ((= (+ (* (- (round (or cycle 1)) 1) 5) (round (or decade 1))) 16) 'Early on Easter Sunday morning, Christ conquers sin and death') ((= (+ (* (- (round (or cycle 1)) 1) 5) (round (or decade 1))) 17) 'Forty days after Easter, the Risen Lord blesses His Apostles') ((= (+ (* (- (round (or cycle 1)) 1) 5) (round (or decade 1))) 18) 'At Pentecost, tongues of fire rest upon Mary and the Apostles') ((= (+ (* (- (round (or cycle 1)) 1) 5) (round (or decade 1))) 19) 'At the end of her earthly life, Mary is taken body and soul') (else 'In heavenly glory, Christ crowns His Mother Mary as Queen of'))")
+
+    (:target "#mystery-desc-2" :attr "textContent" :expr "(cond ((= (+ (* (- (round (or cycle 1)) 1) 5) (round (or decade 1))) 1) 'conceive the Son of God by the Holy Spirit. Mary replies:') ((= (+ (* (- (round (or cycle 1)) 1) 5) (round (or decade 1))) 2) 'country; unborn John leaps for joy and Mary sings the Magnificat.') ((= (+ (* (- (round (or cycle 1)) 1) 5) (round (or decade 1))) 3) 'laid in a manger as angels sing Glory to God to the shepherds.') ((= (+ (* (- (round (or cycle 1)) 1) 5) (round (or decade 1))) 4) 'elderly Simeon holds Him and hails Him as Light to the Nations.') ((= (+ (* (- (round (or cycle 1)) 1) 5) (round (or decade 1))) 5) 'twelve-year-old Jesus teaching wisdom among the Temple scholars.') ((= (+ (* (- (round (or cycle 1)) 1) 5) (round (or decade 1))) 6) 'Holy Spirit descends like a dove, and the Fathers voice speaks.') ((= (+ (* (- (round (or cycle 1)) 1) 5) (round (or decade 1))) 7) 'works His first public sign, turning water into choice wine.') ((= (+ (* (- (round (or cycle 1)) 1) 5) (round (or decade 1))) 8) 'the sick, forgiving sins, and calling every heart to conversion.') ((= (+ (* (- (round (or cycle 1)) 1) 5) (round (or decade 1))) 9) 'shines like the sun beside Moses and Elijah in divine glory.') ((= (+ (* (- (round (or cycle 1)) 1) 5) (round (or decade 1))) 10) 'wine, giving us His own Body and Blood in the Holy Mass.') ((= (+ (* (- (round (or cycle 1)) 1) 5) (round (or decade 1))) 11) 'surrenders His will completely to the Father for our salvation.') ((= (+ (* (- (round (or cycle 1)) 1) 5) (round (or decade 1))) 12) 'endures brutal scourging in silent love to heal our wounds.') ((= (+ (* (- (round (or cycle 1)) 1) 5) (round (or decade 1))) 13) 'King, revealing that His true Kingdom is built on mercy and truth.') ((= (+ (* (- (round (or cycle 1)) 1) 5) (round (or decade 1))) 14) 'the road to Calvary, aided by Simon of Cyrene and Veronica.') ((= (+ (* (- (round (or cycle 1)) 1) 5) (round (or decade 1))) 15) 'entrusts Mary as our Mother, and offers His life for the world.') ((= (+ (* (- (round (or cycle 1)) 1) 5) (round (or decade 1))) 16) 'forever, rolling back the stone and rising in radiant glory.') ((= (+ (* (- (round (or cycle 1)) 1) 5) (round (or decade 1))) 17) 'and ascends to the Fathers right hand to prepare a place for us.') ((= (+ (* (- (round (or cycle 1)) 1) 5) (round (or decade 1))) 18) 'in the Upper Room, launching the universal mission of the Church.') ((= (+ (* (- (round (or cycle 1)) 1) 5) (round (or decade 1))) 19) 'into heaven as the firstfruit and sign of our resurrection hope.') (else 'Heaven and Earth, where she prays unceasingly for all her children.'))")
+
+    (:target "#mystery-desc-3" :attr "textContent" :expr "(cond ((= (+ (* (- (round (or cycle 1)) 1) 5) (round (or decade 1))) 1) 'Let it be done to me according to your word. (Fiat)') ((= (+ (* (- (round (or cycle 1)) 1) 5) (round (or decade 1))) 2) 'My soul proclaims the greatness of the Lord! (Magnificat)') ((= (+ (* (- (round (or cycle 1)) 1) 5) (round (or decade 1))) 3) 'Glory to God in the highest, and peace to people of good will.') ((= (+ (* (- (round (or cycle 1)) 1) 5) (round (or decade 1))) 4) 'My eyes have seen your salvation, a light for the Gentiles.') ((= (+ (* (- (round (or cycle 1)) 1) 5) (round (or decade 1))) 5) 'Did you not know I must be in my Fathers house?') ((= (+ (* (- (round (or cycle 1)) 1) 5) (round (or decade 1))) 6) 'This is my beloved Son, with whom I am well pleased.') ((= (+ (* (- (round (or cycle 1)) 1) 5) (round (or decade 1))) 7) 'Do whatever He tells you. — Mary at Cana') ((= (+ (* (- (round (or cycle 1)) 1) 5) (round (or decade 1))) 8) 'The Kingdom of God is at hand; repent and believe the Gospel.') ((= (+ (* (- (round (or cycle 1)) 1) 5) (round (or decade 1))) 9) 'This is my chosen Son; listen to Him!') ((= (+ (* (- (round (or cycle 1)) 1) 5) (round (or decade 1))) 10) 'This is my Body, given for you; do this in memory of Me.') ((= (+ (* (- (round (or cycle 1)) 1) 5) (round (or decade 1))) 11) 'Not my will, Father, but yours be done.') ((= (+ (* (- (round (or cycle 1)) 1) 5) (round (or decade 1))) 12) 'By His wounds we have been healed. (Isaiah 53:5)') ((= (+ (* (- (round (or cycle 1)) 1) 5) (round (or decade 1))) 13) 'My Kingdom is not of this world; I came to testify to the truth.') ((= (+ (* (- (round (or cycle 1)) 1) 5) (round (or decade 1))) 14) 'Take up your cross daily and follow Me.') ((= (+ (* (- (round (or cycle 1)) 1) 5) (round (or decade 1))) 15) 'Father, forgive them... Into your hands I commend my spirit.') ((= (+ (* (- (round (or cycle 1)) 1) 5) (round (or decade 1))) 16) 'He is not here; He has been raised! Alleluia!') ((= (+ (* (- (round (or cycle 1)) 1) 5) (round (or decade 1))) 17) 'Go make disciples of all nations; I am with you always.') ((= (+ (* (- (round (or cycle 1)) 1) 5) (round (or decade 1))) 18) 'Come, Holy Spirit, fill the hearts of your faithful!') ((= (+ (* (- (round (or cycle 1)) 1) 5) (round (or decade 1))) 19) 'The Almighty has done great things for me, and holy is His name.') (else 'Hail, Holy Queen, Mother of Mercy, our life, our sweetness, our hope!'))")
+
+    ;; Bottom Liturgical Prayer Progression Ribbon
+    (:target "#rosary-prayer-status" :attr "textContent" :expr "(cond ((< t 0.25) 'CRUCIFIX: Sign of the Cross & Apostles Creed (Credo in Deum)') ((< t 0.50) 'LARGE GOLDEN BEAD: The Lords Prayer (Pater Noster)') ((< t 0.75) '10 SAPPHIRE BEADS: Ten Hail Marys (Ave Maria) in Contemplation') (else 'CONCLUDING PRAYERS: Glory Be, Fatima Prayer & Salve Regina'))")
+    (:target "#rosary-latin-incipit" :attr "textContent" :expr "(cond ((< t 0.25) 'Credo in Deum Patrem omnipotentem, Creatorem caeli et terrae...') ((< t 0.50) 'Pater noster, qui es in caelis, sanctificetur nomen tuum...') ((< t 0.75) 'Ave Maria, gratia plena, Dominus tecum, benedicta tu in mulieribus...') (else 'Gloria Patri, et Filio, et Spiritui Sancto. Salve Regina, Mater misericordiae!'))")
   ))
 )

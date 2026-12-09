@@ -3,17 +3,28 @@
 ;; Remix: vars=[sacramentIndex, graceGlow, indelibleMark] | checkpoints=3 | zero-js .astb compatible
 (:scene :id "seven-sacraments" :type "Sim" :oak-id "OAK-KS2-RE-008" :oak-unit "ks2-re-catholic-seven-sacraments" :title "The Seven Holy Sacraments: Visible Signs of Invisible Grace" :stage "CATHOLIC LIFE" :duration 28.0
   (:vars (
-    (:var :name "sacramentIndex" :val 0.0 :min 0.0 :max 6.0 :step 1.0 :label "Sacrament Selector")
+    (:var :name "sacramentIndex" :val 0.0 :min 0.0 :max 6.0 :step 1.0 :label "Sacrament Selector (0: Baptism to 6: Matrimony)")
     (:var :name "graceGlow" :val 1.0 :min 0.2 :max 2.0 :step 0.2 :label "Sacramental Grace Radiance")
     (:var :name "indelibleMark" :val 1.0 :min 0.0 :max 1.0 :step 1.0 :label "Indelible Character X-Ray")
   ))
   (:inputs (
-    (:slider :var "sacramentIndex" :label "Sacrament (Baptism, Confirmation, Eucharist, Penance, Anointing, Orders, Matrimony)" :min 0.0 :max 6.0 :step 1.0)
+    (:slider :var "sacramentIndex" :label "Sacrament (0: Baptism, 1: Confirmation, 2: Eucharist, 3: Reconciliation, 4: Anointing, 5: Orders, 6: Matrimony)" :min 0.0 :max 6.0 :step 1.0)
     (:slider :var "graceGlow" :label "Divine Grace Radiance" :min 0.2 :max 2.0 :step 0.2)
-    (:slider :var "indelibleMark" :label "Indelible Sacramental Character" :min 0.0 :max 1.0 :step 1.0)
+    (:slider :var "indelibleMark" :label "Indelible Character Ring" :min 0.0 :max 1.0 :step 1.0)
   ))
   (:gestures (
-    (:draggable :target "#sacramental-grace-source" :axis "xy" :min 80 :max 720)
+    (:clickable :target "#sac-node-0" :tone "440" (:seq (:set-var "sacramentIndex" :val 0) (:action "seek-if-paused" :t 0.05)))
+    (:clickable :target "#sac-node-1" :tone "493.88" (:seq (:set-var "sacramentIndex" :val 1) (:action "seek-if-paused" :t 0.20)))
+    (:clickable :target "#sac-node-2" :tone "523.25" (:seq (:set-var "sacramentIndex" :val 2) (:action "seek-if-paused" :t 0.35)))
+    (:clickable :target "#sacramental-grace-source" :tone "523.25" (:seq (:set-var "sacramentIndex" :val 2) (:action "seek-if-paused" :t 0.35)))
+    (:clickable :target "#sac-node-3" :tone "587.33" (:seq (:set-var "sacramentIndex" :val 3) (:action "seek-if-paused" :t 0.50)))
+    (:clickable :target "#sac-node-4" :tone "659.25" (:seq (:set-var "sacramentIndex" :val 4) (:action "seek-if-paused" :t 0.64)))
+    (:clickable :target "#sac-node-5" :tone "739.99" (:seq (:set-var "sacramentIndex" :val 5) (:action "seek-if-paused" :t 0.78)))
+    (:clickable :target "#sac-node-6" :tone "783.99" (:seq (:set-var "sacramentIndex" :val 6) (:action "seek-if-paused" :t 0.92)))
+    (:clickable :target "#btn-prev-sac" :tone "392" (:step-var "sacramentIndex" :delta -1 :min 0 :max 6))
+    (:clickable :target "#btn-next-sac" :tone "659.25" (:step-var "sacramentIndex" :delta 1 :min 0 :max 6))
+    (:key :code "ArrowRight" :step-var "sacramentIndex" :delta 1 :min 0 :max 6)
+    (:key :code "ArrowLeft" :step-var "sacramentIndex" :delta -1 :min 0 :max 6)
   ))
   (:subtitles (
     (:start 0.00 :end 0.15 :en "Baptism (Sacrament of Initiation): The gateway to life in the Spirit. Water poured three times with the Trinitarian formula washes away original sin and imprints an indelible seal on the soul." :es "Bautismo: Puerta de la vida en el Espíritu. El agua derramada con la fórmula trinitaria borra el pecado original e imprime carácter indeleble." :la "Baptismus: Ego te baptizo in nomine Patris, et Filii, et Spiritus Sancti. Fons regenerationis et janua vitae spiritualis.")
@@ -22,7 +33,7 @@
     (:start 0.44 :end 0.58 :en "Penance & Reconciliation (Sacrament of Healing): Contrition, confession of sins to a validly ordained priest, and absolution restore divine friendship and heal the baptismal garment." :es "Penitencia y Reconciliación: Contrición, confesión y absolución sacerdotal restauran la gracia santificante y la paz del alma." :la "Poenitentia: Ego te absolvo a peccatis tuis in nomine Patris, et Filii, et Spiritus Sancti. Misericordia et pax.")
     (:start 0.58 :end 0.72 :en "Anointing of the Sick (Sacrament of Healing): Anointing the forehead and hands of the seriously ill or elderly with consecrated olive oil (Oleum Infirmorum), bringing spiritual strength and forgiveness." :es "Unción de los Enfermos: Unción con el Óleo sagrado que otorga fortaleza espiritual, paz y el perdón de los pecados en la debilidad." :la "Unctio Infirmorum: Per istam sanctam unctionem indulgeat tibi Dominus quidquid deliquisti. Sanitas animae et corporis.")
     (:start 0.72 :end 0.86 :en "Holy Orders (Sacrament at the Service of Communion): Laying on of hands by the Bishop consecrating deacons, priests, and bishops in apostolic succession to serve Christ and His Church." :es "Orden Sacerdotal: Imposición de manos del Obispo que confiere el carácter sagrado a diáconos, presbíteros y obispos en sucesión apostólica." :la "Ordo: Impositio manuum episcopalis et oratio consecrationis. Sacerdotium Christi in aeternum.")
-    (:start 0.86 :end 1.00 :en "Holy Matrimony (Sacrament at the Service of Communion): A baptized man and woman establish an indissoluble covenant of faithful mutual love and openness to life, reflecting Christ's love for His Church." :es "Matrimonio: Alianza indisoluble entre varón y mujer bautizados, reflejo del amor fiel e infinito de Cristo por su Iglesia." :la "Matrimonium: Quod Deus coniunxit, homo non separet. Foedus vitae et amoris ad imaginem Christi et Ecclesiae.")
+    (:start 0.86 :end 1.00 :en "Holy Matrimony (Sacrament at the Service of Communion): A baptised man and woman establish an indissoluble covenant of faithful mutual love and openness to life, reflecting Christ's love for His Church." :es "Matrimonio: Alianza indisoluble entre varón y mujer bautizados, reflejo del amor fiel e infinito de Cristo por su Iglesia." :la "Matrimonium: Quod Deus coniunxit, homo non separet. Foedus vitae et amoris ad imaginem Christi et Ecclesiae.")
   ))
   (:keyframes (
     (:t 0.00 :title "I. Holy Baptism (Initiation)" :rule "Baptismus • Living water, Trinitarian formula, white garment, baptismal candle, indelible seal.")
@@ -34,12 +45,12 @@
     (:t 0.86 :title "VII. Holy Matrimony (Service of Communion)" :rule "Matrimonium • Mutual marital consent, unitive and procreative covenant, rings.")
   ))
   (:interactive (
-    (:checkpoint :t 0.12
+    (:checkpoint :t 0.14
       :prompt "Which three Sacraments imprint an indelible spiritual mark (character) upon the soul and can therefore NEVER be repeated?"
       :options ("Baptism, Confirmation, and Holy Orders" "Eucharist, Penance, and Anointing" "Baptism, Matrimony, and Penance" "Confirmation, Eucharist, and Matrimony")
       :answer 0
       :explanation "Under CCC 1121, Baptism, Confirmation, and Holy Orders confer an indelible sacramental character that configures the recipient permanently to Christ. For this reason, these three sacraments are received only once in a lifetime.")
-    (:checkpoint :t 0.38
+    (:checkpoint :t 0.42
       :prompt "What theological term describes the miraculous conversion of the entire substance of bread and wine into Christ's Body and Blood?"
       :options ("Transubstantiation (Council of Trent; CCC 1376)" "Consubstantiation" "Symbolic Metaphor" "Spiritual Representation")
       :answer 0
@@ -48,11 +59,51 @@
       :prompt "Who is the essential minister of the Sacrament of Holy Matrimony in the Western Latin Church?"
       :options ("The bride and groom themselves, who mutually confer the sacrament through their marriage consent" "The officiating priest or deacon only" "The civil registrar" "The godparents of the couple")
       :answer 0
-      :explanation "In the Latin Rite (CCC 1623), the spouses, as ministers of Christ's grace, mutually confer upon each other the Sacrament of Matrimony by expressing their irrevocable consent before the Church's authorized witness (priest or deacon).")
+      :explanation "In the Latin Rite (CCC 1623), the spouses, as ministers of Christ's grace, mutually confer upon each other the Sacrament of Matrimony by expressing their irrevocable consent before the Church's authorised witness (priest or deacon).")
   ))
   (:bindings (
-    (:target "#sacrament-center-icon" :attr "transform" :expr "(str 'scale(' (+ 0.95 (* (sin (* t PI 14)) 0.08)) ') rotate(' (* t 40) ')')")
-    (:target "#indelible-seal-glow" :attr "opacity" :expr "(if (> indelibleMark 0.5) (if (or (< t 0.28) (and (>= t 0.72) (< t 0.86))) 0.95 0.1) 0.0)")
-    (:target "#seven-rays-radiance" :attr "stroke-width" :expr "(* (+ 2 (* (sin (* t 16)) 1.5)) (or graceGlow 1.0))")
+    ;; Central Eucharist pulse & radiant streams
+    (:target "#sacrament-center-icon" :attr "transform" :expr "(str 'scale(' (+ 0.96 (* (sin (* t PI 8)) 0.05)) ')')")
+    (:target "#seven-rays-radiance" :attr "stroke-width" :expr "(* (+ 1.6 (* (sin (* t 12)) 0.8)) (or graceGlow 1.0))")
+
+    ;; Indelible Character Ring glows brightly on Baptism (0), Confirmation (1), Holy Orders (5)
+    (:target "#indelible-seal-glow" :attr "opacity" :expr "(if (> (or indelibleMark 1) 0.5) (if (or (= (round (or sacramentIndex 0)) 0) (= (round (or sacramentIndex 0)) 1) (= (round (or sacramentIndex 0)) 5)) 0.95 0.14) 0.0)")
+
+    ;; Active Halo moves smoothly to the selected Sacrament medallion (0..6)
+    (:target "#active-sac-ring" :attr "cx" :expr "(cond ((= (round (or sacramentIndex 0)) 0) '106') ((= (round (or sacramentIndex 0)) 1) '224') ((= (round (or sacramentIndex 0)) 2) '342') ((= (round (or sacramentIndex 0)) 3) '366') ((= (round (or sacramentIndex 0)) 4) '298') ((= (round (or sacramentIndex 0)) 5) '150') (else '82'))")
+    (:target "#active-sac-ring" :attr "cy" :expr "(cond ((= (round (or sacramentIndex 0)) 0) '146') ((= (round (or sacramentIndex 0)) 1) '96') ((= (round (or sacramentIndex 0)) 2) '146') ((= (round (or sacramentIndex 0)) 3) '262') ((= (round (or sacramentIndex 0)) 4) '358') ((= (round (or sacramentIndex 0)) 5) '358') (else '262'))")
+
+    ;; Medallion stroke thickness highlights active selection
+    (:target "#sac-ring-0" :attr "stroke-width" :expr "(if (= (round (or sacramentIndex 0)) 0) 3.4 1.6)")
+    (:target "#sac-ring-1" :attr "stroke-width" :expr "(if (= (round (or sacramentIndex 0)) 1) 3.4 1.6)")
+    (:target "#sac-ring-2" :attr "stroke-width" :expr "(if (= (round (or sacramentIndex 0)) 2) 3.4 1.6)")
+    (:target "#sac-ring-3" :attr "stroke-width" :expr "(if (= (round (or sacramentIndex 0)) 3) 3.4 1.6)")
+    (:target "#sac-ring-4" :attr "stroke-width" :expr "(if (= (round (or sacramentIndex 0)) 4) 3.4 1.6)")
+    (:target "#sac-ring-5" :attr "stroke-width" :expr "(if (= (round (or sacramentIndex 0)) 5) 3.4 1.6)")
+    (:target "#sac-ring-6" :attr "stroke-width" :expr "(if (= (round (or sacramentIndex 0)) 6) 3.4 1.6)")
+
+    ;; Live Dossier Card: Category, Seal, Counter, Title, Latin, Matter, Form, Minister, Grace, Source
+    (:target "#sac-counter" :attr "textContent" :expr "(str 'Sacrament ' (+ (round (or sacramentIndex 0)) 1) ' of 7')")
+    (:target "#sac-cat-label" :attr "textContent" :expr "(cond ((<= (round (or sacramentIndex 0)) 2) 'SACRAMENT OF INITIATION') ((<= (round (or sacramentIndex 0)) 4) 'SACRAMENT OF HEALING') (else 'SERVICE OF COMMUNION'))")
+    (:target "#sac-cat-bg" :attr "fill" :expr "(cond ((<= (round (or sacramentIndex 0)) 2) '#0c4a6e') ((<= (round (or sacramentIndex 0)) 4) '#3b0764') (else '#713f12'))")
+    (:target "#sac-cat-bg" :attr "stroke" :expr "(cond ((<= (round (or sacramentIndex 0)) 2) '#38bdf8') ((<= (round (or sacramentIndex 0)) 4) '#c084fc') (else '#facc15'))")
+
+    (:target "#sac-seal-label" :attr "textContent" :expr "(if (or (= (round (or sacramentIndex 0)) 0) (= (round (or sacramentIndex 0)) 1) (= (round (or sacramentIndex 0)) 5)) '✠ INDELIBLE SEAL (ONCE)' 'REPEATABLE SACRAMENT')")
+    (:target "#sac-seal-bg" :attr "fill" :expr "(if (or (= (round (or sacramentIndex 0)) 0) (= (round (or sacramentIndex 0)) 1) (= (round (or sacramentIndex 0)) 5)) '#172554' '#1e293b')")
+    (:target "#sac-seal-bg" :attr "stroke" :expr "(if (or (= (round (or sacramentIndex 0)) 0) (= (round (or sacramentIndex 0)) 1) (= (round (or sacramentIndex 0)) 5)) '#60a5fa' '#475569')")
+
+    (:target "#sac-title" :attr "textContent" :expr "(cond ((= (round (or sacramentIndex 0)) 0) '1. Holy Baptism') ((= (round (or sacramentIndex 0)) 1) '2. Confirmation') ((= (round (or sacramentIndex 0)) 2) '3. Holy Eucharist') ((= (round (or sacramentIndex 0)) 3) '4. Reconciliation') ((= (round (or sacramentIndex 0)) 4) '5. Anointing of the Sick') ((= (round (or sacramentIndex 0)) 5) '6. Holy Orders') (else '7. Holy Matrimony'))")
+    (:target "#sac-latin" :attr "textContent" :expr "(cond ((= (round (or sacramentIndex 0)) 0) 'Baptismus • Gateway to Life in the Spirit') ((= (round (or sacramentIndex 0)) 1) 'Confirmatio • Sealed with the Seven Gifts') ((= (round (or sacramentIndex 0)) 2) 'Eucharistia • Source & Summit of Christian Life') ((= (round (or sacramentIndex 0)) 3) 'Poenitentia • Restoring Friendship with God') ((= (round (or sacramentIndex 0)) 4) 'Unctio Infirmorum • Healing & Spiritual Fortitude') ((= (round (or sacramentIndex 0)) 5) 'Ordo • Apostolic Ministry of Bishop, Priest, Deacon') (else 'Matrimonium • Indissoluble Covenant of Love'))")
+
+    (:target "#sac-matter" :attr "textContent" :expr "(cond ((= (round (or sacramentIndex 0)) 0) 'Natural water poured 3 times (or immersion)') ((= (round (or sacramentIndex 0)) 1) 'Anointing with Sacred Chrism + laying on of hands') ((= (round (or sacramentIndex 0)) 2) 'Unleavened wheat bread & natural grape wine') ((= (round (or sacramentIndex 0)) 3) 'Contrition, vocal confession & penance of penitent') ((= (round (or sacramentIndex 0)) 4) 'Anointing forehead & hands with Oil of Sick (O.I.)') ((= (round (or sacramentIndex 0)) 5) 'Laying on of hands by a validly consecrated Bishop') (else 'Free mutual consent of baptised bride & groom'))")
+
+    (:target "#sac-form-1" :attr "textContent" :expr "(cond ((= (round (or sacramentIndex 0)) 0) 'I baptise you in the name of the Father, and of') ((= (round (or sacramentIndex 0)) 1) 'Be sealed with the Gift of the Holy Spirit.') ((= (round (or sacramentIndex 0)) 2) 'This is My Body, which will be given up for you...') ((= (round (or sacramentIndex 0)) 3) 'I absolve you from your sins in the name of the') ((= (round (or sacramentIndex 0)) 4) 'Through this holy anointing may the Lord in His') ((= (round (or sacramentIndex 0)) 5) 'Prayer of Consecration invoking the Holy Spirit') (else 'I take you to be my wedded wife / husband, to'))")
+    (:target "#sac-form-2" :attr "textContent" :expr "(cond ((= (round (or sacramentIndex 0)) 0) 'the Son, and of the Holy Spirit.') ((= (round (or sacramentIndex 0)) 1) '— Accipe signaculum Doni Spiritus Sancti.') ((= (round (or sacramentIndex 0)) 2) 'This is the Chalice of My Blood... (Consecration)') ((= (round (or sacramentIndex 0)) 3) 'Father, and of the Son, and of the Holy Spirit.') ((= (round (or sacramentIndex 0)) 4) 'love and mercy help you with the Holy Spirit.') ((= (round (or sacramentIndex 0)) 5) 'for the order of Deacon, Priest, or Bishop.') (else 'have and to hold from this day forward...'))")
+
+    (:target "#sac-minister" :attr "textContent" :expr "(cond ((= (round (or sacramentIndex 0)) 0) 'Bishop, Priest, or Deacon (anyone in emergency)') ((= (round (or sacramentIndex 0)) 1) 'Diocesan Bishop (or delegated Priest)') ((= (round (or sacramentIndex 0)) 2) 'Validly ordained Bishop or Priest (in persona Christi)') ((= (round (or sacramentIndex 0)) 3) 'Bishop or Priest with faculties of absolution') ((= (round (or sacramentIndex 0)) 4) 'Bishop or Priest only (never layperson or deacon)') ((= (round (or sacramentIndex 0)) 5) 'Validly consecrated Bishop in apostolic succession') (else 'The Bride & Groom (before Priest/Deacon witness)'))")
+
+    (:target "#sac-grace" :attr "textContent" :expr "(cond ((= (round (or sacramentIndex 0)) 0) 'Washes away Original Sin; adopts us into Gods family.') ((= (round (or sacramentIndex 0)) 1) 'Strengthens with the 7 Gifts to witness boldly.') ((= (round (or sacramentIndex 0)) 2) 'Unites us to Christs Real Presence & sacrifice.') ((= (round (or sacramentIndex 0)) 3) 'Forgives mortal & venial sins; restores sanctifying grace.') ((= (round (or sacramentIndex 0)) 4) 'Grants strength, peace, union with Christs Passion.') ((= (round (or sacramentIndex 0)) 5) 'Confers sacred power to teach, govern, and sanctify.') (else 'Perfects human love; graces spouses for family life.'))")
+
+    (:target "#sac-source" :attr "textContent" :expr "(cond ((= (round (or sacramentIndex 0)) 0) 'Scripture: Matthew 28:19 • CCC 1213–1284') ((= (round (or sacramentIndex 0)) 1) 'Scripture: Acts 8:14–17 • CCC 1285–1321') ((= (round (or sacramentIndex 0)) 2) 'Scripture: Luke 22:19–20 • CCC 1322–1419') ((= (round (or sacramentIndex 0)) 3) 'Scripture: John 20:22–23 • CCC 1422–1498') ((= (round (or sacramentIndex 0)) 4) 'Scripture: James 5:14–15 • CCC 1499–1532') ((= (round (or sacramentIndex 0)) 5) 'Scripture: 2 Tim 1:6 • CCC 1536–1600') (else 'Scripture: Ephesians 5:25–32 • CCC 1601–1666'))")
   ))
 )

@@ -1,150 +1,235 @@
-<svg viewBox="0 0 800 480" xmlns="http://www.w3.org/2000/svg">
+<svg viewBox="0 0 800 480" width="100%" height="100%" xmlns="http://www.w3.org/2000/svg">
   <defs>
-    <!-- Sinai Desert Twilight Gradient -->
     <linearGradient id="sinai-sky-grad" x1="0%" y1="0%" x2="0%" y2="100%">
       <stop offset="0%" stop-color="#451a03" />
-      <stop offset="35%" stop-color="#1c1917" />
-      <stop offset="70%" stop-color="#292524" />
+      <stop offset="32%" stop-color="#1c1917" />
+      <stop offset="72%" stop-color="#292524" />
       <stop offset="100%" stop-color="#0c0a09" />
     </linearGradient>
-
-    <!-- Cloud of Glory Fire & Light -->
     <radialGradient id="shekinah-fire-glow" cx="50%" cy="50%" r="50%">
-      <stop offset="0%" stop-color="rgba(254, 240, 138, 0.95)" />
-      <stop offset="40%" stop-color="rgba(245, 158, 11, 0.6)" />
-      <stop offset="80%" stop-color="rgba(220, 38, 38, 0.3)" />
-      <stop offset="100%" stop-color="rgba(69, 26, 3, 0)" />
+      <stop offset="0%" stop-color="#fef08a" stop-opacity="0.92" />
+      <stop offset="45%" stop-color="#f59e0b" stop-opacity="0.52" />
+      <stop offset="80%" stop-color="#dc2626" stop-opacity="0.22" />
+      <stop offset="100%" stop-color="#451a03" stop-opacity="0" />
     </radialGradient>
-
-    <!-- Stone Tablet Texture -->
     <linearGradient id="stone-tablet-grad" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#cbd5e1" />
-      <stop offset="50%" stop-color="#94a3b8" />
-      <stop offset="100%" stop-color="#64748b" />
+      <stop offset="0%" stop-color="#334155" />
+      <stop offset="50%" stop-color="#1e293b" />
+      <stop offset="100%" stop-color="#0f172a" />
     </linearGradient>
-
-    <!-- Golden Inscription Gradient -->
     <linearGradient id="gold-carving" x1="0%" y1="0%" x2="0%" y2="100%">
-      <stop offset="0%" stop-color="#fef08a" />
+      <stop offset="0%" stop-color="#fef9c3" />
       <stop offset="50%" stop-color="#facc15" />
-      <stop offset="100%" stop-color="#b45309" />
+      <stop offset="100%" stop-color="#ca8a04" />
     </linearGradient>
-
     <filter id="soft-glow-sinai" x="-20%" y="-20%" width="140%" height="140%">
-      <feGaussianBlur stdDeviation="4" result="blur" />
+      <feGaussianBlur stdDeviation="3.5" result="blur" />
       <feComposite in="SourceGraphic" in2="blur" operator="over" />
     </filter>
   </defs>
 
-  <!-- Background Canvas -->
+  <!-- Sinai Twilight Sky & Peaks -->
   <rect width="800" height="480" fill="url(#sinai-sky-grad)" />
+  <polygon points="0,430 140,265 260,365 360,290 480,380 650,245 800,430" fill="#1c1917" stroke="#44403c" stroke-width="1.5" />
+  <polygon points="70,430 220,315 390,395 540,305 740,430" fill="#292524" opacity="0.55" />
 
-  <!-- Mount Sinai Peaks in Silhouette -->
-  <polygon points="0,420 180,240 340,360 400,280 480,360 620,220 800,420" fill="#1c1917" stroke="#44403c" stroke-width="2" />
-  <polygon points="100,420 280,300 400,380 520,290 700,420" fill="#292524" opacity="0.6" />
-
-  <!-- TOP: Shekinah Cloud of Glory & Lightning -->
-  <g id="sinai-glory-node" transform="translate(400, 75)" cursor="ns-resize">
-    <!-- Fiery Halo -->
-    <circle id="sinai-cloud-glow" cx="0" cy="0" r="65" fill="url(#shekinah-fire-glow)" filter="url(#soft-glow-sinai)" />
-    
-    <!-- Shekinah Cloud Puffs -->
-    <path d="M -50,10 C -70,-5 -60,-35 -30,-30 C -20,-50 20,-50 30,-30 C 60,-35 70,-5 50,10 C 65,30 35,45 10,40 C -15,48 -50,35 -50,10 Z" fill="#ca8a04" opacity="0.8" />
-    
-    <!-- Divine Rays -->
-    <g id="sinai-lightning" stroke="#fef08a" stroke-width="2">
-      <line x1="-30" y1="35" x2="-60" y2="75" />
-      <line x1="0" y1="40" x2="0" y2="90" stroke-width="3" />
-      <line x1="30" y1="35" x2="60" y2="75" />
-    </g>
-
-    <text x="0" y="5" text-anchor="middle" fill="#ffffff" font-size="11" font-weight="900" font-family="serif">
-      קָדוֹשׁ (HOLY)
+  <!-- Top Header Banner -->
+  <g transform="translate(22, 12)">
+    <rect x="0" y="0" width="756" height="32" rx="8" fill="#140f0c" stroke="#ca8a04" stroke-opacity="0.55" stroke-width="1.3" />
+    <text x="16" y="21" fill="#fef08a" font-size="13" font-weight="800" font-family="Georgia, serif" letter-spacing="0.8">
+      THE TEN COMMANDMENTS (DECALOGUE) &bull; MOUNT SINAI COVENANT
+    </text>
+    <text x="740" y="20" text-anchor="end" fill="#cbd5e1" font-size="9.5" font-weight="700" font-family="system-ui, sans-serif">
+      CLICK ANY COMMANDMENT (I&ndash;X) TO EXPLORE
     </text>
   </g>
 
-  <!-- CENTER: The Two Stone Tablets of the Law -->
-  <g id="two-stone-tablets" transform="translate(400, 240)">
-    
-    <!-- LEFT TABLET: Commandments I to III (Love of God) -->
-    <g id="tablet-one-group" transform="translate(-105, 0)">
-      <!-- Arched Stone Tablet -->
-      <path id="tablet-one-glow" d="M -85,130 L -85,-70 C -85,-115 85,-115 85,-70 L 85,130 Z" fill="url(#stone-tablet-grad)" stroke="#facc15" stroke-width="3" filter="url(#soft-glow-sinai)" />
-      
-      <!-- Chiseled Inner Bevel -->
-      <path d="M -75,120 L -75,-65 C -75,-100 75,-100 75,-65 L 75,120 Z" fill="none" stroke="#475569" stroke-width="1.5" />
+  <!-- Shekinah Cloud of Glory above the Two Tablets -->
+  <g id="sinai-glory-node" transform="translate(226, 76)"
+     data-pedagogical="Shekinah Glory on Mount Sinai (Exodus 19–20): God revealed the Decalogue not as arbitrary rules, but as a loving covenant of freedom after liberating Israel from slavery.">
+    <circle id="sinai-cloud-glow" cx="0" cy="0" r="56" fill="url(#shekinah-fire-glow)" filter="url(#soft-glow-sinai)" />
+    <path d="M -42,8 C -58,-4 -48,-28 -24,-24 C -16,-38 16,-38 24,-24 C 48,-28 58,-4 42,8 C 52,22 28,32 8,28 C -12,34 -42,24 -42,8 Z" fill="#ca8a04" opacity="0.72" />
+    <g id="sinai-lightning" stroke="#fef08a" stroke-width="1.8" opacity="0.75">
+      <line x1="-26" y1="22" x2="-60" y2="48" />
+      <line x1="0" y1="24" x2="0" y2="52" stroke-width="2.4" />
+      <line x1="26" y1="22" x2="60" y2="48" />
+    </g>
+    <text x="0" y="4" text-anchor="middle" fill="#ffffff" font-size="10.5" font-weight="900" font-family="Georgia, serif">
+      קָדוֹשׁ &bull; HOLY
+    </text>
+  </g>
 
-      <!-- Tablet Header -->
-      <text x="0" y="-72" text-anchor="middle" fill="#1e293b" font-size="11" font-weight="900" font-family="sans-serif">
-        TABLET I
-      </text>
-      <text x="0" y="-58" text-anchor="middle" fill="#854d0e" font-size="9" font-weight="bold" font-family="sans-serif">
-        LOVE OF GOD
-      </text>
-      <line x1="-50" y1="-50" x2="50" y2="-50" stroke="#a16207" stroke-width="1" />
+  <!-- LEFT STAGE: Two Carved Stone Tablets with All 10 Clickable Commandments -->
+  <g id="two-stone-tablets" transform="translate(226, 256)">
 
-      <!-- Roman Numerals I, II, III Inscriptions -->
-      <g fill="url(#gold-carving)" font-family="serif" font-weight="900" text-anchor="middle">
-        <text x="0" y="-18" font-size="20">I</text>
-        <text x="0" y="-3" fill="#1e293b" font-size="8.5" font-family="sans-serif">No strange gods before Me</text>
+    <!-- TABLET I: Love of God (Commandments I–III) -->
+    <g id="tablet-one-group" transform="translate(-100, 0)"
+       data-pedagogical="Tablet I (Commandments I–III): Teaches how to love God with all our heart, soul, and mind — worshiping Him alone, revering His Name, and keeping Sunday holy.">
+      <path id="tablet-one-glow" d="M -92,150 L -92,-96 C -92,-142 92,-142 92,-96 L 92,150 Z" fill="url(#stone-tablet-grad)" stroke="#facc15" stroke-width="3" />
+      <path d="M -84,142 L -84,-92 C -84,-130 84,-130 84,-92 L 84,142 Z" fill="none" stroke="#64748b" stroke-width="1.2" />
 
-        <text x="0" y="32" font-size="20">II</text>
-        <text x="0" y="47" fill="#1e293b" font-size="8.5" font-family="sans-serif">Do not take God's name in vain</text>
+      <text x="0" y="-102" text-anchor="middle" fill="#fef08a" font-size="10.5" font-weight="900" font-family="system-ui, sans-serif">TABLET I</text>
+      <text x="0" y="-88" text-anchor="middle" fill="#93c5fd" font-size="8.5" font-weight="800" font-family="system-ui, sans-serif" letter-spacing="0.6">LOVE OF GOD (I&ndash;III)</text>
+      <line x1="-60" y1="-80" x2="60" y2="-80" stroke="#ca8a04" stroke-opacity="0.6" stroke-width="1" />
 
-        <text x="0" y="82" font-size="20">III</text>
-        <text x="0" y="97" fill="#1e293b" font-size="8.5" font-family="sans-serif">Keep holy the Lord's Day</text>
+      <!-- Clickable Commandment I -->
+      <g id="cmd-1" transform="translate(0, -44)" cursor="pointer" role="button" tabindex="0" aria-label="Commandment 1: One True God">
+        <rect id="cmd-bg-1" x="-78" y="-26" width="156" height="58" rx="7" fill="#451a03" stroke="#facc15" stroke-width="1.8" />
+        <text x="-58" y="4" fill="url(#gold-carving)" font-size="18" font-weight="900" font-family="Georgia, serif" text-anchor="middle">I</text>
+        <text x="-38" y="-5" fill="#fef08a" font-size="10" font-weight="800" font-family="system-ui, sans-serif">One True God</text>
+        <text x="-38" y="10" fill="#cbd5e1" font-size="8.4" font-family="system-ui, sans-serif">No strange gods</text>
+        <text x="-38" y="22" fill="#cbd5e1" font-size="8.4" font-family="system-ui, sans-serif">before Me</text>
+      </g>
+
+      <!-- Clickable Commandment II -->
+      <g id="cmd-2" transform="translate(0, 26)" cursor="pointer" role="button" tabindex="0" aria-label="Commandment 2: Reverence God's Name">
+        <rect id="cmd-bg-2" x="-78" y="-26" width="156" height="58" rx="7" fill="#131c2e" stroke="#475569" stroke-width="1.1" />
+        <text x="-58" y="4" fill="url(#gold-carving)" font-size="17" font-weight="900" font-family="Georgia, serif" text-anchor="middle">II</text>
+        <text x="-38" y="-5" fill="#f8fafc" font-size="10" font-weight="800" font-family="system-ui, sans-serif">Holy Name</text>
+        <text x="-38" y="10" fill="#cbd5e1" font-size="8.4" font-family="system-ui, sans-serif">Do not take God's</text>
+        <text x="-38" y="22" fill="#cbd5e1" font-size="8.4" font-family="system-ui, sans-serif">Name in vain</text>
+      </g>
+
+      <!-- Clickable Commandment III -->
+      <g id="cmd-3" transform="translate(0, 96)" cursor="pointer" role="button" tabindex="0" aria-label="Commandment 3: Keep Holy the Lord's Day">
+        <rect id="cmd-bg-3" x="-78" y="-26" width="156" height="58" rx="7" fill="#131c2e" stroke="#475569" stroke-width="1.1" />
+        <text x="-58" y="4" fill="url(#gold-carving)" font-size="16" font-weight="900" font-family="Georgia, serif" text-anchor="middle">III</text>
+        <text x="-38" y="-5" fill="#f8fafc" font-size="10" font-weight="800" font-family="system-ui, sans-serif">The Lord's Day</text>
+        <text x="-38" y="10" fill="#cbd5e1" font-size="8.4" font-family="system-ui, sans-serif">Keep Sunday holy</text>
+        <text x="-38" y="22" fill="#cbd5e1" font-size="8.4" font-family="system-ui, sans-serif">in worship &amp; rest</text>
       </g>
     </g>
 
-    <!-- RIGHT TABLET: Commandments IV to X (Love of Neighbour) -->
-    <g id="tablet-two-group" transform="translate(105, 0)">
-      <!-- Arched Stone Tablet -->
-      <path id="tablet-two-glow" d="M -85,130 L -85,-70 C -85,-115 85,-115 85,-70 L 85,130 Z" fill="url(#stone-tablet-grad)" stroke="#94a3b8" stroke-width="1.5" />
-      
-      <!-- Chiseled Inner Bevel -->
-      <path d="M -75,120 L -75,-65 C -75,-100 75,-100 75,-65 L 75,120 Z" fill="none" stroke="#475569" stroke-width="1.5" />
+    <!-- TABLET II: Love of Neighbour (Commandments IV–X) -->
+    <g id="tablet-two-group" transform="translate(100, 0)"
+       data-pedagogical="Tablet II (Commandments IV–X): Teaches how to love our neighbour as ourselves — honouring family, protecting human life, purity, justice, truth, and generosity.">
+      <path id="tablet-two-glow" d="M -92,150 L -92,-96 C -92,-142 92,-142 92,-96 L 92,150 Z" fill="url(#stone-tablet-grad)" stroke="#64748b" stroke-width="1.5" />
+      <path d="M -84,142 L -84,-92 C -84,-130 84,-130 84,-92 L 84,142 Z" fill="none" stroke="#64748b" stroke-width="1.2" />
 
-      <!-- Tablet Header -->
-      <text x="0" y="-72" text-anchor="middle" fill="#1e293b" font-size="11" font-weight="900" font-family="sans-serif">
-        TABLET II
-      </text>
-      <text x="0" y="-58" text-anchor="middle" fill="#854d0e" font-size="9" font-weight="bold" font-family="sans-serif">
-        LOVE OF NEIGHBOUR
-      </text>
-      <line x1="-50" y1="-50" x2="50" y2="-50" stroke="#a16207" stroke-width="1" />
+      <text x="0" y="-102" text-anchor="middle" fill="#fef08a" font-size="10.5" font-weight="900" font-family="system-ui, sans-serif">TABLET II</text>
+      <text x="0" y="-88" text-anchor="middle" fill="#6ee7b7" font-size="8.5" font-weight="800" font-family="system-ui, sans-serif" letter-spacing="0.5">LOVE OF NEIGHBOUR (IV&ndash;X)</text>
+      <line x1="-60" y1="-80" x2="60" y2="-80" stroke="#ca8a04" stroke-opacity="0.6" stroke-width="1" />
 
-      <!-- Roman Numerals IV to X Inscriptions -->
-      <g fill="url(#gold-carving)" font-family="serif" font-weight="bold" font-size="12" text-anchor="middle">
-        <text x="0" y="-28">IV &bull; Honor Father &amp; Mother</text>
-        <text x="0" y="-8">V &bull; You Shall Not Kill</text>
-        <text x="0" y="12">VI &bull; Purity &amp; Fidelity</text>
-        <text x="0" y="32">VII &bull; You Shall Not Steal</text>
-        <text x="0" y="52">VIII &bull; Bear No False Witness</text>
-        <text x="0" y="72">IX &bull; Pure Thoughts &amp; Desires</text>
-        <text x="0" y="92">X &bull; Do Not Covet Goods</text>
+      <!-- Clickable Commandments IV to X (7 neat rows) -->
+      <g id="cmd-4" transform="translate(0, -60)" cursor="pointer" role="button" tabindex="0" aria-label="Commandment 4: Honour Father and Mother">
+        <rect id="cmd-bg-4" x="-78" y="-12" width="156" height="25" rx="5" fill="#131c2e" stroke="#475569" stroke-width="1" />
+        <text x="-66" y="4" fill="#fde047" font-size="10" font-weight="900" font-family="Georgia, serif">IV</text>
+        <text x="-44" y="4" fill="#f8fafc" font-size="9.2" font-weight="700" font-family="system-ui, sans-serif">Honour Father &amp; Mother</text>
+      </g>
+      <g id="cmd-5" transform="translate(0, -30)" cursor="pointer" role="button" tabindex="0" aria-label="Commandment 5: You Shall Not Kill">
+        <rect id="cmd-bg-5" x="-78" y="-12" width="156" height="25" rx="5" fill="#131c2e" stroke="#475569" stroke-width="1" />
+        <text x="-66" y="4" fill="#fde047" font-size="10" font-weight="900" font-family="Georgia, serif">V</text>
+        <text x="-44" y="4" fill="#f8fafc" font-size="9.2" font-weight="700" font-family="system-ui, sans-serif">Respect Sacred Life</text>
+      </g>
+      <g id="cmd-6" transform="translate(0, 0)" cursor="pointer" role="button" tabindex="0" aria-label="Commandment 6: Purity and Fidelity">
+        <rect id="cmd-bg-6" x="-78" y="-12" width="156" height="25" rx="5" fill="#131c2e" stroke="#475569" stroke-width="1" />
+        <text x="-66" y="4" fill="#fde047" font-size="10" font-weight="900" font-family="Georgia, serif">VI</text>
+        <text x="-44" y="4" fill="#f8fafc" font-size="9.2" font-weight="700" font-family="system-ui, sans-serif">Fidelity &amp; Chastity</text>
+      </g>
+      <g id="cmd-7" transform="translate(0, 30)" cursor="pointer" role="button" tabindex="0" aria-label="Commandment 7: You Shall Not Steal">
+        <rect id="cmd-bg-7" x="-78" y="-12" width="156" height="25" rx="5" fill="#131c2e" stroke="#475569" stroke-width="1" />
+        <text x="-66" y="4" fill="#fde047" font-size="10" font-weight="900" font-family="Georgia, serif">VII</text>
+        <text x="-44" y="4" fill="#f8fafc" font-size="9.2" font-weight="700" font-family="system-ui, sans-serif">Justice &amp; Stewardship</text>
+      </g>
+      <g id="cmd-8" transform="translate(0, 60)" cursor="pointer" role="button" tabindex="0" aria-label="Commandment 8: Bear No False Witness">
+        <rect id="cmd-bg-8" x="-78" y="-12" width="156" height="25" rx="5" fill="#131c2e" stroke="#475569" stroke-width="1" />
+        <text x="-66" y="4" fill="#fde047" font-size="10" font-weight="900" font-family="Georgia, serif">VIII</text>
+        <text x="-44" y="4" fill="#f8fafc" font-size="9.2" font-weight="700" font-family="system-ui, sans-serif">Truth &amp; Honesty</text>
+      </g>
+      <g id="cmd-9" transform="translate(0, 90)" cursor="pointer" role="button" tabindex="0" aria-label="Commandment 9: Pure Thoughts and Heart">
+        <rect id="cmd-bg-9" x="-78" y="-12" width="156" height="25" rx="5" fill="#131c2e" stroke="#475569" stroke-width="1" />
+        <text x="-66" y="4" fill="#fde047" font-size="10" font-weight="900" font-family="Georgia, serif">IX</text>
+        <text x="-44" y="4" fill="#f8fafc" font-size="9.2" font-weight="700" font-family="system-ui, sans-serif">Purity of Heart</text>
+      </g>
+      <g id="cmd-10" transform="translate(0, 120)" cursor="pointer" role="button" tabindex="0" aria-label="Commandment 10: Do Not Covet Goods">
+        <rect id="cmd-bg-10" x="-78" y="-12" width="156" height="25" rx="5" fill="#131c2e" stroke="#475569" stroke-width="1" />
+        <text x="-66" y="4" fill="#fde047" font-size="10" font-weight="900" font-family="Georgia, serif">X</text>
+        <text x="-44" y="4" fill="#f8fafc" font-size="9.2" font-weight="700" font-family="system-ui, sans-serif">Gratitude Over Envy</text>
       </g>
     </g>
   </g>
 
-  <!-- Interactive Tablet Selector at Bottom -->
-  <g id="tablet-selector-container" transform="translate(0, 420)">
-    <!-- Selector Track -->
-    <rect x="220" y="5" width="360" height="24" rx="12" fill="#1c1917" stroke="#44403c" stroke-width="2" />
-    
-    <!-- Ticks & Clickable Tablet Hit Targets -->
-    <g id="tablet-tab-1" cursor="pointer">
-      <rect x="220" y="5" width="175" height="24" rx="12" fill="transparent" />
-      <text x="270" y="21" fill="#fef08a" font-size="11" font-weight="bold" font-family="sans-serif">Tablet I: Love of God (I - III)</text>
+  <!-- RIGHT STAGE: Live Decalogue & Gospel Fulfilment Inspector Card -->
+  <g id="cmd-inspector-card" transform="translate(432, 56)">
+    <rect x="0" y="0" width="346" height="350" rx="12" fill="#141110" stroke="#78350f" stroke-width="1.6" />
+
+    <text id="cmd-kicker" x="16" y="26" fill="#93c5fd" font-size="9.5" font-weight="800" font-family="system-ui, sans-serif" letter-spacing="1.1">
+      TABLET I &bull; LOVE OF GOD &bull; COMMANDMENT 1 OF 10
+    </text>
+    <text id="cmd-title" x="16" y="50" fill="#fef08a" font-size="16" font-weight="800" font-family="Georgia, serif">
+      I. Worship the One True God
+    </text>
+    <text id="cmd-quote" x="16" y="70" fill="#e2e8f0" font-size="10.4" font-style="italic" font-family="Georgia, serif">
+      "You shall have no other gods before Me."
+    </text>
+
+    <!-- Positive Virtue Called For -->
+    <rect x="16" y="84" width="314" height="62" rx="7" fill="#1c1917" stroke="#44403c" stroke-width="1" />
+    <text x="26" y="100" fill="#6ee7b7" font-size="9" font-weight="800" font-family="system-ui, sans-serif" letter-spacing="0.8">
+      POSITIVE VIRTUE WE ARE CALLED TO LIVE
+    </text>
+    <text id="cmd-virtue-1" x="26" y="118" fill="#f8fafc" font-size="10.8" font-family="system-ui, sans-serif">
+      Faith, hope, and adoration of God above all things;
+    </text>
+    <text id="cmd-virtue-2" x="26" y="135" fill="#cbd5e1" font-size="10.8" font-family="system-ui, sans-serif">
+      rejecting superstition, greed, or modern idols.
+    </text>
+
+    <!-- Christ's Gospel Fulfilment -->
+    <rect x="16" y="156" width="314" height="66" rx="7" fill="#1c1917" stroke="#ca8a04" stroke-opacity="0.45" stroke-width="1" />
+    <text x="26" y="172" fill="#fde047" font-size="9" font-weight="800" font-family="system-ui, sans-serif" letter-spacing="0.8">
+      FULFILLED BY JESUS IN THE GOSPEL
+    </text>
+    <text id="cmd-gospel-1" x="26" y="191" fill="#fef9c3" font-size="10.6" font-style="italic" font-family="Georgia, serif">
+      "Love the Lord your God with all your heart, soul,
+    </text>
+    <text id="cmd-gospel-2" x="26" y="208" fill="#fde047" font-size="10.6" font-style="italic" font-family="Georgia, serif">
+      and mind." (Matthew 22:37)
+    </text>
+
+    <!-- Scripture & Catechism Note -->
+    <rect x="16" y="232" width="314" height="58" rx="7" fill="#1c1917" stroke="#44403c" stroke-width="1" />
+    <text x="26" y="248" fill="#7dd3fc" font-size="9" font-weight="800" font-family="system-ui, sans-serif" letter-spacing="0.8">
+      SCRIPTURE &amp; CATECHISM SOURCE
+    </text>
+    <text id="cmd-source" x="26" y="266" fill="#e2e8f0" font-size="10.4" font-family="system-ui, sans-serif">
+      Exodus 20:2&ndash;6 &bull; CCC 2084&ndash;2141 (Augustinian Order)
+    </text>
+    <text x="26" y="281" fill="#94a3b8" font-size="9" font-family="system-ui, sans-serif">
+      Catholic numbering follows St Augustine &amp; Deut 5.
+    </text>
+
+    <!-- Prev / Next Commandment Controls -->
+    <g transform="translate(16, 304)" font-family="system-ui, sans-serif" font-weight="800">
+      <g id="btn-prev-cmd" cursor="pointer" role="button" tabindex="0" aria-label="Previous Commandment">
+        <rect x="0" y="0" width="96" height="30" rx="6" fill="#292524" stroke="#57534e" stroke-width="1.2" />
+        <text x="48" y="19" text-anchor="middle" fill="#e2e8f0" font-size="10.2">&larr; Previous</text>
+      </g>
+      <rect x="106" y="0" width="102" height="30" rx="6" fill="#0c0a09" stroke="#ca8a04" stroke-opacity="0.5" stroke-width="1" />
+      <text id="cmd-counter" x="157" y="19" text-anchor="middle" fill="#fef08a" font-size="10.2">1 of 10</text>
+      <g id="btn-next-cmd" transform="translate(218, 0)" cursor="pointer" role="button" tabindex="0" aria-label="Next Commandment">
+        <rect x="0" y="0" width="96" height="30" rx="6" fill="#292524" stroke="#eab308" stroke-width="1.2" />
+        <text x="48" y="19" text-anchor="middle" fill="#fef08a" font-size="10.2">Next &rarr;</text>
+      </g>
     </g>
-    <g id="tablet-tab-2" cursor="pointer">
-      <rect x="395" y="5" width="185" height="24" rx="12" fill="transparent" />
-      <text x="445" y="21" fill="#cbd5e1" font-size="11" font-weight="bold" font-family="sans-serif">Tablet II: Neighbour (IV - X)</text>
+  </g>
+
+  <!-- Preserved Bottom Interactive Tablet Selector (Compatible with Gesture Invariant Tests) -->
+  <g id="tablet-selector-container" transform="translate(0, 424)">
+    <rect x="210" y="5" width="380" height="26" rx="13" fill="#1c1917" stroke="#57534e" stroke-width="1.8" />
+
+    <g id="tablet-tab-1" cursor="pointer" role="button" tabindex="0" aria-label="Select Tablet 1: Love of God">
+      <rect x="210" y="5" width="190" height="26" rx="13" fill="transparent" />
+      <text x="275" y="22" fill="#fef08a" font-size="10.8" font-weight="bold" font-family="system-ui, sans-serif">Tablet I: God (I&ndash;III)</text>
+    </g>
+    <g id="tablet-tab-2" cursor="pointer" role="button" tabindex="0" aria-label="Select Tablet 2: Love of Neighbour">
+      <rect x="400" y="5" width="190" height="26" rx="13" fill="transparent" />
+      <text x="430" y="22" fill="#cbd5e1" font-size="10.8" font-weight="bold" font-family="system-ui, sans-serif">Tablet II: Neighbour (IV&ndash;X)</text>
     </g>
 
-    <!-- Draggable Knob -->
-    <g id="tablet-toggle-knob" cursor="ew-resize" transform="translate(260, 17)">
-      <circle cx="0" cy="0" r="14" fill="#facc15" stroke="#ca8a04" stroke-width="2" filter="url(#soft-glow-sinai)" />
-      <circle cx="0" cy="0" r="6" fill="#451a03" />
+    <g id="tablet-toggle-knob" cursor="ew-resize" transform="translate(260, 18)">
+      <circle cx="0" cy="0" r="13" fill="#facc15" stroke="#ca8a04" stroke-width="2" filter="url(#soft-glow-sinai)" />
+      <circle cx="0" cy="0" r="5.5" fill="#451a03" />
     </g>
   </g>
 </svg>

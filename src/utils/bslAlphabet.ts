@@ -8,6 +8,8 @@
  * Complete 3D skeletal target coordinates for the BSL two-handed manual alphabet (A–Z).
  */
 
+import type { BslAnatomicalLandmark } from './bslAnatomy';
+
 export interface Point3D {
   x: number;
   y: number;
@@ -181,6 +183,7 @@ export interface BslHandPose {
   classifier?: BslClassifierPredicate;
   aspect?: BslAspect;
   buoy?: BslBuoy;
+  anchor?: BslAnatomicalLandmark;
 }
 
 // Fixed anatomical non-dominant base hand coordinates (The "Paper" for BANZSL fingerspelling)

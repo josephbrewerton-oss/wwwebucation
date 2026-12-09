@@ -1,58 +1,116 @@
 ;; Cartridge: The Nicene & Apostles' Creed: Credo in Unum Deum (nicene-creed)
 ;; Stage: CATHOLIC LIFE | Mode: Slide | Skills: declarative-gestures
-;; Remix: vars=[creedGlow, creedArticle] | checkpoints=2 | zero-js .astb compatible
+;; Remix: vars=[creedClause, creedArticle, creedGlow] | checkpoints=3 | zero-js .astb compatible
 (:scene :id "nicene-creed" :type "Slide" :oak-id "OAK-KS3-RE-014" :oak-unit "ks3-re-catholic-creed-profession-faith" :title "The Nicene & Apostles' Creed: Credo in Unum Deum" :stage "CATHOLIC LIFE" :duration 28.0
   (:vars (
+    (:var :name "creedClause" :val 1 :min 1 :max 6 :step 1 :label "Creed Clause (1: Father, 2: Homoousios, 3: Paschal, 4: Spirit, 5: Four Marks, 6: Eternal Life)")
+    (:var :name "creedArticle" :val 1.0 :min 1.0 :max 3.0 :step 1.0 :label "Trinitarian Article (1: Father, 2: Son, 3: Holy Spirit)")
     (:var :name "creedGlow" :val 1.0 :min 0.2 :max 2.0 :step 0.1 :label "Divine Light of Faith")
-    (:var :name "creedArticle" :val 1.0 :min 1.0 :max 3.0 :step 1.0 :label "Creed Article (1: Father, 2: Son, 3: Holy Spirit)")
   ))
 
   (:inputs (
+    (:slider :var "creedClause" :label "Creed Clause (1–6)" :min 1 :max 6 :step 1)
+    (:slider :var "creedArticle" :label "Trinitarian Article (1–3)" :min 1.0 :max 3.0 :step 1.0)
     (:slider :var "creedGlow" :label "Light of Faith" :min 0.2 :max 2.0 :step 0.1)
-    (:slider :var "creedArticle" :label "Creed Article" :min 1.0 :max 3.0 :step 1.0)
   ))
 
   (:gestures (
     (:draggable :target "#creed-trinity-slider" :axis "x" :min 175 :max 585 :var "creedArticle")
-    (:clickable :target "#creed-tab-1" :tone "523.25" (:seq (:set-var "creedArticle" :val 1) (:action "seek-if-paused" :t 0.00)))
-    (:clickable :target "#creed-tab-2" :tone "659.25" (:seq (:set-var "creedArticle" :val 2) (:action "seek-if-paused" :t 0.45)))
-    (:clickable :target "#creed-tab-3" :tone "783.99" (:seq (:set-var "creedArticle" :val 3) (:action "seek-if-paused" :t 0.88)))
+    (:clickable :target "#creed-tab-1" :tone "523.25" (:seq (:set-var "creedArticle" :val 1) (:set-var "creedClause" :val 1) (:action "seek-if-paused" :t 0.00)))
+    (:clickable :target "#creed-tab-2" :tone "659.25" (:seq (:set-var "creedArticle" :val 2) (:set-var "creedClause" :val 2) (:action "seek-if-paused" :t 0.45)))
+    (:clickable :target "#creed-tab-3" :tone "783.99" (:seq (:set-var "creedArticle" :val 3) (:set-var "creedClause" :val 4) (:action "seek-if-paused" :t 0.88)))
+    (:clickable :target "#father-creation-panel" :tone "523.25" (:seq (:set-var "creedArticle" :val 1) (:set-var "creedClause" :val 1)))
+    (:clickable :target "#son-redemption-panel" :tone "659.25" (:seq (:set-var "creedArticle" :val 2) (:set-var "creedClause" :val 2)))
+    (:clickable :target "#spirit-church-panel" :tone "783.99" (:seq (:set-var "creedArticle" :val 3) (:set-var "creedClause" :val 5)))
+    (:clickable :target "#clause-btn-1" :tone "440" (:seq (:set-var "creedClause" :val 1) (:set-var "creedArticle" :val 1)))
+    (:clickable :target "#clause-btn-2" :tone "493.88" (:seq (:set-var "creedClause" :val 2) (:set-var "creedArticle" :val 2)))
+    (:clickable :target "#clause-btn-3" :tone "523.25" (:seq (:set-var "creedClause" :val 3) (:set-var "creedArticle" :val 2)))
+    (:clickable :target "#clause-btn-4" :tone "587.33" (:seq (:set-var "creedClause" :val 4) (:set-var "creedArticle" :val 3)))
+    (:clickable :target "#clause-btn-5" :tone "659.25" (:seq (:set-var "creedClause" :val 5) (:set-var "creedArticle" :val 3)))
+    (:clickable :target "#clause-btn-6" :tone "783.99" (:seq (:set-var "creedClause" :val 6) (:set-var "creedArticle" :val 3)))
+    (:key :code "ArrowRight" :step-var "creedClause" :delta 1 :min 1 :max 6)
+    (:key :code "ArrowLeft" :step-var "creedClause" :delta -1 :min 1 :max 6)
   ))
 
   (:subtitles (
-    (:start 0.00 :end 0.20 :en "The Creed (from Latin 'Credo' — 'I believe') is the foundational summary of Catholic apostolic faith." :es "El Credo (del latín 'Credo' — 'Creo') es el resumen fundamental de la fe apostólica católica." :la "Symbolum Fidei seu Credo est compendium fundamentale fidei apostolicae catholicae.")
-    (:start 0.20 :end 0.45 :en "First: We profess God the Father Almighty, Creator of heaven and earth, of all things visible and invisible." :es "Primero: Profesamos a Dios Padre Todopoderoso, Creador del cielo y de la tierra, de lo visible e invisible." :la "Credo in unum Deum, Patrem omnipotentem, factorem caeli et terrae, visibilium omnium et invisibilium.")
-    (:start 0.45 :end 0.70 :en "Second: We profess Jesus Christ, Only-Begotten Son of God, Light from Light, True God from True God, consubstantial with the Father." :es "Segundo: Profesamos a Jesucristo, Hijo único de Dios, Dios de Dios, Luz de Luz, consustancial al Padre." :la "Et in unum Dominum Iesum Christum, Filium Dei unigenitum, Deum de Deo, Lumen de Lumine, consubstantialem Patri.")
-    (:start 0.70 :end 0.88 :en "For us and for our salvation He came down from heaven, was incarnate of the Virgin Mary, and rose on the third day." :es "Por nosotros y por nuestra salvación bajó del cielo, se encarnó de María la Virgen y resucitó al tercer día." :la "Qui propter nos homines et propter nostram salutem descendit de caelis et incarnatus est de Spiritu Sancto.")
-    (:start 0.88 :end 1.00 :en "Third: We profess the Holy Spirit, the Lord, the Giver of Life, and One Holy Catholic and Apostolic Church." :es "Tercero: Profesamos al Espíritu Santo, Señor y dador de vida, y una sola Iglesia Católica y Apostólica." :la "Et in Spiritum Sanctum, Dominum et vivificantem, et unam, sanctam, catholicam et apostolicam Ecclesiam.")
+    (:start 0.00 :end 0.18 :en "The Creed (from Latin 'Credo' — 'I believe') is the foundational summary of Catholic apostolic faith, expanding the ancient Roman Apostles' Creed at Nicaea (AD 325) and Constantinople (AD 381)." :es "El Credo (del latín 'Credo' — 'Creo') resume la fe apostólica católica, definido en Nicea (325) y Constantinopla (381)." :la "Symbolum Fidei seu Credo est compendium fundamentale fidei apostolicae catholicae.")
+    (:start 0.18 :end 0.36 :en "First Article: We profess one God, the Father Almighty, Maker of heaven and earth, of all things visible and invisible." :es "Primero: Profesamos a Dios Padre Todopoderoso, Creador del cielo y de la tierra, de todo lo visible e invisible." :la "Credo in unum Deum, Patrem omnipotentem, factorem caeli et terrae, visibilium omnium et invisibilium.")
+    (:start 0.36 :end 0.56 :en "Second Article: We profess Jesus Christ, Only-Begotten Son, Light from Light, True God from True God, consubstantial (Homoousios) with the Father." :es "Segundo: Profesamos a Jesucristo, Hijo único de Dios, Luz de Luz, Dios verdadero de Dios verdadero, consustancial al Padre." :la "Et in unum Dominum Iesum Christum, Filium Dei unigenitum, Lumen de Lumine, consubstantialem Patri.")
+    (:start 0.56 :end 0.74 :en "For us and for our salvation He came down from heaven, was incarnate of the Virgin Mary, suffered under Pontius Pilate, and rose on the third day." :es "Por nosotros y por nuestra salvación bajó del cielo, se encarnó de la Virgen María y resucitó al tercer día." :la "Qui propter nos homines et propter nostram salutem descendit de caelis et incarnatus est de Spiritu Sancto.")
+    (:start 0.74 :end 0.90 :en "Third Article: We profess the Holy Spirit, the Lord and Giver of Life, and the Four Marks of the Church: One, Holy, Catholic, and Apostolic." :es "Tercero: Profesamos al Espíritu Santo, Señor y dador de vida, y las cuatro notas de la Iglesia: Una, Santa, Católica y Apostólica." :la "Et in Spiritum Sanctum, Dominum et vivificantem, et unam, sanctam, catholicam et apostolicam Ecclesiam.")
+    (:start 0.90 :end 1.00 :en "We confess one Baptism for the forgiveness of sins and look forward to the resurrection of the dead and the life of the world to come. Amen." :es "Confesamos un solo Bautismo para el perdón de los pecados y esperamos la resurrección de los muertos y la vida eterna. Amén." :la "Confiteor unum baptisma in remissionem peccatorum, et exspecto resurrectionem mortuorum, et vitam venturi saeculi. Amen.")
   ))
 
   (:keyframes (
-    (:t 0.00 :title "1. Credo in Unum Deum (I Believe)" :rule "Credo: The solemn baptismal profession of faith handed down from the Apostles.")
-    (:t 0.20 :title "2. First Article: God the Father Almighty" :rule "Deus Pater: Creator of all things visible and invisible in heaven and earth.")
-    (:t 0.45 :title "3. Second Article: Jesus Christ Consubstantial" :rule "Homoousios: True God from True God, begotten not made, incarnate for our redemption.")
-    (:t 0.70 :title "4. The Paschal Mystery & Resurrection" :rule "Crucifixus & Resurrexit: Suffering under Pontius Pilate, rising in glory to judge living and dead.")
-    (:t 0.88 :title "5. Third Article: Holy Spirit & One Holy Catholic Church" :rule "Spiritus Sanctus: The Lord and Giver of Life, speaking through prophets, sanctifying the Church.")
+    (:t 0.00 :title "1. Credo in Unum Deum (God the Father)" :rule "Deus Pater: Creator of all things visible (cosmos) and invisible (angels & souls).")
+    (:t 0.25 :title "2. Jesus Christ: Homoousios (Nicaea AD 325)" :rule "Consubstantial: True God from True God, begotten not made, defending Christ's full divinity.")
+    (:t 0.50 :title "3. Incarnation & Paschal Mystery" :rule "Incarnatus & Resurrexit: Born of the Virgin Mary, crucified under Pilate, risen on the third day.")
+    (:t 0.72 :title "4. Holy Spirit & The Four Marks (AD 381)" :rule "Una, Sancta, Catholica, Apostolica: Unity, holiness, universality, and apostolic succession.")
+    (:t 0.90 :title "5. Baptism, Resurrection & Eternal Life" :rule "Resurrectio Mortuorum: One Baptism for forgiveness of sins and eternal communion with God.")
   ))
 
   (:interactive (
-    (:checkpoint :t 0.35
-      :prompt "What does the Latin word 'Credo' mean when we stand to profess our Catholic faith at Mass?"
-      :options ("I believe / I entrust my whole heart and intellect to God" "I hope for good fortune in earthly life" "A historical narrative of ancient Roman law" "A suggestion of personal opinions")
+    (:checkpoint :t 0.30
+      :prompt "What does the Latin word 'Credo' mean when we stand to profess our Catholic faith at Sunday Mass?"
+      :options ("I believe — entrusting my whole heart, mind, and will to God" "I hope for good fortune in earthly life" "A historical narrative of ancient Roman law" "A list of optional personal opinions")
       :answer 0
-      :explanation "'Credo' means 'I believe' — expressing not mere intellectual agreement, but the total surrender of heart, mind, and will in covenant with the Living God.")
-    (:checkpoint :t 0.75
+      :explanation "'Credo' means 'I believe' — expressing not mere intellectual agreement, but the personal surrender of heart, intellect, and life in covenant with the Living God (CCC 176).")
+    (:checkpoint :t 0.60
       :prompt "What Greek term did the Council of Nicaea (AD 325) proclaim to define that Jesus is of the exact same divine substance as the Father?"
       :options ("Homoousios (Consubstantial / Of one Being with the Father)" "Homoiousios (Of similar substance)" "Anomoios (Different substance)" "Ktistos (Created being)")
       :answer 0
       :explanation "The Council of Nicaea defended the full divinity of Christ using 'Homoousios' (Consubstantial), translated in the Creed as 'consubstantial with the Father' against the Arian heresy.")
+    (:checkpoint :t 0.85
+      :prompt "What are the Four Marks of the Church professed in the Nicene-Constantinopolitan Creed (CCC 811)?"
+      :options ("One, Holy, Catholic (universal), and Apostolic" "Ancient, European, Monastic, and Liturgical" "Visible, Invisible, Temporal, and Eternal" "Faith, Hope, Charity, and Prudence")
+      :answer 0
+      :explanation "The Church is One (united in faith, sacraments, and communion), Holy (sanctified by Christ and the Spirit), Catholic (universal, for all peoples and times), and Apostolic (built on the foundation of the Apostles).")
   ))
 
   (:bindings (
-    (:target "#trinity-halo" :attr "opacity" :expr "(* (+ 0.35 (* 0.35 (sin (* t 6.28)))) (or creedGlow 1.0))")
-    (:target "#creed-trinity-slider" :attr "transform" :expr "(str 'translate(' (cond (creedArticle (+ 175 (* (- creedArticle 1) 205))) ((< t 0.35) 175) ((< t 0.75) 380) (else 585)) ', 17)')")
-    (:target "#father-creation-panel" :attr "opacity" :expr "(if (or (= creedArticle 1) (and (not creedArticle) (< t 0.35))) 1.0 0.4)")
-    (:target "#son-redemption-panel" :attr "opacity" :expr "(if (or (= creedArticle 2) (and (not creedArticle) (>= t 0.35) (< t 0.75))) 1.0 0.4)")
-    (:target "#spirit-church-panel" :attr "opacity" :expr "(if (or (= creedArticle 3) (and (not creedArticle) (>= t 0.75))) 1.0 0.4)")
+    ;; Trinitarian Panels & Preserved Bottom Slider
+    (:target "#trinity-halo" :attr "opacity" :expr "(* (+ 0.35 (* 0.30 (sin (* t 6.28)))) (or creedGlow 1.0))")
+    (:target "#creed-trinity-slider" :attr "transform" :expr "(str 'translate(' (cond ((= (round (or creedArticle 1)) 1) 175) ((= (round (or creedArticle 1)) 2) 380) (else 585)) ', 18)')")
+    (:target "#father-creation-panel" :attr "opacity" :expr "(if (= (round (or creedArticle 1)) 1) 1.0 0.55)")
+    (:target "#son-redemption-panel" :attr "opacity" :expr "(if (= (round (or creedArticle 1)) 2) 1.0 0.55)")
+    (:target "#spirit-church-panel" :attr "opacity" :expr "(if (= (round (or creedArticle 1)) 3) 1.0 0.55)")
+    (:target "#father-ring" :attr "stroke-width" :expr "(if (= (round (or creedArticle 1)) 1) 3.4 1.6)")
+    (:target "#son-ring" :attr "stroke-width" :expr "(if (= (round (or creedArticle 1)) 2) 3.4 1.6)")
+    (:target "#spirit-ring" :attr "stroke-width" :expr "(if (= (round (or creedArticle 1)) 3) 3.4 1.6)")
+
+    ;; 6 Clause Tab Highlights
+    (:target "#clause-bg-1" :attr "fill" :expr "(if (= (round (or creedClause 1)) 1) '#1e3a8a' '#0f172a')")
+    (:target "#clause-bg-1" :attr "stroke" :expr "(if (= (round (or creedClause 1)) 1) '#60a5fa' '#334155')")
+    (:target "#clause-bg-2" :attr "fill" :expr "(if (= (round (or creedClause 1)) 2) '#713f12' '#0f172a')")
+    (:target "#clause-bg-2" :attr "stroke" :expr "(if (= (round (or creedClause 1)) 2) '#fde047' '#334155')")
+    (:target "#clause-bg-3" :attr "fill" :expr "(if (= (round (or creedClause 1)) 3) '#7c2d12' '#0f172a')")
+    (:target "#clause-bg-3" :attr "stroke" :expr "(if (= (round (or creedClause 1)) 3) '#fb923c' '#334155')")
+    (:target "#clause-bg-4" :attr "fill" :expr "(if (= (round (or creedClause 1)) 4) '#7f1d1d' '#0f172a')")
+    (:target "#clause-bg-4" :attr "stroke" :expr "(if (= (round (or creedClause 1)) 4) '#f87171' '#334155')")
+    (:target "#clause-bg-5" :attr "fill" :expr "(if (= (round (or creedClause 1)) 5) '#064e3b' '#0f172a')")
+    (:target "#clause-bg-5" :attr "stroke" :expr "(if (= (round (or creedClause 1)) 5) '#34d399' '#334155')")
+    (:target "#clause-bg-6" :attr "fill" :expr "(if (= (round (or creedClause 1)) 6) '#312e81' '#0f172a')")
+    (:target "#clause-bg-6" :attr "stroke" :expr "(if (= (round (or creedClause 1)) 6) '#a5b4fc' '#334155')")
+
+    ;; Live 6-Clause Inspector Text
+    (:target "#creed-clause-kicker" :attr "textContent" :expr "(cond ((= (round (or creedClause 1)) 1) 'CLAUSE 1 OF 6 • ARTICLE I (GOD THE FATHER)') ((= (round (or creedClause 1)) 2) 'CLAUSE 2 OF 6 • ARTICLE II (THE DIVINE SON — NICAEA 325)') ((= (round (or creedClause 1)) 3) 'CLAUSE 3 OF 6 • ARTICLE II (INCARNATION & PASCHAL MYSTERY)') ((= (round (or creedClause 1)) 4) 'CLAUSE 4 OF 6 • ARTICLE III (HOLY SPIRIT — CONSTANTINOPLE 381)') ((= (round (or creedClause 1)) 5) 'CLAUSE 5 OF 6 • ARTICLE III (THE FOUR MARKS OF THE CHURCH)') (else 'CLAUSE 6 OF 6 • ARTICLE III (BAPTISM & LIFE EVERLASTING)'))")
+
+    (:target "#creed-clause-title" :attr "textContent" :expr "(cond ((= (round (or creedClause 1)) 1) 'God the Father Almighty, Maker of Heaven & Earth') ((= (round (or creedClause 1)) 2) 'Jesus Christ: Consubstantial with the Father') ((= (round (or creedClause 1)) 3) 'Incarnate, Crucified, Risen & Ascended Lord') ((= (round (or creedClause 1)) 4) 'The Holy Spirit, the Lord and Giver of Life') ((= (round (or creedClause 1)) 5) 'One, Holy, Catholic, and Apostolic Church') (else 'One Baptism, Resurrection & Life Everlasting'))")
+
+    (:target "#creed-english" :attr "textContent" :expr "(cond ((= (round (or creedClause 1)) 1) 'I believe in one God, the Father almighty, maker of heaven and earth,') ((= (round (or creedClause 1)) 2) 'God from God, Light from Light, true God from true God, begotten,') ((= (round (or creedClause 1)) 3) 'By the Holy Spirit was incarnate of the Virgin Mary and became man;') ((= (round (or creedClause 1)) 4) 'I believe in the Holy Spirit, the Lord, the giver of life, who proceeds') ((= (round (or creedClause 1)) 5) 'I believe in one, holy, catholic and apostolic Church — united in Christ') (else 'I confess one Baptism for the forgiveness of sins and look forward to'))")
+
+    (:target "#creed-english-2" :attr "textContent" :expr "(cond ((= (round (or creedClause 1)) 1) 'of all things visible and invisible.') ((= (round (or creedClause 1)) 2) 'not made, consubstantial (Homoousios) with the Father.') ((= (round (or creedClause 1)) 3) 'crucified under Pontius Pilate, He rose again on the third day.') ((= (round (or creedClause 1)) 4) 'from the Father and the Son, adored and glorified with Them.') ((= (round (or creedClause 1)) 5) 'through faith, the Sacraments, and the successors of the Apostles.') (else 'the resurrection of the dead and the life of the world to come. Amen.'))")
+
+    (:target "#creed-latin" :attr "textContent" :expr "(cond ((= (round (or creedClause 1)) 1) 'Latin: Credo in unum Deum, Patrem omnipotentem, factorem caeli et terrae.') ((= (round (or creedClause 1)) 2) 'Latin: Deum de Deo, Lumen de Lumine, genitum non factum, consubstantialem Patri.') ((= (round (or creedClause 1)) 3) 'Latin: Et incarnatus est... crucifixus etiam pro nobis... et resurrexit tertia die.') ((= (round (or creedClause 1)) 4) 'Latin: Et in Spiritum Sanctum, Dominum et vivificantem, qui ex Patre Filioque procedit.') ((= (round (or creedClause 1)) 5) 'Latin: Et unam, sanctam, catholicam et apostolicam Ecclesiam.') (else 'Latin: Confiteor unum baptisma... et exspecto resurrectionem mortuorum. Amen.'))")
+
+    (:target "#creed-meaning" :attr "textContent" :expr "(cond ((= (round (or creedClause 1)) 1) 'Creation ex nihilo: God lovingly creates both the material cosmos and invisible angels.') ((= (round (or creedClause 1)) 2) 'Refutes Arianism: Jesus is not a creature, but eternally one divine Being with the Father.') ((= (round (or creedClause 1)) 3) 'We bow deeply at the Incarnation at Mass; Christ enters history to save us from sin and death.') ((= (round (or creedClause 1)) 4) 'Affirms the full divinity of the Third Person of the Trinity, who spoke through the prophets.') ((= (round (or creedClause 1)) 5) 'One (unity), Holy (sanctified by Christ), Catholic (universal), Apostolic (built on Peter & the Twelve).') (else 'Our bodies and souls are destined for glorified eternal communion with the Blessed Trinity.'))")
+
+    (:target "#creed-ccc" :attr "textContent" :expr "(cond ((= (round (or creedClause 1)) 1) 'Source: Genesis 1:1 • CCC 198–354') ((= (round (or creedClause 1)) 2) 'Source: John 1:1–3 • Council of Nicaea (AD 325) • CCC 465') ((= (round (or creedClause 1)) 3) 'Source: Philippians 2:6–11 • 1 Cor 15:3–4 • CCC 456–655') ((= (round (or creedClause 1)) 4) 'Source: John 15:26 • Council of Constantinople (AD 381) • CCC 683–747') ((= (round (or creedClause 1)) 5) 'Source: Ephesians 4:4–6 • Matthew 16:18 • CCC 811–870') (else 'Source: Romans 6:3–5 • Revelation 21:1–5 • CCC 977–1060'))")
+
+    (:target "#creed-council-1" :attr "textContent" :expr "(cond ((= (round (or creedClause 1)) 1) 'Nicene Creed (AD 325 / 381)') ((= (round (or creedClause 1)) 2) 'First Council of Nicaea (AD 325)') ((= (round (or creedClause 1)) 3) 'Liturgical Bow at Mass') ((= (round (or creedClause 1)) 4) 'Council of Constantinople (AD 381)') ((= (round (or creedClause 1)) 5) 'The Four Marks (CCC 811)') (else 'Christian Hope & Amen'))")
+
+    (:target "#creed-council-2" :attr "textContent" :expr "(cond ((= (round (or creedClause 1)) 1) 'Adds visible and invisible to teach') ((= (round (or creedClause 1)) 2) 'Over 300 Bishops gathered to proclaim') ((= (round (or creedClause 1)) 3) 'At and by the Holy Spirit was incarnate,') ((= (round (or creedClause 1)) 4) 'Expanded the 3rd Article to affirm the') ((= (round (or creedClause 1)) 5) 'Every mark flows from Christ Himself:') (else 'Amen means So be it — our firm yes'))")
+
+    (:target "#creed-council-3" :attr "textContent" :expr "(cond ((= (round (or creedClause 1)) 1) 'God created both matter and spirit.') ((= (round (or creedClause 1)) 2) 'Homoousios against Arianism.') ((= (round (or creedClause 1)) 3) 'we bow (or kneel on Christmas & Annunciation).') ((= (round (or creedClause 1)) 4) 'Holy Spirits full equality in the Trinity.') ((= (round (or creedClause 1)) 5) 'One, Holy, Catholic, and Apostolic.') (else 'to Gods faithful covenant forever.'))")
   ))
 )

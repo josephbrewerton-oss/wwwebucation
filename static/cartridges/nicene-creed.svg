@@ -1,163 +1,206 @@
-<svg viewBox="0 0 800 480" xmlns="http://www.w3.org/2000/svg">
+<svg viewBox="0 0 800 480" width="100%" height="100%" xmlns="http://www.w3.org/2000/svg">
   <defs>
-    <!-- Trinitarian Sky Gradient -->
-    <radialGradient id="creed-sky" cx="50%" cy="35%" r="75%">
+    <radialGradient id="creed-sky" cx="45%" cy="35%" r="75%">
       <stop offset="0%" stop-color="#1e1b4b" />
-      <stop offset="50%" stop-color="#0f172a" />
+      <stop offset="55%" stop-color="#0f172a" />
       <stop offset="100%" stop-color="#020617" />
     </radialGradient>
-
-    <!-- Divine Golden Light -->
     <radialGradient id="trinity-gold-glow" cx="50%" cy="50%" r="50%">
-      <stop offset="0%" stop-color="rgba(254, 240, 138, 0.95)" />
-      <stop offset="40%" stop-color="rgba(245, 158, 11, 0.6)" />
-      <stop offset="100%" stop-color="rgba(180, 83, 9, 0)" />
+      <stop offset="0%" stop-color="#fef08a" stop-opacity="0.9" />
+      <stop offset="45%" stop-color="#f59e0b" stop-opacity="0.45" />
+      <stop offset="100%" stop-color="#b45309" stop-opacity="0" />
     </radialGradient>
-
-    <!-- Dove Spirit White Nimbus -->
     <radialGradient id="spirit-nimbus" cx="50%" cy="50%" r="50%">
-      <stop offset="0%" stop-color="rgba(255, 255, 255, 0.95)" />
-      <stop offset="50%" stop-color="rgba(191, 219, 254, 0.5)" />
-      <stop offset="100%" stop-color="rgba(30, 58, 138, 0)" />
+      <stop offset="0%" stop-color="#ffffff" stop-opacity="0.92" />
+      <stop offset="50%" stop-color="#bfdbfe" stop-opacity="0.45" />
+      <stop offset="100%" stop-color="#1e3a8a" stop-opacity="0" />
     </radialGradient>
-
-    <!-- Cross Gold Gradient -->
     <linearGradient id="creed-cross-grad" x1="0%" y1="0%" x2="100%" y2="100%">
       <stop offset="0%" stop-color="#fef08a" />
       <stop offset="50%" stop-color="#facc15" />
       <stop offset="100%" stop-color="#ca8a04" />
     </linearGradient>
-
     <filter id="soft-glow-creed" x="-25%" y="-25%" width="150%" height="150%">
-      <feGaussianBlur stdDeviation="4" result="blur" />
+      <feGaussianBlur stdDeviation="3.5" result="blur" />
       <feComposite in="SourceGraphic" in2="blur" operator="over" />
     </filter>
   </defs>
 
-  <!-- Background Canvas -->
+  <!-- Deep Trinitarian Night Sky -->
   <rect width="800" height="480" fill="url(#creed-sky)" />
 
-  <!-- Heavenly Radiance Lines -->
-  <g opacity="0.3">
-    <line x1="400" y1="120" x2="80" y2="40" stroke="#facc15" stroke-width="1.5" />
-    <line x1="400" y1="120" x2="200" y2="15" stroke="#facc15" stroke-width="1.5" />
-    <line x1="400" y1="120" x2="600" y2="15" stroke="#facc15" stroke-width="1.5" />
-    <line x1="400" y1="120" x2="720" y2="40" stroke="#facc15" stroke-width="1.5" />
-  </g>
-
-  <!-- LEFT: The Father & Creation -->
-  <g id="father-creation-panel" transform="translate(170, 220)">
-    <circle cx="0" cy="0" r="70" fill="#090d16" stroke="#3b82f6" stroke-width="2" opacity="0.8" />
-    
-    <!-- Hand of the Creator / Sun and Moon Cosmos -->
-    <circle cx="0" cy="-10" r="32" fill="#1e3a8a" stroke="#60a5fa" stroke-width="1.5" />
-    <!-- Radiant Golden Sun -->
-    <circle cx="-10" cy="-18" r="10" fill="#facc15" filter="url(#soft-glow-creed)" />
-    <!-- Crescent Silver Moon -->
-    <path d="M 12,-16 A 8,8 0 0 1 18,-6 A 11,11 0 0 0 12,-16 Z" fill="#e2e8f0" />
-    <!-- Mountain and Ocean Horizon -->
-    <path d="M -28,12 L -12,-4 L 4,8 L 18,-1 L 28,12 Z" fill="#047857" stroke="#10b981" stroke-width="1" />
-    <path d="M -30,12 Q 0,22 30,12 L 30,22 L -30,22 Z" fill="#0284c7" />
-
-    <text x="0" y="80" text-anchor="middle" fill="#93c5fd" font-size="12" font-weight="bold" font-family="sans-serif">
-      1. God the Father
+  <!-- Top Header Ribbon -->
+  <g transform="translate(22, 12)">
+    <rect x="0" y="0" width="756" height="32" rx="8" fill="#0b1222" stroke="#ca8a04" stroke-opacity="0.55" stroke-width="1.3" />
+    <text x="16" y="21" fill="#fef08a" font-size="13" font-weight="800" font-family="Georgia, serif" letter-spacing="0.8">
+      CREDO IN UNUM DEUM &bull; NICENE-CONSTANTINOPOLITAN CREED (AD 325 / 381)
     </text>
-    <text x="0" y="96" text-anchor="middle" fill="#cbd5e1" font-size="9.5" font-family="sans-serif">
-      Creator of Heaven &amp; Earth
+    <text x="740" y="20" text-anchor="end" fill="#94a3b8" font-size="9.5" font-weight="700" font-family="system-ui, sans-serif">
+      CLICK ANY ARTICLE OR MARK OF THE CHURCH
     </text>
   </g>
 
-  <!-- CENTER: The Son & Redemption (Crux Gloriosa & Resurrectio) -->
-  <g id="son-redemption-panel" transform="translate(400, 180)">
-    <!-- Expanding Trinitarian Halo -->
-    <circle id="trinity-halo" cx="0" cy="0" r="55" fill="url(#trinity-gold-glow)" opacity="0.6" filter="url(#soft-glow-creed)" />
+  <!-- TOP ROW: Three Trinitarian Visual Medallions (Father / Son / Spirit & Four Marks) -->
+  <!-- 1. Father & Creation -->
+  <g id="father-creation-panel" transform="translate(135, 134)" cursor="pointer" role="button" tabindex="0" aria-label="Article 1: God the Father"
+     data-pedagogical="First Article (God the Father Almighty): Creator of all things visible (material cosmos) and invisible (angels and human souls).">
+    <circle id="father-ring" cx="0" cy="0" r="56" fill="#090d16" stroke="#3b82f6" stroke-width="2.5" />
+    <circle cx="0" cy="-10" r="26" fill="#1e3a8a" stroke="#60a5fa" stroke-width="1.4" />
+    <circle cx="-9" cy="-16" r="8" fill="#facc15" filter="url(#soft-glow-creed)" />
+    <path d="M 10,-14 A 7,7 0 0 1 15,-5 A 9,9 0 0 0 10,-14 Z" fill="#e2e8f0" />
+    <path d="M -22,8 L -10,-4 L 4,5 L 15,-2 L 22,8 Z" fill="#047857" stroke="#10b981" stroke-width="0.9" />
+    <path d="M -24,8 Q 0,16 24,8 L 24,16 L -24,16 Z" fill="#0284c7" />
+    <text x="0" y="34" text-anchor="middle" fill="#93c5fd" font-size="9.5" font-weight="800" font-family="system-ui, sans-serif">I. THE FATHER</text>
+    <text x="0" y="45" text-anchor="middle" fill="#cbd5e1" font-size="7.5" font-family="system-ui, sans-serif">Creator of All</text>
+  </g>
 
-    <!-- Glorified Cross of the Resurrection -->
-    <g id="resurrection-cross-node" cursor="grab">
-      <!-- Vertical Beam -->
-      <rect x="-8" y="-70" width="16" height="120" rx="4" fill="url(#creed-cross-grad)" stroke="#a16207" stroke-width="2" filter="url(#soft-glow-creed)" />
-      <!-- Horizontal Beam -->
-      <rect x="-42" y="-45" width="84" height="16" rx="4" fill="url(#creed-cross-grad)" stroke="#a16207" stroke-width="2" />
-      
-      <!-- Crown of Glory Nimbus at Intersection -->
-      <circle cx="0" cy="-37" r="18" fill="none" stroke="#fef08a" stroke-width="2" stroke-dasharray="3 3" />
-
-      <!-- Alpha and Omega -->
-      <text id="alpha-omega-glow" x="-28" y="-28" text-anchor="middle" fill="#ffffff" font-size="14" font-weight="900" font-family="serif">Α</text>
-      <text x="28" y="-28" text-anchor="middle" fill="#ffffff" font-size="14" font-weight="900" font-family="serif">Ω</text>
+  <!-- 2. Jesus Christ, Consubstantial Son & Paschal Mystery -->
+  <g id="son-redemption-panel" transform="translate(400, 134)" cursor="pointer" role="button" tabindex="0" aria-label="Article 2: Jesus Christ"
+     data-pedagogical="Second Article (Jesus Christ, Only-Begotten Son): Defined at Nicaea (AD 325) as Homoousios (Consubstantial / True God from True God), Incarnate by the Spirit of the Virgin Mary, crucified and risen.">
+    <circle id="trinity-halo" cx="0" cy="-6" r="62" fill="url(#trinity-gold-glow)" opacity="0.55" filter="url(#soft-glow-creed)" />
+    <circle id="son-ring" cx="0" cy="0" r="58" fill="#090d16" stroke="#facc15" stroke-width="2" />
+    <g id="resurrection-cross-node" transform="translate(0, -4)">
+      <rect x="-5" y="-42" width="10" height="68" rx="3" fill="url(#creed-cross-grad)" stroke="#a16207" stroke-width="1.4" />
+      <rect x="-26" y="-27" width="52" height="10" rx="3" fill="url(#creed-cross-grad)" stroke="#a16207" stroke-width="1.4" />
+      <circle cx="0" cy="-22" r="12" fill="none" stroke="#fef08a" stroke-width="1.4" stroke-dasharray="2.5 2.5" />
+      <text id="alpha-omega-glow" x="-22" y="-32" text-anchor="middle" fill="#fef08a" font-size="11" font-weight="900" font-family="Georgia, serif">Α</text>
+      <text x="22" y="-32" text-anchor="middle" fill="#fef08a" font-size="11" font-weight="900" font-family="Georgia, serif">Ω</text>
     </g>
+    <text x="0" y="34" text-anchor="middle" fill="#fef08a" font-size="9.5" font-weight="800" font-family="system-ui, sans-serif">II. JESUS CHRIST</text>
+    <text x="0" y="45" text-anchor="middle" fill="#fde047" font-size="7.5" font-family="system-ui, sans-serif">Homoousios &bull; Risen</text>
+  </g>
 
-    <!-- Empty Tomb Arch with White Stone of Resurrection -->
-    <path d="M -50,60 C -50,25 50,25 50,60 Z" fill="#1e293b" stroke="#64748b" stroke-width="2" />
-    <path d="M -30,60 C -30,38 30,38 30,60 Z" fill="#020617" />
-    <!-- Rolled Back Stone -->
-    <circle cx="42" cy="52" r="16" fill="#475569" stroke="#94a3b8" stroke-width="1.5" />
+  <!-- 3. Holy Spirit & The Four Marks of the Church -->
+  <g id="spirit-church-panel" transform="translate(665, 134)" cursor="pointer" role="button" tabindex="0" aria-label="Article 3: Holy Spirit and Church"
+     data-pedagogical="Third Article (Holy Spirit &amp; The Church): Defined at Constantinople (AD 381). The Spirit is Lord and Giver of Life, sanctifying the One, Holy, Catholic, and Apostolic Church.">
+    <circle id="spirit-ring" cx="0" cy="0" r="56" fill="#090d16" stroke="#f59e0b" stroke-width="2" />
+    <circle cx="0" cy="-16" r="22" fill="url(#spirit-nimbus)" filter="url(#soft-glow-creed)" />
+    <path d="M 0,-28 C -9,-28 -17,-20 -22,-15 C -17,-13 -9,-16 -5,-16 L -8,-4 L 0,-9 L 8,-4 L 5,-16 C 9,-16 17,-13 22,-15 C 17,-20 9,-28 0,-28 Z" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.2" />
+    <!-- 4 Marks Mini-Shields -->
+    <g transform="translate(0, 14)" font-family="system-ui, sans-serif" font-weight="800" font-size="5.6">
+      <circle cx="-27" cy="0" r="8.5" fill="#1e3a8a" stroke="#60a5fa" stroke-width="1.2" />
+      <text x="-27" y="2" text-anchor="middle" fill="#ffffff">ONE</text>
+      <circle cx="-9" cy="0" r="8.5" fill="#991b1b" stroke="#f87171" stroke-width="1.2" />
+      <text x="-9" y="2" text-anchor="middle" fill="#ffffff">HOLY</text>
+      <circle cx="9" cy="0" r="8.5" fill="#15803d" stroke="#4ade80" stroke-width="1.2" />
+      <text x="9" y="2" text-anchor="middle" fill="#ffffff">CATH</text>
+      <circle cx="27" cy="0" r="8.5" fill="#b45309" stroke="#facc15" stroke-width="1.2" />
+      <text x="27" y="2" text-anchor="middle" fill="#ffffff">APOST</text>
+    </g>
+    <text x="0" y="34" text-anchor="middle" fill="#fdba74" font-size="9.5" font-weight="800" font-family="system-ui, sans-serif">III. HOLY SPIRIT</text>
+    <text x="0" y="45" text-anchor="middle" fill="#cbd5e1" font-size="7.5" font-family="system-ui, sans-serif">Four Marks &bull; Life</text>
+  </g>
 
-    <text x="0" y="85" text-anchor="middle" fill="#fef08a" font-size="13" font-weight="800" font-family="sans-serif">
-      2. Jesus Christ, Only Son
+  <!-- MIDDLE ROW: 6 Clickable Creed Clause Tabs (y=206..244) -->
+  <g transform="translate(22, 204)" font-family="system-ui, sans-serif" font-weight="800">
+    <g id="clause-btn-1" cursor="pointer" role="button" tabindex="0" aria-label="Clause 1: Father Almighty">
+      <rect id="clause-bg-1" x="0" y="0" width="121" height="34" rx="7" fill="#1e3a8a" stroke="#60a5fa" stroke-width="1.8" />
+      <text x="60.5" y="14.5" text-anchor="middle" fill="#f8fafc" font-size="9.6">1. Father Creator</text>
+      <text x="60.5" y="26.5" text-anchor="middle" fill="#93c5fd" font-size="7.8" font-weight="600">Visible &amp; Invisible</text>
+    </g>
+    <g id="clause-btn-2" transform="translate(127, 0)" cursor="pointer" role="button" tabindex="0" aria-label="Clause 2: Homoousios">
+      <rect id="clause-bg-2" x="0" y="0" width="121" height="34" rx="7" fill="#0f172a" stroke="#334155" stroke-width="1.2" />
+      <text x="60.5" y="14.5" text-anchor="middle" fill="#fef9c3" font-size="9.6">2. Consubstantial</text>
+      <text x="60.5" y="26.5" text-anchor="middle" fill="#fde047" font-size="7.8" font-weight="600">Nicaea AD 325</text>
+    </g>
+    <g id="clause-btn-3" transform="translate(254, 0)" cursor="pointer" role="button" tabindex="0" aria-label="Clause 3: Incarnation and Paschal Mystery">
+      <rect id="clause-bg-3" x="0" y="0" width="121" height="34" rx="7" fill="#0f172a" stroke="#334155" stroke-width="1.2" />
+      <text x="60.5" y="14.5" text-anchor="middle" fill="#fef9c3" font-size="9.6">3. Paschal Mystery</text>
+      <text x="60.5" y="26.5" text-anchor="middle" fill="#fde047" font-size="7.8" font-weight="600">Cross &amp; Resurrection</text>
+    </g>
+    <g id="clause-btn-4" transform="translate(381, 0)" cursor="pointer" role="button" tabindex="0" aria-label="Clause 4: Holy Spirit">
+      <rect id="clause-bg-4" x="0" y="0" width="121" height="34" rx="7" fill="#0f172a" stroke="#334155" stroke-width="1.2" />
+      <text x="60.5" y="14.5" text-anchor="middle" fill="#ffedd5" font-size="9.6">4. Holy Spirit</text>
+      <text x="60.5" y="26.5" text-anchor="middle" fill="#fdba74" font-size="7.8" font-weight="600">Constantinople 381</text>
+    </g>
+    <g id="clause-btn-5" transform="translate(508, 0)" cursor="pointer" role="button" tabindex="0" aria-label="Clause 5: Four Marks of the Church">
+      <rect id="clause-bg-5" x="0" y="0" width="121" height="34" rx="7" fill="#0f172a" stroke="#334155" stroke-width="1.2" />
+      <text x="60.5" y="14.5" text-anchor="middle" fill="#dcfce7" font-size="9.6">5. Four Marks</text>
+      <text x="60.5" y="26.5" text-anchor="middle" fill="#86efac" font-size="7.8" font-weight="600">One, Holy, Cath, Apost</text>
+    </g>
+    <g id="clause-btn-6" transform="translate(635, 0)" cursor="pointer" role="button" tabindex="0" aria-label="Clause 6: Resurrection and Eternal Life">
+      <rect id="clause-bg-6" x="0" y="0" width="121" height="34" rx="7" fill="#0f172a" stroke="#334155" stroke-width="1.2" />
+      <text x="60.5" y="14.5" text-anchor="middle" fill="#e0e7ff" font-size="9.6">6. Eternal Life</text>
+      <text x="60.5" y="26.5" text-anchor="middle" fill="#a5b4fc" font-size="7.8" font-weight="600">Baptism &amp; World to Come</text>
+    </g>
+  </g>
+
+  <!-- LOWER INSPECTOR CARD: Live Clause Profession, Theology & Nicene vs Apostles' Comparison (y=248..410) -->
+  <g id="creed-inspector-card" transform="translate(22, 248)">
+    <rect x="0" y="0" width="756" height="162" rx="11" fill="#0b1222" stroke="#334155" stroke-width="1.5" />
+
+    <!-- Left Column: English & Latin Profession -->
+    <text id="creed-clause-kicker" x="18" y="22" fill="#93c5fd" font-size="9.2" font-weight="800" font-family="system-ui, sans-serif" letter-spacing="1.0">
+      CLAUSE 1 OF 6 &bull; ARTICLE I (GOD THE FATHER)
     </text>
-    <text x="0" y="100" text-anchor="middle" fill="#fde047" font-size="9.5" font-family="sans-serif">
-      True God from True God &bull; Risen Lord
+    <text id="creed-clause-title" x="18" y="44" fill="#fef08a" font-size="16" font-weight="800" font-family="Georgia, serif">
+      God the Father Almighty, Maker of Heaven &amp; Earth
+    </text>
+    <rect x="16" y="54" width="440" height="54" rx="7" fill="#131c31" stroke="#334155" stroke-width="1" />
+    <text id="creed-english" x="26" y="73" fill="#f8fafc" font-size="10.8" font-family="system-ui, sans-serif">
+      "I believe in one God, the Father almighty, maker of heaven and earth,
+    </text>
+    <text id="creed-english-2" x="26" y="89" fill="#cbd5e1" font-size="10.8" font-family="system-ui, sans-serif">
+      of all things visible and invisible."
+    </text>
+    <text id="creed-latin" x="26" y="103" fill="#fde047" font-size="9.4" font-style="italic" font-family="Georgia, serif">
+      Latin: Credo in unum Deum, Patrem omnipotentem, factorem caeli et terrae.
+    </text>
+
+    <!-- Bottom Theological Meaning -->
+    <text id="creed-meaning" x="18" y="130" fill="#e2e8f0" font-size="10.5" font-family="system-ui, sans-serif">
+      Monotheism &amp; Creation ex nihilo: God lovingly creates both the physical universe and spiritual angels.
+    </text>
+    <text id="creed-ccc" x="18" y="148" fill="#94a3b8" font-size="9.2" font-weight="700" font-family="system-ui, sans-serif">
+      Source: Genesis 1:1 &bull; CCC 198&ndash;354
+    </text>
+
+    <!-- Right Column: Council History & Nicene vs Apostles' Comparison -->
+    <rect x="470" y="14" width="272" height="134" rx="8" fill="#131c31" stroke="#ca8a04" stroke-opacity="0.45" stroke-width="1.2" />
+    <text x="482" y="32" fill="#fde047" font-size="9.2" font-weight="800" font-family="system-ui, sans-serif" letter-spacing="0.8">
+      COUNCIL &amp; APOSTLES' CREED NOTE
+    </text>
+    <text id="creed-council-1" x="482" y="52" fill="#f8fafc" font-size="10.3" font-weight="700" font-family="system-ui, sans-serif">
+      Nicene Creed (AD 325 / 381)
+    </text>
+    <text id="creed-council-2" x="482" y="68" fill="#cbd5e1" font-size="9.8" font-family="system-ui, sans-serif">
+      Adds "all things visible and invisible" to
+    </text>
+    <text id="creed-council-3" x="482" y="83" fill="#cbd5e1" font-size="9.8" font-family="system-ui, sans-serif">
+      teach God created both matter and spirit.
+    </text>
+    <line x1="482" y1="95" x2="730" y2="95" stroke="#334155" stroke-width="1" />
+    <text x="482" y="111" fill="#7dd3fc" font-size="9.2" font-weight="800" font-family="system-ui, sans-serif">
+      NICENE vs. APOSTLES' CREED
+    </text>
+    <text id="creed-compare" x="482" y="126" fill="#cbd5e1" font-size="9.3" font-family="system-ui, sans-serif">
+      Apostles' Creed = ancient Roman baptismal creed;
+    </text>
+    <text id="creed-compare-2" x="482" y="140" fill="#cbd5e1" font-size="9.3" font-family="system-ui, sans-serif">
+      Nicene Creed = expanded at Nicaea &amp; Constantinople.
     </text>
   </g>
 
-  <!-- RIGHT: The Holy Spirit & The Church (Sanctificatio) -->
-  <g id="spirit-church-panel" transform="translate(630, 220)">
-    <circle cx="0" cy="0" r="70" fill="#090d16" stroke="#f59e0b" stroke-width="2" opacity="0.8" />
+  <!-- Preserved Interactive Trinitarian Creed Dial at Bottom (Matches Gesture Invariants) -->
+  <g id="creed-dial-container" transform="translate(0, 424)">
+    <rect x="140" y="5" width="520" height="26" rx="13" fill="#0f172a" stroke="#334155" stroke-width="1.8" />
 
-    <!-- Descending Dove of the Holy Spirit -->
-    <circle cx="0" cy="-15" r="30" fill="url(#spirit-nimbus)" filter="url(#soft-glow-creed)" />
-    <!-- Dove Body and Wings -->
-    <path d="M 0,-30 C -12,-30 -22,-20 -28,-14 C -22,-12 -12,-16 -6,-16 L -10,0 L 0,-6 L 10,0 L 6,-16 C 12,-16 22,-12 28,-14 C 22,-20 12,-30 0,-30 Z" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.5" />
-    <path d="M -2,-8 L 0,6 L 2,-8 Z" fill="#facc15" />
-
-    <!-- 4 Marks of the Church Shields (One, Holy, Catholic, Apostolic) -->
-    <g transform="translate(0, 22)">
-      <!-- Shield 1: One (Unity) -->
-      <circle cx="-30" cy="0" r="9" fill="#1e3a8a" stroke="#60a5fa" stroke-width="1.5" />
-      <text x="-30" y="3" text-anchor="middle" fill="#ffffff" font-size="7" font-weight="bold">ONE</text>
-      <!-- Shield 2: Holy (Cross) -->
-      <circle cx="-10" cy="0" r="9" fill="#991b1b" stroke="#f87171" stroke-width="1.5" />
-      <text x="-10" y="3" text-anchor="middle" fill="#ffffff" font-size="7" font-weight="bold">HOLY</text>
-      <!-- Shield 3: Catholic (Global) -->
-      <circle cx="10" cy="0" r="9" fill="#15803d" stroke="#4ade80" stroke-width="1.5" />
-      <text x="10" y="3" text-anchor="middle" fill="#ffffff" font-size="6" font-weight="bold">CATH</text>
-      <!-- Shield 4: Apostolic (Keys) -->
-      <circle cx="30" cy="0" r="9" fill="#b45309" stroke="#facc15" stroke-width="1.5" />
-      <text x="30" y="3" text-anchor="middle" fill="#ffffff" font-size="6.5" font-weight="bold">APOST</text>
+    <g id="creed-tab-1" cursor="pointer" role="button" tabindex="0" aria-label="Article 1: The Father">
+      <rect x="140" y="5" width="195" height="26" rx="13" fill="transparent" />
+      <text x="175" y="22" fill="#93c5fd" font-size="10.8" font-weight="bold" font-family="system-ui, sans-serif">1. The Father &amp; Creation</text>
+    </g>
+    <g id="creed-tab-2" cursor="pointer" role="button" tabindex="0" aria-label="Article 2: The Son">
+      <rect x="335" y="5" width="175" height="26" fill="transparent" />
+      <text x="380" y="22" fill="#fde047" font-size="10.8" font-weight="bold" font-family="system-ui, sans-serif">2. The Son &amp; Redemption</text>
+    </g>
+    <g id="creed-tab-3" cursor="pointer" role="button" tabindex="0" aria-label="Article 3: Holy Spirit and Church">
+      <rect x="510" y="5" width="150" height="26" rx="13" fill="transparent" />
+      <text x="546" y="22" fill="#fdba74" font-size="10.8" font-weight="bold" font-family="system-ui, sans-serif">3. Holy Spirit &amp; Church</text>
     </g>
 
-    <text x="0" y="80" text-anchor="middle" fill="#fdba74" font-size="12" font-weight="bold" font-family="sans-serif">
-      3. Holy Spirit &amp; Church
-    </text>
-    <text x="0" y="96" text-anchor="middle" fill="#cbd5e1" font-size="9.5" font-family="sans-serif">
-      Giver of Life &bull; One, Holy, Catholic, Apostolic
-    </text>
-  </g>
-
-  <!-- Interactive Trinitarian Creed Dial at Bottom -->
-  <g id="creed-dial-container" transform="translate(0, 420)">
-    <!-- Selector Track -->
-    <rect x="140" y="5" width="520" height="24" rx="12" fill="#0f172a" stroke="#334155" stroke-width="2" />
-    
-    <!-- Ticks & Clickable Tab Hit Targets -->
-    <g id="creed-tab-1" cursor="pointer">
-      <rect x="140" y="5" width="195" height="24" rx="12" fill="transparent" />
-      <text x="175" y="21" fill="#93c5fd" font-size="11" font-weight="bold" font-family="sans-serif">1. The Father &amp; Creation</text>
-    </g>
-    <g id="creed-tab-2" cursor="pointer">
-      <rect x="335" y="5" width="175" height="24" fill="transparent" />
-      <text x="380" y="21" fill="#fde047" font-size="11" font-weight="bold" font-family="sans-serif">2. The Son &amp; Redemption</text>
-    </g>
-    <g id="creed-tab-3" cursor="pointer">
-      <rect x="510" y="5" width="150" height="24" rx="12" fill="transparent" />
-      <text x="560" y="21" fill="#fdba74" font-size="11" font-weight="bold" font-family="sans-serif">3. Holy Spirit &amp; Church</text>
-    </g>
-
-    <!-- Draggable Knob -->
-    <g id="creed-trinity-slider" cursor="ew-resize" transform="translate(175, 17)">
-      <circle cx="0" cy="0" r="14" fill="#facc15" stroke="#ca8a04" stroke-width="2" filter="url(#soft-glow-creed)" />
-      <circle cx="0" cy="0" r="6" fill="#1e1b4b" />
+    <g id="creed-trinity-slider" cursor="ew-resize" transform="translate(175, 18)">
+      <circle cx="0" cy="0" r="13" fill="#facc15" stroke="#ca8a04" stroke-width="2" filter="url(#soft-glow-creed)" />
+      <circle cx="0" cy="0" r="5.5" fill="#1e1b4b" />
     </g>
   </g>
 </svg>

@@ -1,125 +1,219 @@
-<svg viewBox="0 0 800 480" xmlns="http://www.w3.org/2000/svg">
+<svg viewBox="0 0 800 480" width="100%" height="100%" xmlns="http://www.w3.org/2000/svg">
   <defs>
     <filter id="oil-glow-filter" x="-30%" y="-30%" width="160%" height="160%">
       <feGaussianBlur stdDeviation="4.5" result="blur" />
       <feComposite in="SourceGraphic" in2="blur" operator="over" />
     </filter>
-    <linearGradient id="wallBg" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0%" stopColor="#1e293b" />
-      <stop offset="100%" stopColor="#0f172a" />
+    <linearGradient id="wall-bg" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#1e293b" />
+      <stop offset="100%" stop-color="#090d16" />
     </linearGradient>
-    <linearGradient id="goldArch" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0%" stopColor="#f59e0b" />
-      <stop offset="50%" stopColor="#fde047" />
-      <stop offset="100%" stopColor="#b45309" />
+    <linearGradient id="gold-arch" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#f59e0b" />
+      <stop offset="50%" stop-color="#fef08a" />
+      <stop offset="100%" stop-color="#b45309" />
     </linearGradient>
-    <radialGradient id="lampGlow" cx="50%" cy="50%" r="50%">
-      <stop offset="0%" stopColor="#fbbf24" stopOpacity="0.8" />
-      <stop offset="40%" stopColor="#f59e0b" stopOpacity="0.3" />
-      <stop offset="100%" stopColor="#f59e0b" stopOpacity="0" />
+    <radialGradient id="lamp-glow" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#fde047" stop-opacity="0.9" />
+      <stop offset="45%" stop-color="#f59e0b" stop-opacity="0.35" />
+      <stop offset="100%" stop-color="#f59e0b" stop-opacity="0" />
     </radialGradient>
+    <linearGradient id="marble-shelf" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#f8fafc" />
+      <stop offset="100%" stop-color="#cbd5e1" />
+    </linearGradient>
   </defs>
 
-  <!-- Church Sanctuary Wall Background -->
-  <rect x="0" y="0" width="800" height="480" fill="url(#wallBg)" />
+  <!-- Church Sanctuary Stone Background -->
+  <rect x="0" y="0" width="800" height="480" fill="url(#wall-bg)" />
 
-  <!-- Architectural Ambry Niche -->
-  <g id="ambry-structure" transform="translate(140, 25)">
-    <!-- Outer Marble Frame -->
-    <rect x="0" y="0" width="520" height="360" rx="14" fill="#334155" stroke="#64748b" strokeWidth="3" />
-    <!-- Arch Header -->
-    <path d="M 30 110 C 30 30, 490 30, 490 110 L 490 340 L 30 340 Z" fill="#0f172a" stroke="#d97706" strokeWidth="2.5" />
-    <!-- Golden Arch Beading -->
-    <path d="M 45 115 C 45 45, 475 45, 475 115" fill="none" stroke="url(#goldArch)" strokeWidth="4" />
-    
-    <!-- Title Inscription -->
-    <text x="260" y="70" fill="#fef08a" fontSize="20" fontFamily="serif" textAnchor="middle" fontWeight="bold" letterSpacing="4">
-      OLEA SANCTA
+  <!-- Top Header Bar -->
+  <g transform="translate(24, 14)">
+    <rect x="0" y="0" width="752" height="32" rx="8" fill="#0b1222" stroke="#d97706" stroke-opacity="0.55" stroke-width="1.3" />
+    <text x="16" y="21" fill="#fef08a" font-size="13" font-weight="800" font-family="Georgia, serif" letter-spacing="0.9">
+      OLEA SANCTA &bull; THE THREE HOLY OILS &amp; SACRED AMBRY
     </text>
-    <text x="260" y="90" fill="#cbd5e1" fontSize="10" fontFamily="serif" textAnchor="middle" letterSpacing="2">
-      AMBRIARIUM SANCTUARII
+    <text x="736" y="20" text-anchor="end" fill="#94a3b8" font-size="10" font-weight="700" font-family="system-ui, sans-serif">
+      CLICK ANY VESSEL OR RITE TO INSPECT
     </text>
-
-    <!-- Deep Red Velvet Backing -->
-    <rect x="50" y="105" width="420" height="215" rx="6" fill="#450a0a" stroke="#7f1d1d" strokeWidth="1" />
-
-    <!-- Marble Shelf -->
-    <rect x="35" y="300" width="450" height="18" rx="2" fill="#e2e8f0" stroke="#94a3b8" strokeWidth="1" />
-    <rect x="30" y="318" width="460" height="8" fill="#64748b" opacity="0.6" />
-
-    <!-- Ambry Sanctuary Vigil Lamp -->
-    <g id="ambry-lamp" transform="translate(260, 115)">
-      <circle id="ambry-lamp-glow" cx="0" cy="0" r="28" fill="url(#lampGlow)" opacity="0.8" />
-      <polygon points="-8,-4 8,-4 5,8 -5,8" fill="#dc2626" stroke="#991b1b" strokeWidth="1" />
-      <circle cx="0" cy="-6" r="3" fill="#fde047" filter="url(#oil-glow-filter)" />
-    </g>
-
-    <!-- VESSEL 1: O.I. (Oleum Infirmorum) Left -->
-    <g id="vessel-oi" transform="translate(110, 150)">
-      <circle id="oi-vessel-glow" cx="25" cy="80" r="50" fill="#38bdf8" opacity="0.2" filter="url(#oil-glow-filter)" />
-      <!-- Crystal Ampulla -->
-      <ellipse cx="25" cy="95" rx="30" ry="38" fill="#0284c7" opacity="0.45" />
-      <ellipse cx="25" cy="95" rx="26" ry="34" fill="#38bdf8" opacity="0.65" />
-      <path d="M 6 85 C 6 55, 44 55, 44 85 C 44 125, 6 125, 6 85 Z" fill="none" stroke="#e0f2fe" strokeWidth="2" opacity="0.8" />
-      <!-- Neck & Silver Stopper -->
-      <rect x="18" y="45" width="14" height="22" rx="2" fill="#cbd5e1" stroke="#f8fafc" strokeWidth="1" />
-      <circle cx="25" cy="38" r="7" fill="#e2e8f0" stroke="#f8fafc" strokeWidth="1" />
-      <!-- Silver Plate -->
-      <rect x="7" y="84" width="36" height="22" rx="3" fill="#0f172a" stroke="#38bdf8" strokeWidth="1.5" />
-      <text x="25" y="100" fill="#38bdf8" fontSize="13" fontFamily="serif" textAnchor="middle" fontWeight="bold">O.I.</text>
-      <text x="25" y="142" fill="#7dd3fc" fontSize="11" fontFamily="serif" textAnchor="middle" fontWeight="bold">Oleum Infirmorum</text>
-      <text x="25" y="154" fill="#bae6fd" fontSize="8" textAnchor="middle">Oil of the Sick</text>
-    </g>
-
-    <!-- VESSEL 2: S.C. (Sanctum Chrisma) Center -->
-    <g id="vessel-sc" transform="translate(235, 135)">
-      <circle id="sc-vessel-glow" cx="25" cy="90" r="60" fill="#f59e0b" opacity="0.3" filter="url(#oil-glow-filter)" />
-      <!-- Amber Balsam Liquid -->
-      <ellipse cx="25" cy="110" rx="35" ry="44" fill="#b45309" opacity="0.5" />
-      <ellipse cx="25" cy="110" rx="31" ry="40" fill="#fbbf24" opacity="0.7" />
-      <path d="M 4 98 C 4 62, 46 62, 46 98 C 46 145, 4 145, 4 98 Z" fill="none" stroke="#fef3c7" strokeWidth="2.5" opacity="0.9" />
-      <!-- Gilded Neck & Cross Stopper -->
-      <rect x="17" y="50" width="16" height="26" rx="3" fill="#d97706" stroke="#fef08a" strokeWidth="1.5" />
-      <path d="M 25 24 L 25 50 M 18 32 L 32 32" stroke="#fde047" strokeWidth="3" strokeLinecap="round" />
-      <!-- Gold Plate -->
-      <rect x="5" y="98" width="40" height="24" rx="4" fill="#451a03" stroke="#f59e0b" strokeWidth="1.5" />
-      <text x="25" y="115" fill="#fef08a" fontSize="15" fontFamily="serif" textAnchor="middle" fontWeight="bold">S.C.</text>
-      <text x="25" y="162" fill="#fcd34d" fontSize="12" fontFamily="serif" textAnchor="middle" fontWeight="bold">Sanctum Chrisma</text>
-      <text x="25" y="174" fill="#fef08a" fontSize="8.5" textAnchor="middle">Sacred Chrism • Balsam</text>
-    </g>
-
-    <!-- VESSEL 3: O.C. (Oleum Catechumenorum) Right -->
-    <g id="vessel-oc" transform="translate(360, 150)">
-      <circle id="oc-vessel-glow" cx="25" cy="80" r="50" fill="#10b981" opacity="0.2" filter="url(#oil-glow-filter)" />
-      <!-- Olive Oil Emerald Tint -->
-      <ellipse cx="25" cy="95" rx="30" ry="38" fill="#047857" opacity="0.45" />
-      <ellipse cx="25" cy="95" rx="26" ry="34" fill="#34d399" opacity="0.65" />
-      <path d="M 6 85 C 6 55, 44 55, 44 85 C 44 125, 6 125, 6 85 Z" fill="none" stroke="#d1fae5" strokeWidth="2" opacity="0.8" />
-      <!-- Neck & Silver Stopper -->
-      <rect x="18" y="45" width="14" height="22" rx="2" fill="#cbd5e1" stroke="#f8fafc" strokeWidth="1" />
-      <circle cx="25" cy="38" r="7" fill="#e2e8f0" stroke="#f8fafc" strokeWidth="1" />
-      <!-- Silver Plate -->
-      <rect x="7" y="84" width="36" height="22" rx="3" fill="#064e3b" stroke="#34d399" strokeWidth="1.5" />
-      <text x="25" y="100" fill="#6ee7b7" fontSize="13" fontFamily="serif" textAnchor="middle" fontWeight="bold">O.C.</text>
-      <text x="25" y="142" fill="#6ee7b7" fontSize="11" fontFamily="serif" textAnchor="middle" fontWeight="bold">Catechumenorum</text>
-      <text x="25" y="154" fill="#a7f3d0" fontSize="8" textAnchor="middle">Oil of Catechumens</text>
-    </g>
-
-    <!-- Glass Pane Sheen -->
-    <rect x="25" y="25" width="470" height="315" rx="10" fill="white" opacity="0.04" pointerEvents="none" />
   </g>
 
-  <!-- Interactive Target Probe Pointer -->
-  <circle id="oil-probe" cx="400" cy="80" r="14" fill="#f59e0b" fillOpacity="0.3" stroke="#fef08a" strokeWidth="2.5" filter="url(#oil-glow-filter)" />
+  <!-- LEFT HALF: Architectural Marble Ambry Niche (x=24..444) -->
+  <g id="ambry-structure" transform="translate(24, 56)">
+    <!-- Outer Carved Marble Frame -->
+    <rect x="0" y="0" width="420" height="312" rx="14" fill="#334155" stroke="#64748b" stroke-width="2.5" />
+    <!-- Recessed Sanctuary Arch -->
+    <path d="M 22 92 C 22 20, 398 20, 398 92 L 398 294 L 22 294 Z" fill="#0f172a" stroke="#d97706" stroke-width="2.2" />
+    <path d="M 34 96 C 34 34, 386 34, 386 96" fill="none" stroke="url(#gold-arch)" stroke-width="3.2" />
 
-  <!-- Lower Banner Console -->
-  <rect x="30" y="405" width="740" height="65" rx="10" fill="#090d16" stroke="#334155" strokeWidth="1.5" />
-  <text id="oil-step-title" x="50" y="428" fill="#fbbf24" fontSize="13" fontFamily="serif" fontWeight="bold" letterSpacing="1.5">
-    1. AMBRIARIUM SACRUM (THE SACRED AMBRY)
-  </text>
-  <text id="oil-step-desc" x="50" y="452" fill="#cbd5e1" fontSize="11" fontFamily="sans-serif">
-    Inscribed with OLEA SANCTA &bull; Reverently housing the three sacramental oils...
-  </text>
-  <rect x="680" y="415" width="75" height="24" rx="4" fill="#1e293b" stroke="#475569" strokeWidth="1" />
-  <text x="717" y="431" fill="#94a3b8" fontSize="10" fontFamily="sans-serif" textAnchor="middle" fontWeight="bold">CCC 1241</text>
+    <!-- Clickable Ambry Header (Station 1) -->
+    <g id="btn-station-1" cursor="pointer" role="button" tabindex="0" aria-label="Inspect The Holy Ambry"
+       data-pedagogical="Ambriarium Sacrum (Olea Sancta): The locked, glass-fronted sanctuary or baptistery niche where the parish reserves the three holy oils consecrated by the Bishop.">
+      <rect x="90" y="34" width="240" height="44" rx="6" fill="transparent" />
+      <text x="210" y="56" fill="#fef08a" font-size="18" font-family="Georgia, serif" text-anchor="middle" font-weight="bold" letter-spacing="3.5">
+        OLEA SANCTA
+      </text>
+      <text x="210" y="72" fill="#cbd5e1" font-size="9" font-family="Georgia, serif" text-anchor="middle" letter-spacing="2">
+        AMBRIARIUM SANCTUARII
+      </text>
+    </g>
+
+    <!-- Deep Crimson Velvet Backing -->
+    <rect x="38" y="88" width="344" height="184" rx="6" fill="#450a0a" stroke="#7f1d1d" stroke-width="1.2" />
+
+    <!-- Marble Shelf -->
+    <rect x="28" y="258" width="364" height="16" rx="2" fill="url(#marble-shelf)" stroke="#94a3b8" stroke-width="1" />
+    <rect x="24" y="274" width="372" height="7" fill="#64748b" opacity="0.6" />
+
+    <!-- Ambry Vigil Lamp -->
+    <g id="ambry-lamp" transform="translate(210, 96)">
+      <circle id="ambry-lamp-glow" cx="0" cy="0" r="24" fill="url(#lamp-glow)" opacity="0.85" />
+      <polygon points="-7,-3 7,-3 4.5,7 -4.5,7" fill="#dc2626" stroke="#991b1b" stroke-width="1" />
+      <circle cx="0" cy="-5" r="2.8" fill="#fde047" filter="url(#oil-glow-filter)" />
+    </g>
+
+    <!-- VESSEL 1: O.I. (Oleum Infirmorum) — Clickable Station 2 -->
+    <g id="vessel-oi" transform="translate(64, 126)" cursor="pointer" role="button" tabindex="0" aria-label="Inspect Oil of the Sick (O.I.)"
+       data-pedagogical="Oleum Infirmorum (O.I. — Oil of the Sick): Pure olive oil blessed by the Bishop for the Sacrament of the Anointing of the Sick (James 5:14), applied to forehead and hands.">
+      <circle id="oi-vessel-glow" cx="30" cy="70" r="46" fill="#38bdf8" opacity="0.22" filter="url(#oil-glow-filter)" />
+      <rect id="oi-select-box" x="-8" y="18" width="76" height="114" rx="8" fill="none" stroke="#38bdf8" stroke-width="1.5" stroke-opacity="0.3" />
+      <ellipse cx="30" cy="84" rx="26" ry="32" fill="#0284c7" opacity="0.45" />
+      <ellipse cx="30" cy="84" rx="22" ry="28" fill="#38bdf8" opacity="0.68" />
+      <path d="M 11 76 C 11 48, 49 48, 49 76 C 49 112, 11 112, 11 76 Z" fill="none" stroke="#e0f2fe" stroke-width="2" opacity="0.85" />
+      <rect x="23" y="38" width="14" height="20" rx="2" fill="#cbd5e1" stroke="#f8fafc" stroke-width="1" />
+      <circle cx="30" cy="31" r="6.5" fill="#e2e8f0" stroke="#f8fafc" stroke-width="1" />
+      <rect x="12" y="74" width="36" height="20" rx="3" fill="#0f172a" stroke="#38bdf8" stroke-width="1.5" />
+      <text x="30" y="88" fill="#38bdf8" font-size="12" font-family="Georgia, serif" text-anchor="middle" font-weight="bold">O.I.</text>
+      <text x="30" y="126" fill="#7dd3fc" font-size="9.5" font-family="system-ui, sans-serif" text-anchor="middle" font-weight="800">Oil of the Sick</text>
+    </g>
+
+    <!-- VESSEL 2: S.C. (Sanctum Chrisma) — Clickable Station 4 -->
+    <g id="vessel-sc" transform="translate(180, 112)" cursor="pointer" role="button" tabindex="0" aria-label="Inspect Sacred Chrism (S.C.)"
+       data-pedagogical="Sanctum Chrisma (S.C. — Sacred Chrism): Pure olive oil mixed with fragrant balsam, consecrated by the Bishop's breath (Insufflatio) for Baptism, Confirmation, Holy Orders, and consecrating altars.">
+      <circle id="sc-vessel-glow" cx="30" cy="78" r="52" fill="#f59e0b" opacity="0.32" filter="url(#oil-glow-filter)" />
+      <rect id="sc-select-box" x="-12" y="12" width="84" height="134" rx="8" fill="none" stroke="#f59e0b" stroke-width="1.5" stroke-opacity="0.35" />
+      <ellipse cx="30" cy="96" rx="30" ry="37" fill="#b45309" opacity="0.52" />
+      <ellipse cx="30" cy="96" rx="26" ry="33" fill="#fbbf24" opacity="0.72" />
+      <path d="M 8 86 C 8 54, 52 54, 52 86 C 52 128, 8 128, 8 86 Z" fill="none" stroke="#fef3c7" stroke-width="2.2" opacity="0.92" />
+      <rect x="22" y="42" width="16" height="24" rx="3" fill="#d97706" stroke="#fef08a" stroke-width="1.4" />
+      <path d="M 30 18 L 30 42 M 23 26 L 37 26" stroke="#fde047" stroke-width="2.8" stroke-linecap="round" />
+      <rect x="10" y="84" width="40" height="22" rx="4" fill="#451a03" stroke="#f59e0b" stroke-width="1.5" />
+      <text x="30" y="100" fill="#fef08a" font-size="13.5" font-family="Georgia, serif" text-anchor="middle" font-weight="bold">S.C.</text>
+      <text x="30" y="140" fill="#fde047" font-size="10" font-family="system-ui, sans-serif" text-anchor="middle" font-weight="800">Sacred Chrism</text>
+    </g>
+
+    <!-- VESSEL 3: O.C. (Oleum Catechumenorum) — Clickable Station 3 -->
+    <g id="vessel-oc" transform="translate(296, 126)" cursor="pointer" role="button" tabindex="0" aria-label="Inspect Oil of Catechumens (O.C.)"
+       data-pedagogical="Oleum Catechumenorum (O.C. — Oil of Catechumens): Pure olive oil blessed by the Bishop and anointed on the chest before Baptism for spiritual strength and protection against evil.">
+      <circle id="oc-vessel-glow" cx="30" cy="70" r="46" fill="#10b981" opacity="0.22" filter="url(#oil-glow-filter)" />
+      <rect id="oc-select-box" x="-8" y="18" width="76" height="114" rx="8" fill="none" stroke="#34d399" stroke-width="1.5" stroke-opacity="0.3" />
+      <ellipse cx="30" cy="84" rx="26" ry="32" fill="#047857" opacity="0.45" />
+      <ellipse cx="30" cy="84" rx="22" ry="28" fill="#34d399" opacity="0.68" />
+      <path d="M 11 76 C 11 48, 49 48, 49 76 C 49 112, 11 112, 11 76 Z" fill="none" stroke="#d1fae5" stroke-width="2" opacity="0.85" />
+      <rect x="23" y="38" width="14" height="20" rx="2" fill="#cbd5e1" stroke="#f8fafc" stroke-width="1" />
+      <circle cx="30" cy="31" r="6.5" fill="#e2e8f0" stroke="#f8fafc" stroke-width="1" />
+      <rect x="12" y="74" width="36" height="20" rx="3" fill="#064e3b" stroke="#34d399" stroke-width="1.5" />
+      <text x="30" y="88" fill="#6ee7b7" font-size="12" font-family="Georgia, serif" text-anchor="middle" font-weight="bold">O.C.</text>
+      <text x="30" y="126" fill="#6ee7b7" font-size="9.5" font-family="system-ui, sans-serif" text-anchor="middle" font-weight="800">Catechumens</text>
+    </g>
+
+    <!-- Subtle Glass Sheen -->
+    <rect x="22" y="20" width="376" height="274" rx="10" fill="#ffffff" opacity="0.03" pointer-events="none" />
+  </g>
+
+  <!-- RIGHT HALF: Sacramental Oil Theology Inspector Card (x=456..776) -->
+  <g id="oil-inspector-card" transform="translate(456, 56)">
+    <rect x="0" y="0" width="320" height="312" rx="12" fill="#0b1222" stroke="#334155" stroke-width="1.6" />
+
+    <!-- Station Kicker & Title -->
+    <text id="oil-card-kicker" x="16" y="26" fill="#fbbf24" font-size="9.5" font-weight="800" font-family="system-ui, sans-serif" letter-spacing="1.1">
+      STATION 1 OF 5 &bull; SANCTUARY NICHE
+    </text>
+    <text id="oil-step-title" x="16" y="50" fill="#fef08a" font-size="15.5" font-weight="800" font-family="Georgia, serif">
+      Ambriarium Sacrum (Holy Ambry)
+    </text>
+    <text id="oil-latin-sub" x="16" y="67" fill="#94a3b8" font-size="10.5" font-style="italic" font-family="Georgia, serif">
+      Olea Sancta &bull; Consecrated Sanctuary Reserve
+    </text>
+
+    <!-- Composition & Scripture Row -->
+    <rect x="16" y="80" width="288" height="44" rx="7" fill="#131c31" stroke="#334155" stroke-width="1" />
+    <text x="26" y="96" fill="#7dd3fc" font-size="9" font-weight="800" font-family="system-ui, sans-serif" letter-spacing="0.7">
+      COMPOSITION &amp; BLESSING
+    </text>
+    <text id="oil-composition" x="26" y="114" fill="#f8fafc" font-size="10.8" font-family="system-ui, sans-serif">
+      Houses all 3 consecrated oils under lock &amp; glass
+    </text>
+
+    <!-- Sacraments & Anointing Site Row -->
+    <rect x="16" y="132" width="288" height="44" rx="7" fill="#131c31" stroke="#334155" stroke-width="1" />
+    <text x="26" y="148" fill="#6ee7b7" font-size="9" font-weight="800" font-family="system-ui, sans-serif" letter-spacing="0.7">
+      SACRAMENTS &amp; ANOINTING SITE
+    </text>
+    <text id="oil-sacraments" x="26" y="166" fill="#f8fafc" font-size="10.8" font-family="system-ui, sans-serif">
+      Baptism, Confirmation, Anointing, Holy Orders
+    </text>
+
+    <!-- Theological Meaning Box -->
+    <rect x="16" y="184" width="288" height="72" rx="7" fill="#131c31" stroke="#334155" stroke-width="1" />
+    <text x="26" y="200" fill="#fcd34d" font-size="9" font-weight="800" font-family="system-ui, sans-serif" letter-spacing="0.7">
+      BIBLICAL &amp; LITURGICAL MEANING
+    </text>
+    <text id="oil-step-desc" x="26" y="219" fill="#e2e8f0" font-size="10.6" font-family="system-ui, sans-serif">
+      Inscribed with OLEA SANCTA, kept in the sanctuary
+    </text>
+    <text id="oil-step-desc-2" x="26" y="236" fill="#cbd5e1" font-size="10.6" font-family="system-ui, sans-serif">
+      or baptistery so every parish shares the Bishops oils.
+    </text>
+    <text id="oil-ref-badge" x="26" y="250" fill="#94a3b8" font-size="9" font-weight="700" font-family="system-ui, sans-serif">
+      Source: GIRM 309 &bull; CCC 1241
+    </text>
+
+    <!-- Clickable Chrism Mass / Easter Fire Highlight Button (Station 5) -->
+    <g id="btn-station-5" transform="translate(16, 266)" cursor="pointer" role="button" tabindex="0" aria-label="Inspect Chrism Mass and Easter Fire"
+       data-pedagogical="Chrism Mass &amp; Easter Vigil Fire: Every Holy Week the Bishop blesses fresh oils and breathes over Sacred Chrism (Insufflatio); previous year's oils are reverently burned in the Easter Fire.">
+      <rect id="btn-station-5-bg" x="0" y="0" width="288" height="34" rx="7" fill="#1e293b" stroke="#f59e0b" stroke-opacity="0.55" stroke-width="1.2" />
+      <text x="144" y="15" text-anchor="middle" fill="#fde047" font-size="10.2" font-weight="800" font-family="system-ui, sans-serif">
+        5. Chrism Mass, Insufflatio &amp; Easter Fire
+      </text>
+      <text x="144" y="27" text-anchor="middle" fill="#cbd5e1" font-size="8.6" font-family="system-ui, sans-serif">
+        Click to inspect annual renewal &amp; reverent burning of old oils
+      </text>
+    </g>
+  </g>
+
+  <!-- Bottom 5-Station Selector Bar -->
+  <g transform="translate(24, 384)" font-family="system-ui, sans-serif" font-weight="800">
+    <rect x="0" y="0" width="752" height="78" rx="10" fill="#090d16" stroke="#334155" stroke-width="1.4" />
+    <text x="16" y="20" fill="#94a3b8" font-size="9.5" letter-spacing="0.9">
+      SELECT A HOLY OIL OR LITURGICAL RITE (KEYS &larr; / &rarr; OR CLICK)
+    </text>
+    <g transform="translate(14, 30)">
+      <g id="tab-oil-1" cursor="pointer" role="button" tabindex="0" aria-label="Station 1: Holy Ambry">
+        <rect id="tab-oil-bg-1" x="0" y="0" width="138" height="36" rx="7" fill="#451a03" stroke="#f59e0b" stroke-width="1.8" />
+        <text x="69" y="15" text-anchor="middle" fill="#fef08a" font-size="10">1. Holy Ambry</text>
+        <text x="69" y="28" text-anchor="middle" fill="#cbd5e1" font-size="8.2" font-weight="600">Olea Sancta Niche</text>
+      </g>
+      <g id="tab-oil-2" transform="translate(146, 0)" cursor="pointer" role="button" tabindex="0" aria-label="Station 2: Oil of the Sick">
+        <rect id="tab-oil-bg-2" x="0" y="0" width="138" height="36" rx="7" fill="#0f172a" stroke="#334155" stroke-width="1.2" />
+        <text x="69" y="15" text-anchor="middle" fill="#7dd3fc" font-size="10">2. Oil of the Sick</text>
+        <text x="69" y="28" text-anchor="middle" fill="#94a3b8" font-size="8.2" font-weight="600">O.I. &bull; James 5:14</text>
+      </g>
+      <g id="tab-oil-3" transform="translate(292, 0)" cursor="pointer" role="button" tabindex="0" aria-label="Station 3: Oil of Catechumens">
+        <rect id="tab-oil-bg-3" x="0" y="0" width="138" height="36" rx="7" fill="#0f172a" stroke="#334155" stroke-width="1.2" />
+        <text x="69" y="15" text-anchor="middle" fill="#6ee7b7" font-size="10">3. Catechumens</text>
+        <text x="69" y="28" text-anchor="middle" fill="#94a3b8" font-size="8.2" font-weight="600">O.C. &bull; Pre-Baptism</text>
+      </g>
+      <g id="tab-oil-4" transform="translate(438, 0)" cursor="pointer" role="button" tabindex="0" aria-label="Station 4: Sacred Chrism">
+        <rect id="tab-oil-bg-4" x="0" y="0" width="138" height="36" rx="7" fill="#0f172a" stroke="#334155" stroke-width="1.2" />
+        <text x="69" y="15" text-anchor="middle" fill="#fde047" font-size="10">4. Sacred Chrism</text>
+        <text x="69" y="28" text-anchor="middle" fill="#94a3b8" font-size="8.2" font-weight="600">S.C. &bull; Balsam Seal</text>
+      </g>
+      <g id="tab-oil-5" transform="translate(584, 0)" cursor="pointer" role="button" tabindex="0" aria-label="Station 5: Chrism Mass">
+        <rect id="tab-oil-bg-5" x="0" y="0" width="140" height="36" rx="7" fill="#0f172a" stroke="#334155" stroke-width="1.2" />
+        <text x="70" y="15" text-anchor="middle" fill="#fdba74" font-size="10">5. Chrism Mass</text>
+        <text x="70" y="28" text-anchor="middle" fill="#94a3b8" font-size="8.2" font-weight="600">Insufflatio &amp; Fire</text>
+      </g>
+    </g>
+  </g>
 </svg>

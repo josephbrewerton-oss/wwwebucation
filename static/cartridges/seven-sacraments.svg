@@ -1,17 +1,22 @@
-<svg viewBox="0 0 800 480" xmlns="http://www.w3.org/2000/svg">
+<svg viewBox="0 0 800 480" width="100%" height="100%" xmlns="http://www.w3.org/2000/svg">
   <defs>
-    <radialGradient id="sacrament-glory" cx="50%" cy="50%" r="65%">
-      <stop offset="0%" stop-color="rgba(254, 240, 138, 0.45)" />
-      <stop offset="50%" stop-color="rgba(217, 119, 6, 0.15)" />
-      <stop offset="100%" stop-color="transparent" />
+    <radialGradient id="sacrament-glory" cx="28%" cy="48%" r="48%">
+      <stop offset="0%" stop-color="#fef08a" stop-opacity="0.34" />
+      <stop offset="50%" stop-color="#d97706" stop-opacity="0.12" />
+      <stop offset="100%" stop-color="#090e1a" stop-opacity="0" />
     </radialGradient>
-    <linearGradient id="gold-grad" x1="0" y1="0" x2="1" y2="1">
+    <linearGradient id="gold-grad" x1="0%" y1="0%" x2="100%" y2="100%">
       <stop offset="0%" stop-color="#fef08a" />
       <stop offset="50%" stop-color="#f59e0b" />
       <stop offset="100%" stop-color="#b45309" />
     </linearGradient>
+    <radialGradient id="active-sac-halo" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#fde047" stop-opacity="0.88" />
+      <stop offset="55%" stop-color="#38bdf8" stop-opacity="0.32" />
+      <stop offset="100%" stop-color="#0284c7" stop-opacity="0" />
+    </radialGradient>
     <filter id="sacrament-glow" x="-20%" y="-20%" width="140%" height="140%">
-      <feGaussianBlur stdDeviation="4" result="blur" />
+      <feGaussianBlur stdDeviation="3.5" result="blur" />
       <feMerge>
         <feMergeNode in="blur" />
         <feMergeNode in="SourceGraphic" />
@@ -19,141 +24,210 @@
     </filter>
   </defs>
 
-  <!-- Deep Sacred Sanctuary Blue / Slate Background -->
+  <!-- Deep Sacred Sanctuary Background -->
   <rect x="0" y="0" width="800" height="480" fill="#090e1a" />
-  <circle cx="400" cy="220" r="350" fill="url(#sacrament-glory)" />
+  <rect x="0" y="0" width="800" height="480" fill="url(#sacrament-glory)" />
 
-  <!-- Seven Radiant Streams of Grace from Christ the Vine -->
-  <g id="seven-rays-radiance" stroke="#facc15" stroke-width="2" opacity="0.65" stroke-dasharray="3 3">
-    <!-- Stream to Baptism -->
-    <line x1="400" y1="210" x2="140" y2="110" />
-    <!-- Stream to Confirmation -->
-    <line x1="400" y1="210" x2="270" y2="70" />
-    <!-- Stream to Eucharist (Center/Top) -->
-    <line x1="400" y1="210" x2="400" y2="60" />
-    <!-- Stream to Penance -->
-    <line x1="400" y1="210" x2="530" y2="70" />
-    <!-- Stream to Anointing -->
-    <line x1="400" y1="210" x2="660" y2="110" />
-    <!-- Stream to Holy Orders -->
-    <line x1="400" y1="210" x2="220" y2="350" />
-    <!-- Stream to Holy Matrimony -->
-    <line x1="400" y1="210" x2="580" y2="350" />
+  <!-- Top Header Banner -->
+  <g transform="translate(22, 12)">
+    <rect x="0" y="0" width="756" height="32" rx="8" fill="#0d1527" stroke="#ca8a04" stroke-opacity="0.5" stroke-width="1.3" />
+    <text x="16" y="21" fill="#fef08a" font-size="13" font-weight="800" font-family="Georgia, serif" letter-spacing="0.8">
+      THE SEVEN HOLY SACRAMENTS &bull; VISIBLE SIGNS OF INVISIBLE GRACE
+    </text>
+    <text x="740" y="20" text-anchor="end" fill="#94a3b8" font-size="9.5" font-weight="700" font-family="system-ui, sans-serif">
+      CLICK ANY MEDALLION TO INSPECT MATTER, FORM &amp; MINISTER
+    </text>
   </g>
 
-  <!-- CENTER: The Holy Eucharist (Source & Summit of all Sacraments) -->
-  <g id="sacramental-grace-source" transform="translate(400, 215)" style="cursor: grab;">
-    <!-- Indelible Seal Glow ring (bound to AST) -->
-    <circle id="indelible-seal-glow" cx="0" cy="0" r="68" fill="none" stroke="#38bdf8" stroke-width="3" opacity="0.8" stroke-dasharray="4 2" />
-
-    <!-- Radiant Monstrance / Chalice Host Halo -->
-    <circle cx="0" cy="0" r="54" fill="rgba(15, 23, 42, 0.9)" stroke="url(#gold-grad)" stroke-width="2.5" />
-    <circle cx="0" cy="0" r="46" fill="rgba(245, 158, 11, 0.15)" stroke="#ca8a04" stroke-width="1" />
-
-    <!-- Center Cross & Sacred Heart IHS -->
-    <g id="sacrament-center-icon">
-      <!-- Golden Chalice Base -->
-      <path d="M -16 28 L 16 28 L 10 20 L -10 20 Z" fill="url(#gold-grad)" />
-      <rect x="-3" y="10" width="6" height="12" fill="#d97706" />
-      <path d="M -14 10 Q -16 -4 0 -4 Q 16 -4 14 10 Z" fill="url(#gold-grad)" stroke="#92400e" stroke-width="1" />
-      <!-- Luminous White Host -->
-      <circle cx="0" cy="-18" r="16" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.5" />
-      <text x="0" y="-13" fill="#d97706" font-size="10" font-weight="900" text-anchor="middle">IHS</text>
-      <text x="0" y="-24" fill="#ef4444" font-size="8" font-weight="900" text-anchor="middle">✠</text>
+  <!-- LEFT STAGE: Wheel of the Seven Sacraments Centered on Christ (Fons et Culmen) -->
+  <g id="sacrament-wheel-root">
+    <!-- Seven Radiant Streams of Grace -->
+    <g id="seven-rays-radiance" stroke="#facc15" stroke-width="2" opacity="0.6" stroke-dasharray="3 3">
+      <line x1="224" y1="234" x2="106" y2="146" />
+      <line x1="224" y1="234" x2="224" y2="96" />
+      <line x1="224" y1="234" x2="342" y2="146" />
+      <line x1="224" y1="234" x2="366" y2="262" />
+      <line x1="224" y1="234" x2="298" y2="358" />
+      <line x1="224" y1="234" x2="150" y2="358" />
+      <line x1="224" y1="234" x2="82" y2="262" />
     </g>
 
-    <!-- Center Label -->
-    <text x="0" y="44" fill="#fef08a" font-size="7.5" font-weight="bold" letter-spacing="1" text-anchor="middle">FONS ET CULMEN</text>
+    <!-- Moving Active Selection Halo -->
+    <circle id="active-sac-ring" cx="106" cy="146" r="46" fill="url(#active-sac-halo)" opacity="0.9" pointer-events="none" />
+
+    <!-- CENTER: The Holy Eucharist — Source & Summit -->
+    <g id="sacramental-grace-source" transform="translate(224, 234)" cursor="pointer"
+       data-pedagogical="Fons et Culmen (Source and Summit): All seven Sacraments flow from the Paschal Mystery of Christ and are oriented toward the Holy Eucharist (CCC 1324).">
+      <circle id="indelible-seal-glow" cx="0" cy="0" r="56" fill="none" stroke="#38bdf8" stroke-width="3" opacity="0.85" stroke-dasharray="5 3" />
+      <circle cx="0" cy="0" r="46" fill="#0f172a" stroke="url(#gold-grad)" stroke-width="2.4" />
+      <circle cx="0" cy="0" r="39" fill="#f59e0b" fill-opacity="0.12" stroke="#ca8a04" stroke-width="1" />
+      <g id="sacrament-center-icon">
+        <path d="M -13 22 L 13 22 L 8 15 L -8 15 Z" fill="url(#gold-grad)" />
+        <rect x="-2.5" y="7" width="5" height="9" fill="#d97706" />
+        <path d="M -12 7 Q -13 -4 0 -4 Q 13 -4 12 7 Z" fill="url(#gold-grad)" stroke="#92400e" stroke-width="1" />
+        <circle cx="0" cy="-16" r="13.5" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.3" />
+        <text x="0" y="-12" fill="#d97706" font-size="8.5" font-weight="900" text-anchor="middle">IHS</text>
+        <text x="0" y="-21" fill="#ef4444" font-size="7" font-weight="900" text-anchor="middle">✠</text>
+      </g>
+      <text x="0" y="34" fill="#fef08a" font-size="6.8" font-weight="800" letter-spacing="0.8" text-anchor="middle">FONS ET CULMEN</text>
+    </g>
+
+    <!-- 0. BAPTISM (Initiation • Indelible Seal) -->
+    <g id="sac-node-0" transform="translate(106, 146)" cursor="pointer" role="button" tabindex="0" aria-label="Select Baptism"
+       data-pedagogical="Baptism (Initiation): Gateway to life in the Spirit. Matter: water; Form: Trinitarian formula. Confers an indelible spiritual character (CCC 1272).">
+      <circle id="sac-ring-0" cx="0" cy="0" r="33" fill="#0f172a" stroke="#38bdf8" stroke-width="3" />
+      <path d="M -14 5 Q 0 18 14 5 Q 9 -10 0 -12 Q -9 -10 -14 5 Z" fill="#e0f2fe" stroke="#0284c7" stroke-width="1.4" />
+      <circle cx="0" cy="-3" r="2.6" fill="#38bdf8" /><circle cx="-5" cy="2" r="2.2" fill="#38bdf8" /><circle cx="5" cy="2" r="2.2" fill="#38bdf8" />
+      <text x="0" y="21" fill="#38bdf8" font-size="6.5" font-weight="800" text-anchor="middle">SEAL ✠</text>
+      <text x="0" y="45" fill="#f8fafc" font-size="9.5" font-weight="800" text-anchor="middle" font-family="system-ui, sans-serif">BAPTISM</text>
+    </g>
+
+    <!-- 1. CONFIRMATION (Initiation • Indelible Seal) -->
+    <g id="sac-node-1" transform="translate(224, 96)" cursor="pointer" role="button" tabindex="0" aria-label="Select Confirmation"
+       data-pedagogical="Confirmation (Initiation): Anointing with Sacred Chrism and laying on of hands, sealing the faithful with the seven gifts of the Holy Spirit (CCC 1285).">
+      <circle id="sac-ring-1" cx="0" cy="0" r="33" fill="#0f172a" stroke="#ef4444" stroke-width="2" />
+      <path d="M 0 -13 Q -14 -2 -7 7 Q 0 3 7 7 Q 14 -2 0 -13 Z" fill="#ffffff" stroke="#fca5a5" stroke-width="1" />
+      <circle cx="0" cy="11" r="3.5" fill="#fbbf24" stroke="#d97706" />
+      <text x="0" y="23" fill="#fca5a5" font-size="6.5" font-weight="800" text-anchor="middle">SEAL ✠</text>
+      <text x="0" y="45" fill="#f8fafc" font-size="9.5" font-weight="800" text-anchor="middle" font-family="system-ui, sans-serif">CONFIRMATION</text>
+    </g>
+
+    <!-- 2. EUCHARIST (Initiation • Source & Summit) -->
+    <g id="sac-node-2" transform="translate(342, 146)" cursor="pointer" role="button" tabindex="0" aria-label="Select Holy Eucharist"
+       data-pedagogical="Holy Eucharist (Initiation): Unleavened wheat bread and grape wine become the true Body and Blood of Jesus Christ through transubstantiation (CCC 1376).">
+      <circle id="sac-ring-2" cx="0" cy="0" r="33" fill="#0f172a" stroke="#eab308" stroke-width="2" />
+      <circle cx="0" cy="-7" r="9.5" fill="#ffffff" stroke="#eab308" stroke-width="1.4" />
+      <text x="0" y="-4" fill="#ca8a04" font-size="7" font-weight="900" text-anchor="middle">✠</text>
+      <circle cx="-5" cy="9" r="2.7" fill="#818cf8" /><circle cx="0" cy="9" r="2.7" fill="#818cf8" /><circle cx="5" cy="9" r="2.7" fill="#818cf8" />
+      <circle cx="-2.5" cy="14" r="2.7" fill="#6366f1" /><circle cx="2.5" cy="14" r="2.7" fill="#6366f1" /><circle cx="0" cy="18.5" r="2.3" fill="#4f46e5" />
+      <text x="0" y="45" fill="#f8fafc" font-size="9.5" font-weight="800" text-anchor="middle" font-family="system-ui, sans-serif">EUCHARIST</text>
+    </g>
+
+    <!-- 3. PENANCE & RECONCILIATION (Healing) -->
+    <g id="sac-node-3" transform="translate(366, 262)" cursor="pointer" role="button" tabindex="0" aria-label="Select Reconciliation"
+       data-pedagogical="Penance &amp; Reconciliation (Healing): Through contrition, confession to a priest, penance, and absolution, Christ forgives post-baptismal sins (John 20:23).">
+      <circle id="sac-ring-3" cx="0" cy="0" r="33" fill="#0f172a" stroke="#a855f7" stroke-width="2" />
+      <line x1="-10" y1="-10" x2="10" y2="10" stroke="#facc15" stroke-width="2.2" />
+      <circle cx="-10" cy="-10" r="4" fill="none" stroke="#facc15" stroke-width="1.5" />
+      <line x1="10" y1="-10" x2="-10" y2="10" stroke="#cbd5e1" stroke-width="2.2" />
+      <circle cx="10" cy="-10" r="4" fill="none" stroke="#cbd5e1" stroke-width="1.5" />
+      <text x="0" y="45" fill="#f8fafc" font-size="9.2" font-weight="800" text-anchor="middle" font-family="system-ui, sans-serif">RECONCILIATION</text>
+    </g>
+
+    <!-- 4. ANOINTING OF THE SICK (Healing) -->
+    <g id="sac-node-4" transform="translate(298, 358)" cursor="pointer" role="button" tabindex="0" aria-label="Select Anointing of the Sick"
+       data-pedagogical="Anointing of the Sick (Healing): Anointing with Oil of the Sick (O.I.) on forehead and hands gives Christ's comfort, fortitude, and forgiveness in serious illness (James 5:14).">
+      <circle id="sac-ring-4" cx="0" cy="0" r="33" fill="#0f172a" stroke="#22c55e" stroke-width="2" />
+      <rect x="-8" y="-11" width="16" height="22" rx="3" fill="#fef08a" stroke="#ca8a04" stroke-width="1.4" />
+      <text x="0" y="3" fill="#713f12" font-size="7.5" font-weight="900" text-anchor="middle">O.I.</text>
+      <path d="M -15 -4 Q -11 -11 0 -9 M 15 -4 Q 11 -11 0 -9" stroke="#4ade80" stroke-width="1.4" fill="none" />
+      <text x="0" y="45" fill="#f8fafc" font-size="9.5" font-weight="800" text-anchor="middle" font-family="system-ui, sans-serif">ANOINTING</text>
+    </g>
+
+    <!-- 5. HOLY ORDERS (Service of Communion • Indelible Seal) -->
+    <g id="sac-node-5" transform="translate(150, 358)" cursor="pointer" role="button" tabindex="0" aria-label="Select Holy Orders"
+       data-pedagogical="Holy Orders (Service of Communion): Laying on of hands by a Bishop ordaining Deacons, Priests, and Bishops in apostolic succession with an indelible character (CCC 1536).">
+      <circle id="sac-ring-5" cx="0" cy="0" r="33" fill="#0f172a" stroke="#f59e0b" stroke-width="2" />
+      <path d="M -10 12 L -10 -6 Q -10 -15 0 -15 Q 9 -15 9 -6 Q 9 1 2 1" fill="none" stroke="url(#gold-grad)" stroke-width="2.2" />
+      <text x="0" y="21" fill="#fbbf24" font-size="6.5" font-weight="800" text-anchor="middle">SEAL ✠</text>
+      <text x="0" y="45" fill="#f8fafc" font-size="9.5" font-weight="800" text-anchor="middle" font-family="system-ui, sans-serif">HOLY ORDERS</text>
+    </g>
+
+    <!-- 6. HOLY MATRIMONY (Service of Communion) -->
+    <g id="sac-node-6" transform="translate(82, 262)" cursor="pointer" role="button" tabindex="0" aria-label="Select Holy Matrimony"
+       data-pedagogical="Holy Matrimony (Service of Communion): A baptised man and woman mutually confer an indissoluble covenant of faithful love and openness to life (CCC 1601).">
+      <circle id="sac-ring-6" cx="0" cy="0" r="33" fill="#0f172a" stroke="#ec4899" stroke-width="2" />
+      <circle cx="-5.5" cy="1" r="9.5" fill="none" stroke="url(#gold-grad)" stroke-width="2.3" />
+      <circle cx="5.5" cy="1" r="9.5" fill="none" stroke="url(#gold-grad)" stroke-width="2.3" />
+      <text x="0" y="-12" fill="#fbbf24" font-size="8" font-weight="bold" text-anchor="middle">✠</text>
+      <text x="0" y="45" fill="#f8fafc" font-size="9.5" font-weight="800" text-anchor="middle" font-family="system-ui, sans-serif">MATRIMONY</text>
+    </g>
   </g>
 
-  <!-- 1. BAPTISM (Initiation) - Shell & Living Water -->
-  <g transform="translate(140, 110)">
-    <circle cx="0" cy="0" r="38" fill="#0f172a" stroke="#38bdf8" stroke-width="2" />
-    <path d="M -18 8 Q 0 25 18 8 Q 12 -12 0 -14 Q -12 -12 -18 8 Z" fill="#e0f2fe" stroke="#0284c7" stroke-width="1.5" />
-    <circle cx="0" cy="-4" r="3" fill="#38bdf8" />
-    <circle cx="-6" cy="2" r="2.5" fill="#38bdf8" />
-    <circle cx="6" cy="2" r="2.5" fill="#38bdf8" />
-    <text x="0" y="24" fill="#38bdf8" font-size="6.5" font-weight="bold" text-anchor="middle">SEAL ✠</text>
-    <text x="0" y="48" fill="#ffffff" font-size="9" font-weight="bold" text-anchor="middle">BAPTISM</text>
-    <text x="0" y="58" fill="#94a3b8" font-size="7" text-anchor="middle">Water &bull; Trinity</text>
+  <!-- RIGHT STAGE: Live Sacramental Theology Dossier Card (x=434..778) -->
+  <g id="sacrament-dossier-card" transform="translate(434, 54)">
+    <rect x="0" y="0" width="344" height="366" rx="12" fill="#0d1527" stroke="#334155" stroke-width="1.6" />
+
+    <!-- Category + Indelible Seal Status Pills -->
+    <rect id="sac-cat-bg" x="14" y="12" width="164" height="22" rx="5" fill="#0c4a6e" stroke="#38bdf8" stroke-width="1" />
+    <text id="sac-cat-label" x="96" y="26.5" text-anchor="middle" fill="#e0f2fe" font-size="9" font-weight="800" font-family="system-ui, sans-serif" letter-spacing="0.6">
+      SACRAMENT OF INITIATION
+    </text>
+    <rect id="sac-seal-bg" x="186" y="12" width="144" height="22" rx="5" fill="#172554" stroke="#60a5fa" stroke-width="1" />
+    <text id="sac-seal-label" x="258" y="26.5" text-anchor="middle" fill="#93c5fd" font-size="8.8" font-weight="800" font-family="system-ui, sans-serif">
+      ✠ INDELIBLE SEAL (ONCE)
+    </text>
+
+    <!-- Sacrament Title & Latin Name -->
+    <text id="sac-title" x="16" y="58" fill="#fef08a" font-size="18" font-weight="800" font-family="Georgia, serif">
+      1. Holy Baptism
+    </text>
+    <text id="sac-latin" x="16" y="75" fill="#94a3b8" font-size="10.5" font-style="italic" font-family="Georgia, serif">
+      Baptismus &bull; Gateway to Life in the Spirit
+    </text>
+
+    <!-- MATTER Box -->
+    <rect x="14" y="88" width="316" height="46" rx="7" fill="#131c31" stroke="#334155" stroke-width="1" />
+    <text x="24" y="104" fill="#38bdf8" font-size="9" font-weight="800" font-family="system-ui, sans-serif" letter-spacing="0.8">
+      MATTER (VISIBLE SIGN)
+    </text>
+    <text id="sac-matter" x="24" y="122" fill="#f8fafc" font-size="11" font-family="system-ui, sans-serif">
+      Natural water poured 3 times (or immersion)
+    </text>
+
+    <!-- FORM Box -->
+    <rect x="14" y="142" width="316" height="54" rx="7" fill="#131c31" stroke="#334155" stroke-width="1" />
+    <text x="24" y="158" fill="#fde047" font-size="9" font-weight="800" font-family="system-ui, sans-serif" letter-spacing="0.8">
+      FORM (ESSENTIAL SACRED WORDS)
+    </text>
+    <text id="sac-form-1" x="24" y="175" fill="#f8fafc" font-size="10.6" font-style="italic" font-family="Georgia, serif">
+      "I baptise you in the name of the Father, and of
+    </text>
+    <text id="sac-form-2" x="24" y="190" fill="#fef08a" font-size="10.6" font-style="italic" font-family="Georgia, serif">
+      the Son, and of the Holy Spirit."
+    </text>
+
+    <!-- ORDINARY MINISTER Box -->
+    <rect x="14" y="204" width="316" height="46" rx="7" fill="#131c31" stroke="#334155" stroke-width="1" />
+    <text x="24" y="220" fill="#6ee7b7" font-size="9" font-weight="800" font-family="system-ui, sans-serif" letter-spacing="0.8">
+      ORDINARY MINISTER
+    </text>
+    <text id="sac-minister" x="24" y="238" fill="#f8fafc" font-size="10.8" font-family="system-ui, sans-serif">
+      Bishop, Priest, or Deacon (anyone in emergency)
+    </text>
+
+    <!-- GRACE & SCRIPTURE Box -->
+    <rect x="14" y="258" width="316" height="60" rx="7" fill="#131c31" stroke="#334155" stroke-width="1" />
+    <text x="24" y="274" fill="#f9a8d4" font-size="9" font-weight="800" font-family="system-ui, sans-serif" letter-spacing="0.8">
+      GRACE CONFERRED &amp; CATECHISM SOURCE
+    </text>
+    <text id="sac-grace" x="24" y="292" fill="#e2e8f0" font-size="10.5" font-family="system-ui, sans-serif">
+      Washes away Original Sin; adopts us as children of God.
+    </text>
+    <text id="sac-source" x="24" y="309" fill="#94a3b8" font-size="9.5" font-weight="700" font-family="system-ui, sans-serif">
+      Scripture: Matthew 28:19 &bull; CCC 1213&ndash;1284
+    </text>
+
+    <!-- Prev / Next Sacrament Buttons -->
+    <g transform="translate(14, 326)" font-family="system-ui, sans-serif" font-weight="800">
+      <g id="btn-prev-sac" cursor="pointer" role="button" tabindex="0" aria-label="Previous Sacrament">
+        <rect x="0" y="0" width="94" height="28" rx="6" fill="#1e293b" stroke="#475569" stroke-width="1.2" />
+        <text x="47" y="18" text-anchor="middle" fill="#e2e8f0" font-size="10">&larr; Previous</text>
+      </g>
+      <rect x="102" y="0" width="112" height="28" rx="6" fill="#090e1a" stroke="#ca8a04" stroke-opacity="0.45" stroke-width="1" />
+      <text id="sac-counter" x="158" y="18" text-anchor="middle" fill="#fef08a" font-size="10">Sacrament 1 of 7</text>
+      <g id="btn-next-sac" transform="translate(222, 0)" cursor="pointer" role="button" tabindex="0" aria-label="Next Sacrament">
+        <rect x="0" y="0" width="94" height="28" rx="6" fill="#1e293b" stroke="#eab308" stroke-width="1.2" />
+        <text x="47" y="18" text-anchor="middle" fill="#fef08a" font-size="10">Next &rarr;</text>
+      </g>
+    </g>
   </g>
 
-  <!-- 2. CONFIRMATION (Initiation) - Dove of Holy Spirit & Chrism -->
-  <g transform="translate(270, 70)">
-    <circle cx="0" cy="0" r="38" fill="#0f172a" stroke="#ef4444" stroke-width="2" />
-    <!-- Dove Descending -->
-    <path d="M 0 -12 Q -15 0 -8 10 Q 0 6 8 10 Q 15 0 0 -12 Z" fill="#ffffff" stroke="#fca5a5" stroke-width="1" />
-    <circle cx="0" cy="14" r="4" fill="#fbbf24" stroke="#d97706" />
-    <text x="0" y="24" fill="#ef4444" font-size="6.5" font-weight="bold" text-anchor="middle">SEAL ✠</text>
-    <text x="0" y="48" fill="#ffffff" font-size="9" font-weight="bold" text-anchor="middle">CONFIRMATION</text>
-    <text x="0" y="58" fill="#94a3b8" font-size="7" text-anchor="middle">Chrism &bull; 7 Gifts</text>
+  <!-- Bottom Liturgical Legend Banner -->
+  <g transform="translate(22, 434)">
+    <rect x="0" y="0" width="756" height="32" rx="7" fill="#0b1222" stroke="#334155" stroke-width="1.2" />
+    <text x="378" y="20" fill="#e2e8f0" font-size="10.2" font-weight="700" text-anchor="middle" font-family="system-ui, sans-serif" letter-spacing="0.7">
+      INITIATION (Baptism, Confirmation, Eucharist) &bull; HEALING (Reconciliation, Anointing) &bull; SERVICE (Holy Orders, Matrimony)
+    </text>
   </g>
-
-  <!-- 3. EUCHARIST (Initiation / Apex) - Wheat & Grapes -->
-  <g transform="translate(400, 60)">
-    <circle cx="0" cy="0" r="38" fill="#0f172a" stroke="#eab308" stroke-width="2" />
-    <circle cx="0" cy="-6" r="10" fill="#ffffff" stroke="#eab308" stroke-width="1.5" />
-    <text x="0" y="-3" fill="#ca8a04" font-size="7" font-weight="900" text-anchor="middle">✠</text>
-    <!-- Grapes -->
-    <circle cx="-6" cy="12" r="3" fill="#818cf8" />
-    <circle cx="0" cy="12" r="3" fill="#818cf8" />
-    <circle cx="6" cy="12" r="3" fill="#818cf8" />
-    <circle cx="-3" cy="17" r="3" fill="#6366f1" />
-    <circle cx="3" cy="17" r="3" fill="#6366f1" />
-    <circle cx="0" cy="22" r="2.5" fill="#4f46e5" />
-    <text x="0" y="48" fill="#ffffff" font-size="9" font-weight="bold" text-anchor="middle">EUCHARIST</text>
-    <text x="0" y="58" fill="#94a3b8" font-size="7" text-anchor="middle">Body &amp; Blood</text>
-  </g>
-
-  <!-- 4. PENANCE & RECONCILIATION (Healing) - Keys of the Kingdom & Purple Stole -->
-  <g transform="translate(530, 70)">
-    <circle cx="0" cy="0" r="38" fill="#0f172a" stroke="#a855f7" stroke-width="2" />
-    <!-- Crossed Keys of Peter -->
-    <line x1="-12" y1="-12" x2="12" y2="12" stroke="#facc15" stroke-width="2" />
-    <circle cx="-12" cy="-12" r="4" fill="none" stroke="#facc15" stroke-width="1.5" />
-    <line x1="12" y1="-12" x2="-12" y2="12" stroke="#cbd5e1" stroke-width="2" />
-    <circle cx="12" cy="-12" r="4" fill="none" stroke="#cbd5e1" stroke-width="1.5" />
-    <text x="0" y="48" fill="#ffffff" font-size="9" font-weight="bold" text-anchor="middle">PENANCE</text>
-    <text x="0" y="58" fill="#94a3b8" font-size="7" text-anchor="middle">Absolution &bull; Peace</text>
-  </g>
-
-  <!-- 5. ANOINTING OF THE SICK (Healing) - Oil Vessel & Olive Branch -->
-  <g transform="translate(660, 110)">
-    <circle cx="0" cy="0" r="38" fill="#0f172a" stroke="#22c55e" stroke-width="2" />
-    <!-- Oil Vessel (Oleum Infirmorum O.I.) -->
-    <rect x="-8" y="-12" width="16" height="24" rx="3" fill="#fef08a" stroke="#ca8a04" stroke-width="1.5" />
-    <text x="0" y="2" fill="#713f12" font-size="7" font-weight="bold" text-anchor="middle">O.I.</text>
-    <!-- Olive Leaves -->
-    <path d="M -16 -4 Q -12 -12 0 -10" stroke="#4ade80" stroke-width="1.5" fill="none" />
-    <path d="M 16 -4 Q 12 -12 0 -10" stroke="#4ade80" stroke-width="1.5" fill="none" />
-    <text x="0" y="48" fill="#ffffff" font-size="9" font-weight="bold" text-anchor="middle">ANOINTING</text>
-    <text x="0" y="58" fill="#94a3b8" font-size="7" text-anchor="middle">Fortitude &bull; Health</text>
-  </g>
-
-  <!-- 6. HOLY ORDERS (Service of Communion) - Bishop's Mitre, Crosier & Stole -->
-  <g transform="translate(220, 350)">
-    <circle cx="0" cy="0" r="38" fill="#0f172a" stroke="#f59e0b" stroke-width="2" />
-    <!-- Bishop Crosier Hook -->
-    <path d="M -12 14 L -12 -6 Q -12 -16 0 -16 Q 10 -16 10 -6 Q 10 2 2 2" fill="none" stroke="url(#gold-grad)" stroke-width="2" />
-    <text x="0" y="22" fill="#f59e0b" font-size="6.5" font-weight="bold" text-anchor="middle">SEAL ✠</text>
-    <text x="0" y="48" fill="#ffffff" font-size="9" font-weight="bold" text-anchor="middle">HOLY ORDERS</text>
-    <text x="0" y="58" fill="#94a3b8" font-size="7" text-anchor="middle">Apostolic Service</text>
-  </g>
-
-  <!-- 7. HOLY MATRIMONY (Service of Communion) - Two Interlocking Gold Rings & Cross -->
-  <g transform="translate(580, 350)">
-    <circle cx="0" cy="0" r="38" fill="#0f172a" stroke="#ec4899" stroke-width="2" />
-    <!-- Two Interlocking Wedding Rings -->
-    <circle cx="-6" cy="0" r="11" fill="none" stroke="url(#gold-grad)" stroke-width="2.5" />
-    <circle cx="6" cy="0" r="11" fill="none" stroke="url(#gold-grad)" stroke-width="2.5" />
-    <text x="0" y="-14" fill="#fbbf24" font-size="8" font-weight="bold" text-anchor="middle">✠</text>
-    <text x="0" y="48" fill="#ffffff" font-size="9" font-weight="bold" text-anchor="middle">MATRIMONY</text>
-    <text x="0" y="58" fill="#94a3b8" font-size="7" text-anchor="middle">Covenant &bull; Love</text>
-  </g>
-
-  <!-- Bottom Liturgical Inscription Banner -->
-  <rect x="130" y="442" width="540" height="28" rx="6" fill="rgba(15, 23, 42, 0.9)" stroke="#334155" stroke-width="1" />
-  <text x="400" y="460" fill="#f8fafc" font-size="10.5" font-weight="bold" text-anchor="middle" letter-spacing="1">
-    SEPTEM SACRAMENTA &bull; INITIATION &bull; HEALING &bull; SERVICE OF COMMUNION
-  </text>
 </svg>

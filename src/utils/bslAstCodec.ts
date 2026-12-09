@@ -25,6 +25,7 @@ import type {
   BslBuoyType,
 } from './bslAlphabet';
 import type { BslSign, BslSignKeyframe, BslCategory, BslNmf } from './bslLexicon';
+import { VALID_ANATOMICAL_LANDMARKS, type BslAnatomicalLandmark } from './bslAnatomy';
 import { parseSExpr } from './sexprParser';
 
 /**
@@ -212,11 +213,12 @@ export function serializeSignToAst(sign: BslSign): string {
     const kfClStr = serializeClassifier(kf.classifier);
     const kfAspectStr = kf.aspect ? ` :aspect :${kf.aspect}` : '';
     const kfBuoyStr = serializeBuoy(kf.buoy);
+    const kfAnchorStr = kf.anchor ? ` :anchor :${kf.anchor}` : '';
 
     lines.push(
       `    (kf :idx ${i + 1} :label "${escapeAstString(kf.label)}" :rule "${escapeAstString(kf.rule)}"` +
       `${weightStr} :tip ${point3DToAstVector(kf.targetTip)} :knuckle ${point3DToAstVector(kf.targetKnuckle)} :wrist ${point3DToAstVector(kf.targetWrist)}` +
-      `${shapeStr}${palmStr}${holdStr}${easeStr}${baseModeStr}${vowelStr}${overrideStr}${nmfStr}${kfClStr}${kfAspectStr}${kfBuoyStr})`
+      `${shapeStr}${palmStr}${holdStr}${easeStr}${baseModeStr}${vowelStr}${overrideStr}${nmfStr}${kfClStr}${kfAspectStr}${kfBuoyStr}${kfAnchorStr})`
     );
   }
 
@@ -410,6 +412,14 @@ export function parseAstNodeToSign(node: any): BslSign | null {
 
     const kfBuoy = parseBuoy(kfProps.buoy || kfProps[':buoy']);
     if (kfBuoy) kf.buoy = kfBuoy;
+
+    const kfAnchorRaw = kfProps.anchor || kfProps[':anchor'];
+    if (kfAnchorRaw) {
+      const cleanAnchor = String(kfAnchorRaw).replace(/^:/, '').toLowerCase() as BslAnatomicalLandmark;
+      if (VALID_ANATOMICAL_LANDMARKS.has(cleanAnchor)) {
+        kf.anchor = cleanAnchor;
+      }
+    }
 
     keyframes.push(kf);
   }

@@ -104,7 +104,7 @@ export const PRESET_OPTIONS: ScenePresetOption[] = [
     "mount": "/curriculum/religious/holy-oils",
     "section": "Catholic Life & Faith Formation",
     "hasCheckpoints": true,
-    "checkpointCount": 1
+    "checkpointCount": 3
   },
   {
     "id": "holy-water-thurifer",
@@ -244,7 +244,7 @@ export const PRESET_OPTIONS: ScenePresetOption[] = [
     "mount": "/curriculum/religious/ten-commandments",
     "section": "Catholic Life & Faith Formation",
     "hasCheckpoints": true,
-    "checkpointCount": 2
+    "checkpointCount": 3
   },
   {
     "id": "order-of-the-mass",
@@ -312,8 +312,8 @@ export const PRESET_OPTIONS: ScenePresetOption[] = [
     "type": "Sim",
     "kind": "lab",
     "isPlayableScene": true,
-    "has3D": true,
-    "label": "The Holy Rosary: 3D Beads & 20 Scriptural Mysteries",
+    "has3D": false,
+    "label": "The Holy Rosary: 20 Scriptural Mysteries & Chaplet Explorer",
     "stage": "CATHOLIC LIFE & RE",
     "oakId": "OAK-KS2-RE-019",
     "oakUnit": "ks2-re-catholic-rosary-twenty-mysteries",
@@ -324,7 +324,7 @@ export const PRESET_OPTIONS: ScenePresetOption[] = [
     "mount": "/curriculum/religious/rosary-mysteries",
     "section": "Catholic Life & Faith Formation",
     "hasCheckpoints": true,
-    "checkpointCount": 2
+    "checkpointCount": 3
   },
   {
     "id": "stations-of-the-cross",
@@ -444,7 +444,7 @@ export const PRESET_OPTIONS: ScenePresetOption[] = [
     "mount": "/curriculum/religious/nicene-creed",
     "section": "Catholic Life & Faith Formation",
     "hasCheckpoints": true,
-    "checkpointCount": 2
+    "checkpointCount": 3
   },
   {
     "id": "times-tables",
