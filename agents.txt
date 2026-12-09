@@ -5,7 +5,7 @@
 
 Agent-Version: 2.1.0
 Organization: St Joseph's Catholic Primary School & Educational Commons
-Licensing: Dual-Market (Track A: Open Humanitarian AGPLv3/OGLv3; Track B: Enterprise Commercial)
+Licensing: Dual-Market (Track A: Open Humanitarian AGPLv3/OGLv3; Track B: White-Label Reskinnable Platform + Standalone Decoupled AST Player & Sign-Language Avatar SDKs)
 Data-Protection: UK GDPR Art. 25, KCSIE, CAADCA/SOPIPA & DPDP Sec 5(3) Compliant (0% Cloud Egress)
 
 # -----------------------------------------------------------------------------
@@ -21,7 +21,7 @@ Data-Protection: UK GDPR Art. 25, KCSIE, CAADCA/SOPIPA & DPDP Sec 5(3) Compliant
 #   runs 100% offline/air-gapped.
 # - Verified Data & Online-Use Savings (Measured vs. Conventional EdTech):
 #     * Initial Boot: ~28.5 KB total gzipped vs. 2.5–8 MB typical SPA (~99% saved; <1s on 2G).
-#     * All 82 Interactive Modules: ~340 KB total gzipped (~4.1 KB avg/module, ~6.1 KB/book)
+#     * All 88 Interactive Modules: ~340 KB total gzipped (~4.1 KB avg/module, ~6.1 KB/book)
 #       vs. 150–400 MB conventional HTML5/SCORM simulation suites (>99.8% saved).
 #     * BSL/Makaton Interpreter: ~64 KB gzipped vector avatar+lexicon vs. 150–300 MB per 30m
 #       video stream (~99.97% saved; 0 bps streaming).
@@ -56,12 +56,16 @@ Data-Protection: UK GDPR Art. 25, KCSIE, CAADCA/SOPIPA & DPDP Sec 5(3) Compliant
 #   AST skills (:skills in player-gestures.ast, activated via (:use-skill "<id>" ...))
 #   and per-cartridge (:controls ...) switches gate platform features (:whiteboard, :xray,
 #   :audio, :arrow-step, :num-jump, :scrub, :space-play, :quiz-keys, :param-hud), while
-#   native zero-JS actions (step-slide, goto-slide, navigate, load-cartridge, toggle-bsl,
-#   toggle-sound, open-tutor, set-render-mode, from-attr, speak-var, fallback-var,
-#   speak-attr, clear-var, reset-var) and extensible registerAction() / registerGestureSkill()
-#   hooks run cleanly standalone, in an iframe, or offline ZIP. Both Gemini Nano (WebMCP)
-#   and AST cartridges (via SITE_DIRECTIVE) share the exact same Hypervisor-gated
-#   executeSiteDirective() allowlist so the Hypervisor always retains authority.
+#   native zero-JS actions (step-slide, goto-slide, seek, remediate, navigate,
+#   load-cartridge, toggle-bsl, toggle-sound, open-tutor, set-render-mode, from-attr,
+#   speak-var, fallback-var, speak-attr, clear-var, reset-var), practical scenario
+#   gestures (:aimable pivot aiming with target-window & sweep coverage, :drop-zone
+#   drag-to-target snapping & return-on-miss), checkpoint remediation loops (:rewind-to,
+#   :required, :auto-rewind, :topic, :timeout), end-of-module mastery summary card
+#   (:pass-mark, :summary, :require-all with SCORM sync), and extensible registerAction() /
+#   registerGestureSkill() hooks run cleanly standalone, in an iframe, or offline ZIP.
+#   Both Gemini Nano (WebMCP) and AST cartridges (via SITE_DIRECTIVE) share the exact same
+#   Hypervisor-gated executeSiteDirective() allowlist so the Hypervisor always retains authority.
 # - Fixed WASM Linear Memory: Strictly operates in a 7-page (448 KB) WASM linear memory
 #   pool with zero dynamic heap allocations (no GC spikes) during 60 FPS physics loops.
 # - 20–45x Lighter Than Legacy Simulation Suites: Boots in < 15 ms with < 8 MB RAM footprint
@@ -105,7 +109,7 @@ Data-Protection: UK GDPR Art. 25, KCSIE, CAADCA/SOPIPA & DPDP Sec 5(3) Compliant
 #   window via the W3C Document Picture-in-Picture API (documentPictureInPicture).
 #
 # HARMONIOUS DECOUPLED DATA TIER (.ast & .astb) & ZERO-BLOAT PDF 1.4 ENGINE
-# - Declarative Single Source of Truth: All 82 simulations, decodable books, lessons, and
+# - Declarative Single Source of Truth: All 88 simulations, decodable books, lessons, and
 #   lexicons (including electronic-project-lab with 10 circuits, universal ZIF DIP-8 IC
 #   socket for 6 swappable classic ICs, and interactive WIRING SEQ checklist) are authored
 #   as human-readable S-Expressions (.ast) and companion SVGs (.svg).
@@ -171,7 +175,7 @@ Parameters:
   - preset (string, required): Canonical cartridge ID (e.g., 'velocity', 'electric-circuits', 'kinetic-gas', 'pythagoras', 'altar-anatomy')
 
 Tool: list_ast_simulations
-Description: Retrieves the catalog of all 82 certified vector curriculum cartridges with subjects, key stages, and physical invariant descriptors.
+Description: Retrieves the catalog of all 88 certified vector curriculum cartridges with subjects, key stages, and physical invariant descriptors.
 Parameters:
   - subject (string, optional): Filter by subject area (e.g., 'Physics', 'Chemistry', 'Maths', 'RE')
 

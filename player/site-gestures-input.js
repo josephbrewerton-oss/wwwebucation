@@ -927,6 +927,12 @@
           if (g.pitchVar) el.setAttribute('data-pitch-var', g.pitchVar);
           el.setAttribute('data-pitch-min', String(g.pitchMin !== undefined ? g.pitchMin : -65));
           el.setAttribute('data-pitch-max', String(g.pitchMax !== undefined ? g.pitchMax : 65));
+        } else if (g.type === 'aimable') {
+          el.style.cursor = scrubAllowed ? 'crosshair' : 'default';
+          el.setAttribute('data-draggable', 'aim');
+          if (g.cx !== undefined) el.setAttribute('data-gesture-cx', String(g.cx));
+          if (g.cy !== undefined) el.setAttribute('data-gesture-cy', String(g.cy));
+          if (g.angleVar || g.var) el.setAttribute('data-gesture-var', String(g.angleVar || g.var));
         } else if (g.type === 'rotatable' || g.type === 'rotate' || g.action === 'rotate' || g.axis === 'rotate' || g.axis === 'angular') {
           el.style.cursor = scrubAllowed ? 'grab' : 'default';
           el.setAttribute('data-draggable', 'rotate');
@@ -949,6 +955,7 @@
           if (g.var) el.setAttribute('data-gesture-var', g.var);
           if (g.varX) el.setAttribute('data-gesture-var-x', g.varX);
           if (g.varY) el.setAttribute('data-gesture-var-y', g.varY);
+          if (g.dropZone || g.zones) el.setAttribute('data-drop-zone', String(g.dropZone || g.zones));
         }
       });
 
@@ -1259,6 +1266,20 @@
           };
           this._genericDragCfg = _buildGenericDragCfg(this, genTarget);
           this._playNamedTone('grab');
+        } else if (target.getAttribute('data-draggable') === 'aim' || target.closest('[data-draggable="aim"]')) {
+          const aimTarget = target.getAttribute('data-draggable') === 'aim' ? target : target.closest('[data-draggable="aim"]');
+          const aimGesture = _findAimGestureForEl(this, aimTarget, cache);
+          this.dragTarget = aimTarget;
+          this.dragMode = 'aim';
+          aimTarget.style.cursor = 'crosshair';
+          this._activeAimState = _startAimSession(this, aimTarget, aimGesture, svgPt);
+          this._ensureInteractiveSimPlaying();
+          if (aimGesture && aimGesture.tone && typeof this.playAudioTone === 'function') {
+            const hz = parseFloat(String(aimGesture.tone));
+            if (Number.isFinite(hz) && hz > 0) this.playAudioTone(hz, 'triangle', 0.05, 0.12);
+          } else {
+            this._playNamedTone('grab');
+          }
         } else if (target.getAttribute('data-draggable') === 'rotate' || target.closest('[data-draggable="rotate"]')) {
           const rotTarget = target.getAttribute('data-draggable') === 'rotate' ? target : target.closest('[data-draggable="rotate"]');
           this.dragTarget = rotTarget;
@@ -1272,6 +1293,26 @@
         }
         this.createTouchRipple(svgPt.x, svgPt.y);
         return;
+      }
+
+      // B2b. Stage-wide :aimable (:stage-aim true) — press anywhere on stage to aim & activate tool
+      if (cache.aimable && cache.aimable.length > 0 && !pedNode) {
+        for (let i = 0; i < cache.aimable.length; i++) {
+          const ag = cache.aimable[i];
+          if (!ag || !ag.stageAim) continue;
+          const aimEl = this.stageSvg && ag.target ? this.stageSvg.querySelector(ag.target) : null;
+          if (!aimEl || _isNodeBlocked(this.stageSvg, aimEl)) continue;
+          e.preventDefault();
+          try { if (e.pointerId !== undefined) this.stageSvg.setPointerCapture(e.pointerId); } catch {}
+          this.isDragging = true;
+          this.dragTarget = aimEl;
+          this.dragMode = 'aim';
+          this.dragStart = { x: svgPt.x, y: svgPt.y };
+          this._activeAimState = _startAimSession(this, aimEl, ag, svgPt);
+          this._ensureInteractiveSimPlaying();
+          this.createTouchRipple(svgPt.x, svgPt.y);
+          return;
+        }
       }
     }
 
@@ -1331,6 +1372,10 @@
       _updateHoverStates.call(this, e.target, this.engine.scene);
     }
 
+    const hoverAimNeedsPt = Boolean(
+      this.engine && this.engine.scene &&
+      this._getSceneGestureCache(this.engine.scene).aimable.some(ag => ag && ag.trackHover)
+    );
     const xrayNeedsPt = this.isXRayActive && this._isControlEnabled('xray');
     const mediaNeedsPt = Boolean(this._mediaInputSinks && this._mediaInputSinks.size > 0 && typeof this.routeMediaInputEvent === 'function');
     let rayDue = false;
@@ -1343,11 +1388,23 @@
     }
 
     // Hot-path optimization: skip expensive getScreenCTM().inverse() on idle mousemove
-    if (!xrayNeedsPt && !mediaNeedsPt && !rayDue) {
+    if (!xrayNeedsPt && !mediaNeedsPt && !rayDue && !hoverAimNeedsPt) {
       return;
     }
 
     const svgPt = this.screenToSvg(latestEv.clientX, latestEv.clientY);
+
+    if (hoverAimNeedsPt) {
+      const aimList = this._getSceneGestureCache(this.engine.scene).aimable;
+      for (let i = 0; i < aimList.length; i++) {
+        const ag = aimList[i];
+        if (!ag || !ag.trackHover || !ag.target) continue;
+        const aimEl = this.stageSvg ? this.stageSvg.querySelector(ag.target) : null;
+        if (!aimEl || _isNodeBlocked(this.stageSvg, aimEl)) continue;
+        const hoverState = ag._hoverAimState || (ag._hoverAimState = { lastAngle: null });
+        _applyAimAtPoint(this, aimEl, ag, svgPt, hoverState);
+      }
+    }
 
     if (xrayNeedsPt) {
       const pedNode = e.target && typeof e.target.closest === 'function' ? e.target.closest('[data-pedagogical]') : null;
@@ -1371,7 +1428,8 @@
   const DRAG_MOVE_HANDLERS = Object.assign(Object.create(null), {
     'bind-input': function (target, svgPt) { this.handleBindInputDrag(target, svgPt); },
     'generic':    function (target, svgPt) { this.handleGenericDrag(target, svgPt); },
-    'rotate':     function (target, svgPt) { this.handleRotateDrag(target, svgPt); }
+    'rotate':     function (target, svgPt) { this.handleRotateDrag(target, svgPt); },
+    'aim':        function (target, svgPt) { this.handleAimDrag(target, svgPt); }
   });
 
   const DRAG_END_HANDLERS = Object.assign(Object.create(null), {
@@ -1379,13 +1437,34 @@
       target.style.cursor = 'grab';
       this._playNamedTone('release');
     },
-    'generic': function (target) {
-      const axis = (this._genericDragCfg && this._genericDragCfg.axis) || target.getAttribute('data-gesture-axis') || 'xy';
+    'generic': function (target, e) {
+      const cfg = this._genericDragCfg;
+      const axis = (cfg && cfg.axis) || target.getAttribute('data-gesture-axis') || 'xy';
       target.style.cursor = axis === 'y' ? 'ns-resize' : (axis === 'x' ? 'ew-resize' : 'grab');
-      this._playNamedTone('release');
+      const handledDrop = _finalizeDropZone(this, target, cfg, e);
+      if (!handledDrop) {
+        this._playNamedTone('release');
+      }
       if (this.engine && !this.engine.isPlaying && this._wasPlayingBeforeDrag) {
         this.engine.play();
       }
+    },
+    'aim': function (target) {
+      if (target) target.style.cursor = 'crosshair';
+      const st = this._activeAimState;
+      const g = st && st.gesture;
+      if (g && g.holdVar) {
+        const rel = g.releaseVal !== undefined ? g.releaseVal : 0;
+        this._writeEngineVar(g.holdVar, rel);
+      }
+      if (g && g.inZoneVar && g.resetZoneOnRelease === true) {
+        this._writeEngineVar(g.inZoneVar, 0);
+      }
+      this._activeAimState = null;
+      if (this.engine && typeof this.engine.applyBindings === 'function') {
+        this.engine.applyBindings(this.engine.progress || 0, 0, false);
+      }
+      this._playNamedTone('release');
     },
     'rotate': function (target) {
       if (target) target.style.cursor = 'grab';
@@ -1594,12 +1673,16 @@
       }
     }
     const decimals = Math.min(6, (String(stepVal).split('.')[1] || '').length);
+    const dropZoneSpec = _findDropZoneGestureForEl(host, target);
     return {
       target, axis, minX, maxX, minY, maxY,
       hasBoundsX: !Number.isNaN(minX) && !Number.isNaN(maxX) && maxX > minX,
       hasBoundsY: !Number.isNaN(minY) && !Number.isNaN(maxY) && maxY > minY,
       varName, varX, varY, vMin, vMax, stepVal, decimals,
-      isInverted, isRelative, isSeek, dragToneHz
+      isInverted, isRelative, isSeek, dragToneHz,
+      dropZoneSpec,
+      lastSvgPt: null,
+      lastHoveredZoneEl: null
     };
   }
 
@@ -1715,6 +1798,11 @@
       }
     }
 
+    if (cfg.dropZoneSpec) {
+      cfg.lastSvgPt = svgPt;
+      _updateDropZoneHover(this, target, cfg, svgPt);
+    }
+
     if (isSeek && this.engine && typeof this.engine.seek === 'function') {
       this.engine.seek(ratio);
     } else if (this.engine && typeof this.engine.applyBindings === 'function') {
@@ -1813,9 +1901,330 @@
     this.engine.setVar(binding.var, Number(val.toFixed(2)));
   }
 
+  // =========================================================================
+  // Generic :aimable (Pivot-to-Pointer, Target Window & Sweep) & :drop-zone
+  // =========================================================================
+
+  function _findAimGestureForEl(host, targetEl, cache) {
+    if (!targetEl || !cache || !Array.isArray(cache.aimable)) return null;
+    for (let i = 0; i < cache.aimable.length; i++) {
+      const g = cache.aimable[i];
+      if (!g || !g.target) continue;
+      if ((typeof targetEl.matches === 'function' && targetEl.matches(g.target)) || _matchGestureTarget(targetEl, g) === targetEl) {
+        return g;
+      }
+    }
+    return null;
+  }
+
+  function _resolveAimPivot(el, g) {
+    if (g && typeof g.cx === 'number' && Number.isFinite(g.cx) && typeof g.cy === 'number' && Number.isFinite(g.cy)) {
+      return { cx: g.cx, cy: g.cy };
+    }
+    const attrCx = el && typeof el.getAttribute === 'function' ? parseFloat(el.getAttribute('data-gesture-cx') || '') : NaN;
+    const attrCy = el && typeof el.getAttribute === 'function' ? parseFloat(el.getAttribute('data-gesture-cy') || '') : NaN;
+    if (Number.isFinite(attrCx) && Number.isFinite(attrCy)) {
+      return { cx: attrCx, cy: attrCy };
+    }
+    if (el && typeof el.getBBox === 'function') {
+      try {
+        const b = el.getBBox();
+        if (Number.isFinite(b.x) && Number.isFinite(b.y)) {
+          return { cx: b.x + (b.width || 0) * 0.5, cy: b.y + (b.height || 0) * 0.5 };
+        }
+      } catch (_) {}
+    }
+    return { cx: 400, cy: 240 };
+  }
+
+  function _startAimSession(host, aimEl, aimGesture, svgPt) {
+    const pivot = _resolveAimPivot(aimEl, aimGesture);
+    const state = {
+      gesture: aimGesture || null,
+      cx: pivot.cx,
+      cy: pivot.cy,
+      lastAngle: null
+    };
+    if (aimGesture && aimGesture.holdVar) {
+      const activeVal = aimGesture.val !== undefined ? aimGesture.val : 1;
+      host._writeEngineVar(aimGesture.holdVar, activeVal);
+    }
+    _applyAimAtPoint(host, aimEl, aimGesture, svgPt, state);
+    return state;
+  }
+
+  function _applyAimAtPoint(host, targetEl, g, svgPt, state) {
+    if (!targetEl || !svgPt) return;
+    const pivot = (state && Number.isFinite(state.cx) && Number.isFinite(state.cy))
+      ? state
+      : _resolveAimPivot(targetEl, g);
+    const cx = pivot.cx;
+    const cy = pivot.cy;
+    const dx = svgPt.x - cx;
+    const dy = svgPt.y - cy;
+    const dist = Math.hypot(dx, dy);
+    const offsetDeg = (g && typeof g.angleOffset === 'number' && Number.isFinite(g.angleOffset)) ? g.angleOffset : 0;
+    let angleDeg = (Math.atan2(dy, dx) * (180 / Math.PI)) + offsetDeg;
+
+    const hasMin = g && typeof g.min === 'number' && Number.isFinite(g.min);
+    const hasMax = g && typeof g.max === 'number' && Number.isFinite(g.max);
+    if (hasMin && g.min < 0) {
+      // Signed range normalization [-180, 180]
+      while (angleDeg > 180) angleDeg -= 360;
+      while (angleDeg < -180) angleDeg += 360;
+    } else {
+      angleDeg = ((angleDeg % 360) + 360) % 360;
+    }
+    if (hasMin && angleDeg < g.min) angleDeg = g.min;
+    if (hasMax && angleDeg > g.max) angleDeg = g.max;
+
+    const roundedAngle = parseFloat(angleDeg.toFixed(1));
+    if (!g || g.noTransform !== true) {
+      targetEl.setAttribute('transform', `rotate(${roundedAngle.toFixed(1)} ${cx} ${cy})`);
+      if (host.engine && Array.isArray(host.engine.activeBindings)) {
+        for (let i = 0; i < host.engine.activeBindings.length; i++) {
+          const b = host.engine.activeBindings[i];
+          if (b && b.node === targetEl) b.lastVal = undefined;
+        }
+      }
+    }
+
+    const angleVar = (g && (g.angleVar || g.var)) || (typeof targetEl.getAttribute === 'function' ? targetEl.getAttribute('data-gesture-var') : null);
+    if (angleVar) {
+      host._writeEngineVar(angleVar, roundedAngle);
+    }
+    if (g && g.distVar) {
+      host._writeEngineVar(g.distVar, Math.round(dist));
+    }
+
+    const hasWindow = Boolean(
+      g &&
+      typeof g.targetMin === 'number' && Number.isFinite(g.targetMin) &&
+      typeof g.targetMax === 'number' && Number.isFinite(g.targetMax)
+    );
+    const inZone = hasWindow ? (roundedAngle >= g.targetMin && roundedAngle <= g.targetMax) : true;
+    if (g && g.inZoneVar && hasWindow) {
+      host._writeEngineVar(g.inZoneVar, inZone ? 1 : 0);
+    }
+
+    if (g && g.sweepVar && host.engine && host.engine.vars) {
+      if (state && typeof state.lastAngle === 'number' && inZone) {
+        const deltaDeg = Math.abs(roundedAngle - state.lastAngle);
+        if (deltaDeg > 0.25 && deltaDeg < 90) {
+          const rate = (typeof g.sweepRate === 'number' && Number.isFinite(g.sweepRate) && g.sweepRate > 0) ? g.sweepRate : 1.0;
+          const curSweep = Number(host.engine.vars[g.sweepVar]) || 0;
+          const nextSweep = Math.min(100, parseFloat((curSweep + deltaDeg * 0.5 * rate).toFixed(1)));
+          host._writeEngineVar(g.sweepVar, nextSweep);
+        }
+      }
+      if (state) state.lastAngle = roundedAngle;
+    }
+
+    if (host.engine && typeof host.engine.applyBindings === 'function') {
+      host.engine.applyBindings(host.engine.progress || 0);
+    }
+  }
+
+  function handleAimDrag(target, svgPt) {
+    const st = this._activeAimState;
+    const g = (st && st.gesture) || (typeof this._getSceneGestureCache === 'function' ? _findAimGestureForEl(this, target, this._getSceneGestureCache(this.engine && this.engine.scene)) : null);
+    _applyAimAtPoint(this, target, g, svgPt, st);
+  }
+
+  function _findDropZoneGestureForEl(host, targetEl) {
+    if (!host || !targetEl || !host.engine || !host.engine.scene || typeof host._getSceneGestureCache !== 'function') return null;
+    const cache = host._getSceneGestureCache(host.engine.scene);
+    const dzList = cache && cache.dropZones;
+    if (!Array.isArray(dzList) || dzList.length === 0) return null;
+    for (let i = 0; i < dzList.length; i++) {
+      const g = dzList[i];
+      if (!g || !g.target) continue;
+      if ((typeof targetEl.matches === 'function' && targetEl.matches(g.target)) || _matchGestureTarget(targetEl, g) === targetEl) {
+        return g;
+      }
+    }
+    return null;
+  }
+
+  function _getElementSvgBoxCenter(el) {
+    if (!el) return null;
+    let bx = 0, by = 0, bw = 0, bh = 0;
+    let ok = false;
+    if (typeof el.getBBox === 'function') {
+      try {
+        const b = el.getBBox();
+        if (Number.isFinite(b.x) && Number.isFinite(b.y)) {
+          bx = b.x; by = b.y; bw = b.width || 0; bh = b.height || 0;
+          ok = true;
+        }
+      } catch (_) {}
+    }
+    if (!ok && typeof el.getAttribute === 'function') {
+      const ax = parseFloat(el.getAttribute('x') || el.getAttribute('cx') || '');
+      const ay = parseFloat(el.getAttribute('y') || el.getAttribute('cy') || '');
+      const aw = parseFloat(el.getAttribute('width') || '0') || 0;
+      const ah = parseFloat(el.getAttribute('height') || '0') || 0;
+      if (Number.isFinite(ax) && Number.isFinite(ay)) {
+        bx = ax; by = ay; bw = aw; bh = ah;
+        ok = true;
+      }
+    }
+    if (!ok) return null;
+    const tr = typeof el.getAttribute === 'function' ? (el.getAttribute('transform') || '') : '';
+    const tm = /translate\(\s*([\d.-]+)(?:[\s,]+([\d.-]+))?\s*\)/i.exec(tr);
+    const tx = tm ? (parseFloat(tm[1]) || 0) : 0;
+    const ty = tm && tm[2] ? (parseFloat(tm[2]) || 0) : 0;
+    return {
+      x: bx + tx,
+      y: by + ty,
+      width: bw,
+      height: bh,
+      cx: bx + tx + bw * 0.5,
+      cy: by + ty + bh * 0.5
+    };
+  }
+
+  function _matchDropZoneAt(host, spec, targetEl, svgPt) {
+    if (!host || !host.stageSvg || !spec) return null;
+    const selector = spec.dropZone || spec.zones;
+    if (!selector || typeof host.stageSvg.querySelectorAll !== 'function') return null;
+    let zoneNodes;
+    try {
+      zoneNodes = host.stageSvg.querySelectorAll(selector);
+    } catch (_) {
+      return null;
+    }
+    if (!zoneNodes || zoneNodes.length === 0) return null;
+
+    const draggedBox = _getElementSvgBoxCenter(targetEl);
+    const probeX = draggedBox ? draggedBox.cx : (svgPt ? svgPt.x : 0);
+    const probeY = draggedBox ? draggedBox.cy : (svgPt ? svgPt.y : 0);
+    const pad = (typeof spec.snapRadius === 'number' && Number.isFinite(spec.snapRadius) && spec.snapRadius >= 0) ? spec.snapRadius : 24;
+
+    let best = null;
+    let bestDist = Infinity;
+    for (let i = 0; i < zoneNodes.length; i++) {
+      const zEl = zoneNodes[i];
+      if (!zEl || zEl === targetEl || _isNodeBlocked(host.stageSvg, zEl)) continue;
+      const zb = _getElementSvgBoxCenter(zEl);
+      if (!zb) continue;
+      const insideExpanded =
+        probeX >= (zb.x - pad) &&
+        probeX <= (zb.x + zb.width + pad) &&
+        probeY >= (zb.y - pad) &&
+        probeY <= (zb.y + zb.height + pad);
+      const dist = Math.hypot(probeX - zb.cx, probeY - zb.cy);
+      if (insideExpanded || dist <= pad) {
+        if (dist < bestDist) {
+          bestDist = dist;
+          const attrName = spec.zoneAttr || 'data-zone-id';
+          const rawAttr = typeof zEl.getAttribute === 'function' ? zEl.getAttribute(attrName) : null;
+          let zoneValue = rawAttr !== null && rawAttr !== '' ? rawAttr : (i + 1);
+          if (typeof zoneValue === 'string' && /^-?\d+(?:\.\d+)?$/.test(zoneValue.trim())) {
+            zoneValue = Number(zoneValue.trim());
+          }
+          best = { el: zEl, index: i, cx: zb.cx, cy: zb.cy, zoneValue };
+        }
+      }
+    }
+    return best;
+  }
+
+  function _updateDropZoneHover(host, targetEl, cfg, svgPt) {
+    const spec = cfg && cfg.dropZoneSpec;
+    if (!spec) return;
+    const match = _matchDropZoneAt(host, spec, targetEl, svgPt);
+    const prevEl = cfg.lastHoveredZoneEl;
+    if (prevEl && prevEl !== (match && match.el) && prevEl.classList) {
+      prevEl.classList.remove('ast-drop-zone-active');
+    }
+    if (match && match.el && match.el.classList) {
+      match.el.classList.add('ast-drop-zone-active');
+    }
+    cfg.lastHoveredZoneEl = match ? match.el : null;
+    if (spec.hoverZoneVar) {
+      host._writeEngineVar(spec.hoverZoneVar, match ? match.zoneValue : 0);
+    }
+  }
+
+  function _finalizeDropZone(host, targetEl, cfg, e) {
+    const spec = cfg && cfg.dropZoneSpec;
+    if (!spec) return false;
+    if (cfg.lastHoveredZoneEl && cfg.lastHoveredZoneEl.classList) {
+      cfg.lastHoveredZoneEl.classList.remove('ast-drop-zone-active');
+      cfg.lastHoveredZoneEl = null;
+    }
+    if (spec.hoverZoneVar) {
+      host._writeEngineVar(spec.hoverZoneVar, 0);
+    }
+    const upPt = (e && typeof e.clientX === 'number') ? host.screenToSvg(e.clientX, e.clientY) : cfg.lastSvgPt;
+    const match = _matchDropZoneAt(host, spec, targetEl, upPt);
+
+    if (match) {
+      if (spec.snap !== false) {
+        const curBox = _getElementSvgBoxCenter(targetEl);
+        if (curBox) {
+          const tr = typeof targetEl.getAttribute === 'function' ? (targetEl.getAttribute('transform') || '') : '';
+          const tm = /translate\(\s*([\d.-]+)(?:[\s,]+([\d.-]+))?\s*\)/i.exec(tr);
+          const curTx = tm ? (parseFloat(tm[1]) || 0) : 0;
+          const curTy = tm && tm[2] ? (parseFloat(tm[2]) || 0) : 0;
+          const snapTx = curTx + (match.cx - curBox.cx);
+          const snapTy = curTy + (match.cy - curBox.cy);
+          targetEl.setAttribute('transform', `translate(${snapTx.toFixed(1)}, ${snapTy.toFixed(1)})`);
+          if (cfg.varX) host._writeEngineVar(cfg.varX, Math.round(match.cx));
+          if (cfg.varY) host._writeEngineVar(cfg.varY, Math.round(match.cy));
+        }
+      }
+      if (spec.dropVar) {
+        const dropValue = spec.dropVal !== undefined ? spec.dropVal : match.zoneValue;
+        host._writeEngineVar(spec.dropVar, dropValue);
+      }
+      if (spec.dropTone) {
+        const hz = parseFloat(String(spec.dropTone));
+        if (Number.isFinite(hz) && hz > 0 && typeof host.playAudioTone === 'function') {
+          host.playAudioTone(hz, 'triangle', 0.08, 0.16);
+        } else if (typeof host._playNamedTone === 'function') {
+          host._playNamedTone(String(spec.dropTone));
+        }
+      } else if (typeof host.playAudioTone === 'function') {
+        host.playAudioTone(784, 'triangle', 0.08, 0.16);
+      }
+    } else {
+      if (spec.returnOnMiss === true && host.targetInitial) {
+        targetEl.setAttribute('transform', host.targetInitial.transform || `translate(${(host.targetInitial.initTx || 0).toFixed(1)}, ${(host.targetInitial.initTy || 0).toFixed(1)})`);
+        if (cfg.varName && host.targetInitial.initVarVal !== undefined) {
+          host._writeEngineVar(cfg.varName, host.targetInitial.initVarVal);
+        }
+      }
+      if (spec.missVar && host.engine && host.engine.vars) {
+        const curMiss = Number(host.engine.vars[spec.missVar]) || 0;
+        const delta = (typeof spec.missDelta === 'number' && Number.isFinite(spec.missDelta)) ? spec.missDelta : 1;
+        host._writeEngineVar(spec.missVar, curMiss + delta);
+      }
+      if (spec.missTone) {
+        const hz = parseFloat(String(spec.missTone));
+        if (Number.isFinite(hz) && hz > 0 && typeof host.playAudioTone === 'function') {
+          host.playAudioTone(hz, 'sawtooth', 0.07, 0.16);
+        } else if (typeof host._playNamedTone === 'function') {
+          host._playNamedTone(String(spec.missTone));
+        }
+      } else if (typeof host._playNamedTone === 'function') {
+        host._playNamedTone('release');
+      }
+    }
+
+    if (host.engine && typeof host.engine.applyBindings === 'function') {
+      host.engine.applyBindings(host.engine.progress || 0, 0, false);
+    }
+    return true;
+  }
+
   const ASTGesturesInput = {
     _handleCheckpointModalKeys,
     _executeUniversalKeyRule,
+    _applyAimAtPoint,
+    _updateDropZoneHover,
+    _finalizeDropZone,
     handleKeyDown,
     handleKeyUp,
     handleWindowBlur,
@@ -1830,6 +2239,7 @@
     handleTrackballDrag,
     handleGenericDrag,
     handleRotateDrag,
+    handleAimDrag,
     handleBindInputDrag
   };
 

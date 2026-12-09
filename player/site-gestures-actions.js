@@ -602,6 +602,20 @@
       const targetT = Number(rawT);
       if (!Number.isFinite(targetT) || typeof this.engine.seek !== 'function') return false;
       this.engine.seek(Math.max(0, Math.min(1, targetT)));
+      if (g.play === true && typeof this.engine.play === 'function') this.engine.play();
+      else if (g.play === false && typeof this.engine.pause === 'function') this.engine.pause();
+      return true;
+    },
+    'remediate': function (g, matchedEl, attrVal) {
+      const rawT = g.t !== undefined ? g.t : (g.val !== undefined ? g.val : attrVal);
+      const targetT = Number(rawT);
+      if (!Number.isFinite(targetT) || typeof this.engine.seek !== 'function') return false;
+      const clampedT = Math.max(0, Math.min(1, targetT));
+      this.engine.seek(clampedT);
+      if (typeof this.engine.play === 'function' && g.play !== false) this.engine.play();
+      if (typeof this.engine.emit === 'function') {
+        this.engine.emit('remediate', { t: clampedT, target: g.target || '' });
+      }
       return true;
     },
     'seek-if-paused': function (g, matchedEl, attrVal) {
