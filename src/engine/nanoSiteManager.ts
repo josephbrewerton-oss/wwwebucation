@@ -477,7 +477,7 @@ export function getSiteManifest(surfaceId?: string): NanoSiteManifest {
   let wasmKernel: NanoSiteManifest['wasmKernel'] = null;
   if (activeBios) {
     const tel = activeBios.bios.readTelemetry();
-    const rows = activeBios.bios.readManifest().slice(0, 10);
+    const rows = activeBios.bios.readManifest().slice(0, 8);
     wasmKernel = {
       active: true,
       surfaceId: activeBios.surfaceId,
@@ -502,8 +502,18 @@ export function getSiteManifest(surfaceId?: string): NanoSiteManifest {
   try {
     const all = getAllCartridges();
     catalogTotal = all.length;
-    featuredIds = all.slice(0, 10).map((c) => c.id);
-    indexCsv = all.map((c) => c.id).join(',');
+    featuredIds = all.slice(0, 5).map((c) => c.id);
+    // Keep indexCsv cleanly bounded for Gemini Nano's local context window
+    const MAX_INDEX_CSV_CHARS = 1520;
+    const csvParts: string[] = [];
+    let csvLen = 0;
+    for (const c of all) {
+      const addLen = (csvParts.length > 0 ? 1 : 0) + c.id.length;
+      if (csvLen + addLen > MAX_INDEX_CSV_CHARS) break;
+      csvParts.push(c.id);
+      csvLen += addLen;
+    }
+    indexCsv = csvParts.join(',');
   } catch (_) {}
 
   const activePreset = boundPlayerBridge?.getActivePreset ? boundPlayerBridge.getActivePreset() || null : null;
@@ -876,10 +886,15 @@ function parseDeterministicSiteGoal(goal: string, manifest: NanoSiteManifest): N
     return { action: 'navigate', route: '/bsl' };
   }
 
-  // Check all registered cartridge IDs (not just featuredIds)
-  const allIds = manifest.catalog.indexCsv
-    ? manifest.catalog.indexCsv.split(',').filter(Boolean)
-    : manifest.catalog.featuredIds;
+  // Check all registered cartridge IDs (not just featuredIds or bounded manifest slice)
+  let allIds: string[] = [];
+  try {
+    allIds = getAllCartridges().map((c) => c.id);
+  } catch (_) {
+    allIds = manifest.catalog.indexCsv
+      ? manifest.catalog.indexCsv.split(',').filter(Boolean)
+      : manifest.catalog.featuredIds;
+  }
   for (const cid of allIds) {
     const lower = cid.toLowerCase();
     if (g.includes(lower) || g.includes(lower.replace(/-/g, ' '))) {
