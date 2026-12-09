@@ -51,15 +51,18 @@
     (:t 0.45 :title "2. Optimum Catalysis (~37 °C)" :rule "Max enzyme-substrate complex formation before thermal unfolding")
     (:t 0.85 :title "3. Irreversible Denaturation" :rule "Active site warps; substrate can no longer bind lock-and-key")
   ))
-  (:interactive (
+  (:interactive :pass-mark 80 :summary true (
     (:checkpoint :t 0.0
       :title "Goal Challenge: Find Enzyme Optimum"
+      :topic "Optimum Catalysis"
       :prompt "Adjust temperature and pH sliders (or stage controls) to achieve peak catalysis (Reaction Rate >= 90% of Vmax) for 1.5 seconds without denaturing the active site."
       :pass-expr "(>= (or reactionRate 0) 90)"
       :hold-duration 1.5
       :explanation "Human amylase functions maximally near 37 °C and neutral pH 7.0 where kinetic collision energy is high without unfolding the protein.")
     (:checkpoint :t 0.70
       :title "Mechanism of Thermal Denaturation"
+      :topic "Thermal Denaturation"
+      :rewind-to 0.45
       :prompt "Why does heating an enzyme solution from 37 °C to 70 °C drop the reaction rate sharply to zero?"
       :options ("High thermal vibration breaks bonds maintaining tertiary structure, distorting the active site shape" "The enzyme molecules melt into acid gas" "Substrates freeze inside the active site" "Enzymes are alive and die from heatstroke")
       :answer 0

@@ -85,7 +85,9 @@
     release: { freq: 440, wave: 'sine',     duration: 0.05, gain: 0.15 },
     erase:   { freq: 220, wave: 'sine',     duration: 0.04, gain: 0.15 },
     undo:    { freq: 330, wave: 'sine',     duration: 0.05, gain: 0.15 },
-    redo:    { freq: 523, wave: 'sine',     duration: 0.05, gain: 0.15 }
+    redo:    { freq: 523, wave: 'sine',     duration: 0.05, gain: 0.15 },
+    success: { freq: 659, wave: 'sine',     duration: 0.09, gain: 0.14 },
+    error:   { freq: 220, wave: 'sawtooth', duration: 0.11, gain: 0.11 }
   };
 
   // Offline / file:// AST fallback for declarative & inheritable player skills (100% pure AST — zero inline JS;
@@ -554,7 +556,49 @@
         (:clickable :target "#btn-prev-q"     (:seq (:set-var "answered" :val 0) (:set-var "selectedOpt" :val -1) (:set-var "isCorrect" :val 0)))
         (:clickable :target "#btn-read-q"     :speak-var "questionText" :tone "523.25,659.25")
         (:clickable :target "#btn-reset-quiz" :action "goto-slide" :val 0 :count "{{questions}}" :var "qIndex" :reset-var "feedback" :reset-val "{{promptDefault}}" :tone "330")
-        (:clickable :target "#btn-reset-quiz" (:seq (:set-var "score" :val 0) (:set-var "completed" :val 0) (:set-var "answered" :val 0) (:set-var "selectedOpt" :val -1) (:set-var "isCorrect" :val 0))))))`;
+        (:clickable :target "#btn-reset-quiz" (:seq (:set-var "score" :val 0) (:set-var "completed" :val 0) (:set-var "answered" :val 0) (:set-var "selectedOpt" :val -1) (:set-var "isCorrect" :val 0)))))
+    (:skill :id "aim-target"
+      :target "#aim-nozzle"
+      :cx 200
+      :cy 260
+      :angle-var "aimAngle"
+      :dist-var "aimDist"
+      :min -90
+      :max 90
+      :target-min -25
+      :target-max 25
+      :in-zone-var "aimInZone"
+      :sweep-var "aimSweep"
+      :sweep-rate 1.0
+      :stage-aim true
+      :track-hover false
+      :no-transform false
+      (:vars
+        (:var :name "{{angleVar}}"  :val 0 :min "{{min}}" :max "{{max}}")
+        (:var :name "{{distVar}}"   :val 0 :min 0 :max 1200)
+        (:var :name "{{inZoneVar}}" :val 0 :min 0 :max 1)
+        (:var :name "{{sweepVar}}"  :val 0 :min 0 :max 100))
+      (:gestures
+        (:aimable :target "{{target}}" :cx "{{cx}}" :cy "{{cy}}" :angle-var "{{angleVar}}" :dist-var "{{distVar}}" :min "{{min}}" :max "{{max}}" :target-min "{{targetMin}}" :target-max "{{targetMax}}" :in-zone-var "{{inZoneVar}}" :sweep-var "{{sweepVar}}" :sweep-rate "{{sweepRate}}" :stage-aim "{{stageAim}}" :track-hover "{{trackHover}}" :no-transform "{{noTransform}}")))
+    (:skill :id "stage-drop-zone"
+      :target ".draggable-item"
+      :zones ".drop-target"
+      :snap true
+      :snap-radius 56
+      :return-on-miss true
+      :hover-zone-var "hoverZone"
+      :drop-var "lastDrop"
+      :zone-attr "data-zone"
+      :miss-var "dropMisses"
+      :miss-delta 1
+      :drop-tone "success"
+      :miss-tone "error"
+      (:vars
+        (:var :name "{{hoverZoneVar}}" :val "")
+        (:var :name "{{dropVar}}"      :val "")
+        (:var :name "{{missVar}}"      :val 0 :min 0 :max 999))
+      (:gestures
+        (:drop-zone :target "{{target}}" :zones "{{zones}}" :snap "{{snap}}" :snap-radius "{{snapRadius}}" :return-on-miss "{{returnOnMiss}}" :hover-zone-var "{{hoverZoneVar}}" :drop-var "{{dropVar}}" :zone-attr "{{zoneAttr}}" :miss-var "{{missVar}}" :miss-delta "{{missDelta}}" :drop-tone "{{dropTone}}" :miss-tone "{{missTone}}"))))`;
 
   // Resolve script base URL at load time so player-gestures.ast can be fetched reliably
   const PROFILE_SCRIPT_BASE_URL = (() => {
@@ -2053,6 +2097,28 @@
     }
     if (norm.repeatMs !== undefined && norm.hold === undefined) {
       norm.hold = true;
+    }
+
+    const parseOptBool = (v) => {
+      if (typeof v === 'boolean') return v;
+      if (typeof v === 'string') {
+        const s = v.trim().toLowerCase();
+        if (s === 'true' || s === '1') return true;
+        if (s === 'false' || s === '0') return false;
+      }
+      return undefined;
+    };
+    for (const nk of ['cx', 'cy', 'min', 'max', 'angleOffset', 'targetMin', 'targetMax', 'sweepRate', 'snapRadius', 'missDelta']) {
+      if (norm[nk] !== undefined && typeof norm[nk] === 'string') {
+        const n = parseOptNum(norm[nk]);
+        norm[nk] = n !== undefined ? n : undefined;
+      }
+    }
+    for (const bk of ['stageAim', 'trackHover', 'noTransform', 'snap', 'returnOnMiss']) {
+      if (norm[bk] !== undefined && typeof norm[bk] === 'string') {
+        const b = parseOptBool(norm[bk]);
+        if (b !== undefined) norm[bk] = b;
+      }
     }
 
     return norm;
