@@ -37,7 +37,7 @@
 - `/profile` : Learner mastery passport, streak history, diagnostic records, and achievement badges stored in IndexedDB.
 - `/settings` : Neural hardware probe, WebGPU status, Gemini Nano Prompt API toggles, and audio settings.
 - `/news` & `/blog` : Technical dispatches, pedagogical essays, and system release announcements.
-- `/licensing` : Humanitarian Commons charter, GNU AGPLv3 terms, and educational covenant.
+- `/licensing` : Dual-Licensing Charter covering Track A (GNU AGPLv3 / OGL v3.0 free educational commons) and Track B (Commercial & Enterprise Licensing).
 - `/privacy` : GDPR-compliant zero-cloud sovereign privacy guarantee.
 - `/child-safety` : Safeguarding and on-device student safety standards.
 
@@ -372,7 +372,7 @@ While forged for rigorous educational simulations, `@stjosephs/ast-vector-player
 
 ### 12.3. Dual-Track Licensing Strategy (Track A vs Track B)
 - **Track A (Humanitarian Commons - AGPLv3)**: State schools, educational charities, and pupils enjoy free, perpetual access with copyleft reciprocity.
-- **Track B (Enterprise Commercial License)**: Commercial DOOH operators, ad-tech platforms, and kiosk OEMs license closed-source proprietary distribution rights, with 100% of license revenues directly funding free hardware and solar-powered devices for disadvantaged schools.
+- **Track B (Enterprise Commercial Licence)**: Commercial EdTech vendors, LMS providers, accessibility SDK integrators, DOOH operators, and kiosk OEMs license closed-source proprietary distribution rights and vendor SLAs under an enterprise cost-recovery and mission-endowment model governed by the copyright holder (see `LICENSE.md`).
 
 ---
 

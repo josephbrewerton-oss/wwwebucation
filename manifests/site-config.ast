@@ -211,9 +211,9 @@
           (
             :id "licensing"
             :path "licensing"
-            :label "School Licensing & Terms"
+            :label "Dual Licensing & Commercial"
             :icon "⚖"
-            :description "Free school charter & open-source OGL/AGPLv3 terms"
+            :description "Dual-track AGPLv3, OGL v3.0 & commercial licensing"
           )
           (
             :id "privacy"
