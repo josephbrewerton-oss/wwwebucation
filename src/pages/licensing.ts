@@ -55,34 +55,46 @@ export function renderLicensingPage(): HTMLElement {
     <div style="background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%); color: #f8fafc; border: 1.5px solid #334155; border-radius: 14px; padding: 1.75rem; margin-bottom: 2.5rem; box-shadow: 0 6px 20px rgba(15, 23, 42, 0.14);">
       <div style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.75rem; margin-bottom: 0.75rem;">
         <span style="font-size: 0.75rem; font-weight: 800; background: #f59e0b; color: #0f172a; padding: 3px 10px; border-radius: 4px; letter-spacing: 0.04em;">
-          TRACK B &bull; COMMERCIAL &amp; ENTERPRISE LICENCE
+          TRACK B &bull; COMMERCIAL &amp; WHITE-LABEL LICENCE
         </span>
         <span style="font-size: 0.8rem; color: #cbd5e1; font-weight: 600;">
-          Proprietary Rights &bull; Closed-Source SDK &bull; Vendor SLAs
+          Reskinnable Platform &bull; Decoupled SDKs &bull; Vendor SLAs
         </span>
       </div>
       <h2 style="font-size: 1.3rem; font-weight: 800; color: #ffffff; margin: 0 0 0.6rem 0;">
-        Commercial EdTech, Accessibility SDK, LMS &amp; Industrial OEM Licensing
+        White-Label Learning Platform (Reskin to Teach Anything) &amp; Standalone SDKs
       </h2>
-      <p style="font-size: 0.9rem; color: #cbd5e1; line-height: 1.6; margin: 0 0 1rem 0;">
-        A separate Track B Commercial Licence is required for commercial software vendors, publishers, SaaS platforms, digital signage / DOOH operators, and OEM hardware integrators wishing to embed or distribute the engine without GNU AGPLv3 source-disclosure obligations.
+      <p style="font-size: 0.9rem; color: #cbd5e1; line-height: 1.6; margin: 0 0 1.15rem 0;">
+        St Joseph's Curriculum Portal is simply <strong style="color: #ffffff;">Reference Deployment #1</strong>. Because branding, navigation, and lessons are driven entirely by declarative <code style="color: #fde68a;">.ast</code> manifests and self-mounting cartridges with zero cloud backend, organisations can reskin the entire platform to teach any domain—from offshore, maritime, rail, and industrial compliance to NHS clinical training, vocational courses, and defence or secure-estate education. Our three core subsystems are deliberately segregated over thin messaging boundaries so Track B customers can license the full white-label platform or embed individual runtimes standalone without GNU AGPLv3 source-disclosure obligations:
       </p>
-      <ul style="font-size: 0.86rem; color: #e2e8f0; line-height: 1.7; margin: 0 0 1.25rem 0; padding-left: 1.25rem;">
-        <li>
-          <strong>Proprietary Embedding &amp; AGPLv3 Exemption:</strong> Embed the AST Vector Player, binary <code style="color: #fde68a;">.astb</code> toolchain, pure-SVG Flash (<code style="color: #fde68a;">.swf</code>) compatibility stack, or 3D procedural BSL/Makaton/ASL avatar SDK inside closed-source products and commercial SaaS platforms.
-        </li>
-        <li>
-          <strong>Low-Spec Hardware, Kiosk &amp; DOOH Fleets:</strong> Deploy the sub-8 MB RAM, zero-CDN vector runtime on commercial digital signage, retail shelf-edge displays, transit screens, or air-gapped institutional networks.
-        </li>
-        <li>
-          <strong>Commercial SLAs, White-Labelling &amp; Custom Engineering:</strong> Obtain guaranteed support SLAs, bespoke curriculum or cartridge pipelines, commercial indemnification, and institutional MAT or vendor deployment agreements.
-        </li>
-      </ul>
+      <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 0.9rem; margin-bottom: 1.25rem;">
+        <div style="background: rgba(15, 23, 42, 0.55); border: 1px solid rgba(148, 163, 184, 0.25); border-radius: 10px; padding: 1rem;">
+          <div style="font-size: 0.72rem; font-weight: 800; color: #38bdf8; text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 4px;">Module 1 &bull; Full Platform</div>
+          <div style="font-size: 0.95rem; font-weight: 800; color: #ffffff; margin-bottom: 6px;">White-Label Sovereign Portal</div>
+          <p style="font-size: 0.82rem; color: #cbd5e1; line-height: 1.5; margin: 0;">
+            Reskin the sub-20 KB offline-first SPA, on-device AI tutor, and PDF workbook compiler for any brand, syllabus, or air-gapped workforce—with zero per-seat cloud compute bills and zero pupil/staff data egress.
+          </p>
+        </div>
+        <div style="background: rgba(15, 23, 42, 0.55); border: 1px solid rgba(148, 163, 184, 0.25); border-radius: 10px; padding: 1rem;">
+          <div style="font-size: 0.72rem; font-weight: 800; color: #fbbf24; text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 4px;">Module 2 &bull; Standalone Engine</div>
+          <div style="font-size: 0.95rem; font-weight: 800; color: #ffffff; margin-bottom: 6px;">AST Vector Player &amp; SWF Runtime</div>
+          <p style="font-size: 0.82rem; color: #cbd5e1; line-height: 1.5; margin: 0;">
+            Embed the zero-dependency, sub-8 MB RAM interactive simulation, binary <code style="color: #fde68a;">.astb</code>, and pure-SVG Flash (<code style="color: #fde68a;">.swf</code>) engine inside commercial LMS products, publishers' catalogues, kiosks, or DOOH signage fleets.
+          </p>
+        </div>
+        <div style="background: rgba(15, 23, 42, 0.55); border: 1px solid rgba(148, 163, 184, 0.25); border-radius: 10px; padding: 1rem;">
+          <div style="font-size: 0.72rem; font-weight: 800; color: #4ade80; text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 4px;">Module 3 &bull; Standalone SDK</div>
+          <div style="font-size: 0.95rem; font-weight: 800; color: #ffffff; margin-bottom: 6px;">Procedural Sign-Language Avatar</div>
+          <p style="font-size: 0.82rem; color: #cbd5e1; line-height: 1.5; margin: 0;">
+            Drop the zero-video, 60 FPS procedural BSL, Makaton, and ASL signing widget into public-sector portals, healthcare sites, transit displays, or third-party web apps with instant offline execution.
+          </p>
+        </div>
+      </div>
       <div style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 1rem; padding-top: 1rem; border-top: 1px solid rgba(148, 163, 184, 0.25);">
         <div style="font-size: 0.82rem; color: #cbd5e1; line-height: 1.5; max-width: 560px;">
-          <strong style="color: #ffffff;">Governance &amp; Commercial Enquiries:</strong> Track B licensing is contracted directly with copyright holder <strong>Joseph Brewerton</strong> (Bristol, England) on a commercial cost-recovery and mission-endowment basis, as detailed in <a href="https://github.com/josephbrewerton-oss/wwwebucation/blob/main/LICENSE.md" target="_blank" rel="noreferrer" style="color: #38bdf8; text-decoration: underline;">LICENSE.md</a>.
+          <strong style="color: #ffffff;">Governance &amp; Commercial Enquiries:</strong> Track B licensing, custom reskinning, and vendor SLAs are contracted directly with copyright holder <strong>Joseph Brewerton</strong> (Bristol, England) on a commercial cost-recovery and mission-endowment basis, as detailed in <a href="https://github.com/josephbrewerton-oss/wwwebucation/blob/main/LICENSE.md" target="_blank" rel="noreferrer" style="color: #38bdf8; text-decoration: underline;">LICENSE.md</a>.
         </div>
-        <a href="mailto:joseph.brewerton@gmail.com?subject=Commercial%20Licensing%20Enquiry%20-%20AST%20Vector%20Engine" style="display: inline-flex; align-items: center; gap: 8px; padding: 0.65rem 1.15rem; border-radius: 8px; background: #38bdf8; color: #0f172a; font-weight: 800; font-size: 0.85rem; text-decoration: none; white-space: nowrap;">
+        <a href="mailto:joseph.brewerton@gmail.com?subject=Commercial%20Licensing%20Enquiry%20-%20White-Label%20Platform%20%26%20SDK" style="display: inline-flex; align-items: center; gap: 8px; padding: 0.65rem 1.15rem; border-radius: 8px; background: #38bdf8; color: #0f172a; font-weight: 800; font-size: 0.85rem; text-decoration: none; white-space: nowrap;">
           Request Commercial Terms &rarr;
         </a>
       </div>
