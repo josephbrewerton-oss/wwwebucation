@@ -1,60 +1,123 @@
 ;; Cartridge: The Ten Commandments & Moral Law: The Two Tablets of Sinai (ten-commandments)
 ;; Stage: CATHOLIC LIFE | Mode: Slide | Skills: declarative-gestures
-;; Remix: vars=[sinaiGlory, selectedTablet] | checkpoints=2 | zero-js .astb compatible
+;; Remix: vars=[commandment, selectedTablet, sinaiGlory] | checkpoints=3 | zero-js .astb compatible
 (:scene :id "ten-commandments" :type "Slide" :oak-id "OAK-KS2-RE-015" :oak-unit "ks2-re-catholic-decalogue-moral-law" :title "The Ten Commandments & Moral Law: The Two Tablets of Sinai" :stage "CATHOLIC LIFE" :duration 28.0
   (:vars (
+    (:var :name "commandment" :val 1 :min 1 :max 10 :step 1 :label "Commandment (I to X)")
+    (:var :name "selectedTablet" :val 1.0 :min 1.0 :max 2.0 :step 1.0 :label "Selected Tablet (1: God, 2: Neighbour)")
     (:var :name "sinaiGlory" :val 1.0 :min 0.2 :max 2.0 :step 0.1 :label "Mount Sinai Cloud of Glory")
-    (:var :name "selectedTablet" :val 1.0 :min 1.0 :max 2.0 :step 1.0 :label "Selected Tablet")
   ))
 
   (:inputs (
-    (:slider :var "sinaiGlory" :label "Sinai Glory Cloud" :min 0.2 :max 2.0 :step 0.1)
+    (:slider :var "commandment" :label "Commandment (1–10)" :min 1 :max 10 :step 1)
     (:slider :var "selectedTablet" :label "Decalogue Tablet (1: God, 2: Neighbour)" :min 1.0 :max 2.0 :step 1.0)
+    (:slider :var "sinaiGlory" :label "Sinai Glory Cloud" :min 0.2 :max 2.0 :step 0.1)
   ))
 
   (:gestures (
     (:draggable :target "#tablet-toggle-knob" :axis "x" :min 260 :max 530 :var "selectedTablet")
-    (:clickable :target "#tablet-tab-1" :tone "440" (:seq (:set-var "selectedTablet" :val 1) (:action "seek-if-paused" :t 0.20)))
-    (:clickable :target "#tablet-tab-2" :tone "554.37" (:seq (:set-var "selectedTablet" :val 2) (:action "seek-if-paused" :t 0.70)))
+    (:clickable :target "#tablet-tab-1" :tone "440" (:seq (:set-var "selectedTablet" :val 1) (:set-var "commandment" :val 1) (:action "seek-if-paused" :t 0.20)))
+    (:clickable :target "#tablet-tab-2" :tone "554.37" (:seq (:set-var "selectedTablet" :val 2) (:set-var "commandment" :val 4) (:action "seek-if-paused" :t 0.70)))
+    (:clickable :target "#cmd-1" :tone "440" (:seq (:set-var "commandment" :val 1) (:set-var "selectedTablet" :val 1)))
+    (:clickable :target "#cmd-2" :tone "466.16" (:seq (:set-var "commandment" :val 2) (:set-var "selectedTablet" :val 1)))
+    (:clickable :target "#cmd-3" :tone "493.88" (:seq (:set-var "commandment" :val 3) (:set-var "selectedTablet" :val 1)))
+    (:clickable :target "#cmd-4" :tone "523.25" (:seq (:set-var "commandment" :val 4) (:set-var "selectedTablet" :val 2)))
+    (:clickable :target "#cmd-5" :tone "554.37" (:seq (:set-var "commandment" :val 5) (:set-var "selectedTablet" :val 2)))
+    (:clickable :target "#cmd-6" :tone "587.33" (:seq (:set-var "commandment" :val 6) (:set-var "selectedTablet" :val 2)))
+    (:clickable :target "#cmd-7" :tone "622.25" (:seq (:set-var "commandment" :val 7) (:set-var "selectedTablet" :val 2)))
+    (:clickable :target "#cmd-8" :tone "659.25" (:seq (:set-var "commandment" :val 8) (:set-var "selectedTablet" :val 2)))
+    (:clickable :target "#cmd-9" :tone "698.46" (:seq (:set-var "commandment" :val 9) (:set-var "selectedTablet" :val 2)))
+    (:clickable :target "#cmd-10" :tone "739.99" (:seq (:set-var "commandment" :val 10) (:set-var "selectedTablet" :val 2)))
+    (:clickable :target "#btn-prev-cmd" :tone "392" (:step-var "commandment" :delta -1 :min 1 :max 10))
+    (:clickable :target "#btn-next-cmd" :tone "587.33" (:step-var "commandment" :delta 1 :min 1 :max 10))
+    (:key :code "ArrowRight" :step-var "commandment" :delta 1 :min 1 :max 10)
+    (:key :code "ArrowLeft" :step-var "commandment" :delta -1 :min 1 :max 10)
   ))
 
   (:subtitles (
-    (:start 0.00 :end 0.20 :en "God gave Moses the Ten Commandments (the Decalogue) on Mount Sinai as a loving covenant of life and freedom." :es "Dios dio a Moisés los Diez Mandamientos en el Monte Sinaí como alianza de amor, vida y libertad." :la "Decalogus a Deo Moysi in Monte Sinai datus est ut foedus dilectionis et libertatis sempiternum.")
-    (:start 0.20 :end 0.45 :en "The First Tablet contains Commandments I to III: Teaching us how to love, worship, and put God first in our lives." :es "La Primera Tabla contiene los Mandamientos I a III: amar, adorar y poner a Dios en primer lugar." :la "Prima Tabula: Mandata I usque ad III nos docent Deum super omnia diligere et sanctificare.")
-    (:start 0.45 :end 0.70 :en "We honor God's holy Name, keep Sunday holy at Mass, and never allow idols or toys to take God's place." :es "Honramos el santo Nombre de Dios, santificamos el domingo en Misa y no adoramos ídolos." :la "Nomen Domini sanctificamus, diem dominicam celebramus et nulla idola cordis colimus.")
-    (:start 0.70 :end 0.88 :en "The Second Tablet contains Commandments IV to X: Guiding our love for family, friends, classmates, and neighbours." :es "La Segunda Tabla contiene los Mandamientos IV a X: amor filial, respeto a la vida y caridad fraterna." :la "Secunda Tabula: Mandata IV usque ad X amorem erga parentes, vitam et proximum gubernant.")
-    (:start 0.88 :end 1.00 :en "Jesus summarized all Ten Commandments in the Two Great Commandments: Love God, and love your neighbour as yourself." :es "Jesús resumió los Diez Mandamientos en los Dos Grandes Mandamientos: Amar a Dios y al prójimo." :la "Christus Decalogum in Duo Mandata Dilectionis complevit: Diliges Dominum Deum et proximum tuum.")
+    (:start 0.00 :end 0.20 :en "God gave Moses the Ten Commandments (the Decalogue) on Mount Sinai as a loving covenant of life and freedom after liberating Israel from Egypt (Exodus 20)." :es "Dios dio a Moisés los Diez Mandamientos en el Monte Sinaí como alianza de amor, vida y libertad (Éxodo 20)." :la "Decalogus a Deo Moysi in Monte Sinai datus est ut foedus dilectionis et libertatis sempiternum.")
+    (:start 0.20 :end 0.45 :en "Tablet I holds Commandments I to III: loving God above all idols, revering His holy Name, and keeping Sunday holy in worship and rest." :es "La Primera Tabla contiene los Mandamientos I a III: amar a Dios sobre todo, honrar su santo Nombre y santificar el domingo." :la "Prima Tabula: Mandata I usque ad III nos docent Deum super omnia diligere et sanctificare.")
+    (:start 0.45 :end 0.70 :en "Each Commandment is not merely a negative prohibition — it guards a positive Christian virtue: adoration, reverence, family piety, respect for life, fidelity, justice, truth, and purity of heart." :es "Cada Mandamiento no es solo una prohibición, sino la defensa de una virtud positiva: adoración, respeto a la vida, justicia, verdad y pureza." :la "Quodque mandatum non solum malum vetat, sed virtutem caritatis, iustitiae et veritatis fovet.")
+    (:start 0.70 :end 0.88 :en "Tablet II holds Commandments IV to X: honouring parents, defending human life, guarding marriage, practicing justice and honesty, and keeping desires pure and generous." :es "La Segunda Tabla contiene los Mandamientos IV a X: honrar a los padres, defender la vida, la fidelidad, la justicia y la verdad." :la "Secunda Tabula: Mandata IV usque ad X amorem erga parentes, vitam et proximum gubernant.")
+    (:start 0.88 :end 1.00 :en "Jesus fulfilled all Ten Commandments in the Two Great Commandments of Love (Matthew 22:37–40) and the Beatitudes: Love God, and love your neighbour as yourself." :es "Jesús cumplió los Diez Mandamientos en los Dos Grandes Mandamientos del Amor (Mateo 22:37–40): Amar a Dios y al prójimo." :la "Christus Decalogum in Duo Mandata Dilectionis complevit: Diliges Dominum Deum et proximum tuum.")
   ))
 
   (:keyframes (
-    (:t 0.00 :title "1. The Decalogue on Mount Sinai" :rule "Lex Domini: The loving moral law carved by the finger of God on stone tablets.")
-    (:t 0.20 :title "2. First Tablet: Love of God (I - III)" :rule "Dilectio Dei: One God alone, holy reverence for His Name, and keeping the Lord's Day holy.")
-    (:t 0.45 :title "3. Living Faith: Worship & The Lord's Day" :rule "Sanctificatio: Sunday Mass, prayer, and fidelity to God above all earthly treasures.")
-    (:t 0.70 :title "4. Second Tablet: Love of Neighbour (IV - X)" :rule "Dilectio Proximi: Honor father and mother, protect life, speak truth, and cherish purity.")
-    (:t 0.88 :title "5. The Law of Love Fulfilled in Christ" :rule "Novum Mandatum: Love one another as I have loved you (John 13:34).")
+    (:t 0.00 :title "1. The Decalogue on Mount Sinai" :rule "Lex Domini: The loving moral law carved by the finger of God on stone tablets (Exodus 20).")
+    (:t 0.20 :title "2. First Tablet: Love of God (I – III)" :rule "Dilectio Dei: One God alone, holy reverence for His Name, and keeping the Lord's Day holy.")
+    (:t 0.45 :title "3. Positive Virtues & Natural Law" :rule "Virtus Moralis: Every Commandment protects human dignity and freedom in Christ (CCC 2070).")
+    (:t 0.70 :title "4. Second Tablet: Love of Neighbour (IV – X)" :rule "Dilectio Proximi: Honour parents, protect life, cherish purity, practice justice and truth.")
+    (:t 0.88 :title "5. Fulfilled in Christ & the Beatitudes" :rule "Novum Mandatum: Love one another as I have loved you (John 13:34; Matthew 22:37–40).")
   ))
 
   (:interactive (
-    (:checkpoint :t 0.35
+    (:checkpoint :t 0.30
       :prompt "How did Jesus summarize all Ten Commandments into the Two Great Commandments of Love?"
-      :options ("Love God with all your heart, and love your neighbour as yourself" "Follow only the laws that are convenient" "Replace all rules with modern customs" "Memorize the text without putting it into practice")
+      :options ("Love God with all your heart, and love your neighbour as yourself (Matthew 22:37–40)" "Follow only the laws that are convenient" "Replace all moral law with modern customs" "Memorize the text without putting it into practice")
       :answer 0
-      :explanation "In Matthew 22:37-40, Jesus reveals that upon these two commandments — Love of God and Love of Neighbour — depend all the Law and the Prophets.")
-    (:checkpoint :t 0.75
-      :prompt "What do the first three commandments on Tablet I specifically protect?"
-      :options ("Our supreme love, reverent honor, and worship owed to God" "Commercial business trade regulations" "Military battle tactics" "Ancient dietary rules")
+      :explanation "In Matthew 22:37–40, Jesus reveals that upon these two commandments — Love of God (Tablet I) and Love of Neighbour (Tablet II) — depend all the Law and the Prophets.")
+    (:checkpoint :t 0.62
+      :prompt "In Catholic (Augustinian) numbering of the Ten Commandments, why are Commandments IX and X distinct?"
+      :options ("Commandment IX guards purity of heart regarding marriage/relationships, while Commandment X guards against envy of a neighbour's material goods" "Because two commandments were lost in translation" "They repeat the exact same prohibition twice by mistake" "They apply only to Old Testament priests")
       :answer 0
-      :explanation "Commandments I to III focus directly on our covenantal relationship with God: worshiping Him alone, honoring His holy Name, and sanctifying the Lord's Day at Holy Mass.")
+      :explanation "Following St Augustine and Deuteronomy 5:21, the Catholic Catechism (CCC 2514–2557) distinguishes interior purity of heart (IX, echoing Commandment VI) from freedom from envy and greed (X, echoing Commandment VII).")
+    (:checkpoint :t 0.84
+      :prompt "What positive virtue does the Fifth Commandment ('You shall not kill') actively call Catholics to live out?"
+      :options ("Protecting and defending the sacred dignity of every human life from conception to natural death, and working for peace" "Simply avoiding physical violence while harbouring hatred" "Caring only for close friends and relatives" "Ignoring injustice in the wider community")
+      :answer 0
+      :explanation "Jesus deepens the Fifth Commandment in the Sermon on the Mount (Matthew 5:21–24), calling us to reject anger and hatred, protect vulnerable life, and become peacemakers (CCC 2258–2330).")
   ))
 
   (:bindings (
-    (:target "#sinai-cloud-glow" :attr "opacity" :expr "(+ 0.4 (* 0.4 (or sinaiGlory 1.0)))")
-    (:target "#tablet-toggle-knob" :attr "transform" :expr "(str 'translate(' (if (or (= selectedTablet 2) (and (not selectedTablet) (>= t 0.60))) 530 260) ', 17)')")
-    (:target "#tablet-one-group" :attr "opacity" :expr "(if (or (= selectedTablet 1) (and (not selectedTablet) (< t 0.60))) 1.0 0.45)")
-    (:target "#tablet-two-group" :attr "opacity" :expr "(if (or (= selectedTablet 2) (and (not selectedTablet) (>= t 0.60))) 1.0 0.45)")
-    (:target "#tablet-one-glow" :attr "stroke-width" :expr "(if (or (= selectedTablet 1) (and (not selectedTablet) (< t 0.60))) 3.5 1.0)")
-    (:target "#tablet-two-glow" :attr "stroke-width" :expr "(if (or (= selectedTablet 2) (and (not selectedTablet) (>= t 0.60))) 3.5 1.0)")
-    (:target "#tablet-one-glow" :attr "stroke" :expr "(if (or (= selectedTablet 1) (and (not selectedTablet) (< t 0.60))) '#facc15' '#475569')")
-    (:target "#tablet-two-glow" :attr "stroke" :expr "(if (or (= selectedTablet 2) (and (not selectedTablet) (>= t 0.60))) '#facc15' '#475569')")
+    ;; Sinai Cloud glow & preserved Tablet slider indicator
+    (:target "#sinai-cloud-glow" :attr "opacity" :expr "(+ 0.45 (* 0.35 (or sinaiGlory 1.0)))")
+    (:target "#tablet-toggle-knob" :attr "transform" :expr "(str 'translate(' (if (or (= (round (or selectedTablet 1)) 2) (>= (round (or commandment 1)) 4)) 530 260) ', 18)')")
+    (:target "#tablet-one-group" :attr "opacity" :expr "(if (and (= (round (or selectedTablet 1)) 1) (<= (round (or commandment 1)) 3)) 1.0 0.62)")
+    (:target "#tablet-two-group" :attr "opacity" :expr "(if (or (= (round (or selectedTablet 1)) 2) (>= (round (or commandment 1)) 4)) 1.0 0.62)")
+    (:target "#tablet-one-glow" :attr "stroke-width" :expr "(if (<= (round (or commandment 1)) 3) 3.2 1.2)")
+    (:target "#tablet-two-glow" :attr "stroke-width" :expr "(if (>= (round (or commandment 1)) 4) 3.2 1.2)")
+    (:target "#tablet-one-glow" :attr "stroke" :expr "(if (<= (round (or commandment 1)) 3) '#facc15' '#475569')")
+    (:target "#tablet-two-glow" :attr "stroke" :expr "(if (>= (round (or commandment 1)) 4) '#facc15' '#475569')")
+
+    ;; Individual highlight across all 10 clickable Commandments
+    (:target "#cmd-bg-1" :attr "fill" :expr "(if (= (round (or commandment 1)) 1) '#451a03' '#131c2e')")
+    (:target "#cmd-bg-1" :attr "stroke" :expr "(if (= (round (or commandment 1)) 1) '#facc15' '#475569')")
+    (:target "#cmd-bg-2" :attr "fill" :expr "(if (= (round (or commandment 1)) 2) '#451a03' '#131c2e')")
+    (:target "#cmd-bg-2" :attr "stroke" :expr "(if (= (round (or commandment 1)) 2) '#facc15' '#475569')")
+    (:target "#cmd-bg-3" :attr "fill" :expr "(if (= (round (or commandment 1)) 3) '#451a03' '#131c2e')")
+    (:target "#cmd-bg-3" :attr "stroke" :expr "(if (= (round (or commandment 1)) 3) '#facc15' '#475569')")
+    (:target "#cmd-bg-4" :attr "fill" :expr "(if (= (round (or commandment 1)) 4) '#451a03' '#131c2e')")
+    (:target "#cmd-bg-4" :attr "stroke" :expr "(if (= (round (or commandment 1)) 4) '#facc15' '#475569')")
+    (:target "#cmd-bg-5" :attr "fill" :expr "(if (= (round (or commandment 1)) 5) '#451a03' '#131c2e')")
+    (:target "#cmd-bg-5" :attr "stroke" :expr "(if (= (round (or commandment 1)) 5) '#facc15' '#475569')")
+    (:target "#cmd-bg-6" :attr "fill" :expr "(if (= (round (or commandment 1)) 6) '#451a03' '#131c2e')")
+    (:target "#cmd-bg-6" :attr "stroke" :expr "(if (= (round (or commandment 1)) 6) '#facc15' '#475569')")
+    (:target "#cmd-bg-7" :attr "fill" :expr "(if (= (round (or commandment 1)) 7) '#451a03' '#131c2e')")
+    (:target "#cmd-bg-7" :attr "stroke" :expr "(if (= (round (or commandment 1)) 7) '#facc15' '#475569')")
+    (:target "#cmd-bg-8" :attr "fill" :expr "(if (= (round (or commandment 1)) 8) '#451a03' '#131c2e')")
+    (:target "#cmd-bg-8" :attr "stroke" :expr "(if (= (round (or commandment 1)) 8) '#facc15' '#475569')")
+    (:target "#cmd-bg-9" :attr "fill" :expr "(if (= (round (or commandment 1)) 9) '#451a03' '#131c2e')")
+    (:target "#cmd-bg-9" :attr "stroke" :expr "(if (= (round (or commandment 1)) 9) '#facc15' '#475569')")
+    (:target "#cmd-bg-10" :attr "fill" :expr "(if (= (round (or commandment 1)) 10) '#451a03' '#131c2e')")
+    (:target "#cmd-bg-10" :attr "stroke" :expr "(if (= (round (or commandment 1)) 10) '#facc15' '#475569')")
+
+    ;; Live Decalogue Inspector Card for all 10 Commandments
+    (:target "#cmd-counter" :attr "textContent" :expr "(str (round (or commandment 1)) ' of 10')")
+    (:target "#cmd-kicker" :attr "textContent" :expr "(str (if (<= (round (or commandment 1)) 3) 'TABLET I • LOVE OF GOD • COMMANDMENT ' 'TABLET II • LOVE OF NEIGHBOUR • COMMANDMENT ') (round (or commandment 1)) ' OF 10')")
+    (:target "#cmd-kicker" :attr "fill" :expr "(if (<= (round (or commandment 1)) 3) '#93c5fd' '#6ee7b7')")
+
+    (:target "#cmd-title" :attr "textContent" :expr "(cond ((= (round (or commandment 1)) 1) 'I. Worship the One True God') ((= (round (or commandment 1)) 2) 'II. Revere God Holy Name') ((= (round (or commandment 1)) 3) 'III. Keep Holy the Lords Day') ((= (round (or commandment 1)) 4) 'IV. Honour Father & Mother') ((= (round (or commandment 1)) 5) 'V. Defend Sacred Human Life') ((= (round (or commandment 1)) 6) 'VI. Fidelity & Chastity') ((= (round (or commandment 1)) 7) 'VII. Justice & Stewardship') ((= (round (or commandment 1)) 8) 'VIII. Truth & Good Name') ((= (round (or commandment 1)) 9) 'IX. Purity of Heart') (else 'X. Gratitude Over Envy'))")
+
+    (:target "#cmd-quote" :attr "textContent" :expr "(cond ((= (round (or commandment 1)) 1) 'You shall have no other gods before Me.') ((= (round (or commandment 1)) 2) 'You shall not take the Name of the Lord in vain.') ((= (round (or commandment 1)) 3) 'Remember to keep holy the Lords Day.') ((= (round (or commandment 1)) 4) 'Honour your father and your mother.') ((= (round (or commandment 1)) 5) 'You shall not kill.') ((= (round (or commandment 1)) 6) 'You shall not commit adultery.') ((= (round (or commandment 1)) 7) 'You shall not steal.') ((= (round (or commandment 1)) 8) 'You shall not bear false witness against neighbour.') ((= (round (or commandment 1)) 9) 'You shall not covet your neighbours spouse.') (else 'You shall not covet your neighbours goods.'))")
+
+    (:target "#cmd-virtue-1" :attr "textContent" :expr "(cond ((= (round (or commandment 1)) 1) 'Faith, hope, and adoration of God above all things;') ((= (round (or commandment 1)) 2) 'Speaking of God, saints, and sacred things with') ((= (round (or commandment 1)) 3) 'Participating in Sunday Mass, resting from toil,') ((= (round (or commandment 1)) 4) 'Gratitude, respect, and loving care for parents,') ((= (round (or commandment 1)) 5) 'Defending human dignity from conception to natural') ((= (round (or commandment 1)) 6) 'Respecting the body as a Temple of the Holy Spirit') ((= (round (or commandment 1)) 7) 'Fairness, honesty in work, sharing with the poor,') ((= (round (or commandment 1)) 8) 'Speaking the truth in charity, keeping promises,') ((= (round (or commandment 1)) 9) 'Modesty, custody of the eyes, and seeing every') (else 'Detachment from greed, thanksgiving for blessings,'))")
+
+    (:target "#cmd-virtue-2" :attr "textContent" :expr "(cond ((= (round (or commandment 1)) 1) 'rejecting superstition, greed, or modern idols.') ((= (round (or commandment 1)) 2) 'love, gratitude, and keeping sacred promises.') ((= (round (or commandment 1)) 3) 'and devoting Sunday to family and works of mercy.') ((= (round (or commandment 1)) 4) 'teachers, elders, and lawful civic authorities.') ((= (round (or commandment 1)) 5) 'death; choosing forgiveness and peace over anger.') ((= (round (or commandment 1)) 6) 'and honouring lifelong fidelity in Holy Matrimony.') ((= (round (or commandment 1)) 7) 'and caring faithfully for Gods creation.') ((= (round (or commandment 1)) 8) 'and refusing gossip, detraction, or calumny.') ((= (round (or commandment 1)) 9) 'person as a beloved child of God, never an object.') (else 'and rejoicing genuinely in our neighbours good.'))")
+
+    (:target "#cmd-gospel-1" :attr "textContent" :expr "(cond ((= (round (or commandment 1)) 1) 'Love the Lord your God with all your heart, soul,') ((= (round (or commandment 1)) 2) 'Our Father in heaven, hallowed be Your Name!') ((= (round (or commandment 1)) 3) 'The Sabbath was made for humanity — Christ rose') ((= (round (or commandment 1)) 4) 'Jesus returned to Nazareth and was obedient to') ((= (round (or commandment 1)) 5) 'Blessed are the peacemakers, for they shall be') ((= (round (or commandment 1)) 6) 'What God has joined together, let no one') ((= (round (or commandment 1)) 7) 'Whatever you did for one of the least of these,') ((= (round (or commandment 1)) 8) 'Let your Yes mean Yes and your No mean No;') ((= (round (or commandment 1)) 9) 'Blessed are the pure in heart, for they shall') (else 'Blessed are the poor in spirit, for theirs is'))")
+
+    (:target "#cmd-gospel-2" :attr "textContent" :expr "(cond ((= (round (or commandment 1)) 1) 'and mind. (Matthew 22:37)') ((= (round (or commandment 1)) 2) '— The Lords Prayer (Matthew 6:9)') ((= (round (or commandment 1)) 3) 'on Sunday, the First Day of New Creation (Mk 2:27)') ((= (round (or commandment 1)) 4) 'Mary and Joseph. (Luke 2:51)') ((= (round (or commandment 1)) 5) 'called children of God. (Matthew 5:9, 21–24)') ((= (round (or commandment 1)) 6) 'put asunder. (Mark 10:9; 1 Cor 6:19)') ((= (round (or commandment 1)) 7) 'you did for Me. (Matthew 25:40)') ((= (round (or commandment 1)) 8) 'the truth will set you free. (Mt 5:37; Jn 8:32)') ((= (round (or commandment 1)) 9) 'see God. (Matthew 5:8)') (else 'the Kingdom of Heaven. (Matthew 5:3; Lk 12:15)'))")
+
+    (:target "#cmd-source" :attr "textContent" :expr "(cond ((= (round (or commandment 1)) 1) 'Exodus 20:2–6 • CCC 2084–2141 (Tablet I)') ((= (round (or commandment 1)) 2) 'Exodus 20:7 • CCC 2142–2167 (Tablet I)') ((= (round (or commandment 1)) 3) 'Exodus 20:8–11 • CCC 2168–2195 (Tablet I)') ((= (round (or commandment 1)) 4) 'Exodus 20:12 • CCC 2197–2257 (Tablet II)') ((= (round (or commandment 1)) 5) 'Exodus 20:13 • CCC 2258–2330 (Tablet II)') ((= (round (or commandment 1)) 6) 'Exodus 20:14 • CCC 2331–2400 (Tablet II)') ((= (round (or commandment 1)) 7) 'Exodus 20:15 • CCC 2401–2463 (Tablet II)') ((= (round (or commandment 1)) 8) 'Exodus 20:16 • CCC 2464–2513 (Tablet II)') ((= (round (or commandment 1)) 9) 'Deut 5:21 • CCC 2514–2533 (Tablet II)') (else 'Exodus 20:17 • CCC 2534–2557 (Tablet II)'))")
   ))
 )

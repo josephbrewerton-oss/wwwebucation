@@ -3,12 +3,12 @@
 ;; Canonical Procedural 3D Kinematic S-Expression Corpus (Phase 1)
 ;; Zero-Video Invariant: Ultra-compact mathematical representations of sign trajectories
 ;; =============================================================================
-(bsl-lexicon :version "1.0.0-PHASE1" :standard "BANZSL" :title "St Joseph's BSL Curriculum Lexicon" :signs-count 232
+(bsl-lexicon :version "1.1.0-PROPRIOCEPTIVE" :standard "BANZSL" :title "St Joseph's BSL & Makaton Curriculum Lexicon" :signs-count 291
   (sign :id "jesus" :word "JESUS" :cat "faith" :gloss "JESUS"
     :label "Jesus Christ"
     :desc "Index touches center of non-dominant palm, then dominant palm (the crucifixion nails in the hands)." :aliases ("CHRIST" "LORD" "SAVIOUR" "SAVIOR")
     (kf :idx 1 :label "Nail in Left Palm" :rule "Dominant index touches center of non-dominant open palm" :tip [-50 30 12] :knuckle [5 40 5] :wrist [65 75 -10] :shape :point :palm :in :base-mode :base-hold :nmf (nmf :brows "neutral" :mouth "Jesus"))
-    (kf :idx 2 :label "Nail in Right Palm" :rule "Hands cross: index touches opposite palm center" :tip [35 25 14] :knuckle [60 45 5] :wrist [100 80 -10] :shape :point :palm :in :base-mode :override :base-override (base-override :shift-x 20 :shift-y -10 :shift-z 0 :shape :flat-closed :palm-ori :up) :nmf (nmf :brows "neutral" :mouth "Christ"))
+    (kf :idx 2 :label "Nail in Right Palm" :rule "Hands cross: index touches opposite palm center" :tip [35 25 14] :knuckle [60 45 5] :wrist [100 80 -10] :shape :point :palm :in :base-mode :override :base-override (base-override :shape :flat-closed :palm-ori :up :shift-x 20 :shift-y -10 :shift-z 0) :nmf (nmf :brows "neutral" :mouth "Christ"))
   )
 
   (sign :id "god" :word "GOD" :cat "faith" :gloss "GOD"
@@ -35,7 +35,7 @@
   (sign :id "cross" :word "CROSS" :cat "faith" :gloss "CROSS"
     :label "Cross / Crucifix"
     :desc "Dominant index traces the vertical and horizontal beams of the Cross." :aliases ("CRUCIFIX" "CRUCIFIXION")
-    (kf :idx 1 :label "Vertical Top" :rule "Index finger begins at top of cross near forehead" :tip [0 -60 25] :knuckle [25 -25 15] :wrist [65 25 0] :shape :point :palm :in :base-mode :rest :nmf (nmf :brows "neutral" :mouth "cross"))
+    (kf :idx 1 :label "Vertical Top" :rule "Index finger begins at top of cross near forehead" :tip [6.5 -75.6 25] :knuckle [31.5 -40.6 15] :wrist [70.5 11.7 0] :shape :point :palm :in :base-mode :rest :nmf (nmf :brows "neutral" :mouth "cross") :anchor :forehead)
     (kf :idx 2 :label "Vertical Base" :rule "Index finger traces downward to base at lower chest" :tip [0 35 25] :knuckle [25 65 15] :wrist [65 95 0] :shape :point :palm :in :base-mode :rest :nmf (nmf :brows "neutral" :mouth "cross"))
     (kf :idx 3 :label "Horizontal Beam Left" :rule "Index draws crossbeam starting from left" :tip [-45 -15 22] :knuckle [-10 15 12] :wrist [40 55 0] :shape :point :palm :in :base-mode :rest :nmf (nmf :brows "neutral" :mouth "cross"))
     (kf :idx 4 :label "Horizontal Beam Right" :rule "Index draws across to right shoulder" :tip [45 -15 22] :knuckle [75 15 12] :wrist [110 55 0] :shape :point :palm :in :base-mode :rest :nmf (nmf :brows "neutral" :mouth "cross"))
@@ -130,7 +130,7 @@
     :label "Learn / Student"
     :desc "Hand gathers knowledge from open palm book and places it into the mind/forehead." :aliases ("LEARNING" "STUDY")
     (kf :idx 1 :label "Gather from Book" :rule "Curved fingertips gather knowledge from flat non-dominant palm" :tip [-45 25 14] :knuckle [0 35 5] :wrist [60 70 -10] :shape :claw :palm :down :base-mode :base-hold :nmf (nmf :brows "neutral" :mouth "learn"))
-    (kf :idx 2 :label "Place into Forehead" :rule "Hand closes and moves up to forehead with knowledge" :tip [15 -65 30] :knuckle [45 -30 15] :wrist [80 15 0] :shape :pinch :palm :in :base-mode :base-hold :nmf (nmf :brows "raised" :mouth "learn" :tilt "nod"))
+    (kf :idx 2 :label "Place into Forehead" :rule "Hand closes and moves up to forehead with knowledge" :tip [6.4 -73.7 30] :knuckle [36.4 -38.7 15] :wrist [72.7 7.6 0] :shape :pinch :palm :in :base-mode :base-hold :nmf (nmf :brows "raised" :mouth "learn" :tilt "nod") :anchor :forehead)
   )
 
   (sign :id "book" :word "BOOK" :cat "school" :gloss "BOOK"
@@ -165,8 +165,8 @@
   (sign :id "listen" :word "LISTEN" :cat "school" :gloss "LISTEN"
     :label "Listen / Hear"
     :desc "Dominant cupped hand placed near ear, tilting head to listen attentively." :aliases ("HEAR" "HEARING" "LISTENING")
-    (kf :idx 1 :label "Cup Ear" :rule "Cupped C-hand brought alongside right ear" :tip [75 -55 25] :knuckle [95 -20 15] :wrist [120 25 0] :shape :c-shape :palm :side :nmf (nmf :brows "raised" :mouth "listen" :tilt "tilt-right"))
-    (kf :idx 2 :label "Attentive Ear" :rule "Hand cups closer focusing sound" :tip [65 -55 22] :knuckle [85 -20 12] :wrist [110 25 0] :shape :c-shape :palm :side :nmf (nmf :brows "raised" :mouth "listen" :tilt "tilt-right"))
+    (kf :idx 1 :label "Cup Ear" :rule "Cupped C-hand brought alongside right ear" :tip [21.8 -61.5 25] :knuckle [41.8 -26.5 15] :wrist [74.8 19.5 0] :shape :c-shape :palm :side :nmf (nmf :brows "raised" :mouth "listen" :tilt "tilt-right") :anchor :ear)
+    (kf :idx 2 :label "Attentive Ear" :rule "Hand cups closer focusing sound" :tip [23.5 -61 20] :knuckle [43.5 -26 10] :wrist [73.5 18.6 0] :shape :c-shape :palm :side :nmf (nmf :brows "raised" :mouth "listen" :tilt "tilt-right") :anchor :ear)
   )
 
   (sign :id "look" :word "LOOK" :cat "grammar" :gloss "LOOK"
@@ -180,7 +180,7 @@
     :label "Help / Support"
     :desc "Dominant closed fist with thumb up rests on open non-dominant palm, lifting forward." :aliases ("ASSIST" "SUPPORT")
     (kf :idx 1 :label "Rest on Palm" :rule "Dominant thumbs-up fist rests on flat non-dominant palm" :tip [-40 30 14] :knuckle [-5 40 5] :wrist [55 75 -10] :shape :thumb-up :palm :side :base-mode :base-hold :nmf (nmf :brows "raised" :mouth "help"))
-    (kf :idx 2 :label "Lift Forward Together" :rule "Both hands move forward together offering supportive help" :tip [-25 5 45] :knuckle [10 15 35] :wrist [70 50 15] :shape :thumb-up :palm :side :base-mode :override :base-override (base-override :shift-x 15 :shift-y -20 :shift-z 30 :shape :flat-closed :palm-ori :up) :nmf (nmf :brows "raised" :mouth "help" :tilt "nod"))
+    (kf :idx 2 :label "Lift Forward Together" :rule "Both hands move forward together offering supportive help" :tip [-25 5 45] :knuckle [10 15 35] :wrist [70 50 15] :shape :thumb-up :palm :side :base-mode :override :base-override (base-override :shape :flat-closed :palm-ori :up :shift-x 15 :shift-y -20 :shift-z 30) :nmf (nmf :brows "raised" :mouth "help" :tilt "nod"))
   )
 
   (sign :id "science" :word "SCIENCE" :cat "stem" :gloss "SCIENCE"
@@ -236,35 +236,35 @@
   (sign :id "water" :word "WATER" :cat "stem" :gloss "WATER"
     :label "Water / Liquid"
     :desc "Index finger taps side of chin twice (BSL water sign)." :aliases ("LIQUID")
-    (kf :idx 1 :label "Tap Chin 1" :rule "Index finger touches right side of chin" :tip [25 -45 22] :knuckle [55 -15 12] :wrist [90 25 0] :shape :point :palm :in :nmf (nmf :brows "neutral" :mouth "water"))
-    (kf :idx 2 :label "Tap Chin 2" :rule "Index finger lifts slightly and taps chin second time" :tip [32 -42 26] :knuckle [60 -12 16] :wrist [94 28 4] :shape :point :palm :in :nmf (nmf :brows "neutral" :mouth "water"))
+    (kf :idx 1 :label "Tap Chin 1" :rule "Index finger touches right side of chin" :tip [1.4 -40.5 22] :knuckle [31.4 -10.5 12] :wrist [69.9 28.8 0] :shape :point :palm :in :nmf (nmf :brows "neutral" :mouth "water") :anchor :chin)
+    (kf :idx 2 :label "Tap Chin 2" :rule "Index finger lifts slightly and taps chin second time" :tip [2.9 -38 24] :knuckle [30.9 -8 14] :wrist [68 30.1 4] :shape :point :palm :in :nmf (nmf :brows "neutral" :mouth "water") :anchor :chin)
   )
 
   (sign :id "light" :word "LIGHT" :cat "stem" :gloss "LIGHT"
     :label "Light / Shine"
     :desc "Pinched hand near temple opens outward into bright radiating fingers." :aliases ("SHINE" "BRIGHT")
-    (kf :idx 1 :label "Spark Point" :rule "Fingers pinched near temple" :tip [50 -55 25] :knuckle [75 -25 15] :wrist [105 15 0] :shape :pinch :palm :out :nmf (nmf :brows "raised" :mouth "light"))
+    (kf :idx 1 :label "Spark Point" :rule "Fingers pinched near temple" :tip [17.2 -69.7 25] :knuckle [42.2 -39.7 15] :wrist [77.1 2.5 0] :shape :pinch :palm :out :nmf (nmf :brows "raised" :mouth "light") :anchor :temple)
     (kf :idx 2 :label "Radiate Light Rays" :rule "Fingers splay open wide projecting light downward and outward" :tip [30 -10 55] :knuckle [55 20 35] :wrist [85 60 15] :shape :spread :palm :out :nmf (nmf :brows "raised" :mouth "light"))
   )
 
   (sign :id "hello" :word "HELLO" :cat "conversation" :gloss "HELLO"
     :label "Hello / Greetings"
     :desc "Dominant open flat hand waves warmly from temple forward." :aliases ("HI" "GREETINGS")
-    (kf :idx 1 :label "Temple Salute" :rule "Open flat hand near right temple" :tip [60 -55 28] :knuckle [85 -25 15] :wrist [110 15 0] :shape :flat :palm :out :nmf (nmf :brows "raised" :mouth "hello"))
+    (kf :idx 1 :label "Temple Salute" :rule "Open flat hand near right temple" :tip [17.1 -68.6 28] :knuckle [42.1 -38.6 15] :wrist [73.5 3.4 0] :shape :flat :palm :out :nmf (nmf :brows "raised" :mouth "hello") :anchor :temple)
     (kf :idx 2 :label "Wave Forward" :rule "Hand sweeps warmly forward with open welcome" :tip [85 -40 50] :knuckle [110 -10 30] :wrist [135 30 10] :shape :flat :palm :out :nmf (nmf :brows "raised" :mouth "hello" :tilt "nod"))
   )
 
   (sign :id "thank-you" :word "THANK YOU" :cat "conversation" :gloss "THANK-YOU"
     :label "Thank You / Thanks"
     :desc "Flat hand fingertips touch chin and move forward toward conversational partner." :aliases ("THANKS" "THANK" "GRATITUDE")
-    (kf :idx 1 :label "Touch Chin" :rule "Fingertips of flat dominant hand touch chin/lips" :tip [0 -45 24] :knuckle [35 -10 12] :wrist [80 35 0] :shape :flat-closed :palm :in :nmf (nmf :brows "raised" :mouth "thank you"))
+    (kf :idx 1 :label "Touch Chin" :rule "Fingertips of flat dominant hand touch chin/lips" :tip [0 -45 24] :knuckle [35 -10 12] :wrist [80 35 0] :shape :flat-closed :palm :in :nmf (nmf :brows "raised" :mouth "thank you") :anchor :lips)
     (kf :idx 2 :label "Extend Gratitude Forward" :rule "Hand moves smoothly forward toward receiver" :tip [0 5 65] :knuckle [25 35 45] :wrist [70 70 20] :shape :flat-closed :palm :up :nmf (nmf :brows "raised" :mouth "thank you" :tilt "nod"))
   )
 
   (sign :id "please" :word "PLEASE" :cat "conversation" :gloss "PLEASE"
     :label "Please"
     :desc "Flat hand fingertips touch chin and move forward (identical root to thank you with please mouthing)." :aliases ("PRAY-THEE")
-    (kf :idx 1 :label "Touch Lips/Chin" :rule "Flat fingertips rest at lips/chin" :tip [0 -45 24] :knuckle [35 -10 12] :wrist [80 35 0] :shape :flat-closed :palm :in :nmf (nmf :brows "raised" :mouth "please"))
+    (kf :idx 1 :label "Touch Lips/Chin" :rule "Flat fingertips rest at lips/chin" :tip [0 -45 24] :knuckle [35 -10 12] :wrist [80 35 0] :shape :flat-closed :palm :in :nmf (nmf :brows "raised" :mouth "please") :anchor :lips)
     (kf :idx 2 :label "Extend Forward" :rule "Hand moves forward gracefully" :tip [0 15 60] :knuckle [25 45 40] :wrist [70 80 15] :shape :flat-closed :palm :up :nmf (nmf :brows "raised" :mouth "please" :tilt "nod"))
   )
 
@@ -306,16 +306,16 @@
   (sign :id "planet" :word "PLANET" :cat "stem" :gloss "PLANET"
     :label "Planet / World"
     :desc "Curved dominant hand traces an orbital arc around a spherical non-dominant base." :aliases ("PLANETS" "PLANETARY")
-    (kf :idx 1 :label "Orbital Approach" :rule "Curved claw hand positions above spherical base fist" :tip [-25 0 25] :knuckle [10 20 15] :wrist [60 65 0] :shape :claw :palm :down :base-mode :override :base-override (base-override :shift-x -10 :shift-y 10 :shift-z 0 :shape :fist :palm-ori :in) :nmf (nmf :brows "neutral" :mouth "planet"))
-    (kf :idx 2 :label "Orbital Sweep" :rule "Dominant hand sweeps in a semi-circular orbital path around base" :tip [35 10 30] :knuckle [65 30 18] :wrist [105 70 5] :shape :claw :palm :down :base-mode :override :base-override (base-override :shift-x -10 :shift-y 10 :shift-z 0 :shape :fist :palm-ori :in) :nmf (nmf :brows "neutral" :mouth "planet"))
+    (kf :idx 1 :label "Orbital Approach" :rule "Curved claw hand positions above spherical base fist" :tip [-25 0 25] :knuckle [10 20 15] :wrist [60 65 0] :shape :claw :palm :down :base-mode :override :base-override (base-override :shape :fist :palm-ori :in :shift-x -10 :shift-y 10 :shift-z 0) :nmf (nmf :brows "neutral" :mouth "planet"))
+    (kf :idx 2 :label "Orbital Sweep" :rule "Dominant hand sweeps in a semi-circular orbital path around base" :tip [35 10 30] :knuckle [65 30 18] :wrist [105 70 5] :shape :claw :palm :down :base-mode :override :base-override (base-override :shape :fist :palm-ori :in :shift-x -10 :shift-y 10 :shift-z 0) :nmf (nmf :brows "neutral" :mouth "planet"))
   )
 
   (sign :id "orbit" :word "ORBIT" :cat "stem" :gloss "ORBIT"
     :label "Orbit / Revolution"
     :desc "Dominant index revolves continuously around non-dominant vertical index core." :aliases ("REVOLVE" "REVOLUTION" "ORBITAL")
-    (kf :idx 1 :label "Start Behind Axis" :rule "Dominant index arcs behind non-dominant anchor axis" :tip [-40 10 15] :knuckle [-5 25 10] :wrist [55 65 -5] :shape :point :palm :down :base-mode :override :base-override (base-override :shift-x -15 :shift-y 20 :shift-z 0 :shape :point :palm-ori :in) :nmf (nmf :brows "neutral" :mouth "orbit"))
-    (kf :idx 2 :label "Sweep Across Front" :rule "Dominant index sweeps forward in a broad horizontal elliptic curve" :tip [25 15 45] :knuckle [55 35 30] :wrist [90 70 15] :shape :point :palm :down :base-mode :override :base-override (base-override :shift-x -15 :shift-y 20 :shift-z 0 :shape :point :palm-ori :in) :nmf (nmf :brows "neutral" :mouth "orbit"))
-    (kf :idx 3 :label "Complete Loop" :rule "Returns to start point confirming continuous closed Keplerian orbit" :tip [-35 10 20] :knuckle [0 25 12] :wrist [60 65 -5] :shape :point :palm :down :base-mode :override :base-override (base-override :shift-x -15 :shift-y 20 :shift-z 0 :shape :point :palm-ori :in) :nmf (nmf :brows "neutral" :mouth "orbit"))
+    (kf :idx 1 :label "Start Behind Axis" :rule "Dominant index arcs behind non-dominant anchor axis" :tip [-40 10 15] :knuckle [-5 25 10] :wrist [55 65 -5] :shape :point :palm :down :base-mode :override :base-override (base-override :shape :point :palm-ori :in :shift-x -15 :shift-y 20 :shift-z 0) :nmf (nmf :brows "neutral" :mouth "orbit"))
+    (kf :idx 2 :label "Sweep Across Front" :rule "Dominant index sweeps forward in a broad horizontal elliptic curve" :tip [25 15 45] :knuckle [55 35 30] :wrist [90 70 15] :shape :point :palm :down :base-mode :override :base-override (base-override :shape :point :palm-ori :in :shift-x -15 :shift-y 20 :shift-z 0) :nmf (nmf :brows "neutral" :mouth "orbit"))
+    (kf :idx 3 :label "Complete Loop" :rule "Returns to start point confirming continuous closed Keplerian orbit" :tip [-35 10 20] :knuckle [0 25 12] :wrist [60 65 -5] :shape :point :palm :down :base-mode :override :base-override (base-override :shape :point :palm-ori :in :shift-x -15 :shift-y 20 :shift-z 0) :nmf (nmf :brows "neutral" :mouth "orbit"))
   )
 
   (sign :id "earth" :word "EARTH" :cat "stem" :gloss "EARTH"
@@ -328,30 +328,30 @@
   (sign :id "moon" :word "MOON" :cat "stem" :gloss "MOON"
     :label "Moon / Lunar"
     :desc "C-hand (crescent shape) positioned near eye/temple, moving slightly upward." :aliases ("LUNAR" "CRESCENT")
-    (kf :idx 1 :label "Crescent at Eye" :rule "Thumb and index form C-shape near dominant eye" :tip [55 -50 28] :knuckle [80 -20 18] :wrist [110 20 0] :shape :c-shape :palm :side :nmf (nmf :brows "raised" :mouth "moon"))
+    (kf :idx 1 :label "Crescent at Eye" :rule "Thumb and index form C-shape near dominant eye" :tip [8.7 -60.5 28] :knuckle [33.7 -30.5 18] :wrist [70.6 11.1 0] :shape :c-shape :palm :side :nmf (nmf :brows "raised" :mouth "moon") :anchor :eye)
     (kf :idx 2 :label "Ascend Lunar Arc" :rule "Crescent moves gently outward and upward into the night sky" :tip [70 -70 35] :knuckle [95 -40 22] :wrist [125 0 5] :shape :c-shape :palm :side :nmf (nmf :brows "raised" :mouth "moon" :tilt "tilt-right"))
   )
 
   (sign :id "gravity" :word "GRAVITY" :cat "stem" :gloss "GRAVITY"
     :label "Gravity / Attraction"
     :desc "Open flat hand drops abruptly downward into flat base palm with authoritative weight." :aliases ("GRAVITATIONAL" "WEIGHT")
-    (kf :idx 1 :label "Suspended High" :rule "Dominant open hand suspended flat above base" :tip [-20 -20 30] :knuckle [15 0 20] :wrist [65 40 10] :shape :flat :palm :down :base-mode :override :base-override (base-override :shift-x -10 :shift-y 25 :shift-z 0 :shape :flat-closed :palm-ori :up) :nmf (nmf :brows "furrowed" :mouth "gravity"))
-    (kf :idx 2 :label "Sudden Downward Drop" :rule "Hand plunges straight down striking the base with gravitational mass" :tip [-40 30 15] :knuckle [-5 40 5] :wrist [55 75 -5] :shape :flat :palm :down :base-mode :override :base-override (base-override :shift-x -10 :shift-y 25 :shift-z 0 :shape :flat-closed :palm-ori :up) :nmf (nmf :brows "furrowed" :mouth "down" :tilt "nod"))
+    (kf :idx 1 :label "Suspended High" :rule "Dominant open hand suspended flat above base" :tip [-20 -20 30] :knuckle [15 0 20] :wrist [65 40 10] :shape :flat :palm :down :base-mode :override :base-override (base-override :shape :flat-closed :palm-ori :up :shift-x -10 :shift-y 25 :shift-z 0) :nmf (nmf :brows "furrowed" :mouth "gravity"))
+    (kf :idx 2 :label "Sudden Downward Drop" :rule "Hand plunges straight down striking the base with gravitational mass" :tip [-40 30 15] :knuckle [-5 40 5] :wrist [55 75 -5] :shape :flat :palm :down :base-mode :override :base-override (base-override :shape :flat-closed :palm-ori :up :shift-x -10 :shift-y 25 :shift-z 0) :nmf (nmf :brows "furrowed" :mouth "down" :tilt "nod"))
   )
 
   (sign :id "fast" :word "FAST" :cat "stem" :gloss "FAST"
     :label "Fast / Rapid / Quick"
     :desc "Dominant index flicks rapidly across non-dominant index in a high-velocity spark." :aliases ("QUICK" "RAPID" "SPEED" "FASTEST")
-    (kf :idx 1 :label "Cock Finger" :rule "Dominant hooked index poised right behind base index" :tip [-45 0 20] :knuckle [0 15 12] :wrist [60 55 0] :shape :point :palm :out :base-mode :override :base-override (base-override :shift-x -15 :shift-y 10 :shift-z 0 :shape :point :palm-ori :in) :nmf (nmf :brows "raised" :mouth "fast"))
-    (kf :idx 2 :label "High-Velocity Flick" :rule "Dominant index snaps rapidly forward in an instant strike" :tip [10 -10 50] :knuckle [40 10 35] :wrist [85 45 15] :shape :point :palm :out :base-mode :override :base-override (base-override :shift-x -15 :shift-y 10 :shift-z 0 :shape :point :palm-ori :in) :nmf (nmf :brows "raised" :mouth "fast" :tilt "nod"))
+    (kf :idx 1 :label "Cock Finger" :rule "Dominant hooked index poised right behind base index" :tip [-45 0 20] :knuckle [0 15 12] :wrist [60 55 0] :shape :point :palm :out :base-mode :override :base-override (base-override :shape :point :palm-ori :in :shift-x -15 :shift-y 10 :shift-z 0) :nmf (nmf :brows "raised" :mouth "fast"))
+    (kf :idx 2 :label "High-Velocity Flick" :rule "Dominant index snaps rapidly forward in an instant strike" :tip [10 -10 50] :knuckle [40 10 35] :wrist [85 45 15] :shape :point :palm :out :base-mode :override :base-override (base-override :shape :point :palm-ori :in :shift-x -15 :shift-y 10 :shift-z 0) :nmf (nmf :brows "raised" :mouth "fast" :tilt "nod"))
   )
 
   (sign :id "time" :word "TIME" :cat "stem" :gloss "TIME"
     :label "Time / Period"
     :desc "Dominant index finger taps the wrist watch face twice on non-dominant carpal." :aliases ("CLOCK" "PERIOD" "DURATION" "HOUR")
-    (kf :idx 1 :label "Tap Wrist 1" :rule "Dominant index taps outer wrist face of base hand" :tip [-55 35 10] :knuckle [-10 40 5] :wrist [45 70 -10] :shape :point :palm :down :base-mode :override :base-override (base-override :shift-x -20 :shift-y 20 :shift-z 0 :shape :flat-closed :palm-ori :down) :nmf (nmf :brows "neutral" :mouth "time"))
-    (kf :idx 2 :label "Lift" :rule "Slight rebound lift" :tip [-50 15 20] :knuckle [-5 25 12] :wrist [50 60 -5] :shape :point :palm :down :base-mode :override :base-override (base-override :shift-x -20 :shift-y 20 :shift-z 0 :shape :flat-closed :palm-ori :down) :nmf (nmf :brows "neutral" :mouth "time"))
-    (kf :idx 3 :label "Tap Wrist 2" :rule "Second tap confirming temporal measurement" :tip [-55 35 10] :knuckle [-10 40 5] :wrist [45 70 -10] :shape :point :palm :down :base-mode :override :base-override (base-override :shift-x -20 :shift-y 20 :shift-z 0 :shape :flat-closed :palm-ori :down) :nmf (nmf :brows "neutral" :mouth "time"))
+    (kf :idx 1 :label "Tap Wrist 1" :rule "Dominant index taps outer wrist face of base hand" :tip [-55 35 10] :knuckle [-10 40 5] :wrist [45 70 -10] :shape :point :palm :down :base-mode :override :base-override (base-override :shape :flat-closed :palm-ori :down :shift-x -20 :shift-y 20 :shift-z 0) :nmf (nmf :brows "neutral" :mouth "time"))
+    (kf :idx 2 :label "Lift" :rule "Slight rebound lift" :tip [-50 15 20] :knuckle [-5 25 12] :wrist [50 60 -5] :shape :point :palm :down :base-mode :override :base-override (base-override :shape :flat-closed :palm-ori :down :shift-x -20 :shift-y 20 :shift-z 0) :nmf (nmf :brows "neutral" :mouth "time"))
+    (kf :idx 3 :label "Tap Wrist 2" :rule "Second tap confirming temporal measurement" :tip [-55 35 10] :knuckle [-10 40 5] :wrist [45 70 -10] :shape :point :palm :down :base-mode :override :base-override (base-override :shape :flat-closed :palm-ori :down :shift-x -20 :shift-y 20 :shift-z 0) :nmf (nmf :brows "neutral" :mouth "time"))
   )
 
   (sign :id "energy" :word "ENERGY" :cat "stem" :gloss "ENERGY"
@@ -464,7 +464,7 @@
   (sign :id "reason" :word "REASON" :cat "grammar" :gloss "REASON"
     :label "Reason / Because / Cause"
     :desc "Dominant index taps temple/forehead then extends forward with affirmative head nod." :aliases ("BECAUSE" "CAUSE" "EXPLANATION" "WHY-BECAUSE")
-    (kf :idx 1 :label "Index at Temple" :rule "Dominant index tip contacts right side of forehead/temple" :tip [45 -65 25] :knuckle [70 -35 15] :wrist [100 5 0] :shape :point :palm :in :hold 120 :ease :snap :nmf (nmf :brows "neutral" :mouth "reason"))
+    (kf :idx 1 :label "Index at Temple" :rule "Dominant index tip contacts right side of forehead/temple" :tip [17.2 -69.7 25] :knuckle [42.2 -39.7 15] :wrist [76.4 1 0] :shape :point :palm :in :hold 120 :ease :snap :nmf (nmf :brows "neutral" :mouth "reason") :anchor :temple)
     (kf :idx 2 :label "Extend Forward Asserting Cause" :rule "Index moves forward and slightly down with firm affirmative nod" :tip [25 -20 50] :knuckle [50 5 35] :wrist [85 40 15] :shape :point :palm :in :hold 180 :ease :smooth :nmf (nmf :brows "neutral" :mouth "because" :tilt "nod"))
   )
 
@@ -472,7 +472,7 @@
     :label "Suppose / If / Hypothesis"
     :desc "Dominant pinky finger touches high cheekbone near eye twice with raised eyebrows, signaling condition." :aliases ("IF" "HYPOTHESIS" "ASSUME" "CONDITION" "WHETHER")
     (kf :idx 1 :label "Pinky to Cheekbone" :rule "Dominant little finger tip touches high cheekbone near outer eye" :tip [42 -60 24] :knuckle [68 -30 14] :wrist [98 15 0] :shape :point :palm :in :hold 140 :ease :snap :nmf (nmf :brows "raised" :mouth "if" :tilt "tilt-left"))
-    (kf :idx 2 :label "Cheek Tap Rebound" :rule "Little finger rebounds slightly and taps again while maintaining condition brow raise" :tip [40 -55 28] :knuckle [65 -25 18] :wrist [95 20 5] :shape :point :palm :in :hold 200 :ease :ease-out :nmf (nmf :brows "raised" :mouth "suppose" :tilt "tilt-left"))
+    (kf :idx 2 :label "Cheek Tap Rebound" :rule "Little finger rebounds slightly and taps again while maintaining condition brow raise" :tip [13.8 -51.9 28] :knuckle [38.8 -21.9 18] :wrist [72.7 22.6 5] :shape :point :palm :in :hold 200 :ease :ease-out :nmf (nmf :brows "raised" :mouth "suppose" :tilt "tilt-left") :anchor :cheek)
   )
 
   (sign :id "result" :word "RESULT" :cat "grammar" :gloss "RESULT"
@@ -513,8 +513,8 @@
   (sign :id "who" :word "WHO" :cat "conversation" :gloss "WHO"
     :label "Who / Person"
     :desc "Dominant index finger circles in small clockwise circles beside chin with furrowed inquisitive brows." :aliases ("WHOM" "WHOSE")
-    (kf :idx 1 :label "Index Near Chin" :rule "Dominant index points upward beside right side of chin" :tip [30 -45 24] :knuckle [55 -15 14] :wrist [90 25 0] :shape :point :palm :out :nmf (nmf :brows "furrowed" :mouth "who"))
-    (kf :idx 2 :label "Inquisitive Circle" :rule "Dominant index circles gently beside mouth" :tip [25 -40 26] :knuckle [50 -10 16] :wrist [85 30 0] :shape :point :palm :out :nmf (nmf :brows "furrowed" :mouth "who" :tilt "nod"))
+    (kf :idx 1 :label "Index Near Chin" :rule "Dominant index points upward beside right side of chin" :tip [1.4 -40 24] :knuckle [26.4 -10 14] :wrist [65.7 29.3 0] :shape :point :palm :out :nmf (nmf :brows "furrowed" :mouth "who") :anchor :chin)
+    (kf :idx 2 :label "Inquisitive Circle" :rule "Dominant index circles gently beside mouth" :tip [1.4 -46.8 26] :knuckle [26.4 -16.8 16] :wrist [64.9 24.2 0] :shape :point :palm :out :nmf (nmf :brows "furrowed" :mouth "who" :tilt "nod") :anchor :lips)
   )
 
   (sign :id "why" :word "WHY" :cat "conversation" :gloss "WHY"
@@ -527,7 +527,7 @@
   (sign :id "when" :word "WHEN" :cat "conversation" :gloss "WHEN"
     :label "When / Time Point"
     :desc "Dominant fingers flutter lightly forward across cheek from right to left like passing time." :aliases ("WHENEVER")
-    (kf :idx 1 :label "Cheek Flutter Start" :rule "Fingertips poised near right cheekbone" :tip [45 -50 25] :knuckle [70 -20 15] :wrist [100 20 0] :shape :spread :palm :out :nmf (nmf :brows "furrowed" :mouth "when"))
+    (kf :idx 1 :label "Cheek Flutter Start" :rule "Fingertips poised near right cheekbone" :tip [13.9 -52.9 25] :knuckle [38.9 -22.9 15] :wrist [73.6 17.5 0] :shape :spread :palm :out :nmf (nmf :brows "furrowed" :mouth "when") :anchor :cheek)
     (kf :idx 2 :label "Temporal Flutter Forward" :rule "Fingers flutter forward with furrowed questioning brows" :tip [55 -35 45] :knuckle [80 -5 30] :wrist [110 35 15] :shape :spread :palm :out :nmf (nmf :brows "furrowed" :mouth "when" :tilt "nod"))
   )
 
@@ -548,7 +548,7 @@
   (sign :id "name" :word "NAME" :cat "conversation" :gloss "NAME"
     :label "Name / Called"
     :desc "Dominant index and middle fingers (two-finger shape) touch the forehead and sweep cleanly outward." :aliases ("NAMES" "CALLED" "NAMED")
-    (kf :idx 1 :label "Forehead Left" :rule "Two fingers touch left side of forehead" :tip [-15 -65 25] :knuckle [20 -35 15] :wrist [65 5 0] :shape :v :palm :in :nmf (nmf :brows "neutral" :mouth "name"))
+    (kf :idx 1 :label "Forehead Left" :rule "Two fingers touch left side of forehead" :tip [17.2 -69.7 25] :knuckle [52.2 -39.7 15] :wrist [92.4 1 0] :shape :v :palm :in :nmf (nmf :brows "neutral" :mouth "name") :anchor :temple)
     (kf :idx 2 :label "Forehead Sweep Across" :rule "Two fingers sweep outward across forehead" :tip [45 -65 32] :knuckle [70 -35 20] :wrist [100 5 5] :shape :v :palm :out :nmf (nmf :brows "neutral" :mouth "name" :tilt "nod"))
   )
 
@@ -611,14 +611,14 @@
   (sign :id "correct" :word "CORRECT" :cat "school" :gloss "CORRECT"
     :label "Correct / Right"
     :desc "Dominant extended index finger taps firmly onto non-dominant index finger twice in clear affirmation." :aliases ("RIGHT" "ACCURATE" "EXACT")
-    (kf :idx 1 :label "Poise Above Index" :rule "Dominant index poises slightly above non-dominant index ready to strike" :tip [-42 -4 22] :knuckle [6 10 12] :wrist [66 46 -4] :shape :point :palm :down :base-mode :override :base-override (base-override :shift-x -14 :shift-y 16 :shift-z 0 :shape :point :palm-ori :in) :nmf (nmf :brows "raised" :mouth "correct"))
-    (kf :idx 2 :label "Affirmative Tap" :rule "Dominant index strikes firmly down onto non-dominant index confirming correct answer" :tip [-45 18 16] :knuckle [5 28 8] :wrist [65 62 -10] :shape :point :palm :down :base-mode :override :base-override (base-override :shift-x -14 :shift-y 16 :shift-z 0 :shape :point :palm-ori :in) :nmf (nmf :brows "raised" :mouth "right" :tilt "nod"))
+    (kf :idx 1 :label "Poise Above Index" :rule "Dominant index poises slightly above non-dominant index ready to strike" :tip [-42 -4 22] :knuckle [6 10 12] :wrist [66 46 -4] :shape :point :palm :down :base-mode :override :base-override (base-override :shape :point :palm-ori :in :shift-x -14 :shift-y 16 :shift-z 0) :nmf (nmf :brows "raised" :mouth "correct"))
+    (kf :idx 2 :label "Affirmative Tap" :rule "Dominant index strikes firmly down onto non-dominant index confirming correct answer" :tip [-45 18 16] :knuckle [5 28 8] :wrist [65 62 -10] :shape :point :palm :down :base-mode :override :base-override (base-override :shape :point :palm-ori :in :shift-x -14 :shift-y 16 :shift-z 0) :nmf (nmf :brows "raised" :mouth "right" :tilt "nod"))
   )
 
   (sign :id "wrong" :word "WRONG" :cat "school" :gloss "WRONG"
     :label "Wrong / Incorrect"
     :desc "Dominant crooked finger taps against chin/cheek, shaking head with furrowed brows." :aliases ("INCORRECT" "MISTAKE" "ERROR" "FALSE")
-    (kf :idx 1 :label "Tap Chin" :rule "Dominant hooked finger touches side of chin" :tip [22 -46 22] :knuckle [52 -16 12] :wrist [88 24 0] :shape :claw :palm :lateral :nmf (nmf :brows "furrowed" :mouth "wrong" :tilt "tilt-left"))
+    (kf :idx 1 :label "Tap Chin" :rule "Dominant hooked finger touches side of chin" :tip [1.4 -40.5 22] :knuckle [31.4 -10.5 12] :wrist [70.5 28.7 0] :shape :claw :palm :lateral :nmf (nmf :brows "furrowed" :mouth "wrong" :tilt "tilt-left") :anchor :chin)
     (kf :idx 2 :label "Rebound Shake" :rule "Hooked finger rebounds outward from chin with firm negative head shake" :tip [36 -40 32] :knuckle [64 -10 20] :wrist [98 30 6] :shape :claw :palm :out :nmf (nmf :brows "furrowed" :mouth "no" :tilt "shake"))
   )
 
@@ -632,7 +632,7 @@
   (sign :id "sad" :word "SAD" :cat "conversation" :gloss "SAD"
     :label "Sad / Unhappy"
     :desc "Dominant open hand fingertips stroke slowly downward past cheek and chest with downcast expression." :aliases ("UNHAPPY" "SORROW" "GLUM" "DOWN")
-    (kf :idx 1 :label "Touch High Cheek" :rule "Fingertips gently touch upper cheek near eye" :tip [40 -50 25] :knuckle [65 -20 15] :wrist [95 20 0] :shape :flat :palm :in :nmf (nmf :brows "furrowed" :mouth "sad"))
+    (kf :idx 1 :label "Touch High Cheek" :rule "Fingertips gently touch upper cheek near eye" :tip [8.8 -61.5 25] :knuckle [33.8 -31.5 15] :wrist [68.5 10.2 0] :shape :flat :palm :in :nmf (nmf :brows "furrowed" :mouth "sad") :anchor :eye)
     (kf :idx 2 :label "Slow Downward Draw" :rule "Hand draws slowly down toward lower chest reflecting downcast emotion" :tip [20 25 20] :knuckle [45 50 10] :wrist [80 85 0] :shape :flat :palm :in :nmf (nmf :brows "furrowed" :mouth "sad" :tilt "nod"))
   )
 
@@ -688,7 +688,7 @@
   (sign :id "tell" :word "TELL" :cat "grammar" :gloss "TELL"
     :label "Tell / Inform"
     :desc "Dominant index fingertip touches side of chin/lips and projects forward towards recipient." :aliases ("INFORM" "TELLS" "TOLD" "TELLING") :directional true :directional-type "subject-to-object" :default-loci (loci :from "ME" :to "YOU")
-    (kf :idx 1 :label "Touch Lips" :rule "Index finger touches side of chin below bottom lip" :tip [12 -52 24] :knuckle [38 -25 15] :wrist [75 25 0] :shape :point :palm :out :nmf (nmf :brows "neutral" :mouth "tell"))
+    (kf :idx 1 :label "Touch Lips" :rule "Index finger touches side of chin below bottom lip" :tip [1.4 -47.4 24] :knuckle [27.4 -20.4 15] :wrist [66 28.9 0] :shape :point :palm :out :nmf (nmf :brows "neutral" :mouth "tell") :anchor :lips)
     (kf :idx 2 :label "Project Forward to Addressee" :rule "Index finger flicks forward from lips straight toward recipient locus" :tip [8 -25 58] :knuckle [32 0 40] :wrist [70 35 25] :shape :point :palm :out :nmf (nmf :brows "neutral" :mouth "tell"))
   )
 
@@ -716,7 +716,7 @@
   (sign :id "yesterday" :word "YESTERDAY" :cat "temporal" :gloss "YESTERDAY"
     :label "Yesterday / Past Day"
     :desc "Thumb of dominant fist points backwards over shoulder into the past timeline." :aliases ("PAST-DAY")
-    (kf :idx 1 :label "Thumb at Cheek" :rule "Fist with extended thumb begins beside cheek" :tip [45 -45 22] :knuckle [65 -20 12] :wrist [95 20 -5] :shape :fist :palm :in :nmf (nmf :brows "neutral" :mouth "yesterday"))
+    (kf :idx 1 :label "Thumb at Cheek" :rule "Fist with extended thumb begins beside cheek" :tip [14 -53.8 22] :knuckle [34 -28.8 12] :wrist [68.7 12.5 -5] :shape :fist :palm :in :nmf (nmf :brows "neutral" :mouth "yesterday") :anchor :cheek)
     (kf :idx 2 :label "Thumb Points Over Shoulder" :rule "Thumb flicks backward past shoulder into past timeline" :tip [60 -60 -10] :knuckle [80 -30 -15] :wrist [105 10 -25] :shape :fist :palm :in :nmf (nmf :brows "neutral" :mouth "yesterday" :tilt "tilt-right"))
   )
 
@@ -730,7 +730,7 @@
   (sign :id "tomorrow" :word "TOMORROW" :cat "temporal" :gloss "TOMORROW"
     :label "Tomorrow / Next Day"
     :desc "Thumb of dominant fist flicks forward from cheek into the future timeline." :aliases ("NEXT-DAY")
-    (kf :idx 1 :label "Thumb at Jawline" :rule "Thumb tip touches side of jaw near ear" :tip [42 -40 18] :knuckle [65 -18 10] :wrist [95 25 -5] :shape :fist :palm :out :nmf (nmf :brows "neutral" :mouth "tomorrow"))
+    (kf :idx 1 :label "Thumb at Jawline" :rule "Thumb tip touches side of jaw near ear" :tip [14.2 -55 18] :knuckle [37.2 -33 10] :wrist [71.4 12.3 -5] :shape :fist :palm :out :nmf (nmf :brows "neutral" :mouth "tomorrow") :anchor :cheek)
     (kf :idx 2 :label "Forward Arc into Future" :rule "Thumb arches forward away from jawline into upcoming future space" :tip [30 -30 52] :knuckle [55 -5 35] :wrist [90 30 18] :shape :fist :palm :out :nmf (nmf :brows "neutral" :mouth "tomorrow"))
   )
 
@@ -744,7 +744,7 @@
   (sign :id "future" :word "FUTURE" :cat "temporal" :gloss "FUTURE"
     :label "Future / Ahead"
     :desc "Flat open hand sweeps forward from side of temple into distant space." :aliases ("AHEAD" "LATER" "UPCOMING" "SOON")
-    (kf :idx 1 :label "Temple Origin" :rule "Flat open hand held vertical beside eye/temple" :tip [35 -55 22] :knuckle [58 -25 12] :wrist [90 15 0] :shape :flat :palm :out :nmf (nmf :brows "raised" :mouth "future"))
+    (kf :idx 1 :label "Temple Origin" :rule "Flat open hand held vertical beside eye/temple" :tip [17.4 -70.8 22] :knuckle [40.4 -40.8 12] :wrist [75 1.6 0] :shape :flat :palm :out :nmf (nmf :brows "raised" :mouth "future") :anchor :temple)
     (kf :idx 2 :label "Long Forward Sweep" :rule "Flat hand sweeps far forward slicing through upcoming future timeline" :tip [20 -35 70] :knuckle [45 -5 50] :wrist [80 25 30] :shape :flat :palm :out :nmf (nmf :brows "raised" :mouth "future"))
   )
 
@@ -772,50 +772,50 @@
   (sign :id "understand" :word "UNDERSTAND" :cat "grammar" :gloss "UNDERSTAND"
     :label "Understand / Comprehend"
     :desc "Index finger flicks upward next to temple like an enlightened spark of comprehension." :aliases ("COMPREHEND" "GET-IT" "UNDERSTOOD")
-    (kf :idx 1 :label "Fist at Temple" :rule "Fist held beside temple with index curled" :tip [32 -48 18] :knuckle [55 -25 10] :wrist [85 18 0] :shape :fist :palm :out :nmf (nmf :brows "raised" :mouth "understand"))
+    (kf :idx 1 :label "Fist at Temple" :rule "Fist held beside temple with index curled" :tip [17.6 -72.3 18] :knuckle [40.6 -49.3 10] :wrist [72.8 -2.7 0] :shape :fist :palm :out :nmf (nmf :brows "raised" :mouth "understand") :anchor :temple)
     (kf :idx 2 :label "Index Sparks Upward" :rule "Index finger springs upright in comprehension" :tip [32 -72 25] :knuckle [55 -40 15] :wrist [85 5 0] :shape :point :palm :out :nmf (nmf :brows "raised" :mouth "understand" :tilt "nod"))
   )
 
   (sign :id "agree" :word "AGREE" :cat "grammar" :gloss "AGREE"
     :label "Agree / Concur"
     :desc "Index points to head, then dominant flat hand drops firmly onto non-dominant palm." :aliases ("CONCUR" "CONSENT" "AGREES" "AGREED")
-    (kf :idx 1 :label "Point to Head" :rule "Dominant index touches temple (same thought)" :tip [30 -52 20] :knuckle [55 -25 10] :wrist [85 18 0] :shape :point :palm :in :nmf (nmf :brows "raised" :mouth "agree"))
+    (kf :idx 1 :label "Point to Head" :rule "Dominant index touches temple (same thought)" :tip [17.5 -71.5 20] :knuckle [42.5 -44.5 10] :wrist [74.4 1.4 0] :shape :point :palm :in :nmf (nmf :brows "raised" :mouth "agree") :anchor :temple)
     (kf :idx 2 :label "Hands Unite in Agreement" :rule "Dominant flat hand drops firmly into non-dominant open palm" :tip [-30 15 22] :knuckle [5 32 12] :wrist [55 68 0] :shape :flat :palm :down :base-mode :vowel-board :nmf (nmf :brows "raised" :mouth "agree" :tilt "nod"))
   )
 
   (sign :id "disagree" :word "DISAGREE" :cat "grammar" :gloss "DISAGREE"
     :label "Disagree / Differ"
     :desc "Index points to head then index fingers cross with a firm head shake." :aliases ("DIFFER" "DISAGREES" "DISAGREED")
-    (kf :idx 1 :label "Point to Head" :rule "Index points to temple" :tip [30 -52 20] :knuckle [55 -25 10] :wrist [85 18 0] :shape :point :palm :in :nmf (nmf :brows "furrowed" :mouth "differ"))
+    (kf :idx 1 :label "Point to Head" :rule "Index points to temple" :tip [17.5 -71.5 20] :knuckle [42.5 -44.5 10] :wrist [74.4 1.4 0] :shape :point :palm :in :nmf (nmf :brows "furrowed" :mouth "differ") :anchor :temple)
     (kf :idx 2 :label "Cross Fingers No" :rule "Both index fingers cross in negation with head shake" :tip [0 5 28] :knuckle [30 25 18] :wrist [70 60 5] :shape :point :palm :in :base-mode :mirror :nmf (nmf :brows "furrowed" :mouth "no" :tilt "shake"))
   )
 
   (sign :id "remember" :word "REMEMBER" :cat "grammar" :gloss "REMEMBER"
     :label "Remember / Recall"
     :desc "Dominant thumb touches forehead then drops to join non-dominant thumb in memory locked." :aliases ("RECALL" "MEMORIZE" "REMEMBERS")
-    (kf :idx 1 :label "Touch Forehead" :rule "Thumb of dominant fist touches side of forehead" :tip [25 -55 22] :knuckle [50 -28 12] :wrist [80 15 0] :shape :fist :palm :in :nmf (nmf :brows "raised" :mouth "remember"))
+    (kf :idx 1 :label "Touch Forehead" :rule "Thumb of dominant fist touches side of forehead" :tip [17.4 -70.8 22] :knuckle [42.4 -43.8 12] :wrist [73.5 1.6 0] :shape :fist :palm :in :nmf (nmf :brows "raised" :mouth "remember") :anchor :temple)
     (kf :idx 2 :label "Lock Thumbs Together" :rule "Dominant thumb drops and locks onto non-dominant thumb" :tip [-15 10 25] :knuckle [15 30 15] :wrist [60 65 0] :shape :fist :palm :side :base-mode :vowel-board :nmf (nmf :brows "neutral" :mouth "remember" :tilt "nod"))
   )
 
   (sign :id "forget" :word "FORGET" :cat "grammar" :gloss "FORGET"
     :label "Forget / Blank"
     :desc "Flat open hand wipes across forehead as if clearing thoughts from mind." :aliases ("FORGOT" "FORGOTTEN")
-    (kf :idx 1 :label "Hand at Temple" :rule "Open flat hand rests across temple and forehead" :tip [0 -60 25] :knuckle [35 -35 15] :wrist [75 5 0] :shape :flat :palm :in :nmf (nmf :brows "furrowed" :mouth "forget"))
+    (kf :idx 1 :label "Hand at Temple" :rule "Open flat hand rests across temple and forehead" :tip [17.2 -69.7 25] :knuckle [52.2 -44.7 15] :wrist [89.6 -3.2 0] :shape :flat :palm :in :nmf (nmf :brows "furrowed" :mouth "forget") :anchor :temple)
     (kf :idx 2 :label "Wipe Across" :rule "Hand sweeps laterally across forehead into space" :tip [45 -60 25] :knuckle [75 -35 15] :wrist [105 5 0] :shape :flat :palm :out :nmf (nmf :brows "furrowed" :mouth "blank" :tilt "shake"))
   )
 
   (sign :id "think" :word "THINK" :cat "grammar" :gloss "THINK"
     :label "Think / Ponder"
     :desc "Dominant index finger taps or gently circles temple in reflection." :aliases ("PONDER" "CONSIDER" "THINKS" "THOUGHT")
-    (kf :idx 1 :label "Index at Temple" :rule "Index finger touches side of temple" :tip [28 -52 22] :knuckle [55 -25 12] :wrist [85 18 0] :shape :point :palm :in :nmf (nmf :brows "raised" :mouth "think"))
-    (kf :idx 2 :label "Reflective Tap" :rule "Index finger taps temple in contemplation" :tip [28 -50 20] :knuckle [55 -23 10] :wrist [85 20 0] :shape :point :palm :in :nmf (nmf :brows "raised" :mouth "think"))
+    (kf :idx 1 :label "Index at Temple" :rule "Index finger touches side of temple" :tip [17.4 -70.8 22] :knuckle [44.4 -43.8 12] :wrist [76 2 0] :shape :point :palm :in :nmf (nmf :brows "raised" :mouth "think") :anchor :temple)
+    (kf :idx 2 :label "Reflective Tap" :rule "Index finger taps temple in contemplation" :tip [19 -70 18] :knuckle [46 -43 8] :wrist [76.1 1.7 0] :shape :point :palm :in :nmf (nmf :brows "raised" :mouth "think") :anchor :temple)
   )
 
   (sign :id "know" :word "KNOW" :cat "grammar" :gloss "KNOW"
     :label "Know / Aware"
     :desc "Fingertips of dominant flat hand touch side of forehead twice." :aliases ("AWARE" "KNOWS" "KNEW" "KNOWN")
-    (kf :idx 1 :label "Touch Forehead" :rule "Fingertips of bent flat hand tap side of forehead" :tip [25 -55 22] :knuckle [52 -30 12] :wrist [82 15 0] :shape :flat :palm :in :nmf (nmf :brows "raised" :mouth "know"))
-    (kf :idx 2 :label "Second Tap" :rule "Fingertips confirm contact on forehead with head nod" :tip [25 -53 20] :knuckle [52 -28 10] :wrist [82 17 0] :shape :flat :palm :in :nmf (nmf :brows "raised" :mouth "know" :tilt "nod"))
+    (kf :idx 1 :label "Touch Forehead" :rule "Fingertips of bent flat hand tap side of forehead" :tip [6.6 -76.7 22] :knuckle [33.6 -51.7 12] :wrist [66.3 -3.4 0] :shape :flat :palm :in :nmf (nmf :brows "raised" :mouth "know") :anchor :forehead)
+    (kf :idx 2 :label "Second Tap" :rule "Fingertips confirm contact on forehead with head nod" :tip [6.6 -77.5 20] :knuckle [33.6 -52.5 10] :wrist [66.4 -3.8 0] :shape :flat :palm :in :nmf (nmf :brows "raised" :mouth "know" :tilt "nod") :anchor :forehead)
   )
 
   (sign :id "want" :word "WANT" :cat "grammar" :gloss "WANT"
@@ -878,7 +878,7 @@
     :label "Pupil / Student"
     :desc "Sign for LEARN (taps forehead from palm) followed by person drop." :aliases ("STUDENT" "LEARNER" "SCHOLAR")
     (kf :idx 1 :label "Gather from Palm" :rule "Dominant fingertips touch non-dominant open palm (gathering knowledge)" :tip [-40 20 15] :knuckle [0 35 10] :wrist [50 70 0] :shape :claw :palm :down :base-mode :vowel-board :nmf (nmf :brows "neutral" :mouth "student"))
-    (kf :idx 2 :label "Knowledge to Forehead" :rule "Hand rises and touches forehead (internalizing learning)" :tip [22 -52 22] :knuckle [48 -25 12] :wrist [80 18 0] :shape :flat :palm :in :base-mode :vowel-board :nmf (nmf :brows "raised" :mouth "pupil" :tilt "nod"))
+    (kf :idx 2 :label "Knowledge to Forehead" :rule "Hand rises and touches forehead (internalizing learning)" :tip [6.6 -76.7 22] :knuckle [32.6 -49.7 12] :wrist [66.9 -3 0] :shape :flat :palm :in :base-mode :vowel-board :nmf (nmf :brows "raised" :mouth "pupil" :tilt "nod") :anchor :forehead)
   )
 
   (sign :id "family" :word "FAMILY" :cat "conversation" :gloss "FAMILY"
@@ -891,15 +891,15 @@
   (sign :id "eat" :word "EAT" :cat "conversation" :gloss "EAT"
     :label "Eat / Food"
     :desc "Dominant hand brings pinched fingertips to mouth twice in authentic UK Makaton eating gesture." :aliases ("FOOD" "EATING" "EATS" "MEAL" "DINNER" "LUNCH" "BREAKFAST") :makaton-stage 1
-    (kf :idx 1 :label "Hand to Mouth" :rule "Fingertips brought close to lips" :tip [5 -45 22] :knuckle [25 -20 12] :wrist [60 15 0] :shape :fist :palm :in :hold 120 :nmf (nmf :brows "neutral" :mouth "eat"))
-    (kf :idx 2 :label "Double Tap Food" :rule "Second tap at lips confirming nourishment request" :tip [0 -46 24] :knuckle [20 -22 14] :wrist [55 10 0] :shape :fist :palm :in :hold 150 :nmf (nmf :brows "neutral" :mouth "eat" :tilt "nod"))
+    (kf :idx 1 :label "Hand to Mouth" :rule "Fingertips brought close to lips" :tip [5 -45 22] :knuckle [25 -20 12] :wrist [60 15 0] :shape :fist :palm :in :hold 120 :nmf (nmf :brows "neutral" :mouth "eat") :anchor :lips)
+    (kf :idx 2 :label "Double Tap Food" :rule "Second tap at lips confirming nourishment request" :tip [0 -46 24] :knuckle [20 -22 14] :wrist [55 10 0] :shape :fist :palm :in :hold 150 :nmf (nmf :brows "neutral" :mouth "eat" :tilt "nod") :anchor :lips)
   )
 
   (sign :id "drink" :word "DRINK" :cat "conversation" :gloss "DRINK"
     :label "Drink / Cup"
     :desc "Dominant C-shape hand tilts upward towards mouth as if holding and sipping from a cup." :aliases ("DRINKING" "DRINKS" "BEVERAGE" "CUP" "THIRSTY") :makaton-stage 1
-    (kf :idx 1 :label "Hold Cup" :rule "C-handshape holding cup at chin level" :tip [10 -38 20] :knuckle [30 -15 12] :wrist [65 20 0] :shape :c-shape :palm :side :hold 100 :nmf (nmf :brows "neutral" :mouth "drink"))
-    (kf :idx 2 :label "Tilt and Sip" :rule "Tilt hand towards lips as drinking" :tip [5 -44 24] :knuckle [22 -22 16] :wrist [50 10 2] :shape :c-shape :palm :in :hold 150 :nmf (nmf :brows "neutral" :mouth "drink" :tilt "nod"))
+    (kf :idx 1 :label "Hold Cup" :rule "C-handshape holding cup at chin level" :tip [1.4 -41.1 20] :knuckle [21.4 -18.1 12] :wrist [57.7 17.4 0] :shape :c-shape :palm :side :hold 100 :nmf (nmf :brows "neutral" :mouth "drink") :anchor :chin)
+    (kf :idx 2 :label "Tilt and Sip" :rule "Tilt hand towards lips as drinking" :tip [5 -44 24] :knuckle [22 -22 16] :wrist [50 10 2] :shape :c-shape :palm :in :hold 150 :nmf (nmf :brows "neutral" :mouth "drink" :tilt "nod") :anchor :lips)
   )
 
   (sign :id "toilet" :word "TOILET" :cat "school" :gloss "TOILET"
@@ -912,14 +912,14 @@
   (sign :id "bed" :word "BED" :cat "conversation" :gloss "BED"
     :label "Bed / Sleep"
     :desc "Both flat palms together placed against the side of the tilted face/cheek like a resting pillow." :aliases ("SLEEP" "SLEEPING" "BEDTIME" "REST" "ASLEEP") :makaton-stage 1
-    (kf :idx 1 :label "Hands to Cheek" :rule "Flat hands together brought up to cheek" :tip [35 -45 20] :knuckle [55 -20 12] :wrist [80 15 0] :shape :flat :palm :side :hold 150 :base-mode :mirror :nmf (nmf :brows "neutral" :mouth "bed" :tilt "tilt-right"))
+    (kf :idx 1 :label "Hands to Cheek" :rule "Flat hands together brought up to cheek" :tip [14.1 -54.4 20] :knuckle [34.1 -29.4 12] :wrist [62.2 7 0] :shape :flat :palm :side :hold 150 :base-mode :mirror :nmf (nmf :brows "neutral" :mouth "bed" :tilt "tilt-right") :anchor :cheek)
     (kf :idx 2 :label "Pillow Rest" :rule "Head tilts gently resting on hands" :tip [38 -42 22] :knuckle [58 -18 14] :wrist [82 18 2] :shape :flat :palm :side :hold 200 :base-mode :mirror :nmf (nmf :brows "neutral" :mouth "sleep" :tilt "tilt-right"))
   )
 
   (sign :id "mum" :word "MUM" :cat "conversation" :gloss "MUM"
     :label "Mum / Mother"
     :desc "Dominant index finger taps the right corner of the mouth/chin twice rhythmically." :aliases ("MOTHER" "MOM" "MAMMY" "MUMMY") :makaton-stage 2
-    (kf :idx 1 :label "Tap Corner of Mouth" :rule "Index finger touches corner of mouth" :tip [18 -42 22] :knuckle [38 -18 12] :wrist [70 20 0] :shape :point :palm :in :hold 120 :nmf (nmf :brows "neutral" :mouth "Mum"))
+    (kf :idx 1 :label "Tap Corner of Mouth" :rule "Index finger touches corner of mouth" :tip [1.4 -48 22] :knuckle [21.4 -24 12] :wrist [55.9 14.9 0] :shape :point :palm :in :hold 120 :nmf (nmf :brows "neutral" :mouth "Mum") :anchor :lips)
     (kf :idx 2 :label "Second M Tap" :rule "Repeat tap for the double M syllable" :tip [20 -40 22] :knuckle [40 -16 12] :wrist [72 22 0] :shape :point :palm :in :hold 150 :nmf (nmf :brows "neutral" :mouth "Mother" :tilt "nod"))
   )
 
@@ -975,15 +975,15 @@
   (sign :id "boy" :word "BOY" :cat "conversation" :gloss "BOY"
     :label "Boy / Lad"
     :desc "Dominant cupped hand strokes briskly upward twice under the chin." :aliases ("BOYS" "LAD" "SON") :makaton-stage 2
-    (kf :idx 1 :label "Cup Hand Under Chin" :rule "Dominant C-shape hand cups lightly beneath chin" :tip [4 -38 20] :knuckle [26 -16 14] :wrist [58 22 2] :shape :c-shape :palm :in :hold 110 :nmf (nmf :brows "neutral" :mouth "boy"))
-    (kf :idx 2 :label "Brisk Forward Brush" :rule "Hand flicks lightly forward off the chin" :tip [6 -34 32] :knuckle [28 -12 22] :wrist [60 24 8] :shape :c-shape :palm :in :hold 140 :nmf (nmf :brows "neutral" :mouth "boy" :tilt "nod"))
+    (kf :idx 1 :label "Cup Hand Under Chin" :rule "Dominant C-shape hand cups lightly beneath chin" :tip [4 -38 20] :knuckle [26 -16 14] :wrist [58 22 2] :shape :c-shape :palm :in :hold 110 :nmf (nmf :brows "neutral" :mouth "boy") :anchor :chin)
+    (kf :idx 2 :label "Brisk Forward Brush" :rule "Hand flicks lightly forward off the chin" :tip [6 -34 32] :knuckle [28 -12 22] :wrist [60 24 8] :shape :c-shape :palm :in :hold 140 :nmf (nmf :brows "neutral" :mouth "boy" :tilt "nod") :anchor :chin)
   )
 
   (sign :id "girl" :word "GIRL" :cat "conversation" :gloss "GIRL"
     :label "Girl / Daughter"
     :desc "Dominant curved index finger traces softly down the cheek twice (bonnet ribbon)." :aliases ("GIRLS" "DAUGHTER") :makaton-stage 2
-    (kf :idx 1 :label "Index Top of Cheek" :rule "Dominant index rests lightly at upper right cheek" :tip [18 -56 18] :knuckle [42 -30 12] :wrist [72 12 0] :shape :point :palm :in :hold 110 :nmf (nmf :brows "neutral" :mouth "girl"))
-    (kf :idx 2 :label "Trace Down Cheekbone" :rule "Index glides smoothly down cheek toward jawline" :tip [14 -42 22] :knuckle [38 -16 15] :wrist [68 24 2] :shape :point :palm :in :hold 140 :nmf (nmf :brows "neutral" :mouth "girl" :tilt "nod"))
+    (kf :idx 1 :label "Index Top of Cheek" :rule "Dominant index rests lightly at upper right cheek" :tip [18 -56 18] :knuckle [42 -30 12] :wrist [72 12 0] :shape :point :palm :in :hold 110 :nmf (nmf :brows "neutral" :mouth "girl") :anchor :cheek)
+    (kf :idx 2 :label "Trace Down Cheekbone" :rule "Index glides smoothly down cheek toward jawline" :tip [15.5 -52.3 20] :knuckle [39.5 -26.3 13] :wrist [68 14 2] :shape :point :palm :in :hold 140 :nmf (nmf :brows "neutral" :mouth "girl" :tilt "nod") :anchor :cheek)
   )
 
   (sign :id "music" :word "MUSIC" :cat "school" :gloss "MUSIC"
@@ -1040,7 +1040,7 @@
     :label "Priest / Clergy / Father"
     :desc "Index and thumb of dominant hand trace the Roman white collar across the throat." :aliases ("PRIESTS" "CLERGY" "FATHER-PRIEST" "PRESBYTER")
     (kf :idx 1 :label "Collar Right" :rule "Dominant G-handshape index and thumb positioned at right collar" :tip [15 -45 18] :knuckle [35 -20 12] :wrist [65 20 0] :shape :pinch :palm :in :hold 120 :nmf (nmf :brows "neutral" :mouth "priest"))
-    (kf :idx 2 :label "Collar Sweep Left" :rule "Dominant hand traces across throat indicating the clerical white collar" :tip [-15 -45 18] :knuckle [10 -20 12] :wrist [45 20 0] :shape :pinch :palm :in :hold 200 :nmf (nmf :brows "neutral" :mouth "priest" :tilt "nod"))
+    (kf :idx 2 :label "Collar Sweep Left" :rule "Dominant hand traces across throat indicating the clerical white collar" :tip [2.8 -29.7 18] :knuckle [27.8 -4.7 12] :wrist [60.1 33 0] :shape :pinch :palm :in :hold 200 :nmf (nmf :brows "neutral" :mouth "priest" :tilt "nod") :anchor :neck)
   )
 
   (sign :id "mass" :word "MASS" :cat "faith" :gloss "MASS"
@@ -1109,8 +1109,8 @@
   (sign :id "wine" :word "WINE" :cat "faith" :gloss "WINE"
     :label "Wine / Precious Blood"
     :desc "Spread fingertips brush in a gentle circular motion beside the dominant cheek." :aliases ("WINES" "VINTAGE")
-    (kf :idx 1 :label "Cheek Contact" :rule "Dominant fingertips touch cheek in gentle circular motion" :tip [26 -45 18] :knuckle [48 -18 12] :wrist [75 22 0] :shape :spread :palm :in :hold 140 :nmf (nmf :brows "neutral" :mouth "wine"))
-    (kf :idx 2 :label "Cheek Swirl" :rule "Fingertips circle gently twice on cheek" :tip [28 -42 18] :knuckle [50 -15 12] :wrist [77 25 0] :shape :spread :palm :in :hold 180 :nmf (nmf :brows "neutral" :mouth "wine" :tilt "nod"))
+    (kf :idx 1 :label "Cheek Contact" :rule "Dominant fingertips touch cheek in gentle circular motion" :tip [14.2 -55 18] :knuckle [36.2 -28 12] :wrist [65 13.5 0] :shape :spread :palm :in :hold 140 :nmf (nmf :brows "neutral" :mouth "wine") :anchor :cheek)
+    (kf :idx 2 :label "Cheek Swirl" :rule "Fingertips circle gently twice on cheek" :tip [15.7 -53.5 16] :knuckle [37.7 -26.5 10] :wrist [65.3 14 0] :shape :spread :palm :in :hold 180 :nmf (nmf :brows "neutral" :mouth "wine" :tilt "nod") :anchor :cheek)
   )
 
   (sign :id "body" :word "BODY" :cat "faith" :gloss "BODY"
@@ -1123,7 +1123,7 @@
   (sign :id "blood" :word "BLOOD" :cat "faith" :gloss "BLOOD"
     :label "Blood / Precious Blood of Christ"
     :desc "RED (index brushes lips) then trickle downward with fluttering fingers." :aliases ("BLEED" "BLEEDING")
-    (kf :idx 1 :label "Brush Lip Red" :rule "Dominant index brushes across lower lip indicating red" :tip [6 -48 16] :knuckle [30 -20 10] :wrist [65 22 0] :shape :point :palm :in :hold 120 :nmf (nmf :brows "neutral" :mouth "blood"))
+    (kf :idx 1 :label "Brush Lip Red" :rule "Dominant index brushes across lower lip indicating red" :tip [6 -48 16] :knuckle [30 -20 10] :wrist [65 22 0] :shape :point :palm :in :hold 120 :nmf (nmf :brows "neutral" :mouth "blood") :anchor :lips)
     (kf :idx 2 :label "Flow Downward" :rule "Dominant hand ripples fingers downward like flowing liquid" :tip [10 15 25] :knuckle [35 40 15] :wrist [70 72 2] :shape :spread :palm :down :hold 180 :nmf (nmf :brows "neutral" :mouth "blood" :tilt "nod"))
   )
 
@@ -1200,15 +1200,15 @@
   (sign :id "heat" :word "HEAT" :cat "stem" :gloss "HOT"
     :label "Heat / Hot / Thermal"
     :desc "Clawed hand moves quickly away from mouth with breath puff (hot temperature)." :aliases ("HOT" "WARMTH" "THERMAL" "HEATED")
-    (kf :idx 1 :label "Claw Near Mouth" :rule "Dominant claw hand touches chin/lower lip" :tip [10 -45 16] :knuckle [35 -20 10] :wrist [68 20 0] :shape :claw :palm :in :hold 110 :nmf (nmf :brows "furrowed" :mouth "f-mouth"))
+    (kf :idx 1 :label "Claw Near Mouth" :rule "Dominant claw hand touches chin/lower lip" :tip [1.4 -49.8 16] :knuckle [26.4 -24.8 10] :wrist [60.7 15.9 0] :shape :claw :palm :in :hold 110 :nmf (nmf :brows "furrowed" :mouth "f-mouth") :anchor :lips)
     (kf :idx 2 :label "Pull Away Hot" :rule "Dominant hand jerks quickly forward and twists outward from intense heat" :tip [22 -20 35] :knuckle [48 5 25] :wrist [80 42 8] :shape :claw :palm :out :hold 180 :nmf (nmf :brows "raised" :mouth "puffed-cheeks" :tilt "nod"))
   )
 
   (sign :id "oxygen" :word "OXYGEN" :cat "stem" :gloss "OXYGEN"
     :label "Oxygen / O2 Gas"
     :desc "Finger-shape O followed by breath inhalation at mouth (life-giving element)." :aliases ("O2" "OXYGEN-GAS")
-    (kf :idx 1 :label "Trace Letter O" :rule "Dominant index and thumb form circular O in front of mouth" :tip [10 -42 22] :knuckle [35 -18 15] :wrist [68 22 0] :shape :pinch :palm :out :hold 140 :nmf (nmf :brows "neutral" :mouth "round"))
-    (kf :idx 2 :label "Breathe In Gas" :rule "Hand sweeps toward chest as mouth inhales pure oxygen gas" :tip [0 -18 20] :knuckle [26 12 12] :wrist [65 50 0] :shape :flat :palm :in :hold 180 :nmf (nmf :brows "raised" :mouth "open" :tilt "nod"))
+    (kf :idx 1 :label "Trace Letter O" :rule "Dominant index and thumb form circular O in front of mouth" :tip [1.4 -48 22] :knuckle [26.4 -24 15] :wrist [60.7 16.9 0] :shape :pinch :palm :out :hold 140 :nmf (nmf :brows "neutral" :mouth "round") :anchor :lips)
+    (kf :idx 2 :label "Breathe In Gas" :rule "Hand sweeps toward chest as mouth inhales pure oxygen gas" :tip [2.9 -47.1 18] :knuckle [28.9 -17.1 10] :wrist [66.2 24 0] :shape :flat :palm :in :hold 180 :nmf (nmf :brows "raised" :mouth "open" :tilt "nod") :anchor :lips)
   )
 
   (sign :id "carbon" :word "CARBON" :cat "stem" :gloss "CARBON"
@@ -1301,14 +1301,14 @@
   (sign :id "word" :word "WORD" :cat "school" :gloss "WORD"
     :label "Word / Term / Vocabulary"
     :desc "Dominant pinched index and thumb tap twice against upright non-dominant index finger." :aliases ("WORDS" "TERM" "TERMS" "VOCABULARY")
-    (kf :idx 1 :label "Pinch Tap Against Finger" :rule "Dominant index and thumb pinch and touch non-dominant vertical index" :tip [-32 -6 24] :knuckle [-2 18 15] :wrist [48 52 2] :shape :pinch :palm :side :hold 120 :base-mode :override :base-override (base-override :shift-x -18 :shift-y 6 :shift-z 0 :shape :point :palm-ori :in) :nmf (nmf :brows "neutral" :mouth "word"))
-    (kf :idx 2 :label "Word Tap Rebound" :rule "Dominant pinched fingers pulse slightly back and tap again" :tip [-18 -10 30] :knuckle [12 14 20] :wrist [62 48 6] :shape :pinch :palm :side :hold 180 :base-mode :override :base-override (base-override :shift-x -18 :shift-y 6 :shift-z 0 :shape :point :palm-ori :in) :nmf (nmf :brows "neutral" :mouth "word" :tilt "nod"))
+    (kf :idx 1 :label "Pinch Tap Against Finger" :rule "Dominant index and thumb pinch and touch non-dominant vertical index" :tip [-32 -6 24] :knuckle [-2 18 15] :wrist [48 52 2] :shape :pinch :palm :side :hold 120 :base-mode :override :base-override (base-override :shape :point :palm-ori :in :shift-x -18 :shift-y 6 :shift-z 0) :nmf (nmf :brows "neutral" :mouth "word"))
+    (kf :idx 2 :label "Word Tap Rebound" :rule "Dominant pinched fingers pulse slightly back and tap again" :tip [-18 -10 30] :knuckle [12 14 20] :wrist [62 48 6] :shape :pinch :palm :side :hold 180 :base-mode :override :base-override (base-override :shape :point :palm-ori :in :shift-x -18 :shift-y 6 :shift-z 0) :nmf (nmf :brows "neutral" :mouth "word" :tilt "nod"))
   )
 
   (sign :id "sound" :word "SOUND" :cat "school" :gloss "SOUND"
     :label "Sound / Audio / Noise"
     :desc "Dominant index touches ear, then hand opens and ripples outward in sound waves." :aliases ("SOUNDS" "NOISE" "AUDIO" "PHONICS")
-    (kf :idx 1 :label "Touch Ear" :rule "Dominant index points and touches ear lobe" :tip [35 -55 15] :knuckle [58 -25 10] :wrist [85 15 0] :shape :point :palm :in :hold 130 :nmf (nmf :brows "raised" :mouth "sound"))
+    (kf :idx 1 :label "Touch Ear" :rule "Dominant index points and touches ear lobe" :tip [22.5 -64.9 15] :knuckle [45.5 -34.9 10] :wrist [74.4 6.6 0] :shape :point :palm :in :hold 130 :nmf (nmf :brows "raised" :mouth "sound") :anchor :ear)
     (kf :idx 2 :label "Acoustic Waves Ripple" :rule "Hand opens into flat-spread wave oscillating outward into classroom space" :tip [25 -15 38] :knuckle [52 15 25] :wrist [82 48 10] :shape :spread :palm :out :hold 190 :nmf (nmf :brows "neutral" :mouth "sound" :tilt "nod"))
   )
 
@@ -1329,8 +1329,8 @@
   (sign :id "red" :word "RED" :cat "school" :gloss "RED"
     :label "Red / Crimson"
     :desc "Dominant index finger strokes down across the lower lip twice (red lips)." :aliases ("CRIMSON" "SCARLET")
-    (kf :idx 1 :label "Index at Lip" :rule "Dominant index touches lower lip" :tip [5 -48 16] :knuckle [28 -20 10] :wrist [65 22 0] :shape :point :palm :in :hold 120 :nmf (nmf :brows "neutral" :mouth "red"))
-    (kf :idx 2 :label "Stroke Down" :rule "Index strokes downward from lip to chin" :tip [5 -38 16] :knuckle [28 -10 10] :wrist [65 32 0] :shape :point :palm :in :hold 180 :nmf (nmf :brows "neutral" :mouth "red" :tilt "nod"))
+    (kf :idx 1 :label "Index at Lip" :rule "Dominant index touches lower lip" :tip [5 -48 16] :knuckle [28 -20 10] :wrist [65 22 0] :shape :point :palm :in :hold 120 :nmf (nmf :brows "neutral" :mouth "red") :anchor :lips)
+    (kf :idx 2 :label "Stroke Down" :rule "Index strokes downward from lip to chin" :tip [5 -38 16] :knuckle [28 -10 10] :wrist [65 32 0] :shape :point :palm :in :hold 180 :nmf (nmf :brows "neutral" :mouth "red" :tilt "nod") :anchor :chin)
   )
 
   (sign :id "green" :word "GREEN" :cat "school" :gloss "GREEN"
@@ -1483,7 +1483,7 @@
   (sign :id "real" :word "REAL" :cat "grammar" :gloss "TRUE"
     :label "Real / True / Actual / Really"
     :desc "Dominant index finger moves straight out forward from mouth (speaking truth)." :aliases ("REALLY" "TRUE" "TRULY" "TRUTH" "ACTUAL")
-    (kf :idx 1 :label "Index at Lips" :rule "Dominant index touches lips" :tip [5 -45 16] :knuckle [28 -18 10] :wrist [65 22 0] :shape :point :palm :lateral :hold 110 :nmf (nmf :brows "neutral" :mouth "true"))
+    (kf :idx 1 :label "Index at Lips" :rule "Dominant index touches lips" :tip [5 -45 16] :knuckle [28 -18 10] :wrist [65 22 0] :shape :point :palm :lateral :hold 110 :nmf (nmf :brows "neutral" :mouth "true") :anchor :lips)
     (kf :idx 2 :label "Straight Out Forward" :rule "Index finger shoots straight forward proving authentic truth" :tip [10 -35 35] :knuckle [35 -5 24] :wrist [70 35 8] :shape :point :palm :lateral :hold 190 :nmf (nmf :brows "neutral" :mouth "true" :tilt "nod"))
   )
 
@@ -1513,7 +1513,7 @@
     :label "Bishop / Mitre / Episcopus"
     :desc "Both hands outline the tall peaked mitre on top of head, then kiss episcopal ring." :aliases ("BISHOPS" "EPISCOPAL" "ARCHBISHOP" "MITRE")
     (kf :idx 1 :label "Mitre Peak on Head" :rule "Both flat hands meet above head forming the pointed triangular episcopal mitre" :tip [0 -95 22] :knuckle [28 -65 14] :wrist [68 -25 5] :shape :flat :palm :in :hold 140 :base-mode :mirror :nmf (nmf :brows "raised" :mouth "bishop"))
-    (kf :idx 2 :label "Episcopal Ring Kiss" :rule "Dominant ring finger touched to lips in reverent greeting of bishop" :tip [8 -45 16] :knuckle [32 -18 10] :wrist [68 22 0] :shape :point :palm :in :hold 200 :nmf (nmf :brows "neutral" :mouth "bishop" :tilt "nod"))
+    (kf :idx 2 :label "Episcopal Ring Kiss" :rule "Dominant ring finger touched to lips in reverent greeting of bishop" :tip [1.4 -49.8 16] :knuckle [25.4 -22.8 10] :wrist [62.4 17.9 0] :shape :point :palm :in :hold 200 :nmf (nmf :brows "neutral" :mouth "bishop" :tilt "nod") :anchor :lips)
   )
 
   (sign :id "commandment" :word "COMMANDMENT" :cat "faith" :gloss "LAW"
@@ -1540,7 +1540,7 @@
   (sign :id "anointing" :word "ANOINTING" :cat "faith" :gloss "ANOINT"
     :label "Anointing / Holy Chrism / Healing of Sick"
     :desc "Dominant thumb traces Sign of Cross with holy chrism on forehead." :aliases ("ANOINT" "ANOINTED" "CHRISM" "OIL-HOLY")
-    (kf :idx 1 :label "Chrism on Forehead" :rule "Dominant thumb touches center of forehead" :tip [0 -65 18] :knuckle [25 -35 12] :wrist [65 5 0] :shape :point :palm :in :hold 130 :nmf (nmf :brows "raised" :mouth "anoint"))
+    (kf :idx 1 :label "Chrism on Forehead" :rule "Dominant thumb touches center of forehead" :tip [6.7 -78.2 18] :knuckle [31.7 -48.2 12] :wrist [70.7 -6.2 0] :shape :point :palm :in :hold 130 :nmf (nmf :brows "raised" :mouth "anoint") :anchor :forehead)
     (kf :idx 2 :label "Cross Anointing Stroke" :rule "Thumb traces cross in holy oil dispensing the healing seal" :tip [0 -50 18] :knuckle [25 -20 12] :wrist [65 20 0] :shape :point :palm :in :hold 200 :nmf (nmf :brows "neutral" :mouth "anoint" :tilt "nod"))
   )
 
@@ -1561,14 +1561,14 @@
   (sign :id "golden" :word "GOLDEN" :cat "faith" :gloss "GOLD"
     :label "Gold / Golden / Chalice Metal"
     :desc "Dominant index touches earlobe (gold earring) then shakes open hand in shimmering yellow radiance." :aliases ("GOLD" "GILT" "YELLOW-SHIMMER")
-    (kf :idx 1 :label "Touch Ear Gold" :rule "Dominant index touches earlobe" :tip [35 -55 15] :knuckle [58 -25 10] :wrist [85 15 0] :shape :point :palm :in :hold 120 :nmf (nmf :brows "raised" :mouth "gold"))
+    (kf :idx 1 :label "Touch Ear Gold" :rule "Dominant index touches earlobe" :tip [22.5 -64.9 15] :knuckle [45.5 -34.9 10] :wrist [74.4 6.6 0] :shape :point :palm :in :hold 120 :nmf (nmf :brows "raised" :mouth "gold") :anchor :ear)
     (kf :idx 2 :label "Radiant Gold Shimmer" :rule "Hand moves down and forward fluttering fingers with golden radiance" :tip [20 -15 32] :knuckle [48 15 20] :wrist [80 48 5] :shape :spread :palm :up :hold 200 :nmf (nmf :brows "raised" :mouth "gold" :tilt "nod"))
   )
 
   (sign :id "faith" :word "FAITH" :cat "faith" :gloss "FAITH"
     :label "Faith / Trust / Belief in God"
     :desc "Dominant index touches forehead (mind belief) then clasps non-dominant fist firmly (heart trust)." :aliases ("BELIEF" "BELIEVE" "TRUST" "FIDELITY")
-    (kf :idx 1 :label "Mind Belief" :rule "Dominant index touches temple/forehead" :tip [20 -65 18] :knuckle [45 -35 12] :wrist [75 5 0] :shape :point :palm :in :hold 120 :nmf (nmf :brows "raised" :mouth "faith"))
+    (kf :idx 1 :label "Mind Belief" :rule "Dominant index touches temple/forehead" :tip [17.6 -72.3 18] :knuckle [42.6 -42.3 12] :wrist [73 -1.2 0] :shape :point :palm :in :hold 120 :nmf (nmf :brows "raised" :mouth "faith") :anchor :temple)
     (kf :idx 2 :label "Firm Fist Clasp" :rule "Dominant hand descends and locks firmly over non-dominant fist in steadfast trust" :tip [-30 10 22] :knuckle [0 32 14] :wrist [50 65 0] :shape :fist :palm :down :hold 200 :base-mode :vowel-board :nmf (nmf :brows "neutral" :mouth "trust" :tilt "nod"))
   )
 
@@ -1576,14 +1576,14 @@
     :label "White / Pure White"
     :desc "Dominant fingertips stroke up chest from heart in pure white radiance." :aliases ("ALB" "SNOW-WHITE")
     (kf :idx 1 :label "Chest Poise" :rule "Dominant open flat hand rests lightly at heart" :tip [0 -20 20] :knuckle [28 10 12] :wrist [65 50 0] :shape :flat :palm :in :hold 110 :nmf (nmf :brows "neutral" :mouth "white"))
-    (kf :idx 2 :label "Chest Stroke" :rule "Dominant open flat hand brushes upward from upper chest towards neck" :tip [0 -40 20] :knuckle [28 -10 12] :wrist [65 30 0] :shape :flat :palm :in :hold 180 :nmf (nmf :brows "raised" :mouth "white" :tilt "nod"))
+    (kf :idx 2 :label "Chest Stroke" :rule "Dominant open flat hand brushes upward from upper chest towards neck" :tip [2.8 -29.3 20] :knuckle [30.8 0.7 12] :wrist [67.4 39.1 0] :shape :flat :palm :in :hold 180 :nmf (nmf :brows "raised" :mouth "white" :tilt "nod") :anchor :neck)
   )
 
   (sign :id "stone" :word "STONE" :cat "stem" :gloss "STONE"
     :label "Stone / Rock / Altar Mensa"
     :desc "Back of dominant fist taps under chin twice (hard rock/stone)." :aliases ("ROCK" "STONES" "MINERAL" "MENSA")
-    (kf :idx 1 :label "Fist Poise Under Chin" :rule "Back of dominant fist poised slightly below chin" :tip [10 -25 16] :knuckle [35 0 10] :wrist [68 35 0] :shape :fist :palm :down :hold 110 :nmf (nmf :brows "neutral" :mouth "stone"))
-    (kf :idx 2 :label "Knock Under Chin" :rule "Back of dominant fist taps lightly under chin twice" :tip [10 -38 16] :knuckle [35 -12 10] :wrist [68 25 0] :shape :fist :palm :down :hold 180 :nmf (nmf :brows "neutral" :mouth "stone" :tilt "nod"))
+    (kf :idx 1 :label "Fist Poise Under Chin" :rule "Back of dominant fist poised slightly below chin" :tip [1.4 -42.2 16] :knuckle [26.4 -17.2 10] :wrist [60.7 20.4 0] :shape :fist :palm :down :hold 110 :nmf (nmf :brows "neutral" :mouth "stone") :anchor :chin)
+    (kf :idx 2 :label "Knock Under Chin" :rule "Back of dominant fist taps lightly under chin twice" :tip [2.9 -40.7 14] :knuckle [27.9 -14.7 8] :wrist [60.7 21.4 0] :shape :fist :palm :down :hold 180 :nmf (nmf :brows "neutral" :mouth "stone" :tilt "nod") :anchor :chin)
   )
 
   (sign :id "lamp" :word "LAMP" :cat "faith" :gloss "LIGHT"
@@ -1610,8 +1610,8 @@
   (sign :id "make" :word "MAKE" :cat "conversation" :gloss "MAKE"
     :label "Make / Create / Produce"
     :desc "Both fists placed one atop the other twist back and forth like shaping materials." :aliases ("MAKES" "MADE" "MAKING" "CREATE" "BUILD")
-    (kf :idx 1 :label "Fists Twist 1" :rule "Dominant fist on top of non-dominant fist twists inward" :tip [-32 4 24] :knuckle [-2 26 14] :wrist [48 58 0] :shape :fist :palm :down :hold 120 :base-mode :override :base-override (base-override :shift-x -20 :shift-y 18 :shift-z 0 :shape :fist :palm-ori :in) :nmf (nmf :brows "neutral" :mouth "make"))
-    (kf :idx 2 :label "Fists Twist 2" :rule "Fists twist counter-direction completing constructive creation" :tip [-20 10 28] :knuckle [10 32 18] :wrist [60 64 4] :shape :fist :palm :in :hold 180 :base-mode :override :base-override (base-override :shift-x -20 :shift-y 18 :shift-z 0 :shape :fist :palm-ori :down) :nmf (nmf :brows "neutral" :mouth "make" :tilt "nod"))
+    (kf :idx 1 :label "Fists Twist 1" :rule "Dominant fist on top of non-dominant fist twists inward" :tip [-32 4 24] :knuckle [-2 26 14] :wrist [48 58 0] :shape :fist :palm :down :hold 120 :base-mode :override :base-override (base-override :shape :fist :palm-ori :in :shift-x -20 :shift-y 18 :shift-z 0) :nmf (nmf :brows "neutral" :mouth "make"))
+    (kf :idx 2 :label "Fists Twist 2" :rule "Fists twist counter-direction completing constructive creation" :tip [-20 10 28] :knuckle [10 32 18] :wrist [60 64 4] :shape :fist :palm :in :hold 180 :base-mode :override :base-override (base-override :shape :fist :palm-ori :down :shift-x -20 :shift-y 18 :shift-z 0) :nmf (nmf :brows "neutral" :mouth "make" :tilt "nod"))
   )
 
   (sign :id "add" :word "ADD" :cat "stem" :gloss "ADD"
@@ -1642,12 +1642,6 @@
     (kf :idx 2 :label "Support Underneath" :rule "Dominant flat hand pats upward against bottom of non-dominant horizontal forearm" :tip [-35 25 20] :knuckle [-5 45 12] :wrist [45 78 0] :shape :flat :palm :up :hold 180 :base-mode :vowel-board :nmf (nmf :brows "neutral" :mouth "base" :tilt "nod"))
   )
 
-  ;; ============================================================================
-  ;; MAKATON EVERYDAY CORE EXPANSION (UK BSL / BANZSL STAGES 1–6)
-  ;; Colours, Animals, Body Parts, Feelings, Food/Objects, Clothes, Verbs & Weather
-  ;; ============================================================================
-
-  ;; --- Colours (UK BSL) ---
   (sign :id "blue" :word "BLUE" :cat "conversation" :gloss "BLUE"
     :label "Blue"
     :desc "Dominant flat fingertips rub in a small circle across back of non-dominant wrist." :aliases ("NAVY" "AZURE") :makaton-stage 3
@@ -1665,29 +1659,29 @@
   (sign :id "orange" :word "ORANGE" :cat "conversation" :gloss "ORANGE"
     :label "Orange (Colour / Fruit)"
     :desc "Curved hand squeezes gently twice beside cheek like squeezing a juicy orange." :aliases ("TANGERINE") :makaton-stage 3
-    (kf :idx 1 :label "Curved Open" :rule "Curved hand opens beside right cheek" :tip [28 -44 28] :knuckle [46 -22 20] :wrist [68 12 8] :shape :c-shape :palm :in :hold 95 :base-mode :rest :nmf (nmf :brows "neutral" :mouth "orange"))
+    (kf :idx 1 :label "Curved Open" :rule "Curved hand opens beside right cheek" :tip [13.8 -51.9 28] :knuckle [31.8 -29.9 20] :wrist [55.9 5.3 8] :shape :c-shape :palm :in :hold 95 :base-mode :rest :nmf (nmf :brows "neutral" :mouth "orange") :anchor :cheek)
     (kf :idx 2 :label "Squeeze Closed" :rule "Hand squeezes firmly into closed fist" :tip [26 -42 26] :knuckle [44 -20 18] :wrist [66 14 8] :shape :fist :palm :in :hold 170 :base-mode :rest :nmf (nmf :brows "neutral" :mouth "orange"))
   )
 
   (sign :id "black" :word "BLACK" :cat "conversation" :gloss "BLACK"
     :label "Black"
     :desc "Curved index and middle fingers brush downward along right cheek." :aliases ("EBONY") :makaton-stage 3
-    (kf :idx 1 :label "Upper Cheek" :rule "Bent fist touches upper right cheek" :tip [24 -52 22] :knuckle [44 -30 16] :wrist [66 4 6] :shape :fist :palm :in :hold 95 :base-mode :rest :nmf (nmf :brows "neutral" :mouth "black"))
-    (kf :idx 2 :label "Stroke Down Cheek" :rule "Hand draws downward smoothly to lower jaw" :tip [22 -28 24] :knuckle [42 -8 18] :wrist [64 26 8] :shape :fist :palm :in :hold 170 :base-mode :rest :nmf (nmf :brows "neutral" :mouth "black"))
+    (kf :idx 1 :label "Upper Cheek" :rule "Bent fist touches upper right cheek" :tip [14 -53.8 22] :knuckle [34 -31.8 16] :wrist [57.5 2.5 6] :shape :fist :palm :in :hold 95 :base-mode :rest :nmf (nmf :brows "neutral" :mouth "black") :anchor :cheek)
+    (kf :idx 2 :label "Stroke Down Cheek" :rule "Hand draws downward smoothly to lower jaw" :tip [15.4 -51.7 22] :knuckle [35.4 -31.7 16] :wrist [57.1 4.6 8] :shape :fist :palm :in :hold 170 :base-mode :rest :nmf (nmf :brows "neutral" :mouth "black") :anchor :cheek)
   )
 
   (sign :id "pink" :word "PINK" :cat "conversation" :gloss "PINK"
     :label "Pink"
     :desc "Dominant index strokes gently downward across right cheek." :aliases ("ROSE") :makaton-stage 3
-    (kf :idx 1 :label "Cheek Touch" :rule "Index fingertip touches right cheekbone" :tip [22 -52 22] :knuckle [42 -30 16] :wrist [64 4 6] :shape :point :palm :in :hold 95 :base-mode :rest :nmf (nmf :brows "neutral" :mouth "pink"))
-    (kf :idx 2 :label "Stroke Cheek" :rule "Index glides softly down cheek toward jaw" :tip [18 -32 24] :knuckle [38 -12 18] :wrist [62 22 8] :shape :point :palm :in :hold 170 :base-mode :rest :nmf (nmf :brows "neutral" :mouth "pink"))
+    (kf :idx 1 :label "Cheek Touch" :rule "Index fingertip touches right cheekbone" :tip [14 -53.8 22] :knuckle [34 -31.8 16] :wrist [57.2 2.5 6] :shape :point :palm :in :hold 95 :base-mode :rest :nmf (nmf :brows "neutral" :mouth "pink") :anchor :cheek)
+    (kf :idx 2 :label "Stroke Cheek" :rule "Index glides softly down cheek toward jaw" :tip [15.4 -51.7 22] :knuckle [35.4 -31.7 16] :wrist [58.5 4 8] :shape :point :palm :in :hold 170 :base-mode :rest :nmf (nmf :brows "neutral" :mouth "pink") :anchor :cheek)
   )
 
   (sign :id "purple" :word "PURPLE" :cat "conversation" :gloss "PURPLE"
     :label "Purple"
     :desc "Pinched index and thumb tap twice cleanly against upright non-dominant index tip (BSL P)." :aliases ("VIOLET") :makaton-stage 3
-    (kf :idx 1 :label "Poise Near Index" :rule "Dominant pinch poised beside upright base index" :tip [4 -4 30] :knuckle [30 12 22] :wrist [58 40 10] :shape :pinch :palm :side :hold 95 :base-mode :override :base-override (base-override :shift-x -16 :shift-y -6 :shift-z 4 :shape :point :palm-ori :side) :nmf (nmf :brows "neutral" :mouth "purple"))
-    (kf :idx 2 :label "Tap Base Index" :rule "Dominant pinch taps cleanly onto upright base index" :tip [-12 -4 28] :knuckle [18 12 20] :wrist [50 40 8] :shape :pinch :palm :side :hold 170 :base-mode :override :base-override (base-override :shift-x -16 :shift-y -6 :shift-z 4 :shape :point :palm-ori :side) :nmf (nmf :brows "neutral" :mouth "purple"))
+    (kf :idx 1 :label "Poise Near Index" :rule "Dominant pinch poised beside upright base index" :tip [4 -4 30] :knuckle [30 12 22] :wrist [58 40 10] :shape :pinch :palm :side :hold 95 :base-mode :override :base-override (base-override :shape :point :palm-ori :side :shift-x -16 :shift-y -6 :shift-z 4) :nmf (nmf :brows "neutral" :mouth "purple"))
+    (kf :idx 2 :label "Tap Base Index" :rule "Dominant pinch taps cleanly onto upright base index" :tip [-12 -4 28] :knuckle [18 12 20] :wrist [50 40 8] :shape :pinch :palm :side :hold 170 :base-mode :override :base-override (base-override :shape :point :palm-ori :side :shift-x -16 :shift-y -6 :shift-z 4) :nmf (nmf :brows "neutral" :mouth "purple"))
   )
 
   (sign :id "brown" :word "BROWN" :cat "conversation" :gloss "BROWN"
@@ -1697,7 +1691,6 @@
     (kf :idx 2 :label "Sweep Up Forearm" :rule "Dominant flat palm glides upward toward base wrist" :tip [-16 10 28] :knuckle [14 24 20] :wrist [52 48 8] :shape :flat-closed :palm :in :hold 170 :base-mode :vowel-board :nmf (nmf :brows "neutral" :mouth "brown"))
   )
 
-  ;; --- Animals (UK BSL / Makaton) ---
   (sign :id "dog" :word "DOG" :cat "conversation" :gloss "DOG"
     :label "Dog / Puppy"
     :desc "Both curved hands bounce gently downward at chest like puppy paws." :aliases ("DOGS" "PUPPY") :makaton-stage 2
@@ -1708,14 +1701,14 @@
   (sign :id "cat" :word "CAT" :cat "conversation" :gloss "CAT"
     :label "Cat / Kitten"
     :desc "Both spread hands stroke outward from cheeks tracing soft cat whiskers." :aliases ("CATS" "KITTEN") :makaton-stage 2
-    (kf :idx 1 :label "Cheek Whiskers In" :rule "Both spread fingertips touch cheeks near nose" :tip [14 -44 24] :knuckle [36 -22 18] :wrist [62 12 8] :shape :spread :palm :in :hold 90 :base-mode :mirror :nmf (nmf :brows "raised" :mouth "cat"))
+    (kf :idx 1 :label "Cheek Whiskers In" :rule "Both spread fingertips touch cheeks near nose" :tip [1.4 -55.1 24] :knuckle [23.4 -33.1 18] :wrist [51.3 2.6 8] :shape :spread :palm :in :hold 90 :base-mode :mirror :nmf (nmf :brows "raised" :mouth "cat") :anchor :nose)
     (kf :idx 2 :label "Draw Whiskers Out" :rule "Both hands glide gracefully outward from cheeks" :tip [48 -42 32] :knuckle [64 -20 22] :wrist [80 14 10] :shape :spread :palm :in :hold 170 :base-mode :mirror :nmf (nmf :brows "raised" :mouth "cat"))
   )
 
   (sign :id "bird" :word "BIRD" :cat "conversation" :gloss "BIRD"
     :label "Bird"
     :desc "Index and thumb open and pinch shut in front of nose like a bird beak." :aliases ("BIRDS" "CHICK") :makaton-stage 2
-    (kf :idx 1 :label "Beak Open" :rule "Index and thumb open cleanly before nose" :tip [8 -48 32] :knuckle [30 -26 24] :wrist [58 8 10] :shape :point-l :palm :out :hold 90 :base-mode :rest :nmf (nmf :brows "raised" :mouth "bird"))
+    (kf :idx 1 :label "Beak Open" :rule "Index and thumb open cleanly before nose" :tip [1.4 -52.6 32] :knuckle [23.4 -30.6 24] :wrist [52.4 4.1 10] :shape :point-l :palm :out :hold 90 :base-mode :rest :nmf (nmf :brows "raised" :mouth "bird") :anchor :nose)
     (kf :idx 2 :label "Beak Snap Shut" :rule "Index and thumb pinch neatly closed twice" :tip [8 -48 36] :knuckle [30 -26 24] :wrist [58 8 10] :shape :pinch :palm :out :hold 170 :base-mode :rest :nmf (nmf :brows "raised" :mouth "bird"))
   )
 
@@ -1729,14 +1722,14 @@
   (sign :id "frog" :word "FROG" :cat "conversation" :gloss "FROG"
     :label "Frog"
     :desc "Curved fingers flick outward from beneath the chin like a frog's throat croaking." :aliases ("FROGS" "TOAD") :makaton-stage 3
-    (kf :idx 1 :label "Under Chin Closed" :rule "Closed fist tucked lightly under chin" :tip [6 -26 24] :knuckle [28 -8 18] :wrist [56 24 8] :shape :fist :palm :down :hold 90 :base-mode :rest :nmf (nmf :brows "raised" :mouth "frog"))
-    (kf :idx 2 :label "Flick Open" :rule "Fingers flick briskly forward into V-shape beneath chin" :tip [12 -24 40] :knuckle [34 -6 28] :wrist [60 26 12] :shape :v :palm :down :hold 170 :base-mode :rest :nmf (nmf :brows "raised" :mouth "frog"))
+    (kf :idx 1 :label "Under Chin Closed" :rule "Closed fist tucked lightly under chin" :tip [1.4 -40 24] :knuckle [23.4 -22 18] :wrist [52.1 12.1 8] :shape :fist :palm :down :hold 90 :base-mode :rest :nmf (nmf :brows "raised" :mouth "frog") :anchor :chin)
+    (kf :idx 2 :label "Flick Open" :rule "Fingers flick briskly forward into V-shape beneath chin" :tip [2.9 -39 20] :knuckle [24.9 -21 8] :wrist [51 12 0.3] :shape :v :palm :down :hold 170 :base-mode :rest :nmf (nmf :brows "raised" :mouth "frog") :anchor :chin)
   )
 
   (sign :id "duck" :word "DUCK" :cat "conversation" :gloss "DUCK"
     :label "Duck"
     :desc "Flat fingers and thumb open and close wide before mouth like a flat duck bill." :aliases ("DUCKS" "DUCKLING") :makaton-stage 2
-    (kf :idx 1 :label "Bill Wide" :rule "Flat open hand poised horizontally before mouth" :tip [8 -40 34] :knuckle [30 -18 24] :wrist [58 16 10] :shape :c-shape :palm :down :hold 90 :base-mode :rest :nmf (nmf :brows "raised" :mouth "duck"))
+    (kf :idx 1 :label "Bill Wide" :rule "Flat open hand poised horizontally before mouth" :tip [1.3 -44.5 34] :knuckle [23.3 -22.5 24] :wrist [52.3 12.2 10] :shape :c-shape :palm :down :hold 90 :base-mode :rest :nmf (nmf :brows "raised" :mouth "duck") :anchor :lips)
     (kf :idx 2 :label "Bill Quack Close" :rule "Fingers close cleanly onto thumb forming flat bill" :tip [8 -40 38] :knuckle [30 -18 24] :wrist [58 16 10] :shape :flat-closed :palm :down :hold 170 :base-mode :rest :nmf (nmf :brows "raised" :mouth "duck"))
   )
 
@@ -1764,44 +1757,43 @@
   (sign :id "pig" :word "PIG" :cat "conversation" :gloss "PIG"
     :label "Pig"
     :desc "Closed fist presses lightly near nose and circles gently like a pig's snout." :aliases ("PIGS" "PIGLET") :makaton-stage 3
-    (kf :idx 1 :label "Snout Touch" :rule "Closed fist approaches tip of nose" :tip [4 -50 28] :knuckle [26 -28 20] :wrist [56 6 8] :shape :fist :palm :in :hold 90 :base-mode :rest :nmf (nmf :brows "neutral" :mouth "pig"))
-    (kf :idx 2 :label "Snout Circle" :rule "Fist makes a small playful circle before nose" :tip [12 -46 34] :knuckle [34 -24 24] :wrist [60 10 10] :shape :fist :palm :in :hold 170 :base-mode :rest :nmf (nmf :brows "neutral" :mouth "pig"))
+    (kf :idx 1 :label "Snout Touch" :rule "Closed fist approaches tip of nose" :tip [4 -50 28] :knuckle [26 -28 20] :wrist [56 6 8] :shape :fist :palm :in :hold 90 :base-mode :rest :nmf (nmf :brows "neutral" :mouth "pig") :anchor :nose)
+    (kf :idx 2 :label "Snout Circle" :rule "Fist makes a small playful circle before nose" :tip [2.9 -50.4 32] :knuckle [24.9 -28.4 22] :wrist [51 5 10] :shape :fist :palm :in :hold 170 :base-mode :rest :nmf (nmf :brows "neutral" :mouth "pig") :anchor :nose)
   )
 
-  ;; --- Body Parts (UK BSL / Makaton) ---
   (sign :id "head" :word "HEAD" :cat "conversation" :gloss "HEAD"
     :label "Head"
     :desc "Flat fingertips touch cleanly at right temple then side of head." :aliases ("HEADS") :makaton-stage 3
-    (kf :idx 1 :label "Touch Temple" :rule "Flat fingertips touch upper right side of head" :tip [24 -84 22] :knuckle [44 -58 16] :wrist [66 -22 6] :shape :flat-closed :palm :in :hold 95 :base-mode :rest :nmf (nmf :brows "neutral" :mouth "head"))
-    (kf :idx 2 :label "Tap Side of Head" :rule "Flat fingertips tap cleanly beside lower temple" :tip [32 -66 24] :knuckle [50 -42 18] :wrist [70 -8 8] :shape :flat-closed :palm :in :hold 170 :base-mode :rest :nmf (nmf :brows "neutral" :mouth "head" :tilt "nod"))
+    (kf :idx 1 :label "Touch Temple" :rule "Flat fingertips touch upper right side of head" :tip [17.4 -70.8 22] :knuckle [37.4 -44.8 16] :wrist [60.4 -10.8 6] :shape :flat-closed :palm :in :hold 95 :base-mode :rest :nmf (nmf :brows "neutral" :mouth "head") :anchor :temple)
+    (kf :idx 2 :label "Tap Side of Head" :rule "Flat fingertips tap cleanly beside lower temple" :tip [18.8 -68.6 22] :knuckle [36.8 -44.6 16] :wrist [57.5 -11.5 8] :shape :flat-closed :palm :in :hold 170 :base-mode :rest :nmf (nmf :brows "neutral" :mouth "head" :tilt "nod") :anchor :temple)
   )
 
   (sign :id "eye" :word "EYE" :cat "conversation" :gloss "EYE"
     :label "Eye / Eyes"
     :desc "Index fingertip points clearly beside the right eye." :aliases ("EYES") :makaton-stage 3
     (kf :idx 1 :label "Approach Eye" :rule "Index finger lifts toward right eye" :tip [24 -62 30] :knuckle [42 -38 22] :wrist [64 -4 10] :shape :point :palm :in :hold 90 :base-mode :rest :nmf (nmf :brows "neutral" :mouth "eye"))
-    (kf :idx 2 :label "Point Beside Eye" :rule "Index fingertip holds cleanly beside right eye" :tip [16 -62 22] :knuckle [36 -38 16] :wrist [60 -4 6] :shape :point :palm :in :hold 170 :base-mode :rest :nmf (nmf :brows "neutral" :mouth "eye"))
+    (kf :idx 2 :label "Point Beside Eye" :rule "Index fingertip holds cleanly beside right eye" :tip [17.4 -70.8 22] :knuckle [37.4 -46.8 16] :wrist [61.2 -11.5 6] :shape :point :palm :in :hold 170 :base-mode :rest :nmf (nmf :brows "neutral" :mouth "eye") :anchor :temple)
   )
 
   (sign :id "ear" :word "EAR" :cat "conversation" :gloss "EAR"
     :label "Ear / Ears"
     :desc "Index and thumb gently pinch beside the right earlobe." :aliases ("EARS") :makaton-stage 3
-    (kf :idx 1 :label "Approach Ear" :rule "Pinch hand lifts beside right ear" :tip [42 -58 24] :knuckle [56 -34 18] :wrist [72 0 8] :shape :pinch :palm :side :hold 90 :base-mode :rest :nmf (nmf :brows "neutral" :mouth "ear"))
-    (kf :idx 2 :label "Pinch Earlobe" :rule "Pinch fingertips tap gently beside right ear" :tip [34 -56 18] :knuckle [50 -32 14] :wrist [68 2 6] :shape :pinch :palm :side :hold 170 :base-mode :rest :nmf (nmf :brows "neutral" :mouth "ear"))
+    (kf :idx 1 :label "Approach Ear" :rule "Pinch hand lifts beside right ear" :tip [21.9 -61.8 24] :knuckle [35.9 -37.8 18] :wrist [54.9 -3.2 8] :shape :pinch :palm :side :hold 90 :base-mode :rest :nmf (nmf :brows "neutral" :mouth "ear") :anchor :ear)
+    (kf :idx 2 :label "Pinch Earlobe" :rule "Pinch fingertips tap gently beside right ear" :tip [23.8 -62.4 16] :knuckle [39.8 -38.4 12] :wrist [58.1 -4.7 6] :shape :pinch :palm :side :hold 170 :base-mode :rest :nmf (nmf :brows "neutral" :mouth "ear") :anchor :ear)
   )
 
   (sign :id "nose" :word "NOSE" :cat "conversation" :gloss "NOSE"
     :label "Nose"
     :desc "Index fingertip taps neatly on the tip of the nose." :aliases ("NOSES") :makaton-stage 3
-    (kf :idx 1 :label "Approach Nose" :rule "Index finger lifts toward nose" :tip [10 -50 32] :knuckle [32 -28 24] :wrist [58 6 10] :shape :point :palm :in :hold 90 :base-mode :rest :nmf (nmf :brows "neutral" :mouth "nose"))
-    (kf :idx 2 :label "Tap Nose Tip" :rule "Index fingertip taps tip of nose gently" :tip [2 -50 22] :knuckle [26 -28 18] :wrist [56 6 8] :shape :point :palm :in :hold 170 :base-mode :rest :nmf (nmf :brows "neutral" :mouth "nose"))
+    (kf :idx 1 :label "Approach Nose" :rule "Index finger lifts toward nose" :tip [1.4 -52.6 32] :knuckle [23.4 -30.6 24] :wrist [50.7 3.8 10] :shape :point :palm :in :hold 90 :base-mode :rest :nmf (nmf :brows "neutral" :mouth "nose") :anchor :nose)
+    (kf :idx 2 :label "Tap Nose Tip" :rule "Index fingertip taps tip of nose gently" :tip [2 -50 22] :knuckle [26 -28 18] :wrist [56 6 8] :shape :point :palm :in :hold 170 :base-mode :rest :nmf (nmf :brows "neutral" :mouth "nose") :anchor :nose)
   )
 
   (sign :id "mouth" :word "MOUTH" :cat "conversation" :gloss "MOUTH"
     :label "Mouth"
     :desc "Index finger traces a neat small circle around the lips." :aliases ("MOUTHS" "LIPS") :makaton-stage 3
-    (kf :idx 1 :label "Mouth Left" :rule "Index touches left corner of lips" :tip [-6 -42 24] :knuckle [22 -20 18] :wrist [54 14 8] :shape :point :palm :in :hold 90 :base-mode :rest :nmf (nmf :brows "neutral" :mouth "open"))
-    (kf :idx 2 :label "Mouth Right" :rule "Index traces smoothly across to right corner of lips" :tip [12 -42 24] :knuckle [34 -20 18] :wrist [60 14 8] :shape :point :palm :in :hold 170 :base-mode :rest :nmf (nmf :brows "neutral" :mouth "open"))
+    (kf :idx 1 :label "Mouth Left" :rule "Index touches left corner of lips" :tip [1.4 -47.4 24] :knuckle [29.4 -25.4 18] :wrist [60.3 9.4 8] :shape :point :palm :in :hold 90 :base-mode :rest :nmf (nmf :brows "neutral" :mouth "open") :anchor :lips)
+    (kf :idx 2 :label "Mouth Right" :rule "Index traces smoothly across to right corner of lips" :tip [2.9 -45.9 22] :knuckle [24.9 -23.9 16] :wrist [51 9.4 8] :shape :point :palm :in :hold 170 :base-mode :rest :nmf (nmf :brows "neutral" :mouth "open") :anchor :lips)
   )
 
   (sign :id "heart" :word "HEART" :cat "conversation" :gloss "HEART"
@@ -1818,7 +1810,6 @@
     (kf :idx 2 :label "Tap Downward" :rule "Index finger dips cleanly downward" :tip [18 50 32] :knuckle [38 54 22] :wrist [62 66 10] :shape :point :palm :down :hold 170 :base-mode :rest :nmf (nmf :brows "neutral" :mouth "foot"))
   )
 
-  ;; --- Feelings, Health & Sensory Needs (UK BSL / Makaton) ---
   (sign :id "angry" :word "ANGRY" :cat "conversation" :gloss "ANGRY"
     :label "Angry / Cross"
     :desc "Clawed hand rises tensely upward from lower chest with furrowed brows." :aliases ("MAD" "FURIOUS") :makaton-stage 5
@@ -1864,44 +1855,43 @@
   (sign :id "sick" :word "SICK" :cat "conversation" :gloss "ILL"
     :label "Sick / Ill"
     :desc "Flat palm touches forehead gently while other hand rests at stomach showing unwellness." :aliases ("ILL" "UNWELL") :makaton-stage 1
-    (kf :idx 1 :label "Approach Brow" :rule "Flat palm lifts slowly toward forehead" :tip [16 -76 28] :knuckle [38 -50 20] :wrist [62 -16 8] :shape :flat-closed :palm :in :hold 95 :base-mode :override :base-override (base-override :shift-x -10 :shift-y 32 :shift-z 0 :shape :flat-closed :palm-ori :in) :nmf (nmf :brows "furrowed" :mouth "tight-lips"))
-    (kf :idx 2 :label "Rest on Forehead" :rule "Flat palm rests gently across forehead" :tip [4 -80 20] :knuckle [28 -54 14] :wrist [56 -18 6] :shape :flat-closed :palm :in :hold 180 :base-mode :override :base-override (base-override :shift-x -10 :shift-y 32 :shift-z 0 :shape :flat-closed :palm-ori :in) :nmf (nmf :brows "furrowed" :mouth "tight-lips" :tilt "tilt-left"))
+    (kf :idx 1 :label "Approach Brow" :rule "Flat palm lifts slowly toward forehead" :tip [6.5 -74.4 28] :knuckle [28.5 -48.4 20] :wrist [53.9 -14.6 8] :shape :flat-closed :palm :in :hold 95 :base-mode :override :base-override (base-override :shape :flat-closed :palm-ori :in :shift-x -10 :shift-y 32 :shift-z 0) :nmf (nmf :brows "furrowed" :mouth "tight-lips") :anchor :forehead)
+    (kf :idx 2 :label "Rest on Forehead" :rule "Flat palm rests gently across forehead" :tip [4 -80 20] :knuckle [28 -54 14] :wrist [56 -18 6] :shape :flat-closed :palm :in :hold 180 :base-mode :override :base-override (base-override :shape :flat-closed :palm-ori :in :shift-x -10 :shift-y 32 :shift-z 0) :nmf (nmf :brows "furrowed" :mouth "tight-lips" :tilt "tilt-left") :anchor :forehead)
   )
 
   (sign :id "quiet" :word "QUIET" :cat "conversation" :gloss "QUIET"
     :label "Quiet / Shh"
     :desc "Index finger holds softly against lips then both flat palms lower calmly." :aliases ("SILENT" "SHH" "HUSH") :makaton-stage 4
-    (kf :idx 1 :label "Index at Lips" :rule "Upright index touches gently before lips" :tip [2 -42 22] :knuckle [24 -18 18] :wrist [54 16 8] :shape :point :palm :side :hold 100 :base-mode :rest :nmf (nmf :brows "neutral" :mouth "pursed"))
+    (kf :idx 1 :label "Index at Lips" :rule "Upright index touches gently before lips" :tip [2 -42 22] :knuckle [24 -18 18] :wrist [54 16 8] :shape :point :palm :side :hold 100 :base-mode :rest :nmf (nmf :brows "neutral" :mouth "pursed") :anchor :lips)
     (kf :idx 2 :label "Palms Lower Calmly" :rule "Both flat palms press smoothly downward" :tip [26 22 32] :knuckle [46 34 22] :wrist [68 54 10] :shape :flat-closed :palm :down :hold 170 :base-mode :mirror :nmf (nmf :brows "neutral" :mouth "pursed"))
   )
 
   (sign :id "loud" :word "LOUD" :cat "conversation" :gloss "LOUD"
     :label "Loud / Noisy"
     :desc "Index touches ear then both spread hands burst wide outward." :aliases ("NOISY" "VOLUME") :makaton-stage 4
-    (kf :idx 1 :label "Point Ear" :rule "Index taps near right ear" :tip [34 -56 20] :knuckle [50 -32 14] :wrist [68 2 6] :shape :point :palm :in :hold 90 :base-mode :rest :nmf (nmf :brows "raised" :mouth "open"))
+    (kf :idx 1 :label "Point Ear" :rule "Index taps near right ear" :tip [22.2 -63.2 20] :knuckle [38.2 -39.2 14] :wrist [58 -4.1 6] :shape :point :palm :in :hold 90 :base-mode :rest :nmf (nmf :brows "raised" :mouth "open") :anchor :ear)
     (kf :idx 2 :label "Burst Out Wide" :rule "Both spread hands push outward boldly from sides" :tip [48 2 44] :knuckle [64 18 30] :wrist [80 42 12] :shape :spread :palm :out :hold 175 :base-mode :mirror :nmf (nmf :brows "raised" :mouth "open"))
   )
 
   (sign :id "dirty" :word "DIRTY" :cat "conversation" :gloss "DIRTY"
     :label "Dirty / Messy"
     :desc "Back of curved hand wiggles fingers under chin with grimace." :aliases ("MUDDY" "MESSY") :makaton-stage 4
-    (kf :idx 1 :label "Under Chin" :rule "Back of hand tucked cleanly under chin" :tip [6 -26 26] :knuckle [28 -8 20] :wrist [56 24 8] :shape :spread :palm :down :hold 90 :base-mode :rest :nmf (nmf :brows "furrowed" :mouth "tight-lips"))
-    (kf :idx 2 :label "Wiggle Fingers" :rule "Fingers curl and wiggle beneath chin" :tip [8 -24 32] :knuckle [30 -6 22] :wrist [58 26 8] :shape :claw :palm :down :hold 170 :base-mode :rest :nmf (nmf :brows "furrowed" :mouth "tight-lips"))
+    (kf :idx 1 :label "Under Chin" :rule "Back of hand tucked cleanly under chin" :tip [1.4 -39.5 26] :knuckle [23.4 -21.5 20] :wrist [52.1 12.5 8] :shape :spread :palm :down :hold 90 :base-mode :rest :nmf (nmf :brows "furrowed" :mouth "tight-lips") :anchor :chin)
+    (kf :idx 2 :label "Wiggle Fingers" :rule "Fingers curl and wiggle beneath chin" :tip [2.9 -36.3 30] :knuckle [24.9 -18.3 20] :wrist [52.4 14.3 8] :shape :claw :palm :down :hold 170 :base-mode :rest :nmf (nmf :brows "furrowed" :mouth "tight-lips") :anchor :chin)
   )
 
-  ;; --- Food, Everyday Objects, Clothes & Transport (UK BSL / Makaton) ---
   (sign :id "apple" :word "APPLE" :cat "conversation" :gloss "APPLE"
     :label "Apple"
     :desc "Curved hand holds an apple before the mouth and takes a crisp bite motion." :aliases ("APPLES") :makaton-stage 3
-    (kf :idx 1 :label "Hold Apple" :rule "Curved hand lifts toward mouth" :tip [14 -36 32] :knuckle [34 -16 24] :wrist [60 18 10] :shape :c-shape :palm :in :hold 90 :base-mode :rest :nmf (nmf :brows "neutral" :mouth "apple"))
-    (kf :idx 2 :label "Twist at Mouth" :rule "Curved hand rotates gently near mouth" :tip [4 -40 24] :knuckle [26 -18 18] :wrist [56 16 8] :shape :claw :palm :side :hold 170 :base-mode :rest :nmf (nmf :brows "neutral" :mouth "apple"))
+    (kf :idx 1 :label "Hold Apple" :rule "Curved hand lifts toward mouth" :tip [1.4 -45.1 32] :knuckle [21.4 -25.1 24] :wrist [49.3 10.3 10] :shape :c-shape :palm :in :hold 90 :base-mode :rest :nmf (nmf :brows "neutral" :mouth "apple") :anchor :lips)
+    (kf :idx 2 :label "Twist at Mouth" :rule "Curved hand rotates gently near mouth" :tip [2.9 -45.9 22] :knuckle [24.9 -23.9 16] :wrist [53.8 9.7 8] :shape :claw :palm :side :hold 170 :base-mode :rest :nmf (nmf :brows "neutral" :mouth "apple") :anchor :lips)
   )
 
   (sign :id "milk" :word "MILK" :cat "conversation" :gloss "MILK"
     :label "Milk"
     :desc "Both closed fists pump gently downward in an alternating milking motion." :aliases ("DAIRY") :makaton-stage 1
-    (kf :idx 1 :label "Milk Pull 1" :rule "Dominant fist pulls down while base fist rises" :tip [22 18 32] :knuckle [44 30 22] :wrist [68 52 10] :shape :fist :palm :side :hold 95 :base-mode :override :base-override (base-override :shift-x -22 :shift-y 2 :shift-z 4 :shape :fist :palm-ori :side) :nmf (nmf :brows "neutral" :mouth "milk"))
-    (kf :idx 2 :label "Milk Pull 2" :rule "Hands alternate gently downward" :tip [22 2 32] :knuckle [44 18 22] :wrist [68 42 10] :shape :fist :palm :side :hold 165 :base-mode :override :base-override (base-override :shift-x -22 :shift-y 18 :shift-z 4 :shape :fist :palm-ori :side) :nmf (nmf :brows "neutral" :mouth "milk"))
+    (kf :idx 1 :label "Milk Pull 1" :rule "Dominant fist pulls down while base fist rises" :tip [22 18 32] :knuckle [44 30 22] :wrist [68 52 10] :shape :fist :palm :side :hold 95 :base-mode :override :base-override (base-override :shape :fist :palm-ori :side :shift-x -22 :shift-y 2 :shift-z 4) :nmf (nmf :brows "neutral" :mouth "milk"))
+    (kf :idx 2 :label "Milk Pull 2" :rule "Hands alternate gently downward" :tip [22 2 32] :knuckle [44 18 22] :wrist [68 42 10] :shape :fist :palm :side :hold 165 :base-mode :override :base-override (base-override :shape :fist :palm-ori :side :shift-x -22 :shift-y 18 :shift-z 4) :nmf (nmf :brows "neutral" :mouth "milk"))
   )
 
   (sign :id "cake" :word "CAKE" :cat "conversation" :gloss "CAKE"
@@ -1943,21 +1933,21 @@
     :label "Hat / Cap"
     :desc "Open flat palm pats gently twice atop the crown of the head." :aliases ("HATS" "CAP") :makaton-stage 2
     (kf :idx 1 :label "Above Crown" :rule "Flat palm hovers just above head" :tip [8 -100 24] :knuckle [32 -74 18] :wrist [58 -40 8] :shape :flat-closed :palm :down :hold 90 :base-mode :rest :nmf (nmf :brows "neutral" :mouth "hat"))
-    (kf :idx 2 :label "Pat Crown" :rule "Flat palm taps gently onto top of head" :tip [6 -88 22] :knuckle [30 -64 16] :wrist [56 -30 6] :shape :flat-closed :palm :down :hold 170 :base-mode :rest :nmf (nmf :brows "neutral" :mouth "hat"))
+    (kf :idx 2 :label "Pat Crown" :rule "Flat palm taps gently onto top of head" :tip [6.6 -76.7 22] :knuckle [30.6 -52.7 16] :wrist [56.5 -18 6] :shape :flat-closed :palm :down :hold 170 :base-mode :rest :nmf (nmf :brows "neutral" :mouth "hat") :anchor :forehead)
   )
 
   (sign :id "car" :word "CAR" :cat "conversation" :gloss "CAR"
     :label "Car"
     :desc "Both fists hold and steer a steering wheel cleanly side to side." :aliases ("CARS" "DRIVE" "VEHICLE") :makaton-stage 2
-    (kf :idx 1 :label "Steer Left" :rule "Both fists turn steering wheel left" :tip [22 18 34] :knuckle [44 30 24] :wrist [68 52 10] :shape :fist :palm :in :hold 95 :base-mode :override :base-override (base-override :shift-x -22 :shift-y 2 :shift-z 6 :shape :fist :palm-ori :in) :nmf (nmf :brows "neutral" :mouth "car"))
-    (kf :idx 2 :label "Steer Right" :rule "Both fists turn steering wheel smoothly right" :tip [22 2 34] :knuckle [44 18 24] :wrist [68 42 10] :shape :fist :palm :in :hold 165 :base-mode :override :base-override (base-override :shift-x -22 :shift-y 18 :shift-z 6 :shape :fist :palm-ori :in) :nmf (nmf :brows "neutral" :mouth "car"))
+    (kf :idx 1 :label "Steer Left" :rule "Both fists turn steering wheel left" :tip [22 18 34] :knuckle [44 30 24] :wrist [68 52 10] :shape :fist :palm :in :hold 95 :base-mode :override :base-override (base-override :shape :fist :palm-ori :in :shift-x -22 :shift-y 2 :shift-z 6) :nmf (nmf :brows "neutral" :mouth "car"))
+    (kf :idx 2 :label "Steer Right" :rule "Both fists turn steering wheel smoothly right" :tip [22 2 34] :knuckle [44 18 24] :wrist [68 42 10] :shape :fist :palm :in :hold 165 :base-mode :override :base-override (base-override :shape :fist :palm-ori :in :shift-x -22 :shift-y 18 :shift-z 6) :nmf (nmf :brows "neutral" :mouth "car"))
   )
 
   (sign :id "bus" :word "BUS" :cat "conversation" :gloss "BUS"
     :label "Bus"
     :desc "Both fists grip a wide bus steering wheel and rotate widely side to side." :aliases ("BUSES" "COACH") :makaton-stage 3
-    (kf :idx 1 :label "Wide Wheel Left" :rule "Both fists grip wide horizontal wheel tilted left" :tip [34 20 38] :knuckle [54 32 26] :wrist [74 52 12] :shape :fist :palm :down :hold 95 :base-mode :override :base-override (base-override :shift-x -34 :shift-y 4 :shift-z 8 :shape :fist :palm-ori :down) :nmf (nmf :brows "neutral" :mouth "bus"))
-    (kf :idx 2 :label "Wide Wheel Right" :rule "Both fists sweep wide steering wheel right" :tip [34 4 38] :knuckle [54 18 26] :wrist [74 42 12] :shape :fist :palm :down :hold 165 :base-mode :override :base-override (base-override :shift-x -34 :shift-y 20 :shift-z 8 :shape :fist :palm-ori :down) :nmf (nmf :brows "neutral" :mouth "bus"))
+    (kf :idx 1 :label "Wide Wheel Left" :rule "Both fists grip wide horizontal wheel tilted left" :tip [34 20 38] :knuckle [54 32 26] :wrist [74 52 12] :shape :fist :palm :down :hold 95 :base-mode :override :base-override (base-override :shape :fist :palm-ori :down :shift-x -34 :shift-y 4 :shift-z 8) :nmf (nmf :brows "neutral" :mouth "bus"))
+    (kf :idx 2 :label "Wide Wheel Right" :rule "Both fists sweep wide steering wheel right" :tip [34 4 38] :knuckle [54 18 26] :wrist [74 42 12] :shape :fist :palm :down :hold 165 :base-mode :override :base-override (base-override :shape :fist :palm-ori :down :shift-x -34 :shift-y 20 :shift-z 8) :nmf (nmf :brows "neutral" :mouth "bus"))
   )
 
   (sign :id "tree" :word "TREE" :cat "stem" :gloss "TREE"
@@ -1970,7 +1960,7 @@
   (sign :id "flower" :word "FLOWER" :cat "stem" :gloss "FLOWER"
     :label "Flower"
     :desc "Pinched fingertips touch gently near nose then open like smelling a blooming flower." :aliases ("FLOWERS" "BLOSSOM") :makaton-stage 6
-    (kf :idx 1 :label "Smell Bud" :rule "Pinched hand held gently beneath nose" :tip [6 -46 26] :knuckle [28 -24 20] :wrist [56 10 8] :shape :pinch :palm :up :hold 95 :base-mode :rest :nmf (nmf :brows "raised" :mouth "smile"))
+    (kf :idx 1 :label "Smell Bud" :rule "Pinched hand held gently beneath nose" :tip [1.4 -54.5 26] :knuckle [23.4 -32.5 20] :wrist [52.1 2.8 8] :shape :pinch :palm :up :hold 95 :base-mode :rest :nmf (nmf :brows "raised" :mouth "smile") :anchor :nose)
     (kf :idx 2 :label "Petal Bloom" :rule "Hand moves lightly outward opening softly into petals" :tip [18 -40 36] :knuckle [38 -18 26] :wrist [62 16 10] :shape :spread :palm :up :hold 170 :base-mode :rest :nmf (nmf :brows "raised" :mouth "smile"))
   )
 
@@ -1981,7 +1971,6 @@
     (kf :idx 2 :label "Pinch Bounce 2" :rule "Both pinched hands bounce lightly forward" :tip [32 2 42] :knuckle [52 18 28] :wrist [72 42 12] :shape :pinch :palm :out :hold 170 :base-mode :mirror :nmf (nmf :brows "raised" :mouth "smile"))
   )
 
-  ;; --- Everyday Verbs & Weather (UK BSL / Makaton) ---
   (sign :id "come" :word "COME" :cat "conversation" :gloss "COME"
     :label "Come"
     :desc "Index finger beckons clearly inward toward the signer." :aliases ("COMES" "COMING" "CAME" "ARRIVE") :makaton-stage 4
@@ -1992,8 +1981,8 @@
   (sign :id "run" :word "RUN" :cat "conversation" :gloss "RUN"
     :label "Run"
     :desc "Both closed fists pump briskly at sides like a runner's arms." :aliases ("RUNNING" "RAN" "JOG") :makaton-stage 4
-    (kf :idx 1 :label "Pump Right Forward" :rule "Dominant fist drives forward as base fist pulls back" :tip [28 4 42] :knuckle [48 20 28] :wrist [70 44 12] :shape :fist :palm :side :hold 85 :base-mode :override :base-override (base-override :shift-x -28 :shift-y 18 :shift-z -8 :shape :fist :palm-ori :side) :nmf (nmf :brows "raised" :mouth "run"))
-    (kf :idx 2 :label "Pump Left Forward" :rule "Arms alternate driving swiftly forward" :tip [28 18 22] :knuckle [48 32 14] :wrist [70 52 6] :shape :fist :palm :side :hold 160 :base-mode :override :base-override (base-override :shift-x -28 :shift-y 4 :shift-z 16 :shape :fist :palm-ori :side) :nmf (nmf :brows "raised" :mouth "run"))
+    (kf :idx 1 :label "Pump Right Forward" :rule "Dominant fist drives forward as base fist pulls back" :tip [28 4 42] :knuckle [48 20 28] :wrist [70 44 12] :shape :fist :palm :side :hold 85 :base-mode :override :base-override (base-override :shape :fist :palm-ori :side :shift-x -28 :shift-y 18 :shift-z -8) :nmf (nmf :brows "raised" :mouth "run"))
+    (kf :idx 2 :label "Pump Left Forward" :rule "Arms alternate driving swiftly forward" :tip [28 18 22] :knuckle [48 32 14] :wrist [70 52 6] :shape :fist :palm :side :hold 160 :base-mode :override :base-override (base-override :shape :fist :palm-ori :side :shift-x -28 :shift-y 4 :shift-z 16) :nmf (nmf :brows "raised" :mouth "run"))
   )
 
   (sign :id "jump" :word "JUMP" :cat "conversation" :gloss "JUMP"
