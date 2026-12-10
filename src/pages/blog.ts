@@ -1,6 +1,13 @@
 import { getBaseUrl } from '../utils/url';
+import { getSiteConfig } from '../services/siteConfigStore';
+
+function escapeHtml(s: string): string {
+  return String(s || '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c] || c));
+}
+
 export function renderBlogPage(): HTMLElement {
   const base = getBaseUrl();
+  const portalShortName = escapeHtml(getSiteConfig().brand.shortName || 'Lumina Portal');
   const container = document.createElement('div');
   container.className = 'news-blog-stage';
   container.style.cssText = 'max-width: 860px; margin: 0 auto; padding: 2.5rem 1.25rem 4rem; color: #0f172a;';
@@ -10,7 +17,7 @@ export function renderBlogPage(): HTMLElement {
     <div style="margin-bottom: 2.5rem; border-bottom: 1px solid #e2e8f0; padding-bottom: 1.5rem;">
       <div style="display: inline-flex; align-items: center; gap: 6px; font-size: 0.82rem; font-weight: 700; color: #0284c7; margin-bottom: 0.5rem; text-transform: uppercase; letter-spacing: 0.04em;">
         <span>📰</span>
-        <span>St Joseph's Curriculum Newsroom &amp; Technical Dispatches</span>
+        <span>${portalShortName} Newsroom &amp; Lumina Technical Dispatches</span>
       </div>
       <h1 style="font-size: 2.4rem; font-weight: 800; color: #0f172a; margin: 0 0 0.5rem 0; letter-spacing: -0.02em;">
         Curriculum News &amp; Technical Releases
@@ -30,7 +37,7 @@ export function renderBlogPage(): HTMLElement {
           Pure-SVG Offline Flash (.swf) Execution: Reviving Two Decades of Educational Media Without Canvas, WebGL, or Heavy Emulators
         </h2>
         <p style="color: #64748b; font-size: 0.92rem; margin: 0;">
-          Published 26 November 2026 &bull; By St Joseph's Lumina Vector Engine Team
+          Published 26 November 2026 &bull; By the Lumina Vector Engine Team (WWWebucation)
         </p>
       </div>
 
@@ -83,7 +90,7 @@ export function renderBlogPage(): HTMLElement {
           Jacob's Ladder of Prime Bricks: A Hands-On Riemann Hypothesis &amp; Prime Harmonics Lab
         </h2>
         <p style="color: #64748b; font-size: 0.92rem; margin: 0;">
-          Published 22 November 2026 &bull; By St Joseph's Mathematics &amp; Curriculum Engineering Lab
+          Published 22 November 2026 &bull; By the WWWebucation Mathematics &amp; Curriculum Engineering Lab
         </p>
       </div>
 
@@ -133,7 +140,7 @@ export function renderBlogPage(): HTMLElement {
           Logo for the 21st Century: How SlideScript Empowers Children to Author 60 FPS Cartridges
         </h2>
         <p style="color: #64748b; font-size: 0.92rem; margin: 0;">
-          Published November 2026 &bull; By St Joseph's Curriculum Engineering &amp; Computing Lab
+          Published November 2026 &bull; By the Lumina Curriculum Engineering &amp; Computing Lab
         </p>
       </div>
 
@@ -177,7 +184,7 @@ export function renderBlogPage(): HTMLElement {
           Sovereign In-Vision BSL &amp; Makaton: Pure Vector Real-Time Signing with Zero Video Bills
         </h2>
         <p style="color: #64748b; font-size: 0.92rem; margin: 0;">
-          Published November 2026 &bull; By St Joseph's Accessibility &amp; Formation Engineering Team
+          Published November 2026 &bull; By the Lumina Accessibility &amp; Signing Engineering Team
         </p>
       </div>
 
@@ -222,7 +229,7 @@ export function renderBlogPage(): HTMLElement {
           Zero-Cloud Socratic Tutoring: Air-Gapped Gemini Nano &amp; Deterministic Hallucination Defences
         </h2>
         <p style="color: #64748b; font-size: 0.92rem; margin: 0;">
-          Published November 2026 &bull; By St Joseph's AI Architecture Lab
+          Published November 2026 &bull; By the Lumina Edge AI Architecture Lab
         </p>
       </div>
 
@@ -254,10 +261,10 @@ export function renderBlogPage(): HTMLElement {
           FOUNDATION RELEASE &bull; SEPTEMBER 2026
         </span>
         <h2 style="font-size: 2rem; font-weight: 800; color: #0f172a; line-height: 1.25; margin: 0 0 0.5rem 0;">
-          AST Vector Player &amp; SlideScript: Replacing Heavy Video with Compact Interactive Simulations
+          Lumina Vector Player &amp; SlideScript: Replacing Heavy Video with Compact Interactive Simulations
         </h2>
         <p style="color: #64748b; font-size: 0.92rem; margin: 0;">
-          Published September 2026 &bull; By St Joseph's Curriculum Engineering Team
+          Published September 2026 &bull; By the WWWebucation &amp; Lumina Engineering Team
         </p>
       </div>
 
@@ -282,7 +289,7 @@ export function renderBlogPage(): HTMLElement {
 
         <div style="display: flex; gap: 1rem; flex-wrap: wrap;">
           <a href="${base}media-player" style="padding: 10px 20px; background: #0284c7; color: #fff; border-radius: 8px; font-weight: 700; text-decoration: none;">
-            Launch Interactive Player &rarr;
+            Launch Lumina Player &rarr;
           </a>
           <a href="${base}learning-zone" style="padding: 10px 20px; background: #0f172a; color: #fff; border-radius: 8px; font-weight: 700; text-decoration: none;">
             Explore Lesson Trajectories &rarr;

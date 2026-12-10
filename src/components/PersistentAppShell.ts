@@ -910,7 +910,10 @@ export class PersistentAppShellElement extends HTMLElement {
               <div style="display:flex; align-items:center; gap:0.75rem; flex-shrink:0;">
                 <a id="shell-brand-link" href="./" style="display:flex; align-items:center; gap:0.55rem; text-decoration:none; color:inherit; white-space:nowrap;">
                   <img id="shell-brand-logo" alt="Portal Logo" width="28" height="28" style="width:28px; height:28px; display:block;" />
-                  <span id="shell-brand-name" style="font-weight:800; font-size:1.02rem; letter-spacing:-0.015em; color:var(--stj-text, #0f172a);"></span>
+                  <span style="display:flex; flex-direction:column; line-height:1.12;">
+                    <span id="shell-brand-name" style="font-weight:800; font-size:0.98rem; letter-spacing:-0.015em; color:var(--stj-text, #0f172a);"></span>
+                    <span id="shell-brand-powered-by" style="font-size:0.62rem; font-weight:700; color:#0284c7; letter-spacing:0.02em;"></span>
+                  </span>
                 </a>
               </div>
 
@@ -1008,6 +1011,19 @@ export class PersistentAppShellElement extends HTMLElement {
 
     const brandName = this.querySelector<HTMLElement>('#shell-brand-name');
     if (brandName) brandName.textContent = brand.shortName || '';
+
+    const brandPoweredBy = this.querySelector<HTMLElement>('#shell-brand-powered-by');
+    if (brandPoweredBy) {
+      const label = brand.poweredByLabel || 'Powered by Lumina';
+      brandPoweredBy.textContent = label;
+      brandPoweredBy.style.display = label ? 'block' : 'none';
+    }
+
+    if (typeof document !== 'undefined' && brand.fullName) {
+      document.title = brand.poweredByLabel
+        ? `${brand.fullName} — ${brand.poweredByLabel}`
+        : brand.fullName;
+    }
 
     const desktopSlot = this.querySelector<HTMLDivElement>('#desktop-nav-items');
     if (desktopSlot) this.renderDesktopMenus(desktopSlot, base, desktopMenus);

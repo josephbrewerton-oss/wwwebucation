@@ -307,7 +307,7 @@
     const tools = [
       {
         name: 'ast_read_state',
-        description: 'Returns compact current AST Vector Player state: active cartridge id, progress, :vars, bounds, computed values, and checkpoints.',
+        description: 'Returns compact current Lumina Player state: active cartridge id, progress, :vars, bounds, computed values, and checkpoints.',
         annotations: { readOnlyHint: true },
         inputSchema: {
           type: 'object',

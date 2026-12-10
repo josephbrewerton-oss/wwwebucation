@@ -85,7 +85,7 @@ export function openPlayerModal(options: PlayerCallOptions = {}): void {
   const defaultPreset = (getCartridgeCatalogManifest().defaultPreset || 'fractions') as VectorPresetId;
   currentOptions = {
     preset: options.preset || defaultPreset,
-    title: options.title || 'Curriculum Vector Media Player',
+    title: options.title || 'Lumina Vector Player',
     autoPlay: options.autoPlay ?? true,
     lang: options.lang || 'en',
     checkpoint: options.checkpoint,

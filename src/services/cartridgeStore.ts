@@ -23,6 +23,7 @@ import {
   hasVaultCartridge,
   type VaultCartridgeRecord,
 } from './dbStore';
+import { getSiteConfig } from './siteConfigStore';
 import { getLocalState, setLocalState } from './localStateStore';
 import { getAssetUrl } from '../utils/url';
 import {
@@ -286,7 +287,7 @@ export async function inflateCartridgeToVault(
           subject: meta?.subject,
           type: meta?.type || 'Sim',
           category: meta?.subject || 'Curriculum',
-          desc: `St Joseph's Curriculum cartridge: ${canonical}.`,
+          desc: `${getSiteConfig().brand.authorityName || 'Curriculum'} cartridge: ${canonical}.`,
           icon: meta?.type === 'Sim' ? '🎮' : meta?.type === 'Slide' ? '📑' : '💻',
           source: 'builtin',
           seal: expectedSeal || '',

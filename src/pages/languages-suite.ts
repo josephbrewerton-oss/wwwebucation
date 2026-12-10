@@ -136,7 +136,7 @@ export function renderLanguagesPage(): HTMLElement {
             Modern Foreign Languages &amp; Latin Studio
           </h1>
           <p style="font-size:0.95rem; color:#475569; margin:0; max-width:720px;">
-            Interactive Spanish, French, and Classical Latin lab inside the AST Vector Player — complete with Present/Past/Future tenses, irregular verbs, Slow Study native audio, listening drills, phonics soundboard, and etymology trees.
+            Interactive Spanish, French, and Classical Latin lab inside the Lumina Player — complete with Present/Past/Future tenses, irregular verbs, Slow Study native audio, listening drills, phonics soundboard, and etymology trees.
           </p>
         </div>
         <div style="display:flex; gap:8px; flex-wrap:wrap;">
@@ -144,7 +144,7 @@ export function renderLanguagesPage(): HTMLElement {
             ⛪ 15 Latin Mass Prayers
           </a>
           <a href="${base}player?preset=languages" style="padding:8px 15px; border-radius:9px; background:#0369a1; color:#ffffff; font-weight:800; font-size:0.82rem; text-decoration:none;">
-            ⛶ Fullscreen Player Studio &rarr;
+            ⛶ Open in Lumina &rarr;
           </a>
         </div>
       </div>

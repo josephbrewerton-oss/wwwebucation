@@ -545,6 +545,9 @@
           svgMatch = await matchesTextDigest(scene.svgText, computedSvg, record.svgSha256);
         }
 
+        const issuerLabel = record.badgeText
+          || record.authority
+          || 'Verified Cartridge Registry';
         if (!astbMatch || !astMatch || !svgMatch) {
           const activeHash = computedAst || computedSvg || computedAstb || record.astSha256;
           result = {
@@ -561,9 +564,9 @@
             expectedAstbSha256: record.astbSha256,
             expectedAstSha256: record.astSha256,
             expectedSvgSha256: record.svgSha256,
-            authority: record.authority,
+            authority: record.authority || 'Verified Cartridge Registry',
             badgeText: 'Cartridge Altered',
-            badgeTooltip: `Altered / Remixed copy of ${record.title}. Live SHA-256 (${shortFmt(activeHash)}) differs from St Joseph's Curriculum seal (${shortFmt(record.seal)}).`
+            badgeTooltip: `Altered / Remixed copy of ${record.title}. Live SHA-256 (${shortFmt(activeHash)}) differs from ${issuerLabel} seal (${shortFmt(record.seal)}).`
           };
         } else {
           result = {
@@ -580,9 +583,9 @@
             expectedAstbSha256: record.astbSha256,
             expectedAstSha256: record.astSha256,
             expectedSvgSha256: record.svgSha256,
-            authority: record.authority || "St Joseph's Catholic Primary School Curriculum Authority",
-            badgeText: "St Joseph's Curriculum",
-            badgeTooltip: `Verified St Joseph's Curriculum Cartridge (${record.title}). Signed by ${record.authority} • Seal: ${shortFmt(record.seal)}`
+            authority: record.authority || 'Verified Cartridge Registry',
+            badgeText: issuerLabel,
+            badgeTooltip: `Verified ${issuerLabel} Cartridge (${record.title}). Signed by ${record.authority || issuerLabel} • Seal: ${shortFmt(record.seal)}`
           };
         }
       }

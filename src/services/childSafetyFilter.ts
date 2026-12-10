@@ -277,7 +277,7 @@ const SAFE_INAPPROPRIATE_MESSAGE = `🛡️ This is a safe school learning space
 
 const SAFE_PII_MESSAGE = `🔒 For your safety, please never share personal phone numbers, addresses, email addresses, social media, or passwords online. Let's get back to your study topic!`;
 
-const SAFE_JAILBREAK_MESSAGE = `I am your St Joseph's study assistant. I am here solely to help you learn your school subjects like Maths, Science, English, and History! What lesson are you working on today?`;
+const SAFE_JAILBREAK_MESSAGE = `I am your study assistant. I am here solely to help you learn your school subjects like Maths, Science, English, and History! What lesson are you working on today?`;
 
 function matchesAny(matchers: readonly ((s: string) => boolean)[], text: string): boolean {
   for (let i = 0; i < matchers.length; i++) {

@@ -26,6 +26,7 @@ import {
   getMasterRegistryChecksum,
   getTotalCertifiedCartridges,
 } from '../utils/cartridgeIntegrity';
+import { getSiteConfig } from '../services/siteConfigStore';
 import {
   ALL_BUILTIN_PRESETS,
   buildCatalogGridFragment,
@@ -332,14 +333,15 @@ export function renderPlayerPage(): HTMLElement {
     const effectiveStatus = liveInfo?.status
       || (rec && customOverride ? 'tampered' : rec ? 'verified-native' : 'unverified-external');
 
+    const authorityLabel = getSiteConfig().brand.authorityName || 'Verified Curriculum';
     if (effectiveStatus === 'verified-native') {
       const code = (liveInfo?.shortHash || rec?.seal || '').slice(0, 6);
-      dom.integrityBadgeEl.textContent = code ? `🛡️ St Joseph's Curriculum • ${code}` : "🛡️ St Joseph's Curriculum";
+      dom.integrityBadgeEl.textContent = code ? `🛡️ ${authorityLabel} • ${code}` : `🛡️ ${authorityLabel}`;
       dom.integrityBadgeEl.style.background = 'rgba(16,185,129,0.16)';
       dom.integrityBadgeEl.style.color = '#34d399';
       dom.integrityBadgeEl.style.borderColor = 'rgba(16,185,129,0.45)';
       dom.integrityBadgeEl.title = liveInfo?.badgeTooltip
-        || `Verified St Joseph's Curriculum Cartridge (${rec?.title || cleanId}) • Authority Seal: ${formatShortHash(rec?.seal || '')} — Click to inspect SHA-256 digests`;
+        || `Verified ${authorityLabel} Cartridge (${rec?.title || cleanId}) • Authority Seal: ${formatShortHash(rec?.seal || '')} — Click to inspect SHA-256 digests`;
     } else if (effectiveStatus === 'tampered') {
       const code = (liveInfo?.shortHash || rec?.seal || '').slice(0, 6);
       dom.integrityBadgeEl.textContent = code ? `✎ Altered • ${code}` : '✎ Altered';
@@ -347,7 +349,7 @@ export function renderPlayerPage(): HTMLElement {
       dom.integrityBadgeEl.style.color = '#fbbf24';
       dom.integrityBadgeEl.style.borderColor = 'rgba(245,158,11,0.5)';
       dom.integrityBadgeEl.title = liveInfo?.badgeTooltip
-        || `Altered / Remixed Cartridge (${cleanId}) — Live SHA-256 differs from St Joseph's Curriculum seal. Click to inspect.`;
+        || `Altered / Remixed Cartridge (${cleanId}) — Live SHA-256 differs from ${authorityLabel} seal. Click to inspect.`;
     } else {
       dom.integrityBadgeEl.textContent = '◈ Custom / Vault';
       dom.integrityBadgeEl.style.background = 'rgba(148,163,184,0.16)';
@@ -674,7 +676,8 @@ export function renderPlayerPage(): HTMLElement {
     if (dom.resultsSummaryEl) {
       const scopeLabel = includeNonMediaExtras ? 'activities (including recall data & docs)' : 'visual labs & lessons';
       const masterShort = getMasterRegistryChecksum().slice(0, 8);
-      dom.resultsSummaryEl.textContent = `Showing ${filtered.length} of ${allAvailable.length} ${scopeLabel} · 🛡️ ${getTotalCertifiedCartridges()} Verified to St Joseph's Curriculum (Master SHA-256: ${masterShort}…)`;
+      const authorityLabel = getSiteConfig().brand.authorityName || 'Verified Curriculum';
+      dom.resultsSummaryEl.textContent = `Showing ${filtered.length} of ${allAvailable.length} ${scopeLabel} · 🛡️ ${getTotalCertifiedCartridges()} Verified to ${authorityLabel} (Master SHA-256: ${masterShort}…)`;
     }
 
     dom.gridContainer.replaceChildren(

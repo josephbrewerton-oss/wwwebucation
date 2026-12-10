@@ -1049,7 +1049,7 @@ export function renderNanoAiTutorDrawer(props: NanoAiTutorDrawerProps): HTMLElem
       }
 
       const systemPrompt = `${CHILD_SAFEGUARDING_SYSTEM_PROMPT}
-You are an expert compiler for the St Joseph's AST Vector Player specification.
+You are an expert compiler for the Lumina AST Vector Player specification.
 Output strictly an AST S-Expression conforming to this grammar:
 (:scene :id "id" :title "Title" :stage "Stage" :duration 10.0
   (:static ((:element :target "#bg" :cache true)))

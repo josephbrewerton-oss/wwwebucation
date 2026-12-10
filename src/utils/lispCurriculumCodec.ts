@@ -195,7 +195,7 @@ export function parseLispTopic(lispText: string): CurriculumTopicEntry {
  */
 export function serializeCatalogueToLisp(catalogue: Record<string, CurriculumTopicEntry>): string {
   const header = `;; static/curriculum/curriculum-knowledge.ast
-;; St Joseph's Curriculum Portal - Declarative Lisp Knowledge Base
+;; Lumina — Declarative Lisp Knowledge Base
 ;; SPDX-License-Identifier: AGPL-3.0-or-later OR OGL-3.0
 ;; Generated: ${new Date().toISOString()}
 

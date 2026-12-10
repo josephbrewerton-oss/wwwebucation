@@ -943,7 +943,7 @@ export function createPlayerDrawerController(
       dom.drawerMount.appendChild(drawerEl);
     } else if (state.activeDrawer === 'embed') {
       const getEmbedSnippet = (mode: PlayerDisplayMode) =>
-        `<iframe src="${window.location.origin}${base}player.html?preset=${state.activePreset}&mode=${mode}" width="800" height="480" frameborder="0" allowfullscreen></iframe>`;
+        `<iframe src="${window.location.origin}${base}player.html?preset=${state.activePreset}&mode=${mode}" title="Lumina Interactive Vector Player" width="800" height="480" frameborder="0" allowfullscreen></iframe>`;
 
       const drawerEl = renderPlayerEmbedModal({
         isOpen: true,

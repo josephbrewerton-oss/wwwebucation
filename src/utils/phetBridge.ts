@@ -4333,7 +4333,7 @@ export async function transpilePhetFile(
 
   const licenseAttribution =
     synthesisMode === 'builtin-model'
-      ? 'Original St Joseph’s Curriculum Portal reference science model (zero third-party code or artwork).'
+      ? 'Original Lumina reference science model (zero third-party code or artwork).'
       : isThirdPartyPhet
         ? 'Locally inspected from user-supplied PhET Interactive Simulations bundle (University of Colorado Boulder, CC-BY 4.0). Preserve attribution and verify license terms before redistributing.'
         : 'Locally inspected from user-supplied HTML5 simulation bundle. Verify upstream license terms before redistributing.';

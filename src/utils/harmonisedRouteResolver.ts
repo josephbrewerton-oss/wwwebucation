@@ -217,7 +217,7 @@ export function resolveHarmonisedRoute(rawPath: string, search: string = ''): Ro
   if (clean.includes('doc') || clean.includes('intro') || clean.includes('about') || clean.includes('overview')) {
     return {
       targetPath: '/',
-      targetLabel: "St Joseph's Portal Overview & Gateway",
+      targetLabel: 'Portal Overview & Gateway',
       category: 'Core Portal Gateway',
       reason: 'Reconciled legacy overview path to the main application gateway.',
     };

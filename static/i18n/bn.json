@@ -297,5 +297,17 @@
   "Catholic Schools & Parishes": "ক্যাথলিক স্কুল ও প্যারিশ",
   "Emerging Nations & State Schools": "উন্নয়নশীল দেশ ও সরকারি স্কুল",
   "Unit Fractions & Finding Parts of a Set": "একক ভগ্নাংশ ও দলের অংশ নির্ণয়",
-  "The Liturgy of the Eucharist & Real Presence": "ইউখারিস্টের উপাসনা ও প্রকৃত উপস্থিতি"
+  "The Liturgy of the Eucharist & Real Presence": "ইউখারিস্টের উপাসনা ও প্রকৃত উপস্থিতি",
+  "Lumina": "Lumina",
+  "Lumina & Authoring": "Lumina ও তৈরি",
+  "Lumina Vector Player": "Lumina ভেক্টর প্লেয়ার",
+  "Lumina Architecture (.ast)": "Lumina আর্কিটেকচার (.ast)",
+  "Interactive specification of the Lumina runtime & WASM pool": "Lumina রানটাইম ও WASM পুলের ইন্টারেক্টিভ বিবরণ",
+  "Launch Lumina Player": "Lumina Player চালু করুন",
+  "Launch Lumina Player →": "Lumina Player চালু করুন →",
+  "Open in Lumina": "Lumina-তে খুলুন",
+  "Open in Lumina ↗": "Lumina-তে খুলুন ↗",
+  "Stage 5. Illustrated Decodable Mini-Books (Lumina Player)": "ধাপ ৫. সচিত্র পাঠ্য ক্ষুদ্র-বই (Lumina Player)",
+  "Lumina Open Cartridge Platform": "Lumina ওপেন কার্ট্রিজ প্ল্যাটফর্ম",
+  "Powered by Lumina": "Lumina দ্বারা চালিত"
 }

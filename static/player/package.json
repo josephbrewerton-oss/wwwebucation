@@ -1,7 +1,7 @@
 {
-  "name": "@stjosephs/ast-vector-player",
+  "name": "@wwwebucation/lumina-player",
   "version": "2.6.0",
-  "description": "AST-Guided Low-Bloat Vector Motion & Interactive Graphics Player (<35 KB) for Curriculum, Digital Signage, DOOH, and Programmatic Rich-Media Advertising",
+  "description": "Lumina — AST-Guided Low-Bloat Interactive Vector Cartridge Player (<35 KB) by WWWebucation for Curriculum, Training, Digital Signage, DOOH, and Programmatic Rich-Media",
   "main": "ast-engine.js",
   "module": "ast-engine.js",
   "style": "player.css",
@@ -113,6 +113,8 @@
     "LICENSING.md"
   ],
   "keywords": [
+    "lumina",
+    "wwwebucation",
     "ast",
     "vector-motion",
     "svg-player",
@@ -130,7 +132,7 @@
     "curriculum",
     "agplv3"
   ],
-  "author": "St Joseph's Curriculum Engineering",
+  "author": "WWWebucation / Lumina Engineering",
   "license": "AGPL-3.0-or-later",
   "repository": {
     "type": "git",

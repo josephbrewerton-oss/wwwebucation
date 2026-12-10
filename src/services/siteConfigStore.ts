@@ -37,6 +37,7 @@ export interface SiteNavGroup {
 
 export interface SiteBrandConfig {
   shortName: string;
+  poweredByLabel?: string;
   fullName: string;
   legalName: string;
   authorityName: string;
@@ -219,6 +220,7 @@ const MINIMAL_FALLBACK_SITE_CONFIG: SiteConfig = {
   version: '1.0.0-fallback',
   brand: {
     shortName: 'Open Cartridge Portal',
+    poweredByLabel: 'Powered by Lumina',
     fullName: 'Open AST Cartridge Portal',
     legalName: 'Open AST Cartridge Portal',
     authorityName: 'Local Curriculum Registry',
@@ -227,19 +229,19 @@ const MINIMAL_FALLBACK_SITE_CONFIG: SiteConfig = {
     logoSrc: 'img/logo.svg',
     logoFallbackSrc: 'img/favicon-32x32.png',
     logoAlt: 'Portal Logo',
-    footerDescription: 'Zero-bloat offline pure-SVG AST cartridge portal.',
-    footerBadges: ['Open AST Engine', '100% Offline'],
+    footerDescription: 'Zero-bloat offline pure-SVG cartridge portal powered by Lumina.',
+    footerBadges: ['Powered by Lumina', '100% Offline'],
     licenseLabel: 'OGL v3.0',
     licenseUrl: 'https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/',
     repoLabel: 'AGPLv3 Source',
     repoUrl: 'https://github.com/josephbrewerton-oss/wwwebucation',
     architecturePreset: 'lumina-architecture',
     architectureFile: 'docs/lumina-architecture.ast',
-    footerTagline: 'Designed for zero-data offline learning.',
+    footerTagline: 'Powered by Lumina · Designed for zero-data offline learning.',
   },
   externalCatalogs: [],
   navigation: {
-    primaryLink: { label: 'Player', path: 'media-player', title: 'Launch Interactive AST Vector Player' },
+    primaryLink: { label: 'Lumina', path: 'media-player', title: 'Launch Lumina Interactive Vector Player' },
     dropdownLabels: {
       engine: 'Build & Lift',
       learning: 'Curriculum Packs',
@@ -250,11 +252,11 @@ const MINIMAL_FALLBACK_SITE_CONFIG: SiteConfig = {
     groups: [
       {
         id: 'engine',
-        label: 'Engine & Authoring',
+        label: 'Lumina & Authoring',
         icon: '⚡',
         color: '#0284c7',
         items: [
-          { id: 'simulators', path: 'media-player', label: 'Interactive Vector Player', icon: '▶' },
+          { id: 'simulators', path: 'media-player', label: 'Lumina Vector Player', icon: '▶' },
           { id: 'create-lesson', path: 'media-player?tool=create', label: 'Author & Remix (.ast)', icon: '✎' },
           { id: 'curriculum-studio', path: 'curriculum-studio', label: 'Curriculum & Pack Studio', icon: '⧉' },
         ],
@@ -283,13 +285,13 @@ const MINIMAL_FALLBACK_SITE_CONFIG: SiteConfig = {
     ],
   },
   home: {
-    kickerItems: ['Open AST Vector Engine', '100% Offline Pure SVG'],
-    heroHeadline: 'Open AST Vector Cartridge Portal',
+    kickerItems: ['Lumina Vector Engine', '100% Offline Pure SVG'],
+    heroHeadline: 'Lumina Open Cartridge Portal',
     heroLeadTemplate: 'Pre-loaded with {totalPlayable} interactive offline cartridges.',
-    heroCtas: [{ label: 'Launch Vector Player', path: 'media-player', variant: 'primary' }],
+    heroCtas: [{ label: 'Launch Lumina Player', path: 'media-player', variant: 'primary' }],
     heroSecondaryLinks: [],
     stage: {
-      subtitleTemplate: 'Live Engine · {totalPlayable} Cartridges',
+      subtitleTemplate: 'Live Lumina Stage · {totalPlayable} Cartridges',
       title: 'Interactive Pure-SVG Stage',
       featuredIds: ['welcome'],
       packTabs: [{ id: 'featured', labelTemplate: 'Featured' }],

@@ -12,6 +12,7 @@
 import { getSharedRenderBoundary, type RenderMode } from './sharedRenderBoundary';
 import type { EverymanBios } from './everymanBios';
 import { getAllCartridges } from '../services/cartridgeStore';
+import { getSiteConfig } from '../services/siteConfigStore';
 import { setBslEnabled, getBslEnabled } from '../services/bslGlobalStore';
 import { setSoundEnabled, isSoundEnabled } from '../services/soundHaptics';
 import { getBaseUrl } from '../utils/url';
@@ -524,7 +525,7 @@ export function getSiteManifest(surfaceId?: string): NanoSiteManifest {
   return {
     schemaVersion: 'stj-nano-site/1.0',
     site: {
-      name: "St Joseph's Curriculum Portal",
+      name: getSiteConfig().brand.fullName || 'Lumina Open Cartridge Portal',
       version: '1.0.0',
       currentRoute,
       routes: VALID_ROUTES,

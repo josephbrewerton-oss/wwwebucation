@@ -673,7 +673,7 @@ export function getQuestionForRoute(
 // Generates compact, token-efficient Lisp AST for Edge-AI / Gemini Nano
 // -------------------------------------------------------------
 export function exportCurriculumMeshToSExpr(): string {
-  let ast = `;; St Joseph's Curriculum Ontology Mesh AST\n;; Format: S-Expression Lisp-compatible AST\n(:curriculum-mesh\n  :version "3.0.0"\n  :total-nodes ${ALL_CURRICULUM_ROUTES.length}\n  :stages (\n`;
+  let ast = `;; Lumina Curriculum Ontology Mesh AST\n;; Format: S-Expression Lisp-compatible AST\n(:curriculum-mesh\n  :version "3.0.0"\n  :total-nodes ${ALL_CURRICULUM_ROUTES.length}\n  :stages (\n`;
 
   const stages = Object.values(OAK_CURRICULUM_CATALOGUE);
   for (const st of stages) {
@@ -716,7 +716,7 @@ export function exportCurriculumMeshToJSON(): object {
   return {
     "@context": "https://schema.org",
     "@type": "EducationalOccupationalProgram",
-    "name": "St Joseph's Curriculum Mesh",
+    "name": "Lumina Curriculum Mesh",
     "version": "3.0.0",
     "totalRoutes": ALL_CURRICULUM_ROUTES.length,
     "routes": ALL_CURRICULUM_ROUTES.map((r) => ({

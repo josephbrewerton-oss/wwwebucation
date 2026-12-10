@@ -16,7 +16,7 @@ export function renderNotFoundPage(): HTMLElement {
         Return to Home &rarr;
       </a>
       <a href="${base}player" style="padding: 10px 20px; background: #0f172a; color: #fff; border-radius: 8px; font-weight: 700; text-decoration: none;">
-        Launch Interactive Player &rarr;
+        Launch Lumina Player &rarr;
       </a>
     </div>
   `;

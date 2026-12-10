@@ -168,7 +168,7 @@ export async function initCustomSignsIntoLexicon(): Promise<number> {
 export async function exportCustomSignsAst(): Promise<string> {
   const customSigns = await loadCustomBslSigns();
   return serializeLexiconToAst(customSigns, {
-    title: "St Joseph's Custom Authored BSL Signs",
+    title: 'Custom Authored BSL Signs',
     version: '1.0.0',
     standard: 'BANZSL-CUSTOM',
   });

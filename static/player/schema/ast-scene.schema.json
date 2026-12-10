@@ -1,6 +1,6 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
-  "$id": "https://stjosephs.sch.uk/schemas/ast-scene-v1.json",
+  "$id": "https://wwwebucation.org/schemas/ast-scene-v1.json",
   "title": "ASTSceneDefinition",
   "description": "Standardized Minimal AST Vector Motion Scene Specification",
   "type": "object",

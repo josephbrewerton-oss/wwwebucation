@@ -1,6 +1,15 @@
 import { getBaseUrl } from '../utils/url';
+import { getSiteConfig } from '../services/siteConfigStore';
+
+function escapeHtml(s: string): string {
+  return String(s || '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c] || c));
+}
+
 export function renderChildSafetyPage(): HTMLElement {
   const base = getBaseUrl();
+  const brand = getSiteConfig().brand;
+  const portalFullName = escapeHtml(brand.fullName || 'Open Cartridge Portal');
+  const portalShortName = escapeHtml(brand.shortName || 'Portal');
   const container = document.createElement('div');
   container.className = 'child-safety-page-stage';
   container.style.cssText = 'max-width: 960px; margin: 0 auto; padding: 2.5rem 1.5rem 4rem; color: #1e293b;';
@@ -15,7 +24,7 @@ export function renderChildSafetyPage(): HTMLElement {
         Our Child Safety &amp; Safeguarding Guarantee
       </h1>
       <p style="font-size: 1.1rem; color: #a7f3d0; margin: 0; line-height: 1.6; max-width: 780px;">
-        St Joseph's Curriculum Portal is engineered as a safe, private sanctuary for young learners (ages 5–16). 
+        ${portalFullName} is engineered as a safe, private sanctuary for young learners (ages 5–16). 
         Every AI interaction, curriculum challenge, and diagnostic operates under zero-tolerance child safeguarding controls in accordance with KCSIE.
       </p>
     </div>
@@ -40,7 +49,7 @@ export function renderChildSafetyPage(): HTMLElement {
 
     <!-- Back to Home -->
     <div style="text-align: center; padding-top: 1.5rem; border-top: 1px solid #e2e8f0;">
-      <a href="${base}" style="color: #0284c7; font-weight: 700; text-decoration: none;">&larr; Back to St Joseph's Portal</a>
+      <a href="${base}" style="color: #0284c7; font-weight: 700; text-decoration: none;">&larr; Back to ${portalShortName}</a>
     </div>
   `;
 

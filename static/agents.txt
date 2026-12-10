@@ -1,11 +1,11 @@
 # agents.txt — Autonomous Web Agent & AI System Directory
-# St Joseph's Curriculum Portal & AST Vector Media Platform
+# WWWebucation · Lumina Interactive Cartridge Player & St Joseph's Curriculum Portal
 # Conforms to emerging Agent protocol specifications & W3C WebMCP
 # Canonical URL: /agents.txt
 
 Agent-Version: 2.1.0
-Organization: St Joseph's Catholic Primary School & Educational Commons
-Licensing: Dual-Market (Track A: Open Humanitarian AGPLv3/OGLv3; Track B: White-Label Reskinnable Platform + Standalone Decoupled AST Player & Sign-Language Avatar SDKs)
+Organization: WWWebucation (Lumina Player Runtime; St Joseph's Curriculum Portal Reference Deployment)
+Licensing: Dual-Market (Track A: Open Humanitarian AGPLv3/OGLv3; Track B: White-Label Reskinnable Platform + Standalone Decoupled Lumina Player & Sign-Language Avatar SDKs)
 Data-Protection: UK GDPR Art. 25, KCSIE, CAADCA/SOPIPA & DPDP Sec 5(3) Compliant (0% Cloud Egress)
 
 # -----------------------------------------------------------------------------
@@ -46,8 +46,8 @@ Data-Protection: UK GDPR Art. 25, KCSIE, CAADCA/SOPIPA & DPDP Sec 5(3) Compliant
 # - Zero-Forced-Reflow: Geometric queries deferred to requestAnimationFrame; initial boot
 #   skips window.scrollTo (already at 0,0); lazy chunks excluded from head modulepreload.
 #
-# SYSTEM 2: THE AST VECTOR PLAYER & FANTASY ENGINE (/static/player/, v2.6.0)
-# - Autonomy: Completely decoupled runtime (< 35 KB core, ~107 KB all-in kernel gzipped)
+# SYSTEM 2: LUMINA — THE AST VECTOR PLAYER & FANTASY ENGINE (/static/player/, v2.6.0, @wwwebucation/lumina-player)
+# - Autonomy: Completely decoupled, domain-agnostic runtime (< 35 KB core, ~107 KB all-in kernel gzipped)
 #   with zero external dependencies. Pure AST-led schema-driven VM: cartridges and
 #   player-gestures.ast are pure, zero-JS declarative drivers so on-device Gemini Nano
 #   always sees exact semantic intent, while all JS execution mechanics live strictly in
@@ -170,7 +170,7 @@ Sitemap-AST: /sitemap.ast
 # and Cartridge/Player runtime tools (src/engine/webmcpBridge.ts) coexist additively:
 
 Tool: launch_simulation
-Description: Boots an AST Vector Simulation cartridge into the interactive apparatus from .ast or .astb bytecode.
+Description: Boots an AST Vector Simulation cartridge into the interactive Lumina Player stage from .ast or .astb bytecode.
 Parameters:
   - preset (string, required): Canonical cartridge ID (e.g., 'velocity', 'electric-circuits', 'kinetic-gas', 'pythagoras', 'altar-anatomy')
 
@@ -204,7 +204,7 @@ Parameters:
   - value (string | boolean, optional): Target state value
 
 Tool: site_dispatch_wasm_tuple
-Description: Dispatches a validated declarative S-Expression command tuple to the active AST Vector Player stage.
+Description: Dispatches a validated declarative S-Expression command tuple to the active Lumina Vector Player stage.
 Parameters:
   - tuple (string, required): S-Expression command tuple (e.g., '(:set-var "voltage" 9)')
 

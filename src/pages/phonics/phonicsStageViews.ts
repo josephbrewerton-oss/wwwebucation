@@ -727,9 +727,9 @@ export function renderStage5MiniBooks(state: PhonicsStudioState): string {
       <section aria-label="Stage 5: Decodable Vector Mini-Books" class="space-y-6">
         <div class="flex flex-wrap items-end justify-between gap-3">
           <div>
-            <h2 class="text-xl font-bold text-slate-900 dark:text-white">Stage 5. Illustrated Decodable Mini-Books (Vector Player)</h2>
+            <h2 class="text-xl font-bold text-slate-900 dark:text-white">Stage 5. Illustrated Decodable Mini-Books (Lumina Player)</h2>
             <p class="text-sm text-slate-600 dark:text-slate-400 mt-0.5">
-              Every book is a native AST Vector Player cartridge with custom illustrations, toggleable DfE sound buttons, tap-any-word sound-out, smartboard ink, and BSL signing.
+              Every book is a native Lumina cartridge with custom illustrations, toggleable DfE sound buttons, tap-any-word sound-out, smartboard ink, and BSL signing.
             </p>
           </div>
         </div>
@@ -762,7 +762,7 @@ export function renderStage5MiniBooks(state: PhonicsStudioState): string {
                   <a
                     href="${base}player?preset=${encodeURIComponent(book.cartridgeId)}"
                     class="w-full px-4 py-3 min-h-[46px] rounded-xl bg-sky-600 hover:bg-sky-700 text-white font-bold text-sm transition-colors text-center inline-flex items-center justify-center gap-1.5 whitespace-nowrap">
-                    <span>📖 Open in Vector Player</span>
+                    <span>📖 Open in Lumina</span>
                     <span aria-hidden="true">&rarr;</span>
                   </a>
                   <button

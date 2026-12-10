@@ -314,7 +314,7 @@
         // Custom remote control commands sent from OBS Studio or Stream Deck
         case 'CustomEvent':
         case 'VendorEvent':
-          if (data.vendorName === 'StJosephsCurriculum' || data.type === 'PLAYER_COMMAND') {
+          if (data.vendorName === 'LuminaPlayer' || data.vendorName === 'Lumina' || data.type === 'PLAYER_COMMAND') {
             this.emit('remoteCommand', data.command || data.action, data.payload);
           }
           break;

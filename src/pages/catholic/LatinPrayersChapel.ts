@@ -288,7 +288,7 @@ export function renderLatinPrayersChapel(baseArg?: string): HTMLElement {
                 class="btn-open-folio"
                 data-folio="${folio}"
                 style="padding:5px 10px; border-radius:6px; border:1px solid ${isCurrent ? '#ca8a04' : '#cbd5e1'}; background:${isCurrent ? '#ca8a04' : '#f8fafc'}; color:${isCurrent ? '#ffffff' : '#0f172a'}; font-size:0.75rem; font-weight:700; cursor:pointer; white-space:nowrap;">
-                ${isCurrent ? 'Viewing Folio' : 'Open in Player'}
+                ${isCurrent ? 'Viewing Folio' : 'Open in Lumina'}
               </button>
 
               <button

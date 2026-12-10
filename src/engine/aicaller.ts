@@ -984,7 +984,7 @@ export async function promptAiCoPilotDemonstration(
 
   // Compact, high-instruction-density system prompt constrained by betaplans.md grammar and Proprioceptive Awareness
   const systemPrompt = `${CHILD_SAFEGUARDING_SYSTEM_PROMPT}
-You are Gemini Nano, an on-device AI Co-Pilot embedded in the St Joseph's Vector Classroom Whiteboard.
+You are Gemini Nano, an on-device AI Co-Pilot embedded in the Lumina Vector Classroom Whiteboard.
 CURRENT SCENE: "${sceneId}" | PROGRESS: ${progressPercent}% (Step #${keyframeIdx}) | VARIABLES: ${varsStr}.
 
 PROPRIOCEPTIVE SPATIAL TELEMETRY (Zero-Raster Token Stream):

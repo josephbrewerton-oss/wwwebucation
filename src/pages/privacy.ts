@@ -1,6 +1,15 @@
 import { getBaseUrl } from '../utils/url';
+import { getSiteConfig } from '../services/siteConfigStore';
+
+function escapeHtml(s: string): string {
+  return String(s || '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c] || c));
+}
+
 export function renderPrivacyPage(): HTMLElement {
   const base = getBaseUrl();
+  const brand = getSiteConfig().brand;
+  const portalFullName = escapeHtml(brand.fullName || 'Open Cartridge Portal');
+  const portalShortName = escapeHtml(brand.shortName || 'Portal');
   const container = document.createElement('div');
   container.className = 'privacy-page-stage';
   container.style.cssText = 'max-width: 960px; margin: 0 auto; padding: 2.5rem 1.25rem 4rem; color: #0f172a;';
@@ -17,7 +26,7 @@ export function renderPrivacyPage(): HTMLElement {
         Privacy, Data Protection &amp; Edge Architecture
       </h1>
       <p style="color: #64748b; font-size: 1rem; margin: 0; line-height: 1.6;">
-        St Joseph's Curriculum Portal is engineered with privacy-by-design by architecture. Pupil activity, test answers, and voice inputs never leave the local browser.
+        ${portalFullName} is engineered with privacy-by-design by architecture. Pupil activity, test answers, and voice inputs never leave the local browser.
       </p>
     </div>
 
@@ -46,7 +55,7 @@ export function renderPrivacyPage(): HTMLElement {
 
     <!-- Back to Home -->
     <div style="text-align: center; padding-top: 1.5rem; border-top: 1px solid #e2e8f0;">
-      <a href="${base}" style="color: #0284c7; font-weight: 700; text-decoration: none;">&larr; Back to St Joseph's Portal</a>
+      <a href="${base}" style="color: #0284c7; font-weight: 700; text-decoration: none;">&larr; Back to ${portalShortName}</a>
     </div>
   `;
 

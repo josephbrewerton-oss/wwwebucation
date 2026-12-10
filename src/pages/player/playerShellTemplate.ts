@@ -12,6 +12,7 @@ import {
   formatShortHash,
   CURRICULUM_AUTHORITY_NAME,
 } from '../../utils/cartridgeIntegrity';
+import { getSiteConfig } from '../../services/siteConfigStore';
 import {
   CORE_PLAYABLE_LABS,
   HIDDEN_EXTRAS_COUNT,
@@ -55,13 +56,14 @@ export function renderPlayerShellHtml(params: PlayerShellTemplateParams): string
   const safePlayerSrc = isStageOpen
     ? escapeHtml(buildPlayerSrc(base, activePreset, bslActive, initialExternalSrc))
     : 'about:blank';
+  const brandAuthority = getSiteConfig().brand.authorityName || 'Verified Curriculum';
   const initialRecord = getRegisteredRecord(activePreset);
   const initialSealCode = initialRecord?.seal ? initialRecord.seal.slice(0, 6) : '';
   const initialSealLabel = initialRecord
-    ? `🛡️ St Joseph's Curriculum • ${initialSealCode}`
+    ? `🛡️ ${brandAuthority} • ${initialSealCode}`
     : '◈ Custom / External';
   const initialSealTitle = initialRecord
-    ? `Verified St Joseph's Curriculum Cartridge (${initialRecord.title}) • Authority: ${CURRICULUM_AUTHORITY_NAME} • Seal: ${formatShortHash(initialRecord.seal)} — Click to view SHA-256 digests`
+    ? `Verified ${brandAuthority} Cartridge (${initialRecord.title}) • Authority: ${CURRICULUM_AUTHORITY_NAME} • Seal: ${formatShortHash(initialRecord.seal)} — Click to view SHA-256 digests`
     : 'Custom, imported, or documentation cartridge — Click to inspect SHA-256 provenance';
 
   return `
@@ -109,6 +111,9 @@ export function renderPlayerShellHtml(params: PlayerShellTemplateParams): string
           </button>
           <div style="min-width:0;">
             <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
+              <span title="Running on the Lumina Interactive Vector Cartridge Player" style="font-size:0.66rem; font-weight:800; padding:2px 7px; border-radius:4px; background:rgba(14,165,233,0.18); color:#7dd3fc; border:1px solid rgba(56,189,248,0.45); letter-spacing:0.06em; text-transform:uppercase; white-space:nowrap;">
+                ✦ LUMINA
+              </span>
               <span id="player-active-stage-badge" style="font-size:0.7rem; font-weight:800; padding:2px 7px; border-radius:9999px; background:#0369a1; color:#ffffff; letter-spacing:0.04em; white-space:nowrap;">
                 ${safeStage}
               </span>
@@ -226,7 +231,7 @@ export function renderPlayerShellHtml(params: PlayerShellTemplateParams): string
           src="${safePlayerSrc}"
           style="width:100%; height:100%; border:none; display:block;"
           allow="autoplay; fullscreen"
-          title="AST Interactive Vector Stage">
+          title="Lumina Interactive Vector Stage">
         </iframe>
         <div id="player-drop-overlay" style="display:none; position:absolute; inset:0; background:rgba(15,23,42,0.88); border:3px dashed #38bdf8; pointer-events:none; align-items:center; justify-content:center; flex-direction:column; gap:8px; color:#f8fafc; text-align:center; padding:24px; z-index:20;">
           <div style="font-size:1.15rem; font-weight:800;">📥 Drop Any Lab or Teaching Object</div>
@@ -243,8 +248,8 @@ export function renderPlayerShellHtml(params: PlayerShellTemplateParams): string
       <div style="display:flex; align-items:center; gap:8px;">
         <span style="font-size:1.3rem;">✝️</span>
         <div>
-          <span style="font-size:0.86rem; color:#fde047; font-weight:800;">St Joseph's Catholic Sanctuary:</span>
-          <span style="font-size:0.82rem; color:#cbd5e1; margin-left:4px;">This simulation is part of our Catholic faith formation and sacred liturgical curriculum.</span>
+          <span style="font-size:0.86rem; color:#fde047; font-weight:800;">Catholic Sanctuary Pack:</span>
+          <span style="font-size:0.82rem; color:#cbd5e1; margin-left:4px;">This simulation is part of the pre-loaded Catholic faith formation and sacred liturgical curriculum pack.</span>
         </div>
       </div>
       <a href="${safeBase}catholic-life?tab=altar-anatomy" style="padding:5px 12px; border-radius:6px; background:#ca8a04; color:#ffffff; text-decoration:none; font-weight:700; font-size:0.78rem;">
@@ -256,7 +261,10 @@ export function renderPlayerShellHtml(params: PlayerShellTemplateParams): string
     <section id="labs-catalog-section" style="display:${isStageOpen ? 'none' : 'block'}; background:#ffffff; border:1px solid #e2e8f0; border-radius:14px; padding:1.35rem; margin-bottom:1.75rem; box-shadow:0 4px 18px rgba(15,23,42,0.04);">
       <div style="display:flex; justify-content:space-between; align-items:flex-end; flex-wrap:wrap; gap:12px; margin-bottom:14px;">
         <div>
-          <h1 style="margin:0; font-size:1.35rem; font-weight:800; color:#0f172a; letter-spacing:-0.01em;">Interactive Labs &amp; Lessons</h1>
+          <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+            <h1 style="margin:0; font-size:1.35rem; font-weight:800; color:#0f172a; letter-spacing:-0.01em;">Interactive Labs &amp; Lessons</h1>
+            <span style="font-size:0.7rem; font-weight:800; padding:2px 8px; border-radius:9999px; background:#f0f9ff; color:#0369a1; border:1px solid #bae6fd; white-space:nowrap;">✦ Powered by Lumina</span>
+          </div>
           <p id="catalog-results-summary" style="margin:3px 0 0; font-size:0.82rem; color:#64748b; font-variant-numeric:tabular-nums;">
             Select any verified cartridge to launch the interactive stage
           </p>

@@ -103,7 +103,7 @@ export function serializeDatasetToCartridge(metadata: {
   const itemTag = metadata.itemTag || 'entry';
   const header = [
     `;; =============================================================================`,
-    `;; St Joseph's Curriculum Portal — Canonical AST Curriculum Cartridge`,
+    `;; Lumina — Canonical AST Curriculum Cartridge`,
     `;; Cartridge ID: ${metadata.id} | Category: ${metadata.category}`,
     `;; Title: ${metadata.title}`,
     `;; Zero-Cloud Invariant: 100% Client-Side Decoupled Knowledge Substrate`,

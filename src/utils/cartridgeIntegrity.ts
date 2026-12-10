@@ -1,14 +1,14 @@
 // src/utils/cartridgeIntegrity.ts
 /**
- * St Joseph's Curriculum Authority — Cartridge Integrity & Cryptographic Verifier
+ * Lumina — Cartridge Integrity & Cryptographic Verifier
  * 
  * Verifies that vector simulation cartridges (.ast, .svg, and compiled .astb) match
- * the authoritative cryptographic hashes signed by St Joseph's Catholic Primary School.
+ * the authoritative cryptographic hashes signed by the active curriculum registry.
  * 
  * Invariants:
  * - 0% external crypto dependencies: uses native browser crypto.subtle (or Node crypto in tests).
  * - Real-time tamper detection: immediate visual alert if a cartridge has been altered.
- * - Authenticity badge: "Native to St Joseph's Curriculum" rendered with certified authority seal.
+ * - Authenticity badge: verified status rendered with the active registry's certified authority seal.
  */
 
 import {
@@ -80,7 +80,7 @@ export async function computeSha256(data: string | ArrayBuffer | Uint8Array): Pr
 }
 
 /**
- * Computes the deterministic St Joseph's Curriculum Authority seal
+ * Computes the deterministic Curriculum Authority seal
  */
 export async function computeAuthoritySeal(id: string, astHash: string, svgHash: string): Promise<string> {
   const payload = `${id}:${astHash}:${svgHash}:${CURRICULUM_AUTHORITY_NAME}:${AUTHORITY_SEAL_SALT}`;
@@ -96,7 +96,7 @@ export function formatShortHash(hash: string, length = 12): string {
 }
 
 /**
- * Quickly checks if a cartridge ID is registered in the official St Joseph's Curriculum Registry
+ * Quickly checks if a cartridge ID is registered in the active Curriculum Registry
  */
 export function isNativeCartridge(id: string): boolean {
   return isOfficialNativeCartridge(id);
@@ -154,8 +154,8 @@ export async function verifyCartridgeIntegrity(
       authority: 'Third-Party / Community Author',
       tier: 'community',
       badgeText: 'Community Cartridge',
-      badgeTooltip: 'External or user-authored cartridge. Not part of the official St Joseph\'s Catholic School curriculum registry.',
-      details: 'Cartridge is not signed by St Joseph\'s Curriculum Authority.',
+      badgeTooltip: 'External or user-authored cartridge. Not part of the registered curriculum checksum registry.',
+      details: 'Cartridge is not signed by the active curriculum registry authority.',
     };
   }
 
@@ -227,7 +227,7 @@ export async function verifyCartridgeIntegrity(
     authority: CURRICULUM_AUTHORITY_NAME,
     seal: record.seal,
     tier: 'native',
-    badgeText: "Native to St Joseph's Curriculum",
+    badgeText: 'Verified Curriculum Cartridge',
     badgeTooltip: `Cryptographically verified official cartridge (${record.title}). Signed by ${CURRICULUM_AUTHORITY_NAME} with SHA-256 seal ${record.seal.substring(0, 16)}...`,
     details: `Official certified curriculum cartridge. SHA-256: ${record.astSha256}`,
   };

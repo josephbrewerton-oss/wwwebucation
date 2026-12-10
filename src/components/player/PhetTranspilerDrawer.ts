@@ -567,7 +567,7 @@ export function renderPhetTranspilerDrawer(props: PhetTranspilerDrawerProps): HT
           synthesisMode: 'builtin-model',
           fidelityTier: 'high',
           licenseAttribution:
-            'Original St Joseph’s Curriculum Portal built-in science lab (zero third-party code or artwork).',
+            'Original Lumina built-in science lab (zero third-party code or artwork).',
         },
         svgMarkup: svg,
         astSource: ast,

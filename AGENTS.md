@@ -1,6 +1,10 @@
-# St Joseph's Curriculum Portal — AI Agent Context & Rules
+# WWWebucation · Lumina Player & St Joseph's Curriculum Portal — AI Agent Context & Rules
 
 ## Project Architecture
+- **Three-Layer Identity (Brand & Portability Separation)**:
+  - **WWWebucation**: Umbrella domain and open educational platform engineering.
+  - **Lumina** (`static/player/`, `@wwwebucation/lumina-player`): The standalone, domain-agnostic interactive cartridge player/runtime (`.ast` + `.svg` / `.astb`) that works on any domain, LMS iframe, or air-gapped HTML bundle.
+  - **St Joseph's Curriculum Portal**: Hosted portal, UK National Curriculum, and Catholic Sanctuary content deployment running on top of Lumina (Reference Deployment #1).
 - **Deployment Mission Mandate (Developing World, Low-Connectivity Areas, Schools & Prisons)**:
   - This platform is engineered for **developing-world classrooms, rural/low-connectivity areas, bandwidth-constrained schools, and air-gapped environments such as prisons**.
   - **Zero Unnecessary Web Resources on Initial Download**: NEVER load external CDNs, third-party fonts, analytics, video streams, heavy framework runtimes, or non-essential assets on initial page load. Every byte in the initial download must be strictly necessary to boot (< 20 KB gzipped critical SPA shell).
@@ -11,7 +15,7 @@
     - *Player Engine + Gesture VM + BSL Interpreter*: **~223 KB total gzipped** (`122.4 KB` engine + `31.3 KB` gesture VM + `2.0 KB` `player-gestures.ast` + `~64 KB` vector BSL avatar & lexicon; 0 KB external audio/video) vs. `150–300 MB` per 30-min streamed BSL video lesson (**~99.97% smaller**).
     - *Entire Platform Cached Once (~585 KB gzipped total) -> **0 bytes/session ongoing online use***: Eliminates recurring mobile-data / satellite / WAN bandwidth (saving **50–150 GB/month per 30-student classroom** and enabling 100% air-gapped prison and rural school operation).
 - **Framework**: High-performance client-side Single Page Application (SPA) powered by **Vite `^8.3.6`** (Rolldown / esbuild `^0.28.1`), **TypeScript `^5.6.3` (Native Web Standards / Zero React)**, and a lightweight native micro-router (`src/router.ts`).
-- **Discrete Subsystems (0-Dependency Developing-World Teaching Aid)**: The Host Portal SPA (`src/`), AST Vector Player Engine & Gesture VM (`static/player/`, v2.6.0), and Procedural BSL/Makaton In-Vision Avatar (`src/components/NativeBslInterpreter.ts` + `static/lexicons/bsl-signs.ast`) are strictly decoupled architectural parts communicating via `postMessage` and reactive stores (`bslGlobalStore`).
+- **Discrete Subsystems (0-Dependency Developing-World Teaching Aid)**: The Host Portal SPA (`src/`), **Lumina** AST Vector Player Engine & Gesture VM (`static/player/`, v2.6.0), and Procedural BSL/Makaton In-Vision Avatar (`src/components/NativeBslInterpreter.ts` + `static/lexicons/bsl-signs.ast`) are strictly decoupled architectural parts communicating via `postMessage` and reactive stores (`bslGlobalStore`).
 - **Persistent App Shell**: The Universal Translator Bar, Persistent Navbar, and Footer are permanently mounted in `src/components/PersistentAppShell.ts` as `<app-shell>`. Route navigation occurs in-memory inside `#ast-persistent-viewport` via `#page-outlet`.
 - **Styling**: Tailwind CSS & scoped CSS without heavy framework overrides. `html { scrollbar-gutter: stable; }` must be preserved to prevent Cumulative Layout Shift (CLS).
 - **Static Assets**: Located in `static/` (served at `/` via Vite's `publicDir: 'static'`).
@@ -30,9 +34,9 @@
   - `npm run test:swf` (25-simulation SWF-to-AST transpiler & AVM1 runtime harness)
   - `npx tsx scripts/test-swf-ruffle-parity.ts` (8-suite general-purpose AVM1/AVM2, audio, visual FX, media-input bus, and preloader parity checks)
 
-## AST Vector Player & Zero-Bloat Fantasy Engine
+## Lumina Player (AST Vector Runtime & Zero-Bloat Fantasy Engine)
 - **Decoupled Engine Core**: Located in `static/player/` (`ast-engine.js`, `ast-registry.js`, `ast-state-hex.js`, `site-gestures.js`, `player-gestures.ast`, `ast-lazy-loader.js`, `ast-phet-bridge.js`, `ast-compiler.js`, `ast-webrtc-bus.js`, `obs-controller.js`, `player-ui.js`).
-- **Zero-Bloat Invariant**: Initial SPA boot bundle < 20 KB gzipped (verified ~16.3 kB JS + ~5.9 kB CSS). Core AST Player kernel (`static/player/ast-engine.js`) with embedded sub-stepped physics, `:scope` plotter, `:ledger`, & profiler is ~107 KB gzipped with 0 external runtime dependencies, sub-15 ms cold start, and < 8 MB RAM footprint.
+- **Zero-Bloat Invariant**: Initial SPA boot bundle < 20 KB gzipped (verified ~16.3 kB JS + ~5.9 kB CSS). Core Lumina Player kernel (`static/player/ast-engine.js`) with embedded sub-stepped physics, `:scope` plotter, `:ledger`, & profiler is ~107 KB gzipped with 0 external runtime dependencies, sub-15 ms cold start, and < 8 MB RAM footprint.
 - **WASM Linear Memory Contract**:
   - Operates within a strictly fixed 7-page (448 KB) WASM linear memory pool (`docs/WASM_ARCHITECTURE_CONTRACT.md`).
   - Zero dynamic heap allocation (`new Object`, closures, array spreads) during hot 60 FPS animation/physics loops.

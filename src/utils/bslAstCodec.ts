@@ -235,7 +235,7 @@ export function serializeLexiconToAst(
 ): string {
   const version = metadata.version || '1.0.0';
   const standard = metadata.standard || 'BANZSL';
-  const title = metadata.title || "St Joseph's BSL Curriculum Lexicon";
+  const title = metadata.title || 'Lumina BSL Curriculum Lexicon';
 
   // Deduplicate by canonical sign word in case an alias-indexed dictionary is passed
   const uniqueSigns = new Map<string, BslSign>();
@@ -247,7 +247,7 @@ export function serializeLexiconToAst(
 
   const header = [
     `;; =============================================================================`,
-    `;; St Joseph's Curriculum Portal — British Sign Language (BSL) AST Lexicon`,
+    `;; Lumina — British Sign Language (BSL) AST Lexicon`,
     `;; Canonical Procedural 3D Kinematic S-Expression Corpus (Phase 1)`,
     `;; Zero-Video Invariant: Ultra-compact mathematical representations of sign trajectories`,
     `;; =============================================================================`,

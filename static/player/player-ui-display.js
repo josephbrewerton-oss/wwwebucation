@@ -663,7 +663,7 @@
           }
         });
 
-        pip.document.title = `📺 ${document.title || 'AST Vector Player'} (PiP)`;
+        pip.document.title = `📺 ${document.title || 'Lumina Player'} (PiP)`;
         pip.document.body.style.margin = '0';
         pip.document.body.style.padding = '0';
         pip.document.body.style.background = '#090d16';

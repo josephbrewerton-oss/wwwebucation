@@ -11,12 +11,17 @@
  */
 
 export function exportAirgapHtmlBundle(presetId: string, presetTitle: string): void {
+  const safeTitle = String(presetTitle || presetId || 'Interactive Cartridge')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
   const htmlContent = `<!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>St. Joseph's AST Offline Lesson: ${presetTitle}</title>
+  <title>Lumina Offline Cartridge: ${safeTitle}</title>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; }
     body {
@@ -86,8 +91,8 @@ export function exportAirgapHtmlBundle(presetId: string, presetTitle: string): v
 <body>
   <header>
     <div>
-      <h1 style="font-size: 1.05rem; font-weight: 800;">${presetTitle}</h1>
-      <span style="font-size: 0.75rem; color: #94a3b8;">St. Joseph's Curriculum Portal &bull; Standalone AST Vector Engine</span>
+      <h1 style="font-size: 1.05rem; font-weight: 800;">${safeTitle}</h1>
+      <span style="font-size: 0.75rem; color: #94a3b8;">Lumina Interactive Vector Player &bull; Standalone Air-Gapped Cartridge</span>
     </div>
     <span class="badge">100% AIR-GAPPED &bull; ZERO NETWORK</span>
   </header>
@@ -169,7 +174,7 @@ export function exportAirgapHtmlBundle(presetId: string, presetTitle: string): v
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;
-  a.download = `stj-offline-ast-lesson-${presetId}.html`;
+  a.download = `lumina-offline-${presetId}.html`;
   a.click();
   URL.revokeObjectURL(url);
 }

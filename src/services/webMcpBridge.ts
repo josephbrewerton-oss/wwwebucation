@@ -109,7 +109,7 @@ export async function registerWebMcpTools(navigator?: NavigateFunction): Promise
       name: 'catholic_catechism_search',
       title: 'Catholic Catechism & Liturgy Search',
       description:
-        "Query St Joseph's Roman Rite liturgical repository, including Holy Water (Aqua Benedicta), Thurifer & Incense rubrics, Altar anatomy, Holy Oils, and Sanctuary pilgrim stations.",
+        'Query the Roman Rite liturgical repository, including Holy Water (Aqua Benedicta), Thurifer & Incense rubrics, Altar anatomy, Holy Oils, and Sanctuary pilgrim stations.',
       annotations: { readOnlyHint: true },
       inputSchema: {
         type: 'object',
@@ -321,7 +321,7 @@ export async function registerWebMcpTools(navigator?: NavigateFunction): Promise
     // 1b. Unified Offline Curriculum Search Tool (All 83 Cartridges, Practice Arena, GCSE Revision, MFL, Catholic Life)
     {
       name: 'portal_curriculum_search',
-      title: 'Search Entire St Joseph’s Curriculum Portal Offline',
+      title: 'Search Entire Curriculum Portal Offline',
       description:
         'Search across all 83+ AST interactive cartridges, 587+ Practice Arena diagnostic questions, GCSE 6-mark exam questions & flashcards, Spanish/French/Latin MFL phrases/phonics/verbs/etymology, and Catholic Life / Latin Mass prayers.',
       annotations: { readOnlyHint: true },
@@ -370,7 +370,7 @@ export async function registerWebMcpTools(navigator?: NavigateFunction): Promise
       name: 'navigate_portal',
       title: 'Navigate Portal Viewport',
       description:
-        "Seamlessly navigate the user's viewport inside St Joseph's Curriculum Portal without reloading the page.",
+        "Seamlessly navigate the user's viewport inside the curriculum portal without reloading the page.",
       annotations: { readOnlyHint: false },
       inputSchema: {
         type: 'object',
@@ -601,7 +601,7 @@ export async function registerWebMcpTools(navigator?: NavigateFunction): Promise
   // Dispatch custom window event so UI indicators can update
   if (typeof window !== 'undefined') {
     window.dispatchEvent(
-      new CustomEvent('stjosephs_webmcp_ready', {
+      new CustomEvent('lumina_webmcp_ready', {
         detail: {
           supported: true,
           tools: state.registeredTools,

@@ -2,6 +2,7 @@
 import { getAllProgressRecords, clearAllStudentProgress, logProgress, StudentRecord } from './dbStore';
 import { getLocalState, setLocalState, removeLocalState } from './localStateStore';
 import { clearJotterDB } from './jotter-db';
+import { getSiteConfig } from './siteConfigStore';
 
 export interface LearnerProfile {
   alias: string;
@@ -326,7 +327,8 @@ export async function exportLearnerPassportJson(): Promise<void> {
 
   const analytics = await getLearnerAnalytics();
   const exportPayload = {
-    standard: 'St Joseph UK Curriculum Offline Learning Passport',
+    standard: 'Lumina Offline Learning Passport',
+    portal: getSiteConfig().brand.fullName || 'Lumina Open Cartridge Portal',
     gdprCompliant: true,
     dataSovereignty: 'Client-Device Local Only (Zero Cloud Telemetry)',
     exportedAt: new Date().toISOString(),
@@ -532,7 +534,7 @@ export async function downloadLearnerCertificateHtml(): Promise<void> {
     </div>
 
     <div class="footer-note">
-      🔒 <strong>Privacy Assured:</strong> Generated 100% on-device by St Joseph's Offline Curriculum Portal. No student data was transmitted to external servers.
+      🔒 <strong>Privacy Assured:</strong> Generated 100% on-device by ${escapeHtml(getSiteConfig().brand.fullName || 'Lumina Open Cartridge Portal')} (Powered by Lumina). No student data was transmitted to external servers.
     </div>
   </div>
 </body>

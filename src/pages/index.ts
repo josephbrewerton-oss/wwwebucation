@@ -143,7 +143,7 @@ export function renderHomePage(): HTMLElement {
   const ctaClassFor = (variant: string) =>
     variant === 'primary' ? 'home-btn-primary' : variant === 'dark' ? 'home-btn-dark' : 'home-btn-outline';
 
-  // 2. Declarative Homepage Layout Driven by static/manifests/site-config.json
+  // 2. Declarative Homepage Layout Driven by static/manifests/site-config.ast
   container.innerHTML = `
     <!-- 1. Engine-First Hero -->
     <header class="home-hero">
@@ -197,7 +197,7 @@ export function renderHomePage(): HTMLElement {
     ` : ''}
 
     <!-- 2. Live Engine Stage with Pack Switcher -->
-    <section id="featured-simulations" class="home-stage-shell" aria-label="Live AST Vector Engine Demo">
+    <section id="featured-simulations" class="home-stage-shell" aria-label="Live Lumina Engine Demo">
       <div class="home-stage-header">
         <div>
           <div style="font-size: 0.78rem; color: #7dd3fc; font-weight: 600; margin-bottom: 2px;">
@@ -213,7 +213,7 @@ export function renderHomePage(): HTMLElement {
             + Build a Lab
           </a>
           <a id="open-full-activity" href="${esc(buildFullPlayerUrl(activeCartridge, activePreset))}" style="padding: 8px 14px; font-size: 0.82rem; background: #1e293b; color: #ffffff; border: 1px solid #334155; border-radius: 8px; text-decoration: none; font-weight: 700; white-space: nowrap;">
-            Open Full Player &nearr;
+            Open in Lumina &nearr;
           </a>
         </div>
       </div>
@@ -238,7 +238,7 @@ export function renderHomePage(): HTMLElement {
           src="about:blank"
           data-initial-src="${esc(buildStageIframeUrl(activeCartridge, activePreset))}"
           style="position: relative; z-index: 2; width: 100%; height: 500px; border: none; display: block; background: transparent;"
-          title="Live AST Vector Player Stage">
+          title="Live Lumina Player Stage">
         </iframe>
       </div>
     </section>

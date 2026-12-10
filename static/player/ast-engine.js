@@ -69,7 +69,7 @@
   <g transform="translate(400, 38)">
     <rect x="-240" y="-18" width="480" height="36" rx="18" fill="#0f172a" stroke="#38bdf8" stroke-width="1.2" stroke-opacity="0.6" />
     <circle cx="-216" cy="0" r="6" fill="#10b981" />
-    <text x="-196" y="5" fill="#f8fafc" font-size="13" font-weight="800" letter-spacing="1">AST VECTOR MOTION &amp; SIMULATION APPARATUS</text>
+    <text x="-196" y="5" fill="#f8fafc" font-size="13" font-weight="800" letter-spacing="1">LUMINA VECTOR MOTION &amp; SIMULATION ENGINE</text>
     <rect x="156" y="-10" width="66" height="20" rx="10" fill="#38bdf8" fill-opacity="0.2" stroke="#38bdf8" stroke-width="1" />
     <text x="189" y="4" fill="#38bdf8" font-size="10" font-weight="900" text-anchor="middle">v2.6.0</text>
   </g>
@@ -122,13 +122,13 @@
   </g>
 </svg>`;
 
-  const AST_BUILTIN_WELCOME_AST = `(:scene :id "welcome" :type "Sim" :title "Welcome to AST Vector Player & Educational Simulator" :stage "PORTAL APPARATUS & SIMULATOR" :duration 16.0
+  const AST_BUILTIN_WELCOME_AST = `(:scene :id "welcome" :type "Sim" :title "Welcome to Lumina — Interactive Vector Player" :stage "LUMINA RUNTIME SHOWCASE" :duration 16.0
   (:vars ((:var :name "harmonicFreq" :val 2.0 :min 0.5 :max 6.0 :step 0.5 :label "Harmonic Resonance") (:var :name "waveAmplitude" :val 35.0 :min 10.0 :max 80.0 :step 5.0 :label "Wave Amplitude") (:var :name "pulseSpeed" :val 1.0 :min 0.2 :max 3.0 :step 0.2 :label "Time Dilation Clock")))
   (:inputs ((:slider :var "harmonicFreq" :label "Harmonic Frequency" :min 0.5 :max 6.0 :step 0.5) (:slider :var "waveAmplitude" :label "Signal Power" :min 10.0 :max 80.0 :step 5.0) (:slider :var "pulseSpeed" :label "Timeline Warp" :min 0.2 :max 3.0 :step 0.2)))
   (:gestures ((:draggable :target "#welcome-probe" :axis "xy" :min 80 :max 720)))
-  (:subtitles ((:start 0.00 :end 0.25 :en "Welcome to AST Vector Player: An autonomous, zero-bloat educational motion and direct-manipulation simulator." :es "Bienvenido al reproductor vectorial AST: Un simulador educativo autónomo y sin sobrecarga." :la "Salve ad AST Vector Player: Machina dynamica et vectorialis ad doctrinam veram.") (:start 0.25 :end 0.55 :en "Flash-Caliber Vector Simulation: Running at 60 FPS in pure SVG DOM with zero external runtime dependencies and sub-15ms cold start." :es "Simulación vectorial calibre Flash: 60 FPS en SVG puro con cero dependencias externas y arranque sub-15ms." :la "Simulatio Vectorialis: Motus continuus ad sexaginta quadros per secundum sine oneribus externis.") (:start 0.55 :end 0.80 :en "Direct In-Stage Grabbing & Smartboard Stylus: Grab and drag interactive physics nodes or draw with Promethean and SMART pens." :es "Manipulación directa en pantalla y pizarra digital: Arrastra nodos físicos o escribe con lápiz óptico." :la "Tactus Directus et Calamus: Trahe elementa viva vel scribe cum calamo digitali super tabulam.") (:start 0.80 :end 1.00 :en "On-Device Gemini Nano AI & W3C WebMCP: Formative assessment and S-Expression logic running purely in the browser with zero cloud leakage." :es "Inteligencia artificial en el dispositivo Gemini Nano: Evaluación formativa y lógica pura sin salida a la nube." :la "Intelligentia Localis: Disciplina et responsa fidelia in machina tua conservata.")))
+  (:subtitles ((:start 0.00 :end 0.25 :en "Welcome to Lumina: An autonomous, zero-bloat interactive vector player and direct-manipulation simulator." :es "Bienvenido a Lumina: Un reproductor vectorial interactivo autónomo y sin sobrecarga." :la "Salve ad Lumina: Machina dynamica et vectorialis ad doctrinam veram.") (:start 0.25 :end 0.55 :en "Flash-Caliber Vector Simulation: Running at 60 FPS in pure SVG DOM with zero external runtime dependencies and sub-15ms cold start." :es "Simulación vectorial calibre Flash: 60 FPS en SVG puro con cero dependencias externas y arranque sub-15ms." :la "Simulatio Vectorialis: Motus continuus ad sexaginta quadros per secundum sine oneribus externis.") (:start 0.55 :end 0.80 :en "Direct In-Stage Grabbing & Smartboard Stylus: Grab and drag interactive physics nodes or draw with Promethean and SMART pens." :es "Manipulación directa en pantalla y pizarra digital: Arrastra nodos físicos o escribe con lápiz óptico." :la "Tactus Directus et Calamus: Trahe elementa viva vel scribe cum calamo digitali super tabulam.") (:start 0.80 :end 1.00 :en "On-Device Gemini Nano AI & W3C WebMCP: Formative assessment and S-Expression logic running purely in the browser with zero cloud leakage." :es "Inteligencia artificial en el dispositivo Gemini Nano: Evaluación formativa y lógica pura sin salida a la nube." :la "Intelligentia Localis: Disciplina et responsa fidelia in machina tua conservata.")))
   (:keyframes ((:t 0.00 :title "1. Autonomous Vector Engine" :rule "Zero Bloat • Native SVG DOM vector apparatus with sub-15ms cold start.") (:t 0.25 :title "2. Harmonic Frequency & Oscillations" :rule "Kinematic Resonance • 60 FPS procedural waveforms with zero video streaming.") (:t 0.55 :title "3. Direct Manipulation & Classroom Stylus" :rule "Interactive Invariants • Drag in-stage nodes or annotate directly with digital ink.") (:t 0.80 :title "4. On-Device Edge Intelligence" :rule "Zero Cloud Leakage • Local Chrome Prompt API / Gemini Nano formative tutoring.")))
-  (:interactive ((:checkpoint :t 0.60 :prompt "What architectural feature enables AST Vector Player to boot 70× faster than legacy HTML5 simulation bundles and video players?" :options ("Declarative Lisp S-Expressions & .astb Bytecode with Zero-Asset Web Audio" "External Cloud Video CDNs" "Gigabyte WebGL textures" "Heavy server-side rendering") :answer 0 :explanation "AST cartridges use micro-payload declarative S-Expressions and compiled binary bytecode (< 15 KB) with procedural Web Audio synthesis, executing in < 0.2 ms with zero cloud dependencies.")))
+  (:interactive ((:checkpoint :t 0.60 :prompt "What architectural feature enables Lumina to boot 70× faster than legacy HTML5 simulation bundles and video players?" :options ("Declarative Lisp S-Expressions & .astb Bytecode with Zero-Asset Web Audio" "External Cloud Video CDNs" "Gigabyte WebGL textures" "Heavy server-side rendering") :answer 0 :explanation "Lumina cartridges use micro-payload declarative S-Expressions and compiled binary bytecode (< 15 KB) with procedural Web Audio synthesis, executing in < 0.2 ms with zero cloud dependencies.")))
   (:bindings ((:target "#welcome-probe" :attr "cx" :expr "120 + t * 560") (:target "#welcome-probe" :attr "cy" :expr "240 + Math.sin(t * Math.PI * (vars.harmonicFreq || 2.0) * 2) * (vars.waveAmplitude || 35.0)") (:target "#welcome-energy-node" :attr "r" :expr "24 + Math.sin(t * Math.PI * 8) * 8") (:target "#welcome-energy-node" :attr "opacity" :expr "0.75 + Math.sin(t * 10) * 0.2") (:target "#welcome-sine-path" :attr "d" :expr "'M 80 ' + (240 + Math.sin(t * 4) * 15) + ' Q 240 ' + (240 - (vars.waveAmplitude || 35.0) * 2) + ', 400 240 T 720 ' + (240 + Math.sin(t * 4 + 2) * 15)") (:target "#welcome-freq-readout" :attr "textContent" :expr "(vars.harmonicFreq || 2.0).toFixed(1) + ' Hz'") (:target "#welcome-amp-readout" :attr "textContent" :expr "(vars.waveAmplitude || 35.0).toFixed(0) + ' px'") (:target "#welcome-progress-fill" :attr "width" :expr "t * 640")))
 )`;
 
@@ -202,10 +202,34 @@
         });
       }
 
-      // Origin validation setup for strict zero-egress compliance
+      // Origin validation setup for strict zero-egress compliance (supports cross-domain embeds via validated hostOrigin / referrer)
+      const parseSafeHostOrigin = (raw) => {
+        if (!raw || typeof raw !== 'string') return '';
+        try {
+          const u = new URL(raw);
+          const isHttps = u.protocol === 'https:';
+          const isLocal = u.protocol === 'http:' && (u.hostname === 'localhost' || u.hostname === '127.0.0.1');
+          return (isHttps || isLocal) && u.origin && u.origin !== 'null' ? u.origin : '';
+        } catch (_) {
+          return '';
+        }
+      };
       let detectedOrigin = '*';
-      if (typeof window !== 'undefined' && window.location && window.location.origin && window.location.origin !== 'null') {
-        detectedOrigin = window.location.origin;
+      if (typeof window !== 'undefined' && window.location) {
+        if (window.location.origin && window.location.origin !== 'null') {
+          detectedOrigin = window.location.origin;
+        }
+        try {
+          const params = new URLSearchParams(window.location.search || '');
+          const paramHost = parseSafeHostOrigin(params.get('hostOrigin'));
+          const isFramed = Boolean(window.parent && window.parent !== window);
+          if (paramHost) {
+            detectedOrigin = paramHost;
+          } else if (isFramed && typeof document !== 'undefined' && document.referrer) {
+            const refOrigin = parseSafeHostOrigin(document.referrer);
+            if (refOrigin) detectedOrigin = refOrigin;
+          }
+        } catch (_) {}
       }
       this.targetOrigin = this.options.targetOrigin || this.options.hostOrigin || detectedOrigin;
 
@@ -531,8 +555,8 @@
         id: 'welcome',
         type: 'Sim',
         cartridgeType: 'Sim',
-        title: 'Welcome to AST Vector Player & Educational Simulator',
-        stage: 'PORTAL SHOWCASE',
+        title: 'Welcome to Lumina — Interactive Vector Player',
+        stage: 'LUMINA RUNTIME SHOWCASE',
         duration: 16.0,
         svgText: rawSvg,
         svgMarkup: rawSvg,

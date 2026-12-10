@@ -1,6 +1,15 @@
 import { getBaseUrl } from '../utils/url';
+import { getSiteConfig } from '../services/siteConfigStore';
+
+function escapeHtml(s: string): string {
+  return String(s || '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c] || c));
+}
+
 export function renderLicensingPage(): HTMLElement {
   const base = getBaseUrl();
+  const brand = getSiteConfig().brand;
+  const portalFullName = escapeHtml(brand.fullName || 'Open Cartridge Portal');
+  const portalShortName = escapeHtml(brand.shortName || 'Portal');
   const container = document.createElement('div');
   container.className = 'licensing-page-stage';
   container.style.cssText = 'max-width: 960px; margin: 0 auto; padding: 2.5rem 1.25rem 4rem; color: #0f172a;';
@@ -17,7 +26,7 @@ export function renderLicensingPage(): HTMLElement {
         Dual-Licensing Charter &amp; Commercial Licensing
       </h1>
       <p style="color: #64748b; font-size: 1rem; margin: 0; line-height: 1.6;">
-        The AST Vector Engine, procedural BSL/Makaton/ASL signing runtime, and curriculum platform operate under an enforceable dual-licensing model: unconditionally 100% free under GNU AGPLv3 for schools, parishes, prisons, and families, alongside commercial B2B licences for proprietary, enterprise, and OEM deployments.
+        The Lumina interactive cartridge player, procedural BSL/Makaton/ASL signing runtime, and curriculum platform operate under an enforceable dual-licensing model: unconditionally 100% free under GNU AGPLv3 for schools, parishes, prisons, and families, alongside commercial B2B licences for proprietary, enterprise, and OEM deployments.
       </p>
     </div>
 
@@ -65,7 +74,7 @@ export function renderLicensingPage(): HTMLElement {
         White-Label Learning Platform (Reskin to Teach Anything) &amp; Standalone SDKs
       </h2>
       <p style="font-size: 0.9rem; color: #cbd5e1; line-height: 1.6; margin: 0 0 1.15rem 0;">
-        St Joseph's Curriculum Portal is simply <strong style="color: #ffffff;">Reference Deployment #1</strong>. Because branding, navigation, and lessons are driven entirely by declarative <code style="color: #fde68a;">.ast</code> manifests and self-mounting cartridges with zero cloud backend, organisations can reskin the entire platform to teach any domain—from offshore, maritime, rail, and industrial compliance to NHS clinical training, vocational courses, and defence or secure-estate education. Our three core subsystems are deliberately segregated over thin messaging boundaries so Track B customers can license the full white-label platform or embed individual runtimes standalone without GNU AGPLv3 source-disclosure obligations:
+        ${portalFullName} is simply <strong style="color: #ffffff;">Reference Deployment #1</strong>. Because branding, navigation, and lessons are driven entirely by declarative <code style="color: #fde68a;">.ast</code> manifests and self-mounting cartridges with zero cloud backend, organisations can reskin the entire platform to teach any domain—from offshore, maritime, rail, and industrial compliance to NHS clinical training, vocational courses, and defence or secure-estate education. Our three core subsystems are deliberately segregated over thin messaging boundaries so Track B customers can license the full white-label platform or embed individual runtimes standalone without GNU AGPLv3 source-disclosure obligations:
       </p>
       <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 0.9rem; margin-bottom: 1.25rem;">
         <div style="background: rgba(15, 23, 42, 0.55); border: 1px solid rgba(148, 163, 184, 0.25); border-radius: 10px; padding: 1rem;">
@@ -77,7 +86,7 @@ export function renderLicensingPage(): HTMLElement {
         </div>
         <div style="background: rgba(15, 23, 42, 0.55); border: 1px solid rgba(148, 163, 184, 0.25); border-radius: 10px; padding: 1rem;">
           <div style="font-size: 0.72rem; font-weight: 800; color: #fbbf24; text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 4px;">Module 2 &bull; Standalone Engine</div>
-          <div style="font-size: 0.95rem; font-weight: 800; color: #ffffff; margin-bottom: 6px;">AST Vector Player &amp; SWF Runtime</div>
+          <div style="font-size: 0.95rem; font-weight: 800; color: #ffffff; margin-bottom: 6px;">Lumina Vector Player &amp; SWF Runtime</div>
           <p style="font-size: 0.82rem; color: #cbd5e1; line-height: 1.5; margin: 0;">
             Embed the zero-dependency, sub-8 MB RAM interactive simulation, binary <code style="color: #fde68a;">.astb</code>, and pure-SVG Flash (<code style="color: #fde68a;">.swf</code>) engine inside commercial LMS products, publishers' catalogues, kiosks, or DOOH signage fleets.
           </p>
@@ -104,7 +113,7 @@ export function renderLicensingPage(): HTMLElement {
     <div style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 14px; padding: 1.75rem; margin-bottom: 2.5rem;">
       <h2 style="font-size: 1.25rem; font-weight: 800; color: #0f172a; margin: 0 0 0.75rem 0;">Dual-Licensing Framework &amp; Upstream Licences</h2>
       <p style="font-size: 0.92rem; color: #334155; line-height: 1.6; margin: 0 0 1rem 0;">
-        The client-side Single Page Application, AST Vector Player, binary bytecode compiler, and procedural sign-language runtime are dual-licensed (<code style="color: #0f172a;">AGPL-3.0-or-later OR Commercial-License</code>):
+        The client-side Single Page Application, Lumina interactive cartridge player, binary bytecode compiler, and procedural sign-language runtime are dual-licensed (<code style="color: #0f172a;">AGPL-3.0-or-later OR Commercial-License</code>):
       </p>
       <ul style="font-size: 0.88rem; color: #475569; line-height: 1.8; margin: 0; padding-left: 1.25rem;">
         <li>
@@ -145,14 +154,14 @@ export function renderLicensingPage(): HTMLElement {
           <strong>Sign Language Learning &amp; Training Aid:</strong> The procedural BSL, ASL, and Makaton-style signing avatar is an assistive educational and practice tool to help pupils and staff learn and reinforce signs. It is not an alternative to or replacement for a qualified human BSL/ASL interpreter, Deaf tutor, or accredited Makaton training.
         </li>
         <li>
-          <strong>Independent Tooling &amp; Trademark Notice:</strong> References to third-party formats, curricula, and communication systems are descriptive only. Adobe and Flash are trademarks of Adobe Inc.; Makaton is a registered trademark of The Makaton Charity; AQA, Edexcel, and OCR are trademarks of their respective awarding bodies. St Joseph's Curriculum Portal is an independent dual-licensed project and is not affiliated with or endorsed by any of those organisations.
+          <strong>Independent Tooling &amp; Trademark Notice:</strong> References to third-party formats, curricula, and communication systems are descriptive only. Adobe and Flash are trademarks of Adobe Inc.; Makaton is a registered trademark of The Makaton Charity; AQA, Edexcel, and OCR are trademarks of their respective awarding bodies. ${portalFullName} (WWWebucation / Lumina) is an independent dual-licensed project and is not affiliated with or endorsed by any of those organisations.
         </li>
       </ul>
     </div>
 
     <!-- Back to Home -->
     <div style="text-align: center; padding-top: 1.5rem; border-top: 1px solid #e2e8f0;">
-      <a href="${base}" style="color: #0284c7; font-weight: 700; text-decoration: none;">&larr; Back to St Joseph's Portal</a>
+      <a href="${base}" style="color: #0284c7; font-weight: 700; text-decoration: none;">&larr; Back to ${portalShortName}</a>
     </div>
   `;
 

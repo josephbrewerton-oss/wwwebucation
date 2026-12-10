@@ -1,7 +1,7 @@
 import { getBaseUrl } from '../utils/url';
 import { bindEmbeddedPlayerAdapter } from '../engine/nanoSiteManager';
 // src/pages/catholic-life.ts
-// St Joseph's Catholic Life & Faith Sanctuary
+// Catholic Life & Faith Sanctuary Pack
 // Pure Native TypeScript Single-Page View (Zero React)
 
 import {
@@ -145,7 +145,7 @@ export function renderCatholicLifePage(): HTMLElement {
           <div style="display:flex; align-items:center; gap:8px;">
             <span style="font-size:1.6rem;">⛪</span>
             <span style="font-size:0.8rem; font-weight:800; color:#fde047; text-transform:uppercase; letter-spacing:0.06em;">
-              St Joseph's Catholic Sanctuary &bull; All Key Stages
+              Catholic Sanctuary Pack &bull; All Key Stages
             </span>
           </div>
           <span style="font-size:0.76rem; background:rgba(250, 204, 21, 0.15); color:#fde047; border:1px solid rgba(250, 204, 21, 0.35); padding:3px 10px; border-radius:999px; font-weight:700;">
@@ -346,7 +346,7 @@ export function renderCatholicLifePage(): HTMLElement {
           <div style="font-size:1.8rem; margin-bottom:0.5rem;">🌱</div>
           <h3 style="font-size:1.15rem; font-weight:800; color:#0f172a; margin:0 0 6px 0;">4. Catholic Social Teaching (CST)</h3>
           <p style="font-size:0.85rem; color:#64748b; margin:0 0 12px 0; line-height:1.5;">
-            Human dignity, the common good, solidarity, care for God’s creation (Laudato Si’), and preferential option for the poor, lived daily through St Joseph’s virtues.
+            Human dignity, the common good, solidarity, care for God’s creation (Laudato Si’), and preferential option for the poor, lived daily through Catholic virtues.
           </p>
           <button type="button" class="view-tab-direct" data-target="cst" style="padding:6px 14px; border-radius:6px; background:#0369a1; color:#fff; border:none; font-weight:700; font-size:0.8rem; cursor:pointer;">
             Discover CST &rarr;
@@ -642,7 +642,7 @@ export function renderCatholicLifePage(): HTMLElement {
         </div>
 
         <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:14px; padding:1.5rem;">
-          <h3 style="font-size:1.15rem; font-weight:800; color:#0f172a; margin:0 0 1rem 0;">St Joseph's School Patron Virtues</h3>
+          <h3 style="font-size:1.15rem; font-weight:800; color:#0f172a; margin:0 0 1rem 0;">Catholic School Patron Virtues</h3>
           <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(260px, 1fr)); gap:1rem;">
             ${SCHOOL_VIRTUES.map(v => `
               <div style="background:#ffffff; border:1px solid #e2e8f0; border-radius:10px; padding:1rem;">

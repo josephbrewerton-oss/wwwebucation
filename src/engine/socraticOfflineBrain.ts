@@ -80,7 +80,7 @@ export function generateOfflineSocraticAnswer(ctx: SocraticQueryContext): string
   // If no specific topic knowledge is loaded, provide a supportive subject inquiry
   if (!topicKnowledge) {
     if (lower.includes('hello') || lower.includes('hi') || lower.includes('hey')) {
-      return `Hello! I'm Professor Turing, your St Joseph's study coach for ${keyStage} ${subject}. What topic would you like to explore today?`;
+      return `Hello! I'm Professor Turing, your study coach for ${keyStage} ${subject}. What topic would you like to explore today?`;
     }
     return `In ${currentTopic} (${subject}), what idea or question is on your mind? Tell me what you already know, and we will build from there!`;
   }

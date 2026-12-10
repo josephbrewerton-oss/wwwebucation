@@ -1,6 +1,6 @@
-# St Joseph's Curriculum Portal — Comprehensive LLM Architecture Dossier (llms-full.txt)
+# WWWebucation · Lumina Player & St Joseph's Curriculum Portal — Comprehensive LLM Architecture Dossier (llms-full.txt)
 
-> Deterministic, 0-dependency developing-world teaching aid running via Native Web Standards (**Vite `^8.3.6`**, **TypeScript `^5.6.3`**, Zero React), Chrome Prompt API (Gemini Nano), WebLLM, the autonomous `<35 KB` AST Vector Media Engine (v2.6.0), and a separate Procedural 3D BSL/Makaton In-Vision Avatar (`<native-bsl-interpreter>`). The platform serves a dual-market architecture: perpetually free for schools, Catholic organisations, and developing nations (Track A Humanitarian Commons — AGPLv3 / OGL v3.0), and commercially licensed (Track B) as a white-label reskinnable offline training platform for any domain plus standalone decoupled **AST Vector Player / SWF Runtime** and **Procedural Sign-Language Avatar** SDKs, as well as Digital Signage (DOOH) and Interactive Kiosks.
+> **WWWebucation** hosts **Lumina** — a deterministic, 0-dependency, domain-agnostic `<35 KB` interactive vector cartridge player/runtime (v2.6.0, `@wwwebucation/lumina-player`) running via Native Web Standards (**Vite `^8.3.6`**, **TypeScript `^5.6.3`**, Zero React), Chrome Prompt API (Gemini Nano), WebLLM, and a separate Procedural 3D BSL/Makaton In-Vision Avatar (`<native-bsl-interpreter>`). **St Joseph's Curriculum Portal** is Reference Deployment #1 hosted on top of Lumina. The platform serves a dual-market architecture: perpetually free for schools, Catholic organisations, and developing nations (Track A Humanitarian Commons — AGPLv3 / OGL v3.0), and commercially licensed (Track B) as a white-label reskinnable offline training platform for any domain plus standalone decoupled **Lumina Vector Player / SWF Runtime** and **Procedural Sign-Language Avatar** SDKs, as well as Digital Signage (DOOH) and Interactive Kiosks.
 
 ---
 
@@ -9,7 +9,7 @@
 1. **Education Should Be Free**: The portal is perpetually free and open-source under a dual-licensing humanitarian model (GNU AGPLv3 for public and humanitarian use, commercial dual-licence for proprietary deployments).
 2. **Zero Cloud Leakage**: Student logs, responses, voice transcripts, and mastery progress remain strictly client-side in browser IndexedDB (`services/dbStore.ts`). No student data egresses to remote cloud servers.
 3. **Multi-Modal Tuples Architecture**: Unifies vector graphics, synchronized video underlays/overlays, procedural audio synthesis, reactive S-Expression data bindings, sub-pixel pointer gestures, and formative assessment gates into a coherent, atomic tuple structure.
-4. **Decoupled & Domain-Agnostic Engine**: Built as three discrete, independent parts—the **Vite `^8.3.6` Portal SPA** (`src/`), the **< 35 KB AST Vector Player VM** (`static/player/`, v2.6.0), and the **Procedural 3D BSL Avatar** (`src/components/NativeBslInterpreter.ts`)—with zero external framework dependencies. All domain-specific hardcoding has been eliminated; dynamic parameter HUDs discover variables, bounds, and interactive controls automatically for ANY domain (education, science, engineering, or digital signage).
+4. **Decoupled & Domain-Agnostic Engine**: Built as three discrete, independent parts—the **Vite `^8.3.6` Portal SPA** (`src/`), the **< 35 KB Lumina Vector Player VM** (`static/player/`, v2.6.0), and the **Procedural 3D BSL Avatar** (`src/components/NativeBslInterpreter.ts`)—with zero external framework dependencies. All domain-specific hardcoding has been eliminated; dynamic parameter HUDs discover variables, bounds, and interactive controls automatically for ANY domain (education, science, engineering, workplace training, or digital signage).
 5. **Bandwidth & Hardware Sovereignty**: Designed to operate flawlessly on $30 legacy hardware, Chromebooks, and metered mobile 2G/3G connections. Cold start is < 15 ms, with a memory footprint < 8 MB RAM.
 6. **Air-Gap Classroom Readiness**: Standalone HTML cartridges and the full portal can be bundled as an air-gapped single file (`exportAirgapHtmlBundle.ts`), bootable directly from USB thumb drives in off-grid rural schools with zero internet connection.
 7. **Classroom Smartboard First**: Built-in quadratic Bézier ink whiteboard layer (`#annotation-ink-root`) optimized for stylus pen interaction on Promethean, SMART, ViewSonic boards, and iPads.
@@ -20,9 +20,9 @@
 
 ### User-Facing Routes
 - `/` : Portal Home, Subject Hub, Quick Practice Starters, and System Diagnostics.
-- `/media-player` : Full-featured AST Vector Media Player with interactive simulation stage, 3D camera controls, parameter sliders, teacher HUD, mute/volume controls, and audio sonification.
+- `/media-player` : Full-featured Lumina Vector Player with interactive simulation stage, 3D camera controls, parameter sliders, teacher HUD, mute/volume controls, and audio sonification.
 - `/player` : Alias to `/media-player` (also accepts `?preset=lumina-architecture` or `?src=/docs/lumina-architecture.ast`).
-- `/player.html` : Lightweight zero-dependency embeddable vector stage, OBS studio broadcast controller, and developer inspection lathe.
+- `/player.html` : Lightweight zero-dependency embeddable Lumina vector stage, OBS studio broadcast controller, and developer inspection lathe.
 - `/cartridges` : Decentralized Cartridge Vault, offline ROM repository, HTML5/SWF transpiler bridge, and cartridge compressor.
 - `/phonics` : EYFS & KS1 Phonics Sounds Suite, DfE Phases 2–5 soundboard, blending mat, Alien Words screening check & flashcards.
 - `/languages` : MFL & Polyglot Languages Studio, Spanish, French & Latin comparative phonics, verb conjugation wheels, etymology bridges.
@@ -81,9 +81,9 @@ $$\text{Tuple} = \Big\langle \mathbf{V}_{\text{vector}},\, \mathbf{V}_{\text{vid
 
 ---
 
-## 4. Decoupled, Domain-Agnostic Flash-Caliber Engine
+## 4. Lumina — Decoupled, Domain-Agnostic Flash-Caliber Engine
 
-The AST Vector Engine (`static/player/ast-engine.js` and `@stjosephs/ast-vector-player`) is fully decoupled from the host application shell (built with Native Web Standards & Web Components, Zero React) and completely domain-agnostic:
+The Lumina Vector Engine (`static/player/ast-engine.js` and `@wwwebucation/lumina-player`) is fully decoupled from the host application shell (built with Native Web Standards & Web Components, Zero React) and completely domain-agnostic:
 
 ### 4.1. Elimination of Domain-Specific Coupling
 - **Universal 3D Detection**: `has3D()` dynamically detects `:3d-node`, `:camera`, `:mesh`, `:3d-line`, `:3d-ring`, or `:3d-polygon` tags rather than checking hardcoded scene IDs.
@@ -186,7 +186,7 @@ Opcode Table:
 | **Legacy HTML5 Simulation Suite** | 2,000 – 5,000 KB | 1,200 – 2,500 ms | 45 – 90 MB | Frequent GC crashes on ARM |
 | **Adobe/Lottie Player** | 150 – 350 KB | 400 – 800 ms | 25 – 40 MB | High CPU usage on complex paths |
 | **Three.js WebGL Engine** | 600 – 1,200 KB | 800 – 1,600 ms | 60 – 150 MB | GPU context loss on kiosks |
-| **St Joseph's AST Engine** | **< 35 KB gzipped** | **< 15 ms** | **< 8 MB** | **Zero crashes (365 days continuous)** |
+| **Lumina AST Engine** | **< 35 KB gzipped** | **< 15 ms** | **< 8 MB** | **Zero crashes (365 days continuous)** |
 
 ---
 
@@ -337,20 +337,20 @@ The portal includes both an HTML5 simulation distillation bridge (`ast-phet-brid
 
 ---
 
-## 11. Decoupled Headless Player Architecture & 4-Way Distribution
+## 11. Lumina Decoupled Headless Player Architecture & 4-Way Distribution
 
-The AST Vector Player engine is 100% decoupled from the host application shell (Zero React, Native Web Standards). It carries zero framework dependencies, runs in under 35 KB gzipped, and distributes across four universal models:
+The Lumina Vector Player engine is 100% decoupled from the host application shell (Zero React, Native Web Standards). It carries zero framework dependencies, runs in under 35 KB gzipped, works cross-domain via validated `hostOrigin` handshakes, and distributes across four universal models:
 
-1. **Autonomous NPM Package (`@stjosephs/ast-vector-player`, v2.6.0)**:
+1. **Autonomous NPM Package (`@wwwebucation/lumina-player`, v2.6.0)**:
    - Ships with its own `package.json` (`static/player/package.json`).
-   - Headless runtime: `import { AstEngine } from '@stjosephs/ast-vector-player'`.
+   - Headless runtime: `import { AstEngine } from '@wwwebucation/lumina-player'`.
    - Allows developers to drive custom UIs or programmatic headless workers with complete AST keyframe, variable, and gesture execution.
 
 2. **Embeddable Player Shell (`/player/index.html` & `/player.html`)**:
-   - Supports `?preset=`, `?src=/docs/lumina-architecture.ast`, `#ast=`, `#script=`, `?hud=1`, `?bsl=1`.
+   - Supports `?preset=`, `?src=/docs/lumina-architecture.ast`, `?hostOrigin=`, `#ast=`, `#script=`, `?hud=1`, `?bsl=1`.
 
 3. **Embeddable Responsive LMS Iframe**:
-   - Embedded into Canvas, Moodle, Blackboard, Google Classroom, and web intranets via standard `<iframe>` (`/player/index.html?preset=...`).
+   - Embedded into Canvas, Moodle, Blackboard, Google Classroom, and any external domain via standard `<iframe>` (`/player/index.html?preset=...`) or `ast-embed.js`.
    - Provides bidirectional `window.postMessage` telemetry protocol for gradebook reporting, remote teacher play/pause, speed control, and checkpoint scoring.
 
 4. **Single-File Air-Gapped HTML Capsule (`exportAirgapHtmlBundle.ts`)**:
@@ -361,7 +361,7 @@ The AST Vector Player engine is 100% decoupled from the host application shell (
 
 ## 12. Dual-Market Industrial Architecture: Digital Signage (DOOH) & Programmatic Advertising
 
-While forged for rigorous educational simulations, `@stjosephs/ast-vector-player` is an industrial-grade, zero-bloat vector animation engine solving critical commercial pain points in advertising and digital display markets:
+While forged for rigorous educational simulations, `@wwwebucation/lumina-player` is an industrial-grade, zero-bloat vector animation engine solving critical commercial pain points in advertising and digital display markets:
 
 ### 12.1. Programmatic Rich-Media & IAB Display Advertising
 - **IAB 150 KB Size Cap Mastery**: Strict IAB (Interactive Advertising Bureau) and Google Display Network specs cap initial ad payloads at 150 KB gzipped. Standard animation engines (Lottie ~150 KB, GSAP, Three.js >600 KB) blow through budgets before graphics are loaded. The entire AST runtime is **< 35 KB gzipped**, allowing an entire interactive 3D/physics ad banner to load in **under 45 KB total**.
@@ -377,7 +377,7 @@ While forged for rigorous educational simulations, `@stjosephs/ast-vector-player
 
 ### 12.3. Dual-Track Licensing Strategy (Track A vs Track B)
 - **Track A (Humanitarian Commons - AGPLv3)**: State schools, educational charities, and pupils enjoy free, perpetual access with copyleft reciprocity.
-- **Track B (Enterprise & White-Label Commercial Licence)**: Organisations license the complete manifest-driven, reskinnable offline learning platform for any training domain (corporate compliance, maritime/industrial safety, NHS/clinical, vocational, defence, or secure estates), or license the deliberately decoupled **AST Vector Player / SWF Runtime** and **Procedural BSL/Makaton/ASL Avatar SDK** independently for closed-source LMS, SaaS, kiosk, or DOOH deployments under an enterprise cost-recovery and mission-endowment model governed by the copyright holder (see `LICENSE.md`).
+- **Track B (Enterprise & White-Label Commercial Licence)**: Organisations license the complete manifest-driven, reskinnable offline learning platform for any training domain (corporate compliance, maritime/industrial safety, NHS/clinical, vocational, defence, or secure estates), or license the deliberately decoupled **Lumina Vector Player / SWF Runtime** and **Procedural BSL/Makaton/ASL Avatar SDK** independently for closed-source LMS, SaaS, kiosk, or DOOH deployments under an enterprise cost-recovery and mission-endowment model governed by the copyright holder (see `LICENSE.md`).
 
 ---
 
@@ -471,11 +471,11 @@ When generating AST cartridges, models must adhere strictly to the following syn
 
 ## 16. Real-World Thermodynamic & Grid-Scale Footprint (Scope 3 Avoidance)
 
-The architectural discipline of the St Joseph's Engine (sub-35 KB runtime, 448 KB WASM linear memory pool, local neural execution) eliminates the hidden thermodynamic and physical supply-chain costs incurred by cloud-tethered EdTech and remote hyperscaler inference:
+The architectural discipline of the Lumina Engine (sub-35 KB runtime, 448 KB WASM linear memory pool, local neural execution) eliminates the hidden thermodynamic and physical supply-chain costs incurred by cloud-tethered EdTech and remote hyperscaler inference:
 
 ### 16.1. Avoided Data-Center Freshwater Evaporation
 - **Cloud LLM Baseline:** Data centers consume an estimated **0.3 to 0.5 mL of potable freshwater per query** via industrial evaporative cooling towers to cool high-density accelerator clusters (H100/TPU racks).
-- **St Joseph's Invariant:** **0.00 mL / query.** All generative Socratic hints, misconception checks, and evaluation steps run purely on-device via local NPU/GPU/CPU silicon (Chromium Prompt API / WebLLM) or deterministic AST rulebooks. Zero municipal water is evaporated across regional watersheds.
+- **Lumina Invariant:** **0.00 mL / query.** All generative Socratic hints, misconception checks, and evaluation steps run purely on-device via local NPU/GPU/CPU silicon (Chromium Prompt API / WebLLM) or deterministic AST rulebooks. Zero municipal water is evaporated across regional watersheds.
 
 ### 16.2. Upstream Grid Peak Draw & Peaker-Plant Avoidance
 - **Remote Cloud API Toll:** A standard cloud-hosted Socratic interaction typically consumes **0.3 to 2.5 Watt-hours (Wh)** (1,000 to 9,000 Joules) when accounting for server draw, network hops, router switching, and facility Power Usage Effectiveness (PUE).

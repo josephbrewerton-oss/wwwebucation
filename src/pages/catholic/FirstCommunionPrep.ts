@@ -1,5 +1,5 @@
 // src/pages/catholic/FirstCommunionPrep.ts
-// St Joseph's Catholic Life & Faith Sanctuary
+// Catholic Life & Faith Sanctuary Pack
 // First Holy Communion & First Reconciliation Catechesis Hub (Zero React, 100% Air-Gapped)
 
 import {
@@ -9,6 +9,7 @@ import {
   CATHOLIC_KS2_KNOWLEDGE,
 } from '../../data/catholic';
 import { broadcastBslSpeech } from '../../services/bslGlobalStore';
+import { getSiteConfig } from '../../services/siteConfigStore';
 
 const READINESS_STORAGE_KEY = 'stj_fhc_readiness_v1';
 const SPURS_STORAGE_KEY = 'stj_fhc_spurs_v1';
@@ -954,7 +955,7 @@ export function renderFirstCommunionPrep(base: string): HTMLElement {
             </g>
 
             <text x="400" y="148" text-anchor="middle" font-family="Georgia, serif" font-size="14" font-weight="700" fill="#b45309" letter-spacing="3">
-              ST JOSEPH’S CATHOLIC CATECHESIS SANCTUARY
+              ${escapeHtml((getSiteConfig().brand.shortName || 'CATHOLIC CATECHESIS').toUpperCase())} &bull; CATHOLIC CATECHESIS SANCTUARY
             </text>
             <text x="400" y="186" text-anchor="middle" font-family="Georgia, serif" font-size="30" font-weight="700" fill="#0f172a">
               First Holy Communion Readiness
