@@ -55,6 +55,15 @@ function esc(value: unknown): string {
     .replace(/'/g, '&#39;');
 }
 
+function escapeHtml(value: unknown): string {
+  return String(value)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
 function loadStudioDrafts(): SavedStudioDraft[] {
   try {
     const raw = localStorage.getItem(STUDIO_DRAFTS_KEY);
@@ -664,7 +673,7 @@ export function renderStudioPage(): HTMLElement {
                 Pin ${idx + 1} ${idx === activeHotspotIndex ? '· Selected on Canvas' : '· Select to Move'}
               </button>
               <div class="studio-item-actions">
-                <span class="studio-coord-readout">x:${p.x ?? 200} y:${p.y ?? 200}</span>
+                <span class="studio-coord-readout">x:${escapeHtml(p.x ?? 200)} y:${escapeHtml(p.y ?? 200)}</span>
                 <button type="button" class="studio-mini-btn studio-mini-danger" data-del-pin="${idx}" ${spec.pins.length <= 1 ? 'disabled' : ''}>Remove</button>
               </div>
             </div>
