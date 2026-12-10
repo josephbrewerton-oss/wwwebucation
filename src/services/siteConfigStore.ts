@@ -212,7 +212,7 @@ export interface ExternalScenePreset extends ScenePresetOption {
   catalogOrigin?: string;
 }
 
-const CACHE_KEY_SITE_CONFIG = 'portal_site_config_cache_v1';
+const CACHE_KEY_SITE_CONFIG = 'portal_site_config_cache_v2';
 const CACHE_KEY_CARTRIDGE_CATALOG = 'portal_cartridge_catalog_cache_v1';
 
 // Minimal generic shell fallback (used only if static JSON is unreachable before SW cache warms)
@@ -329,7 +329,7 @@ export type SiteSkinId = 'stjosephs' | 'lumina' | 'custom';
 let activeSiteConfig: SiteConfig = MINIMAL_FALLBACK_SITE_CONFIG;
 let activeCartridgeCatalog: CartridgeCatalogManifest = EMPTY_CARTRIDGE_CATALOG;
 let activeExternalScenes: ExternalScenePreset[] = [];
-let activeSkinId: SiteSkinId = 'stjosephs';
+let activeSkinId: SiteSkinId = 'lumina';
 let hydrated = false;
 let initPromise: Promise<void> | null = null;
 const configListeners = new Set<() => void>();
@@ -505,20 +505,21 @@ export async function initSiteConfigStore(): Promise<void> {
       }
     } catch {}
 
-    // 2. Check optional URL query overrides (?skin=lumina|stjosephs, ?siteConfig=https://..., ?catalog=https://...)
-    let siteConfigUrl = `${base}manifests/site-config.ast`;
-    let detectedSkin: SiteSkinId = 'stjosephs';
+    // 2. Check optional URL query overrides (?skin=lumina|school|stjosephs, ?siteConfig=https://..., ?catalog=https://...)
+    // Default root landing view is the WWWebucation / Lumina Showcase; St Joseph's is Teaching Demo #1 (?skin=school).
+    let siteConfigUrl = `${base}manifests/lumina-showcase.ast`;
+    let detectedSkin: SiteSkinId = 'lumina';
     const extraCatalogUrls: string[] = [];
     if (typeof window !== 'undefined') {
       try {
         const params = new URLSearchParams(window.location.search);
         const skinParam = (params.get('skin') || params.get('demo') || '').trim().toLowerCase();
-        if (skinParam === 'lumina' || skinParam === 'showcase' || skinParam === 'pitch' || skinParam === 'wwwebucation') {
-          siteConfigUrl = `${base}manifests/lumina-showcase.ast`;
-          detectedSkin = 'lumina';
-        } else if (skinParam === 'stjosephs' || skinParam === 'school') {
+        if (skinParam === 'stjosephs' || skinParam === 'school') {
           siteConfigUrl = `${base}manifests/site-config.ast`;
           detectedSkin = 'stjosephs';
+        } else if (skinParam === 'lumina' || skinParam === 'showcase' || skinParam === 'pitch' || skinParam === 'wwwebucation') {
+          siteConfigUrl = `${base}manifests/lumina-showcase.ast`;
+          detectedSkin = 'lumina';
         }
         const overrideCfg = params.get('siteConfig');
         if (overrideCfg && isAllowedRemoteUrl(overrideCfg)) {
@@ -533,14 +534,17 @@ export async function initSiteConfigStore(): Promise<void> {
     }
 
     // 3. Fetch local AST/JSON (or external override) manifests concurrently
-    const isCustomCfg = siteConfigUrl !== `${base}manifests/site-config.ast`;
+    const isDefaultLumina = siteConfigUrl === `${base}manifests/lumina-showcase.ast`;
+    const isCustomCfg = !isDefaultLumina;
     const [fetchedCfgAst, fetchedCat] = await Promise.all([
       fetchManifestWithTimeout<Partial<SiteConfig>>(siteConfigUrl),
       fetchManifestWithTimeout<Partial<CartridgeCatalogManifest>>(`${base}manifests/cartridge-catalog.ast`),
     ]);
-    const fetchedCfg = fetchedCfgAst || (!isCustomCfg
-      ? await fetchManifestWithTimeout<Partial<SiteConfig>>(`${base}manifests/site-config.json`)
-      : null);
+    const fetchedCfg = fetchedCfgAst
+      || (isDefaultLumina
+        ? (await fetchManifestWithTimeout<Partial<SiteConfig>>(`${base}manifests/site-config.ast`))
+          || (await fetchManifestWithTimeout<Partial<SiteConfig>>(`${base}manifests/site-config.json`))
+        : null);
 
     if (fetchedCfg) {
       activeSiteConfig = mergeSiteConfig(fetchedCfg);
@@ -604,8 +608,8 @@ export async function switchSiteConfigSkin(skin: 'stjosephs' | 'lumina'): Promis
       const url = new URL(window.location.href);
       url.searchParams.delete('siteConfig');
       url.searchParams.delete('demo');
-      if (skin === 'lumina') {
-        url.searchParams.set('skin', 'lumina');
+      if (skin === 'stjosephs') {
+        url.searchParams.set('skin', 'school');
       } else {
         url.searchParams.delete('skin');
       }

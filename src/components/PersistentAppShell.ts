@@ -1101,12 +1101,46 @@ export class PersistentAppShellElement extends HTMLElement {
     // 1. Bind all manifest-driven desktop dropdown menus generically
     this.bindDesktopDropdowns();
 
-    // Live-refresh desktop nav menus if an external ?siteConfig= manifest resolves asynchronously
+    // Live-refresh shell branding, nav menus, mobile drawer, and footer on live skin switch or external ?siteConfig=
     this.unsubscribeSiteConfig = subscribeSiteConfig(() => {
+      const cfg = getSiteConfig();
+      const brand = cfg.brand;
+      const visibleGroups = NAV_GROUPS.filter((g) => g.items && g.items.length > 0);
+
+      const accessLabelEl = this.querySelector<HTMLElement>('#shell-access-bar-label');
+      if (accessLabelEl) accessLabelEl.textContent = brand.accessBarLabel || 'Universal Access';
+
+      const brandName = this.querySelector<HTMLElement>('#shell-brand-name');
+      if (brandName) brandName.textContent = brand.shortName || '';
+
+      const brandPoweredBy = this.querySelector<HTMLElement>('#shell-brand-powered-by');
+      if (brandPoweredBy) {
+        const label = brand.poweredByLabel || 'Powered by Lumina';
+        brandPoweredBy.textContent = label;
+        brandPoweredBy.style.display = label ? 'block' : 'none';
+      }
+
+      if (typeof document !== 'undefined' && brand.fullName) {
+        document.title = brand.poweredByLabel
+          ? `${brand.fullName} — ${brand.poweredByLabel}`
+          : brand.fullName;
+      }
+
       const desktopSlot = this.querySelector<HTMLDivElement>('#desktop-nav-items');
       if (desktopSlot) {
         this.renderDesktopMenus(desktopSlot, base, getDesktopMenus());
         this.bindDesktopDropdowns();
+      }
+
+      const mobileLinksSlot = this.querySelector<HTMLDivElement>('#mobile-drawer-links-slot');
+      if (mobileLinksSlot) {
+        this.renderMobileDrawerLinks(mobileLinksSlot, base, visibleGroups);
+      }
+
+      const footerGrid = this.querySelector<HTMLDivElement>('#shell-footer-grid');
+      const footerLegal = this.querySelector<HTMLDivElement>('#shell-footer-legal');
+      if (footerGrid && footerLegal) {
+        this.renderFooterContent(footerGrid, footerLegal, base, brand, visibleGroups);
       }
     });
 

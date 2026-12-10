@@ -1,8 +1,8 @@
 {
   "id": "/",
-  "name": "St Joseph's Curriculum Portal",
-  "short_name": "St Joseph's",
-  "description": "Interactive UK National Curriculum portal with offline-first AST seeds and on-device Edge AI tutoring.",
+  "name": "Lumina — Offline Interactive Learning Engine",
+  "short_name": "Lumina",
+  "description": "Ultra-lightweight pure-SVG STEM labs and real-time procedural BSL signing — 100% offline, zero-cloud, and white-label ready for schools.",
   "theme_color": "#2563eb",
   "background_color": "#ffffff",
   "display": "standalone",
