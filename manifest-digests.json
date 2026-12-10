@@ -1,7 +1,7 @@
 {
   "version": "1.0.0",
-  "compositeHash": "c7607f7811bd",
-  "generatedAt": "2026-12-10T08:37:52.085Z",
+  "compositeHash": "47a830c74906",
+  "generatedAt": "2026-12-10T09:43:33.507Z",
   "files": {
     "nano-map.ast": "568a99c10f2f08b8",
     "manifest.json": "5b581a737ccec74d",
@@ -56,6 +56,7 @@
     "manifests/catalog.ast": "a30405addda0007e",
     "manifests/curriculum-mesh.ast": "0d07b1bd17b71ee1",
     "manifests/history-ks2.ast": "4215bf9c47aa3c6d",
+    "manifests/lumina-showcase.ast": "a2bc6cbe2bbf968b",
     "manifests/oak-angles-triangles.ast": "19f3bd49e6f015d5",
     "manifests/oak-states-of-matter.ast": "74bd88d73819ee57",
     "manifests/rag-index.ast": "2f5778ade84c8c42",
