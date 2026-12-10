@@ -1396,6 +1396,15 @@ export class NativeBslInterpreterElement extends HTMLElement {
         ? `ASL: ${this.targetPose.label || this.targetPose.letter}`
         : `SIGN: ${this.targetPose.label || this.targetPose.letter}`;
     }
+
+    const hudNmf = this.queryAvatarElement('#bsl-hud-nmf');
+    if (hudNmf && !isBoundary && !isMakaton && this.targetPose.nmf) {
+      const brows = this.targetPose.nmf.eyebrows || 'neutral';
+      const mouth = this.targetPose.nmf.mouth || 'natural';
+      const tilt = this.targetPose.nmf.headTilt || 'neutral';
+      this.currentNmfText = `Brows: ${brows} | Mouth: ${mouth} | Head: ${tilt}`;
+      hudNmf.textContent = this.currentNmfText;
+    }
   }
 
   private stopAnimationLoop() {

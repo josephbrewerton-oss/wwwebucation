@@ -626,7 +626,7 @@
     :label "Happy / Joyful"
     :desc "Dominant flat open hand brushes upward twice across the chest in cheerful light strokes with broad smile." :aliases ("GLAD" "JOY" "JOYFUL" "DELIGHT")
     (kf :idx 1 :label "Brush Up Chest 1" :rule "Flat open hand brushes up across chest" :tip [-10 10 20] :knuckle [25 35 10] :wrist [70 70 0] :shape :flat :palm :in :base-mode :vowel-board :nmf (nmf :brows "raised" :mouth "happy"))
-    (kf :idx 2 :label "Brush Up Chest 2" :rule "Second light buoyant upward stroke beaming with joyful enthusiasm" :tip [10 -25 30] :knuckle [45 0 18] :wrist [85 40 5] :shape :flat :palm :in :base-mode :vowel-board :nmf (nmf :brows "raised" :mouth "happy" :tilt "nod"))
+    (kf :idx 2 :label "Brush Up Chest 2" :rule "Second light buoyant upward stroke beaming with joyful enthusiasm" :tip [10 -25 30] :knuckle [45 0 18] :wrist [85 40 5] :shape :flat :palm :in :base-mode :vowel-board :nmf (nmf :brows "raised" :mouth "smile" :tilt "nod"))
   )
 
   (sign :id "sad" :word "SAD" :cat "conversation" :gloss "SAD"
@@ -661,14 +661,14 @@
     :label "Big / Large"
     :desc "Both curved claw hands start together in center and spread widely apart indicating vast scale." :aliases ("LARGE" "HUGE" "GREAT" "GIANT")
     (kf :idx 1 :label "Center Bounds" :rule "Curved hands held together framing moderate boundary" :tip [-10 0 25] :knuckle [20 20 15] :wrist [65 55 0] :shape :claw :palm :lateral :base-mode :mirror :nmf (nmf :brows "raised" :mouth "big"))
-    (kf :idx 2 :label "Expand Wide Apart" :rule "Hands push widely outward with puffed cheeks indicating immense size" :tip [75 -15 40] :knuckle [105 10 28] :wrist [140 45 12] :shape :claw :palm :lateral :base-mode :mirror :nmf (nmf :brows "raised" :mouth "huge" :tilt "nod"))
+    (kf :idx 2 :label "Expand Wide Apart" :rule "Hands push widely outward with puffed cheeks indicating immense size" :tip [75 -15 40] :knuckle [105 10 28] :wrist [140 45 12] :shape :claw :palm :lateral :base-mode :mirror :nmf (nmf :brows "raised" :mouth "puffed-cheeks" :tilt "nod"))
   )
 
   (sign :id "small" :word "SMALL" :cat "stem" :gloss "SMALL"
     :label "Small / Little"
     :desc "Dominant thumb and index finger pinch close together showing a tiny gap with squinted eyes." :aliases ("LITTLE" "TINY" "MINIATURE")
     (kf :idx 1 :label "Measure Tiny Gap" :rule "Thumb and index pinched closely apart in front of eye" :tip [35 -35 30] :knuckle [60 -10 18] :wrist [95 35 0] :shape :claw :palm :out :nmf (nmf :brows "furrowed" :mouth "small"))
-    (kf :idx 2 :label "Pinch Narrower" :rule "Fingers narrow gap closer showing minuscule dimension" :tip [30 -30 35] :knuckle [55 -5 22] :wrist [90 40 5] :shape :claw :palm :out :nmf (nmf :brows "furrowed" :mouth "tiny" :tilt "nod"))
+    (kf :idx 2 :label "Pinch Narrower" :rule "Fingers narrow gap closer showing minuscule dimension" :tip [30 -30 35] :knuckle [55 -5 22] :wrist [90 40 5] :shape :claw :palm :out :nmf (nmf :brows "furrowed" :mouth "pursed" :tilt "nod"))
   )
 
   (sign :id "all" :word "ALL" :cat "conversation" :gloss "ALL"

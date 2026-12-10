@@ -772,7 +772,26 @@ export class BslRetainedSvgRig {
 
     const { x: tiltModX, y: tiltModY } = computeHeadTiltOffset(nmf, currentAnimProgress);
 
-    const headKey = `${f1(cam.yaw)}|${f1(cam.pitch)}|${f1(tiltModX)}|${f1(tiltModY)}|${f2(eyeBlinkProgress)}|${f2(facial.brow.browDeltaY)}|${f2(facial.brow.browAngle)}|${f2(facial.mouth.mouthHalfW)}|${f2(facial.mouth.cavityRy)}|${f2(facial.mouth.lowerLipCurveY)}|${f2(facial.mouth.cheekPuffOpacity)}|${f2(facial.mouth.teethOpacity)}|${f2(facial.mouth.tongueOpacity)}|${f2(facial.mouth.lipFillOpacity)}`;
+    // Derive subtle live eye-gaze offset from explicit :gaze or active role-shift
+    let gazeX = 0;
+    let gazeY = 0;
+    if (nmf.gaze) {
+      if (typeof nmf.gaze === 'string') {
+        const g = nmf.gaze.toLowerCase();
+        if (g.includes('left')) gazeX = -1.6;
+        else if (g.includes('right')) gazeX = 1.6;
+        if (g.includes('up') || g.includes('high')) gazeY = -1.0;
+        else if (g.includes('down') || g.includes('low')) gazeY = 1.0;
+      } else {
+        gazeX = Math.max(-1.8, Math.min(1.8, (nmf.gaze.x || 0) * 0.03));
+        gazeY = Math.max(-1.1, Math.min(1.1, (nmf.gaze.y || 0) * 0.02));
+      }
+    } else if (nmf.roleShift) {
+      gazeX = Math.max(-1.6, Math.min(1.6, -(nmf.roleShift.yaw || 0) * 0.07));
+      gazeY = nmf.roleShift.elevation === 'high' ? -0.9 : nmf.roleShift.elevation === 'low' ? 0.9 : 0;
+    }
+
+    const headKey = `${f1(cam.yaw)}|${f1(cam.pitch)}|${f1(tiltModX)}|${f1(tiltModY)}|${f2(eyeBlinkProgress)}|${f2(gazeX)}|${f2(gazeY)}|${f2(facial.brow.browDeltaY)}|${f2(facial.brow.browAngle)}|${f2(facial.mouth.mouthHalfW)}|${f2(facial.mouth.cornerY)}|${f2(facial.mouth.cavityRy)}|${f2(facial.mouth.lowerLipCurveY)}|${f2(facial.mouth.cheekPuffOpacity)}|${f2(facial.mouth.teethOpacity)}|${f2(facial.mouth.tongueOpacity)}|${f2(facial.mouth.lipFillOpacity)}|${f2(facial.mouth.dimpleOpacity)}`;
     if (headKey === this.lastHeadKey) {
       this.stats.headSkipped++;
       return;
@@ -835,84 +854,99 @@ export class BslRetainedSvgRig {
     );
 
     // 4. Smoothly Morphed Eyebrows & Forehead Creases
+    // Anatomically accurate BSL NMF brow articulation:
+    // - Furrowed (browAngle > 0): inner brow corners knit DOWN & INWARD toward nose bridge (WH-questions / intense).
+    // - Raised (browAngle < 0): mid-arch & inner brows lift cleanly UPWARD (Polar Yes/No questions / conditionals / topics).
     const browY = pHead.y - 5.5 + facial.brow.browDeltaY;
     const browAngle = facial.brow.browAngle;
-    this.setAttr(h.raisedCrease, 'opacity', f2(facial.brow.raisedCreaseOpacity));
+    const furrowNorm = Math.max(0, browAngle / 5); // 0..1
+    const raiseNorm = Math.max(0, -browAngle / 2); // 0..1
+    const innerX = 3.2 - furrowNorm * 0.8;
+    const innerY = browY + furrowNorm * 2.8 - raiseNorm * 0.6;
+    const midY = browY - 1.2 - raiseNorm * 2.2 + furrowNorm * 0.5;
+    const outerY = browY + 0.8 - furrowNorm * 1.4 - raiseNorm * 0.2;
+
+    this.setAttr(h.raisedCrease, 'opacity', f2(Math.min(0.65, facial.brow.raisedCreaseOpacity * 1.45)));
     if (facial.brow.raisedCreaseOpacity > 0.01) {
       this.setAttr(
         h.raisedCrease,
         'd',
-        `M ${f1(pHead.x - 12)} ${f1(browY - 6)} Q ${f1(pHead.x)} ${f1(browY - 8)} ${f1(pHead.x + 12)} ${f1(browY - 6)}`
+        `M ${f1(pHead.x - 11.5)} ${f1(browY - 4.8)} Q ${f1(pHead.x)} ${f1(browY - 7.4)} ${f1(pHead.x + 11.5)} ${f1(browY - 4.8)}`
       );
     }
-    this.setAttr(h.furrowL, 'opacity', f2(facial.brow.furrowCreaseOpacity));
-    this.setAttr(h.furrowR, 'opacity', f2(facial.brow.furrowCreaseOpacity));
+    const furrowOp = Math.min(0.75, facial.brow.furrowCreaseOpacity * 1.45);
+    this.setAttr(h.furrowL, 'opacity', f2(furrowOp));
+    this.setAttr(h.furrowR, 'opacity', f2(furrowOp));
     if (facial.brow.furrowCreaseOpacity > 0.01) {
-      this.setAttr(h.furrowL, 'x1', f1(pHead.x - 2));
-      this.setAttr(h.furrowL, 'y1', f1(browY - 3));
-      this.setAttr(h.furrowL, 'x2', f1(pHead.x - 2));
-      this.setAttr(h.furrowL, 'y2', f1(browY + 4));
-      this.setAttr(h.furrowR, 'x1', f1(pHead.x + 2));
-      this.setAttr(h.furrowR, 'y1', f1(browY - 3));
-      this.setAttr(h.furrowR, 'x2', f1(pHead.x + 2));
-      this.setAttr(h.furrowR, 'y2', f1(browY + 4));
+      this.setAttr(h.furrowL, 'x1', f1(pHead.x - 1.8));
+      this.setAttr(h.furrowL, 'y1', f1(browY - 2.6));
+      this.setAttr(h.furrowL, 'x2', f1(pHead.x - 1.4));
+      this.setAttr(h.furrowL, 'y2', f1(browY + 3.8));
+      this.setAttr(h.furrowR, 'x1', f1(pHead.x + 1.8));
+      this.setAttr(h.furrowR, 'y1', f1(browY - 2.6));
+      this.setAttr(h.furrowR, 'x2', f1(pHead.x + 1.4));
+      this.setAttr(h.furrowR, 'y2', f1(browY + 3.8));
     }
     this.setAttr(
       h.browL,
       'd',
-      `M ${f1(pHead.x - 14.5)} ${f1(browY + browAngle + 1)} Q ${f1(pHead.x - 9)} ${f1(browY - 1)} ${f1(pHead.x - 3)} ${f1(browY)}`
+      `M ${f1(pHead.x - 14.5)} ${f1(outerY)} Q ${f1(pHead.x - 9)} ${f1(midY)} ${f1(pHead.x - innerX)} ${f1(innerY)}`
     );
     this.setAttr(
       h.browR,
       'd',
-      `M ${f1(pHead.x + 3)} ${f1(browY)} Q ${f1(pHead.x + 9)} ${f1(browY - 1)} ${f1(pHead.x + 14.5)} ${f1(browY + browAngle + 1)}`
+      `M ${f1(pHead.x + innerX)} ${f1(innerY)} Q ${f1(pHead.x + 9)} ${f1(midY)} ${f1(pHead.x + 14.5)} ${f1(outerY)}`
     );
 
-    // 5. Eyes & Eyelids
-    const eyeH = Math.max(0.4, 3.4 * (1 - eyeBlinkProgress));
+    // 5. Eyes, Expressive Lid Aperture (widen on raised brows, squint on furrowed, warm lift on smile) & Live Gaze
+    const upperLidFactor = 1 + raiseNorm * 0.24 - furrowNorm * 0.24;
+    const lowerLidFactor = 1 + raiseNorm * 0.12 - furrowNorm * 0.14 - facial.mouth.dimpleOpacity * 0.22;
+    const baseEyeH = 3.4 * (1 - eyeBlinkProgress);
+    const upperEyeH = Math.max(0.35, baseEyeH * upperLidFactor);
+    const lowerEyeH = Math.max(0.35, baseEyeH * lowerLidFactor);
     const eyeLX = pHead.x - 8.5 * s;
     const eyeRX = pHead.x + 8.5 * s;
     const eyeY = pHead.y + 2;
     this.setAttr(
       h.eyeContourL,
       'd',
-      `M ${f1(eyeLX - 6)} ${f1(eyeY)} Q ${f1(eyeLX)} ${f1(eyeY - eyeH * 1.1)} ${f1(eyeLX + 6)} ${f1(eyeY)} Q ${f1(eyeLX)} ${f1(eyeY + eyeH * 1.1)} ${f1(eyeLX - 6)} ${f1(eyeY)} Z`
+      `M ${f1(eyeLX - 6)} ${f1(eyeY)} Q ${f1(eyeLX)} ${f1(eyeY - upperEyeH * 1.1)} ${f1(eyeLX + 6)} ${f1(eyeY)} Q ${f1(eyeLX)} ${f1(eyeY + lowerEyeH * 1.1)} ${f1(eyeLX - 6)} ${f1(eyeY)} Z`
     );
     this.setAttr(
       h.eyeContourR,
       'd',
-      `M ${f1(eyeRX - 6)} ${f1(eyeY)} Q ${f1(eyeRX)} ${f1(eyeY - eyeH * 1.1)} ${f1(eyeRX + 6)} ${f1(eyeY)} Q ${f1(eyeRX)} ${f1(eyeY + eyeH * 1.1)} ${f1(eyeRX - 6)} ${f1(eyeY)} Z`
+      `M ${f1(eyeRX - 6)} ${f1(eyeY)} Q ${f1(eyeRX)} ${f1(eyeY - upperEyeH * 1.1)} ${f1(eyeRX + 6)} ${f1(eyeY)} Q ${f1(eyeRX)} ${f1(eyeY + lowerEyeH * 1.1)} ${f1(eyeRX - 6)} ${f1(eyeY)} Z`
     );
     const irisOpacity = eyeBlinkProgress > 0.72 ? '0' : '1';
-    this.setAttr(h.irisL, 'cx', f1(eyeLX));
-    this.setAttr(h.irisL, 'cy', f1(eyeY));
+    this.setAttr(h.irisL, 'cx', f1(eyeLX + gazeX));
+    this.setAttr(h.irisL, 'cy', f1(eyeY + gazeY));
     this.setAttr(h.irisL, 'opacity', irisOpacity);
-    this.setAttr(h.pupilL, 'cx', f1(eyeLX));
-    this.setAttr(h.pupilL, 'cy', f1(eyeY));
+    this.setAttr(h.pupilL, 'cx', f1(eyeLX + gazeX));
+    this.setAttr(h.pupilL, 'cy', f1(eyeY + gazeY));
     this.setAttr(h.pupilL, 'opacity', irisOpacity);
-    this.setAttr(h.catchL, 'cx', f1(eyeLX - 0.9));
-    this.setAttr(h.catchL, 'cy', f1(eyeY - 0.9));
+    this.setAttr(h.catchL, 'cx', f1(eyeLX + gazeX - 0.9));
+    this.setAttr(h.catchL, 'cy', f1(eyeY + gazeY - 0.9));
     this.setAttr(h.catchL, 'opacity', irisOpacity);
 
-    this.setAttr(h.irisR, 'cx', f1(eyeRX));
-    this.setAttr(h.irisR, 'cy', f1(eyeY));
+    this.setAttr(h.irisR, 'cx', f1(eyeRX + gazeX));
+    this.setAttr(h.irisR, 'cy', f1(eyeY + gazeY));
     this.setAttr(h.irisR, 'opacity', irisOpacity);
-    this.setAttr(h.pupilR, 'cx', f1(eyeRX));
-    this.setAttr(h.pupilR, 'cy', f1(eyeY));
+    this.setAttr(h.pupilR, 'cx', f1(eyeRX + gazeX));
+    this.setAttr(h.pupilR, 'cy', f1(eyeY + gazeY));
     this.setAttr(h.pupilR, 'opacity', irisOpacity);
-    this.setAttr(h.catchR, 'cx', f1(eyeRX - 0.9));
-    this.setAttr(h.catchR, 'cy', f1(eyeY - 0.9));
+    this.setAttr(h.catchR, 'cx', f1(eyeRX + gazeX - 0.9));
+    this.setAttr(h.catchR, 'cy', f1(eyeY + gazeY - 0.9));
     this.setAttr(h.catchR, 'opacity', irisOpacity);
 
     this.setAttr(
       h.lashL,
       'd',
-      `M ${f1(eyeLX - 6.5)} ${f1(eyeY)} Q ${f1(eyeLX)} ${f1(eyeY - eyeH * 1.3)} ${f1(eyeLX + 6.5)} ${f1(eyeY)}`
+      `M ${f1(eyeLX - 6.5)} ${f1(eyeY)} Q ${f1(eyeLX)} ${f1(eyeY - upperEyeH * 1.3)} ${f1(eyeLX + 6.5)} ${f1(eyeY)}`
     );
     this.setAttr(
       h.lashR,
       'd',
-      `M ${f1(eyeRX - 6.5)} ${f1(eyeY)} Q ${f1(eyeRX)} ${f1(eyeY - eyeH * 1.3)} ${f1(eyeRX + 6.5)} ${f1(eyeY)}`
+      `M ${f1(eyeRX - 6.5)} ${f1(eyeY)} Q ${f1(eyeRX)} ${f1(eyeY - upperEyeH * 1.3)} ${f1(eyeRX + 6.5)} ${f1(eyeY)}`
     );
 
     // 6. Nose

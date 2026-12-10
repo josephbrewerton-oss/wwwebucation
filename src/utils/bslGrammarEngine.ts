@@ -1213,15 +1213,96 @@ export function analyzeAndTransformBslGrammar(
     reorderedTokens.push(t);
   });
 
-  // If sentence was a polar question (Yes/No) and no WH word, mark final token with raised eyebrows
+  // Authentic BSL Clause-Level Non-Manual Scope:
+  // - Polar (Yes/No) questions: raised eyebrows span the entire question clause, with nod on final sign.
+  // - WH-questions: furrowed eyebrows span the predicate/final question phrase.
+  // - Negations: headshake + furrowed brows span both the negated predicate and the NOT sign.
   if (sentenceType === 'polar-question' && reorderedTokens.length > 0) {
-    const lastTok = reorderedTokens[reorderedTokens.length - 1];
-    lastTok.nmf = {
-      ...lastTok.nmf,
-      eyebrows: 'raised',
-      headTilt: 'nod',
-    };
+    reorderedTokens.forEach((tok, idx) => {
+      tok.nmf = {
+        ...tok.nmf,
+        eyebrows: 'raised',
+        ...(idx === reorderedTokens.length - 1 ? { headTilt: 'nod' } : {}),
+      };
+    });
+  } else if (sentenceType === 'wh-question' && reorderedTokens.length > 0) {
+    reorderedTokens.forEach((tok) => {
+      if (tok.role === 'question' || tok.role === 'verb' || tok.role === 'directional-verb' || tok.role === 'classifier-predicate') {
+        tok.nmf = {
+          ...tok.nmf,
+          eyebrows: 'furrowed',
+        };
+      }
+    });
+  } else if (sentenceType === 'negation' && reorderedTokens.length > 0) {
+    reorderedTokens.forEach((tok, idx) => {
+      const isNegatedPredicate =
+        tok.role === 'negation' ||
+        tok.role === 'verb' ||
+        tok.role === 'directional-verb' ||
+        tok.role === 'classifier-predicate' ||
+        idx >= reorderedTokens.length - 2;
+      if (isNegatedPredicate) {
+        tok.nmf = {
+          ...tok.nmf,
+          eyebrows: tok.nmf?.eyebrows && tok.nmf.eyebrows !== 'neutral' ? tok.nmf.eyebrows : 'furrowed',
+          headTilt: 'shake',
+        };
+      }
+    });
   }
+
+  // Preserve authentic lexicon keyframe NMFs (e.g. HAPPY smile, BIG puffed-cheeks, GOD raised brows)
+  // while allowing grammatical clause NMFs (questions, negation, conditionals, adverbial mouth morphemes)
+  // to take priority when explicitly non-neutral.
+  const SPECIAL_MOUTH_MORPHEMES = new Set([
+    'open',
+    'puffed-cheeks',
+    'pursed',
+    'round',
+    'tight-lips',
+    'mm',
+    'th',
+    'f-mouth',
+    'smile',
+  ]);
+
+  const mergeKeyframeAndTokenNmf = (
+    kfNmf: BslNmf | undefined,
+    tokNmf: BslNmf | undefined
+  ): BslNmf | undefined => {
+    if (!kfNmf && !tokNmf) return undefined;
+    if (!tokNmf) return kfNmf;
+    if (!kfNmf) return tokNmf;
+
+    const eyebrows =
+      tokNmf.eyebrows && tokNmf.eyebrows !== 'neutral'
+        ? tokNmf.eyebrows
+        : kfNmf.eyebrows ?? tokNmf.eyebrows;
+
+    const tokMouthIsSpecial = Boolean(tokNmf.mouth && SPECIAL_MOUTH_MORPHEMES.has(tokNmf.mouth));
+    const kfMouthIsSpecial = Boolean(kfNmf.mouth && SPECIAL_MOUTH_MORPHEMES.has(kfNmf.mouth));
+    const mouth = tokMouthIsSpecial
+      ? tokNmf.mouth
+      : kfMouthIsSpecial
+      ? kfNmf.mouth
+      : tokNmf.mouth || kfNmf.mouth;
+
+    const headTilt =
+      tokNmf.headTilt && tokNmf.headTilt !== 'neutral'
+        ? tokNmf.headTilt
+        : kfNmf.headTilt ?? tokNmf.headTilt;
+
+    return {
+      ...kfNmf,
+      ...tokNmf,
+      eyebrows,
+      mouth,
+      headTilt,
+      gaze: tokNmf.gaze ?? kfNmf.gaze,
+      roleShift: tokNmf.roleShift ?? kfNmf.roleShift,
+    };
+  };
 
   // Synthesize procedural 3D stream with modulated directional vectors
   const stream: BslHandPose[] = [];
@@ -1241,9 +1322,7 @@ export function analyzeAndTransformBslGrammar(
 
       modulatedKfs.forEach((kf, kfIdx) => {
         const pose = signKeyframeToHandPose(tok.sign!, kf, kfIdx, totalKf);
-        if (tok.nmf) {
-          pose.nmf = { ...pose.nmf, ...tok.nmf };
-        }
+        pose.nmf = mergeKeyframeAndTokenNmf(pose.nmf, tok.nmf);
         stream.push(pose);
       });
     } else if (tok.sign) {
@@ -1254,9 +1333,7 @@ export function analyzeAndTransformBslGrammar(
         if (tok.classifier) pose.classifier = tok.classifier;
         if (tok.aspect) pose.aspect = tok.aspect;
         if (tok.buoy) pose.buoy = tok.buoy;
-        if (tok.nmf) {
-          pose.nmf = { ...pose.nmf, ...tok.nmf };
-        }
+        pose.nmf = mergeKeyframeAndTokenNmf(pose.nmf, tok.nmf);
         stream.push(pose);
       });
     } else {
@@ -1282,9 +1359,7 @@ export function analyzeAndTransformBslGrammar(
           if (tok.classifier) pose.classifier = tok.classifier;
           if (tok.aspect) pose.aspect = tok.aspect;
           if (tok.buoy) pose.buoy = tok.buoy;
-          if (tok.nmf) {
-            pose.nmf = { ...pose.nmf, ...tok.nmf };
-          }
+          pose.nmf = mergeKeyframeAndTokenNmf(pose.nmf, tok.nmf);
           stream.push(pose);
         });
       } else {
@@ -1309,8 +1384,18 @@ export function analyzeAndTransformBslGrammar(
         }
       }
     }
-    // Add neutral transition boundary between words
+    // Add neutral transition boundary between words, smoothly carrying active clause NMF posture
+    // (eyebrows, role-shift, negation headshake) so facial grammar doesn't snap flat mid-clause.
     if (tIdx < reorderedTokens.length - 1 && stream.length > 0) {
+      const nextTok = reorderedTokens[tIdx + 1];
+      const prevPoseNmf = stream[stream.length - 1]?.nmf;
+      const carryBrows =
+        prevPoseNmf?.eyebrows && prevPoseNmf.eyebrows !== 'neutral' && prevPoseNmf.eyebrows === nextTok?.nmf?.eyebrows
+          ? prevPoseNmf.eyebrows
+          : 'neutral';
+      const carryTilt =
+        prevPoseNmf?.headTilt === 'shake' && nextTok?.nmf?.headTilt === 'shake' ? 'shake' : 'neutral';
+      const carryRoleShift = prevPoseNmf?.roleShift && nextTok?.nmf?.roleShift ? prevPoseNmf.roleShift : undefined;
       stream.push({
         letter: ' ',
         label: 'Boundary',
@@ -1323,6 +1408,12 @@ export function analyzeAndTransformBslGrammar(
         shape: 'flat-closed',
         palm: 'in',
         ease: 'spring',
+        nmf: {
+          eyebrows: carryBrows,
+          mouth: 'closed',
+          headTilt: carryTilt,
+          ...(carryRoleShift ? { roleShift: carryRoleShift } : {}),
+        },
       });
     }
   }

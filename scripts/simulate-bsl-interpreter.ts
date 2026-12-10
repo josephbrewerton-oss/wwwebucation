@@ -1975,6 +1975,114 @@ async function runAsyncSuitesAndFinish() {
     `Iconic face signs land accurately & carry live :anchor metadata (HELLO=${helloErr.toFixed(2)}px, KNOW=${knowErr.toFixed(2)}px, EAT=${eatErr.toFixed(2)}px, LISTEN=${listenErr.toFixed(2)}px)`
   );
 
+  // ---------------------------------------------------------
+  // Test 28: BSL Facial Expressions (NMF Preservation, Clause Scope & Anatomical Geometry)
+  // ---------------------------------------------------------
+  console.log('\n28. Testing BSL Facial Expressions (NMF Preservation, Clause Scope & Anatomical Geometry):');
+
+  // 28a. Lexicon facial expressions must NOT be clobbered back to 'neutral' in BSL-Natural
+  const happySentence = analyzeAndTransformBslGrammar('I am happy', 'bsl-natural');
+  const happyStreamPoses = happySentence.stream.filter((p) => p.letter.startsWith('HAPPY'));
+  assert(
+    happyStreamPoses.some((p) => p.nmf?.mouth === 'smile' && p.nmf?.eyebrows === 'raised'),
+    `BSL-Natural preserves HAPPY lexicon NMF (eyebrows=raised, mouth=smile)`
+  );
+
+  const bigSentence = analyzeAndTransformBslGrammar('Big church', 'bsl-natural');
+  const bigStreamPoses = bigSentence.stream.filter((p) => p.letter.startsWith('BIG'));
+  assert(
+    bigStreamPoses.some((p) => p.nmf?.mouth === 'puffed-cheeks'),
+    `BSL-Natural preserves BIG lexicon mouth morpheme (puffed-cheeks)`
+  );
+
+  // 28b. Polar question spans raised eyebrows across full question clause AND word boundaries
+  const polarClause = analyzeAndTransformBslGrammar('Do you like science?', 'bsl-natural');
+  assert(
+    polarClause.tokens.every((t) => t.nmf?.eyebrows === 'raised') &&
+      polarClause.stream.filter((p) => p.letter === ' ').every((b) => b.nmf?.eyebrows === 'raised'),
+    `Polar question holds raised eyebrows smoothly across all tokens and word boundaries`
+  );
+
+  // 28c. Negation spans headshake across negated predicate + NOT
+  const negClause = analyzeAndTransformBslGrammar('I do not know', 'bsl-natural');
+  const shakeCount = negClause.tokens.filter((t) => t.nmf?.headTilt === 'shake').length;
+  assert(
+    shakeCount >= 2,
+    `Negation spans headshake across negated predicate and NOT (tokensShaking=${shakeCount})`
+  );
+
+  // 28d. Furrowed eyebrow SVG geometry pulls inner brow corners DOWN (not outer corners!) + eye squint/gaze
+  const nmfRig = new BslRetainedSvgRig();
+  const nmfSvg = new MockSvgNode('svg', mockDoc);
+  for (const id of ['bsl-layer-loci', 'bsl-layer-body', 'bsl-layer-head', 'bsl-layer-base-hand', 'bsl-layer-dominant-hand']) {
+    const g = new MockSvgNode('g', mockDoc);
+    g.setAttribute('id', id);
+    nmfSvg.appendChild(g);
+  }
+  const baseParams = {
+    cam: { yaw: 180, pitch: -8, distance: 360, fov: 60 },
+    ox: 120,
+    oy: 120,
+    grammarMode: 'bsl-natural' as const,
+    leftElbow3D: { x: -60, y: 32, z: -5 },
+    rightElbow3D: { x: 60, y: 32, z: -5 },
+    currentAnimProgress: 0.5,
+    eyeBlinkProgress: 0,
+    isIdle: false,
+    wrist: DOMINANT_REST_WRIST,
+    knuckle: DOMINANT_REST_KNUCKLE,
+    tip: DOMINANT_REST_POSE,
+    prevShape: 'flat-closed' as const,
+    activeShape: 'flat-closed' as const,
+    prevPalm: 'in' as const,
+    activePalm: 'in' as const,
+    baseMode: 'rest' as const,
+    easeT: 1,
+    idleBreathY: 0,
+    targetPose: {
+      letter: 'WHY',
+      label: 'Why',
+      rule: 'WH-question',
+      isVowel: false,
+      targetTip: DOMINANT_REST_POSE,
+      targetKnuckle: DOMINANT_REST_KNUCKLE,
+      targetWrist: DOMINANT_REST_WRIST,
+      shape: 'flat-closed' as const,
+      palm: 'in' as const,
+      baseHandMode: 'rest' as const,
+    },
+    prevBaseWrist: { x: -55, y: 80, z: -15 },
+    prevBaseKnuckle: { x: -45, y: 70, z: -10 },
+    prevBasePalm: { x: -42, y: 65, z: -8 },
+    prevBaseTip: { x: -35, y: 55, z: -5 },
+  };
+  nmfRig.renderFrame(nmfSvg as unknown as SVGSVGElement, {
+    ...baseParams,
+    nmf: { eyebrows: 'furrowed', mouth: 'tight-lips', headTilt: 'neutral', gaze: 'left' },
+    facialMorph: buildFacialMorphStateFromNmf({ eyebrows: 'furrowed', mouth: 'tight-lips' }, 0.5, false),
+  });
+  const headGroup = nmfSvg.querySelector('#bsl-layer-head');
+  const browLNode = headGroup?.children[10]; // browL is index 10 in orderedHead
+  const browLD = browLNode?.getAttribute('d') || '';
+  const browNums = browLD.match(/-?\d+(?:\.\d+)?/g)?.map(Number) || [];
+  // M outerX outerY Q midX midY innerX innerY -> innerY (index 5) MUST be > outerY (index 1) when furrowed
+  assert(
+    browNums.length >= 6 && browNums[5] > browNums[1] + 1.5,
+    `Furrowed brow geometry knits inner brow DOWN relative to outer corner (outerY=${browNums[1]}, innerY=${browNums[5]})`
+  );
+  const irisLNode = headGroup?.children[13]; // irisL is index 13 in orderedHead
+  const irisFurrowX = Number(irisLNode?.getAttribute('cx') || '0');
+  nmfRig.renderFrame(nmfSvg as unknown as SVGSVGElement, {
+    ...baseParams,
+    nmf: { eyebrows: 'raised', mouth: 'smile', headTilt: 'neutral', gaze: 'right' },
+    facialMorph: buildFacialMorphStateFromNmf({ eyebrows: 'raised', mouth: 'smile' }, 0.5, false),
+  });
+  const irisRightX = Number(irisLNode?.getAttribute('cx') || '0');
+  assert(
+    irisRightX > irisFurrowX + 2.5,
+    `Live eye gaze shifts iris horizontally from left (${irisFurrowX.toFixed(1)}) to right (${irisRightX.toFixed(1)})`
+  );
+
   console.log(`\n==================================================`);
   console.log(`Results: ${passedTests} passed, ${failedTests} failed.`);
   console.log(`==================================================\n`);
