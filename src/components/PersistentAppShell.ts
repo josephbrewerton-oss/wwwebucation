@@ -848,63 +848,63 @@ export class PersistentAppShellElement extends HTMLElement {
         <div id="broadcast-banner" role="alert" style="display:none; padding:10px 16px; background:#0369a1; color:#fff; font-weight:700; font-size:0.9rem; align-items:center; justify-content:center; gap:8px;"></div>
         
         <header id="persistent-header-group" style="position:sticky; top:0; z-index:990; width:100%; box-shadow:0 1px 3px rgba(0,0,0,0.08);">
-          <!-- Universal Translator & Sensory Bar -->
-          <div id="stj-universal-translator-bar" style="background:#0f172a; color:#f8fafc; font-size:0.75rem; padding:4px 1rem; border-bottom:1px solid #1e293b; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
-            <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
-              <span style="display:inline-flex; align-items:center; gap:4px; color:#38bdf8; font-weight:700;">
-                <span>🌐</span> <span id="shell-access-bar-label"></span>
-              </span>
-              <span aria-hidden="true" style="color:#94a3b8;">|</span>
-              <div class="notranslate" translate="no" style="display:inline-flex; align-items:center; gap:5px;">
-                <label for="stj-lang-select" style="color:#cbd5e1; font-size:0.72rem;">Language:</label>
-                <select id="stj-lang-select" aria-label="Select Portal Language" style="background:#1e293b; color:#f8fafc; border:1px solid #334155; border-radius:4px; font-size:0.72rem; padding:2px 6px; max-width:210px; cursor:pointer;"></select>
-                <button type="button" id="stj-lang-speak-btn" title="Read Page Aloud in Selected Language" aria-label="Read Page Aloud in Selected Language" style="background:#1e293b; color:#38bdf8; border:1px solid #334155; border-radius:4px; font-size:0.72rem; padding:2px 6px; cursor:pointer; font-weight:700;">
-                  🗣️
-                </button>
-                <span id="stj-lang-mode-badge" style="display:none; align-items:center; background:#1e293b; color:#a7f3d0; border:1px solid #10b981; border-radius:4px; font-size:0.68rem; font-weight:700; padding:1px 6px; white-space:nowrap;"></span>
-              </div>
-            </div>
-
-            <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
-              <!-- Font Size Controls (Minimum 36x36px Mobile Touch Target) -->
-              <div style="display:inline-flex; align-items:center; gap:3px; background:#1e293b; border-radius:6px; padding:3px; border:1px solid #334155;">
-                <button type="button" id="btn-font-normal" style="background:transparent; border:none; color:#ffffff; font-size:0.8rem; font-weight:700; min-width:36px; min-height:36px; cursor:pointer; padding:4px 6px; display:inline-flex; align-items:center; justify-content:center; border-radius:4px;" title="Standard Font" aria-label="Standard Font Size">A</button>
-                <button type="button" id="btn-font-large" style="background:transparent; border:none; color:#ffffff; font-size:0.92rem; font-weight:800; min-width:36px; min-height:36px; cursor:pointer; padding:4px 6px; display:inline-flex; align-items:center; justify-content:center; border-radius:4px;" title="Large Font" aria-label="Large Font Size">A+</button>
-              </div>
-
-              <!-- High Contrast Toggle -->
-              <button type="button" id="btn-contrast-toggle" aria-pressed="false" style="background:#1e293b; border:1px solid #334155; color:#ffffff; border-radius:6px; font-size:0.75rem; min-height:36px; padding:4px 10px; cursor:pointer; display:inline-flex; align-items:center; font-weight:700;" title="Toggle High Contrast" aria-label="Toggle High Contrast Mode">
-                🌓 Contrast
-              </button>
-
-              <!-- Dyslexia-Friendly Reading Spacing Toggle -->
-              <button type="button" id="btn-dyslexia-toggle" aria-pressed="false" style="background:#1e293b; border:1px solid #334155; color:#ffffff; border-radius:6px; font-size:0.75rem; min-height:36px; padding:4px 10px; cursor:pointer; display:inline-flex; align-items:center; font-weight:700;" title="Toggle Dyslexia-Friendly Spacing &amp; Readability" aria-label="Toggle Dyslexia-Friendly Reading Mode">
-                📖 Easy Read
-              </button>
-
-              <!-- Master Audio / Sound Mute Toggle -->
-              <button type="button" id="top-bar-sound-btn" aria-pressed="true" style="background:#0369a1; border:1px solid #38bdf8; color:#ffffff; border-radius:6px; font-size:0.75rem; min-height:36px; padding:4px 10px; font-weight:800; cursor:pointer; min-width:88px; text-align:center; flex-shrink:0; display:inline-flex; align-items:center; justify-content:center;" title="Toggle Classroom Sound Effects and Narration (M)" aria-label="Toggle Sound Effects and Narration Audio"></button>
-
-              <!-- BSL / Makaton / ASL Quick Toggle & Mode Switcher -->
-              <div style="display:inline-flex; align-items:center; gap:4px; flex-shrink:0;">
-                <button type="button" id="top-bar-bsl-btn" aria-pressed="false" style="background:#1e293b; border:1px solid #334155; color:#ffffff; border-radius:6px; font-size:0.75rem; min-height:36px; padding:4px 10px; font-weight:800; cursor:pointer; min-width:88px; text-align:center; display:inline-flex; align-items:center; justify-content:center;" title="Toggle In-Vision Sign Interpreter (Shift+B)" aria-label="Toggle In-Vision Sign Interpreter"></button>
-                <button type="button" id="top-bar-sign-mode-btn" style="display:none; align-items:center; justify-content:center; background:#1e293b; border:1px solid #38bdf8; color:#38bdf8; border-radius:6px; font-size:0.7rem; min-height:36px; padding:4px 8px; font-weight:800; cursor:pointer;" title="Cycle between BSL, Makaton, and ASL" aria-label="Cycle between BSL, Makaton, and ASL"></button>
-              </div>
-
-              <!-- Eco Mode & On-Device Gemini Nano Hardware Detector -->
-              <div style="position:relative; display:inline-flex; align-items:center; flex-shrink:0;">
-                <button type="button" id="top-bar-nano-eco-btn" aria-haspopup="dialog" aria-expanded="false" aria-controls="nano-eco-popover" style="background:#1e293b; border:1px solid #34d399; color:#ffffff; border-radius:6px; font-size:0.74rem; min-height:36px; padding:4px 10px; font-weight:800; cursor:pointer; display:inline-flex; align-items:center; justify-content:center; gap:4px; white-space:nowrap;" title="Eco Mode &amp; On-Device Gemini Nano Status" aria-label="Eco Mode and On-Device Gemini Nano Status">
-                  🌱 Nano AI: Eco
-                </button>
-                <div id="nano-eco-popover" role="dialog" aria-label="On-Device AI and Eco Mode Controls" style="display:none; position:absolute; top:calc(100% + 6px); right:0; width:320px; max-width:92vw; background:#0f172a; color:#f8fafc; border:1px solid #38bdf8; border-radius:10px; padding:12px 14px; box-shadow:0 12px 28px rgba(0,0,0,0.5); z-index:1005; flex-direction:column; gap:10px;">
+          <!-- Universal Translator & Sensory Bar (Fixed 48px single-row strip for 0.000 Mobile CLS) -->
+          <div id="stj-universal-translator-bar">
+            <div id="stj-universal-bar-track" class="stj-access-bar-track">
+              <div style="display:flex; align-items:center; gap:8px; flex-wrap:nowrap; flex-shrink:0;">
+                <span style="display:inline-flex; align-items:center; gap:4px; color:#38bdf8; font-weight:700; white-space:nowrap;">
+                  <span>🌐</span> <span id="shell-access-bar-label"></span>
+                </span>
+                <span aria-hidden="true" style="color:#94a3b8;">|</span>
+                <div class="notranslate" translate="no" style="display:inline-flex; align-items:center; gap:5px; flex-shrink:0;">
+                  <label for="stj-lang-select" style="color:#cbd5e1; font-size:0.72rem; white-space:nowrap;">Language:</label>
+                  <select id="stj-lang-select" aria-label="Select Portal Language" style="background:#1e293b; color:#f8fafc; border:1px solid #334155; border-radius:4px; font-size:0.72rem; padding:2px 6px; width:138px; max-width:160px; cursor:pointer;"></select>
+                  <button type="button" id="stj-lang-speak-btn" title="Read Page Aloud in Selected Language" aria-label="Read Page Aloud in Selected Language" style="background:#1e293b; color:#38bdf8; border:1px solid #334155; border-radius:4px; font-size:0.72rem; padding:2px 8px; cursor:pointer; font-weight:700;">
+                    🗣️
+                  </button>
+                  <span id="stj-lang-mode-badge" style="display:none; align-items:center; background:#1e293b; color:#a7f3d0; border:1px solid #10b981; border-radius:4px; font-size:0.68rem; font-weight:700; padding:1px 6px; white-space:nowrap;"></span>
                 </div>
               </div>
+
+              <div style="display:flex; align-items:center; gap:6px; flex-wrap:nowrap; flex-shrink:0;">
+                <!-- Font Size Controls -->
+                <div style="display:inline-flex; align-items:center; gap:2px; background:#1e293b; border-radius:6px; padding:2px; border:1px solid #334155; flex-shrink:0;">
+                  <button type="button" id="btn-font-normal" style="background:transparent; border:none; color:#ffffff; font-size:0.78rem; font-weight:700; cursor:pointer; padding:2px 6px; display:inline-flex; align-items:center; justify-content:center; border-radius:4px;" title="Standard Font" aria-label="Standard Font Size">A</button>
+                  <button type="button" id="btn-font-large" style="background:transparent; border:none; color:#ffffff; font-size:0.88rem; font-weight:800; cursor:pointer; padding:2px 6px; display:inline-flex; align-items:center; justify-content:center; border-radius:4px;" title="Large Font" aria-label="Large Font Size">A+</button>
+                </div>
+
+                <!-- High Contrast Toggle -->
+                <button type="button" id="btn-contrast-toggle" aria-pressed="false" style="background:#1e293b; border:1px solid #334155; color:#ffffff; border-radius:6px; font-size:0.74rem; padding:4px 9px; cursor:pointer; display:inline-flex; align-items:center; font-weight:700;" title="Toggle High Contrast" aria-label="Toggle High Contrast Mode">
+                  🌓 Contrast
+                </button>
+
+                <!-- Dyslexia-Friendly Reading Spacing Toggle -->
+                <button type="button" id="btn-dyslexia-toggle" aria-pressed="false" style="background:#1e293b; border:1px solid #334155; color:#ffffff; border-radius:6px; font-size:0.74rem; padding:4px 9px; cursor:pointer; display:inline-flex; align-items:center; font-weight:700;" title="Toggle Dyslexia-Friendly Spacing &amp; Readability" aria-label="Toggle Dyslexia-Friendly Reading Mode">
+                  📖 Easy Read
+                </button>
+
+                <!-- Master Audio / Sound Mute Toggle -->
+                <button type="button" id="top-bar-sound-btn" aria-pressed="true" style="background:#0369a1; border:1px solid #38bdf8; color:#ffffff; border-radius:6px; font-size:0.74rem; padding:4px 9px; font-weight:800; cursor:pointer; min-width:84px; text-align:center; display:inline-flex; align-items:center; justify-content:center;" title="Toggle Classroom Sound Effects and Narration (M)" aria-label="Toggle Sound Effects and Narration Audio"></button>
+
+                <!-- BSL / Makaton / ASL Quick Toggle & Mode Switcher -->
+                <div style="display:inline-flex; align-items:center; gap:4px; flex-shrink:0;">
+                  <button type="button" id="top-bar-bsl-btn" aria-pressed="false" style="background:#1e293b; border:1px solid #334155; color:#ffffff; border-radius:6px; font-size:0.74rem; padding:4px 9px; font-weight:800; cursor:pointer; min-width:84px; text-align:center; display:inline-flex; align-items:center; justify-content:center;" title="Toggle In-Vision Sign Interpreter (Shift+B)" aria-label="Toggle In-Vision Sign Interpreter"></button>
+                  <button type="button" id="top-bar-sign-mode-btn" style="display:none; align-items:center; justify-content:center; background:#1e293b; border:1px solid #38bdf8; color:#38bdf8; border-radius:6px; font-size:0.7rem; padding:4px 8px; font-weight:800; cursor:pointer;" title="Cycle between BSL, Makaton, and ASL" aria-label="Cycle between BSL, Makaton, and ASL"></button>
+                </div>
+
+                <!-- Eco Mode & On-Device Gemini Nano Hardware Detector -->
+                <button type="button" id="top-bar-nano-eco-btn" aria-haspopup="dialog" aria-expanded="false" aria-controls="nano-eco-popover" style="background:#1e293b; border:1px solid #34d399; color:#ffffff; border-radius:6px; font-size:0.73rem; padding:4px 9px; font-weight:800; cursor:pointer; display:inline-flex; align-items:center; justify-content:center; gap:4px; white-space:nowrap;" title="Eco Mode &amp; On-Device Gemini Nano Status" aria-label="Eco Mode and On-Device Gemini Nano Status">
+                  🌱 Nano AI: Eco
+                </button>
+              </div>
+            </div>
+            <div id="nano-eco-popover" role="dialog" aria-label="On-Device AI and Eco Mode Controls" style="display:none; position:fixed; top:52px; right:12px; width:320px; max-width:92vw; background:#0f172a; color:#f8fafc; border:1px solid #38bdf8; border-radius:10px; padding:12px 14px; box-shadow:0 12px 28px rgba(0,0,0,0.5); z-index:1005; flex-direction:column; gap:10px;">
             </div>
           </div>
 
-          <!-- Main Navigation Bar -->
+          <!-- Main Navigation Bar (53px inner + 1px border = 54px exact match with .critical-nav) -->
           <nav id="persistent-site-navbar" role="navigation" aria-label="Main Navigation" style="background:var(--stj-canvas, #ffffff); border-bottom:1px solid var(--stj-border, #e2e8f0); width:100%;">
-            <div style="max-width:1360px; margin:0 auto; padding:0 1rem; height:54px; display:flex; align-items:center; justify-content:space-between;">
+            <div style="max-width:1360px; margin:0 auto; padding:0 1rem; height:53px; min-height:53px; max-height:53px; box-sizing:border-box; display:flex; align-items:center; justify-content:space-between;">
               
               <!-- Brand -->
               <div style="display:flex; align-items:center; gap:0.75rem; flex-shrink:0;">
@@ -912,7 +912,7 @@ export class PersistentAppShellElement extends HTMLElement {
                   <img id="shell-brand-logo" alt="Portal Logo" width="28" height="28" style="width:28px; height:28px; display:block;" />
                   <span style="display:flex; flex-direction:column; line-height:1.12;">
                     <span id="shell-brand-name" style="font-weight:800; font-size:0.98rem; letter-spacing:-0.015em; color:var(--stj-text, #0f172a);"></span>
-                    <span id="shell-brand-powered-by" style="font-size:0.62rem; font-weight:700; color:#0284c7; letter-spacing:0.02em;"></span>
+                    <span id="shell-brand-powered-by"></span>
                   </span>
                 </a>
               </div>
@@ -922,11 +922,11 @@ export class PersistentAppShellElement extends HTMLElement {
 
               <!-- Right Actions -->
               <div style="display:flex; align-items:center; gap:0.5rem; flex-shrink:0;">
-                <button type="button" id="nav-btn-offline-sync" aria-pressed="false" class="hidden sm:inline-flex" style="border-radius:6px; padding:0.35rem 0.6rem; font-size:0.78rem; font-weight:700; cursor:pointer;" title="Sync Curriculum for 100% Zero-Data Offline Operation" aria-label="Sync Curriculum for Zero Data Offline Operation"></button>
+                <button type="button" id="nav-btn-offline-sync" aria-pressed="false" class="navbar-action-desktop-only" style="display:inline-flex; align-items:center; border-radius:6px; padding:0.35rem 0.6rem; font-size:0.78rem; font-weight:700; cursor:pointer;" title="Sync Curriculum for 100% Zero-Data Offline Operation" aria-label="Sync Curriculum for Zero Data Offline Operation"></button>
 
-                <button type="button" id="nav-btn-data-saver" aria-pressed="false" class="hidden sm:inline-flex" style="border-radius:6px; padding:0.35rem 0.6rem; font-size:0.78rem; font-weight:700; cursor:pointer;" title="Low Bandwidth Data Saver" aria-label="Toggle Low Bandwidth Data Saver Mode"></button>
+                <button type="button" id="nav-btn-data-saver" aria-pressed="false" class="navbar-action-desktop-only" style="display:inline-flex; align-items:center; border-radius:6px; padding:0.35rem 0.6rem; font-size:0.78rem; font-weight:700; cursor:pointer;" title="Low Bandwidth Data Saver" aria-label="Toggle Low Bandwidth Data Saver Mode"></button>
 
-                <a href="./settings" id="nav-btn-settings" class="hidden sm:inline-flex" style="padding:0.35rem 0.6rem; font-size:0.8rem; font-weight:700; color:#475569; border:1px solid #cbd5e1; border-radius:6px; text-decoration:none; align-items:center; gap:4px;" title="Accessibility &amp; System Settings" aria-label="Accessibility and System Settings">
+                <a href="./settings" id="nav-btn-settings" class="navbar-action-desktop-only" style="display:inline-flex; padding:0.35rem 0.6rem; font-size:0.8rem; font-weight:700; color:#475569; border:1px solid #cbd5e1; border-radius:6px; text-decoration:none; align-items:center; gap:4px;" title="Accessibility &amp; System Settings" aria-label="Accessibility and System Settings">
                   <span>⚙️</span> <span>Settings</span>
                 </a>
 

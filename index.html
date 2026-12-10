@@ -118,13 +118,15 @@
       .critical-bar {
         background: #0f172a;
         color: #f8fafc;
-        height: 41px;
-        min-height: 41px;
+        height: 48px;
+        min-height: 48px;
+        max-height: 48px;
         display: flex;
         align-items: center;
-        padding: 0 1rem;
+        padding: 0 0.75rem;
         box-sizing: border-box;
         border-bottom: 1px solid #1e293b;
+        overflow: hidden;
       }
       .critical-bar-inner {
         max-width: 1200px;
@@ -134,12 +136,14 @@
         align-items: center;
         gap: 0.65rem;
         font-size: 0.85rem;
+        white-space: nowrap;
       }
       .critical-nav {
         background: #ffffff;
         border-bottom: 1px solid #e2e8f0;
         height: 54px;
         min-height: 54px;
+        max-height: 54px;
         display: flex;
         align-items: center;
         padding: 0 1rem;
@@ -152,6 +156,18 @@
         display: flex;
         align-items: center;
         justify-content: space-between;
+      }
+      .critical-nav-links {
+        display: flex;
+        gap: 1rem;
+        color: #334155;
+        font-size: 0.88rem;
+        font-weight: 600;
+      }
+      @media (max-width: 1024px) {
+        .critical-nav-links {
+          display: none;
+        }
       }
       .critical-brand {
         display: flex;
@@ -231,7 +247,7 @@
               <img src="%BASE_URL%img/logo.svg" alt="Logo" width="28" height="28" fetchpriority="high" />
               <span>Lumina Cartridge Portal</span>
             </div>
-            <div style="display: flex; gap: 1rem; color: #334155; font-size: 0.88rem; font-weight: 600;">
+            <div class="critical-nav-links">
               <span>Lumina</span>
               <span>Build &amp; Lift</span>
               <span>Curriculum Packs</span>

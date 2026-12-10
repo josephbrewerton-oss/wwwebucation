@@ -45,7 +45,7 @@ export function mountNanoEcoPopoverController(
         btnNanoEco.style.background = '#065f46';
         btnNanoEco.style.borderColor = '#34d399';
       } else if (snap.nanoStatus === 'downloadable') {
-        btnNanoEco.textContent = '🌱 Eco · Nano Downloadable';
+        btnNanoEco.textContent = '🌱 Eco · Nano Avail.';
         btnNanoEco.style.background = '#1e293b';
         btnNanoEco.style.borderColor = '#38bdf8';
       } else {
