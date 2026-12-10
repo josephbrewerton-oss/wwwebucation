@@ -3,6 +3,7 @@
   :version "1.0.0"
   :brand (
     :shortName "St Joseph's Portal"
+    :poweredByLabel "Powered by Lumina"
     :fullName "St Joseph's Curriculum Portal"
     :legalName "St Joseph's Learning Portal"
     :authorityName "St Joseph's Curriculum"
@@ -11,21 +12,21 @@
     :logoSrc "img/logo.svg"
     :logoFallbackSrc "img/favicon-32x32.png"
     :logoAlt "St Joseph's Logo"
-    :footerDescription "Expandable, under-21 KB offline learning platform with no limits—build your own curriculum with AI-drafted lessons, CSV/JSON syllabi, legacy Flash lifting, and external catalogues, pre-loaded with UK National Curriculum and St Joseph's Catholic Sanctuary starter packs."
-    :footerBadges ["You Build the Curriculum" "100% Offline" "Free Forever"]
+    :footerDescription "St Joseph's Curriculum Portal — powered by Lumina (WWWebucation). Expandable, under-21 KB offline learning platform with no limits: build your own curriculum with AI-drafted lessons, CSV/JSON syllabi, legacy Flash lifting, and external catalogues, pre-loaded with UK National Curriculum and St Joseph's Catholic Sanctuary starter packs."
+    :footerBadges ["Powered by Lumina" "100% Offline" "Free Forever"]
     :licenseLabel "OGL v3.0"
     :licenseUrl "https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/"
     :repoLabel "AGPLv3 Source"
     :repoUrl "https://github.com/josephbrewerton-oss/wwwebucation"
     :architecturePreset "lumina-architecture"
     :architectureFile "docs/lumina-architecture.ast"
-    :footerTagline "Designed for zero-data offline learning."
+    :footerTagline "Powered by Lumina · Designed for zero-data offline learning."
   )
   :externalCatalogs []
   :navigation (
-    :primaryLink (:label "Player" :path "media-player" :title "Launch Interactive AST Vector Player")
+    :primaryLink (:label "Lumina" :path "media-player" :title "Launch Lumina Interactive Vector Player")
     :desktopMenus [
-      (:id "player" :label "Player" :path "media-player" :title "Launch Interactive AST Vector Player")
+      (:id "player" :label "Lumina" :path "media-player" :title "Launch Lumina Interactive Vector Player")
       (:id "engine" :label "Build & Lift" :groupIds ["engine"] :showDescriptions true :width 310 :align "left")
       (:id "learning" :label "Curriculum Packs" :groupIds ["curriculum" "catholic"] :columnHeadings (:curriculum "Pre-Loaded · UK Curriculum" :catholic "Pre-Loaded · Catholic Sanctuary") :width 540 :align "center")
       (:id "admin" :label "Schools & Privacy" :groupIds ["school"] :width 270 :align "right")
@@ -33,14 +34,14 @@
     :groups [
       (
         :id "engine"
-        :label "Engine & Authoring"
+        :label "Lumina & Authoring"
         :icon "⚡"
         :color "#0369a1"
         :items [
           (
             :id "simulators"
             :path "media-player"
-            :label "Interactive Vector Player"
+            :label "Lumina Vector Player"
             :icon "▶"
             :description "Run pre-loaded .astb labs, simulations & readers offline"
           )
@@ -82,9 +83,9 @@
           (
             :id "architecture-spec"
             :path "media-player?preset=lumina-architecture"
-            :label "Engine Architecture (.ast)"
+            :label "Lumina Architecture (.ast)"
             :icon "◈"
-            :description "Interactive specification of the AST player & WASM pool"
+            :description "Interactive specification of the Lumina runtime & WASM pool"
           )
         ]
       )
@@ -248,13 +249,13 @@
     ]
   )
   :home (
-    :kickerItems ["You Build the Curriculum" "Live Interactive Labs, Not Static Worksheets" "White-Label for Any School or Country" "100% Offline & Free Forever"]
+    :kickerItems ["Powered by Lumina" "Live Interactive Labs, Not Static Worksheets" "White-Label for Any School or Country" "100% Offline & Free Forever"]
     :heroHeadline "You build the curriculum. Real interactive labs, built in minutes—with no limits."
-    :heroLeadTemplate "Not another subscription worksheet site. Every module here—even the working 36-spring 150-in-1 Electronic Project Lab below—is a tiny pure-SVG cartridge you can build or remix in minutes. Start with {totalPlayable} starter modules, then author new 60 FPS labs with AI, plug in any country's syllabus, rescue legacy Flash (.swf), or rebrand the entire site for your own school—100% offline."
+    :heroLeadTemplate "Powered by Lumina — an open, under-21 KB interactive vector cartridge player. Every module on St Joseph's Portal—even the working 36-spring 150-in-1 Electronic Project Lab below—is a tiny pure-SVG cartridge you can build or remix in minutes. Start with {totalPlayable} starter modules, then author new 60 FPS labs with AI, plug in any country's syllabus, rescue legacy Flash (.swf), or rebrand the entire site for your own domain—100% offline."
     :heroCtas [
       (:label "Build a Lesson in Minutes" :path "media-player?tool=create" :variant "primary")
       (:label "Expand & Import Syllabus" :path "curriculum-studio" :variant "dark")
-      (:label "Open Full Vector Player" :path "media-player" :variant "outline")
+      (:label "Launch Lumina Player" :path "media-player" :variant "outline")
     ]
     :heroSecondaryLinks [
       (:label "Wire the 150-in-1 Lab below (live proof) ↓" :href "#featured-simulations" :isAnchor true)
@@ -314,7 +315,7 @@
       ]
     )
     :stage (
-      :subtitleTemplate "Live Proof · ~12 KB Open Cartridge · {totalPlayable} Starter Modules + Unlimited Custom Labs"
+      :subtitleTemplate "Powered by Lumina Player · ~12 KB Open Cartridge · {totalPlayable} Starter Modules + Unlimited Custom Labs"
       :title "Drag wires on the 150-in-1 Electronic Lab — built in minutes, runs offline, remixable by any teacher"
       :featuredIds [
         "electronic-project-lab"
@@ -339,7 +340,7 @@
     )
     :howItWorks (
       :heading "Not static worksheets. Real interactive instruments built in minutes."
-      :subheading "Most teacher authoring sites only make flat slides or multiple-choice quizzes. Because this engine runs declarative pure-SVG + AST cartridges, an entire 150-in-1 electronics workbench—with nodal circuit physics, 6 swappable ICs, printable wiring manuals, and BSL—takes ~12 KB and minutes to build, with zero vendor lock-in."
+      :subheading "Most teacher authoring sites only make flat slides or multiple-choice quizzes. Because Lumina runs declarative pure-SVG + AST cartridges, an entire 150-in-1 electronics workbench—with nodal circuit physics, 6 swappable ICs, printable wiring manuals, and BSL—takes ~12 KB and minutes to build, with zero vendor lock-in."
       :cards [
         (
           :index "01. Build Live Labs in Minutes"
@@ -374,7 +375,7 @@
       :heading "How this differs from typical cloud EdTech"
       :subheading "Hundreds of platforms let teachers make worksheets or quiz decks behind a paywall. Almost none let a school own an offline, white-label interactive simulation engine."
       :otherColumnLabel "Typical Cloud EdTech (Quiz / Worksheet SaaS)"
-      :thisColumnLabel "This Open Cartridge Platform"
+      :thisColumnLabel "Lumina Open Cartridge Platform"
       :rows [
         (
           :aspect "What teachers can build"
@@ -400,7 +401,7 @@
     )
     :installedPacks (
       :heading "Pre-Loaded Starter Packs — Swap, Remix, or Expand"
-      :subheading "These {totalPlayable} UK National Curriculum and St Joseph's Catholic Sanctuary modules are a working example and starting library, not a closed wall. Keep them, remix them, or swap in your own country's curriculum."
+      :subheading "St Joseph's Curriculum ({totalPlayable} UK National Curriculum and Catholic Sanctuary modules) is Reference Deployment #1 running on Lumina — a working library, not a closed wall. Keep these packs, remix them, or swap in your own country's or organisation's curriculum."
       :actionLabel "+ Add your own syllabus →"
       :actionPath "curriculum-studio?tab=overseas"
       :cards [

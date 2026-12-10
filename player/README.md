@@ -1,6 +1,6 @@
-# AST-Guided Low-Bloat Vector Motion & Interactive Graphics Player (<35 KB)
+# Lumina — AST-Guided Low-Bloat Interactive Vector Cartridge Player (<35 KB)
 
-An ultra-lightweight, zero-dependency sandboxed vector animation and interactive graphics engine. Originally engineered as an open-standard vector simulation alternative for education, AST is architected for cross-industry deployment across **Digital Signage (DOOH)**, **Interactive Programmatic Advertising (IAB Rich-Media)**, **Interactive Retail Kiosks**, and **Curriculum Manipulatives**.
+An ultra-lightweight, zero-dependency sandboxed vector animation and interactive cartridge engine by **WWWebucation**. Originally engineered as an open-standard vector simulation alternative for education (powering St Joseph's Curriculum Portal), **Lumina** is architected for cross-domain, cross-industry deployment across **Interactive Training & Compliance**, **Digital Signage (DOOH)**, **Interactive Programmatic Advertising (IAB Rich-Media)**, **Interactive Retail Kiosks**, and **Curriculum Manipulatives**.
 
 ## Key Industry Advantages
 1. **0 Bytes Video Bloat (< 35 KB Runtime)**: Replaces 40+ MB video blobs with 3.5 KB – 12 KB mathematical vector scenes.
@@ -12,7 +12,7 @@ An ultra-lightweight, zero-dependency sandboxed vector animation and interactive
 7. **Zero-Asset Procedural Audio**: Mathematical Web Audio synthesis (clicks, chimes, confirmation beeps) with 0 KB audio assets.
 8. **Universal LMS & Web Embed**: Directly embeds into Canvas, Google Classroom, Moodle, digital signage CMSs, and ad servers.
 9. **Real-Time British Sign Language (BSL) Integration**: Syncs via `postMessage` (`SUBTITLE_UPDATE`, `SPEECH_BOUNDARY`, `TOGGLE_BSL`) with the discrete Procedural 3D BSL In-Vision Vector Interpreter (`<native-bsl-interpreter>`, zero video streams).
-10. **Headless, Pure VM & Autonomous (v2.6.0)**: Completely decoupled from the Vite `^8.3.6` host portal and zero-dependency at runtime (`@stjosephs/ast-vector-player`). `ast-engine.js`, `site-gestures.js`, and `player-gestures.ast` contain zero hardcoded scene IDs or cartridge selectors—only schema-driven S-expression evaluators, per-cartridge `(:controls ...)` feature switches, extensible `registerAction()` / `registerGestureSkill()` hooks, and generic keyboard/pointer press-and-hold loops.
+10. **Headless, Pure VM & Autonomous (v2.6.0)**: Completely decoupled from the Vite `^8.3.6` host portal and zero-dependency at runtime (`@wwwebucation/lumina-player`). `ast-engine.js`, `site-gestures.js`, and `player-gestures.ast` contain zero hardcoded scene IDs or cartridge selectors—only schema-driven S-expression evaluators, per-cartridge `(:controls ...)` feature switches, extensible `registerAction()` / `registerGestureSkill()` hooks, and generic keyboard/pointer press-and-hold loops.
 
 ## Directory Structure
 ```
@@ -39,7 +39,7 @@ static/player/
 ├── examples/               # Sample .ast and .json scene payloads
 │   ├── orbit.ast
 │   └── orbit.json
-├── package.json            # Standalone package manifest (@stjosephs/ast-vector-player v2.6.0)
+├── package.json            # Standalone package manifest (@wwwebucation/lumina-player v2.6.0)
 └── README.md               # Architecture, Embed Guide & postMessage API
 ```
 
@@ -73,6 +73,7 @@ Open the self-contained 4-chapter architectural paper (`static/docs/lumina-archi
 | `theme`   | `dark`  | Visual theme (`dark` or `light`) |
 | `bsl`     | `0`     | Toggle British Sign Language (BSL) In-Vision interpreter overlay (`1` = on, `0` = off) |
 | `hud`     | `0`     | Enable native `ASTProfiler` live FPS & VM latency HUD (`1` = on) |
+| `hostOrigin` | auto | Validated HTTPS (or `localhost`) parent origin for cross-domain `postMessage` handshake (auto-populated by `ast-embed.js`) |
 
 ## Bi-Directional postMessage API Protocol
 ### Send Commands to iFrame:

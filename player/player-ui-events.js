@@ -81,7 +81,7 @@
       const sub = this.engine.getCurrentSubtitle();
       const subKey = sub
         ? (typeof sub === 'object' ? `${sub.en || ''}\u0000${sub.localized || ''}` : String(sub))
-        : `__title__:${(scene && scene.title) ? scene.title : 'AST Vector Media Player'}`;
+        : `__title__:${(scene && scene.title) ? scene.title : 'Lumina Player'}`;
       if (cache.subKey !== subKey) {
         cache.subKey = subKey;
         if (sub) {
@@ -103,7 +103,7 @@
           }
         } else {
           this.elements.subtitleOverlay.style.opacity = '0.7';
-          this.elements.subtitleOverlay.textContent = (scene && scene.title) ? scene.title : 'AST Vector Media Player';
+          this.elements.subtitleOverlay.textContent = (scene && scene.title) ? scene.title : 'Lumina Player';
         }
       }
     }
@@ -543,13 +543,15 @@
         const currentPreset = this.engine && (this.engine.activePresetId || this.engine.preset);
         const info = this.engine && this.engine.lastIntegrity;
         if (info && info.status === 'verified-native') {
+          const issuer = info.badgeText || info.authority || 'Verified Cartridge';
           this.showToast(
-            `🛡️ Verified • St Joseph's Curriculum [${info.cartridgeId}] • Seal ${info.shortHash} • ${info.authority}`,
+            `🛡️ Verified • ${issuer} [${info.cartridgeId}] • Seal ${info.shortHash} • ${info.authority}`,
             4800
           );
         } else if (info && info.status === 'tampered') {
+          const issuer = info.authority || 'registered';
           this.showToast(
-            `✎ Altered / Remix [${info.cartridgeId}] • Live SHA-256 ${info.shortHash} (differs from St Joseph's Curriculum seal)`,
+            `✎ Altered / Remix [${info.cartridgeId}] • Live SHA-256 ${info.shortHash} (differs from ${issuer} seal)`,
             4800
           );
         } else if (info) {
@@ -558,7 +560,7 @@
             4500
           );
         } else {
-          this.showToast(`🛡️ Verifying St Joseph's Curriculum SHA-256 seal for [${currentPreset || 'Simulation'}]...`, 3200);
+          this.showToast(`🛡️ Verifying cartridge SHA-256 seal for [${currentPreset || 'Simulation'}]...`, 3200);
         }
       });
     }
@@ -588,7 +590,8 @@
       if (e.source !== window.parent && e.source !== window) return;
       if (typeof e.origin !== 'string') return;
       const localOrigin = window.location && typeof window.location.origin === 'string' ? window.location.origin : '';
-      if (e.origin !== localOrigin && e.origin !== 'null') return;
+      const expectedOrigin = this.engine && this.engine.targetOrigin;
+      if (e.origin !== localOrigin && e.origin !== expectedOrigin && e.origin !== 'null') return;
 
       const data = e.data;
       if (!data || typeof data !== 'object' || typeof data.type !== 'string') return;
@@ -1211,9 +1214,10 @@
     badge.classList.remove('verified', 'modified', 'community');
     const shortCode = info.shortHash ? String(info.shortHash).slice(0, 6) : '';
     if (info.status === 'verified-native') {
+      const label = info.badgeText || info.authority || 'Verified Cartridge';
       badge.classList.add('verified');
-      badge.textContent = "🛡️ St Joseph's Curriculum";
-      badge.title = info.badgeTooltip || `Verified St Joseph's Curriculum Cartridge • Seal: ${info.shortHash}`;
+      badge.textContent = `🛡️ ${label}`;
+      badge.title = info.badgeTooltip || `Verified ${label} Cartridge • Seal: ${info.shortHash}`;
     } else if (info.status === 'tampered') {
       badge.classList.add('modified');
       badge.textContent = shortCode ? `✎ Altered • ${shortCode}` : '✎ Altered';

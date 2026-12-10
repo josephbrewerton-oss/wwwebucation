@@ -95,6 +95,11 @@
       setIf('reduced-motion', 'reduced-motion');
       setIf('touchpad', 'touchpad');
       q.set('sandbox', '1');
+      if (typeof window !== 'undefined' && window.location && window.location.origin && window.location.origin !== 'null') {
+        if (url.origin !== window.location.origin) {
+          q.set('hostOrigin', window.location.origin);
+        }
+      }
       return url.href;
     }
 
@@ -103,7 +108,7 @@
       if (!this._iframe) {
         const iframe = document.createElement('iframe');
         iframe.setAttribute('loading', this.getAttribute('loading') || 'lazy');
-        iframe.setAttribute('title', this.getAttribute('title') || 'Interactive Vector Widget');
+        iframe.setAttribute('title', this.getAttribute('title') || 'Lumina Interactive Vector Player');
         iframe.setAttribute('allow', 'autoplay');
         iframe.setAttribute('sandbox', 'allow-scripts allow-same-origin');
         iframe.style.width = '100%';

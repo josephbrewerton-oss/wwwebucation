@@ -1,7 +1,7 @@
 /**
  * static/player/ast-exporter.js
  *
- * St Joseph's AST Vector Media Player — SVG Snapshot, Companion Source & Autonomous Applet Exporter
+ * Lumina AST Vector Player — SVG Snapshot, Companion Source & Autonomous Applet Exporter
  * Copyright (c) 2026 Joseph Brewerton.
  * SPDX-License-Identifier: AGPL-3.0-or-later OR Commercial-License
  *
@@ -270,7 +270,7 @@
     <g id="hud-top-bar">
       <rect x="0" y="0" width="800" height="34" fill="#0b1120e6" stroke="#1e293b" stroke-width="1" />
       <text x="18" y="22" fill="#38bdf8" font-size="12" font-weight="800" font-family="system-ui, -apple-system, sans-serif">${sceneStage} • ${sceneTitle}</text>
-      <text x="782" y="22" fill="#64748b" font-size="10" font-weight="700" text-anchor="end" font-family="system-ui, -apple-system, sans-serif">⚡ AUTONOMOUS SVG SPA • ST JOSEPH'S</text>
+      <text x="782" y="22" fill="#64748b" font-size="10" font-weight="700" text-anchor="end" font-family="system-ui, -apple-system, sans-serif">⚡ LUMINA AUTONOMOUS SVG</text>
     </g>
 
     <g id="scene-stage" transform="translate(0, 30)">
