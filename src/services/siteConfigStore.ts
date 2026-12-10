@@ -324,12 +324,23 @@ const EMPTY_CARTRIDGE_CATALOG: CartridgeCatalogManifest = {
   cartridges: [],
 };
 
+export type SiteSkinId = 'stjosephs' | 'lumina' | 'custom';
+
 let activeSiteConfig: SiteConfig = MINIMAL_FALLBACK_SITE_CONFIG;
 let activeCartridgeCatalog: CartridgeCatalogManifest = EMPTY_CARTRIDGE_CATALOG;
 let activeExternalScenes: ExternalScenePreset[] = [];
+let activeSkinId: SiteSkinId = 'stjosephs';
 let hydrated = false;
 let initPromise: Promise<void> | null = null;
 const configListeners = new Set<() => void>();
+
+function notifyConfigListeners(): void {
+  configListeners.forEach((fn) => {
+    try {
+      fn();
+    } catch {}
+  });
+}
 
 function isAllowedRemoteUrl(raw: string): boolean {
   if (!raw || typeof raw !== 'string') return false;
@@ -494,15 +505,25 @@ export async function initSiteConfigStore(): Promise<void> {
       }
     } catch {}
 
-    // 2. Check optional URL query overrides (?siteConfig=https://... & ?catalog=https://...)
+    // 2. Check optional URL query overrides (?skin=lumina|stjosephs, ?siteConfig=https://..., ?catalog=https://...)
     let siteConfigUrl = `${base}manifests/site-config.ast`;
+    let detectedSkin: SiteSkinId = 'stjosephs';
     const extraCatalogUrls: string[] = [];
     if (typeof window !== 'undefined') {
       try {
         const params = new URLSearchParams(window.location.search);
+        const skinParam = (params.get('skin') || params.get('demo') || '').trim().toLowerCase();
+        if (skinParam === 'lumina' || skinParam === 'showcase' || skinParam === 'pitch' || skinParam === 'wwwebucation') {
+          siteConfigUrl = `${base}manifests/lumina-showcase.ast`;
+          detectedSkin = 'lumina';
+        } else if (skinParam === 'stjosephs' || skinParam === 'school') {
+          siteConfigUrl = `${base}manifests/site-config.ast`;
+          detectedSkin = 'stjosephs';
+        }
         const overrideCfg = params.get('siteConfig');
         if (overrideCfg && isAllowedRemoteUrl(overrideCfg)) {
           siteConfigUrl = overrideCfg;
+          detectedSkin = /lumina-showcase\.ast/i.test(overrideCfg) ? 'lumina' : 'custom';
         }
         const queryCatalog = params.get('catalog');
         if (queryCatalog && isAllowedRemoteUrl(queryCatalog)) {
@@ -523,9 +544,12 @@ export async function initSiteConfigStore(): Promise<void> {
 
     if (fetchedCfg) {
       activeSiteConfig = mergeSiteConfig(fetchedCfg);
-      try {
-        setLocalState(CACHE_KEY_SITE_CONFIG, JSON.stringify(activeSiteConfig));
-      } catch {}
+      activeSkinId = detectedSkin;
+      if (!isCustomCfg) {
+        try {
+          setLocalState(CACHE_KEY_SITE_CONFIG, JSON.stringify(activeSiteConfig));
+        } catch {}
+      }
     }
 
     if (fetchedCat) {
@@ -548,14 +572,49 @@ export async function initSiteConfigStore(): Promise<void> {
     }
 
     hydrated = true;
-    configListeners.forEach((fn) => {
-      try {
-        fn();
-      } catch {}
-    });
+    notifyConfigListeners();
   })();
 
   return initPromise;
+}
+
+export function getActiveSiteSkin(): SiteSkinId {
+  return activeSkinId;
+}
+
+/**
+ * Live 1-touch white-label skin switcher (no page reload required).
+ * Fetches either the WWWebucation/Lumina Showcase manifest or Reference Deployment #1 (St Joseph's),
+ * updates URL query state cleanly, and notifies all subscribed shell/page listeners.
+ */
+export async function switchSiteConfigSkin(skin: 'stjosephs' | 'lumina'): Promise<boolean> {
+  const base = getBaseUrl();
+  const targetUrl = skin === 'lumina'
+    ? `${base}manifests/lumina-showcase.ast`
+    : `${base}manifests/site-config.ast`;
+
+  const fetched = await fetchManifestWithTimeout<Partial<SiteConfig>>(targetUrl, 3000);
+  if (!fetched) return false;
+
+  activeSiteConfig = mergeSiteConfig(fetched);
+  activeSkinId = skin;
+
+  if (typeof window !== 'undefined' && window.history?.replaceState) {
+    try {
+      const url = new URL(window.location.href);
+      url.searchParams.delete('siteConfig');
+      url.searchParams.delete('demo');
+      if (skin === 'lumina') {
+        url.searchParams.set('skin', 'lumina');
+      } else {
+        url.searchParams.delete('skin');
+      }
+      window.history.replaceState(window.history.state, '', url.pathname + url.search + url.hash);
+    } catch {}
+  }
+
+  notifyConfigListeners();
+  return true;
 }
 
 export function getSiteConfig(): SiteConfig {

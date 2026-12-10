@@ -1,8 +1,8 @@
 // static/sw.js
-// Ultra-Low-Bandwidth Offline Engine & Service Worker for St Joseph's Learning Portal
+// Ultra-Low-Bandwidth Offline Engine & Service Worker for the Lumina Open Cartridge Portal
 // Designed for developing nations, metered data plans, and air-gapped schools.
 // Cache key is bound directly to the curriculum composite digest for content-addressed immutability.
-const MANIFEST_HASH = '3a80664d75a0';
+const MANIFEST_HASH = '47a830c74906';
 const CACHE_NAME = `stj-manifest-v4-${MANIFEST_HASH}`;
 
 // Tiny critical shell precached synchronously during install (< 200ms activation)
@@ -20,6 +20,7 @@ const CRITICAL_BOOT_ASSETS = [
 // Full offline player & curriculum runtime warmed asynchronously after activation
 const PRECACHE_ASSETS = [
   ...CRITICAL_BOOT_ASSETS,
+  './manifests/lumina-showcase.ast',
   './favicon.ico',
   './img/logo.svg',
   './img/logo.png',
