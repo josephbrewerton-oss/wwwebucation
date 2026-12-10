@@ -11,7 +11,7 @@ Copy this folder into a **separate GitHub repository** (for example `nicheframes
 
 | File | Purpose |
 | :--- | :--- |
-| `tuples.md` | Authoritative Pure-Lisp + Flash-harvested AST grammar specification (give this to any developer or AI assistant when authoring new cartridges). |
+| [`../static/cartridges/tuples.md`](../static/cartridges/tuples.md) | Authoritative Pure-Lisp + Flash-harvested AST grammar specification (single source of truth; copy alongside when exporting this folder standalone). |
 | `manifest.json` | Federated catalog index consumed by the player's `?manifest=...` query parameter. |
 | `seed-frame-starter.svg` | Pure W3C SVG visual skin for the **Bespoke Picture Frame & Mount Visualiser** seed. |
 | `seed-frame-starter.ast` | Pure-Lisp zero-JS behavioral source (true 45° mitred rails, presets, mount/moulding sliders, double mount, bottom weighting, glazing glare toggle, live mm readout). |
@@ -57,7 +57,7 @@ Copy this folder into a **separate GitHub repository** (for example `nicheframes
 ## Authoring a New Cartridge
 
 1. Duplicate `seed-frame-starter.svg` and `seed-frame-starter.ast` to `<new-slug>.svg` and `<new-slug>.ast`.
-2. Update `:id`, `:title`, and `:stage` in `<new-slug>.ast` (keep all logic Pure-Lisp — follow `tuples.md`).
+2. Update `:id`, `:title`, and `:stage` in `<new-slug>.ast` (keep all logic Pure-Lisp — follow [`../static/cartridges/tuples.md`](../static/cartridges/tuples.md)).
 3. Test live by dragging both files into the player window (or clicking **Open…**).
 4. Optional: compile `<new-slug>.ast` to `<new-slug>.astb` using the player's **Studio → Save Remix As → Save `.astb`** button (or the repo bytecode compiler) for smallest download size.
 5. Add an entry for `<new-slug>` to `manifest.json` and push to GitHub.

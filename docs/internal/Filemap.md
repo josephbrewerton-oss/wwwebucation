@@ -8,8 +8,10 @@ Current active repository structure (Vite 8+ SPA, Edge AI Engine, PWA):
 - `vite.config.ts` — Vite 8 build configuration with manual vendor chunking
 - `index.html` — Application entry point, critical inline CSS, PWA meta tags
 - `metadata.json` — AI Studio applet metadata (edge execution, no remote cloud dependencies)
-- `AGENTS.md` — Project context, on-device Gemini Nano and offline-first directives
-- `Filemap.md` — Active directory index
+- `AGENTS.md` — Project context, on-device Gemini Nano and offline-first directives (kept at repo root for AI auto-discovery)
+- `README.md`, `LICENSE.md`, `CONTRIBUTING.md`, `SECURITY.md`, `ACCESSIBILITY.md` — Public repository documentation and governance policies
+- `docs/` — Public technical specifications (`AST_PLAYER_SPECIFICATION.md`, `WASM_ARCHITECTURE_CONTRACT.md`, `ASTB_BINARY_ROADMAP.md`, `CARTRIDGE_CREATION_GUIDE.md`, `B2B_MAT_SLA.md`)
+- `docs/internal/` — Internal engineering & planning notes (`Filemap.md`, `architecture.md`, `betaplans.md`, `cartridgemarkup.md`, `ILLUSTRATION_SYSTEM_PLAN.md`, `NICHE_FRAMES_WIDGETS_PLAN.md`, `legacy-readme-draft.md`)
 
 ## Source Code (`src/`)
 - `src/main.ts` — Root vanilla application bootstrapper, service worker registration, and `<app-shell>` mount

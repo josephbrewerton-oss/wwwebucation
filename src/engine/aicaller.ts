@@ -685,7 +685,7 @@ const executeCall = async (s: any) => {
 export const aiCaller = new AiRuntimeCaller();
 
 // ============================================================================
-// GEMINI NANO × AST VECTOR PLAYER CO-PILOT RPC PROTOCOL (betaplans.md)
+// GEMINI NANO × AST VECTOR PLAYER CO-PILOT RPC PROTOCOL (docs/internal/betaplans.md)
 // ============================================================================
 
 export interface PlayerSpatialTelemetry {
@@ -939,7 +939,7 @@ export function parseAiActionTuples(nanoOutput: string): {
 
 /**
  * Prompts Gemini Nano on-device to generate visual demonstration action tuples (:act)
- * conforming to the Co-Pilot specification in betaplans.md, with Proprioceptive Spatial Awareness.
+ * conforming to the Co-Pilot specification in docs/internal/betaplans.md, with Proprioceptive Spatial Awareness.
  */
 /**
  * Canonical regular expression constraining Gemini Nano's sampling logits directly
@@ -982,7 +982,7 @@ export async function promptAiCoPilotDemonstration(
     '(:ray-hit :target "#coil-core" :dist 4.2 :norm [0.0 1.0 0.0] :xyz [12.0 45.0 -8.5])';
   const hitTarget = telemetry?.spatialTelemetry?.hit?.target || '#coil-core';
 
-  // Compact, high-instruction-density system prompt constrained by betaplans.md grammar and Proprioceptive Awareness
+  // Compact, high-instruction-density system prompt constrained by docs/internal/betaplans.md grammar and Proprioceptive Awareness
   const systemPrompt = `${CHILD_SAFEGUARDING_SYSTEM_PROMPT}
 You are Gemini Nano, an on-device AI Co-Pilot embedded in the Lumina Vector Classroom Whiteboard.
 CURRENT SCENE: "${sceneId}" | PROGRESS: ${progressPercent}% (Step #${keyframeIdx}) | VARIABLES: ${varsStr}.

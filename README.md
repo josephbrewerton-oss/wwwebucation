@@ -206,11 +206,18 @@ npm run export:dist
 
 [ ] Dynamic WASSCE / JAMB curriculum mapping layer
 
-⚖️ Licensing & Terms
-Contact: joseph.brewerton@gmail.com
+## 📚 Documentation & Policies
+
+- **Technical Specs:** [AST Player Specification](./docs/AST_PLAYER_SPECIFICATION.md) · [WASM Architecture Contract](./docs/WASM_ARCHITECTURE_CONTRACT.md) · [ASTB Binary Roadmap](./docs/ASTB_BINARY_ROADMAP.md) · [Cartridge Creation Guide](./docs/CARTRIDGE_CREATION_GUIDE.md) · [AST Tuple Grammar](./static/cartridges/tuples.md)
+- **Standalone Player:** [Player README](./static/player/README.md) · [Player Licensing](./static/player/LICENSING.md) · [Schema Spec](./static/player/schema/SPECIFICATION.md)
+- **Governance & Standards:** [Dual-Licensing Charter (`LICENSE.md`)](./LICENSE.md) · [Commercial / MAT SLA](./docs/B2B_MAT_SLA.md) · [Contributing](./CONTRIBUTING.md) · [Security Policy](./SECURITY.md) · [Accessibility Statement](./ACCESSIBILITY.md)
+
+## ⚖️ Licensing & Terms
+Contact: joseph.brewerton@gmail.com  
+Full charter: [LICENSE.md](./LICENSE.md)
 
 1. Platform & Engine Source Code (Dual Licensing)
-The software engine, AST compilers, vector player, and hypercall dispatch system are available under a dual-licensing charter:
+The software engine, AST compilers, vector player, and hypercall dispatch system are available under a dual-licensing charter (see [LICENSE.md](./LICENSE.md)):
 
 Track A: The Humanitarian Commons (GNU AGPLv3): Free in perpetuity for state schools, Catholic dioceses, parishes, educational charities, and emerging economies. Includes a strict copyleft reciprocity clause prohibiting proprietary commercial entities from enclosing the code behind paywalls.
 
