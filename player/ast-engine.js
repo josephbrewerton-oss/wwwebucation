@@ -390,7 +390,7 @@
       // Speech synthesis debounce queue timer
       this._speakDebounceTimer = null;
 
-      // Gemini Nano Co-Pilot RPC & Interruption Subsystem (betaplans.md)
+      // Gemini Nano Co-Pilot RPC & Interruption Subsystem (docs/internal/betaplans.md)
       this.isAiDemonstrating = false;
       this._aiPreempted = false;
       this._activeAiTweenId = null;
@@ -481,7 +481,7 @@
       this._labLogHead = 0;
       this._labLogClock = 0;
 
-      // Gemini Nano AI Co-Pilot State (betaplans.md)
+      // Gemini Nano AI Co-Pilot State (docs/internal/betaplans.md)
       this.isAiDemonstrating = false;
       this.activeAiTween = null;
       this.activeAiViewBoxTween = null;
@@ -715,7 +715,7 @@
     }
 
     // =========================================================================
-    // GEMINI NANO × AST VECTOR PLAYER CO-PILOT RPC PROTOCOL (betaplans.md)
+    // GEMINI NANO × AST VECTOR PLAYER CO-PILOT RPC PROTOCOL (docs/internal/betaplans.md)
     // =========================================================================
 
     getStageSvg() {
