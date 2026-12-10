@@ -1,0 +1,1410 @@
+// src/pages/studio.ts
+/**
+ * Lumina Cartridge Studio v1 — Zero-Code Visual Authoring Workspace
+ *
+ * Lazy-loaded on `/studio` (0 bytes added to initial SPA boot shell).
+ * Wraps all 7 deterministic zero-JS skill compilers (`skillCartridgeCompilers.ts`)
+ * with live Lumina Player preview, live BSL avatar signing test, clickable hotspot
+ * pin placement, offline plain-notes auto-fill, and 1-click Vault / .astb /
+ * standalone offline .html / Embed / A4 PDF export.
+ */
+import { getBaseUrl } from '../utils/url';
+import { navigate } from '../router';
+import {
+  compileAnySkillCartridge,
+  type AnySkillCartridgeSpec,
+  type SkillCartridgeKind,
+  type CompiledSkillCartridge,
+  type SlideDeckCartridgeSpec,
+  type HotspotDiagramCartridgeSpec,
+  type ScenarioQuizCartridgeSpec,
+  type CrosswordCartridgeSpec,
+  type DragMatchCartridgeSpec,
+  type StorybookCartridgeSpec,
+} from '../services/skillCartridgeCompilers';
+import { compileAstTextToBytecode, decompileBytecodeToScene } from '../utils/astBytecode';
+import { downloadAstbBinary } from '../services/localCartridgeBuilder';
+import { createCustomCartridge, initCartridgeVault } from '../services/cartridgeStore';
+import {
+  getBslEnabled,
+  setBslEnabled,
+  toggleBsl,
+  subscribeBsl,
+  broadcastBslSpeech,
+} from '../services/bslGlobalStore';
+import {
+  STUDIO_TEMPLATES,
+  createDefaultPreset,
+  parsePlainNotesIntoSpec,
+} from '../data/studioPresets';
+
+const STUDIO_DRAFTS_KEY = 'lumina_studio_drafts_v1';
+
+interface SavedStudioDraft {
+  id: string;
+  savedAt: string;
+  spec: AnySkillCartridgeSpec;
+}
+
+function esc(value: unknown): string {
+  return String(value ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+function loadStudioDrafts(): SavedStudioDraft[] {
+  try {
+    const raw = localStorage.getItem(STUDIO_DRAFTS_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+
+function saveStudioDraft(id: string, spec: AnySkillCartridgeSpec): SavedStudioDraft[] {
+  const existing = loadStudioDrafts().filter((d) => d.id !== id);
+  const next: SavedStudioDraft[] = [
+    { id, savedAt: new Date().toISOString(), spec: JSON.parse(JSON.stringify(spec)) },
+    ...existing,
+  ].slice(0, 24);
+  try {
+    localStorage.setItem(STUDIO_DRAFTS_KEY, JSON.stringify(next));
+  } catch {
+    // Ignore storage quota errors gracefully
+  }
+  return next;
+}
+
+function extractBslSampleSpeech(spec: AnySkillCartridgeSpec): string {
+  switch (spec.kind) {
+    case 'slide-deck': {
+      const first = spec.slides[0];
+      return first ? `${spec.title}. ${first.heading}. ${first.notes || first.bullets.join(' ')}` : spec.title;
+    }
+    case 'hotspot-diagram': {
+      const first = spec.pins[0];
+      return first ? `${spec.title}. ${first.label}. ${first.detail}` : spec.title;
+    }
+    case 'scenario-quiz': {
+      const first = spec.questions[0];
+      return first ? `${spec.title}. ${first.situation}` : spec.title;
+    }
+    case 'drag-bucket':
+    case 'drag-order':
+      return `${spec.title}. ${spec.subtitle || 'Sort each card into the matching target.'}`;
+    case 'crossword': {
+      const first = spec.words[0];
+      return first ? `${spec.title}. First clue: ${first.clue}` : spec.title;
+    }
+    case 'storybook': {
+      const first = spec.pages[0];
+      return first ? `${spec.title}. ${first.text}` : spec.title;
+    }
+  }
+}
+
+function cartridgeTypeForKind(kind: SkillCartridgeKind): 'Sim' | 'Slide' | 'App' {
+  if (kind === 'slide-deck' || kind === 'storybook') return 'Slide';
+  return 'App';
+}
+
+export function renderStudioPage(): HTMLElement {
+  const base = getBaseUrl();
+  const root = document.createElement('div');
+  root.className = 'studio-page';
+
+  // Read optional initial template from query string (?template=hotspot-diagram)
+  const params = new URLSearchParams(window.location.search);
+  const requestedKind = params.get('template') as SkillCartridgeKind | null;
+  const validKinds = new Set<SkillCartridgeKind>(STUDIO_TEMPLATES.map((t) => t.kind));
+  let activeKind: SkillCartridgeKind =
+    requestedKind && validKinds.has(requestedKind) ? requestedKind : 'slide-deck';
+
+  // Per-template in-memory working specs so switching tabs doesn't lose unsaved edits
+  const specCache = new Map<SkillCartridgeKind, AnySkillCartridgeSpec>();
+  let currentSpec: AnySkillCartridgeSpec = createDefaultPreset(activeKind);
+  specCache.set(activeKind, currentSpec);
+
+  let activeHotspotIndex = 0;
+  let compiled: CompiledSkillCartridge | null = null;
+  let compiledBytes: Uint8Array | null = null;
+  let iframeReady = false;
+  let compileTimer: number | null = null;
+  let notesOpen = false;
+  let embedOpen = false;
+  let lastSavedVaultId: string | null = null;
+
+  void initCartridgeVault().catch(() => {});
+
+  // Build static outer chrome once; dynamic sections re-render cleanly inside dedicated slots
+  root.innerHTML = `
+    <header class="studio-header">
+      <div class="studio-header-main">
+        <div class="studio-breadcrumb">
+          <span>WWWebucation</span>
+          <span aria-hidden="true">/</span>
+          <span>Lumina Studio</span>
+          <span aria-hidden="true">·</span>
+          <span id="studio-live-metrics" class="studio-metrics-text">Compiling…</span>
+        </div>
+        <h1>Lumina Cartridge Studio</h1>
+        <p class="studio-subtitle">
+          Author interactive, offline-first vector cartridges in plain forms—compile to kilobytes, test live with the procedural BSL avatar, and export anywhere.
+        </p>
+      </div>
+      <div class="studio-header-actions">
+        <label class="studio-draft-picker-wrap">
+          <span class="sr-only">Load saved studio draft</span>
+          <select id="studio-draft-select" class="studio-select" aria-label="Load saved studio draft">
+            <option value="">Saved Drafts…</option>
+          </select>
+        </label>
+        <button type="button" id="studio-btn-save-top" class="studio-btn studio-btn-primary">
+          Save to Vault
+        </button>
+      </div>
+    </header>
+
+    <nav class="studio-template-bar" aria-label="Cartridge templates">
+      <div class="studio-template-tabs" role="tablist" id="studio-template-tabs"></div>
+      <div class="studio-template-meta" id="studio-template-summary"></div>
+    </nav>
+
+    <div class="studio-workspace">
+      <section class="studio-editor-pane" aria-label="Cartridge editor">
+        <div class="studio-pane-toolbar">
+          <div class="studio-pane-heading">
+            <h2>1. Author Content</h2>
+            <span class="studio-pane-hint" id="studio-editor-stats">Live deterministic compiler</span>
+          </div>
+          <div class="studio-pane-controls">
+            <button type="button" id="studio-btn-toggle-notes" class="studio-btn studio-btn-ghost" aria-expanded="false">
+              Paste Plain Notes
+            </button>
+            <button type="button" id="studio-btn-sample" class="studio-btn studio-btn-ghost">
+              Reset Sample
+            </button>
+          </div>
+        </div>
+
+        <div id="studio-notes-panel" class="studio-notes-panel" hidden>
+          <label for="studio-notes-input" class="studio-label">
+            Paste plain notes, bullet points, or <code>Term: Definition</code> lines (100% offline parser)
+          </label>
+          <textarea id="studio-notes-input" class="studio-textarea" rows="5" placeholder="# Fire Safety Induction&#10;- Raise the alarm at the nearest red call point&#10;- Evacuate via the signed green escape route&#10;- Report immediately to Assembly Point B"></textarea>
+          <div class="studio-notes-actions">
+            <button type="button" id="studio-btn-apply-notes" class="studio-btn studio-btn-primary">
+              Fill Form from Notes
+            </button>
+            <button type="button" id="studio-btn-cancel-notes" class="studio-btn studio-btn-ghost">
+              Close
+            </button>
+          </div>
+        </div>
+
+        <div id="studio-form-host" class="studio-form-host"></div>
+
+        <div class="studio-editor-footer">
+          <button type="button" id="studio-btn-code-studio" class="studio-btn studio-btn-ghost">
+            Open in Code Studio (.svg / .ast)
+          </button>
+          <span id="studio-status-line" class="studio-status-line" role="status" aria-live="polite"></span>
+        </div>
+      </section>
+
+      <aside class="studio-preview-pane" aria-label="Live Lumina preview and export">
+        <div class="studio-pane-toolbar">
+          <div class="studio-pane-heading">
+            <h2>2. Live Lumina Preview</h2>
+            <span id="studio-size-readout" class="studio-metrics-text">0.0 KB .astb</span>
+          </div>
+          <div class="studio-pane-controls">
+            <button type="button" id="studio-btn-bsl" class="studio-btn studio-btn-ghost" aria-pressed="${String(getBslEnabled())}">
+              ${getBslEnabled() ? 'BSL Signing: On' : 'Test BSL Avatar'}
+            </button>
+            <button type="button" id="studio-btn-reload" class="studio-btn studio-btn-ghost">
+              Reload
+            </button>
+          </div>
+        </div>
+
+        <div class="studio-stage-frame">
+          <iframe
+            id="studio-player-iframe"
+            title="Live Lumina Cartridge Preview"
+            src="${base}player.html?preset=welcome&embed=1"
+            class="studio-iframe"
+            allow="autoplay; fullscreen"
+          ></iframe>
+        </div>
+
+        <div class="studio-publish-panel">
+          <div class="studio-publish-header">
+            <h3>3. Publish &amp; Export</h3>
+            <span class="studio-pane-hint">100% client-side · 0 cloud dependencies</span>
+          </div>
+          <div class="studio-export-grid">
+            <button type="button" id="studio-exp-vault" class="studio-btn studio-btn-primary">
+              Save to Vault
+            </button>
+            <button type="button" id="studio-exp-astb" class="studio-btn studio-btn-secondary">
+              Download .astb
+            </button>
+            <button type="button" id="studio-exp-html" class="studio-btn studio-btn-secondary">
+              Offline .html
+            </button>
+            <button type="button" id="studio-exp-embed" class="studio-btn studio-btn-secondary">
+              Embed Snippet
+            </button>
+            <button type="button" id="studio-exp-pdf" class="studio-btn studio-btn-secondary">
+              A4 PDF Handout
+            </button>
+            <button type="button" id="studio-exp-open-player" class="studio-btn studio-btn-ghost">
+              Open in Player
+            </button>
+          </div>
+          <div id="studio-export-feedback" class="studio-export-feedback" role="status" aria-live="polite"></div>
+
+          <div id="studio-embed-panel" class="studio-embed-panel" hidden>
+            <div class="studio-embed-head">
+              <strong>Drop-in Web Component &amp; LMS Iframe</strong>
+              <button type="button" id="studio-btn-copy-embed" class="studio-btn studio-btn-ghost">
+                Copy Snippet
+              </button>
+            </div>
+            <pre id="studio-embed-code" class="studio-code-block"></pre>
+          </div>
+        </div>
+      </aside>
+    </div>
+  `;
+
+  const templateTabsEl = root.querySelector<HTMLDivElement>('#studio-template-tabs')!;
+  const templateSummaryEl = root.querySelector<HTMLDivElement>('#studio-template-summary')!;
+  const formHostEl = root.querySelector<HTMLDivElement>('#studio-form-host')!;
+  const liveMetricsEl = root.querySelector<HTMLSpanElement>('#studio-live-metrics')!;
+  const editorStatsEl = root.querySelector<HTMLSpanElement>('#studio-editor-stats')!;
+  const sizeReadoutEl = root.querySelector<HTMLSpanElement>('#studio-size-readout')!;
+  const statusLineEl = root.querySelector<HTMLSpanElement>('#studio-status-line')!;
+  const exportFeedbackEl = root.querySelector<HTMLDivElement>('#studio-export-feedback')!;
+  const draftSelectEl = root.querySelector<HTMLSelectElement>('#studio-draft-select')!;
+  const iframeEl = root.querySelector<HTMLIFrameElement>('#studio-player-iframe')!;
+  const bslBtn = root.querySelector<HTMLButtonElement>('#studio-btn-bsl')!;
+  const notesPanel = root.querySelector<HTMLDivElement>('#studio-notes-panel')!;
+  const notesToggleBtn = root.querySelector<HTMLButtonElement>('#studio-btn-toggle-notes')!;
+  const notesTextarea = root.querySelector<HTMLTextAreaElement>('#studio-notes-input')!;
+  const embedPanel = root.querySelector<HTMLDivElement>('#studio-embed-panel')!;
+  const embedCodeEl = root.querySelector<HTMLPreElement>('#studio-embed-code')!;
+
+  function setStatus(msg: string, isError = false) {
+    statusLineEl.textContent = msg;
+    statusLineEl.classList.toggle('is-error', isError);
+  }
+
+  function setExportFeedback(msg: string, isError = false) {
+    exportFeedbackEl.textContent = msg;
+    exportFeedbackEl.classList.toggle('is-error', isError);
+  }
+
+  function populateDraftSelector() {
+    const drafts = loadStudioDrafts();
+    draftSelectEl.innerHTML =
+      `<option value="">Saved Drafts (${drafts.length})</option>` +
+      drafts
+        .map(
+          (d) =>
+            `<option value="${esc(d.id)}">${esc(d.spec.title || d.id)} (${esc(d.spec.kind)})</option>`
+        )
+        .join('');
+  }
+
+  function updateEmbedSnippet() {
+    if (!compiled) return;
+    const hostOrigin =
+      typeof window !== 'undefined' && window.location.origin !== 'null'
+        ? `${window.location.origin}${base}`
+        : 'https://josephbrewerton-oss.github.io/wwwebucation/';
+    const slug = `${compiled.id}.astb`;
+    embedCodeEl.textContent =
+`<!-- 1. Drop-in Lumina Web Component (host ${slug} on GitHub Pages, SharePoint, or LMS) -->
+<script src="${hostOrigin}player/ast-embed.js" defer></script>
+<ast-player
+  src="https://your-org.example/cartridges/${slug}"
+  embed="1"
+  theme="light"
+  aspect="5/3">
+</ast-player>
+
+<!-- 2. Or direct chromeless iframe -->
+<iframe
+  src="${hostOrigin}player/index.html?src=https://your-org.example/cartridges/${slug}&embed=1"
+  width="100%" height="520" style="border:0;border-radius:10px;"
+  sandbox="allow-scripts allow-same-origin" loading="lazy">
+</iframe>`;
+  }
+
+  function pushCompiledToIframe() {
+    if (!compiled || !iframeReady || !iframeEl.contentWindow) return;
+    iframeEl.contentWindow.postMessage(
+      {
+        type: 'LOAD_CARTRIDGE',
+        cartridge: {
+          id: compiled.id,
+          title: compiled.title,
+          stage: compiled.stage,
+          svgMarkup: compiled.svgText,
+          astSource: compiled.astText,
+        },
+        play: true,
+      },
+      '*'
+    );
+  }
+
+  function compileNow(pushToPlayer = true) {
+    try {
+      compiled = compileAnySkillCartridge(currentSpec);
+      compiledBytes = compileAstTextToBytecode(compiled.astText, {
+        svgMarkup: compiled.svgText,
+      });
+      const kb = (compiledBytes.byteLength / 1024).toFixed(1);
+      const savingsPct = Math.max(99.0, 100 - (compiledBytes.byteLength / (150 * 1024 * 1024)) * 100).toFixed(2);
+      liveMetricsEl.textContent = `${kb} KB .astb · ${savingsPct}% smaller than 150 MB SCORM`;
+      sizeReadoutEl.textContent = `${kb} KB .astb`;
+      editorStatsEl.textContent = compiled.stats;
+      setStatus('');
+      updateEmbedSnippet();
+      if (pushToPlayer) {
+        pushCompiledToIframe();
+      }
+    } catch (err: any) {
+      setStatus(`Compile issue: ${err?.message || 'Check form fields'}`, true);
+    }
+  }
+
+  function scheduleCompile() {
+    if (compileTimer !== null) window.clearTimeout(compileTimer);
+    compileTimer = window.setTimeout(() => {
+      compileTimer = null;
+      compileNow(true);
+    }, 240);
+  }
+
+  function saveCurrentToVault(): { id: string; kb: string } | null {
+    compileNow(false);
+    if (!compiled || !compiledBytes) return null;
+    const created = createCustomCartridge({
+      title: compiled.title,
+      category: 'Lumina Studio',
+      stage: compiled.stage,
+      desc: `${compiled.stats} — Authored in Lumina Studio`,
+      type: cartridgeTypeForKind(compiled.kind),
+      svgMarkup: compiled.svgText,
+      astSource: compiled.astText,
+    });
+    lastSavedVaultId = created.id;
+    saveStudioDraft(created.id, currentSpec);
+    populateDraftSelector();
+    return { id: created.id, kb: (compiledBytes.byteLength / 1024).toFixed(1) };
+  }
+
+  // --- Render Template Switcher ---
+  function renderTemplateBar() {
+    templateTabsEl.innerHTML = STUDIO_TEMPLATES.map((t) => {
+      const isActive = t.kind === activeKind;
+      return `
+        <button
+          type="button"
+          role="tab"
+          aria-selected="${String(isActive)}"
+          data-kind="${t.kind}"
+          class="studio-tab-btn${isActive ? ' is-active' : ''}"
+        >
+          ${esc(t.shortLabel)}
+        </button>
+      `;
+    }).join('');
+
+    const activeMeta = STUDIO_TEMPLATES.find((t) => t.kind === activeKind)!;
+    templateSummaryEl.innerHTML = `
+      <strong>${esc(activeMeta.label)}</strong>
+      <span aria-hidden="true">·</span>
+      <span>${esc(activeMeta.summary)}</span>
+    `;
+
+    templateTabsEl.querySelectorAll<HTMLButtonElement>('[data-kind]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const nextKind = btn.dataset.kind as SkillCartridgeKind;
+        if (!nextKind || nextKind === activeKind) return;
+        specCache.set(activeKind, currentSpec);
+        activeKind = nextKind;
+        currentSpec = specCache.get(nextKind) || createDefaultPreset(nextKind);
+        specCache.set(nextKind, currentSpec);
+        activeHotspotIndex = 0;
+        renderTemplateBar();
+        renderForm();
+        compileNow(true);
+      });
+    });
+  }
+
+  // --- Guided Form Renderers for All 7 Deterministic Compilers ---
+  function renderCommonMetadataHtml(extraFieldsHtml = ''): string {
+    return `
+      <div class="studio-meta-grid">
+        <div class="studio-field">
+          <label class="studio-label" for="studio-field-title">Cartridge Title</label>
+          <input id="studio-field-title" class="studio-input" type="text" maxlength="72" value="${esc(currentSpec.title)}" />
+        </div>
+        <div class="studio-field">
+          <label class="studio-label" for="studio-field-stage">Audience / Stage Label</label>
+          <input id="studio-field-stage" class="studio-input" type="text" maxlength="32" value="${esc(currentSpec.stage)}" />
+        </div>
+        ${extraFieldsHtml}
+      </div>
+    `;
+  }
+
+  function bindCommonMetadata() {
+    const titleEl = formHostEl.querySelector<HTMLInputElement>('#studio-field-title');
+    const stageEl = formHostEl.querySelector<HTMLInputElement>('#studio-field-stage');
+    titleEl?.addEventListener('input', () => {
+      currentSpec.title = titleEl.value;
+      scheduleCompile();
+    });
+    stageEl?.addEventListener('input', () => {
+      currentSpec.stage = stageEl.value;
+      scheduleCompile();
+    });
+  }
+
+  function renderSlideDeckForm(spec: SlideDeckCartridgeSpec) {
+    formHostEl.innerHTML = `
+      ${renderCommonMetadataHtml()}
+      <div class="studio-section-head">
+        <span>Slides (${spec.slides.length} / 6)</span>
+        <button type="button" id="studio-add-slide" class="studio-btn studio-btn-ghost" ${spec.slides.length >= 6 ? 'disabled' : ''}>
+          + Add Slide
+        </button>
+      </div>
+      <div class="studio-item-list">
+        ${spec.slides
+          .map(
+            (sl, idx) => `
+          <div class="studio-item-block" data-slide-idx="${idx}">
+            <div class="studio-item-bar">
+              <span class="studio-item-index">Slide ${idx + 1}</span>
+              <div class="studio-item-actions">
+                <button type="button" class="studio-mini-btn" data-move-slide="${idx}" data-dir="-1" ${idx === 0 ? 'disabled' : ''} aria-label="Move slide up">↑</button>
+                <button type="button" class="studio-mini-btn" data-move-slide="${idx}" data-dir="1" ${idx === spec.slides.length - 1 ? 'disabled' : ''} aria-label="Move slide down">↓</button>
+                <button type="button" class="studio-mini-btn studio-mini-danger" data-del-slide="${idx}" ${spec.slides.length <= 1 ? 'disabled' : ''}>Remove</button>
+              </div>
+            </div>
+            <div class="studio-row-2">
+              <div class="studio-field">
+                <label class="studio-label">Heading</label>
+                <input class="studio-input" type="text" data-slide-field="heading" data-idx="${idx}" value="${esc(sl.heading)}" />
+              </div>
+              <div class="studio-field">
+                <label class="studio-label">Section Label</label>
+                <input class="studio-input" type="text" data-slide-field="badge" data-idx="${idx}" value="${esc(sl.badge || '')}" placeholder="e.g. STEP 1" />
+              </div>
+            </div>
+            <div class="studio-field">
+              <label class="studio-label">Subtitle</label>
+              <input class="studio-input" type="text" data-slide-field="subtitle" data-idx="${idx}" value="${esc(sl.subtitle || '')}" />
+            </div>
+            <div class="studio-field">
+              <label class="studio-label">Key Points (one bullet per line, max 5)</label>
+              <textarea class="studio-textarea" rows="3" data-slide-field="bullets" data-idx="${idx}">${esc((sl.bullets || []).join('\n'))}</textarea>
+            </div>
+            <div class="studio-row-2">
+              <div class="studio-field">
+                <label class="studio-label">Key Takeaway Callout</label>
+                <input class="studio-input" type="text" data-slide-field="callout" data-idx="${idx}" value="${esc(sl.callout || '')}" />
+              </div>
+              <div class="studio-field">
+                <label class="studio-label">Spoken / BSL Narration Note</label>
+                <input class="studio-input" type="text" data-slide-field="notes" data-idx="${idx}" value="${esc(sl.notes || '')}" />
+              </div>
+            </div>
+          </div>
+        `
+          )
+          .join('')}
+      </div>
+    `;
+    bindCommonMetadata();
+
+    formHostEl.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>('[data-slide-field]').forEach((el) => {
+      el.addEventListener('input', () => {
+        const idx = Number(el.dataset.idx);
+        const field = el.dataset.slideField!;
+        const sl = spec.slides[idx];
+        if (!sl) return;
+        if (field === 'bullets') {
+          sl.bullets = el.value.split('\n').map((l) => l.trim()).filter(Boolean).slice(0, 5);
+        } else {
+          (sl as any)[field] = el.value;
+        }
+        scheduleCompile();
+      });
+    });
+
+    formHostEl.querySelector<HTMLButtonElement>('#studio-add-slide')?.addEventListener('click', () => {
+      if (spec.slides.length >= 6) return;
+      spec.slides.push({
+        badge: `SLIDE ${spec.slides.length + 1}`,
+        heading: 'New Slide Heading',
+        subtitle: 'Supporting summary line',
+        bullets: ['First clear takeaway point', 'Second actionable step'],
+        callout: 'Remember to verify before continuing.',
+        notes: 'New slide narration for speech and BSL signing.',
+      });
+      renderForm();
+      compileNow(true);
+    });
+
+    formHostEl.querySelectorAll<HTMLButtonElement>('[data-move-slide]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const idx = Number(btn.dataset.moveSlide);
+        const dir = Number(btn.dataset.dir);
+        const target = idx + dir;
+        if (target < 0 || target >= spec.slides.length) return;
+        const [item] = spec.slides.splice(idx, 1);
+        spec.slides.splice(target, 0, item);
+        renderForm();
+        compileNow(true);
+      });
+    });
+
+    formHostEl.querySelectorAll<HTMLButtonElement>('[data-del-slide]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        if (spec.slides.length <= 1) return;
+        spec.slides.splice(Number(btn.dataset.delSlide), 1);
+        renderForm();
+        compileNow(true);
+      });
+    });
+  }
+
+  function renderHotspotForm(spec: HotspotDiagramCartridgeSpec) {
+    if (activeHotspotIndex >= spec.pins.length) activeHotspotIndex = Math.max(0, spec.pins.length - 1);
+    const motifOptions: Array<{ value: NonNullable<HotspotDiagramCartridgeSpec['motif']>; label: string }> = [
+      { value: 'machinery', label: 'Industrial Machinery / Control Panel' },
+      { value: 'safety', label: 'Safety & Hazard Inspection Zone' },
+      { value: 'architecture', label: 'System Architecture / Floorplan' },
+      { value: 'generic', label: 'Clean Neutral Schematic Grid' },
+    ];
+    const palette = ['#38bdf8', '#10b981', '#a78bfa', '#fb923c', '#f472b6', '#facc15'];
+
+    // Map SVG diagram coordinates (x: 50..430, y: 94..390) to 0..100% on the interactive placer canvas
+    const pinMarkersHtml = spec.pins
+      .map((p, idx) => {
+        const px = typeof p.x === 'number' ? p.x : 132 + (idx % 3) * 105;
+        const py = typeof p.y === 'number' ? p.y : 146 + Math.floor(idx / 3) * 140;
+        const leftPct = Math.max(4, Math.min(96, ((px - 50) / 380) * 100));
+        const topPct = Math.max(6, Math.min(94, ((py - 94) / 296) * 100));
+        const active = idx === activeHotspotIndex;
+        return `
+          <button
+            type="button"
+            class="studio-pin-marker${active ? ' is-active' : ''}"
+            data-select-pin="${idx}"
+            style="left:${leftPct.toFixed(1)}%; top:${topPct.toFixed(1)}%; background:${palette[idx % palette.length]};"
+            title="Pin ${idx + 1}: ${esc(p.label)} (${px}, ${py})"
+          >${idx + 1}</button>
+        `;
+      })
+      .join('');
+
+    const extraMeta = `
+      <div class="studio-field">
+        <label class="studio-label" for="studio-hotspot-motif">Visual Motif</label>
+        <select id="studio-hotspot-motif" class="studio-select">
+          ${motifOptions
+            .map((m) => `<option value="${m.value}" ${spec.motif === m.value ? 'selected' : ''}>${esc(m.label)}</option>`)
+            .join('')}
+        </select>
+      </div>
+      <div class="studio-field">
+        <label class="studio-label" for="studio-hotspot-sub">Instruction Subtitle</label>
+        <input id="studio-hotspot-sub" class="studio-input" type="text" value="${esc(spec.subtitle || '')}" />
+      </div>
+    `;
+
+    formHostEl.innerHTML = `
+      ${renderCommonMetadataHtml(extraMeta)}
+
+      <div class="studio-pin-placer-section">
+        <div class="studio-section-head">
+          <span>Click Canvas to Position Pin #${activeHotspotIndex + 1} (${esc(spec.pins[activeHotspotIndex]?.label || '')})</span>
+          <button type="button" id="studio-add-pin" class="studio-btn studio-btn-ghost" ${spec.pins.length >= 6 ? 'disabled' : ''}>
+            + Add Pin (${spec.pins.length}/6)
+          </button>
+        </div>
+        <div id="studio-pin-canvas" class="studio-pin-canvas" role="application" aria-label="Click anywhere on diagram map to move the selected hotspot pin">
+          <div class="studio-pin-grid-hint">Diagram Zone (50..430 × 94..390) · Select a numbered pin or click anywhere to move Pin ${activeHotspotIndex + 1}</div>
+          ${pinMarkersHtml}
+        </div>
+      </div>
+
+      <div class="studio-item-list">
+        ${spec.pins
+          .map(
+            (p, idx) => `
+          <div class="studio-item-block${idx === activeHotspotIndex ? ' is-selected' : ''}" data-pin-card="${idx}">
+            <div class="studio-item-bar">
+              <button type="button" class="studio-item-index-btn" data-select-pin="${idx}">
+                Pin ${idx + 1} ${idx === activeHotspotIndex ? '· Selected on Canvas' : '· Select to Move'}
+              </button>
+              <div class="studio-item-actions">
+                <span class="studio-coord-readout">x:${p.x ?? 200} y:${p.y ?? 200}</span>
+                <button type="button" class="studio-mini-btn studio-mini-danger" data-del-pin="${idx}" ${spec.pins.length <= 1 ? 'disabled' : ''}>Remove</button>
+              </div>
+            </div>
+            <div class="studio-row-2">
+              <div class="studio-field">
+                <label class="studio-label">Pin Label</label>
+                <input class="studio-input" type="text" data-pin-field="label" data-idx="${idx}" value="${esc(p.label)}" />
+              </div>
+              <div class="studio-field">
+                <label class="studio-label">Category Tag</label>
+                <input class="studio-input" type="text" data-pin-field="tag" data-idx="${idx}" value="${esc(p.tag || '')}" placeholder="e.g. SAFETY" />
+              </div>
+            </div>
+            <div class="studio-field">
+              <label class="studio-label">Inspection Detail (spoken &amp; signed in BSL)</label>
+              <textarea class="studio-textarea" rows="2" data-pin-field="detail" data-idx="${idx}">${esc(p.detail)}</textarea>
+            </div>
+          </div>
+        `
+          )
+          .join('')}
+      </div>
+    `;
+    bindCommonMetadata();
+
+    formHostEl.querySelector<HTMLSelectElement>('#studio-hotspot-motif')?.addEventListener('change', (e) => {
+      spec.motif = (e.target as HTMLSelectElement).value as HotspotDiagramCartridgeSpec['motif'];
+      compileNow(true);
+    });
+    formHostEl.querySelector<HTMLInputElement>('#studio-hotspot-sub')?.addEventListener('input', (e) => {
+      spec.subtitle = (e.target as HTMLInputElement).value;
+      scheduleCompile();
+    });
+
+    const canvasEl = formHostEl.querySelector<HTMLDivElement>('#studio-pin-canvas');
+    canvasEl?.addEventListener('click', (e) => {
+      const target = e.target as HTMLElement;
+      if (target.closest('[data-select-pin]')) return;
+      const rect = canvasEl.getBoundingClientRect();
+      const relX = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
+      const relY = Math.max(0, Math.min(1, (e.clientY - rect.top) / rect.height));
+      const pin = spec.pins[activeHotspotIndex];
+      if (!pin) return;
+      pin.x = Math.round(50 + relX * 380);
+      pin.y = Math.round(94 + relY * 296);
+      renderForm();
+      compileNow(true);
+    });
+
+    formHostEl.querySelectorAll<HTMLButtonElement>('[data-select-pin]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        activeHotspotIndex = Number(btn.dataset.selectPin);
+        renderForm();
+      });
+    });
+
+    formHostEl.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>('[data-pin-field]').forEach((el) => {
+      el.addEventListener('input', () => {
+        const idx = Number(el.dataset.idx);
+        const field = el.dataset.pinField!;
+        const pin = spec.pins[idx];
+        if (!pin) return;
+        (pin as any)[field] = el.value;
+        scheduleCompile();
+      });
+    });
+
+    formHostEl.querySelector<HTMLButtonElement>('#studio-add-pin')?.addEventListener('click', () => {
+      if (spec.pins.length >= 6) return;
+      spec.pins.push({
+        label: `Hotspot ${spec.pins.length + 1}`,
+        tag: 'CHECK',
+        detail: 'Describe what the learner or inspector should check at this point.',
+        x: 240,
+        y: 240,
+      });
+      activeHotspotIndex = spec.pins.length - 1;
+      renderForm();
+      compileNow(true);
+    });
+
+    formHostEl.querySelectorAll<HTMLButtonElement>('[data-del-pin]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        if (spec.pins.length <= 1) return;
+        spec.pins.splice(Number(btn.dataset.delPin), 1);
+        activeHotspotIndex = Math.min(activeHotspotIndex, spec.pins.length - 1);
+        renderForm();
+        compileNow(true);
+      });
+    });
+  }
+
+  function renderScenarioForm(spec: ScenarioQuizCartridgeSpec) {
+    const extraMeta = `
+      <div class="studio-field studio-field-span2">
+        <label class="studio-label" for="studio-scen-sub">Quiz Instruction Subtitle</label>
+        <input id="studio-scen-sub" class="studio-input" type="text" value="${esc(spec.subtitle || '')}" />
+      </div>
+    `;
+    formHostEl.innerHTML = `
+      ${renderCommonMetadataHtml(extraMeta)}
+      <div class="studio-section-head">
+        <span>Decision Scenarios (${spec.questions.length} / 6)</span>
+        <button type="button" id="studio-add-q" class="studio-btn studio-btn-ghost" ${spec.questions.length >= 6 ? 'disabled' : ''}>
+          + Add Scenario
+        </button>
+      </div>
+      <div class="studio-item-list">
+        ${spec.questions
+          .map(
+            (q, qIdx) => `
+          <div class="studio-item-block">
+            <div class="studio-item-bar">
+              <span class="studio-item-index">Scenario ${qIdx + 1}</span>
+              <button type="button" class="studio-mini-btn studio-mini-danger" data-del-q="${qIdx}" ${spec.questions.length <= 1 ? 'disabled' : ''}>Remove</button>
+            </div>
+            <div class="studio-field">
+              <label class="studio-label">Situation Prompt</label>
+              <textarea class="studio-textarea" rows="2" data-q-situation="${qIdx}">${esc(q.situation)}</textarea>
+            </div>
+            <div class="studio-option-list">
+              ${q.options
+                .map(
+                  (opt, oIdx) => `
+                <div class="studio-option-row">
+                  <label class="studio-radio-label">
+                    <input type="radio" name="correct-q-${qIdx}" data-q-correct="${qIdx}" data-opt-idx="${oIdx}" ${opt.correct ? 'checked' : ''} />
+                    <span>Correct</span>
+                  </label>
+                  <div class="studio-option-inputs">
+                    <input class="studio-input" type="text" data-opt-field="label" data-q="${qIdx}" data-o="${oIdx}" value="${esc(opt.label)}" placeholder="Choice label" />
+                    <input class="studio-input studio-input-subtle" type="text" data-opt-field="feedback" data-q="${qIdx}" data-o="${oIdx}" value="${esc(opt.feedback)}" placeholder="Immediate feedback shown when selected" />
+                  </div>
+                </div>
+              `
+                )
+                .join('')}
+            </div>
+          </div>
+        `
+          )
+          .join('')}
+      </div>
+    `;
+    bindCommonMetadata();
+
+    formHostEl.querySelector<HTMLInputElement>('#studio-scen-sub')?.addEventListener('input', (e) => {
+      spec.subtitle = (e.target as HTMLInputElement).value;
+      scheduleCompile();
+    });
+
+    formHostEl.querySelectorAll<HTMLTextAreaElement>('[data-q-situation]').forEach((el) => {
+      el.addEventListener('input', () => {
+        const q = spec.questions[Number(el.dataset.qSituation)];
+        if (q) {
+          q.situation = el.value;
+          scheduleCompile();
+        }
+      });
+    });
+
+    formHostEl.querySelectorAll<HTMLInputElement>('[data-q-correct]').forEach((radio) => {
+      radio.addEventListener('change', () => {
+        const qIdx = Number(radio.dataset.qCorrect);
+        const oIdx = Number(radio.dataset.optIdx);
+        spec.questions[qIdx]?.options.forEach((o, i) => {
+          o.correct = i === oIdx;
+        });
+        compileNow(true);
+      });
+    });
+
+    formHostEl.querySelectorAll<HTMLInputElement>('[data-opt-field]').forEach((el) => {
+      el.addEventListener('input', () => {
+        const q = spec.questions[Number(el.dataset.q)];
+        const opt = q?.options[Number(el.dataset.o)];
+        if (!opt) return;
+        if (el.dataset.optField === 'label') opt.label = el.value;
+        else opt.feedback = el.value;
+        scheduleCompile();
+      });
+    });
+
+    formHostEl.querySelector<HTMLButtonElement>('#studio-add-q')?.addEventListener('click', () => {
+      if (spec.questions.length >= 6) return;
+      spec.questions.push({
+        situation: 'Describe a realistic decision or dilemma learners must solve.',
+        options: [
+          { label: 'Recommended safe action', correct: true, feedback: 'Correct. This follows approved guidance.' },
+          { label: 'Common shortcut / misconception', correct: false, feedback: 'Not safe — explain why this fails.' },
+          { label: 'Alternative incorrect choice', correct: false, feedback: 'Incorrect — review the core rule.' },
+        ],
+      });
+      renderForm();
+      compileNow(true);
+    });
+
+    formHostEl.querySelectorAll<HTMLButtonElement>('[data-del-q]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        if (spec.questions.length <= 1) return;
+        spec.questions.splice(Number(btn.dataset.delQ), 1);
+        renderForm();
+        compileNow(true);
+      });
+    });
+  }
+
+  function renderDragMatchForm(spec: DragMatchCartridgeSpec) {
+    const isOrder = spec.kind === 'drag-order';
+    const extraMeta = `
+      <div class="studio-field">
+        <label class="studio-label" for="studio-drag-sub">Activity Prompt</label>
+        <input id="studio-drag-sub" class="studio-input" type="text" value="${esc(spec.subtitle || '')}" />
+      </div>
+      <div class="studio-field studio-checkbox-field">
+        <label class="studio-checkbox-label">
+          <input id="studio-drag-instant" type="checkbox" ${spec.instantCheck !== false ? 'checked' : ''} />
+          <span>Instant check on drop</span>
+        </label>
+      </div>
+    `;
+
+    formHostEl.innerHTML = `
+      ${renderCommonMetadataHtml(extraMeta)}
+
+      <div class="studio-section-head">
+        <span>${isOrder ? 'Ordered Target Slots' : 'Category Bins'} (${spec.zones.length} / 5)</span>
+        <button type="button" id="studio-add-zone" class="studio-btn studio-btn-ghost" ${spec.zones.length >= 5 ? 'disabled' : ''}>
+          + Add ${isOrder ? 'Slot' : 'Bin'}
+        </button>
+      </div>
+      <div class="studio-compact-table">
+        ${spec.zones
+          .map(
+            (z, idx) => `
+          <div class="studio-table-row">
+            <input class="studio-input" type="text" data-zone-field="label" data-idx="${idx}" value="${esc(z.label)}" placeholder="Zone label" />
+            <input class="studio-input" type="text" data-zone-field="hint" data-idx="${idx}" value="${esc(z.hint || '')}" placeholder="Optional hint" />
+            <button type="button" class="studio-mini-btn studio-mini-danger" data-del-zone="${idx}" ${spec.zones.length <= 2 ? 'disabled' : ''}>Remove</button>
+          </div>
+        `
+          )
+          .join('')}
+      </div>
+
+      <div class="studio-section-head">
+        <span>Draggable Cards (${spec.items.length} / 8)</span>
+        <button type="button" id="studio-add-item" class="studio-btn studio-btn-ghost" ${spec.items.length >= 8 ? 'disabled' : ''}>
+          + Add Card
+        </button>
+      </div>
+      <div class="studio-compact-table">
+        ${spec.items
+          .map(
+            (it, idx) => `
+          <div class="studio-table-row">
+            <input class="studio-input" type="text" data-item-field="label" data-idx="${idx}" value="${esc(it.label)}" placeholder="Card text" />
+            <select class="studio-select" data-item-field="group" data-idx="${idx}" aria-label="Target zone">
+              ${spec.zones
+                .map(
+                  (z) => `<option value="${esc(z.accept)}" ${it.group === z.accept ? 'selected' : ''}>→ ${esc(z.label)}</option>`
+                )
+                .join('')}
+            </select>
+            <button type="button" class="studio-mini-btn studio-mini-danger" data-del-item="${idx}" ${spec.items.length <= 2 ? 'disabled' : ''}>Remove</button>
+          </div>
+        `
+          )
+          .join('')}
+      </div>
+    `;
+    bindCommonMetadata();
+
+    formHostEl.querySelector<HTMLInputElement>('#studio-drag-sub')?.addEventListener('input', (e) => {
+      spec.subtitle = (e.target as HTMLInputElement).value;
+      scheduleCompile();
+    });
+    formHostEl.querySelector<HTMLInputElement>('#studio-drag-instant')?.addEventListener('change', (e) => {
+      spec.instantCheck = (e.target as HTMLInputElement).checked;
+      compileNow(true);
+    });
+
+    formHostEl.querySelectorAll<HTMLInputElement>('[data-zone-field]').forEach((el) => {
+      el.addEventListener('input', () => {
+        const z = spec.zones[Number(el.dataset.idx)];
+        if (!z) return;
+        if (el.dataset.zoneField === 'label') {
+          z.label = el.value;
+          // Keep item dropdown labels in sync on blur or compile
+        } else {
+          z.hint = el.value;
+        }
+        scheduleCompile();
+      });
+    });
+
+    formHostEl.querySelectorAll<HTMLInputElement | HTMLSelectElement>('[data-item-field]').forEach((el) => {
+      const evt = el.tagName === 'SELECT' ? 'change' : 'input';
+      el.addEventListener(evt, () => {
+        const it = spec.items[Number(el.dataset.idx)];
+        if (!it) return;
+        if (el.dataset.itemField === 'label') it.label = el.value;
+        else it.group = el.value;
+        scheduleCompile();
+      });
+    });
+
+    formHostEl.querySelector<HTMLButtonElement>('#studio-add-zone')?.addEventListener('click', () => {
+      if (spec.zones.length >= 5) return;
+      const n = spec.zones.length + 1;
+      const palette = ['#38bdf8', '#10b981', '#a78bfa', '#fb923c', '#f472b6'];
+      spec.zones.push({
+        id: `zone-${n}`,
+        label: isOrder ? `Step ${n}` : `Category ${n}`,
+        accept: `g${n}`,
+        color: palette[(n - 1) % palette.length],
+      });
+      renderForm();
+      compileNow(true);
+    });
+
+    formHostEl.querySelectorAll<HTMLButtonElement>('[data-del-zone]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        if (spec.zones.length <= 2) return;
+        const removed = spec.zones.splice(Number(btn.dataset.delZone), 1)[0];
+        const fallbackGroup = spec.zones[0]?.accept || 'g1';
+        spec.items.forEach((it) => {
+          if (it.group === removed.accept) it.group = fallbackGroup;
+        });
+        renderForm();
+        compileNow(true);
+      });
+    });
+
+    formHostEl.querySelector<HTMLButtonElement>('#studio-add-item')?.addEventListener('click', () => {
+      if (spec.items.length >= 8) return;
+      const targetZone = spec.zones[spec.items.length % spec.zones.length];
+      spec.items.push({
+        label: `New Card ${spec.items.length + 1}`,
+        group: targetZone?.accept || 'g1',
+      });
+      renderForm();
+      compileNow(true);
+    });
+
+    formHostEl.querySelectorAll<HTMLButtonElement>('[data-del-item]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        if (spec.items.length <= 2) return;
+        spec.items.splice(Number(btn.dataset.delItem), 1);
+        renderForm();
+        compileNow(true);
+      });
+    });
+  }
+
+  function renderCrosswordForm(spec: CrosswordCartridgeSpec) {
+    formHostEl.innerHTML = `
+      ${renderCommonMetadataHtml()}
+      <div class="studio-section-head">
+        <span>Crossword Vocabulary (${spec.words.length} / 10)</span>
+        <button type="button" id="studio-add-word" class="studio-btn studio-btn-ghost" ${spec.words.length >= 10 ? 'disabled' : ''}>
+          + Add Word
+        </button>
+      </div>
+      <div class="studio-compact-table">
+        ${spec.words
+          .map(
+            (w, idx) => `
+          <div class="studio-table-row studio-crossword-row">
+            <input class="studio-input studio-mono-input" type="text" maxlength="12" data-cw-field="word" data-idx="${idx}" value="${esc(w.word)}" placeholder="WORD" />
+            <input class="studio-input" type="text" data-cw-field="clue" data-idx="${idx}" value="${esc(w.clue)}" placeholder="Clue shown to learners" />
+            <button type="button" class="studio-mini-btn studio-mini-danger" data-del-word="${idx}" ${spec.words.length <= 2 ? 'disabled' : ''}>Remove</button>
+          </div>
+        `
+          )
+          .join('')}
+      </div>
+    `;
+    bindCommonMetadata();
+
+    formHostEl.querySelectorAll<HTMLInputElement>('[data-cw-field]').forEach((el) => {
+      el.addEventListener('input', () => {
+        const entry = spec.words[Number(el.dataset.idx)];
+        if (!entry) return;
+        if (el.dataset.cwField === 'word') {
+          entry.word = el.value.replace(/[^a-zA-Z]/g, '').toUpperCase();
+        } else {
+          entry.clue = el.value;
+        }
+        scheduleCompile();
+      });
+    });
+
+    formHostEl.querySelector<HTMLButtonElement>('#studio-add-word')?.addEventListener('click', () => {
+      if (spec.words.length >= 10) return;
+      spec.words.push({ word: 'ENERGY', clue: 'Capacity to do work (measured in Joules)' });
+      renderForm();
+      compileNow(true);
+    });
+
+    formHostEl.querySelectorAll<HTMLButtonElement>('[data-del-word]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        if (spec.words.length <= 2) return;
+        spec.words.splice(Number(btn.dataset.delWord), 1);
+        renderForm();
+        compileNow(true);
+      });
+    });
+  }
+
+  function renderStorybookForm(spec: StorybookCartridgeSpec) {
+    const extraMeta = `
+      <div class="studio-field studio-field-span2">
+        <label class="studio-label" for="studio-book-sound">Focus Phonics Sound (optional)</label>
+        <input id="studio-book-sound" class="studio-input" type="text" maxlength="16" value="${esc(spec.focusSound || '')}" placeholder="e.g. oa, sh, igh" />
+      </div>
+    `;
+    formHostEl.innerHTML = `
+      ${renderCommonMetadataHtml(extraMeta)}
+      <div class="studio-section-head">
+        <span>Story Pages (${spec.pages.length} / 6)</span>
+        <button type="button" id="studio-add-page" class="studio-btn studio-btn-ghost" ${spec.pages.length >= 6 ? 'disabled' : ''}>
+          + Add Page
+        </button>
+      </div>
+      <div class="studio-item-list">
+        ${spec.pages
+          .map(
+            (pg, idx) => `
+          <div class="studio-item-block">
+            <div class="studio-item-bar">
+              <span class="studio-item-index">Page ${idx + 1}</span>
+              <button type="button" class="studio-mini-btn studio-mini-danger" data-del-page="${idx}" ${spec.pages.length <= 1 ? 'disabled' : ''}>Remove</button>
+            </div>
+            <div class="studio-row-2">
+              <div class="studio-field">
+                <label class="studio-label">Page Heading</label>
+                <input class="studio-input" type="text" data-pg-field="heading" data-idx="${idx}" value="${esc(pg.heading || `Page ${idx + 1}`)}" />
+              </div>
+              <div class="studio-field">
+                <label class="studio-label">Illustration Icon</label>
+                <input class="studio-input" type="text" maxlength="8" data-pg-field="emoji" data-idx="${idx}" value="${esc(pg.emoji || '📖')}" />
+              </div>
+            </div>
+            <div class="studio-field">
+              <label class="studio-label">Decodable Sentence (each word becomes a clickable sound-button tile)</label>
+              <textarea class="studio-textarea" rows="2" data-pg-field="text" data-idx="${idx}">${esc(pg.text)}</textarea>
+            </div>
+          </div>
+        `
+          )
+          .join('')}
+      </div>
+    `;
+    bindCommonMetadata();
+
+    formHostEl.querySelector<HTMLInputElement>('#studio-book-sound')?.addEventListener('input', (e) => {
+      spec.focusSound = (e.target as HTMLInputElement).value;
+      scheduleCompile();
+    });
+
+    formHostEl.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>('[data-pg-field]').forEach((el) => {
+      el.addEventListener('input', () => {
+        const pg = spec.pages[Number(el.dataset.idx)];
+        if (!pg) return;
+        (pg as any)[el.dataset.pgField!] = el.value;
+        scheduleCompile();
+      });
+    });
+
+    formHostEl.querySelector<HTMLButtonElement>('#studio-add-page')?.addEventListener('click', () => {
+      if (spec.pages.length >= 6) return;
+      spec.pages.push({
+        heading: `Page ${spec.pages.length + 1}`,
+        emoji: '🌟',
+        text: 'Write a clear short sentence for learners to tap and read aloud.',
+      });
+      renderForm();
+      compileNow(true);
+    });
+
+    formHostEl.querySelectorAll<HTMLButtonElement>('[data-del-page]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        if (spec.pages.length <= 1) return;
+        spec.pages.splice(Number(btn.dataset.delPage), 1);
+        renderForm();
+        compileNow(true);
+      });
+    });
+  }
+
+  function renderForm() {
+    switch (currentSpec.kind) {
+      case 'slide-deck':
+        renderSlideDeckForm(currentSpec);
+        break;
+      case 'hotspot-diagram':
+        renderHotspotForm(currentSpec);
+        break;
+      case 'scenario-quiz':
+        renderScenarioForm(currentSpec);
+        break;
+      case 'drag-bucket':
+      case 'drag-order':
+        renderDragMatchForm(currentSpec);
+        break;
+      case 'crossword':
+        renderCrosswordForm(currentSpec);
+        break;
+      case 'storybook':
+        renderStorybookForm(currentSpec);
+        break;
+    }
+  }
+
+  // --- Wire Header, Notes, Preview, BSL & Export Actions ---
+  iframeEl.addEventListener('load', () => {
+    iframeReady = true;
+    // Give the iframe engine one frame to bind its message listener before mounting
+    window.setTimeout(() => pushCompiledToIframe(), 120);
+  });
+
+  notesToggleBtn.addEventListener('click', () => {
+    notesOpen = !notesOpen;
+    notesPanel.hidden = !notesOpen;
+    notesToggleBtn.setAttribute('aria-expanded', String(notesOpen));
+    if (notesOpen) notesTextarea.focus();
+  });
+
+  root.querySelector<HTMLButtonElement>('#studio-btn-cancel-notes')?.addEventListener('click', () => {
+    notesOpen = false;
+    notesPanel.hidden = true;
+    notesToggleBtn.setAttribute('aria-expanded', 'false');
+  });
+
+  root.querySelector<HTMLButtonElement>('#studio-btn-apply-notes')?.addEventListener('click', () => {
+    const raw = notesTextarea.value.trim();
+    if (!raw) {
+      setStatus('Paste a few lines of notes first.', true);
+      return;
+    }
+    currentSpec = parsePlainNotesIntoSpec(raw, activeKind, currentSpec.title, currentSpec.stage);
+    specCache.set(activeKind, currentSpec);
+    activeHotspotIndex = 0;
+    notesOpen = false;
+    notesPanel.hidden = true;
+    notesToggleBtn.setAttribute('aria-expanded', 'false');
+    renderForm();
+    compileNow(true);
+    setStatus('Filled form from plain notes (100% offline).');
+  });
+
+  root.querySelector<HTMLButtonElement>('#studio-btn-sample')?.addEventListener('click', () => {
+    currentSpec = createDefaultPreset(activeKind);
+    specCache.set(activeKind, currentSpec);
+    activeHotspotIndex = 0;
+    renderForm();
+    compileNow(true);
+    setStatus('Loaded starter sample.');
+  });
+
+  draftSelectEl.addEventListener('change', () => {
+    const selectedId = draftSelectEl.value;
+    if (!selectedId) return;
+    const found = loadStudioDrafts().find((d) => d.id === selectedId);
+    if (!found) return;
+    activeKind = found.spec.kind;
+    currentSpec = JSON.parse(JSON.stringify(found.spec));
+    specCache.set(activeKind, currentSpec);
+    activeHotspotIndex = 0;
+    renderTemplateBar();
+    renderForm();
+    compileNow(true);
+    setStatus(`Loaded draft "${currentSpec.title}".`);
+  });
+
+  // BSL live signing test
+  const unsubBsl = subscribeBsl((enabled) => {
+    bslBtn.setAttribute('aria-pressed', String(enabled));
+    bslBtn.textContent = enabled ? 'BSL Signing: On' : 'Test BSL Avatar';
+    bslBtn.classList.toggle('is-active-bsl', enabled);
+  });
+  bslBtn.classList.toggle('is-active-bsl', getBslEnabled());
+
+  bslBtn.addEventListener('click', () => {
+    const wasEnabled = getBslEnabled();
+    if (!wasEnabled) {
+      setBslEnabled(true);
+    } else {
+      toggleBsl();
+      return;
+    }
+    const phrase = extractBslSampleSpeech(currentSpec);
+    const delayMs = document.querySelector('native-bsl-interpreter') ? 80 : 480;
+    window.setTimeout(() => {
+      if (getBslEnabled()) {
+        broadcastBslSpeech({ subtitle: phrase, isSpeaking: true });
+      }
+    }, delayMs);
+    setExportFeedback('Procedural BSL avatar active — signing your authored content live.');
+  });
+
+  root.querySelector<HTMLButtonElement>('#studio-btn-reload')?.addEventListener('click', () => {
+    compileNow(true);
+    setExportFeedback('Preview refreshed.');
+  });
+
+  // Save to Vault (top button + export grid button)
+  const handleSaveVault = () => {
+    const res = saveCurrentToVault();
+    if (!res) {
+      setExportFeedback('Could not compile cartridge before saving.', true);
+      return;
+    }
+    setExportFeedback(`Saved "${currentSpec.title}" to Local Vault (${res.kb} KB .astb). Ready in Player & Classroom Beacon.`);
+  };
+  root.querySelector<HTMLButtonElement>('#studio-btn-save-top')?.addEventListener('click', handleSaveVault);
+  root.querySelector<HTMLButtonElement>('#studio-exp-vault')?.addEventListener('click', handleSaveVault);
+
+  // Download .astb binary
+  root.querySelector<HTMLButtonElement>('#studio-exp-astb')?.addEventListener('click', () => {
+    compileNow(false);
+    if (!compiled || !compiledBytes) {
+      setExportFeedback('Fix compile issues before exporting .astb.', true);
+      return;
+    }
+    downloadAstbBinary(compiled.id, compiledBytes);
+    setExportFeedback(`Downloaded ${compiled.id}.astb (${(compiledBytes.byteLength / 1024).toFixed(1)} KB).`);
+  });
+
+  // Export standalone offline .html applet via Lumina player bridge
+  root.querySelector<HTMLButtonElement>('#studio-exp-html')?.addEventListener('click', () => {
+    if (!iframeReady || !iframeEl.contentWindow) {
+      setExportFeedback('Waiting for live preview stage to finish loading…', true);
+      return;
+    }
+    pushCompiledToIframe();
+    window.setTimeout(() => {
+      iframeEl.contentWindow?.postMessage({ type: 'EXPORT_STANDALONE_APPLET' }, '*');
+      setExportFeedback(`Generated standalone offline HTML applet for "${currentSpec.title}".`);
+    }, 150);
+  });
+
+  // Embed snippet panel + copy
+  root.querySelector<HTMLButtonElement>('#studio-exp-embed')?.addEventListener('click', () => {
+    embedOpen = !embedOpen;
+    embedPanel.hidden = !embedOpen;
+    if (embedOpen) updateEmbedSnippet();
+  });
+
+  root.querySelector<HTMLButtonElement>('#studio-btn-copy-embed')?.addEventListener('click', () => {
+    const code = embedCodeEl.textContent || '';
+    if (!navigator.clipboard?.writeText) {
+      setExportFeedback('Clipboard unavailable — select and copy the snippet below.');
+      return;
+    }
+    navigator.clipboard
+      .writeText(code)
+      .then(() => setExportFeedback('Copied embed snippet to clipboard.'))
+      .catch(() => setExportFeedback('Could not copy automatically — select the snippet below.'));
+  });
+
+  // Direct A4 PDF Handout (lazy-loaded on click)
+  const pdfBtn = root.querySelector<HTMLButtonElement>('#studio-exp-pdf')!;
+  pdfBtn.addEventListener('click', () => {
+    compileNow(false);
+    if (!compiled || !compiledBytes) {
+      setExportFeedback('Compile cartridge before generating PDF.', true);
+      return;
+    }
+    const targetCompiled = compiled;
+    const targetBytes = compiledBytes;
+    pdfBtn.disabled = true;
+    pdfBtn.textContent = 'Building PDF…';
+    void Promise.all([
+      import('../utils/cartridgeDocEngine'),
+      import('../utils/microPdfWriter'),
+    ])
+      .then(([{ buildCartridgeDocModelFromScene }, { downloadLabSheetPdf }]) => {
+        const scene = decompileBytecodeToScene(targetBytes);
+        const docModel = buildCartridgeDocModelFromScene(scene, {
+          id: targetCompiled.id,
+          title: targetCompiled.title,
+          stage: targetCompiled.stage,
+          category: 'Lumina Studio',
+          format: cartridgeTypeForKind(targetCompiled.kind),
+          svgMarkup: targetCompiled.svgText,
+          astText: targetCompiled.astText,
+          sourceByteSize: targetBytes.byteLength,
+        });
+        const { bytes, filename } = downloadLabSheetPdf(docModel, {
+          includeDiagram: true,
+          includeAnswerKey: true,
+          inkSaver: false,
+          allCircuitProjects: false,
+          activeProjectIndex: 0,
+        });
+        setExportFeedback(`Downloaded ${filename} (${(bytes / 1024).toFixed(1)} KB offline PDF 1.4, 0 KB fonts).`);
+      })
+      .catch((err) => {
+        setExportFeedback(`Could not generate PDF: ${err?.message || 'unexpected error'}`, true);
+      })
+      .finally(() => {
+        pdfBtn.disabled = false;
+        pdfBtn.textContent = 'A4 PDF Handout';
+      });
+  });
+
+  // Open in full Lumina Player or Code Studio
+  root.querySelector<HTMLButtonElement>('#studio-exp-open-player')?.addEventListener('click', () => {
+    const res = saveCurrentToVault();
+    const targetId = res?.id || lastSavedVaultId;
+    if (targetId) {
+      void navigate(`media-player?preset=${encodeURIComponent(targetId)}`);
+    }
+  });
+
+  root.querySelector<HTMLButtonElement>('#studio-btn-code-studio')?.addEventListener('click', () => {
+    const res = saveCurrentToVault();
+    const targetId = res?.id || lastSavedVaultId;
+    if (targetId) {
+      void navigate(`media-player?preset=${encodeURIComponent(targetId)}&tool=create`);
+    }
+  });
+
+  // Cleanup subscription if route unmounts
+  const observer = new MutationObserver(() => {
+    if (!document.body.contains(root)) {
+      unsubBsl();
+      if (compileTimer !== null) window.clearTimeout(compileTimer);
+      observer.disconnect();
+    }
+  });
+  observer.observe(document.body, { childList: true, subtree: true });
+
+  // Initial mount
+  populateDraftSelector();
+  renderTemplateBar();
+  renderForm();
+  compileNow(false);
+
+  return root;
+}

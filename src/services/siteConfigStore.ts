@@ -257,6 +257,7 @@ const MINIMAL_FALLBACK_SITE_CONFIG: SiteConfig = {
         color: '#0284c7',
         items: [
           { id: 'simulators', path: 'media-player', label: 'Lumina Vector Player', icon: '▶' },
+          { id: 'lumina-studio', path: 'studio', label: 'Lumina Cartridge Studio', icon: '✦' },
           { id: 'create-lesson', path: 'media-player?tool=create', label: 'Author & Remix (.ast)', icon: '✎' },
           { id: 'curriculum-studio', path: 'curriculum-studio', label: 'Curriculum & Pack Studio', icon: '⧉' },
         ],

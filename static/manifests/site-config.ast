@@ -46,6 +46,13 @@
             :description "Run pre-loaded .astb labs, simulations & readers offline"
           )
           (
+            :id "lumina-studio"
+            :path "studio"
+            :label "Lumina Cartridge Studio"
+            :icon "✦"
+            :description "Create interactive slides, diagrams, quizzes & readers with zero code"
+          )
+          (
             :id "create-lesson"
             :path "media-player?tool=create"
             :label "Author & Remix (.ast)"

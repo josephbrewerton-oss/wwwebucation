@@ -55,11 +55,18 @@
             :description "60 FPS procedural vector signing runtime (~64 KB, 0 video)"
           )
           (
+            :id "lumina-studio"
+            :path "studio"
+            :label "Lumina Cartridge Studio"
+            :icon "✦"
+            :description "Zero-code visual authoring for 7 offline cartridge templates + BSL"
+          )
+          (
             :id "create-lesson"
             :path "media-player?tool=create"
-            :label "Author & Remix (.ast)"
+            :label "Code Studio & AI Remix (.ast)"
             :icon "✎"
-            :description "Draft 60 FPS interactive cartridges with on-device AI"
+            :description "Inspect raw SVG/AST code or draft with on-device AI"
           )
           (
             :id "upgrade-swf"
@@ -210,21 +217,19 @@
   )
   :home (
     :kickerItems ["WWWebucation" "Lumina Vector Player (~20 KB Boot)" "60 FPS Procedural BSL Avatar (~64 KB)" "St Joseph's = Live Teaching Demo #1"]
-    :heroHeadline "Lumina: 60 FPS interactive vector cartridges & live sign-language avatar—in kilobytes, 100% offline."
-    :heroLeadTemplate "Two commercial, embeddable pure-SVG runtimes built for zero-bandwidth reliability: the Lumina Cartridge Player (replacing 200 MB HTML5/Flash/video modules with ~4–12 KB deterministic files) and a ~64 KB procedural BSL / Makaton / ASL vector signing avatar with zero video streams. Below, try both live on our {totalPlayable}-module Reference Teaching Demo (St Joseph's)—or flip brands in one touch."
+    :heroHeadline "Lumina: 60 FPS interactive cartridges & live BSL avatar—in kilobytes, 100% offline."
+    :heroLeadTemplate "Two embeddable pure-SVG runtimes built for zero-bandwidth reliability: the Lumina Cartridge Player (~4–12 KB deterministic files) and a ~64 KB procedural BSL / Makaton / ASL avatar with zero video streams. Try both live across {totalPlayable} interactive labs in Reference Teaching Demo #1 (St Joseph's)."
     :heroCtas [
-      (:label "Launch Lumina Player" :path "media-player" :variant "primary")
       (:label "Commercial & SDK Licensing" :path "licensing" :variant "dark")
-      (:label "Architecture Dossier (.ast)" :path "media-player?preset=lumina-architecture" :variant "outline")
     ]
     :heroSecondaryLinks [
-      (:label "Try 1-Touch Demo (150-in-1 Lab + BSL Avatar) below ↓" :href "#featured-simulations" :isAnchor true)
-      (:label "Rescue legacy Flash (.swf) in pure SVG →" :path "media-player?import=swf" :isAnchor false)
-      (:label "Export standalone offline HTML / LMS embed →" :path "media-player?preset=electronic-project-lab" :isAnchor false)
+      (:label "Lumina Studio (Author Cartridges) →" :path "studio" :isAnchor false)
+      (:label "Full Lumina Player →" :path "media-player" :isAnchor false)
+      (:label "Lift Legacy Flash (.swf) →" :path "media-player?import=swf" :isAnchor false)
     ]
     :stage (
-      :subtitleTemplate "WWWebucation Showcase · Lumina Player (~12 KB Cartridge) + Procedural BSL Avatar (~64 KB) · {totalPlayable} Demo Modules"
-      :title "Tap '1-Touch Live Demo' below to run the 36-spring 150-in-1 Electronics Bench with live BSL signing"
+      :subtitleTemplate "WWWebucation Showcase · Lumina Player (~12 KB Cartridge) + Procedural BSL Avatar (~64 KB) · {totalPlayable} Live Playable Labs"
+      :title "Pick a 1-touch demo below to run the 36-spring Electronics Bench with live BSL signing"
       :featuredIds [
         "electronic-project-lab"
         "bsl-fingerspelling"
