@@ -999,7 +999,14 @@ export function renderStudioPage(): HTMLElement {
             const leftPct = Math.max(6, Math.min(94, ((zx - 18) / 764) * 100));
             const topPct = Math.max(10, Math.min(90, ((zy - 58) / 240) * 100));
             const active = idx === activeZoneIndex;
-            const color = z.color || palette[idx % palette.length];
+            const fallbackColor = palette[idx % palette.length];
+            const rawColor = (z.color || '').trim();
+            const isSafeCssColor =
+              /^#[0-9a-f]{3,8}$/i.test(rawColor) ||
+              /^rgba?\(\s*(?:\d{1,3}\s*,\s*){2}\d{1,3}(?:\s*,\s*(?:0|1|0?\.\d+))?\s*\)$/i.test(rawColor) ||
+              /^hsla?\(\s*\d{1,3}(?:\.\d+)?(?:deg)?\s*,\s*\d{1,3}%\s*,\s*\d{1,3}%(?:\s*,\s*(?:0|1|0?\.\d+))?\s*\)$/i.test(rawColor) ||
+              /^[a-z]{3,20}$/i.test(rawColor);
+            const color = isSafeCssColor ? rawColor : fallbackColor;
             return `
               <button
                 type="button"
