@@ -592,6 +592,13 @@ function sanitizeSvgMarkup(rawSvg: string): {
     s = s.replace(/<!--[\s\S]*?-->/g, '');
   } while (s !== prevComments);
 
+  // Early hardening: neutralize dangerous tag starters at character level first.
+  // This avoids incomplete multi-character sanitization where removals can re-form "<script".
+  s = s.replace(/<\s*\/?\s*(script|foreignObject|iframe|object|embed|audio|video|image)\b/gi, (m) => {
+    stripped++;
+    return m.replace('<', '&lt;');
+  });
+
   // Strip dangerous block and self tags repeatedly until stable
   const blockDangerous = /<(script|foreignObject|iframe|object|embed|audio|video)\b[^>]*>[\s\S]*?<\/\1>/gi;
   const selfDangerous = /<(script|foreignObject|iframe|object|embed|image)\b[^>]*\/?>/gi;
