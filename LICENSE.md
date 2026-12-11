@@ -1,43 +1,53 @@
-# St Joseph's Curriculum Portal & AST Engine — Dual-Licensing Charter
+# WWWebucation · Lumina Player & St Joseph's Sample Curriculum — Dual-Licensing Charter
 
-Copyright (c) 2026 Joseph Brewerton
+Copyright (c) 2026 Joseph Brewerton  
 Inspired by St Joseph's, Fishponds (Bristol), Canon Gregory, Father Jerome Ajakaiye, and the Diocese of Clifton.
 
 ---
 
-## 1. Dual-Licensing Architecture
+## 1. Layered Licensing Architecture (Four Clear Buckets)
 
-St Joseph's Curriculum Portal and its underlying core runtimes—including the **AST Vector Player, SlideScript Engine, 3D Vector Math Substrates, and S-Expression Compilers**—are distributed under an enforceable **Dual-Licensing Model**:
+To make `.ast` / `.astb` a frictionless open media standard for educators, publishers, and AI tooling while protecting the runtime and flagship curriculum from proprietary enclosure, this repository uses a clear four-layer licensing split:
 
-1. **Track A: The Humanitarian & Open Educational Commons** (GNU AGPLv3 + OGL v3.0)
-2. **Track B: The Enterprise Commercial & Industrial License** (Proprietary / Closed-Source Commercial Exploitation)
-
----
-
-## Track A: The Humanitarian Commons (Free in Perpetuity)
-
-### Software & Engine Code: GNU Affero General Public License v3.0 (AGPLv3)
-All core open-source engine code, parsers, and client runtimes (`ast-engine.js`, `ast-compiler.js`, `obs-controller.js`, and associated browser runtime modules) are licensed under the **GNU Affero General Public License, Version 3 (AGPLv3)**:
-
-* **100% Free for Education:** Permitted for free, unencumbered use by all state schools, Catholic dioceses, parishes, educational charities, teachers, pupils, home learners, universities, and schools in emerging economies (OECD DAC list).
-* **Copyleft Reciprocity Clause:** Any individual or entity modifying this software or operating a modified version across a computer network (including web apps, SaaS environments, or dynamic digital sign networks) **must** make the complete corresponding source code available under the GNU AGPLv3.
-* **Anti-Enclosure Shield:** Commercial third parties are legally barred from packaging, embedding, rebranding, or enclosing this codebase behind closed proprietary paywalls without executing a separate Track B Enterprise Commercial License.
-
-### Curriculum Content: Open Government Licence v3.0 (OGL v3.0)
-Curriculum frameworks, syllabi sequences, and objective question mappings incorporate public sector information licensed under the **UK Open Government Licence (OGL v3.0)** in alignment with Oak National Academy materials.
-
-### Religious Formation Materials: Public Educational Trust
-Liturgical walkthroughs, catechetical guides, Sacraments, and Catholic Sanctuary materials are maintained in public educational trust for parishes and Catholic educational bodies worldwide, free of charge.
+| Asset Layer | Scope | Licence |
+| :--- | :--- | :--- |
+| **1. Engine, Player & SDKs** | Lumina Player (`static/player/`), Gesture VM, `.astb` binary compiler, pure-SVG Flash (`.swf`) runtime, WASM BIOS, Procedural BSL/Makaton/ASL Avatar, and Host Portal SPA (`src/`) | **Dual: GNU AGPLv3 (Track A) OR Commercial Licence (Track B)** |
+| **2. Format Spec, Schema & Starter Templates** | `.ast` / `.astb` grammar specifications (`docs/AST_PLAYER_SPECIFICATION.md`, `static/player/schema/*`) and minimal starter templates (`src/utils/skillStarterTemplates.ts`) | **MIT License** |
+| **3. User-Authored & Third-Party Cartridges** | Any `.ast`, `.svg`, `.astb`, or converted media authored or loaded by teachers, students, institutions, or commercial publishers | **100% Author's Own Rights** *(Explicit Cartridge Content Exception — never tainted by AGPLv3)* |
+| **4. 89-Module St Joseph's Sample Library** | The bundled reference curriculum cartridges (`static/cartridges/*`) showcasing UK National Curriculum STEM, phonics, geography, and humanities | **CC-BY-SA 4.0 (Track A) OR Commercial Licence (Track B)** *(plus OGL v3.0 attribution where Oak National Academy data is referenced)* |
 
 ---
 
-## Track B: Enterprise Commercial & Industrial License
+## Track A: The Humanitarian & Open Commons (Free in Perpetuity)
 
-Track B is mandatory for commercial enterprises, ad-tech platforms, out-of-home media operators, proprietary learning management systems (LMS), and commercial publishers wishing to:
+### 1. Software, Engine & SDK Code: GNU Affero General Public License v3.0 (AGPLv3)
+All core open-source engine code, compilers, gesture VM modules, SWF transcompiler/AVM runtimes, procedural BSL/Makaton/ASL avatar components, and host SPA code are licensed under the **GNU Affero General Public License, Version 3 or later (`AGPL-3.0-or-later`)**:
 
-1. **Bypass AGPLv3 Copyleft Obligations:** Incorporate the AST Vector Player, S-Expression runtime, or 3D vector engines into closed-source, proprietary software products or SaaS services without open-sourcing their own proprietary backends, schedulers, or business logic; OR
-2. **Deploy on Commercial & Industrial Signage:** Embed or execute the runtime within commercial digital signage hardware, Digital Out-of-Home (DOOH) roadside billboard fleets, retail shelf-edge display networks, transit media systems, or programmatic advertising exchanges; OR
-3. **Secure Commercial SLAs & Custom Engineering:** Obtain guaranteed vendor SLAs, custom hardware transpilers, enterprise indemnification, and direct technical integration support.
+* **100% Free for Education & Humanitarian Use:** Permitted for free, unencumbered use by all state schools, Catholic dioceses, parishes, prison education units, educational charities, teachers, pupils, home learners, universities, and schools in emerging economies (OECD DAC list).
+* **Copyleft Reciprocity Clause (Section 13):** Any individual or entity modifying this software or operating a modified version across a computer network (including hosted LMS platforms, SaaS applications, or digital signage networks) **must** make the complete corresponding source code available under GNU AGPLv3 unless licensed under Track B.
+* **Anti-Enclosure Shield:** Commercial third parties are barred from packaging, embedding, rebranding, or enclosing the engine or SDKs behind closed proprietary paywalls without executing a separate Track B Commercial Licence.
+
+### 2. `.ast` / `.astb` Format Spec, JSON Schema & Starter Templates: MIT License
+The declarative `.ast` / `.astb` language specification, JSON Schemas (`static/player/schema/`), and the minimal starter templates (`src/utils/skillStarterTemplates.ts`) are licensed under the **MIT License**. Anyone—including commercial publishers, open-source authors, and AI tools—may implement, extend, generate, and distribute tools targeting the `.ast` / `.astb` format without copyleft obligations.
+
+### 3. Explicit Cartridge Content Exception (Third-Party Author Ownership)
+Authoring, compiling, hosting, or playing `.ast`, `.svg`, or `.astb` cartridges with Lumina Player does **not** make your cartridge content a derivative work of the AGPLv3 engine. All third-party and user-authored cartridges remain **100% the intellectual property of their respective authors** under whatever open or proprietary terms those authors choose.
+
+### 4. Bundled 89-Module St Joseph's Sample Library: CC-BY-SA 4.0 + OGL v3.0
+* **Sample Curriculum Cartridges (`static/cartridges/*`):** Original interactive artwork, diagrams, circuits, maps, decodable storybooks, and quiz packs in the bundled 89-module reference library are licensed under **Creative Commons Attribution-ShareAlike 4.0 International (CC-BY-SA 4.0)** for Track A use, or available under **Track B Commercial** terms for proprietary redistribution without ShareAlike obligations.
+* **Upstream Curriculum Frameworks (OGL v3.0):** Curriculum trajectories, syllabi sequences, and objective question mappings incorporate public sector information licensed under the **UK Open Government Licence v3.0 (OGL v3.0)** in alignment with Oak National Academy materials.
+* **Religious Formation & Public Domain Works:** Liturgical walkthroughs, catechetical guides, Sacraments, and Catholic Sanctuary materials are maintained in public educational trust for parishes and Catholic educational bodies worldwide, free of charge. Classical plays (Shakespeare) and traditional Latin/Douay-Rheims liturgical texts are in the public domain.
+
+---
+
+## Track B: Enterprise Commercial & Industrial Licence
+
+Track B is required for commercial enterprises, ad-tech platforms, out-of-home media operators, proprietary learning management systems (LMS), and commercial publishers wishing to:
+
+1. **Bypass AGPLv3 Copyleft Obligations:** Embed the Lumina Vector Player, pure-SVG Flash (`.swf`) runtime, Procedural BSL/Makaton/ASL Avatar SDK, or white-label portal into closed-source, proprietary software products or SaaS services without open-sourcing their own application; OR
+2. **Relicense Bundled Sample Cartridges Commercially:** Redistribute or adapt modules from the 89-module St Joseph's sample curriculum library inside proprietary commercial courseware without CC-BY-SA 4.0 ShareAlike terms; OR
+3. **Deploy on Commercial & Industrial Fleets:** Embed or execute the runtime within commercial digital signage hardware, Digital Out-of-Home (DOOH) billboard fleets, retail kiosks, transit media systems, or programmatic advertising networks; OR
+4. **Secure Commercial SLAs & Custom Engineering:** Obtain guaranteed vendor SLAs, custom reskinning, enterprise indemnification, and direct technical integration support.
 
 ---
 

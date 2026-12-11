@@ -216,18 +216,18 @@ npm run export:dist
 Contact: joseph.brewerton@gmail.com  
 Full charter: [LICENSE.md](./LICENSE.md)
 
-1. Platform & Engine Source Code (Dual Licensing)
-The software engine, AST compilers, vector player, and hypercall dispatch system are available under a dual-licensing charter (see [LICENSE.md](./LICENSE.md)):
+1. **Engine, Lumina Player & SDKs (Dual Licensing — `AGPL-3.0-or-later OR Commercial`)**
+   - **Track A — The Humanitarian Commons (GNU AGPLv3):** Free in perpetuity for state schools, Catholic dioceses, parishes, prison education units, educational charities, and emerging economies. Includes a copyleft network reciprocity clause preventing proprietary commercial enclosure without a Track B licence.
+   - **Track B — Enterprise Commercial Licence:** For commercial LMS vendors, proprietary EdTech providers, DOOH/kiosk fleets, or multi-academy trusts requiring closed-source embedding, white-label redistribution, sample-library relicensing, and custom SLAs.
 
-Track A: The Humanitarian Commons (GNU AGPLv3): Free in perpetuity for state schools, Catholic dioceses, parishes, educational charities, and emerging economies. Includes a strict copyleft reciprocity clause prohibiting proprietary commercial entities from enclosing the code behind paywalls.
+2. **`.ast` / `.astb` Format Spec, JSON Schema & Starter Templates (`MIT License`)**
+   - The declarative `.ast` / `.astb` specification (`docs/AST_PLAYER_SPECIFICATION.md`), JSON Schemas (`static/player/schema/`), and minimal starter templates (`src/utils/skillStarterTemplates.ts`) are licensed under the **MIT License** so anyone—or any AI tool—can target the format with zero copyleft friction.
 
-Track B: Enterprise Commercial License: For commercial LMS vendors, proprietary EdTech providers, or multi-academy trusts requiring closed-source redistribution, private hosting, and custom SLAs. 100% of Track B revenues fund refurbished Chromebooks and offline solar education kits for disadvantaged learners.
+3. **User-Authored Cartridges (Explicit Cartridge Content Exception — `100% Author-Owned`)**
+   - Authoring, compiling, hosting, or playing your own `.ast`, `.svg`, or `.astb` media with Lumina Player does **not** bring your content under AGPLv3. Authors and publishers retain full ownership and licensing control over their own cartridges.
 
-2. Upstream Educational Content (OGL v3.0)
-Curriculum frameworks, question structures, misconception taxonomies, and lesson sequences incorporate public educational datasets provided by Oak National Academy, used under the Open Government Licence v3.0:
-
-Attribution: Contains public sector information licensed under the Open Government Licence v3.0. Sourced from Oak National Academy.
-
-Licence Reference: Open Government Licence v3.0
-
-Non-Endorsement: This software is an independent platform and is not endorsed, sponsored, or certified by Oak National Academy or the UK Department for Education.
+4. **Bundled 89-Module St Joseph's Sample Library (`CC-BY-SA 4.0 OR Commercial` + `OGL v3.0`)**
+   - Original interactive modules in `static/cartridges/` are licensed under **CC-BY-SA 4.0** for open educational use, or available under **Track B Commercial** terms for proprietary redistribution.
+   - Curriculum frameworks, question structures, misconception taxonomies, and lesson sequences incorporate public educational datasets provided by Oak National Academy, used under the **Open Government Licence v3.0 (OGL v3.0)**:
+     - **Attribution:** Contains public sector information licensed under the Open Government Licence v3.0. Sourced from Oak National Academy.
+     - **Non-Endorsement:** This software is an independent platform and is not endorsed, sponsored, or certified by Oak National Academy or the UK Department for Education.
