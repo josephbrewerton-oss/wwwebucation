@@ -397,6 +397,11 @@ export function parsePlainNotesIntoSpec(
   }
 
   if (kind === 'hotspot-diagram') {
+    const svgMatch = cleaned.match(/<svg[\s\S]*?<\/svg>/i);
+    const customSvg = svgMatch ? svgMatch[0] : undefined;
+    const noteLines = customSvg
+      ? cleaned.replace(customSvg, '').split(/\r?\n/).map((l) => l.trim()).filter(Boolean)
+      : contentLines;
     const defaultCoords = [
       { x: 130, y: 146 },
       { x: 342, y: 146 },
@@ -405,7 +410,8 @@ export function parsePlainNotesIntoSpec(
       { x: 342, y: 334 },
       { x: 238, y: 112 },
     ];
-    const pins = contentLines.slice(0, 6).map((line, i) => {
+    const effectiveLines = noteLines.length > 0 ? noteLines : ['Point 1: Key diagram feature', 'Point 2: Secondary feature'];
+    const pins = effectiveLines.slice(0, 6).map((line, i) => {
       const sepIdx = line.search(/[:—–-]\s+/);
       const label = sepIdx > 1 ? line.slice(0, sepIdx).trim() : `Inspection Point ${i + 1}`;
       const detail = sepIdx > 1 ? line.slice(sepIdx + 1).replace(/^[:—–-\s]+/, '').trim() : line;
@@ -423,6 +429,7 @@ export function parsePlainNotesIntoSpec(
       stage,
       subtitle: 'Select any numbered pin to inspect each detail',
       motif: 'architecture',
+      customSvg,
       pins,
     };
   }
@@ -463,14 +470,20 @@ export function parsePlainNotesIntoSpec(
   }
 
   if (kind === 'drag-order') {
-    const steps = contentLines.slice(0, 5);
-    const palette = ['#38bdf8', '#10b981', '#a78bfa', '#fb923c', '#f472b6'];
+    const svgMatch = cleaned.match(/<svg[\s\S]*?<\/svg>/i);
+    const customSvg = svgMatch ? svgMatch[0] : undefined;
+    const noteLines = customSvg
+      ? cleaned.replace(customSvg, '').split(/\r?\n/).map((l) => l.trim()).filter(Boolean)
+      : contentLines;
+    const steps = (noteLines.length >= 2 ? noteLines : ['Step 1', 'Step 2', 'Step 3']).slice(0, 6);
+    const palette = ['#38bdf8', '#10b981', '#a78bfa', '#fb923c', '#f472b6', '#facc15'];
     return {
       kind: 'drag-order',
       title: derivedTitle,
       stage,
       subtitle: 'Drag each step into the correct order',
       instantCheck: true,
+      customSvg,
       zones: steps.map((_, i) => ({
         id: `step-${i + 1}`,
         label: `Step ${i + 1}`,
@@ -486,8 +499,14 @@ export function parsePlainNotesIntoSpec(
   }
 
   if (kind === 'drag-bucket') {
+    const svgMatch = cleaned.match(/<svg[\s\S]*?<\/svg>/i);
+    const customSvg = svgMatch ? svgMatch[0] : undefined;
+    const noteLines = customSvg
+      ? cleaned.replace(customSvg, '').split(/\r?\n/).map((l) => l.trim()).filter(Boolean)
+      : contentLines;
+    const effectiveLines = noteLines.length >= 2 ? noteLines : ['Group A: Label 1', 'Group B: Label 2'];
     const groupMap = new Map<string, string[]>();
-    contentLines.forEach((line, idx) => {
+    effectiveLines.forEach((line, idx) => {
       const sepIdx = line.search(/[:—–-]\s+/);
       if (sepIdx > 1) {
         const g = line.slice(0, sepIdx).trim();
@@ -504,8 +523,8 @@ export function parsePlainNotesIntoSpec(
       arr.push(line);
       groupMap.set(g, arr);
     });
-    const palette = ['#38bdf8', '#10b981', '#fb923c', '#a78bfa'];
-    const entries = Array.from(groupMap.entries()).slice(0, 4);
+    const palette = ['#38bdf8', '#10b981', '#fb923c', '#a78bfa', '#f472b6', '#facc15'];
+    const entries = Array.from(groupMap.entries()).slice(0, customSvg ? 6 : 4);
     const zones = entries.map(([label], i) => ({
       id: `zone-${i + 1}`,
       label: label.slice(0, 26),
@@ -522,8 +541,9 @@ export function parsePlainNotesIntoSpec(
       kind: 'drag-bucket',
       title: derivedTitle,
       stage,
-      subtitle: 'Sort each card into its matching category',
+      subtitle: customSvg ? 'Drag each label onto the matching part of the diagram' : 'Sort each card into its matching category',
       instantCheck: true,
+      customSvg,
       zones,
       items: items.slice(0, 8),
     };

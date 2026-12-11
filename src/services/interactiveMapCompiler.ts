@@ -646,6 +646,65 @@ function sanitizeSvgMarkup(rawSvg: string): {
   return { innerMarkup: s.trim(), viewBox: vb, strippedUnsafeCount: stripped };
 }
 
+export interface FramedCustomSvgResult {
+  clipDefSvg: string;
+  framedGroupSvg: string;
+  viewBox: { x: number; y: number; width: number; height: number };
+  strippedUnsafeCount: number;
+  hasContent: boolean;
+}
+
+/**
+ * Sanitizes any user-supplied SVG (stripping scripts, foreignObject, event handlers,
+ * external URIs) and returns an aspect-preserving clipped <g> ready to embed inside
+ * hotspot-diagram, drag-bucket, or drag-order cartridge stages with pointer-events="none".
+ */
+export function sanitizeAndFrameCustomSvg(
+  rawSvg: string,
+  box: { x: number; y: number; width: number; height: number; pad?: number; clipId?: string; rx?: number }
+): FramedCustomSvgResult {
+  const { innerMarkup, viewBox, strippedUnsafeCount } = sanitizeSvgMarkup(rawSvg);
+  const pad = box.pad ?? 10;
+  const clipId = (box.clipId || 'custom-svg-clip').replace(/[^a-zA-Z0-9_-]/g, '');
+  const rx = box.rx ?? 10;
+
+  if (!innerMarkup) {
+    return {
+      clipDefSvg: '',
+      framedGroupSvg: '',
+      viewBox,
+      strippedUnsafeCount,
+      hasContent: false,
+    };
+  }
+
+  const availW = Math.max(1, box.width - pad * 2);
+  const availH = Math.max(1, box.height - pad * 2);
+  const scale = Math.min(availW / Math.max(1, viewBox.width), availH / Math.max(1, viewBox.height));
+  const cx = viewBox.x + viewBox.width * 0.5;
+  const cy = viewBox.y + viewBox.height * 0.5;
+  const boxCx = box.x + box.width * 0.5;
+  const boxCy = box.y + box.height * 0.5;
+  const tx = boxCx - cx * scale;
+  const ty = boxCy - cy * scale;
+
+  const clipDefSvg = `<clipPath id="${clipId}"><rect x="${box.x}" y="${box.y}" width="${box.width}" height="${box.height}" rx="${rx}"/></clipPath>`;
+  const framedGroupSvg =
+    `  <g id="${clipId}-backdrop" clip-path="url(#${clipId})" pointer-events="none">\n` +
+    `    <g transform="translate(${tx.toFixed(2)}, ${ty.toFixed(2)}) scale(${scale.toFixed(4)})">\n` +
+    `${innerMarkup}\n` +
+    `    </g>\n` +
+    `  </g>`;
+
+  return {
+    clipDefSvg,
+    framedGroupSvg,
+    viewBox,
+    strippedUnsafeCount,
+    hasContent: true,
+  };
+}
+
 function isDecorativeBackgroundShape(
   tag: string,
   attrs: Map<string, string>,

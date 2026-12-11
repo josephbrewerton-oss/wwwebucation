@@ -14,6 +14,7 @@ import {
   compileAnySkillCartridge,
   parseInteractiveMapCsv,
   inspectByoSvgRegions,
+  sanitizeAndFrameCustomSvg,
   type AnySkillCartridgeSpec,
   type SkillCartridgeKind,
   type CompiledSkillCartridge,
@@ -140,6 +141,7 @@ export function renderStudioPage(): HTMLElement {
   specCache.set(activeKind, currentSpec);
 
   let activeHotspotIndex = 0;
+  let activeZoneIndex = 0;
   let compiled: CompiledSkillCartridge | null = null;
   let compiledBytes: Uint8Array | null = null;
   let iframeReady = false;
@@ -612,30 +614,52 @@ export function renderStudioPage(): HTMLElement {
     ];
     const palette = ['#38bdf8', '#10b981', '#a78bfa', '#fb923c', '#f472b6', '#facc15'];
 
-    // Map SVG diagram coordinates (x: 50..430, y: 94..390) to 0..100% on the interactive placer canvas
+    const framedSvg =
+      spec.customSvg && /<svg[\s>]/i.test(spec.customSvg)
+        ? sanitizeAndFrameCustomSvg(spec.customSvg, {
+            x: 26,
+            y: 72,
+            width: 430,
+            height: 340,
+            pad: 12,
+            clipId: 'studio-hot-preview-clip',
+            rx: 8,
+          })
+        : null;
+    const hasCustomSvg = Boolean(framedSvg && framedSvg.hasContent);
+    const svgStatusText = hasCustomSvg && framedSvg
+      ? `Custom SVG loaded · viewBox ${framedSvg.viewBox.x} ${framedSvg.viewBox.y} ${framedSvg.viewBox.width} ${framedSvg.viewBox.height}${framedSvg.strippedUnsafeCount > 0 ? ` · ${framedSvg.strippedUnsafeCount} unsafe construct(s) stripped` : ''} — click anywhere below to position pins directly on your diagram.`
+      : 'Optional: upload or paste any SVG diagram (science diagram, floorplan, circuit, anatomy). Scripts are automatically stripped.';
+
+    // Map SVG diagram box (x: 26..456, y: 72..412) to 0..100% on the interactive placer canvas for 1:1 alignment
     const pinMarkersHtml = spec.pins
       .map((p, idx) => {
         const px = typeof p.x === 'number' && Number.isFinite(p.x) ? p.x : 132 + (idx % 3) * 105;
         const py = typeof p.y === 'number' && Number.isFinite(p.y) ? p.y : 146 + Math.floor(idx / 3) * 140;
-        const leftPct = Math.max(4, Math.min(96, ((px - 50) / 380) * 100));
-        const topPct = Math.max(6, Math.min(94, ((py - 94) / 296) * 100));
+        const leftPct = Math.max(4, Math.min(96, ((px - 26) / 430) * 100));
+        const topPct = Math.max(6, Math.min(94, ((py - 72) / 340) * 100));
         const active = idx === activeHotspotIndex;
         return `
           <button
             type="button"
             class="studio-pin-marker${active ? ' is-active' : ''}"
             data-select-pin="${idx}"
-            style="left:${leftPct.toFixed(1)}%; top:${topPct.toFixed(1)}%; background:${palette[idx % palette.length]};"
+            style="left:${leftPct.toFixed(1)}%; top:${topPct.toFixed(1)}%; background:${palette[idx % palette.length]}; z-index:2;"
             title="Pin ${idx + 1}: ${esc(p.label)} (${esc(px)}, ${esc(py)})"
           >${idx + 1}</button>
         `;
       })
       .join('');
 
+    const canvasBackdropSvg =
+      hasCustomSvg && framedSvg
+        ? `<svg viewBox="26 72 430 340" preserveAspectRatio="none" style="position:absolute;inset:0;width:100%;height:100%;pointer-events:none;border-radius:inherit;" aria-hidden="true"><defs>${framedSvg.clipDefSvg}</defs>${framedSvg.framedGroupSvg}</svg>`
+        : '';
+
     const extraMeta = `
       <div class="studio-field">
-        <label class="studio-label" for="studio-hotspot-motif">Visual Motif</label>
-        <select id="studio-hotspot-motif" class="studio-select">
+        <label class="studio-label" for="studio-hotspot-motif">Visual Motif ${hasCustomSvg ? '(Overridden by Custom SVG)' : ''}</label>
+        <select id="studio-hotspot-motif" class="studio-select" ${hasCustomSvg ? 'disabled' : ''}>
           ${motifOptions
             .map((m) => `<option value="${esc(m.value)}" ${spec.motif === m.value ? 'selected' : ''}>${esc(m.label)}</option>`)
             .join('')}
@@ -650,6 +674,27 @@ export function renderStudioPage(): HTMLElement {
     formHostEl.innerHTML = `
       ${renderCommonMetadataHtml(extraMeta)}
 
+      <div class="studio-item-block" style="margin-bottom:0.85rem;">
+        <div class="studio-item-bar">
+          <span class="studio-item-index">Bring Your Own SVG Diagram (BYO-SVG)</span>
+          <div style="display:flex; gap:6px; align-items:center; flex-wrap:wrap;">
+            <label class="studio-mini-btn" style="cursor:pointer;">
+              Upload .svg
+              <input id="studio-hotspot-svg-file" type="file" accept=".svg,image/svg+xml" style="display:none;" />
+            </label>
+            ${
+              spec.customSvg
+                ? '<button type="button" id="studio-hotspot-svg-clear" class="studio-mini-btn studio-mini-danger">Clear SVG</button>'
+                : ''
+            }
+          </div>
+        </div>
+        <p style="font-size:0.78rem; color:${hasCustomSvg ? '#0f766e' : '#64748b'}; margin:0.25rem 0 0.5rem;">
+          ${esc(svgStatusText)}
+        </p>
+        <textarea id="studio-hotspot-svg-raw" class="studio-textarea" rows="2" placeholder="Or paste raw <svg viewBox=&quot;...&quot;>...</svg> markup here to place pins directly over your diagram.">${esc(spec.customSvg || '')}</textarea>
+      </div>
+
       <div class="studio-pin-placer-section">
         <div class="studio-section-head">
           <span>Click Canvas to Position Pin #${activeHotspotIndex + 1} (${esc(spec.pins[activeHotspotIndex]?.label || '')})</span>
@@ -657,8 +702,9 @@ export function renderStudioPage(): HTMLElement {
             + Add Pin (${spec.pins.length}/6)
           </button>
         </div>
-        <div id="studio-pin-canvas" class="studio-pin-canvas" role="application" aria-label="Click anywhere on diagram map to move the selected hotspot pin">
-          <div class="studio-pin-grid-hint">Diagram Zone (50..430 × 94..390) · Select a numbered pin or click anywhere to move Pin ${activeHotspotIndex + 1}</div>
+        <div id="studio-pin-canvas" class="studio-pin-canvas" style="position:relative; aspect-ratio:430/340; min-height:200px; overflow:hidden;" role="application" aria-label="Click anywhere on diagram map to move the selected hotspot pin">
+          ${canvasBackdropSvg}
+          ${hasCustomSvg ? '' : `<div class="studio-pin-grid-hint">Diagram Zone (50..430 × 94..390) · Select a numbered pin or click anywhere to move Pin ${activeHotspotIndex + 1}</div>`}
           ${pinMarkersHtml}
         </div>
       </div>
@@ -708,6 +754,38 @@ export function renderStudioPage(): HTMLElement {
       scheduleCompile();
     });
 
+    formHostEl.querySelector<HTMLInputElement>('#studio-hotspot-svg-file')?.addEventListener('change', (e) => {
+      const file = (e.target as HTMLInputElement).files?.[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        const text = typeof reader.result === 'string' ? reader.result : '';
+        if (!/<svg[\s>]/i.test(text)) {
+          setStatus('Selected file does not contain valid <svg> markup.', true);
+          return;
+        }
+        spec.customSvg = text;
+        renderForm();
+        compileNow(true);
+        setStatus(`Loaded SVG diagram "${file.name}" — click on the preview canvas to position each pin.`);
+      };
+      reader.readAsText(file);
+    });
+
+    formHostEl.querySelector<HTMLButtonElement>('#studio-hotspot-svg-clear')?.addEventListener('click', () => {
+      spec.customSvg = undefined;
+      renderForm();
+      compileNow(true);
+      setStatus('Cleared custom SVG — reverted to schematic motif.');
+    });
+
+    formHostEl.querySelector<HTMLTextAreaElement>('#studio-hotspot-svg-raw')?.addEventListener('change', (e) => {
+      const raw = (e.target as HTMLTextAreaElement).value.trim();
+      spec.customSvg = raw && /<svg[\s>]/i.test(raw) ? raw : undefined;
+      renderForm();
+      compileNow(true);
+    });
+
     const canvasEl = formHostEl.querySelector<HTMLDivElement>('#studio-pin-canvas');
     canvasEl?.addEventListener('click', (e) => {
       const target = e.target as HTMLElement;
@@ -717,8 +795,8 @@ export function renderStudioPage(): HTMLElement {
       const relY = Math.max(0, Math.min(1, (e.clientY - rect.top) / rect.height));
       const pin = spec.pins[activeHotspotIndex];
       if (!pin) return;
-      pin.x = Math.round(50 + relX * 380);
-      pin.y = Math.round(94 + relY * 296);
+      pin.x = Math.round(Math.max(50, Math.min(430, 26 + relX * 430)));
+      pin.y = Math.round(Math.max(94, Math.min(390, 72 + relY * 340)));
       renderForm();
       compileNow(true);
     });
@@ -883,6 +961,74 @@ export function renderStudioPage(): HTMLElement {
 
   function renderDragMatchForm(spec: DragMatchCartridgeSpec) {
     const isOrder = spec.kind === 'drag-order';
+    if (activeZoneIndex >= spec.zones.length) activeZoneIndex = Math.max(0, spec.zones.length - 1);
+    const palette = ['#38bdf8', '#10b981', '#a78bfa', '#fb923c', '#f472b6', '#facc15'];
+    const defaultDiagramCoords = [
+      { x: 146, y: 118 },
+      { x: 400, y: 118 },
+      { x: 654, y: 118 },
+      { x: 146, y: 232 },
+      { x: 400, y: 232 },
+      { x: 654, y: 232 },
+    ];
+
+    const framedSvg =
+      spec.customSvg && /<svg[\s>]/i.test(spec.customSvg)
+        ? sanitizeAndFrameCustomSvg(spec.customSvg, {
+            x: 18,
+            y: 58,
+            width: 764,
+            height: 240,
+            pad: 10,
+            clipId: 'studio-drag-preview-clip',
+            rx: 8,
+          })
+        : null;
+    const hasCustomSvg = Boolean(framedSvg && framedSvg.hasContent);
+    const maxZones = hasCustomSvg ? 6 : 5;
+    const svgStatusText = hasCustomSvg && framedSvg
+      ? `Custom SVG loaded · viewBox ${framedSvg.viewBox.x} ${framedSvg.viewBox.y} ${framedSvg.viewBox.width} ${framedSvg.viewBox.height}${framedSvg.strippedUnsafeCount > 0 ? ` · ${framedSvg.strippedUnsafeCount} unsafe construct(s) stripped` : ''} — select a target zone and click on the diagram to position its drop box.`
+      : 'Optional: upload or paste any SVG diagram to turn this activity into a drag-to-label diagram exercise (e.g., cell parts, circuits, anatomy).';
+
+    const zoneMarkersHtml = hasCustomSvg
+      ? spec.zones
+          .map((z, idx) => {
+            const def = defaultDiagramCoords[idx % defaultDiagramCoords.length];
+            const zx = typeof z.x === 'number' && Number.isFinite(z.x) ? z.x : def.x;
+            const zy = typeof z.y === 'number' && Number.isFinite(z.y) ? z.y : def.y;
+            const leftPct = Math.max(6, Math.min(94, ((zx - 18) / 764) * 100));
+            const topPct = Math.max(10, Math.min(90, ((zy - 58) / 240) * 100));
+            const active = idx === activeZoneIndex;
+            const color = z.color || palette[idx % palette.length];
+            return `
+              <button
+                type="button"
+                class="studio-pin-marker${active ? ' is-active' : ''}"
+                data-select-zone="${idx}"
+                style="left:${leftPct.toFixed(1)}%; top:${topPct.toFixed(1)}%; background:${color}; width:auto; min-width:26px; padding:0 7px; border-radius:999px; font-size:0.7rem; z-index:2;"
+                title="Zone ${idx + 1}: ${esc(z.label)} (${esc(zx)}, ${esc(zy)})"
+              >${idx + 1}: ${esc(z.label.slice(0, 12))}</button>
+            `;
+          })
+          .join('')
+      : '';
+
+    const zonePlacerHtml =
+      hasCustomSvg && framedSvg
+        ? `
+      <div class="studio-pin-placer-section" style="margin-bottom:0.85rem;">
+        <div class="studio-section-head">
+          <span>Click Diagram to Place Target #${activeZoneIndex + 1} (${esc(spec.zones[activeZoneIndex]?.label || '')})</span>
+          <button type="button" id="studio-reset-zones" class="studio-mini-btn">Reset Positions</button>
+        </div>
+        <div id="studio-zone-canvas" class="studio-pin-canvas" style="position:relative; aspect-ratio:764/240; min-height:132px; overflow:hidden;" role="application" aria-label="Click anywhere on diagram to move the selected drop zone">
+          <svg viewBox="18 58 764 240" preserveAspectRatio="none" style="position:absolute;inset:0;width:100%;height:100%;pointer-events:none;border-radius:inherit;" aria-hidden="true"><defs>${framedSvg.clipDefSvg}</defs>${framedSvg.framedGroupSvg}</svg>
+          ${zoneMarkersHtml}
+        </div>
+      </div>
+    `
+        : '';
+
     const extraMeta = `
       <div class="studio-field">
         <label class="studio-label" for="studio-drag-sub">Activity Prompt</label>
@@ -899,10 +1045,33 @@ export function renderStudioPage(): HTMLElement {
     formHostEl.innerHTML = `
       ${renderCommonMetadataHtml(extraMeta)}
 
+      <div class="studio-item-block" style="margin-bottom:0.85rem;">
+        <div class="studio-item-bar">
+          <span class="studio-item-index">Bring Your Own SVG Diagram (Drag-to-Label)</span>
+          <div style="display:flex; gap:6px; align-items:center; flex-wrap:wrap;">
+            <label class="studio-mini-btn" style="cursor:pointer;">
+              Upload .svg
+              <input id="studio-drag-svg-file" type="file" accept=".svg,image/svg+xml" style="display:none;" />
+            </label>
+            ${
+              spec.customSvg
+                ? '<button type="button" id="studio-drag-svg-clear" class="studio-mini-btn studio-mini-danger">Clear SVG</button>'
+                : ''
+            }
+          </div>
+        </div>
+        <p style="font-size:0.78rem; color:${hasCustomSvg ? '#0f766e' : '#64748b'}; margin:0.25rem 0 0.5rem;">
+          ${esc(svgStatusText)}
+        </p>
+        <textarea id="studio-drag-svg-raw" class="studio-textarea" rows="2" placeholder="Or paste raw <svg viewBox=&quot;...&quot;>...</svg> markup to drop labels directly onto your diagram.">${esc(spec.customSvg || '')}</textarea>
+      </div>
+
+      ${zonePlacerHtml}
+
       <div class="studio-section-head">
-        <span>${isOrder ? 'Ordered Target Slots' : 'Category Bins'} (${spec.zones.length} / 5)</span>
-        <button type="button" id="studio-add-zone" class="studio-btn studio-btn-ghost" ${spec.zones.length >= 5 ? 'disabled' : ''}>
-          + Add ${isOrder ? 'Slot' : 'Bin'}
+        <span>${hasCustomSvg ? 'Diagram Drop Targets' : isOrder ? 'Ordered Target Slots' : 'Category Bins'} (${spec.zones.length} / ${maxZones})</span>
+        <button type="button" id="studio-add-zone" class="studio-btn studio-btn-ghost" ${spec.zones.length >= maxZones ? 'disabled' : ''}>
+          + Add ${hasCustomSvg ? 'Target' : isOrder ? 'Slot' : 'Bin'}
         </button>
       </div>
       <div class="studio-compact-table">
@@ -910,6 +1079,11 @@ export function renderStudioPage(): HTMLElement {
           .map(
             (z, idx) => `
           <div class="studio-table-row">
+            ${
+              hasCustomSvg
+                ? `<button type="button" class="studio-mini-btn${idx === activeZoneIndex ? ' is-active' : ''}" data-select-zone="${idx}" title="Select target #${idx + 1} to place on canvas">${idx + 1}</button>`
+                : ''
+            }
             <input class="studio-input" type="text" data-zone-field="label" data-idx="${idx}" value="${esc(z.label)}" placeholder="Zone label" />
             <input class="studio-input" type="text" data-zone-field="hint" data-idx="${idx}" value="${esc(z.hint || '')}" placeholder="Optional hint" />
             <button type="button" class="studio-mini-btn studio-mini-danger" data-del-zone="${idx}" ${spec.zones.length <= 2 ? 'disabled' : ''}>Remove</button>
@@ -956,6 +1130,70 @@ export function renderStudioPage(): HTMLElement {
       compileNow(true);
     });
 
+    formHostEl.querySelector<HTMLInputElement>('#studio-drag-svg-file')?.addEventListener('change', (e) => {
+      const file = (e.target as HTMLInputElement).files?.[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        const text = typeof reader.result === 'string' ? reader.result : '';
+        if (!/<svg[\s>]/i.test(text)) {
+          setStatus('Selected file does not contain valid <svg> markup.', true);
+          return;
+        }
+        spec.customSvg = text;
+        renderForm();
+        compileNow(true);
+        setStatus(`Loaded SVG diagram "${file.name}" — click on the preview canvas to position each drop zone.`);
+      };
+      reader.readAsText(file);
+    });
+
+    formHostEl.querySelector<HTMLButtonElement>('#studio-drag-svg-clear')?.addEventListener('click', () => {
+      spec.customSvg = undefined;
+      renderForm();
+      compileNow(true);
+      setStatus('Cleared custom SVG — reverted to standard buckets/slots.');
+    });
+
+    formHostEl.querySelector<HTMLTextAreaElement>('#studio-drag-svg-raw')?.addEventListener('change', (e) => {
+      const raw = (e.target as HTMLTextAreaElement).value.trim();
+      spec.customSvg = raw && /<svg[\s>]/i.test(raw) ? raw : undefined;
+      renderForm();
+      compileNow(true);
+    });
+
+    const zoneCanvasEl = formHostEl.querySelector<HTMLDivElement>('#studio-zone-canvas');
+    zoneCanvasEl?.addEventListener('click', (e) => {
+      const target = e.target as HTMLElement;
+      if (target.closest('[data-select-zone]')) return;
+      const rect = zoneCanvasEl.getBoundingClientRect();
+      const relX = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
+      const relY = Math.max(0, Math.min(1, (e.clientY - rect.top) / rect.height));
+      const zone = spec.zones[activeZoneIndex];
+      if (!zone) return;
+      zone.x = Math.round(Math.max(104, Math.min(692, 18 + relX * 764)));
+      zone.y = Math.round(Math.max(92, Math.min(264, 58 + relY * 240)));
+      renderForm();
+      compileNow(true);
+    });
+
+    formHostEl.querySelectorAll<HTMLButtonElement>('[data-select-zone]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        activeZoneIndex = Number(btn.dataset.selectZone);
+        renderForm();
+      });
+    });
+
+    formHostEl.querySelector<HTMLButtonElement>('#studio-reset-zones')?.addEventListener('click', () => {
+      spec.zones.forEach((z) => {
+        z.x = undefined;
+        z.y = undefined;
+      });
+      renderForm();
+      compileNow(true);
+      setStatus('Reset drop zone positions to default diagram grid.');
+    });
+
     formHostEl.querySelectorAll<HTMLInputElement>('[data-zone-field]').forEach((el) => {
       el.addEventListener('input', () => {
         const z = spec.zones[Number(el.dataset.idx)];
@@ -988,15 +1226,15 @@ export function renderStudioPage(): HTMLElement {
     });
 
     formHostEl.querySelector<HTMLButtonElement>('#studio-add-zone')?.addEventListener('click', () => {
-      if (spec.zones.length >= 5) return;
+      if (spec.zones.length >= maxZones) return;
       const n = spec.zones.length + 1;
-      const palette = ['#38bdf8', '#10b981', '#a78bfa', '#fb923c', '#f472b6'];
       spec.zones.push({
         id: `zone-${n}`,
-        label: isOrder ? `Step ${n}` : `Category ${n}`,
+        label: hasCustomSvg ? `Target ${n}` : isOrder ? `Step ${n}` : `Category ${n}`,
         accept: `g${n}`,
         color: palette[(n - 1) % palette.length],
       });
+      activeZoneIndex = spec.zones.length - 1;
       renderForm();
       compileNow(true);
     });
@@ -1009,6 +1247,7 @@ export function renderStudioPage(): HTMLElement {
         spec.items.forEach((it) => {
           if (it.group === removed.accept) it.group = fallbackGroup;
         });
+        activeZoneIndex = Math.min(activeZoneIndex, spec.zones.length - 1);
         renderForm();
         compileNow(true);
       });

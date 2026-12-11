@@ -589,8 +589,8 @@ function normalizeSkillSpec(args: Record<string, unknown>): {
       label: String(p?.label || `Point ${idx + 1}`).trim().slice(0, 64),
       detail: String(p?.detail || 'Inspect this component carefully.').trim().slice(0, 220),
       tag: typeof p?.tag === 'string' ? p.tag.trim().slice(0, 20) : undefined,
-      x: typeof p?.x === 'number' ? clampNum(p.x, 60, 740, 200) : undefined,
-      y: typeof p?.y === 'number' ? clampNum(p.y, 70, 360, 180) : undefined,
+      x: typeof p?.x === 'number' ? clampNum(p.x, 50, 430, 200) : undefined,
+      y: typeof p?.y === 'number' ? clampNum(p.y, 94, 390, 200) : undefined,
     }));
     if (pins.length === 0) return { ok: false, error: 'hotspot-diagram requires at least 1 item in "pins".' };
     const motifRaw = String(args.motif || 'generic');
@@ -598,7 +598,11 @@ function normalizeSkillSpec(args: Record<string, unknown>): {
       motifRaw === 'safety' || motifRaw === 'architecture' || motifRaw === 'machinery'
         ? motifRaw
         : 'generic';
-    return { ok: true, spec: { kind: 'hotspot-diagram', id, title, stage, subtitle, motif, pins } };
+    const customSvg =
+      typeof args.customSvg === 'string' && /<svg[\s>]/i.test(args.customSvg)
+        ? args.customSvg.slice(0, 260000)
+        : undefined;
+    return { ok: true, spec: { kind: 'hotspot-diagram', id, title, stage, subtitle, motif, customSvg, pins } };
   }
 
   if (kind === 'scenario-quiz') {
@@ -643,12 +647,20 @@ function normalizeSkillSpec(args: Record<string, unknown>): {
   if (kind === 'drag-bucket' || kind === 'drag-order') {
     const rawZones = Array.isArray(args.zones) ? args.zones : [];
     const rawItems = Array.isArray(args.items) ? args.items : [];
+    const customSvg =
+      typeof args.customSvg === 'string' && /<svg[\s>]/i.test(args.customSvg)
+        ? args.customSvg.slice(0, 260000)
+        : undefined;
     const zones = rawZones.slice(0, 8).map((z: any, idx: number) => ({
       id: safeId(z?.id || `zone-${idx + 1}`, 'zone'),
       label: String(z?.label || `Zone ${idx + 1}`).trim().slice(0, 48),
       accept: String(z?.accept || z?.id || `g${idx + 1}`).trim().slice(0, 32),
       hint: typeof z?.hint === 'string' ? z.hint.trim().slice(0, 100) : undefined,
       color: typeof z?.color === 'string' ? safeColor(z.color, '#38bdf8') : undefined,
+      x: typeof z?.x === 'number' ? clampNum(z.x, 80, 720, 400) : undefined,
+      y: typeof z?.y === 'number' ? clampNum(z.y, 80, 275, 170) : undefined,
+      w: typeof z?.w === 'number' ? clampNum(z.w, 110, 240, 160) : undefined,
+      h: typeof z?.h === 'number' ? clampNum(z.h, 36, 110, 58) : undefined,
     }));
     const items = rawItems.slice(0, 12).map((it: any, idx: number) => ({
       id: it?.id ? safeId(it.id, 'item') : undefined,
@@ -669,6 +681,7 @@ function normalizeSkillSpec(args: Record<string, unknown>): {
         stage,
         subtitle,
         instantCheck: typeof args.instantCheck === 'boolean' ? args.instantCheck : true,
+        customSvg,
         zones,
         items,
       },

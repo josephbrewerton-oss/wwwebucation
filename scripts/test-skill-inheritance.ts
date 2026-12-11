@@ -23,6 +23,10 @@ import {
   parseInteractiveMapCsv,
   inspectByoSvgRegions,
 } from '../src/services/interactiveMapCompiler';
+import {
+  compileHotspotDiagramCartridge,
+  compileDragMatchCartridge,
+} from '../src/services/skillCartridgeCompilers';
 import { invokeNanoTool } from '../src/engine/nanoToolBus';
 
 let passed = 0;
@@ -2556,6 +2560,127 @@ console.log('\n29. Testing Interactive Map Template, BYO-SVG Compiler, CSV Merge
     toolRes.ok && Boolean(toolRes.compiled) && Boolean(toolRes.svgText?.includes('id="east"')),
     `Hypervisor build_from_template compiles BYO-SVG + csvData into an interactive-map cartridge (${toolRes.summary})`
   );
+
+  // 30. Phase 2 BYO-SVG Diagrams + Custom Pin/Zone Placement (`hotspot-diagram` & `drag-match`)
+  console.log('\n30. Testing Phase 2 BYO-SVG Diagrams & Pin/Zone Placement (Hotspot + Drag-Match):');
+  {
+    const hostileDiagramSvg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 200" onload="evil()">
+      <script>alert('xss')</script>
+      <foreignObject width="50" height="50"><div>bad</div></foreignObject>
+      <ellipse id="cell-membrane" cx="150" cy="100" rx="130" ry="82" fill="#0f2942" stroke="#38bdf8" stroke-width="3" onclick="bad()"/>
+      <circle id="nucleus" cx="110" cy="95" r="32" fill="#7c3aed"/>
+      <rect id="vacuole" x="165" y="70" width="70" height="52" rx="14" fill="#0d9488"/>
+    </svg>`;
+
+    // 30a. Hotspot diagram with BYO-SVG + custom pin coordinates
+    const hotOut = compileHotspotDiagramCartridge({
+      kind: 'hotspot-diagram',
+      title: 'Plant Cell Inspector',
+      stage: 'KS3 Biology',
+      customSvg: hostileDiagramSvg,
+      pins: [
+        { label: 'Nucleus', tag: 'DNA', detail: 'Controls cell activity and stores genetic instructions.', x: 165, y: 185 },
+        { label: 'Vacuole', tag: 'SAP', detail: 'Maintains turgor pressure inside the plant cell.', x: 315, y: 210 },
+      ],
+    });
+    const hotHasUnsafe = /<script|<foreignObject|\bon\w+\s*=|javascript:/i.test(hotOut.svgText);
+    assert(!hotHasUnsafe, 'BYO-SVG hotspot-diagram strips all <script>, <foreignObject>, and on* handlers');
+    assert(
+      hotOut.svgText.includes('id="hot-custom-svg-clip"') &&
+        hotOut.svgText.includes('pointer-events="none"') &&
+        hotOut.svgText.includes('cx="165" cy="185"') &&
+        hotOut.svgText.includes('cx="315" cy="210"') &&
+        hotOut.stats.includes('BYO-SVG'),
+      'BYO-SVG hotspot-diagram frames custom SVG non-interactively and places pins at exact (165,185) & (315,210)'
+    );
+    const hotBytes = compileAstTextToBytecode(hotOut.astText, { svgMarkup: hotOut.svgText });
+    assert(isAstBytecode(hotBytes), `BYO-SVG hotspot-diagram compiles cleanly to .astb (${hotBytes.length} B)`);
+    const hotRt = createHeadlessPlayer(hotOut.astText, hotOut.svgText);
+    hotRt.pointerDown('hotspot-pin-2');
+    hotRt.pointerUp();
+    assert(
+      Number(hotRt.engine.vars.activePin) === 2,
+      `Live BYO-SVG hotspot-diagram selects Pin 2 on click (activePin=${hotRt.engine.vars.activePin})`
+    );
+
+    // 30b. Drag-bucket with BYO-SVG + custom click-placed zone coordinates
+    const dragOut = compileDragMatchCartridge({
+      kind: 'drag-bucket',
+      title: 'Label the Plant Cell',
+      stage: 'KS3 Biology',
+      instantCheck: true,
+      customSvg: hostileDiagramSvg,
+      zones: [
+        { id: 'z-nuc', label: 'Nucleus', accept: 'nuc', x: 220, y: 150, color: '#a78bfa' },
+        { id: 'z-vac', label: 'Vacuole', accept: 'vac', x: 560, y: 185, color: '#10b981' },
+      ],
+      items: [
+        { id: 'it-nuc', label: 'Stores DNA', group: 'nuc' },
+        { id: 'it-vac', label: 'Holds cell sap', group: 'vac' },
+      ],
+    });
+    const dragHasUnsafe = /<script|<foreignObject|\bon\w+\s*=|javascript:/i.test(dragOut.svgText);
+    assert(!dragHasUnsafe, 'BYO-SVG drag-bucket strips all <script>, <foreignObject>, and on* handlers');
+    assert(
+      dragOut.svgText.includes('id="mb-custom-svg-clip"') &&
+        dragOut.astText.includes(':x 136 :y 117') &&
+        dragOut.astText.includes(':x 476 :y 152') &&
+        dragOut.stats.includes('BYO-SVG'),
+      'BYO-SVG drag-bucket frames custom SVG and positions drop zones centered on custom (220,150) & (560,185)'
+    );
+    const dragBytes = compileAstTextToBytecode(dragOut.astText, { svgMarkup: dragOut.svgText });
+    assert(isAstBytecode(dragBytes), `BYO-SVG drag-bucket compiles cleanly to .astb (${dragBytes.length} B)`);
+    const dragRt = createHeadlessPlayer(dragOut.astText, dragOut.svgText, { loadArcade: true });
+    const board = dragRt.engine.arcade?.matchBoards?.values?.().next?.().value;
+    assert(Boolean(board && board.zones.length === 2 && board.items.length === 2), 'Live BYO-SVG drag-bucket mounts ASTMatchBoard with 2 diagram zones & 2 cards');
+    // Tap item 'it-nuc' then tap zone 'z-nuc' through declarative site-gestures to verify drop-on-diagram scoring
+    const itemG = board?.itemDom?.get?.('it-nuc')?.g;
+    const zoneG = board?.zoneDom?.get?.('z-nuc')?.g;
+    if (itemG && zoneG) {
+      dragRt.gestures.handlePointerDown({ target: itemG, pointerId: 1, clientX: 0, clientY: 0, preventDefault() {} });
+      dragRt.gestures.handlePointerUp({ target: itemG, pointerId: 1, clientX: 0, clientY: 0 });
+      dragRt.gestures.handlePointerDown({ target: zoneG, pointerId: 1, clientX: 0, clientY: 0, preventDefault() {} });
+      dragRt.gestures.handlePointerUp({ target: zoneG, pointerId: 1, clientX: 0, clientY: 0 });
+    }
+    assert(
+      Number(dragRt.engine.vars.mbCorrect) === 1,
+      `Tap-to-place onto BYO-SVG diagram zone scores mbCorrect=1 (got ${dragRt.engine.vars.mbCorrect})`
+    );
+
+    // 30c. Hypervisor Nano MCP Tool Bus (`build_from_template` with BYO-SVG hotspot + drag-bucket)
+    const mcpHot = await invokeNanoTool({
+      tool: 'build_from_template',
+      args: {
+        kind: 'hotspot-diagram',
+        title: 'MCP Cell Hotspot',
+        stage: 'Biology',
+        customSvg: hostileDiagramSvg,
+        pins: [{ label: 'Nucleus', detail: 'DNA control center', x: 180, y: 190 }],
+      },
+    });
+    const mcpDrag = await invokeNanoTool({
+      tool: 'build_from_template',
+      args: {
+        kind: 'drag-bucket',
+        title: 'MCP Cell Drag',
+        stage: 'Biology',
+        customSvg: hostileDiagramSvg,
+        zones: [
+          { id: 'z1', label: 'Nucleus', accept: 'nuc', x: 240, y: 150 },
+          { id: 'z2', label: 'Vacuole', accept: 'vac', x: 540, y: 180 },
+        ],
+        items: [
+          { label: 'DNA', group: 'nuc' },
+          { label: 'Cell Sap', group: 'vac' },
+        ],
+      },
+    });
+    assert(
+      mcpHot.ok && Boolean(mcpHot.svgText?.includes('id="hot-custom-svg-clip"')) &&
+        mcpDrag.ok && Boolean(mcpDrag.svgText?.includes('id="mb-custom-svg-clip"')),
+      'Hypervisor build_from_template compiles both BYO-SVG hotspot-diagram and BYO-SVG drag-bucket cleanly'
+    );
+  }
 
   console.log('\n=============================================================');
   console.log(`Results: ${passed} passed, ${failed} failed.`);

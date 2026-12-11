@@ -16,24 +16,28 @@ import {
   compileInteractiveMapCartridge,
   parseInteractiveMapCsv,
   inspectByoSvgRegions,
+  sanitizeAndFrameCustomSvg,
   computePathBBox,
   type InteractiveMapCartridgeSpec,
   type InteractiveMapRegionInput,
   type InteractiveMapLayerMeta,
   type DetectedSvgRegion,
   type ByoSvgInspectionResult,
+  type FramedCustomSvgResult,
 } from './interactiveMapCompiler';
 
 export {
   compileInteractiveMapCartridge,
   parseInteractiveMapCsv,
   inspectByoSvgRegions,
+  sanitizeAndFrameCustomSvg,
   computePathBBox,
   type InteractiveMapCartridgeSpec,
   type InteractiveMapRegionInput,
   type InteractiveMapLayerMeta,
   type DetectedSvgRegion,
   type ByoSvgInspectionResult,
+  type FramedCustomSvgResult,
 };
 
 export type SkillCartridgeKind =
@@ -78,6 +82,8 @@ export interface HotspotDiagramCartridgeSpec {
   stage: string;
   subtitle?: string;
   motif?: 'safety' | 'architecture' | 'machinery' | 'generic';
+  /** Optional Bring-Your-Own-SVG diagram rendered safely behind numbered pins */
+  customSvg?: string;
   pins: HotspotPinInput[];
 }
 
@@ -118,6 +124,11 @@ export interface DragMatchZoneInput {
   accept: string;
   hint?: string;
   color?: string;
+  /** Optional explicit center/top-left coordinates for diagram drop-target placement */
+  x?: number;
+  y?: number;
+  w?: number;
+  h?: number;
 }
 
 export interface DragMatchItemInput {
@@ -135,6 +146,8 @@ export interface DragMatchCartridgeSpec {
   stage: string;
   subtitle?: string;
   instantCheck?: boolean;
+  /** Optional Bring-Your-Own-SVG diagram backdrop for drag-to-label activities */
+  customSvg?: string;
   zones: DragMatchZoneInput[];
   items: DragMatchItemInput[];
 }
@@ -582,7 +595,21 @@ export function compileDragMatchCartridge(spec: DragMatchCartridgeSpec): Compile
       : 'Drag each step into the right numbered slot — or tap a card, then tap a slot')
   ).trim();
 
-  const zones = (spec.zones || []).slice(0, isBucket ? 3 : 6);
+  const customFramed =
+    spec.customSvg && /<svg[\s>]/i.test(spec.customSvg)
+      ? sanitizeAndFrameCustomSvg(spec.customSvg, {
+          x: 18,
+          y: 58,
+          width: 764,
+          height: 240,
+          pad: 10,
+          clipId: 'mb-custom-svg-clip',
+          rx: 10,
+        })
+      : null;
+  const hasCustomSvg = Boolean(customFramed && customFramed.hasContent);
+
+  const zones = (spec.zones || []).slice(0, hasCustomSvg ? 6 : isBucket ? 3 : 6);
   const items = (spec.items || []).slice(0, isBucket ? 9 : 6);
 
   // Deterministic scramble for tray items so answers aren't pre-aligned with zones
@@ -604,7 +631,41 @@ export function compileDragMatchCartridge(spec: DragMatchCartridgeSpec): Compile
   let itemW = 166;
   let itemH = 28;
 
-  if (isBucket) {
+  if (hasCustomSvg && customFramed) {
+    // Label-on-Diagram BYO-SVG layout: framed diagram + positioned translucent drop zones
+    const zCount = Math.max(1, Math.min(6, zones.length));
+    const defaultDiagramCoords = [
+      { x: 146, y: 118 },
+      { x: 400, y: 118 },
+      { x: 654, y: 118 },
+      { x: 146, y: 232 },
+      { x: 400, y: 232 },
+      { x: 654, y: 232 },
+    ];
+    itemW = 148;
+    itemH = 26;
+    zoneDecorSvg.push(
+      `  <rect x="18" y="58" width="764" height="240" rx="10" fill="#0b1526" stroke="#1e293b" stroke-width="1.3"/>`,
+      customFramed.framedGroupSvg
+    );
+    zones.slice(0, zCount).forEach((z, idx) => {
+      const def = defaultDiagramCoords[idx % defaultDiagramCoords.length];
+      const zW = Math.max(110, Math.min(240, Math.round(z.w || (isBucket ? 168 : 156))));
+      const zH = Math.max(36, Math.min(110, Math.round(z.h || (isBucket ? 66 : 40))));
+      // Treat z.x/z.y as zone center when supplied by click-to-place UI, clamped safely inside stage
+      const cx = typeof z.x === 'number' && Number.isFinite(z.x) ? z.x : def.x;
+      const cy = typeof z.y === 'number' && Number.isFinite(z.y) ? z.y : def.y;
+      const zx = Math.round(Math.max(24, Math.min(776 - zW, cx - zW * 0.5)));
+      const zy = Math.round(Math.max(64, Math.min(292 - zH, cy - zH * 0.5)));
+      const color = z.color || PALETTE[idx % PALETTE.length];
+      zoneLines.push(
+        `    (:zone :id "${escAst(z.id)}" :label "${escAst(z.label)}" :accept "${escAst(z.accept)}" :x ${zx} :y ${zy} :w ${zW} :h ${zH} :capacity ${isBucket ? 4 : 1} :color "${color}" :hint "${escAst(z.hint || `Target: ${z.label}`)}")`
+      );
+      zoneDecorSvg.push(
+        `  <rect x="${zx}" y="${zy}" width="${zW}" height="${zH}" rx="7" fill="#07111f" fill-opacity="0.72" stroke="${color}" stroke-width="1.4" stroke-dasharray="4 3" pointer-events="none"/>`
+      );
+    });
+  } else if (isBucket) {
     const zCount = Math.max(2, Math.min(3, zones.length));
     const gapX = 16;
     const totalInner = 764;
@@ -683,7 +744,7 @@ export function compileDragMatchCartridge(spec: DragMatchCartridgeSpec): Compile
     );
   });
 
-  const astText = `;; ${escAst(title)} — Generated Zero-JS Drag-and-Drop Cartridge
+  const astText = `;; ${escAst(title)} — Generated Zero-JS Drag-and-Drop Cartridge${hasCustomSvg ? ' (BYO-SVG)' : ''}
 (:scene :id "${escAst(id)}"
   :title "${escAst(title)}"
   :stage "${escAst(stage)}"
@@ -718,7 +779,7 @@ ${itemLines.join('\n')})
     <linearGradient id="bg-mb-gen" x1="0" y1="0" x2="1" y2="1">
       <stop offset="0%" stop-color="#07111f"/>
       <stop offset="100%" stop-color="#0f172a"/>
-    </linearGradient>
+    </linearGradient>${hasCustomSvg && customFramed ? `\n    ${customFramed.clipDefSvg}` : ''}
   </defs>
   <rect x="0" y="0" width="800" height="480" fill="url(#bg-mb-gen)"/>
   <rect x="0" y="0" width="800" height="48" fill="#0b1526" stroke="#1e293b" stroke-width="1"/>
@@ -776,7 +837,7 @@ ${zoneDecorSvg.join('\n')}
     kind: spec.kind,
     astText,
     svgText,
-    stats: `${zones.length} target ${isBucket ? 'buckets' : 'slots'} • ${items.length} draggable cards`,
+    stats: `${zones.length} target ${hasCustomSvg ? 'diagram zones' : isBucket ? 'buckets' : 'slots'} • ${items.length} draggable cards${hasCustomSvg ? ' • BYO-SVG' : ''}`,
   };
 }
 
@@ -1384,12 +1445,32 @@ ${pinBindings.join('\n')}
 )
 `;
 
+  const customFramed =
+    spec.customSvg && /<svg[\s>]/i.test(spec.customSvg)
+      ? sanitizeAndFrameCustomSvg(spec.customSvg, {
+          x: 26,
+          y: 72,
+          width: 430,
+          height: 340,
+          pad: 12,
+          clipId: 'hot-custom-svg-clip',
+          rx: 12,
+        })
+      : null;
+  const hasCustomSvg = Boolean(customFramed && customFramed.hasContent);
+
+  const backdropSvg = hasCustomSvg && customFramed
+    ? `  <!-- Bring-Your-Own-SVG Diagram Stage -->\n` +
+      `  <rect x="26" y="72" width="430" height="340" rx="12" fill="#0b1526" stroke="#1e293b" stroke-width="1.4"/>\n` +
+      `${customFramed.framedGroupSvg}`
+    : buildDiagramBackdropSvg(spec.motif);
+
   const svgText = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 480" width="800" height="480" role="img" aria-label="${escXml(title)}">
   <defs>
     <linearGradient id="bg-hot-gen" x1="0" y1="0" x2="1" y2="1">
       <stop offset="0%" stop-color="#07111f"/>
       <stop offset="100%" stop-color="#0f172a"/>
-    </linearGradient>
+    </linearGradient>${hasCustomSvg && customFramed ? `\n    ${customFramed.clipDefSvg}` : ''}
   </defs>
   <rect x="0" y="0" width="800" height="480" fill="url(#bg-hot-gen)"/>
   <rect x="0" y="0" width="800" height="48" fill="#0b1526" stroke="#1e293b" stroke-width="1"/>
@@ -1400,7 +1481,7 @@ ${pinBindings.join('\n')}
   <rect x="582" y="27" width="200" height="8" rx="4" fill="#1e293b" stroke="#334155" stroke-width="1"/>
   <rect id="hot-prog-bar" x="582" y="27" width="${Math.round(200 / n)}" height="8" rx="4" fill="#10b981"/>
 
-${buildDiagramBackdropSvg(spec.motif)}
+${backdropSvg}
 
   <!-- Interactive Numbered Hotspot Pins -->
 ${pinSvgs.join('\n')}
@@ -1438,7 +1519,7 @@ ${indexRows.join('\n')}
     kind: 'hotspot-diagram',
     astText,
     svgText,
-    stats: `${n} interactive hotspots • click or keyboard step • TTS`,
+    stats: `${n} interactive hotspots • click or keyboard step • TTS${hasCustomSvg ? ' • BYO-SVG' : ''}`,
   };
 }
 
