@@ -202,7 +202,7 @@ export function renderHomePage(): HTMLElement {
       <aside aria-label="Demo site notice" style="max-width: 1180px; margin: 0.85rem auto 0; padding: 0.65rem 1rem; border-radius: 10px; background: ${isLuminaShowcase ? '#f8fafc' : '#eff6ff'}; border: 1px solid ${isLuminaShowcase ? '#cbd5e1' : '#93c5fd'}; display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; flex-wrap: wrap; font-size: 0.82rem; color: #1e293b;">
         <div style="display: flex; align-items: center; gap: 0.55rem; flex-wrap: wrap;">
           <strong style="color: ${isLuminaShowcase ? '#0f172a' : '#1d4ed8'}; font-weight: 800; letter-spacing: 0.01em;">
-            ${isLuminaShowcase ? 'LIVE DEMO SITE' : 'SAMPLE SITE VIEW'}
+            ${isLuminaShowcase ? 'TEST BED & DEMO SANDBOX' : 'SAMPLE SITE VIEW'}
           </strong>
           <span aria-hidden="true" style="color: #94a3b8;">&middot;</span>
           <span>
