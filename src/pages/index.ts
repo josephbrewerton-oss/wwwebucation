@@ -193,11 +193,33 @@ export function renderHomePage(): HTMLElement {
       variant === 'primary' ? 'home-btn-primary' : variant === 'dark' ? 'home-btn-dark' : 'home-btn-outline';
 
     const skinSwitchLabel = isLuminaShowcase
-      ? '🏫 Switch to Teaching Demo #1 (St Joseph\'s)'
-      : '✦ Switch to Pitch View (WWWebucation / Lumina)';
+      ? 'Preview Educational Sample Site (St Joseph\'s) →'
+      : '← Back to Lumina Player Showcase';
 
-    // 2. Declarative Homepage Layout Driven by Active Manifest (site-config.ast or lumina-showcase.ast)
+    // 2. Declarative Homepage Layout Driven by Active Manifest (lumina-showcase.ast or site-config.ast)
     container.innerHTML = `
+      <!-- 0. Live Demo Site & Sample Set Context Strip -->
+      <aside aria-label="Demo site notice" style="max-width: 1180px; margin: 0.85rem auto 0; padding: 0.65rem 1rem; border-radius: 10px; background: ${isLuminaShowcase ? '#f8fafc' : '#eff6ff'}; border: 1px solid ${isLuminaShowcase ? '#cbd5e1' : '#93c5fd'}; display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; flex-wrap: wrap; font-size: 0.82rem; color: #1e293b;">
+        <div style="display: flex; align-items: center; gap: 0.55rem; flex-wrap: wrap;">
+          <strong style="color: ${isLuminaShowcase ? '#0f172a' : '#1d4ed8'}; font-weight: 800; letter-spacing: 0.01em;">
+            ${isLuminaShowcase ? 'LIVE DEMO SITE' : 'SAMPLE SITE VIEW'}
+          </strong>
+          <span aria-hidden="true" style="color: #94a3b8;">&middot;</span>
+          <span>
+            ${isLuminaShowcase
+              ? `This site demonstrates <strong>Lumina Player</strong> (<em>Bring your media to life, your way.</em>) by hosting a complete ${totalPlayable}-module educational portal (St Joseph's Curriculum) as a live sample set.`
+              : `You are previewing <strong>St Joseph's Curriculum</strong> (${totalPlayable} modules)—an educational sample site hosted on <strong>Lumina Player</strong> to show white-label deployment.`
+            }
+          </span>
+        </div>
+        <button
+          type="button"
+          id="home-hero-skin-switch"
+          style="background: ${isLuminaShowcase ? '#0f172a' : '#1d4ed8'}; color: #ffffff; border: none; border-radius: 6px; padding: 5px 12px; font-size: 0.78rem; font-weight: 700; cursor: pointer; font-family: inherit; white-space: nowrap;">
+          ${esc(skinSwitchLabel)}
+        </button>
+      </aside>
+
       <!-- 1. Engine-First Hero -->
       <header class="home-hero">
         <div class="home-kicker">
@@ -216,7 +238,7 @@ export function renderHomePage(): HTMLElement {
             id="home-hero-one-touch-demo"
             class="home-btn-primary"
             style="cursor: pointer; border: none;"
-            title="Launch the 150-in-1 Lab inside Lumina with the live 60 FPS BSL vector avatar in one click">
+            title="Launch the 150-in-1 Lab inside Lumina Player with the live 60 FPS BSL vector avatar in one click">
             ⚡ 1-Touch Live Demo (Player + BSL)
           </button>
           ${(home.heroCtas || []).map((cta) => `
@@ -224,14 +246,8 @@ export function renderHomePage(): HTMLElement {
           `).join('')}
         </div>
 
-        <!-- 1-Touch Live White-Label Proof Switcher + Quick Links -->
+        <!-- Quick Secondary Links -->
         <div class="home-secondary-links" style="align-items: center;">
-          <button
-            type="button"
-            id="home-hero-skin-switch"
-            style="background: ${isLuminaShowcase ? '#eff6ff' : '#0f172a'}; color: ${isLuminaShowcase ? '#0369a1' : '#f8fafc'}; border: 1px solid ${isLuminaShowcase ? '#93c5fd' : '#334155'}; border-radius: 6px; padding: 5px 11px; font-size: 0.8rem; font-weight: 700; cursor: pointer; font-family: inherit;">
-            ${esc(skinSwitchLabel)}
-          </button>
           ${(home.heroSecondaryLinks || []).map((link) => `
             <a href="${link.isAnchor ? esc(link.href || '#') : `${base}${esc(link.path || '')}`}">${esc(interpolateTemplate(link.label, templateVars))}</a>
           `).join('')}
@@ -303,11 +319,11 @@ export function renderHomePage(): HTMLElement {
               🧱 3. Isometric 3D Bricks
             </button>
             <button type="button" id="home-demo-beat-skin" style="padding: 5px 10px; font-size: 0.76rem; font-weight: 700; border-radius: 6px; background: #1e293b; color: #fde68a; border: 1px solid #854d0e; cursor: pointer;">
-              ${isLuminaShowcase ? '🏫 4. Flip to St Joseph\'s Demo' : '✦ 4. Flip to WWWebucation Skin'}
+              ${isLuminaShowcase ? '🏫 4. Preview Sample School Skin' : '✦ 4. Back to Lumina Showcase'}
             </button>
           </div>
           <span id="home-demo-status" style="font-size: 0.74rem; color: #7dd3fc; font-weight: 600;">
-            ${isLuminaShowcase ? 'WWWebucation Pitch Skin · 0 KB external runtime' : 'St Joseph\'s Reference Deployment #1 · Powered by Lumina'}
+            ${isLuminaShowcase ? 'Lumina Player Demo · Hosting Educational Sample Set' : 'Educational Sample Site (St Joseph\'s) · Powered by Lumina Player'}
           </span>
         </div>
 

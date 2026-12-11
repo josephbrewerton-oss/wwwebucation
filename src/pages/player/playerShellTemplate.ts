@@ -262,11 +262,11 @@ export function renderPlayerShellHtml(params: PlayerShellTemplateParams): string
       <div style="display:flex; justify-content:space-between; align-items:flex-end; flex-wrap:wrap; gap:12px; margin-bottom:14px;">
         <div>
           <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
-            <h1 style="margin:0; font-size:1.35rem; font-weight:800; color:#0f172a; letter-spacing:-0.01em;">Interactive Labs &amp; Lessons</h1>
-            <span style="font-size:0.7rem; font-weight:800; padding:2px 8px; border-radius:9999px; background:#f0f9ff; color:#0369a1; border:1px solid #bae6fd; white-space:nowrap;">✦ Powered by Lumina</span>
+            <h1 style="margin:0; font-size:1.35rem; font-weight:800; color:#0f172a; letter-spacing:-0.01em;">Lumina Player</h1>
+            <span style="font-size:0.74rem; font-weight:700; color:#0369a1;">Bring your media to life, your way.</span>
           </div>
           <p id="catalog-results-summary" style="margin:3px 0 0; font-size:0.82rem; color:#64748b; font-variant-numeric:tabular-nums;">
-            Select any verified cartridge to launch the interactive stage
+            Explore the pre-loaded educational sample set below, or drop/import your own SVG, video, HTML5, or Flash (.swf) media
           </p>
         </div>
 

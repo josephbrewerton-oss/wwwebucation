@@ -3,24 +3,24 @@
   :version "1.0.0"
   :brand (
     :shortName "St Joseph's Portal"
-    :poweredByLabel "Powered by Lumina"
-    :fullName "St Joseph's Curriculum Portal"
+    :poweredByLabel "Lumina Player · Bring your media to life, your way."
+    :fullName "St Joseph's Curriculum Portal (Sample Site)"
     :legalName "St Joseph's Learning Portal"
     :authorityName "St Joseph's Curriculum"
     :accessBarLabel "St Joseph's Universal Access"
-    :homeAriaLabel "St Joseph's Open Cartridge Portal Homepage"
+    :homeAriaLabel "St Joseph's Sample Portal Homepage"
     :logoSrc "img/logo.svg"
     :logoFallbackSrc "img/favicon-32x32.png"
     :logoAlt "St Joseph's Logo"
-    :footerDescription "St Joseph's Curriculum Portal — powered by Lumina (WWWebucation). Expandable, under-21 KB offline learning platform with no limits: build your own curriculum with AI-drafted lessons, CSV/JSON syllabi, legacy Flash lifting, and external catalogues, pre-loaded with UK National Curriculum and St Joseph's Catholic Sanctuary starter packs."
-    :footerBadges ["Powered by Lumina" "100% Offline" "Free Forever"]
+    :footerDescription "St Joseph's Curriculum Portal — live educational sample site hosted on Lumina Player (Bring your media to life, your way.). Expandable, under-21 KB offline platform with no limits: build your own media or curriculum, import syllabi, lift legacy Flash, and white-label for any organisation."
+    :footerBadges ["Lumina Player" "Educational Sample Set" "100% Offline" "Free Forever"]
     :licenseLabel "OGL v3.0"
     :licenseUrl "https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/"
     :repoLabel "AGPLv3 Source"
     :repoUrl "https://github.com/josephbrewerton-oss/wwwebucation"
     :architecturePreset "lumina-architecture"
     :architectureFile "docs/lumina-architecture.ast"
-    :footerTagline "Powered by Lumina · Designed for zero-data offline learning."
+    :footerTagline "Lumina Player — Bring your media to life, your way. · Educational Sample Deployment #1."
   )
   :externalCatalogs []
   :navigation (
@@ -256,9 +256,9 @@
     ]
   )
   :home (
-    :kickerItems ["Powered by Lumina" "Live Interactive Labs, Not Static Worksheets" "White-Label for Any School or Country" "100% Offline & Free Forever"]
+    :kickerItems ["Educational Sample Site (St Joseph's)" "Lumina Player — Bring your media to life, your way." "100% Offline & White-Label"]
     :heroHeadline "You build the curriculum. Real interactive labs, built in minutes—with no limits."
-    :heroLeadTemplate "Powered by Lumina — an open, under-21 KB interactive vector cartridge player. Every module on St Joseph's Portal—even the working 36-spring 150-in-1 Electronic Project Lab below—is a tiny pure-SVG cartridge you can build or remix in minutes. Start with {totalPlayable} starter modules, then author new 60 FPS labs with AI, plug in any country's syllabus, rescue legacy Flash (.swf), or rebrand the entire site for your own domain—100% offline."
+    :heroLeadTemplate "This educational site is a live sample deployment running on Lumina Player — Bring your media to life, your way. Every module here—including the 36-spring 150-in-1 Electronic Project Lab and Interactive Map of Europe—is a tiny pure-SVG cartridge you can play, remix, or replace with your own media and syllabus, 100% offline."
     :heroCtas [
       (:label "Build a Lesson in Minutes" :path "media-player?tool=create" :variant "primary")
       (:label "Expand & Import Syllabus" :path "curriculum-studio" :variant "dark")

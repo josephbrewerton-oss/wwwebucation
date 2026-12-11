@@ -233,7 +233,10 @@ function createHeadlessPlayer(
   loadScript('site-gestures-actions.js');
   loadScript('site-gestures-input.js');
   loadScript('site-gestures.js');
-  if (opts.loadArcade) loadScript('ast-arcade-runtime.js');
+  if (opts.loadArcade) {
+    loadScript('ast-chips.js');
+    loadScript('ast-arcade-runtime.js');
+  }
 
   // Parse player-gestures.ast from disk unless testing synchronous DEFAULT_SKILLS_AST boot
   const profileAstText = fs.readFileSync(path.join(playerDir, 'player-gestures.ast'), 'utf8');
@@ -276,6 +279,9 @@ function createHeadlessPlayer(
   };
   const tick = (frames = 1, dtSec = 1 / 60) => {
     for (let i = 0; i < frames; i++) {
+      if (engine.arcade && typeof engine.arcade.hasActive === 'function' && engine.arcade.hasActive()) {
+        engine.arcade.step(dtSec);
+      }
       engine.applyBindings(0, dtSec, true);
     }
   };
@@ -1971,6 +1977,240 @@ console.log('\n26. Testing Generic interactive-map Skill & europe-map Cartridge:
     offlineRt.engine.vars.mapSelectedCapital === 'Dublin',
     `offline synchronous DEFAULT_SKILLS_AST boots interactive-map cleanly (Ireland / Dublin)`
   );
+}
+
+// 27. 150-in-1 Electronic Project Lab: True-to-Life Circuit Physics & Tactile Spring Gestures
+console.log('\n27. Testing 150-in-1 Electronic Project Lab Real Circuit Physics & Gestures:');
+{
+  const labAst = fs.readFileSync(path.resolve(process.cwd(), 'static/cartridges/electronic-project-lab.ast'), 'utf8');
+  const labSvg = fs.readFileSync(path.resolve(process.cwd(), 'static/cartridges/electronic-project-lab.svg'), 'utf8');
+  const rt = createHeadlessPlayer(labAst, labSvg, { loadArcade: true });
+  const lab = rt.engine.arcade?.circuitLabs?.get('lab_150');
+  assert(Boolean(lab), 'electronic-project-lab mounts ASTCircuitLab runtime ("lab_150")');
+
+  if (lab) {
+    // Switch to Freeform Sandbox (project index 10 = #11) for pure physics verification
+    lab.selectProject(10, false);
+    lab.clearWires();
+    rt.engine.setVar('powerOn', 1);
+    rt.engine.setVar('acMode', 0);
+
+    // 27a. LED Polarity Reversal (Forward = Green, Reversed = Red)
+    lab.toggleWirePair('1', '23');
+    lab.toggleWirePair('24', '25');
+    lab.toggleWirePair('26', '2');
+    rt.engine.setVar('morseDown', 0);
+    rt.tick(5);
+    assert(
+      Number(rt.engine.vars.clLedGreen) === 0 && Number(rt.engine.vars.clLedRed) === 0,
+      'LED stays OFF when Morse Key [M] is open'
+    );
+    rt.engine.setVar('morseDown', 1);
+    rt.tick(6);
+    assert(
+      Number(rt.engine.vars.clLedGreen) > 0.5 && Number(rt.engine.vars.clLedRed) === 0,
+      `Forward-biased LED (25+ to +9V, 26- to GND) lights GREEN only (green=${Number(rt.engine.vars.clLedGreen).toFixed(2)}, red=${Number(rt.engine.vars.clLedRed).toFixed(2)})`
+    );
+
+    // Reverse LED leads: 24->26, 25->2 -> Red LED conducts!
+    lab.clearWires();
+    lab.toggleWirePair('1', '23');
+    lab.toggleWirePair('24', '26');
+    lab.toggleWirePair('25', '2');
+    rt.engine.setVar('morseDown', 1);
+    rt.tick(6);
+    assert(
+      Number(rt.engine.vars.clLedRed) > 0.5 && Number(rt.engine.vars.clLedGreen) === 0,
+      `Reverse-biased LED (26 to +9V, 25 to GND) lights RED only (red=${Number(rt.engine.vars.clLedRed).toFixed(2)}, green=${Number(rt.engine.vars.clLedGreen).toFixed(2)})`
+    );
+    rt.engine.setVar('morseDown', 0);
+
+    // 27b. 1N4007 Silicon Diode One-Way Conduction & 0.7V Forward Drop + Live Hover Multimeter Probe
+    lab.clearWires();
+    lab.toggleWirePair('1', '13');
+    lab.toggleWirePair('14', '25');
+    lab.toggleWirePair('26', '2');
+    // Add a dangling stub wire (19-20 open) to test KCL zero-current on open branch
+    lab.toggleWirePair('14', '19');
+    rt.tick(8);
+    const v14Fwd = lab._termV[14];
+    const stubWireI = Math.abs(lab._wireI[3] || 0);
+    const mainWireI = Math.abs(lab._wireI[0] || 0);
+    assert(
+      Number(rt.engine.vars.clLedGreen) > 0.5 && v14Fwd > 7.5 && v14Fwd < 8.6,
+      `1N4007 forward-biased conducts with ~0.7V silicon drop (V[14]=${v14Fwd.toFixed(2)}V, LED green=${Number(rt.engine.vars.clLedGreen).toFixed(2)})`
+    );
+    assert(
+      mainWireI > 0.5 && stubWireI < 0.05,
+      `KCL per-wire currents: live loop carries I=${mainWireI.toFixed(2)} while open stub carries I=${stubWireI.toFixed(3)}`
+    );
+
+    // Live Hover Multimeter Probe on spring #14
+    rt.engine.setVar('clHoverTerm', '14');
+    rt.tick(2);
+    const probeInfo = String(rt.engine.vars.clHoverInfo || '');
+    assert(
+      probeInfo.includes('#14') && probeInfo.includes('V') && Number(rt.engine.vars.clProbeVolts) > 7.5,
+      `Hovering spring #14 updates live multimeter probe ("${probeInfo}", ${rt.engine.vars.clProbeVolts}V)`
+    );
+    rt.engine.setVar('clHoverTerm', '');
+
+    // Backspace key unclips the last jumper wire (14-19) via declarative circuit-undo-wire action
+    const wiresBeforeUndo = lab.wires.length;
+    rt.keyDown('Backspace', 'Backspace'); rt.keyUp('Backspace', 'Backspace');
+    assert(
+      lab.wires.length === wiresBeforeUndo - 1,
+      `Backspace unclips last jumper wire (${wiresBeforeUndo} -> ${lab.wires.length})`
+    );
+
+    // Reverse 1N4007 diode: 1->14 (cathode), 13->25 (anode) -> blocks current completely!
+    lab.clearWires();
+    lab.toggleWirePair('1', '14');
+    lab.toggleWirePair('13', '25');
+    lab.toggleWirePair('26', '2');
+    rt.tick(8);
+    assert(
+      Number(rt.engine.vars.clLedGreen) === 0 && Number(rt.engine.vars.clLedRed) === 0 && lab._termV[13] < 0.5,
+      `Reversed 1N4007 blocks current completely (V[13]=${lab._termV[13].toFixed(2)}V, LED=0)`
+    );
+
+    // 27c. Real Transient 100µF Electrolytic Capacitor Charge & Discharge (Cap Fade recipe)
+    lab.loadFreeformRecipe('cap-fade');
+    rt.engine.setVar('powerOn', 1);
+    rt.engine.setVar('morseDown', 1);
+    rt.tick(30); // Charge 100µF cap for 0.5s
+    const vCapCharged = Number(rt.engine.vars.clCapVolts);
+    const ledCharged = Number(rt.engine.vars.clLedGreen);
+    assert(
+      vCapCharged > 6.5 && ledCharged > 0.6,
+      `100µF capacitor charges via Morse Key (Vcap=${vCapCharged.toFixed(2)}V, LED=${ledCharged.toFixed(2)})`
+    );
+    // Release key AND turn main power switch OFF -> stored charge still powers and smoothly fades LED!
+    rt.engine.setVar('morseDown', 0);
+    rt.engine.setVar('powerOn', 0);
+    rt.tick(3);
+    const vCapAfterRelease = Number(rt.engine.vars.clCapVolts);
+    const ledStillGlowing = Number(rt.engine.vars.clLedGreen);
+    rt.tick(45);
+    const vCapLater = Number(rt.engine.vars.clCapVolts);
+    assert(
+      ledStillGlowing > 0.3 && vCapAfterRelease > 4.0 && vCapLater < vCapAfterRelease - 1.5,
+      `Charged 100µF cap sustains LED even with power OFF and decays smoothly (${vCapAfterRelease.toFixed(2)}V -> ${vCapLater.toFixed(2)}V, glow=${ledStillGlowing.toFixed(2)})`
+    );
+    rt.engine.setVar('powerOn', 1);
+
+    // 27d. Real 12V AC Rectifier + 100µF Filter Capacitor Smoothing (Project #04)
+    lab.selectProject(3, false); // Project #04 AC Rectifier
+    lab.clearWires();
+    rt.engine.setVar('acMode', 1);
+    // Stage 1: Raw AC 3-19, 20-4
+    lab.toggleWirePair('3', '19');
+    lab.toggleWirePair('20', '4');
+    let minS1 = 99, maxS1 = -99;
+    for (let k = 0; k < 45; k++) {
+      rt.tick(1);
+      const vp = lab._termV[19] - lab._termV[20];
+      if (vp < minS1) minS1 = vp;
+      if (vp > maxS1) maxS1 = vp;
+    }
+    assert(
+      maxS1 > 8.0 && minS1 < -8.0,
+      `AC Stage 1 swings real bipolar ±12V sine across Scope Probe (min=${minS1.toFixed(1)}V, max=${maxS1.toFixed(1)}V)`
+    );
+    // Stage 2: Half-Wave 1N4007 Rectifier 3-13, 14-19, 20-4
+    lab.clearWires();
+    lab.toggleWirePair('3', '13');
+    lab.toggleWirePair('14', '19');
+    lab.toggleWirePair('20', '4');
+    let minS2 = 99, maxS2 = -99;
+    for (let k = 0; k < 45; k++) {
+      rt.tick(1);
+      const vp = lab._termV[19] - lab._termV[20];
+      if (vp < minS2) minS2 = vp;
+      if (vp > maxS2) maxS2 = vp;
+    }
+    assert(
+      maxS2 > 8.0 && minS2 > -0.5,
+      `AC Stage 2 1N4007 rectifier clips negative half-cycle to ~0V (min=${minS2.toFixed(2)}V, max=${maxS2.toFixed(1)}V)`
+    );
+    // Stage 3: Add 100µF Filter Capacitor 19-17, 18-20 -> smooths DC ripple!
+    lab.toggleWirePair('19', '17');
+    lab.toggleWirePair('18', '20');
+    rt.tick(45);
+    let minS3 = 99, maxS3 = -99;
+    for (let k = 0; k < 35; k++) {
+      rt.tick(1);
+      const vp = lab._termV[19] - lab._termV[20];
+      if (vp < minS3) minS3 = vp;
+      if (vp > maxS3) maxS3 = vp;
+    }
+    assert(
+      minS3 > 6.0 && Number(rt.engine.vars.clCapVolts) > 7.0,
+      `AC Stage 3 100µF cap smooths rectified AC into steady positive DC (min=${minS3.toFixed(1)}V, max=${maxS3.toFixed(1)}V, Vcap=${Number(rt.engine.vars.clCapVolts).toFixed(1)}V)`
+    );
+    rt.engine.setVar('acMode', 0);
+
+    // 27e. Real NPN 2N3904 Base-Emitter Switching (Freeform npn-amp recipe)
+    lab.selectProject(10, false);
+    lab.loadFreeformRecipe('npn-amp');
+    rt.engine.setVar('touchDown', 0);
+    rt.tick(6);
+    const ledNpnOff = Number(rt.engine.vars.clLedGreen);
+    rt.engine.setVar('touchDown', 1);
+    rt.tick(6);
+    const ledNpnOn = Number(rt.engine.vars.clLedGreen);
+    rt.engine.setVar('touchDown', 0);
+    assert(
+      ledNpnOff === 0 && ledNpnOn > 0.5,
+      `2N3904 NPN transistor blocks when Base open (LED=${ledNpnOff}) and amplifies Collector-Emitter when Touch Pad biases Base (LED=${ledNpnOn.toFixed(2)})`
+    );
+
+    // 27f. Project #08 74HC86 Half-Adder & Project #10 LM741 Auto Night-Light
+    lab.selectProject(7, false); // #08 74HC86 Half-Adder
+    lab.autoWire();
+    rt.engine.setVar('morseDown', 1);
+    rt.engine.setVar('touchDown', 1);
+    rt.tick(6);
+    assert(
+      String(rt.engine.vars.clStationName || '').includes('1+1 = 10₂'),
+      `Project #08 74HC86 Half-Adder computes 1+1=10₂ CARRY ("${rt.engine.vars.clStationName}")`
+    );
+    rt.engine.setVar('morseDown', 0);
+    rt.engine.setVar('touchDown', 0);
+
+    lab.selectProject(9, false); // #10 LM741 Night-Light
+    lab.autoWire();
+    rt.engine.setVar('tuningKhz', 990); // Reference ~3.9V
+    rt.engine.setVar('lightLevel', 10); // Dark -> LDR high resistance -> V(IN+) ~6.5V > Ref -> NIGHT ON
+    rt.tick(6);
+    const darkStation = String(rt.engine.vars.clStationName || '');
+    const darkLed = Number(rt.engine.vars.clLedGreen);
+    rt.engine.setVar('lightLevel', 95); // Bright -> LDR low resistance -> V(IN+) ~2.2V < Ref -> DAY OFF
+    rt.tick(6);
+    const brightStation = String(rt.engine.vars.clStationName || '');
+    const brightLed = Number(rt.engine.vars.clLedGreen);
+    assert(
+      darkStation.includes('NIGHT ON') && darkLed > 0.5 && brightStation.includes('DAY OFF') && brightLed < 0.2,
+      `Project #10 LM741 real LDR voltage divider switches NIGHT ON in shade ("${darkStation}") & DAY OFF in light ("${brightStation}")`
+    );
+
+    // 27g. Short-Circuit Breaker Protection
+    lab.toggleWirePair('1', '2');
+    rt.tick(3);
+    assert(Number(rt.engine.vars.clShort) === 1, 'Direct jumper 1–2 trips short-circuit breaker (clShort=1)');
+    lab.undoLastWire();
+    rt.tick(3);
+    assert(Number(rt.engine.vars.clShort) === 0, 'Unclipping short resets breaker cleanly (clShort=0)');
+
+    // 27h. Zero post-mount DOM allocations over 60 continuous real-time physics ticks
+    const allocsBefore = rt.getPostMountDomAllocs();
+    rt.tick(60);
+    const allocsDelta = rt.getPostMountDomAllocs() - allocsBefore;
+    assert(
+      allocsDelta === 0,
+      `Zero DOM allocations during 60 continuous real-time circuit physics ticks (delta=${allocsDelta})`
+    );
+  }
 }
 
 console.log('\n=============================================================');

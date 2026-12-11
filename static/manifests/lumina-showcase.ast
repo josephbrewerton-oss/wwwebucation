@@ -4,25 +4,25 @@
 (
   :version "1.0.0"
   :brand (
-    :shortName "WWWebucation"
-    :poweredByLabel "Lumina Player & BSL Engine"
-    :fullName "WWWebucation — Lumina Vector Player & BSL Avatar"
-    :legalName "WWWebucation (Lumina)"
+    :shortName "Lumina Player"
+    :poweredByLabel "Bring your media to life, your way."
+    :fullName "Lumina Player"
+    :legalName "WWWebucation · Lumina Player"
     :authorityName "WWWebucation Registry"
     :accessBarLabel "Lumina Universal Access"
-    :homeAriaLabel "WWWebucation Lumina Showcase Homepage"
+    :homeAriaLabel "Lumina Player Showcase Homepage"
     :logoSrc "img/logo.svg"
     :logoFallbackSrc "img/favicon-32x32.png"
-    :logoAlt "WWWebucation Lumina Logo"
-    :footerDescription "WWWebucation — creators of Lumina, an under-21 KB pure-SVG interactive cartridge player, and a ~64 KB 60 FPS procedural BSL / Makaton / ASL signing avatar. Dual-licensed under GNU AGPLv3 (free forever for schools, prisons & emerging nations) and Track B Commercial / OEM SDK licences. St Joseph's Curriculum is Live Teaching Demo #1."
-    :footerBadges ["Lumina Player" "60 FPS Vector BSL" "100% Offline" "Dual-Licensed SDK"]
+    :logoAlt "Lumina Player Logo"
+    :footerDescription "Lumina Player — Bring your media to life, your way. Engineered by WWWebucation: an under-21 KB pure-SVG interactive media player and ~64 KB 60 FPS procedural BSL / Makaton / ASL avatar running 100% offline. This demo site hosts an 89-module educational portal (St Joseph's Curriculum) as a live sample set to show what a single manifest and tiny cartridges can power."
+    :footerBadges ["Lumina Player" "60 FPS Vector BSL" "100% Offline" "Live Educational Sample Set"]
     :licenseLabel "OGL v3.0"
     :licenseUrl "https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/"
     :repoLabel "AGPLv3 Source"
     :repoUrl "https://github.com/josephbrewerton-oss/wwwebucation"
     :architecturePreset "lumina-architecture"
     :architectureFile "docs/lumina-architecture.ast"
-    :footerTagline "WWWebucation · Lumina Vector Player & Procedural Sign-Language Runtime."
+    :footerTagline "Lumina Player — Bring your media to life, your way. · Engineered by WWWebucation."
   )
   :externalCatalogs []
   :navigation (
@@ -30,7 +30,7 @@
     :desktopMenus [
       (:id "player" :label "Lumina Player" :path "media-player" :title "Launch Lumina Interactive Vector Player")
       (:id "engine" :label "Build & Lift" :groupIds ["engine"] :showDescriptions true :width 310 :align "left")
-      (:id "learning" :label "Teaching Demo #1" :groupIds ["curriculum" "catholic"] :columnHeadings (:curriculum "Demo · UK Curriculum" :catholic "Demo · Catholic Sanctuary") :width 540 :align "center")
+      (:id "learning" :label "Sample Site (Education)" :groupIds ["curriculum" "catholic"] :columnHeadings (:curriculum "Sample Set · UK Curriculum" :catholic "Sample Set · Faith Pack") :width 540 :align "center")
       (:id "admin" :label "Commercial & Governance" :groupIds ["school"] :width 270 :align "right")
     ]
     :groups [
@@ -100,7 +100,7 @@
       )
       (
         :id "curriculum"
-        :label "Teaching Demo #1 (UK)"
+        :label "Sample Set · UK Curriculum"
         :icon "📚"
         :color "#0f766e"
         :items [
@@ -143,7 +143,7 @@
       )
       (
         :id "catholic"
-        :label "Teaching Demo #1 (Faith Pack)"
+        :label "Sample Set · Faith Pack"
         :icon "✝"
         :color "#b45309"
         :items [
@@ -216,22 +216,23 @@
     ]
   )
   :home (
-    :kickerItems ["WWWebucation" "Lumina Vector Player (~20 KB Boot)" "60 FPS Procedural BSL Avatar (~64 KB)" "St Joseph's = Live Teaching Demo #1"]
-    :heroHeadline "Lumina: 60 FPS interactive cartridges & live BSL avatar—in kilobytes, 100% offline."
-    :heroLeadTemplate "Two embeddable pure-SVG runtimes built for zero-bandwidth reliability: the Lumina Cartridge Player (~4–12 KB deterministic files) and a ~64 KB procedural BSL / Makaton / ASL avatar with zero video streams. Try both live across {totalPlayable} interactive labs in Reference Teaching Demo #1 (St Joseph's)."
+    :kickerItems ["Lumina Player Live Demo" "Educational Sample Set Loaded (St Joseph's)" "100% Offline Pure SVG (~20 KB Boot)"]
+    :heroHeadline "Lumina Player — Bring your media to life, your way."
+    :heroLeadTemplate "This demo site showcases Lumina Player, an embeddable pure-SVG interactive media runtime and ~64 KB procedural BSL / Makaton / ASL avatar that run 100% offline. To prove what one manifest and kilobyte-sized cartridges can power, we've loaded a complete {totalPlayable}-module educational site (St Joseph's Curriculum) as a live sample set—try it below, remix any cartridge, or swap in your own media."
     :heroCtas [
-      (:label "Commercial & SDK Licensing" :path "licensing" :variant "dark")
+      (:label "Open Full Lumina Player" :path "media-player" :variant "dark")
+      (:label "Commercial & SDK Licensing" :path "licensing" :variant "outline")
     ]
     :heroSecondaryLinks [
-      (:label "Lumina Studio (Author Cartridges) →" :path "studio" :isAnchor false)
-      (:label "Full Lumina Player →" :path "media-player" :isAnchor false)
+      (:label "Lumina Studio (Build Your Own) →" :path "studio" :isAnchor false)
       (:label "Lift Legacy Flash (.swf) →" :path "media-player?import=swf" :isAnchor false)
     ]
     :stage (
-      :subtitleTemplate "WWWebucation Showcase · Lumina Player (~12 KB Cartridge) + Procedural BSL Avatar (~64 KB) · {totalPlayable} Live Playable Labs"
-      :title "Pick a 1-touch demo below to run the 36-spring Electronics Bench with live BSL signing"
+      :subtitleTemplate "Lumina Player Live Demo · Hosting St Joseph's Educational Sample Set ({totalPlayable} Interactive Cartridges)"
+      :title "Try a live cartridge from the sample educational set—or switch on the 60 FPS BSL avatar"
       :featuredIds [
         "electronic-project-lab"
+        "europe-map"
         "bsl-fingerspelling"
         "power-grid"
         "modular-bricks"
@@ -242,13 +243,12 @@
         "welcome"
         "jacobs-ladder-primes"
         "practice-arena"
-        "altar-anatomy"
       ]
       :packTabs [
-        (:id "featured" :labelTemplate "Pitch Highlights")
-        (:id "stem" :labelTemplate "STEM & Engineering ({stemCount})")
+        (:id "featured" :labelTemplate "Sample Highlights")
+        (:id "stem" :labelTemplate "STEM & Geography ({stemCount})")
         (:id "literacy" :labelTemplate "Literacy & BSL ({literacyCount})")
-        (:id "catholic" :labelTemplate "Demo Faith Pack ({catholicCount})")
+        (:id "catholic" :labelTemplate "Sample Faith Pack ({catholicCount})")
       ]
     )
     :howItWorks (
@@ -313,9 +313,9 @@
       ]
     )
     :installedPacks (
-      :heading "Live Teaching Demo #1 — St Joseph's Curriculum ({totalPlayable} Modules)"
-      :subheading "Rather than a static prototype, Lumina is already proven across a complete K–11 reference school portal—covering STEM electronics, phonics storybooks, MFL, GCSE revision, and faith formation—all running on the same tiny engine."
-      :actionLabel "Switch to St Joseph's Skin →"
+      :heading "Sample Educational Site Hosted Here — St Joseph's Curriculum ({totalPlayable} Modules)"
+      :subheading "This site is a live demonstration of Lumina Player hosting a complete K–11 educational site as a working sample set—covering electronics, interactive maps, phonics storybooks, MFL, GCSE revision, and faith formation. Swap one manifest to replace this sample set with any school, museum, publisher, or enterprise library."
+      :actionLabel "Preview St Joseph's Sample Skin →"
       :actionPath "?skin=stjosephs"
       :cards [
         (
