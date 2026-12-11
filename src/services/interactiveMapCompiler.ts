@@ -629,10 +629,14 @@ function sanitizeSvgMarkup(rawSvg: string): {
   }
 
   // Strip inline event handlers (on*) and unsafe href/xlink:href URIs across all remaining tags
-  s = s.replace(/\s+on[a-z]+\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/gi, () => {
-    stripped++;
-    return '';
-  });
+  let prev: string;
+  do {
+    prev = s;
+    s = s.replace(/\s+on[a-z]+\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/gi, () => {
+      stripped++;
+      return '';
+    });
+  } while (s !== prev);
   s = s.replace(/\s+(?:xlink:)?href\s*=\s*(?:"\s*(?:javascript:|vbscript:|data:|https?:)[^"]*"|'\s*(?:javascript:|vbscript:|data:|https?:)[^']*')/gi, () => {
     stripped++;
     return '';
