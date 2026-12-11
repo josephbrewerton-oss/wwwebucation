@@ -1,11 +1,11 @@
 {
   "version": "1.0.0",
-  "compositeHash": "0b47aeda86c4",
-  "generatedAt": "2026-12-11T08:35:56.358Z",
+  "compositeHash": "706270906a8a",
+  "generatedAt": "2026-12-11T09:21:21.585Z",
   "files": {
     "nano-map.ast": "568a99c10f2f08b8",
     "manifest.json": "8c11f205e24a81fc",
-    "player.html": "875ba8577bd152fe",
+    "player.html": "f6d6a8c9eda180c0",
     "player/player-ui-studio.js": "0a9caf45382472ba",
     "player/player-ui-checkpoints.js": "6f4a1b292bdb6f97",
     "player/player-ui-voice.js": "1a28faa12aa313f2",
@@ -56,12 +56,12 @@
     "manifests/catalog.ast": "a30405addda0007e",
     "manifests/curriculum-mesh.ast": "0d07b1bd17b71ee1",
     "manifests/history-ks2.ast": "4215bf9c47aa3c6d",
-    "manifests/lumina-showcase.ast": "cfee1aeda8b47600",
+    "manifests/lumina-showcase.ast": "19cc75657dcbe6da",
     "manifests/oak-angles-triangles.ast": "19f3bd49e6f015d5",
     "manifests/oak-states-of-matter.ast": "74bd88d73819ee57",
     "manifests/rag-index.ast": "2f5778ade84c8c42",
     "manifests/seasonal-changes.ast": "743fbea4851dd69d",
-    "manifests/site-config.ast": "9edb0524d798c823",
+    "manifests/site-config.ast": "a7f8e0d34dc818a1",
     "manifests/skill-templates.ast": "566e0048dbc22741"
   }
 }

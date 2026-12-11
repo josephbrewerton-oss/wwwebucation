@@ -2933,6 +2933,32 @@
       this._ffDen = new Float32Array(64);
       this._ffFixed = new Uint8Array(64);
       this._ffFixedVal = new Float32Array(64);
+      this._vCap = 0; // Real transient voltage across 100µF capacitor (Springs 17+ / 18−) in Volts
+      this._termV = new Float32Array(64); // Solved real voltage (Volts) at every brass spring 1..36
+      this._termI = new Float32Array(64); // Component current injected into each spring (mA-scaled)
+      this._wireI = new Float32Array(64); // KCL-solved signed current along each jumper wire (a -> b)
+      this._wirePhase = new Float32Array(64); // Per-wire animated dash phase
+      this._springBounce = new Float32Array(64); // Tactile spring deflection state
+      this._springVel = new Float32Array(64);
+      this._wireTreeParent = new Int16Array(64);
+      this._wireTreeEdge = new Int16Array(64);
+      this._wireTreeOrder = new Int16Array(64);
+      this._wireTreeVisited = new Uint8Array(64);
+      this._wireSubtreeI = new Float32Array(64);
+      this._scopeRing = new Float32Array(64); // Real live rolling CRT oscilloscope trace (Volts)
+      this._scopeRingB = new Float32Array(64); // Channel B live trace (Cap / Ref / Logic B)
+      this._scopeHead = 0;
+      this._scopeSampleAccum = 0;
+      this._hoverTermId = '';
+      this._hoverNetId = -1;
+      this._hoverInfo = '';
+      this._probeVolts = 0;
+      this._probeGroup = null;
+      this._probeBg = null;
+      this._probeText = null;
+      this._lastProbeText = '';
+      this._lastProbeX = -999;
+      this._lastProbeY = -999;
       this._ffRecipeIdx = 0;
       this._isShort = 0;
       this._acStage = 0;
@@ -2950,6 +2976,7 @@
       this._counterStep = 0;
       this._counterAccum = 0;
       this._prevMorseDown = false;
+      this._prevClkHi = false;
       this._icPinLevels = new Float32Array(8);
       const _ChipBusCtor = global.ASTChipBus || (typeof window !== 'undefined' ? window.ASTChipBus : null);
       this.chipBus = _ChipBusCtor ? new _ChipBusCtor(null) : null;
@@ -2958,7 +2985,7 @@
         this.chipBus.addChip('74hc00', '74hc00');
         this.chipBus.addChip('74hc86', '74hc86');
         this.chipBus.addChip('cd4017', 'cd4017', { stages: 4 });
-        this.chipBus.addChip('lm741', 'lm741', { invert: true });
+        this.chipBus.addChip('lm741', 'lm741', { invert: false });
         this.chipBus.addChip('lm386', 'lm386', { gain: 1.0 });
       }
 
@@ -3049,6 +3076,9 @@
           halo.setAttribute('opacity', '0');
           g.appendChild(halo);
 
+          const springGroup = document.createElementNS(SVG_NS, 'g');
+          springGroup.setAttribute('class', 'cl-spring-coil');
+
           const outer = document.createElementNS(SVG_NS, 'circle');
           outer.setAttribute('cx', '0');
           outer.setAttribute('cy', '0');
@@ -3056,7 +3086,7 @@
           outer.setAttribute('fill', '#1e293b');
           outer.setAttribute('stroke', '#f59e0b');
           outer.setAttribute('stroke-width', '2');
-          g.appendChild(outer);
+          springGroup.appendChild(outer);
 
           const coil = document.createElementNS(SVG_NS, 'circle');
           coil.setAttribute('cx', '0');
@@ -3065,7 +3095,7 @@
           coil.setAttribute('fill', '#fef3c7');
           coil.setAttribute('stroke', '#b45309');
           coil.setAttribute('stroke-width', '1.4');
-          g.appendChild(coil);
+          springGroup.appendChild(coil);
 
           const badge = document.createElementNS(SVG_NS, 'text');
           badge.setAttribute('x', '0');
@@ -3077,10 +3107,11 @@
           badge.setAttribute('fill', '#0f172a');
           badge.setAttribute('pointer-events', 'none');
           badge.textContent = String(t.id);
-          g.appendChild(badge);
+          springGroup.appendChild(badge);
 
+          g.appendChild(springGroup);
           this.terminalsRoot.appendChild(g);
-          this.termDom.set(String(t.id), { g, halo, outer });
+          this.termDom.set(String(t.id), { g, halo, outer, springGroup });
         }
       }
       this.icSocketRoot = _queryStageEl(this.stageSvg, this.config.icSocketTarget || '#cl-ic-socket-root');
@@ -3249,13 +3280,147 @@
         }
       }
       for (const [tid, dom] of this.termDom.entries()) {
+        const tNum = parseInt(tid, 10);
         const isSel = this.selectedTermId === tid || this._dragWireFrom === tid;
-        const isHover = this._dragWireHover === tid;
+        const isDragHover = this._dragWireHover === tid;
+        const isProbeHover = this._hoverTermId === tid;
+        const isSameHoverNet = !isProbeHover && this._hoverNetId >= 0 && tNum >= 1 && tNum < 64 &&
+          this._freeformWiredMask[tNum] && this._freeformNetOf[tNum] === this._hoverNetId;
         const isNeeded = neededTerms.has(tid);
-        dom.halo.setAttribute('opacity', isHover ? '1' : (isSel ? '1' : (isNeeded ? '0.45' : '0')));
-        dom.halo.setAttribute('stroke', isHover ? '#4ade80' : (isSel ? '#facc15' : '#38bdf8'));
-        dom.halo.setAttribute('stroke-dasharray', (isHover || isSel) ? 'none' : '3 2');
-        dom.outer.setAttribute('stroke', isHover ? '#4ade80' : (isSel ? '#facc15' : '#f59e0b'));
+        const showRing = isDragHover || isSel || isProbeHover || isSameHoverNet || isNeeded;
+        const ringColor = isDragHover ? '#4ade80'
+          : (isSel ? '#facc15'
+            : (isProbeHover ? '#fef08a'
+              : (isSameHoverNet ? '#22d3ee' : '#38bdf8')));
+        dom.halo.setAttribute('opacity', (isDragHover || isSel || isProbeHover) ? '1' : (isSameHoverNet ? '0.85' : (isNeeded ? '0.45' : '0')));
+        dom.halo.setAttribute('stroke', ringColor);
+        dom.halo.setAttribute('stroke-dasharray', (isDragHover || isSel || isProbeHover || isSameHoverNet) ? 'none' : '3 2');
+        dom.outer.setAttribute('stroke', isDragHover ? '#4ade80' : (isSel ? '#facc15' : (isSameHoverNet ? '#22d3ee' : '#f59e0b')));
+      }
+    }
+
+    _kickSpring(termId, impulse = 1.0) {
+      const n = parseInt(String(termId || ''), 10);
+      if (n >= 1 && n < 64) {
+        this._springBounce[n] = Math.max(-1, Math.min(1, this._springBounce[n] - 0.24 * impulse));
+        this._springVel[n] += 5.5 * impulse;
+      }
+    }
+
+    _updateSpringPhysics(dt) {
+      if (!this.termDom || this.termDom.size === 0) return;
+      const safeDt = Math.min(0.04, Math.max(0.004, Number.isFinite(dt) ? dt : 0.016));
+      for (let i = 1; i < 40; i++) {
+        const b = this._springBounce[i];
+        const v = this._springVel[i];
+        if (Math.abs(b) < 0.002 && Math.abs(v) < 0.002) continue;
+        const acc = -b * 340 - v * 18;
+        const nv = v + acc * safeDt;
+        const nb = b + nv * safeDt;
+        const dom = this.termDom.get(String(i));
+        if (Math.abs(nb) < 0.002 && Math.abs(nv) < 0.002) {
+          this._springBounce[i] = 0;
+          this._springVel[i] = 0;
+          if (dom && dom.springGroup) dom.springGroup.removeAttribute('transform');
+        } else {
+          this._springBounce[i] = nb;
+          this._springVel[i] = nv;
+          if (dom && dom.springGroup) {
+            const sx = (1 + nb * 0.24).toFixed(3);
+            const sy = (1 - nb * 0.22).toFixed(3);
+            const ty = (nb * 2.2).toFixed(2);
+            dom.springGroup.setAttribute('transform', `translate(0 ${ty}) scale(${sx} ${sy})`);
+          }
+        }
+      }
+    }
+
+    _ensureProbeOverlay() {
+      if (!this.wiresRoot || typeof document === 'undefined') return;
+      if (!this._probeGroup) {
+        const g = document.createElementNS(SVG_NS, 'g');
+        g.setAttribute('class', 'cl-probe-pill');
+        g.setAttribute('pointer-events', 'none');
+        g.setAttribute('display', 'none');
+
+        const bg = document.createElementNS(SVG_NS, 'rect');
+        bg.setAttribute('rx', '4');
+        bg.setAttribute('height', '18');
+        bg.setAttribute('fill', '#020617');
+        bg.setAttribute('fill-opacity', '0.94');
+        bg.setAttribute('stroke', '#38bdf8');
+        bg.setAttribute('stroke-width', '1.1');
+
+        const txt = document.createElementNS(SVG_NS, 'text');
+        txt.setAttribute('y', '12.2');
+        txt.setAttribute('font-family', 'monospace');
+        txt.setAttribute('font-size', '8.2');
+        txt.setAttribute('font-weight', '800');
+        txt.setAttribute('fill', '#fef08a');
+
+        g.appendChild(bg);
+        g.appendChild(txt);
+        this._probeGroup = g;
+        this._probeBg = bg;
+        this._probeText = txt;
+      }
+      this.wiresRoot.appendChild(this._probeGroup);
+    }
+
+    _updateHoverProbe(powerOn, acMode) {
+      const hoverRaw = this.engine && this.engine.vars
+        ? String(this.engine.vars[`${this.prefix}HoverTerm`] || '').trim()
+        : '';
+      const activeHover = this._dragWireHover || hoverRaw;
+      const hoverChanged = activeHover !== this._hoverTermId;
+      if (hoverChanged) {
+        this._hoverTermId = activeHover;
+        const tNum = parseInt(activeHover, 10);
+        this._hoverNetId = (tNum >= 1 && tNum < 64 && this._freeformWiredMask[tNum])
+          ? this._freeformNetOf[tNum]
+          : -1;
+        this._renderTerminals();
+      }
+      if (!activeHover || !this.termById.has(activeHover)) {
+        this._hoverInfo = '';
+        if (this._probeGroup && this._lastProbeText !== '') {
+          this._probeGroup.setAttribute('display', 'none');
+          this._lastProbeText = '';
+        }
+        return;
+      }
+      const term = this.termById.get(activeHover);
+      const tNum = parseInt(activeHover, 10);
+      const wired = tNum >= 1 && tNum < 64 && this._freeformWiredMask[tNum] === 1;
+      const vNow = (tNum >= 1 && tNum < 64) ? this._termV[tNum] : 0;
+      const vLabel = this._isShort
+        ? 'SHORT!'
+        : (!powerOn && !wired
+          ? 'OPEN'
+          : (!wired
+            ? 'OPEN'
+            : `${vNow >= 0 ? '+' : ''}${vNow.toFixed(1)}V${acMode ? '~' : ''}`));
+      const text = `#${activeHover} ${term.label} • ${vLabel}`;
+      this._hoverInfo = text;
+      this._probeVolts = wired ? Number(vNow.toFixed(2)) : 0;
+
+      if (this._probeGroup && this._probeBg && this._probeText) {
+        const w = Math.max(108, Math.min(220, text.length * 5.2 + 14));
+        const px = Math.max(16, Math.min(784 - w, term.x - w * 0.5));
+        const py = term.y < 88 ? term.y + 14 : term.y - 29;
+        if (text !== this._lastProbeText) {
+          this._probeText.textContent = text;
+          this._probeBg.setAttribute('width', String(w.toFixed(0)));
+          this._probeBg.setAttribute('stroke', this._isShort ? '#ef4444' : (Math.abs(vNow) > 0.4 ? '#4ade80' : '#38bdf8'));
+          this._probeText.setAttribute('x', '7');
+          this._probeGroup.setAttribute('display', '');
+          this._lastProbeText = text;
+        }
+        if (Math.abs(px - this._lastProbeX) > 0.5 || Math.abs(py - this._lastProbeY) > 0.5) {
+          this._probeGroup.setAttribute('transform', `translate(${px.toFixed(1)} ${py.toFixed(1)})`);
+          this._lastProbeX = px;
+          this._lastProbeY = py;
+        }
       }
     }
 
@@ -3358,8 +3523,9 @@
         this.wiresRoot.appendChild(g);
       }
 
-      // Re-attach retained rubber-band drag preview layer above wires
+      // Re-attach retained rubber-band drag preview & live multimeter probe layers above wires
       this._ensureDragPreviewEls();
+      this._ensureProbeOverlay();
       this._renderTerminals();
     }
 
@@ -3437,6 +3603,7 @@
       this._unlockAudio();
       this._dragWireFrom = tid;
       this._dragWireHover = '';
+      this._kickSpring(tid, 0.85);
       this._ensureDragPreviewEls();
       return true;
     }
@@ -3449,6 +3616,7 @@
       const snapId = this._findNearestTerminal(svgX, svgY, this._dragWireFrom, 22);
       const snapChanged = snapId !== this._dragWireHover;
       this._dragWireHover = snapId;
+      if (snapChanged && snapId) this._kickSpring(snapId, 0.55);
       const tb = snapId ? this.termById.get(snapId) : null;
       const ex = tb ? tb.x : svgX;
       const ey = tb ? tb.y : svgY;
@@ -3514,62 +3682,51 @@
     _updateWireFlowAnimation(dt, powerOn, acMode, acFreq) {
       if (!this._wireFlowEls || this._wireFlowEls.length === 0) return;
       const isShort = this._isShort === 1;
-      const isLive = Boolean(powerOn && this._circuitReady === 1 && !isShort);
+      const count = Math.min(this._wireFlowEls.length, this.wires.length);
 
-      if (!isLive && !isShort) {
-        if (this._wireFlowLastStyle !== 'off') {
-          this._wireFlowLastStyle = 'off';
-          for (let i = 0; i < this._wireFlowEls.length; i++) {
-            this._wireFlowEls[i].setAttribute('opacity', '0');
+      if (isShort) {
+        this._wireFlowPhase += dt * 48;
+        const pulseOp = (0.45 + 0.55 * Math.abs(Math.sin(this._elapsed * 18))).toFixed(2);
+        const offStr = (-(this._wireFlowPhase % 14)).toFixed(1);
+        const dcNet = this._freeformNetOf[1];
+        const acNet = this._freeformNetOf[3];
+        const dcShort = dcNet >= 0 && dcNet === this._freeformNetOf[2];
+        const acShort = acNet >= 0 && acNet === this._freeformNetOf[4];
+        for (let i = 0; i < count; i++) {
+          const el = this._wireFlowEls[i];
+          const aNum = parseInt(this.wires[i].a, 10);
+          const n = (aNum >= 1 && aNum < 64) ? this._freeformNetOf[aNum] : -1;
+          const onShortLoop = (dcShort && n === dcNet) || (acShort && n === acNet);
+          if (onShortLoop) {
+            el.setAttribute('stroke', '#ef4444');
+            el.setAttribute('opacity', pulseOp);
+            el.setAttribute('stroke-dashoffset', offStr);
+          } else {
+            el.setAttribute('opacity', '0');
           }
         }
         return;
       }
 
-      let color = '#38bdf8';
-      let opacity = '0.78';
-      let offset = 0;
-
-      if (isShort) {
-        this._wireFlowPhase += dt * 42;
-        color = '#ef4444';
-        opacity = (0.45 + 0.55 * Math.abs(Math.sin(this._elapsed * 16))).toFixed(2);
-        offset = -(this._wireFlowPhase % 14);
-      } else if (acMode && this._acStage === 1) {
-        // Raw 12V AC: alternating back-and-forth sinusoidal electron oscillation
-        const omega = 2 * Math.PI * (Math.max(15, acFreq || 50) / 25);
-        color = '#fde047';
-        opacity = '0.85';
-        offset = Math.sin(this._elapsed * omega) * 14;
-      } else if (acMode && this._acStage === 2) {
-        // Half-wave rectified: forward surges only during positive half-cycle
-        const omega = 2 * Math.PI * (Math.max(15, acFreq || 50) / 25);
-        const posWave = Math.max(0, Math.sin(this._elapsed * omega));
-        this._wireFlowPhase += dt * (4 + posWave * 36);
-        color = '#38bdf8';
-        opacity = (0.2 + 0.72 * posWave).toFixed(2);
-        offset = -(this._wireFlowPhase % 14);
-      } else {
-        // Smooth DC, filtered AC->DC, radio, or live DIP IC flow
-        const speed = 14 + Math.max(0, Math.min(100, this._meterSignal || this._signal)) * 0.28;
-        this._wireFlowPhase += dt * speed;
-        color = this._tuned ? '#4ade80' : '#38bdf8';
-        opacity = (0.42 + 0.42 * Math.min(1, (this._meterSignal || this._signal) / 85)).toFixed(2);
-        offset = -(this._wireFlowPhase % 14);
-      }
-
-      const styleKey = `${color}|${opacity}`;
-      const styleChanged = styleKey !== this._wireFlowLastStyle;
-      this._wireFlowLastStyle = styleKey;
-      const offStr = offset.toFixed(1);
-
-      for (let i = 0; i < this._wireFlowEls.length; i++) {
+      // True KCL per-wire current flow: dead/dangling wires stay still, active wires flow in real direction!
+      for (let i = 0; i < count; i++) {
         const el = this._wireFlowEls[i];
-        el.setAttribute('stroke-dashoffset', offStr);
-        if (styleChanged) {
-          el.setAttribute('stroke', color);
-          el.setAttribute('opacity', opacity);
+        const cur = this._wireI[i] || 0;
+        const mag = Math.abs(cur);
+        if (mag < 0.04) {
+          el.setAttribute('opacity', '0');
+          continue;
         }
+        const dir = cur >= 0 ? -1 : 1; // negative dashoffset moves dashes forward from spring A -> B
+        const speed = Math.min(54, 10 + mag * 10.5);
+        this._wirePhase[i] = (this._wirePhase[i] + dir * dt * speed) % 14;
+        const color = acMode
+          ? (cur >= 0 ? '#fde047' : '#38bdf8')
+          : (this._tuned ? '#4ade80' : '#38bdf8');
+        const op = Math.min(0.95, 0.34 + mag * 0.22).toFixed(2);
+        el.setAttribute('stroke', color);
+        el.setAttribute('opacity', op);
+        el.setAttribute('stroke-dashoffset', this._wirePhase[i].toFixed(1));
       }
     }
 
@@ -3631,11 +3788,12 @@
       const hasDcSupply = m[1] && m[2];
       const hasAcSupply = m[3] && m[4];
       const hasRfLoop = m[5] && m[6] && ((m[21] && m[22]) || (m[19] && m[20]));
-      if (!hasDcSupply && !hasAcSupply && !hasRfLoop) return false;
+      const hasChargedCap = m[17] && m[18] && Math.abs(this._vCap || 0) > 0.35;
+      if (!hasDcSupply && !hasAcSupply && !hasRfLoop && !hasChargedCap) return false;
 
       // Static graph reachability across closable components (checks if + rail can reach - rail through >=1 component)
       const pairs = [
-        [5, 6], [7, 8], [9, 11], [10, 11], [13, 14], [15, 16],
+        [5, 6], [7, 8], [9, 11], [10, 11], [12, 9], [13, 14], [15, 16],
         [17, 18], [19, 20], [21, 22], [23, 24], [25, 26], [27, 28],
         // DIP-8 IC internal input/output bridges when powered
         [29, 31], [30, 31], [31, 32], [31, 33], [31, 34], [34, 32], [33, 32], [36, 31], [35, 34]
@@ -3667,22 +3825,24 @@
       };
 
       const hasLoad = (m[25] && m[26]) || (m[21] && m[22]) || (m[19] && m[20]) ||
-        (m[36] && (m[29] || m[32])) || (m[35] && m[32]) || (m[34] && m[32]);
+        (m[17] && m[18]) || (m[36] && (m[29] || m[32])) || (m[35] && m[32]) || (m[34] && m[32]);
       if (!hasLoad) return false;
 
       if (hasDcSupply && canReach(1, 2)) return true;
       if (hasAcSupply && canReach(3, 4)) return true;
       if (hasRfLoop && canReach(5, 6)) return true;
+      if (hasChargedCap && canReach(17, 18)) return true;
       return false;
     }
 
     _getFreeformRecipes() {
       return [
-        { id: 'led-key',   label: 'LED+Key',  ac: 0, ic: null,    wires: [['1','23'], ['24','25'], ['26','2']], hint: 'Hold Morse Key [M] to light the Dual LED!' },
-        { id: 'ldr-dim',   label: 'LDR Dim',  ac: 0, ic: null,    wires: [['1','15'], ['16','25'], ['26','2']], hint: 'Adjust CdS Light (☾/☀) to dim or brighten the LED!' },
-        { id: 'npn-amp',   label: 'NPN Sw',   ac: 0, ic: null,    wires: [['1','10'], ['11','25'], ['26','2'], ['1','27'], ['28','9']], hint: 'Hold Touch Pad [T] to bias the NPN base and switch the LED!' },
-        { id: 'ac-rect',   label: 'AC+LED',   ac: 1, ic: null,    wires: [['3','13'], ['14','25'], ['26','4'], ['14','17'], ['18','4']], hint: '12V AC → 1N4007 Diode → 100µF Filter Cap → LED!' },
-        { id: 'ic-555-ff', label: '555 LED',  ac: 0, ic: 'ne555', wires: [['1','36'], ['29','2'], ['31','25'], ['26','2']], hint: 'NE555 Pin 3 OUT wired straight to Dual LED — rotate dial for tempo!' }
+        { id: 'led-key',   label: 'LED+Key',  ac: 0, ic: null,    wires: [['1','23'], ['24','25'], ['26','2']], hint: 'Hold Morse Key [M] to light the Green LED — reverse 25/26 to light Red!' },
+        { id: 'cap-fade',  label: 'Cap Fade', ac: 0, ic: null,    wires: [['1','23'], ['24','17'], ['17','25'], ['18','2'], ['26','2']], hint: 'Hold [M] to charge the 100µF capacitor, then release and watch the LED fade out!' },
+        { id: 'ldr-dim',   label: 'LDR Dim',  ac: 0, ic: null,    wires: [['1','15'], ['16','25'], ['26','2']], hint: 'Adjust CdS Light (☾/☀) to dim or brighten the LED smoothly!' },
+        { id: 'npn-amp',   label: 'NPN Sw',   ac: 0, ic: null,    wires: [['1','10'], ['11','25'], ['26','2'], ['1','27'], ['28','9']], hint: 'Hold Touch Pad [T] to forward-bias the NPN base and switch the LED!' },
+        { id: 'ac-rect',   label: 'AC+LED',   ac: 1, ic: null,    wires: [['3','13'], ['14','25'], ['26','4'], ['14','17'], ['18','4']], hint: '12V AC → 1N4007 Diode → real 100µF Filter Cap smoothing → LED!' },
+        { id: 'ic-555-ff', label: '555 LED',  ac: 0, ic: 'ne555', wires: [['1','36'], ['29','2'], ['30','34'], ['34','17'], ['18','2'], ['31','25'], ['26','2']], hint: 'Real NE555 + 100µF RC timer driving Dual LED from Pin 3!' }
       ];
     }
 
@@ -3926,6 +4086,8 @@
       const color = CIRCUIT_WIRE_PALETTE[this.wires.length % CIRCUIT_WIRE_PALETTE.length];
       this.wires.push({ key, a, b, color });
       this.wireSet.add(key);
+      this._kickSpring(a, 1.0);
+      this._kickSpring(b, 1.0);
       this._renderWires();
       this._evaluateTopology();
       if (!this._circuitReady && !this._isShort) {
@@ -3941,14 +4103,16 @@
       this._unlockAudio();
       if (!this.selectedTermId) {
         this.selectedTermId = tid;
+        this._kickSpring(tid, 0.75);
         const t = this.termById.get(tid);
-        this.statusMsg = `Spring #${tid} (${t.label}) selected — tap second spring to clip jumper!`;
+        this.statusMsg = `Spring #${tid} (${t.label}) flexed — tap second spring to clip jumper!`;
         this._renderTerminals();
         this._syncVars();
         return { acted: true, selected: tid };
       }
       if (this.selectedTermId === tid) {
         this.selectedTermId = '';
+        this._kickSpring(tid, 0.5);
         this._evaluateTopology();
         this._syncVars();
         return { acted: true, deselected: true };
@@ -3964,6 +4128,8 @@
       const color = CIRCUIT_WIRE_PALETTE[this.wires.length % CIRCUIT_WIRE_PALETTE.length];
       this.wires.push({ key, a, b, color });
       this.wireSet.add(key);
+      this._kickSpring(a, 1.0);
+      this._kickSpring(b, 1.0);
       this._renderWires();
       this._evaluateTopology();
       this._syncVars();
@@ -3973,18 +4139,35 @@
     removeWire(wireKey) {
       const idx = this.wires.findIndex(w => w.key === wireKey);
       if (idx < 0) return false;
+      const removed = this.wires[idx];
       this.wires.splice(idx, 1);
       this.wireSet.delete(wireKey);
+      if (removed) {
+        this._kickSpring(removed.a, 0.8);
+        this._kickSpring(removed.b, 0.8);
+      }
       this._renderWires();
       this._evaluateTopology();
       this._syncVars();
       return true;
     }
 
+    undoLastWire() {
+      if (this.wires.length === 0) return false;
+      const last = this.wires[this.wires.length - 1];
+      return last ? this.removeWire(last.key) : false;
+    }
+
     clearWires() {
       this.wires.length = 0;
       this.wireSet.clear();
       this.selectedTermId = '';
+      this._vCap = 0;
+      this._termV.fill(0);
+      this._termI.fill(0);
+      this._wireI.fill(0);
+      this._scopeRing.fill(0);
+      this._scopeRingB.fill(0);
       this._renderWires();
       this._evaluateTopology();
       this._syncVars();
@@ -4235,21 +4418,7 @@
         let yNorm = 0;
         let yNormB = 0;
         if (active) {
-          if (mode === 'ac-rectifier') {
-            if (!acMode) {
-              yNorm = 0.25;
-            } else {
-              const cycles = acFreq >= 58 ? 3.6 : 3.0;
-              const s = Math.sin(u * Math.PI * 2 * cycles - ph * 0.85);
-              if (this._acStage === 1) {
-                yNorm = s * 0.92;
-              } else if (this._acStage === 2) {
-                yNorm = Math.max(0, s) * 0.92;
-              } else {
-                yNorm = 0.78 + 0.09 * Math.sin(u * Math.PI * 2 * cycles - ph * 0.85);
-              }
-            }
-          } else if (mode === 'radio') {
+          if (mode === 'radio') {
             if (this._tuned) {
               const boost = this.activeIcId === 'lm386' ? 0.96 : 0.84;
               const carrier = Math.sin(u * Math.PI * 2 * 14 - ph * 2.2);
@@ -4258,8 +4427,6 @@
             } else {
               yNorm = (Math.sin(u * 47 + ph * 4) * 0.28 + Math.cos(u * 93 - ph * 6) * 0.22);
             }
-          } else if (mode === 'morse') {
-            yNorm = morseDown ? (Math.sin(u * Math.PI * 2 * 8 - ph * 2.5) * 0.88) : 0;
           } else if (mode === 'theremin') {
             const cyc = 2 + (lightLevel / 100) * 10;
             const tri = (2 / Math.PI) * Math.asin(Math.sin(u * Math.PI * 2 * cyc - ph * 1.4));
@@ -4270,58 +4437,21 @@
             yNorm = sq * 0.82;
           } else if (mode === 'alarm') {
             yNorm = touchDown ? ((((u * 7 - ph * 0.7) % 1 + 1) % 1) * 2 - 1) * 0.88 : 0;
-          } else if (mode === 'ic-555') {
-            showB = true;
-            const cyc = 2.0 + ((tuningKhz - 530) / 1070) * 5.0;
-            const p = ((u * cyc - this._elapsed * (0.9 + cyc * 0.25)) % 1 + 1) % 1;
-            // Pin 3 Square Wave (green) + Pin 2/6 RC Capacitor Charge/Discharge between 1/3 and 2/3 Vcc (amber)
-            const high = p < 0.62;
-            yNorm = high ? 0.84 : -0.78;
-            const cap = high ? (-0.33 + (p / 0.62) * 0.99) : (0.66 - ((p - 0.62) / 0.38) * 0.99);
-            yNormB = cap * 0.85;
-          } else if (mode === 'ic-logic') {
-            showB = true;
-            const a = morseDown ? 1 : 0;
-            const b = touchDown ? 1 : 0;
-            const out1 = this.activeIcId === '74hc86' ? (a ^ b) : ((a & b) ? 0 : 1);
-            const out2 = this.activeIcId === '74hc86' ? (a & b) : (out1 ? 0 : 1);
-            yNorm = out1 ? 0.76 : -0.72;
-            yNormB = out2 ? 0.36 : -0.36;
           } else if (mode === 'ic-counter') {
             showB = true;
             const stepNorm = -0.75 + (this._counterStep / 3) * 1.5;
             const clkPulse = Math.sin(u * Math.PI * 2 * 4 - ph * 0.8) >= 0 ? 0.72 : -0.72;
             yNorm = stepNorm;
             yNormB = clkPulse * 0.55;
-          } else if (mode === 'ic-opamp') {
-            showB = true;
-            const thresh = ((tuningKhz - 530) / 1070);
-            const ldr = lightLevel / 100;
-            yNorm = (ldr < thresh) ? 0.82 : -0.76;
-            yNormB = -0.8 + thresh * 1.6;
-          } else if (mode === 'freeform') {
-            const ffKind = this._freeformWaveKind || 'dc';
-            const amp = Math.max(-0.92, Math.min(0.92, (this._scopeVal || 0) / 92));
-            if (ffKind === 'ac-sine') {
-              const cycles = acFreq >= 58 ? 3.6 : 3.0;
-              yNorm = Math.sin(u * Math.PI * 2 * cycles - ph * 0.85) * 0.88;
-            } else if (ffKind === 'ac-half') {
-              const cycles = acFreq >= 58 ? 3.6 : 3.0;
-              yNorm = Math.max(0, Math.sin(u * Math.PI * 2 * cycles - ph * 0.85)) * 0.88;
-            } else if (ffKind === 'ac-smooth') {
-              const cycles = acFreq >= 58 ? 3.6 : 3.0;
-              yNorm = 0.76 + 0.08 * Math.sin(u * Math.PI * 2 * cycles - ph * 0.85);
-            } else if (ffKind === 'square') {
-              const cyc = 2.0 + ((tuningKhz - 530) / 1070) * 4.5;
-              const sq = Math.sin(u * Math.PI * 2 * cyc - ph * 1.1) >= 0 ? 1 : -1;
-              yNorm = sq * Math.max(0.25, Math.abs(amp));
-            } else if (ffKind === 'radio') {
-              const carrier = Math.sin(u * Math.PI * 2 * 13 - ph * 2.0);
-              const env = 0.45 + 0.55 * Math.sin(u * Math.PI * 2 * 2 - ph * 0.5);
-              yNorm = carrier * env * Math.max(0.35, Math.abs(amp));
-            } else {
-              // Steady DC / switched DC level with subtle harmonic ripple
-              yNorm = amp + (Math.abs(amp) > 0.08 ? Math.sin(u * Math.PI * 2 * 6 - ph * 1.8) * 0.04 : 0);
+          } else {
+            // Live rolling DC-coupled CRT trace driven directly by real solved board voltages!
+            // Covers ac-rectifier, morse, ic-555, ic-logic, ic-opamp, and all freeform builds.
+            const ringLen = this._scopeRing.length;
+            const idx = (this._scopeHead + Math.floor(u * (ringLen - 1))) % ringLen;
+            yNorm = Math.max(-0.96, Math.min(0.96, this._scopeRing[idx] / 12.0));
+            if (mode === 'ic-555' || mode === 'ic-logic' || mode === 'ic-opamp' || (this._freeformWiredMask[17] && this._freeformWiredMask[18])) {
+              showB = true;
+              yNormB = Math.max(-0.96, Math.min(0.96, this._scopeRingB[idx] / 12.0));
             }
           }
         }
@@ -4339,7 +4469,64 @@
       }
     }
 
-    _solveFreeformStep(dt, acMode, acFreq, tuningKhz, lightLevel, morseDown, touchDown) {
+    _solveWireCurrents() {
+      const wCount = Math.min(this.wires.length, this._wireI.length);
+      for (let i = 0; i < wCount; i++) this._wireI[i] = 0;
+      if (wCount === 0 || this._isShort) return;
+
+      const visited = this._wireTreeVisited;
+      const parent = this._wireTreeParent;
+      const edgeIdx = this._wireTreeEdge;
+      const order = this._wireTreeOrder;
+      const subI = this._wireSubtreeI;
+      visited.fill(0);
+
+      for (let startT = 1; startT <= 36; startT++) {
+        if (!this._freeformWiredMask[startT] || visited[startT]) continue;
+        let qh = 0, qt = 0;
+        visited[startT] = 1;
+        parent[startT] = -1;
+        edgeIdx[startT] = -1;
+        order[qt++] = startT;
+
+        while (qh < qt) {
+          const u = order[qh++];
+          for (let i = 0; i < wCount; i++) {
+            const wa = parseInt(this.wires[i].a, 10);
+            const wb = parseInt(this.wires[i].b, 10);
+            let nb = -1;
+            if (wa === u) nb = wb;
+            else if (wb === u) nb = wa;
+            if (nb >= 1 && nb <= 36 && !visited[nb]) {
+              visited[nb] = 1;
+              parent[nb] = u;
+              edgeIdx[nb] = i;
+              order[qt++] = nb;
+            }
+          }
+        }
+
+        // Accumulate KCL subtree currents from leaves back to root
+        for (let k = qt - 1; k >= 0; k--) {
+          const u = order[k];
+          subI[u] = this._termI[u];
+        }
+        for (let k = qt - 1; k >= 1; k--) {
+          const u = order[k];
+          const p = parent[u];
+          const ei = edgeIdx[u];
+          const flowToParent = subI[u]; // positive means current flows from u -> p along wire ei
+          if (ei >= 0 && ei < wCount) {
+            const wa = parseInt(this.wires[ei].a, 10);
+            // wireI is signed positive from wire.a -> wire.b
+            this._wireI[ei] = (wa === u) ? flowToParent : -flowToParent;
+          }
+          if (p >= 1 && p <= 36) subI[p] += flowToParent;
+        }
+      }
+    }
+
+    _solveCircuitPhysics(dt, powerOn, acMode, acFreq, tuningKhz, lightLevel, morseDown, touchDown) {
       const nCount = this._freeformNetCount;
       const netOf = this._freeformNetOf;
       const m = this._freeformWiredMask;
@@ -4348,64 +4535,66 @@
       const den = this._ffDen;
       const fixed = this._ffFixed;
       const fixedVal = this._ffFixedVal;
+      const termV = this._termV;
+      const termI = this._termI;
 
-      for (let i = 0; i < nCount; i++) {
-        V[i] = 0;
-        fixed[i] = 0;
-        fixedVal[i] = 0;
+      termI.fill(0);
+      if (nCount <= 0 || this._isShort) {
+        termV.fill(0);
+        return {
+          supplyKind: 'none', vLed: 0, vSpk: 0, vScope: 0, vCap: this._vCap,
+          iBase: 0, iLed: 0, iSpk: 0, icPowered: false, icOutA: 0, icOutB: 0,
+          icOutFreq: 0, icInA: 0, icInB: 0, icOpHi: false, tuned: 0, lock: 0, bestSt: null,
+          bestDist: 9999, hasRfWired: false, hasDiode: false, hasCap: false, hasLdr: false, hasNpn: false,
+          waveKind: 'dc'
+        };
       }
 
-      const hasDcWired = Boolean(m[1] && m[2]);
-      const hasAcWired = Boolean(m[3] && m[4]);
+      const hasDcWired = Boolean(powerOn && !acMode && m[1] && m[2]);
+      const hasAcWired = Boolean(powerOn && acMode && m[3] && m[4]);
       const hasRfWired = Boolean(m[5] && m[6]);
+      const hasCapWired = Boolean(m[17] && m[18]);
+      const hasDiodeWired = Boolean((m[13] && m[14]) || (m[7] && m[8]));
+      const hasLdrWired = Boolean(m[15] && m[16]);
+      const hasNpnWired = Boolean(m[9] && m[10] && m[11]);
+      const hasResistor1k = Boolean(m[12]);
 
-      const omega = 2 * Math.PI * (acFreq / 25);
-      const acSin = Math.sin(this._elapsed * omega);
-      let supplyKind = 'none';
-
-      if (hasDcWired && !acMode) {
-        const nPos = netOf[1], nGnd = netOf[2];
-        if (nPos >= 0 && nGnd >= 0) {
-          fixed[nPos] = 1; fixedVal[nPos] = 1.0; V[nPos] = 1.0;
-          fixed[nGnd] = 1; fixedVal[nGnd] = 0.0; V[nGnd] = 0.0;
-          supplyKind = 'dc';
-        }
-      } else if (hasAcWired && acMode) {
-        const nA = netOf[3], nB = netOf[4];
-        if (nA >= 0 && nB >= 0) {
-          fixed[nA] = 1; fixedVal[nA] = acSin; V[nA] = acSin;
-          fixed[nB] = 1; fixedVal[nB] = 0.0; V[nB] = 0.0;
-          supplyKind = 'ac';
-        }
-      } else if (hasDcWired && acMode && !hasAcWired) {
-        return {
-          signal: 6, scopeVal: 0, freqHz: 0, tuned: 0,
-          stationName: 'Switch Power to DC (9V) for terminals 1–2!',
-          ledRed: 0.15, ledGreen: 0, oscHz: 440, oscAmp: 0, noiseAmp: 0, waveType: 'sine',
-          waveKind: 'dc', summary: '⚡ Freeform DC circuit wired — toggle Supply to DC 9V!'
-        };
-      } else if (hasAcWired && !acMode && !hasDcWired) {
-        return {
-          signal: 6, scopeVal: 0, freqHz: 0, tuned: 0,
-          stationName: 'Switch Power to AC (~12V) for terminals 3–4!',
-          ledRed: 0.15, ledGreen: 0, oscHz: 440, oscAmp: 0, noiseAmp: 0, waveType: 'sine',
-          waveKind: 'dc', summary: '⚡ Freeform AC circuit wired — toggle Supply to AC 12V!'
-        };
+      // AM RF carrier lock calculation (used by both Project #01 & Freeform crystal/transistor radios)
+      let bestDist = 9999;
+      let bestSt = null;
+      for (let i = 0; i < this.stations.length; i++) {
+        const st = this.stations[i];
+        const d = Math.abs(tuningKhz - st.khz);
+        if (d < bestDist) { bestDist = d; bestSt = st; }
       }
+      const lock = bestSt ? Math.exp(-(bestDist * bestDist) / (2 * 18 * 18)) : 0;
+      const tuned = lock > 0.55 ? 1 : 0;
 
-      // Check whether seated DIP-8 IC has power pins connected to active DC rails
+      const supplyKind = hasDcWired ? 'dc' : (hasAcWired ? 'ac' : 'none');
+      const dialNorm = (tuningKhz - 530) / 1070;
+      const ldrG = 0.06 + 2.8 * (lightLevel / 100);
+      const omega = 2 * Math.PI * (acFreq / 25);
+
+      // True Backward-Euler sub-stepped transient capacitor + Gauss-Seidel nodal solver (4 sub-steps, 0 allocations)
+      const subSteps = 4;
+      const subDt = Math.max(0.001, Math.min(0.012, dt / subSteps));
+      const cEff = 0.22; // Normalized 100µF capacitance (visibly charges/discharges & smooths AC ripple)
+      const gCap = Math.min(14.0, cEff / subDt);
+
       let icPowered = false;
       let icOutPinA = -1, icOutValA = 0;
       let icOutPinB = -1, icOutValB = 0;
       let icOutFreq = 0;
-      const dialNorm = (tuningKhz - 530) / 1070;
+      let icInA = 0, icInB = 0, icOpHi = false;
 
-      if (supplyKind === 'dc') {
-        const id = this.activeIcId;
-        const pNet = (pin) => netOf[28 + pin];
-        const isHi = (pin) => m[28 + pin] && pNet(pin) === netOf[1];
-        const isLo = (pin) => m[28 + pin] && pNet(pin) === netOf[2];
-        if (id === 'ne555' && isHi(8) && isLo(1)) {
+      // Determine whether seated DIP-8 IC has power pins wired to active DC rails
+      const id = this.activeIcId;
+      const pNet = (pin) => netOf[28 + pin];
+      const isPinHi = (pin) => hasDcWired && m[28 + pin] && pNet(pin) === netOf[1];
+      const isPinLo = (pin) => hasDcWired && m[28 + pin] && pNet(pin) === netOf[2];
+
+      if (hasDcWired) {
+        if (id === 'ne555' && isPinHi(8) && isPinLo(1)) {
           icPowered = true;
           const rcRate = 1.4 + dialNorm * 8.5;
           const c555 = this.chipBus ? this.chipBus.getChip('ne555') : null;
@@ -4424,238 +4613,393 @@
               this._cap555 -= dt * rcRate * 0.92;
               if (this._cap555 <= 0.333) { this._cap555 = 0.333; this._out555 = 1; }
             }
-            this._icPinLevels[2] = this._out555; this._icPinLevels[7] = 1;
+            this._icPinLevels[0] = 0; this._icPinLevels[1] = this._cap555; this._icPinLevels[2] = this._out555;
+            this._icPinLevels[3] = 1; this._icPinLevels[4] = 0.66; this._icPinLevels[5] = this._cap555;
+            this._icPinLevels[6] = this._out555 ? 0 : 1; this._icPinLevels[7] = 1;
           }
-          icOutPinA = 31; icOutValA = this._out555;
+          // Sync real 100µF capacitor voltage when wired to NE555 TRIG/THRES (springs 30 or 34)
+          if (hasCapWired && (netOf[17] === pNet(6) || netOf[17] === pNet(2))) {
+            this._vCap = this._cap555 * 9.0;
+          }
+          icOutPinA = 31; icOutValA = this._out555 ? 8.2 : 0.2;
           icOutFreq = Math.round(140 + dialNorm * 780);
-        } else if ((id === '74hc86' || id === '74hc00') && isHi(8) && isLo(4)) {
+        } else if ((id === '74hc86' || id === '74hc00') && isPinHi(8) && isPinLo(4)) {
           icPowered = true;
-          const inA = (m[29] && (pNet(1) === netOf[1] || (m[23] && m[24] && morseDown))) ? 1 : (morseDown ? 1 : 0);
-          const inB = (m[30] && (pNet(2) === netOf[1] || (m[27] && m[28] && touchDown))) ? 1 : (touchDown ? 1 : 0);
+          // Read real voltage on Pin 1 (29) & Pin 2 (30) from previous solved frame / connected switch nets
+          const vP1 = m[29] ? termV[29] : 0;
+          const vP2 = m[30] ? termV[30] : 0;
+          const p1ViaKey = m[29] && m[23] && netOf[29] === netOf[23] && !m[24] && netOf[29] !== netOf[1];
+          const p2ViaTouch = m[30] && m[27] && netOf[30] === netOf[27] && !m[28] && netOf[30] !== netOf[1];
+          icInA = p1ViaKey ? (morseDown ? 1 : 0) : (vP1 > 3.5 ? 1 : 0);
+          icInB = p2ViaTouch ? (touchDown ? 1 : 0) : (vP2 > 3.5 ? 1 : 0);
           const logicChip = this.chipBus ? this.chipBus.getChip(id) : null;
+          let out1, out2;
           if (logicChip) {
-            logicChip.setPin(1, inA); logicChip.setPin(2, inB); logicChip.setPin(8, 1);
+            logicChip.setPin(1, icInA); logicChip.setPin(2, icInB); logicChip.setPin(8, 1);
             logicChip.step(dt);
-            icOutValA = logicChip.getPin(3) >= 0.5 ? 1 : 0;
-            icOutValB = logicChip.getPin(5) >= 0.5 ? 1 : 0;
+            out1 = logicChip.getPin(3) >= 0.5 ? 1 : 0;
+            out2 = logicChip.getPin(5) >= 0.5 ? 1 : 0;
             this._icPinLevels.set(logicChip.pins);
           } else {
-            icOutValA = id === '74hc86' ? (inA ^ inB) : ((inA & inB) ? 0 : 1);
-            icOutValB = id === '74hc86' ? (inA & inB) : (icOutValA ? 0 : 1);
+            out1 = id === '74hc86' ? (icInA ^ icInB) : ((icInA & icInB) ? 0 : 1);
+            out2 = id === '74hc86' ? (icInA & icInB) : (out1 ? 0 : 1);
+            this._icPinLevels[0] = icInA; this._icPinLevels[1] = icInB; this._icPinLevels[2] = out1; this._icPinLevels[3] = 0;
+            this._icPinLevels[4] = out2; this._icPinLevels[5] = icInB; this._icPinLevels[6] = icInA; this._icPinLevels[7] = 1;
           }
-          icOutPinA = 31; icOutPinB = 33;
-          icOutFreq = icOutValB ? 880 : (icOutValA ? 587 : 0);
-        } else if (id === 'cd4017' && isHi(8) && isLo(4)) {
+          icOutPinA = 31; icOutValA = out1 ? 8.6 : 0.1;
+          icOutPinB = 33; icOutValB = out2 ? 8.6 : 0.1;
+          icOutFreq = out2 ? 880 : (out1 ? 587.33 : 0);
+        } else if (id === 'cd4017' && isPinHi(8) && isPinLo(4)) {
           icPowered = true;
           const rate = 1.0 + dialNorm * 6.5;
+          const p1ViaKey = m[29] && m[23] && netOf[29] === netOf[23] && !m[24];
+          const p2ViaTouch = m[30] && m[27] && netOf[30] === netOf[27] && !m[28];
+          const clkHi = (m[29] && termV[29] > 3.5) || (p1ViaKey && morseDown);
+          const rstHi = (m[30] && termV[30] > 3.5) || (p2ViaTouch && touchDown);
           const cntChip = this.chipBus ? this.chipBus.getChip('cd4017') : null;
           if (cntChip) {
             cntChip._autoRate = rate;
-            cntChip.setPin(1, morseDown ? 1 : 0); cntChip.setPin(2, touchDown ? 1 : 0); cntChip.setPin(8, 1);
+            cntChip.setPin(1, clkHi ? 1 : 0); cntChip.setPin(2, rstHi ? 1 : 0); cntChip.setPin(8, 1);
             cntChip.step(dt);
             this._counterStep = cntChip._step;
+            this._counterAccum = cntChip._autoAccum;
             this._icPinLevels.set(cntChip.pins);
+          } else {
+            if (rstHi) { this._counterStep = 0; this._counterAccum = 0; }
+            else {
+              const rising = clkHi && !this._prevClkHi;
+              this._counterAccum += dt * rate;
+              if (rising || this._counterAccum >= 1.0) { this._counterAccum = 0; this._counterStep = (this._counterStep + 1) % 4; }
+            }
           }
+          this._prevClkHi = clkHi;
           const qPins = [31, 33, 34, 35];
           const notes = [523.25, 659.25, 783.99, 987.77];
           icOutPinA = qPins[this._counterStep % 4];
-          icOutValA = 1;
+          icOutValA = 8.6;
           icOutFreq = Math.round(notes[this._counterStep % 4]);
-        } else if (id === 'lm741' && isHi(7) && isLo(4)) {
+        } else if (id === 'lm741' && isPinHi(7) && isPinLo(4)) {
           icPowered = true;
-          const ldrNorm = lightLevel / 100;
+          // Real voltage on Pin 3 (spring 31) normalized to 0..1 vs rotary dial reference IN-
+          const vInPlus = m[31] ? Math.max(0, Math.min(9, termV[31])) : (lightLevel / 100) * 9.0;
+          const inPlusNorm = vInPlus / 9.0;
+          const refNorm = dialNorm;
           const opChip = this.chipBus ? this.chipBus.getChip('lm741') : null;
-          let hi = ldrNorm < dialNorm;
           if (opChip) {
-            opChip.setPin(2, dialNorm); opChip.setPin(3, ldrNorm); opChip.setPin(7, 1);
+            opChip.setPin(2, refNorm); opChip.setPin(3, inPlusNorm); opChip.setPin(7, 1);
             opChip.step(dt);
-            hi = opChip.getPin(6) >= 0.5;
+            icOpHi = opChip.getPin(6) >= 0.5;
             this._icPinLevels.set(opChip.pins);
+          } else {
+            icOpHi = inPlusNorm > refNorm;
+            this._icPinLevels[1] = refNorm; this._icPinLevels[2] = inPlusNorm; this._icPinLevels[3] = 0;
+            this._icPinLevels[5] = icOpHi ? 1 : 0; this._icPinLevels[6] = 1;
           }
-          icOutPinA = 34; icOutValA = hi ? 1 : 0;
-          icOutFreq = hi ? 659 : 0;
-        } else if (id === 'lm386' && isHi(6) && isLo(4)) {
+          icOutPinA = 34; icOutValA = icOpHi ? 8.2 : 0.2;
+          icOutFreq = icOpHi ? 659.25 : 0;
+        } else if (id === 'lm386' && isPinHi(6) && isPinLo(4)) {
           icPowered = true;
-          icOutPinA = 33; icOutValA = 0.85;
+          icOutPinA = 33; icOutValA = 4.5 + lock * 3.8;
           icOutFreq = Math.round(320 + dialNorm * 660);
-          this._icPinLevels[5] = 1; this._icPinLevels[4] = 0.85;
+          this._icPinLevels[5] = 1; this._icPinLevels[4] = Math.max(0.25, lock);
         }
       }
 
-      // Gauss-Seidel nodal voltage relaxation (14 passes, 0 allocations)
-      const addBranch = (tA, tB, g) => {
-        if (!(g > 0) || !m[tA] || !m[tB]) return;
-        const na = netOf[tA], nb = netOf[tB];
-        if (na < 0 || nb < 0 || na === nb) return;
-        num[na] += g * V[nb]; den[na] += g;
-        num[nb] += g * V[na]; den[nb] += g;
-      };
+      // Passive electrolytic self-leakage when capacitor is disconnected
+      if (!hasCapWired && Math.abs(this._vCap) > 1e-4) {
+        this._vCap *= Math.exp(-dt / 45.0);
+      }
 
-      const ldrG = 0.08 + 2.4 * (lightLevel / 100);
-      const hasDiodeInCircuit = Boolean((m[13] && m[14]) || (m[7] && m[8]));
-      const hasCapInCircuit = Boolean(m[17] && m[18]);
-      const hasLdrInCircuit = Boolean(m[15] && m[16]);
-      const hasNpnInCircuit = Boolean(m[9] && m[10] && m[11]);
+      let lastVled = 0, lastVspk = 0, lastVscope = 0, lastIbase = 0, lastIled = 0, lastIspk = 0;
 
-      if (supplyKind !== 'none') {
+      for (let sub = 0; sub < subSteps; sub++) {
+        const subT = this._elapsed - dt + (sub + 1) * subDt;
+        const acSin = Math.sin(subT * omega);
+        const acV = 12.0 * acSin;
+
+        for (let i = 0; i < nCount; i++) {
+          fixed[i] = 0;
+          fixedVal[i] = 0;
+        }
+
+        if (hasDcWired) {
+          const nPos = netOf[1], nGnd = netOf[2];
+          if (nPos >= 0 && nGnd >= 0 && nPos !== nGnd) {
+            fixed[nPos] = 1; fixedVal[nPos] = 9.0; V[nPos] = 9.0;
+            fixed[nGnd] = 1; fixedVal[nGnd] = 0.0; V[nGnd] = 0.0;
+          }
+        } else if (hasAcWired) {
+          const nA = netOf[3], nB = netOf[4];
+          if (nA >= 0 && nB >= 0 && nA !== nB) {
+            fixed[nA] = 1; fixedVal[nA] = acV; V[nA] = acV;
+            fixed[nB] = 1; fixedVal[nB] = 0.0; V[nB] = 0.0;
+          }
+        } else if (hasCapWired && Math.abs(this._vCap) > 0.05) {
+          // Reference capacitor minus terminal at 0V when no external supply is active so it can discharge into any load!
+          const nCneg = netOf[18];
+          if (nCneg >= 0) { fixed[nCneg] = 1; fixedVal[nCneg] = 0.0; V[nCneg] = 0.0; }
+        } else if (hasRfWired) {
+          const nRfB = netOf[6];
+          if (nRfB >= 0) { fixed[nRfB] = 1; fixedVal[nRfB] = 0.0; V[nRfB] = 0.0; }
+        }
+
+        const stampRes = (tA, tB, g) => {
+          if (!(g > 0) || !m[tA] || !m[tB]) return;
+          const na = netOf[tA], nb = netOf[tB];
+          if (na < 0 || nb < 0 || na === nb) return;
+          num[na] += g * V[nb]; den[na] += g;
+          num[nb] += g * V[na]; den[nb] += g;
+        };
+
+        const stampDrop = (tA, tB, g, vf) => {
+          if (!(g > 0) || !m[tA] || !m[tB]) return;
+          const na = netOf[tA], nb = netOf[tB];
+          if (na < 0 || nb < 0 || na === nb) return;
+          num[na] += g * (V[nb] + vf); den[na] += g;
+          num[nb] += g * (V[na] - vf); den[nb] += g;
+        };
+
         for (let iter = 0; iter < 14; iter++) {
           for (let i = 0; i < nCount; i++) { num[i] = 0; den[i] = 0; }
-          // Passive & switch branches
-          if (morseDown) addBranch(23, 24, 24.0);
-          if (touchDown) addBranch(27, 28, 10.0);
-          addBranch(15, 16, ldrG);
-          addBranch(5, 6, 4.0);
-          addBranch(25, 26, 1.0); // Dual LED
-          addBranch(21, 22, 1.0); // Speaker 8 Ohm
-          addBranch(19, 20, 0.02); // High-Z Scope Probe
-          if (hasCapInCircuit) addBranch(17, 18, 0.08);
-          // Diodes (forward bias conducts, reverse blocks)
-          if (m[13] && m[14]) {
-            const na = netOf[13], nb = netOf[14];
-            if (na >= 0 && nb >= 0 && V[na] >= V[nb] - 0.02) addBranch(13, 14, 16.0);
-          }
-          if (m[7] && m[8]) {
-            const na = netOf[7], nb = netOf[8];
-            if (na >= 0 && nb >= 0 && V[na] >= V[nb] - 0.02) addBranch(7, 8, 12.0);
-          }
-          // NPN Transistor (9=B, 10=C, 11=E)
-          if (hasNpnInCircuit) {
-            const nB = netOf[9], nE = netOf[11];
-            const vbe = (nB >= 0 && nE >= 0) ? (V[nB] - V[nE]) : 0;
-            if (vbe > 0.05) {
-              addBranch(9, 11, 0.35);
-              addBranch(10, 11, Math.min(20.0, (vbe - 0.05) * 26.0));
+
+          // Switches (Morse Key 23-24, Touch Pad 27-28)
+          if (morseDown) {
+            stampRes(23, 24, 14.0);
+            // 1-wire IC convenience contact pull-up ONLY when terminal 24 is left unwired
+            if (hasDcWired && m[23] && !m[24]) {
+              const n23 = netOf[23];
+              if (n23 >= 0 && !fixed[n23]) { num[n23] += 8.0 * 9.0; den[n23] += 8.0; }
             }
           }
-          // DIP-8 IC output pin drivers
+          if (touchDown) {
+            stampRes(27, 28, 1.8);
+            if (hasDcWired && m[27] && !m[28]) {
+              const n27 = netOf[27];
+              if (n27 >= 0 && !fixed[n27]) { num[n27] += 4.0 * 9.0; den[n27] += 4.0; }
+            }
+          }
+
+          // CdS Photoresistor LDR (15-16) + LM741 divider pull-up when 15 feeds Pin 3 (31) directly
+          stampRes(15, 16, ldrG);
+          if (hasDcWired && id === 'lm741' && m[15] && m[31] && netOf[15] === netOf[31] && netOf[15] !== netOf[1]) {
+            const n15 = netOf[15];
+            if (n15 >= 0 && !fixed[n15]) { num[n15] += 0.9 * 9.0; den[n15] += 0.9; }
+          }
+
+          // 1 kΩ Bias Resistor (Spring 12 internally feeds NPN Base 9)
+          if (hasResistor1k) {
+            const n12 = netOf[12], n9 = netOf[9];
+            if (n12 >= 0 && n9 >= 0 && n12 !== n9) {
+              num[n12] += 1.0 * V[n9]; den[n12] += 1.0;
+              num[n9] += 1.0 * V[n12]; den[n9] += 1.0;
+            }
+          }
+
+          // RF Ferrite Coil (5-6): real tuned RF envelope EMF
+          if (hasRfWired) {
+            const n5 = netOf[5], n6 = netOf[6];
+            if (n5 >= 0 && n6 >= 0 && n5 !== n6) {
+              const rfEmf = (0.35 + lock * 2.2) * (0.65 + 0.35 * Math.sin(subT * 24));
+              num[n5] += 2.5 * (V[n6] + rfEmf); den[n5] += 2.5;
+              num[n6] += 2.5 * (V[n5] - rfEmf); den[n6] += 2.5;
+            }
+          }
+
+          // Passive Loads: Speaker 8Ω (21-22), High-Z Scope Probe (19-20)
+          stampRes(21, 22, 0.65);
+          stampRes(19, 20, 0.12);
+
+          // Dual Bipolar LED (25+ / 26−): Green conducts forward (Vf=1.8V), Red conducts reverse (Vf=1.8V)
+          if (m[25] && m[26]) {
+            const na = netOf[25], nb = netOf[26];
+            if (na >= 0 && nb >= 0 && na !== nb) {
+              const vd = V[na] - V[nb];
+              if (vd > 1.8) stampDrop(25, 26, 0.45, 1.8);
+              else if (vd < -1.8) stampDrop(26, 25, 0.45, 1.8);
+              else stampRes(25, 26, 0.01); // tiny sub-threshold leakage keeps floating net well-posed
+            }
+          }
+
+          // Real Transient 100 µF Electrolytic Capacitor (17+ / 18−) Norton companion model
+          if (hasCapWired) {
+            const na = netOf[17], nb = netOf[18];
+            if (na >= 0 && nb >= 0 && na !== nb) {
+              num[na] += gCap * (V[nb] + this._vCap); den[na] += gCap;
+              num[nb] += gCap * (V[na] - this._vCap); den[nb] += gCap;
+            }
+          }
+
+          // Silicon Power Rectifier Diode 1N4007 (13 -> 14, Vf = 0.7V)
+          if (m[13] && m[14]) {
+            const na = netOf[13], nb = netOf[14];
+            if (na >= 0 && nb >= 0 && na !== nb && (V[na] - V[nb]) > 0.7) {
+              stampDrop(13, 14, 12.0, 0.7);
+            }
+          }
+
+          // Germanium RF Detector Diode 1N34A (7 -> 8, Vf = 0.3V)
+          if (m[7] && m[8]) {
+            const na = netOf[7], nb = netOf[8];
+            if (na >= 0 && nb >= 0 && na !== nb && (V[na] - V[nb]) > 0.3) {
+              stampDrop(7, 8, 10.0, 0.3);
+            }
+          }
+
+          // NPN Silicon Transistor 2N3904 (9=B, 10=C, 11=E, Vbe = 0.6V, beta amplification)
+          if (m[9] && m[11]) {
+            const nB = netOf[9], nE = netOf[11];
+            if (nB >= 0 && nE >= 0 && nB !== nE) {
+              const vbe = V[nB] - V[nE];
+              if (vbe > 0.6) {
+                stampDrop(9, 11, 0.40, 0.6);
+                const iB = 0.40 * (vbe - 0.6);
+                if (m[10]) {
+                  const nC = netOf[10];
+                  if (nC >= 0 && nC !== nE && (V[nC] - V[nE]) > 0.15) {
+                    stampDrop(10, 11, Math.min(12.0, iB * 18.0), 0.2);
+                  }
+                }
+              }
+            }
+          }
+
+          // Powered DIP-8 IC Output Pin Voltage Sources (stiff CMOS/TTL drivers)
           if (icPowered && icOutPinA > 0 && m[icOutPinA]) {
             const no = netOf[icOutPinA];
-            if (no >= 0 && !fixed[no]) { num[no] += 12.0 * icOutValA; den[no] += 12.0; }
+            if (no >= 0 && !fixed[no]) { num[no] += 10.0 * icOutValA; den[no] += 10.0; }
           }
           if (icPowered && icOutPinB > 0 && m[icOutPinB]) {
             const no = netOf[icOutPinB];
-            if (no >= 0 && !fixed[no]) { num[no] += 12.0 * icOutValB; den[no] += 12.0; }
+            if (no >= 0 && !fixed[no]) { num[no] += 10.0 * icOutValB; den[no] += 10.0; }
           }
 
+          // Weak 1MΩ ground-reference leak on floating nets so unconnected springs settle to 0V cleanly
           for (let i = 0; i < nCount; i++) {
             if (fixed[i]) { V[i] = fixedVal[i]; continue; }
-            if (den[i] > 1e-6) V[i] = num[i] / den[i];
+            if (den[i] > 1e-6) V[i] = num[i] / (den[i] + 0.002);
+            else V[i] = 0;
           }
         }
+
+        // Integrate real 100µF capacitor voltage from solved branch current
+        if (hasCapWired && !(icPowered && id === 'ne555' && (netOf[17] === pNet(6) || netOf[17] === pNet(2)))) {
+          const na = netOf[17], nb = netOf[18];
+          if (na >= 0 && nb >= 0 && na !== nb) {
+            const vDiff = V[na] - V[nb];
+            const iCap = gCap * (vDiff - this._vCap);
+            this._vCap = Math.max(-15, Math.min(15, this._vCap + (iCap / cEff) * subDt));
+          }
+        }
+
+        lastVled = (m[25] && m[26]) ? (V[netOf[25]] - V[netOf[26]]) : 0;
+        lastVspk = (m[21] && m[22]) ? (V[netOf[21]] - V[netOf[22]]) : 0;
+        lastVscope = (m[19] && m[20]) ? (V[netOf[19]] - V[netOf[20]]) : 0;
+        lastIbase = (m[9] && m[11] && (V[netOf[9]] - V[netOf[11]]) > 0.6) ? 0.40 * (V[netOf[9]] - V[netOf[11]] - 0.6) : 0;
+        lastIled = Math.abs(lastVled) > 1.8 ? Math.sign(lastVled) * 0.45 * (Math.abs(lastVled) - 1.8) : 0;
+        lastIspk = (m[21] && m[22]) ? 0.65 * lastVspk : 0;
+
+        // Push real live oscilloscope sample into the rolling CRT ring buffer
+        this._scopeSampleAccum += subDt;
+        if (this._scopeSampleAccum >= 0.012) {
+          this._scopeSampleAccum = 0;
+          const probeSig = (m[19] && m[20])
+            ? lastVscope
+            : (Math.abs(lastVled) > 0.15 ? lastVled : (Math.abs(lastVspk) > 0.15 ? lastVspk : (icPowered ? icOutValA : 0)));
+          let chB = 0;
+          if (hasCapWired) chB = this._vCap;
+          else if (icPowered && id === 'lm741') chB = dialNorm * 9.0;
+          else if (icPowered && (id === '74hc86' || id === '74hc00')) chB = icOutValB;
+          this._scopeRing[this._scopeHead] = probeSig;
+          this._scopeRingB[this._scopeHead] = chB;
+          this._scopeHead = (this._scopeHead + 1) % this._scopeRing.length;
+        }
       }
 
-      // Compute physical load responses from solved voltages
-      let vLed = (m[25] && m[26]) ? (V[netOf[25]] - V[netOf[26]]) : 0;
-      let vSpk = (m[21] && m[22]) ? (V[netOf[21]] - V[netOf[22]]) : 0;
-      let vScope = (m[19] && m[20]) ? (V[netOf[19]] - V[netOf[20]]) : 0;
+      // Copy solved net voltages to every brass spring 1..36
+      for (let t = 1; t <= 36; t++) {
+        const n = netOf[t];
+        termV[t] = (m[t] && n >= 0 && n < nCount) ? V[n] : 0;
+      }
 
-      // Capacitor smoothing on rectified AC
+      // Record exact component terminal currents (into jumper-wire network) for KCL wire animation!
+      const recordBranch = (tA, tB, iAtoB) => {
+        // Current iAtoB flows THROUGH the board component from spring tA to spring tB,
+        // so the component draws iAtoB OUT of wire-net at tA (-iAtoB) and pushes +iAtoB INTO wire-net at tB!
+        termI[tA] -= iAtoB;
+        termI[tB] += iAtoB;
+      };
+      if (morseDown && m[23] && m[24]) recordBranch(23, 24, 14.0 * (termV[23] - termV[24]));
+      if (touchDown && m[27] && m[28]) recordBranch(27, 28, 1.8 * (termV[27] - termV[28]));
+      if (m[15] && m[16]) recordBranch(15, 16, ldrG * (termV[15] - termV[16]));
+      if (m[21] && m[22]) recordBranch(21, 22, lastIspk);
+      if (m[19] && m[20]) recordBranch(19, 20, 0.12 * lastVscope);
+      if (m[25] && m[26] && Math.abs(lastIled) > 0.001) recordBranch(25, 26, lastIled);
+      if (m[13] && m[14] && (termV[13] - termV[14]) > 0.7) recordBranch(13, 14, 12.0 * (termV[13] - termV[14] - 0.7));
+      if (m[7] && m[8] && (termV[7] - termV[8]) > 0.3) recordBranch(7, 8, 10.0 * (termV[7] - termV[8] - 0.3));
+      if (m[9] && m[11] && lastIbase > 0.001) {
+        recordBranch(9, 11, lastIbase);
+        if (m[10] && (termV[10] - termV[11]) > 0.15) {
+          recordBranch(10, 11, Math.min(12.0, lastIbase * 18.0) * (termV[10] - termV[11] - 0.2));
+        }
+      }
+      if (hasCapWired) {
+        const iCapNow = gCap * ((termV[17] - termV[18]) - this._vCap);
+        recordBranch(17, 18, iCapNow);
+      }
+      if (icPowered && icOutPinA > 0 && m[icOutPinA]) {
+        termI[icOutPinA] += 4.0 * (icOutValA - termV[icOutPinA]);
+      }
+      if (icPowered && icOutPinB > 0 && m[icOutPinB]) {
+        termI[icOutPinB] += 4.0 * (icOutValB - termV[icOutPinB]);
+      }
+      // Supply current balances the sum of all other terminals on its net (KCL conservation)
+      if (hasDcWired) {
+        let sumPos = 0, sumNeg = 0;
+        for (let t = 3; t <= 36; t++) {
+          if (netOf[t] === netOf[1]) sumPos += termI[t];
+          if (netOf[t] === netOf[2]) sumNeg += termI[t];
+        }
+        termI[1] = -sumPos;
+        termI[2] = -sumNeg;
+      } else if (hasAcWired) {
+        let sumA = 0, sumB = 0;
+        for (let t = 1; t <= 36; t++) {
+          if (t === 3 || t === 4) continue;
+          if (netOf[t] === netOf[3]) sumA += termI[t];
+          if (netOf[t] === netOf[4]) sumB += termI[t];
+        }
+        termI[3] = -sumA;
+        termI[4] = -sumB;
+      }
+
+      this._solveWireCurrents();
+
       let waveKind = 'dc';
       if (supplyKind === 'ac') {
-        if (hasDiodeInCircuit && hasCapInCircuit) {
-          waveKind = 'ac-smooth';
-          const ripple = 0.80 + 0.08 * acSin;
-          if (m[25] && m[26]) vLed = ripple;
-          if (m[21] && m[22]) vSpk = ripple * 0.4;
-          if (m[19] && m[20]) vScope = ripple;
-        } else if (hasDiodeInCircuit) {
-          waveKind = 'ac-half';
-        } else {
-          waveKind = 'ac-sine';
-        }
+        if (hasDiodeWired && hasCapWired) waveKind = 'ac-smooth';
+        else if (hasDiodeWired) waveKind = 'ac-half';
+        else waveKind = 'ac-sine';
       } else if (icPowered) {
         waveKind = 'square';
-      }
-
-      // Passive RF crystal detector fallback (RF coil + diode + speaker works even without DC rail!)
-      let tuned = 0;
-      let radioName = '';
-      let oscHz = 660;
-      let oscAmp = 0;
-      let noiseAmp = 0;
-      let waveType = 'sine';
-      if (hasRfWired && (m[21] && m[22])) {
-        let bestDist = 9999, bestSt = null;
-        for (let i = 0; i < this.stations.length; i++) {
-          const st = this.stations[i];
-          const d = Math.abs(tuningKhz - st.khz);
-          if (d < bestDist) { bestDist = d; bestSt = st; }
-        }
-        const lock = bestSt ? Math.exp(-(bestDist * bestDist) / (2 * 18 * 18)) : 0;
-        tuned = lock > 0.55 ? 1 : 0;
-        if (Math.abs(vSpk) < 0.15) vSpk = Math.max(0.25, lock * 0.85);
+      } else if (hasRfWired) {
         waveKind = 'radio';
-        radioName = (bestSt && lock > 0.45) ? bestSt.name : 'AM Band Static';
-        oscHz = bestSt ? bestSt.freq : 440;
-        oscAmp = lock > 0.45 ? 0.55 * lock : 0.12;
-        noiseAmp = Math.max(0.05, (1 - lock) * 0.35);
       }
-
-      const ledGreen = vLed > 0.04 ? Math.min(1, vLed * 1.15) : 0;
-      const ledRed = vLed < -0.04 ? Math.min(1, -vLed * 1.15) : 0;
-      const spkAbs = Math.abs(vSpk);
-      const scopeAbs = Math.abs(vScope);
-      const peakLoad = Math.max(Math.abs(vLed), spkAbs, scopeAbs, icPowered ? Math.max(icOutValA, icOutValB) * 0.65 : 0);
-      const voltsScale = supplyKind === 'ac' ? 12.0 : 9.0;
-      const readV = (Math.abs(vScope) > 0.03 ? vScope : (Math.abs(vLed) > 0.03 ? vLed : vSpk)) * voltsScale;
-
-      if (spkAbs > 0.05 && waveKind !== 'radio') {
-        if (icPowered && icOutFreq > 0) {
-          oscHz = icOutFreq;
-          waveType = 'square';
-        } else if (hasLdrInCircuit) {
-          oscHz = Math.round(180 + (lightLevel / 100) * 1180);
-          waveType = 'triangle';
-        } else if (supplyKind === 'ac') {
-          oscHz = acFreq * 2;
-          waveType = hasDiodeInCircuit ? 'sawtooth' : 'sine';
-        } else {
-          oscHz = Math.round(340 + dialNorm * 620);
-          waveType = 'sine';
-        }
-        oscAmp = Math.min(0.75, spkAbs * 0.72);
-      }
-
-      const signal = Math.min(100, Math.round(peakLoad * 96));
-      const scopeVal = (Math.abs(vScope) > 0.02 ? vScope : (Math.abs(vLed) > 0.02 ? vLed : vSpk)) * 88;
-      const freqHz = oscAmp > 0.04 ? Math.round(oscHz) : (supplyKind === 'ac' ? acFreq : 0);
-
-      // Build human-readable freeform bench readout
-      const parts = [];
-      if (supplyKind === 'dc') parts.push('9V');
-      else if (supplyKind === 'ac') parts.push('12V~');
-      if (hasRfWired) parts.push('RF');
-      if (m[23] && m[24]) parts.push(morseDown ? 'Key[ON]' : 'Key[OPEN]');
-      if (m[27] && m[28]) parts.push(touchDown ? 'Touch[ON]' : 'Touch[OPEN]');
-      if (hasLdrInCircuit) parts.push('LDR');
-      if (hasDiodeInCircuit) parts.push('Diode');
-      if (hasCapInCircuit) parts.push('100µF');
-      if (hasNpnInCircuit) parts.push('NPN');
-      if (icPowered) parts.push(this.activeIcId.toUpperCase());
-      if (m[25] && m[26]) parts.push('LED');
-      if (m[21] && m[22]) parts.push('Spkr');
-      if (m[19] && m[20]) parts.push('Scope');
-
-      const chain = parts.join('→');
-      const stationName = radioName
-        ? `FREEFORM RF: ${radioName}`
-        : (peakLoad > 0.04
-          ? `FREEFORM: ${chain} (${readV.toFixed(1)}V)`
-          : `FREEFORM ARMED: ${chain} — press switch/sensor`);
-      const summary = peakLoad > 0.04
-        ? `⚡ FREEFORM LIVE: ${chain} • ${Math.abs(readV).toFixed(1)}V${freqHz ? ` • ${freqHz} Hz` : ''}`
-        : `⚡ FREEFORM READY: ${chain} — hold [M], [T], or adjust CdS Light/Dial!`;
 
       return {
-        signal, scopeVal, freqHz, tuned, stationName,
-        ledRed, ledGreen, oscHz, oscAmp, noiseAmp, waveType, waveKind, summary
+        supplyKind, vLed: lastVled, vSpk: lastVspk, vScope: lastVscope, vCap: this._vCap,
+        iBase: lastIbase, iLed: lastIled, iSpk: lastIspk,
+        icPowered, icOutA: icOutValA, icOutB: icOutValB, icOutFreq, icInA, icInB, icOpHi,
+        tuned, lock, bestSt, bestDist,
+        hasRfWired, hasDiode: hasDiodeWired, hasCap: hasCapWired, hasLdr: hasLdrWired, hasNpn: hasNpnWired,
+        waveKind
       };
     }
 
     step(dt) {
       if (!this.engine || !this.engine.vars) return;
       const v = this.engine.vars;
-      this._elapsed += dt;
+      const safeDt = Math.min(0.05, Math.max(0.004, Number.isFinite(dt) ? dt : 0.016));
+      this._elapsed += safeDt;
       const powerOn = Number(v.powerOn !== undefined ? v.powerOn : 1) > 0;
       const acMode = Number(v.acMode || 0) > 0;
       const rawAcFreq = Number(v.acFreq);
@@ -4668,6 +5012,15 @@
       const touchDown = Number(v.touchDown || 0) > 0;
       const proj = this.projects[this.projectIdx] || { mode: 'radio', ac: 0 };
 
+      for (let p = 0; p < 8; p++) this._icPinLevels[p] = 0;
+
+      // Always run the unified real nodal & transient physics solver across all 36 brass springs!
+      const phys = this._solveCircuitPhysics(safeDt, powerOn, acMode, acFreq, tuningKhz, lightLevel, morseDown, touchDown);
+
+      // Re-evaluate charged-capacitor discharge live path when power is off or battery unclipped
+      const capDischarging = !this._isShort && phys.hasCap && Math.abs(this._vCap) > 0.25 &&
+        (Math.abs(phys.vLed) > 0.3 || Math.abs(phys.vSpk) > 0.2 || Math.abs(phys.vScope) > 0.2);
+
       let signal = 0;
       let scopeVal = 0;
       let freqHz = 0;
@@ -4679,63 +5032,101 @@
       let oscAmp = 0;
       let noiseAmp = 0;
       let waveType = 'sine';
-
-      for (let p = 0; p < 8; p++) this._icPinLevels[p] = 0;
-
       let effectiveMode = proj.mode;
-      if (powerOn && this._freeformActive && !this._isShort) {
-        const ff = this._solveFreeformStep(dt, acMode, acFreq, tuningKhz, lightLevel, morseDown, touchDown);
-        signal = ff.signal;
-        scopeVal = ff.scopeVal;
-        freqHz = ff.freqHz;
-        tuned = ff.tuned;
-        stationName = ff.stationName;
-        ledRed = ff.ledRed;
-        ledGreen = ff.ledGreen;
-        oscHz = ff.oscHz;
-        oscAmp = ff.oscAmp;
-        noiseAmp = ff.noiseAmp;
-        waveType = ff.waveType;
-        this._freeformWaveKind = ff.waveKind;
-        this._freeformSummary = ff.summary;
-        if (!this.selectedTermId) this.statusMsg = ff.summary;
+
+      const m = this._freeformWiredMask;
+      const dialNorm = (tuningKhz - 530) / 1070;
+
+      if (this._isShort) {
+        stationName = 'BREAKER TRIPPED (SHORT)';
+      } else if ((this._freeformActive || capDischarging) && !(!this._freeformActive && powerOn && this._circuitReady)) {
+        // Pure Freeform / Custom / Capacitor-Discharge Bench driven 100% by solved nodal voltages!
         effectiveMode = 'freeform';
-      } else if (powerOn && this._circuitReady && !this._isShort) {
+        const vLed = phys.vLed;
+        const vSpk = phys.vSpk;
+        const vScope = phys.vScope;
+        ledGreen = vLed > 1.8 ? Math.min(1, (vLed - 1.8) / 6.2) : 0;
+        ledRed = vLed < -1.8 ? Math.min(1, (-vLed - 1.8) / 6.2) : 0;
+
+        const peakV = Math.max(Math.abs(vLed), Math.abs(vSpk), Math.abs(vScope), phys.icPowered ? Math.max(phys.icOutA, phys.icOutB) * 0.7 : 0);
+        const readV = Math.abs(vScope) > 0.2 ? vScope : (Math.abs(vLed) > 0.2 ? vLed : vSpk);
+        const maxRail = phys.supplyKind === 'ac' ? 12.0 : 9.0;
+
+        if (phys.hasRfWired && (m[21] && m[22])) {
+          tuned = phys.tuned;
+          oscHz = phys.bestSt ? phys.bestSt.freq : 440;
+          oscAmp = phys.lock > 0.45 ? 0.55 * phys.lock : 0.12;
+          noiseAmp = Math.max(0.05, (1 - phys.lock) * 0.35);
+          stationName = `FREEFORM RF: ${(phys.bestSt && phys.lock > 0.45) ? phys.bestSt.name : 'AM Band Static'}`;
+        } else if (Math.abs(vSpk) > 0.35) {
+          if (phys.icPowered && phys.icOutFreq > 0) {
+            oscHz = phys.icOutFreq; waveType = 'square';
+          } else if (phys.hasLdr) {
+            oscHz = Math.round(180 + (lightLevel / 100) * 1180); waveType = 'triangle';
+          } else if (phys.supplyKind === 'ac') {
+            oscHz = acFreq * 2; waveType = phys.hasDiode ? 'sawtooth' : 'sine';
+          } else {
+            oscHz = Math.round(340 + dialNorm * 620); waveType = 'sine';
+          }
+          oscAmp = Math.min(0.75, (Math.abs(vSpk) / maxRail) * 0.8);
+        }
+
+        signal = Math.min(100, Math.round((peakV / maxRail) * 98));
+        scopeVal = Math.max(-96, Math.min(96, (readV / 12.0) * 96));
+        freqHz = oscAmp > 0.04 ? Math.round(oscHz) : (phys.supplyKind === 'ac' ? acFreq : 0);
+
+        const parts = [];
+        if (phys.supplyKind === 'dc') parts.push('9V');
+        else if (phys.supplyKind === 'ac') parts.push('12V~');
+        else if (capDischarging) parts.push(`Cap(${this._vCap.toFixed(1)}V)`);
+        if (phys.hasRfWired) parts.push('RF');
+        if (m[23] && m[24]) parts.push(morseDown ? 'Key[ON]' : 'Key[OPEN]');
+        if (m[27] && m[28]) parts.push(touchDown ? 'Touch[ON]' : 'Touch[OPEN]');
+        if (phys.hasLdr) parts.push('LDR');
+        if (phys.hasDiode) parts.push('Diode');
+        if (phys.hasCap) parts.push('100µF');
+        if (phys.hasNpn) parts.push('NPN');
+        if (phys.icPowered) parts.push(this.activeIcId.toUpperCase());
+        if (m[25] && m[26]) parts.push(vLed < -1.8 ? 'LED[RED]' : (vLed > 1.8 ? 'LED[GRN]' : 'LED'));
+        if (m[21] && m[22]) parts.push('Spkr');
+        if (m[19] && m[20]) parts.push('Scope');
+        const chain = parts.join('→') || 'Bench';
+        if (!stationName || stationName === 'Off Air') {
+          stationName = peakV > 0.35
+            ? `LIVE: ${chain} (${readV >= 0 ? '+' : ''}${readV.toFixed(1)}V)`
+            : `ARMED: ${chain} — press switch/sensor`;
+        }
+        this._freeformWaveKind = phys.waveKind;
+        this._freeformSummary = peakV > 0.35
+          ? `⚡ LIVE CIRCUIT: ${chain} • ${readV >= 0 ? '+' : ''}${readV.toFixed(1)}V${phys.hasCap ? ` • Cap ${this._vCap.toFixed(1)}V` : ''}`
+          : `⚡ CIRCUIT READY: ${chain} — hold [M], [T], or adjust CdS Light/Dial!`;
+        if (!this.selectedTermId) this.statusMsg = this._freeformSummary;
+        if (capDischarging) this._circuitReady = 1;
+      } else if (powerOn && this._circuitReady) {
+        // Guided Projects #01–#10 — grounded in real solved node voltages, real LED polarity, real capacitor & IC physics!
         const mode = proj.mode;
         if (mode === 'radio') {
-          let bestDist = 9999;
-          let bestSt = null;
-          for (let i = 0; i < this.stations.length; i++) {
-            const st = this.stations[i];
-            const d = Math.abs(tuningKhz - st.khz);
-            if (d < bestDist) { bestDist = d; bestSt = st; }
-          }
-          const lock = bestSt ? Math.exp(-(bestDist * bestDist) / (2 * 18 * 18)) : 0;
+          const lock = phys.lock;
+          const bestSt = phys.bestSt;
+          const bestDist = phys.bestDist;
           const lm386Boost = this.activeIcId === 'lm386';
-          tuned = lock > 0.55 ? 1 : 0;
+          tuned = phys.tuned;
           signal = Math.min(100, Math.round(14 + lock * (lm386Boost ? 86 : 80)));
           ledGreen = lock;
           ledRed = tuned ? 0 : 0.25;
           if (lm386Boost) {
             const ampChip = this.chipBus ? this.chipBus.getChip('lm386') : null;
             if (ampChip) {
-              ampChip.setPin(2, 0);
-              ampChip.setPin(3, lock);
-              ampChip.setPin(6, 1);
-              ampChip.step(dt);
+              ampChip.setPin(2, 0); ampChip.setPin(3, lock); ampChip.setPin(6, 1);
+              ampChip.step(safeDt);
               this._icPinLevels.set(ampChip.pins);
-            } else {
-              this._icPinLevels[2] = lock;
-              this._icPinLevels[4] = lock;
-              this._icPinLevels[5] = 1;
             }
           }
           if (bestSt && lock > 0.45) {
             stationName = (lm386Boost ? '[LM386 +20dB] ' : '') + bestSt.name;
             const stepBeat = Math.floor(this._elapsed * 3.2);
             if (bestSt.pattern === 'pips') {
-              const frac = this._elapsed % 1.0;
-              const pipOn = frac < 0.14;
+              const pipOn = (this._elapsed % 1.0) < 0.14;
               oscHz = bestSt.freq;
               oscAmp = pipOn ? ((lm386Boost ? 0.92 : 0.78) * lock) : 0.04;
               scopeVal = (pipOn ? 82 : 12) * lock * Math.sin(this._elapsed * 38);
@@ -4755,156 +5146,118 @@
             freqHz = Math.round(oscHz);
           } else {
             stationName = bestDist < 55 ? 'Heterodyne Whistle…' : 'AM Band Static';
-            const hetHz = bestDist < 55 ? Math.max(220, 1400 - bestDist * 18) : 340;
-            oscHz = hetHz;
+            oscHz = bestDist < 55 ? Math.max(220, 1400 - bestDist * 18) : 340;
             oscAmp = bestDist < 55 ? 0.25 : 0;
             noiseAmp = 0.42;
             scopeVal = (Math.sin(this._elapsed * 73) * 24 + Math.cos(this._elapsed * 129) * 18);
             freqHz = Math.round(tuningKhz);
           }
         } else if (mode === 'morse') {
-          stationName = morseDown ? 'TX KEY DOWN (700 Hz CW)' : 'Standby — Hold Morse Key [M]';
-          signal = morseDown ? 92 : 4;
-          ledRed = morseDown ? 1 : 0.05;
-          ledGreen = morseDown ? 0.8 : 0;
-          freqHz = morseDown ? 700 : 0;
+          // Real nodal polarity & current through Morse Key -> Speaker -> Dual LED!
+          const vLed = phys.vLed;
+          const vSpk = phys.vSpk;
+          const activeKey = Math.abs(vSpk) > 0.35 || Math.abs(vLed) > 1.8;
+          ledGreen = vLed > 1.8 ? Math.min(1, (vLed - 1.8) / 4.5) : 0;
+          ledRed = vLed < -1.8 ? Math.min(1, (-vLed - 1.8) / 4.5) : (activeKey ? 0.15 : 0.04);
+          signal = activeKey ? Math.min(96, Math.round((Math.abs(vSpk) + Math.abs(vLed)) * 10.5)) : 4;
+          stationName = activeKey
+            ? `TX KEY DOWN (700 Hz CW • LED ${vLed >= 0 ? '+' : ''}${vLed.toFixed(1)}V)`
+            : 'Standby — Hold Morse Key [M]';
+          freqHz = activeKey ? 700 : 0;
           oscHz = 700;
-          oscAmp = morseDown ? 0.78 : 0;
-          scopeVal = morseDown ? 84 * Math.sin(this._elapsed * 44) : 0;
+          oscAmp = Math.abs(vSpk) > 0.35 ? 0.78 : 0;
+          scopeVal = Math.max(-96, Math.min(96, ((vLed || vSpk) / 9.0) * 86));
         } else if (mode === 'theremin') {
-          const pitch = Math.round(180 + (lightLevel / 100) * 1240);
-          stationName = `CdS Light Pitch: ${pitch} Hz`;
-          signal = Math.round(20 + lightLevel * 0.78);
-          ledGreen = lightLevel / 100;
-          ledRed = 1 - ledGreen;
+          // Pitch driven by real solved NPN Base current through CdS LDR!
+          const baseDrive = Math.min(1, phys.iBase / 2.6);
+          const pitch = Math.round(180 + baseDrive * 1240);
+          stationName = `CdS Light Pitch: ${pitch} Hz (Ib=${(phys.iBase * 1.2).toFixed(1)}mA)`;
+          signal = Math.round(18 + baseDrive * 80);
+          ledGreen = baseDrive;
+          ledRed = 1 - baseDrive;
           freqHz = pitch;
           oscHz = pitch;
-          oscAmp = 0.58;
+          oscAmp = phys.iBase > 0.02 ? 0.58 : 0;
           waveType = 'triangle';
-          scopeVal = 76 * Math.sin(this._elapsed * (10 + lightLevel * 0.42));
+          scopeVal = 76 * Math.sin(this._elapsed * (10 + baseDrive * 42));
         } else if (mode === 'ac-rectifier') {
-          const omega = 2 * Math.PI * (acFreq / 25);
-          const rawSin = Math.sin(this._elapsed * omega);
+          // Real transient AC + 1N4007 Diode + 100µF Filter Capacitor nodal voltage across Scope Probe 19–20!
+          const vProbe = phys.vScope;
           if (!acMode) {
             stationName = 'Switch Power to AC (~12V) to test!';
             signal = 22;
-            scopeVal = 35;
+            scopeVal = 30;
             ledRed = 0.3;
           } else if (this._acStage === 1) {
-            stationName = `Raw ${acFreq} Hz AC Sine (±12V)`;
-            signal = Math.round(50 + rawSin * 44);
-            scopeVal = rawSin * 88;
-            ledRed = Math.max(0, rawSin);
-            ledGreen = Math.max(0, -rawSin);
-            oscHz = acFreq * 2;
-            oscAmp = 0.22;
-            freqHz = acFreq;
+            stationName = `Raw ${acFreq} Hz AC Sine (${vProbe >= 0 ? '+' : ''}${vProbe.toFixed(1)}V)`;
+            signal = Math.min(100, Math.round(50 + (vProbe / 12.0) * 44));
+            scopeVal = (vProbe / 12.0) * 88;
+            ledRed = Math.max(0, vProbe / 12.0);
+            ledGreen = Math.max(0, -vProbe / 12.0);
+            oscHz = acFreq * 2; oscAmp = 0.22; freqHz = acFreq;
           } else if (this._acStage === 2) {
-            stationName = `Half-Wave Rectified DC (${acFreq} Hz)`;
-            const half = Math.max(0, rawSin);
-            signal = Math.round(half * 86);
-            scopeVal = half * 88;
-            ledGreen = half;
-            ledRed = 0.1;
-            oscHz = acFreq * 2;
-            oscAmp = 0.16;
-            waveType = 'sawtooth';
-            freqHz = acFreq;
+            stationName = `Half-Wave Rectified DC (${vProbe.toFixed(1)}V peak)`;
+            signal = Math.min(100, Math.round(Math.abs(vProbe / 12.0) * 90));
+            scopeVal = (vProbe / 12.0) * 88;
+            ledGreen = Math.max(0, vProbe / 11.3);
+            ledRed = vProbe < -0.5 ? Math.min(1, -vProbe / 11.3) : 0.08;
+            oscHz = acFreq * 2; oscAmp = 0.16; waveType = 'sawtooth'; freqHz = acFreq;
           } else {
-            stationName = `Smoothed Filtered DC (~11.4V, low ripple)`;
-            const ripple = 0.82 + 0.08 * Math.sin(this._elapsed * omega);
-            signal = Math.round(ripple * 92);
-            scopeVal = ripple * 86;
-            ledGreen = 0.95;
+            stationName = `Filtered DC: ${this._vCap.toFixed(1)}V (100µF Cap smoothing!)`;
+            signal = Math.min(100, Math.round(Math.abs(vProbe / 12.0) * 96));
+            scopeVal = (vProbe / 12.0) * 88;
+            ledGreen = Math.min(1, Math.max(0, vProbe / 10.5));
             ledRed = 0.05;
-            oscHz = acFreq * 2;
-            oscAmp = 0.05;
-            freqHz = acFreq;
+            oscHz = acFreq * 2; oscAmp = 0.05; freqHz = acFreq;
           }
         } else if (mode === 'flasher') {
-          const rateHz = 1.2 + ((tuningKhz - 530) / 1070) * 5.0;
+          const rateHz = 1.2 + dialNorm * 5.0;
           const sq = Math.sin(this._elapsed * Math.PI * 2 * rateHz) >= 0;
-          stationName = `Astable Flip-Flop (${rateHz.toFixed(1)} Hz)`;
-          ledRed = sq ? 1 : 0.06;
-          ledGreen = sq ? 0.06 : 1;
-          signal = sq ? 86 : 22;
-          scopeVal = sq ? 78 : -78;
+          const powered = phys.iBase > 0.01 || Math.abs(phys.vLed) > 1.2;
+          stationName = `Astable Flip-Flop (${rateHz.toFixed(1)} Hz • 1kΩ Bias)`;
+          ledRed = powered ? (sq ? 1 : 0.06) : 0;
+          ledGreen = powered ? (sq ? 0.06 : 1) : 0;
+          signal = powered ? (sq ? 86 : 22) : 0;
+          scopeVal = powered ? (sq ? 78 : -78) : 0;
           oscHz = sq ? 780 : 540;
-          oscAmp = 0.45;
+          oscAmp = powered ? 0.45 : 0;
           waveType = 'square';
-          freqHz = Math.round(oscHz);
+          freqHz = powered ? Math.round(oscHz) : 0;
         } else if (mode === 'alarm') {
+          // Real NPN transistor conduction gated by Touch Pad [T] base current!
+          const triggered = phys.iBase > 0.05;
           const warble = 640 + 260 * Math.sin(this._elapsed * 18);
-          stationName = touchDown ? '🚨 MOISTURE / TOUCH TRIGGERED!' : 'Armed — Hold Touch Pad [T]';
-          signal = touchDown ? 96 : 8;
-          ledRed = touchDown ? (0.5 + 0.5 * Math.sin(this._elapsed * 24)) : 0.08;
-          ledGreen = touchDown ? 0 : 0.5;
-          scopeVal = touchDown ? 86 * Math.sin(this._elapsed * 52) : 0;
+          stationName = triggered
+            ? `🚨 TRIGGERED! (Ib=${(phys.iBase * 1.2).toFixed(1)}mA • LED ${phys.vLed.toFixed(1)}V)`
+            : 'Armed — Hold Touch Pad [T]';
+          signal = triggered ? 96 : 8;
+          ledRed = triggered ? (0.5 + 0.5 * Math.sin(this._elapsed * 24)) : 0.08;
+          ledGreen = triggered ? (phys.vLed > 1.8 ? 0.55 : 0) : 0.45;
+          scopeVal = triggered ? 86 * Math.sin(this._elapsed * 52) : 0;
           oscHz = warble;
-          oscAmp = touchDown ? 0.7 : 0;
+          oscAmp = triggered ? 0.7 : 0;
           waveType = 'sawtooth';
-          freqHz = touchDown ? Math.round(warble) : 0;
+          freqHz = triggered ? Math.round(warble) : 0;
         } else if (mode === 'ic-555') {
-          // Reusable NE555 Silicon Chip (Comparator + SR Latch register in ASTChipBus)
-          const dialNorm = (tuningKhz - 530) / 1070;
-          const rcRate = 1.4 + dialNorm * 8.5;
-          const c555 = this.chipBus ? this.chipBus.getChip('ne555') : null;
-          if (c555) {
-            c555._rcRate = rcRate;
-            c555.setPin(4, 1);
-            c555.setPin(8, 1);
-            c555.step(dt);
-            this._cap555 = c555._cap;
-            this._out555 = c555.getPin(3) >= 0.5 ? 1 : 0;
-            this._icPinLevels.set(c555.pins);
-          } else {
-            if (this._out555) {
-              this._cap555 += dt * rcRate * 0.58;
-              if (this._cap555 >= 0.667) { this._cap555 = 0.667; this._out555 = 0; }
-            } else {
-              this._cap555 -= dt * rcRate * 0.92;
-              if (this._cap555 <= 0.333) { this._cap555 = 0.333; this._out555 = 1; }
-            }
-            this._icPinLevels[0] = 0; this._icPinLevels[1] = this._cap555; this._icPinLevels[2] = this._out555;
-            this._icPinLevels[3] = 1; this._icPinLevels[4] = 0.66; this._icPinLevels[5] = this._cap555;
-            this._icPinLevels[6] = this._out555 ? 0 : 1; this._icPinLevels[7] = 1;
-          }
-          const audioPitch = Math.round(140 + dialNorm * 780);
-          stationName = `NE555 Pin3=${this._out555 ? 'HI' : 'LO'} • Vc=${(this._cap555 * 9).toFixed(1)}V (${audioPitch} Hz)`;
-          signal = Math.round(this._cap555 * 100);
+          const audioPitch = phys.icOutFreq || Math.round(140 + dialNorm * 780);
+          stationName = `NE555 Pin3=${this._out555 ? '+8.2V' : '0.2V'} • Cap=${this._vCap.toFixed(1)}V (${audioPitch} Hz)`;
+          signal = Math.round((this._vCap / 9.0) * 100);
           scopeVal = this._out555 ? 82 : -76;
           ledGreen = this._out555 ? 1 : 0.06;
           ledRed = this._out555 ? 0.06 : 0.85;
           oscHz = audioPitch;
-          oscAmp = 0.52;
+          oscAmp = Math.abs(phys.vSpk) > 0.2 ? 0.52 : 0;
           waveType = 'square';
           freqHz = audioPitch;
         } else if (mode === 'ic-logic') {
-          // Reusable 4-bit LUT CMOS Logic Chips: 74HC86 (XOR/AND Half-Adder) & 74HC00 (Dual NAND)
-          const a = morseDown ? 1 : 0;
-          const b = touchDown ? 1 : 0;
           const isXor = this.activeIcId === '74hc86';
-          const logicChip = this.chipBus ? this.chipBus.getChip(isXor ? '74hc86' : '74hc00') : null;
-          let out1, out2;
-          if (logicChip) {
-            logicChip.setPin(1, a);
-            logicChip.setPin(2, b);
-            logicChip.setPin(8, 1);
-            logicChip.step(dt);
-            out1 = logicChip.getPin(3) >= 0.5 ? 1 : 0;
-            out2 = logicChip.getPin(5) >= 0.5 ? 1 : 0;
-            this._icPinLevels.set(logicChip.pins);
-          } else {
-            out1 = isXor ? (a ^ b) : ((a & b) ? 0 : 1);
-            out2 = isXor ? (a & b) : (out1 ? 0 : 1);
-            this._icPinLevels[0] = a; this._icPinLevels[1] = b; this._icPinLevels[2] = out1; this._icPinLevels[3] = 0;
-            this._icPinLevels[4] = out2; this._icPinLevels[5] = b; this._icPinLevels[6] = a; this._icPinLevels[7] = 1;
-          }
+          const out1 = phys.icOutA > 3.5 ? 1 : 0;
+          const out2 = phys.icOutB > 3.5 ? 1 : 0;
           stationName = isXor
-            ? `74HC86 ADDER: ${a}+${b} = ${out2}${out1}₂ (SUM=${out1} CRY=${out2})`
-            : `74HC00 NAND: A=${a} B=${b} → Y1=${out1} (AND=${out2})`;
-          ledGreen = out1 ? 1 : 0.06;
-          ledRed = out2 ? 1 : 0.06;
+            ? `74HC86 ADDER: ${phys.icInA}+${phys.icInB} = ${out2}${out1}₂ (SUM=${out1} CRY=${out2})`
+            : `74HC00 NAND: A=${phys.icInA} B=${phys.icInB} → Y1=${out1} (AND=${out2})`;
+          ledGreen = phys.vLed > 1.8 ? 1 : (out1 ? 0.9 : 0.06);
+          ledRed = phys.vLed < -1.8 ? 1 : (out2 ? 1 : 0.06);
           signal = out2 ? 95 : (out1 ? 62 : 10);
           scopeVal = out1 ? 78 : -72;
           oscHz = out2 ? 880 : (out1 ? 587.33 : 220);
@@ -4912,32 +5265,8 @@
           waveType = 'square';
           freqHz = Math.round(oscHz);
         } else if (mode === 'ic-counter') {
-          // Reusable CD4017 Rising-Edge Bitmask Ring Counter (ASTChipBus)
-          const rate = 1.0 + ((tuningKhz - 530) / 1070) * 6.5;
-          const cntChip = this.chipBus ? this.chipBus.getChip('cd4017') : null;
-          if (cntChip) {
-            cntChip._autoRate = rate;
-            cntChip.setPin(1, morseDown ? 1 : 0);
-            cntChip.setPin(2, touchDown ? 1 : 0);
-            cntChip.setPin(8, 1);
-            cntChip.step(dt);
-            this._counterStep = cntChip._step;
-            this._counterAccum = cntChip._autoAccum;
-            this._icPinLevels.set(cntChip.pins);
-          } else {
-            if (touchDown) { this._counterStep = 0; this._counterAccum = 0; }
-            else {
-              const risingMorse = morseDown && !this._prevMorseDown;
-              this._counterAccum += dt * rate;
-              if (risingMorse || this._counterAccum >= 1.0) { this._counterAccum = 0; this._counterStep = (this._counterStep + 1) % 4; }
-            }
-            this._icPinLevels[0] = this._counterAccum < 0.35 ? 1 : 0; this._icPinLevels[1] = touchDown ? 1 : 0;
-            this._icPinLevels[2] = this._counterStep === 0 ? 1 : 0; this._icPinLevels[3] = 0;
-            this._icPinLevels[4] = this._counterStep === 1 ? 1 : 0; this._icPinLevels[5] = this._counterStep === 2 ? 1 : 0;
-            this._icPinLevels[6] = this._counterStep === 3 ? 1 : 0; this._icPinLevels[7] = 1;
-          }
           const notes = [523.25, 659.25, 783.99, 987.77];
-          const stepNote = notes[this._counterStep];
+          const stepNote = notes[this._counterStep % 4];
           stationName = `CD4017 STEP Q${this._counterStep} (${Math.round(stepNote)} Hz) • [T]=Reset`;
           signal = 20 + this._counterStep * 25;
           scopeVal = -70 + this._counterStep * 48;
@@ -4948,41 +5277,26 @@
           waveType = 'triangle';
           freqHz = Math.round(stepNote);
         } else if (mode === 'ic-opamp') {
-          // Reusable LM741 Op-Amp Voltage Comparator (ASTChipBus)
-          const refNorm = (tuningKhz - 530) / 1070;
-          const ldrNorm = lightLevel / 100;
-          const opChip = this.chipBus ? this.chipBus.getChip('lm741') : null;
-          let nightOn;
-          if (opChip) {
-            opChip.setPin(2, refNorm);
-            opChip.setPin(3, ldrNorm);
-            opChip.setPin(7, 1);
-            opChip.step(dt);
-            nightOn = opChip.getPin(6) >= 0.5;
-            this._icPinLevels.set(opChip.pins);
-          } else {
-            nightOn = ldrNorm < refNorm;
-            this._icPinLevels[1] = refNorm; this._icPinLevels[2] = ldrNorm; this._icPinLevels[3] = 0;
-            this._icPinLevels[5] = nightOn ? 1 : 0; this._icPinLevels[6] = 1;
-          }
+          const vIn = this._termV[31] || 0;
+          const vRef = dialNorm * 9.0;
+          const nightOn = phys.icOpHi;
           stationName = nightOn
-            ? `LM741 NIGHT LIGHT ON! (LDR ${(ldrNorm * 9).toFixed(1)}V < Ref ${(refNorm * 9).toFixed(1)}V)`
-            : `LM741 DAYLIGHT OFF (LDR ${(ldrNorm * 9).toFixed(1)}V ≥ Ref ${(refNorm * 9).toFixed(1)}V)`;
+            ? `LM741 NIGHT ON! (IN+ ${vIn.toFixed(1)}V > Ref ${vRef.toFixed(1)}V)`
+            : `LM741 DAY OFF (IN+ ${vIn.toFixed(1)}V ≤ Ref ${vRef.toFixed(1)}V)`;
           signal = nightOn ? 94 : 12;
           scopeVal = nightOn ? 82 : -70;
-          ledGreen = nightOn ? 1 : 0.05;
-          ledRed = nightOn ? 0.05 : 0.45;
+          ledGreen = phys.vLed > 1.8 ? 1 : (nightOn ? 0.9 : 0.05);
+          ledRed = phys.vLed < -1.8 ? 1 : (nightOn ? 0.05 : 0.45);
           oscHz = nightOn ? 659.25 : 330;
           oscAmp = nightOn ? 0.36 : 0;
           waveType = 'sine';
           freqHz = nightOn ? 659 : 0;
         }
       } else {
-        stationName = this._isShort ? 'BREAKER TRIPPED (SHORT)' : (!powerOn ? 'Power Switch OFF' : 'Clip wires to power circuit');
+        stationName = !powerOn ? 'Power Switch OFF' : 'Clip wires to power circuit';
       }
 
       // 2nd-order damped moving-coil galvanometer spring physics for authentic analogue S-meter needle inertia
-      const safeDt = Math.min(0.05, Math.max(0.004, Number.isFinite(dt) ? dt : 0.016));
       const accel = (signal - this._meterSignal) * 145 - this._meterVel * 14.5;
       this._meterVel += accel * safeDt;
       this._meterSignal = Math.max(0, Math.min(100, this._meterSignal + this._meterVel * safeDt));
@@ -5006,9 +5320,11 @@
       this._ledRed = ledRed;
       this._ledGreen = ledGreen;
 
+      this._updateSpringPhysics(safeDt);
+      this._updateHoverProbe(powerOn, acMode);
       this._updateIcPinDots();
       this._updateWireFlowAnimation(safeDt, powerOn, acMode, acFreq);
-      this._renderScopeWave(effectiveMode, powerOn, acMode, acFreq, lightLevel, morseDown, touchDown, tuningKhz);
+      this._renderScopeWave(effectiveMode, powerOn || capDischarging, acMode, acFreq, lightLevel, morseDown, touchDown, tuningKhz);
       this._updateAudio(oscHz, oscAmp, noiseAmp, waveType);
       this._syncVars();
     }
@@ -5044,12 +5360,15 @@
       write(`${p}ViewId`, this.activeViewId);
       write(`${p}ZoomLevel`, Number((800 / Math.max(1, this._vbTarget[2])).toFixed(1)));
       write(`${p}SelectedTerm`, this.selectedTermId);
+      write(`${p}HoverInfo`, this._hoverInfo);
+      write(`${p}ProbeVolts`, this._probeVolts);
+      write(`${p}CapVolts`, Number(this._vCap.toFixed(2)));
       write(`${p}IcId`, ic.id);
       write(`${p}IcName`, ic.name);
       write(`${p}IcSubtitle`, ic.subtitle || '');
       write(`${p}IcDesc`, ic.desc || '');
       write(`${p}CounterStep`, this._counterStep);
-      write(`${p}Status`, this.statusMsg);
+      write(`${p}Status`, this._hoverInfo ? `🔍 PROBE: ${this._hoverInfo}` : this.statusMsg);
     }
 
     reset() {
@@ -5082,6 +5401,10 @@
       if (this.icSocketRoot) while (this.icSocketRoot.firstChild) this.icSocketRoot.removeChild(this.icSocketRoot.firstChild);
       if (this.checklistRoot) while (this.checklistRoot.firstChild) this.checklistRoot.removeChild(this.checklistRoot.firstChild);
       this._icPinDots = [];
+      this._probeGroup = null;
+      this._probeBg = null;
+      this._probeText = null;
+      this._lastProbeText = '';
       this._wireFlowEls = [];
       this._dragPreviewGroup = null;
       this._dragPreviewShadow = null;
@@ -6887,13 +7210,18 @@
         (:var :name "{{prefix}}ViewId"        :val "full")
         (:var :name "{{prefix}}ZoomLevel"     :val 1)
         (:var :name "{{prefix}}SelectedTerm"  :val "")
+        (:var :name "{{prefix}}HoverTerm"     :val "")
+        (:var :name "{{prefix}}HoverInfo"     :val "")
+        (:var :name "{{prefix}}ProbeVolts"    :val 0)
+        (:var :name "{{prefix}}CapVolts"      :val 0)
         (:var :name "{{prefix}}IcId"          :val "ne555")
         (:var :name "{{prefix}}IcName"        :val "NE555")
         (:var :name "{{prefix}}IcSubtitle"    :val "Timer / Osc")
         (:var :name "{{prefix}}IcDesc"        :val "Classic 8-pin RC Timer & Oscillator IC")
         (:var :name "{{prefix}}CounterStep"   :val 0)
-        (:var :name "{{prefix}}Status"        :val "Tap two numbered brass springs to clip a jumper wire — or press Auto-Wire!"))
+        (:var :name "{{prefix}}Status"        :val "Drag or tap two brass springs to clip a jumper wire — hover any spring to probe live voltage!"))
       (:gestures
+        (:hoverable :target ".cl-terminal"      :hover-var "{{prefix}}HoverTerm" :from-attr "data-term-id" :leave-val "")
         (:clickable :target ".cl-terminal"      :action "circuit-tap-terminal"  :board "{{board}}")
         (:clickable :target ".cl-wire"          :action "circuit-remove-wire"   :board "{{board}}")
         (:clickable :target ".cl-seq-chip"      :action "circuit-toggle-wire"   :board "{{board}}")
@@ -6908,6 +7236,7 @@
         (:clickable :target "#cl-btn-hint"      :action "circuit-hint"          :board "{{board}}")
         (:clickable :target "#cl-btn-autowire"  :action "circuit-autowire"      :board "{{board}}")
         (:clickable :target "#cl-btn-clear"     :action "circuit-clear"         :board "{{board}}")
+        (:key       :code "Backspace"           :action "circuit-undo-wire"     :board "{{board}}")
         (:key       :code "Escape"              :action "circuit-zoom"          :board "{{board}}" :val "full")
         (:key       :code "Digit0"              :action "circuit-zoom"          :board "{{board}}" :val "full")))
     (:skill :id "brick-builder"
@@ -7188,6 +7517,13 @@
       if (!cl) return false;
       const key = String(g.val || (matchedEl && matchedEl.getAttribute && matchedEl.getAttribute('data-wire-key')) || '').trim();
       const ok = cl.removeWire(key);
+      if (ok) vm._playToneSpec('330,261.63');
+      return ok;
+    },
+    'circuit-undo-wire': function (g, scene, vm, matchedEl) {
+      const cl = _getCl(vm, g, matchedEl);
+      if (!cl || typeof cl.undoLastWire !== 'function') return false;
+      const ok = cl.undoLastWire();
       if (ok) vm._playToneSpec('330,261.63');
       return ok;
     },
