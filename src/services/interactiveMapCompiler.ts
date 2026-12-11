@@ -588,17 +588,21 @@ function sanitizeSvgMarkup(rawSvg: string): {
   s = s.replace(/<!DOCTYPE[\s\S]*?>/gi, '');
   s = s.replace(/<!--[\s\S]*?-->/g, '');
 
-  // Strip dangerous block tags (<script>, <foreignObject>, <iframe>, <object>, <embed>, <style>)
+  // Strip dangerous block and self tags repeatedly until stable
   const blockDangerous = /<(script|foreignObject|iframe|object|embed|audio|video)\b[^>]*>[\s\S]*?<\/\1>/gi;
-  s = s.replace(blockDangerous, () => {
-    stripped++;
-    return '';
-  });
   const selfDangerous = /<(script|foreignObject|iframe|object|embed|image)\b[^>]*\/?>/gi;
-  s = s.replace(selfDangerous, () => {
-    stripped++;
-    return '';
-  });
+  let prevDangerous: string;
+  do {
+    prevDangerous = s;
+    s = s.replace(blockDangerous, () => {
+      stripped++;
+      return '';
+    });
+    s = s.replace(selfDangerous, () => {
+      stripped++;
+      return '';
+    });
+  } while (s !== prevDangerous);
 
   // Parse outer <svg ...> attributes for viewBox / width / height
   let vb = { x: 0, y: 0, width: 800, height: 500 };
