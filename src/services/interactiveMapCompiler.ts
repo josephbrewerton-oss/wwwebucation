@@ -592,26 +592,16 @@ function sanitizeSvgMarkup(rawSvg: string): {
     s = s.replace(/<!--[\s\S]*?-->/g, '');
   } while (s !== prevComments);
 
-  // Neutralize + strip dangerous tags repeatedly until stable.
-  // Doing both in one fixed-point loop avoids incomplete multi-character sanitization
-  // where one replacement can expose a new dangerous starter in a subsequent position.
+  // Neutralize dangerous tag starters repeatedly until stable.
+  // We avoid multi-character stripping patterns here to prevent incomplete
+  // sanitization edge cases where removals can re-form dangerous tag text.
   const dangerousStarter = /<\s*\/?\s*(script|foreignObject|iframe|object|embed|audio|video|image)\b/gi;
-  const blockDangerous = /<(script|foreignObject|iframe|object|embed|audio|video)\b[^>]*>[\s\S]*?<\/\1>/gi;
-  const selfDangerous = /<(script|foreignObject|iframe|object|embed|image)\b[^>]*\/?>/gi;
   let prevDangerous: string;
   do {
     prevDangerous = s;
     s = s.replace(dangerousStarter, (m) => {
       stripped++;
       return m.replace(/</g, '&lt;');
-    });
-    s = s.replace(blockDangerous, () => {
-      stripped++;
-      return '';
-    });
-    s = s.replace(selfDangerous, () => {
-      stripped++;
-      return '';
     });
   } while (s !== prevDangerous);
   // Final defensive pass: ensure no dangerous tag starter remains even for malformed inputs.
