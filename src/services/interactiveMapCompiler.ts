@@ -592,19 +592,19 @@ function sanitizeSvgMarkup(rawSvg: string): {
     s = s.replace(/<!--[\s\S]*?-->/g, '');
   } while (s !== prevComments);
 
-  // Early hardening: neutralize dangerous tag starters at character level first.
-  // This avoids incomplete multi-character sanitization where removals can re-form "<script".
-  s = s.replace(/<\s*\/?\s*(script|foreignObject|iframe|object|embed|audio|video|image)\b/gi, (m) => {
-    stripped++;
-    return m.replace('<', '&lt;');
-  });
-
-  // Strip dangerous block and self tags repeatedly until stable
+  // Neutralize + strip dangerous tags repeatedly until stable.
+  // Doing both in one fixed-point loop avoids incomplete multi-character sanitization
+  // where one replacement can expose a new dangerous starter in a subsequent position.
+  const dangerousStarter = /<\s*\/?\s*(script|foreignObject|iframe|object|embed|audio|video|image)\b/gi;
   const blockDangerous = /<(script|foreignObject|iframe|object|embed|audio|video)\b[^>]*>[\s\S]*?<\/\1>/gi;
   const selfDangerous = /<(script|foreignObject|iframe|object|embed|image)\b[^>]*\/?>/gi;
   let prevDangerous: string;
   do {
     prevDangerous = s;
+    s = s.replace(dangerousStarter, (m) => {
+      stripped++;
+      return m.replace('<', '&lt;');
+    });
     s = s.replace(blockDangerous, () => {
       stripped++;
       return '';
@@ -614,13 +614,6 @@ function sanitizeSvgMarkup(rawSvg: string): {
       return '';
     });
   } while (s !== prevDangerous);
-
-  // Final hardening: neutralize any remaining dangerous tag starters at character level.
-  // This prevents malformed/re-formed fragments like "<script" from surviving.
-  s = s.replace(/<\s*\/?\s*(script|foreignObject|iframe|object|embed|audio|video|image)\b/gi, (m) => {
-    stripped++;
-    return m.replace('<', '&lt;');
-  });
 
   // Parse outer <svg ...> attributes for viewBox / width / height
   let vb = { x: 0, y: 0, width: 800, height: 500 };
