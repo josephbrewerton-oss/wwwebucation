@@ -1,10 +1,10 @@
 # agents.txt — Autonomous Web Agent & AI System Directory
-# WWWebucation · Lumina Interactive Cartridge Player & St Joseph's Curriculum Portal
+# WWWebucation · Lumina Player ("Bring your media to life, your way.") & St Joseph's Educational Sample Set
 # Conforms to emerging Agent protocol specifications & W3C WebMCP
 # Canonical URL: /agents.txt
 
-Agent-Version: 2.1.0
-Organization: WWWebucation (Lumina Player Runtime; St Joseph's Curriculum Portal Reference Deployment)
+Agent-Version: 2.2.0
+Organization: WWWebucation (Lumina Player Live Demo Site; St Joseph's Curriculum Portal 89-Module Educational Sample Set)
 Licensing: Dual-Market (Track A: Open Humanitarian AGPLv3/OGLv3; Track B: White-Label Reskinnable Platform + Standalone Decoupled Lumina Player & Sign-Language Avatar SDKs)
 Data-Protection: UK GDPR Art. 25, KCSIE, CAADCA/SOPIPA & DPDP Sec 5(3) Compliant (0% Cloud Egress)
 
@@ -21,13 +21,13 @@ Data-Protection: UK GDPR Art. 25, KCSIE, CAADCA/SOPIPA & DPDP Sec 5(3) Compliant
 #   runs 100% offline/air-gapped.
 # - Verified Data & Online-Use Savings (Measured vs. Conventional EdTech):
 #     * Initial Boot: ~28.5 KB total gzipped vs. 2.5–8 MB typical SPA (~99% saved; <1s on 2G).
-#     * All 88 Interactive Modules: ~340 KB total gzipped (~4.1 KB avg/module, ~6.1 KB/book)
+#     * All 89 Interactive Modules: ~355 KB total gzipped (~4.1 KB avg/module, ~6.1 KB/book)
 #       vs. 150–400 MB conventional HTML5/SCORM simulation suites (>99.8% saved).
 #     * BSL/Makaton Interpreter: ~64 KB gzipped vector avatar+lexicon vs. 150–300 MB per 30m
 #       video stream (~99.97% saved; 0 bps streaming).
 #     * On-Device Documentation & PDF 1.4 Engine: 0 KB static PDFs, 0 KB embedded fonts,
 #       0 KB initial boot cost (lazy-loaded on click: ~8.1 KB drawer + ~4.7 KB PDF 1.4 writer).
-#     * Full Platform Offline Footprint: ~585 KB gzipped cached once -> 0 bytes/session ongoing
+#     * Full Platform Offline Footprint: ~600 KB gzipped cached once -> 0 bytes/session ongoing
 #       internet use (saves ~50–150 GB/month per 30-student classroom; air-gap prison ready).
 #
 # Unlike traditional monolithic web applications (Next.js, React, Nuxt, Docusaurus)
@@ -51,21 +51,24 @@ Data-Protection: UK GDPR Art. 25, KCSIE, CAADCA/SOPIPA & DPDP Sec 5(3) Compliant
 #   with zero external dependencies. Pure AST-led schema-driven VM: cartridges and
 #   player-gestures.ast are pure, zero-JS declarative drivers so on-device Gemini Nano
 #   always sees exact semantic intent, while all JS execution mechanics live strictly in
-#   the two gesture/action layers (Player Gesture VM in site-gestures.js + Site Control
-#   Plane in nanoSiteManager.ts). Zero hardcoded scene IDs or cartridge selectors; reusable
-#   AST skills (:skills in player-gestures.ast, activated via (:use-skill "<id>" ...))
-#   and per-cartridge (:controls ...) switches gate platform features (:whiteboard, :xray,
-#   :audio, :arrow-step, :num-jump, :scrub, :space-play, :quiz-keys, :param-hud), while
-#   native zero-JS actions (step-slide, goto-slide, seek, remediate, navigate,
-#   load-cartridge, toggle-bsl, toggle-sound, open-tutor, set-render-mode, from-attr,
-#   speak-var, fallback-var, speak-attr, clear-var, reset-var), practical scenario
-#   gestures (:aimable pivot aiming with target-window & sweep coverage, :drop-zone
-#   drag-to-target snapping & return-on-miss), checkpoint remediation loops (:rewind-to,
-#   :required, :auto-rewind, :topic, :timeout), end-of-module mastery summary card
-#   (:pass-mark, :summary, :require-all with SCORM sync), and extensible registerAction() /
-#   registerGestureSkill() hooks run cleanly standalone, in an iframe, or offline ZIP.
-#   Both Gemini Nano (WebMCP) and AST cartridges (via SITE_DIRECTIVE) share the exact same
-#   Hypervisor-gated executeSiteDirective() allowlist so the Hypervisor always retains authority.
+#   the two gesture/action layers (Player Gesture VM in site-gestures*.js + Site Control
+#   Plane in nanoSiteManager.ts). Zero direct DOM input listeners in ast-arcade-runtime.js
+#   and zero hardcoded scene IDs or cartridge selectors; reusable AST skills (:skills in
+#   player-gestures.ast & lazy ARCADE_SKILLS_AST, including interactive-map, electronic-lab,
+#   brick-builder, storybook-reader, slide-deck, hotspot-diagram, scenario-quiz, activated
+#   via (:use-skill "<id>" ...)) and per-cartridge (:controls ...) switches gate platform
+#   features (:whiteboard, :xray, :audio, :arrow-step, :num-jump, :scrub, :space-play,
+#   :quiz-keys, :param-hud), while native zero-JS actions (step-slide, goto-slide, seek,
+#   remediate, map-select/layer/mode/zoom/cycle/speak, navigate, load-cartridge, toggle-bsl,
+#   toggle-sound, open-tutor, set-render-mode, from-attr, speak-var, fallback-var, speak-attr,
+#   clear-var, reset-var), declarative hover/context gestures (:hoverable :action/:leave-action,
+#   :on-context), practical scenario gestures (:aimable pivot aiming with target-window &
+#   sweep coverage, :drop-zone drag-to-target snapping & return-on-miss), checkpoint
+#   remediation loops (:rewind-to, :required, :auto-rewind, :topic, :timeout), end-of-module
+#   mastery summary card (:pass-mark, :summary, :require-all with SCORM sync), and extensible
+#   registerAction() / registerGestureSkill() hooks run cleanly standalone, in an iframe, or
+#   offline ZIP. Both Gemini Nano (WebMCP) and AST cartridges (via SITE_DIRECTIVE) share the
+#   exact same Hypervisor-gated executeSiteDirective() allowlist so the Hypervisor always retains authority.
 # - Fixed WASM Linear Memory: Strictly operates in a 7-page (448 KB) WASM linear memory
 #   pool with zero dynamic heap allocations (no GC spikes) during 60 FPS physics loops.
 # - 20–45x Lighter Than Legacy Simulation Suites: Boots in < 15 ms with < 8 MB RAM footprint
@@ -109,10 +112,12 @@ Data-Protection: UK GDPR Art. 25, KCSIE, CAADCA/SOPIPA & DPDP Sec 5(3) Compliant
 #   window via the W3C Document Picture-in-Picture API (documentPictureInPicture).
 #
 # HARMONIOUS DECOUPLED DATA TIER (.ast & .astb) & ZERO-BLOAT PDF 1.4 ENGINE
-# - Declarative Single Source of Truth: All 88 simulations, decodable books, lessons, and
-#   lexicons (including electronic-project-lab with 10 circuits, universal ZIF DIP-8 IC
-#   socket for 6 swappable classic ICs, and interactive WIRING SEQ checklist) are authored
-#   as human-readable S-Expressions (.ast) and companion SVGs (.svg).
+# - Declarative Single Source of Truth: All 89 simulations, maps, decodable books, lessons,
+#   and lexicons (including europe-map powered by interactive-map and electronic-project-lab
+#   with real-time 36-spring nodal + transient 100 uF capacitor solver across 10 guided
+#   projects + Project #11 Freeform Sandbox, tactile spring flex, hover multimeter probe,
+#   universal ZIF DIP-8 IC socket for 6 swappable classic ICs, and interactive WIRING SEQ
+#   checklist) are authored as human-readable S-Expressions (.ast) and companion SVGs (.svg).
 # - On-Device Documentation, Subject Booklet & PDF 1.4 Synthesis: LabSheetDrawer.ts,
 #   cartridgeDocEngine.ts, microPdfWriter.ts, and bookletDocCompiler.ts synthesize A4 lab
 #   sheets, multi-cartridge Subject Booklets (with TOC & Teacher Answer Keys), and the
@@ -175,7 +180,7 @@ Parameters:
   - preset (string, required): Canonical cartridge ID (e.g., 'velocity', 'electric-circuits', 'kinetic-gas', 'pythagoras', 'altar-anatomy')
 
 Tool: list_ast_simulations
-Description: Retrieves the catalog of all 88 certified vector curriculum cartridges with subjects, key stages, and physical invariant descriptors.
+Description: Retrieves the catalog of all 89 certified vector curriculum cartridges with subjects, key stages, and physical invariant descriptors.
 Parameters:
   - subject (string, optional): Filter by subject area (e.g., 'Physics', 'Chemistry', 'Maths', 'RE')
 

@@ -720,30 +720,44 @@
   function _clearActiveHoverVars(apply = true) {
     this._lastHoverTargetEl = null;
     this._lastHoverCache = null;
-    if (!this._activeHoverVars || this._activeHoverVars.size === 0) return false;
     let changed = false;
-    this._activeHoverVars.forEach((leaveVal, varName) => {
-      if (this.engine && this.engine.vars && this.engine.vars[varName] !== leaveVal) {
-        this._writeEngineVar(varName, leaveVal);
-        changed = true;
-      }
-    });
-    this._activeHoverVars.clear();
+    if (this._activeHoverVars && this._activeHoverVars.size > 0) {
+      this._activeHoverVars.forEach((leaveVal, varName) => {
+        if (this.engine && this.engine.vars && this.engine.vars[varName] !== leaveVal) {
+          this._writeEngineVar(varName, leaveVal);
+          changed = true;
+        }
+      });
+      this._activeHoverVars.clear();
+    }
+    if (this._activeHoverActions && this._activeHoverActions.size > 0) {
+      this._activeHoverActions.forEach((prevScene, prevG) => {
+        if (prevG && prevG._hoverLeaveAction && typeof this._applyGesturePress === 'function') {
+          const leaveDesc = prevG._leaveDescriptor || (prevG._leaveDescriptor = Object.assign({}, prevG, { action: prevG._hoverLeaveAction }));
+          if (this._applyGesturePress(leaveDesc, null, prevScene || (this.engine && this.engine.scene))) {
+            changed = true;
+          }
+        }
+      });
+      this._activeHoverActions.clear();
+    }
     if (changed && apply && this.engine && typeof this.engine.applyBindings === 'function') {
       this.engine.applyBindings(this.engine.progress || 0, 0, false);
     }
     return changed;
   }
 
-  function _updateHoverStates(targetEl, scene) {
+  function _updateHoverStates(targetEl, scene, ev) {
     if (!this.engine || !this.engine.vars || !scene) return false;
     const cache = this._getSceneGestureCache(scene);
     const hoverGestures = cache.hover;
     if (!hoverGestures || hoverGestures.length === 0) return false;
-    if (targetEl === this._lastHoverTargetEl && cache === this._lastHoverCache) {
+    if (!cache.hasHoverAction && targetEl === this._lastHoverTargetEl && cache === this._lastHoverCache) {
       return false;
     }
     if (!this._activeHoverVars) this._activeHoverVars = new Map();
+    if (!this._activeHoverActions) this._activeHoverActions = new Map();
+    if (ev) this._lastPointerEvent = ev;
 
     const matchedG = this._hoverMatchedGestures || (this._hoverMatchedGestures = []);
     const matchedE = this._hoverMatchedEls || (this._hoverMatchedEls = []);
@@ -761,10 +775,15 @@
 
     const scratchMap = this._hoverScratchMap || (this._hoverScratchMap = new Map());
     const scratchValMap = this._hoverScratchValMap || (this._hoverScratchValMap = new Map());
+    const actionScratch = this._hoverActionScratch || (this._hoverActionScratch = new Set());
     scratchMap.clear();
     scratchValMap.clear();
+    actionScratch.clear();
+
+    let changed = false;
     for (let i = 0; i < matchedG.length; i++) {
-      const spec = matchedG[i]._hoverSpec;
+      const g = matchedG[i];
+      const spec = g._hoverSpec;
       if (spec) {
         scratchMap.set(spec.varName, spec);
         let enterVal = spec.enterVal;
@@ -774,9 +793,32 @@
         }
         scratchValMap.set(spec.varName, enterVal);
       }
+      if (g._hoverAction || g._hoverLeaveAction) {
+        actionScratch.add(g);
+        this._activeHoverActions.set(g, scene);
+        if (g._hoverAction && typeof this._applyGesturePress === 'function') {
+          if (this._applyGesturePress(g, matchedE[i], scene)) {
+            changed = true;
+          }
+        }
+      }
     }
 
-    let changed = false;
+    // Leave previously hovered action gestures that are no longer hovered
+    if (this._activeHoverActions.size > 0) {
+      this._activeHoverActions.forEach((prevScene, prevG) => {
+        if (!actionScratch.has(prevG)) {
+          this._activeHoverActions.delete(prevG);
+          if (prevG && prevG._hoverLeaveAction && typeof this._applyGesturePress === 'function') {
+            const leaveDesc = prevG._leaveDescriptor || (prevG._leaveDescriptor = Object.assign({}, prevG, { action: prevG._hoverLeaveAction }));
+            if (this._applyGesturePress(leaveDesc, null, prevScene || scene)) {
+              changed = true;
+            }
+          }
+        }
+      });
+    }
+
     // Leave previously hovered vars that are no longer hovered
     this._activeHoverVars.forEach((leaveVal, varName) => {
       if (!scratchMap.has(varName)) {
@@ -811,6 +853,46 @@
       this.engine.applyBindings(this.engine.progress || 0, 0, false);
     }
     return changed;
+  }
+
+  function handleContextMenu(e) {
+    if (!this.engine || !this.engine.scene) return;
+    if (this.isWhiteboardActive && this._isControlEnabled('whiteboard')) return;
+    const scene = this.engine.scene;
+    const cache = this._getSceneGestureCache(scene);
+    const ctxGestures = cache.context;
+    if (!ctxGestures || ctxGestures.length === 0) return;
+
+    const matchedG = this._pointerMatchedGestures || (this._pointerMatchedGestures = []);
+    const matchedE = this._pointerMatchedEls || (this._pointerMatchedEls = []);
+    matchedG.length = 0;
+    matchedE.length = 0;
+
+    for (let i = 0; i < ctxGestures.length; i++) {
+      const g = ctxGestures[i];
+      const hitEl = _matchGestureTarget(e && e.target, g);
+      if (!hitEl || _isNodeBlocked(this.stageSvg, hitEl)) continue;
+      matchedG.push(g);
+      matchedE.push(hitEl);
+    }
+    if (matchedG.length === 0) return;
+    _pruneOverlappingMatches(matchedG, matchedE);
+
+    if (e && typeof e.preventDefault === 'function') e.preventDefault();
+    this._lastPointerEvent = e;
+    if (e && typeof e.clientX === 'number' && typeof e.clientY === 'number') {
+      this._lastPointerSvgPt = this.screenToSvg(e.clientX, e.clientY);
+    }
+
+    let acted = false;
+    for (let i = 0; i < matchedG.length; i++) {
+      if (this._applyGesturePress(matchedG[i], matchedE[i], scene)) {
+        acted = true;
+      }
+    }
+    if (acted && typeof this.engine.applyBindings === 'function') {
+      this.engine.applyBindings(this.engine.progress || 0, 0, false);
+    }
   }
 
   function handlePointerLeave(e) {
@@ -1380,7 +1462,7 @@
 
     // Hover states run on DOM targets without needing an SVG CTM inverse matrix multiply
     if (this.engine && this.engine.scene) {
-      _updateHoverStates.call(this, e.target, this.engine.scene);
+      _updateHoverStates.call(this, e.target, this.engine.scene, latestEv);
     }
 
     const hoverAimNeedsPt = Boolean(
@@ -2240,6 +2322,7 @@
     handleKeyUp,
     handleWindowBlur,
     handlePointerLeave,
+    handleContextMenu,
     screenToSvg,
     enhanceSceneInteractivity,
     handlePointerDown,

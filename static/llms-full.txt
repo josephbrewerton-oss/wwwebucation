@@ -1,6 +1,6 @@
-# WWWebucation · Lumina Player & St Joseph's Curriculum Portal — Comprehensive LLM Architecture Dossier (llms-full.txt)
+# WWWebucation · Lumina Player ("Bring your media to life, your way.") — Comprehensive LLM Architecture Dossier (llms-full.txt)
 
-> **WWWebucation** hosts **Lumina** — a deterministic, 0-dependency, domain-agnostic `<35 KB` interactive vector cartridge player/runtime (v2.6.0, `@wwwebucation/lumina-player`) running via Native Web Standards (**Vite `^8.3.6`**, **TypeScript `^5.6.3`**, Zero React), Chrome Prompt API (Gemini Nano), WebLLM, and a separate Procedural 3D BSL/Makaton In-Vision Avatar (`<native-bsl-interpreter>`). **St Joseph's Curriculum Portal** is Reference Deployment #1 hosted on top of Lumina. The platform serves a dual-market architecture: perpetually free for schools, Catholic organisations, and developing nations (Track A Humanitarian Commons — AGPLv3 / OGL v3.0), and commercially licensed (Track B) as a white-label reskinnable offline training platform for any domain plus standalone decoupled **Lumina Vector Player / SWF Runtime** and **Procedural Sign-Language Avatar** SDKs, as well as Digital Signage (DOOH) and Interactive Kiosks.
+> **WWWebucation** hosts **Lumina Player** — *"Bring your media to life, your way."* — a deterministic, 0-dependency, domain-agnostic `<35 KB` interactive vector cartridge player/runtime (v2.6.0, `@wwwebucation/lumina-player`) running via Native Web Standards (**Vite `^8.3.6`**, **TypeScript `^5.6.3`**, Zero React), Chrome Prompt API (Gemini Nano), WebLLM, and a separate Procedural 3D BSL/Makaton In-Vision Avatar (`<native-bsl-interpreter>`). This live demo site showcases Lumina Player running **St Joseph's Curriculum Portal** (89 compiled UK National Curriculum & Catholic Sanctuary cartridges) as a reference educational sample set. The platform serves a dual-market architecture: perpetually free for schools, Catholic organisations, and developing nations (Track A Humanitarian Commons — AGPLv3 / OGL v3.0), and commercially licensed (Track B) as a white-label reskinnable offline training platform for any domain plus standalone decoupled **Lumina Vector Player / SWF Runtime** and **Procedural Sign-Language Avatar** SDKs, as well as Digital Signage (DOOH) and Interactive Kiosks.
 
 ---
 
@@ -42,7 +42,7 @@
 - `/child-safety` : Safeguarding and on-device student safety standards.
 
 ### Machine-Readable Endpoints & Manifests
-- `/docs/lumina-architecture.ast` : Interactive 4-chapter Show & Tell architectural paper (`:type "Slide"` hybrid SVG+AST) viewable directly at `/player?preset=lumina-architecture`.
+- `/docs/lumina-architecture.ast` : Interactive 5-chapter Show & Tell architectural paper (`:type "Slide"` hybrid SVG+AST) viewable directly at `/player?preset=lumina-architecture`.
 - `/llms.txt` : Concise machine-readable context file following the llms.txt standard.
 - `/llms-full.txt` : Comprehensive full-system briefing file for large-context models.
 - `/agents.txt` : Directory of autonomous web agent capabilities, tools, and W3C WebMCP definitions.
@@ -52,7 +52,7 @@
 - `/sitemap.ast` : S-Expression sitemap indexing self-mounting cartridges.
 - `/manifests/catalog.json` : Master curriculum catalogue indexing subjects, units, and learning objectives.
 - `/manifests/rag-index.json` : Pre-indexed semantic embeddings for offline retrieval-augmented generation.
-- `/player/scenes.manifest.json` : Index of all 88 compiled production vector simulation & storybook cartridges (v2.6.0).
+- `/player/scenes.manifest.json` : Index of all 89 compiled production vector simulation, map & storybook cartridges (v2.6.0).
 - `/player/scenes-config.json` : Timeline keyframes, multilingual subtitles (EN/ES/FR/LA/DE/IT), and pause checkpoints.
 - `/player/schema/ast-scene.schema.json` : Formal JSON Schema defining scene graph structure.
 - `/nano-map.ast` : Compact curriculum domain schema parsed by `sexprParser.ts`.
@@ -114,7 +114,7 @@ The Lumina Vector Engine (`static/player/ast-engine.js` and `@wwwebucation/lumin
 - **Legacy HUD Auto-Discovery (`setupSimParametersHud`)**: For historical or bare numerical cartridges without explicit `(ui:controls ...)`, the engine falls back to auto-discovering numeric `:vars` and mounting parameter sliders automatically.
 
 ### 4.3. Declarative Site Gesture VM & Skill Registry (`site-gestures.js` + `player-gestures.ast`)
-- **Zero-Hardcoding VM Guarantee**: `ast-engine.js`, `site-gestures.js`, and `player-gestures.ast` contain **zero hardcoded scene IDs or cartridge element selectors**. Every input mapping (`:draggable`, `:aimable`, `:drop-zone`, `:clickable`, `:holdable`, `:hoverable`, `:key`, `:trackball`, `:rotatable`) and expression predicate (`:if`, `:val-expr`, `:tone-expr`, `:speak-expr`, `:speak-rate-var`) runs generically from the active `.ast` / `.astb` cartridge.
+- **100% Declarative, Zero-Hardcoding VM Guarantee**: `ast-engine.js`, `site-gestures*.js`, `player-gestures.ast`, and `ast-arcade-runtime.js` contain **zero direct DOM `addEventListener` calls inside widget/arcade runtimes** and **zero hardcoded scene IDs or cartridge element selectors**. Every input mapping (`:draggable`, `:aimable`, `:drop-zone`, `:clickable`, `:holdable`, `:hoverable` with `:hover-var` or continuous `:action`/`:leave-action`, `:on-context`, `:key`, `:trackball`, `:rotatable`) and expression predicate (`:if`, `:val-expr`, `:tone-expr`, `:speak-expr`, `:speak-rate-var`) runs generically from the active `.ast` / `.astb` cartridge and its `:use-skill` bundles (including `interactive-map`, `electronic-lab`, `brick-builder`, `storybook-reader`, `slide-deck`, `hotspot-diagram`, `scenario-quiz`, `crossword-puzzle`, and `drag-match`).
 - **Practical Scenario Gestures (`:aimable` & `:drop-zone`)**:
   - `:aimable` provides pivot-to-pointer aiming (`:cx`/`:cy`, `:angle-var`, `:dist-var`, `:angle-offset`, `:min`/`:max` clamping, `:hold-var`/`:release-val` press-to-activate, `:target-min`/`:target-max` + `:in-zone-var` target window detection, `:sweep-var`/`:sweep-rate` continuous back-and-forth coverage 0..100, `:stage-aim`, `:track-hover`, `:no-transform`).
   - `:drop-zone` (standalone or attached to `:draggable`) provides snap-to-target matching (`:drop-zone`/`:zones`, `:snap`, `:snap-radius`, `:return-on-miss`, `:hover-zone-var`, `:drop-var`, `:drop-val`, `:zone-attr`, `:miss-var`, `:miss-delta`, `:drop-tone`, `:miss-tone`).
@@ -246,7 +246,7 @@ The portal includes both an HTML5 simulation distillation bridge (`ast-phet-brid
 
 ---
 
-## 10. Complete Production Curriculum Cartridge Catalog (88 Cartridges)
+## 10. Complete Production Curriculum Cartridge Catalog (89 Cartridges)
 
 ### 10.0. Zero-Bloat On-Device Documentation, Subject Booklet & PDF 1.4 Engine
 - **0 KB Static PDFs / 0 KB Initial Boot Cost**: Every cartridge doubles as a printable A4 handout source (`src/utils/cartridgeDocEngine.ts`, `src/utils/microPdfWriter.ts`, `src/utils/bookletDocCompiler.ts`, `src/components/player/LabSheetDrawer.ts` — strictly lazy-loaded on click). Supports native `@media print` vector PDF, 1-click pure-TypeScript PDF 1.4 downloads using Standard 14 Type1 fonts (0 KB embedded fonts), multi-cartridge Subject Booklets with Table of Contents & consolidated Teacher Answer Keys, a 5-chapter `lumina-architecture.ast` Technical Dossier, and 45-language on-device translation (`self.Translator` + offline lexicons with `translate="no"` technical token protection).
@@ -263,7 +263,7 @@ The portal includes both an HTML5 simulation distillation bridge (`ast-phet-brid
 9. **Maths Fishing: Number Bonds to 10/20 (`math-fishing`)**: KS1. Gamified number bond rods, hook physics, and complementary addition calculations.
 
 ### 10.2. Physics, Electronics, Chemistry & Space Sciences
-10. **150-in-1 Electronic Project Lab (`electronic-project-lab`)**: KS2/KS3/KS4/D&T. Authentic walnut-cabinet springboard workbench with 40 numbered brass springs, 10 DC/AC/Radio/Digital circuits, Union-Find net topology solver, universal 8-pin ZIF DIP IC socket with 6 swappable classic ICs (`NE555`, `CD4017`, `LM386`, `LM741`, `74HC00`, `74HC74`), and an interactive clickable `WIRING SEQ` checklist strip.
+10. **150-in-1 Electronic Project Lab (`electronic-project-lab`)**: KS2/KS3/KS4/D&T. Authentic walnut-cabinet springboard workbench with 36 numbered brass springs, unified real-time 14-pass Gauss-Seidel nodal + Backward-Euler transient 100 µF capacitor solver across 10 guided DC/AC/Radio/Digital circuits and Project #11 Freeform Bench Sandbox (6 1-tap starter recipes including `Cap Fade`), tactile elastic spring flex/rebound, live hover multimeter voltage probe + same-net cyan highlight, Backspace undo, KCL per-wire current animation, rolling DC-coupled CRT oscilloscope, universal 8-pin ZIF DIP IC socket with 6 swappable classic ICs (`NE555`, `CD4017`, `LM386`, `LM741`, `74HC00`, `74HC86`), and interactive clickable `WIRING SEQ` checklist strip.
 11. **Kinetic Gas Theory & Boyle's Law (`kinetic-gas`)**: KS3/KS4. Kinetic molecular theory, Boyle's Law ($PV = \text{constant}$), Gay-Lussac's Law, wall impulse pressure gauge, and phase changes.
 12. **Electrical Circuits Lab & Ohm's Law (`electric-circuits`)**: KS3. Interactive knife switches, Ohm's law ($V = IR$), series/parallel branches, and live ammeter/voltmeter readouts.
 13. **Bohr Atomic Structure & Electron Shells (`atom`)**: KS3. 2,8,8 orbital electron configurations, atomic number vs mass, and 3D shell inclination tilt.
@@ -331,9 +331,10 @@ The portal includes both an HTML5 simulation distillation bridge (`ast-phet-brid
 60. **Decodable Book 4: The Frog on a Log (`reader-frog-log`)**: Level 4 · Consonant Blends. Illustrated blend-focused decodable storybook.
 61. **Decodable Book 5: The Cake by the Lake (`reader-cake-lake`)**: Level 5 · Split Digraphs & Alternatives. Interactive split-digraph storybook reader.
 
-### 10.9. Reference Science Models & Oak Data-Driven Curriculum Cartridges
-62–66. **Reference Science Models**: `phet-acid-base` (Acid-Base Titration Lab), `phet-balancing-chemical` (Balancing Chemical Equations), `phet-faraday` (Faraday's Electromagnetic Induction), `phet-ohms-law` (Ohm's Law Circuit Lab), `phet-pendulum` (Pendulum Harmonic Lab).
-70–88. **Oak National Academy Data Cartridges, Companion Labs & Template Modules**: `oak-data-algorithms-sequencing`, `oak-data-angles-triangles`, `oak-data-cell-biology`, `oak-data-electric-circuits`, `oak-data-fractions-decimals`, `oak-data-phonics-screening`, `oak-data-re-nicene-creed`, `oak-data-re-sacraments`, `oak-data-seasonal-changes`, `oak-data-spanish-foundations`, `oak-data-states-of-matter`, `breadboard-components`, `science-crossword`, `cell-diagram-lab`, plus additional compiled subject modules (all 88 indexed in `/player/scenes.manifest.json`).
+### 10.9. Geography Atlases, Reference Science Models & Oak Data-Driven Curriculum Cartridges
+62. **Interactive Map of Europe (`europe-map`)**: KS2/KS3/GCSE Geography. Powered by the reusable `interactive-map` skill: 45 sovereign European countries + 5 microstate pins, 4 thematic layers (Sub-Regions, Political Blocs, Population Scale, Area Scale), focus zoom, TTS/BSL narration, and a 10-country Find/Capitals quiz.
+63–67. **Reference Science Models**: `phet-acid-base` (Acid-Base Titration Lab), `phet-balancing-chemical` (Balancing Chemical Equations), `phet-faraday` (Faraday's Electromagnetic Induction), `phet-ohms-law` (Ohm's Law Circuit Lab), `phet-pendulum` (Pendulum Harmonic Lab).
+68–89. **Oak National Academy Data Cartridges, Companion Labs & Template Modules**: `oak-data-algorithms-sequencing`, `oak-data-angles-triangles`, `oak-data-cell-biology`, `oak-data-electric-circuits`, `oak-data-fractions-decimals`, `oak-data-phonics-screening`, `oak-data-re-nicene-creed`, `oak-data-re-sacraments`, `oak-data-seasonal-changes`, `oak-data-spanish-foundations`, `oak-data-states-of-matter`, `breadboard-components`, `science-crossword`, `cell-diagram-lab`, plus additional compiled subject modules (all 89 indexed in `/player/scenes.manifest.json`).
 
 ---
 
@@ -389,7 +390,7 @@ In accordance with the emerging W3C Web Machine Learning Community Group standar
 1. `catholic_catechism_search` (Read-Only): Query Roman Rite liturgical definitions, Holy Water (Aqua Benedicta) and Asperges, Thurifer (Thuriferarius) & Incensations, High Altar mensa and relics, Holy Oils, and Sanctuary pilgrim stations.
 2. `navigate_portal` (Consequential): Seamless client-side viewport navigation (`/catholic-life`, `/practice-lab`, `/cartridges`, `/curriculum`, `/jotter`) and tab selection via the native micro-router (`src/router.ts`).
 3. `launch_simulation` (Consequential): Programmatically open and render any interactive AST vector cartridge or synchronized educational film on the stage with autoPlay.
-4. `list_ast_simulations` (Read-Only): Enumerate all 88 compiled vector cartridges across the four archetypes (`Sim`, `Slide`, `App`, `Film`) with learning invariants, subjects, video backdrops, and runtimes.
+4. `list_ast_simulations` (Read-Only): Enumerate all 89 compiled vector cartridges across the four archetypes (`Sim`, `Slide`, `App`, `Film`) with learning invariants, subjects, video backdrops, and runtimes.
 5. `get_learner_status` (Read-Only): Anonymously inspect local on-device pupil mastery (stars earned, active key stage) strictly without cloud egress.
 
 ---

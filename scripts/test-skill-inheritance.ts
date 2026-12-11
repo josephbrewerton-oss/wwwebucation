@@ -75,6 +75,18 @@ function createHeadlessPlayer(
             const reqClasses = part.split('.').filter(Boolean);
             return reqClasses.length > 0 && reqClasses.every((c) => clsList.includes(c));
           }
+          if (part.includes('[')) {
+            const attrRe = /\[([^\]=]+)(?:="([^"]*)")?\]/g;
+            let m: RegExpExecArray | null;
+            let count = 0;
+            while ((m = attrRe.exec(part)) !== null) {
+              count++;
+              const k = m[1].trim();
+              if (!attrs.has(k)) return false;
+              if (m[2] !== undefined && attrs.get(k) !== m[2]) return false;
+            }
+            return count > 0;
+          }
           return false;
         });
       },
@@ -98,6 +110,19 @@ function createHeadlessPlayer(
         if (sel === '*') return [...this.children];
         return this.children.filter((c: any) => typeof c.matches === 'function' && c.matches(sel));
       },
+      appendChild(c: any) {
+        if (c && typeof c === 'object') {
+          c.parentNode = this;
+          this.children.push(c);
+        }
+        return c;
+      },
+      removeChild(c: any) {
+        const idx = this.children.indexOf(c);
+        if (idx >= 0) this.children.splice(idx, 1);
+        return c;
+      },
+      get firstChild() { return this.children[0] || null; },
       getBoundingClientRect() { return { left: 0, top: 0, width: 40, height: 40 }; },
     };
     mockNodes.set(id, node);
@@ -107,15 +132,68 @@ function createHeadlessPlayer(
   let postMountDomAllocs = 0;
   const makeStubEl = (tag: string) => {
     if (mounted) postMountDomAllocs++;
-    return {
+    const el: any = {
       tagName: String(tag || 'DIV').toUpperCase(),
+      id: '',
       style: {},
+      parentNode: null,
+      children: [] as any[],
       attrs: new Map<string, string>(),
-      setAttribute(k: string, v: any) { this.attrs.set(k, String(v)); },
+      setAttribute(k: string, v: any) {
+        const sv = String(v);
+        this.attrs.set(k, sv);
+        if (k === 'id') this.id = sv;
+      },
       getAttribute(k: string) { return this.attrs.get(k) ?? null; },
       removeAttribute(k: string) { this.attrs.delete(k); },
       hasAttribute(k: string) { return this.attrs.has(k); },
-      appendChild(c: any) { return c; },
+      matches(sel: string) {
+        if (!sel) return false;
+        const clsList = String(this.attrs.get('class') || '').split(/\s+/).filter(Boolean);
+        return sel.split(',').some((rawPart) => {
+          const part = rawPart.trim();
+          if (!part) return false;
+          if (this.id && part === `#${this.id}`) return true;
+          if (part.startsWith('.')) {
+            const reqClasses = part.split('.').filter(Boolean);
+            return reqClasses.length > 0 && reqClasses.every((c) => clsList.includes(c));
+          }
+          if (part.includes('[')) {
+            const attrRe = /\[([^\]=]+)(?:="([^"]*)")?\]/g;
+            let m: RegExpExecArray | null;
+            let count = 0;
+            while ((m = attrRe.exec(part)) !== null) {
+              count++;
+              const k = m[1].trim();
+              if (!this.attrs.has(k)) return false;
+              if (m[2] !== undefined && this.attrs.get(k) !== m[2]) return false;
+            }
+            return count > 0;
+          }
+          return false;
+        });
+      },
+      closest(sel: string) {
+        let cur: any = this;
+        while (cur) {
+          if (typeof cur.matches === 'function' && cur.matches(sel)) return cur;
+          cur = cur.parentNode;
+        }
+        return null;
+      },
+      appendChild(c: any) {
+        if (c && typeof c === 'object') {
+          c.parentNode = this;
+          this.children.push(c);
+        }
+        return c;
+      },
+      removeChild(c: any) {
+        const idx = this.children.indexOf(c);
+        if (idx >= 0) this.children.splice(idx, 1);
+        return c;
+      },
+      get firstChild() { return this.children[0] || null; },
       remove() {},
       pause() {},
       play() { return Promise.resolve(); },
@@ -123,6 +201,7 @@ function createHeadlessPlayer(
       addEventListener() {},
       removeEventListener() {},
     };
+    return el;
   };
 
   const container: any = {
@@ -160,8 +239,11 @@ function createHeadlessPlayer(
     insertBefore(c: any) { return c; },
     removeChild(c: any) { return c; },
     contains(other: any) {
-      if (!other) return false;
-      if (other === container) return true;
+      let cur = other;
+      while (cur) {
+        if (cur === container) return true;
+        cur = cur.parentNode;
+      }
       for (const n of mockNodes.values()) {
         if (n === other) return true;
       }
@@ -2213,7 +2295,124 @@ console.log('\n27. Testing 150-in-1 Electronic Project Lab Real Circuit Physics 
   }
 }
 
+// =============================================================================
+// 28. Pure Declarative Gesture VM Audit: Zero Direct Listeners in Arcade Runtime
+// =============================================================================
+console.log('\n28. Pure Declarative Gesture VM (Custom Map Viewport, TileGrid & BrickBuilder):');
+{
+  const arcadeSrc = fs.readFileSync(path.resolve(process.cwd(), 'static/player/ast-arcade-runtime.js'), 'utf-8');
+  assert(
+    !arcadeSrc.includes('addEventListener(') && !arcadeSrc.includes('removeEventListener('),
+    'static/player/ast-arcade-runtime.js contains 0 direct addEventListener/removeEventListener calls'
+  );
+
+  // 28a. interactive-map honors custom :viewport-target, :region-target, :pin-target
+  const customMapAst = `
+    (:scene :id "test-custom-atlas" :title "Custom Atlas" :duration 0 :type "App"
+      (:use-skill "interactive-map"
+        :region-target ".atlas-region"
+        :pin-target ".atlas-pin"
+        :viewport-target "#atlas-vp"
+        :quiz-count 2)
+      (:vars)
+      (:bindings)
+      (:gestures))
+  `;
+  const customMapSvg = `
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 480">
+      <g id="atlas-vp" data-base-tx="10" data-base-ty="20" data-base-scale="0.5" data-box-cx="250" data-box-cy="240" data-map-cx="500" data-map-cy="350">
+        <path id="reg-aa" class="atlas-region" data-code="AA" data-name="Atlantis" data-capital="Poseidia" data-group="West" data-cx="400" data-cy="300" data-color-0="#3b82f6" />
+        <circle id="pin-bb" class="atlas-pin" data-for="AA" data-name="Atlantis Pin" cx="400" cy="300" r="6" />
+      </g>
+      <g id="btn-map-zoom-in"></g>
+    </svg>
+  `;
+  const mapRt = createHeadlessPlayer(customMapAst, customMapSvg);
+  mapRt.pointerDown('reg-aa');
+  assert(
+    mapRt.engine.vars.mapSelectedName === 'Atlantis' && Number(mapRt.engine.vars.mapTotalCount) === 1,
+    `interactive-map honors custom :region-target ".atlas-region" (selected="${mapRt.engine.vars.mapSelectedName}")`
+  );
+  mapRt.pointerDown('btn-map-zoom-in');
+  const vpTransform = mapRt.mockNodes.get('atlas-vp')?.getAttribute('transform') || '';
+  assert(
+    Number(mapRt.engine.vars.mapZoom) > 1.0 && vpTransform.includes('scale('),
+    `interactive-map honors custom :viewport-target "#atlas-vp" on zoom (transform="${vpTransform}")`
+  );
+
+  // 28b. ASTTileGrid interactive cells route clicks through declarative grid-toggle gesture
+  const gridAst = `
+    (:scene :id "test-tile-grid" :title "Tile Grid" :duration 0 :type "App"
+      (:grid :id "life" :target "#grid-root" :cols 3 :rows 3 :cell-w 20 :cell-h 20 :interactive true)
+      (:vars)
+      (:bindings)
+      (:gestures))
+  `;
+  const gridSvg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 480"><g id="grid-root"></g></svg>`;
+  const gridRt = createHeadlessPlayer(gridAst, gridSvg, { loadArcade: true });
+  const gridObj = gridRt.engine.arcade?.grids?.get('life');
+  const gridRoot = gridRt.mockNodes.get('grid-root');
+  const cell11 = gridObj?.nodes?.[1 * 3 + 1] || gridRoot?.children?.find((c: any) => c.getAttribute('data-col') === '1' && c.getAttribute('data-row') === '1');
+  assert(Boolean(gridObj && cell11), `ASTTileGrid mounts interactive SVG cells without direct listeners (grid=${Boolean(gridObj)}, nodes=${gridObj?.nodes?.length || 0})`);
+  if (gridObj && cell11) {
+    assert(gridObj.getCell(1, 1) === 0, 'ASTTileGrid cell (1,1) starts at state 0');
+    gridRt.gestures.handlePointerDown({
+      target: cell11,
+      button: 0,
+      clientX: 30,
+      clientY: 30,
+      pointerId: 1,
+      preventDefault() {},
+      stopPropagation() {},
+    });
+    assert(gridObj.getCell(1, 1) === 1, 'ASTTileGrid cell (1,1) toggles to 1 via declarative site-gestures grid-toggle');
+  }
+
+  // 28c. ASTBrickBuilder hover, leave & contextmenu route through declarative site-gestures
+  const brickAst = fs.readFileSync(path.resolve(process.cwd(), 'static/cartridges/modular-bricks.ast'), 'utf-8');
+  const brickSvg = fs.readFileSync(path.resolve(process.cwd(), 'static/cartridges/modular-bricks.svg'), 'utf-8');
+  const brickRt = createHeadlessPlayer(brickAst, brickSvg, { loadArcade: true });
+  const bb = brickRt.engine.arcade?.getBrickBuilder?.('brick_studio');
+  const bbRoot = brickRt.mockNodes.get('brick-builder-root');
+  assert(Boolean(bb && bbRoot && bb.bricks.length > 0), `ASTBrickBuilder mounts canonical modular-bricks preset via declarative skill (bricks=${bb?.bricks?.length || 0})`);
+  if (bb && bbRoot) {
+    // Provide identity screen CTM on targetGroup for headless coordinate conversion
+    bbRoot.getScreenCTM = () => ({ a: 1, b: 0, c: 0, d: 1, e: 0, f: 0, inverse() { return { a: 1, b: 0, c: 0, d: 1, e: 0, f: 0 }; } });
+    // Hover over hit surface at baseplate center (originX, originY) triggers declarative brick-hover
+    brickRt.gestures.handlePointerMove({
+      target: bb._hitSurface || bbRoot,
+      clientX: bb.originX,
+      clientY: bb.originY,
+      pointerId: 1,
+    });
+    assert(bb.hoverCell !== null, 'ASTBrickBuilder updates ghost hoverCell via declarative :hoverable brick-hover');
+    // Leaving stage triggers declarative brick-leave
+    brickRt.gestures.handlePointerLeave({ pointerId: 1 });
+    assert(bb.hoverCell === null, 'ASTBrickBuilder clears ghost hoverCell via declarative :leave-action brick-leave');
+    // Context menu on empty surface rotates piece; context menu on brick removes it
+    const rotBefore = bb.pieceRot;
+    let prevented = false;
+    brickRt.gestures.handleContextMenu({
+      target: bb._hitSurface || bbRoot,
+      clientX: bb.originX,
+      clientY: bb.originY,
+      preventDefault() { prevented = true; },
+    });
+    assert(prevented && bb.pieceRot !== rotBefore, 'ASTBrickBuilder right-click on baseplate rotates piece via declarative :on-context brick-context');
+    const countBefore = bb.bricks.length;
+    const firstBrickNode = bb._bricksGroup?.children?.[0];
+    brickRt.gestures.handleContextMenu({
+      target: firstBrickNode || bbRoot,
+      clientX: bb.originX,
+      clientY: bb.originY,
+      preventDefault() {},
+    });
+    assert(bb.bricks.length === countBefore - 1, 'ASTBrickBuilder right-click on placed brick removes it via declarative :on-context brick-context');
+  }
+}
+
 console.log('\n=============================================================');
 console.log(`Results: ${passed} passed, ${failed} failed.`);
 console.log('=============================================================\n');
 if (failed > 0) process.exit(1);
+

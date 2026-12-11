@@ -644,27 +644,27 @@
       (:gestures
         (:hoverable :target "{{regionTarget}}" :hover-var "mapHoverName" :from-attr "data-name" :leave-val "")
         (:hoverable :target "{{pinTarget}}"    :hover-var "mapHoverName" :from-attr "data-name" :leave-val "")
-        (:clickable :target "{{regionTarget}}" :action "map-select" :hold false)
-        (:clickable :target "{{pinTarget}}"    :action "map-select" :hold false)
-        (:clickable :target "#btn-mode-explore" :action "map-mode" :val 0 :tone "440" :hold false)
-        (:clickable :target "#btn-mode-quiz"    :action "map-mode" :val 1 :count "{{quizCount}}" :tone "523.25" :hold false)
-        (:clickable :target ".map-layer-btn"    :action "map-layer" :attr "data-layer" :tone "493.88" :hold false)
-        (:clickable :target "#btn-map-zoom-in"  :action "map-zoom" :delta 0.35 :tone "587.33" :hold false)
-        (:clickable :target "#btn-map-zoom-out" :action "map-zoom" :delta -0.35 :tone "392" :hold false)
-        (:clickable :target "#btn-map-zoom-rst" :action "map-zoom" :val 1.0 :tone "440" :hold false)
+        (:clickable :target "{{regionTarget}}" :action "map-select" :region-target "{{regionTarget}}" :pin-target "{{pinTarget}}" :viewport-target "{{viewportTarget}}" :hold false)
+        (:clickable :target "{{pinTarget}}"    :action "map-select" :region-target "{{regionTarget}}" :pin-target "{{pinTarget}}" :viewport-target "{{viewportTarget}}" :hold false)
+        (:clickable :target "#btn-mode-explore" :action "map-mode" :val 0 :region-target "{{regionTarget}}" :pin-target "{{pinTarget}}" :viewport-target "{{viewportTarget}}" :tone "440" :hold false)
+        (:clickable :target "#btn-mode-quiz"    :action "map-mode" :val 1 :count "{{quizCount}}" :region-target "{{regionTarget}}" :pin-target "{{pinTarget}}" :viewport-target "{{viewportTarget}}" :tone "523.25" :hold false)
+        (:clickable :target ".map-layer-btn"    :action "map-layer" :attr "data-layer" :region-target "{{regionTarget}}" :pin-target "{{pinTarget}}" :viewport-target "{{viewportTarget}}" :tone "493.88" :hold false)
+        (:clickable :target "#btn-map-zoom-in"  :action "map-zoom" :delta 0.35 :viewport-target "{{viewportTarget}}" :tone "587.33" :hold false)
+        (:clickable :target "#btn-map-zoom-out" :action "map-zoom" :delta -0.35 :viewport-target "{{viewportTarget}}" :tone "392" :hold false)
+        (:clickable :target "#btn-map-zoom-rst" :action "map-zoom" :val 1.0 :viewport-target "{{viewportTarget}}" :tone "440" :hold false)
         (:clickable :target "#btn-map-speak"    :action "map-speak" :tone "523.25,659.25" :hold false)
         (:clickable :target "#btn-quiz-speak"   :action "map-speak" :tone "523.25,659.25" :hold false)
         (:clickable :target "#btn-quiz-style"   :action "map-quiz-style" :tone "493.88" :hold false)
         (:clickable :target "#btn-quiz-hint"    :action "map-quiz-hint" :tone "440" :hold false)
         (:clickable :target "#btn-quiz-next"    :action "map-quiz-next" :tone "392" :hold false)
         (:clickable :target "#btn-quiz-restart" :action "map-quiz-restart" :count "{{quizCount}}" :tone "523.25" :hold false)
-        (:key :code "ArrowRight" :action "map-cycle" :delta 1 :hold false)
-        (:key :code "ArrowLeft"  :action "map-cycle" :delta -1 :hold false)
+        (:key :code "ArrowRight" :action "map-cycle" :delta 1 :region-target "{{regionTarget}}" :pin-target "{{pinTarget}}" :viewport-target "{{viewportTarget}}" :hold false)
+        (:key :code "ArrowLeft"  :action "map-cycle" :delta -1 :region-target "{{regionTarget}}" :pin-target "{{pinTarget}}" :viewport-target "{{viewportTarget}}" :hold false)
         (:key :code "KeyR"       :action "map-speak" :hold false)
         (:key :code "KeyH"       :action "map-quiz-hint" :hold false)
-        (:key :code "Equal"      :action "map-zoom" :delta 0.35 :hold false)
-        (:key :code "Minus"      :action "map-zoom" :delta -0.35 :hold false)
-        (:key :code "Digit0"     :action "map-zoom" :val 1.0 :hold false))))`;
+        (:key :code "Equal"      :action "map-zoom" :delta 0.35 :viewport-target "{{viewportTarget}}" :hold false)
+        (:key :code "Minus"      :action "map-zoom" :delta -0.35 :viewport-target "{{viewportTarget}}" :hold false)
+        (:key :code "Digit0"     :action "map-zoom" :val 1.0 :viewport-target "{{viewportTarget}}" :hold false))))`;
 
   // Resolve script base URL at load time so player-gestures.ast can be fetched reliably
   const PROFILE_SCRIPT_BASE_URL = (() => {
@@ -2048,6 +2048,8 @@
       norm.type = 'key';
     } else if (norm.type === 'on-hover') {
       norm.type = 'hoverable';
+    } else if (norm.type === 'on-context' || norm.type === 'contextmenu') {
+      norm.type = 'contextmenu';
     }
     if (norm.action === 'set-var') {
       if (!norm.setVar && norm.var) norm.setVar = norm.var;
@@ -2076,6 +2078,10 @@
     if (norm.hitTarget === undefined && norm['hit-target'] !== undefined) norm.hitTarget = norm['hit-target'];
     if (norm.stateButton === undefined && norm['state-button'] !== undefined) norm.stateButton = norm['state-button'];
     if (norm.leaveVal === undefined && norm['leave-val'] !== undefined) norm.leaveVal = norm['leave-val'];
+    if (norm.leaveAction === undefined && norm['leave-action'] !== undefined) norm.leaveAction = norm['leave-action'];
+    if (norm.viewportTarget === undefined && norm['viewport-target'] !== undefined) norm.viewportTarget = norm['viewport-target'];
+    if (norm.regionTarget === undefined && norm['region-target'] !== undefined) norm.regionTarget = norm['region-target'];
+    if (norm.pinTarget === undefined && norm['pin-target'] !== undefined) norm.pinTarget = norm['pin-target'];
     if (norm.hoverTone === undefined && norm['hover-tone'] !== undefined) norm.hoverTone = norm['hover-tone'];
     if (norm.releaseVal === undefined && norm['release-val'] !== undefined) norm.releaseVal = norm['release-val'];
     if (norm.onVal === undefined && norm['on-val'] !== undefined) norm.onVal = norm['on-val'];
@@ -2208,6 +2214,8 @@
     keysWildcard: Object.freeze([]),
     pointer: Object.freeze([]),
     hover: Object.freeze([]),
+    hasHoverAction: false,
+    context: Object.freeze([]),
     trackball: Object.freeze([]),
     aimable: Object.freeze([]),
     dropZones: Object.freeze([])
@@ -2311,6 +2319,8 @@
     const keysWildcard = [];
     const pointer = [];
     const hover = [];
+    let hasHoverAction = false;
+    const context = [];
     const trackball = [];
     const aimable = [];
     const dropZones = [];
@@ -2355,6 +2365,8 @@
         }
       } else if ((g.type === 'clickable' || g.type === 'holdable') && g.target) {
         pointer.push(g);
+      } else if (g.type === 'contextmenu' && g.target) {
+        context.push(g);
       } else if (g.type === 'trackball' && g.target) {
         trackball.push(g);
       } else if (g.type === 'aimable' && g.target) {
@@ -2364,6 +2376,7 @@
       }
 
       const hv = g.type === 'hoverable' ? (g.hoverVar || g.var || g.setVar) : g.hoverVar;
+      let addedToHover = false;
       if (hv && g.target) {
         const rawTone = g.hoverTone || (g.type === 'hoverable' ? g.tone : null);
         const parsedTone = rawTone !== null && rawTone !== undefined && rawTone !== '' ? parseFloat(String(rawTone)) : NaN;
@@ -2375,6 +2388,13 @@
           toneHz: Number.isNaN(parsedTone) ? 0 : parsedTone
         };
         hover.push(g);
+        addedToHover = true;
+      }
+      if (g.type === 'hoverable' && g.target && (g.action || g.leaveAction)) {
+        g._hoverAction = g.action || null;
+        g._hoverLeaveAction = g.leaveAction || null;
+        hasHoverAction = true;
+        if (!addedToHover) hover.push(g);
       }
     }
 
@@ -2394,6 +2414,8 @@
       keysWildcard,
       pointer,
       hover,
+      hasHoverAction,
+      context,
       trackball,
       aimable,
       dropZones
