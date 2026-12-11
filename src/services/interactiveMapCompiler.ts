@@ -586,7 +586,11 @@ function sanitizeSvgMarkup(rawSvg: string): {
   // Strip XML prolog, DOCTYPE, comments
   s = s.replace(/<\?xml[\s\S]*?\?>/gi, '');
   s = s.replace(/<!DOCTYPE[\s\S]*?>/gi, '');
-  s = s.replace(/<!--[\s\S]*?-->/g, '');
+  let prevComments: string;
+  do {
+    prevComments = s;
+    s = s.replace(/<!--[\s\S]*?-->/g, '');
+  } while (s !== prevComments);
 
   // Strip dangerous block and self tags repeatedly until stable
   const blockDangerous = /<(script|foreignObject|iframe|object|embed|audio|video)\b[^>]*>[\s\S]*?<\/\1>/gi;
