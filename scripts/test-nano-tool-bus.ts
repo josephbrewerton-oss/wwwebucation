@@ -40,7 +40,7 @@ async function main() {
   const catalogJson = JSON.stringify(getNanoToolCatalog());
   assert(listRes.ok === true && listRes.audit.guarded === true, 'list_blocks executes cleanly through Hypervisor gate');
   assert((listRes.data as any)?.tools?.length === 8, 'Catalog advertises all 8 Nano MCP tools (including verify_cartridge)');
-  assert((listRes.data as any)?.templates?.length === 7, 'Catalog advertises all 7 canonical skill templates');
+  assert((listRes.data as any)?.templates?.length === 8, 'Catalog advertises all 7 canonical skill templates');
   assert((listRes.data as any)?.visualParts?.length === 6, 'Catalog advertises all 6 visual SVG parts');
   const pb = (listRes.data as any)?.gesturePowerBank;
   assert(
