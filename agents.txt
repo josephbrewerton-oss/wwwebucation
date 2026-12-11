@@ -5,7 +5,7 @@
 
 Agent-Version: 2.2.0
 Organization: WWWebucation (Lumina Player Live Demo Site; St Joseph's Curriculum Portal 89-Module Educational Sample Set)
-Licensing: Dual-Market (Track A: Open Humanitarian AGPLv3/OGLv3; Track B: White-Label Reskinnable Platform + Standalone Decoupled Lumina Player & Sign-Language Avatar SDKs)
+Licensing: Layered Dual-Market (Engine & SDKs: AGPLv3 / Track B Commercial; .ast/.astb Spec, Schemas & Starter Templates: MIT; User-Authored Cartridges: 100% Author-Owned Content Exception; Bundled 89-Module Sample Library: CC-BY-SA 4.0 / Commercial + OGL v3.0)
 Data-Protection: UK GDPR Art. 25, KCSIE, CAADCA/SOPIPA & DPDP Sec 5(3) Compliant (0% Cloud Egress)
 
 # -----------------------------------------------------------------------------

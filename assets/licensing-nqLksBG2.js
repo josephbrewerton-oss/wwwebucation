@@ -2,22 +2,62 @@ import{a as e,p as t}from"./boot-core-BvpNWfoG.js";function n(e){return String(e
     <!-- Header -->
     <div style="margin-bottom: 2.5rem;">
       <div style="display: inline-flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 4px 12px; border-radius: 9999px; background: #eff6ff; border: 1px solid #bfdbfe; color: #1e40af; font-size: 0.8rem; font-weight: 700; margin-bottom: 0.75rem;">
-        <span>⚖️ Dual-Licensing Charter</span>
+        <span>⚖️ Layered Dual-Licensing Charter</span>
         <span>&bull;</span>
-        <span>AGPLv3 &bull; OGL v3.0 &bull; Commercial Licence</span>
+        <span>AGPLv3 &bull; MIT Spec &bull; CC-BY-SA 4.0 &bull; OGL v3.0 &bull; Commercial</span>
       </div>
       <h1 style="font-size: 2.2rem; font-weight: 800; color: #0f172a; margin: 0 0 0.5rem 0; letter-spacing: -0.02em;">
-        Dual-Licensing Charter &amp; Commercial Licensing
+        Dual-Licensing Charter &amp; Open Standard Terms
       </h1>
       <p style="color: #64748b; font-size: 1rem; margin: 0; line-height: 1.6;">
-        The Lumina interactive cartridge player, procedural BSL/Makaton/ASL signing runtime, and curriculum platform operate under an enforceable dual-licensing model: unconditionally 100% free under GNU AGPLv3 for schools, parishes, prisons, and families, alongside commercial B2B licences for proprietary, enterprise, and OEM deployments.
+        <strong>Lumina Player — Bring your media to life, your way.</strong> Our runtime, format specification, and 89-module educational sample library use a clean four-layer licensing model: an <strong>MIT-licensed open format</strong> with <strong>100% author ownership of user cartridges</strong>, a <strong>GNU AGPLv3 / Commercial</strong> engine and BSL avatar SDK, and a <strong>CC-BY-SA 4.0 / Commercial</strong> reference curriculum library.
       </p>
+    </div>
+
+    <!-- Four-Bucket Licensing Matrix -->
+    <div style="margin-bottom: 2.25rem;">
+      <div style="font-size: 0.78rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.06em; color: #0f172a; margin-bottom: 0.75rem;">
+        At a Glance &mdash; What Is Licensed Under What
+      </div>
+      <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 1rem;">
+        <div style="background: #ffffff; border: 1.5px solid #cbd5e1; border-radius: 12px; padding: 1.15rem;">
+          <span style="font-size: 0.7rem; font-weight: 800; background: #f3e8ff; color: #6b21a8; padding: 2px 8px; border-radius: 4px; display: inline-block; margin-bottom: 8px;">AGPLv3 OR COMMERCIAL</span>
+          <h2 style="font-size: 1rem; font-weight: 800; color: #0f172a; margin: 0 0 6px 0;">Engine, Player &amp; SDKs</h2>
+          <p style="font-size: 0.82rem; color: #475569; line-height: 1.5; margin: 0;">
+            Lumina Player, Gesture VM, <code>.astb</code> compiler, SWF runtime, WASM BIOS, BSL Avatar &amp; Host SPA. Free under AGPLv3; Track B licence for closed commercial embedding.
+          </p>
+        </div>
+
+        <div style="background: #ffffff; border: 1.5px solid #38bdf8; border-radius: 12px; padding: 1.15rem;">
+          <span style="font-size: 0.7rem; font-weight: 800; background: #e0f2fe; color: #0369a1; padding: 2px 8px; border-radius: 4px; display: inline-block; margin-bottom: 8px;">MIT LICENSE</span>
+          <h2 style="font-size: 1rem; font-weight: 800; color: #0f172a; margin: 0 0 6px 0;">.ast Spec &amp; Starters</h2>
+          <p style="font-size: 0.82rem; color: #475569; line-height: 1.5; margin: 0;">
+            The <code>.ast</code> / <code>.astb</code> format specification, JSON Schemas, and minimal starter templates are MIT-licensed so anyone or any AI tool can build for the format freely.
+          </p>
+        </div>
+
+        <div style="background: #ffffff; border: 1.5px solid #16a34a; border-radius: 12px; padding: 1.15rem;">
+          <span style="font-size: 0.7rem; font-weight: 800; background: #dcfce7; color: #15803d; padding: 2px 8px; border-radius: 4px; display: inline-block; margin-bottom: 8px;">100% AUTHOR-OWNED</span>
+          <h2 style="font-size: 1rem; font-weight: 800; color: #0f172a; margin: 0 0 6px 0;">Your Own Cartridges</h2>
+          <p style="font-size: 0.82rem; color: #475569; line-height: 1.5; margin: 0;">
+            Explicit <strong>Cartridge Content Exception</strong>: authoring, compiling, or running your own <code>.ast</code> / <code>.svg</code> / <code>.astb</code> media never brings your content under AGPLv3.
+          </p>
+        </div>
+
+        <div style="background: #ffffff; border: 1.5px solid #f59e0b; border-radius: 12px; padding: 1.15rem;">
+          <span style="font-size: 0.7rem; font-weight: 800; background: #fef3c7; color: #92400e; padding: 2px 8px; border-radius: 4px; display: inline-block; margin-bottom: 8px;">CC-BY-SA 4.0 / COMMERCIAL</span>
+          <h2 style="font-size: 1rem; font-weight: 800; color: #0f172a; margin: 0 0 6px 0;">89-Module Sample Pack</h2>
+          <p style="font-size: 0.82rem; color: #475569; line-height: 1.5; margin: 0;">
+            The bundled St Joseph's sample curriculum cartridges (maps, 150-in-1 lab, phonics, STEM &amp; humanities) are CC-BY-SA 4.0 (with OGL v3.0 where applicable), or Track B Commercial.
+          </p>
+        </div>
+      </div>
     </div>
 
     <!-- Track A: Free Humanitarian Commons Grid -->
     <div style="margin-bottom: 1.5rem;">
       <div style="font-size: 0.78rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.06em; color: #15803d; margin-bottom: 0.75rem;">
-        Track A &mdash; Free Educational &amp; Humanitarian Commons (GNU AGPLv3 + OGL v3.0)
+        Track A &mdash; Free Educational &amp; Humanitarian Commons (GNU AGPLv3 + CC-BY-SA 4.0 + OGL v3.0)
       </div>
       <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 1.25rem;">
         <div style="background: #ffffff; border: 1.5px solid #16a34a; border-radius: 12px; padding: 1.5rem; box-shadow: 0 2px 8px rgba(22, 163, 74, 0.08);">
@@ -58,7 +98,7 @@ import{a as e,p as t}from"./boot-core-BvpNWfoG.js";function n(e){return String(e
         White-Label Learning Platform (Reskin to Teach Anything) &amp; Standalone SDKs
       </h2>
       <p style="font-size: 0.9rem; color: #cbd5e1; line-height: 1.6; margin: 0 0 1.15rem 0;">
-        ${a} is simply <strong style="color: #ffffff;">Reference Deployment #1</strong>. Because branding, navigation, and lessons are driven entirely by declarative <code style="color: #fde68a;">.ast</code> manifests and self-mounting cartridges with zero cloud backend, organisations can reskin the entire platform to teach any domain—from offshore, maritime, rail, and industrial compliance to NHS clinical training, vocational courses, and defence or secure-estate education. Our three core subsystems are deliberately segregated over thin messaging boundaries so Track B customers can license the full white-label platform or embed individual runtimes standalone without GNU AGPLv3 source-disclosure obligations:
+        ${a} is simply <strong style="color: #ffffff;">Live Educational Sample Set #1</strong> running on Lumina Player. Because branding, navigation, and lessons are driven entirely by declarative <code style="color: #fde68a;">.ast</code> manifests and self-mounting cartridges with zero cloud backend, organisations can reskin the entire platform to teach any domain—from offshore, maritime, rail, and industrial compliance to NHS clinical training, vocational courses, and defence or secure-estate education. Our three core subsystems are deliberately segregated over thin messaging boundaries so Track B customers can license the full white-label platform or embed individual runtimes standalone without GNU AGPLv3 source-disclosure obligations:
       </p>
       <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 0.9rem; margin-bottom: 1.25rem;">
         <div style="background: rgba(15, 23, 42, 0.55); border: 1px solid rgba(148, 163, 184, 0.25); border-radius: 10px; padding: 1rem;">
@@ -97,7 +137,7 @@ import{a as e,p as t}from"./boot-core-BvpNWfoG.js";function n(e){return String(e
     <div style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 14px; padding: 1.75rem; margin-bottom: 2.5rem;">
       <h2 style="font-size: 1.25rem; font-weight: 800; color: #0f172a; margin: 0 0 0.75rem 0;">Dual-Licensing Framework &amp; Upstream Licences</h2>
       <p style="font-size: 0.92rem; color: #334155; line-height: 1.6; margin: 0 0 1rem 0;">
-        The client-side Single Page Application, Lumina interactive cartridge player, binary bytecode compiler, and procedural sign-language runtime are dual-licensed (<code style="color: #0f172a;">AGPL-3.0-or-later OR Commercial-License</code>):
+        The client-side Single Page Application, Lumina interactive cartridge player, binary bytecode compiler, and procedural sign-language runtime are dual-licensed (<code style="color: #0f172a;">AGPL-3.0-or-later OR Commercial-License</code>), while the <code style="color: #0f172a;">.ast</code> format specification &amp; starter templates are MIT-licensed and user-authored cartridges remain 100% owned by their authors:
       </p>
       <ul style="font-size: 0.88rem; color: #475569; line-height: 1.8; margin: 0; padding-left: 1.25rem;">
         <li>
@@ -106,8 +146,20 @@ import{a as e,p as t}from"./boot-core-BvpNWfoG.js";function n(e){return String(e
           <a href="https://github.com/josephbrewerton-oss/wwwebucation" target="_blank" rel="noreferrer" style="color: #0284c7; font-weight: 700; text-decoration: underline;">GitHub (josephbrewerton-oss/wwwebucation)</a>.
         </li>
         <li>
+          <strong>Format Specification, JSON Schema &amp; Starter Templates (<a href="https://opensource.org/licenses/MIT" target="_blank" rel="noreferrer" style="color: #0284c7; text-decoration: underline;">MIT License</a>):</strong>
+          The declarative <code style="color: #0f172a;">.ast</code> / <code style="color: #0f172a;">.astb</code> language grammar, schemas, and minimal starter templates are permissively licensed under MIT so developers, educators, publishers, and on-device AI models can author and target the format with zero copyleft friction.
+        </li>
+        <li>
+          <strong>Explicit Cartridge Content Exception (100% Author Ownership):</strong>
+          Creating, compiling, hosting, or playing your own <code style="color: #0f172a;">.ast</code>, <code style="color: #0f172a;">.svg</code>, or <code style="color: #0f172a;">.astb</code> media with Lumina Player does <em>not</em> place your content under AGPLv3. Authors and publishers retain full copyright and licensing control over their own cartridges.
+        </li>
+        <li>
+          <strong>Bundled 89-Module Sample Library (<a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noreferrer" style="color: #0284c7; text-decoration: underline;">CC-BY-SA 4.0</a> OR Track B Commercial):</strong>
+          Original interactive modules in the bundled St Joseph's educational sample set are shared under Creative Commons Attribution-ShareAlike 4.0 International for open educational use, or available under Track B commercial terms for proprietary courseware redistribution.
+        </li>
+        <li>
           <strong>Track B &mdash; Commercial &amp; Enterprise Licence:</strong>
-          Grants proprietary, closed-source embedding, OEM fleet deployment, white-label distribution, and vendor SLA rights without AGPLv3 copyleft obligations. All external repository contributions are subject to contributor licensing terms to preserve clean dual-licensing provenance.
+          Grants proprietary, closed-source embedding, OEM fleet deployment, white-label distribution, sample-library relicensing, and vendor SLA rights without AGPLv3 or ShareAlike obligations. All external repository contributions are subject to contributor licensing terms to preserve clean dual-licensing provenance.
         </li>
         <li>
           <strong>Open Government Licence v3.0 (<a href="https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/" target="_blank" rel="noreferrer" style="color: #0284c7; text-decoration: underline;">OGL v3.0</a>):</strong>
