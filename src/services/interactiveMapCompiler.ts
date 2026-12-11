@@ -608,6 +608,13 @@ function sanitizeSvgMarkup(rawSvg: string): {
     });
   } while (s !== prevDangerous);
 
+  // Final hardening: neutralize any remaining dangerous tag starters at character level.
+  // This prevents malformed/re-formed fragments like "<script" from surviving.
+  s = s.replace(/<\s*\/?\s*(script|foreignObject|iframe|object|embed|audio|video|image)\b/gi, (m) => {
+    stripped++;
+    return m.replace('<', '&lt;');
+  });
+
   // Parse outer <svg ...> attributes for viewBox / width / height
   let vb = { x: 0, y: 0, width: 800, height: 500 };
   const svgOpenMatch = /<svg\b([^>]*)>/i.exec(s);
