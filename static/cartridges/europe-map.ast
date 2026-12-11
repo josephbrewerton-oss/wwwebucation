@@ -1,0 +1,98 @@
+;; Cartridge: Interactive Map of Europe: Countries, Capitals & Quiz (europe-map)
+;; Stage: KS2/KS3 GEOGRAPHY | Mode: App | Skills: interactive-map
+;; Remix: vars=[mapMode, mapLayer, mapZoom, mapQuizStyle] | checkpoints=0 | zero-js .astb compatible
+(:scene :id "europe-map"
+  :type "App"
+  :oak-id "OAK-KS2-GEO-005"
+  :oak-unit "ks2-ks3-geography-europe-countries-capitals-atlas"
+  :subject "Geography"
+  :section "Geography & Earth Sciences"
+  :title "Interactive Map of Europe: Countries, Capitals & Atlas"
+  :stage "KS2/KS3 GEOGRAPHY"
+  :duration 12.0
+
+  (:use-skill "interactive-map"
+    :quiz-count 10
+    :default-title "Europe Atlas"
+    :default-group "45 Countries & Territories"
+    :default-fact "Click or tap any European country to inspect its capital, population, languages, currency, and geography facts.")
+
+  (:vars (
+    (:var :name "mapTotalCount"      :val 45)
+    (:var :name "mapSelectedCode"    :val "EU")
+    (:var :name "mapSelectedCapital" :val "Select a country")
+    (:var :name "mapSelectedPop"     :val "~745M")
+    (:var :name "mapSelectedArea"    :val "10.18M km²")
+    (:var :name "mapSelectedLang"    :val "24+ official languages")
+    (:var :name "mapSelectedCurrency" :val "Euro & national currencies")
+    (:var :name "mapSelectedBloc"    :val "Tap any country on the map")
+    (:var :name "mapFactLine1"       :val "Click or tap any European country")
+    (:var :name "mapFactLine2"       :val "to inspect its capital, population,")
+    (:var :name "mapFactLine3"       :val "languages, currency, and facts.")
+    (:var :name "mapSpeakSummary"    :val "Welcome to the Interactive Map of Europe. Select any of the 45 European countries to explore its capital city, sub-region, population, official languages, currency, and key geography facts.")
+  ))
+
+  (:subtitles (
+    (:start 0.00 :end 0.50 :en "Explore 45 European countries and territories! Tap any country to inspect its capital, population, languages, currency, and geography facts." :es "¡Explora 45 países y territorios europeos! Toca cualquier país para ver su capital, población, idiomas y moneda.")
+    (:start 0.50 :end 1.00 :en "Switch thematic layers to compare European Sub-Regions, EU & EFTA membership, and the Eurozone, or enter Quiz Mode to test countries and capitals!" :es "Cambia las capas temáticas para comparar subregiones, la UE y la Eurozona, o prueba el modo cuestionario.")
+  ))
+
+  (:keyframes (
+    (:t 0.00 :title "Explore Europe: 45 Countries & Capitals" :rule "Tap any country or microstate marker to open its dossier, zoom in, or listen with live BSL signing.")
+    (:t 0.34 :title "Thematic Choropleth Layers" :rule "Compare Political borders, 6 Geographic Sub-Regions, EU & EFTA membership, and Eurozone currencies.")
+    (:t 0.68 :title "Capital & Country Map Quiz" :rule "Test your European geography in 10-country rounds with progressive regional hints and streak tracking.")
+    (:t 1.00 :title "Full Keyboard & Smartboard Access" :rule "Use Left/Right arrows to cycle countries alphabetically, +/- to zoom, and R to read and sign facts.")
+  ))
+
+  (:bindings (
+    ;; Mode toggle styling & panel switching
+    (:target "#panel-explore"        :attr "display"     :expr "(if (= mapMode 0) 'inline' 'none')")
+    (:target "#panel-quiz"           :attr "display"     :expr "(if (= mapMode 1) 'inline' 'none')")
+    (:target "#btn-mode-explore-bg"  :attr "fill"        :expr "(if (= mapMode 0) '#0284c7' '#1e293b')")
+    (:target "#btn-mode-explore-bg"  :attr "stroke"      :expr "(if (= mapMode 0) '#38bdf8' '#334155')")
+    (:target "#btn-mode-quiz-bg"     :attr "fill"        :expr "(if (= mapMode 1) '#7c3aed' '#1e293b')")
+    (:target "#btn-mode-quiz-bg"     :attr "stroke"      :expr "(if (= mapMode 1) '#a78bfa' '#334155')")
+
+    ;; Header progress readout
+    (:target "#header-progress-text" :attr "textContent" :expr "(if (= mapMode 1) (str 'Quiz Score: ' (round mapQuizScore) ' / ' (round mapQuizTotal) '  ·  Streak: ' (round mapQuizStreak)) (str 'Explored: ' (round mapVisitedCount) ' / ' (round mapTotalCount) ' Countries'))")
+
+    ;; Bottom thematic layer button highlights
+    (:target "#layer-bg-0" :attr "fill"   :expr "(if (and (= mapMode 0) (= (round mapLayer) 0)) '#0284c7' '#111d33')")
+    (:target "#layer-bg-1" :attr "fill"   :expr "(if (and (= mapMode 0) (= (round mapLayer) 1)) '#0284c7' '#111d33')")
+    (:target "#layer-bg-2" :attr "fill"   :expr "(if (and (= mapMode 0) (= (round mapLayer) 2)) '#0284c7' '#111d33')")
+    (:target "#layer-bg-3" :attr "fill"   :expr "(if (and (= mapMode 0) (= (round mapLayer) 3)) '#0284c7' '#111d33')")
+    (:target "#layer-bg-0" :attr "stroke" :expr "(if (and (= mapMode 0) (= (round mapLayer) 0)) '#38bdf8' '#334155')")
+    (:target "#layer-bg-1" :attr "stroke" :expr "(if (and (= mapMode 0) (= (round mapLayer) 1)) '#38bdf8' '#334155')")
+    (:target "#layer-bg-2" :attr "stroke" :expr "(if (and (= mapMode 0) (= (round mapLayer) 2)) '#38bdf8' '#334155')")
+    (:target "#layer-bg-3" :attr "stroke" :expr "(if (and (= mapMode 0) (= (round mapLayer) 3)) '#38bdf8' '#334155')")
+
+    ;; Zoom indicator, hover pill, and dynamic map legend
+    (:target "#map-zoom-label"    :attr "textContent" :expr "(str (fixed mapZoom 1) '×')")
+    (:target "#map-hover-readout" :attr "textContent" :expr "(if (= mapMode 1) 'Quiz Mode · Tap a country to answer' (if (!= mapHoverName '') (str 'Hovering: ' mapHoverName) 'Hover or tap any country'))")
+    (:target "#map-legend-text"   :attr "textContent" :expr "(cond (= mapMode 1) 'Green: Correct · Blue: Hint Region · Gold: Target' (= (round mapLayer) 1) 'Sky:N · Blue:W · Purple:C · Amber:S · Green:E · Rose:Trans' (= (round mapLayer) 2) 'Blue: EU Member · Teal: EFTA/EEA · Slate: Non-EU' (= (round mapLayer) 3) 'Gold: Eurozone (€) · Indigo: National Currency' true 'Political Map · Dots mark microstates & islands')")
+
+    ;; Explore Dossier Inspector bindings
+    (:target "#dossier-code"     :attr "textContent" :expr "(if (!= mapSelectedCode '') mapSelectedCode 'EU')")
+    (:target "#dossier-name"     :attr "textContent" :expr "(str mapSelectedName)")
+    (:target "#dossier-group"    :attr "textContent" :expr "(str mapSelectedGroup)")
+    (:target "#dossier-capital"  :attr "textContent" :expr "(str mapSelectedCapital)")
+    (:target "#dossier-pop"      :attr "textContent" :expr "(str mapSelectedPop)")
+    (:target "#dossier-area"     :attr "textContent" :expr "(str mapSelectedArea)")
+    (:target "#dossier-lang"     :attr "textContent" :expr "(str mapSelectedLang)")
+    (:target "#dossier-currency" :attr "textContent" :expr "(str mapSelectedCurrency)")
+    (:target "#dossier-bloc"     :attr "textContent" :expr "(str mapSelectedBloc)")
+    (:target "#dossier-fact-1"   :attr "textContent" :expr "(str mapFactLine1)")
+    (:target "#dossier-fact-2"   :attr "textContent" :expr "(str mapFactLine2)")
+    (:target "#dossier-fact-3"   :attr "textContent" :expr "(str mapFactLine3)")
+
+    ;; Quiz Challenge Panel bindings
+    (:target "#quiz-progress-sub" :attr "textContent" :expr "(if (= mapQuizDone 1) 'Round Finished!' (str 'Question ' (round mapQuizIndex) ' of ' (round mapQuizTotal)))")
+    (:target "#quiz-style-label"  :attr "textContent" :expr "(if (= mapQuizStyle 1) 'Style: Find by Capital  (Tap to Switch)' 'Style: Find Country  (Tap to Switch)')")
+    (:target "#quiz-prompt"       :attr "textContent" :expr "(str mapQuizPrompt)")
+    (:target "#quiz-subprompt"    :attr "textContent" :expr "(str mapQuizSubPrompt)")
+    (:target "#quiz-score-val"    :attr "textContent" :expr "(str (round mapQuizScore) ' / ' (round mapQuizTotal))")
+    (:target "#quiz-streak-val"   :attr "textContent" :expr "(str (round mapQuizStreak))")
+    (:target "#quiz-feedback-1"   :attr "textContent" :expr "(str mapFeedbackLine1)")
+    (:target "#quiz-feedback-2"   :attr "textContent" :expr "(str mapFeedbackLine2)")
+  ))
+)

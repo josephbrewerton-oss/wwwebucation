@@ -30,9 +30,9 @@ export interface CartridgeRegistryManifest {
 export const CARTRIDGE_CHECKSUMS: CartridgeRegistryManifest = {
   "version": "1.0.0",
   "issuer": "St Joseph's Catholic Primary School Curriculum Authority",
-  "generatedAt": "2026-12-10T10:50:42.562Z",
-  "totalCartridges": 88,
-  "masterChecksum": "ff469dec363d6b3e1ca1ddf9c8ddfe7b1f8f1d776f96ed03cdc168daed0f9a32",
+  "generatedAt": "2026-12-11T08:27:30.919Z",
+  "totalCartridges": 89,
+  "masterChecksum": "8d069569e8e16e998efd318025bb84f82cfa7100bb44133fff93d4c9e3ef345c",
   "cartridges": {
     "acid-alkali-titration": {
       "id": "acid-alkali-titration",
@@ -352,6 +352,22 @@ export const CARTRIDGE_CHECKSUMS: CartridgeRegistryManifest = {
       "tier": "native",
       "authority": "St Joseph's Catholic Primary School Curriculum Authority",
       "seal": "246b45c36f6189e0719636d3058bdca2e40039a996741e744ede2657ff082f22",
+      "certified": true
+    },
+    "europe-map": {
+      "id": "europe-map",
+      "title": "Interactive Map of Europe: Countries, Capitals & Atlas",
+      "stage": "KS2/KS3 GEOGRAPHY",
+      "type": "App",
+      "astSha256": "1281d164e40cafd8d34ed128782cadc25668d09a5fdc8e406b9532bcff360381",
+      "svgSha256": "ddb50fdbb99f5c89a4e4d827784b72860822ac7c84c31d427df52a34bb0aa33a",
+      "astbSha256": "a0ebeb88d5c8b97cb948a7189a9cf06ee942f828209c7659d32c7895b6df2459",
+      "astbBytes": 6270,
+      "astBytes": 7871,
+      "svgBytes": 117772,
+      "tier": "native",
+      "authority": "St Joseph's Catholic Primary School Curriculum Authority",
+      "seal": "48f3bf37d884d6c0702b06efb53ecad5b4b8d18c6a985ab63f02f679d9885c30",
       "certified": true
     },
     "first-communion": {

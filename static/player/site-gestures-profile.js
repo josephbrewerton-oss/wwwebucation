@@ -598,7 +598,73 @@
         (:var :name "{{dropVar}}"      :val "")
         (:var :name "{{missVar}}"      :val 0 :min 0 :max 999))
       (:gestures
-        (:drop-zone :target "{{target}}" :zones "{{zones}}" :snap "{{snap}}" :snap-radius "{{snapRadius}}" :return-on-miss "{{returnOnMiss}}" :hover-zone-var "{{hoverZoneVar}}" :drop-var "{{dropVar}}" :zone-attr "{{zoneAttr}}" :miss-var "{{missVar}}" :miss-delta "{{missDelta}}" :drop-tone "{{dropTone}}" :miss-tone "{{missTone}}"))))`;
+        (:drop-zone :target "{{target}}" :zones "{{zones}}" :snap "{{snap}}" :snap-radius "{{snapRadius}}" :return-on-miss "{{returnOnMiss}}" :hover-zone-var "{{hoverZoneVar}}" :drop-var "{{dropVar}}" :zone-attr "{{zoneAttr}}" :miss-var "{{missVar}}" :miss-delta "{{missDelta}}" :drop-tone "{{dropTone}}" :miss-tone "{{missTone}}")))
+    (:skill :id "interactive-map"
+      :region-target ".map-region"
+      :pin-target ".map-pin"
+      :viewport-target "#map-viewport"
+      :quiz-count 10
+      :default-title "Interactive Atlas"
+      :default-group "Explore Regions"
+      :default-fact "Select any region on the map to inspect its key facts."
+      (:controls (:param-hud :off) (:space-play :off) (:arrow-step :off) (:num-jump :off))
+      (:vars
+        (:var :name "mapMode"            :val 0 :min 0 :max 1)
+        (:var :name "mapLayer"           :val 0 :min 0 :max 3)
+        (:var :name "mapZoom"            :val 1.0 :min 1.0 :max 2.5)
+        (:var :name "mapHoverName"       :val "")
+        (:var :name "mapSelectedCode"    :val "")
+        (:var :name "mapSelectedName"    :val "{{defaultTitle}}")
+        (:var :name "mapSelectedCapital" :val "—")
+        (:var :name "mapSelectedGroup"   :val "{{defaultGroup}}")
+        (:var :name "mapSelectedPop"     :val "—")
+        (:var :name "mapSelectedArea"    :val "—")
+        (:var :name "mapSelectedLang"    :val "—")
+        (:var :name "mapSelectedCurrency" :val "—")
+        (:var :name "mapSelectedBloc"    :val "Tap a region to inspect")
+        (:var :name "mapSelectedFact"    :val "{{defaultFact}}")
+        (:var :name "mapFactLine1"       :val "{{defaultFact}}")
+        (:var :name "mapFactLine2"       :val "")
+        (:var :name "mapFactLine3"       :val "")
+        (:var :name "mapSpeakSummary"    :val "{{defaultFact}}")
+        (:var :name "mapVisitedCount"    :val 0 :min 0 :max 999)
+        (:var :name "mapTotalCount"      :val 0 :min 0 :max 999)
+        (:var :name "mapQuizStyle"       :val 0 :min 0 :max 1)
+        (:var :name "mapQuizIndex"       :val 1 :min 1 :max "{{quizCount}}")
+        (:var :name "mapQuizTotal"       :val "{{quizCount}}" :min 1 :max 100)
+        (:var :name "mapQuizScore"       :val 0 :min 0 :max 100)
+        (:var :name "mapQuizStreak"      :val 0 :min 0 :max 100)
+        (:var :name "mapQuizPrompt"      :val "Tap Quiz Mode to test your knowledge!")
+        (:var :name "mapQuizSubPrompt"   :val "")
+        (:var :name "mapQuizFeedback"    :val "Tap the matching region on the map.")
+        (:var :name "mapFeedbackLine1"   :val "Tap the matching region on the map.")
+        (:var :name "mapFeedbackLine2"   :val "")
+        (:var :name "mapQuizHintLevel"   :val 0 :min 0 :max 2)
+        (:var :name "mapQuizDone"        :val 0 :min 0 :max 1))
+      (:gestures
+        (:hoverable :target "{{regionTarget}}" :hover-var "mapHoverName" :from-attr "data-name" :leave-val "")
+        (:hoverable :target "{{pinTarget}}"    :hover-var "mapHoverName" :from-attr "data-name" :leave-val "")
+        (:clickable :target "{{regionTarget}}" :action "map-select" :hold false)
+        (:clickable :target "{{pinTarget}}"    :action "map-select" :hold false)
+        (:clickable :target "#btn-mode-explore" :action "map-mode" :val 0 :tone "440" :hold false)
+        (:clickable :target "#btn-mode-quiz"    :action "map-mode" :val 1 :count "{{quizCount}}" :tone "523.25" :hold false)
+        (:clickable :target ".map-layer-btn"    :action "map-layer" :attr "data-layer" :tone "493.88" :hold false)
+        (:clickable :target "#btn-map-zoom-in"  :action "map-zoom" :delta 0.35 :tone "587.33" :hold false)
+        (:clickable :target "#btn-map-zoom-out" :action "map-zoom" :delta -0.35 :tone "392" :hold false)
+        (:clickable :target "#btn-map-zoom-rst" :action "map-zoom" :val 1.0 :tone "440" :hold false)
+        (:clickable :target "#btn-map-speak"    :action "map-speak" :tone "523.25,659.25" :hold false)
+        (:clickable :target "#btn-quiz-speak"   :action "map-speak" :tone "523.25,659.25" :hold false)
+        (:clickable :target "#btn-quiz-style"   :action "map-quiz-style" :tone "493.88" :hold false)
+        (:clickable :target "#btn-quiz-hint"    :action "map-quiz-hint" :tone "440" :hold false)
+        (:clickable :target "#btn-quiz-next"    :action "map-quiz-next" :tone "392" :hold false)
+        (:clickable :target "#btn-quiz-restart" :action "map-quiz-restart" :count "{{quizCount}}" :tone "523.25" :hold false)
+        (:key :code "ArrowRight" :action "map-cycle" :delta 1 :hold false)
+        (:key :code "ArrowLeft"  :action "map-cycle" :delta -1 :hold false)
+        (:key :code "KeyR"       :action "map-speak" :hold false)
+        (:key :code "KeyH"       :action "map-quiz-hint" :hold false)
+        (:key :code "Equal"      :action "map-zoom" :delta 0.35 :hold false)
+        (:key :code "Minus"      :action "map-zoom" :delta -0.35 :hold false)
+        (:key :code "Digit0"     :action "map-zoom" :val 1.0 :hold false))))`;
 
   // Resolve script base URL at load time so player-gestures.ast can be fetched reliably
   const PROFILE_SCRIPT_BASE_URL = (() => {
@@ -2305,6 +2371,7 @@
           varName: hv,
           enterVal: g.type === 'hoverable' && g.val !== undefined ? g.val : 1,
           leaveVal: g.leaveVal !== undefined ? g.leaveVal : 0,
+          fromAttr: g.fromAttr || null,
           toneHz: Number.isNaN(parsedTone) ? 0 : parsedTone
         };
         hover.push(g);

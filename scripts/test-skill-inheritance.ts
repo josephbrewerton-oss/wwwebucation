@@ -239,7 +239,10 @@ function createHeadlessPlayer(
   const profileAstText = fs.readFileSync(path.join(playerDir, 'player-gestures.ast'), 'utf8');
 
   // Compile .ast -> .astb -> decode back from binary .astb
-  const astbBytes = compileAstTextToBytecode(astSource, { svgMarkup });
+  // Companion-pair cartridges with >60KB SVGs load .astb bytecode + companion .svg separately.
+  const astbBytes = svgMarkup.length < 60000
+    ? compileAstTextToBytecode(astSource, { svgMarkup })
+    : compileAstTextToBytecode(astSource);
   const decodedScene = sandbox.decompileBytecode(astbBytes);
 
   const engine = new sandbox.ASTVectorPlayerEngine({ container });
@@ -1799,6 +1802,174 @@ console.log('\n25. Testing Consolidated Gesture Power Bank & MCP Manifest:');
   assert(
     hasPuzzleGrid && allUnifiedRegistered && typeof rt.sandbox.ASTArcadeRuntime?.createTapOrDragMode === 'function',
     'ast-arcade-runtime registers puzzle-grid base skill, all 8 unified puzzle-* actions, and createTapOrDragMode factory'
+  );
+}
+
+// 26. Generic interactive-map Skill & Canonical europe-map Cartridge
+console.log('\n26. Testing Generic interactive-map Skill & europe-map Cartridge:');
+{
+  const europeAst = fs.readFileSync(path.resolve(process.cwd(), 'static/cartridges/europe-map.ast'), 'utf8');
+  const europeSvg = fs.readFileSync(path.resolve(process.cwd(), 'static/cartridges/europe-map.svg'), 'utf8');
+
+  // 26a. Disk profile boot (player-gestures.ast)
+  const rt = createHeadlessPlayer(europeAst, europeSvg);
+  const regions = [...rt.mockNodes.values()].filter((n: any) => n.matches('.map-region'));
+  const pins = [...rt.mockNodes.values()].filter((n: any) => n.matches('.map-pin'));
+  assert(regions.length === 45, `europe-map mounts all 45 European countries & territories (got ${regions.length})`);
+  assert(pins.length === 5, `europe-map mounts 5 clickable microstate/island pins (got ${pins.length})`);
+
+  // Hovering reads dynamic data-name via generic :hoverable :from-attr
+  rt.hover('region-fr');
+  assert(rt.engine.vars.mapHoverName === 'France', `hovering #region-fr populates mapHoverName="France" via :from-attr (got "${rt.engine.vars.mapHoverName}")`);
+  rt.hover('pin-ad');
+  assert(rt.engine.vars.mapHoverName === 'Andorra', `hovering #pin-ad populates mapHoverName="Andorra" (got "${rt.engine.vars.mapHoverName}")`);
+  rt.hover(null);
+  assert(rt.engine.vars.mapHoverName === '', `leaving hovered region resets mapHoverName to "" (got "${rt.engine.vars.mapHoverName}")`);
+
+  // Clicking a country populates full Explore dossier, highlights stroke, and counts visited
+  rt.pointerDown('region-fr'); rt.pointerUp();
+  assert(
+    rt.engine.vars.mapSelectedCode === 'FR' &&
+    rt.engine.vars.mapSelectedName === 'France' &&
+    rt.engine.vars.mapSelectedCapital === 'Paris' &&
+    rt.engine.vars.mapSelectedCurrency.includes('Euro') &&
+    rt.engine.vars.mapVisitedCount === 1 &&
+    rt.engine.vars.mapFactLine1.length > 10 &&
+    rt.mockNodes.get('region-fr')?.getAttribute('stroke') === '#fde047',
+    `clicking #region-fr populates dossier (France / Paris / visited=1) & yellow selection stroke`
+  );
+
+  // Clicking microstate pin #pin-mt selects Malta and increments visited count
+  rt.pointerDown('pin-mt'); rt.pointerUp();
+  assert(
+    rt.engine.vars.mapSelectedCode === 'MT' &&
+    rt.engine.vars.mapSelectedName === 'Malta' &&
+    rt.engine.vars.mapSelectedCapital === 'Valletta' &&
+    rt.engine.vars.mapVisitedCount === 2,
+    `clicking #pin-mt selects microstate Malta / Valletta (visited=${rt.engine.vars.mapVisitedCount})`
+  );
+
+  // Thematic layer switching repaints fills from data-color-0..3
+  const frPolFill = rt.mockNodes.get('region-fr')?.getAttribute('fill');
+  rt.pointerDown('btn-layer-2'); rt.pointerUp(); // EU & EFTA
+  const frEuFill = rt.mockNodes.get('region-fr')?.getAttribute('fill');
+  const chEuFill = rt.mockNodes.get('region-ch')?.getAttribute('fill');
+  const gbEuFill = rt.mockNodes.get('region-gb')?.getAttribute('fill');
+  assert(
+    rt.engine.vars.mapLayer === 2 &&
+    frEuFill === rt.mockNodes.get('region-fr')?.getAttribute('data-color-2') &&
+    chEuFill === rt.mockNodes.get('region-ch')?.getAttribute('data-color-2') &&
+    gbEuFill === rt.mockNodes.get('region-gb')?.getAttribute('data-color-2') &&
+    frPolFill !== frEuFill &&
+    frEuFill !== chEuFill &&
+    chEuFill !== gbEuFill,
+    `layer 2 (EU & EFTA) repaints distinct EU/EFTA/Non-EU fills (FR=${frEuFill}, CH=${chEuFill}, GB=${gbEuFill})`
+  );
+  rt.pointerDown('btn-layer-3'); rt.pointerUp(); // Eurozone
+  const deEzFill = rt.mockNodes.get('region-de')?.getAttribute('fill');
+  const plEzFill = rt.mockNodes.get('region-pl')?.getAttribute('fill');
+  assert(
+    rt.engine.vars.mapLayer === 3 &&
+    deEzFill === rt.mockNodes.get('region-de')?.getAttribute('data-color-3') &&
+    plEzFill === rt.mockNodes.get('region-pl')?.getAttribute('data-color-3') &&
+    deEzFill !== plEzFill,
+    `layer 3 (Eurozone) repaints distinct Eurozone vs National Currency fills (DE=${deEzFill}, PL=${plEzFill})`
+  );
+
+  // Zoom in & reset transform #map-viewport around selected country
+  rt.pointerDown('btn-map-zoom-in'); rt.pointerUp();
+  const zoomedTf = rt.mockNodes.get('map-viewport')?.getAttribute('transform') || '';
+  assert(
+    rt.engine.vars.mapZoom > 1 && zoomedTf.includes('translate(') && zoomedTf.includes('scale('),
+    `zoom in updates mapZoom=${rt.engine.vars.mapZoom} and #map-viewport transform="${zoomedTf}"`
+  );
+  rt.pointerDown('btn-map-zoom-rst'); rt.pointerUp();
+  assert(rt.engine.vars.mapZoom === 1, `zoom reset restores mapZoom=1 (got ${rt.engine.vars.mapZoom})`);
+
+  // Keyboard ArrowRight cycles cleanly to next country alphabetically
+  const beforeCycle = rt.engine.vars.mapSelectedCode;
+  rt.keyDown('ArrowRight', 'ArrowRight'); rt.keyUp('ArrowRight', 'ArrowRight');
+  assert(
+    rt.engine.vars.mapSelectedCode !== beforeCycle && rt.engine.vars.mapVisitedCount === 3,
+    `ArrowRight cycles country ${beforeCycle} -> ${rt.engine.vars.mapSelectedCode} (visited=${rt.engine.vars.mapVisitedCount})`
+  );
+
+  // Switch to Quiz mode, test style toggle, progressive hints, wrong click, correct click, next & restart
+  rt.pointerDown('btn-mode-quiz'); rt.pointerUp();
+  const promptName = String(rt.engine.vars.mapQuizPrompt || '').replace(/^Find:\s*/, '').trim();
+  const activeTargetEl = regions.find((n: any) => n.getAttribute('data-name') === promptName);
+  const activeTargetCode = String(activeTargetEl?.getAttribute('data-code') || '');
+  assert(
+    rt.engine.vars.mapMode === 1 &&
+    activeTargetCode.length === 2 &&
+    rt.engine.vars.mapQuizTotal === 10 &&
+    String(rt.engine.vars.mapQuizPrompt).startsWith('Find: '),
+    `entering Quiz mode starts 10-question round with target=${activeTargetCode} prompt="${rt.engine.vars.mapQuizPrompt}"`
+  );
+
+  // Switch quiz style to Capitals
+  rt.pointerDown('btn-quiz-style'); rt.pointerUp();
+  const expectedCapital = String(activeTargetEl?.getAttribute('data-capital') || '');
+  assert(
+    rt.engine.vars.mapQuizStyle === 1 && String(rt.engine.vars.mapQuizPrompt).includes(expectedCapital),
+    `Capitals quiz style updates prompt to include "${expectedCapital}" (got "${rt.engine.vars.mapQuizPrompt}")`
+  );
+
+  // Progressive hints (2 stages)
+  rt.pointerDown('btn-quiz-hint'); rt.pointerUp();
+  const hint1 = String(rt.engine.vars.mapQuizFeedback || '');
+  rt.pointerDown('btn-quiz-hint'); rt.pointerUp();
+  const hint2 = String(rt.engine.vars.mapQuizFeedback || '');
+  assert(
+    rt.engine.vars.mapQuizHintLevel === 2 &&
+    hint1.startsWith('Hint:') &&
+    hint2.includes('gold') &&
+    rt.mockNodes.get(`region-${activeTargetCode.toLowerCase()}`)?.getAttribute('fill') === '#f59e0b',
+    `progressive hints advance cleanly ("${hint1}" -> "${hint2}") and highlight target in gold`
+  );
+
+  // Click a wrong country first, then the correct target country
+  const wrongCode = activeTargetCode === 'FR' ? 'DE' : 'FR';
+  rt.pointerDown(`region-${wrongCode.toLowerCase()}`); rt.pointerUp();
+  assert(
+    rt.engine.vars.mapQuizScore === 0 && String(rt.engine.vars.mapQuizFeedback).includes('Try again'),
+    `wrong country click gives 2-line feedback ("${rt.engine.vars.mapFeedbackLine1}" / "${rt.engine.vars.mapFeedbackLine2}")`
+  );
+  rt.pointerDown(`region-${activeTargetCode.toLowerCase()}`); rt.pointerUp();
+  assert(
+    rt.engine.vars.mapQuizScore === 1 &&
+    rt.engine.vars.mapQuizStreak === 1 &&
+    rt.engine.vars.mapQuizIndex === 2 &&
+    rt.mockNodes.get(`region-${activeTargetCode.toLowerCase()}`)?.getAttribute('fill') === '#10b981',
+    `correct click scores point, increments streak=1, advances to Q2, and paints target emerald (#10b981)`
+  );
+
+  // Skip/Next question & Restart
+  rt.pointerDown('btn-quiz-next'); rt.pointerUp();
+  assert(
+    rt.engine.vars.mapQuizIndex === 3 && rt.engine.vars.mapQuizStreak === 0,
+    `skip/next question advances to Q3 and resets streak (got idx=${rt.engine.vars.mapQuizIndex})`
+  );
+  rt.pointerDown('btn-quiz-restart'); rt.pointerUp();
+  assert(
+    rt.engine.vars.mapQuizIndex === 1 && rt.engine.vars.mapQuizScore === 0 && rt.engine.vars.mapQuizStreak === 0,
+    `quiz restart resets index/score/streak cleanly`
+  );
+
+  // Zero post-mount DOM allocations across all map interactions & 60 frames
+  rt.tick(60);
+  assert(
+    rt.getPostMountDomAllocs() === 0,
+    `europe-map incurs 0 post-mount DOM allocations across full explore + quiz + 60 ticks (got ${rt.getPostMountDomAllocs()})`
+  );
+
+  // 26b. Synchronous offline DEFAULT_SKILLS_AST parity (skipDiskProfile: true)
+  const offlineRt = createHeadlessPlayer(europeAst, europeSvg, { skipDiskProfile: true });
+  offlineRt.pointerDown('region-ie'); offlineRt.pointerUp();
+  assert(
+    offlineRt.engine.vars.mapSelectedName === 'Ireland' &&
+    offlineRt.engine.vars.mapSelectedCapital === 'Dublin',
+    `offline synchronous DEFAULT_SKILLS_AST boots interactive-map cleanly (Ireland / Dublin)`
   );
 }
 

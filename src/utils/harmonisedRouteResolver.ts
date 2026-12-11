@@ -130,7 +130,21 @@ export function resolveHarmonisedRoute(rawPath: string, search: string = ''): Ro
     };
   }
 
-  // 5. International Curriculum Studio / Overseas Importer (must precede generic 'curriculum' match)
+  // 5a. Lumina Cartridge Studio (visual zero-code cartridge authoring)
+  if (
+    clean.includes('cartridge-studio') ||
+    clean.includes('lumina-studio') ||
+    clean.includes('author')
+  ) {
+    return {
+      targetPath: '/studio',
+      targetLabel: '✦ Lumina Cartridge Studio',
+      category: 'Zero-Code Cartridge Authoring',
+      reason: 'Reconciled cartridge authoring request to Lumina Cartridge Studio.',
+    };
+  }
+
+  // 5b. International Curriculum Studio / Overseas Importer (must precede generic 'curriculum' match)
   if (
     clean.includes('studio') ||
     clean.includes('import') ||

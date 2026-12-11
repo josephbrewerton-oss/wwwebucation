@@ -116,6 +116,7 @@ const VALID_ROUTES = [
   '/practice-lab',
   '/learning-zone',
   '/revision',
+  '/studio',
   '/curriculum-studio',
   '/phonics',
   '/languages',

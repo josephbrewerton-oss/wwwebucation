@@ -55,15 +55,6 @@ function esc(value: unknown): string {
     .replace(/'/g, '&#39;');
 }
 
-function escapeHtml(value: unknown): string {
-  return String(value)
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&#39;');
-}
-
 function loadStudioDrafts(): SavedStudioDraft[] {
   try {
     const raw = localStorage.getItem(STUDIO_DRAFTS_KEY);
@@ -246,7 +237,7 @@ export function renderStudioPage(): HTMLElement {
           <iframe
             id="studio-player-iframe"
             title="Live Lumina Cartridge Preview"
-            src="${base}player.html?preset=welcome&embed=1"
+            src="${esc(base)}player.html?preset=welcome&embed=1"
             class="studio-iframe"
             allow="autoplay; fullscreen"
           ></iframe>
@@ -431,7 +422,7 @@ export function renderStudioPage(): HTMLElement {
           type="button"
           role="tab"
           aria-selected="${String(isActive)}"
-          data-kind="${t.kind}"
+          data-kind="${esc(t.kind)}"
           class="studio-tab-btn${isActive ? ' is-active' : ''}"
         >
           ${esc(t.shortLabel)}
@@ -615,8 +606,8 @@ export function renderStudioPage(): HTMLElement {
     // Map SVG diagram coordinates (x: 50..430, y: 94..390) to 0..100% on the interactive placer canvas
     const pinMarkersHtml = spec.pins
       .map((p, idx) => {
-        const px = typeof p.x === 'number' ? p.x : 132 + (idx % 3) * 105;
-        const py = typeof p.y === 'number' ? p.y : 146 + Math.floor(idx / 3) * 140;
+        const px = typeof p.x === 'number' && Number.isFinite(p.x) ? p.x : 132 + (idx % 3) * 105;
+        const py = typeof p.y === 'number' && Number.isFinite(p.y) ? p.y : 146 + Math.floor(idx / 3) * 140;
         const leftPct = Math.max(4, Math.min(96, ((px - 50) / 380) * 100));
         const topPct = Math.max(6, Math.min(94, ((py - 94) / 296) * 100));
         const active = idx === activeHotspotIndex;
@@ -626,7 +617,7 @@ export function renderStudioPage(): HTMLElement {
             class="studio-pin-marker${active ? ' is-active' : ''}"
             data-select-pin="${idx}"
             style="left:${leftPct.toFixed(1)}%; top:${topPct.toFixed(1)}%; background:${palette[idx % palette.length]};"
-            title="Pin ${idx + 1}: ${esc(p.label)} (${px}, ${py})"
+            title="Pin ${idx + 1}: ${esc(p.label)} (${esc(px)}, ${esc(py)})"
           >${idx + 1}</button>
         `;
       })
@@ -637,7 +628,7 @@ export function renderStudioPage(): HTMLElement {
         <label class="studio-label" for="studio-hotspot-motif">Visual Motif</label>
         <select id="studio-hotspot-motif" class="studio-select">
           ${motifOptions
-            .map((m) => `<option value="${m.value}" ${spec.motif === m.value ? 'selected' : ''}>${esc(m.label)}</option>`)
+            .map((m) => `<option value="${esc(m.value)}" ${spec.motif === m.value ? 'selected' : ''}>${esc(m.label)}</option>`)
             .join('')}
         </select>
       </div>
@@ -673,7 +664,7 @@ export function renderStudioPage(): HTMLElement {
                 Pin ${idx + 1} ${idx === activeHotspotIndex ? '· Selected on Canvas' : '· Select to Move'}
               </button>
               <div class="studio-item-actions">
-                <span class="studio-coord-readout">x:${escapeHtml(p.x ?? 200)} y:${escapeHtml(p.y ?? 200)}</span>
+                <span class="studio-coord-readout">x:${esc(p.x ?? 200)} y:${esc(p.y ?? 200)}</span>
                 <button type="button" class="studio-mini-btn studio-mini-danger" data-del-pin="${idx}" ${spec.pins.length <= 1 ? 'disabled' : ''}>Remove</button>
               </div>
             </div>
@@ -962,7 +953,13 @@ export function renderStudioPage(): HTMLElement {
         if (!z) return;
         if (el.dataset.zoneField === 'label') {
           z.label = el.value;
-          // Keep item dropdown labels in sync on blur or compile
+          formHostEl.querySelectorAll<HTMLSelectElement>('select[data-item-field="group"]').forEach((sel) => {
+            Array.from(sel.options).forEach((opt) => {
+              if (opt.value === z.accept) {
+                opt.textContent = `→ ${z.label}`;
+              }
+            });
+          });
         } else {
           z.hint = el.value;
         }
@@ -1190,10 +1187,30 @@ export function renderStudioPage(): HTMLElement {
   }
 
   // --- Wire Header, Notes, Preview, BSL & Export Actions ---
+  let iframeMountedInitial = false;
+  const handleIframeMessage = (e: MessageEvent) => {
+    if (e.source !== iframeEl.contentWindow || !e.data || typeof e.data !== 'object') return;
+    if (e.data.type === 'PLAYER_READY' || e.data.type === 'AST_READY') {
+      iframeReady = true;
+      if (!iframeMountedInitial) {
+        iframeMountedInitial = true;
+        pushCompiledToIframe();
+      }
+    } else if (e.data.type === 'CARTRIDGE_LOAD_ERROR') {
+      setStatus(`Preview issue: ${String(e.data.message || 'Could not mount cartridge')}`, true);
+    }
+  };
+  window.addEventListener('message', handleIframeMessage);
+
   iframeEl.addEventListener('load', () => {
     iframeReady = true;
-    // Give the iframe engine one frame to bind its message listener before mounting
-    window.setTimeout(() => pushCompiledToIframe(), 120);
+    // Fallback mount in case PLAYER_READY fired before load handler attached
+    window.setTimeout(() => {
+      if (!iframeMountedInitial) {
+        iframeMountedInitial = true;
+        pushCompiledToIframe();
+      }
+    }, 150);
   });
 
   notesToggleBtn.addEventListener('click', () => {
@@ -1403,6 +1420,7 @@ export function renderStudioPage(): HTMLElement {
   const observer = new MutationObserver(() => {
     if (!document.body.contains(root)) {
       unsubBsl();
+      window.removeEventListener('message', handleIframeMessage);
       if (compileTimer !== null) window.clearTimeout(compileTimer);
       observer.disconnect();
     }

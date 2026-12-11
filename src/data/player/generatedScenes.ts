@@ -907,6 +907,26 @@ export const PRESET_OPTIONS: ScenePresetOption[] = [
     "checkpointCount": 2
   },
   {
+    "id": "europe-map",
+    "base": "europe-map",
+    "type": "App",
+    "kind": "lab",
+    "isPlayableScene": true,
+    "has3D": false,
+    "label": "Interactive Map of Europe: Countries, Capitals & Atlas",
+    "stage": "KS2/KS3 GEOGRAPHY",
+    "oakId": "OAK-KS2-GEO-005",
+    "oakUnit": "ks2-ks3-geography-europe-countries-capitals-atlas",
+    "subject": "Geography",
+    "isCore": true,
+    "featured": false,
+    "tier": "core",
+    "mount": "/curriculum/geography/europe-map",
+    "section": "Geography & Earth Sciences",
+    "hasCheckpoints": false,
+    "checkpointCount": 0
+  },
+  {
     "id": "river-landforms",
     "base": "river-landforms",
     "type": "Slide",
