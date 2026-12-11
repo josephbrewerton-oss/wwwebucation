@@ -9,9 +9,57 @@ import{a as e,p as t}from"./boot-core-BvpNWfoG.js";function n(e){return String(e
         Curriculum News &amp; Technical Releases
       </h1>
       <p style="color: #64748b; font-size: 1.05rem; margin: 0; line-height: 1.5;">
-        Official announcements, releases, and breakthroughs in sovereign on-device AI and interactive vector teaching.
+        <strong>Lumina Player &mdash; Bring your media to life, your way.</strong> Official announcements, engine releases, and updates from our live demo showcase and 89-module educational sample set.
       </p>
     </div>
+
+    <!-- Lead Dispatch: 11 December 2026 (Lumina Player Identity, Interactive Map of Europe, 150-in-1 Real Circuit Solver & Pure Gesture VM) -->
+    <article style="margin-bottom: 3.5rem; padding-bottom: 2.5rem; border-bottom: 2px solid #e2e8f0;">
+      <div style="margin-bottom: 1.25rem;">
+        <span style="display: inline-block; padding: 0.25rem 0.65rem; border-radius: 9999px; font-size: 0.78rem; font-weight: 700; background: #e0f2fe; color: #0369a1; margin-bottom: 0.75rem;">
+          ★ LATEST RELEASE &bull; 11 DECEMBER 2026
+        </span>
+        <h2 style="font-size: 2rem; font-weight: 800; color: #0f172a; line-height: 1.25; margin: 0 0 0.5rem 0;">
+          Lumina Player &mdash; Bring Your Media to Life, Your Way: Interactive Map of Europe, True-to-Life 150-in-1 Circuit Physics &amp; 100% Declarative Gesture VM
+        </h2>
+        <p style="color: #64748b; font-size: 0.92rem; margin: 0;">
+          Published 11 December 2026 &bull; By the WWWebucation &amp; Lumina Engineering Team
+        </p>
+      </div>
+
+      <div style="line-height: 1.75; font-size: 1.02rem; color: #334155;">
+        <p style="font-size: 1.1rem; color: #1e293b; font-weight: 500; margin-bottom: 1.25rem;">
+          Today marks a clear milestone for our open showcase: <strong>Lumina Player &mdash; Bring your media to life, your way</strong>. 
+          The landing experience now makes explicit that this site is a live Lumina Player demo hosting <strong>St Joseph's Curriculum</strong> 
+          (now <strong>89 compiled offline cartridges</strong>) as an educational sample set&mdash;with a one-click view switcher between the 
+          domain-agnostic Lumina Showcase and the St Joseph's school portal skin.
+        </p>
+        <p style="margin-bottom: 1.5rem;">
+          Alongside the identity refresh, we have shipped three major interactive leaps across geography, electronics, and our 
+          zero-bloat Gesture Virtual Machine&mdash;every one running 100% offline in pure W3C SVG DOM with zero external dependencies.
+        </p>
+
+        <div style="background: #f0f9ff; border-left: 4px solid #0284c7; padding: 1.25rem 1.5rem; margin-bottom: 2rem; border-radius: 0 8px 8px 0;">
+          <h3 style="font-size: 1rem; font-weight: 700; color: #075985; margin: 0 0 0.5rem 0;">
+            Highlights in This Release
+          </h3>
+          <ul style="margin: 0; padding-left: 1.25rem; font-size: 0.95rem; color: #0369a1; line-height: 1.6;">
+            <li><strong>Interactive Map of Europe &amp; Reusable <code style="background:#e0f2fe; padding:1px 4px; border-radius:4px;">interactive-map</code> Skill:</strong> Explore 45 sovereign European countries and 5 microstate pins across 4 thematic layers (Sub-Regions, Blocs, Population, Area) with focus zoom, spoken TTS/BSL facts, and a 10-country Find/Capitals quiz&mdash;powered by a generic skill any future world, regional, or historical atlas can reuse in one line.</li>
+            <li><strong>True-to-Life 150-in-1 Electronic Project Lab:</strong> All 10 guided circuits and Project #11 Freeform Sandbox now run on a single unified real-time <strong>14-pass Gauss-Seidel nodal &amp; Backward-Euler transient 100 &mu;F capacitor solver</strong> across all 36 brass springs&mdash;complete with elastic spring bend/rebound gestures, live hover multimeter voltage probe with same-net cyan highlighting, KCL per-wire current animation, a rolling DC-coupled CRT oscilloscope, and 6 freeform recipes including <code style="background:#e0f2fe; padding:1px 4px; border-radius:4px;">Cap Fade</code>.</li>
+            <li><strong>100% Pure Declarative Gesture VM:</strong> The final direct widget DOM listeners in <code style="background:#e0f2fe; padding:1px 4px; border-radius:4px;">ast-arcade-runtime.js</code> have been retired. Tile grids, isometric 3D brick-builder hover ghosts and right-click context actions (<code style="background:#e0f2fe; padding:1px 4px; border-radius:4px;">:hoverable :action/:leave-action</code>, <code style="background:#e0f2fe; padding:1px 4px; border-radius:4px;">:on-context</code>), and custom map viewports all flow cleanly through <code style="background:#e0f2fe; padding:1px 4px; border-radius:4px;">site-gestures.js</code>.</li>
+          </ul>
+        </div>
+
+        <div style="display: flex; gap: 1rem; flex-wrap: wrap;">
+          <a href="${r}media-player?preset=europe-map" style="padding: 10px 20px; background: #0284c7; color: #fff; border-radius: 8px; font-weight: 700; text-decoration: none;">
+            Launch Interactive Map of Europe &rarr;
+          </a>
+          <a href="${r}media-player?preset=electronic-project-lab" style="padding: 10px 20px; background: #b45309; color: #fff; border-radius: 8px; font-weight: 700; text-decoration: none;">
+            Open 150-in-1 Electronics Lab &rarr;
+          </a>
+        </div>
+      </div>
+    </article>
 
     <!-- Lead Dispatch: 26 November 2026 (Pure-SVG Offline Flash SWF Runtime) -->
     <article style="margin-bottom: 3.5rem; padding-bottom: 2.5rem; border-bottom: 2px solid #e2e8f0;">
@@ -110,7 +158,7 @@ import{a as e,p as t}from"./boot-core-BvpNWfoG.js";function n(e){return String(e
             Launch Jacob's Ladder Lab &rarr;
           </a>
           <a href="${r}learning-zone" style="padding: 10px 20px; background: #0f172a; color: #fff; border-radius: 8px; font-weight: 700; text-decoration: none;">
-            Explore All 88 Offline Labs &rarr;
+            Explore All 89 Offline Labs &rarr;
           </a>
         </div>
       </div>
@@ -143,7 +191,7 @@ import{a as e,p as t}from"./boot-core-BvpNWfoG.js";function n(e){return String(e
           </h3>
           <ul style="margin: 0; padding-left: 1.25rem; font-size: 0.95rem; color: #047857; line-height: 1.6;">
             <li><strong>Plain-English Markdown Syntax:</strong> Simple directives (<code style="background:#d1fae5; padding:1px 4px; border-radius:4px;">Shape: circle</code>, <code style="background:#d1fae5; padding:1px 4px; border-radius:4px;">## Step 1:</code>, <code style="background:#d1fae5; padding:1px 4px; border-radius:4px;">Question:</code>) compile automatically into hardware-accelerated vector graphics and physical invariants.</li>
-            <li><strong>Remix Any Existing Cartridge:</strong> With one click, pupils can de-compile any of the 88 production cartridges (from Pythagoras to Jacob's Ladder of Prime Bricks) back into human SlideScript, modify variables, and run their remixes instantly.</li>
+            <li><strong>Remix Any Existing Cartridge:</strong> With one click, pupils can de-compile any of the 89 production cartridges (from Pythagoras to Jacob's Ladder of Prime Bricks) back into human SlideScript, modify variables, and run their remixes instantly.</li>
             <li><strong>Local AI Co-Authoring:</strong> Pupils can prompt local Gemini Nano (<code style="background:#d1fae5; padding:1px 4px; border-radius:4px;">"Create a simulation of photosynthesis with moving sunlight"</code>), which synthesises mathematically valid AST specifications in ~500 ms with zero cloud data egress.</li>
             <li><strong>Zero Setup or Toolchains:</strong> Runs entirely client-side in the browser on standard school Chromebooks with zero build tools or dependencies.</li>
           </ul>
@@ -164,7 +212,7 @@ import{a as e,p as t}from"./boot-core-BvpNWfoG.js";function n(e){return String(e
     <article style="margin-bottom: 3.5rem; padding-bottom: 2.5rem; border-bottom: 2px solid #e2e8f0;">
       <div style="margin-bottom: 1.25rem;">
         <span style="display: inline-block; padding: 0.25rem 0.65rem; border-radius: 9999px; font-size: 0.78rem; font-weight: 700; background: #e0e7ff; color: #4338ca; margin-bottom: 0.75rem;">
-          ★ LATEST RELEASE &bull; NOVEMBER 2026
+          ★ ACCESSIBILITY MILESTONE &bull; NOVEMBER 2026
         </span>
         <h2 style="font-size: 2rem; font-weight: 800; color: #0f172a; line-height: 1.25; margin: 0 0 0.5rem 0;">
           Sovereign In-Vision BSL &amp; Makaton: Pure Vector Real-Time Signing with Zero Video Bills

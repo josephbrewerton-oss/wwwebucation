@@ -125,6 +125,8 @@
       this._lastHoverTargetEl = null;
       this._lastHoverCache = null;
       this._hoverScratchMap = new Map();
+      this._activeHoverActions = new Map();
+      this._hoverActionScratch = new Set();
       this._hoverMatchedGestures = [];
       this._hoverMatchedEls = [];
       this._pointerMatchedGestures = [];
@@ -137,6 +139,7 @@
       this.handlePointerUp = this.handlePointerUp.bind(this);
       this.handlePointerCancel = this.handlePointerCancel.bind(this);
       this.handlePointerLeave = this.handlePointerLeave.bind(this);
+      this.handleContextMenu = this.handleContextMenu.bind(this);
       this.handleWheel = this.handleWheel.bind(this);
       this.handleTouchEnd = this.handleTouchEnd.bind(this);
       this.handleStageClick = this.handleStageClick.bind(this);
@@ -445,11 +448,13 @@
         if (this._boundStageSvg) {
           this._boundStageSvg.removeEventListener('pointerdown', this.handlePointerDown);
           this._boundStageSvg.removeEventListener('pointerleave', this.handlePointerLeave);
+          this._boundStageSvg.removeEventListener('contextmenu', this.handleContextMenu);
           this._boundStageSvg.removeEventListener('wheel', this.handleWheel);
           this._boundStageSvg.removeEventListener('click', this.handleStageClick);
         }
         this.stageSvg.addEventListener('pointerdown', this.handlePointerDown, { passive: false });
         this.stageSvg.addEventListener('pointerleave', this.handlePointerLeave);
+        this.stageSvg.addEventListener('contextmenu', this.handleContextMenu);
         this.stageSvg.addEventListener('wheel', this.handleWheel, { passive: true });
         this.stageSvg.addEventListener('click', this.handleStageClick, { passive: true });
         this._boundStageSvg = this.stageSvg;
@@ -475,10 +480,12 @@
     destroy() {
       this._releaseAllHeldInputs(false);
       if (this._activeHoverVars) this._activeHoverVars.clear();
+      if (this._activeHoverActions) this._activeHoverActions.clear();
       if (this._activePressVars) this._activePressVars.clear();
       if (this._boundStageSvg) {
         this._boundStageSvg.removeEventListener('pointerdown', this.handlePointerDown);
         this._boundStageSvg.removeEventListener('pointerleave', this.handlePointerLeave);
+        this._boundStageSvg.removeEventListener('contextmenu', this.handleContextMenu);
         this._boundStageSvg.removeEventListener('wheel', this.handleWheel);
         this._boundStageSvg.removeEventListener('click', this.handleStageClick);
         this._boundStageSvg = null;
@@ -719,6 +726,11 @@
     handlePointerLeave(e) {
       const _i = _getGesturesInput();
       if (_i && typeof _i.handlePointerLeave === 'function') _i.handlePointerLeave.call(this, e);
+    }
+
+    handleContextMenu(e) {
+      const _i = _getGesturesInput();
+      if (_i && typeof _i.handleContextMenu === 'function') _i.handleContextMenu.call(this, e);
     }
 
     screenToSvg(clientX, clientY) {

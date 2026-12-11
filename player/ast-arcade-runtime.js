@@ -764,17 +764,22 @@
         }
       }
 
-      if (this.interactive && typeof parent.addEventListener === 'function') {
-        this._onClickBound = (e) => {
-          const target = e && e.target;
-          if (!target || typeof target.getAttribute !== 'function') return;
-          const c = parseInt(target.getAttribute('data-col'), 10);
-          const r = parseInt(target.getAttribute('data-row'), 10);
-          if (Number.isFinite(c) && Number.isFinite(r)) {
-            this.toggleCell(c, r);
-          }
-        };
-        parent.addEventListener('pointerdown', this._onClickBound);
+      if (this.interactive && this.engine && this.engine.scene) {
+        if (!Array.isArray(this.engine.scene.gestures)) this.engine.scene.gestures = [];
+        const targetSel = `[data-grid-id="${this.id}"][data-col][data-row]`;
+        const alreadyDeclared = this.engine.scene.gestures.some(
+          g => g && g.action === 'grid-toggle' && (g.target === targetSel || g.grid === this.id)
+        );
+        if (!alreadyDeclared) {
+          this._injectedGesture = {
+            type: 'clickable',
+            target: targetSel,
+            action: 'grid-toggle',
+            grid: this.id,
+            hold: false
+          };
+          this.engine.scene.gestures.push(this._injectedGesture);
+        }
       }
     }
 
@@ -937,8 +942,10 @@
     }
 
     destroy() {
-      if (this._onClickBound && this.containerEl && typeof this.containerEl.removeEventListener === 'function') {
-        this.containerEl.removeEventListener('pointerdown', this._onClickBound);
+      if (this._injectedGesture && this.engine && this.engine.scene && Array.isArray(this.engine.scene.gestures)) {
+        const idx = this.engine.scene.gestures.indexOf(this._injectedGesture);
+        if (idx >= 0) this.engine.scene.gestures.splice(idx, 1);
+        this._injectedGesture = null;
       }
       if (this._ownsContainer && this.containerEl && this.containerEl.parentNode) {
         try { this.containerEl.parentNode.removeChild(this.containerEl); } catch (_) {}
@@ -5716,21 +5723,29 @@
       this._shearOverlayGroup.setAttribute('pointer-events', 'none');
       this._shearOverlayGroup.setAttribute('opacity', '0');
       this.targetGroup.appendChild(this._shearOverlayGroup);
+    }
 
-      // Attach lightweight hover listeners for live stud ghost preview
-      this._boundOnMove = (ev) => this._handlePointerMove(ev);
-      this._boundOnLeave = () => this._handlePointerLeave();
-      this._boundOnContextMenu = (ev) => {
-        if (ev && typeof ev.preventDefault === 'function') ev.preventDefault();
-        if (this.bricks.length > 0) {
-          const hitUid = this._findBrickUidFromEvent(ev);
-          if (hitUid > 0) this.removeBrick(hitUid);
-          else this.rotatePiece();
+    handleContextMenu(ev, matchedEl) {
+      if (this.bricks.length === 0) return { acted: false };
+      const hitUid = this._findBrickUidFromEvent(ev) || this._findBrickUidFromNode(matchedEl);
+      if (hitUid > 0) {
+        const removed = this.removeBrick(hitUid);
+        return { acted: removed, removed };
+      }
+      this.rotatePiece();
+      return { acted: true, rotated: true };
+    }
+
+    _findBrickUidFromNode(startNode) {
+      let node = startNode || null;
+      while (node && node !== this.targetGroup) {
+        if (node.getAttribute) {
+          const uid = Number(node.getAttribute('data-brick-uid'));
+          if (Number.isFinite(uid) && uid > 0) return uid;
         }
-      };
-      this.targetGroup.addEventListener('pointermove', this._boundOnMove);
-      this.targetGroup.addEventListener('pointerleave', this._boundOnLeave);
-      this.targetGroup.addEventListener('contextmenu', this._boundOnContextMenu);
+        node = node.parentNode;
+      }
+      return 0;
     }
 
     _eventToLocalPt(ev) {
@@ -6764,9 +6779,6 @@
 
     destroy() {
       if (this.targetGroup) {
-        if (this._boundOnMove) this.targetGroup.removeEventListener('pointermove', this._boundOnMove);
-        if (this._boundOnLeave) this.targetGroup.removeEventListener('pointerleave', this._boundOnLeave);
-        if (this._boundOnContextMenu) this.targetGroup.removeEventListener('contextmenu', this._boundOnContextMenu);
         while (this.targetGroup.firstChild) this.targetGroup.removeChild(this.targetGroup.firstChild);
       }
       this._brickDomMap.clear();
@@ -6798,7 +6810,10 @@
     mount(scene, stageSvg) {
       this.destroy();
       if (!scene) return;
-      this.stageSvg = stageSvg || (this.engine && typeof this.engine.getStageSvg === 'function' ? this.engine.getStageSvg() : null);
+      this.stageSvg = stageSvg
+        || (this.engine && typeof this.engine.getStageSvg === 'function' ? this.engine.getStageSvg() : null)
+        || (this.engine && this.engine.container)
+        || null;
 
       if (Array.isArray(scene.entityPools)) {
         for (let i = 0; i < scene.entityPools.length; i++) {
@@ -7242,6 +7257,7 @@
     (:skill :id "brick-builder"
       :board "brick_studio"
       :prefix "bb"
+      :target "#brick-builder-root"
       (:controls (:arrow-step :off) (:space-play :off) (:num-jump :off))
       (:vars
         (:var :name "{{prefix}}BrickCount"   :val 0)
@@ -7259,6 +7275,8 @@
         (:var :name "{{prefix}}Preset"       :val "")
         (:var :name "{{prefix}}Status"       :val "Click the 8×8 baseplate to snap bricks — press [R] to rotate!"))
       (:gestures
+        (:hoverable :target "{{target}}"        :action "brick-hover"       :leave-action "brick-leave" :board "{{board}}")
+        (:on-context :target "{{target}}"       :action "brick-context"     :board "{{board}}")
         (:clickable :target ".bb-hit-surface"   :action "brick-place"       :board "{{board}}")
         (:clickable :target ".bb-placed-brick"  :action "brick-place"       :board "{{board}}")
         (:clickable :target "#bb-btn-rotate"    :action "brick-rotate"      :board "{{board}}")
@@ -7617,6 +7635,26 @@
       const ok = cl.loadFreeformRecipe(rid);
       if (ok) vm._playToneSpec('440,554.37,659.25,880');
       return ok;
+    },
+    'brick-hover': function (g, scene, vm, matchedEl) {
+      const bb = _getBb(vm, g, matchedEl);
+      if (!bb) return false;
+      bb._handlePointerMove(vm._lastPointerEvent);
+      return true;
+    },
+    'brick-leave': function (g, scene, vm, matchedEl) {
+      const bb = _getBb(vm, g, matchedEl);
+      if (!bb) return false;
+      bb._handlePointerLeave();
+      return true;
+    },
+    'brick-context': function (g, scene, vm, matchedEl) {
+      const bb = _getBb(vm, g, matchedEl);
+      if (!bb) return false;
+      const res = bb.handleContextMenu(vm._lastPointerEvent, matchedEl);
+      if (res && res.removed) vm._playToneSpec('330,246.94');
+      else if (res && res.rotated) vm._playToneSpec('523.25');
+      return Boolean(res && res.acted);
     },
     'brick-place': function (g, scene, vm, matchedEl) {
       const bb = _getBb(vm, g, matchedEl);

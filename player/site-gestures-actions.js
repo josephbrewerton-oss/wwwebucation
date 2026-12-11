@@ -619,14 +619,34 @@
     return lines;
   }
 
-  function _getInteractiveMapState(ctx, scene) {
+  function _resolveMapSkillSelector(scene, g, camelKey, kebabKey, fallback, prevVal) {
+    const fromG = g && (g[camelKey] || g[kebabKey]);
+    if (typeof fromG === 'string' && fromG.trim()) return fromG.trim();
+    if (typeof prevVal === 'string' && prevVal.trim()) return prevVal.trim();
+    if (scene && Array.isArray(scene.skills)) {
+      for (let i = 0; i < scene.skills.length; i++) {
+        const s = scene.skills[i];
+        if (!s || (s.id !== 'interactive-map' && s.name !== 'interactive-map')) continue;
+        const fromSkill = s[camelKey] || s[kebabKey] || (s.params && (s.params[camelKey] || s.params[kebabKey]));
+        if (typeof fromSkill === 'string' && fromSkill.trim()) return fromSkill.trim();
+      }
+    }
+    return fallback;
+  }
+
+  function _getInteractiveMapState(ctx, scene, g) {
     const svg = ctx.stageSvg || (ctx.engine && ctx.engine.container);
     if (!svg || typeof svg.querySelectorAll !== 'function') return null;
     const prev = ctx._interactiveMapState;
-    if (prev && prev.scene === scene && prev.svg === svg && prev.regions.length > 0) {
+    const sameScene = Boolean(prev && prev.scene === scene && prev.svg === svg);
+    const regionSel = _resolveMapSkillSelector(scene, g, 'regionTarget', 'region-target', '.map-region', sameScene ? prev.regionSel : '');
+    const pinSel = _resolveMapSkillSelector(scene, g, 'pinTarget', 'pin-target', '.map-pin', sameScene ? prev.pinSel : '');
+    const viewportSel = _resolveMapSkillSelector(scene, g, 'viewportTarget', 'viewport-target', '#map-viewport', sameScene ? prev.viewportSel : '');
+
+    if (sameScene && prev.regionSel === regionSel && prev.pinSel === pinSel && prev.viewportSel === viewportSel && prev.regions.length > 0) {
       return prev;
     }
-    const rawRegions = Array.from(svg.querySelectorAll('.map-region') || []);
+    const rawRegions = Array.from(svg.querySelectorAll(regionSel) || []);
     const byCode = new Map();
     const regions = [];
     for (let i = 0; i < rawRegions.length; i++) {
@@ -638,17 +658,20 @@
       regions.push(el);
     }
     const pinsByCode = new Map();
-    const rawPins = Array.from(svg.querySelectorAll('.map-pin') || []);
+    const rawPins = Array.from(svg.querySelectorAll(pinSel) || []);
     for (let i = 0; i < rawPins.length; i++) {
       const pin = rawPins[i];
       if (!pin || typeof pin.getAttribute !== 'function') continue;
       const targetCode = String(pin.getAttribute('data-for') || pin.getAttribute('data-code') || '').trim();
       if (targetCode) pinsByCode.set(targetCode, pin);
     }
-    const viewport = typeof svg.querySelector === 'function' ? svg.querySelector('#map-viewport') : null;
+    const viewport = typeof svg.querySelector === 'function' ? svg.querySelector(viewportSel) : null;
     const state = {
       scene,
       svg,
+      regionSel,
+      pinSel,
+      viewportSel,
       viewport,
       regions,
       byCode,
@@ -870,7 +893,7 @@
   function _handleInteractiveMapAction(g, matchedEl, attrVal, scene) {
     const vars = this.engine && this.engine.vars;
     if (!vars) return false;
-    const state = _getInteractiveMapState(this, scene);
+    const state = _getInteractiveMapState(this, scene, g);
     if (!state || state.regions.length === 0) return false;
 
     const action = g.action;
