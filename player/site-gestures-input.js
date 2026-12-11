@@ -760,10 +760,20 @@
     _pruneOverlappingMatches(matchedG, matchedE);
 
     const scratchMap = this._hoverScratchMap || (this._hoverScratchMap = new Map());
+    const scratchValMap = this._hoverScratchValMap || (this._hoverScratchValMap = new Map());
     scratchMap.clear();
+    scratchValMap.clear();
     for (let i = 0; i < matchedG.length; i++) {
       const spec = matchedG[i]._hoverSpec;
-      if (spec) scratchMap.set(spec.varName, spec);
+      if (spec) {
+        scratchMap.set(spec.varName, spec);
+        let enterVal = spec.enterVal;
+        if (spec.fromAttr && matchedE[i] && typeof matchedE[i].getAttribute === 'function') {
+          const attrVal = matchedE[i].getAttribute(spec.fromAttr);
+          if (attrVal !== null) enterVal = attrVal;
+        }
+        scratchValMap.set(spec.varName, enterVal);
+      }
     }
 
     let changed = false;
@@ -782,9 +792,10 @@
     if (scratchMap.size > 0) {
       scratchMap.forEach((spec, varName) => {
         const wasHovered = this._activeHoverVars.has(varName);
+        const enterVal = scratchValMap.has(varName) ? scratchValMap.get(varName) : spec.enterVal;
         this._activeHoverVars.set(varName, spec.leaveVal);
-        if (this.engine.vars[varName] !== spec.enterVal) {
-          this._writeEngineVar(varName, spec.enterVal);
+        if (this.engine.vars[varName] !== enterVal) {
+          this._writeEngineVar(varName, enterVal);
           changed = true;
         }
         if (!wasHovered && spec.toneHz > 0 && typeof this.playAudioTone === 'function') {
