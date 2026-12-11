@@ -107,6 +107,23 @@ function specToEditableLines(spec: AnySkillCartridgeSpec): string {
   if (spec.kind === 'storybook') {
     return spec.pages.map((p) => p.text).join('\n');
   }
+  if (spec.kind === 'interactive-map') {
+    return spec.regions
+      .map((r) =>
+        [
+          r.code,
+          r.name,
+          r.capital || '',
+          r.group || '',
+          r.fact || '',
+          r.pop || '',
+          r.area || '',
+        ]
+          .filter((v, idx) => idx < 5 || Boolean(v))
+          .join(' | ')
+      )
+      .join('\n');
+  }
   return '';
 }
 

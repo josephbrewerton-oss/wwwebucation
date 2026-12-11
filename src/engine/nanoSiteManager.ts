@@ -1134,7 +1134,7 @@ export async function registerNanoSiteWebMcpTools(
       name: 'site_list_skill_templates',
       title: 'List Pre-Written Cartridge Skill Templates',
       description:
-        'Returns the canonical Cartridge Skill & Template Library (slide-deck, hotspot-diagram, scenario-quiz, crossword, drag-bucket, drag-order, storybook) plus composable low-level skills, best-for guidance, and exact (:use-skill ...) snippets.',
+        'Returns the canonical Cartridge Skill & Template Library (slide-deck, hotspot-diagram, scenario-quiz, crossword, drag-bucket, drag-order, storybook, interactive-map) plus composable low-level skills, best-for guidance, and exact (:use-skill ...) snippets.',
       annotations: { readOnlyHint: true },
       inputSchema: {
         type: 'object',
@@ -1154,7 +1154,7 @@ export async function registerNanoSiteWebMcpTools(
       name: 'site_invoke_nano_tool',
       title: 'Invoke Hypervisor-Gated Nano MCP Cartridge Tool',
       description:
-        'Executes one allowlisted, schema-validated Nano MCP block behind the Hypervisor: list_blocks, inspect_cartridge, verify_cartridge (compile-check .astb, SVG target IDs & dry-run testCases), build_from_template (all 7 skill templates), patch_checkpoints, patch_vars, patch_labels, or add_visual_part (gauge, meter-bar, readout-card, led-indicator, callout-badge, axis-plot). Zero raw HTML/JS execution.',
+        'Executes one allowlisted, schema-validated Nano MCP block behind the Hypervisor: list_blocks, inspect_cartridge, verify_cartridge (compile-check .astb, SVG target IDs & dry-run testCases), build_from_template (all 8 skill templates including BYO-SVG interactive-map), patch_checkpoints, patch_vars, patch_labels, or add_visual_part (gauge, meter-bar, readout-card, led-indicator, callout-badge, axis-plot). Zero raw HTML/JS execution.',
       inputSchema: {
         type: 'object',
         properties: {

@@ -3,16 +3,19 @@
  * Curated pitch-ready starter presets & deterministic offline plain-notes parser
  * for Lumina Cartridge Studio v1 (covers all 7 deterministic skill compilers).
  */
-import type {
-  AnySkillCartridgeSpec,
-  SkillCartridgeKind,
-  SlideDeckCartridgeSpec,
-  HotspotDiagramCartridgeSpec,
-  ScenarioQuizCartridgeSpec,
-  CrosswordCartridgeSpec,
-  DragMatchCartridgeSpec,
-  StorybookCartridgeSpec,
+import {
+  parseInteractiveMapCsv,
+  type AnySkillCartridgeSpec,
+  type SkillCartridgeKind,
+  type SlideDeckCartridgeSpec,
+  type HotspotDiagramCartridgeSpec,
+  type InteractiveMapCartridgeSpec,
+  type ScenarioQuizCartridgeSpec,
+  type CrosswordCartridgeSpec,
+  type DragMatchCartridgeSpec,
+  type StorybookCartridgeSpec,
 } from '../services/skillCartridgeCompilers';
+import { getSkillTemplateByKind } from '../services/skillTemplateRegistry';
 
 export interface StudioTemplateMeta {
   kind: SkillCartridgeKind;
@@ -72,10 +75,21 @@ export const STUDIO_TEMPLATES: StudioTemplateMeta[] = [
     summary: '5-page illustrated vector storybook with tap-to-sound-out phonics tiles and speech.',
     useCase: 'Early literacy, EAL, accessible reading',
   },
+  {
+    kind: 'interactive-map',
+    label: 'Interactive Atlas & BYO-SVG',
+    shortLabel: 'Atlas / Map',
+    summary: 'Interactive choropleth map or Bring-Your-Own-SVG diagram with 4 thematic layers, zoom, TTS/BSL facts, and quiz mode.',
+    useCase: 'Geography atlases, anatomy, floorplans',
+  },
 ];
 
 export function createDefaultPreset(kind: SkillCartridgeKind): AnySkillCartridgeSpec {
   switch (kind) {
+    case 'interactive-map': {
+      const starter = getSkillTemplateByKind('interactive-map').starterSpec as InteractiveMapCartridgeSpec;
+      return JSON.parse(JSON.stringify(starter)) as InteractiveMapCartridgeSpec;
+    }
     case 'slide-deck':
       return {
         kind: 'slide-deck',
@@ -529,6 +543,32 @@ export function parsePlainNotesIntoSpec(
       focusSound: '',
       pages,
     };
+  }
+
+  if (kind === 'interactive-map') {
+    // Allow pasting raw SVG markup directly OR pipe/CSV region rows
+    if (cleaned.includes('<svg') || cleaned.includes('<path') || cleaned.includes('<polygon')) {
+      return {
+        kind: 'interactive-map',
+        title: derivedTitle,
+        stage,
+        subtitle: 'Compiled directly from your pasted Bring-Your-Own SVG.',
+        customSvg: cleaned,
+        regions: [],
+      };
+    }
+    const parsedRegions = parseInteractiveMapCsv(cleaned);
+    if (parsedRegions.length >= 2) {
+      return {
+        kind: 'interactive-map',
+        title: derivedTitle,
+        stage,
+        subtitle: `Explore ${parsedRegions.length} interactive regions, switch layers, or start Quiz Mode.`,
+        regions: parsedRegions,
+        quizCount: Math.min(10, parsedRegions.length),
+      };
+    }
+    return createDefaultPreset('interactive-map');
   }
 
   // Default: slide-deck (chunk notes cleanly into 2–6 slides)

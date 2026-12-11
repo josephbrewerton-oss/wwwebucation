@@ -18,6 +18,12 @@ import {
   compileStarterTemplate,
   getSkillTemplateManifestSummary,
 } from '../src/services/skillTemplateRegistry';
+import {
+  compileInteractiveMapCartridge,
+  parseInteractiveMapCsv,
+  inspectByoSvgRegions,
+} from '../src/services/interactiveMapCompiler';
+import { invokeNanoTool } from '../src/engine/nanoToolBus';
 
 let passed = 0;
 let failed = 0;
@@ -1799,9 +1805,9 @@ console.log('\n23. Testing scenario-quiz Skill & Starter Template Compiler:');
 }
 
 // 24. Canonical Skill Template Registry Completeness & Zero-JS Bytecode Parity
-console.log('\n24. Testing Canonical 7-Template Registry & Compact Discovery Summary:');
+console.log('\n24. Testing Canonical 8-Template Registry & Compact Discovery Summary:');
 {
-  assert(SKILL_TEMPLATE_CATALOG.length === 7, `SKILL_TEMPLATE_CATALOG exposes all 7 canonical templates (got ${SKILL_TEMPLATE_CATALOG.length})`);
+  assert(SKILL_TEMPLATE_CATALOG.length === 8, `SKILL_TEMPLATE_CATALOG exposes all 8 canonical templates (got ${SKILL_TEMPLATE_CATALOG.length})`);
   for (const entry of SKILL_TEMPLATE_CATALOG) {
     const out = compileStarterTemplate(entry.kind);
     const bytes = compileAstTextToBytecode(out.astText, { svgMarkup: out.svgText });
@@ -1814,8 +1820,8 @@ console.log('\n24. Testing Canonical 7-Template Registry & Compact Discovery Sum
   const summary = getSkillTemplateManifestSummary();
   const summaryBytes = Buffer.byteLength(JSON.stringify(summary), 'utf8');
   assert(
-    summary.templates.length === 7 && summary.composableSkills.length >= 6 && summaryBytes < 6144,
-    `WebMCP discovery summary lists 7 templates & ${summary.composableSkills.length} low-level skills in ${summaryBytes} bytes (< 6 KB)`
+    summary.templates.length === 8 && summary.composableSkills.length >= 6 && summaryBytes < 8192,
+    `WebMCP discovery summary lists 8 templates & ${summary.composableSkills.length} low-level skills in ${summaryBytes} bytes (< 8 KB)`
   );
 }
 
@@ -2411,8 +2417,150 @@ console.log('\n28. Pure Declarative Gesture VM (Custom Map Viewport, TileGrid & 
   }
 }
 
-console.log('\n=============================================================');
-console.log(`Results: ${passed} passed, ${failed} failed.`);
-console.log('=============================================================\n');
-if (failed > 0) process.exit(1);
+// 29. Phase 1 Interactive Map Template, CSV Parser, BYO-SVG Sanitizer & WebMCP Tool Bus
+console.log('\n29. Testing Interactive Map Template, BYO-SVG Compiler, CSV Merge & Live Playback:');
+(async () => {
+  // 29a. Starter 7-Continent World Atlas compiles & boots live in headless Lumina Player
+  const starterOut = compileStarterTemplate('interactive-map');
+  const starterBytes = compileAstTextToBytecode(starterOut.astText, { svgMarkup: starterOut.svgText });
+  assert(
+    isAstBytecode(starterBytes) && starterOut.astText.includes('(:use-skill "interactive-map"'),
+    `interactive-map starter compiles to valid .astb (${starterBytes.length} B) with (:use-skill "interactive-map")`
+  );
+  const starterRt = createHeadlessPlayer(starterOut.astText, starterOut.svgText);
+  const euEl = starterRt.mockNodes.get('region-eu');
+  const afEl = starterRt.mockNodes.get('region-af');
+  const vpEl = starterRt.mockNodes.get('map-viewport');
+  assert(
+    Boolean(euEl && afEl && vpEl && vpEl.getAttribute('data-base-scale')),
+    'World Atlas starter mounts #region-eu, #region-af, and framed #map-viewport with data-base-scale'
+  );
+  starterRt.pointerDown('region-af');
+  starterRt.pointerUp();
+  assert(
+    starterRt.engine.vars.mapSelectedCode === 'AF' && starterRt.engine.vars.mapSelectedName === 'Africa',
+    `Clicking #region-af updates mapSelectedCode="AF" & mapSelectedName="Africa" (got ${starterRt.engine.vars.mapSelectedCode} / ${starterRt.engine.vars.mapSelectedName})`
+  );
+  starterRt.pointerDown('btn-layer-1');
+  starterRt.pointerUp();
+  assert(
+    starterRt.engine.vars.mapLayer === 1,
+    `Clicking #btn-layer-1 switches active thematic layer to 1 (got ${starterRt.engine.vars.mapLayer})`
+  );
+  const zoomBefore = Number(starterRt.engine.vars.mapZoom || 1);
+  starterRt.pointerDown('btn-map-zoom-in');
+  starterRt.pointerUp();
+  assert(
+    Number(starterRt.engine.vars.mapZoom) > zoomBefore,
+    `Clicking #btn-map-zoom-in increases mapZoom (${zoomBefore} -> ${starterRt.engine.vars.mapZoom})`
+  );
+  starterRt.pointerDown('btn-mode-quiz');
+  starterRt.pointerUp();
+  assert(
+    starterRt.engine.vars.mapMode === 1 &&
+      starterRt.engine.vars.mapQuizTotal === 7 &&
+      String(starterRt.engine.vars.mapQuizPrompt || '').startsWith('Find: '),
+    `Quiz mode activates declaratively (total=${starterRt.engine.vars.mapQuizTotal}, prompt="${starterRt.engine.vars.mapQuizPrompt}")`
+  );
+
+  // 29b. CSV (RFC-4180 quoted commas + header) & pipe-delimited parsing
+  const csvSample = [
+    'code,name,capital,group,fact,population,area',
+    'NORTH,"Northern Highlands, Sector 1",Cairn Peak,Alpine,"Glacial ridge, cold winds",120k,4500 km2',
+    'SOUTH,Southern Plains,Riverford,Lowland,Fertile alluvial farming valley,2.4M,9200 km2',
+    'EAST,Eastern Coast,Harbour Bay,Coastal,Deep-water tidal port,890k,3100 km2',
+  ].join('\n');
+  const parsedCsv = parseInteractiveMapCsv(csvSample);
+  assert(
+    parsedCsv.length === 3 &&
+      parsedCsv[0].code === 'NORTH' &&
+      parsedCsv[0].name === 'Northern Highlands, Sector 1' &&
+      parsedCsv[0].fact === 'Glacial ridge, cold winds' &&
+      parsedCsv[2].capital === 'Harbour Bay',
+    `parseInteractiveMapCsv parses RFC-4180 CSV with headers & quoted commas cleanly (${parsedCsv.length} rows)`
+  );
+
+  const pipeSample = [
+    'ENG | England | London | Britain | Largest constituent nation',
+    'SCO | Scotland | Edinburgh | Britain | Home to the Highlands and lochs',
+  ].join('\n');
+  const parsedPipe = parseInteractiveMapCsv(pipeSample);
+  assert(
+    parsedPipe.length === 2 && parsedPipe[1].code === 'SCO' && parsedPipe[1].capital === 'Edinburgh',
+    `parseInteractiveMapCsv parses pipe-delimited rows cleanly (${parsedPipe.length} rows)`
+  );
+
+  // 29c. Bring-Your-Own-SVG (BYO-SVG) XSS Sanitization + Auto-Centroid + CSV Merge + Live Playback
+  const hostileByoSvg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 200" onload="alert('xss')">
+    <script>window.pwned = true;</script>
+    <foreignObject width="100" height="100"><div xmlns="http://www.w3.org/1999/xhtml">evil</div></foreignObject>
+    <rect id="bg-backdrop" x="0" y="0" width="400" height="200" fill="#112233"/>
+    <path id="north" d="M 20 20 L 180 20 L 180 90 L 20 90 Z" fill="#64748b" onclick="steal()"/>
+    <polygon id="south" points="20,110 180,110 180,185 20,185" fill="#64748b"/>
+    <rect id="east" x="210" y="30" width="160" height="145" rx="6" fill="#64748b"/>
+  </svg>`;
+
+  const inspection = inspectByoSvgRegions(hostileByoSvg);
+  assert(
+    inspection.regions.length === 3 && inspection.strippedUnsafeCount >= 3,
+    `inspectByoSvgRegions skips full-canvas backdrop, detects 3 shapes (${inspection.regions.map((r) => r.id).join(', ')}), and strips ${inspection.strippedUnsafeCount} unsafe construct(s)`
+  );
+
+  const byoCompiled = compileInteractiveMapCartridge({
+    kind: 'interactive-map',
+    title: 'Custom Regional Atlas',
+    stage: 'KS3 Geography',
+    customSvg: hostileByoSvg,
+    regions: parsedCsv,
+  });
+
+  const hasUnsafeSvg = /<script|<foreignObject|\bon\w+\s*=|javascript:/i.test(byoCompiled.svgText);
+  assert(
+    !hasUnsafeSvg,
+    'Compiled BYO-SVG output contains 0 <script>, 0 <foreignObject>, 0 on* event handlers, and 0 javascript: URIs'
+  );
+  assert(
+    byoCompiled.svgText.includes('id="north"') &&
+      byoCompiled.svgText.includes('class="map-region"') &&
+      byoCompiled.svgText.includes('data-cx="100"') &&
+      byoCompiled.svgText.includes('data-cy="55"') &&
+      byoCompiled.svgText.includes('data-capital="Cairn Peak"'),
+    'Compiled BYO-SVG preserves element IDs, merges CSV metadata, injects .map-region class, and computes exact centroid (100, 55) for #north'
+  );
+
+  const byoBytes = compileAstTextToBytecode(byoCompiled.astText, { svgMarkup: byoCompiled.svgText });
+  assert(isAstBytecode(byoBytes), `Compiled BYO-SVG atlas encodes to valid .astb (${byoBytes.length} B)`);
+
+  const byoRt = createHeadlessPlayer(byoCompiled.astText, byoCompiled.svgText);
+  byoRt.pointerDown('north');
+  byoRt.pointerUp();
+  assert(
+    byoRt.engine.vars.mapSelectedCode === 'NORTH' &&
+      byoRt.engine.vars.mapSelectedCapital === 'Cairn Peak' &&
+      byoRt.engine.vars.mapSelectedGroup === 'Alpine',
+    `Live BYO-SVG atlas responds to #north click with merged CSV metadata (${byoRt.engine.vars.mapSelectedCode} · ${byoRt.engine.vars.mapSelectedCapital} · ${byoRt.engine.vars.mapSelectedGroup})`
+  );
+
+  // 29d. Hypervisor Nano MCP Tool Bus (`build_from_template` with kind: 'interactive-map')
+  const toolRes = await invokeNanoTool({
+    tool: 'build_from_template',
+    args: {
+      kind: 'interactive-map',
+      title: 'WebMCP BYO Atlas',
+      stage: 'Geography',
+      customSvg: hostileByoSvg,
+      csvData: csvSample,
+    },
+  });
+  assert(
+    toolRes.ok && Boolean(toolRes.compiled) && Boolean(toolRes.svgText?.includes('id="east"')),
+    `Hypervisor build_from_template compiles BYO-SVG + csvData into an interactive-map cartridge (${toolRes.summary})`
+  );
+
+  console.log('\n=============================================================');
+  console.log(`Results: ${passed} passed, ${failed} failed.`);
+  console.log('=============================================================\n');
+  if (failed > 0) process.exit(1);
+})();
+
 

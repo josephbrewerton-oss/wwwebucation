@@ -221,7 +221,7 @@ Full charter: [LICENSE.md](./LICENSE.md)
    - **Track B — Enterprise Commercial Licence:** For commercial LMS vendors, proprietary EdTech providers, DOOH/kiosk fleets, or multi-academy trusts requiring closed-source embedding, white-label redistribution, sample-library relicensing, and custom SLAs.
 
 2. **`.ast` / `.astb` Format Spec, JSON Schema & Starter Templates (`MIT License`)**
-   - The declarative `.ast` / `.astb` specification (`docs/AST_PLAYER_SPECIFICATION.md`), JSON Schemas (`static/player/schema/`), and minimal starter templates (`src/utils/skillStarterTemplates.ts`) are licensed under the **MIT License** so anyone—or any AI tool—can target the format with zero copyleft friction.
+   - The declarative `.ast` / `.astb` specification (`docs/AST_PLAYER_SPECIFICATION.md`), JSON Schemas (`static/player/schema/`), and minimal starter templates (`src/services/skillTemplateRegistry.ts`) are licensed under the **MIT License** so anyone—or any AI tool—can target the format with zero copyleft friction.
 
 3. **User-Authored Cartridges (Explicit Cartridge Content Exception — `100% Author-Owned`)**
    - Authoring, compiling, hosting, or playing your own `.ast`, `.svg`, or `.astb` media with Lumina Player does **not** bring your content under AGPLv3. Authors and publishers retain full ownership and licensing control over their own cartridges.

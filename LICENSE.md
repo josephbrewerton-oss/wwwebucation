@@ -12,7 +12,7 @@ To make `.ast` / `.astb` a frictionless open media standard for educators, publi
 | Asset Layer | Scope | Licence |
 | :--- | :--- | :--- |
 | **1. Engine, Player & SDKs** | Lumina Player (`static/player/`), Gesture VM, `.astb` binary compiler, pure-SVG Flash (`.swf`) runtime, WASM BIOS, Procedural BSL/Makaton/ASL Avatar, and Host Portal SPA (`src/`) | **Dual: GNU AGPLv3 (Track A) OR Commercial Licence (Track B)** |
-| **2. Format Spec, Schema & Starter Templates** | `.ast` / `.astb` grammar specifications (`docs/AST_PLAYER_SPECIFICATION.md`, `static/player/schema/*`) and minimal starter templates (`src/utils/skillStarterTemplates.ts`) | **MIT License** |
+| **2. Format Spec, Schema & Starter Templates** | `.ast` / `.astb` grammar specifications (`docs/AST_PLAYER_SPECIFICATION.md`, `static/player/schema/*`) and minimal starter templates (`src/services/skillTemplateRegistry.ts`) | **MIT License** |
 | **3. User-Authored & Third-Party Cartridges** | Any `.ast`, `.svg`, `.astb`, or converted media authored or loaded by teachers, students, institutions, or commercial publishers | **100% Author's Own Rights** *(Explicit Cartridge Content Exception — never tainted by AGPLv3)* |
 | **4. 89-Module St Joseph's Sample Library** | The bundled reference curriculum cartridges (`static/cartridges/*`) showcasing UK National Curriculum STEM, phonics, geography, and humanities | **CC-BY-SA 4.0 (Track A) OR Commercial Licence (Track B)** *(plus OGL v3.0 attribution where Oak National Academy data is referenced)* |
 
@@ -28,7 +28,7 @@ All core open-source engine code, compilers, gesture VM modules, SWF transcompil
 * **Anti-Enclosure Shield:** Commercial third parties are barred from packaging, embedding, rebranding, or enclosing the engine or SDKs behind closed proprietary paywalls without executing a separate Track B Commercial Licence.
 
 ### 2. `.ast` / `.astb` Format Spec, JSON Schema & Starter Templates: MIT License
-The declarative `.ast` / `.astb` language specification, JSON Schemas (`static/player/schema/`), and the minimal starter templates (`src/utils/skillStarterTemplates.ts`) are licensed under the **MIT License**. Anyone—including commercial publishers, open-source authors, and AI tools—may implement, extend, generate, and distribute tools targeting the `.ast` / `.astb` format without copyleft obligations.
+The declarative `.ast` / `.astb` language specification, JSON Schemas (`static/player/schema/`), and the minimal starter templates (`src/services/skillTemplateRegistry.ts`) are licensed under the **MIT License**. Anyone—including commercial publishers, open-source authors, and AI tools—may implement, extend, generate, and distribute tools targeting the `.ast` / `.astb` format without copyleft obligations.
 
 ### 3. Explicit Cartridge Content Exception (Third-Party Author Ownership)
 Authoring, compiling, hosting, or playing `.ast`, `.svg`, or `.astb` cartridges with Lumina Player does **not** make your cartridge content a derivative work of the AGPLv3 engine. All third-party and user-authored cartridges remain **100% the intellectual property of their respective authors** under whatever open or proprietary terms those authors choose.

@@ -22,9 +22,12 @@ import {
 import { hasBalancedParens, sanitizeSvgFragment } from './nanoRemixCopilot';
 import {
   compileAnySkillCartridge,
+  parseInteractiveMapCsv,
   type AnySkillCartridgeSpec,
   type SkillCartridgeKind,
   type CompiledSkillCartridge,
+  type InteractiveMapRegionInput,
+  type InteractiveMapLayerMeta,
 } from '../services/skillCartridgeCompilers';
 import { getSkillTemplateManifestSummary } from '../services/skillTemplateRegistry';
 import {
@@ -207,7 +210,7 @@ export const VISUAL_PART_CATALOG: readonly NanoVisualPartDescriptor[] = [
 export const NANO_TOOL_DESCRIPTORS: readonly NanoToolDescriptor[] = [
   {
     name: 'list_blocks',
-    purpose: 'List all 7 pre-built skill cartridge templates and 6 visual SVG parts in compact JSON.',
+    purpose: 'List all 8 pre-built skill cartridge templates and 6 visual SVG parts in compact JSON.',
     mutatesCartridge: false,
     requiredArgs: [],
     optionalArgs: [],
@@ -228,10 +231,10 @@ export const NANO_TOOL_DESCRIPTORS: readonly NanoToolDescriptor[] = [
   },
   {
     name: 'build_from_template',
-    purpose: 'Deterministically compile any of the 7 skill templates from plain structured content fields (zero raw AST/SVG coding).',
+    purpose: 'Deterministically compile any of the 8 skill templates from plain structured content fields (zero raw AST/SVG coding).',
     mutatesCartridge: true,
     requiredArgs: ['kind', 'title'],
-    optionalArgs: ['id', 'stage', 'subtitle', 'slides', 'pins', 'questions', 'words', 'zones', 'items', 'pages', 'focusSound', 'motif', 'instantCheck', 'saveToVault'],
+    optionalArgs: ['id', 'stage', 'subtitle', 'slides', 'pins', 'questions', 'words', 'zones', 'items', 'pages', 'focusSound', 'motif', 'instantCheck', 'regions', 'customSvg', 'csvData', 'layers', 'quizCount', 'capitalLabel', 'saveToVault'],
   },
   {
     name: 'patch_checkpoints',
@@ -693,9 +696,85 @@ function normalizeSkillSpec(args: Record<string, unknown>): {
     };
   }
 
+  if (kind === 'interactive-map') {
+    const customSvg =
+      typeof args.customSvg === 'string' && /<svg[\s>]/i.test(args.customSvg)
+        ? args.customSvg.slice(0, 260000)
+        : undefined;
+    const csvRegions =
+      typeof args.csvData === 'string' && args.csvData.trim()
+        ? parseInteractiveMapCsv(args.csvData)
+        : [];
+    const rawRegions = Array.isArray(args.regions) ? args.regions : [];
+    const regions: InteractiveMapRegionInput[] =
+      rawRegions.length > 0
+        ? rawRegions.slice(0, 64).map((r: any, idx: number) => {
+            const rawCols = Array.isArray(r?.colors) ? r.colors : null;
+            const colors: [string?, string?, string?, string?] | undefined = rawCols
+              ? [
+                  rawCols[0] ? safeColor(String(rawCols[0]), '#38bdf8') : undefined,
+                  rawCols[1] ? safeColor(String(rawCols[1]), '#10b981') : undefined,
+                  rawCols[2] ? safeColor(String(rawCols[2]), '#a78bfa') : undefined,
+                  rawCols[3] ? safeColor(String(rawCols[3]), '#f59e0b') : undefined,
+                ]
+              : undefined;
+            const code =
+              String(r?.code || r?.id || `R${idx + 1}`)
+                .trim()
+                .toUpperCase()
+                .replace(/[^A-Z0-9_-]/g, '')
+                .slice(0, 12) || `R${idx + 1}`;
+            return {
+              code,
+              svgId: typeof r?.svgId === 'string' ? safeId(r.svgId, 'r') : undefined,
+              name: String(r?.name || `Region ${idx + 1}`).trim().slice(0, 80),
+              capital: typeof r?.capital === 'string' ? r.capital.trim().slice(0, 80) : undefined,
+              group: typeof r?.group === 'string' ? r.group.trim().slice(0, 48) : undefined,
+              fact: typeof r?.fact === 'string' ? r.fact.trim().slice(0, 220) : undefined,
+              pop:
+                typeof r?.pop === 'string'
+                  ? r.pop.trim().slice(0, 40)
+                  : typeof r?.population === 'string'
+                    ? r.population.trim().slice(0, 40)
+                    : undefined,
+              area: typeof r?.area === 'string' ? r.area.trim().slice(0, 40) : undefined,
+              path: typeof r?.path === 'string' ? r.path.trim().slice(0, 12000) : undefined,
+              colors,
+            };
+          })
+        : csvRegions;
+    if (regions.length === 0 && !customSvg) {
+      return {
+        ok: false,
+        error: 'interactive-map requires at least 1 entry in "regions", "csvData", or a valid "customSvg".',
+      };
+    }
+    const layers: InteractiveMapLayerMeta[] | undefined = Array.isArray(args.layers)
+      ? args.layers.slice(0, 4).map((l: any, idx: number) => ({
+          label: String(l?.label || `Layer ${idx + 1}`).trim().slice(0, 24),
+          legend: typeof l?.legend === 'string' ? l.legend.trim().slice(0, 96) : 'Thematic choropleth view',
+        }))
+      : undefined;
+    return {
+      ok: true,
+      spec: {
+        kind: 'interactive-map',
+        id,
+        title,
+        stage,
+        subtitle,
+        customSvg,
+        regions,
+        layers,
+        capitalLabel: typeof args.capitalLabel === 'string' ? args.capitalLabel.trim().slice(0, 32) : undefined,
+        quizCount: typeof args.quizCount === 'number' ? clampNum(args.quizCount, 2, 15, 6) : undefined,
+      },
+    };
+  }
+
   return {
     ok: false,
-    error: `Unsupported template kind "${kind}". Expected one of: slide-deck, hotspot-diagram, scenario-quiz, crossword, drag-bucket, drag-order, storybook.`,
+    error: `Unsupported template kind "${kind}". Expected one of: slide-deck, hotspot-diagram, scenario-quiz, crossword, drag-bucket, drag-order, storybook, interactive-map.`,
   };
 }
 
@@ -1023,6 +1102,7 @@ export function getNanoToolCatalog() {
     gesturePowerBank: {
       pagers: ['stepped-pager', 'slide-deck', 'storybook-reader', 'hotspot-diagram', 'scenario-quiz'],
       puzzles: ['puzzle-grid', 'crossword-puzzle', 'drag-match'],
+      maps: ['interactive-map'],
       controls: ['state-button', 'hold-button', 'hold-axis', 'mode-screens'],
       timelines: ['frame-timeline'],
       unifiedPuzzleActions: [

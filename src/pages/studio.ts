@@ -12,6 +12,8 @@ import { getBaseUrl } from '../utils/url';
 import { navigate } from '../router';
 import {
   compileAnySkillCartridge,
+  parseInteractiveMapCsv,
+  inspectByoSvgRegions,
   type AnySkillCartridgeSpec,
   type SkillCartridgeKind,
   type CompiledSkillCartridge,
@@ -21,6 +23,7 @@ import {
   type CrosswordCartridgeSpec,
   type DragMatchCartridgeSpec,
   type StorybookCartridgeSpec,
+  type InteractiveMapCartridgeSpec,
 } from '../services/skillCartridgeCompilers';
 import { compileAstTextToBytecode, decompileBytecodeToScene } from '../utils/astBytecode';
 import { downloadAstbBinary } from '../services/localCartridgeBuilder';
@@ -104,6 +107,12 @@ function extractBslSampleSpeech(spec: AnySkillCartridgeSpec): string {
     case 'storybook': {
       const first = spec.pages[0];
       return first ? `${spec.title}. ${first.text}` : spec.title;
+    }
+    case 'interactive-map': {
+      const first = spec.regions[0];
+      return first
+        ? `${spec.title}. ${first.name}${first.capital ? `, ${first.capital}` : ''}. ${first.fact || ''}`
+        : spec.title;
     }
   }
 }
@@ -1162,6 +1171,241 @@ export function renderStudioPage(): HTMLElement {
     });
   }
 
+  function renderInteractiveMapForm(spec: InteractiveMapCartridgeSpec) {
+    const svgInfo = spec.customSvg ? inspectByoSvgRegions(spec.customSvg) : null;
+    const svgStatusText = svgInfo
+      ? svgInfo.regions.length > 0
+        ? `Detected ${svgInfo.regions.length} clickable region${svgInfo.regions.length === 1 ? '' : 's'} · viewBox ${svgInfo.viewBox.x} ${svgInfo.viewBox.y} ${svgInfo.viewBox.width} ${svgInfo.viewBox.height}${svgInfo.strippedUnsafeCount > 0 ? ` · ${svgInfo.strippedUnsafeCount} unsafe construct(s) stripped` : ''}`
+        : 'SVG loaded, but no clickable path/polygon/shape regions were detected yet.'
+      : 'Optional: upload or paste any SVG map/diagram (clean vector paths, polygons, or shapes). Unsafe scripts are automatically stripped.';
+
+    const extraMeta = `
+      <div class="studio-field studio-field-span2">
+        <label class="studio-label" for="studio-map-sub">Atlas Subtitle</label>
+        <input id="studio-map-sub" class="studio-input" type="text" value="${esc(spec.subtitle || '')}" placeholder="Tap any region to inspect · Switch layers · Zoom & Quiz" />
+      </div>
+      <div class="studio-field">
+        <label class="studio-label" for="studio-map-cap-label">Primary Fact Label</label>
+        <input id="studio-map-cap-label" class="studio-input" type="text" value="${esc(spec.capitalLabel || 'Capital')}" placeholder="Capital / Key / Function" />
+      </div>
+      <div class="studio-field">
+        <label class="studio-label" for="studio-map-quiz-count">Quiz Questions</label>
+        <input id="studio-map-quiz-count" class="studio-input" type="number" min="2" max="15" value="${esc(spec.quizCount ?? Math.min(10, Math.max(3, spec.regions.length)))}" />
+      </div>
+    `;
+
+    const csvPreview = spec.regions
+      .map((r) =>
+        [r.code, r.name, r.capital || '', r.group || '', r.fact || '', r.pop || '', r.area || '']
+          .filter((v, idx) => idx < 5 || Boolean(v))
+          .join(' | ')
+      )
+      .join('\n');
+
+    formHostEl.innerHTML = `
+      ${renderCommonMetadataHtml(extraMeta)}
+
+      <div class="studio-item-block" style="margin-bottom:0.85rem;">
+        <div class="studio-item-bar">
+          <span class="studio-item-index">Bring Your Own SVG (BYO-SVG)</span>
+          <div style="display:flex; gap:6px; align-items:center; flex-wrap:wrap;">
+            <label class="studio-mini-btn" style="cursor:pointer;">
+              Upload .svg
+              <input id="studio-map-svg-file" type="file" accept=".svg,image/svg+xml" style="display:none;" />
+            </label>
+            ${
+              spec.customSvg
+                ? '<button type="button" id="studio-map-svg-clear" class="studio-mini-btn studio-mini-danger">Clear SVG</button>'
+                : ''
+            }
+          </div>
+        </div>
+        <p style="font-size:0.78rem; color:${svgInfo && svgInfo.regions.length > 0 ? '#0f766e' : '#64748b'}; margin:0.25rem 0 0.5rem;">
+          ${esc(svgStatusText)}
+        </p>
+        <textarea id="studio-map-svg-raw" class="studio-textarea" rows="3" placeholder="Or paste raw <svg viewBox=&quot;...&quot;>...</svg> markup here — element IDs automatically match your region rows below.">${esc(spec.customSvg || '')}</textarea>
+      </div>
+
+      <div class="studio-item-block" style="margin-bottom:0.85rem;">
+        <div class="studio-item-bar">
+          <span class="studio-item-index">Bulk CSV / Pipe Import</span>
+          <button type="button" id="studio-map-apply-csv" class="studio-mini-btn">Apply Rows</button>
+        </div>
+        <p style="font-size:0.76rem; color:#64748b; margin:0.2rem 0 0.45rem;">
+          Format: <code>CODE | Name | Capital | Group | Fact | Metric 1 | Metric 2</code> or standard CSV with headers.
+        </p>
+        <textarea id="studio-map-csv-box" class="studio-textarea" rows="4">${esc(csvPreview)}</textarea>
+      </div>
+
+      <div class="studio-section-head">
+        <span>Regions &amp; Data (${spec.regions.length})</span>
+        <button type="button" id="studio-add-region" class="studio-btn studio-btn-ghost" ${spec.regions.length >= 60 ? 'disabled' : ''}>
+          + Add Region
+        </button>
+      </div>
+      <div class="studio-item-list">
+        ${spec.regions
+          .map(
+            (r, idx) => `
+          <div class="studio-item-block">
+            <div class="studio-item-bar">
+              <span class="studio-item-index">Region ${idx + 1} · ${esc(r.code)}</span>
+              <button type="button" class="studio-mini-btn studio-mini-danger" data-del-region="${idx}" ${spec.regions.length <= 2 ? 'disabled' : ''}>Remove</button>
+            </div>
+            <div style="display:grid; grid-template-columns:1fr 2fr; gap:8px;">
+              <div class="studio-field">
+                <label class="studio-label">ID / Code</label>
+                <input class="studio-input" type="text" data-reg-field="code" data-idx="${idx}" value="${esc(r.code)}" />
+              </div>
+              <div class="studio-field">
+                <label class="studio-label">Name</label>
+                <input class="studio-input" type="text" data-reg-field="name" data-idx="${idx}" value="${esc(r.name)}" />
+              </div>
+            </div>
+            <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
+              <div class="studio-field">
+                <label class="studio-label">${esc(spec.capitalLabel || 'Capital')}</label>
+                <input class="studio-input" type="text" data-reg-field="capital" data-idx="${idx}" value="${esc(r.capital || '')}" />
+              </div>
+              <div class="studio-field">
+                <label class="studio-label">Group / Layer</label>
+                <input class="studio-input" type="text" data-reg-field="group" data-idx="${idx}" value="${esc(r.group || '')}" />
+              </div>
+            </div>
+            <div class="studio-field">
+              <label class="studio-label">Educational Fact</label>
+              <input class="studio-input" type="text" data-reg-field="fact" data-idx="${idx}" value="${esc(r.fact || '')}" />
+            </div>
+          </div>
+        `
+          )
+          .join('')}
+      </div>
+    `;
+    bindCommonMetadata();
+
+    formHostEl.querySelector<HTMLInputElement>('#studio-map-sub')?.addEventListener('input', (e) => {
+      spec.subtitle = (e.target as HTMLInputElement).value;
+      scheduleCompile();
+    });
+
+    formHostEl.querySelector<HTMLInputElement>('#studio-map-cap-label')?.addEventListener('input', (e) => {
+      spec.capitalLabel = (e.target as HTMLInputElement).value;
+      scheduleCompile();
+    });
+
+    formHostEl.querySelector<HTMLInputElement>('#studio-map-quiz-count')?.addEventListener('input', (e) => {
+      const val = Number((e.target as HTMLInputElement).value);
+      if (Number.isFinite(val)) {
+        spec.quizCount = Math.max(2, Math.min(15, Math.round(val)));
+        scheduleCompile();
+      }
+    });
+
+    formHostEl.querySelector<HTMLInputElement>('#studio-map-svg-file')?.addEventListener('change', (e) => {
+      const file = (e.target as HTMLInputElement).files?.[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        const text = typeof reader.result === 'string' ? reader.result : '';
+        if (!/<svg[\s>]/i.test(text)) {
+          setStatus('Selected file does not contain valid <svg> markup.', true);
+          return;
+        }
+        spec.customSvg = text;
+        const inspected = inspectByoSvgRegions(text);
+        if (inspected.regions.length > 0 && spec.regions.length === 0) {
+          spec.regions = inspected.regions.map((d) => ({
+            code: d.code,
+            svgId: d.id,
+            name: d.name,
+            group: 'Region',
+            fact: `${d.name} region from custom SVG.`,
+          }));
+        }
+        renderForm();
+        compileNow(true);
+        setStatus(`Loaded SVG "${file.name}" (${inspected.regions.length} clickable region(s) detected).`);
+      };
+      reader.readAsText(file);
+    });
+
+    formHostEl.querySelector<HTMLButtonElement>('#studio-map-svg-clear')?.addEventListener('click', () => {
+      spec.customSvg = undefined;
+      renderForm();
+      compileNow(true);
+      setStatus('Cleared custom SVG — reverted to built-in vector stage.');
+    });
+
+    formHostEl.querySelector<HTMLTextAreaElement>('#studio-map-svg-raw')?.addEventListener('change', (e) => {
+      const raw = (e.target as HTMLTextAreaElement).value.trim();
+      spec.customSvg = raw && /<svg[\s>]/i.test(raw) ? raw : undefined;
+      renderForm();
+      compileNow(true);
+    });
+
+    formHostEl.querySelector<HTMLButtonElement>('#studio-map-apply-csv')?.addEventListener('click', () => {
+      const raw = formHostEl.querySelector<HTMLTextAreaElement>('#studio-map-csv-box')?.value || '';
+      const parsed = parseInteractiveMapCsv(raw);
+      if (parsed.length === 0) {
+        setStatus('Could not parse any rows. Use "CODE | Name | Capital | Group | Fact" or CSV with headers.', true);
+        return;
+      }
+      // Preserve existing vector paths when codes match
+      const pathByCode = new Map<string, string>();
+      spec.regions.forEach((r) => {
+        if (r.path) {
+          pathByCode.set(r.code.toLowerCase(), r.path);
+          if (r.svgId) pathByCode.set(r.svgId.toLowerCase(), r.path);
+        }
+      });
+      spec.regions = parsed.map((row) => ({
+        ...row,
+        path: row.path || pathByCode.get(row.code.toLowerCase()) || (row.svgId ? pathByCode.get(row.svgId.toLowerCase()) : undefined),
+      }));
+      renderForm();
+      compileNow(true);
+      setStatus(`Applied ${spec.regions.length} map region(s) from table.`);
+    });
+
+    formHostEl.querySelectorAll<HTMLInputElement>('[data-reg-field]').forEach((el) => {
+      el.addEventListener('input', () => {
+        const reg = spec.regions[Number(el.dataset.idx)];
+        if (!reg) return;
+        const field = el.dataset.regField!;
+        if (field === 'code') {
+          reg.code = el.value.trim().toUpperCase().slice(0, 12) || reg.code;
+        } else {
+          (reg as any)[field] = el.value;
+        }
+        scheduleCompile();
+      });
+    });
+
+    formHostEl.querySelector<HTMLButtonElement>('#studio-add-region')?.addEventListener('click', () => {
+      if (spec.regions.length >= 60) return;
+      const n = spec.regions.length + 1;
+      spec.regions.push({
+        code: `R${n}`,
+        name: `Region ${n}`,
+        capital: 'Key point',
+        group: 'Group A',
+        fact: 'Add a concise fact learners discover when clicking this region.',
+      });
+      renderForm();
+      compileNow(true);
+    });
+
+    formHostEl.querySelectorAll<HTMLButtonElement>('[data-del-region]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        if (spec.regions.length <= 2) return;
+        spec.regions.splice(Number(btn.dataset.delRegion), 1);
+        renderForm();
+        compileNow(true);
+      });
+    });
+  }
+
   function renderForm() {
     switch (currentSpec.kind) {
       case 'slide-deck':
@@ -1182,6 +1426,9 @@ export function renderStudioPage(): HTMLElement {
         break;
       case 'storybook':
         renderStorybookForm(currentSpec);
+        break;
+      case 'interactive-map':
+        renderInteractiveMapForm(currentSpec);
         break;
     }
   }

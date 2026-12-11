@@ -12,9 +12,34 @@
  *  3. Phonics Storybook -> (:use-skill "storybook-reader") with clickable .book-word tiles
  */
 
+import {
+  compileInteractiveMapCartridge,
+  parseInteractiveMapCsv,
+  inspectByoSvgRegions,
+  computePathBBox,
+  type InteractiveMapCartridgeSpec,
+  type InteractiveMapRegionInput,
+  type InteractiveMapLayerMeta,
+  type DetectedSvgRegion,
+  type ByoSvgInspectionResult,
+} from './interactiveMapCompiler';
+
+export {
+  compileInteractiveMapCartridge,
+  parseInteractiveMapCsv,
+  inspectByoSvgRegions,
+  computePathBBox,
+  type InteractiveMapCartridgeSpec,
+  type InteractiveMapRegionInput,
+  type InteractiveMapLayerMeta,
+  type DetectedSvgRegion,
+  type ByoSvgInspectionResult,
+};
+
 export type SkillCartridgeKind =
   | 'slide-deck'
   | 'hotspot-diagram'
+  | 'interactive-map'
   | 'scenario-quiz'
   | 'crossword'
   | 'drag-bucket'
@@ -132,6 +157,7 @@ export interface StorybookCartridgeSpec {
 export type AnySkillCartridgeSpec =
   | SlideDeckCartridgeSpec
   | HotspotDiagramCartridgeSpec
+  | InteractiveMapCartridgeSpec
   | ScenarioQuizCartridgeSpec
   | CrosswordCartridgeSpec
   | DragMatchCartridgeSpec
@@ -1580,6 +1606,7 @@ ${qCards.join('\n')}
 export function compileAnySkillCartridge(spec: AnySkillCartridgeSpec): CompiledSkillCartridge {
   if (spec.kind === 'slide-deck') return compileSlideDeckCartridge(spec);
   if (spec.kind === 'hotspot-diagram') return compileHotspotDiagramCartridge(spec);
+  if (spec.kind === 'interactive-map') return compileInteractiveMapCartridge(spec);
   if (spec.kind === 'scenario-quiz') return compileScenarioQuizCartridge(spec);
   if (spec.kind === 'crossword') return compileCrosswordCartridge(spec);
   if (spec.kind === 'storybook') return compileStorybookCartridge(spec);

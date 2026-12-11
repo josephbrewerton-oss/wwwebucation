@@ -27,6 +27,7 @@ import {
 } from '../services/childSafetyFilter';
 import {
   compileAnySkillCartridge,
+  parseInteractiveMapCsv,
   slugifyCartridgeId,
   type SkillCartridgeKind,
   type AnySkillCartridgeSpec,
@@ -36,6 +37,8 @@ import {
   type CrosswordCartridgeSpec,
   type DragMatchCartridgeSpec,
   type StorybookCartridgeSpec,
+  type InteractiveMapCartridgeSpec,
+  type InteractiveMapRegionInput,
   type CompiledSkillCartridge,
   type CrosswordWordInput,
   type DragMatchZoneInput,
@@ -45,6 +48,7 @@ import {
   type HotspotPinInput,
   type ScenarioQuestionInput,
 } from '../services/skillCartridgeCompilers';
+import { getSkillTemplateByKind } from '../services/skillTemplateRegistry';
 
 export type GeneratorEngineTier =
   | 'chrome-builtin-nano'
@@ -249,6 +253,34 @@ const SCENARIO_QUIZ_JSON_SCHEMA = {
     },
   },
   required: ['title', 'questions'],
+};
+
+const INTERACTIVE_MAP_JSON_SCHEMA = {
+  type: 'object',
+  properties: {
+    title: { type: 'string' },
+    subtitle: { type: 'string' },
+    capitalLabel: { type: 'string' },
+    regions: {
+      type: 'array',
+      minItems: 4,
+      maxItems: 12,
+      items: {
+        type: 'object',
+        properties: {
+          code: { type: 'string' },
+          name: { type: 'string' },
+          capital: { type: 'string' },
+          group: { type: 'string' },
+          fact: { type: 'string' },
+          population: { type: 'string' },
+          area: { type: 'string' },
+        },
+        required: ['code', 'name', 'capital', 'group', 'fact'],
+      },
+    },
+  },
+  required: ['title', 'regions'],
 };
 
 // ============================================================================
@@ -567,6 +599,44 @@ function normalizeScenarioQuizFromJson(
   };
 }
 
+function normalizeInteractiveMapFromJson(
+  obj: any,
+  topic: string,
+  stage: string
+): InteractiveMapCartridgeSpec | null {
+  if (!obj || !Array.isArray(obj.regions)) return null;
+  const regions: InteractiveMapRegionInput[] = [];
+  obj.regions.slice(0, 24).forEach((r: any, idx: number) => {
+    const name = cleanShortLabel(r?.name || '', 56);
+    if (!name) return;
+    const code = String(r?.code || `R${idx + 1}`)
+      .toUpperCase()
+      .replace(/[^A-Z0-9_-]/g, '')
+      .slice(0, 8) || `R${idx + 1}`;
+    regions.push({
+      code,
+      name,
+      capital: cleanShortLabel(r?.capital || '', 48) || undefined,
+      group: cleanShortLabel(r?.group || 'Region', 32) || undefined,
+      fact: cleanShortLabel(r?.fact || `Inspect ${name}.`, 160),
+      pop: cleanShortLabel(r?.pop || r?.population || '', 28) || undefined,
+      area: cleanShortLabel(r?.area || '', 28) || undefined,
+    });
+  });
+  if (regions.length < 3) return null;
+  const title = cleanShortLabel(obj.title || `${topic} Atlas`, 56);
+  return {
+    kind: 'interactive-map',
+    id: slugifyCartridgeId(title, 'map'),
+    title,
+    stage,
+    subtitle: cleanShortLabel(obj.subtitle || 'Tap any region to inspect · Switch layers · Zoom & Quiz', 84),
+    capitalLabel: cleanShortLabel(obj.capitalLabel || 'Capital', 24) || 'Capital',
+    regions,
+    quizCount: Math.min(10, regions.length),
+  };
+}
+
 // ============================================================================
 // 3. TEACHER CUSTOM-LIST PARSER (0-MS DETERMINISTIC)
 // ============================================================================
@@ -725,6 +795,29 @@ export function parseCustomTeacherLines(
     }
     if (questions.length >= 1) {
       return { kind: 'scenario-quiz', id: slugifyCartridgeId(baseTitle, 'drill'), title: baseTitle, stage, questions };
+    }
+    return null;
+  }
+
+  if (kind === 'interactive-map') {
+    const rawText = String(customLines || '').trim();
+    const svgMatch = rawText.match(/<svg[\s\S]*?<\/svg>/i);
+    const customSvg = svgMatch ? svgMatch[0] : undefined;
+    const textWithoutSvg = customSvg ? rawText.replace(customSvg, '').trim() : rawText;
+    const parsedRegions = textWithoutSvg ? parseInteractiveMapCsv(textWithoutSvg) : [];
+    if (customSvg || parsedRegions.length >= 2) {
+      return {
+        kind: 'interactive-map',
+        id: slugifyCartridgeId(baseTitle, 'map'),
+        title: `${baseTitle} Atlas`,
+        stage,
+        subtitle: customSvg
+          ? 'Custom SVG Atlas — click regions to inspect, zoom & quiz'
+          : 'Tap any region to inspect · Switch layers · Zoom & Quiz',
+        customSvg,
+        regions: parsedRegions,
+        quizCount: Math.min(10, Math.max(3, parsedRegions.length || 5)),
+      };
     }
     return null;
   }
@@ -1664,6 +1757,21 @@ function buildEcoFallbackSpec(
     };
   }
 
+  if (kind === 'interactive-map') {
+    const starter = getSkillTemplateByKind('interactive-map').starterSpec as InteractiveMapCartridgeSpec;
+    const matchedWorld = /world|continent|earth|globe|geography|atlas|ocean/i.test(topicLower);
+    const title = matchedWorld ? starter.title : `${cleanTopic} Atlas`;
+    return {
+      matchedBank: matchedWorld,
+      spec: {
+        ...JSON.parse(JSON.stringify(starter)),
+        id: slugifyCartridgeId(title, 'map'),
+        title,
+        stage,
+      },
+    };
+  }
+
   let best: EcoBankEntry<Omit<StorybookCartridgeSpec, 'kind' | 'stage'>> | null = null;
   let bestScore = 0;
   for (const entry of ECO_STORYBOOKS) {
@@ -1744,6 +1852,14 @@ function buildNanoPrompt(kind: SkillCartridgeKind, topic: string, stage: string)
         `Provide 4 or 5 chronological or logical steps in exact order, each with a short label (2 to 4 words) and a 1-sentence hint. Output ONLY valid JSON.`,
     };
   }
+  if (kind === 'interactive-map') {
+    return {
+      schema: INTERACTIVE_MAP_JSON_SCHEMA,
+      prompt:
+        `Create an interactive atlas / regional map JSON about "${topic}" for "${stage}". ` +
+        `Provide 6 to 10 distinct regions or zones, each with a 2-4 letter code, clear name, key capital/landmark, thematic group (2 to 4 groups total), a crisp 1-sentence educational fact, and short metric strings for population and area. Output ONLY valid JSON.`,
+    };
+  }
   return {
     schema: STORYBOOK_JSON_SCHEMA,
     prompt:
@@ -1815,6 +1931,7 @@ export async function generateSkillCartridge(
         else if (req.kind === 'crossword') spec = normalizeCrosswordFromJson(parsed, safeTopic, safeStage);
         else if (req.kind === 'drag-bucket') spec = normalizeDragBucketFromJson(parsed, safeTopic, safeStage);
         else if (req.kind === 'drag-order') spec = normalizeDragOrderFromJson(parsed, safeTopic, safeStage);
+        else if (req.kind === 'interactive-map') spec = normalizeInteractiveMapFromJson(parsed, safeTopic, safeStage);
         else spec = normalizeStorybookFromJson(parsed, safeTopic, safeStage);
 
         if (spec) {
