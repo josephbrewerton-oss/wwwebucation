@@ -603,7 +603,7 @@ function sanitizeSvgMarkup(rawSvg: string): {
     prevDangerous = s;
     s = s.replace(dangerousStarter, (m) => {
       stripped++;
-      return m.replace('<', '&lt;');
+      return m.replace(/</g, '&lt;');
     });
     s = s.replace(blockDangerous, () => {
       stripped++;
