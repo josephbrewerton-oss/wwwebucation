@@ -34,7 +34,7 @@ export function renderBlogPage(): HTMLElement {
           ★ LATEST RELEASE &bull; 11 DECEMBER 2026
         </span>
         <h2 style="font-size: 2rem; font-weight: 800; color: #0f172a; line-height: 1.25; margin: 0 0 0.5rem 0;">
-          Lumina Player &mdash; Bring Your Media to Life, Your Way: Interactive Map of Europe, True-to-Life 150-in-1 Circuit Physics &amp; 100% Declarative Gesture VM
+          A 45-Country Interactive Atlas in 10 Minutes (With Zero JavaScript) &mdash; Plus True-to-Life 150-in-1 Physics &amp; Open Standard Licensing
         </h2>
         <p style="color: #64748b; font-size: 0.92rem; margin: 0;">
           Published 11 December 2026 &bull; By the WWWebucation &amp; Lumina Engineering Team
@@ -43,24 +43,30 @@ export function renderBlogPage(): HTMLElement {
 
       <div style="line-height: 1.75; font-size: 1.02rem; color: #334155;">
         <p style="font-size: 1.1rem; color: #1e293b; font-weight: 500; margin-bottom: 1.25rem;">
-          Today marks a clear milestone for our open showcase: <strong>Lumina Player &mdash; Bring your media to life, your way</strong>. 
-          The landing experience now makes explicit that this site is a live Lumina Player demo hosting <strong>St Joseph's Curriculum</strong> 
-          (now <strong>89 compiled offline cartridges</strong>) as an educational sample set&mdash;with a one-click view switcher between the 
-          domain-agnostic Lumina Showcase and the St Joseph's school portal skin.
+          <strong>Lumina Player &mdash; Bring your media to life, your way.</strong> This week we tested a simple question: 
+          how fast can you build a 45-country interactive atlas of Europe&mdash;complete with 4 thematic layers, microstate pins, 
+          focus zoom, keyboard accessibility, spoken facts, and a progressive-hint capitals quiz&mdash;when all interaction lives in 
+          a pure declarative runtime? The answer: <strong>about 10 minutes, and zero lines of custom JavaScript.</strong>
         </p>
         <p style="margin-bottom: 1.5rem;">
-          Alongside the identity refresh, we have shipped three major interactive leaps across geography, electronics, and our 
-          zero-bloat Gesture Virtual Machine&mdash;every one running 100% offline in pure W3C SVG DOM with zero external dependencies.
+          Normally, an interactive map of that calibre is a multi-day React or D3 software project. With our reusable 
+          <code style="background:#f1f5f9; padding:1px 5px; border-radius:4px;">interactive-map</code> skill, building Africa, 
+          Asia, UK Counties, historic empires, human anatomy, or a safety floorplan is no longer software engineering&mdash;it is 
+          just an SVG, data attributes, and one line of <code style="background:#f1f5f9; padding:1px 5px; border-radius:4px;">:use-skill</code>. 
+          To make that signal unmistakably clear, this site now presents itself as a live <strong>Lumina Player demo</strong> 
+          hosting <strong>St Joseph's Curriculum</strong> (now <strong>89 compiled offline cartridges</strong>) as an educational 
+          sample set&mdash;with a one-click view switcher between the Lumina Showcase and the school portal skin.
         </p>
 
-        <div style="background: #f0f9ff; border-left: 4px solid #0284c7; padding: 1.25rem 1.5rem; margin-bottom: 2rem; border-radius: 0 8px 8px 0;">
+        <div style="background: #f0f9ff; border-left: 4px solid #0284c7; padding: 1.25rem 1.5rem; margin-bottom: 1.75rem; border-radius: 0 8px 8px 0;">
           <h3 style="font-size: 1rem; font-weight: 700; color: #075985; margin: 0 0 0.5rem 0;">
             Highlights in This Release
           </h3>
-          <ul style="margin: 0; padding-left: 1.25rem; font-size: 0.95rem; color: #0369a1; line-height: 1.6;">
-            <li><strong>Interactive Map of Europe &amp; Reusable <code style="background:#e0f2fe; padding:1px 4px; border-radius:4px;">interactive-map</code> Skill:</strong> Explore 45 sovereign European countries and 5 microstate pins across 4 thematic layers (Sub-Regions, Blocs, Population, Area) with focus zoom, spoken TTS/BSL facts, and a 10-country Find/Capitals quiz&mdash;powered by a generic skill any future world, regional, or historical atlas can reuse in one line.</li>
+          <ul style="margin: 0; padding-left: 1.25rem; font-size: 0.95rem; color: #0369a1; line-height: 1.65;">
+            <li><strong>Interactive Map of Europe &amp; Reusable <code style="background:#e0f2fe; padding:1px 4px; border-radius:4px;">interactive-map</code> Skill:</strong> Explore 45 sovereign European countries and 5 microstate pins across 4 thematic layers (Sub-Regions, Blocs, Population, Area) with focus zoom, spoken TTS/BSL facts, and a 10-country Find/Capitals quiz&mdash;turning static vector maps into offline, printable apps in minutes.</li>
             <li><strong>True-to-Life 150-in-1 Electronic Project Lab:</strong> All 10 guided circuits and Project #11 Freeform Sandbox now run on a single unified real-time <strong>14-pass Gauss-Seidel nodal &amp; Backward-Euler transient 100 &mu;F capacitor solver</strong> across all 36 brass springs&mdash;complete with elastic spring bend/rebound gestures, live hover multimeter voltage probe with same-net cyan highlighting, KCL per-wire current animation, a rolling DC-coupled CRT oscilloscope, and 6 freeform recipes including <code style="background:#e0f2fe; padding:1px 4px; border-radius:4px;">Cap Fade</code>.</li>
             <li><strong>100% Pure Declarative Gesture VM:</strong> The final direct widget DOM listeners in <code style="background:#e0f2fe; padding:1px 4px; border-radius:4px;">ast-arcade-runtime.js</code> have been retired. Tile grids, isometric 3D brick-builder hover ghosts and right-click context actions (<code style="background:#e0f2fe; padding:1px 4px; border-radius:4px;">:hoverable :action/:leave-action</code>, <code style="background:#e0f2fe; padding:1px 4px; border-radius:4px;">:on-context</code>), and custom map viewports all flow cleanly through <code style="background:#e0f2fe; padding:1px 4px; border-radius:4px;">site-gestures.js</code>.</li>
+            <li><strong>Clarified Four-Layer Open Standard Licensing:</strong> The <code style="background:#e0f2fe; padding:1px 4px; border-radius:4px;">.ast</code> / <code style="background:#e0f2fe; padding:1px 4px; border-radius:4px;">.astb</code> format spec, JSON Schemas, and starter templates are now explicitly <strong>MIT-licensed</strong>, and an explicit <strong>Cartridge Content Exception</strong> guarantees that teachers, publishers, and creators retain <strong>100% ownership</strong> of their own cartridges&mdash;while keeping the Lumina engine &amp; BSL SDK under <strong>AGPLv3 / Commercial</strong> and the 89-module sample library under <strong>CC-BY-SA 4.0 / Commercial</strong>.</li>
           </ul>
         </div>
 
@@ -70,6 +76,9 @@ export function renderBlogPage(): HTMLElement {
           </a>
           <a href="${base}media-player?preset=electronic-project-lab" style="padding: 10px 20px; background: #b45309; color: #fff; border-radius: 8px; font-weight: 700; text-decoration: none;">
             Open 150-in-1 Electronics Lab &rarr;
+          </a>
+          <a href="${base}licensing" style="padding: 10px 20px; background: #0f172a; color: #fff; border-radius: 8px; font-weight: 700; text-decoration: none;">
+            Read Layered Licensing Charter &rarr;
           </a>
         </div>
       </div>
