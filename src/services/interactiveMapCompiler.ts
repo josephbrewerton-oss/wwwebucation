@@ -614,6 +614,11 @@ function sanitizeSvgMarkup(rawSvg: string): {
       return '';
     });
   } while (s !== prevDangerous);
+  // Final defensive pass: ensure no dangerous tag starter remains even for malformed inputs.
+  s = s.replace(dangerousStarter, (m) => {
+    stripped++;
+    return m.replace(/</g, '&lt;');
+  });
 
   // Parse outer <svg ...> attributes for viewBox / width / height
   let vb = { x: 0, y: 0, width: 800, height: 500 };
