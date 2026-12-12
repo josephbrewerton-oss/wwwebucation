@@ -39,6 +39,7 @@ import {
   type DistilledNativeCartridge,
   type DistillTargetFormat,
   type SwfCapturedState,
+  type SwfTakeoverSkillDescriptor,
 } from '../../utils/swfNativeDistiller';
 import { hasUserGrantedAiConsent } from '../../engine/nanoAvailability';
 
@@ -51,6 +52,8 @@ export interface SwfDistillReviewState {
   format: DistillTargetFormat;
   states: SwfCapturedState[];
   checkpoints: DistilledCheckpoint[];
+  availableTakeoverSkills?: SwfTakeoverSkillDescriptor[];
+  selectedTakeoverSkills?: string[];
   originalSwfBytes: number;
   isPolishing: boolean;
   polishNote: string | null;
@@ -213,6 +216,13 @@ function renderPromotionReviewPanel(
       ? review.checkpoints
       : generateEcoCheckpoints(review.states, review.lessonTitle);
 
+  const availableSkills = Array.isArray(review.availableTakeoverSkills)
+    ? review.availableTakeoverSkills
+    : [];
+  const selectedSkills = Array.isArray(review.selectedTakeoverSkills)
+    ? review.selectedTakeoverSkills
+    : availableSkills.map((s) => s.astLine);
+
   const previewCartridge = distillSwfStatesToNativeCartridge({
     id: sanitizeSlugId(review.lessonTitle),
     title: review.lessonTitle,
@@ -221,6 +231,7 @@ function renderPromotionReviewPanel(
     states: review.states,
     checkpoints,
     originalSwfBytes: review.originalSwfBytes,
+    takeoverSkills: selectedSkills,
   });
   const m = previewCartridge.metrics;
 
@@ -241,7 +252,19 @@ function renderPromotionReviewPanel(
     m.originalBytes > 0 && m.savedPercent > 0
       ? `${formatKb(m.originalBytes)} SWF → ${formatKb(m.nativeTotalBytes)} Native (${m.savedPercent}% smaller)`
       : `Native size ${formatKb(m.nativeTotalBytes)} (${formatKb(m.nativeSvgBytes)} SVG · ${formatKb(m.nativeAstBytes)} AST)`;
-  sub.textContent = `${m.stateCount} views · ${savingsStr} · 0 B Flash bytecode · ${m.dedupedPathCount} shared paths hoisted`;
+  const subParts = [
+    `${m.stateCount} views`,
+    savingsStr,
+    '0 B Flash bytecode',
+    `${m.dedupedPathCount} shared paths hoisted`,
+  ];
+  if (m.promotedVarCount > 0) {
+    subParts.push(`${m.promotedVarCount} live slider${m.promotedVarCount === 1 ? '' : 's'}`);
+  }
+  if (m.promotedSkillCount > 0) {
+    subParts.push(`${m.promotedSkillCount} lifted skill${m.promotedSkillCount === 1 ? '' : 's'}`);
+  }
+  sub.textContent = subParts.join(' · ');
 
   titleWrap.appendChild(h);
   titleWrap.appendChild(sub);
@@ -338,6 +361,73 @@ function renderPromotionReviewPanel(
   metaGrid.appendChild(fmtWrap);
 
   panel.appendChild(metaGrid);
+
+  // Detected Native Skills & Live Variable Essence Controls
+  if (availableSkills.length > 0 || m.promotedVarCount > 0 || m.smartMatchedButtonCount > 0) {
+    const essenceBox = document.createElement('div');
+    essenceBox.style.cssText =
+      'display:flex; flex-direction:column; gap:8px; padding:10px 12px; background:#090d16; border:1px solid #334155; border-radius:8px;';
+
+    const essenceHeader = document.createElement('div');
+    essenceHeader.style.cssText =
+      'display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px;';
+
+    const essenceTitle = document.createElement('div');
+    essenceTitle.style.cssText = 'font-size:0.76rem; font-weight:700; color:#e2e8f0;';
+    essenceTitle.textContent = 'Detected Native Skills & Live Bindings';
+
+    const essenceSummary = document.createElement('div');
+    essenceSummary.style.cssText =
+      'font-size:0.72rem; color:#94a3b8; font-variant-numeric:tabular-nums;';
+    const summaryBits: string[] = [];
+    if (m.promotedVarCount > 0) {
+      summaryBits.push(`${m.promotedVarCount} reactive parameter slider${m.promotedVarCount === 1 ? '' : 's'} with live gauges`);
+    }
+    if (m.smartMatchedButtonCount > 0) {
+      summaryBits.push(`${m.smartMatchedButtonCount} matched interactive control${m.smartMatchedButtonCount === 1 ? '' : 's'}`);
+    }
+    if (availableSkills.length > 0) {
+      summaryBits.push(`${m.promotedSkillCount}/${availableSkills.length} lifted skill${availableSkills.length === 1 ? '' : 's'} enabled`);
+    }
+    essenceSummary.textContent = summaryBits.join(' · ');
+
+    essenceHeader.appendChild(essenceTitle);
+    essenceHeader.appendChild(essenceSummary);
+    essenceBox.appendChild(essenceHeader);
+
+    if (availableSkills.length > 0) {
+      const skillList = document.createElement('div');
+      skillList.style.cssText = 'display:flex; flex-wrap:wrap; gap:8px 14px;';
+      const selectedSet = new Set(selectedSkills);
+
+      availableSkills.forEach((sk) => {
+        const lbl = document.createElement('label');
+        lbl.style.cssText =
+          'display:inline-flex; align-items:center; gap:6px; font-size:0.74rem; color:#cbd5e1; cursor:pointer; white-space:nowrap;';
+        lbl.title = sk.astLine;
+
+        const cb = document.createElement('input');
+        cb.type = 'checkbox';
+        cb.checked = selectedSet.has(sk.astLine);
+        cb.style.cssText = 'accent-color:#0284c7; cursor:pointer;';
+        cb.onchange = () => {
+          const next = new Set(selectedSet);
+          if (cb.checked) next.add(sk.astLine);
+          else next.delete(sk.astLine);
+          onUpdate({ selectedTakeoverSkills: Array.from(next) });
+        };
+
+        const txt = document.createElement('span');
+        txt.textContent = sk.label;
+        lbl.appendChild(cb);
+        lbl.appendChild(txt);
+        skillList.appendChild(lbl);
+      });
+      essenceBox.appendChild(skillList);
+    }
+
+    panel.appendChild(essenceBox);
+  }
 
   // Per-view narration captions (feeds :subtitles, Universal Translator & BSL/Makaton Avatar)
   const captionsSection = document.createElement('div');
@@ -1172,6 +1262,25 @@ export function renderSwfTranspilerDrawer(props: SwfTranspilerDrawerProps): HTML
       triggerTextDownload(`${exportBaseName}.ast`, swfResult.astSource, 'text/plain;charset=utf-8');
     };
 
+    const isPureNativeLift = Boolean(meta?.intentLift?.vmOmitted) || !swfResult.astSource.includes('(:swf-vm');
+    const downloadAstbBtn = document.createElement('button');
+    downloadAstbBtn.type = 'button';
+    downloadAstbBtn.style.cssText =
+      'padding:6px 10px; border-radius:6px; background:#0f172a; color:#38bdf8; border:1px solid #0284c7; font-size:0.74rem; font-weight:700; cursor:pointer; white-space:nowrap;';
+    downloadAstbBtn.textContent = 'Download .astb';
+    downloadAstbBtn.title = isPureNativeLift
+      ? `Compile and download pure native ${exportBaseName}.astb (0 B Flash bytecode, embedded SVG + bytecode)`
+      : `Compile and download standalone offline ${exportBaseName}.astb (includes SWF VM payload — use Run-to-Convert to strip Flash bytecode)`;
+    downloadAstbBtn.onclick = () => {
+      void compileAndDownloadAstb({
+        id: exportBaseName,
+        title: (swfFileName || 'Transpiled SWF').replace(/\.swf$/i, ''),
+        astSource: swfResult.astSource,
+        svgMarkup: swfResult.svgMarkup,
+        btn: downloadAstbBtn,
+      });
+    };
+
     const copyBtn = document.createElement('button');
     copyBtn.type = 'button';
     copyBtn.style.cssText =
@@ -1188,6 +1297,7 @@ export function renderSwfTranspilerDrawer(props: SwfTranspilerDrawerProps): HTML
     secGroup.appendChild(recodeBriefBtn);
     secGroup.appendChild(downloadBtn);
     secGroup.appendChild(downloadAstBtn);
+    secGroup.appendChild(downloadAstbBtn);
     secGroup.appendChild(copyBtn);
 
     actionsRow.appendChild(primaryCtaBtn);

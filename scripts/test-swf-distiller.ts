@@ -12,6 +12,7 @@ import { loadAvm1RuntimeIntoSandbox } from './invariants/harness';
 import { transpileSwfToAst } from '../src/utils/swfAstParser';
 import { buildFlashArcadeSampleSwf, buildFlashPendulumSampleSwf } from '../src/utils/swfSampleBuilder';
 import {
+  buildTakeoverSkillOptions,
   distillSwfStatesToNativeCartridge,
   generateEcoCheckpoints,
   inferRecommendedFormat,
@@ -249,10 +250,119 @@ async function runSampleDistillTest(
   );
 }
 
+async function testPhase1And2EssenceCapture(ASTCompiler: any) {
+  // 1. Phase 1: Direct 1-click .astb compilation from transpiled SWF
+  const pendBytes = buildFlashPendulumSampleSwf();
+  const ab = pendBytes.buffer.slice(pendBytes.byteOffset, pendBytes.byteOffset + pendBytes.byteLength) as ArrayBuffer;
+  const parsed = await transpileSwfToAst(ab, 'pendulum-direct');
+  assert.equal(parsed.success, true, 'pendulum direct parse failed');
+  const directAstb = compileAstTextToBytecode(parsed.astSource, {
+    svgMarkup: parsed.svgMarkup,
+    idOverride: 'pendulum-direct',
+    titleOverride: 'Pendulum Direct',
+  });
+  assert.equal(isAstBytecode(directAstb), true, 'Direct SWF .astb header invalid');
+  const directRoundTrip = decompileBytecodeToScene(directAstb);
+  assert.equal(directRoundTrip.id, 'pendulum-direct', 'Direct SWF .astb id mismatch');
+
+  // 2. Phase 1 & 2: Takeover skill options + live variable gauge bindings + smart button inference
+  const skillOpts = buildTakeoverSkillOptions([
+    '(:use-skill "morph-mask-reveal" :mask "m1" :target "#mask1" :start-d "M0,0" :end-d "M10,10")',
+    '(:use-skill "morph-mask-reveal" :mask "m1" :target "#mask1" :start-d "M0,0" :end-d "M10,10")',
+    '(:use-skill "mode-screens" :mode-var "game_mode" :initial-mode 1 :max-mode 3)',
+  ]);
+  assert.equal(skillOpts.length, 2, 'Expected deduplicated takeover skill options');
+  assert.equal(skillOpts[0].label, 'Morph Mask Reveal');
+
+  const states = [
+    normalizeCapturedSnapshot(
+      {
+        frameNumber: 1,
+        totalFrames: 3,
+        frameLabel: 'circuit_intro',
+        width: 640,
+        height: 400,
+        svgMarkup: '<path d="M10 10 L100 10 L100 100 L10 100 Z" fill="#38bdf8"/>',
+        nodeCount: 4,
+        pathCount: 1,
+        observedTexts: ['Circuit Lab', 'Voltage 3V'],
+        observedButtons: [
+          { id: 'b1', name: 'btn_reset', label: 'Reset', charId: 1, x: 20, y: 20, width: 80, height: 30 },
+          { id: 'b2', name: 'btn_inc', label: 'Increase Voltage', charId: 2, x: 120, y: 20, width: 120, height: 30 },
+          { id: 'b3', name: 'btn_quiz', label: 'Quiz Check', charId: 3, x: 260, y: 20, width: 100, height: 30 },
+        ],
+        observedVars: { voltage: 3, steadyConst: 10 },
+        fingerprint: 'fp_1',
+      },
+      0,
+      'Circuit Lab'
+    ),
+    normalizeCapturedSnapshot(
+      {
+        frameNumber: 2,
+        totalFrames: 3,
+        frameLabel: 'quiz_check',
+        width: 640,
+        height: 400,
+        svgMarkup: '<path d="M10 10 L100 10 L100 100 L10 100 Z" fill="#38bdf8"/><circle cx="200" cy="200" r="24"/>',
+        nodeCount: 5,
+        pathCount: 1,
+        observedTexts: ['Quiz Check', 'Voltage 9V'],
+        observedButtons: [
+          { id: 'b4', name: 'btn_back', label: 'Back', charId: 4, x: 20, y: 20, width: 80, height: 30 },
+        ],
+        observedVars: { voltage: 9, steadyConst: 10 },
+        fingerprint: 'fp_2',
+      },
+      1,
+      'Circuit Lab'
+    ),
+  ];
+
+  const distilled = distillSwfStatesToNativeCartridge({
+    id: 'circuit-lab-native',
+    title: 'Circuit Lab',
+    stage: 'KS3 CURRICULUM',
+    format: 'Sim',
+    states,
+    checkpoints: generateEcoCheckpoints(states, 'Circuit Lab'),
+    originalSwfBytes: 95000,
+    takeoverSkills: skillOpts.map((s) => s.astLine),
+  });
+
+  assert.equal(distilled.metrics.promotedSkillCount, 2, 'Expected 2 promoted takeover skills');
+  assert.equal(distilled.metrics.smartMatchedButtonCount, 4, 'Expected all 4 buttons semantically matched');
+  assert.ok(distilled.svgMarkup.includes('id="sim-var-bar-voltage"'), 'Missing reactive variable gauge bar in SVG');
+  assert.ok(
+    distilled.astSource.includes(':target "#sim-var-bar-voltage" :attr "width"'),
+    'Missing reactive gauge width binding in AST'
+  );
+  assert.ok(distilled.astSource.includes(':action "reset-vars"'), 'Reset button should emit reset-vars');
+  assert.ok(distilled.astSource.includes(':step-var "voltage"'), 'Increase Voltage button should emit step-var');
+  assert.ok(distilled.astSource.includes(':action "step-slide" :delta -1'), 'Back button should emit step-slide -1');
+  assert.ok(distilled.astSource.includes('(:use-skill "morph-mask-reveal"'), 'Missing propagated morph-mask-reveal skill');
+  if (ASTCompiler && typeof ASTCompiler.parse === 'function') {
+    assert.ok(ASTCompiler.parse(distilled.astSource), 'Phase 2 distilled AST failed ASTCompiler.parse');
+  }
+
+  const astb = compileAstTextToBytecode(distilled.astSource, {
+    svgMarkup: distilled.svgMarkup,
+    idOverride: distilled.id,
+    titleOverride: distilled.title,
+  });
+  assert.equal(isAstBytecode(astb), true, 'Phase 2 distilled .astb invalid');
+  console.log(
+    `✓ Phase 1+2 essence capture: direct .astb=${directAstb.byteLength}B, ` +
+      `skills=${distilled.metrics.promotedSkillCount}, vars=${distilled.metrics.promotedVarCount}, ` +
+      `smartButtons=${distilled.metrics.smartMatchedButtonCount}`
+  );
+}
+
 (async () => {
   const ASTAVM1Runtime = loadAvm1Runtime();
   const ASTCompiler = loadAstParser();
   await runSampleDistillTest(ASTAVM1Runtime, ASTCompiler, 'flash-arcade-target', buildFlashArcadeSampleSwf(), 2);
   await runSampleDistillTest(ASTAVM1Runtime, ASTCompiler, 'flash-pendulum', buildFlashPendulumSampleSwf(), 2);
+  await testPhase1And2EssenceCapture(ASTCompiler);
   console.log('ALL SWF RUN-TO-CONVERT DISTILLER TESTS PASSED!');
 })();

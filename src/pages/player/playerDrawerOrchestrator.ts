@@ -191,6 +191,8 @@ export function createPlayerDrawerController(
     state.swfDistillSession.reviewOpen = false;
     state.swfDistillSession.states = [];
     state.swfDistillSession.checkpoints = [];
+    state.swfDistillSession.availableTakeoverSkills = [];
+    state.swfDistillSession.selectedTakeoverSkills = [];
     state.swfDistillSession.isCapturing = false;
     state.swfDistillSession.isSweeping = false;
     state.swfDistillSession.isPolishing = false;
@@ -497,6 +499,34 @@ export function createPlayerDrawerController(
     launchCustomCartridge(cart);
 
     if (mode === 'run-to-convert' || mode === 'quick-transform') {
+      const rawTakeoverSkills: string[] = Array.isArray(swfMeta?.intentLift?.takeoverSkillAst)
+        ? swfMeta.intentLift.takeoverSkillAst
+        : [];
+      const skillLabels: Record<string, string> = {
+        'morph-mask-reveal': 'Morph Mask Reveal',
+        'actor-phase-rig': 'Multi-Phase Actor Rig',
+        'mode-screens': 'Modal Screen States',
+        'arcade-wave-loop': 'Arcade Wave Loop',
+        'arrow-mover': 'Arrow-Key Actor Control',
+        'wasd-mover': 'WASD Actor Control',
+        'frame-timeline': 'Declarative Frame Timeline',
+        'state-button': 'Declarative State Button',
+      };
+      const seenSkillKeys = new Set<string>();
+      const availableTakeoverSkills = rawTakeoverSkills
+        .map((line) => String(line || '').trim())
+        .filter((line) => line.startsWith('(:use-skill ') && line.endsWith(')'))
+        .reduce<Array<{ id: string; label: string; astLine: string }>>((acc, astLine) => {
+          const m = astLine.match(/^\(:use-skill\s+"([^"]+)"/);
+          if (!m || !m[1]) return acc;
+          const id = m[1].trim();
+          const key = `${id}::${astLine}`;
+          if (seenSkillKeys.has(key)) return acc;
+          seenSkillKeys.add(key);
+          const fallbackLabel = id.replace(/[-_]+/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
+          acc.push({ id, label: skillLabels[id] || fallbackLabel, astLine });
+          return acc;
+        }, []);
       state.swfDistillSession = {
         active: true,
         reviewOpen: false,
@@ -506,6 +536,8 @@ export function createPlayerDrawerController(
         originalSwfBytes: originalBytes,
         states: [],
         checkpoints: [],
+        availableTakeoverSkills,
+        selectedTakeoverSkills: availableTakeoverSkills.map((s) => s.astLine),
         isCapturing: false,
         isSweeping: false,
         isPolishing: false,
@@ -685,6 +717,8 @@ export function createPlayerDrawerController(
                 format: state.swfDistillSession.format,
                 states: state.swfDistillSession.states,
                 checkpoints: state.swfDistillSession.checkpoints,
+                availableTakeoverSkills: state.swfDistillSession.availableTakeoverSkills,
+                selectedTakeoverSkills: state.swfDistillSession.selectedTakeoverSkills,
                 originalSwfBytes: state.swfDistillSession.originalSwfBytes,
                 isPolishing: state.swfDistillSession.isPolishing,
                 polishNote: state.swfDistillSession.polishNote,

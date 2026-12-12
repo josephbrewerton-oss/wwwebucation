@@ -31,6 +31,12 @@ export type HostToPlayerMessage =
   | { type: 'REQUEST_JOTTER_CSV'; download?: boolean }
   | Record<string, any>;
 
+export interface SwfTakeoverSkillOption {
+  id: string;
+  label: string;
+  astLine: string;
+}
+
 export interface SwfDistillSessionState {
   active: boolean;
   reviewOpen: boolean;
@@ -40,6 +46,8 @@ export interface SwfDistillSessionState {
   originalSwfBytes: number;
   states: any[];
   checkpoints: any[];
+  availableTakeoverSkills: SwfTakeoverSkillOption[];
+  selectedTakeoverSkills: string[];
   isCapturing: boolean;
   isSweeping: boolean;
   isPolishing: boolean;
@@ -149,6 +157,8 @@ export function createInitialSwfDistillSession(): SwfDistillSessionState {
     originalSwfBytes: 0,
     states: [],
     checkpoints: [],
+    availableTakeoverSkills: [],
+    selectedTakeoverSkills: [],
     isCapturing: false,
     isSweeping: false,
     isPolishing: false,

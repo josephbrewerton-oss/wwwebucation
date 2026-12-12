@@ -83,6 +83,12 @@ export interface SwfDistillCentrifugeResult {
   sludgeReasons: string[];
 }
 
+export interface SwfTakeoverSkillDescriptor {
+  id: string;
+  label: string;
+  astLine: string;
+}
+
 export interface DistilledNativeCartridge {
   id: string;
   title: string;
@@ -97,6 +103,8 @@ export interface DistilledNativeCartridge {
     dedupedPathCount: number;
     promotedVarCount: number;
     promotedButtonCount: number;
+    smartMatchedButtonCount: number;
+    promotedSkillCount: number;
     originalBytes: number;
     nativeSvgBytes: number;
     nativeAstBytes: number;
@@ -149,6 +157,45 @@ export function formatTitleFromSlug(raw: string): string {
     .trim();
   if (!cleaned) return 'Native Lesson';
   return cleaned.replace(/\b\w/g, (c) => c.toUpperCase());
+}
+
+const TAKEOVER_SKILL_LABELS: Record<string, string> = {
+  'morph-mask-reveal': 'Morph Mask Reveal',
+  'actor-phase-rig': 'Multi-Phase Actor Rig',
+  'mode-screens': 'Modal Screen States',
+  'arcade-wave-loop': 'Arcade Wave Loop',
+  'arrow-mover': 'Arrow-Key Actor Control',
+  'wasd-mover': 'WASD Actor Control',
+  'frame-timeline': 'Declarative Frame Timeline',
+  'state-button': 'Declarative State Button',
+};
+
+/**
+ * Converts static intentLift.takeoverSkillAst S-expressions into clean, deduplicated
+ * skill descriptors ready for the Promote Review checklist and distiller handoff.
+ */
+export function buildTakeoverSkillOptions(
+  takeoverSkillAst?: string[] | null
+): SwfTakeoverSkillDescriptor[] {
+  if (!Array.isArray(takeoverSkillAst) || takeoverSkillAst.length === 0) return [];
+  const out: SwfTakeoverSkillDescriptor[] = [];
+  const seen = new Set<string>();
+  for (const raw of takeoverSkillAst) {
+    const trimmed = String(raw || '').trim();
+    if (!trimmed.startsWith('(:use-skill ') || !trimmed.endsWith(')')) continue;
+    const m = trimmed.match(/^\(:use-skill\s+"([^"]+)"/);
+    if (!m || !m[1]) continue;
+    const id = m[1].trim();
+    const dedupKey = `${id}::${trimmed}`;
+    if (seen.has(dedupKey)) continue;
+    seen.add(dedupKey);
+    out.push({
+      id,
+      label: TAKEOVER_SKILL_LABELS[id] || formatTitleFromSlug(id),
+      astLine: trimmed,
+    });
+  }
+  return out;
 }
 
 const SLUDGE_BUTTON_RE =
@@ -561,17 +608,21 @@ function deduplicateSvgPaths(stateLayers: string[]): {
   };
 }
 
-/**
- * Collects promoted numeric variables across all captured states for 'Sim' mode.
- */
-function collectPromotedVars(states: SwfCapturedState[]): Array<{
+interface PromotedVarSpec {
   name: string;
   label: string;
   initial: number;
   min: number;
   max: number;
   step: number;
-}> {
+  changedAcrossStates: boolean;
+}
+
+/**
+ * Collects promoted numeric variables across all captured states for 'Sim' mode,
+ * prioritizing variables that actively vary across captured screens.
+ */
+function collectPromotedVars(states: SwfCapturedState[]): PromotedVarSpec[] {
   const stats = new Map<string, { min: number; max: number; initial: number }>();
   for (const s of states) {
     if (!s.observedVars) continue;
@@ -588,13 +639,21 @@ function collectPromotedVars(states: SwfCapturedState[]): Array<{
     }
   }
 
-  const result: Array<{ name: string; label: string; initial: number; min: number; max: number; step: number }> = [];
-  stats.forEach((st, name) => {
-    if (result.length >= 4) return;
+  const ordered = Array.from(stats.entries()).sort((a, b) => {
+    const aChanged = a[1].max !== a[1].min ? 1 : 0;
+    const bChanged = b[1].max !== b[1].min ? 1 : 0;
+    return bChanged - aChanged;
+  });
+
+  const result: PromotedVarSpec[] = [];
+  for (const [name, st] of ordered) {
+    if (result.length >= 4) break;
+    const changedAcrossStates = st.max !== st.min;
     const isInt = Number.isInteger(st.initial) && Number.isInteger(st.min) && Number.isInteger(st.max);
-    const pad = Math.max(10, Math.abs(st.max - st.min));
+    const span = Math.abs(st.max - st.min);
+    const pad = changedAcrossStates ? Math.max(isInt ? 2 : 0.5, span * 0.25) : Math.max(10, Math.abs(st.initial) * 0.5);
     const min = isInt ? Math.floor(Math.min(0, st.min)) : Math.round((st.min - pad) * 10) / 10;
-    const max = isInt ? Math.ceil(Math.max(st.max + pad, 100)) : Math.round((st.max + pad) * 10) / 10;
+    const max = isInt ? Math.ceil(Math.max(st.max + pad, changedAcrossStates ? st.max + 2 : 100)) : Math.round((st.max + pad) * 10) / 10;
     result.push({
       name,
       label: formatTitleFromSlug(name),
@@ -602,9 +661,70 @@ function collectPromotedVars(states: SwfCapturedState[]): Array<{
       min,
       max: max > min ? max : min + 10,
       step: isInt ? 1 : 0.1,
+      changedAcrossStates,
     });
-  });
+  }
   return result;
+}
+
+type InferredButtonAction =
+  | { kind: 'goto'; targetState: number; matched: boolean }
+  | { kind: 'step-slide'; delta: -1 | 1; matched: true }
+  | { kind: 'reset'; matched: true }
+  | { kind: 'step-var'; varName: string; delta: number; matched: true };
+
+/**
+ * Infers semantic button behaviour from observed button labels/names and captured view titles.
+ */
+function inferSmartButtonAction(
+  btn: SwfObservedButton,
+  stateIdx: number,
+  states: SwfCapturedState[],
+  promotedVars: PromotedVarSpec[]
+): InferredButtonAction {
+  const count = states.length;
+  const rawLabel = `${btn.label || ''} ${btn.name || ''}`.trim();
+  const cleanLabel = rawLabel.toLowerCase();
+
+  if (/\b(reset|restart|clear|replay)\b/.test(cleanLabel)) {
+    return { kind: 'reset', matched: true };
+  }
+  if (/\b(prev|previous|back)\b|←/.test(cleanLabel) && count > 1) {
+    return { kind: 'step-slide', delta: -1, matched: true };
+  }
+  if (/\b(next|continue|forward|start|begin|play)\b|→/.test(cleanLabel) && count > 1) {
+    return { kind: 'step-slide', delta: 1, matched: true };
+  }
+
+  if (promotedVars.length > 0) {
+    const matchedVar =
+      promotedVars.find((v) => cleanLabel.includes(v.name.toLowerCase()) || cleanLabel.includes(v.label.toLowerCase())) ||
+      promotedVars[0];
+    if (/^\s*\+\s*$|\b(plus|inc|increase|higher|more|add)\b/.test(cleanLabel)) {
+      return { kind: 'step-var', varName: matchedVar.name, delta: matchedVar.step, matched: true };
+    }
+    if (/^\s*[-−]\s*$|\b(minus|dec|decrease|lower|less|sub)\b/.test(cleanLabel)) {
+      return { kind: 'step-var', varName: matchedVar.name, delta: -matchedVar.step, matched: true };
+    }
+  }
+
+  // Match button label directly against another captured screen's frameLabel or title
+  const needle = (btn.label || btn.name || '').trim().toLowerCase();
+  if (needle.length >= 3 && !/^button\s*\d+$/.test(needle) && count > 1) {
+    for (let i = 0; i < count; i++) {
+      if (i === stateIdx) continue;
+      const targetLbl = (states[i].frameLabel || '').trim().toLowerCase();
+      const targetTitle = (states[i].title || '').trim().toLowerCase();
+      if (
+        (targetLbl.length >= 3 && (targetLbl.includes(needle) || needle.includes(targetLbl))) ||
+        (targetTitle.length >= 3 && (targetTitle.includes(needle) || needle.includes(targetTitle)))
+      ) {
+        return { kind: 'goto', targetState: i, matched: true };
+      }
+    }
+  }
+
+  return { kind: 'goto', targetState: count > 1 ? (stateIdx + 1) % count : 0, matched: false };
 }
 
 /**
@@ -634,12 +754,13 @@ export function distillSwfStatesToNativeCartridge(opts: DistillOptions): Distill
     states.map((s) => s.svgMarkup)
   );
 
-  // Build interactive hotspot buttons observed in Sim mode
+  // Build interactive hotspot buttons observed in Sim mode with smart semantic action inference
   const simButtons: Array<{
     stateIdx: number;
     btnId: string;
     label: string;
     targetState: number;
+    action: InferredButtonAction;
     x: number;
     y: number;
     width: number;
@@ -652,12 +773,14 @@ export function distillSwfStatesToNativeCartridge(opts: DistillOptions): Distill
     states.forEach((s, stateIdx) => {
       const { kept: cleanBtns } = filterSludgeButtons(s.observedButtons);
       cleanBtns.slice(0, 4).forEach((b, bIdx) => {
-        const nextState = count > 1 ? (stateIdx + 1) % count : 0;
+        const inferred = inferSmartButtonAction(b, stateIdx, states, promotedVars);
+        const targetState = inferred.kind === 'goto' ? inferred.targetState : (count > 1 ? (stateIdx + 1) % count : 0);
         simButtons.push({
           stateIdx,
           btnId: `sim-btn-${stateIdx}-${bIdx}`,
           label: b.label || `Control ${bIdx + 1}`,
-          targetState: nextState,
+          targetState,
+          action: inferred,
           x: Math.max(8, Math.min(stageW - 60, b.x)),
           y: Math.max(8, Math.min(stageH - 36, b.y)),
           width: Math.max(52, Math.min(stageW - 16, b.width)),
@@ -706,16 +829,25 @@ export function distillSwfStatesToNativeCartridge(opts: DistillOptions): Distill
     })
     .join('');
 
+  const varBarMaxW = 156;
+  const varRowH = 26;
   const varHudSvg =
     format === 'Sim' && promotedVars.length > 0
-      ? `<g id="sim-var-hud" transform="translate(${stageW - 188}, 10)">` +
-        `<rect width="178" height="${22 + promotedVars.length * 16}" rx="6" fill="rgba(15,23,42,0.88)" stroke="#334155" stroke-width="1"/>` +
-        `<text x="10" y="15" fill="#94a3b8" font-family="system-ui, sans-serif" font-size="10" font-weight="700">LIVE PARAMETERS</text>` +
+      ? `<g id="sim-var-hud" transform="translate(${stageW - 190}, 10)">` +
+        `<rect width="180" height="${24 + promotedVars.length * varRowH}" rx="6" fill="rgba(15,23,42,0.90)" stroke="#334155" stroke-width="1"/>` +
+        `<text x="12" y="16" fill="#94a3b8" font-family="system-ui, sans-serif" font-size="10" font-weight="700">Live Parameters</text>` +
         promotedVars
-          .map(
-            (v, vi) =>
-              `<text id="sim-var-txt-${v.name}" x="10" y="${31 + vi * 16}" fill="#f8fafc" font-family="ui-monospace, monospace" font-size="11">${escXml(v.label)}: ${v.initial}</text>`
-          )
+          .map((v, vi) => {
+            const rowY = 31 + vi * varRowH;
+            const span = Math.max(1e-6, v.max - v.min);
+            const initPct = Math.max(0, Math.min(1, (v.initial - v.min) / span));
+            const initW = Math.max(4, Math.round(initPct * varBarMaxW));
+            return (
+              `<text id="sim-var-txt-${v.name}" x="12" y="${rowY}" fill="#f8fafc" font-family="ui-monospace, monospace" font-size="10.5">${escXml(v.label)}: ${v.initial}</text>` +
+              `<rect x="12" y="${rowY + 4}" width="${varBarMaxW}" height="5" rx="2.5" fill="#1e293b" aria-hidden="true"/>` +
+              `<rect id="sim-var-bar-${v.name}" x="12" y="${rowY + 4}" width="${initW}" height="5" rx="2.5" fill="${v.changedAcrossStates ? '#38bdf8' : '#64748b'}" aria-hidden="true"/>`
+            );
+          })
           .join('') +
         `</g>`
       : '';
@@ -819,28 +951,57 @@ export function distillSwfStatesToNativeCartridge(opts: DistillOptions): Distill
     `    (:target "#distilled-caption-txt" :attr "textContent" :expr "(${stateTextsArray}[${clampExpr}] || '').slice(0, 92)")`
   );
   for (const pv of promotedVars) {
+    const span = Math.max(1e-6, pv.max - pv.min);
     bindingsLines.push(
       `    (:target "#sim-var-txt-${pv.name}" :attr "textContent" :expr "'${escJsSingle(pv.label)}: ' + (vars.${pv.name} !== undefined ? vars.${pv.name} : ${pv.initial})")`
+    );
+    bindingsLines.push(
+      `    (:target "#sim-var-bar-${pv.name}" :attr "width" :expr "Math.max(4, Math.min(${varBarMaxW}, Math.round((((vars.${pv.name} !== undefined ? vars.${pv.name} : ${pv.initial}) - (${pv.min})) / ${span}) * ${varBarMaxW})))")`
     );
   }
 
   const skillLines: string[] = [
     `  (:use-skill "stepped-pager" :var "state" :count ${count} :prev-target "#btn-prev-state" :next-target "#btn-next-state" :dot-target ".state-dot" :dot-attr "data-state" :read-target "#btn-read-state" :speak-var "stateText")`,
   ];
+  let promotedSkillCount = 0;
   if (Array.isArray(opts.takeoverSkills)) {
+    const seenSkills = new Set<string>();
     for (const sk of opts.takeoverSkills) {
       const trimmed = String(sk || '').trim();
-      if (trimmed.startsWith('(:use-skill ') && trimmed.endsWith(')')) {
+      if (trimmed.startsWith('(:use-skill ') && trimmed.endsWith(')') && !seenSkills.has(trimmed)) {
+        seenSkills.add(trimmed);
         skillLines.push(`  ${trimmed}`);
+        promotedSkillCount++;
       }
     }
   }
 
   const gesturesLines: string[] = [];
+  let smartMatchedButtonCount = 0;
   for (const sb of simButtons) {
-    gesturesLines.push(
-      `    (:clickable :target "#${sb.btnId}" :action "goto-slide" :attr "data-state" :count ${count} :var "state" :tone "587.33")`
-    );
+    if (sb.action.matched) smartMatchedButtonCount++;
+    if (sb.action.kind === 'reset') {
+      gesturesLines.push(
+        `    (:clickable :target "#${sb.btnId}" :action "goto-slide" :val 0 :count ${count} :var "state" :tone "330")`
+      );
+      if (promotedVars.length > 0) {
+        gesturesLines.push(
+          `    (:clickable :target "#${sb.btnId}" :action "reset-vars")`
+        );
+      }
+    } else if (sb.action.kind === 'step-slide') {
+      gesturesLines.push(
+        `    (:clickable :target "#${sb.btnId}" :action "step-slide" :delta ${sb.action.delta} :count ${count} :var "state" :tone "${sb.action.delta > 0 ? '523.25' : '392'}")`
+      );
+    } else if (sb.action.kind === 'step-var') {
+      gesturesLines.push(
+        `    (:clickable :target "#${sb.btnId}" :step-var "${sb.action.varName}" :delta ${sb.action.delta} :hold false :tone "${sb.action.delta > 0 ? '587.33' : '440'}")`
+      );
+    } else {
+      gesturesLines.push(
+        `    (:clickable :target "#${sb.btnId}" :action "goto-slide" :from-attr "data-state" :count ${count} :var "state" :tone "587.33")`
+      );
+    }
   }
   const gesturesBlock = gesturesLines.length > 0
     ? `  (:gestures (\n${gesturesLines.join('\n')}\n  ))\n`
@@ -898,6 +1059,8 @@ ${gesturesBlock})
       dedupedPathCount,
       promotedVarCount: promotedVars.length,
       promotedButtonCount: simButtons.length,
+      smartMatchedButtonCount,
+      promotedSkillCount,
       originalBytes,
       nativeSvgBytes,
       nativeAstBytes,
