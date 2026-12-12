@@ -115,7 +115,7 @@ export const SEALED_HARMFUL_TUPLES: readonly PatternNode[] = Object.freeze([
     ],
   ]),
   // Adult / Explicit / Sexual / Exploitation (evaluated AFTER benign GCSE Biology allowlist masking)
-  wordAltTuple(['porn', 'porno', 'pornography', 'erotic', 'naked', 'boobs', 'penis', 'vagina'], 0),
+  wordAltTuple(['porn', 'porno', 'pornography', 'pornographic', 'erotic', 'naked', 'boobs', 'penis', 'vagina'], 0),
   wordAltTuple(['sex', 'nude', 'nudit', 'masturbat'], 8),
   // Slurs, severe profanity & hate speech
   wordAltTuple(['fuck', 'shit', 'bitch', 'cunt', 'bastard', 'nigger', 'faggot', 'retard', 'whore'], 6),

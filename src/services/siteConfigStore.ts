@@ -89,9 +89,17 @@ export interface SiteDesktopMenu {
   width?: number;
 }
 
+export interface SiteSecurityPolicy {
+  /** When true, only built-in SHA-256 authority-sealed cartridges may load; external URLs and unsigned file drops are blocked. */
+  signedOnly?: boolean;
+  /** When true (default), external/unsigned cartridge text is screened offline via childSafetyFilter before mount. */
+  scanExternalText?: boolean;
+}
+
 export interface SiteConfig {
   version: string;
   brand: SiteBrandConfig;
+  security?: SiteSecurityPolicy;
   externalCatalogs: string[];
   navigation: {
     primaryLink?: { label: string; path: string; title: string };
@@ -511,9 +519,14 @@ export async function initSiteConfigStore(): Promise<void> {
     let siteConfigUrl = `${base}manifests/lumina-showcase.ast`;
     let detectedSkin: SiteSkinId = 'lumina';
     const extraCatalogUrls: string[] = [];
+    let querySignedOnly = false;
     if (typeof window !== 'undefined') {
       try {
         const params = new URLSearchParams(window.location.search);
+        querySignedOnly =
+          params.get('signedOnly') === '1' ||
+          params.get('signedOnly') === 'true' ||
+          params.get('signed-only') === '1';
         const skinParam = (params.get('skin') || params.get('demo') || '').trim().toLowerCase();
         if (skinParam === 'stjosephs' || skinParam === 'school') {
           siteConfigUrl = `${base}manifests/site-config.ast`;
@@ -523,12 +536,12 @@ export async function initSiteConfigStore(): Promise<void> {
           detectedSkin = 'lumina';
         }
         const overrideCfg = params.get('siteConfig');
-        if (overrideCfg && isAllowedRemoteUrl(overrideCfg)) {
+        if (!querySignedOnly && overrideCfg && isAllowedRemoteUrl(overrideCfg)) {
           siteConfigUrl = overrideCfg;
           detectedSkin = /lumina-showcase\.ast/i.test(overrideCfg) ? 'lumina' : 'custom';
         }
         const queryCatalog = params.get('catalog');
-        if (queryCatalog && isAllowedRemoteUrl(queryCatalog)) {
+        if (!querySignedOnly && queryCatalog && isAllowedRemoteUrl(queryCatalog)) {
           extraCatalogUrls.push(queryCatalog);
         }
       } catch {}
@@ -570,8 +583,11 @@ export async function initSiteConfigStore(): Promise<void> {
       } catch {}
     }
 
-    // 4. Hydrate any external HTTPS cartridge catalogs in background (never blocks initial paint if empty)
-    const allExternalUrls = [...(activeSiteConfig.externalCatalogs || []), ...extraCatalogUrls];
+    // 4. Hydrate any external HTTPS cartridge catalogs in background (never when signedOnly is enforced)
+    const enforceSignedOnly = querySignedOnly || Boolean(activeSiteConfig.security?.signedOnly);
+    const allExternalUrls = enforceSignedOnly
+      ? []
+      : [...(activeSiteConfig.externalCatalogs || []), ...extraCatalogUrls];
     if (allExternalUrls.length > 0) {
       activeExternalScenes = await loadExternalCatalogs(allExternalUrls);
     }
@@ -624,6 +640,27 @@ export async function switchSiteConfigSkin(skin: 'stjosephs' | 'lumina'): Promis
 
 export function getSiteConfig(): SiteConfig {
   return activeSiteConfig;
+}
+
+export function getSecurityPolicy(): Required<SiteSecurityPolicy> {
+  let querySignedOnly = false;
+  if (typeof window !== 'undefined') {
+    try {
+      const params = new URLSearchParams(window.location.search);
+      querySignedOnly =
+        params.get('signedOnly') === '1' ||
+        params.get('signedOnly') === 'true' ||
+        params.get('signed-only') === '1';
+    } catch {}
+  }
+  return {
+    signedOnly: querySignedOnly || Boolean(activeSiteConfig.security?.signedOnly),
+    scanExternalText: activeSiteConfig.security?.scanExternalText !== false,
+  };
+}
+
+export function isSignedOnlyPolicyActive(): boolean {
+  return getSecurityPolicy().signedOnly;
 }
 
 export function getCartridgeCatalogManifest(): CartridgeCatalogManifest {

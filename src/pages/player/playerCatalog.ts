@@ -23,6 +23,7 @@ import {
   getCartridgeCatalogManifest,
   getExternalCatalogScenes,
   findExternalSceneById,
+  isSignedOnlyPolicyActive,
 } from '../../services/siteConfigStore';
 
 export const DEFAULT_PRESET_ID =
@@ -98,17 +99,23 @@ export function buildPlayerSrc(
     all: '1',
     hostControls: '1',
   });
-  const extScene = !externalSrc ? findExternalSceneById(presetId) : undefined;
-  if (externalSrc) {
+  const signedOnly = isSignedOnlyPolicyActive();
+  if (signedOnly) {
+    params.set('signedOnly', '1');
+    params.set('sandbox', '1');
+  }
+  const extScene = !externalSrc && !signedOnly ? findExternalSceneById(presetId) : undefined;
+  if (externalSrc && !signedOnly) {
     params.set('src', externalSrc);
-  } else if (extScene?.externalUrl) {
+  } else if (extScene?.externalUrl && !signedOnly) {
     params.set('url', extScene.externalUrl);
   } else {
     params.set('preset', presetId);
     const isCustomVault =
-      Boolean(isLocalVaultCustom) ||
-      (!VALID_PRESET_IDS.has(presetId) &&
-        getCustomCartridges().some((c) => c.id === presetId && c.source !== 'builtin'));
+      !signedOnly &&
+      (Boolean(isLocalVaultCustom) ||
+        (!VALID_PRESET_IDS.has(presetId) &&
+          getCustomCartridges().some((c) => c.id === presetId && c.source !== 'builtin')));
     if (isCustomVault) {
       params.set('vault', '1');
     }

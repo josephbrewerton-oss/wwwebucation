@@ -13,6 +13,7 @@ import { getPresetMeta } from './playerCatalog';
 import type { PlayerTransport } from './playerTransport';
 import type { PlayerDomRefs, PlayerRuntimeState } from './playerTypes';
 import { isDynamicImportError, recoverFromStaleChunk } from '../../registerServiceWorker';
+import { scanExternalCartridgeSafety } from '../../services/cartridgeSafeguard';
 
 export interface PlayerDrawerController {
   renderActiveDrawer(forceRebuild?: boolean): void;
@@ -386,6 +387,11 @@ export function createPlayerDrawerController(
       createdAt: Date.now(),
       updatedAt: Date.now(),
     };
+    const promoteSafety = scanExternalCartridgeSafety(cart);
+    if (!promoteSafety.allowed) {
+      showImportStatus(promoteSafety.reason || 'Cartridge blocked by safeguarding policy.', 'error');
+      return;
+    }
     saveCustomCartridge(cart);
     resetSwfDistillSession();
     state.launcherImportPanel = null;
@@ -436,6 +442,11 @@ export function createPlayerDrawerController(
       createdAt: Date.now(),
       updatedAt: Date.now(),
     };
+    const phetSafety = scanExternalCartridgeSafety(cart);
+    if (!phetSafety.allowed) {
+      showImportStatus(phetSafety.reason || 'Cartridge blocked by safeguarding policy.', 'error');
+      return;
+    }
     saveCustomCartridge(cart);
     state.launcherImportPanel = null;
     renderLauncherImportPanel();
@@ -488,6 +499,11 @@ export function createPlayerDrawerController(
       createdAt: Date.now(),
       updatedAt: Date.now(),
     };
+    const swfSafety = scanExternalCartridgeSafety(cart);
+    if (!swfSafety.allowed) {
+      showImportStatus(swfSafety.reason || 'Cartridge blocked by safeguarding policy.', 'error');
+      return;
+    }
     saveCustomCartridge(cart);
     state.launcherImportPanel = null;
     renderLauncherImportPanel();

@@ -1,7 +1,7 @@
 {
   "version": "1.0.0",
-  "compositeHash": "50dd354f0782",
-  "generatedAt": "2026-12-12T12:31:50.588Z",
+  "compositeHash": "ca8ba6722115",
+  "generatedAt": "2026-12-12T15:51:10.483Z",
   "files": {
     "nano-map.ast": "568a99c10f2f08b8",
     "manifest.json": "8c11f205e24a81fc",
@@ -24,7 +24,7 @@
     "player/ast-parser.js": "d4dd989c833f3338",
     "player/ast-3d.js": "8e4649282dfed526",
     "player/ast-bridge-playback.js": "c8298e5d9d5eb1bd",
-    "player/ast-bridge-cartridge.js": "84e6dd5f823cc458",
+    "player/ast-bridge-cartridge.js": "190667ff13cfcad6",
     "player/ast-bridge-telemetry.js": "98883aaffa96e0c0",
     "player/ast-bridge.js": "7bc9e8b591de78e0",
     "player/ast-exporter.js": "e625ca67de565881",

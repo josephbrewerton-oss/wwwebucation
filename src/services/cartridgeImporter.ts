@@ -22,8 +22,17 @@ import {
   serializeDataCartridgeToAst,
 } from '../utils/astQuestionExtractor';
 import type { CartridgeDefinition } from '../data/player/builtinCartridgeCatalog';
+import { assertExternalCartridgeAllowed } from './cartridgeSafeguard';
+import { isSignedOnlyPolicyActive } from './siteConfigStore';
 
 export type SaveCartridgeCallback = (cartridge: CartridgeDefinition) => void;
+
+function wrapSafeguardedSaver(saveCartridge: SaveCartridgeCallback): SaveCartridgeCallback {
+  return (cartridge: CartridgeDefinition) => {
+    assertExternalCartridgeAllowed(cartridge);
+    saveCartridge(cartridge);
+  };
+}
 
 export const UNIFIED_CARTRIDGE_ACCEPT = '.astb,.ast,.ast.svg,.svg,.swf,.html,.htm,.phet,.json,.mp4,.webm';
 
@@ -230,8 +239,14 @@ function isVideoMediaFile(file: File): boolean {
 
 export async function importSingleCartridgeFileDetailed(
   file: File,
-  saveCartridge: SaveCartridgeCallback
+  rawSaveCartridge: SaveCartridgeCallback
 ): Promise<UnifiedCartridgeImportResult> {
+  if (isSignedOnlyPolicyActive()) {
+    throw new Error(
+      'External or unsigned cartridge imports are disabled in Signed-Only Institutional Mode.'
+    );
+  }
+  const saveCartridge = wrapSafeguardedSaver(rawSaveCartridge);
   const fileName = file.name.toLowerCase();
 
   // 0. Direct MP4 / WebM Interactive Film Drop (zero-copy Blob URL streaming -> :type "Film")
@@ -652,9 +667,15 @@ export async function importCartridgeFileWithSaver(
  */
 export async function importCartridgeFilesWithSaver(
   files: File[],
-  saveCartridge: SaveCartridgeCallback
+  rawSaveCartridge: SaveCartridgeCallback
 ): Promise<UnifiedCartridgeImportResult | null> {
   if (!files || files.length === 0) return null;
+  if (isSignedOnlyPolicyActive()) {
+    throw new Error(
+      'External or unsigned cartridge imports are disabled in Signed-Only Institutional Mode.'
+    );
+  }
+  const saveCartridge = wrapSafeguardedSaver(rawSaveCartridge);
 
   const svgFile = files.find((f) => f.name.toLowerCase().endsWith('.svg'));
   const astbFile = files.find((f) => f.name.toLowerCase().endsWith('.astb'));
