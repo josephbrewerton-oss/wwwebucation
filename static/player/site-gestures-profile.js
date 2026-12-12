@@ -500,6 +500,87 @@
       :speed 10
       :hp-var "p2_hp"
       :damage 35)
+    (:skill :id "actor-phase-rig"
+      :extends "actor-2d"
+      :actor "enemy"
+      :target "#{{actor}}"
+      :phase-0 "#{{actor}}-phase-0"
+      :phase-1 "#{{actor}}-phase-1"
+      :phase-2 "#{{actor}}-phase-2"
+      :phase-3 "#{{actor}}-phase-3"
+      :phase-count 4
+      :max-phase 3
+      :initial-phase 0
+      :phase-dur 2.0
+      :auto-cycle 0
+      :loop 1
+      :step-key ""
+      :step-target ""
+      (:vars
+        (:var :name "{{actor}}_phase"      :val "{{initialPhase}}")
+        (:var :name "{{actor}}_phase_t"    :val 0)
+        (:var :name "{{actor}}_phase_auto" :val "{{autoCycle}}"))
+      (:bindings
+        (:target "{{phase0}}" :attr "display" :expr "(if (= {{actor}}_phase 0) 'inline' 'none')")
+        (:target "{{phase1}}" :attr "display" :expr "(if (= {{actor}}_phase 1) 'inline' 'none')")
+        (:target "{{phase2}}" :attr "display" :expr "(if (= {{actor}}_phase 2) 'inline' 'none')")
+        (:target "{{phase3}}" :attr "display" :expr "(if (= {{actor}}_phase 3) 'inline' 'none')"))
+      (:rules
+        (:rule :var "{{actor}}_phase_t" :when "(= {{actor}}_phase_auto 1)" :expr "(+ {{actor}}_phase_t sim_dt)")
+        (:rule :var "{{actor}}_phase"   :when "(and (= {{actor}}_phase_auto 1) (>= {{actor}}_phase_t {{phaseDur}}))" :expr "(if (>= (+ {{actor}}_phase 1) {{phaseCount}}) (if (= {{loop}} 1) 0 {{maxPhase}}) (+ {{actor}}_phase 1))")
+        (:rule :var "{{actor}}_phase_t" :when "(and (= {{actor}}_phase_auto 1) (>= {{actor}}_phase_t {{phaseDur}}))" :expr "0"))
+      (:gestures
+        (:key       :code "{{stepKey}}"       :step-var "{{actor}}_phase" :delta 1 :min 0 :max "{{maxPhase}}")
+        (:clickable :target "{{stepTarget}}"  :step-var "{{actor}}_phase" :delta 1 :min 0 :max "{{maxPhase}}")))
+    (:skill :id "morph-mask-reveal"
+      :mask "beam"
+      :target "#{{mask}}-path"
+      :start-d "M 0 0 L 100 0 L 100 10 L 0 10 Z"
+      :end-d "M 0 0 L 100 0 L 100 120 L 0 120 Z"
+      :speed 1.2
+      :auto-cycle 0
+      :initial-active 0
+      :trigger-key ""
+      :trigger-target ""
+      (:vars
+        (:var :name "{{mask}}_active" :val "{{initialActive}}")
+        (:var :name "{{mask}}_dir"    :val 1)
+        (:var :name "{{mask}}_ratio"  :val 0))
+      (:bindings
+        (:target "{{target}}" :attr "d" :expr "(morph-path '{{startD}}' '{{endD}}' {{mask}}_ratio)"))
+      (:rules
+        (:rule :var "{{mask}}_ratio" :when "(and (= {{mask}}_active 1) (= {{autoCycle}} 0))" :expr "(clamp (+ {{mask}}_ratio (* {{speed}} sim_dt)) 0 1)")
+        (:rule :var "{{mask}}_ratio" :when "(and (= {{mask}}_active 0) (= {{autoCycle}} 0) (> {{mask}}_ratio 0))" :expr "(clamp (- {{mask}}_ratio (* {{speed}} sim_dt)) 0 1)")
+        (:rule :var "{{mask}}_ratio" :when "(= {{autoCycle}} 1)" :expr "(clamp (+ {{mask}}_ratio (* {{mask}}_dir {{speed}} sim_dt)) 0 1)")
+        (:rule :var "{{mask}}_dir"   :when "(and (= {{autoCycle}} 1) (>= {{mask}}_ratio 1))" :expr "-1")
+        (:rule :var "{{mask}}_dir"   :when "(and (= {{autoCycle}} 1) (<= {{mask}}_ratio 0))" :expr "1"))
+      (:gestures
+        (:key       :code "{{triggerKey}}"      :toggle-var "{{mask}}_active")
+        (:clickable :target "{{triggerTarget}}" :toggle-var "{{mask}}_active")))
+    (:skill :id "arcade-wave-loop"
+      :extends ("stage-timeline" "arrow-mover" "entity-pool")
+      :actor "ship"
+      :target "#ship"
+      :pool "shot"
+      :enemy "enemy"
+      :start-x 320
+      :start-y 400
+      :speed 8
+      :mode-var "game_mode"
+      :lives-var "lives"
+      :start-lives 3
+      :start-key "Enter"
+      :enemy-hit-radius 28
+      (:vars
+        (:var :name "{{modeVar}}"  :val 1)
+        (:var :name "{{livesVar}}" :val "{{startLives}}")
+        (:var :name "{{enemy}}_x"  :val 320)
+        (:var :name "{{enemy}}_y"  :val 80))
+      (:rules
+        (:rule :var "{{livesVar}}" :on-enter "(and (= {{modeVar}} 2) (< (abs (- {{actor}}_x {{enemy}}_x)) {{enemyHitRadius}}) (< (abs (- {{actor}}_y {{enemy}}_y)) {{enemyHitRadius}}))" :expr "(max 0 (- {{livesVar}} 1))")
+        (:rule :var "{{modeVar}}"  :on-enter "(and (= {{modeVar}} 2) (<= {{livesVar}} 0))" :expr "3"))
+      (:gestures
+        (:key :code "{{startKey}}" :set-var "{{modeVar}}" :val 2)))
     (:skill :id "stepped-pager"
       :var "slide"
       :count 5

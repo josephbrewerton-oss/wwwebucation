@@ -1,7 +1,8 @@
 ;; Cartridge: BBC Micro Model B: 6502 Computing & BBC BASIC (bbc-model-b)
-;; Stage: KS2 & KS3 COMPUTING | Mode: Sim | Skills: morph-mask-reveal, actor-phase-rig, arrow-mover
+;; Stage: KS2 & KS3 COMPUTING | Mode: Sim | Skills: morph-mask-reveal, actor-phase-rig, actor-2d, hold-axis
 ;; Remix: vars=[clockMhz, progMode, screenMode, inspectMem, turtleStars] | checkpoints=2 | zero-js .astb compatible
 (:scene :id "bbc-model-b" :type "Sim" :oak-id "OAK-KS2-COM-012" :oak-unit "ks2-computing-history-algorithms-bbc-micro" :title "BBC Micro Model B: 6502 Computing & BBC BASIC" :stage "KS2 & KS3 COMPUTING" :duration 16.0 :boot-sound "bbc-beep"
+  (:controls (:arrow-step :off) (:space-play :off))
   ;; Stolen SWF-graduated native zero-JS skills:
   ;; 1. Authentic Microvite 1431 CRT warm-up / collapse beam clipPath aperture (KeyP or Monitor Power LED)
   (:use-skill "morph-mask-reveal"
@@ -31,8 +32,8 @@
     :loop 0
     :step-key ""
     :step-target "")
-  ;; 3. Playable MODE 1 Acorn BBC Turtle (physical Arrow keys or on-screen Acorn cursor keys)
-  (:use-skill "arrow-mover"
+  ;; 3. Playable MODE 1 Acorn BBC Turtle (canonical actor-2d + SOCD-cleaned dual hold-axis for physical & on-screen cursor keys)
+  (:use-skill "actor-2d"
     :actor "turtle"
     :target "#turtle-actor"
     :start-x 57
@@ -40,8 +41,33 @@
     :min-x 16
     :max-x 98
     :min-y 24
-    :max-y 84
-    :speed 2.6)
+    :max-y 84)
+  (:use-skill "hold-axis"
+    :axis-name "turtle_h"
+    :var "turtle_x"
+    :start 57
+    :min 16
+    :max 98
+    :speed 140
+    :neg-code "ArrowLeft"
+    :pos-code "ArrowRight"
+    :neg-target "#key-arrow-left"
+    :pos-target "#key-arrow-right"
+    :neg-label "Steer Turtle Left"
+    :pos-label "Steer Turtle Right")
+  (:use-skill "hold-axis"
+    :axis-name "turtle_v"
+    :var "turtle_y"
+    :start 54
+    :min 24
+    :max 84
+    :speed 140
+    :neg-code "ArrowUp"
+    :pos-code "ArrowDown"
+    :neg-target "#key-arrow-up"
+    :pos-target "#key-arrow-down"
+    :neg-label "Steer Turtle Up"
+    :pos-label "Steer Turtle Down")
 
   (:vars (
     (:var :name "clockMhz" :val 2.0 :min 0.5 :max 8.0 :step 0.5 :label "6502 Clock Frequency (MHz)")
@@ -67,7 +93,7 @@
     (:name "bbcY" :expr "(clamp (round (* (- 84 turtle_y) 17.0)) 0 1023)")
     (:name "starX" :expr "(nth (% turtleStars 5) 84 26 84 28 57)")
     (:name "starY" :expr "(nth (% turtleStars 5) 32 30 78 76 30)")
-    (:name "anyArrow" :expr "(if (or (= key_left 1) (= key_right 1) (= key_up 1) (= key_down 1)) 1 0)")
+    (:name "anyArrow" :expr "(if (or (= turtle_h_neg 1) (= turtle_h_pos 1) (= turtle_v_neg 1) (= turtle_v_pos 1)) 1 0)")
     (:name "hitStar" :expr "(if (and (= screenMode 1) (= isBooted 1) (< (abs (- turtle_x starX)) 11) (< (abs (- turtle_y starY)) 11)) 1 0)")
   ))
   (:subtitles (
@@ -121,12 +147,6 @@
       (:set-var "mos_phase" 0) (:set-var "mos_phase_t" 0) (:set-var "mos_phase_auto" 1)
       (:set-var "crt_active" 1) (:set-var "crt_ratio" 0.04))
 
-    ;; On-Screen Acorn Cursor Keys (share live arrow-mover hold-vars with physical Arrow keys!)
-    (:holdable :target "#key-arrow-left"  :hold-var "key_left"  :val 1 :release-val 0)
-    (:holdable :target "#key-arrow-right" :hold-var "key_right" :val 1 :release-val 0)
-    (:holdable :target "#key-arrow-up"    :hold-var "key_up"    :val 1 :release-val 0)
-    (:holdable :target "#key-arrow-down"  :hold-var "key_down"  :val 1 :release-val 0)
-
     ;; Spacebar & RETURN cycle BBC BASIC routines (1 -> 2 -> 3 -> 4 -> 1)
     (:clickable :target "#key-spacebar" :tone 620 (:if "vars.progMode >= 4" (:set-var "progMode" 1) (:step-var "progMode" :delta 1)) (:set-var "inspectMem" 0) (:set-var "mos_phase" 3))
     (:clickable :target "#key-return"   :tone 780 (:if "vars.progMode >= 4" (:set-var "progMode" 1) (:step-var "progMode" :delta 1)) (:set-var "inspectMem" 0) (:set-var "mos_phase" 3))
@@ -151,7 +171,7 @@
     (:var "progMode"   :on-enter "(and (= anyArrow 1) (= progMode 3))" :expr "1")
     (:var "mos_phase"  :on-enter "(= anyArrow 1)" :expr "3")
     (:var "turtle_rotation" :when "(= anyArrow 1)"
-      :expr "(cond ((and (= key_up 1) (= key_right 1)) 45) ((and (= key_down 1) (= key_right 1)) 135) ((and (= key_down 1) (= key_left 1)) -135) ((and (= key_up 1) (= key_left 1)) -45) ((= key_right 1) 90) ((= key_down 1) 180) ((= key_left 1) -90) (else 0))")
+      :expr "(cond ((and (= turtle_v_neg 1) (= turtle_h_pos 1)) 45) ((and (= turtle_v_pos 1) (= turtle_h_pos 1)) 135) ((and (= turtle_v_pos 1) (= turtle_h_neg 1)) -135) ((and (= turtle_v_neg 1) (= turtle_h_neg 1)) -45) ((= turtle_h_pos 1) 90) ((= turtle_v_pos 1) 180) ((= turtle_h_neg 1) -90) (else 0))")
     (:var "turtleStars" :on-enter "(= hitStar 1)" :expr "(+ turtleStars 1)")
 
     ;; 0B. CRT Morph Beam Collapse Flash, Monitor Power LED & MOS Boot Phase Pill
@@ -267,10 +287,10 @@
     (:target "#key-f3-bg" :attr "stroke-width" :expr "(if (= progMode 4) 1.8 0.9)")
     (:target "#key-f4-bg" :attr "stroke" :expr "(if (= screenMode 1) '#fef08a' '#7f1d1d')")
     (:target "#key-f4-bg" :attr "stroke-width" :expr "(if (= screenMode 1) 1.8 0.9)")
-    (:target "#key-arrow-left-bg"  :attr "stroke" :expr "(if (= key_left 1)  '#fde047' '#64748b')")
-    (:target "#key-arrow-right-bg" :attr "stroke" :expr "(if (= key_right 1) '#fde047' '#64748b')")
-    (:target "#key-arrow-up-bg"    :attr "stroke" :expr "(if (= key_up 1)    '#fde047' '#64748b')")
-    (:target "#key-arrow-down-bg"  :attr "stroke" :expr "(if (= key_down 1)  '#fde047' '#64748b')")
+    (:target "#key-arrow-left-bg"  :attr "stroke" :expr "(if (= turtle_h_neg 1) '#fde047' '#64748b')")
+    (:target "#key-arrow-right-bg" :attr "stroke" :expr "(if (= turtle_h_pos 1) '#fde047' '#64748b')")
+    (:target "#key-arrow-up-bg"    :attr "stroke" :expr "(if (= turtle_v_neg 1) '#fde047' '#64748b')")
+    (:target "#key-arrow-down-bg"  :attr "stroke" :expr "(if (= turtle_v_pos 1) '#fde047' '#64748b')")
     (:target "#led-motor" :attr "opacity" :expr "(if (= (% (floor (* t 10)) 2) 0) 1.0 0.45)")
 
     ;; 6. Contextual Bottom Pedagogical Hardware Banner
