@@ -1,13 +1,13 @@
 /**
  * static/player/ast-registry.js
  *
- * St Joseph's Educational Media Suite - Zero-Bloat AST Scene Registry
- * Copyright (c) 2026 Joseph Brewerton.
+ * Lumina Player (@wwwebucation/lumina-player) — Zero-Bloat AST Scene Registry
+ * Copyright (c) 2026 Joseph Brewerton / WWWebucation.
  * SPDX-License-Identifier: AGPL-3.0-or-later OR Commercial-License
  *
- * 100% manifest-driven declarative catalog loader for .ast/.astb/.svg curriculum scenes.
- * Zero hardcoded curriculum scenes or aliases — all discovery is hydrated dynamically
- * from scenes.manifest.json (precached in sw.js for air-gapped offline operation)
+ * 100% manifest-driven declarative catalog loader for .ast/.astb/.svg scenes.
+ * Zero hardcoded domain/school scenes — all discovery is hydrated dynamically
+ * from scenes.manifest.ast (precached in sw.js for air-gapped offline operation)
  * and the browser's IndexedDB Local Vault.
  */
 
@@ -16,8 +16,8 @@
 
   const scenes = Object.create(null);
 
-  // Lazy Zero-Network Emergency Fallbacks (full inline payloads live in static/player/ast-registry-fallbacks.js)
-  const FALLBACK_IDS = new Set(['church-tour', 'catholic-rites', 'welcome', 'pythagoras']);
+  // Lazy Zero-Network Neutral Starter Fallbacks (full inline payloads live in static/player/ast-registry-fallbacks.js)
+  const FALLBACK_IDS = new Set(['welcome', 'pythagoras']);
   const EMBEDDED_FALLBACKS = Object.create(null);
 
   const UNSAFE_KEYS = new Set(['__proto__', 'prototype', 'constructor']);
@@ -117,7 +117,9 @@
       // Check IndexedDB-backed local store for custom or imported cartridges
       if (global.ASTLocalStore && typeof global.ASTLocalStore.getItem === 'function') {
         try {
-          const raw = global.ASTLocalStore.getItem('stj_custom_cartridges_v1');
+          const raw =
+            global.ASTLocalStore.getItem('lumina_custom_cartridges_v1') ||
+            global.ASTLocalStore.getItem('stj_custom_cartridges_v1');
           if (raw) {
             const list = JSON.parse(raw);
             if (Array.isArray(list)) {

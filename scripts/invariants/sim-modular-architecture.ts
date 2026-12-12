@@ -162,7 +162,8 @@ export async function runModularArchitectureInvariants(): Promise<number> {
     vm.runInNewContext(fs.readFileSync(path.join(process.cwd(), 'static', 'player', 'ast-registry.js'), 'utf8'), regSb, { filename: 'static/player/ast-registry.js' });
     const reg = regSb.ASTSceneRegistry || regSb.window.ASTSceneRegistry;
     assert.strictEqual(reg.list().length, 0, 'ast-registry.js must start with 0 hardcoded curriculum scenes');
-    assert.ok(reg && reg.hasEmbeddedFallback('pythagoras') && reg.hasEmbeddedFallback('church-tour'), 'ast-registry.js must know emergency fallback IDs without inlining ~78 KB payloads');
+    assert.ok(reg && reg.hasEmbeddedFallback('pythagoras') && reg.hasEmbeddedFallback('welcome'), 'ast-registry.js must know neutral starter fallback IDs without inlining payloads');
+    assert.ok(!reg.hasEmbeddedFallback('church-tour') && !reg.hasEmbeddedFallback('catholic-rites'), 'standalone Lumina player must not hardcode domain/school-specific fallback scenes');
     assert.strictEqual(reg.get('pythagoras'), null, 'ast-registry.js must not eagerly populate pythagoras before manifest or fallback hydration');
 
     // Hydrate from disk-generated scenes.manifest.ast and verify full metadata + dynamic alias resolution
@@ -179,7 +180,7 @@ export async function runModularArchitectureInvariants(): Promise<number> {
     assert.ok(!reg.get('pythagoras').svgMarkup, 'manifest registration alone must not inline fallback SVG markup');
 
     vm.runInNewContext(fs.readFileSync(path.join(process.cwd(), 'static', 'player', 'ast-registry-fallbacks.js'), 'utf8'), regSb, { filename: 'static/player/ast-registry-fallbacks.js' });
-    assert.ok(Boolean(reg.get('pythagoras').svgMarkup && reg.get('church-tour').svgMarkup), 'ast-registry-fallbacks.js must hydrate fallback SVG/AST payloads into ASTSceneRegistry on demand');
+    assert.ok(Boolean(reg.get('pythagoras').svgMarkup && reg.get('welcome').svgMarkup), 'ast-registry-fallbacks.js must hydrate neutral starter SVG/AST payloads into ASTSceneRegistry on demand');
 
     // 27b. Verify all public module exports exist on the loaded runtime sandbox
     const modSandbox: any = {
