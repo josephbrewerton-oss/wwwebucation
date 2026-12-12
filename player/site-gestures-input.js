@@ -1048,7 +1048,7 @@
           if (g.var) el.setAttribute('data-gesture-var', g.var);
           if (g.varX) el.setAttribute('data-gesture-var-x', g.varX);
           if (g.varY) el.setAttribute('data-gesture-var-y', g.varY);
-          if (g.dropZone || g.zones) el.setAttribute('data-drop-zone', String(g.dropZone || g.zones));
+          if (g.zones || g.dropZone) el.setAttribute('data-drop-zone', String(g.zones || g.dropZone));
         }
       });
 
@@ -2179,7 +2179,7 @@
 
   function _matchDropZoneAt(host, spec, targetEl, svgPt) {
     if (!host || !host.stageSvg || !spec) return null;
-    const selector = spec.dropZone || spec.zones;
+    const selector = spec.zones || spec.dropZone;
     if (!selector || typeof host.stageSvg.querySelectorAll !== 'function') return null;
     let zoneNodes;
     try {
