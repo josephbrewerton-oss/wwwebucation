@@ -90,11 +90,32 @@
     error:   { freq: 220, wave: 'sawtooth', duration: 0.11, gain: 0.11 }
   };
 
+  // Offline / file:// AST fallback for canonical gesture primitives (mirrors (:primitives ...) in player-gestures.ast)
+  const DEFAULT_PRIMITIVES_AST = `(:primitives
+    (:primitive :type "clickable"   :actions ("step-slide" "goto-slide" "seek" "remediate" "timeline-play" "timeline-stop" "timeline-toggle" "timeline-goto" "timeline-next" "timeline-prev" "navigate" "load-cartridge" "toggle-bsl" "toggle-sound" "open-tutor" "set-render-mode" "site-directive" "set-var" "toggle-var" "step-var" "speak-var" "fallback-var" "speak-attr" "tone" "speak") :attrs ("target" "hit-target" "from-attr" "hover-var" "press-var" "leave-val" "hover-tone" "on-val" "off-val" "hold-delay-ms" "repeat-ms" "hold-rate" "timeline" "frame" "frame-label" "play" "loop" "t" "rewind-to"))
+    (:primitive :type "holdable"    :actions ("hold-var" "step-var" "timeline-play" "timeline-stop" "timeline-toggle" "timeline-goto" "timeline-next" "timeline-prev" "spawn" "grid-step") :hold-delay-ms 160 :attrs ("target" "hover-var" "press-var" "hit-target" "label" "state-button" "hold-delay-ms" "repeat-ms" "rate" "hold-rate" "timeline" "frame" "frame-label" "play" "loop"))
+    (:primitive :type "hoverable"   :attrs ("target" "var" "hover-var" "press-var" "from-attr" "val" "leave-val" "hover-tone" "tone"))
+    (:primitive :type "contextmenu" :attrs ("target" "action" "set-var" "toggle-var" "step-var" "from-attr" "tone"))
+    (:primitive :type "draggable"   :axes ("x" "y" "xy") :modes ("generic" "bind-input") :attrs ("target" "min-x" "max-x" "min-y" "max-y" "step" "invert" "relative" "seek" "tone"))
+    (:primitive :type "rotatable"   :attrs ("target" "cx" "cy" "var"))
+    (:primitive :type "aimable"     :attrs ("target" "cx" "cy" "angle-var" "dist-var" "angle-offset" "min" "max" "target-min" "target-max" "in-zone-var" "sweep-var" "sweep-rate" "stage-aim" "track-hover" "no-transform"))
+    (:primitive :type "drop-zone"   :attrs ("target" "zones" "snap" "snap-radius" "return-on-miss" "hover-zone-var" "drop-var" "drop-val" "zone-attr" "miss-var" "miss-delta" "drop-tone" "miss-tone"))
+    (:primitive :type "trackball"   :attrs ("target" "yaw-var" "pitch-var" "pitch-min" "pitch-max") :default-pitch-min -65 :default-pitch-max 65)
+    (:primitive :type "key"         :attrs ("code" "key" "action" "delta" "count" "var" "timeline" "frame" "frame-label" "play" "loop" "t" "rewind-to" "route" "preset" "prompt" "set-var" "toggle-var" "step-var" "hold-var" "clear-var" "reset-var" "reset-val" "rate" "hold-rate" "hold-delay-ms" "repeat-ms" "tone" "speak" "speak-var")))`;
+
   // Offline / file:// AST fallback for declarative & inheritable player skills (100% pure AST — zero inline JS;
   // parsed by the exact same generic _parseSkillsBlock AST parser as static/player/player-gestures.ast).
   const DEFAULT_SKILLS_AST = `(:skills
     (:skill :id "storybook-reader"
       :pages 5
+      :prev-target "#btn-prev-page"
+      :next-target "#btn-next-page"
+      :dot-target ".page-dot"
+      :dot-attr "data-page"
+      :read-target "#btn-read-page"
+      :word-target ".book-word"
+      :sound-out-target "#btn-sound-out"
+      :toggle-sb-target "#btn-toggle-sb"
       :sync-timeline-var "page"
       :sync-count "{{pages}}"
       :sync-clear-var "activePhonemes"
@@ -103,16 +124,16 @@
       :hint-default "Tap any word above to see & hear its sounds"
       (:controls (:param-hud :off))
       (:gestures
-        (:key       :code "ArrowLeft"      :action "step-slide" :delta -1 :count "{{pages}}" :var "page" :clear-var "activePhonemes" :reset-var "activeWord" :reset-val "{{hintDefault}}" :tone "392")
-        (:key       :code "ArrowRight"     :action "step-slide" :delta  1 :count "{{pages}}" :var "page" :clear-var "activePhonemes" :reset-var "activeWord" :reset-val "{{hintDefault}}" :tone "523.25")
-        (:clickable :target "#btn-prev-page" :action "step-slide" :delta -1 :count "{{pages}}" :var "page" :clear-var "activePhonemes" :reset-var "activeWord" :reset-val "{{hintDefault}}" :tone "392")
-        (:clickable :target "#btn-next-page" :action "step-slide" :delta  1 :count "{{pages}}" :var "page" :clear-var "activePhonemes" :reset-var "activeWord" :reset-val "{{hintDefault}}" :tone "523.25")
-        (:clickable :target ".page-dot"    :action "goto-slide" :attr "data-page" :count "{{pages}}" :var "page" :clear-var "activePhonemes" :reset-var "activeWord" :reset-val "{{hintDefault}}" :tone "440")
-        (:clickable :target "#btn-toggle-sb" :toggle-var "showButtons" :tone "493.88")
-        (:clickable :target "#btn-read-page" :speak-var "pageText" :tone "523.25,659.25")
-        (:clickable :target ".book-word"   :set-var "activeWord" :from-attr "data-hint" :speak-attr "data-word" :tone "523.25")
-        (:clickable :target ".book-word"   :set-var "activePhonemes" :from-attr "data-phonemes")
-        (:clickable :target "#btn-sound-out" :speak-var "activePhonemes" :fallback-var "pageText" :tone "440,523.25,659.25")))
+        (:key       :code "ArrowLeft"            :action "step-slide" :delta -1 :count "{{pages}}" :var "page" :clear-var "activePhonemes" :reset-var "activeWord" :reset-val "{{hintDefault}}" :tone "392")
+        (:key       :code "ArrowRight"           :action "step-slide" :delta  1 :count "{{pages}}" :var "page" :clear-var "activePhonemes" :reset-var "activeWord" :reset-val "{{hintDefault}}" :tone "523.25")
+        (:clickable :target "{{prevTarget}}"     :action "step-slide" :delta -1 :count "{{pages}}" :var "page" :clear-var "activePhonemes" :reset-var "activeWord" :reset-val "{{hintDefault}}" :tone "392")
+        (:clickable :target "{{nextTarget}}"     :action "step-slide" :delta  1 :count "{{pages}}" :var "page" :clear-var "activePhonemes" :reset-var "activeWord" :reset-val "{{hintDefault}}" :tone "523.25")
+        (:clickable :target "{{dotTarget}}"      :action "goto-slide" :from-attr "{{dotAttr}}" :count "{{pages}}" :var "page" :clear-var "activePhonemes" :reset-var "activeWord" :reset-val "{{hintDefault}}" :tone "440")
+        (:clickable :target "{{toggleSbTarget}}" :toggle-var "showButtons" :tone "493.88")
+        (:clickable :target "{{readTarget}}"     :speak-var "pageText" :tone "523.25,659.25")
+        (:clickable :target "{{wordTarget}}"     :set-var "activeWord" :from-attr "data-hint" :speak-attr "data-word" :tone "523.25")
+        (:clickable :target "{{wordTarget}}"     :set-var "activePhonemes" :from-attr "data-phonemes")
+        (:clickable :target "{{soundOutTarget}}" :speak-var "activePhonemes" :fallback-var "pageText" :tone "440,523.25,659.25")))
     (:skill :id "stage-timeline"
       :frames 2
       :fps 60
@@ -302,41 +323,43 @@
     (:skill :id "wasd-mover"
       :extends "actor-2d"
       :speed 6
+      :key-prefix "key"
       (:controls (:space-play :off))
       (:vars
-        (:var :name "key_w" :val 0 :min 0 :max 1)
-        (:var :name "key_a" :val 0 :min 0 :max 1)
-        (:var :name "key_s" :val 0 :min 0 :max 1)
-        (:var :name "key_d" :val 0 :min 0 :max 1))
+        (:var :name "{{keyPrefix}}_w" :val 0 :min 0 :max 1)
+        (:var :name "{{keyPrefix}}_a" :val 0 :min 0 :max 1)
+        (:var :name "{{keyPrefix}}_s" :val 0 :min 0 :max 1)
+        (:var :name "{{keyPrefix}}_d" :val 0 :min 0 :max 1))
       (:rules
-        (:rule :var "{{actor}}_x" :when "(= key_a 1)" :expr "(clamp (- {{actor}}_x (* {{speed}} sim_scale)) {{minX}} {{maxX}})")
-        (:rule :var "{{actor}}_x" :when "(= key_d 1)" :expr "(clamp (+ {{actor}}_x (* {{speed}} sim_scale)) {{minX}} {{maxX}})")
-        (:rule :var "{{actor}}_y" :when "(= key_w 1)" :expr "(clamp (- {{actor}}_y (* {{speed}} sim_scale)) {{minY}} {{maxY}})")
-        (:rule :var "{{actor}}_y" :when "(= key_s 1)" :expr "(clamp (+ {{actor}}_y (* {{speed}} sim_scale)) {{minY}} {{maxY}})"))
+        (:rule :var "{{actor}}_x" :when "(= {{keyPrefix}}_a 1)" :expr "(clamp (- {{actor}}_x (* {{speed}} sim_scale)) {{minX}} {{maxX}})")
+        (:rule :var "{{actor}}_x" :when "(= {{keyPrefix}}_d 1)" :expr "(clamp (+ {{actor}}_x (* {{speed}} sim_scale)) {{minX}} {{maxX}})")
+        (:rule :var "{{actor}}_y" :when "(= {{keyPrefix}}_w 1)" :expr "(clamp (- {{actor}}_y (* {{speed}} sim_scale)) {{minY}} {{maxY}})")
+        (:rule :var "{{actor}}_y" :when "(= {{keyPrefix}}_s 1)" :expr "(clamp (+ {{actor}}_y (* {{speed}} sim_scale)) {{minY}} {{maxY}})"))
       (:gestures
-        (:on-key :code "KeyA" :hold-var "key_a" :val 1 :release-val 0)
-        (:on-key :code "KeyD" :hold-var "key_d" :val 1 :release-val 0)
-        (:on-key :code "KeyW" :hold-var "key_w" :val 1 :release-val 0)
-        (:on-key :code "KeyS" :hold-var "key_s" :val 1 :release-val 0)))
+        (:key :code "KeyA" :hold-var "{{keyPrefix}}_a" :val 1 :release-val 0)
+        (:key :code "KeyD" :hold-var "{{keyPrefix}}_d" :val 1 :release-val 0)
+        (:key :code "KeyW" :hold-var "{{keyPrefix}}_w" :val 1 :release-val 0)
+        (:key :code "KeyS" :hold-var "{{keyPrefix}}_s" :val 1 :release-val 0)))
     (:skill :id "arrow-mover"
       :extends "actor-2d"
       :speed 8
+      :key-prefix "key"
       (:controls (:arrow-step :off) (:space-play :off))
       (:vars
-        (:var :name "key_left"  :val 0 :min 0 :max 1)
-        (:var :name "key_right" :val 0 :min 0 :max 1)
-        (:var :name "key_up"    :val 0 :min 0 :max 1)
-        (:var :name "key_down"  :val 0 :min 0 :max 1))
+        (:var :name "{{keyPrefix}}_left"  :val 0 :min 0 :max 1)
+        (:var :name "{{keyPrefix}}_right" :val 0 :min 0 :max 1)
+        (:var :name "{{keyPrefix}}_up"    :val 0 :min 0 :max 1)
+        (:var :name "{{keyPrefix}}_down"  :val 0 :min 0 :max 1))
       (:rules
-        (:rule :var "{{actor}}_x" :when "(= key_left 1)"  :expr "(clamp (- {{actor}}_x (* {{speed}} sim_scale)) {{minX}} {{maxX}})")
-        (:rule :var "{{actor}}_x" :when "(= key_right 1)" :expr "(clamp (+ {{actor}}_x (* {{speed}} sim_scale)) {{minX}} {{maxX}})")
-        (:rule :var "{{actor}}_y" :when "(= key_up 1)"    :expr "(clamp (- {{actor}}_y (* {{speed}} sim_scale)) {{minY}} {{maxY}})")
-        (:rule :var "{{actor}}_y" :when "(= key_down 1)"  :expr "(clamp (+ {{actor}}_y (* {{speed}} sim_scale)) {{minY}} {{maxY}})"))
+        (:rule :var "{{actor}}_x" :when "(= {{keyPrefix}}_left 1)"  :expr "(clamp (- {{actor}}_x (* {{speed}} sim_scale)) {{minX}} {{maxX}})")
+        (:rule :var "{{actor}}_x" :when "(= {{keyPrefix}}_right 1)" :expr "(clamp (+ {{actor}}_x (* {{speed}} sim_scale)) {{minX}} {{maxX}})")
+        (:rule :var "{{actor}}_y" :when "(= {{keyPrefix}}_up 1)"    :expr "(clamp (- {{actor}}_y (* {{speed}} sim_scale)) {{minY}} {{maxY}})")
+        (:rule :var "{{actor}}_y" :when "(= {{keyPrefix}}_down 1)"  :expr "(clamp (+ {{actor}}_y (* {{speed}} sim_scale)) {{minY}} {{maxY}})"))
       (:gestures
-        (:on-key :code "ArrowLeft"  :hold-var "key_left"  :val 1 :release-val 0)
-        (:on-key :code "ArrowRight" :hold-var "key_right" :val 1 :release-val 0)
-        (:on-key :code "ArrowUp"    :hold-var "key_up"    :val 1 :release-val 0)
-        (:on-key :code "ArrowDown"  :hold-var "key_down"  :val 1 :release-val 0)))
+        (:key :code "ArrowLeft"  :hold-var "{{keyPrefix}}_left"  :val 1 :release-val 0)
+        (:key :code "ArrowRight" :hold-var "{{keyPrefix}}_right" :val 1 :release-val 0)
+        (:key :code "ArrowUp"    :hold-var "{{keyPrefix}}_up"    :val 1 :release-val 0)
+        (:key :code "ArrowDown"  :hold-var "{{keyPrefix}}_down"  :val 1 :release-val 0)))
     (:skill :id "health-combat"
       :hp-var "enemy_hp"
       :ko-var "ko"
@@ -344,17 +367,20 @@
       :damage 25
       :attack-btn "#btn-attack"
       :attack-key "KeyJ"
+      :timeline "swf"
+      :ko-frame-var "{{timeline}}_frame"
+      :ko-playing-var "{{timeline}}_playing"
       :ko-frame 3
       (:vars
         (:var :name "{{hpVar}}" :val "{{maxHp}}" :min -100 :max "{{maxHp}}")
         (:var :name "{{koVar}}" :val 0 :min 0 :max 1))
       (:rules
-        (:rule :var "{{koVar}}"   :on-enter "(< {{hpVar}} 1)" :expr "1")
-        (:rule :var "swf_frame"   :on-enter "(< {{hpVar}} 1)" :expr "{{koFrame}}")
-        (:rule :var "swf_playing" :on-enter "(< {{hpVar}} 1)" :expr "0"))
+        (:rule :var "{{koVar}}"        :on-enter "(< {{hpVar}} 1)" :expr "1")
+        (:rule :var "{{koFrameVar}}"   :on-enter "(< {{hpVar}} 1)" :expr "{{koFrame}}")
+        (:rule :var "{{koPlayingVar}}" :on-enter "(< {{hpVar}} 1)" :expr "0"))
       (:gestures
-        (:on-click :target "{{attackBtn}}" :set-var "{{hpVar}}" :val-expr "(- {{hpVar}} {{damage}})")
-        (:on-key   :code "{{attackKey}}"   :set-var "{{hpVar}}" :val-expr "(- {{hpVar}} {{damage}})")))
+        (:clickable :target "{{attackBtn}}" :set-var "{{hpVar}}" :val-expr "(- {{hpVar}} {{damage}})")
+        (:key       :code "{{attackKey}}"   :set-var "{{hpVar}}" :val-expr "(- {{hpVar}} {{damage}})")))
     (:skill :id "projectile-shooter"
       :actor "ship"
       :proj "bullet"
@@ -365,25 +391,26 @@
       :score-var "score"
       :points 10
       :fire-key "Space"
+      :fire-var "key_fire"
       (:vars
         (:var :name "{{proj}}_x"       :val 0 :min -200 :max 1000)
         (:var :name "{{proj}}_y"       :val 0 :min -200 :max 1000)
         (:var :name "{{proj}}_visible" :val 0 :min 0 :max 1)
         (:var :name "{{scoreVar}}"     :val 0 :min 0 :max 999999)
-        (:var :name "key_fire"         :val 0 :min 0 :max 1))
+        (:var :name "{{fireVar}}"      :val 0 :min 0 :max 1))
       (:bindings
         (:target "{{projTarget}}" :attr "transform" :expr "(str 'translate(' {{proj}}_x ', ' {{proj}}_y ')')")
         (:target "{{projTarget}}" :attr "display"   :expr "(if (> {{proj}}_visible 0) 'inline' 'none')"))
       (:rules
-        (:rule :var "{{proj}}_x"       :when "(and (= key_fire 1) (= {{proj}}_visible 0))" :expr "{{actor}}_x")
-        (:rule :var "{{proj}}_y"       :when "(and (= key_fire 1) (= {{proj}}_visible 0))" :expr "{{actor}}_y")
-        (:rule :var "{{proj}}_visible" :when "(and (= key_fire 1) (= {{proj}}_visible 0))" :expr "1")
+        (:rule :var "{{proj}}_x"       :when "(and (= {{fireVar}} 1) (= {{proj}}_visible 0))" :expr "{{actor}}_x")
+        (:rule :var "{{proj}}_y"       :when "(and (= {{fireVar}} 1) (= {{proj}}_visible 0))" :expr "{{actor}}_y")
+        (:rule :var "{{proj}}_visible" :when "(and (= {{fireVar}} 1) (= {{proj}}_visible 0))" :expr "1")
         (:rule :var "{{proj}}_y"       :when "(> {{proj}}_visible 0)" :expr "(- {{proj}}_y (* {{projSpeed}} sim_scale))")
         (:rule :var "{{proj}}_visible" :when "(< {{proj}}_y -10)"     :expr "0")
         (:rule :var "{{scoreVar}}"     :when "(and (> {{proj}}_visible 0) (< (abs (- {{proj}}_x {{enemy}}_x)) {{hitRadius}}) (< (abs (- {{proj}}_y {{enemy}}_y)) {{hitRadius}}))" :expr "(+ {{scoreVar}} {{points}})")
         (:rule :var "{{proj}}_visible" :when "(and (> {{proj}}_visible 0) (< (abs (- {{proj}}_x {{enemy}}_x)) {{hitRadius}}) (< (abs (- {{proj}}_y {{enemy}}_y)) {{hitRadius}}))" :expr "0"))
       (:gestures
-        (:on-key :code "{{fireKey}}" :hold-var "key_fire" :val 1 :release-val 0)))
+        (:key :code "{{fireKey}}" :hold-var "{{fireVar}}" :val 1 :release-val 0)))
     (:skill :id "entity-pool"
       :actor "ship"
       :pool "shot"
@@ -393,6 +420,7 @@
       :score-var "score"
       :points 10
       :fire-key "Space"
+      :fire-var "key_pool_fire"
       :cooldown 0.15
       (:vars
         (:var :name "{{pool}}_idx"       :val 0 :min 0 :max 3)
@@ -411,7 +439,7 @@
         (:var :name "{{pool}}_3_y"       :val -100 :min -200 :max 1000)
         (:var :name "{{pool}}_3_visible" :val 0 :min 0 :max 1)
         (:var :name "{{scoreVar}}"       :val 0 :min 0 :max 999999)
-        (:var :name "key_pool_fire"      :val 0 :min 0 :max 1))
+        (:var :name "{{fireVar}}"        :val 0 :min 0 :max 1))
       (:bindings
         (:target "#{{pool}}_0" :attr "transform" :expr "(str 'translate(' {{pool}}_0_x ', ' {{pool}}_0_y ')')")
         (:target "#{{pool}}_0" :attr "display"   :expr "(if (> {{pool}}_0_visible 0) 'inline' 'none')")
@@ -423,7 +451,7 @@
         (:target "#{{pool}}_3" :attr "display"   :expr "(if (> {{pool}}_3_visible 0) 'inline' 'none')"))
       (:rules
         (:rule :var "{{pool}}_cd"        :when "(> {{pool}}_cd 0)" :expr "(max 0 (- {{pool}}_cd sim_dt))")
-        (:rule :var "{{pool}}_fire_now"  :expr "(if (and (= key_pool_fire 1) (<= {{pool}}_cd 0.0001)) 1 0)")
+        (:rule :var "{{pool}}_fire_now"  :expr "(if (and (= {{fireVar}} 1) (<= {{pool}}_cd 0.0001)) 1 0)")
         (:rule :var "{{pool}}_0_x"       :when "(and (= {{pool}}_fire_now 1) (= {{pool}}_idx 0))" :expr "{{actor}}_x")
         (:rule :var "{{pool}}_0_y"       :when "(and (= {{pool}}_fire_now 1) (= {{pool}}_idx 0))" :expr "{{actor}}_y")
         (:rule :var "{{pool}}_0_visible" :when "(and (= {{pool}}_fire_now 1) (= {{pool}}_idx 0))" :expr "1")
@@ -455,7 +483,7 @@
         (:rule :var "{{scoreVar}}"       :when "(and (> {{pool}}_3_visible 0) (< (abs (- {{pool}}_3_x {{enemy}}_x)) {{hitRadius}}) (< (abs (- {{pool}}_3_y {{enemy}}_y)) {{hitRadius}}))" :expr "(+ {{scoreVar}} {{points}})")
         (:rule :var "{{pool}}_3_visible" :when "(and (> {{pool}}_3_visible 0) (< (abs (- {{pool}}_3_x {{enemy}}_x)) {{hitRadius}}) (< (abs (- {{pool}}_3_y {{enemy}}_y)) {{hitRadius}}))" :expr "0"))
       (:gestures
-        (:on-key :code "{{fireKey}}" :hold-var "key_pool_fire" :val 1 :release-val 0)))
+        (:key :code "{{fireKey}}" :hold-var "{{fireVar}}" :val 1 :release-val 0)))
     (:skill :id "arcade-shooter"
       :extends ("stage-timeline" "arrow-mover" "projectile-shooter")
       :actor "ship"
@@ -494,7 +522,7 @@
         (:key       :code "KeyR"           :speak-var "{{speakVar}}" :tone "523.25,659.25")
         (:clickable :target "{{prevTarget}}" :action "step-slide" :delta -1 :count "{{count}}" :var "{{var}}" :tone "392")
         (:clickable :target "{{nextTarget}}" :action "step-slide" :delta  1 :count "{{count}}" :var "{{var}}" :tone "523.25")
-        (:clickable :target "{{dotTarget}}"  :action "goto-slide" :attr "{{dotAttr}}" :count "{{count}}" :var "{{var}}" :tone "440")
+        (:clickable :target "{{dotTarget}}"  :action "goto-slide" :from-attr "{{dotAttr}}" :count "{{count}}" :var "{{var}}" :tone "440")
         (:clickable :target "{{readTarget}}" :speak-var "{{speakVar}}" :tone "523.25,659.25")))
     (:skill :id "slide-deck"
       :extends "stepped-pager"
@@ -511,6 +539,11 @@
         (:clickable :target "#btn-toggle-notes" :toggle-var "showNotes" :tone "493.88")))
     (:skill :id "hotspot-diagram"
       :pins 5
+      :prev-target "#btn-prev-pin"
+      :next-target "#btn-next-pin"
+      :pin-target ".hotspot-pin"
+      :read-target "#btn-read-pin"
+      :reset-target "#btn-reset-pins"
       :hint-default "Select any numbered hotspot to inspect its role and safety details."
       (:controls (:param-hud :off) (:space-play :off))
       (:vars
@@ -521,13 +554,13 @@
         (:key       :code "ArrowLeft"         :step-var "activePin" :delta -1 :hold false :tone "392")
         (:key       :code "ArrowRight"        :step-var "activePin" :delta  1 :hold false :tone "523.25")
         (:key       :code "KeyR"              :speak-var "pinSpeakText" :fallback-var "activeDetail" :tone "523.25,659.25")
-        (:clickable :target "#btn-prev-pin"   :step-var "activePin" :delta -1 :hold false :tone "392")
-        (:clickable :target "#btn-next-pin"   :step-var "activePin" :delta  1 :hold false :tone "523.25")
-        (:clickable :target ".hotspot-pin"    :set-var "activePin"    :from-attr "data-pin"    :tone "523.25")
-        (:clickable :target ".hotspot-pin"    :set-var "activeTitle"  :from-attr "data-title")
-        (:clickable :target ".hotspot-pin"    :set-var "activeDetail" :from-attr "data-detail" :speak-attr "data-title")
-        (:clickable :target "#btn-read-pin"   :speak-var "pinSpeakText" :fallback-var "activeDetail" :tone "523.25,659.25")
-        (:clickable :target "#btn-reset-pins" (:seq (:set-var "activePin" :val 1) (:set-var "activeTitle" :val "Overview") (:set-var "activeDetail" :val "{{hintDefault}}")))))
+        (:clickable :target "{{prevTarget}}"  :step-var "activePin" :delta -1 :hold false :tone "392")
+        (:clickable :target "{{nextTarget}}"  :step-var "activePin" :delta  1 :hold false :tone "523.25")
+        (:clickable :target "{{pinTarget}}"   :set-var "activePin"    :from-attr "data-pin"    :tone "523.25")
+        (:clickable :target "{{pinTarget}}"   :set-var "activeTitle"  :from-attr "data-title")
+        (:clickable :target "{{pinTarget}}"   :set-var "activeDetail" :from-attr "data-detail" :speak-attr "data-title")
+        (:clickable :target "{{readTarget}}"  :speak-var "pinSpeakText" :fallback-var "activeDetail" :tone "523.25,659.25")
+        (:clickable :target "{{resetTarget}}" (:seq (:set-var "activePin" :val 1) (:set-var "activeTitle" :val "Overview") (:set-var "activeDetail" :val "{{hintDefault}}")))))
     (:skill :id "scenario-quiz"
       :questions 4
       :sync-timeline-var "qIndex"
@@ -648,7 +681,7 @@
         (:clickable :target "{{pinTarget}}"    :action "map-select" :region-target "{{regionTarget}}" :pin-target "{{pinTarget}}" :viewport-target "{{viewportTarget}}" :hold false)
         (:clickable :target "#btn-mode-explore" :action "map-mode" :val 0 :region-target "{{regionTarget}}" :pin-target "{{pinTarget}}" :viewport-target "{{viewportTarget}}" :tone "440" :hold false)
         (:clickable :target "#btn-mode-quiz"    :action "map-mode" :val 1 :count "{{quizCount}}" :region-target "{{regionTarget}}" :pin-target "{{pinTarget}}" :viewport-target "{{viewportTarget}}" :tone "523.25" :hold false)
-        (:clickable :target ".map-layer-btn"    :action "map-layer" :attr "data-layer" :region-target "{{regionTarget}}" :pin-target "{{pinTarget}}" :viewport-target "{{viewportTarget}}" :tone "493.88" :hold false)
+        (:clickable :target ".map-layer-btn"    :action "map-layer" :from-attr "data-layer" :region-target "{{regionTarget}}" :pin-target "{{pinTarget}}" :viewport-target "{{viewportTarget}}" :tone "493.88" :hold false)
         (:clickable :target "#btn-map-zoom-in"  :action "map-zoom" :delta 0.35 :viewport-target "{{viewportTarget}}" :tone "587.33" :hold false)
         (:clickable :target "#btn-map-zoom-out" :action "map-zoom" :delta -0.35 :viewport-target "{{viewportTarget}}" :tone "392" :hold false)
         (:clickable :target "#btn-map-zoom-rst" :action "map-zoom" :val 1.0 :viewport-target "{{viewportTarget}}" :tone "440" :hold false)
@@ -677,8 +710,10 @@
   })();
 
   function createDefaultProfile() {
+    const parserCtx = this && typeof this._parseSkillsBlock === 'function' ? this : ASTGesturesProfile;
     return {
       defaults: { ...DEFAULT_CONTROLS },
+      primitives: _parsePrimitivesBlock.call(parserCtx, DEFAULT_PRIMITIVES_AST),
       universalKeys: [...DEFAULT_UNIVERSAL_KEYS],
       mediaRoutes: DEFAULT_MEDIA_ROUTES.map(r => ({ ...r, captureKeys: r.captureKeys ? [...r.captureKeys] : undefined })),
       whiteboard: {
@@ -687,9 +722,7 @@
         palette: [...DEFAULT_WHITEBOARD.palette]
       },
       tones: { ...DEFAULT_TONES },
-      skills: this && typeof this._parseSkillsBlock === 'function'
-        ? this._parseSkillsBlock(DEFAULT_SKILLS_AST)
-        : _parseSkillsBlock.call(ASTGesturesProfile, DEFAULT_SKILLS_AST)
+      skills: _parseSkillsBlock.call(parserCtx, DEFAULT_SKILLS_AST)
     };
   }
 
@@ -927,18 +960,20 @@
   }
 
   function _resolveSkillParams(skillDef, usageParams) {
-    const merged = {
-      ...(skillDef && skillDef.defaults ? skillDef.defaults : {}),
-      ...(usageParams && typeof usageParams === 'object' ? usageParams : {})
-    };
     const resolved = {};
-    Object.entries(merged).forEach(([k, v]) => {
+    const assignParam = (k, v) => {
       resolved[k] = v;
       const camel = this._kebabToCamel(k);
-      if (camel && resolved[camel] === undefined) {
-        resolved[camel] = v;
-      }
-    });
+      if (camel) resolved[camel] = v;
+      const kebab = String(k || '').replace(/([a-z0-9])([A-Z])/g, '$1-$2').toLowerCase();
+      if (kebab && kebab !== k) resolved[kebab] = v;
+    };
+    if (skillDef && skillDef.defaults) {
+      Object.entries(skillDef.defaults).forEach(([k, v]) => assignParam(k, v));
+    }
+    if (usageParams && typeof usageParams === 'object') {
+      Object.entries(usageParams).forEach(([k, v]) => assignParam(k, v));
+    }
     const countKey =
       resolved.pages !== undefined ? 'pages' :
       resolved.slides !== undefined ? 'slides' :
@@ -956,8 +991,8 @@
         }
       }
     }
-    // Resolve chained parameter templates (e.g. :target "#{{actor}}" -> "#ship") in 2 bounded passes
-    for (let pass = 0; pass < 2; pass++) {
+    // Resolve chained parameter templates (e.g. :ko-frame-var "{{timeline}}_frame" -> "stage_frame") in up to 3 bounded passes
+    for (let pass = 0; pass < 3; pass++) {
       let changed = false;
       Object.keys(resolved).forEach((k) => {
         const v = resolved[k];
@@ -1052,6 +1087,7 @@
         ...(topAttrs.t !== undefined ? { t: topAttrs.t } : {}),
         ...(topAttrs.delta !== undefined ? { delta: topAttrs.delta } : {}),
         ...(topAttrs.count !== undefined ? { count: topAttrs.count } : {}),
+        ...(topAttrs['from-attr'] !== undefined ? { fromAttr: topAttrs['from-attr'] } : (topAttrs.fromAttr !== undefined ? { fromAttr: topAttrs.fromAttr } : {})),
         ...(topAttrs.attr !== undefined ? { attr: topAttrs.attr } : {})
       };
     }
@@ -1544,6 +1580,25 @@
     return parsed;
   }
 
+  function _parsePrimitivesBlock(primBlock) {
+    if (!primBlock || typeof primBlock !== 'string') return [];
+    const clean = this._stripSexpComments(primBlock);
+    return this._extractChildSexps(clean)
+      .map(item => {
+        const entry = this._parseKeywordAttrs(item);
+        const listRegex = /:([a-zA-Z0-9_-]+)\s+\(([^()]*)\)/g;
+        let lm;
+        while ((lm = listRegex.exec(item)) !== null) {
+          const listKey = lm[1];
+          const vals = (lm[2].match(/"((?:[^"\\]|\\.)*)"/g) || [])
+            .map(s => s.slice(1, -1).replace(/\\([\\"])/g, '$1'));
+          if (vals.length > 0) entry[listKey] = vals;
+        }
+        return entry;
+      })
+      .filter(p => p.type);
+  }
+
   function _parsePlayerGesturesAST(astText) {
     const clean = this._stripSexpComments(astText);
 
@@ -1556,12 +1611,10 @@
       };
     }
 
-    // 2. (:primitives ...) metadata for runtime capability introspection
+    // 2. (:primitives ...) metadata for runtime capability introspection (includes list-valued :actions/:attrs/:axes/:modes)
     const primBlock = this._extractSexpBlock(clean, '(:primitives');
     if (primBlock) {
-      this.playerProfile.primitives = this._extractChildSexps(primBlock)
-        .map(item => this._parseKeywordAttrs(item))
-        .filter(p => p.type);
+      this.playerProfile.primitives = _parsePrimitivesBlock.call(this, primBlock);
     }
 
     // 2b. (:media-routes ...) declarative browser-to-media-sink input route mapping
@@ -2095,6 +2148,7 @@
     if (norm.minY === undefined && norm['min-y'] !== undefined) norm.minY = norm['min-y'];
     if (norm.maxY === undefined && norm['max-y'] !== undefined) norm.maxY = norm['max-y'];
     if (norm.fromAttr === undefined && norm['from-attr'] !== undefined) norm.fromAttr = norm['from-attr'];
+    if (norm.type === 'hoverable' && norm.fromAttr === undefined && norm.attr !== undefined) norm.fromAttr = norm.attr;
     if (norm.speakVar === undefined && norm['speak-var'] !== undefined) norm.speakVar = norm['speak-var'];
     if (norm.fallbackVar === undefined && norm['fallback-var'] !== undefined) norm.fallbackVar = norm['fallback-var'];
     if (norm.speakAttr === undefined && norm['speak-attr'] !== undefined) norm.speakAttr = norm['speak-attr'];
@@ -2117,7 +2171,7 @@
     if (norm.rate === undefined && norm.holdRate !== undefined) norm.rate = norm.holdRate;
     if (norm.rate === undefined && norm['hold-rate'] !== undefined) norm.rate = norm['hold-rate'];
 
-    // Generic :aimable & :drop-zone gesture normalizations
+    // Generic :aimable & :drop-zone gesture normalizations (keep legacy :drop-zone attr alias working silently)
     if (norm.angleVar === undefined && norm['angle-var'] !== undefined) norm.angleVar = norm['angle-var'];
     if (norm.distVar === undefined && norm['dist-var'] !== undefined) norm.distVar = norm['dist-var'];
     if (norm.angleOffset === undefined && norm['angle-offset'] !== undefined) norm.angleOffset = norm['angle-offset'];
@@ -2130,6 +2184,7 @@
     if (norm.trackHover === undefined && norm['track-hover'] !== undefined) norm.trackHover = norm['track-hover'];
     if (norm.noTransform === undefined && norm['no-transform'] !== undefined) norm.noTransform = norm['no-transform'];
     if (norm.dropZone === undefined && norm['drop-zone'] !== undefined) norm.dropZone = norm['drop-zone'];
+    if (norm.zones === undefined && norm.dropZone !== undefined) norm.zones = norm.dropZone;
     if (norm.snapRadius === undefined && norm['snap-radius'] !== undefined) norm.snapRadius = norm['snap-radius'];
     if (norm.returnOnMiss === undefined && norm['return-on-miss'] !== undefined) norm.returnOnMiss = norm['return-on-miss'];
     if (norm.hoverZoneVar === undefined && norm['hover-zone-var'] !== undefined) norm.hoverZoneVar = norm['hover-zone-var'];
@@ -2180,7 +2235,7 @@
       }
       return undefined;
     };
-    for (const nk of ['cx', 'cy', 'min', 'max', 'angleOffset', 'targetMin', 'targetMax', 'sweepRate', 'snapRadius', 'missDelta']) {
+    for (const nk of ['cx', 'cy', 'min', 'max', 'minX', 'maxX', 'minY', 'maxY', 'pitchMin', 'pitchMax', 'angleOffset', 'targetMin', 'targetMax', 'sweepRate', 'snapRadius', 'missDelta']) {
       if (norm[nk] !== undefined && typeof norm[nk] === 'string') {
         const n = parseOptNum(norm[nk]);
         norm[nk] = n !== undefined ? n : undefined;
@@ -2454,6 +2509,7 @@
 
   const ASTGesturesProfile = {
     DEFAULT_CONTROLS,
+    DEFAULT_PRIMITIVES_AST,
     DEFAULT_UNIVERSAL_KEYS,
     DEFAULT_WHITEBOARD,
     DEFAULT_TONES,
@@ -2477,6 +2533,7 @@
     expandSceneSkills,
     _parseKeywordAttrs,
     _parseControlsBlock,
+    _parsePrimitivesBlock,
     _parsePlayerGesturesAST,
     _getRawCartridgeAst,
     _resolveSceneSkillUsages,

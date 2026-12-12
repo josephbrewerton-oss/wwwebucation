@@ -1116,7 +1116,8 @@
      */
     registerGestureSkill(type, spec) {
       if (type && spec && typeof spec === 'object') {
-        this._customGestureSkills.set(String(type), spec);
+        const canonicalType = ASTDirectGestureSubsystem._normalizePrimitiveType(type);
+        this._customGestureSkills.set(canonicalType, spec);
         this.invalidateGestureCache();
       }
       return this;
@@ -1219,6 +1220,7 @@
         version: 'power-bank-v1',
         canonical: {
           pagers: pick(['stepped-pager', 'slide-deck', 'storybook-reader', 'hotspot-diagram', 'scenario-quiz']),
+          atlases: pick(['interactive-map']),
           puzzles: pick(['puzzle-grid', 'crossword-puzzle', 'drag-match']),
           controls: pick(['state-button', 'hold-button', 'hold-axis', 'mode-screens']),
           timelines: pick(['frame-timeline']),
@@ -1246,6 +1248,15 @@
   ASTDirectGestureSubsystem._pluginSkillsAst = [];
   ASTDirectGestureSubsystem._pluginSkillsVersion = 0;
 
+  ASTDirectGestureSubsystem._normalizePrimitiveType = function (type) {
+    const raw = String(type || '').replace(/^:/, '').trim();
+    if (raw === 'on-click' || raw === 'interactive') return 'clickable';
+    if (raw === 'on-key') return 'key';
+    if (raw === 'on-hover') return 'hoverable';
+    if (raw === 'on-context') return 'contextmenu';
+    return raw;
+  };
+
   ASTDirectGestureSubsystem.registerAction = function (name, handler) {
     if (name && typeof handler === 'function') {
       ASTDirectGestureSubsystem._customActions.set(String(name), handler);
@@ -1255,7 +1266,8 @@
 
   ASTDirectGestureSubsystem.registerGestureSkill = function (type, spec) {
     if (type && spec && typeof spec === 'object') {
-      ASTDirectGestureSubsystem._customGestureSkills.set(String(type), spec);
+      const canonicalType = ASTDirectGestureSubsystem._normalizePrimitiveType(type);
+      ASTDirectGestureSubsystem._customGestureSkills.set(canonicalType, spec);
     }
     return ASTDirectGestureSubsystem;
   };

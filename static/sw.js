@@ -2,7 +2,7 @@
 // Ultra-Low-Bandwidth Offline Engine & Service Worker for the Lumina Open Cartridge Portal
 // Designed for developing nations, metered data plans, and air-gapped schools.
 // Cache key is bound directly to the curriculum composite digest for content-addressed immutability.
-const MANIFEST_HASH = 'e5a54c042493';
+const MANIFEST_HASH = 'ec2a9096bc0b';
 const CACHE_NAME = `stj-manifest-v4-${MANIFEST_HASH}`;
 
 // Tiny critical shell precached synchronously during install (< 200ms activation)

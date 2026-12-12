@@ -2682,6 +2682,199 @@ console.log('\n29. Testing Interactive Map Template, BYO-SVG Compiler, CSV Merge
     );
   }
 
+  // 31. Gesture Naming, Canonical Schema, Legacy Alias Parity & Decoupled Skill Params
+  console.log('\n31. Testing Canonical Gesture Naming, Legacy Aliases, Health-Combat Decoupling & Offline Parity:');
+  {
+    const diskAstPath = path.resolve(process.cwd(), 'static/player/player-gestures.ast');
+    const diskAstText = fs.readFileSync(diskAstPath, 'utf8');
+
+    // 31a. Zero legacy tags (:on-key / :on-click) or camelCase primitive attrs in player-gestures.ast
+    assert(
+      !/:on-(?:key|click)\b/.test(diskAstText) &&
+        !/"(?:yawVar|pitchVar|pitchMin|pitchMax|minX|maxX|minY|maxY)"/.test(diskAstText),
+      'player-gestures.ast uses strictly canonical :key/:clickable tags and kebab-case primitive attrs'
+    );
+
+    // 31b. Offline DEFAULT_PRIMITIVES_AST & DEFAULT_SKILLS_AST match disk player-gestures.ast
+    const offlineRt = createHeadlessPlayer(
+      '(:scene :id "caps-offline" :type "Slide" (:vars (:var :name "slide" :val 0 :min 0 :max 2 :step 1)))',
+      '<svg id="stage-svg"><g id="scene-root"></g></svg>',
+      { skipDiskProfile: true }
+    );
+    const diskRt = createHeadlessPlayer(
+      '(:scene :id "caps-disk" :type "Slide" (:vars (:var :name "slide" :val 0 :min 0 :max 2 :step 1)))',
+      '<svg id="stage-svg"><g id="scene-root"></g></svg>'
+    );
+    const offlineCaps = offlineRt.gestures.getCapabilities();
+    const diskCaps = diskRt.gestures.getCapabilities();
+    const expectedPrimTypes = ['clickable', 'holdable', 'hoverable', 'contextmenu', 'draggable', 'rotatable', 'aimable', 'drop-zone', 'trackball', 'key'];
+    const offlinePrimTypes = offlineCaps.primitives.map((p: any) => p.type);
+    const diskPrimTypes = diskCaps.primitives.map((p: any) => p.type);
+    assert(
+      expectedPrimTypes.every((t) => offlinePrimTypes.includes(t) && diskPrimTypes.includes(t)) &&
+        offlinePrimTypes.length === diskPrimTypes.length,
+      `Both offline fallback and disk player-gestures.ast expose all ${expectedPrimTypes.length} canonical primitives`
+    );
+    const diskTrackball = diskCaps.primitives.find((p: any) => p.type === 'trackball');
+    const diskDraggable = diskCaps.primitives.find((p: any) => p.type === 'draggable');
+    const diskDropZone = diskCaps.primitives.find((p: any) => p.type === 'drop-zone');
+    assert(
+      Array.isArray(diskTrackball?.attrs) &&
+        diskTrackball.attrs.includes('yaw-var') &&
+        diskTrackball.attrs.includes('pitch-max') &&
+        Array.isArray(diskDraggable?.attrs) &&
+        diskDraggable.attrs.includes('min-x') &&
+        Array.isArray(diskDropZone?.attrs) &&
+        diskDropZone.attrs.includes('zones') &&
+        !diskDropZone.attrs.includes('drop-zone'),
+      'Parsed primitive metadata preserves list-valued :attrs in canonical kebab-case (trackball, draggable, drop-zone)'
+    );
+    assert(
+      JSON.stringify([...offlineCaps.astSkills].sort()) === JSON.stringify([...diskCaps.astSkills].sort()),
+      `Offline DEFAULT_SKILLS_AST and disk player-gestures.ast register the exact same ${diskCaps.astSkills.length} skills`
+    );
+
+    // 31c. Power Bank manifest includes interactive-map as canonical and keeps legacyAliases separated
+    const manifest = diskRt.gestures.getPowerBankManifest();
+    const allCanonical = Object.values(manifest.canonical).flat();
+    assert(
+      Array.isArray(manifest.canonical.atlases) &&
+        manifest.canonical.atlases.includes('interactive-map') &&
+        manifest.legacyAliases.includes('stage-timeline') &&
+        manifest.legacyAliases.includes('wasd-mover') &&
+        manifest.legacyAliases.includes('arrow-mover') &&
+        manifest.legacyAliases.includes('hover-button') &&
+        !manifest.legacyAliases.some((a: string) => allCanonical.includes(a)),
+      'getPowerBankManifest() promotes interactive-map under canonical.atlases and isolates legacyAliases'
+    );
+
+    // 31d. Silent backward compatibility for legacy tags & attrs in _normalizeGesture and _readMatchedElementAttr
+    const normLegacyClick = diskRt.gestures._normalizeGesture({ type: 'on-click', target: '#a', 'set-var': 'x', val: 1 });
+    const normLegacyKey = diskRt.gestures._normalizeGesture({ type: 'on-key', code: 'Space', 'hold-var': 'h' });
+    const normLegacyHover = diskRt.gestures._normalizeGesture({ type: 'on-hover', target: '#b', attr: 'data-tip', 'hover-var': 'tip' });
+    const normLegacyCtx = diskRt.gestures._normalizeGesture({ type: 'on-context', target: '#c' });
+    const normLegacyTrackball = diskRt.gestures._normalizeGesture({ type: 'trackball', yawVar: 'y', pitchVar: 'p', pitchMin: '-45', pitchMax: '45' });
+    const normCanonicalTrackball = diskRt.gestures._normalizeGesture({ type: 'trackball', 'yaw-var': 'y', 'pitch-var': 'p', 'pitch-min': -45, 'pitch-max': 45 });
+    const normLegacyDrop = diskRt.gestures._normalizeGesture({ type: 'drop-zone', target: '.d', 'drop-zone': '.z' });
+    assert(
+      normLegacyClick.type === 'clickable' &&
+        normLegacyKey.type === 'key' &&
+        normLegacyHover.type === 'hoverable' &&
+        normLegacyHover.fromAttr === 'data-tip' &&
+        normLegacyCtx.type === 'contextmenu' &&
+        normLegacyTrackball.yawVar === normCanonicalTrackball.yawVar &&
+        normLegacyTrackball.pitchMin === -45 &&
+        normLegacyTrackball.pitchMax === 45 &&
+        normLegacyDrop.zones === '.z' &&
+        normLegacyDrop.dropZone === '.z',
+      'Legacy aliases (:on-click, :on-key, :on-hover, :on-context, camelCase trackball, :drop-zone attr, :attr) normalize identically to canonical forms'
+    );
+
+    // Verify legacy :attr still works on goto-slide alongside canonical :from-attr
+    const legacyAttrSlideRt = createHeadlessPlayer(
+      `(:scene :id "legacy-attr-slide" :type "Slide"
+         (:vars (:var :name "slide" :val 0 :min 0 :max 2 :step 1))
+         (:gestures
+           (:on-click :target "#dot-legacy" :action "goto-slide" :attr "data-slide" :count 3 :var "slide")
+           (:clickable :target "#dot-canon" :action "goto-slide" :from-attr "data-slide" :count 3 :var "slide")))`,
+      '<svg id="stage-svg"><g id="scene-root"><rect id="dot-legacy" data-slide="2"/><rect id="dot-canon" data-slide="1"/></g></svg>'
+    );
+    legacyAttrSlideRt.pointerDown('dot-legacy');
+    legacyAttrSlideRt.pointerUp();
+    const afterLegacy = Number(legacyAttrSlideRt.engine.vars.slide);
+    legacyAttrSlideRt.pointerDown('dot-canon');
+    legacyAttrSlideRt.pointerUp();
+    const afterCanon = Number(legacyAttrSlideRt.engine.vars.slide);
+    assert(
+      afterLegacy === 2 && afterCanon === 1,
+      `goto-slide accepts both legacy :attr (${afterLegacy}) and canonical :from-attr (${afterCanon})`
+    );
+
+    // 31e. health-combat decoupled timeline targets (native frame-timeline vs legacy swf default)
+    const nativeCombatRt = createHeadlessPlayer(
+      `(:scene :id "native-combat" :type "Sim"
+         (:use-skill "frame-timeline" :timeline "stage" :frames 4 :fps 24 :start-playing 1)
+         (:use-skill "health-combat" :timeline "stage" :ko-frame 4 :damage 100 :hp-var "boss_hp"))`,
+      '<svg id="stage-svg"><g id="scene-root"><rect id="btn-attack"/></g></svg>'
+    );
+    const hasSwfVarsBefore = 'swf_frame' in nativeCombatRt.engine.vars || 'swf_playing' in nativeCombatRt.engine.vars;
+    const paramHudOn = nativeCombatRt.gestures._isControlEnabled('param-hud');
+    nativeCombatRt.pointerDown('btn-attack');
+    nativeCombatRt.pointerUp();
+    nativeCombatRt.tick(1);
+    assert(
+      !hasSwfVarsBefore &&
+        paramHudOn &&
+        !('swf_frame' in nativeCombatRt.engine.vars) &&
+        Number(nativeCombatRt.engine.vars.ko) === 1 &&
+        Number(nativeCombatRt.engine.vars.stage_frame) === 4 &&
+        Number(nativeCombatRt.engine.vars.stage_playing) === 0,
+      `health-combat with :timeline "stage" updates stage_frame=${nativeCombatRt.engine.vars.stage_frame}, stage_playing=${nativeCombatRt.engine.vars.stage_playing} with 0 swf_* leakage and param-hud preserved`
+    );
+
+    // Legacy health-combat without :timeline still defaults cleanly to swf_frame / swf_playing
+    const legacyCombatRt = createHeadlessPlayer(
+      `(:scene :id "legacy-combat" :type "Sim"
+         (:use-skill "stage-timeline" :frames 3 :fps 24)
+         (:use-skill "health-combat" :damage 100))`,
+      '<svg id="stage-svg"><g id="scene-root"><rect id="btn-attack"/></g></svg>'
+    );
+    legacyCombatRt.pointerDown('btn-attack');
+    legacyCombatRt.pointerUp();
+    legacyCombatRt.tick(1);
+    assert(
+      Number(legacyCombatRt.engine.vars.swf_frame) === 3 && Number(legacyCombatRt.engine.vars.swf_playing) === 0,
+      `Default health-combat remains 100% backward-compatible with stage-timeline (swf_frame=${legacyCombatRt.engine.vars.swf_frame}, swf_playing=${legacyCombatRt.engine.vars.swf_playing})`
+    );
+
+    // Explicit camelCase/kebab override of ko-frame-var beats derived {{timeline}}_frame
+    const customKoRt = createHeadlessPlayer(
+      `(:scene :id "custom-ko" :type "Sim"
+         (:vars (:var :name "boss_frame" :val 1) (:var :name "stage_playing" :val 1))
+         (:use-skill "health-combat" :timeline "stage" :ko-frame-var "boss_frame" :ko-frame 5 :damage 100))`,
+      '<svg id="stage-svg"><g id="scene-root"><rect id="btn-attack"/></g></svg>'
+    );
+    customKoRt.pointerDown('btn-attack');
+    customKoRt.pointerUp();
+    customKoRt.tick(1);
+    assert(
+      Number(customKoRt.engine.vars.boss_frame) === 5 && Number(customKoRt.engine.vars.stage_playing) === 0,
+      `health-combat explicit :ko-frame-var override resolves cleanly (boss_frame=${customKoRt.engine.vars.boss_frame})`
+    );
+
+    // 31f. Namespaced :key-prefix in wasd-mover / arrow-mover + :fire-var in projectile-shooter
+    const namespacedRt = createHeadlessPlayer(
+      `(:scene :id "namespaced-keys" :type "Sim"
+         (:use-skill "wasd-mover" :actor "p1" :target "#p1" :key-prefix "p1_key")
+         (:use-skill "arrow-mover" :actor "p2" :target "#p2" :key-prefix "p2_key")
+         (:use-skill "projectile-shooter" :actor "p1" :proj "laser" :enemy "p2" :fire-var "p1_fire"))`,
+      '<svg id="stage-svg"><g id="scene-root"><rect id="p1"/><rect id="p2"/><rect id="laser"/></g></svg>'
+    );
+    assert(
+      'p1_key_w' in namespacedRt.engine.vars &&
+        'p2_key_left' in namespacedRt.engine.vars &&
+        'p1_fire' in namespacedRt.engine.vars &&
+        !('key_w' in namespacedRt.engine.vars) &&
+        !namespacedRt.gestures._isControlEnabled('arrow-step'),
+      'wasd-mover, arrow-mover, and projectile-shooter isolate key state via :key-prefix and :fire-var, with :arrow-step :off'
+    );
+
+    // 31g. Parameterized selectors in storybook-reader and hotspot-diagram
+    const customHotspotRt = createHeadlessPlayer(
+      `(:scene :id "custom-hotspot" :type "Slide"
+         (:use-skill "hotspot-diagram" :pins 3 :prev-target "#my-prev" :next-target "#my-next" :pin-target ".my-pin"))`,
+      '<svg id="stage-svg"><g id="scene-root"><rect id="my-prev"/><rect id="my-next"/><circle id="p2" class="my-pin" data-pin="2" data-title="Motor" data-detail="Drives axle"/></g></svg>'
+    );
+    customHotspotRt.pointerDown('p2');
+    customHotspotRt.pointerUp();
+    assert(
+      Number(customHotspotRt.engine.vars.activePin) === 2 &&
+        customHotspotRt.engine.vars.activeTitle === 'Motor' &&
+        customHotspotRt.gestures._isControlEnabled('arrow-step'),
+      'hotspot-diagram respects custom :pin-target/:prev-target/:next-target overrides while keeping linear :arrow-step enabled'
+    );
+  }
+
   console.log('\n=============================================================');
   console.log(`Results: ${passed} passed, ${failed} failed.`);
   console.log('=============================================================\n');

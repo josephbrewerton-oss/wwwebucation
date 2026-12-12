@@ -1429,11 +1429,12 @@
         const isClickable = /^\(\s*:(?:clickable|on-click)\b/i.test(gText);
         const isHoldable = /^\(\s*:holdable\b/i.test(gText);
         const isHoverable = /^\(\s*:(?:hoverable|on-hover)\b/i.test(gText);
+        const isContextMenu = /^\(\s*:(?:contextmenu|on-context)\b/i.test(gText);
         const isKey = /^\(\s*:(?:key|on-key)\b/i.test(gText);
         const isInteractive = /^\(\s*:interactive\b/i.test(gText);
         const phetHeadMatch = gText.match(/^\(\s*:(phet-[a-z0-9-]+)\b/i);
         const phetGestureType = phetHeadMatch ? phetHeadMatch[1].toLowerCase() : null;
-        if (!isDraggable && !isRotatable && !isAimable && !isDropZone && !isTrackball && !isClickable && !isHoldable && !isHoverable && !isKey && !isInteractive && !phetGestureType) return;
+        if (!isDraggable && !isRotatable && !isAimable && !isDropZone && !isTrackball && !isClickable && !isHoldable && !isHoverable && !isContextMenu && !isKey && !isInteractive && !phetGestureType) return;
 
         // Extract nested step forms (:seq, :if, :set-var, etc.) and strip them from header before parsing flat attrs
         const nestedStepForms = extractChildForms(gText);
@@ -1456,10 +1457,10 @@
         const min = minStr !== null ? parseFloat(minStr) : (useDragDefaults ? 0 : undefined);
         const max = maxStr !== null ? parseFloat(maxStr) : (useDragDefaults ? 800 : undefined);
 
-        const minXStr = extractSlot.call(null, bodyText, /:min-x\s+([\d\.\-]+)/i);
-        const maxXStr = extractSlot.call(null, bodyText, /:max-x\s+([\d\.\-]+)/i);
-        const minYStr = extractSlot.call(null, bodyText, /:min-y\s+([\d\.\-]+)/i);
-        const maxYStr = extractSlot.call(null, bodyText, /:max-y\s+([\d\.\-]+)/i);
+        const minXStr = extractSlot.call(null, bodyText, /:min-?x\s+([\d\.\-]+)/i);
+        const maxXStr = extractSlot.call(null, bodyText, /:max-?x\s+([\d\.\-]+)/i);
+        const minYStr = extractSlot.call(null, bodyText, /:min-?y\s+([\d\.\-]+)/i);
+        const maxYStr = extractSlot.call(null, bodyText, /:max-?y\s+([\d\.\-]+)/i);
         const minX = minXStr !== null ? parseFloat(minXStr) : min;
         const maxX = maxXStr !== null ? parseFloat(maxXStr) : max;
         const minY = minYStr !== null ? parseFloat(minYStr) : min;
@@ -1473,10 +1474,10 @@
         const varName = extractQuoted(bodyText, 'var') || extractQuoted(bodyText, 'bind-var');
         const varX = extractQuoted(bodyText, 'var-x') || extractQuoted(bodyText, 'varX');
         const varY = extractQuoted(bodyText, 'var-y') || extractQuoted(bodyText, 'varY');
-        const yawVar = extractSlot.call(null, bodyText, /:yaw-var\s+"([^"]+)"/i) || null;
-        const pitchVar = extractSlot.call(null, bodyText, /:pitch-var\s+"([^"]+)"/i) || null;
-        const pitchMin = parseFloat(extractSlot.call(null, bodyText, /:pitch-min\s+([\d\.\-]+)/i) || '-65');
-        const pitchMax = parseFloat(extractSlot.call(null, bodyText, /:pitch-max\s+([\d\.\-]+)/i) || '65');
+        const yawVar = extractSlot.call(null, bodyText, /:yaw-?var\s+"([^"]+)"/i) || null;
+        const pitchVar = extractSlot.call(null, bodyText, /:pitch-?var\s+"([^"]+)"/i) || null;
+        const pitchMin = parseFloat(extractSlot.call(null, bodyText, /:pitch-?min\s+([\d\.\-]+)/i) || '-65');
+        const pitchMax = parseFloat(extractSlot.call(null, bodyText, /:pitch-?max\s+([\d\.\-]+)/i) || '65');
 
         const toggleVar = extractSlot.call(null, bodyText, /:toggle-var\s+"([^"]+)"/i)
           || extractSlot.call(null, bodyText, /:toggle-var\s+([^\s\)]+)/i)
@@ -1643,6 +1644,7 @@
           else if (isAimable) gestureType = 'aimable';
           else if (isDropZone) gestureType = 'drop-zone';
           else if (isHoverable) gestureType = 'hoverable';
+          else if (isContextMenu) gestureType = 'contextmenu';
           else if (isHoldable) gestureType = 'holdable';
           else if (isClickable) gestureType = 'clickable';
           else if (isTrackball) gestureType = 'trackball';

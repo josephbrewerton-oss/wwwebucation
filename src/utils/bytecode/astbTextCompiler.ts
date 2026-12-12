@@ -1016,8 +1016,9 @@ export function compileAstTextToBytecode(astText: string, options?: AstBytecodeC
     const isKey = /^\(\s*:(?:key|on-key)\b/i.test(gText);
     const isHoldable = /^\(\s*:holdable\b/i.test(gText);
     const isHoverable = /^\(\s*:(?:hoverable|on-hover)\b/i.test(gText);
+    const isContextMenu = /^\(\s*:(?:contextmenu|on-context)\b/i.test(gText);
     const isInteractive = /^\(\s*:interactive\b/i.test(gText);
-    if (!isDraggable && !isTrackball && !isRotatable && !isAimable && !isDropZone && !isClickable && !isKey && !isHoldable && !isHoverable && !isInteractive) continue;
+    if (!isDraggable && !isTrackball && !isRotatable && !isAimable && !isDropZone && !isClickable && !isKey && !isHoldable && !isHoverable && !isContextMenu && !isInteractive) continue;
     const nestedForms = extractChildFormsTs(gText);
     const steps = nestedForms.map(parseStepTs).filter(Boolean);
     let hdr = gText;
@@ -1087,6 +1088,11 @@ export function compileAstTextToBytecode(astText: string, options?: AstBytecodeC
     const actT = parseGestureValTs(body, 't');
     const fromAttr = extractQuoted(body, 'from-attr') || extractQuoted(body, 'fromAttr');
     const attrName = extractQuoted(body, 'attr');
+    const countVal = parseGestureValTs(body, 'count');
+    const yawVar = extractQuoted(body, 'yaw-var') || extractQuoted(body, 'yawVar');
+    const pitchVar = extractQuoted(body, 'pitch-var') || extractQuoted(body, 'pitchVar');
+    const pitchMin = parseGestureValTs(body, 'pitch-min') ?? parseGestureValTs(body, 'pitchMin');
+    const pitchMax = parseGestureValTs(body, 'pitch-max') ?? parseGestureValTs(body, 'pitchMax');
     const cxVal = parseGestureValTs(body, 'cx');
     const cyVal = parseGestureValTs(body, 'cy');
     // Declarative :aimable & :drop-zone slots
@@ -1116,9 +1122,9 @@ export function compileAstTextToBytecode(astText: string, options?: AstBytecodeC
     const missDelta = parseGestureValTs(body, 'miss-delta') ?? parseGestureValTs(body, 'missDelta');
     const dropToneVal = parseGestureValTs(body, 'drop-tone') ?? parseGestureValTs(body, 'dropTone');
     const missToneVal = parseGestureValTs(body, 'miss-tone') ?? parseGestureValTs(body, 'missTone');
-    const gType = isTrackball ? 'trackball' : (isAimable ? 'aimable' : (isDropZone ? 'drop-zone' : (isRotatable ? 'rotatable' : (isKey ? 'key' : (isHoverable ? 'hoverable' : (isInteractive ? 'interactive' : (isClickable ? 'clickable' : (isHoldable ? 'holdable' : 'draggable'))))))));
-    const isExplicitEventGesture = /^\(\s*:(?:on-click|on-key|hoverable|on-hover|holdable|rotatable|aimable|drop-zone)\b/i.test(gText);
-    if (isExplicitEventGesture || steps.length > 0 || holdVar || holdDelayMs !== undefined || repeatMs !== undefined || rate !== undefined || hoverVar || pressVar || activeVar || hitTarget || stateButton || bubble || action || timelineId || frameLabel || onVal !== undefined || offVal !== undefined || dropZone || zones || typeof actT === 'number') hasRichGestures = true;
+    const gType = isTrackball ? 'trackball' : (isAimable ? 'aimable' : (isDropZone ? 'drop-zone' : (isRotatable ? 'rotatable' : (isKey ? 'key' : (isHoverable ? 'hoverable' : (isContextMenu ? 'contextmenu' : (isInteractive ? 'interactive' : (isClickable ? 'clickable' : (isHoldable ? 'holdable' : 'draggable')))))))));
+    const isExplicitEventGesture = /^\(\s*:(?:on-click|on-key|hoverable|on-hover|contextmenu|on-context|holdable|rotatable|aimable|drop-zone)\b/i.test(gText);
+    if (isExplicitEventGesture || steps.length > 0 || holdVar || holdDelayMs !== undefined || repeatMs !== undefined || rate !== undefined || hoverVar || pressVar || activeVar || hitTarget || stateButton || bubble || action || timelineId || frameLabel || onVal !== undefined || offVal !== undefined || dropZone || zones || typeof actT === 'number' || typeof countVal === 'number') hasRichGestures = true;
     const resolvedHold = (isHoldable || holdRaw === true || Boolean(holdVar) || repeatMs !== undefined)
       ? true
       : (holdRaw === false ? false : undefined);
@@ -1177,6 +1183,11 @@ export function compileAstTextToBytecode(astText: string, options?: AstBytecodeC
         ...(valExpr ? { valExpr } : {}),
         ...(ifExpr ? { ifExpr } : {}),
         ...(typeof delta === 'number' ? { delta } : {}),
+        ...(typeof countVal === 'number' ? { count: countVal } : {}),
+        ...(yawVar ? { yawVar } : {}),
+        ...(pitchVar ? { pitchVar } : {}),
+        ...(typeof pitchMin === 'number' ? { pitchMin } : {}),
+        ...(typeof pitchMax === 'number' ? { pitchMax } : {}),
         ...(poolId ? { pool: poolId } : {}),
         ...(gridId ? { grid: gridId } : {}),
         ...(clipId ? { clip: clipId } : {}),

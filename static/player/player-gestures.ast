@@ -20,15 +20,16 @@
   ;; 2. Supported Declarative Gesture Primitives (Extracted from ASTDirectGestureSubsystem)
   ;; Zero-JS declarative actions handled natively by site-gestures.js so Nano can reason in pure AST.
   (:primitives
-    (:primitive :type "clickable" :actions ("step-slide" "goto-slide" "seek" "remediate" "timeline-play" "timeline-stop" "timeline-toggle" "timeline-goto" "timeline-next" "timeline-prev" "navigate" "load-cartridge" "toggle-bsl" "toggle-sound" "open-tutor" "set-render-mode" "site-directive" "set-var" "toggle-var" "step-var" "from-attr" "speak-var" "fallback-var" "speak-attr" "tone" "speak") :attrs ("hover-var" "press-var" "leave-val" "hover-tone" "on-val" "off-val" "hold-delay-ms" "repeat-ms" "hold-rate" "timeline" "frame" "frame-label" "play" "loop" "t" "rewind-to"))
-    (:primitive :type "holdable"  :actions ("hold-var" "step-var" "timeline-play" "timeline-stop" "timeline-toggle" "timeline-goto" "timeline-next" "timeline-prev" "spawn" "grid-step") :hold-delay-ms 160 :attrs ("hover-var" "press-var" "hit-target" "label" "state-button" "hold-delay-ms" "repeat-ms" "rate" "hold-rate" "timeline" "frame" "frame-label" "play" "loop"))
-    (:primitive :type "hoverable" :attrs ("target" "var" "hover-var" "press-var" "val" "leave-val" "hover-tone" "tone"))
-    (:primitive :type "draggable" :axes ("x" "y" "xy") :modes ("generic" "bind-input") :attrs ("minX" "maxX" "minY" "maxY" "step" "invert" "relative" "seek" "tone"))
-    (:primitive :type "rotatable" :attrs ("cx" "cy" "var"))
-    (:primitive :type "aimable"   :attrs ("target" "cx" "cy" "angle-var" "dist-var" "angle-offset" "min" "max" "target-min" "target-max" "in-zone-var" "sweep-var" "sweep-rate" "stage-aim" "track-hover" "no-transform"))
-    (:primitive :type "drop-zone" :attrs ("target" "zones" "drop-zone" "snap" "snap-radius" "return-on-miss" "hover-zone-var" "drop-var" "drop-val" "zone-attr" "miss-var" "miss-delta" "drop-tone" "miss-tone"))
-    (:primitive :type "trackball" :attrs ("yawVar" "pitchVar" "pitchMin" "pitchMax") :default-pitch-min -65 :default-pitch-max 65)
-    (:primitive :type "key"       :attrs ("code" "key" "action" "delta" "count" "var" "timeline" "frame" "frame-label" "play" "loop" "t" "rewind-to" "route" "preset" "prompt" "set-var" "toggle-var" "step-var" "hold-var" "clear-var" "reset-var" "reset-val" "rate" "hold-rate" "hold-delay-ms" "repeat-ms" "tone" "speak" "speak-var")))
+    (:primitive :type "clickable"   :actions ("step-slide" "goto-slide" "seek" "remediate" "timeline-play" "timeline-stop" "timeline-toggle" "timeline-goto" "timeline-next" "timeline-prev" "navigate" "load-cartridge" "toggle-bsl" "toggle-sound" "open-tutor" "set-render-mode" "site-directive" "set-var" "toggle-var" "step-var" "speak-var" "fallback-var" "speak-attr" "tone" "speak") :attrs ("target" "hit-target" "from-attr" "hover-var" "press-var" "leave-val" "hover-tone" "on-val" "off-val" "hold-delay-ms" "repeat-ms" "hold-rate" "timeline" "frame" "frame-label" "play" "loop" "t" "rewind-to"))
+    (:primitive :type "holdable"    :actions ("hold-var" "step-var" "timeline-play" "timeline-stop" "timeline-toggle" "timeline-goto" "timeline-next" "timeline-prev" "spawn" "grid-step") :hold-delay-ms 160 :attrs ("target" "hover-var" "press-var" "hit-target" "label" "state-button" "hold-delay-ms" "repeat-ms" "rate" "hold-rate" "timeline" "frame" "frame-label" "play" "loop"))
+    (:primitive :type "hoverable"   :attrs ("target" "var" "hover-var" "press-var" "from-attr" "val" "leave-val" "hover-tone" "tone"))
+    (:primitive :type "contextmenu" :attrs ("target" "action" "set-var" "toggle-var" "step-var" "from-attr" "tone"))
+    (:primitive :type "draggable"   :axes ("x" "y" "xy") :modes ("generic" "bind-input") :attrs ("target" "min-x" "max-x" "min-y" "max-y" "step" "invert" "relative" "seek" "tone"))
+    (:primitive :type "rotatable"   :attrs ("target" "cx" "cy" "var"))
+    (:primitive :type "aimable"     :attrs ("target" "cx" "cy" "angle-var" "dist-var" "angle-offset" "min" "max" "target-min" "target-max" "in-zone-var" "sweep-var" "sweep-rate" "stage-aim" "track-hover" "no-transform"))
+    (:primitive :type "drop-zone"   :attrs ("target" "zones" "snap" "snap-radius" "return-on-miss" "hover-zone-var" "drop-var" "drop-val" "zone-attr" "miss-var" "miss-delta" "drop-tone" "miss-tone"))
+    (:primitive :type "trackball"   :attrs ("target" "yaw-var" "pitch-var" "pitch-min" "pitch-max") :default-pitch-min -65 :default-pitch-max 65)
+    (:primitive :type "key"         :attrs ("code" "key" "action" "delta" "count" "var" "timeline" "frame" "frame-label" "play" "loop" "t" "rewind-to" "route" "preset" "prompt" "set-var" "toggle-var" "step-var" "hold-var" "clear-var" "reset-var" "reset-val" "rate" "hold-rate" "hold-delay-ms" "repeat-ms" "tone" "speak" "speak-var")))
 
   ;; 2b. Universal Media Input Route Mapping (100% Media-Agnostic Sink Contract)
   ;; Embedded media runtimes (AVM1, retro emulators, interactive SVG apps) subscribe independently
@@ -103,6 +104,14 @@
   (:skills
     (:skill :id "storybook-reader"
       :pages 5
+      :prev-target "#btn-prev-page"
+      :next-target "#btn-next-page"
+      :dot-target ".page-dot"
+      :dot-attr "data-page"
+      :read-target "#btn-read-page"
+      :word-target ".book-word"
+      :sound-out-target "#btn-sound-out"
+      :toggle-sb-target "#btn-toggle-sb"
       :sync-timeline-var "page"
       :sync-count "{{pages}}"
       :sync-clear-var "activePhonemes"
@@ -111,16 +120,16 @@
       :hint-default "Tap any word above to see & hear its sounds"
       (:controls (:param-hud :off))
       (:gestures
-        (:key       :code "ArrowLeft"      :action "step-slide" :delta -1 :count "{{pages}}" :var "page" :clear-var "activePhonemes" :reset-var "activeWord" :reset-val "{{hintDefault}}" :tone "392")
-        (:key       :code "ArrowRight"     :action "step-slide" :delta  1 :count "{{pages}}" :var "page" :clear-var "activePhonemes" :reset-var "activeWord" :reset-val "{{hintDefault}}" :tone "523.25")
-        (:clickable :target "#btn-prev-page" :action "step-slide" :delta -1 :count "{{pages}}" :var "page" :clear-var "activePhonemes" :reset-var "activeWord" :reset-val "{{hintDefault}}" :tone "392")
-        (:clickable :target "#btn-next-page" :action "step-slide" :delta  1 :count "{{pages}}" :var "page" :clear-var "activePhonemes" :reset-var "activeWord" :reset-val "{{hintDefault}}" :tone "523.25")
-        (:clickable :target ".page-dot"    :action "goto-slide" :attr "data-page" :count "{{pages}}" :var "page" :clear-var "activePhonemes" :reset-var "activeWord" :reset-val "{{hintDefault}}" :tone "440")
-        (:clickable :target "#btn-toggle-sb" :toggle-var "showButtons" :tone "493.88")
-        (:clickable :target "#btn-read-page" :speak-var "pageText" :tone "523.25,659.25")
-        (:clickable :target ".book-word"   :set-var "activeWord" :from-attr "data-hint" :speak-attr "data-word" :tone "523.25")
-        (:clickable :target ".book-word"   :set-var "activePhonemes" :from-attr "data-phonemes")
-        (:clickable :target "#btn-sound-out" :speak-var "activePhonemes" :fallback-var "pageText" :tone "440,523.25,659.25")))
+        (:key       :code "ArrowLeft"            :action "step-slide" :delta -1 :count "{{pages}}" :var "page" :clear-var "activePhonemes" :reset-var "activeWord" :reset-val "{{hintDefault}}" :tone "392")
+        (:key       :code "ArrowRight"           :action "step-slide" :delta  1 :count "{{pages}}" :var "page" :clear-var "activePhonemes" :reset-var "activeWord" :reset-val "{{hintDefault}}" :tone "523.25")
+        (:clickable :target "{{prevTarget}}"     :action "step-slide" :delta -1 :count "{{pages}}" :var "page" :clear-var "activePhonemes" :reset-var "activeWord" :reset-val "{{hintDefault}}" :tone "392")
+        (:clickable :target "{{nextTarget}}"     :action "step-slide" :delta  1 :count "{{pages}}" :var "page" :clear-var "activePhonemes" :reset-var "activeWord" :reset-val "{{hintDefault}}" :tone "523.25")
+        (:clickable :target "{{dotTarget}}"      :action "goto-slide" :from-attr "{{dotAttr}}" :count "{{pages}}" :var "page" :clear-var "activePhonemes" :reset-var "activeWord" :reset-val "{{hintDefault}}" :tone "440")
+        (:clickable :target "{{toggleSbTarget}}" :toggle-var "showButtons" :tone "493.88")
+        (:clickable :target "{{readTarget}}"     :speak-var "pageText" :tone "523.25,659.25")
+        (:clickable :target "{{wordTarget}}"     :set-var "activeWord" :from-attr "data-hint" :speak-attr "data-word" :tone "523.25")
+        (:clickable :target "{{wordTarget}}"     :set-var "activePhonemes" :from-attr "data-phonemes")
+        (:clickable :target "{{soundOutTarget}}" :speak-var "activePhonemes" :fallback-var "pageText" :tone "440,523.25,659.25")))
 
     ;; Native sim_dt-paced stage clock skill (legacy SWF-compatible namespace; kept for backward compatibility)
     (:skill :id "stage-timeline"
@@ -328,45 +337,47 @@
     (:skill :id "wasd-mover"
       :extends "actor-2d"
       :speed 6
+      :key-prefix "key"
       (:controls (:space-play :off))
       (:vars
-        (:var :name "key_w" :val 0 :min 0 :max 1)
-        (:var :name "key_a" :val 0 :min 0 :max 1)
-        (:var :name "key_s" :val 0 :min 0 :max 1)
-        (:var :name "key_d" :val 0 :min 0 :max 1))
+        (:var :name "{{keyPrefix}}_w" :val 0 :min 0 :max 1)
+        (:var :name "{{keyPrefix}}_a" :val 0 :min 0 :max 1)
+        (:var :name "{{keyPrefix}}_s" :val 0 :min 0 :max 1)
+        (:var :name "{{keyPrefix}}_d" :val 0 :min 0 :max 1))
       (:rules
-        (:rule :var "{{actor}}_x" :when "(= key_a 1)" :expr "(clamp (- {{actor}}_x (* {{speed}} sim_scale)) {{minX}} {{maxX}})")
-        (:rule :var "{{actor}}_x" :when "(= key_d 1)" :expr "(clamp (+ {{actor}}_x (* {{speed}} sim_scale)) {{minX}} {{maxX}})")
-        (:rule :var "{{actor}}_y" :when "(= key_w 1)" :expr "(clamp (- {{actor}}_y (* {{speed}} sim_scale)) {{minY}} {{maxY}})")
-        (:rule :var "{{actor}}_y" :when "(= key_s 1)" :expr "(clamp (+ {{actor}}_y (* {{speed}} sim_scale)) {{minY}} {{maxY}})"))
+        (:rule :var "{{actor}}_x" :when "(= {{keyPrefix}}_a 1)" :expr "(clamp (- {{actor}}_x (* {{speed}} sim_scale)) {{minX}} {{maxX}})")
+        (:rule :var "{{actor}}_x" :when "(= {{keyPrefix}}_d 1)" :expr "(clamp (+ {{actor}}_x (* {{speed}} sim_scale)) {{minX}} {{maxX}})")
+        (:rule :var "{{actor}}_y" :when "(= {{keyPrefix}}_w 1)" :expr "(clamp (- {{actor}}_y (* {{speed}} sim_scale)) {{minY}} {{maxY}})")
+        (:rule :var "{{actor}}_y" :when "(= {{keyPrefix}}_s 1)" :expr "(clamp (+ {{actor}}_y (* {{speed}} sim_scale)) {{minY}} {{maxY}})"))
       (:gestures
-        (:on-key :code "KeyA" :hold-var "key_a" :val 1 :release-val 0)
-        (:on-key :code "KeyD" :hold-var "key_d" :val 1 :release-val 0)
-        (:on-key :code "KeyW" :hold-var "key_w" :val 1 :release-val 0)
-        (:on-key :code "KeyS" :hold-var "key_s" :val 1 :release-val 0)))
+        (:key :code "KeyA" :hold-var "{{keyPrefix}}_a" :val 1 :release-val 0)
+        (:key :code "KeyD" :hold-var "{{keyPrefix}}_d" :val 1 :release-val 0)
+        (:key :code "KeyW" :hold-var "{{keyPrefix}}_w" :val 1 :release-val 0)
+        (:key :code "KeyS" :hold-var "{{keyPrefix}}_s" :val 1 :release-val 0)))
 
-    ;; Arrow-key real-time movement skill (inherits actor-2d, sim_scale refresh-rate independent)
+    ;; Arrow-key real-time movement skill (inherits actor-2d, sim_scale refresh-rate independent; disables universal :arrow-step chrome/keys)
     (:skill :id "arrow-mover"
       :extends "actor-2d"
       :speed 8
+      :key-prefix "key"
       (:controls (:arrow-step :off) (:space-play :off))
       (:vars
-        (:var :name "key_left"  :val 0 :min 0 :max 1)
-        (:var :name "key_right" :val 0 :min 0 :max 1)
-        (:var :name "key_up"    :val 0 :min 0 :max 1)
-        (:var :name "key_down"  :val 0 :min 0 :max 1))
+        (:var :name "{{keyPrefix}}_left"  :val 0 :min 0 :max 1)
+        (:var :name "{{keyPrefix}}_right" :val 0 :min 0 :max 1)
+        (:var :name "{{keyPrefix}}_up"    :val 0 :min 0 :max 1)
+        (:var :name "{{keyPrefix}}_down"  :val 0 :min 0 :max 1))
       (:rules
-        (:rule :var "{{actor}}_x" :when "(= key_left 1)"  :expr "(clamp (- {{actor}}_x (* {{speed}} sim_scale)) {{minX}} {{maxX}})")
-        (:rule :var "{{actor}}_x" :when "(= key_right 1)" :expr "(clamp (+ {{actor}}_x (* {{speed}} sim_scale)) {{minX}} {{maxX}})")
-        (:rule :var "{{actor}}_y" :when "(= key_up 1)"    :expr "(clamp (- {{actor}}_y (* {{speed}} sim_scale)) {{minY}} {{maxY}})")
-        (:rule :var "{{actor}}_y" :when "(= key_down 1)"  :expr "(clamp (+ {{actor}}_y (* {{speed}} sim_scale)) {{minY}} {{maxY}})"))
+        (:rule :var "{{actor}}_x" :when "(= {{keyPrefix}}_left 1)"  :expr "(clamp (- {{actor}}_x (* {{speed}} sim_scale)) {{minX}} {{maxX}})")
+        (:rule :var "{{actor}}_x" :when "(= {{keyPrefix}}_right 1)" :expr "(clamp (+ {{actor}}_x (* {{speed}} sim_scale)) {{minX}} {{maxX}})")
+        (:rule :var "{{actor}}_y" :when "(= {{keyPrefix}}_up 1)"    :expr "(clamp (- {{actor}}_y (* {{speed}} sim_scale)) {{minY}} {{maxY}})")
+        (:rule :var "{{actor}}_y" :when "(= {{keyPrefix}}_down 1)"  :expr "(clamp (+ {{actor}}_y (* {{speed}} sim_scale)) {{minY}} {{maxY}})"))
       (:gestures
-        (:on-key :code "ArrowLeft"  :hold-var "key_left"  :val 1 :release-val 0)
-        (:on-key :code "ArrowRight" :hold-var "key_right" :val 1 :release-val 0)
-        (:on-key :code "ArrowUp"    :hold-var "key_up"    :val 1 :release-val 0)
-        (:on-key :code "ArrowDown"  :hold-var "key_down"  :val 1 :release-val 0)))
+        (:key :code "ArrowLeft"  :hold-var "{{keyPrefix}}_left"  :val 1 :release-val 0)
+        (:key :code "ArrowRight" :hold-var "{{keyPrefix}}_right" :val 1 :release-val 0)
+        (:key :code "ArrowUp"    :hold-var "{{keyPrefix}}_up"    :val 1 :release-val 0)
+        (:key :code "ArrowDown"  :hold-var "{{keyPrefix}}_down"  :val 1 :release-val 0)))
 
-    ;; Health & combat KO skill (damage trigger + one-shot :on-enter KO transition)
+    ;; Health & combat KO skill (damage trigger + parameterized one-shot :on-enter KO transition)
     (:skill :id "health-combat"
       :hp-var "enemy_hp"
       :ko-var "ko"
@@ -374,17 +385,20 @@
       :damage 25
       :attack-btn "#btn-attack"
       :attack-key "KeyJ"
+      :timeline "swf"
+      :ko-frame-var "{{timeline}}_frame"
+      :ko-playing-var "{{timeline}}_playing"
       :ko-frame 3
       (:vars
         (:var :name "{{hpVar}}" :val "{{maxHp}}" :min -100 :max "{{maxHp}}")
         (:var :name "{{koVar}}" :val 0 :min 0 :max 1))
       (:rules
-        (:rule :var "{{koVar}}"   :on-enter "(< {{hpVar}} 1)" :expr "1")
-        (:rule :var "swf_frame"   :on-enter "(< {{hpVar}} 1)" :expr "{{koFrame}}")
-        (:rule :var "swf_playing" :on-enter "(< {{hpVar}} 1)" :expr "0"))
+        (:rule :var "{{koVar}}"        :on-enter "(< {{hpVar}} 1)" :expr "1")
+        (:rule :var "{{koFrameVar}}"   :on-enter "(< {{hpVar}} 1)" :expr "{{koFrame}}")
+        (:rule :var "{{koPlayingVar}}" :on-enter "(< {{hpVar}} 1)" :expr "0"))
       (:gestures
-        (:on-click :target "{{attackBtn}}" :set-var "{{hpVar}}" :val-expr "(- {{hpVar}} {{damage}})")
-        (:on-key   :code "{{attackKey}}"   :set-var "{{hpVar}}" :val-expr "(- {{hpVar}} {{damage}})")))
+        (:clickable :target "{{attackBtn}}" :set-var "{{hpVar}}" :val-expr "(- {{hpVar}} {{damage}})")
+        (:key       :code "{{attackKey}}"   :set-var "{{hpVar}}" :val-expr "(- {{hpVar}} {{damage}})")))
 
     ;; Zero-GC single-projectile & AABB hitTest scoring skill (sim_scale paced)
     (:skill :id "projectile-shooter"
@@ -397,25 +411,26 @@
       :score-var "score"
       :points 10
       :fire-key "Space"
+      :fire-var "key_fire"
       (:vars
         (:var :name "{{proj}}_x"       :val 0 :min -200 :max 1000)
         (:var :name "{{proj}}_y"       :val 0 :min -200 :max 1000)
         (:var :name "{{proj}}_visible" :val 0 :min 0 :max 1)
         (:var :name "{{scoreVar}}"     :val 0 :min 0 :max 999999)
-        (:var :name "key_fire"         :val 0 :min 0 :max 1))
+        (:var :name "{{fireVar}}"      :val 0 :min 0 :max 1))
       (:bindings
         (:target "{{projTarget}}" :attr "transform" :expr "(str 'translate(' {{proj}}_x ', ' {{proj}}_y ')')")
         (:target "{{projTarget}}" :attr "display"   :expr "(if (> {{proj}}_visible 0) 'inline' 'none')"))
       (:rules
-        (:rule :var "{{proj}}_x"       :when "(and (= key_fire 1) (= {{proj}}_visible 0))" :expr "{{actor}}_x")
-        (:rule :var "{{proj}}_y"       :when "(and (= key_fire 1) (= {{proj}}_visible 0))" :expr "{{actor}}_y")
-        (:rule :var "{{proj}}_visible" :when "(and (= key_fire 1) (= {{proj}}_visible 0))" :expr "1")
+        (:rule :var "{{proj}}_x"       :when "(and (= {{fireVar}} 1) (= {{proj}}_visible 0))" :expr "{{actor}}_x")
+        (:rule :var "{{proj}}_y"       :when "(and (= {{fireVar}} 1) (= {{proj}}_visible 0))" :expr "{{actor}}_y")
+        (:rule :var "{{proj}}_visible" :when "(and (= {{fireVar}} 1) (= {{proj}}_visible 0))" :expr "1")
         (:rule :var "{{proj}}_y"       :when "(> {{proj}}_visible 0)" :expr "(- {{proj}}_y (* {{projSpeed}} sim_scale))")
         (:rule :var "{{proj}}_visible" :when "(< {{proj}}_y -10)"     :expr "0")
         (:rule :var "{{scoreVar}}"     :when "(and (> {{proj}}_visible 0) (< (abs (- {{proj}}_x {{enemy}}_x)) {{hitRadius}}) (< (abs (- {{proj}}_y {{enemy}}_y)) {{hitRadius}}))" :expr "(+ {{scoreVar}} {{points}})")
         (:rule :var "{{proj}}_visible" :when "(and (> {{proj}}_visible 0) (< (abs (- {{proj}}_x {{enemy}}_x)) {{hitRadius}}) (< (abs (- {{proj}}_y {{enemy}}_y)) {{hitRadius}}))" :expr "0"))
       (:gestures
-        (:on-key :code "{{fireKey}}" :hold-var "key_fire" :val 1 :release-val 0)))
+        (:key :code "{{fireKey}}" :hold-var "{{fireVar}}" :val 1 :release-val 0)))
 
     ;; Zero-GC 4-slot pre-allocated entity pool skill (multi-projectile / particle / falling-word spawning with 0 DOM allocs)
     (:skill :id "entity-pool"
@@ -427,6 +442,7 @@
       :score-var "score"
       :points 10
       :fire-key "Space"
+      :fire-var "key_pool_fire"
       :cooldown 0.15
       (:vars
         (:var :name "{{pool}}_idx"       :val 0 :min 0 :max 3)
@@ -445,7 +461,7 @@
         (:var :name "{{pool}}_3_y"       :val -100 :min -200 :max 1000)
         (:var :name "{{pool}}_3_visible" :val 0 :min 0 :max 1)
         (:var :name "{{scoreVar}}"       :val 0 :min 0 :max 999999)
-        (:var :name "key_pool_fire"      :val 0 :min 0 :max 1))
+        (:var :name "{{fireVar}}"        :val 0 :min 0 :max 1))
       (:bindings
         (:target "#{{pool}}_0" :attr "transform" :expr "(str 'translate(' {{pool}}_0_x ', ' {{pool}}_0_y ')')")
         (:target "#{{pool}}_0" :attr "display"   :expr "(if (> {{pool}}_0_visible 0) 'inline' 'none')")
@@ -457,7 +473,7 @@
         (:target "#{{pool}}_3" :attr "display"   :expr "(if (> {{pool}}_3_visible 0) 'inline' 'none')"))
       (:rules
         (:rule :var "{{pool}}_cd"        :when "(> {{pool}}_cd 0)" :expr "(max 0 (- {{pool}}_cd sim_dt))")
-        (:rule :var "{{pool}}_fire_now"  :expr "(if (and (= key_pool_fire 1) (<= {{pool}}_cd 0.0001)) 1 0)")
+        (:rule :var "{{pool}}_fire_now"  :expr "(if (and (= {{fireVar}} 1) (<= {{pool}}_cd 0.0001)) 1 0)")
         (:rule :var "{{pool}}_0_x"       :when "(and (= {{pool}}_fire_now 1) (= {{pool}}_idx 0))" :expr "{{actor}}_x")
         (:rule :var "{{pool}}_0_y"       :when "(and (= {{pool}}_fire_now 1) (= {{pool}}_idx 0))" :expr "{{actor}}_y")
         (:rule :var "{{pool}}_0_visible" :when "(and (= {{pool}}_fire_now 1) (= {{pool}}_idx 0))" :expr "1")
@@ -489,7 +505,7 @@
         (:rule :var "{{scoreVar}}"       :when "(and (> {{pool}}_3_visible 0) (< (abs (- {{pool}}_3_x {{enemy}}_x)) {{hitRadius}}) (< (abs (- {{pool}}_3_y {{enemy}}_y)) {{hitRadius}}))" :expr "(+ {{scoreVar}} {{points}})")
         (:rule :var "{{pool}}_3_visible" :when "(and (> {{pool}}_3_visible 0) (< (abs (- {{pool}}_3_x {{enemy}}_x)) {{hitRadius}}) (< (abs (- {{pool}}_3_y {{enemy}}_y)) {{hitRadius}}))" :expr "0"))
       (:gestures
-        (:on-key :code "{{fireKey}}" :hold-var "key_pool_fire" :val 1 :release-val 0)))
+        (:key :code "{{fireKey}}" :hold-var "{{fireVar}}" :val 1 :release-val 0)))
 
     ;; Composed multi-inheritance Arcade Shooter skill
     (:skill :id "arcade-shooter"
@@ -535,7 +551,7 @@
         (:key       :code "KeyR"           :speak-var "{{speakVar}}" :tone "523.25,659.25")
         (:clickable :target "{{prevTarget}}" :action "step-slide" :delta -1 :count "{{count}}" :var "{{var}}" :tone "392")
         (:clickable :target "{{nextTarget}}" :action "step-slide" :delta  1 :count "{{count}}" :var "{{var}}" :tone "523.25")
-        (:clickable :target "{{dotTarget}}"  :action "goto-slide" :attr "{{dotAttr}}" :count "{{count}}" :var "{{var}}" :tone "440")
+        (:clickable :target "{{dotTarget}}"  :action "goto-slide" :from-attr "{{dotAttr}}" :count "{{count}}" :var "{{var}}" :tone "440")
         (:clickable :target "{{readTarget}}" :speak-var "{{speakVar}}" :tone "523.25,659.25")))
 
     ;; Universal Presentation & Briefing Deck skill (inherits stepped-pager + adds presenter notes toggle)
@@ -556,6 +572,11 @@
     ;; Universal Interactive Hotspot & Equipment Inspector skill (clickable numbered pins, detail card, prev/next stepping, TTS)
     (:skill :id "hotspot-diagram"
       :pins 5
+      :prev-target "#btn-prev-pin"
+      :next-target "#btn-next-pin"
+      :pin-target ".hotspot-pin"
+      :read-target "#btn-read-pin"
+      :reset-target "#btn-reset-pins"
       :hint-default "Select any numbered hotspot to inspect its role and safety details."
       (:controls (:param-hud :off) (:space-play :off))
       (:vars
@@ -566,13 +587,13 @@
         (:key       :code "ArrowLeft"         :step-var "activePin" :delta -1 :hold false :tone "392")
         (:key       :code "ArrowRight"        :step-var "activePin" :delta  1 :hold false :tone "523.25")
         (:key       :code "KeyR"              :speak-var "pinSpeakText" :fallback-var "activeDetail" :tone "523.25,659.25")
-        (:clickable :target "#btn-prev-pin"   :step-var "activePin" :delta -1 :hold false :tone "392")
-        (:clickable :target "#btn-next-pin"   :step-var "activePin" :delta  1 :hold false :tone "523.25")
-        (:clickable :target ".hotspot-pin"    :set-var "activePin"    :from-attr "data-pin"    :tone "523.25")
-        (:clickable :target ".hotspot-pin"    :set-var "activeTitle"  :from-attr "data-title")
-        (:clickable :target ".hotspot-pin"    :set-var "activeDetail" :from-attr "data-detail" :speak-attr "data-title")
-        (:clickable :target "#btn-read-pin"   :speak-var "pinSpeakText" :fallback-var "activeDetail" :tone "523.25,659.25")
-        (:clickable :target "#btn-reset-pins" (:seq (:set-var "activePin" :val 1) (:set-var "activeTitle" :val "Overview") (:set-var "activeDetail" :val "{{hintDefault}}")))))
+        (:clickable :target "{{prevTarget}}"  :step-var "activePin" :delta -1 :hold false :tone "392")
+        (:clickable :target "{{nextTarget}}"  :step-var "activePin" :delta  1 :hold false :tone "523.25")
+        (:clickable :target "{{pinTarget}}"   :set-var "activePin"    :from-attr "data-pin"    :tone "523.25")
+        (:clickable :target "{{pinTarget}}"   :set-var "activeTitle"  :from-attr "data-title")
+        (:clickable :target "{{pinTarget}}"   :set-var "activeDetail" :from-attr "data-detail" :speak-attr "data-title")
+        (:clickable :target "{{readTarget}}"  :speak-var "pinSpeakText" :fallback-var "activeDetail" :tone "523.25,659.25")
+        (:clickable :target "{{resetTarget}}" (:seq (:set-var "activePin" :val 1) (:set-var "activeTitle" :val "Overview") (:set-var "activeDetail" :val "{{hintDefault}}")))))
 
     ;; Universal Branching Decision & Compliance Scenario Quiz skill (locked single-attempt scoring, instant feedback, next/reset, TTS)
     (:skill :id "scenario-quiz"
@@ -660,6 +681,7 @@
       :default-title "Interactive Atlas"
       :default-group "Explore Regions"
       :default-fact "Select any region on the map to inspect its key facts."
+      ;; Non-linear region cycling: explicitly disable universal :arrow-step chrome/PageUp/PageDown so ArrowLeft/ArrowRight stay owned by map-cycle
       (:controls (:param-hud :off) (:space-play :off) (:arrow-step :off) (:num-jump :off))
       (:vars
         (:var :name "mapMode"            :val 0 :min 0 :max 1)
@@ -701,7 +723,7 @@
         (:clickable :target "{{pinTarget}}"    :action "map-select" :region-target "{{regionTarget}}" :pin-target "{{pinTarget}}" :viewport-target "{{viewportTarget}}" :hold false)
         (:clickable :target "#btn-mode-explore" :action "map-mode" :val 0 :region-target "{{regionTarget}}" :pin-target "{{pinTarget}}" :viewport-target "{{viewportTarget}}" :tone "440" :hold false)
         (:clickable :target "#btn-mode-quiz"    :action "map-mode" :val 1 :count "{{quizCount}}" :region-target "{{regionTarget}}" :pin-target "{{pinTarget}}" :viewport-target "{{viewportTarget}}" :tone "523.25" :hold false)
-        (:clickable :target ".map-layer-btn"    :action "map-layer" :attr "data-layer" :region-target "{{regionTarget}}" :pin-target "{{pinTarget}}" :viewport-target "{{viewportTarget}}" :tone "493.88" :hold false)
+        (:clickable :target ".map-layer-btn"    :action "map-layer" :from-attr "data-layer" :region-target "{{regionTarget}}" :pin-target "{{pinTarget}}" :viewport-target "{{viewportTarget}}" :tone "493.88" :hold false)
         (:clickable :target "#btn-map-zoom-in"  :action "map-zoom" :delta 0.35 :viewport-target "{{viewportTarget}}" :tone "587.33" :hold false)
         (:clickable :target "#btn-map-zoom-out" :action "map-zoom" :delta -0.35 :viewport-target "{{viewportTarget}}" :tone "392" :hold false)
         (:clickable :target "#btn-map-zoom-rst" :action "map-zoom" :val 1.0 :viewport-target "{{viewportTarget}}" :tone "440" :hold false)

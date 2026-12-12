@@ -203,8 +203,9 @@
   }
 
   function _readMatchedElementAttr(g, matchedEl) {
-    if (matchedEl && g.attr && typeof matchedEl.hasAttribute === 'function' && matchedEl.hasAttribute(g.attr)) {
-      const rawAttr = matchedEl.getAttribute(g.attr);
+    const attrName = (g && (g.fromAttr || g.attr)) || null;
+    if (matchedEl && attrName && typeof matchedEl.hasAttribute === 'function' && matchedEl.hasAttribute(attrName)) {
+      const rawAttr = matchedEl.getAttribute(attrName);
       return (rawAttr !== '' && !isNaN(Number(rawAttr))) ? Number(rawAttr) : rawAttr;
     }
     return undefined;
