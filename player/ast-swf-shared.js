@@ -811,6 +811,59 @@
     return false;
   }
 
+  function interpolateMorphPath(startD, endD, ratio) {
+    const t = Math.max(0, Math.min(1, Number(ratio || 0) / 65535));
+    if (!endD || t <= 0) return startD || '';
+    if (t >= 1) return endD;
+    const sTok = String(startD || '').trim().split(/\s+/);
+    const eTok = String(endD || '').trim().split(/\s+/);
+    if (sTok.length !== eTok.length) return t < 0.5 ? (startD || '') : endD;
+    const out = new Array(sTok.length);
+    for (let i = 0; i < sTok.length; i++) {
+      const sn = Number(sTok[i]);
+      const en = Number(eTok[i]);
+      if (sTok[i] !== '' && eTok[i] !== '' && Number.isFinite(sn) && Number.isFinite(en)) {
+        out[i] = String(Math.round((sn + (en - sn) * t) * 100) / 100);
+      } else {
+        out[i] = sTok[i];
+      }
+    }
+    return out.join(' ');
+  }
+
+  function _parseCssColorRgba(c) {
+    if (!c || typeof c !== 'string' || c === 'none') return null;
+    if (c[0] === '#' && c.length >= 7) {
+      const r = parseInt(c.slice(1, 3), 16);
+      const g = parseInt(c.slice(3, 5), 16);
+      const b = parseInt(c.slice(5, 7), 16);
+      if (Number.isFinite(r) && Number.isFinite(g) && Number.isFinite(b)) return [r, g, b, 1];
+    }
+    const m = c.match(/^rgba?\(\s*([\d.]+)\s*,\s*([\d.]+)\s*,\s*([\d.]+)(?:\s*,\s*([\d.]+))?\s*\)$/i);
+    if (m) {
+      return [Number(m[1]) || 0, Number(m[2]) || 0, Number(m[3]) || 0, m[4] !== undefined ? Number(m[4]) : 1];
+    }
+    return null;
+  }
+
+  function interpolateMorphColor(c1, c2, ratio) {
+    const t = Math.max(0, Math.min(1, Number(ratio || 0) / 65535));
+    if (t <= 0) return c1 || 'none';
+    if (!c2 || c2 === 'none') return c1 || 'none';
+    if (!c1 || c1 === 'none') return t >= 1 ? c2 : 'none';
+    const p1 = _parseCssColorRgba(c1);
+    const p2 = _parseCssColorRgba(c2);
+    if (!p1 || !p2) return t < 0.5 ? c1 : c2;
+    const r = Math.round(p1[0] + (p2[0] - p1[0]) * t);
+    const g = Math.round(p1[1] + (p2[1] - p1[1]) * t);
+    const b = Math.round(p1[2] + (p2[2] - p1[2]) * t);
+    const a = p1[3] + (p2[3] - p1[3]) * t;
+    if (a >= 0.999) {
+      return `#${((1 << 24) | (r << 16) | (g << 8) | b).toString(16).slice(1)}`;
+    }
+    return `rgba(${r}, ${g}, ${b}, ${Math.round(a * 1000) / 1000})`;
+  }
+
   const shared = {
     SVG_NS,
     nowMs,
@@ -839,6 +892,8 @@
     compileSwfPrimitivesForHitTest,
     testCompiledHitPrims,
     testSvgGeomPoint,
+    interpolateMorphPath,
+    interpolateMorphColor,
   };
 
   global.__AST_SWF_SHARED__ = shared;

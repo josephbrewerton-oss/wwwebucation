@@ -659,7 +659,13 @@
       byDepth.forEach((slot, depth) => {
         const nextItem = nextByDepth.get(depth);
         const nextIsMask = Boolean(nextItem && nextItem.cd && nextItem.cd > depth);
-        if (!nextItem || nextItem.c !== slot.charId || Boolean(slot.clipDepth) !== nextIsMask) {
+        const nextGen = nextItem ? (nextItem.g || 0) : -1;
+        if (
+          !nextItem ||
+          nextItem.c !== slot.charId ||
+          Boolean(slot.clipDepth) !== nextIsMask ||
+          nextGen !== (slot.placementGen || 0)
+        ) {
           if (slot.child && slot.child.parent === parentContainer) {
             parentContainer.removeChild(slot.child);
           }
@@ -679,6 +685,8 @@
 
         if (item.cd && item.cd > depth) {
           let slot = byDepth.get(depth);
+          const nextRatio = item.r || 0;
+          const isMorphMask = Boolean(this.program.mo && this.program.mo[item.c]);
           const matStr = Array.isArray(item.m) && item.m.length === 6
             ? `matrix(${item.m.map(fmtN).join(' ')})`
             : '';
@@ -687,15 +695,31 @@
             const cp = this._doc.createElementNS(SVG_NS, 'clipPath');
             cp.setAttribute('id', maskId);
             cp.setAttribute('data-swf-vm-def', '1');
-            const maskShape = this._buildShapeDisplayObject(item.c);
+            const maskShape = isMorphMask
+              ? this._buildMorphDisplayObject(item.c, nextRatio)
+              : this._buildShapeDisplayObject(item.c);
             if (maskShape && maskShape._svgEl) {
               this._populateClipPathFromSvg(cp, maskShape._svgEl, matStr, true);
             }
             this._defsEl.appendChild(cp);
-            slot = { depth, charId: item.c, clipDepth: item.cd, maskId, maskEl: cp, maskShape, lastMatStr: matStr };
+            slot = {
+              depth,
+              charId: item.c,
+              clipDepth: item.cd,
+              maskId,
+              maskEl: cp,
+              maskShape,
+              lastMatStr: matStr,
+              lastRatio: nextRatio,
+              placementGen: item.g || 0,
+            };
             byDepth.set(depth, slot);
-          } else if (slot && slot.maskEl && slot.lastMatStr !== matStr) {
+          } else if (slot && slot.maskEl && (slot.lastMatStr !== matStr || (isMorphMask && (slot.lastRatio || 0) !== nextRatio))) {
             slot.lastMatStr = matStr;
+            slot.lastRatio = nextRatio;
+            if (isMorphMask && slot.maskShape) {
+              this._updateMorphDisplayObject(slot.maskShape, this.program.mo[item.c], nextRatio);
+            }
             if (typeof slot.maskEl.replaceChildren === 'function') slot.maskEl.replaceChildren();
             else while (slot.maskEl.firstChild) slot.maskEl.removeChild(slot.maskEl.firstChild);
             if (slot.maskShape && slot.maskShape._svgEl) {
@@ -741,7 +765,7 @@
             parentContainer[item.n] = child;
           }
           parentContainer.addChild(child);
-          slot = { depth, charId: item.c, child, lastRatio: item.r || 0 };
+          slot = { depth, charId: item.c, child, lastRatio: item.r || 0, placementGen: item.g || 0 };
           byDepth.set(depth, slot);
         } else if (this.program.mo && this.program.mo[item.c] && slot.lastRatio !== (item.r || 0)) {
           slot.lastRatio = item.r || 0;
