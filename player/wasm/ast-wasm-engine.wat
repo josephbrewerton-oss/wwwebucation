@@ -958,6 +958,16 @@
           br $opLoop
         end
 
+        ;; 0xA1 OP_SCENE_EXT_BIN & 0xA2 OP_EXPR_TABLE: length-framed [payload_len: u32] [bytes...]
+        local.get $op i32.const 161 i32.eq
+        local.get $op i32.const 162 i32.eq
+        i32.or
+        if
+          local.get $cur i32.load align=1 local.set $cnt
+          local.get $cur i32.const 4 i32.add local.get $cnt i32.add local.set $cur
+          br $opLoop
+        end
+
         ;; Unknown opcode: abort scan cleanly
         br $opDone
       end
