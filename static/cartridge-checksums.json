@@ -1,9 +1,9 @@
 {
   "version": "1.0.0",
   "issuer": "St Joseph's Catholic Primary School Curriculum Authority",
-  "generatedAt": "2026-12-12T08:12:46.204Z",
-  "totalCartridges": 89,
-  "masterChecksum": "8d069569e8e16e998efd318025bb84f82cfa7100bb44133fff93d4c9e3ef345c",
+  "generatedAt": "2026-12-12T08:36:47.371Z",
+  "totalCartridges": 90,
+  "masterChecksum": "ed83fbe8bd6462c9a0ef99162046d4529a6267501644f7f04027c46a1861a53e",
   "cartridges": {
     "acid-alkali-titration": {
       "id": "acid-alkali-titration",
@@ -531,6 +531,22 @@
       "tier": "native",
       "authority": "St Joseph's Catholic Primary School Curriculum Authority",
       "seal": "c68e517087d984100c79b65232d51cce7260ef0bea73de81caa08bbc7d9eecab",
+      "certified": true
+    },
+    "lumina-train-showreel": {
+      "id": "lumina-train-showreel",
+      "title": "Lumina Train Showreel",
+      "stage": "STEM",
+      "type": "Sim",
+      "astSha256": "b7e418ab2c26add21ba340f4cc1478f671783befdca1b9662fd313a186a76e0a",
+      "svgSha256": "693028af27aea9bb02ab2d198a47abaf496a244bd19f5aaf73ec9ff1de34b52e",
+      "astbSha256": "ad1f958bc34df24792ee3191f1d418833ff25d66a821cbef4a2b7095ea52bf77",
+      "astbBytes": 17121,
+      "astBytes": 20806,
+      "svgBytes": 22358,
+      "tier": "native",
+      "authority": "St Joseph's Catholic Primary School Curriculum Authority",
+      "seal": "980325356a09624028fca01303cf1b3f2f63368e6795e7c87f6c9d15c1a49eb3",
       "certified": true
     },
     "math-fishing": {

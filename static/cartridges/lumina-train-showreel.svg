@@ -1,0 +1,339 @@
+<svg id="lumina-train-stage" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 480" width="800" height="480" role="img" aria-label="Lumina Train Showreel">
+  <defs>
+    <linearGradient id="sky-grad" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#0b132b"/>
+      <stop offset="65%" stop-color="#1c2541"/>
+      <stop offset="100%" stop-color="#3a506b"/>
+    </linearGradient>
+    <linearGradient id="loco-body" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#0ea5e9"/>
+      <stop offset="100%" stop-color="#2563eb"/>
+    </linearGradient>
+    <clipPath id="stage-clip">
+      <rect x="0" y="0" width="800" height="360"/>
+    </clipPath>
+    <clipPath id="tunnel-bore-clip">
+      <path d="M 304 282 L 304 230 A 38 38 0 0 1 380 230 L 380 282 Z"/>
+    </clipPath>
+  </defs>
+
+  <!-- =======================================================================
+       LAYER 1: SKY & PARALLAX BACKDROP (translated horizontally via routePos)
+       ======================================================================= -->
+  <g id="layer-sky-parallax" clip-path="url(#stage-clip)">
+    <rect x="0" y="0" width="800" height="360" fill="url(#sky-grad)"/>
+    <g id="parallax-far" transform="translate(0, 0)">
+      <path d="M 0 265 L 120 195 L 250 245 L 410 170 L 580 235 L 740 185 L 920 240 L 1120 190 L 1200 265 L 1200 360 L 0 360 Z"
+            fill="#1e293b" opacity="0.72"/>
+      <circle cx="150" cy="78" r="22" fill="#e2e8f0" opacity="0.16"/>
+      <circle cx="680" cy="64" r="14" fill="#93c5fd" opacity="0.22"/>
+    </g>
+    <g id="parallax-mid" transform="translate(0, 0)">
+      <path d="M 0 290 Q 140 242 290 278 T 610 268 T 940 280 T 1280 272 L 1280 360 L 0 360 Z"
+            fill="#0f172a" opacity="0.88"/>
+    </g>
+  </g>
+
+  <!-- =======================================================================
+       LAYER 2: MAINLINE TRACK, SYMMETRICAL SIDING SPUR & TUNNEL BACKDROP
+       ======================================================================= -->
+  <g id="layer-track-main">
+    <rect x="0" y="280" width="800" height="80" fill="#0f172a"/>
+    <path id="tunnel-bore-dark" d="M 304 282 L 304 230 A 38 38 0 0 1 380 230 L 380 282 Z" fill="#020617"/>
+    <line x1="20" y1="282" x2="780" y2="282" stroke="#64748b" stroke-width="4"/>
+    <line x1="20" y1="288" x2="780" y2="288" stroke="#334155" stroke-width="2" stroke-dasharray="10 8"/>
+    <!-- Symmetrical turnout/rejoin siding spur aligned to smoothstep trainY (260 -> 236 -> 260) -->
+    <path id="track-siding-spur"
+          d="M 410 282 C 442 282 454 258 486 258 L 520 258 C 544 258 556 282 586 282"
+          fill="none" stroke="#38bdf8" stroke-width="3" stroke-dasharray="6 4" opacity="0.25"
+          data-pedagogical="siding-spur"
+          data-pedagogical-title="Branch Turnout Spur"
+          data-pedagogical-eq="trainY = 260 - 24 * smoothstep(in) * smoothstep(out)"
+          data-pedagogical-desc="Smooth cubic turnout aligning wheel treads (y+20) onto the y=258 siding rail with zero vertical snap."/>
+  </g>
+
+  <!-- =======================================================================
+       LAYER 3: TRAIN RIG + PRE-ALLOCATED 4-SLOT ZERO-GC STEAM POOL
+       ======================================================================= -->
+  <g id="layer-train-rig" transform="translate(96, 260)"
+     data-pedagogical="train-rig"
+     data-pedagogical-title="Single-Matrix Locomotive Rig"
+     data-pedagogical-eq="T(routePos) = translate(96 + 152*p, trainY)"
+     data-pedagogical-desc="One affine transform moves chassis, wheels, and exhaust anchor in under 0.1 ms with zero heap allocation.">
+
+    <!-- 4-Slot Fixed Steam / Exhaust Pool (zero post-mount DOM creation/removal) -->
+    <g id="steam-pool"
+       data-pedagogical="steam-pool"
+       data-pedagogical-title="4-Slot Fixed Steam Pool"
+       data-pedagogical-eq="s_k = mod(steamClock + 0.25*k, 1.0)"
+       data-pedagogical-desc="Pre-allocated circle slots recycle phase continuously; zero createElement/remove calls at 60 FPS.">
+      <circle id="steam-slot-0" cx="16" cy="-24" r="5" fill="#e2e8f0" opacity="0"/>
+      <circle id="steam-slot-1" cx="16" cy="-24" r="5" fill="#cbd5e1" opacity="0"/>
+      <circle id="steam-slot-2" cx="16" cy="-24" r="5" fill="#94a3b8" opacity="0"/>
+      <circle id="steam-slot-3" cx="16" cy="-24" r="5" fill="#64748b" opacity="0"/>
+    </g>
+
+    <!-- Locomotive Silhouette -->
+    <g id="loco-chassis">
+      <rect x="-36" y="-14" width="68" height="22" rx="4" fill="url(#loco-body)" stroke="#bae6fd" stroke-width="1.5"/>
+      <rect x="-32" y="-26" width="24" height="14" rx="2" fill="#1e3a8a" stroke="#7dd3fc" stroke-width="1.2"/>
+      <rect x="-27" y="-22" width="14" height="7" rx="1" fill="#38bdf8" opacity="0.75"/>
+      <rect x="12" y="-24" width="8" height="11" rx="1.5" fill="#0f172a" stroke="#38bdf8" stroke-width="1"/>
+      <polygon points="32,-4 42,8 32,8" fill="#f59e0b"/>
+      <circle id="loco-headlamp" cx="32" cy="-7" r="3" fill="#fef08a" opacity="0.65"/>
+    </g>
+
+    <!-- Wheel Bogies (driven by routePos -> rotation angle) -->
+    <g id="wheel-rear" transform="translate(-20, 11) rotate(0)">
+      <circle cx="0" cy="0" r="8" fill="#1e293b" stroke="#94a3b8" stroke-width="2"/>
+      <line x1="-6" y1="0" x2="6" y2="0" stroke="#38bdf8" stroke-width="1.5"/>
+    </g>
+    <g id="wheel-front" transform="translate(18, 11) rotate(0)">
+      <circle cx="0" cy="0" r="8" fill="#1e293b" stroke="#94a3b8" stroke-width="2"/>
+      <line x1="-6" y1="0" x2="6" y2="0" stroke="#38bdf8" stroke-width="1.5"/>
+    </g>
+  </g>
+
+  <!-- Negative-Space Tunnel Portal Facade: solid stone catches X-Ray (visibleFill);
+       carved fill-rule="evenodd" arch aperture stays click-through -->
+  <g id="tunnel-portal-foreground" pointer-events="none">
+    <path id="tunnel-portal-aperture" pointer-events="visibleFill" fill-rule="evenodd"
+          fill="#1e293b" stroke="#475569" stroke-width="2"
+          d="M 284 282 L 284 188 Q 342 152 400 188 L 400 282 Z
+             M 304 282 L 304 230 A 38 38 0 0 1 380 230 L 380 282 Z"
+          data-pedagogical="tunnel-portal"
+          data-pedagogical-title="Negative-Space Tunnel Portal"
+          data-pedagogical-eq="fill-rule='evenodd' · 1 compound path"
+          data-pedagogical-desc="Outer viaduct face minus inner arch bore in one DOM node; eliminates mask compositing overdraw."/>
+    <path d="M 304 282 L 304 230 A 38 38 0 0 1 380 230 L 380 282"
+          fill="none" stroke="#94a3b8" stroke-width="2.5"/>
+  </g>
+
+  <!-- =======================================================================
+       LAYER 4: 5-STATION LANDMARKS + INTERACTIVE ROUTE BAR (#station-0..4)
+       ======================================================================= -->
+  <g id="layer-stations">
+    <g id="station-scene-0" transform="translate(96, 282)">
+      <rect x="-18" y="-36" width="36" height="6" rx="2" fill="#38bdf8"/>
+      <line x1="0" y1="-30" x2="0" y2="0" stroke="#64748b" stroke-width="2"/>
+    </g>
+    <g id="station-scene-1" transform="translate(248, 282)">
+      <rect x="-18" y="-36" width="36" height="6" rx="2" fill="#818cf8"/>
+      <line x1="0" y1="-30" x2="0" y2="0" stroke="#64748b" stroke-width="2"/>
+    </g>
+    <g id="station-scene-2" transform="translate(400, 282)">
+      <rect x="-18" y="-36" width="36" height="6" rx="2" fill="#a855f7"/>
+      <line x1="0" y1="-30" x2="0" y2="0" stroke="#64748b" stroke-width="2"/>
+    </g>
+    <g id="station-scene-3" transform="translate(552, 282)">
+      <rect x="-18" y="-36" width="36" height="6" rx="2" fill="#f59e0b"/>
+      <line x1="0" y1="-30" x2="0" y2="0" stroke="#64748b" stroke-width="2"/>
+    </g>
+    <g id="station-scene-4" transform="translate(704, 282)">
+      <rect x="-18" y="-36" width="36" height="6" rx="2" fill="#10b981"/>
+      <line x1="0" y1="-30" x2="0" y2="0" stroke="#64748b" stroke-width="2"/>
+    </g>
+
+    <!-- L·U·M·I·N·A Progressive Acronym Ribbon (clicks on L-U-M-I-N jump directly to stations 0-4) -->
+    <g id="lumina-acronym-ribbon" transform="translate(208, 10)"
+       data-pedagogical="lumina-acronym"
+       data-pedagogical-title="L.U.M.I.N.A. Architecture"
+       data-pedagogical-eq="Lightweight · Universal · Multi-user · Iframe-ready · Nano-assisted · Architecture"
+       data-pedagogical-desc="Each letter lights up progressively as the train crosses its pillar station; click any letter to jump directly.">
+      <rect x="0" y="0" width="384" height="44" rx="8" fill="#020617" fill-opacity="0.82" stroke="#1e293b" stroke-width="1.2"/>
+
+      <g id="lumina-tile-l" class="station-node" data-station="0" transform="translate(18, 6)">
+        <rect id="lumina-bg-l" width="34" height="22" rx="4" fill="#0ea5e9" stroke="#bae6fd" stroke-width="1.2"/>
+        <text x="17" y="15" text-anchor="middle" fill="#f8fafc" font-size="12" font-weight="800">L</text>
+      </g>
+      <g id="lumina-tile-u" class="station-node" data-station="1" transform="translate(80, 6)">
+        <rect id="lumina-bg-u" width="34" height="22" rx="4" fill="#1e293b" stroke="#475569" stroke-width="1.2"/>
+        <text x="17" y="15" text-anchor="middle" fill="#f8fafc" font-size="12" font-weight="800">U</text>
+      </g>
+      <g id="lumina-tile-m" class="station-node" data-station="2" transform="translate(142, 6)">
+        <rect id="lumina-bg-m" width="34" height="22" rx="4" fill="#1e293b" stroke="#475569" stroke-width="1.2"/>
+        <text x="17" y="15" text-anchor="middle" fill="#f8fafc" font-size="12" font-weight="800">M</text>
+      </g>
+      <g id="lumina-tile-i" class="station-node" data-station="3" transform="translate(204, 6)">
+        <rect id="lumina-bg-i" width="34" height="22" rx="4" fill="#1e293b" stroke="#475569" stroke-width="1.2"/>
+        <text x="17" y="15" text-anchor="middle" fill="#f8fafc" font-size="12" font-weight="800">I</text>
+      </g>
+      <g id="lumina-tile-n" class="station-node" data-station="4" transform="translate(266, 6)">
+        <rect id="lumina-bg-n" width="34" height="22" rx="4" fill="#1e293b" stroke="#475569" stroke-width="1.2"/>
+        <text x="17" y="15" text-anchor="middle" fill="#f8fafc" font-size="12" font-weight="800">N</text>
+      </g>
+      <g id="lumina-tile-a" transform="translate(328, 6)">
+        <rect id="lumina-bg-a" width="38" height="22" rx="4" fill="#1e293b" stroke="#38bdf8" stroke-width="1.2"/>
+        <text x="19" y="15" text-anchor="middle" fill="#7dd3fc" font-size="12" font-weight="800">A</text>
+      </g>
+      <text id="lumina-acronym-sub" x="192" y="39" text-anchor="middle" fill="#cbd5e1" font-size="8.5" font-weight="600">
+        LIGHTWEIGHT · UNIVERSAL · MULTI-USER · IFRAME-READY · NANO-ASSISTED · ARCHITECTURE
+      </text>
+    </g>
+
+    <g id="route-bar" transform="translate(0, 326)"
+       data-pedagogical="route-bar"
+       data-pedagogical-title="Non-Linear L.U.M.I.N.A. Route Bar"
+       data-pedagogical-eq=":from-attr 'data-station' -> routePos = activeStation"
+       data-pedagogical-desc="Every layer is a pure function of state, allowing instant jump to any pillar station without replaying prior legs.">
+      <line x1="96" y1="0" x2="704" y2="0" stroke="#334155" stroke-width="4" stroke-linecap="round"/>
+      <line id="route-progress-fill" x1="96" y1="0" x2="96" y2="0" stroke="#38bdf8" stroke-width="4" stroke-linecap="round"/>
+
+      <g id="station-0" class="station-node" data-station="0" transform="translate(96, 0)">
+        <circle id="station-dot-0" r="11" fill="#0ea5e9" stroke="#f8fafc" stroke-width="2"/>
+        <text y="4" text-anchor="middle" fill="#f8fafc" font-size="10" font-weight="800">L</text>
+        <text y="24" text-anchor="middle" fill="#cbd5e1" font-size="9">Lightweight</text>
+      </g>
+      <g id="station-1" class="station-node" data-station="1" transform="translate(248, 0)">
+        <circle id="station-dot-1" r="11" fill="#1e293b" stroke="#64748b" stroke-width="2"/>
+        <text y="4" text-anchor="middle" fill="#f8fafc" font-size="10" font-weight="800">U</text>
+        <text y="24" text-anchor="middle" fill="#cbd5e1" font-size="9">Universal</text>
+      </g>
+      <g id="station-2" class="station-node" data-station="2" transform="translate(400, 0)">
+        <circle id="station-dot-2" r="11" fill="#1e293b" stroke="#64748b" stroke-width="2"/>
+        <text y="4" text-anchor="middle" fill="#f8fafc" font-size="10" font-weight="800">M</text>
+        <text y="24" text-anchor="middle" fill="#cbd5e1" font-size="9">Multi-user</text>
+      </g>
+      <g id="station-3" class="station-node" data-station="3" transform="translate(552, 0)">
+        <circle id="station-dot-3" r="11" fill="#1e293b" stroke="#64748b" stroke-width="2"/>
+        <text y="4" text-anchor="middle" fill="#f8fafc" font-size="10" font-weight="800">I</text>
+        <text y="24" text-anchor="middle" fill="#cbd5e1" font-size="9">Iframe-ready</text>
+      </g>
+      <g id="station-4" class="station-node" data-station="4" transform="translate(704, 0)">
+        <circle id="station-dot-4" r="11" fill="#1e293b" stroke="#64748b" stroke-width="2"/>
+        <text y="4" text-anchor="middle" fill="#f8fafc" font-size="10" font-weight="800">N</text>
+        <text y="24" text-anchor="middle" fill="#cbd5e1" font-size="9">Nano-assisted</text>
+      </g>
+    </g>
+  </g>
+
+  <!-- =======================================================================
+       LAYER 5: DORMANT BRANCH OVERLAYS (display="none" until activated)
+       ======================================================================= -->
+  <g id="layer-branches">
+    <g id="branch-xray-blueprint" display="none"
+       data-pedagogical="branch-xray"
+       data-pedagogical-title="L — Lightweight Branch Layer"
+       data-pedagogical-eq="display = (activeStation=0 &amp;&amp; branchMode=1)"
+       data-pedagogical-desc="Pre-mounted SVG branch revealed declaratively by :bindings; returns to display='none' on simreset.">
+      <rect x="24" y="64" width="276" height="72" rx="8" fill="#0f172a" fill-opacity="0.92" stroke="#38bdf8" stroke-width="1.5"/>
+      <text x="38" y="86" fill="#7dd3fc" font-size="11" font-weight="700">L · LIGHTWEIGHT ARCHITECTURE</text>
+      <text x="38" y="104" fill="#e2e8f0" font-size="10">Decoupled .svg geometry + .astb bytecode</text>
+      <text x="38" y="121" fill="#94a3b8" font-size="9">0 post-mount DOM allocs · 4-slot steam pool</text>
+    </g>
+
+    <g id="branch-universal-viaduct" display="none"
+       data-pedagogical="branch-universal"
+       data-pedagogical-title="U — Universal Vector &amp; Audio Core"
+       data-pedagogical-eq="display = (activeStation=1 &amp;&amp; branchMode=1)"
+       data-pedagogical-desc="Pure W3C SVG + procedural Web Audio + zero CDN dependencies for offline, rural, and air-gapped classrooms.">
+      <rect x="148" y="64" width="286" height="72" rx="8" fill="#1e1b4b" fill-opacity="0.92" stroke="#818cf8" stroke-width="1.5"/>
+      <text x="164" y="86" fill="#c7d2fe" font-size="11" font-weight="700">U · UNIVERSAL RUNTIME</text>
+      <text x="164" y="104" fill="#e2e8f0" font-size="10">100% W3C SVG + procedural Web Audio · 0 CDNs</text>
+      <text x="164" y="121" fill="#a5b4fc" font-size="9">Offline &amp; air-gap ready · evenodd compound portal</text>
+    </g>
+
+    <g id="branch-multi-user" display="none"
+       data-pedagogical="branch-multi-user"
+       data-pedagogical-title="M — Multi-User Shared Dispatch"
+       data-pedagogical-eq="display = (activeStation=2 &amp;&amp; branchMode=1)"
+       data-pedagogical-desc="Separates shared world state (routePos, branchMode) via StateHex/WebRTC from per-user X-Ray and ink.">
+      <rect x="256" y="64" width="288" height="72" rx="8" fill="#1e1b4b" fill-opacity="0.92" stroke="#a855f7" stroke-width="1.5"/>
+      <text x="272" y="86" fill="#d8b4fe" font-size="11" font-weight="700">M · MULTI-USER SHARED DISPATCH</text>
+      <text x="272" y="104" fill="#e2e8f0" font-size="10">Shared routePos &amp; siding branch via StateHex</text>
+      <text x="272" y="121" fill="#c4b5fd" font-size="9">Local X-Ray, camera &amp; smartboard ink stay private</text>
+    </g>
+
+    <g id="branch-host-bridge" display="none"
+       data-pedagogical="branch-bridge"
+       data-pedagogical-title="I — Iframe-Ready Signal Bridge"
+       data-pedagogical-eq="display = (activeStation=3 &amp;&amp; branchMode=1)"
+       data-pedagogical-desc="Demonstrates allowlisted SITE_DIRECTIVE + postMessage host integration for LMS embeds, BSL, and ink.">
+      <rect x="488" y="64" width="288" height="72" rx="8" fill="#1c1917" fill-opacity="0.92" stroke="#f59e0b" stroke-width="1.5"/>
+      <text x="504" y="86" fill="#fcd34d" font-size="11" font-weight="700">I · IFRAME-READY SIGNAL BRIDGE</text>
+      <text x="504" y="104" fill="#e2e8f0" font-size="10">Allowlisted SITE_DIRECTIVE + postMessage bus</text>
+      <text x="504" y="121" fill="#fde68a" font-size="9">Drop-in LMS iframe · BSL avatar · Ink safe</text>
+    </g>
+
+    <g id="branch-ai-siding" display="none"
+       data-pedagogical="branch-ai"
+       data-pedagogical-title="N · A — Nano-Assisted Architecture"
+       data-pedagogical-eq="display = (activeStation=4 &amp;&amp; branchMode=1)"
+       data-pedagogical-desc="Pure declarative S-expressions let on-device Gemini Nano synthesize reversible rules and bindings cleanly.">
+      <rect x="488" y="64" width="288" height="72" rx="8" fill="#064e3b" fill-opacity="0.92" stroke="#10b981" stroke-width="1.5"/>
+      <text x="504" y="86" fill="#6ee7b7" font-size="11" font-weight="700">N · A — NANO-ASSISTED ARCHITECTURE</text>
+      <text x="504" y="104" fill="#e2e8f0" font-size="10">On-device Gemini Nano pure-AST rule synthesis</text>
+      <text x="504" y="121" fill="#a7f3d0" font-size="9">Zero inline JS · instant reversible simreset</text>
+    </g>
+  </g>
+
+  <!-- =======================================================================
+       LAYER 6: HUD, LIVE FOOTPRINT TELEMETRY & DIRECT CONTROLS
+       ======================================================================= -->
+  <g id="layer-hud-controls" transform="translate(0, 368)">
+    <rect x="0" y="0" width="800" height="112" fill="#020617" stroke="#1e293b" stroke-width="1"/>
+
+    <!-- Station Readout & Mode Pill -->
+    <text id="hud-station-title" x="24" y="22" fill="#f8fafc" font-size="13" font-weight="700">L · Lightweight — Departure Yard (.svg + .astb Core)</text>
+    <rect id="hud-mode-bg" x="626" y="7" width="150" height="22" rx="4" fill="#0c4a6e" stroke="#38bdf8" stroke-width="1"/>
+    <text id="hud-mode-text" x="701" y="22" text-anchor="middle" fill="#e0f2fe" font-size="10" font-weight="700">AUTO-GUIDE</text>
+
+    <!-- Live State & Zero-GC Footprint Telemetry Strip -->
+    <g id="hud-xray-strip" transform="translate(24, 32)"
+       data-pedagogical="telemetry-strip"
+       data-pedagogical-title="Live Bytecode State &amp; Footprint"
+       data-pedagogical-eq="0 post-mount DOM allocs · .astb + .svg (9.6 KB gz)"
+       data-pedagogical-desc="Bound directly to engine vars via textContent; updates in place without layout reflow.">
+      <text id="hud-state-readout" x="0" y="10" fill="#94a3b8" font-family="monospace" font-size="9.5">
+        pos=0.00 · thr=+0.55 · br=0 · dwell=on · 0 DOM allocs · 9.6 KB gz
+      </text>
+    </g>
+
+    <!-- Draggable Throttle Slider (relative drag; bindings own transform) -->
+    <text x="24" y="62" fill="#94a3b8" font-size="10" font-weight="600">THROTTLE</text>
+    <text id="hud-throttle-val" x="244" y="62" text-anchor="end" fill="#7dd3fc" font-size="10" font-weight="700">+0.55</text>
+    <g id="throttle-track" transform="translate(24, 76)">
+      <rect x="0" y="-4" width="220" height="8" rx="4" fill="#1e293b" stroke="#334155"/>
+      <line x1="110" y1="-8" x2="110" y2="8" stroke="#64748b" stroke-width="1.5"/>
+      <!-- 1-Click Neutral / Stop Detent -->
+      <rect id="throttle-zero-hit" x="102" y="-12" width="16" height="24" rx="3" fill="transparent" pointer-events="all"/>
+      <g id="ctrl-throttle-knob" transform="translate(170.5, 0)">
+        <rect x="-10" y="-12" width="20" height="24" rx="4" fill="#38bdf8" stroke="#f8fafc" stroke-width="1.5"/>
+      </g>
+    </g>
+
+    <!-- Action Controls Row -->
+    <g id="btn-prev-station" transform="translate(262, 58)">
+      <rect width="58" height="32" rx="6" fill="#1e293b" stroke="#475569"/>
+      <text x="29" y="20" text-anchor="middle" fill="#f8fafc" font-size="10.5" font-weight="600">Prev</text>
+    </g>
+    <g id="btn-next-station" transform="translate(326, 58)">
+      <rect width="58" height="32" rx="6" fill="#1e293b" stroke="#475569"/>
+      <text x="29" y="20" text-anchor="middle" fill="#f8fafc" font-size="10.5" font-weight="600">Next</text>
+    </g>
+    <g id="btn-auto-guide" transform="translate(390, 58)">
+      <rect id="btn-auto-bg" width="76" height="32" rx="6" fill="#0c4a6e" stroke="#38bdf8"/>
+      <text x="38" y="20" text-anchor="middle" fill="#f8fafc" font-size="10.5" font-weight="600">Auto (G)</text>
+    </g>
+    <g id="btn-dwell-toggle" transform="translate(472, 58)">
+      <rect id="btn-dwell-bg" width="76" height="32" rx="6" fill="#1e3a8a" stroke="#60a5fa"/>
+      <text id="btn-dwell-text" x="38" y="20" text-anchor="middle" fill="#f8fafc" font-size="10.5" font-weight="600">Dwell: On</text>
+    </g>
+    <g id="btn-branch-toggle" transform="translate(554, 58)">
+      <rect id="btn-branch-bg" width="80" height="32" rx="6" fill="#1e293b" stroke="#a855f7"/>
+      <text id="btn-branch-text" x="40" y="20" text-anchor="middle" fill="#f8fafc" font-size="10.5" font-weight="600">Branch: Off</text>
+    </g>
+    <g id="btn-whistle" transform="translate(640, 58)"
+       data-pedagogical="whistle-btn"
+       data-pedagogical-title="Procedural Web Audio Whistle"
+       data-pedagogical-eq=":tone '587.33,739.99,880' · 0 KB audio assets"
+       data-pedagogical-desc="Synthesizes a three-note whistle chord directly in Web Audio with zero external audio downloads.">
+      <rect width="74" height="32" rx="6" fill="#422006" stroke="#f59e0b"/>
+      <text x="37" y="20" text-anchor="middle" fill="#fef3c7" font-size="10.5" font-weight="600">Horn (H)</text>
+    </g>
+    <g id="btn-sim-reset" transform="translate(720, 58)">
+      <rect width="58" height="32" rx="6" fill="#3f1d2e" stroke="#f43f5e"/>
+      <text x="29" y="20" text-anchor="middle" fill="#ffe4e6" font-size="10.5" font-weight="600">Reset</text>
+    </g>
+  </g>
+</svg>

@@ -1267,6 +1267,26 @@ export const PRESET_OPTIONS: ScenePresetOption[] = [
     "checkpointCount": 4
   },
   {
+    "id": "lumina-train-showreel",
+    "base": "lumina-train-showreel",
+    "type": "Sim",
+    "kind": "lab",
+    "isPlayableScene": true,
+    "has3D": false,
+    "label": "Lumina Train Showreel",
+    "stage": "STEM",
+    "oakId": "OAK-KS3-COM-TRAINSHW",
+    "oakUnit": "ks3-computing-lumina-train-showreel",
+    "subject": "Computing",
+    "isCore": true,
+    "featured": false,
+    "tier": "core",
+    "mount": "/curriculum/science/lumina-train-showreel",
+    "section": "Natural Sciences & Physics",
+    "hasCheckpoints": true,
+    "checkpointCount": 2
+  },
+  {
     "id": "oak-data-algorithms-sequencing",
     "base": "oak-data-algorithms-sequencing",
     "type": "App",

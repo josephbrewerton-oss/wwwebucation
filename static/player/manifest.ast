@@ -3,7 +3,7 @@
 ;; Zero-Alloc Linear WASM Registry
 (:manifest
   :registry "Cartridge Bytecode Registry"
-  :count 89
+  :count 90
   (:cartridges (
     (:cartridge
       :id "acid-alkali-titration"
@@ -267,6 +267,14 @@
       :stage "CATHOLIC LIFE"
       :oak-id "OAK-KS3-RE-007"
       :bytecode "bytecode/liturgy-of-the-hours.astb")
+
+    (:cartridge
+      :id "lumina-train-showreel"
+      :type "Sim"
+      :title "Lumina Train Showreel"
+      :stage "STEM"
+      :oak-id "OAK-KS3-COM-TRAINSHW"
+      :bytecode "bytecode/lumina-train-showreel.astb")
 
     (:cartridge
       :id "math-fishing"
