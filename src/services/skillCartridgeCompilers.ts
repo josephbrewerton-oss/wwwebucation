@@ -25,6 +25,11 @@ import {
   type ByoSvgInspectionResult,
   type FramedCustomSvgResult,
 } from './interactiveMapCompiler';
+import {
+  generateR2Points,
+  packNonOverlappingBoxes,
+  packCrosswordMultiStart,
+} from '../utils/appliedMathPacker';
 
 export {
   compileInteractiveMapCartridge,
@@ -243,13 +248,27 @@ export interface CrosswordLayoutResult {
   clues: PlacedCrosswordClue[];
 }
 
-export function layoutCrosswordGrid(rawWords: CrosswordWordInput[]): CrosswordLayoutResult {
+export interface CrosswordLayoutOptions {
+  /** Optional soft cap (defaults to unbounded — up to 500 words for safety) */
+  maxWords?: number;
+  /** Optional bounding span preference (unbounded by default) */
+  maxGridSpan?: number;
+}
+
+export function layoutCrosswordGrid(
+  rawWords: CrosswordWordInput[],
+  options?: CrosswordLayoutOptions
+): CrosswordLayoutResult {
+  const maxWords =
+    typeof options?.maxWords === 'number' && options.maxWords > 0
+      ? Math.max(2, Math.trunc(options.maxWords))
+      : 500;
   const seen = new Set<string>();
   const cleaned: Array<{ word: string; clue: string }> = [];
   for (const item of rawWords || []) {
     const w = String(item?.word || '').toUpperCase().replace(/[^A-Z]/g, '');
     const clue = String(item?.clue || '').trim();
-    if (w.length < 2 || w.length > 12 || !clue || seen.has(w)) continue;
+    if (w.length < 2 || w.length > 48 || !clue || seen.has(w)) continue;
     seen.add(w);
     cleaned.push({ word: w, clue });
   }
@@ -263,156 +282,33 @@ export function layoutCrosswordGrid(rawWords: CrosswordWordInput[]): CrosswordLa
     );
   }
 
-  // Sort longest first for dense interlocking placement
-  const ordered = cleaned.slice(0, 12).sort((a, b) => b.word.length - a.word.length);
+  const optionalSpanCap =
+    typeof options?.maxGridSpan === 'number' && options.maxGridSpan > 0
+      ? Math.trunc(options.maxGridSpan)
+      : Infinity;
 
-  const GRID_N = 25;
-  const board: string[][] = Array.from({ length: GRID_N }, () => Array(GRID_N).fill(''));
-  const placed: Array<{ word: string; clue: string; row: number; col: number; dir: 'across' | 'down' }> = [];
+  // Multi-start integer-hashed constraint packer (zero string allocations in inner loop)
+  const packed = packCrosswordMultiStart(cleaned.slice(0, maxWords), optionalSpanCap);
+  const rows = packed.rows;
+  const cols = packed.cols;
+  const normalized = packed.placed;
 
-  const inBounds = (r: number, c: number) => r >= 0 && r < GRID_N && c >= 0 && c < GRID_N;
-
-  const canPlace = (word: string, row: number, col: number, dir: 'across' | 'down'): number => {
-    const dr = dir === 'down' ? 1 : 0;
-    const dc = dir === 'across' ? 1 : 0;
-    const endR = row + dr * (word.length - 1);
-    const endC = col + dc * (word.length - 1);
-    if (!inBounds(row, col) || !inBounds(endR, endC)) return -1;
-
-    // Must not directly touch an existing letter before start or after end
-    const beforeR = row - dr;
-    const beforeC = col - dc;
-    if (inBounds(beforeR, beforeC) && board[beforeR][beforeC]) return -1;
-    const afterR = endR + dr;
-    const afterC = endC + dc;
-    if (inBounds(afterR, afterC) && board[afterR][afterC]) return -1;
-
-    let intersections = 0;
-    for (let i = 0; i < word.length; i++) {
-      const r = row + dr * i;
-      const c = col + dc * i;
-      const ch = word[i];
-      const existing = board[r][c];
-      if (existing) {
-        if (existing !== ch) return -1;
-        // Ensure we aren't running parallel over another word in the same direction
-        intersections++;
-      } else {
-        // Side-touch check perpendicular to placement direction
-        const s1r = r + dc;
-        const s1c = c + dr;
-        const s2r = r - dc;
-        const s2c = c - dr;
-        if (inBounds(s1r, s1c) && board[s1r][s1c]) return -1;
-        if (inBounds(s2r, s2c) && board[s2r][s2c]) return -1;
-      }
-    }
-    return intersections;
-  };
-
-  const commit = (word: string, clue: string, row: number, col: number, dir: 'across' | 'down') => {
-    const dr = dir === 'down' ? 1 : 0;
-    const dc = dir === 'across' ? 1 : 0;
-    for (let i = 0; i < word.length; i++) {
-      board[row + dr * i][col + dc * i] = word[i];
-    }
-    placed.push({ word, clue, row, col, dir });
-  };
-
-  // Place first word centered horizontally
-  const first = ordered[0];
-  const midR = Math.floor(GRID_N / 2);
-  const startC = Math.max(1, Math.floor((GRID_N - first.word.length) / 2));
-  commit(first.word, first.clue, midR, startC, 'across');
-
-  const getBounds = () => {
-    let minR = GRID_N, maxR = 0, minC = GRID_N, maxC = 0;
-    for (let r = 0; r < GRID_N; r++) {
-      for (let c = 0; c < GRID_N; c++) {
-        if (board[r][c]) {
-          if (r < minR) minR = r;
-          if (r > maxR) maxR = r;
-          if (c < minC) minC = c;
-          if (c > maxC) maxC = c;
-        }
-      }
-    }
-    return { minR, maxR, minC, maxC };
-  };
-
-  // Place subsequent words by maximizing intersections and minimizing bounding-box area
-  for (let idx = 1; idx < ordered.length; idx++) {
-    const { word, clue } = ordered[idx];
-    const b = getBounds();
-    let best: { row: number; col: number; dir: 'across' | 'down'; score: number } | null = null;
-
-    for (let r = 0; r < GRID_N; r++) {
-      for (let c = 0; c < GRID_N; c++) {
-        const cell = board[r][c];
-        if (!cell) continue;
-        for (let k = 0; k < word.length; k++) {
-          if (word[k] !== cell) continue;
-          for (const dir of ['across', 'down'] as const) {
-            const sr = dir === 'down' ? r - k : r;
-            const sc = dir === 'across' ? c - k : c;
-            const hits = canPlace(word, sr, sc, dir);
-            if (hits <= 0) continue;
-            const er = dir === 'down' ? sr + word.length - 1 : sr;
-            const ec = dir === 'across' ? sc + word.length - 1 : sc;
-            const nMinR = Math.min(b.minR, sr);
-            const nMaxR = Math.max(b.maxR, er);
-            const nMinC = Math.min(b.minC, sc);
-            const nMaxC = Math.max(b.maxC, ec);
-            const spanR = nMaxR - nMinR + 1;
-            const spanC = nMaxC - nMinC + 1;
-            if (spanR > 13 || spanC > 13) continue;
-            const score = hits * 120 - (spanR * spanC) - Math.abs(spanR - spanC) * 4;
-            if (!best || score > best.score) {
-              best = { row: sr, col: sc, dir, score };
-            }
-          }
-        }
-      }
-    }
-
-    if (best) {
-      commit(word, clue, best.row, best.col, best.dir);
-    } else {
-      // Fallback: place neatly below bounding box with a 1-row buffer so no word is lost
-      const fallbackR = Math.min(GRID_N - 2, b.maxR + 2);
-      const fallbackC = Math.max(1, b.minC);
-      if (canPlace(word, fallbackR, fallbackC, 'across') >= 0) {
-        commit(word, clue, fallbackR, fallbackC, 'across');
-      }
-    }
+  // Standard row-major clue numbering via O(N) start-position index
+  const cellKey = (r: number, c: number) => `${r},${c}`;
+  const startPositions = new Map<string, { r: number; c: number }>();
+  for (const p of normalized) {
+    const k = cellKey(p.row, p.col);
+    if (!startPositions.has(k)) startPositions.set(k, { r: p.row, c: p.col });
   }
-
-  // Normalize coordinates to (0, 0)
-  const finalB = getBounds();
-  const rows = Math.max(1, finalB.maxR - finalB.minR + 1);
-  const cols = Math.max(1, finalB.maxC - finalB.minC + 1);
-
-  const normalized = placed.map(p => ({
-    ...p,
-    row: p.row - finalB.minR,
-    col: p.col - finalB.minC,
-  }));
-
-  // Standard row-major clue numbering
+  const sortedStarts = Array.from(startPositions.entries()).sort((a, b) =>
+    a[1].r !== b[1].r ? a[1].r - b[1].r : a[1].c - b[1].c
+  );
   const starts = new Map<string, number>();
-  let nextNum = 1;
-  for (let r = 0; r < rows; r++) {
-    for (let c = 0; c < cols; c++) {
-      const hasStart = normalized.some(p => p.row === r && p.col === c);
-      if (hasStart) {
-        starts.set(`${r},${c}`, nextNum++);
-      }
-    }
-  }
+  sortedStarts.forEach(([k], idx) => starts.set(k, idx + 1));
 
   const clues: PlacedCrosswordClue[] = normalized
     .map(p => ({
-      num: starts.get(`${p.row},${p.col}`) || 1,
+      num: starts.get(cellKey(p.row, p.col)) || 1,
       dir: p.dir,
       row: p.row,
       col: p.col,
@@ -422,6 +318,102 @@ export function layoutCrosswordGrid(rawWords: CrosswordWordInput[]): CrosswordLa
     .sort((a, b) => (a.dir === b.dir ? a.num - b.num : a.dir === 'across' ? -1 : 1));
 
   return { cols, rows, clues };
+}
+
+/**
+ * Parses plain teacher notes (`WORD: Clue`, `WORD - Clue`, or `WORD, Clue`) into CrosswordWordInput[].
+ */
+export function parseQuickCrosswordLines(rawText: string): CrosswordWordInput[] {
+  const out: CrosswordWordInput[] = [];
+  const seen = new Set<string>();
+  const lines = String(rawText || '').split(/\r?\n/);
+  for (const raw of lines) {
+    const line = raw.replace(/^[-*•\d.)\s]+/, '').trim();
+    if (!line) continue;
+    const match = line.match(/^([A-Za-z][A-Za-z\s-]{1,52}?)\s*(?::|—|–|->|=>|-|,|\|)\s*(.+)$/);
+    if (!match) continue;
+    const word = match[1].toUpperCase().replace(/[^A-Z]/g, '');
+    const clue = match[2].trim();
+    if (word.length < 2 || word.length > 48 || !clue || seen.has(word)) continue;
+    seen.add(word);
+    out.push({ word, clue });
+  }
+  return out;
+}
+
+/**
+ * Parses plain quiz lines (`Question | Correct Answer | Wrong 1 | Wrong 2 | Wrong 3`) into ScenarioQuestionInput[].
+ */
+export function parseQuickQuizLines(rawText: string): ScenarioQuestionInput[] {
+  const out: ScenarioQuestionInput[] = [];
+  const lines = String(rawText || '').split(/\r?\n/);
+  for (const raw of lines) {
+    const line = raw.trim();
+    if (!line || line.startsWith('#')) continue;
+    const parts = line.split('|').map((p) => p.trim()).filter(Boolean);
+    if (parts.length < 3) continue;
+    const situation = parts[0];
+    const correctLabel = parts[1];
+    const wrongs = parts.slice(2, 4);
+    const rawOptions = [
+      { label: correctLabel, correct: true, feedback: `Correct — ${correctLabel}.` },
+      ...wrongs.map((w) => ({ label: w, correct: false, feedback: `Not quite — review: ${correctLabel}.` })),
+    ];
+    const shift = (out.length + situation.length) % rawOptions.length;
+    const options = rawOptions.map((_, i) => rawOptions[(i + shift) % rawOptions.length]);
+    out.push({ situation, options });
+  }
+  return out.slice(0, 12);
+}
+
+/**
+ * Parses plain matching lines (`Category: Item 1, Item 2` or `Item -> Category`) into DragMatch zones & items.
+ */
+export function parseQuickMatchLines(rawText: string): {
+  zones: DragMatchZoneInput[];
+  items: DragMatchItemInput[];
+} {
+  const groupMap = new Map<string, string[]>();
+  const lines = String(rawText || '').split(/\r?\n/);
+  for (const raw of lines) {
+    const line = raw.trim();
+    if (!line || line.startsWith('#')) continue;
+    const arrow = line.match(/^(.+?)\s*(?:->|=>|\|)\s*(.+)$/);
+    if (arrow) {
+      const item = arrow[1].trim();
+      const group = arrow[2].trim();
+      if (item && group) {
+        if (!groupMap.has(group)) groupMap.set(group, []);
+        groupMap.get(group)!.push(item);
+      }
+      continue;
+    }
+    const colon = line.match(/^([^:]{2,36}):\s*(.+)$/);
+    if (colon) {
+      const group = colon[1].trim();
+      const items = colon[2].split(/[,;]+/).map((s) => s.trim()).filter(Boolean);
+      if (group && items.length > 0) {
+        if (!groupMap.has(group)) groupMap.set(group, []);
+        groupMap.get(group)!.push(...items);
+      }
+    }
+  }
+
+  const zones: DragMatchZoneInput[] = [];
+  const items: DragMatchItemInput[] = [];
+  let idx = 0;
+  for (const [label, list] of groupMap.entries()) {
+    if (zones.length >= 4) break;
+    const gid = `grp-${idx + 1}`;
+    const color = PALETTE[idx % PALETTE.length];
+    zones.push({ id: gid, label, accept: gid, color });
+    for (const itemLabel of list) {
+      if (items.length >= 12) break;
+      items.push({ label: itemLabel, group: gid, color });
+    }
+    idx++;
+  }
+  return { zones, items };
 }
 
 function buildQwertyKeysSvg(): string {
@@ -452,15 +444,25 @@ export function compileCrosswordCartridge(spec: CrosswordCartridgeSpec): Compile
   const stage = (spec.stage || 'KS3 CURRICULUM').trim().toUpperCase().slice(0, 32);
   const layout = layoutCrosswordGrid(spec.words);
 
-  // Fit cleanly inside left panel (x: 16..356, y: 64..346 -> 340 x 282)
+  // Decoupled World-Space vs. Human Viewing Window:
+  // Never crush cells down to unreadable 8px dots!
+  // Small puzzles fit naturally at 22–34px; larger puzzles keep crisp 26px world cells
+  // inside the clipped (16, 58, 340, 290) viewport with auto-focus camera pan & zoom!
+  const viewX = 16;
+  const viewY = 58;
+  const viewW = 340;
+  const viewH = 290;
   const gap = 2;
-  const maxCellW = Math.floor((332 - (layout.cols - 1) * gap) / Math.max(1, layout.cols));
-  const maxCellH = Math.floor((278 - (layout.rows - 1) * gap) / Math.max(1, layout.rows));
-  const cellSize = Math.max(18, Math.min(34, maxCellW, maxCellH));
+  const fitCellW = Math.floor((viewW - 16 - (layout.cols - 1) * gap) / Math.max(1, layout.cols));
+  const fitCellH = Math.floor((viewH - 16 - (layout.rows - 1) * gap) / Math.max(1, layout.rows));
+  const naturalFit = Math.min(34, fitCellW, fitCellH);
+  const needsCamera = naturalFit < 22;
+  const cellSize = needsCamera ? 26 : Math.max(22, naturalFit);
+  const cellRx = Math.max(3, Math.min(5, Math.floor(cellSize * 0.16)));
   const totalW = layout.cols * cellSize + (layout.cols - 1) * gap;
   const totalH = layout.rows * cellSize + (layout.rows - 1) * gap;
-  const gridX = Math.round(16 + (340 - totalW) * 0.5);
-  const gridY = Math.round(62 + (284 - totalH) * 0.5);
+  const gridX = needsCamera ? viewX + 10 : Math.round(viewX + (viewW - totalW) * 0.5);
+  const gridY = needsCamera ? viewY + 10 : Math.round(viewY + (viewH - totalH) * 0.5);
 
   const clueLines = layout.clues
     .map(
@@ -487,8 +489,12 @@ export function compileCrosswordCartridge(spec: CrosswordCartridgeSpec): Compile
     :cell-size ${cellSize}
     :x ${gridX}
     :y ${gridY}
+    :view-x ${viewX}
+    :view-y ${viewY}
+    :view-w ${viewW}
+    :view-h ${viewH}
     :gap ${gap}
-    :rx 4
+    :rx ${cellRx}
 ${clueLines})
 
   (:bindings
@@ -572,7 +578,7 @@ ${buildQwertyKeysSvg()}
     kind: 'crossword',
     astText,
     svgText,
-    stats: `${layout.clues.length} interlocking words • ${layout.cols}×${layout.rows} grid`,
+    stats: `${layout.clues.length} words • ${layout.cols}×${layout.rows} grid • ${needsCamera ? `Auto-Focus Camera (${cellSize}px cells)` : `Full View (${cellSize}px cells)`}`,
   };
 }
 
@@ -632,31 +638,34 @@ export function compileDragMatchCartridge(spec: DragMatchCartridgeSpec): Compile
   let itemH = 28;
 
   if (hasCustomSvg && customFramed) {
-    // Label-on-Diagram BYO-SVG layout: framed diagram + positioned translucent drop zones
+    // Label-on-Diagram BYO-SVG layout: framed diagram + R2-seeded, zero-overlap drop zones
     const zCount = Math.max(1, Math.min(6, zones.length));
-    const defaultDiagramCoords = [
-      { x: 146, y: 118 },
-      { x: 400, y: 118 },
-      { x: 654, y: 118 },
-      { x: 146, y: 232 },
-      { x: 400, y: 232 },
-      { x: 654, y: 232 },
-    ];
+    const r2Seeds = generateR2Points(zCount, { minX: 112, minY: 100, maxX: 688, maxY: 256 });
     itemW = 148;
     itemH = 26;
     zoneDecorSvg.push(
       `  <rect x="18" y="58" width="764" height="240" rx="10" fill="#0b1526" stroke="#1e293b" stroke-width="1.3"/>`,
       customFramed.framedGroupSvg
     );
-    zones.slice(0, zCount).forEach((z, idx) => {
-      const def = defaultDiagramCoords[idx % defaultDiagramCoords.length];
-      const zW = Math.max(110, Math.min(240, Math.round(z.w || (isBucket ? 168 : 156))));
-      const zH = Math.max(36, Math.min(110, Math.round(z.h || (isBucket ? 66 : 40))));
-      // Treat z.x/z.y as zone center when supplied by click-to-place UI, clamped safely inside stage
-      const cx = typeof z.x === 'number' && Number.isFinite(z.x) ? z.x : def.x;
-      const cy = typeof z.y === 'number' && Number.isFinite(z.y) ? z.y : def.y;
-      const zx = Math.round(Math.max(24, Math.min(776 - zW, cx - zW * 0.5)));
-      const zy = Math.round(Math.max(64, Math.min(292 - zH, cy - zH * 0.5)));
+    const zoneSlice = zones.slice(0, zCount);
+    const packedZones = packNonOverlappingBoxes(
+      zoneSlice.map((z, idx) => {
+        const seed = r2Seeds[idx];
+        const zW = Math.max(110, Math.min(240, Math.round(z.w || (isBucket ? 168 : 156))));
+        const zH = Math.max(36, Math.min(110, Math.round(z.h || (isBucket ? 66 : 40))));
+        const cx = typeof z.x === 'number' && Number.isFinite(z.x) ? z.x : seed.x;
+        const cy = typeof z.y === 'number' && Number.isFinite(z.y) ? z.y : seed.y;
+        return { anchorX: cx, anchorY: cy, w: zW, h: zH };
+      }),
+      { minX: 24, minY: 64, maxX: 776, maxY: 292 },
+      6
+    );
+    zoneSlice.forEach((z, idx) => {
+      const box = packedZones[idx];
+      const zx = Math.round(box.x);
+      const zy = Math.round(box.y);
+      const zW = Math.round(box.w);
+      const zH = Math.round(box.h);
       const color = z.color || PALETTE[idx % PALETTE.length];
       zoneLines.push(
         `    (:zone :id "${escAst(z.id)}" :label "${escAst(z.label)}" :accept "${escAst(z.accept)}" :x ${zx} :y ${zy} :w ${zW} :h ${zH} :capacity ${isBucket ? 4 : 1} :color "${color}" :hint "${escAst(z.hint || `Target: ${z.label}`)}")`
@@ -1339,14 +1348,26 @@ export function compileHotspotDiagramCartridge(spec: HotspotDiagramCartridgeSpec
     );
   }
   const n = pins.length;
-  const defaultCoords = [
-    { x: 132, y: 146 },
-    { x: 342, y: 146 },
-    { x: 241, y: 242 },
-    { x: 132, y: 336 },
-    { x: 342, y: 336 },
-    { x: 241, y: 112 },
-  ];
+  // Optimal R2 low-discrepancy seeds when pin coordinates are omitted
+  const r2PinSeeds = generateR2Points(n, { minX: 86, minY: 108, maxX: 396, maxY: 368 });
+  const resolvedPinCoords = pins.map((p, idx) => {
+    const seed = r2PinSeeds[idx];
+    const px = typeof p.x === 'number' && p.x >= 50 && p.x <= 430 ? Math.round(p.x) : Math.round(seed.x);
+    const py = typeof p.y === 'number' && p.y >= 94 && p.y <= 390 ? Math.round(p.y) : Math.round(seed.y);
+    return { px, py };
+  });
+
+  // Pack all pin callout pills with guaranteed zero overlap inside the diagram stage
+  const packedLabels = packNonOverlappingBoxes(
+    resolvedPinCoords.map(({ px, py }) => ({
+      anchorX: px,
+      anchorY: py + 30,
+      w: 112,
+      h: 19,
+    })),
+    { minX: 32, minY: 78, maxX: 450, maxY: 406 },
+    4
+  );
 
   let pinTitleExpr = `'${escLispSingle(pins[n - 1].label)}'`;
   let pinDetailExpr = `'${escLispSingle(pins[n - 1].detail)}'`;
@@ -1368,9 +1389,8 @@ export function compileHotspotDiagramCartridge(spec: HotspotDiagramCartridgeSpec
 
   pins.forEach((p, idx) => {
     const num = idx + 1;
-    const coord = defaultCoords[idx % defaultCoords.length];
-    const px = typeof p.x === 'number' && p.x >= 50 && p.x <= 430 ? Math.round(p.x) : coord.x;
-    const py = typeof p.y === 'number' && p.y >= 94 && p.y <= 390 ? Math.round(p.y) : coord.y;
+    const { px, py } = resolvedPinCoords[idx];
+    const lbl = packedLabels[idx];
     const accent = PALETTE[idx % PALETTE.length];
 
     keyframes.push(`    (:t ${(n > 1 ? idx / (n - 1) : 0).toFixed(2)} :title "${escAst(p.label)}" :rule "${escAst(p.detail)}")`);
@@ -1382,13 +1402,19 @@ export function compileHotspotDiagramCartridge(spec: HotspotDiagramCartridgeSpec
       `    (:target "#pin-detail-card-${num}" :attr "display" :expr "(if (= (round activePin) ${num}) 'inline' 'none')")`
     );
 
+    const leaderLine =
+      lbl.distFromAnchor > 12
+        ? `<line x1="${px}" y1="${py}" x2="${lbl.cx}" y2="${lbl.cy}" stroke="${accent}" stroke-width="1.1" stroke-dasharray="3 2" opacity="0.72" pointer-events="none"/>`
+        : '';
+
     pinSvgs.push(
       `  <g id="hotspot-pin-${num}" class="hotspot-pin" data-pin="${num}" data-title="${escXml(p.label)}" data-detail="${escXml(p.detail)}" role="button" tabindex="0" style="cursor:pointer">` +
+      leaderLine +
       `<circle id="pin-ring-${num}" cx="${px}" cy="${py}" r="24" fill="${accent}" fill-opacity="0.2" stroke="${accent}" stroke-width="1.6" opacity="${idx === 0 ? '1' : '0.25'}"/>` +
       `<circle id="pin-dot-${num}" cx="${px}" cy="${py}" r="${idx === 0 ? 17 : 14}" fill="${accent}" stroke="#020617" stroke-width="2.5"/>` +
       `<text x="${px}" y="${py + 5}" text-anchor="middle" font-family="system-ui,sans-serif" font-size="13" font-weight="900" fill="#020617" pointer-events="none">${num}</text>` +
-      `<rect x="${Math.max(32, Math.min(324, px - 56))}" y="${py + 20}" width="112" height="19" rx="5" fill="#020617" fill-opacity="0.88" stroke="#334155" stroke-width="1" pointer-events="none"/>` +
-      `<text x="${Math.max(32, Math.min(324, px - 56)) + 56}" y="${py + 33}" text-anchor="middle" font-family="system-ui,sans-serif" font-size="9.5" font-weight="800" fill="#f8fafc" pointer-events="none">${escXml(p.label.slice(0, 17))}</text>` +
+      `<rect x="${lbl.x}" y="${lbl.y}" width="112" height="19" rx="5" fill="#020617" fill-opacity="0.9" stroke="#334155" stroke-width="1" pointer-events="none"/>` +
+      `<text x="${lbl.cx}" y="${(lbl.y + 13).toFixed(1)}" text-anchor="middle" font-family="system-ui,sans-serif" font-size="9.5" font-weight="800" fill="#f8fafc" pointer-events="none">${escXml(p.label.slice(0, 17))}</text>` +
       `</g>`
     );
 

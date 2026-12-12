@@ -7,9 +7,9 @@ import type {
   NanoAiTutorDrawerHandle,
 } from '../../components/player/NanoAiTutorDrawer';
 
-export type ActiveDrawerId = 'embed' | 'ai-tutor' | 'lab' | 'lab-sheet' | 'diagnostics' | 'import' | 'swf' | 'phet' | 'film-studio' | null;
+export type ActiveDrawerId = 'embed' | 'ai-tutor' | 'lab' | 'lab-sheet' | 'diagnostics' | 'import' | 'create' | 'swf' | 'phet' | 'film-studio' | null;
 
-export type LauncherImportPanelId = 'import' | 'swf' | 'phet' | null;
+export type LauncherImportPanelId = 'import' | 'create' | 'swf' | 'phet' | null;
 
 export type HostToPlayerMessage =
   | { type: 'SET_PRESET'; preset: string; play?: boolean }

@@ -12,13 +12,14 @@ import { UNIFIED_CARTRIDGE_ACCEPT } from '../../services/cartridgeImporter';
 import { isSignedOnlyPolicyActive } from '../../services/siteConfigStore';
 import type { SupportedPhetPreset } from '../../utils/phetBridge';
 
-export type UnifiedImportTab = 'auto' | 'phet' | 'swf';
+export type UnifiedImportTab = 'auto' | 'create' | 'phet' | 'swf';
 
 export interface UnifiedImportDrawerProps {
   initialTab: UnifiedImportTab;
   onTabChange: (tab: UnifiedImportTab) => void;
   onFilesSelected: (files: File[]) => void;
   onLaunchBuiltinPhet: (key: SupportedPhetPreset) => void;
+  onMountQuickBuilder: (targetEl: HTMLElement) => void;
   onMountPhetInspector: (targetEl: HTMLElement) => void;
   onMountSwfStudio: (targetEl: HTMLElement) => void;
   onClose: () => void;
@@ -60,6 +61,7 @@ export function renderUnifiedImportDrawer(props: UnifiedImportDrawerProps): HTML
   if (!signedOnlyActive) {
     const tabs: Array<{ id: UnifiedImportTab; label: string }> = [
       { id: 'auto', label: '📥 Auto-Import (Any File)' },
+      { id: 'create', label: '✨ Quick Builder' },
       { id: 'phet', label: '⚛️ HTML5 Sim Inspector' },
       { id: 'swf', label: '⚡ Flash Run-to-Convert' },
     ];
@@ -130,6 +132,12 @@ export function renderUnifiedImportDrawer(props: UnifiedImportDrawerProps): HTML
 
   const body = document.createElement('div');
   root.appendChild(body);
+
+  if (props.initialTab === 'create') {
+    safetyNotice.style.display = 'none';
+    props.onMountQuickBuilder(body);
+    return root;
+  }
 
   if (props.initialTab === 'phet') {
     props.onMountPhetInspector(body);

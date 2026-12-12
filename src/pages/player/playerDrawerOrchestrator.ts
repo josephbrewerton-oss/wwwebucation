@@ -14,6 +14,8 @@ import type { PlayerTransport } from './playerTransport';
 import type { PlayerDomRefs, PlayerRuntimeState } from './playerTypes';
 import { isDynamicImportError, recoverFromStaleChunk } from '../../registerServiceWorker';
 import { scanExternalCartridgeSafety } from '../../services/cartridgeSafeguard';
+import type { CompiledSkillCartridge } from '../../services/skillCartridgeCompilers';
+import type { UnifiedImportTab } from '../../components/player/UnifiedImportDrawer';
 
 export interface PlayerDrawerController {
   renderActiveDrawer(forceRebuild?: boolean): void;
@@ -63,6 +65,7 @@ export function createPlayerDrawerController(
 
   // Preserve direct dynamic imports so Vite keeps heavy transpiler/distiller drawers in lazy chunks
   let unifiedImportDrawerModulePromise: Promise<typeof import('../../components/player/UnifiedImportDrawer')> | null = null;
+  let quickBuilderDrawerModulePromise: Promise<typeof import('../../components/player/QuickBuilderDrawer')> | null = null;
   let swfDrawerModulePromise: Promise<typeof import('../../components/player/SwfTranspilerDrawer')> | null = null;
   let swfDistillerStripModulePromise: Promise<typeof import('../../components/player/SwfDistillerStrip')> | null = null;
   let swfNativeDistillerModulePromise: Promise<typeof import('../../utils/swfNativeDistiller')> | null = null;
@@ -107,6 +110,16 @@ export function createPlayerDrawerController(
       });
     }
     return unifiedImportDrawerModulePromise;
+  }
+
+  function loadQuickBuilderDrawerModule() {
+    if (!quickBuilderDrawerModulePromise) {
+      quickBuilderDrawerModulePromise = import('../../components/player/QuickBuilderDrawer').catch((err) => {
+        quickBuilderDrawerModulePromise = null;
+        throw err;
+      });
+    }
+    return quickBuilderDrawerModulePromise;
   }
 
   function loadSwfDrawerModule() {
@@ -647,6 +660,76 @@ export function createPlayerDrawerController(
     );
   }
 
+  function saveAndLaunchQuickBuiltCartridge(compiled: CompiledSkillCartridge) {
+    const icon =
+      compiled.kind === 'crossword'
+        ? '🧩'
+        : compiled.kind === 'scenario-quiz'
+          ? '🎯'
+          : '🧲';
+    const cart: CartridgeDefinition = {
+      id: compiled.id,
+      title: compiled.title,
+      stage: compiled.stage || 'KS3 CURRICULUM',
+      category: 'Teacher Created',
+      type: 'App',
+      desc: `Built offline in Lumina Quick Builder (${compiled.stats}, zero inline JS).`,
+      icon,
+      source: 'user',
+      svgMarkup: compiled.svgText,
+      astSource: compiled.astText,
+      author: 'Lumina Quick Builder',
+      version: '1.0.0',
+      invariants: ['Pure W3C SVG', 'Zero Inline JS', '100% Offline'],
+      createdAt: Date.now(),
+      updatedAt: Date.now(),
+    };
+    const safety = scanExternalCartridgeSafety(cart);
+    if (!safety.allowed) {
+      showImportStatus(safety.reason || 'Cartridge blocked by safeguarding policy.', 'error');
+      return;
+    }
+    saveCustomCartridge(cart);
+    state.launcherImportPanel = null;
+    renderLauncherImportPanel();
+    if (
+      state.activeDrawer === 'import' ||
+      state.activeDrawer === 'create' ||
+      state.activeDrawer === 'phet' ||
+      state.activeDrawer === 'swf'
+    ) {
+      state.activeDrawer = null;
+      renderActiveDrawer();
+    }
+    refreshDropdown();
+    renderGrid();
+    launchCustomCartridge(cart);
+    showImportStatus(
+      `✨ Built & launched "${cart.title}" (${compiled.stats}) — saved to your Local Vault.`,
+      'success'
+    );
+  }
+
+  function renderQuickBuilderPanelInto(targetEl: HTMLElement, onClosePanel: () => void) {
+    targetEl.textContent = '';
+    const loading = document.createElement('div');
+    loading.style.cssText = 'padding:12px; font-size:0.8rem; color:#94a3b8;';
+    loading.textContent = '⏳ Loading Zero-Code Quick Builder...';
+    targetEl.appendChild(loading);
+    loadQuickBuilderDrawerModule()
+      .then(({ renderQuickBuilderDrawer }) => {
+        if (state.pageDisposed || !targetEl.isConnected) return;
+        const drawerEl = renderQuickBuilderDrawer({
+          onLaunchBuiltCartridge: (compiled) => saveAndLaunchQuickBuiltCartridge(compiled),
+          onClose: onClosePanel,
+        });
+        targetEl.replaceChildren(drawerEl);
+      })
+      .catch((err) => {
+        renderDrawerLoadError(targetEl, 'Quick Cartridge Builder', err);
+      });
+  }
+
   function renderPhetPanelInto(targetEl: HTMLElement, onClosePanel: () => void) {
     targetEl.innerHTML =
       '<div style="padding:12px; font-size:0.8rem; color:#94a3b8;">⏳ Loading HTML5 Simulation Transpiler...</div>';
@@ -766,8 +849,8 @@ export function createPlayerDrawerController(
   function renderUnifiedImportPanelInto(
     targetEl: HTMLElement,
     mode: 'launcher' | 'stage',
-    activeTab: 'auto' | 'phet' | 'swf',
-    onSwitchTab: (tab: 'auto' | 'phet' | 'swf') => void,
+    activeTab: UnifiedImportTab,
+    onSwitchTab: (tab: UnifiedImportTab) => void,
     onClosePanel: () => void
   ) {
     targetEl.innerHTML =
@@ -783,6 +866,7 @@ export function createPlayerDrawerController(
             onClosePanel();
             onLaunchBuiltinPhet(key);
           },
+          onMountQuickBuilder: (bodyEl) => renderQuickBuilderPanelInto(bodyEl, onClosePanel),
           onMountPhetInspector: (bodyEl) => renderPhetPanelInto(bodyEl, onClosePanel),
           onMountSwfStudio: (bodyEl) => renderSwfPanelInto(bodyEl, mode, onClosePanel),
           onClose: onClosePanel,
@@ -822,12 +906,14 @@ export function createPlayerDrawerController(
       state.launcherImportPanel = null;
       renderLauncherImportPanel();
     };
-    const activeTab: 'auto' | 'phet' | 'swf' =
-      state.launcherImportPanel === 'phet'
-        ? 'phet'
-        : state.launcherImportPanel === 'swf'
-          ? 'swf'
-          : 'auto';
+    const activeTab: UnifiedImportTab =
+      state.launcherImportPanel === 'create'
+        ? 'create'
+        : state.launcherImportPanel === 'phet'
+          ? 'phet'
+          : state.launcherImportPanel === 'swf'
+            ? 'swf'
+            : 'auto';
     renderUnifiedImportPanelInto(
       dom.launcherSwfMount,
       'launcher',
@@ -910,7 +996,10 @@ export function createPlayerDrawerController(
       dom.diagnosticsBtn.style.borderColor = state.activeDrawer === 'diagnostics' ? '#4ade80' : '#16a34a';
     }
     const isImportDrawerOpen =
-      state.activeDrawer === 'import' || state.activeDrawer === 'phet' || state.activeDrawer === 'swf';
+      state.activeDrawer === 'import' ||
+      state.activeDrawer === 'create' ||
+      state.activeDrawer === 'phet' ||
+      state.activeDrawer === 'swf';
     if (dom.openBtn) {
       dom.openBtn.setAttribute('aria-expanded', String(isImportDrawerOpen));
       dom.openBtn.style.background = isImportDrawerOpen ? '#0369a1' : '#1e293b';
@@ -1093,12 +1182,23 @@ export function createPlayerDrawerController(
         .catch((err) => {
           renderDrawerLoadError(mount, 'Lab Sheet & Print Engine', err);
         });
-    } else if (state.activeDrawer === 'import' || state.activeDrawer === 'swf' || state.activeDrawer === 'phet') {
+    } else if (
+      state.activeDrawer === 'import' ||
+      state.activeDrawer === 'create' ||
+      state.activeDrawer === 'swf' ||
+      state.activeDrawer === 'phet'
+    ) {
       const wrap = document.createElement('div');
       wrap.style.cssText = 'padding:16px 18px; color:#f8fafc;';
       dom.drawerMount.appendChild(wrap);
-      const activeTab: 'auto' | 'phet' | 'swf' =
-        state.activeDrawer === 'phet' ? 'phet' : state.activeDrawer === 'swf' ? 'swf' : 'auto';
+      const activeTab: UnifiedImportTab =
+        state.activeDrawer === 'create'
+          ? 'create'
+          : state.activeDrawer === 'phet'
+            ? 'phet'
+            : state.activeDrawer === 'swf'
+              ? 'swf'
+              : 'auto';
       renderUnifiedImportPanelInto(
         wrap,
         'stage',

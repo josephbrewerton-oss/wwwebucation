@@ -13,6 +13,7 @@
  */
 
 import type { CompiledSkillCartridge } from './skillCartridgeCompilers';
+import { packNonOverlappingBoxes } from '../utils/appliedMathPacker';
 
 export interface InteractiveMapLayerMeta {
   label: string;
@@ -1003,7 +1004,7 @@ function buildSyntheticAtlasSvg(regions: InteractiveMapRegionInput[]): {
 
   if (hasAllPaths) {
     let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
-    const elements: string[] = [];
+    const pathElements: string[] = [];
 
     normalized.forEach((r, i) => {
       const bbox = computePathBBox(r.path!) || { minX: 0, minY: 0, maxX: 100, maxY: 100, cx: 50, cy: 50 };
@@ -1017,7 +1018,7 @@ function buildSyntheticAtlasSvg(regions: InteractiveMapRegionInput[]): {
       if (bbox.maxY > maxY) maxY = bbox.maxY;
       const cols = layerColors[i];
 
-      elements.push(
+      pathElements.push(
         `    <path id="${escXml(r.svgId!)}" class="map-region" d="${escXml(r.path!)}" ` +
           `data-code="${escXml(r.code)}" data-name="${escXml(r.name)}" data-capital="${escXml(r.capital!)}" ` +
           `data-group="${escXml(r.group!)}" data-pop="${escXml(r.pop!)}" data-area="${escXml(r.area!)}" ` +
@@ -1026,9 +1027,6 @@ function buildSyntheticAtlasSvg(regions: InteractiveMapRegionInput[]): {
           `data-color-0="${cols[0]}" data-color-1="${cols[1]}" data-color-2="${cols[2]}" data-color-3="${cols[3]}" ` +
           `fill="${cols[0]}" stroke="#0f172a" stroke-width="1.4" stroke-linejoin="round" ` +
           `role="button" tabindex="0" aria-label="${escXml(r.name)}" style="cursor:pointer"/>`
-      );
-      elements.push(
-        `    <text x="${cx}" y="${cy + 3}" text-anchor="middle" font-family="system-ui,sans-serif" font-size="10.5" font-weight="800" fill="#ffffff" stroke="#0f172a" stroke-width="2.5" paint-order="stroke" pointer-events="none">${escXml(r.code)}</text>`
       );
     });
 
@@ -1040,7 +1038,25 @@ function buildSyntheticAtlasSvg(regions: InteractiveMapRegionInput[]): {
       width: Math.max(100, Math.round((maxX - minX + padX * 2) * 10) / 10),
       height: Math.max(80, Math.round((maxY - minY + padY * 2) * 10) / 10),
     };
-    return { viewportInnerSvg: elements.join('\n'), viewBox: vb, resolvedRegions: normalized };
+
+    // Pack region code labels cleanly with zero overlap inside the computed map viewBox
+    const packedCodes = packNonOverlappingBoxes(
+      normalized.map((r) => ({
+        anchorX: r.cx ?? vb.x + vb.width * 0.5,
+        anchorY: r.cy ?? vb.y + vb.height * 0.5,
+        w: Math.max(18, r.code.length * 7.5 + 6),
+        h: 13,
+      })),
+      { minX: vb.x + 4, minY: vb.y + 4, maxX: vb.x + vb.width - 4, maxY: vb.y + vb.height - 4 },
+      2
+    );
+
+    const labelElements = normalized.map((r, i) => {
+      const box = packedCodes[i];
+      return `    <text x="${box.cx}" y="${(box.cy + 3.5).toFixed(1)}" text-anchor="middle" font-family="system-ui,sans-serif" font-size="10.5" font-weight="800" fill="#ffffff" stroke="#0f172a" stroke-width="2.5" paint-order="stroke" pointer-events="none">${escXml(r.code)}</text>`;
+    });
+
+    return { viewportInnerSvg: [...pathElements, ...labelElements].join('\n'), viewBox: vb, resolvedRegions: normalized };
   }
 
   // Stylized cartographic tile grid (when pure text/CSV list is provided without paths)

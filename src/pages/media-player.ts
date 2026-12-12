@@ -126,13 +126,15 @@ export function renderPlayerPage(): HTMLElement {
     pendingAutoOpenStudio,
     activeDrawer: autoOpenLabDrawer ? 'lab' : null,
     launcherImportPanel:
-      !initialStageOpen && (importParam === 'swf' || toolParam === 'swf')
-        ? 'swf'
-        : !initialStageOpen && (importParam === 'phet' || toolParam === 'phet')
-          ? 'phet'
-          : !initialStageOpen && (importParam === '1' || importParam === 'any' || importParam === 'true')
-            ? 'import'
-            : null,
+      !initialStageOpen && (importParam === 'create' || toolParam === 'create')
+        ? 'create'
+        : !initialStageOpen && (importParam === 'swf' || toolParam === 'swf')
+          ? 'swf'
+          : !initialStageOpen && (importParam === 'phet' || toolParam === 'phet')
+            ? 'phet'
+            : !initialStageOpen && (importParam === '1' || importParam === 'any' || importParam === 'true')
+              ? 'import'
+              : null,
     bslActive: getBslEnabled(),
     isMuted: !(getVoiceEnabled() && isSoundEnabled()),
     latestTelemetry: null,
@@ -533,7 +535,12 @@ export function renderPlayerPage(): HTMLElement {
         const cart = res.cartridge;
         state.launcherImportPanel = null;
         drawers.renderLauncherImportPanel();
-        if (state.activeDrawer === 'import' || state.activeDrawer === 'phet' || state.activeDrawer === 'swf') {
+        if (
+          state.activeDrawer === 'import' ||
+          state.activeDrawer === 'create' ||
+          state.activeDrawer === 'phet' ||
+          state.activeDrawer === 'swf'
+        ) {
           state.activeDrawer = null;
           drawers.renderActiveDrawer();
         }
@@ -877,7 +884,10 @@ export function renderPlayerPage(): HTMLElement {
       return;
     }
     const isImportOpen =
-      state.activeDrawer === 'import' || state.activeDrawer === 'phet' || state.activeDrawer === 'swf';
+      state.activeDrawer === 'import' ||
+      state.activeDrawer === 'create' ||
+      state.activeDrawer === 'phet' ||
+      state.activeDrawer === 'swf';
     state.activeDrawer = isImportOpen ? null : 'import';
     drawers.renderActiveDrawer();
   });
