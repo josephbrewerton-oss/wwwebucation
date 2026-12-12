@@ -1,0 +1,329 @@
+;; Cartridge: Lumina Train Showreel (lumina-train-showreel)
+;; Stage: STEM | Mode: Sim | Skills: declarative-gestures
+;; Remix: vars=[activeStation, routePos, throttle, branchMode, autoGuide, dwellEnabled (+4 more)] | checkpoints=2 | zero-js .astb compatible
+(:scene :id "lumina-train-showreel" :oak-id "OAK-KS3-COM-TRAINSHW" :oak-unit "ks3-computing-lumina-train-showreel" :title "Lumina Train Showreel" :stage "STEM" :subject "Computing" :type "Sim" :duration 28.0
+
+  ;; Disable universal linear slide stepping so ArrowLeft/ArrowRight own station stepping
+  (:controls
+    :xray true
+    :whiteboard true
+    :audio true
+    :param-hud true
+    :scrub true
+    :space-play true
+    :arrow-step false
+    :num-jump false)
+
+  (:vars (
+    (:var :name "activeStation" :val 0    :min 0    :max 4   :step 1    :label "Active Station (0-4)")
+    (:var :name "routePos"      :val 0.0  :min 0.0  :max 4.0 :step 0.05 :label "Route Position")
+    (:var :name "throttle"      :val 0.55 :min -1.0 :max 1.0 :step 0.05 :label "Throttle")
+    (:var :name "branchMode"    :val 0    :min 0    :max 1   :step 1    :label "Branch Overlay")
+    (:var :name "autoGuide"     :val true                               :label "Auto-Guide Tour")
+    (:var :name "dwellEnabled"  :val true                               :label "Station Stop Dwell")
+    (:var :name "dwellTimer"    :val 0.0  :min 0.0  :max 2.5)
+    (:var :name "lastDwellStop" :val 0    :min 0    :max 4)
+    ;; Shadow value detects manual throttle drags / Parameter HUD edits without fighting :draggable
+    (:var :name "lastThrottle"  :val 0.55)
+    (:var :name "steamClock"    :val 0.0)
+  ))
+
+  (:computed (
+    ;; Track projection: routePos [0..4] -> x [96..704] (152 px per station leg)
+    (:name "trainX"        :expr "(+ 96.0 (* routePos 152.0))")
+    ;; Smooth symmetrical siding alignment onto #track-siding-spur (y=282 -> y=258 -> y=282)
+    (:name "sidingIn"      :expr "(smoothstep 2.066 2.566 routePos)")
+    (:name "sidingOut"     :expr "(- 1.0 (smoothstep 2.789 3.224 routePos))")
+    (:name "sidingBlend"   :expr "(* branchMode (min sidingIn sidingOut))")
+    (:name "trainY"        :expr "(- 260.0 (* 24.0 sidingBlend))")
+    (:name "inTunnel"      :expr "(if (and (>= trainX 304.0) (<= trainX 380.0)) 1 0)")
+    (:name "wheelDeg"      :expr "(mod (* routePos 420.0) 360.0)")
+    (:name "parallaxFarX"  :expr "(- 0.0 (* routePos 42.0))")
+    (:name "parallaxMidX"  :expr "(- 0.0 (* routePos 95.0))")
+
+    ;; Station dwell gate + deadband-snapped manual throttle
+    (:name "nextDwellStop" :expr "(+ lastDwellStop 1)")
+    (:name "hitDwellStop"  :expr "(and autoGuide dwellEnabled (<= dwellTimer 0.0) (< lastDwellStop 3) (>= routePos nextDwellStop))")
+    (:name "isDwelling"    :expr "(and autoGuide dwellEnabled (> dwellTimer 0.0))")
+    (:name "manualSpeed"   :expr "(if (< (abs throttle) 0.06) 0.0 (* throttle 0.65))")
+    (:name "effSpeed"      :expr "(if autoGuide (if (or isDwelling (>= routePos 4.0)) 0.0 0.24) manualSpeed)")
+    (:name "steamAmp"      :expr "(if isDwelling 0.22 (clamp (* (abs effSpeed) 2.2) 0.0 1.0))")
+
+    ;; Distance-indexed rail joint counter (8 rail joints per station leg)
+    (:name "railJointIdx"  :expr "(floor (* routePos 8.0))")
+
+    ;; 4-Slot Fixed Steam Pool Phases (staggered by 0.25 each; zero allocations)
+    (:name "s0" :expr "(mod (+ steamClock 0.00) 1.0)")
+    (:name "s1" :expr "(mod (+ steamClock 0.25) 1.0)")
+    (:name "s2" :expr "(mod (+ steamClock 0.50) 1.0)")
+    (:name "s3" :expr "(mod (+ steamClock 0.75) 1.0)")
+
+    ;; Throttle slider knob position ([-1..1] -> [0..220] px)
+    (:name "throttleKnobX" :expr "(clamp (* (+ throttle 1.0) 110.0) 0.0 220.0)")
+
+    ;; Station copy (L·U·M·I·N·A order), mode pill & live footprint readout
+    (:name "stationTitle"  :expr "(nth activeStation 'L · Lightweight — Departure Yard (.svg + .astb Core)' 'U · Universal — Kinematics Viaduct (Pure SVG & Audio)' 'M · Multi-user — Dispatch Switchyard (Shared StateHex)' 'I · Iframe-ready — Signal Bridge (Host & LMS Embed)' 'N · A — Nano-assisted Architecture (Grand Terminus)')")
+    (:name "acronymSub"    :expr "(nth activeStation 'L: LIGHTWEIGHT · Decoupled .svg geometry + .astb bytecode' 'U: UNIVERSAL · Pure W3C SVG + Web Audio · Offline & Air-Gap Ready' 'M: MULTI-USER · Shared world state + private local view' 'I: IFRAME-READY · Allowlisted SITE_DIRECTIVE + postMessage bridge' 'L·U·M·I·N·A · Lightweight Universal Multi-user Iframe-ready Nano-assisted Architecture')")
+    (:name "modeLabel"     :expr "(if isDwelling (concat 'DWELL · ' (fixed dwellTimer 1) 's') (if autoGuide (if (>= routePos 4.0) 'TOUR COMPLETE' 'AUTO-GUIDE') (if (= manualSpeed 0.0) 'PARKED · MANUAL' 'MANUAL CONTROL')))")
+    (:name "stateReadout"  :expr "(concat 'pos=' (fixed routePos 2) ' · thr=' (if (>= throttle 0) '+' '') (fixed throttle 2) ' · br=' branchMode ' · dwell=' (if dwellEnabled 'on' 'off') ' · 0 DOM allocs · 9.6 KB gz')")
+  ))
+
+  ;; Continuous 60 FPS state rules (execute only on live simulation ticks)
+  (:rules (
+    ;; 1. Immediate Auto -> Manual handoff if draggable knob or Parameter HUD moved throttle
+    (:var "autoGuide"     :expr "false"                       :when "(and autoGuide (> (abs (- throttle lastThrottle)) 0.005))")
+    (:var "dwellTimer"    :expr "0.0"                         :when "(not autoGuide)")
+    (:var "lastThrottle"  :expr "throttle")
+
+    ;; 2. Latch 2.0s dwell upon reaching intermediate stations 1, 2, 3 in Auto-Guide
+    (:var "routePos"      :expr "nextDwellStop"               :when "hitDwellStop")
+    (:var "dwellTimer"    :expr "2.0"                         :when "hitDwellStop")
+    (:var "lastDwellStop" :expr "nextDwellStop"               :when "hitDwellStop")
+
+    ;; 3. Count down active station dwell, or advance smoothly along mainline
+    (:var "dwellTimer"    :expr "(max 0.0 (- dwellTimer sim_dt))" :when "isDwelling")
+    (:var "routePos"      :expr "(clamp (+ routePos (* effSpeed sim_dt)) 0.0 4.0)" :when "(and (not isDwelling) (not hitDwellStop))")
+
+    ;; 4. Keep activeStation & 4-slot steam pool synchronized
+    (:var "activeStation" :expr "(clamp (round routePos) 0 4)" :when "(> (abs effSpeed) 0.001)")
+    (:var "steamClock"    :expr "(mod (+ steamClock (* (+ 0.35 (* (abs effSpeed) 2.4)) sim_dt)) 1.0)")
+  ))
+
+  (:bindings (
+    ;; Parallax layers
+    (:target "#parallax-far" :attr "transform" :expr "(concat 'translate(' (fixed parallaxFarX 1) ',0)')")
+    (:target "#parallax-mid" :attr "transform" :expr "(concat 'translate(' (fixed parallaxMidX 1) ',0)')")
+
+    ;; Single-matrix locomotive rig, coupled wheel spin & tunnel headlamp boost
+    (:target "#layer-train-rig" :attr "transform" :expr "(concat 'translate(' (fixed trainX 1) ',' (fixed trainY 1) ')')")
+    (:target "#wheel-rear"      :attr "transform" :expr "(concat 'translate(-20,11) rotate(' (fixed wheelDeg 1) ')')")
+    (:target "#wheel-front"     :attr "transform" :expr "(concat 'translate(18,11) rotate(' (fixed wheelDeg 1) ')')")
+    (:target "#loco-headlamp"   :attr "opacity"   :expr "(if (= inTunnel 1) '1.0' '0.65')")
+
+    ;; 4-Slot Fixed Steam Pool (cx drifts aft, cy rises, r expands, opacity fades out)
+    (:target "#steam-slot-0"
+      (:attr "cx"      :expr "(fixed (- 16.0 (* s0 34.0)) 1)")
+      (:attr "cy"      :expr "(fixed (- -24.0 (* s0 36.0)) 1)")
+      (:attr "r"       :expr "(fixed (+ 3.5 (* s0 8.5)) 1)")
+      (:attr "opacity" :expr "(fixed (* steamAmp (- 1.0 s0) 0.78) 2)"))
+    (:target "#steam-slot-1"
+      (:attr "cx"      :expr "(fixed (- 16.0 (* s1 34.0)) 1)")
+      (:attr "cy"      :expr "(fixed (- -24.0 (* s1 36.0)) 1)")
+      (:attr "r"       :expr "(fixed (+ 3.5 (* s1 8.5)) 1)")
+      (:attr "opacity" :expr "(fixed (* steamAmp (- 1.0 s1) 0.78) 2)"))
+    (:target "#steam-slot-2"
+      (:attr "cx"      :expr "(fixed (- 16.0 (* s2 34.0)) 1)")
+      (:attr "cy"      :expr "(fixed (- -24.0 (* s2 36.0)) 1)")
+      (:attr "r"       :expr "(fixed (+ 3.5 (* s2 8.5)) 1)")
+      (:attr "opacity" :expr "(fixed (* steamAmp (- 1.0 s2) 0.78) 2)"))
+    (:target "#steam-slot-3"
+      (:attr "cx"      :expr "(fixed (- 16.0 (* s3 34.0)) 1)")
+      (:attr "cy"      :expr "(fixed (- -24.0 (* s3 36.0)) 1)")
+      (:attr "r"       :expr "(fixed (+ 3.5 (* s3 8.5)) 1)")
+      (:attr "opacity" :expr "(fixed (* steamAmp (- 1.0 s3) 0.78) 2)"))
+
+    ;; L·U·M·I·N·A Acronym Ribbon progressive illumination
+    (:target "#lumina-bg-l" :attr "fill" :expr "(if (>= routePos 0.0) '#0ea5e9' '#1e293b')")
+    (:target "#lumina-bg-u" :attr "fill" :expr "(if (or (>= routePos 0.85) (= activeStation 1)) '#6366f1' '#1e293b')")
+    (:target "#lumina-bg-m" :attr "fill" :expr "(if (or (>= routePos 1.85) (= activeStation 2)) '#9333ea' '#1e293b')")
+    (:target "#lumina-bg-i" :attr "fill" :expr "(if (or (>= routePos 2.85) (= activeStation 3)) '#d97706' '#1e293b')")
+    (:target "#lumina-bg-n" :attr "fill" :expr "(if (or (>= routePos 3.85) (= activeStation 4)) '#059669' '#1e293b')")
+    (:target "#lumina-bg-a" :attr "fill" :expr "(if (or (= branchMode 1) (>= routePos 3.85) (= activeStation 4)) '#0284c7' '#1e293b')")
+    (:target "#lumina-acronym-sub" :attr "textContent" :expr "acronymSub")
+
+    ;; Route bar progress line + active station highlights
+    (:target "#route-progress-fill" :attr "x2" :expr "(fixed trainX 1)")
+    (:target "#station-dot-0" :attr "fill" :expr "(if (= activeStation 0) '#0ea5e9' '#1e293b')")
+    (:target "#station-dot-1" :attr "fill" :expr "(if (= activeStation 1) '#818cf8' '#1e293b')")
+    (:target "#station-dot-2" :attr "fill" :expr "(if (= activeStation 2) '#a855f7' '#1e293b')")
+    (:target "#station-dot-3" :attr "fill" :expr "(if (= activeStation 3) '#f59e0b' '#1e293b')")
+    (:target "#station-dot-4" :attr "fill" :expr "(if (= activeStation 4) '#10b981' '#1e293b')")
+
+    ;; Dormant Branch Overlays (pure declarative reveal/hide — zero DOM mutations)
+    (:target "#track-siding-spur"        :attr "opacity" :expr "(if (= branchMode 1) '0.95' '0.25')")
+    (:target "#branch-xray-blueprint"    :attr "display" :expr "(if (and (= activeStation 0) (= branchMode 1)) 'inline' 'none')")
+    (:target "#branch-universal-viaduct" :attr "display" :expr "(if (and (= activeStation 1) (= branchMode 1)) 'inline' 'none')")
+    (:target "#branch-multi-user"        :attr "display" :expr "(if (and (= activeStation 2) (= branchMode 1)) 'inline' 'none')")
+    (:target "#branch-host-bridge"       :attr "display" :expr "(if (and (= activeStation 3) (= branchMode 1)) 'inline' 'none')")
+    (:target "#branch-ai-siding"         :attr "display" :expr "(if (and (= activeStation 4) (= branchMode 1)) 'inline' 'none')")
+
+    ;; HUD controls & live footprint telemetry
+    (:target "#ctrl-throttle-knob" :attr "transform"   :expr "(concat 'translate(' (fixed throttleKnobX 1) ',0)')")
+    (:target "#hud-throttle-val"   :attr "textContent" :expr "(concat (if (>= throttle 0) '+' '') (fixed throttle 2))")
+    (:target "#hud-station-title"  :attr "textContent" :expr "stationTitle")
+    (:target "#hud-state-readout"  :attr "textContent" :expr "stateReadout")
+    (:target "#hud-mode-text"      :attr "textContent" :expr "modeLabel")
+    (:target "#hud-mode-bg"        :attr "fill"        :expr "(if isDwelling '#1e3a8a' (if autoGuide '#0c4a6e' '#064e3b'))")
+    (:target "#btn-auto-bg"        :attr "fill"        :expr "(if autoGuide '#0c4a6e' '#1e293b')")
+    (:target "#btn-dwell-bg"       :attr "fill"        :expr "(if dwellEnabled '#1e3a8a' '#1e293b')")
+    (:target "#btn-dwell-text"     :attr "textContent" :expr "(if dwellEnabled 'Dwell: On' 'Dwell: Off')")
+    (:target "#btn-branch-bg"      :attr "fill"        :expr "(if (= branchMode 1) '#581c87' '#1e293b')")
+    (:target "#btn-branch-text"    :attr "textContent" :expr "(if (= branchMode 1) 'Branch: On' 'Branch: Off')")
+  ))
+
+  ;; Canonical kebab-case gestures (:clickable, :key, :draggable, :from-attr, :min-x, :max-x)
+  (:gestures (
+    ;; Instant jump to any station on the route bar (reads data-station="0..4")
+    (:clickable :target ".station-node" :set-var "activeStation" :from-attr "data-station"
+      (:seq
+        (:set-var "routePos"      :val-expr "activeStation")
+        (:set-var "lastDwellStop" :val-expr "activeStation")
+        (:set-var "dwellTimer"    :val 0.0)
+        (:set-var "autoGuide"     :val false)
+        (:set-var "throttle"      :val 0.0)
+        (:set-var "lastThrottle"  :val 0.0)
+        (:tone 587.33)))
+
+    ;; Prev / Next station stepping (buttons + Left/Right arrows)
+    (:clickable :target "#btn-prev-station"
+      (:seq
+        (:set-var "autoGuide"     :val false)
+        (:set-var "dwellTimer"    :val 0.0)
+        (:set-var "activeStation" :val-expr "(clamp (- activeStation 1) 0 4)")
+        (:set-var "routePos"      :val-expr "activeStation")
+        (:set-var "lastDwellStop" :val-expr "activeStation")
+        (:set-var "throttle"      :val 0.0)
+        (:set-var "lastThrottle"  :val 0.0)
+        (:tone 440)))
+    (:clickable :target "#btn-next-station"
+      (:seq
+        (:set-var "autoGuide"     :val false)
+        (:set-var "dwellTimer"    :val 0.0)
+        (:set-var "activeStation" :val-expr "(clamp (+ activeStation 1) 0 4)")
+        (:set-var "routePos"      :val-expr "activeStation")
+        (:set-var "lastDwellStop" :val-expr "activeStation")
+        (:set-var "throttle"      :val 0.0)
+        (:set-var "lastThrottle"  :val 0.0)
+        (:tone 523.25)))
+    (:key :code "ArrowLeft"
+      (:seq
+        (:set-var "autoGuide"     :val false)
+        (:set-var "dwellTimer"    :val 0.0)
+        (:set-var "activeStation" :val-expr "(clamp (- activeStation 1) 0 4)")
+        (:set-var "routePos"      :val-expr "activeStation")
+        (:set-var "lastDwellStop" :val-expr "activeStation")
+        (:set-var "throttle"      :val 0.0)
+        (:set-var "lastThrottle"  :val 0.0)
+        (:tone 440)))
+    (:key :code "ArrowRight"
+      (:seq
+        (:set-var "autoGuide"     :val false)
+        (:set-var "dwellTimer"    :val 0.0)
+        (:set-var "activeStation" :val-expr "(clamp (+ activeStation 1) 0 4)")
+        (:set-var "routePos"      :val-expr "activeStation")
+        (:set-var "lastDwellStop" :val-expr "activeStation")
+        (:set-var "throttle"      :val 0.0)
+        (:set-var "lastThrottle"  :val 0.0)
+        (:tone 523.25)))
+
+    ;; Direct keyboard station jumps (1..5 -> stations 0..4)
+    (:key :code "1" (:seq (:set-var "autoGuide" :val false) (:set-var "dwellTimer" :val 0.0) (:set-var "activeStation" :val 0) (:set-var "routePos" :val 0.0) (:set-var "lastDwellStop" :val 0) (:set-var "throttle" :val 0.0) (:set-var "lastThrottle" :val 0.0) (:tone 523.25)))
+    (:key :code "2" (:seq (:set-var "autoGuide" :val false) (:set-var "dwellTimer" :val 0.0) (:set-var "activeStation" :val 1) (:set-var "routePos" :val 1.0) (:set-var "lastDwellStop" :val 1) (:set-var "throttle" :val 0.0) (:set-var "lastThrottle" :val 0.0) (:tone 587.33)))
+    (:key :code "3" (:seq (:set-var "autoGuide" :val false) (:set-var "dwellTimer" :val 0.0) (:set-var "activeStation" :val 2) (:set-var "routePos" :val 2.0) (:set-var "lastDwellStop" :val 2) (:set-var "throttle" :val 0.0) (:set-var "lastThrottle" :val 0.0) (:tone 659.25)))
+    (:key :code "4" (:seq (:set-var "autoGuide" :val false) (:set-var "dwellTimer" :val 0.0) (:set-var "activeStation" :val 3) (:set-var "routePos" :val 3.0) (:set-var "lastDwellStop" :val 3) (:set-var "throttle" :val 0.0) (:set-var "lastThrottle" :val 0.0) (:tone 698.46)))
+    (:key :code "5" (:seq (:set-var "autoGuide" :val false) (:set-var "dwellTimer" :val 0.0) (:set-var "activeStation" :val 4) (:set-var "routePos" :val 4.0) (:set-var "lastDwellStop" :val 4) (:set-var "throttle" :val 0.0) (:set-var "lastThrottle" :val 0.0) (:tone 783.99)))
+
+    ;; Continuous manual throttle drag (:relative true lets :bindings own transform)
+    (:draggable :target "#ctrl-throttle-knob" :axis "x" :var "throttle" :min-x 0 :max-x 220 :min -1.0 :max 1.0 :step 0.05 :relative true)
+
+    ;; 1-Click Neutral / Stop detent on throttle track + Digit0
+    (:clickable :target "#throttle-zero-hit"
+      (:seq
+        (:set-var "autoGuide"    :val false)
+        (:set-var "dwellTimer"   :val 0.0)
+        (:set-var "throttle"     :val 0.0)
+        (:set-var "lastThrottle" :val 0.0)
+        (:tone 330)))
+    (:key :code "Digit0"
+      (:seq
+        (:set-var "autoGuide"    :val false)
+        (:set-var "dwellTimer"   :val 0.0)
+        (:set-var "throttle"     :val 0.0)
+        (:set-var "lastThrottle" :val 0.0)
+        (:tone 330)))
+
+    ;; Keyboard throttle nudges (ArrowUp/ArrowDown; keeps [W] free for Whiteboard Ink)
+    (:key :code "ArrowUp"
+      (:seq
+        (:set-var "autoGuide"    :val false)
+        (:set-var "dwellTimer"   :val 0.0)
+        (:step-var "throttle"    :delta 0.15 :min -1.0 :max 1.0)
+        (:set-var "lastThrottle" :val-expr "throttle")))
+    (:key :code "ArrowDown"
+      (:seq
+        (:set-var "autoGuide"    :val false)
+        (:set-var "dwellTimer"   :val 0.0)
+        (:step-var "throttle"    :delta -0.15 :min -1.0 :max 1.0)
+        (:set-var "lastThrottle" :val-expr "throttle")))
+
+    ;; Toggle Auto-Guide (re-syncs lastDwellStop & lastThrottle for clean resume)
+    (:clickable :target "#btn-auto-guide"
+      (:seq
+        (:toggle-var "autoGuide")
+        (:set-var "dwellTimer"    :val 0.0)
+        (:set-var "lastDwellStop" :val-expr "(clamp (floor routePos) 0 4)")
+        (:set-var "lastThrottle"  :val-expr "throttle")
+        (:tone 493.88)))
+    (:key :code "KeyG"
+      (:seq
+        (:toggle-var "autoGuide")
+        (:set-var "dwellTimer"    :val 0.0)
+        (:set-var "lastDwellStop" :val-expr "(clamp (floor routePos) 0 4)")
+        (:set-var "lastThrottle"  :val-expr "throttle")
+        (:tone 493.88)))
+
+    ;; Toggle Station Dwell (button + KeyD)
+    (:clickable :target "#btn-dwell-toggle" :toggle-var "dwellEnabled" :tone 523.25)
+    (:key       :code "KeyD"                :toggle-var "dwellEnabled" :tone 523.25)
+
+    ;; Toggle Dormant Branch Overlay (button, A-tile & KeyB)
+    (:clickable :target "#btn-branch-toggle" :toggle-var "branchMode" :on-val 1 :off-val 0 :tone 659.25)
+    (:clickable :target "#lumina-tile-a"     :toggle-var "branchMode" :on-val 1 :off-val 0 :tone 659.25)
+    (:key       :code "KeyB"                 :toggle-var "branchMode" :on-val 1 :off-val 0 :tone 659.25)
+
+    ;; Manual Procedural Web Audio Horn / Whistle (button + KeyH; 0 KB audio assets)
+    (:clickable :target "#btn-whistle" :tone "587.33,739.99,880")
+    (:key       :code "KeyH"           :tone "587.33,739.99,880")
+
+    ;; Clean in-cartridge Reset to Station 0 (mirrors engine simreset defaults)
+    (:clickable :target "#btn-sim-reset"
+      (:seq
+        (:set-var "activeStation" :val 0)
+        (:set-var "routePos"      :val 0.0)
+        (:set-var "throttle"      :val 0.55)
+        (:set-var "lastThrottle"  :val 0.55)
+        (:set-var "branchMode"    :val 0)
+        (:set-var "autoGuide"     :val true)
+        (:set-var "dwellEnabled"  :val true)
+        (:set-var "dwellTimer"    :val 0.0)
+        (:set-var "lastDwellStop" :val 0)
+        (:set-var "steamClock"    :val 0.0)
+        (:tone 392)))
+    (:key :code "KeyR"
+      (:seq
+        (:set-var "activeStation" :val 0)
+        (:set-var "routePos"      :val 0.0)
+        (:set-var "throttle"      :val 0.55)
+        (:set-var "lastThrottle"  :val 0.55)
+        (:set-var "branchMode"    :val 0)
+        (:set-var "autoGuide"     :val true)
+        (:set-var "dwellEnabled"  :val true)
+        (:set-var "dwellTimer"    :val 0.0)
+        (:set-var "lastDwellStop" :val 0)
+        (:set-var "steamClock"    :val 0.0)
+        (:tone 392)))
+  ))
+
+  (:interactive (
+    (:checkpoint :t 0.35
+      :prompt "Why does the Lumina Train Showreel pre-allocate a fixed 4-slot steam pool inside the SVG instead of creating new SVG circle nodes each frame?"
+      :options ("To eliminate post-mount DOM allocations and garbage-collection pauses at 60 FPS" "Because SVG does not support circle elements" "To force a full page reload at every station" "Because CSS animations require four circles")
+      :answer 0
+      :explanation "Recycling 4 pre-mounted <circle> slots via phase math keeps hot 60 FPS animation loops strictly zero-GC and sub-0.2 ms.")
+    (:checkpoint :t 0.78
+      :prompt "How does a single compound SVG path with fill-rule='evenodd' render the tunnel portal efficiently?"
+      :options ("It subtracts the inner arch aperture from the outer viaduct polygon in one DOM node" "It loads a transparent PNG mask from a CDN" "It spawns a WebGL shader canvas over the train" "It hides the train by deleting its DOM element")
+      :answer 0
+      :explanation "Negative-space compound vectorization carves the arch void inside one SVG <path>, eliminating overdraw and mask compositing overhead.")
+  ))
+)
