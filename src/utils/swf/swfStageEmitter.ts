@@ -1876,6 +1876,7 @@ export async function emitSwfStageAndAst(
             if (e.name) item.n = e.name;
             if (e.clipDepth && e.clipDepth > d) item.cd = e.clipDepth;
             if (e.ratio !== undefined && e.ratio > 0) item.r = e.ratio;
+            if (e.placementGen && e.placementGen > 0) item.g = e.placementGen;
             if (e.clipActions && e.clipActions.length > 0) {
               const ci = internClipActions(e.clipActions);
               if (ci !== undefined) item.ci = ci;

@@ -183,6 +183,7 @@ export async function transpileSwfToAst(
     const labels: { frame: number; name: string }[] = [];
 
     const activeDisplay = new Map<number, SwfDisplayEntry>();
+    const mainDepthGen = new Map<number, number>();
     const timelineFrames: SwfFrameSnapshot[] = [];
     let hasMainTimelineMutations = false;
     let sawFrameMutation = false;
@@ -581,7 +582,7 @@ export async function transpileSwfToAst(
         try {
           const placed = parsePlaceObjectTag(reader, tagType, nextTagOffset, version, currentFrame, effectiveFileLength);
           if (placed) {
-            applyPlaceToDisplayMap(activeDisplay, placed);
+            applyPlaceToDisplayMap(activeDisplay, placed, mainDepthGen);
             if (currentFrame > 1) sawFrameMutation = true;
           }
         } catch {

@@ -201,10 +201,34 @@
       return null;
     }
 
-    _instantiateStaticCharSvg(charId, visited = null, depth = 0) {
+    _updateMorphPathEl(pathEl, charId, ratio) {
+      if (!pathEl) return;
+      const mo = this.program.mo && this.program.mo[charId];
+      if (!mo || !mo.s) return;
+      const d = S && typeof S.interpolateMorphPath === 'function'
+        ? S.interpolateMorphPath(mo.s, mo.e, ratio)
+        : (mo.s || '');
+      const fill = S && typeof S.interpolateMorphColor === 'function'
+        ? S.interpolateMorphColor(mo.sf || 'none', mo.ef || 'none', ratio)
+        : (mo.sf || 'none');
+      pathEl.setAttribute('d', d);
+      pathEl.setAttribute('fill', fill);
+    }
+
+    _instantiateStaticCharSvg(charId, visited = null, depth = 0, ratio = 0) {
       if (depth > 16) return null;
+      // DefineMorphShape instances animate independently via per-slot PlaceObject2 ratio (0..65535)
+      const mo = this.program.mo && this.program.mo[charId];
+      if (mo && mo.s) {
+        const p = createSvgEl(this.doc, 'path');
+        p.setAttribute('data-swf-morph', String(charId));
+        p.setAttribute('stroke', mo.st || 'none');
+        if (mo.sw) p.setAttribute('stroke-width', String(mo.sw));
+        this._updateMorphPathEl(p, charId, ratio || 0);
+        return p;
+      }
       // Primary path: cache shape once inside <defs> as <g id="swf-shape-{charId}"> and instance via <use>
-      if (this.defsEl && (this._hasShapeDef(charId) || (this.program.mo && this.program.mo[charId]))) {
+      if (this.defsEl && this._hasShapeDef(charId)) {
         const defG = this._ensureShapeDef(charId);
         if (defG) {
           const useEl = createSvgEl(this.doc, 'use');
@@ -239,16 +263,6 @@
         const tpl = parseSvgSnippetToNode(this.doc, sh.svg);
         this._shapeTemplateCache.set(charId, tpl);
         return tpl.cloneNode(true);
-      }
-      const mo = this.program.mo && this.program.mo[charId];
-      if (mo && mo.s) {
-        const p = createSvgEl(this.doc, 'path');
-        p.setAttribute('d', mo.s);
-        p.setAttribute('fill', mo.sf || 'none');
-        p.setAttribute('stroke', mo.st || 'none');
-        if (mo.sw) p.setAttribute('stroke-width', String(mo.sw));
-        this._shapeTemplateCache.set(charId, p);
-        return p.cloneNode(true);
       }
       const sp = this.program.sp && this.program.sp[charId];
       if (sp && sp.fr && Array.isArray(sp.fr[0])) {
@@ -349,8 +363,8 @@
       return null;
     }
 
-    _populateClipPath(clipPathEl, charId, matrix) {
-      const node = this._instantiateStaticCharSvg(charId);
+    _populateClipPath(clipPathEl, charId, matrix, ratio = 0) {
+      const node = this._instantiateStaticCharSvg(charId, null, 0, ratio || 0);
       if (!node) return;
       const matStr = matrix ? `matrix(${matrix.map(fmtNum).join(' ')})` : '';
       const collect = (el, chain) => {

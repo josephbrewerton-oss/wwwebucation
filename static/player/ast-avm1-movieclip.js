@@ -771,11 +771,19 @@
         wantedByDepth.set(entries[i].d, entries[i]);
       }
 
-      // 1. Remove timeline children no longer present on this frame (or replaced by a different charId)
+      // 1. Remove timeline children no longer present on this frame (or replaced by a different charId, placementGen, or clipActions)
       this._childrenByDepth.forEach((slot, depth) => {
         if (slot.isDynamic) return; // Keep attachMovie / duplicateMovieClip / createEmptyMovieClip instances!
         const nextEntry = wantedByDepth.get(depth);
-        if (!nextEntry || nextEntry.c !== slot.charId || Boolean(nextEntry.cd) !== Boolean(slot.clipDepth)) {
+        const nextGen = nextEntry ? (nextEntry.g || 0) : -1;
+        const nextCi = nextEntry && nextEntry.ci !== undefined ? nextEntry.ci : -1;
+        if (
+          !nextEntry ||
+          nextEntry.c !== slot.charId ||
+          Boolean(nextEntry.cd) !== Boolean(slot.clipDepth) ||
+          nextGen !== (slot.placementGen || 0) ||
+          nextCi !== (slot.clipActionId !== undefined ? slot.clipActionId : -1)
+        ) {
           toRemove.push(depth);
         }
       });
@@ -794,12 +802,13 @@
         // ClipDepth mask layer -> register SVG <clipPath> in stage <defs>
         if (e.cd && e.cd > depth) {
           let slot = this._childrenByDepth.get(depth);
+          const nextRatio = e.r || 0;
           if (!slot) {
             const maskId = `avm1-mask-${++this._vm._maskCounter}`;
             const cp = createSvgEl(this._vm.doc, 'clipPath');
             cp.setAttribute('id', maskId);
             cp.setAttribute('data-swf-vm-def', '1');
-            this._vm._populateClipPath(cp, e.c, e.m || null);
+            this._vm._populateClipPath(cp, e.c, e.m || null, nextRatio);
             if (this._vm.defsEl) this._vm.defsEl.appendChild(cp);
             slot = {
               depth,
@@ -809,14 +818,32 @@
               maskId,
               maskEl: cp,
               matrix: e.m || null,
+              ratio: nextRatio,
+              placementGen: e.g || 0,
+              clipActionId: e.ci !== undefined ? e.ci : -1,
             };
             this._childrenByDepth.set(depth, slot);
             this._childrenDirty = true;
-          } else if (!matEquals(e.m || null, slot.matrix)) {
-            slot.matrix = e.m || null;
-            if (slot.maskEl) {
-              slot.maskEl.replaceChildren();
-              this._vm._populateClipPath(slot.maskEl, e.c, e.m || null);
+          } else {
+            const matChanged = !matEquals(e.m || null, slot.matrix);
+            const ratioChanged = (slot.ratio || 0) !== nextRatio;
+            if (matChanged || ratioChanged) {
+              slot.matrix = e.m || null;
+              slot.ratio = nextRatio;
+              if (slot.maskEl) {
+                const firstChild = slot.maskEl.firstChild;
+                const isMorph = Boolean(this._vm.program.mo && this._vm.program.mo[e.c]);
+                if (isMorph && !matChanged && firstChild && !firstChild.nextSibling && typeof firstChild.setAttribute === 'function') {
+                  const mo = this._vm.program.mo[e.c];
+                  const nextD = S && typeof S.interpolateMorphPath === 'function'
+                    ? S.interpolateMorphPath(mo.s, mo.e, nextRatio)
+                    : mo.s;
+                  firstChild.setAttribute('d', nextD);
+                } else {
+                  while (slot.maskEl.firstChild) slot.maskEl.removeChild(slot.maskEl.firstChild);
+                  this._vm._populateClipPath(slot.maskEl, e.c, e.m || null, nextRatio);
+                }
+              }
             }
           }
           activeMasks.push({ clipDepth: e.cd, maskId: slot.maskId });
@@ -837,7 +864,19 @@
         if (!slot) {
           if (this._clipDepth > 0 && this._vm._isOverBudget()) break;
           const resolvedCa = this._vm._resolveClipActions(e);
-          slot = this._createSlot(depth, e.c, e.m || null, e.a !== undefined ? e.a : 1, e.n || '', resolvedCa, false, maskId);
+          slot = this._createSlot(
+            depth,
+            e.c,
+            e.m || null,
+            e.a !== undefined ? e.a : 1,
+            e.n || '',
+            resolvedCa,
+            false,
+            maskId,
+            e.r || 0,
+            e.g || 0,
+            e.ci !== undefined ? e.ci : -1
+          );
           if (slot) {
             childrenMutated = true;
             if (e.cx || e.fl) {
@@ -864,7 +903,7 @@
             }
           }
         } else {
-          // Update transform & alpha only when changed
+          // Update transform, alpha, and morph ratio only when changed
           if (slot.obj && typeof slot.obj.applyMatrix === 'function') {
             slot.obj.applyMatrix(e.m || null, e.a !== undefined ? e.a : 1);
           } else if (slot.svgEl) {
@@ -882,6 +921,11 @@
             if (nextAlpha !== slot._lastOpacity) {
               slot._lastOpacity = nextAlpha;
               slot.svgEl.setAttribute('opacity', nextAlpha);
+            }
+            const nextRatio = e.r || 0;
+            if (slot.morphPathEl && (slot.ratio || 0) !== nextRatio) {
+              slot.ratio = nextRatio;
+              this._vm._updateMorphPathEl(slot.morphPathEl, slot.charId, nextRatio);
             }
           }
           // Apply RGB ColorTransform & Flash 8+ SVG filters (unless script Color override is active)
@@ -981,11 +1025,12 @@
       }
     }
 
-    _createSlot(depth, charId, matrix, alpha, instName, clipActions, isDynamic, maskId) {
+    _createSlot(depth, charId, matrix, alpha, instName, clipActions, isDynamic, maskId, ratio = 0, placementGen = 0, clipActionId = -1) {
       const prog = this._vm.program;
       let obj = null;
       let svgEl = null;
       let bbox = null;
+      let morphPathEl = null;
 
       if (prog.sp && prog.sp[charId]) {
         if ((this._vm._liveClipCount || 0) >= MAX_LIVE_CLIPS || this._clipDepth >= 24) {
@@ -1005,8 +1050,11 @@
         svgEl = obj.svgEl;
       } else {
         svgEl = createSvgEl(this._vm.doc, 'g');
-        const inner = this._vm._instantiateStaticCharSvg(charId);
-        if (inner) svgEl.appendChild(inner);
+        const inner = this._vm._instantiateStaticCharSvg(charId, null, 0, ratio || 0);
+        if (inner) {
+          svgEl.appendChild(inner);
+          if (prog.mo && prog.mo[charId]) morphPathEl = inner;
+        }
         const mat = matrix || [1, 0, 0, 1, 0, 0];
         svgEl.setAttribute('transform', `matrix(${mat.map(fmtNum).join(' ')})`);
         if (alpha !== undefined && alpha < 1) svgEl.setAttribute('opacity', fmtNum(alpha));
@@ -1035,6 +1083,10 @@
         matrix: matrix || null,
         bbox,
         maskId: maskId || null,
+        ratio: ratio || 0,
+        morphPathEl,
+        placementGen: placementGen || 0,
+        clipActionId: clipActionId !== undefined ? clipActionId : -1,
         _lastTransform: initTStr,
         _lastOpacity: initOpStr,
       };

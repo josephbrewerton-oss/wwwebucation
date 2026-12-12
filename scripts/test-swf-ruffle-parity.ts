@@ -3635,6 +3635,263 @@ async function testAvm1TextFieldBoundsAndJpegTablesDefineBits() {
   console.log('✓ Test 17 passed: AVM1TextField Transform & Parent Bounds Invalidation + Tag 8 JPEGTables / Tag 6 DefineBits Stitching');
 }
 
+// ============================================================================
+// TEST 18: Same-charId Placement Replacement Lifecycle (placementGen + clipActions)
+//          & Live AVM1/AVM2 DefineMorphShape + Morph clipDepth Mask Interpolation
+// ============================================================================
+
+async function testSwfPlacementReplacementAndMorphMaskInterpolation() {
+  // 1) Binary SWF v6 fixture:
+  //    Sprite #20 ("actor"): 1 frame setting `this.spawnCount = (this.spawnCount || 0) + 1;`
+  //    Main timeline (3 frames):
+  //      Frame 1: PlaceObject2(d=1, c=20, n="actor") with NO clipActions; DoAction sets actor.staleMarker = "old".
+  //      Frame 2: RemoveObject2(d=1) + PlaceObject2(d=1, c=20, n="actor") WITH onClipEvent(enterFrame) incrementing _root.reboundTicks.
+  //      Frame 3: PlaceObject2(d=1, hasMove=1 only) moving actor (same placement generation, must NOT reset!) + stop().
+  const actorF1Action = [
+    ...actionPush([{ t: 'str', v: '_root' }]), 0x1c,
+    ...actionPush([{ t: 'str', v: 'ctorCount' }, { t: 'str', v: '_root' }]), 0x1c,
+    ...actionPush([{ t: 'str', v: 'ctorCount' }]), 0x4e,
+    ...actionPush([{ t: 'int', v: 1 }]), 0x47,
+    0x4f,
+    0x00,
+  ];
+  const actorSprite = makeTag(39, [
+    ...u16le(20), // charId 20
+    ...u16le(1),  // frameCount 1
+    ...makeTag(12, actorF1Action),
+    ...makeTag(1, []), // ShowFrame
+    ...makeTag(0, []), // End
+  ]);
+
+  // onClipEvent(enterFrame): _root.reboundTicks = (_root.reboundTicks || 0) + 1;
+  const enterFrameAction = [
+    ...actionPush([{ t: 'str', v: '_root' }]), 0x1c,
+    ...actionPush([{ t: 'str', v: 'reboundTicks' }, { t: 'str', v: '_root' }]), 0x1c,
+    ...actionPush([{ t: 'str', v: 'reboundTicks' }]), 0x4e,
+    ...actionPush([{ t: 'int', v: 1 }]), 0x47,
+    0x4f,
+    0x00,
+  ];
+
+  // Frame 1: root init + place actor without clipActions
+  const rootF1Init = [
+    ...actionPush([{ t: 'str', v: 'ctorCount' }, { t: 'int', v: 0 }]), 0x1d,
+    ...actionPush([{ t: 'str', v: 'reboundTicks' }, { t: 'int', v: 0 }]), 0x1d,
+    ...actionPush([{ t: 'str', v: 'actor' }]), 0x1c,
+    ...actionPush([{ t: 'str', v: 'staleMarker' }, { t: 'str', v: 'old' }]), 0x4f,
+    0x00,
+  ];
+  const placeActorF1 = makeTag(26, [
+    0x22, // hasName | hasCharacter
+    ...u16le(1),  // depth 1
+    ...u16le(20), // charId 20
+    ...cstr('actor'),
+  ]);
+
+  // Frame 2: RemoveObject2(d=1) + PlaceObject2(d=1, c=20, n="actor") WITH clipActions (SWF 6 => 32-bit flags)
+  const removeActorF2 = makeTag(28, [...u16le(1)]);
+  const placeActorF2 = makeTag(26, [
+    0xa2, // hasClipActions | hasName | hasCharacter
+    ...u16le(1),  // depth 1
+    ...u16le(20), // same charId 20!
+    ...cstr('actor'),
+    ...u16le(0),                 // CLIPACTIONS reserved
+    ...u32le(0x02),              // allEventFlags: enterFrame
+    ...u32le(0x02),              // record eventFlags: enterFrame
+    ...u32le(enterFrameAction.length),
+    ...enterFrameAction,
+    ...u32le(0),                 // end clipActions
+  ]);
+
+  // Frame 3: Move-only PlaceObject2 (hasMove=0x01 | hasMatrix=0x04 = 0x05) + stop()
+  const moveActorF3 = makeTag(26, [
+    0x05,
+    ...u16le(1),
+    ...encodeIdentityMatrix(400, 200), // x=20, y=10
+  ]);
+
+  const swfReplace = buildSwf([
+    actorSprite,
+    placeActorF1,
+    makeTag(12, rootF1Init),
+    makeTag(1, []), // ShowFrame 1
+    removeActorF2,
+    placeActorF2,
+    makeTag(1, []), // ShowFrame 2
+    moveActorF3,
+    makeTag(12, [0x07, 0x00]), // stop()
+    makeTag(1, []), // ShowFrame 3
+  ], { width: 320, height: 240, fps: 30, version: 6 });
+
+  const parsed = await transpileSwfToAst(
+    swfReplace.buffer.slice(swfReplace.byteOffset, swfReplace.byteOffset + swfReplace.byteLength),
+    'same-char-replace.swf'
+  );
+  assert.equal(parsed.success, true, `transpileSwfToAst failed: ${parsed.error}`);
+  const vmB64 = extractSwfVmB64(parsed.astSource);
+  const vmProg = JSON.parse(Buffer.from(vmB64, 'base64').toString('utf8'));
+
+  // Parser must emit incremented placement generation `g` on Frame 2 and preserve it on Frame 3 move-only
+  const f1Entry = vmProg.fr[0].find((e: any) => e.d === 1);
+  const f2Entry = vmProg.fr[1].find((e: any) => e.d === 1);
+  const f3Entry = vmProg.fr[2].find((e: any) => e.d === 1);
+  assert.equal(f1Entry.g, undefined, 'Initial placement must omit g (generation 0)');
+  assert.equal(f2Entry.g, 1, 'RemoveObject2 + same-charId PlaceObject2 must increment placement generation g=1');
+  assert.equal(f3Entry.g, 1, 'Move-only PlaceObject2 must preserve placement generation g=1');
+  assert.ok(f2Entry.ci !== undefined || (Array.isArray(f2Entry.ca) && f2Entry.ca.length > 0), 'Replaced placement must carry clipActions');
+
+  // AVM1 runtime verification
+  const { ASTAVM1Runtime } = createAvm1Sandbox();
+  const stage1 = new MockSvgNode('svg');
+  const rt1 = new ASTAVM1Runtime(vmB64, { engine: { vars: {} } });
+  rt1.mount(stage1, stage1);
+
+  const actorF1 = rt1.rootClip.getChildByName('actor');
+  assert.ok(actorF1, 'actor must mount on Frame 1');
+  assert.equal(actorF1._vars.staleMarker, 'old', 'Frame 1 DoAction must set actor.staleMarker');
+  assert.equal(rt1.rootClip._vars.ctorCount, 1, 'Frame 1 must initialize actor once');
+  assert.equal(rt1.rootClip._vars.reboundTicks, 0, 'Frame 1 actor has no enterFrame clipAction');
+
+  // Step to Frame 2: actor must be destroyed and recreated with new enterFrame clipAction
+  rt1.stepOneSwfFrame();
+  const actorF2 = rt1.rootClip.getChildByName('actor');
+  assert.ok(actorF2 && actorF2 !== actorF1, 'Same-charId RemoveObject2 + PlaceObject2 must instantiate a fresh MovieClip');
+  assert.equal(actorF2._vars.staleMarker, undefined, 'Fresh MovieClip must not retain stale properties from previous placement');
+  assert.equal(rt1.rootClip._vars.ctorCount, 2, 'Fresh MovieClip must run Frame 1 init actions again');
+
+  // Step to Frame 3 (move-only): must keep SAME actor instance and fire new enterFrame clipAction
+  rt1.stepOneSwfFrame();
+  const actorF3 = rt1.rootClip.getChildByName('actor');
+  assert.equal(actorF3, actorF2, 'Move-only PlaceObject2 with identical placementGen must preserve MovieClip instance');
+  assert.equal(actorF3._x, 20, 'Move-only PlaceObject2 must update _x to 20');
+  rt1.stepOneSwfFrame();
+  assert.ok(rt1.rootClip._vars.reboundTicks >= 2, `Attached enterFrame clipAction must execute after replacement (got ${rt1.rootClip._vars.reboundTicks})`);
+  rt1.destroy();
+
+  // 2) Live AVM1 DefineMorphShape ratio interpolation (both regular morph shape & morph clipDepth mask)
+  const morphProg = {
+    v: 1, swfVer: 6, fps: 30, w: 300, h: 200, bg: '#000000', fc: 3,
+    l: [],
+    sh: {
+      10: { p: [{ d: 'M 0 0 L 200 0 L 200 200 L 0 200 Z', f: '#38bdf8' }], bb: [0, 0, 200, 200] },
+    },
+    mo: {
+      30: {
+        s: 'M 0 0 L 100 0 L 100 10 L 0 10 Z',
+        e: 'M 0 0 L 100 0 L 100 110 L 0 110 Z',
+        sf: '#000000',
+        ef: '#ffffff',
+        st: 'none',
+        sw: 1,
+        bb: [0, 0, 100, 110],
+      },
+    },
+    et: {}, bt: {}, sp: {}, exp: {},
+    fr: [
+      [
+        { d: 1, c: 30, cd: 2, r: 0 },      // Morph clipDepth mask at 0%
+        { d: 2, c: 10 },                   // Masked content
+        { d: 3, c: 30, r: 0 },             // Regular morph shape at 0%
+      ],
+      [
+        { d: 1, c: 30, cd: 2, r: 32768 },  // Morph clipDepth mask at 50%
+        { d: 2, c: 10 },
+        { d: 3, c: 30, r: 32768 },         // Regular morph shape at 50%
+      ],
+      [
+        { d: 1, c: 30, cd: 2, r: 65535 },  // Morph clipDepth mask at 100%
+        { d: 2, c: 10 },
+        { d: 3, c: 30, r: 65535 },         // Regular morph shape at 100%
+      ],
+    ],
+    ac: [{ f: 3, b64: Buffer.from([0x07, 0x00]).toString('base64') }],
+  };
+
+  const stage2 = new MockSvgNode('svg');
+  const rt2 = new ASTAVM1Runtime(Buffer.from(JSON.stringify(morphProg)).toString('base64'), { engine: { vars: {} } });
+  rt2.mount(stage2, stage2);
+
+  const maskSlotAvm1 = rt2.rootClip._childrenByDepth.get(1);
+  const morphSlotAvm1 = rt2.rootClip._childrenByDepth.get(3);
+  assert.ok(maskSlotAvm1 && maskSlotAvm1.maskEl, 'AVM1 must create <clipPath> for morph clipDepth mask');
+  const maskPathEl = maskSlotAvm1.maskEl.children[0];
+  assert.ok(maskPathEl && maskPathEl.tagName === 'path', 'Morph clipDepth <clipPath> must contain <path>');
+  assert.equal(maskPathEl.getAttribute('d'), 'M 0 0 L 100 0 L 100 10 L 0 10 Z');
+  assert.ok(morphSlotAvm1 && morphSlotAvm1.morphPathEl, 'AVM1 regular morph slot must track mutable morphPathEl');
+  assert.equal(morphSlotAvm1.morphPathEl.getAttribute('fill'), '#000000');
+
+  // Frame 2 (ratio=32768 -> ~50%)
+  rt2.stepOneSwfFrame();
+  assert.equal(maskSlotAvm1.maskEl.children[0], maskPathEl, 'Morph clipDepth ratio update must mutate existing <path> in-place (zero DOM reallocation)');
+  assert.equal(maskPathEl.getAttribute('d'), 'M 0 0 L 100 0 L 100 60 L 0 60 Z', 'AVM1 morph clipDepth mask must interpolate at 50%');
+  assert.equal(morphSlotAvm1.morphPathEl.getAttribute('d'), 'M 0 0 L 100 0 L 100 60 L 0 60 Z', 'AVM1 regular morph shape must interpolate path at 50%');
+  assert.equal(morphSlotAvm1.morphPathEl.getAttribute('fill'), '#808080', 'AVM1 regular morph shape must interpolate fill color at 50%');
+
+  // Frame 3 (ratio=65535 -> 100%)
+  rt2.stepOneSwfFrame();
+  assert.equal(maskPathEl.getAttribute('d'), 'M 0 0 L 100 0 L 100 110 L 0 110 Z', 'AVM1 morph clipDepth mask must interpolate to 100%');
+  assert.equal(morphSlotAvm1.morphPathEl.getAttribute('fill'), '#ffffff', 'AVM1 regular morph shape must interpolate fill to #ffffff at 100%');
+  rt2.destroy();
+
+  // 3) AVM2 same-charId placementGen replacement + morph clipDepth mask live interpolation
+  const mockDocAvm2 = {
+    createElementNS: (_ns: string, tag: string) => new MockSvgNode(tag),
+    createElement: (tag: string) => new MockSvgNode(tag),
+  };
+  const sbAvm2: any = {
+    console, Math, Date, Number, String, Boolean, Array, Object, Map, Set, RegExp, JSON,
+    Uint8Array, Int8Array, Uint16Array, Int16Array, Int32Array, Uint32Array, Float32Array, Float64Array,
+    DataView, ArrayBuffer, TextDecoder, TextEncoder, parseInt, parseFloat, isNaN, isFinite,
+    atob: (s: string) => Buffer.from(s, 'base64').toString('binary'),
+    btoa: (s: string) => Buffer.from(s, 'binary').toString('base64'),
+    performance: { now: () => Date.now() },
+    document: mockDocAvm2,
+    module: { exports: {} },
+  };
+  sbAvm2.globalThis = sbAvm2;
+  sbAvm2.window = sbAvm2;
+  loadAvm2RuntimeIntoSandbox(sbAvm2);
+  const { ASTAVM2Runtime } = sbAvm2.module.exports;
+
+  const avm2Prog = {
+    v: 1, swfVer: 10, fps: 30, w: 300, h: 200, bg: '#000000', fc: 2,
+    l: [], abc: [], sc: {},
+    sh: { 10: { p: [{ d: 'M 0 0 L 100 0 L 100 100 L 0 100 Z', f: '#22c55e' }], bb: [0, 0, 100, 100] } },
+    mo: morphProg.mo,
+    et: {}, bt: {},
+    sp: { 20: { fc: 1, l: [], fr: [[]] } },
+    fr: [
+      [
+        { d: 1, c: 30, cd: 2, r: 0 },
+        { d: 2, c: 10 },
+        { d: 3, c: 20, n: 'reborn' },
+      ],
+      [
+        { d: 1, c: 30, cd: 2, r: 65535 },
+        { d: 2, c: 10 },
+        { d: 3, c: 20, n: 'reborn', g: 1 },
+      ],
+    ],
+  };
+  const stageAvm2 = new MockSvgNode('svg');
+  const rtAvm2 = new ASTAVM2Runtime(avm2Prog, { engine: { vars: {} }, doc: mockDocAvm2 });
+  rtAvm2.mount(stageAvm2, stageAvm2);
+
+  const avm2Child1 = rtAvm2.rootDoc._timelineByDepth.get(3)?.child;
+  const avm2Mask1 = rtAvm2.rootDoc._timelineByDepth.get(1);
+  assert.ok(avm2Child1, 'AVM2 Frame 1 child must mount');
+  assert.equal(avm2Mask1.maskEl.children[0].getAttribute('d'), 'M 0 0 L 100 0 L 100 10 L 0 10 Z');
+
+  rtAvm2.rootDoc.gotoAndStop(2);
+  const avm2Child2 = rtAvm2.rootDoc._timelineByDepth.get(3)?.child;
+  const avm2Mask2 = rtAvm2.rootDoc._timelineByDepth.get(1);
+  assert.ok(avm2Child2 && avm2Child2 !== avm2Child1, 'AVM2 must replace child when placementGen g increments on same charId');
+  assert.equal(avm2Mask2.maskEl.children[0].getAttribute('d'), 'M 0 0 L 100 0 L 100 110 L 0 110 Z', 'AVM2 morph clipDepth mask must interpolate at ratio=65535');
+  rtAvm2.destroy();
+
+  console.log('✓ Test 18 passed: Same-charId Placement Replacement Lifecycle (placementGen + clipActions) & Live AVM1/AVM2 DefineMorphShape + Morph clipDepth Mask Interpolation');
+}
+
 (async () => {
   await testSwfSoundEngine();
   await testPureSvgVisualFx();
@@ -3653,6 +3910,7 @@ async function testAvm1TextFieldBoundsAndJpegTablesDefineBits() {
   await testAvm1DeferredSpawnTransformAndFlash6Keys();
   await testAvm1HitTestDefsGetBoundsUidAndKeyLatch();
   await testAvm1TextFieldBoundsAndJpegTablesDefineBits();
+  await testSwfPlacementReplacementAndMorphMaskInterpolation();
   console.log('ALL RUFFLE-PARITY SWF ENGINE TESTS PASSED!');
   process.exit(0);
 })();

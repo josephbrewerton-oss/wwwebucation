@@ -361,6 +361,7 @@ export interface SwfDisplayEntry {
   name?: string;
   clipDepth?: number;
   clipActions?: SwfClipAction[];
+  placementGen?: number;
 }
 
 export interface SwfFrameSnapshot {

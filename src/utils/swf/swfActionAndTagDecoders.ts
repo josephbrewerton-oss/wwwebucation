@@ -1159,6 +1159,7 @@ export function parseDefineSprite(
   const actions: SwfActionRecord[] = [];
   const sounds: SwfStartSoundEvent[] = [];
   const activeDisplay = new Map<number, SwfDisplayEntry>();
+  const depthGen = new Map<number, number>();
   let currentFrame = 1;
   let hasTimelineMotion = false;
   let sawFrameMutation = false;
@@ -1197,7 +1198,7 @@ export function parseDefineSprite(
     } else if (tagType === 4 || tagType === 26 || tagType === 70) {
       const placed = parsePlaceObjectTag(reader, tagType, nextTagOffset, swfVersion, currentFrame, fileLength);
       if (placed) {
-        applyPlaceToDisplayMap(activeDisplay, placed);
+        applyPlaceToDisplayMap(activeDisplay, placed, depthGen);
         if (currentFrame > 1) sawFrameMutation = true;
       }
     } else if (tagType === 5) {
@@ -1335,9 +1336,23 @@ export function parsePlaceObjectTag(
   return null;
 }
 
-export function applyPlaceToDisplayMap(activeDisplay: Map<number, SwfDisplayEntry>, placed: ParsedPlaceTag): void {
+export function applyPlaceToDisplayMap(
+  activeDisplay: Map<number, SwfDisplayEntry>,
+  placed: ParsedPlaceTag,
+  depthGen?: Map<number, number>
+): void {
   const existing = activeDisplay.get(placed.depth);
+  const allocateGen = (): number | undefined => {
+    if (!depthGen) return undefined;
+    const prev = depthGen.get(placed.depth);
+    const next = prev === undefined ? 0 : prev + 1;
+    depthGen.set(placed.depth, next);
+    return next;
+  };
   if (existing && (placed.hasMove || placed.characterId === undefined)) {
+    // SWF spec: PlaceObject2/3 with hasMove=1 and hasCharacter=1 replaces the instance at depth
+    // (advancing placementGen), while inheriting unspecified properties; hasCharacter=0 modifies in place.
+    const nextGen = placed.characterId !== undefined ? allocateGen() : existing.placementGen;
     activeDisplay.set(placed.depth, {
       depth: placed.depth,
       characterId: placed.characterId !== undefined ? placed.characterId : existing.characterId,
@@ -1350,6 +1365,7 @@ export function applyPlaceToDisplayMap(activeDisplay: Map<number, SwfDisplayEntr
       name: placed.name !== undefined ? placed.name : existing.name,
       clipDepth: placed.clipDepth !== undefined ? placed.clipDepth : existing.clipDepth,
       clipActions: placed.clipActions !== undefined ? placed.clipActions : existing.clipActions,
+      placementGen: nextGen,
     });
   } else if (placed.characterId !== undefined) {
     activeDisplay.set(placed.depth, {
@@ -1364,6 +1380,7 @@ export function applyPlaceToDisplayMap(activeDisplay: Map<number, SwfDisplayEntr
       name: placed.name,
       clipDepth: placed.clipDepth,
       clipActions: placed.clipActions,
+      placementGen: allocateGen(),
     });
   }
 }

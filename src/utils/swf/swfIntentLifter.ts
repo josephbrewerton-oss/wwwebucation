@@ -378,9 +378,10 @@ export function analyzeAndLiftSwfIntent(input: SwfIntentLiftInput): SwfIntentLif
 
   // Inspect all frame display entries for surface FX, RGB ColorTransforms, and ClipActions
   const checkDisplayList = (entries: Iterable<SwfDisplayEntry>) => {
-    if (hasAnySurfaceFilters(entries)) vmFallbackReasons.add('swf-surface-filters');
-    if (hasRgbColorTransform(entries)) vmFallbackReasons.add('swf-rgb-color-transform');
-    for (const e of entries) {
+    const list = Array.isArray(entries) ? entries : Array.from(entries);
+    if (hasAnySurfaceFilters(list)) vmFallbackReasons.add('swf-surface-filters');
+    if (hasRgbColorTransform(list)) vmFallbackReasons.add('swf-rgb-color-transform');
+    for (const e of list) {
       if (e.clipActions && e.clipActions.length > 0) {
         vmFallbackReasons.add('avm1-clip-actions');
         for (const ca of e.clipActions) {
