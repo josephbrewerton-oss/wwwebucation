@@ -204,7 +204,10 @@ async function runSampleDistillTest(
     assert.ok(distilled.astSource.includes(`:type "${fmt}"`), `${name} (${fmt}): missing :type "${fmt}"`);
     assert.ok(distilled.astSource.includes('(:subtitles'), `${name} (${fmt}): missing :subtitles`);
     assert.ok(distilled.astSource.includes('(:interactive'), `${name} (${fmt}): missing :interactive checkpoints`);
-    assert.ok(distilled.astSource.includes(':action "step-slide"'), `${name} (${fmt}): missing native step-slide gesture`);
+    assert.ok(
+      distilled.astSource.includes('(:use-skill "stepped-pager"') || distilled.astSource.includes(':action "step-slide"'),
+      `${name} (${fmt}): missing native stepped-pager skill / step-slide gesture`
+    );
     assert.ok(distilled.astSource.includes(':speak-var "stateText"'), `${name} (${fmt}): missing BSL/TTS speak-var gesture`);
 
     // Screen-reader & W3C SVG invariants

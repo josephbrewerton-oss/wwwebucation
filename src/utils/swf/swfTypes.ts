@@ -183,6 +183,8 @@ export interface SwfIntentLiftReport {
     stateButtons?: number;
   };
   liftedSkills?: string[];
+  recommendedSkills?: string[];
+  takeoverSkillAst?: string[];
   detectedPatterns: string[];
   liftedReasons: string[];
   vmFallbackReasons: string[];

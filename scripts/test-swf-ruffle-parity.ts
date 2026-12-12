@@ -3892,6 +3892,154 @@ async function testSwfPlacementReplacementAndMorphMaskInterpolation() {
   console.log('✓ Test 18 passed: Same-charId Placement Replacement Lifecycle (placementGen + clipActions) & Live AVM1/AVM2 DefineMorphShape + Morph clipDepth Mask Interpolation');
 }
 
+// ============================================================================
+// TEST 19: SWF Skill-Stealing & Native Gesture Takeover
+//          - New player-gestures.ast skills (actor-phase-rig, morph-mask-reveal, arcade-wave-loop)
+//          - Clean keyboard-mover SWF lifted directly to (:use-skill "arrow-mover") with ZERO (:swf-vm)
+//          - Live (morph-path ...) evaluation from morph-mask-reveal binding
+// ============================================================================
+
+async function testSwfSkillStealingAndNativeGestureTakeover() {
+  // 1) Parse player-gestures.ast & verify expansion of all 3 newly graduated skills
+  const gesturesAstSrc = fs.readFileSync(path.resolve('static/player/player-gestures.ast'), 'utf8');
+  const profileSrc = fs.readFileSync(path.resolve('static/player/site-gestures-profile.js'), 'utf8');
+  const exprSrc = fs.readFileSync(path.resolve('static/player/ast-expr.js'), 'utf8');
+
+  const sb: any = {
+    console, Math, Date, Number, String, Boolean, Array, Object, Map, Set, RegExp, JSON,
+    parseInt, parseFloat, isNaN, isFinite,
+  };
+  sb.globalThis = sb;
+  sb.window = sb;
+  vm.runInNewContext(exprSrc, sb);
+  vm.runInNewContext(profileSrc, sb);
+
+  const profile = sb.ASTGesturesProfile;
+  assert.ok(profile, 'ASTGesturesProfile must load');
+  const profileHost: any = { ...profile, playerProfile: profile.createDefaultProfile() };
+  profileHost._parsePlayerGesturesAST(gesturesAstSrc);
+  const skills = profileHost.playerProfile.skills;
+  assert.ok(skills.get('actor-phase-rig'), 'player-gestures.ast must define actor-phase-rig skill');
+  assert.ok(skills.get('morph-mask-reveal'), 'player-gestures.ast must define morph-mask-reveal skill');
+  assert.ok(skills.get('arcade-wave-loop'), 'player-gestures.ast must define arcade-wave-loop skill');
+
+  // Expand all 3 skills onto a clean native scene (zero SWF VM!)
+  const nativeScene: any = {
+    id: 'stolen-skills-demo',
+    vars: {},
+    bindings: [],
+    gestures: [],
+    controls: {},
+    skills: [
+      { id: 'actor-phase-rig', params: { actor: 'boss', startX: 250, startY: 90, phaseCount: 3, maxPhase: 2, autoCycle: 1, phaseDur: 1.5 } },
+      { id: 'morph-mask-reveal', params: { mask: 'tractor', target: '#beam-clip-path', startD: 'M 0 0 L 100 0 L 100 10 Z', endD: 'M 0 0 L 100 0 L 100 110 Z', speed: 2.0, autoCycle: 1 } },
+      { id: 'arcade-wave-loop', params: { actor: 'ship', target: '#ship', startX: 240, startY: 420, startLives: 3 } },
+    ],
+  };
+
+  profileHost.expandSceneSkills(nativeScene, skills);
+  const expandedGestures = profileHost._resolveSkillGestures(nativeScene);
+
+  // Verify actor-phase-rig vars, phase display bindings & auto-cycle rules
+  assert.equal(nativeScene.vars.boss_phase, 0, 'actor-phase-rig must initialize boss_phase=0');
+  assert.equal(nativeScene.vars.boss_phase_auto, 1, 'actor-phase-rig must propagate autoCycle=1');
+  assert.ok(
+    nativeScene.bindings.some((b: any) => b.target === '#boss-phase-2' && b.attr === 'display'),
+    'actor-phase-rig must bind #boss-phase-2 display visibility'
+  );
+
+  // Verify morph-mask-reveal binding compiles & evaluates via ast-expr.js (morph-path ...)
+  const morphBinding = nativeScene.bindings.find((b: any) => b.target === '#beam-clip-path' && b.attr === 'd');
+  assert.ok(morphBinding, 'morph-mask-reveal must bind #beam-clip-path d attribute');
+  const compiledMorphFn = sb.compileAstFn(morphBinding.expr);
+  assert.equal(
+    compiledMorphFn(0, { tractor_ratio: 0.5 }, {}, sb.AstMath),
+    'M 0 0 L 100 0 L 100 60 Z',
+    'morph-mask-reveal (morph-path ...) binding must interpolate cleanly at ratio=0.5'
+  );
+
+  // Verify arcade-wave-loop multi-inheritance (arrow-mover + entity-pool + lives + game_mode)
+  assert.equal(nativeScene.vars.game_mode, 1, 'arcade-wave-loop must initialize game_mode=1');
+  assert.equal(nativeScene.vars.lives, 3, 'arcade-wave-loop must initialize lives=3');
+  assert.ok(nativeScene.vars.shot_0_x !== undefined && nativeScene.vars.shot_3_visible !== undefined, 'arcade-wave-loop must inherit 4-slot entity-pool vars');
+  assert.ok(expandedGestures.some((g: any) => g.type === 'key' && g.code === 'ArrowLeft'), 'arcade-wave-loop must inherit ArrowLeft mover gesture');
+  assert.ok(expandedGestures.some((g: any) => g.type === 'key' && g.code === 'Space'), 'arcade-wave-loop must inherit Space fire gesture');
+  assert.ok(expandedGestures.some((g: any) => g.type === 'key' && g.code === 'Enter'), 'arcade-wave-loop must bind Enter start gesture');
+
+  // 2) Binary SWF v6 with clean Arrow-key movement on a named actor ("ship"):
+  //    if (Key.isDown(37)) { ship._x = ship._x - 6; }
+  //    if (Key.isDown(39)) { ship._x = ship._x + 6; }
+  //    Must lift directly to (:use-skill "arrow-mover" :actor "ship" ...) and OMIT (:swf-vm) completely!
+  const moveLeftBody = [
+    ...actionPush([{ t: 'str', v: 'ship' }]), 0x1c,
+    ...actionPush([{ t: 'str', v: '_x' }, { t: 'str', v: 'ship' }]), 0x1c,
+    ...actionPush([{ t: 'str', v: '_x' }]), 0x4e,
+    ...actionPush([{ t: 'int', v: 6 }]), 0x0b, // subtract
+    0x4f, // SetMember
+  ];
+  const moveRightBody = [
+    ...actionPush([{ t: 'str', v: 'ship' }]), 0x1c,
+    ...actionPush([{ t: 'str', v: '_x' }, { t: 'str', v: 'ship' }]), 0x1c,
+    ...actionPush([{ t: 'str', v: '_x' }]), 0x4e,
+    ...actionPush([{ t: 'int', v: 6 }]), 0x47, // add2
+    0x4f, // SetMember
+  ];
+  const shipEnterFrame = [
+    // if (Key.isDown(37)) { moveLeftBody }
+    ...actionPush([{ t: 'int', v: 37 }, { t: 'int', v: 1 }, { t: 'str', v: 'Key' }]), 0x1c,
+    ...actionPush([{ t: 'str', v: 'isDown' }]), 0x52,
+    0x12, // ActionNot
+    0x9d, 0x02, 0x00, ...u16le(moveLeftBody.length),
+    ...moveLeftBody,
+    // if (Key.isDown(39)) { moveRightBody }
+    ...actionPush([{ t: 'int', v: 39 }, { t: 'int', v: 1 }, { t: 'str', v: 'Key' }]), 0x1c,
+    ...actionPush([{ t: 'str', v: 'isDown' }]), 0x52,
+    0x12,
+    0x9d, 0x02, 0x00, ...u16le(moveRightBody.length),
+    ...moveRightBody,
+    0x00,
+  ];
+
+  const shipSprite = makeTag(39, [
+    ...u16le(10),
+    ...u16le(1),
+    ...makeTag(1, []),
+    ...makeTag(0, []),
+  ]);
+  const placeShip = makeTag(26, [
+    0xa6, // hasClipActions | hasName | hasMatrix | hasCharacter
+    ...u16le(1),
+    ...u16le(10),
+    ...encodeIdentityMatrix(4000, 6000), // x=200, y=300
+    ...cstr('ship'),
+    ...u16le(0),
+    ...u32le(0x02),
+    ...u32le(0x02),
+    ...u32le(shipEnterFrame.length),
+    ...shipEnterFrame,
+    ...u32le(0),
+  ]);
+
+  const moverSwf = buildSwf([
+    shipSprite,
+    placeShip,
+    makeTag(1, []),
+  ], { width: 400, height: 360, fps: 30, version: 6 });
+
+  const lifted = await transpileSwfToAst(
+    moverSwf.buffer.slice(moverSwf.byteOffset, moverSwf.byteOffset + moverSwf.byteLength),
+    'clean-arrow-mover.swf'
+  );
+  assert.equal(lifted.success, true, `transpileSwfToAst failed: ${lifted.error}`);
+  assert.equal(lifted.metadata.intentLift?.liftMode, 'pure-native-ast', 'Clean arrow-key mover SWF must lift to pure-native-ast');
+  assert.equal(lifted.metadata.intentLift?.vmOmitted, true, 'Clean arrow-key mover SWF must drop (:swf-vm) completely');
+  assert.ok(!lifted.astSource.includes(':swf-vm'), 'Pure-native lifted AST must NOT contain (:swf-vm)');
+  assert.ok(lifted.astSource.includes('(:use-skill "arrow-mover" :actor "ship"'), 'Lifted AST must delegate control to (:use-skill "arrow-mover" :actor "ship" ...)');
+  assert.ok(lifted.metadata.intentLift?.liftedSkills?.includes('arrow-mover'), 'intentLift.liftedSkills must report arrow-mover');
+
+  console.log('✓ Test 19 passed: SWF Skill-Stealing & Native Gesture Takeover (actor-phase-rig, morph-mask-reveal, arcade-wave-loop, & zero-VM arrow-mover takeover)');
+}
+
 (async () => {
   await testSwfSoundEngine();
   await testPureSvgVisualFx();
@@ -3911,6 +4059,7 @@ async function testSwfPlacementReplacementAndMorphMaskInterpolation() {
   await testAvm1HitTestDefsGetBoundsUidAndKeyLatch();
   await testAvm1TextFieldBoundsAndJpegTablesDefineBits();
   await testSwfPlacementReplacementAndMorphMaskInterpolation();
+  await testSwfSkillStealingAndNativeGestureTakeover();
   console.log('ALL RUFFLE-PARITY SWF ENGINE TESTS PASSED!');
   process.exit(0);
 })();

@@ -1620,11 +1620,16 @@ export async function emitSwfStageAndAst(
       dynamicRules.push(...deferredMainTimelineRules);
     }
 
-    const rulesAst = dynamicRules.length > 0
-      ? `\n  (:rules (\n${dynamicRules.join('\n')}\n  ))\n`
+    const liftedActor = intentLiftOut.liftedMoverActor;
+    const filteredDynamicRules = liftedActor
+      ? dynamicRules.filter((r) => !r.includes(`:var "${liftedActor}_x"`) && !r.includes(`:var "${liftedActor}_y"`))
+      : dynamicRules;
+
+    const rulesAst = filteredDynamicRules.length > 0
+      ? `\n  (:rules (\n${filteredDynamicRules.join('\n')}\n  ))\n`
       : '';
 
-    const keyBindingsAst = allUsedKeys.size > 0
+    const keyBindingsAst = !liftedActor && allUsedKeys.size > 0
       ? `\n  (:key-bindings (\n${Array.from(allUsedKeys.values())
           .map((spec) => `    (:bind :code "${spec.domCode}" :key "${domKeyFromDomCode(spec.domCode)}" :flash-key ${spec.keyCode} :var "${spec.varName}")`)
           .join('\n')}\n  ))\n`
@@ -1651,6 +1656,16 @@ export async function emitSwfStageAndAst(
       varMap.delete('swf_tick');
     }
 
+    // When (:use-skill "arrow-mover" / "wasd-mover") owns the moved actor, omit duplicated actor/key vars
+    if (liftedActor) {
+      for (const suffix of ['_x', '_y', '_rotation', '_scale', '_alpha', '_visible']) {
+        varMap.delete(`${liftedActor}${suffix}`);
+      }
+      for (const k of ['key_left', 'key_right', 'key_up', 'key_down', 'key_w', 'key_a', 'key_s', 'key_d']) {
+        varMap.delete(k);
+      }
+    }
+
     let varsAst = '';
     if (varMap.size > 0) {
       const varLines: string[] = [];
@@ -1668,6 +1683,9 @@ export async function emitSwfStageAndAst(
     const skillChunks: string[] = [];
     if (intentLiftOut.frameTimelineSkillAst) {
       skillChunks.push(intentLiftOut.frameTimelineSkillAst.trimEnd());
+    }
+    if (intentLiftOut.takeoverSkillsAst) {
+      skillChunks.push(intentLiftOut.takeoverSkillsAst.trimEnd());
     }
     if (emittedButtonSkills.length > 0) {
       skillChunks.push(...emittedButtonSkills);

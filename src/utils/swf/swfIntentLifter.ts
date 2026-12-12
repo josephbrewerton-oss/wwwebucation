@@ -58,8 +58,12 @@ export interface SwfIntentLiftOutput {
   nativePrimitivesAst: string;
   /** Reusable (:use-skill "frame-timeline" ...) declaration emitted for clean lifted multi-frame timelines. */
   frameTimelineSkillAst: string;
+  /** Additional lifted (:use-skill ...) declarations (e.g. arrow-mover, wasd-mover, morph-mask-reveal). */
+  takeoverSkillsAst: string;
   /** True when the main timeline is owned by (:use-skill "frame-timeline" ...) instead of raw swf_frame rules. */
   useFrameTimelineSkill: boolean;
+  /** Named actor whose movement rules were lifted onto arrow-mover / wasd-mover skill. */
+  liftedMoverActor?: string;
   /** True when (:swf-vm "...") should be omitted completely for 100% native .ast / .astb execution. */
   omitSwfVm: boolean;
 }
@@ -376,12 +380,31 @@ export function analyzeAndLiftSwfIntent(input: SwfIntentLiftInput): SwfIntentLif
     vmFallbackReasons.add('swf-lazy-raw-shapes');
   }
 
-  // Inspect all frame display entries for surface FX, RGB ColorTransforms, and ClipActions
+  const morphById = new Map<number, (typeof ctx.morphShapes)[number]>();
+  for (const m of ctx.morphShapes) morphById.set(m.shapeId, m);
+
+  const morphMaskCharIds = new Set<number>();
+  const phaseGenByActor = new Map<string, number>();
+  const namedEntries = new Map<string, SwfDisplayEntry>();
+
+  // Inspect all frame display entries for surface FX, RGB ColorTransforms, ClipActions,
+  // morph clipDepth masks (morph-mask-reveal), and same-symbol keyframe replacements (actor-phase-rig).
   const checkDisplayList = (entries: Iterable<SwfDisplayEntry>) => {
     const list = Array.isArray(entries) ? entries : Array.from(entries);
     if (hasAnySurfaceFilters(list)) vmFallbackReasons.add('swf-surface-filters');
     if (hasRgbColorTransform(list)) vmFallbackReasons.add('swf-rgb-color-transform');
     for (const e of list) {
+      if (e.name && !namedEntries.has(e.name)) {
+        namedEntries.set(e.name, e);
+      }
+      if (e.clipDepth && e.clipDepth > e.depth && morphById.has(e.characterId)) {
+        morphMaskCharIds.add(e.characterId);
+      }
+      if (e.placementGen && e.placementGen > 0) {
+        const actorKey = (e.name || `actor_${e.characterId}`).replace(/[^a-zA-Z0-9_]/g, '_') || `actor_${e.characterId}`;
+        const prev = phaseGenByActor.get(actorKey) || 0;
+        if (e.placementGen > prev) phaseGenByActor.set(actorKey, e.placementGen);
+      }
       if (e.clipActions && e.clipActions.length > 0) {
         vmFallbackReasons.add('avm1-clip-actions');
         for (const ca of e.clipActions) {
@@ -418,10 +441,117 @@ export function analyzeAndLiftSwfIntent(input: SwfIntentLiftInput): SwfIntentLif
     }
   });
 
+  // 1b. General-purpose Clean Keyboard Mover Takeover detector:
+  // When an SWF's only imperative logic is arrow-key or WASD movement of a single named actor
+  // (no unlifted opcodes, no pools/audio/editText/ABC/filters/RGB transforms/arbitrary branches),
+  // lift it directly onto (:use-skill "arrow-mover" ...) or (:use-skill "wasd-mover" ...) and drop (:swf-vm)!
+  const stageW = Math.max(100, Math.round(ctx.frameRect?.width || 640));
+  const stageH = Math.max(100, Math.round(ctx.frameRect?.height || 480));
+  let liftedMoverSkill: {
+    skillId: 'arrow-mover' | 'wasd-mover';
+    actor: string;
+    target: string;
+    startX: number;
+    startY: number;
+    speed: number;
+  } | null = null;
+
+  const moverOnlyBlockers = new Set(['avm1-clip-actions', 'avm1-enter-frame-loop', 'avm1-keyboard-polling', 'avm1-conditional-branching']);
+  const hasNonMoverBlocker = Array.from(vmFallbackReasons).some((r) => !moverOnlyBlockers.has(r));
+  if (!hasNonMoverBlocker && vmFallbackReasons.has('avm1-keyboard-polling')) {
+    const moverRecords: SwfActionRecord[] = [];
+    for (const ab of ctx.actionBlocks) {
+      if ((ab.enterFrameStatements && ab.enterFrameStatements.length > 0) || (ab.usedKeys && ab.usedKeys.length > 0)) {
+        moverRecords.push(ab);
+      }
+    }
+    const collectClipActionRecs = (entries: Iterable<SwfDisplayEntry>) => {
+      for (const e of entries) {
+        if (!e.clipActions) continue;
+        for (const ca of e.clipActions) {
+          if (ca.actionRecord) moverRecords.push(ca.actionRecord);
+        }
+      }
+    };
+    collectClipActionRecs(ctx.activeDisplay.values());
+    for (const tf of ctx.timelineFrames) collectClipActionRecs(tf.entries.values());
+
+    const keyDomCodes = new Set<string>();
+    const movedActors = new Set<string>();
+    const speeds: number[] = [];
+    let allCleanAxisMoves = moverRecords.length > 0;
+    const isKeyOnlyCond = (s: string) => /\bkey_(?:left|right|up|down|w|a|s|d)\b/i.test(s);
+
+    for (const rec of moverRecords) {
+      if (rec.hasUnliftedBytecode || rec.usesPreloaderApi || (rec.poolRequests && rec.poolRequests.length > 0)) {
+        allCleanAxisMoves = false;
+        break;
+      }
+      if (rec.branches && rec.branches.some((b) => !isKeyOnlyCond(String(b.condition || '')))) {
+        allCleanAxisMoves = false;
+        break;
+      }
+      for (const k of rec.usedKeys || []) keyDomCodes.add(k.domCode);
+      const stmts = [...(rec.statements || []), ...(rec.enterFrameStatements || [])];
+      for (const st of stmts) {
+        if (st.kind === 'stop' || st.kind === 'play') continue;
+        if (st.kind !== 'setVar' || !st.varName || !st.expr) {
+          allCleanAxisMoves = false;
+          break;
+        }
+        const mVar = st.varName.match(/^([a-zA-Z0-9_]+)_(x|y)$/);
+        if (!mVar) {
+          allCleanAxisMoves = false;
+          break;
+        }
+        const whenStr = String(st.when || '');
+        if (!isKeyOnlyCond(whenStr)) {
+          allCleanAxisMoves = false;
+          break;
+        }
+        const mStep = st.expr.match(/\(\s*[+-]\s+[a-zA-Z0-9_]+_(?:x|y)\s+(\d+(?:\.\d+)?)\s*\)/);
+        if (mStep) speeds.push(Number(mStep[1]));
+        movedActors.add(mVar[1]);
+      }
+      if (!allCleanAxisMoves) break;
+    }
+
+    const isArrows =
+      keyDomCodes.size > 0 &&
+      Array.from(keyDomCodes).every((c) => c === 'ArrowLeft' || c === 'ArrowRight' || c === 'ArrowUp' || c === 'ArrowDown');
+    const isWasd =
+      keyDomCodes.size > 0 &&
+      Array.from(keyDomCodes).every((c) => c === 'KeyW' || c === 'KeyA' || c === 'KeyS' || c === 'KeyD');
+
+    if (allCleanAxisMoves && movedActors.size === 1 && (isArrows || isWasd)) {
+      const actor = Array.from(movedActors)[0];
+      const entry = namedEntries.get(actor);
+      const startX = formatNumCompact(entry?.matrix?.transX ?? stageW / 2);
+      const startY = formatNumCompact(entry?.matrix?.transY ?? stageH / 2);
+      const avgSpeed = speeds.length > 0 ? formatNumCompact(speeds.reduce((a, b) => a + b, 0) / speeds.length) : 8;
+      liftedMoverSkill = {
+        skillId: isArrows ? 'arrow-mover' : 'wasd-mover',
+        actor,
+        target: `#swf-inst-${actor}`,
+        startX,
+        startY,
+        speed: Math.max(1, Math.min(40, avgSpeed)),
+      };
+      vmFallbackReasons.delete('avm1-clip-actions');
+      vmFallbackReasons.delete('avm1-enter-frame-loop');
+      vmFallbackReasons.delete('avm1-keyboard-polling');
+      vmFallbackReasons.delete('avm1-conditional-branching');
+      detectedPatterns.add('keyboard-mover-lifted');
+      liftedReasons.push(
+        `Lifted keyboard-driven actor "${actor}" directly onto reusable (:use-skill "${liftedMoverSkill.skillId}") with zero SWF VM`
+      );
+    }
+  }
+
   // 2. Collect lifted native primitives
   const detectedClips: SwfIntentDetectedClip[] = [];
 
-  // A. MorphShape -> native :clip-timeline :mode "morph"
+  // A. MorphShape -> native :clip-timeline :mode "morph" (and morph-mask-reveal when used as clipDepth mask)
   for (const m of ctx.morphShapes) {
     detectedClips.push({
       id: `morph_${m.shapeId}`,
@@ -439,6 +569,12 @@ export function analyzeAndLiftSwfIntent(input: SwfIntentLiftInput): SwfIntentLif
     liftedReasons.push(
       `Lifted ${ctx.morphShapes.length} DefineMorphShape(s) to native :clip-timeline (:mode "morph")`
     );
+  }
+  if (morphMaskCharIds.size > 0) {
+    detectedPatterns.add('morph-mask-reveal');
+  }
+  if (phaseGenByActor.size > 0) {
+    detectedPatterns.add('actor-phase-rig-candidate');
   }
 
   // B. Clean multi-frame DefineSprite -> native :clip-timeline :mode "visibility"
@@ -516,9 +652,90 @@ export function analyzeAndLiftSwfIntent(input: SwfIntentLiftInput): SwfIntentLif
     detectedPatterns.add('dynamic-entity-pool-candidate');
   }
 
+  // 2b. Synthesize reusable (:use-skill ...) takeover blueprints for Run-to-Convert / Nano / pure-native lifts
+  const recommendedSkillsSet = new Set<string>();
+  const takeoverSkillAst: string[] = [];
+  const emittedTakeoverSkillLines: string[] = [];
+
+  if (liftedMoverSkill) {
+    const moverLine = `  (:use-skill "${liftedMoverSkill.skillId}" :actor "${escapeAstString(liftedMoverSkill.actor)}" :target "${escapeAstString(liftedMoverSkill.target)}" :start-x ${liftedMoverSkill.startX} :start-y ${liftedMoverSkill.startY} :min-x 0 :max-x ${stageW} :min-y 0 :max-y ${stageH} :speed ${liftedMoverSkill.speed})`;
+    recommendedSkillsSet.add(liftedMoverSkill.skillId);
+    takeoverSkillAst.push(moverLine.trim());
+    if (omitSwfVm) {
+      emittedTakeoverSkillLines.push(moverLine);
+    }
+  }
+
+  // Morph clipDepth masks -> (:use-skill "morph-mask-reveal" ...)
+  if (morphMaskCharIds.size > 0) {
+    let emittedMasks = 0;
+    morphMaskCharIds.forEach((cid) => {
+      if (emittedMasks >= 3) return;
+      const m = morphById.get(cid);
+      if (!m) return;
+      emittedMasks++;
+      const maskLine = `  (:use-skill "morph-mask-reveal" :mask "swf_mask_${cid}" :target "#${escapeAstString(m.id)}" :start-d "${escapeAstString(m.startD)}" :end-d "${escapeAstString(m.endD)}" :speed 1.2 :auto-cycle 1 :initial-active 1)`;
+      recommendedSkillsSet.add('morph-mask-reveal');
+      takeoverSkillAst.push(maskLine.trim());
+      if (omitSwfVm) {
+        emittedTakeoverSkillLines.push(maskLine);
+        liftedReasons.push(`Lifted morph clipDepth mask #${cid} onto reusable (:use-skill "morph-mask-reveal")`);
+      }
+    });
+  }
+
+  // Same-symbol keyframe replacements -> (:use-skill "actor-phase-rig" ...)
+  if (phaseGenByActor.size > 0) {
+    const topPhased = Array.from(phaseGenByActor.entries())
+      .sort((a, b) => b[1] - a[1])
+      .slice(0, 2);
+    for (const [actorName, maxGen] of topPhased) {
+      const phaseCount = Math.max(2, Math.min(4, maxGen + 1));
+      recommendedSkillsSet.add('actor-phase-rig');
+      takeoverSkillAst.push(
+        `(:use-skill "actor-phase-rig" :actor "${escapeAstString(actorName)}" :phase-count ${phaseCount} :max-phase ${phaseCount - 1} :auto-cycle 1 :phase-dur 2.0)`
+      );
+    }
+  }
+
+  // Modal labeled screens (e.g. title / game / gameover) -> (:use-skill "mode-screens" ...)
+  const distinctLabels = Array.from(new Set((ctx.labels || []).map((l) => l.name.trim()).filter(Boolean)));
+  if (distinctLabels.length >= 2 && distinctLabels.length <= 6) {
+    const modeCount = Math.max(2, Math.min(4, distinctLabels.length));
+    detectedPatterns.add('modal-screen-states');
+    recommendedSkillsSet.add('mode-screens');
+    takeoverSkillAst.push(`(:use-skill "mode-screens" :mode-var "game_mode" :initial-mode 1 :max-mode ${modeCount})`);
+  }
+
+  // Arcade wave / shooter takeover blueprint (keyboard + dynamic pool or collision)
+  if (
+    !liftedMoverSkill &&
+    detectedPatterns.has('keyboard-arcade-controls') &&
+    (detectedPatterns.has('dynamic-entity-pool-candidate') || detectedPatterns.has('aabb-collision-candidate'))
+  ) {
+    const likelyPlayer =
+      Array.from(namedEntries.keys()).find((n) => /^(ship|player|hero|craft|tank|fighter)/i.test(n)) ||
+      Array.from(namedEntries.keys())[0] ||
+      'ship';
+    const pEntry = namedEntries.get(likelyPlayer);
+    const sx = formatNumCompact(pEntry?.matrix?.transX ?? stageW / 2);
+    const sy = formatNumCompact(pEntry?.matrix?.transY ?? Math.round(stageH * 0.85));
+    recommendedSkillsSet.add('arcade-wave-loop');
+    takeoverSkillAst.push(
+      `(:use-skill "arcade-wave-loop" :actor "${escapeAstString(likelyPlayer)}" :target "#${escapeAstString(likelyPlayer)}" :start-x ${sx} :start-y ${sy} :min-x 0 :max-x ${stageW} :min-y 0 :max-y ${stageH} :speed 8)`
+    );
+  } else if (!liftedMoverSkill && detectedPatterns.has('keyboard-arcade-controls')) {
+    recommendedSkillsSet.add('arrow-mover');
+    takeoverSkillAst.push(
+      `(:use-skill "arrow-mover" :actor "player" :target "#player" :start-x ${Math.round(stageW / 2)} :start-y ${Math.round(stageH / 2)} :min-x 0 :max-x ${stageW} :min-y 0 :max-y ${stageH} :speed 8)`
+    );
+  }
+
   const liftedSkills: string[] = [];
   if (useFrameTimelineSkill) liftedSkills.push('frame-timeline');
   if (liftedStateButtonsCount > 0) liftedSkills.push('state-button');
+  if (omitSwfVm && liftedMoverSkill) liftedSkills.push(liftedMoverSkill.skillId);
+  if (omitSwfVm && morphMaskCharIds.size > 0) liftedSkills.push('morph-mask-reveal');
 
   const hasRecognizedNativeIntents =
     detectedClips.length > 0 ||
@@ -526,6 +743,8 @@ export function analyzeAndLiftSwfIntent(input: SwfIntentLiftInput): SwfIntentLif
     ctx.buttons.size > 0 ||
     usedKeysCount > 0 ||
     poolSlotCount > 0 ||
+    morphMaskCharIds.size > 0 ||
+    phaseGenByActor.size > 0 ||
     detectedPatterns.has('aabb-collision-candidate');
 
   const liftMode: SwfIntentLiftMode = omitSwfVm
@@ -569,6 +788,7 @@ export function analyzeAndLiftSwfIntent(input: SwfIntentLiftInput): SwfIntentLif
     astSections.push(`\n  (:grids (\n${gridLines.join('\n')}\n  ))\n`);
   }
 
+  const recommendedSkills = Array.from(recommendedSkillsSet);
   const report: SwfIntentLiftReport = {
     liftMode,
     canDropSwfVm,
@@ -585,6 +805,8 @@ export function analyzeAndLiftSwfIntent(input: SwfIntentLiftInput): SwfIntentLif
       stateButtons: liftedStateButtonsCount,
     },
     ...(liftedSkills.length > 0 ? { liftedSkills } : {}),
+    ...(recommendedSkills.length > 0 ? { recommendedSkills } : {}),
+    ...(takeoverSkillAst.length > 0 ? { takeoverSkillAst } : {}),
     detectedPatterns: Array.from(detectedPatterns),
     liftedReasons,
     vmFallbackReasons: Array.from(vmFallbackReasons),
@@ -596,7 +818,9 @@ export function analyzeAndLiftSwfIntent(input: SwfIntentLiftInput): SwfIntentLif
     report,
     nativePrimitivesAst: astSections.join(''),
     frameTimelineSkillAst,
+    takeoverSkillsAst: emittedTakeoverSkillLines.length > 0 ? `${emittedTakeoverSkillLines.join('\n')}\n` : '',
     useFrameTimelineSkill,
+    liftedMoverActor: omitSwfVm && liftedMoverSkill ? liftedMoverSkill.actor : undefined,
     omitSwfVm,
   };
 }

@@ -785,8 +785,8 @@ export function parseDoAction(
           args.push(stack.pop() || { kind: 'num', numVal: 0 });
         }
         handleAvm1Call(methodName, objVal, args, curTarget, activeGuard, stack, outStmts);
-      } else if (code === 0x99 && pReader) {
-        // ActionIf: pop cond, read signed 16-bit relative byte offset
+      } else if (code === 0x9D && pReader) {
+        // ActionIf (0x9D): pop cond, read signed 16-bit relative byte offset
         const branchOffset = pReader.readSI16();
         const condVal = stack.pop();
         const condStr = condVal?.kind === 'str'
@@ -801,10 +801,10 @@ export function parseDoAction(
         if (branchOffset > 0) {
           let targetIdx = Math.min(endIdx, resolveByteOffsetToIdx(targetOffset, endIdx));
 
-          // Check if instruction immediately before targetIdx is a forward ActionJump (if/else pattern)
+          // Check if instruction immediately before targetIdx is a forward ActionJump (0x99, if/else pattern)
           let elseEndIdx = targetIdx;
           let thenEndIdx = targetIdx;
-          if (targetIdx > i + 1 && instrs[targetIdx - 1].code === 0x9D && instrs[targetIdx - 1].payload.length >= 2) {
+          if (targetIdx > i + 1 && instrs[targetIdx - 1].code === 0x99 && instrs[targetIdx - 1].payload.length >= 2) {
             const jmpIns = instrs[targetIdx - 1];
             const jmpOff = new BitReader(jmpIns.payload, 0).readSI16();
             if (jmpOff > 0) {
@@ -829,8 +829,8 @@ export function parseDoAction(
         } else if (branchOffset <= 0) {
           markUnlifted('backward-if-loop');
         }
-      } else if (code === 0x9D && pReader) {
-        // ActionJump: unconditional branch
+      } else if (code === 0x99 && pReader) {
+        // ActionJump (0x99): unconditional branch
         const jumpOff = pReader.readSI16();
         if (jumpOff > 0) {
           const targetOffset = ins.endOffset + jumpOff;

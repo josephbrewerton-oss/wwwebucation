@@ -67,6 +67,8 @@ export interface DistillOptions {
   states: SwfCapturedState[];
   checkpoints: DistilledCheckpoint[];
   originalSwfBytes?: number;
+  /** Optional stolen (:use-skill ...) declarations promoted from SWF intent analysis. */
+  takeoverSkills?: string[];
 }
 
 export type SwfDistillVerdict = 'signal' | 'suspect' | 'reject-low-value';
@@ -822,19 +824,27 @@ export function distillSwfStatesToNativeCartridge(opts: DistillOptions): Distill
     );
   }
 
-  const gesturesLines: string[] = [
-    `    (:key       :code "ArrowLeft"      :action "step-slide" :delta -1 :count ${count} :var "state" :tone "392")`,
-    `    (:key       :code "ArrowRight"     :action "step-slide" :delta  1 :count ${count} :var "state" :tone "523.25")`,
-    `    (:clickable :target "#btn-prev-state" :action "step-slide" :delta -1 :count ${count} :var "state" :tone "392")`,
-    `    (:clickable :target "#btn-next-state" :action "step-slide" :delta  1 :count ${count} :var "state" :tone "523.25")`,
-    `    (:clickable :target ".state-dot"      :action "goto-slide" :attr "data-state" :count ${count} :var "state" :tone "440")`,
-    `    (:clickable :target "#btn-read-state" :speak-var "stateText" :tone "523.25,659.25")`,
+  const skillLines: string[] = [
+    `  (:use-skill "stepped-pager" :var "state" :count ${count} :prev-target "#btn-prev-state" :next-target "#btn-next-state" :dot-target ".state-dot" :dot-attr "data-state" :read-target "#btn-read-state" :speak-var "stateText")`,
   ];
+  if (Array.isArray(opts.takeoverSkills)) {
+    for (const sk of opts.takeoverSkills) {
+      const trimmed = String(sk || '').trim();
+      if (trimmed.startsWith('(:use-skill ') && trimmed.endsWith(')')) {
+        skillLines.push(`  ${trimmed}`);
+      }
+    }
+  }
+
+  const gesturesLines: string[] = [];
   for (const sb of simButtons) {
     gesturesLines.push(
       `    (:clickable :target "#${sb.btnId}" :action "goto-slide" :attr "data-state" :count ${count} :var "state" :tone "587.33")`
     );
   }
+  const gesturesBlock = gesturesLines.length > 0
+    ? `  (:gestures (\n${gesturesLines.join('\n')}\n  ))\n`
+    : '';
 
   const astSource = `(:scene :id "${escAstString(cleanId)}" :type "${format}" :title "${escAstString(cleanTitle)}" :stage "${escAstString(cleanStage)}" :duration ${durationSec.toFixed(1)}
   (:controls
@@ -842,6 +852,7 @@ export function distillSwfStatesToNativeCartridge(opts: DistillOptions): Distill
     (:param-hud ${format === 'Sim' && promotedVars.length > 0 ? ':on' : ':off'})
     (:whiteboard :on)
     (:xray :on))
+${skillLines.join('\n')}
   (:vars (
 ${varsLines.join('\n')}
   ))
@@ -861,10 +872,7 @@ ${checkpointsLines.join('\n')}
   (:bindings (
 ${bindingsLines.join('\n')}
   ))
-  (:gestures (
-${gesturesLines.join('\n')}
-  ))
-)
+${gesturesBlock})
 `;
 
   const nativeSvgBytes = new TextEncoder().encode(svgMarkup).length;
