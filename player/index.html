@@ -3,6 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob: data:; font-src 'self' data:; connect-src 'self' https: blob: data:; object-src 'none'; base-uri 'self'; form-action 'none';">
   <title>Lumina Interactive Vector Player</title>
   <link rel="stylesheet" href="./player.css">
 </head>
@@ -706,7 +707,14 @@
       const astPayload = params.get('ast') || hashParams.get('ast');
       const scriptPayload = params.get('script') || hashParams.get('script') || params.get('slidescript') || hashParams.get('slidescript');
       const dataPayload = params.get('data') || hashParams.get('data');
+      const signedOnly = Boolean(
+        params.get('signedOnly') === '1' ||
+        params.get('signedOnly') === 'true' ||
+        params.get('signed-only') === '1' ||
+        window.__LUMINA_SIGNED_ONLY === true
+      );
       const strictSandbox = Boolean(
+        signedOnly ||
         params.get('sandbox') === '1' ||
         params.get('sandbox') === 'true' ||
         isChromeless ||
@@ -716,6 +724,11 @@
         scriptPayload ||
         dataPayload
       );
+
+      if (signedOnly) {
+        const openBtn = document.getElementById('btn-open-file');
+        if (openBtn) openBtn.style.display = 'none';
+      }
 
       const stageSvg = document.getElementById('stage-svg');
       const stageRoot = document.getElementById('scene-root');
@@ -731,6 +744,7 @@
         strictSandbox: strictSandbox,
         prefersReducedMotion: prefersReducedMotion,
       });
+      engine.signedOnly = signedOnly;
 
       // 2. Initialize Direct In-Stage Gesture & Manipulation Subsystem
       let gestures = null;
@@ -747,7 +761,15 @@
       window.AST_UI = ui;
 
       // 4. Ingest Zero-Server URL Hash / Query Payloads (#ast=..., #script=..., #data=...)
-      if (astPayload) {
+      const hasExternalLoadRequest = Boolean(astPayload || scriptPayload || dataPayload || src);
+      if (signedOnly && hasExternalLoadRequest) {
+        if (typeof engine.renderErrorPlaceholder === 'function') {
+          engine.renderErrorPlaceholder(
+            'Signed-Only Institutional Mode',
+            'External URLs and unsigned cartridge payloads are blocked by this institution\u2019s policy.'
+          );
+        }
+      } else if (astPayload) {
         try { engine.loadFromPayload(astPayload, autoplay); } catch (e) { console.warn(e); }
       } else if (scriptPayload) {
         const runScriptPayload = () => {
@@ -765,7 +787,7 @@
       }
 
       // 5. Load scenes manifest (federated from ?manifest=URL or default built-in catalog)
-      if (federatedManifest && window.ASTSceneRegistry && typeof window.ASTSceneRegistry.loadConfig === 'function') {
+      if (!signedOnly && federatedManifest && window.ASTSceneRegistry && typeof window.ASTSceneRegistry.loadConfig === 'function') {
         window.ASTSceneRegistry.loadConfig(federatedManifest).then((cfg) => {
           ui.populatePresets();
           if (!src && !astPayload && !scriptPayload && !dataPayload && cfg && Array.isArray(cfg.scenes) && cfg.scenes.length > 0) {

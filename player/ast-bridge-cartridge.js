@@ -84,6 +84,21 @@
 
     const cartridge = data.cartridge;
     const shouldPlay = data.play !== false;
+    const isUnsignedExternal = cartridge.source !== 'builtin';
+
+    // Institutional Signed-Only lockdown: block unsigned external/community cartridges cleanly
+    if (engine && engine.signedOnly && isUnsignedExternal) {
+      reportCartridgeError(
+        engine,
+        new Error('Unsigned or external cartridges are blocked in Signed-Only Institutional Mode.')
+      );
+      return;
+    }
+
+    // Defence-in-depth: all non-builtin / unsigned cartridges execute in strict zero-eval sandbox mode
+    if (engine && isUnsignedExternal) {
+      engine.strictSandbox = true;
+    }
 
     // Register in RAM immediately; defer Local Vault persistence until after stage mount so I/O never stalls SWF boot
     try {
