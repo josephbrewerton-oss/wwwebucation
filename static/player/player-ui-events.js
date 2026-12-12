@@ -245,10 +245,17 @@
 
       const handleLocalFiles = (filesList) => {
         if (!filesList || !filesList.length) return;
+        if (this.engine && this.engine.signedOnly) {
+          this.showToast('🔒 Signed-Only Institutional Mode: external files cannot be opened.', 4500);
+          return;
+        }
+        if (this.engine) {
+          this.engine.strictSandbox = true;
+        }
         const arr = Array.from(filesList);
         const swfFile = arr.find((f) => f && typeof f.name === 'string' && /\.swf$/i.test(f.name));
         if (swfFile && window.parent && window.parent !== window) {
-          this.showToast(`⚡ Transpiling Flash file "${swfFile.name}"...`, 3500);
+          this.showToast(`⚡ Transpiling Flash file "${swfFile.name}" in sandbox...`, 3500);
           swfFile.arrayBuffer().then((buf) => {
             window.parent.postMessage({ type: 'INGEST_SWF_FILE', name: swfFile.name, buffer: buf }, '*', [buf]);
           }).catch((err) => {
@@ -259,7 +266,9 @@
         const loader = (this.engine.loadFiles ? this.engine.loadFiles(filesList, true) : this.engine.loadFromFile(filesList[0], true));
         loader.then((scene) => {
           if (filesList.length > 1) {
-            this.showToast(`✨ Merged Dual Cartridge: ${scene?.title || 'Pair Loaded'}`);
+            this.showToast(`🛡️ Sandboxed Dual Cartridge: ${scene?.title || 'Pair Loaded'} — preview before class use.`, 4500);
+          } else {
+            this.showToast(`🛡️ Sandboxed external file — preview visuals before class use.`, 4000);
           }
         }).catch((err) => {
           this.showToast('❌ ' + err.message, 4500);
@@ -281,14 +290,26 @@
     const fileInput = el.fileInputHidden || document.getElementById('file-input-hidden');
     if (btnOpen && fileInput) {
       btnOpen.addEventListener('click', () => {
+        if (this.engine && this.engine.signedOnly) {
+          this.showToast('🔒 Signed-Only Institutional Mode: external files cannot be opened.', 4500);
+          return;
+        }
         fileInput.click();
       });
       fileInput.addEventListener('change', (e) => {
         if (e.target.files && e.target.files.length) {
+          if (this.engine && this.engine.signedOnly) {
+            this.showToast('🔒 Signed-Only Institutional Mode: external files cannot be opened.', 4500);
+            fileInput.value = '';
+            return;
+          }
+          if (this.engine) {
+            this.engine.strictSandbox = true;
+          }
           const files = e.target.files;
           const swfFile = Array.from(files).find((f) => f && typeof f.name === 'string' && /\.swf$/i.test(f.name));
           if (swfFile && window.parent && window.parent !== window) {
-            this.showToast(`⚡ Transpiling Flash file "${swfFile.name}"...`, 3500);
+            this.showToast(`⚡ Transpiling Flash file "${swfFile.name}" in sandbox...`, 3500);
             swfFile.arrayBuffer().then((buf) => {
               window.parent.postMessage({ type: 'INGEST_SWF_FILE', name: swfFile.name, buffer: buf }, '*', [buf]);
             }).catch((err) => {
@@ -298,7 +319,9 @@
             const loader = (this.engine.loadFiles ? this.engine.loadFiles(files, true) : this.engine.loadFromFile(files[0], true));
             loader.then((scene) => {
               if (files.length > 1) {
-                this.showToast(`✨ Merged Dual Cartridge: ${scene?.title || 'Pair Loaded'}`);
+                this.showToast(`🛡️ Sandboxed Dual Cartridge: ${scene?.title || 'Pair Loaded'} — preview before class use.`, 4500);
+              } else {
+                this.showToast(`🛡️ Sandboxed external file — preview visuals before class use.`, 4000);
               }
             }).catch((err) => {
               this.showToast('❌ ' + err.message, 4500);

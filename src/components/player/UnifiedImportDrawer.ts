@@ -9,6 +9,7 @@
  */
 
 import { UNIFIED_CARTRIDGE_ACCEPT } from '../../services/cartridgeImporter';
+import { isSignedOnlyPolicyActive } from '../../services/siteConfigStore';
 import type { SupportedPhetPreset } from '../../utils/phetBridge';
 
 export type UnifiedImportTab = 'auto' | 'phet' | 'swf';
@@ -36,10 +37,12 @@ export function renderUnifiedImportDrawer(props: UnifiedImportDrawerProps): HTML
   root.className = 'unified-import-drawer';
   root.style.cssText = 'color:#f8fafc; font-family:inherit;';
 
+  const signedOnlyActive = isSignedOnlyPolicyActive();
+
   // Header & Tab Switcher
   const header = document.createElement('div');
   header.style.cssText =
-    'display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:14px; padding-bottom:10px; border-bottom:1px solid #334155;';
+    'display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:12px; padding-bottom:10px; border-bottom:1px solid #334155;';
 
   const titleWrap = document.createElement('div');
   const titleEl = document.createElement('div');
@@ -54,28 +57,30 @@ export function renderUnifiedImportDrawer(props: UnifiedImportDrawerProps): HTML
   const controlsWrap = document.createElement('div');
   controlsWrap.style.cssText = 'display:flex; align-items:center; gap:6px; flex-wrap:wrap;';
 
-  const tabs: Array<{ id: UnifiedImportTab; label: string }> = [
-    { id: 'auto', label: '📥 Auto-Import (Any File)' },
-    { id: 'phet', label: '⚛️ HTML5 Sim Inspector' },
-    { id: 'swf', label: '⚡ Flash Run-to-Convert' },
-  ];
+  if (!signedOnlyActive) {
+    const tabs: Array<{ id: UnifiedImportTab; label: string }> = [
+      { id: 'auto', label: '📥 Auto-Import (Any File)' },
+      { id: 'phet', label: '⚛️ HTML5 Sim Inspector' },
+      { id: 'swf', label: '⚡ Flash Run-to-Convert' },
+    ];
 
-  tabs.forEach((tab) => {
-    const isActive = tab.id === props.initialTab;
-    const btn = document.createElement('button');
-    btn.type = 'button';
-    btn.setAttribute('aria-pressed', String(isActive));
-    btn.textContent = tab.label;
-    btn.style.cssText = isActive
-      ? 'padding:5px 11px; border-radius:7px; font-size:0.76rem; font-weight:800; cursor:pointer; background:#0284c7; color:#ffffff; border:1px solid #38bdf8;'
-      : 'padding:5px 11px; border-radius:7px; font-size:0.76rem; font-weight:700; cursor:pointer; background:#1e293b; color:#cbd5e1; border:1px solid #334155;';
-    btn.addEventListener('click', () => {
-      if (tab.id !== props.initialTab) {
-        props.onTabChange(tab.id);
-      }
+    tabs.forEach((tab) => {
+      const isActive = tab.id === props.initialTab;
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.setAttribute('aria-pressed', String(isActive));
+      btn.textContent = tab.label;
+      btn.style.cssText = isActive
+        ? 'padding:5px 11px; border-radius:7px; font-size:0.76rem; font-weight:800; cursor:pointer; background:#0284c7; color:#ffffff; border:1px solid #38bdf8;'
+        : 'padding:5px 11px; border-radius:7px; font-size:0.76rem; font-weight:700; cursor:pointer; background:#1e293b; color:#cbd5e1; border:1px solid #334155;';
+      btn.addEventListener('click', () => {
+        if (tab.id !== props.initialTab) {
+          props.onTabChange(tab.id);
+        }
+      });
+      controlsWrap.appendChild(btn);
     });
-    controlsWrap.appendChild(btn);
-  });
+  }
 
   const closeBtn = document.createElement('button');
   closeBtn.type = 'button';
@@ -87,6 +92,41 @@ export function renderUnifiedImportDrawer(props: UnifiedImportDrawerProps): HTML
 
   header.append(titleWrap, controlsWrap);
   root.appendChild(header);
+
+  // Explicit Safeguarding & Trust-Boundary Notice
+  const safetyNotice = document.createElement('div');
+  safetyNotice.setAttribute('role', 'note');
+  safetyNotice.setAttribute('aria-label', 'External file safety notice');
+  if (signedOnlyActive) {
+    safetyNotice.style.cssText =
+      'margin-bottom:12px; padding:12px 14px; border-radius:9px; background:rgba(127,29,29,0.28); border:1px solid #f87171; color:#fecaca; font-size:0.8rem; line-height:1.45;';
+    const lockStrong = document.createElement('strong');
+    lockStrong.style.cssText = 'color:#fef2f2; display:block; margin-bottom:4px;';
+    lockStrong.textContent = '🔒 Signed-Only Institutional Mode Is Active';
+    const lockText = document.createElement('span');
+    lockText.textContent =
+      'Importing external or unsigned files is disabled under this site policy. Only curated, signed curriculum cartridges can be loaded.';
+    safetyNotice.append(lockStrong, lockText);
+    root.appendChild(safetyNotice);
+    return root;
+  }
+
+  safetyNotice.style.cssText =
+    'margin-bottom:12px; padding:9px 12px; border-radius:8px; background:rgba(245,158,11,0.12); border:1px solid rgba(251,191,36,0.45); color:#fde68a; font-size:0.76rem; line-height:1.45; display:flex; align-items:flex-start; gap:8px;';
+  const warnIcon = document.createElement('span');
+  warnIcon.setAttribute('aria-hidden', 'true');
+  warnIcon.textContent = '🛡️';
+  warnIcon.style.cssText = 'flex-shrink:0; font-size:0.9rem; line-height:1.2;';
+  const warnBody = document.createElement('div');
+  const warnStrong = document.createElement('strong');
+  warnStrong.style.color = '#fef3c7';
+  warnStrong.textContent = 'Import only from trusted sources: ';
+  const warnText = document.createElement('span');
+  warnText.textContent =
+    'External files run in a strict sandbox with scripts, tracking links, and unsafe text stripped automatically — however, artwork inside third-party SVGs or Flash files cannot be checked visually, so teachers should preview before showing a class.';
+  warnBody.append(warnStrong, warnText);
+  safetyNotice.append(warnIcon, warnBody);
+  root.appendChild(safetyNotice);
 
   const body = document.createElement('div');
   root.appendChild(body);
