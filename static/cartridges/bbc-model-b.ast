@@ -1,12 +1,54 @@
 ;; Cartridge: BBC Micro Model B: 6502 Computing & BBC BASIC (bbc-model-b)
-;; Stage: KS2 & KS3 COMPUTING | Mode: Sim | Skills: declarative-gestures
-;; Remix: vars=[clockMhz, progMode, screenMode, inspectMem] | checkpoints=2 | zero-js .astb compatible
+;; Stage: KS2 & KS3 COMPUTING | Mode: Sim | Skills: morph-mask-reveal, actor-phase-rig, arrow-mover
+;; Remix: vars=[clockMhz, progMode, screenMode, inspectMem, turtleStars] | checkpoints=2 | zero-js .astb compatible
 (:scene :id "bbc-model-b" :type "Sim" :oak-id "OAK-KS2-COM-012" :oak-unit "ks2-computing-history-algorithms-bbc-micro" :title "BBC Micro Model B: 6502 Computing & BBC BASIC" :stage "KS2 & KS3 COMPUTING" :duration 16.0 :boot-sound "bbc-beep"
+  ;; Stolen SWF-graduated native zero-JS skills:
+  ;; 1. Authentic Microvite 1431 CRT warm-up / collapse beam clipPath aperture (KeyP or Monitor Power LED)
+  (:use-skill "morph-mask-reveal"
+    :mask "crt"
+    :target "#crt-beam-path"
+    :start-d "M 23 112 L 481 112 L 481 116 L 23 116 Z"
+    :end-d "M 23 19 L 481 19 L 481 209 L 23 209 Z"
+    :speed 2.4
+    :initial-active 1
+    :trigger-key "KeyP"
+    :trigger-target "#btn-crt-power")
+  ;; 2. 4-Phase 6502 / Acorn MOS 1.20 Power-On Boot Sequence (Reset -> 32K RAM -> SAA5050/BASIC ROM -> Live OS)
+  (:use-skill "actor-phase-rig"
+    :actor "mos"
+    :target "#mos-boot-rig"
+    :start-x 31
+    :start-y 25
+    :min-x 0
+    :max-x 500
+    :min-y 0
+    :max-y 220
+    :phase-count 4
+    :max-phase 3
+    :initial-phase 0
+    :auto-cycle 1
+    :phase-dur 0.45
+    :loop 0
+    :step-key ""
+    :step-target "")
+  ;; 3. Playable MODE 1 Acorn BBC Turtle (physical Arrow keys or on-screen Acorn cursor keys)
+  (:use-skill "arrow-mover"
+    :actor "turtle"
+    :target "#turtle-actor"
+    :start-x 57
+    :start-y 54
+    :min-x 16
+    :max-x 98
+    :min-y 24
+    :max-y 84
+    :speed 2.6)
+
   (:vars (
     (:var :name "clockMhz" :val 2.0 :min 0.5 :max 8.0 :step 0.5 :label "6502 Clock Frequency (MHz)")
     (:var :name "progMode" :val 1 :min 1 :max 4 :step 1 :label "BBC BASIC Demo Routine (1:Hello 2:Loops 3:Ceefax 4:Fibonacci)")
     (:var :name "screenMode" :val 0 :min 0 :max 1 :step 1 :label "Video Mode (0:MODE 7 1KB Teletext, 1:MODE 1 10KB Graphics)")
     (:var :name "inspectMem" :val 0 :min 0 :max 5 :step 1 :label "32K Memory Inspector (0:Auto 1:OS 2:BASIC 3:Screen 4:User 5:ZeroPage)")
+    (:var :name "turtleStars" :val 0 :min 0 :max 999 :step 1 :label "MODE 1 Turtle Stars Collected")
   ))
   (:inputs (
     (:slider :var "clockMhz" :label "6502 Clock Speed (MHz)" :min 0.5 :max 8.0 :step 0.5)
@@ -18,8 +60,15 @@
     (:name "cycleCount" :expr "(round (* clockMhz 1000000 (min 1.0 t)))")
     (:name "cursorState" :expr "(if (= (% (floor (* t 16 (/ clockMhz 2))) 2) 0) 0.95 0.08)")
     (:name "loopStep" :expr "(min 8 (max 1 (+ 1 (floor (* (min 0.999 t) 8)))))")
-    (:name "accVal" :expr "(if (= progMode 2) (* (min 8 (max 1 (+ 1 (floor (* (min 0.999 t) 8))))) (min 8 (max 1 (+ 1 (floor (* (min 0.999 t) 8)))))) (if (= progMode 4) (nth (min 9 (floor (* (min 0.999 t) 10))) 1 1 2 3 5 8 13 21 34 55) (round (+ 65 (* 25 (sin (* (min 1 t) PI 4)))))))")
+    (:name "accVal" :expr "(if (= screenMode 1) (clamp (round (/ (+ bbcX bbcY) 9)) 0 255) (if (= progMode 2) (* (min 8 (max 1 (+ 1 (floor (* (min 0.999 t) 8))))) (min 8 (max 1 (+ 1 (floor (* (min 0.999 t) 8)))))) (if (= progMode 4) (nth (min 9 (floor (* (min 0.999 t) 10))) 1 1 2 3 5 8 13 21 34 55) (round (+ 65 (* 25 (sin (* (min 1 t) PI 4))))))))")
     (:name "isCeefax" :expr "(if (= progMode 3) 1 0)")
+    (:name "isBooted" :expr "(if (>= mos_phase 3) 1 0)")
+    (:name "bbcX" :expr "(clamp (round (* (- turtle_x 16) 15.6)) 0 1279)")
+    (:name "bbcY" :expr "(clamp (round (* (- 84 turtle_y) 17.0)) 0 1023)")
+    (:name "starX" :expr "(nth (% turtleStars 5) 84 26 84 28 57)")
+    (:name "starY" :expr "(nth (% turtleStars 5) 32 30 78 76 30)")
+    (:name "anyArrow" :expr "(if (or (= key_left 1) (= key_right 1) (= key_up 1) (= key_down 1)) 1 0)")
+    (:name "hitStar" :expr "(if (and (= screenMode 1) (= isBooted 1) (< (abs (- turtle_x starX)) 11) (< (abs (- turtle_y starY)) 11)) 1 0)")
   ))
   (:subtitles (
     (:start 0.00 :end 0.25 :en "Welcome to the 1981 Acorn BBC Microcomputer Model B, powered by the 2 MHz MOS 6502 CPU and 32KB of RAM." :es "Bienvenidos al microordenador Acorn BBC Modelo B de 1981, con CPU MOS 6502 a 2 MHz y 32KB de RAM.")
@@ -36,21 +85,53 @@
   ))
   (:gestures (
     ;; Red Acorn Function Keys (f0-f9 + BREAK)
-    (:clickable :target "#key-f0" :tone 880 (:set-var "progMode" 1) (:set-var "inspectMem" 0))
-    (:clickable :target "#key-f1" :tone 932 (:set-var "progMode" 2) (:set-var "inspectMem" 0))
-    (:clickable :target "#key-f2" :tone 988 (:set-var "progMode" 3) (:set-var "inspectMem" 0))
-    (:clickable :target "#key-f3" :tone 1046 (:set-var "progMode" 4) (:set-var "inspectMem" 0))
-    (:clickable :target "#key-f4" :tone 740 (:if "vars.screenMode" (:set-var "screenMode" 0) (:set-var "screenMode" 1)) (:set-var "inspectMem" 3))
+    (:clickable :target "#key-f0" :tone 880 (:set-var "progMode" 1) (:set-var "inspectMem" 0) (:set-var "mos_phase" 3))
+    (:clickable :target "#key-f1" :tone 932 (:set-var "progMode" 2) (:set-var "inspectMem" 0) (:set-var "mos_phase" 3))
+    (:clickable :target "#key-f2" :tone 988 (:set-var "progMode" 3) (:set-var "inspectMem" 0) (:set-var "mos_phase" 3))
+    (:clickable :target "#key-f3" :tone 1046 (:set-var "progMode" 4) (:set-var "inspectMem" 0) (:set-var "mos_phase" 3))
+    (:clickable :target "#key-f4" :tone 740 (:if "vars.screenMode" (:set-var "screenMode" 0) (:set-var "screenMode" 1)) (:set-var "inspectMem" 3) (:set-var "mos_phase" 3))
     (:clickable :target "#key-f5" :step-var "clockMhz" :delta -0.5 :min 0.5 :max 8.0 :tone 523)
     (:clickable :target "#key-f6" :step-var "clockMhz" :delta 0.5 :min 0.5 :max 8.0 :tone 659)
     (:clickable :target "#key-f7" :set-var "inspectMem" :val 5 :tone 698)
     (:clickable :target "#key-f8" :set-var "inspectMem" :val 1 :tone 784)
     (:clickable :target "#key-f9" :set-var "inspectMem" :val 2 :tone 831)
-    (:clickable :target "#key-break" :tone 1000 (:set-var "progMode" 1) (:set-var "clockMhz" 2.0) (:set-var "screenMode" 0) (:set-var "inspectMem" 0))
+    (:clickable :target "#key-break" :tone 1000
+      (:set-var "progMode" 1) (:set-var "clockMhz" 2.0) (:set-var "screenMode" 0) (:set-var "inspectMem" 0)
+      (:set-var "turtle_x" 57) (:set-var "turtle_y" 54) (:set-var "turtle_rotation" 0)
+      (:set-var "mos_phase" 0) (:set-var "mos_phase_t" 0) (:set-var "mos_phase_auto" 1)
+      (:set-var "crt_active" 1) (:set-var "crt_ratio" 0.04))
+
+    ;; Step 4-Phase MOS Boot Sequence manually (Click monitor chin pill or press KeyB)
+    (:clickable :target "#btn-boot-step" :tone 660
+      (:set-var "mos_phase_auto" 0)
+      (:if "vars.mos_phase >= 3" (:set-var "mos_phase" 0) (:step-var "mos_phase" :delta 1)))
+    (:key :code "KeyB" :tone 660
+      (:set-var "mos_phase_auto" 0)
+      (:if "vars.mos_phase >= 3" (:set-var "mos_phase" 0) (:step-var "mos_phase" :delta 1)))
+
+    ;; Physical Keyboard Shortcuts for BBC Routines, Video Mode & BREAK Reboot
+    (:key :code "Digit1" :tone 880 (:set-var "progMode" 1) (:set-var "inspectMem" 0) (:set-var "mos_phase" 3))
+    (:key :code "Digit2" :tone 932 (:set-var "progMode" 2) (:set-var "inspectMem" 0) (:set-var "mos_phase" 3))
+    (:key :code "Digit3" :tone 988 (:set-var "progMode" 3) (:set-var "inspectMem" 0) (:set-var "mos_phase" 3))
+    (:key :code "Digit4" :tone 1046 (:set-var "progMode" 4) (:set-var "inspectMem" 0) (:set-var "mos_phase" 3))
+    (:key :code "KeyM"   :tone 740 (:if "vars.screenMode" (:set-var "screenMode" 0) (:set-var "screenMode" 1)) (:set-var "inspectMem" 3) (:set-var "mos_phase" 3))
+    (:key :code "KeyR"   :tone 1000
+      (:set-var "progMode" 1) (:set-var "clockMhz" 2.0) (:set-var "screenMode" 0) (:set-var "inspectMem" 0)
+      (:set-var "turtle_x" 57) (:set-var "turtle_y" 54) (:set-var "turtle_rotation" 0)
+      (:set-var "mos_phase" 0) (:set-var "mos_phase_t" 0) (:set-var "mos_phase_auto" 1)
+      (:set-var "crt_active" 1) (:set-var "crt_ratio" 0.04))
+
+    ;; On-Screen Acorn Cursor Keys (share live arrow-mover hold-vars with physical Arrow keys!)
+    (:holdable :target "#key-arrow-left"  :hold-var "key_left"  :val 1 :release-val 0)
+    (:holdable :target "#key-arrow-right" :hold-var "key_right" :val 1 :release-val 0)
+    (:holdable :target "#key-arrow-up"    :hold-var "key_up"    :val 1 :release-val 0)
+    (:holdable :target "#key-arrow-down"  :hold-var "key_down"  :val 1 :release-val 0)
 
     ;; Spacebar & RETURN cycle BBC BASIC routines (1 -> 2 -> 3 -> 4 -> 1)
-    (:clickable :target "#key-spacebar" :tone 620 (:if "vars.progMode >= 4" (:set-var "progMode" 1) (:step-var "progMode" :delta 1)) (:set-var "inspectMem" 0))
-    (:clickable :target "#key-return" :tone 780 (:if "vars.progMode >= 4" (:set-var "progMode" 1) (:step-var "progMode" :delta 1)) (:set-var "inspectMem" 0))
+    (:clickable :target "#key-spacebar" :tone 620 (:if "vars.progMode >= 4" (:set-var "progMode" 1) (:step-var "progMode" :delta 1)) (:set-var "inspectMem" 0) (:set-var "mos_phase" 3))
+    (:clickable :target "#key-return"   :tone 780 (:if "vars.progMode >= 4" (:set-var "progMode" 1) (:step-var "progMode" :delta 1)) (:set-var "inspectMem" 0) (:set-var "mos_phase" 3))
+    (:key :code "Enter" :tone 780 (:if "vars.progMode >= 4" (:set-var "progMode" 1) (:step-var "progMode" :delta 1)) (:set-var "inspectMem" 0) (:set-var "mos_phase" 3))
+    (:key :code "Space" :tone 620 (:if "vars.progMode >= 4" (:set-var "progMode" 1) (:step-var "progMode" :delta 1)) (:set-var "inspectMem" 0) (:set-var "mos_phase" 3))
 
     ;; CPU Panel Clock Controls
     (:clickable :target "#btn-clk-down" :step-var "clockMhz" :delta -0.5 :min 0.5 :max 8.0 :tone 523)
@@ -62,9 +143,27 @@
     (:clickable :target "#mem-screen" :set-var "inspectMem" :val 3 :tone 740)
     (:clickable :target "#mem-user" :set-var "inspectMem" :val 4 :tone 784)
     (:clickable :target "#mem-zp" :set-var "inspectMem" :val 5 :tone 880)
-    (:clickable :target "#btn-toggle-mode" :tone 740 (:if "vars.screenMode" (:set-var "screenMode" 0) (:set-var "screenMode" 1)) (:set-var "inspectMem" 3))
+    (:clickable :target "#btn-toggle-mode" :tone 740 (:if "vars.screenMode" (:set-var "screenMode" 0) (:set-var "screenMode" 1)) (:set-var "inspectMem" 3) (:set-var "mos_phase" 3))
   ))
   (:bindings (
+    ;; 0. Declarative Reactive Rules for Playable MODE 1 Turtle & Star Target
+    (:var "screenMode" :on-enter "(= anyArrow 1)" :expr "1")
+    (:var "progMode"   :on-enter "(and (= anyArrow 1) (= progMode 3))" :expr "1")
+    (:var "mos_phase"  :on-enter "(= anyArrow 1)" :expr "3")
+    (:var "turtle_rotation" :when "(= anyArrow 1)"
+      :expr "(cond ((and (= key_up 1) (= key_right 1)) 45) ((and (= key_down 1) (= key_right 1)) 135) ((and (= key_down 1) (= key_left 1)) -135) ((and (= key_up 1) (= key_left 1)) -45) ((= key_right 1) 90) ((= key_down 1) 180) ((= key_left 1) -90) (else 0))")
+    (:var "turtleStars" :on-enter "(= hitStar 1)" :expr "(+ turtleStars 1)")
+
+    ;; 0B. CRT Morph Beam Collapse Flash, Monitor Power LED & MOS Boot Phase Pill
+    (:target "#crt-collapse-line" :attr "opacity"
+      :expr "(if (and (> crt_ratio 0.01) (< crt_ratio 0.28)) (- 1.0 (* crt_ratio 3.4)) 0)")
+    (:target "#crt-power-led" :attr "fill" :expr "(if (= crt_active 1) '#22c55e' '#7f1d1d')")
+    (:target "#crt-power-core" :attr "opacity" :expr "(if (= crt_active 1) 1 0.15)")
+    (:target "#mos-phase-label" :attr "textContent"
+      :expr "(cond ((= mos_phase 0) 'POST 0/3 [B]') ((= mos_phase 1) 'RAM 1/3 [B]') ((= mos_phase 2) 'ROM 2/3 [B]') (else 'MOS OK [B]'))")
+    (:target "#btn-boot-bg" :attr "stroke"
+      :expr "(cond ((= mos_phase 0) '#f59e0b') ((= mos_phase 1) '#38bdf8') ((= mos_phase 2) '#22c55e') (else '#334155'))")
+
     ;; 1. MOS 6502 CPU Live Registers, Opcode, Flags & Clock
     (:target "#clock-freq-val" :attr "textContent" :expr "(str (fixed clockMhz 2) ' MHz')")
     (:target "#cycle-count-val" :attr "textContent" :expr "(str (fmt-int (round (/ cycleCount 1000))) 'k cycles • 1981')")
@@ -73,37 +172,41 @@
     (:target "#reg-a-val" :attr "textContent"
       :expr "(str '&' (pad-start (hex (clamp (round accVal) 0 255)) 2 '0') ' (' (clamp (round accVal) 0 255) ')')")
     (:target "#bar-a" :attr "width"
-      :expr "(clamp (round (* (/ accVal 100) 74)) 4 74)")
+      :expr "(clamp (round (* (/ accVal 255) 74)) 4 74)")
 
     (:target "#reg-x-val" :attr "textContent"
-      :expr "(str '&' (pad-start (hex loopStep) 2 '0') ' (' (pad-start (str loopStep) 2 '0') ')')")
+      :expr "(if (= screenMode 1) (str '&' (pad-start (hex (clamp (round (/ bbcX 5)) 0 255)) 2 '0') ' (' bbcX ')') (str '&' (pad-start (hex loopStep) 2 '0') ' (' (pad-start (str loopStep) 2 '0') ')'))")
 
     (:target "#reg-y-val" :attr "textContent"
-      :expr "(str '&' (pad-start (hex (round (% (+ (* progMode 4) loopStep) 32))) 2 '0') ' (' (pad-start (str (round (% (+ (* progMode 4) loopStep) 32))) 2 '0') ')')")
+      :expr "(if (= screenMode 1) (str '&' (pad-start (hex (clamp (round (/ bbcY 4)) 0 255)) 2 '0') ' (' bbcY ')') (str '&' (pad-start (hex (round (% (+ (* progMode 4) loopStep) 32))) 2 '0') ' (' (pad-start (str (round (% (+ (* progMode 4) loopStep) 32))) 2 '0') ')'))")
 
     (:target "#reg-pc-val" :attr "textContent"
-      :expr "(if (= inspectMem 1) '&E040' (if (= inspectMem 2) '&8A20' (str '&19' (pad-start (hex (round (+ 16 (* clampedT 64)))) 2 '0'))))")
+      :expr "(cond ((= mos_phase 0) '&D9CD') ((= mos_phase 1) '&E120') ((= mos_phase 2) '&8000') ((= inspectMem 1) '&E040') ((= inspectMem 2) '&8A20') (else (str '&19' (pad-start (hex (round (+ 16 (* clampedT 64)))) 2 '0'))))")
 
     (:target "#reg-sp-val" :attr "textContent"
       :expr "(str '&01F' (if (and (>= (- loopStep 1) 0) (< (- loopStep 1) 8)) (or (nth (- loopStep 1) 'F' 'D' 'B' '9' 'B' 'D' 'F' 'D') 'F') 'F'))")
 
     (:target "#opcode-val" :attr "textContent"
-      :expr "(cond ((= progMode 1) (if (< clampedT 0.5) 'JSR &FFEE (WRCH)' 'LDA #&07 (BEEP)')) ((= progMode 2) (if (= (% loopStep 2) 0) 'INX  ; NEXT I' 'ADC #&01 ; I*I')) ((= progMode 3) 'STA &7C00,X (M7)') (else 'ADC $70  ; FIB'))")
+      :expr "(cond ((= mos_phase 0) 'JMP (&FFFC) RST') ((= mos_phase 1) 'STA &00,X (RAM)') ((= mos_phase 2) 'JSR &8000 (BAS)') ((and (= screenMode 1) (= isCeefax 0)) 'PLOT 69,X,Y (VDU)') ((= progMode 1) (if (< clampedT 0.5) 'JSR &FFEE (WRCH)' 'LDA #&07 (BEEP)')) ((= progMode 2) (if (= (% loopStep 2) 0) 'INX  ; NEXT I' 'ADC #&01 ; I*I')) ((= progMode 3) 'STA &7C00,X (M7)') (else 'ADC $70  ; FIB'))")
 
     (:target "#cpu-flags-val" :attr "textContent"
       :expr "(str (if (> accVal 127) '1' '0') ' 0 1 0 0 1 ' (if (= accVal 0) '1' '0') ' ' (if (= (% loopStep 2) 0) '1' '0'))")
 
     ;; 2. CRT Mode Chin Badge & Layer Switching (Clean Zero-Overlap!)
     (:target "#crt-mode-badge" :attr "textContent"
-      :expr "(if (= progMode 3) 'MODE 7 CEEFAX • SAA5050 • 1KB' (if (= screenMode 1) 'MODE 1 GRAPHICS • 320×256 • 10KB' 'MODE 7 TELETEXT • 40×25 • 1KB'))")
+      :expr "(cond ((= crt_active 0) 'CRT STANDBY • PRESS P TO POWER ON') ((< mos_phase 3) (str 'ACORN MOS 1.20 POST • PHASE ' mos_phase '/3')) ((= progMode 3) 'MODE 7 CEEFAX • SAA5050 • 1KB') ((= screenMode 1) (str 'MODE 1 GFX • 10KB • ★ ' turtleStars)) (else 'MODE 7 TELETEXT • 40×25 • 1KB'))")
 
-    (:target "#basic-terminal-layer" :attr "opacity" :expr "(if (= isCeefax 1) 0 1)")
-    (:target "#teletext-art-layer" :attr "opacity" :expr "(if (= isCeefax 1) 1 0)")
-    (:target "#gfx-turtle-panel" :attr "opacity" :expr "(if (and (= isCeefax 0) (= screenMode 1)) 1 0)")
+    (:target "#basic-terminal-layer" :attr "opacity" :expr "(if (and (= isBooted 1) (= isCeefax 0)) 1 0)")
+    (:target "#teletext-art-layer" :attr "opacity" :expr "(if (and (= isBooted 1) (= isCeefax 1)) 1 0)")
+    (:target "#gfx-turtle-panel" :attr "opacity" :expr "(if (and (= isBooted 1) (= isCeefax 0) (= screenMode 1)) 1 0)")
 
-    ;; Cursor & Turtle Graphics Rotation & Ceefax Clock
+    ;; Cursor, Turtle Spirograph, Live PLOT 69 Line, Star Target & Ceefax Clock
     (:target "#screen-cursor" :attr "opacity" :expr "cursorState")
-    (:target "#turtle-tracer" :attr "transform" :expr "(str 'rotate(' (* clampedT 360 clockMhz 0.5) ' 57 58)')")
+    (:target "#turtle-tracer" :attr "transform" :expr "(str 'rotate(' (* clampedT 360 clockMhz 0.5) ' 57 54)')")
+    (:target "#turtle-plot-line" :attr "x2" :expr "turtle_x")
+    (:target "#turtle-plot-line" :attr "y2" :expr "turtle_y")
+    (:target "#turtle-star-target" :attr "transform" :expr "(str 'translate(' starX ', ' starY ')')")
+    (:target "#turtle-hud-label" :attr "textContent" :expr "(str 'X:' bbcX ' Y:' bbcY ' • ★ ' turtleStars)")
     (:target "#ceefax-clock" :attr "textContent"
       :expr "(str '19:81:' (pad-start (str (floor (* clampedT 59))) 2 '0'))")
 
@@ -115,7 +218,7 @@
       :expr "(if (= progMode 1) (if (= screenMode 1) '20 MODE 1 : GCOL 0,2 : CLG' '20 MODE 7 : COLOUR 130 : CLS') (if (= progMode 2) '20 FOR I = 1 TO 8' '20 A = 1 : B = 1 : PRINT A; \" \";'))")
 
     (:target "#basic-line-3" :attr "textContent"
-      :expr "(if (= progMode 1) '30 PRINT \"HELLO WORLD FROM BBC BASIC!\"' (if (= progMode 2) '30   PRINT I; \"^2=\"; I*I; \" \";' '30 REPEAT : PRINT B; \" \";'))")
+      :expr "(if (= progMode 1) (if (= screenMode 1) (str '30 PLOT 69,' bbcX ',' bbcY ' : REM TURTLE') '30 PRINT \"HELLO WORLD FROM BBC BASIC!\"') (if (= progMode 2) '30   PRINT I; \"^2=\"; I*I; \" \";' '30 REPEAT : PRINT B; \" \";'))")
 
     (:target "#basic-line-4" :attr "textContent"
       :expr "(if (= progMode 1) '40 SOUND 1,-15,53,10 : REM ACORN BEEP' (if (= progMode 2) '40 NEXT I : PRINT' '40   C = A + B : A = B : B = C'))")
@@ -124,10 +227,10 @@
       :expr "(if (= progMode 1) '>RUN' (if (= progMode 2) (str '>RUN   (STEP I = ' loopStep ' OF 8)') '50 UNTIL B > 55  :  >RUN'))")
 
     (:target "#out-line-1" :attr "textContent"
-      :expr "(if (= progMode 1) 'HELLO WORLD FROM BBC BASIC!' (if (= progMode 2) '1  4  9  16  25  36  49  64' 'FIBONACCI: 1  1  2  3  5  8  13  21  34  55'))")
+      :expr "(if (= progMode 1) (if (= screenMode 1) (str 'MODE 1 TURTLE ACTIVE • STARS COLLECTED: ' turtleStars) 'HELLO WORLD FROM BBC BASIC!') (if (= progMode 2) '1  4  9  16  25  36  49  64' 'FIBONACCI: 1  1  2  3  5  8  13  21  34  55'))")
 
     (:target "#out-line-2" :attr "textContent"
-      :expr "(if (= progMode 1) (if (= screenMode 1) 'PLOT 69,640,512 : TURTLE GFX ACTIVE (10KB)' 'SOUND CH1: 440Hz OK • PAGE=&1900 HIMEM=&7C00') (if (= progMode 2) (str 'LOOP TRACE: I=' loopStep ' → ACCUMULATOR A=' (* loopStep loopStep) ' (&' (pad-start (hex (* loopStep loopStep)) 2 '0') ')') (str 'NEXT TERM: ' accVal ' (&' (pad-start (hex accVal) 2 '0') ') • GOLDEN RATIO ~1.618')))")
+      :expr "(if (= progMode 1) (if (= screenMode 1) (str 'PLOT 69,' bbcX ',' bbcY ' • STEER WITH ARROW KEYS!') 'SOUND CH1: 440Hz OK • PAGE=&1900 HIMEM=&7C00') (if (= progMode 2) (str 'LOOP TRACE: I=' loopStep ' → ACCUMULATOR A=' (* loopStep loopStep) ' (&' (pad-start (hex (* loopStep loopStep)) 2 '0') ')') (str 'NEXT TERM: ' accVal ' (&' (pad-start (hex accVal) 2 '0') ') • GOLDEN RATIO ~1.618')))")
 
     ;; 4. Interactive 32K Memory Map (Dynamic MODE 7 1KB vs MODE 1 10KB!)
     (:target "#screen-ram-title" :attr "textContent"
@@ -153,7 +256,7 @@
     (:target "#mem-user-bg" :attr "stroke-width" :expr "(if (= inspectMem 4) 2.4 1.2)")
     (:target "#mem-zp-bg" :attr "stroke-width" :expr "(if (= inspectMem 5) 2.4 1.2)")
 
-    ;; 5. Active Red Function Key Highlights & Chassis LEDs
+    ;; 5. Active Red Function Keys, Interactive Acorn Cursor Keys & Chassis LEDs
     (:target "#key-f0-bg" :attr "stroke" :expr "(if (= progMode 1) '#fef08a' '#7f1d1d')")
     (:target "#key-f0-bg" :attr "stroke-width" :expr "(if (= progMode 1) 1.8 0.9)")
     (:target "#key-f1-bg" :attr "stroke" :expr "(if (= progMode 2) '#fef08a' '#7f1d1d')")
@@ -164,11 +267,15 @@
     (:target "#key-f3-bg" :attr "stroke-width" :expr "(if (= progMode 4) 1.8 0.9)")
     (:target "#key-f4-bg" :attr "stroke" :expr "(if (= screenMode 1) '#fef08a' '#7f1d1d')")
     (:target "#key-f4-bg" :attr "stroke-width" :expr "(if (= screenMode 1) 1.8 0.9)")
+    (:target "#key-arrow-left-bg"  :attr "stroke" :expr "(if (= key_left 1)  '#fde047' '#64748b')")
+    (:target "#key-arrow-right-bg" :attr "stroke" :expr "(if (= key_right 1) '#fde047' '#64748b')")
+    (:target "#key-arrow-up-bg"    :attr "stroke" :expr "(if (= key_up 1)    '#fde047' '#64748b')")
+    (:target "#key-arrow-down-bg"  :attr "stroke" :expr "(if (= key_down 1)  '#fde047' '#64748b')")
     (:target "#led-motor" :attr "opacity" :expr "(if (= (% (floor (* t 10)) 2) 0) 1.0 0.45)")
 
     ;; 6. Contextual Bottom Pedagogical Hardware Banner
     (:target "#status-note" :attr "textContent"
-      :expr "(cond ((= inspectMem 1) 'MOS OS ROM (&C000–&FFFF): 16KB firmware handling screen, keyboard, cassette, and JSR &FFEE OSWRCH calls.') ((= inspectMem 2) 'BBC BASIC II ROM (&8000–&BFFF): Written by Sophie Wilson in 16KB — with procedures & inline 6502 assembler!') ((= inspectMem 3) (if (= screenMode 1) 'MODE 1 Graphics (&5800–&7FFF): 320×256 4-colour pixels use 10KB RAM, leaving 16KB for your BASIC program.' 'MODE 7 Teletext (&7C00–&7FFF): Hardware SAA5050 chip uses only 1KB RAM, leaving 25KB free for user code!')) ((= inspectMem 4) 'User RAM (PAGE=&1900): Holds your tokenised BBC BASIC lines, variables, arrays, and heap space.') ((= inspectMem 5) 'Zero Page (&0000–&00FF) & Stack (&0100–&01FF): Fast 2-cycle 6502 scratchpad & subroutine return addresses.') ((= progMode 3) 'MODE 7 Ceefax P100: The BBC Micro used the same Mullard SAA5050 Teletext chip found inside 1980s UK TVs!') (else '1981 Acorn BBC Micro Model B — Click red keys f0–f4 or any 32K Memory Map block to explore the 6502!'))")
+      :expr "(cond ((= crt_active 0) 'Microvite 1431 CRT Standby — Press P or click the monitor power LED to warm up the phosphor beam!') ((< mos_phase 3) 'Acorn MOS 1.20 Power-On Self-Test — Watch the 6502 read Reset Vector &FFFC, size 32K RAM, and mount BBC BASIC II!') ((= inspectMem 1) 'MOS OS ROM (&C000–&FFFF): 16KB firmware handling screen, keyboard, cassette, and JSR &FFEE OSWRCH calls.') ((= inspectMem 2) 'BBC BASIC II ROM (&8000–&BFFF): Written by Sophie Wilson in 16KB — with procedures & inline 6502 assembler!') ((= inspectMem 3) (if (= screenMode 1) 'MODE 1 Graphics (&5800–&7FFF): Use physical or on-screen Arrow keys to steer the BBC Turtle and collect stars!' 'MODE 7 Teletext (&7C00–&7FFF): Hardware SAA5050 chip uses only 1KB RAM, leaving 25KB free for user code!')) ((= inspectMem 4) 'User RAM (PAGE=&1900): Holds your tokenised BBC BASIC lines, variables, arrays, and heap space.') ((= inspectMem 5) 'Zero Page (&0000–&00FF) & Stack (&0100–&01FF): Fast 2-cycle 6502 scratchpad & subroutine return addresses.') ((= progMode 3) 'MODE 7 Ceefax P100: The BBC Micro used the same Mullard SAA5050 Teletext chip found inside 1980s UK TVs!') (else 'BBC Micro Model B — Use Arrow keys to steer MODE 1 Turtle, 1–4/f0–f4 for programs, B for Boot POST, P for CRT, R for BREAK!'))")
     (:target "#status-ready" :attr "textContent"
       :expr "(str '● 6502 ' (fixed clockMhz 1) 'MHz READY')")
   ))

@@ -90,6 +90,11 @@
     <pattern id="pcb-grid" width="24" height="24" patternUnits="userSpaceOnUse">
       <path d="M24 0 L0 0 0 24" fill="none" stroke="#1e293b" stroke-opacity="0.32" stroke-width="0.6"/>
     </pattern>
+
+    <!-- Morphing CRT Warm-Up / Collapse Aperture ClipPath (driven by morph-mask-reveal skill) -->
+    <clipPath id="crt-beam-clip">
+      <path id="crt-beam-path" d="M 23 19 L 481 19 L 481 209 L 23 209 Z"/>
+    </clipPath>
   </defs>
 
   <!-- ========================================== -->
@@ -216,8 +221,14 @@
     <text x="72" y="232" fill="#7dd3fc" font-size="7.8" font-family="'Courier New', monospace" font-weight="900" text-anchor="middle" letter-spacing="0.8">MICROVITE 1431 CUB</text>
 
     <!-- Active Routine / Video Mode Status Pill on Monitor Chin -->
-    <rect x="174" y="222" width="176" height="14" rx="3" fill="#020617" stroke="#334155" stroke-width="0.8"/>
-    <text id="crt-mode-badge" x="262" y="231.5" fill="#facc15" font-size="7.5" font-family="monospace" font-weight="800" text-anchor="middle">MODE 7 TELETEXT • SAA5050 • 1KB</text>
+    <rect x="148" y="222" width="194" height="14" rx="3" fill="#020617" stroke="#334155" stroke-width="0.8"/>
+    <text id="crt-mode-badge" x="245" y="231.5" fill="#facc15" font-size="7.5" font-family="monospace" font-weight="800" text-anchor="middle">MODE 7 TELETEXT • SAA5050 • 1KB</text>
+
+    <!-- Clickable 4-Phase MOS Boot Step Chip (driven by actor-phase-rig skill, key B) -->
+    <g id="btn-boot-step" transform="translate(350, 222)" cursor="pointer" data-pedagogical="MOS Boot Phase [B]: Step 6502 power-on sequence (Reset → RAM → ROM → Ready)">
+      <rect id="btn-boot-bg" width="72" height="14" rx="3" fill="#0f172a" stroke="#38bdf8" stroke-width="0.9"/>
+      <text id="mos-phase-label" x="36" y="9.8" fill="#7dd3fc" font-size="7" font-family="monospace" font-weight="900" text-anchor="middle">MOS OK [B]</text>
+    </g>
 
     <!-- Brightness / Contrast Rotary Micro-Dials -->
     <circle cx="436" cy="229" r="4.5" fill="#1e293b" stroke="#475569" stroke-width="1"/>
@@ -225,15 +236,21 @@
     <circle cx="452" cy="229" r="4.5" fill="#1e293b" stroke="#475569" stroke-width="1"/>
     <line x1="452" y1="229" x2="455" y2="227" stroke="#94a3b8" stroke-width="1"/>
 
-    <!-- Monitor Power LED -->
-    <circle cx="476" cy="229" r="3.8" fill="#22c55e" filter="url(#led-glow)"/>
-    <circle cx="476" cy="229" r="1.4" fill="#dcfce7"/>
+    <!-- Clickable Monitor Power LED Switch (driven by morph-mask-reveal skill, key P) -->
+    <g id="btn-crt-power" cursor="pointer" data-pedagogical="CRT Power [P]: Toggle Microvite 1431 phosphor beam on/off">
+      <circle cx="476" cy="229" r="9" fill="transparent"/>
+      <circle id="crt-power-led" cx="476" cy="229" r="3.8" fill="#22c55e" filter="url(#led-glow)"/>
+      <circle id="crt-power-core" cx="476" cy="229" r="1.4" fill="#dcfce7"/>
+    </g>
 
     <!-- Curved CRT Bezel Recess -->
     <rect x="18" y="14" width="468" height="200" rx="18" fill="#020509" stroke="#334155" stroke-width="2.8"/>
 
     <!-- CRT Phosphor Glass Tube -->
     <rect id="crt-screen" x="23" y="19" width="458" height="190" rx="14" fill="url(#crt-tube-grad)"/>
+
+    <!-- CRT Phosphor Viewport Clipped by Morphing Beam Aperture -->
+    <g id="crt-phosphor-content" clip-path="url(#crt-beam-clip)">
 
     <!-- ======================================== -->
     <!-- 2A. BBC BASIC TERMINAL LAYER (Modes 1,2,4) -->
@@ -259,25 +276,36 @@
         <text id="out-prompt" x="0" y="34" fill="#4ade80" font-size="10.5" font-family="'Courier New', monospace" font-weight="800">&gt;</text>
         <!-- Flashing Block Cursor -->
         <rect id="screen-cursor" x="9" y="24" width="7" height="11" fill="#4ade80" opacity="0.95"/>
-        <text id="out-hint" x="24" y="33.5" fill="#64748b" font-size="8.5" font-family="'Courier New', monospace" font-weight="700">PRESS f0–f3 FOR PROGRAMS • f4 FOR MODE 1 GFX</text>
+        <text id="out-hint" x="24" y="33.5" fill="#64748b" font-size="8.2" font-family="'Courier New', monospace" font-weight="700">KEYS: 1–4 PROGS • M MODE 1 • ARROWS TURTLE • P CRT • R BREAK</text>
       </g>
 
-      <!-- MODE 1 High-Res Turtle Graphics Inset (Visible only when screenMode === 1, cleanly docked top-right above output) -->
+      <!-- MODE 1 High-Res Interactive Turtle Graphics Inset (Playable via arrow-mover skill!) -->
       <g id="gfx-turtle-panel" transform="translate(316, 2)" opacity="0">
         <rect width="114" height="102" rx="4" fill="#020617" stroke="#facc15" stroke-width="1.2"/>
         <rect x="2" y="2" width="110" height="14" rx="2" fill="#1e3a8a"/>
-        <text x="57" y="12" fill="#fef08a" font-size="7.5" font-family="monospace" font-weight="900" text-anchor="middle">MODE 1 • 320×256</text>
+        <text x="57" y="12" fill="#fef08a" font-size="7.2" font-family="monospace" font-weight="900" text-anchor="middle">MODE 1 • PLOT 69</text>
         <!-- Coordinate Axes -->
-        <line x1="12" y1="58" x2="102" y2="58" stroke="#1e293b" stroke-width="0.8"/>
-        <line x1="57" y1="22" x2="57" y2="94" stroke="#1e293b" stroke-width="0.8"/>
-        <!-- Animated BBC Turtle Spirograph -->
-        <g id="turtle-tracer" transform="rotate(0 57 58)">
-          <polygon points="57,26 85,42 85,74 57,90 29,74 29,42" fill="none" stroke="#ef4444" stroke-width="1.6"/>
-          <polygon points="57,34 78,58 57,82 36,58" fill="none" stroke="#facc15" stroke-width="1.4"/>
-          <circle cx="57" cy="58" r="14" fill="none" stroke="#38bdf8" stroke-width="1.3" stroke-dasharray="3,2"/>
-          <polygon points="57,46 62,62 52,62" fill="#22c55e"/>
+        <line x1="10" y1="54" x2="104" y2="54" stroke="#1e293b" stroke-width="0.8"/>
+        <line x1="57" y1="20" x2="57" y2="88" stroke="#1e293b" stroke-width="0.8"/>
+        <!-- Subtle Rotating Reference Spirograph -->
+        <g id="turtle-tracer" transform="rotate(0 57 54)" opacity="0.34">
+          <polygon points="57,24 83,39 83,69 57,84 31,69 31,39" fill="none" stroke="#ef4444" stroke-width="1.2"/>
+          <polygon points="57,32 76,54 57,76 38,54" fill="none" stroke="#facc15" stroke-width="1"/>
         </g>
-        <text x="57" y="99" fill="#94a3b8" font-size="6.8" font-family="monospace" text-anchor="middle">10KB SCREEN RAM</text>
+        <!-- Live PLOT 69 Vector Pen Trace from Origin -->
+        <line id="turtle-plot-line" x1="57" y1="54" x2="57" y2="54" stroke="#38bdf8" stroke-width="1.4" stroke-dasharray="3,2"/>
+        <circle cx="57" cy="54" r="2" fill="#38bdf8"/>
+        <!-- Collectible BBC MODE 1 Star Target -->
+        <g id="turtle-star-target" transform="translate(84, 32)">
+          <circle cx="0" cy="0" r="6.5" fill="#facc15" fill-opacity="0.18" stroke="#fde047" stroke-width="0.8"/>
+          <polygon points="0,-5 1.4,-1.5 5,-1.5 2,0.8 3.2,4.5 0,2.2 -3.2,4.5 -2,0.8 -5,-1.5 -1.4,-1.5" fill="#fde047"/>
+        </g>
+        <!-- Playable Acorn BBC Turtle (driven by arrow-mover skill) -->
+        <g id="turtle-actor" transform="translate(57, 54)">
+          <circle cx="0" cy="0" r="7.5" fill="#22c55e" fill-opacity="0.2" stroke="#4ade80" stroke-width="0.9"/>
+          <polygon points="0,-6.5 5.2,4.8 0,2.4 -5.2,4.8" fill="#22c55e" stroke="#dcfce7" stroke-width="0.8"/>
+        </g>
+        <text id="turtle-hud-label" x="57" y="99" fill="#7dd3fc" font-size="6.8" font-family="monospace" font-weight="800" text-anchor="middle">ARROWS TO STEER • ★ 0</text>
       </g>
     </g>
 
@@ -349,6 +377,61 @@
         <text x="373" y="9" fill="#ffffff" font-size="7.5" font-family="monospace" font-weight="900" text-anchor="middle">f3 FIBONACCI</text>
       </g>
     </g>
+
+    <!-- ======================================== -->
+    <!-- 2C. 4-PHASE ACORN MOS 1.20 BOOT RIG      -->
+    <!-- (Driven by actor-phase-rig skill)        -->
+    <!-- ======================================== -->
+    <g id="mos-boot-rig" transform="translate(31, 25)" pointer-events="none">
+      <!-- Phase 0: 6502 Cold Reset Vector &FFFC -->
+      <g id="mos-phase-0" display="none">
+        <rect width="442" height="178" rx="8" fill="#030d06" stroke="#f59e0b" stroke-width="1.2"/>
+        <text x="18" y="28" fill="#facc15" font-size="11" font-family="'Courier New', monospace" font-weight="900">PHASE 0/3 • MOS 6502 HARDWARE RESET</text>
+        <line x1="18" y1="36" x2="424" y2="36" stroke="#78350f" stroke-width="1"/>
+        <text x="18" y="60" fill="#4ade80" font-size="10" font-family="'Courier New', monospace" font-weight="700">RESET VECTOR (&amp;FFFC–&amp;FFFD) → PC = &amp;D9CD</text>
+        <text x="18" y="78" fill="#94a3b8" font-size="9.5" font-family="'Courier New', monospace" font-weight="700">SEI  ; MASK IRQ • CLD  ; BINARY ARITHMETIC</text>
+        <text x="18" y="96" fill="#38bdf8" font-size="9.5" font-family="'Courier New', monospace" font-weight="700">LDX #&amp;FF : TXS  ; HARDWARE STACK &amp;01FF</text>
+        <rect x="18" y="128" width="406" height="12" rx="3" fill="#0f172a" stroke="#334155"/>
+        <rect x="20" y="130" width="102" height="8" rx="2" fill="#f59e0b"/>
+        <text x="18" y="160" fill="#64748b" font-size="8.5" font-family="'Courier New', monospace" font-weight="700">ACORN MOS 1.20 BOOTING... (PRESS B TO STEP OR 1–4 TO SKIP)</text>
+      </g>
+
+      <!-- Phase 1: 32KB DRAM & Zero Page Check -->
+      <g id="mos-phase-1" display="none">
+        <rect width="442" height="178" rx="8" fill="#030d06" stroke="#38bdf8" stroke-width="1.2"/>
+        <text x="18" y="28" fill="#38bdf8" font-size="11" font-family="'Courier New', monospace" font-weight="900">PHASE 1/3 • 32KB RAM SIZING &amp; ZERO PAGE</text>
+        <line x1="18" y1="36" x2="424" y2="36" stroke="#0c4a6e" stroke-width="1"/>
+        <text x="18" y="60" fill="#4ade80" font-size="10" font-family="'Courier New', monospace" font-weight="700">CHECKING DRAM &amp;0000–&amp;7FFF ...... 32768 BYTES OK</text>
+        <text x="18" y="78" fill="#e879f9" font-size="9.5" font-family="'Courier New', monospace" font-weight="700">ZERO PAGE (&amp;0000–&amp;00FF) &amp; STACK (&amp;0100–&amp;01FF) OK</text>
+        <text x="18" y="96" fill="#facc15" font-size="9.5" font-family="'Courier New', monospace" font-weight="700">PAGE = &amp;1900 (DFS) • HIMEM = &amp;7C00 (MODE 7 1KB)</text>
+        <rect x="18" y="128" width="406" height="12" rx="3" fill="#0f172a" stroke="#334155"/>
+        <rect x="20" y="130" width="236" height="8" rx="2" fill="#38bdf8"/>
+        <text x="18" y="160" fill="#64748b" font-size="8.5" font-family="'Courier New', monospace" font-weight="700">MEMORY MAP INITIALISED • LOADING SIDEWAYS ROMS...</text>
+      </g>
+
+      <!-- Phase 2: SAA5050 Video + SN76489 Sound + BASIC II -->
+      <g id="mos-phase-2" display="none">
+        <rect width="442" height="178" rx="8" fill="#030d06" stroke="#22c55e" stroke-width="1.2"/>
+        <text x="18" y="28" fill="#4ade80" font-size="11" font-family="'Courier New', monospace" font-weight="900">PHASE 2/3 • SAA5050 VIDEO &amp; BBC BASIC II ROM</text>
+        <line x1="18" y1="36" x2="424" y2="36" stroke="#14532d" stroke-width="1"/>
+        <text x="18" y="60" fill="#facc15" font-size="10" font-family="'Courier New', monospace" font-weight="700">MULLARD SAA5050 TELETEXT CHIP ... MODE 7 READY</text>
+        <text x="18" y="78" fill="#38bdf8" font-size="9.5" font-family="'Courier New', monospace" font-weight="700">TI SN76489 4-CH AUDIO ........... ACORN BEEP OK</text>
+        <text x="18" y="96" fill="#f8fafc" font-size="9.5" font-family="'Courier New', monospace" font-weight="700">ROM 15 (&amp;8000–&amp;BFFF): BBC BASIC II (S. WILSON)</text>
+        <rect x="18" y="128" width="406" height="12" rx="3" fill="#0f172a" stroke="#334155"/>
+        <rect x="20" y="130" width="372" height="8" rx="2" fill="#22c55e"/>
+        <text x="18" y="160" fill="#86efac" font-size="8.5" font-family="'Courier New', monospace" font-weight="700">HANDING CONTROL TO BBC BASIC PROMPT &gt;_</text>
+      </g>
+
+      <!-- Phase 3: Live OS Ready (non-intrusive top-right status badge) -->
+      <g id="mos-phase-3">
+        <rect x="358" y="3" width="76" height="12" rx="2" fill="#052e16" fill-opacity="0.88" stroke="#22c55e" stroke-width="0.7"/>
+        <text x="396" y="11.2" fill="#86efac" font-size="6.8" font-family="monospace" font-weight="900" text-anchor="middle">● MOS 1.20 OK</text>
+      </g>
+    </g>
+    </g><!-- /#crt-phosphor-content -->
+
+    <!-- CRT Phosphor Collapse / Bloom Flash Beam Line -->
+    <line id="crt-collapse-line" x1="28" y1="114" x2="476" y2="114" stroke="#dcfce7" stroke-width="2.4" stroke-linecap="round" opacity="0" filter="url(#phosphor-glow)" pointer-events="none"/>
 
     <!-- Scanlines & Glass Glare Over CRT -->
     <rect x="23" y="19" width="458" height="190" rx="14" fill="url(#scanlines)" pointer-events="none"/>
@@ -529,8 +612,14 @@
         <rect x="376" y="0" width="28" height="14" rx="2" fill="url(#char-key-grad)" stroke="#120e0b"/><text x="390" y="9.8" fill="#e2e8f0" font-size="6.8" font-family="monospace" text-anchor="middle">^ ~</text>
         <rect x="407" y="0" width="28" height="14" rx="2" fill="url(#char-key-grad)" stroke="#120e0b"/><text x="421" y="9.8" fill="#e2e8f0" font-size="6.8" font-family="monospace" text-anchor="middle">£ \</text>
         <rect x="438" y="0" width="46" height="14" rx="2" fill="url(#char-key-grad)" stroke="#120e0b"/><text x="461" y="9.8" fill="#e2e8f0" font-size="6.8" font-family="monospace" text-anchor="middle">COPY</text>
-        <rect x="498" y="0" width="31" height="14" rx="2" fill="url(#char-key-grad)" stroke="#120e0b"/><text x="513.5" y="9.8" fill="#e2e8f0" font-size="8" font-family="monospace" text-anchor="middle">◀</text>
-        <rect x="533" y="0" width="31" height="14" rx="2" fill="url(#char-key-grad)" stroke="#120e0b"/><text x="548.5" y="9.8" fill="#e2e8f0" font-size="8" font-family="monospace" text-anchor="middle">▶</text>
+        <g id="key-arrow-left" cursor="pointer" data-pedagogical="◀ Cursor Left: Steer MODE 1 BBC Turtle Left">
+          <rect id="key-arrow-left-bg" x="498" y="0" width="31" height="14" rx="2" fill="url(#char-key-grad)" stroke="#64748b" stroke-width="0.9"/>
+          <text x="513.5" y="9.8" fill="#fde047" font-size="8" font-family="monospace" text-anchor="middle">◀</text>
+        </g>
+        <g id="key-arrow-right" cursor="pointer" data-pedagogical="▶ Cursor Right: Steer MODE 1 BBC Turtle Right">
+          <rect id="key-arrow-right-bg" x="533" y="0" width="31" height="14" rx="2" fill="url(#char-key-grad)" stroke="#64748b" stroke-width="0.9"/>
+          <text x="548.5" y="9.8" fill="#fde047" font-size="8" font-family="monospace" text-anchor="middle">▶</text>
+        </g>
       </g>
 
       <!-- Row 2: TAB & QWERTY -->
@@ -549,7 +638,10 @@
         <rect x="355" y="0" width="28" height="14" rx="2" fill="url(#char-key-grad)" stroke="#120e0b"/><text x="369" y="9.8" fill="#e2e8f0" font-size="7" font-family="monospace" text-anchor="middle">@</text>
         <rect x="386" y="0" width="28" height="14" rx="2" fill="url(#char-key-grad)" stroke="#120e0b"/><text x="400" y="9.8" fill="#e2e8f0" font-size="7" font-family="monospace" text-anchor="middle">[ {</text>
         <rect x="417" y="0" width="67" height="14" rx="2" fill="url(#char-key-grad)" stroke="#120e0b"/><text x="450.5" y="9.8" fill="#e2e8f0" font-size="6.8" font-family="monospace" text-anchor="middle">DELETE</text>
-        <rect x="498" y="0" width="66" height="14" rx="2" fill="url(#char-key-grad)" stroke="#120e0b"/><text x="531" y="9.8" fill="#e2e8f0" font-size="8" font-family="monospace" text-anchor="middle">▲</text>
+        <g id="key-arrow-up" cursor="pointer" data-pedagogical="▲ Cursor Up: Steer MODE 1 BBC Turtle Up">
+          <rect id="key-arrow-up-bg" x="498" y="0" width="66" height="14" rx="2" fill="url(#char-key-grad)" stroke="#64748b" stroke-width="0.9"/>
+          <text x="531" y="9.8" fill="#fde047" font-size="8" font-family="monospace" text-anchor="middle">▲</text>
+        </g>
       </g>
 
       <!-- Row 3: CTRL / ASDF / RETURN -->
@@ -572,7 +664,10 @@
           <rect x="423" y="0" width="61" height="31" rx="2.5" fill="url(#char-key-grad)" stroke="#64748b" stroke-width="1"/>
           <text x="453.5" y="18.5" fill="#fde047" font-size="7.8" font-family="monospace" font-weight="900" text-anchor="middle">RETURN</text>
         </g>
-        <rect x="498" y="0" width="66" height="14" rx="2" fill="url(#char-key-grad)" stroke="#120e0b"/><text x="531" y="9.8" fill="#e2e8f0" font-size="8" font-family="monospace" text-anchor="middle">▼</text>
+        <g id="key-arrow-down" cursor="pointer" data-pedagogical="▼ Cursor Down: Steer MODE 1 BBC Turtle Down">
+          <rect id="key-arrow-down-bg" x="498" y="0" width="66" height="14" rx="2" fill="url(#char-key-grad)" stroke="#64748b" stroke-width="0.9"/>
+          <text x="531" y="9.8" fill="#fde047" font-size="8" font-family="monospace" text-anchor="middle">▼</text>
+        </g>
       </g>
 
       <!-- Row 4: SHIFT / ZXCV -->
