@@ -944,9 +944,81 @@ export class T9000ExprTableBuilder {
 
 const _CMP_STR = ['=', '!=', '<', '<=', '>', '>='];
 
+const _DECOMP_BIN_OPS: Array<string | undefined> = [];
+_DECOMP_BIN_OPS[T9K.ADD] = '+';
+_DECOMP_BIN_OPS[T9K.SUB] = '-';
+_DECOMP_BIN_OPS[T9K.MUL] = '*';
+_DECOMP_BIN_OPS[T9K.DIV] = '/';
+_DECOMP_BIN_OPS[T9K.REM] = '%';
+_DECOMP_BIN_OPS[T9K.MOD] = 'mod';
+_DECOMP_BIN_OPS[T9K.POW] = 'pow';
+_DECOMP_BIN_OPS[T9K.EQ] = '=';
+_DECOMP_BIN_OPS[T9K.NEQ] = '!=';
+_DECOMP_BIN_OPS[T9K.LT] = '<';
+_DECOMP_BIN_OPS[T9K.LTE] = '<=';
+_DECOMP_BIN_OPS[T9K.GT] = '>';
+_DECOMP_BIN_OPS[T9K.GTE] = '>=';
+_DECOMP_BIN_OPS[T9K.BITAND] = 'bitand';
+_DECOMP_BIN_OPS[T9K.BITOR] = 'bitor';
+_DECOMP_BIN_OPS[T9K.BITXOR] = 'bitxor';
+_DECOMP_BIN_OPS[T9K.SHL] = 'shl';
+_DECOMP_BIN_OPS[T9K.SHR] = 'shr';
+_DECOMP_BIN_OPS[T9K.ATAN2] = 'atan2';
+_DECOMP_BIN_OPS[T9K.MIN2] = 'min';
+_DECOMP_BIN_OPS[T9K.MAX2] = 'max';
+_DECOMP_BIN_OPS[T9K.STEP] = 'step';
+_DECOMP_BIN_OPS[T9K.FIXED_DYN] = 'fixed';
+_DECOMP_BIN_OPS[T9K.TRANSLATE2] = 'translate';
+_DECOMP_BIN_OPS[T9K.SCALE2] = 'scale';
+_DECOMP_BIN_OPS[T9K.STR_CONTAINS] = 'contains';
+
+const _DECOMP_UN_OPS: Array<string | undefined> = [];
+_DECOMP_UN_OPS[T9K.NEG] = '-';
+_DECOMP_UN_OPS[T9K.UNARY_PLUS] = '+';
+_DECOMP_UN_OPS[T9K.NOT] = 'not';
+_DECOMP_UN_OPS[T9K.NUM] = 'num';
+_DECOMP_UN_OPS[T9K.INT] = 'int';
+_DECOMP_UN_OPS[T9K.BOOL] = 'bool';
+_DECOMP_UN_OPS[T9K.SIN] = 'sin';
+_DECOMP_UN_OPS[T9K.COS] = 'cos';
+_DECOMP_UN_OPS[T9K.TAN] = 'tan';
+_DECOMP_UN_OPS[T9K.ASIN] = 'asin';
+_DECOMP_UN_OPS[T9K.ACOS] = 'acos';
+_DECOMP_UN_OPS[T9K.ATAN] = 'atan';
+_DECOMP_UN_OPS[T9K.SQRT] = 'sqrt';
+_DECOMP_UN_OPS[T9K.ABS] = 'abs';
+_DECOMP_UN_OPS[T9K.ROUND] = 'round';
+_DECOMP_UN_OPS[T9K.FLOOR] = 'floor';
+_DECOMP_UN_OPS[T9K.CEIL] = 'ceil';
+_DECOMP_UN_OPS[T9K.EXP] = 'exp';
+_DECOMP_UN_OPS[T9K.LOG] = 'log';
+_DECOMP_UN_OPS[T9K.LOG10] = 'log10';
+_DECOMP_UN_OPS[T9K.RAD] = 'rad';
+_DECOMP_UN_OPS[T9K.DEG] = 'deg';
+_DECOMP_UN_OPS[T9K.TRANSLATE1] = 'translate';
+_DECOMP_UN_OPS[T9K.ROTATE1] = 'rotate';
+_DECOMP_UN_OPS[T9K.SCALE1] = 'scale';
+_DECOMP_UN_OPS[T9K.STR_LEN] = 'len';
+_DECOMP_UN_OPS[T9K.STR_UPPER] = 'upper';
+_DECOMP_UN_OPS[T9K.STR_LOWER] = 'lower';
+_DECOMP_UN_OPS[T9K.STR_FMT_INT] = 'fmt-int';
+_DECOMP_UN_OPS[T9K.STR_HEX] = 'hex';
+
+const _DECOMP_TRI_OPS: Array<string | undefined> = [];
+_DECOMP_TRI_OPS[T9K.CLAMP] = 'clamp';
+_DECOMP_TRI_OPS[T9K.LERP] = 'lerp';
+_DECOMP_TRI_OPS[T9K.SMOOTHSTEP] = 'smoothstep';
+_DECOMP_TRI_OPS[T9K.SPRING] = 'spring';
+_DECOMP_TRI_OPS[T9K.ROTATE3] = 'rotate';
+
 function _quoteLispStr(s: string): string {
+  if (s.indexOf("'") === -1 && s.indexOf('\\') === -1 && s.indexOf('\n') === -1 && s.indexOf('\t') === -1) {
+    return "'" + s + "'";
+  }
   return "'" + s.replace(/\\/g, '\\\\').replace(/'/g, "\\'").replace(/\n/g, '\\n').replace(/\t/g, '\\t') + "'";
 }
+
+const _DEC_ST = { pc: 0 };
 
 function _readUvar(code: Uint8Array, st: { pc: number }, end: number): number {
   let b = code[st.pc++];
@@ -962,6 +1034,247 @@ function _readUvar(code: Uint8Array, st: { pc: number }, end: number): number {
   return res >>> 0;
 }
 
+function _decompileRange(
+  code: Uint8Array,
+  start: number,
+  end: number,
+  consts: Float64Array,
+  strings: readonly string[],
+  localNames: string[] | null
+): string {
+  const stack: string[] = [];
+  let letBinds: string[] | null = null;
+  let pc = start;
+  while (pc < end) {
+    const op = code[pc++];
+    switch (op) {
+      case T9K.LOAD_T: stack.push('t'); break;
+      case T9K.LOAD_VAR: {
+        let b = code[pc++];
+        if (b >= 0x80) {
+          _DEC_ST.pc = pc - 1; b = _readUvar(code, _DEC_ST, end); pc = _DEC_ST.pc;
+        }
+        stack.push(strings[b] || '');
+        break;
+      }
+      case T9K.PUSH_CONST: {
+        let b = code[pc++];
+        if (b >= 0x80) {
+          _DEC_ST.pc = pc - 1; b = _readUvar(code, _DEC_ST, end); pc = _DEC_ST.pc;
+        }
+        stack.push(String(consts[b]));
+        break;
+      }
+      case T9K.PUSH_STR: {
+        let b = code[pc++];
+        if (b >= 0x80) {
+          _DEC_ST.pc = pc - 1; b = _readUvar(code, _DEC_ST, end); pc = _DEC_ST.pc;
+        }
+        stack.push(_quoteLispStr(strings[b] || ''));
+        break;
+      }
+      case T9K.PUSH_TRUE: stack.push('true'); break;
+      case T9K.PUSH_FALSE: stack.push('false'); break;
+      case T9K.PUSH_NULL: stack.push('null'); break;
+      case T9K.PUSH_UNDEF: stack.push('undefined'); break;
+      case T9K.PUSH_I8: { const u = code[pc++]; stack.push(String(u >= 128 ? u - 256 : u)); break; }
+      case T9K.SUPER_OR_VAR_NUM: {
+        _DEC_ST.pc = pc;
+        const vn = strings[_readUvar(code, _DEC_ST, end)] || '';
+        const dn = consts[_readUvar(code, _DEC_ST, end)];
+        pc = _DEC_ST.pc;
+        stack.push('(or ' + vn + ' ' + dn + ')');
+        break;
+      }
+      case T9K.SUPER_FMA_VAR: {
+        _DEC_ST.pc = pc;
+        const vn = strings[_readUvar(code, _DEC_ST, end)] || '';
+        const km = consts[_readUvar(code, _DEC_ST, end)];
+        const ka = consts[_readUvar(code, _DEC_ST, end)];
+        pc = _DEC_ST.pc;
+        stack.push('(+ (* ' + vn + ' ' + km + ') ' + ka + ')');
+        break;
+      }
+      case T9K.SUPER_FMA_OR_VAR: {
+        _DEC_ST.pc = pc;
+        const vn = strings[_readUvar(code, _DEC_ST, end)] || '';
+        const dn = consts[_readUvar(code, _DEC_ST, end)];
+        const km = consts[_readUvar(code, _DEC_ST, end)];
+        const ka = consts[_readUvar(code, _DEC_ST, end)];
+        pc = _DEC_ST.pc;
+        stack.push('(+ (* (or ' + vn + ' ' + dn + ') ' + km + ') ' + ka + ')');
+        break;
+      }
+      case T9K.SUPER_FMA_T: {
+        _DEC_ST.pc = pc;
+        const km = consts[_readUvar(code, _DEC_ST, end)];
+        const ka = consts[_readUvar(code, _DEC_ST, end)];
+        pc = _DEC_ST.pc;
+        stack.push('(+ (* t ' + km + ') ' + ka + ')');
+        break;
+      }
+      case T9K.SUPER_IF_EQ_VAR_K_STR: {
+        _DEC_ST.pc = pc;
+        const vn = strings[_readUvar(code, _DEC_ST, end)] || '';
+        const kn = consts[_readUvar(code, _DEC_ST, end)];
+        const sT = _quoteLispStr(strings[_readUvar(code, _DEC_ST, end)] || '');
+        const sF = _quoteLispStr(strings[_readUvar(code, _DEC_ST, end)] || '');
+        pc = _DEC_ST.pc;
+        stack.push('(if (= ' + vn + ' ' + kn + ') ' + sT + ' ' + sF + ')');
+        break;
+      }
+      case T9K.SUPER_IF_EQ_VAR_STR_STR: {
+        _DEC_ST.pc = pc;
+        const vn = strings[_readUvar(code, _DEC_ST, end)] || '';
+        const ks = _quoteLispStr(strings[_readUvar(code, _DEC_ST, end)] || '');
+        const sT = _quoteLispStr(strings[_readUvar(code, _DEC_ST, end)] || '');
+        const sF = _quoteLispStr(strings[_readUvar(code, _DEC_ST, end)] || '');
+        pc = _DEC_ST.pc;
+        stack.push('(if (= ' + vn + ' ' + ks + ') ' + sT + ' ' + sF + ')');
+        break;
+      }
+      case T9K.SUPER_IF_CMP_OR_VAR_K_STR: {
+        const cmp = _CMP_STR[code[pc++]] || '=';
+        _DEC_ST.pc = pc;
+        const vn = strings[_readUvar(code, _DEC_ST, end)] || '';
+        const dn = consts[_readUvar(code, _DEC_ST, end)];
+        const kn = consts[_readUvar(code, _DEC_ST, end)];
+        const sT = _quoteLispStr(strings[_readUvar(code, _DEC_ST, end)] || '');
+        const sF = _quoteLispStr(strings[_readUvar(code, _DEC_ST, end)] || '');
+        pc = _DEC_ST.pc;
+        stack.push('(if (' + cmp + ' (or ' + vn + ' ' + dn + ') ' + kn + ') ' + sT + ' ' + sF + ')');
+        break;
+      }
+      case T9K.SUPER_FIXED_N: {
+        const d = code[pc++];
+        const a = stack.pop() || '0';
+        stack.push('(fixed ' + a + ' ' + d + ')');
+        break;
+      }
+      case T9K.SUPER_SIN_T_FMA:
+      case T9K.SUPER_COS_T_FMA: {
+        const fn = op === T9K.SUPER_SIN_T_FMA ? 'sin' : 'cos';
+        _DEC_ST.pc = pc;
+        const kf = consts[_readUvar(code, _DEC_ST, end)];
+        const kp = consts[_readUvar(code, _DEC_ST, end)];
+        const ka = consts[_readUvar(code, _DEC_ST, end)];
+        const ko = consts[_readUvar(code, _DEC_ST, end)];
+        pc = _DEC_ST.pc;
+        stack.push('(+ (* ' + ka + ' (' + fn + ' (+ (* t ' + kf + ') ' + kp + '))) ' + ko + ')');
+        break;
+      }
+      case T9K.SUPER_VAR_EQ_K: {
+        _DEC_ST.pc = pc;
+        const vn = strings[_readUvar(code, _DEC_ST, end)] || '';
+        const kn = consts[_readUvar(code, _DEC_ST, end)];
+        pc = _DEC_ST.pc;
+        stack.push('(= ' + vn + ' ' + kn + ')');
+        break;
+      }
+      case T9K.JMP_IF_FALSE: {
+        const relFalse = code[pc] | (code[pc + 1] << 8); pc += 2;
+        const condStr = stack.pop() || 'false';
+        const falseStart = pc + relFalse;
+        if (falseStart >= pc + 3 && code[falseStart - 3] === T9K.JMP) {
+          const relEnd = code[falseStart - 2] | (code[falseStart - 1] << 8);
+          const thenStr = _decompileRange(code, pc, falseStart - 3, consts, strings, localNames);
+          const elseEnd = Math.min(end, falseStart + relEnd);
+          const elseStr = _decompileRange(code, falseStart, elseEnd, consts, strings, localNames);
+          stack.push('(if ' + condStr + ' ' + thenStr + ' ' + elseStr + ')');
+          pc = elseEnd;
+        } else {
+          const thenEnd = Math.min(end, falseStart);
+          const thenStr = _decompileRange(code, pc, thenEnd, consts, strings, localNames);
+          stack.push('(if ' + condStr + ' ' + thenStr + ' undefined)');
+          pc = thenEnd;
+        }
+        break;
+      }
+      case T9K.JMP_IF_TRUTHY_KEEP:
+      case T9K.JMP_IF_FALSY_KEEP:
+      case T9K.JMP_IF_NOT_NULLISH_KEEP: {
+        const relEnd = code[pc] | (code[pc + 1] << 8); pc += 2;
+        const sym = op === T9K.JMP_IF_TRUTHY_KEEP ? 'or' : op === T9K.JMP_IF_FALSY_KEEP ? 'and' : '??';
+        const lhs = stack.pop() || 'false';
+        const joinEnd = Math.min(end, pc + relEnd);
+        const rhs = _decompileRange(code, pc, joinEnd, consts, strings, localNames);
+        stack.push('(' + sym + ' ' + lhs + ' ' + rhs + ')');
+        pc = joinEnd;
+        break;
+      }
+      case T9K.JMP: {
+        const rel = code[pc] | (code[pc + 1] << 8);
+        pc += 2 + rel;
+        break;
+      }
+      case T9K.LOAD_LOCAL: {
+        const slot = code[pc++];
+        stack.push((localNames && localNames[slot]) || ('_l' + slot));
+        break;
+      }
+      case T9K.STORE_LOCAL: {
+        const slot = code[pc++];
+        const nm = '_l' + slot;
+        if (!localNames) localNames = [];
+        localNames[slot] = nm;
+        const rhs = stack.pop() || '0';
+        if (!letBinds) letBinds = [];
+        letBinds.push('(' + nm + ' ' + rhs + ')');
+        break;
+      }
+      case T9K.STR_CONCAT: {
+        const cnt = code[pc++];
+        const base = Math.max(0, stack.length - cnt);
+        let joined = '(str';
+        for (let k = base; k < stack.length; k++) joined += ' ' + stack[k];
+        stack.length = base;
+        stack.push(joined + ')');
+        break;
+      }
+      case T9K.PICK: {
+        const cnt = code[pc++];
+        const base = Math.max(0, stack.length - cnt - 1);
+        let joined = '(pick';
+        for (let k = base; k < stack.length; k++) joined += ' ' + stack[k];
+        stack.length = base;
+        stack.push(joined + ')');
+        break;
+      }
+      default: {
+        const binSym = _DECOMP_BIN_OPS[op];
+        if (binSym !== undefined) {
+          const b = stack.pop() || '0';
+          const a = stack.pop() || '0';
+          stack.push('(' + binSym + ' ' + a + ' ' + b + ')');
+        } else {
+          const unSym = _DECOMP_UN_OPS[op];
+          if (unSym !== undefined) {
+            const a = stack.pop() || '0';
+            stack.push('(' + unSym + ' ' + a + ')');
+          } else {
+            const triSym = _DECOMP_TRI_OPS[op];
+            if (triSym !== undefined) {
+              const c = stack.pop() || '0';
+              const b = stack.pop() || '0';
+              const a = stack.pop() || '0';
+              stack.push('(' + triSym + ' ' + a + ' ' + b + ' ' + c + ')');
+            } else if (op === T9K.DIST || op === T9K.SINEWAVE) {
+              const d = stack.pop() || '0'; const c = stack.pop() || '0'; const b = stack.pop() || '0'; const a = stack.pop() || '0';
+              stack.push('(' + (op === T9K.DIST ? 'dist' : 'sineWave') + ' ' + a + ' ' + b + ' ' + c + ' ' + d + ')');
+            } else if (op === T9K.MAP) {
+              const e = stack.pop() || '0'; const d = stack.pop() || '0'; const c = stack.pop() || '0'; const b = stack.pop() || '0'; const a = stack.pop() || '0';
+              stack.push('(map ' + a + ' ' + b + ' ' + c + ' ' + d + ' ' + e + ')');
+            }
+          }
+        }
+        break;
+      }
+    }
+  }
+  const body = stack.length > 0 ? stack[stack.length - 1] : '0';
+  return letBinds !== null ? '(let* (' + letBinds.join(' ') + ') ' + body + ')' : body;
+}
+
 /**
  * Losslessly reconstructs a canonical Lisp S-expression string from T9000 flat bytecode.
  * Preserves exact variable references, time dependencies, and semantic equivalence for
@@ -970,208 +1283,10 @@ function _readUvar(code: Uint8Array, st: { pc: number }, end: number): number {
 export function decompileT9000Expr(
   code: Uint8Array,
   consts: Float64Array,
-  getStr: (idx: number) => string
+  strings: readonly string[]
 ): string {
-  const localNames: string[] = [];
-  const decompileRange = (start: number, end: number): string => {
-    const stack: string[] = [];
-    const letBinds: string[] = [];
-    const st = { pc: start };
-    while (st.pc < end) {
-      const op = code[st.pc++];
-      switch (op) {
-        case T9K.LOAD_T: stack.push('t'); break;
-        case T9K.LOAD_VAR: stack.push(getStr(_readUvar(code, st, end))); break;
-        case T9K.PUSH_CONST: stack.push(String(consts[_readUvar(code, st, end)])); break;
-        case T9K.PUSH_STR: stack.push(_quoteLispStr(getStr(_readUvar(code, st, end)))); break;
-        case T9K.PUSH_TRUE: stack.push('true'); break;
-        case T9K.PUSH_FALSE: stack.push('false'); break;
-        case T9K.PUSH_NULL: stack.push('null'); break;
-        case T9K.PUSH_UNDEF: stack.push('undefined'); break;
-        case T9K.PUSH_I8: { const u = code[st.pc++]; stack.push(String(u >= 128 ? u - 256 : u)); break; }
-        case T9K.SUPER_OR_VAR_NUM: {
-          const vn = getStr(_readUvar(code, st, end));
-          const dn = consts[_readUvar(code, st, end)];
-          stack.push(`(or ${vn} ${dn})`);
-          break;
-        }
-        case T9K.SUPER_FMA_VAR: {
-          const vn = getStr(_readUvar(code, st, end));
-          const km = consts[_readUvar(code, st, end)];
-          const ka = consts[_readUvar(code, st, end)];
-          stack.push(`(+ (* ${vn} ${km}) ${ka})`);
-          break;
-        }
-        case T9K.SUPER_FMA_OR_VAR: {
-          const vn = getStr(_readUvar(code, st, end));
-          const dn = consts[_readUvar(code, st, end)];
-          const km = consts[_readUvar(code, st, end)];
-          const ka = consts[_readUvar(code, st, end)];
-          stack.push(`(+ (* (or ${vn} ${dn}) ${km}) ${ka})`);
-          break;
-        }
-        case T9K.SUPER_FMA_T: {
-          const km = consts[_readUvar(code, st, end)];
-          const ka = consts[_readUvar(code, st, end)];
-          stack.push(`(+ (* t ${km}) ${ka})`);
-          break;
-        }
-        case T9K.SUPER_IF_EQ_VAR_K_STR: {
-          const vn = getStr(_readUvar(code, st, end));
-          const kn = consts[_readUvar(code, st, end)];
-          const sT = _quoteLispStr(getStr(_readUvar(code, st, end)));
-          const sF = _quoteLispStr(getStr(_readUvar(code, st, end)));
-          stack.push(`(if (= ${vn} ${kn}) ${sT} ${sF})`);
-          break;
-        }
-        case T9K.SUPER_IF_EQ_VAR_STR_STR: {
-          const vn = getStr(_readUvar(code, st, end));
-          const ks = _quoteLispStr(getStr(_readUvar(code, st, end)));
-          const sT = _quoteLispStr(getStr(_readUvar(code, st, end)));
-          const sF = _quoteLispStr(getStr(_readUvar(code, st, end)));
-          stack.push(`(if (= ${vn} ${ks}) ${sT} ${sF})`);
-          break;
-        }
-        case T9K.SUPER_IF_CMP_OR_VAR_K_STR: {
-          const cmp = _CMP_STR[code[st.pc++]] || '=';
-          const vn = getStr(_readUvar(code, st, end));
-          const dn = consts[_readUvar(code, st, end)];
-          const kn = consts[_readUvar(code, st, end)];
-          const sT = _quoteLispStr(getStr(_readUvar(code, st, end)));
-          const sF = _quoteLispStr(getStr(_readUvar(code, st, end)));
-          stack.push(`(if (${cmp} (or ${vn} ${dn}) ${kn}) ${sT} ${sF})`);
-          break;
-        }
-        case T9K.SUPER_FIXED_N: {
-          const d = code[st.pc++];
-          const a = stack.pop() || '0';
-          stack.push(`(fixed ${a} ${d})`);
-          break;
-        }
-        case T9K.SUPER_SIN_T_FMA:
-        case T9K.SUPER_COS_T_FMA: {
-          const fn = op === T9K.SUPER_SIN_T_FMA ? 'sin' : 'cos';
-          const kf = consts[_readUvar(code, st, end)];
-          const kp = consts[_readUvar(code, st, end)];
-          const ka = consts[_readUvar(code, st, end)];
-          const ko = consts[_readUvar(code, st, end)];
-          stack.push(`(+ (* ${ka} (${fn} (+ (* t ${kf}) ${kp}))) ${ko})`);
-          break;
-        }
-        case T9K.SUPER_VAR_EQ_K: {
-          const vn = getStr(_readUvar(code, st, end));
-          const kn = consts[_readUvar(code, st, end)];
-          stack.push(`(= ${vn} ${kn})`);
-          break;
-        }
-        case T9K.JMP_IF_FALSE: {
-          const relFalse = code[st.pc] | (code[st.pc + 1] << 8); st.pc += 2;
-          const condStr = stack.pop() || 'false';
-          const falseStart = st.pc + relFalse;
-          // Then branch ends with JMP (3 bytes) right before falseStart
-          if (falseStart >= st.pc + 3 && code[falseStart - 3] === T9K.JMP) {
-            const relEnd = code[falseStart - 2] | (code[falseStart - 1] << 8);
-            const thenStr = decompileRange(st.pc, falseStart - 3);
-            const elseEnd = Math.min(end, falseStart + relEnd);
-            const elseStr = decompileRange(falseStart, elseEnd);
-            stack.push(`(if ${condStr} ${thenStr} ${elseStr})`);
-            st.pc = elseEnd;
-          } else {
-            const thenStr = decompileRange(st.pc, Math.min(end, falseStart));
-            stack.push(`(if ${condStr} ${thenStr} undefined)`);
-            st.pc = Math.min(end, falseStart);
-          }
-          break;
-        }
-        case T9K.JMP_IF_TRUTHY_KEEP:
-        case T9K.JMP_IF_FALSY_KEEP:
-        case T9K.JMP_IF_NOT_NULLISH_KEEP: {
-          const relEnd = code[st.pc] | (code[st.pc + 1] << 8); st.pc += 2;
-          const sym = op === T9K.JMP_IF_TRUTHY_KEEP ? 'or' : op === T9K.JMP_IF_FALSY_KEEP ? 'and' : '??';
-          const lhs = stack.pop() || 'false';
-          const joinEnd = Math.min(end, st.pc + relEnd);
-          const rhs = decompileRange(st.pc, joinEnd);
-          stack.push(`(${sym} ${lhs} ${rhs})`);
-          st.pc = joinEnd;
-          break;
-        }
-        case T9K.JMP: {
-          const rel = code[st.pc] | (code[st.pc + 1] << 8);
-          st.pc += 2 + rel;
-          break;
-        }
-        case T9K.LOAD_LOCAL: {
-          const slot = code[st.pc++];
-          stack.push(localNames[slot] || `_l${slot}`);
-          break;
-        }
-        case T9K.STORE_LOCAL: {
-          const slot = code[st.pc++];
-          const nm = `_l${slot}`;
-          localNames[slot] = nm;
-          const rhs = stack.pop() || '0';
-          letBinds.push(`(${nm} ${rhs})`);
-          break;
-        }
-        case T9K.STR_CONCAT: {
-          const cnt = code[st.pc++];
-          const parts = stack.splice(Math.max(0, stack.length - cnt), cnt);
-          stack.push(`(str ${parts.join(' ')})`);
-          break;
-        }
-        case T9K.PICK: {
-          const cnt = code[st.pc++];
-          const parts = stack.splice(Math.max(0, stack.length - cnt - 1), cnt + 1);
-          stack.push(`(pick ${parts.join(' ')})`);
-          break;
-        }
-        default: {
-          const BIN_OPS: Record<number, string> = {
-            [T9K.ADD]: '+', [T9K.SUB]: '-', [T9K.MUL]: '*', [T9K.DIV]: '/',
-            [T9K.REM]: '%', [T9K.MOD]: 'mod', [T9K.POW]: 'pow',
-            [T9K.EQ]: '=', [T9K.NEQ]: '!=', [T9K.LT]: '<', [T9K.LTE]: '<=', [T9K.GT]: '>', [T9K.GTE]: '>=',
-            [T9K.BITAND]: 'bitand', [T9K.BITOR]: 'bitor', [T9K.BITXOR]: 'bitxor', [T9K.SHL]: 'shl', [T9K.SHR]: 'shr',
-            [T9K.ATAN2]: 'atan2', [T9K.MIN2]: 'min', [T9K.MAX2]: 'max', [T9K.STEP]: 'step',
-            [T9K.FIXED_DYN]: 'fixed', [T9K.TRANSLATE2]: 'translate', [T9K.SCALE2]: 'scale', [T9K.STR_CONTAINS]: 'contains',
-          };
-          const UN_OPS: Record<number, string> = {
-            [T9K.NEG]: '-', [T9K.UNARY_PLUS]: '+', [T9K.NOT]: 'not', [T9K.NUM]: 'num', [T9K.INT]: 'int', [T9K.BOOL]: 'bool',
-            [T9K.SIN]: 'sin', [T9K.COS]: 'cos', [T9K.TAN]: 'tan', [T9K.ASIN]: 'asin', [T9K.ACOS]: 'acos', [T9K.ATAN]: 'atan',
-            [T9K.SQRT]: 'sqrt', [T9K.ABS]: 'abs', [T9K.ROUND]: 'round', [T9K.FLOOR]: 'floor', [T9K.CEIL]: 'ceil',
-            [T9K.EXP]: 'exp', [T9K.LOG]: 'log', [T9K.LOG10]: 'log10', [T9K.RAD]: 'rad', [T9K.DEG]: 'deg',
-            [T9K.TRANSLATE1]: 'translate', [T9K.ROTATE1]: 'rotate', [T9K.SCALE1]: 'scale',
-            [T9K.STR_LEN]: 'len', [T9K.STR_UPPER]: 'upper', [T9K.STR_LOWER]: 'lower',
-            [T9K.STR_FMT_INT]: 'fmt-int', [T9K.STR_HEX]: 'hex',
-          };
-          const TRI_OPS: Record<number, string> = {
-            [T9K.CLAMP]: 'clamp', [T9K.LERP]: 'lerp', [T9K.SMOOTHSTEP]: 'smoothstep', [T9K.SPRING]: 'spring', [T9K.ROTATE3]: 'rotate',
-          };
-          if (BIN_OPS[op]) {
-            const b = stack.pop() || '0';
-            const a = stack.pop() || '0';
-            stack.push(`(${BIN_OPS[op]} ${a} ${b})`);
-          } else if (UN_OPS[op]) {
-            const a = stack.pop() || '0';
-            stack.push(`(${UN_OPS[op]} ${a})`);
-          } else if (TRI_OPS[op]) {
-            const c = stack.pop() || '0';
-            const b = stack.pop() || '0';
-            const a = stack.pop() || '0';
-            stack.push(`(${TRI_OPS[op]} ${a} ${b} ${c})`);
-          } else if (op === T9K.DIST || op === T9K.SINEWAVE) {
-            const d = stack.pop() || '0'; const c = stack.pop() || '0'; const b = stack.pop() || '0'; const a = stack.pop() || '0';
-            stack.push(`(${op === T9K.DIST ? 'dist' : 'sineWave'} ${a} ${b} ${c} ${d})`);
-          } else if (op === T9K.MAP) {
-            const e = stack.pop() || '0'; const d = stack.pop() || '0'; const c = stack.pop() || '0'; const b = stack.pop() || '0'; const a = stack.pop() || '0';
-            stack.push(`(map ${a} ${b} ${c} ${d} ${e})`);
-          }
-          break;
-        }
-      }
-    }
-    const body = stack.length > 0 ? stack[stack.length - 1] : '0';
-    return letBinds.length > 0 ? `(let* (${letBinds.join(' ')}) ${body})` : body;
-  };
-  return decompileRange(0, code.length);
+  const len = code.length;
+  if (len === 0) return '0';
+  return _decompileRange(code, 0, len, consts, strings, null);
 }
 

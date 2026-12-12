@@ -47,6 +47,151 @@ import { StringTableReader, hydrateVectorDictionaryToSvg, isAstBytecode } from '
 import { decodeBinaryExtValue, readUVarint } from './astbBinaryExt';
 import { decompileT9000Expr } from './t9000ExprCompiler';
 
+function applySceneExt(scene: BytecodeCompiledScene, extKey: string, parsed: any): void {
+  if (extKey === 'vars' && parsed && typeof parsed === 'object') {
+    const hydratedVars: Record<string, any> = {};
+    const keys = Object.keys(parsed);
+    for (let i = 0; i < keys.length; i++) {
+      const vk = keys[i];
+      const vv = parsed[vk];
+      if (vv && typeof vv === 'object') {
+        const vo = vv as Record<string, any>;
+        const isNum = typeof vo.value === 'number';
+        const hasMin = typeof vo.min === 'number';
+        const hasMax = typeof vo.max === 'number';
+        const hasStep = typeof vo.step === 'number';
+        const entry: Record<string, any> = {
+          name: vo.name || vk,
+          value: vo.value,
+          defaultValue: vo.defaultValue !== undefined ? vo.defaultValue : vo.value,
+          min: hasMin ? vo.min : (isNum ? 0 : undefined),
+          max: hasMax ? vo.max : (isNum ? 100 : undefined),
+          step: hasStep ? vo.step : (isNum ? 1 : undefined),
+          hasMin,
+          hasMax,
+          hasStep,
+          hasExplicitBounds: hasMin && hasMax,
+          label: vo.label || vk,
+        };
+        if (vo.unit) entry.unit = vo.unit;
+        hydratedVars[vk] = entry;
+      } else {
+        hydratedVars[vk] = vv;
+      }
+    }
+    scene.vars = hydratedVars;
+  } else if (extKey === 'uiControls' && Array.isArray(parsed)) {
+    scene.uiControls = parsed;
+  } else if (extKey === 'inputs' && Array.isArray(parsed)) {
+    scene.inputs = parsed;
+    scene.uiControls = parsed;
+  } else if (extKey === 'gestures' && Array.isArray(parsed)) scene.gestures = parsed;
+  else if (extKey === 'bindInputs' && Array.isArray(parsed)) scene.bindInputs = parsed;
+  else if (extKey === 'physics') scene.physics = parsed;
+  else if (extKey === 'emitters' && Array.isArray(parsed)) scene.emitters = parsed;
+  else if (extKey === 'stateMachines' && Array.isArray(parsed)) scene.stateMachines = parsed;
+  else if (extKey === 'controls' && parsed && typeof parsed === 'object') scene.controls = parsed;
+  else if (extKey === 'skills' && Array.isArray(parsed)) scene.skills = parsed;
+  else if (extKey === 'definedSkills' && (typeof parsed === 'string' || Array.isArray(parsed))) scene.definedSkills = parsed;
+  else if (extKey === 'cameraStops' && Array.isArray(parsed)) scene.cameraStops = parsed;
+  else if (extKey === 'quests') scene.quests = parsed;
+  else if (extKey === 'bootSound') scene.bootSound = String(parsed);
+  else if (extKey === 'interactiveDisabled') scene.interactiveDisabled = Boolean(parsed);
+  else if (extKey === 'actors' && Array.isArray(parsed)) scene.actors = parsed;
+  else if (extKey === 'staticElements' && Array.isArray(parsed)) scene.staticElements = parsed;
+  else if (extKey === 'entityPools' && Array.isArray(parsed)) scene.entityPools = parsed;
+  else if (extKey === 'collisions' && Array.isArray(parsed)) scene.collisions = parsed;
+  else if (extKey === 'grids' && Array.isArray(parsed)) scene.grids = parsed;
+  else if (extKey === 'clipTimelines' && Array.isArray(parsed)) scene.clipTimelines = parsed;
+  else if (extKey === 'crosswords' && Array.isArray(parsed)) scene.crosswords = parsed;
+  else if (extKey === 'matchBoards' && Array.isArray(parsed)) scene.matchBoards = parsed;
+  else if (extKey === 'circuitLabs' && Array.isArray(parsed)) scene.circuitLabs = parsed;
+  else if (extKey === 'brickBuilders' && Array.isArray(parsed)) scene.brickBuilders = parsed;
+  else if (extKey === 'assessment' && parsed && typeof parsed === 'object') scene.assessment = parsed;
+  else if (extKey === 'checkpointMeta' && Array.isArray(parsed)) {
+    for (let i = 0; i < parsed.length; i++) {
+      const m = parsed[i];
+      if (!m || typeof m.index !== 'number') continue;
+      const targetCp = scene.checkpoints[m.index];
+      if (!targetCp) continue;
+      if (typeof m.rewindTo === 'number') targetCp.rewindTo = m.rewindTo;
+      if (m.required === true) targetCp.required = true;
+      if (m.autoRewind === true) targetCp.autoRewind = true;
+      if (m.topic) targetCp.topic = String(m.topic);
+      if (typeof m.timeout === 'number') targetCp.timeout = m.timeout;
+    }
+  }
+}
+
+function decodeExprTable(
+  bytes: Uint8Array,
+  view: DataView,
+  offset: number,
+  endOff: number,
+  strTable: StringTableReader,
+  pendingObjs: any[],
+  pendingKeys: string[],
+  pendingSlots: number[],
+  scene: BytecodeCompiledScene
+): void {
+  const st = { pos: offset };
+  const constCount = readUVarint(bytes, st, endOff);
+  const consts = new Float64Array(constCount);
+  for (let i = 0; i < constCount && st.pos < endOff; i++) {
+    const ct = bytes[st.pos++];
+    if (ct === 0 && st.pos + 2 <= endOff) {
+      consts[i] = view.getInt16(st.pos, true); st.pos += 2;
+    } else if (ct === 1 && st.pos + 4 <= endOff) {
+      consts[i] = view.getFloat32(st.pos, true); st.pos += 4;
+    } else if (st.pos + 8 <= endOff) {
+      consts[i] = view.getFloat64(st.pos, true); st.pos += 8;
+    }
+  }
+  const exprCount = readUVarint(bytes, st, endOff);
+  const codes: Uint8Array[] = new Array(exprCount);
+  for (let i = 0; i < exprCount && st.pos < endOff; i++) {
+    const codeLen = readUVarint(bytes, st, endOff);
+    if (st.pos + codeLen > endOff) break;
+    codes[i] = bytes.subarray(st.pos, st.pos + codeLen);
+    st.pos += codeLen;
+  }
+  const decompiledCache: Array<string | undefined> = new Array(exprCount);
+  const map = new Map<string, Uint8Array>();
+  const rawStrings = strTable.rawArray();
+  const nRefs = pendingSlots.length;
+  for (let i = 0; i < nRefs; i++) {
+    const slot = pendingSlots[i];
+    if (slot >= 0 && slot < exprCount) {
+      const code = codes[slot];
+      if (code) {
+        let s = decompiledCache[slot];
+        if (s === undefined) {
+          s = decompileT9000Expr(code, consts, rawStrings);
+          decompiledCache[slot] = s;
+          map.set(s, code);
+        }
+        pendingObjs[i][pendingKeys[i]] = s;
+      }
+    }
+  }
+  (scene as any)._t9000Exprs = { consts, strs: strTable, codes, map };
+}
+
+function decodeSceneExtPayload(
+  bytes: Uint8Array,
+  view: DataView,
+  offset: number,
+  endOff: number,
+  strTable: StringTableReader
+): { ok: boolean; value: any } {
+  const st = { pos: offset };
+  try {
+    return { ok: true, value: decodeBinaryExtValue(bytes, view, st, endOff, strTable) };
+  } catch {
+    return { ok: false, value: undefined };
+  }
+}
+
 /**
  * Deserializes a binary .astb buffer into a full, executable AST Scene Object.
  * Operates in < 0.2 ms with single zero-copy pass.
@@ -72,6 +217,7 @@ export function decompileBytecodeToScene(buffer: ArrayBuffer | Uint8Array): Byte
 
   const strTableBytes = bytes.subarray(16, 16 + strByteLen);
   const strTable = new StringTableReader(strTableBytes, strCount);
+  const rawStrs = strTable.rawArray();
 
   let offset = 16 + strByteLen;
   const len = bytes.length;
@@ -97,13 +243,17 @@ export function decompileBytecodeToScene(buffer: ArrayBuffer | Uint8Array): Byte
     inputs: [],
   };
 
-  const pendingExprRefs: Array<{ obj: any; key: string; slot: number }> = [];
+  const pendingObjs: any[] = [];
+  const pendingKeys: string[] = [];
+  const pendingSlots: number[] = [];
   const getExprRef = (idx: number, obj: any, key: string): string => {
     if (idx & 0x8000) {
-      pendingExprRefs.push({ obj, key, slot: idx & 0x7fff });
+      pendingObjs.push(obj);
+      pendingKeys.push(key);
+      pendingSlots.push(idx & 0x7fff);
       return '';
     }
-    return strTable.get(idx);
+    return rawStrs[idx] || '';
   };
 
   while (offset < len) {
@@ -136,9 +286,11 @@ export function decompileBytecodeToScene(buffer: ArrayBuffer | Uint8Array): Byte
         const fov = view.getFloat32(offset, true); offset += 4;
         const camObj: any = { distance: dist, pitch, yaw: 0, fov };
         if (yawIdx & 0x8000) {
-          pendingExprRefs.push({ obj: camObj, key: 'yaw', slot: yawIdx & 0x7fff });
+          pendingObjs.push(camObj);
+          pendingKeys.push('yaw');
+          pendingSlots.push(yawIdx & 0x7fff);
         } else {
-          const yawStr = strTable.get(yawIdx);
+          const yawStr = rawStrs[yawIdx] || '';
           const yawTrim = yawStr.trim();
           camObj.yaw = yawTrim === '' ? 0 : (/^-?\d+(?:\.\d+)?$/.test(yawTrim) ? Number(yawTrim) : yawStr);
         }
@@ -316,20 +468,24 @@ export function decompileBytecodeToScene(buffer: ArrayBuffer | Uint8Array): Byte
 
         if (target === ':camera' && attr === 'pitch') {
           const camObj: any = { ...(scene.camera || { distance: 500, pitch: 20, yaw: 0, fov: 60 }), pitch: expr };
-          if (isT9kExpr) pendingExprRefs.push({ obj: camObj, key: 'pitch', slot: exprIdx & 0x7fff });
+          if (isT9kExpr) {
+            pendingObjs.push(camObj);
+            pendingKeys.push('pitch');
+            pendingSlots.push(exprIdx & 0x7fff);
+          }
           scene.camera = camObj;
           scene.has3D = true;
         } else if (target === ':camera' && attr === 'camera') {
-          try {
-            const camData = expr.startsWith('{') ? JSON.parse(expr) : null;
+          if (expr.startsWith('{')) {
+            const camData = JSON.parse(expr);
             if (camData) {
               scene.camera = { ...(scene.camera || { distance: 500, pitch: 20, yaw: 0, fov: 60 }), ...camData };
             }
-            scene.has3D = true;
-          } catch {}
+          }
+          scene.has3D = true;
         } else if (attr === ':3d-node' || attr === '3d-node') {
           if (expr.startsWith('{')) {
-            try { scene.bindings.push({ type: '3d-node', target, ...JSON.parse(expr) }); } catch {}
+            scene.bindings.push({ type: '3d-node', target, ...JSON.parse(expr) });
           } else {
             const p = expr.split('|');
             scene.bindings.push({
@@ -345,7 +501,7 @@ export function decompileBytecodeToScene(buffer: ArrayBuffer | Uint8Array): Byte
           }
         } else if (attr === ':3d-ring' || attr === '3d-ring') {
           if (expr.startsWith('{')) {
-            try { scene.bindings.push({ type: '3d-ring', target, ...JSON.parse(expr) }); } catch {}
+            scene.bindings.push({ type: '3d-ring', target, ...JSON.parse(expr) });
           } else {
             const p = expr.split('|');
             scene.bindings.push({
@@ -364,7 +520,7 @@ export function decompileBytecodeToScene(buffer: ArrayBuffer | Uint8Array): Byte
           }
         } else if (attr === ':3d-line' || attr === '3d-line') {
           if (expr.startsWith('{')) {
-            try { scene.bindings.push({ type: '3d-line', target, ...JSON.parse(expr) }); } catch {}
+            scene.bindings.push({ type: '3d-line', target, ...JSON.parse(expr) });
           } else {
             const p = expr.split('|');
             scene.bindings.push({
@@ -383,7 +539,7 @@ export function decompileBytecodeToScene(buffer: ArrayBuffer | Uint8Array): Byte
           }
         } else if (attr === ':3d-polygon' || attr === '3d-polygon') {
           if (expr.startsWith('{')) {
-            try { scene.bindings.push({ type: '3d-polygon', target, ...JSON.parse(expr) }); } catch {}
+            scene.bindings.push({ type: '3d-polygon', target, ...JSON.parse(expr) });
           } else {
             const p = expr.split('|');
             scene.bindings.push({
@@ -396,7 +552,11 @@ export function decompileBytecodeToScene(buffer: ArrayBuffer | Uint8Array): Byte
           }
         } else {
           const bnd: any = { type: '2d-attr', target, attr, expr };
-          if (isT9kExpr) pendingExprRefs.push({ obj: bnd, key: 'expr', slot: exprIdx & 0x7fff });
+          if (isT9kExpr) {
+            pendingObjs.push(bnd);
+            pendingKeys.push('expr');
+            pendingSlots.push(exprIdx & 0x7fff);
+          }
           scene.bindings.push(bnd);
         }
         break;
@@ -421,9 +581,11 @@ export function decompileBytecodeToScene(buffer: ArrayBuffer | Uint8Array): Byte
         bnd.expr = getExprRef(exprIdx, bnd, 'expr');
         if (whenIdx & 0x8000) {
           bnd.when = '';
-          pendingExprRefs.push({ obj: bnd, key: 'when', slot: whenIdx & 0x7fff });
+          pendingObjs.push(bnd);
+          pendingKeys.push('when');
+          pendingSlots.push(whenIdx & 0x7fff);
         } else {
-          const when = strTable.get(whenIdx);
+          const when = rawStrs[whenIdx] || '';
           if (when) {
             if (when.startsWith('@enter:')) bnd.onEnter = when.slice(7);
             else bnd.when = when;
@@ -731,136 +893,27 @@ export function decompileBytecodeToScene(buffer: ArrayBuffer | Uint8Array): Byte
         scene.computed.push(compObj);
         break;
       }
-      case OP_SCENE_EXT:
+      case OP_SCENE_EXT: {
+        const extKey = rawStrs[view.getUint16(offset, true)] || ''; offset += 2;
+        const extJson = rawStrs[view.getUint16(offset, true)] || ''; offset += 2;
+        try {
+          applySceneExt(scene, extKey, JSON.parse(extJson));
+        } catch {}
+        break;
+      }
       case OP_SCENE_EXT_BIN: {
-        let extKey: string;
-        let parsed: any;
-        let hasParsed = false;
-        if (op === OP_SCENE_EXT) {
-          extKey = strTable.get(view.getUint16(offset, true)); offset += 2;
-          const extJson = strTable.get(view.getUint16(offset, true)); offset += 2;
-          try { parsed = JSON.parse(extJson); hasParsed = true; } catch {}
-        } else {
-          const payloadLen = view.getUint32(offset, true); offset += 4;
-          const endOff = Math.min(len, offset + payloadLen);
-          extKey = strTable.get(view.getUint16(offset, true)); offset += 2;
-          const st = { pos: offset };
-          try { parsed = decodeBinaryExtValue(bytes, view, st, endOff, strTable); hasParsed = true; } catch {}
-          offset = endOff;
-        }
-        if (hasParsed) {
-          if (extKey === 'vars' && parsed && typeof parsed === 'object') {
-            const hydratedVars: Record<string, any> = {};
-            for (const [vk, vv] of Object.entries(parsed)) {
-              if (vv && typeof vv === 'object') {
-                const vo = vv as Record<string, any>;
-                const isNum = typeof vo.value === 'number';
-                const hasMin = typeof vo.min === 'number';
-                const hasMax = typeof vo.max === 'number';
-                const hasStep = typeof vo.step === 'number';
-                hydratedVars[vk] = {
-                  name: vo.name || vk,
-                  value: vo.value,
-                  defaultValue: vo.defaultValue !== undefined ? vo.defaultValue : vo.value,
-                  min: hasMin ? vo.min : (isNum ? 0 : undefined),
-                  max: hasMax ? vo.max : (isNum ? 100 : undefined),
-                  step: hasStep ? vo.step : (isNum ? 1 : undefined),
-                  hasMin,
-                  hasMax,
-                  hasStep,
-                  hasExplicitBounds: hasMin && hasMax,
-                  label: vo.label || vk,
-                  ...(vo.unit ? { unit: vo.unit } : {}),
-                };
-              } else {
-                hydratedVars[vk] = vv;
-              }
-            }
-            scene.vars = hydratedVars;
-          } else if (extKey === 'uiControls' && Array.isArray(parsed)) {
-            scene.uiControls = parsed;
-          } else if (extKey === 'inputs' && Array.isArray(parsed)) {
-            scene.inputs = parsed;
-            scene.uiControls = parsed;
-          } else if (extKey === 'gestures' && Array.isArray(parsed)) scene.gestures = parsed;
-          else if (extKey === 'bindInputs' && Array.isArray(parsed)) scene.bindInputs = parsed;
-          else if (extKey === 'physics') scene.physics = parsed;
-          else if (extKey === 'emitters' && Array.isArray(parsed)) scene.emitters = parsed;
-          else if (extKey === 'stateMachines' && Array.isArray(parsed)) scene.stateMachines = parsed;
-          else if (extKey === 'controls' && parsed && typeof parsed === 'object') scene.controls = parsed;
-          else if (extKey === 'skills' && Array.isArray(parsed)) scene.skills = parsed;
-          else if (extKey === 'definedSkills' && (typeof parsed === 'string' || Array.isArray(parsed))) scene.definedSkills = parsed;
-          else if (extKey === 'cameraStops' && Array.isArray(parsed)) scene.cameraStops = parsed;
-          else if (extKey === 'quests') scene.quests = parsed;
-          else if (extKey === 'bootSound') scene.bootSound = String(parsed);
-          else if (extKey === 'interactiveDisabled') scene.interactiveDisabled = Boolean(parsed);
-          else if (extKey === 'actors' && Array.isArray(parsed)) scene.actors = parsed;
-          else if (extKey === 'staticElements' && Array.isArray(parsed)) scene.staticElements = parsed;
-          else if (extKey === 'entityPools' && Array.isArray(parsed)) scene.entityPools = parsed;
-          else if (extKey === 'collisions' && Array.isArray(parsed)) scene.collisions = parsed;
-          else if (extKey === 'grids' && Array.isArray(parsed)) scene.grids = parsed;
-          else if (extKey === 'clipTimelines' && Array.isArray(parsed)) scene.clipTimelines = parsed;
-          else if (extKey === 'crosswords' && Array.isArray(parsed)) scene.crosswords = parsed;
-          else if (extKey === 'matchBoards' && Array.isArray(parsed)) scene.matchBoards = parsed;
-          else if (extKey === 'circuitLabs' && Array.isArray(parsed)) scene.circuitLabs = parsed;
-          else if (extKey === 'brickBuilders' && Array.isArray(parsed)) scene.brickBuilders = parsed;
-          else if (extKey === 'assessment' && parsed && typeof parsed === 'object') scene.assessment = parsed;
-          else if (extKey === 'checkpointMeta' && Array.isArray(parsed)) {
-            for (const m of parsed) {
-              if (!m || typeof m.index !== 'number') continue;
-              const targetCp = scene.checkpoints[m.index];
-              if (!targetCp) continue;
-              if (typeof m.rewindTo === 'number') targetCp.rewindTo = m.rewindTo;
-              if (m.required === true) targetCp.required = true;
-              if (m.autoRewind === true) targetCp.autoRewind = true;
-              if (m.topic) targetCp.topic = String(m.topic);
-              if (typeof m.timeout === 'number') targetCp.timeout = m.timeout;
-            }
-          }
-        }
+        const payloadLen = view.getUint32(offset, true); offset += 4;
+        const endOff = Math.min(len, offset + payloadLen);
+        const extKey = rawStrs[view.getUint16(offset, true)] || ''; offset += 2;
+        const res = decodeSceneExtPayload(bytes, view, offset, endOff, strTable);
+        if (res.ok) applySceneExt(scene, extKey, res.value);
+        offset = endOff;
         break;
       }
       case OP_EXPR_TABLE: {
         const payloadLen = view.getUint32(offset, true); offset += 4;
         const endOff = Math.min(len, offset + payloadLen);
-        const st = { pos: offset };
-        const constCount = readUVarint(bytes, st, endOff);
-        const consts = new Float64Array(constCount);
-        for (let i = 0; i < constCount && st.pos < endOff; i++) {
-          const ct = bytes[st.pos++];
-          if (ct === 0 && st.pos + 2 <= endOff) {
-            consts[i] = view.getInt16(st.pos, true); st.pos += 2;
-          } else if (ct === 1 && st.pos + 4 <= endOff) {
-            consts[i] = view.getFloat32(st.pos, true); st.pos += 4;
-          } else if (st.pos + 8 <= endOff) {
-            consts[i] = view.getFloat64(st.pos, true); st.pos += 8;
-          }
-        }
-        const exprCount = readUVarint(bytes, st, endOff);
-        const codes: Uint8Array[] = new Array(exprCount);
-        for (let i = 0; i < exprCount && st.pos < endOff; i++) {
-          const codeLen = readUVarint(bytes, st, endOff);
-          if (st.pos + codeLen > endOff) break;
-          codes[i] = bytes.subarray(st.pos, st.pos + codeLen);
-          st.pos += codeLen;
-        }
-        const decompiledCache: Array<string | undefined> = new Array(exprCount);
-        const map = new Map<string, Uint8Array>();
-        const getStrFn = (idx: number) => strTable.get(idx);
-        for (let i = 0; i < pendingExprRefs.length; i++) {
-          const ref = pendingExprRefs[i];
-          const slot = ref.slot;
-          if (slot >= 0 && slot < exprCount && codes[slot]) {
-            let s = decompiledCache[slot];
-            if (s === undefined) {
-              s = decompileT9000Expr(codes[slot], consts, getStrFn);
-              decompiledCache[slot] = s;
-              map.set(s, codes[slot]);
-            }
-            ref.obj[ref.key] = s;
-          }
-        }
-        (scene as any)._t9000Exprs = { consts, strs: strTable, codes, map };
+        decodeExprTable(bytes, view, offset, endOff, strTable, pendingObjs, pendingKeys, pendingSlots, scene);
         offset = endOff;
         break;
       }

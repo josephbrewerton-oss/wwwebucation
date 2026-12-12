@@ -269,22 +269,42 @@ export class StringTableBuilder {
  * Reads a serialized String Table from an ArrayBuffer.
  */
 export class StringTableReader {
-  private strings: string[] = [];
+  private strings: string[];
 
   constructor(buffer: Uint8Array, count: number) {
+    const strings = new Array<string>(count);
     const view = new DataView(buffer.buffer, buffer.byteOffset, buffer.byteLength);
+    const bufLen = buffer.byteLength;
     let offset = 0;
-    for (let i = 0; i < count && offset < buffer.byteLength; i++) {
+    for (let i = 0; i < count && offset < bufLen; i++) {
       const len = view.getUint16(offset, true);
       offset += 2;
-      const strBytes = buffer.subarray(offset, offset + len);
-      this.strings.push(textDecoder.decode(strBytes));
+      if (len === 0) {
+        strings[i] = '';
+      } else if (len <= 48 && offset + len <= bufLen) {
+        let s = '';
+        let ascii = true;
+        const end = offset + len;
+        for (let k = offset; k < end; k++) {
+          const b = buffer[k];
+          if (b >= 0x80) { ascii = false; break; }
+          s += String.fromCharCode(b);
+        }
+        strings[i] = ascii ? s : textDecoder.decode(buffer.subarray(offset, end));
+      } else {
+        strings[i] = textDecoder.decode(buffer.subarray(offset, offset + len));
+      }
       offset += len;
     }
+    this.strings = strings;
   }
 
   get(idx: number): string {
     return this.strings[idx] || '';
+  }
+
+  rawArray(): readonly string[] {
+    return this.strings;
   }
 }
 

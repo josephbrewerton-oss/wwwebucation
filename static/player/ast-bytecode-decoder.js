@@ -105,8 +105,13 @@
   };
 
   function _quoteLispStr(s) {
+    if (s.indexOf("'") === -1 && s.indexOf('\\') === -1 && s.indexOf('\n') === -1 && s.indexOf('\t') === -1) {
+      return "'" + s + "'";
+    }
     return "'" + s.replace(/\\/g, '\\\\').replace(/'/g, "\\'").replace(/\n/g, '\\n').replace(/\t/g, '\\t') + "'";
   }
+
+  const _T9K_DEC_ST = { pc: 0 };
 
   function _readT9kUvar(code, st, end) {
     let b = code[st.pc++];
@@ -122,187 +127,230 @@
     return res >>> 0;
   }
 
-  function _decompileT9000Expr(code, consts, strings) {
-    const localNames = [];
-    const decompileRange = (start, end) => {
-      const stack = [];
-      const letBinds = [];
-      const st = { pc: start };
-      while (st.pc < end) {
-        const op = code[st.pc++];
-        switch (op) {
-          case 0x01: stack.push('t'); break;
-          case 0x02: stack.push(strings[_readT9kUvar(code, st, end)] || ''); break;
-          case 0x03: stack.push(String(consts[_readT9kUvar(code, st, end)])); break;
-          case 0x04: stack.push(_quoteLispStr(strings[_readT9kUvar(code, st, end)] || '')); break;
-          case 0x05: stack.push('true'); break;
-          case 0x06: stack.push('false'); break;
-          case 0x07: stack.push('null'); break;
-          case 0x08: stack.push('undefined'); break;
-          case 0x09: { const u = code[st.pc++]; stack.push(String(u >= 128 ? u - 256 : u)); break; }
-          case 0x10: {
-            const vn = strings[_readT9kUvar(code, st, end)] || '';
-            const dn = consts[_readT9kUvar(code, st, end)];
-            stack.push('(or ' + vn + ' ' + dn + ')');
-            break;
+  function _decompileT9000Range(code, start, end, consts, strings, localNames) {
+    const stack = [];
+    let letBinds = null;
+    let pc = start;
+    while (pc < end) {
+      const op = code[pc++];
+      switch (op) {
+        case 0x01: stack.push('t'); break;
+        case 0x02: {
+          let b = code[pc++];
+          if (b >= 0x80) { _T9K_DEC_ST.pc = pc - 1; b = _readT9kUvar(code, _T9K_DEC_ST, end); pc = _T9K_DEC_ST.pc; }
+          stack.push(strings[b] || '');
+          break;
+        }
+        case 0x03: {
+          let b = code[pc++];
+          if (b >= 0x80) { _T9K_DEC_ST.pc = pc - 1; b = _readT9kUvar(code, _T9K_DEC_ST, end); pc = _T9K_DEC_ST.pc; }
+          stack.push(String(consts[b]));
+          break;
+        }
+        case 0x04: {
+          let b = code[pc++];
+          if (b >= 0x80) { _T9K_DEC_ST.pc = pc - 1; b = _readT9kUvar(code, _T9K_DEC_ST, end); pc = _T9K_DEC_ST.pc; }
+          stack.push(_quoteLispStr(strings[b] || ''));
+          break;
+        }
+        case 0x05: stack.push('true'); break;
+        case 0x06: stack.push('false'); break;
+        case 0x07: stack.push('null'); break;
+        case 0x08: stack.push('undefined'); break;
+        case 0x09: { const u = code[pc++]; stack.push(String(u >= 128 ? u - 256 : u)); break; }
+        case 0x10: {
+          _T9K_DEC_ST.pc = pc;
+          const vn = strings[_readT9kUvar(code, _T9K_DEC_ST, end)] || '';
+          const dn = consts[_readT9kUvar(code, _T9K_DEC_ST, end)];
+          pc = _T9K_DEC_ST.pc;
+          stack.push('(or ' + vn + ' ' + dn + ')');
+          break;
+        }
+        case 0x11: {
+          _T9K_DEC_ST.pc = pc;
+          const vn = strings[_readT9kUvar(code, _T9K_DEC_ST, end)] || '';
+          const km = consts[_readT9kUvar(code, _T9K_DEC_ST, end)];
+          const ka = consts[_readT9kUvar(code, _T9K_DEC_ST, end)];
+          pc = _T9K_DEC_ST.pc;
+          stack.push('(+ (* ' + vn + ' ' + km + ') ' + ka + ')');
+          break;
+        }
+        case 0x12: {
+          _T9K_DEC_ST.pc = pc;
+          const vn = strings[_readT9kUvar(code, _T9K_DEC_ST, end)] || '';
+          const dn = consts[_readT9kUvar(code, _T9K_DEC_ST, end)];
+          const km = consts[_readT9kUvar(code, _T9K_DEC_ST, end)];
+          const ka = consts[_readT9kUvar(code, _T9K_DEC_ST, end)];
+          pc = _T9K_DEC_ST.pc;
+          stack.push('(+ (* (or ' + vn + ' ' + dn + ') ' + km + ') ' + ka + ')');
+          break;
+        }
+        case 0x13: {
+          _T9K_DEC_ST.pc = pc;
+          const km = consts[_readT9kUvar(code, _T9K_DEC_ST, end)];
+          const ka = consts[_readT9kUvar(code, _T9K_DEC_ST, end)];
+          pc = _T9K_DEC_ST.pc;
+          stack.push('(+ (* t ' + km + ') ' + ka + ')');
+          break;
+        }
+        case 0x14: {
+          _T9K_DEC_ST.pc = pc;
+          const vn = strings[_readT9kUvar(code, _T9K_DEC_ST, end)] || '';
+          const kn = consts[_readT9kUvar(code, _T9K_DEC_ST, end)];
+          const sT = _quoteLispStr(strings[_readT9kUvar(code, _T9K_DEC_ST, end)] || '');
+          const sF = _quoteLispStr(strings[_readT9kUvar(code, _T9K_DEC_ST, end)] || '');
+          pc = _T9K_DEC_ST.pc;
+          stack.push('(if (= ' + vn + ' ' + kn + ') ' + sT + ' ' + sF + ')');
+          break;
+        }
+        case 0x1a: {
+          _T9K_DEC_ST.pc = pc;
+          const vn = strings[_readT9kUvar(code, _T9K_DEC_ST, end)] || '';
+          const ks = _quoteLispStr(strings[_readT9kUvar(code, _T9K_DEC_ST, end)] || '');
+          const sT = _quoteLispStr(strings[_readT9kUvar(code, _T9K_DEC_ST, end)] || '');
+          const sF = _quoteLispStr(strings[_readT9kUvar(code, _T9K_DEC_ST, end)] || '');
+          pc = _T9K_DEC_ST.pc;
+          stack.push('(if (= ' + vn + ' ' + ks + ') ' + sT + ' ' + sF + ')');
+          break;
+        }
+        case 0x15: {
+          const cmp = _T9K_CMP_STR[code[pc++]] || '=';
+          _T9K_DEC_ST.pc = pc;
+          const vn = strings[_readT9kUvar(code, _T9K_DEC_ST, end)] || '';
+          const dn = consts[_readT9kUvar(code, _T9K_DEC_ST, end)];
+          const kn = consts[_readT9kUvar(code, _T9K_DEC_ST, end)];
+          const sT = _quoteLispStr(strings[_readT9kUvar(code, _T9K_DEC_ST, end)] || '');
+          const sF = _quoteLispStr(strings[_readT9kUvar(code, _T9K_DEC_ST, end)] || '');
+          pc = _T9K_DEC_ST.pc;
+          stack.push('(if (' + cmp + ' (or ' + vn + ' ' + dn + ') ' + kn + ') ' + sT + ' ' + sF + ')');
+          break;
+        }
+        case 0x16: {
+          const d = code[pc++];
+          const a = stack.pop() || '0';
+          stack.push('(fixed ' + a + ' ' + d + ')');
+          break;
+        }
+        case 0x17:
+        case 0x18: {
+          const fn = op === 0x17 ? 'sin' : 'cos';
+          _T9K_DEC_ST.pc = pc;
+          const kf = consts[_readT9kUvar(code, _T9K_DEC_ST, end)];
+          const kp = consts[_readT9kUvar(code, _T9K_DEC_ST, end)];
+          const ka = consts[_readT9kUvar(code, _T9K_DEC_ST, end)];
+          const ko = consts[_readT9kUvar(code, _T9K_DEC_ST, end)];
+          pc = _T9K_DEC_ST.pc;
+          stack.push('(+ (* ' + ka + ' (' + fn + ' (+ (* t ' + kf + ') ' + kp + '))) ' + ko + ')');
+          break;
+        }
+        case 0x19: {
+          _T9K_DEC_ST.pc = pc;
+          const vn = strings[_readT9kUvar(code, _T9K_DEC_ST, end)] || '';
+          const kn = consts[_readT9kUvar(code, _T9K_DEC_ST, end)];
+          pc = _T9K_DEC_ST.pc;
+          stack.push('(= ' + vn + ' ' + kn + ')');
+          break;
+        }
+        case 0x40: {
+          const relFalse = code[pc] | (code[pc + 1] << 8); pc += 2;
+          const condStr = stack.pop() || 'false';
+          const falseStart = pc + relFalse;
+          if (falseStart >= pc + 3 && code[falseStart - 3] === 0x41) {
+            const relEnd = code[falseStart - 2] | (code[falseStart - 1] << 8);
+            const thenStr = _decompileT9000Range(code, pc, falseStart - 3, consts, strings, localNames);
+            const elseEnd = Math.min(end, falseStart + relEnd);
+            const elseStr = _decompileT9000Range(code, falseStart, elseEnd, consts, strings, localNames);
+            stack.push('(if ' + condStr + ' ' + thenStr + ' ' + elseStr + ')');
+            pc = elseEnd;
+          } else {
+            const thenEnd = Math.min(end, falseStart);
+            const thenStr = _decompileT9000Range(code, pc, thenEnd, consts, strings, localNames);
+            stack.push('(if ' + condStr + ' ' + thenStr + ' undefined)');
+            pc = thenEnd;
           }
-          case 0x11: {
-            const vn = strings[_readT9kUvar(code, st, end)] || '';
-            const km = consts[_readT9kUvar(code, st, end)];
-            const ka = consts[_readT9kUvar(code, st, end)];
-            stack.push('(+ (* ' + vn + ' ' + km + ') ' + ka + ')');
-            break;
-          }
-          case 0x12: {
-            const vn = strings[_readT9kUvar(code, st, end)] || '';
-            const dn = consts[_readT9kUvar(code, st, end)];
-            const km = consts[_readT9kUvar(code, st, end)];
-            const ka = consts[_readT9kUvar(code, st, end)];
-            stack.push('(+ (* (or ' + vn + ' ' + dn + ') ' + km + ') ' + ka + ')');
-            break;
-          }
-          case 0x13: {
-            const km = consts[_readT9kUvar(code, st, end)];
-            const ka = consts[_readT9kUvar(code, st, end)];
-            stack.push('(+ (* t ' + km + ') ' + ka + ')');
-            break;
-          }
-          case 0x14: {
-            const vn = strings[_readT9kUvar(code, st, end)] || '';
-            const kn = consts[_readT9kUvar(code, st, end)];
-            const sT = _quoteLispStr(strings[_readT9kUvar(code, st, end)] || '');
-            const sF = _quoteLispStr(strings[_readT9kUvar(code, st, end)] || '');
-            stack.push('(if (= ' + vn + ' ' + kn + ') ' + sT + ' ' + sF + ')');
-            break;
-          }
-          case 0x1a: {
-            const vn = strings[_readT9kUvar(code, st, end)] || '';
-            const ks = _quoteLispStr(strings[_readT9kUvar(code, st, end)] || '');
-            const sT = _quoteLispStr(strings[_readT9kUvar(code, st, end)] || '');
-            const sF = _quoteLispStr(strings[_readT9kUvar(code, st, end)] || '');
-            stack.push('(if (= ' + vn + ' ' + ks + ') ' + sT + ' ' + sF + ')');
-            break;
-          }
-          case 0x15: {
-            const cmp = _T9K_CMP_STR[code[st.pc++]] || '=';
-            const vn = strings[_readT9kUvar(code, st, end)] || '';
-            const dn = consts[_readT9kUvar(code, st, end)];
-            const kn = consts[_readT9kUvar(code, st, end)];
-            const sT = _quoteLispStr(strings[_readT9kUvar(code, st, end)] || '');
-            const sF = _quoteLispStr(strings[_readT9kUvar(code, st, end)] || '');
-            stack.push('(if (' + cmp + ' (or ' + vn + ' ' + dn + ') ' + kn + ') ' + sT + ' ' + sF + ')');
-            break;
-          }
-          case 0x16: {
-            const d = code[st.pc++];
+          break;
+        }
+        case 0x42:
+        case 0x43:
+        case 0x44: {
+          const relEnd = code[pc] | (code[pc + 1] << 8); pc += 2;
+          const sym = op === 0x42 ? 'or' : op === 0x43 ? 'and' : '??';
+          const lhs = stack.pop() || 'false';
+          const joinEnd = Math.min(end, pc + relEnd);
+          const rhs = _decompileT9000Range(code, pc, joinEnd, consts, strings, localNames);
+          stack.push('(' + sym + ' ' + lhs + ' ' + rhs + ')');
+          pc = joinEnd;
+          break;
+        }
+        case 0x41: {
+          const rel = code[pc] | (code[pc + 1] << 8);
+          pc += 2 + rel;
+          break;
+        }
+        case 0x78: {
+          const slot = code[pc++];
+          stack.push((localNames && localNames[slot]) || ('_l' + slot));
+          break;
+        }
+        case 0x79: {
+          const slot = code[pc++];
+          const nm = '_l' + slot;
+          if (!localNames) localNames = [];
+          localNames[slot] = nm;
+          const rhs = stack.pop() || '0';
+          if (!letBinds) letBinds = [];
+          letBinds.push('(' + nm + ' ' + rhs + ')');
+          break;
+        }
+        case 0x70: {
+          const cnt = code[pc++];
+          const base = Math.max(0, stack.length - cnt);
+          let joined = '(str';
+          for (let k = base; k < stack.length; k++) joined += ' ' + stack[k];
+          stack.length = base;
+          stack.push(joined + ')');
+          break;
+        }
+        case 0x77: {
+          const cnt = code[pc++];
+          const base = Math.max(0, stack.length - cnt - 1);
+          let joined = '(pick';
+          for (let k = base; k < stack.length; k++) joined += ' ' + stack[k];
+          stack.length = base;
+          stack.push(joined + ')');
+          break;
+        }
+        default: {
+          if (_T9K_BIN_OPS[op]) {
+            const b = stack.pop() || '0';
             const a = stack.pop() || '0';
-            stack.push('(fixed ' + a + ' ' + d + ')');
-            break;
+            stack.push('(' + _T9K_BIN_OPS[op] + ' ' + a + ' ' + b + ')');
+          } else if (_T9K_UN_OPS[op]) {
+            const a = stack.pop() || '0';
+            stack.push('(' + _T9K_UN_OPS[op] + ' ' + a + ')');
+          } else if (_T9K_TRI_OPS[op]) {
+            const c = stack.pop() || '0';
+            const b = stack.pop() || '0';
+            const a = stack.pop() || '0';
+            stack.push('(' + _T9K_TRI_OPS[op] + ' ' + a + ' ' + b + ' ' + c + ')');
+          } else if (op === 0x66 || op === 0x69) {
+            const d = stack.pop() || '0'; const c = stack.pop() || '0'; const b = stack.pop() || '0'; const a = stack.pop() || '0';
+            stack.push('(' + (op === 0x66 ? 'dist' : 'sineWave') + ' ' + a + ' ' + b + ' ' + c + ' ' + d + ')');
+          } else if (op === 0x63) {
+            const e = stack.pop() || '0'; const d = stack.pop() || '0'; const c = stack.pop() || '0'; const b = stack.pop() || '0'; const a = stack.pop() || '0';
+            stack.push('(map ' + a + ' ' + b + ' ' + c + ' ' + d + ' ' + e + ')');
           }
-          case 0x17:
-          case 0x18: {
-            const fn = op === 0x17 ? 'sin' : 'cos';
-            const kf = consts[_readT9kUvar(code, st, end)];
-            const kp = consts[_readT9kUvar(code, st, end)];
-            const ka = consts[_readT9kUvar(code, st, end)];
-            const ko = consts[_readT9kUvar(code, st, end)];
-            stack.push('(+ (* ' + ka + ' (' + fn + ' (+ (* t ' + kf + ') ' + kp + '))) ' + ko + ')');
-            break;
-          }
-          case 0x19: {
-            const vn = strings[_readT9kUvar(code, st, end)] || '';
-            const kn = consts[_readT9kUvar(code, st, end)];
-            stack.push('(= ' + vn + ' ' + kn + ')');
-            break;
-          }
-          case 0x40: {
-            const relFalse = code[st.pc] | (code[st.pc + 1] << 8); st.pc += 2;
-            const condStr = stack.pop() || 'false';
-            const falseStart = st.pc + relFalse;
-            if (falseStart >= st.pc + 3 && code[falseStart - 3] === 0x41) {
-              const relEnd = code[falseStart - 2] | (code[falseStart - 1] << 8);
-              const thenStr = decompileRange(st.pc, falseStart - 3);
-              const elseEnd = Math.min(end, falseStart + relEnd);
-              const elseStr = decompileRange(falseStart, elseEnd);
-              stack.push('(if ' + condStr + ' ' + thenStr + ' ' + elseStr + ')');
-              st.pc = elseEnd;
-            } else {
-              const thenStr = decompileRange(st.pc, Math.min(end, falseStart));
-              stack.push('(if ' + condStr + ' ' + thenStr + ' undefined)');
-              st.pc = Math.min(end, falseStart);
-            }
-            break;
-          }
-          case 0x42:
-          case 0x43:
-          case 0x44: {
-            const relEnd = code[st.pc] | (code[st.pc + 1] << 8); st.pc += 2;
-            const sym = op === 0x42 ? 'or' : op === 0x43 ? 'and' : '??';
-            const lhs = stack.pop() || 'false';
-            const joinEnd = Math.min(end, st.pc + relEnd);
-            const rhs = decompileRange(st.pc, joinEnd);
-            stack.push('(' + sym + ' ' + lhs + ' ' + rhs + ')');
-            st.pc = joinEnd;
-            break;
-          }
-          case 0x41: {
-            const rel = code[st.pc] | (code[st.pc + 1] << 8);
-            st.pc += 2 + rel;
-            break;
-          }
-          case 0x78: {
-            const slot = code[st.pc++];
-            stack.push(localNames[slot] || ('_l' + slot));
-            break;
-          }
-          case 0x79: {
-            const slot = code[st.pc++];
-            const nm = '_l' + slot;
-            localNames[slot] = nm;
-            const rhs = stack.pop() || '0';
-            letBinds.push('(' + nm + ' ' + rhs + ')');
-            break;
-          }
-          case 0x70: {
-            const cnt = code[st.pc++];
-            const parts = stack.splice(Math.max(0, stack.length - cnt), cnt);
-            stack.push('(str ' + parts.join(' ') + ')');
-            break;
-          }
-          case 0x77: {
-            const cnt = code[st.pc++];
-            const parts = stack.splice(Math.max(0, stack.length - cnt - 1), cnt + 1);
-            stack.push('(pick ' + parts.join(' ') + ')');
-            break;
-          }
-          default: {
-            if (_T9K_BIN_OPS[op]) {
-              const b = stack.pop() || '0';
-              const a = stack.pop() || '0';
-              stack.push('(' + _T9K_BIN_OPS[op] + ' ' + a + ' ' + b + ')');
-            } else if (_T9K_UN_OPS[op]) {
-              const a = stack.pop() || '0';
-              stack.push('(' + _T9K_UN_OPS[op] + ' ' + a + ')');
-            } else if (_T9K_TRI_OPS[op]) {
-              const c = stack.pop() || '0';
-              const b = stack.pop() || '0';
-              const a = stack.pop() || '0';
-              stack.push('(' + _T9K_TRI_OPS[op] + ' ' + a + ' ' + b + ' ' + c + ')');
-            } else if (op === 0x66 || op === 0x69) {
-              const d = stack.pop() || '0'; const c = stack.pop() || '0'; const b = stack.pop() || '0'; const a = stack.pop() || '0';
-              stack.push('(' + (op === 0x66 ? 'dist' : 'sineWave') + ' ' + a + ' ' + b + ' ' + c + ' ' + d + ')');
-            } else if (op === 0x63) {
-              const e = stack.pop() || '0'; const d = stack.pop() || '0'; const c = stack.pop() || '0'; const b = stack.pop() || '0'; const a = stack.pop() || '0';
-              stack.push('(map ' + a + ' ' + b + ' ' + c + ' ' + d + ' ' + e + ')');
-            }
-            break;
-          }
+          break;
         }
       }
-      const body = stack.length > 0 ? stack[stack.length - 1] : '0';
-      return letBinds.length > 0 ? '(let* (' + letBinds.join(' ') + ') ' + body + ')' : body;
-    };
-    return decompileRange(0, code.length);
+    }
+    const body = stack.length > 0 ? stack[stack.length - 1] : '0';
+    return letBinds !== null ? '(let* (' + letBinds.join(' ') + ') ' + body + ')' : body;
+  }
+
+  function _decompileT9000Expr(code, consts, strings) {
+    if (code.length === 0) return '0';
+    return _decompileT9000Range(code, 0, code.length, consts, strings, null);
   }
 
   /**
@@ -337,15 +385,29 @@
     else if (archetypeByte === 2) type = 'Slide';
     else if (archetypeByte === 3) type = 'App';
 
-    // Read String Table (pre-allocated array + hoisted UTF-8 decoder)
+    // Read String Table (pre-allocated array + short-ASCII fast path)
     const strings = new Array(strCount);
     let strOffset = 16;
     const strEnd = 16 + strByteLen;
     for (let i = 0; i < strCount && strOffset < strEnd; i++) {
       const sLen = view.getUint16(strOffset, true);
       strOffset += 2;
-      const subArr = bytes.subarray(strOffset, strOffset + sLen);
-      strings[i] = _UTF8_DECODER ? _UTF8_DECODER.decode(subArr) : String.fromCharCode.apply(null, subArr);
+      if (sLen === 0) {
+        strings[i] = '';
+      } else if (sLen <= 48 && strOffset + sLen <= strEnd) {
+        let s = '';
+        let ascii = true;
+        const end = strOffset + sLen;
+        for (let k = strOffset; k < end; k++) {
+          const b = bytes[k];
+          if (b >= 0x80) { ascii = false; break; }
+          s += String.fromCharCode(b);
+        }
+        strings[i] = ascii ? s : (_UTF8_DECODER ? _UTF8_DECODER.decode(bytes.subarray(strOffset, end)) : String.fromCharCode.apply(null, bytes.subarray(strOffset, end)));
+      } else {
+        const subArr = bytes.subarray(strOffset, strOffset + sLen);
+        strings[i] = _UTF8_DECODER ? _UTF8_DECODER.decode(subArr) : String.fromCharCode.apply(null, subArr);
+      }
       strOffset += sLen;
     }
     const getStr = (idx) => strings[idx] || '';
@@ -377,10 +439,14 @@
       inputs: []
     };
 
-    const pendingExprRefs = [];
+    const pendingObjs = [];
+    const pendingKeys = [];
+    const pendingSlots = [];
     const getExprRef = (idx, obj, key) => {
       if (idx & 0x8000) {
-        pendingExprRefs.push({ obj, key, slot: idx & 0x7fff });
+        pendingObjs.push(obj);
+        pendingKeys.push(key);
+        pendingSlots.push(idx & 0x7fff);
         return '';
       }
       return strings[idx] || '';
@@ -417,7 +483,9 @@
           const fov = view.getFloat32(offset, true); offset += 4;
           const camObj = { distance: dist, pitch, yaw: 0, fov };
           if (yawIdx & 0x8000) {
-            pendingExprRefs.push({ obj: camObj, key: 'yaw', slot: yawIdx & 0x7fff });
+            pendingObjs.push(camObj);
+            pendingKeys.push('yaw');
+            pendingSlots.push(yawIdx & 0x7fff);
           } else {
             const yawStr = getStr(yawIdx);
             const yawTrim = yawStr.trim();
@@ -591,7 +659,11 @@
 
           if (target === ':camera' && attr === 'pitch') {
             const camObj = Object.assign(scene.camera || { distance: 500, pitch: 20, yaw: 0, fov: 60 }, { pitch: expr });
-            if (isT9kExpr) pendingExprRefs.push({ obj: camObj, key: 'pitch', slot: exprIdx & 0x7fff });
+            if (isT9kExpr) {
+              pendingObjs.push(camObj);
+              pendingKeys.push('pitch');
+              pendingSlots.push(exprIdx & 0x7fff);
+            }
             scene.camera = camObj;
             scene.has3D = true;
           } else if (target === ':camera' && attr === 'camera') {
@@ -671,7 +743,11 @@
             }
           } else {
             const bnd = { type: '2d-attr', target, attr, expr };
-            if (isT9kExpr) pendingExprRefs.push({ obj: bnd, key: 'expr', slot: exprIdx & 0x7fff });
+            if (isT9kExpr) {
+              pendingObjs.push(bnd);
+              pendingKeys.push('expr');
+              pendingSlots.push(exprIdx & 0x7fff);
+            }
             scene.bindings.push(bnd);
           }
           break;
@@ -705,7 +781,9 @@
           entry.expr = getExprRef(exprIdx, entry, 'expr');
           if (whenIdx & 0x8000) {
             entry.when = '';
-            pendingExprRefs.push({ obj: entry, key: 'when', slot: whenIdx & 0x7fff });
+            pendingObjs.push(entry);
+            pendingKeys.push('when');
+            pendingSlots.push(whenIdx & 0x7fff);
           } else {
             const whenStr = getStr(whenIdx);
             if (whenStr) {
@@ -1019,134 +1097,25 @@
           scene.computed.push(compObj);
           break;
         }
-        case 0xA0: // OP_SCENE_EXT (legacy JSON fallback)
+        case 0xA0: { // OP_SCENE_EXT (legacy JSON fallback)
+          const extKey = strings[view.getUint16(offset, true)] || ''; offset += 2;
+          const extJson = strings[view.getUint16(offset, true)] || ''; offset += 2;
+          try { _applySceneExt(scene, extKey, JSON.parse(extJson)); } catch {}
+          break;
+        }
         case 0xA1: { // OP_SCENE_EXT_BIN (Transputer 4+4 binary record extension)
-          let extKey;
-          let parsed;
-          let hasParsed = false;
-          if (op === 0xA0) {
-            extKey = getStr(view.getUint16(offset, true)); offset += 2;
-            const extJson = getStr(view.getUint16(offset, true)); offset += 2;
-            try { parsed = JSON.parse(extJson); hasParsed = true; } catch {}
-          } else {
-            const payloadLen = view.getUint32(offset, true); offset += 4;
-            const endOff = Math.min(len, offset + payloadLen);
-            extKey = getStr(view.getUint16(offset, true)); offset += 2;
-            const st = { pos: offset };
-            try { parsed = _decodeBinExtVal(bytes, view, st, endOff, strings); hasParsed = true; } catch {}
-            offset = endOff;
-          }
-          if (hasParsed) {
-            if (extKey === 'vars' && parsed && typeof parsed === 'object') {
-              const hydratedVars = {};
-              for (const [vk, vv] of Object.entries(parsed)) {
-                if (vv && typeof vv === 'object') {
-                  const isNum = typeof vv.value === 'number';
-                  const hasMin = typeof vv.min === 'number';
-                  const hasMax = typeof vv.max === 'number';
-                  const hasStep = typeof vv.step === 'number';
-                  hydratedVars[vk] = {
-                    name: vv.name || vk,
-                    value: vv.value,
-                    defaultValue: vv.defaultValue !== undefined ? vv.defaultValue : vv.value,
-                    min: hasMin ? vv.min : (isNum ? 0 : undefined),
-                    max: hasMax ? vv.max : (isNum ? 100 : undefined),
-                    step: hasStep ? vv.step : (isNum ? 1 : undefined),
-                    hasMin,
-                    hasMax,
-                    hasStep,
-                    hasExplicitBounds: hasMin && hasMax,
-                    label: vv.label || vk,
-                    ...(vv.unit ? { unit: vv.unit } : {}),
-                  };
-                } else {
-                  hydratedVars[vk] = vv;
-                }
-              }
-              scene.vars = hydratedVars;
-            } else if (extKey === 'uiControls' && Array.isArray(parsed)) {
-              scene.uiControls = parsed;
-            } else if (extKey === 'inputs' && Array.isArray(parsed)) {
-              scene.inputs = parsed;
-              scene.uiControls = parsed;
-            } else if (extKey === 'gestures' && Array.isArray(parsed)) scene.gestures = parsed;
-            else if (extKey === 'bindInputs' && Array.isArray(parsed)) scene.bindInputs = parsed;
-            else if (extKey === 'physics') scene.physics = parsed;
-            else if (extKey === 'emitters' && Array.isArray(parsed)) scene.emitters = parsed;
-            else if (extKey === 'stateMachines' && Array.isArray(parsed)) scene.stateMachines = parsed;
-            else if (extKey === 'controls' && parsed && typeof parsed === 'object') scene.controls = parsed;
-            else if (extKey === 'skills' && Array.isArray(parsed)) scene.skills = parsed;
-            else if (extKey === 'definedSkills' && (typeof parsed === 'string' || Array.isArray(parsed))) scene.definedSkills = parsed;
-            else if (extKey === 'cameraStops' && Array.isArray(parsed)) scene.cameraStops = parsed;
-            else if (extKey === 'quests') scene.quests = parsed;
-            else if (extKey === 'bootSound') scene.bootSound = String(parsed);
-            else if (extKey === 'interactiveDisabled') scene.interactiveDisabled = Boolean(parsed);
-            else if (extKey === 'actors' && Array.isArray(parsed)) scene.actors = parsed;
-            else if (extKey === 'staticElements' && Array.isArray(parsed)) scene.staticElements = parsed;
-            else if (extKey === 'entityPools' && Array.isArray(parsed)) scene.entityPools = parsed;
-            else if (extKey === 'collisions' && Array.isArray(parsed)) scene.collisions = parsed;
-            else if (extKey === 'grids' && Array.isArray(parsed)) scene.grids = parsed;
-            else if (extKey === 'clipTimelines' && Array.isArray(parsed)) scene.clipTimelines = parsed;
-            else if (extKey === 'crosswords' && Array.isArray(parsed)) scene.crosswords = parsed;
-            else if (extKey === 'matchBoards' && Array.isArray(parsed)) scene.matchBoards = parsed;
-            else if (extKey === 'circuitLabs' && Array.isArray(parsed)) scene.circuitLabs = parsed;
-            else if (extKey === 'brickBuilders' && Array.isArray(parsed)) scene.brickBuilders = parsed;
-            else if (extKey === 'assessment' && parsed && typeof parsed === 'object') scene.assessment = parsed;
-            else if (extKey === 'checkpointMeta' && Array.isArray(parsed)) {
-              for (const m of parsed) {
-                if (!m || typeof m.index !== 'number') continue;
-                const targetCp = scene.checkpoints[m.index];
-                if (!targetCp) continue;
-                if (typeof m.rewindTo === 'number') targetCp.rewindTo = m.rewindTo;
-                if (m.required === true) targetCp.required = true;
-                if (m.autoRewind === true) targetCp.autoRewind = true;
-                if (m.topic) targetCp.topic = String(m.topic);
-                if (typeof m.timeout === 'number') targetCp.timeout = m.timeout;
-              }
-            }
-          }
+          const payloadLen = view.getUint32(offset, true); offset += 4;
+          const endOff = Math.min(len, offset + payloadLen);
+          const extKey = strings[view.getUint16(offset, true)] || ''; offset += 2;
+          const res = _decodeSceneExtPayload(bytes, view, offset, endOff, strings);
+          if (res.ok) _applySceneExt(scene, extKey, res.value);
+          offset = endOff;
           break;
         }
         case 0xA2: { // OP_EXPR_TABLE (T9000 v2 compact flat expression bytecode, zero-copy slices)
           const payloadLen = view.getUint32(offset, true); offset += 4;
           const endOff = Math.min(len, offset + payloadLen);
-          const st = { pos: offset };
-          const constCount = _readUVarint(bytes, st, endOff);
-          const consts = new Float64Array(constCount);
-          for (let i = 0; i < constCount && st.pos < endOff; i++) {
-            const ct = bytes[st.pos++];
-            if (ct === 0 && st.pos + 2 <= endOff) {
-              consts[i] = view.getInt16(st.pos, true); st.pos += 2;
-            } else if (ct === 1 && st.pos + 4 <= endOff) {
-              consts[i] = view.getFloat32(st.pos, true); st.pos += 4;
-            } else if (st.pos + 8 <= endOff) {
-              consts[i] = view.getFloat64(st.pos, true); st.pos += 8;
-            }
-          }
-          const exprCount = _readUVarint(bytes, st, endOff);
-          const codes = new Array(exprCount);
-          for (let i = 0; i < exprCount && st.pos < endOff; i++) {
-            const codeLen = _readUVarint(bytes, st, endOff);
-            if (st.pos + codeLen > endOff) break;
-            codes[i] = bytes.subarray(st.pos, st.pos + codeLen);
-            st.pos += codeLen;
-          }
-          const decompiledCache = new Array(exprCount);
-          const map = new Map();
-          for (let i = 0; i < pendingExprRefs.length; i++) {
-            const ref = pendingExprRefs[i];
-            const slot = ref.slot;
-            if (slot >= 0 && slot < exprCount && codes[slot]) {
-              let s = decompiledCache[slot];
-              if (s === undefined) {
-                s = _decompileT9000Expr(codes[slot], consts, strings);
-                decompiledCache[slot] = s;
-                map.set(s, codes[slot]);
-              }
-              ref.obj[ref.key] = s;
-            }
-          }
-          scene._t9000Exprs = { consts, strings, codes, map };
+          _decodeExprTable(bytes, view, offset, endOff, strings, pendingObjs, pendingKeys, pendingSlots, scene);
           offset = endOff;
           break;
         }
@@ -1167,6 +1136,133 @@
     }
 
     return scene;
+  }
+
+  function _decodeSceneExtPayload(bytes, view, offset, endOff, strings) {
+    const st = { pos: offset };
+    try {
+      return { ok: true, value: _decodeBinExtVal(bytes, view, st, endOff, strings) };
+    } catch {
+      return { ok: false, value: undefined };
+    }
+  }
+
+  function _applySceneExt(scene, extKey, parsed) {
+    if (extKey === 'vars' && parsed && typeof parsed === 'object') {
+      const hydratedVars = {};
+      const keys = Object.keys(parsed);
+      for (let i = 0; i < keys.length; i++) {
+        const vk = keys[i];
+        const vv = parsed[vk];
+        if (vv && typeof vv === 'object') {
+          const isNum = typeof vv.value === 'number';
+          const hasMin = typeof vv.min === 'number';
+          const hasMax = typeof vv.max === 'number';
+          const hasStep = typeof vv.step === 'number';
+          const entry = {
+            name: vv.name || vk,
+            value: vv.value,
+            defaultValue: vv.defaultValue !== undefined ? vv.defaultValue : vv.value,
+            min: hasMin ? vv.min : (isNum ? 0 : undefined),
+            max: hasMax ? vv.max : (isNum ? 100 : undefined),
+            step: hasStep ? vv.step : (isNum ? 1 : undefined),
+            hasMin,
+            hasMax,
+            hasStep,
+            hasExplicitBounds: hasMin && hasMax,
+            label: vv.label || vk,
+          };
+          if (vv.unit) entry.unit = vv.unit;
+          hydratedVars[vk] = entry;
+        } else {
+          hydratedVars[vk] = vv;
+        }
+      }
+      scene.vars = hydratedVars;
+    } else if (extKey === 'uiControls' && Array.isArray(parsed)) {
+      scene.uiControls = parsed;
+    } else if (extKey === 'inputs' && Array.isArray(parsed)) {
+      scene.inputs = parsed;
+      scene.uiControls = parsed;
+    } else if (extKey === 'gestures' && Array.isArray(parsed)) scene.gestures = parsed;
+    else if (extKey === 'bindInputs' && Array.isArray(parsed)) scene.bindInputs = parsed;
+    else if (extKey === 'physics') scene.physics = parsed;
+    else if (extKey === 'emitters' && Array.isArray(parsed)) scene.emitters = parsed;
+    else if (extKey === 'stateMachines' && Array.isArray(parsed)) scene.stateMachines = parsed;
+    else if (extKey === 'controls' && parsed && typeof parsed === 'object') scene.controls = parsed;
+    else if (extKey === 'skills' && Array.isArray(parsed)) scene.skills = parsed;
+    else if (extKey === 'definedSkills' && (typeof parsed === 'string' || Array.isArray(parsed))) scene.definedSkills = parsed;
+    else if (extKey === 'cameraStops' && Array.isArray(parsed)) scene.cameraStops = parsed;
+    else if (extKey === 'quests') scene.quests = parsed;
+    else if (extKey === 'bootSound') scene.bootSound = String(parsed);
+    else if (extKey === 'interactiveDisabled') scene.interactiveDisabled = Boolean(parsed);
+    else if (extKey === 'actors' && Array.isArray(parsed)) scene.actors = parsed;
+    else if (extKey === 'staticElements' && Array.isArray(parsed)) scene.staticElements = parsed;
+    else if (extKey === 'entityPools' && Array.isArray(parsed)) scene.entityPools = parsed;
+    else if (extKey === 'collisions' && Array.isArray(parsed)) scene.collisions = parsed;
+    else if (extKey === 'grids' && Array.isArray(parsed)) scene.grids = parsed;
+    else if (extKey === 'clipTimelines' && Array.isArray(parsed)) scene.clipTimelines = parsed;
+    else if (extKey === 'crosswords' && Array.isArray(parsed)) scene.crosswords = parsed;
+    else if (extKey === 'matchBoards' && Array.isArray(parsed)) scene.matchBoards = parsed;
+    else if (extKey === 'circuitLabs' && Array.isArray(parsed)) scene.circuitLabs = parsed;
+    else if (extKey === 'brickBuilders' && Array.isArray(parsed)) scene.brickBuilders = parsed;
+    else if (extKey === 'assessment' && parsed && typeof parsed === 'object') scene.assessment = parsed;
+    else if (extKey === 'checkpointMeta' && Array.isArray(parsed)) {
+      for (let i = 0; i < parsed.length; i++) {
+        const m = parsed[i];
+        if (!m || typeof m.index !== 'number') continue;
+        const targetCp = scene.checkpoints[m.index];
+        if (!targetCp) continue;
+        if (typeof m.rewindTo === 'number') targetCp.rewindTo = m.rewindTo;
+        if (m.required === true) targetCp.required = true;
+        if (m.autoRewind === true) targetCp.autoRewind = true;
+        if (m.topic) targetCp.topic = String(m.topic);
+        if (typeof m.timeout === 'number') targetCp.timeout = m.timeout;
+      }
+    }
+  }
+
+  function _decodeExprTable(bytes, view, offset, endOff, strings, pendingObjs, pendingKeys, pendingSlots, scene) {
+    const st = { pos: offset };
+    const constCount = _readUVarint(bytes, st, endOff);
+    const consts = new Float64Array(constCount);
+    for (let i = 0; i < constCount && st.pos < endOff; i++) {
+      const ct = bytes[st.pos++];
+      if (ct === 0 && st.pos + 2 <= endOff) {
+        consts[i] = view.getInt16(st.pos, true); st.pos += 2;
+      } else if (ct === 1 && st.pos + 4 <= endOff) {
+        consts[i] = view.getFloat32(st.pos, true); st.pos += 4;
+      } else if (st.pos + 8 <= endOff) {
+        consts[i] = view.getFloat64(st.pos, true); st.pos += 8;
+      }
+    }
+    const exprCount = _readUVarint(bytes, st, endOff);
+    const codes = new Array(exprCount);
+    for (let i = 0; i < exprCount && st.pos < endOff; i++) {
+      const codeLen = _readUVarint(bytes, st, endOff);
+      if (st.pos + codeLen > endOff) break;
+      codes[i] = bytes.subarray(st.pos, st.pos + codeLen);
+      st.pos += codeLen;
+    }
+    const decompiledCache = new Array(exprCount);
+    const map = new Map();
+    const nRefs = pendingSlots.length;
+    for (let i = 0; i < nRefs; i++) {
+      const slot = pendingSlots[i];
+      if (slot >= 0 && slot < exprCount) {
+        const code = codes[slot];
+        if (code) {
+          let s = decompiledCache[slot];
+          if (s === undefined) {
+            s = _decompileT9000Expr(code, consts, strings);
+            decompiledCache[slot] = s;
+            map.set(s, code);
+          }
+          pendingObjs[i][pendingKeys[i]] = s;
+        }
+      }
+    }
+    scene._t9000Exprs = { consts, strings, codes, map };
   }
 
   function rgbaToHex(c) {

@@ -353,8 +353,20 @@ async function runTests() {
   }
   assert(!dnaStrings.some(s => s.includes('"x1":') || s.includes('"splitExpr":')), 'String table contains zero JSON-serialized :3d-line blobs');
   assert(!dnaStrings.some(s => s.includes('"yaw":') && s.includes('"fov":')), 'String table contains zero JSON-serialized :camera blobs');
-  const splineIdxExprs = dnaStrings.filter(s => s.includes('splineIndex'));
-  assert(splineIdxExprs.length === 6, `All 18 DNA rungs share exactly 6 deduplicated splineIndex expressions (found ${splineIdxExprs.length})`);
+  const splineIdxStrings = dnaStrings.filter(s => s.includes('splineIndex'));
+  assert(splineIdxStrings.length === 1 && splineIdxStrings[0] === 'splineIndex', `String table stores only the single 'splineIndex' identifier (all 6 rung expressions compiled to T9000 bytecode; found ${splineIdxStrings.length})`);
+  const dnaFullDec = decompileBytecodeToScene(dnaAstbBin);
+  const dnaRungSplineExprs = new Set<string>();
+  for (const b of dnaFullDec.bindings) {
+    if (b.type === '3d-line') {
+      for (const k of ['x1', 'y1', 'z1', 'x2', 'y2', 'z2', 'splitExpr'] as const) {
+        if (typeof (b as any)[k] === 'string' && (b as any)[k].includes('splineIndex')) {
+          dnaRungSplineExprs.add((b as any)[k]);
+        }
+      }
+    }
+  }
+  assert(dnaRungSplineExprs.size === 6, `All 18 DNA rungs share exactly 6 deduplicated splineIndex expressions (found ${dnaRungSplineExprs.size})`);
 
   // Verify OP_CAMERA (0x80) and OP_3D_LINE (0x33) emit zero JSON.parse during non-ext hydration
   const dnaCoreBin = compileAstTextToBytecode(dnaAstText, { completeBinary: false });
