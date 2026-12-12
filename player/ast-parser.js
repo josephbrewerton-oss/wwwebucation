@@ -2521,6 +2521,10 @@
       const cellSize = extractSlotValue(cb, 'cell-size') ?? extractSlotValue(cb, 'cellSize');
       const x = extractSlotValue(cb, 'x');
       const y = extractSlotValue(cb, 'y');
+      const viewX = extractSlotValue(cb, 'view-x') ?? extractSlotValue(cb, 'viewX');
+      const viewY = extractSlotValue(cb, 'view-y') ?? extractSlotValue(cb, 'viewY');
+      const viewW = extractSlotValue(cb, 'view-w') ?? extractSlotValue(cb, 'viewW');
+      const viewH = extractSlotValue(cb, 'view-h') ?? extractSlotValue(cb, 'viewH');
       const gap = extractSlotValue(cb, 'gap');
       const rx = extractSlotValue(cb, 'rx');
       const clues = [];
@@ -2554,6 +2558,10 @@
           ...(typeof cellSize === 'number' ? { cellSize } : {}),
           ...(typeof x === 'number' ? { x } : {}),
           ...(typeof y === 'number' ? { y } : {}),
+          ...(typeof viewX === 'number' ? { viewX } : {}),
+          ...(typeof viewY === 'number' ? { viewY } : {}),
+          ...(typeof viewW === 'number' ? { viewW } : {}),
+          ...(typeof viewH === 'number' ? { viewH } : {}),
           ...(typeof gap === 'number' ? { gap } : {}),
           ...(typeof rx === 'number' ? { rx } : {}),
           clues

@@ -1,7 +1,7 @@
 ;; Cartridge: Lumina Train Showreel (lumina-train-showreel)
-;; Stage: STEM | Mode: Sim | Skills: declarative-gestures
-;; Remix: vars=[activeStation, routePos, throttle, branchMode, autoGuide, dwellEnabled (+4 more)] | checkpoints=2 | zero-js .astb compatible
-(:scene :id "lumina-train-showreel" :oak-id "OAK-KS3-COM-TRAINSHW" :oak-unit "ks3-computing-lumina-train-showreel" :title "Lumina Train Showreel" :stage "STEM" :subject "Computing" :type "Sim" :duration 28.0
+;; Stage: STEM | Mode: Sim | Skills: declarative-gestures, character-rig, quiz, crossword, oscilloscope-synth, site-directive
+;; Remix: 5 Interactive Station Skill Pages popped automatically at every stop | zero-js .astb compatible
+(:scene :id "lumina-train-showreel" :oak-id "OAK-KS3-COM-TRAINSHW" :oak-unit "ks3-computing-lumina-train-showreel" :title "Lumina Train Showreel" :stage "STEM" :subject "Computing" :type "Sim" :duration 32.0
 
   ;; Disable universal linear slide stepping so ArrowLeft/ArrowRight own station stepping
   (:controls
@@ -15,23 +15,66 @@
     :num-jump false)
 
   (:vars (
-    (:var :name "activeStation" :val 0    :min 0    :max 4   :step 1    :label "Active Station (0-4)")
-    (:var :name "routePos"      :val 0.0  :min 0.0  :max 4.0 :step 0.05 :label "Route Position")
-    (:var :name "throttle"      :val 0.55 :min -1.0 :max 1.0 :step 0.05 :label "Throttle")
-    (:var :name "branchMode"    :val 0    :min 0    :max 1   :step 1    :label "Branch Overlay")
-    (:var :name "autoGuide"     :val true                               :label "Auto-Guide Tour")
-    (:var :name "dwellEnabled"  :val true                               :label "Station Stop Dwell")
-    (:var :name "dwellTimer"    :val 0.0  :min 0.0  :max 2.5)
-    (:var :name "lastDwellStop" :val 0    :min 0    :max 4)
-    ;; Shadow value detects manual throttle drags / Parameter HUD edits without fighting :draggable
-    (:var :name "lastThrottle"  :val 0.55)
-    (:var :name "steamClock"    :val 0.0)
+    ;; Train & Route State
+    (:var :name "activeStation"  :val 0     :min 0    :max 4   :step 1    :label "Active Station (0-4)")
+    (:var :name "routePos"       :val 0.0   :min 0.0  :max 4.0 :step 0.05 :label "Route Position")
+    (:var :name "throttle"       :val 0.55  :min -1.0 :max 1.0 :step 0.05 :label "Throttle")
+    (:var :name "branchMode"     :val 0     :min 0    :max 1   :step 1    :label "Siding Turnout")
+    (:var :name "autoGuide"      :val true                                :label "Auto-Tour")
+    (:var :name "dwellEnabled"   :val true                                :label "Auto-Stop Skill Pages")
+    (:var :name "stopOpen"       :val 0     :min 0    :max 1   :step 1    :label "Station Skill Page Open")
+    (:var :name "lastDwellStop"  :val 0     :min 0    :max 4)
+    (:var :name "lastThrottle"   :val 0.55)
+    (:var :name "steamClock"     :val 0.0)
+
+    ;; Stop 1: Pip the Articulated Character Rig
+    (:var :name "charX"          :val 194.0 :min 44.0 :max 344.0 :step 2.0 :label "Pip Position X")
+    (:var :name "charSlider"     :val 194.0 :min 44.0 :max 344.0 :step 2.0)
+    (:var :name "lastCharSlider" :val 194.0)
+    (:var :name "charDir"        :val 1     :min -1   :max 1)
+    (:var :name "charAutoWalk"   :val true)
+    (:var :name "charJumpY"      :val 0.0   :min 0.0  :max 72.0)
+    (:var :name "charVy"         :val 0.0)
+    (:var :name "charWaveT"      :val 0.0   :min 0.0  :max 1.6)
+    (:var :name "charWalkClock"  :val 0.0)
+    (:var :name "charStepT"      :val 0.0   :min 0.0  :max 0.6)
+    (:var :name "doneChar"       :val 0     :min 0    :max 1)
+
+    ;; Stop 2: Interactive Live Quiz (2 questions)
+    (:var :name "quizQ"          :val 0     :min 0    :max 1)
+    (:var :name "quizAns0"       :val -1    :min -1   :max 3)
+    (:var :name "quizAns1"       :val -1    :min -1   :max 3)
+    (:var :name "quizPick"       :val 0     :min 0    :max 3)
+    (:var :name "doneQuiz"       :val 0     :min 0    :max 1)
+
+    ;; Stop 3: Playable 3-Word Mini Crossword (SVG / SIM / MAP)
+    ;; Letter codes: 0='', 1='A', 2='G', 3='I', 4='M', 5='P', 6='S', 7='V'
+    ;; Targets: cw0=6(S), cw1=7(V), cw2=2(G), cw3=3(I), cw4=4(M), cw5=1(A), cw6=5(P)
+    (:var :name "cwSel"          :val 1     :min 0    :max 6)
+    (:var :name "cwPick"         :val 0     :min 0    :max 7)
+    (:var :name "cw0"            :val 6     :min 0    :max 7)
+    (:var :name "cw1"            :val 0     :min 0    :max 7)
+    (:var :name "cw2"            :val 0     :min 0    :max 7)
+    (:var :name "cw3"            :val 0     :min 0    :max 7)
+    (:var :name "cw4"            :val 0     :min 0    :max 7)
+    (:var :name "cw5"            :val 0     :min 0    :max 7)
+    (:var :name "cw6"            :val 0     :min 0    :max 7)
+    (:var :name "doneCw"         :val 0     :min 0    :max 1)
+
+    ;; Stop 4: Live Oscilloscope Wave & Web Audio Synth Lab
+    (:var :name "waveFreq"       :val 2.0   :min 1.0  :max 5.0  :step 0.25 :label "Wave Frequency (Hz)")
+    (:var :name "waveAmp"        :val 28.0  :min 8.0  :max 42.0 :step 2.0  :label "Wave Amplitude (px)")
+    (:var :name "lastWaveFreq"   :val 2.0)
+    (:var :name "lastWaveAmp"    :val 28.0)
+    (:var :name "wavePhase"      :val 0.0)
+    (:var :name "doneLab"        :val 0     :min 0    :max 1)
   ))
 
   (:computed (
-    ;; Track projection: routePos [0..4] -> x [96..704] (152 px per station leg)
+    ;; -------------------------------------------------------------------------
+    ;; 1. Train Track Projection, Siding & Auto-Stop Gate
+    ;; -------------------------------------------------------------------------
     (:name "trainX"        :expr "(+ 96.0 (* routePos 152.0))")
-    ;; Smooth symmetrical siding alignment onto #track-siding-spur (y=282 -> y=258 -> y=282)
     (:name "sidingIn"      :expr "(smoothstep 2.066 2.566 routePos)")
     (:name "sidingOut"     :expr "(- 1.0 (smoothstep 2.789 3.224 routePos))")
     (:name "sidingBlend"   :expr "(* branchMode (min sidingIn sidingOut))")
@@ -41,66 +84,161 @@
     (:name "parallaxFarX"  :expr "(- 0.0 (* routePos 42.0))")
     (:name "parallaxMidX"  :expr "(- 0.0 (* routePos 95.0))")
 
-    ;; Station dwell gate + deadband-snapped manual throttle
-    (:name "nextDwellStop" :expr "(+ lastDwellStop 1)")
-    (:name "hitDwellStop"  :expr "(and autoGuide dwellEnabled (<= dwellTimer 0.0) (< lastDwellStop 3) (>= routePos nextDwellStop))")
-    (:name "isDwelling"    :expr "(and autoGuide dwellEnabled (> dwellTimer 0.0))")
-    (:name "manualSpeed"   :expr "(if (< (abs throttle) 0.06) 0.0 (* throttle 0.65))")
-    (:name "effSpeed"      :expr "(if autoGuide (if (or isDwelling (>= routePos 4.0)) 0.0 0.24) manualSpeed)")
-    (:name "steamAmp"      :expr "(if isDwelling 0.22 (clamp (* (abs effSpeed) 2.2) 0.0 1.0))")
+    (:name "nextStop"      :expr "(+ lastDwellStop 1)")
+    (:name "hitStop"       :expr "(and autoGuide dwellEnabled (= stopOpen 0) (< lastDwellStop 4) (>= routePos nextStop))")
+    (:name "manualSpeed"   :expr "(if (< (abs throttle) 0.06) 0.0 (* throttle 0.72))")
+    (:name "effSpeed"      :expr "(if (= stopOpen 1) 0.0 (if autoGuide (if (>= routePos 4.0) 0.0 0.42) manualSpeed))")
+    (:name "steamAmp"      :expr "(if (= stopOpen 1) 0.24 (clamp (* (abs effSpeed) 2.2) 0.0 1.0))")
 
-    ;; Distance-indexed rail joint counter (8 rail joints per station leg)
-    (:name "railJointIdx"  :expr "(floor (* routePos 8.0))")
-
-    ;; 4-Slot Fixed Steam Pool Phases (staggered by 0.25 each; zero allocations)
+    ;; 4-Slot Fixed Steam Pool Phases (zero allocations)
     (:name "s0" :expr "(mod (+ steamClock 0.00) 1.0)")
     (:name "s1" :expr "(mod (+ steamClock 0.25) 1.0)")
     (:name "s2" :expr "(mod (+ steamClock 0.50) 1.0)")
     (:name "s3" :expr "(mod (+ steamClock 0.75) 1.0)")
 
-    ;; Throttle slider knob position ([-1..1] -> [0..220] px)
     (:name "throttleKnobX" :expr "(clamp (* (+ throttle 1.0) 110.0) 0.0 220.0)")
 
-    ;; Station copy (L·U·M·I·N·A order), mode pill & live footprint readout
-    (:name "stationTitle"  :expr "(nth activeStation 'L · Lightweight — Departure Yard (.svg + .astb Core)' 'U · Universal — Kinematics Viaduct (Pure SVG & Audio)' 'M · Multi-user — Dispatch Switchyard (Shared StateHex)' 'I · Iframe-ready — Signal Bridge (Host & LMS Embed)' 'N · A — Nano-assisted Architecture (Grand Terminus)')")
-    (:name "acronymSub"    :expr "(nth activeStation 'L: LIGHTWEIGHT · Decoupled .svg geometry + .astb bytecode' 'U: UNIVERSAL · Pure W3C SVG + Web Audio · Offline & Air-Gap Ready' 'M: MULTI-USER · Shared world state + private local view' 'I: IFRAME-READY · Allowlisted SITE_DIRECTIVE + postMessage bridge' 'L·U·M·I·N·A · Lightweight Universal Multi-user Iframe-ready Nano-assisted Architecture')")
-    (:name "modeLabel"     :expr "(if isDwelling (concat 'DWELL · ' (fixed dwellTimer 1) 's') (if autoGuide (if (>= routePos 4.0) 'TOUR COMPLETE' 'AUTO-GUIDE') (if (= manualSpeed 0.0) 'PARKED · MANUAL' 'MANUAL CONTROL')))")
-    (:name "stateReadout"  :expr "(concat 'pos=' (fixed routePos 2) ' · thr=' (if (>= throttle 0) '+' '') (fixed throttle 2) ' · br=' branchMode ' · dwell=' (if dwellEnabled 'on' 'off') ' · 0 DOM allocs · 9.6 KB gz')")
+    ;; -------------------------------------------------------------------------
+    ;; 2. Stop 1: Pip Articulated Character Kinematics
+    ;; -------------------------------------------------------------------------
+    (:name "charMoving"    :expr "(or charAutoWalk (> charStepT 0.01))")
+    (:name "strideRad"     :expr "(* charWalkClock 6.283185)")
+    (:name "legSwing"      :expr "(if (> charJumpY 1.5) 26.0 (if charMoving (* (sin strideRad) 30.0) 0.0))")
+    (:name "armSwingL"     :expr "(if (> charJumpY 1.5) 132.0 (if charMoving (* (sin strideRad) -28.0) 10.0))")
+    (:name "armSwingR"     :expr "(if (> charWaveT 0.01) (+ -132.0 (* (sin (* charWaveT 22.0)) 24.0)) (if (> charJumpY 1.5) -132.0 (if charMoving (* (sin strideRad) 28.0) -10.0)))")
+    (:name "headBobY"      :expr "(if charMoving (* (abs (sin strideRad)) -3.2) 0.0)")
+    (:name "pipY"          :expr "(- 158.0 charJumpY)")
+    (:name "pipShadowRx"   :expr "(clamp (- 18.0 (* charJumpY 0.14)) 7.0 18.0)")
+    (:name "pipShadowOp"   :expr "(clamp (- 0.50 (* charJumpY 0.005)) 0.15 0.50)")
+    (:name "pipSparkOp"    :expr "(if (or (> charWaveT 0.01) (> charJumpY 6.0)) 0.95 0.0)")
+    (:name "pipKnobX"      :expr "(clamp (* (/ (- charX 44.0) 300.0) 250.0) 0.0 250.0)")
+    (:name "pipStatus"     :expr "(if (> charWaveT 0.01) (concat 'Pip: Waving Hello! · x=' (round charX)) (if (> charJumpY 1.5) (concat 'Pip: Jumping! · y=+' (round charJumpY) 'px') (if charAutoWalk (concat 'Pip: Auto-Patrolling · x=' (round charX)) (concat 'Pip: Ready · x=' (round charX) ' · 60 FPS Rig'))))")
+
+    ;; -------------------------------------------------------------------------
+    ;; 3. Stop 2: Interactive Live Quiz State
+    ;; -------------------------------------------------------------------------
+    (:name "quizCurAns"    :expr "(if (= quizQ 0) quizAns0 quizAns1)")
+    (:name "quizRightIdx"  :expr "(if (= quizQ 0) 0 1)")
+    (:name "quizScore"     :expr "(+ (if (= quizAns0 0) 1 0) (if (= quizAns1 1) 1 0))")
+    (:name "quizPrompt"    :expr "(if (= quizQ 0) 'Q1: How much data does a typical Lumina interactive lesson cartridge need?' 'Q2: What lets Lumina run inside rural schools and prisons with zero internet?')")
+    (:name "quizOpt0Txt"   :expr "(if (= quizQ 0) 'A)  ~4 KB (vector SVG + compiled bytecode)' 'A)  Cloud GPU streaming servers')")
+    (:name "quizOpt1Txt"   :expr "(if (= quizQ 0) 'B)  ~45 MB (streamed HD video clip)' 'B)  Pure offline SVG + procedural Web Audio')")
+    (:name "quizOpt2Txt"   :expr "(if (= quizQ 0) 'C)  ~120 MB (external 3D game runtime)' 'C)  A legacy Flash browser plugin')")
+    (:name "quizOpt3Txt"   :expr "(if (= quizQ 0) 'D)  Requires a permanent 5G cloud login' 'D)  Constant streaming MP4 video downloads')")
+    (:name "quizFeedback"  :expr "(if (< quizCurAns 0) 'Tap an answer above for instant feedback, live scoring, and Web Audio chimes.' (if (= quizCurAns quizRightIdx) (if (= quizQ 0) '✓ Spot on! Pure vector SVG + .astb bytecode averages ~4 KB — 99.8% smaller than conventional modules.' '✓ Correct! Self-contained SVG + procedural Web Audio runs 100% offline with zero external servers.') '✗ Not quite — try another option! Hint: Lumina is built for tiny offline footprints.'))")
+
+    ;; -------------------------------------------------------------------------
+    ;; 4. Stop 3: Playable 3-Word Mini Crossword (SVG / SIM / MAP)
+    ;; -------------------------------------------------------------------------
+    (:name "cwCh0" :expr "(nth cw0 '' 'A' 'G' 'I' 'M' 'P' 'S' 'V')")
+    (:name "cwCh1" :expr "(nth cw1 '' 'A' 'G' 'I' 'M' 'P' 'S' 'V')")
+    (:name "cwCh2" :expr "(nth cw2 '' 'A' 'G' 'I' 'M' 'P' 'S' 'V')")
+    (:name "cwCh3" :expr "(nth cw3 '' 'A' 'G' 'I' 'M' 'P' 'S' 'V')")
+    (:name "cwCh4" :expr "(nth cw4 '' 'A' 'G' 'I' 'M' 'P' 'S' 'V')")
+    (:name "cwCh5" :expr "(nth cw5 '' 'A' 'G' 'I' 'M' 'P' 'S' 'V')")
+    (:name "cwCh6" :expr "(nth cw6 '' 'A' 'G' 'I' 'M' 'P' 'S' 'V')")
+
+    (:name "cwW1"        :expr "(and (= cw0 6) (= cw1 7) (= cw2 2))")
+    (:name "cwW2"        :expr "(and (= cw0 6) (= cw3 3) (= cw4 4))")
+    (:name "cwW3"        :expr "(and (= cw4 4) (= cw5 1) (= cw6 5))")
+    (:name "cwWordsDone" :expr "(+ (if cwW1 1 0) (if cwW2 1 0) (if cwW3 1 0))")
+    (:name "cwSolved"    :expr "(and cwW1 cwW2 cwW3)")
+    (:name "cwProgText"  :expr "(if cwSolved '★ SOLVED! 3 / 3 Words' (concat cwWordsDone ' / 3 Words Solved'))")
+
+    ;; -------------------------------------------------------------------------
+    ;; 5. Stop 4: Live 60 FPS Oscilloscope Wave & Skills Passport
+    ;; -------------------------------------------------------------------------
+    (:name "w0"  :expr "(- 48.0 (* waveAmp (sin (+ (* wavePhase 6.28318) (* 0.0000 waveFreq)))))")
+    (:name "w1"  :expr "(- 48.0 (* waveAmp (sin (+ (* wavePhase 6.28318) (* 0.5236 waveFreq)))))")
+    (:name "w2"  :expr "(- 48.0 (* waveAmp (sin (+ (* wavePhase 6.28318) (* 1.0472 waveFreq)))))")
+    (:name "w3"  :expr "(- 48.0 (* waveAmp (sin (+ (* wavePhase 6.28318) (* 1.5708 waveFreq)))))")
+    (:name "w4"  :expr "(- 48.0 (* waveAmp (sin (+ (* wavePhase 6.28318) (* 2.0944 waveFreq)))))")
+    (:name "w5"  :expr "(- 48.0 (* waveAmp (sin (+ (* wavePhase 6.28318) (* 2.6180 waveFreq)))))")
+    (:name "w6"  :expr "(- 48.0 (* waveAmp (sin (+ (* wavePhase 6.28318) (* 3.1416 waveFreq)))))")
+    (:name "w7"  :expr "(- 48.0 (* waveAmp (sin (+ (* wavePhase 6.28318) (* 3.6652 waveFreq)))))")
+    (:name "w8"  :expr "(- 48.0 (* waveAmp (sin (+ (* wavePhase 6.28318) (* 4.1888 waveFreq)))))")
+    (:name "w9"  :expr "(- 48.0 (* waveAmp (sin (+ (* wavePhase 6.28318) (* 4.7124 waveFreq)))))")
+    (:name "w10" :expr "(- 48.0 (* waveAmp (sin (+ (* wavePhase 6.28318) (* 5.2360 waveFreq)))))")
+    (:name "w11" :expr "(- 48.0 (* waveAmp (sin (+ (* wavePhase 6.28318) (* 5.7596 waveFreq)))))")
+    (:name "w12" :expr "(- 48.0 (* waveAmp (sin (+ (* wavePhase 6.28318) (* 6.2832 waveFreq)))))")
+    (:name "wavePathD" :expr "(concat 'M 0 ' (fixed w0 1) ' L 27 ' (fixed w1 1) ' L 54 ' (fixed w2 1) ' L 81 ' (fixed w3 1) ' L 108 ' (fixed w4 1) ' L 135 ' (fixed w5 1) ' L 162 ' (fixed w6 1) ' L 189 ' (fixed w7 1) ' L 216 ' (fixed w8 1) ' L 243 ' (fixed w9 1) ' L 270 ' (fixed w10 1) ' L 297 ' (fixed w11 1) ' L 324 ' (fixed w12 1))")
+    (:name "freqKnobX" :expr "(clamp (* (/ (- waveFreq 1.0) 4.0) 110.0) 0.0 110.0)")
+    (:name "ampKnobX"  :expr "(clamp (* (/ (- waveAmp 8.0) 34.0) 110.0) 0.0 110.0)")
+
+    (:name "skillsTried" :expr "(+ doneChar doneQuiz (if (or (= doneCw 1) cwSolved) 1 0) doneLab)")
+
+    ;; -------------------------------------------------------------------------
+    ;; 6. Modal Header, Station Copy & HUD Readouts
+    ;; -------------------------------------------------------------------------
+    (:name "modalHeaderFill" :expr "(nth activeStation '#0c4a6e' '#312e81' '#581c87' '#78350f' '#064e3b')")
+    (:name "modalBadge"      :expr "(nth activeStation 'STOP 0 · L · LIGHTWEIGHT ENGINE & ZERO-BLOAT SPECS' 'STOP 1 · U · MOVING CHARACTER & ARTICULATED SVG RIGGING' 'STOP 2 · M · LIVE INTERACTIVE QUIZ & INSTANT SCORING' 'STOP 3 · I · PLAYABLE INTERLOCKING MINI CROSSWORD' 'STOP 4 · N·A · LIVE WAVE SYNTH LAB & FULL SHOWCASE LAUNCHPAD')")
+    (:name "departLabel"     :expr "(nth activeStation 'Depart → Stop 1 (Rig)' 'Depart → Stop 2 (Quiz)' 'Depart → Stop 3 (Puzzle)' 'Depart → Stop 4 (Lab)' '↺ Replay Tour')")
+
+    (:name "stationTitle" :expr "(nth activeStation 'L · Core Specs — Departure Yard (.svg + .astb)' 'U · Character Rig — Pip the Animated Mascot' 'M · Live Quiz — Interactive Scoring & Chimes' 'I · Mini Crossword — Playable 3-Word Puzzle Grid' 'N·A · Wave Synth Lab — Grand Terminus Launchpad')")
+    (:name "acronymSub"   :expr "(nth activeStation 'L: LIGHTWEIGHT · ~15 KB 5-skill cartridge · 0 external CDNs' 'U: UNIVERSAL · Articulated 60 FPS SVG character rig + gravity jump' 'M: MULTI-USER · Live quiz engine with instant feedback & audio' 'I: IFRAME-READY · Interactive crossword grid · zero JavaScript' 'N·A: NANO-ASSISTED ARCHITECTURE · Live synth lab + 1-click launcher')")
+    (:name "modeLabel"    :expr "(if (= stopOpen 1) (concat 'STOP ' activeStation ' · SKILL PAGE') (if autoGuide (if (>= routePos 4.0) 'TOUR COMPLETE' 'AUTO-TOUR') (if (= manualSpeed 0.0) 'PARKED · MANUAL' 'MANUAL DRIVE')))")
+    (:name "stateReadout" :expr "(concat 'pos=' (fixed routePos 2) ' · thr=' (if (>= throttle 0) '+' '') (fixed throttle 2) ' · skills=' skillsTried '/4 · stops=' (if dwellEnabled 'on' 'off') ' · 0 DOM allocs · 0 JS')")
   ))
 
-  ;; Continuous 60 FPS state rules (execute only on live simulation ticks)
+  ;; Continuous 60 FPS simulation & popup animation rules
   (:rules (
-    ;; 1. Immediate Auto -> Manual handoff if draggable knob or Parameter HUD moved throttle
-    (:var "autoGuide"     :expr "false"                       :when "(and autoGuide (> (abs (- throttle lastThrottle)) 0.005))")
-    (:var "dwellTimer"    :expr "0.0"                         :when "(not autoGuide)")
+    ;; 1. Immediate Auto -> Manual handoff if draggable throttle knob moved
+    (:var "autoGuide"     :expr "false" :when "(> (abs (- throttle lastThrottle)) 0.005)")
+    (:var "stopOpen"      :expr "0"     :when "(> (abs (- throttle lastThrottle)) 0.005)")
     (:var "lastThrottle"  :expr "throttle")
 
-    ;; 2. Latch 2.0s dwell upon reaching intermediate stations 1, 2, 3 in Auto-Guide
-    (:var "routePos"      :expr "nextDwellStop"               :when "hitDwellStop")
-    (:var "dwellTimer"    :expr "2.0"                         :when "hitDwellStop")
-    (:var "lastDwellStop" :expr "nextDwellStop"               :when "hitDwellStop")
+    ;; 2. Auto-stop & open Station Skill Page upon reaching stations 1, 2, 3, 4
+    (:var "routePos"      :expr "nextStop" :when "hitStop")
+    (:var "activeStation" :expr "nextStop" :when "hitStop")
+    (:var "lastDwellStop" :expr "nextStop" :when "hitStop")
+    (:var "stopOpen"      :expr "1"        :when "hitStop")
 
-    ;; 3. Count down active station dwell, or advance smoothly along mainline
-    (:var "dwellTimer"    :expr "(max 0.0 (- dwellTimer sim_dt))" :when "isDwelling")
-    (:var "routePos"      :expr "(clamp (+ routePos (* effSpeed sim_dt)) 0.0 4.0)" :when "(and (not isDwelling) (not hitDwellStop))")
-
-    ;; 4. Keep activeStation & 4-slot steam pool synchronized
-    (:var "activeStation" :expr "(clamp (round routePos) 0 4)" :when "(> (abs effSpeed) 0.001)")
+    ;; 3. Smooth mainline locomotive travel while popup is closed
+    (:var "routePos"      :expr "(clamp (+ routePos (* effSpeed sim_dt)) 0.0 4.0)" :when "(and (= stopOpen 0) (not hitStop))")
+    (:var "activeStation" :expr "(clamp (round routePos) 0 4)"                     :when "(> (abs effSpeed) 0.001)")
     (:var "steamClock"    :expr "(mod (+ steamClock (* (+ 0.35 (* (abs effSpeed) 2.4)) sim_dt)) 1.0)")
+
+    ;; 4. Stop 1 Character Rig: Shadow-slider drag handoff, patrol walk, bounce & gravity jump
+    (:var "charAutoWalk"   :expr "false"                       :when "(> (abs (- charSlider lastCharSlider)) 0.5)")
+    (:var "charDir"        :expr "(if (>= charSlider lastCharSlider) 1 -1)" :when "(> (abs (- charSlider lastCharSlider)) 0.5)")
+    (:var "charX"          :expr "charSlider"                  :when "(> (abs (- charSlider lastCharSlider)) 0.5)")
+    (:var "doneChar"       :expr "1"                           :when "(> (abs (- charSlider lastCharSlider)) 0.5)")
+    (:var "lastCharSlider" :expr "charSlider")
+
+    (:var "charX"          :expr "(clamp (+ charX (* charDir 82.0 sim_dt)) 44.0 344.0)" :when "(and (= stopOpen 1) (= activeStation 1) charAutoWalk)")
+    (:var "charDir"        :expr "-1" :when "(and charAutoWalk (>= charX 338.0))")
+    (:var "charDir"        :expr "1"  :when "(and charAutoWalk (<= charX 50.0))")
+    (:var "charSlider"     :expr "charX" :when "(and (= stopOpen 1) (= activeStation 1) charAutoWalk)")
+    (:var "lastCharSlider" :expr "charX" :when "(and (= stopOpen 1) (= activeStation 1) charAutoWalk)")
+
+    (:var "charStepT"      :expr "(max 0.0 (- charStepT sim_dt))" :when "(> charStepT 0.0)")
+    (:var "charWalkClock"  :expr "(mod (+ charWalkClock (* 1.85 sim_dt)) 1.0)" :when "(and (= stopOpen 1) (= activeStation 1) charMoving)")
+    (:var "charWaveT"      :expr "(max 0.0 (- charWaveT sim_dt))" :when "(> charWaveT 0.0)")
+
+    ;; Parabolic jump physics for Pip
+    (:var "charJumpY"      :expr "(max 0.0 (+ charJumpY (* charVy sim_dt)))" :when "(or (> charJumpY 0.0) (> charVy 0.0))")
+    (:var "charVy"         :expr "(if (and (<= charJumpY 0.01) (< charVy 0.0)) 0.0 (- charVy (* 560.0 sim_dt)))" :when "(or (> charJumpY 0.0) (!= charVy 0.0))")
+
+    ;; 5. Stop 4 Wave Synth Lab: continuous travelling wave + interaction detection
+    (:var "wavePhase"      :expr "(mod (+ wavePhase (* 0.45 sim_dt)) 1.0)" :when "(and (= stopOpen 1) (= activeStation 4))")
+    (:var "doneLab"        :expr "1" :when "(or (> (abs (- waveFreq lastWaveFreq)) 0.05) (> (abs (- waveAmp lastWaveAmp)) 0.5))")
+    (:var "lastWaveFreq"   :expr "waveFreq")
+    (:var "lastWaveAmp"    :expr "waveAmp")
   ))
 
   (:bindings (
-    ;; Parallax layers
-    (:target "#parallax-far" :attr "transform" :expr "(concat 'translate(' (fixed parallaxFarX 1) ',0)')")
-    (:target "#parallax-mid" :attr "transform" :expr "(concat 'translate(' (fixed parallaxMidX 1) ',0)')")
-
-    ;; Single-matrix locomotive rig, coupled wheel spin & tunnel headlamp boost
+    ;; -------------------------------------------------------------------------
+    ;; Train World & Route Bar
+    ;; -------------------------------------------------------------------------
+    (:target "#parallax-far"    :attr "transform" :expr "(concat 'translate(' (fixed parallaxFarX 1) ',0)')")
+    (:target "#parallax-mid"    :attr "transform" :expr "(concat 'translate(' (fixed parallaxMidX 1) ',0)')")
     (:target "#layer-train-rig" :attr "transform" :expr "(concat 'translate(' (fixed trainX 1) ',' (fixed trainY 1) ')')")
     (:target "#wheel-rear"      :attr "transform" :expr "(concat 'translate(-20,11) rotate(' (fixed wheelDeg 1) ')')")
     (:target "#wheel-front"     :attr "transform" :expr "(concat 'translate(18,11) rotate(' (fixed wheelDeg 1) ')')")
     (:target "#loco-headlamp"   :attr "opacity"   :expr "(if (= inTunnel 1) '1.0' '0.65')")
+    (:target "#track-siding-spur" :attr "opacity" :expr "(if (= branchMode 1) '0.95' '0.28')")
 
-    ;; 4-Slot Fixed Steam Pool (cx drifts aft, cy rises, r expands, opacity fades out)
+    ;; 4-Slot Zero-GC Steam Pool
     (:target "#steam-slot-0"
       (:attr "cx"      :expr "(fixed (- 16.0 (* s0 34.0)) 1)")
       (:attr "cy"      :expr "(fixed (- -24.0 (* s0 36.0)) 1)")
@@ -122,208 +260,498 @@
       (:attr "r"       :expr "(fixed (+ 3.5 (* s3 8.5)) 1)")
       (:attr "opacity" :expr "(fixed (* steamAmp (- 1.0 s3) 0.78) 2)"))
 
-    ;; L·U·M·I·N·A Acronym Ribbon progressive illumination
-    (:target "#lumina-bg-l" :attr "fill" :expr "(if (>= routePos 0.0) '#0ea5e9' '#1e293b')")
-    (:target "#lumina-bg-u" :attr "fill" :expr "(if (or (>= routePos 0.85) (= activeStation 1)) '#6366f1' '#1e293b')")
-    (:target "#lumina-bg-m" :attr "fill" :expr "(if (or (>= routePos 1.85) (= activeStation 2)) '#9333ea' '#1e293b')")
-    (:target "#lumina-bg-i" :attr "fill" :expr "(if (or (>= routePos 2.85) (= activeStation 3)) '#d97706' '#1e293b')")
-    (:target "#lumina-bg-n" :attr "fill" :expr "(if (or (>= routePos 3.85) (= activeStation 4)) '#059669' '#1e293b')")
-    (:target "#lumina-bg-a" :attr "fill" :expr "(if (or (= branchMode 1) (>= routePos 3.85) (= activeStation 4)) '#0284c7' '#1e293b')")
+    ;; L·U·M·I·N·A Ribbon & Route Bar
+    (:target "#lumina-bg-l"        :attr "fill"        :expr "(if (>= routePos 0.0) '#0ea5e9' '#1e293b')")
+    (:target "#lumina-bg-u"        :attr "fill"        :expr "(if (or (>= routePos 0.85) (= activeStation 1)) '#6366f1' '#1e293b')")
+    (:target "#lumina-bg-m"        :attr "fill"        :expr "(if (or (>= routePos 1.85) (= activeStation 2)) '#9333ea' '#1e293b')")
+    (:target "#lumina-bg-i"        :attr "fill"        :expr "(if (or (>= routePos 2.85) (= activeStation 3)) '#d97706' '#1e293b')")
+    (:target "#lumina-bg-n"        :attr "fill"        :expr "(if (or (>= routePos 3.85) (= activeStation 4)) '#059669' '#1e293b')")
     (:target "#lumina-acronym-sub" :attr "textContent" :expr "acronymSub")
 
-    ;; Route bar progress line + active station highlights
-    (:target "#route-progress-fill" :attr "x2" :expr "(fixed trainX 1)")
-    (:target "#station-dot-0" :attr "fill" :expr "(if (= activeStation 0) '#0ea5e9' '#1e293b')")
-    (:target "#station-dot-1" :attr "fill" :expr "(if (= activeStation 1) '#818cf8' '#1e293b')")
-    (:target "#station-dot-2" :attr "fill" :expr "(if (= activeStation 2) '#a855f7' '#1e293b')")
-    (:target "#station-dot-3" :attr "fill" :expr "(if (= activeStation 3) '#f59e0b' '#1e293b')")
-    (:target "#station-dot-4" :attr "fill" :expr "(if (= activeStation 4) '#10b981' '#1e293b')")
+    (:target "#route-progress-fill" :attr "x2"   :expr "(fixed trainX 1)")
+    (:target "#station-dot-0"       :attr "fill" :expr "(if (= activeStation 0) '#0ea5e9' '#1e293b')")
+    (:target "#station-dot-1"       :attr "fill" :expr "(if (= activeStation 1) '#818cf8' '#1e293b')")
+    (:target "#station-dot-2"       :attr "fill" :expr "(if (= activeStation 2) '#a855f7' '#1e293b')")
+    (:target "#station-dot-3"       :attr "fill" :expr "(if (= activeStation 3) '#f59e0b' '#1e293b')")
+    (:target "#station-dot-4"       :attr "fill" :expr "(if (= activeStation 4) '#10b981' '#1e293b')")
 
-    ;; Dormant Branch Overlays (pure declarative reveal/hide — zero DOM mutations)
-    (:target "#track-siding-spur"        :attr "opacity" :expr "(if (= branchMode 1) '0.95' '0.25')")
-    (:target "#branch-xray-blueprint"    :attr "display" :expr "(if (and (= activeStation 0) (= branchMode 1)) 'inline' 'none')")
-    (:target "#branch-universal-viaduct" :attr "display" :expr "(if (and (= activeStation 1) (= branchMode 1)) 'inline' 'none')")
-    (:target "#branch-multi-user"        :attr "display" :expr "(if (and (= activeStation 2) (= branchMode 1)) 'inline' 'none')")
-    (:target "#branch-host-bridge"       :attr "display" :expr "(if (and (= activeStation 3) (= branchMode 1)) 'inline' 'none')")
-    (:target "#branch-ai-siding"         :attr "display" :expr "(if (and (= activeStation 4) (= branchMode 1)) 'inline' 'none')")
+    ;; -------------------------------------------------------------------------
+    ;; Station Skill Pop-up Modal & Page Selector (0..4)
+    ;; -------------------------------------------------------------------------
+    (:target "#layer-skill-modal"     :attr "display"     :expr "(if (= stopOpen 1) 'inline' 'none')")
+    (:target "#modal-header-bar"      :attr "fill"        :expr "modalHeaderFill")
+    (:target "#modal-badge-text"      :attr "textContent" :expr "modalBadge")
+    (:target "#btn-modal-depart-text" :attr "textContent" :expr "departLabel")
 
-    ;; HUD controls & live footprint telemetry
+    (:target "#page-stop-0" :attr "display" :expr "(if (and (= stopOpen 1) (= activeStation 0)) 'inline' 'none')")
+    (:target "#page-stop-1" :attr "display" :expr "(if (and (= stopOpen 1) (= activeStation 1)) 'inline' 'none')")
+    (:target "#page-stop-2" :attr "display" :expr "(if (and (= stopOpen 1) (= activeStation 2)) 'inline' 'none')")
+    (:target "#page-stop-3" :attr "display" :expr "(if (and (= stopOpen 1) (= activeStation 3)) 'inline' 'none')")
+    (:target "#page-stop-4" :attr "display" :expr "(if (and (= stopOpen 1) (= activeStation 4)) 'inline' 'none')")
+
+    ;; Stop 0: Siding Toggle Readout
+    (:target "#btn-stop0-siding-bg"  :attr "fill"        :expr "(if (= branchMode 1) '#581c87' '#1e293b')")
+    (:target "#btn-stop0-siding-txt" :attr "textContent" :expr "(if (= branchMode 1) 'Switch Track Siding Spur: Upper Siding' 'Switch Track Siding Spur: Mainline')")
+
+    ;; Stop 1: Pip Articulated Character Rig Bindings
+    (:target "#pip-rig"          :attr "transform"   :expr "(concat 'translate(' (fixed charX 1) ',' (fixed pipY 1) ') scale(' charDir ',1)')")
+    (:target "#pip-shadow"       :attr "cx"          :expr "(fixed charX 1)")
+    (:target "#pip-shadow"       :attr "rx"          :expr "(fixed pipShadowRx 1)")
+    (:target "#pip-shadow"       :attr "opacity"     :expr "(fixed pipShadowOp 2)")
+    (:target "#pip-leg-l"        :attr "transform"   :expr "(concat 'translate(-5,-24) rotate(' (fixed legSwing 1) ')')")
+    (:target "#pip-leg-r"        :attr "transform"   :expr "(concat 'translate(5,-24) rotate(' (fixed (- 0.0 legSwing) 1) ')')")
+    (:target "#pip-arm-l"        :attr "transform"   :expr "(concat 'translate(-8,-48) rotate(' (fixed armSwingL 1) ')')")
+    (:target "#pip-arm-r"        :attr "transform"   :expr "(concat 'translate(10,-48) rotate(' (fixed armSwingR 1) ')')")
+    (:target "#pip-head"         :attr "transform"   :expr "(concat 'translate(0,' (fixed (+ -68.0 headBobY) 1) ')')")
+    (:target "#pip-sparkles"     :attr "opacity"     :expr "(fixed pipSparkOp 2)")
+    (:target "#pip-slider-knob"  :attr "transform"   :expr "(concat 'translate(' (fixed pipKnobX 1) ',0)')")
+    (:target "#pip-status-text"  :attr "textContent" :expr "pipStatus")
+    (:target "#btn-pip-patrol-bg"  :attr "fill"        :expr "(if charAutoWalk '#312e81' '#1e293b')")
+    (:target "#btn-pip-patrol-txt" :attr "textContent" :expr "(if charAutoWalk 'Auto-Walk Patrol: On' 'Auto-Walk Patrol: Off')")
+
+    ;; Stop 2: Interactive Live Quiz Bindings
+    (:target "#btn-quiz-q0-bg"   :attr "fill"        :expr "(if (= quizQ 0) '#7e22ce' '#1e293b')")
+    (:target "#btn-quiz-q1-bg"   :attr "fill"        :expr "(if (= quizQ 1) '#7e22ce' '#1e293b')")
+    (:target "#quiz-score-badge" :attr "textContent" :expr "(concat 'Score: ' quizScore ' / 2')")
+    (:target "#quiz-prompt-text" :attr "textContent" :expr "quizPrompt")
+    (:target "#quiz-opt-txt-0"   :attr "textContent" :expr "quizOpt0Txt")
+    (:target "#quiz-opt-txt-1"   :attr "textContent" :expr "quizOpt1Txt")
+    (:target "#quiz-opt-txt-2"   :attr "textContent" :expr "quizOpt2Txt")
+    (:target "#quiz-opt-txt-3"   :attr "textContent" :expr "quizOpt3Txt")
+    (:target "#quiz-opt-bg-0"    :attr "fill"        :expr "(if (= quizCurAns 0) (if (= quizRightIdx 0) '#065f46' '#7f1d1d') '#1e293b')")
+    (:target "#quiz-opt-bg-0"    :attr "stroke"      :expr "(if (= quizCurAns 0) (if (= quizRightIdx 0) '#34d399' '#f87171') '#475569')")
+    (:target "#quiz-opt-bg-1"    :attr "fill"        :expr "(if (= quizCurAns 1) (if (= quizRightIdx 1) '#065f46' '#7f1d1d') '#1e293b')")
+    (:target "#quiz-opt-bg-1"    :attr "stroke"      :expr "(if (= quizCurAns 1) (if (= quizRightIdx 1) '#34d399' '#f87171') '#475569')")
+    (:target "#quiz-opt-bg-2"    :attr "fill"        :expr "(if (= quizCurAns 2) '#7f1d1d' '#1e293b')")
+    (:target "#quiz-opt-bg-2"    :attr "stroke"      :expr "(if (= quizCurAns 2) '#f87171' '#475569')")
+    (:target "#quiz-opt-bg-3"    :attr "fill"        :expr "(if (= quizCurAns 3) '#7f1d1d' '#1e293b')")
+    (:target "#quiz-opt-bg-3"    :attr "stroke"      :expr "(if (= quizCurAns 3) '#f87171' '#475569')")
+    (:target "#quiz-feedback-bg"   :attr "fill"        :expr "(if (< quizCurAns 0) '#0f172a' (if (= quizCurAns quizRightIdx) '#064e3b' '#451a03'))")
+    (:target "#quiz-feedback-bg"   :attr "stroke"      :expr "(if (< quizCurAns 0) '#334155' (if (= quizCurAns quizRightIdx) '#34d399' '#f59e0b'))")
+    (:target "#quiz-feedback-text" :attr "textContent" :expr "quizFeedback")
+
+    ;; Stop 3: Playable 3-Word Mini Crossword Bindings
+    (:target "#cw-ch-0" :attr "textContent" :expr "cwCh0")
+    (:target "#cw-ch-1" :attr "textContent" :expr "cwCh1")
+    (:target "#cw-ch-2" :attr "textContent" :expr "cwCh2")
+    (:target "#cw-ch-3" :attr "textContent" :expr "cwCh3")
+    (:target "#cw-ch-4" :attr "textContent" :expr "cwCh4")
+    (:target "#cw-ch-5" :attr "textContent" :expr "cwCh5")
+    (:target "#cw-ch-6" :attr "textContent" :expr "cwCh6")
+
+    (:target "#cw-bg-0" :attr "fill"   :expr "(if (= cw0 6) '#064e3b' (if (> cw0 0) '#78350f' '#1e293b'))")
+    (:target "#cw-bg-1" :attr "fill"   :expr "(if (= cw1 7) '#064e3b' (if (> cw1 0) '#78350f' '#1e293b'))")
+    (:target "#cw-bg-2" :attr "fill"   :expr "(if (= cw2 2) '#064e3b' (if (> cw2 0) '#78350f' '#1e293b'))")
+    (:target "#cw-bg-3" :attr "fill"   :expr "(if (= cw3 3) '#064e3b' (if (> cw3 0) '#78350f' '#1e293b'))")
+    (:target "#cw-bg-4" :attr "fill"   :expr "(if (= cw4 4) '#064e3b' (if (> cw4 0) '#78350f' '#1e293b'))")
+    (:target "#cw-bg-5" :attr "fill"   :expr "(if (= cw5 1) '#064e3b' (if (> cw5 0) '#78350f' '#1e293b'))")
+    (:target "#cw-bg-6" :attr "fill"   :expr "(if (= cw6 5) '#064e3b' (if (> cw6 0) '#78350f' '#1e293b'))")
+
+    (:target "#cw-bg-0" :attr "stroke" :expr "(if (= cwSel 0) '#38bdf8' (if (= cw0 6) '#34d399' '#475569'))")
+    (:target "#cw-bg-1" :attr "stroke" :expr "(if (= cwSel 1) '#38bdf8' (if (= cw1 7) '#34d399' '#475569'))")
+    (:target "#cw-bg-2" :attr "stroke" :expr "(if (= cwSel 2) '#38bdf8' (if (= cw2 2) '#34d399' '#475569'))")
+    (:target "#cw-bg-3" :attr "stroke" :expr "(if (= cwSel 3) '#38bdf8' (if (= cw3 3) '#34d399' '#475569'))")
+    (:target "#cw-bg-4" :attr "stroke" :expr "(if (= cwSel 4) '#38bdf8' (if (= cw4 4) '#34d399' '#475569'))")
+    (:target "#cw-bg-5" :attr "stroke" :expr "(if (= cwSel 5) '#38bdf8' (if (= cw5 1) '#34d399' '#475569'))")
+    (:target "#cw-bg-6" :attr "stroke" :expr "(if (= cwSel 6) '#38bdf8' (if (= cw6 5) '#34d399' '#475569'))")
+
+    (:target "#cw-progress-text" :attr "textContent" :expr "cwProgText")
+    (:target "#cw-clue-1a"       :attr "fill"        :expr "(if cwW1 '#6ee7b7' '#e2e8f0')")
+    (:target "#cw-clue-1d"       :attr "fill"        :expr "(if cwW2 '#6ee7b7' '#e2e8f0')")
+    (:target "#cw-clue-2a"       :attr "fill"        :expr "(if cwW3 '#6ee7b7' '#e2e8f0')")
+
+    ;; Stop 4: Live Oscilloscope Wave Lab & Passport Bindings
+    (:target "#term-wave-path"    :attr "d"           :expr "wavePathD")
+    (:target "#term-wave-bead"    :attr "cy"          :expr "(fixed w6 1)")
+    (:target "#term-wave-readout" :attr "textContent" :expr "(concat 'f = ' (fixed waveFreq 2) ' Hz · A = ' (round waveAmp) ' px · 0 KB audio')")
+    (:target "#wave-freq-knob"    :attr "transform"   :expr "(concat 'translate(' (fixed freqKnobX 1) ',0)')")
+    (:target "#wave-amp-knob"     :attr "transform"   :expr "(concat 'translate(' (fixed ampKnobX 1) ',0)')")
+
+    (:target "#pass-bg-char"  :attr "fill"        :expr "(if (= doneChar 1) '#065f46' '#1e293b')")
+    (:target "#pass-txt-char" :attr "textContent" :expr "(if (= doneChar 1) '✓ Rig' '○ Rig')")
+    (:target "#pass-bg-quiz"  :attr "fill"        :expr "(if (= doneQuiz 1) '#065f46' '#1e293b')")
+    (:target "#pass-txt-quiz" :attr "textContent" :expr "(if (= doneQuiz 1) '✓ Quiz' '○ Quiz')")
+    (:target "#pass-bg-cw"    :attr "fill"        :expr "(if (or (= doneCw 1) cwSolved) '#065f46' '#1e293b')")
+    (:target "#pass-txt-cw"   :attr "textContent" :expr "(if cwSolved '★ Grid' (if (= doneCw 1) '✓ Grid' '○ Grid'))")
+    (:target "#pass-bg-lab"   :attr "fill"        :expr "(if (= doneLab 1) '#065f46' '#1e293b')")
+    (:target "#pass-txt-lab"  :attr "textContent" :expr "(if (= doneLab 1) '✓ Wave' '○ Wave')")
+
+    ;; -------------------------------------------------------------------------
+    ;; Bottom HUD Controls & Telemetry
+    ;; -------------------------------------------------------------------------
     (:target "#ctrl-throttle-knob" :attr "transform"   :expr "(concat 'translate(' (fixed throttleKnobX 1) ',0)')")
     (:target "#hud-throttle-val"   :attr "textContent" :expr "(concat (if (>= throttle 0) '+' '') (fixed throttle 2))")
     (:target "#hud-station-title"  :attr "textContent" :expr "stationTitle")
     (:target "#hud-state-readout"  :attr "textContent" :expr "stateReadout")
     (:target "#hud-mode-text"      :attr "textContent" :expr "modeLabel")
-    (:target "#hud-mode-bg"        :attr "fill"        :expr "(if isDwelling '#1e3a8a' (if autoGuide '#0c4a6e' '#064e3b'))")
+    (:target "#hud-mode-bg"        :attr "fill"        :expr "(if (= stopOpen 1) '#581c87' (if autoGuide '#0c4a6e' '#064e3b'))")
     (:target "#btn-auto-bg"        :attr "fill"        :expr "(if autoGuide '#0c4a6e' '#1e293b')")
     (:target "#btn-dwell-bg"       :attr "fill"        :expr "(if dwellEnabled '#1e3a8a' '#1e293b')")
-    (:target "#btn-dwell-text"     :attr "textContent" :expr "(if dwellEnabled 'Dwell: On' 'Dwell: Off')")
-    (:target "#btn-branch-bg"      :attr "fill"        :expr "(if (= branchMode 1) '#581c87' '#1e293b')")
-    (:target "#btn-branch-text"    :attr "textContent" :expr "(if (= branchMode 1) 'Branch: On' 'Branch: Off')")
+    (:target "#btn-dwell-text"     :attr "textContent" :expr "(if dwellEnabled 'Stops: On' 'Stops: Off')")
+    (:target "#btn-skill-bg"       :attr "fill"        :expr "(if (= stopOpen 1) '#7e22ce' '#1e293b')")
+    (:target "#btn-skill-text"     :attr "textContent" :expr "(if (= stopOpen 1) 'Hide Page' 'Skill Page')")
   ))
 
-  ;; Canonical kebab-case gestures (:clickable, :key, :draggable, :from-attr, :min-x, :max-x)
   (:gestures (
-    ;; Instant jump to any station on the route bar (reads data-station="0..4")
+    ;; -------------------------------------------------------------------------
+    ;; Station Navigation (clicks on L-U-M-I-N ribbon or route dots jump & open page!)
+    ;; -------------------------------------------------------------------------
     (:clickable :target ".station-node" :set-var "activeStation" :from-attr "data-station"
       (:seq
         (:set-var "routePos"      :val-expr "activeStation")
         (:set-var "lastDwellStop" :val-expr "activeStation")
-        (:set-var "dwellTimer"    :val 0.0)
+        (:set-var "stopOpen"      :val 1)
         (:set-var "autoGuide"     :val false)
         (:set-var "throttle"      :val 0.0)
         (:set-var "lastThrottle"  :val 0.0)
         (:tone 587.33)))
 
-    ;; Prev / Next station stepping (buttons + Left/Right arrows)
+    ;; Modal Header: Depart -> Next Stop (or Replay Tour on Stop 4!)
+    (:clickable :target "#btn-modal-depart"
+      (:seq
+        (:set-var "routePos"      :val-expr "(if (>= activeStation 4) 0.0 routePos)")
+        (:set-var "activeStation" :val-expr "(if (>= activeStation 4) 0 activeStation)")
+        (:set-var "lastDwellStop" :val-expr "(if (>= activeStation 4) 0 activeStation)")
+        (:set-var "stopOpen"      :val 0)
+        (:set-var "autoGuide"     :val true)
+        (:set-var "dwellEnabled"  :val true)
+        (:set-var "throttle"      :val 0.55)
+        (:set-var "lastThrottle"  :val 0.55)
+        (:tone "587.33,739.99,880")))
+
+    ;; Modal Header: Close (watch train / drive manually)
+    (:clickable :target "#btn-modal-close" :set-var "stopOpen" :val 0 :tone 392)
+    (:key       :code "Escape"             :set-var "stopOpen" :val 0 :tone 392)
+
+    ;; Toggle Skill Page anytime (button + KeyP)
+    (:clickable :target "#btn-skill-page" :toggle-var "stopOpen" :on-val 1 :off-val 0 :tone 523.25)
+    (:key       :code "KeyP"              :toggle-var "stopOpen" :on-val 1 :off-val 0 :tone 523.25)
+
+    ;; -------------------------------------------------------------------------
+    ;; Stop 0 Interactions: Siding Turnout + Start Tour
+    ;; -------------------------------------------------------------------------
+    (:clickable :target "#btn-stop0-siding" :toggle-var "branchMode" :on-val 1 :off-val 0 :tone 659.25)
+    (:clickable :target "#btn-stop0-start"
+      (:seq
+        (:set-var "routePos"      :val 0.0)
+        (:set-var "activeStation" :val 0)
+        (:set-var "lastDwellStop" :val 0)
+        (:set-var "stopOpen"      :val 0)
+        (:set-var "autoGuide"     :val true)
+        (:set-var "dwellEnabled"  :val true)
+        (:tone "587.33,739.99,880")))
+
+    ;; -------------------------------------------------------------------------
+    ;; Stop 1 Interactions: Pip the Articulated Character Rig
+    ;; -------------------------------------------------------------------------
+    (:clickable :target "#btn-pip-left"
+      (:seq
+        (:set-var "charAutoWalk"   :val false)
+        (:set-var "charDir"        :val -1)
+        (:set-var "charX"          :val-expr "(clamp (- charX 28.0) 44.0 344.0)")
+        (:set-var "charSlider"     :val-expr "charX")
+        (:set-var "lastCharSlider" :val-expr "charX")
+        (:set-var "charStepT"      :val 0.35)
+        (:set-var "doneChar"       :val 1)
+        (:tone 392)))
+    (:clickable :target "#btn-pip-right"
+      (:seq
+        (:set-var "charAutoWalk"   :val false)
+        (:set-var "charDir"        :val 1)
+        (:set-var "charX"          :val-expr "(clamp (+ charX 28.0) 44.0 344.0)")
+        (:set-var "charSlider"     :val-expr "charX")
+        (:set-var "lastCharSlider" :val-expr "charX")
+        (:set-var "charStepT"      :val 0.35)
+        (:set-var "doneChar"       :val 1)
+        (:tone 440)))
+    (:clickable :target "#btn-pip-jump"
+      (:seq
+        (:set-var "charVy"    :val 245.0)
+        (:set-var "charJumpY" :val-expr "(max charJumpY 2.0)")
+        (:set-var "doneChar"  :val 1)
+        (:tone "523.25,659.25")))
+    (:clickable :target "#btn-pip-wave"
+      (:seq
+        (:set-var "charWaveT" :val 1.5)
+        (:set-var "doneChar"  :val 1)
+        (:tone "587.33,880")))
+    (:clickable :target "#btn-pip-patrol"
+      (:seq
+        (:toggle-var "charAutoWalk")
+        (:set-var "doneChar" :val 1)
+        (:tone 493.88)))
+    (:draggable :target "#pip-slider-knob" :axis "x" :var "charSlider" :min-x 0 :max-x 250 :min 44.0 :max 344.0 :step 2.0 :relative true)
+
+    ;; -------------------------------------------------------------------------
+    ;; Stop 2 Interactions: Live Interactive Quiz
+    ;; -------------------------------------------------------------------------
+    (:clickable :target "#btn-quiz-q0" :set-var "quizQ" :val 0 :tone 523.25)
+    (:clickable :target "#btn-quiz-q1" :set-var "quizQ" :val 1 :tone 587.33)
+    (:clickable :target ".quiz-opt-btn" :set-var "quizPick" :from-attr "data-opt"
+      (:seq
+        (:set-var "quizAns0" :val-expr "(if (= quizQ 0) quizPick quizAns0)")
+        (:set-var "quizAns1" :val-expr "(if (= quizQ 1) quizPick quizAns1)")
+        (:set-var "doneQuiz" :val 1)
+        (:tone "523.25,659.25,783.99")))
+
+    ;; -------------------------------------------------------------------------
+    ;; Stop 3 Interactions: Playable 3-Word Mini Crossword (SVG / SIM / MAP)
+    ;; -------------------------------------------------------------------------
+    (:clickable :target ".cw-cell" :set-var "cwSel" :from-attr "data-cell" :tone 440)
+    (:clickable :target ".cw-key"  :set-var "cwPick" :from-attr "data-letter"
+      (:seq
+        (:set-var "cw0"    :val-expr "(if (= cwSel 0) cwPick cw0)")
+        (:set-var "cw1"    :val-expr "(if (= cwSel 1) cwPick cw1)")
+        (:set-var "cw2"    :val-expr "(if (= cwSel 2) cwPick cw2)")
+        (:set-var "cw3"    :val-expr "(if (= cwSel 3) cwPick cw3)")
+        (:set-var "cw4"    :val-expr "(if (= cwSel 4) cwPick cw4)")
+        (:set-var "cw5"    :val-expr "(if (= cwSel 5) cwPick cw5)")
+        (:set-var "cw6"    :val-expr "(if (= cwSel 6) cwPick cw6)")
+        (:set-var "cwSel"  :val-expr "(clamp (+ cwSel 1) 0 6)")
+        (:set-var "doneCw" :val 1)
+        (:tone 659.25)))
+
+    (:clickable :target "#btn-cw-hint"
+      (:seq
+        (:set-var "cw0"    :val-expr "(if (= cwSel 0) 6 cw0)")
+        (:set-var "cw1"    :val-expr "(if (= cwSel 1) 7 cw1)")
+        (:set-var "cw2"    :val-expr "(if (= cwSel 2) 2 cw2)")
+        (:set-var "cw3"    :val-expr "(if (= cwSel 3) 3 cw3)")
+        (:set-var "cw4"    :val-expr "(if (= cwSel 4) 4 cw4)")
+        (:set-var "cw5"    :val-expr "(if (= cwSel 5) 1 cw5)")
+        (:set-var "cw6"    :val-expr "(if (= cwSel 6) 5 cw6)")
+        (:set-var "cwSel"  :val-expr "(clamp (+ cwSel 1) 0 6)")
+        (:set-var "doneCw" :val 1)
+        (:tone "587.33,783.99")))
+
+    (:clickable :target "#btn-cw-solve"
+      (:seq
+        (:set-var "cw0"    :val 6)
+        (:set-var "cw1"    :val 7)
+        (:set-var "cw2"    :val 2)
+        (:set-var "cw3"    :val 3)
+        (:set-var "cw4"    :val 4)
+        (:set-var "cw5"    :val 1)
+        (:set-var "cw6"    :val 5)
+        (:set-var "doneCw" :val 1)
+        (:tone "523.25,659.25,783.99,1046.5")))
+
+    (:clickable :target "#btn-cw-clear"
+      (:seq
+        (:set-var "cw0"   :val 6)
+        (:set-var "cw1"   :val 0)
+        (:set-var "cw2"   :val 0)
+        (:set-var "cw3"   :val 0)
+        (:set-var "cw4"   :val 0)
+        (:set-var "cw5"   :val 0)
+        (:set-var "cw6"   :val 0)
+        (:set-var "cwSel" :val 1)
+        (:tone 330)))
+
+    ;; -------------------------------------------------------------------------
+    ;; Stop 4 Interactions: Live Wave Lab, Procedural Synth & Full Launchpad
+    ;; -------------------------------------------------------------------------
+    (:draggable :target "#wave-freq-knob" :axis "x" :var "waveFreq" :min-x 0 :max-x 110 :min 1.0 :max 5.0  :step 0.25 :relative true)
+    (:draggable :target "#wave-amp-knob"  :axis "x" :var "waveAmp"  :min-x 0 :max-x 110 :min 8.0 :max 42.0 :step 2.0  :relative true)
+
+    (:clickable :target "#btn-synth-c"     (:seq (:set-var "doneLab" :val 1) (:tone 523.25)))
+    (:clickable :target "#btn-synth-e"     (:seq (:set-var "doneLab" :val 1) (:tone 659.25)))
+    (:clickable :target "#btn-synth-chord" (:seq (:set-var "doneLab" :val 1) (:tone "523.25,659.25,783.99,1046.5")))
+
+    ;; Allowlisted SITE_DIRECTIVE 1-Click Full Cartridge Launchers
+    (:clickable :target ".launch-cartridge-btn" :action "load-cartridge" :from-attr "data-preset" :tone 783.99)
+
+    (:clickable :target "#btn-term-replay"
+      (:seq
+        (:set-var "activeStation" :val 0)
+        (:set-var "routePos"      :val 0.0)
+        (:set-var "lastDwellStop" :val 0)
+        (:set-var "stopOpen"      :val 0)
+        (:set-var "autoGuide"     :val true)
+        (:set-var "dwellEnabled"  :val true)
+        (:set-var "throttle"      :val 0.55)
+        (:set-var "lastThrottle"  :val 0.55)
+        (:tone "587.33,739.99,880")))
+
+    ;; -------------------------------------------------------------------------
+    ;; HUD & Keyboard Navigation
+    ;; -------------------------------------------------------------------------
     (:clickable :target "#btn-prev-station"
       (:seq
         (:set-var "autoGuide"     :val false)
-        (:set-var "dwellTimer"    :val 0.0)
         (:set-var "activeStation" :val-expr "(clamp (- activeStation 1) 0 4)")
         (:set-var "routePos"      :val-expr "activeStation")
         (:set-var "lastDwellStop" :val-expr "activeStation")
+        (:set-var "stopOpen"      :val 1)
         (:set-var "throttle"      :val 0.0)
         (:set-var "lastThrottle"  :val 0.0)
         (:tone 440)))
     (:clickable :target "#btn-next-station"
       (:seq
         (:set-var "autoGuide"     :val false)
-        (:set-var "dwellTimer"    :val 0.0)
         (:set-var "activeStation" :val-expr "(clamp (+ activeStation 1) 0 4)")
         (:set-var "routePos"      :val-expr "activeStation")
         (:set-var "lastDwellStop" :val-expr "activeStation")
+        (:set-var "stopOpen"      :val 1)
         (:set-var "throttle"      :val 0.0)
         (:set-var "lastThrottle"  :val 0.0)
         (:tone 523.25)))
     (:key :code "ArrowLeft"
       (:seq
         (:set-var "autoGuide"     :val false)
-        (:set-var "dwellTimer"    :val 0.0)
         (:set-var "activeStation" :val-expr "(clamp (- activeStation 1) 0 4)")
         (:set-var "routePos"      :val-expr "activeStation")
         (:set-var "lastDwellStop" :val-expr "activeStation")
+        (:set-var "stopOpen"      :val 1)
         (:set-var "throttle"      :val 0.0)
         (:set-var "lastThrottle"  :val 0.0)
         (:tone 440)))
     (:key :code "ArrowRight"
       (:seq
         (:set-var "autoGuide"     :val false)
-        (:set-var "dwellTimer"    :val 0.0)
         (:set-var "activeStation" :val-expr "(clamp (+ activeStation 1) 0 4)")
         (:set-var "routePos"      :val-expr "activeStation")
         (:set-var "lastDwellStop" :val-expr "activeStation")
+        (:set-var "stopOpen"      :val 1)
         (:set-var "throttle"      :val 0.0)
         (:set-var "lastThrottle"  :val 0.0)
         (:tone 523.25)))
 
-    ;; Direct keyboard station jumps (1..5 -> stations 0..4)
-    (:key :code "1" (:seq (:set-var "autoGuide" :val false) (:set-var "dwellTimer" :val 0.0) (:set-var "activeStation" :val 0) (:set-var "routePos" :val 0.0) (:set-var "lastDwellStop" :val 0) (:set-var "throttle" :val 0.0) (:set-var "lastThrottle" :val 0.0) (:tone 523.25)))
-    (:key :code "2" (:seq (:set-var "autoGuide" :val false) (:set-var "dwellTimer" :val 0.0) (:set-var "activeStation" :val 1) (:set-var "routePos" :val 1.0) (:set-var "lastDwellStop" :val 1) (:set-var "throttle" :val 0.0) (:set-var "lastThrottle" :val 0.0) (:tone 587.33)))
-    (:key :code "3" (:seq (:set-var "autoGuide" :val false) (:set-var "dwellTimer" :val 0.0) (:set-var "activeStation" :val 2) (:set-var "routePos" :val 2.0) (:set-var "lastDwellStop" :val 2) (:set-var "throttle" :val 0.0) (:set-var "lastThrottle" :val 0.0) (:tone 659.25)))
-    (:key :code "4" (:seq (:set-var "autoGuide" :val false) (:set-var "dwellTimer" :val 0.0) (:set-var "activeStation" :val 3) (:set-var "routePos" :val 3.0) (:set-var "lastDwellStop" :val 3) (:set-var "throttle" :val 0.0) (:set-var "lastThrottle" :val 0.0) (:tone 698.46)))
-    (:key :code "5" (:seq (:set-var "autoGuide" :val false) (:set-var "dwellTimer" :val 0.0) (:set-var "activeStation" :val 4) (:set-var "routePos" :val 4.0) (:set-var "lastDwellStop" :val 4) (:set-var "throttle" :val 0.0) (:set-var "lastThrottle" :val 0.0) (:tone 783.99)))
+    ;; Direct keyboard jumps (1..5 -> stations 0..4 with popup open)
+    (:key :code "1" (:seq (:set-var "autoGuide" :val false) (:set-var "activeStation" :val 0) (:set-var "routePos" :val 0.0) (:set-var "lastDwellStop" :val 0) (:set-var "stopOpen" :val 1) (:set-var "throttle" :val 0.0) (:set-var "lastThrottle" :val 0.0) (:tone 523.25)))
+    (:key :code "2" (:seq (:set-var "autoGuide" :val false) (:set-var "activeStation" :val 1) (:set-var "routePos" :val 1.0) (:set-var "lastDwellStop" :val 1) (:set-var "stopOpen" :val 1) (:set-var "throttle" :val 0.0) (:set-var "lastThrottle" :val 0.0) (:tone 587.33)))
+    (:key :code "3" (:seq (:set-var "autoGuide" :val false) (:set-var "activeStation" :val 2) (:set-var "routePos" :val 2.0) (:set-var "lastDwellStop" :val 2) (:set-var "stopOpen" :val 1) (:set-var "throttle" :val 0.0) (:set-var "lastThrottle" :val 0.0) (:tone 659.25)))
+    (:key :code "4" (:seq (:set-var "autoGuide" :val false) (:set-var "activeStation" :val 3) (:set-var "routePos" :val 3.0) (:set-var "lastDwellStop" :val 3) (:set-var "stopOpen" :val 1) (:set-var "throttle" :val 0.0) (:set-var "lastThrottle" :val 0.0) (:tone 698.46)))
+    (:key :code "5" (:seq (:set-var "autoGuide" :val false) (:set-var "activeStation" :val 4) (:set-var "routePos" :val 4.0) (:set-var "lastDwellStop" :val 4) (:set-var "stopOpen" :val 1) (:set-var "throttle" :val 0.0) (:set-var "lastThrottle" :val 0.0) (:tone 783.99)))
 
-    ;; Continuous manual throttle drag (:relative true lets :bindings own transform)
+    ;; Continuous manual throttle drag
     (:draggable :target "#ctrl-throttle-knob" :axis "x" :var "throttle" :min-x 0 :max-x 220 :min -1.0 :max 1.0 :step 0.05 :relative true)
 
     ;; 1-Click Neutral / Stop detent on throttle track + Digit0
     (:clickable :target "#throttle-zero-hit"
-      (:seq
-        (:set-var "autoGuide"    :val false)
-        (:set-var "dwellTimer"   :val 0.0)
-        (:set-var "throttle"     :val 0.0)
-        (:set-var "lastThrottle" :val 0.0)
-        (:tone 330)))
+      (:seq (:set-var "autoGuide" :val false) (:set-var "throttle" :val 0.0) (:set-var "lastThrottle" :val 0.0) (:tone 330)))
     (:key :code "Digit0"
-      (:seq
-        (:set-var "autoGuide"    :val false)
-        (:set-var "dwellTimer"   :val 0.0)
-        (:set-var "throttle"     :val 0.0)
-        (:set-var "lastThrottle" :val 0.0)
-        (:tone 330)))
+      (:seq (:set-var "autoGuide" :val false) (:set-var "throttle" :val 0.0) (:set-var "lastThrottle" :val 0.0) (:tone 330)))
 
-    ;; Keyboard throttle nudges (ArrowUp/ArrowDown; keeps [W] free for Whiteboard Ink)
+    ;; Keyboard throttle nudges
     (:key :code "ArrowUp"
-      (:seq
-        (:set-var "autoGuide"    :val false)
-        (:set-var "dwellTimer"   :val 0.0)
-        (:step-var "throttle"    :delta 0.15 :min -1.0 :max 1.0)
-        (:set-var "lastThrottle" :val-expr "throttle")))
+      (:seq (:set-var "autoGuide" :val false) (:set-var "stopOpen" :val 0) (:step-var "throttle" :delta 0.15 :min -1.0 :max 1.0) (:set-var "lastThrottle" :val-expr "throttle")))
     (:key :code "ArrowDown"
-      (:seq
-        (:set-var "autoGuide"    :val false)
-        (:set-var "dwellTimer"   :val 0.0)
-        (:step-var "throttle"    :delta -0.15 :min -1.0 :max 1.0)
-        (:set-var "lastThrottle" :val-expr "throttle")))
+      (:seq (:set-var "autoGuide" :val false) (:set-var "stopOpen" :val 0) (:step-var "throttle" :delta -0.15 :min -1.0 :max 1.0) (:set-var "lastThrottle" :val-expr "throttle")))
 
-    ;; Toggle Auto-Guide (re-syncs lastDwellStop & lastThrottle for clean resume)
+    ;; Toggle Auto-Tour
     (:clickable :target "#btn-auto-guide"
       (:seq
         (:toggle-var "autoGuide")
-        (:set-var "dwellTimer"    :val 0.0)
+        (:set-var "stopOpen"      :val 0)
         (:set-var "lastDwellStop" :val-expr "(clamp (floor routePos) 0 4)")
         (:set-var "lastThrottle"  :val-expr "throttle")
         (:tone 493.88)))
     (:key :code "KeyG"
       (:seq
         (:toggle-var "autoGuide")
-        (:set-var "dwellTimer"    :val 0.0)
+        (:set-var "stopOpen"      :val 0)
         (:set-var "lastDwellStop" :val-expr "(clamp (floor routePos) 0 4)")
         (:set-var "lastThrottle"  :val-expr "throttle")
         (:tone 493.88)))
 
-    ;; Toggle Station Dwell (button + KeyD)
+    ;; Toggle Auto-Stop Skill Pages (button + KeyD)
     (:clickable :target "#btn-dwell-toggle" :toggle-var "dwellEnabled" :tone 523.25)
     (:key       :code "KeyD"                :toggle-var "dwellEnabled" :tone 523.25)
 
-    ;; Toggle Dormant Branch Overlay (button, A-tile & KeyB)
-    (:clickable :target "#btn-branch-toggle" :toggle-var "branchMode" :on-val 1 :off-val 0 :tone 659.25)
-    (:clickable :target "#lumina-tile-a"     :toggle-var "branchMode" :on-val 1 :off-val 0 :tone 659.25)
-    (:key       :code "KeyB"                 :toggle-var "branchMode" :on-val 1 :off-val 0 :tone 659.25)
-
-    ;; Manual Procedural Web Audio Horn / Whistle (button + KeyH; 0 KB audio assets)
+    ;; Manual Procedural Web Audio Horn / Whistle (button + KeyH)
     (:clickable :target "#btn-whistle" :tone "587.33,739.99,880")
     (:key       :code "KeyH"           :tone "587.33,739.99,880")
 
-    ;; Clean in-cartridge Reset to Station 0 (mirrors engine simreset defaults)
+    ;; Clean Full Reset (button + KeyR)
     (:clickable :target "#btn-sim-reset"
       (:seq
-        (:set-var "activeStation" :val 0)
-        (:set-var "routePos"      :val 0.0)
-        (:set-var "throttle"      :val 0.55)
-        (:set-var "lastThrottle"  :val 0.55)
-        (:set-var "branchMode"    :val 0)
-        (:set-var "autoGuide"     :val true)
-        (:set-var "dwellEnabled"  :val true)
-        (:set-var "dwellTimer"    :val 0.0)
-        (:set-var "lastDwellStop" :val 0)
-        (:set-var "steamClock"    :val 0.0)
+        (:set-var "activeStation"  :val 0)
+        (:set-var "routePos"       :val 0.0)
+        (:set-var "throttle"       :val 0.55)
+        (:set-var "lastThrottle"   :val 0.55)
+        (:set-var "branchMode"     :val 0)
+        (:set-var "autoGuide"      :val true)
+        (:set-var "dwellEnabled"   :val true)
+        (:set-var "stopOpen"       :val 0)
+        (:set-var "lastDwellStop"  :val 0)
+        (:set-var "steamClock"     :val 0.0)
+        (:set-var "charX"          :val 194.0)
+        (:set-var "charSlider"     :val 194.0)
+        (:set-var "lastCharSlider" :val 194.0)
+        (:set-var "charDir"        :val 1)
+        (:set-var "charAutoWalk"   :val true)
+        (:set-var "charJumpY"      :val 0.0)
+        (:set-var "charVy"         :val 0.0)
+        (:set-var "charWaveT"      :val 0.0)
+        (:set-var "quizQ"          :val 0)
+        (:set-var "quizAns0"       :val -1)
+        (:set-var "quizAns1"       :val -1)
+        (:set-var "cwSel"          :val 1)
+        (:set-var "cw0"            :val 6)
+        (:set-var "cw1"            :val 0)
+        (:set-var "cw2"            :val 0)
+        (:set-var "cw3"            :val 0)
+        (:set-var "cw4"            :val 0)
+        (:set-var "cw5"            :val 0)
+        (:set-var "cw6"            :val 0)
+        (:set-var "waveFreq"       :val 2.0)
+        (:set-var "waveAmp"        :val 28.0)
+        (:set-var "doneChar"       :val 0)
+        (:set-var "doneQuiz"       :val 0)
+        (:set-var "doneCw"         :val 0)
+        (:set-var "doneLab"        :val 0)
         (:tone 392)))
     (:key :code "KeyR"
       (:seq
-        (:set-var "activeStation" :val 0)
-        (:set-var "routePos"      :val 0.0)
-        (:set-var "throttle"      :val 0.55)
-        (:set-var "lastThrottle"  :val 0.55)
-        (:set-var "branchMode"    :val 0)
-        (:set-var "autoGuide"     :val true)
-        (:set-var "dwellEnabled"  :val true)
-        (:set-var "dwellTimer"    :val 0.0)
-        (:set-var "lastDwellStop" :val 0)
-        (:set-var "steamClock"    :val 0.0)
+        (:set-var "activeStation"  :val 0)
+        (:set-var "routePos"       :val 0.0)
+        (:set-var "throttle"       :val 0.55)
+        (:set-var "lastThrottle"   :val 0.55)
+        (:set-var "branchMode"     :val 0)
+        (:set-var "autoGuide"      :val true)
+        (:set-var "dwellEnabled"   :val true)
+        (:set-var "stopOpen"       :val 0)
+        (:set-var "lastDwellStop"  :val 0)
+        (:set-var "steamClock"     :val 0.0)
+        (:set-var "charX"          :val 194.0)
+        (:set-var "charSlider"     :val 194.0)
+        (:set-var "lastCharSlider" :val 194.0)
+        (:set-var "charDir"        :val 1)
+        (:set-var "charAutoWalk"   :val true)
+        (:set-var "charJumpY"      :val 0.0)
+        (:set-var "charVy"         :val 0.0)
+        (:set-var "charWaveT"      :val 0.0)
+        (:set-var "quizQ"          :val 0)
+        (:set-var "quizAns0"       :val -1)
+        (:set-var "quizAns1"       :val -1)
+        (:set-var "cwSel"          :val 1)
+        (:set-var "cw0"            :val 6)
+        (:set-var "cw1"            :val 0)
+        (:set-var "cw2"            :val 0)
+        (:set-var "cw3"            :val 0)
+        (:set-var "cw4"            :val 0)
+        (:set-var "cw5"            :val 0)
+        (:set-var "cw6"            :val 0)
+        (:set-var "waveFreq"       :val 2.0)
+        (:set-var "waveAmp"        :val 28.0)
+        (:set-var "doneChar"       :val 0)
+        (:set-var "doneQuiz"       :val 0)
+        (:set-var "doneCw"         :val 0)
+        (:set-var "doneLab"        :val 0)
         (:tone 392)))
   ))
 
   (:interactive (
     (:checkpoint :t 0.35
-      :prompt "Why does the Lumina Train Showreel pre-allocate a fixed 4-slot steam pool inside the SVG instead of creating new SVG circle nodes each frame?"
-      :options ("To eliminate post-mount DOM allocations and garbage-collection pauses at 60 FPS" "Because SVG does not support circle elements" "To force a full page reload at every station" "Because CSS animations require four circles")
+      :prompt "Why does the Lumina Train Showreel pre-allocate a fixed 4-slot steam pool and dormant Station Skill Pages inside the SVG?"
+      :options ("To eliminate post-mount DOM allocations and garbage-collection pauses at 60 FPS" "Because SVG cannot display pop-up cards" "To require a full server reload at each station" "Because CSS animations require four circles")
       :answer 0
-      :explanation "Recycling 4 pre-mounted <circle> slots via phase math keeps hot 60 FPS animation loops strictly zero-GC and sub-0.2 ms.")
+      :explanation "Pre-mounting the steam slots and station pages and switching them declaratively keeps hot 60 FPS loops strictly zero-GC and sub-0.2 ms.")
     (:checkpoint :t 0.78
-      :prompt "How does a single compound SVG path with fill-rule='evenodd' render the tunnel portal efficiently?"
-      :options ("It subtracts the inner arch aperture from the outer viaduct polygon in one DOM node" "It loads a transparent PNG mask from a CDN" "It spawns a WebGL shader canvas over the train" "It hides the train by deleting its DOM element")
+      :prompt "How can a single ~15 KB cartridge deliver a moving character rig, live quiz, playable crossword, and oscilloscope synth offline?"
+      :options ("All logic is compiled into pure declarative S-expression bytecode (.astb) driving W3C SVG + Web Audio" "It downloads four separate Unity WebGL bundles in the background" "It streams pre-recorded MP4 video from a CDN" "It embeds an external Flash plugin")
       :answer 0
-      :explanation "Negative-space compound vectorization carves the arch void inside one SVG <path>, eliminating overdraw and mask compositing overhead.")
+      :explanation "Lumina's declarative AST bytecode drives SVG transforms, text bindings, gestures, and procedural Web Audio natively with zero external dependencies.")
   ))
 )

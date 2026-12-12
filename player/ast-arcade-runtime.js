@@ -20,6 +20,103 @@
   const SVG_NS = 'http://www.w3.org/2000/svg';
   const XLINK_NS = 'http://www.w3.org/1999/xlink';
 
+  // ===========================================================================
+  // Transputer-Style Zero-Allocation Spatial & Branchless Sorting Kernel
+  // Pure 31-bit signed integer (Smi) keys — zero HeapNumber boxing, zero GC.
+  // ===========================================================================
+  function _mortonPart1By1(n) {
+    let x = n & 0x00003fff;
+    x = (x | (x << 8)) & 0x00ff00ff;
+    x = (x | (x << 4)) & 0x0f0f0f0f;
+    x = (x | (x << 2)) & 0x33333333;
+    x = (x | (x << 1)) & 0x55555555;
+    return x;
+  }
+
+  function morton2D(x, y) {
+    return (_mortonPart1By1(x) | (_mortonPart1By1(y) << 1));
+  }
+
+  // Exact order-preserving 1/64-px fixed-point Smi integer key
+  function floatToSmiKey(v) {
+    return (v * 64) | 0;
+  }
+
+  // Optimal compare-and-swap primitive on parallel Smi Int32Array (keys, idx)
+  function _casKI(keys, idx, i, j) {
+    const ka = keys[i];
+    const kb = keys[j];
+    if (ka > kb) {
+      keys[i] = kb;
+      keys[j] = ka;
+      const ti = idx[i];
+      idx[i] = idx[j];
+      idx[j] = ti;
+    }
+  }
+
+  // Zero-allocation paired Smi (Int32Array keys, Int32Array idx) sorter:
+  // - Optimal sorting networks for n <= 6
+  // - Fast-path insertion sort for n <= 48
+  // - Ciura-gap Shell sort for larger N (0 scratch allocations)
+  const _CIURA_GAPS = [701, 301, 132, 57, 23, 10, 4, 1];
+  function sortKeyIdxNet(keys, idx, n) {
+    if (n <= 1) return;
+    if (n === 2) { _casKI(keys, idx, 0, 1); return; }
+    if (n === 3) {
+      _casKI(keys, idx, 0, 2); _casKI(keys, idx, 0, 1); _casKI(keys, idx, 1, 2);
+      return;
+    }
+    if (n === 4) {
+      _casKI(keys, idx, 0, 2); _casKI(keys, idx, 1, 3);
+      _casKI(keys, idx, 0, 1); _casKI(keys, idx, 2, 3); _casKI(keys, idx, 1, 2);
+      return;
+    }
+    if (n === 5) {
+      _casKI(keys, idx, 0, 1); _casKI(keys, idx, 3, 4); _casKI(keys, idx, 2, 4);
+      _casKI(keys, idx, 2, 3); _casKI(keys, idx, 0, 3); _casKI(keys, idx, 0, 2);
+      _casKI(keys, idx, 1, 4); _casKI(keys, idx, 1, 3); _casKI(keys, idx, 1, 2);
+      return;
+    }
+    if (n === 6) {
+      _casKI(keys, idx, 1, 2); _casKI(keys, idx, 4, 5); _casKI(keys, idx, 0, 2);
+      _casKI(keys, idx, 3, 5); _casKI(keys, idx, 0, 1); _casKI(keys, idx, 3, 4);
+      _casKI(keys, idx, 2, 5); _casKI(keys, idx, 0, 3); _casKI(keys, idx, 1, 4);
+      _casKI(keys, idx, 2, 4); _casKI(keys, idx, 1, 3); _casKI(keys, idx, 2, 3);
+      return;
+    }
+    if (n <= 48) {
+      for (let i = 1; i < n; i++) {
+        const k = keys[i], id = idx[i];
+        let j = i - 1;
+        if (keys[j] <= k) continue;
+        while (j >= 0 && keys[j] > k) {
+          keys[j + 1] = keys[j];
+          idx[j + 1] = idx[j];
+          j--;
+        }
+        keys[j + 1] = k;
+        idx[j + 1] = id;
+      }
+      return;
+    }
+    for (let g = 0; g < _CIURA_GAPS.length; g++) {
+      const gap = _CIURA_GAPS[g];
+      if (gap >= n) continue;
+      for (let i = gap; i < n; i++) {
+        const k = keys[i], id = idx[i];
+        let j = i;
+        while (j >= gap && keys[j - gap] > k) {
+          keys[j] = keys[j - gap];
+          idx[j] = idx[j - gap];
+          j -= gap;
+        }
+        keys[j] = k;
+        idx[j] = id;
+      }
+    }
+  }
+
   function _toNum(v, fallback) {
     if (typeof v === 'number' && Number.isFinite(v)) return v;
     if (typeof v === 'string' && v.trim() !== '') {
@@ -527,7 +624,7 @@
       }
     };
 
-    // Case A: Pool vs Pool
+    // Case A: Pool vs Pool (Zero-GC Active Compaction + Two-Pointer Integer Sweep-and-Prune)
     if (rule.b && runtime.pools.has(rule.b)) {
       const poolB = runtime.pools.get(rule.b);
       if (!poolB || poolB.activeCount === 0) return;
@@ -536,6 +633,139 @@
       const capB = poolB.capacity;
       const actA = poolA.active, xA = poolA.x, yA = poolA.y, rA = poolA.r, wA = poolA.w, hA = poolA.h;
       const actB = poolB.active, xB = poolB.x, yB = poolB.y, rB = poolB.r, wB = poolB.w, hB = poolB.h;
+
+      const pairEst = poolA.activeCount * poolB.activeCount;
+      if (pairEst > 256) {
+        const reqCap = capA > capB ? capA : capB;
+        if (!runtime._colCap || runtime._colCap < reqCap) {
+          const nc = Math.max(64, Math.pow(2, Math.ceil(Math.log2(Math.max(1, reqCap)))));
+          runtime._colCap = nc;
+          runtime._colKeysA = new Int32Array(nc);
+          runtime._colIdxA = new Int32Array(nc);
+          runtime._colMinXA = new Float32Array(nc);
+          runtime._colMaxXA = new Float32Array(nc);
+          runtime._colKeysB = new Int32Array(nc);
+          runtime._colIdxB = new Int32Array(nc);
+          runtime._colMinXB = new Float32Array(nc);
+          runtime._colMaxXB = new Float32Array(nc);
+        }
+        const keysA = runtime._colKeysA, idxA = runtime._colIdxA, minXA = runtime._colMinXA, maxXA = runtime._colMaxXA;
+        let nA = 0;
+        for (let i = 0; i < capA; i++) {
+          if (actA[i] === 0) continue;
+          const half = isCircle ? rA[i] : wA[i] * 0.5;
+          const mn = xA[i] - half;
+          minXA[i] = mn;
+          maxXA[i] = xA[i] + half;
+          keysA[nA] = (mn * 64) | 0;
+          idxA[nA] = i;
+          nA++;
+        }
+        sortKeyIdxNet(keysA, idxA, nA);
+
+        if (samePool) {
+          for (let ai = 0; ai < nA; ai++) {
+            const i = idxA[ai];
+            if (actA[i] === 0) continue;
+            const ax = xA[i], ay = yA[i], ar = rA[i], ahw = wA[i] * 0.5, ahh = hA[i] * 0.5;
+            const aMaxX = maxXA[i];
+            for (let bi = ai + 1; bi < nA; bi++) {
+              const j = idxA[bi];
+              if (minXA[j] > aMaxX) break;
+              if (actA[j] === 0) continue;
+              const bx = xA[j], by = yA[j];
+              let hit = false;
+              if (isCircle) {
+                const radSum = ar + rA[j];
+                const dy = ay - by;
+                if (dy > radSum || dy < -radSum) continue;
+                const dx = ax - bx;
+                hit = (dx * dx + dy * dy) <= (radSum * radSum);
+              } else {
+                hit = Math.abs(ax - bx) <= (ahw + wA[j] * 0.5) && Math.abs(ay - by) <= (ahh + hA[j] * 0.5);
+              }
+              if (!hit) continue;
+              const mx = (ax + bx) * 0.5, my = (ay + by) * 0.5;
+              if (damageA > 0) {
+                poolA.hp[i] -= damageA;
+                if (poolA.hp[i] <= 0) poolA.despawn(i);
+              } else if (despawnA) poolA.despawn(i);
+              if (damageB > 0) {
+                poolA.hp[j] -= damageB;
+                if (poolA.hp[j] <= 0) poolA.despawn(j);
+              } else if (despawnB) poolA.despawn(j);
+              fireEffects(mx, my);
+              if (actA[i] === 0) break;
+            }
+          }
+          return;
+        }
+
+        const keysB = runtime._colKeysB, idxB = runtime._colIdxB, minXB = runtime._colMinXB, maxXB = runtime._colMaxXB;
+        let nB = 0;
+        let maxSpanB = 0;
+        for (let j = 0; j < capB; j++) {
+          if (actB[j] === 0) continue;
+          const half = isCircle ? rB[j] : wB[j] * 0.5;
+          const mn = xB[j] - half;
+          const span = half * 2;
+          if (span > maxSpanB) maxSpanB = span;
+          minXB[j] = mn;
+          maxXB[j] = xB[j] + half;
+          keysB[nB] = (mn * 64) | 0;
+          idxB[nB] = j;
+          nB++;
+        }
+        sortKeyIdxNet(keysB, idxB, nB);
+
+        // Two-pointer sweep: tracks the earliest B interval whose maxX could still overlap A
+        let bStart = 0;
+        for (let ai = 0; ai < nA; ai++) {
+          const i = idxA[ai];
+          if (actA[i] === 0) continue;
+          const aMinX = minXA[i];
+          const aMaxX = maxXA[i];
+          const pruneFloor = aMinX - maxSpanB;
+          while (bStart < nB && minXB[idxB[bStart]] < pruneFloor) bStart++;
+
+          const ax = xA[i], ay = yA[i], ar = rA[i], ahw = wA[i] * 0.5, ahh = hA[i] * 0.5;
+          for (let bi = bStart; bi < nB; bi++) {
+            const j = idxB[bi];
+            if (minXB[j] > aMaxX) break;
+            if (actB[j] === 0 || maxXB[j] < aMinX) continue;
+            const bx = xB[j], by = yB[j];
+            let hit = false;
+            if (isCircle) {
+              const radSum = ar + rB[j];
+              const dy = ay - by;
+              if (dy > radSum || dy < -radSum) continue;
+              const dx = ax - bx;
+              hit = (dx * dx + dy * dy) <= (radSum * radSum);
+            } else {
+              hit = Math.abs(ax - bx) <= (ahw + wB[j] * 0.5) && Math.abs(ay - by) <= (ahh + hB[j] * 0.5);
+            }
+            if (!hit) continue;
+
+            const mx = (ax + bx) * 0.5;
+            const my = (ay + by) * 0.5;
+            if (damageA > 0) {
+              poolA.hp[i] -= damageA;
+              if (poolA.hp[i] <= 0) poolA.despawn(i);
+            } else if (despawnA) {
+              poolA.despawn(i);
+            }
+            if (damageB > 0) {
+              poolB.hp[j] -= damageB;
+              if (poolB.hp[j] <= 0) poolB.despawn(j);
+            } else if (despawnB) {
+              poolB.despawn(j);
+            }
+            fireEffects(mx, my);
+            if (actA[i] === 0) break;
+          }
+        }
+        return;
+      }
 
       for (let i = 0; i < capA; i++) {
         if (actA[i] === 0) continue;
@@ -1162,44 +1392,84 @@
         if (endR > maxR) maxR = endR;
         if (endC > maxC) maxC = endC;
       }
-      this.cols = Math.max(maxC, Math.min(24, Math.trunc(_toNum(config.cols, maxC))));
-      this.rows = Math.max(maxR, Math.min(24, Math.trunc(_toNum(config.rows, maxR))));
-      this.count = this.cols * this.rows;
-      this.cellSize = Math.max(18, _toNum(config.cellSize, 36));
+      // Unbounded world-space dimensions (zero artificial 48x48 cap!)
+      this.cols = Math.max(maxC, Math.trunc(_toNum(config.cols, maxC)));
+      this.rows = Math.max(maxR, Math.trunc(_toNum(config.rows, maxR)));
+      this.cellSize = Math.max(12, _toNum(config.cellSize, 26));
       this.originX = _toNum(config.x, 28);
       this.originY = _toNum(config.y, 88);
       this.gap = Math.max(0, _toNum(config.gap, 2));
-      this.rx = Math.max(0, _toNum(config.rx, 5));
+      this.rx = Math.max(2, Math.min(_toNum(config.rx, 4), Math.round(this.cellSize * 0.2)));
 
-      this.solution = new Array(this.count).fill('');
-      this.entered = new Array(this.count).fill('');
-      this.cellStatus = new Uint8Array(this.count); // 0=neutral, 1=correct, 2=wrong, 3=hinted
-      this.clueNums = new Int16Array(this.count);
-      this.acrossClueAt = new Int16Array(this.count).fill(-1);
-      this.downClueAt = new Int16Array(this.count).fill(-1);
+      // Optional human viewing window (enables clipped affine auto-focus camera for large worlds)
+      const rawVW = Number(config.viewW);
+      const rawVH = Number(config.viewH);
+      this.hasViewport = Number.isFinite(rawVW) && Number.isFinite(rawVH) && rawVW > 40 && rawVH > 40;
+      this.viewX = this.hasViewport ? _toNum(config.viewX, this.originX) : this.originX;
+      this.viewY = this.hasViewport ? _toNum(config.viewY, this.originY) : this.originY;
+      this.viewW = this.hasViewport ? rawVW : 0;
+      this.viewH = this.hasViewport ? rawVH : 0;
+      this.cameraActive = false;
+      this.camMode = 'focus'; // 'focus' | 'overview'
+      this.camZoom = 1.0;
+      this.camScale = 1.0;
+      this.camTx = 0;
+      this.camTy = 0;
+
+      // Sparse world storage: only allocated for actual letter cells (O(totalLetters), zero empty bloat)
+      this.cells = new Map(); // idx -> cell object
+      this.cellList = [];
       this.clueSolved = new Uint8Array(this.clues.length);
 
       for (let i = 0; i < this.clues.length; i++) {
         const cl = this.clues[i];
-        const startIdx = cl.row * this.cols + cl.col;
-        if (startIdx >= 0 && startIdx < this.count && this.clueNums[startIdx] === 0) {
-          this.clueNums[startIdx] = cl.num;
-        }
         for (let k = 0; k < cl.answer.length; k++) {
           const r = cl.dir === 'down' ? cl.row + k : cl.row;
           const c = cl.dir === 'across' ? cl.col + k : cl.col;
           if (r < 0 || r >= this.rows || c < 0 || c >= this.cols) continue;
           const idx = r * this.cols + c;
-          this.solution[idx] = cl.answer.charAt(k);
-          if (cl.dir === 'across') this.acrossClueAt[idx] = i;
-          else this.downClueAt[idx] = i;
+          let cell = this.cells.get(idx);
+          if (!cell) {
+            cell = {
+              idx,
+              r,
+              c,
+              sol: cl.answer.charAt(k),
+              entered: '',
+              status: 0, // 0=neutral, 1=correct, 2=wrong, 3=hinted
+              clueNum: 0,
+              acrossIdx: -1,
+              downIdx: -1,
+              g: null,
+              rect: null,
+              letter: null
+            };
+            this.cells.set(idx, cell);
+            this.cellList.push(cell);
+          } else {
+            cell.sol = cl.answer.charAt(k);
+          }
+          if (k === 0 && cell.clueNum === 0) {
+            cell.clueNum = cl.num;
+          }
+          if (cl.dir === 'across') cell.acrossIdx = i;
+          else cell.downIdx = i;
         }
       }
 
-      this.totalCells = 0;
-      for (let i = 0; i < this.count; i++) {
-        if (this.solution[i]) this.totalCells++;
+      this.totalCells = this.cellList.length;
+
+      // Clue ordering & human-legible pagination
+      this.orderedClueIndices = [];
+      for (let i = 0; i < this.clues.length; i++) {
+        if (this.clues[i].dir === 'across') this.orderedClueIndices.push(i);
       }
+      for (let i = 0; i < this.clues.length; i++) {
+        if (this.clues[i].dir === 'down') this.orderedClueIndices.push(i);
+      }
+      this.cluesPerPage = 10;
+      this.usePagedClues = this.clues.length > 10;
+      this.cluePage = 0;
 
       this.cursorRow = this.clues.length > 0 ? this.clues[0].row : 0;
       this.cursorCol = this.clues.length > 0 ? this.clues[0].col : 0;
@@ -1209,20 +1479,27 @@
       this.statusMsg = 'Tap any white square or clue, then type letters!';
 
       this.containerEl = null;
+      this.worldGroupEl = null;
+      this.camToggleTxtEl = null;
+      this.camStatusTxtEl = null;
       this.cluesEl = null;
-      this.cellGroups = new Array(this.count).fill(null);
-      this.cellRects = new Array(this.count).fill(null);
-      this.cellLetters = new Array(this.count).fill(null);
-      this.clueRows = [];
+      this.clueRows = new Map(); // clueIdx -> { g, rect, label, badge }
+      this.cluePagerTxtEl = null;
 
       this._buildDom();
       this._renderAll();
+      this._updateCamera();
       this._syncVars();
     }
 
     _idx(r, c) {
       if (r < 0 || r >= this.rows || c < 0 || c >= this.cols) return -1;
       return r * this.cols + c;
+    }
+
+    _getCell(r, c) {
+      const idx = this._idx(r, c);
+      return idx >= 0 ? (this.cells.get(idx) || null) : null;
     }
 
     _buildDom() {
@@ -1241,13 +1518,49 @@
       const step = cs + this.gap;
       const ox = this.originX;
       const oy = this.originY;
-      const fontSize = Math.max(12, Math.round(cs * 0.56));
-      const numSize = Math.max(8, Math.round(cs * 0.25));
+      const fontSize = Math.max(10, Math.round(cs * 0.56));
+      const numSize = Math.max(6.5, Number((cs * 0.27).toFixed(1)));
 
-      // Subtle board backdrop card
       const pad = 8;
       const boardW = this.cols * step - this.gap + pad * 2;
       const boardH = this.rows * step - this.gap + pad * 2;
+      this._boardMinX = ox - pad;
+      this._boardMinY = oy - pad;
+      this._boardW = boardW;
+      this._boardH = boardH;
+
+      this.cameraActive = this.hasViewport && (boardW > this.viewW - 4 || boardH > this.viewH - 4);
+
+      let drawParent = container;
+      if (this.cameraActive) {
+        const safeClipId = `cw-clip-${this.id.replace(/[^a-zA-Z0-9_-]/g, '_')}`;
+        const defs = document.createElementNS(SVG_NS, 'defs');
+        const clip = document.createElementNS(SVG_NS, 'clipPath');
+        clip.setAttribute('id', safeClipId);
+        const clipRect = document.createElementNS(SVG_NS, 'rect');
+        clipRect.setAttribute('x', String(this.viewX));
+        clipRect.setAttribute('y', String(this.viewY));
+        clipRect.setAttribute('width', String(this.viewW));
+        clipRect.setAttribute('height', String(this.viewH));
+        clipRect.setAttribute('rx', '8');
+        clip.appendChild(clipRect);
+        defs.appendChild(clip);
+        container.appendChild(defs);
+
+        const clipWrap = document.createElementNS(SVG_NS, 'g');
+        clipWrap.setAttribute('clip-path', `url(#${safeClipId})`);
+        const worldG = document.createElementNS(SVG_NS, 'g');
+        worldG.setAttribute('class', 'cw-world');
+        clipWrap.appendChild(worldG);
+        container.appendChild(clipWrap);
+
+        this.worldGroupEl = worldG;
+        drawParent = worldG;
+      } else {
+        this.worldGroupEl = null;
+      }
+
+      // Board backdrop card
       const bg = document.createElementNS(SVG_NS, 'rect');
       bg.setAttribute('x', String(ox - pad));
       bg.setAttribute('y', String(oy - pad));
@@ -1257,79 +1570,150 @@
       bg.setAttribute('fill', '#0f172a');
       bg.setAttribute('stroke', '#334155');
       bg.setAttribute('stroke-width', '1.5');
-      container.appendChild(bg);
+      drawParent.appendChild(bg);
 
-      for (let r = 0; r < this.rows; r++) {
-        for (let c = 0; c < this.cols; c++) {
-          const idx = r * this.cols + c;
-          const x = ox + c * step;
-          const y = oy + r * step;
-          const sol = this.solution[idx];
-
-          if (!sol) {
+      // Render classic dark filler squares only for compact grids (<= 14x14);
+      // large sparse grids omit thousands of empty rects for instant 60 FPS performance.
+      if (this.cols <= 14 && this.rows <= 14) {
+        for (let r = 0; r < this.rows; r++) {
+          for (let c = 0; c < this.cols; c++) {
+            if (this.cells.has(r * this.cols + c)) continue;
             const blk = document.createElementNS(SVG_NS, 'rect');
-            blk.setAttribute('x', String(x));
-            blk.setAttribute('y', String(y));
+            blk.setAttribute('x', String(ox + c * step));
+            blk.setAttribute('y', String(oy + r * step));
             blk.setAttribute('width', String(cs));
             blk.setAttribute('height', String(cs));
             blk.setAttribute('rx', String(Math.max(2, this.rx - 1)));
             blk.setAttribute('fill', '#1e293b');
             blk.setAttribute('opacity', '0.55');
-            container.appendChild(blk);
-            continue;
+            drawParent.appendChild(blk);
           }
-
-          const g = document.createElementNS(SVG_NS, 'g');
-          g.setAttribute('class', 'cw-cell');
-          g.setAttribute('data-cw-id', this.id);
-          g.setAttribute('data-row', String(r));
-          g.setAttribute('data-col', String(c));
-          g.setAttribute('data-idx', String(idx));
-          g.setAttribute('role', 'button');
-          g.setAttribute('tabindex', '0');
-          g.setAttribute('aria-label', `Row ${r + 1} Column ${c + 1}`);
-          if (g.style) g.style.cursor = 'pointer';
-
-          const rect = document.createElementNS(SVG_NS, 'rect');
-          rect.setAttribute('x', String(x));
-          rect.setAttribute('y', String(y));
-          rect.setAttribute('width', String(cs));
-          rect.setAttribute('height', String(cs));
-          rect.setAttribute('rx', String(this.rx));
-          rect.setAttribute('fill', '#f8fafc');
-          rect.setAttribute('stroke', '#475569');
-          rect.setAttribute('stroke-width', '1.5');
-          g.appendChild(rect);
-
-          const cNum = this.clueNums[idx];
-          if (cNum > 0) {
-            const numTxt = document.createElementNS(SVG_NS, 'text');
-            numTxt.setAttribute('x', String(x + 3));
-            numTxt.setAttribute('y', String(y + numSize + 1));
-            numTxt.setAttribute('font-size', String(numSize));
-            numTxt.setAttribute('font-weight', '800');
-            numTxt.setAttribute('fill', '#475569');
-            numTxt.setAttribute('pointer-events', 'none');
-            numTxt.textContent = String(cNum);
-            g.appendChild(numTxt);
-          }
-
-          const letterTxt = document.createElementNS(SVG_NS, 'text');
-          letterTxt.setAttribute('x', String(x + cs * 0.5));
-          letterTxt.setAttribute('y', String(y + cs * 0.68));
-          letterTxt.setAttribute('text-anchor', 'middle');
-          letterTxt.setAttribute('font-size', String(fontSize));
-          letterTxt.setAttribute('font-weight', '900');
-          letterTxt.setAttribute('fill', '#0f172a');
-          letterTxt.setAttribute('pointer-events', 'none');
-          letterTxt.textContent = '';
-          g.appendChild(letterTxt);
-
-          container.appendChild(g);
-          this.cellGroups[idx] = g;
-          this.cellRects[idx] = rect;
-          this.cellLetters[idx] = letterTxt;
         }
+      }
+
+      // Render only occupied letter cells
+      for (let i = 0; i < this.cellList.length; i++) {
+        const cell = this.cellList[i];
+        const x = ox + cell.c * step;
+        const y = oy + cell.r * step;
+
+        const g = document.createElementNS(SVG_NS, 'g');
+        g.setAttribute('class', 'cw-cell');
+        g.setAttribute('data-cw-id', this.id);
+        g.setAttribute('data-row', String(cell.r));
+        g.setAttribute('data-col', String(cell.c));
+        g.setAttribute('data-idx', String(cell.idx));
+        g.setAttribute('role', 'button');
+        g.setAttribute('tabindex', '0');
+        g.setAttribute('aria-label', `Row ${cell.r + 1} Column ${cell.c + 1}`);
+        if (g.style) g.style.cursor = 'pointer';
+
+        const rect = document.createElementNS(SVG_NS, 'rect');
+        rect.setAttribute('x', String(x));
+        rect.setAttribute('y', String(y));
+        rect.setAttribute('width', String(cs));
+        rect.setAttribute('height', String(cs));
+        rect.setAttribute('rx', String(this.rx));
+        rect.setAttribute('fill', '#f8fafc');
+        rect.setAttribute('stroke', '#475569');
+        rect.setAttribute('stroke-width', '1.5');
+        g.appendChild(rect);
+
+        if (cell.clueNum > 0) {
+          const numTxt = document.createElementNS(SVG_NS, 'text');
+          numTxt.setAttribute('x', String(x + 2.5));
+          numTxt.setAttribute('y', String(y + numSize + 1));
+          numTxt.setAttribute('font-size', String(numSize));
+          numTxt.setAttribute('font-weight', '800');
+          numTxt.setAttribute('fill', '#475569');
+          numTxt.setAttribute('pointer-events', 'none');
+          numTxt.textContent = String(cell.clueNum);
+          g.appendChild(numTxt);
+        }
+
+        const letterTxt = document.createElementNS(SVG_NS, 'text');
+        letterTxt.setAttribute('x', String(x + cs * 0.5));
+        letterTxt.setAttribute('y', String(y + cs * 0.70));
+        letterTxt.setAttribute('text-anchor', 'middle');
+        letterTxt.setAttribute('font-size', String(fontSize));
+        letterTxt.setAttribute('font-weight', '900');
+        letterTxt.setAttribute('fill', '#0f172a');
+        letterTxt.setAttribute('pointer-events', 'none');
+        letterTxt.textContent = '';
+        g.appendChild(letterTxt);
+
+        drawParent.appendChild(g);
+        cell.g = g;
+        cell.rect = rect;
+        cell.letter = letterTxt;
+      }
+
+      // Floating declarative Camera HUD bar (only shown when world exceeds viewport)
+      if (this.cameraActive) {
+        const hudY = this.viewY + this.viewH - 25;
+        const hudG = document.createElementNS(SVG_NS, 'g');
+        hudG.setAttribute('class', 'cw-cam-hud');
+
+        const hudBg = document.createElementNS(SVG_NS, 'rect');
+        hudBg.setAttribute('x', String(this.viewX + 4));
+        hudBg.setAttribute('y', String(hudY));
+        hudBg.setAttribute('width', String(this.viewW - 8));
+        hudBg.setAttribute('height', '22');
+        hudBg.setAttribute('rx', '6');
+        hudBg.setAttribute('fill', '#0b1526');
+        hudBg.setAttribute('fill-opacity', '0.92');
+        hudBg.setAttribute('stroke', '#334155');
+        hudBg.setAttribute('stroke-width', '1');
+        hudG.appendChild(hudBg);
+
+        const statusTxt = document.createElementNS(SVG_NS, 'text');
+        statusTxt.setAttribute('x', String(this.viewX + 12));
+        statusTxt.setAttribute('y', String(hudY + 14.5));
+        statusTxt.setAttribute('font-size', '9.5');
+        statusTxt.setAttribute('font-weight', '700');
+        statusTxt.setAttribute('fill', '#94a3b8');
+        statusTxt.setAttribute('pointer-events', 'none');
+        statusTxt.textContent = `Camera • ${this.cols}×${this.rows}`;
+        hudG.appendChild(statusTxt);
+        this.camStatusTxtEl = statusTxt;
+
+        const rightEdge = this.viewX + this.viewW - 8;
+        const makeCamBtn = (cls, x, w, label, fill, stroke) => {
+          const btnG = document.createElementNS(SVG_NS, 'g');
+          btnG.setAttribute('class', cls);
+          btnG.setAttribute('data-cw-id', this.id);
+          btnG.setAttribute('role', 'button');
+          btnG.setAttribute('tabindex', '0');
+          if (btnG.style) btnG.style.cursor = 'pointer';
+          const rEl = document.createElementNS(SVG_NS, 'rect');
+          rEl.setAttribute('x', String(x));
+          rEl.setAttribute('y', String(hudY + 2.5));
+          rEl.setAttribute('width', String(w));
+          rEl.setAttribute('height', '17');
+          rEl.setAttribute('rx', '4');
+          rEl.setAttribute('fill', fill);
+          rEl.setAttribute('stroke', stroke);
+          rEl.setAttribute('stroke-width', '1');
+          const tEl = document.createElementNS(SVG_NS, 'text');
+          tEl.setAttribute('x', String(x + w * 0.5));
+          tEl.setAttribute('y', String(hudY + 14));
+          tEl.setAttribute('text-anchor', 'middle');
+          tEl.setAttribute('font-size', '9.5');
+          tEl.setAttribute('font-weight', '800');
+          tEl.setAttribute('fill', '#f8fafc');
+          tEl.setAttribute('pointer-events', 'none');
+          tEl.textContent = label;
+          btnG.appendChild(rEl);
+          btnG.appendChild(tEl);
+          hudG.appendChild(btnG);
+          return tEl;
+        };
+
+        this.camToggleTxtEl = makeCamBtn('cw-cam-toggle', rightEdge - 114, 68, '🗺 Fit All', '#1d4ed8', '#60a5fa');
+        makeCamBtn('cw-cam-out', rightEdge - 42, 19, '−', '#1e293b', '#475569');
+        makeCamBtn('cw-cam-in', rightEdge - 20, 19, '+', '#1e293b', '#475569');
+
+        container.appendChild(hudG);
       }
 
       // Optional auto-rendered interactive clue list
@@ -1337,85 +1721,302 @@
         const cluesRoot = _queryStageEl(this.stageSvg, this.config.cluesTarget);
         if (cluesRoot) {
           this.cluesEl = cluesRoot;
-          while (cluesRoot.firstChild) cluesRoot.removeChild(cluesRoot.firstChild);
-          this.clueRows = [];
-
-          const acrossClues = this.clues.filter(c => c.dir === 'across');
-          const downClues = this.clues.filter(c => c.dir === 'down');
-          let curY = 0;
-          const renderSection = (title, list) => {
-            const hdr = document.createElementNS(SVG_NS, 'text');
-            hdr.setAttribute('x', '0');
-            hdr.setAttribute('y', String(curY + 12));
-            hdr.setAttribute('font-size', '10.5');
-            hdr.setAttribute('font-weight', '900');
-            hdr.setAttribute('letter-spacing', '0.8');
-            hdr.setAttribute('fill', '#38bdf8');
-            hdr.textContent = title;
-            cluesRoot.appendChild(hdr);
-            curY += 18;
-
-            for (let i = 0; i < list.length; i++) {
-              const cl = list[i];
-              const rowG = document.createElementNS(SVG_NS, 'g');
-              rowG.setAttribute('class', 'cw-clue');
-              rowG.setAttribute('data-cw-id', this.id);
-              rowG.setAttribute('data-clue-idx', String(cl.idx));
-              rowG.setAttribute('role', 'button');
-              rowG.setAttribute('tabindex', '0');
-              if (rowG.style) rowG.style.cursor = 'pointer';
-
-              const bgRect = document.createElementNS(SVG_NS, 'rect');
-              bgRect.setAttribute('x', '0');
-              bgRect.setAttribute('y', String(curY));
-              bgRect.setAttribute('width', '396');
-              bgRect.setAttribute('height', '21');
-              bgRect.setAttribute('rx', '5');
-              bgRect.setAttribute('fill', '#1e293b');
-              bgRect.setAttribute('stroke', '#334155');
-              bgRect.setAttribute('stroke-width', '1');
-              rowG.appendChild(bgRect);
-
-              const labelTxt = document.createElementNS(SVG_NS, 'text');
-              labelTxt.setAttribute('x', '8');
-              labelTxt.setAttribute('y', String(curY + 14));
-              labelTxt.setAttribute('font-size', '10.2');
-              labelTxt.setAttribute('font-weight', '600');
-              labelTxt.setAttribute('fill', '#e2e8f0');
-              labelTxt.setAttribute('pointer-events', 'none');
-              const rawHint = `${cl.num}. ${cl.hint} (${cl.answer.length})`;
-              labelTxt.textContent = rawHint.length > 62 ? rawHint.slice(0, 61) + '…' : rawHint;
-              rowG.appendChild(labelTxt);
-
-              const badgeTxt = document.createElementNS(SVG_NS, 'text');
-              badgeTxt.setAttribute('x', '388');
-              badgeTxt.setAttribute('y', String(curY + 14.5));
-              badgeTxt.setAttribute('text-anchor', 'end');
-              badgeTxt.setAttribute('font-size', '11');
-              badgeTxt.setAttribute('font-weight', '900');
-              badgeTxt.setAttribute('fill', '#34d399');
-              badgeTxt.setAttribute('pointer-events', 'none');
-              badgeTxt.textContent = '';
-              rowG.appendChild(badgeTxt);
-
-              cluesRoot.appendChild(rowG);
-              this.clueRows[cl.idx] = { g: rowG, rect: bgRect, label: labelTxt, badge: badgeTxt };
-              curY += 24;
-            }
-            curY += 5;
-          };
-
-          if (acrossClues.length > 0) renderSection('ACROSS', acrossClues);
-          if (downClues.length > 0) renderSection('DOWN', downClues);
+          this._renderCluesList();
         }
       }
     }
 
+    _renderCluesList() {
+      const cluesRoot = this.cluesEl;
+      if (!cluesRoot || typeof document === 'undefined' || typeof document.createElementNS !== 'function') return;
+      while (cluesRoot.firstChild) cluesRoot.removeChild(cluesRoot.firstChild);
+      this.clueRows = new Map();
+      this.cluePagerTxtEl = null;
+
+      if (!this.usePagedClues) {
+        // Classic crisp single-column full list for compact puzzles (<= 10 clues)
+        const acrossClues = this.clues.filter(c => c.dir === 'across');
+        const downClues = this.clues.filter(c => c.dir === 'down');
+        const renderSection = (title, list, startY) => {
+          let curY = startY;
+          const hdr = document.createElementNS(SVG_NS, 'text');
+          hdr.setAttribute('x', '0');
+          hdr.setAttribute('y', String(curY + 11));
+          hdr.setAttribute('font-size', '10.5');
+          hdr.setAttribute('font-weight', '900');
+          hdr.setAttribute('letter-spacing', '0.8');
+          hdr.setAttribute('fill', '#38bdf8');
+          hdr.textContent = title;
+          cluesRoot.appendChild(hdr);
+          curY += 16;
+
+          for (let i = 0; i < list.length; i++) {
+            this._appendClueRow(cluesRoot, list[i], 0, curY, 396, 22, 10.2, 60, false);
+            curY += 24;
+          }
+          return curY + 5;
+        };
+
+        let nextY = 0;
+        if (acrossClues.length > 0) nextY = renderSection('ACROSS', acrossClues, nextY);
+        if (downClues.length > 0) renderSection('DOWN', downClues, nextY);
+        return;
+      }
+
+      // Human-legible paged clue window for unlimited-scale puzzles (> 10 clues)
+      const total = this.orderedClueIndices.length;
+      const totalPages = Math.max(1, Math.ceil(total / this.cluesPerPage));
+      this.cluePage = Math.max(0, Math.min(totalPages - 1, this.cluePage));
+      const start = this.cluePage * this.cluesPerPage;
+      const end = Math.min(total, start + this.cluesPerPage);
+
+      const hdr = document.createElementNS(SVG_NS, 'text');
+      hdr.setAttribute('x', '0');
+      hdr.setAttribute('y', '11');
+      hdr.setAttribute('font-size', '10');
+      hdr.setAttribute('font-weight', '900');
+      hdr.setAttribute('letter-spacing', '0.7');
+      hdr.setAttribute('fill', '#38bdf8');
+      hdr.textContent = `CLUES ${start + 1}–${end} OF ${total}  (A = ACROSS • D = DOWN)`;
+      cluesRoot.appendChild(hdr);
+
+      let curY = 17;
+      for (let pos = start; pos < end; pos++) {
+        const cl = this.clues[this.orderedClueIndices[pos]];
+        if (!cl) continue;
+        this._appendClueRow(cluesRoot, cl, 0, curY, 396, 22, 10.2, 54, true);
+        curY += 24;
+      }
+
+      // Crisp Pager Footer Bar at y = 266
+      const barY = 266;
+      const makePageBtn = (cls, x, w, label) => {
+        const btnG = document.createElementNS(SVG_NS, 'g');
+        btnG.setAttribute('class', cls);
+        btnG.setAttribute('data-cw-id', this.id);
+        btnG.setAttribute('role', 'button');
+        btnG.setAttribute('tabindex', '0');
+        if (btnG.style) btnG.style.cursor = 'pointer';
+        const rEl = document.createElementNS(SVG_NS, 'rect');
+        rEl.setAttribute('x', String(x));
+        rEl.setAttribute('y', String(barY));
+        rEl.setAttribute('width', String(w));
+        rEl.setAttribute('height', '24');
+        rEl.setAttribute('rx', '5');
+        rEl.setAttribute('fill', '#1e293b');
+        rEl.setAttribute('stroke', '#475569');
+        rEl.setAttribute('stroke-width', '1.1');
+        const tEl = document.createElementNS(SVG_NS, 'text');
+        tEl.setAttribute('x', String(x + w * 0.5));
+        tEl.setAttribute('y', String(barY + 15.5));
+        tEl.setAttribute('text-anchor', 'middle');
+        tEl.setAttribute('font-size', '10');
+        tEl.setAttribute('font-weight', '800');
+        tEl.setAttribute('fill', '#f8fafc');
+        tEl.setAttribute('pointer-events', 'none');
+        tEl.textContent = label;
+        btnG.appendChild(rEl);
+        btnG.appendChild(tEl);
+        cluesRoot.appendChild(btnG);
+      };
+
+      makePageBtn('cw-clues-prev', 0, 74, '◀ Prev');
+      makePageBtn('cw-clues-next', 322, 74, 'Next ▶');
+
+      const pageTxt = document.createElementNS(SVG_NS, 'text');
+      pageTxt.setAttribute('x', '198');
+      pageTxt.setAttribute('y', String(barY + 15.5));
+      pageTxt.setAttribute('text-anchor', 'middle');
+      pageTxt.setAttribute('font-size', '10.5');
+      pageTxt.setAttribute('font-weight', '800');
+      pageTxt.setAttribute('fill', '#94a3b8');
+      pageTxt.setAttribute('pointer-events', 'none');
+      pageTxt.textContent = `Page ${this.cluePage + 1} / ${totalPages}`;
+      cluesRoot.appendChild(pageTxt);
+      this.cluePagerTxtEl = pageTxt;
+    }
+
+    _appendClueRow(parent, cl, startX, curY, colW, rowH, clueFont, maxChars, showDirBadge) {
+      const rowG = document.createElementNS(SVG_NS, 'g');
+      rowG.setAttribute('class', 'cw-clue');
+      rowG.setAttribute('data-cw-id', this.id);
+      rowG.setAttribute('data-clue-idx', String(cl.idx));
+      rowG.setAttribute('role', 'button');
+      rowG.setAttribute('tabindex', '0');
+      if (rowG.style) rowG.style.cursor = 'pointer';
+
+      const bgRect = document.createElementNS(SVG_NS, 'rect');
+      bgRect.setAttribute('x', String(startX));
+      bgRect.setAttribute('y', String(curY));
+      bgRect.setAttribute('width', String(colW));
+      bgRect.setAttribute('height', String(rowH));
+      bgRect.setAttribute('rx', '5');
+      bgRect.setAttribute('fill', '#1e293b');
+      bgRect.setAttribute('stroke', '#334155');
+      bgRect.setAttribute('stroke-width', '1');
+      rowG.appendChild(bgRect);
+
+      let textX = startX + 7;
+      if (showDirBadge) {
+        const pill = document.createElementNS(SVG_NS, 'rect');
+        pill.setAttribute('x', String(startX + 4));
+        pill.setAttribute('y', String(curY + 3.5));
+        pill.setAttribute('width', '16');
+        pill.setAttribute('height', String(rowH - 7));
+        pill.setAttribute('rx', '3');
+        pill.setAttribute('fill', cl.dir === 'across' ? '#0369a1' : '#6d28d9');
+        pill.setAttribute('pointer-events', 'none');
+        rowG.appendChild(pill);
+
+        const pillTxt = document.createElementNS(SVG_NS, 'text');
+        pillTxt.setAttribute('x', String(startX + 12));
+        pillTxt.setAttribute('y', String(curY + Math.round(rowH * 0.68)));
+        pillTxt.setAttribute('text-anchor', 'middle');
+        pillTxt.setAttribute('font-size', '9');
+        pillTxt.setAttribute('font-weight', '900');
+        pillTxt.setAttribute('fill', '#ffffff');
+        pillTxt.setAttribute('pointer-events', 'none');
+        pillTxt.textContent = cl.dir === 'across' ? 'A' : 'D';
+        rowG.appendChild(pillTxt);
+        textX = startX + 25;
+      }
+
+      const labelTxt = document.createElementNS(SVG_NS, 'text');
+      labelTxt.setAttribute('x', String(textX));
+      labelTxt.setAttribute('y', String(curY + Math.round(rowH * 0.68)));
+      labelTxt.setAttribute('font-size', String(clueFont));
+      labelTxt.setAttribute('font-weight', '600');
+      labelTxt.setAttribute('fill', '#e2e8f0');
+      labelTxt.setAttribute('pointer-events', 'none');
+      const rawHint = `${cl.num}. ${cl.hint} (${cl.answer.length})`;
+      labelTxt.textContent = rawHint.length > maxChars ? rawHint.slice(0, maxChars - 1) + '…' : rawHint;
+      rowG.appendChild(labelTxt);
+
+      const badgeTxt = document.createElementNS(SVG_NS, 'text');
+      badgeTxt.setAttribute('x', String(startX + colW - 7));
+      badgeTxt.setAttribute('y', String(curY + Math.round(rowH * 0.70)));
+      badgeTxt.setAttribute('text-anchor', 'end');
+      badgeTxt.setAttribute('font-size', String(Math.max(9, clueFont)));
+      badgeTxt.setAttribute('font-weight', '900');
+      badgeTxt.setAttribute('fill', '#34d399');
+      badgeTxt.setAttribute('pointer-events', 'none');
+      badgeTxt.textContent = '';
+      rowG.appendChild(badgeTxt);
+
+      parent.appendChild(rowG);
+      this.clueRows.set(cl.idx, { g: rowG, rect: bgRect, label: labelTxt, badge: badgeTxt });
+    }
+
+    _ensureActiveCluePageVisible() {
+      if (!this.usePagedClues || this.activeClueIdx < 0) return;
+      const pos = this.orderedClueIndices.indexOf(this.activeClueIdx);
+      if (pos < 0) return;
+      const neededPage = Math.floor(pos / this.cluesPerPage);
+      if (neededPage !== this.cluePage) {
+        this.cluePage = neededPage;
+        this._renderCluesList();
+      }
+    }
+
+    stepCluesPage(delta = 1) {
+      if (!this.usePagedClues) return false;
+      const totalPages = Math.max(1, Math.ceil(this.orderedClueIndices.length / this.cluesPerPage));
+      const step = delta >= 0 ? 1 : -1;
+      this.cluePage = (this.cluePage + step + totalPages) % totalPages;
+      this._renderCluesList();
+      this._renderClueHighlights();
+      return true;
+    }
+
+    _updateCamera() {
+      if (!this.cameraActive || !this.worldGroupEl) return;
+      const usableW = Math.max(40, this.viewW - 8);
+      const usableH = Math.max(40, this.viewH - 30); // Leave 26px breathing room for Camera HUD bar
+      const viewCenterX = this.viewX + this.viewW * 0.5;
+      const viewCenterY = this.viewY + usableH * 0.5 + 2;
+
+      const boardW = Math.max(1, this._boardW);
+      const boardH = Math.max(1, this._boardH);
+      const boardCenterX = this._boardMinX + boardW * 0.5;
+      const boardCenterY = this._boardMinY + boardH * 0.5;
+      const overviewScale = Math.min((usableW - 10) / boardW, (usableH - 10) / boardH, 1.0);
+
+      let s = overviewScale;
+      let targetX = boardCenterX;
+      let targetY = boardCenterY;
+
+      if (this.camMode === 'focus' && this.activeClueIdx >= 0 && this.clues[this.activeClueIdx]) {
+        const cl = this.clues[this.activeClueIdx];
+        const step = this.cellSize + this.gap;
+        const x0 = this.originX + cl.col * step;
+        const y0 = this.originY + cl.row * step;
+        const wordW = (cl.dir === 'across' ? cl.answer.length : 1) * step - this.gap;
+        const wordH = (cl.dir === 'down' ? cl.answer.length : 1) * step - this.gap;
+
+        // Include ~1.2 cells of surrounding context so intersecting letters stay in frame
+        const ctxPad = step * 1.25;
+        const focusW = wordW + ctxPad * 2;
+        const focusH = wordH + ctxPad * 2;
+        const fitWordScale = Math.min((usableW - 10) / focusW, (usableH - 10) / focusH);
+        // Never shrink focused letters below readable human threshold (~18px effective cell size)
+        const minHumanScale = Math.min(1.0, 18 / Math.max(12, this.cellSize));
+        const baseScale = Math.max(overviewScale, Math.min(1.12, Math.max(minHumanScale, fitWordScale)));
+        s = Math.max(overviewScale * 0.92, Math.min(1.75, baseScale * this.camZoom));
+
+        const wordCx = x0 + wordW * 0.5;
+        const wordCy = y0 + wordH * 0.5;
+        const curCx = this.originX + this.cursorCol * step + this.cellSize * 0.5;
+        const curCy = this.originY + this.cursorRow * step + this.cellSize * 0.5;
+        // If word is wider/taller than viewport at human reading scale, bias smoothly toward active cursor
+        const exceedsFrame = (wordW * s > usableW - 18) || (wordH * s > usableH - 18);
+        targetX = exceedsFrame ? (curCx * 0.72 + wordCx * 0.28) : wordCx;
+        targetY = exceedsFrame ? (curCy * 0.72 + wordCy * 0.28) : wordCy;
+      }
+
+      const tx = viewCenterX - targetX * s;
+      const ty = viewCenterY - targetY * s;
+      this.camScale = s;
+      this.camTx = tx;
+      this.camTy = ty;
+
+      this.worldGroupEl.setAttribute(
+        'transform',
+        `matrix(${s.toFixed(4)},0,0,${s.toFixed(4)},${tx.toFixed(2)},${ty.toFixed(2)})`
+      );
+      if (this.camToggleTxtEl) {
+        this.camToggleTxtEl.textContent = this.camMode === 'overview' ? '🎯 Focus' : '🗺 Fit All';
+      }
+      if (this.camStatusTxtEl) {
+        const pct = Math.round(s * 100);
+        this.camStatusTxtEl.textContent =
+          this.camMode === 'overview'
+            ? `Map ${pct}% • Tap any word`
+            : `Focus ${pct}% • ${this.cols}×${this.rows}`;
+      }
+    }
+
+    toggleCameraMode() {
+      if (!this.cameraActive) return false;
+      this.camMode = this.camMode === 'overview' ? 'focus' : 'overview';
+      this._updateCamera();
+      return true;
+    }
+
+    adjustZoom(delta = 0.2) {
+      if (!this.cameraActive) return false;
+      if (this.camMode === 'overview' && delta > 0) {
+        this.camMode = 'focus';
+      }
+      this.camZoom = Math.max(0.6, Math.min(1.65, Number((this.camZoom + _toNum(delta, 0.2)).toFixed(2))));
+      this._updateCamera();
+      return true;
+    }
+
     _resolveClueAt(r, c, preferDir) {
-      const idx = this._idx(r, c);
-      if (idx < 0 || !this.solution[idx]) return -1;
-      const a = this.acrossClueAt[idx];
-      const d = this.downClueAt[idx];
+      const cell = this._getCell(r, c);
+      if (!cell) return -1;
+      const a = cell.acrossIdx;
+      const d = cell.downIdx;
       if (preferDir === 'across') {
         if (a >= 0) return a;
         if (d >= 0) { this.activeDir = 'down'; return d; }
@@ -1440,8 +2041,9 @@
       let newlySolvedWord = false;
       let solvedWords = 0;
       let solvedCells = 0;
-      for (let i = 0; i < this.count; i++) {
-        if (this.solution[i] && this.entered[i] === this.solution[i]) solvedCells++;
+      for (let i = 0; i < this.cellList.length; i++) {
+        const cell = this.cellList[i];
+        if (cell.entered === cell.sol) solvedCells++;
       }
       for (let i = 0; i < this.clues.length; i++) {
         const cl = this.clues[i];
@@ -1449,8 +2051,8 @@
         for (let k = 0; k < cl.answer.length; k++) {
           const r = cl.dir === 'down' ? cl.row + k : cl.row;
           const c = cl.dir === 'across' ? cl.col + k : cl.col;
-          const idx = r * this.cols + c;
-          if (this.entered[idx] !== cl.answer.charAt(k)) {
+          const cell = this._getCell(r, c);
+          if (!cell || cell.entered !== cl.answer.charAt(k)) {
             allMatch = false;
             break;
           }
@@ -1466,75 +2068,77 @@
       return { newlySolvedWord, solvedWords, solvedCells, puzzleSolved };
     }
 
-    _isCellInSolvedWord(idx) {
-      const a = this.acrossClueAt[idx];
-      const d = this.downClueAt[idx];
-      return (a >= 0 && this.clueSolved[a] === 1) || (d >= 0 && this.clueSolved[d] === 1);
+    _isCellInSolvedWord(cell) {
+      return (
+        (cell.acrossIdx >= 0 && this.clueSolved[cell.acrossIdx] === 1) ||
+        (cell.downIdx >= 0 && this.clueSolved[cell.downIdx] === 1)
+      );
     }
 
-    _renderAll() {
-      const curIdx = this._idx(this.cursorRow, this.cursorCol);
-      for (let r = 0; r < this.rows; r++) {
-        for (let c = 0; c < this.cols; c++) {
-          const idx = r * this.cols + c;
-          const rect = this.cellRects[idx];
-          const txt = this.cellLetters[idx];
-          if (!rect || !txt) continue;
-
-          txt.textContent = this.entered[idx] || '';
-          const isCursor = idx === curIdx;
-          const inActive = this._isCellInActiveClue(r, c);
-          const status = this.cellStatus[idx];
-          const inSolvedWord = this._isCellInSolvedWord(idx);
-
-          let fill = '#f8fafc';
-          let stroke = '#475569';
-          let sw = '1.5';
-          let txtFill = '#0f172a';
-
-          if (status === 2) {
-            fill = '#ffe4e6';
-            stroke = '#f43f5e';
-            sw = '2';
-            txtFill = '#9f1239';
-          } else if (status === 3) {
-            fill = '#ede9fe';
-            stroke = '#8b5cf6';
-            txtFill = '#4c1d95';
-          } else if (inSolvedWord || status === 1) {
-            fill = '#d1fae5';
-            stroke = '#10b981';
-            txtFill = '#065f46';
-          } else if (inActive) {
-            fill = '#dbeafe';
-            stroke = '#3b82f6';
-          }
-
-          if (isCursor) {
-            fill = status === 2 ? '#fecdd3' : '#fef08a';
-            stroke = '#eab308';
-            sw = '2.5';
-            txtFill = '#0f172a';
-          }
-
-          rect.setAttribute('fill', fill);
-          rect.setAttribute('stroke', stroke);
-          rect.setAttribute('stroke-width', sw);
-          txt.setAttribute('fill', txtFill);
-        }
-      }
-
-      for (let i = 0; i < this.clueRows.length; i++) {
-        const rowObj = this.clueRows[i];
-        if (!rowObj) continue;
-        const isActive = i === this.activeClueIdx;
-        const isSolved = this.clueSolved[i] === 1;
+    _renderClueHighlights() {
+      for (const [clueIdx, rowObj] of this.clueRows.entries()) {
+        const isActive = clueIdx === this.activeClueIdx;
+        const isSolved = this.clueSolved[clueIdx] === 1;
         rowObj.rect.setAttribute('fill', isActive ? '#1d4ed8' : (isSolved ? '#064e3b' : '#1e293b'));
         rowObj.rect.setAttribute('stroke', isActive ? '#60a5fa' : (isSolved ? '#10b981' : '#334155'));
         rowObj.rect.setAttribute('stroke-width', isActive ? '1.8' : '1');
         rowObj.label.setAttribute('fill', isActive ? '#ffffff' : (isSolved ? '#a7f3d0' : '#e2e8f0'));
         rowObj.badge.textContent = isSolved ? '✓' : '';
       }
+    }
+
+    _renderAll() {
+      const curIdx = this._idx(this.cursorRow, this.cursorCol);
+      for (let i = 0; i < this.cellList.length; i++) {
+        const cell = this.cellList[i];
+        const rect = cell.rect;
+        const txt = cell.letter;
+        if (!rect || !txt) continue;
+
+        txt.textContent = cell.entered || '';
+        const isCursor = cell.idx === curIdx;
+        const inActive = this._isCellInActiveClue(cell.r, cell.c);
+        const status = cell.status;
+        const inSolvedWord = this._isCellInSolvedWord(cell);
+
+        let fill = '#f8fafc';
+        let stroke = '#475569';
+        let sw = '1.5';
+        let txtFill = '#0f172a';
+
+        if (status === 2) {
+          fill = '#ffe4e6';
+          stroke = '#f43f5e';
+          sw = '2';
+          txtFill = '#9f1239';
+        } else if (status === 3) {
+          fill = '#ede9fe';
+          stroke = '#8b5cf6';
+          txtFill = '#4c1d95';
+        } else if (inSolvedWord || status === 1) {
+          fill = '#d1fae5';
+          stroke = '#10b981';
+          txtFill = '#065f46';
+        } else if (inActive) {
+          fill = '#dbeafe';
+          stroke = '#3b82f6';
+        }
+
+        if (isCursor) {
+          fill = status === 2 ? '#fecdd3' : '#fef08a';
+          stroke = '#eab308';
+          sw = '2.5';
+          txtFill = '#0f172a';
+        }
+
+        rect.setAttribute('fill', fill);
+        rect.setAttribute('stroke', stroke);
+        rect.setAttribute('stroke-width', sw);
+        txt.setAttribute('fill', txtFill);
+      }
+
+      this._ensureActiveCluePageVisible();
+      this._renderClueHighlights();
     }
 
     _syncVars() {
@@ -1577,12 +2181,12 @@
     selectCell(row, col) {
       const r = Math.trunc(_toNum(row, -1));
       const c = Math.trunc(_toNum(col, -1));
-      const idx = this._idx(r, c);
-      if (idx < 0 || !this.solution[idx]) return false;
+      const cell = this._getCell(r, c);
+      if (!cell) return false;
 
       if (r === this.cursorRow && c === this.cursorCol) {
         const otherDir = this.activeDir === 'across' ? 'down' : 'across';
-        if ((otherDir === 'across' && this.acrossClueAt[idx] >= 0) || (otherDir === 'down' && this.downClueAt[idx] >= 0)) {
+        if ((otherDir === 'across' && cell.acrossIdx >= 0) || (otherDir === 'down' && cell.downIdx >= 0)) {
           this.activeDir = otherDir;
         }
       } else {
@@ -1590,7 +2194,12 @@
         this.cursorCol = c;
       }
       this.activeClueIdx = this._resolveClueAt(this.cursorRow, this.cursorCol, this.activeDir);
+      // Tapping any word from Overview zooms smoothly straight into Focus mode!
+      if (this.cameraActive && this.camMode === 'overview') {
+        this.camMode = 'focus';
+      }
       this._renderAll();
+      this._updateCamera();
       this._syncVars();
       return true;
     }
@@ -1606,7 +2215,8 @@
       for (let k = 0; k < cl.answer.length; k++) {
         const r = cl.dir === 'down' ? cl.row + k : cl.row;
         const c = cl.dir === 'across' ? cl.col + k : cl.col;
-        if (!this.entered[r * this.cols + c]) {
+        const cell = this._getCell(r, c);
+        if (cell && !cell.entered) {
           targetR = r;
           targetC = c;
           break;
@@ -1614,19 +2224,24 @@
       }
       this.cursorRow = targetR;
       this.cursorCol = targetC;
+      if (this.cameraActive && this.camMode === 'overview') {
+        this.camMode = 'focus';
+      }
       this._renderAll();
+      this._updateCamera();
       this._syncVars();
       return true;
     }
 
     toggleDir() {
-      const idx = this._idx(this.cursorRow, this.cursorCol);
-      if (idx < 0) return false;
+      const cell = this._getCell(this.cursorRow, this.cursorCol);
+      if (!cell) return false;
       const nextDir = this.activeDir === 'across' ? 'down' : 'across';
-      if ((nextDir === 'across' && this.acrossClueAt[idx] >= 0) || (nextDir === 'down' && this.downClueAt[idx] >= 0)) {
+      if ((nextDir === 'across' && cell.acrossIdx >= 0) || (nextDir === 'down' && cell.downIdx >= 0)) {
         this.activeDir = nextDir;
         this.activeClueIdx = this._resolveClueAt(this.cursorRow, this.cursorCol, this.activeDir);
         this._renderAll();
+        this._updateCamera();
         this._syncVars();
         return true;
       }
@@ -1645,11 +2260,11 @@
       if (!cl) return;
       const pos = cl.dir === 'across' ? (this.cursorCol - cl.col) : (this.cursorRow - cl.row);
       if (step > 0) {
-        // Prefer next empty cell in this word; else next sequential cell
         for (let k = pos + 1; k < cl.answer.length; k++) {
           const r = cl.dir === 'down' ? cl.row + k : cl.row;
           const c = cl.dir === 'across' ? cl.col + k : cl.col;
-          if (!this.entered[r * this.cols + c]) {
+          const cell = this._getCell(r, c);
+          if (cell && !cell.entered) {
             this.cursorRow = r;
             this.cursorCol = c;
             return;
@@ -1668,11 +2283,11 @@
     typeChar(rawCh) {
       const ch = String(rawCh || '').toUpperCase().replace(/[^A-Z]/g, '').charAt(0);
       if (!ch) return { changed: false };
-      const idx = this._idx(this.cursorRow, this.cursorCol);
-      if (idx < 0 || !this.solution[idx]) return { changed: false };
+      const cell = this._getCell(this.cursorRow, this.cursorCol);
+      if (!cell) return { changed: false };
 
-      this.entered[idx] = ch;
-      if (this.cellStatus[idx] === 2 || this.cellStatus[idx] === 1) this.cellStatus[idx] = 0;
+      cell.entered = ch;
+      if (cell.status === 2 || cell.status === 1) cell.status = 0;
 
       const stats = this._recomputeWordSolves();
       if (stats.puzzleSolved) {
@@ -1685,27 +2300,29 @@
 
       this._advanceAlongWord(1);
       this._renderAll();
+      this._updateCamera();
       this._syncVars();
       return { changed: true, wordSolved: stats.newlySolvedWord, puzzleSolved: stats.puzzleSolved };
     }
 
     backspace() {
-      const idx = this._idx(this.cursorRow, this.cursorCol);
-      if (idx < 0 || !this.solution[idx]) return false;
+      const cell = this._getCell(this.cursorRow, this.cursorCol);
+      if (!cell) return false;
 
-      if (this.entered[idx]) {
-        this.entered[idx] = '';
-        this.cellStatus[idx] = 0;
+      if (cell.entered) {
+        cell.entered = '';
+        cell.status = 0;
       } else {
         this._advanceAlongWord(-1);
-        const prevIdx = this._idx(this.cursorRow, this.cursorCol);
-        if (prevIdx >= 0 && this.solution[prevIdx]) {
-          this.entered[prevIdx] = '';
-          this.cellStatus[prevIdx] = 0;
+        const prevCell = this._getCell(this.cursorRow, this.cursorCol);
+        if (prevCell) {
+          prevCell.entered = '';
+          prevCell.status = 0;
         }
       }
       this._recomputeWordSolves();
       this._renderAll();
+      this._updateCamera();
       this._syncVars();
       return true;
     }
@@ -1722,15 +2339,16 @@
         r += dr;
         c += dc;
         if (r < 0 || r >= this.rows || c < 0 || c >= this.cols) return false;
-        const idx = r * this.cols + c;
-        if (this.solution[idx]) {
+        const cell = this._getCell(r, c);
+        if (cell) {
           this.cursorRow = r;
           this.cursorCol = c;
-          if ((preferred === 'across' && this.acrossClueAt[idx] >= 0) || (preferred === 'down' && this.downClueAt[idx] >= 0)) {
+          if ((preferred === 'across' && cell.acrossIdx >= 0) || (preferred === 'down' && cell.downIdx >= 0)) {
             this.activeDir = preferred;
           }
           this.activeClueIdx = this._resolveClueAt(r, c, this.activeDir);
           this._renderAll();
+          this._updateCamera();
           this._syncVars();
           return true;
         }
@@ -1742,18 +2360,18 @@
       let wrongCount = 0;
       let filledCount = 0;
       let rightCount = 0;
-      for (let i = 0; i < this.count; i++) {
-        if (!this.solution[i]) continue;
-        if (!this.entered[i]) {
-          this.cellStatus[i] = 0;
+      for (let i = 0; i < this.cellList.length; i++) {
+        const cell = this.cellList[i];
+        if (!cell.entered) {
+          cell.status = 0;
           continue;
         }
         filledCount++;
-        if (this.entered[i] === this.solution[i]) {
-          if (this.cellStatus[i] !== 3) this.cellStatus[i] = 1;
+        if (cell.entered === cell.sol) {
+          if (cell.status !== 3) cell.status = 1;
           rightCount++;
         } else {
-          this.cellStatus[i] = 2;
+          cell.status = 2;
           wrongCount++;
         }
       }
@@ -1773,41 +2391,41 @@
     }
 
     hint() {
-      let targetIdx = this._idx(this.cursorRow, this.cursorCol);
-      if (targetIdx < 0 || !this.solution[targetIdx] || this.entered[targetIdx] === this.solution[targetIdx]) {
-        // Find first non-matching cell in active clue, or anywhere on board
-        targetIdx = -1;
+      let targetCell = this._getCell(this.cursorRow, this.cursorCol);
+      if (!targetCell || targetCell.entered === targetCell.sol) {
+        targetCell = null;
         const cl = this.activeClueIdx >= 0 ? this.clues[this.activeClueIdx] : null;
         if (cl) {
           for (let k = 0; k < cl.answer.length; k++) {
             const r = cl.dir === 'down' ? cl.row + k : cl.row;
             const c = cl.dir === 'across' ? cl.col + k : cl.col;
-            const idx = r * this.cols + c;
-            if (this.entered[idx] !== this.solution[idx]) {
-              targetIdx = idx;
+            const cell = this._getCell(r, c);
+            if (cell && cell.entered !== cell.sol) {
+              targetCell = cell;
               this.cursorRow = r;
               this.cursorCol = c;
               break;
             }
           }
         }
-        if (targetIdx < 0) {
-          for (let i = 0; i < this.count; i++) {
-            if (this.solution[i] && this.entered[i] !== this.solution[i]) {
-              targetIdx = i;
-              this.cursorRow = Math.floor(i / this.cols);
-              this.cursorCol = i % this.cols;
-              this.activeClueIdx = this._resolveClueAt(this.cursorRow, this.cursorCol, this.activeDir);
+        if (!targetCell) {
+          for (let i = 0; i < this.cellList.length; i++) {
+            const cell = this.cellList[i];
+            if (cell.entered !== cell.sol) {
+              targetCell = cell;
+              this.cursorRow = cell.r;
+              this.cursorCol = cell.c;
+              this.activeClueIdx = this._resolveClueAt(cell.r, cell.c, this.activeDir);
               break;
             }
           }
         }
       }
-      if (targetIdx < 0) return { changed: false, puzzleSolved: true };
+      if (!targetCell) return { changed: false, puzzleSolved: true };
 
-      const letter = this.solution[targetIdx];
-      this.entered[targetIdx] = letter;
-      this.cellStatus[targetIdx] = 3;
+      const letter = targetCell.sol;
+      targetCell.entered = letter;
+      targetCell.status = 3;
       this.hintsUsed++;
       const stats = this._recomputeWordSolves();
       this.statusMsg = stats.puzzleSolved
@@ -1815,16 +2433,16 @@
         : `💡 Revealed letter "${letter}" (${this.hintsUsed} hint${this.hintsUsed === 1 ? '' : 's'} used)`;
       this._advanceAlongWord(1);
       this._renderAll();
+      this._updateCamera();
       this._syncVars();
       return { changed: true, letter, wordSolved: stats.newlySolvedWord, puzzleSolved: stats.puzzleSolved };
     }
 
     revealAll() {
-      for (let i = 0; i < this.count; i++) {
-        if (this.solution[i]) {
-          this.entered[i] = this.solution[i];
-          this.cellStatus[i] = 3;
-        }
+      for (let i = 0; i < this.cellList.length; i++) {
+        const cell = this.cellList[i];
+        cell.entered = cell.sol;
+        cell.status = 3;
       }
       this._recomputeWordSolves();
       this.statusMsg = '📖 Solution revealed — study the vocabulary, then hit Reset to try again!';
@@ -1834,10 +2452,16 @@
     }
 
     reset() {
-      this.entered.fill('');
-      this.cellStatus.fill(0);
+      for (let i = 0; i < this.cellList.length; i++) {
+        const cell = this.cellList[i];
+        cell.entered = '';
+        cell.status = 0;
+      }
       this.clueSolved.fill(0);
       this.hintsUsed = 0;
+      this.camMode = 'focus';
+      this.camZoom = 1.0;
+      this.cluePage = 0;
       this.statusMsg = 'Board reset — tap a clue or square and start solving!';
       if (this.clues.length > 0) {
         this.cursorRow = this.clues[0].row;
@@ -1845,7 +2469,9 @@
         this.activeDir = this.clues[0].dir;
         this.activeClueIdx = 0;
       }
+      if (this.usePagedClues) this._renderCluesList();
       this._renderAll();
+      this._updateCamera();
       this._syncVars();
       return true;
     }
@@ -1857,10 +2483,16 @@
       if (this.cluesEl) {
         while (this.cluesEl.firstChild) this.cluesEl.removeChild(this.cluesEl.firstChild);
       }
-      this.cellGroups.fill(null);
-      this.cellRects.fill(null);
-      this.cellLetters.fill(null);
-      this.clueRows = [];
+      for (let i = 0; i < this.cellList.length; i++) {
+        this.cellList[i].g = null;
+        this.cellList[i].rect = null;
+        this.cellList[i].letter = null;
+      }
+      this.clueRows.clear();
+      this.worldGroupEl = null;
+      this.camToggleTxtEl = null;
+      this.camStatusTxtEl = null;
+      this.cluePagerTxtEl = null;
     }
   }
 
@@ -5598,13 +6230,75 @@
       return lx === 0;
     }
 
+    _syncSpatialCache() {
+      const bricks = this.bricks;
+      const n = bricks.length;
+      const firstUid = n > 0 ? bricks[0].uid : 0;
+      const lastUid = n > 0 ? bricks[n - 1].uid : 0;
+      const midUid = n > 2 ? bricks[n >> 1].uid : 0;
+      const cols = this.cols;
+      const rows = this.rows;
+      const totalCells = cols * rows;
+      if (
+        this._topZGrid &&
+        this._topZGrid.length === totalCells &&
+        this._scLen === n &&
+        this._scFirstUid === firstUid &&
+        this._scLastUid === lastUid &&
+        this._scMidUid === midUid
+      ) {
+        return;
+      }
+      if (!this._topZGrid || this._topZGrid.length !== totalCells) {
+        this._topZGrid = new Uint8Array(totalCells);
+        this._topStudGrid = new Uint8Array(totalCells);
+      } else {
+        this._topZGrid.fill(0);
+        this._topStudGrid.fill(0);
+      }
+      const topZ = this._topZGrid;
+      const topStud = this._topStudGrid;
+      let zMaskLow = 1; // bit 0 = baseplate z=0
+      let zMaxHigh = 0;
+      for (let i = 0; i < n; i++) {
+        const b = bricks[i];
+        const top = b.gz + b.h;
+        if (top < 32) zMaskLow |= (1 << top);
+        else if (top > zMaxHigh) zMaxHigh = top;
+        const yEnd = Math.min(rows, b.gy + b.d);
+        const xEnd = Math.min(cols, b.gx + b.w);
+        for (let y = Math.max(0, b.gy); y < yEnd; y++) {
+          const rowOff = y * cols;
+          for (let x = Math.max(0, b.gx); x < xEnd; x++) {
+            const idx = rowOff + x;
+            if (top > topZ[idx]) {
+              topZ[idx] = top;
+              topStud[idx] = this._cellHasStudOnBrick(b, x, y) ? 1 : 2; // 1=stud, 2=studless
+            } else if (top === topZ[idx] && this._cellHasStudOnBrick(b, x, y)) {
+              topStud[idx] = 1;
+            }
+          }
+        }
+      }
+      this._zMaskLow = zMaskLow >>> 0;
+      this._zMaxHigh = zMaxHigh;
+      this._scLen = n;
+      this._scFirstUid = firstUid;
+      this._scLastUid = lastUid;
+      this._scMidUid = midUid;
+    }
+
     _findLandingZ(gx, gy, w, d) {
+      this._syncSpatialCache();
+      const cols = this.cols;
+      const topZ = this._topZGrid;
+      const topStud = this._topStudGrid;
       let maxZ = 0;
-      for (let i = 0; i < this.bricks.length; i++) {
-        const b = this.bricks[i];
-        if (gx < b.gx + b.w && gx + w > b.gx && gy < b.gy + b.d && gy + d > b.gy) {
-          const top = b.gz + b.h;
-          if (top > maxZ) maxZ = top;
+      for (let y = gy; y < gy + d; y++) {
+        const rowOff = y * cols;
+        for (let x = gx; x < gx + w; x++) {
+          const tz = topZ[rowOff + x];
+          if (tz > maxZ) maxZ = tz;
         }
       }
       let blockedReason = '';
@@ -5612,16 +6306,12 @@
         let supportedCells = 0;
         let studlessHit = false;
         for (let y = gy; y < gy + d; y++) {
+          const rowOff = y * cols;
           for (let x = gx; x < gx + w; x++) {
-            for (let i = 0; i < this.bricks.length; i++) {
-              const b = this.bricks[i];
-              if (b.gz + b.h === maxZ && x >= b.gx && x < b.gx + b.w && y >= b.gy && y < b.gy + b.d) {
-                if (!this._cellHasStudOnBrick(b, x, y)) {
-                  studlessHit = true;
-                } else {
-                  supportedCells++;
-                }
-              }
+            const idx = rowOff + x;
+            if (topZ[idx] === maxZ) {
+              if (topStud[idx] === 1) supportedCells++;
+              else studlessHit = true;
             }
           }
         }
@@ -5635,47 +6325,50 @@
     }
 
     _resolveHoverPlacement(lx, ly) {
+      this._syncSpatialCache();
       const fp = this._footprint(this.activeType, this.pieceRot);
-      // Collect distinct top elevations sorted descending so hovering over tall walls snaps to their top
-      const zLevels = [0];
-      for (let i = 0; i < this.bricks.length; i++) {
-        const top = this.bricks[i].gz + this.bricks[i].h;
-        if (zLevels.indexOf(top) === -1) zLevels.push(top);
-      }
-      zLevels.sort((a, b) => b - a);
+      const cols = this.cols;
+      const rows = this.rows;
+      const topZ = this._topZGrid;
 
       let chosenWx = NaN;
       let chosenWy = NaN;
-      for (let zi = 0; zi < zLevels.length; zi++) {
-        const z = zLevels[zi];
-        const wpt = this._screenToWorldAtZ(lx, ly, z);
-        const cx = Math.floor(wpt.wx);
-        const cy = Math.floor(wpt.wy);
-        if (cx < 0 || cx >= this.cols || cy < 0 || cy >= this.rows) continue;
-        if (z === 0) {
-          chosenWx = wpt.wx;
-          chosenWy = wpt.wy;
-          break;
-        }
-        // Check if an existing brick has its top face at (cx, cy, z)
-        let hitBrick = false;
-        for (let i = 0; i < this.bricks.length; i++) {
-          const b = this.bricks[i];
-          if (b.gz + b.h === z && cx >= b.gx && cx < b.gx + b.w && cy >= b.gy && cy < b.gy + b.d) {
-            hitBrick = true;
+
+      // Scan elevations > 31 if any exist
+      if (this._zMaxHigh >= 32) {
+        for (let z = this._zMaxHigh; z >= 32; z--) {
+          const wpt = this._screenToWorldAtZ(lx, ly, z);
+          const cx = Math.floor(wpt.wx);
+          const cy = Math.floor(wpt.wy);
+          if (cx >= 0 && cx < cols && cy >= 0 && cy < rows && topZ[cy * cols + cx] === z) {
+            chosenWx = wpt.wx;
+            chosenWy = wpt.wy;
             break;
           }
         }
-        if (hitBrick) {
-          chosenWx = wpt.wx;
-          chosenWy = wpt.wy;
-          break;
+      }
+
+      // Single-cycle descending bit scan via Math.clz32 over active elevation bitmask (0 allocations)
+      if (!Number.isFinite(chosenWx)) {
+        let mask = this._zMaskLow >>> 0;
+        while (mask !== 0) {
+          const z = 31 - Math.clz32(mask);
+          mask = (mask & ~(1 << z)) >>> 0;
+          const wpt = this._screenToWorldAtZ(lx, ly, z);
+          const cx = Math.floor(wpt.wx);
+          const cy = Math.floor(wpt.wy);
+          if (cx < 0 || cx >= cols || cy < 0 || cy >= rows) continue;
+          if (z === 0 || topZ[cy * cols + cx] === z) {
+            chosenWx = wpt.wx;
+            chosenWy = wpt.wy;
+            break;
+          }
         }
       }
       if (!Number.isFinite(chosenWx) || !Number.isFinite(chosenWy)) return null;
 
-      const gx = Math.max(0, Math.min(this.cols - fp.w, Math.floor(chosenWx - fp.w * 0.5 + 0.5)));
-      const gy = Math.max(0, Math.min(this.rows - fp.d, Math.floor(chosenWy - fp.d * 0.5 + 0.5)));
+      const gx = Math.max(0, Math.min(cols - fp.w, Math.floor(chosenWx - fp.w * 0.5 + 0.5)));
+      const gy = Math.max(0, Math.min(rows - fp.d, Math.floor(chosenWy - fp.d * 0.5 + 0.5)));
       const land = this._findLandingZ(gx, gy, fp.w, fp.d);
       const tooHigh = (land.gz + fp.h) > this.maxZ;
       const valid = !tooHigh && !land.blockedReason;
@@ -5801,63 +6494,186 @@
       }
     }
 
-    _sortBricks() {
-      const n = this.bricks.length;
-      if (n <= 1) return this.bricks.slice();
-      const views = new Array(n);
-      for (let i = 0; i < n; i++) {
-        const b = this.bricks[i];
-        const vr = this._toViewRect(b.gx, b.gy, b.w, b.d);
-        views[i] = { b, rx: vr.rx, ry: vr.ry, rw: vr.rw, rd: vr.rd, z0: b.gz, z1: b.gz + b.h };
+    _ensureSortScratch(n, edgeCapNeeded) {
+      if (!this._sbCap || this._sbCap < n) {
+        const cap = Math.max(32, Math.pow(2, Math.ceil(Math.log2(Math.max(1, n)))));
+        this._sbCap = cap;
+        this._sbRx = new Int16Array(cap);
+        this._sbRy = new Int16Array(cap);
+        this._sbRx1 = new Int16Array(cap);
+        this._sbRy1 = new Int16Array(cap);
+        this._sbZ0 = new Int16Array(cap);
+        this._sbZ1 = new Int16Array(cap);
+        this._sbUMin = new Int16Array(cap);
+        this._sbUMax = new Int16Array(cap);
+        this._sbVMin = new Int32Array(cap);
+        this._sbVMax = new Int32Array(cap);
+        this._sbKey = new Int32Array(cap);
+        this._sbSweepKeys = new Int32Array(cap);
+        this._sbSweepIdx = new Int32Array(cap);
+        this._sbIndeg = new Int32Array(cap);
+        this._sbHead = new Int32Array(cap);
+        this._sbHeap = new Int32Array(cap);
       }
-      // Build topological DAG: i -> j if brick i must be drawn strictly behind brick j
-      const adj = new Array(n);
-      const indeg = new Int32Array(n);
-      for (let i = 0; i < n; i++) adj[i] = [];
+      const reqEdges = Math.max(64, edgeCapNeeded || (n * 8));
+      if (!this._sbEdgeCap || this._sbEdgeCap < reqEdges) {
+        const ecap = Math.pow(2, Math.ceil(Math.log2(reqEdges)));
+        this._sbEdgeCap = ecap;
+        this._sbEdgeTo = new Int32Array(ecap);
+        this._sbEdgeNext = new Int32Array(ecap);
+      }
+    }
+
+    _sortBricks() {
+      const bricks = this.bricks;
+      const n = bricks.length;
+      if (n <= 1) return bricks.slice();
+
+      this._ensureSortScratch(n, n * 12);
+      const rxA = this._sbRx, ryA = this._sbRy, rx1A = this._sbRx1, ry1A = this._sbRy1;
+      const z0A = this._sbZ0, z1A = this._sbZ1;
+      const uMinA = this._sbUMin, uMaxA = this._sbUMax;
+      const vMinA = this._sbVMin, vMaxA = this._sbVMax;
+      const keyA = this._sbKey, sweepKeys = this._sbSweepKeys, sweepIdx = this._sbSweepIdx;
+      const indeg = this._sbIndeg, head = this._sbHead, heap = this._sbHeap;
+
+      const camR = this.camRot & 3;
+      const cols = this.cols;
+      const rows = this.rows;
+      // Pure integer fixed-point vertical projection slope (scale 16: exact, 0 float ops)
+      const zScale16 = Math.round((this.layerH * 16) / Math.max(1, this.tileH)) | 0;
+
+      // Pass 1: Zero-allocation SoA view-space transform + integer silhouette bounds + Smi Morton key
       for (let i = 0; i < n; i++) {
-        const a = views[i];
-        for (let j = i + 1; j < n; j++) {
-          const c = views[j];
-          // Check strict separation along view axes (+rx, +ry, +z go towards viewer/up)
-          const aBehindC = (a.rx + a.rw <= c.rx) || (a.ry + a.rd <= c.ry) || (a.z1 <= c.z0);
-          const cBehindA = (c.rx + c.rw <= a.rx) || (c.ry + c.rd <= a.ry) || (c.z1 <= a.z0);
-          if (aBehindC && !cBehindA) {
-            adj[i].push(j);
-            indeg[j]++;
-          } else if (cBehindA && !aBehindC) {
-            adj[j].push(i);
-            indeg[i]++;
-          } else {
-            // Deterministic tie-breaker by depth key then z
-            const da = (a.rx + a.rw * 0.5) + (a.ry + a.rd * 0.5) + a.z0 * 0.01;
-            const dc = (c.rx + c.rw * 0.5) + (c.ry + c.rd * 0.5) + c.z0 * 0.01;
-            if (da <= dc) { adj[i].push(j); indeg[j]++; }
-            else { adj[j].push(i); indeg[i]++; }
+        const b = bricks[i];
+        let rx, ry, rw, rd;
+        if (camR === 0) { rx = b.gx; ry = b.gy; rw = b.w; rd = b.d; }
+        else if (camR === 1) { rx = b.gy; ry = cols - b.gx - b.w; rw = b.d; rd = b.w; }
+        else if (camR === 2) { rx = cols - b.gx - b.w; ry = rows - b.gy - b.d; rw = b.w; rd = b.d; }
+        else { rx = rows - b.gy - b.d; ry = b.gx; rw = b.d; rd = b.w; }
+        const rx1 = rx + rw;
+        const ry1 = ry + rd;
+        const z0 = b.gz;
+        const z1 = z0 + b.h;
+        rxA[i] = rx; ryA[i] = ry; rx1A[i] = rx1; ry1A[i] = ry1;
+        z0A[i] = z0; z1A[i] = z1;
+        const uMin = rx - ry1;
+        const uMax = rx1 - ry;
+        uMinA[i] = uMin;
+        uMaxA[i] = uMax;
+        vMinA[i] = ((rx + ry) << 4) - z1 * zScale16;
+        vMaxA[i] = ((rx1 + ry1) << 4) - z0 * zScale16;
+        // 28-bit positive Smi key (never sets bit 31 -> 0 V8 HeapNumber allocations!):
+        // z0 (8b) | (rx+ry) (8b) | morton2D(rx,ry) (12b)
+        keyA[i] = ((z0 & 0xff) << 20) | (((rx + ry) & 0xff) << 12) | (morton2D(rx, ry) & 0xfff);
+        sweepKeys[i] = uMin;
+        sweepIdx[i] = i;
+        indeg[i] = 0;
+        head[i] = -1;
+      }
+
+      // Pass 2: Sort by horizontal isometric screen projection uMin & emit sparse CSR occlusion DAG
+      sortKeyIdxNet(sweepKeys, sweepIdx, n);
+      let edgeTo = this._sbEdgeTo;
+      let edgeNext = this._sbEdgeNext;
+      let edgeCap = this._sbEdgeCap;
+      let edgeCount = 0;
+
+      for (let sa = 0; sa < n; sa++) {
+        const i = sweepIdx[sa];
+        const aUMax = uMaxA[i];
+        const aVMin = vMinA[i];
+        const aVMax = vMaxA[i];
+        const aRx = rxA[i], aRy = ryA[i], aRx1 = rx1A[i], aRy1 = ry1A[i], aZ0 = z0A[i], aZ1 = z1A[i];
+
+        for (let sb = sa + 1; sb < n; sb++) {
+          const j = sweepIdx[sb];
+          if (uMinA[j] >= aUMax) break;
+          if (vMinA[j] >= aVMax || vMaxA[j] <= aVMin) continue;
+
+          const aBehindC = (aRx1 <= rxA[j]) || (aRy1 <= ryA[j]) || (aZ1 <= z0A[j]);
+          const cBehindA = (rx1A[j] <= aRx) || (ry1A[j] <= aRy) || (z1A[j] <= aZ0);
+
+          let from = -1, to = -1;
+          if (aBehindC && !cBehindA) { from = i; to = j; }
+          else if (cBehindA && !aBehindC) { from = j; to = i; }
+          else if (keyA[i] <= keyA[j]) { from = i; to = j; }
+          else { from = j; to = i; }
+
+          if (edgeCount >= edgeCap) {
+            const nextCap = edgeCap << 1;
+            const nTo = new Int32Array(nextCap);
+            const nNext = new Int32Array(nextCap);
+            nTo.set(edgeTo);
+            nNext.set(edgeNext);
+            this._sbEdgeTo = edgeTo = nTo;
+            this._sbEdgeNext = edgeNext = nNext;
+            this._sbEdgeCap = edgeCap = nextCap;
+          }
+          edgeTo[edgeCount] = to;
+          edgeNext[edgeCount] = head[from];
+          head[from] = edgeCount++;
+          indeg[to]++;
+        }
+      }
+
+      // Pass 3: Kahn's algorithm with inline zero-allocation binary min-heap keyed by Smi keyA[]
+      let heapSize = 0;
+      for (let i = 0; i < n; i++) {
+        if (indeg[i] === 0) {
+          let pos = heapSize++;
+          const ki = keyA[i];
+          while (pos > 0) {
+            const parent = (pos - 1) >> 1;
+            const pNode = heap[parent];
+            if (keyA[pNode] <= ki) break;
+            heap[pos] = pNode;
+            pos = parent;
+          }
+          heap[pos] = i;
+        }
+      }
+
+      const out = new Array(n);
+      let outLen = 0;
+      while (heapSize > 0) {
+        const u = heap[0];
+        const last = heap[--heapSize];
+        if (heapSize > 0) {
+          const kLast = keyA[last];
+          let pos = 0;
+          const half = heapSize >> 1;
+          while (pos < half) {
+            let child = (pos << 1) + 1;
+            const right = child + 1;
+            if (right < heapSize && keyA[heap[right]] < keyA[heap[child]]) child = right;
+            if (kLast <= keyA[heap[child]]) break;
+            heap[pos] = heap[child];
+            pos = child;
+          }
+          heap[pos] = last;
+        }
+
+        out[outLen++] = bricks[u];
+        for (let e = head[u]; e !== -1; e = edgeNext[e]) {
+          const v = edgeTo[e];
+          if (--indeg[v] === 0) {
+            let pos = heapSize++;
+            const kv = keyA[v];
+            while (pos > 0) {
+              const parent = (pos - 1) >> 1;
+              const pNode = heap[parent];
+              if (keyA[pNode] <= kv) break;
+              heap[pos] = pNode;
+              pos = parent;
+            }
+            heap[pos] = v;
           }
         }
       }
-      // Kahn's algorithm with deterministic min-depth queue
-      const ready = [];
-      for (let i = 0; i < n; i++) if (indeg[i] === 0) ready.push(i);
-      const out = [];
-      while (ready.length > 0) {
-        ready.sort((ia, ib) => {
-          const a = views[ia], c = views[ib];
-          if (a.z0 !== c.z0) return a.z0 - c.z0;
-          return ((a.rx + a.ry) - (c.rx + c.ry));
-        });
-        const u = ready.shift();
-        out.push(views[u].b);
-        const list = adj[u];
-        for (let k = 0; k < list.length; k++) {
-          const v = list[k];
-          indeg[v]--;
-          if (indeg[v] === 0) ready.push(v);
-        }
-      }
-      if (out.length < n) {
-        // Fallback for any degenerate cycle
-        for (let i = 0; i < n; i++) if (indeg[i] > 0) out.push(views[i].b);
+
+      if (outLen < n) {
+        for (let i = 0; i < n; i++) if (indeg[i] > 0) out[outLen++] = bricks[i];
       }
       return out;
     }
@@ -7153,6 +7969,11 @@
         (:clickable :target "#cw-btn-hint"    :action "crossword-hint"        :grid "{{cw}}")
         (:clickable :target "#cw-btn-reveal"  :action "crossword-reveal"      :grid "{{cw}}")
         (:clickable :target "#cw-btn-reset"   :action "crossword-reset"       :grid "{{cw}}")
+        (:clickable :target ".cw-cam-toggle"  :action "crossword-cam-toggle"  :grid "{{cw}}" :tone "440")
+        (:clickable :target ".cw-cam-in"      :action "crossword-cam-zoom"    :grid "{{cw}}" :delta 0.2 :tone "523.25")
+        (:clickable :target ".cw-cam-out"     :action "crossword-cam-zoom"    :grid "{{cw}}" :delta -0.2 :tone "392")
+        (:clickable :target ".cw-clues-prev"  :action "crossword-clues-page"  :grid "{{cw}}" :delta -1 :tone "440")
+        (:clickable :target ".cw-clues-next"  :action "crossword-clues-page"  :grid "{{cw}}" :delta 1 :tone "493.88")
         (:clickable :target "#cw-btn-speak"   :speak-var "{{prefix}}ActiveClue" :tone "523.25")
         (:key       :key "[A-Z]"              :action "crossword-type"        :grid "{{cw}}")
         (:key       :code "Backspace"         :action "crossword-backspace"   :grid "{{cw}}")
@@ -7401,6 +8222,18 @@
       if (!cw) return false;
       vm._playToneSpec('330,261.63');
       return cw.reset();
+    },
+    'crossword-cam-toggle': function (g, scene, vm, matchedEl) {
+      const cw = _getCw(vm, g, matchedEl);
+      return cw ? cw.toggleCameraMode() : false;
+    },
+    'crossword-cam-zoom': function (g, scene, vm, matchedEl) {
+      const cw = _getCw(vm, g, matchedEl);
+      return cw ? cw.adjustZoom(typeof g.delta === 'number' ? g.delta : 0.2) : false;
+    },
+    'crossword-clues-page': function (g, scene, vm, matchedEl) {
+      const cw = _getCw(vm, g, matchedEl);
+      return cw ? cw.stepCluesPage(typeof g.delta === 'number' ? g.delta : 1) : false;
     },
     'match-pick': function (g, scene, vm, matchedEl) {
       const mb = _getMb(vm, g, matchedEl);
@@ -7868,6 +8701,11 @@
   });
 
   ASTArcadeRuntime.createTapOrDragMode = createTapOrDragMode;
+  ASTArcadeRuntime.spatialKernel = Object.freeze({
+    morton2D,
+    floatToSmiKey,
+    sortKeyIdxNet
+  });
 
   ASTArcadeRuntime.ARCADE_SKILLS_AST = ARCADE_SKILLS_AST;
   ASTArcadeRuntime.registerWithGestures = function (gesturesTarget) {
