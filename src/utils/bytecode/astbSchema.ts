@@ -29,6 +29,7 @@ export const FLAG_HAS_SUBTITLES = 0x0008;
 export const FLAG_HAS_SVG = 0x0010;
 export const FLAG_COMPLETE_BINARY = 0x0020;
 export const FLAG_HAS_VECTOR_DICT = 0x0040;
+export const FLAG_HAS_T9000_EXPRS = 0x0080;
 
 // Opcodes
 export const OP_SCENE_META = 0x01; // [id_str: u16] [title_str: u16] [stage_str: u16] [video_str: u16] [video_fit_u8]
@@ -53,7 +54,9 @@ export const OP_SHAPE_DEF       = 0x83; // [payload_len: u32] [sym_id_str: u16] 
 export const OP_STAMP           = 0x84; // [depth: u16] [sym_id_str: u16] [inst_id_str: u16] [matrix: 6*f32] [opacity: u8] [flags: u8] (fixed 32 B)
 export const OP_SCOPE           = 0x90; // [target_str: u16] [x_expr_str: u16] [y_expr_str: u16] [samples: u16] [x_min: f32] [x_max: f32] [y_min: f32] [y_max: f32] [plot_x: f32] [plot_y: f32] [plot_w: f32] [plot_h: f32]
 export const OP_LEDGER          = 0x91; // [id_str: u16] [target_str: u16] [unit_str: u16] [max_expr_str: u16] [x: f32] [y: f32] [w: f32] [h: f32] [term_count: u8] { [label_str: u16] [expr_str: u16] [color_str: u16] }*
-export const OP_SCENE_EXT       = 0xA0; // [section_key_str: u16] [json_payload_str: u16]
+export const OP_SCENE_EXT       = 0xA0; // [section_key_str: u16] [json_payload_str: u16] (legacy JSON fallback)
+export const OP_SCENE_EXT_BIN   = 0xA1; // [payload_len: u32] [section_key_str: u16] [transputer 4+4 binary value...]
+export const OP_EXPR_TABLE      = 0xA2; // [payload_len: u32] [const_count: uvarint] [f64*const_count] [expr_count: uvarint] { [expr_str: uvarint] [code_len: uvarint] [ops...] }*
 export const OP_EOF             = 0xFF;
 
 export interface AstScopeConfig {

@@ -195,15 +195,48 @@ export function isAstBytecode(buffer: ArrayBuffer | Uint8Array): boolean {
 export class StringTableBuilder {
   private map = new Map<string, number>();
   private strings: string[] = [];
+  private weights: number[] = [];
 
-  intern(str: string | null | undefined): number {
+  constructor(preseed?: string[]) {
+    if (preseed) {
+      for (let i = 0; i < preseed.length; i++) {
+        const s = preseed[i];
+        if (!this.map.has(s)) {
+          const idx = this.strings.length;
+          this.strings.push(s);
+          this.weights.push(0);
+          this.map.set(s, idx);
+        }
+      }
+    }
+  }
+
+  get size(): number {
+    return this.strings.length;
+  }
+
+  intern(str: string | null | undefined, weight = 1): number {
     const s = str === null || str === undefined ? '' : String(str);
     const existing = this.map.get(s);
-    if (existing !== undefined) return existing;
+    if (existing !== undefined) {
+      this.weights[existing] += weight;
+      return existing;
+    }
     const idx = this.strings.length;
     this.strings.push(s);
+    this.weights.push(weight);
     this.map.set(s, idx);
     return idx;
+  }
+
+  /**
+   * Returns strings ranked by descending Transputer local-workspace weight so
+   * the hottest 128 keys/vars/tokens occupy single-byte indices 0..127.
+   */
+  getRankedStrings(): string[] {
+    const order = this.strings.map((_, i) => i);
+    order.sort((a, b) => (this.weights[b] - this.weights[a]) || (this.strings[a].length - this.strings[b].length) || (a - b));
+    return order.map((i) => this.strings[i]);
   }
 
   serialize(): { count: number; byteLength: number; buffer: Uint8Array } {

@@ -15,6 +15,7 @@ import {
   FLAG_HAS_CHECKPOINTS,
   FLAG_HAS_SUBTITLES,
   FLAG_HAS_SVG,
+  FLAG_HAS_T9000_EXPRS,
   FLAG_HAS_VECTOR_DICT,
   FLAG_HAS_VIDEO,
   OP_3D_LINE,
@@ -28,11 +29,12 @@ import {
   OP_CHECKPOINT_GOAL,
   OP_COMPUTED,
   OP_EOF,
+  OP_EXPR_TABLE,
   OP_GESTURE,
   OP_INPUT,
   OP_KEYFRAME,
   OP_LEDGER,
-  OP_SCENE_EXT,
+  OP_SCENE_EXT_BIN,
   OP_SCENE_META,
   OP_SCOPE,
   OP_SHAPE_DEF,
@@ -44,12 +46,28 @@ import {
   type BytecodeCompiledScene,
 } from './astbSchema';
 import { StringTableBuilder, normalizeSplineIndexExpr } from './astbTables';
+import { encodeBinaryExtValue } from './astbBinaryExt';
+import { T9000ExprTableBuilder } from './t9000ExprCompiler';
 
 /**
  * Compiles a structured scene into a compact binary .astb buffer.
  */
 export function compileSceneToBytecode(scene: BytecodeCompiledScene): Uint8Array {
-  const strTable = new StringTableBuilder();
+  const first = _compileSceneWithStringOrder(scene);
+  if (first.strTable.size <= 128) return first.bytes;
+  return _compileSceneWithStringOrder(scene, first.strTable.getRankedStrings()).bytes;
+}
+
+function _compileSceneWithStringOrder(
+  scene: BytecodeCompiledScene,
+  preseedStrings?: string[]
+): { bytes: Uint8Array; strTable: StringTableBuilder } {
+  const strTable = new StringTableBuilder(preseedStrings);
+  const t9k = new T9000ExprTableBuilder();
+  const internExpr = (raw: string): number => {
+    const slot = t9k.tryCompile(raw, strTable);
+    return slot >= 0 ? (0x8000 | slot) : strTable.intern(raw);
+  };
 
   // Pre-intern common strings
   const idStr = strTable.intern(scene.id);
@@ -244,7 +262,7 @@ export function compileSceneToBytecode(scene: BytecodeCompiledScene): Uint8Array
     const fovNum = typeof scene.camera.fov === 'number' && Number.isFinite(scene.camera.fov) ? scene.camera.fov : 60;
 
     appendU8(OP_CAMERA);
-    appendU16(strTable.intern(rawYaw));
+    appendU16(internExpr(rawYaw));
     appendF32(pitchNum);
     appendF32(distNum);
     appendF32(fovNum);
@@ -253,7 +271,7 @@ export function compileSceneToBytecode(scene: BytecodeCompiledScene): Uint8Array
       appendU8(OP_BINDING);
       appendU16(strTable.intern(':camera'));
       appendU16(strTable.intern('pitch'));
-      appendU16(strTable.intern(scene.camera.pitch));
+      appendU16(internExpr(scene.camera.pitch));
     }
   }
 
@@ -288,7 +306,7 @@ export function compileSceneToBytecode(scene: BytecodeCompiledScene): Uint8Array
       if (!comp || !comp.name) continue;
       appendU8(OP_COMPUTED);
       appendU16(strTable.intern(comp.name));
-      appendU16(strTable.intern(comp.expr || '0'));
+      appendU16(internExpr(comp.expr || '0'));
     }
   }
 
@@ -360,11 +378,11 @@ export function compileSceneToBytecode(scene: BytecodeCompiledScene): Uint8Array
       if (b.type === 'var-update' && b.varName) {
         appendU8(OP_BINDING_VAR);
         appendU16(strTable.intern(b.varName));
-        appendU16(strTable.intern(b.expr || '0'));
+        appendU16(internExpr(b.expr || '0'));
         const encodedGuard = b.onEnter
           ? `@enter:${String(b.onEnter).replace(/^@enter:/, '')}`
           : (b.when ? String(b.when) : '');
-        appendU16(strTable.intern(encodedGuard));
+        appendU16(b.onEnter ? strTable.intern(encodedGuard) : internExpr(encodedGuard));
         continue;
       }
       if (b.type === '3d-line') {
@@ -385,15 +403,15 @@ export function compileSceneToBytecode(scene: BytecodeCompiledScene): Uint8Array
 
         appendU8(OP_3D_LINE);
         appendU16(strTable.intern(b.target));
-        appendU16(strTable.intern(normalizeSplineIndexExpr(b.x1, normIdx, '0')));
-        appendU16(strTable.intern(normalizeSplineIndexExpr(b.y1, normIdx, '0')));
-        appendU16(strTable.intern(normalizeSplineIndexExpr(b.z1, normIdx, '0')));
-        appendU16(strTable.intern(normalizeSplineIndexExpr(b.x2, normIdx, '0')));
-        appendU16(strTable.intern(normalizeSplineIndexExpr(b.y2, normIdx, '0')));
-        appendU16(strTable.intern(normalizeSplineIndexExpr(b.z2, normIdx, '0')));
+        appendU16(internExpr(normalizeSplineIndexExpr(b.x1, normIdx, '0')));
+        appendU16(internExpr(normalizeSplineIndexExpr(b.y1, normIdx, '0')));
+        appendU16(internExpr(normalizeSplineIndexExpr(b.z1, normIdx, '0')));
+        appendU16(internExpr(normalizeSplineIndexExpr(b.x2, normIdx, '0')));
+        appendU16(internExpr(normalizeSplineIndexExpr(b.y2, normIdx, '0')));
+        appendU16(internExpr(normalizeSplineIndexExpr(b.z2, normIdx, '0')));
         appendU16(strTable.intern(b.cap1 || ''));
         appendU16(strTable.intern(b.cap2 || ''));
-        appendU16(strTable.intern(b.splitExpr ? normalizeSplineIndexExpr(b.splitExpr, normIdx, '') : ''));
+        appendU16(internExpr(b.splitExpr ? normalizeSplineIndexExpr(b.splitExpr, normIdx, '') : ''));
         appendU16(strTable.intern(b.splineA || ''));
         appendU16(strTable.intern(b.splineB || ''));
         appendU16(strTable.intern(b.sortAfter || ''));
@@ -413,9 +431,9 @@ export function compileSceneToBytecode(scene: BytecodeCompiledScene): Uint8Array
           (hasZBias ? 0x04 : 0);
         appendU8(OP_3D_NODE);
         appendU16(strTable.intern(b.target));
-        appendU16(strTable.intern(b.x !== undefined ? String(b.x) : '0'));
-        appendU16(strTable.intern(b.y !== undefined ? String(b.y) : '0'));
-        appendU16(strTable.intern(b.z !== undefined ? String(b.z) : '0'));
+        appendU16(internExpr(b.x !== undefined ? String(b.x) : '0'));
+        appendU16(internExpr(b.y !== undefined ? String(b.y) : '0'));
+        appendU16(internExpr(b.z !== undefined ? String(b.z) : '0'));
         appendU16(strTable.intern(b.label || ''));
         appendU16(strTable.intern(b.sortAfter || ''));
         appendF32(Number.isFinite(Number(b.baseR)) ? Number(b.baseR) : 8);
@@ -433,13 +451,13 @@ export function compileSceneToBytecode(scene: BytecodeCompiledScene): Uint8Array
           (hasZBias ? 0x04 : 0);
         appendU8(OP_3D_RING);
         appendU16(strTable.intern(b.target));
-        appendU16(strTable.intern(b.r !== undefined ? String(b.r) : '100'));
-        appendU16(strTable.intern(b.cx !== undefined ? String(b.cx) : '0'));
-        appendU16(strTable.intern(b.cy !== undefined ? String(b.cy) : '0'));
-        appendU16(strTable.intern(b.cz !== undefined ? String(b.cz) : '0'));
-        appendU16(strTable.intern(b.tiltX !== undefined ? String(b.tiltX) : '0'));
-        appendU16(strTable.intern(b.tiltY !== undefined ? String(b.tiltY) : '0'));
-        appendU16(strTable.intern(b.tiltZ !== undefined ? String(b.tiltZ) : '0'));
+        appendU16(internExpr(b.r !== undefined ? String(b.r) : '100'));
+        appendU16(internExpr(b.cx !== undefined ? String(b.cx) : '0'));
+        appendU16(internExpr(b.cy !== undefined ? String(b.cy) : '0'));
+        appendU16(internExpr(b.cz !== undefined ? String(b.cz) : '0'));
+        appendU16(internExpr(b.tiltX !== undefined ? String(b.tiltX) : '0'));
+        appendU16(internExpr(b.tiltY !== undefined ? String(b.tiltY) : '0'));
+        appendU16(internExpr(b.tiltZ !== undefined ? String(b.tiltZ) : '0'));
         appendU16(strTable.intern(b.sortAfter || ''));
         appendU16(Math.max(3, Math.min(65535, Math.round(Number(b.segments) || 24))));
         appendU8(rFlags);
@@ -451,8 +469,8 @@ export function compileSceneToBytecode(scene: BytecodeCompiledScene): Uint8Array
         appendU8(OP_BINDING_WHEN);
         appendU16(strTable.intern(b.target));
         appendU16(strTable.intern(b.attr || 'attr'));
-        appendU16(strTable.intern(b.expr || ''));
-        appendU16(strTable.intern(String(b.when)));
+        appendU16(internExpr(b.expr || ''));
+        appendU16(internExpr(String(b.when)));
         continue;
       }
       appendU8(OP_BINDING);
@@ -469,7 +487,7 @@ export function compileSceneToBytecode(scene: BytecodeCompiledScene): Uint8Array
         })));
       } else {
         appendU16(strTable.intern(b.attr || 'attr'));
-        appendU16(strTable.intern(b.expr || ''));
+        appendU16(internExpr(b.expr || ''));
       }
     }
   }
@@ -496,7 +514,7 @@ export function compileSceneToBytecode(scene: BytecodeCompiledScene): Uint8Array
         appendU8(OP_CHECKPOINT_GOAL);
         appendU16(cpIdx);
         appendU16(strTable.intern(cp.title || 'Checkpoint'));
-        appendU16(strTable.intern(cp.passExpr || ''));
+        appendU16(internExpr(cp.passExpr || ''));
         appendF32(typeof cp.holdDuration === 'number' ? cp.holdDuration : 0);
         appendU8(wrongEntries.length);
         for (const [optKey, hintText] of wrongEntries) {
@@ -527,8 +545,8 @@ export function compileSceneToBytecode(scene: BytecodeCompiledScene): Uint8Array
       if (!sc || !sc.target) continue;
       appendU8(OP_SCOPE);
       appendU16(strTable.intern(sc.target));
-      appendU16(strTable.intern(sc.xExpr || 't'));
-      appendU16(strTable.intern(sc.yExpr || '0'));
+      appendU16(internExpr(sc.xExpr || 't'));
+      appendU16(internExpr(sc.yExpr || '0'));
       appendU16(Math.max(8, Math.min(2048, Math.round(sc.samples || 96))));
       appendF32(Array.isArray(sc.xRange) ? sc.xRange[0] : 0);
       appendF32(Array.isArray(sc.xRange) ? sc.xRange[1] : 10);
@@ -550,7 +568,7 @@ export function compileSceneToBytecode(scene: BytecodeCompiledScene): Uint8Array
       appendU16(strTable.intern(ld.id));
       appendU16(strTable.intern(ld.target || `#${ld.id}`));
       appendU16(strTable.intern(ld.unit || ''));
-      appendU16(strTable.intern(ld.maxExpr || ''));
+      appendU16(internExpr(ld.maxExpr || ''));
       appendF32(typeof ld.x === 'number' ? ld.x : 40);
       appendF32(typeof ld.y === 'number' ? ld.y : 400);
       appendF32(typeof ld.width === 'number' ? ld.width : 320);
@@ -559,7 +577,7 @@ export function compileSceneToBytecode(scene: BytecodeCompiledScene): Uint8Array
       appendU8(terms.length);
       for (const term of terms) {
         appendU16(strTable.intern(term.label || 'Term'));
-        appendU16(strTable.intern(term.expr || '0'));
+        appendU16(internExpr(term.expr || '0'));
         appendU16(strTable.intern(term.color || '#38bdf8'));
       }
     }
@@ -616,9 +634,12 @@ export function compileSceneToBytecode(scene: BytecodeCompiledScene): Uint8Array
     return out;
   };
   const appendExt = (key: string, value: any) => {
-    appendU8(OP_SCENE_EXT);
-    appendU16(strTable.intern(key));
-    appendU16(strTable.intern(JSON.stringify(value)));
+    const keyIdx = strTable.intern(key);
+    const sub: number[] = [keyIdx & 0xff, (keyIdx >> 8) & 0xff];
+    encodeBinaryExtValue(value, strTable, sub);
+    appendU8(OP_SCENE_EXT_BIN);
+    appendU32(sub.length);
+    for (let i = 0; i < sub.length; i++) ops.push(sub[i]);
   };
   if (scene.completeBinary) {
     if (scene.vars && Object.keys(scene.vars).length > 0 && Object.values(scene.vars).some(v => v && typeof v === 'object')) {
@@ -720,6 +741,15 @@ export function compileSceneToBytecode(scene: BytecodeCompiledScene): Uint8Array
     appendExt('brickBuilders', scene.brickBuilders);
   }
 
+  // 8e. Emit T9000 Grouper Precompiled Expression Table (OP_EXPR_TABLE = 0xA2)
+  if (t9k.count > 0) {
+    flags |= FLAG_HAS_T9000_EXPRS;
+    const exprPayload = t9k.serializePayload();
+    appendU8(OP_EXPR_TABLE);
+    appendU32(exprPayload.length);
+    for (let i = 0; i < exprPayload.length; i++) ops.push(exprPayload[i]);
+  }
+
   // 9. EOF
   appendU8(OP_EOF);
 
@@ -749,5 +779,5 @@ export function compileSceneToBytecode(scene: BytecodeCompiledScene): Uint8Array
   // Write Instruction Opcodes
   out.set(new Uint8Array(ops), 16 + strTableData.byteLength);
 
-  return out;
+  return { bytes: out, strTable };
 }

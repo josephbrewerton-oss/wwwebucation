@@ -453,8 +453,439 @@
     return expr;
   }
 
+  // ===========================================================================
+  // T9000 "GROUPER" FLAT STACK & FUSED SUPER-OP EXPRESSION VM (ZERO-GC)
+  // ===========================================================================
+  const _T9K_STACK = new Array(64);
+  const _T9K_LOCALS = new Array(16);
+  const _T9K_ST = { pc: 0 };
+  const _ZERO_FN = () => 0;
+  const _FORBIDDEN_PROPS = new Set(['__proto__', 'constructor', 'prototype', 'Function', 'eval']);
+  const _STATIC_HELPERS = Object.assign(Object.create(null), {
+    clamp: AstMath.clamp,
+    lerp: AstMath.lerp,
+    map: AstMath.map,
+    rad: AstMath.rad,
+    deg: AstMath.deg,
+    dist: AstMath.dist,
+    translate: AstMath.translate,
+    rotate: AstMath.rotate,
+    scale: AstMath.scale,
+    sineWave: AstMath.sineWave,
+    smoothstep: AstMath.smoothstep,
+    fixed: AstMath.fixed,
+    astMorphPath,
+    astMorphColor,
+    astEaseBack,
+    astEaseBounce,
+    astEaseElastic,
+    astSquashStretch,
+    String,
+    Number,
+    Boolean,
+    parseInt,
+    parseFloat,
+    isNaN,
+    isFinite
+  });
+
+  function _t9kReadVarint(code, st) {
+    let b = code[st.pc++];
+    if (b < 0x80) return b;
+    let res = b & 0x7f;
+    let shift = 7;
+    while (st.pc < code.length) {
+      b = code[st.pc++];
+      res |= (b & 0x7f) << shift;
+      if (b < 0x80) return res >>> 0;
+      shift += 7;
+    }
+    return res >>> 0;
+  }
+
+  function _createT9000Evaluator(code, consts, strings) {
+    const len = code.length;
+    if (len === 0) return _ZERO_FN;
+
+    // Fast specialization for single (or +SUPER_FIXED_N) T9000 Fused Super-Ops:
+    // Zero bytecode dispatch loop, zero stack pushes, 100% JIT-inlinable.
+    const op0 = code[0];
+    if (op0 >= 0x10 && op0 <= 0x1a) {
+      const st = { pc: 1 };
+      if (op0 === 0x10) { // SUPER_OR_VAR_NUM
+        const vn = strings[_t9kReadVarint(code, st)] || '';
+        const dn = consts[_t9kReadVarint(code, st)];
+        if (st.pc === len) {
+          return (t, v, c) => (v && vn in v ? v[vn] : c?.[vn]) || dn;
+        }
+        if (st.pc + 2 === len && code[st.pc] === 0x16) {
+          const dec = code[st.pc + 1];
+          return (t, v, c) => { const n = Number((v && vn in v ? v[vn] : c?.[vn]) || dn); return Number.isFinite(n) ? n.toFixed(dec) : (0).toFixed(dec); };
+        }
+      } else if (op0 === 0x11) { // SUPER_FMA_VAR
+        const vn = strings[_t9kReadVarint(code, st)] || '';
+        const km = consts[_t9kReadVarint(code, st)];
+        const ka = consts[_t9kReadVarint(code, st)];
+        if (st.pc === len) {
+          return (t, v, c) => (v && vn in v ? v[vn] : c?.[vn]) * km + ka;
+        }
+        if (st.pc + 2 === len && code[st.pc] === 0x16) {
+          const dec = code[st.pc + 1];
+          return (t, v, c) => { const n = Number((v && vn in v ? v[vn] : c?.[vn]) * km + ka); return Number.isFinite(n) ? n.toFixed(dec) : (0).toFixed(dec); };
+        }
+      } else if (op0 === 0x12) { // SUPER_FMA_OR_VAR
+        const vn = strings[_t9kReadVarint(code, st)] || '';
+        const dn = consts[_t9kReadVarint(code, st)];
+        const km = consts[_t9kReadVarint(code, st)];
+        const ka = consts[_t9kReadVarint(code, st)];
+        if (st.pc === len) {
+          return (t, v, c) => ((v && vn in v ? v[vn] : c?.[vn]) || dn) * km + ka;
+        }
+        if (st.pc + 2 === len && code[st.pc] === 0x16) {
+          const dec = code[st.pc + 1];
+          return (t, v, c) => { const n = Number(((v && vn in v ? v[vn] : c?.[vn]) || dn) * km + ka); return Number.isFinite(n) ? n.toFixed(dec) : (0).toFixed(dec); };
+        }
+      } else if (op0 === 0x13) { // SUPER_FMA_T
+        const km = consts[_t9kReadVarint(code, st)];
+        const ka = consts[_t9kReadVarint(code, st)];
+        if (st.pc === len) return (t) => t * km + ka;
+        if (st.pc + 2 === len && code[st.pc] === 0x16) {
+          const dec = code[st.pc + 1];
+          return (t) => { const n = Number(t * km + ka); return Number.isFinite(n) ? n.toFixed(dec) : (0).toFixed(dec); };
+        }
+      } else if (op0 === 0x14) { // SUPER_IF_EQ_VAR_K_STR
+        const vn = strings[_t9kReadVarint(code, st)] || '';
+        const kn = consts[_t9kReadVarint(code, st)];
+        const sT = strings[_t9kReadVarint(code, st)] || '';
+        const sF = strings[_t9kReadVarint(code, st)] || '';
+        if (st.pc === len) {
+          return (t, v, c) => ((v && vn in v ? v[vn] : c?.[vn]) === kn ? sT : sF);
+        }
+      } else if (op0 === 0x1a) { // SUPER_IF_EQ_VAR_STR_STR
+        const vn = strings[_t9kReadVarint(code, st)] || '';
+        const ks = strings[_t9kReadVarint(code, st)] || '';
+        const sT = strings[_t9kReadVarint(code, st)] || '';
+        const sF = strings[_t9kReadVarint(code, st)] || '';
+        if (st.pc === len) {
+          return (t, v, c) => ((v && vn in v ? v[vn] : c?.[vn]) === ks ? sT : sF);
+        }
+      } else if (op0 === 0x15) { // SUPER_IF_CMP_OR_VAR_K_STR
+        const cmp = code[st.pc++];
+        const vn = strings[_t9kReadVarint(code, st)] || '';
+        const dn = consts[_t9kReadVarint(code, st)];
+        const kn = consts[_t9kReadVarint(code, st)];
+        const sT = strings[_t9kReadVarint(code, st)] || '';
+        const sF = strings[_t9kReadVarint(code, st)] || '';
+        if (st.pc === len) {
+          if (cmp === 0) return (t, v, c) => (((v && vn in v ? v[vn] : c?.[vn]) || dn) === kn ? sT : sF);
+          if (cmp === 1) return (t, v, c) => (((v && vn in v ? v[vn] : c?.[vn]) || dn) !== kn ? sT : sF);
+          if (cmp === 2) return (t, v, c) => (((v && vn in v ? v[vn] : c?.[vn]) || dn) < kn ? sT : sF);
+          if (cmp === 3) return (t, v, c) => (((v && vn in v ? v[vn] : c?.[vn]) || dn) <= kn ? sT : sF);
+          if (cmp === 4) return (t, v, c) => (((v && vn in v ? v[vn] : c?.[vn]) || dn) > kn ? sT : sF);
+          if (cmp === 5) return (t, v, c) => (((v && vn in v ? v[vn] : c?.[vn]) || dn) >= kn ? sT : sF);
+        }
+      } else if (op0 === 0x17) { // SUPER_SIN_T_FMA
+        const kf = consts[_t9kReadVarint(code, st)];
+        const kp = consts[_t9kReadVarint(code, st)];
+        const ka = consts[_t9kReadVarint(code, st)];
+        const ko = consts[_t9kReadVarint(code, st)];
+        if (st.pc === len) return (t) => ka * Math.sin(t * kf + kp) + ko;
+      } else if (op0 === 0x18) { // SUPER_COS_T_FMA
+        const kf = consts[_t9kReadVarint(code, st)];
+        const kp = consts[_t9kReadVarint(code, st)];
+        const ka = consts[_t9kReadVarint(code, st)];
+        const ko = consts[_t9kReadVarint(code, st)];
+        if (st.pc === len) return (t) => ka * Math.cos(t * kf + kp) + ko;
+      } else if (op0 === 0x19) { // SUPER_VAR_EQ_K
+        const vn = strings[_t9kReadVarint(code, st)] || '';
+        const kn = consts[_t9kReadVarint(code, st)];
+        if (st.pc === len) return (t, v, c) => (v && vn in v ? v[vn] : c?.[vn]) === kn;
+      }
+    }
+
+    // General Zero-GC Flat Bytecode Stack VM
+    return function _t9kEval(t, v, c) {
+      const S = _T9K_STACK;
+      const L = _T9K_LOCALS;
+      let sp = 0;
+      let pc = 0;
+      while (pc < len) {
+        const op = code[pc++];
+        switch (op) {
+          case 0x01: S[sp++] = t; break;
+          case 0x02: { // LOAD_VAR
+            let b = code[pc++];
+            let idx = b;
+            if (b >= 0x80) {
+              idx = b & 0x7f; let sh = 7;
+              while (pc < len) { b = code[pc++]; idx |= (b & 0x7f) << sh; if (b < 0x80) break; sh += 7; }
+            }
+            const k = strings[idx];
+            S[sp++] = v && k in v ? v[k] : (c ? c[k] : undefined);
+            break;
+          }
+          case 0x03: { // PUSH_CONST
+            let b = code[pc++];
+            let idx = b;
+            if (b >= 0x80) {
+              idx = b & 0x7f; let sh = 7;
+              while (pc < len) { b = code[pc++]; idx |= (b & 0x7f) << sh; if (b < 0x80) break; sh += 7; }
+            }
+            S[sp++] = consts[idx];
+            break;
+          }
+          case 0x04: { // PUSH_STR
+            let b = code[pc++];
+            let idx = b;
+            if (b >= 0x80) {
+              idx = b & 0x7f; let sh = 7;
+              while (pc < len) { b = code[pc++]; idx |= (b & 0x7f) << sh; if (b < 0x80) break; sh += 7; }
+            }
+            S[sp++] = strings[idx] || '';
+            break;
+          }
+          case 0x05: S[sp++] = true; break;
+          case 0x06: S[sp++] = false; break;
+          case 0x07: S[sp++] = null; break;
+          case 0x08: S[sp++] = undefined; break;
+          case 0x09: { const u = code[pc++]; S[sp++] = u >= 128 ? u - 256 : u; break; }
+
+          // T9000 Fused Super-Ops inside compound expressions (zero-alloc via _T9K_ST)
+          case 0x10: { // SUPER_OR_VAR_NUM
+            _T9K_ST.pc = pc;
+            const k = strings[_t9kReadVarint(code, _T9K_ST)];
+            const d = consts[_t9kReadVarint(code, _T9K_ST)];
+            pc = _T9K_ST.pc;
+            S[sp++] = (v && k in v ? v[k] : (c ? c[k] : undefined)) || d;
+            break;
+          }
+          case 0x11: { // SUPER_FMA_VAR
+            _T9K_ST.pc = pc;
+            const k = strings[_t9kReadVarint(code, _T9K_ST)];
+            const km = consts[_t9kReadVarint(code, _T9K_ST)];
+            const ka = consts[_t9kReadVarint(code, _T9K_ST)];
+            pc = _T9K_ST.pc;
+            S[sp++] = (v && k in v ? v[k] : (c ? c[k] : undefined)) * km + ka;
+            break;
+          }
+          case 0x12: { // SUPER_FMA_OR_VAR
+            _T9K_ST.pc = pc;
+            const k = strings[_t9kReadVarint(code, _T9K_ST)];
+            const dn = consts[_t9kReadVarint(code, _T9K_ST)];
+            const km = consts[_t9kReadVarint(code, _T9K_ST)];
+            const ka = consts[_t9kReadVarint(code, _T9K_ST)];
+            pc = _T9K_ST.pc;
+            S[sp++] = ((v && k in v ? v[k] : (c ? c[k] : undefined)) || dn) * km + ka;
+            break;
+          }
+          case 0x13: { // SUPER_FMA_T
+            _T9K_ST.pc = pc;
+            const km = consts[_t9kReadVarint(code, _T9K_ST)];
+            const ka = consts[_t9kReadVarint(code, _T9K_ST)];
+            pc = _T9K_ST.pc;
+            S[sp++] = t * km + ka;
+            break;
+          }
+          case 0x14: { // SUPER_IF_EQ_VAR_K_STR
+            _T9K_ST.pc = pc;
+            const k = strings[_t9kReadVarint(code, _T9K_ST)];
+            const kn = consts[_t9kReadVarint(code, _T9K_ST)];
+            const sT = strings[_t9kReadVarint(code, _T9K_ST)] || '';
+            const sF = strings[_t9kReadVarint(code, _T9K_ST)] || '';
+            pc = _T9K_ST.pc;
+            S[sp++] = (v && k in v ? v[k] : (c ? c[k] : undefined)) === kn ? sT : sF;
+            break;
+          }
+          case 0x1a: { // SUPER_IF_EQ_VAR_STR_STR
+            _T9K_ST.pc = pc;
+            const k = strings[_t9kReadVarint(code, _T9K_ST)];
+            const ks = strings[_t9kReadVarint(code, _T9K_ST)] || '';
+            const sT = strings[_t9kReadVarint(code, _T9K_ST)] || '';
+            const sF = strings[_t9kReadVarint(code, _T9K_ST)] || '';
+            pc = _T9K_ST.pc;
+            S[sp++] = (v && k in v ? v[k] : (c ? c[k] : undefined)) === ks ? sT : sF;
+            break;
+          }
+          case 0x15: { // SUPER_IF_CMP_OR_VAR_K_STR
+            const cmp = code[pc++];
+            _T9K_ST.pc = pc;
+            const k = strings[_t9kReadVarint(code, _T9K_ST)];
+            const dn = consts[_t9kReadVarint(code, _T9K_ST)];
+            const kn = consts[_t9kReadVarint(code, _T9K_ST)];
+            const sT = strings[_t9kReadVarint(code, _T9K_ST)] || '';
+            const sF = strings[_t9kReadVarint(code, _T9K_ST)] || '';
+            pc = _T9K_ST.pc;
+            const lv = (v && k in v ? v[k] : (c ? c[k] : undefined)) || dn;
+            const ok = cmp === 0 ? lv === kn : cmp === 1 ? lv !== kn : cmp === 2 ? lv < kn : cmp === 3 ? lv <= kn : cmp === 4 ? lv > kn : lv >= kn;
+            S[sp++] = ok ? sT : sF;
+            break;
+          }
+          case 0x16: { const d = code[pc++]; const n = Number(S[sp - 1]); S[sp - 1] = Number.isFinite(n) ? n.toFixed(d) : (0).toFixed(d); break; }
+          case 0x17: {
+            _T9K_ST.pc = pc;
+            const kf = consts[_t9kReadVarint(code, _T9K_ST)];
+            const kp = consts[_t9kReadVarint(code, _T9K_ST)];
+            const ka = consts[_t9kReadVarint(code, _T9K_ST)];
+            const ko = consts[_t9kReadVarint(code, _T9K_ST)];
+            pc = _T9K_ST.pc;
+            S[sp++] = ka * Math.sin(t * kf + kp) + ko;
+            break;
+          }
+          case 0x18: {
+            _T9K_ST.pc = pc;
+            const kf = consts[_t9kReadVarint(code, _T9K_ST)];
+            const kp = consts[_t9kReadVarint(code, _T9K_ST)];
+            const ka = consts[_t9kReadVarint(code, _T9K_ST)];
+            const ko = consts[_t9kReadVarint(code, _T9K_ST)];
+            pc = _T9K_ST.pc;
+            S[sp++] = ka * Math.cos(t * kf + kp) + ko;
+            break;
+          }
+          case 0x19: {
+            _T9K_ST.pc = pc;
+            const k = strings[_t9kReadVarint(code, _T9K_ST)];
+            const kn = consts[_t9kReadVarint(code, _T9K_ST)];
+            pc = _T9K_ST.pc;
+            S[sp++] = (v && k in v ? v[k] : (c ? c[k] : undefined)) === kn;
+            break;
+          }
+
+          // Arithmetic & logic
+          case 0x20: { const b = S[--sp]; S[sp - 1] = S[sp - 1] + b; break; }
+          case 0x21: { const b = S[--sp]; S[sp - 1] = S[sp - 1] - b; break; }
+          case 0x22: { const b = S[--sp]; S[sp - 1] = S[sp - 1] * b; break; }
+          case 0x23: { const b = S[--sp]; S[sp - 1] = S[sp - 1] / b; break; }
+          case 0x24: { const b = S[--sp]; S[sp - 1] = S[sp - 1] % b; break; }
+          case 0x25: { const b = S[--sp]; const a = S[sp - 1]; S[sp - 1] = (((a % b) + b) % b); break; }
+          case 0x26: { const b = S[--sp]; S[sp - 1] = Math.pow(S[sp - 1], b); break; }
+          case 0x27: S[sp - 1] = -S[sp - 1]; break;
+          case 0x28: S[sp - 1] = !S[sp - 1]; break;
+          case 0x29: { const n = Number(S[sp - 1]); S[sp - 1] = Number.isFinite(n) ? n : 0; break; }
+          case 0x2a: { const n = Number(S[sp - 1]); S[sp - 1] = Number.isFinite(n) ? Math.trunc(n) : 0; break; }
+          case 0x2b: S[sp - 1] = Boolean(S[sp - 1]); break;
+          case 0x2c: { const b = S[--sp]; S[sp - 1] = S[sp - 1] === b; break; }
+          case 0x2d: { const b = S[--sp]; S[sp - 1] = S[sp - 1] !== b; break; }
+          case 0x2e: { const b = S[--sp]; S[sp - 1] = S[sp - 1] < b; break; }
+          case 0x2f: { const b = S[--sp]; S[sp - 1] = S[sp - 1] <= b; break; }
+          case 0x30: { const b = S[--sp]; S[sp - 1] = S[sp - 1] > b; break; }
+          case 0x31: { const b = S[--sp]; S[sp - 1] = S[sp - 1] >= b; break; }
+          case 0x32: { const b = S[--sp]; S[sp - 1] = S[sp - 1] & b; break; }
+          case 0x33: { const b = S[--sp]; S[sp - 1] = S[sp - 1] | b; break; }
+          case 0x34: { const b = S[--sp]; S[sp - 1] = S[sp - 1] ^ b; break; }
+          case 0x35: { const b = S[--sp]; S[sp - 1] = S[sp - 1] << b; break; }
+          case 0x36: { const b = S[--sp]; S[sp - 1] = S[sp - 1] >> b; break; }
+          case 0x37: S[sp - 1] = +S[sp - 1]; break;
+
+          // Control flow
+          case 0x40: {
+            const rel = code[pc] | (code[pc + 1] << 8); pc += 2;
+            if (!S[--sp]) pc += rel;
+            break;
+          }
+          case 0x41: {
+            const rel = code[pc] | (code[pc + 1] << 8); pc += 2;
+            pc += rel;
+            break;
+          }
+          case 0x42: {
+            const rel = code[pc] | (code[pc + 1] << 8); pc += 2;
+            if (S[sp - 1]) pc += rel; else sp--;
+            break;
+          }
+          case 0x43: {
+            const rel = code[pc] | (code[pc + 1] << 8); pc += 2;
+            if (!S[sp - 1]) pc += rel; else sp--;
+            break;
+          }
+          case 0x44: {
+            const rel = code[pc] | (code[pc + 1] << 8); pc += 2;
+            const tv = S[sp - 1];
+            if (tv !== null && tv !== undefined) pc += rel; else sp--;
+            break;
+          }
+
+          // Math builtins
+          case 0x50: S[sp - 1] = Math.sin(S[sp - 1]); break;
+          case 0x51: S[sp - 1] = Math.cos(S[sp - 1]); break;
+          case 0x52: S[sp - 1] = Math.tan(S[sp - 1]); break;
+          case 0x53: S[sp - 1] = Math.asin(S[sp - 1]); break;
+          case 0x54: S[sp - 1] = Math.acos(S[sp - 1]); break;
+          case 0x55: S[sp - 1] = Math.atan(S[sp - 1]); break;
+          case 0x56: { const b = S[--sp]; S[sp - 1] = Math.atan2(S[sp - 1], b); break; }
+          case 0x57: S[sp - 1] = Math.sqrt(S[sp - 1]); break;
+          case 0x58: S[sp - 1] = Math.abs(S[sp - 1]); break;
+          case 0x59: S[sp - 1] = Math.round(S[sp - 1]); break;
+          case 0x5a: S[sp - 1] = Math.floor(S[sp - 1]); break;
+          case 0x5b: S[sp - 1] = Math.ceil(S[sp - 1]); break;
+          case 0x5c: S[sp - 1] = Math.exp(S[sp - 1]); break;
+          case 0x5d: S[sp - 1] = Math.log(S[sp - 1]); break;
+          case 0x5e: S[sp - 1] = Math.log10(Math.max(1e-12, Number(S[sp - 1]))); break;
+          case 0x5f: { const b = S[--sp]; S[sp - 1] = Math.min(S[sp - 1], b); break; }
+          case 0x60: { const b = S[--sp]; S[sp - 1] = Math.max(S[sp - 1], b); break; }
+          case 0x61: { const hi = S[--sp]; const lo = S[--sp]; S[sp - 1] = AstMath.clamp(S[sp - 1], lo, hi); break; }
+          case 0x62: { const tt = S[--sp]; const b = S[--sp]; S[sp - 1] = AstMath.lerp(S[sp - 1], b, tt); break; }
+          case 0x63: { const oMax = S[--sp]; const oMin = S[--sp]; const iMax = S[--sp]; const iMin = S[--sp]; S[sp - 1] = AstMath.map(S[sp - 1], iMin, iMax, oMin, oMax); break; }
+          case 0x64: S[sp - 1] = AstMath.rad(S[sp - 1]); break;
+          case 0x65: S[sp - 1] = AstMath.deg(S[sp - 1]); break;
+          case 0x66: { const y2 = S[--sp]; const x2 = S[--sp]; const y1 = S[--sp]; S[sp - 1] = AstMath.dist(S[sp - 1], y1, x2, y2); break; }
+          case 0x67: { const x = S[--sp]; S[sp - 1] = AstMath.step(S[sp - 1], x); break; }
+          case 0x68: { const x = S[--sp]; const e1 = S[--sp]; S[sp - 1] = AstMath.smoothstep(S[sp - 1], e1, x); break; }
+          case 0x69: { const ph = S[--sp]; const amp = S[--sp]; const fr = S[--sp]; S[sp - 1] = AstMath.sineWave(S[sp - 1], fr, amp, ph); break; }
+          case 0x6a: { const fr = S[--sp]; const dm = S[--sp]; S[sp - 1] = AstMath.spring(S[sp - 1], dm, fr); break; }
+
+          // String, transform, pick & locals
+          case 0x70: {
+            const cnt = code[pc++];
+            let str = '';
+            const base = sp - cnt;
+            for (let i = base; i < sp; i++) {
+              const part = S[i];
+              if (part !== null && part !== undefined) str += part;
+            }
+            sp = base;
+            S[sp++] = str;
+            break;
+          }
+          case 0x71: {
+            const dec = Math.max(0, Math.min(12, Math.trunc(Number(S[--sp]) || 0)));
+            const n = Number(S[sp - 1]);
+            S[sp - 1] = Number.isFinite(n) ? n.toFixed(dec) : (0).toFixed(dec);
+            break;
+          }
+          case 0x72: { const y = S[--sp]; S[sp - 1] = AstMath.translate(S[sp - 1], y); break; }
+          case 0x80: S[sp - 1] = AstMath.translate(S[sp - 1], 0); break;
+          case 0x73: S[sp - 1] = AstMath.rotate(S[sp - 1]); break;
+          case 0x74: { const cy = S[--sp]; const cx = S[--sp]; S[sp - 1] = AstMath.rotate(S[sp - 1], cx, cy); break; }
+          case 0x75: S[sp - 1] = AstMath.scale(S[sp - 1]); break;
+          case 0x76: { const sy = S[--sp]; S[sp - 1] = AstMath.scale(S[sp - 1], sy); break; }
+          case 0x77: {
+            const cnt = code[pc++];
+            const base = sp - cnt;
+            const rawIdx = S[base - 1];
+            let idx = Math.round(Number(rawIdx) || 0);
+            if (idx < 0) idx = 0; else if (idx >= cnt) idx = cnt - 1;
+            const picked = S[base + idx];
+            sp = base - 1;
+            S[sp++] = picked;
+            break;
+          }
+          case 0x78: S[sp++] = L[code[pc++]]; break;
+          case 0x79: L[code[pc++]] = S[--sp]; break;
+          case 0x7a: S[sp - 1] = String(S[sp - 1] ?? '').length; break;
+          case 0x7b: S[sp - 1] = String(S[sp - 1] ?? '').toUpperCase(); break;
+          case 0x7c: S[sp - 1] = String(S[sp - 1] ?? '').toLowerCase(); break;
+          case 0x7d: S[sp - 1] = Math.round(Number(S[sp - 1]) || 0).toLocaleString('en-US'); break;
+          case 0x7e: S[sp - 1] = Math.max(0, Math.round(Number(S[sp - 1]) || 0)).toString(16).toUpperCase(); break;
+          case 0x7f: { const needle = S[--sp]; S[sp - 1] = String(S[sp - 1] ?? '').includes(String(needle ?? '')); break; }
+          default: return 0;
+        }
+      }
+      return sp > 0 ? S[sp - 1] : 0;
+    };
+  }
+
   function compileAstFn(rawExpr) {
-    const ZERO_FN = () => 0;
+    const ZERO_FN = _ZERO_FN;
     if (rawExpr === null || rawExpr === undefined) return ZERO_FN;
     let expr = String(rawExpr).trim();
     if (!expr) return ZERO_FN;
@@ -470,6 +901,15 @@
       _cacheHost._exprCache.set(expr, fn);
       return fn;
     };
+
+    // Fast Path 0: T9000 Ahead-Of-Time Precompiled .astb Bytecode (0 parsing, 0 closure trees!)
+    const _t9k = _cacheHost.scene && _cacheHost.scene._t9000Exprs;
+    if (_t9k && _t9k.map) {
+      const preCode = _t9k.map.get(expr);
+      if (preCode) {
+        return storeAndReturn(_createT9000Evaluator(preCode, _t9k.consts, _t9k.strings));
+      }
+    }
 
     if (/^-?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?$/.test(expr)) {
       const num = Number(expr);
@@ -492,34 +932,7 @@
       return storeAndReturn((t, vars, computed) => (vars && expr in vars ? vars[expr] : computed?.[expr]));
     }
 
-    // Compile-time resolved null-prototype helper map (zero per-call allocations, immune to prototype lookups)
-    const STATIC_HELPERS = Object.assign(Object.create(null), {
-      clamp: AstMath.clamp,
-      lerp: AstMath.lerp,
-      map: AstMath.map,
-      rad: AstMath.rad,
-      deg: AstMath.deg,
-      dist: AstMath.dist,
-      translate: AstMath.translate,
-      rotate: AstMath.rotate,
-      scale: AstMath.scale,
-      sineWave: AstMath.sineWave,
-      smoothstep: AstMath.smoothstep,
-      fixed: AstMath.fixed,
-      astMorphPath,
-      astMorphColor,
-      astEaseBack,
-      astEaseBounce,
-      astEaseElastic,
-      astSquashStretch,
-      String,
-      Number,
-      Boolean,
-      parseInt,
-      parseFloat,
-      isNaN,
-      isFinite
-    });
+    const STATIC_HELPERS = _STATIC_HELPERS;
 
     const makeHelperCall = (name, argFns) => {
       const ownHelper = Object.prototype.hasOwnProperty.call(STATIC_HELPERS, name) ? STATIC_HELPERS[name] : null;
@@ -925,7 +1338,7 @@
     const eat = (val) => { if (peek() && (!val || peek().val === val)) return toks[p++]; return null; };
     const eatOp = (val) => { if (peek() && peek().type === 'op' && (!val || peek().val === val)) return toks[p++]; return null; };
     const isOpIn = (vals) => Boolean(peek() && peek().type === 'op' && vals.includes(peek().val));
-    const FORBIDDEN_PROPS = new Set(['__proto__', 'constructor', 'prototype', 'Function', 'eval']);
+    const FORBIDDEN_PROPS = _FORBIDDEN_PROPS;
 
     const parseTernary = () => {
       const cond = parseOr();

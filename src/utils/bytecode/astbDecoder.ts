@@ -21,11 +21,13 @@ import {
   OP_CHECKPOINT_GOAL,
   OP_COMPUTED,
   OP_EOF,
+  OP_EXPR_TABLE,
   OP_GESTURE,
   OP_INPUT,
   OP_KEYFRAME,
   OP_LEDGER,
   OP_SCENE_EXT,
+  OP_SCENE_EXT_BIN,
   OP_SCENE_META,
   OP_SCOPE,
   OP_SHAPE_DEF,
@@ -42,6 +44,8 @@ import {
   type BytecodeCompiledScene,
 } from './astbSchema';
 import { StringTableReader, hydrateVectorDictionaryToSvg, isAstBytecode } from './astbTables';
+import { decodeBinaryExtValue, readUVarint } from './astbBinaryExt';
+import { decompileT9000Expr } from './t9000ExprCompiler';
 
 /**
  * Deserializes a binary .astb buffer into a full, executable AST Scene Object.
@@ -93,6 +97,15 @@ export function decompileBytecodeToScene(buffer: ArrayBuffer | Uint8Array): Byte
     inputs: [],
   };
 
+  const pendingExprRefs: Array<{ obj: any; key: string; slot: number }> = [];
+  const getExprRef = (idx: number, obj: any, key: string): string => {
+    if (idx & 0x8000) {
+      pendingExprRefs.push({ obj, key, slot: idx & 0x7fff });
+      return '';
+    }
+    return strTable.get(idx);
+  };
+
   while (offset < len) {
     const op = bytes[offset++];
     if (op === OP_EOF) break;
@@ -117,13 +130,19 @@ export function decompileBytecodeToScene(buffer: ArrayBuffer | Uint8Array): Byte
         break;
       }
       case OP_CAMERA: {
-        const yawStr = strTable.get(view.getUint16(offset, true)); offset += 2;
+        const yawIdx = view.getUint16(offset, true); offset += 2;
         const pitch = view.getFloat32(offset, true); offset += 4;
         const dist = view.getFloat32(offset, true); offset += 4;
         const fov = view.getFloat32(offset, true); offset += 4;
-        const yawTrim = yawStr.trim();
-        const yaw: number | string = yawTrim === '' ? 0 : (/^-?\d+(?:\.\d+)?$/.test(yawTrim) ? Number(yawTrim) : yawStr);
-        scene.camera = { distance: dist, pitch, yaw, fov };
+        const camObj: any = { distance: dist, pitch, yaw: 0, fov };
+        if (yawIdx & 0x8000) {
+          pendingExprRefs.push({ obj: camObj, key: 'yaw', slot: yawIdx & 0x7fff });
+        } else {
+          const yawStr = strTable.get(yawIdx);
+          const yawTrim = yawStr.trim();
+          camObj.yaw = yawTrim === '' ? 0 : (/^-?\d+(?:\.\d+)?$/.test(yawTrim) ? Number(yawTrim) : yawStr);
+        }
+        scene.camera = camObj;
         scene.has3D = true;
         break;
       }
@@ -292,10 +311,13 @@ export function decompileBytecodeToScene(buffer: ArrayBuffer | Uint8Array): Byte
         const exprIdx = view.getUint16(offset, true); offset += 2;
         const target = strTable.get(targetIdx);
         const attr = strTable.get(attrIdx);
-        const expr = strTable.get(exprIdx);
+        const isT9kExpr = Boolean(exprIdx & 0x8000);
+        const expr = isT9kExpr ? '' : strTable.get(exprIdx);
 
         if (target === ':camera' && attr === 'pitch') {
-          scene.camera = { ...(scene.camera || { distance: 500, pitch: 20, yaw: 0, fov: 60 }), pitch: expr };
+          const camObj: any = { ...(scene.camera || { distance: 500, pitch: 20, yaw: 0, fov: 60 }), pitch: expr };
+          if (isT9kExpr) pendingExprRefs.push({ obj: camObj, key: 'pitch', slot: exprIdx & 0x7fff });
+          scene.camera = camObj;
           scene.has3D = true;
         } else if (target === ':camera' && attr === 'camera') {
           try {
@@ -373,52 +395,54 @@ export function decompileBytecodeToScene(buffer: ArrayBuffer | Uint8Array): Byte
             });
           }
         } else {
-          scene.bindings.push({
-            type: '2d-attr',
-            target,
-            attr,
-            expr,
-          });
+          const bnd: any = { type: '2d-attr', target, attr, expr };
+          if (isT9kExpr) pendingExprRefs.push({ obj: bnd, key: 'expr', slot: exprIdx & 0x7fff });
+          scene.bindings.push(bnd);
         }
         break;
       }
       case OP_BINDING_WHEN: {
         const target = strTable.get(view.getUint16(offset, true)); offset += 2;
         const attr = strTable.get(view.getUint16(offset, true)); offset += 2;
-        const expr = strTable.get(view.getUint16(offset, true)); offset += 2;
-        const when = strTable.get(view.getUint16(offset, true)); offset += 2;
-        scene.bindings.push({
-          type: '2d-attr',
-          target,
-          attr,
-          expr,
-          ...(when ? { when } : {}),
-        });
+        const exprIdx = view.getUint16(offset, true); offset += 2;
+        const whenIdx = view.getUint16(offset, true); offset += 2;
+        const bnd: any = { type: '2d-attr', target, attr, expr: '' };
+        bnd.expr = getExprRef(exprIdx, bnd, 'expr');
+        const whenVal = getExprRef(whenIdx, bnd, 'when');
+        if (whenVal || (whenIdx & 0x8000)) bnd.when = whenVal;
+        scene.bindings.push(bnd);
         break;
       }
       case OP_BINDING_VAR: {
         const varName = strTable.get(view.getUint16(offset, true)); offset += 2;
-        const expr = strTable.get(view.getUint16(offset, true)); offset += 2;
-        const when = strTable.get(view.getUint16(offset, true)); offset += 2;
-        scene.bindings.push({
-          type: 'var-update',
-          varName,
-          expr,
-          ...(when ? (when.startsWith('@enter:') ? { onEnter: when.slice(7) } : { when }) : {}),
-        });
+        const exprIdx = view.getUint16(offset, true); offset += 2;
+        const whenIdx = view.getUint16(offset, true); offset += 2;
+        const bnd: any = { type: 'var-update', varName, expr: '' };
+        bnd.expr = getExprRef(exprIdx, bnd, 'expr');
+        if (whenIdx & 0x8000) {
+          bnd.when = '';
+          pendingExprRefs.push({ obj: bnd, key: 'when', slot: whenIdx & 0x7fff });
+        } else {
+          const when = strTable.get(whenIdx);
+          if (when) {
+            if (when.startsWith('@enter:')) bnd.onEnter = when.slice(7);
+            else bnd.when = when;
+          }
+        }
+        scene.bindings.push(bnd);
         break;
       }
       case OP_3D_LINE: {
         const target = strTable.get(view.getUint16(offset, true)); offset += 2;
-        const x1 = strTable.get(view.getUint16(offset, true)); offset += 2;
-        const y1 = strTable.get(view.getUint16(offset, true)); offset += 2;
-        const z1 = strTable.get(view.getUint16(offset, true)); offset += 2;
-        const x2 = strTable.get(view.getUint16(offset, true)); offset += 2;
-        const y2 = strTable.get(view.getUint16(offset, true)); offset += 2;
-        const z2 = strTable.get(view.getUint16(offset, true)); offset += 2;
+        const x1i = view.getUint16(offset, true); offset += 2;
+        const y1i = view.getUint16(offset, true); offset += 2;
+        const z1i = view.getUint16(offset, true); offset += 2;
+        const x2i = view.getUint16(offset, true); offset += 2;
+        const y2i = view.getUint16(offset, true); offset += 2;
+        const z2i = view.getUint16(offset, true); offset += 2;
         const cap1 = strTable.get(view.getUint16(offset, true)); offset += 2;
         const cap2 = strTable.get(view.getUint16(offset, true)); offset += 2;
-        const splitExpr = strTable.get(view.getUint16(offset, true)); offset += 2;
+        const splitIdx = view.getUint16(offset, true); offset += 2;
         const splineA = strTable.get(view.getUint16(offset, true)); offset += 2;
         const splineB = strTable.get(view.getUint16(offset, true)); offset += 2;
         const sortAfter = strTable.get(view.getUint16(offset, true)); offset += 2;
@@ -433,14 +457,21 @@ export function decompileBytecodeToScene(buffer: ArrayBuffer | Uint8Array): Byte
         const lineBinding: any = {
           type: '3d-line',
           target,
-          x1, y1, z1,
-          x2, y2, z2,
+          x1: '', y1: '', z1: '',
+          x2: '', y2: '', z2: '',
           cap1: cap1 || '',
           cap2: cap2 || '',
           baseR,
           depthFog: Boolean(lineFlags & 0x01),
         };
-        if (splitExpr) lineBinding.splitExpr = splitExpr;
+        lineBinding.x1 = getExprRef(x1i, lineBinding, 'x1');
+        lineBinding.y1 = getExprRef(y1i, lineBinding, 'y1');
+        lineBinding.z1 = getExprRef(z1i, lineBinding, 'z1');
+        lineBinding.x2 = getExprRef(x2i, lineBinding, 'x2');
+        lineBinding.y2 = getExprRef(y2i, lineBinding, 'y2');
+        lineBinding.z2 = getExprRef(z2i, lineBinding, 'z2');
+        const splitExpr = getExprRef(splitIdx, lineBinding, 'splitExpr');
+        if (splitExpr || (splitIdx & 0x8000)) lineBinding.splitExpr = splitExpr;
         if (splineA) lineBinding.splineA = splineA;
         if (splineB) lineBinding.splineB = splineB;
         if (rawSplineIdx !== 0xffff) lineBinding.splineIndex = rawSplineIdx;
@@ -452,9 +483,9 @@ export function decompileBytecodeToScene(buffer: ArrayBuffer | Uint8Array): Byte
       }
       case OP_3D_NODE: {
         const target = strTable.get(view.getUint16(offset, true)); offset += 2;
-        const x = strTable.get(view.getUint16(offset, true)); offset += 2;
-        const y = strTable.get(view.getUint16(offset, true)); offset += 2;
-        const z = strTable.get(view.getUint16(offset, true)); offset += 2;
+        const xi = view.getUint16(offset, true); offset += 2;
+        const yi = view.getUint16(offset, true); offset += 2;
+        const zi = view.getUint16(offset, true); offset += 2;
         const label = strTable.get(view.getUint16(offset, true)); offset += 2;
         const sortAfter = strTable.get(view.getUint16(offset, true)); offset += 2;
         const baseR = view.getFloat32(offset, true); offset += 4;
@@ -466,11 +497,14 @@ export function decompileBytecodeToScene(buffer: ArrayBuffer | Uint8Array): Byte
         const nodeBinding: any = {
           type: '3d-node',
           target,
-          x, y, z,
+          x: '', y: '', z: '',
           baseR,
           label: label || '',
           depthFog: Boolean(nFlags & 0x01),
         };
+        nodeBinding.x = getExprRef(xi, nodeBinding, 'x');
+        nodeBinding.y = getExprRef(yi, nodeBinding, 'y');
+        nodeBinding.z = getExprRef(zi, nodeBinding, 'z');
         if (sortAfter) nodeBinding.sortAfter = sortAfter;
         if (zLayer !== undefined) nodeBinding.zLayer = zLayer;
         if (zBias !== undefined) nodeBinding.zBias = zBias;
@@ -479,13 +513,13 @@ export function decompileBytecodeToScene(buffer: ArrayBuffer | Uint8Array): Byte
       }
       case OP_3D_RING: {
         const target = strTable.get(view.getUint16(offset, true)); offset += 2;
-        const r = strTable.get(view.getUint16(offset, true)); offset += 2;
-        const cx = strTable.get(view.getUint16(offset, true)); offset += 2;
-        const cy = strTable.get(view.getUint16(offset, true)); offset += 2;
-        const cz = strTable.get(view.getUint16(offset, true)); offset += 2;
-        const tiltX = strTable.get(view.getUint16(offset, true)); offset += 2;
-        const tiltY = strTable.get(view.getUint16(offset, true)); offset += 2;
-        const tiltZ = strTable.get(view.getUint16(offset, true)); offset += 2;
+        const ri = view.getUint16(offset, true); offset += 2;
+        const cxi = view.getUint16(offset, true); offset += 2;
+        const cyi = view.getUint16(offset, true); offset += 2;
+        const czi = view.getUint16(offset, true); offset += 2;
+        const txi = view.getUint16(offset, true); offset += 2;
+        const tyi = view.getUint16(offset, true); offset += 2;
+        const tzi = view.getUint16(offset, true); offset += 2;
         const sortAfter = strTable.get(view.getUint16(offset, true)); offset += 2;
         const segments = view.getUint16(offset, true); offset += 2;
         const rFlags = bytes[offset++];
@@ -496,11 +530,18 @@ export function decompileBytecodeToScene(buffer: ArrayBuffer | Uint8Array): Byte
         const ringBinding: any = {
           type: '3d-ring',
           target,
-          r, cx, cy, cz,
-          tiltX, tiltY, tiltZ,
+          r: '', cx: '', cy: '', cz: '',
+          tiltX: '', tiltY: '', tiltZ: '',
           segments,
           depthFog: Boolean(rFlags & 0x01),
         };
+        ringBinding.r = getExprRef(ri, ringBinding, 'r');
+        ringBinding.cx = getExprRef(cxi, ringBinding, 'cx');
+        ringBinding.cy = getExprRef(cyi, ringBinding, 'cy');
+        ringBinding.cz = getExprRef(czi, ringBinding, 'cz');
+        ringBinding.tiltX = getExprRef(txi, ringBinding, 'tiltX');
+        ringBinding.tiltY = getExprRef(tyi, ringBinding, 'tiltY');
+        ringBinding.tiltZ = getExprRef(tzi, ringBinding, 'tiltZ');
         if (sortAfter) ringBinding.sortAfter = sortAfter;
         if (zLayer !== undefined) ringBinding.zLayer = zLayer;
         if (zBias !== undefined) ringBinding.zBias = zBias;
@@ -530,7 +571,7 @@ export function decompileBytecodeToScene(buffer: ArrayBuffer | Uint8Array): Byte
       case OP_CHECKPOINT_GOAL: {
         const cpIdx = view.getUint16(offset, true); offset += 2;
         const titleStr = strTable.get(view.getUint16(offset, true)); offset += 2;
-        const passExprStr = strTable.get(view.getUint16(offset, true)); offset += 2;
+        const passExprIdx = view.getUint16(offset, true); offset += 2;
         const holdDur = view.getFloat32(offset, true); offset += 4;
         const wrongCount = bytes[offset++];
         const wrongMap: Record<number, string> = {};
@@ -542,7 +583,8 @@ export function decompileBytecodeToScene(buffer: ArrayBuffer | Uint8Array): Byte
         const targetCp = scene.checkpoints[cpIdx];
         if (targetCp) {
           if (titleStr) targetCp.title = titleStr;
-          if (passExprStr) targetCp.passExpr = passExprStr;
+          const pe = getExprRef(passExprIdx, targetCp, 'passExpr');
+          if (pe || (passExprIdx & 0x8000)) targetCp.passExpr = pe;
           if (holdDur > 0) targetCp.holdDuration = Number(holdDur.toFixed(3));
           if (wrongCount > 0) targetCp.onWrong = wrongMap;
         }
@@ -550,8 +592,8 @@ export function decompileBytecodeToScene(buffer: ArrayBuffer | Uint8Array): Byte
       }
       case OP_SCOPE: {
         const target = strTable.get(view.getUint16(offset, true)); offset += 2;
-        const xExpr = strTable.get(view.getUint16(offset, true)); offset += 2;
-        const yExpr = strTable.get(view.getUint16(offset, true)); offset += 2;
+        const xExprIdx = view.getUint16(offset, true); offset += 2;
+        const yExprIdx = view.getUint16(offset, true); offset += 2;
         const samples = view.getUint16(offset, true); offset += 2;
         const xMin = view.getFloat32(offset, true); offset += 4;
         const xMax = view.getFloat32(offset, true); offset += 4;
@@ -563,12 +605,14 @@ export function decompileBytecodeToScene(buffer: ArrayBuffer | Uint8Array): Byte
         const plotH = view.getFloat32(offset, true); offset += 4;
         const scopeObj: AstScopeConfig = {
           target,
-          xExpr,
-          yExpr,
+          xExpr: '',
+          yExpr: '',
           samples,
           xRange: [xMin, xMax],
           yRange: [yMin, yMax],
         };
+        scopeObj.xExpr = getExprRef(xExprIdx, scopeObj, 'xExpr');
+        scopeObj.yExpr = getExprRef(yExprIdx, scopeObj, 'yExpr');
         if (plotW > 0 && plotH > 0) {
           scopeObj.plot = [plotX, plotY, plotW, plotH];
         }
@@ -579,7 +623,7 @@ export function decompileBytecodeToScene(buffer: ArrayBuffer | Uint8Array): Byte
         const id = strTable.get(view.getUint16(offset, true)); offset += 2;
         const target = strTable.get(view.getUint16(offset, true)); offset += 2;
         const unit = strTable.get(view.getUint16(offset, true)); offset += 2;
-        const maxExpr = strTable.get(view.getUint16(offset, true)); offset += 2;
+        const maxExprIdx = view.getUint16(offset, true); offset += 2;
         const lx = view.getFloat32(offset, true); offset += 4;
         const ly = view.getFloat32(offset, true); offset += 4;
         const lw = view.getFloat32(offset, true); offset += 4;
@@ -588,21 +632,25 @@ export function decompileBytecodeToScene(buffer: ArrayBuffer | Uint8Array): Byte
         const terms: AstLedgerTerm[] = [];
         for (let i = 0; i < termCount; i++) {
           const label = strTable.get(view.getUint16(offset, true)); offset += 2;
-          const expr = strTable.get(view.getUint16(offset, true)); offset += 2;
+          const exprIdx = view.getUint16(offset, true); offset += 2;
           const color = strTable.get(view.getUint16(offset, true)); offset += 2;
-          terms.push({ label, expr, color });
+          const termObj: AstLedgerTerm = { label, expr: '', color };
+          termObj.expr = getExprRef(exprIdx, termObj, 'expr');
+          terms.push(termObj);
         }
-        scene.ledgers!.push({
+        const ledgerObj: any = {
           id,
           ...(target ? { target } : {}),
           ...(unit ? { unit } : {}),
-          ...(maxExpr ? { maxExpr } : {}),
           x: lx,
           y: ly,
           width: lw,
           height: lh,
           terms,
-        });
+        };
+        const maxExprVal = getExprRef(maxExprIdx, ledgerObj, 'maxExpr');
+        if (maxExprVal || (maxExprIdx & 0x8000)) ledgerObj.maxExpr = maxExprVal;
+        scene.ledgers!.push(ledgerObj);
         break;
       }
       case OP_GESTURE: {
@@ -676,16 +724,31 @@ export function decompileBytecodeToScene(buffer: ArrayBuffer | Uint8Array): Byte
       }
       case OP_COMPUTED: {
         const name = strTable.get(view.getUint16(offset, true)); offset += 2;
-        const expr = strTable.get(view.getUint16(offset, true)); offset += 2;
+        const exprIdx = view.getUint16(offset, true); offset += 2;
         if (!scene.computed) scene.computed = [];
-        scene.computed.push({ name, expr });
+        const compObj = { name, expr: '' };
+        compObj.expr = getExprRef(exprIdx, compObj, 'expr');
+        scene.computed.push(compObj);
         break;
       }
-      case OP_SCENE_EXT: {
-        const extKey = strTable.get(view.getUint16(offset, true)); offset += 2;
-        const extJson = strTable.get(view.getUint16(offset, true)); offset += 2;
-        try {
-          const parsed = JSON.parse(extJson);
+      case OP_SCENE_EXT:
+      case OP_SCENE_EXT_BIN: {
+        let extKey: string;
+        let parsed: any;
+        let hasParsed = false;
+        if (op === OP_SCENE_EXT) {
+          extKey = strTable.get(view.getUint16(offset, true)); offset += 2;
+          const extJson = strTable.get(view.getUint16(offset, true)); offset += 2;
+          try { parsed = JSON.parse(extJson); hasParsed = true; } catch {}
+        } else {
+          const payloadLen = view.getUint32(offset, true); offset += 4;
+          const endOff = Math.min(len, offset + payloadLen);
+          extKey = strTable.get(view.getUint16(offset, true)); offset += 2;
+          const st = { pos: offset };
+          try { parsed = decodeBinaryExtValue(bytes, view, st, endOff, strTable); hasParsed = true; } catch {}
+          offset = endOff;
+        }
+        if (hasParsed) {
           if (extKey === 'vars' && parsed && typeof parsed === 'object') {
             const hydratedVars: Record<string, any> = {};
             for (const [vk, vv] of Object.entries(parsed)) {
@@ -754,7 +817,51 @@ export function decompileBytecodeToScene(buffer: ArrayBuffer | Uint8Array): Byte
               if (typeof m.timeout === 'number') targetCp.timeout = m.timeout;
             }
           }
-        } catch {}
+        }
+        break;
+      }
+      case OP_EXPR_TABLE: {
+        const payloadLen = view.getUint32(offset, true); offset += 4;
+        const endOff = Math.min(len, offset + payloadLen);
+        const st = { pos: offset };
+        const constCount = readUVarint(bytes, st, endOff);
+        const consts = new Float64Array(constCount);
+        for (let i = 0; i < constCount && st.pos < endOff; i++) {
+          const ct = bytes[st.pos++];
+          if (ct === 0 && st.pos + 2 <= endOff) {
+            consts[i] = view.getInt16(st.pos, true); st.pos += 2;
+          } else if (ct === 1 && st.pos + 4 <= endOff) {
+            consts[i] = view.getFloat32(st.pos, true); st.pos += 4;
+          } else if (st.pos + 8 <= endOff) {
+            consts[i] = view.getFloat64(st.pos, true); st.pos += 8;
+          }
+        }
+        const exprCount = readUVarint(bytes, st, endOff);
+        const codes: Uint8Array[] = new Array(exprCount);
+        for (let i = 0; i < exprCount && st.pos < endOff; i++) {
+          const codeLen = readUVarint(bytes, st, endOff);
+          if (st.pos + codeLen > endOff) break;
+          codes[i] = bytes.subarray(st.pos, st.pos + codeLen);
+          st.pos += codeLen;
+        }
+        const decompiledCache: Array<string | undefined> = new Array(exprCount);
+        const map = new Map<string, Uint8Array>();
+        const getStrFn = (idx: number) => strTable.get(idx);
+        for (let i = 0; i < pendingExprRefs.length; i++) {
+          const ref = pendingExprRefs[i];
+          const slot = ref.slot;
+          if (slot >= 0 && slot < exprCount && codes[slot]) {
+            let s = decompiledCache[slot];
+            if (s === undefined) {
+              s = decompileT9000Expr(codes[slot], consts, getStrFn);
+              decompiledCache[slot] = s;
+              map.set(s, codes[slot]);
+            }
+            ref.obj[ref.key] = s;
+          }
+        }
+        (scene as any)._t9000Exprs = { consts, strs: strTable, codes, map };
+        offset = endOff;
         break;
       }
       default:
