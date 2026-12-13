@@ -707,7 +707,7 @@
     (:cartridge
       :id "welcome"
       :type "Sim"
-      :title "Welcome to AST Vector Player & Educational Simulator"
+      :title "Welcome to Lumina Player"
       :stage "PORTAL APPARATUS & SIMULATOR"
       :oak-id "OAK-PORTAL-000"
       :bytecode "bytecode/welcome.astb")
