@@ -1,7 +1,7 @@
 {
   "version": "1.0.0",
-  "compositeHash": "b938a38732eb",
-  "generatedAt": "2026-12-13T09:18:24.756Z",
+  "compositeHash": "a7d04d5a81c2",
+  "generatedAt": "2026-12-13T09:30:23.408Z",
   "files": {
     "nano-map.ast": "568a99c10f2f08b8",
     "manifest.json": "8c11f205e24a81fc",
@@ -15,7 +15,7 @@
     "player/player-ui-events.js": "9fc389d7fbe68c52",
     "player/player-ui.js": "fb59d845ddb0e67d",
     "player/ast-registry.js": "16720afa6731a11d",
-    "player/ast-registry-fallbacks.js": "92bf0c83de8a9ebc",
+    "player/ast-registry-fallbacks.js": "098565bf86003d23",
     "player/ast-profiler.js": "93e47cedf10f067e",
     "player/ast-audio-speech.js": "61af3d757066b8dd",
     "player/ast-physics.js": "001ef0d7d79d3234",
@@ -34,7 +34,7 @@
     "player/ast-svg-integrity.js": "47b67bc1d58620a0",
     "player/ast-loader.js": "627a99b8d511640a",
     "player/ast-state-scorm.js": "fc13ba22a49e3609",
-    "player/ast-engine.js": "5984b11c2a2c149d",
+    "player/ast-engine.js": "d1392a39d4fbf7b5",
     "player/ast-compiler.js": "aa790f6c38d5681a",
     "player/site-gestures-profile.js": "a391021d546b560b",
     "player/site-gestures-whiteboard.js": "8ae8a95ae0c61890",
