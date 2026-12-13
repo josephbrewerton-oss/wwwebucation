@@ -273,15 +273,14 @@ export class StringTableReader {
 
   constructor(buffer: Uint8Array, count: number) {
     const strings = new Array<string>(count);
-    const view = new DataView(buffer.buffer, buffer.byteOffset, buffer.byteLength);
     const bufLen = buffer.byteLength;
     let offset = 0;
-    for (let i = 0; i < count && offset < bufLen; i++) {
-      const len = view.getUint16(offset, true);
+    for (let i = 0; i < count && offset + 2 <= bufLen; i++) {
+      const len = buffer[offset] | (buffer[offset + 1] << 8);
       offset += 2;
       if (len === 0) {
         strings[i] = '';
-      } else if (len <= 48 && offset + len <= bufLen) {
+      } else if (len <= 96 && offset + len <= bufLen) {
         let s = '';
         let ascii = true;
         const end = offset + len;

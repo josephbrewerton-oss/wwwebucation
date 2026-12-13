@@ -1287,6 +1287,36 @@ export function decompileT9000Expr(
 ): string {
   const len = code.length;
   if (len === 0) return '0';
+  const op0 = code[0];
+  if (len === 1 && op0 === T9K.LOAD_T) return 't';
+  if (len === 2) {
+    const b1 = code[1];
+    if (op0 === T9K.PUSH_I8) return String(b1 >= 128 ? b1 - 256 : b1);
+    if (b1 < 0x80) {
+      if (op0 === T9K.LOAD_VAR) return strings[b1] || '';
+      if (op0 === T9K.PUSH_CONST) return String(consts[b1]);
+      if (op0 === T9K.PUSH_STR) return _quoteLispStr(strings[b1] || '');
+    }
+  }
+  if (len === 3 && code[1] < 0x80 && code[2] < 0x80) {
+    if (op0 === T9K.SUPER_OR_VAR_NUM) return '(or ' + (strings[code[1]] || '') + ' ' + consts[code[2]] + ')';
+    if (op0 === T9K.SUPER_VAR_EQ_K) return '(= ' + (strings[code[1]] || '') + ' ' + consts[code[2]] + ')';
+    if (op0 === T9K.SUPER_FMA_T) return '(+ (* t ' + consts[code[1]] + ') ' + consts[code[2]] + ')';
+  }
+  if (len === 4 && op0 === T9K.SUPER_FMA_VAR && code[1] < 0x80 && code[2] < 0x80 && code[3] < 0x80) {
+    return '(+ (* ' + (strings[code[1]] || '') + ' ' + consts[code[2]] + ') ' + consts[code[3]] + ')';
+  }
+  if (len === 5 && code[1] < 0x80 && code[2] < 0x80 && code[3] < 0x80 && code[4] < 0x80) {
+    if (op0 === T9K.SUPER_FMA_OR_VAR) {
+      return '(+ (* (or ' + (strings[code[1]] || '') + ' ' + consts[code[2]] + ') ' + consts[code[3]] + ') ' + consts[code[4]] + ')';
+    }
+    if (op0 === T9K.SUPER_IF_EQ_VAR_K_STR) {
+      return '(if (= ' + (strings[code[1]] || '') + ' ' + consts[code[2]] + ') ' + _quoteLispStr(strings[code[3]] || '') + ' ' + _quoteLispStr(strings[code[4]] || '') + ')';
+    }
+    if (op0 === T9K.SUPER_IF_EQ_VAR_STR_STR) {
+      return '(if (= ' + (strings[code[1]] || '') + ' ' + _quoteLispStr(strings[code[2]] || '') + ') ' + _quoteLispStr(strings[code[3]] || '') + ' ' + _quoteLispStr(strings[code[4]] || '') + ')';
+    }
+  }
   return _decompileRange(code, 0, len, consts, strings, null);
 }
 

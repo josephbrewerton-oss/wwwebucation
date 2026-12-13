@@ -123,6 +123,8 @@ function applySceneExt(scene: BytecodeCompiledScene, extKey: string, parsed: any
   }
 }
 
+const _EXPR_ST = { pos: 0 };
+
 function decodeExprTable(
   bytes: Uint8Array,
   view: DataView,
@@ -134,13 +136,17 @@ function decodeExprTable(
   pendingSlots: number[],
   scene: BytecodeCompiledScene
 ): void {
-  const st = { pos: offset };
+  const st = _EXPR_ST;
+  st.pos = offset;
   const constCount = readUVarint(bytes, st, endOff);
   const consts = new Float64Array(constCount);
   for (let i = 0; i < constCount && st.pos < endOff; i++) {
     const ct = bytes[st.pos++];
     if (ct === 0 && st.pos + 2 <= endOff) {
-      consts[i] = view.getInt16(st.pos, true); st.pos += 2;
+      const p = st.pos;
+      const u = bytes[p] | (bytes[p + 1] << 8);
+      consts[i] = u >= 0x8000 ? u - 0x10000 : u;
+      st.pos = p + 2;
     } else if (ct === 1 && st.pos + 4 <= endOff) {
       consts[i] = view.getFloat32(st.pos, true); st.pos += 4;
     } else if (st.pos + 8 <= endOff) {
@@ -177,19 +183,161 @@ function decodeExprTable(
   (scene as any)._t9000Exprs = { consts, strs: strTable, codes, map };
 }
 
+const _EXT_ST = { pos: 0 };
+
 function decodeSceneExtPayload(
   bytes: Uint8Array,
   view: DataView,
   offset: number,
   endOff: number,
-  strTable: StringTableReader
+  rawStrs: readonly string[]
 ): { ok: boolean; value: any } {
-  const st = { pos: offset };
+  _EXT_ST.pos = offset;
   try {
-    return { ok: true, value: decodeBinaryExtValue(bytes, view, st, endOff, strTable) };
+    return { ok: true, value: decodeBinaryExtValue(bytes, view, _EXT_ST, endOff, rawStrs) };
   } catch {
     return { ok: false, value: undefined };
   }
+}
+
+function decodeStyleTableOp(
+  scene: BytecodeCompiledScene,
+  bytes: Uint8Array,
+  view: DataView,
+  offset: number,
+  endOff: number,
+  rawStrs: readonly string[]
+): void {
+  if (!scene.vectorDict) scene.vectorDict = { styles: [], shapes: [], stamps: [] };
+  const styleCount = view.getUint16(offset, true); offset += 2;
+  for (let i = 0; i < styleCount && offset < endOff; i++) {
+    const kind = bytes[offset++];
+    if (kind === 1) {
+      const r = bytes[offset++]; const g = bytes[offset++]; const b = bytes[offset++]; const a = bytes[offset++];
+      scene.vectorDict.styles.push({ kind: 'solid', color: { r, g, b, a } });
+    } else if (kind === 2) {
+      const id = rawStrs[view.getUint16(offset, true)] || ''; offset += 2;
+      const x1 = view.getInt16(offset, true) / 1000; offset += 2;
+      const y1 = view.getInt16(offset, true) / 1000; offset += 2;
+      const x2 = view.getInt16(offset, true) / 1000; offset += 2;
+      const y2 = view.getInt16(offset, true) / 1000; offset += 2;
+      const stopCount = bytes[offset++];
+      const stops: AstVectorGradientStop[] = [];
+      for (let s = 0; s < stopCount; s++) {
+        const off = bytes[offset++] / 255;
+        const r = bytes[offset++]; const g = bytes[offset++]; const b = bytes[offset++]; const a = bytes[offset++];
+        stops.push({ offset: off, color: { r, g, b, a } });
+      }
+      scene.vectorDict.styles.push({ kind: 'linear', id, x1, y1, x2, y2, stops });
+    } else if (kind === 3) {
+      const id = rawStrs[view.getUint16(offset, true)] || ''; offset += 2;
+      const cx = view.getInt16(offset, true) / 1000; offset += 2;
+      const cy = view.getInt16(offset, true) / 1000; offset += 2;
+      const r = view.getInt16(offset, true) / 1000; offset += 2;
+      const fx = view.getInt16(offset, true) / 1000; offset += 2;
+      const fy = view.getInt16(offset, true) / 1000; offset += 2;
+      const stopCount = bytes[offset++];
+      const stops: AstVectorGradientStop[] = [];
+      for (let s = 0; s < stopCount; s++) {
+        const off = bytes[offset++] / 255;
+        const sr = bytes[offset++]; const sg = bytes[offset++]; const sb = bytes[offset++]; const sa = bytes[offset++];
+        stops.push({ offset: off, color: { r: sr, g: sg, b: sb, a: sa } });
+      }
+      scene.vectorDict.styles.push({ kind: 'radial', id, cx, cy, r, fx, fy, stops });
+    }
+  }
+}
+
+function decodeShapeDefOp(
+  scene: BytecodeCompiledScene,
+  bytes: Uint8Array,
+  view: DataView,
+  offset: number,
+  endOff: number,
+  rawStrs: readonly string[]
+): void {
+  if (!scene.vectorDict) scene.vectorDict = { styles: [], shapes: [], stamps: [] };
+  const id = rawStrs[view.getUint16(offset, true)] || ''; offset += 2;
+  const layerCount = bytes[offset++];
+  const layers: AstVectorShapeLayer[] = [];
+  for (let l = 0; l < layerCount && offset < endOff; l++) {
+    const fillIdx = view.getUint16(offset, true); offset += 2;
+    const strokeIdx = view.getUint16(offset, true); offset += 2;
+    const strokeW = view.getUint16(offset, true) / 10; offset += 2;
+    const lFlags = bytes[offset++];
+    const cmdCount = view.getUint16(offset, true); offset += 2;
+    const commands: AstVectorPathCmd[] = [];
+    let penX = 0;
+    let penY = 0;
+    for (let c = 0; c < cmdCount && offset < endOff; c++) {
+      const cop = bytes[offset++];
+      if (cop === 1) {
+        penX += view.getInt16(offset, true); offset += 2;
+        penY += view.getInt16(offset, true); offset += 2;
+        commands.push({ op: 'M', x: penX / 10, y: penY / 10 });
+      } else if (cop === 2) {
+        penX += view.getInt16(offset, true); offset += 2;
+        penY += view.getInt16(offset, true); offset += 2;
+        commands.push({ op: 'L', x: penX / 10, y: penY / 10 });
+      } else if (cop === 3) {
+        const qx = penX + view.getInt16(offset, true); offset += 2;
+        const qy = penY + view.getInt16(offset, true); offset += 2;
+        penX += view.getInt16(offset, true); offset += 2;
+        penY += view.getInt16(offset, true); offset += 2;
+        commands.push({ op: 'Q', cx: qx / 10, cy: qy / 10, x: penX / 10, y: penY / 10 });
+      } else if (cop === 4) {
+        const x1 = penX + view.getInt16(offset, true); offset += 2;
+        const y1 = penY + view.getInt16(offset, true); offset += 2;
+        const x2 = penX + view.getInt16(offset, true); offset += 2;
+        const y2 = penY + view.getInt16(offset, true); offset += 2;
+        penX += view.getInt16(offset, true); offset += 2;
+        penY += view.getInt16(offset, true); offset += 2;
+        commands.push({ op: 'C', x1: x1 / 10, y1: y1 / 10, x2: x2 / 10, y2: y2 / 10, x: penX / 10, y: penY / 10 });
+      } else if (cop === 5) {
+        commands.push({ op: 'Z' });
+      }
+    }
+    layers.push({
+      ...(fillIdx !== 0xffff ? { fillStyle: fillIdx } : {}),
+      ...(strokeIdx !== 0xffff ? { strokeStyle: strokeIdx, strokeWidth: strokeW } : {}),
+      ...(lFlags & 0x01 ? { evenOdd: true } : {}),
+      ...(lFlags & 0x02 ? { roundCap: true } : {}),
+      ...(lFlags & 0x04 ? { roundJoin: true } : {}),
+      ...(lFlags & 0x08 ? { ariaHidden: true } : {}),
+      commands,
+    });
+  }
+  scene.vectorDict.shapes.push({ id, layers });
+}
+
+function decodeStampOp(
+  scene: BytecodeCompiledScene,
+  bytes: Uint8Array,
+  view: DataView,
+  offset: number,
+  rawStrs: readonly string[]
+): number {
+  if (!scene.vectorDict) scene.vectorDict = { styles: [], shapes: [], stamps: [] };
+  const depth = view.getUint16(offset, true); offset += 2;
+  const symbolId = rawStrs[view.getUint16(offset, true)] || ''; offset += 2;
+  const instanceId = rawStrs[view.getUint16(offset, true)] || ''; offset += 2;
+  const a = view.getFloat32(offset, true); offset += 4;
+  const b = view.getFloat32(offset, true); offset += 4;
+  const c = view.getFloat32(offset, true); offset += 4;
+  const d = view.getFloat32(offset, true); offset += 4;
+  const e = view.getFloat32(offset, true); offset += 4;
+  const f = view.getFloat32(offset, true); offset += 4;
+  const opacity = bytes[offset++] / 255;
+  const sFlags = bytes[offset++];
+  scene.vectorDict.stamps.push({
+    depth,
+    symbolId,
+    ...(instanceId ? { instanceId } : {}),
+    matrix: [a, b, c, d, e, f],
+    opacity,
+    ...(sFlags & 0x01 ? { ariaHidden: true } : {}),
+  });
+  return offset;
 }
 
 /**
@@ -262,15 +410,15 @@ export function decompileBytecodeToScene(buffer: ArrayBuffer | Uint8Array): Byte
 
     switch (op) {
       case OP_SCENE_META: {
-        const idStr = view.getUint16(offset, true); offset += 2;
-        const titleStr = view.getUint16(offset, true); offset += 2;
-        const stageStr = view.getUint16(offset, true); offset += 2;
-        const videoStr = view.getUint16(offset, true); offset += 2;
+        const idStr = bytes[offset] | (bytes[offset + 1] << 8); offset += 2;
+        const titleStr = bytes[offset] | (bytes[offset + 1] << 8); offset += 2;
+        const stageStr = bytes[offset] | (bytes[offset + 1] << 8); offset += 2;
+        const videoStr = bytes[offset] | (bytes[offset + 1] << 8); offset += 2;
         const fitVal = bytes[offset++];
-        scene.id = strTable.get(idStr);
-        scene.title = strTable.get(titleStr);
-        scene.stage = strTable.get(stageStr);
-        const v = strTable.get(videoStr);
+        scene.id = rawStrs[idStr] || '';
+        scene.title = rawStrs[titleStr] || '';
+        scene.stage = rawStrs[stageStr] || '';
+        const v = rawStrs[videoStr] || '';
         if (v) {
           scene.video = v;
           scene.hasVideo = true;
@@ -307,164 +455,57 @@ export function decompileBytecodeToScene(buffer: ArrayBuffer | Uint8Array): Byte
       case OP_STYLE_TABLE: {
         const payloadLen = view.getUint32(offset, true); offset += 4;
         const endOff = Math.min(len, offset + payloadLen);
-        if (!scene.vectorDict) scene.vectorDict = { styles: [], shapes: [], stamps: [] };
-        const styleCount = view.getUint16(offset, true); offset += 2;
-        for (let i = 0; i < styleCount && offset < endOff; i++) {
-          const kind = bytes[offset++];
-          if (kind === 1) {
-            const r = bytes[offset++]; const g = bytes[offset++]; const b = bytes[offset++]; const a = bytes[offset++];
-            scene.vectorDict.styles.push({ kind: 'solid', color: { r, g, b, a } });
-          } else if (kind === 2) {
-            const id = strTable.get(view.getUint16(offset, true)); offset += 2;
-            const x1 = view.getInt16(offset, true) / 1000; offset += 2;
-            const y1 = view.getInt16(offset, true) / 1000; offset += 2;
-            const x2 = view.getInt16(offset, true) / 1000; offset += 2;
-            const y2 = view.getInt16(offset, true) / 1000; offset += 2;
-            const stopCount = bytes[offset++];
-            const stops: AstVectorGradientStop[] = [];
-            for (let s = 0; s < stopCount; s++) {
-              const off = bytes[offset++] / 255;
-              const r = bytes[offset++]; const g = bytes[offset++]; const b = bytes[offset++]; const a = bytes[offset++];
-              stops.push({ offset: off, color: { r, g, b, a } });
-            }
-            scene.vectorDict.styles.push({ kind: 'linear', id, x1, y1, x2, y2, stops });
-          } else if (kind === 3) {
-            const id = strTable.get(view.getUint16(offset, true)); offset += 2;
-            const cx = view.getInt16(offset, true) / 1000; offset += 2;
-            const cy = view.getInt16(offset, true) / 1000; offset += 2;
-            const r = view.getInt16(offset, true) / 1000; offset += 2;
-            const fx = view.getInt16(offset, true) / 1000; offset += 2;
-            const fy = view.getInt16(offset, true) / 1000; offset += 2;
-            const stopCount = bytes[offset++];
-            const stops: AstVectorGradientStop[] = [];
-            for (let s = 0; s < stopCount; s++) {
-              const off = bytes[offset++] / 255;
-              const sr = bytes[offset++]; const sg = bytes[offset++]; const sb = bytes[offset++]; const sa = bytes[offset++];
-              stops.push({ offset: off, color: { r: sr, g: sg, b: sb, a: sa } });
-            }
-            scene.vectorDict.styles.push({ kind: 'radial', id, cx, cy, r, fx, fy, stops });
-          }
-        }
+        decodeStyleTableOp(scene, bytes, view, offset, endOff, rawStrs);
         offset = endOff;
         break;
       }
       case OP_SHAPE_DEF: {
         const payloadLen = view.getUint32(offset, true); offset += 4;
         const endOff = Math.min(len, offset + payloadLen);
-        if (!scene.vectorDict) scene.vectorDict = { styles: [], shapes: [], stamps: [] };
-        const id = strTable.get(view.getUint16(offset, true)); offset += 2;
-        const layerCount = bytes[offset++];
-        const layers: AstVectorShapeLayer[] = [];
-        for (let l = 0; l < layerCount && offset < endOff; l++) {
-          const fillIdx = view.getUint16(offset, true); offset += 2;
-          const strokeIdx = view.getUint16(offset, true); offset += 2;
-          const strokeW = view.getUint16(offset, true) / 10; offset += 2;
-          const lFlags = bytes[offset++];
-          const cmdCount = view.getUint16(offset, true); offset += 2;
-          const commands: AstVectorPathCmd[] = [];
-          let penX = 0;
-          let penY = 0;
-          for (let c = 0; c < cmdCount && offset < endOff; c++) {
-            const cop = bytes[offset++];
-            if (cop === 1) {
-              penX += view.getInt16(offset, true); offset += 2;
-              penY += view.getInt16(offset, true); offset += 2;
-              commands.push({ op: 'M', x: penX / 10, y: penY / 10 });
-            } else if (cop === 2) {
-              penX += view.getInt16(offset, true); offset += 2;
-              penY += view.getInt16(offset, true); offset += 2;
-              commands.push({ op: 'L', x: penX / 10, y: penY / 10 });
-            } else if (cop === 3) {
-              const qx = penX + view.getInt16(offset, true); offset += 2;
-              const qy = penY + view.getInt16(offset, true); offset += 2;
-              penX += view.getInt16(offset, true); offset += 2;
-              penY += view.getInt16(offset, true); offset += 2;
-              commands.push({ op: 'Q', cx: qx / 10, cy: qy / 10, x: penX / 10, y: penY / 10 });
-            } else if (cop === 4) {
-              const x1 = penX + view.getInt16(offset, true); offset += 2;
-              const y1 = penY + view.getInt16(offset, true); offset += 2;
-              const x2 = penX + view.getInt16(offset, true); offset += 2;
-              const y2 = penY + view.getInt16(offset, true); offset += 2;
-              penX += view.getInt16(offset, true); offset += 2;
-              penY += view.getInt16(offset, true); offset += 2;
-              commands.push({ op: 'C', x1: x1 / 10, y1: y1 / 10, x2: x2 / 10, y2: y2 / 10, x: penX / 10, y: penY / 10 });
-            } else if (cop === 5) {
-              commands.push({ op: 'Z' });
-            }
-          }
-          layers.push({
-            ...(fillIdx !== 0xffff ? { fillStyle: fillIdx } : {}),
-            ...(strokeIdx !== 0xffff ? { strokeStyle: strokeIdx, strokeWidth: strokeW } : {}),
-            ...(lFlags & 0x01 ? { evenOdd: true } : {}),
-            ...(lFlags & 0x02 ? { roundCap: true } : {}),
-            ...(lFlags & 0x04 ? { roundJoin: true } : {}),
-            ...(lFlags & 0x08 ? { ariaHidden: true } : {}),
-            commands,
-          });
-        }
-        scene.vectorDict.shapes.push({ id, layers });
+        decodeShapeDefOp(scene, bytes, view, offset, endOff, rawStrs);
         offset = endOff;
         break;
       }
       case OP_STAMP: {
-        if (!scene.vectorDict) scene.vectorDict = { styles: [], shapes: [], stamps: [] };
-        const depth = view.getUint16(offset, true); offset += 2;
-        const symbolId = strTable.get(view.getUint16(offset, true)); offset += 2;
-        const instanceId = strTable.get(view.getUint16(offset, true)); offset += 2;
-        const a = view.getFloat32(offset, true); offset += 4;
-        const b = view.getFloat32(offset, true); offset += 4;
-        const c = view.getFloat32(offset, true); offset += 4;
-        const d = view.getFloat32(offset, true); offset += 4;
-        const e = view.getFloat32(offset, true); offset += 4;
-        const f = view.getFloat32(offset, true); offset += 4;
-        const opacity = bytes[offset++] / 255;
-        const sFlags = bytes[offset++];
-        scene.vectorDict.stamps.push({
-          depth,
-          symbolId,
-          ...(instanceId ? { instanceId } : {}),
-          matrix: [a, b, c, d, e, f],
-          opacity,
-          ...(sFlags & 0x01 ? { ariaHidden: true } : {}),
-        });
+        offset = decodeStampOp(scene, bytes, view, offset, rawStrs);
         break;
       }
       case OP_KEYFRAME: {
-        const normT = view.getUint16(offset, true); offset += 2;
-        const titleIdx = view.getUint16(offset, true); offset += 2;
-        const ruleIdx = view.getUint16(offset, true); offset += 2;
+        const normT = bytes[offset] | (bytes[offset + 1] << 8); offset += 2;
+        const titleIdx = bytes[offset] | (bytes[offset + 1] << 8); offset += 2;
+        const ruleIdx = bytes[offset] | (bytes[offset + 1] << 8); offset += 2;
         scene.keyframes.push({
-          t: Number((normT / 65535).toFixed(4)),
-          title: strTable.get(titleIdx),
-          rule: strTable.get(ruleIdx),
+          t: Math.round((normT / 65535) * 10000) / 10000,
+          title: rawStrs[titleIdx] || '',
+          rule: rawStrs[ruleIdx] || '',
         });
         break;
       }
       case OP_SUBTITLE: {
-        const startT = view.getUint16(offset, true); offset += 2;
-        const endT = view.getUint16(offset, true); offset += 2;
+        const startT = bytes[offset] | (bytes[offset + 1] << 8); offset += 2;
+        const endT = bytes[offset] | (bytes[offset + 1] << 8); offset += 2;
         const langCount = bytes[offset++];
         const subObj: any = {
-          start: Number((startT / 65535).toFixed(4)),
-          end: Number((endT / 65535).toFixed(4)),
+          start: Math.round((startT / 65535) * 10000) / 10000,
+          end: Math.round((endT / 65535) * 10000) / 10000,
           en: '',
         };
         for (let i = 0; i < langCount; i++) {
-          const lKey = strTable.get(view.getUint16(offset, true)); offset += 2;
-          const lVal = strTable.get(view.getUint16(offset, true)); offset += 2;
+          const lKey = rawStrs[bytes[offset] | (bytes[offset + 1] << 8)] || ''; offset += 2;
+          const lVal = rawStrs[bytes[offset] | (bytes[offset + 1] << 8)] || ''; offset += 2;
           subObj[lKey] = lVal;
         }
         scene.subtitles.push(subObj);
         break;
       }
       case OP_BINDING: {
-        const targetIdx = view.getUint16(offset, true); offset += 2;
-        const attrIdx = view.getUint16(offset, true); offset += 2;
-        const exprIdx = view.getUint16(offset, true); offset += 2;
-        const target = strTable.get(targetIdx);
-        const attr = strTable.get(attrIdx);
+        const targetIdx = bytes[offset] | (bytes[offset + 1] << 8); offset += 2;
+        const attrIdx = bytes[offset] | (bytes[offset + 1] << 8); offset += 2;
+        const exprIdx = bytes[offset] | (bytes[offset + 1] << 8); offset += 2;
+        const target = rawStrs[targetIdx] || '';
+        const attr = rawStrs[attrIdx] || '';
         const isT9kExpr = Boolean(exprIdx & 0x8000);
-        const expr = isT9kExpr ? '' : strTable.get(exprIdx);
+        const expr = isT9kExpr ? '' : (rawStrs[exprIdx] || '');
 
         if (target === ':camera' && attr === 'pitch') {
           const camObj: any = { ...(scene.camera || { distance: 500, pitch: 20, yaw: 0, fov: 60 }), pitch: expr };
@@ -562,10 +603,10 @@ export function decompileBytecodeToScene(buffer: ArrayBuffer | Uint8Array): Byte
         break;
       }
       case OP_BINDING_WHEN: {
-        const target = strTable.get(view.getUint16(offset, true)); offset += 2;
-        const attr = strTable.get(view.getUint16(offset, true)); offset += 2;
-        const exprIdx = view.getUint16(offset, true); offset += 2;
-        const whenIdx = view.getUint16(offset, true); offset += 2;
+        const target = rawStrs[bytes[offset] | (bytes[offset + 1] << 8)] || ''; offset += 2;
+        const attr = rawStrs[bytes[offset] | (bytes[offset + 1] << 8)] || ''; offset += 2;
+        const exprIdx = bytes[offset] | (bytes[offset + 1] << 8); offset += 2;
+        const whenIdx = bytes[offset] | (bytes[offset + 1] << 8); offset += 2;
         const bnd: any = { type: '2d-attr', target, attr, expr: '' };
         bnd.expr = getExprRef(exprIdx, bnd, 'expr');
         const whenVal = getExprRef(whenIdx, bnd, 'when');
@@ -574,9 +615,9 @@ export function decompileBytecodeToScene(buffer: ArrayBuffer | Uint8Array): Byte
         break;
       }
       case OP_BINDING_VAR: {
-        const varName = strTable.get(view.getUint16(offset, true)); offset += 2;
-        const exprIdx = view.getUint16(offset, true); offset += 2;
-        const whenIdx = view.getUint16(offset, true); offset += 2;
+        const varName = rawStrs[bytes[offset] | (bytes[offset + 1] << 8)] || ''; offset += 2;
+        const exprIdx = bytes[offset] | (bytes[offset + 1] << 8); offset += 2;
+        const whenIdx = bytes[offset] | (bytes[offset + 1] << 8); offset += 2;
         const bnd: any = { type: 'var-update', varName, expr: '' };
         bnd.expr = getExprRef(exprIdx, bnd, 'expr');
         if (whenIdx & 0x8000) {
@@ -711,22 +752,22 @@ export function decompileBytecodeToScene(buffer: ArrayBuffer | Uint8Array): Byte
         break;
       }
       case OP_CHECKPOINT: {
-        const normT = view.getUint16(offset, true); offset += 2;
-        const promptIdx = view.getUint16(offset, true); offset += 2;
+        const normT = bytes[offset] | (bytes[offset + 1] << 8); offset += 2;
+        const promptIdx = bytes[offset] | (bytes[offset + 1] << 8); offset += 2;
         const ans = bytes[offset++];
-        const explIdx = view.getUint16(offset, true); offset += 2;
+        const explIdx = bytes[offset] | (bytes[offset + 1] << 8); offset += 2;
         const optCount = bytes[offset++];
-        const opts: string[] = [];
+        const opts: string[] = new Array(optCount);
         for (let i = 0; i < optCount; i++) {
-          opts.push(strTable.get(view.getUint16(offset, true)));
+          opts[i] = rawStrs[bytes[offset] | (bytes[offset + 1] << 8)] || '';
           offset += 2;
         }
         scene.checkpoints.push({
-          t: Number((normT / 65535).toFixed(4)),
-          prompt: strTable.get(promptIdx),
+          t: Math.round((normT / 65535) * 10000) / 10000,
+          prompt: rawStrs[promptIdx] || '',
           options: opts,
           answer: ans,
-          explanation: strTable.get(explIdx),
+          explanation: rawStrs[explIdx] || '',
         });
         break;
       }
@@ -904,8 +945,8 @@ export function decompileBytecodeToScene(buffer: ArrayBuffer | Uint8Array): Byte
       case OP_SCENE_EXT_BIN: {
         const payloadLen = view.getUint32(offset, true); offset += 4;
         const endOff = Math.min(len, offset + payloadLen);
-        const extKey = rawStrs[view.getUint16(offset, true)] || ''; offset += 2;
-        const res = decodeSceneExtPayload(bytes, view, offset, endOff, strTable);
+        const extKey = rawStrs[bytes[offset] | (bytes[offset + 1] << 8)] || ''; offset += 2;
+        const res = decodeSceneExtPayload(bytes, view, offset, endOff, rawStrs);
         if (res.ok) applySceneExt(scene, extKey, res.value);
         offset = endOff;
         break;

@@ -52,8 +52,11 @@ export function writeUVarint(out: number[], value: number): void {
 }
 
 export function readUVarint(bytes: Uint8Array, state: { pos: number }, end: number): number {
-  let result = 0;
-  let shift = 0;
+  if (state.pos >= end) return 0;
+  const b0 = bytes[state.pos++];
+  if (b0 < 0x80) return b0;
+  let result = b0 & 0x7f;
+  let shift = 7;
   while (state.pos < end) {
     const b = bytes[state.pos++];
     result |= (b & 0x7f) << shift;
@@ -237,18 +240,28 @@ export function encodeBinaryExtValue(value: any, strTable: StringTableBuilder, o
   out.push(0x00);
 }
 
-export function decodeBinaryExtValue(
+function _decodeBinExt(
   bytes: Uint8Array,
   view: DataView,
   state: { pos: number },
   end: number,
-  strTable: StringTableReader
+  rawStrs: readonly string[]
 ): any {
   if (state.pos >= end) return undefined;
   const tagByte = bytes[state.pos++];
+  if (tagByte >= 0x80) {
+    return rawStrs[tagByte & 0x7f] || '';
+  }
   const hi = tagByte & 0xf0;
   const lo = tagByte & 0x0f;
 
+  if (hi === 0x10) {
+    return lo - 4;
+  }
+  if (hi === 0x20) {
+    const idx = lo < 15 ? 128 + (lo << 8) + bytes[state.pos++] : readUVarint(bytes, state, end);
+    return rawStrs[idx] || '';
+  }
   if (hi === 0x00) {
     switch (lo) {
       case 0: return null;
@@ -266,9 +279,10 @@ export function decodeBinaryExtValue(
         return val;
       }
       case 6: {
-        const val = view.getInt16(state.pos, true);
-        state.pos += 2;
-        return val;
+        const p = state.pos;
+        const u = bytes[p] | (bytes[p + 1] << 8);
+        state.pos = p + 2;
+        return u >= 0x8000 ? u - 0x10000 : u;
       }
       case 7: {
         const val = view.getInt32(state.pos, true);
@@ -283,21 +297,11 @@ export function decodeBinaryExtValue(
         return null;
     }
   }
-  if (tagByte >= 0x80) {
-    return strTable.get(tagByte & 0x7f);
-  }
-  if (hi === 0x10) {
-    return lo - 4;
-  }
-  if (hi === 0x20) {
-    const idx = lo < 15 ? 128 + (lo << 8) + bytes[state.pos++] : readUVarint(bytes, state, end);
-    return strTable.get(idx);
-  }
   if (hi === 0x30) {
     const len = lo < 15 ? lo : readUVarint(bytes, state, end);
     const arr = new Array(len);
     for (let i = 0; i < len; i++) {
-      arr[i] = decodeBinaryExtValue(bytes, view, state, end, strTable);
+      arr[i] = _decodeBinExt(bytes, view, state, end, rawStrs);
     }
     return arr;
   }
@@ -306,8 +310,8 @@ export function decodeBinaryExtValue(
     const obj: Record<string, any> = {};
     for (let i = 0; i < count; i++) {
       const kIdx = readUVarint(bytes, state, end);
-      const key = strTable.get(kIdx);
-      const val = decodeBinaryExtValue(bytes, view, state, end, strTable);
+      const key = rawStrs[kIdx] || '';
+      const val = _decodeBinExt(bytes, view, state, end, rawStrs);
       if (key !== '__proto__' && key !== 'constructor' && key !== 'prototype') {
         obj[key] = val;
       }
@@ -319,13 +323,13 @@ export function decodeBinaryExtValue(
     const rowCount = readUVarint(bytes, state, end);
     const cols: string[] = new Array(colCount);
     for (let c = 0; c < colCount; c++) {
-      cols[c] = strTable.get(readUVarint(bytes, state, end));
+      cols[c] = rawStrs[readUVarint(bytes, state, end)] || '';
     }
     const rows = new Array(rowCount);
     for (let r = 0; r < rowCount; r++) {
       const obj: Record<string, any> = {};
       for (let c = 0; c < colCount; c++) {
-        const val = decodeBinaryExtValue(bytes, view, state, end, strTable);
+        const val = _decodeBinExt(bytes, view, state, end, rawStrs);
         if (val !== undefined) {
           const key = cols[c];
           if (key !== '__proto__' && key !== 'constructor' && key !== 'prototype') {
@@ -338,4 +342,15 @@ export function decodeBinaryExtValue(
     return rows;
   }
   return null;
+}
+
+export function decodeBinaryExtValue(
+  bytes: Uint8Array,
+  view: DataView,
+  state: { pos: number },
+  end: number,
+  strTable: StringTableReader | readonly string[]
+): any {
+  const rawStrs = Array.isArray(strTable) ? strTable : (strTable as StringTableReader).rawArray();
+  return _decodeBinExt(bytes, view, state, end, rawStrs);
 }
