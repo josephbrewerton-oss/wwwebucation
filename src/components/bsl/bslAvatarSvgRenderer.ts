@@ -58,13 +58,15 @@ export function buildBodyLayerSvg(
   ox: number,
   oy: number,
   leftElbow3D: Point3D,
-  rightElbow3D: Point3D
+  rightElbow3D: Point3D,
+  leftShoulder3D?: Point3D,
+  rightShoulder3D?: Point3D
 ): string {
   // Anatomical Shoulder & Trapezius Slope Invariants:
   // Shoulders slope down from chest (-24 to -15), bi-acromial span = 112 (-56 to +56)
   const pNeckBase = project3DToSvg({ x: 0, y: -24, z: 0 }, cam, ox, oy);
-  const pLeftShoulder = project3DToSvg({ x: -56, y: -15, z: 0 }, cam, ox, oy);
-  const pRightShoulder = project3DToSvg({ x: 56, y: -15, z: 0 }, cam, ox, oy);
+  const pLeftShoulder = project3DToSvg(leftShoulder3D || { x: -56, y: -15, z: 0 }, cam, ox, oy);
+  const pRightShoulder = project3DToSvg(rightShoulder3D || { x: 56, y: -15, z: 0 }, cam, ox, oy);
   const pWaistLeft = project3DToSvg({ x: -44, y: 75, z: -10 }, cam, ox, oy);
   const pWaistRight = project3DToSvg({ x: 44, y: 75, z: -10 }, cam, ox, oy);
 

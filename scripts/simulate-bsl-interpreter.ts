@@ -2083,6 +2083,142 @@ async function runAsyncSuitesAndFinish() {
     `Live eye gaze shifts iris horizontally from left (${irisFurrowX.toFixed(1)}) to right (${irisRightX.toFixed(1)})`
   );
 
+  // ---------------------------------------------------------
+  // Test 29: Standalone 3D Analytical 2-Bone Arm IK & Shoulder Girdle Invariants
+  // ---------------------------------------------------------
+  console.log('\n29. Testing Standalone 3D Analytical 2-Bone Arm IK & Shoulder Girdle Invariants:');
+  const {
+    BSL_ARM_HUMERUS_LEN,
+    BSL_ARM_FOREARM_LEN,
+    BSL_LEFT_SHOULDER_REST,
+    BSL_RIGHT_SHOULDER_REST,
+    createBslArmIkScratch,
+    solveBslArmIk3D,
+  } = await import('../src/components/bsl/bslAvatarMorph');
+
+  // 29a. Exact bone-length preservation across neutral rest, chest, cross-body & high-locus targets
+  const sampleTargets = [
+    { name: 'rest', wrist: DOMINANT_REST_WRIST },
+    { name: 'chest', wrist: { x: 18, y: 20, z: 24 } },
+    { name: 'temple', wrist: { x: 40, y: -35, z: 30 } },
+    { name: 'cross-body', wrist: { x: -24, y: 26, z: 22 } },
+    { name: 'locus-high', wrist: { x: 16, y: -48, z: 38 } },
+  ];
+  for (const st of sampleTargets) {
+    const sol = solveBslArmIk3D('right', st.wrist);
+    const len1 = Math.hypot(
+      sol.elbow.x - sol.shoulder.x,
+      sol.elbow.y - sol.shoulder.y,
+      sol.elbow.z - sol.shoulder.z
+    );
+    const len2 = Math.hypot(
+      st.wrist.x - sol.elbow.x,
+      st.wrist.y - sol.elbow.y,
+      st.wrist.z - sol.elbow.z
+    );
+    assert(
+      !sol.clamped && Math.abs(len1 - BSL_ARM_HUMERUS_LEN) < 1e-3 && Math.abs(len2 - BSL_ARM_FOREARM_LEN) < 1e-3,
+      `3D 2-Bone IK '${st.name}' preserves exact humerus (${len1.toFixed(2)}/${BSL_ARM_HUMERUS_LEN}) & forearm (${len2.toFixed(2)}/${BSL_ARM_FOREARM_LEN})`
+    );
+  }
+
+  // 29b. Bilateral mirror symmetry & anatomical outward/downward elbow pole direction
+  const rightRestIk = solveBslArmIk3D('right', DOMINANT_REST_WRIST);
+  const leftRestIk = solveBslArmIk3D('left', {
+    x: -DOMINANT_REST_WRIST.x,
+    y: DOMINANT_REST_WRIST.y,
+    z: DOMINANT_REST_WRIST.z,
+  });
+  assert(
+    rightRestIk.elbow.x > rightRestIk.shoulder.x &&
+      rightRestIk.elbow.y > rightRestIk.shoulder.y &&
+      Math.abs(leftRestIk.elbow.x + rightRestIk.elbow.x) < 1e-6 &&
+      Math.abs(leftRestIk.elbow.y - rightRestIk.elbow.y) < 1e-6 &&
+      Math.abs(leftRestIk.elbow.z - rightRestIk.elbow.z) < 1e-6,
+    `Left/right 3D arm IK is strictly mirror-symmetric with anatomical outward/downward elbow bend (R=[${rightRestIk.elbow.x.toFixed(1)}, ${rightRestIk.elbow.y.toFixed(1)}, ${rightRestIk.elbow.z.toFixed(1)}])`
+  );
+
+  // 29c. Subtle clavicle elevation on LOCUS_HIGH while preserving downward trapezius slope (< -24 neckBase)
+  const highIk = solveBslArmIk3D('right', DEFAULT_BSL_LOCI.LOCUS_HIGH.coords);
+  assert(
+    rightRestIk.shoulder.y === BSL_RIGHT_SHOULDER_REST.y &&
+      highIk.shoulder.y < BSL_RIGHT_SHOULDER_REST.y - 2.0 &&
+      highIk.shoulder.y > -24,
+    `Shoulder lifts subtly on LOCUS_HIGH (y=${highIk.shoulder.y.toFixed(2)} vs rest=${rightRestIk.shoulder.y}) while staying below neckBase (-24)`
+  );
+
+  // 29d. Unreachable outreach graceful clamping + zero NaN/Infinity across all 26 A–Z & disk lexicon poses
+  const extremeOutreach = solveBslArmIk3D('right', { x: 220, y: 40, z: 60 });
+  assert(
+    extremeOutreach.clamped &&
+      Number.isFinite(extremeOutreach.elbow.x) &&
+      Number.isFinite(extremeOutreach.elbow.y) &&
+      Number.isFinite(extremeOutreach.elbow.z),
+    `Unreachable outreach target clamps collinearly without NaN/detachment`
+  );
+
+  const scratchRight = createBslArmIkScratch('right');
+  let ikCheckedFrames = 0;
+  let ikInvalidFrames = 0;
+  const tIkStart = performance.now();
+  for (const pose of Object.values(BSL_ALPHABET_POSES)) {
+    const res = solveBslArmIk3D('right', pose.targetWrist, scratchRight);
+    ikCheckedFrames++;
+    if (res !== scratchRight || !Number.isFinite(res.elbow.x) || !Number.isFinite(res.elbow.y) || !Number.isFinite(res.elbow.z)) {
+      ikInvalidFrames++;
+    }
+  }
+  for (const sign of Object.values(parsedFromDisk)) {
+    for (const kf of sign.keyframes) {
+      const res = solveBslArmIk3D('right', kf.targetWrist, scratchRight);
+      ikCheckedFrames++;
+      if (res !== scratchRight || !Number.isFinite(res.elbow.x) || !Number.isFinite(res.elbow.y) || !Number.isFinite(res.elbow.z)) {
+        ikInvalidFrames++;
+      }
+    }
+  }
+  const ikElapsedMs = performance.now() - tIkStart;
+  const ikUsPerOp = (ikElapsedMs * 1000) / Math.max(1, ikCheckedFrames);
+  assert(
+    ikInvalidFrames === 0 && ikCheckedFrames > 4000 && ikUsPerOp < 50,
+    `Zero-GC 3D arm IK verified across all ${ikCheckedFrames} alphabet+lexicon keyframes (${ikUsPerOp.toFixed(2)} µs/solve, 0 invalid)`
+  );
+
+  // 29e. Retained SVG rig repaints body/sleeve layer whenever elbow Z or shoulder elevation changes
+  const bodyGroup = nmfSvg.querySelector('#bsl-layer-body');
+  const rightSleeveNode = bodyGroup?.children[1]; // rightSleeve is index 1 in orderedBody
+  nmfRig.renderFrame(nmfSvg as unknown as SVGSVGElement, {
+    ...baseParams,
+    leftShoulder3D: BSL_LEFT_SHOULDER_REST,
+    rightShoulder3D: rightRestIk.shoulder,
+    leftElbow3D: leftRestIk.elbow,
+    rightElbow3D: rightRestIk.elbow,
+    nmf: { eyebrows: 'neutral', mouth: 'closed', headTilt: 'neutral' },
+    facialMorph: buildFacialMorphStateFromNmf({ eyebrows: 'neutral', mouth: 'closed' }, 0.5, true),
+  });
+  const sleeveRestD = rightSleeveNode?.getAttribute('d') || '';
+  nmfRig.renderFrame(nmfSvg as unknown as SVGSVGElement, {
+    ...baseParams,
+    leftShoulder3D: BSL_LEFT_SHOULDER_REST,
+    rightShoulder3D: highIk.shoulder,
+    leftElbow3D: leftRestIk.elbow,
+    rightElbow3D: highIk.elbow,
+    nmf: { eyebrows: 'neutral', mouth: 'closed', headTilt: 'neutral' },
+    facialMorph: buildFacialMorphStateFromNmf({ eyebrows: 'neutral', mouth: 'closed' }, 0.5, false),
+  });
+  const sleeveHighD = rightSleeveNode?.getAttribute('d') || '';
+  assert(
+    sleeveRestD.length > 0 && sleeveHighD.length > 0 && sleeveRestD !== sleeveHighD,
+    `Retained SVG rig dynamically updates upper-arm sleeve geometry on 3D elbow Z & shoulder elevation changes`
+  );
+
+  // 29f. "Separate but equal" architectural decoupling check: bslAvatarMorph.ts has zero Lumina Player/SWF imports
+  const morphSource = fs.readFileSync('src/components/bsl/bslAvatarMorph.ts', 'utf-8');
+  assert(
+    !morphSource.includes('static/player') && !morphSource.includes('ast-expr') && !morphSource.includes('ast-engine'),
+    `BSL 3D arm IK module remains 100% decoupled from Lumina Player (zero cross-imports)`
+  );
+
   console.log(`\n==================================================`);
   console.log(`Results: ${passedTests} passed, ${failedTests} failed.`);
   console.log(`==================================================\n`);

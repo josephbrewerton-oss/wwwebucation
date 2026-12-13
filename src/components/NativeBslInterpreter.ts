@@ -50,9 +50,12 @@ import {
 } from './bsl/bslInterpreterTemplate';
 import { BslRetainedSvgRig } from './bsl/bslRetainedSvgRig';
 import {
+  BslArmIkResult,
   BslFacialMorphState,
   buildFacialMorphStateFromNmf,
+  createBslArmIkScratch,
   lerpFacialMorphState,
+  solveBslArmIk3D,
 } from './bsl/bslAvatarMorph';
 import {
   subscribeBslSpeech,
@@ -157,6 +160,9 @@ export class NativeBslInterpreterElement extends HTMLElement {
   private liveRolePitch = 0;
   private prevRoleYaw = 0;
   private prevRolePitch = 0;
+  // Pre-allocated 3D 2-bone arm IK scratch buffers (zero per-frame heap allocation)
+  private readonly rightArmIkOut: BslArmIkResult = createBslArmIkScratch('right');
+  private readonly leftArmIkOut: BslArmIkResult = createBslArmIkScratch('left');
 
   // Retained Zero-innerHTML SVG Rig & Continuous NMF Facial Morphing State
   private svgRig = new BslRetainedSvgRig();
@@ -1596,17 +1602,9 @@ export class NativeBslInterpreterElement extends HTMLElement {
       fov: cam.fov,
     };
 
-    // Dynamic anatomical 3D elbows shared between sleeves and forearms so arms never detach
-    const rightElbow3D: Point3D = {
-      x: Math.max(54, Math.min(74, 58 + wrist.x * 0.16)),
-      y: Math.max(24, Math.min(46, 32 + (wrist.y - 45) * 0.2)),
-      z: -5,
-    };
-    const leftElbow3D: Point3D = {
-      x: Math.min(-54, Math.max(-74, -58 + this.liveBaseWrist.x * 0.16)),
-      y: Math.max(24, Math.min(46, 32 + (this.liveBaseWrist.y - 45) * 0.2)),
-      z: -5,
-    };
+    // Standalone zero-allocation 3D analytical 2-bone IK for shoulders & elbows
+    const rightArmIk = solveBslArmIk3D('right', wrist, this.rightArmIkOut);
+    const leftArmIk = solveBslArmIk3D('left', this.liveBaseWrist, this.leftArmIkOut);
 
     // Smoothly morph eyebrow tension, forehead creases & mouth morphemes across pose transitions
     const targetFacialMorph = buildFacialMorphStateFromNmf(activeNmf, this.currentAnimProgress, this.isIdle);
@@ -1619,8 +1617,10 @@ export class NativeBslInterpreterElement extends HTMLElement {
       ox: originX,
       oy: originY,
       grammarMode: this.grammarMode,
-      leftElbow3D,
-      rightElbow3D,
+      leftElbow3D: leftArmIk.elbow,
+      rightElbow3D: rightArmIk.elbow,
+      leftShoulder3D: leftArmIk.shoulder,
+      rightShoulder3D: rightArmIk.shoulder,
       nmf: activeNmf,
       facialMorph: liveFacialMorph,
       currentAnimProgress: this.currentAnimProgress,

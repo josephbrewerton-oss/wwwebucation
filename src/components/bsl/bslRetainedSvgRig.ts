@@ -34,6 +34,8 @@ import { computeHeadTiltOffset } from '../../utils/bslAnatomy';
 import {
   BslBlendedHandKinematics,
   BslFacialMorphState,
+  BSL_LEFT_SHOULDER_REST,
+  BSL_RIGHT_SHOULDER_REST,
   solveBlendedHandKinematics,
 } from './bslAvatarMorph';
 
@@ -53,6 +55,8 @@ export interface BslRetainedFrameParams {
   grammarMode: BslGrammarMode;
   leftElbow3D: Point3D;
   rightElbow3D: Point3D;
+  leftShoulder3D?: Point3D;
+  rightShoulder3D?: Point3D;
   nmf: BslNmf;
   facialMorph: BslFacialMorphState;
   currentAnimProgress: number;
@@ -640,7 +644,15 @@ export class BslRetainedSvgRig {
     this.stats.frameCount++;
 
     this.updateLociLayer(params.cam, params.ox, params.oy, params.grammarMode);
-    this.updateBodyLayer(params.cam, params.ox, params.oy, params.leftElbow3D, params.rightElbow3D);
+    this.updateBodyLayer(
+      params.cam,
+      params.ox,
+      params.oy,
+      params.leftElbow3D,
+      params.rightElbow3D,
+      params.leftShoulder3D,
+      params.rightShoulder3D
+    );
     this.updateHeadLayer(
       params.cam,
       params.ox,
@@ -723,10 +735,14 @@ export class BslRetainedSvgRig {
     ox: number,
     oy: number,
     leftElbow3D: Point3D,
-    rightElbow3D: Point3D
+    rightElbow3D: Point3D,
+    leftShoulder3D?: Point3D,
+    rightShoulder3D?: Point3D
   ): void {
     if (!this.bodyNodes) return;
-    const key = `${f1(cam.yaw)}|${f1(cam.pitch)}|${f1(leftElbow3D.x)}|${f1(leftElbow3D.y)}|${f1(rightElbow3D.x)}|${f1(rightElbow3D.y)}`;
+    const ls = leftShoulder3D || BSL_LEFT_SHOULDER_REST;
+    const rs = rightShoulder3D || BSL_RIGHT_SHOULDER_REST;
+    const key = `${f1(cam.yaw)}|${f1(cam.pitch)}|${f1(ls.x)}|${f1(ls.y)}|${f1(ls.z)}|${f1(rs.x)}|${f1(rs.y)}|${f1(rs.z)}|${f1(leftElbow3D.x)}|${f1(leftElbow3D.y)}|${f1(leftElbow3D.z)}|${f1(rightElbow3D.x)}|${f1(rightElbow3D.y)}|${f1(rightElbow3D.z)}`;
     if (key === this.lastBodyKey) {
       this.stats.bodySkipped++;
       return;
@@ -734,19 +750,39 @@ export class BslRetainedSvgRig {
     this.lastBodyKey = key;
 
     const pNeckBase = project3DToSvg({ x: 0, y: -24, z: 0 }, cam, ox, oy);
-    const pLeftShoulder = project3DToSvg({ x: -56, y: -15, z: 0 }, cam, ox, oy);
-    const pRightShoulder = project3DToSvg({ x: 56, y: -15, z: 0 }, cam, ox, oy);
+    const pLeftShoulder = project3DToSvg(ls, cam, ox, oy);
+    const pRightShoulder = project3DToSvg(rs, cam, ox, oy);
     const pWaistLeft = project3DToSvg({ x: -44, y: 75, z: -10 }, cam, ox, oy);
     const pWaistRight = project3DToSvg({ x: 44, y: 75, z: -10 }, cam, ox, oy);
     const pLeftElbow = project3DToSvg(leftElbow3D, cam, ox, oy);
     const pRightElbow = project3DToSvg(rightElbow3D, cam, ox, oy);
 
+    const sLS = clampScale(pLeftShoulder.scale);
+    const sRS = clampScale(pRightShoulder.scale);
+    const sLE = clampScale(pLeftElbow.scale);
+    const sRE = clampScale(pRightElbow.scale);
+
     const torsoPath = `M ${f1(pLeftShoulder.x)} ${f1(pLeftShoulder.y)} Q ${f1(pNeckBase.x)} ${f1(pNeckBase.y + 4)} ${f1(pRightShoulder.x)} ${f1(pRightShoulder.y)} L ${f1(pRightShoulder.x - 2)} ${f1(pRightShoulder.y + 28)} L ${f1(pWaistRight.x)} ${f1(pWaistRight.y)} L ${f1(pWaistLeft.x)} ${f1(pWaistLeft.y)} L ${f1(pLeftShoulder.x + 2)} ${f1(pLeftShoulder.y + 28)} Z`;
     const collarPath = `M ${f1(pNeckBase.x - 14)} ${f1(pNeckBase.y - 7)} Q ${f1(pNeckBase.x)} ${f1(pNeckBase.y + 9)} ${f1(pNeckBase.x + 14)} ${f1(pNeckBase.y - 7)}`;
     const clavicleLeft = `M ${f1(pNeckBase.x - 3)} ${f1(pNeckBase.y + 11)} Q ${f1(pLeftShoulder.x + 26)} ${f1(pLeftShoulder.y + 4)} ${f1(pLeftShoulder.x + 10)} ${f1(pLeftShoulder.y + 6)}`;
     const clavicleRight = `M ${f1(pNeckBase.x + 3)} ${f1(pNeckBase.y + 11)} Q ${f1(pRightShoulder.x - 26)} ${f1(pRightShoulder.y + 4)} ${f1(pRightShoulder.x - 10)} ${f1(pRightShoulder.y + 6)}`;
-    const leftSleeve = `M ${f1(pLeftShoulder.x)} ${f1(pLeftShoulder.y)} L ${f1(pLeftElbow.x)} ${f1(pLeftElbow.y)} L ${f1(pLeftElbow.x + 14)} ${f1(pLeftElbow.y - 3)} L ${f1(pLeftShoulder.x + 12)} ${f1(pLeftShoulder.y + 26)} Z`;
-    const rightSleeve = `M ${f1(pRightShoulder.x)} ${f1(pRightShoulder.y)} L ${f1(pRightShoulder.x - 12)} ${f1(pRightShoulder.y + 26)} L ${f1(pRightElbow.x - 14)} ${f1(pRightElbow.y - 3)} L ${f1(pRightElbow.x)} ${f1(pRightElbow.y)} Z`;
+    // Rounded 3D-foreshortened upper-arm sleeve capsules stay twist-free at all IK angles
+    const leftSleeve = buildCapsulePathD(
+      pLeftShoulder.x + 2.5 * sLS,
+      pLeftShoulder.y + 7.5 * sLS,
+      9.6 * sLS,
+      pLeftElbow.x,
+      pLeftElbow.y,
+      6.6 * sLE
+    );
+    const rightSleeve = buildCapsulePathD(
+      pRightShoulder.x - 2.5 * sRS,
+      pRightShoulder.y + 7.5 * sRS,
+      9.6 * sRS,
+      pRightElbow.x,
+      pRightElbow.y,
+      6.6 * sRE
+    );
 
     this.setAttr(this.bodyNodes.leftSleeve, 'd', leftSleeve);
     this.setAttr(this.bodyNodes.rightSleeve, 'd', rightSleeve);
