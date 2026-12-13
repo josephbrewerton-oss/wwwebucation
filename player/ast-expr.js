@@ -159,8 +159,155 @@
     },
     fixed(num, decimals = 2) {
       return (Number(num) || 0).toFixed(decimals);
+    },
+    ik2x(ox, oy, tx, ty, l1, l2, bend = 1) {
+      return _solveIk2(ox, oy, tx, ty, l1, l2, bend).jx;
+    },
+    ik2y(ox, oy, tx, ty, l1, l2, bend = 1) {
+      return _solveIk2(ox, oy, tx, ty, l1, l2, bend).jy;
+    },
+    ik2a1(ox, oy, tx, ty, l1, l2, bend = 1) {
+      return _solveIk2(ox, oy, tx, ty, l1, l2, bend).a1;
+    },
+    ik2a2(ox, oy, tx, ty, l1, l2, bend = 1) {
+      return _solveIk2(ox, oy, tx, ty, l1, l2, bend).a2;
+    },
+    ik2endX(ox, oy, tx, ty, l1, l2, bend = 1) {
+      return _solveIk2(ox, oy, tx, ty, l1, l2, bend).ex;
+    },
+    ik2endY(ox, oy, tx, ty, l1, l2, bend = 1) {
+      return _solveIk2(ox, oy, tx, ty, l1, l2, bend).ey;
+    },
+    scale9Path(d, bx, by, bw, bh, gx, gy, gw, gh, sx, sy) {
+      return _scale9PathAst(d, bx, by, bw, bh, gx, gy, gw, gh, sx, sy);
     }
   };
+
+  // Zero-GC Analytical 2-Bone IK Solver (Law of Cosines) with single-entry memo cache
+  const _IK2_OUT = { jx: 0, jy: 0, ex: 0, ey: 0, a1: 0, a2: 0 };
+  let _ikOx = NaN, _ikOy = NaN, _ikTx = NaN, _ikTy = NaN, _ikL1 = NaN, _ikL2 = NaN, _ikBend = NaN;
+  function _solveIk2(ox, oy, tx, ty, l1, l2, bend) {
+    const x0 = Number(ox) || 0;
+    const y0 = Number(oy) || 0;
+    const x1 = Number(tx) || 0;
+    const y1 = Number(ty) || 0;
+    const len1 = Math.max(1e-4, Math.abs(Number(l1) || 0));
+    const len2 = Math.max(1e-4, Math.abs(Number(l2) || 0));
+    const sign = (bend !== undefined && Number(bend) < 0) ? -1 : 1;
+    if (
+      x0 === _ikOx && y0 === _ikOy && x1 === _ikTx && y1 === _ikTy &&
+      len1 === _ikL1 && len2 === _ikL2 && sign === _ikBend
+    ) {
+      return _IK2_OUT;
+    }
+    _ikOx = x0; _ikOy = y0; _ikTx = x1; _ikTy = y1; _ikL1 = len1; _ikL2 = len2; _ikBend = sign;
+    const dx = x1 - x0;
+    const dy = y1 - y0;
+    const rawD = Math.hypot(dx, dy);
+    const minD = Math.abs(len1 - len2) + 1e-4;
+    const maxD = Math.max(minD, len1 + len2 - 1e-4);
+    const d = rawD < minD ? minD : (rawD > maxD ? maxD : rawD);
+    const baseAng = rawD > 1e-6 ? Math.atan2(dy, dx) : 0;
+    let cosA = (len1 * len1 + d * d - len2 * len2) / (2 * len1 * d);
+    if (cosA < -1) cosA = -1;
+    else if (cosA > 1) cosA = 1;
+    const ang1 = baseAng + sign * Math.acos(cosA);
+    const jx = x0 + Math.cos(ang1) * len1;
+    const jy = y0 + Math.sin(ang1) * len1;
+    const clampedTx = x0 + Math.cos(baseAng) * d;
+    const clampedTy = y0 + Math.sin(baseAng) * d;
+    const ang2 = Math.atan2(clampedTy - jy, clampedTx - jx);
+    const ex = jx + Math.cos(ang2) * len2;
+    const ey = jy + Math.sin(ang2) * len2;
+    const RAD2DEG = 180 / Math.PI;
+    _IK2_OUT.jx = jx;
+    _IK2_OUT.jy = jy;
+    _IK2_OUT.ex = ex;
+    _IK2_OUT.ey = ey;
+    _IK2_OUT.a1 = ang1 * RAD2DEG;
+    _IK2_OUT.a2 = ang2 * RAD2DEG;
+    return _IK2_OUT;
+  }
+
+  function _scale9PathAst(d, bx, by, bw, bh, gx, gy, gw, gh, sx, sy) {
+    if (typeof d !== 'string' || !d) return '';
+    const shared = typeof globalThis !== 'undefined' ? globalThis.__AST_SWF_SHARED__ : null;
+    if (shared && typeof shared.remapSvgPathScale9 === 'function') {
+      return shared.remapSvgPathScale9(
+        d,
+        { x: Number(bx) || 0, y: Number(by) || 0, w: Number(bw) || 0, h: Number(bh) || 0 },
+        { x: Number(gx) || 0, y: Number(gy) || 0, width: Number(gw) || 0, height: Number(gh) || 0 },
+        Number(sx) || 1,
+        Number(sy) || 1
+      );
+    }
+    const rx0 = Number(bx) || 0;
+    const ry0 = Number(by) || 0;
+    const rw = Math.max(0.01, Number(bw) || 0);
+    const rh = Math.max(0.01, Number(bh) || 0);
+    const x1 = Number(gx) || 0;
+    const y1 = Number(gy) || 0;
+    const x2 = x1 + Math.max(0.01, Number(gw) || 0);
+    const y2 = y1 + Math.max(0.01, Number(gh) || 0);
+    const sX = Math.max(0.01, Number(sx) || 1);
+    const sY = Math.max(0.01, Number(sy) || 1);
+    const x3 = rx0 + rw;
+    const y3 = ry0 + rh;
+    const leftW = Math.max(0, x1 - rx0);
+    const midW = Math.max(1e-4, x2 - x1);
+    const rightW = Math.max(0, x3 - x2);
+    const targetW = rw * sX;
+    const midScaleX = Math.max(0.001, (targetW - leftW - rightW) / midW);
+    const topH = Math.max(0, y1 - ry0);
+    const midH = Math.max(1e-4, y2 - y1);
+    const botH = Math.max(0, y3 - y2);
+    const targetH = rh * sY;
+    const midScaleY = Math.max(0.001, (targetH - topH - botH) / midH);
+    const mapX = (x) => {
+      if (x <= x1) return rx0 + (x - rx0);
+      if (x >= x2) return rx0 + leftW + midW * midScaleX + (x - x2);
+      return rx0 + leftW + (x - x1) * midScaleX;
+    };
+    const mapY = (y) => {
+      if (y <= y1) return ry0 + (y - ry0);
+      if (y >= y2) return ry0 + topH + midH * midScaleY + (y - y2);
+      return ry0 + topH + (y - y1) * midScaleY;
+    };
+    const fmt = (v) => String(Math.round(v * 100) / 100);
+    const tokens = d.match(/[a-zA-Z]|[-+]?(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?/g);
+    if (!tokens) return d;
+    const out = [];
+    let cmd = '';
+    let i = 0;
+    while (i < tokens.length) {
+      if (/^[a-zA-Z]$/.test(tokens[i])) {
+        cmd = tokens[i++];
+        out.push(cmd);
+        if (cmd === 'Z' || cmd === 'z') continue;
+      }
+      if (cmd === 'M' || cmd === 'L' || cmd === 'T') {
+        out.push(fmt(mapX(Number(tokens[i++]))), fmt(mapY(Number(tokens[i++]))));
+      } else if (cmd === 'H') {
+        out.push(fmt(mapX(Number(tokens[i++]))));
+      } else if (cmd === 'V') {
+        out.push(fmt(mapY(Number(tokens[i++]))));
+      } else if (cmd === 'Q' || cmd === 'S') {
+        out.push(
+          fmt(mapX(Number(tokens[i++]))), fmt(mapY(Number(tokens[i++]))),
+          fmt(mapX(Number(tokens[i++]))), fmt(mapY(Number(tokens[i++])))
+        );
+      } else if (cmd === 'C') {
+        out.push(
+          fmt(mapX(Number(tokens[i++]))), fmt(mapY(Number(tokens[i++]))),
+          fmt(mapX(Number(tokens[i++]))), fmt(mapY(Number(tokens[i++]))),
+          fmt(mapX(Number(tokens[i++]))), fmt(mapY(Number(tokens[i++])))
+        );
+      } else {
+        out.push(tokens[i++]);
+      }
+    }
+    return out.join(' ');
+  }
 
   // Polyfill into global Math so both legacy and modern cartridges have zero-overhead access
   if (typeof Math !== 'undefined') {
@@ -281,7 +428,8 @@
               'translate', 'rotate', 'scale', 'step', 'spring',
               'len', 'upper', 'lower', 'slice', 'substr', 'replace', 'contains', 'includes',
               'int', 'num', 'bool', 'char-at', 'hex', 'pad-start', 'fmt-int', 'repeat',
-              'morph-path', 'morph-color'
+              'morph-path', 'morph-color',
+              'ik2x', 'ik2y', 'ik2a1', 'ik2a2', 'ik2endX', 'ik2endY', 'scale9Path', 'scale9-path'
             ]);
             if (LISP_OPS.has(head)) {
               const emitNode = (node, locals) => {
@@ -387,7 +535,10 @@
                     return `${op}(${args.join(', ')})`;
                   case 'sin': case 'cos': case 'tan': case 'asin': case 'acos': case 'atan': case 'atan2':
                   case 'sqrt': case 'abs': case 'round': case 'floor': case 'ceil': case 'min': case 'max': case 'pow': case 'exp': case 'log': case 'log10':
+                  case 'ik2x': case 'ik2y': case 'ik2a1': case 'ik2a2': case 'ik2endX': case 'ik2endY': case 'scale9Path':
                     return `Math.${op}(${args.join(', ')})`;
+                  case 'scale9-path':
+                    return `Math.scale9Path(${args.join(', ')})`;
                   case 'len':
                     return `String(${args[0]} ?? "").length`;
                   case 'upper':
@@ -474,6 +625,14 @@
     sineWave: AstMath.sineWave,
     smoothstep: AstMath.smoothstep,
     fixed: AstMath.fixed,
+    ik2x: AstMath.ik2x,
+    ik2y: AstMath.ik2y,
+    ik2a1: AstMath.ik2a1,
+    ik2a2: AstMath.ik2a2,
+    ik2endX: AstMath.ik2endX,
+    ik2endY: AstMath.ik2endY,
+    scale9Path: AstMath.scale9Path,
+    'scale9-path': AstMath.scale9Path,
     astMorphPath,
     astMorphColor,
     astEaseBack,
