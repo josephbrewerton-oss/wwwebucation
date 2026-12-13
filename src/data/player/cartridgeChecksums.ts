@@ -30,9 +30,9 @@ export interface CartridgeRegistryManifest {
 export const CARTRIDGE_CHECKSUMS: CartridgeRegistryManifest = {
   "version": "1.0.0",
   "issuer": "St Joseph's Catholic Primary School Curriculum Authority",
-  "generatedAt": "2026-12-12T18:35:19.558Z",
+  "generatedAt": "2026-12-13T08:10:40.766Z",
   "totalCartridges": 90,
-  "masterChecksum": "ed423e9fc3cd9938ab625223be9108c6144035a769853161592ad2b1fc74c4d5",
+  "masterChecksum": "582c18b9f3b8d45ce622586d073e763f0c77c13c910cca13dbda6daf2cde34e7",
   "cartridges": {
     "acid-alkali-titration": {
       "id": "acid-alkali-titration",
@@ -1460,18 +1460,18 @@ export const CARTRIDGE_CHECKSUMS: CartridgeRegistryManifest = {
     },
     "welcome": {
       "id": "welcome",
-      "title": "Welcome to AST Vector Player & Educational Simulator",
+      "title": "Welcome to Lumina Player",
       "stage": "PORTAL APPARATUS & SIMULATOR",
       "type": "Sim",
-      "astSha256": "985172b850232afc9d3819947a8d05791c269f6a168a0e41c7a7ba9691b715a7",
-      "svgSha256": "44792af2e536ad080731c1d7a66f653d3337210f2ff5bf1511622493e585a473",
-      "astbSha256": "30d4f38bd928069f8e52de855995aa364ddf52d17c064f4e5283f8e65c6f5d52",
-      "astbBytes": 3555,
-      "astBytes": 4709,
-      "svgBytes": 6369,
+      "astSha256": "e5d8c77569dc9e9f03f587e89285d94693bd5375c8aebca043000c241519a1c1",
+      "svgSha256": "499449530237222f45d7333cb25f127e9e42e834ba476b41a71a32e737dbe306",
+      "astbSha256": "05623f4401f5b8857bd492e09c3259c993291807efb8dd49aca7ccddc46e2cdd",
+      "astbBytes": 7118,
+      "astBytes": 13069,
+      "svgBytes": 24741,
       "tier": "native",
       "authority": "St Joseph's Catholic Primary School Curriculum Authority",
-      "seal": "07640daecec74704d232e3c4204db0e64ab3385e302432142011b0f5f0fd0f6d",
+      "seal": "69871be3cd785d2c0578502a4a00185a5d7c58cee5ee0b18f39c77eba532b56b",
       "certified": true
     }
   }

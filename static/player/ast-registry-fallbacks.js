@@ -17,103 +17,140 @@
     welcome: {
       id: 'welcome',
       type: 'Sim',
-      title: 'Welcome to AST Vector Player & Educational Simulator',
-      stage: 'PORTAL SHOWCASE',
+      title: 'Welcome to Lumina Player',
+      stage: 'PORTAL APPARATUS & SIMULATOR',
       duration: 16.0,
       svgMarkup: `<svg id="stage-svg" viewBox="0 0 800 480" width="100%" height="100%" xmlns="http://www.w3.org/2000/svg">
   <defs>
-    <radialGradient id="welcome-bg-glow" cx="50%" cy="45%" r="75%">
-      <stop offset="0%" stop-color="#0f172a" />
-      <stop offset="50%" stop-color="#070c18" />
-      <stop offset="100%" stop-color="#02040a" />
-    </radialGradient>
-    <radialGradient id="welcome-orb-glow" cx="40%" cy="40%" r="60%">
-      <stop offset="0%" stop-color="#7dd3fc" />
-      <stop offset="40%" stop-color="#0284c7" />
-      <stop offset="100%" stop-color="#0369a1" />
-    </radialGradient>
-    <linearGradient id="welcome-cyan-gold" x1="0" y1="0" x2="1" y2="0">
-      <stop offset="0%" stop-color="#38bdf8" />
-      <stop offset="50%" stop-color="#818cf8" />
-      <stop offset="100%" stop-color="#fbbf24" />
-    </linearGradient>
+    <linearGradient id="deck-chassis-bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#171e2b" /><stop offset="8%" stop-color="#0f1520" /><stop offset="92%" stop-color="#0a0e17" /><stop offset="100%" stop-color="#06090f" /></linearGradient>
+    <radialGradient id="glass-cavity-bg" cx="50%" cy="46%" r="72%"><stop offset="0%" stop-color="#0a1222" /><stop offset="55%" stop-color="#050912" /><stop offset="100%" stop-color="#020409" /></radialGradient>
+    <radialGradient id="neon-spill-cyan" cx="50%" cy="50%" r="50%"><stop offset="0%" stop-color="#22d3ee" stop-opacity="0.28" /><stop offset="55%" stop-color="#0891b2" stop-opacity="0.10" /><stop offset="100%" stop-color="#020617" stop-opacity="0" /></radialGradient>
+    <radialGradient id="neon-spill-amber" cx="50%" cy="50%" r="50%"><stop offset="0%" stop-color="#fbbf24" stop-opacity="0.28" /><stop offset="55%" stop-color="#d97706" stop-opacity="0.10" /><stop offset="100%" stop-color="#020617" stop-opacity="0" /></radialGradient>
+    <radialGradient id="neon-spill-rose" cx="50%" cy="50%" r="50%"><stop offset="0%" stop-color="#f472b6" stop-opacity="0.28" /><stop offset="55%" stop-color="#db2777" stop-opacity="0.10" /><stop offset="100%" stop-color="#020617" stop-opacity="0" /></radialGradient>
+    <linearGradient id="eq-bar-grad" x1="0" y1="1" x2="0" y2="0"><stop offset="0%" stop-color="#0284c7" /><stop offset="55%" stop-color="#22d3ee" /><stop offset="85%" stop-color="#fbbf24" /><stop offset="100%" stop-color="#f43f5e" /></linearGradient>
+    <linearGradient id="welcome-cyan-gold" x1="0" y1="0" x2="1" y2="0"><stop offset="0%" stop-color="#22d3ee" /><stop offset="55%" stop-color="#38bdf8" /><stop offset="100%" stop-color="#fbbf24" /></linearGradient>
+    <linearGradient id="glass-sheen" x1="0" y1="0" x2="0.6" y2="1"><stop offset="0%" stop-color="#ffffff" stop-opacity="0.06" /><stop offset="35%" stop-color="#ffffff" stop-opacity="0.015" /><stop offset="100%" stop-color="#ffffff" stop-opacity="0" /></linearGradient>
+    <pattern id="crt-scanlines" width="4" height="4" patternUnits="userSpaceOnUse"><rect width="4" height="1" fill="#000000" fill-opacity="0.45" /></pattern>
+    <clipPath id="glass-viewport-clip"><rect x="34" y="56" width="732" height="260" rx="10" /></clipPath>
+    <filter id="neon-soft-bloom" x="-25%" y="-25%" width="150%" height="150%"><feGaussianBlur stdDeviation="4.5" result="blur" /><feMerge><feMergeNode in="blur" /><feMergeNode in="SourceGraphic" /></feMerge></filter>
   </defs>
-  <rect width="800" height="480" fill="url(#welcome-bg-glow)" />
-  <g opacity="0.45">
-    <line x1="80" y1="80" x2="720" y2="80" stroke="#1e293b" stroke-width="1" stroke-dasharray="4,4" />
-    <line x1="80" y1="160" x2="720" y2="160" stroke="#1e293b" stroke-width="1" stroke-dasharray="4,4" />
-    <line x1="80" y1="240" x2="720" y2="240" stroke="#334155" stroke-width="1.5" />
-    <line x1="80" y1="320" x2="720" y2="320" stroke="#1e293b" stroke-width="1" stroke-dasharray="4,4" />
-    <line x1="80" y1="400" x2="720" y2="400" stroke="#1e293b" stroke-width="1" stroke-dasharray="4,4" />
-    <line x1="120" y1="60" x2="120" y2="420" stroke="#1e293b" stroke-width="1" stroke-dasharray="4,4" />
-    <line x1="260" y1="60" x2="260" y2="420" stroke="#1e293b" stroke-width="1" stroke-dasharray="4,4" />
-    <line x1="400" y1="60" x2="400" y2="420" stroke="#334155" stroke-width="1.5" />
-    <line x1="540" y1="60" x2="540" y2="420" stroke="#1e293b" stroke-width="1" stroke-dasharray="4,4" />
-    <line x1="680" y1="60" x2="680" y2="420" stroke="#1e293b" stroke-width="1" stroke-dasharray="4,4" />
+  <rect width="800" height="480" fill="url(#deck-chassis-bg)" />
+  <rect x="12" y="12" width="776" height="456" rx="14" fill="none" stroke="#263247" stroke-width="1.5" />
+  <line x1="26" y1="13" x2="774" y2="13" stroke="#475569" stroke-opacity="0.35" stroke-width="1" />
+  <g fill="#1e293b" stroke="#334155" stroke-width="1"><circle cx="28" cy="28" r="5" /><circle cx="772" cy="28" r="5" /><circle cx="28" cy="452" r="5" /><circle cx="772" cy="452" r="5" /></g>
+  <g font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace">
+    <circle id="led-power" cx="46" cy="36" r="4" fill="#22d3ee" filter="url(#ast-glow-cyan)" />
+    <text x="58" y="40" fill="#cbd5e1" font-size="11" font-weight="700" letter-spacing="2.2">LUMINA VECTOR MEDIA DECK</text>
+    <text x="415" y="40" fill="#64748b" font-size="10" font-weight="600" letter-spacing="1.2">PURE SVG · 60 FPS · ZERO CDN</text>
+    <text id="welcome-time-readout" x="762" y="40" fill="#38bdf8" font-size="11" font-weight="700" text-anchor="end" letter-spacing="1">00:00 / 00:16</text>
   </g>
-  <g transform="translate(400, 38)">
-    <rect x="-240" y="-18" width="480" height="36" rx="18" fill="#0f172a" stroke="#38bdf8" stroke-width="1.2" stroke-opacity="0.6" />
-    <circle cx="-216" cy="0" r="6" fill="#10b981" />
-    <text x="-196" y="5" fill="#f8fafc" font-size="13" font-weight="800" letter-spacing="1">AST VECTOR MOTION &amp; SIMULATION APPARATUS</text>
-    <rect x="156" y="-10" width="66" height="20" rx="10" fill="#38bdf8" fill-opacity="0.2" stroke="#38bdf8" stroke-width="1" />
-    <text x="189" y="4" fill="#38bdf8" font-size="10" font-weight="900" text-anchor="middle">v2.6.0</text>
+  <rect x="34" y="56" width="732" height="260" rx="10" fill="url(#glass-cavity-bg)" stroke="#1e293b" stroke-width="2" />
+  <g clip-path="url(#glass-viewport-clip)">
+    <g id="code-scroll-layer" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10.5">
+      <g opacity="0.30">
+        <text x="50" y="76" fill="#2dd4bf">(:scene :id "welcome" :type "Sim" :duration 16.0</text>
+        <text x="50" y="94" fill="#38bdf8">  (:vars ((:var :name "harmonicFreq" :val 2.0)</text>
+        <text x="50" y="112" fill="#38bdf8">          (:var :name "waveAmplitude" :val 35.0)</text>
+        <text x="50" y="130" fill="#38bdf8">          (:var :name "flickerMode" :val 1)))</text>
+        <text x="50" y="148" fill="#64748b">  ;; T9000 fused super-op neon ballast kernel</text>
+        <text x="50" y="166" fill="#2dd4bf">  (:computed (:name "clk" :expr "(* t 16.0 pulseSpeed)"))</text>
+        <text x="50" y="184" fill="#38bdf8">  (:bindings (:target "#neon-glow-i" :attr "opacity" :expr "tubeFlicker"))</text>
+        <text x="50" y="202" fill="#2dd4bf">  (:gestures (:draggable :target "#welcome-probe" :axis "xy"))</text>
+        <text x="456" y="76" fill="#60a5fa">0x0000  41 53 54 42 02 01  ; MAGIC "ASTB" v2</text>
+        <text x="456" y="94" fill="#34d399">0x0010  01 00 02 00 03 00  ; OP_SCENE_META</text>
+        <text x="456" y="112" fill="#60a5fa">0x0024  A1 00 2E 80 54 06  ; OP_SCENE_EXT_BIN 4+4</text>
+        <text x="456" y="148" fill="#34d399">0x006C  A2 00 94 0C 12 04  ; OP_EXPR_TABLE T9000</text>
+        <text x="456" y="184" fill="#60a5fa">0x00F8  EQ_BANDS[0..11]    ; 60 FPS VFD PHOSPHOR</text>
+        <text x="456" y="220" fill="#34d399">0x0134  EVAL 0.14 ms/FRAME ; HEADROOM 99.1%</text>
+      </g>
+      <g transform="translate(0, 300)" opacity="0.30">
+        <text x="50" y="76" fill="#2dd4bf">(:scene :id "welcome" :type "Sim" :duration 16.0</text>
+        <text x="50" y="94" fill="#38bdf8">  (:vars ((:var :name "harmonicFreq" :val 2.0)</text>
+        <text x="50" y="112" fill="#38bdf8">          (:var :name "waveAmplitude" :val 35.0)</text>
+        <text x="50" y="130" fill="#38bdf8">          (:var :name "flickerMode" :val 1)))</text>
+        <text x="50" y="148" fill="#64748b">  ;; T9000 fused super-op neon ballast kernel</text>
+        <text x="50" y="166" fill="#2dd4bf">  (:computed (:name "clk" :expr "(* t 16.0 pulseSpeed)"))</text>
+        <text x="50" y="184" fill="#38bdf8">  (:bindings (:target "#neon-glow-i" :attr "opacity" :expr "tubeFlicker"))</text>
+        <text x="50" y="202" fill="#2dd4bf">  (:gestures (:draggable :target "#welcome-probe" :axis "xy"))</text>
+        <text x="456" y="76" fill="#60a5fa">0x0000  41 53 54 42 02 01  ; MAGIC "ASTB" v2</text>
+        <text x="456" y="94" fill="#34d399">0x0010  01 00 02 00 03 00  ; OP_SCENE_META</text>
+        <text x="456" y="112" fill="#60a5fa">0x0024  A1 00 2E 80 54 06  ; OP_SCENE_EXT_BIN 4+4</text>
+        <text x="456" y="148" fill="#34d399">0x006C  A2 00 94 0C 12 04  ; OP_EXPR_TABLE T9000</text>
+        <text x="456" y="184" fill="#60a5fa">0x00F8  EQ_BANDS[0..11]    ; 60 FPS VFD PHOSPHOR</text>
+        <text x="456" y="220" fill="#34d399">0x0134  EVAL 0.14 ms/FRAME ; HEADROOM 99.1%</text>
+      </g>
+    </g>
+    <rect x="34" y="56" width="732" height="260" fill="#030712" fill-opacity="0.38" pointer-events="none" />
+    <rect id="crt-scan-bar" x="34" y="80" width="732" height="18" fill="#38bdf8" fill-opacity="0.045" pointer-events="none" />
+    <ellipse id="neon-wall-halo" cx="400" cy="156" rx="285" ry="88" fill="url(#neon-spill-cyan)" opacity="0.92" pointer-events="none" />
+    <g fill="none" stroke-linecap="round" stroke-linejoin="round" pointer-events="none">
+      <path d="M 62 118 L 62 82 Q 62 72 72 72 L 728 72 Q 738 72 738 82 L 738 118" stroke="#132033" stroke-width="5" />
+      <path d="M 62 252 L 62 288 Q 62 298 72 298 L 728 298 Q 738 298 738 288 L 738 252" stroke="#132033" stroke-width="5" />
+      <path id="neon-frame-top-glow" d="M 62 118 L 62 82 Q 62 72 72 72 L 728 72 Q 738 72 738 82 L 738 118" stroke="#22d3ee" stroke-width="4.2" opacity="0.92" filter="url(#neon-soft-bloom)" />
+      <path id="neon-frame-top-core" d="M 62 118 L 62 82 Q 62 72 72 72 L 728 72 Q 738 72 738 82 L 738 118" stroke="#ecfeff" stroke-width="1.4" opacity="0.90" />
+      <path id="neon-frame-bot-glow" d="M 62 252 L 62 288 Q 62 298 72 298 L 728 298 Q 738 298 738 288 L 738 252" stroke="#fbbf24" stroke-width="3.6" opacity="0.88" filter="url(#neon-soft-bloom)" />
+      <path id="neon-frame-bot-core" d="M 62 252 L 62 288 Q 62 298 72 298 L 728 298 Q 738 298 738 288 L 738 252" stroke="#fef3c7" stroke-width="1.2" opacity="0.85" />
+    </g>
+    <g fill="none" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M 183 112 L 183 176 Q 183 184 191 184 L 229 184 M 253 112 L 253 162 Q 253 184 280 184 Q 307 184 307 162 L 307 112 M 331 184 L 331 116 Q 331 112 335 115 L 365 154 L 395 115 Q 399 112 399 116 L 399 184 M 424 112 L 454 112 M 439 112 L 439 184 M 424 184 L 454 184 M 479 184 L 479 115 Q 479 112 483 115 L 531 181 Q 535 184 535 181 L 535 112 M 559 184 L 587 115 Q 590 110 593 115 L 621 184 M 571 160 L 609 160" stroke="#152236" stroke-width="11" />
+      <g id="neon-group-main" opacity="0.96">
+        <path id="neon-glow-main" d="M 183 112 L 183 176 Q 183 184 191 184 L 229 184 M 253 112 L 253 162 Q 253 184 280 184 Q 307 184 307 162 L 307 112 M 331 184 L 331 116 Q 331 112 335 115 L 365 154 L 395 115 Q 399 112 399 116 L 399 184 M 479 184 L 479 115 Q 479 112 483 115 L 531 181 Q 535 184 535 181 L 535 112 M 559 184 L 587 115 Q 590 110 593 115 L 621 184 M 571 160 L 609 160" stroke="#22d3ee" stroke-width="9.5" filter="url(#neon-soft-bloom)" />
+        <path id="neon-core-main" d="M 183 112 L 183 176 Q 183 184 191 184 L 229 184 M 253 112 L 253 162 Q 253 184 280 184 Q 307 184 307 162 L 307 112 M 331 184 L 331 116 Q 331 112 335 115 L 365 154 L 395 115 Q 399 112 399 116 L 399 184 M 479 184 L 479 115 Q 479 112 483 115 L 531 181 Q 535 184 535 181 L 535 112 M 559 184 L 587 115 Q 590 110 593 115 L 621 184 M 571 160 L 609 160" stroke="#ecfeff" stroke-width="3.0" />
+      </g>
+      <g id="neon-group-i" opacity="0.96">
+        <path id="neon-glow-i" d="M 424 112 L 454 112 M 439 112 L 439 184 M 424 184 L 454 184" stroke="#22d3ee" stroke-width="9.5" filter="url(#neon-soft-bloom)" />
+        <path id="neon-core-i" d="M 424 112 L 454 112 M 439 112 L 439 184 M 424 184 L 454 184" stroke="#ecfeff" stroke-width="3.0" />
+      </g>
+    </g>
+    <g id="neon-subtitle-group" opacity="0.92" pointer-events="none">
+      <line id="neon-sub-bar-l" x1="156" y1="208" x2="246" y2="208" stroke="#fbbf24" stroke-width="2.5" stroke-linecap="round" filter="url(#neon-soft-bloom)" />
+      <text id="neon-sub-text" x="400" y="213" fill="#fde68a" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="12.5" font-weight="800" text-anchor="middle" letter-spacing="4" filter="url(#neon-soft-bloom)">INTERACTIVE MEDIA DECK</text>
+      <line id="neon-sub-bar-r" x1="554" y1="208" x2="644" y2="208" stroke="#fbbf24" stroke-width="2.5" stroke-linecap="round" filter="url(#neon-soft-bloom)" />
+    </g>
+    <g>
+      <line x1="84" y1="264" x2="716" y2="264" stroke="#1e293b" stroke-width="1" stroke-dasharray="3,4" />
+      <path id="welcome-sine-path" d="M 84 264 Q 242 238, 400 264 T 716 264" fill="none" stroke="#22d3ee" stroke-width="2.8" stroke-linecap="round" filter="url(#neon-soft-bloom)" />
+      <circle id="welcome-probe" cx="92" cy="264" r="9.5" fill="#fbbf24" stroke="#fffbeb" stroke-width="2.5" filter="url(#ast-glow-gold)" style="cursor: grab;" />
+    </g>
+    <rect x="34" y="56" width="732" height="260" fill="url(#crt-scanlines)" opacity="0.35" pointer-events="none" />
+    <rect x="34" y="56" width="732" height="260" fill="url(#glass-sheen)" pointer-events="none" />
   </g>
-  <g id="welcome-wave-container">
-    <path id="welcome-sine-path" d="M 80 240 Q 240 180, 400 240 T 720 240" fill="none" stroke="url(#welcome-cyan-gold)" stroke-width="3.5" stroke-linecap="round" filter="url(#ast-glow-cyan)" />
+  <g>
+    <rect x="34" y="328" width="234" height="96" rx="8" fill="#050912" stroke="#1e293b" stroke-width="1.5" />
+    <text x="46" y="343" fill="#64748b" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="9" font-weight="700" letter-spacing="1.4">SPECTRUM ANALYZER</text>
+    <g fill="url(#eq-bar-grad)"><rect id="eq-bar-0" x="48" y="386" width="12" height="28" rx="1.5" /><rect id="eq-bar-1" x="65" y="376" width="12" height="38" rx="1.5" /><rect id="eq-bar-2" x="82" y="366" width="12" height="48" rx="1.5" /><rect id="eq-bar-3" x="99" y="372" width="12" height="42" rx="1.5" /><rect id="eq-bar-4" x="116" y="362" width="12" height="52" rx="1.5" /><rect id="eq-bar-5" x="133" y="378" width="12" height="36" rx="1.5" /><rect id="eq-bar-6" x="150" y="368" width="12" height="46" rx="1.5" /><rect id="eq-bar-7" x="167" y="360" width="12" height="54" rx="1.5" /><rect id="eq-bar-8" x="184" y="374" width="12" height="40" rx="1.5" /><rect id="eq-bar-9" x="201" y="382" width="12" height="32" rx="1.5" /><rect id="eq-bar-10" x="218" y="388" width="12" height="26" rx="1.5" /><rect id="eq-bar-11" x="235" y="394" width="12" height="20" rx="1.5" /></g>
   </g>
-  <g transform="translate(400, 240)">
-    <circle id="welcome-energy-node" cx="0" cy="0" r="28" fill="url(#welcome-orb-glow)" opacity="0.85" filter="url(#ast-glow-cyan)" />
-    <circle cx="0" cy="0" r="14" fill="#f0f9ff" opacity="0.9" />
-    <circle cx="0" cy="0" r="6" fill="#0284c7" />
+  <g font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace">
+    <rect x="280" y="328" width="286" height="96" rx="8" fill="#0b111d" stroke="#1e293b" stroke-width="1.5" />
+    <text x="294" y="343" fill="#64748b" font-size="9" font-weight="700" letter-spacing="1.4">NEON TUBE &amp; DECK CONTROLS</text>
+    <g id="btn-theme-cyan" style="cursor: pointer;"><rect id="btn-theme-cyan-bg" x="294" y="352" width="80" height="28" rx="5" fill="#131c2e" stroke="#22d3ee" stroke-width="1.2" /><circle id="led-theme-cyan" cx="307" cy="366" r="3.5" fill="#22d3ee" /><text x="342" y="370" fill="#e2e8f0" font-size="10" font-weight="700" text-anchor="middle">CYAN</text></g>
+    <g id="btn-theme-amber" style="cursor: pointer;"><rect id="btn-theme-amber-bg" x="383" y="352" width="80" height="28" rx="5" fill="#131c2e" stroke="#334155" stroke-width="1.2" /><circle id="led-theme-amber" cx="396" cy="366" r="3.5" fill="#334155" /><text x="431" y="370" fill="#e2e8f0" font-size="10" font-weight="700" text-anchor="middle">AMBER</text></g>
+    <g id="btn-theme-rose" style="cursor: pointer;"><rect id="btn-theme-rose-bg" x="472" y="352" width="80" height="28" rx="5" fill="#131c2e" stroke="#334155" stroke-width="1.2" /><circle id="led-theme-rose" cx="485" cy="366" r="3.5" fill="#334155" /><text x="520" y="370" fill="#e2e8f0" font-size="10" font-weight="700" text-anchor="middle">ROSE</text></g>
+    <g id="btn-flicker" style="cursor: pointer;"><rect id="btn-flicker-bg" x="294" y="388" width="124" height="28" rx="5" fill="#131c2e" stroke="#22d3ee" stroke-width="1.2" /><circle id="led-flicker" cx="307" cy="402" r="3.5" fill="#22d3ee" /><text id="txt-flicker" x="362" y="406" fill="#e2e8f0" font-size="10" font-weight="700" text-anchor="middle">FLICKER: ON</text></g>
+    <g id="btn-scroll" style="cursor: pointer;"><rect id="btn-scroll-bg" x="428" y="388" width="124" height="28" rx="5" fill="#131c2e" stroke="#10b981" stroke-width="1.2" /><circle id="led-scroll" cx="441" cy="402" r="3.5" fill="#10b981" /><text id="txt-scroll" x="496" y="406" fill="#e2e8f0" font-size="10" font-weight="700" text-anchor="middle">CODE: 1.0x</text></g>
   </g>
-  <g id="welcome-probe-group">
-    <circle id="welcome-probe" cx="120" cy="240" r="18" fill="#fbbf24" stroke="#ffffff" stroke-width="3" filter="url(#ast-glow-gold)" style="cursor: grab;" data-pedagogical="Direct In-Stage Grabbing: Drag this probe to explore coordinates" />
-    <circle cx="120" cy="240" r="6" fill="#78350f" pointer-events="none" />
+  <g font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace">
+    <rect x="578" y="328" width="188" height="96" rx="8" fill="#050912" stroke="#1e293b" stroke-width="1.5" />
+    <text x="590" y="343" fill="#64748b" font-size="9" font-weight="700" letter-spacing="1.4">SIGNAL MONITOR</text>
+    <text x="590" y="366" fill="#64748b" font-size="10" font-weight="700">FREQ</text>
+    <text id="welcome-freq-readout" x="754" y="366" fill="#22d3ee" font-size="12" font-weight="800" text-anchor="end">2.0 Hz</text>
+    <text x="590" y="387" fill="#64748b" font-size="10" font-weight="700">GAIN</text>
+    <text id="welcome-amp-readout" x="754" y="387" fill="#fbbf24" font-size="12" font-weight="800" text-anchor="end">35 px</text>
+    <text x="590" y="414" fill="#64748b" font-size="9.5" font-weight="700">BOOT</text>
+    <text x="754" y="414" fill="#10b981" font-size="10" font-weight="800" text-anchor="end">&lt; 15ms · T9000</text>
   </g>
-  <g transform="translate(80, 360)">
-    <rect x="0" y="0" width="145" height="54" rx="10" fill="#0f172a" stroke="#1e293b" stroke-width="1.2" />
-    <text x="14" y="22" fill="#94a3b8" font-size="10" font-weight="700">COLD START</text>
-    <text x="14" y="42" fill="#38bdf8" font-size="15" font-weight="900">&lt; 15 ms</text>
-    <text x="76" y="42" fill="#64748b" font-size="10">/ 0% CDN</text>
-  </g>
-  <g transform="translate(240, 360)">
-    <rect x="0" y="0" width="150" height="54" rx="10" fill="#0f172a" stroke="#1e293b" stroke-width="1.2" />
-    <text x="14" y="22" fill="#94a3b8" font-size="10" font-weight="700">FRAME RATE</text>
-    <text x="14" y="42" fill="#10b981" font-size="15" font-weight="900">60 FPS</text>
-    <text x="76" y="42" fill="#64748b" font-size="10">SVG Vectors</text>
-  </g>
-  <g transform="translate(405, 360)">
-    <rect x="0" y="0" width="155" height="54" rx="10" fill="#0f172a" stroke="#1e293b" stroke-width="1.2" />
-    <text x="14" y="22" fill="#94a3b8" font-size="10" font-weight="700">RUNTIME ENGINE</text>
-    <text x="14" y="42" fill="#c084fc" font-size="15" font-weight="900">&lt; 35 KB</text>
-    <text x="76" y="42" fill="#64748b" font-size="10">Zero Deps</text>
-  </g>
-  <g transform="translate(575, 360)">
-    <rect x="0" y="0" width="145" height="54" rx="10" fill="#0f172a" stroke="#1e293b" stroke-width="1.2" />
-    <text x="14" y="22" fill="#94a3b8" font-size="10" font-weight="700">EDGE AI CO-PILOT</text>
-    <text x="14" y="42" fill="#f59e0b" font-size="14" font-weight="900">Gemini Nano</text>
-  </g>
-  <g transform="translate(80, 80)">
-    <text x="0" y="0" fill="#64748b" font-size="10" font-weight="800">RESONANCE:</text>
-    <text id="welcome-freq-readout" x="80" y="0" fill="#38bdf8" font-size="12" font-weight="800">2.0 Hz</text>
-  </g>
-  <g transform="translate(620, 80)">
-    <text x="0" y="0" fill="#64748b" font-size="10" font-weight="800">AMPLITUDE:</text>
-    <text id="welcome-amp-readout" x="78" y="0" fill="#fbbf24" font-size="12" font-weight="800">35 px</text>
-  </g>
-  <g transform="translate(80, 436)">
-    <rect x="0" y="0" width="640" height="6" rx="3" fill="#1e293b" />
-    <rect id="welcome-progress-fill" x="0" y="0" width="0" height="6" rx="3" fill="url(#welcome-cyan-gold)" />
+  <g transform="translate(34, 438)">
+    <rect x="0" y="0" width="732" height="8" rx="4" fill="#050912" stroke="#1e293b" stroke-width="1" />
+    <rect id="welcome-progress-fill" x="1" y="1" width="0" height="6" rx="3" fill="url(#welcome-cyan-gold)" />
+    <circle id="welcome-progress-head" cx="4" cy="4" r="5" fill="#ecfeff" stroke="#22d3ee" stroke-width="1.8" />
   </g>
 </svg>`,
-      astSource: `(:scene :id "welcome" :type "Sim" :title "Welcome to AST Vector Player & Educational Simulator" :stage "PORTAL APPARATUS & SIMULATOR" :duration 16.0
-  (:vars ((:var :name "harmonicFreq" :val 2.0 :min 0.5 :max 6.0 :step 0.5 :label "Harmonic Resonance") (:var :name "waveAmplitude" :val 35.0 :min 10.0 :max 80.0 :step 5.0 :label "Wave Amplitude") (:var :name "pulseSpeed" :val 1.0 :min 0.2 :max 3.0 :step 0.2 :label "Time Dilation Clock")))
-  (:inputs ((:slider :var "harmonicFreq" :label "Harmonic Frequency" :min 0.5 :max 6.0 :step 0.5) (:slider :var "waveAmplitude" :label "Signal Power" :min 10.0 :max 80.0 :step 5.0) (:slider :var "pulseSpeed" :label "Timeline Warp" :min 0.2 :max 3.0 :step 0.2)))
-  (:gestures ((:draggable :target "#welcome-probe" :axis "xy" :min 80 :max 720)))
-  (:subtitles ((:start 0.00 :end 0.25 :en "Welcome to AST Vector Player: An autonomous, zero-bloat educational motion and direct-manipulation simulator." :es "Bienvenido al reproductor vectorial AST: Un simulador educativo autónomo y sin sobrecarga." :la "Salve ad AST Vector Player: Machina dynamica et vectorialis ad doctrinam veram.") (:start 0.25 :end 0.55 :en "Flash-Caliber Vector Simulation: Running at 60 FPS in pure SVG DOM with zero external runtime dependencies and sub-15ms cold start." :es "Simulación vectorial calibre Flash: 60 FPS en SVG puro con cero dependencias externas y arranque sub-15ms." :la "Simulatio Vectorialis: Motus continuus ad sexaginta quadros per secundum sine oneribus externis.") (:start 0.55 :end 0.80 :en "Direct In-Stage Grabbing & Smartboard Stylus: Grab and drag interactive physics nodes or draw with Promethean and SMART pens." :es "Manipulación directa en pantalla y pizarra digital: Arrastra nodos físicos o escribe con lápiz óptico." :la "Tactus Directus et Calamus: Trahe elementa viva vel scribe cum calamo digitali super tabulam.") (:start 0.80 :end 1.00 :en "On-Device Gemini Nano AI & W3C WebMCP: Formative assessment and S-Expression logic running purely in the browser with zero cloud leakage." :es "Inteligencia artificial en el dispositivo Gemini Nano: Evaluación formativa y lógica pura sin salida a la nube." :la "Intelligentia Localis: Disciplina et responsa fidelia in machina tua conservata.")))
-  (:keyframes ((:t 0.00 :title "1. Autonomous Vector Engine" :rule "Zero Bloat • Native SVG DOM vector apparatus with sub-15ms cold start.") (:t 0.25 :title "2. Harmonic Frequency & Oscillations" :rule "Kinematic Resonance • 60 FPS procedural waveforms with zero video streaming.") (:t 0.55 :title "3. Direct Manipulation & Classroom Stylus" :rule "Interactive Invariants • Drag in-stage nodes or annotate directly with digital ink.") (:t 0.80 :title "4. On-Device Edge Intelligence" :rule "Zero Cloud Leakage • Local Chrome Prompt API / Gemini Nano formative tutoring.")))
-  (:interactive ((:checkpoint :t 0.60 :prompt "What architectural feature enables AST Vector Player to boot 70× faster than legacy HTML5 simulation bundles and video players?" :options ("Declarative Lisp S-Expressions & .astb Bytecode with Zero-Asset Web Audio" "External Cloud Video CDNs" "Gigabyte WebGL textures" "Heavy server-side rendering") :answer 0 :explanation "AST cartridges use micro-payload declarative S-Expressions and compiled binary bytecode (< 15 KB) with procedural Web Audio synthesis, executing in < 0.2 ms with zero cloud dependencies.")))
-  (:bindings ((:target "#welcome-probe" :attr "cx" :expr "120 + t * 560") (:target "#welcome-probe" :attr "cy" :expr "240 + Math.sin(t * Math.PI * (vars.harmonicFreq || 2.0) * 2) * (vars.waveAmplitude || 35.0)") (:target "#welcome-energy-node" :attr "r" :expr "24 + Math.sin(t * Math.PI * 8) * 8") (:target "#welcome-energy-node" :attr "opacity" :expr "0.75 + Math.sin(t * 10) * 0.2") (:target "#welcome-sine-path" :attr "d" :expr "'M 80 ' + (240 + Math.sin(t * 4) * 15) + ' Q 240 ' + (240 - (vars.waveAmplitude || 35.0) * 2) + ', 400 240 T 720 ' + (240 + Math.sin(t * 4 + 2) * 15)") (:target "#welcome-freq-readout" :attr "textContent" :expr "(vars.harmonicFreq || 2.0).toFixed(1) + ' Hz'") (:target "#welcome-amp-readout" :attr "textContent" :expr "(vars.waveAmplitude || 35.0).toFixed(0) + ' px'") (:target "#welcome-progress-fill" :attr "width" :expr "t * 640")))
+      astSource: `(:scene :id "welcome" :type "Sim" :title "Welcome to Lumina Player" :stage "PORTAL APPARATUS & SIMULATOR" :duration 16.0
+  (:vars ((:var :name "harmonicFreq" :val 2.0 :min 0.5 :max 6.0 :step 0.5 :label "Harmonic Resonance") (:var :name "waveAmplitude" :val 35.0 :min 10.0 :max 80.0 :step 5.0 :label "Signal Gain") (:var :name "pulseSpeed" :val 1.0 :min 0.2 :max 3.0 :step 0.2 :label "Deck Tempo") (:var :name "neonTheme" :val 0 :min 0 :max 2 :step 1 :label "Neon Gas Theme") (:var :name "flickerMode" :val 1 :min 0 :max 1 :step 1 :label "Neon Tube Flicker") (:var :name "scrollSpeed" :val 1 :min 0 :max 2 :step 1 :label "Code Scroll")))
+  (:inputs ((:slider :var "harmonicFreq" :label "Harmonic Frequency (Hz)" :min 0.5 :max 6.0 :step 0.5) (:slider :var "waveAmplitude" :label "Signal Gain (px)" :min 10.0 :max 80.0 :step 5.0) (:slider :var "pulseSpeed" :label "Deck Tempo" :min 0.2 :max 3.0 :step 0.2)))
+  (:computed ((:name "clk" :expr "(* t 16.0 (or pulseSpeed 1.0))") (:name "fVal" :expr "(or harmonicFreq 2.0)") (:name "ampVal" :expr "(or waveAmplitude 35.0)") (:name "ampScale" :expr "(/ ampVal 80.0)") (:name "themeIdx" :expr "(clamp (round neonTheme) 0 2)") (:name "primCol" :expr "(nth themeIdx '#22d3ee' '#fbbf24' '#f472b6')") (:name "coreCol" :expr "(nth themeIdx '#ecfeff' '#fef3c7' '#fdf2f8')") (:name "accCol" :expr "(nth themeIdx '#fbbf24' '#38bdf8' '#22d3ee')") (:name "accTextCol" :expr "(nth themeIdx '#fde68a' '#bae6fd' '#a5f3fc')") (:name "haloFill" :expr "(nth themeIdx 'url(#neon-spill-cyan)' 'url(#neon-spill-amber)' 'url(#neon-spill-rose)')") (:name "buzz" :expr "(+ (* (sin (* clk 23.0)) 0.50) (* (sin (* clk 67.0)) 0.35) (* (sin (* clk 131.0)) 0.15))") (:name "mainGlow" :expr "(if (= flickerMode 0) 1.0 (+ 0.91 (* 0.06 (sin (* clk 19.0))) (* 0.03 (sin (* clk 47.0)))))") (:name "tubeFlicker" :expr "(if (= flickerMode 0) 1.0 (if (< buzz -0.68) 0.16 (if (< buzz -0.44) 0.54 (+ 0.92 (* 0.08 (sin (* clk 31.0)))))))") (:name "botFlicker" :expr "(if (= flickerMode 0) 0.92 (if (> buzz 0.74) 0.42 (+ 0.86 (* 0.10 (sin (* clk 29.0))))))") (:name "scrollDy" :expr "(- 0 (mod (* clk 36.0 scrollSpeed) 300.0))") (:name "secNow" :expr "(floor (* t 16.0))")))
+  (:gestures ((:draggable :target "#welcome-probe" :axis "xy" :min 84 :max 716) (:clickable :target "#btn-theme-cyan" :set-var "neonTheme" :val 0 :tone 880) (:clickable :target "#btn-theme-amber" :set-var "neonTheme" :val 1 :tone 660) (:clickable :target "#btn-theme-rose" :set-var "neonTheme" :val 2 :tone 740) (:clickable :target "#btn-flicker" :toggle-var "flickerMode" :on-val 1 :off-val 0 :tone 520) (:clickable :target "#btn-scroll" :set-var "scrollSpeed" :val-expr "(% (+ scrollSpeed 1) 3)" :tone 588)))
+  (:bindings ((:target "#code-scroll-layer" :attr "transform" :expr "(str 'translate(0, ' (fixed scrollDy 1) ')')") (:target "#crt-scan-bar" :attr "y" :expr "(+ 56 (mod (* clk 52.0) 244.0))") (:target "#neon-wall-halo" :attr "fill" :expr "haloFill") (:target "#neon-group-main" :attr "opacity" :expr "mainGlow") (:target "#neon-glow-main" :attr "stroke" :expr "primCol") (:target "#neon-core-main" :attr "stroke" :expr "coreCol") (:target "#neon-group-i" :attr "opacity" :expr "tubeFlicker") (:target "#neon-glow-i" :attr "stroke" :expr "primCol") (:target "#neon-core-i" :attr "stroke" :expr "coreCol") (:target "#neon-frame-top-glow" :attr "stroke" :expr "primCol") (:target "#neon-frame-bot-glow" :attr "stroke" :expr "accCol") (:target "#welcome-sine-path" :attr "stroke" :expr "primCol") (:target "#welcome-probe" :attr "cx" :expr "(+ 92 (* t 616))") (:target "#welcome-probe" :attr "cy" :expr "(+ 264 (* (sin (* t PI fVal 2)) (* ampVal 0.34)))") (:target "#welcome-freq-readout" :attr "textContent" :expr "(str (fixed fVal 1) ' Hz')") (:target "#welcome-amp-readout" :attr "textContent" :expr "(str (fixed ampVal 0) ' px')") (:target "#welcome-time-readout" :attr "textContent" :expr "(str '00:' (if (< secNow 10) '0' '') secNow ' / 00:16')") (:target "#welcome-progress-fill" :attr "width" :expr "(* t 730)") (:target "#welcome-progress-head" :attr "cx" :expr "(+ 4 (* t 724))")))
 )`
     },
     pythagoras: {

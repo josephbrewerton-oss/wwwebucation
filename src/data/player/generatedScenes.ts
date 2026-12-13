@@ -33,7 +33,7 @@ export const PRESET_OPTIONS: ScenePresetOption[] = [
     "kind": "lab",
     "isPlayableScene": true,
     "has3D": false,
-    "label": "Welcome to AST Vector Player & Educational Simulator",
+    "label": "Welcome to Lumina Player",
     "stage": "PORTAL APPARATUS & SIMULATOR",
     "oakId": "OAK-PORTAL-000",
     "oakUnit": "portal-apparatus-showcase",
