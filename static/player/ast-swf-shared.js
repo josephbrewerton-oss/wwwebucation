@@ -1110,7 +1110,6 @@
   function _decodeHtmlEntities(str) {
     return String(str || '')
       .replace(/&nbsp;/gi, '\u00A0')
-      .replace(/&amp;/gi, '&')
       .replace(/&lt;/gi, '<')
       .replace(/&gt;/gi, '>')
       .replace(/&quot;/gi, '"')
@@ -1118,7 +1117,8 @@
       .replace(/&#(\d+);/g, (_, n) => {
         const cp = parseInt(n, 10);
         return cp > 0 && cp <= 0x10ffff ? String.fromCodePoint(cp) : '';
-      });
+      })
+      .replace(/&amp;/gi, '&');
   }
 
   function _sanitizeCssColor(raw) {
