@@ -1305,6 +1305,9 @@
 
       const target = e.target.closest('[data-draggable], [data-bind-input]');
       if (target) {
+        if (target.getAttribute('data-ast-locked') === '1' || (target.closest && target.closest('[data-ast-locked="1"]'))) {
+          return;
+        }
         e.preventDefault();
         try {
           this.stageSvg.setPointerCapture(e.pointerId);
@@ -1349,6 +1352,9 @@
           const initVarVal = (gVarName && this.engine && this.engine.vars && typeof this.engine.vars[gVarName] === 'number')
             ? this.engine.vars[gVarName]
             : undefined;
+          if (typeof genTarget.hasAttribute === 'function' && !genTarget.hasAttribute('data-ast-init-transform')) {
+            genTarget.setAttribute('data-ast-init-transform', tr);
+          }
           this.targetInitial = {
             transform: tr,
             initTx,
@@ -1358,6 +1364,16 @@
             initVarVal
           };
           this._genericDragCfg = _buildGenericDragCfg(this, genTarget);
+          if (
+            this._genericDragCfg &&
+            this._genericDragCfg.dropZoneSpec &&
+            this._genericDragCfg.dropZoneSpec.bringToFront === true &&
+            genTarget.parentNode &&
+            typeof genTarget.parentNode.appendChild === 'function' &&
+            genTarget.parentNode.lastChild !== genTarget
+          ) {
+            genTarget.parentNode.appendChild(genTarget);
+          }
           this._playNamedTone('grab');
         } else if (target.getAttribute('data-draggable') === 'aim' || target.closest('[data-draggable="aim"]')) {
           const aimTarget = target.getAttribute('data-draggable') === 'aim' ? target : target.closest('[data-draggable="aim"]');
@@ -2199,6 +2215,16 @@
     for (let i = 0; i < zoneNodes.length; i++) {
       const zEl = zoneNodes[i];
       if (!zEl || zEl === targetEl || _isNodeBlocked(host.stageSvg, zEl)) continue;
+      if (spec.lockOnDrop === true && typeof zEl.getAttribute === 'function' && zEl.getAttribute('data-ast-occupied') === '1') {
+        continue;
+      }
+      if (spec.matchAttr && typeof targetEl.getAttribute === 'function' && typeof zEl.getAttribute === 'function') {
+        const pieceKey = targetEl.getAttribute(spec.matchAttr);
+        const zoneKey = zEl.getAttribute(spec.matchAttr);
+        if (pieceKey === null || zoneKey === null || String(pieceKey).trim() !== String(zoneKey).trim()) {
+          continue;
+        }
+      }
       const zb = _getElementSvgBoxCenter(zEl);
       if (!zb) continue;
       const insideExpanded =
@@ -2271,6 +2297,20 @@
       if (spec.dropVar) {
         const dropValue = spec.dropVal !== undefined ? spec.dropVal : match.zoneValue;
         host._writeEngineVar(spec.dropVar, dropValue);
+      }
+      const wasPlaced = typeof targetEl.getAttribute === 'function' && targetEl.getAttribute('data-ast-placed') === '1';
+      if (typeof targetEl.setAttribute === 'function') {
+        targetEl.setAttribute('data-ast-placed', '1');
+      }
+      if (spec.lockOnDrop === true) {
+        if (typeof targetEl.setAttribute === 'function') targetEl.setAttribute('data-ast-locked', '1');
+        if (targetEl.classList) targetEl.classList.add('ast-drop-locked');
+        if (targetEl.style) targetEl.style.cursor = 'default';
+        if (match.el && typeof match.el.setAttribute === 'function') match.el.setAttribute('data-ast-occupied', '1');
+      }
+      if (spec.countVar && !wasPlaced && host.engine && host.engine.vars) {
+        const curCount = Number(host.engine.vars[spec.countVar]) || 0;
+        host._writeEngineVar(spec.countVar, curCount + 1);
       }
       if (spec.dropTone) {
         const hz = parseFloat(String(spec.dropTone));

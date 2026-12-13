@@ -1597,6 +1597,16 @@
         const zones = extractQuoted(bodyText, 'zones');
         const snapRaw = extractSlotValue(bodyText, 'snap');
         const snap = typeof snapRaw === 'boolean' ? snapRaw : undefined;
+        const bringToFrontRaw = extractSlotValue(bodyText, 'bring-to-front');
+        const bringToFrontAlt = bringToFrontRaw === undefined ? extractSlotValue(bodyText, 'bringToFront') : bringToFrontRaw;
+        const bringToFront = typeof bringToFrontAlt === 'boolean' ? bringToFrontAlt : undefined;
+        const lockOnDropRaw = extractSlotValue(bodyText, 'lock-on-drop');
+        const lockOnDropAlt = lockOnDropRaw === undefined ? extractSlotValue(bodyText, 'lockOnDrop') : lockOnDropRaw;
+        const lockOnDrop = typeof lockOnDropAlt === 'boolean' ? lockOnDropAlt : undefined;
+        const matchAttr = extractQuoted(bodyText, 'match-attr') || extractQuoted(bodyText, 'matchAttr');
+        const countVar = extractQuoted(bodyText, 'count-var') || extractQuoted(bodyText, 'countVar');
+        const piecesSel = extractQuoted(bodyText, 'pieces');
+        const resetTargetSel = extractQuoted(bodyText, 'reset-target') || extractQuoted(bodyText, 'resetTarget');
         const returnOnMissRaw = extractSlotValue(bodyText, 'return-on-miss');
         const returnOnMissAlt = returnOnMissRaw === undefined ? extractSlotValue(bodyText, 'returnOnMiss') : returnOnMissRaw;
         const returnOnMiss = typeof returnOnMissAlt === 'boolean' ? returnOnMissAlt : undefined;
@@ -1749,6 +1759,12 @@
             ...(dropZone ? { dropZone } : {}),
             ...(zones ? { zones } : {}),
             ...(snap !== undefined ? { snap } : {}),
+            ...(bringToFront !== undefined ? { bringToFront } : {}),
+            ...(lockOnDrop !== undefined ? { lockOnDrop } : {}),
+            ...(matchAttr ? { matchAttr } : {}),
+            ...(countVar ? { countVar } : {}),
+            ...(piecesSel ? { pieces: piecesSel } : {}),
+            ...(resetTargetSel ? { resetTarget: resetTargetSel } : {}),
             ...(returnOnMiss !== undefined ? { returnOnMiss } : {}),
             ...(hoverZoneVar ? { hoverZoneVar } : {}),
             ...(dropVar ? { dropVar } : {}),

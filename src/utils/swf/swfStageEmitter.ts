@@ -1108,11 +1108,16 @@ export async function emitSwfStageAndAst(
 
       // Complex real-world SWFs run directly on the pure-SVG AVM1 Micro-VM (:swf-vm);
       // bypass multi-MB throwaway legacy SVG unrolling and per-frame (case swf_frame ...) bindings.
+      let totalSpriteFrames = 0;
+      sprites.forEach((sp) => {
+        totalSpriteFrames += sp.frameCount;
+      });
       isComplexVmSwf =
         totalFrames > 60 ||
         totalShapeCount > 80 ||
         rawShapes.size > 0 ||
-        sprites.size > 20 ||
+        sprites.size >= 15 ||
+        totalSpriteFrames > 80 ||
         activeTracks.length > 40 ||
         activeActionBlocks.length > 25;
 

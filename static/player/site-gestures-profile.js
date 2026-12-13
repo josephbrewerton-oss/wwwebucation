@@ -92,14 +92,14 @@
 
   // Offline / file:// AST fallback for canonical gesture primitives (mirrors (:primitives ...) in player-gestures.ast)
   const DEFAULT_PRIMITIVES_AST = `(:primitives
-    (:primitive :type "clickable"   :actions ("step-slide" "goto-slide" "seek" "remediate" "timeline-play" "timeline-stop" "timeline-toggle" "timeline-goto" "timeline-next" "timeline-prev" "navigate" "load-cartridge" "toggle-bsl" "toggle-sound" "open-tutor" "set-render-mode" "site-directive" "set-var" "toggle-var" "step-var" "speak-var" "fallback-var" "speak-attr" "tone" "speak") :attrs ("target" "hit-target" "from-attr" "hover-var" "press-var" "leave-val" "hover-tone" "on-val" "off-val" "hold-delay-ms" "repeat-ms" "hold-rate" "timeline" "frame" "frame-label" "play" "loop" "t" "rewind-to"))
+    (:primitive :type "clickable"   :actions ("step-slide" "goto-slide" "seek" "remediate" "reset-drop-zones" "timeline-play" "timeline-stop" "timeline-toggle" "timeline-goto" "timeline-next" "timeline-prev" "navigate" "load-cartridge" "toggle-bsl" "toggle-sound" "open-tutor" "set-render-mode" "site-directive" "set-var" "toggle-var" "step-var" "speak-var" "fallback-var" "speak-attr" "tone" "speak") :attrs ("target" "hit-target" "from-attr" "hover-var" "press-var" "leave-val" "hover-tone" "on-val" "off-val" "hold-delay-ms" "repeat-ms" "hold-rate" "timeline" "frame" "frame-label" "play" "loop" "t" "rewind-to" "pieces" "zones" "count-var" "drop-var" "miss-var" "hover-zone-var"))
     (:primitive :type "holdable"    :actions ("hold-var" "step-var" "timeline-play" "timeline-stop" "timeline-toggle" "timeline-goto" "timeline-next" "timeline-prev" "spawn" "grid-step") :hold-delay-ms 160 :attrs ("target" "hover-var" "press-var" "hit-target" "label" "state-button" "hold-delay-ms" "repeat-ms" "rate" "hold-rate" "timeline" "frame" "frame-label" "play" "loop"))
     (:primitive :type "hoverable"   :attrs ("target" "var" "hover-var" "press-var" "from-attr" "val" "leave-val" "hover-tone" "tone"))
     (:primitive :type "contextmenu" :attrs ("target" "action" "set-var" "toggle-var" "step-var" "from-attr" "tone"))
     (:primitive :type "draggable"   :axes ("x" "y" "xy") :modes ("generic" "bind-input") :attrs ("target" "min-x" "max-x" "min-y" "max-y" "step" "invert" "relative" "seek" "tone"))
     (:primitive :type "rotatable"   :attrs ("target" "cx" "cy" "var"))
     (:primitive :type "aimable"     :attrs ("target" "cx" "cy" "angle-var" "dist-var" "angle-offset" "min" "max" "target-min" "target-max" "in-zone-var" "sweep-var" "sweep-rate" "stage-aim" "track-hover" "no-transform"))
-    (:primitive :type "drop-zone"   :attrs ("target" "zones" "snap" "snap-radius" "return-on-miss" "hover-zone-var" "drop-var" "drop-val" "zone-attr" "miss-var" "miss-delta" "drop-tone" "miss-tone"))
+    (:primitive :type "drop-zone"   :attrs ("target" "zones" "snap" "snap-radius" "bring-to-front" "lock-on-drop" "match-attr" "return-on-miss" "hover-zone-var" "drop-var" "drop-val" "zone-attr" "count-var" "miss-var" "miss-delta" "drop-tone" "miss-tone"))
     (:primitive :type "trackball"   :attrs ("target" "yaw-var" "pitch-var" "pitch-min" "pitch-max") :default-pitch-min -65 :default-pitch-max 65)
     (:primitive :type "key"         :attrs ("code" "key" "action" "delta" "count" "var" "timeline" "frame" "frame-label" "play" "loop" "t" "rewind-to" "route" "preset" "prompt" "set-var" "toggle-var" "step-var" "hold-var" "clear-var" "reset-var" "reset-val" "rate" "hold-rate" "hold-delay-ms" "repeat-ms" "tone" "speak" "speak-var")))`;
 
@@ -713,6 +713,36 @@
         (:var :name "{{missVar}}"      :val 0 :min 0 :max 999))
       (:gestures
         (:drop-zone :target "{{target}}" :zones "{{zones}}" :snap "{{snap}}" :snap-radius "{{snapRadius}}" :return-on-miss "{{returnOnMiss}}" :hover-zone-var "{{hoverZoneVar}}" :drop-var "{{dropVar}}" :zone-attr "{{zoneAttr}}" :miss-var "{{missVar}}" :miss-delta "{{missDelta}}" :drop-tone "{{dropTone}}" :miss-tone "{{missTone}}")))
+    (:skill :id "jigsaw-puzzle"
+      :target ".puzzle-piece"
+      :zones ".puzzle-slot"
+      :match-attr "data-piece"
+      :zone-attr "data-piece"
+      :snap true
+      :snap-radius 36
+      :bring-to-front true
+      :lock-on-drop true
+      :return-on-miss false
+      :hover-zone-var "hoverSlot"
+      :drop-var "lastPiece"
+      :count-var "placedCount"
+      :miss-var "missCount"
+      :miss-delta 1
+      :drop-tone "success"
+      :miss-tone "error"
+      :help-target "#btn-puzzle-help"
+      :help-var "showGuide"
+      :reset-target "#btn-puzzle-reset"
+      (:vars
+        (:var :name "{{hoverZoneVar}}" :val "")
+        (:var :name "{{dropVar}}"      :val "")
+        (:var :name "{{countVar}}"     :val 0 :min 0 :max 999)
+        (:var :name "{{missVar}}"      :val 0 :min 0 :max 999)
+        (:var :name "{{helpVar}}"      :val 0 :min 0 :max 1))
+      (:gestures
+        (:drop-zone :target "{{target}}" :zones "{{zones}}" :snap "{{snap}}" :snap-radius "{{snapRadius}}" :bring-to-front "{{bringToFront}}" :lock-on-drop "{{lockOnDrop}}" :match-attr "{{matchAttr}}" :return-on-miss "{{returnOnMiss}}" :hover-zone-var "{{hoverZoneVar}}" :drop-var "{{dropVar}}" :zone-attr "{{zoneAttr}}" :count-var "{{countVar}}" :miss-var "{{missVar}}" :miss-delta "{{missDelta}}" :drop-tone "{{dropTone}}" :miss-tone "{{missTone}}")
+        (:clickable :target "{{helpTarget}}"  :toggle-var "{{helpVar}}" :tone "493.88")
+        (:clickable :target "{{resetTarget}}" :action "reset-drop-zones" :pieces "{{target}}" :zones "{{zones}}" :count-var "{{countVar}}" :drop-var "{{dropVar}}" :miss-var "{{missVar}}" :hover-zone-var "{{hoverZoneVar}}" :tone "330")))
     (:skill :id "interactive-map"
       :region-target ".map-region"
       :pin-target ".map-pin"
@@ -2267,6 +2297,11 @@
     if (norm.dropZone === undefined && norm['drop-zone'] !== undefined) norm.dropZone = norm['drop-zone'];
     if (norm.zones === undefined && norm.dropZone !== undefined) norm.zones = norm.dropZone;
     if (norm.snapRadius === undefined && norm['snap-radius'] !== undefined) norm.snapRadius = norm['snap-radius'];
+    if (norm.bringToFront === undefined && norm['bring-to-front'] !== undefined) norm.bringToFront = norm['bring-to-front'];
+    if (norm.lockOnDrop === undefined && norm['lock-on-drop'] !== undefined) norm.lockOnDrop = norm['lock-on-drop'];
+    if (norm.matchAttr === undefined && norm['match-attr'] !== undefined) norm.matchAttr = norm['match-attr'];
+    if (norm.countVar === undefined && norm['count-var'] !== undefined) norm.countVar = norm['count-var'];
+    if (norm.resetTarget === undefined && norm['reset-target'] !== undefined) norm.resetTarget = norm['reset-target'];
     if (norm.returnOnMiss === undefined && norm['return-on-miss'] !== undefined) norm.returnOnMiss = norm['return-on-miss'];
     if (norm.hoverZoneVar === undefined && norm['hover-zone-var'] !== undefined) norm.hoverZoneVar = norm['hover-zone-var'];
     if (norm.dropVar === undefined && norm['drop-var'] !== undefined) norm.dropVar = norm['drop-var'];
@@ -2322,7 +2357,7 @@
         norm[nk] = n !== undefined ? n : undefined;
       }
     }
-    for (const bk of ['stageAim', 'trackHover', 'noTransform', 'snap', 'returnOnMiss']) {
+    for (const bk of ['stageAim', 'trackHover', 'noTransform', 'snap', 'bringToFront', 'lockOnDrop', 'returnOnMiss']) {
       if (norm[bk] !== undefined && typeof norm[bk] === 'string') {
         const b = parseOptBool(norm[bk]);
         if (b !== undefined) norm[bk] = b;

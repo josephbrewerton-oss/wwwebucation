@@ -164,7 +164,7 @@ export async function transpileSwfToAst(
     const rawShapes = new Map<number, SwfRawShapeDef>();
     const useLazyShapes =
       options?.lazyShapes === true ||
-      (options?.lazyShapes !== false && payload.length > 256 * 1024);
+      (options?.lazyShapes !== false && (payload.length > 64 * 1024 || (frameCount > 1 && payload.length > 32 * 1024)));
     const morphShapes: SwfMorphShape[] = [];
     const sprites = new Map<number, SwfSpriteDefinition>();
     const buttons = new Map<number, SwfButtonDefinition>();

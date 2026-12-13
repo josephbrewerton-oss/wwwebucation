@@ -830,6 +830,101 @@ async function runTests() {
     'remediateCheckpoint clears checkpoint completion state, seeks to rewindTo=0.45, and resumes playback'
   );
 
+  // Exercise upgraded :drop-zone (bringToFront, lockOnDrop, matchAttr, countVar), :action "reset-drop-zones", and (:use-skill "jigsaw-puzzle")
+  const jigsawAst = `(:scene
+    :id "jigsaw-unit"
+    :type "Sim"
+    :title "Jigsaw Unit"
+    (:use-skill "jigsaw-puzzle" :snap-radius 45)
+    (:vars (:var :name "placed_count" :val 0 :min 0 :max 10))
+    (:gestures
+      (:drop-zone :target ".j-piece" :zones ".j-slot" :snap true :snap-radius 45 :bring-to-front true :lock-on-drop true :match-attr "data-piece" :zone-attr "data-piece" :count-var "placed_count" :drop-var "last_piece" :miss-var "j_miss" :return-on-miss false :drop-tone "success" :miss-tone "error")
+      (:clickable :target "#btn-j-reset" :action "reset-drop-zones" :pieces ".j-piece" :zones ".j-slot" :count-var "placed_count" :drop-var "last_piece" :miss-var "j_miss"))
+  )`;
+  const jigsawAstb = compileAstTextToBytecode(jigsawAst);
+  const jigsawTs = decompileBytecodeToScene(jigsawAstb);
+  const jigsawJsBin = parserJsCtx.decompileBytecode(jigsawAstb);
+  const jigsawJsText = parserJsCtx.parseAst(jigsawAst);
+  const jDropTs = jigsawTs.gestures?.find((g: any) => g.type === 'drop-zone');
+  const jDropJs = jigsawJsBin.gestures?.find((g: any) => g.type === 'drop-zone');
+  const jDropText = jigsawJsText.gestures?.find((g: any) => g.type === 'drop-zone');
+  const jResetTs = jigsawTs.gestures?.find((g: any) => g.action === 'reset-drop-zones');
+  assert(
+    jDropTs?.bringToFront === true && jDropTs?.lockOnDrop === true && jDropTs?.matchAttr === 'data-piece' && jDropTs?.countVar === 'placed_count' &&
+    jDropJs?.bringToFront === true && jDropJs?.lockOnDrop === true && jDropJs?.matchAttr === 'data-piece' && jDropJs?.countVar === 'placed_count' &&
+    jDropText?.bringToFront === true && jDropText?.lockOnDrop === true && jDropText?.matchAttr === 'data-piece' && jDropText?.countVar === 'placed_count' &&
+    jResetTs?.pieces === '.j-piece' && jResetTs?.countVar === 'placed_count',
+    'Upgraded :drop-zone (:bring-to-front, :lock-on-drop, :match-attr, :count-var) and :action "reset-drop-zones" round-trip across TS & JS'
+  );
+
+  // Verify jigsaw-puzzle skill exists in both default embedded profile and static/player/player-gestures.ast
+  const defProfile = rtCtx.ASTGesturesProfile.createDefaultProfile();
+  const profileHost: any = Object.assign({ playerProfile: defProfile }, rtCtx.ASTGesturesProfile);
+  const fileProfileAst = fs.readFileSync(path.join(ROOT_DIR, 'static', 'player', 'player-gestures.ast'), 'utf8');
+  profileHost._parsePlayerGesturesAST(fileProfileAst);
+  const jigsawSkillDef = profileHost.playerProfile.skills.get('jigsaw-puzzle');
+  const resolvedJigsawGestures = profileHost._resolveSkillGestures({ skills: [{ id: 'jigsaw-puzzle', params: { snapRadius: 42 } }] });
+  const resolvedJDrop = resolvedJigsawGestures.find((g: any) => g.type === 'drop-zone');
+  const resolvedJReset = resolvedJigsawGestures.find((g: any) => g.action === 'reset-drop-zones');
+  assert(
+    Boolean(defProfile.skills.get('jigsaw-puzzle')) && Boolean(jigsawSkillDef) &&
+    resolvedJDrop?.bringToFront === true && resolvedJDrop?.lockOnDrop === true && resolvedJDrop?.matchAttr === 'data-piece' &&
+    resolvedJDrop?.countVar === 'placedCount' && resolvedJDrop?.snapRadius === 42 && resolvedJReset?.pieces === '.puzzle-piece',
+    '(:use-skill "jigsaw-puzzle") resolves identically from player-gestures.ast and embedded fallback'
+  );
+
+  // Runtime test: matchAttr mismatch -> miss, exact match -> snap + lock + countVar=1 (no double-count), reset-drop-zones -> full restore
+  const makeMockNode = (init: Record<string, string>, box: { x: number; y: number; width: number; height: number }) => {
+    const base = mockAttrs(init);
+    return {
+      ...base,
+      hasAttribute: (k: string) => base.getAttribute(k) !== null,
+      getBBox: () => box,
+    };
+  };
+  const jPiece1 = makeMockNode({ id: 'jp1', 'data-piece': 'p1', transform: 'translate(10, 10)', 'data-ast-init-transform': 'translate(10, 10)' }, { x: 0, y: 0, width: 40, height: 40 });
+  const jSlot1 = makeMockNode({ id: 'js1', 'data-piece': 'p1' }, { x: 100, y: 100, width: 40, height: 40 });
+  const jSlot2 = makeMockNode({ id: 'js2', 'data-piece': 'p2' }, { x: 200, y: 100, width: 40, height: 40 });
+  const jVars: Record<string, any> = { placed_count: 0, last_piece: '', j_miss: 0 };
+  const jSub: any = {
+    engine: { vars: jVars, progress: 0, applyBindings: () => {} },
+    stageSvg: {
+      querySelectorAll: (sel: string) => (sel.includes('.j-slot') ? [jSlot1, jSlot2] : sel.includes('.j-piece') ? [jPiece1] : []),
+    },
+    targetInitial: { transform: 'translate(10, 10)', initTx: 10, initTy: 10 },
+    _writeEngineVar: (k: string, v: any) => { jVars[k] = v; },
+    _playNamedTone: () => {},
+    playAudioTone: () => {},
+  };
+  const jCfg: any = { dropZoneSpec: jDropJs, lastHoveredZoneEl: null, lastSvgPt: { x: 220, y: 120 } };
+  // Drop p1 onto wrong slot p2 -> must NOT match/lock/increment
+  jPiece1.setAttribute('transform', 'translate(200, 100)');
+  rtCtx.ASTGesturesInput._finalizeDropZone(jSub, jPiece1, jCfg, null);
+  assert(
+    jVars.placed_count === 0 && jVars.j_miss === 1 && jPiece1.getAttribute('data-ast-locked') === null && jSlot2.getAttribute('data-ast-occupied') === null,
+    ':drop-zone :match-attr rejects mismatched piece-to-slot drop cleanly'
+  );
+  // Drop p1 onto matching slot p1 -> snaps, locks, marks slot occupied, increments placed_count once
+  jPiece1.setAttribute('transform', 'translate(105, 105)');
+  jCfg.lastSvgPt = { x: 125, y: 125 };
+  rtCtx.ASTGesturesInput._finalizeDropZone(jSub, jPiece1, jCfg, null);
+  assert(
+    jVars.placed_count === 1 && jVars.last_piece === 'p1' && jPiece1.getAttribute('data-ast-locked') === '1' &&
+    jPiece1.classList.contains('ast-drop-locked') && jPiece1.style.cursor === 'default' && jSlot1.getAttribute('data-ast-occupied') === '1',
+    ':drop-zone :lock-on-drop & :count-var snap, lock piece, mark slot occupied, and increment counter'
+  );
+  // Re-finalize on already placed piece must not double-count
+  rtCtx.ASTGesturesInput._finalizeDropZone(jSub, jPiece1, jCfg, null);
+  assert(jVars.placed_count === 1, ':drop-zone :count-var never double-counts an already-placed piece');
+  // Execute :action "reset-drop-zones" -> restores transform, unlocks piece, clears slot & vars
+  rtCtx.ASTGesturesActions._executeDeclarativeAction.call(jSub, jResetTs, null);
+  assert(
+    jVars.placed_count === 0 && jVars.last_piece === '' && jVars.j_miss === 0 &&
+    jPiece1.getAttribute('data-ast-locked') === null && jPiece1.getAttribute('transform') === 'translate(10, 10)' &&
+    jPiece1.style.cursor === 'grab' && jSlot1.getAttribute('data-ast-occupied') === null,
+    ':action "reset-drop-zones" unlocks pieces, clears occupied slots, restores initial transforms, and resets vars'
+  );
+
   console.log('\n==================================================');
   console.log(`Results: ${passedCount} passed, ${failedCount} failed.`);
   console.log('==================================================\n');

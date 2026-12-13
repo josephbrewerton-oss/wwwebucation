@@ -1112,6 +1112,14 @@ export function compileAstTextToBytecode(astText: string, options?: AstBytecodeC
     const snapRaw = parseGestureValTs(body, 'snap');
     const snap = typeof snapRaw === 'boolean' ? snapRaw : undefined;
     const snapRadius = parseGestureValTs(body, 'snap-radius') ?? parseGestureValTs(body, 'snapRadius');
+    const bringToFrontRaw = parseGestureValTs(body, 'bring-to-front') ?? parseGestureValTs(body, 'bringToFront');
+    const bringToFront = typeof bringToFrontRaw === 'boolean' ? bringToFrontRaw : undefined;
+    const lockOnDropRaw = parseGestureValTs(body, 'lock-on-drop') ?? parseGestureValTs(body, 'lockOnDrop');
+    const lockOnDrop = typeof lockOnDropRaw === 'boolean' ? lockOnDropRaw : undefined;
+    const matchAttr = extractQuoted(body, 'match-attr') || extractQuoted(body, 'matchAttr');
+    const countVar = extractQuoted(body, 'count-var') || extractQuoted(body, 'countVar');
+    const piecesSel = extractQuoted(body, 'pieces');
+    const resetTargetSel = extractQuoted(body, 'reset-target') || extractQuoted(body, 'resetTarget');
     const returnOnMissRaw = parseGestureValTs(body, 'return-on-miss') ?? parseGestureValTs(body, 'returnOnMiss');
     const returnOnMiss = typeof returnOnMissRaw === 'boolean' ? returnOnMissRaw : undefined;
     const hoverZoneVar = extractQuoted(body, 'hover-zone-var') || extractQuoted(body, 'hoverZoneVar');
@@ -1223,6 +1231,12 @@ export function compileAstTextToBytecode(astText: string, options?: AstBytecodeC
         ...(zones ? { zones } : {}),
         ...(snap !== undefined ? { snap } : {}),
         ...(typeof snapRadius === 'number' ? { snapRadius } : {}),
+        ...(bringToFront !== undefined ? { bringToFront } : {}),
+        ...(lockOnDrop !== undefined ? { lockOnDrop } : {}),
+        ...(matchAttr ? { matchAttr } : {}),
+        ...(countVar ? { countVar } : {}),
+        ...(piecesSel ? { pieces: piecesSel } : {}),
+        ...(resetTargetSel ? { resetTarget: resetTargetSel } : {}),
         ...(returnOnMiss !== undefined ? { returnOnMiss } : {}),
         ...(hoverZoneVar ? { hoverZoneVar } : {}),
         ...(dropVar ? { dropVar } : {}),
