@@ -74,11 +74,11 @@ export function extractCartridgeHumanText(target: CartridgeSafetyTarget): string
     let match: RegExpExecArray | null;
     while ((match = tagRe.exec(svg)) !== null && totalChars < MAX_SCAN_CHARS) {
       const decoded = match[1]
-        .replace(/&amp;/g, '&')
         .replace(/&lt;/g, '<')
         .replace(/&gt;/g, '>')
         .replace(/&quot;/g, '"')
-        .replace(/&#39;/g, "'");
+        .replace(/&#39;/g, "'")
+        .replace(/&amp;/g, '&');
       pushSegment(decoded);
     }
   }
