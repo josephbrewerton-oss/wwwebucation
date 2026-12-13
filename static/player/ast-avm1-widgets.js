@@ -7,6 +7,7 @@
 (function (global) {
   "use strict";
 
+  const S = global.__AST_SWF_SHARED__ || (typeof window !== "undefined" ? window.__AST_SWF_SHARED__ : null) || {};
   const NS = global.__AST_AVM1__ || (typeof window !== "undefined" ? window.__AST_AVM1__ : null);
   const {
     SVG_NS, AS_DEPTH_OFFSET, MAX_OPS_PER_EXEC, TICK_OPS_BUDGET, BOOT_OPS_BUDGET, TICK_TIME_BUDGET_MS, BOOT_TIME_BUDGET_MS, MAX_CALL_DEPTH, MAX_LIVE_CLIPS, MAX_CHILDREN_PER_CLIP, MAX_DRAW_PATHS, MAX_TRACES, _nowMs, toAvm1Number, _isSwfDebugEnabled, _getSwfDebugSharedState, _countSubtreeElements, matEquals, CE_LOAD, CE_ENTER_FRAME, CE_UNLOAD, CE_MOUSE_MOVE, CE_MOUSE_DOWN, CE_MOUSE_UP, CE_KEY_DOWN, CE_KEY_UP, CE_DATA, CE_INITIALIZE, CE_PRESS, CE_RELEASE, CE_RELEASE_OUTSIDE, CE_ROLL_OVER, CE_ROLL_OUT, CE_DRAG_OVER, CE_DRAG_OUT, CE_KEY_PRESS, CE_CONSTRUCT, BTN_IDLE_TO_OVER_UP, BTN_OVER_UP_TO_IDLE, BTN_OVER_UP_TO_OVER_DOWN, BTN_OVER_DOWN_TO_OVER_UP, BTN_OVER_DOWN_TO_OUT_DOWN, BTN_OUT_DOWN_TO_OVER_DOWN, BTN_OUT_DOWN_TO_IDLE, BTN_IDLE_TO_OVER_DOWN, BTN_OVER_DOWN_TO_IDLE, PROP_BY_INDEX, BTN_KEY_TO_FLASH_CODE, decodeBase64ToBytes, decodeBase64Json, readCString, readUI16, readSI16, readSI32, readFloat32, readSwfDouble, fmtNum, EMPTY_ARR, IDENTITY_MAT, _invMatScratch, _invMatScratch2, _relMatScratch, _intervalScratch, _getMathsEngine, _lookupEventFn, _BUILTIN_PROTOS, _PROTO_CI_CACHE, _getBuiltinProtoCiMap, _flashArraySortOn, _flashArraySort, mulMat, mulMatInto, invertMat, invertMatInto, applyMatPt, decomposeMat, composeMatInto, composeMat, _resolveJump, decodeBytecodeSlice, CODE_TO_FLASH_KEY, mapEventKeyToFlashCode, createSvgEl, parseSvgSnippetToNode
@@ -32,7 +33,13 @@
       this._rawMatrix = null;
       this._scriptModifiedTransform = false;
       this._variable = def.v || '';
-      this._text = def.t || '';
+      this._isHtml = Boolean(def.html);
+      this._htmlText = this._isHtml ? String(def.t || '') : '';
+      if (this._isHtml && S && typeof S.parseFlashHtmlToLines === 'function') {
+        this._text = S.parseFlashHtmlToLines(this._htmlText, 'left').plainText;
+      } else {
+        this._text = def.t || '';
+      }
       this._editable = Boolean(def.ed);
       this._password = Boolean(def.pw);
       this._multiline = Boolean(def.ml);
@@ -182,9 +189,32 @@
 
     _renderTextDisplay() {
       const shown = this._password ? '•'.repeat(this._text.length) : this._text;
-      if (this._lastRenderedText !== shown) {
-        this._lastRenderedText = shown;
-        this.textEl.textContent = shown;
+      const useRich = Boolean(!this._password && this._isHtml && S && typeof S.renderFlashHtmlToSvgText === 'function');
+      const renderKey = useRich
+        ? `H:${this._htmlText}:${this._fontSize}:${this.def.al || 0}`
+        : `P:${shown}`;
+      if (this._lastRenderedText !== renderKey) {
+        this._lastRenderedText = renderKey;
+        if (useRich) {
+          const al = this.def.al === 1 ? 'right' : (this.def.al === 2 ? 'center' : 'left');
+          S.renderFlashHtmlToSvgText(this._vm.doc, this.textEl, this._htmlText, {
+            bx: this.def.x || 0,
+            by: this.def.y || 0,
+            bw: Math.max(24, this.def.w || 120),
+            fontSize: this._fontSize,
+            align: al,
+          });
+        } else {
+          while (this.textEl.firstChild) this.textEl.removeChild(this.textEl.firstChild);
+          this.textEl.textContent = shown;
+          if (S && typeof S.hasRtlChars === 'function' && S.hasRtlChars(shown)) {
+            this.textEl.setAttribute('direction', 'rtl');
+            this.textEl.setAttribute('unicode-bidi', 'plaintext');
+          } else {
+            this.textEl.removeAttribute('direction');
+            this.textEl.removeAttribute('unicode-bidi');
+          }
+        }
       }
       if (this.caretEl) {
         if (this._focused) {
@@ -335,19 +365,34 @@
       if (this._maxChars > 0 && s.length > this._maxChars) {
         s = s.slice(0, this._maxChars);
       }
+      this._isHtml = false;
+      this._htmlText = '';
       this._text = s;
       this._renderTextDisplay();
     }
 
-    get htmlText() { return this._text; }
+    get htmlText() { return this._isHtml ? this._htmlText : this._text; }
     set htmlText(v) {
-      let plain = String(v == null ? '' : v);
-      let prev;
-      do {
-        prev = plain;
-        plain = plain.replace(/<[^>]*>/g, '');
-      } while (plain !== prev);
-      this.text = plain.replace(/[<>]/g, '');
+      const raw = v == null ? '' : String(v);
+      this._htmlText = raw;
+      this._isHtml = true;
+      let plain;
+      if (S && typeof S.parseFlashHtmlToLines === 'function') {
+        plain = S.parseFlashHtmlToLines(raw, 'left').plainText;
+      } else {
+        plain = raw;
+        let prev;
+        do {
+          prev = plain;
+          plain = plain.replace(/<[^>]*>/g, '');
+        } while (plain !== prev);
+        plain = plain.replace(/[<>]/g, '');
+      }
+      if (this._maxChars > 0 && plain.length > this._maxChars) {
+        plain = plain.slice(0, this._maxChars);
+      }
+      this._text = plain;
+      this._renderTextDisplay();
     }
 
     get variable() { return this._variable; }

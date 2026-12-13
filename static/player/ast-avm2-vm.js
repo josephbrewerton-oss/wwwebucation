@@ -416,37 +416,60 @@
       flEl.setAttribute('width', '170%');
       flEl.setAttribute('height', '170%');
 
+      let prevRes = 'SourceGraphic';
+      const stepState = { i: 0 };
+
       if (hasFilters) {
         for (let i = 0; i < filters.length; i++) {
           const f = filters[i];
           if (!f) continue;
           if (f.t === 'bl') {
+            const bx = Number(f.blurX ?? f.bx) || 4;
+            const by = Number(f.blurY ?? f.by) || 4;
             const fe = this._doc.createElementNS(SVG_NS, 'feGaussianBlur');
-            fe.setAttribute('stdDeviation', `${fmtN((f.blurX || 4) / 2)} ${fmtN((f.blurY || 4) / 2)}`);
+            fe.setAttribute('in', prevRes);
+            fe.setAttribute('stdDeviation', `${fmtN(bx / 2)} ${fmtN(by / 2)}`);
+            prevRes = `fx_${++stepState.i}`;
+            fe.setAttribute('result', prevRes);
             flEl.appendChild(fe);
           } else if (f.t === 'gl' || f.t === 'ds') {
-            const rad = ((f.angle || 45) * Math.PI) / 180;
-            const dist = f.t === 'ds' ? (f.distance || 4) : 0;
+            const rad = ((Number(f.angle ?? f.ang) || 45) * Math.PI) / 180;
+            const dist = f.t === 'ds' ? (Number(f.distance ?? f.d) || 4) : 0;
+            const bx = Number(f.blurX ?? f.bx) || 6;
+            const by = Number(f.blurY ?? f.by) || 6;
+            const floodCol = typeof f.c === 'string' && f.c ? f.c : hexFromRgbInt(f.color || 0);
             const fe = this._doc.createElementNS(SVG_NS, 'feDropShadow');
+            fe.setAttribute('in', prevRes);
             fe.setAttribute('dx', fmtN(Math.cos(rad) * dist));
             fe.setAttribute('dy', fmtN(Math.sin(rad) * dist));
-            fe.setAttribute('stdDeviation', fmtN(Math.max(1, ((f.blurX || 6) + (f.blurY || 6)) / 4)));
-            fe.setAttribute('flood-color', hexFromRgbInt(f.color || 0));
+            fe.setAttribute('stdDeviation', fmtN(Math.max(1, (bx + by) / 4)));
+            fe.setAttribute('flood-color', floodCol);
             fe.setAttribute('flood-opacity', fmtN(f.alpha === undefined ? 1 : f.alpha));
+            prevRes = `fx_${++stepState.i}`;
+            fe.setAttribute('result', prevRes);
             flEl.appendChild(fe);
-          } else if (f.t === 'cm' && Array.isArray(f.matrix) && f.matrix.length >= 20) {
-            const m = f.matrix.slice(0, 20);
-            m[4] /= 255; m[9] /= 255; m[14] /= 255; m[19] /= 255;
-            const fe = this._doc.createElementNS(SVG_NS, 'feColorMatrix');
-            fe.setAttribute('type', 'matrix');
-            fe.setAttribute('values', m.map(fmtN).join(' '));
-            flEl.appendChild(fe);
+          } else if (f.t === 'cm') {
+            const rawM = Array.isArray(f.matrix) ? f.matrix : (Array.isArray(f.m) ? f.m : null);
+            if (rawM && rawM.length >= 20) {
+              const m = rawM.slice(0, 20);
+              m[4] /= 255; m[9] /= 255; m[14] /= 255; m[19] /= 255;
+              const fe = this._doc.createElementNS(SVG_NS, 'feColorMatrix');
+              fe.setAttribute('in', prevRes);
+              fe.setAttribute('type', 'matrix');
+              fe.setAttribute('values', m.map(fmtN).join(' '));
+              prevRes = `fx_${++stepState.i}`;
+              fe.setAttribute('result', prevRes);
+              flEl.appendChild(fe);
+            }
+          } else if ((f.t === 'cv' || f.t === 'dm' || f.t === 'tb') && SWF_SHARED && typeof SWF_SHARED.appendSurfaceFilterToSvgFilter === 'function') {
+            prevRes = SWF_SHARED.appendSurfaceFilterToSvgFilter(this._doc, flEl, f, prevRes, stepState, fmtN);
           }
         }
       }
 
       if (hasCx) {
         const fe = this._doc.createElementNS(SVG_NS, 'feColorMatrix');
+        fe.setAttribute('in', prevRes);
         fe.setAttribute('type', 'matrix');
         const vals = [
           cx.redMultiplier, 0, 0, 0, cx.redOffset / 255,
@@ -455,6 +478,8 @@
           0, 0, 0, cx.alphaMultiplier, cx.alphaOffset / 255,
         ];
         fe.setAttribute('values', vals.map(fmtN).join(' '));
+        prevRes = `fx_${++stepState.i}`;
+        fe.setAttribute('result', prevRes);
         flEl.appendChild(fe);
       }
 
@@ -765,6 +790,9 @@
             child = this._buildMorphDisplayObject(item.c, item.r || 0);
           }
           if (!child) continue;
+          if (this.program.s9 && this.program.s9[item.c]) {
+            child.scale9Grid = this.program.s9[item.c];
+          }
           if (item.n) {
             child.name = item.n;
             parentContainer[item.n] = child;

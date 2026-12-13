@@ -1176,20 +1176,22 @@
           const f = filters[i];
           if (!f) continue;
           if (f.t === 'bl') {
+            const bx = Number(f.bx ?? f.blurX) || 0;
+            const by = Number(f.by ?? f.blurY) || 0;
             const blur = createSvgEl(this.doc, 'feGaussianBlur');
             blur.setAttribute('in', prevRes);
-            blur.setAttribute('stdDeviation', `${fmtNum((f.bx || 0) / 2.2)} ${fmtNum((f.by || 0) / 2.2)}`);
+            blur.setAttribute('stdDeviation', `${fmtNum(bx / 2.2)} ${fmtNum(by / 2.2)}`);
             prevRes = `fx_${++stepIdx}`;
             blur.setAttribute('result', prevRes);
             flEl.appendChild(blur);
           } else if (f.t === 'ds') {
-            const rad = ((f.ang || 45) * Math.PI) / 180;
-            const dist = f.d || 4;
+            const rad = ((Number(f.ang ?? f.angle) || 45) * Math.PI) / 180;
+            const dist = Number(f.d ?? f.distance) || 4;
             const ds = createSvgEl(this.doc, 'feDropShadow');
             ds.setAttribute('in', prevRes);
             ds.setAttribute('dx', fmtNum(Math.cos(rad) * dist));
             ds.setAttribute('dy', fmtNum(Math.sin(rad) * dist));
-            ds.setAttribute('stdDeviation', `${fmtNum((f.bx || 4) / 2.4)} ${fmtNum((f.by || 4) / 2.4)}`);
+            ds.setAttribute('stdDeviation', `${fmtNum((Number(f.bx ?? f.blurX) || 4) / 2.4)} ${fmtNum((Number(f.by ?? f.blurY) || 4) / 2.4)}`);
             ds.setAttribute('flood-color', f.c || 'rgba(0,0,0,0.6)');
             prevRes = `fx_${++stepIdx}`;
             ds.setAttribute('result', prevRes);
@@ -1197,7 +1199,7 @@
           } else if (f.t === 'gl') {
             const blur = createSvgEl(this.doc, 'feGaussianBlur');
             blur.setAttribute('in', 'SourceAlpha');
-            blur.setAttribute('stdDeviation', `${fmtNum((f.bx || 6) / 2.2)} ${fmtNum((f.by || 6) / 2.2)}`);
+            blur.setAttribute('stdDeviation', `${fmtNum((Number(f.bx ?? f.blurX) || 6) / 2.2)} ${fmtNum((Number(f.by ?? f.blurY) || 6) / 2.2)}`);
             const bRes = `fx_${++stepIdx}`;
             blur.setAttribute('result', bRes);
             flEl.appendChild(blur);
@@ -1226,16 +1228,23 @@
             prevRes = `fx_${++stepIdx}`;
             merge.setAttribute('result', prevRes);
             flEl.appendChild(merge);
-          } else if (f.t === 'cm' && Array.isArray(f.m) && f.m.length === 20) {
-            const vals = f.m.slice();
-            vals[4] /= 255; vals[9] /= 255; vals[14] /= 255; vals[19] /= 255;
-            const cm = createSvgEl(this.doc, 'feColorMatrix');
-            cm.setAttribute('in', prevRes);
-            cm.setAttribute('type', 'matrix');
-            cm.setAttribute('values', vals.map(fmtNum).join(' '));
-            prevRes = `fx_${++stepIdx}`;
-            cm.setAttribute('result', prevRes);
-            flEl.appendChild(cm);
+          } else if (f.t === 'cm') {
+            const rawM = Array.isArray(f.m) ? f.m : (Array.isArray(f.matrix) ? f.matrix : null);
+            if (rawM && rawM.length >= 20) {
+              const vals = rawM.slice(0, 20);
+              vals[4] /= 255; vals[9] /= 255; vals[14] /= 255; vals[19] /= 255;
+              const cm = createSvgEl(this.doc, 'feColorMatrix');
+              cm.setAttribute('in', prevRes);
+              cm.setAttribute('type', 'matrix');
+              cm.setAttribute('values', vals.map(fmtNum).join(' '));
+              prevRes = `fx_${++stepIdx}`;
+              cm.setAttribute('result', prevRes);
+              flEl.appendChild(cm);
+            }
+          } else if ((f.t === 'cv' || f.t === 'dm' || f.t === 'tb') && S && typeof S.appendSurfaceFilterToSvgFilter === 'function') {
+            const stepState = { i: stepIdx };
+            prevRes = S.appendSurfaceFilterToSvgFilter(this.doc, flEl, f, prevRes, stepState, fmtNum);
+            stepIdx = stepState.i;
           }
         }
       }

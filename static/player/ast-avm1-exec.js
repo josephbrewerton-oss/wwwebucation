@@ -194,6 +194,10 @@
         case '_quality': return this._quality || 'HIGH';
         case '_highquality': return this._quality === 'LOW' ? 0 : 1;
         case 'blendmode': return clip._blendMode || 'normal';
+        case 'filters': return Array.isArray(clip._filters) ? clip._filters.slice() : [];
+        case 'scale9grid': return clip._scale9Grid
+          ? { x: clip._scale9Grid.x, y: clip._scale9Grid.y, width: clip._scale9Grid.width, height: clip._scale9Grid.height }
+          : null;
         case '_focusrect': return true;
         case '_soundbuftime': return 5;
         default: return undefined;
@@ -211,6 +215,19 @@
         case '_alpha': { const n = toAvm1Number(val); if (Number.isNaN(n)) this._recordDbgNanFault(clip, '_alpha'); if (clip._alpha !== n || !clip._scriptModifiedAlpha) { clip._alpha = n; clip._scriptModifiedAlpha = true; if (clip._markSvgDirty) clip._markSvgDirty(); else clip.commitSvg(); } return true; }
         case '_visible': { const b = this._toBool(val); clip._scriptModifiedVisible = true; if (clip._visible !== b) { clip._visible = b; if (clip._markSubtreeDirty) { clip._markSubtreeDirty(); clip._markSvgDirty(); } else clip.commitSvg(); } return true; }
         case 'blendmode': { const name = this._normalizeBlendModeName(val); clip._blendMode = name; clip._scriptModifiedBlendMode = true; if (clip.svgEl) this._applyBlendMode(clip.svgEl, name); return true; }
+        case 'filters': {
+          clip._filters = Array.isArray(val) ? val.slice() : [];
+          clip._scriptModifiedFilters = true;
+          if (clip.svgEl) this._applyVisualFx(clip.svgEl, clip.svgEl._swfFxCx || null, clip._filters.length > 0 ? clip._filters : null);
+          return true;
+        }
+        case 'scale9grid': {
+          const nextS9 = (S && typeof S.normalizeScale9Grid === 'function') ? S.normalizeScale9Grid(val) : null;
+          clip._scale9Grid = nextS9;
+          clip._s9Dirty = true;
+          if (clip._markSvgDirty) clip._markSvgDirty(); else if (clip.commitSvg) clip.commitSvg();
+          return true;
+        }
         case '_quality': this.setQuality(val); return true;
         case '_highquality': this.setQuality(Number(val) === 0 ? 'LOW' : 'HIGH'); return true;
         case '_name': clip._name = this._toStr(val); this._treeVersion++; return true;

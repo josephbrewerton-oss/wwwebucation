@@ -810,14 +810,117 @@
         }
         return pkg;
       };
+      const rgbHex = (c) => '#' + ((Number(c) || 0) & 0xffffff).toString(16).padStart(6, '0');
+      const flashGeom = {
+        Point: function Point(x, y) {
+          this.x = Number(x) || 0;
+          this.y = Number(y) || 0;
+          this.clone = () => new flashGeom.Point(this.x, this.y);
+          return this;
+        },
+        Rectangle: function Rectangle(x, y, width, height) {
+          this.x = Number(x) || 0;
+          this.y = Number(y) || 0;
+          this.width = Number(width) || 0;
+          this.height = Number(height) || 0;
+          this.clone = () => new flashGeom.Rectangle(this.x, this.y, this.width, this.height);
+          return this;
+        },
+        Matrix: function Matrix(a, b, c, d, tx, ty) {
+          this.a = a === undefined ? 1 : Number(a);
+          this.b = b === undefined ? 0 : Number(b);
+          this.c = c === undefined ? 0 : Number(c);
+          this.d = d === undefined ? 1 : Number(d);
+          this.tx = tx === undefined ? 0 : Number(tx);
+          this.ty = ty === undefined ? 0 : Number(ty);
+          return this;
+        },
+        ColorTransform: function ColorTransform(rm, gm, bm, am, ro, go, bo, ao) {
+          this.redMultiplier = rm === undefined ? 1 : Number(rm);
+          this.greenMultiplier = gm === undefined ? 1 : Number(gm);
+          this.blueMultiplier = bm === undefined ? 1 : Number(bm);
+          this.alphaMultiplier = am === undefined ? 1 : Number(am);
+          this.redOffset = Number(ro) || 0;
+          this.greenOffset = Number(go) || 0;
+          this.blueOffset = Number(bo) || 0;
+          this.alphaOffset = Number(ao) || 0;
+          return this;
+        },
+        Transform: makeMissingApiCtor('flash.geom.Transform', 'api'),
+      };
+      const flashFilters = {
+        BitmapFilter: function BitmapFilter() { return this; },
+        BlurFilter: function BlurFilter(blurX, blurY, quality) {
+          this.t = 'bl';
+          this.blurX = this.bx = blurX === undefined ? 4 : Number(blurX);
+          this.blurY = this.by = blurY === undefined ? 4 : Number(blurY);
+          this.quality = quality === undefined ? 1 : Number(quality);
+          return this;
+        },
+        GlowFilter: function GlowFilter(color, alpha, blurX, blurY, strength) {
+          this.t = 'gl';
+          this.color = color === undefined ? 0xff0000 : Number(color);
+          this.alpha = alpha === undefined ? 1 : Number(alpha);
+          this.c = rgbHex(this.color);
+          this.blurX = this.bx = blurX === undefined ? 6 : Number(blurX);
+          this.blurY = this.by = blurY === undefined ? 6 : Number(blurY);
+          this.strength = strength === undefined ? 2 : Number(strength);
+          return this;
+        },
+        DropShadowFilter: function DropShadowFilter(distance, angle, color, alpha, blurX, blurY, strength) {
+          this.t = 'ds';
+          this.distance = this.d = distance === undefined ? 4 : Number(distance);
+          this.angle = this.ang = angle === undefined ? 45 : Number(angle);
+          this.color = color === undefined ? 0x000000 : Number(color);
+          this.alpha = alpha === undefined ? 1 : Number(alpha);
+          this.c = rgbHex(this.color);
+          this.blurX = this.bx = blurX === undefined ? 4 : Number(blurX);
+          this.blurY = this.by = blurY === undefined ? 4 : Number(blurY);
+          this.strength = strength === undefined ? 1 : Number(strength);
+          return this;
+        },
+        ColorMatrixFilter: function ColorMatrixFilter(matrix) {
+          this.t = 'cm';
+          const arr = Array.isArray(matrix) && matrix.length >= 20
+            ? matrix.slice(0, 20)
+            : [1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 1, 0];
+          this.matrix = this.m = arr;
+          return this;
+        },
+        ConvolutionFilter: function ConvolutionFilter(matrixX, matrixY, matrix, divisor, bias, preserveAlpha, clamp, color, alpha) {
+          this.t = 'cv';
+          this.matrixX = this.mx = Math.max(1, Number(matrixX) || 3);
+          this.matrixY = this.my = Math.max(1, Number(matrixY) || 3);
+          this.matrix = this.m = Array.isArray(matrix) ? matrix.slice() : [0, 0, 0, 0, 1, 0, 0, 0, 0];
+          this.divisor = this.dv = divisor === undefined ? 1 : Number(divisor);
+          this.bias = this.bi = bias === undefined ? 0 : Number(bias);
+          this.preserveAlpha = this.pa = preserveAlpha === undefined ? true : Boolean(preserveAlpha);
+          this.clamp = clamp === undefined ? true : Boolean(clamp);
+          this.color = color === undefined ? 0 : Number(color);
+          this.alpha = alpha === undefined ? 0 : Number(alpha);
+          return this;
+        },
+        DisplacementMapFilter: function DisplacementMapFilter(mapBitmap, mapPoint, componentX, componentY, scaleX, scaleY, mode, color, alpha) {
+          this.t = 'dm';
+          this.mapBitmap = mapBitmap || null;
+          this.mapPoint = mapPoint || null;
+          this.componentX = this.cx = componentX === undefined ? 1 : componentX;
+          this.componentY = this.cy = componentY === undefined ? 2 : componentY;
+          this.scaleX = this.sx = scaleX === undefined ? 0 : Number(scaleX);
+          this.scaleY = this.sy = scaleY === undefined ? 0 : Number(scaleY);
+          this.mode = mode || 'wrap';
+          this.color = color === undefined ? 0 : Number(color);
+          this.alpha = alpha === undefined ? 0 : Number(alpha);
+          return this;
+        },
+        BevelFilter: makeMissingApiCtor('flash.filters.BevelFilter', 'api'),
+        GradientGlowFilter: makeMissingApiCtor('flash.filters.GradientGlowFilter', 'api'),
+        GradientBevelFilter: makeMissingApiCtor('flash.filters.GradientBevelFilter', 'api'),
+      };
       g.flash = {
         display: makeFlashPkgStub('flash.display', ['BitmapData'], 'api'),
-        geom: makeFlashPkgStub('flash.geom', ['Point', 'Rectangle', 'Matrix', 'ColorTransform', 'Transform'], 'api'),
-        filters: makeFlashPkgStub('flash.filters', [
-          'BlurFilter', 'GlowFilter', 'DropShadowFilter', 'BevelFilter',
-          'ColorMatrixFilter', 'ConvolutionFilter', 'DisplacementMapFilter',
-          'GradientGlowFilter', 'GradientBevelFilter', 'BitmapFilter',
-        ], 'api'),
+        geom: flashGeom,
+        filters: flashFilters,
         net: makeFlashPkgStub('flash.net', ['FileReference', 'FileReferenceList'], 'api'),
         text: makeFlashPkgStub('flash.text', ['TextRenderer'], 'api'),
         external: {

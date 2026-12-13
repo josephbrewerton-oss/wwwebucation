@@ -451,6 +451,36 @@
     }
   }
 
+  class AS3ConvolutionFilter {
+    constructor(matrixX, matrixY, matrix, divisor, bias, preserveAlpha, clamp, color, alpha) {
+      this.t = 'cv';
+      this.matrixX = this.mx = Math.max(1, Number(matrixX) || 3);
+      this.matrixY = this.my = Math.max(1, Number(matrixY) || 3);
+      this.matrix = this.m = Array.isArray(matrix) ? matrix.slice() : [0, 0, 0, 0, 1, 0, 0, 0, 0];
+      this.divisor = this.dv = divisor === undefined ? 1 : Number(divisor);
+      this.bias = this.bi = bias === undefined ? 0 : Number(bias);
+      this.preserveAlpha = this.pa = preserveAlpha === undefined ? true : Boolean(preserveAlpha);
+      this.clamp = clamp === undefined ? true : Boolean(clamp);
+      this.color = color === undefined ? 0 : Number(color);
+      this.alpha = alpha === undefined ? 0 : Number(alpha);
+    }
+  }
+
+  class AS3DisplacementMapFilter {
+    constructor(mapBitmap, mapPoint, componentX, componentY, scaleX, scaleY, mode, color, alpha) {
+      this.t = 'dm';
+      this.mapBitmap = mapBitmap || null;
+      this.mapPoint = mapPoint || null;
+      this.componentX = this.cx = componentX === undefined ? 1 : componentX;
+      this.componentY = this.cy = componentY === undefined ? 2 : componentY;
+      this.scaleX = this.sx = scaleX === undefined ? 0 : Number(scaleX);
+      this.scaleY = this.sy = scaleY === undefined ? 0 : Number(scaleY);
+      this.mode = mode || 'wrap';
+      this.color = color === undefined ? 0 : Number(color);
+      this.alpha = alpha === undefined ? 0 : Number(alpha);
+    }
+  }
+
   class AS3SoundTransform {
     constructor(vol, panning) {
       this.volume = vol === undefined ? 1 : Number(vol);
@@ -782,6 +812,8 @@
     AS3GlowFilter,
     AS3DropShadowFilter,
     AS3ColorMatrixFilter,
+    AS3ConvolutionFilter,
+    AS3DisplacementMapFilter,
     AS3SoundTransform,
     AS3SoundChannel,
     AS3Sound,

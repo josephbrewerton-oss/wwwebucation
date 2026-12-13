@@ -12,8 +12,8 @@ import type { SwfVideoStreamInfo } from "./swfVideoRescue";
 export const SWF_PARSER_SCHEMA_VERSION = 2;
 
 export interface SwfSurfaceFilter {
-  /** 'ds'=DropShadow, 'bl'=Blur, 'gl'=Glow, 'cm'=ColorMatrix */
-  t: 'ds' | 'bl' | 'gl' | 'cm';
+  /** 'ds'=DropShadow, 'bl'=Blur, 'gl'=Glow, 'cm'=ColorMatrix, 'cv'=Convolution, 'dm'=DisplacementMap, 'tb'=Turbulence */
+  t: 'ds' | 'bl' | 'gl' | 'cm' | 'cv' | 'dm' | 'tb';
   c?: string;
   bx?: number;
   by?: number;
@@ -21,6 +21,11 @@ export interface SwfSurfaceFilter {
   d?: number;
   s?: number;
   m?: number[];
+  mx?: number;
+  my?: number;
+  dv?: number;
+  bi?: number;
+  pa?: boolean;
 }
 
 export interface SwfGradientDef {
@@ -481,6 +486,7 @@ export interface SwfParsedStageContext {
   backgroundColor: string;
   shapes: SwfParsedShape[];
   rawShapes?: Map<number, SwfRawShapeDef>;
+  scalingGrids?: Map<number, [number, number, number, number]>;
   morphShapes: SwfMorphShape[];
   sprites: Map<number, SwfSpriteDefinition>;
   buttons: Map<number, SwfButtonDefinition>;

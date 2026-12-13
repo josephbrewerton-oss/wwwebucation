@@ -90,6 +90,13 @@
       this._alpha = 100;
       this._visible = true;
       this._blendMode = 'normal';
+      this._filters = [];
+      this._scriptModifiedFilters = false;
+      this._scale9Grid = (vm && vm.program && vm.program.s9 && vm.program.s9[charId] && S && typeof S.normalizeScale9Grid === 'function')
+        ? S.normalizeScale9Grid(vm.program.s9[charId])
+        : null;
+      this._s9Dirty = Boolean(this._scale9Grid);
+      this._s9LastKey = '';
       this.enabled = true;
       this.useHandCursor = true;
       this._rawMatrix = null;
@@ -683,14 +690,29 @@
       this._svgQueued = false;
       const dbgT0 = this._vm && this._vm._dbgActiveThisTick ? _nowMs() : 0;
       const mat = this.getLocalMatrix();
+      const s9 = this._scale9Grid;
+      const sx9 = (this._xscale || 100) / 100;
+      const sy9 = (this._yscale || 100) / 100;
+      const useS9 = Boolean(
+        s9 && S && typeof S.applyScale9ToSvgSubtree === 'function' &&
+        sx9 > 0 && sy9 > 0 && (Math.abs(sx9 - 1) > 1e-4 || Math.abs(sy9 - 1) > 1e-4)
+      );
       if (
+        this._s9Dirty ||
         mat[0] !== this._cm0 || mat[1] !== this._cm1 || mat[2] !== this._cm2 ||
         mat[3] !== this._cm3 || mat[4] !== this._cm4 || mat[5] !== this._cm5
       ) {
         this._cm0 = mat[0]; this._cm1 = mat[1]; this._cm2 = mat[2];
         this._cm3 = mat[3]; this._cm4 = mat[4]; this._cm5 = mat[5];
         let tStr;
-        if (mat[0] === 1 && mat[1] === 0 && mat[2] === 0 && mat[3] === 1) {
+        if (useS9) {
+          const rot = this._rotation || 0;
+          if (Math.abs(rot) > 1e-4) {
+            tStr = `translate(${fmtNum(this._x)} ${fmtNum(this._y)}) rotate(${fmtNum(rot)})`;
+          } else {
+            tStr = (this._x === 0 && this._y === 0) ? '' : `translate(${fmtNum(this._x)} ${fmtNum(this._y)})`;
+          }
+        } else if (mat[0] === 1 && mat[1] === 0 && mat[2] === 0 && mat[3] === 1) {
           tStr = (mat[4] === 0 && mat[5] === 0) ? '' : `translate(${fmtNum(mat[4])} ${fmtNum(mat[5])})`;
         } else {
           tStr = `matrix(${fmtNum(mat[0])} ${fmtNum(mat[1])} ${fmtNum(mat[2])} ${fmtNum(mat[3])} ${fmtNum(mat[4])} ${fmtNum(mat[5])})`;
@@ -700,6 +722,57 @@
           if (tStr) this.svgEl.setAttribute('transform', tStr);
           else if (typeof this.svgEl.removeAttribute === 'function') this.svgEl.removeAttribute('transform');
         }
+      }
+      if (useS9) {
+        const s9Key = `${s9.x},${s9.y},${s9.width},${s9.height}:${fmtNum(sx9)}:${fmtNum(sy9)}`;
+        if (this._s9Dirty || s9Key !== this._s9LastKey) {
+          this._s9LastKey = s9Key;
+          this._s9Dirty = false;
+          // Materialize any shared <use href="#swf-shape-..."> inside this 9-sliced clip
+          // so per-instance path remapping never mutates shared <defs> geometry.
+          if (this._vm && this._vm.defsEl) {
+            const expandUses = (node) => {
+              const kids = node && (node.childNodes || node.children);
+              if (!kids) return;
+              for (let i = 0; i < kids.length; i++) {
+                const ch = kids[i];
+                if (!ch) continue;
+                const tag = (ch.tagName || ch.nodeName || '').toLowerCase();
+                if (tag === 'use' && typeof ch.getAttribute === 'function') {
+                  const href = ch.getAttribute('href') || ch.getAttribute('xlink:href') || '';
+                  if (href.startsWith('#swf-shape-')) {
+                    const defId = href.slice(1);
+                    const defKids = this._vm.defsEl.childNodes || this._vm.defsEl.children || [];
+                    let defNode = null;
+                    for (let di = 0; di < defKids.length; di++) {
+                      if (defKids[di] && typeof defKids[di].getAttribute === 'function' && defKids[di].getAttribute('id') === defId) {
+                        defNode = defKids[di];
+                        break;
+                      }
+                    }
+                    if (defNode && typeof defNode.cloneNode === 'function') {
+                      const clone = defNode.cloneNode(true);
+                      if (typeof clone.removeAttribute === 'function') clone.removeAttribute('id');
+                      node.insertBefore(clone, ch);
+                      node.removeChild(ch);
+                    }
+                  }
+                } else if (tag === 'g') {
+                  expandUses(ch);
+                }
+              }
+            };
+            expandUses(this.svgEl);
+          }
+          const bb = this.getLocalBBox(0, true);
+          S.applyScale9ToSvgSubtree(this.svgEl, bb, s9, sx9, sy9);
+        }
+      } else if (this.svgEl._s9Applied && S && typeof S.applyScale9ToSvgSubtree === 'function') {
+        this._s9LastKey = '';
+        this._s9Dirty = false;
+        S.applyScale9ToSvgSubtree(this.svgEl, null, null, 1, 1);
+      } else {
+        this._s9Dirty = false;
       }
       const alphaClamped = this._alpha <= 0 ? 0 : (this._alpha >= 100 ? 1 : this._alpha / 100);
       if (alphaClamped !== this._lastAlphaNum) {
@@ -963,6 +1036,10 @@
       }
 
       if (childrenMutated) {
+        if (this._scale9Grid) {
+          this._s9Dirty = true;
+          this._markSvgDirty();
+        }
         this._markSubtreeDirty();
         this._reorderSvgChildren();
       }

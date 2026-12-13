@@ -44,6 +44,8 @@
     AS3GlowFilter,
     AS3DropShadowFilter,
     AS3ColorMatrixFilter,
+    AS3ConvolutionFilter,
+    AS3DisplacementMapFilter,
     AS3SoundTransform,
     AS3SoundChannel,
     AS3Sound,
@@ -351,6 +353,8 @@
       this._registerBuiltin('flash.filters.GlowFilter', function () { return new AS3GlowFilter(...arguments); }, {});
       this._registerBuiltin('flash.filters.DropShadowFilter', function () { return new AS3DropShadowFilter(...arguments); }, {});
       this._registerBuiltin('flash.filters.ColorMatrixFilter', function () { return new AS3ColorMatrixFilter(...arguments); }, {});
+      this._registerBuiltin('flash.filters.ConvolutionFilter', function () { return new AS3ConvolutionFilter(...arguments); }, {});
+      this._registerBuiltin('flash.filters.DisplacementMapFilter', function () { return new AS3DisplacementMapFilter(...arguments); }, {});
 
       // flash.media
       this._registerBuiltin('flash.media.Sound', function (req) {

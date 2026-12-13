@@ -946,6 +946,468 @@
     return primitives;
   }
 
+  /**
+   * Normalizes a 9-slice grid from either a Flash Rectangle `{ x, y, width, height }`
+   * or a compact `[x, y, w, h]` array into `[gx, gy, gw, gh]`, or null if invalid.
+   */
+  function normalizeScale9Grid(rect) {
+    if (!rect) return null;
+    if (Array.isArray(rect) && rect.length >= 4) {
+      const gw = Number(rect[2]) || 0;
+      const gh = Number(rect[3]) || 0;
+      if (gw <= 0 || gh <= 0) return null;
+      return { x: Number(rect[0]) || 0, y: Number(rect[1]) || 0, width: gw, height: gh };
+    }
+    if (typeof rect === 'object') {
+      const gw = Number(rect.width ?? rect.w) || 0;
+      const gh = Number(rect.height ?? rect.h) || 0;
+      if (gw <= 0 || gh <= 0) return null;
+      return { x: Number(rect.x) || 0, y: Number(rect.y) || 0, width: gw, height: gh };
+    }
+    return null;
+  }
+
+  /**
+   * Pure-math 9-slice SVG path remapper (`scale9Grid` / SWF Tag 78 DefineScalingGrid).
+   * Preserves crisp unstretched corner margins while stretching only the center band.
+   */
+  function remapSvgPathScale9(d, bbox, grid, sx, sy) {
+    if (!d || typeof d !== 'string') return d || '';
+    const g = normalizeScale9Grid(grid);
+    if (!g || !bbox) return d;
+    let bx, by, bw, bh;
+    if (Array.isArray(bbox) && bbox.length >= 4) {
+      bx = Number(bbox[0]) || 0;
+      by = Number(bbox[1]) || 0;
+      bw = Math.max(0.001, Number(bbox[2]) || 0);
+      bh = Math.max(0.001, Number(bbox[3]) || 0);
+    } else if (typeof bbox === 'object') {
+      bx = Number(bbox.x) || 0;
+      by = Number(bbox.y) || 0;
+      bw = Math.max(0.001, Number(bbox.w ?? bbox.width) || 0);
+      bh = Math.max(0.001, Number(bbox.h ?? bbox.height) || 0);
+    } else {
+      return d;
+    }
+    const scaleX = Math.abs(Number(sx));
+    const scaleY = Math.abs(Number(sy));
+    if (!Number.isFinite(scaleX) || !Number.isFinite(scaleY) || (Math.abs(scaleX - 1) < 1e-4 && Math.abs(scaleY - 1) < 1e-4)) {
+      return d;
+    }
+    const gx = g.x, gy = g.y, gw = g.width, gh = g.height;
+    const gx2 = gx + gw, gy2 = gy + gh;
+    const leftW = Math.max(0, gx - bx);
+    const rightW = Math.max(0, (bx + bw) - gx2);
+    const topH = Math.max(0, gy - by);
+    const botH = Math.max(0, (by + bh) - gy2);
+    const targetW = bw * scaleX;
+    const targetH = bh * scaleY;
+    const innerTargetW = targetW - leftW - rightW;
+    const innerTargetH = targetH - topH - botH;
+
+    const mapX = (x) => {
+      if (innerTargetW <= 0.001) return bx + (x - bx) * scaleX;
+      if (x <= gx) return x;
+      if (x >= gx2) return bx + targetW - ((bx + bw) - x);
+      return bx + leftW + ((x - gx) / gw) * innerTargetW;
+    };
+    const mapY = (y) => {
+      if (innerTargetH <= 0.001) return by + (y - by) * scaleY;
+      if (y <= gy) return y;
+      if (y >= gy2) return by + targetH - ((by + bh) - y);
+      return by + topH + ((y - gy) / gh) * innerTargetH;
+    };
+    const fmt = (v) => String(Math.round(v * 100) / 100);
+
+    const tokens = d.match(/[A-Za-z]|[-+]?(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?/g);
+    if (!tokens || tokens.length === 0) return d;
+    const out = [];
+    let i = 0;
+    let cmd = '';
+    while (i < tokens.length) {
+      const tk = tokens[i];
+      if (/^[A-Za-z]$/.test(tk)) {
+        cmd = tk;
+        out.push(cmd);
+        i++;
+        continue;
+      }
+      if (cmd === 'M' || cmd === 'L' || cmd === 'T') {
+        const x = Number(tokens[i++]);
+        const y = Number(tokens[i++]);
+        out.push(fmt(mapX(x)), fmt(mapY(y)));
+      } else if (cmd === 'H') {
+        out.push(fmt(mapX(Number(tokens[i++]))));
+      } else if (cmd === 'V') {
+        out.push(fmt(mapY(Number(tokens[i++]))));
+      } else if (cmd === 'Q' || cmd === 'S') {
+        const x1 = Number(tokens[i++]), y1 = Number(tokens[i++]);
+        const x2 = Number(tokens[i++]), y2 = Number(tokens[i++]);
+        out.push(fmt(mapX(x1)), fmt(mapY(y1)), fmt(mapX(x2)), fmt(mapY(y2)));
+      } else if (cmd === 'C') {
+        const x1 = Number(tokens[i++]), y1 = Number(tokens[i++]);
+        const x2 = Number(tokens[i++]), y2 = Number(tokens[i++]);
+        const x3 = Number(tokens[i++]), y3 = Number(tokens[i++]);
+        out.push(fmt(mapX(x1)), fmt(mapY(y1)), fmt(mapX(x2)), fmt(mapY(y2)), fmt(mapX(x3)), fmt(mapY(y3)));
+      } else {
+        out.push(tokens[i++]);
+      }
+    }
+    return out.join(' ');
+  }
+
+  /**
+   * Walks descendant SVG `<path>` elements under `rootEl` (compatible with both browser DOM
+   * and headless Node DOM trees) and remaps their `d` attributes with 9-slice scaling when
+   * `grid` is active and scale differs from (1, 1), or restores original `_s9OrigD` otherwise.
+   */
+  function applyScale9ToSvgSubtree(rootEl, bbox, grid, sx, sy) {
+    if (!rootEl) return false;
+    const g = normalizeScale9Grid(grid);
+    const active = Boolean(
+      g &&
+      Number.isFinite(sx) && Number.isFinite(sy) &&
+      sx > 0 && sy > 0 &&
+      (Math.abs(sx - 1) > 1e-4 || Math.abs(sy - 1) > 1e-4)
+    );
+    if (!active && !rootEl._s9Applied) return false;
+    const walk = (node) => {
+      if (!node) return;
+      const kids = node.childNodes || node.children;
+      if (!kids || kids.length === 0) return;
+      for (let i = 0; i < kids.length; i++) {
+        const ch = kids[i];
+        if (!ch) continue;
+        const tag = (ch.tagName || ch.nodeName || '').toLowerCase();
+        if (tag === 'path' && typeof ch.getAttribute === 'function' && typeof ch.setAttribute === 'function') {
+          if (ch._s9OrigD === undefined) {
+            ch._s9OrigD = ch.getAttribute('d') || '';
+          }
+          if (active) {
+            const nextD = remapSvgPathScale9(ch._s9OrigD, bbox, g, sx, sy);
+            if (nextD && nextD !== ch.getAttribute('d')) {
+              ch.setAttribute('d', nextD);
+            }
+          } else if (ch._s9OrigD && ch.getAttribute('d') !== ch._s9OrigD) {
+            ch.setAttribute('d', ch._s9OrigD);
+          }
+        } else if (tag === 'g') {
+          walk(ch);
+        }
+      }
+    };
+    walk(rootEl);
+    rootEl._s9Applied = active;
+    return active;
+  }
+
+  const _RTL_RE = /[\u0590-\u05FF\u0600-\u06FF\u0700-\u074F\u0750-\u077F\u08A0-\u08FF\uFB50-\uFDFF\uFE70-\uFEFF]/;
+
+  function hasRtlChars(str) {
+    return typeof str === 'string' && _RTL_RE.test(str);
+  }
+
+  function _decodeHtmlEntities(str) {
+    return String(str || '')
+      .replace(/&nbsp;/gi, '\u00A0')
+      .replace(/&amp;/gi, '&')
+      .replace(/&lt;/gi, '<')
+      .replace(/&gt;/gi, '>')
+      .replace(/&quot;/gi, '"')
+      .replace(/&#39;|&apos;/gi, "'")
+      .replace(/&#(\d+);/g, (_, n) => {
+        const cp = parseInt(n, 10);
+        return cp > 0 && cp <= 0x10ffff ? String.fromCodePoint(cp) : '';
+      });
+  }
+
+  function _sanitizeCssColor(raw) {
+    const s = String(raw || '').trim();
+    if (/^#(?:[0-9a-f]{3}|[0-9a-f]{6})$/i.test(s)) return s;
+    if (/^[a-z]{3,20}$/i.test(s)) return s;
+    return null;
+  }
+
+  function _extractHtmlAttr(attrStr, attrName) {
+    const re = new RegExp(`\\b${attrName}\\s*=\\s*(?:"([^"]*)"|'([^']*)'|([^\\s>]+))`, 'i');
+    const m = re.exec(attrStr || '');
+    return m ? (m[1] ?? m[2] ?? m[3] ?? '') : '';
+  }
+
+  /**
+   * Parses classic Flash `htmlText` into structured styled lines & runs
+   * without touching `innerHTML` (100% XSS-safe allowlisted tag parser).
+   */
+  function parseFlashHtmlToLines(html, baseAlign) {
+    const src = String(html == null ? '' : html);
+    const lines = [{ align: baseAlign || 'left', dir: null, runs: [] }];
+    const stack = [];
+    const curStyle = () => {
+      const out = { bold: false, italic: false, underline: false, color: null, size: null, face: null, link: false };
+      for (let i = 0; i < stack.length; i++) {
+        const st = stack[i];
+        if (st.bold) out.bold = true;
+        if (st.italic) out.italic = true;
+        if (st.underline) out.underline = true;
+        if (st.color) out.color = st.color;
+        if (st.size) out.size = st.size;
+        if (st.face) out.face = st.face;
+        if (st.link) out.link = true;
+      }
+      return out;
+    };
+    const pushNewLine = (align, dir) => {
+      const prev = lines[lines.length - 1];
+      if (prev.runs.length === 0 && lines.length === 1) {
+        if (align) prev.align = align;
+        if (dir) prev.dir = dir;
+      } else {
+        lines.push({ align: align || baseAlign || 'left', dir: dir || null, runs: [] });
+      }
+    };
+
+    const plainParts = [];
+    const tagRe = /<(\/?)([a-z0-9]+)\b([^>]*)>|([^<]+)/gi;
+    let match;
+    let skipContentTag = null;
+    while ((match = tagRe.exec(src)) !== null) {
+      if (match[4] !== undefined) {
+        if (skipContentTag) continue;
+        const text = _decodeHtmlEntities(match[4]);
+        if (text.length > 0) {
+          const splitLines = text.split(/\r\n|\r|\n/);
+          for (let li = 0; li < splitLines.length; li++) {
+            if (li > 0) {
+              pushNewLine(lines[lines.length - 1].align, lines[lines.length - 1].dir);
+              plainParts.push('\n');
+            }
+            const seg = splitLines[li];
+            if (seg.length > 0) {
+              lines[lines.length - 1].runs.push({ text: seg, style: curStyle() });
+              plainParts.push(seg);
+            }
+          }
+        }
+        continue;
+      }
+      const isClose = match[1] === '/';
+      const tag = (match[2] || '').toLowerCase();
+      const attrs = match[3] || '';
+      if (tag === 'script' || tag === 'style') {
+        if (!isClose) skipContentTag = tag;
+        else if (skipContentTag === tag) skipContentTag = null;
+        continue;
+      }
+      if (skipContentTag) continue;
+      if (tag === 'br') {
+        pushNewLine(lines[lines.length - 1].align, lines[lines.length - 1].dir);
+        plainParts.push('\n');
+      } else if (tag === 'p' || tag === 'li') {
+        if (!isClose) {
+          const al = _extractHtmlAttr(attrs, 'align').toLowerCase();
+          const dir = _extractHtmlAttr(attrs, 'dir').toLowerCase();
+          const validAl = (al === 'left' || al === 'center' || al === 'right') ? al : (baseAlign || 'left');
+          const validDir = (dir === 'rtl' || dir === 'ltr') ? dir : null;
+          if (lines[lines.length - 1].runs.length > 0) {
+            pushNewLine(validAl, validDir);
+            plainParts.push('\n');
+          } else {
+            lines[lines.length - 1].align = validAl;
+            if (validDir) lines[lines.length - 1].dir = validDir;
+          }
+          if (tag === 'li') {
+            lines[lines.length - 1].runs.push({ text: '• ', style: curStyle() });
+            plainParts.push('• ');
+          }
+        } else if (lines[lines.length - 1].runs.length > 0) {
+          // End of paragraph: defer newline until next content starts
+        }
+      } else if (!isClose) {
+        if (tag === 'b' || tag === 'strong') stack.push({ tag, bold: true });
+        else if (tag === 'i' || tag === 'em') stack.push({ tag, italic: true });
+        else if (tag === 'u') stack.push({ tag, underline: true });
+        else if (tag === 'a') stack.push({ tag, underline: true, color: '#38bdf8', link: true });
+        else if (tag === 'font' || tag === 'span') {
+          const col = _sanitizeCssColor(_extractHtmlAttr(attrs, 'color'));
+          const szRaw = parseFloat(_extractHtmlAttr(attrs, 'size'));
+          const size = Number.isFinite(szRaw) && szRaw >= 4 && szRaw <= 144 ? szRaw : null;
+          const faceRaw = _extractHtmlAttr(attrs, 'face').replace(/[^a-zA-Z0-9 ,_-]/g, '').trim();
+          stack.push({ tag, color: col, size, face: faceRaw || null });
+        }
+      } else {
+        for (let si = stack.length - 1; si >= 0; si--) {
+          if (stack[si].tag === tag || (tag === 'b' && stack[si].tag === 'strong') || (tag === 'i' && stack[si].tag === 'em')) {
+            stack.splice(si, 1);
+            break;
+          }
+        }
+      }
+    }
+
+    const plainText = plainParts.join('');
+    const isRtl = lines.some((l) => l.dir === 'rtl') || _RTL_RE.test(plainText);
+    return { lines, plainText, isRtl };
+  }
+
+  /**
+   * Renders Flash `htmlText` into pure W3C SVG `<tspan>` children on `textEl`
+   * with bold/italic/underline/color/size/face/align and automatic RTL/BiDi support.
+   */
+  function renderFlashHtmlToSvgText(doc, textEl, html, opts) {
+    if (!doc || !textEl) return { plainText: '', lineCount: 0, isRtl: false };
+    const o = opts || {};
+    const bx = Number(o.bx) || 0;
+    const by = Number(o.by) || 0;
+    const bw = Math.max(20, Number(o.bw) || 120);
+    const baseSize = Math.max(8, Number(o.fontSize) || 14);
+    const baseAlign = String(o.align || 'left').toLowerCase();
+    const lineH = Math.max(12, baseSize * 1.22);
+    const parsed = parseFlashHtmlToLines(html, baseAlign);
+
+    while (textEl.firstChild) textEl.removeChild(textEl.firstChild);
+    textEl.textContent = '';
+
+    if (parsed.isRtl) {
+      textEl.setAttribute('direction', 'rtl');
+      textEl.setAttribute('unicode-bidi', 'plaintext');
+    } else if (o.direction) {
+      textEl.setAttribute('direction', String(o.direction));
+      textEl.setAttribute('unicode-bidi', 'plaintext');
+    } else {
+      textEl.removeAttribute('direction');
+      textEl.removeAttribute('unicode-bidi');
+    }
+    if (o.writingMode) {
+      textEl.setAttribute('writing-mode', String(o.writingMode));
+    } else {
+      textEl.removeAttribute('writing-mode');
+    }
+
+    const fmt = (v) => String(Math.round(v * 100) / 100);
+    const lines = parsed.lines;
+    for (let li = 0; li < lines.length; li++) {
+      const line = lines[li];
+      const al = line.align || baseAlign;
+      const anchor = al === 'right' ? 'end' : al === 'center' ? 'middle' : 'start';
+      const lx = al === 'right' ? bx + bw - 4 : al === 'center' ? bx + bw / 2 : bx + 4;
+      const ly = by + baseSize + 2 + li * lineH;
+
+      const runs = line.runs.length > 0 ? line.runs : [{ text: '\u00A0', style: {} }];
+      for (let ri = 0; ri < runs.length; ri++) {
+        const run = runs[ri];
+        const ts = doc.createElementNS(SVG_NS, 'tspan');
+        if (ri === 0) {
+          ts.setAttribute('x', fmt(lx));
+          ts.setAttribute('y', fmt(ly));
+          ts.setAttribute('text-anchor', anchor);
+        }
+        const st = run.style || {};
+        if (st.bold) ts.setAttribute('font-weight', '700');
+        if (st.italic) ts.setAttribute('font-style', 'italic');
+        if (st.underline) ts.setAttribute('text-decoration', 'underline');
+        if (st.color) ts.setAttribute('fill', st.color);
+        if (st.size) ts.setAttribute('font-size', String(st.size));
+        if (st.face) ts.setAttribute('font-family', st.face);
+        ts.textContent = run.text;
+        textEl.appendChild(ts);
+      }
+    }
+    return { plainText: parsed.plainText, lineCount: lines.length, isRtl: parsed.isRtl };
+  }
+
+  /**
+   * Appends a single Flash/Lumina surface filter (`bl`, `ds`, `gl`, `cm`, `cv`, `dm`, `tb`)
+   * as pure W3C SVG filter primitives onto `flEl` and returns the next result name.
+   */
+  function appendSurfaceFilterToSvgFilter(doc, flEl, f, prevRes, stepState, fmtFn) {
+    if (!doc || !flEl || !f) return prevRes;
+    const fmt = fmtFn || ((v) => String(Math.round((Number(v) || 0) * 1000) / 1000));
+    const nextRes = () => `fx_${++stepState.i}`;
+    const channelLetter = (ch, fallback) => {
+      if (ch === 1 || ch === 'r' || ch === 'R') return 'R';
+      if (ch === 2 || ch === 'g' || ch === 'G') return 'G';
+      if (ch === 4 || ch === 'b' || ch === 'B') return 'B';
+      if (ch === 8 || ch === 'a' || ch === 'A') return 'A';
+      return fallback;
+    };
+
+    if (f.t === 'cv') {
+      const mx = Math.max(1, Math.min(7, Number(f.mx ?? f.matrixX) || 3));
+      const my = Math.max(1, Math.min(7, Number(f.my ?? f.matrixY) || 3));
+      const rawMat = Array.isArray(f.m) ? f.m : (Array.isArray(f.matrix) ? f.matrix : null);
+      const kernel = rawMat && rawMat.length >= mx * my
+        ? rawMat.slice(0, mx * my)
+        : [0, 0, 0, 0, 1, 0, 0, 0, 0].slice(0, mx * my);
+      const fe = doc.createElementNS(SVG_NS, 'feConvolveMatrix');
+      fe.setAttribute('in', prevRes);
+      fe.setAttribute('order', `${mx} ${my}`);
+      fe.setAttribute('kernelMatrix', kernel.map(fmt).join(' '));
+      const div = Number(f.dv ?? f.divisor);
+      if (Number.isFinite(div) && Math.abs(div) > 1e-6) fe.setAttribute('divisor', fmt(div));
+      const bias = Number(f.bi ?? f.bias);
+      if (Number.isFinite(bias) && Math.abs(bias) > 1e-6) fe.setAttribute('bias', fmt(bias / 255));
+      fe.setAttribute('preserveAlpha', (f.pa ?? f.preserveAlpha) === false ? 'false' : 'true');
+      const res = nextRes();
+      fe.setAttribute('result', res);
+      flEl.appendChild(fe);
+      return res;
+    }
+
+    if (f.t === 'tb') {
+      const turb = doc.createElementNS(SVG_NS, 'feTurbulence');
+      turb.setAttribute('type', f.fractal === false ? 'turbulence' : 'fractalNoise');
+      const bfX = Number(f.bfx ?? f.baseFrequency ?? 0.04) || 0.04;
+      const bfY = Number(f.bfy ?? bfX) || bfX;
+      turb.setAttribute('baseFrequency', `${fmt(bfX)} ${fmt(bfY)}`);
+      turb.setAttribute('numOctaves', String(Math.max(1, Math.min(8, Number(f.oct ?? f.numOctaves) || 2))));
+      if (f.seed !== undefined) turb.setAttribute('seed', String(Number(f.seed) | 0));
+      const tRes = nextRes();
+      turb.setAttribute('result', tRes);
+      flEl.appendChild(turb);
+      const scale = Number(f.scale ?? f.s ?? 0);
+      if (Math.abs(scale) > 1e-3) {
+        const disp = doc.createElementNS(SVG_NS, 'feDisplacementMap');
+        disp.setAttribute('in', prevRes);
+        disp.setAttribute('in2', tRes);
+        disp.setAttribute('scale', fmt(scale));
+        disp.setAttribute('xChannelSelector', channelLetter(f.cx ?? f.componentX, 'R'));
+        disp.setAttribute('yChannelSelector', channelLetter(f.cy ?? f.componentY, 'G'));
+        const dRes = nextRes();
+        disp.setAttribute('result', dRes);
+        flEl.appendChild(disp);
+        return dRes;
+      }
+      return tRes;
+    }
+
+    if (f.t === 'dm') {
+      const turb = doc.createElementNS(SVG_NS, 'feTurbulence');
+      turb.setAttribute('type', 'fractalNoise');
+      const bf = Number(f.bf ?? f.baseFrequency ?? 0.03) || 0.03;
+      turb.setAttribute('baseFrequency', fmt(bf));
+      turb.setAttribute('numOctaves', String(Math.max(1, Math.min(6, Number(f.oct) || 2))));
+      const mapRes = nextRes();
+      turb.setAttribute('result', mapRes);
+      flEl.appendChild(turb);
+
+      const disp = doc.createElementNS(SVG_NS, 'feDisplacementMap');
+      disp.setAttribute('in', prevRes);
+      disp.setAttribute('in2', mapRes);
+      const sx = Number(f.sx ?? f.scaleX ?? 0) || 0;
+      const sy = Number(f.sy ?? f.scaleY ?? 0) || 0;
+      const mag = Math.max(Math.abs(sx), Math.abs(sy)) || 12;
+      disp.setAttribute('scale', fmt(mag));
+      disp.setAttribute('xChannelSelector', channelLetter(f.cx ?? f.componentX, 'R'));
+      disp.setAttribute('yChannelSelector', channelLetter(f.cy ?? f.componentY, 'G'));
+      const dRes = nextRes();
+      disp.setAttribute('result', dRes);
+      flEl.appendChild(disp);
+      return dRes;
+    }
+
+    return prevRes;
+  }
+
   const shared = {
     SVG_NS,
     nowMs,
@@ -977,6 +1439,13 @@
     interpolateMorphPath,
     interpolateMorphColor,
     expandStaticTextShape,
+    normalizeScale9Grid,
+    remapSvgPathScale9,
+    applyScale9ToSvgSubtree,
+    hasRtlChars,
+    parseFlashHtmlToLines,
+    renderFlashHtmlToSvgText,
+    appendSurfaceFilterToSvgFilter,
   };
 
   global.__AST_SWF_SHARED__ = shared;

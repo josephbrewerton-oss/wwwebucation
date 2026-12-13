@@ -603,11 +603,25 @@ export function parseSwfFilterList(reader: BitReader, tagEndOffset: number): Swf
       // GradientGlowFilter / GradientBevelFilter
       const numColors = reader.readUI8();
       reader.readBytes(numColors * 5 + 19);
-    } else if (filterId === 5) {
-      // ConvolutionFilter
+    } else if (filterId === 5 && reader.offset + 2 <= tagEndOffset) {
+      // ConvolutionFilter: MatrixX(1)+MatrixY(1)+Divisor(f32)+Bias(f32)+Matrix(mx*my*f32)+DefaultColor(RGBA)+Flags(1)
       const mx = reader.readUI8();
       const my = reader.readUI8();
-      reader.readBytes(8 + mx * my * 4 + 5);
+      const needed = 8 + mx * my * 4 + 5;
+      if (reader.offset + needed <= tagEndOffset) {
+        const dv = readF32();
+        const bi = readF32();
+        const m: number[] = [];
+        for (let k = 0; k < mx * my; k++) m.push(readF32());
+        const c = reader.readRGBA(true);
+        const flags = reader.readUI8();
+        const pa = (flags & 0x01) !== 0;
+        if (mx >= 1 && mx <= 7 && my >= 1 && my <= 7) {
+          filters.push({ t: 'cv', mx, my, dv, bi, m, c, pa });
+        }
+      } else {
+        break;
+      }
     } else if (filterId === 6 && reader.offset + 80 <= tagEndOffset) {
       // ColorMatrixFilter: 20 float32 values
       const m: number[] = [];

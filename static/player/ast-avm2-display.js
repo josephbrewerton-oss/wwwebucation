@@ -9,6 +9,7 @@
 (function (global) {
   "use strict";
 
+  const SWF_SHARED = global.__AST_SWF_SHARED__ || (typeof window !== "undefined" ? window.__AST_SWF_SHARED__ : null) || {};
   const NS = global.__AST_AVM2__ || {};
   const {
     SVG_NS,
@@ -54,6 +55,9 @@
       this._visible = true;
       this._blendMode = 'normal';
       this._filters = [];
+      this._scale9Grid = null;
+      this._s9Dirty = false;
+      this._s9LastKey = '';
       this._colorTransform = new AS3ColorTransform();
       this._matrix = new AS3Matrix();
       this._localBBox = { x: 0, y: 0, w: 0, h: 0 };
@@ -268,6 +272,18 @@
       this._fxDirty = true;
       this._markSubtreeDirty();
       this._syncSvgFx();
+    }
+    get scale9Grid() {
+      const g = this._scale9Grid;
+      return g ? new AS3Rectangle(g.x, g.y, g.width, g.height) : null;
+    }
+    set scale9Grid(v) {
+      this._scale9Grid = (SWF_SHARED && typeof SWF_SHARED.normalizeScale9Grid === 'function')
+        ? SWF_SHARED.normalizeScale9Grid(v)
+        : null;
+      this._s9Dirty = true;
+      this._transformDirty = true;
+      this._markSubtreeDirty();
     }
     get mask() { return this._mask; }
     set mask(maskObj) {
@@ -501,11 +517,34 @@
       this._maskDirty = false;
     }
 
+    _syncScale9(el) {
+      if (!el || !SWF_SHARED || typeof SWF_SHARED.applyScale9ToSvgSubtree !== 'function') return;
+      const g = this._scale9Grid;
+      const sx = this._scaleX;
+      const sy = this._scaleY;
+      const active = Boolean(g && sx > 0 && sy > 0 && (Math.abs(sx - 1) > 1e-4 || Math.abs(sy - 1) > 1e-4));
+      if (active) {
+        const key = `${g.x},${g.y},${g.width},${g.height}:${fmtN(sx)}:${fmtN(sy)}`;
+        if (this._s9Dirty || key !== this._s9LastKey) {
+          this._s9LastKey = key;
+          this._s9Dirty = false;
+          SWF_SHARED.applyScale9ToSvgSubtree(el, this._computeBounds(), g, sx, sy);
+        }
+      } else if (el._s9Applied) {
+        this._s9LastKey = '';
+        this._s9Dirty = false;
+        SWF_SHARED.applyScale9ToSvgSubtree(el, null, null, 1, 1);
+      } else {
+        this._s9Dirty = false;
+      }
+    }
+
     _syncSvg(doc) {
       if (
         this._svgEl &&
         !this._subtreeDirty &&
         !this._transformDirty &&
+        !this._s9Dirty &&
         !this._blendDirty &&
         !this._fxDirty &&
         !this._maskDirty &&
@@ -516,11 +555,18 @@
       const el = this._ensureSvg(doc);
       if (!el) return;
       const wasDirty = this._transformDirty;
-      if (this._transformDirty) {
+      const useS9 = Boolean(
+        this._scale9Grid &&
+        this._scaleX > 0 && this._scaleY > 0 &&
+        (Math.abs(this._scaleX - 1) > 1e-4 || Math.abs(this._scaleY - 1) > 1e-4)
+      );
+      if (this._transformDirty || this._s9Dirty) {
         let tStr = '';
         if (this._x !== 0 || this._y !== 0) tStr = `translate(${fmtN(this._x)} ${fmtN(this._y)})`;
         if (this._rotation !== 0) tStr = tStr ? `${tStr} rotate(${fmtN(this._rotation)})` : `rotate(${fmtN(this._rotation)})`;
-        if (this._scaleX !== 1 || this._scaleY !== 1) tStr = tStr ? `${tStr} scale(${fmtN(this._scaleX)} ${fmtN(this._scaleY)})` : `scale(${fmtN(this._scaleX)} ${fmtN(this._scaleY)})`;
+        if (!useS9 && (this._scaleX !== 1 || this._scaleY !== 1)) {
+          tStr = tStr ? `${tStr} scale(${fmtN(this._scaleX)} ${fmtN(this._scaleY)})` : `scale(${fmtN(this._scaleX)} ${fmtN(this._scaleY)})`;
+        }
         if (tStr !== this._lastTransformStr) {
           if (tStr) el.setAttribute('transform', tStr);
           else el.removeAttribute('transform');
@@ -568,6 +614,7 @@
         }
         this._transformDirty = false;
       }
+      if (!this._children) this._syncScale9(el);
       if (this._blendDirty && this._vm && typeof this._vm._applyBlendMode === 'function') {
         this._vm._applyBlendMode(el, this._blendMode);
         this._blendDirty = false;
@@ -751,6 +798,7 @@
           svgEl.appendChild(ch._svgEl);
         }
       }
+      if (svgEl) this._syncScale9(svgEl);
       this._subtreeDirty = false;
     }
   }
@@ -990,7 +1038,13 @@
   class AS3TextField extends AS3DisplayObject {
     constructor(vm, def) {
       super(vm);
-      this._text = (def && def.t) || '';
+      this._isHtml = Boolean(def && def.html);
+      this._htmlText = this._isHtml ? String((def && def.t) || '') : '';
+      if (this._isHtml && SWF_SHARED && typeof SWF_SHARED.parseFlashHtmlToLines === 'function') {
+        this._text = SWF_SHARED.parseFlashHtmlToLines(this._htmlText, 'left').plainText;
+      } else {
+        this._text = (def && def.t) || '';
+      }
       this._type = def && def.ed ? 'input' : 'dynamic';
       this._width = (def && def.w) || 200;
       this._height = (def && def.h) || 28;
@@ -1025,7 +1079,9 @@
     set text(v) {
       let next = v === null || v === undefined ? '' : String(v);
       if (this._maxChars > 0 && next.length > this._maxChars) next = next.slice(0, this._maxChars);
-      if (next !== this._text) {
+      if (next !== this._text || this._isHtml) {
+        this._isHtml = false;
+        this._htmlText = '';
         this._text = next;
         this._markTextDirty();
       }
@@ -1044,15 +1100,26 @@
     set selectable(v) { this._selectable = Boolean(v); }
     get restrict() { return this._restrict !== undefined ? this._restrict : null; }
     set restrict(v) { this._restrict = v === null || v === undefined ? null : String(v); }
-    get htmlText() { return this._text; }
+    get htmlText() { return this._isHtml ? this._htmlText : this._text; }
     set htmlText(v) {
-      let clean = String(v ?? '');
-      let prev;
-      do {
-        prev = clean;
-        clean = clean.replace(/<[^>]*>/g, '');
-      } while (clean !== prev);
-      this.text = clean.replace(/[<>]/g, '');
+      const raw = String(v ?? '');
+      this._htmlText = raw;
+      this._isHtml = true;
+      let clean;
+      if (SWF_SHARED && typeof SWF_SHARED.parseFlashHtmlToLines === 'function') {
+        clean = SWF_SHARED.parseFlashHtmlToLines(raw, this._align || 'left').plainText;
+      } else {
+        clean = raw;
+        let prev;
+        do {
+          prev = clean;
+          clean = clean.replace(/<[^>]*>/g, '');
+        } while (clean !== prev);
+        clean = clean.replace(/[<>]/g, '');
+      }
+      if (this._maxChars > 0 && clean.length > this._maxChars) clean = clean.slice(0, this._maxChars);
+      this._text = clean;
+      this._markTextDirty();
     }
     get type() { return this._type; }
     set type(v) { const next = v === 'input' ? 'input' : 'dynamic'; if (this._type !== next) { this._type = next; this._markTextDirty(); } }
@@ -1214,7 +1281,22 @@
         }
 
         while (this._textEl.firstChild) this._textEl.removeChild(this._textEl.firstChild);
-        if (shouldWrap && doc) {
+        if (!this._displayAsPassword && this._isHtml && doc && SWF_SHARED && typeof SWF_SHARED.renderFlashHtmlToSvgText === 'function') {
+          SWF_SHARED.renderFlashHtmlToSvgText(doc, this._textEl, this._htmlText, {
+            bx,
+            by,
+            bw,
+            fontSize: this._fontSize,
+            align: this._align,
+          });
+        } else if (shouldWrap && doc) {
+          if (SWF_SHARED && typeof SWF_SHARED.hasRtlChars === 'function' && SWF_SHARED.hasRtlChars(shown)) {
+            this._textEl.setAttribute('direction', 'rtl');
+            this._textEl.setAttribute('unicode-bidi', 'plaintext');
+          } else {
+            this._textEl.removeAttribute('direction');
+            this._textEl.removeAttribute('unicode-bidi');
+          }
           const rawParas = shown.split(/\r\n|\r|\n/);
           const lines = [];
           for (let p = 0; p < rawParas.length; p++) {
@@ -1243,6 +1325,13 @@
             this._textEl.appendChild(tsp);
           }
         } else {
+          if (SWF_SHARED && typeof SWF_SHARED.hasRtlChars === 'function' && SWF_SHARED.hasRtlChars(shown)) {
+            this._textEl.setAttribute('direction', 'rtl');
+            this._textEl.setAttribute('unicode-bidi', 'plaintext');
+          } else {
+            this._textEl.removeAttribute('direction');
+            this._textEl.removeAttribute('unicode-bidi');
+          }
           const ty = by + Math.min(bh - 2, Math.max(this._fontSize * 0.88, bh * 0.72));
           this._textEl.setAttribute('y', fmtN(ty));
           this._textEl.textContent = shown;

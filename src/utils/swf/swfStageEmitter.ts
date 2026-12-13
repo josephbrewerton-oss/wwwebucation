@@ -65,6 +65,7 @@ export async function emitSwfStageAndAst(
     backgroundColor,
     shapes,
     rawShapes = new Map(),
+    scalingGrids = new Map(),
     morphShapes,
     sprites,
     buttons,
@@ -2129,6 +2130,13 @@ export async function emitSwfStageAndAst(
       }
       if (Object.keys(vmFontGlyphs).length > 0) {
         vmProgram.fg = vmFontGlyphs;
+      }
+      if (scalingGrids.size > 0) {
+        const vmScale9: Record<number, [number, number, number, number]> = {};
+        scalingGrids.forEach((grid, cid) => {
+          vmScale9[cid] = grid;
+        });
+        vmProgram.s9 = vmScale9;
       }
       if (documentClass) vmProgram.dc = documentClass;
       if (Object.keys(symbolClassMap).length > 0) vmProgram.sym = symbolClassMap;

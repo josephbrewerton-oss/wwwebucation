@@ -876,13 +876,222 @@ async function testEverydayAs3ApisAndMultiFrame(sandbox: any) {
   console.log('   ✓ SharedObject, ByteArray, Vector.<int>, & Multi-Frame addFrameScript verified');
 }
 
+// ---------------------------------------------------------------------------
+// TEST 5: Zero-Bloat Flash Parity — 9-Slice, SVG Filters, Rich htmlText/RTL, 2-Bone IK
+// ---------------------------------------------------------------------------
+function buildDefineScalingGridTag(charId: number, x: number, y: number, w: number, h: number): Uint8Array {
+  const bw = new SwfBitWriter();
+  bw.writeUI16(charId);
+  bw.writeRect(x, x + w, y, y + h);
+  return makeSwfTag(78, bw.toUint8Array());
+}
+
+function buildPlaceObject3WithConvolutionTag(depth: number, charId: number, x: number, y: number, name: string): Uint8Array {
+  const bw = new SwfBitWriter();
+  // Flags1: HasMatrix (0x04) | HasCharacter (0x02) | HasName (0x20) = 0x26
+  // Flags2: HasFilterList (0x01)
+  bw.writeUI8(0x26);
+  bw.writeUI8(0x01);
+  bw.writeUI16(depth);
+  bw.writeUI16(charId);
+  bw.writeMatrix(x, y);
+  // Name (null-terminated)
+  bw.writeBytes(new TextEncoder().encode(name));
+  bw.writeUI8(0);
+
+  // FilterList: count=1, filterId=5 (ConvolutionFilter)
+  const kernel = [0, -1, 0, -1, 5, -1, 0, -1, 0];
+  const flBuf = new ArrayBuffer(1 + 1 + 1 + 1 + 4 + 4 + 9 * 4 + 4 + 1);
+  const flView = new DataView(flBuf);
+  let p = 0;
+  flView.setUint8(p++, 1); // count
+  flView.setUint8(p++, 5); // ConvolutionFilter
+  flView.setUint8(p++, 3); // matrixX
+  flView.setUint8(p++, 3); // matrixY
+  flView.setFloat32(p, 1.0, true); p += 4;
+  flView.setFloat32(p, 0.0, true); p += 4;
+  for (let i = 0; i < 9; i++) {
+    flView.setFloat32(p, kernel[i], true); p += 4;
+  }
+  flView.setUint8(p++, 0); flView.setUint8(p++, 0); flView.setUint8(p++, 0); flView.setUint8(p++, 255);
+  flView.setUint8(p++, 0x03); // clamp + preserveAlpha
+  bw.writeBytes(new Uint8Array(flBuf));
+  return makeSwfTag(70, bw.toUint8Array());
+}
+
+async function testZeroBloatFlashParityUpgrades(sandbox: any) {
+  console.log('5. Testing 9-Slice Scaling, SVG Filter Parity, Rich htmlText+RTL, & Analytical 2-Bone IK...');
+
+  // 5a. Binary SWF Tag 78 (DefineScalingGrid) + Tag 70 (PlaceObject3 ConvolutionFilter)
+  const swf = assembleFwsSwf(10, 480, 320, 24, 1, [
+    makeSwfTag(69, buildFileAttributesTag(true)),
+    buildRectShapeTag(1, 0, 0, 100, 60, 0x38, 0xbd, 0xf8),
+    buildDefineScalingGridTag(1, 10, 10, 80, 40),
+    buildPlaceObject3WithConvolutionTag(1, 1, 20, 30, 'panel9'),
+    makeSwfTag(1, new Uint8Array(0)),
+  ]);
+  const res = await transpileSwfToAst(swf, 'parity-upgrades-lab');
+  assert.equal(res.success, true, `Tag 78/70 transpile failed: ${res.error}`);
+
+  // Decode VM program and verify Tag 78 s9 & ConvolutionFilter cv serialized cleanly
+  const b64 = extractSwfVmB64(res.astSource);
+  const prog = sandbox.__AST_SWF_SHARED__.decodeSwfVmProgramSync(b64);
+  assert.deepEqual(Array.from(prog.s9?.[1] || []), [10, 10, 80, 40], 'Tag 78 DefineScalingGrid must serialize into vmProgram.s9[1]');
+  const f1Entry = prog.fr?.[0]?.[0];
+  assert.ok(f1Entry?.fl && f1Entry.fl[0]?.t === 'cv', 'PlaceObject3 ConvolutionFilter must decode as t="cv"');
+  assert.equal(f1Entry.fl[0].mx, 3);
+  assert.equal(f1Entry.fl[0].my, 3);
+  assert.deepEqual(Array.from(f1Entry.fl[0].m || []), [0, -1, 0, -1, 5, -1, 0, -1, 0]);
+
+  // Mount in AVM2 & verify 9-slice remapping + Convolution/Displacement/Turbulence SVG filter nodes
+  const doc2 = new MockSvgDoc();
+  const stageSvg2 = doc2.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  const container2 = doc2.createElementNS('http://www.w3.org/2000/svg', 'g');
+  stageSvg2.appendChild(container2);
+  const rt2 = new sandbox.ASTAVM2Runtime(b64, { doc: doc2, stageSvg: stageSvg2, container: container2 });
+  rt2.mount(container2, stageSvg2);
+
+  const panel9 = rt2.rootDoc.getChildByName('panel9');
+  assert.ok(panel9, 'Expected panel9 display object on AVM2 rootDoc');
+  assert.ok(panel9.scale9Grid && panel9.scale9Grid.width === 80, 'panel9 must auto-inherit scale9Grid from Tag 78');
+
+  // Scale 3x horizontally, 2x vertically: total width 100 -> 300, left/right 10px corners preserved!
+  const origD = panel9._svgEl.querySelectorAll('path')[0].getAttribute('d');
+  panel9.scaleX = 3;
+  panel9.scaleY = 2;
+  rt2.stage._syncSvg(doc2);
+  const remappedD = panel9._svgEl.querySelectorAll('path')[0].getAttribute('d');
+  assert.notEqual(remappedD, origD, '9-slice scaled path must be remapped');
+  assert.ok(remappedD.includes('300') && remappedD.includes('120'), `Expected remapped bounds (300, 120) in d="${remappedD}"`);
+  assert.ok(!(panel9._svgEl.getAttribute('transform') || '').includes('scale('), '9-slice element must NOT apply naive SVG stretch scale()');
+
+  // Verify corner coordinate invariance on rounded-corner path (10px corner stays at x=10, right corner shifts to 290..300)
+  const cornerD = sandbox.__AST_SWF_SHARED__.remapSvgPathScale9(
+    'M 10 0 L 90 0 Q 100 0 100 10 L 100 50 Q 100 60 90 60 L 10 60 Q 0 60 0 50 L 0 10 Q 0 0 10 0 Z',
+    { x: 0, y: 0, w: 100, h: 60 },
+    { x: 10, y: 10, width: 80, height: 40 },
+    3,
+    2
+  );
+  assert.ok(cornerD.startsWith('M 10 0 L 290 0 Q 300 0 300 10'), `Expected crisp 10px corners at 3x scale, got: ${cornerD}`);
+
+  // Verify AVM2 SVG filter primitives: ConvolutionFilter (from Tag 70), DisplacementMapFilter, and Turbulence
+  assert.ok(stageSvg2.querySelectorAll('feConvolveMatrix').length >= 1, 'Expected <feConvolveMatrix> in AVM2 <defs>');
+  const dmCls = rt2._resolveClass('flash.filters.DisplacementMapFilter');
+  const cvCls = rt2._resolveClass('flash.filters.ConvolutionFilter');
+  const dmFilter = rt2._instantiateClass(dmCls, [null, null, 1, 2, 18, 12]);
+  const cvFilter = rt2._instantiateClass(cvCls, [3, 3, [0, -1, 0, -1, 5, -1, 0, -1, 0], 1, 0]);
+  panel9.filters = [cvFilter, dmFilter, { t: 'tb', bfx: 0.05, oct: 3, scale: 8 }];
+  rt2.stage._syncSvg(doc2);
+  assert.ok(stageSvg2.querySelectorAll('feDisplacementMap').length >= 1, 'Expected <feDisplacementMap> in AVM2 <defs>');
+  assert.ok(stageSvg2.querySelectorAll('feTurbulence').length >= 1, 'Expected <feTurbulence> in AVM2 <defs>');
+
+  // 5b. Safe Rich htmlText + RTL + XSS Stripping in AVM2 TextField
+  const tfCls = rt2._resolveClass('flash.text.TextField');
+  const tf2 = rt2._instantiateClass(tfCls, []);
+  tf2.width = 240;
+  tf2.height = 80;
+  tf2.htmlText = '<p align="center"><b>Hello</b> <font color="#38bdf8" size="18"><i>World</i></font><script>alert(1)</script></p><br><p dir="rtl">مرحبا</p>';
+  rt2.rootDoc.addChild(tf2);
+  rt2.stage._syncSvg(doc2);
+  assert.ok(!tf2.text.includes('alert(1)'), 'XSS <script> inner text must be stripped from plain text');
+  assert.ok(tf2.text.includes('Hello') && tf2.text.includes('World') && tf2.text.includes('مرحبا'), 'Plain text must preserve safe content');
+  const tspans2 = tf2._textEl.querySelectorAll('tspan');
+  assert.ok(tspans2.length >= 3, `Expected rich <tspan> runs in AVM2 TextField, got ${tspans2.length}`);
+  assert.ok(tspans2.some((t: any) => t.getAttribute('font-weight') === '700'), 'Expected bold <tspan>');
+  assert.ok(tspans2.some((t: any) => t.getAttribute('font-style') === 'italic' && t.getAttribute('fill') === '#38bdf8'), 'Expected italic colored <tspan>');
+  assert.equal(tf2._textEl.getAttribute('direction'), 'rtl', 'Expected RTL direction attribute for Arabic text');
+  assert.equal(tf2._textEl.getAttribute('unicode-bidi'), 'plaintext', 'Expected unicode-bidi="plaintext" for RTL text');
+  rt2.destroy();
+
+  // 5c. AVM1 flash.filters, scale9Grid, and rich htmlText + RTL
+  const doc1 = new MockSvgDoc();
+  const stageSvg1 = doc1.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  const container1 = doc1.createElementNS('http://www.w3.org/2000/svg', 'g');
+  stageSvg1.appendChild(container1);
+  const avm1Prog = {
+    v: 2, swfVer: 8, w: 400, h: 300, fps: 24, bg: '#0f172a', fc: 1,
+    sh: { 1: { bb: [0, 0, 100, 60], p: [['M 10 0 L 90 0 L 100 10 L 100 50 L 90 60 L 10 60 L 0 50 L 0 10 Z', '#38bdf8', 'none', 0]] } },
+    sp: { 2: { fc: 1, l: [], fr: [[{ d: 1, c: 1 }]], ac: [] } },
+    s9: { 2: [10, 10, 80, 40] },
+    bt: {},
+    et: { 3: { x: 10, y: 10, w: 200, h: 60, t: '<b>Score:</b> <font color="#facc15">42</font>', col: '#ffffff', fs: 14, al: 0, html: 1 } },
+    bc: [],
+    fr: [[{ d: 1, c: 2, n: 'btn9' }, { d: 2, c: 3, n: 'hudTxt' }]],
+    ac: [],
+  };
+  const avm1 = new sandbox.ASTAVM1Runtime(avm1Prog, { doc: doc1, stageSvg: stageSvg1, container: container1 });
+  avm1.mount(container1, stageSvg1);
+  const btn9 = avm1.rootClip.getChildByName('btn9');
+  assert.ok(btn9 && btn9._scale9Grid, 'AVM1 MovieClip must auto-seed _scale9Grid from program.s9');
+  avm1._setClipProp(btn9, '_xscale', 300);
+  avm1._setClipProp(btn9, '_yscale', 200);
+  btn9.commitSvg();
+  const btn9Path = btn9.svgEl.querySelectorAll('path')[0].getAttribute('d');
+  assert.ok(btn9Path.includes('L 290 0 L 300 10'), `Expected AVM1 9-slice remapped path, got: ${btn9Path}`);
+
+  // AVM1 flash.filters.ConvolutionFilter + DisplacementMapFilter via _setClipProp('filters', ...)
+  const avm1Conv = new avm1._global.flash.filters.ConvolutionFilter(3, 3, [0, -1, 0, -1, 5, -1, 0, -1, 0], 1, 0);
+  const avm1Disp = new avm1._global.flash.filters.DisplacementMapFilter(null, null, 1, 2, 14, 14);
+  avm1._setClipProp(btn9, 'filters', [avm1Conv, avm1Disp]);
+  assert.ok(stageSvg1.querySelectorAll('feConvolveMatrix').length >= 1, 'Expected AVM1 <feConvolveMatrix>');
+  assert.ok(stageSvg1.querySelectorAll('feDisplacementMap').length >= 1, 'Expected AVM1 <feDisplacementMap>');
+
+  // AVM1 rich htmlText + RTL
+  const hudTxt = avm1.rootClip.getChildByName('hudTxt');
+  assert.ok(hudTxt, 'Expected AVM1 TextField hudTxt');
+  assert.equal(hudTxt.text, 'Score: 42', 'AVM1 initial htmlText must expose clean plain .text');
+  const avm1Spans = hudTxt.textEl.querySelectorAll('tspan');
+  assert.ok(avm1Spans.some((t: any) => t.getAttribute('font-weight') === '700'), 'Expected AVM1 bold <tspan>');
+  assert.ok(avm1Spans.some((t: any) => t.getAttribute('fill') === '#facc15'), 'Expected AVM1 colored <tspan>');
+  hudTxt.text = 'שלום';
+  assert.equal(hudTxt.textEl.getAttribute('direction'), 'rtl', 'AVM1 plain Hebrew text must auto-enable RTL direction');
+  avm1.destroy();
+
+  // 5d. Analytical 2-Bone IK + scale9Path in Native AST Expression Engine (ast-expr.js)
+  const exprSrc = fs.readFileSync(path.resolve('static/player/ast-expr.js'), 'utf8');
+  const exprSandbox: any = { Math, Number, String, Boolean, Array, Object, Set, Map, JSON, RegExp, isFinite, isNaN, parseInt, parseFloat };
+  exprSandbox.globalThis = exprSandbox;
+  exprSandbox.window = exprSandbox;
+  vm.runInNewContext(exprSrc, exprSandbox, { filename: 'static/player/ast-expr.js' });
+  const { AstMath, compileAstFn } = exprSandbox;
+
+  // Triangle check: origin (0,0), target (100,0), l1=60, l2=80 -> 3-4-5 right triangle!
+  // 60^2 + 80^2 = 100^2 -> joint must lie at (36, 48) for bend=+1 and (36, -48) for bend=-1
+  const fnJx = compileAstFn('(ik2x 0 0 100 0 60 80 1)');
+  const fnJy = compileAstFn('(ik2y 0 0 100 0 60 80 1)');
+  const fnJyNeg = compileAstFn('(ik2y 0 0 100 0 60 80 -1)');
+  const fnEx = compileAstFn('(ik2endX 0 0 100 0 60 80 1)');
+  const fnEy = compileAstFn('(ik2endY 0 0 100 0 60 80 1)');
+  const fnS9 = compileAstFn('(scale9-path "M 10 0 L 90 0 L 100 10 Z" 0 0 100 60 10 10 80 40 3 2)');
+  const jx = fnJx(0, {}, {}, exprSandbox.Math);
+  const jy = fnJy(0, {}, {}, exprSandbox.Math);
+  const jyNeg = fnJyNeg(0, {}, {}, exprSandbox.Math);
+  const ex = fnEx(0, {}, {}, exprSandbox.Math);
+  const ey = fnEy(0, {}, {}, exprSandbox.Math);
+  assert.ok(Math.abs(jx - 36) < 0.05 && Math.abs(jy - 48) < 0.05, `Expected 3-4-5 IK elbow at (36, 48), got (${jx}, ${jy})`);
+  assert.ok(Math.abs(jyNeg + 48) < 0.05, `Expected bend=-1 elbow y=-48, got ${jyNeg}`);
+  assert.ok(Math.abs(ex - 100) < 0.05 && Math.abs(ey) < 0.05, `Expected end-effector at (100, 0), got (${ex}, ${ey})`);
+  assert.ok(Math.abs(Math.hypot(jx, jy) - 60) < 0.05, 'Upper bone length l1 must be preserved');
+  assert.ok(Math.abs(Math.hypot(ex - jx, ey - jy) - 80) < 0.05, 'Lower bone length l2 must be preserved');
+
+  // Unreachable target clamping: target (500, 0) with l1=60, l2=80 -> clamped to ~140
+  const reachX = AstMath.ik2endX(0, 0, 500, 0, 60, 80, 1);
+  assert.ok(reachX > 139.9 && reachX <= 140.01, `Expected unreachable IK clamped to ~140, got ${reachX}`);
+  const s9Str = fnS9(0, {}, {}, exprSandbox.Math);
+  assert.equal(s9Str, 'M 10 0 L 290 0 L 300 10 Z', `Expected AST scale9-path output, got: ${s9Str}`);
+
+  console.log('   ✓ 9-Slice Scaling, SVG Filter Parity (Convolution/Displacement/Turbulence), Rich htmlText+RTL, & 2-Bone IK verified');
+}
+
 async function main() {
   const sandbox = loadVmRuntime();
   await testZwsLzmaRoundTrip(sandbox);
   await testVectorFontsAndStaticText(sandbox);
   await testSvgClipPathMasks(sandbox);
   await testEverydayAs3ApisAndMultiFrame(sandbox);
-  console.log('\n✅ All 4 Legacy & Modern Flash Gap Tests Passed!');
+  await testZeroBloatFlashParityUpgrades(sandbox);
+  console.log('\n✅ All 5 Legacy & Modern Flash Gap Tests Passed!');
 }
 
 main().catch((err) => {

@@ -160,8 +160,9 @@ export async function transpileSwfToAst(
     const frameCount = reader.readUI16();
 
     let backgroundColor = '#0f172a';
-    const shapes: { id: string; charId: number; svg: string; primitives?: SwfShapePrimitive[]; bbox: { x: number; y: number; w: number; h: number } }[] = [];
+    const shapes: { id: string; charId: number; svg: string; primitives?: SwfShapePrimitive[]; staticText?: any; bbox: { x: number; y: number; w: number; h: number } }[] = [];
     const rawShapes = new Map<number, SwfRawShapeDef>();
+    const scalingGrids = new Map<number, [number, number, number, number]>();
     const useLazyShapes =
       options?.lazyShapes === true ||
       (options?.lazyShapes !== false && (payload.length > 64 * 1024 || (frameCount > 1 && payload.length > 32 * 1024)));
@@ -764,6 +765,24 @@ export async function transpileSwfToAst(
           }
         }
         skippedTagIdSet.add(tagType);
+      } else if (tagType === 78) {
+        // DefineScalingGrid (Tag 78): 9-slice inner scaling rectangle for crisp vector UI scaling
+        try {
+          if (reader.offset + 2 <= nextTagOffset) {
+            const targetCharId = reader.readUI16();
+            const splitter = reader.readRect();
+            if (splitter.width > 0 && splitter.height > 0) {
+              scalingGrids.set(targetCharId, [
+                Number(splitter.xMin.toFixed(2)),
+                Number(splitter.yMin.toFixed(2)),
+                Number(splitter.width.toFixed(2)),
+                Number(splitter.height.toFixed(2)),
+              ]);
+            }
+          }
+        } catch {
+          bucketErrors.assets++;
+        }
       } else {
         skippedTagIdSet.add(tagType);
       }
@@ -786,6 +805,7 @@ export async function transpileSwfToAst(
       backgroundColor,
       shapes,
       rawShapes,
+      scalingGrids,
       morphShapes,
       sprites,
       buttons,
