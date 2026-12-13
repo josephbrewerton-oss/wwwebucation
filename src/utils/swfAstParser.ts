@@ -733,7 +733,7 @@ export async function transpileSwfToAst(
       } else if (tagType === 11 || tagType === 33) {
         // DefineText (11), DefineText2 (33): static vector text rendered via DefineFont2/3 Bézier paths
         try {
-          const staticTextShape = parseDefineTextTag(reader, tagType, nextTagOffset, vectorFonts);
+          const staticTextShape = parseDefineTextTag(reader, tagType, nextTagOffset, vectorFonts, useLazyShapes);
           if (staticTextShape) {
             shapes.push(staticTextShape);
             staticTextCount++;

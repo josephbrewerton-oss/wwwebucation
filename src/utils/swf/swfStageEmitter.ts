@@ -27,6 +27,7 @@ import {
 } from "./swfIntentLifter";
 import type {
   Avm1LiftedStatement,
+  SwfActionRecord,
   SwfButtonCondAction,
   SwfButtonRecord,
   SwfCentrifugeReport,
@@ -1919,7 +1920,8 @@ export async function emitSwfStageAndAst(
         return out;
       };
 
-      const vmShapes: Record<number, { p?: SwfShapePrimitive[]; svg?: string; bb: number[] }> = {};
+      const vmShapes: Record<number, { p?: SwfShapePrimitive[]; tx?: any; svg?: string; bb: number[] }> = {};
+      const usedFontGlyphs = new Map<number, Set<number>>();
       for (const s of shapes) {
         if (!editTexts.has(s.charId)) {
           const bb = [
@@ -1928,13 +1930,52 @@ export async function emitSwfStageAndAst(
             Number(formatNum(s.bbox.w)),
             Number(formatNum(s.bbox.h)),
           ];
-          if (s.primitives) {
+          if (s.staticText && s.staticText.r && s.staticText.r.length > 0) {
+            vmShapes[s.charId] = { tx: s.staticText, bb };
+            for (const run of s.staticText.r) {
+              const fontId = run[0];
+              const pairs = run[5];
+              let glyphSet = usedFontGlyphs.get(fontId);
+              if (!glyphSet) {
+                glyphSet = new Set<number>();
+                usedFontGlyphs.set(fontId, glyphSet);
+              }
+              for (let pi = 0; pi + 1 < pairs.length; pi += 2) {
+                const gIdx = pairs[pi];
+                if (gIdx >= 0) glyphSet.add(gIdx);
+              }
+            }
+          } else if (s.primitives) {
             vmShapes[s.charId] = { p: s.primitives, bb };
           } else {
             vmShapes[s.charId] = { svg: s.svg, bb };
           }
         }
       }
+      const vmFontGlyphs: Record<number, Record<number, string>> = {};
+      const fmtGlyphCoord = (v: number): string => String(Math.round(v * 10) / 10);
+      usedFontGlyphs.forEach((glyphIndices, fontId) => {
+        const fontDef = vectorFonts.get(fontId);
+        if (!fontDef) return;
+        const gMap: Record<number, string> = {};
+        glyphIndices.forEach((gIdx) => {
+          const cmds = fontDef.glyphs[gIdx];
+          if (!cmds || cmds.length === 0) return;
+          let d = '';
+          for (let ci = 0; ci < cmds.length; ci++) {
+            const cmd = cmds[ci];
+            if (cmd[0] === 'M' || cmd[0] === 'L') {
+              d += (d ? ' ' : '') + `${cmd[0]} ${fmtGlyphCoord(cmd[1])} ${fmtGlyphCoord(cmd[2])}`;
+            } else if (cmd[0] === 'Q') {
+              d += (d ? ' ' : '') + `Q ${fmtGlyphCoord(cmd[1])} ${fmtGlyphCoord(cmd[2])} ${fmtGlyphCoord(cmd[3])} ${fmtGlyphCoord(cmd[4])}`;
+            }
+          }
+          if (d) gMap[gIdx] = d;
+        });
+        if (Object.keys(gMap).length > 0) {
+          vmFontGlyphs[fontId] = gMap;
+        }
+      });
       const vmMorphs: Record<number, any> = {};
       for (const m of morphShapes) {
         vmMorphs[m.shapeId] = {
@@ -2086,6 +2127,9 @@ export async function emitSwfStageAndAst(
         });
         if (Object.keys(vmRawShapes).length > 0) vmProgram.rsh = vmRawShapes;
       }
+      if (Object.keys(vmFontGlyphs).length > 0) {
+        vmProgram.fg = vmFontGlyphs;
+      }
       if (documentClass) vmProgram.dc = documentClass;
       if (Object.keys(symbolClassMap).length > 0) vmProgram.sym = symbolClassMap;
       if (abcBlocks.length > 0) vmProgram.abc = abcBlocks;
@@ -2177,7 +2221,8 @@ ${keyframesAst}
       if (ed.text) inspectCorpus.push(ed.text);
       if (ed.varName) inspectCorpus.push(ed.varName);
     }
-    for (const ab of actionBlocks) {
+    const inspectActionRecord = (ab: SwfActionRecord | undefined) => {
+      if (!ab) return;
       if (ab.gotoLabels) {
         for (const gl of ab.gotoLabels) inspectCorpus.push(gl);
       }
@@ -2190,7 +2235,34 @@ ${keyframesAst}
       if (ab.referencedProps) {
         for (const prop of ab.referencedProps) inspectCorpus.push(prop);
       }
+      if (ab.unliftedReasons) {
+        for (const reason of ab.unliftedReasons) inspectCorpus.push(reason);
+      }
+    };
+    const bcB64Seen = new Set<string>();
+    const collectBcB64 = (b64: string | undefined) => {
+      if (b64 && bcB64Seen.size < 256) bcB64Seen.add(b64);
+    };
+    for (const ab of actionBlocks) {
+      inspectActionRecord(ab);
+      collectBcB64(ab.rawBytecodeB64);
     }
+    sprites.forEach((sp) => {
+      for (const ab of sp.actions || []) {
+        inspectActionRecord(ab);
+        collectBcB64(ab.rawBytecodeB64);
+      }
+    });
+    buttons.forEach((btn) => {
+      for (const ba of btn.actions || []) {
+        inspectActionRecord(ba.actionRecord);
+        collectBcB64(ba.actionRecord?.rawBytecodeB64);
+      }
+    });
+    for (const ia of initActions) {
+      collectBcB64(ia.b64);
+    }
+
     for (const sample of inspectCorpus) {
       for (const pat of EXT_DEP_PATTERNS) {
         if (pat.re.test(sample)) extDepSet.add(pat.label);
@@ -2198,6 +2270,47 @@ ${keyframesAst}
       for (const pat of SPONSOR_PATTERNS) {
         if (pat.re.test(sample)) sponsorSet.add(pat.label);
       }
+    }
+
+    // Scan AVM1 bytecode constant-pool / literal strings for high-signal external hooks
+    // (avoiding generic words like "Loader" that match local preloader clips).
+    const AVM1_BC_EXT_PATTERNS: Array<{ re: RegExp; label: string }> = [
+      { re: /\bloadMovie(?:Num)?\b|\bMovieClipLoader\b/i, label: 'loadMovie' },
+      { re: /\bURLLoader\b/i, label: 'Loader/URLLoader' },
+      { re: /\bExternalInterface\b/i, label: 'ExternalInterface' },
+      { re: /\bnavigateToURL\b|\bgetURL\b/i, label: 'getURL/navigateToURL' },
+      { re: /\bXMLSocket\b|\bNetConnection\b/i, label: 'NetworkSocket' },
+      { re: /[A-Za-z0-9_./-]+\.swf\b/i, label: 'external-swf' },
+    ];
+    if (typeof atob === 'function') {
+      bcB64Seen.forEach((b64) => {
+        try {
+          const bin = atob(b64);
+          let cur = '';
+          const flushRun = () => {
+            if (cur.length >= 6) {
+              for (const pat of AVM1_BC_EXT_PATTERNS) {
+                if (pat.re.test(cur)) extDepSet.add(pat.label);
+              }
+              for (const pat of SPONSOR_PATTERNS) {
+                if (pat.re.test(cur)) sponsorSet.add(pat.label);
+              }
+            }
+            cur = '';
+          };
+          for (let i = 0; i < bin.length; i++) {
+            const c = bin.charCodeAt(i);
+            if (c >= 32 && c <= 126) {
+              cur += bin[i];
+            } else if (cur.length > 0) {
+              flushRun();
+            }
+          }
+          if (cur.length > 0) flushRun();
+        } catch {
+          // Ignore malformed base64 snippets
+        }
+      });
     }
 
     const externalDependencyHits = Array.from(extDepSet);

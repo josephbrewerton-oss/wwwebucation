@@ -723,8 +723,16 @@ export function parseDefineTextTag(
   reader: BitReader,
   tagType: number,
   tagEndOffset: number,
-  fonts: Map<number, SwfVectorFontDef>
-): { id: string; charId: number; svg: string; primitives?: SwfShapePrimitive[]; bbox: { x: number; y: number; w: number; h: number } } | null {
+  fonts: Map<number, SwfVectorFontDef>,
+  skipEagerPaths = false
+): {
+  id: string;
+  charId: number;
+  svg: string;
+  primitives?: SwfShapePrimitive[];
+  staticText?: { m?: number[]; r: [number, string, number, number, number, number[]][]; alt?: string };
+  bbox: { x: number; y: number; w: number; h: number };
+} | null {
   if (reader.offset + 2 > tagEndOffset) return null;
   const charId = reader.readUI16();
   const bounds = reader.readRect();
@@ -743,6 +751,8 @@ export function parseDefineTextTag(
 
   const pathsByColor = new Map<string, string[]>();
   const extractedChars: string[] = [];
+  const compactRuns: [number, string, number, number, number, number[]][] = [];
+  let hasAnyVectorGlyph = false;
   let recordGuard = 0;
 
   const xformPt = (lx: number, ly: number): [number, number] => [
@@ -750,6 +760,8 @@ export function parseDefineTextTag(
     textMatrix.rotateSkew0 * lx + textMatrix.scaleY * ly + textMatrix.transY,
   ];
   const fmtPx = (v: number): string => (Math.round(v * 100) / 100).toString();
+  const round2 = (v: number): number => Math.round(v * 100) / 100;
+  const round5 = (v: number): number => Math.round(v * 100000) / 100000;
 
   while (reader.offset < tagEndOffset && recordGuard++ < 2048) {
     reader.syncBits();
@@ -782,6 +794,10 @@ export function parseDefineTextTag(
     const glyphCount = reader.readUI8();
     const font = fonts.get(currentFontId);
     const scale = font && font.emScale > 0 ? currentTextHeight / font.emScale : 1 / 1024;
+    const runStartX = cursorX;
+    const runStartY = cursorY;
+    const runPairs: number[] = [];
+    let runHasGlyphOutline = false;
 
     for (let g = 0; g < glyphCount && reader.offset < tagEndOffset; g++) {
       const glyphIdx = reader.readUBits(glyphBits);
@@ -794,54 +810,100 @@ export function parseDefineTextTag(
         }
         const cmds = font.glyphs[glyphIdx];
         if (cmds && cmds.length > 0) {
-          let bucket = pathsByColor.get(currentColor);
-          if (!bucket) {
-            bucket = [];
-            pathsByColor.set(currentColor, bucket);
-          }
-          let dParts = '';
-          for (let ci = 0; ci < cmds.length; ci++) {
-            const cmd = cmds[ci];
-            if (cmd[0] === 'M' || cmd[0] === 'L') {
-              const [wx, wy] = xformPt(cursorX + cmd[1] * scale, cursorY + cmd[2] * scale);
-              dParts += (dParts ? ' ' : '') + `${cmd[0]} ${fmtPx(wx)} ${fmtPx(wy)}`;
-            } else if (cmd[0] === 'Q') {
-              const [wcx, wcy] = xformPt(cursorX + cmd[1] * scale, cursorY + cmd[2] * scale);
-              const [wax, way] = xformPt(cursorX + cmd[3] * scale, cursorY + cmd[4] * scale);
-              dParts += (dParts ? ' ' : '') + `Q ${fmtPx(wcx)} ${fmtPx(wcy)} ${fmtPx(wax)} ${fmtPx(way)}`;
+          hasAnyVectorGlyph = true;
+          runHasGlyphOutline = true;
+          runPairs.push(glyphIdx, round2(advPx));
+          if (!skipEagerPaths) {
+            let bucket = pathsByColor.get(currentColor);
+            if (!bucket) {
+              bucket = [];
+              pathsByColor.set(currentColor, bucket);
+            }
+            let dParts = '';
+            for (let ci = 0; ci < cmds.length; ci++) {
+              const cmd = cmds[ci];
+              if (cmd[0] === 'M' || cmd[0] === 'L') {
+                const [wx, wy] = xformPt(cursorX + cmd[1] * scale, cursorY + cmd[2] * scale);
+                dParts += (dParts ? ' ' : '') + `${cmd[0]} ${fmtPx(wx)} ${fmtPx(wy)}`;
+              } else if (cmd[0] === 'Q') {
+                const [wcx, wcy] = xformPt(cursorX + cmd[1] * scale, cursorY + cmd[2] * scale);
+                const [wax, way] = xformPt(cursorX + cmd[3] * scale, cursorY + cmd[4] * scale);
+                dParts += (dParts ? ' ' : '') + `Q ${fmtPx(wcx)} ${fmtPx(wcy)} ${fmtPx(wax)} ${fmtPx(way)}`;
+              }
+            }
+            if (dParts) {
+              bucket.push(`${dParts} Z`);
             }
           }
-          if (dParts) {
-            bucket.push(`${dParts} Z`);
-          }
+        } else {
+          // Empty glyph (e.g. space) — preserve advance in runPairs using sentinel -1
+          runPairs.push(-1, round2(advPx));
         }
       }
       cursorX += advPx;
     }
+    if (font && runHasGlyphOutline && runPairs.length > 0) {
+      compactRuns.push([
+        currentFontId,
+        currentColor,
+        round5(scale),
+        round2(runStartX),
+        round2(runStartY),
+        runPairs,
+      ]);
+    }
     reader.syncBits();
   }
 
-  const primitives: SwfShapePrimitive[] = [];
-  const pathEls: string[] = [];
-  pathsByColor.forEach((parts, color) => {
-    const d = parts.join(' ');
-    if (d) {
-      primitives.push([d, color, 'none', 0]);
-      pathEls.push(`<path d="${d}" fill="${color}" fill-rule="evenodd" stroke="none" />`);
-    }
-  });
-
   const plainText = extractedChars.join('').trim();
-  const ariaAttr = plainText
-    ? ` role="img" aria-label="${plainText.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;')}"`
-    : '';
+  const isIdentityMatrix =
+    Math.abs(textMatrix.scaleX - 1) < 1e-4 &&
+    Math.abs(textMatrix.rotateSkew0) < 1e-4 &&
+    Math.abs(textMatrix.rotateSkew1) < 1e-4 &&
+    Math.abs(textMatrix.scaleY - 1) < 1e-4 &&
+    Math.abs(textMatrix.transX) < 1e-2 &&
+    Math.abs(textMatrix.transY) < 1e-2;
+  const staticTextDef =
+    hasAnyVectorGlyph && compactRuns.length > 0
+      ? {
+          ...(isIdentityMatrix
+            ? {}
+            : {
+                m: [
+                  round5(textMatrix.scaleX),
+                  round5(textMatrix.rotateSkew0),
+                  round5(textMatrix.rotateSkew1),
+                  round5(textMatrix.scaleY),
+                  round2(textMatrix.transX),
+                  round2(textMatrix.transY),
+                ],
+              }),
+          r: compactRuns,
+          ...(plainText ? { alt: plainText.slice(0, 120) } : {}),
+        }
+      : undefined;
 
-  if (primitives.length > 0) {
+  if (hasAnyVectorGlyph) {
+    const primitives: SwfShapePrimitive[] = [];
+    const pathEls: string[] = [];
+    if (!skipEagerPaths) {
+      pathsByColor.forEach((parts, color) => {
+        const d = parts.join(' ');
+        if (d) {
+          primitives.push([d, color, 'none', 0]);
+          pathEls.push(`<path d="${d}" fill="${color}" fill-rule="evenodd" stroke="none" />`);
+        }
+      });
+    }
+    const ariaAttr = plainText
+      ? ` role="img" aria-label="${plainText.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;')}"`
+      : '';
     return {
       id: `swf-statictext-${charId}`,
       charId,
-      svg: `<g id="swf-statictext-${charId}"${ariaAttr}>${pathEls.join('')}</g>`,
-      primitives,
+      svg: pathEls.length > 0 ? `<g id="swf-statictext-${charId}"${ariaAttr}>${pathEls.join('')}</g>` : '',
+      ...(primitives.length > 0 ? { primitives } : {}),
+      ...(staticTextDef ? { staticText: staticTextDef } : {}),
       bbox: { x: bounds.xMin, y: bounds.yMin, w: bounds.width, h: bounds.height },
     };
   }

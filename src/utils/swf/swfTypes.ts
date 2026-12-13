@@ -444,11 +444,27 @@ export interface SwfIndexedTranspileResult {
   transpileResult?: SwfTranspileResult;
 }
 
+export type SwfStaticTextRun = [
+  fontId: number,
+  color: string,
+  scale: number,
+  x: number,
+  y: number,
+  glyphPairs: number[]
+];
+
+export interface SwfStaticTextDef {
+  m?: number[];
+  r: SwfStaticTextRun[];
+  alt?: string;
+}
+
 export interface SwfParsedShape {
   id: string;
   charId: number;
   svg: string;
   primitives?: SwfShapePrimitive[];
+  staticText?: SwfStaticTextDef;
   bbox: { x: number; y: number; w: number; h: number };
 }
 

@@ -285,8 +285,13 @@
     }
 
     _resolveShapeDef(charId) {
-      if (this.program.sh && this.program.sh[charId]) {
-        return this.program.sh[charId];
+      const existing = this.program.sh && this.program.sh[charId];
+      if (existing) {
+        if (existing.tx && !existing.p && SWF_SHARED && typeof SWF_SHARED.expandStaticTextShape === 'function') {
+          existing.p = SWF_SHARED.expandStaticTextShape(existing.tx, this.program.fg);
+          delete existing.tx;
+        }
+        return existing;
       }
       const raw = this.program.rsh && this.program.rsh[charId];
       if (!raw) return null;

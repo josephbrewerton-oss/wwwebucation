@@ -864,6 +864,88 @@
     return `rgba(${r}, ${g}, ${b}, ${Math.round(a * 1000) / 1000})`;
   }
 
+  /**
+   * Lazily expands a deduplicated DefineText staticText descriptor (`sh.tx`)
+   * using the shared per-font glyph table (`program.fg`) into standard SVG
+   * path primitives `[d, color, 'none', 0]`.
+   */
+  function expandStaticTextShape(tx, fgTable) {
+    if (!tx || !Array.isArray(tx.r) || !fgTable) return [];
+    const m = Array.isArray(tx.m) && tx.m.length === 6 ? tx.m : null;
+    const a = m ? m[0] : 1;
+    const b = m ? m[1] : 0;
+    const c = m ? m[2] : 0;
+    const d = m ? m[3] : 1;
+    const tx0 = m ? m[4] : 0;
+    const ty0 = m ? m[5] : 0;
+    const fmtPx = (v) => String(Math.round(v * 100) / 100);
+    const byColor = new Map();
+
+    for (let ri = 0; ri < tx.r.length; ri++) {
+      const run = tx.r[ri];
+      if (!Array.isArray(run) || run.length < 6) continue;
+      const fontId = run[0];
+      const color = run[1] || '#ffffff';
+      const scale = Number(run[2]) || 0.015625;
+      let cx = Number(run[3]) || 0;
+      const cy = Number(run[4]) || 0;
+      const pairs = run[5];
+      const fontGlyphs = fgTable[fontId] || fgTable[String(fontId)];
+      if (!fontGlyphs || !Array.isArray(pairs)) continue;
+
+      let bucket = byColor.get(color);
+      for (let pi = 0; pi + 1 < pairs.length; pi += 2) {
+        const gIdx = pairs[pi];
+        const adv = Number(pairs[pi + 1]) || 0;
+        if (gIdx >= 0) {
+          const gPath = fontGlyphs[gIdx] || fontGlyphs[String(gIdx)];
+          if (typeof gPath === 'string' && gPath.length > 0) {
+            const tokens = gPath.split(' ');
+            let parts = '';
+            let ti = 0;
+            while (ti < tokens.length) {
+              const cmd = tokens[ti++];
+              if (cmd === 'M' || cmd === 'L') {
+                const lx = cx + Number(tokens[ti++]) * scale;
+                const ly = cy + Number(tokens[ti++]) * scale;
+                const wx = m ? (a * lx + c * ly + tx0) : lx;
+                const wy = m ? (b * lx + d * ly + ty0) : ly;
+                parts += (parts ? ' ' : '') + `${cmd} ${fmtPx(wx)} ${fmtPx(wy)}`;
+              } else if (cmd === 'Q') {
+                const lcx = cx + Number(tokens[ti++]) * scale;
+                const lcy = cy + Number(tokens[ti++]) * scale;
+                const lax = cx + Number(tokens[ti++]) * scale;
+                const lay = cy + Number(tokens[ti++]) * scale;
+                const wcx = m ? (a * lcx + c * lcy + tx0) : lcx;
+                const wcy = m ? (b * lcx + d * lcy + ty0) : lcy;
+                const wax = m ? (a * lax + c * lay + tx0) : lax;
+                const way = m ? (b * lax + d * lay + ty0) : lay;
+                parts += (parts ? ' ' : '') + `Q ${fmtPx(wcx)} ${fmtPx(wcy)} ${fmtPx(wax)} ${fmtPx(way)}`;
+              } else if (cmd === 'Z') {
+                parts += ' Z';
+              }
+            }
+            if (parts) {
+              if (!bucket) {
+                bucket = [];
+                byColor.set(color, bucket);
+              }
+              bucket.push(parts.endsWith(' Z') ? parts : `${parts} Z`);
+            }
+          }
+        }
+        cx += adv;
+      }
+    }
+
+    const primitives = [];
+    byColor.forEach((parts, color) => {
+      const pathD = parts.join(' ');
+      if (pathD) primitives.push([pathD, color, 'none', 0]);
+    });
+    return primitives;
+  }
+
   const shared = {
     SVG_NS,
     nowMs,
@@ -894,6 +976,7 @@
     testSvgGeomPoint,
     interpolateMorphPath,
     interpolateMorphColor,
+    expandStaticTextShape,
   };
 
   global.__AST_SWF_SHARED__ = shared;

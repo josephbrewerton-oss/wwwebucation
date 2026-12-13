@@ -103,8 +103,13 @@
     }
 
     _resolveShapeDef(charId) {
-      if (this.program.sh && this.program.sh[charId]) {
-        return this.program.sh[charId];
+      const existing = this.program.sh && this.program.sh[charId];
+      if (existing) {
+        if (existing.tx && !existing.p && S && typeof S.expandStaticTextShape === 'function') {
+          existing.p = S.expandStaticTextShape(existing.tx, this.program.fg);
+          delete existing.tx;
+        }
+        return existing;
       }
       const raw = this.program.rsh && this.program.rsh[charId];
       if (!raw) return null;
@@ -165,6 +170,7 @@
           const pEl = createSvgEl(this.doc, 'path');
           pEl.setAttribute('d', pr[0]);
           pEl.setAttribute('fill', pr[1]);
+          pEl.setAttribute('fill-rule', 'evenodd');
           pEl.setAttribute('stroke', pr[2]);
           if (pr[2] !== 'none') {
             pEl.setAttribute('stroke-width', String(pr[3] || 1));
