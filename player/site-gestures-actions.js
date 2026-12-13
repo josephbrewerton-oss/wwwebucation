@@ -1136,6 +1136,46 @@
       if (typeof this.engine.resetCamera === 'function') this.engine.resetCamera();
       return true;
     },
+    'reset-drop-zones': function (g) {
+      const svg = this.stageSvg;
+      if (!svg || typeof svg.querySelectorAll !== 'function') return false;
+      const pieceSel = String(g.pieces || g.resetTarget || '[data-ast-locked], [data-ast-placed], [data-ast-init-transform]').trim();
+      let pieces = [];
+      try { pieces = svg.querySelectorAll(pieceSel); } catch (_) { pieces = []; }
+      for (let i = 0; i < pieces.length; i++) {
+        const el = pieces[i];
+        if (!el) continue;
+        if (typeof el.removeAttribute === 'function') {
+          el.removeAttribute('data-ast-locked');
+          el.removeAttribute('data-ast-placed');
+        }
+        if (el.classList) el.classList.remove('ast-drop-locked');
+        if (typeof el.hasAttribute === 'function' && el.hasAttribute('data-ast-init-transform')) {
+          const initTr = el.getAttribute('data-ast-init-transform') || '';
+          if (initTr) el.setAttribute('transform', initTr);
+          else if (typeof el.removeAttribute === 'function') el.removeAttribute('transform');
+        }
+        if (el.style) el.style.cursor = 'grab';
+      }
+      const zoneSel = String(g.zones || '[data-ast-occupied]').trim();
+      let zones = [];
+      try { zones = svg.querySelectorAll(zoneSel); } catch (_) { zones = []; }
+      for (let i = 0; i < zones.length; i++) {
+        const z = zones[i];
+        if (z && typeof z.removeAttribute === 'function') z.removeAttribute('data-ast-occupied');
+        if (z && z.classList) z.classList.remove('ast-drop-zone-active');
+      }
+      if (this.engine && this.engine.vars) {
+        if (g.countVar && (g.countVar in this.engine.vars)) this._writeEngineVar(g.countVar, 0);
+        if (g.dropVar && (g.dropVar in this.engine.vars)) this._writeEngineVar(g.dropVar, '');
+        if (g.missVar && (g.missVar in this.engine.vars)) this._writeEngineVar(g.missVar, 0);
+        if (g.hoverZoneVar && (g.hoverZoneVar in this.engine.vars)) this._writeEngineVar(g.hoverZoneVar, 0);
+      }
+      if (typeof this.engine.applyBindings === 'function') {
+        this.engine.applyBindings(this.engine.progress || 0, 0, false);
+      }
+      return true;
+    },
     'stop-speech': function () {
       if (typeof this.engine.stopSpeech === 'function') {
         this.engine.stopSpeech();
