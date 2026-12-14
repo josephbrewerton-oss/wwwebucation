@@ -70,7 +70,7 @@ jobs:
 
           npm test
 
-      - name: Run Extended SWF, Skill & PhET Parity Suite
+      - name: Run Extended SWF & Skill Parity Suite
         run: npm run test:extended
 
       - name: Build website

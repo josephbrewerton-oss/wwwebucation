@@ -1016,7 +1016,7 @@ Explain: Osmosis is the passive net diffusion of water molecules from a high wat
 
     'pythagoras-proof': {
       id: 'pythagoras-proof',
-      title: '📐 Pythagoras Theorem & PhET Area Conservation',
+      title: '📐 Pythagoras Theorem & Geometric Area Conservation',
       stage: 'KS3 GEOMETRY',
       desc: 'Interactive right-triangle legs with direct vertex dragging, square area conservation (a² + b² = c²), and integer triples.',
       script: `# Pythagoras Theorem: Visual Area Conservation Proof

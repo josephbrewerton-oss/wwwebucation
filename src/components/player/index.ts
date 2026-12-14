@@ -25,12 +25,6 @@ export {
 } from './SwfTranspilerDrawer';
 
 export {
-  default as PhetTranspilerDrawer,
-  renderPhetTranspilerDrawer,
-  type PhetTranspilerDrawerProps,
-} from './PhetTranspilerDrawer';
-
-export {
   default as DevStudioDrawer,
   renderDevStudioDrawer,
   type DevStudioDrawerProps,

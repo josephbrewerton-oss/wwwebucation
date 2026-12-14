@@ -40,8 +40,6 @@ export async function runModularArchitectureInvariants(): Promise<number> {
       'player-ui-checkpoints.js',
       'site-gestures-whiteboard.js',
       'ast-compiler.js',
-      'ast-phet-bridge.js',
-      'ast-phet-gestures.js',
       'ast-profiler.js',
       'ast-exporter.js',
       'ast-ai-director.js',
@@ -145,7 +143,6 @@ export async function runModularArchitectureInvariants(): Promise<number> {
       typeof ll.ensureBroadcast === 'function' &&
       typeof ll.ensureProfiler === 'function' &&
       typeof ll.ensureEventBus === 'function' &&
-      typeof ll.ensurePhetGestures === 'function' &&
       typeof ll.ensureAvm1Vm === 'function' &&
       typeof ll.ensureAvm2Vm === 'function',
       'ast-lazy-loader.js must export all ASTLazyLoader bundle helpers'
@@ -1302,7 +1299,7 @@ export async function runModularArchitectureInvariants(): Promise<number> {
     listeners[0]({ origin: 'https://portal.local', data: { type: 'PLAY' } });
     assert.strictEqual(playCalls, 2, 'Bridge must remain operational after an isolated handler failure');
 
-    // 30g. HOT_RELOAD_SVG & HOT_RELOAD_AST dispatch cleanly (used by Dev Studio Flash/PhET/Template tabs)
+    // 30g. HOT_RELOAD_SVG & HOT_RELOAD_AST dispatch cleanly (used by Dev Studio Flash/Template tabs)
     listeners[0]({ origin: 'https://portal.local', data: { type: 'HOT_RELOAD_SVG', svg: '<svg id="swf-hot"/>' } });
     listeners[0]({ origin: 'https://portal.local', data: { type: 'HOT_RELOAD_AST', ast: '(:scene :id "swf-hot" (:swf-vm "e30="))' } });
     assert.strictEqual(mockEngine._reloadedSvg, '<svg id="swf-hot"/>', 'HOT_RELOAD_SVG must call engine.hotReloadSvg');

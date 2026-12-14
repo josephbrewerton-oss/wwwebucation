@@ -280,9 +280,7 @@ export function buildOptionsHtml(selectedId: string): string {
     </optgroup>
   ` : '';
 
-  const allPlayable = [...getRuntimeManifestPresets().filter((p) => !isNonMediaOrUtility(p)), ...CORE_PLAYABLE_LABS];
-  const dropdownLabs = allPlayable.filter((p) => !p.id.startsWith('phet-'));
-  const phetLabs = allPlayable.filter((p) => p.id.startsWith('phet-'));
+  const dropdownLabs = [...getRuntimeManifestPresets().filter((p) => !isNonMediaOrUtility(p)), ...CORE_PLAYABLE_LABS];
 
   const scienceOpts = dropdownLabs.filter((p) => getNormalizedSubject(p) === 'Science');
   const mathOpts = dropdownLabs.filter((p) => getNormalizedSubject(p) === 'Maths');
@@ -330,11 +328,8 @@ export function buildOptionsHtml(selectedId: string): string {
     <optgroup label="🌍 Geography &amp; Portal Showcase" style="background:#0f172a; color:#60a5fa;">
       ${renderOpts(geoOtherOpts)}
     </optgroup>
-    <optgroup label="⚛️ Interactive Science Models" style="background:#0f172a; color:#38bdf8;">
-      ${renderOpts(phetLabs)}
-      <option value="__open_local__">📥 Import Local HTML5 Sim (.html) or SWF...</option>
-    </optgroup>
-    <optgroup label="🔍 Discovery" style="background:#0f172a; color:#94a3b8;">
+    <optgroup label="🔍 Discovery &amp; Import" style="background:#0f172a; color:#94a3b8;">
+      <option value="__open_local__">📥 Import Local Cartridge (.astb/.ast) or SWF...</option>
       <option value="__custom_find__">🔍 Search &amp; Filter All Labs Below...</option>
     </optgroup>
   `;
@@ -377,9 +372,7 @@ export function buildOptionsFragment(selectedId: string): DocumentFragment {
     frag.appendChild(extraGrp);
   }
 
-  const allPlayable = [...getRuntimeManifestPresets().filter((p) => !isNonMediaOrUtility(p)), ...CORE_PLAYABLE_LABS];
-  const dropdownLabs = allPlayable.filter((p) => !p.id.startsWith('phet-'));
-  const phetLabs = allPlayable.filter((p) => p.id.startsWith('phet-'));
+  const dropdownLabs = [...getRuntimeManifestPresets().filter((p) => !isNonMediaOrUtility(p)), ...CORE_PLAYABLE_LABS];
 
   const appendPresetGroup = (label: string, color: string, items: ScenePresetOption[]) => {
     const grp = makeGroup(label, color);
@@ -431,10 +424,8 @@ export function buildOptionsFragment(selectedId: string): DocumentFragment {
     })
   );
 
-  const phetGrp = appendPresetGroup('⚛️ Interactive Science Models', '#38bdf8', phetLabs);
-  phetGrp.appendChild(makeOption('__open_local__', '📥 Import Local HTML5 Sim (.html) or SWF...'));
-
-  const discoveryGrp = makeGroup('🔍 Discovery', '#94a3b8');
+  const discoveryGrp = makeGroup('🔍 Discovery & Import', '#94a3b8');
+  discoveryGrp.appendChild(makeOption('__open_local__', '📥 Import Local Cartridge (.astb/.ast) or SWF...'));
   discoveryGrp.appendChild(makeOption('__custom_find__', '🔍 Search & Filter All Labs Below...'));
   frag.appendChild(discoveryGrp);
 

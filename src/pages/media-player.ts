@@ -7,7 +7,6 @@ import {
   inflateCartridgeToVault,
   type CartridgeDefinition,
 } from '../services/cartridgeStore';
-import type { SupportedPhetPreset } from '../utils/phetBridge';
 import {
   toggleBsl,
   setBslEnabled,
@@ -48,7 +47,6 @@ import {
 } from './player/playerCatalog';
 import { renderPlayerShellHtml } from './player/playerShellTemplate';
 import {
-  buildBuiltinPhetCartridge,
   ingestUploadedCartridgeFilesWithDetails,
   invokeSameOriginPlayerAction,
   unlockMobilePwaAudioForIframe,
@@ -130,11 +128,9 @@ export function renderPlayerPage(): HTMLElement {
         ? 'create'
         : !initialStageOpen && (importParam === 'swf' || toolParam === 'swf')
           ? 'swf'
-          : !initialStageOpen && (importParam === 'phet' || toolParam === 'phet')
-            ? 'phet'
-            : !initialStageOpen && (importParam === '1' || importParam === 'any' || importParam === 'true')
-              ? 'import'
-              : null,
+          : !initialStageOpen && (importParam === '1' || importParam === 'any' || importParam === 'true')
+            ? 'import'
+            : null,
     bslActive: getBslEnabled(),
     isMuted: !(getVoiceEnabled() && isSoundEnabled()),
     latestTelemetry: null,
@@ -179,7 +175,6 @@ export function renderPlayerPage(): HTMLElement {
     breadcrumbSepEl: container.querySelector<HTMLElement>('#player-breadcrumb-sep'),
     breadcrumbActiveEl: container.querySelector<HTMLElement>('#player-breadcrumb-active'),
     launcherImportBtn: container.querySelector<HTMLButtonElement>('#launcher-btn-import'),
-    launcherPhetBtn: container.querySelector<HTMLButtonElement>('#launcher-btn-phet-import'),
     launcherSwfBtn: container.querySelector<HTMLButtonElement>('#launcher-btn-swf-import'),
     launcherSwfMount: container.querySelector<HTMLDivElement>('#launcher-swf-mount-point'),
     importStatusEl: container.querySelector<HTMLDivElement>('#player-import-status'),
@@ -210,7 +205,6 @@ export function renderPlayerPage(): HTMLElement {
     logCsvBtn: container.querySelector<HTMLButtonElement>('#player-btn-log-csv'),
     labSheetBtn: container.querySelector<HTMLButtonElement>('#player-btn-lab-sheet'),
     openBtn: container.querySelector<HTMLButtonElement>('#player-btn-open')!,
-    phetImportBtn: container.querySelector<HTMLButtonElement>('#player-btn-phet-import'),
     swfImportBtn: container.querySelector<HTMLButtonElement>('#player-btn-swf-import'),
     embedBtn: container.querySelector<HTMLButtonElement>('#player-btn-embed'),
     exportAirgapBtn: container.querySelector<HTMLButtonElement>('#player-btn-export-airgap'),
@@ -254,8 +248,8 @@ export function renderPlayerPage(): HTMLElement {
     onUploadFiles: (files) => {
       void handleUploadedFiles(files);
     },
-    onLaunchBuiltinPhet: (key) => {
-      void loadBuiltinPhetModel(key);
+    onLaunchPreset: (presetId) => {
+      updatePreset(presetId);
     },
     refreshDropdown,
     renderGrid,
@@ -538,7 +532,6 @@ export function renderPlayerPage(): HTMLElement {
         if (
           state.activeDrawer === 'import' ||
           state.activeDrawer === 'create' ||
-          state.activeDrawer === 'phet' ||
           state.activeDrawer === 'swf'
         ) {
           state.activeDrawer = null;
@@ -554,7 +547,7 @@ export function renderPlayerPage(): HTMLElement {
         drawers.showImportStatus(res.summary, 'success');
       } else {
         drawers.showImportStatus(
-          'Unsupported file format. Drop or choose .astb, .ast, .ast.svg, .svg, Video (.mp4, .webm), Flash (.swf), HTML5 Sim (.html), or Cartridge (.json).',
+          'Unsupported file format. Drop or choose .astb, .ast, .ast.svg, .svg, Video (.mp4, .webm), Flash (.swf), or Cartridge (.json).',
           'error'
         );
       }
@@ -587,16 +580,6 @@ export function renderPlayerPage(): HTMLElement {
       console.error('[media-player] Failed loading local SWF URL:', swfUrl, err);
       drawers.showImportStatus(`Could not load Flash SWF: ${err?.message || 'fetch error'}`, 'error');
     }
-  }
-
-  async function loadBuiltinPhetModel(key: SupportedPhetPreset) {
-    const cart = await buildBuiltinPhetCartridge(key);
-    if (cart) {
-      refreshDropdown();
-      launchCustomCartridge(cart);
-      return;
-    }
-    updatePreset(`phet-${key}`);
   }
 
   function renderRecentStrip() {
@@ -843,10 +826,6 @@ export function renderPlayerPage(): HTMLElement {
     state.launcherImportPanel = state.launcherImportPanel ? null : 'import';
     drawers.renderLauncherImportPanel();
   });
-  dom.launcherPhetBtn?.addEventListener('click', () => {
-    state.launcherImportPanel = state.launcherImportPanel === 'phet' ? null : 'phet';
-    drawers.renderLauncherImportPanel();
-  });
   dom.launcherSwfBtn?.addEventListener('click', () => {
     state.launcherImportPanel = state.launcherImportPanel === 'swf' ? null : 'swf';
     drawers.renderLauncherImportPanel();
@@ -858,16 +837,6 @@ export function renderPlayerPage(): HTMLElement {
       dom.select.value = state.activePreset;
       state.activeDrawer = 'import';
       drawers.renderActiveDrawer();
-    } else if (val === '__phet_ohms_law__' || val === 'phet-ohms-law') {
-      void loadBuiltinPhetModel('ohms-law');
-    } else if (val === '__phet_faraday__' || val === 'phet-faraday') {
-      void loadBuiltinPhetModel('faraday');
-    } else if (val === '__phet_pendulum__' || val === 'phet-pendulum') {
-      void loadBuiltinPhetModel('pendulum');
-    } else if (val === '__phet_acid_base__' || val === 'phet-acid-base') {
-      void loadBuiltinPhetModel('acid-base');
-    } else if (val === '__phet_balancing__' || val === 'phet-balancing-chemical') {
-      void loadBuiltinPhetModel('balancing-chemical');
     } else if (val === '__custom_find__') {
       dom.select.value = state.activePreset;
       closeStageToLauncher(true);
@@ -886,7 +855,6 @@ export function renderPlayerPage(): HTMLElement {
     const isImportOpen =
       state.activeDrawer === 'import' ||
       state.activeDrawer === 'create' ||
-      state.activeDrawer === 'phet' ||
       state.activeDrawer === 'swf';
     state.activeDrawer = isImportOpen ? null : 'import';
     drawers.renderActiveDrawer();
@@ -1010,11 +978,6 @@ export function renderPlayerPage(): HTMLElement {
 
   dom.embedBtn?.addEventListener('click', () => {
     state.activeDrawer = state.activeDrawer === 'embed' ? null : 'embed';
-    drawers.renderActiveDrawer();
-  });
-
-  dom.phetImportBtn?.addEventListener('click', () => {
-    state.activeDrawer = state.activeDrawer === 'phet' ? null : 'phet';
     drawers.renderActiveDrawer();
   });
 

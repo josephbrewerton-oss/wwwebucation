@@ -1,12 +1,12 @@
 # AST Cartridge Creation & Authoring Guide
 
-> **A Step-by-Step Guide to Authoring Flash-Caliber, PhET-Crushing Interactive Vector Simulations in Under 10 Minutes.**
+> **A Step-by-Step Guide to Authoring Flash-Caliber, Ultra-Light Interactive Vector Simulations in Under 10 Minutes.**
 
 ---
 
 ## 1. What is an AST Cartridge?
 
-An **AST Cartridge** is a lightweight, zero-dependency interactive simulation capsule. Unlike monolithic EdTech bundles (PhET, Unity, HTML5 canvas packages) that weigh 10–50 MB, an AST cartridge conforms strictly to **W3C SVG and DOM open standards**, combining into a live, 60 FPS interactive experience weighing **under 15 KB**.
+An **AST Cartridge** is a lightweight, zero-dependency interactive simulation capsule. Unlike monolithic EdTech bundles (Unity, heavy HTML5 canvas packages, SCORM wrappers) that weigh 10–50 MB, an AST cartridge conforms strictly to **W3C SVG and DOM open standards**, combining into a live, 60 FPS interactive experience weighing **under 15 KB**.
 
 ### The Two Delivery Formats (Dual Nature)
 Cartridges can be authored and distributed in two interchangeable formats:
@@ -245,11 +245,11 @@ Because the AST grammar is formal and token-dense, Gemini Nano completes valid s
 
 ## 9. Summary: The AST Advantage
 
-| Feature | Legacy Flash | PhET HTML5 | AST Vector Player |
+| Feature | Legacy Flash | Conventional HTML5 Sim | AST Vector Player |
 | :--- | :--- | :--- | :--- |
 | **Payload Size** | 2–8 MB SWF | 12–25 MB Bundle | **< 15 KB** |
 | **Boot Latency** | Plugin Required | 1,500–3,000 ms | **< 15 ms** |
-| **Dependencies** | Adobe NPAPI | Scenery / Dot / Kite | **Zero (Native SVG & Web Audio)** |
+| **Dependencies** | Adobe NPAPI | Heavy JS Scene-Graph | **Zero (Native SVG & Web Audio)** |
 | **Smartboard Whiteboard Ink** | No | No | **Native Quadratic Bézier Ink** |
 | **On-Device AI Generation** | Impossible | Impossible | **Native (Gemini Nano in ~500 ms)** |
 | **Editing Workflow** | Flash Pro IDE | Git + Node + Webpack | **Any text editor in < 10 mins** |

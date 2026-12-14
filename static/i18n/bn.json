@@ -219,7 +219,7 @@
   "Package custom .astb bytecode modules, import national syllabi from CSV or JSON (Kenya, India, Ghana, Philippines, or your own school), and push lessons across a classroom over local Wi-Fi or QR with zero internet.": "কাস্টম .astb মডিউল প্যাক করুন, CSV বা JSON থেকে জাতীয় সিলেবাস (কেনিয়া, ভারত, ঘানা, ফিলিপাইন বা আপনার স্কুল) আমদানি করুন এবং ইন্টারনেট ছাড়াই লোকাল ওয়াই-ফাই বা QR দিয়ে ক্লাসে পাঠ দিন।",
   "Open Curriculum & Pack Studio →": "পাঠ্যক্রম ও প্যাক স্টুডিও খুলুন →",
   "Initial boot shell gzipped — zero frameworks or external CDNs": "প্রাথমিক বুট শেল (gzipped) — কোনো ভারী ফ্রেমওয়ার্ক বা বাইরের CDN নেই",
-  "Average compiled .astb cartridge (99.8% smaller than SCORM/PhET)": "গড় .astb কার্ট্রিজের আকার (SCORM/PhET থেকে ৯৯.৮% ছোট)",
+  "Average compiled .astb cartridge (99.8% smaller than SCORM/HTML5)": "গড় .astb কার্ট্রিজের আকার (SCORM/HTML5 থেকে ৯৯.৮% ছোট)",
   "0 B / session": "০ বাইট / সেশন",
   "Ongoing mobile data once cached — works in air-gapped schools": "একবার ক্যাশ হলে শূন্য মোবাইল ডেটা — ইন্টারনেটবিহীন স্কুলে চলে",
   "45 + BSL": "৪৫ + ইশারা ভাষা",

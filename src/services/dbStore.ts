@@ -926,7 +926,7 @@ export interface VaultCartridgeRecord {
   type?: 'Sim' | 'Slide' | 'App';
   desc: string;
   icon: string;
-  source: 'builtin' | 'phet' | 'user' | 'imported';
+  source: 'builtin' | 'user' | 'imported';
   svgMarkup?: string;
   astSource?: string;
   svgFile?: string;

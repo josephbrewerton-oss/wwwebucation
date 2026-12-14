@@ -5,7 +5,7 @@
  * Single allowlisted, schema-validated tool execution layer shared by:
  *  1. On-device Gemini Nano (`window.LanguageModel`) via structured JSON tool calls
  *  2. External WebMCP browser agents (`site_invoke_nano_tool` in `nanoSiteManager.ts`)
- *  3. Studio forms, Remix Co-Pilot, and future Nano-assisted PhET/SWF repair passes
+ *  3. Studio forms, Remix Co-Pilot, and future Nano-assisted SWF repair passes
  *
  * Architectural Security & Budget Invariants:
  *  - Zero raw DOM/JS authority: Nano emits structured JSON tool arguments only.

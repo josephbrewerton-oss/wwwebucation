@@ -1,6 +1,6 @@
 // src/pages/player/playerFileIngestion.ts
 /**
- * Local file drop/upload ingestion, built-in PhET model cartridge synthesis,
+ * Local file drop/upload ingestion
  * and mobile PWA Web Audio / SpeechSynthesis gesture unlocking for the Player page.
  */
 
@@ -8,7 +8,6 @@ import {
   saveCustomCartridge,
   type CartridgeDefinition,
 } from '../../services/cartridgeStore';
-import type { SupportedPhetPreset } from '../../utils/phetBridge';
 import type { UnifiedCartridgeImportResult } from '../../services/cartridgeImporter';
 
 export async function ingestUploadedCartridgeFilesWithDetails(
@@ -24,28 +23,6 @@ export async function ingestUploadedCartridgeFiles(
 ): Promise<CartridgeDefinition | null> {
   const res = await ingestUploadedCartridgeFilesWithDetails(files);
   return res ? res.cartridge : null;
-}
-
-export async function buildBuiltinPhetCartridge(key: SupportedPhetPreset): Promise<CartridgeDefinition | null> {
-  const { PHET_BUILTIN_MODELS } = await import('../../utils/phetBridge');
-  const model = PHET_BUILTIN_MODELS[key];
-  if (!model) return null;
-  const simId = `phet-${key}`;
-  const cart: CartridgeDefinition = {
-    id: simId,
-    title: model.title,
-    stage: model.stage || 'SCIENCE LAB',
-    category: model.subject || 'Physics',
-    type: 'Sim',
-    desc: `Interactive science simulation compiled to AST & hardware-accelerated SVG (< 4 KB payload). Invariants: ${model.invariants.join(', ')}.`,
-    icon: '⚛️',
-    source: 'phet',
-    svgMarkup: model.generateSvg(),
-    astSource: model.generateAst(),
-    updatedAt: Date.now(),
-  };
-  saveCustomCartridge(cart);
-  return cart;
 }
 
 /**

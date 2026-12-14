@@ -2,7 +2,7 @@
 /**
  * St. Joseph's Decentralized Offline Subject Cartridge Generator
  * 
- * Bundles interactive AST vector cartridges (built-in, PhET-imported, or teacher-authored)
+ * Bundles interactive AST vector cartridges (built-in, imported, or teacher-authored)
  * into a single, self-contained, zero-dependency HTML file (< 75 KB) for air-gapped,
  * rural, and missionary classrooms.
  */
@@ -130,7 +130,7 @@ export function exportSubjectCartridge(cartridgeIdOrPackageId: string): void {
 }
 
 /**
- * Exports ANY arbitrary selection of cartridges (Built-in, PhET, or Teacher-Authored) into an offline HTML cartridge
+ * Exports ANY arbitrary selection of cartridges (Built-in, Imported, or Teacher-Authored) into an offline HTML cartridge
  */
 export function exportCustomCartridgeBundle(
   scenes: Array<{

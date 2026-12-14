@@ -1,7 +1,7 @@
 /**
  * src/utils/astTranspilerWasmBridge.ts
  *
- * St Joseph's Educational Media Suite — Flash SWF & PhET Transpiler WASM Bridge
+ * St Joseph's Educational Media Suite — Flash SWF Transpiler WASM Bridge
  * Conforms to docs/WASM_ARCHITECTURE_CONTRACT.md & docs/AST_PLAYER_SPECIFICATION.md
  */
 
@@ -25,13 +25,6 @@ export interface SwfTagScanResult {
   morphCount: number;
   actionCount: number;
   bgColor: string;
-}
-
-export interface PhetScanResult {
-  mask: number;
-  isCircuit: boolean;
-  isWave: boolean;
-  propertyCount: number;
 }
 
 export class ASTTranspilerWasmBridge {
@@ -179,38 +172,6 @@ export class ASTTranspilerWasmBridge {
       morphCount: this.i32View![8],
       actionCount: this.i32View![9],
       bgColor: '#' + (this.i32View![10] & 0xFFFFFF).toString(16).padStart(6, '0'),
-    };
-  }
-
-  public scanPhetStream(content: string | Uint8Array): PhetScanResult | null {
-    if (!this.isReady || !this.exports || !this.memory || !this.u8View) return null;
-
-    const u8 = typeof content === 'string'
-      ? new TextEncoder().encode(content)
-      : content instanceof Uint8Array
-      ? content
-      : new Uint8Array(content);
-
-    const cap = this.getWindowCapacity();
-    if (cap <= 0) return null;
-
-    let combinedMask = 0;
-    let propCount = 0;
-    const overlap = 64;
-    for (let offset = 0; offset < u8.length; offset += Math.max(1, cap - overlap)) {
-      const end = Math.min(u8.length, offset + cap);
-      const chunkLen = end - offset;
-      this.u8View.set(u8.subarray(offset, end), this.STREAM_BUFFER_PTR);
-      combinedMask |= this.exports.scan_phet_stream(this.STREAM_BUFFER_PTR, chunkLen);
-      propCount += this.i32View![13];
-      if (end >= u8.length) break;
-    }
-
-    return {
-      mask: combinedMask,
-      isCircuit: (combinedMask & 1) !== 0,
-      isWave: (combinedMask & 2) !== 0,
-      propertyCount: propCount,
     };
   }
 

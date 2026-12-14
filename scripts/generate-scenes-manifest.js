@@ -269,7 +269,7 @@ function parseAstHeader(astContent, filename, base) {
     kind = 'doc';
   }
 
-  const tierMatch = extractSlot(astContent, /:tier\s+("Core"|"core"|"phet"|"user"|"[^"]+"|[^\s\)]+)/i);
+  const tierMatch = extractSlot(astContent, /:tier\s+("Core"|"core"|"user"|"[^"]+"|[^\s\)]+)/i);
   const coreExplicit = /:core\s+(true|t)\b/i.test(astContent);
   const featured = /:featured\s+(true|t)\b/i.test(astContent);
   const tier = isCartridgeData ? 'recall' : (tierMatch ? tierMatch.toLowerCase() : 'core');

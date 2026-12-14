@@ -193,8 +193,8 @@ export interface CartridgeCatalogEntry {
   videoFit?: 'contain' | 'cover' | 'fill';
   desc: string;
   icon: string;
-  source: 'builtin' | 'phet' | 'user' | 'imported';
-  tier?: 'core' | 'phet' | 'user' | 'imported';
+  source: 'builtin' | 'user' | 'imported';
+  tier?: 'core' | 'user' | 'imported';
   isCore?: boolean;
   mount?: string;
   section?: string;

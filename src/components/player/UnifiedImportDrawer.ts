@@ -4,33 +4,31 @@
  *
  * Strictly lazy-loaded on demand (0 KB added to initial SPA boot shell).
  * Presents one clear drop-box that auto-detects .astb, .ast, .ast.svg, .svg,
- * Flash .swf, PhET .html/.phet, and Cartridge .json (including .astb+.svg / .ast+.svg duos),
- * while keeping the specialist PhET Inspector and Flash Run-to-Convert tabs 1 click away.
+ * Flash .swf, interactive video (.mp4/.webm), and Cartridge .json (including .astb+.svg / .ast+.svg duos),
+ * while keeping the Quick Builder and Flash Run-to-Convert tabs 1 click away.
  */
 
 import { UNIFIED_CARTRIDGE_ACCEPT } from '../../services/cartridgeImporter';
 import { isSignedOnlyPolicyActive } from '../../services/siteConfigStore';
-import type { SupportedPhetPreset } from '../../utils/phetBridge';
 
-export type UnifiedImportTab = 'auto' | 'create' | 'phet' | 'swf';
+export type UnifiedImportTab = 'auto' | 'create' | 'swf';
 
 export interface UnifiedImportDrawerProps {
   initialTab: UnifiedImportTab;
   onTabChange: (tab: UnifiedImportTab) => void;
   onFilesSelected: (files: File[]) => void;
-  onLaunchBuiltinPhet: (key: SupportedPhetPreset) => void;
+  onLaunchPreset: (presetId: string) => void;
   onMountQuickBuilder: (targetEl: HTMLElement) => void;
-  onMountPhetInspector: (targetEl: HTMLElement) => void;
   onMountSwfStudio: (targetEl: HTMLElement) => void;
   onClose: () => void;
 }
 
-const QUICK_PHET_PRESETS: Array<{ key: SupportedPhetPreset; label: string }> = [
-  { key: 'ohms-law', label: "⚡ Ohm's Law" },
-  { key: 'faraday', label: "🧲 Faraday's Law" },
-  { key: 'pendulum', label: '⏱️ Pendulum Lab' },
-  { key: 'acid-base', label: '🧪 Acid-Base pH' },
-  { key: 'balancing-chemical', label: '⚗️ Chemical Equations' },
+const QUICK_SCIENCE_PRESETS: Array<{ id: string; label: string }> = [
+  { id: 'ohms-law-lab', label: "⚡ Ohm's Law" },
+  { id: 'faraday-induction', label: "🧲 Faraday's Law" },
+  { id: 'pendulum-lab', label: '⏱️ Pendulum Lab' },
+  { id: 'acid-base-lab', label: '🧪 Acid-Base pH' },
+  { id: 'balancing-chemical', label: '⚗️ Chemical Equations' },
 ];
 
 export function renderUnifiedImportDrawer(props: UnifiedImportDrawerProps): HTMLElement {
@@ -52,7 +50,7 @@ export function renderUnifiedImportDrawer(props: UnifiedImportDrawerProps): HTML
   const subEl = document.createElement('div');
   subEl.style.cssText = 'font-size:0.76rem; color:#94a3b8; margin-top:2px;';
   subEl.textContent =
-    'One drop-box for Native Cartridges (.astb, .ast, .ast.svg, .svg), Interactive Videos (.mp4, .webm), HTML5 Sims (.html), Legacy Flash (.swf), and .json — 100% offline.';
+    'One drop-box for Native Cartridges (.astb, .ast, .ast.svg, .svg), Interactive Videos (.mp4, .webm), Legacy Flash (.swf), and .json — 100% offline.';
   titleWrap.append(titleEl, subEl);
 
   const controlsWrap = document.createElement('div');
@@ -62,7 +60,6 @@ export function renderUnifiedImportDrawer(props: UnifiedImportDrawerProps): HTML
     const tabs: Array<{ id: UnifiedImportTab; label: string }> = [
       { id: 'auto', label: '📥 Auto-Import (Any File)' },
       { id: 'create', label: '✨ Quick Builder' },
-      { id: 'phet', label: '⚛️ HTML5 Sim Inspector' },
       { id: 'swf', label: '⚡ Flash Run-to-Convert' },
     ];
 
@@ -139,11 +136,6 @@ export function renderUnifiedImportDrawer(props: UnifiedImportDrawerProps): HTML
     return root;
   }
 
-  if (props.initialTab === 'phet') {
-    props.onMountPhetInspector(body);
-    return root;
-  }
-
   if (props.initialTab === 'swf') {
     props.onMountSwfStudio(body);
     return root;
@@ -167,7 +159,7 @@ export function renderUnifiedImportDrawer(props: UnifiedImportDrawerProps): HTML
   const hint = document.createElement('div');
   hint.style.cssText = 'font-size:0.78rem; color:#cbd5e1; max-width:640px; margin:0 auto 14px; line-height:1.45;';
   hint.textContent =
-    'Automatically detects binary bytecode (.astb), declarative scripts (.ast), vector capsules (.ast.svg / .svg), local videos (.mp4 / .webm -> :type Film), companion pairs (.ast + .svg or .swf + .mp4), standalone HTML5 sims (.html), legacy Flash (.swf), and .json — 100% offline.';
+    'Automatically detects binary bytecode (.astb), declarative scripts (.ast), vector capsules (.ast.svg / .svg), local videos (.mp4 / .webm -> :type Film), companion pairs (.ast + .svg or .swf + .mp4), legacy Flash (.swf), and .json — 100% offline.';
 
   const pickBtn = document.createElement('button');
   pickBtn.type = 'button';
@@ -178,7 +170,7 @@ export function renderUnifiedImportDrawer(props: UnifiedImportDrawerProps): HTML
   const formatsLine = document.createElement('div');
   formatsLine.style.cssText =
     'margin-top:12px; font-size:0.72rem; color:#94a3b8; font-family:ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;';
-  formatsLine.textContent = '.astb  ·  .ast  ·  .ast.svg  ·  .svg  ·  .mp4  ·  .webm  ·  .html  ·  .swf  ·  .json';
+  formatsLine.textContent = '.astb  ·  .ast  ·  .ast.svg  ·  .svg  ·  .mp4  ·  .webm  ·  .swf  ·  .json';
 
   dropZone.append(fileInput, headline, hint, pickBtn, formatsLine);
 
@@ -219,7 +211,7 @@ export function renderUnifiedImportDrawer(props: UnifiedImportDrawerProps): HTML
     }
   });
 
-  // Compact Quick-Launch Distilled PhET Strip
+  // Compact Quick-Launch Native Science Labs Strip
   const quickStrip = document.createElement('div');
   quickStrip.style.cssText =
     'margin-top:14px; padding-top:12px; border-top:1px solid #1e293b; display:flex; align-items:center; flex-wrap:wrap; gap:8px;';
@@ -229,13 +221,13 @@ export function renderUnifiedImportDrawer(props: UnifiedImportDrawerProps): HTML
   quickLabel.textContent = 'Or try an instant built-in interactive science lab:';
   quickStrip.appendChild(quickLabel);
 
-  QUICK_PHET_PRESETS.forEach((item) => {
+  QUICK_SCIENCE_PRESETS.forEach((item) => {
     const btn = document.createElement('button');
     btn.type = 'button';
     btn.textContent = item.label;
     btn.style.cssText =
       'padding:4px 10px; border-radius:6px; background:#1e293b; color:#e2e8f0; border:1px solid #334155; font-size:0.74rem; font-weight:700; cursor:pointer;';
-    btn.addEventListener('click', () => props.onLaunchBuiltinPhet(item.key));
+    btn.addEventListener('click', () => props.onLaunchPreset(item.id));
     quickStrip.appendChild(btn);
   });
 

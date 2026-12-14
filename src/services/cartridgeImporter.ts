@@ -7,11 +7,10 @@
  *  - Declarative S-Expression (.ast, hybrid SVG+.ast, or .ast + .svg companion duo)
  *  - Living Vector Capsules (.ast.svg, .svg)
  *  - Adobe Flash Legacy Binaries (.swf — FWS / CWS / ZWS, AVM1 & AVM2)
- *  - PhET Interactive Simulations (.html, .htm, .phet, PhET-iO .json)
  *  - Decentralized Cartridge Packages (.json)
  *
  * Invariants:
- *  - Heavy transpilers (phetBridge, swfAstParser, astBytecode) are lazy-imported on demand
+ *  - Heavy transpilers (swfAstParser, astBytecode) are lazy-imported on demand
  *    so importing cartridgeStore / cartridgeImporter adds 0 KB to the initial SPA boot shell.
  *  - Strict file-size cap, magic-byte sniffing, and SVG XML escaping on untrusted titles/names.
  */
@@ -34,7 +33,7 @@ function wrapSafeguardedSaver(saveCartridge: SaveCartridgeCallback): SaveCartrid
   };
 }
 
-export const UNIFIED_CARTRIDGE_ACCEPT = '.astb,.ast,.ast.svg,.svg,.swf,.html,.htm,.phet,.json,.mp4,.webm';
+export const UNIFIED_CARTRIDGE_ACCEPT = '.astb,.ast,.ast.svg,.svg,.swf,.json,.mp4,.webm';
 
 /** Maximum single-file import size (25 MB) to protect low-RAM classroom Chromebooks/tablets */
 export const MAX_IMPORT_FILE_BYTES = 25 * 1024 * 1024;
@@ -48,7 +47,6 @@ export type DetectedCartridgeFormat =
   | 'ast'
   | 'svg'
   | 'swf'
-  | 'phet'
   | 'json'
   | 'film-video'
   | 'swf-film-duo';
@@ -229,7 +227,7 @@ async function importAstbBinary(
 /**
  * Core single-file auto-detecting importer with detailed format telemetry.
  * Automatically inspects magic bytes (ASTB, FWS/CWS/ZWS) and text signatures
- * (PhET HTML5/JSON, Cartridge JSON, .ast.svg, .ast) so teachers never need to
+ * (Cartridge JSON, .ast.svg, .ast) so teachers never need to
  * pick the right importer door.
  */
 function isVideoMediaFile(file: File): boolean {
@@ -383,58 +381,8 @@ export async function importSingleCartridgeFileDetailed(
 
   // Text-based formats
   const text = await file.text();
-  const { isPhetBundle, transpilePhetFile } = await import('../utils/phetBridge');
 
-  // 3. PhET Interactive Simulation (.phet, .html, .htm, or detected PhET bundle signature)
-  if (
-    fileName.endsWith('.phet') ||
-    fileName.endsWith('.html') ||
-    fileName.endsWith('.htm') ||
-    isPhetBundle(text)
-  ) {
-    const phetRes = await transpilePhetFile(text, file.name);
-    if (!phetRes.success || !phetRes.svgMarkup || !phetRes.astSource) {
-      throw new Error(phetRes.error || `Failed to transpile HTML5 simulation "${file.name}".`);
-    }
-    const cleanId = sanitizeId(
-      (phetRes.metadata?.simName || file.name).replace(/\.(html|htm|json|phet)$/i, ''),
-      'phet'
-    );
-    const ratio = phetRes.metadata?.compressionRatio || '99.8% smaller';
-    const attributionNote = phetRes.metadata?.licenseAttribution ? ` ${phetRes.metadata.licenseAttribution}` : '';
-    const approxHint =
-      phetRes.metadata?.fidelityTier === 'approximate'
-        ? ' (Safe static estimate — open HTML5 Sim Inspector for opt-in Live Capture)'
-        : '';
-    const cart: CartridgeDefinition = {
-      id: cleanId,
-      title: phetRes.metadata?.title || `Science Sim: ${humanizeFileStem(cleanId)}`,
-      stage: 'HTML5 SIMULATION',
-      category: 'Science',
-      type: 'Sim',
-      desc: `Statically distilled from ${((phetRes.metadata?.originalSizeBytes || text.length) / 1024).toFixed(0)} KB HTML5 simulation bundle to native SVG + AST (${ratio}) with zero cloud leakage.${attributionNote}`,
-      icon: '⚛️',
-      source: 'phet',
-      svgMarkup: phetRes.svgMarkup,
-      astSource: phetRes.astSource,
-      author: phetRes.metadata?.attributionRequired
-        ? 'Adapted locally from PhET Interactive Simulations (CC-BY 4.0)'
-        : 'Imported HTML5 Bundle (Local)',
-      version: phetRes.metadata?.version || '1.0.0',
-      invariants: phetRes.metadata?.detectedInvariants || ['Physical Conservation Law'],
-      createdAt: Date.now(),
-      updatedAt: Date.now(),
-    };
-    saveCartridge(cart);
-    return {
-      cartridge: cart,
-      detectedFormat: 'phet',
-      formatLabel: 'HTML5 Simulation (Static Scan)',
-      summary: `⚛️ Auto-detected HTML5 simulation → statically distilled "${cart.title}" (${ratio})${approxHint} into offline SVG + AST.`,
-    };
-  }
-
-  // 4. Cartridge JSON export package
+  // 3. Cartridge JSON export package
   if (fileName.endsWith('.json')) {
     let data: any = null;
     try {
@@ -646,7 +594,7 @@ export async function importSingleCartridgeFileDetailed(
   }
 
   throw new Error(
-    `Unsupported file format: "${file.name}". Drop or choose .astb, .ast, .ast.svg, .svg, Flash .swf, HTML5 Sim .html, or Cartridge .json.`
+    `Unsupported file format: "${file.name}". Drop or choose .astb, .ast, .ast.svg, .svg, Flash .swf, or Cartridge .json.`
   );
 }
 

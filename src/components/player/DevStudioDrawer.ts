@@ -11,7 +11,7 @@ import { type SwfTranspileResult } from '../../utils/swfAstParser';
 import { compileAstTextToBytecode, decompileBytecodeToScene } from '../../utils/astBytecode';
 import { downloadAstbBinary } from '../../services/localCartridgeBuilder';
 
-export type StudioTabType = 'inspector' | 'svg' | 'ast' | 'templates' | 'swf' | 'phet';
+export type StudioTabType = 'inspector' | 'svg' | 'ast' | 'templates' | 'swf';
 
 export interface DevStudioDrawerProps {
   isOpen: boolean;
@@ -112,7 +112,6 @@ export function renderDevStudioDrawer(props: DevStudioDrawerProps): HTMLElement 
     { id: 'inspector', label: '🎯 Live Inspector' },
     { id: 'templates', label: '🧩 Skill Templates' },
     { id: 'swf', label: '📦 SWF / Flash Importer', title: 'Transpile legacy Adobe Flash (.swf) into modern SVG + AST vectors' },
-    { id: 'phet', label: '⚛️ HTML5 Sim Importer', title: 'Transpile standalone HTML5 simulations into lightweight 3.5 KB AST S-Expressions' },
   ];
 
   tabs.forEach((t) => {
@@ -374,25 +373,6 @@ export function renderDevStudioDrawer(props: DevStudioDrawerProps): HTMLElement 
       })
       .catch(() => {
         swfHost.innerHTML = `<div style="padding: 1rem; color: #f87171; font-size: 0.78rem;">Failed to load SWF Transpiler module.</div>`;
-      });
-  } else if (studioTab === 'phet') {
-    const phetHost = document.createElement('div');
-    phetHost.innerHTML = `<div style="padding: 1rem; color: var(--stj-text-muted, #94a3b8); font-size: 0.78rem;">Loading HTML5 Simulation Transpiler…</div>`;
-    contentArea.appendChild(phetHost);
-    import('./PhetTranspilerDrawer')
-      .then(({ renderPhetTranspilerDrawer }) => {
-        phetHost.innerHTML = '';
-        phetHost.appendChild(
-          renderPhetTranspilerDrawer({
-            setCustomSvgCode,
-            setCustomAstCode,
-            postToPlayer,
-            setHotReloadFlash,
-          })
-        );
-      })
-      .catch(() => {
-        phetHost.innerHTML = `<div style="padding: 1rem; color: #f87171; font-size: 0.78rem;">Failed to load HTML5 Simulation Transpiler module.</div>`;
       });
   }
 

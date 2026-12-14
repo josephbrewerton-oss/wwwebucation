@@ -220,7 +220,7 @@
   "Package custom .astb bytecode modules, import national syllabi from CSV or JSON (Kenya, India, Ghana, Philippines, or your own school), and push lessons across a classroom over local Wi-Fi or QR with zero internet.": "Tengeneza vifurushi vyako vya .astb, pakia mitaala ya kitaifa ya CSV au JSON (Kenya, India, Ghana, Ufilipino au shule yako), na usambaze masomo darasani kupitia Wi-Fi ya ndani au QR bila intaneti.",
   "Open Curriculum & Pack Studio →": "Fungua Studio ya Mtaala na Vifurushi →",
   "Initial boot shell gzipped — zero frameworks or external CDNs": "Kifurushi cha kwanza cha kuwasha — hakuna CDN za nje",
-  "Average compiled .astb cartridge (99.8% smaller than SCORM/PhET)": "Wastani wa katriji ya .astb (ndogo kwa 99.8% kuliko SCORM/PhET)",
+  "Average compiled .astb cartridge (99.8% smaller than SCORM/HTML5)": "Wastani wa katriji ya .astb (ndogo kwa 99.8% kuliko SCORM/HTML5)",
   "0 B / session": "0 B / kipindi",
   "Ongoing mobile data once cached — works in air-gapped schools": "Data inayotumika baada ya kuhifadhi — hufanya kazi bila mtandao kabisa",
   "45 + BSL": "45 + Lugha ya Ishara",

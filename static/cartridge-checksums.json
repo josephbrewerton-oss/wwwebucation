@@ -1,9 +1,9 @@
 {
   "version": "1.0.0",
   "issuer": "St Joseph's Catholic Primary School Curriculum Authority",
-  "generatedAt": "2026-12-13T10:00:02.859Z",
+  "generatedAt": "2026-12-14T08:13:07.037Z",
   "totalCartridges": 90,
-  "masterChecksum": "582c18b9f3b8d45ce622586d073e763f0c77c13c910cca13dbda6daf2cde34e7",
+  "masterChecksum": "deeb40cf0cbe5fe0cdc3fc19ef0295852be6502e275ff067e3ca771da09c7960",
   "cartridges": {
     "acid-alkali-titration": {
       "id": "acid-alkali-titration",
@@ -19,6 +19,22 @@
       "tier": "native",
       "authority": "St Joseph's Catholic Primary School Curriculum Authority",
       "seal": "a225613521f023152259a5d7d4db7c9fc2305cf8960cd83bb5c3457f1a8b336a",
+      "certified": true
+    },
+    "acid-base-lab": {
+      "id": "acid-base-lab",
+      "title": "Acid-Base Titration Lab",
+      "stage": "KS3/KS4 CHEMISTRY",
+      "type": "Sim",
+      "astSha256": "08c5d7b99dce84caa4294d2559aa2a15cae45c557f051fc05fbfbbbe67151009",
+      "svgSha256": "96b3f7db47cea8f891bb6cde22738001fc06c0ee22e1f9b78e5fe01e4803003d",
+      "astbSha256": "bdc50c370564162013307a3683b3236f89b3d3b2d4a1461558ddd7ca53a8496d",
+      "astbBytes": 4135,
+      "astBytes": 5967,
+      "svgBytes": 8349,
+      "tier": "native",
+      "authority": "St Joseph's Catholic Primary School Curriculum Authority",
+      "seal": "0853f37b0ff1abf4f4b53b33fb8f51794dbb29581fbd10ed02f8900e2815a85d",
       "certified": true
     },
     "algebra-balance": {
@@ -83,6 +99,22 @@
       "tier": "native",
       "authority": "St Joseph's Catholic Primary School Curriculum Authority",
       "seal": "771981aa5c0b613842176a207a50aed81ccf6cd1acb039d9fcf48e88a88b4bf2",
+      "certified": true
+    },
+    "balancing-chemical": {
+      "id": "balancing-chemical",
+      "title": "Balancing Chemical Equations",
+      "stage": "KS3/KS4 CHEMISTRY",
+      "type": "Sim",
+      "astSha256": "edabe66338df3e5bede1e7acd2501dbe5be83082f9c931027e12da239176cf52",
+      "svgSha256": "7578dadefb8aa5262684204835b78e3419f0dbb0f82d6328216550ab5ee4c1df",
+      "astbSha256": "71f134d7b71d6baad53d3f21b5ab22020b79fe01e544fec132b42a7fddb445b4",
+      "astbBytes": 3581,
+      "astBytes": 5323,
+      "svgBytes": 9233,
+      "tier": "native",
+      "authority": "St Joseph's Catholic Primary School Curriculum Authority",
+      "seal": "73cd3d7ce250d0d3497a6e1b766cd96de33c9ddfd56de9fb551da6b3b4f29906",
       "certified": true
     },
     "bbc-model-b": {
@@ -339,6 +371,22 @@
       "tier": "native",
       "authority": "St Joseph's Catholic Primary School Curriculum Authority",
       "seal": "48f3bf37d884d6c0702b06efb53ecad5b4b8d18c6a985ab63f02f679d9885c30",
+      "certified": true
+    },
+    "faraday-induction": {
+      "id": "faraday-induction",
+      "title": "Faraday's Electromagnetic Induction",
+      "stage": "KS4 PHYSICS",
+      "type": "Sim",
+      "astSha256": "2b5c8d60e625fae9a251edd001f30d7163e9b425053dd98e76d5113d342c9ba8",
+      "svgSha256": "acfbcb5882083249032d1f2b49ef78718b8ecddd932b2af5c507f5bb15a98bd2",
+      "astbSha256": "8ea074238cc556e58044272e617a2daaebaebadf2b01a8d5e95b2caa3a42733a",
+      "astbBytes": 3238,
+      "astBytes": 4611,
+      "svgBytes": 11824,
+      "tier": "native",
+      "authority": "St Joseph's Catholic Primary School Curriculum Authority",
+      "seal": "9bf790dd9776e32f5adb585536ed1d4fb91a2b459a7f082f5864ab9c5ad2e7e0",
       "certified": true
     },
     "first-communion": {
@@ -789,6 +837,22 @@
       "seal": "2e870bdc482c8e0088473c87cf54ac41726c526a94e16974f137817ae6e31015",
       "certified": true
     },
+    "ohms-law-lab": {
+      "id": "ohms-law-lab",
+      "title": "Ohm's Law Circuit Lab",
+      "stage": "KS3/KS4 PHYSICS",
+      "type": "Sim",
+      "astSha256": "bfe3b73e5b7858dad996898ca45bedee65aabc17d0df772a0f2ff863e09b63ce",
+      "svgSha256": "b31d329815a3c7f4a30ac8e63d6c05af9f8e1b14d6be6d58d1a8bd06721195e0",
+      "astbSha256": "7294cdb7ed61552c69a1e092c7f6e512f55d68485ffe05828833a760c9bf4051",
+      "astbBytes": 2827,
+      "astBytes": 4183,
+      "svgBytes": 4274,
+      "tier": "native",
+      "authority": "St Joseph's Catholic Primary School Curriculum Authority",
+      "seal": "98f495c760d2737e4d99a80bb3130b34008ded5d9d8754df47e9b5431e142847",
+      "certified": true
+    },
     "order-of-the-mass": {
       "id": "order-of-the-mass",
       "title": "The Order of the Holy Mass: Source & Summit of Catholic Life",
@@ -821,6 +885,22 @@
       "seal": "293d0b88162b10c6d8e10821e53c2dc55eb14ea214738f4b8deff7f97e8603e6",
       "certified": true
     },
+    "pendulum-lab": {
+      "id": "pendulum-lab",
+      "title": "Pendulum Harmonic Lab",
+      "stage": "KS3/KS4 PHYSICS",
+      "type": "Sim",
+      "astSha256": "6c3220838159412448d9bba82ea904ef5ec83f74a1c3a70c5a96849f3e5cb9d2",
+      "svgSha256": "21013e15a511d05be9e252a1f43644befabaa22b8d37c7dbb9b2dd4cc1995613",
+      "astbSha256": "4a607bac6d23cd990ec39d844e6e526f5e15b936f0771200bd0dfc39eb52316a",
+      "astbBytes": 3697,
+      "astBytes": 5213,
+      "svgBytes": 7707,
+      "tier": "native",
+      "authority": "St Joseph's Catholic Primary School Curriculum Authority",
+      "seal": "eaca4aa82843715eb81f92d5def3646339f93889b7aba3412a548d4de60367bb",
+      "certified": true
+    },
     "pendulum_dyno": {
       "id": "pendulum_dyno",
       "title": "Inverted Pendulum Dynamical System: Cart-Pole State Control",
@@ -835,86 +915,6 @@
       "tier": "native",
       "authority": "St Joseph's Catholic Primary School Curriculum Authority",
       "seal": "78cb4df5be92c18d06dda5a2543fdb799eac32cc93b451757cfcd00f3e5dd3a8",
-      "certified": true
-    },
-    "phet-acid-base": {
-      "id": "phet-acid-base",
-      "title": "Acid-Base Titration Lab",
-      "stage": "KS3/KS4 CHEMISTRY",
-      "type": "Sim",
-      "astSha256": "b1bcad3f4199737e5afed2a7400079dfb9547d88885a82d2a16547cb70b94d58",
-      "svgSha256": "96b3f7db47cea8f891bb6cde22738001fc06c0ee22e1f9b78e5fe01e4803003d",
-      "astbSha256": "aa0f910e58fbcf57cafc10c53f86f65678b1282952bef702ef0f17f2b1ee89d8",
-      "astbBytes": 4136,
-      "astBytes": 5970,
-      "svgBytes": 8349,
-      "tier": "native",
-      "authority": "St Joseph's Catholic Primary School Curriculum Authority",
-      "seal": "5f3d8d78cafb2ad76ba05ed07e8a2abe16cabdf3d623e91b716a4e078574fae4",
-      "certified": true
-    },
-    "phet-balancing-chemical": {
-      "id": "phet-balancing-chemical",
-      "title": "Balancing Chemical Equations",
-      "stage": "KS3/KS4 CHEMISTRY",
-      "type": "Sim",
-      "astSha256": "da5c98cef3123927dc42d4ba742db05bc56475c60e3ebaffd7232fe0bb74de3c",
-      "svgSha256": "7578dadefb8aa5262684204835b78e3419f0dbb0f82d6328216550ab5ee4c1df",
-      "astbSha256": "b203aad12e0e5993e856c2400976d18fed6e7b92d791faaadab0e18779ae0379",
-      "astbBytes": 3586,
-      "astBytes": 5337,
-      "svgBytes": 9233,
-      "tier": "native",
-      "authority": "St Joseph's Catholic Primary School Curriculum Authority",
-      "seal": "a7764115b8d150676d8dc1f6e16c1c65e464ece7cf1e2c04126ea82cd9e4b8ae",
-      "certified": true
-    },
-    "phet-faraday": {
-      "id": "phet-faraday",
-      "title": "Faraday's Electromagnetic Induction",
-      "stage": "KS4 PHYSICS",
-      "type": "Sim",
-      "astSha256": "a330ef5f12d8afeca71e2d816443ce63605f5fe978d898e22f8cf3206518bb2c",
-      "svgSha256": "acfbcb5882083249032d1f2b49ef78718b8ecddd932b2af5c507f5bb15a98bd2",
-      "astbSha256": "51a2b9d555895304b3a956094fab557d0de1ae8422789ecfc7dbf5ce999d712e",
-      "astbBytes": 3233,
-      "astBytes": 4597,
-      "svgBytes": 11824,
-      "tier": "native",
-      "authority": "St Joseph's Catholic Primary School Curriculum Authority",
-      "seal": "42b8ccba7ce04de382841cbf7cb4eeb1d5e73f80d69a627b0302623101e375e8",
-      "certified": true
-    },
-    "phet-ohms-law": {
-      "id": "phet-ohms-law",
-      "title": "Ohm's Law Circuit Lab",
-      "stage": "KS3/KS4 PHYSICS",
-      "type": "Sim",
-      "astSha256": "e6f8a0e4dc872a0dc9b5c0ea7608c5992581bbede66f371b876fb2c81db43207",
-      "svgSha256": "a59d66a57ee8d541d86087a6c036294c18dd563904777157515e0c70eddfd4f7",
-      "astbSha256": "d7e18be2050c707c38a3f96b9e90857590e659bf0b42fabe7a9c81f1ca79bd5f",
-      "astbBytes": 2828,
-      "astBytes": 4186,
-      "svgBytes": 4273,
-      "tier": "native",
-      "authority": "St Joseph's Catholic Primary School Curriculum Authority",
-      "seal": "9a51ff86e67b6668fa8a8a9ecc66dc8e94bdc4fe590347ad45809c6bbeec6027",
-      "certified": true
-    },
-    "phet-pendulum": {
-      "id": "phet-pendulum",
-      "title": "Pendulum Harmonic Lab",
-      "stage": "KS3/KS4 PHYSICS",
-      "type": "Sim",
-      "astSha256": "d4d4622a62faf014fec7a8f22e17389ef47686cc92450b1d32b3fe3700636ce7",
-      "svgSha256": "21013e15a511d05be9e252a1f43644befabaa22b8d37c7dbb9b2dd4cc1995613",
-      "astbSha256": "3848a64a2a750bb4fc8177e984a38550527d6c2f0f5a6a3e39fd12bc60eb4451",
-      "astbBytes": 3698,
-      "astBytes": 5216,
-      "svgBytes": 7707,
-      "tier": "native",
-      "authority": "St Joseph's Catholic Primary School Curriculum Authority",
-      "seal": "04bfc4412051a18e93d9562c921b7504d81c774222c985885914488d7dfb9db6",
       "certified": true
     },
     "phonics-lab": {

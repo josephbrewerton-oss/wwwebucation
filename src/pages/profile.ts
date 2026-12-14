@@ -238,7 +238,7 @@ export function renderProfilePage(): HTMLElement {
                 </p>
                 <div class="stj-action-row-center">
                   <a href="${base}practice-lab" class="stj-btn stj-btn-primary">Open Practice Arena</a>
-                  <a href="${base}player?preset=phet-acid-base" class="stj-btn stj-btn-secondary">Launch Interactive Lab</a>
+                  <a href="${base}player?preset=acid-base-lab" class="stj-btn stj-btn-secondary">Launch Interactive Lab</a>
                 </div>
               </div>
             `

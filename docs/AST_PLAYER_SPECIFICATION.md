@@ -8,7 +8,7 @@
 
 ## 1. Executive Philosophy & Purpose
 
-The **Abstract Scene Tree (AST) Vector Language** is a domain-specific declarative grammar engineered as an **autonomous, zero-bloat, open-standard replacement for Adobe/Macromedia Flash, Lottie/Bodymovin, and PhET simulations**. Built as the core Virtual Machine of a **0-dependency developing-world teaching aid**, it operates as a discrete subsystem alongside the Vite `^8.3.6` (Rolldown/esbuild) Native Web Standards Host Portal (`src/`) and the standalone Procedural 3D BSL/Makaton In-Vision Avatar (`<native-bsl-interpreter>`), while also supporting cross-industry deployment across **Digital Signage & DOOH**, **Interactive Display Advertising**, and **Embedded Touch Kiosks**.
+The **Abstract Scene Tree (AST) Vector Language** is a domain-specific declarative grammar engineered as an **autonomous, zero-bloat, open-standard replacement for Adobe/Macromedia Flash, Lottie/Bodymovin, and monolithic HTML5 simulations**. Built as the core Virtual Machine of a **0-dependency developing-world teaching aid**, it operates as a discrete subsystem alongside the Vite `^8.3.6` (Rolldown/esbuild) Native Web Standards Host Portal (`src/`) and the standalone Procedural 3D BSL/Makaton In-Vision Avatar (`<native-bsl-interpreter>`), while also supporting cross-industry deployment across **Digital Signage & DOOH**, **Interactive Display Advertising**, and **Embedded Touch Kiosks**.
 
 ### Core Invariants
 1. **Zero Bloat (< 35 KB gzipped, < 150 KB uncompressed):** Zero external framework dependencies. Native browser SVG DOM, JavaScript, and Web Audio API. Easily fits inside the strictest IAB 150 KB ad limits.

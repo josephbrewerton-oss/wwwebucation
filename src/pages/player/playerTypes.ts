@@ -7,9 +7,9 @@ import type {
   NanoAiTutorDrawerHandle,
 } from '../../components/player/NanoAiTutorDrawer';
 
-export type ActiveDrawerId = 'embed' | 'ai-tutor' | 'lab' | 'lab-sheet' | 'diagnostics' | 'import' | 'create' | 'swf' | 'phet' | 'film-studio' | null;
+export type ActiveDrawerId = 'embed' | 'ai-tutor' | 'lab' | 'lab-sheet' | 'diagnostics' | 'import' | 'create' | 'swf' | 'film-studio' | null;
 
-export type LauncherImportPanelId = 'import' | 'create' | 'swf' | 'phet' | null;
+export type LauncherImportPanelId = 'import' | 'create' | 'swf' | null;
 
 export type HostToPlayerMessage =
   | { type: 'SET_PRESET'; preset: string; play?: boolean }
@@ -67,7 +67,6 @@ export interface PlayerDomRefs {
   breadcrumbSepEl: HTMLElement | null;
   breadcrumbActiveEl: HTMLElement | null;
   launcherImportBtn: HTMLButtonElement | null;
-  launcherPhetBtn: HTMLButtonElement | null;
   launcherSwfBtn: HTMLButtonElement | null;
   launcherSwfMount: HTMLDivElement | null;
   importStatusEl: HTMLDivElement | null;
@@ -98,7 +97,6 @@ export interface PlayerDomRefs {
   logCsvBtn: HTMLButtonElement | null;
   labSheetBtn: HTMLButtonElement | null;
   openBtn: HTMLButtonElement;
-  phetImportBtn: HTMLButtonElement | null;
   swfImportBtn: HTMLButtonElement | null;
   embedBtn: HTMLButtonElement | null;
   exportAirgapBtn: HTMLButtonElement | null;

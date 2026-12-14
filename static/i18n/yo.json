@@ -219,7 +219,7 @@
   "Package custom .astb bytecode modules, import national syllabi from CSV or JSON (Kenya, India, Ghana, Philippines, or your own school), and push lessons across a classroom over local Wi-Fi or QR with zero internet.": "Dì àwọn ẹ̀kọ́ .astb pọ̀, kó ètò ẹ̀kọ́ orílẹ̀-èdè wọlé láti CSV tàbí JSON (Kenya, India, Ghana, Philippines, tàbí ilé-ìwé rẹ), kí o sì fi ránṣẹ́ sí kíláàsì pẹ̀lú Wi-Fi abẹ́lé tàbí QR láìní ìntánẹ́ẹ̀tì.",
   "Open Curriculum & Pack Studio →": "Ṣí Studio Ètò Ẹ̀kọ́ →",
   "Initial boot shell gzipped — zero frameworks or external CDNs": "Ìbẹ̀rẹ̀ ìwọ̀n kékeré — kò sí CDN ìta tàbí ohun tó wúwo",
-  "Average compiled .astb cartridge (99.8% smaller than SCORM/PhET)": "Ìwọ̀n àárín katiríìjì .astb (ó kéré ju SCORM/PhET lọ ní 99.8%)",
+  "Average compiled .astb cartridge (99.8% smaller than SCORM/HTML5)": "Ìwọ̀n àárín katiríìjì .astb (ó kéré ju SCORM/HTML5 lọ ní 99.8%)",
   "0 B / session": "0 B / ìgbà ẹ̀kọ́",
   "Ongoing mobile data once cached — works in air-gapped schools": "Kò sí ìlò data lẹ́yìn ìpamọ́ — ó ń ṣiṣẹ́ ní ilé-ìwé aláìní ìntánẹ́ẹ̀tì",
   "45 + BSL": "45 + Èdè Àfọwọ́ṣe",

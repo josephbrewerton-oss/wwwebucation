@@ -4,14 +4,14 @@
  * 
  * Decentralized, client-side, zero-cloud storage and lifecycle engine for:
  * 1. Built-in Core STEM & Humanities Cartridges
- * 2. Imported PhET Interactive Simulations (HTML5, SWF, JSON)
+ * 2. Imported Cartridges (SWF, AST, SVG, JSON)
  * 3. Teacher/Student User-Authored Cartridges
  * 4. Multi-Lesson Air-Gapped Cartridge Bundles
  * 
  * Invariants:
  * - 0% cloud database dependency (100% browser IndexedDB / LocalStorage persistence)
  * - True decentralization: Cartridges run standalone anywhere on GitHub Pages, offline, or air-gapped
- * - Instant PhET & Flash SWF distillation down to < 4 KB AST S-Expressions
+ * - Instant Flash SWF distillation down to < 4 KB AST S-Expressions
  */
 
 import {
@@ -351,7 +351,7 @@ if (typeof window !== 'undefined') {
 }
 
 /**
- * Returns all custom & PhET imported cartridges.
+ * Returns all custom & locally imported cartridges.
  * Uses in-memory Tier 0 cache first, falling back to localStorage if IndexedDB is still booting.
  */
 export function getCustomCartridges(): CartridgeDefinition[] {
@@ -385,7 +385,7 @@ export function normalizeCartridgeId(id: string): string {
   if (!id || typeof id !== 'string') return '';
   const clean = id.toLowerCase().trim()
     .replace(/^(demo-|scene-|preset-)/, '')
-    .replace(/\.(ast|svg|json|html|phet)$/, '');
+    .replace(/\.(ast|svg|json)$/, '');
 
   if (CARTRIDGE_ALIASES[clean]) return CARTRIDGE_ALIASES[clean];
 
@@ -401,7 +401,7 @@ export function normalizeCartridgeId(id: string): string {
 }
 
 /**
- * Retrieves all cartridges (Built-in + Custom + PhET Imported)
+ * Retrieves all cartridges (Built-in + Custom + Imported)
  */
 export function getAllCartridges(): CartridgeDefinition[] {
   const custom = getCustomCartridges();
@@ -878,7 +878,7 @@ export async function getVaultStats(): Promise<{
 }
 
 /**
- * Ingests ANY external file (PhET HTML5, PhET JSON, Flash SWF, .ast, .ast.svg, cartridge .json)
+ * Ingests ANY external file (Flash SWF, .astb, .ast, .ast.svg, .svg, cartridge .json)
  * and turns it into a reusable decentralized Cartridge.
  * Implementation lives in src/services/cartridgeImporter.ts.
  */

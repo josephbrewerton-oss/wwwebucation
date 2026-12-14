@@ -97,7 +97,7 @@ const PORTAL_PAGES = [
     source: 'src/pages/curriculum-studio.ts',
     title: "Curriculum & Cartridge Studio — St Joseph's Portal",
     description:
-      'Import international syllabi, transpile legacy SWF/PhET resources, and package offline .astb classroom cartridges with zero cloud uploads.',
+      'Import international syllabi, transpile legacy SWF resources, and package offline .astb classroom cartridges with zero cloud uploads.',
   },
   {
     slug: 'teacher-beacon',

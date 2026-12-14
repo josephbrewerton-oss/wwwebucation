@@ -1432,9 +1432,7 @@
         const isContextMenu = /^\(\s*:(?:contextmenu|on-context)\b/i.test(gText);
         const isKey = /^\(\s*:(?:key|on-key)\b/i.test(gText);
         const isInteractive = /^\(\s*:interactive\b/i.test(gText);
-        const phetHeadMatch = gText.match(/^\(\s*:(phet-[a-z0-9-]+)\b/i);
-        const phetGestureType = phetHeadMatch ? phetHeadMatch[1].toLowerCase() : null;
-        if (!isDraggable && !isRotatable && !isAimable && !isDropZone && !isTrackball && !isClickable && !isHoldable && !isHoverable && !isContextMenu && !isKey && !isInteractive && !phetGestureType) return;
+        if (!isDraggable && !isRotatable && !isAimable && !isDropZone && !isTrackball && !isClickable && !isHoldable && !isHoverable && !isContextMenu && !isKey && !isInteractive) return;
 
         // Extract nested step forms (:seq, :if, :set-var, etc.) and strip them from header before parsing flat attrs
         const nestedStepForms = extractChildForms(gText);
@@ -1554,28 +1552,12 @@
         const keyCodeRaw = flashKeyRaw !== undefined ? flashKeyRaw : extractSlotValue(bodyText, 'key-code');
         const flashKey = typeof keyCodeRaw === 'number' ? keyCodeRaw : undefined;
         const labelStr = extractQuoted(bodyText, 'label');
-        const domainStr = phetGestureType ? extractQuoted(bodyText, 'domain') : null;
-        const readoutVar = phetGestureType ? (extractQuoted(bodyText, 'readout-var') || extractQuoted(bodyText, 'readoutVar')) : null;
-        const voltVar = phetGestureType ? (extractQuoted(bodyText, 'volt-var') || extractQuoted(bodyText, 'voltVar')) : null;
-        const resVar = phetGestureType ? (extractQuoted(bodyText, 'res-var') || extractQuoted(bodyText, 'resVar')) : null;
-        const switchVar = phetGestureType ? (extractQuoted(bodyText, 'switch-var') || extractQuoted(bodyText, 'switchVar')) : null;
-        const loadVar = phetGestureType ? (extractQuoted(bodyText, 'load-var') || extractQuoted(bodyText, 'loadVar')) : null;
-        const branchVar = phetGestureType ? (extractQuoted(bodyText, 'branch-var') || extractQuoted(bodyText, 'branchVar')) : null;
-        const minPxStr = phetGestureType ? extractSlot.call(null, bodyText, /:min-px\s+([\d\.\-]+)/i) : null;
-        const maxPxStr = phetGestureType ? extractSlot.call(null, bodyText, /:max-px\s+([\d\.\-]+)/i) : null;
-        const minPx = minPxStr !== null ? parseFloat(minPxStr) : undefined;
-        const maxPx = maxPxStr !== null ? parseFloat(maxPxStr) : undefined;
-        const socketsStr = phetGestureType ? extractQuoted(bodyText, 'sockets') : null;
         const snapRadiusStr = extractSlot.call(null, bodyText, /:snap-?radius\s+([\d\.\-]+)/i);
         const snapRadius = snapRadiusStr !== null ? parseFloat(snapRadiusStr) : undefined;
-        const slotVar = phetGestureType ? (extractQuoted(bodyText, 'slot-var') || extractQuoted(bodyText, 'slotVar')) : null;
-        const slotVals = phetGestureType ? (extractQuoted(bodyText, 'slot-vals') || extractQuoted(bodyText, 'slotVals')) : null;
         const activeVar = extractQuoted(bodyText, 'active-var') || extractQuoted(bodyText, 'activeVar');
         const hitTarget = extractQuoted(bodyText, 'hit-target') || extractQuoted(bodyText, 'hitTarget');
         const stateButton = extractSlotValue(bodyText, 'state-button') === true || extractSlotValue(bodyText, 'stateButton') === true;
         const bubble = extractSlotValue(bodyText, 'bubble') === true;
-        const impulseStr = phetGestureType ? extractSlot.call(null, bodyText, /:impulse\s+([\d\.\-]+)/i) : null;
-        const impulse = impulseStr !== null ? parseFloat(impulseStr) : undefined;
         const angleOffsetStr = extractSlot.call(null, bodyText, /:angle-?offset\s+([\d\.\-]+)/i);
         const angleOffset = angleOffsetStr !== null ? parseFloat(angleOffsetStr) : undefined;
 
@@ -1649,8 +1631,7 @@
 
         if ((isKey && (code || key)) || target) {
           let gestureType = 'draggable';
-          if (phetGestureType) gestureType = phetGestureType;
-          else if (isKey) gestureType = 'key';
+          if (isKey) gestureType = 'key';
           else if (isAimable) gestureType = 'aimable';
           else if (isDropZone) gestureType = 'drop-zone';
           else if (isHoverable) gestureType = 'hoverable';
@@ -1727,24 +1708,11 @@
             attr,
             ...(flashKey !== undefined ? { flashKey, keyCode: flashKey } : {}),
             ...(labelStr ? { label: labelStr } : {}),
-            ...(domainStr ? { domain: domainStr } : {}),
-            ...(readoutVar ? { readoutVar } : {}),
-            ...(voltVar ? { voltVar } : {}),
-            ...(resVar ? { resVar } : {}),
-            ...(switchVar ? { switchVar } : {}),
-            ...(loadVar ? { loadVar } : {}),
-            ...(branchVar ? { branchVar } : {}),
-            ...(minPx !== undefined ? { minPx } : {}),
-            ...(maxPx !== undefined ? { maxPx } : {}),
-            ...(socketsStr ? { sockets: socketsStr } : {}),
             ...(snapRadius !== undefined ? { snapRadius } : {}),
-            ...(slotVar ? { slotVar } : {}),
-            ...(slotVals ? { slotVals } : {}),
             ...(activeVar ? { activeVar } : {}),
             ...(hitTarget ? { hitTarget } : {}),
             ...(stateButton ? { stateButton: true } : {}),
             ...(bubble ? { bubble: true } : {}),
-            ...(impulse !== undefined ? { impulse } : {}),
             ...(angleOffset !== undefined ? { angleOffset } : {}),
             ...(angleVar ? { angleVar } : {}),
             ...(distVar ? { distVar } : {}),

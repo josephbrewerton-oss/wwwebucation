@@ -10,9 +10,8 @@
  *  5. Raw .ast S-Expression + SVG XML escaping against malicious filenames/titles
  *  6. Living .ast.svg capsule (<script type="text/ast">)
  *  7. Cartridge .json package (including astbBase64 preservation)
- *  8. PhET HTML5 bundle auto-detection & distillation
- *  9. Legacy Adobe Flash .swf binary auto-detection (extension + magic bytes)
- * 10. Negative guards: empty file, corrupted .astb header, oversized file, unsupported extension
+ *  8. Legacy Adobe Flash .swf binary auto-detection (extension + magic bytes)
+ *  9. Negative guards: empty file, corrupted .astb header, oversized file, unsupported extension
  */
 
 import assert from 'node:assert/strict';
@@ -158,15 +157,7 @@ async function runTests() {
   assert.equal(jsonRes.detectedFormat, 'json');
   assert.equal(jsonRes.cartridge.astbBase64, astbRes.cartridge.astbBase64);
 
-  // 8. PhET HTML5 bundle auto-detection
-  const fakePhetHtml = `<!DOCTYPE html><html><head><title>Circuit Construction Kit: DC</title></head><body><script>window.phet={chipper:{project:'circuit-construction-kit-dc',version:'1.3.0',brand:'phet'}};</script></body></html>`;
-  const phetRes = await importCartridgeFilesWithSaver([makeFile(fakePhetHtml, 'circuit-construction-kit-dc_en.html', 'text/html')], save);
-  assert.ok(phetRes);
-  assert.equal(phetRes.detectedFormat, 'phet');
-  assert.equal(phetRes.cartridge.source, 'phet');
-  assert.ok(phetRes.cartridge.astSource?.includes('phet-'), 'Distilled PhET cartridge should emit phet-* reusable gestures');
-
-  // 9. Legacy Flash .swf auto-detection (both by .swf extension and magic-byte sniff)
+  // 8. Legacy Flash .swf auto-detection (both by .swf extension and magic-byte sniff)
   const swfBytes = makeMinimalValidSwf();
   const swfCart = await importCartridgeFileWithSaver(makeFile(swfBytes, 'legacy-demo.swf', 'application/x-shockwave-flash'), save);
   assert.equal(swfCart.category, 'Imported Flash');
@@ -194,6 +185,12 @@ async function runTests() {
     'Unsupported text file must be rejected'
   );
 
+  await assert.rejects(
+    () => importCartridgeFilesWithSaver([makeFile('<html><body>sim</body></html>', 'external-sim.html', 'text/html')], save),
+    /Unsupported file format/i,
+    'Standalone HTML simulation file must be rejected'
+  );
+
   // Oversized file guard via lightweight File-like object
   const fakeHugeFile = {
     name: 'huge.swf',
@@ -205,8 +202,8 @@ async function runTests() {
     'Oversized file must be rejected'
   );
 
-  assert.equal(saved.length, 10, `Expected 10 saved cartridges, got ${saved.length}`);
-  console.log(`✅ Unified Multi-Format Importer ("One Plughole"): ALL 10/10 checks passed!`);
+  assert.equal(saved.length, 9, `Expected 9 saved cartridges, got ${saved.length}`);
+  console.log(`✅ Unified Multi-Format Importer ("One Plughole"): ALL 9/9 format imports + negative guards passed!`);
 }
 
 runTests().catch((err) => {

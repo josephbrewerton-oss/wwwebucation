@@ -1,7 +1,7 @@
-;; Cartridge: Ohm's Law Circuit Lab (phet-ohms-law)
+;; Cartridge: Ohm's Law Circuit Lab (ohms-law-lab)
 ;; Stage: KS3/KS4 PHYSICS | Mode: Sim | Skills: declarative-gestures
 ;; Remix: vars=[voltage, resistance] | checkpoints=2 | zero-js .astb compatible
-(:scene :id "phet-ohms-law" :type "Sim" :oak-id "OAK-KS4-SCI-PHETOHMS" :oak-unit "ks4-science-phet-ohms-law" :title "Ohm's Law Circuit Lab" :stage "KS3/KS4 PHYSICS" :duration 12.0
+(:scene :id "ohms-law-lab" :type "Sim" :oak-id "OAK-KS4-SCI-OHMSLAW" :oak-unit "ks4-science-ohms-law-lab" :title "Ohm's Law Circuit Lab" :stage "KS3/KS4 PHYSICS" :duration 12.0
   (:vars (
     (:var :name "voltage" :val 12.0 :min 1.5 :max 24.0 :step 0.5 :unit "V" :label "Source Voltage (V)")
     (:var :name "resistance" :val 4.0 :min 1.0 :max 12.0 :step 0.5 :unit "Ω" :label "Load Resistance (Ω)")
@@ -46,12 +46,12 @@
       :explanation "Current is inversely proportional to resistance at constant voltage: doubling R from 4 Ω to 8 Ω halves I from 3.00 A to 1.50 A.")
   ))
   (:bindings (
-    (:target "#phet-volt-txt" :attr "textContent" :expr "(str (fixed (num (or voltage 12)) 1) ' V')")
-    (:target "#phet-res-txt" :attr "textContent" :expr "(str (fixed (num (or resistance 4)) 1) ' Ω')")
+    (:target "#ohms-volt-txt" :attr "textContent" :expr "(str (fixed (num (or voltage 12)) 1) ' V')")
+    (:target "#ohms-res-txt" :attr "textContent" :expr "(str (fixed (num (or resistance 4)) 1) ' Ω')")
     (:target "#active-wire" :attr "stroke-dashoffset" :expr "(- 0 (* t 95 current))")
     (:target "#current-readout" :attr "textContent" :expr "(str 'I = ' (fixed current 2) ' A  (' (fixed power 1) ' W)')")
-    (:target "#phet-power-txt" :attr "textContent" :expr "(str (fixed power 1) ' W')")
+    (:target "#ohms-power-txt" :attr "textContent" :expr "(str (fixed power 1) ' W')")
     (:target "#lightbulb" :attr "opacity" :expr "(min 1.0 (+ 0.25 (/ power 90)))")
-    (:target "#phet-bulb-halo" :attr "r" :expr "(+ 24 (min 28 (* power 0.25)))")
+    (:target "#ohms-bulb-halo" :attr "r" :expr "(+ 24 (min 28 (* power 0.25)))")
   ))
 )

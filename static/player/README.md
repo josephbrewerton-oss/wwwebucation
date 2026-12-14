@@ -24,7 +24,6 @@ static/player/
 ├── player-gestures.ast     # Declarative defaults (:controls), universal keys, whiteboard palette & tones
 ├── ast-registry.js         # Streaming scene catalog loader & ASTSceneRegistry
 ├── ast-compiler.js         # SlideScript & compact declarative compiler
-├── ast-phet-bridge.js      # Standalone HTML5 / JSON simulation distillation adapter
 ├── ast-state-hex.js        # Hex state serialization for QR/P2P sync
 ├── ast-webrtc-bus.js       # Air-gapped WebRTC beacon channel
 ├── obs-controller.js       # Classroom & OBS studio controller

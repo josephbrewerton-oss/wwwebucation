@@ -48,8 +48,6 @@ This document locks in the architectural boundaries and exact binary memory layo
 | | Inverse CTM coordinate projection (`grpCTM.inverse()`) | **`[INTERFACE_BOUNDARY]`** | SVG screen matrix inversion; feeds stage-space `(x, y)` into the WASM gesture state. |
 | | Whiteboard Stylus Ink Bézier Smoothing | **`[WASM_CANDIDATE]`** | Quadratic Bézier mid-point calculation and stroke width pressure interpolation. |
 | | Ink SVG Path Generation (`<path d="...">`) & HUD DOM | **`[DOM_PERMANENT]`** | Whiteboard layer SVG DOM nodes. |
-| **`ast-phet-bridge.js`** | PhET Bundle Regex & Property Extraction | **`[WASM_CANDIDATE]`** | Fast byte scanning of JSON/HTML bundles to extract simulation variables. |
-| | AST S-Expression Transpilation | **`[INTERFACE_BOUNDARY]`** | Emits AST S-Expression string representation into player engine. |
 | **`player-ui.js`** | Scrubber timeline, Glassmorphism HUD, Modal Dialogs | **`[DOM_PERMANENT]`** | HTML DOM elements, CSS styles, bilingual subtitle text rendering. |
 | | BSL In-Vision Overlay & WebRTC Video | **`[DOM_PERMANENT]`** | Canvas/video elements, video tracks, browser layout. |
 | **`ast-webrtc-bus.js`** | `RTCPeerConnection`, `RTCDataChannel`, signaling | **`[DOM_PERMANENT]`** | Browser WebRTC network stack. |

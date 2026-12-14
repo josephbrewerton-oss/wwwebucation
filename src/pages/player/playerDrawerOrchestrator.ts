@@ -8,7 +8,6 @@ import { renderNanoAiTutorDrawer } from '../../components/player/NanoAiTutorDraw
 import { renderAstInteractiveLabDrawer } from '../../components/player/AstInteractiveLabDrawer';
 import { renderEppDiagnosticsDrawer } from '../../components/player/EppDiagnosticsDrawer';
 import type { PlayerDisplayMode } from '../../types/playerConfig';
-import type { SupportedPhetPreset } from '../../utils/phetBridge';
 import { getPresetMeta } from './playerCatalog';
 import type { PlayerTransport } from './playerTransport';
 import type { PlayerDomRefs, PlayerRuntimeState } from './playerTypes';
@@ -36,7 +35,7 @@ export interface CreatePlayerDrawerControllerDeps {
   base: string;
   launchCustomCartridge: (cart: CartridgeDefinition) => void;
   onUploadFiles: (files: File[]) => void;
-  onLaunchBuiltinPhet: (key: SupportedPhetPreset) => void;
+  onLaunchPreset: (presetId: string) => void;
   refreshDropdown: () => void;
   renderGrid: () => void;
 }
@@ -51,7 +50,7 @@ export function createPlayerDrawerController(
     base,
     launchCustomCartridge,
     onUploadFiles,
-    onLaunchBuiltinPhet,
+    onLaunchPreset,
     refreshDropdown,
     renderGrid,
   } = deps;
@@ -69,7 +68,6 @@ export function createPlayerDrawerController(
   let swfDrawerModulePromise: Promise<typeof import('../../components/player/SwfTranspilerDrawer')> | null = null;
   let swfDistillerStripModulePromise: Promise<typeof import('../../components/player/SwfDistillerStrip')> | null = null;
   let swfNativeDistillerModulePromise: Promise<typeof import('../../utils/swfNativeDistiller')> | null = null;
-  let phetDrawerModulePromise: Promise<typeof import('../../components/player/PhetTranspilerDrawer')> | null = null;
   let filmStudioDrawerModulePromise: Promise<typeof import('../../components/player/FilmOverlayStudioDrawer')> | null = null;
   let labSheetDrawerModulePromise: Promise<typeof import('../../components/player/LabSheetDrawer')> | null = null;
 
@@ -150,16 +148,6 @@ export function createPlayerDrawerController(
       });
     }
     return swfNativeDistillerModulePromise;
-  }
-
-  function loadPhetDrawerModule() {
-    if (!phetDrawerModulePromise) {
-      phetDrawerModulePromise = import('../../components/player/PhetTranspilerDrawer').catch((err) => {
-        phetDrawerModulePromise = null;
-        throw err;
-      });
-    }
-    return phetDrawerModulePromise;
   }
 
   function loadFilmStudioDrawerModule() {
@@ -422,64 +410,6 @@ export function createPlayerDrawerController(
     );
   }
 
-  function saveAndLaunchTranspiledPhet(res: any) {
-    const phetMeta = res?.metadata;
-    const rawId = phetMeta?.simName || `phet-${Date.now().toString(36)}`;
-    const cleanId = rawId
-      .replace(/\.(html|htm|json|phet|swf)$/i, '')
-      .toLowerCase()
-      .replace(/[^a-z0-9_-]/g, '-') || `phet-${Date.now().toString(36)}`;
-    const cleanTitle =
-      phetMeta?.title || `Science Sim: ${cleanId.replace(/[-_]/g, ' ').replace(/\b\w/g, (c: string) => c.toUpperCase())}`;
-    const isLegacySwf = Boolean(phetMeta?.isFlashSwf);
-    const isLiveCaptured = phetMeta?.synthesisMode === 'live-captured';
-    const attributionNote = phetMeta?.licenseAttribution ? ` ${phetMeta.licenseAttribution}` : '';
-    const cart: CartridgeDefinition = {
-      id: cleanId.startsWith('phet-') || isLegacySwf ? cleanId : `html5-${cleanId}`,
-      title: cleanTitle,
-      stage: isLegacySwf ? 'FLASH TRANSLATED' : isLiveCaptured ? 'HTML5 LIVE CAPTURE' : 'HTML5 SIMULATION',
-      category: isLegacySwf ? 'Imported Flash' : 'Science',
-      type: 'Sim',
-      desc: phetMeta
-        ? `${isLiveCaptured ? 'Live-captured' : 'Statically distilled'} from ${((phetMeta.originalSizeBytes || 0) / 1024).toFixed(0)} KB HTML5 simulation bundle to ${(phetMeta.distilledSizeBytes / 1024).toFixed(1)} KB native SVG + AST (${phetMeta.compressionRatio}).${attributionNote}`
-        : 'Distilled HTML5 simulation running 100% offline as native SVG + AST.',
-      icon: isLegacySwf ? '⚡' : isLiveCaptured ? '🔬' : '⚛️',
-      source: isLegacySwf ? 'imported' : 'phet',
-      svgMarkup: res.svgMarkup,
-      astSource: res.astSource,
-      author: phetMeta?.attributionRequired
-        ? 'Adapted locally from PhET Interactive Simulations (CC-BY 4.0)'
-        : 'Imported HTML5 Bundle (Local)',
-      version: phetMeta?.version || '1.0.0',
-      invariants: phetMeta?.detectedInvariants || ['Physical Conservation Law'],
-      createdAt: Date.now(),
-      updatedAt: Date.now(),
-    };
-    const phetSafety = scanExternalCartridgeSafety(cart);
-    if (!phetSafety.allowed) {
-      showImportStatus(phetSafety.reason || 'Cartridge blocked by safeguarding policy.', 'error');
-      return;
-    }
-    saveCustomCartridge(cart);
-    state.launcherImportPanel = null;
-    renderLauncherImportPanel();
-    if (state.activeDrawer === 'phet' || state.activeDrawer === 'import') {
-      state.activeDrawer = null;
-      renderActiveDrawer();
-    }
-    refreshDropdown();
-    launchCustomCartridge(cart);
-    const fidelitySuffix = isLiveCaptured
-      ? ` (${phetMeta?.capturedElementCount || 0} SVG primitives, ${phetMeta?.capturedBindingCount || 0} fitted bindings)`
-      : phetMeta?.fidelityTier === 'approximate'
-        ? ' (Safe Static Estimate — open HTML5 Sim Inspector for opt-in Live Capture)'
-        : '';
-    showImportStatus(
-      `${isLiveCaptured ? '🔬 Live-captured' : '⚛️ Distilled'} "${cart.title}"${phetMeta?.compressionRatio ? ` (${phetMeta.compressionRatio})` : ''}${fidelitySuffix} — saved to Local Vault & launched on stage.`,
-      'success'
-    );
-  }
-
   function saveAndLaunchTranspiledSwf(
     res: any,
     rawName: string,
@@ -695,7 +625,6 @@ export function createPlayerDrawerController(
     if (
       state.activeDrawer === 'import' ||
       state.activeDrawer === 'create' ||
-      state.activeDrawer === 'phet' ||
       state.activeDrawer === 'swf'
     ) {
       state.activeDrawer = null;
@@ -727,27 +656,6 @@ export function createPlayerDrawerController(
       })
       .catch((err) => {
         renderDrawerLoadError(targetEl, 'Quick Cartridge Builder', err);
-      });
-  }
-
-  function renderPhetPanelInto(targetEl: HTMLElement, onClosePanel: () => void) {
-    targetEl.innerHTML =
-      '<div style="padding:12px; font-size:0.8rem; color:#94a3b8;">⏳ Loading HTML5 Simulation Transpiler...</div>';
-    loadPhetDrawerModule()
-      .then(({ renderPhetTranspilerDrawer }) => {
-        if (state.pageDisposed || !targetEl.isConnected) return;
-        const drawerEl = renderPhetTranspilerDrawer({
-          setCustomSvgCode: () => {},
-          setCustomAstCode: () => {},
-          postToPlayer: (payload) => transport.postToPlayer(payload),
-          setHotReloadFlash: () => {},
-          onLaunchCartridge: (res) => saveAndLaunchTranspiledPhet(res),
-          onClose: onClosePanel,
-        });
-        targetEl.replaceChildren(drawerEl);
-      })
-      .catch((err) => {
-        renderDrawerLoadError(targetEl, 'HTML5 Simulation Importer', err);
       });
   }
 
@@ -862,12 +770,11 @@ export function createPlayerDrawerController(
           initialTab: activeTab,
           onTabChange: onSwitchTab,
           onFilesSelected: (files) => onUploadFiles(files),
-          onLaunchBuiltinPhet: (key) => {
+          onLaunchPreset: (presetId) => {
             onClosePanel();
-            onLaunchBuiltinPhet(key);
+            onLaunchPreset(presetId);
           },
           onMountQuickBuilder: (bodyEl) => renderQuickBuilderPanelInto(bodyEl, onClosePanel),
-          onMountPhetInspector: (bodyEl) => renderPhetPanelInto(bodyEl, onClosePanel),
           onMountSwfStudio: (bodyEl) => renderSwfPanelInto(bodyEl, mode, onClosePanel),
           onClose: onClosePanel,
         });
@@ -891,11 +798,6 @@ export function createPlayerDrawerController(
       dom.launcherSwfBtn.style.background = state.launcherImportPanel === 'swf' ? '#fef3c7' : '#fffbeb';
       dom.launcherSwfBtn.style.borderColor = state.launcherImportPanel === 'swf' ? '#b45309' : '#d97706';
     }
-    if (dom.launcherPhetBtn) {
-      dom.launcherPhetBtn.setAttribute('aria-expanded', String(state.launcherImportPanel === 'phet'));
-      dom.launcherPhetBtn.style.background = state.launcherImportPanel === 'phet' ? '#bae6fd' : '#e0f2fe';
-      dom.launcherPhetBtn.style.borderColor = state.launcherImportPanel === 'phet' ? '#0369a1' : '#0284c7';
-    }
     if (!state.launcherImportPanel) {
       dom.launcherSwfMount.style.display = 'none';
       dom.launcherSwfMount.replaceChildren();
@@ -909,11 +811,9 @@ export function createPlayerDrawerController(
     const activeTab: UnifiedImportTab =
       state.launcherImportPanel === 'create'
         ? 'create'
-        : state.launcherImportPanel === 'phet'
-          ? 'phet'
-          : state.launcherImportPanel === 'swf'
-            ? 'swf'
-            : 'auto';
+        : state.launcherImportPanel === 'swf'
+          ? 'swf'
+          : 'auto';
     renderUnifiedImportPanelInto(
       dom.launcherSwfMount,
       'launcher',
@@ -998,7 +898,6 @@ export function createPlayerDrawerController(
     const isImportDrawerOpen =
       state.activeDrawer === 'import' ||
       state.activeDrawer === 'create' ||
-      state.activeDrawer === 'phet' ||
       state.activeDrawer === 'swf';
     if (dom.openBtn) {
       dom.openBtn.setAttribute('aria-expanded', String(isImportDrawerOpen));
@@ -1009,10 +908,6 @@ export function createPlayerDrawerController(
     if (dom.swfImportBtn) {
       dom.swfImportBtn.style.background = state.activeDrawer === 'swf' ? '#78350f' : '#1e293b';
       dom.swfImportBtn.style.borderColor = state.activeDrawer === 'swf' ? '#fbbf24' : '#d97706';
-    }
-    if (dom.phetImportBtn) {
-      dom.phetImportBtn.style.background = state.activeDrawer === 'phet' ? '#075985' : '#1e293b';
-      dom.phetImportBtn.style.borderColor = state.activeDrawer === 'phet' ? '#38bdf8' : '#0284c7';
     }
 
     if (!state.activeDrawer) {
@@ -1185,8 +1080,7 @@ export function createPlayerDrawerController(
     } else if (
       state.activeDrawer === 'import' ||
       state.activeDrawer === 'create' ||
-      state.activeDrawer === 'swf' ||
-      state.activeDrawer === 'phet'
+      state.activeDrawer === 'swf'
     ) {
       const wrap = document.createElement('div');
       wrap.style.cssText = 'padding:16px 18px; color:#f8fafc;';
@@ -1194,11 +1088,9 @@ export function createPlayerDrawerController(
       const activeTab: UnifiedImportTab =
         state.activeDrawer === 'create'
           ? 'create'
-          : state.activeDrawer === 'phet'
-            ? 'phet'
-            : state.activeDrawer === 'swf'
-              ? 'swf'
-              : 'auto';
+          : state.activeDrawer === 'swf'
+            ? 'swf'
+            : 'auto';
       renderUnifiedImportPanelInto(
         wrap,
         'stage',

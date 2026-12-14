@@ -1,7 +1,7 @@
-;; Cartridge: Faraday's Electromagnetic Induction (phet-faraday)
+;; Cartridge: Faraday's Electromagnetic Induction (faraday-induction)
 ;; Stage: KS4 PHYSICS | Mode: Sim | Skills: declarative-gestures
 ;; Remix: vars=[magnetOffset, coilTurns, oscSpeed] | checkpoints=2 | zero-js .astb compatible
-(:scene :id "phet-faraday" :type "Sim" :oak-id "OAK-KS4-SCI-PHETFARAD" :oak-unit "ks4-science-phet-faraday" :title "Faraday's Electromagnetic Induction" :stage "KS4 PHYSICS" :duration 14.0
+(:scene :id "faraday-induction" :type "Sim" :oak-id "OAK-KS4-SCI-FARADAY" :oak-unit "ks4-science-faraday-induction" :title "Faraday's Electromagnetic Induction" :stage "KS4 PHYSICS" :duration 14.0
   (:vars (
     (:var :name "magnetOffset" :val 0 :min -150 :max 150 :step 5 :unit "mm" :label "Magnet Position Offset")
     (:var :name "coilTurns" :val 4 :min 1 :max 8 :step 1 :unit "turns" :label "Solenoid Turns (N)")

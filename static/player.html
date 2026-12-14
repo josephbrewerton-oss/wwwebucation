@@ -17,7 +17,7 @@
         <!-- Injected dynamically from ASTSceneRegistry -->
       </select>
       <button type="button" id="btn-open-file" title="Open local simulation (.astb, .ast, .svg, .json) or dual pair">📂 <span class="btn-label">Open...</span></button>
-      <input type="file" id="file-input-hidden" accept=".ast,.svg,.astb,.json,.html,.phet,.swf" multiple style="display:none;" />
+      <input type="file" id="file-input-hidden" accept=".ast,.svg,.astb,.json,.swf" multiple style="display:none;" />
     </div>
 
     <div class="header-actions">
@@ -329,7 +329,7 @@
           </div>
           <div id="mode-card-developer" class="mode-card">
             <div class="mode-card-header"><span>🛠️</span> Developer</div>
-            <div class="mode-card-desc">Full SVG/AST code lathe, element inspector, 3D orbits &amp; HTML5 sim transpiler.</div>
+            <div class="mode-card-desc">Full SVG/AST code lathe, element inspector, 3D orbits &amp; cartridge tools.</div>
           </div>
         </div>
 
@@ -524,7 +524,7 @@
     </div>
   </footer>
 
-  <!-- Modular Core Scripts (optional Physics, 3D, Parser, File Ingest, State/SCORM, Checkpoints, Whiteboard, Registry Fallbacks, Studio, Broadcast, Voice, Exporter, Profiler, AI Director, Compiler, PhET & SWF VMs load on demand via ast-lazy-loader.js) -->
+  <!-- Modular Core Scripts (optional Physics, 3D, Parser, File Ingest, State/SCORM, Checkpoints, Whiteboard, Registry Fallbacks, Studio, Broadcast, Voice, Exporter, Profiler, AI Director, Compiler & SWF VMs load on demand via ast-lazy-loader.js) -->
   <script src="./player/ast-lazy-loader.js"></script>
   <script src="./player/ast-local-store.js"></script>
   <script src="./player/ast-render-boundary.js"></script>

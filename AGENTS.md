@@ -11,7 +11,7 @@
   - **Self-Contained & Air-Gap Ready**: All audio (procedural Web Audio), BSL/Makaton interpretation (procedural SVG skeletal avatar), interactive simulations/storybooks (`.ast`/`.astb` + inline SVG), and on-device Eco Mode rules must work 100% offline with zero external network calls once cached or delivered via local mesh / QR sneakernet.
   - **Verified Data & Online-Use Savings (Measured vs. Conventional EdTech)**:
     - *Initial Boot Shell*: **~28.5 KB total gzipped** (`19.5 KB` JS + `5.8 KB` CSS + `3.1 KB` HTML; 0 third-party requests) vs. `2.5–8 MB` for a typical React/Next.js portal (**~99% smaller**; boots in < 1s on 2G/50 kbps links).
-    - *Complete 89-Module Curriculum Sample Set*: **~355 KB total gzipped** (`~148 KB` `.astb` bytecode + `~207 KB` `.svg` stages — **~4.1 KB avg/module**, **~6.1 KB** per 5-page illustrated decodable book) vs. `150–400 MB` for 89 conventional HTML5/PhET/SCORM modules (**> 99.8% smaller**).
+    - *Complete 89-Module Curriculum Sample Set*: **~355 KB total gzipped** (`~148 KB` `.astb` bytecode + `~207 KB` `.svg` stages — **~4.1 KB avg/module**, **~6.1 KB** per 5-page illustrated decodable book) vs. `150–400 MB` for 89 conventional HTML5/SCORM simulation modules (**> 99.8% smaller**).
     - *Player Engine + Gesture VM + BSL Interpreter*: **~223 KB total gzipped** (`122.4 KB` engine + `31.3 KB` gesture VM + `2.0 KB` `player-gestures.ast` + `~64 KB` vector BSL avatar & lexicon; 0 KB external audio/video) vs. `150–300 MB` per 30-min streamed BSL video lesson (**~99.97% smaller**).
     - *Entire Platform Cached Once (~600 KB gzipped total) -> **0 bytes/session ongoing online use***: Eliminates recurring mobile-data / satellite / WAN bandwidth (saving **50–150 GB/month per 30-student classroom** and enabling 100% air-gapped prison and rural school operation).
 - **Framework**: High-performance client-side Single Page Application (SPA) powered by **Vite `^8.3.6`** (Rolldown / esbuild `^0.28.1`), **TypeScript `^5.6.3` (Native Web Standards / Zero React)**, and a lightweight native micro-router (`src/router.ts`).
@@ -35,7 +35,7 @@
   - `npx tsx scripts/test-swf-ruffle-parity.ts` (8-suite general-purpose AVM1/AVM2, audio, visual FX, media-input bus, and preloader parity checks)
 
 ## Lumina Player (AST Vector Runtime & Zero-Bloat Fantasy Engine)
-- **Decoupled Engine Core**: Located in `static/player/` (`ast-engine.js`, `ast-registry.js`, `ast-state-hex.js`, `site-gestures.js`, `player-gestures.ast`, `ast-lazy-loader.js`, `ast-phet-bridge.js`, `ast-compiler.js`, `ast-webrtc-bus.js`, `obs-controller.js`, `player-ui.js`).
+- **Decoupled Engine Core**: Located in `static/player/` (`ast-engine.js`, `ast-registry.js`, `ast-state-hex.js`, `site-gestures.js`, `player-gestures.ast`, `ast-lazy-loader.js`, `ast-compiler.js`, `ast-webrtc-bus.js`, `obs-controller.js`, `player-ui.js`).
 - **Zero-Bloat Invariant**: Initial SPA boot bundle < 20 KB gzipped (verified ~16.3 kB JS + ~5.9 kB CSS). Core Lumina Player kernel (`static/player/ast-engine.js`) with embedded sub-stepped physics, `:scope` plotter, `:ledger`, & profiler is ~107 KB gzipped with 0 external runtime dependencies, sub-15 ms cold start, and < 8 MB RAM footprint.
 - **WASM Linear Memory Contract**:
   - Operates within a strictly fixed 7-page (448 KB) WASM linear memory pool (`docs/WASM_ARCHITECTURE_CONTRACT.md`).
@@ -49,9 +49,9 @@
   - Dual delivery: Companion pairs (`.svg` + `.ast`) or living single-file capsules (`.ast.svg`).
   - Pre-compiled binary bytecode (`.astb` and `.astbs` data packs via `scripts/compile-ast-bytecode.ts`) enabling sub-0.2 ms instant deserialization and zero GC pause on low-spec hardware.
   - Verified against `cartridge-checksums.json` and indexed in `scenes.manifest.json`.
-- **Architectural Superiority Over PhET**:
-  - **20–45× Lighter Footprint**: ~107 KB gzipped all-in VM runtime (16.3 kB SPA shell) vs PhET's 2,000–5,000 KB monolithic Scenery/Kite/Dot bundle.
-  - **Cold Start & Memory**: < 15 ms boot time, < 8 MB RAM vs PhET's 1,200–2,500 ms boot time, 45–90 MB RAM.
+- **Architectural Advantage Over Monolithic HTML5 Simulations**:
+  - **20–45× Lighter Footprint**: ~107 KB gzipped all-in VM runtime (16.3 kB SPA shell) vs 2,000–5,000 KB monolithic HTML5 scene-graph bundles.
+  - **Cold Start & Memory**: < 15 ms boot time, < 8 MB RAM vs 1,200–2,500 ms boot time and 45–90 MB RAM in conventional HTML5 simulation frameworks.
   - **On-Device Edge AI Generation**: Declarative S-Expressions allow Gemini Nano to generate working simulations in ~500 ms.
   - **Classroom Smartboard / Stylus Whiteboard**: Native in-stage quadratic Bézier ink layer (`#annotation-ink-root`) for Promethean, SMART, ViewSonic & iPad pens.
 - **Tri-Mode Execution Engine**:

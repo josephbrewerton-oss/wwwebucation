@@ -1,7 +1,7 @@
-;; Cartridge: Balancing Chemical Equations (phet-balancing-chemical)
+;; Cartridge: Balancing Chemical Equations (balancing-chemical)
 ;; Stage: KS3/KS4 CHEMISTRY | Mode: Sim | Skills: declarative-gestures
 ;; Remix: vars=[cH2, cO2, cH2O] | checkpoints=2 | zero-js .astb compatible
-(:scene :id "phet-balancing-chemical" :type "Sim" :oak-id "OAK-KS4-SCI-PHETBALAN" :oak-unit "ks4-science-phet-balancing-chemical" :title "Balancing Chemical Equations" :stage "KS3/KS4 CHEMISTRY" :duration 12.0
+(:scene :id "balancing-chemical" :type "Sim" :oak-id "OAK-KS4-SCI-BALANCING" :oak-unit "ks4-science-balancing-chemical" :title "Balancing Chemical Equations" :stage "KS3/KS4 CHEMISTRY" :duration 12.0
   (:vars (
     (:var :name "cH2" :val 2 :min 1 :max 6 :step 1 :label "H₂ Coefficient")
     (:var :name "cO2" :val 1 :min 1 :max 4 :step 1 :label "O₂ Coefficient")

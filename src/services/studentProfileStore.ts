@@ -140,9 +140,9 @@ export function formatTopicTitle(rawTopicId: string): string {
   if (!rawTopicId) return 'General Study';
 
   // Grab the specific topic suffix if using namespaces like ks1:sci:1:plants
-  const baseName = rawTopicId.includes(':') 
-    ? rawTopicId.split(':').pop() || rawTopicId 
-    : rawTopicId.replace(/^phet[-_]/i, '');
+  const baseName = rawTopicId.includes(':')
+    ? rawTopicId.split(':').pop() || rawTopicId
+    : rawTopicId;
 
   return baseName
     .split(/[_-]/)
@@ -167,7 +167,7 @@ export function inferMisSubjectDomain(rawTopicId: string): string {
     if (candidate.includes('geog')) return 'GEOGRAPHY';
     return candidate.replace(/_/g, ' ').toUpperCase();
   }
-  if (/phet|atom|dna|circuit|gas|pendulum|faraday|ohm|acid|solar|water-cycle|photosynthesis|fish-tank|velocity|vector-racing/.test(lower)) {
+  if (/atom|dna|circuit|gas|pendulum|faraday|ohm|acid|balancing-chemical|solar|water-cycle|photosynthesis|fish-tank|velocity|vector-racing/.test(lower)) {
     return 'SCIENCE';
   }
   if (/fraction|pythagoras|bodmas|algebra|calculus|times-tables|domino|math|elevation/.test(lower)) {
