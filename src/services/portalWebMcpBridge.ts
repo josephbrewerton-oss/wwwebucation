@@ -1,4 +1,4 @@
-// src/services/webMcpBridge.ts
+// src/services/portalWebMcpBridge.ts
 /**
  * St Joseph's Curriculum Portal — W3C WebMCP Bridge
  * Specification: W3C Web Machine Learning Community Group (Google Chrome & Microsoft)

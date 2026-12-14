@@ -1497,7 +1497,7 @@ export class PersistentAppShellElement extends HTMLElement {
         void this.applyPageTranslation(savedLang);
       }
       void ensureNanoController();
-      import('../services/webMcpBridge')
+      import('../services/portalWebMcpBridge')
         .then(({ initWebMcpBridge }) => {
           this.cleanupWebMcp = initWebMcpBridge(navigate);
         })

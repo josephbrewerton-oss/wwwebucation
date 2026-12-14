@@ -53,7 +53,7 @@ Current active repository structure (Vite 8+ SPA, Edge AI Engine, PWA):
   - `src/pages/not-found.ts` — 404 handler
 - `src/services/`
   - `src/services/dataSaverStore.ts` — Ultra-low bandwidth & battery saver controller
-  - `src/services/offlineSyncService.ts` — One-click curriculum pre-cacher for offline learning
+  - `src/services/offlineSync.ts` — One-click curriculum pre-cacher for offline learning
   - `src/services/curriculumPackStore.ts` — Custom curriculum packs storage in IndexedDB
   - `src/services/dbStore.ts` — IndexedDB local state store
   - `src/services/jotter-db.ts` — Local student exercise jotter

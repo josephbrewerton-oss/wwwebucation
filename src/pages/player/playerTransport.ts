@@ -4,7 +4,7 @@ import {
   registerWebMcpTools,
   type PlayerMcpTransport,
   type WebMcpRegistrationHandle,
-} from '../../engine/webmcpBridge';
+} from '../../engine/simWebMcpBridge';
 import { bindSitePlayerAdapter } from '../../engine/nanoSiteManager';
 import type {
   EppBenchTransport,

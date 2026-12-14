@@ -171,8 +171,8 @@ Sitemap-AST: /sitemap.ast
 # -----------------------------------------------------------------------------
 # Agents operating inside the client browser discover and invoke schema-validated
 # tools registered via W3C WebMCP (navigator.modelContext / document.modelContext).
-# Site-level tools (src/services/webMcpBridge.ts & src/engine/nanoSiteManager.ts)
-# and Cartridge/Player runtime tools (src/engine/webmcpBridge.ts) coexist additively:
+# Site-level tools (src/services/portalWebMcpBridge.ts & src/engine/nanoSiteManager.ts)
+# and Cartridge/Player runtime tools (src/engine/simWebMcpBridge.ts) coexist additively:
 
 Tool: launch_simulation
 Description: Boots an AST Vector Simulation cartridge into the interactive Lumina Player stage from .ast or .astb bytecode.
@@ -213,7 +213,7 @@ Description: Dispatches a validated declarative S-Expression command tuple to th
 Parameters:
   - tuple (string, required): S-Expression command tuple (e.g., '(:set-var "voltage" 9)')
 
-# Note: When an interactive cartridge is mounted on /player, src/engine/webmcpBridge.ts
+# Note: When an interactive cartridge is mounted on /player, src/engine/simWebMcpBridge.ts
 # additionally registers per-cartridge parameter inspection, clamping, and timeline tools
 # with automatic AbortSignal teardown on cartridge unload.
 

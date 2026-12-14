@@ -11,11 +11,11 @@ import {
   registerWebMcpTools as registerPlayerWebMcpTools,
   runWebMcpBenchmark,
   type PlayerMcpTransport,
-} from '../../src/engine/webmcpBridge';
+} from '../../src/engine/simWebMcpBridge';
 import {
   registerWebMcpTools as registerPortalWebMcpTools,
   unregisterWebMcpTools as unregisterPortalWebMcpTools,
-} from '../../src/services/webMcpBridge';
+} from '../../src/services/portalWebMcpBridge';
 import {
   computeAstVsJsonCompression,
   formatEppReportMarkdown,

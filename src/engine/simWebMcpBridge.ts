@@ -1,4 +1,4 @@
-// src/engine/webmcpBridge.ts
+// src/engine/simWebMcpBridge.ts
 /**
  * W3C WebMCP (document.modelContext) Bridge & Benchmark
  *

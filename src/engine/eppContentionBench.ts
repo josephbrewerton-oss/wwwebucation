@@ -29,7 +29,7 @@ import {
   type PlayerMcpTransport,
   type WebMcpBenchmarkResult,
   type WebMcpToolDescriptor,
-} from './webmcpBridge';
+} from './simWebMcpBridge';
 
 export const EPP_DOSSIER_STATE_KEY = 'epp_last_telemetry_dossier';
 

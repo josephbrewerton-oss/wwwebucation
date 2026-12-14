@@ -473,7 +473,7 @@ External websites can embed interactive vector cartridges on demand from a separ
 
 ### 10.4. W3C WebMCP (`navigator.modelContext`) Integration
 WebMCP-capable browser agents can inspect and control the player directly via structured JSON-Schema tools:
-- **Main Portal (`/player`)**: Registers 8 tools via `src/engine/webmcpBridge.ts` and `src/engine/nanoSiteManager.ts` (`ast_read_state`, `ast_set_var`, `ast_dispatch_action`, `site_get_manifest`, `site_manage_surface`, `site_dispatch_wasm_tuple`, etc.).
+- **Main Portal (`/player`)**: Registers 8 tools via `src/engine/simWebMcpBridge.ts` and `src/engine/nanoSiteManager.ts` (`ast_read_state`, `ast_set_var`, `ast_dispatch_action`, `site_get_manifest`, `site_manage_surface`, `site_dispatch_wasm_tuple`, etc.).
 - **Standalone & Chromeless Embeds (`/player/index.html`)**: `static/player/ast-bridge-telemetry.js` (`registerStandaloneWebMcp`) additively registers 4 tools directly on `navigator.modelContext`:
   1. `ast_read_state` *(read-only)* — returns compact active scene ID, progress, `:vars`, bounds, computed values, and checkpoints.
   2. `ast_set_var` — mutates any declared `:var` strictly clamped to its `[min, max]` bounds and updates reactive SVG bindings.

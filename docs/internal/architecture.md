@@ -60,7 +60,7 @@ Legacy SWF / Flash Transcompiler & Pure-SVG VMs: Client-side decompiler in `src/
 A zero-404 navigation substrate that intercepts non-canonical or legacy deep links, projects the request onto the hierarchical curriculum tree, and automatically redirects or renders dynamic AST views without broken paths.
 
 3. Directory Layout & Module Boundaries
-`src/engine/`: Core runtime orchestration, including `aicaller.ts`, `hypercall.ts`, `webmcpBridge.ts`, `eppContentionBench.ts`, and `operational-language.ts`.
+`src/engine/`: Core runtime orchestration, including `aicaller.ts`, `hypercall.ts`, `simWebMcpBridge.ts`, `eppContentionBench.ts`, and `operational-language.ts`.
 
 `src/components/`: Native Web Components and UI controllers, including `PersistentAppShell.ts`, `NativeBslInterpreter.ts`, `componentsFlow.ts`, and `src/components/player/`.
 

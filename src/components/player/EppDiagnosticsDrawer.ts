@@ -26,7 +26,7 @@ import {
   runWebMcpBenchmark,
   type WebMcpBenchmarkResult,
   type WebMcpRegistrationHandle,
-} from '../../engine/webmcpBridge';
+} from '../../engine/simWebMcpBridge';
 
 export interface EppDiagnosticsDrawerProps {
   onClose: () => void;
