@@ -70,7 +70,13 @@
       this.controlMask = 0x7ff;
       this._profileLoaded = false;
 
-      // Pointer Drag State
+      // Pointer Drag State (Per-pointer Map for true multi-touch + legacy primary-slot mirrors)
+      this._activeDrags = new Map();
+      this._pendingTapOrDrag = new Map();
+      this._activeKeyboardGrab = null;
+      this._ariaLiveEl = null;
+      this._announceTimer = null;
+      this._lastAnnouncedText = '';
       this.isDragging = false;
       this.dragTarget = null;
       this.dragMode = null; // 'generic', 'rotate', 'trackball', 'bind-input', or registered plugin drag mode
@@ -186,6 +192,9 @@
           if (this._activePressVars) this._activePressVars.clear();
           this.invalidateGestureCache();
           this._lastSyncedTimelineVal = null;
+          if (this._activeDrags) this._activeDrags.clear();
+          if (this._pendingTapOrDrag) this._pendingTapOrDrag.clear();
+          this._activeKeyboardGrab = null;
           this.isDragging = false;
           this.dragTarget = null;
           this.dragMode = null;
@@ -479,6 +488,13 @@
 
     destroy() {
       this._releaseAllHeldInputs(false);
+      if (this._activeDrags) this._activeDrags.clear();
+      if (this._pendingTapOrDrag) this._pendingTapOrDrag.clear();
+      this._activeKeyboardGrab = null;
+      if (this._announceTimer) {
+        clearTimeout(this._announceTimer);
+        this._announceTimer = null;
+      }
       if (this._activeHoverVars) this._activeHoverVars.clear();
       if (this._activeHoverActions) this._activeHoverActions.clear();
       if (this._activePressVars) this._activePressVars.clear();
@@ -1088,6 +1104,29 @@
     playAudioTone(frequency = 440, type = 'sine', duration = 0.1, gainVal = 0.15) {
       const _a = _getGesturesActions();
       if (_a && typeof _a.playAudioTone === 'function') _a.playAudioTone.call(this, frequency, type, duration, gainVal);
+    }
+
+    playValueTone(ratio, toneRange = null, hitBoundary = false) {
+      const _a = _getGesturesActions();
+      if (_a && typeof _a.playValueTone === 'function') _a.playValueTone.call(this, ratio, toneRange, hitBoundary);
+    }
+
+    announceLive(message, options = {}) {
+      const _a = _getGesturesActions();
+      if (_a && typeof _a.announceLive === 'function') _a.announceLive.call(this, message, options);
+    }
+
+    getActiveDragCount() {
+      if (this._activeDrags && this._activeDrags.size > 0) return this._activeDrags.size;
+      return this.isDragging && this.dragTarget ? 1 : 0;
+    }
+
+    cancelActiveDrag(pointerId = null) {
+      const _i = _getGesturesInput();
+      if (_i && typeof _i.cancelActiveDrag === 'function') {
+        return _i.cancelActiveDrag.call(this, pointerId);
+      }
+      return false;
     }
 
     // =========================================================================

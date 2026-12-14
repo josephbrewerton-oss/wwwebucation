@@ -20,14 +20,14 @@
   ;; 2. Supported Declarative Gesture Primitives (Extracted from ASTDirectGestureSubsystem)
   ;; Zero-JS declarative actions handled natively by site-gestures.js so Nano can reason in pure AST.
   (:primitives
-    (:primitive :type "clickable"   :actions ("step-slide" "goto-slide" "seek" "remediate" "reset-drop-zones" "timeline-play" "timeline-stop" "timeline-toggle" "timeline-goto" "timeline-next" "timeline-prev" "navigate" "load-cartridge" "toggle-bsl" "toggle-sound" "open-tutor" "set-render-mode" "site-directive" "set-var" "toggle-var" "step-var" "speak-var" "fallback-var" "speak-attr" "tone" "speak") :attrs ("target" "hit-target" "from-attr" "hover-var" "press-var" "leave-val" "hover-tone" "on-val" "off-val" "hold-delay-ms" "repeat-ms" "hold-rate" "timeline" "frame" "frame-label" "play" "loop" "t" "rewind-to" "pieces" "zones" "count-var" "drop-var" "miss-var" "hover-zone-var"))
-    (:primitive :type "holdable"    :actions ("hold-var" "step-var" "timeline-play" "timeline-stop" "timeline-toggle" "timeline-goto" "timeline-next" "timeline-prev" "spawn" "grid-step") :hold-delay-ms 160 :attrs ("target" "hover-var" "press-var" "hit-target" "label" "state-button" "hold-delay-ms" "repeat-ms" "rate" "hold-rate" "timeline" "frame" "frame-label" "play" "loop"))
+    (:primitive :type "clickable"   :actions ("step-slide" "goto-slide" "seek" "remediate" "reset-drop-zones" "timeline-play" "timeline-stop" "timeline-toggle" "timeline-goto" "timeline-next" "timeline-prev" "navigate" "load-cartridge" "toggle-bsl" "toggle-sound" "open-tutor" "set-render-mode" "site-directive" "set-var" "toggle-var" "step-var" "speak-var" "fallback-var" "speak-attr" "tone" "speak") :attrs ("target" "hit-target" "touch-pad" "drag-threshold" "from-attr" "hover-var" "press-var" "leave-val" "hover-tone" "on-val" "off-val" "hold-delay-ms" "repeat-ms" "hold-rate" "timeline" "frame" "frame-label" "play" "loop" "t" "rewind-to" "pieces" "zones" "count-var" "drop-var" "miss-var" "hover-zone-var"))
+    (:primitive :type "holdable"    :actions ("hold-var" "step-var" "timeline-play" "timeline-stop" "timeline-toggle" "timeline-goto" "timeline-next" "timeline-prev" "spawn" "grid-step") :hold-delay-ms 160 :attrs ("target" "hover-var" "press-var" "hit-target" "touch-pad" "label" "state-button" "hold-delay-ms" "repeat-ms" "rate" "hold-rate" "timeline" "frame" "frame-label" "play" "loop"))
     (:primitive :type "hoverable"   :attrs ("target" "var" "hover-var" "press-var" "from-attr" "val" "leave-val" "hover-tone" "tone"))
     (:primitive :type "contextmenu" :attrs ("target" "action" "set-var" "toggle-var" "step-var" "from-attr" "tone"))
-    (:primitive :type "draggable"   :axes ("x" "y" "xy") :modes ("generic" "bind-input") :attrs ("target" "min-x" "max-x" "min-y" "max-y" "step" "invert" "relative" "seek" "tone"))
-    (:primitive :type "rotatable"   :attrs ("target" "cx" "cy" "var"))
-    (:primitive :type "aimable"     :attrs ("target" "cx" "cy" "angle-var" "dist-var" "angle-offset" "min" "max" "target-min" "target-max" "in-zone-var" "sweep-var" "sweep-rate" "stage-aim" "track-hover" "no-transform"))
-    (:primitive :type "drop-zone"   :attrs ("target" "zones" "snap" "snap-radius" "bring-to-front" "lock-on-drop" "match-attr" "return-on-miss" "hover-zone-var" "drop-var" "drop-val" "zone-attr" "count-var" "miss-var" "miss-delta" "drop-tone" "miss-tone"))
+    (:primitive :type "draggable"   :axes ("x" "y" "xy") :modes ("generic" "bind-input") :attrs ("target" "track-target" "min-x" "max-x" "min-y" "max-y" "step" "fine-step" "coarse-step" "invert" "relative" "seek" "tone" "tone-range" "touch-pad" "touch-snag" "drag-threshold" "cancel-rollback" "label" "unit" "announce"))
+    (:primitive :type "rotatable"   :attrs ("target" "cx" "cy" "var" "step" "fine-step" "coarse-step" "tone" "tone-range" "touch-pad" "touch-snag" "cancel-rollback" "label" "unit" "announce"))
+    (:primitive :type "aimable"     :attrs ("target" "cx" "cy" "angle-var" "dist-var" "angle-offset" "min" "max" "target-min" "target-max" "in-zone-var" "sweep-var" "sweep-rate" "stage-aim" "track-hover" "no-transform" "touch-pad" "label"))
+    (:primitive :type "drop-zone"   :attrs ("target" "zones" "snap" "snap-radius" "bring-to-front" "lock-on-drop" "match-attr" "return-on-miss" "hover-zone-var" "drop-var" "drop-val" "zone-attr" "count-var" "miss-var" "miss-delta" "drop-tone" "miss-tone" "touch-pad" "drag-threshold" "cancel-rollback" "label" "announce"))
     (:primitive :type "trackball"   :attrs ("target" "yaw-var" "pitch-var" "pitch-min" "pitch-max") :default-pitch-min -65 :default-pitch-max 65)
     (:primitive :type "key"         :attrs ("code" "key" "action" "delta" "count" "var" "timeline" "frame" "frame-label" "play" "loop" "t" "rewind-to" "route" "preset" "prompt" "set-var" "toggle-var" "step-var" "hold-var" "clear-var" "reset-var" "reset-val" "rate" "hold-rate" "hold-delay-ms" "repeat-ms" "tone" "speak" "speak-var")))
 
@@ -95,8 +95,9 @@
     (:tone :event "erase"   :freq 220 :wave "sine"     :duration 0.04 :gain 0.15)
     (:tone :event "undo"    :freq 330 :wave "sine"     :duration 0.05 :gain 0.15)
     (:tone :event "redo"    :freq 523 :wave "sine"     :duration 0.05 :gain 0.15)
-    (:tone :event "success" :freq 659 :wave "sine"     :duration 0.09 :gain 0.14)
-    (:tone :event "error"   :freq 220 :wave "sawtooth" :duration 0.11 :gain 0.11))
+    (:tone :event "success"  :freq 659 :wave "sine"     :duration 0.09 :gain 0.14)
+    (:tone :event "error"    :freq 220 :wave "sawtooth" :duration 0.11 :gain 0.11)
+    (:tone :event "boundary" :freq 155 :wave "triangle" :duration 0.04 :gain 0.12))
 
   ;; 6. Declarative Reusable & Inheritable Player Skills (Activated via (:use-skill "<id>" ...))
   ;; Skills support single or multiple inheritance (:extends "parent" | :extends ("a" "b"))

@@ -3531,4 +3531,9 @@ svg [tabindex="0"]:focus-visible {
   outline-offset: 2px;
 }
 
-
+svg .ast-keyboard-grabbed,
+svg [aria-grabbed="true"] {
+  outline: 3px dashed #f472b6;
+  outline-offset: 3px;
+  filter: drop-shadow(0 0 6px rgba(244, 114, 182, 0.7));
+}

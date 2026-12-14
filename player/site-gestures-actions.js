@@ -158,6 +158,105 @@
     }
   }
 
+  /**
+   * Value-mapped continuous sonification (exponential pitch interpolation across ratio in [0, 1])
+   * plus distinct low boundary stop cue when hitting min/max bounds.
+   */
+  function playValueTone(ratio, toneRange = null, hitBoundary = false) {
+    if (typeof this.playAudioTone !== 'function') return;
+    const now = typeof performance !== 'undefined' ? performance.now() : Date.now();
+    if (hitBoundary) {
+      if (!this._lastBoundaryToneAt || now - this._lastBoundaryToneAt > 90) {
+        this._lastBoundaryToneAt = now;
+        this._playNamedTone('boundary');
+      }
+      return;
+    }
+    if (this._lastValueToneAt && now - this._lastValueToneAt < 45) return;
+    this._lastValueToneAt = now;
+
+    const clamped = Math.max(0, Math.min(1, Number.isFinite(ratio) ? ratio : 0));
+    let fMin = 261.63;
+    let fMax = 523.25;
+    if (typeof toneRange === 'string' && toneRange.trim()) {
+      const parts = toneRange.split(',');
+      const p0 = parseFloat(parts[0]);
+      const p1 = parts.length > 1 ? parseFloat(parts[1]) : NaN;
+      if (Number.isFinite(p0) && p0 > 40) {
+        fMin = p0;
+        fMax = (Number.isFinite(p1) && p1 > 40) ? p1 : (p0 * 2);
+      }
+    } else if (Array.isArray(toneRange) && toneRange.length >= 2) {
+      const p0 = Number(toneRange[0]);
+      const p1 = Number(toneRange[1]);
+      if (Number.isFinite(p0) && p0 > 40 && Number.isFinite(p1) && p1 > 40) {
+        fMin = p0;
+        fMax = p1;
+      }
+    }
+    const freq = fMin * Math.pow(fMax / fMin, clamped);
+    this.playAudioTone(Math.round(freq * 10) / 10, 'triangle', 0.045, 0.11);
+  }
+
+  /**
+   * Debounced polite ARIA live region announcer (prevents screen-reader queue flooding
+   * during continuous drags while giving immediate feedback for grab/drop/cancel).
+   */
+  function announceLive(message, options = {}) {
+    if (!message || typeof document === 'undefined' || !document.body) return;
+    const text = String(message).trim();
+    if (!text) return;
+
+    const immediate = Boolean(options && options.immediate);
+    const delayMs = (options && typeof options.delayMs === 'number' && options.delayMs >= 0) ? options.delayMs : 180;
+    const politeness = (options && options.politeness === 'assertive') ? 'assertive' : 'polite';
+
+    const flush = () => {
+      this._announceTimer = null;
+      let liveEl = this._ariaLiveEl;
+      if (!liveEl || (typeof document.contains === 'function' && !document.contains(liveEl))) {
+        liveEl = document.getElementById && document.getElementById('ast-gesture-aria-live');
+        if (!liveEl && typeof document.createElement === 'function') {
+          liveEl = document.createElement('div');
+          liveEl.id = 'ast-gesture-aria-live';
+          liveEl.setAttribute('role', 'status');
+          liveEl.setAttribute('aria-atomic', 'true');
+          if (liveEl.style) {
+            liveEl.style.position = 'absolute';
+            liveEl.style.width = '1px';
+            liveEl.style.height = '1px';
+            liveEl.style.overflow = 'hidden';
+            liveEl.style.clip = 'rect(0 0 0 0)';
+            liveEl.style.clipPath = 'inset(50%)';
+            liveEl.style.whiteSpace = 'nowrap';
+            liveEl.style.pointerEvents = 'none';
+          }
+          if (typeof document.body.appendChild === 'function') {
+            document.body.appendChild(liveEl);
+          }
+        }
+        this._ariaLiveEl = liveEl || null;
+      }
+      if (!liveEl) return;
+      if (typeof liveEl.setAttribute === 'function') {
+        liveEl.setAttribute('aria-live', politeness);
+      }
+      // Force re-announcement when identical text is emitted intentionally
+      liveEl.textContent = text === this._lastAnnouncedText ? `${text}\u200B` : text;
+      this._lastAnnouncedText = text;
+    };
+
+    if (this._announceTimer) {
+      clearTimeout(this._announceTimer);
+      this._announceTimer = null;
+    }
+    if (immediate || delayMs === 0 || typeof setTimeout !== 'function') {
+      flush();
+    } else {
+      this._announceTimer = setTimeout(flush, delayMs);
+    }
+  }
+
   function _flushPendingTouchAudio(pointerId = null) {
     if (!this._pendingTouchAudio || this._pendingTouchAudio.size === 0) return;
     let queued = null;
@@ -1871,6 +1970,8 @@
     _speakGestureText,
     _playNamedTone,
     playAudioTone,
+    playValueTone,
+    announceLive,
     _playToneSpec,
     _flushPendingTouchAudio,
     handleTouchEnd,
