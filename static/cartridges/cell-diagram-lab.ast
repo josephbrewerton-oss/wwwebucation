@@ -52,7 +52,7 @@
     ;; State-Gated Study Hint (H key adapts once all 8 organelles are matched)
     (:key :code "KeyH" :when "(= mbComplete 0)" :label "Contextual Hint"
       (:do
-        (:action "match-hint")
+        (:action "puzzle-hint")
         (:speak-var "mbSelectedHint")
         (:tone 523.25)))
     (:key :code "KeyH" :when "(= mbComplete 1)" :label "Cell Complete"
@@ -62,9 +62,9 @@
 
     ;; Guarded Quick Check & Reset Chords (auto-lower to sequential arm in Motor-Assist)
     (:chord :id "quick-check-board" :keys ("shift" "Enter") :when "(> mbPlaced 0)" :label "Check Cell Matches"
-      (:do (:action "match-check")))
+      (:do (:action "puzzle-check")))
     (:chord :id "quick-reset-board" :keys ("shift" "KeyR") :when "(> mbPlaced 0)" :label "Reset Matching Board"
-      (:do (:action "match-reset") (:tone "392,330")))
+      (:do (:action "puzzle-reset") (:tone "392,330")))
   ))
 
   (:bindings
