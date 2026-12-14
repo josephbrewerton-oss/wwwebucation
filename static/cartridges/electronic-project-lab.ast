@@ -21,31 +21,31 @@
   (:use-skill "hold-axis"    :axis-name "light_axis" :var "lightLevel" :start 55  :min 0   :max 100  :speed 55  :neg-code "ArrowDown" :pos-code "ArrowUp"    :neg-label "Shade LDR" :pos-label "Brighten LDR")
 
   (:vars (
-    (:var :name "powerOn"    :val 1   :min 0   :max 1    :step 1  :label "Main Power (0/1)")
-    (:var :name "acMode"     :val 0   :min 0   :max 1    :step 1  :label "Supply Mode (0=DC 9V, 1=AC 12V)")
-    (:var :name "acFreq"     :val 50  :min 50  :max 60   :step 10 :unit "Hz"  :label "AC Mains Frequency (50/60 Hz)")
-    (:var :name "tuningKhz"  :val 990 :min 530 :max 1600 :step 5  :unit "kHz" :label "AM Dial / RC Potentiometer")
-    (:var :name "lightLevel" :val 55  :min 0   :max 100  :step 1  :unit "%"   :label "CdS Light Sensor Level")
-    (:var :name "morseDown"  :val 0   :min 0   :max 1    :step 1  :label "Morse Key / Logic Bit A")
-    (:var :name "touchDown"  :val 0   :min 0   :max 1    :step 1  :label "Touch Pad / Logic Bit B")
-    (:var :name "audioOn"    :val 0   :min 0   :max 1    :step 1  :label "Speaker Audio (0/1)")
+    (:var :name "powerOn"    :val 1   :min 0   :max 1    :step 1   :label "Main Power (0/1)")
+    (:var :name "acMode"     :val 0   :min 0   :max 1    :step 1   :label "Supply Mode (0=DC 9V, 1=AC 12V)")
+    (:var :name "acFreq"     :val 50  :min 50  :max 60   :step 10  :unit "Hz"  :label "AC Mains Frequency (50/60 Hz)")
+    (:var :name "tuningKhz"  :val 990 :min 530 :max 1600 :step 5   :unit "kHz" :label "AM Dial / RC Potentiometer")
+    (:var :name "lightLevel" :val 55  :min 0   :max 100  :step 1   :unit "%"   :label "CdS Light Sensor Level")
+    (:var :name "morseDown"  :val 0   :min 0   :max 1    :step 1   :label "Morse Key / Logic Bit A")
+    (:var :name "touchDown"  :val 0   :min 0   :max 1    :step 1   :label "Touch Pad / Logic Bit B")
+    (:var :name "audioOn"    :val 0   :min 0   :max 1    :step 1   :label "Speaker Audio (0/1)")
     (:var :name "volume"     :val 0.7 :min 0   :max 1    :step 0.1 :label "Speaker Volume")
   ))
 
   (:computed (
-    (:name "isShort"          :expr "(> (or clShort 0) 0)")
-    (:name "isReady"          :expr "(> (or clCircuitReady 0) 0)")
-    (:name "isPowerOn"        :expr "(> (or powerOn 0) 0)")
-    (:name "isTuned"          :expr "(> (or clTuned 0) 0)")
-    (:name "isAcReady"        :expr "(>= (or clAcStage 0) 2)")
-    (:name "isIcMode"         :expr "(or (= clProjectMode \"ic-555\") (= clProjectMode \"ic-logic\") (= clProjectMode \"ic-counter\") (= clProjectMode \"ic-opamp\"))")
-    (:name "isHalfAdderCarry" :expr "(and isPowerOn isReady (= clProjectMode \"ic-logic\") (= (or clIcId \"ne555\") \"74hc86\") (> (or morseDown 0) 0) (> (or touchDown 0) 0))")
-    (:name "projNumStr"       :expr "(if (< (or clProjectNum 1) 10) (str \"0\" (or clProjectNum 1)) (str (or clProjectNum 1)))")
-    (:name "luxVal"           :expr "(if (= lightLevel 0) 0 (or lightLevel 55))")
-    (:name "dialDeg"          :expr "(+ -130 (* (/ (- (or tuningKhz 990) 530) 1070) 260))")
-    (:name "meterDeg"         :expr "(+ -52 (* (/ (clamp (or clSignal 0) 0 100) 100) 104))")
-    (:name "redLed"           :expr "(clamp (or clLedRed 0) 0 1)")
-    (:name "greenLed"         :expr "(clamp (or clLedGreen 0) 0 1)")
+    (:name "isShort"            :expr "(> (or clShort 0) 0)")
+    (:name "isReady"            :expr "(and (not isShort) (> (or clCircuitReady 0) 0))")
+    (:name "isPowerOn"          :expr "(> (or powerOn 0) 0)")
+    (:name "isTuned"            :expr "(> (or clTuned 0) 0)")
+    (:name "isAcReady"          :expr "(>= (or clAcStage 0) 2)")
+    (:name "isIcMode"           :expr "(or (= clProjectMode \"ic-555\") (= clProjectMode \"ic-logic\") (= clProjectMode \"ic-counter\") (= clProjectMode \"ic-opamp\"))")
+    (:name "isHalfAdderCarry"   :expr "(and isPowerOn isReady (= clProjectMode \"ic-logic\") (= (or clIcId \"ne555\") \"74hc86\") (> (or morseDown 0) 0) (> (or touchDown 0) 0))")
+    (:name "projNumStr"         :expr "(if (< (or clProjectNum 1) 10) (str \"0\" (or clProjectNum 1)) (str (or clProjectNum 1)))")
+    (:name "luxVal"             :expr "(clamp (or lightLevel 0) 0 100)")
+    (:name "dialDeg"            :expr "(+ -130 (* (/ (- (or tuningKhz 990) 530) 1070) 260))")
+    (:name "meterDeg"           :expr "(+ -52 (* (/ (clamp (or clSignal 0) 0 100) 100) 104))")
+    (:name "redLed"             :expr "(if isShort 0 (clamp (or clLedRed 0) 0 1))")
+    (:name "greenLed"           :expr "(if isShort 0 (clamp (or clLedGreen 0) 0 1))")
   ))
 
   (ui:controls
@@ -137,7 +137,7 @@
     (:station :khz 990  :name "990 kHz • St Joseph's Radio"   :pattern "melody" :freq 523)
     (:station :khz 1380 :name "1380 kHz • Shipping Beacon"    :pattern "beacon" :freq 440)
 
-    ;; 10 Interactive Experiments (6 Classic DC/AC/RF + 4 Swappable DIP IC Labs!) + Freeform Sandbox
+    ;; 10 Interactive Experiments + Freeform Sandbox
     (:project :num 1 :id "am-radio"       :mode "radio"        :ac 0 :ic "lm386"
       :title "AM Crystal & Transistor Radio"
       :wires "1-10, 5-7, 8-9, 11-21, 22-2, 6-2"
@@ -195,11 +195,9 @@
   )
 
   ;; Direct Rotary Dial + Compound AST Gestures (:chord, :sequence, :when, :do)
-  ;; Automatically governed by Host Gesture Hypervision (exam/kiosk/motor-assist)
   (:gestures (
     (:rotatable :target "#tuning-dial-knob" :var "tuningKhz" :min 530 :max 1600 :cx 85 :cy 256 :tone "520")
 
-    ;; Precision Bench Chords (automatically lower to sticky tap-arm in Motor-Assist)
     (:chord :id "fine-tune-down" :keys ("shift" "ArrowLeft") :label "Fine Tune −1 kHz"
       (:do (:step-var "tuningKhz" :delta -1 :min 530 :max 1600) (:tone 460)))
     (:chord :id "fine-tune-up" :keys ("shift" "ArrowRight") :label "Fine Tune +1 kHz"
@@ -209,8 +207,7 @@
     (:chord :id "fine-lux-up" :keys ("shift" "ArrowUp") :label "Fine Brighten +2% Lux"
       (:do (:step-var "lightLevel" :delta 2 :min 0 :max 100) (:tone 587)))
 
-    ;; Power-Gated Station Snap (Shift + Click Dial cycles 580 -> 990 -> 1380 kHz)
-    (:chord :id "dial-snap-station" :mod "shift" :target "#tuning-dial-knob" :when "(> powerOn 0)" :label "Snap to Next AM Station"
+    (:chord :id "dial-snap-station" :mod "shift" :target "#tuning-dial-knob" :when "(and (> powerOn 0) (not isShort))" :label "Snap to Next AM Station"
       (:do
         (:if "(< tuningKhz 580)"
           (:set-var "tuningKhz" :val 580)
@@ -221,22 +218,20 @@
               (:set-var "tuningKhz" :val 580))))
         (:tone "523.25,659.25")))
 
-    ;; Power-Gated Audio Full-Volume Test (Shift + Click Speaker Button)
-    (:chord :id "speaker-quick-test" :mod "shift" :target "#btn_audio" :when "(> powerOn 0)" :label "Speaker Full-Volume Test"
+    (:chord :id "speaker-quick-test" :mod "shift" :target "#btn_audio" :when "(and (> powerOn 0) (not isShort))" :label "Speaker Full-Volume Test"
       (:do
         (:set-var "audioOn" :val 1)
         (:set-var "volume" :val 1.0)
         (:tone "440,659.25,880")))
 
-    ;; Bench Defaults Reset Chord (Shift + R)
     (:chord :id "bench-defaults" :keys ("shift" "KeyR") :label "Reset Bench Controls"
       (:do
         (:set-var "tuningKhz" :val 990)
         (:set-var "lightLevel" :val 55)
         (:set-var "acMode" :val 0)
+        (:set-var "volume" :val 0.7)
         (:tone "523.25,659.25")))
 
-    ;; 2-Step Safe Power-Up & Radio Tune Sequence (P -> R)
     (:sequence :id "safe-radio-tune" :timeout-ms 3000 :cancel-on-miss true :label "Safe Power-Up & Tune 990 kHz"
       (:step :code "KeyP" :tone 440)
       (:step :code "KeyR" :tone 659)
@@ -251,7 +246,7 @@
   ;; Live Vector Oscilloscope Telemetry Logger
   (:scope :target "#cl-scope-line"
     :x-expr "t"
-    :y-expr "(or clScopeVal 0)"
+    :y-expr "(if isShort 0 (or clScopeVal 0))"
     :samples 96
     :x-range (0 1)
     :y-range (-100 100)
@@ -266,7 +261,7 @@
 
   (:subtitles (
     (:start 0.00 :end 0.34 :en "Welcome to the 150-in-1 Electronic Project Lab! Clip brass springs, zoom into any bay, or click any DIP chip in the IC Drawer to swap silicon live." :es "¡Bienvenido al Laboratorio 150-en-1! Conecta cables en los resortes, haz zoom o cambia chips DIP en el cajón IC.")
-    (:start 0.34 :end 0.67 :en "Build an AM radio, watch 12V AC rectify to smooth DC on the CRT oscilloscope, or test the classic NE555 timer charging between 1/3 and 2/3 Vcc!" :es "Construye una radio AM, rectifica 12V CA a CC suave o prueba el clásico temporizador NE555 en el osciloscopio.")
+    (:start 0.34 :end 0.66 :en "Build an AM radio, watch 12V AC rectify to smooth DC on the CRT oscilloscope, or test the classic NE555 timer charging between 1/3 and 2/3 Vcc!" :es "Construye una radio AM, rectifica 12V CA a CC suave o prueba el clásico temporizador NE555 en el osciloscopio.")
     (:start 0.67 :end 1.00 :en "Try Project #08 to add binary bits with a 74HC86 XOR Half-Adder, then hot-swap a 74HC00 NAND gate with one click!" :es "Prueba el Proyecto #08 para sumar bits con el 74HC86 XOR y cambia en vivo a compuertas NAND 74HC00.")
   ))
 
@@ -277,13 +272,13 @@
       :pass-expr "(and isPowerOn isReady (or isTuned isAcReady isIcMode))"
       :hold-duration 1.5
       :explanation "Outstanding bench engineering! You wired a complete live circuit and verified its real-time signal on the S-Meter, DIP pin LEDs, and CRT Oscilloscope.")
-    (:checkpoint :t 0.38
+    (:checkpoint :t 0.40
       :prompt "In Project #07 (NE555 Astable Timer), between which two voltage thresholds does the timing capacitor (amber CRT trace) charge and discharge?"
       :options ("Between 1/3 Vcc and 2/3 Vcc, flipping Pin 3 OUT HIGH and LOW" "Between 0V and 100V alternating mains" "It stays permanently locked at 0V")
       :answer 0
       :on-wrong ((1 "The NE555 runs on low-voltage DC (9V here) and uses an internal three-5kΩ voltage divider.") (2 "Watch the amber sawtooth wave on the CRT scope — the capacitor continuously charges and discharges!"))
       :explanation "Inside every NE555 are three equal 5 kΩ resistors (giving the chip its name!) creating 1/3 Vcc and 2/3 Vcc comparator thresholds that flip the output latch cleanly.")
-    (:checkpoint :t 0.68
+    (:checkpoint :t 0.70
       :title "Lab Goal: Add 1 + 1 = 10₂ on the 74HC86 Binary Half-Adder"
       :prompt "Select Project #08 (74HC86 Binary Half-Adder), wire the springs (or tap ⚡ Auto-Wire), keep Main Power ON, and hold BOTH [M] (Bit A = 1) and [T] (Bit B = 1) to fire the CARRY bit!"
       :pass-expr "isHalfAdderCarry"
@@ -300,7 +295,7 @@
   (:bindings (
     ;; Header Project Label & Wire Count
     (:target "#cl-proj-label"  :attr "textContent" :expr "(str \"#\" projNumStr \" \" (or clProjectTitle \"AM Radio\"))")
-    (:target "#cl-wire-badge"  :attr "textContent" :expr "(cond (isShort \"⚠ SHORT CIRCUIT — UNCLIP POWER WIRE!\") ((= clProjectMode \"freeform\") (str \"FREEFORM: \" (or clWireCount 0) \" WIRES\" (if isReady \" • LIVE ⚡\" \" • SANDBOX\"))) (else (str \"WIRES: \" (or clMatchedWires 0) \" / \" (or clRequiredWires 6) (if isReady \" • LIVE ✓\" \" • WIRING...\"))))")
+    (:target "#cl-wire-badge"  :attr "textContent" :expr "(cond (isShort \"⚠ SHORT CIRCUIT — UNCLIP POWER WIRE!\") ((= clProjectMode \"freeform\") (str \"FREEFORM: \" (or clWireCount 0) \" WIRES\" (if isReady \" • LIVE ⚡\" \" • SANDBOX\"))) (else (str \"WIRES: \" (or clMatchedWires 0) \" / \" (or clRequiredWires (or clMatchedWires 0)) (if isReady \" • LIVE ✓\" \" • WIRING...\"))))")
     (:target "#cl-wire-badge"  :attr "fill"        :expr "(cond (isShort \"#f87171\") (isReady \"#4ade80\") (else \"#38bdf8\"))")
 
     ;; Zoom-to-View Tab Active Highlights
@@ -322,14 +317,14 @@
     ;; Rotary Tuning Dial Pointer & kHz Readout
     (:target "#tuning-dial-pointer" :attr "transform"   :expr "(str \"rotate(\" (fixed dialDeg 1) \")\")")
     (:target "#cl-khz-text"         :attr "textContent" :expr "(str (round (or tuningKhz 990)) \" kHz\")")
-    (:target "#cl-khz-text"         :attr "fill"        :expr "(if isTuned \"#fde047\" \"#34d399\")")
+    (:target "#cl-khz-text"         :attr "fill"        :expr "(if (and isReady isTuned) \"#fde047\" \"#34d399\")")
 
     ;; CdS Light Sensor Visual Brightness
     (:target "#cl-ldr-glow"   :attr "opacity"     :expr "(fixed (+ 0.08 (* (/ luxVal 100) 0.85)) 2)")
     (:target "#cl-light-text" :attr "textContent" :expr "(str (round luxVal) \"% LUX\")")
 
     ;; Analogue Moving-Coil S-Meter Needle (-52° to +52° around pivot 662,152)
-    (:target "#cl-meter-needle" :attr "transform" :expr "(str \"rotate(\" (fixed meterDeg 1) \" 662 152)\")")
+    (:target "#cl-meter-needle" :attr "transform" :expr "(str \"rotate(\" (fixed (if isShort -52 meterDeg) 1) \" 662 152)\")")
 
     ;; Dual Red & Green Status LEDs
     (:target "#cl-led-red-glow"   :attr "opacity" :expr "(fixed (max 0.08 redLed) 2)")
@@ -342,7 +337,7 @@
     (:target "#cl-spkr-ring-2" :attr "opacity" :expr "(if (and isReady isPowerOn (> (or audioOn 0) 0) (> (or clSignal 0) 15)) (fixed (+ 0.25 (* 0.55 (abs (cos (* t 22))))) 2) \"0\")")
 
     ;; Station / Signal Readout & Compact Bottom Telemetry Pill
-    (:target "#cl-station-text"       :attr "textContent" :expr "(or clStationName \"Clip wires to power circuit\")")
+    (:target "#cl-station-text"       :attr "textContent" :expr "(if isShort \"⚠ Short detected — open power jumper\" (or clStationName \"Clip wires to power circuit\"))")
     (:target "#cl-station-text"       :attr "fill"        :expr "(cond (isShort \"#f87171\") ((or isTuned isAcReady isReady) \"#4ade80\") (else \"#fbbf24\"))")
     (:target "#cl-compact-telemetry"  :attr "textContent" :expr "(if isShort \"⚠ BREAKER TRIPPED!\" (str \"IC:\" (or clIcName \"NE555\") \" • \" (if (> (or acMode 0) 0) \"AC12V\" \"DC9V\") \" • \" (fixed (or clZoomLevel 1) 1) \"×\"))")
     (:target "#cl-compact-telemetry"  :attr "fill"        :expr "(if isShort \"#f87171\" \"#7dd3fc\")")
