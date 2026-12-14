@@ -219,7 +219,7 @@
   "Package custom .astb bytecode modules, import national syllabi from CSV or JSON (Kenya, India, Ghana, Philippines, or your own school), and push lessons across a classroom over local Wi-Fi or QR with zero internet.": "Gumawa ng sariling .astb modules, mag-import ng pambansang syllabus mula sa CSV o JSON (Kenya, India, Ghana, Pilipinas, o sariling paaralan), at magbahagi sa klase gamit ang lokal na Wi-Fi o QR kahit walang internet.",
   "Open Curriculum & Pack Studio →": "Buksan ang Curriculum & Pack Studio →",
   "Initial boot shell gzipped — zero frameworks or external CDNs": "Paunang boot shell (gzipped) — walang mabigat na framework o CDN",
-  "Average compiled .astb cartridge (99.8% smaller than SCORM/PhET)": "Karaniwang laki ng .astb cartridge (99.8% mas maliit kaysa SCORM/PhET)",
+  "Average compiled .astb cartridge (99.8% smaller than SCORM/HTML5)": "Karaniwang laki ng .astb cartridge (99.8% mas maliit kaysa SCORM/HTML5)",
   "0 B / session": "0 B / sesyon",
   "Ongoing mobile data once cached — works in air-gapped schools": "Walang dagdag na mobile data kapag na-save — gumagana kahit walang internet",
   "45 + BSL": "45 + Sign Language",

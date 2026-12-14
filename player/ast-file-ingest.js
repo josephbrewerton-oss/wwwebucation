@@ -7,7 +7,7 @@
  *
  * Extracted peer module for ASTSceneLoader (loaded before ast-loader.js).
  * Zero external dependencies; all methods execute with `this` bound to the ASTVectorPlayerEngine instance.
- * - File/Blob ingestion (.astb, .ast, .ast.svg, .svg, .json, SlideScript, PhET HTML)
+ * - File/Blob ingestion (.astb, .ast, .ast.svg, .svg, .json, SlideScript)
  * - Dual companion pair merging (.ast + .svg)
  * - Zero-server URL & Base64 payload decoding
  * - SVG error fallback rendering
@@ -261,40 +261,8 @@
                 } else {
                   throw new Error(`SlideScript detected but compiler is not loaded.`);
                 }
-              } else if (ext === 'html' || ext === 'htm' || ext === 'phet' || (global.ASTPhetBridge && global.ASTPhetBridge.isPhetBundle(content))) {
-                if (!global.ASTPhetBridge && global.ASTLazyLoader && typeof global.ASTLazyLoader.ensurePhetBridge === 'function') {
-                  await global.ASTLazyLoader.ensurePhetBridge();
-                }
-                if (global.ASTPhetBridge) {
-                  const result = global.ASTPhetBridge.transpilePhet(content, filename);
-                  const parsed = this.parseAst(result.astSource);
-                  const scene = {
-                    id: result.id || id,
-                    title: result.title || filename,
-                    stage: result.stage || 'HTML5 SIMULATION',
-                    duration: result.duration || 12.0,
-                    svgText: result.svgText,
-                    keyframes: (parsed && parsed.keyframes) || [],
-                    subtitles: (parsed && parsed.subtitles) || [],
-                    rawBindings: (parsed && parsed.bindings) || []
-                  };
-                  const loaded = this.loadSceneData(scene, shouldPlay);
-                  this.emit('fileloaded', {
-                    filename,
-                    type: 'phet-transpiled',
-                    id: scene.id,
-                    title: scene.title,
-                    stage: scene.stage,
-                    metadata: result.metadata,
-                    svgMarkup: result.svgText,
-                    astSource: result.astSource
-                  });
-                  resolve(loaded);
-                } else {
-                  throw new Error(`HTML5 simulation bundle detected but bridge module is not loaded.`);
-                }
               } else {
-                throw new Error(`Unsupported file extension: .${ext}. Expected .json, .ast, .svg, .html, or SlideScript.`);
+                throw new Error(`Unsupported file extension: .${ext}. Expected .json, .ast, .svg, or SlideScript.`);
               }
             }
           } catch (parseErr) {

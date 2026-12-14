@@ -1,11 +1,10 @@
 /**
  * static/player/wasm/ast-transpiler-bridge.js
  *
- * St Joseph's Educational Media Suite — Flash / PhET Transpiler WASM Bridge
+ * St Joseph's Educational Media Suite — Flash SWF Transpiler WASM Bridge
  * Conforms to docs/AST_PLAYER_SPECIFICATION.md & docs/WASM_ARCHITECTURE_CONTRACT.md
  *
- * Near-instantaneous SWF binary decoding and gigabit-throughput PhET stream lexing
- * with zero cloud egress and < 15ms cold start.
+ * Near-instantaneous SWF binary decoding with zero cloud egress and < 15ms cold start.
  */
 (function (global) {
   'use strict';
@@ -179,41 +178,6 @@
         morphCount: this.i32View[8],
         actionCount: this.i32View[9],
         bgColor: '#' + (this.i32View[10] & 0xFFFFFF).toString(16).padStart(6, '0'),
-      };
-    }
-
-    /**
-     * Fixed-window streaming scan across monolithic PhET bundles (zero memory.grow)
-     */
-    scanPhetStream(content) {
-      if (!this.isReady || !this.exports || !this.u8View) return null;
-
-      const u8 = typeof content === 'string'
-        ? new TextEncoder().encode(content)
-        : content instanceof Uint8Array
-        ? content
-        : new Uint8Array(content);
-
-      const cap = this._getWindowCapacity();
-      if (cap <= 0) return null;
-
-      let combinedMask = 0;
-      let totalProps = 0;
-      const overlap = 64;
-      for (let offset = 0; offset < u8.length; offset += Math.max(1, cap - overlap)) {
-        const end = Math.min(u8.length, offset + cap);
-        const chunkLen = end - offset;
-        this.u8View.set(u8.subarray(offset, end), this.STREAM_BUFFER_PTR);
-        combinedMask |= this.exports.scan_phet_stream(this.STREAM_BUFFER_PTR, chunkLen);
-        totalProps += this.i32View[13];
-        if (end >= u8.length) break;
-      }
-
-      return {
-        mask: combinedMask,
-        isCircuit: (combinedMask & 1) !== 0,
-        isWave: (combinedMask & 2) !== 0,
-        propertyCount: totalProps,
       };
     }
 

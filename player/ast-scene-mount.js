@@ -1329,28 +1329,6 @@
       if (this.profiler) {
         this.profiler.mount(this.getStageSvg());
       }
-      const hasPhetGestures = Boolean(
-        scene &&
-        Array.isArray(scene.gestures) &&
-        scene.gestures.some((g) => g && ((typeof g.type === 'string' && g.type.startsWith('phet-')) || (typeof g.action === 'string' && g.action.startsWith('phet-'))))
-      );
-      if (hasPhetGestures) {
-        const phetMod = global.ASTPhetGestures || (typeof window !== 'undefined' ? window.ASTPhetGestures : null);
-        if (phetMod && typeof phetMod.registerWithGestures === 'function') {
-          phetMod.registerWithGestures();
-        } else {
-          const lazy = global.ASTLazyLoader || (typeof window !== 'undefined' ? window.ASTLazyLoader : null);
-          if (lazy && typeof lazy.ensurePhetGestures === 'function') {
-            lazy.ensurePhetGestures().then(() => {
-              if (this._mountGeneration === mountGen && typeof window !== 'undefined' && window.__astGestures && typeof window.__astGestures.enhanceSceneInteractivity === 'function') {
-                window.__astGestures.enhanceSceneInteractivity();
-              }
-            }).catch((err) => {
-              console.warn('[AST Engine] Failed lazy-loading ast-phet-gestures.js:', err);
-            });
-          }
-        }
-      }
       const activeGestures = this.gestures || (typeof window !== 'undefined' ? window.__astGestures : null);
       if (activeGestures) {
         if (typeof activeGestures._syncCartridgeControls === 'function') {

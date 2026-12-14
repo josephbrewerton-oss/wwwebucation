@@ -6,7 +6,7 @@
   </url>
   <url>
     <loc>https://josephbrewerton-oss.github.io/wwwebucation/media-player/</loc>
-    <lastmod>2026-12-12</lastmod>
+    <lastmod>2026-12-14</lastmod>
   </url>
   <url>
     <loc>https://josephbrewerton-oss.github.io/wwwebucation/learning-zone/</loc>
@@ -58,11 +58,15 @@
   </url>
   <url>
     <loc>https://josephbrewerton-oss.github.io/wwwebucation/licensing/</loc>
-    <lastmod>2026-12-11</lastmod>
+    <lastmod>2026-12-14</lastmod>
   </url>
   <url>
     <loc>https://josephbrewerton-oss.github.io/wwwebucation/c/acid-alkali-titration/</loc>
     <lastmod>2026-12-09</lastmod>
+  </url>
+  <url>
+    <loc>https://josephbrewerton-oss.github.io/wwwebucation/c/acid-base-lab/</loc>
+    <lastmod>2026-12-14</lastmod>
   </url>
   <url>
     <loc>https://josephbrewerton-oss.github.io/wwwebucation/c/algebra-balance/</loc>
@@ -79,6 +83,10 @@
   <url>
     <loc>https://josephbrewerton-oss.github.io/wwwebucation/c/atom/</loc>
     <lastmod>2026-12-07</lastmod>
+  </url>
+  <url>
+    <loc>https://josephbrewerton-oss.github.io/wwwebucation/c/balancing-chemical/</loc>
+    <lastmod>2026-12-14</lastmod>
   </url>
   <url>
     <loc>https://josephbrewerton-oss.github.io/wwwebucation/c/bbc-model-b/</loc>
@@ -143,6 +151,10 @@
   <url>
     <loc>https://josephbrewerton-oss.github.io/wwwebucation/c/europe-map/</loc>
     <lastmod>2026-12-11</lastmod>
+  </url>
+  <url>
+    <loc>https://josephbrewerton-oss.github.io/wwwebucation/c/faraday-induction/</loc>
+    <lastmod>2026-12-14</lastmod>
   </url>
   <url>
     <loc>https://josephbrewerton-oss.github.io/wwwebucation/c/first-communion/</loc>
@@ -257,6 +269,10 @@
     <lastmod>2026-12-07</lastmod>
   </url>
   <url>
+    <loc>https://josephbrewerton-oss.github.io/wwwebucation/c/ohms-law-lab/</loc>
+    <lastmod>2026-12-14</lastmod>
+  </url>
+  <url>
     <loc>https://josephbrewerton-oss.github.io/wwwebucation/c/order-of-the-mass/</loc>
     <lastmod>2026-12-08</lastmod>
   </url>
@@ -269,24 +285,8 @@
     <lastmod>2026-12-07</lastmod>
   </url>
   <url>
-    <loc>https://josephbrewerton-oss.github.io/wwwebucation/c/phet-acid-base/</loc>
-    <lastmod>2026-12-07</lastmod>
-  </url>
-  <url>
-    <loc>https://josephbrewerton-oss.github.io/wwwebucation/c/phet-balancing-chemical/</loc>
-    <lastmod>2026-12-07</lastmod>
-  </url>
-  <url>
-    <loc>https://josephbrewerton-oss.github.io/wwwebucation/c/phet-faraday/</loc>
-    <lastmod>2026-12-07</lastmod>
-  </url>
-  <url>
-    <loc>https://josephbrewerton-oss.github.io/wwwebucation/c/phet-ohms-law/</loc>
-    <lastmod>2026-12-07</lastmod>
-  </url>
-  <url>
-    <loc>https://josephbrewerton-oss.github.io/wwwebucation/c/phet-pendulum/</loc>
-    <lastmod>2026-12-07</lastmod>
+    <loc>https://josephbrewerton-oss.github.io/wwwebucation/c/pendulum-lab/</loc>
+    <lastmod>2026-12-14</lastmod>
   </url>
   <url>
     <loc>https://josephbrewerton-oss.github.io/wwwebucation/c/phonics-lab/</loc>

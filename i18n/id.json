@@ -127,7 +127,7 @@
   "Package custom .astb bytecode modules, import national syllabi from CSV or JSON (Kenya, India, Ghana, Philippines, or your own school), and push lessons across a classroom over local Wi-Fi or QR with zero internet.": "Kemas modul .astb kustom, impor silabus nasional dari CSV atau JSON (Kenya, India, Ghana, Filipina, atau sekolah Anda), dan kirim pelajaran ke kelas lewat Wi-Fi lokal atau QR tanpa internet.",
   "Open Curriculum & Pack Studio →": "Buka Studio Kurikulum & Paket →",
   "Initial boot shell gzipped — zero frameworks or external CDNs": "Shell boot awal terkompresi — tanpa framework berat atau CDN eksternal",
-  "Average compiled .astb cartridge (99.8% smaller than SCORM/PhET)": "Rata-rata ukuran kartrid .astb (99,8% lebih kecil dari SCORM/PhET)",
+  "Average compiled .astb cartridge (99.8% smaller than SCORM/HTML5)": "Rata-rata ukuran kartrid .astb (99,8% lebih kecil dari SCORM/HTML5)",
   "0 B / session": "0 B / sesi",
   "Ongoing mobile data once cached — works in air-gapped schools": "Data seluler nol setelah disimpan — berjalan di sekolah tanpa internet",
   "45 + BSL": "45 + Bahasa Isyarat",

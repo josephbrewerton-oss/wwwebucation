@@ -219,7 +219,7 @@
   "Package custom .astb bytecode modules, import national syllabi from CSV or JSON (Kenya, India, Ghana, Philippines, or your own school), and push lessons across a classroom over local Wi-Fi or QR with zero internet.": "Empaqueta módulos .astb propios, importa currículos nacionales desde CSV o JSON (Kenia, India, Ghana, Filipinas o tu escuela) y envía lecciones por Wi-Fi local o QR sin internet.",
   "Open Curriculum & Pack Studio →": "Abrir estudio de currículos y paquetes →",
   "Initial boot shell gzipped — zero frameworks or external CDNs": "Arranque inicial comprimido — cero frameworks ni CDN externos",
-  "Average compiled .astb cartridge (99.8% smaller than SCORM/PhET)": "Cartucho .astb compilado promedio (99,8 % más ligero que SCORM/PhET)",
+  "Average compiled .astb cartridge (99.8% smaller than SCORM/HTML5)": "Cartucho .astb compilado promedio (99,8 % más ligero que SCORM/HTML5)",
   "0 B / session": "0 B / sesión",
   "Ongoing mobile data once cached — works in air-gapped schools": "Datos móviles tras guardar en caché — funciona en escuelas sin red",
   "45 + BSL": "45 + BSL",

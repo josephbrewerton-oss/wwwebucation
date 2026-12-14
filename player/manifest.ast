@@ -14,6 +14,14 @@
       :bytecode "bytecode/acid-alkali-titration.astb")
 
     (:cartridge
+      :id "acid-base-lab"
+      :type "Sim"
+      :title "Acid-Base Titration Lab"
+      :stage "KS3/KS4 CHEMISTRY"
+      :oak-id "OAK-KS4-SCI-ACIDBASE"
+      :bytecode "bytecode/acid-base-lab.astb")
+
+    (:cartridge
       :id "algebra-balance"
       :type "Sim"
       :title "⚖️ Algebraic Balance Scale: Hands-On Linear Equation Solver"
@@ -44,6 +52,14 @@
       :stage "KS3 CHEMISTRY"
       :oak-id "OAK-KS3-SCI-003"
       :bytecode "bytecode/atom.astb")
+
+    (:cartridge
+      :id "balancing-chemical"
+      :type "Sim"
+      :title "Balancing Chemical Equations"
+      :stage "KS3/KS4 CHEMISTRY"
+      :oak-id "OAK-KS4-SCI-BALANCING"
+      :bytecode "bytecode/balancing-chemical.astb")
 
     (:cartridge
       :id "bbc-model-b"
@@ -171,6 +187,14 @@
       :stage "KS2/KS3 GEOGRAPHY"
       :oak-id "OAK-KS2-GEO-005"
       :bytecode "bytecode/europe-map.astb")
+
+    (:cartridge
+      :id "faraday-induction"
+      :type "Sim"
+      :title "Faraday's Electromagnetic Induction"
+      :stage "KS4 PHYSICS"
+      :oak-id "OAK-KS4-SCI-FARADAY"
+      :bytecode "bytecode/faraday-induction.astb")
 
     (:cartridge
       :id "first-communion"
@@ -386,6 +410,14 @@
       :bytecode "bytecode/oak-data-states-of-matter.astb")
 
     (:cartridge
+      :id "ohms-law-lab"
+      :type "Sim"
+      :title "Ohm's Law Circuit Lab"
+      :stage "KS3/KS4 PHYSICS"
+      :oak-id "OAK-KS4-SCI-OHMSLAW"
+      :bytecode "bytecode/ohms-law-lab.astb")
+
+    (:cartridge
       :id "order-of-the-mass"
       :type "Sim"
       :title "The Order of the Holy Mass: Source & Summit of Catholic Life"
@@ -402,52 +434,20 @@
       :bytecode "bytecode/osmosis-membrane.astb")
 
     (:cartridge
+      :id "pendulum-lab"
+      :type "Sim"
+      :title "Pendulum Harmonic Lab"
+      :stage "KS3/KS4 PHYSICS"
+      :oak-id "OAK-KS4-MAT-PENDULUM"
+      :bytecode "bytecode/pendulum-lab.astb")
+
+    (:cartridge
       :id "pendulum_dyno"
       :type "Sim"
       :title "Inverted Pendulum Dynamical System: Cart-Pole State Control"
       :stage "KS3 PHYSICS"
       :oak-id "OAK-KS3-SCI-010"
       :bytecode "bytecode/pendulum_dyno.astb")
-
-    (:cartridge
-      :id "phet-acid-base"
-      :type "Sim"
-      :title "Acid-Base Titration Lab"
-      :stage "KS3/KS4 CHEMISTRY"
-      :oak-id "OAK-KS4-SCI-PHETACID"
-      :bytecode "bytecode/phet-acid-base.astb")
-
-    (:cartridge
-      :id "phet-balancing-chemical"
-      :type "Sim"
-      :title "Balancing Chemical Equations"
-      :stage "KS3/KS4 CHEMISTRY"
-      :oak-id "OAK-KS4-SCI-PHETBALAN"
-      :bytecode "bytecode/phet-balancing-chemical.astb")
-
-    (:cartridge
-      :id "phet-faraday"
-      :type "Sim"
-      :title "Faraday's Electromagnetic Induction"
-      :stage "KS4 PHYSICS"
-      :oak-id "OAK-KS4-SCI-PHETFARAD"
-      :bytecode "bytecode/phet-faraday.astb")
-
-    (:cartridge
-      :id "phet-ohms-law"
-      :type "Sim"
-      :title "Ohm's Law Circuit Lab"
-      :stage "KS3/KS4 PHYSICS"
-      :oak-id "OAK-KS4-SCI-PHETOHMS"
-      :bytecode "bytecode/phet-ohms-law.astb")
-
-    (:cartridge
-      :id "phet-pendulum"
-      :type "Sim"
-      :title "Pendulum Harmonic Lab"
-      :stage "KS3/KS4 PHYSICS"
-      :oak-id "OAK-KS4-MAT-PHETPENDU"
-      :bytecode "bytecode/phet-pendulum.astb")
 
     (:cartridge
       :id "phonics-lab"

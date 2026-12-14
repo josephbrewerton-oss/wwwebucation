@@ -209,7 +209,7 @@
       }, { passive: true });
     }
 
-    // PhET-Grade Touch Substrate: Touching the stage never pauses or halts the dynamic simulation.
+    // Interactive Touch Substrate: Touching the stage never pauses or halts the dynamic simulation.
     // Spacebar or in-graphics controls handle explicit physics clock pausing.
 
     window.addEventListener('mousemove', (e) => {

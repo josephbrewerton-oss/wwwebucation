@@ -5,7 +5,7 @@
  * Copyright (c) 2026 Joseph Brewerton.
  * SPDX-License-Identifier: AGPL-3.0-or-later OR Commercial-License
  *
- * Defers non-critical authoring, broadcast, export, voice, PhET, profiler,
+ * Defers non-critical authoring, broadcast, export, voice, profiler,
  * and AI-director scripts off the initial cartridge boot path while keeping
  * 100% offline/air-gapped compatibility via Service Worker precaching.
  */
@@ -25,8 +25,6 @@
     checkpoints: { file: 'player-ui-checkpoints.js', check: () => Boolean(global.ASTPlayerUICheckpoints) },
     whiteboard: { file: 'site-gestures-whiteboard.js', check: () => Boolean(global.ASTGesturesWhiteboard) },
     compiler: { file: 'ast-compiler.js', check: () => Boolean(global.ASTSlideScriptCompiler) },
-    phetBridge: { file: 'ast-phet-bridge.js', check: () => Boolean(global.ASTPhetBridge) },
-    phetGestures: { file: 'ast-phet-gestures.js', check: () => Boolean(global.ASTPhetGestures) },
     profiler: { file: 'ast-profiler.js', check: () => Boolean(global.ASTProfiler) },
     exporter: { file: 'ast-exporter.js', check: () => Boolean(global.ASTExporter) },
     aiDirector: { file: 'ast-ai-director.js', check: () => Boolean(global.ASTAiDirector) },
@@ -244,20 +242,6 @@
     return global.ASTSlideScriptCompiler || null;
   }
 
-  async function ensurePhetBridge() {
-    await loadKeys(['phetBridge']);
-    return global.ASTPhetBridge || null;
-  }
-
-  async function ensurePhetGestures() {
-    await loadKeys(['phetGestures']);
-    const mod = global.ASTPhetGestures || (typeof window !== 'undefined' ? window.ASTPhetGestures : null);
-    if (mod && typeof mod.registerWithGestures === 'function') {
-      mod.registerWithGestures();
-    }
-    return mod || null;
-  }
-
   async function ensureEventBus() {
     await loadKeys(['eventBus']);
     return global.ASTEventBus || null;
@@ -316,8 +300,6 @@
     ensureAiDirector,
     ensureProfiler,
     ensureCompiler,
-    ensurePhetBridge,
-    ensurePhetGestures,
     ensureEventBus,
     ensureAvm1Vm,
     ensureAvm2Vm,
