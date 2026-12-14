@@ -27,7 +27,41 @@
     (:holdable :target "#btn-add-acid" :step-var "v_added" :delta -2.0 :min -50.0 :max 50.0 :hold true)
     (:holdable :target "#btn-add-base" :hold-var "addingBase")
     (:holdable :target "#btn-add-base" :step-var "v_added" :delta 2.0 :min -50.0 :max 50.0 :hold true)
-    (:clickable :target "#btn-neutralize" :set-var "v_added" :val 0.0)
+
+    ;; Precision 0.2 mL Micro-Drop Chords near equivalence point (auto-lower to tap-arm in Motor-Assist)
+    (:chord :id "micro-drop-acid" :mod "shift" :target "#btn-add-acid" :when "(> v_added -50)" :label "Micro-Drop Acid (−0.2 mL)"
+      (:do (:step-var "v_added" :delta -0.2 :min -50.0 :max 50.0) (:tone 370)))
+    (:chord :id "micro-drop-base" :mod "shift" :target "#btn-add-base" :when "(< v_added 50)" :label "Micro-Drop Alkali (+0.2 mL)"
+      (:do (:step-var "v_added" :delta 0.2 :min -50.0 :max 50.0) (:tone 587)))
+    (:chord :id "key-micro-acid" :keys ("shift" "ArrowLeft") :when "(> v_added -50)" :label "Fine −0.2 mL HCl"
+      (:do (:step-var "v_added" :delta -0.2 :min -50.0 :max 50.0) (:tone 370)))
+    (:chord :id "key-micro-base" :keys ("shift" "ArrowRight") :when "(< v_added 50)" :label "Fine +0.2 mL NaOH"
+      (:do (:step-var "v_added" :delta 0.2 :min -50.0 :max 50.0) (:tone 587)))
+
+    ;; State-Gated Neutralize (:when + :do multi-action pipelines)
+    (:clickable :target "#btn-neutralize" :when "(not (= v_added 0))"
+      (:do
+        (:set-var "v_added" :val 0.0)
+        (:set-var "addingAcid" :val false)
+        (:set-var "addingBase" :val false)
+        (:tone "440,554.37,659.25")
+        (:speak "Reset to neutral equivalence point, pH 7.0")))
+    (:clickable :target "#btn-neutralize" :when "(= v_added 0)"
+      (:do
+        (:tone 523.25)
+        (:speak "Already at neutral equivalence point, pH 7.0")))
+
+    ;; 2-Step Electrode Calibration Sequence (C -> E)
+    (:sequence :id "calibration-check" :timeout-ms 3000 :cancel-on-miss true :label "Neutral Equivalence Calibration"
+      (:step :code "KeyC" :tone 440)
+      (:step :code "KeyE" :tone 659)
+      (:do
+        (:set-var "v_added" :val 0.0)
+        (:set-var "addingAcid" :val false)
+        (:set-var "addingBase" :val false)
+        (:speak "pH electrode calibrated at neutral pH 7.0")
+        (:tone "523.25,659.25,783.99")))
+
     (:key :code "ArrowLeft" :step-var "v_added" :delta -2.0 :min -50.0 :max 50.0)
     (:key :code "ArrowRight" :step-var "v_added" :delta 2.0 :min -50.0 :max 50.0)
     (:key :code "KeyR" :set-var "v_added" :val 0.0)

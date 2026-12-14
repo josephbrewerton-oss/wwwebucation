@@ -36,9 +36,96 @@ export type NanoSiteAction =
   | 'highlight_target'
   | 'toggle_bsl'
   | 'toggle_sound'
-  | 'open_tutor';
+  | 'open_tutor'
+  | 'set_gesture_policy';
 
-/** Strict allowlist of host site actions that an AST cartridge may request via SITE_DIRECTIVE. */
+export type HostGesturePolicyPreset = 'standard' | 'exam' | 'kiosk' | 'motor-assist' | 'readonly';
+
+export interface HostGesturePolicy {
+  preset: HostGesturePolicyPreset;
+  lockedControls: string[];
+  allowSiteDirectives: boolean;
+  allowedDirectiveActions: string[] | null;
+  readOnly: boolean;
+  motorAssist: boolean;
+  dragThresholdOverride: number | null;
+  touchPadBoost: number;
+  maxActionsPerSec: number;
+}
+
+export const HOST_GESTURE_POLICY_PRESETS: Readonly<Record<HostGesturePolicyPreset, Readonly<HostGesturePolicy>>> = Object.freeze({
+  standard: Object.freeze({
+    preset: 'standard',
+    lockedControls: [],
+    allowSiteDirectives: true,
+    allowedDirectiveActions: null,
+    readOnly: false,
+    motorAssist: false,
+    dragThresholdOverride: null,
+    touchPadBoost: 0,
+    maxActionsPerSec: 0,
+  }),
+  exam: Object.freeze({
+    preset: 'exam',
+    lockedControls: ['xray', 'whiteboard', 'param-hud'],
+    allowSiteDirectives: false,
+    allowedDirectiveActions: null,
+    readOnly: false,
+    motorAssist: false,
+    dragThresholdOverride: null,
+    touchPadBoost: 0,
+    maxActionsPerSec: 30,
+  }),
+  kiosk: Object.freeze({
+    preset: 'kiosk',
+    lockedControls: ['whiteboard', 'param-hud'],
+    allowSiteDirectives: false,
+    allowedDirectiveActions: null,
+    readOnly: false,
+    motorAssist: false,
+    dragThresholdOverride: null,
+    touchPadBoost: 0,
+    maxActionsPerSec: 25,
+  }),
+  'motor-assist': Object.freeze({
+    preset: 'motor-assist',
+    lockedControls: [],
+    allowSiteDirectives: true,
+    allowedDirectiveActions: null,
+    readOnly: false,
+    motorAssist: true,
+    dragThresholdOverride: 16,
+    touchPadBoost: 10,
+    maxActionsPerSec: 0,
+  }),
+  readonly: Object.freeze({
+    preset: 'readonly',
+    lockedControls: ['scrub', 'whiteboard', 'quiz-keys', 'param-hud'],
+    allowSiteDirectives: false,
+    allowedDirectiveActions: null,
+    readOnly: true,
+    motorAssist: false,
+    dragThresholdOverride: null,
+    touchPadBoost: 0,
+    maxActionsPerSec: 15,
+  }),
+});
+
+const KNOWN_GESTURE_CONTROL_FLAGS: ReadonlySet<string> = new Set([
+  'arrow-step',
+  'num-jump',
+  'scrub',
+  'space-play',
+  'quiz-keys',
+  'whiteboard',
+  'xray',
+  'audio',
+  'param-hud',
+  'player-keys',
+]);
+
+/** Strict allowlist of host site actions that an AST cartridge may request via SITE_DIRECTIVE.
+ *  Note: 'set_gesture_policy' is intentionally EXCLUDED so cartridges can never weaken host policy. */
 export const CARTRIDGE_ALLOWED_SITE_ACTIONS: ReadonlySet<NanoSiteAction> = new Set<NanoSiteAction>([
   'navigate',
   'load_cartridge',
@@ -65,6 +152,8 @@ export interface NanoSiteDirective {
   selector?: string;
   enabled?: boolean;
   prompt?: string;
+  policyPreset?: HostGesturePolicyPreset;
+  policy?: Partial<HostGesturePolicy>;
 }
 
 export interface NanoSiteManifest {
@@ -74,6 +163,13 @@ export interface NanoSiteManifest {
     version: string;
     currentRoute: string;
     routes: string[];
+  };
+  gesturePolicy: {
+    preset: HostGesturePolicyPreset;
+    readOnly: boolean;
+    motorAssist: boolean;
+    allowSiteDirectives: boolean;
+    lockedControls: string[];
   };
   renderBoundary: ReturnType<ReturnType<typeof getSharedRenderBoundary>['getSnapshot']>;
   wasmKernel: {
@@ -106,6 +202,7 @@ export interface PlayerBridgeAdapter {
   highlight?: (selector: string) => void;
   openTutor?: (prompt?: string) => void;
   getActivePreset?: () => string;
+  setGesturePolicy?: (policy: HostGesturePolicy) => void;
 }
 
 const VALID_ROUTES = [
@@ -143,6 +240,7 @@ const ALL_VALID_SITE_ACTIONS: ReadonlySet<NanoSiteAction> = new Set<NanoSiteActi
   'toggle_bsl',
   'toggle_sound',
   'open_tutor',
+  'set_gesture_policy',
 ]);
 
 const VALID_ROUTE_SET: ReadonlySet<string> = new Set(VALID_ROUTES);
@@ -336,6 +434,31 @@ export function validateSiteDirective(raw: unknown): DirectiveValidationResult {
       }
       return { ok: true, directive: { action: 'open_tutor', prompt: safePrompt, surfaceId } };
     }
+
+    case 'set_gesture_policy': {
+      const rawPreset = typeof d.policyPreset === 'string'
+        ? d.policyPreset.trim().toLowerCase()
+        : (typeof d.preset === 'string' ? d.preset.trim().toLowerCase() : (d.policy && typeof d.policy === 'object' && typeof (d.policy as any).preset === 'string' ? String((d.policy as any).preset).trim().toLowerCase() : ''));
+      if (rawPreset && !(rawPreset in HOST_GESTURE_POLICY_PRESETS)) {
+        return { ok: false, reason: `Unknown gesture policy preset: ${rawPreset}` };
+      }
+      const rawPol = (d.policy && typeof d.policy === 'object' && !Array.isArray(d.policy))
+        ? (d.policy as Record<string, unknown>)
+        : {};
+      const merged = normalizeHostGesturePolicy({
+        ...rawPol,
+        ...(rawPreset ? { preset: rawPreset as HostGesturePolicyPreset } : {}),
+      });
+      return {
+        ok: true,
+        directive: {
+          action: 'set_gesture_policy',
+          policyPreset: merged.preset,
+          policy: merged,
+          surfaceId,
+        },
+      };
+    }
   }
 }
 
@@ -355,6 +478,7 @@ const DIRECTIVE_JSON_SCHEMA = {
         'toggle_bsl',
         'toggle_sound',
         'open_tutor',
+        'set_gesture_policy',
       ],
     },
     route: { type: 'string' },
@@ -370,6 +494,7 @@ const DIRECTIVE_JSON_SCHEMA = {
     selector: { type: 'string' },
     enabled: { type: 'boolean' },
     prompt: { type: 'string' },
+    policyPreset: { type: 'string', enum: ['standard', 'exam', 'kiosk', 'motor-assist', 'readonly'] },
   },
   required: ['action'],
 };
@@ -379,12 +504,115 @@ let boundPlayerBridge: PlayerBridgeAdapter | null = null;
 let activeNanoAbortController: AbortController | null = null;
 const registeredNanoToolNames: string[] = [];
 
+export function normalizeHostGesturePolicy(raw?: Partial<HostGesturePolicy> | HostGesturePolicyPreset | null): HostGesturePolicy {
+  const input: Record<string, unknown> =
+    typeof raw === 'string'
+      ? { preset: raw }
+      : (raw && typeof raw === 'object' && !Array.isArray(raw) ? (raw as Record<string, unknown>) : {});
+  const presetKey =
+    typeof input.preset === 'string' && input.preset.trim().toLowerCase() in HOST_GESTURE_POLICY_PRESETS
+      ? (input.preset.trim().toLowerCase() as HostGesturePolicyPreset)
+      : 'standard';
+  const base = HOST_GESTURE_POLICY_PRESETS[presetKey];
+
+  const lockedControls = Array.isArray(input.lockedControls)
+    ? Array.from(
+        new Set(
+          input.lockedControls
+            .map((k) => String(k || '').trim().toLowerCase())
+            .filter((k) => KNOWN_GESTURE_CONTROL_FLAGS.has(k))
+        )
+      )
+    : [...base.lockedControls];
+
+  let allowedDirectiveActions: string[] | null = base.allowedDirectiveActions ? [...base.allowedDirectiveActions] : null;
+  if (input.allowedDirectiveActions === null) {
+    allowedDirectiveActions = null;
+  } else if (Array.isArray(input.allowedDirectiveActions)) {
+    allowedDirectiveActions = Array.from(
+      new Set(
+        input.allowedDirectiveActions
+          .map((a) => String(a || '').trim().replace(/-/g, '_'))
+          .filter((a) => CARTRIDGE_ALLOWED_SITE_ACTIONS.has(a as NanoSiteAction))
+      )
+    );
+  }
+
+  let dragThresholdOverride: number | null = base.dragThresholdOverride;
+  if (input.dragThresholdOverride === null) {
+    dragThresholdOverride = null;
+  } else if (typeof input.dragThresholdOverride === 'number' && Number.isFinite(input.dragThresholdOverride)) {
+    dragThresholdOverride = Math.max(0, Math.min(24, input.dragThresholdOverride));
+  }
+
+  const touchPadBoost =
+    typeof input.touchPadBoost === 'number' && Number.isFinite(input.touchPadBoost)
+      ? Math.max(0, Math.min(24, input.touchPadBoost))
+      : base.touchPadBoost;
+
+  const maxActionsPerSec =
+    typeof input.maxActionsPerSec === 'number' && Number.isFinite(input.maxActionsPerSec)
+      ? Math.max(0, Math.min(120, Math.floor(input.maxActionsPerSec)))
+      : base.maxActionsPerSec;
+
+  return {
+    preset: presetKey,
+    lockedControls,
+    allowSiteDirectives: typeof input.allowSiteDirectives === 'boolean' ? input.allowSiteDirectives : base.allowSiteDirectives,
+    allowedDirectiveActions,
+    readOnly: typeof input.readOnly === 'boolean' ? input.readOnly : base.readOnly,
+    motorAssist: typeof input.motorAssist === 'boolean' ? input.motorAssist : base.motorAssist,
+    dragThresholdOverride,
+    touchPadBoost,
+    maxActionsPerSec,
+  };
+}
+
+let activeHostGesturePolicy: HostGesturePolicy = normalizeHostGesturePolicy('standard');
+
+export function getHostGesturePolicy(): HostGesturePolicy {
+  return {
+    ...activeHostGesturePolicy,
+    lockedControls: [...activeHostGesturePolicy.lockedControls],
+    allowedDirectiveActions: activeHostGesturePolicy.allowedDirectiveActions
+      ? [...activeHostGesturePolicy.allowedDirectiveActions]
+      : null,
+  };
+}
+
+export function setHostGesturePolicy(
+  policy: Partial<HostGesturePolicy> | HostGesturePolicyPreset | null
+): HostGesturePolicy {
+  activeHostGesturePolicy = normalizeHostGesturePolicy(policy);
+  if (boundPlayerBridge?.setGesturePolicy) {
+    try {
+      boundPlayerBridge.setGesturePolicy(getHostGesturePolicy());
+    } catch (_) {}
+  }
+  return getHostGesturePolicy();
+}
+
+export function applyHostGesturePreset(
+  preset: HostGesturePolicyPreset,
+  overrides?: Partial<Omit<HostGesturePolicy, 'preset'>>
+): HostGesturePolicy {
+  return setHostGesturePolicy({
+    ...(overrides && typeof overrides === 'object' ? overrides : {}),
+    preset,
+  });
+}
+
 export function bindSiteNavigator(nav: SiteRouteNavigator | null): void {
   boundNavigator = nav;
 }
 
 export function bindSitePlayerAdapter(adapter: PlayerBridgeAdapter | null): void {
   boundPlayerBridge = adapter;
+  if (adapter?.setGesturePolicy) {
+    try {
+      adapter.setGesturePolicy(getHostGesturePolicy());
+    } catch (_) {}
+  }
 }
 
 /**
@@ -438,9 +666,22 @@ export function bindEmbeddedPlayerAdapter(options: {
         } catch (_) {}
       }
     },
+    setGesturePolicy: (policy: HostGesturePolicy) => {
+      const win = options.getIframe()?.contentWindow;
+      if (win) {
+        try {
+          win.postMessage({ type: 'SET_GESTURE_POLICY', policy }, origin);
+        } catch (_) {}
+      }
+    },
   };
 
   boundPlayerBridge = adapter;
+  if (adapter.setGesturePolicy) {
+    try {
+      adapter.setGesturePolicy(getHostGesturePolicy());
+    } catch (_) {}
+  }
 
   return () => {
     if (boundPlayerBridge === adapter) {
@@ -530,6 +771,13 @@ export function getSiteManifest(surfaceId?: string): NanoSiteManifest {
       version: '1.0.0',
       currentRoute,
       routes: VALID_ROUTES,
+    },
+    gesturePolicy: {
+      preset: activeHostGesturePolicy.preset,
+      readOnly: activeHostGesturePolicy.readOnly,
+      motorAssist: activeHostGesturePolicy.motorAssist,
+      allowSiteDirectives: activeHostGesturePolicy.allowSiteDirectives,
+      lockedControls: [...activeHostGesturePolicy.lockedControls],
     },
     renderBoundary: renderSnapshot,
     wasmKernel,
@@ -721,6 +969,12 @@ export async function executeSiteDirective(
       }
       break;
     }
+
+    case 'set_gesture_policy': {
+      const applied = setHostGesturePolicy(validDir.policy || validDir.policyPreset || 'standard');
+      detail.gesturePolicy = applied;
+      break;
+    }
   }
 
   return {
@@ -733,8 +987,9 @@ export async function executeSiteDirective(
 
 /**
  * Hypervisor gatekeeper for incoming SITE_DIRECTIVE requests from AST cartridges.
- * Enforces the explicit CARTRIDGE_ALLOWED_SITE_ACTIONS allowlist before forwarding
- * into executeSiteDirective so neither cartridges nor Nano bypass host authority.
+ * Enforces both the explicit CARTRIDGE_ALLOWED_SITE_ACTIONS allowlist AND the active
+ * Host Gesture Policy Envelope (defense-in-depth) before forwarding into executeSiteDirective
+ * so neither cartridges nor Nano can bypass host authority.
  */
 export async function dispatchCartridgeSiteDirective(
   rawDirective: unknown,
@@ -752,6 +1007,29 @@ export async function dispatchCartridgeSiteDirective(
       ok: false,
       action: rawAction || 'unknown',
       detail: { reason: `Blocked by hypervisor allowlist: ${rawAction || '(empty)'}` },
+      manifest: getSiteManifest(),
+    };
+  }
+  if (!activeHostGesturePolicy.allowSiteDirectives) {
+    return {
+      ok: false,
+      action: rawAction,
+      detail: {
+        reason: `Blocked by host gesture policy (${activeHostGesturePolicy.preset}): site directives disabled`,
+      },
+      manifest: getSiteManifest(),
+    };
+  }
+  if (
+    Array.isArray(activeHostGesturePolicy.allowedDirectiveActions) &&
+    !activeHostGesturePolicy.allowedDirectiveActions.includes(rawAction)
+  ) {
+    return {
+      ok: false,
+      action: rawAction,
+      detail: {
+        reason: `Blocked by host gesture policy (${activeHostGesturePolicy.preset}): action "${rawAction}" not permitted`,
+      },
       manifest: getSiteManifest(),
     };
   }
@@ -858,6 +1136,11 @@ function parseDeterministicSiteGoal(goal: string, manifest: NanoSiteManifest): N
   if (!g || g.includes('manifest') || g.includes('status') || g.includes('inspect')) {
     return { action: 'read_manifest' };
   }
+  if (g.includes('exam mode') || g.includes('assessment mode')) return { action: 'set_gesture_policy', policyPreset: 'exam' };
+  if (g.includes('kiosk mode')) return { action: 'set_gesture_policy', policyPreset: 'kiosk' };
+  if (g.includes('motor assist') || g.includes('motor-assist') || g.includes('sticky chord')) return { action: 'set_gesture_policy', policyPreset: 'motor-assist' };
+  if (g.includes('read only mode') || g.includes('readonly mode')) return { action: 'set_gesture_policy', policyPreset: 'readonly' };
+  if (g.includes('standard gesture') || g.includes('unlock gestures')) return { action: 'set_gesture_policy', policyPreset: 'standard' };
   if (g.includes('hybrid')) return { action: 'set_render_mode', mode: 'hybrid' };
   if (g.includes('canvas') || g.includes('wasm mode')) return { action: 'set_render_mode', mode: 'canvas' };
   if (g.includes('svg mode')) return { action: 'set_render_mode', mode: 'svg' };
@@ -948,6 +1231,9 @@ export async function registerNanoSiteWebMcpTools(
       getManifest: getSiteManifest,
       executeDirective: executeSiteDirective,
       runPrompt: runNanoSitePrompt,
+      getGesturePolicy: getHostGesturePolicy,
+      setGesturePolicy: setHostGesturePolicy,
+      applyGesturePreset: applyHostGesturePreset,
       searchCurriculum: async (
         query: string,
         scope?: 'all' | 'cartridges' | 'practice' | 'revision' | 'languages' | 'catholic',
@@ -1031,9 +1317,9 @@ export async function registerNanoSiteWebMcpTools(
         properties: {
           action: {
             type: 'string',
-            enum: ['navigate', 'load_cartridge', 'set_render_mode', 'set_var', 'highlight_target', 'toggle_bsl', 'toggle_sound', 'open_tutor'],
+            enum: ['navigate', 'load_cartridge', 'set_render_mode', 'set_var', 'highlight_target', 'toggle_bsl', 'toggle_sound', 'open_tutor', 'set_gesture_policy'],
             description:
-              'Site directive to execute: "navigate" (uses route), "load_cartridge" (uses presetId), "set_render_mode" (uses mode), "set_var" (uses name and value), "highlight_target" (uses selector), "toggle_bsl" / "toggle_sound" (optional enabled), or "open_tutor".',
+              'Site directive to execute: "navigate" (uses route), "load_cartridge" (uses presetId), "set_render_mode" (uses mode), "set_var" (uses name and value), "highlight_target" (uses selector), "toggle_bsl" / "toggle_sound" (optional enabled), "open_tutor", or "set_gesture_policy" (uses policyPreset: standard | exam | kiosk | motor-assist | readonly).',
           },
           route: {
             type: 'string',
@@ -1068,6 +1354,12 @@ export async function registerNanoSiteWebMcpTools(
             type: 'boolean',
             description:
               'Explicit on/off state for "toggle_bsl" or "toggle_sound". When omitted, the current BSL or sound state is flipped.',
+          },
+          policyPreset: {
+            type: 'string',
+            enum: ['standard', 'exam', 'kiosk', 'motor-assist', 'readonly'],
+            description:
+              'Host Gesture Policy Envelope preset to enforce downward onto the Gesture VM (required when action is "set_gesture_policy").',
           },
         },
         required: ['action'],

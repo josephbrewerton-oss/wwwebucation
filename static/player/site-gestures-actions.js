@@ -435,12 +435,81 @@
   }
 
   /**
+   * Evaluates combined declarative guards (:when and :if) using the safe S-expression evaluator.
+   * Zero inline JS required — works cleanly under strictSandbox mode.
+   */
+  function _evalGestureGuard(g, matchedEl, attrVal) {
+    if (!g || typeof g !== 'object') return true;
+    const resolvedAttr = attrVal !== undefined ? attrVal : this._readMatchedElementAttr(g, matchedEl);
+    if (g.when !== undefined || g._compiledWhenFn) {
+      if (!this._evalConditionExpr(g.when, matchedEl, resolvedAttr, g._compiledWhenFn || null)) {
+        return false;
+      }
+    }
+    const condExpr = g.ifExpr !== undefined ? g.ifExpr : g.if;
+    if (condExpr !== undefined || g._compiledIfFn) {
+      if (!this._evalConditionExpr(condExpr, matchedEl, resolvedAttr, g._compiledIfFn || null)) {
+        return false;
+      }
+    }
+    return true;
+  }
+
+  const READ_ONLY_SAFE_ACTIONS = new Set([
+    'stop-speech',
+    'map-speak'
+  ]);
+
+  /**
+   * Enforces the Host Gesture Policy Envelope (readOnly lock & maxActionsPerSec rate cap)
+   * directly inside the Gesture VM with zero per-frame allocations.
+   */
+  function _checkGesturePolicyGate(g, kind = 'press') {
+    const policy = this.gesturePolicy;
+    if (!policy) return true;
+
+    if (policy.readOnly === true && kind !== 'hover') {
+      const hasMutation = Boolean(
+        g &&
+        (
+          g.setVar ||
+          g.set ||
+          g.toggleVar ||
+          g.toggle ||
+          g.stepVar ||
+          typeof g.step === 'string' ||
+          g.holdVar ||
+          g.var ||
+          g.expr ||
+          (Array.isArray(g.steps) && g.steps.length > 0) ||
+          (g.action && !READ_ONLY_SAFE_ACTIONS.has(g.action))
+        )
+      );
+      if (hasMutation) return false;
+    }
+
+    if (policy.maxActionsPerSec > 0 && kind === 'press') {
+      const now = typeof performance !== 'undefined' ? performance.now() : Date.now();
+      if (!this._actionWindowStart || (now - this._actionWindowStart) >= 1000) {
+        this._actionWindowStart = now;
+        this._actionWindowCount = 0;
+      }
+      if (this._actionWindowCount >= policy.maxActionsPerSec) {
+        return false;
+      }
+      this._actionWindowCount += 1;
+    }
+
+    return true;
+  }
+
+  /**
    * Recursively executes a nested pure-AST gesture action step:
-   * :seq, :if, :set-var, :toggle-var, :step-var, :clear-var, :reset-var, :action, :tone, :speak, :speak-var, :speak-attr.
+   * :seq / :do, :if, :set-var, :toggle-var, :step-var, :clear-var, :reset-var, :action, :tone, :speak, :speak-var, :speak-attr.
    */
   function _executeGestureStep(step, matchedEl, attrVal, scene, audioQueue = null) {
     if (!step || !this.engine || !this.engine.vars) return false;
-    if (step.type === 'seq') {
+    if (step.type === 'seq' || step.type === 'do') {
       let anyChanged = false;
       const list = Array.isArray(step.steps) ? step.steps : [];
       for (let i = 0; i < list.length; i++) {
@@ -464,15 +533,28 @@
       return true;
     }
     // Delegate leaf step forms (:set-var, :toggle-var, :step-var, :action, :tone, :speak, :speak-var, :speak-attr)
-    return this._applyGesturePress(step, matchedEl, scene, audioQueue);
+    return this._applyGesturePress(step, matchedEl, scene, audioQueue, true);
   }
 
   /**
    * Emits a typed, hypervisor-gated SITE_DIRECTIVE upward to the host site shell.
-   * The host Hypervisor (nanoSiteManager.ts) enforces allowlists and route/preset validation.
+   * Enforces local Host Gesture Policy Envelope (allowSiteDirectives / allowedDirectiveActions)
+   * before postMessage, mirrored by defense-in-depth checks in nanoSiteManager.ts.
    */
   function _emitSiteDirective(directive, scene) {
     if (!directive || typeof directive !== 'object' || !directive.action) return false;
+    const policy = this.gesturePolicy;
+    if (policy) {
+      if (policy.allowSiteDirectives === false) {
+        return false;
+      }
+      if (Array.isArray(policy.allowedDirectiveActions)) {
+        const normAction = String(directive.action).trim().replace(/-/g, '_');
+        if (!policy.allowedDirectiveActions.includes(normAction)) {
+          return false;
+        }
+      }
+    }
     const payload = {
       type: 'SITE_DIRECTIVE',
       source: 'ast-cartridge',
@@ -1425,11 +1507,13 @@
     return false;
   }
 
-  function _applyGesturePress(g, matchedEl, scene, audioQueue = null) {
+  function _applyGesturePress(g, matchedEl, scene, audioQueue = null, isNestedStep = false) {
     if (!this.engine || !this.engine.vars) return false;
     const attrVal = this._readMatchedElementAttr(g, matchedEl);
-    const condExpr = g.ifExpr !== undefined ? g.ifExpr : g.if;
-    if ((condExpr || g._compiledIfFn) && !this._evalConditionExpr(condExpr, matchedEl, attrVal, g._compiledIfFn || null)) {
+    if (!this._evalGestureGuard(g, matchedEl, attrVal)) {
+      return false;
+    }
+    if (!this._checkGesturePolicyGate(g, isNestedStep ? 'step' : 'press')) {
       return false;
     }
 
@@ -1492,17 +1576,48 @@
     }
     if (holdKey) {
       const activeVal = g.val !== undefined ? g.val : true;
-      let entry = this._activeHoldVars.get(holdKey);
-      if (!entry) {
-        entry = {
-          gestures: new Map(),
-          releaseVal: this._resolveHoldReleaseValue(scene, g, holdKey)
-        };
-        this._activeHoldVars.set(holdKey, entry);
+      const holdId = _gestureHoldId(g);
+      const motorAssistLatch = Boolean(this.gesturePolicy && this.gesturePolicy.motorAssist === true && g.latch !== false);
+      if (motorAssistLatch) {
+        if (!this._latchedHolds) this._latchedHolds = new Map();
+        if (this._latchedHolds.has(holdId)) {
+          // Second press unlatches cleanly back to releaseVal
+          this._latchedHolds.delete(holdId);
+          this._releaseHoldForGesture(g);
+          if (typeof this.announceLive === 'function') {
+            this.announceLive(`${g.label || holdKey} released`, { immediate: true });
+          }
+          changed = true;
+        } else {
+          let entry = this._activeHoldVars.get(holdKey);
+          if (!entry) {
+            entry = {
+              gestures: new Map(),
+              releaseVal: this._resolveHoldReleaseValue(scene, g, holdKey)
+            };
+            this._activeHoldVars.set(holdKey, entry);
+          }
+          entry.gestures.set(holdId, activeVal);
+          this._latchedHolds.set(holdId, { gesture: g, holdVar: holdKey });
+          this._writeEngineVar(holdKey, activeVal);
+          if (typeof this.announceLive === 'function') {
+            this.announceLive(`${g.label || holdKey} latched on`, { immediate: true });
+          }
+          changed = true;
+        }
+      } else {
+        let entry = this._activeHoldVars.get(holdKey);
+        if (!entry) {
+          entry = {
+            gestures: new Map(),
+            releaseVal: this._resolveHoldReleaseValue(scene, g, holdKey)
+          };
+          this._activeHoldVars.set(holdKey, entry);
+        }
+        entry.gestures.set(holdId, activeVal);
+        this._writeEngineVar(holdKey, activeVal);
+        changed = true;
       }
-      entry.gestures.set(_gestureHoldId(g), activeVal);
-      this._writeEngineVar(holdKey, activeVal);
-      changed = true;
     }
     if (stepKey) {
       const cur = typeof this.engine.vars[stepKey] === 'number' ? this.engine.vars[stepKey] : 0;
@@ -1691,11 +1806,15 @@
     return `${g.type || ''}|${g.code || ''}|${g.key || ''}|${g.target || ''}|${g.holdVar || ''}|${g.val !== undefined ? String(g.val) : ''}`;
   }
 
-  function _releaseHoldForGesture(g) {
+  function _releaseHoldForGesture(g, forceRelease = false) {
     if (!g || !g.holdVar) return false;
+    const holdId = _gestureHoldId(g);
+    // Under Motor-Assist latch lowering, pointerup/keyup preserves the latched hold until pressed again or cancelled
+    if (!forceRelease && this._latchedHolds && this._latchedHolds.has(holdId)) {
+      return false;
+    }
     const entry = this._activeHoldVars.get(g.holdVar);
     if (!entry) return false;
-    const holdId = _gestureHoldId(g);
     if (!entry.gestures.delete(holdId)) return false;
     if (entry.gestures.size === 0) {
       this._activeHoldVars.delete(g.holdVar);
@@ -1735,6 +1854,7 @@
     this._heldKeyCodeMap.clear();
     if (this._heldKeyMeta) this._heldKeyMeta.clear();
     this._heldPointerEntries.clear();
+    if (this._latchedHolds) this._latchedHolds.clear();
 
     let resetOccurred = false;
     if (resetHoldVars && this._activeHoldVars.size > 0) {
@@ -1978,6 +2098,8 @@
     _readMatchedElementAttr,
     _evalGestureExpr,
     _evalConditionExpr,
+    _evalGestureGuard,
+    _checkGesturePolicyGate,
     _executeGestureStep,
     _emitSiteDirective,
     _executeDeclarativeAction,

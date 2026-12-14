@@ -139,6 +139,17 @@
       this._pointerMatchedEls = [];
       this._keyMatchedScratch = [];
 
+      // Host Gesture Policy Envelope (hypervisor-enforced capability bounds, non-overridable by cartridges)
+      this.gesturePolicy = this._normalizeGesturePolicy({ preset: 'standard' });
+      this._actionWindowStart = 0;
+      this._actionWindowCount = 0;
+
+      // Compound Gesture AST runtime state (:sequence, :chord, Motor-Assist latch/sticky lowering)
+      this._sequenceStates = new Map();
+      this._latchedHolds = new Map();
+      this._armedChords = new Map();
+      this._heldChordTargets = new Map();
+
       // Bind methods
       this.handlePointerDown = this.handlePointerDown.bind(this);
       this.handlePointerMove = this.handlePointerMove.bind(this);
@@ -188,6 +199,9 @@
         this._presetListenerBound = true;
         const resetInteractionState = () => {
           this._releaseAllHeldInputs(false);
+          if (typeof this.resetCompoundGestureState === 'function') {
+            this.resetCompoundGestureState('reset');
+          }
           if (this._activeHoverVars) this._activeHoverVars.clear();
           if (this._activePressVars) this._activePressVars.clear();
           this.invalidateGestureCache();
@@ -629,6 +643,20 @@
         : !condExpr;
     }
 
+    _evalGestureGuard(g, matchedEl, attrVal) {
+      const _a = _getGesturesActions();
+      return _a && typeof _a._evalGestureGuard === 'function'
+        ? _a._evalGestureGuard.call(this, g, matchedEl, attrVal)
+        : true;
+    }
+
+    _checkGesturePolicyGate(g, kind = 'press') {
+      const _a = _getGesturesActions();
+      return _a && typeof _a._checkGesturePolicyGate === 'function'
+        ? _a._checkGesturePolicyGate.call(this, g, kind)
+        : true;
+    }
+
     _emitSiteDirective(directive, scene) {
       const _a = _getGesturesActions();
       return _a && typeof _a._emitSiteDirective === 'function'
@@ -657,10 +685,10 @@
         : false;
     }
 
-    _releaseHoldForGesture(g) {
+    _releaseHoldForGesture(g, forceRelease = false) {
       const _a = _getGesturesActions();
       return _a && typeof _a._releaseHoldForGesture === 'function'
-        ? _a._releaseHoldForGesture.call(this, g)
+        ? _a._releaseHoldForGesture.call(this, g, forceRelease)
         : false;
     }
 
@@ -1190,8 +1218,179 @@
       return this;
     }
 
+    // =========================================================================
+    // Host Gesture Policy Envelope (Gesture Hypervision)
+    // =========================================================================
+
+    _normalizeGesturePolicy(policyInput) {
+      const PRESETS = ASTDirectGestureSubsystem.GESTURE_POLICY_PRESETS;
+      const KNOWN_CONTROLS = ASTDirectGestureSubsystem.KNOWN_CONTROL_FLAGS;
+      const input = (policyInput && typeof policyInput === 'object') ? policyInput : {};
+      const presetKey = (typeof input.preset === 'string' && PRESETS[input.preset]) ? input.preset : 'standard';
+      const base = PRESETS[presetKey];
+
+      const lockedControls = {};
+      if (base.lockedControls) {
+        Object.entries(base.lockedControls).forEach(([k, v]) => {
+          if (KNOWN_CONTROLS.has(k) && v === false) lockedControls[k] = false;
+        });
+      }
+      if (input.lockedControls && typeof input.lockedControls === 'object') {
+        Object.entries(input.lockedControls).forEach(([rawKey, val]) => {
+          const k = String(rawKey || '').replace(/^:/, '').trim().toLowerCase();
+          if (!KNOWN_CONTROLS.has(k)) return;
+          if (val === false || val === 'off' || val === ':off') {
+            lockedControls[k] = false;
+          } else if (val === true || val === 'on' || val === ':on') {
+            delete lockedControls[k];
+          }
+        });
+      }
+
+      const allowSiteDirectives = typeof input.allowSiteDirectives === 'boolean'
+        ? input.allowSiteDirectives
+        : base.allowSiteDirectives;
+
+      let allowedDirectiveActions = Array.isArray(base.allowedDirectiveActions)
+        ? [...base.allowedDirectiveActions]
+        : null;
+      if (input.allowedDirectiveActions === null) {
+        allowedDirectiveActions = null;
+      } else if (Array.isArray(input.allowedDirectiveActions)) {
+        allowedDirectiveActions = input.allowedDirectiveActions
+          .filter((a) => typeof a === 'string' && a.trim().length > 0)
+          .map((a) => a.trim().replace(/-/g, '_'))
+          .slice(0, 16);
+      }
+
+      const readOnly = typeof input.readOnly === 'boolean' ? input.readOnly : base.readOnly;
+      const motorAssist = typeof input.motorAssist === 'boolean' ? input.motorAssist : base.motorAssist;
+
+      let dragThresholdOverride = base.dragThresholdOverride;
+      if (input.dragThresholdOverride === null) {
+        dragThresholdOverride = null;
+      } else if (typeof input.dragThresholdOverride === 'number' && Number.isFinite(input.dragThresholdOverride)) {
+        dragThresholdOverride = Math.max(0, Math.min(24, Math.round(input.dragThresholdOverride)));
+      }
+
+      let touchPadBoost = base.touchPadBoost;
+      if (typeof input.touchPadBoost === 'number' && Number.isFinite(input.touchPadBoost)) {
+        touchPadBoost = Math.max(0, Math.min(24, Math.round(input.touchPadBoost)));
+      }
+
+      let maxActionsPerSec = base.maxActionsPerSec;
+      if (typeof input.maxActionsPerSec === 'number' && Number.isFinite(input.maxActionsPerSec)) {
+        maxActionsPerSec = Math.max(0, Math.min(120, Math.round(input.maxActionsPerSec)));
+      }
+
+      return {
+        preset: presetKey,
+        lockedControls,
+        allowSiteDirectives,
+        allowedDirectiveActions,
+        readOnly,
+        motorAssist,
+        dragThresholdOverride,
+        touchPadBoost,
+        maxActionsPerSec
+      };
+    }
+
     /**
-     * Returns active switches, parsed player-gestures.ast primitives, and registered skills.
+     * Applies a Host Gesture Policy Envelope from the host hypervisor.
+     * Policies are strictly non-overridable by cartridge (:controls ...) or skills.
+     */
+    setGesturePolicy(policyInput) {
+      const prevMotorAssist = Boolean(this.gesturePolicy && this.gesturePolicy.motorAssist);
+      const nextPolicy = this._normalizeGesturePolicy(policyInput);
+      this.gesturePolicy = nextPolicy;
+      this._actionWindowStart = 0;
+      this._actionWindowCount = 0;
+
+      if (prevMotorAssist && !nextPolicy.motorAssist) {
+        this.resetCompoundGestureState('policy');
+      }
+      if (nextPolicy.readOnly && typeof this.cancelActiveDrag === 'function') {
+        this.cancelActiveDrag(null);
+      }
+      if (typeof this._syncCartridgeControls === 'function') {
+        this._syncCartridgeControls();
+      }
+      if (this.stageSvg && typeof this.enhanceSceneInteractivity === 'function') {
+        this.enhanceSceneInteractivity();
+      }
+      const snapshot = this.getGesturePolicy();
+      if (this.engine && typeof this.engine.emit === 'function') {
+        this.engine.emit('gesturepolicy', snapshot);
+      }
+      return snapshot;
+    }
+
+    applyGesturePolicyPreset(presetName, overrides = null) {
+      const merged = Object.assign({ preset: String(presetName || 'standard') }, overrides && typeof overrides === 'object' ? overrides : {});
+      return this.setGesturePolicy(merged);
+    }
+
+    getGesturePolicy() {
+      const p = this.gesturePolicy || this._normalizeGesturePolicy({ preset: 'standard' });
+      return {
+        preset: p.preset,
+        lockedControls: { ...p.lockedControls },
+        allowSiteDirectives: p.allowSiteDirectives,
+        allowedDirectiveActions: Array.isArray(p.allowedDirectiveActions) ? [...p.allowedDirectiveActions] : null,
+        readOnly: p.readOnly,
+        motorAssist: p.motorAssist,
+        dragThresholdOverride: p.dragThresholdOverride,
+        touchPadBoost: p.touchPadBoost,
+        maxActionsPerSec: p.maxActionsPerSec
+      };
+    }
+
+    /**
+     * Resets active compound gesture states (:sequence progress, armed Motor-Assist :chord, latched holds).
+     */
+    resetCompoundGestureState(reason = 'reset') {
+      let changed = false;
+      if (this._sequenceStates && this._sequenceStates.size > 0) {
+        this._sequenceStates.forEach((st) => {
+          if (st && st.progressVar && this.engine && this.engine.vars && this.engine.vars[st.progressVar] !== 0) {
+            this._writeEngineVar(st.progressVar, 0);
+            changed = true;
+          }
+        });
+        this._sequenceStates.clear();
+      }
+      if (this._armedChords && this._armedChords.size > 0) {
+        this._armedChords.forEach((st) => {
+          if (st && st.armedVar && this.engine && this.engine.vars && this.engine.vars[st.armedVar] !== 0) {
+            this._writeEngineVar(st.armedVar, 0);
+            changed = true;
+          }
+        });
+        this._armedChords.clear();
+      }
+      if (this._heldChordTargets && this._heldChordTargets.size > 0) {
+        this._heldChordTargets.clear();
+      }
+      if (this._latchedHolds && this._latchedHolds.size > 0) {
+        const latched = Array.from(this._latchedHolds.values());
+        this._latchedHolds.clear();
+        for (let i = 0; i < latched.length; i++) {
+          const item = latched[i];
+          if (item && item.gesture && this._releaseHoldForGesture(item.gesture)) {
+            changed = true;
+          }
+        }
+      }
+      if (changed && reason !== 'reset' && this.engine && typeof this.engine.applyBindings === 'function') {
+        this.engine.applyBindings(this.engine.progress || 0, 0, false);
+      }
+      return changed;
+    }
+
+    /**
+     * Returns active switches, parsed player-gestures.ast primitives, registered skills,
+     * active Host Gesture Policy Envelope, and supported compound AST combinators.
      */
     getCapabilities() {
       const mergedSkills = this._buildSceneSkillRegistry
@@ -1201,6 +1400,8 @@
         controls: { ...this.activeControls },
         controlMask: this.controlMask,
         defaults: { ...this.playerProfile.defaults },
+        gesturePolicy: this.getGesturePolicy(),
+        compoundCombinators: ['when', 'do', 'sequence', 'chord'],
         primitives: Array.isArray(this.playerProfile.primitives) ? [...this.playerProfile.primitives] : [],
         mediaRoutes: Array.isArray(this.playerProfile.mediaRoutes) ? [...this.playerProfile.mediaRoutes] : [],
         mediaSinks: this._mediaInputSinks ? Array.from(this._mediaInputSinks.keys()) : [],
@@ -1280,6 +1481,78 @@
       };
     }
   }
+
+  ASTDirectGestureSubsystem.KNOWN_CONTROL_FLAGS = new Set([
+    'arrow-step',
+    'num-jump',
+    'space-play',
+    'scrub',
+    'quiz-keys',
+    'whiteboard',
+    'xray',
+    'audio',
+    'param-hud',
+    'player-keys',
+    'media-input'
+  ]);
+
+  ASTDirectGestureSubsystem.GESTURE_POLICY_PRESETS = Object.freeze({
+    standard: Object.freeze({
+      preset: 'standard',
+      lockedControls: Object.freeze({}),
+      allowSiteDirectives: true,
+      allowedDirectiveActions: null,
+      readOnly: false,
+      motorAssist: false,
+      dragThresholdOverride: null,
+      touchPadBoost: 0,
+      maxActionsPerSec: 0
+    }),
+    exam: Object.freeze({
+      preset: 'exam',
+      lockedControls: Object.freeze({ xray: false, whiteboard: false, 'param-hud': false }),
+      allowSiteDirectives: false,
+      allowedDirectiveActions: Object.freeze([]),
+      readOnly: false,
+      motorAssist: false,
+      dragThresholdOverride: null,
+      touchPadBoost: 0,
+      maxActionsPerSec: 30
+    }),
+    kiosk: Object.freeze({
+      preset: 'kiosk',
+      lockedControls: Object.freeze({ whiteboard: false, 'param-hud': false, 'player-keys': false }),
+      allowSiteDirectives: false,
+      allowedDirectiveActions: Object.freeze([]),
+      readOnly: false,
+      motorAssist: false,
+      dragThresholdOverride: 6,
+      touchPadBoost: 6,
+      maxActionsPerSec: 25
+    }),
+    'motor-assist': Object.freeze({
+      preset: 'motor-assist',
+      lockedControls: Object.freeze({}),
+      allowSiteDirectives: true,
+      allowedDirectiveActions: null,
+      readOnly: false,
+      motorAssist: true,
+      dragThresholdOverride: 10,
+      touchPadBoost: 12,
+      maxActionsPerSec: 0
+    }),
+    readonly: Object.freeze({
+      preset: 'readonly',
+      lockedControls: Object.freeze({ whiteboard: false, scrub: false, 'param-hud': false }),
+      allowSiteDirectives: false,
+      allowedDirectiveActions: Object.freeze([]),
+      readOnly: true,
+      motorAssist: false,
+      dragThresholdOverride: null,
+      touchPadBoost: 0,
+      maxActionsPerSec: 0
+    })
+  });
 
   ASTDirectGestureSubsystem._customActions = new Map();
   ASTDirectGestureSubsystem._customGestureSkills = new Map();

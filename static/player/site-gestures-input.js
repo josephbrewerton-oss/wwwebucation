@@ -737,7 +737,11 @@
       if (options.pointerId !== undefined && _isTargetDraggedByOtherPointer(host, el, options.pointerId)) continue;
 
       const rawPad = typeof el.getAttribute === 'function' ? el.getAttribute('data-touch-pad') : null;
-      const pad = (rawPad !== null && rawPad !== '') ? parseFloat(rawPad) : defaultPad;
+      const basePad = (rawPad !== null && rawPad !== '') ? parseFloat(rawPad) : defaultPad;
+      const padBoost = (host.gesturePolicy && typeof host.gesturePolicy.touchPadBoost === 'number' && host.gesturePolicy.touchPadBoost > 0)
+        ? host.gesturePolicy.touchPadBoost
+        : 0;
+      const pad = (Number.isFinite(basePad) ? basePad : defaultPad) + padBoost;
       if (!Number.isFinite(pad) || pad <= 0) continue;
 
       const box = _getElementSvgBoxCenter(el);
@@ -761,6 +765,463 @@
     return bestEl;
   }
 
+  // =========================================================================
+  // Compound Gesture AST Recognizers (:sequence & :chord + Motor-Assist)
+  // =========================================================================
+
+  function _isMotorAssistActive(host) {
+    return Boolean(host && host.gesturePolicy && host.gesturePolicy.motorAssist === true);
+  }
+
+  function _nowMs() {
+    return (typeof performance !== 'undefined' && typeof performance.now === 'function') ? performance.now() : Date.now();
+  }
+
+  function _keyEventMatchesToken(e, token) {
+    if (!e || !token) return false;
+    const t = String(token);
+    const tl = t.toLowerCase();
+    if (e.code && e.code === t) return true;
+    if (e.key && String(e.key).toLowerCase() === tl) return true;
+    if (tl === 'shift' && (e.code === 'ShiftLeft' || e.code === 'ShiftRight' || e.key === 'Shift')) return true;
+    if (tl === 'alt' && (e.code === 'AltLeft' || e.code === 'AltRight' || e.key === 'Alt')) return true;
+    if ((tl === 'ctrl' || tl === 'control') && (e.code === 'ControlLeft' || e.code === 'ControlRight' || e.key === 'Control')) return true;
+    if (tl === 'meta' && (e.code === 'MetaLeft' || e.code === 'MetaRight' || e.key === 'Meta')) return true;
+    return false;
+  }
+
+  function _isTokenHeld(host, token, e) {
+    if (!token) return false;
+    if (e && _keyEventMatchesToken(e, token)) return true;
+    const held = host && host._heldKeys;
+    const t = String(token);
+    const tl = t.toLowerCase();
+    if (held && (held.has(t) || held.has(tl))) return true;
+    if (tl === 'shift' || t === 'ShiftLeft' || t === 'ShiftRight') {
+      if (e && e.shiftKey) {
+        if (t === 'ShiftLeft' && held && held.has('ShiftRight') && !held.has('ShiftLeft')) return false;
+        if (t === 'ShiftRight' && held && held.has('ShiftLeft') && !held.has('ShiftRight')) return false;
+        return true;
+      }
+      if (tl === 'shift' && held && (held.has('ShiftLeft') || held.has('ShiftRight') || held.has('Shift'))) return true;
+    }
+    if (tl === 'alt' || t === 'AltLeft' || t === 'AltRight') {
+      if (e && e.altKey) return true;
+      if (tl === 'alt' && held && (held.has('AltLeft') || held.has('AltRight') || held.has('Alt'))) return true;
+    }
+    if (tl === 'ctrl' || tl === 'control' || t === 'ControlLeft' || t === 'ControlRight') {
+      if (e && e.ctrlKey) return true;
+      if ((tl === 'ctrl' || tl === 'control') && held && (held.has('ControlLeft') || held.has('ControlRight') || held.has('Control'))) return true;
+    }
+    if (tl === 'meta' || t === 'MetaLeft' || t === 'MetaRight') {
+      if (e && e.metaKey) return true;
+      if (tl === 'meta' && held && (held.has('MetaLeft') || held.has('MetaRight') || held.has('Meta'))) return true;
+    }
+    return false;
+  }
+
+  function _isChordModifierSatisfied(host, g, e) {
+    if (!g) return false;
+    if (g.mod) return _isTokenHeld(host, g.mod, e);
+    if (g.code) return _isTokenHeld(host, g.code, e);
+    if (g.key) return _isTokenHeld(host, g.key, e);
+    return false;
+  }
+
+  function _trackHeldKeyToken(host, e) {
+    if (!host || !e) return;
+    if (!host._heldKeys) host._heldKeys = new Set();
+    if (!host._heldKeyCodeMap) host._heldKeyCodeMap = new Map();
+    if (e.code) {
+      host._heldKeys.add(e.code);
+      if (e.key) host._heldKeyCodeMap.set(e.code, e.key);
+    }
+    if (e.key) {
+      host._heldKeys.add(e.key);
+      if (e.key.length === 1 || e.key === 'Shift' || e.key === 'Alt' || e.key === 'Control' || e.key === 'Meta') {
+        host._heldKeys.add(e.key.toLowerCase());
+      }
+    }
+  }
+
+  function _playStepTone(host, toneSpec) {
+    if (!host) return;
+    if (toneSpec) {
+      const hz = parseFloat(String(toneSpec));
+      if (Number.isFinite(hz) && hz > 0 && typeof host.playAudioTone === 'function') {
+        host.playAudioTone(hz, 'sine', 0.05, 0.12);
+        return;
+      }
+      if (typeof host._playNamedTone === 'function') {
+        host._playNamedTone(String(toneSpec));
+        return;
+      }
+    }
+    if (typeof host._playNamedTone === 'function') host._playNamedTone('click');
+  }
+
+  function _handleSequenceInput(host, mode, targetEl, keyEv, svgPt, scene, cache) {
+    const seqs = cache && cache.sequences;
+    if (!seqs || seqs.length === 0 || !host.engine || !host.engine.vars) return false;
+    if (host.gesturePolicy && host.gesturePolicy.readOnly === true) return false;
+    if (!host._sequenceStates) host._sequenceStates = new Map();
+
+    const now = _nowMs();
+    let consumed = false;
+    let bindingsDirty = false;
+
+    for (let i = 0; i < seqs.length; i++) {
+      const g = seqs[i];
+      if (!g || !Array.isArray(g.seqSteps) || g.seqSteps.length === 0) continue;
+      if (typeof host._evalGestureGuard === 'function' && !host._evalGestureGuard(g, mode === 'pointer' ? targetEl : null)) {
+        continue;
+      }
+
+      const seqKey = g.id || ('seq_' + i);
+      let st = host._sequenceStates.get(seqKey);
+      if (!st) {
+        st = { stepIndex: 0, lastStepAt: 0, lastEl: null, progressVar: g.progressVar || null };
+        host._sequenceStates.set(seqKey, st);
+      }
+
+      const timeoutMs = (typeof g.timeoutMs === 'number' && Number.isFinite(g.timeoutMs)) ? g.timeoutMs : 4000;
+      if (st.stepIndex > 0 && timeoutMs > 0 && (now - st.lastStepAt) > timeoutMs) {
+        st.stepIndex = 0;
+        st.lastStepAt = 0;
+        st.lastEl = null;
+        if (g.progressVar) {
+          host._writeEngineVar(g.progressVar, 0);
+          bindingsDirty = true;
+        }
+      }
+
+      const expected = g.seqSteps[st.stepIndex];
+      if (!expected) {
+        st.stepIndex = 0;
+        continue;
+      }
+
+      let matched = false;
+      let hitEl = null;
+      if (mode === 'pointer' && expected.target) {
+        hitEl = _matchGestureTarget(targetEl, expected);
+        if (hitEl && !_isNodeBlocked(host.stageSvg, hitEl)) {
+          const stepGuardOk = typeof host._evalGestureGuard !== 'function' || host._evalGestureGuard(expected, hitEl);
+          const sameBlocked = g.allowSame === false && st.stepIndex > 0 && st.lastEl && hitEl === st.lastEl;
+          if (stepGuardOk && !sameBlocked) {
+            matched = true;
+          }
+        }
+      } else if (mode === 'key' && (expected.code || expected.key)) {
+        if (host._gestureMatchesKey(expected, keyEv)) {
+          const stepGuardOk = typeof host._evalGestureGuard !== 'function' || host._evalGestureGuard(expected, null);
+          if (stepGuardOk) matched = true;
+        }
+      }
+
+      if (!matched) {
+        if (st.stepIndex > 0 && g.cancelOnMiss === true) {
+          // Only cancel if input belongs to this modality (pointer click missed, or key press missed)
+          const sameModality = (mode === 'pointer' && expected.target) || (mode === 'key' && (expected.code || expected.key));
+          if (sameModality) {
+            st.stepIndex = 0;
+            st.lastStepAt = 0;
+            st.lastEl = null;
+            if (g.progressVar) {
+              host._writeEngineVar(g.progressVar, 0);
+              bindingsDirty = true;
+            }
+            if (typeof host._playNamedTone === 'function') host._playNamedTone('undo');
+          }
+        }
+        continue;
+      }
+
+      // Step matched! Capture step value if :store-var declared
+      if (expected.storeVar) {
+        let storeVal = expected.val;
+        if (expected.fromAttr && hitEl && typeof hitEl.getAttribute === 'function') {
+          const rawAttr = hitEl.getAttribute(expected.fromAttr);
+          if (rawAttr !== null) {
+            const numAttr = Number(rawAttr);
+            storeVal = (rawAttr !== '' && Number.isFinite(numAttr)) ? numAttr : rawAttr;
+          }
+        } else if (storeVal === undefined) {
+          storeVal = (hitEl && hitEl.id) ? hitEl.id : (st.stepIndex + 1);
+        }
+        host._writeEngineVar(expected.storeVar, storeVal);
+        bindingsDirty = true;
+      }
+
+      st.stepIndex += 1;
+      st.lastStepAt = now;
+      st.lastEl = hitEl;
+
+      if (st.stepIndex < g.seqSteps.length) {
+        if (g.progressVar) {
+          host._writeEngineVar(g.progressVar, st.stepIndex);
+          bindingsDirty = true;
+        }
+        _playStepTone(host, expected.tone);
+        if (typeof host.announceLive === 'function' && (expected.label || g.label)) {
+          host.announceLive(String(expected.label || g.label) + ' step ' + st.stepIndex + ' of ' + g.seqSteps.length);
+        }
+        if (svgPt && typeof host.createTouchRipple === 'function') {
+          host.createTouchRipple(svgPt.x, svgPt.y);
+        }
+        consumed = true;
+      } else {
+        // Sequence completed!
+        host._ensureInteractiveSimPlaying();
+        host._applyGesturePress(g, hitEl, scene);
+        st.stepIndex = 0;
+        st.lastStepAt = 0;
+        st.lastEl = null;
+        if (g.progressVar) {
+          host._writeEngineVar(g.progressVar, 0);
+        }
+        bindingsDirty = true;
+        if (!g.tone && !g.toneExpr) {
+          _playStepTone(host, expected.tone);
+        }
+        if (svgPt && typeof host.createTouchRipple === 'function') {
+          host.createTouchRipple(svgPt.x, svgPt.y);
+        }
+        consumed = true;
+      }
+    }
+
+    if (bindingsDirty && typeof host.engine.applyBindings === 'function') {
+      host.engine.applyBindings(host.engine.progress || 0, 0, false);
+    }
+    return consumed;
+  }
+
+  function _handleChordKeyDown(host, e, scene, cache) {
+    const chords = cache && cache.chords;
+    if (!chords || chords.length === 0 || !host.engine || !host.engine.vars) return false;
+    if (!host._armedChords) host._armedChords = new Map();
+
+    // Track keys referenced by any scene chord so simultaneous detection works even for pure modifier/combo keys
+    let keyReferencedByChord = false;
+    for (let i = 0; i < chords.length; i++) {
+      const g = chords[i];
+      if (!g) continue;
+      if (Array.isArray(g.keys) && g.keys.some(tok => _keyEventMatchesToken(e, tok))) {
+        keyReferencedByChord = true;
+        break;
+      }
+      if ((g.code && _keyEventMatchesToken(e, g.code)) || (g.key && _keyEventMatchesToken(e, g.key)) || (g.mod && _keyEventMatchesToken(e, g.mod))) {
+        keyReferencedByChord = true;
+        break;
+      }
+    }
+    if (!keyReferencedByChord) return false;
+    _trackHeldKeyToken(host, e);
+
+    if (e.repeat) return false;
+    const now = _nowMs();
+    const motorAssist = _isMotorAssistActive(host);
+    let consumed = false;
+    let bindingsDirty = false;
+
+    for (let i = 0; i < chords.length; i++) {
+      const g = chords[i];
+      if (!g) continue;
+      if (typeof host._evalGestureGuard === 'function' && !host._evalGestureGuard(g, null)) continue;
+      const chordKey = g.id || ('chord_' + i);
+      const assistMs = (typeof g.chordAssistMs === 'number' && g.chordAssistMs > 0) ? g.chordAssistMs : 4000;
+
+      // Case A: Key+Key chord (:keys ("KeyA" "KeyB"))
+      if (Array.isArray(g.keys) && g.keys.length >= 2) {
+        const matchedIdx = g.keys.findIndex(tok => _keyEventMatchesToken(e, tok));
+        if (matchedIdx === -1) continue;
+        const matchedTok = g.keys[matchedIdx];
+
+        const allHeld = g.keys.every(tok => _isTokenHeld(host, tok, e));
+        if (allHeld) {
+          const prevArmed = host._armedChords.get(chordKey);
+          if (prevArmed) {
+            host._armedChords.delete(chordKey);
+            if (g.armedVar) host._writeEngineVar(g.armedVar, 0);
+          }
+          host._ensureInteractiveSimPlaying();
+          if (host._applyGesturePress(g, null, scene)) bindingsDirty = true;
+          if (!g.tone && !g.toneExpr && typeof host._playNamedTone === 'function') host._playNamedTone('key');
+          consumed = true;
+          continue;
+        }
+
+        if (motorAssist) {
+          const armed = host._armedChords.get(chordKey);
+          if (armed && (now - armed.armedAt) <= assistMs && armed.firstToken !== matchedTok) {
+            host._armedChords.delete(chordKey);
+            if (g.armedVar) host._writeEngineVar(g.armedVar, 0);
+            host._ensureInteractiveSimPlaying();
+            host._applyGesturePress(g, null, scene);
+            bindingsDirty = true;
+            if (!g.tone && !g.toneExpr && typeof host._playNamedTone === 'function') host._playNamedTone('key');
+            consumed = true;
+          } else {
+            host._armedChords.set(chordKey, { gesture: g, armedAt: now, firstToken: matchedTok, armedVar: g.armedVar || null });
+            if (g.armedVar) {
+              host._writeEngineVar(g.armedVar, 1);
+              bindingsDirty = true;
+            }
+            if (typeof host.announceLive === 'function') {
+              host.announceLive((g.label || 'Chord') + ' armed — press second key');
+            }
+            if (typeof host._playNamedTone === 'function') host._playNamedTone('click');
+            consumed = true;
+          }
+        }
+        continue;
+      }
+
+      // Case B: Key+Pointer chord in Motor-Assist mode (press modifier/key once to arm for next click)
+      if (motorAssist && g.target && (g.code || g.key || g.mod)) {
+        const matchesModKey = (g.code && _keyEventMatchesToken(e, g.code)) ||
+          (g.key && _keyEventMatchesToken(e, g.key)) ||
+          (g.mod && _keyEventMatchesToken(e, g.mod));
+        if (matchesModKey) {
+          host._armedChords.set(chordKey, { gesture: g, armedAt: now, firstToken: g.code || g.key || g.mod, armedVar: g.armedVar || null });
+          if (g.armedVar) {
+            host._writeEngineVar(g.armedVar, 1);
+            bindingsDirty = true;
+          }
+          if (typeof host.announceLive === 'function') {
+            host.announceLive((g.label || 'Chord') + ' armed — activate target');
+          }
+          if (typeof host._playNamedTone === 'function') host._playNamedTone('click');
+          consumed = true;
+        }
+      }
+    }
+
+    if (bindingsDirty && typeof host.engine.applyBindings === 'function') {
+      host.engine.applyBindings(host.engine.progress || 0, 0, false);
+    }
+    return consumed;
+  }
+
+  function _handleChordPointerDown(host, targetEl, e, svgPt, scene, cache) {
+    const chords = cache && cache.chords;
+    if (!chords || chords.length === 0 || !host.engine || !host.engine.vars) return false;
+    if (!host._armedChords) host._armedChords = new Map();
+    if (!host._heldChordTargets) host._heldChordTargets = new Map();
+
+    const now = _nowMs();
+    const motorAssist = _isMotorAssistActive(host);
+    const pointerId = _resolvePointerId(e);
+    let consumed = false;
+    let bindingsDirty = false;
+
+    for (let i = 0; i < chords.length; i++) {
+      const g = chords[i];
+      if (!g) continue;
+      const chordKey = g.id || ('chord_' + i);
+      const assistMs = (typeof g.chordAssistMs === 'number' && g.chordAssistMs > 0) ? g.chordAssistMs : 4000;
+
+      // Case 1: Hold-Target + Tap-Target chord (:hold-target "#a" :target "#b")
+      if (g.holdTarget && g.target) {
+        const tapEl = _matchGestureTarget(targetEl, g);
+        if (tapEl && !_isNodeBlocked(host.stageSvg, tapEl)) {
+          const guardOk = typeof host._evalGestureGuard !== 'function' || host._evalGestureGuard(g, tapEl);
+          if (guardOk) {
+            let holdActive = false;
+            host._heldChordTargets.forEach((entry, pid) => {
+              if (entry && entry.chordKey === chordKey && pid !== pointerId) holdActive = true;
+            });
+            const armed = host._armedChords.get(chordKey);
+            const isArmed = Boolean(armed && (now - armed.armedAt) <= assistMs);
+            if (holdActive || isArmed) {
+              if (isArmed) {
+                host._armedChords.delete(chordKey);
+                if (g.armedVar) host._writeEngineVar(g.armedVar, 0);
+              }
+              host._ensureInteractiveSimPlaying();
+              host._applyGesturePress(g, tapEl, scene);
+              bindingsDirty = true;
+              if (!g.tone && !g.toneExpr && typeof host._playNamedTone === 'function') host._playNamedTone('click');
+              if (svgPt && typeof host.createTouchRipple === 'function') host.createTouchRipple(svgPt.x, svgPt.y);
+              consumed = true;
+              continue;
+            }
+          }
+        }
+
+        const holdEl = (targetEl && typeof targetEl.closest === 'function') ? targetEl.closest(g.holdTarget) : null;
+        if (holdEl && !_isNodeBlocked(host.stageSvg, holdEl)) {
+          const guardOk = typeof host._evalGestureGuard !== 'function' || host._evalGestureGuard(g, holdEl);
+          if (guardOk) {
+            if (motorAssist) {
+              host._armedChords.set(chordKey, { gesture: g, armedAt: now, firstToken: g.holdTarget, armedVar: g.armedVar || null });
+              if (g.armedVar) {
+                host._writeEngineVar(g.armedVar, 1);
+                bindingsDirty = true;
+              }
+              if (typeof host.announceLive === 'function') {
+                host.announceLive((g.label || 'Chord') + ' armed — tap second control');
+              }
+              if (typeof host._playNamedTone === 'function') host._playNamedTone('click');
+              if (svgPt && typeof host.createTouchRipple === 'function') host.createTouchRipple(svgPt.x, svgPt.y);
+              consumed = true;
+              continue;
+            } else {
+              host._heldChordTargets.set(pointerId, { chordKey, gesture: g, el: holdEl, armedVar: g.armedVar || null });
+              if (g.armedVar) {
+                host._writeEngineVar(g.armedVar, 1);
+                bindingsDirty = true;
+              }
+              if (svgPt && typeof host.createTouchRipple === 'function') host.createTouchRipple(svgPt.x, svgPt.y);
+              consumed = true;
+              continue;
+            }
+          }
+        }
+        continue;
+      }
+
+      // Case 2: Key+Pointer chord (:code/:key/:mod + :target)
+      if (g.target && (g.code || g.key || g.mod)) {
+        const hitEl = _matchGestureTarget(targetEl, g);
+        if (!hitEl || _isNodeBlocked(host.stageSvg, hitEl)) continue;
+        if (typeof host._evalGestureGuard === 'function' && !host._evalGestureGuard(g, hitEl)) continue;
+        const modHeld = _isChordModifierSatisfied(host, g, e);
+        const armed = host._armedChords.get(chordKey);
+        const isArmed = Boolean(armed && (now - armed.armedAt) <= assistMs);
+        if (modHeld || isArmed) {
+          if (isArmed) {
+            host._armedChords.delete(chordKey);
+            if (g.armedVar) host._writeEngineVar(g.armedVar, 0);
+          }
+          host._ensureInteractiveSimPlaying();
+          host._applyGesturePress(g, hitEl, scene);
+          bindingsDirty = true;
+          if (!g.tone && !g.toneExpr && typeof host._playNamedTone === 'function') host._playNamedTone('click');
+          if (svgPt && typeof host.createTouchRipple === 'function') host.createTouchRipple(svgPt.x, svgPt.y);
+          consumed = true;
+        }
+      }
+    }
+
+    if (bindingsDirty && typeof host.engine.applyBindings === 'function') {
+      host.engine.applyBindings(host.engine.progress || 0, 0, false);
+    }
+    return consumed;
+  }
+
+  function _releaseChordPointerHold(host, pointerId) {
+    if (!host || !host._heldChordTargets || !host._heldChordTargets.has(pointerId)) return false;
+    const entry = host._heldChordTargets.get(pointerId);
+    host._heldChordTargets.delete(pointerId);
+    if (entry && entry.armedVar && host.engine && host.engine.vars && host.engine.vars[entry.armedVar] !== 0) {
+      host._writeEngineVar(entry.armedVar, 0);
+      return true;
+    }
+    return false;
+  }
+
   function handleKeyDown(e) {
     if (_isEditableEventTarget(e && e.target)) {
       return;
@@ -772,12 +1233,33 @@
       return;
     }
 
-    // Priority 1.1: Escape cancels active pointer drag or keyboard GrabDrag interaction cleanly
-    if ((e.code === 'Escape' || e.key === 'Escape') && (this._activeKeyboardGrab || _getActiveDragsMap(this).size > 0 || _getPendingTapMap(this).size > 0)) {
-      if (this.cancelActiveDrag(null)) {
+    // Priority 1.1: Escape cancels active pointer drag, keyboard GrabDrag, or in-progress compound gestures
+    const hasActiveCompound = Boolean(
+      (this._sequenceStates && Array.from(this._sequenceStates.values()).some(s => s && s.stepIndex > 0)) ||
+      (this._armedChords && this._armedChords.size > 0) ||
+      (this._latchedHolds && this._latchedHolds.size > 0)
+    );
+    if ((e.code === 'Escape' || e.key === 'Escape') && (this._activeKeyboardGrab || _getActiveDragsMap(this).size > 0 || _getPendingTapMap(this).size > 0 || hasActiveCompound)) {
+      let didCancel = this.cancelActiveDrag(null);
+      if (hasActiveCompound && typeof this.resetCompoundGestureState === 'function') {
+        if (this.resetCompoundGestureState('cancel')) didCancel = true;
+      }
+      if (didCancel) {
         if (typeof e.preventDefault === 'function') e.preventDefault();
         if (typeof e.stopImmediatePropagation === 'function') e.stopImmediatePropagation();
         return;
+      }
+    }
+
+    const preScene = this.engine && this.engine.scene;
+    if (preScene && this.engine && this.engine.vars) {
+      const preCache = this._getSceneGestureCache(preScene);
+      if (preCache && preCache.chords && preCache.chords.length > 0) {
+        if (_handleChordKeyDown(this, e, preScene, preCache)) {
+          if (typeof e.preventDefault === 'function') e.preventDefault();
+          if (typeof e.stopImmediatePropagation === 'function') e.stopImmediatePropagation();
+          return;
+        }
       }
     }
 
@@ -812,9 +1294,20 @@
 
     if (!scene || !this.engine.vars) return;
 
-    // Priority 2: Cartridge Explicit (:key ...) Rules (O(1) indexed per mounted scene)
+    // Priority 2: Cartridge Explicit (:sequence / :key) Rules (O(1) indexed per mounted scene)
     const cache = this._getSceneGestureCache(scene);
-    const matchingKeys = _collectMatchingKeys(this, cache, e, this._keyMatchedScratch || (this._keyMatchedScratch = []));
+    if (!e.repeat && cache.sequences && cache.sequences.length > 0) {
+      if (_handleSequenceInput(this, 'key', null, e, null, scene, cache)) {
+        if (typeof e.preventDefault === 'function') e.preventDefault();
+        if (typeof e.stopImmediatePropagation === 'function') e.stopImmediatePropagation();
+        return;
+      }
+    }
+
+    const rawMatchingKeys = _collectMatchingKeys(this, cache, e, this._keyMatchedScratch || (this._keyMatchedScratch = []));
+    const matchingKeys = (typeof this._evalGestureGuard === 'function')
+      ? rawMatchingKeys.filter(g => this._evalGestureGuard(g, null))
+      : rawMatchingKeys;
 
     if (matchingKeys.length > 0) {
       e.preventDefault();
@@ -910,6 +1403,7 @@
           const g = ptrList[i];
           const hitEl = _matchGestureTarget(focusedEl, g);
           if (!hitEl || _isNodeBlocked(this.stageSvg, hitEl)) continue;
+          if (typeof this._evalGestureGuard === 'function' && !this._evalGestureGuard(g, hitEl)) continue;
           matchedG.push(g);
           matchedE.push(hitEl);
         }
@@ -1155,6 +1649,7 @@
       const g = hoverGestures[i];
       const hitEl = _matchGestureTarget(targetEl, g);
       if (!hitEl || _isNodeBlocked(this.stageSvg, hitEl)) continue;
+      if (typeof this._evalGestureGuard === 'function' && !this._evalGestureGuard(g, hitEl)) continue;
       matchedG.push(g);
       matchedE.push(hitEl);
     }
@@ -1259,6 +1754,7 @@
       const g = ctxGestures[i];
       const hitEl = _matchGestureTarget(e && e.target, g);
       if (!hitEl || _isNodeBlocked(this.stageSvg, hitEl)) continue;
+      if (typeof this._evalGestureGuard === 'function' && !this._evalGestureGuard(g, hitEl)) continue;
       matchedG.push(g);
       matchedE.push(hitEl);
     }
@@ -1543,6 +2039,42 @@
       }
     });
 
+    // Enhance targets referenced by compound :sequence and :chord combinators
+    const compoundSelectors = [];
+    const sceneCache = this._getSceneGestureCache(scene);
+    if (sceneCache.sequences) {
+      sceneCache.sequences.forEach(sg => {
+        if (sg && Array.isArray(sg.seqSteps)) {
+          sg.seqSteps.forEach(st => { if (st && st.target) compoundSelectors.push(st.target); });
+        }
+      });
+    }
+    if (sceneCache.chords) {
+      sceneCache.chords.forEach(cg => {
+        if (cg && cg.target) compoundSelectors.push(cg.target);
+        if (cg && cg.holdTarget) compoundSelectors.push(cg.holdTarget);
+      });
+    }
+    if (compoundSelectors.length > 0 && typeof this.stageSvg.querySelectorAll === 'function') {
+      compoundSelectors.forEach(sel => {
+        try {
+          this.stageSvg.querySelectorAll(sel).forEach(el => {
+            if (!el || el === this.stageSvg || _isNodeBlocked(this.stageSvg, el)) return;
+            if (el.style) {
+              if (!_preserveAllPointerEvents(el)) el.style.pointerEvents = 'auto';
+              el.style.cursor = 'pointer';
+              el.style.touchAction = 'none';
+            }
+            if (typeof el.setAttribute === 'function') {
+              el.setAttribute('data-declarative-clickable', 'true');
+              if (typeof el.hasAttribute !== 'function' || !el.hasAttribute('role')) el.setAttribute('role', 'button');
+              if (typeof el.hasAttribute !== 'function' || !el.hasAttribute('tabindex')) el.setAttribute('tabindex', '0');
+            }
+          });
+        } catch (_) {}
+      });
+    }
+
     // Enhance legacy [data-bind-input] slider handles with WCAG slider keyboard attributes
     if (scrubAllowed && typeof this.stageSvg.querySelectorAll === 'function') {
       try {
@@ -1643,8 +2175,31 @@
 
   function _beginDragOnTarget(host, target, e, svgPt, cache, pedNode, opts = {}) {
     if (!target) return null;
+    if (host && host.gesturePolicy && host.gesturePolicy.readOnly === true) {
+      return null;
+    }
     if (target.getAttribute('data-ast-locked') === '1' || (target.closest && target.closest('[data-ast-locked="1"]'))) {
       return null;
+    }
+    if (cache && Array.isArray(cache.all) && typeof host._evalGestureGuard === 'function') {
+      let sawDragGesture = false;
+      let anyDragGuardPassed = false;
+      for (let i = 0; i < cache.all.length; i++) {
+        const g = cache.all[i];
+        if (!g || !g.target) continue;
+        if (g.type === 'clickable' || g.type === 'holdable' || g.type === 'hoverable' || g.type === 'contextmenu' || g.type === 'key' || g.type === 'sequence' || g.type === 'chord') continue;
+        const m = _matchGestureTarget(target, g);
+        if (m) {
+          sawDragGesture = true;
+          if (host._evalGestureGuard(g, m)) {
+            anyDragGuardPassed = true;
+            break;
+          }
+        }
+      }
+      if (sawDragGesture && !anyDragGuardPassed) {
+        return null;
+      }
     }
     const pointerId = _resolvePointerId(e);
     if (_isTargetDraggedByOtherPointer(host, target, pointerId)) {
@@ -1900,23 +2455,40 @@
       ? effectiveTarget.closest('[data-pedagogical]')
       : null;
 
-    // B0b. Touch-dilated hit fallback when a touch/pen tap lands slightly outside a small SVG handle/button
+    // B0b. Touch-dilated hit fallback when a touch/pen tap (or Motor-Assist pad boost) lands slightly outside a small SVG handle/button
     const pointerId = _resolvePointerId(e);
     const isTouchOrPen = Boolean(e && (e.pointerType === 'touch' || e.pointerType === 'pen'));
+    const hasPadBoost = Boolean(this.gesturePolicy && (this.gesturePolicy.touchPadBoost > 0 || this.gesturePolicy.motorAssist === true));
     const directHitInteractive = Boolean(
       effectiveTarget &&
       effectiveTarget !== this.stageSvg &&
       typeof effectiveTarget.closest === 'function' &&
       effectiveTarget.closest('[data-draggable], [data-bind-input], [data-declarative-clickable], [data-declarative-holdable], [data-track-for]')
     );
-    if (isTouchOrPen && !directHitInteractive) {
-      const paddedEl = _findTouchPaddedTarget(this, svgPt, { pointerId, defaultPad: 14 });
+    if ((isTouchOrPen || hasPadBoost) && !directHitInteractive) {
+      const paddedEl = _findTouchPaddedTarget(this, svgPt, { pointerId, defaultPad: isTouchOrPen ? 14 : 0 });
       if (paddedEl) {
         effectiveTarget = paddedEl;
       }
     }
 
-    // B1. Declarative :clickable / :holdable tuples (cached per mount + overlap-pruned)
+    // B0c. Compound :chord (Key+Pointer or Hold-Target+Tap-Target, with Motor-Assist lowering)
+    if (cache.chords && cache.chords.length > 0) {
+      if (_handleChordPointerDown(this, effectiveTarget, e, svgPt, scene, cache)) {
+        if (e && typeof e.preventDefault === 'function') e.preventDefault();
+        return;
+      }
+    }
+
+    // B0d. Compound :sequence (multi-step pointer chains)
+    if (cache.sequences && cache.sequences.length > 0) {
+      if (_handleSequenceInput(this, 'pointer', effectiveTarget, null, svgPt, scene, cache)) {
+        if (e && typeof e.preventDefault === 'function') e.preventDefault();
+        return;
+      }
+    }
+
+    // B1. Declarative :clickable / :holdable tuples (cached per mount + :when-filtered + overlap-pruned)
     const matchedPointerGestures = this._pointerMatchedGestures || (this._pointerMatchedGestures = []);
     const matchedEls = this._pointerMatchedEls || (this._pointerMatchedEls = []);
     matchedPointerGestures.length = 0;
@@ -1926,6 +2498,7 @@
       const g = ptrGestures[i];
       const hitEl = _matchGestureTarget(effectiveTarget, g);
       if (!hitEl || _isNodeBlocked(this.stageSvg, hitEl)) continue;
+      if (typeof this._evalGestureGuard === 'function' && !this._evalGestureGuard(g, hitEl)) continue;
       matchedPointerGestures.push(g);
       matchedEls.push(hitEl);
     }
@@ -1948,9 +2521,13 @@
         const rawThresh = dualDragTarget.getAttribute('data-drag-threshold') ||
           (matchedEls[0] && typeof matchedEls[0].getAttribute === 'function' ? matchedEls[0].getAttribute('data-drag-threshold') : null);
         const parsedThresh = rawThresh !== null && rawThresh !== '' ? parseFloat(rawThresh) : NaN;
-        const threshold = Number.isFinite(parsedThresh) && parsedThresh > 0
+        const baseThreshold = Number.isFinite(parsedThresh) && parsedThresh > 0
           ? parsedThresh
           : (e && e.pointerType === 'touch' ? 9 : 5);
+        const policyDragThresh = (this.gesturePolicy && typeof this.gesturePolicy.dragThresholdOverride === 'number')
+          ? this.gesturePolicy.dragThresholdOverride
+          : null;
+        const threshold = policyDragThresh !== null ? Math.max(baseThreshold, policyDragThresh) : baseThreshold;
         _getPendingTapMap(this).set(pointerId, {
           pointerId,
           startClientX: typeof e.clientX === 'number' ? e.clientX : 0,
@@ -1975,8 +2552,8 @@
       return;
     }
 
-    // B2. Drag / Scrubbing Targets (gated by :scrub switch)
-    if (this._isControlEnabled('scrub')) {
+    // B2. Drag / Scrubbing Targets (gated by :scrub switch & non-readOnly policy)
+    if (this._isControlEnabled('scrub') && !(this.gesturePolicy && this.gesturePolicy.readOnly === true)) {
       let activeTrackball = null;
       const tbGestures = cache.trackball;
       for (let i = 0; i < tbGestures.length; i++) {
@@ -1984,6 +2561,7 @@
         if (pedNode) break;
         const tbEl = effectiveTarget && typeof effectiveTarget.closest === 'function' ? effectiveTarget.closest(g.target) : null;
         if (!tbEl) continue;
+        if (typeof this._evalGestureGuard === 'function' && !this._evalGestureGuard(g, tbEl)) continue;
         const childControl = effectiveTarget.closest('[data-declarative-clickable], [data-declarative-holdable], [data-draggable], [data-interactive], [data-bind-input], [data-track-for], .ast-hotspot');
         if (childControl && childControl !== tbEl && tbEl.contains(childControl)) {
           continue;
@@ -2065,6 +2643,7 @@
           if (!ag || !ag.stageAim) continue;
           const aimEl = this.stageSvg && ag.target ? this.stageSvg.querySelector(ag.target) : null;
           if (!aimEl || _isNodeBlocked(this.stageSvg, aimEl) || _isTargetDraggedByOtherPointer(this, aimEl, pointerId)) continue;
+          if (typeof this._evalGestureGuard === 'function' && !this._evalGestureGuard(ag, aimEl)) continue;
           e.preventDefault();
           try { if (e.pointerId !== undefined) this.stageSvg.setPointerCapture(e.pointerId); } catch {}
           const aimSession = {
@@ -2330,7 +2909,8 @@
 
     const didResetPress = _clearActivePressVars.call(this, false);
     const didResetHold = this._releasePointerEntry(pointerId);
-    if ((didResetHold || didResetPress) && this.engine && typeof this.engine.applyBindings === 'function') {
+    const didResetChordHold = _releaseChordPointerHold(this, pointerId);
+    if ((didResetHold || didResetPress || didResetChordHold) && this.engine && typeof this.engine.applyBindings === 'function') {
       this.engine.applyBindings(this.engine.progress || 0, 0, false);
     }
     if (e && e.pointerId !== undefined && this.stageSvg && typeof this.stageSvg.releasePointerCapture === 'function') {

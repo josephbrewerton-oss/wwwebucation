@@ -2294,6 +2294,110 @@ console.log('\n27. Testing 150-in-1 Electronic Project Lab Real Circuit Physics 
     rt.tick(3);
     assert(Number(rt.engine.vars.clShort) === 0, 'Unclipping short resets breaker cleanly (clShort=0)');
 
+    // 27i. Real NPN Collector-Emitter Supply on Project #03 (Theremin) & Project #06 (Touch Alarm)
+    lab.selectProject(2, false); // #03 Light Theremin
+    lab.autoWire();
+    rt.engine.setVar('lightLevel', 75);
+    rt.tick(6);
+    const thereminIc = lab._lastIc;
+    const thereminVspk = lab._termV[21] - lab._termV[22];
+    assert(
+      thereminIc > 0.1 && thereminVspk > 0.5 && Number(rt.engine.vars.clFreqHz) > 180,
+      `Project #03 Theremin conducts real Collector-Emitter current through Speaker (Ic=${thereminIc.toFixed(2)}, Vspk=${thereminVspk.toFixed(2)}V, f=${rt.engine.vars.clFreqHz}Hz)`
+    );
+    // Unclip collector +9V wire (1-21) -> collector current & audio must drop to 0!
+    lab.toggleWirePair('1', '21');
+    rt.tick(4);
+    assert(
+      lab._lastIc < 0.01 && Number(rt.engine.vars.clFreqHz) === 0,
+      `Unclipping Collector +9V (1-21) on Project #03 genuinely cuts Ic to 0 (Ic=${lab._lastIc.toFixed(3)}, f=${rt.engine.vars.clFreqHz})`
+    );
+
+    lab.selectProject(5, false); // #06 Touch Alarm
+    lab.autoWire();
+    rt.engine.setVar('touchDown', 0);
+    rt.tick(4);
+    const alarmArmedIc = lab._lastIc;
+    const alarmArmedLed = Number(rt.engine.vars.clLedGreen);
+    rt.engine.setVar('touchDown', 1);
+    rt.tick(6);
+    const alarmOnIc = lab._lastIc;
+    const alarmOnVspk = lab._termV[21] - lab._termV[22];
+    const alarmOnLed = Number(rt.engine.vars.clLedGreen);
+    assert(
+      alarmArmedIc < 0.01 && alarmArmedLed === 0 && alarmOnIc > 0.1 && alarmOnVspk > 0.5 && alarmOnLed > 0.3 && String(rt.engine.vars.clStationName || '').includes('TRIGGERED'),
+      `Project #06 Touch Alarm stays off when open (Ic=${alarmArmedIc.toFixed(2)}) and conducts real Ic through Speaker + LED when [T] held (Ic=${alarmOnIc.toFixed(2)}, Vspk=${alarmOnVspk.toFixed(2)}V, LED=${alarmOnLed.toFixed(2)})`
+    );
+    rt.engine.setVar('touchDown', 0);
+
+    // 27j. Project #05 Real 100µF RC Relaxation Flasher (zero DC speaker short, real Cap charge & pulse!)
+    lab.selectProject(4, false); // #05 LED Flasher
+    lab.autoWire();
+    lab._vCap = 0;
+    lab._rcLatchOn = 0;
+    rt.engine.setVar('tuningKhz', 1400); // Fast RC rate
+    let sawChargingOff = false;
+    let sawPulseOn = false;
+    let maxCapV = 0;
+    for (let k = 0; k < 120; k++) {
+      rt.tick(1);
+      const vc = Number(rt.engine.vars.clCapVolts);
+      if (vc > maxCapV) maxCapV = vc;
+      if (lab._lastIc < 0.01 && Number(rt.engine.vars.clLedGreen) === 0) sawChargingOff = true;
+      if (lab._lastIc > 0.1 && Number(rt.engine.vars.clLedGreen) > 0.3) sawPulseOn = true;
+    }
+    assert(
+      sawChargingOff && sawPulseOn && maxCapV > 4.5,
+      `Project #05 RC Relaxation Flasher genuinely alternates OFF-charging (0 DC speaker short) & ON-flashing via 100µF Cap (maxVcap=${maxCapV.toFixed(2)}V)`
+    );
+
+    // 27k. Parallel Wire-Mesh KCL Current Division (two equal parallel paths split 50/50, open stub = 0)
+    lab.selectProject(10, false); // Freeform
+    lab.clearWires();
+    rt.engine.setVar('powerOn', 1);
+    rt.engine.setVar('acMode', 0);
+    // Two parallel 2-hop jumper paths from +9V (1) to LED+ (25): Path A = 1-19-25, Path B = 1-20-25, return 26-2, plus dangling stub 26-15
+    lab.toggleWirePair('1', '19');  // idx 0
+    lab.toggleWirePair('19', '25'); // idx 1
+    lab.toggleWirePair('1', '20');  // idx 2
+    lab.toggleWirePair('20', '25'); // idx 3
+    lab.toggleWirePair('26', '2');  // idx 4
+    lab.toggleWirePair('26', '15'); // idx 5 (open stub)
+    rt.tick(8);
+    const iBranchA = Math.abs(lab._wireI[0] || 0);
+    const iBranchB = Math.abs(lab._wireI[2] || 0);
+    const iReturn = Math.abs(lab._wireI[4] || 0);
+    const iStub = Math.abs(lab._wireI[5] || 0);
+    assert(
+      iBranchA > 0.5 && iBranchB > 0.5 && Math.abs(iBranchA - iBranchB) < 0.12 && Math.abs((iBranchA + iBranchB) - iReturn) < 0.15 && iStub < 0.01,
+      `Parallel wire-mesh KCL splits current 50/50 (branchA=${iBranchA.toFixed(2)}, branchB=${iBranchB.toFixed(2)}, return=${iReturn.toFixed(2)}, openStub=${iStub.toFixed(4)})`
+    );
+
+    // 27l. Project #07 NE555 Pin 4 RESET Pin + Zero-Lag 2-Wire Switches on Project #08
+    lab.selectProject(6, false); // #07 NE555
+    lab.autoWire();
+    rt.tick(6);
+    const ne555RunFreq = Number(rt.engine.vars.clFreqHz);
+    lab.toggleWirePair('32', '36'); // Unclip RST->VCC
+    lab.toggleWirePair('32', '2');  // Tie RST (Pin 4) -> GND!
+    rt.tick(6);
+    const ne555RstFreq = Number(rt.engine.vars.clFreqHz);
+    assert(
+      ne555RunFreq > 100 && ne555RstFreq === 0,
+      `NE555 oscillates with Pin 4 RST tied HIGH (${ne555RunFreq}Hz) and halts when Pin 4 is grounded (${ne555RstFreq}Hz)`
+    );
+
+    lab.selectProject(7, false); // #08 74HC86 Half-Adder (real 2-wire switches 1-23/24-29 & 1-27/28-30)
+    lab.autoWire();
+    rt.engine.setVar('morseDown', 1);
+    rt.engine.setVar('touchDown', 0);
+    rt.tick(1); // Single tick -> verify zero 1-frame lag!
+    assert(
+      String(rt.engine.vars.clStationName || '').includes('1+0 = 01₂') && Number(rt.engine.vars.clLedGreen) > 0.5,
+      `Project #08 2-wire Morse switch drives 74HC86 Pin 1 to +9V with zero lag (1+0=01₂, LED=${Number(rt.engine.vars.clLedGreen).toFixed(2)})`
+    );
+    rt.engine.setVar('morseDown', 0);
+
     // 27h. Zero post-mount DOM allocations over 60 continuous real-time physics ticks
     const allocsBefore = rt.getPostMountDomAllocs();
     rt.tick(60);

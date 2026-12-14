@@ -7,7 +7,7 @@ import {
 } from '../../services/cartridgeStore';
 import type { SwfRuntimeHealthReport } from '../../services/dbStore';
 import { setBslEnabled, setVoiceEnabled } from '../../services/bslGlobalStore';
-import { dispatchCartridgeSiteDirective } from '../../engine/nanoSiteManager';
+import { dispatchCartridgeSiteDirective, getHostGesturePolicy } from '../../engine/nanoSiteManager';
 import { appendLabCsvToJotter } from '../../services/jotter-db';
 import { loadSavedPlayerConfig } from '../../types/playerConfig';
 import { normalizePresetId } from './playerCatalog';
@@ -138,6 +138,7 @@ export function bindPlayerMessageBridge(deps: BindPlayerMessageBridgeDeps): Play
       state.isIframeReady = true;
       transport.postToPlayer({ type: 'SET_VOICE', enabled: !state.isMuted });
       transport.postToPlayer({ type: 'SET_MUTED', muted: state.isMuted });
+      transport.postToPlayer({ type: 'SET_GESTURE_POLICY', policy: getHostGesturePolicy() });
       try {
         const savedCfg = loadSavedPlayerConfig();
         if (savedCfg && savedCfg.renderQuality) {

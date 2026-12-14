@@ -141,7 +141,7 @@
     (:project :num 1 :id "am-radio"       :mode "radio"        :ac 0 :ic "lm386"
       :title "AM Crystal & Transistor Radio"
       :wires "1-10, 5-7, 8-9, 11-21, 22-2, 6-2"
-      :hint "Clip 1-10, 5-7, 8-9, 11-21, 22-2, 6-2 — tune to 580, 990, or 1380 kHz (click LM386 in IC Drawer for +20dB boost!)")
+      :hint "Clip 1-10, 5-7, 8-9, 11-21, 22-2, 6-2 — tune to 580, 990, or 1380 kHz (wire LM386 34-1 & 32-2 for +20dB boost!)")
 
     (:project :num 2 :id "morse-cw"       :mode "morse"        :ac 0
       :title "Morse Code Telegraph Keyer"
@@ -150,8 +150,8 @@
 
     (:project :num 3 :id "light-theremin" :mode "theremin"     :ac 0
       :title "CdS Light-Controlled Theremin"
-      :wires "1-15, 16-9, 10-21, 22-2, 11-2"
-      :hint "Clip 1-15, 16-9, 10-21, 22-2, 11-2 — use ☾/☀ on the CdS sensor to sweep pitch!")
+      :wires "1-15, 16-9, 1-21, 22-10, 11-2"
+      :hint "Clip 1-15, 16-9 (LDR→Base) & 1-21, 22-10, 11-2 (+9V→Spkr→Collector→GND) — use ☾/☀ on CdS sensor!")
 
     (:project :num 4 :id "ac-rectifier"   :mode "ac-rectifier" :ac 1
       :title "12V AC Transformer & Half-Wave Rectifier"
@@ -159,29 +159,29 @@
       :hint "Switch to AC 12V: wire 3-13, 14-19, 20-4 for Half-Wave DC, then add Cap 19-17 & 18-20!")
 
     (:project :num 5 :id "led-flasher"    :mode "flasher"      :ac 0
-      :title "Dual-LED Astable Flasher & Siren"
-      :wires "1-12, 12-10, 11-25, 26-2, 10-21, 22-2"
-      :hint "Clip 1-12, 12-10, 11-25, 26-2, 10-21, 22-2 — rotate the AM dial to vary flash rate!")
+      :title "Dual-LED RC Relaxation Flasher & Siren"
+      :wires "1-12, 17-9, 18-2, 1-25, 26-21, 22-10, 11-2"
+      :hint "Clip 1-12, 17-9, 18-2 (RC Cap→Base) & 1-25, 26-21, 22-10, 11-2 (LED+Spkr→Collector) — rotate dial to vary RC flash rate!")
 
     (:project :num 6 :id "touch-alarm"    :mode "alarm"        :ac 0
       :title "Modern Touch / Rain Moisture Alarm"
-      :wires "1-27, 28-9, 10-21, 22-2, 11-25, 26-2"
-      :hint "Clip 1-27, 28-9, 10-21, 22-2, 11-25, 26-2 — hold Touch / Rain Pad [T]!")
+      :wires "1-27, 28-9, 1-21, 22-10, 11-25, 26-2"
+      :hint "Clip 1-27, 28-9 (Touch→Base) & 1-21, 22-10, 11-25, 26-2 (+9V→Spkr→NPN→LED→GND) — hold Touch Pad [T]!")
 
     (:project :num 7 :id "ne555-synth"    :mode "ic-555"       :ac 0 :ic "ne555"
       :title "NE555 Astable Timer & Dual-Trace RC Synth"
-      :wires "1-36, 29-2, 30-34, 34-17, 18-2, 31-21, 22-2"
-      :hint "NE555 IC: wire VCC(36), GND(29), TRIG-THRES(30-34), Cap(34-17,18-2), OUT-Spkr(31-21,22-2) — watch green+amber traces!")
+      :wires "1-36, 32-36, 29-2, 30-34, 34-17, 18-2, 31-21, 22-2"
+      :hint "NE555 IC: wire VCC(1-36), RST(32-36), GND(29-2), TRIG-THRES(30-34), Cap(34-17,18-2), OUT-Spkr(31-21,22-2)!")
 
     (:project :num 8 :id "cmos-adder"     :mode "ic-logic"     :ac 0 :ic "74hc86"
       :title "74HC86 Binary Half-Adder & 74HC00 NAND Lab"
-      :wires "1-36, 32-2, 23-29, 27-30, 31-25, 26-2"
-      :hint "Hold [M] (Bit A) & [T] (Bit B) to test binary addition — click 74HC00 in IC Drawer to hot-swap to NAND live!")
+      :wires "1-36, 32-2, 1-23, 24-29, 1-27, 28-30, 31-25, 26-2"
+      :hint "Hold [M] (Bit A: 1-23, 24-29) & [T] (Bit B: 1-27, 28-30) to add binary bits — click 74HC00 to hot-swap NAND!")
 
     (:project :num 9 :id "cd4017-seq"     :mode "ic-counter"   :ac 0 :ic "cd4017"
       :title "CD4017 Decade Counter & Step Sequencer"
-      :wires "1-36, 32-2, 23-29, 27-30, 31-21, 22-2"
-      :hint "Watch Pins Q0→Q1→Q2→Q3 step on the DIP chip! Dial sets tempo, tap [M] to step, hold [T] to Reset!")
+      :wires "1-36, 32-2, 1-23, 24-29, 1-27, 28-30, 31-21, 22-2"
+      :hint "Watch Pins Q0→Q1→Q2→Q3 step! Dial sets tempo, tap [M] (1-23,24-29) to Clock, hold [T] (1-27,28-30) to Reset!")
 
     (:project :num 10 :id "lm741-night"   :mode "ic-opamp"     :ac 0 :ic "lm741"
       :title "LM741 Op-Amp Auto Night-Light Comparator"
@@ -194,9 +194,58 @@
       :hint "Drag or tap ANY brass springs to invent your own DC, AC, Transistor, LDR, or DIP-8 IC circuit — or click a starter below!")
   )
 
-  ;; Rotary Knob Drag Gesture on the AM Tuning Dial
+  ;; Direct Rotary Dial + Compound AST Gestures (:chord, :sequence, :when, :do)
+  ;; Automatically governed by Host Gesture Hypervision (exam/kiosk/motor-assist)
   (:gestures (
     (:rotatable :target "#tuning-dial-knob" :var "tuningKhz" :min 530 :max 1600 :cx 85 :cy 256 :tone "520")
+
+    ;; Precision Bench Chords (automatically lower to sticky tap-arm in Motor-Assist)
+    (:chord :id "fine-tune-down" :keys ("shift" "ArrowLeft") :label "Fine Tune −1 kHz"
+      (:do (:step-var "tuningKhz" :delta -1 :min 530 :max 1600) (:tone 460)))
+    (:chord :id "fine-tune-up" :keys ("shift" "ArrowRight") :label "Fine Tune +1 kHz"
+      (:do (:step-var "tuningKhz" :delta 1 :min 530 :max 1600) (:tone 540)))
+    (:chord :id "fine-lux-down" :keys ("shift" "ArrowDown") :label "Fine Shade −2% Lux"
+      (:do (:step-var "lightLevel" :delta -2 :min 0 :max 100) (:tone 392)))
+    (:chord :id "fine-lux-up" :keys ("shift" "ArrowUp") :label "Fine Brighten +2% Lux"
+      (:do (:step-var "lightLevel" :delta 2 :min 0 :max 100) (:tone 587)))
+
+    ;; Power-Gated Station Snap (Shift + Click Dial cycles 580 -> 990 -> 1380 kHz)
+    (:chord :id "dial-snap-station" :mod "shift" :target "#tuning-dial-knob" :when "(> powerOn 0)" :label "Snap to Next AM Station"
+      (:do
+        (:if "(< tuningKhz 580)"
+          (:set-var "tuningKhz" :val 580)
+          (:if "(< tuningKhz 990)"
+            (:set-var "tuningKhz" :val 990)
+            (:if "(< tuningKhz 1380)"
+              (:set-var "tuningKhz" :val 1380)
+              (:set-var "tuningKhz" :val 580))))
+        (:tone "523.25,659.25")))
+
+    ;; Power-Gated Audio Full-Volume Test (Shift + Click Speaker Button)
+    (:chord :id "speaker-quick-test" :mod "shift" :target "#btn_audio" :when "(> powerOn 0)" :label "Speaker Full-Volume Test"
+      (:do
+        (:set-var "audioOn" :val 1)
+        (:set-var "volume" :val 1.0)
+        (:tone "440,659.25,880")))
+
+    ;; Bench Defaults Reset Chord (Shift + R)
+    (:chord :id "bench-defaults" :keys ("shift" "KeyR") :label "Reset Bench Controls"
+      (:do
+        (:set-var "tuningKhz" :val 990)
+        (:set-var "lightLevel" :val 55)
+        (:set-var "acMode" :val 0)
+        (:tone "523.25,659.25")))
+
+    ;; 2-Step Safe Power-Up & Radio Tune Sequence (P -> R)
+    (:sequence :id "safe-radio-tune" :timeout-ms 3000 :cancel-on-miss true :label "Safe Power-Up & Tune 990 kHz"
+      (:step :code "KeyP" :tone 440)
+      (:step :code "KeyR" :tone 659)
+      (:do
+        (:set-var "powerOn" :val 1)
+        (:set-var "acMode" :val 0)
+        (:set-var "audioOn" :val 1)
+        (:set-var "tuningKhz" :val 990)
+        (:tone "523.25,659.25,783.99")))
   ))
 
   ;; Live Vector Oscilloscope Telemetry Logger

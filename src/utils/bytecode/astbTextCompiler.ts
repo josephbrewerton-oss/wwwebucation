@@ -916,9 +916,9 @@ export function compileAstTextToBytecode(astText: string, options?: AstBytecodeC
     if (!headM) return null;
     const kind = headM[1].toLowerCase();
     const children = extractChildFormsTs(stepText);
-    if (kind === 'seq') {
+    if (kind === 'seq' || kind === 'do') {
       const steps = children.map(parseStepTs).filter(Boolean);
-      return steps.length > 0 ? { type: 'seq', steps } : null;
+      return steps.length > 0 ? { type: kind, steps } : null;
     }
     if (kind === 'if') {
       let hdr = stepText;
@@ -933,19 +933,73 @@ export function compileAstTextToBytecode(astText: string, options?: AstBytecodeC
       const posM = stepText.match(/^\(\s*:set-var\s+"((?:[^"\\]|\\.)*)"/i);
       const setVar = (posM ? posM[1].replace(/\\"/g, '"') : null) || extractQuoted(stepText, 'var') || extractQuoted(stepText, 'name');
       const val = parseGestureValTs(stepText, 'val');
+      const fromAttr = extractQuoted(stepText, 'from-attr') || extractQuoted(stepText, 'fromAttr');
+      const attr = extractQuoted(stepText, 'attr');
       const valExpr = extractQuoted(stepText, 'val-expr') || extractQuoted(stepText, 'valExpr') || extractQuoted(stepText, 'expr');
-      return setVar ? { type: 'set-var', setVar, ...(val !== undefined ? { val } : {}), ...(valExpr ? { valExpr } : {}) } : null;
+      return setVar ? {
+        type: 'set-var',
+        setVar,
+        ...(val !== undefined ? { val } : {}),
+        ...(fromAttr ? { fromAttr } : {}),
+        ...(attr ? { attr } : {}),
+        ...(valExpr ? { valExpr } : {}),
+      } : null;
     }
     if (kind === 'step-var') {
       const posM = stepText.match(/^\(\s*:step-var\s+"((?:[^"\\]|\\.)*)"/i);
       const stepVar = (posM ? posM[1].replace(/\\"/g, '"') : null) || extractQuoted(stepText, 'var') || extractQuoted(stepText, 'name');
       const delta = parseGestureValTs(stepText, 'delta');
-      return stepVar ? { type: 'step-var', stepVar, delta: typeof delta === 'number' ? delta : 1 } : null;
+      const min = parseGestureValTs(stepText, 'min');
+      const max = parseGestureValTs(stepText, 'max');
+      return stepVar ? {
+        type: 'step-var',
+        stepVar,
+        delta: typeof delta === 'number' ? delta : 1,
+        ...(typeof min === 'number' ? { min } : {}),
+        ...(typeof max === 'number' ? { max } : {}),
+      } : null;
     }
     if (kind === 'toggle-var') {
       const posM = stepText.match(/^\(\s*:toggle-var\s+"((?:[^"\\]|\\.)*)"/i);
       const toggleVar = (posM ? posM[1].replace(/\\"/g, '"') : null) || extractQuoted(stepText, 'var') || extractQuoted(stepText, 'name');
       return toggleVar ? { type: 'toggle-var', toggleVar } : null;
+    }
+    if (kind === 'clear-var') {
+      const posM = stepText.match(/^\(\s*:clear-var\s+"((?:[^"\\]|\\.)*)"/i);
+      const varName = (posM ? posM[1].replace(/\\"/g, '"') : null) || extractQuoted(stepText, 'var') || extractQuoted(stepText, 'name');
+      return varName ? { type: 'clear-var', var: varName } : null;
+    }
+    if (kind === 'reset-var') {
+      const posM = stepText.match(/^\(\s*:reset-var\s+"((?:[^"\\]|\\.)*)"/i);
+      const varName = (posM ? posM[1].replace(/\\"/g, '"') : null) || extractQuoted(stepText, 'var') || extractQuoted(stepText, 'name');
+      const val = parseGestureValTs(stepText, 'val');
+      return varName ? { type: 'reset-var', var: varName, ...(val !== undefined ? { val } : {}) } : null;
+    }
+    if (kind === 'tone') {
+      const posStrM = stepText.match(/^\(\s*:tone\s+"((?:[^"\\]|\\.)*)"/i);
+      const posNumM = !posStrM ? stepText.match(/^\(\s*:tone\s+(-?\d+(?:\.\d+)?)\b/i) : null;
+      const valSlot = parseGestureValTs(stepText, 'val');
+      const toneVal = posStrM ? posStrM[1] : (posNumM ? posNumM[1] : (valSlot !== undefined ? String(valSlot) : null));
+      const toneExpr = extractQuoted(stepText, 'expr') || extractQuoted(stepText, 'tone-expr') || undefined;
+      return (toneVal || toneExpr) ? { type: 'tone', ...(toneVal ? { tone: toneVal } : {}), ...(toneExpr ? { toneExpr } : {}) } : null;
+    }
+    if (kind === 'speak') {
+      const posM = stepText.match(/^\(\s*:speak\s+"((?:[^"\\]|\\.)*)"/i);
+      const text = (posM ? posM[1].replace(/\\"/g, '"') : null) || extractQuoted(stepText, 'text') || extractQuoted(stepText, 'val');
+      const speakExpr = extractQuoted(stepText, 'expr') || undefined;
+      const speakLang = extractQuoted(stepText, 'lang') || extractQuoted(stepText, 'speak-lang') || undefined;
+      return (text || speakExpr) ? { type: 'speak', ...(text ? { speak: text } : {}), ...(speakExpr ? { speakExpr } : {}), ...(speakLang ? { speakLang } : {}) } : null;
+    }
+    if (kind === 'speak-var') {
+      const posM = stepText.match(/^\(\s*:speak-var\s+"((?:[^"\\]|\\.)*)"/i);
+      const varName = (posM ? posM[1].replace(/\\"/g, '"') : null) || extractQuoted(stepText, 'var') || extractQuoted(stepText, 'name');
+      const fallbackVar = extractQuoted(stepText, 'fallback-var') || extractQuoted(stepText, 'fallback') || undefined;
+      return varName ? { type: 'speak-var', speakVar: varName, ...(fallbackVar ? { fallbackVar } : {}) } : null;
+    }
+    if (kind === 'speak-attr') {
+      const posM = stepText.match(/^\(\s*:speak-attr\s+"((?:[^"\\]|\\.)*)"/i);
+      const attrName = (posM ? posM[1].replace(/\\"/g, '"') : null) || extractQuoted(stepText, 'attr') || extractQuoted(stepText, 'name');
+      return attrName ? { type: 'speak-attr', speakAttr: attrName } : null;
     }
     if (kind === 'action') {
       const posM = stepText.match(/^\(\s*:action\s+"((?:[^"\\]|\\.)*)"/i);
@@ -961,6 +1015,9 @@ export function compileAstTextToBytecode(astText: string, options?: AstBytecodeC
       const delta = parseGestureValTs(stepText, 'delta');
       const count = parseGestureValTs(stepText, 'count');
       const attr = extractQuoted(stepText, 'attr');
+      const route = extractQuoted(stepText, 'route');
+      const preset = extractQuoted(stepText, 'preset');
+      const directive = extractQuoted(stepText, 'directive');
       return {
         type: 'action',
         action,
@@ -974,6 +1031,9 @@ export function compileAstTextToBytecode(astText: string, options?: AstBytecodeC
         ...(typeof delta === 'number' ? { delta } : {}),
         ...(typeof count === 'number' ? { count } : {}),
         ...(attr ? { attr } : {}),
+        ...(route ? { route } : {}),
+        ...(preset ? { preset } : {}),
+        ...(directive ? { directive } : {}),
       };
     }
     return null;
@@ -991,13 +1051,15 @@ export function compileAstTextToBytecode(astText: string, options?: AstBytecodeC
   gestureRootBlocks.forEach((gb) => {
     extractChildFormsTs(gb).forEach(pushGestureFormUnwrapped);
   });
-  if (astText.includes(':on-click') || astText.includes(':on-key') || astText.includes(':hoverable') || astText.includes(':aimable') || astText.includes(':drop-zone')) {
+  if (astText.includes(':on-click') || astText.includes(':on-key') || astText.includes(':hoverable') || astText.includes(':aimable') || astText.includes(':drop-zone') || astText.includes(':sequence') || astText.includes(':chord')) {
     const seenG = new Set(rawGestureForms);
     const extras = (astText.includes(':on-click') ? extractSexprBlocks(astText, ':on-click') : [])
       .concat(astText.includes(':on-key') ? extractSexprBlocks(astText, ':on-key') : [])
       .concat(astText.includes(':hoverable') ? extractSexprBlocks(astText, ':hoverable') : [])
       .concat(astText.includes(':aimable') ? extractSexprBlocks(astText, ':aimable') : [])
-      .concat(astText.includes(':drop-zone') ? extractSexprBlocks(astText, ':drop-zone') : []);
+      .concat(astText.includes(':drop-zone') ? extractSexprBlocks(astText, ':drop-zone') : [])
+      .concat(astText.includes(':sequence') ? extractSexprBlocks(astText, ':sequence') : [])
+      .concat(astText.includes(':chord') ? extractSexprBlocks(astText, ':chord') : []);
     for (const extra of extras) {
       if (!seenG.has(extra)) {
         seenG.add(extra);
@@ -1017,10 +1079,56 @@ export function compileAstTextToBytecode(astText: string, options?: AstBytecodeC
     const isHoldable = /^\(\s*:holdable\b/i.test(gText);
     const isHoverable = /^\(\s*:(?:hoverable|on-hover)\b/i.test(gText);
     const isContextMenu = /^\(\s*:(?:contextmenu|on-context)\b/i.test(gText);
+    const isSequence = /^\(\s*:sequence\b/i.test(gText);
+    const isChord = /^\(\s*:chord\b/i.test(gText);
     const isInteractive = /^\(\s*:interactive\b/i.test(gText);
-    if (!isDraggable && !isTrackball && !isRotatable && !isAimable && !isDropZone && !isClickable && !isKey && !isHoldable && !isHoverable && !isContextMenu && !isInteractive) continue;
+    if (!isDraggable && !isTrackball && !isRotatable && !isAimable && !isDropZone && !isClickable && !isKey && !isHoldable && !isHoverable && !isContextMenu && !isSequence && !isChord && !isInteractive) continue;
+    let chordKeys: string[] | null = null;
+    if (isChord) {
+      const keysListM = gText.match(/:keys\s+\(([^)]+)\)/i);
+      if (keysListM) {
+        const parsedKeys: string[] = [];
+        const kRe = /"([^"]+)"|([^\s\)]+)/g;
+        let km: RegExpExecArray | null;
+        while ((km = kRe.exec(keysListM[1])) !== null) {
+          parsedKeys.push(km[1] !== undefined ? km[1] : km[2]);
+        }
+        if (parsedKeys.length > 0) chordKeys = parsedKeys;
+      }
+    }
     const nestedForms = extractChildFormsTs(gText);
-    const steps = nestedForms.map(parseStepTs).filter(Boolean);
+    const seqSteps: any[] = [];
+    const steps: any[] = [];
+    for (const nf of nestedForms) {
+      if (/^\(\s*:step\b/i.test(nf)) {
+        const stBody = nf.replace(/^\(\s*:step\b/i, '(');
+        const stTarget = extractQuoted(stBody, 'target');
+        const stCode = extractQuoted(stBody, 'code');
+        const stKey = extractQuoted(stBody, 'key');
+        const stFromAttr = extractQuoted(stBody, 'from-attr') || extractQuoted(stBody, 'fromAttr');
+        const stStoreVar = extractQuoted(stBody, 'store-var') || extractQuoted(stBody, 'storeVar');
+        const stVal = parseGestureValTs(stBody, 'val');
+        const stToneRaw = parseGestureValTs(stBody, 'tone');
+        const stWhen = extractQuoted(stBody, 'when');
+        const stLabel = extractQuoted(stBody, 'label');
+        if (stTarget || stCode || stKey) {
+          seqSteps.push({
+            ...(stTarget ? { target: stTarget } : {}),
+            ...(stCode ? { code: stCode } : {}),
+            ...(stKey ? { key: stKey } : {}),
+            ...(stFromAttr ? { fromAttr: stFromAttr } : {}),
+            ...(stStoreVar ? { storeVar: stStoreVar } : {}),
+            ...(stVal !== undefined ? { val: stVal } : {}),
+            ...(stToneRaw !== undefined ? { tone: String(stToneRaw) } : {}),
+            ...(stWhen ? { when: stWhen } : {}),
+            ...(stLabel ? { label: stLabel } : {}),
+          });
+        }
+      } else {
+        const parsed = parseStepTs(nf);
+        if (parsed) steps.push(parsed);
+      }
+    }
     let hdr = gText;
     for (const nf of nestedForms) hdr = hdr.replace(nf, ' ');
     const body = hdr.replace(/^\(\s*:[a-zA-Z0-9_-]+/, '(');
@@ -1130,15 +1238,41 @@ export function compileAstTextToBytecode(astText: string, options?: AstBytecodeC
     const missDelta = parseGestureValTs(body, 'miss-delta') ?? parseGestureValTs(body, 'missDelta');
     const dropToneVal = parseGestureValTs(body, 'drop-tone') ?? parseGestureValTs(body, 'dropTone');
     const missToneVal = parseGestureValTs(body, 'miss-tone') ?? parseGestureValTs(body, 'missTone');
-    const gType = isTrackball ? 'trackball' : (isAimable ? 'aimable' : (isDropZone ? 'drop-zone' : (isRotatable ? 'rotatable' : (isKey ? 'key' : (isHoverable ? 'hoverable' : (isContextMenu ? 'contextmenu' : (isInteractive ? 'interactive' : (isClickable ? 'clickable' : (isHoldable ? 'holdable' : 'draggable')))))))));
-    const isExplicitEventGesture = /^\(\s*:(?:on-click|on-key|hoverable|on-hover|contextmenu|on-context|holdable|rotatable|aimable|drop-zone)\b/i.test(gText);
-    if (isExplicitEventGesture || steps.length > 0 || holdVar || holdDelayMs !== undefined || repeatMs !== undefined || rate !== undefined || hoverVar || pressVar || activeVar || hitTarget || stateButton || bubble || action || timelineId || frameLabel || onVal !== undefined || offVal !== undefined || dropZone || zones || typeof actT === 'number' || typeof countVal === 'number') hasRichGestures = true;
+    // Compound Gesture AST slots (:when, :sequence, :chord)
+    const gestureId = extractQuoted(body, 'id');
+    const whenExpr = extractQuoted(body, 'when');
+    const fromTarget = extractQuoted(body, 'from-target') || extractQuoted(body, 'fromTarget');
+    const toTarget = extractQuoted(body, 'to-target') || extractQuoted(body, 'toTarget');
+    const fromVar = extractQuoted(body, 'from-var') || extractQuoted(body, 'fromVar');
+    const toVar = extractQuoted(body, 'to-var') || extractQuoted(body, 'toVar');
+    const progressVar = extractQuoted(body, 'progress-var') || extractQuoted(body, 'progressVar');
+    const timeoutMsRaw = parseGestureValTs(body, 'timeout-ms') ?? parseGestureValTs(body, 'timeoutMs');
+    const timeoutMs = typeof timeoutMsRaw === 'number' && Number.isFinite(timeoutMsRaw) ? timeoutMsRaw : undefined;
+    const cancelOnMissRaw = parseGestureValTs(body, 'cancel-on-miss') ?? parseGestureValTs(body, 'cancelOnMiss');
+    const cancelOnMiss = typeof cancelOnMissRaw === 'boolean' ? cancelOnMissRaw : undefined;
+    const allowSameRaw = parseGestureValTs(body, 'allow-same') ?? parseGestureValTs(body, 'allowSame');
+    const allowSame = typeof allowSameRaw === 'boolean' ? allowSameRaw : undefined;
+    const chordMod = extractQuoted(body, 'mod');
+    const holdTarget = extractQuoted(body, 'hold-target') || extractQuoted(body, 'holdTarget');
+    const armedVar = extractQuoted(body, 'armed-var') || extractQuoted(body, 'armedVar');
+    const chordAssistRaw = parseGestureValTs(body, 'chord-assist-ms') ?? parseGestureValTs(body, 'chordAssistMs');
+    const chordAssistMs = typeof chordAssistRaw === 'number' && Number.isFinite(chordAssistRaw) ? chordAssistRaw : undefined;
+    const latchRaw = parseGestureValTs(body, 'latch');
+    const latch = typeof latchRaw === 'boolean' ? latchRaw : undefined;
+
+    const gType = isSequence ? 'sequence' : (isChord ? 'chord' : (isTrackball ? 'trackball' : (isAimable ? 'aimable' : (isDropZone ? 'drop-zone' : (isRotatable ? 'rotatable' : (isKey ? 'key' : (isHoverable ? 'hoverable' : (isContextMenu ? 'contextmenu' : (isInteractive ? 'interactive' : (isClickable ? 'clickable' : (isHoldable ? 'holdable' : 'draggable')))))))))));
+    const isExplicitEventGesture = /^\(\s*:(?:on-click|on-key|hoverable|on-hover|contextmenu|on-context|holdable|rotatable|aimable|drop-zone|sequence|chord)\b/i.test(gText);
+    if (isExplicitEventGesture || isSequence || isChord || Boolean(whenExpr) || steps.length > 0 || seqSteps.length > 0 || holdVar || holdDelayMs !== undefined || repeatMs !== undefined || rate !== undefined || hoverVar || pressVar || activeVar || hitTarget || stateButton || bubble || action || timelineId || frameLabel || onVal !== undefined || offVal !== undefined || dropZone || zones || typeof actT === 'number' || typeof countVal === 'number') hasRichGestures = true;
     const resolvedHold = (isHoldable || holdRaw === true || Boolean(holdVar) || repeatMs !== undefined)
       ? true
       : (holdRaw === false ? false : undefined);
-    if ((isKey && (code || key)) || target) {
+    const isValidSequence = isSequence && (seqSteps.length > 0 || Boolean(fromTarget && toTarget));
+    const isValidChord = isChord && Boolean(target || holdTarget || code || key || (chordKeys && chordKeys.length > 0));
+    if ((isKey && (code || key)) || target || isValidSequence || isValidChord) {
       gestures.push({
         type: gType,
+        ...(gestureId ? { id: gestureId } : {}),
+        ...(whenExpr ? { when: whenExpr } : {}),
         ...(target ? { target } : {}),
         ...(code ? { code } : {}),
         ...(key ? { key } : {}),
@@ -1246,6 +1380,21 @@ export function compileAstTextToBytecode(astText: string, options?: AstBytecodeC
         ...(typeof missDelta === 'number' ? { missDelta } : {}),
         ...(dropToneVal !== undefined ? { dropTone: String(dropToneVal) } : {}),
         ...(missToneVal !== undefined ? { missTone: String(missToneVal) } : {}),
+        ...(fromTarget ? { fromTarget } : {}),
+        ...(toTarget ? { toTarget } : {}),
+        ...(fromVar ? { fromVar } : {}),
+        ...(toVar ? { toVar } : {}),
+        ...(progressVar ? { progressVar } : {}),
+        ...(timeoutMs !== undefined ? { timeoutMs } : {}),
+        ...(cancelOnMiss !== undefined ? { cancelOnMiss } : {}),
+        ...(allowSame !== undefined ? { allowSame } : {}),
+        ...(chordMod ? { mod: chordMod } : {}),
+        ...(holdTarget ? { holdTarget } : {}),
+        ...(armedVar ? { armedVar } : {}),
+        ...(chordAssistMs !== undefined ? { chordAssistMs } : {}),
+        ...(latch !== undefined ? { latch } : {}),
+        ...(chordKeys && chordKeys.length > 0 ? { keys: chordKeys } : {}),
+        ...(seqSteps.length > 0 ? { seqSteps } : {}),
         ...(steps.length > 0 ? { steps } : {}),
       });
     }

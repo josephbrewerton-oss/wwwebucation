@@ -180,6 +180,9 @@ export function createPlayerTransport(deps: CreatePlayerTransportDeps): PlayerTr
       onOpenTutorDrawer(prompt);
     },
     getActivePreset: () => state.activePreset,
+    setGesturePolicy: (policy) => {
+      postToPlayer({ type: 'SET_GESTURE_POLICY', policy });
+    },
   });
 
   const prevSwfDebugGetter = (window as any).__getSwfDebugReport;

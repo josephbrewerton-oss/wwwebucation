@@ -93,16 +93,18 @@
 
   // Offline / file:// AST fallback for canonical gesture primitives (mirrors (:primitives ...) in player-gestures.ast)
   const DEFAULT_PRIMITIVES_AST = `(:primitives
-    (:primitive :type "clickable"   :actions ("step-slide" "goto-slide" "seek" "remediate" "reset-drop-zones" "timeline-play" "timeline-stop" "timeline-toggle" "timeline-goto" "timeline-next" "timeline-prev" "navigate" "load-cartridge" "toggle-bsl" "toggle-sound" "open-tutor" "set-render-mode" "site-directive" "set-var" "toggle-var" "step-var" "speak-var" "fallback-var" "speak-attr" "tone" "speak") :attrs ("target" "hit-target" "touch-pad" "drag-threshold" "from-attr" "hover-var" "press-var" "leave-val" "hover-tone" "on-val" "off-val" "hold-delay-ms" "repeat-ms" "hold-rate" "timeline" "frame" "frame-label" "play" "loop" "t" "rewind-to" "pieces" "zones" "count-var" "drop-var" "miss-var" "hover-zone-var"))
-    (:primitive :type "holdable"    :actions ("hold-var" "step-var" "timeline-play" "timeline-stop" "timeline-toggle" "timeline-goto" "timeline-next" "timeline-prev" "spawn" "grid-step") :hold-delay-ms 160 :attrs ("target" "hover-var" "press-var" "hit-target" "touch-pad" "label" "state-button" "hold-delay-ms" "repeat-ms" "rate" "hold-rate" "timeline" "frame" "frame-label" "play" "loop"))
-    (:primitive :type "hoverable"   :attrs ("target" "var" "hover-var" "press-var" "from-attr" "val" "leave-val" "hover-tone" "tone"))
-    (:primitive :type "contextmenu" :attrs ("target" "action" "set-var" "toggle-var" "step-var" "from-attr" "tone"))
-    (:primitive :type "draggable"   :axes ("x" "y" "xy") :modes ("generic" "bind-input") :attrs ("target" "track-target" "min-x" "max-x" "min-y" "max-y" "step" "fine-step" "coarse-step" "invert" "relative" "seek" "tone" "tone-range" "touch-pad" "touch-snag" "drag-threshold" "cancel-rollback" "label" "unit" "announce"))
-    (:primitive :type "rotatable"   :attrs ("target" "cx" "cy" "var" "step" "fine-step" "coarse-step" "tone" "tone-range" "touch-pad" "touch-snag" "cancel-rollback" "label" "unit" "announce"))
-    (:primitive :type "aimable"     :attrs ("target" "cx" "cy" "angle-var" "dist-var" "angle-offset" "min" "max" "target-min" "target-max" "in-zone-var" "sweep-var" "sweep-rate" "stage-aim" "track-hover" "no-transform" "touch-pad" "label"))
-    (:primitive :type "drop-zone"   :attrs ("target" "zones" "snap" "snap-radius" "bring-to-front" "lock-on-drop" "match-attr" "return-on-miss" "hover-zone-var" "drop-var" "drop-val" "zone-attr" "count-var" "miss-var" "miss-delta" "drop-tone" "miss-tone" "touch-pad" "drag-threshold" "cancel-rollback" "label" "announce"))
-    (:primitive :type "trackball"   :attrs ("target" "yaw-var" "pitch-var" "pitch-min" "pitch-max") :default-pitch-min -65 :default-pitch-max 65)
-    (:primitive :type "key"         :attrs ("code" "key" "action" "delta" "count" "var" "timeline" "frame" "frame-label" "play" "loop" "t" "rewind-to" "route" "preset" "prompt" "set-var" "toggle-var" "step-var" "hold-var" "clear-var" "reset-var" "reset-val" "rate" "hold-rate" "hold-delay-ms" "repeat-ms" "tone" "speak" "speak-var")))`;
+    (:primitive :type "clickable"   :actions ("step-slide" "goto-slide" "seek" "remediate" "reset-drop-zones" "timeline-play" "timeline-stop" "timeline-toggle" "timeline-goto" "timeline-next" "timeline-prev" "navigate" "load-cartridge" "toggle-bsl" "toggle-sound" "open-tutor" "set-render-mode" "site-directive" "set-var" "toggle-var" "step-var" "speak-var" "fallback-var" "speak-attr" "tone" "speak") :attrs ("target" "when" "hit-target" "touch-pad" "drag-threshold" "from-attr" "hover-var" "press-var" "leave-val" "hover-tone" "on-val" "off-val" "hold-delay-ms" "repeat-ms" "hold-rate" "timeline" "frame" "frame-label" "play" "loop" "t" "rewind-to" "pieces" "zones" "count-var" "drop-var" "miss-var" "hover-zone-var"))
+    (:primitive :type "holdable"    :actions ("hold-var" "step-var" "timeline-play" "timeline-stop" "timeline-toggle" "timeline-goto" "timeline-next" "timeline-prev" "spawn" "grid-step") :hold-delay-ms 160 :attrs ("target" "when" "latch" "hover-var" "press-var" "hit-target" "touch-pad" "label" "state-button" "hold-delay-ms" "repeat-ms" "rate" "hold-rate" "timeline" "frame" "frame-label" "play" "loop"))
+    (:primitive :type "hoverable"   :attrs ("target" "when" "var" "hover-var" "press-var" "from-attr" "val" "leave-val" "hover-tone" "tone"))
+    (:primitive :type "contextmenu" :attrs ("target" "when" "action" "set-var" "toggle-var" "step-var" "from-attr" "tone"))
+    (:primitive :type "draggable"   :axes ("x" "y" "xy") :modes ("generic" "bind-input") :attrs ("target" "when" "track-target" "min-x" "max-x" "min-y" "max-y" "step" "fine-step" "coarse-step" "invert" "relative" "seek" "tone" "tone-range" "touch-pad" "touch-snag" "drag-threshold" "cancel-rollback" "label" "unit" "announce"))
+    (:primitive :type "rotatable"   :attrs ("target" "when" "cx" "cy" "var" "step" "fine-step" "coarse-step" "tone" "tone-range" "touch-pad" "touch-snag" "cancel-rollback" "label" "unit" "announce"))
+    (:primitive :type "aimable"     :attrs ("target" "when" "cx" "cy" "angle-var" "dist-var" "angle-offset" "min" "max" "target-min" "target-max" "in-zone-var" "sweep-var" "sweep-rate" "stage-aim" "track-hover" "no-transform" "touch-pad" "label"))
+    (:primitive :type "drop-zone"   :attrs ("target" "when" "zones" "snap" "snap-radius" "bring-to-front" "lock-on-drop" "match-attr" "return-on-miss" "hover-zone-var" "drop-var" "drop-val" "zone-attr" "count-var" "miss-var" "miss-delta" "drop-tone" "miss-tone" "touch-pad" "drag-threshold" "cancel-rollback" "label" "announce"))
+    (:primitive :type "trackball"   :attrs ("target" "when" "yaw-var" "pitch-var" "pitch-min" "pitch-max") :default-pitch-min -65 :default-pitch-max 65)
+    (:primitive :type "key"         :attrs ("code" "key" "when" "action" "delta" "count" "var" "timeline" "frame" "frame-label" "play" "loop" "t" "rewind-to" "route" "preset" "prompt" "set-var" "toggle-var" "step-var" "hold-var" "clear-var" "reset-var" "reset-val" "rate" "hold-rate" "hold-delay-ms" "repeat-ms" "tone" "speak" "speak-var"))
+    (:primitive :type "sequence"    :attrs ("id" "when" "from-target" "to-target" "from-attr" "from-var" "to-var" "progress-var" "timeout-ms" "cancel-on-miss" "allow-same" "action" "set-var" "toggle-var" "step-var" "val" "val-expr" "delta" "tone" "speak" "label"))
+    (:primitive :type "chord"       :attrs ("id" "when" "code" "key" "keys" "mod" "hold-target" "target" "from-attr" "armed-var" "chord-assist-ms" "action" "set-var" "toggle-var" "step-var" "val" "val-expr" "delta" "tone" "speak" "label")))`;
 
   // Offline / file:// AST fallback for declarative & inheritable player skills (100% pure AST — zero inline JS;
   // parsed by the exact same generic _parseSkillsBlock AST parser as static/player/player-gestures.ast).
@@ -1151,7 +1153,7 @@
     const kind = headM[1].toLowerCase();
     const children = this._extractChildSexps(stepSexp);
     const topAttrs = this._parseKeywordAttrs(this._stripChildSexps(stepSexp));
-    if (kind === 'seq') {
+    if (kind === 'seq' || kind === 'do') {
       const steps = children.map(c => this._parseSkillStepSexp(c)).filter(Boolean);
       return steps.length > 0 ? { type: 'seq', steps } : null;
     }
@@ -1168,7 +1170,8 @@
       const setVar = (posM ? posM[1].replace(/\\"/g, '"') : null) || topAttrs.var || topAttrs.name;
       const val = topAttrs.val;
       const valExpr = topAttrs['val-expr'] || topAttrs.valExpr || topAttrs.expr;
-      return setVar ? { type: 'set-var', setVar, ...(val !== undefined ? { val } : {}), ...(valExpr !== undefined ? { valExpr } : {}) } : null;
+      const fromAttr = topAttrs['from-attr'] || topAttrs.fromAttr;
+      return setVar ? { type: 'set-var', setVar, ...(val !== undefined ? { val } : {}), ...(valExpr !== undefined ? { valExpr } : {}), ...(fromAttr !== undefined ? { fromAttr } : {}) } : null;
     }
     if (kind === 'step-var') {
       const posM = stepSexp.match(/^\(\s*:step-var\s+"((?:[^"\\]|\\.)*)"/i);
@@ -1180,6 +1183,38 @@
       const posM = stepSexp.match(/^\(\s*:toggle-var\s+"((?:[^"\\]|\\.)*)"/i);
       const toggleVar = (posM ? posM[1].replace(/\\"/g, '"') : null) || topAttrs.var || topAttrs.name;
       return toggleVar ? { type: 'toggle-var', toggleVar } : null;
+    }
+    if (kind === 'clear-var') {
+      const posM = stepSexp.match(/^\(\s*:clear-var\s+"((?:[^"\\]|\\.)*)"/i);
+      const varName = (posM ? posM[1].replace(/\\"/g, '"') : null) || topAttrs.var || topAttrs.name;
+      return varName ? { type: 'clear-var', var: varName } : null;
+    }
+    if (kind === 'reset-var') {
+      const posM = stepSexp.match(/^\(\s*:reset-var\s+"((?:[^"\\]|\\.)*)"/i);
+      const varName = (posM ? posM[1].replace(/\\"/g, '"') : null) || topAttrs.var || topAttrs.name;
+      return varName ? { type: 'reset-var', var: varName, ...(topAttrs.val !== undefined ? { val: topAttrs.val } : {}) } : null;
+    }
+    if (kind === 'tone') {
+      const posM = stepSexp.match(/^\(\s*:tone\s+(?:"((?:[^"\\]|\\.)*)"|(-?\d+(?:\.\d+)?))/i);
+      const toneVal = posM ? (posM[1] !== undefined ? posM[1].replace(/\\"/g, '"') : posM[2]) : (topAttrs.val !== undefined ? String(topAttrs.val) : undefined);
+      const toneExpr = topAttrs['tone-expr'] || topAttrs.toneExpr || topAttrs.expr;
+      return (toneVal || toneExpr) ? { type: 'tone', ...(toneVal ? { tone: toneVal } : {}), ...(toneExpr ? { toneExpr } : {}) } : null;
+    }
+    if (kind === 'speak') {
+      const posM = stepSexp.match(/^\(\s*:speak\s+"((?:[^"\\]|\\.)*)"/i);
+      const speak = (posM ? posM[1].replace(/\\"/g, '"') : null) || topAttrs.text || topAttrs.val;
+      const speakExpr = topAttrs['speak-expr'] || topAttrs.speakExpr || topAttrs.expr;
+      return (speak || speakExpr) ? { type: 'speak', ...(speak ? { speak } : {}), ...(speakExpr ? { speakExpr } : {}) } : null;
+    }
+    if (kind === 'speak-var') {
+      const posM = stepSexp.match(/^\(\s*:speak-var\s+"((?:[^"\\]|\\.)*)"/i);
+      const speakVar = (posM ? posM[1].replace(/\\"/g, '"') : null) || topAttrs.var || topAttrs.name;
+      return speakVar ? { type: 'speak-var', speakVar } : null;
+    }
+    if (kind === 'speak-attr') {
+      const posM = stepSexp.match(/^\(\s*:speak-attr\s+"((?:[^"\\]|\\.)*)"/i);
+      const speakAttr = (posM ? posM[1].replace(/\\"/g, '"') : null) || topAttrs.attr || topAttrs.name;
+      return speakAttr ? { type: 'speak-attr', speakAttr } : null;
     }
     if (kind === 'action') {
       const posM = stepSexp.match(/^\(\s*:action\s+"((?:[^"\\]|\\.)*)"/i);
@@ -1349,7 +1384,7 @@
         }
       }
 
-      // Parse (:gestures ...) including nested :seq/:if/:set-var/:step-var/:toggle-var steps
+      // Parse (:gestures ...) including nested :seq/:do/:if/:step/:set-var/:step-var/:toggle-var steps
       const gestures = [];
       const gesturesBlock = this._extractSexpBlock(skillSexp, '(:gestures');
       if (gesturesBlock) {
@@ -1358,10 +1393,44 @@
           const typeMatch = gSexp.match(/^\(\s*:([a-zA-Z0-9_-]+)/);
           if (!typeMatch) continue;
           const nestedSexps = this._extractChildSexps(gSexp);
-          const steps = nestedSexps.map(ns => this._parseSkillStepSexp(ns)).filter(Boolean);
+          const steps = [];
+          const seqSteps = [];
+          for (const ns of nestedSexps) {
+            if (/^\(\s*:step(?:\s|$)/i.test(ns)) {
+              const sAttrs = this._parseKeywordAttrs(ns);
+              seqSteps.push({
+                ...(sAttrs.target ? { target: sAttrs.target } : {}),
+                ...(sAttrs.code ? { code: sAttrs.code } : {}),
+                ...(sAttrs.key ? { key: sAttrs.key } : {}),
+                ...(sAttrs['from-attr'] || sAttrs.fromAttr ? { fromAttr: sAttrs['from-attr'] || sAttrs.fromAttr } : {}),
+                ...(sAttrs['store-var'] || sAttrs.storeVar ? { storeVar: sAttrs['store-var'] || sAttrs.storeVar } : {}),
+                ...(sAttrs.val !== undefined ? { val: sAttrs.val } : {}),
+                ...(sAttrs.tone !== undefined ? { tone: String(sAttrs.tone) } : {}),
+                ...(sAttrs.when ? { when: sAttrs.when } : {})
+              });
+            } else {
+              const parsedStep = this._parseSkillStepSexp(ns);
+              if (parsedStep) steps.push(parsedStep);
+            }
+          }
+          // Extract :keys ("KeyA" "KeyB") list if present (for :chord)
+          let chordKeys = null;
+          const keysListM = gSexp.match(/:keys\s*\(([^)]+)\)/i);
+          if (keysListM) {
+            const kRe = /"([^"]+)"|([a-zA-Z0-9_-]+)/g;
+            const list = [];
+            let km;
+            while ((km = kRe.exec(keysListM[1])) !== null) {
+              const tok = km[1] || km[2];
+              if (tok) list.push(tok);
+            }
+            if (list.length > 0) chordKeys = list;
+          }
           const gAttrs = this._parseKeywordAttrs(this._stripChildSexps(gSexp));
           gAttrs.type = typeMatch[1];
           if (steps.length > 0) gAttrs.steps = steps;
+          if (seqSteps.length > 0) gAttrs.seqSteps = seqSteps;
+          if (chordKeys) gAttrs.keys = chordKeys;
           gestures.push(gAttrs);
         }
       }
@@ -1879,8 +1948,12 @@
         Object.entries(rawGesture).forEach(([k, v]) => {
           if (k === 'steps' && Array.isArray(v)) {
             clone.steps = v.map(st => this._expandSkillStep(st, resolvedParams));
+          } else if (k === 'seqSteps' && Array.isArray(v)) {
+            clone.seqSteps = v.map(st => this._expandSkillStep(st, resolvedParams));
+          } else if (k === 'keys' && Array.isArray(v)) {
+            clone.keys = v.map(item => typeof item === 'string' ? this._expandSkillTemplate(item, resolvedParams, false) : item);
           } else {
-            const isJsExpr = k === 'expr' || k === 'if' || k === 'ifExpr' || k.endsWith('Expr') || k.endsWith('-expr');
+            const isJsExpr = k === 'expr' || k === 'if' || k === 'ifExpr' || k === 'when' || k.endsWith('Expr') || k.endsWith('-expr');
             clone[k] = typeof v === 'string' ? this._expandSkillTemplate(v, resolvedParams, isJsExpr) : v;
           }
         });
@@ -2096,6 +2169,22 @@
       }
     }
 
+    // 5. Host Gesture Policy Envelope (strictly non-overridable by cartridge or skill :controls)
+    const policy = this.gesturePolicy;
+    if (policy && typeof policy === 'object') {
+      if (policy.lockedControls && typeof policy.lockedControls === 'object') {
+        Object.entries(policy.lockedControls).forEach(([flagKey, allowed]) => {
+          if (allowed === false) {
+            merged[flagKey] = false;
+          }
+        });
+      }
+      if (policy.readOnly === true) {
+        merged.whiteboard = false;
+        merged.scrub = false;
+      }
+    }
+
     this.activeControls = merged;
     let mask = 0;
     for (const flagKey in CONTROL_FLAG_BITS) {
@@ -2120,6 +2209,9 @@
   });
 
   function _isControlEnabled(flagName) {
+    if (this.gesturePolicy && this.gesturePolicy.lockedControls && this.gesturePolicy.lockedControls[flagName] === false) {
+      return false;
+    }
     const bit = CONTROL_FLAG_BITS[flagName];
     if (bit !== undefined && typeof this.controlMask === 'number') {
       return (this.controlMask & bit) !== 0;
@@ -2321,6 +2413,35 @@
     if (norm.coarseStep === undefined && norm['coarse-step'] !== undefined) norm.coarseStep = norm['coarse-step'];
     if (norm.cancelRollback === undefined && norm['cancel-rollback'] !== undefined) norm.cancelRollback = norm['cancel-rollback'];
 
+    // Compound Gesture AST normalizations (:when, :sequence, :chord)
+    if (norm.timeoutMs === undefined && norm['timeout-ms'] !== undefined) norm.timeoutMs = norm['timeout-ms'];
+    if (norm.cancelOnMiss === undefined && norm['cancel-on-miss'] !== undefined) norm.cancelOnMiss = norm['cancel-on-miss'];
+    if (norm.allowSame === undefined && norm['allow-same'] !== undefined) norm.allowSame = norm['allow-same'];
+    if (norm.fromTarget === undefined && norm['from-target'] !== undefined) norm.fromTarget = norm['from-target'];
+    if (norm.toTarget === undefined && norm['to-target'] !== undefined) norm.toTarget = norm['to-target'];
+    if (norm.fromVar === undefined && norm['from-var'] !== undefined) norm.fromVar = norm['from-var'];
+    if (norm.toVar === undefined && norm['to-var'] !== undefined) norm.toVar = norm['to-var'];
+    if (norm.progressVar === undefined && norm['progress-var'] !== undefined) norm.progressVar = norm['progress-var'];
+    if (norm.holdTarget === undefined && norm['hold-target'] !== undefined) norm.holdTarget = norm['hold-target'];
+    if (norm.armedVar === undefined && norm['armed-var'] !== undefined) norm.armedVar = norm['armed-var'];
+    if (norm.chordAssistMs === undefined && norm['chord-assist-ms'] !== undefined) norm.chordAssistMs = norm['chord-assist-ms'];
+
+    // Expand compact 2-step (:sequence :from-target ... :to-target ...) shorthand into canonical seqSteps
+    if (norm.type === 'sequence' && (!Array.isArray(norm.seqSteps) || norm.seqSteps.length === 0) && norm.fromTarget && norm.toTarget) {
+      norm.seqSteps = [
+        {
+          target: norm.fromTarget,
+          ...(norm.fromAttr ? { fromAttr: norm.fromAttr } : {}),
+          ...(norm.fromVar ? { storeVar: norm.fromVar } : {})
+        },
+        {
+          target: norm.toTarget,
+          ...(norm.fromAttr ? { fromAttr: norm.fromAttr } : {}),
+          ...(norm.toVar ? { storeVar: norm.toVar } : {})
+        }
+      ];
+    }
+
     // Normalize optional numeric hold/repeat fields (empty skill template strings -> undefined)
     const parseOptNum = (v) => {
       if (typeof v === 'number') return Number.isFinite(v) ? v : undefined;
@@ -2360,13 +2481,13 @@
       }
       return undefined;
     };
-    for (const nk of ['cx', 'cy', 'min', 'max', 'minX', 'maxX', 'minY', 'maxY', 'pitchMin', 'pitchMax', 'angleOffset', 'targetMin', 'targetMax', 'sweepRate', 'snapRadius', 'missDelta', 'touchPad', 'dragThreshold', 'fineStep', 'coarseStep']) {
+    for (const nk of ['cx', 'cy', 'min', 'max', 'minX', 'maxX', 'minY', 'maxY', 'pitchMin', 'pitchMax', 'angleOffset', 'targetMin', 'targetMax', 'sweepRate', 'snapRadius', 'missDelta', 'touchPad', 'dragThreshold', 'fineStep', 'coarseStep', 'timeoutMs', 'chordAssistMs']) {
       if (norm[nk] !== undefined && typeof norm[nk] === 'string') {
         const n = parseOptNum(norm[nk]);
         norm[nk] = n !== undefined ? n : undefined;
       }
     }
-    for (const bk of ['stageAim', 'trackHover', 'noTransform', 'snap', 'bringToFront', 'lockOnDrop', 'returnOnMiss', 'touchSnag', 'cancelRollback', 'announce']) {
+    for (const bk of ['stageAim', 'trackHover', 'noTransform', 'snap', 'bringToFront', 'lockOnDrop', 'returnOnMiss', 'touchSnag', 'cancelRollback', 'announce', 'cancelOnMiss', 'allowSame', 'latch']) {
       if (norm[bk] !== undefined && typeof norm[bk] === 'string') {
         const b = parseOptBool(norm[bk]);
         if (b !== undefined) norm[bk] = b;
@@ -2400,6 +2521,8 @@
     aimable: Object.freeze([]),
     dropZones: Object.freeze([]),
     trackTargets: Object.freeze([]),
+    sequences: Object.freeze([]),
+    chords: Object.freeze([]),
     hasTouchSnag: false
   });
 
@@ -2421,6 +2544,10 @@
 
   function _precompileGestureNode(node, compileFn) {
     if (!node || typeof node !== 'object' || !compileFn) return;
+    if (typeof node.when === 'string' && node.when) {
+      const fn = _tryPrecompileGestureExpr(compileFn, node.when);
+      if (fn) node._compiledWhenFn = fn;
+    }
     const condExpr = node.ifExpr !== undefined ? node.ifExpr : (node.if !== undefined ? node.if : node.cond);
     if (typeof condExpr === 'string' && condExpr) {
       const fn = _tryPrecompileGestureExpr(compileFn, condExpr);
@@ -2441,6 +2568,11 @@
     if (Array.isArray(node.steps)) {
       for (let i = 0; i < node.steps.length; i++) {
         _precompileGestureNode(node.steps[i], compileFn);
+      }
+    }
+    if (Array.isArray(node.seqSteps)) {
+      for (let i = 0; i < node.seqSteps.length; i++) {
+        _precompileGestureNode(node.seqSteps[i], compileFn);
       }
     }
     if (node.then && typeof node.then === 'object') _precompileGestureNode(node.then, compileFn);
@@ -2507,6 +2639,8 @@
     const aimable = [];
     const dropZones = [];
     const trackTargets = [];
+    const sequences = [];
+    const chords = [];
     let hasTouchSnag = false;
 
     const indexKey = (map, k, g) => {
@@ -2529,7 +2663,13 @@
       if (g.touchSnag === true) hasTouchSnag = true;
       if (g.trackTarget && g.target) trackTargets.push(g);
 
-      if (g.type === 'key') {
+      if (g.type === 'sequence' && Array.isArray(g.seqSteps) && g.seqSteps.length > 0) {
+        g._seqId = g.id || `seq_${i}`;
+        sequences.push(g);
+      } else if (g.type === 'chord' && (g.target || g.holdTarget || g.code || g.key || (Array.isArray(g.keys) && g.keys.length > 0))) {
+        g._chordId = g.id || `chord_${i}`;
+        chords.push(g);
+      } else if (g.type === 'key') {
         if (g.code || g.key) {
           keys.push(g);
           let indexedExact = false;
@@ -2607,6 +2747,8 @@
       aimable,
       dropZones,
       trackTargets,
+      sequences,
+      chords,
       hasTouchSnag
     };
     this._gestureCache = nextCache;
