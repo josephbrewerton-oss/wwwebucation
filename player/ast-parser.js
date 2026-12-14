@@ -1275,9 +1275,9 @@
       let hdr = stepForm;
       for (let si = 0; si < subForms.length; si++) hdr = hdr.replace(subForms[si], ' ');
 
-      if (kind === 'seq') {
+      if (kind === 'seq' || kind === 'do') {
         const steps = subForms.map(parseGestureStepForm).filter(Boolean);
-        return steps.length > 0 ? { type: 'seq', steps } : null;
+        return steps.length > 0 ? { type: kind, steps } : null;
       }
       if (kind === 'if') {
         const condM = hdr.match(/^\(\s*:if\s+(?::(?:cond|expr)\s+)?"((?:[^"\\]|\\.)*)"/i);
@@ -1411,8 +1411,10 @@
     const topLevelHoverable = extractSexprBlocks(astContent, ':hoverable');
     const topLevelAimable = extractSexprBlocks(astContent, ':aimable');
     const topLevelDropZone = extractSexprBlocks(astContent, ':drop-zone');
+    const topLevelSequence = extractSexprBlocks(astContent, ':sequence');
+    const topLevelChord = extractSexprBlocks(astContent, ':chord');
     const seenGestureTexts = new Set(gestureEntries);
-    topLevelOnClick.concat(topLevelOnKey, topLevelHoverable, topLevelAimable, topLevelDropZone).forEach(entry => {
+    topLevelOnClick.concat(topLevelOnKey, topLevelHoverable, topLevelAimable, topLevelDropZone, topLevelSequence, topLevelChord).forEach(entry => {
       if (!seenGestureTexts.has(entry)) {
         seenGestureTexts.add(entry);
         gestureEntries.push(entry);
@@ -1431,12 +1433,62 @@
         const isHoverable = /^\(\s*:(?:hoverable|on-hover)\b/i.test(gText);
         const isContextMenu = /^\(\s*:(?:contextmenu|on-context)\b/i.test(gText);
         const isKey = /^\(\s*:(?:key|on-key)\b/i.test(gText);
+        const isSequence = /^\(\s*:sequence\b/i.test(gText);
+        const isChord = /^\(\s*:chord\b/i.test(gText);
         const isInteractive = /^\(\s*:interactive\b/i.test(gText);
-        if (!isDraggable && !isRotatable && !isAimable && !isDropZone && !isTrackball && !isClickable && !isHoldable && !isHoverable && !isContextMenu && !isKey && !isInteractive) return;
+        if (!isDraggable && !isRotatable && !isAimable && !isDropZone && !isTrackball && !isClickable && !isHoldable && !isHoverable && !isContextMenu && !isKey && !isSequence && !isChord && !isInteractive) return;
 
-        // Extract nested step forms (:seq, :if, :set-var, etc.) and strip them from header before parsing flat attrs
+        // Extract (:keys ("KeyA" "KeyB")) list before stripping child forms
+        let chordKeys = null;
+        if (isChord) {
+          const keysListM = gText.match(/:keys\s+\(([^)]+)\)/i);
+          if (keysListM) {
+            const parsedKeys = [];
+            const kRe = /"([^"]+)"|([^\s\)]+)/g;
+            let km;
+            while ((km = kRe.exec(keysListM[1])) !== null) {
+              parsedKeys.push(km[1] !== undefined ? km[1] : km[2]);
+            }
+            if (parsedKeys.length > 0) chordKeys = parsedKeys;
+          }
+        }
+
+        // Extract nested step forms (:step for :sequence, plus :do/:seq/:if/:set-var/... action trees)
         const nestedStepForms = extractChildForms(gText);
-        const steps = nestedStepForms.map(parseGestureStepForm).filter(Boolean);
+        const seqSteps = [];
+        const steps = [];
+        for (let si = 0; si < nestedStepForms.length; si++) {
+          const nf = nestedStepForms[si];
+          if (/^\(\s*:step\b/i.test(nf)) {
+            const stBody = nf.replace(/^\(\s*:step\b/i, '(');
+            const stTarget = extractSlot.call(null, stBody, /:target\s+"([^"]+)"/i) || extractSlot.call(null, stBody, /:target\s+([^\s\)]+)/i);
+            const stCode = extractSlot.call(null, stBody, /:code\s+"([^"]+)"/i) || extractSlot.call(null, stBody, /:code\s+([^\s\)]+)/i);
+            const stKey = extractSlot.call(null, stBody, /:key\s+"([^"]+)"/i) || extractSlot.call(null, stBody, /:key\s+([^\s\)]+)/i);
+            const stFromAttr = extractQuoted(stBody, 'from-attr') || extractQuoted(stBody, 'fromAttr') || undefined;
+            const stStoreVar = extractQuoted(stBody, 'store-var') || extractQuoted(stBody, 'storeVar') || undefined;
+            const stVal = extractSlotValue(stBody, 'val');
+            const stToneRaw = extractSlotValue(stBody, 'tone');
+            const stTone = stToneRaw !== undefined && stToneRaw !== null ? String(stToneRaw) : undefined;
+            const stWhen = extractQuoted(stBody, 'when') || undefined;
+            const stLabel = extractQuoted(stBody, 'label') || undefined;
+            if (stTarget || stCode || stKey) {
+              seqSteps.push({
+                ...(stTarget ? { target: stTarget } : {}),
+                ...(stCode ? { code: stCode } : {}),
+                ...(stKey ? { key: stKey } : {}),
+                ...(stFromAttr ? { fromAttr: stFromAttr } : {}),
+                ...(stStoreVar ? { storeVar: stStoreVar } : {}),
+                ...(stVal !== undefined ? { val: stVal } : {}),
+                ...(stTone ? { tone: stTone } : {}),
+                ...(stWhen ? { when: stWhen } : {}),
+                ...(stLabel ? { label: stLabel } : {}),
+              });
+            }
+          } else {
+            const parsed = parseGestureStepForm(nf);
+            if (parsed) steps.push(parsed);
+          }
+        }
         let headerText = gText;
         for (let si = 0; si < nestedStepForms.length; si++) {
           headerText = headerText.replace(nestedStepForms[si], ' ');
@@ -1629,9 +1681,39 @@
         const actScale = extractSlotValue(bodyText, 'scale');
         const actT = extractSlotValue(bodyText, 't');
 
-        if ((isKey && (code || key)) || target) {
+        // Compound Gesture AST slots (:when, :sequence, :chord)
+        const gestureId = extractQuoted(bodyText, 'id') || undefined;
+        const whenExpr = extractQuoted(bodyText, 'when') || undefined;
+        const fromTarget = extractQuoted(bodyText, 'from-target') || extractQuoted(bodyText, 'fromTarget') || undefined;
+        const toTarget = extractQuoted(bodyText, 'to-target') || extractQuoted(bodyText, 'toTarget') || undefined;
+        const fromVar = extractQuoted(bodyText, 'from-var') || extractQuoted(bodyText, 'fromVar') || undefined;
+        const toVar = extractQuoted(bodyText, 'to-var') || extractQuoted(bodyText, 'toVar') || undefined;
+        const progressVar = extractQuoted(bodyText, 'progress-var') || extractQuoted(bodyText, 'progressVar') || undefined;
+        const timeoutMsRaw = extractSlotValue(bodyText, 'timeout-ms');
+        const timeoutMsAlt = timeoutMsRaw === undefined ? extractSlotValue(bodyText, 'timeoutMs') : timeoutMsRaw;
+        const timeoutMs = typeof timeoutMsAlt === 'number' && Number.isFinite(timeoutMsAlt) ? timeoutMsAlt : undefined;
+        const cancelOnMissRaw = extractSlotValue(bodyText, 'cancel-on-miss');
+        const cancelOnMissAlt = cancelOnMissRaw === undefined ? extractSlotValue(bodyText, 'cancelOnMiss') : cancelOnMissRaw;
+        const cancelOnMiss = typeof cancelOnMissAlt === 'boolean' ? cancelOnMissAlt : undefined;
+        const allowSameRaw = extractSlotValue(bodyText, 'allow-same');
+        const allowSameAlt = allowSameRaw === undefined ? extractSlotValue(bodyText, 'allowSame') : allowSameRaw;
+        const allowSame = typeof allowSameAlt === 'boolean' ? allowSameAlt : undefined;
+        const chordMod = extractQuoted(bodyText, 'mod') || undefined;
+        const holdTarget = extractQuoted(bodyText, 'hold-target') || extractQuoted(bodyText, 'holdTarget') || undefined;
+        const armedVar = extractQuoted(bodyText, 'armed-var') || extractQuoted(bodyText, 'armedVar') || undefined;
+        const chordAssistRaw = extractSlotValue(bodyText, 'chord-assist-ms');
+        const chordAssistAlt = chordAssistRaw === undefined ? extractSlotValue(bodyText, 'chordAssistMs') : chordAssistRaw;
+        const chordAssistMs = typeof chordAssistAlt === 'number' && Number.isFinite(chordAssistAlt) ? chordAssistAlt : undefined;
+        const latchRaw = extractSlotValue(bodyText, 'latch');
+        const latch = typeof latchRaw === 'boolean' ? latchRaw : undefined;
+
+        const isValidSequence = isSequence && (seqSteps.length > 0 || (fromTarget && toTarget));
+        const isValidChord = isChord && Boolean(target || holdTarget || code || key || (chordKeys && chordKeys.length > 0));
+        if ((isKey && (code || key)) || target || isValidSequence || isValidChord) {
           let gestureType = 'draggable';
-          if (isKey) gestureType = 'key';
+          if (isSequence) gestureType = 'sequence';
+          else if (isChord) gestureType = 'chord';
+          else if (isKey) gestureType = 'key';
           else if (isAimable) gestureType = 'aimable';
           else if (isDropZone) gestureType = 'drop-zone';
           else if (isHoverable) gestureType = 'hoverable';
@@ -1644,6 +1726,8 @@
 
           const gObj = {
             type: gestureType,
+            ...(gestureId ? { id: gestureId } : {}),
+            ...(whenExpr ? { when: whenExpr } : {}),
             target,
             code,
             key,
@@ -1761,7 +1845,22 @@
             ...(actRadius !== undefined ? { radius: actRadius } : {}),
             ...(actRot !== undefined ? { rot: actRot } : {}),
             ...(actScale !== undefined ? { scale: actScale } : {}),
-            ...(typeof actT === 'number' ? { t: actT } : {})
+            ...(typeof actT === 'number' ? { t: actT } : {}),
+            ...(fromTarget ? { fromTarget } : {}),
+            ...(toTarget ? { toTarget } : {}),
+            ...(fromVar ? { fromVar } : {}),
+            ...(toVar ? { toVar } : {}),
+            ...(progressVar ? { progressVar } : {}),
+            ...(timeoutMs !== undefined ? { timeoutMs } : {}),
+            ...(cancelOnMiss !== undefined ? { cancelOnMiss } : {}),
+            ...(allowSame !== undefined ? { allowSame } : {}),
+            ...(chordMod ? { mod: chordMod } : {}),
+            ...(holdTarget ? { holdTarget } : {}),
+            ...(armedVar ? { armedVar } : {}),
+            ...(chordAssistMs !== undefined ? { chordAssistMs } : {}),
+            ...(latch !== undefined ? { latch } : {}),
+            ...(chordKeys && chordKeys.length > 0 ? { keys: chordKeys } : {}),
+            ...(seqSteps.length > 0 ? { seqSteps } : {})
           };
           if (steps.length > 0) {
             gObj.steps = steps;

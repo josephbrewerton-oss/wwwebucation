@@ -418,6 +418,37 @@
     }
   };
 
+  // --- Host Gesture Policy Envelope & Compound Gesture Control ---
+  handlers.SET_GESTURE_POLICY = ({ engine, data }) => {
+    if (!engine || !engine.gestures || typeof engine.gestures.setGesturePolicy !== 'function') return;
+    const rawPolicy = (data && data.policy && typeof data.policy === 'object') ? data.policy : data;
+    const applied = engine.gestures.setGesturePolicy(rawPolicy);
+    if (typeof engine.notifyParent === 'function') {
+      engine.notifyParent({
+        type: 'GESTURE_POLICY_APPLIED',
+        policy: applied,
+        ...(data && data.requestId ? { requestId: data.requestId } : {})
+      });
+    }
+  };
+
+  handlers.GET_GESTURE_CAPABILITIES = ({ engine, data }) => {
+    if (!engine || !engine.gestures || typeof engine.gestures.getCapabilities !== 'function') return;
+    const capabilities = engine.gestures.getCapabilities();
+    if (typeof engine.notifyParent === 'function') {
+      engine.notifyParent({
+        type: 'GESTURE_CAPABILITIES',
+        capabilities,
+        ...(data && data.requestId ? { requestId: data.requestId } : {})
+      });
+    }
+  };
+
+  handlers.RESET_COMPOUND_GESTURES = ({ engine, data }) => {
+    if (!engine || !engine.gestures || typeof engine.gestures.resetCompoundGestureState !== 'function') return;
+    engine.gestures.resetCompoundGestureState(typeof data.reason === 'string' ? data.reason : 'host');
+  };
+
   global.ASTBridgePlaybackHandlers = handlers;
   if (typeof window !== 'undefined') {
     window.ASTBridgePlaybackHandlers = handlers;

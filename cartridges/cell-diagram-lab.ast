@@ -39,6 +39,34 @@
     (:item :id "cytoplasm"    :label "Cytoplasm"     :group "cytoplasm"    :x 398 :y 398 :w 166 :h 28 :color "#facc15" :hint "Jelly-like liquid where most cell reactions happen.")
     (:item :id "nucleus"      :label "Nucleus"       :group "nucleus"      :x 580 :y 398 :w 166 :h 28 :color "#a78bfa" :hint "Stores genetic DNA and controls cell activities."))
 
+  ;; Compound AST Gestures (:sequence organelle inspection, :when hints, :chord board shortcuts)
+  (:gestures (
+    ;; 2-Step Pointer Organelle Tour: tap any organelle in the cell -> tap Read Aloud
+    (:sequence :id "organelle-inspect-tour" :timeout-ms 5000 :cancel-on-miss false :label "Organelle Inspection"
+      (:step :target "#plant-cell-diagram [data-pedagogical-title]" :from-attr "data-pedagogical-info" :store-var "mbSelectedHint" :tone 523.25)
+      (:step :target "#mb-btn-speak" :tone 659.25)
+      (:do
+        (:speak-var "mbSelectedHint")
+        (:tone "523.25,659.25,783.99")))
+
+    ;; State-Gated Study Hint (H key adapts once all 8 organelles are matched)
+    (:key :code "KeyH" :when "(= mbComplete 0)" :label "Contextual Hint"
+      (:do
+        (:action "puzzle-hint")
+        (:speak-var "mbSelectedHint")
+        (:tone 523.25)))
+    (:key :code "KeyH" :when "(= mbComplete 1)" :label "Cell Complete"
+      (:do
+        (:speak "All 8 plant cell organelles matched! Press Shift plus R to reset.")
+        (:tone "523.25,659.25,783.99")))
+
+    ;; Guarded Quick Check & Reset Chords (auto-lower to sequential arm in Motor-Assist)
+    (:chord :id "quick-check-board" :keys ("shift" "Enter") :when "(> mbPlaced 0)" :label "Check Cell Matches"
+      (:do (:action "puzzle-check")))
+    (:chord :id "quick-reset-board" :keys ("shift" "KeyR") :when "(> mbPlaced 0)" :label "Reset Matching Board"
+      (:do (:action "puzzle-reset") (:tone "392,330")))
+  ))
+
   (:bindings
     (:target "#mb-score-text"  :text "(concat mbCorrect ' / ' mbTotal ' Matched (' mbPercent '%)')")
     (:target "#mb-prog-bar"    :attr "width" :expr "(* (/ (max 0 mbCorrect) (max 1 mbTotal)) 222)")

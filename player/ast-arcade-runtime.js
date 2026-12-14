@@ -3584,6 +3584,12 @@
       this._wireTreeOrder = new Int16Array(64);
       this._wireTreeVisited = new Uint8Array(64);
       this._wireSubtreeI = new Float32Array(64);
+      this._wirePhi = new Float32Array(64); // Micro-potential for exact parallel wire-mesh KCL
+      this._wireDeg = new Int16Array(64);
+      this._wireA = new Int16Array(64);
+      this._wireB = new Int16Array(64);
+      this._rcLatchOn = 0; // Real RC relaxation oscillator latch state (Project #5 / freeform RC)
+      this._lastIc = 0; // Real solved NPN collector-emitter current
       this._scopeRing = new Float32Array(64); // Real live rolling CRT oscilloscope trace (Volts)
       this._scopeRingB = new Float32Array(64); // Channel B live trace (Cap / Ref / Logic B)
       this._scopeHead = 0;
@@ -4481,7 +4487,7 @@
         { id: 'ldr-dim',   label: 'LDR Dim',  ac: 0, ic: null,    wires: [['1','15'], ['16','25'], ['26','2']], hint: 'Adjust CdS Light (☾/☀) to dim or brighten the LED smoothly!' },
         { id: 'npn-amp',   label: 'NPN Sw',   ac: 0, ic: null,    wires: [['1','10'], ['11','25'], ['26','2'], ['1','27'], ['28','9']], hint: 'Hold Touch Pad [T] to forward-bias the NPN base and switch the LED!' },
         { id: 'ac-rect',   label: 'AC+LED',   ac: 1, ic: null,    wires: [['3','13'], ['14','25'], ['26','4'], ['14','17'], ['18','4']], hint: '12V AC → 1N4007 Diode → real 100µF Filter Cap smoothing → LED!' },
-        { id: 'ic-555-ff', label: '555 LED',  ac: 0, ic: 'ne555', wires: [['1','36'], ['29','2'], ['30','34'], ['34','17'], ['18','2'], ['31','25'], ['26','2']], hint: 'Real NE555 + 100µF RC timer driving Dual LED from Pin 3!' }
+        { id: 'ic-555-ff', label: '555 LED',  ac: 0, ic: 'ne555', wires: [['1','36'], ['32','36'], ['29','2'], ['30','34'], ['34','17'], ['18','2'], ['31','25'], ['26','2']], hint: 'Real NE555 + 100µF RC timer driving Dual LED from Pin 3 (RST tied HIGH)!' }
       ];
     }
 
@@ -5067,15 +5073,13 @@
               yNorm = (Math.sin(u * 47 + ph * 4) * 0.28 + Math.cos(u * 93 - ph * 6) * 0.22);
             }
           } else if (mode === 'theremin') {
-            const cyc = 2 + (lightLevel / 100) * 10;
-            const tri = (2 / Math.PI) * Math.asin(Math.sin(u * Math.PI * 2 * cyc - ph * 1.4));
-            yNorm = tri * 0.86;
-          } else if (mode === 'flasher') {
-            const rateHz = 1.2 + ((tuningKhz - 530) / 1070) * 5.0;
-            const sq = Math.sin(u * Math.PI * 2 * (1.2 + rateHz * 0.4) - ph * 0.9) >= 0 ? 1 : -1;
-            yNorm = sq * 0.82;
+            if (this._lastIc > 0.05) {
+              const cyc = 2 + (lightLevel / 100) * 10;
+              const tri = (2 / Math.PI) * Math.asin(Math.sin(u * Math.PI * 2 * cyc - ph * 1.4));
+              yNorm = tri * 0.86;
+            }
           } else if (mode === 'alarm') {
-            yNorm = touchDown ? ((((u * 7 - ph * 0.7) % 1 + 1) % 1) * 2 - 1) * 0.88 : 0;
+            yNorm = (touchDown && this._lastIc > 0.05) ? ((((u * 7 - ph * 0.7) % 1 + 1) % 1) * 2 - 1) * 0.88 : 0;
           } else if (mode === 'ic-counter') {
             showB = true;
             const stepNorm = -0.75 + (this._counterStep / 3) * 1.5;
@@ -5084,11 +5088,11 @@
             yNormB = clkPulse * 0.55;
           } else {
             // Live rolling DC-coupled CRT trace driven directly by real solved board voltages!
-            // Covers ac-rectifier, morse, ic-555, ic-logic, ic-opamp, and all freeform builds.
+            // Covers ac-rectifier, morse, flasher (RC relaxation), ic-555, ic-logic, ic-opamp, and all freeform builds.
             const ringLen = this._scopeRing.length;
             const idx = (this._scopeHead + Math.floor(u * (ringLen - 1))) % ringLen;
             yNorm = Math.max(-0.96, Math.min(0.96, this._scopeRing[idx] / 12.0));
-            if (mode === 'ic-555' || mode === 'ic-logic' || mode === 'ic-opamp' || (this._freeformWiredMask[17] && this._freeformWiredMask[18])) {
+            if (mode === 'flasher' || mode === 'ic-555' || mode === 'ic-logic' || mode === 'ic-opamp' || (this._freeformWiredMask[17] && this._freeformWiredMask[18])) {
               showB = true;
               yNormB = Math.max(-0.96, Math.min(0.96, this._scopeRingB[idx] / 12.0));
             }
@@ -5113,54 +5117,83 @@
       for (let i = 0; i < wCount; i++) this._wireI[i] = 0;
       if (wCount === 0 || this._isShort) return;
 
+      // Exact zero-allocation resistive wire-mesh KCL solver (handles parallel branches + exact 0.000 on open stubs)
       const visited = this._wireTreeVisited;
-      const parent = this._wireTreeParent;
-      const edgeIdx = this._wireTreeEdge;
       const order = this._wireTreeOrder;
-      const subI = this._wireSubtreeI;
+      const phi = this._wirePhi;
+      const deg = this._wireDeg;
+      const wireA = this._wireA;
+      const wireB = this._wireB;
       visited.fill(0);
+      phi.fill(0);
+      deg.fill(0);
+
+      for (let i = 0; i < wCount; i++) {
+        const wa = parseInt(this.wires[i].a, 10);
+        const wb = parseInt(this.wires[i].b, 10);
+        wireA[i] = wa;
+        wireB[i] = wb;
+        if (wa >= 1 && wa <= 36) deg[wa]++;
+        if (wb >= 1 && wb <= 36) deg[wb]++;
+      }
 
       for (let startT = 1; startT <= 36; startT++) {
-        if (!this._freeformWiredMask[startT] || visited[startT]) continue;
+        if (!this._freeformWiredMask[startT] || visited[startT] || deg[startT] <= 0) continue;
         let qh = 0, qt = 0;
         visited[startT] = 1;
-        parent[startT] = -1;
-        edgeIdx[startT] = -1;
         order[qt++] = startT;
 
         while (qh < qt) {
           const u = order[qh++];
           for (let i = 0; i < wCount; i++) {
-            const wa = parseInt(this.wires[i].a, 10);
-            const wb = parseInt(this.wires[i].b, 10);
+            const wa = wireA[i];
+            const wb = wireB[i];
             let nb = -1;
             if (wa === u) nb = wb;
             else if (wb === u) nb = wa;
             if (nb >= 1 && nb <= 36 && !visited[nb]) {
               visited[nb] = 1;
-              parent[nb] = u;
-              edgeIdx[nb] = i;
               order[qt++] = nb;
             }
           }
         }
+        if (qt < 2) continue;
 
-        // Accumulate KCL subtree currents from leaves back to root
-        for (let k = qt - 1; k >= 0; k--) {
+        // Pin the highest-current (or supply) terminal as reference root so open stubs never absorb residuals
+        let rootU = order[0];
+        let bestScore = -1;
+        for (let k = 0; k < qt; k++) {
           const u = order[k];
-          subI[u] = this._termI[u];
+          const score = Math.abs(this._termI[u]) + (u <= 4 ? 0.01 : 0);
+          if (score > bestScore) { bestScore = score; rootU = u; }
+          phi[u] = 0;
         }
-        for (let k = qt - 1; k >= 1; k--) {
-          const u = order[k];
-          const p = parent[u];
-          const ei = edgeIdx[u];
-          const flowToParent = subI[u]; // positive means current flows from u -> p along wire ei
-          if (ei >= 0 && ei < wCount) {
-            const wa = parseInt(this.wires[ei].a, 10);
-            // wireI is signed positive from wire.a -> wire.b
-            this._wireI[ei] = (wa === u) ? flowToParent : -flowToParent;
+
+        // Solve nodal wire micro-potentials via Gauss-Seidel SOR (unit conductance per jumper wire)
+        for (let iter = 0; iter < 48; iter++) {
+          for (let k = 0; k < qt; k++) {
+            const u = order[k];
+            if (u === rootU) continue;
+            const d = deg[u];
+            if (d <= 0) continue;
+            let sumPhi = 0;
+            for (let i = 0; i < wCount; i++) {
+              if (wireA[i] === u) sumPhi += phi[wireB[i]];
+              else if (wireB[i] === u) sumPhi += phi[wireA[i]];
+            }
+            const target = (this._termI[u] + sumPhi) / d;
+            // Exact update on degree-1 leaves guarantees 0.000 on dangling open stubs
+            phi[u] = d === 1 ? target : (phi[u] + 1.32 * (target - phi[u]));
           }
-          if (p >= 1 && p <= 36) subI[p] += flowToParent;
+        }
+      }
+
+      for (let i = 0; i < wCount; i++) {
+        const wa = wireA[i];
+        const wb = wireB[i];
+        if (wa >= 1 && wa <= 36 && wb >= 1 && wb <= 36) {
+          const flow = phi[wa] - phi[wb];
+          this._wireI[i] = Math.abs(flow) < 1e-4 ? 0 : flow;
         }
       }
     }
@@ -5180,9 +5213,10 @@
       termI.fill(0);
       if (nCount <= 0 || this._isShort) {
         termV.fill(0);
+        this._lastIc = 0;
         return {
           supplyKind: 'none', vLed: 0, vSpk: 0, vScope: 0, vCap: this._vCap,
-          iBase: 0, iLed: 0, iSpk: 0, icPowered: false, icOutA: 0, icOutB: 0,
+          iBase: 0, iC: 0, iLed: 0, iSpk: 0, rcOsc: false, icPowered: false, icOutA: 0, icOutB: 0,
           icOutFreq: 0, icInA: 0, icInB: 0, icOpHi: false, tuned: 0, lock: 0, bestSt: null,
           bestDist: 9999, hasRfWired: false, hasDiode: false, hasCap: false, hasLdr: false, hasNpn: false,
           waveKind: 'dc'
@@ -5214,7 +5248,16 @@
       const ldrG = 0.06 + 2.8 * (lightLevel / 100);
       const omega = 2 * Math.PI * (acFreq / 25);
 
-      // True Backward-Euler sub-stepped transient capacitor + Gauss-Seidel nodal solver (4 sub-steps, 0 allocations)
+      // Detect genuine RC Relaxation Oscillator topology: +9V -> 1kΩ(12) -> Base(9) + 100µF(17-18) -> GND(2)
+      const isRcRelax = Boolean(
+        hasDcWired && hasCapWired && hasResistor1k && hasNpnWired &&
+        netOf[17] === netOf[9] && netOf[18] === netOf[2] && netOf[12] === netOf[1]
+      );
+      if (!isRcRelax) this._rcLatchOn = 0;
+      const gRcCharge = 0.25 * (1 + dialNorm * 3.0);
+      const gBeDischarge = 2.8 * (1 + dialNorm * 3.0);
+
+      // True Backward-Euler sub-stepped transient capacitor + 24-pass Gauss-Seidel nodal solver (4 sub-steps, 0 allocations)
       const subSteps = 4;
       const subDt = Math.max(0.001, Math.min(0.012, dt / subSteps));
       const cEff = 0.22; // Normalized 100µF capacitance (visibly charges/discharges & smooths AC ripple)
@@ -5232,41 +5275,71 @@
       const isPinHi = (pin) => hasDcWired && m[28 + pin] && pNet(pin) === netOf[1];
       const isPinLo = (pin) => hasDcWired && m[28 + pin] && pNet(pin) === netOf[2];
 
+      // Step NE555 & LM386 directly; step voltage-sensing ICs (74HC86, 74HC00, CD4017, LM741) right after sub-step 0 for zero-lag real voltage reads
       if (hasDcWired) {
         if (id === 'ne555' && isPinHi(8) && isPinLo(1)) {
           icPowered = true;
+          const resetHeldLow = isPinLo(4);
+          const hasTimingCap = hasCapWired && (netOf[17] === pNet(6) || netOf[17] === pNet(2)) && netOf[18] === netOf[2];
           const rcRate = 1.4 + dialNorm * 8.5;
-          const c555 = this.chipBus ? this.chipBus.getChip('ne555') : null;
-          if (c555) {
-            c555._rcRate = rcRate;
-            c555.setPin(4, 1); c555.setPin(8, 1);
-            c555.step(dt);
-            this._cap555 = c555._cap;
-            this._out555 = c555.getPin(3) >= 0.5 ? 1 : 0;
-            this._icPinLevels.set(c555.pins);
-          } else {
-            if (this._out555) {
-              this._cap555 += dt * rcRate * 0.58;
-              if (this._cap555 >= 0.667) { this._cap555 = 0.667; this._out555 = 0; }
+          if (resetHeldLow) {
+            this._out555 = 0;
+            this._cap555 = Math.max(0, this._cap555 - dt * 6.0);
+            this._icPinLevels[0] = 0; this._icPinLevels[1] = this._cap555; this._icPinLevels[2] = 0;
+            this._icPinLevels[3] = 0; this._icPinLevels[4] = 0.66; this._icPinLevels[5] = this._cap555;
+            this._icPinLevels[6] = 1; this._icPinLevels[7] = 1;
+          } else if (hasTimingCap) {
+            const c555 = this.chipBus ? this.chipBus.getChip('ne555') : null;
+            if (c555) {
+              c555._rcRate = rcRate;
+              c555.setPin(4, 1); c555.setPin(8, 1);
+              c555.step(dt);
+              this._cap555 = c555._cap;
+              this._out555 = c555.getPin(3) >= 0.5 ? 1 : 0;
+              this._icPinLevels.set(c555.pins);
             } else {
-              this._cap555 -= dt * rcRate * 0.92;
-              if (this._cap555 <= 0.333) { this._cap555 = 0.333; this._out555 = 1; }
+              if (this._out555) {
+                this._cap555 += dt * rcRate * 0.58;
+                if (this._cap555 >= 0.667) { this._cap555 = 0.667; this._out555 = 0; }
+              } else {
+                this._cap555 -= dt * rcRate * 0.92;
+                if (this._cap555 <= 0.333) { this._cap555 = 0.333; this._out555 = 1; }
+              }
+              this._icPinLevels[0] = 0; this._icPinLevels[1] = this._cap555; this._icPinLevels[2] = this._out555;
+              this._icPinLevels[3] = 1; this._icPinLevels[4] = 0.66; this._icPinLevels[5] = this._cap555;
+              this._icPinLevels[6] = this._out555 ? 0 : 1; this._icPinLevels[7] = 1;
             }
-            this._icPinLevels[0] = 0; this._icPinLevels[1] = this._cap555; this._icPinLevels[2] = this._out555;
-            this._icPinLevels[3] = 1; this._icPinLevels[4] = 0.66; this._icPinLevels[5] = this._cap555;
-            this._icPinLevels[6] = this._out555 ? 0 : 1; this._icPinLevels[7] = 1;
+          } else {
+            // No timing capacitor connected to TRIG/THRES -> stays static (no fake oscillation!)
+            this._icPinLevels[0] = 0; this._icPinLevels[2] = this._out555; this._icPinLevels[3] = 1; this._icPinLevels[7] = 1;
           }
-          // Sync real 100µF capacitor voltage when wired to NE555 TRIG/THRES (springs 30 or 34)
-          if (hasCapWired && (netOf[17] === pNet(6) || netOf[17] === pNet(2))) {
+          if (hasTimingCap) {
             this._vCap = this._cap555 * 9.0;
           }
           icOutPinA = 31; icOutValA = this._out555 ? 8.2 : 0.2;
-          icOutFreq = Math.round(140 + dialNorm * 780);
-        } else if ((id === '74hc86' || id === '74hc00') && isPinHi(8) && isPinLo(4)) {
+          icOutFreq = (!resetHeldLow && hasTimingCap) ? Math.round(140 + dialNorm * 780) : 0;
+        } else if (id === 'lm386' && isPinHi(6) && isPinLo(4)) {
           icPowered = true;
-          // Read real voltage on Pin 1 (29) & Pin 2 (30) from previous solved frame / connected switch nets
-          const vP1 = m[29] ? termV[29] : 0;
-          const vP2 = m[30] ? termV[30] : 0;
+          icOutPinA = 33; icOutValA = 4.5 + lock * 3.8;
+          icOutFreq = Math.round(320 + dialNorm * 660);
+          const ampChip = this.chipBus ? this.chipBus.getChip('lm386') : null;
+          if (ampChip) {
+            ampChip.setPin(2, 0); ampChip.setPin(3, lock); ampChip.setPin(6, 1);
+            ampChip.step(dt);
+            this._icPinLevels.set(ampChip.pins);
+          } else {
+            this._icPinLevels[5] = 1; this._icPinLevels[4] = Math.max(0.25, lock);
+          }
+        }
+      }
+
+      const updateSensedIcFromSolvedNets = () => {
+        if (!hasDcWired) return;
+        const readNetV = (t) => (m[t] && netOf[t] >= 0 ? V[netOf[t]] : 0);
+        if ((id === '74hc86' || id === '74hc00') && isPinHi(8) && isPinLo(4)) {
+          icPowered = true;
+          const vP1 = readNetV(29);
+          const vP2 = readNetV(30);
           const p1ViaKey = m[29] && m[23] && netOf[29] === netOf[23] && !m[24] && netOf[29] !== netOf[1];
           const p2ViaTouch = m[30] && m[27] && netOf[30] === netOf[27] && !m[28] && netOf[30] !== netOf[1];
           icInA = p1ViaKey ? (morseDown ? 1 : 0) : (vP1 > 3.5 ? 1 : 0);
@@ -5293,8 +5366,8 @@
           const rate = 1.0 + dialNorm * 6.5;
           const p1ViaKey = m[29] && m[23] && netOf[29] === netOf[23] && !m[24];
           const p2ViaTouch = m[30] && m[27] && netOf[30] === netOf[27] && !m[28];
-          const clkHi = (m[29] && termV[29] > 3.5) || (p1ViaKey && morseDown);
-          const rstHi = (m[30] && termV[30] > 3.5) || (p2ViaTouch && touchDown);
+          const clkHi = (m[29] && readNetV(29) > 3.5) || (p1ViaKey && morseDown);
+          const rstHi = (m[30] && readNetV(30) > 3.5) || (p2ViaTouch && touchDown);
           const cntChip = this.chipBus ? this.chipBus.getChip('cd4017') : null;
           if (cntChip) {
             cntChip._autoRate = rate;
@@ -5319,8 +5392,7 @@
           icOutFreq = Math.round(notes[this._counterStep % 4]);
         } else if (id === 'lm741' && isPinHi(7) && isPinLo(4)) {
           icPowered = true;
-          // Real voltage on Pin 3 (spring 31) normalized to 0..1 vs rotary dial reference IN-
-          const vInPlus = m[31] ? Math.max(0, Math.min(9, termV[31])) : (lightLevel / 100) * 9.0;
+          const vInPlus = m[31] ? Math.max(0, Math.min(9, readNetV(31))) : (lightLevel / 100) * 9.0;
           const inPlusNorm = vInPlus / 9.0;
           const refNorm = dialNorm;
           const opChip = this.chipBus ? this.chipBus.getChip('lm741') : null;
@@ -5336,25 +5408,31 @@
           }
           icOutPinA = 34; icOutValA = icOpHi ? 8.2 : 0.2;
           icOutFreq = icOpHi ? 659.25 : 0;
-        } else if (id === 'lm386' && isPinHi(6) && isPinLo(4)) {
-          icPowered = true;
-          icOutPinA = 33; icOutValA = 4.5 + lock * 3.8;
-          icOutFreq = Math.round(320 + dialNorm * 660);
-          this._icPinLevels[5] = 1; this._icPinLevels[4] = Math.max(0.25, lock);
         }
-      }
+      };
 
       // Passive electrolytic self-leakage when capacitor is disconnected
       if (!hasCapWired && Math.abs(this._vCap) > 1e-4) {
         this._vCap *= Math.exp(-dt / 45.0);
       }
 
-      let lastVled = 0, lastVspk = 0, lastVscope = 0, lastIbase = 0, lastIled = 0, lastIspk = 0;
+      let lastVled = 0, lastVspk = 0, lastVscope = 0, lastIbase = 0, lastIc = 0, lastIled = 0, lastIspk = 0, lastRfEmf = 0;
 
       for (let sub = 0; sub < subSteps; sub++) {
         const subT = this._elapsed - dt + (sub + 1) * subDt;
         const acSin = Math.sin(subT * omega);
         const acV = 12.0 * acSin;
+        const rfEmf = (1.35 + lock * 2.4) * (0.8 + 0.2 * Math.sin(subT * 24));
+        lastRfEmf = rfEmf;
+
+        if (isRcRelax) {
+          if (!this._rcLatchOn && this._vCap >= 5.6) this._rcLatchOn = 1;
+          else if (this._rcLatchOn && this._vCap <= 1.8) this._rcLatchOn = 0;
+        }
+        const rcCutoff = isRcRelax && !this._rcLatchOn;
+        const rcDischarge = isRcRelax && Boolean(this._rcLatchOn);
+        const gBeActive = rcDischarge ? gBeDischarge : 0.40;
+        const gRes1k = isRcRelax ? gRcCharge : 1.0;
 
         for (let i = 0; i < nCount; i++) {
           fixed[i] = 0;
@@ -5398,7 +5476,7 @@
           num[nb] += g * (V[na] - vf); den[nb] += g;
         };
 
-        for (let iter = 0; iter < 14; iter++) {
+        for (let iter = 0; iter < 32; iter++) {
           for (let i = 0; i < nCount; i++) { num[i] = 0; den[i] = 0; }
 
           // Switches (Morse Key 23-24, Touch Pad 27-28)
@@ -5425,12 +5503,12 @@
             if (n15 >= 0 && !fixed[n15]) { num[n15] += 0.9 * 9.0; den[n15] += 0.9; }
           }
 
-          // 1 kΩ Bias Resistor (Spring 12 internally feeds NPN Base 9)
+          // 1 kΩ Bias / RC Timing Resistor (Spring 12 internally feeds NPN Base 9)
           if (hasResistor1k) {
             const n12 = netOf[12], n9 = netOf[9];
             if (n12 >= 0 && n9 >= 0 && n12 !== n9) {
-              num[n12] += 1.0 * V[n9]; den[n12] += 1.0;
-              num[n9] += 1.0 * V[n12]; den[n9] += 1.0;
+              num[n12] += gRes1k * V[n9]; den[n12] += gRes1k;
+              num[n9] += gRes1k * V[n12]; den[n9] += gRes1k;
             }
           }
 
@@ -5438,7 +5516,6 @@
           if (hasRfWired) {
             const n5 = netOf[5], n6 = netOf[6];
             if (n5 >= 0 && n6 >= 0 && n5 !== n6) {
-              const rfEmf = (0.35 + lock * 2.2) * (0.65 + 0.35 * Math.sin(subT * 24));
               num[n5] += 2.5 * (V[n6] + rfEmf); den[n5] += 2.5;
               num[n6] += 2.5 * (V[n5] - rfEmf); den[n6] += 2.5;
             }
@@ -5484,18 +5561,18 @@
             }
           }
 
-          // NPN Silicon Transistor 2N3904 (9=B, 10=C, 11=E, Vbe = 0.6V, beta amplification)
-          if (m[9] && m[11]) {
+          // NPN Silicon Transistor 2N3904 (9=B, 10=C, 11=E, Vbe = 0.6V, Vce(sat) = 0.15V C0-continuous)
+          if (!rcCutoff && m[9] && m[11]) {
             const nB = netOf[9], nE = netOf[11];
             if (nB >= 0 && nE >= 0 && nB !== nE) {
               const vbe = V[nB] - V[nE];
               if (vbe > 0.6) {
-                stampDrop(9, 11, 0.40, 0.6);
-                const iB = 0.40 * (vbe - 0.6);
+                stampDrop(9, 11, gBeActive, 0.6);
+                const iB = gBeActive * (vbe - 0.6);
                 if (m[10]) {
                   const nC = netOf[10];
                   if (nC >= 0 && nC !== nE && (V[nC] - V[nE]) > 0.15) {
-                    stampDrop(10, 11, Math.min(12.0, iB * 18.0), 0.2);
+                    stampDrop(10, 11, Math.min(8.0, iB * 14.0), 0.15);
                   }
                 }
               }
@@ -5512,16 +5589,25 @@
             if (no >= 0 && !fixed[no]) { num[no] += 10.0 * icOutValB; den[no] += 10.0; }
           }
 
-          // Weak 1MΩ ground-reference leak on floating nets so unconnected springs settle to 0V cleanly
+          // Damped Jacobi relaxation (alpha=0.50) + 5MΩ floating-net ground reference
           for (let i = 0; i < nCount; i++) {
             if (fixed[i]) { V[i] = fixedVal[i]; continue; }
-            if (den[i] > 1e-6) V[i] = num[i] / (den[i] + 0.002);
-            else V[i] = 0;
+            if (den[i] > 1e-6) {
+              const target = num[i] / (den[i] + 0.0002);
+              V[i] = V[i] + 0.50 * (target - V[i]);
+            } else {
+              V[i] = 0;
+            }
           }
         }
 
+        // Evaluate voltage-sensing DIP-8 ICs right after sub-step 0 using fresh solved switch/divider voltages (zero 1-frame lag!)
+        if (sub === 0) {
+          updateSensedIcFromSolvedNets();
+        }
+
         // Integrate real 100µF capacitor voltage from solved branch current
-        if (hasCapWired && !(icPowered && id === 'ne555' && (netOf[17] === pNet(6) || netOf[17] === pNet(2)))) {
+        if (hasCapWired && !(icPowered && id === 'ne555' && (netOf[17] === pNet(6) || netOf[17] === pNet(2)) && netOf[18] === netOf[2])) {
           const na = netOf[17], nb = netOf[18];
           if (na >= 0 && nb >= 0 && na !== nb) {
             const vDiff = V[na] - V[nb];
@@ -5533,7 +5619,10 @@
         lastVled = (m[25] && m[26]) ? (V[netOf[25]] - V[netOf[26]]) : 0;
         lastVspk = (m[21] && m[22]) ? (V[netOf[21]] - V[netOf[22]]) : 0;
         lastVscope = (m[19] && m[20]) ? (V[netOf[19]] - V[netOf[20]]) : 0;
-        lastIbase = (m[9] && m[11] && (V[netOf[9]] - V[netOf[11]]) > 0.6) ? 0.40 * (V[netOf[9]] - V[netOf[11]] - 0.6) : 0;
+        lastIbase = (!rcCutoff && m[9] && m[11] && (V[netOf[9]] - V[netOf[11]]) > 0.6) ? gBeActive * (V[netOf[9]] - V[netOf[11]] - 0.6) : 0;
+        lastIc = (lastIbase > 0 && m[10] && (V[netOf[10]] - V[netOf[11]]) > 0.15)
+          ? Math.min(8.0, lastIbase * 14.0) * (V[netOf[10]] - V[netOf[11]] - 0.15)
+          : 0;
         lastIled = Math.abs(lastVled) > 1.8 ? Math.sign(lastVled) * 0.45 * (Math.abs(lastVled) - 1.8) : 0;
         lastIspk = (m[21] && m[22]) ? 0.65 * lastVspk : 0;
 
@@ -5570,6 +5659,8 @@
       if (morseDown && m[23] && m[24]) recordBranch(23, 24, 14.0 * (termV[23] - termV[24]));
       if (touchDown && m[27] && m[28]) recordBranch(27, 28, 1.8 * (termV[27] - termV[28]));
       if (m[15] && m[16]) recordBranch(15, 16, ldrG * (termV[15] - termV[16]));
+      if (hasResistor1k && m[9]) recordBranch(12, 9, (isRcRelax ? gRcCharge : 1.0) * (termV[12] - termV[9]));
+      if (hasRfWired) recordBranch(5, 6, 2.5 * (termV[5] - termV[6] - lastRfEmf));
       if (m[21] && m[22]) recordBranch(21, 22, lastIspk);
       if (m[19] && m[20]) recordBranch(19, 20, 0.12 * lastVscope);
       if (m[25] && m[26] && Math.abs(lastIled) > 0.001) recordBranch(25, 26, lastIled);
@@ -5577,8 +5668,8 @@
       if (m[7] && m[8] && (termV[7] - termV[8]) > 0.3) recordBranch(7, 8, 10.0 * (termV[7] - termV[8] - 0.3));
       if (m[9] && m[11] && lastIbase > 0.001) {
         recordBranch(9, 11, lastIbase);
-        if (m[10] && (termV[10] - termV[11]) > 0.15) {
-          recordBranch(10, 11, Math.min(12.0, lastIbase * 18.0) * (termV[10] - termV[11] - 0.2));
+        if (m[10] && lastIc > 0.001) {
+          recordBranch(10, 11, lastIc);
         }
       }
       if (hasCapWired) {
@@ -5612,13 +5703,14 @@
       }
 
       this._solveWireCurrents();
+      this._lastIc = lastIc;
 
       let waveKind = 'dc';
       if (supplyKind === 'ac') {
         if (hasDiodeWired && hasCapWired) waveKind = 'ac-smooth';
         else if (hasDiodeWired) waveKind = 'ac-half';
         else waveKind = 'ac-sine';
-      } else if (icPowered) {
+      } else if (icPowered || isRcRelax) {
         waveKind = 'square';
       } else if (hasRfWired) {
         waveKind = 'radio';
@@ -5626,7 +5718,7 @@
 
       return {
         supplyKind, vLed: lastVled, vSpk: lastVspk, vScope: lastVscope, vCap: this._vCap,
-        iBase: lastIbase, iLed: lastIled, iSpk: lastIspk,
+        iBase: lastIbase, iC: lastIc, iLed: lastIled, iSpk: lastIspk, rcOsc: isRcRelax,
         icPowered, icOutA: icOutValA, icOutB: icOutValB, icOutFreq, icInA, icInB, icOpHi,
         tuned, lock, bestSt, bestDist,
         hasRfWired, hasDiode: hasDiodeWired, hasCap: hasCapWired, hasLdr: hasLdrWired, hasNpn: hasNpnWired,
@@ -5748,20 +5840,16 @@
           const lock = phys.lock;
           const bestSt = phys.bestSt;
           const bestDist = phys.bestDist;
-          const lm386Boost = this.activeIcId === 'lm386';
-          tuned = phys.tuned;
-          signal = Math.min(100, Math.round(14 + lock * (lm386Boost ? 86 : 80)));
-          ledGreen = lock;
-          ledRed = tuned ? 0 : 0.25;
-          if (lm386Boost) {
-            const ampChip = this.chipBus ? this.chipBus.getChip('lm386') : null;
-            if (ampChip) {
-              ampChip.setPin(2, 0); ampChip.setPin(3, lock); ampChip.setPin(6, 1);
-              ampChip.step(safeDt);
-              this._icPinLevels.set(ampChip.pins);
-            }
-          }
-          if (bestSt && lock > 0.45) {
+          const ampPowered = phys.iC > 0.01 && Math.abs(phys.vSpk) > 0.05;
+          const lm386Boost = this.activeIcId === 'lm386' && phys.icPowered;
+          tuned = ampPowered ? phys.tuned : 0;
+          signal = ampPowered ? Math.min(100, Math.round(14 + lock * (lm386Boost ? 86 : 80))) : 0;
+          ledGreen = ampPowered ? lock : 0;
+          ledRed = ampPowered ? (tuned ? 0 : 0.25) : 0.08;
+          if (!ampPowered) {
+            stationName = 'NPN Stage Unpowered — Wire Collector 1-10';
+            oscAmp = 0; noiseAmp = 0; scopeVal = 0; freqHz = 0;
+          } else if (bestSt && lock > 0.45) {
             stationName = (lm386Boost ? '[LM386 +20dB] ' : '') + bestSt.name;
             const stepBeat = Math.floor(this._elapsed * 3.2);
             if (bestSt.pattern === 'pips') {
@@ -5807,18 +5895,21 @@
           oscAmp = Math.abs(vSpk) > 0.35 ? 0.78 : 0;
           scopeVal = Math.max(-96, Math.min(96, ((vLed || vSpk) / 9.0) * 86));
         } else if (mode === 'theremin') {
-          // Pitch driven by real solved NPN Base current through CdS LDR!
+          // Pitch & speaker drive gated by REAL solved NPN Collector-Emitter current through Speaker 21-22!
+          const conducting = phys.iC > 0.05 && Math.abs(phys.vSpk) > 0.15;
           const baseDrive = Math.min(1, phys.iBase / 2.6);
           const pitch = Math.round(180 + baseDrive * 1240);
-          stationName = `CdS Light Pitch: ${pitch} Hz (Ib=${(phys.iBase * 1.2).toFixed(1)}mA)`;
-          signal = Math.round(18 + baseDrive * 80);
-          ledGreen = baseDrive;
-          ledRed = 1 - baseDrive;
-          freqHz = pitch;
+          stationName = conducting
+            ? `CdS Light Pitch: ${pitch} Hz (Ic=${(phys.iC * 4).toFixed(1)}mA • Spkr ${phys.vSpk.toFixed(1)}V)`
+            : 'Collector Unpowered — Wire 1-21 & 22-10!';
+          signal = conducting ? Math.round(18 + baseDrive * 80) : 0;
+          ledGreen = conducting ? baseDrive : 0;
+          ledRed = conducting ? (1 - baseDrive) : 0.08;
+          freqHz = conducting ? pitch : 0;
           oscHz = pitch;
-          oscAmp = phys.iBase > 0.02 ? 0.58 : 0;
+          oscAmp = conducting ? 0.58 : 0;
           waveType = 'triangle';
-          scopeVal = 76 * Math.sin(this._elapsed * (10 + baseDrive * 42));
+          scopeVal = conducting ? 76 * Math.sin(this._elapsed * (10 + baseDrive * 42)) : 0;
         } else if (mode === 'ac-rectifier') {
           // Real transient AC + 1N4007 Diode + 100µF Filter Capacitor nodal voltage across Scope Probe 19–20!
           const vProbe = phys.vScope;
@@ -5850,42 +5941,47 @@
             oscHz = acFreq * 2; oscAmp = 0.05; freqHz = acFreq;
           }
         } else if (mode === 'flasher') {
-          const rateHz = 1.2 + dialNorm * 5.0;
-          const sq = Math.sin(this._elapsed * Math.PI * 2 * rateHz) >= 0;
-          const powered = phys.iBase > 0.01 || Math.abs(phys.vLed) > 1.2;
-          stationName = `Astable Flip-Flop (${rateHz.toFixed(1)} Hz • 1kΩ Bias)`;
-          ledRed = powered ? (sq ? 1 : 0.06) : 0;
-          ledGreen = powered ? (sq ? 0.06 : 1) : 0;
-          signal = powered ? (sq ? 86 : 22) : 0;
-          scopeVal = powered ? (sq ? 78 : -78) : 0;
-          oscHz = sq ? 780 : 540;
-          oscAmp = powered ? 0.45 : 0;
+          // Real Backward-Euler 100µF RC Relaxation Oscillator driving Collector LED + Speaker!
+          const flashOn = phys.vLed > 1.9 && Math.abs(phys.vSpk) > 0.2 && phys.iC > 0.05;
+          stationName = phys.rcOsc
+            ? `RC Flasher (${flashOn ? 'PULSE ON' : 'CHARGING'} • Cap ${this._vCap.toFixed(1)}V • Ic=${(phys.iC * 4).toFixed(1)}mA)`
+            : 'Wire 100µF Cap (17-9, 18-2) & Collector Load to Oscillate!';
+          ledGreen = phys.vLed > 1.9 ? Math.min(1, (phys.vLed - 1.9) / 4.1) : 0;
+          ledRed = flashOn ? 0.06 : (phys.hasCap ? Math.min(0.85, Math.max(0.08, this._vCap / 5.8)) : 0.06);
+          signal = flashOn
+            ? Math.min(96, Math.round((Math.abs(phys.vLed) + Math.abs(phys.vSpk)) * 10.5))
+            : Math.round((this._vCap / 9.0) * 35);
+          scopeVal = Math.max(-96, Math.min(96, ((phys.vLed || phys.vSpk) / 9.0) * 88));
+          oscHz = flashOn ? 780 : 540;
+          oscAmp = flashOn ? 0.48 : 0;
           waveType = 'square';
-          freqHz = powered ? Math.round(oscHz) : 0;
+          freqHz = flashOn ? 780 : 0;
         } else if (mode === 'alarm') {
-          // Real NPN transistor conduction gated by Touch Pad [T] base current!
-          const triggered = phys.iBase > 0.05;
+          // Real NPN Collector-Emitter conduction through Speaker (21-22) AND Dual LED (25-26)!
+          const triggered = phys.iC > 0.05 && Math.abs(phys.vSpk) > 0.2 && phys.vLed > 1.8;
           const warble = 640 + 260 * Math.sin(this._elapsed * 18);
           stationName = triggered
-            ? `🚨 TRIGGERED! (Ib=${(phys.iBase * 1.2).toFixed(1)}mA • LED ${phys.vLed.toFixed(1)}V)`
+            ? `🚨 TRIGGERED! (Ic=${(phys.iC * 4).toFixed(1)}mA • Spkr ${phys.vSpk.toFixed(1)}V • LED ${phys.vLed.toFixed(1)}V)`
             : 'Armed — Hold Touch Pad [T]';
-          signal = triggered ? 96 : 8;
+          signal = triggered ? 96 : 6;
           ledRed = triggered ? (0.5 + 0.5 * Math.sin(this._elapsed * 24)) : 0.08;
-          ledGreen = triggered ? (phys.vLed > 1.8 ? 0.55 : 0) : 0.45;
+          ledGreen = phys.vLed > 1.8 ? Math.min(1, (phys.vLed - 1.8) / 4.2) : 0;
           scopeVal = triggered ? 86 * Math.sin(this._elapsed * 52) : 0;
           oscHz = warble;
           oscAmp = triggered ? 0.7 : 0;
           waveType = 'sawtooth';
           freqHz = triggered ? Math.round(warble) : 0;
         } else if (mode === 'ic-555') {
-          const audioPitch = phys.icOutFreq || Math.round(140 + dialNorm * 780);
-          stationName = `NE555 Pin3=${this._out555 ? '+8.2V' : '0.2V'} • Cap=${this._vCap.toFixed(1)}V (${audioPitch} Hz)`;
+          const audioPitch = phys.icOutFreq;
+          stationName = audioPitch > 0
+            ? `NE555 Pin3=${this._out555 ? '+8.2V' : '0.2V'} • Cap=${this._vCap.toFixed(1)}V (${audioPitch} Hz)`
+            : 'NE555 Halted — Tie RST(32-36) & Cap(34-17, 18-2)';
           signal = Math.round((this._vCap / 9.0) * 100);
           scopeVal = this._out555 ? 82 : -76;
           ledGreen = this._out555 ? 1 : 0.06;
           ledRed = this._out555 ? 0.06 : 0.85;
-          oscHz = audioPitch;
-          oscAmp = Math.abs(phys.vSpk) > 0.2 ? 0.52 : 0;
+          oscHz = audioPitch || 440;
+          oscAmp = (audioPitch > 0 && Math.abs(phys.vSpk) > 0.2) ? 0.52 : 0;
           waveType = 'square';
           freqHz = audioPitch;
         } else if (mode === 'ic-logic') {
@@ -5895,7 +5991,7 @@
           stationName = isXor
             ? `74HC86 ADDER: ${phys.icInA}+${phys.icInB} = ${out2}${out1}₂ (SUM=${out1} CRY=${out2})`
             : `74HC00 NAND: A=${phys.icInA} B=${phys.icInB} → Y1=${out1} (AND=${out2})`;
-          ledGreen = phys.vLed > 1.8 ? 1 : (out1 ? 0.9 : 0.06);
+          ledGreen = phys.vLed > 1.8 ? Math.min(1, (phys.vLed - 1.8) / 4.5) : 0;
           ledRed = phys.vLed < -1.8 ? 1 : (out2 ? 1 : 0.06);
           signal = out2 ? 95 : (out1 ? 62 : 10);
           scopeVal = out1 ? 78 : -72;
@@ -5924,8 +6020,8 @@
             : `LM741 DAY OFF (IN+ ${vIn.toFixed(1)}V ≤ Ref ${vRef.toFixed(1)}V)`;
           signal = nightOn ? 94 : 12;
           scopeVal = nightOn ? 82 : -70;
-          ledGreen = phys.vLed > 1.8 ? 1 : (nightOn ? 0.9 : 0.05);
-          ledRed = phys.vLed < -1.8 ? 1 : (nightOn ? 0.05 : 0.45);
+          ledGreen = phys.vLed > 1.8 ? Math.min(1, (phys.vLed - 1.8) / 4.5) : 0;
+          ledRed = phys.vLed < -1.8 ? 1 : (nightOn ? 0.05 : 0.35);
           oscHz = nightOn ? 659.25 : 330;
           oscAmp = nightOn ? 0.36 : 0;
           waveType = 'sine';
