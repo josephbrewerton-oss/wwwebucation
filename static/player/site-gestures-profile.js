@@ -86,20 +86,21 @@
     erase:   { freq: 220, wave: 'sine',     duration: 0.04, gain: 0.15 },
     undo:    { freq: 330, wave: 'sine',     duration: 0.05, gain: 0.15 },
     redo:    { freq: 523, wave: 'sine',     duration: 0.05, gain: 0.15 },
-    success: { freq: 659, wave: 'sine',     duration: 0.09, gain: 0.14 },
-    error:   { freq: 220, wave: 'sawtooth', duration: 0.11, gain: 0.11 }
+    success:  { freq: 659, wave: 'sine',     duration: 0.09, gain: 0.14 },
+    error:    { freq: 220, wave: 'sawtooth', duration: 0.11, gain: 0.11 },
+    boundary: { freq: 155, wave: 'triangle', duration: 0.04, gain: 0.12 }
   };
 
   // Offline / file:// AST fallback for canonical gesture primitives (mirrors (:primitives ...) in player-gestures.ast)
   const DEFAULT_PRIMITIVES_AST = `(:primitives
-    (:primitive :type "clickable"   :actions ("step-slide" "goto-slide" "seek" "remediate" "reset-drop-zones" "timeline-play" "timeline-stop" "timeline-toggle" "timeline-goto" "timeline-next" "timeline-prev" "navigate" "load-cartridge" "toggle-bsl" "toggle-sound" "open-tutor" "set-render-mode" "site-directive" "set-var" "toggle-var" "step-var" "speak-var" "fallback-var" "speak-attr" "tone" "speak") :attrs ("target" "hit-target" "from-attr" "hover-var" "press-var" "leave-val" "hover-tone" "on-val" "off-val" "hold-delay-ms" "repeat-ms" "hold-rate" "timeline" "frame" "frame-label" "play" "loop" "t" "rewind-to" "pieces" "zones" "count-var" "drop-var" "miss-var" "hover-zone-var"))
-    (:primitive :type "holdable"    :actions ("hold-var" "step-var" "timeline-play" "timeline-stop" "timeline-toggle" "timeline-goto" "timeline-next" "timeline-prev" "spawn" "grid-step") :hold-delay-ms 160 :attrs ("target" "hover-var" "press-var" "hit-target" "label" "state-button" "hold-delay-ms" "repeat-ms" "rate" "hold-rate" "timeline" "frame" "frame-label" "play" "loop"))
+    (:primitive :type "clickable"   :actions ("step-slide" "goto-slide" "seek" "remediate" "reset-drop-zones" "timeline-play" "timeline-stop" "timeline-toggle" "timeline-goto" "timeline-next" "timeline-prev" "navigate" "load-cartridge" "toggle-bsl" "toggle-sound" "open-tutor" "set-render-mode" "site-directive" "set-var" "toggle-var" "step-var" "speak-var" "fallback-var" "speak-attr" "tone" "speak") :attrs ("target" "hit-target" "touch-pad" "drag-threshold" "from-attr" "hover-var" "press-var" "leave-val" "hover-tone" "on-val" "off-val" "hold-delay-ms" "repeat-ms" "hold-rate" "timeline" "frame" "frame-label" "play" "loop" "t" "rewind-to" "pieces" "zones" "count-var" "drop-var" "miss-var" "hover-zone-var"))
+    (:primitive :type "holdable"    :actions ("hold-var" "step-var" "timeline-play" "timeline-stop" "timeline-toggle" "timeline-goto" "timeline-next" "timeline-prev" "spawn" "grid-step") :hold-delay-ms 160 :attrs ("target" "hover-var" "press-var" "hit-target" "touch-pad" "label" "state-button" "hold-delay-ms" "repeat-ms" "rate" "hold-rate" "timeline" "frame" "frame-label" "play" "loop"))
     (:primitive :type "hoverable"   :attrs ("target" "var" "hover-var" "press-var" "from-attr" "val" "leave-val" "hover-tone" "tone"))
     (:primitive :type "contextmenu" :attrs ("target" "action" "set-var" "toggle-var" "step-var" "from-attr" "tone"))
-    (:primitive :type "draggable"   :axes ("x" "y" "xy") :modes ("generic" "bind-input") :attrs ("target" "min-x" "max-x" "min-y" "max-y" "step" "invert" "relative" "seek" "tone"))
-    (:primitive :type "rotatable"   :attrs ("target" "cx" "cy" "var"))
-    (:primitive :type "aimable"     :attrs ("target" "cx" "cy" "angle-var" "dist-var" "angle-offset" "min" "max" "target-min" "target-max" "in-zone-var" "sweep-var" "sweep-rate" "stage-aim" "track-hover" "no-transform"))
-    (:primitive :type "drop-zone"   :attrs ("target" "zones" "snap" "snap-radius" "bring-to-front" "lock-on-drop" "match-attr" "return-on-miss" "hover-zone-var" "drop-var" "drop-val" "zone-attr" "count-var" "miss-var" "miss-delta" "drop-tone" "miss-tone"))
+    (:primitive :type "draggable"   :axes ("x" "y" "xy") :modes ("generic" "bind-input") :attrs ("target" "track-target" "min-x" "max-x" "min-y" "max-y" "step" "fine-step" "coarse-step" "invert" "relative" "seek" "tone" "tone-range" "touch-pad" "touch-snag" "drag-threshold" "cancel-rollback" "label" "unit" "announce"))
+    (:primitive :type "rotatable"   :attrs ("target" "cx" "cy" "var" "step" "fine-step" "coarse-step" "tone" "tone-range" "touch-pad" "touch-snag" "cancel-rollback" "label" "unit" "announce"))
+    (:primitive :type "aimable"     :attrs ("target" "cx" "cy" "angle-var" "dist-var" "angle-offset" "min" "max" "target-min" "target-max" "in-zone-var" "sweep-var" "sweep-rate" "stage-aim" "track-hover" "no-transform" "touch-pad" "label"))
+    (:primitive :type "drop-zone"   :attrs ("target" "zones" "snap" "snap-radius" "bring-to-front" "lock-on-drop" "match-attr" "return-on-miss" "hover-zone-var" "drop-var" "drop-val" "zone-attr" "count-var" "miss-var" "miss-delta" "drop-tone" "miss-tone" "touch-pad" "drag-threshold" "cancel-rollback" "label" "announce"))
     (:primitive :type "trackball"   :attrs ("target" "yaw-var" "pitch-var" "pitch-min" "pitch-max") :default-pitch-min -65 :default-pitch-max 65)
     (:primitive :type "key"         :attrs ("code" "key" "action" "delta" "count" "var" "timeline" "frame" "frame-label" "play" "loop" "t" "rewind-to" "route" "preset" "prompt" "set-var" "toggle-var" "step-var" "hold-var" "clear-var" "reset-var" "reset-val" "rate" "hold-rate" "hold-delay-ms" "repeat-ms" "tone" "speak" "speak-var")))`;
 
@@ -2311,6 +2312,14 @@
     if (norm.missDelta === undefined && norm['miss-delta'] !== undefined) norm.missDelta = norm['miss-delta'];
     if (norm.dropTone === undefined && norm['drop-tone'] !== undefined) norm.dropTone = norm['drop-tone'];
     if (norm.missTone === undefined && norm['miss-tone'] !== undefined) norm.missTone = norm['miss-tone'];
+    if (norm.touchPad === undefined && norm['touch-pad'] !== undefined) norm.touchPad = norm['touch-pad'];
+    if (norm.touchSnag === undefined && norm['touch-snag'] !== undefined) norm.touchSnag = norm['touch-snag'];
+    if (norm.dragThreshold === undefined && norm['drag-threshold'] !== undefined) norm.dragThreshold = norm['drag-threshold'];
+    if (norm.toneRange === undefined && norm['tone-range'] !== undefined) norm.toneRange = norm['tone-range'];
+    if (norm.trackTarget === undefined && norm['track-target'] !== undefined) norm.trackTarget = norm['track-target'];
+    if (norm.fineStep === undefined && norm['fine-step'] !== undefined) norm.fineStep = norm['fine-step'];
+    if (norm.coarseStep === undefined && norm['coarse-step'] !== undefined) norm.coarseStep = norm['coarse-step'];
+    if (norm.cancelRollback === undefined && norm['cancel-rollback'] !== undefined) norm.cancelRollback = norm['cancel-rollback'];
 
     // Normalize optional numeric hold/repeat fields (empty skill template strings -> undefined)
     const parseOptNum = (v) => {
@@ -2351,13 +2360,13 @@
       }
       return undefined;
     };
-    for (const nk of ['cx', 'cy', 'min', 'max', 'minX', 'maxX', 'minY', 'maxY', 'pitchMin', 'pitchMax', 'angleOffset', 'targetMin', 'targetMax', 'sweepRate', 'snapRadius', 'missDelta']) {
+    for (const nk of ['cx', 'cy', 'min', 'max', 'minX', 'maxX', 'minY', 'maxY', 'pitchMin', 'pitchMax', 'angleOffset', 'targetMin', 'targetMax', 'sweepRate', 'snapRadius', 'missDelta', 'touchPad', 'dragThreshold', 'fineStep', 'coarseStep']) {
       if (norm[nk] !== undefined && typeof norm[nk] === 'string') {
         const n = parseOptNum(norm[nk]);
         norm[nk] = n !== undefined ? n : undefined;
       }
     }
-    for (const bk of ['stageAim', 'trackHover', 'noTransform', 'snap', 'bringToFront', 'lockOnDrop', 'returnOnMiss']) {
+    for (const bk of ['stageAim', 'trackHover', 'noTransform', 'snap', 'bringToFront', 'lockOnDrop', 'returnOnMiss', 'touchSnag', 'cancelRollback', 'announce']) {
       if (norm[bk] !== undefined && typeof norm[bk] === 'string') {
         const b = parseOptBool(norm[bk]);
         if (b !== undefined) norm[bk] = b;
@@ -2389,7 +2398,9 @@
     context: Object.freeze([]),
     trackball: Object.freeze([]),
     aimable: Object.freeze([]),
-    dropZones: Object.freeze([])
+    dropZones: Object.freeze([]),
+    trackTargets: Object.freeze([]),
+    hasTouchSnag: false
   });
 
   function _tryPrecompileGestureExpr(compileFn, rawExpr) {
@@ -2495,6 +2506,8 @@
     const trackball = [];
     const aimable = [];
     const dropZones = [];
+    const trackTargets = [];
+    let hasTouchSnag = false;
 
     const indexKey = (map, k, g) => {
       let bucket = map.get(k);
@@ -2512,6 +2525,9 @@
 
       // Precompute stable hold ID once per mount (zero string allocations on press/release)
       g._holdId = `${g.type || ''}|${g.code || ''}|${g.key || ''}|${g.target || ''}|${g.holdVar || ''}|${g.val !== undefined ? String(g.val) : ''}|${i}`;
+
+      if (g.touchSnag === true) hasTouchSnag = true;
+      if (g.trackTarget && g.target) trackTargets.push(g);
 
       if (g.type === 'key') {
         if (g.code || g.key) {
@@ -2589,7 +2605,9 @@
       context,
       trackball,
       aimable,
-      dropZones
+      dropZones,
+      trackTargets,
+      hasTouchSnag
     };
     this._gestureCache = nextCache;
     return nextCache;

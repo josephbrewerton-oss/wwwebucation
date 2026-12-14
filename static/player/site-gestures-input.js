@@ -410,6 +410,357 @@
     return false;
   }
 
+  // =========================================================================
+  // Multi-Touch Drag Session Pool, Rollback, Touch-Pad & Parent-Space Helpers
+  // =========================================================================
+
+  function _getActiveDragsMap(host) {
+    if (!host._activeDrags || !(host._activeDrags instanceof Map)) {
+      host._activeDrags = new Map();
+    }
+    return host._activeDrags;
+  }
+
+  function _getPendingTapMap(host) {
+    if (!host._pendingTapOrDrag || !(host._pendingTapOrDrag instanceof Map)) {
+      host._pendingTapOrDrag = new Map();
+    }
+    return host._pendingTapOrDrag;
+  }
+
+  function _resolvePointerId(e) {
+    return (e && e.pointerId !== undefined && e.pointerId !== null) ? e.pointerId : 'mouse';
+  }
+
+  function _resolveSessionKey(map, e) {
+    const pid = _resolvePointerId(e);
+    if (map.has(pid)) return pid;
+    if ((!e || e.pointerId === undefined || e.pointerId === null) && map.size === 1) {
+      return map.keys().next().value;
+    }
+    return pid;
+  }
+
+  function _syncPrimaryDragMirror(host) {
+    const drags = _getActiveDragsMap(host);
+    let primary = null;
+    for (const s of drags.values()) {
+      primary = s;
+    }
+    if (primary) {
+      host.isDragging = true;
+      host.dragTarget = primary.target;
+      host.dragMode = primary.mode;
+      host.dragStart = primary.dragStart;
+      host.targetInitial = primary.targetInitial;
+      host._genericDragCfg = primary.genericCfg || null;
+      host._activeAimState = primary.aimState || null;
+      host._wasPlayingBeforeDrag = Boolean(primary.wasPlayingBeforeDrag);
+      if (primary.trackball) {
+        host.trackballYawVar = primary.trackball.yawVar;
+        host.trackballPitchVar = primary.trackball.pitchVar;
+        host.trackballPitchMin = primary.trackball.pitchMin;
+        host.trackballPitchMax = primary.trackball.pitchMax;
+        host.trackballStartYaw = primary.trackball.startYaw;
+        host.trackballStartPitch = primary.trackball.startPitch;
+        host.trackballStartCamYaw = primary.trackball.startCamYaw;
+        host.trackballStartCamPitch = primary.trackball.startCamPitch;
+      }
+    } else {
+      host.isDragging = false;
+      host.dragTarget = null;
+      host.dragMode = null;
+      host._genericDragCfg = null;
+      host._activeAimState = null;
+      host._wasPlayingBeforeDrag = false;
+    }
+  }
+
+  function _withSessionContext(host, session, fn) {
+    if (!session) return fn();
+    host.isDragging = true;
+    host.dragTarget = session.target;
+    host.dragMode = session.mode;
+    host.dragStart = session.dragStart;
+    host.targetInitial = session.targetInitial;
+    host._genericDragCfg = session.genericCfg || null;
+    host._activeAimState = session.aimState || null;
+    host._wasPlayingBeforeDrag = Boolean(session.wasPlayingBeforeDrag);
+    host._activeDragSession = session;
+    if (session.trackball) {
+      host.trackballYawVar = session.trackball.yawVar;
+      host.trackballPitchVar = session.trackball.pitchVar;
+      host.trackballPitchMin = session.trackball.pitchMin;
+      host.trackballPitchMax = session.trackball.pitchMax;
+      host.trackballStartYaw = session.trackball.startYaw;
+      host.trackballStartPitch = session.trackball.startPitch;
+      host.trackballStartCamYaw = session.trackball.startCamYaw;
+      host.trackballStartCamPitch = session.trackball.startCamPitch;
+    }
+    try {
+      return fn();
+    } finally {
+      session.genericCfg = host._genericDragCfg;
+      session.aimState = host._activeAimState;
+      session.targetInitial = host.targetInitial;
+      session.wasPlayingBeforeDrag = host._wasPlayingBeforeDrag;
+      host._activeDragSession = null;
+      _syncPrimaryDragMirror(host);
+    }
+  }
+
+  function _isTargetDraggedByOtherPointer(host, el, pointerId) {
+    const drags = _getActiveDragsMap(host);
+    if (drags.size === 0 || !el) return false;
+    for (const [pid, session] of drags.entries()) {
+      if (pid !== pointerId && session && session.target === el) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  function _clientToParentSvg(host, target, clientX, clientY) {
+    if (
+      target &&
+      target.parentNode &&
+      host.stageSvg &&
+      target.parentNode !== host.stageSvg &&
+      typeof target.parentNode.getScreenCTM === 'function' &&
+      typeof host.stageSvg.createSVGPoint === 'function' &&
+      typeof host.stageSvg.getScreenCTM === 'function'
+    ) {
+      try {
+        const parentCtm = target.parentNode.getScreenCTM();
+        const stageCtm = host.stageSvg.getScreenCTM();
+        if (
+          parentCtm &&
+          stageCtm &&
+          (Math.abs(parentCtm.a - stageCtm.a) > 1e-4 ||
+            Math.abs(parentCtm.b - stageCtm.b) > 1e-4 ||
+            Math.abs(parentCtm.c - stageCtm.c) > 1e-4 ||
+            Math.abs(parentCtm.d - stageCtm.d) > 1e-4 ||
+            Math.abs(parentCtm.e - stageCtm.e) > 1e-4 ||
+            Math.abs(parentCtm.f - stageCtm.f) > 1e-4)
+        ) {
+          const pt = host.stageSvg.createSVGPoint();
+          pt.x = clientX;
+          pt.y = clientY;
+          const localPt = pt.matrixTransform(parentCtm.inverse());
+          if (Number.isFinite(localPt.x) && Number.isFinite(localPt.y)) {
+            return { x: localPt.x, y: localPt.y };
+          }
+        }
+      } catch (_) {}
+    }
+    return host.screenToSvg(clientX, clientY);
+  }
+
+  function _getControlLabel(el, fallbackVar) {
+    if (el && typeof el.getAttribute === 'function') {
+      const lbl = el.getAttribute('aria-label') ||
+        el.getAttribute('data-label') ||
+        el.getAttribute('data-title') ||
+        el.getAttribute('data-pedagogical');
+      if (lbl && String(lbl).trim()) return String(lbl).trim();
+    }
+    if (fallbackVar) return String(fallbackVar).replace(/[-_]+/g, ' ');
+    if (el && el.id) return String(el.id).replace(/[-_]+/g, ' ');
+    return 'Control';
+  }
+
+  function _captureRollbackSnapshot(host, target, varNames) {
+    const varsSnap = {};
+    if (host.engine && host.engine.vars && Array.isArray(varNames)) {
+      for (let i = 0; i < varNames.length; i++) {
+        const vn = varNames[i];
+        if (vn && Object.prototype.hasOwnProperty.call(host.engine.vars, vn)) {
+          varsSnap[vn] = host.engine.vars[vn];
+        }
+      }
+    }
+    return {
+      transform: target && typeof target.getAttribute === 'function' ? (target.getAttribute('transform') || '') : '',
+      vars: varsSnap,
+      progress: host.engine && typeof host.engine.progress === 'number' ? host.engine.progress : null,
+      hadAriaVal: target && typeof target.getAttribute === 'function' ? target.getAttribute('aria-valuenow') : null
+    };
+  }
+
+  function _restoreRollbackSnapshot(host, target, snap, isSeek) {
+    if (!snap) return;
+    if (target && typeof target.setAttribute === 'function') {
+      if (snap.transform) target.setAttribute('transform', snap.transform);
+      else if (typeof target.removeAttribute === 'function') target.removeAttribute('transform');
+      if (snap.hadAriaVal !== null && snap.hadAriaVal !== undefined) {
+        target.setAttribute('aria-valuenow', snap.hadAriaVal);
+      }
+    }
+    if (snap.vars && host.engine) {
+      const keys = Object.keys(snap.vars);
+      for (let i = 0; i < keys.length; i++) {
+        host._writeEngineVar(keys[i], snap.vars[keys[i]]);
+      }
+    }
+    if (isSeek && typeof snap.progress === 'number' && host.engine && typeof host.engine.seek === 'function') {
+      host.engine.seek(snap.progress);
+    } else if (host.engine && typeof host.engine.applyBindings === 'function') {
+      host.engine.applyBindings(host.engine.progress || 0, 0, false);
+    }
+  }
+
+  function _resetCursorAfterDrag(target, mode, cfg, stageSvg) {
+    if (!target || !target.style || target === stageSvg) return;
+    if (mode === 'generic') {
+      const axis = (cfg && cfg.axis) || (typeof target.getAttribute === 'function' ? target.getAttribute('data-gesture-axis') : '') || 'xy';
+      target.style.cursor = axis === 'y' ? 'ns-resize' : (axis === 'x' ? 'ew-resize' : 'grab');
+    } else if (mode === 'aim') {
+      target.style.cursor = 'crosshair';
+    } else {
+      target.style.cursor = 'grab';
+    }
+  }
+
+  function _rollbackDragSession(host, pointerId, session) {
+    if (!session) return false;
+    const cfg = session.genericCfg;
+    if (cfg && cfg.lastHoveredZoneEl && cfg.lastHoveredZoneEl.classList) {
+      cfg.lastHoveredZoneEl.classList.remove('ast-drop-zone-active');
+      cfg.lastHoveredZoneEl = null;
+    }
+    if (cfg && cfg.dropZoneSpec && cfg.dropZoneSpec.hoverZoneVar) {
+      host._writeEngineVar(cfg.dropZoneSpec.hoverZoneVar, 0);
+    }
+    _restoreRollbackSnapshot(host, session.target, session.rollbackSnap, Boolean(cfg && cfg.isSeek));
+    _resetCursorAfterDrag(session.target, session.mode, cfg, host.stageSvg);
+    if (session.mode === 'aim' && session.aimState && session.aimState.gesture && session.aimState.gesture.holdVar) {
+      const rel = session.aimState.gesture.releaseVal !== undefined ? session.aimState.gesture.releaseVal : 0;
+      host._writeEngineVar(session.aimState.gesture.holdVar, rel);
+    }
+    if (host.engine && !host.engine.isPlaying && session.wasPlayingBeforeDrag && typeof host.engine.play === 'function') {
+      host.engine.play();
+    }
+    if (pointerId !== 'mouse' && pointerId !== undefined && host.stageSvg && typeof host.stageSvg.releasePointerCapture === 'function') {
+      try { host.stageSvg.releasePointerCapture(pointerId); } catch {}
+    }
+    return true;
+  }
+
+  /**
+   * Cancels and rolls back either a specific pointer's drag, an active keyboard grab, or all active drags.
+   */
+  function cancelActiveDrag(pointerId = null) {
+    let cancelled = false;
+    if (pointerId === null && this._activeKeyboardGrab) {
+      const grab = this._activeKeyboardGrab;
+      this._activeKeyboardGrab = null;
+      if (grab.cfg && grab.cfg.lastHoveredZoneEl && grab.cfg.lastHoveredZoneEl.classList) {
+        grab.cfg.lastHoveredZoneEl.classList.remove('ast-drop-zone-active');
+        grab.cfg.lastHoveredZoneEl = null;
+      }
+      if (grab.cfg && grab.cfg.dropZoneSpec && grab.cfg.dropZoneSpec.hoverZoneVar) {
+        this._writeEngineVar(grab.cfg.dropZoneSpec.hoverZoneVar, 0);
+      }
+      _restoreRollbackSnapshot(this, grab.target, grab.rollbackSnap, Boolean(grab.cfg && grab.cfg.isSeek));
+      if (grab.target && typeof grab.target.setAttribute === 'function') {
+        grab.target.setAttribute('aria-grabbed', 'false');
+      }
+      if (grab.target && grab.target.classList) {
+        grab.target.classList.remove('ast-keyboard-grabbed');
+      }
+      this._playNamedTone('undo');
+      if (typeof this.announceLive === 'function') {
+        this.announceLive(`${_getControlLabel(grab.target)} cancelled`, { immediate: true });
+      }
+      cancelled = true;
+    }
+
+    const drags = _getActiveDragsMap(this);
+    const pending = _getPendingTapMap(this);
+    if (pointerId !== null && pointerId !== undefined) {
+      if (pending.has(pointerId)) {
+        pending.delete(pointerId);
+        cancelled = true;
+      }
+      if (drags.has(pointerId)) {
+        const session = drags.get(pointerId);
+        drags.delete(pointerId);
+        _rollbackDragSession(this, pointerId, session);
+        cancelled = true;
+      }
+    } else {
+      if (pending.size > 0) {
+        pending.clear();
+        cancelled = true;
+      }
+      if (drags.size > 0) {
+        const entries = Array.from(drags.entries());
+        drags.clear();
+        for (let i = 0; i < entries.length; i++) {
+          _rollbackDragSession(this, entries[i][0], entries[i][1]);
+        }
+        cancelled = true;
+      }
+    }
+
+    if (cancelled) {
+      _syncPrimaryDragMirror(this);
+      this._playNamedTone('undo');
+      if (typeof this.announceLive === 'function') {
+        this.announceLive('Cancelled', { immediate: true });
+      }
+    }
+    return cancelled;
+  }
+
+  function _findTouchPaddedTarget(host, svgPt, options = {}) {
+    if (!host || !host.stageSvg || !svgPt || typeof host.stageSvg.querySelectorAll !== 'function') return null;
+    const selector = options.onlySnag
+      ? '[data-touch-snag="true"]'
+      : '[data-draggable], [data-bind-input], [data-declarative-clickable], [data-declarative-holdable]';
+    let candidates;
+    try {
+      candidates = host.stageSvg.querySelectorAll(selector);
+    } catch (_) {
+      return null;
+    }
+    if (!candidates || candidates.length === 0) return null;
+
+    const defaultPad = typeof options.defaultPad === 'number' ? options.defaultPad : 14;
+    let bestEl = null;
+    let bestDist = Infinity;
+
+    for (let i = 0; i < candidates.length; i++) {
+      const el = candidates[i];
+      if (!el || el === host.stageSvg || _isNodeBlocked(host.stageSvg, el)) continue;
+      if (typeof el.getAttribute === 'function' && el.getAttribute('data-ast-locked') === '1') continue;
+      if (options.pointerId !== undefined && _isTargetDraggedByOtherPointer(host, el, options.pointerId)) continue;
+
+      const rawPad = typeof el.getAttribute === 'function' ? el.getAttribute('data-touch-pad') : null;
+      const pad = (rawPad !== null && rawPad !== '') ? parseFloat(rawPad) : defaultPad;
+      if (!Number.isFinite(pad) || pad <= 0) continue;
+
+      const box = _getElementSvgBoxCenter(el);
+      if (!box) continue;
+      if (
+        svgPt.x >= (box.x - pad) &&
+        svgPt.x <= (box.x + box.width + pad) &&
+        svgPt.y >= (box.y - pad) &&
+        svgPt.y <= (box.y + box.height + pad)
+      ) {
+        const clampedX = Math.max(box.x, Math.min(box.x + box.width, svgPt.x));
+        const clampedY = Math.max(box.y, Math.min(box.y + box.height, svgPt.y));
+        const edgeDist = Math.hypot(svgPt.x - clampedX, svgPt.y - clampedY);
+        const score = edgeDist * 1000 + Math.hypot(svgPt.x - box.cx, svgPt.y - box.cy);
+        if (score < bestDist) {
+          bestDist = score;
+          bestEl = el;
+        }
+      }
+    }
+    return bestEl;
+  }
+
   function handleKeyDown(e) {
     if (_isEditableEventTarget(e && e.target)) {
       return;
@@ -419,6 +770,15 @@
     if (this._handleCheckpointModalKeys(e)) {
       if (typeof e.stopImmediatePropagation === 'function') e.stopImmediatePropagation();
       return;
+    }
+
+    // Priority 1.1: Escape cancels active pointer drag or keyboard GrabDrag interaction cleanly
+    if ((e.code === 'Escape' || e.key === 'Escape') && (this._activeKeyboardGrab || _getActiveDragsMap(this).size > 0 || _getPendingTapMap(this).size > 0)) {
+      if (this.cancelActiveDrag(null)) {
+        if (typeof e.preventDefault === 'function') e.preventDefault();
+        if (typeof e.stopImmediatePropagation === 'function') e.stopImmediatePropagation();
+        return;
+      }
     }
 
     // Do not intercept browser/studio modifier combos (Ctrl+Z, Cmd+R, Ctrl+I, etc.)
@@ -597,6 +957,28 @@
       }
     }
 
+    // Priority 2.6: Keyboard Dragging, Slider Control & GrabDragInteraction on Focused SVG Draggables
+    if (this._isControlEnabled('scrub')) {
+      const docActive = (typeof document !== 'undefined' && document.activeElement) ? document.activeElement : null;
+      const bodyEl = typeof document !== 'undefined' ? document.body : null;
+      const docEl = typeof document !== 'undefined' ? document.documentElement : null;
+      let focusedDragEl = (docActive && docActive !== this.stageSvg && docActive !== bodyEl && docActive !== docEl)
+        ? docActive
+        : null;
+      if (!focusedDragEl && e && e.target && e.target !== this.stageSvg && e.target !== bodyEl && e.target !== docEl) {
+        focusedDragEl = e.target;
+      }
+      if (!focusedDragEl && this._activeKeyboardGrab && this._activeKeyboardGrab.target) {
+        focusedDragEl = this._activeKeyboardGrab.target;
+      }
+      const inStage = Boolean(focusedDragEl && (!this.stageSvg || _isDescendantOf(this.stageSvg, focusedDragEl)));
+      if (inStage && _handleFocusedDraggableKey(this, focusedDragEl, e, scene)) {
+        if (typeof e.preventDefault === 'function') e.preventDefault();
+        if (typeof e.stopImmediatePropagation === 'function') e.stopImmediatePropagation();
+        return;
+      }
+    }
+
     // Priority 3: Universal Keys from player-gestures.ast (gated by active :controls switches & :player-keys)
     if (!this._isControlEnabled('player-keys')) {
       return;
@@ -692,6 +1074,11 @@
   function handleWindowBlur() {
     _clearActiveHoverVars.call(this, false);
     _clearActivePressVars.call(this, false);
+    if (this._activeKeyboardGrab) {
+      this.cancelActiveDrag(null);
+    }
+    const pending = _getPendingTapMap(this);
+    if (pending.size > 0) pending.clear();
     this._releaseAllHeldInputs(true);
     if (this.engine && typeof this.engine.clearKeyBindingsState === 'function') {
       this.engine.clearKeyBindingsState();
@@ -977,6 +1364,8 @@
           customSkill.enhance.call(this, el, g, scene, this);
         } else if (g.type === 'clickable' || g.type === 'holdable' || g.type === 'hoverable') {
           el.style.cursor = 'pointer';
+          if (g.touchPad !== undefined) el.setAttribute('data-touch-pad', String(g.touchPad));
+          if (g.dragThreshold !== undefined) el.setAttribute('data-drag-threshold', String(g.dragThreshold));
           if (g.type === 'hoverable' || g.hoverVar) {
             el.setAttribute('data-declarative-hoverable', 'true');
           }
@@ -1026,31 +1415,110 @@
           if (g.cx !== undefined) el.setAttribute('data-gesture-cx', String(g.cx));
           if (g.cy !== undefined) el.setAttribute('data-gesture-cy', String(g.cy));
           if (g.angleVar || g.var) el.setAttribute('data-gesture-var', String(g.angleVar || g.var));
+          if (g.touchPad !== undefined) el.setAttribute('data-touch-pad', String(g.touchPad));
+          if (el !== this.stageSvg && scrubAllowed) {
+            if (typeof el.hasAttribute !== 'function' || !el.hasAttribute('tabindex')) el.setAttribute('tabindex', '0');
+            if (typeof el.hasAttribute !== 'function' || !el.hasAttribute('aria-label')) {
+              el.setAttribute('aria-label', g.label || _getControlLabel(el, g.angleVar || g.var));
+            }
+          }
         } else if (g.type === 'rotatable' || g.type === 'rotate' || g.action === 'rotate' || g.axis === 'rotate' || g.axis === 'angular') {
           el.style.cursor = scrubAllowed ? 'grab' : 'default';
           el.setAttribute('data-draggable', 'rotate');
           el.setAttribute('data-gesture-cx', String(g.cx !== undefined ? g.cx : 400));
           el.setAttribute('data-gesture-cy', String(g.cy !== undefined ? g.cy : 240));
           if (g.var) el.setAttribute('data-gesture-var', g.var);
+          if (typeof g.step === 'number') el.setAttribute('data-gesture-step', String(g.step));
+          if (typeof g.fineStep === 'number') el.setAttribute('data-fine-step', String(g.fineStep));
+          if (typeof g.coarseStep === 'number') el.setAttribute('data-coarse-step', String(g.coarseStep));
+          if (g.tone) el.setAttribute('data-gesture-tone', String(g.tone));
+          if (g.toneRange) el.setAttribute('data-gesture-tone-range', String(g.toneRange));
+          if (g.touchPad !== undefined) el.setAttribute('data-touch-pad', String(g.touchPad));
+          if (g.touchSnag === true) el.setAttribute('data-touch-snag', 'true');
+          if (g.cancelRollback === true) el.setAttribute('data-cancel-rollback', 'true');
+          if (g.unit) el.setAttribute('data-unit', String(g.unit));
+          if (g.announce !== undefined) el.setAttribute('data-announce', g.announce ? 'true' : 'false');
+          if (el !== this.stageSvg && scrubAllowed) {
+            if (typeof el.hasAttribute !== 'function' || !el.hasAttribute('tabindex')) el.setAttribute('tabindex', '0');
+            if (typeof el.hasAttribute !== 'function' || !el.hasAttribute('role')) el.setAttribute('role', 'slider');
+            if (typeof el.hasAttribute !== 'function' || !el.hasAttribute('aria-valuemin')) el.setAttribute('aria-valuemin', '0');
+            if (typeof el.hasAttribute !== 'function' || !el.hasAttribute('aria-valuemax')) el.setAttribute('aria-valuemax', '360');
+            if (g.var && this.engine && this.engine.vars && typeof this.engine.vars[g.var] === 'number') {
+              el.setAttribute('aria-valuenow', String(this.engine.vars[g.var]));
+            }
+            if (typeof el.hasAttribute !== 'function' || !el.hasAttribute('aria-label')) {
+              el.setAttribute('aria-label', g.label || _getControlLabel(el, g.var));
+            }
+          }
         } else {
-          el.style.cursor = !scrubAllowed ? 'default' : (g.axis === 'y' ? 'ns-resize' : (g.axis === 'x' ? 'ew-resize' : 'grab'));
+          const axis = g.axis || 'xy';
+          el.style.cursor = !scrubAllowed ? 'default' : (axis === 'y' ? 'ns-resize' : (axis === 'x' ? 'ew-resize' : 'grab'));
           el.setAttribute('data-draggable', 'generic');
-          el.setAttribute('data-gesture-axis', g.axis || 'xy');
+          el.setAttribute('data-gesture-axis', axis);
           if (g.minX !== undefined) el.setAttribute('data-gesture-min-x', String(g.minX));
           if (g.maxX !== undefined) el.setAttribute('data-gesture-max-x', String(g.maxX));
           if (g.minY !== undefined) el.setAttribute('data-gesture-min-y', String(g.minY));
           if (g.maxY !== undefined) el.setAttribute('data-gesture-max-y', String(g.maxY));
           if (typeof g.step === 'number') el.setAttribute('data-gesture-step', String(g.step));
+          if (typeof g.fineStep === 'number') el.setAttribute('data-fine-step', String(g.fineStep));
+          if (typeof g.coarseStep === 'number') el.setAttribute('data-coarse-step', String(g.coarseStep));
           if (g.invert === true) el.setAttribute('data-gesture-invert', 'true');
           if (g.relative === true) el.setAttribute('data-gesture-relative', 'true');
           if (g.seek === true) el.setAttribute('data-gesture-seek', 'true');
           if (g.tone) el.setAttribute('data-gesture-tone', String(g.tone));
+          if (g.toneRange) el.setAttribute('data-gesture-tone-range', String(g.toneRange));
+          if (g.touchPad !== undefined) el.setAttribute('data-touch-pad', String(g.touchPad));
+          if (g.touchSnag === true) el.setAttribute('data-touch-snag', 'true');
+          if (g.dragThreshold !== undefined) el.setAttribute('data-drag-threshold', String(g.dragThreshold));
+          if (g.cancelRollback === true) el.setAttribute('data-cancel-rollback', 'true');
+          if (g.unit) el.setAttribute('data-unit', String(g.unit));
+          if (g.announce !== undefined) el.setAttribute('data-announce', g.announce ? 'true' : 'false');
           if (g.var) el.setAttribute('data-gesture-var', g.var);
           if (g.varX) el.setAttribute('data-gesture-var-x', g.varX);
           if (g.varY) el.setAttribute('data-gesture-var-y', g.varY);
           if (g.zones || g.dropZone) el.setAttribute('data-drop-zone', String(g.zones || g.dropZone));
+          if (el !== this.stageSvg && scrubAllowed) {
+            if (typeof el.hasAttribute !== 'function' || !el.hasAttribute('tabindex')) el.setAttribute('tabindex', '0');
+            if (typeof el.hasAttribute !== 'function' || !el.hasAttribute('aria-label')) {
+              el.setAttribute('aria-label', g.label || _getControlLabel(el, g.var || g.varX || g.varY));
+            }
+            if ((axis === 'x' || axis === 'y') && !(g.zones || g.dropZone)) {
+              const cfgPreview = _buildGenericDragCfg(this, el);
+              if (typeof el.hasAttribute !== 'function' || !el.hasAttribute('role')) el.setAttribute('role', 'slider');
+              el.setAttribute('aria-orientation', axis === 'y' ? 'vertical' : 'horizontal');
+              el.setAttribute('aria-valuemin', String(cfgPreview.varName ? cfgPreview.vMin : (axis === 'y' ? cfgPreview.minY : cfgPreview.minX)));
+              el.setAttribute('aria-valuemax', String(cfgPreview.varName ? cfgPreview.vMax : (axis === 'y' ? cfgPreview.maxY : cfgPreview.maxX)));
+              if (cfgPreview.varName && this.engine && this.engine.vars && typeof this.engine.vars[cfgPreview.varName] === 'number') {
+                el.setAttribute('aria-valuenow', String(this.engine.vars[cfgPreview.varName]));
+              }
+            } else {
+              if (typeof el.hasAttribute !== 'function' || !el.hasAttribute('aria-roledescription')) {
+                el.setAttribute('aria-roledescription', 'movable object');
+              }
+              if (typeof el.hasAttribute !== 'function' || !el.hasAttribute('aria-grabbed')) {
+                el.setAttribute('aria-grabbed', 'false');
+              }
+            }
+          }
         }
       });
+
+      // Click-on-track slider rail enhancement (:track-target)
+      if (g.trackTarget && g.target && scrubAllowed && typeof this.stageSvg.querySelectorAll === 'function') {
+        try {
+          this.stageSvg.querySelectorAll(g.trackTarget).forEach(trackNode => {
+            if (!trackNode || trackNode === this.stageSvg || _isNodeBlocked(this.stageSvg, trackNode)) return;
+            if (typeof trackNode.setAttribute === 'function') {
+              trackNode.setAttribute('data-track-for', String(g.target));
+            }
+            if (trackNode.style) {
+              if (!_preserveAllPointerEvents(trackNode)) trackNode.style.pointerEvents = 'auto';
+              trackNode.style.cursor = 'pointer';
+              trackNode.style.touchAction = 'none';
+            }
+          });
+        } catch (_) {}
+      }
 
       // Invisible hit-test regions (opacity="0" with pointer-events="all")
       if (g.hitTarget && typeof this.stageSvg.querySelectorAll === 'function') {
@@ -1074,6 +1542,274 @@
         } catch (_) {}
       }
     });
+
+    // Enhance legacy [data-bind-input] slider handles with WCAG slider keyboard attributes
+    if (scrubAllowed && typeof this.stageSvg.querySelectorAll === 'function') {
+      try {
+        this.stageSvg.querySelectorAll('[data-bind-input]').forEach(el => {
+          if (!el || el === this.stageSvg || _isNodeBlocked(this.stageSvg, el)) return;
+          if (typeof el.hasAttribute !== 'function' || !el.hasAttribute('tabindex')) el.setAttribute('tabindex', '0');
+          if (typeof el.hasAttribute !== 'function' || !el.hasAttribute('role')) el.setAttribute('role', 'slider');
+          const b = this.engine && Array.isArray(this.engine.activeBindInputs)
+            ? this.engine.activeBindInputs.find(item => item.node === el || item.target === '#' + el.id || (el.id && item.target === el.id))
+            : null;
+          if (b) {
+            if (typeof b.min === 'number') el.setAttribute('aria-valuemin', String(b.min));
+            if (typeof b.max === 'number') el.setAttribute('aria-valuemax', String(b.max));
+            if (b.var && this.engine.vars && typeof this.engine.vars[b.var] === 'number') {
+              el.setAttribute('aria-valuenow', String(this.engine.vars[b.var]));
+            }
+            el.setAttribute('aria-orientation', b.axis === 'y' ? 'vertical' : 'horizontal');
+            if (typeof el.hasAttribute !== 'function' || !el.hasAttribute('aria-label')) {
+              el.setAttribute('aria-label', _getControlLabel(el, b.var));
+            }
+          }
+        });
+      } catch (_) {}
+    }
+  }
+
+  function _executeClickableBatch(host, matchedPointerGestures, matchedEls, e, svgPt, scene, pedNode, needsHoldLoop, fromPointerUp = false) {
+    let hasCustomTone = false;
+    for (let i = 0; i < matchedPointerGestures.length; i++) {
+      const g = matchedPointerGestures[i];
+      if (g.tone || g.toneExpr) hasCustomTone = true;
+    }
+    const isTouchPointer = e && e.pointerType === 'touch';
+    // On Android Chrome / PWAs, touch pointerdown does NOT grant transient user activation
+    // (Chromium grants activation on pointerup/touchend/click). Defer audio & TTS for touch
+    // taps until pointerup/touchend while applying visual/var updates immediately, and avoid
+    // e.preventDefault() on pure non-holdable touch taps (touch-action: none already prevents scroll).
+    if ((!isTouchPointer || needsHoldLoop) && e && typeof e.preventDefault === 'function') {
+      e.preventDefault();
+    }
+    host._ensureInteractiveSimPlaying();
+
+    const deferTouchAudio = isTouchPointer && !needsHoldLoop && !fromPointerUp;
+    const pendingAudio = deferTouchAudio ? [] : null;
+    const prevPtrEv = host._lastPointerEvent;
+    const prevPtrSvg = host._lastPointerSvgPt;
+    host._lastPointerEvent = e;
+    host._lastPointerSvgPt = svgPt;
+    try {
+      for (let i = 0; i < matchedPointerGestures.length; i++) {
+        const g = matchedPointerGestures[i];
+        if (g.pressVar && host.engine && host.engine.vars) {
+          if (!host._activePressVars) host._activePressVars = new Map();
+          host._activePressVars.set(g.pressVar, 0);
+          host._writeEngineVar(g.pressVar, 1);
+        }
+        host._applyGesturePress(g, matchedEls[i], scene, pendingAudio);
+        _syncStateButtonAria(host, g, matchedEls[i]);
+      }
+    } finally {
+      host._lastPointerEvent = prevPtrEv;
+      host._lastPointerSvgPt = prevPtrSvg;
+    }
+
+    if (needsHoldLoop) {
+      const pointerId = _resolvePointerId(e);
+      const now = typeof performance !== 'undefined' ? performance.now() : Date.now();
+      host._heldPointerEntries.set(pointerId, _createHeldEntry(matchedPointerGestures, matchedEls, now));
+      if (e && e.pointerId !== undefined && host.stageSvg && typeof host.stageSvg.setPointerCapture === 'function') {
+        try { host.stageSvg.setPointerCapture(e.pointerId); } catch {}
+      }
+      host._ensureHoldLoop();
+    }
+
+    if (host.engine) {
+      if (typeof host.engine.applyBindings === 'function') {
+        host.engine.applyBindings(host.engine.progress || 0);
+      } else if (typeof host.engine.render === 'function') {
+        host.engine.render();
+      }
+    }
+    if (!hasCustomTone) {
+      if (pendingAudio) {
+        pendingAudio.push({ namedTone: 'click' });
+      } else {
+        host._playNamedTone('click');
+      }
+    }
+    if (pendingAudio && pendingAudio.length > 0) {
+      const pointerId = (e && e.pointerId !== undefined) ? e.pointerId : 'touch';
+      host._pendingTouchAudio.set(pointerId, pendingAudio);
+    }
+    if (pedNode) {
+      host.showXRayPopup(pedNode.getAttribute('data-pedagogical'), svgPt.x, svgPt.y, pedNode);
+    }
+    host.createTouchRipple(svgPt.x, svgPt.y);
+  }
+
+  function _beginDragOnTarget(host, target, e, svgPt, cache, pedNode, opts = {}) {
+    if (!target) return null;
+    if (target.getAttribute('data-ast-locked') === '1' || (target.closest && target.closest('[data-ast-locked="1"]'))) {
+      return null;
+    }
+    const pointerId = _resolvePointerId(e);
+    if (_isTargetDraggedByOtherPointer(host, target, pointerId)) {
+      return null;
+    }
+    if (e && typeof e.preventDefault === 'function') e.preventDefault();
+    if (e && e.pointerId !== undefined && host.stageSvg && typeof host.stageSvg.setPointerCapture === 'function') {
+      try { host.stageSvg.setPointerCapture(e.pointerId); } catch {}
+    }
+
+    const drags = _getActiveDragsMap(host);
+    const localPt = (e && typeof e.clientX === 'number' && typeof e.clientY === 'number')
+      ? _clientToParentSvg(host, target, e.clientX, e.clientY)
+      : svgPt;
+    const session = {
+      pointerId,
+      target,
+      mode: null,
+      dragStart: { x: localPt.x, y: localPt.y },
+      targetInitial: { x: 0, y: 0 },
+      genericCfg: null,
+      aimState: null,
+      trackball: null,
+      wasPlayingBeforeDrag: false,
+      rollbackSnap: null,
+      cancelRollback: typeof target.getAttribute === 'function' && target.getAttribute('data-cancel-rollback') === 'true',
+      grabOffsetX: 0,
+      grabOffsetY: 0,
+      lastWasBoundary: false
+    };
+
+    if (
+      target.hasAttribute('data-bind-input') ||
+      (host.engine && host.engine.activeBindInputs && host.engine.activeBindInputs.some(b => b.node === target || b.target === '#' + target.id || (target.id && b.target === target.id)))
+    ) {
+      session.mode = 'bind-input';
+      const binding = host.engine && host.engine.activeBindInputs
+        ? host.engine.activeBindInputs.find(b => b.node === target || b.target === '#' + target.id || (target.id && b.target === target.id))
+        : null;
+      session.rollbackSnap = _captureRollbackSnapshot(host, target, binding && binding.var ? [binding.var] : []);
+      if (binding && !opts.fromTrack) {
+        const tr = target.getAttribute('transform') || '';
+        const trM = /translate\(\s*([\d.-]+)(?:[\s,]+([\d.-]+))?\s*\)/i.exec(tr);
+        if (trM) {
+          const curTx = parseFloat(trM[1]) || 0;
+          const curTy = trM[2] ? (parseFloat(trM[2]) || 0) : 0;
+          if ((binding.axis || 'x') === 'y') session.grabOffsetY = localPt.y - curTy;
+          else if ((binding.axis || 'x') === 'x') session.grabOffsetX = localPt.x - curTx;
+        }
+      }
+      if (target.style) target.style.cursor = 'grabbing';
+      host._playNamedTone('grab');
+    } else if (target.getAttribute('data-draggable') === 'generic' || (target.closest && target.closest('[data-draggable="generic"]'))) {
+      const genTarget = target.getAttribute('data-draggable') === 'generic' ? target : target.closest('[data-draggable="generic"]');
+      session.target = genTarget;
+      session.mode = 'generic';
+      if (genTarget.style) genTarget.style.cursor = 'grabbing';
+      const isContinuousScene = Boolean(host.engine && (host.engine.isContinuousSim || (host.engine.scene && (host.engine.scene.continuous || host.engine.scene.isContinuous || host.engine.scene.type === 'Sim'))));
+      if (host.engine && !isContinuousScene && host.engine.isPlaying) {
+        session.wasPlayingBeforeDrag = true;
+        host.engine.pause();
+      }
+      let initX = 0;
+      let initY = 0;
+      const tr = genTarget.getAttribute('transform') || '';
+      const trM = /translate\(\s*([\d.-]+)(?:[\s,]+([\d.-]+))?\s*\)/i.exec(tr);
+      const initTx = trM ? parseFloat(trM[1]) : 0;
+      const initTy = (trM && trM[2]) ? parseFloat(trM[2]) : 0;
+      try {
+        const bbox = genTarget.getBBox();
+        initX = bbox.x;
+        initY = bbox.y;
+      } catch {
+        initX = parseFloat(genTarget.getAttribute('x') || genTarget.getAttribute('cx') || '0');
+        initY = parseFloat(genTarget.getAttribute('y') || genTarget.getAttribute('cy') || '0');
+      }
+      const gVarName = genTarget.getAttribute('data-gesture-var');
+      const initVarVal = (gVarName && host.engine && host.engine.vars && typeof host.engine.vars[gVarName] === 'number')
+        ? host.engine.vars[gVarName]
+        : undefined;
+      if (typeof genTarget.hasAttribute === 'function' && !genTarget.hasAttribute('data-ast-init-transform')) {
+        genTarget.setAttribute('data-ast-init-transform', tr);
+      }
+      session.targetInitial = {
+        transform: tr,
+        initTx,
+        initTy,
+        x: initX,
+        y: initY,
+        initVarVal
+      };
+      session.genericCfg = _buildGenericDragCfg(host, genTarget);
+      if (session.genericCfg && session.genericCfg.dropZoneSpec) {
+        session.cancelRollback = true;
+      }
+      session.rollbackSnap = _captureRollbackSnapshot(host, genTarget, [
+        session.genericCfg.varName,
+        session.genericCfg.varX,
+        session.genericCfg.varY
+      ]);
+      if (
+        session.genericCfg &&
+        session.genericCfg.dropZoneSpec &&
+        session.genericCfg.dropZoneSpec.bringToFront === true &&
+        genTarget.parentNode &&
+        typeof genTarget.parentNode.appendChild === 'function' &&
+        genTarget.parentNode.lastChild !== genTarget
+      ) {
+        genTarget.parentNode.appendChild(genTarget);
+      }
+      // Track-click jump: immediately align thumb to clicked point along slider axis
+      if (opts.fromTrack && !session.genericCfg.isRelative) {
+        const cfg = session.genericCfg;
+        const useAbsX = cfg.hasBoundsX && initTx === 0 && cfg.minX >= 0 && initX >= cfg.minX - 20;
+        const useAbsY = cfg.hasBoundsY && initTy === 0 && cfg.minY >= 0 && initY >= cfg.minY - 20;
+        session.dragStart = {
+          x: cfg.axis !== 'y' && cfg.hasBoundsX ? (useAbsX ? initX : initTx) : localPt.x,
+          y: cfg.axis !== 'x' && cfg.hasBoundsY ? (useAbsY ? initY : initTy) : localPt.y
+        };
+      }
+      host._playNamedTone('grab');
+    } else if (target.getAttribute('data-draggable') === 'aim' || (target.closest && target.closest('[data-draggable="aim"]'))) {
+      const aimTarget = target.getAttribute('data-draggable') === 'aim' ? target : target.closest('[data-draggable="aim"]');
+      const aimGesture = _findAimGestureForEl(host, aimTarget, cache);
+      session.target = aimTarget;
+      session.mode = 'aim';
+      session.rollbackSnap = _captureRollbackSnapshot(host, aimTarget, [
+        aimGesture && (aimGesture.angleVar || aimGesture.var),
+        aimGesture && aimGesture.distVar
+      ]);
+      if (aimTarget.style) aimTarget.style.cursor = 'crosshair';
+      session.aimState = _startAimSession(host, aimTarget, aimGesture, svgPt);
+      host._ensureInteractiveSimPlaying();
+      if (aimGesture && aimGesture.tone && typeof host.playAudioTone === 'function') {
+        const hz = parseFloat(String(aimGesture.tone));
+        if (Number.isFinite(hz) && hz > 0) host.playAudioTone(hz, 'triangle', 0.05, 0.12);
+      } else {
+        host._playNamedTone('grab');
+      }
+    } else if (target.getAttribute('data-draggable') === 'rotate' || (target.closest && target.closest('[data-draggable="rotate"]'))) {
+      const rotTarget = target.getAttribute('data-draggable') === 'rotate' ? target : target.closest('[data-draggable="rotate"]');
+      session.target = rotTarget;
+      session.mode = 'rotate';
+      session.rollbackSnap = _captureRollbackSnapshot(host, rotTarget, [rotTarget.getAttribute('data-gesture-var')]);
+      if (rotTarget.style) rotTarget.style.cursor = 'grabbing';
+      host._playNamedTone('grab');
+    } else {
+      return null;
+    }
+
+    drags.set(pointerId, session);
+    _syncPrimaryDragMirror(host);
+
+    if (opts.fromTrack && (session.mode === 'generic' || session.mode === 'bind-input')) {
+      _withSessionContext(host, session, () => {
+        if (session.mode === 'generic') host.handleGenericDrag(session.target, localPt);
+        else host.handleBindInputDrag(session.target, localPt);
+      });
+    }
+
+    if (pedNode) {
+      host.showXRayPopup(pedNode.getAttribute('data-pedagogical'), svgPt.x, svgPt.y, pedNode);
+    }
+    host.createTouchRipple(svgPt.x, svgPt.y);
+    return session;
   }
 
   /**
@@ -1143,6 +1879,8 @@
       (globalSkills && globalSkills.size > 0)
     );
 
+    let effectiveTarget = e.target;
+
     // B0. Custom Registered Gesture Skills
     if (hasCustomSkills) {
       for (let i = 0; i < gestures.length; i++) {
@@ -1150,7 +1888,7 @@
         const customSkill = (this._customGestureSkills && this._customGestureSkills.get(g.type))
           || (globalSkills && globalSkills.get(g.type));
         if (customSkill && typeof customSkill.onPointerDown === 'function' && g.target) {
-          const hitEl = e.target.closest(g.target);
+          const hitEl = effectiveTarget && typeof effectiveTarget.closest === 'function' ? effectiveTarget.closest(g.target) : null;
           if (hitEl && !_isNodeBlocked(this.stageSvg, hitEl) && customSkill.onPointerDown.call(this, e, g, hitEl, svgPt, scene, this) === true) {
             return;
           }
@@ -1158,9 +1896,25 @@
       }
     }
 
-    const pedNode = (this.isXRayActive && this._isControlEnabled('xray'))
-      ? e.target.closest('[data-pedagogical]')
+    const pedNode = (this.isXRayActive && this._isControlEnabled('xray') && effectiveTarget && typeof effectiveTarget.closest === 'function')
+      ? effectiveTarget.closest('[data-pedagogical]')
       : null;
+
+    // B0b. Touch-dilated hit fallback when a touch/pen tap lands slightly outside a small SVG handle/button
+    const pointerId = _resolvePointerId(e);
+    const isTouchOrPen = Boolean(e && (e.pointerType === 'touch' || e.pointerType === 'pen'));
+    const directHitInteractive = Boolean(
+      effectiveTarget &&
+      effectiveTarget !== this.stageSvg &&
+      typeof effectiveTarget.closest === 'function' &&
+      effectiveTarget.closest('[data-draggable], [data-bind-input], [data-declarative-clickable], [data-declarative-holdable], [data-track-for]')
+    );
+    if (isTouchOrPen && !directHitInteractive) {
+      const paddedEl = _findTouchPaddedTarget(this, svgPt, { pointerId, defaultPad: 14 });
+      if (paddedEl) {
+        effectiveTarget = paddedEl;
+      }
+    }
 
     // B1. Declarative :clickable / :holdable tuples (cached per mount + overlap-pruned)
     const matchedPointerGestures = this._pointerMatchedGestures || (this._pointerMatchedGestures = []);
@@ -1170,7 +1924,7 @@
     const ptrGestures = cache.pointer;
     for (let i = 0; i < ptrGestures.length; i++) {
       const g = ptrGestures[i];
-      const hitEl = _matchGestureTarget(e.target, g);
+      const hitEl = _matchGestureTarget(effectiveTarget, g);
       if (!hitEl || _isNodeBlocked(this.stageSvg, hitEl)) continue;
       matchedPointerGestures.push(g);
       matchedEls.push(hitEl);
@@ -1179,79 +1933,45 @@
 
     if (matchedPointerGestures.length > 0) {
       let needsHoldLoop = false;
-      let hasCustomTone = false;
       for (let i = 0; i < matchedPointerGestures.length; i++) {
-        const g = matchedPointerGestures[i];
-        if (g.tone || g.toneExpr) hasCustomTone = true;
-        if (_gestureNeedsHoldLoop(g)) {
+        if (_gestureNeedsHoldLoop(matchedPointerGestures[i])) {
           needsHoldLoop = true;
         }
       }
 
-      const isTouchPointer = e && e.pointerType === 'touch';
-      // On Android Chrome / PWAs, touch pointerdown does NOT grant transient user activation
-      // (Chromium grants activation on pointerup/touchend/click). Defer audio & TTS for touch
-      // taps until pointerup/touchend while applying visual/var updates immediately, and avoid
-      // e.preventDefault() on pure non-holdable touch taps (touch-action: none already prevents scroll).
-      if (!isTouchPointer || needsHoldLoop) {
-        e.preventDefault();
-      }
-      this._ensureInteractiveSimPlaying();
-
-      const deferTouchAudio = isTouchPointer && !needsHoldLoop;
-      const pendingAudio = deferTouchAudio ? [] : null;
-      const prevPtrEv = this._lastPointerEvent;
-      const prevPtrSvg = this._lastPointerSvgPt;
-      this._lastPointerEvent = e;
-      this._lastPointerSvgPt = svgPt;
-      try {
-        for (let i = 0; i < matchedPointerGestures.length; i++) {
-          const g = matchedPointerGestures[i];
-          if (g.pressVar && this.engine && this.engine.vars) {
-            if (!this._activePressVars) this._activePressVars = new Map();
-            this._activePressVars.set(g.pressVar, 0);
-            this._writeEngineVar(g.pressVar, 1);
-          }
-          this._applyGesturePress(g, matchedEls[i], scene, pendingAudio);
-          _syncStateButtonAria(this, g, matchedEls[i]);
-        }
-      } finally {
-        this._lastPointerEvent = prevPtrEv;
-        this._lastPointerSvgPt = prevPtrSvg;
-      }
-
-      if (needsHoldLoop) {
-        const pointerId = e.pointerId !== undefined ? e.pointerId : 'mouse';
-        const now = typeof performance !== 'undefined' ? performance.now() : Date.now();
-        this._heldPointerEntries.set(pointerId, _createHeldEntry(matchedPointerGestures, matchedEls, now));
-        if (e.pointerId !== undefined && this.stageSvg && typeof this.stageSvg.setPointerCapture === 'function') {
+      // Tap-vs-Drag Disambiguation: if the same element is BOTH clickable (non-holdable) AND draggable,
+      // wait for a tiny movement threshold before committing to drag vs tap!
+      const dualDragTarget = (!needsHoldLoop && this._isControlEnabled('scrub') && effectiveTarget && typeof effectiveTarget.closest === 'function')
+        ? effectiveTarget.closest('[data-draggable], [data-bind-input]')
+        : null;
+      if (dualDragTarget && matchedEls.some(el => el === dualDragTarget || _isDescendantOf(dualDragTarget, el) || _isDescendantOf(el, dualDragTarget))) {
+        const rawThresh = dualDragTarget.getAttribute('data-drag-threshold') ||
+          (matchedEls[0] && typeof matchedEls[0].getAttribute === 'function' ? matchedEls[0].getAttribute('data-drag-threshold') : null);
+        const parsedThresh = rawThresh !== null && rawThresh !== '' ? parseFloat(rawThresh) : NaN;
+        const threshold = Number.isFinite(parsedThresh) && parsedThresh > 0
+          ? parsedThresh
+          : (e && e.pointerType === 'touch' ? 9 : 5);
+        _getPendingTapMap(this).set(pointerId, {
+          pointerId,
+          startClientX: typeof e.clientX === 'number' ? e.clientX : 0,
+          startClientY: typeof e.clientY === 'number' ? e.clientY : 0,
+          startSvgPt: svgPt,
+          startEvent: e,
+          dragTarget: dualDragTarget,
+          gestures: matchedPointerGestures.slice(),
+          matchedEls: matchedEls.slice(),
+          scene,
+          cache,
+          pedNode,
+          threshold
+        });
+        if (e && e.pointerId !== undefined && this.stageSvg && typeof this.stageSvg.setPointerCapture === 'function') {
           try { this.stageSvg.setPointerCapture(e.pointerId); } catch {}
         }
-        this._ensureHoldLoop();
+        return;
       }
 
-      if (this.engine) {
-        if (typeof this.engine.applyBindings === 'function') {
-          this.engine.applyBindings(this.engine.progress || 0);
-        } else if (typeof this.engine.render === 'function') {
-          this.engine.render();
-        }
-      }
-      if (!hasCustomTone) {
-        if (pendingAudio) {
-          pendingAudio.push({ namedTone: 'click' });
-        } else {
-          this._playNamedTone('click');
-        }
-      }
-      if (pendingAudio && pendingAudio.length > 0) {
-        const pointerId = e.pointerId !== undefined ? e.pointerId : 'touch';
-        this._pendingTouchAudio.set(pointerId, pendingAudio);
-      }
-      if (pedNode) {
-        this.showXRayPopup(pedNode.getAttribute('data-pedagogical'), svgPt.x, svgPt.y, pedNode);
-      }
-      this.createTouchRipple(svgPt.x, svgPt.y);
+      _executeClickableBatch(this, matchedPointerGestures, matchedEls, e, svgPt, scene, pedNode, needsHoldLoop);
       return;
     }
 
@@ -1262,9 +1982,9 @@
       for (let i = 0; i < tbGestures.length; i++) {
         const g = tbGestures[i];
         if (pedNode) break;
-        const tbEl = e.target.closest(g.target);
+        const tbEl = effectiveTarget && typeof effectiveTarget.closest === 'function' ? effectiveTarget.closest(g.target) : null;
         if (!tbEl) continue;
-        const childControl = e.target.closest('[data-declarative-clickable], [data-declarative-holdable], [data-draggable], [data-interactive], [data-bind-input], .ast-hotspot');
+        const childControl = effectiveTarget.closest('[data-declarative-clickable], [data-declarative-holdable], [data-draggable], [data-interactive], [data-bind-input], [data-track-for], .ast-hotspot');
         if (childControl && childControl !== tbEl && tbEl.contains(childControl)) {
           continue;
         }
@@ -1273,22 +1993,18 @@
       }
 
       if (activeTrackball) {
+        const tbTarget = effectiveTarget.closest(activeTrackball.target);
+        if (_isTargetDraggedByOtherPointer(this, tbTarget, pointerId)) return;
         e.preventDefault();
-        this.isDragging = true;
-        this.dragMode = 'trackball';
-        this.dragTarget = e.target.closest(activeTrackball.target);
-        this.dragStart = { x: e.clientX, y: e.clientY };
         const hasVars = Boolean(this.engine && this.engine.vars);
-        this.trackballYawVar = activeTrackball.yawVar || activeTrackball['yaw-var'] || null;
-        this.trackballPitchVar = activeTrackball.pitchVar || activeTrackball['pitch-var'] || null;
-        this.trackballPitchMin = typeof activeTrackball.pitchMin === 'number' ? activeTrackball.pitchMin : -65;
-        this.trackballPitchMax = typeof activeTrackball.pitchMax === 'number' ? activeTrackball.pitchMax : 65;
-        this.trackballStartYaw = (this.trackballYawVar && hasVars && typeof this.engine.vars[this.trackballYawVar] === 'number')
-          ? this.engine.vars[this.trackballYawVar] : 0;
-        this.trackballStartPitch = (this.trackballPitchVar && hasVars && typeof this.engine.vars[this.trackballPitchVar] === 'number')
-          ? this.engine.vars[this.trackballPitchVar] : 32;
-        this.trackballStartCamYaw = (this.engine && this.engine.cameraOrbit) ? (Number(this.engine.cameraOrbit.yawOffset) || 0) : 0;
-        this.trackballStartCamPitch = (this.engine && this.engine.cameraOrbit) ? (Number(this.engine.cameraOrbit.pitchOffset) || 0) : 0;
+        const yawVar = activeTrackball.yawVar || activeTrackball['yaw-var'] || null;
+        const pitchVar = activeTrackball.pitchVar || activeTrackball['pitch-var'] || null;
+        const pitchMin = typeof activeTrackball.pitchMin === 'number' ? activeTrackball.pitchMin : -65;
+        const pitchMax = typeof activeTrackball.pitchMax === 'number' ? activeTrackball.pitchMax : 65;
+        const startYaw = (yawVar && hasVars && typeof this.engine.vars[yawVar] === 'number') ? this.engine.vars[yawVar] : 0;
+        const startPitch = (pitchVar && hasVars && typeof this.engine.vars[pitchVar] === 'number') ? this.engine.vars[pitchVar] : 32;
+        const startCamYaw = (this.engine && this.engine.cameraOrbit) ? (Number(this.engine.cameraOrbit.yawOffset) || 0) : 0;
+        const startCamPitch = (this.engine && this.engine.cameraOrbit) ? (Number(this.engine.cameraOrbit.pitchOffset) || 0) : 0;
         if (hasVars && 'autoSpin' in this.engine.vars) {
           if (typeof this.engine.setVar === 'function') this.engine.setVar('autoSpin', false);
           else this.engine.vars.autoSpin = false;
@@ -1296,112 +2012,50 @@
         if (e.pointerId !== undefined && this.stageSvg && typeof this.stageSvg.setPointerCapture === 'function') {
           try { this.stageSvg.setPointerCapture(e.pointerId); } catch {}
         }
-        if (this.dragTarget && this.dragTarget !== this.stageSvg) {
-          this.dragTarget.style.cursor = 'grabbing';
+        if (tbTarget && tbTarget !== this.stageSvg && tbTarget.style) {
+          tbTarget.style.cursor = 'grabbing';
         }
+        const tbSession = {
+          pointerId,
+          target: tbTarget,
+          mode: 'trackball',
+          dragStart: { x: e.clientX, y: e.clientY },
+          targetInitial: { x: 0, y: 0 },
+          genericCfg: null,
+          aimState: null,
+          wasPlayingBeforeDrag: false,
+          rollbackSnap: _captureRollbackSnapshot(this, tbTarget, [yawVar, pitchVar]),
+          trackball: { yawVar, pitchVar, pitchMin, pitchMax, startYaw, startPitch, startCamYaw, startCamPitch }
+        };
+        _getActiveDragsMap(this).set(pointerId, tbSession);
+        _syncPrimaryDragMirror(this);
         this.createTouchRipple(svgPt.x, svgPt.y);
         return;
       }
 
-      const target = e.target.closest('[data-draggable], [data-bind-input]');
+      // Click-on-track slider rail (:track-target) jumps thumb and immediately enters drag
+      const trackNode = (effectiveTarget && typeof effectiveTarget.closest === 'function')
+        ? effectiveTarget.closest('[data-track-for]')
+        : null;
+      if (trackNode && !effectiveTarget.closest('[data-draggable], [data-bind-input]')) {
+        const thumbSel = trackNode.getAttribute('data-track-for');
+        const thumbEl = thumbSel && this.stageSvg && typeof this.stageSvg.querySelector === 'function'
+          ? this.stageSvg.querySelector(thumbSel)
+          : null;
+        if (thumbEl && !_isNodeBlocked(this.stageSvg, thumbEl)) {
+          if (_beginDragOnTarget(this, thumbEl, e, svgPt, cache, pedNode, { fromTrack: true })) {
+            return;
+          }
+        }
+      }
+
+      const target = effectiveTarget && typeof effectiveTarget.closest === 'function'
+        ? effectiveTarget.closest('[data-draggable], [data-bind-input]')
+        : null;
       if (target) {
-        if (target.getAttribute('data-ast-locked') === '1' || (target.closest && target.closest('[data-ast-locked="1"]'))) {
+        if (_beginDragOnTarget(this, target, e, svgPt, cache, pedNode)) {
           return;
         }
-        e.preventDefault();
-        try {
-          this.stageSvg.setPointerCapture(e.pointerId);
-        } catch {}
-
-        this.isDragging = true;
-        this.dragTarget = target;
-        this.dragStart = { x: svgPt.x, y: svgPt.y };
-
-        if (
-          target.hasAttribute('data-bind-input') ||
-          (this.engine && this.engine.activeBindInputs && this.engine.activeBindInputs.some(b => b.node === target || b.target === '#' + target.id || (target.id && b.target === target.id)))
-        ) {
-          this.dragMode = 'bind-input';
-          target.style.cursor = 'grabbing';
-          this._playNamedTone('grab');
-        } else if (target.getAttribute('data-draggable') === 'generic' || target.closest('[data-draggable="generic"]')) {
-          const genTarget = target.getAttribute('data-draggable') === 'generic' ? target : target.closest('[data-draggable="generic"]');
-          this.dragTarget = genTarget;
-          this.dragMode = 'generic';
-          genTarget.style.cursor = 'grabbing';
-          const isContinuousScene = Boolean(this.engine && (this.engine.isContinuousSim || (this.engine.scene && (this.engine.scene.continuous || this.engine.scene.isContinuous || this.engine.scene.type === 'Sim'))));
-          if (this.engine && !isContinuousScene && this.engine.isPlaying) {
-            this._wasPlayingBeforeDrag = true;
-            this.engine.pause();
-          }
-          let initX = 0;
-          let initY = 0;
-          const tr = genTarget.getAttribute('transform') || '';
-          const trM = /translate\(\s*([\d.-]+)(?:[\s,]+([\d.-]+))?\s*\)/i.exec(tr);
-          const initTx = trM ? parseFloat(trM[1]) : 0;
-          const initTy = (trM && trM[2]) ? parseFloat(trM[2]) : 0;
-          try {
-            const bbox = genTarget.getBBox();
-            initX = bbox.x;
-            initY = bbox.y;
-          } catch {
-            initX = parseFloat(genTarget.getAttribute('x') || genTarget.getAttribute('cx') || '0');
-            initY = parseFloat(genTarget.getAttribute('y') || genTarget.getAttribute('cy') || '0');
-          }
-          const gVarName = genTarget.getAttribute('data-gesture-var');
-          const initVarVal = (gVarName && this.engine && this.engine.vars && typeof this.engine.vars[gVarName] === 'number')
-            ? this.engine.vars[gVarName]
-            : undefined;
-          if (typeof genTarget.hasAttribute === 'function' && !genTarget.hasAttribute('data-ast-init-transform')) {
-            genTarget.setAttribute('data-ast-init-transform', tr);
-          }
-          this.targetInitial = {
-            transform: tr,
-            initTx,
-            initTy,
-            x: initX,
-            y: initY,
-            initVarVal
-          };
-          this._genericDragCfg = _buildGenericDragCfg(this, genTarget);
-          if (
-            this._genericDragCfg &&
-            this._genericDragCfg.dropZoneSpec &&
-            this._genericDragCfg.dropZoneSpec.bringToFront === true &&
-            genTarget.parentNode &&
-            typeof genTarget.parentNode.appendChild === 'function' &&
-            genTarget.parentNode.lastChild !== genTarget
-          ) {
-            genTarget.parentNode.appendChild(genTarget);
-          }
-          this._playNamedTone('grab');
-        } else if (target.getAttribute('data-draggable') === 'aim' || target.closest('[data-draggable="aim"]')) {
-          const aimTarget = target.getAttribute('data-draggable') === 'aim' ? target : target.closest('[data-draggable="aim"]');
-          const aimGesture = _findAimGestureForEl(this, aimTarget, cache);
-          this.dragTarget = aimTarget;
-          this.dragMode = 'aim';
-          aimTarget.style.cursor = 'crosshair';
-          this._activeAimState = _startAimSession(this, aimTarget, aimGesture, svgPt);
-          this._ensureInteractiveSimPlaying();
-          if (aimGesture && aimGesture.tone && typeof this.playAudioTone === 'function') {
-            const hz = parseFloat(String(aimGesture.tone));
-            if (Number.isFinite(hz) && hz > 0) this.playAudioTone(hz, 'triangle', 0.05, 0.12);
-          } else {
-            this._playNamedTone('grab');
-          }
-        } else if (target.getAttribute('data-draggable') === 'rotate' || target.closest('[data-draggable="rotate"]')) {
-          const rotTarget = target.getAttribute('data-draggable') === 'rotate' ? target : target.closest('[data-draggable="rotate"]');
-          this.dragTarget = rotTarget;
-          this.dragMode = 'rotate';
-          rotTarget.style.cursor = 'grabbing';
-          this._playNamedTone('grab');
-        }
-
-        if (pedNode) {
-          this.showXRayPopup(pedNode.getAttribute('data-pedagogical'), svgPt.x, svgPt.y, pedNode);
-        }
-        this.createTouchRipple(svgPt.x, svgPt.y);
-        return;
       }
 
       // B2b. Stage-wide :aimable (:stage-aim true) — press anywhere on stage to aim & activate tool
@@ -1410,14 +2064,22 @@
           const ag = cache.aimable[i];
           if (!ag || !ag.stageAim) continue;
           const aimEl = this.stageSvg && ag.target ? this.stageSvg.querySelector(ag.target) : null;
-          if (!aimEl || _isNodeBlocked(this.stageSvg, aimEl)) continue;
+          if (!aimEl || _isNodeBlocked(this.stageSvg, aimEl) || _isTargetDraggedByOtherPointer(this, aimEl, pointerId)) continue;
           e.preventDefault();
           try { if (e.pointerId !== undefined) this.stageSvg.setPointerCapture(e.pointerId); } catch {}
-          this.isDragging = true;
-          this.dragTarget = aimEl;
-          this.dragMode = 'aim';
-          this.dragStart = { x: svgPt.x, y: svgPt.y };
-          this._activeAimState = _startAimSession(this, aimEl, ag, svgPt);
+          const aimSession = {
+            pointerId,
+            target: aimEl,
+            mode: 'aim',
+            dragStart: { x: svgPt.x, y: svgPt.y },
+            targetInitial: { x: 0, y: 0 },
+            genericCfg: null,
+            aimState: _startAimSession(this, aimEl, ag, svgPt),
+            wasPlayingBeforeDrag: false,
+            rollbackSnap: _captureRollbackSnapshot(this, aimEl, [ag.angleVar || ag.var, ag.distVar])
+          };
+          _getActiveDragsMap(this).set(pointerId, aimSession);
+          _syncPrimaryDragMirror(this);
           this._ensureInteractiveSimPlaying();
           this.createTouchRipple(svgPt.x, svgPt.y);
           return;
@@ -1456,8 +2118,51 @@
     }
 
     const latestEv = eventsToProcess[eventsToProcess.length - 1];
+    const pointerId = _resolvePointerId(latestEv);
 
-    if (this.isDragging && this.dragTarget) {
+    // Promote pending tap-vs-drag gesture into drag once movement exceeds threshold
+    const pendingMap = _getPendingTapMap(this);
+    const pendingKey = _resolveSessionKey(pendingMap, latestEv);
+    if (pendingMap.has(pendingKey)) {
+      const pending = pendingMap.get(pendingKey);
+      const dist = Math.hypot((latestEv.clientX || 0) - pending.startClientX, (latestEv.clientY || 0) - pending.startClientY);
+      if (dist < pending.threshold) {
+        return;
+      }
+      pendingMap.delete(pendingKey);
+      const started = _beginDragOnTarget(this, pending.dragTarget, pending.startEvent, pending.startSvgPt, pending.cache, pending.pedNode);
+      if (!started) return;
+      // Fall through so this very move updates the newly started drag session!
+    }
+
+    const drags = _getActiveDragsMap(this);
+    const dragKey = _resolveSessionKey(drags, latestEv);
+    const activeSession = drags.get(dragKey) || null;
+    if (activeSession) {
+      e.preventDefault();
+      _withSessionContext(this, activeSession, () => {
+        if (activeSession.mode === 'trackball') {
+          this.handleTrackballDrag(latestEv);
+          return;
+        }
+        const svgPt = (activeSession.mode === 'generic' || activeSession.mode === 'bind-input')
+          ? _clientToParentSvg(this, activeSession.target, latestEv.clientX, latestEv.clientY)
+          : this.screenToSvg(latestEv.clientX, latestEv.clientY);
+        const moveHandler = DRAG_MOVE_HANDLERS[activeSession.mode];
+        if (typeof moveHandler === 'function') {
+          moveHandler.call(this, activeSession.target, svgPt, latestEv);
+        } else {
+          const customDrag = _resolveDragModeHandler(this, activeSession.mode);
+          if (customDrag && typeof customDrag.onMove === 'function') {
+            customDrag.onMove.call(this, svgPt, latestEv, this);
+          }
+        }
+      });
+      return;
+    }
+
+    // Legacy fallback: support direct single-slot drag setup in external tests/plugins
+    if (drags.size === 0 && this.isDragging && this.dragTarget) {
       e.preventDefault();
       if (this.dragMode === 'trackball') {
         this.handleTrackballDrag(e);
@@ -1474,6 +2179,26 @@
         }
       }
       return;
+    }
+
+    // Touch-Snag: sliding an active finger onto a :touch-snag draggable grabs it seamlessly
+    if (
+      latestEv &&
+      latestEv.pointerType === 'touch' &&
+      this._isControlEnabled('scrub') &&
+      this.engine &&
+      this.engine.scene &&
+      !this._heldPointerEntries.has(pointerId)
+    ) {
+      const sceneCache = this._getSceneGestureCache(this.engine.scene);
+      if (sceneCache.hasTouchSnag) {
+        const snagPt = this.screenToSvg(latestEv.clientX, latestEv.clientY);
+        const snagTarget = _findTouchPaddedTarget(this, snagPt, { onlySnag: true, pointerId, defaultPad: 14 });
+        if (snagTarget) {
+          _beginDragOnTarget(this, snagTarget, latestEv, snagPt, sceneCache, null);
+          return;
+        }
+      }
     }
 
     // Hover states run on DOM targets without needing an SVG CTM inverse matrix multiply
@@ -1543,13 +2268,13 @@
 
   const DRAG_END_HANDLERS = Object.assign(Object.create(null), {
     'bind-input': function (target) {
-      target.style.cursor = 'grab';
+      if (target && target.style) target.style.cursor = 'grab';
       this._playNamedTone('release');
     },
     'generic': function (target, e) {
       const cfg = this._genericDragCfg;
       const axis = (cfg && cfg.axis) || target.getAttribute('data-gesture-axis') || 'xy';
-      target.style.cursor = axis === 'y' ? 'ns-resize' : (axis === 'x' ? 'ew-resize' : 'grab');
+      if (target && target.style) target.style.cursor = axis === 'y' ? 'ns-resize' : (axis === 'x' ? 'ew-resize' : 'grab');
       const handledDrop = _finalizeDropZone(this, target, cfg, e);
       if (!handledDrop) {
         this._playNamedTone('release');
@@ -1559,7 +2284,7 @@
       }
     },
     'aim': function (target) {
-      if (target) target.style.cursor = 'crosshair';
+      if (target && target.style) target.style.cursor = 'crosshair';
       const st = this._activeAimState;
       const g = st && st.gesture;
       if (g && g.holdVar) {
@@ -1576,18 +2301,33 @@
       this._playNamedTone('release');
     },
     'rotate': function (target) {
-      if (target) target.style.cursor = 'grab';
+      if (target && target.style) target.style.cursor = 'grab';
       this._playNamedTone('release');
     },
     'trackball': function (target) {
-      if (target && target !== this.stageSvg) target.style.cursor = 'grab';
+      if (target && target !== this.stageSvg && target.style) target.style.cursor = 'grab';
       this._playNamedTone('release');
     }
   });
 
   function handlePointerUp(e) {
-    const pointerId = e && e.pointerId !== undefined ? e.pointerId : 'mouse';
+    const pointerId = _resolvePointerId(e);
     this._flushPendingTouchAudio(pointerId);
+
+    // If pointer stayed under tap-vs-drag threshold, execute deferred :clickable batch cleanly!
+    const pendingMap = _getPendingTapMap(this);
+    const pendingKey = _resolveSessionKey(pendingMap, e);
+    if (pendingMap.has(pendingKey)) {
+      const pending = pendingMap.get(pendingKey);
+      pendingMap.delete(pendingKey);
+      if (e && e.pointerId !== undefined && this.stageSvg && typeof this.stageSvg.releasePointerCapture === 'function') {
+        try { this.stageSvg.releasePointerCapture(e.pointerId); } catch {}
+      }
+      _executeClickableBatch(this, pending.gestures, pending.matchedEls, e, pending.startSvgPt, pending.scene, pending.pedNode, false, true);
+      _clearActivePressVars.call(this, true);
+      return;
+    }
+
     const didResetPress = _clearActivePressVars.call(this, false);
     const didResetHold = this._releasePointerEntry(pointerId);
     if ((didResetHold || didResetPress) && this.engine && typeof this.engine.applyBindings === 'function') {
@@ -1602,7 +2342,24 @@
       this.endInkStroke();
     }
 
-    if (this.isDragging && this.dragTarget) {
+    const drags = _getActiveDragsMap(this);
+    const dragKey = _resolveSessionKey(drags, e);
+    if (drags.has(dragKey)) {
+      const session = drags.get(dragKey);
+      drags.delete(dragKey);
+      _withSessionContext(this, session, () => {
+        const endHandler = DRAG_END_HANDLERS[session.mode];
+        if (typeof endHandler === 'function') {
+          endHandler.call(this, session.target, e);
+        } else {
+          const customDrag = _resolveDragModeHandler(this, session.mode);
+          if (customDrag && typeof customDrag.onEnd === 'function') {
+            customDrag.onEnd.call(this, e, this);
+          }
+        }
+      });
+      _syncPrimaryDragMirror(this);
+    } else if (drags.size === 0 && this.isDragging && this.dragTarget) {
       const endHandler = DRAG_END_HANDLERS[this.dragMode];
       if (typeof endHandler === 'function') {
         endHandler.call(this, this.dragTarget, e);
@@ -1627,10 +2384,25 @@
   }
 
   function handlePointerCancel(e) {
+    const pointerId = _resolvePointerId(e);
     if (this._pendingTouchAudio) {
-      const pointerId = e && e.pointerId !== undefined ? e.pointerId : null;
-      if (pointerId !== null) this._pendingTouchAudio.delete(pointerId);
+      if (e && e.pointerId !== undefined) this._pendingTouchAudio.delete(e.pointerId);
       else this._pendingTouchAudio.clear();
+    }
+    const pendingMap = _getPendingTapMap(this);
+    const pendingKey = _resolveSessionKey(pendingMap, e);
+    if (pendingMap.has(pendingKey)) {
+      pendingMap.delete(pendingKey);
+    }
+    const drags = _getActiveDragsMap(this);
+    const dragKey = _resolveSessionKey(drags, e);
+    if (drags.has(dragKey)) {
+      const session = drags.get(dragKey);
+      if (session && session.cancelRollback) {
+        drags.delete(dragKey);
+        _rollbackDragSession(this, dragKey, session);
+        _syncPrimaryDragMirror(this);
+      }
     }
     const didClearHover = _clearActiveHoverVars.call(this, false);
     this._releaseAllHeldInputs(true);
@@ -1748,11 +2520,19 @@
     const varY = target.getAttribute('data-gesture-var-y');
     const attrStepRaw = target.getAttribute('data-gesture-step');
     const attrStep = attrStepRaw !== null ? parseFloat(attrStepRaw) : NaN;
+    const fineStepRaw = target.getAttribute('data-fine-step');
+    const fineStep = fineStepRaw !== null ? parseFloat(fineStepRaw) : NaN;
+    const coarseStepRaw = target.getAttribute('data-coarse-step');
+    const coarseStep = coarseStepRaw !== null ? parseFloat(coarseStepRaw) : NaN;
     const isInverted = target.getAttribute('data-gesture-invert') === 'true';
     const isRelative = target.getAttribute('data-gesture-relative') === 'true';
     const isSeek = target.getAttribute('data-gesture-seek') === 'true';
     const dragToneRaw = target.getAttribute('data-gesture-tone');
     const dragToneHz = dragToneRaw ? parseFloat(dragToneRaw) : NaN;
+    const toneRange = target.getAttribute('data-gesture-tone-range') || (dragToneRaw === 'scale' || dragToneRaw === 'pitch' ? '261.63,523.25' : null);
+    const unit = target.getAttribute('data-unit') || '';
+    const announceAttr = target.getAttribute('data-announce');
+    const announceEnabled = announceAttr !== 'false';
 
     let vMin = 0;
     let vMax = 100;
@@ -1787,11 +2567,15 @@
       target, axis, minX, maxX, minY, maxY,
       hasBoundsX: !Number.isNaN(minX) && !Number.isNaN(maxX) && maxX > minX,
       hasBoundsY: !Number.isNaN(minY) && !Number.isNaN(maxY) && maxY > minY,
-      varName, varX, varY, vMin, vMax, stepVal, decimals,
-      isInverted, isRelative, isSeek, dragToneHz,
+      varName, varX, varY, vMin, vMax, stepVal,
+      fineStep: (!Number.isNaN(fineStep) && fineStep > 0) ? fineStep : null,
+      coarseStep: (!Number.isNaN(coarseStep) && coarseStep > 0) ? coarseStep : null,
+      decimals,
+      isInverted, isRelative, isSeek, dragToneHz, toneRange, unit, announceEnabled,
       dropZoneSpec,
       lastSvgPt: null,
-      lastHoveredZoneEl: null
+      lastHoveredZoneEl: null,
+      lastWasBoundary: false
     };
   }
 
@@ -1802,7 +2586,7 @@
       ? this._genericDragCfg
       : _buildGenericDragCfg(this, target);
 
-    const { axis, minX, maxX, minY, maxY, hasBoundsX, hasBoundsY, varName, varX, varY, vMin, vMax, stepVal, decimals, isInverted, isRelative, isSeek, dragToneHz } = cfg;
+    const { axis, minX, maxX, minY, maxY, hasBoundsX, hasBoundsY, varName, varX, varY, vMin, vMax, stepVal, decimals, isInverted, isRelative, isSeek, dragToneHz, toneRange, unit, announceEnabled } = cfg;
 
     const initTx = (this.targetInitial && this.targetInitial.initTx) || 0;
     const initTy = (this.targetInitial && this.targetInitial.initTy) || 0;
@@ -1890,12 +2674,27 @@
       const finalVal = Number(clampedVal.toFixed(decimals));
       const prevVal = this.engine && this.engine.vars ? this.engine.vars[varName] : undefined;
       this._writeEngineVar(varName, finalVal);
+      if (typeof target.setAttribute === 'function' && target.getAttribute('role') === 'slider') {
+        target.setAttribute('aria-valuenow', String(finalVal));
+      }
 
-      if (!Number.isNaN(dragToneHz) && finalVal !== prevVal && typeof this.playAudioTone === 'function') {
-        const now = Date.now();
-        if (!this._lastDragToneAt || now - this._lastDragToneAt > 45) {
-          this._lastDragToneAt = now;
-          this.playAudioTone(dragToneHz, 'triangle', 0.04, 0.1);
+      const atBoundary = (finalVal <= vMin || finalVal >= vMax);
+      const justHitBoundary = atBoundary && !cfg.lastWasBoundary && finalVal !== prevVal;
+      cfg.lastWasBoundary = atBoundary;
+
+      if (finalVal !== prevVal) {
+        if (toneRange && typeof this.playValueTone === 'function') {
+          this.playValueTone(ratio, toneRange, justHitBoundary);
+        } else if (!Number.isNaN(dragToneHz) && typeof this.playAudioTone === 'function') {
+          const now = Date.now();
+          if (!this._lastDragToneAt || now - this._lastDragToneAt > 45) {
+            this._lastDragToneAt = now;
+            this.playAudioTone(dragToneHz, 'triangle', 0.04, 0.1);
+          }
+        }
+        if (announceEnabled && typeof this.announceLive === 'function') {
+          const lbl = _getControlLabel(target, varName);
+          this.announceLive(`${lbl}: ${finalVal}${unit ? ' ' + unit : ''}`);
         }
       }
     }
@@ -1924,6 +2723,7 @@
     const cx = parseFloat(target.getAttribute('data-gesture-cx') || '400');
     const cy = parseFloat(target.getAttribute('data-gesture-cy') || '240');
     const varName = target.getAttribute('data-gesture-var');
+    const toneRange = target.getAttribute('data-gesture-tone-range') || null;
     const _maths = (typeof globalThis !== 'undefined' && globalThis.ASTMathsEngine) || (typeof window !== 'undefined' ? window.ASTMathsEngine : null);
     let angleDeg;
     if (_maths && typeof _maths.rotateDialBox === 'function') {
@@ -1945,9 +2745,17 @@
       angleDeg = angleRad * (180 / Math.PI);
       if (angleDeg < 0) angleDeg += 360;
     }
-    target.setAttribute('transform', `rotate(${angleDeg.toFixed(1)} ${cx} ${cy})`);
+    const roundedDeg = parseFloat(angleDeg.toFixed(1));
+    target.setAttribute('transform', `rotate(${roundedDeg.toFixed(1)} ${cx} ${cy})`);
     if (varName) {
-      this._writeEngineVar(varName, parseFloat(angleDeg.toFixed(1)));
+      const prevVal = this.engine && this.engine.vars ? this.engine.vars[varName] : undefined;
+      this._writeEngineVar(varName, roundedDeg);
+      if (typeof target.setAttribute === 'function' && target.getAttribute('role') === 'slider') {
+        target.setAttribute('aria-valuenow', String(roundedDeg));
+      }
+      if (toneRange && roundedDeg !== prevVal && typeof this.playValueTone === 'function') {
+        this.playValueTone(roundedDeg / 360, toneRange, false);
+      }
     }
     if (this.engine && typeof this.engine.applyBindings === 'function') {
       this.engine.applyBindings(this.engine.progress || 0);
@@ -1959,6 +2767,10 @@
     const binding = this.engine.activeBindInputs.find(b => b.node === target || b.target === '#' + target.id || (target.id && b.target === target.id));
     if (!binding) return;
 
+    const session = this._activeDragSession || null;
+    const offX = session ? (session.grabOffsetX || 0) : 0;
+    const offY = session ? (session.grabOffsetY || 0) : 0;
+
     const axis = binding.axis || 'x';
     const tMin = binding.trackMin !== undefined ? binding.trackMin : (axis === 'y' ? 320 : 60);
     const tMax = binding.trackMax !== undefined ? binding.trackMax : (axis === 'y' ? 80 : 440);
@@ -1967,8 +2779,8 @@
     if (axis === 'y') {
       const minY = Math.min(tMin, tMax);
       const maxY = Math.max(tMin, tMax);
-      const clampedY = Math.max(minY, Math.min(maxY, svgPt.y));
-      ratio = (clampedY - tMin) / (tMax - tMin);
+      const clampedY = Math.max(minY, Math.min(maxY, svgPt.y - offY));
+      ratio = (clampedY - tMin) / ((tMax - tMin) || 1);
       target.setAttribute('transform', `translate(0, ${clampedY.toFixed(1)})`);
     } else if (axis === 'rotary') {
       const center = { x: binding.originX || 0, y: binding.originY || 0 };
@@ -2000,14 +2812,357 @@
     } else {
       const minX = Math.min(tMin, tMax);
       const maxX = Math.max(tMin, tMax);
-      const clampedX = Math.max(minX, Math.min(maxX, svgPt.x));
-      ratio = (clampedX - tMin) / (tMax - tMin);
+      const clampedX = Math.max(minX, Math.min(maxX, svgPt.x - offX));
+      ratio = (clampedX - tMin) / ((tMax - tMin) || 1);
       target.setAttribute('transform', `translate(${clampedX.toFixed(1)}, 0)`);
     }
 
     ratio = Math.max(0, Math.min(1, ratio));
-    const val = binding.min + ratio * (binding.max - binding.min);
-    this.engine.setVar(binding.var, Number(val.toFixed(2)));
+    const prevVal = this.engine.vars ? this.engine.vars[binding.var] : undefined;
+    const val = Number((binding.min + ratio * (binding.max - binding.min)).toFixed(2));
+    this.engine.setVar(binding.var, val);
+    if (typeof target.setAttribute === 'function' && target.getAttribute('role') === 'slider') {
+      target.setAttribute('aria-valuenow', String(val));
+    }
+    if (val !== prevVal) {
+      const atBoundary = (val <= binding.min || val >= binding.max);
+      const justHitBoundary = session ? (atBoundary && !session.lastWasBoundary) : false;
+      if (session) session.lastWasBoundary = atBoundary;
+      const toneRange = typeof target.getAttribute === 'function' ? target.getAttribute('data-gesture-tone-range') : null;
+      if (toneRange && typeof this.playValueTone === 'function') {
+        this.playValueTone(ratio, toneRange, justHitBoundary);
+      } else if (justHitBoundary && typeof this._playNamedTone === 'function') {
+        this._playNamedTone('boundary');
+      }
+      if (typeof this.announceLive === 'function') {
+        this.announceLive(`${_getControlLabel(target, binding.var)}: ${val}`);
+      }
+    }
+  }
+
+  // =========================================================================
+  // Accessible Keyboard Dragging, Slider Control & GrabDragInteraction
+  // =========================================================================
+
+  function _applySliderValueToTarget(host, target, cfg, nextVal) {
+    const clamped = Math.max(cfg.vMin, Math.min(cfg.vMax, nextVal));
+    const rounded = Number(clamped.toFixed(cfg.decimals));
+    const spanVal = (cfg.vMax - cfg.vMin) || 1;
+    let ratio = Math.max(0, Math.min(1, (rounded - cfg.vMin) / spanVal));
+    const physRatio = cfg.isInverted ? (1 - ratio) : ratio;
+
+    if (!cfg.isRelative) {
+      let curTx = 0;
+      let curTy = 0;
+      const tr = typeof target.getAttribute === 'function' ? (target.getAttribute('transform') || '') : '';
+      const tm = /translate\(\s*([\d.-]+)(?:[\s,]+([\d.-]+))?\s*\)/i.exec(tr);
+      if (tm) {
+        curTx = parseFloat(tm[1]) || 0;
+        curTy = tm[2] ? (parseFloat(tm[2]) || 0) : 0;
+      }
+      let initX = 0;
+      let initY = 0;
+      try {
+        const b = target.getBBox();
+        initX = b.x;
+        initY = b.y;
+      } catch {
+        initX = parseFloat(target.getAttribute('x') || target.getAttribute('cx') || '0') || 0;
+        initY = parseFloat(target.getAttribute('y') || target.getAttribute('cy') || '0') || 0;
+      }
+      if (cfg.axis === 'y' && cfg.hasBoundsY) {
+        const targetCoord = cfg.minY + physRatio * (cfg.maxY - cfg.minY);
+        const useAbsY = curTy === 0 && cfg.minY >= 0 && initY >= cfg.minY - 20;
+        curTy = useAbsY ? (targetCoord - initY) : targetCoord;
+      } else if (cfg.axis === 'x' && cfg.hasBoundsX) {
+        const targetCoord = cfg.minX + physRatio * (cfg.maxX - cfg.minX);
+        const useAbsX = curTx === 0 && cfg.minX >= 0 && initX >= cfg.minX - 20;
+        curTx = useAbsX ? (targetCoord - initX) : targetCoord;
+      }
+      target.setAttribute('transform', `translate(${curTx.toFixed(1)}, ${curTy.toFixed(1)})`);
+    }
+
+    if (cfg.varName) {
+      host._writeEngineVar(cfg.varName, rounded);
+    }
+    if (typeof target.setAttribute === 'function') {
+      target.setAttribute('aria-valuenow', String(rounded));
+    }
+    if (host.engine && Array.isArray(host.engine.activeBindings)) {
+      for (let i = 0; i < host.engine.activeBindings.length; i++) {
+        const b = host.engine.activeBindings[i];
+        if (b && b.node === target) b.lastVal = undefined;
+      }
+    }
+    if (cfg.isSeek && host.engine && typeof host.engine.seek === 'function') {
+      host.engine.seek(ratio);
+    } else if (host.engine && typeof host.engine.applyBindings === 'function') {
+      host.engine.applyBindings(host.engine.progress || 0, 0, false);
+    }
+    return { val: rounded, ratio };
+  }
+
+  function _handleFocusedDraggableKey(host, focusedEl, e, scene) {
+    if (!focusedEl || !e || typeof focusedEl.getAttribute !== 'function') return false;
+    if (focusedEl.getAttribute('data-ast-locked') === '1') return false;
+
+    const dragKind = focusedEl.getAttribute('data-draggable');
+    const isBindInput = focusedEl.hasAttribute('data-bind-input') || Boolean(
+      host.engine && Array.isArray(host.engine.activeBindInputs) &&
+      host.engine.activeBindInputs.some(b => b.node === focusedEl || b.target === '#' + focusedEl.id || (focusedEl.id && b.target === focusedEl.id))
+    );
+    if (!dragKind && !isBindInput) return false;
+
+    const code = e.code || '';
+    const key = e.key || '';
+    const isArrow = code === 'ArrowLeft' || code === 'ArrowRight' || code === 'ArrowUp' || code === 'ArrowDown' ||
+      key === 'ArrowLeft' || key === 'ArrowRight' || key === 'ArrowUp' || key === 'ArrowDown';
+    const isPage = code === 'PageUp' || code === 'PageDown' || key === 'PageUp' || key === 'PageDown';
+    const isHomeEnd = code === 'Home' || code === 'End' || key === 'Home' || key === 'End';
+    const isActivate = code === 'Space' || code === 'Enter' || key === ' ' || key === 'Enter';
+
+    // 1. Legacy [data-bind-input] Slider Keyboard Control
+    if (isBindInput && (isArrow || isPage || isHomeEnd)) {
+      const binding = host.engine.activeBindInputs.find(b => b.node === focusedEl || b.target === '#' + focusedEl.id || (focusedEl.id && b.target === focusedEl.id));
+      if (!binding) return false;
+      const span = (binding.max - binding.min) || 100;
+      const baseStep = typeof binding.step === 'number' && binding.step > 0 ? binding.step : (span / 20);
+      const step = e.shiftKey ? (baseStep * 0.2) : (isPage ? baseStep * 5 : baseStep);
+      const cur = (host.engine.vars && typeof host.engine.vars[binding.var] === 'number') ? host.engine.vars[binding.var] : binding.min;
+      let next = cur;
+      if (code === 'Home' || key === 'Home') next = binding.min;
+      else if (code === 'End' || key === 'End') next = binding.max;
+      else if (code === 'ArrowRight' || code === 'ArrowUp' || code === 'PageUp' || key === 'ArrowRight' || key === 'ArrowUp' || key === 'PageUp') next = cur + step;
+      else next = cur - step;
+
+      const clamped = Number(Math.max(binding.min, Math.min(binding.max, next)).toFixed(2));
+      const ratio = Math.max(0, Math.min(1, (clamped - binding.min) / span));
+      const axis = binding.axis || 'x';
+      const tMin = binding.trackMin !== undefined ? binding.trackMin : (axis === 'y' ? 320 : 60);
+      const tMax = binding.trackMax !== undefined ? binding.trackMax : (axis === 'y' ? 80 : 440);
+      const pos = tMin + ratio * (tMax - tMin);
+      if (axis === 'y') focusedEl.setAttribute('transform', `translate(0, ${pos.toFixed(1)})`);
+      else if (axis === 'rotary') focusedEl.setAttribute('transform', `rotate(${(-135 + ratio * 270).toFixed(1)} ${binding.originX || 0} ${binding.originY || 0})`);
+      else focusedEl.setAttribute('transform', `translate(${pos.toFixed(1)}, 0)`);
+      host.engine.setVar(binding.var, clamped);
+      focusedEl.setAttribute('aria-valuenow', String(clamped));
+      if (typeof host.engine.applyBindings === 'function') host.engine.applyBindings(host.engine.progress || 0, 0, false);
+      const hitBound = (clamped <= binding.min || clamped >= binding.max);
+      if (typeof host.playValueTone === 'function') {
+        host.playValueTone(ratio, focusedEl.getAttribute('data-gesture-tone-range') || '261.63,523.25', hitBound);
+      }
+      if (typeof host.announceLive === 'function') {
+        host.announceLive(`${_getControlLabel(focusedEl, binding.var)}: ${clamped}`);
+      }
+      return true;
+    }
+
+    // 2. Rotatable Dial Keyboard Control
+    if (dragKind === 'rotate' && (isArrow || isPage || isHomeEnd)) {
+      const cx = parseFloat(focusedEl.getAttribute('data-gesture-cx') || '400');
+      const cy = parseFloat(focusedEl.getAttribute('data-gesture-cy') || '240');
+      const varName = focusedEl.getAttribute('data-gesture-var');
+      const rawStep = parseFloat(focusedEl.getAttribute('data-gesture-step') || '15');
+      const baseStep = Number.isFinite(rawStep) && rawStep > 0 ? rawStep : 15;
+      const rawFine = parseFloat(focusedEl.getAttribute('data-fine-step') || '');
+      const rawCoarse = parseFloat(focusedEl.getAttribute('data-coarse-step') || '');
+      const step = e.shiftKey
+        ? (Number.isFinite(rawFine) && rawFine > 0 ? rawFine : 1)
+        : (isPage ? (Number.isFinite(rawCoarse) && rawCoarse > 0 ? rawCoarse : 45) : baseStep);
+      const cur = (varName && host.engine && host.engine.vars && typeof host.engine.vars[varName] === 'number')
+        ? host.engine.vars[varName]
+        : 0;
+      let next = cur;
+      if (code === 'Home' || key === 'Home') next = 0;
+      else if (code === 'End' || key === 'End') next = 360;
+      else if (code === 'ArrowRight' || code === 'ArrowUp' || code === 'PageUp' || key === 'ArrowRight' || key === 'ArrowUp' || key === 'PageUp') next = (cur + step) % 360;
+      else next = ((cur - step) % 360 + 360) % 360;
+      const rounded = parseFloat(next.toFixed(1));
+      focusedEl.setAttribute('transform', `rotate(${rounded.toFixed(1)} ${cx} ${cy})`);
+      if (varName) host._writeEngineVar(varName, rounded);
+      focusedEl.setAttribute('aria-valuenow', String(rounded));
+      if (host.engine && typeof host.engine.applyBindings === 'function') host.engine.applyBindings(host.engine.progress || 0, 0, false);
+      if (typeof host.playValueTone === 'function') {
+        host.playValueTone(rounded / 360, focusedEl.getAttribute('data-gesture-tone-range') || '261.63,523.25', false);
+      }
+      if (typeof host.announceLive === 'function') {
+        const unit = focusedEl.getAttribute('data-unit') || 'degrees';
+        host.announceLive(`${_getControlLabel(focusedEl, varName)}: ${rounded} ${unit}`);
+      }
+      return true;
+    }
+
+    // 3. Generic Draggable: 1D Slider vs 2D GrabDragInteraction
+    if (dragKind === 'generic') {
+      const cfg = _buildGenericDragCfg(host, focusedEl);
+      const is1DSlider = (cfg.axis === 'x' || cfg.axis === 'y') && !cfg.dropZoneSpec;
+
+      if (is1DSlider && (isArrow || isPage || isHomeEnd)) {
+        const span = (cfg.vMax - cfg.vMin) || 100;
+        const baseStep = cfg.stepVal > 0 ? cfg.stepVal : (span / 20);
+        const fine = cfg.fineStep || Math.max(0.01, baseStep * 0.1);
+        const coarse = cfg.coarseStep || Math.min(span, baseStep * 5);
+        const step = e.shiftKey ? fine : (isPage ? coarse : baseStep);
+        const cur = (cfg.varName && host.engine && host.engine.vars && typeof host.engine.vars[cfg.varName] === 'number')
+          ? host.engine.vars[cfg.varName]
+          : cfg.vMin;
+        let next = cur;
+        if (code === 'Home' || key === 'Home') next = cfg.vMin;
+        else if (code === 'End' || key === 'End') next = cfg.vMax;
+        else {
+          const posDir = (code === 'ArrowRight' || code === 'ArrowUp' || code === 'PageUp' || key === 'ArrowRight' || key === 'ArrowUp' || key === 'PageUp');
+          next = cur + (posDir ? step : -step);
+        }
+        const res = _applySliderValueToTarget(host, focusedEl, cfg, next);
+        const hitBound = (res.val <= cfg.vMin || res.val >= cfg.vMax);
+        if (typeof host.playValueTone === 'function') {
+          host.playValueTone(res.ratio, cfg.toneRange || '261.63,523.25', hitBound);
+        }
+        if (cfg.announceEnabled && typeof host.announceLive === 'function') {
+          host.announceLive(`${_getControlLabel(focusedEl, cfg.varName)}: ${res.val}${cfg.unit ? ' ' + cfg.unit : ''}`);
+        }
+        return true;
+      }
+
+      // 2D Draggable / :drop-zone GrabDragInteraction (Space/Enter to grab/drop, Arrows to move, Escape to cancel)
+      const isGrabbed = Boolean(host._activeKeyboardGrab && host._activeKeyboardGrab.target === focusedEl);
+      if (isActivate) {
+        if (e.repeat) return true;
+        if (!isGrabbed) {
+          const tr = focusedEl.getAttribute('transform') || '';
+          const tm = /translate\(\s*([\d.-]+)(?:[\s,]+([\d.-]+))?\s*\)/i.exec(tr);
+          const initTx = tm ? (parseFloat(tm[1]) || 0) : 0;
+          const initTy = tm && tm[2] ? (parseFloat(tm[2]) || 0) : 0;
+          let initX = 0;
+          let initY = 0;
+          try {
+            const b = focusedEl.getBBox();
+            initX = b.x;
+            initY = b.y;
+          } catch {
+            initX = parseFloat(focusedEl.getAttribute('x') || focusedEl.getAttribute('cx') || '0') || 0;
+            initY = parseFloat(focusedEl.getAttribute('y') || focusedEl.getAttribute('cy') || '0') || 0;
+          }
+          if (cfg.dropZoneSpec && cfg.dropZoneSpec.bringToFront === true && focusedEl.parentNode && typeof focusedEl.parentNode.appendChild === 'function') {
+            focusedEl.parentNode.appendChild(focusedEl);
+          }
+          host._activeKeyboardGrab = {
+            target: focusedEl,
+            cfg,
+            curTx: initTx,
+            curTy: initTy,
+            initX,
+            initY,
+            targetInitial: {
+              transform: tr,
+              initTx,
+              initTy,
+              x: initX,
+              y: initY,
+              initVarVal: (cfg.varName && host.engine && host.engine.vars) ? host.engine.vars[cfg.varName] : undefined
+            },
+            rollbackSnap: _captureRollbackSnapshot(host, focusedEl, [cfg.varName, cfg.varX, cfg.varY])
+          };
+          focusedEl.setAttribute('aria-grabbed', 'true');
+          if (focusedEl.classList) focusedEl.classList.add('ast-keyboard-grabbed');
+          host._playNamedTone('grab');
+          if (typeof host.announceLive === 'function') {
+            host.announceLive(`Grabbed ${_getControlLabel(focusedEl)}. Use arrow keys to move, Space to drop, Escape to cancel.`, { immediate: true });
+          }
+          return true;
+        }
+        // Drop active keyboard grab
+        const grab = host._activeKeyboardGrab;
+        host._activeKeyboardGrab = null;
+        focusedEl.setAttribute('aria-grabbed', 'false');
+        if (focusedEl.classList) focusedEl.classList.remove('ast-keyboard-grabbed');
+        const prevTargetInit = host.targetInitial;
+        host.targetInitial = grab.targetInitial;
+        let handledDrop = false;
+        try {
+          const box = _getElementSvgBoxCenter(focusedEl);
+          grab.cfg.lastSvgPt = box ? { x: box.cx, y: box.cy } : null;
+          handledDrop = _finalizeDropZone(host, focusedEl, grab.cfg, null);
+        } finally {
+          host.targetInitial = prevTargetInit;
+        }
+        if (!handledDrop) {
+          host._playNamedTone('release');
+        }
+        if (typeof host.announceLive === 'function') {
+          host.announceLive(`Dropped ${_getControlLabel(focusedEl)}`, { immediate: true });
+        }
+        return true;
+      }
+
+      if ((isArrow || isPage) && (isGrabbed || !cfg.dropZoneSpec)) {
+        const grab = isGrabbed ? host._activeKeyboardGrab : null;
+        const activeCfg = grab ? grab.cfg : cfg;
+        const nudge = e.shiftKey ? 3 : (isPage ? 32 : 12);
+        let dx = 0;
+        let dy = 0;
+        if (code === 'ArrowLeft' || key === 'ArrowLeft') dx = -nudge;
+        else if (code === 'ArrowRight' || key === 'ArrowRight') dx = nudge;
+        else if (code === 'ArrowUp' || code === 'PageUp' || key === 'ArrowUp' || key === 'PageUp') dy = -nudge;
+        else if (code === 'ArrowDown' || code === 'PageDown' || key === 'ArrowDown' || key === 'PageDown') dy = nudge;
+
+        const tr = focusedEl.getAttribute('transform') || '';
+        const tm = /translate\(\s*([\d.-]+)(?:[\s,]+([\d.-]+))?\s*\)/i.exec(tr);
+        let nextTx = (grab ? grab.curTx : (tm ? (parseFloat(tm[1]) || 0) : 0)) + (activeCfg.axis !== 'y' ? dx : 0);
+        let nextTy = (grab ? grab.curTy : (tm && tm[2] ? (parseFloat(tm[2]) || 0) : 0)) + (activeCfg.axis !== 'x' ? dy : 0);
+        const initX = grab ? grab.initX : 0;
+        const initY = grab ? grab.initY : 0;
+
+        let effectiveX = nextTx;
+        let effectiveY = nextTy;
+        if (activeCfg.hasBoundsX) {
+          const absX = Math.max(activeCfg.minX, Math.min(activeCfg.maxX, initX + nextTx));
+          if (initX >= activeCfg.minX - 20 && activeCfg.minX >= 0) {
+            nextTx = absX - initX;
+            effectiveX = absX;
+          } else {
+            nextTx = Math.max(activeCfg.minX, Math.min(activeCfg.maxX, nextTx));
+            effectiveX = nextTx;
+          }
+        }
+        if (activeCfg.hasBoundsY) {
+          const absY = Math.max(activeCfg.minY, Math.min(activeCfg.maxY, initY + nextTy));
+          if (initY >= activeCfg.minY - 20 && activeCfg.minY >= 0) {
+            nextTy = absY - initY;
+            effectiveY = absY;
+          } else {
+            nextTy = Math.max(activeCfg.minY, Math.min(activeCfg.maxY, nextTy));
+            effectiveY = nextTy;
+          }
+        }
+
+        if (grab) {
+          grab.curTx = nextTx;
+          grab.curTy = nextTy;
+        }
+        focusedEl.setAttribute('transform', `translate(${nextTx.toFixed(1)}, ${nextTy.toFixed(1)})`);
+        if (activeCfg.varX && activeCfg.axis !== 'y') host._writeEngineVar(activeCfg.varX, Math.round(effectiveX));
+        if (activeCfg.varY && activeCfg.axis !== 'x') host._writeEngineVar(activeCfg.varY, Math.round(effectiveY));
+
+        if (activeCfg.dropZoneSpec) {
+          const box = _getElementSvgBoxCenter(focusedEl);
+          const pt = box ? { x: box.cx, y: box.cy } : { x: effectiveX, y: effectiveY };
+          activeCfg.lastSvgPt = pt;
+          const prevZone = activeCfg.lastHoveredZoneEl;
+          _updateDropZoneHover(host, focusedEl, activeCfg, pt);
+          if (activeCfg.lastHoveredZoneEl && activeCfg.lastHoveredZoneEl !== prevZone && typeof host.announceLive === 'function') {
+            const zLbl = _getControlLabel(activeCfg.lastHoveredZoneEl, activeCfg.lastHoveredZoneEl.getAttribute('data-zone') || 'drop zone');
+            host.announceLive(`Over ${zLbl}`, { immediate: true });
+          }
+        }
+        if (host.engine && typeof host.engine.applyBindings === 'function') {
+          host.engine.applyBindings(host.engine.progress || 0, 0, false);
+        }
+        host._playNamedTone('key');
+        return true;
+      }
+    }
+    return false;
   }
 
   // =========================================================================
@@ -2358,6 +3513,7 @@
     _applyAimAtPoint,
     _updateDropZoneHover,
     _finalizeDropZone,
+    cancelActiveDrag,
     handleKeyDown,
     handleKeyUp,
     handleWindowBlur,
