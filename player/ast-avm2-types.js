@@ -416,21 +416,28 @@
       this.blurY = blurY === undefined ? 4 : Number(blurY);
       this.quality = quality === undefined ? 1 : Number(quality);
     }
+    clone() { return new AS3BlurFilter(this.blurX, this.blurY, this.quality); }
   }
 
   class AS3GlowFilter {
-    constructor(color, alpha, blurX, blurY, strength) {
+    constructor(color, alpha, blurX, blurY, strength, quality, inner, knockout) {
       this.t = 'gl';
       this.color = color === undefined ? 0xff0000 : Number(color);
       this.alpha = alpha === undefined ? 1 : Number(alpha);
       this.blurX = blurX === undefined ? 6 : Number(blurX);
       this.blurY = blurY === undefined ? 6 : Number(blurY);
       this.strength = strength === undefined ? 2 : Number(strength);
+      this.quality = quality === undefined ? 1 : Number(quality);
+      this.inner = Boolean(inner);
+      this.knockout = Boolean(knockout);
+    }
+    clone() {
+      return new AS3GlowFilter(this.color, this.alpha, this.blurX, this.blurY, this.strength, this.quality, this.inner, this.knockout);
     }
   }
 
   class AS3DropShadowFilter {
-    constructor(distance, angle, color, alpha, blurX, blurY, strength) {
+    constructor(distance, angle, color, alpha, blurX, blurY, strength, quality, inner, knockout, hideObject) {
       this.t = 'ds';
       this.distance = distance === undefined ? 4 : Number(distance);
       this.angle = angle === undefined ? 45 : Number(angle);
@@ -439,6 +446,16 @@
       this.blurX = blurX === undefined ? 4 : Number(blurX);
       this.blurY = blurY === undefined ? 4 : Number(blurY);
       this.strength = strength === undefined ? 1 : Number(strength);
+      this.quality = quality === undefined ? 1 : Number(quality);
+      this.inner = Boolean(inner);
+      this.knockout = Boolean(knockout);
+      this.hideObject = Boolean(hideObject);
+    }
+    clone() {
+      return new AS3DropShadowFilter(
+        this.distance, this.angle, this.color, this.alpha, this.blurX, this.blurY,
+        this.strength, this.quality, this.inner, this.knockout, this.hideObject
+      );
     }
   }
 
@@ -449,6 +466,7 @@
         ? matrix.slice(0, 20)
         : [1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 1, 0];
     }
+    clone() { return new AS3ColorMatrixFilter(this.matrix); }
   }
 
   class AS3ConvolutionFilter {
@@ -464,6 +482,12 @@
       this.color = color === undefined ? 0 : Number(color);
       this.alpha = alpha === undefined ? 0 : Number(alpha);
     }
+    clone() {
+      return new AS3ConvolutionFilter(
+        this.matrixX, this.matrixY, this.matrix, this.divisor, this.bias,
+        this.preserveAlpha, this.clamp, this.color, this.alpha
+      );
+    }
   }
 
   class AS3DisplacementMapFilter {
@@ -478,6 +502,37 @@
       this.mode = mode || 'wrap';
       this.color = color === undefined ? 0 : Number(color);
       this.alpha = alpha === undefined ? 0 : Number(alpha);
+    }
+    clone() {
+      return new AS3DisplacementMapFilter(
+        this.mapBitmap, this.mapPoint, this.componentX, this.componentY,
+        this.scaleX, this.scaleY, this.mode, this.color, this.alpha
+      );
+    }
+  }
+
+  class AS3BevelFilter {
+    constructor(distance, angle, highlightColor, highlightAlpha, shadowColor, shadowAlpha, blurX, blurY, strength, quality, type, knockout) {
+      this.t = 'bv';
+      this.distance = distance === undefined ? 4 : Number(distance);
+      this.angle = angle === undefined ? 45 : Number(angle);
+      this.highlightColor = highlightColor === undefined ? 0xffffff : Number(highlightColor);
+      this.highlightAlpha = highlightAlpha === undefined ? 1 : Number(highlightAlpha);
+      this.shadowColor = shadowColor === undefined ? 0x000000 : Number(shadowColor);
+      this.shadowAlpha = shadowAlpha === undefined ? 1 : Number(shadowAlpha);
+      this.blurX = blurX === undefined ? 4 : Number(blurX);
+      this.blurY = blurY === undefined ? 4 : Number(blurY);
+      this.strength = strength === undefined ? 1 : Number(strength);
+      this.quality = quality === undefined ? 1 : Number(quality);
+      this.type = type || 'inner';
+      this.knockout = Boolean(knockout);
+    }
+    clone() {
+      return new AS3BevelFilter(
+        this.distance, this.angle, this.highlightColor, this.highlightAlpha,
+        this.shadowColor, this.shadowAlpha, this.blurX, this.blurY,
+        this.strength, this.quality, this.type, this.knockout
+      );
     }
   }
 
@@ -814,6 +869,7 @@
     AS3ColorMatrixFilter,
     AS3ConvolutionFilter,
     AS3DisplacementMapFilter,
+    AS3BevelFilter,
     AS3SoundTransform,
     AS3SoundChannel,
     AS3Sound,

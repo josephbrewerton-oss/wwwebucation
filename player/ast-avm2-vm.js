@@ -438,16 +438,92 @@
             const bx = Number(f.blurX ?? f.bx) || 6;
             const by = Number(f.blurY ?? f.by) || 6;
             const floodCol = typeof f.c === 'string' && f.c ? f.c : hexFromRgbInt(f.color || 0);
-            const fe = this._doc.createElementNS(SVG_NS, 'feDropShadow');
-            fe.setAttribute('in', prevRes);
-            fe.setAttribute('dx', fmtN(Math.cos(rad) * dist));
-            fe.setAttribute('dy', fmtN(Math.sin(rad) * dist));
-            fe.setAttribute('stdDeviation', fmtN(Math.max(1, (bx + by) / 4)));
-            fe.setAttribute('flood-color', floodCol);
-            fe.setAttribute('flood-opacity', fmtN(f.alpha === undefined ? 1 : f.alpha));
+            const floodAlpha = fmtN(f.alpha === undefined ? 1 : f.alpha);
+            if (f.knockout || f.hideObject) {
+              const off = this._doc.createElementNS(SVG_NS, 'feOffset');
+              off.setAttribute('in', prevRes);
+              off.setAttribute('dx', fmtN(Math.cos(rad) * dist));
+              off.setAttribute('dy', fmtN(Math.sin(rad) * dist));
+              const offRes = `fx_${++stepState.i}`;
+              off.setAttribute('result', offRes);
+              flEl.appendChild(off);
+
+              const bl = this._doc.createElementNS(SVG_NS, 'feGaussianBlur');
+              bl.setAttribute('in', offRes);
+              bl.setAttribute('stdDeviation', `${fmtN(Math.max(0.5, bx / 2))} ${fmtN(Math.max(0.5, by / 2))}`);
+              const blRes = `fx_${++stepState.i}`;
+              bl.setAttribute('result', blRes);
+              flEl.appendChild(bl);
+
+              const fl = this._doc.createElementNS(SVG_NS, 'feFlood');
+              fl.setAttribute('flood-color', floodCol);
+              fl.setAttribute('flood-opacity', floodAlpha);
+              const flRes = `fx_${++stepState.i}`;
+              fl.setAttribute('result', flRes);
+              flEl.appendChild(fl);
+
+              const tint = this._doc.createElementNS(SVG_NS, 'feComposite');
+              tint.setAttribute('in', flRes);
+              tint.setAttribute('in2', blRes);
+              tint.setAttribute('operator', 'in');
+              const tintRes = `fx_${++stepState.i}`;
+              tint.setAttribute('result', tintRes);
+              flEl.appendChild(tint);
+
+              if (f.knockout) {
+                const ko = this._doc.createElementNS(SVG_NS, 'feComposite');
+                ko.setAttribute('in', tintRes);
+                ko.setAttribute('in2', prevRes);
+                ko.setAttribute('operator', 'out');
+                prevRes = `fx_${++stepState.i}`;
+                ko.setAttribute('result', prevRes);
+                flEl.appendChild(ko);
+              } else {
+                prevRes = tintRes;
+              }
+            } else {
+              const fe = this._doc.createElementNS(SVG_NS, 'feDropShadow');
+              fe.setAttribute('in', prevRes);
+              fe.setAttribute('dx', fmtN(Math.cos(rad) * dist));
+              fe.setAttribute('dy', fmtN(Math.sin(rad) * dist));
+              fe.setAttribute('stdDeviation', fmtN(Math.max(1, (bx + by) / 4)));
+              fe.setAttribute('flood-color', floodCol);
+              fe.setAttribute('flood-opacity', floodAlpha);
+              prevRes = `fx_${++stepState.i}`;
+              fe.setAttribute('result', prevRes);
+              flEl.appendChild(fe);
+            }
+          } else if (f.t === 'bv') {
+            const rad = ((Number(f.angle) || 45) * Math.PI) / 180;
+            const dist = Number(f.distance) || 4;
+            const bx = Number(f.blurX) || 4;
+            const by = Number(f.blurY) || 4;
+            const hiCol = hexFromRgbInt(f.highlightColor === undefined ? 0xffffff : f.highlightColor);
+            const shCol = hexFromRgbInt(f.shadowColor === undefined ? 0x000000 : f.shadowColor);
+            const dx = Math.cos(rad) * dist;
+            const dy = Math.sin(rad) * dist;
+
+            const feHi = this._doc.createElementNS(SVG_NS, 'feDropShadow');
+            feHi.setAttribute('in', prevRes);
+            feHi.setAttribute('dx', fmtN(-dx));
+            feHi.setAttribute('dy', fmtN(-dy));
+            feHi.setAttribute('stdDeviation', fmtN(Math.max(0.5, (bx + by) / 4)));
+            feHi.setAttribute('flood-color', hiCol);
+            feHi.setAttribute('flood-opacity', fmtN(f.highlightAlpha === undefined ? 0.8 : f.highlightAlpha));
+            const hiRes = `fx_${++stepState.i}`;
+            feHi.setAttribute('result', hiRes);
+            flEl.appendChild(feHi);
+
+            const feSh = this._doc.createElementNS(SVG_NS, 'feDropShadow');
+            feSh.setAttribute('in', hiRes);
+            feSh.setAttribute('dx', fmtN(dx));
+            feSh.setAttribute('dy', fmtN(dy));
+            feSh.setAttribute('stdDeviation', fmtN(Math.max(0.5, (bx + by) / 4)));
+            feSh.setAttribute('flood-color', shCol);
+            feSh.setAttribute('flood-opacity', fmtN(f.shadowAlpha === undefined ? 0.8 : f.shadowAlpha));
             prevRes = `fx_${++stepState.i}`;
-            fe.setAttribute('result', prevRes);
-            flEl.appendChild(fe);
+            feSh.setAttribute('result', prevRes);
+            flEl.appendChild(feSh);
           } else if (f.t === 'cm') {
             const rawM = Array.isArray(f.matrix) ? f.matrix : (Array.isArray(f.m) ? f.m : null);
             if (rawM && rawM.length >= 20) {
