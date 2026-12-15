@@ -14,6 +14,10 @@
  * every recognized pattern and reason.
  */
 
+import {
+  liftAvm1ToNativeScript,
+  type SwfTrackScriptTarget,
+} from "./swfActionScriptLifter";
 import type {
   SwfActionRecord,
   SwfDisplayEntry,
@@ -40,6 +44,7 @@ export interface SwfIntentLiftInput {
   entryFrame: number;
   entryStops: boolean;
   totalFrames: number;
+  playableFrameCount?: number;
   nativeFps: number;
   isActionScript3: boolean;
   isComplexVmSwf: boolean;
@@ -50,6 +55,7 @@ export interface SwfIntentLiftInput {
   liftedStateButtonsCount: number;
   emittedSpriteTimelines: SwfEmittedSpriteTimelineCandidate[];
   detectedGrids: SwfIntentDetectedGrid[];
+  trackTargets?: SwfTrackScriptTarget[];
 }
 
 export interface SwfIntentLiftOutput {
@@ -60,6 +66,16 @@ export interface SwfIntentLiftOutput {
   frameTimelineSkillAst: string;
   /** Additional lifted (:use-skill ...) declarations (e.g. arrow-mover, wasd-mover, morph-mask-reveal). */
   takeoverSkillsAst: string;
+  /** Capability-sandboxed (:script :id "swf-lifted-logic" ...) emitted when clean AVM1 logic lifts natively. */
+  liftedScriptAst: string;
+  /** Declarative gestures invoking lifted script handler functions (:action "call" :fn "..."). */
+  liftedScriptGestures: string[];
+  /** Variable names referenced by the lifted script so (:vars ...) declares every slot. */
+  liftedScriptVars: string[];
+  /** Button character IDs whose conditional actions were lifted into liftedScriptAst. */
+  liftedScriptButtonIds: number[];
+  /** True when liftedScriptAst owns main-timeline & clipAction execution (omit redundant legacy rules). */
+  scriptOwnsActionRules: boolean;
   /** True when the main timeline is owned by (:use-skill "frame-timeline" ...) instead of raw swf_frame rules. */
   useFrameTimelineSkill: boolean;
   /** Named actor whose movement rules were lifted onto arrow-mover / wasd-mover skill. */
@@ -338,6 +354,7 @@ export function analyzeAndLiftSwfIntent(input: SwfIntentLiftInput): SwfIntentLif
     entryFrame,
     entryStops,
     totalFrames,
+    playableFrameCount = Math.max(1, totalFrames - entryFrame + 1),
     nativeFps,
     isActionScript3,
     isComplexVmSwf,
@@ -348,6 +365,7 @@ export function analyzeAndLiftSwfIntent(input: SwfIntentLiftInput): SwfIntentLif
     liftedStateButtonsCount,
     emittedSpriteTimelines,
     detectedGrids,
+    trackTargets = [],
   } = input;
 
   const vmFallbackReasons = new Set<string>();
@@ -544,6 +562,44 @@ export function analyzeAndLiftSwfIntent(input: SwfIntentLiftInput): SwfIntentLif
       detectedPatterns.add('keyboard-mover-lifted');
       liftedReasons.push(
         `Lifted keyboard-driven actor "${actor}" directly onto reusable (:use-skill "${liftedMoverSkill.skillId}") with zero SWF VM`
+      );
+    }
+  }
+
+  // 1c. General-purpose AVM1 ActionScript -> Native Capability-Sandboxed (:script ...) Lifter:
+  // When an SWF's remaining blockers are purely clean, self-contained AVM1 scripts (onEnterFrame loops,
+  // conditional branches, clipActions, eventHandlers, or multi-key/score logic) with zero hard VM-only
+  // dependencies (no ABC/AS3, no Flash audio/EditText/bitmaps/filters/RGB transforms/pools/unlifted opcodes),
+  // lift directly into a native (:script :id "swf-lifted-logic" ...) module powered by lazy ASTScriptVM and drop (:swf-vm)!
+  const scriptLiftOnlyBlockers = new Set([
+    'avm1-clip-actions',
+    'avm1-enter-frame-loop',
+    'avm1-keyboard-polling',
+    'avm1-conditional-branching',
+    'avm1-script-event-handlers',
+  ]);
+  let liftedScriptResult: ReturnType<typeof liftAvm1ToNativeScript> | null = null;
+  const hasNonScriptBlocker = Array.from(vmFallbackReasons).some((r) => !scriptLiftOnlyBlockers.has(r));
+  const hasAnyScriptableBlocker = Array.from(vmFallbackReasons).some((r) => scriptLiftOnlyBlockers.has(r));
+
+  if (!liftedMoverSkill && !hasNonScriptBlocker && hasAnyScriptableBlocker) {
+    const candidate = liftAvm1ToNativeScript({
+      ctx,
+      entryFrame,
+      totalFrames,
+      playableFrameCount,
+      trackTargets,
+    });
+    const liftedCapSet = new Set(candidate.liftedCapabilities || []);
+    const coversAllRemaining = Array.from(vmFallbackReasons).every((r) => liftedCapSet.has(r));
+    if (candidate.lifted && coversAllRemaining) {
+      liftedScriptResult = candidate;
+      for (const b of liftedCapSet) {
+        vmFallbackReasons.delete(b);
+      }
+      detectedPatterns.add('avm1-lifted-to-native-script');
+      liftedReasons.push(
+        `Lifted ${candidate.statementCount} AVM1 ActionScript statement(s)${candidate.handlerCount > 0 ? ` & ${candidate.handlerCount} handler(s)` : ''} directly into capability-sandboxed (:script "swf-lifted-logic") with zero SWF VM`
       );
     }
   }
@@ -789,6 +845,7 @@ export function analyzeAndLiftSwfIntent(input: SwfIntentLiftInput): SwfIntentLif
   }
 
   const recommendedSkills = Array.from(recommendedSkillsSet);
+  const scriptLiftedActive = Boolean(omitSwfVm && liftedScriptResult?.lifted);
   const report: SwfIntentLiftReport = {
     liftMode,
     canDropSwfVm,
@@ -803,6 +860,12 @@ export function analyzeAndLiftSwfIntent(input: SwfIntentLiftInput): SwfIntentLif
       keyBindings: usedKeysCount,
       frameTimelines: useFrameTimelineSkill ? 1 : 0,
       stateButtons: liftedStateButtonsCount,
+      ...(scriptLiftedActive
+        ? {
+            liftedScripts: 1,
+            liftedScriptHandlers: liftedScriptResult?.handlerCount || 0,
+          }
+        : {}),
     },
     ...(liftedSkills.length > 0 ? { liftedSkills } : {}),
     ...(recommendedSkills.length > 0 ? { recommendedSkills } : {}),
@@ -819,6 +882,11 @@ export function analyzeAndLiftSwfIntent(input: SwfIntentLiftInput): SwfIntentLif
     nativePrimitivesAst: astSections.join(''),
     frameTimelineSkillAst,
     takeoverSkillsAst: emittedTakeoverSkillLines.length > 0 ? `${emittedTakeoverSkillLines.join('\n')}\n` : '',
+    liftedScriptAst: scriptLiftedActive && liftedScriptResult ? liftedScriptResult.scriptAst : '',
+    liftedScriptGestures: scriptLiftedActive && liftedScriptResult ? liftedScriptResult.scriptGestures : [],
+    liftedScriptVars: scriptLiftedActive && liftedScriptResult ? liftedScriptResult.referencedVars : [],
+    liftedScriptButtonIds: scriptLiftedActive && liftedScriptResult ? liftedScriptResult.liftedButtonIds : [],
+    scriptOwnsActionRules: scriptLiftedActive,
     useFrameTimelineSkill,
     liftedMoverActor: omitSwfVm && liftedMoverSkill ? liftedMoverSkill.actor : undefined,
     omitSwfVm,

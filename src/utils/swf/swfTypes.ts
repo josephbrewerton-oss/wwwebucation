@@ -186,6 +186,8 @@ export interface SwfIntentLiftReport {
     keyBindings: number;
     frameTimelines?: number;
     stateButtons?: number;
+    liftedScripts?: number;
+    liftedScriptHandlers?: number;
   };
   liftedSkills?: string[];
   recommendedSkills?: string[];

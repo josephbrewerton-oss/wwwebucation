@@ -25,6 +25,7 @@ import {
   detectSymbolGridLattices,
   type SwfEmittedSpriteTimelineCandidate,
 } from "./swfIntentLifter";
+import type { SwfTrackScriptTarget } from "./swfActionScriptLifter";
 import type {
   Avm1LiftedStatement,
   SwfActionRecord,
@@ -209,8 +210,12 @@ export async function emitSwfStageAndAst(
     const charRenderCount = new Map<number, number>();
     const dynamicBindings: string[] = [];
     const dynamicRules: string[] = [];
+    const actionOwnedRules: string[] = [];
     const deferredMainTimelineRules: string[] = [];
     const dynamicGestures: string[] = [];
+    const actionOwnedGestures: string[] = [];
+    const complexButtonGestures: Array<{ buttonId: number; line: string }> = [];
+    const scriptTrackTargets: SwfTrackScriptTarget[] = [];
     const emittedButtonSkills: string[] = [];
     let liftedStateButtonsCount = 0;
     const reactiveVars = new Map<string, { val: any; min?: number; max?: number; label?: string }>();
@@ -439,7 +444,7 @@ export async function emitSwfStageAndAst(
         if (steps.length === 0) continue;
         const bodySteps = steps.length === 1 ? steps[0] : `(:seq ${steps.join(' ')})`;
         const targetSel = h.target === '__stage__' ? '#scene-root' : `#swf-inst-${sanitizeAstIdent(h.target)}`;
-        dynamicGestures.push(`    (:on-click :target "${targetSel}" ${bodySteps})`);
+        actionOwnedGestures.push(`    (:on-click :target "${targetSel}" ${bodySteps})`);
       }
     };
 
@@ -847,10 +852,10 @@ export async function emitSwfStageAndAst(
               const bodySteps = steps.length === 1 ? steps[0] : `(:seq ${steps.join(' ')})`;
               if (ba.keyCode > 0) {
                 const keySpec = mapSwfButtonKeyCode(ba.keyCode);
-                dynamicGestures.push(`    (:on-key :code "${keySpec.domCode}" ${bodySteps})`);
+                complexButtonGestures.push({ buttonId: btn.buttonId, line: `    (:on-key :code "${keySpec.domCode}" ${bodySteps})` });
               }
               if (ba.isClick) {
-                dynamicGestures.push(`    (:on-click :target "#${btnDomId}"${hitTargetAttr} ${bodySteps})`);
+                complexButtonGestures.push({ buttonId: btn.buttonId, line: `    (:on-click :target "#${btnDomId}"${hitTargetAttr} ${bodySteps})` });
               }
             }
           }
@@ -1169,7 +1174,7 @@ export async function emitSwfStageAndAst(
         // Button/clip event handlers (e.g. playBtn.onRelease = function() { ... })
         emitEventHandlersToGestures(ab.eventHandlers, mainLabelMap);
       }
-      dynamicRules.push(...mainActionRules);
+      actionOwnedRules.push(...mainActionRules);
 
       // Build presence guard restricted to active playable frames [entryFrame..totalFrames]
       const buildActivePresenceGuard = (frameStates: Map<number, SwfDisplayEntry>): string | undefined => {
@@ -1370,6 +1375,17 @@ export async function emitSwfStageAndAst(
         }
 
         // Lift PlaceObject2 ClipActions (onClipEvent(load), enterFrame, keyDown, mouseDown)
+        if (track.clipActions.length > 0) {
+          const trackActiveFrames = Array.from(track.frameStates.keys())
+            .filter((f) => f >= entryFrame)
+            .sort((a, b) => a - b);
+          scriptTrackTargets.push({
+            domId,
+            firstActiveFrame: trackFirstActiveFrame,
+            activeFrames: trackActiveFrames,
+            clipActions: track.clipActions,
+          });
+        }
         for (const ca of track.clipActions) {
           registerUsedKeys(ca.actionRecord.usedKeys);
           const stmts = ca.actionRecord.statements || [];
@@ -1381,13 +1397,13 @@ export async function emitSwfStageAndAst(
               if (isEntryLoad && st.kind === 'setVar' && st.varName && st.rawVal !== undefined && !st.when) {
                 reactiveVars.set(st.varName, { val: st.rawVal });
               } else {
-                emitStatementToRules(st, mainLabelMap, loadGuard, dynamicRules, !isEntryLoad);
+                emitStatementToRules(st, mainLabelMap, loadGuard, actionOwnedRules, !isEntryLoad);
               }
             }
           }
           if (ca.events.includes('enterFrame')) {
             for (const st of stmts) {
-              emitStatementToRules(st, mainLabelMap, parentActiveWhen);
+              emitStatementToRules(st, mainLabelMap, parentActiveWhen, actionOwnedRules);
             }
           }
           if (ca.events.includes('mouseDown')) {
@@ -1395,7 +1411,7 @@ export async function emitSwfStageAndAst(
             for (const st of stmts) steps.push(...emitStatementToGestureSteps(st, mainLabelMap));
             if (steps.length > 0) {
               const body = steps.length === 1 ? steps[0] : `(:seq ${steps.join(' ')})`;
-              dynamicGestures.push(`    (:on-click :target "#${domId}" ${body})`);
+              actionOwnedGestures.push(`    (:on-click :target "#${domId}" ${body})`);
             }
           }
           if (ca.events.includes('keyDown') || ca.events.includes('keyPress')) {
@@ -1404,7 +1420,7 @@ export async function emitSwfStageAndAst(
             if (steps.length > 0) {
               const body = steps.length === 1 ? steps[0] : `(:seq ${steps.join(' ')})`;
               const keySpec = ca.keyCode ? mapSwfButtonKeyCode(ca.keyCode) : mapFlashKeyCode(32);
-              dynamicGestures.push(`    (:on-key :code "${keySpec.domCode}" ${body})`);
+              actionOwnedGestures.push(`    (:on-key :code "${keySpec.domCode}" ${body})`);
             }
           }
         }
@@ -1606,11 +1622,13 @@ export async function emitSwfStageAndAst(
     const isActionScript3 = Boolean(isAs3Flag || (hasDoAbcTag && !hasAvm1Bytecode));
 
     const totalPoolSlotsPreLift = poolSlotsCreated.reduce((acc, p) => acc + p.count, 0);
+    const playableFrameCountFinal = Math.max(1, totalFrames - entryFrame + 1);
     const intentLiftOut = analyzeAndLiftSwfIntent({
       ctx,
       entryFrame,
       entryStops,
       totalFrames,
+      playableFrameCount: playableFrameCountFinal,
       nativeFps,
       isActionScript3,
       isComplexVmSwf,
@@ -1621,7 +1639,28 @@ export async function emitSwfStageAndAst(
       liftedStateButtonsCount,
       emittedSpriteTimelines,
       detectedGrids,
+      trackTargets: scriptTrackTargets,
     });
+
+    if (intentLiftOut.scriptOwnsActionRules) {
+      const liftedBtnSet = new Set(intentLiftOut.liftedScriptButtonIds);
+      for (const bg of complexButtonGestures) {
+        if (!liftedBtnSet.has(bg.buttonId)) {
+          dynamicGestures.push(bg.line);
+        }
+      }
+      if (intentLiftOut.liftedScriptGestures.length > 0) {
+        dynamicGestures.push(...intentLiftOut.liftedScriptGestures);
+      }
+    } else {
+      dynamicRules.push(...actionOwnedRules);
+      if (actionOwnedGestures.length > 0) {
+        dynamicGestures.push(...actionOwnedGestures);
+      }
+      for (const bg of complexButtonGestures) {
+        dynamicGestures.push(bg.line);
+      }
+    }
 
     if (!intentLiftOut.useFrameTimelineSkill && deferredMainTimelineRules.length > 0) {
       dynamicRules.push(...deferredMainTimelineRules);
@@ -1646,7 +1685,7 @@ export async function emitSwfStageAndAst(
       ? `\n  (:gestures (\n${dynamicGestures.join('\n')}\n  ))\n`
       : '';
 
-    // Merge variables from legacy actionBlocks + reactiveVars
+    // Merge variables from legacy actionBlocks + reactiveVars + liftedScriptVars
     const varMap = new Map<string, { val: any; min?: number; max?: number }>();
     reactiveVars.forEach((meta, name) => varMap.set(name, meta));
     actionBlocks.forEach((ab) => {
@@ -1654,6 +1693,11 @@ export async function emitSwfStageAndAst(
         if (!varMap.has(v.name)) varMap.set(v.name, { val: v.value, min: 0, max: 100 });
       });
     });
+    for (const vName of intentLiftOut.liftedScriptVars) {
+      if (!varMap.has(vName)) {
+        varMap.set(vName, { val: vName === 'swf_frame' ? entryFrame : 0 });
+      }
+    }
 
     // When (:use-skill "frame-timeline" ...) owns the main timeline, omit duplicated raw timeline vars
     if (intentLiftOut.useFrameTimelineSkill) {
@@ -2172,7 +2216,7 @@ export async function emitSwfStageAndAst(
   :fps ${Math.round(frameRate) || 24}
   :stageWidth ${width}
   :stageHeight ${height}
-${controlsAst}${skillsAst}${swfVmAst}${varsAst}${inputsAst}
+${controlsAst}${skillsAst}${intentLiftOut.liftedScriptAst}${swfVmAst}${varsAst}${inputsAst}
   (:static (
     (:element :target "#bg" :cache true)
     (:element :target "#swf-bg-card" :cache true)
