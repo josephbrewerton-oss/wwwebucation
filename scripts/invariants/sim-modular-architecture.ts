@@ -39,6 +39,7 @@ export async function runModularArchitectureInvariants(): Promise<number> {
       'ast-state-scorm.js',
       'player-ui-checkpoints.js',
       'site-gestures-whiteboard.js',
+      'site-gestures-map.js',
       'ast-compiler.js',
       'ast-profiler.js',
       'ast-exporter.js',
@@ -139,6 +140,7 @@ export async function runModularArchitectureInvariants(): Promise<number> {
       typeof ll.ensureStateScorm === 'function' &&
       typeof ll.ensureCheckpoints === 'function' &&
       typeof ll.ensureWhiteboard === 'function' &&
+      typeof ll.ensureMapSkill === 'function' &&
       typeof ll.ensureStudio === 'function' &&
       typeof ll.ensureBroadcast === 'function' &&
       typeof ll.ensureProfiler === 'function' &&
@@ -826,7 +828,23 @@ export async function runModularArchitectureInvariants(): Promise<number> {
     actExports._releaseHoldForGesture.call(mockActHost, holdGesture);
     assert.strictEqual(mockActHost.engine.vars.boost, false, '_releaseHoldForGesture must restore default releaseVal');
 
-    // Verify site-gestures-input.js exports, universal key execution, generic/rotate/trackball drag & stage enhancement
+    // Verify site-gestures-map.js lazy plugin exports
+    const mapSb: any = {
+      console, Math, Number, String, Boolean, Array, Object, Map, Set, RegExp, Error, JSON, Date,
+      parseInt, parseFloat, isNaN, isFinite,
+      window: {},
+    };
+    mapSb.globalThis = mapSb;
+    mapSb.self = mapSb.window;
+    const mapCode = fs.readFileSync(path.join(process.cwd(), 'static', 'player', 'site-gestures-map.js'), 'utf8');
+    vm.runInNewContext(mapCode, mapSb, { filename: 'static/player/site-gestures-map.js' });
+    const mapExports = mapSb.ASTGesturesMap || mapSb.window.ASTGesturesMap;
+    assert.ok(mapExports, 'site-gestures-map.js must export ASTGesturesMap');
+    assert.ok(Array.isArray(mapExports.MAP_ACTION_NAMES) && mapExports.MAP_ACTION_NAMES.includes('map-select'), 'ASTGesturesMap must declare MAP_ACTION_NAMES');
+    assert.strictEqual(typeof mapExports.handleInteractiveMapAction, 'function', 'ASTGesturesMap must export handleInteractiveMapAction');
+    assert.strictEqual(typeof mapExports.registerWithGestures, 'function', 'ASTGesturesMap must export registerWithGestures');
+
+    // Verify site-gestures-compound.js, site-gestures-drag.js & site-gestures-input.js exports, universal key execution, generic/rotate/trackball drag & stage enhancement
     const inpSb: any = {
       console, Math, Number, String, Boolean, Array, Object, Map, Set, RegExp, Error, JSON, Date,
       parseInt, parseFloat, isNaN, isFinite, setTimeout, clearTimeout,
@@ -836,6 +854,25 @@ export async function runModularArchitectureInvariants(): Promise<number> {
     };
     inpSb.globalThis = inpSb;
     inpSb.self = inpSb.window;
+    const compoundCode = fs.readFileSync(path.join(process.cwd(), 'static', 'player', 'site-gestures-compound.js'), 'utf8');
+    vm.runInNewContext(compoundCode, inpSb, { filename: 'static/player/site-gestures-compound.js' });
+    const compoundExports = inpSb.ASTGesturesCompound || inpSb.window.ASTGesturesCompound;
+    assert.ok(compoundExports, 'site-gestures-compound.js must export ASTGesturesCompound');
+    for (const fnName of ['isMotorAssistActive', 'handleSequenceInput', 'handleChordKeyDown', 'handleChordPointerDown', 'releaseChordPointerHold']) {
+      assert.strictEqual(typeof compoundExports[fnName], 'function', `ASTGesturesCompound must export function ${fnName}`);
+    }
+    const dragCode = fs.readFileSync(path.join(process.cwd(), 'static', 'player', 'site-gestures-drag.js'), 'utf8');
+    vm.runInNewContext(dragCode, inpSb, { filename: 'static/player/site-gestures-drag.js' });
+    const dragExports = inpSb.ASTGesturesDrag || inpSb.window.ASTGesturesDrag;
+    assert.ok(dragExports, 'site-gestures-drag.js must export ASTGesturesDrag');
+    for (const fnName of [
+      'getControlLabel', 'captureRollbackSnapshot', 'handleTrackballDrag', 'buildGenericDragCfg',
+      'handleGenericDrag', 'handleRotateDrag', 'handleBindInputDrag', 'handleFocusedDraggableKey',
+      'findAimGestureForEl', 'startAimSession', 'applyAimAtPoint', 'handleAimDrag',
+      'findDropZoneGestureForEl', 'getElementSvgBoxCenter', 'updateDropZoneHover', 'finalizeDropZone',
+    ]) {
+      assert.strictEqual(typeof dragExports[fnName], 'function', `ASTGesturesDrag must export function ${fnName}`);
+    }
     const inpCode = fs.readFileSync(path.join(process.cwd(), 'static', 'player', 'site-gestures-input.js'), 'utf8');
     vm.runInNewContext(inpCode, inpSb, { filename: 'static/player/site-gestures-input.js' });
     const inpExports = inpSb.ASTGesturesInput || inpSb.window.ASTGesturesInput;

@@ -826,6 +826,8 @@ async function testInteractiveEditText() {
 
 async function testDecoupledMediaInputRoute() {
   const gesturesSrc = fs.readFileSync(path.resolve('static/player/site-gestures.js'), 'utf8');
+  const gesturesCompoundSrc = fs.readFileSync(path.resolve('static/player/site-gestures-compound.js'), 'utf8');
+  const gesturesDragSrc = fs.readFileSync(path.resolve('static/player/site-gestures-drag.js'), 'utf8');
   const gesturesInputSrc = fs.readFileSync(path.resolve('static/player/site-gestures-input.js'), 'utf8');
   const gesturesProfileSrc = fs.readFileSync(path.resolve('static/player/site-gestures-profile.js'), 'utf8');
   const gesturesAstSrc = fs.readFileSync(path.resolve('static/player/player-gestures.ast'), 'utf8');
@@ -860,6 +862,8 @@ async function testDecoupledMediaInputRoute() {
   sandbox.window = sandbox;
 
   vm.runInNewContext(gesturesProfileSrc, sandbox);
+  vm.runInNewContext(gesturesCompoundSrc, sandbox);
+  vm.runInNewContext(gesturesDragSrc, sandbox);
   vm.runInNewContext(gesturesInputSrc, sandbox);
   vm.runInNewContext(gesturesSrc, sandbox);
   loadAvm1RuntimeIntoSandbox(sandbox);

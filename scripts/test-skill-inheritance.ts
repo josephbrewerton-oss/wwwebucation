@@ -323,6 +323,9 @@ function createHeadlessPlayer(
   loadScript('ast-engine.js');
   loadScript('site-gestures-profile.js');
   loadScript('site-gestures-actions.js');
+  loadScript('site-gestures-map.js');
+  loadScript('site-gestures-compound.js');
+  loadScript('site-gestures-drag.js');
   loadScript('site-gestures-input.js');
   loadScript('site-gestures.js');
   if (opts.loadArcade) {

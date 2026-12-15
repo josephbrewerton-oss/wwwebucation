@@ -996,6 +996,14 @@
           subTasks.push(_llSubs.ensureArcade(this).catch(() => null));
         }
 
+        const needsMapSkill = Boolean(
+          (Array.isArray(scene.skills) && scene.skills.some(s => s && (s.id === 'interactive-map' || s.name === 'interactive-map'))) ||
+          (Array.isArray(scene.gestures) && scene.gestures.some(g => g && typeof g.action === 'string' && g.action.startsWith('map-')))
+        );
+        if (needsMapSkill && !global.ASTGesturesMap && !(typeof window !== 'undefined' && window.ASTGesturesMap) && typeof _llSubs.ensureMapSkill === 'function') {
+          subTasks.push(_llSubs.ensureMapSkill().catch(() => null));
+        }
+
         if (subTasks.length > 0) {
           await Promise.all(subTasks);
           if (this._loadSequence !== loadSeq) {

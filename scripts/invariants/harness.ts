@@ -51,6 +51,9 @@ export const SITE_GESTURES_RUNTIME_MODULES = [
   'site-gestures-whiteboard.js',
   'site-gestures-hud.js',
   'site-gestures-actions.js',
+  'site-gestures-map.js',
+  'site-gestures-compound.js',
+  'site-gestures-drag.js',
   'site-gestures-input.js',
   'site-gestures.js',
 ];

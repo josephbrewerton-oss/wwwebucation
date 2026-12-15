@@ -255,153 +255,6 @@
       return prof;
     }
 
-    _stripSexpComments(source) {
-      const _p = _getGesturesProfile();
-      return _p && typeof _p._stripSexpComments === 'function' ? _p._stripSexpComments.call(this, source) : String(source || '');
-    }
-
-    _extractSexpBlock(source, headToken) {
-      const _p = _getGesturesProfile();
-      return _p && typeof _p._extractSexpBlock === 'function' ? _p._extractSexpBlock.call(this, source, headToken) : null;
-    }
-
-    _extractChildSexps(block) {
-      const _p = _getGesturesProfile();
-      return _p && typeof _p._extractChildSexps === 'function' ? _p._extractChildSexps.call(this, block) : [];
-    }
-
-    _extractAllSexpBlocks(source, headToken) {
-      const _p = _getGesturesProfile();
-      return _p && typeof _p._extractAllSexpBlocks === 'function' ? _p._extractAllSexpBlocks.call(this, source, headToken) : [];
-    }
-
-    _stripChildSexps(block) {
-      const _p = _getGesturesProfile();
-      return _p && typeof _p._stripChildSexps === 'function' ? _p._stripChildSexps.call(this, block) : '';
-    }
-
-    _kebabToCamel(key) {
-      const _p = _getGesturesProfile();
-      return _p && typeof _p._kebabToCamel === 'function' ? _p._kebabToCamel.call(this, key) : String(key || '');
-    }
-
-    _escapeTemplateValue(val) {
-      const _p = _getGesturesProfile();
-      return _p && typeof _p._escapeTemplateValue === 'function' ? _p._escapeTemplateValue.call(this, val) : String(val ?? '');
-    }
-
-    _resolveSkillParams(skillDef, usageParams) {
-      const _p = _getGesturesProfile();
-      return _p && typeof _p._resolveSkillParams === 'function' ? _p._resolveSkillParams.call(this, skillDef, usageParams) : {};
-    }
-
-    _expandSkillTemplate(raw, params, isJsExprField = false) {
-      const _p = _getGesturesProfile();
-      return _p && typeof _p._expandSkillTemplate === 'function' ? _p._expandSkillTemplate.call(this, raw, params, isJsExprField) : raw;
-    }
-
-    _parseSkillsBlock(skillsBlock) {
-      const _p = _getGesturesProfile();
-      return _p && typeof _p._parseSkillsBlock === 'function' ? _p._parseSkillsBlock.call(this, skillsBlock) : new Map();
-    }
-
-    _parseSkillStepSexp(stepSexp) {
-      const _p = _getGesturesProfile();
-      return _p && typeof _p._parseSkillStepSexp === 'function' ? _p._parseSkillStepSexp.call(this, stepSexp) : null;
-    }
-
-    _expandSkillStep(step, params) {
-      const _p = _getGesturesProfile();
-      return _p && typeof _p._expandSkillStep === 'function' ? _p._expandSkillStep.call(this, step, params) : step;
-    }
-
-    _buildSceneSkillRegistry(scene, baseSkills) {
-      const _p = _getGesturesProfile();
-      return _p && typeof _p._buildSceneSkillRegistry === 'function' ? _p._buildSceneSkillRegistry.call(this, scene, baseSkills) : new Map();
-    }
-
-    _resolveSkillDefinition(skillId, registry) {
-      const _p = _getGesturesProfile();
-      return _p && typeof _p._resolveSkillDefinition === 'function' ? _p._resolveSkillDefinition.call(this, skillId, registry) : null;
-    }
-
-    expandSceneSkills(scene, baseSkills) {
-      const _p = _getGesturesProfile();
-      return _p && typeof _p.expandSceneSkills === 'function' ? _p.expandSceneSkills.call(this, scene, baseSkills) : false;
-    }
-
-    _parseKeywordAttrs(sexp) {
-      const _p = _getGesturesProfile();
-      return _p && typeof _p._parseKeywordAttrs === 'function' ? _p._parseKeywordAttrs.call(this, sexp) : {};
-    }
-
-    _parseControlsBlock(blockText) {
-      const _p = _getGesturesProfile();
-      return _p && typeof _p._parseControlsBlock === 'function' ? _p._parseControlsBlock.call(this, blockText) : {};
-    }
-
-    _parsePlayerGesturesAST(astText) {
-      const _p = _getGesturesProfile();
-      if (_p && typeof _p._parsePlayerGesturesAST === 'function') _p._parsePlayerGesturesAST.call(this, astText);
-    }
-
-    _getRawCartridgeAst() {
-      const _p = _getGesturesProfile();
-      return _p && typeof _p._getRawCartridgeAst === 'function' ? _p._getRawCartridgeAst.call(this) : '';
-    }
-
-    _resolveSceneSkillUsages(scene) {
-      const _p = _getGesturesProfile();
-      return _p && typeof _p._resolveSceneSkillUsages === 'function' ? _p._resolveSceneSkillUsages.call(this, scene) : [];
-    }
-
-    _resolveSkillGestures(scene) {
-      const _p = _getGesturesProfile();
-      return _p && typeof _p._resolveSkillGestures === 'function' ? _p._resolveSkillGestures.call(this, scene) : [];
-    }
-
-    _getActiveTimelineSyncSpec(scene) {
-      const _p = _getGesturesProfile();
-      return _p && typeof _p._getActiveTimelineSyncSpec === 'function' ? _p._getActiveTimelineSyncSpec.call(this, scene) : null;
-    }
-
-    _bindTimelineVarSync() {
-      const _p = _getGesturesProfile();
-      if (_p && typeof _p._bindTimelineVarSync === 'function') _p._bindTimelineVarSync.call(this);
-    }
-
-    _syncCartridgeControls() {
-      const _p = _getGesturesProfile();
-      if (_p && typeof _p._syncCartridgeControls === 'function') _p._syncCartridgeControls.call(this);
-    }
-
-    _isControlEnabled(flagName) {
-      const _p = _getGesturesProfile();
-      return _p && typeof _p._isControlEnabled === 'function'
-        ? _p._isControlEnabled.call(this, flagName)
-        : this.activeControls[flagName] !== false;
-    }
-
-    _setElementControlVisibility(el, enabled) {
-      const _p = _getGesturesProfile();
-      if (_p && typeof _p._setElementControlVisibility === 'function') _p._setElementControlVisibility.call(this, el, enabled);
-    }
-
-    _applyControlVisibility() {
-      const _p = _getGesturesProfile();
-      if (_p && typeof _p._applyControlVisibility === 'function') _p._applyControlVisibility.call(this);
-    }
-
-    _playNamedTone(eventName) {
-      const _a = _getGesturesActions();
-      if (_a && typeof _a._playNamedTone === 'function') _a._playNamedTone.call(this, eventName);
-    }
-
-    _normalizeGesture(g) {
-      const _p = _getGesturesProfile();
-      return _p && typeof _p._normalizeGesture === 'function' ? _p._normalizeGesture.call(this, g) : g;
-    }
-
     invalidateGestureCache() {
       const _p = _getGesturesProfile();
       if (_p && typeof _p.invalidateGestureCache === 'function') {
@@ -412,26 +265,6 @@
         this._lastHoverTargetEl = null;
         this._lastHoverCache = null;
       }
-    }
-
-    _getSceneGestureCache(scene) {
-      const _p = _getGesturesProfile();
-      if (_p && typeof _p._getSceneGestureCache === 'function') {
-        return _p._getSceneGestureCache.call(this, scene);
-      }
-      const all = (scene && Array.isArray(scene.gestures)) ? scene.gestures : [];
-      return { all, keys: all, pointer: all, hover: all, trackball: all };
-    }
-
-    _getNormalizedSceneGestures(scene) {
-      const _p = _getGesturesProfile();
-      if (_p && typeof _p._getNormalizedSceneGestures === 'function') return _p._getNormalizedSceneGestures.call(this, scene);
-      return (scene && Array.isArray(scene.gestures)) ? scene.gestures : [];
-    }
-
-    _findPrimarySteppedVar(scene) {
-      const _p = _getGesturesProfile();
-      return _p && typeof _p._findPrimarySteppedVar === 'function' ? _p._findPrimarySteppedVar.call(this, scene) : null;
     }
 
     // =========================================================================
@@ -565,49 +398,6 @@
       }
     }
 
-    // =========================================================================
-    // Declarative Action Engine, Hold Loop & Touch Audio (Delegated to site-gestures-actions.js)
-    // =========================================================================
-
-    _resolveVarBounds(scene, g, varName) {
-      const _a = _getGesturesActions();
-      return _a && typeof _a._resolveVarBounds === 'function'
-        ? _a._resolveVarBounds.call(this, scene, g, varName)
-        : { min: -Infinity, max: Infinity };
-    }
-
-    _resolveHoldReleaseValue(scene, g, holdVarName) {
-      const _a = _getGesturesActions();
-      return _a && typeof _a._resolveHoldReleaseValue === 'function'
-        ? _a._resolveHoldReleaseValue.call(this, scene, g, holdVarName)
-        : 0;
-    }
-
-    _writeEngineVar(varName, value) {
-      const _a = _getGesturesActions();
-      if (_a && typeof _a._writeEngineVar === 'function') _a._writeEngineVar.call(this, varName, value);
-    }
-
-    _speakGestureText(rawText, opts = {}) {
-      const _a = _getGesturesActions();
-      if (_a && typeof _a._speakGestureText === 'function') _a._speakGestureText.call(this, rawText, opts);
-    }
-
-    _playToneSpec(toneSpec) {
-      const _a = _getGesturesActions();
-      if (_a && typeof _a._playToneSpec === 'function') _a._playToneSpec.call(this, toneSpec);
-    }
-
-    _flushPendingTouchAudio(pointerId = null) {
-      const _a = _getGesturesActions();
-      if (_a && typeof _a._flushPendingTouchAudio === 'function') _a._flushPendingTouchAudio.call(this, pointerId);
-    }
-
-    handleTouchEnd() {
-      const _a = _getGesturesActions();
-      if (_a && typeof _a.handleTouchEnd === 'function') _a.handleTouchEnd.call(this);
-    }
-
     handleStageClick() {
       try {
         const primeFn = (typeof window !== 'undefined' && typeof window.primeMobileAudioAndTts === 'function')
@@ -620,196 +410,6 @@
         }
       } catch (_) {}
       this._flushPendingTouchAudio(null);
-    }
-
-    _readMatchedElementAttr(g, matchedEl) {
-      const _a = _getGesturesActions();
-      return _a && typeof _a._readMatchedElementAttr === 'function'
-        ? _a._readMatchedElementAttr.call(this, g, matchedEl)
-        : undefined;
-    }
-
-    _evalGestureExpr(exprText, matchedEl, attrVal, asReturnValue = true, precompiledFn = null) {
-      const _a = _getGesturesActions();
-      return _a && typeof _a._evalGestureExpr === 'function'
-        ? _a._evalGestureExpr.call(this, exprText, matchedEl, attrVal, asReturnValue, precompiledFn)
-        : undefined;
-    }
-
-    _evalConditionExpr(condExpr, matchedEl, attrVal, precompiledFn = null) {
-      const _a = _getGesturesActions();
-      return _a && typeof _a._evalConditionExpr === 'function'
-        ? _a._evalConditionExpr.call(this, condExpr, matchedEl, attrVal, precompiledFn)
-        : !condExpr;
-    }
-
-    _evalGestureGuard(g, matchedEl, attrVal) {
-      const _a = _getGesturesActions();
-      return _a && typeof _a._evalGestureGuard === 'function'
-        ? _a._evalGestureGuard.call(this, g, matchedEl, attrVal)
-        : true;
-    }
-
-    _checkGesturePolicyGate(g, kind = 'press') {
-      const _a = _getGesturesActions();
-      return _a && typeof _a._checkGesturePolicyGate === 'function'
-        ? _a._checkGesturePolicyGate.call(this, g, kind)
-        : true;
-    }
-
-    _emitSiteDirective(directive, scene) {
-      const _a = _getGesturesActions();
-      return _a && typeof _a._emitSiteDirective === 'function'
-        ? _a._emitSiteDirective.call(this, directive, scene)
-        : false;
-    }
-
-    _executeDeclarativeAction(g, matchedEl, attrVal, scene) {
-      const _a = _getGesturesActions();
-      return _a && typeof _a._executeDeclarativeAction === 'function'
-        ? _a._executeDeclarativeAction.call(this, g, matchedEl, attrVal, scene)
-        : false;
-    }
-
-    _applyGesturePress(g, matchedEl, scene, audioQueue = null) {
-      const _a = _getGesturesActions();
-      return _a && typeof _a._applyGesturePress === 'function'
-        ? _a._applyGesturePress.call(this, g, matchedEl, scene, audioQueue)
-        : false;
-    }
-
-    _applyContinuousGestureStep(g, scene, dtSec, matchedEl = null) {
-      const _a = _getGesturesActions();
-      return _a && typeof _a._applyContinuousGestureStep === 'function'
-        ? _a._applyContinuousGestureStep.call(this, g, scene, dtSec, matchedEl)
-        : false;
-    }
-
-    _releaseHoldForGesture(g, forceRelease = false) {
-      const _a = _getGesturesActions();
-      return _a && typeof _a._releaseHoldForGesture === 'function'
-        ? _a._releaseHoldForGesture.call(this, g, forceRelease)
-        : false;
-    }
-
-    _releasePointerEntry(pointerId) {
-      const _a = _getGesturesActions();
-      return _a && typeof _a._releasePointerEntry === 'function'
-        ? _a._releasePointerEntry.call(this, pointerId)
-        : false;
-    }
-
-    _releaseAllHeldInputs(resetHoldVars = true) {
-      const _a = _getGesturesActions();
-      if (_a && typeof _a._releaseAllHeldInputs === 'function') _a._releaseAllHeldInputs.call(this, resetHoldVars);
-    }
-
-    _ensureHoldLoop() {
-      const _a = _getGesturesActions();
-      if (_a && typeof _a._ensureHoldLoop === 'function') _a._ensureHoldLoop.call(this);
-    }
-
-    _stopHoldLoop() {
-      const _a = _getGesturesActions();
-      if (_a && typeof _a._stopHoldLoop === 'function') _a._stopHoldLoop.call(this);
-    }
-
-    stepHoldLoop(dtMs) {
-      const _a = _getGesturesActions();
-      return _a && typeof _a.stepHoldLoop === 'function'
-        ? _a.stepHoldLoop.call(this, dtMs)
-        : false;
-    }
-
-    _runHoldLoop(ts) {
-      const _a = _getGesturesActions();
-      if (_a && typeof _a._runHoldLoop === 'function') _a._runHoldLoop.call(this, ts);
-    }
-
-    _gestureMatchesKey(g, e) {
-      const _a = _getGesturesActions();
-      return _a && typeof _a._gestureMatchesKey === 'function'
-        ? _a._gestureMatchesKey.call(this, g, e)
-        : false;
-    }
-
-    _ensureInteractiveSimPlaying() {
-      const _a = _getGesturesActions();
-      if (_a && typeof _a._ensureInteractiveSimPlaying === 'function') _a._ensureInteractiveSimPlaying.call(this);
-    }
-
-    // =========================================================================
-    // Keyboard, Switch, Stage Enhancement & Pointer Drag Handlers (Delegated to site-gestures-input.js)
-    // =========================================================================
-
-    _handleCheckpointModalKeys(e) {
-      const _i = _getGesturesInput();
-      return _i && typeof _i._handleCheckpointModalKeys === 'function' ? _i._handleCheckpointModalKeys.call(this, e) : false;
-    }
-
-    _executeUniversalKeyRule(rule, scene) {
-      const _i = _getGesturesInput();
-      return _i && typeof _i._executeUniversalKeyRule === 'function' ? _i._executeUniversalKeyRule.call(this, rule, scene) : false;
-    }
-
-    handleKeyDown(e) {
-      const _i = _getGesturesInput();
-      if (_i && typeof _i.handleKeyDown === 'function') _i.handleKeyDown.call(this, e);
-    }
-
-    handleKeyUp(e) {
-      const _i = _getGesturesInput();
-      if (_i && typeof _i.handleKeyUp === 'function') _i.handleKeyUp.call(this, e);
-    }
-
-    handleWindowBlur() {
-      const _i = _getGesturesInput();
-      if (_i && typeof _i.handleWindowBlur === 'function') _i.handleWindowBlur.call(this);
-    }
-
-    handlePointerLeave(e) {
-      const _i = _getGesturesInput();
-      if (_i && typeof _i.handlePointerLeave === 'function') _i.handlePointerLeave.call(this, e);
-    }
-
-    handleContextMenu(e) {
-      const _i = _getGesturesInput();
-      if (_i && typeof _i.handleContextMenu === 'function') _i.handleContextMenu.call(this, e);
-    }
-
-    screenToSvg(clientX, clientY) {
-      const _i = _getGesturesInput();
-      return _i && typeof _i.screenToSvg === 'function' ? _i.screenToSvg.call(this, clientX, clientY) : { x: 0, y: 0 };
-    }
-
-    enhanceSceneInteractivity() {
-      const _i = _getGesturesInput();
-      if (_i && typeof _i.enhanceSceneInteractivity === 'function') _i.enhanceSceneInteractivity.call(this);
-    }
-
-    handlePointerDown(e) {
-      const _i = _getGesturesInput();
-      if (_i && typeof _i.handlePointerDown === 'function') _i.handlePointerDown.call(this, e);
-    }
-
-    handlePointerMove(e) {
-      const _i = _getGesturesInput();
-      if (_i && typeof _i.handlePointerMove === 'function') _i.handlePointerMove.call(this, e);
-    }
-
-    handlePointerUp(e) {
-      const _i = _getGesturesInput();
-      if (_i && typeof _i.handlePointerUp === 'function') _i.handlePointerUp.call(this, e);
-    }
-
-    handlePointerCancel(e) {
-      const _i = _getGesturesInput();
-      if (_i && typeof _i.handlePointerCancel === 'function') _i.handlePointerCancel.call(this, e);
-    }
-
-    handleWheel(e) {
-      const _i = _getGesturesInput();
-      if (_i && typeof _i.handleWheel === 'function') _i.handleWheel.call(this, e);
     }
 
     // =========================================================================
@@ -949,118 +549,6 @@
       return routed;
     }
 
-    handleTrackballDrag(e) {
-      const _i = _getGesturesInput();
-      if (_i && typeof _i.handleTrackballDrag === 'function') _i.handleTrackballDrag.call(this, e);
-    }
-
-    handleGenericDrag(target, svgPt) {
-      const _i = _getGesturesInput();
-      if (_i && typeof _i.handleGenericDrag === 'function') _i.handleGenericDrag.call(this, target, svgPt);
-    }
-
-    handleRotateDrag(target, svgPt) {
-      const _i = _getGesturesInput();
-      if (_i && typeof _i.handleRotateDrag === 'function') _i.handleRotateDrag.call(this, target, svgPt);
-    }
-
-    handleAimDrag(target, svgPt) {
-      const _i = _getGesturesInput();
-      if (_i && typeof _i.handleAimDrag === 'function') _i.handleAimDrag.call(this, target, svgPt);
-    }
-
-    handleBindInputDrag(target, svgPt) {
-      const _i = _getGesturesInput();
-      if (_i && typeof _i.handleBindInputDrag === 'function') _i.handleBindInputDrag.call(this, target, svgPt);
-    }
-
-    // =========================================================================
-    // Whiteboard & Stylus Pen Ink Drawing Layer (Delegated to site-gestures-whiteboard.js)
-    // =========================================================================
-
-    startInkStroke(pt) {
-      const _w = _getGesturesWhiteboard();
-      if (_w && typeof _w.startInkStroke === 'function') _w.startInkStroke.call(this, pt);
-    }
-
-    continueInkStroke(pt) {
-      const _w = _getGesturesWhiteboard();
-      if (_w && typeof _w.continueInkStroke === 'function') _w.continueInkStroke.call(this, pt);
-    }
-
-    endInkStroke() {
-      const _w = _getGesturesWhiteboard();
-      if (_w && typeof _w.endInkStroke === 'function') _w.endInkStroke.call(this);
-    }
-
-    eraseStrokeAt(pt) {
-      const _w = _getGesturesWhiteboard();
-      if (_w && typeof _w.eraseStrokeAt === 'function') _w.eraseStrokeAt.call(this, pt);
-    }
-
-    undoLastStroke() {
-      const _w = _getGesturesWhiteboard();
-      if (_w && typeof _w.undoLastStroke === 'function') _w.undoLastStroke.call(this);
-    }
-
-    redoLastStroke() {
-      const _w = _getGesturesWhiteboard();
-      if (_w && typeof _w.redoLastStroke === 'function') _w.redoLastStroke.call(this);
-    }
-
-    clearWhiteboardInk() {
-      const _w = _getGesturesWhiteboard();
-      if (_w && typeof _w.clearWhiteboardInk === 'function') _w.clearWhiteboardInk.call(this);
-    }
-
-    exportInkToAST(options = {}) {
-      const _w = _getGesturesWhiteboard();
-      return _w && typeof _w.exportInkToAST === 'function'
-        ? _w.exportInkToAST.call(this, options)
-        : '';
-    }
-
-    importInkFromAST(astString, options = {}) {
-      const _w = _getGesturesWhiteboard();
-      return _w && typeof _w.importInkFromAST === 'function'
-        ? _w.importInkFromAST.call(this, astString, options)
-        : 0;
-    }
-
-    exportInkToJSON() {
-      const _w = _getGesturesWhiteboard();
-      return _w && typeof _w.exportInkToJSON === 'function'
-        ? _w.exportInkToJSON.call(this)
-        : { type: 'AST_INK_SESSION', sceneId: 'whiteboard-session', timestamp: Date.now(), strokeCount: 0, strokes: [] };
-    }
-
-    importInkFromJSON(data, options = {}) {
-      const _w = _getGesturesWhiteboard();
-      return _w && typeof _w.importInkFromJSON === 'function'
-        ? _w.importInkFromJSON.call(this, data, options)
-        : 0;
-    }
-
-    broadcastInkSession() {
-      const _w = _getGesturesWhiteboard();
-      if (_w && typeof _w.broadcastInkSession === 'function') _w.broadcastInkSession.call(this);
-    }
-
-    persistInkToSession() {
-      const _w = _getGesturesWhiteboard();
-      if (_w && typeof _w.persistInkToSession === 'function') _w.persistInkToSession.call(this);
-    }
-
-    restoreInkFromSession() {
-      const _w = _getGesturesWhiteboard();
-      if (_w && typeof _w.restoreInkFromSession === 'function') _w.restoreInkFromSession.call(this);
-    }
-
-    showFloatingNotice(message) {
-      const _w = _getGesturesWhiteboard();
-      if (_w && typeof _w.showFloatingNotice === 'function') _w.showFloatingNotice.call(this, message);
-    }
-
     togglePen(forceState) {
       const _w = _getGesturesWhiteboard();
       if (_w && typeof _w.togglePen === 'function') {
@@ -1078,20 +566,6 @@
       }
     }
 
-    // =========================================================================
-    // Stage-Embedded Glass HUD, X-Ray & Touch Ripples (Delegated to site-gestures-hud.js)
-    // =========================================================================
-
-    _rebuildGlassHud() {
-      const _h = _getGesturesHud();
-      if (_h && typeof _h._rebuildGlassHud === 'function') _h._rebuildGlassHud.call(this);
-    }
-
-    setupGlassHud() {
-      const _h = _getGesturesHud();
-      if (_h && typeof _h.setupGlassHud === 'function') _h.setupGlassHud.call(this);
-    }
-
     createHudButton(icon, title, onClick) {
       const _h = _getGesturesHud();
       if (_h && typeof _h.createHudButton === 'function') {
@@ -1105,65 +579,9 @@
       return btn;
     }
 
-    setupXRayTooltip() {
-      const _h = _getGesturesHud();
-      if (_h && typeof _h.setupXRayTooltip === 'function') _h.setupXRayTooltip.call(this);
-    }
-
-    showXRayPopup(pedId, svgX, svgY, pedNode = null) {
-      const _h = _getGesturesHud();
-      if (_h && typeof _h.showXRayPopup === 'function') _h.showXRayPopup.call(this, pedId, svgX, svgY, pedNode);
-    }
-
-    hideXRayPopup() {
-      const _h = _getGesturesHud();
-      if (_h && typeof _h.hideXRayPopup === 'function') _h.hideXRayPopup.call(this);
-    }
-
-    createTouchRipple(x, y) {
-      const _h = _getGesturesHud();
-      if (_h && typeof _h.createTouchRipple === 'function') _h.createTouchRipple.call(this, x, y);
-    }
-
-    // =========================================================================
-    // Procedural WebAudio Sonification (Delegated to site-gestures-actions.js)
-    // =========================================================================
-
-    playAudioTone(frequency = 440, type = 'sine', duration = 0.1, gainVal = 0.15) {
-      const _a = _getGesturesActions();
-      if (_a && typeof _a.playAudioTone === 'function') _a.playAudioTone.call(this, frequency, type, duration, gainVal);
-    }
-
-    playValueTone(ratio, toneRange = null, hitBoundary = false) {
-      const _a = _getGesturesActions();
-      if (_a && typeof _a.playValueTone === 'function') _a.playValueTone.call(this, ratio, toneRange, hitBoundary);
-    }
-
-    announceLive(message, options = {}) {
-      const _a = _getGesturesActions();
-      if (_a && typeof _a.announceLive === 'function') _a.announceLive.call(this, message, options);
-    }
-
     getActiveDragCount() {
       if (this._activeDrags && this._activeDrags.size > 0) return this._activeDrags.size;
       return this.isDragging && this.dragTarget ? 1 : 0;
-    }
-
-    cancelActiveDrag(pointerId = null) {
-      const _i = _getGesturesInput();
-      if (_i && typeof _i.cancelActiveDrag === 'function') {
-        return _i.cancelActiveDrag.call(this, pointerId);
-      }
-      return false;
-    }
-
-    // =========================================================================
-    // Live Simulation Parameters & Controls HUD Dock (Delegated to site-gestures-hud.js)
-    // =========================================================================
-
-    setupSimParametersHud() {
-      const _h = _getGesturesHud();
-      if (_h && typeof _h.setupSimParametersHud === 'function') _h.setupSimParametersHud.call(this);
     }
 
     /**
@@ -1601,13 +1019,152 @@
     return ASTDirectGestureSubsystem;
   };
 
+  // Compact prototype delegation table for peer gesture modules (preserves standalone fallback safety)
+  function _installPeerDelegates(proto, getMod, specs) {
+    for (let i = 0; i < specs.length; i++) {
+      const spec = specs[i];
+      const name = typeof spec === 'string' ? spec : spec[0];
+      const fallback = typeof spec === 'string' ? undefined : spec[1];
+      proto[name] = function () {
+        const mod = getMod();
+        if (mod && typeof mod[name] === 'function') {
+          return mod[name].apply(this, arguments);
+        }
+        return typeof fallback === 'function' ? fallback.apply(this, arguments) : fallback;
+      };
+    }
+  }
+
+  _installPeerDelegates(ASTDirectGestureSubsystem.prototype, _getGesturesProfile, [
+    ['_stripSexpComments', (s) => String(s || '')],
+    ['_extractSexpBlock', null],
+    ['_extractChildSexps', () => []],
+    ['_extractAllSexpBlocks', () => []],
+    ['_stripChildSexps', ''],
+    ['_kebabToCamel', (k) => String(k || '')],
+    ['_escapeTemplateValue', (v) => String(v ?? '')],
+    ['_resolveSkillParams', () => ({})],
+    ['_expandSkillTemplate', (raw) => raw],
+    ['_parseSkillsBlock', () => new Map()],
+    ['_parseSkillStepSexp', null],
+    ['_expandSkillStep', (step) => step],
+    ['_buildSceneSkillRegistry', () => new Map()],
+    ['_resolveSkillDefinition', null],
+    ['expandSceneSkills', false],
+    ['_parseKeywordAttrs', () => ({})],
+    ['_parseControlsBlock', () => ({})],
+    '_parsePlayerGesturesAST',
+    ['_getRawCartridgeAst', ''],
+    ['_resolveSceneSkillUsages', () => []],
+    ['_resolveSkillGestures', () => []],
+    ['_getActiveTimelineSyncSpec', null],
+    '_bindTimelineVarSync',
+    '_syncCartridgeControls',
+    ['_isControlEnabled', function (flagName) { return this.activeControls[flagName] !== false; }],
+    '_setElementControlVisibility',
+    '_applyControlVisibility',
+    ['_normalizeGesture', (g) => g],
+    ['_getSceneGestureCache', (scene) => {
+      const all = (scene && Array.isArray(scene.gestures)) ? scene.gestures : [];
+      return { all, keys: all, pointer: all, hover: all, trackball: all };
+    }],
+    ['_getNormalizedSceneGestures', (scene) => (scene && Array.isArray(scene.gestures)) ? scene.gestures : []],
+    ['_findPrimarySteppedVar', null]
+  ]);
+
+  _installPeerDelegates(ASTDirectGestureSubsystem.prototype, _getGesturesActions, [
+    '_playNamedTone',
+    ['_resolveVarBounds', () => ({ min: -Infinity, max: Infinity })],
+    ['_resolveHoldReleaseValue', 0],
+    '_writeEngineVar',
+    '_speakGestureText',
+    '_playToneSpec',
+    '_flushPendingTouchAudio',
+    'handleTouchEnd',
+    '_readMatchedElementAttr',
+    '_evalGestureExpr',
+    ['_evalConditionExpr', (condExpr) => !condExpr],
+    ['_evalGestureGuard', true],
+    ['_checkGesturePolicyGate', true],
+    ['_emitSiteDirective', false],
+    ['_executeDeclarativeAction', false],
+    ['_applyGesturePress', false],
+    ['_applyContinuousGestureStep', false],
+    ['_releaseHoldForGesture', false],
+    ['_releasePointerEntry', false],
+    '_releaseAllHeldInputs',
+    '_ensureHoldLoop',
+    '_stopHoldLoop',
+    ['stepHoldLoop', false],
+    '_runHoldLoop',
+    ['_gestureMatchesKey', false],
+    '_ensureInteractiveSimPlaying',
+    'playAudioTone',
+    'playValueTone',
+    'announceLive'
+  ]);
+
+  _installPeerDelegates(ASTDirectGestureSubsystem.prototype, _getGesturesInput, [
+    ['_handleCheckpointModalKeys', false],
+    ['_executeUniversalKeyRule', false],
+    'handleKeyDown',
+    'handleKeyUp',
+    'handleWindowBlur',
+    'handlePointerLeave',
+    'handleContextMenu',
+    ['screenToSvg', () => ({ x: 0, y: 0 })],
+    'enhanceSceneInteractivity',
+    'handlePointerDown',
+    'handlePointerMove',
+    'handlePointerUp',
+    'handlePointerCancel',
+    'handleWheel',
+    'handleTrackballDrag',
+    'handleGenericDrag',
+    'handleRotateDrag',
+    'handleAimDrag',
+    'handleBindInputDrag',
+    ['cancelActiveDrag', false]
+  ]);
+
+  _installPeerDelegates(ASTDirectGestureSubsystem.prototype, _getGesturesWhiteboard, [
+    'startInkStroke',
+    'continueInkStroke',
+    'endInkStroke',
+    'eraseStrokeAt',
+    'undoLastStroke',
+    'redoLastStroke',
+    'clearWhiteboardInk',
+    ['exportInkToAST', ''],
+    ['importInkFromAST', 0],
+    ['exportInkToJSON', () => ({ type: 'AST_INK_SESSION', sceneId: 'whiteboard-session', timestamp: Date.now(), strokeCount: 0, strokes: [] })],
+    ['importInkFromJSON', 0],
+    'broadcastInkSession',
+    'persistInkToSession',
+    'restoreInkFromSession',
+    'showFloatingNotice'
+  ]);
+
+  _installPeerDelegates(ASTDirectGestureSubsystem.prototype, _getGesturesHud, [
+    '_rebuildGlassHud',
+    'setupGlassHud',
+    'setupXRayTooltip',
+    'showXRayPopup',
+    'hideXRayPopup',
+    'createTouchRipple',
+    'setupSimParametersHud'
+  ]);
+
   // Expose globally (maintaining backward compatibility with existing index.html bootstrap)
   global.ASTDirectGestureSubsystem = ASTDirectGestureSubsystem;
   global.ASTSiteGestures = ASTDirectGestureSubsystem;
 
-  // Load-order safe hook: if lazy arcade runtime already loaded before site-gestures, attach its plugin actions/skills now.
+  // Load-order safe hooks: if lazy skill plugins already loaded before site-gestures, attach their actions/skills now.
   if (global.ASTArcadeRuntime && typeof global.ASTArcadeRuntime.registerWithGestures === 'function') {
     global.ASTArcadeRuntime.registerWithGestures(ASTDirectGestureSubsystem);
+  }
+  if (global.ASTGesturesMap && typeof global.ASTGesturesMap.registerWithGestures === 'function') {
+    global.ASTGesturesMap.registerWithGestures(ASTDirectGestureSubsystem);
   }
 
 })(typeof window !== 'undefined' ? window : globalThis);

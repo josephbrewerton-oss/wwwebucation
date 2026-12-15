@@ -704,6 +704,8 @@ async function runTests() {
   vm.createContext(rtCtx);
   vm.runInContext(fs.readFileSync(path.join(ROOT_DIR, 'static', 'player', 'site-gestures-profile.js'), 'utf8'), rtCtx);
   vm.runInContext(fs.readFileSync(path.join(ROOT_DIR, 'static', 'player', 'site-gestures-actions.js'), 'utf8'), rtCtx);
+  vm.runInContext(fs.readFileSync(path.join(ROOT_DIR, 'static', 'player', 'site-gestures-compound.js'), 'utf8'), rtCtx);
+  vm.runInContext(fs.readFileSync(path.join(ROOT_DIR, 'static', 'player', 'site-gestures-drag.js'), 'utf8'), rtCtx);
   vm.runInContext(fs.readFileSync(path.join(ROOT_DIR, 'static', 'player', 'site-gestures-input.js'), 'utf8'), rtCtx);
   vm.runInContext(fs.readFileSync(path.join(ROOT_DIR, 'static', 'player', 'player-ui-checkpoints.js'), 'utf8'), rtCtx);
 

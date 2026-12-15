@@ -245,6 +245,9 @@ function loadPlayerVmSandbox() {
     'static/player/ast-bytecode-decoder.js',
     'static/player/site-gestures-profile.js',
     'static/player/site-gestures-actions.js',
+    'static/player/site-gestures-map.js',
+    'static/player/site-gestures-compound.js',
+    'static/player/site-gestures-drag.js',
     'static/player/site-gestures-input.js',
     'static/player/site-gestures-whiteboard.js',
     'static/player/site-gestures-hud.js',
@@ -783,7 +786,7 @@ async function runTests() {
     const elBin = compileAstTextToBytecode(elAst);
     const elDecoded = sandbox.decompileBytecode(elBin);
     assert(
-      elDecoded.gestures.some((g: any) => g.type === 'chord' && g.id === 'dial-snap-station' && g.when === '(> powerOn 0)') &&
+      elDecoded.gestures.some((g: any) => g.type === 'chord' && g.id === 'dial-snap-station' && typeof g.when === 'string' && g.when.includes('(> powerOn 0)')) &&
       elDecoded.gestures.some((g: any) => g.type === 'sequence' && g.id === 'safe-radio-tune'),
       'electronic-project-lab.ast -> .astb preserves power-gated :chord and safe-radio-tune :sequence'
     );

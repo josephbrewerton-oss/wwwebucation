@@ -1026,6 +1026,8 @@ async function runSimulations() {
     loadScript('ast-scene-mount.js');
     loadScript('ast-engine.js');
     loadScript('site-gestures-actions.js');
+    loadScript('site-gestures-compound.js');
+    loadScript('site-gestures-drag.js');
     loadScript('site-gestures-input.js');
     loadScript('site-gestures.js');
 

@@ -19,6 +19,7 @@ export async function runGesturesCoreInvariants(): Promise<number> {
     const gesturesSrc = SITE_GESTURES_RUNTIME_MODULES.map((m) =>
       fs.readFileSync(path.join(process.cwd(), 'static', 'player', m), 'utf8')
     ).join('\n');
+    const gesturesDragSrc = fs.readFileSync(path.join(process.cwd(), 'static', 'player', 'site-gestures-drag.js'), 'utf8');
     const gesturesInputSrc = fs.readFileSync(path.join(process.cwd(), 'static', 'player', 'site-gestures-input.js'), 'utf8');
     const engParse = createHeadlessEngine();
 
@@ -55,10 +56,11 @@ export async function runGesturesCoreInvariants(): Promise<number> {
     assert(!gesturesSrc.includes("activePresetId === 'algebra-balance'"), 'site-gestures runtime must not contain algebra-balance hack');
     assert(!gesturesSrc.includes("varName === 'selectedRite'"), 'site-gestures runtime must not contain selectedRite hack');
     assert(!gesturesSrc.includes("flipUnderside"), 'site-gestures runtime must not contain flipUnderside hack');
-    const rotateStartIdx = gesturesInputSrc.indexOf('function handleRotateDrag(');
-    assert(rotateStartIdx !== -1, 'site-gestures-input.js must define handleRotateDrag');
-    const rotateEndIdx = gesturesInputSrc.indexOf('\n  function ', rotateStartIdx + 1);
-    const rotateBlock = gesturesInputSrc.slice(rotateStartIdx, rotateEndIdx === -1 ? gesturesInputSrc.length : rotateEndIdx);
+    const rotateStartIdx = gesturesDragSrc.indexOf('function handleRotateDrag(');
+    assert(rotateStartIdx !== -1, 'site-gestures-drag.js must define handleRotateDrag');
+    assert(gesturesInputSrc.includes('function handleRotateDrag('), 'site-gestures-input.js must export handleRotateDrag');
+    const rotateEndIdx = gesturesDragSrc.indexOf('\n  function ', rotateStartIdx + 1);
+    const rotateBlock = gesturesDragSrc.slice(rotateStartIdx, rotateEndIdx === -1 ? gesturesDragSrc.length : rotateEndIdx);
     assert(!rotateBlock.includes('targetTx'), 'handleRotateDrag must not reference undeclared targetTx');
 
     // 22b. Execute ASTDirectGestureSubsystem inside isolated VM with lightweight DOM stubs

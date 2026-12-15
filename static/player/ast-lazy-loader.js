@@ -24,6 +24,7 @@
     stateScorm: { file: 'ast-state-scorm.js', check: () => Boolean(global.ASTStateMachine && global.MicroSCORMBridge) },
     checkpoints: { file: 'player-ui-checkpoints.js', check: () => Boolean(global.ASTPlayerUICheckpoints) },
     whiteboard: { file: 'site-gestures-whiteboard.js', check: () => Boolean(global.ASTGesturesWhiteboard) },
+    mapSkill: { file: 'site-gestures-map.js', check: () => Boolean(global.ASTGesturesMap) },
     compiler: { file: 'ast-compiler.js', check: () => Boolean(global.ASTSlideScriptCompiler) },
     profiler: { file: 'ast-profiler.js', check: () => Boolean(global.ASTProfiler) },
     exporter: { file: 'ast-exporter.js', check: () => Boolean(global.ASTExporter) },
@@ -189,6 +190,15 @@
     return global.ASTGesturesWhiteboard || (typeof window !== 'undefined' ? window.ASTGesturesWhiteboard : null) || null;
   }
 
+  async function ensureMapSkill() {
+    await loadKeys(['mapSkill']);
+    const mod = global.ASTGesturesMap || (typeof window !== 'undefined' ? window.ASTGesturesMap : null);
+    if (mod && typeof mod.registerWithGestures === 'function') {
+      mod.registerWithGestures();
+    }
+    return mod || null;
+  }
+
   async function ensureStudio(ui) {
     await loadKeys(['parser', 'compiler', 'exporter', 'studioMatcher', 'studioRemix', 'studio']);
     if (ui) {
@@ -293,6 +303,7 @@
     ensureStateScorm,
     ensureCheckpoints,
     ensureWhiteboard,
+    ensureMapSkill,
     ensureStudio,
     ensureBroadcast,
     ensureVoice,

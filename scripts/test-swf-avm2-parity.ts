@@ -380,6 +380,8 @@ async function test3_UniversalGestureBusIndependence() {
 
   const { win, doc, loadScript } = loadRuntimeSandbox();
   loadScript('static/player/site-gestures-profile.js');
+  loadScript('static/player/site-gestures-compound.js');
+  loadScript('static/player/site-gestures-drag.js');
   loadScript('static/player/site-gestures-input.js');
   loadScript('static/player/site-gestures.js');
 

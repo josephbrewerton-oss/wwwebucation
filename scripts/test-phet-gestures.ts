@@ -330,6 +330,8 @@ function createGestureHarness(scene: any, elements: any[], opts: { immediateTime
     'ast-expr.js',
     'site-gestures-profile.js',
     'site-gestures-actions.js',
+    'site-gestures-compound.js',
+    'site-gestures-drag.js',
     'site-gestures-input.js',
     'site-gestures.js',
   ]) {
@@ -791,14 +793,21 @@ console.log('\n7. Checking Media-Agnostic Invariant & Zero-Bloat Gzipped Budget:
 {
   const playerDir = path.resolve(process.cwd(), 'static/player');
   const gestureCore = fs.readFileSync(path.join(playerDir, 'site-gestures.js'), 'utf8');
+  const gestureCompound = fs.readFileSync(path.join(playerDir, 'site-gestures-compound.js'), 'utf8');
+  const gestureDrag = fs.readFileSync(path.join(playerDir, 'site-gestures-drag.js'), 'utf8');
   const gestureInput = fs.readFileSync(path.join(playerDir, 'site-gestures-input.js'), 'utf8');
   const forbidden = /avm1|avm2|\bswf\b/i;
-  assert(!forbidden.test(gestureCore) && !forbidden.test(gestureInput), 'site-gestures.js & site-gestures-input.js remain 100% media-agnostic');
+  assert(
+    !forbidden.test(gestureCore) && !forbidden.test(gestureCompound) && !forbidden.test(gestureDrag) && !forbidden.test(gestureInput),
+    'site-gestures.js, compound, drag & input modules remain 100% media-agnostic'
+  );
 
   const files = [
     'site-gestures.js',
     'site-gestures-profile.js',
     'site-gestures-actions.js',
+    'site-gestures-compound.js',
+    'site-gestures-drag.js',
     'site-gestures-input.js',
     'player-gestures.ast',
   ];
@@ -810,7 +819,7 @@ console.log('\n7. Checking Media-Agnostic Invariant & Zero-Bloat Gzipped Budget:
     breakdown.push(`${f}=${(gz / 1024).toFixed(1)}KB`);
   }
   const kb = (totalGz / 1024).toFixed(1);
-  assert(totalGz < 110 * 1024, `Total 5-file Gesture VM + profile stays lean at ${kb} KB gzipped (${breakdown.join(', ')})`);
+  assert(totalGz < 110 * 1024, `Total eager Gesture VM + profile stays lean at ${kb} KB gzipped (${breakdown.join(', ')})`);
 }
 
 console.log('\n=============================================================');
