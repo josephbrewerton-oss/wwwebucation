@@ -40,6 +40,10 @@
       <stop offset="0%" stop-color="#ffffff"/>
       <stop offset="100%" stop-color="#e2d9c5"/>
     </linearGradient>
+    <linearGradient id="die-face-dark" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#334155"/>
+      <stop offset="100%" stop-color="#0f172a"/>
+    </linearGradient>
     <linearGradient id="brass-btn" x1="0" y1="0" x2="0" y2="1">
       <stop offset="0%" stop-color="#fbbf24"/>
       <stop offset="100%" stop-color="#b45309"/>
@@ -57,9 +61,9 @@
   <text x="18" y="29" fill="#f8fafc" font-family="system-ui, -apple-system, sans-serif" font-size="16" font-weight="800" letter-spacing="1.5">BACKGAMMON</text>
 
   <!-- Turn Indicator Pill -->
-  <rect id="turn-badge" x="160" y="10" width="136" height="26" rx="6" fill="#1e293b" stroke="#facc15" stroke-width="1.5"/>
-  <circle id="turn-dot" cx="176" cy="23" r="6" fill="#f5ecd6" stroke="#92400e" stroke-width="1.2"/>
-  <text id="turn-label" x="189" y="27" fill="#fef08a" font-family="system-ui, sans-serif" font-size="12" font-weight="700">IVORY TURN</text>
+  <rect id="turn-badge" x="156" y="10" width="142" height="26" rx="6" fill="#1e293b" stroke="#facc15" stroke-width="1.5"/>
+  <circle id="turn-dot" cx="172" cy="23" r="6" fill="#f5ecd6" stroke="#92400e" stroke-width="1.2"/>
+  <text id="turn-label" x="184" y="27" fill="#fef08a" font-family="system-ui, sans-serif" font-size="11.5" font-weight="700">OPENING ROLL</text>
 
   <!-- Pip Count Readouts -->
   <g font-family="system-ui, sans-serif" font-size="11.5" font-weight="700">
@@ -73,7 +77,7 @@
   </g>
 
   <!-- Action Buttons -->
-  <g id="btn-roll" style="cursor:pointer" data-pedagogical="Roll Dice: Roll both dice to start your turn (Space or R). Doubles give 4 moves!">
+  <g id="btn-roll" style="cursor:pointer" data-pedagogical="Roll Dice: Opening throw rolls Your die vs Their die (highest goes first!). On your turn, rolls both dice (Space or R).">
     <rect id="btn-roll-bg" x="536" y="9" width="90" height="28" rx="6" fill="url(#brass-btn)" stroke="#fde68a" stroke-width="1.2"/>
     <text x="581" y="27" text-anchor="middle" fill="#1e1b0e" font-family="system-ui, sans-serif" font-size="12" font-weight="800">ROLL DICE</text>
   </g>
@@ -100,8 +104,8 @@
   <text x="355" y="250" text-anchor="middle" fill="#d6b88d" font-family="system-ui, sans-serif" font-size="10" font-weight="700" letter-spacing="1">BAR</text>
 
   <!-- 24 Alternating Backgammon Triangular Points -->
-  <!-- Top Left: 13..18 -->
   <g id="points-triangles" pointer-events="none">
+    <!-- Top Left: 13..18 -->
     <polygon points="40,68 88,68 64,218" fill="url(#pt-mahogany)" stroke="#2c1306" stroke-width="0.8"/>
     <polygon points="88,68 136,68 112,218" fill="url(#pt-cream)" stroke="#2c1306" stroke-width="0.8"/>
     <polygon points="136,68 184,68 160,218" fill="url(#pt-mahogany)" stroke="#2c1306" stroke-width="0.8"/>
@@ -145,19 +149,51 @@
     <text x="550" y="435">3</text><text x="598" y="435">2</text><text x="646" y="435">1</text>
   </g>
 
-  <!-- Right Sidebar: Black Bear-Off, Dice Tray, White Bear-Off -->
+  <!-- Right Sidebar: Ebony Off, Their Throw, Your Throw, Ivory Off -->
   <!-- Black Bear-Off Tray -->
-  <rect x="698" y="54" width="84" height="134" rx="8" fill="#1c1108" stroke="#854d0e" stroke-width="1.5"/>
-  <text x="740" y="69" text-anchor="middle" fill="#94a3b8" font-family="system-ui, sans-serif" font-size="9.5" font-weight="700">EBONY OFF</text>
-  <text id="b-off-count" x="740" y="182" text-anchor="middle" fill="#cbd5e1" font-family="system-ui, sans-serif" font-size="11" font-weight="800">0 / 15</text>
+  <rect x="696" y="54" width="88" height="92" rx="8" fill="#1c1108" stroke="#854d0e" stroke-width="1.5"/>
+  <text x="740" y="67" text-anchor="middle" fill="#94a3b8" font-family="system-ui, sans-serif" font-size="9" font-weight="700">EBONY OFF</text>
+  <text id="b-off-count" x="740" y="142" text-anchor="middle" fill="#cbd5e1" font-family="system-ui, sans-serif" font-size="10.5" font-weight="800">0 / 15</text>
 
-  <!-- Dice Tray (clickable to roll) -->
-  <g id="dice-tray" style="cursor:pointer" data-pedagogical="Dice Tray: Click here or press Space to roll the dice.">
-    <rect x="698" y="196" width="84" height="98" rx="8" fill="#0f291c" stroke="#ca8a04" stroke-width="1.5"/>
-    <text id="doubles-badge" x="740" y="210" text-anchor="middle" fill="#fde047" font-family="system-ui, sans-serif" font-size="9" font-weight="800">DICE</text>
+  <!-- THEIR THROW (Ebony AI Dice Tray) -->
+  <g id="ai-dice-tray" style="cursor:pointer" data-pedagogical="Their Throw (Ebony AI): Shows Ebony's opening die and every AI dice roll clearly.">
+    <rect id="ai-tray-bg" x="696" y="152" width="88" height="86" rx="8" fill="#0f172a" stroke="#475569" stroke-width="1.5"/>
+    <text id="ai-dice-badge" x="740" y="166" text-anchor="middle" fill="#7dd3fc" font-family="system-ui, sans-serif" font-size="8.8" font-weight="800" letter-spacing="0.4">THEIR THROW</text>
+
+    <!-- AI Die 1 -->
+    <g id="ai-die1-g" transform="translate(705, 175)" filter="url(#soft-shadow)">
+      <rect width="30" height="30" rx="5" fill="url(#die-face-dark)" stroke="#94a3b8" stroke-width="1.2"/>
+      <circle id="ad1-tl" cx="8" cy="8" r="2.7" fill="#f8fafc"/>
+      <circle id="ad1-ml" cx="8" cy="15" r="2.7" fill="#f8fafc"/>
+      <circle id="ad1-bl" cx="8" cy="22" r="2.7" fill="#f8fafc"/>
+      <circle id="ad1-c"  cx="15" cy="15" r="2.7" fill="#f8fafc"/>
+      <circle id="ad1-tr" cx="22" cy="8" r="2.7" fill="#f8fafc"/>
+      <circle id="ad1-mr" cx="22" cy="15" r="2.7" fill="#f8fafc"/>
+      <circle id="ad1-br" cx="22" cy="22" r="2.7" fill="#f8fafc"/>
+    </g>
+
+    <!-- AI Die 2 -->
+    <g id="ai-die2-g" transform="translate(745, 175)" filter="url(#soft-shadow)">
+      <rect width="30" height="30" rx="5" fill="url(#die-face-dark)" stroke="#94a3b8" stroke-width="1.2"/>
+      <circle id="ad2-tl" cx="8" cy="8" r="2.7" fill="#f8fafc"/>
+      <circle id="ad2-ml" cx="8" cy="15" r="2.7" fill="#f8fafc"/>
+      <circle id="ad2-bl" cx="8" cy="22" r="2.7" fill="#f8fafc"/>
+      <circle id="ad2-c"  cx="15" cy="15" r="2.7" fill="#f8fafc"/>
+      <circle id="ad2-tr" cx="22" cy="8" r="2.7" fill="#f8fafc"/>
+      <circle id="ad2-mr" cx="22" cy="15" r="2.7" fill="#f8fafc"/>
+      <circle id="ad2-br" cx="22" cy="22" r="2.7" fill="#f8fafc"/>
+    </g>
+
+    <text id="ai-moves-txt" x="740" y="227" text-anchor="middle" fill="#94a3b8" font-family="system-ui, sans-serif" font-size="9.5" font-weight="700">OPENING DIE</text>
+  </g>
+
+  <!-- YOUR THROW (Ivory Player Dice Tray — clickable to roll) -->
+  <g id="dice-tray" style="cursor:pointer" data-pedagogical="Your Throw (Ivory): Click here or press Space to roll the dice.">
+    <rect id="your-tray-bg" x="696" y="244" width="88" height="94" rx="8" fill="#0f291c" stroke="#facc15" stroke-width="1.8"/>
+    <text id="doubles-badge" x="740" y="258" text-anchor="middle" fill="#fde047" font-family="system-ui, sans-serif" font-size="8.8" font-weight="800" letter-spacing="0.4">YOUR THROW</text>
 
     <!-- Die 1 -->
-    <g id="die1-g" transform="translate(705, 222)" filter="url(#soft-shadow)">
+    <g id="die1-g" transform="translate(705, 267)" filter="url(#soft-shadow)">
       <rect width="30" height="30" rx="5" fill="url(#die-face)" stroke="#78350f" stroke-width="1.2"/>
       <circle id="d1-tl" cx="8" cy="8" r="2.7" fill="#1e293b"/>
       <circle id="d1-ml" cx="8" cy="15" r="2.7" fill="#1e293b"/>
@@ -169,7 +205,7 @@
     </g>
 
     <!-- Die 2 -->
-    <g id="die2-g" transform="translate(745, 222)" filter="url(#soft-shadow)">
+    <g id="die2-g" transform="translate(745, 267)" filter="url(#soft-shadow)">
       <rect width="30" height="30" rx="5" fill="url(#die-face)" stroke="#78350f" stroke-width="1.2"/>
       <circle id="d2-tl" cx="8" cy="8" r="2.7" fill="#1e293b"/>
       <circle id="d2-ml" cx="8" cy="15" r="2.7" fill="#1e293b"/>
@@ -180,14 +216,14 @@
       <circle id="d2-br" cx="22" cy="22" r="2.7" fill="#1e293b"/>
     </g>
 
-    <text id="moves-left-txt" x="740" y="276" text-anchor="middle" fill="#a7f3d0" font-family="system-ui, sans-serif" font-size="10" font-weight="700">TAP TO ROLL</text>
+    <text id="moves-left-txt" x="740" y="321" text-anchor="middle" fill="#a7f3d0" font-family="system-ui, sans-serif" font-size="9.5" font-weight="700">TAP TO ROLL</text>
   </g>
 
   <!-- White Bear-Off Tray (clickable target pt=0) -->
-  <rect x="698" y="302" width="84" height="136" rx="8" fill="#1c1108" stroke="#854d0e" stroke-width="1.5"/>
-  <rect id="hl-0" x="701" y="305" width="78" height="130" rx="6" fill="rgba(56,189,248,0.18)" stroke="#38bdf8" stroke-width="2.5" display="none" pointer-events="none"/>
-  <text x="740" y="318" text-anchor="middle" fill="#fde68a" font-family="system-ui, sans-serif" font-size="9.5" font-weight="700">IVORY OFF</text>
-  <text id="w-off-count" x="740" y="431" text-anchor="middle" fill="#fef08a" font-family="system-ui, sans-serif" font-size="11" font-weight="800">0 / 15</text>
+  <rect x="696" y="344" width="88" height="94" rx="8" fill="#1c1108" stroke="#854d0e" stroke-width="1.5"/>
+  <rect id="hl-0" x="699" y="347" width="82" height="88" rx="6" fill="rgba(56,189,248,0.18)" stroke="#38bdf8" stroke-width="2.5" display="none" pointer-events="none"/>
+  <text x="740" y="357" text-anchor="middle" fill="#fde68a" font-family="system-ui, sans-serif" font-size="9" font-weight="700">IVORY OFF</text>
+  <text id="w-off-count" x="740" y="434" text-anchor="middle" fill="#fef08a" font-family="system-ui, sans-serif" font-size="10.5" font-weight="800">0 / 15</text>
 
   <!-- Selection & Legal-Destination Highlights (points 1..24 + Bar 25) -->
   <g id="point-highlights" pointer-events="none">
@@ -292,10 +328,10 @@
     <!-- Central Bar (pt=25) -->
     <rect id="pt-bar" class="bg-pt" data-pt="25" x="328" y="68" width="54" height="356"/>
     <!-- White Bear-Off Tray (pt=0) -->
-    <rect id="pt-off" class="bg-pt" data-pt="0" x="698" y="302" width="84" height="136"/>
+    <rect id="pt-off" class="bg-pt" data-pt="0" x="696" y="344" width="88" height="94"/>
   </g>
 
   <!-- Bottom Status Bar -->
   <rect x="0" y="446" width="800" height="34" fill="#0b1120" stroke="#334155" stroke-width="1"/>
-  <text id="status-msg" x="400" y="467" text-anchor="middle" fill="#e2e8f0" font-family="system-ui, sans-serif" font-size="13" font-weight="600">Your turn (Ivory) — Click ROLL DICE or press Space to begin!</text>
+  <text id="status-msg" x="400" y="467" text-anchor="middle" fill="#e2e8f0" font-family="system-ui, sans-serif" font-size="13" font-weight="600">Opening throw (Your throw vs Their throw) — Click ROLL DICE or press Space!</text>
 </svg>

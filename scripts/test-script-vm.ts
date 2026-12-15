@@ -296,7 +296,89 @@ check('Backgammon Cartridge: full rules loop (init, roll, legal moves, move, hit
   assert.strictEqual(engine.vars.b_pips, 167);
   assert.strictEqual(engine.vars.turn, 1);
   assert.strictEqual(engine.vars.phase, 0);
+  assert.strictEqual(engine.vars.opening_roll, 1, 'Reset restores opening roll-off state');
   assert.strictEqual(vmInst.getStats().errors, 0, 'Zero runtime errors across full game loop');
+});
+
+// 7. Opening Roll-Off (Your Throw vs Their Throw) & Official Backgammon Throw Mathematics
+check('Backgammon Rules Math: opening roll-off, mandatory both-dice/higher-die, exact bear-off die & combined hops', () => {
+  const astText = fs.readFileSync(path.join(CARTRIDGES_DIR, 'backgammon.ast'), 'utf8');
+  const scene = parseAst(astText);
+  const initVars: Record<string, any> = {};
+  for (const [k, meta] of Object.entries<any>(scene.vars || {})) {
+    initVars[k] = meta && typeof meta === 'object' && 'defaultValue' in meta ? meta.defaultValue : meta;
+  }
+  const engine = makeMockEngine(initVars, { strictSandbox: true });
+  const vmInst = new ASTScriptVM(engine);
+  assert.strictEqual(vmInst.mount(scene), true);
+
+  // 7a. Opening Roll-Off: Tie stays in opening roll; higher die wins & plays both dice
+  const tieRes = vmInst.call('setTestOpening', 4, 4);
+  assert.strictEqual(tieRes.value, 0, 'Opening tie must return 0 and stay in opening_roll=1');
+  assert.strictEqual(engine.vars.opening_roll, 1);
+  assert.strictEqual(engine.vars.d1, 4);
+  assert.strictEqual(engine.vars.ad1, 4);
+
+  const aiWin = vmInst.call('setTestOpening', 2, 6);
+  assert.strictEqual(aiWin.value, -1, 'Higher Their throw (6 vs 2) must award first turn to Ebony');
+  assert.strictEqual(engine.vars.opening_roll, 0);
+  assert.strictEqual(engine.vars.turn, -1);
+  assert.strictEqual(engine.vars.ad1, 6);
+  assert.strictEqual(engine.vars.ad2, 2);
+  assert.strictEqual(engine.vars.moves_left, 2);
+
+  const youWin = vmInst.call('setTestOpening', 5, 3);
+  assert.strictEqual(youWin.value, 1, 'Higher Your throw (5 vs 3) must award first turn to Ivory');
+  assert.strictEqual(engine.vars.turn, 1);
+  assert.strictEqual(engine.vars.phase, 1);
+  assert.strictEqual(engine.vars.d1, 5);
+  assert.strictEqual(engine.vars.d2, 3);
+  assert.strictEqual(engine.vars.moves_left, 2);
+
+  // 7b. Combined 2-die single-checker hop (standard start + 5 & 2: 13 -> 6 in one click!)
+  vmInst.reset();
+  vmInst.call('setTestDice', 5, 2);
+  vmInst.call('onPointClick', '13');
+  assert.strictEqual(engine.vars.hl_8, 3, 'Single-die target 13->8 must highlight cyan');
+  assert.strictEqual(engine.vars.hl_11, 3, 'Single-die target 13->11 must highlight cyan');
+  assert.strictEqual(engine.vars.hl_6, 3, 'Combined 2-die target 13->6 (5+2) must highlight cyan');
+  vmInst.call('onPointClick', '6');
+  assert.strictEqual(engine.vars.w_pips, 160, 'Combined 13->6 move must deduct 7 pips (167 -> 160)');
+  assert.strictEqual(engine.vars.turn, -1, 'Using both dice via combined hop must hand turn to Ebony');
+
+  // 7c. Mandatory Both-Dice Rule: forbid 7->4 (strands die 4), allow 7->3 (allows 10->7)
+  const ptsBoth = new Array(26).fill(0);
+  ptsBoth[10] = 1;
+  ptsBoth[7] = 1;
+  ptsBoth[2] = -2; ptsBoth[5] = -2; ptsBoth[6] = -2; ptsBoth[8] = -2; ptsBoth[9] = -2;
+  vmInst.call('setTestBoard', ptsBoth, { wo: 13, bo: 5 });
+  vmInst.call('setTestDice', 3, 4);
+  vmInst.call('onPointClick', '7');
+  assert.strictEqual(engine.vars.hl_3, 3, 'Mandatory both-dice: 7->3 (allowing 10->7) must be legal');
+  assert.strictEqual(engine.vars.hl_4, 0, 'Mandatory both-dice: 7->4 (stranding die 4) MUST be forbidden');
+
+  // 7d. Mandatory Higher-Die Rule: when only one of (5, 4) can be played, MUST play 5 (not 4!)
+  const ptsHigh = new Array(26).fill(0);
+  ptsHigh[10] = 1;
+  ptsHigh[1] = -2;
+  vmInst.call('setTestBoard', ptsHigh, { wo: 14, bo: 13 });
+  vmInst.call('setTestDice', 4, 5);
+  vmInst.call('onPointClick', '10');
+  assert.strictEqual(engine.vars.hl_5, 3, 'Mandatory higher-die: 10->5 (die 5) must be legal');
+  assert.strictEqual(engine.vars.hl_6, 0, 'Mandatory higher-die: 10->6 (lower die 4) MUST be forbidden');
+
+  // 7e. Exact Bear-Off Die Priority: with (6, 3) on Pt 3 & Pt 2, bearing off Pt 3 must use exact 3, keeping 6!
+  const ptsBear = new Array(26).fill(0);
+  ptsBear[3] = 1;
+  ptsBear[2] = 1;
+  vmInst.call('setTestBoard', ptsBear, { wo: 13, bo: 15 });
+  vmInst.call('setTestDice', 6, 3);
+  vmInst.call('onPointClick', '3');
+  vmInst.call('onPointClick', '0');
+  assert.strictEqual(engine.vars.w_off, 14, 'Point 3 checker must bear off');
+  assert.strictEqual(engine.vars.d1_used, 0, 'Over-roll die 6 must remain unused');
+  assert.strictEqual(engine.vars.d2_used, 1, 'Exact bear-off die 3 must be consumed first');
+  assert.strictEqual(vmInst.getStats().errors, 0, 'Zero runtime errors across all math rules checks');
 });
 
 console.log(`\n🎉 Safe Mini-JS VM & Backgammon Suite Complete: ${passed}/${passed} checks passed!\n`);
