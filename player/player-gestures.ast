@@ -74,10 +74,10 @@
   ;; 4. Smartboard Whiteboard Ink Tools & Palette Defaults
   (:whiteboard
     (:tools
-      (:tool :id "pen"         :icon "✏️" :width 3.5  :opacity 1.0  :cap "round")
-      (:tool :id "marker"      :icon "🖍️" :width 6.0  :opacity 0.92 :cap "round")
-      (:tool :id "highlighter" :icon "✨" :width 12.0 :opacity 0.45 :cap "square" :blend "multiply")
-      (:tool :id "eraser"      :icon "🧽" :width 24.0 :min-radius 16))
+      (:tool :id "pen"         :icon "✏️" :title "Precision Pen (Smooth 2px-4px)"            :width 3.5  :opacity 1.0  :cap "round")
+      (:tool :id "marker"      :icon "🖍️" :title "Whiteboard Marker (Rich 6px)"              :width 6.0  :opacity 0.92 :cap "round")
+      (:tool :id "highlighter" :icon "✨" :title "Pedagogical Highlighter (Soft Glow 12px)"  :width 12.0 :opacity 0.45 :cap "square" :blend "multiply")
+      (:tool :id "eraser"      :icon "🧽" :title "Smart Stroke Eraser"                       :width 24.0 :min-radius 16))
     (:widths (2.5 5.5 11.0))
     (:palette
       (:color :name "Gold"     :hex "#facc15")
@@ -749,10 +749,14 @@
       :zones ".drop-target"
       :snap true
       :snap-radius 56
+      :bring-to-front false
+      :lock-on-drop false
+      :match-attr ""
       :return-on-miss true
       :hover-zone-var "hoverZone"
       :drop-var "lastDrop"
       :zone-attr "data-zone"
+      :count-var ""
       :miss-var "dropMisses"
       :miss-delta 1
       :drop-tone "success"
@@ -762,16 +766,15 @@
         (:var :name "{{dropVar}}"      :val "")
         (:var :name "{{missVar}}"      :val 0 :min 0 :max 999))
       (:gestures
-        (:drop-zone :target "{{target}}" :zones "{{zones}}" :snap "{{snap}}" :snap-radius "{{snapRadius}}" :return-on-miss "{{returnOnMiss}}" :hover-zone-var "{{hoverZoneVar}}" :drop-var "{{dropVar}}" :zone-attr "{{zoneAttr}}" :miss-var "{{missVar}}" :miss-delta "{{missDelta}}" :drop-tone "{{dropTone}}" :miss-tone "{{missTone}}")))
+        (:drop-zone :target "{{target}}" :zones "{{zones}}" :snap "{{snap}}" :snap-radius "{{snapRadius}}" :bring-to-front "{{bringToFront}}" :lock-on-drop "{{lockOnDrop}}" :match-attr "{{matchAttr}}" :return-on-miss "{{returnOnMiss}}" :hover-zone-var "{{hoverZoneVar}}" :drop-var "{{dropVar}}" :zone-attr "{{zoneAttr}}" :count-var "{{countVar}}" :miss-var "{{missVar}}" :miss-delta "{{missDelta}}" :drop-tone "{{dropTone}}" :miss-tone "{{missTone}}")))
 
-    ;; Reusable jigsaw & spatial-assembly puzzle skill (bring-to-front Z-lift, exact piece-to-slot matching,
-    ;; lock-on-drop, completion counter, optional translucent guide toggle, and 1-click reset)
+    ;; Reusable jigsaw & spatial-assembly puzzle skill (inherits stage-drop-zone + adds completion counter, guide toggle & reset)
     (:skill :id "jigsaw-puzzle"
+      :extends "stage-drop-zone"
       :target ".puzzle-piece"
       :zones ".puzzle-slot"
       :match-attr "data-piece"
       :zone-attr "data-piece"
-      :snap true
       :snap-radius 36
       :bring-to-front true
       :lock-on-drop true
@@ -780,20 +783,13 @@
       :drop-var "lastPiece"
       :count-var "placedCount"
       :miss-var "missCount"
-      :miss-delta 1
-      :drop-tone "success"
-      :miss-tone "error"
       :help-target "#btn-puzzle-help"
       :help-var "showGuide"
       :reset-target "#btn-puzzle-reset"
       (:vars
-        (:var :name "{{hoverZoneVar}}" :val "")
-        (:var :name "{{dropVar}}"      :val "")
         (:var :name "{{countVar}}"     :val 0 :min 0 :max 999)
-        (:var :name "{{missVar}}"      :val 0 :min 0 :max 999)
         (:var :name "{{helpVar}}"      :val 0 :min 0 :max 1))
       (:gestures
-        (:drop-zone :target "{{target}}" :zones "{{zones}}" :snap "{{snap}}" :snap-radius "{{snapRadius}}" :bring-to-front "{{bringToFront}}" :lock-on-drop "{{lockOnDrop}}" :match-attr "{{matchAttr}}" :return-on-miss "{{returnOnMiss}}" :hover-zone-var "{{hoverZoneVar}}" :drop-var "{{dropVar}}" :zone-attr "{{zoneAttr}}" :count-var "{{countVar}}" :miss-var "{{missVar}}" :miss-delta "{{missDelta}}" :drop-tone "{{dropTone}}" :miss-tone "{{missTone}}")
         (:clickable :target "{{helpTarget}}"  :toggle-var "{{helpVar}}" :tone "493.88")
         (:clickable :target "{{resetTarget}}" :action "reset-drop-zones" :pieces "{{target}}" :zones "{{zones}}" :count-var "{{countVar}}" :drop-var "{{dropVar}}" :miss-var "{{missVar}}" :hover-zone-var "{{hoverZoneVar}}" :tone "330")))
 

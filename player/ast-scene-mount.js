@@ -1134,6 +1134,19 @@
         }
       }
 
+      const needsMapSkill = Boolean(
+        scene && (
+          (Array.isArray(scene.skills) && scene.skills.some(s => s && (s.id === 'interactive-map' || s.name === 'interactive-map'))) ||
+          (Array.isArray(scene.gestures) && scene.gestures.some(g => g && typeof g.action === 'string' && g.action.startsWith('map-')))
+        )
+      );
+      if (needsMapSkill && !global.ASTGesturesMap && !(typeof window !== 'undefined' && window.ASTGesturesMap)) {
+        const _llMap = global.ASTLazyLoader || (typeof window !== 'undefined' ? window.ASTLazyLoader : null);
+        if (_llMap && typeof _llMap.ensureMapSkill === 'function') {
+          _llMap.ensureMapSkill().catch(() => {});
+        }
+      }
+
       if (!swfVm) {
         this.applyBindings(this.progress);
         this.translateInStageLabels();
