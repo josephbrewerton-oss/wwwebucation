@@ -1,9 +1,9 @@
 {
   "version": "1.0.0",
   "issuer": "St Joseph's Catholic Primary School Curriculum Authority",
-  "generatedAt": "2026-12-15T09:03:21.601Z",
-  "totalCartridges": 90,
-  "masterChecksum": "f393a9524eddbe90d00768d5f2eb7408db055458973629ffccde1116fbe48fe6",
+  "generatedAt": "2026-12-15T09:12:22.781Z",
+  "totalCartridges": 91,
+  "masterChecksum": "6362753b641ea2794b44d834b1318554443e34df7eeb9ef1f9861da055f43b8c",
   "cartridges": {
     "acid-alkali-titration": {
       "id": "acid-alkali-titration",
@@ -99,6 +99,22 @@
       "tier": "native",
       "authority": "St Joseph's Catholic Primary School Curriculum Authority",
       "seal": "771981aa5c0b613842176a207a50aed81ccf6cd1acb039d9fcf48e88a88b4bf2",
+      "certified": true
+    },
+    "backgammon": {
+      "id": "backgammon",
+      "title": "Backgammon — Classic Strategy & Probability",
+      "stage": "MATHEMATICS & STRATEGY",
+      "type": "Sim",
+      "astSha256": "0bda86a86e227516cd95804bcb2414e795a2a79618c8339b27b48e78e5a58da4",
+      "svgSha256": "44000b689d51dba8735740bf17e9dc7da38d1fa8dab8db6411e1b7fa4348c7a4",
+      "astbSha256": "9af3d26512f4825a314cd5f3cb44ab7eee4b472bcfa3cf0848c1bbcdeaa3a69d",
+      "astbBytes": 30113,
+      "astBytes": 24569,
+      "svgBytes": 24337,
+      "tier": "native",
+      "authority": "St Joseph's Catholic Primary School Curriculum Authority",
+      "seal": "b4be9d8a5a3168e1f1b59d315b3cf64bba2498d13dc76832e15283346366fd7b",
       "certified": true
     },
     "balancing-chemical": {

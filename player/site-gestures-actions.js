@@ -1019,6 +1019,37 @@
       }
     }
 
+    // 3. Lazy plugin bridge for sandboxed inline script calls (:action "call" :fn "...")
+    if (action === 'call' || action === 'script-call') {
+      const fnName = String(g.fn || g.func || g.method || '').trim();
+      if (!fnName) return false;
+      const primaryArg = g.arg !== undefined ? g.arg : attrVal;
+      const vmMod = global.ASTScriptVM || (typeof window !== 'undefined' ? window.ASTScriptVM : null);
+      if (vmMod) {
+        if (typeof vmMod.registerWithGestures === 'function') vmMod.registerWithGestures();
+        if (!this.engine.scriptVm) {
+          this.engine.scriptVm = new vmMod(this.engine);
+          if (scene && Array.isArray(scene.scripts) && scene.scripts.length > 0) {
+            this.engine.scriptVm.mount(scene);
+          }
+        }
+        const res = this.engine.scriptVm.call(fnName, primaryArg, attrVal);
+        return Boolean(res && res.ok);
+      }
+      const ll = global.ASTLazyLoader || (typeof window !== 'undefined' ? window.ASTLazyLoader : null);
+      if (ll && typeof ll.ensureScriptVm === 'function') {
+        ll.ensureScriptVm(this.engine).then((LoadedVm) => {
+          if (!LoadedVm || !this.engine) return;
+          if (!this.engine.scriptVm) this.engine.scriptVm = new LoadedVm(this.engine);
+          if (scene && Array.isArray(scene.scripts) && scene.scripts.length > 0 && this.engine.scriptVm.programs.length === 0) {
+            this.engine.scriptVm.mount(scene);
+          }
+          this.engine.scriptVm.call(fnName, primaryArg, attrVal);
+        }).catch(() => {});
+        return true;
+      }
+    }
+
     return false;
   }
 

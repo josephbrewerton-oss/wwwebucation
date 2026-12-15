@@ -1166,5 +1166,8 @@
   if (global.ASTGesturesMap && typeof global.ASTGesturesMap.registerWithGestures === 'function') {
     global.ASTGesturesMap.registerWithGestures(ASTDirectGestureSubsystem);
   }
+  if (global.ASTScriptVM && typeof global.ASTScriptVM.registerWithGestures === 'function') {
+    global.ASTScriptVM.registerWithGestures(ASTDirectGestureSubsystem);
+  }
 
 })(typeof window !== 'undefined' ? window : globalThis);
