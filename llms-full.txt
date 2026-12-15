@@ -1,6 +1,6 @@
 # WWWebucation · Lumina Player ("Bring your media to life, your way.") — Comprehensive LLM Architecture Dossier (llms-full.txt)
 
-> **WWWebucation** hosts **Lumina Player** — *"Bring your media to life, your way."* — a deterministic, 0-dependency, domain-agnostic `<35 KB` interactive vector cartridge player/runtime (v2.6.0, `@wwwebucation/lumina-player`) running via Native Web Standards (**Vite `^8.3.6`**, **TypeScript `^5.6.3`**, Zero React), Chrome Prompt API (Gemini Nano), WebLLM, and a separate Procedural 3D BSL/Makaton In-Vision Avatar (`<native-bsl-interpreter>`). This live demo site showcases Lumina Player running **St Joseph's Curriculum Portal** (89 compiled UK National Curriculum & Catholic Sanctuary cartridges) as a reference educational sample set. The platform serves a dual-market architecture: perpetually free for schools, Catholic organisations, and developing nations (Track A Humanitarian Commons — AGPLv3 / OGL v3.0), and commercially licensed (Track B) as a white-label reskinnable offline training platform for any domain plus standalone decoupled **Lumina Vector Player / SWF Runtime** and **Procedural Sign-Language Avatar** SDKs, as well as Digital Signage (DOOH) and Interactive Kiosks.
+> **WWWebucation** hosts **Lumina Player** — *"Bring your media to life, your way."* — a deterministic, 0-dependency, domain-agnostic `<35 KB` interactive vector cartridge player/runtime (v2.6.0, `@wwwebucation/lumina-player`) running via Native Web Standards (**Vite `^8.3.6`**, **TypeScript `^5.6.3`**, Zero React), Chrome Prompt API (Gemini Nano), WebLLM, and a separate Procedural 3D BSL/Makaton In-Vision Avatar (`<native-bsl-interpreter>`). This live demo site showcases Lumina Player running **St Joseph's Curriculum Portal** (90 compiled UK National Curriculum & Catholic Sanctuary cartridges) as a reference educational sample set. The platform serves a dual-market architecture: perpetually free for schools, Catholic organisations, and developing nations (Track A Humanitarian Commons — AGPLv3 / OGL v3.0), and commercially licensed (Track B) as a white-label reskinnable offline training platform for any domain plus standalone decoupled **Lumina Vector Player / SWF Runtime** and **Procedural Sign-Language Avatar** SDKs, as well as Digital Signage (DOOH) and Interactive Kiosks.
 
 ---
 
@@ -52,7 +52,7 @@
 - `/sitemap.ast` : S-Expression sitemap indexing self-mounting cartridges.
 - `/manifests/catalog.json` : Master curriculum catalogue indexing subjects, units, and learning objectives.
 - `/manifests/rag-index.json` : Pre-indexed semantic embeddings for offline retrieval-augmented generation.
-- `/player/scenes.manifest.json` : Index of all 89 compiled production vector simulation, map & storybook cartridges (v2.6.0).
+- `/player/scenes.manifest.json` : Index of all 90 compiled production vector simulation, map & storybook cartridges (v2.6.0).
 - `/player/scenes-config.json` : Timeline keyframes, multilingual subtitles (EN/ES/FR/LA/DE/IT), and pause checkpoints.
 - `/player/schema/ast-scene.schema.json` : Formal JSON Schema defining scene graph structure.
 - `/nano-map.ast` : Compact curriculum domain schema parsed by `sexprParser.ts`.
@@ -113,17 +113,26 @@ The Lumina Vector Engine (`static/player/ast-engine.js` and `@wwwebucation/lumin
 - **Bidirectional Variable Binding**: User adjustments update bound variables (`*volume*`, `*temp*`) in linear memory at 60 FPS without DOM re-renders or GC pause.
 - **Legacy HUD Auto-Discovery (`setupSimParametersHud`)**: For historical or bare numerical cartridges without explicit `(ui:controls ...)`, the engine falls back to auto-discovering numeric `:vars` and mounting parameter sliders automatically.
 
-### 4.3. Declarative Site Gesture VM & Skill Registry (`site-gestures.js` + `player-gestures.ast`)
-- **100% Declarative, Zero-Hardcoding VM Guarantee**: `ast-engine.js`, `site-gestures*.js`, `player-gestures.ast`, and `ast-arcade-runtime.js` contain **zero direct DOM `addEventListener` calls inside widget/arcade runtimes** and **zero hardcoded scene IDs or cartridge element selectors**. Every input mapping (`:draggable`, `:aimable`, `:drop-zone`, `:clickable`, `:holdable`, `:hoverable` with `:hover-var` or continuous `:action`/`:leave-action`, `:on-context`, `:key`, `:trackball`, `:rotatable`) and expression predicate (`:if`, `:val-expr`, `:tone-expr`, `:speak-expr`, `:speak-rate-var`) runs generically from the active `.ast` / `.astb` cartridge and its `:use-skill` bundles (including `interactive-map`, `electronic-lab`, `brick-builder`, `storybook-reader`, `slide-deck`, `hotspot-diagram`, `scenario-quiz`, `crossword-puzzle`, and `drag-match`).
+### 4.3. Declarative Modular Site Gesture VM & Skill Registry (`site-gestures*.js` + `player-gestures.ast`)
+- **100% Declarative, Zero-Hardcoding Modular Peer Architecture**: `ast-engine.js`, `site-gestures*.js`, `player-gestures.ast`, and `ast-arcade-runtime.js` contain **zero direct DOM `addEventListener` calls inside widget/arcade runtimes**, **zero hardcoded scene IDs or cartridge selectors**, and **zero media-runtime coupling**. `player-gestures.ast` is the single source of truth auto-synced into `site-gestures-profile.js` via `npm run sync:gestures` (`scripts/sync-gesture-profile.mjs`). Execution is cleanly split across focused peers wired via `_installPeerDelegates` in `site-gestures.js`:
+  - `site-gestures-profile.js`: S-Expression profile parser, 27-skill compiler with `:extends` inheritance (`jigsaw-puzzle` extending `stage-drop-zone`), and `:controls` resolver.
+  - `site-gestures-hud.js`: Glass HUD, Pedagogical X-Ray tooltip, and fallback parameters dock.
+  - `site-gestures-actions.js`: Core declarative action dispatcher, hold loop, audio/TTS queue, and `SITE_DIRECTIVE` bridge.
+  - `site-gestures-compound.js`: Compound `:sequence` chains/2-step connects, `:chord` modifier/key/dual-touch combos, and automatic Motor-Assist sticky sequential lowering.
+  - `site-gestures-drag.js`: Trackball orbit, generic/rotary/bind-input drags, accessible keyboard slider & `GrabDragInteraction`, `:aimable`, and `:drop-zone`.
+  - `site-gestures-input.js`: Pointer/keyboard event orchestration, Host Gesture Policy enforcement, and decoupled exclusive media-input bus.
+  - Strictly lazy-loaded plugins (`0 KB` on boot): `site-gestures-whiteboard.js` (stylus ink) and `site-gestures-map.js` (`ASTLazyLoader.ensureMapSkill()`, all `map-*` actions for `interactive-map`).
+- **Compound Gestures, Mode-Gating & Host Gesture Policy**:
+  - `:sequence` supports multi-step ordered chains and compact 2-step connections (`:from-target`, `:to-target`, `:from-var`, `:to-var`, `:allow-same`, `:timeout-ms`, `:cancel-on-miss`, `:progress-var`, `:steps`, `:do`).
+  - `:chord` supports simultaneous modifier+click, key+key, or dual-touch combos (`:mod`, `:keys`, `:hold-target`, `:tap-target`, `:armed-var`, `:when`, `:do`), automatically lowering into single-tap sticky sequential steps whenever **Motor-Assist** is active.
+  - `:when` mode-gating and `:do`/`:seq`/`:if` declarative pipelines run purely in `strictSandbox` with zero `new Function` evaluation.
+  - **Host Gesture Policy (`SET_GESTURE_POLICY`)**: Host presets (`standard`, `exam`, `readonly`, `motor-assist`) enforce non-overridable `lockedControls`, `maxActionsPerSec` rate limiting, `allowedDirectiveActions`, and `touchPadBoost` target inflation.
 - **Practical Scenario Gestures (`:aimable` & `:drop-zone`)**:
   - `:aimable` provides pivot-to-pointer aiming (`:cx`/`:cy`, `:angle-var`, `:dist-var`, `:angle-offset`, `:min`/`:max` clamping, `:hold-var`/`:release-val` press-to-activate, `:target-min`/`:target-max` + `:in-zone-var` target window detection, `:sweep-var`/`:sweep-rate` continuous back-and-forth coverage 0..100, `:stage-aim`, `:track-hover`, `:no-transform`).
-  - `:drop-zone` (standalone or attached to `:draggable`) provides snap-to-target matching (`:drop-zone`/`:zones`, `:snap`, `:snap-radius`, `:return-on-miss`, `:hover-zone-var`, `:drop-var`, `:drop-val`, `:zone-attr`, `:miss-var`, `:miss-delta`, `:drop-tone`, `:miss-tone`).
-- **Platform Profile & Cartridge `:controls` Switching**: `player-gestures.ast` declares default feature switches (`:arrow-step`, `:num-jump`, `:scrub`, `:space-play`, `:quiz-keys`, `:whiteboard`, `:xray`, `:audio`, `:param-hud`), universal keyboard navigation rules, whiteboard tools/widths/palette, and WebAudio sonification tones. Cartridges override switches declaratively with `(:controls ...)`.
-- **Extensible Skill & Action Registry**: New skills and universal shortcuts plug cleanly into `ASTDirectGestureSubsystem.registerAction(name, fn)` and `registerGestureSkill(type, spec)` (introspectable via `getCapabilities()`) without modifying core pointer/keyboard dispatch.
-- **Generic Press-and-Hold Loop (`requestAnimationFrame`)**: Maintains `_heldKeys` and `_heldPointerEntries` sets so held keyboard keys (`keydown`/`keyup`/`blur`, with `e.preventDefault()` on matched keys and `#stage-svg` focus capture) and held SVG pointers continuously step `:step-var` within `[min, max]` bounds or hold `:hold-var` until release (`:release-val`).
-- **Sub-Pixel Coordinate Translation**: Applies inverse Current Transformation Matrix ($\mathbf{CTM}^{-1}$) to convert pointer coordinates into exact SVG stage coordinates regardless of CSS scaling, letterboxing, or display DPI.
-- **PointerCapture Robustness**: Seamlessly captures high-speed drags across viewport boundaries, touchscreens, and mouse devices without dropping drag focus.
-- **Constrained Axis Motion**: Supports 1D horizontal (`:axis "x"`), 1D vertical (`:axis "y"`), curve probes (`:axis "curve"`), rotational, trackball 3D orbit, or unconstrained 2D planar (`:axis "xy"`) movement.
+  - `:drop-zone` (standalone or attached to `:draggable`) provides snap-to-target matching (`:drop-zone`/`:zones`, `:snap`, `:snap-radius`, `:return-on-miss`, `:bring-to-front`, `:lock-on-drop`, `:match-attr`, `:count-var`, `:hover-zone-var`, `:drop-var`, `:drop-val`, `:zone-attr`, `:miss-var`, `:miss-delta`, `:drop-tone`, `:miss-tone`, plus `:action "reset-drop-zones"`).
+- **Platform Profile & Cartridge `:controls` Switching**: `player-gestures.ast` declares default feature switches (`:arrow-step`, `:num-jump`, `:scrub`, `:space-play`, `:quiz-keys`, `:whiteboard`, `:xray`, `:audio`, `:param-hud`), universal keyboard navigation rules, whiteboard tools/widths/palette, and WebAudio sonification tones. Cartridges override switches declaratively with `(:controls ...)` unless locked by Host Gesture Policy.
+- **Extensible Skill & Action Registry**: New skills and actions plug cleanly into `ASTDirectGestureSubsystem.registerAction(name, fn)` and `registerGestureSkill(type, spec)` (introspectable via `getCapabilities()` / `GET_GESTURE_CAPABILITIES`) without modifying core pointer/keyboard dispatch.
+- **Sub-Pixel Coordinate Translation & PointerCapture**: Applies inverse Current Transformation Matrix ($\mathbf{CTM}^{-1}$) for exact SVG stage coordinates regardless of CSS scaling, letterboxing, or display DPI, with `PointerCapture` across 1D (`:axis "x"|"y"`), curve, rotational, trackball 3D orbit, and 2D planar (`:axis "xy"`) drags.
 
 ### 4.4. Classroom Smartboard Whiteboard Layer
 - **Native Ink Root (`#annotation-ink-root`)**: Renders high-fidelity drawing strokes directly inside the SVG document (gated per cartridge by `:whiteboard`).
@@ -245,7 +254,7 @@ The portal includes a modular, lazy pure-SVG offline Flash SWF interpreter (`src
 
 ---
 
-## 10. Complete Production Curriculum Cartridge Catalog (89 Cartridges)
+## 10. Complete Production Curriculum Cartridge Catalog (90 Cartridges)
 
 ### 10.0. Zero-Bloat On-Device Documentation, Subject Booklet & PDF 1.4 Engine
 - **0 KB Static PDFs / 0 KB Initial Boot Cost**: Every cartridge doubles as a printable A4 handout source (`src/utils/cartridgeDocEngine.ts`, `src/utils/microPdfWriter.ts`, `src/utils/bookletDocCompiler.ts`, `src/components/player/LabSheetDrawer.ts` — strictly lazy-loaded on click). Supports native `@media print` vector PDF, 1-click pure-TypeScript PDF 1.4 downloads using Standard 14 Type1 fonts (0 KB embedded fonts), multi-cartridge Subject Booklets with Table of Contents & consolidated Teacher Answer Keys, a 5-chapter `lumina-architecture.ast` Technical Dossier, and 45-language on-device translation (`self.Translator` + offline lexicons with `translate="no"` technical token protection).
@@ -333,7 +342,7 @@ The portal includes a modular, lazy pure-SVG offline Flash SWF interpreter (`src
 ### 10.9. Geography Atlases, Reference Science Models & Oak Data-Driven Curriculum Cartridges
 62. **Interactive Map of Europe (`europe-map`)**: KS2/KS3/GCSE Geography. Powered by the reusable `interactive-map` skill: 45 sovereign European countries + 5 microstate pins, 4 thematic layers (Sub-Regions, Political Blocs, Population Scale, Area Scale), focus zoom, TTS/BSL narration, and a 10-country Find/Capitals quiz.
 63–67. **Native Science Simulation Labs**: `acid-base-lab` (Acid-Base Solutions & pH Lab), `balancing-chemical` (Balancing Chemical Equations), `faraday-induction` (Faraday's Electromagnetic Induction), `ohms-law-lab` (Ohm's Law Circuit Lab), `pendulum-lab` (Pendulum Harmonic Lab).
-68–89. **Oak National Academy Data Cartridges, Companion Labs & Template Modules**: `oak-data-algorithms-sequencing`, `oak-data-angles-triangles`, `oak-data-cell-biology`, `oak-data-electric-circuits`, `oak-data-fractions-decimals`, `oak-data-phonics-screening`, `oak-data-re-nicene-creed`, `oak-data-re-sacraments`, `oak-data-seasonal-changes`, `oak-data-spanish-foundations`, `oak-data-states-of-matter`, `breadboard-components`, `science-crossword`, `cell-diagram-lab`, plus additional compiled subject modules (all 89 indexed in `/player/scenes.manifest.json`).
+68–90. **Oak National Academy Data Cartridges, Companion Labs & Template Modules**: `oak-data-algorithms-sequencing`, `oak-data-angles-triangles`, `oak-data-cell-biology`, `oak-data-electric-circuits`, `oak-data-fractions-decimals`, `oak-data-phonics-screening`, `oak-data-re-nicene-creed`, `oak-data-re-sacraments`, `oak-data-seasonal-changes`, `oak-data-spanish-foundations`, `oak-data-states-of-matter`, `breadboard-components`, `science-crossword`, `cell-diagram-lab`, `power-grid`, `practice-arena`, `river-landforms`, `tudor-timeline`, `reader-cloud-owl`, `reader-star-train`, `lumina-train-showreel`, plus additional compiled subject modules (all 90 indexed in `/player/scenes.manifest.json`).
 
 ---
 
@@ -389,7 +398,7 @@ In accordance with the emerging W3C Web Machine Learning Community Group standar
 1. `catholic_catechism_search` (Read-Only): Query Roman Rite liturgical definitions, Holy Water (Aqua Benedicta) and Asperges, Thurifer (Thuriferarius) & Incensations, High Altar mensa and relics, Holy Oils, and Sanctuary pilgrim stations.
 2. `navigate_portal` (Consequential): Seamless client-side viewport navigation (`/catholic-life`, `/practice-lab`, `/cartridges`, `/curriculum`, `/jotter`) and tab selection via the native micro-router (`src/router.ts`).
 3. `launch_simulation` (Consequential): Programmatically open and render any interactive AST vector cartridge or synchronized educational film on the stage with autoPlay.
-4. `list_ast_simulations` (Read-Only): Enumerate all 89 compiled vector cartridges across the four archetypes (`Sim`, `Slide`, `App`, `Film`) with learning invariants, subjects, video backdrops, and runtimes.
+4. `list_ast_simulations` (Read-Only): Enumerate all 90 compiled vector cartridges across the four archetypes (`Sim`, `Slide`, `App`, `Film`) with learning invariants, subjects, video backdrops, and runtimes.
 5. `get_learner_status` (Read-Only): Anonymously inspect local on-device pupil mastery (stars earned, active key stage) strictly without cloud egress.
 
 ---
@@ -409,61 +418,65 @@ The portal is designed around a radical, zero-bloat inversion of traditional dat
 
 ## 15. S-Expression Grammar & Generation Guide for AI Models
 
-When generating AST cartridges, models must adhere strictly to the following syntax rules:
+When generating AST cartridges, models must adhere strictly to `static/cartridges/tuples.md` (canonical Pure-Lisp syntax, zero inline JS):
 
 ```lisp
 (:scene
   :id "scene-identifier"
   :title "Human Readable Title"
   :type "Sim" ; Archetypes: "Sim", "Slide", "App", "Film"
-  :mount "/curriculum/subject/topic"
-  :section "Science"
-  :tier "core"
+  :stage "scene-identifier.svg"
   :duration 60
-  :loop true
-  :stage (:viewBox "0 0 800 480" :background "#0f172a")
-  
-  :vars (
-    (:key "temperature" :default 300 :min 100 :max 800 :step 10 :label "Temperature (K)")
-    (:key "pressure" :default 1.0 :min 0.2 :max 5.0 :step 0.1 :label "Pressure (atm)")
-  )
 
-  :inputs (
-    (:key "temperature" :type "slider" :min 100 :max 800 :step 10 :label "Heat")
-    (:key "phase" :type "select" :options ["Solid" "Liquid" "Gas"] :default "Gas")
-  )
+  (:controls
+    :whiteboard true
+    :xray true
+    :audio true
+    :param-hud true)
 
-  :computed (
-    (:key "volume" :expr "(8.314 * temperature) / (pressure * 100)")
-  )
+  (:vars (
+    (:var :name "temperature" :val 300 :min 100 :max 800 :step 10 :label "Temperature (K)")
+    (:var :name "pressure" :val 1.0 :min 0.2 :max 5.0 :step 0.1 :label "Pressure (atm)")
+  ))
 
-  :bindings (
-    (:target "#piston-head" :attr "cy" :expr "400 - (volume * 1.5)")
-    (:target "#temp-readout" :attr "text" :expr "temperature + ' K'")
-  )
+  (:inputs (
+    (:slider :var "temperature" :min 100 :max 800 :step 10 :label "Heat")
+    (:select :var "phase" :label "Phase" :options ("Solid" "Liquid" "Gas"))
+  ))
 
-  :gestures (
-    (:draggable "#piston-handle" :axis "y" :min 120 :max 380 :bindVar "pressure")
-  )
+  (:computed (
+    (:name "volume" :expr "(/ (* 8.314 temperature) (* pressure 100))")
+  ))
 
-  :keyframes (
-    (:time 0 :action "init" :subtitle "System initialized to standard temperature and pressure.")
-    (:time 15 :action "heat" :subtitle "Thermal energy increases particle collision velocity.")
-  )
+  (:bindings (
+    (:target "#piston-head" :attr "cy" :expr "(- 400 (* volume 1.5))")
+    (:target "#temp-readout" :attr "textContent" :expr "(concat temperature ' K')")
+  ))
 
-  :interactive (
+  (:gestures (
+    (:draggable :target "#piston-handle" :axis "y" :min 120 :max 380 :var "pressure")
+    (:chord :id "fine-heat" :mod "shift" :target "#piston-handle" :when "(< temperature 800)"
+      (:do (:step-var "temperature" :delta 10 :min 100 :max 800) (:tone "587.33")))
+  ))
+
+  (:keyframes (
+    (:keyframe :at 0.0 :label "Standard Temperature & Pressure")
+    (:keyframe :at 0.5 :label "Thermal Acceleration")
+  ))
+
+  (:interactive :pass-mark 80 :summary true (
     (:checkpoint
-      :time 30
+      :t 0.5
       :prompt "What happens to gas pressure when volume is halved at constant temperature?"
-      :options ["Pressure doubles" "Pressure is halved" "Pressure stays constant" "Pressure drops to zero"]
+      :options ("Pressure doubles" "Pressure is halved" "Pressure stays constant" "Pressure drops to zero")
       :answer 0
       :explanation "According to Boyle's Law (P1V1 = P2V2), pressure is inversely proportional to volume."
     )
-  )
+  ))
 )
 ```
 
-- **Output Validation**: Always validate output against `/player/grammar/ast-sexpr.gbnf`.
+- **Authoritative Spec & Validation**: Follow `static/cartridges/tuples.md` and validate against `/player/grammar/ast-sexpr.gbnf` and `/player/schema/ast-scene.schema.json`.
 - **Coordinate System**: Always target `<svg viewBox="0 0 800 480">`.
 - **Pure Vector Declarations**: Never embed raster images (PNG/JPEG) or external CSS stylesheets; all styling is declared directly on vector nodes or reactive bindings.
 

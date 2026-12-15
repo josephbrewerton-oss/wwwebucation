@@ -233,12 +233,13 @@ Requires `(:camera :fov 520 :cx 400 :cy 250 :z-offset 320 :yaw 0 :pitch 0)`.
 
 ---
 
-## 6. Direct Manipulation, Skills & Nested Gesture Pipelines
+## 6. Direct Manipulation, Skills & Compound Gesture Pipelines
 
-### 6.1 Reusable Skills (`:use-skill`) & Feature Switches (`:controls`)
-Skills live declaratively in `static/player/player-gestures.ast` and are activated in one line:
+### 6.1 Reusable Skills (`:use-skill`, `:extends`) & Feature Switches (`:controls`)
+All 27 built-in skills live declaratively in `static/player/player-gestures.ast` (auto-synced as the single source of truth into `site-gestures-profile.js` via `npm run sync:gestures`). Skills support parameterized `{{param}}` templates, multi-level `:extends` inheritance (for example `jigsaw-puzzle` extends `stage-drop-zone`), and lazy domain plugins (for example `interactive-map` loads `site-gestures-map.js` on demand via `ASTLazyLoader.ensureMapSkill()` with 0 KB cost for non-map cartridges):
 ```lisp
 (:use-skill "storybook-reader" :pages 5)
+(:use-skill "jigsaw-puzzle" :target ".piece" :zones ".slot" :match-attr "data-piece" :count-var "placed")
 
 (:controls
   :arrow-step true   ; Left/Right arrows step slides
@@ -246,58 +247,62 @@ Skills live declaratively in `static/player/player-gestures.ast` and are activat
   :scrub true        ; timeline scrubber enabled
   :space-play false  ; Space toggles play/pause
   :quiz-keys true    ; A/B/C/D answer checkpoints
-  :whiteboard true   ; smartboard stylus ink layer
+  :whiteboard true   ; smartboard stylus ink layer (lazy-loaded)
   :xray true         ; data-pedagogical X-Ray inspector
   :audio true        ; procedural Web Audio sonification
   :param-hud true)   ; floating parameter readout
 ```
 
 ### 6.2 Gesture Primitives (`:gestures`)
-- **`(:clickable :target ".selector" ...)`** — Pointer click/tap & Enter/Space keyboard activation.
-- **`(:holdable :target "#btn" :hold-var "throttle" :val 1 :release-val 0 :rate 2.5 ...)`** — Continuous press-and-hold (pointer + keyboard).
-- **`(:draggable :target "#slider-knob" :var "x" :axis "x" :min 0 :max 100 ...)`** — Direct SVG pointer drag (`:axis "x" | "y" | "xy"`).
+- **`(:clickable :target ".selector" ...)`** — Pointer click/tap & Enter/Space keyboard activation (supports `:when` mode-gating and `:do`/`:seq` pipelines).
+- **`(:holdable :target "#btn" :hold-var "throttle" :val 1 :release-val 0 :rate 2.5 ...)`** — Continuous press-and-hold (pointer + keyboard; automatically latches as tap-to-toggle in Motor-Assist mode).
+- **`(:hoverable :target ".cell" :hover-var "hoverId" :action "..." :leave-action "...")`** — Pointer enter/leave hover state or declarative action triggers.
+- **`(:on-context :target ".tile" ...)`** — Right-click / long-press secondary context action.
+- **`(:draggable :target "#slider-knob" :var "x" :axis "x" :min 0 :max 100 ...)`** — Direct SVG pointer drag (`:axis "x" | "y" | "xy"`) with accessible keyboard slider / `GrabDragInteraction` (`Space`/`Enter` to grab, Arrow keys to nudge, `Escape` to roll back).
 - **`(:rotatable :target "#dial" :var "angle" :cx 200 :cy 200 :min 0 :max 360)`** — Angular dial rotation around pivot.
 - **`(:aimable :target "#nozzle" :cx 200 :cy 260 :angle-var "aimAngle" :dist-var "aimDist" :target-min -25 :target-max 25 :in-zone-var "aimInZone" :sweep-var "aimSweep" :sweep-rate 1.0 :stage-aim true)`** — Pivot aiming toward pointer with target-angle zone detection and cumulative sweep tracking (reusable via `(:use-skill "aim-target" ...)`).
-- **`(:drop-zone :target ".draggable-item" :zones ".drop-target" :snap true :snap-radius 56 :return-on-miss true :hover-zone-var "hoverZone" :drop-var "lastDrop" :zone-attr "data-zone" :miss-var "dropMisses" :drop-tone "success" :miss-tone "error")`** — Freeform SVG drag-and-drop onto target zones with proximity snap, return-on-miss, and hit/miss tracking (reusable via `(:use-skill "stage-drop-zone" ...)`).
+- **`(:drop-zone :target ".draggable-item" :zones ".drop-target" :snap true :snap-radius 56 :return-on-miss true :bring-to-front true :lock-on-drop true :match-attr "data-match" :count-var "placed" :hover-zone-var "hoverZone" :drop-var "lastDrop" :zone-attr "data-zone" :miss-var "dropMisses" :drop-tone "success" :miss-tone "error")`** — Freeform SVG drag-and-drop onto target zones with proximity snap, optional match validation (`:match-attr`), piece locking (`:lock-on-drop`), placement counting (`:count-var`), return-on-miss, and `:action "reset-drop-zones"` reset (reusable via `(:use-skill "stage-drop-zone" ...)` and `(:use-skill "jigsaw-puzzle" ...)`).
+- **`(:sequence :id "connect-pins" :from-target ".pin" :to-target ".pin" :from-var "fromPin" :to-var "toPin" :allow-same false :timeout-ms 3000 :cancel-on-miss true :progress-var "seqStep" (:do ...))`** — Ordered multi-step pointer/keyboard chains (`:steps (...)`) or compact 2-step source→destination connections with timeout expiry and `Escape` cancellation (`site-gestures-compound.js`).
+- **`(:chord :id "fine-tune" :mod "shift" :target "#dial" :when "(> powerOn 0)" (:do ...))`** — Simultaneous modifier+click (`:mod "shift"|"ctrl"|"alt"` + `:target`), simultaneous keys (`:keys ("KeyA" "KeyB")`), or dual-touch hold+tap (`:hold-target "#safety" :tap-target "#fire" :armed-var "armed"`). Automatically lowers into single-tap sticky sequential steps when **Motor-Assist** is active.
 - **`(:trackball :target "#stage-3d" :yaw-var "yaw" :pitch-var "pitch")`** — 3D camera orbit drag.
-- **`(:key :code "ArrowRight" ...)`** — Scoped keyboard shortcut.
+- **`(:key :code "ArrowRight" :when "(> powerOn 0)" ...)`** — Scoped keyboard shortcut.
 
 ### 6.3 Flat Declarative Gesture Attributes
-`(:action "step-slide" | "goto-slide" | "seek" | "remediate" | "spawn" | "despawn" | "grid-set" | "grid-toggle" | "grid-step" | "grid-clear" | "clip-play" | "clip-stop" | "clip-goto" | "<registered>")`, `:t`, `:rewind-to`, `:pool`, `:grid`, `:clip`, `:frame`, `:delta`, `:count`, `:from-attr`, `:attr`, `:set-var`, `:val`, `:val-expr`, `:toggle-var`, `:step-var`, `:min`, `:max`, `:clear-var`, `:reset-var`, `:reset-val`, `:tone`, `:tone-expr`, `:speak`, `:speak-var`, `:fallback-var`, `:speak-attr`, `:speak-rate-var`, `:speak-pitch`, `:if`.
-When `:attr "data-foo"` is set on a gesture, `_attr` is automatically bound inside Pure-Lisp `:if`, `:val-expr`, and `:tone-expr` expressions (zero allocation).
+`(:action "step-slide" | "goto-slide" | "seek" | "remediate" | "reset-drop-zones" | "spawn" | "despawn" | "grid-set" | "grid-toggle" | "grid-step" | "grid-clear" | "clip-play" | "clip-stop" | "clip-goto" | "map-*" | "<registered>")`, `:t`, `:rewind-to`, `:pool`, `:grid`, `:clip`, `:frame`, `:delta`, `:count`, `:from-attr`, `:attr`, `:set-var`, `:val`, `:val-expr`, `:toggle-var`, `:step-var`, `:min`, `:max`, `:clear-var`, `:reset-var`, `:reset-val`, `:tone`, `:tone-expr`, `:speak`, `:speak-var`, `:fallback-var`, `:speak-attr`, `:speak-rate-var`, `:speak-pitch`, `:when`, `:if`.
+When `:attr "data-foo"` is set on a gesture, `_attr` is automatically bound inside Pure-Lisp `:when`, `:if`, `:val-expr`, and `:tone-expr` expressions (zero allocation).
 
-### 6.4 Composable Nested Gesture Action Trees (`:seq` & `:if`)
-Replace ad-hoc inline JS with arbitrarily nested, zero-JS declarative action pipelines inside any `:clickable`, `:holdable`, or `:key` gesture:
+### 6.4 Mode-Gating (`:when`) & Composable Action Pipelines (`:do`, `:seq`, `:if`)
+Replace ad-hoc inline JS with mode-gated (`:when "<cond>"`) and arbitrarily nested, zero-JS declarative action pipelines inside `:clickable`, `:holdable`, `:key`, `:sequence`, or `:chord` gestures (100% pure in `strictSandbox`):
 ```lisp
 (:gestures
-  (:clickable :target ".word-tile" :attr "data-word"
-    (:seq
+  (:clickable :target ".word-tile" :attr "data-word" :when "(= locked 0)"
+    (:do
       (:set-var "activeWord" :from-attr "data-word")
       (:if "(= phonicsMode 1)"
-        (:seq
+        (:do
           (:speak-attr "data-phonemes" :pitch 1.05)
           (:tone "523.25"))
-        (:seq
+        (:do
           (:speak-attr "data-word")
           (:step-var "wordsRead" :delta 1 :min 0 :max 50)
           (:tone "659.25")))))
 )
 ```
 Supported nested step forms:
-- `(:seq <step1> <step2> ...)` — Execute child steps in order.
+- `(:do <step1> <step2> ...)` / `(:seq <step1> <step2> ...)` — Execute child steps in order.
 - `(:if "<cond>" <then-step> [<else-step>])` — Branch using Pure-Lisp predicate (evaluated against live `vars`, `_attr`, and `t`).
 - `(:set-var "name" :val 1)` / `(:set-var "name" :from-attr "data-val")` / `(:set-var "name" :val-expr "(+ x 1)")`
 - `(:toggle-var "name")`
 - `(:step-var "name" :delta 1 :min 0 :max 10)`
 - `(:clear-var "name")` / `(:reset-var "name" :val 0)`
-- `(:action "step-slide" :delta 1 :count 5)` / `(:action "goto-slide" :from-attr "data-page" :count 5)`
+- `(:action "step-slide" :delta 1 :count 5)` / `(:action "goto-slide" :from-attr "data-page" :count 5)` / `(:action "reset-drop-zones")`
 - `(:action "spawn" :pool "probes")` / `(:action "clip-play" :clip "flare")` / `(:action "grid-step" :grid "life")`
 - `(:tone "523.25")` or `(:tone :expr "(if hit 880 330)")` — Procedural Web Audio ping (Hz).
 - `(:speak "Well done!")` / `(:speak-var "activeWord" :fallback-var "pageText")` / `(:speak-attr "data-word")`
 
-### 6.5 Hypervisor-Gated Site Directives
-Cartridges may invoke allowlisted host portal actions via `:action` (validated by `nanoSiteManager.ts`):
-- `"navigate"` (`:route "/curriculum"`), `"load-cartridge"` (`:slug "fractions"`), `"toggle-bsl"`, `"toggle-sound"`, `"open-tutor"`, `"set-render-mode"`, `"site-directive"`.
+### 6.5 Hypervisor-Gated Site Directives & Host Gesture Policy
+- **Site Directives**: Cartridges may invoke allowlisted host portal actions via `:action` (validated by `nanoSiteManager.ts`): `"navigate"` (`:route "/curriculum"`), `"load-cartridge"` (`:slug "fractions"`), `"toggle-bsl"`, `"toggle-sound"`, `"open-tutor"`, `"set-render-mode"`, `"site-directive"`. Cartridges can never escalate host privileges (e.g. `set_gesture_policy` is rejected).
+- **Host Gesture Policy (`SET_GESTURE_POLICY`)**: Embedding hosts can enforce non-overridable policy presets (`standard`, `exam`, `readonly`, `motor-assist`) controlling `lockedControls` (e.g. locking `:xray`, `:whiteboard`, `:param-hud` off during exams), `maxActionsPerSec` rate limits, `allowedDirectiveActions`, `touchPadBoost` hit-target padding, and automatic Motor-Assist lowering for `:chord` and `:holdable`. Introspect active policy and capabilities via `GET_GESTURE_CAPABILITIES`.
 
 ---
 
