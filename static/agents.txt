@@ -3,9 +3,9 @@
 # Conforms to emerging Agent protocol specifications & W3C WebMCP
 # Canonical URL: /agents.txt
 
-Agent-Version: 2.2.0
-Organization: WWWebucation (Lumina Player Live Demo Site; St Joseph's Curriculum Portal 89-Module Educational Sample Set)
-Licensing: Layered Dual-Market (Engine & SDKs: AGPLv3 / Track B Commercial; .ast/.astb Spec, Schemas & Starter Templates: MIT; User-Authored Cartridges: 100% Author-Owned Content Exception; Bundled 89-Module Sample Library: CC-BY-SA 4.0 / Commercial + OGL v3.0)
+Agent-Version: 2.3.0
+Organization: WWWebucation (Lumina Player Live Demo Site; St Joseph's Curriculum Portal 90-Module Educational Sample Set)
+Licensing: Layered Dual-Market (Engine & SDKs: AGPLv3 / Track B Commercial; .ast/.astb Spec, Schemas & Starter Templates: MIT; User-Authored Cartridges: 100% Author-Owned Content Exception; Bundled 90-Module Sample Library: CC-BY-SA 4.0 / Commercial + OGL v3.0)
 Data-Protection: UK GDPR Art. 25, KCSIE, CAADCA/SOPIPA & DPDP Sec 5(3) Compliant (0% Cloud Egress)
 
 # -----------------------------------------------------------------------------
@@ -21,7 +21,7 @@ Data-Protection: UK GDPR Art. 25, KCSIE, CAADCA/SOPIPA & DPDP Sec 5(3) Compliant
 #   runs 100% offline/air-gapped.
 # - Verified Data & Online-Use Savings (Measured vs. Conventional EdTech):
 #     * Initial Boot: ~28.5 KB total gzipped vs. 2.5–8 MB typical SPA (~99% saved; <1s on 2G).
-#     * All 89 Interactive Modules: ~355 KB total gzipped (~4.1 KB avg/module, ~6.1 KB/book)
+#     * All 90 Interactive Modules: ~360 KB total gzipped (~4.0 KB avg/module, ~6.1 KB/book)
 #       vs. 150–400 MB conventional HTML5/SCORM simulation suites (>99.8% saved).
 #     * BSL/Makaton Interpreter: ~64 KB gzipped vector avatar+lexicon vs. 150–300 MB per 30m
 #       video stream (~99.97% saved; 0 bps streaming).
@@ -51,19 +51,27 @@ Data-Protection: UK GDPR Art. 25, KCSIE, CAADCA/SOPIPA & DPDP Sec 5(3) Compliant
 #   with zero external dependencies. Pure AST-led schema-driven VM: cartridges and
 #   player-gestures.ast are pure, zero-JS declarative drivers so on-device Gemini Nano
 #   always sees exact semantic intent, while all JS execution mechanics live strictly in
-#   the two gesture/action layers (Player Gesture VM in site-gestures*.js + Site Control
-#   Plane in nanoSiteManager.ts). Zero direct DOM input listeners in ast-arcade-runtime.js
-#   and zero hardcoded scene IDs or cartridge selectors; reusable AST skills (:skills in
-#   player-gestures.ast & lazy ARCADE_SKILLS_AST, including interactive-map, electronic-lab,
-#   brick-builder, storybook-reader, slide-deck, hotspot-diagram, scenario-quiz, activated
-#   via (:use-skill "<id>" ...)) and per-cartridge (:controls ...) switches gate platform
-#   features (:whiteboard, :xray, :audio, :arrow-step, :num-jump, :scrub, :space-play,
-#   :quiz-keys, :param-hud), while native zero-JS actions (step-slide, goto-slide, seek,
-#   remediate, map-select/layer/mode/zoom/cycle/speak, navigate, load-cartridge, toggle-bsl,
-#   toggle-sound, open-tutor, set-render-mode, from-attr, speak-var, fallback-var, speak-attr,
-#   clear-var, reset-var), declarative hover/context gestures (:hoverable :action/:leave-action,
-#   :on-context), practical scenario gestures (:aimable pivot aiming with target-window &
-#   sweep coverage, :drop-zone drag-to-target snapping & return-on-miss), checkpoint
+#   the two gesture/action layers (modular Player Gesture VM in site-gestures-{profile,hud,
+#   actions,compound,drag,input}.js + site-gestures.js + lazy site-gestures-{whiteboard,map}.js,
+#   with single-source-of-truth player-gestures.ast auto-synced via scripts/sync-gesture-profile.mjs,
+#   and the Site Control Plane in nanoSiteManager.ts). Zero direct DOM input listeners in
+#   ast-arcade-runtime.js and zero hardcoded scene IDs or cartridge selectors; 27 reusable AST
+#   skills with :extends inheritance (:skills in player-gestures.ast & lazy ARCADE_SKILLS_AST,
+#   including interactive-map via lazy ASTLazyLoader.ensureMapSkill(), electronic-lab,
+#   brick-builder, storybook-reader, slide-deck, hotspot-diagram, scenario-quiz, stage-drop-zone,
+#   and jigsaw-puzzle extending stage-drop-zone, activated via (:use-skill "<id>" ...)) and
+#   per-cartridge (:controls ...) switches gate platform features (:whiteboard, :xray, :audio,
+#   :arrow-step, :num-jump, :scrub, :space-play, :quiz-keys, :param-hud), while native zero-JS
+#   actions (step-slide, goto-slide, seek, remediate, reset-drop-zones, lazy map-select/layer/
+#   mode/zoom/cycle/speak, navigate, load-cartridge, toggle-bsl, toggle-sound, open-tutor,
+#   set-render-mode, from-attr, speak-var, fallback-var, speak-attr, clear-var, reset-var),
+#   compound gestures (:sequence ordered chains/2-step connects, :chord modifier/key/dual-touch
+#   combos with automatic Motor-Assist sequential lowering, :when/:do pipelines), declarative
+#   hover/context gestures (:hoverable :action/:leave-action, :on-context), practical scenario
+#   gestures (:aimable pivot aiming with target-window & sweep coverage, upgraded :drop-zone
+#   with :match-attr/:lock-on-drop/:count-var/:bring-to-front & return-on-miss), Host Gesture
+#   Policy envelopes (SET_GESTURE_POLICY: standard/exam/readonly/motor-assist with non-overridable
+#   lockedControls, maxActionsPerSec, allowedDirectiveActions & touchPadBoost), checkpoint
 #   remediation loops (:rewind-to, :required, :auto-rewind, :topic, :timeout), end-of-module
 #   mastery summary card (:pass-mark, :summary, :require-all with SCORM sync), and extensible
 #   registerAction() / registerGestureSkill() hooks run cleanly standalone, in an iframe, or
@@ -112,7 +120,7 @@ Data-Protection: UK GDPR Art. 25, KCSIE, CAADCA/SOPIPA & DPDP Sec 5(3) Compliant
 #   window via the W3C Document Picture-in-Picture API (documentPictureInPicture).
 #
 # HARMONIOUS DECOUPLED DATA TIER (.ast & .astb) & ZERO-BLOAT PDF 1.4 ENGINE
-# - Declarative Single Source of Truth: All 89 simulations, maps, decodable books, lessons,
+# - Declarative Single Source of Truth: All 90 simulations, maps, decodable books, lessons,
 #   and lexicons (including europe-map powered by interactive-map and electronic-project-lab
 #   with real-time 36-spring nodal + transient 100 uF capacitor solver across 10 guided
 #   projects + Project #11 Freeform Sandbox, tactile spring flex, hover multimeter probe,
@@ -180,7 +188,7 @@ Parameters:
   - preset (string, required): Canonical cartridge ID (e.g., 'velocity', 'electric-circuits', 'kinetic-gas', 'pythagoras', 'altar-anatomy')
 
 Tool: list_ast_simulations
-Description: Retrieves the catalog of all 89 certified vector curriculum cartridges with subjects, key stages, and physical invariant descriptors.
+Description: Retrieves the catalog of all 90 certified vector curriculum cartridges with subjects, key stages, and physical invariant descriptors.
 Parameters:
   - subject (string, optional): Filter by subject area (e.g., 'Physics', 'Chemistry', 'Maths', 'RE')
 
