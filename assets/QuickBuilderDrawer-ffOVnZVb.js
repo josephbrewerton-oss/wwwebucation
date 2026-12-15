@@ -1,4 +1,4 @@
-import{a as e,c as t,i as n,n as r,o as i,r as a,s as o}from"./skillCartridgeCompilers-CMY-HZvT.js";import{d as s}from"./cartridge-vault-BzYrFLX-.js";import{n as c}from"./astBytecode-BsnooiFG.js";import{downloadAstbBinary as l}from"./localCartridgeBuilder-4PMv_1hf.js";import{s as u}from"./index-DBAkA8zX.js";var d=`ATOM: Smallest unit of an element
+import{a as e,c as t,i as n,n as r,o as i,r as a,s as o}from"./skillCartridgeCompilers-CMY-HZvT.js";import{d as s}from"./cartridge-vault-BzYrFLX-.js";import{n as c}from"./astBytecode-BsnooiFG.js";import{downloadAstbBinary as l}from"./localCartridgeBuilder-4PMv_1hf.js";import{s as u}from"./index-C0dCCb3u.js";var d=`ATOM: Smallest unit of an element
 CELL: Basic building block of life
 MASS: Amount of matter in an object
 WAVE: Transfers energy without transferring matter

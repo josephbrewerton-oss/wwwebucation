@@ -10,7 +10,7 @@ import{h as e,o as t}from"./boot-core-C721810R.js";function n(e){return String(e
         Dual-Licensing Charter &amp; Open Standard Terms
       </h1>
       <p style="color: #64748b; font-size: 1rem; margin: 0; line-height: 1.6;">
-        <strong>Lumina Player — Bring your media to life, your way.</strong> Our runtime, format specification, and 89-module educational sample library use a clean four-layer licensing model: an <strong>MIT-licensed open format</strong> with <strong>100% author ownership of user cartridges</strong>, a <strong>GNU AGPLv3 / Commercial</strong> engine and BSL avatar SDK, and a <strong>CC-BY-SA 4.0 / Commercial</strong> reference curriculum library.
+        <strong>Lumina Player — Bring your media to life, your way.</strong> Our runtime, format specification, and 91-module educational sample library use a clean four-layer licensing model: an <strong>MIT-licensed open format</strong> with <strong>100% author ownership of user cartridges</strong>, a <strong>GNU AGPLv3 / Commercial</strong> engine and BSL avatar SDK, and a <strong>CC-BY-SA 4.0 / Commercial</strong> reference curriculum library.
       </p>
     </div>
 
@@ -46,7 +46,7 @@ import{h as e,o as t}from"./boot-core-C721810R.js";function n(e){return String(e
 
         <div style="background: #ffffff; border: 1.5px solid #f59e0b; border-radius: 12px; padding: 1.15rem;">
           <span style="font-size: 0.7rem; font-weight: 800; background: #fef3c7; color: #92400e; padding: 2px 8px; border-radius: 4px; display: inline-block; margin-bottom: 8px;">CC-BY-SA 4.0 / COMMERCIAL</span>
-          <h2 style="font-size: 1rem; font-weight: 800; color: #0f172a; margin: 0 0 6px 0;">89-Module Sample Pack</h2>
+          <h2 style="font-size: 1rem; font-weight: 800; color: #0f172a; margin: 0 0 6px 0;">91-Module Sample Pack</h2>
           <p style="font-size: 0.82rem; color: #475569; line-height: 1.5; margin: 0;">
             The bundled St Joseph's sample curriculum cartridges (maps, 150-in-1 lab, phonics, STEM &amp; humanities) are CC-BY-SA 4.0 (with OGL v3.0 where applicable), or Track B Commercial.
           </p>
@@ -154,7 +154,7 @@ import{h as e,o as t}from"./boot-core-C721810R.js";function n(e){return String(e
           Creating, compiling, hosting, or playing your own <code style="color: #0f172a;">.ast</code>, <code style="color: #0f172a;">.svg</code>, or <code style="color: #0f172a;">.astb</code> media with Lumina Player does <em>not</em> place your content under AGPLv3. Authors and publishers retain full copyright and licensing control over their own cartridges.
         </li>
         <li>
-          <strong>Bundled 89-Module Sample Library (<a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noreferrer" style="color: #0284c7; text-decoration: underline;">CC-BY-SA 4.0</a> OR Track B Commercial):</strong>
+          <strong>Bundled 91-Module Sample Library (<a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noreferrer" style="color: #0284c7; text-decoration: underline;">CC-BY-SA 4.0</a> OR Track B Commercial):</strong>
           Original interactive modules in the bundled St Joseph's educational sample set are shared under Creative Commons Attribution-ShareAlike 4.0 International for open educational use, or available under Track B commercial terms for proprietary courseware redistribution.
         </li>
         <li>

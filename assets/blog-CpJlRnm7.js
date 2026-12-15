@@ -9,7 +9,7 @@ import{h as e,o as t}from"./boot-core-C721810R.js";function n(e){return String(e
         Curriculum News &amp; Technical Releases
       </h1>
       <p style="color: #64748b; font-size: 1.05rem; margin: 0; line-height: 1.5;">
-        <strong>Lumina Player &mdash; Bring your media to life, your way.</strong> Official announcements, engine releases, and updates from our live demo showcase and 89-module educational sample set.
+        <strong>Lumina Player &mdash; Bring your media to life, your way.</strong> Official announcements, engine releases, and updates from our live demo showcase and 91-module educational sample set.
       </p>
     </div>
 
