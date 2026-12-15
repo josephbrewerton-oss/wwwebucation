@@ -585,8 +585,12 @@ export function renderPlayerPage(): HTMLElement {
   function renderRecentStrip() {
     if (!dom.recentStripEl) return;
     const recentIds = getRecentPresetIds().filter((id) => !state.isStageOpen || id !== state.activePreset);
+    const availableById = new Map<string, ScenePresetOption>();
+    for (const p of getAllAvailablePresets(true)) {
+      if (!availableById.has(p.id)) availableById.set(p.id, p);
+    }
     const items = recentIds
-      .map((id) => ALL_BUILTIN_PRESETS.find((p) => p.id === id))
+      .map((id) => availableById.get(id) || ALL_BUILTIN_PRESETS.find((p) => p.id === id))
       .filter((p): p is ScenePresetOption => Boolean(p))
       .slice(0, 4);
 

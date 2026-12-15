@@ -3,6 +3,8 @@ import { getLocalState } from '../../services/localStateStore';
 import {
   saveCustomCartridge,
   getCustomCartridges,
+  syncCustomCartridgesFromLocalState,
+  reloadCustomCartridgesFromVault,
   type CartridgeDefinition,
 } from '../../services/cartridgeStore';
 import type { SwfRuntimeHealthReport } from '../../services/dbStore';
@@ -258,8 +260,12 @@ export function bindPlayerMessageBridge(deps: BindPlayerMessageBridgeDeps): Play
     }
 
     if (e.data.type === 'CARTRIDGE_INGESTED') {
+      syncCustomCartridgesFromLocalState(
+        e.data.cartridge && typeof e.data.cartridge === 'object' ? e.data.cartridge : null
+      );
       refreshDropdown();
       renderGrid();
+      void reloadCustomCartridgesFromVault();
     }
 
     if (e.data.type === 'CARTRIDGE_LOAD_ERROR' && e.data.message) {

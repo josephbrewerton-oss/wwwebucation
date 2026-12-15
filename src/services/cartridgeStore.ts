@@ -24,7 +24,12 @@ import {
   type VaultCartridgeRecord,
 } from './dbStore';
 import { getSiteConfig } from './siteConfigStore';
-import { getLocalState, setLocalState } from './localStateStore';
+import {
+  getLocalState,
+  setLocalState,
+  LOCAL_STATE_EVENT,
+  type LocalStateChangeDetail,
+} from './localStateStore';
 import { getAssetUrl } from '../utils/url';
 import {
   compressCartridge,
@@ -68,6 +73,164 @@ const STORAGE_KEY_CUSTOM_CARTRIDGES = 'stj_custom_cartridges_v1';
 let inMemoryCartridgesCache: CartridgeDefinition[] | null = null;
 let isVaultInitialized = false;
 let vaultInitPromise: Promise<void> | null = null;
+let isSelfWritingLocalState = false;
+let vaultReloadPromise: Promise<CartridgeDefinition[]> | null = null;
+
+function mergeCartridgeIndexIntoCache(
+  indexList: CartridgeDefinition[] | null,
+  incomingMeta?: Partial<CartridgeDefinition> | null
+): CartridgeDefinition[] {
+  const prevById = new Map<string, CartridgeDefinition>();
+  if (inMemoryCartridgesCache) {
+    for (const item of inMemoryCartridgesCache) {
+      if (item && item.id) prevById.set(item.id, item);
+    }
+  }
+
+  const merged: CartridgeDefinition[] = [];
+  const seen = new Set<string>();
+
+  if (incomingMeta && typeof incomingMeta.id === 'string' && incomingMeta.id.trim()) {
+    const id = incomingMeta.id.trim();
+    const prev = prevById.get(id);
+    merged.push({
+      ...(prev || {}),
+      id,
+      title: incomingMeta.title || prev?.title || id,
+      stage: incomingMeta.stage || prev?.stage || 'LOCAL VAULT',
+      category: incomingMeta.category || prev?.category || 'Custom Ingested',
+      subject: incomingMeta.subject || prev?.subject || 'Custom Ingested',
+      type: incomingMeta.type || prev?.type || 'Sim',
+      desc: incomingMeta.desc || prev?.desc || 'Local Vault cartridge.',
+      icon: incomingMeta.icon || prev?.icon || '💾',
+      source: incomingMeta.source || prev?.source || 'imported',
+      tier: incomingMeta.tier || prev?.tier || 'imported',
+      updatedAt: incomingMeta.updatedAt || Date.now(),
+    });
+    seen.add(id);
+  }
+
+  if (Array.isArray(indexList)) {
+    for (const entry of indexList) {
+      if (!entry || !entry.id || seen.has(entry.id)) continue;
+      const prev = prevById.get(entry.id);
+      merged.push(prev ? { ...prev, ...entry, svgMarkup: entry.svgMarkup || prev.svgMarkup, astSource: entry.astSource || prev.astSource, astbBase64: entry.astbBase64 || prev.astbBase64 } : entry);
+      seen.add(entry.id);
+    }
+  }
+
+  // Preserve pre-expanded builtin vault seeds (embedded core + data packs) not listed in the compact custom index
+  for (const prev of prevById.values()) {
+    if (!seen.has(prev.id) && (prev.source === 'builtin' || !Array.isArray(indexList))) {
+      merged.push(prev);
+      seen.add(prev.id);
+    }
+  }
+
+  inMemoryCartridgesCache = merged;
+  return merged;
+}
+
+/**
+ * Synchronously refreshes the Tier 0 in-memory cache from shared localStateStore
+ * (and optional postMessage metadata) when the player iframe or another tab writes
+ * a new cartridge to the Local Vault.
+ */
+export function syncCustomCartridgesFromLocalState(
+  incomingMeta?: Partial<CartridgeDefinition> | null
+): CartridgeDefinition[] {
+  if (typeof window === 'undefined') return [];
+  let parsedIndex: CartridgeDefinition[] | null = null;
+  try {
+    const raw = getLocalState(STORAGE_KEY_CUSTOM_CARTRIDGES);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(parsed)) parsedIndex = parsed;
+    }
+  } catch {
+    parsedIndex = null;
+  }
+
+  const next = mergeCartridgeIndexIntoCache(parsedIndex, incomingMeta);
+  window.dispatchEvent(new Event('cartridges_updated'));
+  return next;
+}
+
+/**
+ * Re-hydrates the Tier 0 in-memory cache directly from IndexedDB (`cartridges_vault`)
+ * so cartridges saved inside the standalone player iframe or another tab get their
+ * full payloads (svgMarkup, astSource, type, stage) without requiring a page reload.
+ */
+export async function reloadCustomCartridgesFromVault(): Promise<CartridgeDefinition[]> {
+  if (typeof window === 'undefined') return [];
+  if (vaultReloadPromise) return vaultReloadPromise;
+
+  vaultReloadPromise = (async () => {
+    try {
+      const vaultItems = await getAllVaultCartridges();
+      const byId = new Map<string, CartridgeDefinition>();
+
+      if (inMemoryCartridgesCache) {
+        for (const item of inMemoryCartridgesCache) {
+          if (item && item.id) byId.set(item.id, item);
+        }
+      }
+
+      for (const v of vaultItems) {
+        if (!v || !v.id) continue;
+        const prev = byId.get(v.id);
+        byId.set(v.id, prev ? { ...prev, ...(v as CartridgeDefinition) } : (v as CartridgeDefinition));
+      }
+
+      // Preserve the ordering from the compact index (most recently ingested first)
+      const ordered: CartridgeDefinition[] = [];
+      const seen = new Set<string>();
+      try {
+        const raw = getLocalState(STORAGE_KEY_CUSTOM_CARTRIDGES);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (Array.isArray(parsed)) {
+            for (const entry of parsed) {
+              if (!entry || !entry.id || seen.has(entry.id)) continue;
+              const full = byId.get(entry.id);
+              ordered.push(full ? { ...entry, ...full } : entry);
+              seen.add(entry.id);
+            }
+          }
+        }
+      } catch {}
+
+      for (const item of byId.values()) {
+        if (!seen.has(item.id)) {
+          ordered.push(item);
+          seen.add(item.id);
+        }
+      }
+
+      inMemoryCartridgesCache = ordered;
+      window.dispatchEvent(new Event('cartridges_updated'));
+      return ordered;
+    } catch (err) {
+      console.warn('[cartridgeStore] Failed to reload vault cartridges:', err);
+      return inMemoryCartridgesCache || [];
+    } finally {
+      vaultReloadPromise = null;
+    }
+  })();
+
+  return vaultReloadPromise;
+}
+
+if (typeof window !== 'undefined') {
+  window.addEventListener(LOCAL_STATE_EVENT, (ev: Event) => {
+    const detail = (ev as CustomEvent<LocalStateChangeDetail>).detail;
+    if (!detail || detail.key !== STORAGE_KEY_CUSTOM_CARTRIDGES || isSelfWritingLocalState) {
+      return;
+    }
+    syncCustomCartridgesFromLocalState();
+    void reloadCustomCartridgesFromVault();
+  });
+}
 
 /**
  * Initializes the decentralized IndexedDB cartridge vault:
@@ -772,8 +935,11 @@ export function saveCustomCartridge(cartridge: CartridgeDefinition): void {
 
   // 3. Synchronize compact metadata index to IndexedDB app_state (never serialize multi-MB SWF blobs over BroadcastChannel)
   try {
+    isSelfWritingLocalState = true;
     setLocalState(STORAGE_KEY_CUSTOM_CARTRIDGES, JSON.stringify(toCompactCartridgeIndex(updated)));
-  } catch {}
+  } catch {} finally {
+    isSelfWritingLocalState = false;
+  }
 
   // 4. Synchronize into runtime ASTSceneRegistry if available
   const g = window as any;
@@ -808,9 +974,12 @@ export function deleteCustomCartridge(cartridgeId: string): void {
 
   // 3. Synchronize compact metadata index to IndexedDB app_state
   try {
+    isSelfWritingLocalState = true;
     setLocalState(STORAGE_KEY_CUSTOM_CARTRIDGES, JSON.stringify(toCompactCartridgeIndex(filtered)));
   } catch (err) {
     console.error('[cartridgeStore] Failed to update cartridge state:', err);
+  } finally {
+    isSelfWritingLocalState = false;
   }
 
   window.dispatchEvent(new Event('cartridges_updated'));
