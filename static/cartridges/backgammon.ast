@@ -26,7 +26,7 @@
     (:var :name "d2_show" :val 0 :min 0 :max 1)
     ;; Their Throw (Ebony AI) dice state
     (:var :name "ad1" :val 3 :min 0 :max 6)
-    (:var :name "ad2" :val 1 :min 0 :max 6)
+    (:var :name "ad2" :val 1 :min 0 :max 1)
     (:var :name "ad1_used" :val 1 :min 0 :max 1)
     (:var :name "ad2_used" :val 1 :min 0 :max 1)
     (:var :name "ad2_show" :val 0 :min 0 :max 1)
@@ -140,12 +140,9 @@
     (:key :code "Escape" :action "call" :fn "onClearSel"))
 
   (:script :id "backgammon-rules" :max-steps 45000 "
-    // Official Backgammon Rules Engine + Heuristic Ebony AI
-    // White (Ivory = +1, Player) moves 24 -> 1 -> Bear Off (0). Bar = 25.
-    // Black (Ebony = -1, AI)     moves  1 -> 24 -> Bear Off (26). Bar = 0.
-    // Enforces: Opening roll-off (Your throw vs Their throw), mandatory both-dice rule,
-    // mandatory higher-die rule, exact bear-off die priority, and legal multi-die chain hops.
-
+    // 1. CONSTANTS & GAME STATE
+    // Ivory (+1, Player): 24 -> 1 -> Bear Off (0), Bar = 25
+    // Ebony (-1, AI):      1 -> 24 -> Bear Off (26), Bar = 0
     const PT_X = [
       740,
       646, 598, 550, 502, 454, 406,
@@ -160,12 +157,11 @@
     let bBar = 0;
     let wOff = 0;
     let bOff = 0;
-    let turn = 1;         // 1 = Ivory (Player), -1 = Ebony (AI)
-    let phase = 0;        // 0 = wait roll, 1 = player move, 2 = ai turn, 3 = game over
-    let isOpening = true; // True until opening roll-off (Your die vs Their die) resolves
-    let dice = [];        // Remaining die values to play on active turn
+    let turn = 1;
+    let phase = 0;
+    let isOpening = true;
+    let dice = [];
 
-    // Separate persistent dice displays for YOUR THROW (Ivory) & THEIR THROW (Ebony)
     let yourD1 = 5;
     let yourD2 = 2;
     let yourD2Show = false;
@@ -184,30 +180,7 @@
     let aiTimer = 0;
     let aiRolled = false;
 
-    function initBoard() {
-      board = [];
-      for (let i = 0; i <= 25; i++) board.push(0);
-      // Standard Backgammon starting layout (167 pips each)
-      board[24] = 2;  board[13] = 5;  board[8] = 3;   board[6] = 5;
-      board[1] = -2;  board[12] = -5; board[17] = -3; board[19] = -5;
-      wBar = 0; bBar = 0;
-      wOff = 0; bOff = 0;
-      turn = 1;
-      phase = 0;
-      isOpening = true;
-      dice = [];
-      yourD1 = 5; yourD2 = 2; yourD2Show = false; yourIsDoubles = false; yourHasRolled = false;
-      aiD1 = 3;   aiD2 = 1;   aiD2Show = false;   aiIsDoubles = false;   aiHasRolled = false;
-      selectedPt = -1;
-      hintFrom = -1;
-      hintTo = -1;
-      aiTimer = 0;
-      aiRolled = false;
-      setVar('winner', 0);
-      setVar('status_msg', 'Opening throw (Your throw vs Their throw) — Click ROLL DICE or press Space!');
-      syncView();
-    }
-
+    // 2. CENTRAL RULES ENGINE & MOVE RESOLUTION
     function allInHome(player) {
       if (player === 1) {
         if (wBar > 0) return false;
@@ -286,7 +259,6 @@
       return moves;
     }
 
-    // Fast in-place apply / undo for exact mandatory-dice & multi-die search
     function applyRawMove(player, move) {
       if (player === 1) {
         if (move.from === 25) wBar--;
@@ -343,7 +315,6 @@
       }
     }
 
-    // Fast depth-bounded checker for how many identical doubles dice remain playable
     let _dfsBudget = 0;
     function maxDoublesDepth(player, dieVal, remCount) {
       if (remCount <= 0 || _dfsBudget <= 0) return 0;
@@ -358,26 +329,20 @@
         undoRawMove(player, moves[i]);
         if (sub > best) {
           best = sub;
-          if (best === remCount) return best; // Optimal full-use branch found immediately
+          if (best === remCount) return best;
         }
       }
       return best;
     }
 
-    // Official Backgammon legal move filter:
-    // 1. Must use the maximum possible number of dice.
-    // 2. If only 1 of 2 unequal dice can be used, MUST use the higher die.
-    // 3. Keeps distinct (from, to, die) entries so exact bear-off die is never lost.
     function getAllLegalMoves(player, diceOverride) {
       let curDice = diceOverride ? diceOverride : dice;
       if (!curDice || curDice.length === 0) return [];
 
-      // Single die remaining
       if (curDice.length === 1) {
         return getLegalMovesForDie(player, curDice[0]);
       }
 
-      // Doubles (all remaining dice equal)
       let allSame = true;
       for (let i = 1; i < curDice.length; i++) {
         if (curDice[i] !== curDice[0]) { allSame = false; break; }
@@ -405,7 +370,6 @@
         return filtered;
       }
 
-      // Two unequal dice [a, b]: test exact 2-move reachability
       let a = curDice[0];
       let b = curDice[1];
       let movesA = getLegalMovesForDie(player, a);
@@ -431,7 +395,6 @@
         return bothMoves;
       }
 
-      // At most 1 die can be played -> Backgammon law: MUST play the higher die if possible!
       if (a > b) {
         return movesA.length > 0 ? movesA : movesB;
       } else {
@@ -439,7 +402,6 @@
       }
     }
 
-    // Build legal single-die AND legal multi-die chain destinations for a selected Ivory checker
     function getPathsFromPoint(player, fromPt) {
       let legal1 = getAllLegalMoves(player);
       let pathsByDest = {};
@@ -449,7 +411,6 @@
       }
       if (firstSteps.length === 0) return pathsByDest;
 
-      // 1-die destinations (prefer exact bear-off die or smallest valid die when same destination)
       for (let i = 0; i < firstSteps.length; i++) {
         let m = firstSteps[i];
         let existing = pathsByDest[m.to];
@@ -465,7 +426,6 @@
         }
       }
 
-      // Multi-die chained hops for the SAME checker (e.g. 5+2 or 5+5) through legal intermediate points
       if (dice.length >= 2) {
         let queue = [];
         for (let i = 0; i < firstSteps.length; i++) {
@@ -481,7 +441,6 @@
           guard++;
           let cur = queue.shift();
           if (cur.rem.length === 0) continue;
-          // Temporarily replay cur.steps
           for (let s = 0; s < cur.steps.length; s++) applyRawMove(player, cur.steps[s]);
           let nextLegal = getAllLegalMoves(player, cur.rem);
           for (let j = 0; j < nextLegal.length; j++) {
@@ -503,6 +462,26 @@
       }
 
       return pathsByDest;
+    }
+
+    function resolvePlayerClick(pt) {
+      let legal = getAllLegalMoves(1);
+      if (selectedPt >= 0) {
+        let paths = getPathsFromPoint(1, selectedPt);
+        let steps = paths[pt];
+        if (steps && steps.length > 0) {
+          return { action: 'move', steps: steps };
+        }
+      }
+      for (let i = 0; i < legal.length; i++) {
+        if (legal[i].from === pt) {
+          return { action: 'select', pt: pt };
+        }
+      }
+      if (selectedPt >= 0) {
+        return { action: 'deselect' };
+      }
+      return { action: 'none' };
     }
 
     function applyMove(player, move) {
@@ -558,165 +537,28 @@
       return s;
     }
 
-    function syncView() {
-      setVar('turn', turn);
-      setVar('phase', phase);
-      setVar('opening_roll', isOpening ? 1 : 0);
-      setVar('d1', yourD1);
-      setVar('d2', yourD2);
-      setVar('d2_show', yourD2Show ? 1 : 0);
-      setVar('ad1', aiD1);
-      setVar('ad2', aiD2);
-      setVar('ad2_show', aiD2Show ? 1 : 0);
-      setVar('moves_left', dice.length);
-      setVar('is_doubles', (turn === 1 ? yourIsDoubles : aiIsDoubles) ? 1 : 0);
-      setVar('w_pips', calcPips(1));
-      setVar('b_pips', calcPips(-1));
-      setVar('w_off', wOff);
-      setVar('b_off', bOff);
-
-      // YOUR THROW dice dim states
-      if (isOpening) {
-        setVar('d1_used', yourHasRolled ? 0 : 1);
-        setVar('d2_used', 1);
-      } else if (turn === 1 && phase === 1) {
-        if (yourIsDoubles) {
-          setVar('d1_used', dice.length === 0 ? 1 : 0);
-          setVar('d2_used', dice.length <= 2 ? 1 : 0);
-        } else {
-          setVar('d1_used', dice.includes(yourD1) ? 0 : 1);
-          setVar('d2_used', dice.includes(yourD2) ? 0 : 1);
-        }
-      } else {
-        setVar('d1_used', 1);
-        setVar('d2_used', 1);
-      }
-
-      // THEIR THROW dice dim states
-      if (isOpening) {
-        setVar('ad1_used', aiHasRolled ? 0 : 1);
-        setVar('ad2_used', 1);
-      } else if (turn === -1 && phase === 2 && aiRolled) {
-        if (aiIsDoubles) {
-          setVar('ad1_used', dice.length === 0 ? 1 : 0);
-          setVar('ad2_used', dice.length <= 2 ? 1 : 0);
-        } else {
-          setVar('ad1_used', dice.includes(aiD1) ? 0 : 1);
-          setVar('ad2_used', dice.includes(aiD2) ? 0 : 1);
-        }
-      } else {
-        setVar('ad1_used', 1);
-        setVar('ad2_used', 1);
-      }
-
-      // HUD Labels for Top Bar, YOUR THROW, and THEIR THROW
-      if (phase === 3) {
-        setVar('turn_txt', wOff === 15 ? 'IVORY WINS!' : 'EBONY WINS!');
-        setVar('doubles_txt', 'YOUR THROW');
-        setVar('moves_txt', wOff === 15 ? 'VICTORY' : 'GAME OVER');
-        setVar('ai_dice_txt', 'THEIR THROW');
-        setVar('ai_moves_txt', bOff === 15 ? 'WINNER' : 'FINAL');
-      } else if (isOpening) {
-        setVar('turn_txt', 'OPENING ROLL');
-        setVar('doubles_txt', 'YOUR THROW');
-        setVar('moves_txt', yourHasRolled ? ('TIED ' + yourD1 + ' — RE-ROLL') : 'TAP TO ROLL');
-        setVar('ai_dice_txt', 'THEIR THROW');
-        setVar('ai_moves_txt', aiHasRolled ? ('ROLLED ' + aiD1) : 'OPENING DIE');
-      } else if (turn === 1) {
-        setVar('turn_txt', 'YOUR TURN');
-        setVar('doubles_txt', (yourIsDoubles && phase === 1) ? ('DOUBLES x' + dice.length) : 'YOUR THROW');
-        setVar('moves_txt', phase === 0
-          ? 'TAP TO ROLL'
-          : (dice.length + (dice.length === 1 ? ' MOVE LEFT' : ' MOVES LEFT')));
-        setVar('ai_dice_txt', 'THEIR THROW');
-        setVar('ai_moves_txt', aiHasRolled
-          ? (aiD2Show ? ('LAST: ' + aiD1 + ' & ' + aiD2) : ('OPENED: ' + aiD1))
-          : 'WAITING');
-      } else {
-        setVar('turn_txt', 'EBONY TURN');
-        setVar('doubles_txt', 'YOUR THROW');
-        setVar('moves_txt', yourHasRolled
-          ? (yourD2Show ? ('LAST: ' + yourD1 + ' & ' + yourD2) : ('OPENED: ' + yourD1))
-          : 'WAITING');
-        setVar('ai_dice_txt', (aiIsDoubles && aiRolled) ? ('DOUBLES x' + dice.length) : 'THEIR THROW');
-        setVar('ai_moves_txt', aiRolled
-          ? (dice.length + (dice.length === 1 ? ' MOVE LEFT' : ' MOVES LEFT'))
-          : 'ROLLING...');
-      }
-
-      // Position all 15 Ivory checkers (0..14)
-      let wi = 0;
-      for (let p = 1; p <= 24; p++) {
-        let cnt = board[p];
-        if (cnt <= 0) continue;
-        let isTop = p >= 13;
-        let step = cnt <= 5 ? 29 : (126 / (cnt - 1));
-        for (let k = 0; k < cnt && wi < 15; k++) {
-          let cy = isTop ? (86 + k * step) : (406 - k * step);
-          setVar('c' + wi + '_x', PT_X[p]);
-          setVar('c' + wi + '_y', Math.round(cy));
-          setVar('c' + wi + '_sy', 1.0);
-          wi++;
-        }
-      }
-      for (let k = 0; k < wBar && wi < 15; k++) {
-        setVar('c' + wi + '_x', 355);
-        setVar('c' + wi + '_y', 102 + k * 24);
-        setVar('c' + wi + '_sy', 1.0);
-        wi++;
-      }
-      for (let k = 0; k < wOff && wi < 15; k++) {
-        setVar('c' + wi + '_x', 740);
-        setVar('c' + wi + '_y', Math.round(419 - k * 4.2));
-        setVar('c' + wi + '_sy', 0.30);
-        wi++;
-      }
-
-      // Position all 15 Ebony checkers (15..29)
-      let bi = 15;
-      for (let p = 1; p <= 24; p++) {
-        let cnt = -board[p];
-        if (cnt <= 0) continue;
-        let isTop = p >= 13;
-        let step = cnt <= 5 ? 29 : (126 / (cnt - 1));
-        for (let k = 0; k < cnt && bi < 30; k++) {
-          let cy = isTop ? (86 + k * step) : (406 - k * step);
-          setVar('c' + bi + '_x', PT_X[p]);
-          setVar('c' + bi + '_y', Math.round(cy));
-          setVar('c' + bi + '_sy', 1.0);
-          bi++;
-        }
-      }
-      for (let k = 0; k < bBar && bi < 30; k++) {
-        setVar('c' + bi + '_x', 355);
-        setVar('c' + bi + '_y', 392 - k * 24);
-        setVar('c' + bi + '_sy', 1.0);
-        bi++;
-      }
-      for (let k = 0; k < bOff && bi < 30; k++) {
-        setVar('c' + bi + '_x', 740);
-        setVar('c' + bi + '_y', Math.round(75 + k * 4.2));
-        setVar('c' + bi + '_sy', 0.30);
-        bi++;
-      }
-
-      // Point Highlights (0..25)
-      for (let p = 0; p <= 25; p++) setVar('hl_' + p, 0);
-      if (turn === 1 && phase === 1) {
-        let legal = getAllLegalMoves(1);
-        for (let i = 0; i < legal.length; i++) {
-          setVar('hl_' + legal[i].from, 1);
-        }
-        if (hintFrom >= 0) setVar('hl_' + hintFrom, 4);
-        if (hintTo >= 0) setVar('hl_' + hintTo, 4);
-        if (selectedPt >= 0) {
-          setVar('hl_' + selectedPt, 2);
-          let paths = getPathsFromPoint(1, selectedPt);
-          for (let dest = 0; dest <= 25; dest++) {
-            if (paths[dest]) setVar('hl_' + dest, 3);
-          }
-        }
-      }
+    // 3. TURN, OPENING & RETHROW TRANSITIONS
+    function initBoard() {
+      board = [];
+      for (let i = 0; i <= 25; i++) board.push(0);
+      board[24] = 2;  board[13] = 5;  board[8] = 3;   board[6] = 5;
+      board[1] = -2;  board[12] = -5; board[17] = -3; board[19] = -5;
+      wBar = 0; bBar = 0;
+      wOff = 0; bOff = 0;
+      turn = 1;
+      phase = 0;
+      isOpening = true;
+      dice = [];
+      yourD1 = 5; yourD2 = 2; yourD2Show = false; yourIsDoubles = false; yourHasRolled = false;
+      aiD1 = 3;   aiD2 = 1;   aiD2Show = false;   aiIsDoubles = false;   aiHasRolled = false;
+      selectedPt = -1;
+      hintFrom = -1;
+      hintTo = -1;
+      aiTimer = 0;
+      aiRolled = false;
+      setVar('winner', 0);
+      setVar('status_msg', 'Opening throw (Your throw vs Their throw) — Click ROLL DICE or press Space!');
+      syncView();
     }
 
     function startAiTurn(customMsg, delaySec) {
@@ -761,7 +603,210 @@
       syncView();
     }
 
-    // Exported Declarative Gesture Handlers
+    function rollOpeningThrow() {
+      let yDie = randInt(1, 6);
+      let aDie = randInt(1, 6);
+      yourD1 = yDie; yourD2Show = false; yourIsDoubles = false; yourHasRolled = true;
+      aiD1 = aDie;   aiD2Show = false;   aiIsDoubles = false;   aiHasRolled = true;
+      aiRolled = false;
+      selectedPt = -1;
+      hintFrom = -1;
+      hintTo = -1;
+
+      if (yDie === aDie) {
+        playTone('330,330');
+        setVar('status_msg', 'Opening tie! Your throw ' + yDie + ' vs Their throw ' + aDie + ' — Click ROLL DICE to throw again!');
+        syncView();
+        return;
+      }
+
+      isOpening = false;
+      if (yDie > aDie) {
+        turn = 1;
+        phase = 1;
+        yourD1 = yDie;
+        yourD2 = aDie;
+        yourD2Show = true;
+        yourIsDoubles = false;
+        dice = [yDie, aDie];
+        playTone('392,523.25,659.25');
+        setVar('status_msg', 'Opening throw: Your ' + yDie + ' beats Their ' + aDie + ' — You go first with ' + yDie + ' & ' + aDie + '!');
+        syncView();
+        return;
+      } else {
+        turn = -1;
+        phase = 2;
+        aiRolled = true;
+        aiD1 = aDie;
+        aiD2 = yDie;
+        aiD2Show = true;
+        aiIsDoubles = false;
+        dice = [aDie, yDie];
+        aiTimer = 1.05;
+        playTone('330,293.66');
+        setVar('status_msg', 'Opening throw: Their ' + aDie + ' beats Your ' + yDie + ' — Ebony goes first with ' + aDie + ' & ' + yDie + '!');
+        syncView();
+        return;
+      }
+    }
+
+    // 4. VIEW SYNC
+    function syncView() {
+      setVar('turn', turn);
+      setVar('phase', phase);
+      setVar('opening_roll', isOpening ? 1 : 0);
+      setVar('d1', yourD1);
+      setVar('d2', yourD2);
+      setVar('d2_show', yourD2Show ? 1 : 0);
+      setVar('ad1', aiD1);
+      setVar('ad2', aiD2);
+      setVar('ad2_show', aiD2Show ? 1 : 0);
+      setVar('moves_left', dice.length);
+      setVar('is_doubles', (turn === 1 ? yourIsDoubles : aiIsDoubles) ? 1 : 0);
+      setVar('w_pips', calcPips(1));
+      setVar('b_pips', calcPips(-1));
+      setVar('w_off', wOff);
+      setVar('b_off', bOff);
+
+      if (isOpening) {
+        setVar('d1_used', yourHasRolled ? 0 : 1);
+        setVar('d2_used', 1);
+      } else if (turn === 1 && phase === 1) {
+        if (yourIsDoubles) {
+          setVar('d1_used', dice.length === 0 ? 1 : 0);
+          setVar('d2_used', dice.length <= 2 ? 1 : 0);
+        } else {
+          setVar('d1_used', dice.indexOf(yourD1) !== -1 ? 0 : 1);
+          setVar('d2_used', dice.indexOf(yourD2) !== -1 ? 0 : 1);
+        }
+      } else {
+        setVar('d1_used', 1);
+        setVar('d2_used', 1);
+      }
+
+      if (isOpening) {
+        setVar('ad1_used', aiHasRolled ? 0 : 1);
+        setVar('ad2_used', 1);
+      } else if (turn === -1 && phase === 2 && aiRolled) {
+        if (aiIsDoubles) {
+          setVar('ad1_used', dice.length === 0 ? 1 : 0);
+          setVar('ad2_used', dice.length <= 2 ? 1 : 0);
+        } else {
+          setVar('ad1_used', dice.indexOf(aiD1) !== -1 ? 0 : 1);
+          setVar('ad2_used', dice.indexOf(aiD2) !== -1 ? 0 : 1);
+        }
+      } else {
+        setVar('ad1_used', 1);
+        setVar('ad2_used', 1);
+      }
+
+      if (phase === 3) {
+        setVar('turn_txt', wOff === 15 ? 'IVORY WINS!' : 'EBONY WINS!');
+        setVar('doubles_txt', 'YOUR THROW');
+        setVar('moves_txt', wOff === 15 ? 'VICTORY' : 'GAME OVER');
+        setVar('ai_dice_txt', 'THEIR THROW');
+        setVar('ai_moves_txt', bOff === 15 ? 'WINNER' : 'FINAL');
+      } else if (isOpening) {
+        setVar('turn_txt', 'OPENING ROLL');
+        setVar('doubles_txt', 'YOUR THROW');
+        setVar('moves_txt', yourHasRolled ? ('TIED ' + yourD1 + ' — RE-ROLL') : 'TAP TO ROLL');
+        setVar('ai_dice_txt', 'THEIR THROW');
+        setVar('ai_moves_txt', aiHasRolled ? ('ROLLED ' + aiD1) : 'OPENING DIE');
+      } else if (turn === 1) {
+        setVar('turn_txt', 'YOUR TURN');
+        setVar('doubles_txt', (yourIsDoubles && phase === 1) ? ('DOUBLES x' + dice.length) : 'YOUR THROW');
+        setVar('moves_txt', phase === 0
+          ? 'TAP TO ROLL'
+          : (dice.length + (dice.length === 1 ? ' MOVE LEFT' : ' MOVES LEFT')));
+        setVar('ai_dice_txt', 'THEIR THROW');
+        setVar('ai_moves_txt', aiHasRolled
+          ? (aiD2Show ? ('LAST: ' + aiD1 + ' & ' + aiD2) : ('OPENED: ' + aiD1))
+          : 'WAITING');
+      } else {
+        setVar('turn_txt', 'EBONY TURN');
+        setVar('doubles_txt', 'YOUR THROW');
+        setVar('moves_txt', yourHasRolled
+          ? (yourD2Show ? ('LAST: ' + yourD1 + ' & ' + yourD2) : ('OPENED: ' + yourD1))
+          : 'WAITING');
+        setVar('ai_dice_txt', (aiIsDoubles && aiRolled) ? ('DOUBLES x' + dice.length) : 'THEIR THROW');
+        setVar('ai_moves_txt', aiRolled
+          ? (dice.length + (dice.length === 1 ? ' MOVE LEFT' : ' MOVES LEFT'))
+          : 'ROLLING...');
+      }
+
+      let wi = 0;
+      for (let p = 1; p <= 24; p++) {
+        let cnt = board[p];
+        if (cnt <= 0) continue;
+        let isTop = p >= 13;
+        let step = cnt <= 5 ? 29 : (126 / (cnt - 1));
+        for (let k = 0; k < cnt && wi < 15; k++) {
+          let cy = isTop ? (86 + k * step) : (406 - k * step);
+          setVar('c' + wi + '_x', PT_X[p]);
+          setVar('c' + wi + '_y', Math.round(cy));
+          setVar('c' + wi + '_sy', 1.0);
+          wi++;
+        }
+      }
+      for (let k = 0; k < wBar && wi < 15; k++) {
+        setVar('c' + wi + '_x', 355);
+        setVar('c' + wi + '_y', 102 + k * 24);
+        setVar('c' + wi + '_sy', 1.0);
+        wi++;
+      }
+      for (let k = 0; k < wOff && wi < 15; k++) {
+        setVar('c' + wi + '_x', 740);
+        setVar('c' + wi + '_y', Math.round(419 - k * 4.2));
+        setVar('c' + wi + '_sy', 0.30);
+        wi++;
+      }
+
+      let bi = 15;
+      for (let p = 1; p <= 24; p++) {
+        let cnt = -board[p];
+        if (cnt <= 0) continue;
+        let isTop = p >= 13;
+        let step = cnt <= 5 ? 29 : (126 / (cnt - 1));
+        for (let k = 0; k < cnt && bi < 30; k++) {
+          let cy = isTop ? (86 + k * step) : (406 - k * step);
+          setVar('c' + bi + '_x', PT_X[p]);
+          setVar('c' + bi + '_y', Math.round(cy));
+          setVar('c' + bi + '_sy', 1.0);
+          bi++;
+        }
+      }
+      for (let k = 0; k < bBar && bi < 30; k++) {
+        setVar('c' + bi + '_x', 355);
+        setVar('c' + bi + '_y', 392 - k * 24);
+        setVar('c' + bi + '_sy', 1.0);
+        bi++;
+      }
+      for (let k = 0; k < bOff && bi < 30; k++) {
+        setVar('c' + bi + '_x', 740);
+        setVar('c' + bi + '_y', Math.round(75 + k * 4.2));
+        setVar('c' + bi + '_sy', 0.30);
+        bi++;
+      }
+
+      for (let p = 0; p <= 25; p++) setVar('hl_' + p, 0);
+      if (turn === 1 && phase === 1) {
+        let legal = getAllLegalMoves(1);
+        for (let i = 0; i < legal.length; i++) {
+          setVar('hl_' + legal[i].from, 1);
+        }
+        if (hintFrom >= 0) setVar('hl_' + hintFrom, 4);
+        if (hintTo >= 0) setVar('hl_' + hintTo, 4);
+        if (selectedPt >= 0) {
+          setVar('hl_' + selectedPt, 2);
+          let paths = getPathsFromPoint(1, selectedPt);
+          for (let dest = 0; dest <= 25; dest++) {
+            if (paths[dest]) setVar('hl_' + dest, 3);
+          }
+        }
+      }
+    }
+
+    // 5. GESTURE HANDLERS, AI STEP & TEST HELPERS
     function onInit() {
       initBoard();
     }
@@ -791,54 +836,11 @@
       }
       if (turn !== 1 || phase !== 0) return;
 
-      // Official Backgammon Opening Roll-Off (Your throw vs Their throw)
       if (isOpening) {
-        let yDie = randInt(1, 6);
-        let aDie = randInt(1, 6);
-        yourD1 = yDie; yourD2Show = false; yourIsDoubles = false; yourHasRolled = true;
-        aiD1 = aDie;   aiD2Show = false;   aiIsDoubles = false;   aiHasRolled = true;
-        selectedPt = -1;
-        hintFrom = -1;
-        hintTo = -1;
-
-        if (yDie === aDie) {
-          playTone('330,330');
-          setVar('status_msg', 'Opening tie! Your throw ' + yDie + ' vs Their throw ' + aDie + ' — Click ROLL DICE to throw again!');
-          syncView();
-          return;
-        }
-
-        isOpening = false;
-        if (yDie > aDie) {
-          turn = 1;
-          phase = 1;
-          yourD1 = yDie;
-          yourD2 = aDie;
-          yourD2Show = true;
-          yourIsDoubles = false;
-          dice = [yDie, aDie];
-          playTone('392,523.25,659.25');
-          setVar('status_msg', 'Opening throw: Your ' + yDie + ' beats Their ' + aDie + ' — You go first with ' + yDie + ' & ' + aDie + '!');
-          syncView();
-          return;
-        } else {
-          turn = -1;
-          phase = 2;
-          aiRolled = true;
-          aiD1 = aDie;
-          aiD2 = yDie;
-          aiD2Show = true;
-          aiIsDoubles = false;
-          dice = [aDie, yDie];
-          aiTimer = 1.05;
-          playTone('330,293.66');
-          setVar('status_msg', 'Opening throw: Their ' + aDie + ' beats Your ' + yDie + ' — Ebony goes first with ' + aDie + ' & ' + yDie + '!');
-          syncView();
-          return;
-        }
+        rollOpeningThrow();
+        return;
       }
 
-      // Standard Ivory Turn Roll
       yourD1 = randInt(1, 6);
       yourD2 = randInt(1, 6);
       yourD2Show = true;
@@ -871,43 +873,36 @@
       let pt = parseInt(ptRaw, 10);
       if (isNaN(pt)) return;
 
-      let legal = getAllLegalMoves(1);
-      // 1. If a source is selected and user clicked a valid single-die or combined multi-die destination, execute!
-      if (selectedPt >= 0) {
-        let paths = getPathsFromPoint(1, selectedPt);
-        let steps = paths[pt];
-        if (steps && steps.length > 0) {
-          let hitPts = [];
-          let borneOff = false;
-          for (let i = 0; i < steps.length; i++) {
-            let st = steps[i];
-            applyMove(1, st);
-            if (st.hit) hitPts.push(st.to);
-            if (st.to === 0) borneOff = true;
-          }
-          let msg = '';
-          if (borneOff) {
-            msg = 'Borne off a checker! (' + wOff + '/15)';
-          } else if (hitPts.length > 0) {
-            msg = 'Hit! Sent Ebony blot on point ' + hitPts.join(' & ') + ' to the Bar!';
-          } else if (steps.length > 1) {
-            msg = 'Moved ' + steps.length + ' dice to point ' + pt + '.';
-          } else {
-            msg = 'Moved to point ' + pt + '.';
-          }
-          playTone(hitPts.length > 0 ? '659.25,880' : (borneOff ? '783.99' : '523.25'));
-          endPlayerTurnOrContinue(msg);
-          return;
+      let decision = resolvePlayerClick(pt);
+      if (decision.action === 'move') {
+        let steps = decision.steps;
+        let hitPts = [];
+        let usedDice = [];
+        let borneOff = false;
+        for (let i = 0; i < steps.length; i++) {
+          let st = steps[i];
+          usedDice.push(st.die);
+          applyMove(1, st);
+          if (st.hit) hitPts.push(st.to);
+          if (st.to === 0) borneOff = true;
         }
+        let msg = '';
+        if (borneOff) {
+          msg = 'Borne off a checker! (' + wOff + '/15)';
+        } else if (hitPts.length > 0) {
+          msg = 'Hit! Sent Ebony blot on point ' + hitPts.join(' & ') + ' to the Bar!';
+        } else if (steps.length > 1) {
+          msg = 'Chained ' + usedDice.join(' + ') + ' to point ' + pt + ' (left: ' + (dice.length ? dice.join(',') : 'none') + ').';
+        } else {
+          msg = 'Moved to point ' + pt + ' (die ' + steps[0].die + ').';
+        }
+        playTone(hitPts.length > 0 ? '659.25,880' : (borneOff ? '783.99' : '523.25'));
+        endPlayerTurnOrContinue(msg);
+        return;
       }
 
-      // 2. Otherwise select this point if it has at least one legal move
-      let canSelect = false;
-      for (let i = 0; i < legal.length; i++) {
-        if (legal[i].from === pt) { canSelect = true; break; }
-      }
-      if (canSelect) {
-        selectedPt = (selectedPt === pt) ? -1 : pt;
+      if (decision.action === 'select') {
+        selectedPt = (selectedPt === decision.pt) ? -1 : decision.pt;
         hintFrom = -1;
         hintTo = -1;
         playTone('440');
@@ -915,7 +910,7 @@
           ? 'Selected ' + (selectedPt === 25 ? 'Bar' : 'Point ' + selectedPt) + ' — tap a cyan highlight to move.'
           : 'Selection cleared — pick any green-highlighted point.');
         syncView();
-      } else if (selectedPt >= 0) {
+      } else if (decision.action === 'deselect') {
         selectedPt = -1;
         syncView();
       }
@@ -949,7 +944,6 @@
       syncView();
     }
 
-    // Deterministic paced AI step (also callable directly in tests via onAiStep)
     function onAiStep() {
       if (turn !== -1 || phase !== 2) return false;
       if (!aiRolled) {
@@ -1028,7 +1022,6 @@
       }
     }
 
-    // Deterministic test helpers
     function setTestDice(a, b) {
       if (turn !== 1) return false;
       isOpening = false;
