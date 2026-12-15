@@ -46,6 +46,7 @@
     AS3ColorMatrixFilter,
     AS3ConvolutionFilter,
     AS3DisplacementMapFilter,
+    AS3BevelFilter,
     AS3SoundTransform,
     AS3SoundChannel,
     AS3Sound,
@@ -355,6 +356,9 @@
       this._registerBuiltin('flash.filters.ColorMatrixFilter', function () { return new AS3ColorMatrixFilter(...arguments); }, {});
       this._registerBuiltin('flash.filters.ConvolutionFilter', function () { return new AS3ConvolutionFilter(...arguments); }, {});
       this._registerBuiltin('flash.filters.DisplacementMapFilter', function () { return new AS3DisplacementMapFilter(...arguments); }, {});
+      this._registerBuiltin('flash.filters.BevelFilter', function () { return new AS3BevelFilter(...arguments); }, {});
+      this._registerBuiltin('flash.filters.BitmapFilterQuality', function () { return {}; }, { LOW: 1, MEDIUM: 2, HIGH: 3 });
+      this._registerBuiltin('flash.filters.BitmapFilterType', function () { return {}; }, { INNER: 'inner', OUTER: 'outer', FULL: 'full' });
 
       // flash.media
       this._registerBuiltin('flash.media.Sound', function (req) {
@@ -392,6 +396,7 @@
       this._registerBuiltin('flash.display.JointStyle', function () { return {}; }, { BEVEL: 'bevel', MITER: 'miter', ROUND: 'round' });
       this._registerBuiltin('flash.display.LineScaleMode', function () { return {}; }, { NORMAL: 'normal', NONE: 'none', VERTICAL: 'vertical', HORIZONTAL: 'horizontal' });
       this._registerBuiltin('flash.display.PixelSnapping', function () { return {}; }, { NEVER: 'never', ALWAYS: 'always', AUTO: 'auto' });
+      this._registerBuiltin('flash.display.BitmapDataChannel', function () { return {}; }, { RED: 1, GREEN: 2, BLUE: 4, ALPHA: 8 });
 
       // flash.system
       const currentDomain = {
@@ -1142,6 +1147,13 @@
       if (val instanceof AS3Vector) return this._classes.get('__AS3__.vec.Vector') || null;
       if (val instanceof AS3XML) return this._classes.get('XML') || null;
       if (val instanceof AS3XMLList) return this._classes.get('XMLList') || null;
+      if (val instanceof AS3BlurFilter) return this._classes.get('flash.filters.BlurFilter') || null;
+      if (val instanceof AS3GlowFilter) return this._classes.get('flash.filters.GlowFilter') || null;
+      if (val instanceof AS3DropShadowFilter) return this._classes.get('flash.filters.DropShadowFilter') || null;
+      if (val instanceof AS3ColorMatrixFilter) return this._classes.get('flash.filters.ColorMatrixFilter') || null;
+      if (val instanceof AS3ConvolutionFilter) return this._classes.get('flash.filters.ConvolutionFilter') || null;
+      if (val instanceof AS3DisplacementMapFilter) return this._classes.get('flash.filters.DisplacementMapFilter') || null;
+      if (val instanceof AS3BevelFilter) return this._classes.get('flash.filters.BevelFilter') || null;
       if (val instanceof BaseDispatcher) return this._classes.get('flash.events.EventDispatcher') || null;
       return null;
     }
