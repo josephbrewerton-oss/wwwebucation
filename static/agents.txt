@@ -4,8 +4,8 @@
 # Canonical URL: /agents.txt
 
 Agent-Version: 2.3.0
-Organization: WWWebucation (Lumina Player Live Demo Site; St Joseph's Curriculum Portal 90-Module Educational Sample Set)
-Licensing: Layered Dual-Market (Engine & SDKs: AGPLv3 / Track B Commercial; .ast/.astb Spec, Schemas & Starter Templates: MIT; User-Authored Cartridges: 100% Author-Owned Content Exception; Bundled 90-Module Sample Library: CC-BY-SA 4.0 / Commercial + OGL v3.0)
+Organization: WWWebucation (Lumina Player Live Demo Site; St Joseph's Curriculum Portal 91-Module Educational Sample Set)
+Licensing: Layered Dual-Market (Engine & SDKs: AGPLv3 / Track B Commercial; .ast/.astb Spec, Schemas & Starter Templates: MIT; User-Authored Cartridges: 100% Author-Owned Content Exception; Bundled 91-Module Sample Library: CC-BY-SA 4.0 / Commercial + OGL v3.0)
 Data-Protection: UK GDPR Art. 25, KCSIE, CAADCA/SOPIPA & DPDP Sec 5(3) Compliant (0% Cloud Egress)
 
 # -----------------------------------------------------------------------------
@@ -21,7 +21,7 @@ Data-Protection: UK GDPR Art. 25, KCSIE, CAADCA/SOPIPA & DPDP Sec 5(3) Compliant
 #   runs 100% offline/air-gapped.
 # - Verified Data & Online-Use Savings (Measured vs. Conventional EdTech):
 #     * Initial Boot: ~28.5 KB total gzipped vs. 2.5–8 MB typical SPA (~99% saved; <1s on 2G).
-#     * All 90 Interactive Modules: ~360 KB total gzipped (~4.0 KB avg/module, ~6.1 KB/book)
+#     * All 91 Interactive Modules: ~370 KB total gzipped (~4.1 KB avg/module, ~6.1 KB/book)
 #       vs. 150–400 MB conventional HTML5/SCORM simulation suites (>99.8% saved).
 #     * BSL/Makaton Interpreter: ~64 KB gzipped vector avatar+lexicon vs. 150–300 MB per 30m
 #       video stream (~99.97% saved; 0 bps streaming).
@@ -120,7 +120,7 @@ Data-Protection: UK GDPR Art. 25, KCSIE, CAADCA/SOPIPA & DPDP Sec 5(3) Compliant
 #   window via the W3C Document Picture-in-Picture API (documentPictureInPicture).
 #
 # HARMONIOUS DECOUPLED DATA TIER (.ast & .astb) & ZERO-BLOAT PDF 1.4 ENGINE
-# - Declarative Single Source of Truth: All 90 simulations, maps, decodable books, lessons,
+# - Declarative Single Source of Truth: All 91 simulations, maps, decodable books, lessons,
 #   and lexicons (including europe-map powered by interactive-map and electronic-project-lab
 #   with real-time 36-spring nodal + transient 100 uF capacitor solver across 10 guided
 #   projects + Project #11 Freeform Sandbox, tactile spring flex, hover multimeter probe,
@@ -188,7 +188,7 @@ Parameters:
   - preset (string, required): Canonical cartridge ID (e.g., 'velocity', 'electric-circuits', 'kinetic-gas', 'pythagoras', 'altar-anatomy')
 
 Tool: list_ast_simulations
-Description: Retrieves the catalog of all 90 certified vector curriculum cartridges with subjects, key stages, and physical invariant descriptors.
+Description: Retrieves the catalog of all 91 certified vector curriculum cartridges with subjects, key stages, and physical invariant descriptors.
 Parameters:
   - subject (string, optional): Filter by subject area (e.g., 'Physics', 'Chemistry', 'Maths', 'RE')
 
