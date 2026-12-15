@@ -23,6 +23,7 @@
     "./maths-engine": "./ast-maths-engine.js",
     "./chips": "./ast-chips.js",
     "./arcade": "./ast-arcade-runtime.js",
+    "./script-vm": "./ast-script-vm.js",
     "./player.css": "./player.css"
   },
   "files": [
@@ -34,6 +35,7 @@
     "ast-physics.js",
     "ast-chips.js",
     "ast-arcade-runtime.js",
+    "ast-script-vm.js",
     "ast-maths-engine.js",
     "ast-expr.js",
     "ast-bytecode-decoder.js",

@@ -34,6 +34,7 @@ export async function runModularArchitectureInvariants(): Promise<number> {
       'ast-physics.js',
       'ast-chips.js',
       'ast-arcade-runtime.js',
+      'ast-script-vm.js',
       'ast-3d.js',
       'ast-file-ingest.js',
       'ast-state-scorm.js',
@@ -135,6 +136,7 @@ export async function runModularArchitectureInvariants(): Promise<number> {
       typeof ll.ensureParser === 'function' &&
       typeof ll.ensurePhysics === 'function' &&
       typeof ll.ensureArcade === 'function' &&
+      typeof ll.ensureScriptVm === 'function' &&
       typeof ll.ensure3D === 'function' &&
       typeof ll.ensureFileIngest === 'function' &&
       typeof ll.ensureStateScorm === 'function' &&

@@ -1207,6 +1207,26 @@ export const PRESET_OPTIONS: ScenePresetOption[] = [
     "checkpointCount": 2
   },
   {
+    "id": "backgammon",
+    "base": "backgammon",
+    "type": "Sim",
+    "kind": "lab",
+    "isPlayableScene": true,
+    "has3D": false,
+    "label": "Backgammon — Classic Strategy & Probability",
+    "stage": "MATHEMATICS & STRATEGY",
+    "oakId": "OAK-KS3-MAT-BACKGAMMON",
+    "oakUnit": "ks3-mathematics-backgammon",
+    "subject": "Mathematics",
+    "isCore": true,
+    "featured": false,
+    "tier": "core",
+    "mount": "/curriculum/mathematics/backgammon",
+    "section": "Mathematics & Geometry",
+    "hasCheckpoints": false,
+    "checkpointCount": 0
+  },
+  {
     "id": "balancing-chemical",
     "base": "balancing-chemical",
     "type": "Sim",

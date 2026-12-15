@@ -19,6 +19,7 @@
     physics: { file: 'ast-physics.js', check: () => Boolean(global.VectorMicroPhysics && global.VectorVerletPhysics && global.VectorEmitterCollection) },
     chips: { file: 'ast-chips.js', check: () => Boolean(global.ASTChipBus) },
     arcade: { file: 'ast-arcade-runtime.js', check: () => Boolean(global.ASTArcadeRuntime) },
+    scriptVm: { file: 'ast-script-vm.js', check: () => Boolean(global.ASTScriptVM) },
     threeD: { file: 'ast-3d.js', check: () => Boolean(global.AST3DEngine) },
     fileIngest: { file: 'ast-file-ingest.js', check: () => Boolean(global.ASTFileIngest) },
     stateScorm: { file: 'ast-state-scorm.js', check: () => Boolean(global.ASTStateMachine && global.MicroSCORMBridge) },
@@ -161,6 +162,18 @@
     return _Arcade || null;
   }
 
+  async function ensureScriptVm(engine) {
+    await loadKeys(['scriptVm']);
+    const _ScriptVm = global.ASTScriptVM || (typeof window !== 'undefined' ? window.ASTScriptVM : null);
+    if (_ScriptVm && typeof _ScriptVm.registerWithGestures === 'function') {
+      _ScriptVm.registerWithGestures();
+    }
+    if (engine && _ScriptVm && !engine.scriptVm) {
+      engine.scriptVm = new _ScriptVm(engine);
+    }
+    return _ScriptVm || null;
+  }
+
   async function ensureFileIngest() {
     await loadKeys(['parser', 'fileIngest']);
     return global.ASTFileIngest || (typeof window !== 'undefined' ? window.ASTFileIngest : null) || null;
@@ -298,6 +311,7 @@
     ensurePhysics,
     ensureChips,
     ensureArcade,
+    ensureScriptVm,
     ensure3D,
     ensureFileIngest,
     ensureStateScorm,

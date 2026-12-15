@@ -50,6 +50,7 @@ function scanAndDigest() {
     'player/ast-svg-integrity.js',
     'player/ast-loader.js',
     'player/ast-state-scorm.js',
+    'player/ast-script-vm.js',
     'player/ast-engine.js',
     'player/ast-compiler.js',
     'player/site-gestures-profile.js',

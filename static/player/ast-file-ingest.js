@@ -407,6 +407,7 @@
           stateMachines,
           emitters,
           bindInputs,
+          scripts: (parsed && parsed.scripts) || [],
           astSource: astContent,
           svgText: svgContent
         };

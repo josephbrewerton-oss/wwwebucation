@@ -359,6 +359,7 @@ export interface BytecodeCompiledScene {
     initialPreset?: string;
     presets?: Array<{ id: string; label: string; bricks: Array<{ type: string; color: string; gx: number; gy: number; gz: number; rot: number }> }>;
   }>;
+  scripts?: Array<{ id?: string; code: string; maxSteps?: number }>;
   controls?: Record<string, any> | null;
   skills?: Array<any>;
   definedSkills?: string | Array<any>;

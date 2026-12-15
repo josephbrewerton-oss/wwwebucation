@@ -14,6 +14,7 @@ export const AST_PLAYER_RUNTIME_MODULES = [
   'ast-physics.js',
   'ast-chips.js',
   'ast-arcade-runtime.js',
+  'ast-script-vm.js',
   'ast-maths-engine.js',
   'ast-expr.js',
   'ast-bytecode-decoder.js',

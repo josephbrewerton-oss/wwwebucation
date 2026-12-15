@@ -3,7 +3,7 @@
 ;; Zero-Alloc Linear WASM Registry
 (:manifest
   :registry "Cartridge Bytecode Registry"
-  :count 90
+  :count 91
   (:cartridges (
     (:cartridge
       :id "acid-alkali-titration"
@@ -52,6 +52,13 @@
       :stage "KS3 CHEMISTRY"
       :oak-id "OAK-KS3-SCI-003"
       :bytecode "bytecode/atom.astb")
+
+    (:cartridge
+      :id "backgammon"
+      :type "Sim"
+      :title "Backgammon — Classic Strategy & Probability"
+      :stage "MATHEMATICS & STRATEGY"
+      :bytecode "bytecode/backgammon.astb")
 
     (:cartridge
       :id "balancing-chemical"

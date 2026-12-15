@@ -70,6 +70,81 @@
       }
     }
 
+    // Extract & strip declarative sandboxed inline script blocks (:script "...") or (:script :id "..." :max-steps N :code "...")
+    // BEFORE macro/regex scans so JS syntax (for, {}, ;, :keys) never collides with S-expression scanners.
+    const scripts = [];
+    if (astContent.includes(':script')) {
+      let scanPos = 0;
+      let inStrS = false;
+      let stripped = '';
+      while (scanPos < astContent.length) {
+        const ch = astContent[scanPos];
+        if (!inStrS && ch === ';') {
+          const nl = astContent.indexOf('\n', scanPos);
+          if (nl === -1) { stripped += astContent.slice(scanPos); break; }
+          stripped += astContent.slice(scanPos, nl + 1);
+          scanPos = nl + 1;
+          continue;
+        }
+        if (ch === '"' && (scanPos === 0 || astContent[scanPos - 1] !== '\\')) {
+          inStrS = !inStrS;
+          stripped += ch;
+          scanPos++;
+          continue;
+        }
+        if (!inStrS && ch === '(' && /^\(\s*:script\b/i.test(astContent.slice(scanPos, scanPos + 14))) {
+          let depth = 0;
+          let sIn = false;
+          let endPos = -1;
+          for (let j = scanPos; j < astContent.length; j++) {
+            const c = astContent[j];
+            if (c === '"' && (j === 0 || astContent[j - 1] !== '\\')) {
+              sIn = !sIn;
+            } else if (!sIn) {
+              if (c === '(') depth++;
+              else if (c === ')') {
+                depth--;
+                if (depth === 0) { endPos = j + 1; break; }
+              }
+            }
+          }
+          if (endPos !== -1) {
+            const block = astContent.slice(scanPos, endPos);
+            const idM = block.match(/:id\s+"((?:[^"\\]|\\.)*)"/i);
+            const msM = block.match(/:max-?steps\s+(\d+)/i);
+            const codeKeyM = block.match(/:code\s+"((?:[^"\\]|\\.)*)"/i);
+            let rawCode = codeKeyM ? codeKeyM[1] : null;
+            if (rawCode === null) {
+              const cleaned = block
+                .replace(/^\(\s*:script\b/i, '')
+                .replace(/:id\s+"(?:[^"\\]|\\.)*"/i, '')
+                .replace(/:max-?steps\s+\d+/i, '');
+              const posM = cleaned.match(/"((?:[^"\\]|\\.)*)"/);
+              if (posM) rawCode = posM[1];
+            }
+            if (rawCode !== null) {
+              const code = rawCode.replace(/\\(["\\])/g, '$1');
+              const entry = {
+                id: idM ? idM[1].replace(/\\(["\\])/g, '$1') : `script_${scripts.length + 1}`,
+                code
+              };
+              if (msM) {
+                const ms = parseInt(msM[1], 10);
+                if (Number.isFinite(ms) && ms > 0) entry.maxSteps = ms;
+              }
+              scripts.push(entry);
+            }
+            stripped += ' ';
+            scanPos = endPos;
+            continue;
+          }
+        }
+        stripped += ch;
+        scanPos++;
+      }
+      astContent = stripped;
+    }
+
     // Compile-time (:for <var> (<start> <end> [<step>]) body...) / (:for <var> ("a" "b") body...)
     // and (:repeat ...) macro expander — supports nested loops and {{i}} / {{i+N}} / {{i-N}} / {{i*N}} placeholders.
     const expandForMacros = (src, depth = 0) => {
@@ -1500,6 +1575,8 @@
         const key = extractSlot.call(null, bodyText, /:key\s+"([^"]+)"/i) || extractSlot.call(null, bodyText, /:key\s+([^\s\)]+)/i);
         const axis = extractSlot.call(null, bodyText, /:axis\s+"([^"]+)"/i) || (isTrackball ? 'trackball' : 'xy');
         const action = extractSlot.call(null, bodyText, /:action\s+"([^"]+)"/i);
+        const fnName = extractQuoted(bodyText, 'fn') || extractQuoted(bodyText, 'func') || undefined;
+        const callArg = extractSlotValue(bodyText, 'arg');
 
         const minStr = extractSlot.call(null, bodyText, /:min\s+([\d\.\-]+)/i);
         const maxStr = extractSlot.call(null, bodyText, /:max\s+([\d\.\-]+)/i);
@@ -1733,6 +1810,8 @@
             key,
             axis,
             action,
+            ...(fnName ? { fn: fnName } : {}),
+            ...(callArg !== undefined ? { arg: callArg } : {}),
             min,
             max,
             minX,
@@ -2940,6 +3019,7 @@
       ...(matchBoards.length > 0 ? { matchBoards } : {}),
       ...(circuitLabs.length > 0 ? { circuitLabs } : {}),
       ...(brickBuilders.length > 0 ? { brickBuilders } : {}),
+      ...(scripts.length > 0 ? { scripts } : {}),
       vars,
       inputs,
       uiControls,

@@ -1,0 +1,302 @@
+/**
+ * scripts/test-script-vm.ts
+ *
+ * Security, Sandbox & Functional Verification Suite for Lumina's Lazy Safe Mini-JS VM
+ * (`static/player/ast-script-vm.js`) and the Pure-SVG Backgammon Showcase Cartridge.
+ */
+
+import fs from 'fs';
+import path from 'path';
+import vm from 'vm';
+import zlib from 'zlib';
+import assert from 'assert';
+import { compileAstTextToBytecode, decompileBytecodeToScene } from '../src/utils/astBytecode';
+
+const ROOT = process.cwd();
+const PLAYER_DIR = path.join(ROOT, 'static', 'player');
+const CARTRIDGES_DIR = path.join(ROOT, 'static', 'cartridges');
+const BYTECODE_DIR = path.join(ROOT, 'static', 'bytecode');
+
+let passed = 0;
+function check(label: string, fn: () => void) {
+  try {
+    fn();
+    passed++;
+    console.log(`  ✅ ${label}`);
+  } catch (err: any) {
+    console.error(`  ❌ ${label}:`, err?.message || err);
+    process.exitCode = 1;
+    throw err;
+  }
+}
+
+function loadVmRuntime() {
+  const sb: any = {
+    console: { log: () => {}, warn: () => {}, error: () => {} },
+    Math,
+    Number,
+    String,
+    Boolean,
+    Array,
+    Object,
+    JSON,
+    Set,
+    Map,
+    Error,
+    RegExp,
+    parseInt,
+    parseFloat,
+    isNaN,
+    isFinite,
+    Uint8Array,
+    DataView,
+    ArrayBuffer,
+    TextDecoder,
+    TextEncoder,
+    Float64Array,
+    Int32Array,
+    window: {}
+  };
+  sb.globalThis = sb;
+  const ctx = vm.createContext(sb);
+  const files = [
+    'ast-expr.js',
+    'ast-bytecode-decoder.js',
+    'ast-parser.js',
+    'ast-script-vm.js',
+  ];
+  for (const f of files) {
+    const src = fs.readFileSync(path.join(PLAYER_DIR, f), 'utf8');
+    vm.runInContext(src, ctx, { filename: `static/player/${f}` });
+  }
+  return ctx;
+}
+
+function makeMockEngine(initialVars: Record<string, any> = {}, opts: { strictSandbox?: boolean; readOnly?: boolean } = {}) {
+  const vars: Record<string, any> = { ...initialVars };
+  const tones: string[] = [];
+  const speeches: string[] = [];
+  const engine: any = {
+    vars,
+    computed: {},
+    progress: 0,
+    strictSandbox: opts.strictSandbox !== undefined ? opts.strictSandbox : true,
+    setVar(k: string, v: any) {
+      vars[k] = v;
+    },
+    updateComputedVars() {},
+    applyBindings() {},
+    gestures: {
+      gesturePolicy: { readOnly: Boolean(opts.readOnly) },
+      _playToneSpec(spec: string) { tones.push(spec); },
+      _speakGestureText(text: string) { speeches.push(text); },
+    },
+    _tones: tones,
+    _speeches: speeches,
+  };
+  return engine;
+}
+
+console.log('\n🧪 Running Lumina Safe Mini-JS VM & Backgammon Verification Suite...\n');
+
+// 1. Zero-bloat size & zero-eval static audit
+check('ast-script-vm.js contains zero eval / new Function / DOM sinks and is < 16 KB gzipped', () => {
+  const src = fs.readFileSync(path.join(PLAYER_DIR, 'ast-script-vm.js'), 'utf8');
+  const codeOnly = src.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/[^\n]*/g, '');
+  assert.ok(!/\beval\s*\(/.test(codeOnly), 'ast-script-vm.js must NEVER invoke eval()');
+  assert.ok(!/\bnew\s+Function\b/.test(codeOnly), 'ast-script-vm.js must NEVER invoke new Function');
+  assert.ok(!/\bdocument\./.test(codeOnly), 'ast-script-vm.js must NEVER touch document');
+  assert.ok(!/\bfetch\s*\(/.test(codeOnly), 'ast-script-vm.js must NEVER invoke fetch()');
+  const gzBytes = zlib.gzipSync(Buffer.from(src, 'utf8')).length;
+  assert.ok(gzBytes < 16384, `ast-script-vm.js gzipped size (${gzBytes} B) must stay under 16 KB`);
+  console.log(`     (gzipped size: ${(gzBytes / 1024).toFixed(2)} KB)`);
+});
+
+const ctx = loadVmRuntime();
+const ASTScriptVM = ctx.ASTScriptVM || ctx.window.ASTScriptVM;
+const parseAst = ctx.parseAst || ctx.window.parseAst;
+const decodeJs = (u8: Uint8Array) => parseAst(u8);
+
+// 2. Security: Prototype pollution, constructor escape, and host access attempts
+check('Security: constructor / __proto__ / prototype / window / document / fetch escapes all fail safely', () => {
+  const attacks = [
+    `function run() { return ({}).constructor.constructor('return 1')(); }`,
+    `function run() { let o = {}; o.__proto__.polluted = 1; }`,
+    `function run() { let a = [1]; return a.push.constructor('return 1')(); }`,
+    `function run() { let f = () => 1; return f.constructor; }`,
+    `function run() { let p = JSON.parse('{"__proto__":{"pwn":1},"ok":7}'); return p.ok; }`,
+    `function run() { return window; }`,
+    `function run() { return document; }`,
+    `function run() { return fetch('https://evil.example'); }`,
+    `function run() { return globalThis; }`,
+    `function run() { return eval('1+1'); }`,
+    `function run() { return Function('return 1')(); }`,
+  ];
+
+  const engine = makeMockEngine({ sentinel: 0 }, { strictSandbox: true });
+  for (let i = 0; i < attacks.length; i++) {
+    const vmInst = new ASTScriptVM(engine);
+    vmInst.mount({ scripts: [{ id: `atk_${i}`, code: attacks[i] }] });
+    const res = vmInst.call('run');
+    if (i === 4) {
+      // JSON.parse strips __proto__ cleanly and preserves safe keys
+      assert.strictEqual(res.ok, true, 'JSON.parse should strip __proto__ and preserve safe keys');
+      assert.strictEqual(res.value, 7);
+      assert.strictEqual(({} as any).pwn, undefined, 'Object.prototype must never be polluted');
+    } else {
+      assert.strictEqual(res.ok, false, `Attack #${i} must fail safely: ${attacks[i]}`);
+    }
+  }
+  assert.strictEqual(({} as any).polluted, undefined, 'Global Object.prototype must remain clean');
+});
+
+// 3. DoS Resource Guards: infinite loop, stack overflow, array/string bomb, non-catchable fatal errors
+check('Security: infinite loops, deep recursion, memory bombs, and try/catch bypasses abort cleanly', () => {
+  const engine = makeMockEngine();
+
+  // Infinite loop cannot be caught by script try/catch!
+  const loopVm = new ASTScriptVM(engine);
+  loopVm.mount({
+    scripts: [{
+      id: 'loop',
+      maxSteps: 500,
+      code: `function run() { try { while (true) {} } catch (e) { setVar('escaped', 1); } }`
+    }]
+  });
+  const r1 = loopVm.call('run');
+  assert.strictEqual(r1.ok, false, 'Infinite loop must abort');
+  assert.strictEqual(r1.error.code, 'BUDGET');
+  assert.strictEqual(engine.vars.escaped, undefined, 'try/catch must NOT swallow BUDGET errors');
+
+  // Deep recursion
+  const recVm = new ASTScriptVM(engine);
+  recVm.mount({ scripts: [{ id: 'rec', code: `function dive(n) { return dive(n + 1); }` }] });
+  const r2 = recVm.call('dive', 0);
+  assert.strictEqual(r2.ok, false, 'Unbounded recursion must abort');
+  assert.strictEqual(r2.error.code, 'BUDGET');
+
+  // Array bomb
+  const arrVm = new ASTScriptVM(engine);
+  arrVm.mount({ scripts: [{ id: 'arr', code: `function run() { let a = []; for (let i = 0; i < 5000; i++) a.push(i); }` }] });
+  const r3 = arrVm.call('run');
+  assert.strictEqual(r3.ok, false, 'Oversized array push must abort');
+  assert.strictEqual(r3.error.code, 'BUDGET');
+
+  // String bomb
+  const strVm = new ASTScriptVM(engine);
+  strVm.mount({ scripts: [{ id: 'str', code: `function run() { return 'x'.repeat(100000); }` }] });
+  const r4 = strVm.call('run');
+  assert.strictEqual(r4.ok, false, 'Oversized string repeat must abort');
+  assert.strictEqual(r4.error.code, 'BUDGET');
+
+  // Hard ceiling clamp: cartridge requesting 999999999 steps is clamped to HARD_MAX_STEPS (50000)
+  const capVm = new ASTScriptVM(engine);
+  capVm.mount({ scripts: [{ id: 'cap', maxSteps: 999999999, code: `function run() { while (true) {} }` }] });
+  assert.strictEqual(capVm.maxSteps, ASTScriptVM.LIMITS.HARD_MAX_STEPS, 'maxSteps must clamp to HARD_MAX_STEPS');
+});
+
+// 4. ReadOnly Host Gesture Policy Enforcement
+check('Security: Host Gesture Policy readOnly blocks setVar/stepVar mutations inside scripts', () => {
+  const roEngine = makeMockEngine({ score: 10 }, { strictSandbox: true, readOnly: true });
+  const vmInst = new ASTScriptVM(roEngine);
+  vmInst.mount({
+    scripts: [{ id: 'ro', code: `function bump() { setVar('score', 999); stepVar('score', 5); }` }]
+  });
+  const res = vmInst.call('bump');
+  assert.strictEqual(res.ok, true);
+  assert.strictEqual(roEngine.vars.score, 10, 'readOnly policy must prevent script var mutation');
+});
+
+// 5. Parser + Binary .astb Round-Trip Parity (TS Encoder -> TS Decoder & JS Decoder)
+check('Parser & Bytecode: backgammon.ast compiles to .astb and round-trips identically in TS and JS decoders', () => {
+  const astText = fs.readFileSync(path.join(CARTRIDGES_DIR, 'backgammon.ast'), 'utf8');
+  const parsedJs = parseAst(astText);
+  assert.ok(parsedJs && Array.isArray(parsedJs.scripts) && parsedJs.scripts.length === 1, 'ast-parser.js must extract (:script ...)');
+  assert.strictEqual(parsedJs.scripts[0].id, 'backgammon-rules');
+  assert.ok(parsedJs.gestures.some((g: any) => g.action === 'call' && g.fn === 'onPointClick' && g.fromAttr === 'data-pt'), 'ast-parser.js must preserve :action "call" :fn :from-attr');
+
+  const astbBytes = compileAstTextToBytecode(astText, { completeBinary: true });
+  const decodedTs = decompileBytecodeToScene(astbBytes);
+  const decodedJs = decodeJs(astbBytes);
+
+  assert.ok(Array.isArray(decodedTs.scripts) && decodedTs.scripts.length === 1, 'TS decoder must restore scripts[]');
+  assert.ok(Array.isArray(decodedJs.scripts) && decodedJs.scripts.length === 1, 'JS decoder must restore scripts[]');
+  assert.strictEqual(decodedTs.scripts[0].code, parsedJs.scripts[0].code, 'TS decoded script code must match source');
+  assert.strictEqual(decodedJs.scripts[0].code, parsedJs.scripts[0].code, 'JS decoded script code must match source');
+
+  const compiledDiskPath = path.join(BYTECODE_DIR, 'backgammon.astb');
+  assert.ok(fs.existsSync(compiledDiskPath), 'static/bytecode/backgammon.astb must exist on disk');
+  const diskBytes = fs.readFileSync(compiledDiskPath);
+  const diskDecoded = decodeJs(new Uint8Array(diskBytes));
+  assert.strictEqual(diskDecoded.scripts.length, 1, 'On-disk backgammon.astb must contain compiled script');
+});
+
+// 6. Full End-to-End Backgammon Gameplay inside strictSandbox
+check('Backgammon Cartridge: full rules loop (init, roll, legal moves, move, hit, hint, AI turn, reset) in strictSandbox', () => {
+  const astText = fs.readFileSync(path.join(CARTRIDGES_DIR, 'backgammon.ast'), 'utf8');
+  const scene = parseAst(astText);
+  const initVars: Record<string, any> = {};
+  for (const [k, meta] of Object.entries<any>(scene.vars || {})) {
+    initVars[k] = meta && typeof meta === 'object' && 'defaultValue' in meta ? meta.defaultValue : meta;
+  }
+
+  const engine = makeMockEngine(initVars, { strictSandbox: true });
+  const vmInst = new ASTScriptVM(engine);
+  assert.strictEqual(vmInst.mount(scene), true, 'Backgammon script must mount cleanly');
+  assert.strictEqual(vmInst.hasTick(), true, 'Backgammon must expose onTick(dt) for paced AI turns');
+
+  // Initial standard pip counts = 167 each
+  assert.strictEqual(engine.vars.w_pips, 167, 'Initial Ivory pip count must be 167');
+  assert.strictEqual(engine.vars.b_pips, 167, 'Initial Ebony pip count must be 167');
+  assert.strictEqual(engine.vars.turn, 1);
+  assert.strictEqual(engine.vars.phase, 0);
+
+  // Set deterministic dice (3, 1) -> classic opening move 8->5 and 6->5 makes the 5-point!
+  assert.strictEqual(vmInst.call('setTestDice', 3, 1).ok, true);
+  assert.strictEqual(engine.vars.phase, 1);
+  assert.strictEqual(engine.vars.moves_left, 2);
+  assert.strictEqual(engine.vars.hl_8, 1, 'Point 8 must highlight as selectable source');
+
+  // Hint highlights a valid move and auto-selects it
+  assert.strictEqual(vmInst.call('onHint').ok, true);
+  assert.ok(String(engine.vars.status_msg).startsWith('Hint:'), 'Hint must update status_msg');
+  assert.strictEqual(vmInst.call('onClearSel').ok, true);
+
+  // Execute opening moves: Pt 8 -> Pt 5 (uses 3), Pt 6 -> Pt 5 (uses 1)
+  vmInst.call('onPointClick', '8');
+  assert.strictEqual(engine.vars.hl_8, 2, 'Point 8 must be selected (gold)');
+  assert.strictEqual(engine.vars.hl_5, 3, 'Point 5 must be legal destination (cyan)');
+
+  vmInst.call('onPointClick', '5');
+  assert.strictEqual(engine.vars.w_pips, 164, 'After 8->5, Ivory pips must drop by 3 to 164');
+  assert.strictEqual(engine.vars.moves_left, 1);
+
+  vmInst.call('onPointClick', '6');
+  vmInst.call('onPointClick', '5');
+  assert.strictEqual(engine.vars.w_pips, 163, 'After 6->5, Ivory pips must drop by 1 to 163');
+
+  // Turn must automatically hand off to Ebony (AI)
+  assert.strictEqual(engine.vars.turn, -1, 'Turn must advance to Ebony (AI)');
+  assert.strictEqual(engine.vars.phase, 2, 'Phase must be AI thinking (2)');
+
+  // Step onTick(dt) until AI completes its turn and hands back to Ivory
+  let ticks = 0;
+  while (engine.vars.turn === -1 && ticks < 20) {
+    vmInst.step(0.5);
+    ticks++;
+  }
+  assert.strictEqual(engine.vars.turn, 1, 'Ebony AI must complete its turn and hand back to Ivory');
+  assert.strictEqual(engine.vars.phase, 0, 'Phase must return to wait-for-roll (0)');
+  assert.ok(engine.vars.b_pips < 167 || engine.vars.w_pips > 163, 'AI must have moved checkers (changing pips)');
+  assert.ok(engine._tones.length >= 4, 'Procedural audio tones must fire on moves & AI steps');
+
+  // Reset restores 167/167 cleanly
+  vmInst.reset();
+  assert.strictEqual(engine.vars.w_pips, 167);
+  assert.strictEqual(engine.vars.b_pips, 167);
+  assert.strictEqual(engine.vars.turn, 1);
+  assert.strictEqual(engine.vars.phase, 0);
+  assert.strictEqual(vmInst.getStats().errors, 0, 'Zero runtime errors across full game loop');
+});
+
+console.log(`\n🎉 Safe Mini-JS VM & Backgammon Suite Complete: ${passed}/${passed} checks passed!\n`);

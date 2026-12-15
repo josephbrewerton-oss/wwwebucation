@@ -262,6 +262,80 @@ export function compileAstTextToBytecode(astText: string, options?: AstBytecodeC
   if (!astText || typeof astText !== 'string') {
     throw new Error('Empty or invalid AST content for bytecode compilation');
   }
+  // Extract & strip (:script ...) blocks BEFORE macro/regex scans so JS syntax never collides with S-expression scanners
+  const scripts: Array<{ id: string; code: string; maxSteps?: number }> = [];
+  if (astText.includes(':script')) {
+    let scanPos = 0;
+    let inStrS = false;
+    let stripped = '';
+    while (scanPos < astText.length) {
+      const ch = astText[scanPos];
+      if (!inStrS && ch === ';') {
+        const nl = astText.indexOf('\n', scanPos);
+        if (nl === -1) { stripped += astText.slice(scanPos); break; }
+        stripped += astText.slice(scanPos, nl + 1);
+        scanPos = nl + 1;
+        continue;
+      }
+      if (ch === '"' && (scanPos === 0 || astText[scanPos - 1] !== '\\')) {
+        inStrS = !inStrS;
+        stripped += ch;
+        scanPos++;
+        continue;
+      }
+      if (!inStrS && ch === '(' && /^\(\s*:script\b/i.test(astText.slice(scanPos, scanPos + 14))) {
+        let depth = 0;
+        let sIn = false;
+        let endPos = -1;
+        for (let j = scanPos; j < astText.length; j++) {
+          const c = astText[j];
+          if (c === '"' && (j === 0 || astText[j - 1] !== '\\')) {
+            sIn = !sIn;
+          } else if (!sIn) {
+            if (c === '(') depth++;
+            else if (c === ')') {
+              depth--;
+              if (depth === 0) { endPos = j + 1; break; }
+            }
+          }
+        }
+        if (endPos !== -1) {
+          const block = astText.slice(scanPos, endPos);
+          const idM = block.match(/:id\s+"((?:[^"\\]|\\.)*)"/i);
+          const msM = block.match(/:max-?steps\s+(\d+)/i);
+          const codeKeyM = block.match(/:code\s+"((?:[^"\\]|\\.)*)"/i);
+          let rawCode: string | null = codeKeyM ? codeKeyM[1] : null;
+          if (rawCode === null) {
+            const cleaned = block
+              .replace(/^\(\s*:script\b/i, '')
+              .replace(/:id\s+"(?:[^"\\]|\\.)*"/i, '')
+              .replace(/:max-?steps\s+\d+/i, '');
+            const posM = cleaned.match(/"((?:[^"\\]|\\.)*)"/);
+            if (posM) rawCode = posM[1];
+          }
+          if (rawCode !== null) {
+            const code = rawCode.replace(/\\(["\\])/g, '$1');
+            const entry: { id: string; code: string; maxSteps?: number } = {
+              id: idM ? idM[1].replace(/\\(["\\])/g, '$1') : `script_${scripts.length + 1}`,
+              code,
+            };
+            if (msM) {
+              const ms = parseInt(msM[1], 10);
+              if (Number.isFinite(ms) && ms > 0) entry.maxSteps = ms;
+            }
+            scripts.push(entry);
+          }
+          stripped += ' ';
+          scanPos = endPos;
+          continue;
+        }
+      }
+      stripped += ch;
+      scanPos++;
+    }
+    astText = stripped;
+  }
+
   astText = expandForMacrosTs(astText, 0);
 
   // Extract cartridge-local (:skills (:skill ...)) definitions BEFORE scanning root :vars/:bindings/:rules/:gestures
@@ -1195,6 +1269,8 @@ export function compileAstTextToBytecode(astText: string, options?: AstBytecodeC
     const actScale = parseGestureValTs(body, 'scale');
     const actT = parseGestureValTs(body, 't');
     const fromAttr = extractQuoted(body, 'from-attr') || extractQuoted(body, 'fromAttr');
+    const fnName = extractQuoted(body, 'fn') || extractQuoted(body, 'func');
+    const callArg = parseGestureValTs(body, 'arg');
     const attrName = extractQuoted(body, 'attr');
     const countVal = parseGestureValTs(body, 'count');
     const yawVar = extractQuoted(body, 'yaw-var') || extractQuoted(body, 'yawVar');
@@ -1277,6 +1353,8 @@ export function compileAstTextToBytecode(astText: string, options?: AstBytecodeC
         ...(code ? { code } : {}),
         ...(key ? { key } : {}),
         ...(action ? { action } : {}),
+        ...(fnName ? { fn: fnName } : {}),
+        ...(callArg !== undefined ? { arg: callArg } : {}),
         ...(isDraggable ? { axis, min: typeof min === 'number' ? min : 0, max: typeof max === 'number' ? max : 100 } : {}),
         ...(isDropZone ? {
           axis,
@@ -2175,7 +2253,8 @@ export function compileAstTextToBytecode(astText: string, options?: AstBytecodeC
         crosswords.length > 0 ||
         matchBoards.length > 0 ||
         circuitLabs.length > 0 ||
-        brickBuilders.length > 0
+        brickBuilders.length > 0 ||
+        scripts.length > 0
       );
 
   return compileSceneToBytecode({
@@ -2210,6 +2289,7 @@ export function compileAstTextToBytecode(astText: string, options?: AstBytecodeC
     ...(matchBoards.length > 0 ? { matchBoards } : {}),
     ...(circuitLabs.length > 0 ? { circuitLabs } : {}),
     ...(brickBuilders.length > 0 ? { brickBuilders } : {}),
+    ...(scripts.length > 0 ? { scripts } : {}),
     ...(skills.length > 0 ? { skills } : {}),
     ...(definedSkills ? { definedSkills } : {}),
     ...(shouldCompleteBinary ? { completeBinary: true } : {}),

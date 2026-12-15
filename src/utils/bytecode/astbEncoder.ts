@@ -740,6 +740,9 @@ function _compileSceneWithStringOrder(
   if (Array.isArray(scene.brickBuilders) && scene.brickBuilders.length > 0) {
     appendExt('brickBuilders', scene.brickBuilders);
   }
+  if (Array.isArray(scene.scripts) && scene.scripts.length > 0) {
+    appendExt('scripts', scene.scripts);
+  }
 
   // 8e. Emit T9000 Grouper Precompiled Expression Table (OP_EXPR_TABLE = 0xA2)
   if (t9k.count > 0) {

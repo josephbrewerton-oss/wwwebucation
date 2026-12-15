@@ -1147,6 +1147,42 @@
         }
       }
 
+      const hasSceneScripts = Boolean(scene && Array.isArray(scene.scripts) && scene.scripts.length > 0);
+      if (hasSceneScripts) {
+        const mountScriptVmNow = (ScriptVmCtor, isAsync = false) => {
+          if (this._mountGeneration !== mountGen) return;
+          if (!ScriptVmCtor) return;
+          if (typeof ScriptVmCtor.registerWithGestures === 'function') {
+            ScriptVmCtor.registerWithGestures();
+          }
+          if (!this.scriptVm) {
+            this.scriptVm = new ScriptVmCtor(this);
+          }
+          this.scriptVm.mount(scene);
+          if (isAsync) {
+            if (typeof this.updateComputedVars === 'function') {
+              this.updateComputedVars(this.progress || 0);
+            }
+            if (typeof this.applyBindings === 'function') {
+              this.applyBindings(this.progress || 0);
+            }
+          }
+        };
+        const _ScriptVm = global.ASTScriptVM || (typeof window !== 'undefined' ? window.ASTScriptVM : null);
+        if (_ScriptVm) {
+          mountScriptVmNow(_ScriptVm, false);
+        } else {
+          const _llScript = global.ASTLazyLoader || (typeof window !== 'undefined' ? window.ASTLazyLoader : null);
+          if (_llScript && typeof _llScript.ensureScriptVm === 'function') {
+            _llScript.ensureScriptVm(this).then((LoadedVm) => {
+              mountScriptVmNow(LoadedVm, true);
+            }).catch(() => {});
+          }
+        }
+      } else if (this.scriptVm && typeof this.scriptVm.mount === 'function') {
+        this.scriptVm.mount(null);
+      }
+
       if (!swfVm) {
         this.applyBindings(this.progress);
         this.translateInStageLabels();

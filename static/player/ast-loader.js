@@ -813,6 +813,9 @@
                 if (textParsed.brickBuilders && textParsed.brickBuilders.length > 0 && (!parsedAst.brickBuilders || parsedAst.brickBuilders.length === 0)) {
                   parsedAst.brickBuilders = textParsed.brickBuilders;
                 }
+                if (textParsed.scripts && textParsed.scripts.length > 0 && (!parsedAst.scripts || parsedAst.scripts.length === 0)) {
+                  parsedAst.scripts = textParsed.scripts;
+                }
               }
             }
           } catch (err) {
@@ -890,7 +893,8 @@
           crosswords: (parsedAst && parsedAst.crosswords) || registryScene.crosswords || [],
           matchBoards: (parsedAst && parsedAst.matchBoards) || registryScene.matchBoards || [],
           circuitLabs: (parsedAst && parsedAst.circuitLabs) || registryScene.circuitLabs || [],
-          brickBuilders: (parsedAst && parsedAst.brickBuilders) || registryScene.brickBuilders || []
+          brickBuilders: (parsedAst && parsedAst.brickBuilders) || registryScene.brickBuilders || [],
+          scripts: (parsedAst && parsedAst.scripts) || registryScene.scripts || []
         };
 
         this.sceneCache[presetId] = scene;
@@ -1273,6 +1277,7 @@
       matchBoards: sceneData.matchBoards || (parsedAst && parsedAst.matchBoards) || [],
       circuitLabs: sceneData.circuitLabs || (parsedAst && parsedAst.circuitLabs) || [],
       brickBuilders: sceneData.brickBuilders || (parsedAst && parsedAst.brickBuilders) || [],
+      scripts: sceneData.scripts || (parsedAst && parsedAst.scripts) || [],
       svgText: svgText,
       astSource: astText || '',
       astbBase64: sceneData.astbBase64 || '',

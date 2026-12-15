@@ -1,0 +1,708 @@
+;; Pure-SVG Backgammon — Powered by Lumina's Lazy Sandboxed Mini-JS VM (:script)
+;; Zero eval, zero new Function, zero DOM access — 100% capability-sandboxed & offline-ready.
+
+(:scene
+  :id "backgammon"
+  :title "Backgammon — Classic Strategy & Probability"
+  :stage "MATHEMATICS & STRATEGY"
+  :type "Sim"
+  :duration 60.0
+
+  (:controls
+    (:arrow-step :off)
+    (:num-jump :off)
+    (:space-play :off)
+    (:param-hud :off))
+
+  (:vars
+    (:var :name "turn" :val 1 :min -1 :max 1)
+    (:var :name "phase" :val 0 :min 0 :max 3)
+    (:var :name "d1" :val 5 :min 0 :max 6)
+    (:var :name "d2" :val 2 :min 0 :max 6)
+    (:var :name "d1_used" :val 1 :min 0 :max 1)
+    (:var :name "d2_used" :val 1 :min 0 :max 1)
+    (:var :name "moves_left" :val 0 :min 0 :max 4)
+    (:var :name "is_doubles" :val 0 :min 0 :max 1)
+    (:var :name "w_pips" :val 167 :min 0 :max 400)
+    (:var :name "b_pips" :val 167 :min 0 :max 400)
+    (:var :name "w_off" :val 0 :min 0 :max 15)
+    (:var :name "b_off" :val 0 :min 0 :max 15)
+    (:var :name "w_wins" :val 0 :min 0 :max 99)
+    (:var :name "b_wins" :val 0 :min 0 :max 99)
+    (:var :name "winner" :val 0 :min -1 :max 1)
+    (:var :name "status_msg" :val "Your turn (Ivory) — Click ROLL DICE or press Space to begin!")
+    (:var :name "turn_txt" :val "IVORY TURN")
+    (:var :name "moves_txt" :val "TAP TO ROLL")
+    (:var :name "doubles_txt" :val "DICE")
+
+    ;; 30 persistent checker positions & vertical scale (1.0 on board/bar, 0.36 stacked in bear-off tray)
+    (:for i (0 29)
+      (:var :name "c{{i}}_x" :val 64 :min 0 :max 800)
+      (:var :name "c{{i}}_y" :val 86 :min 0 :max 480)
+      (:var :name "c{{i}}_sy" :val 1.0 :min 0.2 :max 1.2))
+
+    ;; Point highlight states: 0=off, 1=selectable source, 2=selected, 3=legal target, 4=hint
+    (:for p (0 25)
+      (:var :name "hl_{{p}}" :val 0 :min 0 :max 4)))
+
+  (:bindings
+    ;; HUD Text & Turn Badge
+    (:target "#status-msg" :text "status_msg")
+    (:target "#turn-label" :text "turn_txt")
+    (:target "#moves-left-txt" :text "moves_txt")
+    (:target "#doubles-badge" :text "doubles_txt")
+    (:target "#w-pips-text" :expr "(str 'Pips: ' w_pips)" :attr "textContent")
+    (:target "#b-pips-text" :expr "(str 'Pips: ' b_pips)" :attr "textContent")
+    (:target "#w-off-count" :expr "(str w_off ' / 15')" :attr "textContent")
+    (:target "#b-off-count" :expr "(str b_off ' / 15')" :attr "textContent")
+    (:target "#turn-dot" :attr "fill" :expr "(if (= turn 1) '#f5ecd6' '#1e293b')")
+    (:target "#turn-dot" :attr "stroke" :expr "(if (= turn 1) '#92400e' '#94a3b8')")
+    (:target "#turn-badge" :attr "stroke" :expr "(if (= winner 1) '#4ade80' (if (= winner -1) '#f43f5e' (if (= turn 1) '#facc15' '#38bdf8')))")
+    (:target "#btn-roll-bg" :attr "opacity" :expr "(if (and (= turn 1) (= phase 0)) 1 0.42)")
+
+    ;; Dice Opacity & Pips (Die 1)
+    (:target "#die1-g" :attr "opacity" :expr "(if (= d1_used 1) 0.35 1)")
+    (:target "#die2-g" :attr "opacity" :expr "(if (= d2_used 1) 0.35 1)")
+    (:target "#d1-c"  :attr "display" :expr "(if (or (= d1 1) (= d1 3) (= d1 5)) 'inline' 'none')")
+    (:target "#d1-tl" :attr "display" :expr "(if (>= d1 2) 'inline' 'none')")
+    (:target "#d1-br" :attr "display" :expr "(if (>= d1 2) 'inline' 'none')")
+    (:target "#d1-tr" :attr "display" :expr "(if (>= d1 4) 'inline' 'none')")
+    (:target "#d1-bl" :attr "display" :expr "(if (>= d1 4) 'inline' 'none')")
+    (:target "#d1-ml" :attr "display" :expr "(if (= d1 6) 'inline' 'none')")
+    (:target "#d1-mr" :attr "display" :expr "(if (= d1 6) 'inline' 'none')")
+
+    ;; Dice Pips (Die 2)
+    (:target "#d2-c"  :attr "display" :expr "(if (or (= d2 1) (= d2 3) (= d2 5)) 'inline' 'none')")
+    (:target "#d2-tl" :attr "display" :expr "(if (>= d2 2) 'inline' 'none')")
+    (:target "#d2-br" :attr "display" :expr "(if (>= d2 2) 'inline' 'none')")
+    (:target "#d2-tr" :attr "display" :expr "(if (>= d2 4) 'inline' 'none')")
+    (:target "#d2-bl" :attr "display" :expr "(if (>= d2 4) 'inline' 'none')")
+    (:target "#d2-ml" :attr "display" :expr "(if (= d2 6) 'inline' 'none')")
+    (:target "#d2-mr" :attr "display" :expr "(if (= d2 6) 'inline' 'none')")
+
+    ;; 30 Checkers Single-Matrix Positioning
+    (:for i (0 29)
+      (:target "#chk-{{i}}" :attr "transform" :expr "(str 'translate(' c{{i}}_x ',' c{{i}}_y ') scale(1,' c{{i}}_sy ')')"))
+
+    ;; Point, Bar, and Bear-Off Highlight Rings
+    (:for p (0 25)
+      (:target "#hl-{{p}}" :attr "display" :expr "(if (> hl_{{p}} 0) 'inline' 'none')")
+      (:target "#hl-{{p}}" :attr "stroke" :expr "(if (= hl_{{p}} 2) '#facc15' (if (= hl_{{p}} 3) '#38bdf8' (if (= hl_{{p}} 4) '#fb923c' '#4ade80')))")
+      (:target "#hl-{{p}}" :attr "fill" :expr "(if (= hl_{{p}} 2) 'rgba(250,204,21,0.16)' (if (= hl_{{p}} 3) 'rgba(56,189,248,0.22)' (if (= hl_{{p}} 4) 'rgba(251,146,60,0.22)' 'rgba(74,222,128,0.08)')))")))
+
+  (:gestures
+    (:clickable :target ".bg-pt" :action "call" :fn "onPointClick" :from-attr "data-pt")
+    (:clickable :target "#btn-roll" :action "call" :fn "onRoll")
+    (:clickable :target "#dice-tray" :action "call" :fn "onRoll")
+    (:clickable :target "#btn-hint" :action "call" :fn "onHint")
+    (:clickable :target "#btn-new" :action "call" :fn "onNewGame")
+    (:key :code "Space" :action "call" :fn "onRoll")
+    (:key :code "KeyR" :action "call" :fn "onRoll")
+    (:key :code "KeyH" :action "call" :fn "onHint")
+    (:key :code "KeyN" :action "call" :fn "onNewGame")
+    (:key :code "Escape" :action "call" :fn "onClearSel"))
+
+  (:script :id "backgammon-rules" :max-steps 30000 "
+    // Standard Backgammon Rules Engine + Heuristic Ebony AI
+    // White (Ivory = +1, Player) moves 24 -> 1 -> Bear Off (0). Bar = 25.
+    // Black (Ebony = -1, AI)     moves  1 -> 24 -> Bear Off (26). Bar = 0.
+
+    const PT_X = [
+      740,
+      646, 598, 550, 502, 454, 406,
+      304, 256, 208, 160, 112, 64,
+      64, 112, 160, 208, 256, 304,
+      406, 454, 502, 550, 598, 646,
+      355
+    ];
+
+    let board = [];
+    let wBar = 0;
+    let bBar = 0;
+    let wOff = 0;
+    let bOff = 0;
+    let turn = 1;       // 1 = Ivory (Player), -1 = Ebony (AI)
+    let phase = 0;      // 0 = wait roll, 1 = move, 2 = ai thinking, 3 = game over
+    let dice = [];      // remaining die values to play
+    let rawD1 = 5;
+    let rawD2 = 2;
+    let isDoubles = false;
+    let selectedPt = -1;
+    let hintFrom = -1;
+    let hintTo = -1;
+    let aiTimer = 0;
+    let aiRolled = false;
+
+    function initBoard() {
+      board = [];
+      for (let i = 0; i <= 25; i++) board.push(0);
+      // Standard Backgammon starting layout
+      board[24] = 2;  board[13] = 5;  board[8] = 3;   board[6] = 5;
+      board[1] = -2;  board[12] = -5; board[17] = -3; board[19] = -5;
+      wBar = 0; bBar = 0;
+      wOff = 0; bOff = 0;
+      turn = 1;
+      phase = 0;
+      dice = [];
+      rawD1 = 5; rawD2 = 2;
+      isDoubles = false;
+      selectedPt = -1;
+      hintFrom = -1;
+      hintTo = -1;
+      aiTimer = 0;
+      aiRolled = false;
+      setVar('winner', 0);
+      setVar('status_msg', 'Your turn (Ivory) — Click ROLL DICE or press Space to begin!');
+      syncView();
+    }
+
+    function allInHome(player) {
+      if (player === 1) {
+        if (wBar > 0) return false;
+        for (let p = 7; p <= 24; p++) {
+          if (board[p] > 0) return false;
+        }
+        return true;
+      } else {
+        if (bBar > 0) return false;
+        for (let p = 1; p <= 18; p++) {
+          if (board[p] < 0) return false;
+        }
+        return true;
+      }
+    }
+
+    function highestWhiteHome() {
+      for (let p = 6; p >= 1; p--) {
+        if (board[p] > 0) return p;
+      }
+      return 0;
+    }
+
+    function lowestBlackHome() {
+      for (let p = 19; p <= 24; p++) {
+        if (board[p] < 0) return p;
+      }
+      return 25;
+    }
+
+    function getLegalMovesForDie(player, die) {
+      let moves = [];
+      if (player === 1) {
+        if (wBar > 0) {
+          let dest = 25 - die;
+          if (dest >= 19 && dest <= 24 && board[dest] >= -1) {
+            moves.push({ from: 25, to: dest, die: die, hit: board[dest] === -1 });
+          }
+          return moves;
+        }
+        let canBear = allInHome(1);
+        let hiHome = canBear ? highestWhiteHome() : 0;
+        for (let p = 24; p >= 1; p--) {
+          if (board[p] <= 0) continue;
+          let dest = p - die;
+          if (dest >= 1) {
+            if (board[dest] >= -1) {
+              moves.push({ from: p, to: dest, die: die, hit: board[dest] === -1 });
+            }
+          } else if (canBear && (dest === 0 || p === hiHome)) {
+            moves.push({ from: p, to: 0, die: die, hit: false });
+          }
+        }
+      } else {
+        if (bBar > 0) {
+          let dest = die;
+          if (dest >= 1 && dest <= 6 && board[dest] <= 1) {
+            moves.push({ from: 0, to: dest, die: die, hit: board[dest] === 1 });
+          }
+          return moves;
+        }
+        let canBear = allInHome(-1);
+        let loHome = canBear ? lowestBlackHome() : 25;
+        for (let p = 1; p <= 24; p++) {
+          if (board[p] >= 0) continue;
+          let dest = p + die;
+          if (dest <= 24) {
+            if (board[dest] <= 1) {
+              moves.push({ from: p, to: dest, die: die, hit: board[dest] === 1 });
+            }
+          } else if (canBear && (dest === 25 || p === loHome)) {
+            moves.push({ from: p, to: 26, die: die, hit: false });
+          }
+        }
+      }
+      return moves;
+    }
+
+    function getAllLegalMoves(player) {
+      let seen = {};
+      let out = [];
+      let uniqDice = [];
+      for (let i = 0; i < dice.length; i++) {
+        if (!uniqDice.includes(dice[i])) uniqDice.push(dice[i]);
+      }
+      for (let i = 0; i < uniqDice.length; i++) {
+        let d = uniqDice[i];
+        let list = getLegalMovesForDie(player, d);
+        for (let j = 0; j < list.length; j++) {
+          let m = list[j];
+          let key = m.from + '_' + m.to;
+          if (!seen[key]) {
+            seen[key] = true;
+            out.push(m);
+          }
+        }
+      }
+      return out;
+    }
+
+    function applyMove(player, move) {
+      if (player === 1) {
+        if (move.from === 25) wBar--;
+        else board[move.from]--;
+        if (move.to === 0) {
+          wOff++;
+        } else {
+          if (board[move.to] === -1) {
+            board[move.to] = 0;
+            bBar++;
+          }
+          board[move.to]++;
+        }
+      } else {
+        if (move.from === 0) bBar--;
+        else board[move.from]++;
+        if (move.to === 26) {
+          bOff++;
+        } else {
+          if (board[move.to] === 1) {
+            board[move.to] = 0;
+            wBar++;
+          }
+          board[move.to]--;
+        }
+      }
+      let idx = dice.indexOf(move.die);
+      if (idx !== -1) dice.splice(idx, 1);
+      selectedPt = -1;
+      hintFrom = -1;
+      hintTo = -1;
+    }
+
+    function calcPips(player) {
+      let total = 0;
+      if (player === 1) {
+        total += wBar * 25;
+        for (let p = 1; p <= 24; p++) {
+          if (board[p] > 0) total += board[p] * p;
+        }
+      } else {
+        total += bBar * 25;
+        for (let p = 1; p <= 24; p++) {
+          if (board[p] < 0) total += (-board[p]) * (25 - p);
+        }
+      }
+      return total;
+    }
+
+    function scoreMove(player, move) {
+      let s = 0;
+      if (player === 1) {
+        if (move.to === 0) s += 38;
+        if (move.from === 25) s += 35;
+        if (move.hit) s += 32;
+        if (move.to >= 1 && move.to <= 24) {
+          if (board[move.to] === 1) s += 22;     // make a safe point!
+          if (board[move.to] === 0) s -= 6;      // leaving a blot
+          if (move.to <= 6) s += 10;             // advance into home board
+        }
+        if (move.from >= 1 && move.from <= 24 && board[move.from] === 2) s -= 8; // breaking a point
+        s += (move.from - move.to) * 0.5;
+      } else {
+        if (move.to === 26) s += 40;
+        if (move.from === 0) s += 36;
+        if (move.hit) s += 34;
+        if (move.to >= 1 && move.to <= 24) {
+          if (board[move.to] === -1) s += 24;    // make a safe point
+          if (board[move.to] === 0) s -= 7;      // blot penalty
+          if (move.to >= 19) s += 12;            // home board advance
+        }
+        if (move.from >= 1 && move.from <= 24 && board[move.from] === -2) s -= 9;
+        s += (move.to - move.from) * 0.5;
+      }
+      return s;
+    }
+
+    function syncView() {
+      setVar('turn', turn);
+      setVar('phase', phase);
+      setVar('d1', rawD1);
+      setVar('d2', rawD2);
+      setVar('moves_left', dice.length);
+      setVar('is_doubles', isDoubles ? 1 : 0);
+      setVar('w_pips', calcPips(1));
+      setVar('b_pips', calcPips(-1));
+      setVar('w_off', wOff);
+      setVar('b_off', bOff);
+
+      // Dice dim states
+      if (phase === 0 || phase === 3) {
+        setVar('d1_used', 1);
+        setVar('d2_used', 1);
+      } else if (isDoubles) {
+        setVar('d1_used', dice.length === 0 ? 1 : 0);
+        setVar('d2_used', dice.length <= 2 ? 1 : 0);
+      } else {
+        let has1 = dice.includes(rawD1);
+        let has2 = dice.includes(rawD2);
+        setVar('d1_used', has1 ? 0 : 1);
+        setVar('d2_used', has2 ? 0 : 1);
+      }
+
+      // HUD Labels
+      if (phase === 3) {
+        setVar('turn_txt', wOff === 15 ? 'IVORY WINS!' : 'EBONY WINS!');
+        setVar('moves_txt', 'GAME OVER');
+        setVar('doubles_txt', 'FINAL');
+      } else if (turn === 1) {
+        setVar('turn_txt', 'IVORY TURN');
+        setVar('moves_txt', phase === 0 ? 'TAP TO ROLL' : (dice.length + (dice.length === 1 ? ' MOVE LEFT' : ' MOVES LEFT')));
+        setVar('doubles_txt', isDoubles && phase === 1 ? 'DOUBLES x' + dice.length : 'DICE');
+      } else {
+        setVar('turn_txt', 'EBONY (AI)');
+        setVar('moves_txt', aiRolled ? (dice.length + ' AI MOVES') : 'AI ROLLING...');
+        setVar('doubles_txt', isDoubles && aiRolled ? 'DOUBLES x' + dice.length : 'AI DICE');
+      }
+
+      // Position all 15 Ivory checkers (0..14)
+      let wi = 0;
+      for (let p = 1; p <= 24; p++) {
+        let cnt = board[p];
+        if (cnt <= 0) continue;
+        let isTop = p >= 13;
+        let step = cnt <= 5 ? 29 : (126 / (cnt - 1));
+        for (let k = 0; k < cnt && wi < 15; k++) {
+          let cy = isTop ? (86 + k * step) : (406 - k * step);
+          setVar('c' + wi + '_x', PT_X[p]);
+          setVar('c' + wi + '_y', Math.round(cy));
+          setVar('c' + wi + '_sy', 1.0);
+          wi++;
+        }
+      }
+      for (let k = 0; k < wBar && wi < 15; k++) {
+        setVar('c' + wi + '_x', 355);
+        setVar('c' + wi + '_y', 102 + k * 24);
+        setVar('c' + wi + '_sy', 1.0);
+        wi++;
+      }
+      for (let k = 0; k < wOff && wi < 15; k++) {
+        setVar('c' + wi + '_x', 740);
+        setVar('c' + wi + '_y', 412 - k * 6.5);
+        setVar('c' + wi + '_sy', 0.36);
+        wi++;
+      }
+
+      // Position all 15 Ebony checkers (15..29)
+      let bi = 15;
+      for (let p = 1; p <= 24; p++) {
+        let cnt = -board[p];
+        if (cnt <= 0) continue;
+        let isTop = p >= 13;
+        let step = cnt <= 5 ? 29 : (126 / (cnt - 1));
+        for (let k = 0; k < cnt && bi < 30; k++) {
+          let cy = isTop ? (86 + k * step) : (406 - k * step);
+          setVar('c' + bi + '_x', PT_X[p]);
+          setVar('c' + bi + '_y', Math.round(cy));
+          setVar('c' + bi + '_sy', 1.0);
+          bi++;
+        }
+      }
+      for (let k = 0; k < bBar && bi < 30; k++) {
+        setVar('c' + bi + '_x', 355);
+        setVar('c' + bi + '_y', 392 - k * 24);
+        setVar('c' + bi + '_sy', 1.0);
+        bi++;
+      }
+      for (let k = 0; k < bOff && bi < 30; k++) {
+        setVar('c' + bi + '_x', 740);
+        setVar('c' + bi + '_y', 82 + k * 6.5);
+        setVar('c' + bi + '_sy', 0.36);
+        bi++;
+      }
+
+      // Point Highlights (0..25)
+      for (let p = 0; p <= 25; p++) setVar('hl_' + p, 0);
+      if (turn === 1 && phase === 1) {
+        let legal = getAllLegalMoves(1);
+        for (let i = 0; i < legal.length; i++) {
+          setVar('hl_' + legal[i].from, 1);
+        }
+        if (hintFrom >= 0) setVar('hl_' + hintFrom, 4);
+        if (hintTo >= 0) setVar('hl_' + hintTo, 4);
+        if (selectedPt >= 0) {
+          setVar('hl_' + selectedPt, 2);
+          for (let i = 0; i < legal.length; i++) {
+            if (legal[i].from === selectedPt) {
+              setVar('hl_' + legal[i].to, 3);
+            }
+          }
+        }
+      }
+    }
+
+    function startAiTurn() {
+      turn = -1;
+      phase = 2;
+      dice = [];
+      selectedPt = -1;
+      hintFrom = -1;
+      hintTo = -1;
+      aiRolled = false;
+      aiTimer = 0.45;
+      setVar('status_msg', 'Ebony (AI) is rolling the dice...');
+      syncView();
+    }
+
+    function endPlayerTurnOrContinue(msg) {
+      if (wOff >= 15) {
+        phase = 3;
+        setVar('winner', 1);
+        stepVar('w_wins', 1);
+        setVar('status_msg', 'Victory! Ivory bore off all 15 checkers and won the match!');
+        playTone('523.25,659.25,783.99,1046.5');
+        syncView();
+        return;
+      }
+      let legal = getAllLegalMoves(1);
+      if (dice.length === 0 || legal.length === 0) {
+        if (dice.length > 0 && legal.length === 0) {
+          setVar('status_msg', 'No legal moves remaining for Ivory — passing turn to Ebony (AI).');
+          playTone('220');
+        }
+        startAiTurn();
+        return;
+      }
+      if (wBar > 0) {
+        selectedPt = 25;
+        setVar('status_msg', (msg ? msg + ' ' : '') + 'Re-enter from the Bar first!');
+      } else if (msg) {
+        setVar('status_msg', msg);
+      }
+      syncView();
+    }
+
+    // Exported Declarative Gesture Handlers
+    function onInit() {
+      initBoard();
+    }
+
+    function onReset() {
+      initBoard();
+    }
+
+    function onNewGame() {
+      playTone('440,554.37');
+      initBoard();
+    }
+
+    function onClearSel() {
+      if (turn === 1 && phase === 1) {
+        selectedPt = -1;
+        hintFrom = -1;
+        hintTo = -1;
+        syncView();
+      }
+    }
+
+    function onRoll() {
+      if (phase === 3) {
+        initBoard();
+        return;
+      }
+      if (turn !== 1 || phase !== 0) return;
+
+      rawD1 = randInt(1, 6);
+      rawD2 = randInt(1, 6);
+      isDoubles = (rawD1 === rawD2);
+      dice = isDoubles ? [rawD1, rawD1, rawD1, rawD1] : [rawD1, rawD2];
+      phase = 1;
+      selectedPt = -1;
+      hintFrom = -1;
+      hintTo = -1;
+      playTone(isDoubles ? '523.25,659.25,783.99' : '392,523.25');
+
+      let legal = getAllLegalMoves(1);
+      if (legal.length === 0) {
+        setVar('status_msg', 'Rolled ' + rawD1 + ' & ' + rawD2 + ' — blocked! Passing to Ebony (AI).');
+        playTone('220');
+        startAiTurn();
+        return;
+      }
+      if (wBar > 0) {
+        selectedPt = 25;
+        setVar('status_msg', 'Rolled ' + rawD1 + ' & ' + rawD2 + ' — click a cyan point to re-enter from the Bar.');
+      } else {
+        setVar('status_msg', 'Rolled ' + rawD1 + ' & ' + rawD2 + (isDoubles ? ' (DOUBLES! 4 moves)' : '') + ' — pick a green checker, then a cyan target.');
+      }
+      syncView();
+    }
+
+    function onPointClick(ptRaw) {
+      if (turn !== 1 || phase !== 1) return;
+      let pt = parseInt(ptRaw, 10);
+      if (isNaN(pt)) return;
+
+      let legal = getAllLegalMoves(1);
+      // 1. If a source is selected and user clicked a valid destination, execute move!
+      if (selectedPt >= 0) {
+        let chosen = null;
+        for (let i = 0; i < legal.length; i++) {
+          if (legal[i].from === selectedPt && legal[i].to === pt) {
+            if (!chosen || legal[i].die < chosen.die) chosen = legal[i];
+          }
+        }
+        if (chosen) {
+          applyMove(1, chosen);
+          let msg = chosen.to === 0
+            ? 'Borne off a checker! (' + wOff + '/15)'
+            : (chosen.hit ? 'Hit! Sent Ebony blot on point ' + chosen.to + ' to the Bar!' : 'Moved to point ' + chosen.to + '.');
+          playTone(chosen.hit ? '659.25,880' : (chosen.to === 0 ? '783.99' : '523.25'));
+          endPlayerTurnOrContinue(msg);
+          return;
+        }
+      }
+
+      // 2. Otherwise select this point if it has at least one legal move
+      let canSelect = false;
+      for (let i = 0; i < legal.length; i++) {
+        if (legal[i].from === pt) { canSelect = true; break; }
+      }
+      if (canSelect) {
+        selectedPt = (selectedPt === pt) ? -1 : pt;
+        hintFrom = -1;
+        hintTo = -1;
+        playTone('440');
+        setVar('status_msg', selectedPt >= 0
+          ? 'Selected ' + (selectedPt === 25 ? 'Bar' : 'Point ' + selectedPt) + ' — tap a cyan highlight to move.'
+          : 'Selection cleared — pick any green-highlighted point.');
+        syncView();
+      } else if (selectedPt >= 0) {
+        selectedPt = -1;
+        syncView();
+      }
+    }
+
+    function onHint() {
+      if (turn !== 1) return;
+      if (phase === 0) {
+        setVar('status_msg', 'Hint: Click ROLL DICE (or press Space) first to roll your dice!');
+        playTone('440');
+        return;
+      }
+      if (phase !== 1) return;
+      let legal = getAllLegalMoves(1);
+      if (legal.length === 0) return;
+      let best = legal[0];
+      let bestScore = scoreMove(1, best);
+      for (let i = 1; i < legal.length; i++) {
+        let sc = scoreMove(1, legal[i]);
+        if (sc > bestScore) { bestScore = sc; best = legal[i]; }
+      }
+      selectedPt = best.from;
+      hintFrom = best.from;
+      hintTo = best.to;
+      let fromTxt = best.from === 25 ? 'Bar' : ('Point ' + best.from);
+      let toTxt = best.to === 0 ? 'Bear Off' : ('Point ' + best.to);
+      setVar('status_msg', 'Hint: Move ' + fromTxt + ' -> ' + toTxt + (best.hit ? ' (hits Ebony blot!)' : ''));
+      playTone('587.33,783.99');
+      syncView();
+    }
+
+    // Deterministic paced AI step (also callable directly in tests via onAiStep)
+    function onAiStep() {
+      if (turn !== -1 || phase !== 2) return false;
+      if (!aiRolled) {
+        rawD1 = randInt(1, 6);
+        rawD2 = randInt(1, 6);
+        isDoubles = (rawD1 === rawD2);
+        dice = isDoubles ? [rawD1, rawD1, rawD1, rawD1] : [rawD1, rawD2];
+        aiRolled = true;
+        playTone('330,293.66');
+        let legal = getAllLegalMoves(-1);
+        if (legal.length === 0) {
+          turn = 1;
+          phase = 0;
+          dice = [];
+          setVar('status_msg', 'Ebony rolled ' + rawD1 + ' & ' + rawD2 + ' (blocked!) — Your turn, roll dice!');
+          syncView();
+          return true;
+        }
+        setVar('status_msg', 'Ebony (AI) rolled ' + rawD1 + ' & ' + rawD2 + (isDoubles ? ' (DOUBLES!)' : '') + '...');
+        syncView();
+        return true;
+      }
+
+      let legal = getAllLegalMoves(-1);
+      if (dice.length === 0 || legal.length === 0) {
+        turn = 1;
+        phase = 0;
+        dice = [];
+        setVar('status_msg', 'Your turn (Ivory) — Click ROLL DICE or press Space!');
+        syncView();
+        return true;
+      }
+
+      let best = legal[0];
+      let bestScore = scoreMove(-1, best);
+      for (let i = 1; i < legal.length; i++) {
+        let sc = scoreMove(-1, legal[i]);
+        if (sc > bestScore) { bestScore = sc; best = legal[i]; }
+      }
+      applyMove(-1, best);
+      playTone(best.hit ? '261.63,196' : '311.13');
+
+      if (bOff >= 15) {
+        phase = 3;
+        setVar('winner', -1);
+        stepVar('b_wins', 1);
+        setVar('status_msg', 'Ebony (AI) bore off all 15 checkers and won. Click NEW GAME to rematch!');
+        playTone('392,349.23,311.13,261.63');
+        syncView();
+        return true;
+      }
+
+      let rem = getAllLegalMoves(-1);
+      if (dice.length === 0 || rem.length === 0) {
+        turn = 1;
+        phase = 0;
+        dice = [];
+        setVar('status_msg', 'Ebony moved to ' + (best.to === 26 ? 'Bear Off' : 'Pt ' + best.to) + (best.hit ? ' (HIT!)' : '') + ' — Your turn! Roll dice.');
+      } else {
+        setVar('status_msg', 'Ebony moved ' + (best.from === 0 ? 'Bar' : 'Pt ' + best.from) + ' -> ' + (best.to === 26 ? 'Bear Off' : 'Pt ' + best.to) + '...');
+      }
+      syncView();
+      return true;
+    }
+
+    function onTick(dt) {
+      if (turn === -1 && phase === 2) {
+        aiTimer -= dt;
+        if (aiTimer <= 0) {
+          onAiStep();
+          aiTimer = 0.45;
+        }
+      }
+    }
+
+    // Deterministic test helper: set fixed dice for verification
+    function setTestDice(a, b) {
+      if (turn !== 1) return false;
+      rawD1 = a; rawD2 = b;
+      isDoubles = (a === b);
+      dice = isDoubles ? [a, a, a, a] : [a, b];
+      phase = 1;
+      selectedPt = -1;
+      syncView();
+      return true;
+    }
+  "))
