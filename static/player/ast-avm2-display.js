@@ -59,6 +59,11 @@
       this._scale9Grid = null;
       this._s9Dirty = false;
       this._s9LastKey = '';
+      this._scrollRect = null;
+      this._scrollClipPathId = null;
+      this._scrollClipPathEl = null;
+      this._scrollClipRectEl = null;
+      this._scrollDirty = false;
       this._colorTransform = new AS3ColorTransform();
       this._matrix = new AS3Matrix();
       this._localBBox = { x: 0, y: 0, w: 0, h: 0 };
@@ -175,15 +180,31 @@
 
     addEventListener(type, listener, useCapture, priority, useWeakReference) {
       super.addEventListener(type, listener, useCapture, priority, useWeakReference);
-      if (type === AS3Event.ENTER_FRAME && this._vm && this._vm._enterFrameTargets) {
-        this._vm._enterFrameTargets.add(this);
+      if (this._vm) {
+        if (type === AS3Event.ENTER_FRAME && this._vm._enterFrameTargets) {
+          this._vm._enterFrameTargets.add(this);
+        } else if (type === AS3Event.FRAME_CONSTRUCTED && this._vm._frameConstructedTargets) {
+          this._vm._frameConstructedTargets.add(this);
+        } else if (type === AS3Event.EXIT_FRAME && this._vm._exitFrameTargets) {
+          this._vm._exitFrameTargets.add(this);
+        } else if (type === AS3Event.RENDER && this._vm._renderTargets) {
+          this._vm._renderTargets.add(this);
+        }
       }
     }
 
     removeEventListener(type, listener, useCapture) {
       super.removeEventListener(type, listener, useCapture);
-      if (type === AS3Event.ENTER_FRAME && this._vm && this._vm._enterFrameTargets && !this.hasEventListener(AS3Event.ENTER_FRAME)) {
-        this._vm._enterFrameTargets.delete(this);
+      if (this._vm && !this.hasEventListener(type)) {
+        if (type === AS3Event.ENTER_FRAME && this._vm._enterFrameTargets) {
+          this._vm._enterFrameTargets.delete(this);
+        } else if (type === AS3Event.FRAME_CONSTRUCTED && this._vm._frameConstructedTargets) {
+          this._vm._frameConstructedTargets.delete(this);
+        } else if (type === AS3Event.EXIT_FRAME && this._vm._exitFrameTargets) {
+          this._vm._exitFrameTargets.delete(this);
+        } else if (type === AS3Event.RENDER && this._vm._renderTargets) {
+          this._vm._renderTargets.delete(this);
+        }
       }
     }
 
@@ -286,6 +307,30 @@
       this._transformDirty = true;
       this._markSubtreeDirty();
     }
+    get scrollRect() {
+      const r = this._scrollRect;
+      return r ? new AS3Rectangle(r.x, r.y, r.width, r.height) : null;
+    }
+    set scrollRect(v) {
+      if (!v) {
+        if (this._scrollRect !== null) {
+          this._scrollRect = null;
+          this._scrollDirty = true;
+          this._transformDirty = true;
+          this._markSubtreeDirty();
+        }
+        return;
+      }
+      this._scrollRect = new AS3Rectangle(
+        Number(v.x) || 0,
+        Number(v.y) || 0,
+        Math.max(0, Number(v.width) || 0),
+        Math.max(0, Number(v.height) || 0)
+      );
+      this._scrollDirty = true;
+      this._transformDirty = true;
+      this._markSubtreeDirty();
+    }
     get mask() { return this._mask; }
     set mask(maskObj) {
       if (this._mask === maskObj) return;
@@ -340,20 +385,22 @@
     }
 
     get width() {
+      if (this._scrollRect) return this._scrollRect.width * Math.abs(this._scaleX);
       const b = this._computeBounds();
       return b.w * Math.abs(this._scaleX);
     }
     set width(v) {
-      const b = this._computeBounds();
-      if (b.w > 0) this.scaleX = (Number(v) || 0) / b.w;
+      const baseW = this._scrollRect ? this._scrollRect.width : this._computeBounds().w;
+      if (baseW > 0) this.scaleX = (Number(v) || 0) / baseW;
     }
     get height() {
+      if (this._scrollRect) return this._scrollRect.height * Math.abs(this._scaleY);
       const b = this._computeBounds();
       return b.h * Math.abs(this._scaleY);
     }
     set height(v) {
-      const b = this._computeBounds();
-      if (b.h > 0) this.scaleY = (Number(v) || 0) / b.h;
+      const baseH = this._scrollRect ? this._scrollRect.height : this._computeBounds().h;
+      if (baseH > 0) this.scaleY = (Number(v) || 0) / baseH;
     }
 
     _writeGlobalTransformInto(out) {
@@ -374,6 +421,10 @@
         gy += (node._y || 0) * sy;
         sx *= node._scaleX !== undefined ? node._scaleX : 1;
         sy *= node._scaleY !== undefined ? node._scaleY : 1;
+        if (node._scrollRect) {
+          gx -= (node._scrollRect.x || 0) * sx;
+          gy -= (node._scrollRect.y || 0) * sy;
+        }
       }
       _as3ChainScratch.length = 0;
       out.x = gx;
@@ -540,12 +591,50 @@
       }
     }
 
+    _syncScrollRect(doc, el) {
+      if (!el || !doc) return;
+      const sr = this._scrollRect;
+      if (sr && this._vm && this._vm._defsEl) {
+        if (!this._scrollClipPathId) {
+          this._scrollClipPathId = `as3-sr-${++this._vm._maskSeq}`;
+          const cp = doc.createElementNS(SVG_NS, 'clipPath');
+          cp.setAttribute('id', this._scrollClipPathId);
+          cp.setAttribute('data-swf-vm-def', '1');
+          const rEl = doc.createElementNS(SVG_NS, 'rect');
+          cp.appendChild(rEl);
+          this._vm._defsEl.appendChild(cp);
+          this._scrollClipPathEl = cp;
+          this._scrollClipRectEl = rEl;
+        }
+        this._scrollClipRectEl.setAttribute('x', fmtN(sr.x));
+        this._scrollClipRectEl.setAttribute('y', fmtN(sr.y));
+        this._scrollClipRectEl.setAttribute('width', fmtN(Math.max(0, sr.width)));
+        this._scrollClipRectEl.setAttribute('height', fmtN(Math.max(0, sr.height)));
+        if (!this._mask) {
+          el.setAttribute('clip-path', `url(#${this._scrollClipPathId})`);
+        }
+      } else {
+        if (this._scrollClipPathEl && this._scrollClipPathEl.parentNode) {
+          this._scrollClipPathEl.parentNode.removeChild(this._scrollClipPathEl);
+        }
+        this._scrollClipPathEl = null;
+        this._scrollClipRectEl = null;
+        this._scrollClipPathId = null;
+        if (!this._mask) {
+          if (this._timelineClipPathId) el.setAttribute('clip-path', `url(#${this._timelineClipPathId})`);
+          else el.removeAttribute('clip-path');
+        }
+      }
+      this._scrollDirty = false;
+    }
+
     _syncSvg(doc) {
       if (
         this._svgEl &&
         !this._subtreeDirty &&
         !this._transformDirty &&
         !this._s9Dirty &&
+        !this._scrollDirty &&
         !this._blendDirty &&
         !this._fxDirty &&
         !this._maskDirty &&
@@ -561,12 +650,16 @@
         this._scaleX > 0 && this._scaleY > 0 &&
         (Math.abs(this._scaleX - 1) > 1e-4 || Math.abs(this._scaleY - 1) > 1e-4)
       );
-      if (this._transformDirty || this._s9Dirty) {
+      if (this._transformDirty || this._s9Dirty || this._scrollDirty) {
         let tStr = '';
         if (this._x !== 0 || this._y !== 0) tStr = `translate(${fmtN(this._x)} ${fmtN(this._y)})`;
         if (this._rotation !== 0) tStr = tStr ? `${tStr} rotate(${fmtN(this._rotation)})` : `rotate(${fmtN(this._rotation)})`;
         if (!useS9 && (this._scaleX !== 1 || this._scaleY !== 1)) {
           tStr = tStr ? `${tStr} scale(${fmtN(this._scaleX)} ${fmtN(this._scaleY)})` : `scale(${fmtN(this._scaleX)} ${fmtN(this._scaleY)})`;
+        }
+        if (this._scrollRect && (this._scrollRect.x !== 0 || this._scrollRect.y !== 0)) {
+          const srOff = `translate(${fmtN(-this._scrollRect.x)} ${fmtN(-this._scrollRect.y)})`;
+          tStr = tStr ? `${tStr} ${srOff}` : srOff;
         }
         if (tStr !== this._lastTransformStr) {
           if (tStr) el.setAttribute('transform', tStr);
@@ -624,6 +717,9 @@
       if (this._maskTarget && (wasDirty || (this.graphics && this.graphics._dirty))) {
         this._maskTarget._maskDirty = true;
         this._maskTarget._markSubtreeDirty();
+      }
+      if (this._scrollDirty || (this._scrollRect && !this._scrollClipPathId)) {
+        this._syncScrollRect(doc, el);
       }
       if (this._mask && (this._maskDirty || wasDirty || (this._mask.graphics && this._mask.graphics._dirty))) {
         this._syncDynamicMask(doc);
@@ -933,20 +1029,36 @@
       this._lastScriptFrame = this.currentFrame;
       if (typeof fn === 'function') fn.call(this);
     }
-    _stepTimeline() {
+    _advanceTimelineOnly() {
+      this._pendingFrameScript = false;
       if (this._lastScriptFrame === 0 && this._frameScripts.has(this.currentFrame)) {
         this._syncTimeline();
-        this._runFrameScript();
+        this._pendingFrameScript = true;
       } else if (this._playing && this.totalFrames > 1) {
         this.currentFrame = this.currentFrame >= this.totalFrames ? 1 : this.currentFrame + 1;
         this._syncTimeline();
+        this._pendingFrameScript = true;
+      }
+      for (let i = 0; i < this._children.length; i++) {
+        if (typeof this._children[i]._advanceTimelineOnly === 'function') {
+          this._children[i]._advanceTimelineOnly();
+        }
+      }
+    }
+    _runPendingFrameScripts() {
+      if (this._pendingFrameScript) {
+        this._pendingFrameScript = false;
         this._runFrameScript();
       }
       for (let i = 0; i < this._children.length; i++) {
-        if (typeof this._children[i]._stepTimeline === 'function') {
-          this._children[i]._stepTimeline();
+        if (typeof this._children[i]._runPendingFrameScripts === 'function') {
+          this._children[i]._runPendingFrameScripts();
         }
       }
+    }
+    _stepTimeline() {
+      this._advanceTimelineOnly();
+      this._runPendingFrameScripts();
     }
   }
 
@@ -3366,7 +3478,7 @@
       this.unload();
     }
 
-    loadBytes(byteArray) {
+    loadBytes(byteArray, context) {
       let bytes = null;
       if (byteArray instanceof AS3ByteArray) {
         bytes = byteArray._buf.subarray(0, byteArray._len);
@@ -3428,6 +3540,8 @@
         if (this.content && this.content.parent === this) this.removeChild(this.content);
 
         let childRoot = null;
+        const targetDomain = (context && context.applicationDomain) ? context.applicationDomain : (vm ? vm._currentDomain : null);
+        const isolateChildDomain = Boolean(vm && targetDomain && targetDomain !== vm._currentDomain && vm._classes);
         if (vm) {
           if (!vm.program) vm.program = {};
           if (!vm.program.sym) vm.program.sym = {};
@@ -3442,14 +3556,48 @@
             const k = bdKeys[i];
             if (!vm.program.bd[k]) vm.program.bd[k] = parsed.binaryDatas[k];
           }
+          let prevClassSnapshot = null;
+          let prevSimpleSnapshot = null;
+          if (isolateChildDomain) {
+            prevClassSnapshot = new Map(vm._classes);
+            prevSimpleSnapshot = new Map(vm._simpleClasses);
+          }
           if (parsed.abcList.length > 0 && typeof vm._loadAbcBuffers === 'function') {
             vm._loadAbcBuffers(parsed.abcList);
           }
-          if (parsed.documentClass && typeof vm._resolveClass === 'function') {
-            const dcDesc = vm._resolveClass(parsed.documentClass);
-            if (dcDesc) {
-              childRoot = vm._instantiateClass(dcDesc, []);
+          let childDocClassDesc = null;
+          if (isolateChildDomain) {
+            vm._classes.forEach((desc, qn) => {
+              if (prevClassSnapshot.get(qn) !== desc) {
+                if (typeof targetDomain._defineClass === 'function') targetDomain._defineClass(qn, desc);
+                if (prevClassSnapshot.has(qn)) {
+                  vm._classes.set(qn, prevClassSnapshot.get(qn));
+                  vm._globalScope[qn] = prevClassSnapshot.get(qn);
+                } else {
+                  vm._classes.delete(qn);
+                  delete vm._globalScope[qn];
+                }
+              }
+            });
+            vm._simpleClasses.forEach((desc, sn) => {
+              if (prevSimpleSnapshot.get(sn) !== desc) {
+                if (prevSimpleSnapshot.has(sn)) {
+                  vm._simpleClasses.set(sn, prevSimpleSnapshot.get(sn));
+                  vm._globalScope[sn] = prevSimpleSnapshot.get(sn);
+                } else {
+                  vm._simpleClasses.delete(sn);
+                  delete vm._globalScope[sn];
+                }
+              }
+            });
+            if (parsed.documentClass && typeof targetDomain.getDefinition === 'function') {
+              childDocClassDesc = targetDomain.getDefinition(parsed.documentClass);
             }
+          } else if (parsed.documentClass && typeof vm._resolveClass === 'function') {
+            childDocClassDesc = vm._resolveClass(parsed.documentClass);
+          }
+          if (childDocClassDesc) {
+            childRoot = vm._instantiateClass(childDocClassDesc, []);
           }
         }
         if (!childRoot) {
@@ -3468,7 +3616,7 @@
         info.bytesLoaded = bytes.length;
         info.bytesTotal = bytes.length;
         info.contentType = 'application/x-shockwave-flash';
-        info.applicationDomain = vm ? vm._currentDomain : null;
+        info.applicationDomain = targetDomain;
 
         this.content = childRoot;
         this.addChild(childRoot);

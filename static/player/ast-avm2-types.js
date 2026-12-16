@@ -732,6 +732,7 @@
       this._strokeWidth = 0;
       this._strokeAlpha = 1;
       this._curPath = '';
+      this._curFillRule = 'evenodd';
       this._curX = 0;
       this._curY = 0;
       this._dirty = false;
@@ -763,6 +764,7 @@
       this._cmds.push({
         kind: 'path',
         d: this._curPath,
+        fillRule: this._curFillRule || 'evenodd',
         fill: this._fill,
         fillAlpha: this._fillAlpha,
         stroke: this._stroke,
@@ -770,6 +772,7 @@
         strokeAlpha: this._strokeAlpha,
       });
       this._curPath = '';
+      this._curFillRule = 'evenodd';
       this._markDirty();
     }
 
@@ -897,6 +900,140 @@
       this._markDirty();
     }
 
+    beginGradientFill(type, colors, alphas, ratios, matrix) {
+      this._flushPath();
+      const colArr = Array.isArray(colors) ? colors : (colors && Array.isArray(colors._items) ? colors._items : []);
+      const alpArr = Array.isArray(alphas) ? alphas : (alphas && Array.isArray(alphas._items) ? alphas._items : []);
+      const c0 = colArr.length > 0 ? colArr[0] : 0;
+      const a0 = alpArr.length > 0 ? alpArr[0] : 1;
+      this._fill = hexFromRgbInt(c0);
+      this._fillAlpha = clampNum(a0, 0, 1);
+    }
+
+    cubicCurveTo(c1x, c1y, c2x, c2y, ax, ay) {
+      const x1 = Number(c1x) || 0, y1 = Number(c1y) || 0;
+      const x2 = Number(c2x) || 0, y2 = Number(c2y) || 0;
+      const x3 = Number(ax) || 0, y3 = Number(ay) || 0;
+      if (!this._curPath) this._curPath = `M${fmtN(this._curX)} ${fmtN(this._curY)} `;
+      this._curPath += `C${fmtN(x1)} ${fmtN(y1)} ${fmtN(x2)} ${fmtN(y2)} ${fmtN(x3)} ${fmtN(y3)} `;
+      this._curX = x3;
+      this._curY = y3;
+      this._expandBounds(x1, y1, this._strokeWidth);
+      this._expandBounds(x2, y2, this._strokeWidth);
+      this._expandBounds(x3, y3, this._strokeWidth);
+      this._markDirty();
+    }
+
+    drawPath(commands, data, winding) {
+      const cmds = Array.isArray(commands) ? commands : (commands && Array.isArray(commands._items) ? commands._items : null);
+      const pts = Array.isArray(data) ? data : (data && Array.isArray(data._items) ? data._items : null);
+      if (!cmds || !pts) return;
+      const nextRule = String(winding || 'evenOdd').toLowerCase() === 'nonzero' ? 'nonzero' : 'evenodd';
+      if (this._curPath && this._curFillRule !== nextRule) this._flushPath();
+      this._curFillRule = nextRule;
+      let di = 0;
+      for (let i = 0; i < cmds.length; i++) {
+        const cmd = cmds[i] | 0;
+        if (cmd === 0) continue; // NO_OP
+        if (cmd === 1) { // MOVE_TO
+          if (di + 1 < pts.length) this.moveTo(pts[di], pts[di + 1]);
+          di += 2;
+        } else if (cmd === 2) { // LINE_TO
+          if (di + 1 < pts.length) this.lineTo(pts[di], pts[di + 1]);
+          di += 2;
+        } else if (cmd === 3) { // CURVE_TO
+          if (di + 3 < pts.length) this.curveTo(pts[di], pts[di + 1], pts[di + 2], pts[di + 3]);
+          di += 4;
+        } else if (cmd === 4) { // WIDE_MOVE_TO (skip 2 dummy coords, then moveTo)
+          if (di + 3 < pts.length) this.moveTo(pts[di + 2], pts[di + 3]);
+          di += 4;
+        } else if (cmd === 5) { // WIDE_LINE_TO (skip 2 dummy coords, then lineTo)
+          if (di + 3 < pts.length) this.lineTo(pts[di + 2], pts[di + 3]);
+          di += 4;
+        } else if (cmd === 6) { // CUBIC_CURVE_TO
+          if (di + 5 < pts.length) this.cubicCurveTo(pts[di], pts[di + 1], pts[di + 2], pts[di + 3], pts[di + 4], pts[di + 5]);
+          di += 6;
+        }
+      }
+    }
+
+    drawTriangles(vertices, indices, uvtData, culling) {
+      const verts = Array.isArray(vertices) ? vertices : (vertices && Array.isArray(vertices._items) ? vertices._items : null);
+      if (!verts || verts.length < 6) return;
+      const idxArr = Array.isArray(indices) ? indices : (indices && Array.isArray(indices._items) ? indices._items : null);
+      const cull = String(culling || 'none').toLowerCase();
+      const triCount = idxArr ? Math.floor(idxArr.length / 3) : Math.floor(verts.length / 6);
+      let d = '';
+      for (let t = 0; t < triCount; t++) {
+        const i0 = idxArr ? (idxArr[t * 3] | 0) : (t * 3);
+        const i1 = idxArr ? (idxArr[t * 3 + 1] | 0) : (t * 3 + 1);
+        const i2 = idxArr ? (idxArr[t * 3 + 2] | 0) : (t * 3 + 2);
+        const x0 = Number(verts[i0 * 2]) || 0, y0 = Number(verts[i0 * 2 + 1]) || 0;
+        const x1 = Number(verts[i1 * 2]) || 0, y1 = Number(verts[i1 * 2 + 1]) || 0;
+        const x2 = Number(verts[i2 * 2]) || 0, y2 = Number(verts[i2 * 2 + 1]) || 0;
+        if (cull !== 'none') {
+          const cross = (x1 - x0) * (y2 - y0) - (y1 - y0) * (x2 - x0);
+          if (cull === 'positive' && cross > 0) continue;
+          if (cull === 'negative' && cross < 0) continue;
+        }
+        d += `M${fmtN(x0)} ${fmtN(y0)} L${fmtN(x1)} ${fmtN(y1)} L${fmtN(x2)} ${fmtN(y2)} Z `;
+        this._expandBounds(x0, y0, this._strokeWidth);
+        this._expandBounds(x1, y1, this._strokeWidth);
+        this._expandBounds(x2, y2, this._strokeWidth);
+      }
+      if (d) {
+        this._flushPath();
+        this._cmds.push({
+          kind: 'path',
+          d,
+          fillRule: 'nonzero',
+          fill: this._fill,
+          fillAlpha: this._fillAlpha,
+          stroke: this._stroke,
+          strokeWidth: this._strokeWidth,
+          strokeAlpha: this._strokeAlpha,
+        });
+        this._markDirty();
+      }
+    }
+
+    drawGraphicsData(graphicsData) {
+      const list = Array.isArray(graphicsData) ? graphicsData : (graphicsData && Array.isArray(graphicsData._items) ? graphicsData._items : null);
+      if (!list) return;
+      for (let i = 0; i < list.length; i++) {
+        const item = list[i];
+        if (!item) continue;
+        if (item instanceof AS3GraphicsSolidFill) {
+          this.beginFill(item.color, item.alpha);
+        } else if (item instanceof AS3GraphicsGradientFill) {
+          this.beginGradientFill(item.type, item.colors, item.alphas, item.ratios, item.matrix);
+        } else if (item instanceof AS3GraphicsEndFill) {
+          this.endFill();
+        } else if (item instanceof AS3GraphicsStroke) {
+          if (item.fill instanceof AS3GraphicsSolidFill) {
+            this.lineStyle(item.thickness, item.fill.color, item.fill.alpha);
+          } else {
+            this.lineStyle(item.thickness, 0, 1);
+          }
+        } else if (item instanceof AS3GraphicsPath) {
+          this.drawPath(item.commands, item.data, item.winding);
+        } else if (item instanceof AS3GraphicsTrianglePath) {
+          this.drawTriangles(item.vertices, item.indices, item.uvtData, item.culling);
+        }
+      }
+      this._flushPath();
+    }
+
+    copyFrom(src) {
+      if (!src || !(src instanceof AS3Graphics)) return;
+      src._flushPath();
+      this._cmds = src._cmds.map((c) => Object.assign({}, c));
+      this._curPath = '';
+      this._curFillRule = 'evenodd';
+      this._bbox = Object.assign({}, src._bbox);
+      this._markDirty();
+    }
+
     syncToSvg(doc, gEl) {
       if (!this._dirty || !doc || !gEl) return;
       this._flushPath();
@@ -908,6 +1045,8 @@
         if (c.kind === 'path') {
           el = doc.createElementNS(SVG_NS, 'path');
           el.setAttribute('d', c.d.trim());
+          if (c.fillRule && c.fillRule !== 'nonzero') el.setAttribute('fill-rule', c.fillRule);
+          else if (c.fillRule === 'nonzero') el.setAttribute('fill-rule', 'nonzero');
           el.setAttribute('stroke-linecap', 'round');
           el.setAttribute('stroke-linejoin', 'round');
         } else if (c.kind === 'rect') {
@@ -944,6 +1083,90 @@
     }
   }
 
+  const AS3GraphicsPathCommand = Object.freeze({
+    NO_OP: 0,
+    MOVE_TO: 1,
+    LINE_TO: 2,
+    CURVE_TO: 3,
+    WIDE_MOVE_TO: 4,
+    WIDE_LINE_TO: 5,
+    CUBIC_CURVE_TO: 6,
+  });
+
+  const AS3GraphicsPathWinding = Object.freeze({
+    EVEN_ODD: 'evenOdd',
+    NON_ZERO: 'nonZero',
+  });
+
+  const AS3TriangleCulling = Object.freeze({
+    NONE: 'none',
+    POSITIVE: 'positive',
+    NEGATIVE: 'negative',
+  });
+
+  class AS3GraphicsPath {
+    constructor(commands, data, winding) {
+      this.commands = commands || [];
+      this.data = data || [];
+      this.winding = winding || 'evenOdd';
+    }
+    _pushCmd(cmd, coords) {
+      const cArr = Array.isArray(this.commands) ? this.commands : (this.commands && this.commands._items ? this.commands._items : (this.commands = []));
+      const dArr = Array.isArray(this.data) ? this.data : (this.data && this.data._items ? this.data._items : (this.data = []));
+      cArr.push(cmd);
+      for (let i = 0; i < coords.length; i++) dArr.push(Number(coords[i]) || 0);
+    }
+    moveTo(x, y) { this._pushCmd(1, [x, y]); }
+    lineTo(x, y) { this._pushCmd(2, [x, y]); }
+    curveTo(cx, cy, ax, ay) { this._pushCmd(3, [cx, cy, ax, ay]); }
+    wideMoveTo(x, y) { this._pushCmd(4, [0, 0, x, y]); }
+    wideLineTo(x, y) { this._pushCmd(5, [0, 0, x, y]); }
+    cubicCurveTo(c1x, c1y, c2x, c2y, ax, ay) { this._pushCmd(6, [c1x, c1y, c2x, c2y, ax, ay]); }
+  }
+
+  class AS3GraphicsSolidFill {
+    constructor(color, alpha) {
+      this.color = color === undefined ? 0 : (Number(color) >>> 0);
+      this.alpha = alpha === undefined ? 1 : clampNum(alpha, 0, 1);
+    }
+  }
+
+  class AS3GraphicsGradientFill {
+    constructor(type, colors, alphas, ratios, matrix, spreadMethod, interpolationMethod, focalPointRatio) {
+      this.type = type || 'linear';
+      this.colors = colors || [];
+      this.alphas = alphas || [];
+      this.ratios = ratios || [];
+      this.matrix = matrix || null;
+      this.spreadMethod = spreadMethod || 'pad';
+      this.interpolationMethod = interpolationMethod || 'rgb';
+      this.focalPointRatio = Number(focalPointRatio) || 0;
+    }
+  }
+
+  class AS3GraphicsStroke {
+    constructor(thickness, pixelHinting, scaleMode, caps, joints, miterLimit, fill) {
+      this.thickness = thickness === undefined ? NaN : Number(thickness);
+      this.pixelHinting = Boolean(pixelHinting);
+      this.scaleMode = scaleMode || 'normal';
+      this.caps = caps || 'none';
+      this.joints = joints || 'round';
+      this.miterLimit = miterLimit === undefined ? 3 : Number(miterLimit);
+      this.fill = fill || null;
+    }
+  }
+
+  class AS3GraphicsEndFill {}
+
+  class AS3GraphicsTrianglePath {
+    constructor(vertices, indices, uvtData, culling) {
+      this.vertices = vertices || [];
+      this.indices = indices || null;
+      this.uvtData = uvtData || null;
+      this.culling = culling || 'none';
+    }
+  }
+
   Object.assign(NS, {
     AS3Event,
     AS3MouseEvent,
@@ -974,6 +1197,15 @@
     AS3Timer,
     AS3TextFormat,
     AS3Graphics,
+    AS3GraphicsPathCommand,
+    AS3GraphicsPathWinding,
+    AS3TriangleCulling,
+    AS3GraphicsPath,
+    AS3GraphicsSolidFill,
+    AS3GraphicsGradientFill,
+    AS3GraphicsStroke,
+    AS3GraphicsEndFill,
+    AS3GraphicsTrianglePath,
   });
   global.__AST_AVM2__ = NS;
   if (typeof module !== "undefined" && module.exports) module.exports = NS;
