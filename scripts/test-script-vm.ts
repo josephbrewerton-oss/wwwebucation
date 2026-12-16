@@ -381,4 +381,132 @@ check('Backgammon Rules Math: opening roll-off, mandatory both-dice/higher-die, 
   assert.strictEqual(vmInst.getStats().errors, 0, 'Zero runtime errors across all math rules checks');
 });
 
+// 8. Full Classical Backgammon Spec Verification (Sections 1-4)
+check('Backgammon Classical Rules (Sections 1-4): ad2 varMeta, doubles, illegal-stop blocking, bar priority/hitting, bearing-off & Single/Gammon/Backgammon', () => {
+  const astText = fs.readFileSync(path.join(CARTRIDGES_DIR, 'backgammon.ast'), 'utf8');
+  const scene = parseAst(astText);
+  // 8a. Verify varMeta clamping bounds (specifically ad2 max === 6 so AI die 2 never clamps to 1)
+  assert.strictEqual(scene.vars.ad1.max, 6, 'ad1 varMeta max must be 6');
+  assert.strictEqual(scene.vars.ad2.max, 6, 'ad2 varMeta max must be 6');
+  assert.strictEqual(scene.vars.d1.max, 6, 'd1 varMeta max must be 6');
+  assert.strictEqual(scene.vars.d2.max, 6, 'd2 varMeta max must be 6');
+
+  const initVars: Record<string, any> = {};
+  for (const [k, meta] of Object.entries<any>(scene.vars || {})) {
+    initVars[k] = meta && typeof meta === 'object' && 'defaultValue' in meta ? meta.defaultValue : meta;
+  }
+  const engine = makeMockEngine(initVars, { strictSandbox: true });
+  const vmInst = new ASTScriptVM(engine);
+  assert.strictEqual(vmInst.mount(scene), true);
+
+  // 8b. Combined hop MUST NOT bypass two blocked intermediate points (roll 3 & 5 from pt 13 -> pt 5 open, but pt 10 & pt 8 blocked)
+  const ptsBlockedMid = new Array(26).fill(0);
+  ptsBlockedMid[13] = 1;
+  ptsBlockedMid[10] = -2;
+  ptsBlockedMid[8] = -2;
+  vmInst.call('setTestBoard', ptsBlockedMid, { wo: 14, bo: 11 });
+  vmInst.call('setTestDice', 3, 5);
+  vmInst.call('onPointClick', '13');
+  assert.strictEqual(engine.vars.hl_5, 0, 'Cannot jump 13->5 when BOTH intermediate stops (10 and 8) are blocked');
+  assert.strictEqual(engine.vars.hl_13, 0, 'Completely blocked checker on 13 must not highlight as legal source');
+
+  // If one intermediate stop (10) opens up (single blot -1), 13->5 becomes legal AND hits the blot on 10!
+  ptsBlockedMid[10] = -1;
+  vmInst.call('setTestBoard', ptsBlockedMid, { wo: 14, bo: 12 });
+  vmInst.call('setTestDice', 3, 5);
+  vmInst.call('onPointClick', '13');
+  assert.strictEqual(engine.vars.hl_10, 3, 'Single opponent blot on 10 must be open');
+  assert.strictEqual(engine.vars.hl_5, 3, 'Combined 13->5 via legal intermediate blot on 10 must be legal');
+  vmInst.call('onPointClick', '5');
+  assert.strictEqual(engine.vars.b_pips, 59, 'Hitting Ebony blot on pt 10 mid-hop must send it to Ebony bar (2*17 on pt 8 + 25 on bar = 59 pips)');
+
+  // 8c. Doubles rule: 4 moves of die value
+  vmInst.reset();
+  vmInst.call('setTestDice', 4, 4);
+  assert.strictEqual(engine.vars.moves_left, 4, 'Doubles must grant 4 moves');
+  assert.strictEqual(engine.vars.is_doubles, 1, 'Doubles flag must be set');
+
+  // 8d. Bar re-entry highest priority: cannot move board checkers until ALL bar checkers re-enter
+  const ptsBar = new Array(26).fill(0);
+  ptsBar[6] = 14;
+  ptsBar[22] = -1; // Ebony blot on 22 (Ivory die 3 enters 25-3=22 and hits!)
+  ptsBar[20] = -2; // Ebony made point on 20 (Ivory die 5 blocked!)
+  vmInst.call('setTestBoard', ptsBar, { wb: 1, wo: 0, bo: 12 });
+  vmInst.call('setTestDice', 3, 5);
+  assert.strictEqual(engine.vars.hl_25, 1, 'Bar (25) must be highlighted when Ivory has checker on bar');
+  assert.strictEqual(engine.vars.hl_6, 0, 'Board checker on pt 6 MUST NOT be selectable while checker is on bar');
+  vmInst.call('onPointClick', '25');
+  assert.strictEqual(engine.vars.hl_22, 3, 'Die 3 must allow bar entry on pt 22 (hitting Ebony blot)');
+  assert.strictEqual(engine.vars.hl_20, 0, 'Die 5 must be blocked by 2 Ebony checkers on pt 20');
+  vmInst.call('onPointClick', '22');
+  assert.strictEqual(engine.vars.moves_left, 1, 'Re-entering and hitting blot costs 1 die (1 left)');
+  assert.strictEqual(engine.vars.hl_6, 1, 'Once bar is empty, board checker on pt 6 becomes selectable');
+
+  // 8e. Bearing-off prerequisite: blocked if even 1 checker is outside home board (pt 7) or on bar
+  const ptsNoBear = new Array(26).fill(0);
+  ptsNoBear[7] = 1;
+  ptsNoBear[2] = 1;
+  vmInst.call('setTestBoard', ptsNoBear, { wo: 13, bo: 15 });
+  vmInst.call('setTestDice', 2, 1);
+  vmInst.call('onPointClick', '2');
+  assert.strictEqual(engine.vars.hl_0, 0, 'Cannot bear off from pt 2 while a checker remains on pt 7');
+
+  // 8f. Bearing-off overshoot rule: higher die CANNOT bear off lower point while higher point is occupied
+  const ptsBearOrder = new Array(26).fill(0);
+  ptsBearOrder[5] = 1;
+  ptsBearOrder[2] = 1;
+  vmInst.call('setTestBoard', ptsBearOrder, { wo: 13, bo: 15 });
+  vmInst.call('setTestDice', 4, 1);
+  vmInst.call('onPointClick', '2');
+  assert.strictEqual(engine.vars.hl_0, 0, 'Die 4 MUST NOT bear off pt 2 while pt 5 is occupied');
+  vmInst.call('onPointClick', '5');
+  assert.strictEqual(engine.vars.hl_1, 3, 'Lower die 4 must move pt 5 -> pt 1 normally inside home board');
+
+  // 8g. Immediate win on last checker: 1 checker on pt 4 with roll (6, 3) allows immediate 4->0 bear-off win!
+  const ptsLast = new Array(26).fill(0);
+  ptsLast[4] = 1;
+  ptsLast[20] = -1; // Ebony has borne off 14 -> Single win (1 pt)
+  vmInst.call('setTestBoard', ptsLast, { wo: 14, bo: 14 });
+  vmInst.call('setTestDice', 6, 3);
+  vmInst.call('onPointClick', '4');
+  assert.strictEqual(engine.vars.hl_0, 3, 'Immediate winning bear-off 4->0 (die 6) must be legal even with unused die 3');
+  vmInst.call('onPointClick', '0');
+  assert.strictEqual(engine.vars.winner, 1, 'Ivory wins immediately upon bearing off 15th checker');
+  assert.strictEqual(engine.vars.win_points, 1, 'Single win (opponent bore off >= 1) must award 1 point');
+
+  // 8h. Gammon (2 points): opponent has 0 borne off, none on bar, none in winner home board (1..6)
+  const ptsGammon = new Array(26).fill(0);
+  ptsGammon[3] = 1;
+  ptsGammon[19] = -15; // All Ebony checkers outside Ivory home board, 0 borne off
+  vmInst.call('setTestBoard', ptsGammon, { wo: 14, bo: 0 });
+  vmInst.call('setTestDice', 3, 2);
+  vmInst.call('onPointClick', '3');
+  vmInst.call('onPointClick', '0');
+  assert.strictEqual(engine.vars.winner, 1);
+  assert.strictEqual(engine.vars.win_points, 2, 'Gammon (0 borne off, none on bar/winner home) must award 2 points');
+
+  // 8i. Backgammon (3 points): opponent has 0 borne off AND a checker in winner home board (1..6)
+  const ptsBgHome = new Array(26).fill(0);
+  ptsBgHome[3] = 1;
+  ptsBgHome[2] = -1;
+  ptsBgHome[19] = -14;
+  vmInst.call('setTestBoard', ptsBgHome, { wo: 14, bo: 0 });
+  vmInst.call('setTestDice', 3, 2);
+  vmInst.call('onPointClick', '3');
+  vmInst.call('onPointClick', '0');
+  assert.strictEqual(engine.vars.winner, 1);
+  assert.strictEqual(engine.vars.win_points, 3, 'Backgammon (0 borne off + opponent in winner home board) must award 3 points');
+
+  // 8j. Backgammon (3 points) via Bar for Ebony AI winning
+  const ptsBgBar = new Array(26).fill(0);
+  ptsBgBar[23] = -1; // Ebony 1 checker left on pt 23 (distance 2 to bear off)
+  ptsBgBar[12] = 14;
+  vmInst.call('setTestBoard', ptsBgBar, { wb: 1, wo: 0, bo: 14, turn: -1 });
+  vmInst.call('setTestAiDice', 2, 5);
+  vmInst.call('onAiStep');
+  assert.strictEqual(engine.vars.winner, -1, 'Ebony AI must win upon bearing off 15th checker');
+  assert.strictEqual(engine.vars.win_points, 3, 'Backgammon (Ivory 0 borne off + 1 on bar) must award 3 points to Ebony');
+  assert.strictEqual(vmInst.getStats().errors, 0, 'Zero runtime errors across all classical rules checks');
+});
+
 console.log(`\n🎉 Safe Mini-JS VM & Backgammon Suite Complete: ${passed}/${passed} checks passed!\n`);
