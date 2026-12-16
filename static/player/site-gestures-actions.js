@@ -457,7 +457,11 @@
 
   const READ_ONLY_SAFE_ACTIONS = new Set([
     'stop-speech',
-    'map-speak'
+    'map-speak',
+    'viewport-zoom',
+    'viewport-pan',
+    'viewport-focus',
+    'viewport-reset'
   ]);
 
   /**
@@ -775,10 +779,291 @@
     return true;
   }
 
+  // =========================================================================
+  // Shared Pure-SVG Viewport Helper (used by native scroll-viewport skill & AVM2 scrollRect)
+  // =========================================================================
+  const SVG_NS_VP = 'http://www.w3.org/2000/svg';
+
+  function _clampViewportPan(panX, panY, width, height, zoom) {
+    const z = Number.isFinite(Number(zoom)) ? Math.max(1, Number(zoom)) : 1;
+    const w = Number.isFinite(Number(width)) && Number(width) > 0 ? Number(width) : 800;
+    const h = Number.isFinite(Number(height)) && Number(height) > 0 ? Number(height) : 480;
+    const maxPanX = (w * (z - 1)) * 0.5;
+    const maxPanY = (h * (z - 1)) * 0.5;
+    const nx = Number.isFinite(Number(panX)) ? Math.max(-maxPanX, Math.min(maxPanX, Number(panX))) : 0;
+    const ny = Number.isFinite(Number(panY)) ? Math.max(-maxPanY, Math.min(maxPanY, Number(panY))) : 0;
+    return { x: (Math.round(nx * 10) / 10) || 0, y: (Math.round(ny * 10) / 10) || 0, maxPanX, maxPanY };
+  }
+
+  function _syncViewportClipRect(doc, defsEl, stateRef, clipId, rect, extraAttrs) {
+    if (!doc || !defsEl || !rect) return stateRef || null;
+    const ref = stateRef && typeof stateRef === 'object' ? stateRef : {};
+    if (!ref.clipPathEl) {
+      const cp = doc.createElementNS(SVG_NS_VP, 'clipPath');
+      cp.setAttribute('id', clipId);
+      if (extraAttrs && typeof extraAttrs === 'object') {
+        const keys = Object.keys(extraAttrs);
+        for (let i = 0; i < keys.length; i++) cp.setAttribute(keys[i], String(extraAttrs[keys[i]]));
+      }
+      const rEl = doc.createElementNS(SVG_NS_VP, 'rect');
+      cp.appendChild(rEl);
+      defsEl.appendChild(cp);
+      ref.clipPathEl = cp;
+      ref.clipRectEl = rEl;
+      ref.clipPathId = clipId;
+    }
+    const fmt = (v) => String(Math.round((Number(v) || 0) * 100) / 100);
+    ref.clipRectEl.setAttribute('x', fmt(rect.x));
+    ref.clipRectEl.setAttribute('y', fmt(rect.y));
+    ref.clipRectEl.setAttribute('width', fmt(Math.max(0, rect.width)));
+    ref.clipRectEl.setAttribute('height', fmt(Math.max(0, rect.height)));
+    if (rect.rx !== undefined && Number(rect.rx) > 0) {
+      ref.clipRectEl.setAttribute('rx', fmt(rect.rx));
+    }
+    return ref;
+  }
+
+  const ASTViewportHelper = {
+    clampPan: _clampViewportPan,
+    syncClipRect: _syncViewportClipRect
+  };
+
+  function _resolveViewportSpec(scene, g) {
+    let skill = null;
+    if (scene && Array.isArray(scene.skills)) {
+      for (let i = 0; i < scene.skills.length; i++) {
+        const s = scene.skills[i];
+        if (s && (s.id === 'scroll-viewport' || s.name === 'scroll-viewport')) {
+          skill = s;
+          break;
+        }
+      }
+    }
+    const p = (skill && skill.params) || {};
+    const pick = (camel, kebab, def) => {
+      if (g && g[camel] !== undefined && g[camel] !== '') return g[camel];
+      if (g && g[kebab] !== undefined && g[kebab] !== '') return g[kebab];
+      if (skill && skill[camel] !== undefined && skill[camel] !== '') return skill[camel];
+      if (skill && skill[kebab] !== undefined && skill[kebab] !== '') return skill[kebab];
+      if (p[camel] !== undefined && p[camel] !== '') return p[camel];
+      if (p[kebab] !== undefined && p[kebab] !== '') return p[kebab];
+      return def;
+    };
+    const num = (v, def) => {
+      const n = Number(v);
+      return Number.isFinite(n) ? n : def;
+    };
+    return {
+      zoomVar: String(pick('zoomVar', 'zoom-var', 'vpZoom')),
+      xVar: String(pick('xVar', 'x-var', 'vpX')),
+      yVar: String(pick('yVar', 'y-var', 'vpY')),
+      minZoom: Math.max(0.5, num(pick('minZoom', 'min-zoom', 1.0), 1.0)),
+      maxZoom: Math.max(1.0, num(pick('maxZoom', 'max-zoom', 3.0), 3.0)),
+      width: num(pick('width', 'width', 800), 800),
+      height: num(pick('height', 'height', 480), 480),
+      cx: num(pick('cx', 'cx', 400), 400),
+      cy: num(pick('cy', 'cy', 240), 240)
+    };
+  }
+
+  function _handleViewportAction(g, matchedEl, attrVal, scene) {
+    if (!this.engine || !this.engine.vars) return false;
+    const spec = _resolveViewportSpec(scene, g);
+    const vars = this.engine.vars;
+    const curZoom = Number.isFinite(Number(vars[spec.zoomVar])) ? Number(vars[spec.zoomVar]) : 1.0;
+    const curX = Number.isFinite(Number(vars[spec.xVar])) ? Number(vars[spec.xVar]) : 0;
+    const curY = Number.isFinite(Number(vars[spec.yVar])) ? Number(vars[spec.yVar]) : 0;
+    const action = g.action;
+
+    if (action === 'viewport-reset') {
+      this._writeEngineVar(spec.zoomVar, Math.round(spec.minZoom * 100) / 100);
+      this._writeEngineVar(spec.xVar, 0);
+      this._writeEngineVar(spec.yVar, 0);
+      return true;
+    }
+
+    if (action === 'viewport-zoom') {
+      let nextZoom = curZoom;
+      if (g.val !== undefined && g.val !== '') {
+        nextZoom = Number(g.val);
+      } else {
+        const delta = Number(g.delta !== undefined ? g.delta : 0.4);
+        nextZoom = curZoom + (Number.isFinite(delta) ? delta : 0.4);
+      }
+      nextZoom = Math.round(Math.max(spec.minZoom, Math.min(spec.maxZoom, nextZoom)) * 100) / 100;
+      const scaleRatio = curZoom > 0 ? (nextZoom / curZoom) : 1;
+      const clamped = nextZoom <= spec.minZoom + 0.001
+        ? { x: 0, y: 0 }
+        : _clampViewportPan(curX * scaleRatio, curY * scaleRatio, spec.width, spec.height, nextZoom);
+      this._writeEngineVar(spec.zoomVar, nextZoom);
+      this._writeEngineVar(spec.xVar, clamped.x);
+      this._writeEngineVar(spec.yVar, clamped.y);
+      return true;
+    }
+
+    if (action === 'viewport-pan') {
+      const dx = Number(g.dx !== undefined ? g.dx : 0) || 0;
+      const dy = Number(g.dy !== undefined ? g.dy : 0) || 0;
+      const clamped = _clampViewportPan(curX + dx, curY + dy, spec.width, spec.height, curZoom);
+      this._writeEngineVar(spec.xVar, clamped.x);
+      this._writeEngineVar(spec.yVar, clamped.y);
+      return true;
+    }
+
+    if (action === 'viewport-focus') {
+      let fx = g.fx !== undefined && g.fx !== '' ? Number(g.fx) : NaN;
+      let fy = g.fy !== undefined && g.fy !== '' ? Number(g.fy) : NaN;
+      if ((!Number.isFinite(fx) || !Number.isFinite(fy)) && matchedEl && typeof matchedEl.getAttribute === 'function') {
+        const ax = Number(matchedEl.getAttribute('data-fx'));
+        const ay = Number(matchedEl.getAttribute('data-fy'));
+        if (Number.isFinite(ax) && Number.isFinite(ay)) {
+          fx = ax;
+          fy = ay;
+        }
+      }
+      const rawZ = g.zoom !== undefined && g.zoom !== '' ? Number(g.zoom) : (g.val !== undefined && g.val !== '' ? Number(g.val) : Math.max(curZoom, 1.8));
+      const nextZoom = Math.round(Math.max(spec.minZoom, Math.min(spec.maxZoom, Number.isFinite(rawZ) ? rawZ : 1.8)) * 100) / 100;
+      const desiredX = Number.isFinite(fx) ? (spec.cx - fx) * nextZoom : curX;
+      const desiredY = Number.isFinite(fy) ? (spec.cy - fy) * nextZoom : curY;
+      const clamped = _clampViewportPan(desiredX, desiredY, spec.width, spec.height, nextZoom);
+      this._writeEngineVar(spec.zoomVar, nextZoom);
+      this._writeEngineVar(spec.xVar, clamped.x);
+      this._writeEngineVar(spec.yVar, clamped.y);
+      return true;
+    }
+
+    return false;
+  }
+
+  // =========================================================================
+  // Shared Declarative State Snapshots & Undo/Redo Stack (Zero-JS .ast History)
+  // =========================================================================
+  const MAX_STATE_SNAPSHOTS = 40;
+
+  function _ensureStateHistory(ctx, scene) {
+    if (!ctx._stateUndoStack || ctx._stateHistoryScene !== scene) {
+      ctx._stateUndoStack = [];
+      ctx._stateRedoStack = [];
+      ctx._stateHistoryScene = scene;
+    }
+  }
+
+  function _resolveHistoryVars(g) {
+    const undoVar = (g && (g.undoVar || g['undo-var'])) || 'undoCount';
+    const redoVar = (g && (g.redoVar || g['redo-var'])) || 'redoCount';
+    const rawKeys = g && (g.vars || g.keys);
+    let keyList = null;
+    if (typeof rawKeys === 'string' && rawKeys.trim()) {
+      keyList = rawKeys.split(',').map((k) => k.trim()).filter(Boolean);
+    } else if (Array.isArray(rawKeys) && rawKeys.length > 0) {
+      keyList = rawKeys.map((k) => String(k).trim()).filter(Boolean);
+    }
+    return { undoVar: String(undoVar), redoVar: String(redoVar), keyList };
+  }
+
+  function _captureVarsSnapshot(vars, keyList, skipSet) {
+    const snap = Object.create(null);
+    const keys = keyList || Object.keys(vars);
+    for (let i = 0; i < keys.length; i++) {
+      const k = keys[i];
+      if (!k || (skipSet && skipSet.has(k))) continue;
+      if (!Object.prototype.hasOwnProperty.call(vars, k)) continue;
+      const v = vars[k];
+      const tv = typeof v;
+      if (tv === 'number' || tv === 'string' || tv === 'boolean' || v === null) {
+        snap[k] = v;
+      }
+    }
+    return snap;
+  }
+
+  function _syncHistoryCounters(ctx, undoVar, redoVar) {
+    if (!ctx.engine || !ctx.engine.vars) return;
+    if (Object.prototype.hasOwnProperty.call(ctx.engine.vars, undoVar)) {
+      ctx._writeEngineVar(undoVar, ctx._stateUndoStack.length);
+    }
+    if (Object.prototype.hasOwnProperty.call(ctx.engine.vars, redoVar)) {
+      ctx._writeEngineVar(redoVar, ctx._stateRedoStack.length);
+    }
+  }
+
+  function _handleSnapshotAction(g, matchedEl, attrVal, scene) {
+    if (!this.engine || !this.engine.vars) return false;
+    _ensureStateHistory(this, scene);
+    const { undoVar, redoVar, keyList } = _resolveHistoryVars(g);
+    const skipSet = new Set([undoVar, redoVar, '_attr', '_el']);
+    const vars = this.engine.vars;
+    const action = g.action;
+
+    if (action === 'snapshot-clear') {
+      this._stateUndoStack.length = 0;
+      this._stateRedoStack.length = 0;
+      _syncHistoryCounters(this, undoVar, redoVar);
+      return true;
+    }
+
+    if (action === 'snapshot-save') {
+      const snap = _captureVarsSnapshot(vars, keyList, skipSet);
+      this._stateUndoStack.push(snap);
+      if (this._stateUndoStack.length > MAX_STATE_SNAPSHOTS) {
+        this._stateUndoStack.shift();
+      }
+      this._stateRedoStack.length = 0;
+      _syncHistoryCounters(this, undoVar, redoVar);
+      return true;
+    }
+
+    if (action === 'snapshot-undo') {
+      if (this._stateUndoStack.length === 0) {
+        this._playNamedTone('boundary');
+        return false;
+      }
+      const current = _captureVarsSnapshot(vars, keyList, skipSet);
+      const prev = this._stateUndoStack.pop();
+      this._stateRedoStack.push(current);
+      if (this._stateRedoStack.length > MAX_STATE_SNAPSHOTS) this._stateRedoStack.shift();
+      const keys = Object.keys(prev);
+      for (let i = 0; i < keys.length; i++) {
+        this._writeEngineVar(keys[i], prev[keys[i]]);
+      }
+      _syncHistoryCounters(this, undoVar, redoVar);
+      this._playNamedTone('undo');
+      return true;
+    }
+
+    if (action === 'snapshot-redo') {
+      if (this._stateRedoStack.length === 0) {
+        this._playNamedTone('boundary');
+        return false;
+      }
+      const current = _captureVarsSnapshot(vars, keyList, skipSet);
+      const next = this._stateRedoStack.pop();
+      this._stateUndoStack.push(current);
+      if (this._stateUndoStack.length > MAX_STATE_SNAPSHOTS) this._stateUndoStack.shift();
+      const keys = Object.keys(next);
+      for (let i = 0; i < keys.length; i++) {
+        this._writeEngineVar(keys[i], next[keys[i]]);
+      }
+      _syncHistoryCounters(this, undoVar, redoVar);
+      this._playNamedTone('redo');
+      return true;
+    }
+
+    return false;
+  }
+
   // O(1) Core Declarative Action Jump Table (domain widgets & lazy plugins register via registerAction)
   const CORE_ACTION_HANDLERS = Object.assign(Object.create(null), {
     'step-slide': _handleSlideAction,
     'goto-slide': _handleSlideAction,
+    'viewport-zoom': _handleViewportAction,
+    'viewport-pan': _handleViewportAction,
+    'viewport-focus': _handleViewportAction,
+    'viewport-reset': _handleViewportAction,
+    'snapshot-save': _handleSnapshotAction,
+    'snapshot-undo': _handleSnapshotAction,
+    'snapshot-redo': _handleSnapshotAction,
+    'snapshot-clear': _handleSnapshotAction,
     'seek': function (g, matchedEl, attrVal) {
       const rawT = g.t !== undefined ? g.t : (g.val !== undefined ? g.val : attrVal);
       const targetT = Number(rawT);
@@ -1659,11 +1944,16 @@
     stepHoldLoop,
     _runHoldLoop,
     _gestureMatchesKey,
-    _ensureInteractiveSimPlaying
+    _ensureInteractiveSimPlaying,
+    viewportHelper: ASTViewportHelper
   };
 
   global.ASTGesturesActions = ASTGesturesActions;
-  if (typeof window !== 'undefined') window.ASTGesturesActions = ASTGesturesActions;
+  global.ASTViewportHelper = ASTViewportHelper;
+  if (typeof window !== 'undefined') {
+    window.ASTGesturesActions = ASTGesturesActions;
+    window.ASTViewportHelper = ASTViewportHelper;
+  }
   if (typeof module !== 'undefined' && module.exports) module.exports = ASTGesturesActions;
 
 })(typeof globalThis !== 'undefined' ? globalThis : (typeof window !== 'undefined' ? window : this));

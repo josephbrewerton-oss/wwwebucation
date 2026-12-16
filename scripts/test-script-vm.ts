@@ -521,11 +521,88 @@ check('Backgammon Classical Rules (Sections 1-4): ad2 varMeta, doubles, illegal-
   assert.strictEqual(engine.vars.w_wins, 0, 'Reset Match zeroes Ivory match score');
   assert.strictEqual(engine.vars.b_wins, 0, 'Reset Match zeroes Ebony match score');
 
+  // 8l. Turn-scoped Undo Move (ASTScriptVM saveSnapshot / undoSnapshot / clearSnapshots)
+  vmInst.reset();
+  vmInst.call('setTestDice', 3, 1);
+  assert.strictEqual(engine.vars.can_undo, 0, 'Undo must be disabled before moving a checker');
+  const pipsBeforeMove = engine.vars.w_pips;
+  // Move Ivory checker from pt 8 -> pt 5 (die 3)
+  vmInst.call('onPointClick', '8');
+  vmInst.call('onPointClick', '5');
+  assert.strictEqual(engine.vars.moves_left, 1, 'One die must remain after first move');
+  assert.strictEqual(engine.vars.w_pips, pipsBeforeMove - 3, 'Pips must decrease by 3');
+  assert.strictEqual(engine.vars.can_undo, 1, 'Undo must be enabled after making a mid-turn move');
+  // Undo that move
+  const undoRes = vmInst.call('onUndo');
+  assert.strictEqual(undoRes.ok, true);
+  assert.strictEqual(undoRes.value, true, 'onUndo must return true when reverting a mid-turn move');
+  assert.strictEqual(engine.vars.moves_left, 2, 'Undoing move must restore both dice');
+  assert.strictEqual(engine.vars.w_pips, pipsBeforeMove, 'Undoing move must restore exact pip count');
+  assert.strictEqual(engine.vars.can_undo, 0, 'Undo disables again once stack is empty');
+  // Complete full turn (8->5 then 6->5) -> passes to AI -> snapshots cleared
+  vmInst.call('onPointClick', '8');
+  vmInst.call('onPointClick', '5');
+  vmInst.call('onPointClick', '6');
+  vmInst.call('onPointClick', '5');
+  assert.strictEqual(engine.vars.turn, -1, 'Turn passes to Ebony AI after using both dice');
+  assert.strictEqual(engine.vars.can_undo, 0, 'Undo must clear & disable once turn passes to opponent');
+
   const svgText = fs.readFileSync(path.join(CARTRIDGES_DIR, 'backgammon.svg'), 'utf8');
   assert.ok(svgText.includes('id="match-score-txt"'), 'SVG must include top-bar match scoreboard');
   assert.ok(svgText.includes('id="win-overlay"'), 'SVG must include victory overlay banner');
+  assert.ok(svgText.includes('id="btn-undo"') && svgText.includes('id="btn-undo-bg"'), 'SVG must include top-bar Undo button');
   assert.ok(svgText.includes('id="btn-rematch"') && svgText.includes('id="btn-reset-score"'), 'SVG overlay must include Play Next Game & Reset Match buttons');
   assert.strictEqual(vmInst.getStats().errors, 0, 'Zero runtime errors across all classical rules checks');
+});
+
+check('ASTScriptVM native snapshot helpers (saveSnapshot / undoSnapshot / redoSnapshot / clearSnapshots)', () => {
+  const eng: any = { vars: { score: 0 }, updateComputedVars() {}, applyBindings() {} };
+  const snapVm = new ASTScriptVM(eng);
+  snapVm.mount({
+    scripts: [{
+      id: 'snap-test',
+      code: `
+        let state = { x: 1, items: [10] };
+        function pushState(nx, item) {
+          saveSnapshot({ x: state.x, items: state.items.slice() });
+          state.x = nx;
+          state.items.push(item);
+          return getUndoDepth();
+        }
+        function doUndo() {
+          let prev = undoSnapshot({ x: state.x, items: state.items.slice() });
+          if (prev) state = prev;
+          return { x: state.x, len: state.items.length, u: getUndoDepth(), r: getRedoDepth() };
+        }
+        function doRedo() {
+          let next = redoSnapshot({ x: state.x, items: state.items.slice() });
+          if (next) state = next;
+          return { x: state.x, len: state.items.length, u: getUndoDepth(), r: getRedoDepth() };
+        }
+        function doClear() {
+          clearSnapshots();
+          return getUndoDepth() + getRedoDepth();
+        }
+      `
+    }]
+  });
+  assert.strictEqual(snapVm.call('pushState', 2, 20).value, 1);
+  assert.strictEqual(snapVm.call('pushState', 3, 30).value, 2);
+  const u1 = snapVm.call('doUndo').value;
+  assert.strictEqual(u1.x, 2);
+  assert.strictEqual(u1.len, 2);
+  assert.strictEqual(u1.u, 1);
+  assert.strictEqual(u1.r, 1);
+  const r1 = snapVm.call('doRedo').value;
+  assert.strictEqual(r1.x, 3);
+  assert.strictEqual(r1.len, 3);
+  assert.strictEqual(r1.u, 2);
+  assert.strictEqual(r1.r, 0);
+  // Read-only host policy blocks mutations
+  eng.gestures = { gesturePolicy: { readOnly: true } };
+  assert.strictEqual(snapVm.call('doUndo').value.x, 3, 'readOnly policy blocks undoSnapshot');
+  eng.gestures = null;
+  assert.strictEqual(snapVm.call('doClear').value, 0, 'clearSnapshots empties both stacks');
 });
 
 console.log(`\n🎉 Safe Mini-JS VM & Backgammon Suite Complete: ${passed}/${passed} checks passed!\n`);

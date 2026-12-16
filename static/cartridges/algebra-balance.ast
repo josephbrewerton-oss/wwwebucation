@@ -2,6 +2,7 @@
 ;; Stage: KS2/KS3 MATHS | Mode: Sim | Skills: declarative-gestures
 ;; Remix: vars=[level, xVal, leftX, leftC, rightX, rightC (+1 more)] | checkpoints=2 | zero-js .astb compatible
 (:scene :id "algebra-balance" :type "Sim" :oak-id "OAK-KS3-MAT-003" :oak-unit "ks3-maths-algebra-linear-equations" :title "⚖️ Algebraic Balance Scale: Hands-On Linear Equation Solver" :stage "KS2/KS3 MATHS" :duration 14.0
+  (:use-skill "state-history" :vars "level,xVal,leftX,leftC,rightX,rightC,brokeRule")
   (:vars (
     (:var :name "level" :val 1 :min 1 :max 3 :step 1 :label "Equation Level (1: 2x+5=15, 2: 3x+2=14, 3: 2x+4=x+9)")
     (:var :name "xVal" :val 5 :min 1 :max 10 :step 1 :label "Test Weight of Unknown (x)")
@@ -25,6 +26,7 @@
     ;; 3 Progressive Equation Presets
     (:clickable :target "#btn-lvl-1"
       (:seq
+        (:action "snapshot-clear")
         (:set-var "level" :val 1)
         (:set-var "xVal" :val 5)
         (:set-var "leftX" :val 2)
@@ -35,6 +37,7 @@
         (:tone "440")))
     (:clickable :target "#btn-lvl-2"
       (:seq
+        (:action "snapshot-clear")
         (:set-var "level" :val 2)
         (:set-var "xVal" :val 4)
         (:set-var "leftX" :val 3)
@@ -45,6 +48,7 @@
         (:tone "523.25")))
     (:clickable :target "#btn-lvl-3"
       (:seq
+        (:action "snapshot-clear")
         (:set-var "level" :val 3)
         (:set-var "xVal" :val 5)
         (:set-var "leftX" :val 2)
@@ -55,13 +59,14 @@
         (:tone "587.33")))
 
     ;; Test Weight of x Steppers
-    (:clickable :target "#btn-x-dec" (:seq (:step-var "xVal" :delta -1 :min 1 :max 10) (:tone "392")))
-    (:clickable :target "#btn-x-inc" (:seq (:step-var "xVal" :delta 1 :min 1 :max 10) (:tone "493.88")))
+    (:clickable :target "#btn-x-dec" (:seq (:action "snapshot-save" :vars "level,xVal,leftX,leftC,rightX,rightC,brokeRule") (:step-var "xVal" :delta -1 :min 1 :max 10) (:tone "392")))
+    (:clickable :target "#btn-x-inc" (:seq (:action "snapshot-save" :vars "level,xVal,leftX,leftC,rightX,rightC,brokeRule") (:step-var "xVal" :delta 1 :min 1 :max 10) (:tone "493.88")))
 
     ;; Legal Algebra Action 1: Subtract 1 from BOTH pans
     (:clickable :target "#btn-sub1-both"
       (:if "vars.leftC >= 1 && vars.rightC >= 1"
         (:seq
+          (:action "snapshot-save" :vars "level,xVal,leftX,leftC,rightX,rightC,brokeRule")
           (:step-var "leftC" :delta -1 :min 0 :max 10)
           (:step-var "rightC" :delta -1 :min 0 :max 15)
           (:tone "523.25"))
@@ -71,6 +76,7 @@
     (:clickable :target "#btn-add1-both"
       (:if "vars.leftC < 10 && vars.rightC < 15"
         (:seq
+          (:action "snapshot-save" :vars "level,xVal,leftX,leftC,rightX,rightC,brokeRule")
           (:step-var "leftC" :delta 1 :min 0 :max 10)
           (:step-var "rightC" :delta 1 :min 0 :max 15)
           (:tone "440"))
@@ -80,6 +86,7 @@
     (:clickable :target "#btn-subx-both"
       (:if "vars.leftX >= 1 && vars.rightX >= 1"
         (:seq
+          (:action "snapshot-save" :vars "level,xVal,leftX,leftC,rightX,rightC,brokeRule")
           (:step-var "leftX" :delta -1 :min 0 :max 3)
           (:step-var "rightX" :delta -1 :min 0 :max 2)
           (:tone "659.25"))
@@ -89,11 +96,13 @@
     (:clickable :target "#btn-div-both"
       (:if "vars.leftC == 0 && vars.rightX == 0 && vars.leftX == 2 && (vars.rightC % 2 == 0)"
         (:seq
+          (:action "snapshot-save" :vars "level,xVal,leftX,leftC,rightX,rightC,brokeRule")
           (:set-var "leftX" :val 1)
           (:set-var "rightC" :val-expr "(/ rightC 2)")
           (:tone "783.99"))
         (:if "vars.leftC == 0 && vars.rightX == 0 && vars.leftX == 3 && (vars.rightC % 3 == 0)"
           (:seq
+            (:action "snapshot-save" :vars "level,xVal,leftX,leftC,rightX,rightC,brokeRule")
             (:set-var "leftX" :val 1)
             (:set-var "rightC" :val-expr "(/ rightC 3)")
             (:tone "783.99"))
@@ -103,6 +112,7 @@
     (:clickable :target "#btn-break-rule"
       (:if "vars.leftC >= 1"
         (:seq
+          (:action "snapshot-save" :vars "level,xVal,leftX,leftC,rightX,rightC,brokeRule")
           (:step-var "leftC" :delta -1 :min 0 :max 10)
           (:set-var "brokeRule" :val 1)
           (:tone "185"))
@@ -111,6 +121,7 @@
     ;; Reset Active Level
     (:clickable :target "#btn-reset-scale"
       (:seq
+        (:action "snapshot-save" :vars "level,xVal,leftX,leftC,rightX,rightC,brokeRule")
         (:if "vars.level == 1"
           (:seq (:set-var "xVal" :val 5) (:set-var "leftX" :val 2) (:set-var "leftC" :val 5) (:set-var "rightX" :val 0) (:set-var "rightC" :val 15))
           (:if "vars.level == 2"
@@ -206,6 +217,8 @@
     (:target "#btn-div-txt" :attr "textContent" :expr "(if (= leftX 3) '÷3 Both Pans' '÷2 Both Pans')")
     (:target "#btn-div-bg" :attr "fill" :expr "(if (and (= leftC 0) (= rightX 0) (>= leftX 2)) '#059669' '#1e293b')")
     (:target "#btn-div-bg" :attr "stroke" :expr "(if (and (= leftC 0) (= rightX 0) (>= leftX 2)) '#4ade80' '#475569')")
+    (:target "#btn-undo-bg" :attr "opacity" :expr "(if (> undoCount 0) 1 0.42)")
+    (:target "#btn-redo-bg" :attr "opacity" :expr "(if (> redoCount 0) 1 0.42)")
 
     ;; 7. Bottom Status & Pedagogical Feedback Banner
     (:target "#status-banner-bg" :attr "stroke" :expr "(if (= (+ (* leftX xVal) leftC) (+ (* rightX xVal) rightC)) '#22c55e' '#ef4444')")

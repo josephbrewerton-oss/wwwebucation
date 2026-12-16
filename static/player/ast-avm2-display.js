@@ -595,21 +595,37 @@
       if (!el || !doc) return;
       const sr = this._scrollRect;
       if (sr && this._vm && this._vm._defsEl) {
+        const vpHelper = (typeof globalThis !== 'undefined' && globalThis.ASTViewportHelper) || (typeof window !== 'undefined' && window.ASTViewportHelper);
         if (!this._scrollClipPathId) {
           this._scrollClipPathId = `as3-sr-${++this._vm._maskSeq}`;
-          const cp = doc.createElementNS(SVG_NS, 'clipPath');
-          cp.setAttribute('id', this._scrollClipPathId);
-          cp.setAttribute('data-swf-vm-def', '1');
-          const rEl = doc.createElementNS(SVG_NS, 'rect');
-          cp.appendChild(rEl);
-          this._vm._defsEl.appendChild(cp);
-          this._scrollClipPathEl = cp;
-          this._scrollClipRectEl = rEl;
         }
-        this._scrollClipRectEl.setAttribute('x', fmtN(sr.x));
-        this._scrollClipRectEl.setAttribute('y', fmtN(sr.y));
-        this._scrollClipRectEl.setAttribute('width', fmtN(Math.max(0, sr.width)));
-        this._scrollClipRectEl.setAttribute('height', fmtN(Math.max(0, sr.height)));
+        if (vpHelper && typeof vpHelper.syncClipRect === 'function') {
+          const ref = vpHelper.syncClipRect(
+            doc,
+            this._vm._defsEl,
+            { clipPathEl: this._scrollClipPathEl, clipRectEl: this._scrollClipRectEl, clipPathId: this._scrollClipPathId },
+            this._scrollClipPathId,
+            sr,
+            { 'data-swf-vm-def': '1' }
+          );
+          this._scrollClipPathEl = ref.clipPathEl;
+          this._scrollClipRectEl = ref.clipRectEl;
+        } else {
+          if (!this._scrollClipPathEl) {
+            const cp = doc.createElementNS(SVG_NS, 'clipPath');
+            cp.setAttribute('id', this._scrollClipPathId);
+            cp.setAttribute('data-swf-vm-def', '1');
+            const rEl = doc.createElementNS(SVG_NS, 'rect');
+            cp.appendChild(rEl);
+            this._vm._defsEl.appendChild(cp);
+            this._scrollClipPathEl = cp;
+            this._scrollClipRectEl = rEl;
+          }
+          this._scrollClipRectEl.setAttribute('x', fmtN(sr.x));
+          this._scrollClipRectEl.setAttribute('y', fmtN(sr.y));
+          this._scrollClipRectEl.setAttribute('width', fmtN(Math.max(0, sr.width)));
+          this._scrollClipRectEl.setAttribute('height', fmtN(Math.max(0, sr.height)));
+        }
         if (!this._mask) {
           el.setAttribute('clip-path', `url(#${this._scrollClipPathId})`);
         }

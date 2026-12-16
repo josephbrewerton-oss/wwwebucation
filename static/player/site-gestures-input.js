@@ -1860,8 +1860,16 @@
         initY = parseFloat(genTarget.getAttribute('y') || genTarget.getAttribute('cy') || '0');
       }
       const gVarName = genTarget.getAttribute('data-gesture-var');
+      const gVarX = genTarget.getAttribute('data-gesture-var-x');
+      const gVarY = genTarget.getAttribute('data-gesture-var-y');
       const initVarVal = (gVarName && host.engine && host.engine.vars && typeof host.engine.vars[gVarName] === 'number')
         ? host.engine.vars[gVarName]
+        : undefined;
+      const initVarX = (gVarX && host.engine && host.engine.vars && typeof host.engine.vars[gVarX] === 'number')
+        ? host.engine.vars[gVarX]
+        : undefined;
+      const initVarY = (gVarY && host.engine && host.engine.vars && typeof host.engine.vars[gVarY] === 'number')
+        ? host.engine.vars[gVarY]
         : undefined;
       if (typeof genTarget.hasAttribute === 'function' && !genTarget.hasAttribute('data-ast-init-transform')) {
         genTarget.setAttribute('data-ast-init-transform', tr);
@@ -1872,7 +1880,9 @@
         initTy,
         x: initX,
         y: initY,
-        initVarVal
+        initVarVal,
+        initVarX,
+        initVarY
       };
       session.genericCfg = _buildGenericDragCfg(host, genTarget);
       if (session.genericCfg && session.genericCfg.dropZoneSpec) {
@@ -2580,8 +2590,28 @@
 
   function handleWheel(e) {
     if (this.isPenActive && this._isControlEnabled('whiteboard')) return;
-    if (typeof this.routeMediaInputEvent === 'function') {
-      this.routeMediaInputEvent('wheel', e);
+    if (typeof this.routeMediaInputEvent === 'function' && this.routeMediaInputEvent('wheel', e)) {
+      return;
+    }
+    const scene = this.engine && this.engine.scene;
+    if (!scene || !Array.isArray(scene.skills) || !e || !Number.isFinite(e.deltaY) || e.deltaY === 0) return;
+    let vpSkill = null;
+    for (let i = 0; i < scene.skills.length; i++) {
+      const s = scene.skills[i];
+      if (s && (s.id === 'scroll-viewport' || s.name === 'scroll-viewport')) {
+        vpSkill = s;
+        break;
+      }
+    }
+    if (!vpSkill) return;
+    const step = Number((vpSkill.params && (vpSkill.params.zoomStep || vpSkill.params['zoom-step'])) || vpSkill.zoomStep || 0.25) || 0.25;
+    const delta = e.deltaY < 0 ? step : -step;
+    if (typeof e.preventDefault === 'function') e.preventDefault();
+    if (typeof this._executeDeclarativeAction === 'function') {
+      this._executeDeclarativeAction({ action: 'viewport-zoom', delta }, e.target || null, undefined, scene);
+      if (this.engine && typeof this.engine.applyBindings === 'function') {
+        this.engine.applyBindings(this.engine.progress || 0, 0, false);
+      }
     }
   }
 
