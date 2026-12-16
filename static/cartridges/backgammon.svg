@@ -58,36 +58,44 @@
 
   <!-- Top HUD Bar -->
   <rect x="0" y="0" width="800" height="46" fill="#0b1120" stroke="#334155" stroke-width="1"/>
-  <text x="18" y="29" fill="#f8fafc" font-family="system-ui, -apple-system, sans-serif" font-size="16" font-weight="800" letter-spacing="1.5">BACKGAMMON</text>
+  <text x="14" y="29" fill="#f8fafc" font-family="system-ui, -apple-system, sans-serif" font-size="15" font-weight="800" letter-spacing="1.2">BACKGAMMON</text>
 
   <!-- Turn Indicator Pill -->
-  <rect id="turn-badge" x="156" y="10" width="142" height="26" rx="6" fill="#1e293b" stroke="#facc15" stroke-width="1.5"/>
-  <circle id="turn-dot" cx="172" cy="23" r="6" fill="#f5ecd6" stroke="#92400e" stroke-width="1.2"/>
-  <text id="turn-label" x="184" y="27" fill="#fef08a" font-family="system-ui, sans-serif" font-size="11.5" font-weight="700">OPENING ROLL</text>
+  <rect id="turn-badge" x="144" y="10" width="124" height="26" rx="6" fill="#1e293b" stroke="#facc15" stroke-width="1.5"/>
+  <circle id="turn-dot" cx="157" cy="23" r="5.5" fill="#f5ecd6" stroke="#92400e" stroke-width="1.2"/>
+  <text id="turn-label" x="168" y="27" fill="#fef08a" font-family="system-ui, sans-serif" font-size="10.8" font-weight="700">OPENING ROLL</text>
+
+  <!-- Match Scoreboard Pill (Single 1pt / Gammon 2pts / Backgammon 3pts) -->
+  <g id="match-score-pill" data-pedagogical="Match Score (Ivory – Ebony): Single win = 1 pt, Gammon = 2 pts, Backgammon = 3 pts. Tracks points across games.">
+    <rect id="match-score-bg" x="274" y="10" width="98" height="26" rx="5" fill="#1e293b" stroke="#475569" stroke-width="1.2"/>
+    <circle cx="288" cy="23" r="5" fill="#f5ecd6" stroke="#92400e" stroke-width="1"/>
+    <text id="match-score-txt" x="323" y="27" text-anchor="middle" fill="#fde047" font-family="system-ui, sans-serif" font-size="12" font-weight="800">0 – 0</text>
+    <circle cx="358" cy="23" r="5" fill="#1e293b" stroke="#94a3b8" stroke-width="1.2"/>
+  </g>
 
   <!-- Pip Count Readouts -->
-  <g font-family="system-ui, sans-serif" font-size="11.5" font-weight="700">
-    <rect x="308" y="10" width="102" height="26" rx="5" fill="#1e293b" stroke="#475569" stroke-width="1"/>
-    <circle cx="322" cy="23" r="5" fill="#f5ecd6" stroke="#92400e" stroke-width="1"/>
-    <text id="w-pips-text" x="333" y="27" fill="#f8fafc">Pips: 167</text>
+  <g font-family="system-ui, sans-serif" font-size="10.5" font-weight="700">
+    <rect x="378" y="10" width="82" height="26" rx="5" fill="#1e293b" stroke="#475569" stroke-width="1"/>
+    <circle cx="390" cy="23" r="4.5" fill="#f5ecd6" stroke="#92400e" stroke-width="1"/>
+    <text id="w-pips-text" x="400" y="27" fill="#f8fafc">Pips: 167</text>
 
-    <rect x="418" y="10" width="102" height="26" rx="5" fill="#1e293b" stroke="#475569" stroke-width="1"/>
-    <circle cx="432" cy="23" r="5" fill="#1e293b" stroke="#94a3b8" stroke-width="1.2"/>
-    <text id="b-pips-text" x="443" y="27" fill="#cbd5e1">Pips: 167</text>
+    <rect x="466" y="10" width="82" height="26" rx="5" fill="#1e293b" stroke="#475569" stroke-width="1"/>
+    <circle cx="478" cy="23" r="4.5" fill="#1e293b" stroke="#94a3b8" stroke-width="1.2"/>
+    <text id="b-pips-text" x="488" y="27" fill="#cbd5e1">Pips: 167</text>
   </g>
 
   <!-- Action Buttons -->
   <g id="btn-roll" style="cursor:pointer" data-pedagogical="Roll Dice: Opening throw rolls Your die vs Their die (highest goes first!). On your turn, rolls both dice (Space or R).">
-    <rect id="btn-roll-bg" x="536" y="9" width="90" height="28" rx="6" fill="url(#brass-btn)" stroke="#fde68a" stroke-width="1.2"/>
-    <text x="581" y="27" text-anchor="middle" fill="#1e1b0e" font-family="system-ui, sans-serif" font-size="12" font-weight="800">ROLL DICE</text>
+    <rect id="btn-roll-bg" x="554" y="9" width="86" height="28" rx="6" fill="url(#brass-btn)" stroke="#fde68a" stroke-width="1.2"/>
+    <text x="597" y="27" text-anchor="middle" fill="#1e1b0e" font-family="system-ui, sans-serif" font-size="11.5" font-weight="800">ROLL DICE</text>
   </g>
   <g id="btn-hint" style="cursor:pointer" data-pedagogical="Move Hint: Highlights the highest-scoring legal move for Ivory (Key H).">
-    <rect x="634" y="9" width="66" height="28" rx="6" fill="#1e293b" stroke="#38bdf8" stroke-width="1.2"/>
-    <text x="667" y="27" text-anchor="middle" fill="#7dd3fc" font-family="system-ui, sans-serif" font-size="12" font-weight="700">HINT</text>
+    <rect x="646" y="9" width="60" height="28" rx="6" fill="#1e293b" stroke="#38bdf8" stroke-width="1.2"/>
+    <text x="676" y="27" text-anchor="middle" fill="#7dd3fc" font-family="system-ui, sans-serif" font-size="11.5" font-weight="700">HINT</text>
   </g>
-  <g id="btn-new" style="cursor:pointer" data-pedagogical="New Game: Resets all 30 checkers to standard Backgammon starting positions (Key N).">
-    <rect x="708" y="9" width="76" height="28" rx="6" fill="#1e293b" stroke="#94a3b8" stroke-width="1.2"/>
-    <text x="746" y="27" text-anchor="middle" fill="#e2e8f0" font-family="system-ui, sans-serif" font-size="11.5" font-weight="700">NEW GAME</text>
+  <g id="btn-new" style="cursor:pointer" data-pedagogical="New Game: Starts the next game while keeping your running Match Score (Key N).">
+    <rect x="712" y="9" width="76" height="28" rx="6" fill="#1e293b" stroke="#94a3b8" stroke-width="1.2"/>
+    <text x="750" y="27" text-anchor="middle" fill="#e2e8f0" font-family="system-ui, sans-serif" font-size="11" font-weight="700">NEW GAME</text>
   </g>
 
   <!-- Main Backgammon Board Frame -->
@@ -329,6 +337,42 @@
     <rect id="pt-bar" class="bg-pt" data-pt="25" x="328" y="68" width="54" height="356"/>
     <!-- White Bear-Off Tray (pt=0) -->
     <rect id="pt-off" class="bg-pt" data-pt="0" x="696" y="344" width="88" height="94"/>
+  </g>
+
+  <!-- Victory / Match Result Overlay Banner (shown when winner != 0) -->
+  <g id="win-overlay" display="none">
+    <rect x="24" y="54" width="662" height="384" rx="10" fill="rgba(2,6,23,0.72)"/>
+    <rect id="win-card-bg" x="170" y="118" width="370" height="256" rx="14" fill="#0f172a" stroke="#4ade80" stroke-width="2.2" filter="url(#soft-shadow)"/>
+
+    <!-- Winner Emblem -->
+    <circle cx="355" cy="158" r="24" fill="none" stroke="#facc15" stroke-width="1.5" opacity="0.55"/>
+    <circle id="win-emblem-disc" cx="355" cy="158" r="19" fill="url(#chk-white)" stroke="#fde68a" stroke-width="2"/>
+    <circle cx="355" cy="158" r="13" fill="none" stroke="#d4b98c" stroke-width="1.2" opacity="0.7"/>
+    <polygon points="355,148 357.9,154 364.5,154.8 359.7,159.3 360.9,165.8 355,162.6 349.1,165.8 350.3,159.3 345.5,154.8 352.1,154" fill="#facc15" stroke="#92400e" stroke-width="0.8"/>
+
+    <!-- Single / Gammon / Backgammon Type Pill -->
+    <rect id="win-type-pill" x="245" y="188" width="220" height="22" rx="11" fill="#1e293b" stroke="#4ade80" stroke-width="1.2"/>
+    <text id="win-type-txt" x="355" y="203" text-anchor="middle" fill="#fde047" font-family="system-ui, sans-serif" font-size="10.5" font-weight="800" letter-spacing="0.8">SINGLE WIN · +1 PT</text>
+
+    <!-- Headline & Explanation -->
+    <text id="win-headline" x="355" y="236" text-anchor="middle" fill="#f8fafc" font-family="system-ui, sans-serif" font-size="22" font-weight="800" letter-spacing="0.6">IVORY WINS!</text>
+    <text id="win-subtext" x="355" y="256" text-anchor="middle" fill="#cbd5e1" font-family="system-ui, sans-serif" font-size="11.5" font-weight="600">All 15 checkers borne off!</text>
+
+    <!-- Running Match Score Strip -->
+    <rect x="210" y="269" width="290" height="32" rx="7" fill="#1e293b" stroke="#334155" stroke-width="1"/>
+    <circle cx="230" cy="285" r="6" fill="#f5ecd6" stroke="#92400e" stroke-width="1.2"/>
+    <text id="win-match-txt" x="355" y="289" text-anchor="middle" fill="#f8fafc" font-family="system-ui, sans-serif" font-size="12.5" font-weight="800">MATCH SCORE   0  –  0</text>
+    <circle cx="480" cy="285" r="6" fill="#1e293b" stroke="#94a3b8" stroke-width="1.2"/>
+
+    <!-- Overlay Action Buttons -->
+    <g id="btn-rematch" style="cursor:pointer">
+      <rect x="200" y="314" width="174" height="36" rx="8" fill="url(#brass-btn)" stroke="#fde68a" stroke-width="1.4"/>
+      <text x="287" y="337" text-anchor="middle" fill="#1e1b0e" font-family="system-ui, sans-serif" font-size="12.5" font-weight="800">PLAY NEXT GAME</text>
+    </g>
+    <g id="btn-reset-score" style="cursor:pointer">
+      <rect x="386" y="314" width="124" height="36" rx="8" fill="#1e293b" stroke="#64748b" stroke-width="1.2"/>
+      <text x="448" y="337" text-anchor="middle" fill="#cbd5e1" font-family="system-ui, sans-serif" font-size="11.5" font-weight="700">RESET MATCH</text>
+    </g>
   </g>
 
   <!-- Bottom Status Bar -->

@@ -506,6 +506,25 @@ check('Backgammon Classical Rules (Sections 1-4): ad2 varMeta, doubles, illegal-
   vmInst.call('onAiStep');
   assert.strictEqual(engine.vars.winner, -1, 'Ebony AI must win upon bearing off 15th checker');
   assert.strictEqual(engine.vars.win_points, 3, 'Backgammon (Ivory 0 borne off + 1 on bar) must award 3 points to Ebony');
+  assert.strictEqual(engine.vars.w_wins, 6, 'Cumulative Ivory match score must equal 1 (Single) + 2 (Gammon) + 3 (Backgammon) = 6');
+  assert.strictEqual(engine.vars.b_wins, 3, 'Cumulative Ebony match score must equal 3 (Backgammon)');
+  assert.strictEqual(engine.vars.win_headline, 'EBONY (AI) WINS!');
+  assert.strictEqual(engine.vars.win_type_txt, 'BACKGAMMON · +3 PTS');
+  assert.ok(String(engine.vars.win_subtext).length > 0);
+
+  // 8k. PLAY NEXT GAME preserves cumulative match score & hides victory overlay; RESET MATCH zeroes both scores
+  vmInst.call('onNewGame');
+  assert.strictEqual(engine.vars.winner, 0, 'New game clears victory overlay');
+  assert.strictEqual(engine.vars.w_wins, 6, 'New game preserves Ivory match score');
+  assert.strictEqual(engine.vars.b_wins, 3, 'New game preserves Ebony match score');
+  vmInst.call('onResetScore');
+  assert.strictEqual(engine.vars.w_wins, 0, 'Reset Match zeroes Ivory match score');
+  assert.strictEqual(engine.vars.b_wins, 0, 'Reset Match zeroes Ebony match score');
+
+  const svgText = fs.readFileSync(path.join(CARTRIDGES_DIR, 'backgammon.svg'), 'utf8');
+  assert.ok(svgText.includes('id="match-score-txt"'), 'SVG must include top-bar match scoreboard');
+  assert.ok(svgText.includes('id="win-overlay"'), 'SVG must include victory overlay banner');
+  assert.ok(svgText.includes('id="btn-rematch"') && svgText.includes('id="btn-reset-score"'), 'SVG overlay must include Play Next Game & Reset Match buttons');
   assert.strictEqual(vmInst.getStats().errors, 0, 'Zero runtime errors across all classical rules checks');
 });
 

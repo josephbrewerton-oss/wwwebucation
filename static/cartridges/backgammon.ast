@@ -41,6 +41,9 @@
     (:var :name "b_wins" :val 0 :min 0 :max 99)
     (:var :name "winner" :val 0 :min -1 :max 1)
     (:var :name "win_points" :val 0 :min 0 :max 3)
+    (:var :name "win_headline" :val "")
+    (:var :name "win_type_txt" :val "")
+    (:var :name "win_subtext" :val "")
     (:var :name "status_msg" :val "Opening throw (Your throw vs Their throw) — Click ROLL DICE or press Space!")
     (:var :name "turn_txt" :val "OPENING ROLL")
     (:var :name "moves_txt" :val "TAP TO ROLL")
@@ -73,9 +76,22 @@
     (:target "#turn-dot" :attr "fill" :expr "(if (= turn 1) '#f5ecd6' '#1e293b')")
     (:target "#turn-dot" :attr "stroke" :expr "(if (= turn 1) '#92400e' '#94a3b8')")
     (:target "#turn-badge" :attr "stroke" :expr "(if (= winner 1) '#4ade80' (if (= winner -1) '#f43f5e' (if (= turn 1) '#facc15' '#38bdf8')))")
+    (:target "#match-score-txt" :expr "(str w_wins ' – ' b_wins)" :attr "textContent")
+    (:target "#match-score-bg" :attr "stroke" :expr "(if (or (> w_wins 0) (> b_wins 0)) '#eab308' '#475569')")
     (:target "#btn-roll-bg" :attr "opacity" :expr "(if (and (= turn 1) (= phase 0)) 1 0.42)")
     (:target "#your-tray-bg" :attr "stroke" :expr "(if (or (= opening_roll 1) (= turn 1)) '#facc15' '#475569')")
     (:target "#ai-tray-bg" :attr "stroke" :expr "(if (or (= opening_roll 1) (= turn -1)) '#38bdf8' '#475569')")
+
+    ;; Victory Overlay & Match Result Card
+    (:target "#win-overlay" :attr "display" :expr "(if (= winner 0) 'none' 'inline')")
+    (:target "#win-card-bg" :attr "stroke" :expr "(if (= winner 1) '#4ade80' '#f43f5e')")
+    (:target "#win-emblem-disc" :attr "fill" :expr "(if (= winner 1) 'url(#chk-white)' 'url(#chk-black)')")
+    (:target "#win-emblem-disc" :attr "stroke" :expr "(if (= winner 1) '#fde68a' '#94a3b8')")
+    (:target "#win-type-pill" :attr "stroke" :expr "(if (= win_points 3) '#f59e0b' (if (= win_points 2) '#38bdf8' '#4ade80'))")
+    (:target "#win-headline" :text "win_headline")
+    (:target "#win-type-txt" :text "win_type_txt")
+    (:target "#win-subtext" :text "win_subtext")
+    (:target "#win-match-txt" :expr "(str 'MATCH SCORE   ' w_wins '  –  ' b_wins)" :attr "textContent")
 
     ;; YOUR THROW Dice Opacity, Visibility & Pips (Ivory Die 1 & Die 2)
     (:target "#die1-g" :attr "opacity" :expr "(if (= d1_used 1) 0.38 1)")
@@ -134,6 +150,8 @@
     (:clickable :target "#ai-dice-tray" :action "call" :fn "onRoll")
     (:clickable :target "#btn-hint" :action "call" :fn "onHint")
     (:clickable :target "#btn-new" :action "call" :fn "onNewGame")
+    (:clickable :target "#btn-rematch" :action "call" :fn "onNewGame")
+    (:clickable :target "#btn-reset-score" :action "call" :fn "onResetScore")
     (:key :code "Space" :action "call" :fn "onRoll")
     (:key :code "KeyR" :action "call" :fn "onRoll")
     (:key :code "KeyH" :action "call" :fn "onHint")
@@ -594,6 +612,9 @@
       aiRolled = false;
       setVar('winner', 0);
       setVar('win_points', 0);
+      setVar('win_headline', '');
+      setVar('win_type_txt', '');
+      setVar('win_subtext', '');
       setVar('status_msg', 'Opening throw (Your throw vs Their throw) — Click ROLL DICE or press Space!');
       syncView();
     }
@@ -621,6 +642,13 @@
         setVar('winner', 1);
         setVar('win_points', res.points);
         stepVar('w_wins', res.points);
+        setVar('win_headline', 'IVORY WINS!');
+        setVar('win_type_txt', res.points === 3
+          ? 'BACKGAMMON · +3 PTS'
+          : (res.points === 2 ? 'GAMMON · +2 PTS' : 'SINGLE WIN · +1 PT'));
+        setVar('win_subtext', res.points === 3
+          ? 'Ebony had 0 borne off & a checker on bar or home!'
+          : (res.points === 2 ? 'Ebony had 0 checkers borne off — double points!' : 'All 15 Ivory checkers borne off!'));
         let winLabel = res.points === 3
           ? 'BACKGAMMON! Ivory wins 3 match points!'
           : (res.points === 2 ? 'GAMMON! Ivory wins 2 match points!' : 'Victory! Ivory bore off all 15 checkers (Single — 1 pt)!');
@@ -866,6 +894,13 @@
       initBoard();
     }
 
+    function onResetScore() {
+      setVar('w_wins', 0);
+      setVar('b_wins', 0);
+      playTone('392,440,523.25');
+      initBoard();
+    }
+
     function onClearSel() {
       if (turn === 1 && phase === 1) {
         selectedPt = -1;
@@ -1043,9 +1078,16 @@
         setVar('winner', -1);
         setVar('win_points', res.points);
         stepVar('b_wins', res.points);
+        setVar('win_headline', 'EBONY (AI) WINS!');
+        setVar('win_type_txt', res.points === 3
+          ? 'BACKGAMMON · +3 PTS'
+          : (res.points === 2 ? 'GAMMON · +2 PTS' : 'SINGLE WIN · +1 PT'));
+        setVar('win_subtext', res.points === 3
+          ? 'Ivory had 0 borne off & a checker on bar or home.'
+          : (res.points === 2 ? 'Ivory had 0 checkers borne off — double points.' : 'Ebony bore off all 15 checkers.'));
         let loseLabel = res.points === 3
-          ? 'BACKGAMMON! Ebony (AI) wins 3 match points. Click NEW GAME to rematch!'
-          : (res.points === 2 ? 'GAMMON! Ebony (AI) wins 2 match points. Click NEW GAME to rematch!' : 'Ebony (AI) bore off all 15 checkers (Single — 1 pt). Click NEW GAME to rematch!');
+          ? 'BACKGAMMON! Ebony (AI) wins 3 match points. Click PLAY NEXT GAME!'
+          : (res.points === 2 ? 'GAMMON! Ebony (AI) wins 2 match points. Click PLAY NEXT GAME!' : 'Ebony (AI) bore off all 15 checkers (Single — 1 pt). Click PLAY NEXT GAME!');
         setVar('status_msg', loseLabel);
         playTone('392,349.23,311.13,261.63');
         syncView();
@@ -1132,6 +1174,9 @@
       selectedPt = -1;
       setVar('winner', 0);
       setVar('win_points', 0);
+      setVar('win_headline', '');
+      setVar('win_type_txt', '');
+      setVar('win_subtext', '');
       syncView();
       return true;
     }
