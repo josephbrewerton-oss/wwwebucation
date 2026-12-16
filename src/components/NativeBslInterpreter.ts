@@ -50,6 +50,21 @@ import {
 } from './bsl/bslInterpreterTemplate';
 import { BslRetainedSvgRig } from './bsl/bslRetainedSvgRig';
 import {
+  BslContrastMode,
+  BslFocusMode,
+  BslViewportCameraState,
+  BSL_CONTRAST_PRESETS,
+  BSL_FOCUS_PRESETS,
+  BSL_STAGE_CENTER_X,
+  BSL_STAGE_CENTER_Y,
+  buildBslViewportTransform,
+  getNextBslContrastMode,
+  getNextBslFocusMode,
+  isValidBslContrastMode,
+  isValidBslFocusMode,
+  stepBslViewportCamera,
+} from './bsl/bslViewportAccessibility';
+import {
   BslArmIkResult,
   BslFacialMorphState,
   buildFacialMorphStateFromNmf,
@@ -82,6 +97,8 @@ interface BslPipLayoutState {
   corner: BslDockCorner;
   compact: boolean;
   reviewSpeed?: BslReviewSpeed;
+  contrastMode?: BslContrastMode;
+  focusMode?: BslFocusMode;
   left?: number;
   top?: number;
 }
@@ -119,9 +136,17 @@ export class NativeBslInterpreterElement extends HTMLElement {
     signer: { yaw: 0, pitch: 26, distance: 360, fov: 60 },
   };
 
-  // Grammar, Mode & Slow-Motion Sign Review Speed
+  // Grammar, Mode, Slow-Motion Speed & Visual Accessibility (Focus Zoom + Optical Contrast)
   private grammarMode: BslGrammarMode = 'bsl-natural';
   private reviewSpeed: BslReviewSpeed = 1;
+  private contrastMode: BslContrastMode = 'none';
+  private focusMode: BslFocusMode = 'full';
+  private readonly liveViewportCam: BslViewportCameraState = {
+    zoom: 1,
+    cx: BSL_STAGE_CENTER_X,
+    cy: BSL_STAGE_CENTER_Y,
+  };
+  private lastViewportTransformAttr = '';
   private voiceEnabled = true;
   private lastUtteranceText = '';
   private utteranceSeqId = 0;
@@ -318,6 +343,18 @@ export class NativeBslInterpreterElement extends HTMLElement {
       this.reviewSpeed = saved.reviewSpeed;
       this.layoutState.reviewSpeed = saved.reviewSpeed;
     }
+    if (isValidBslContrastMode(saved.contrastMode)) {
+      this.contrastMode = saved.contrastMode;
+      this.layoutState.contrastMode = saved.contrastMode;
+    }
+    if (isValidBslFocusMode(saved.focusMode)) {
+      this.focusMode = saved.focusMode;
+      this.layoutState.focusMode = saved.focusMode;
+      const preset = BSL_FOCUS_PRESETS[saved.focusMode];
+      this.liveViewportCam.zoom = preset.zoom;
+      this.liveViewportCam.cx = preset.cx;
+      this.liveViewportCam.cy = preset.cy;
+    }
     if (
       saved.mode === 'floating' &&
       typeof saved.left === 'number' &&
@@ -383,8 +420,8 @@ export class NativeBslInterpreterElement extends HTMLElement {
     const isPoppedOut = Boolean(this.pipWindow && !this.pipWindow.closed);
     const vh = typeof window !== 'undefined' ? window.innerHeight : 720;
     const cardW = isCompact ? 248 : 300;
-    const maxAllowedStageH = Math.max(185, vh - (isCompact ? 110 : 190));
-    const stageH = Math.min(isCompact ? 248 : 344, maxAllowedStageH);
+    const maxAllowedStageH = Math.max(185, vh - (isCompact ? 110 : 140));
+    const stageH = Math.min(isCompact ? 248 : 396, maxAllowedStageH);
 
     if (floatingCard) {
       floatingCard.style.width = `${cardW}px`;
@@ -491,6 +528,9 @@ export class NativeBslInterpreterElement extends HTMLElement {
     });
 
     this.syncSpeedControlsUI();
+    this.syncAccessibilityControlsUI();
+    this.applyContrastFilterToStage();
+    this.applyViewportTransformToStage(true);
   }
 
   private setReviewSpeed(speed: BslReviewSpeed) {
@@ -521,6 +561,109 @@ export class NativeBslInterpreterElement extends HTMLElement {
       btn.style.background = active ? '#854d0e' : '#1e293b';
       btn.style.borderColor = active ? '#facc15' : '#334155';
       btn.style.color = active ? '#fef9c3' : '#cbd5e1';
+      btn.setAttribute('aria-pressed', active ? 'true' : 'false');
+    });
+  }
+
+  public setContrastMode(mode: BslContrastMode) {
+    if (!isValidBslContrastMode(mode)) return;
+    this.contrastMode = mode;
+    this.layoutState.contrastMode = mode;
+    this.applyContrastFilterToStage();
+    this.syncAccessibilityControlsUI();
+    this.saveLayout();
+  }
+
+  public cycleContrastMode() {
+    this.setContrastMode(getNextBslContrastMode(this.contrastMode));
+  }
+
+  public setFocusMode(mode: BslFocusMode) {
+    if (!isValidBslFocusMode(mode)) return;
+    this.focusMode = mode;
+    this.layoutState.focusMode = mode;
+    this.syncAccessibilityControlsUI();
+    this.saveLayout();
+  }
+
+  public cycleFocusMode() {
+    this.setFocusMode(getNextBslFocusMode(this.focusMode));
+  }
+
+  private applyContrastFilterToStage() {
+    const preset = BSL_CONTRAST_PRESETS[this.contrastMode] || BSL_CONTRAST_PRESETS.none;
+    const stage = this.queryAvatarElement<SVGGElement>('#bsl-viewport-stage');
+    if (stage) {
+      if (preset.stageFilter) {
+        stage.setAttribute('filter', preset.stageFilter);
+      } else {
+        stage.removeAttribute('filter');
+      }
+    }
+    const bodyLayer = this.queryAvatarElement<SVGGElement>('#bsl-layer-body');
+    if (bodyLayer) {
+      if (preset.bodyOpacity && preset.bodyOpacity !== '1') {
+        bodyLayer.setAttribute('opacity', preset.bodyOpacity);
+      } else {
+        bodyLayer.removeAttribute('opacity');
+      }
+    }
+    this.svgRig.setHandFilter(preset.handFilter);
+  }
+
+  private applyViewportTransformToStage(force = false) {
+    const nextTransform = buildBslViewportTransform(this.liveViewportCam);
+    if (!force && nextTransform === this.lastViewportTransformAttr) return;
+    const stage = this.queryAvatarElement<SVGGElement>('#bsl-viewport-stage');
+    if (!stage) return;
+    this.lastViewportTransformAttr = nextTransform;
+    if (nextTransform) {
+      stage.setAttribute('transform', nextTransform);
+    } else {
+      stage.removeAttribute('transform');
+    }
+  }
+
+  private syncAccessibilityControlsUI() {
+    const focusPreset = BSL_FOCUS_PRESETS[this.focusMode] || BSL_FOCUS_PRESETS.full;
+    const contrastPreset = BSL_CONTRAST_PRESETS[this.contrastMode] || BSL_CONTRAST_PRESETS.none;
+
+    const btnFocus = this.queryAvatarElement<HTMLButtonElement>('#bsl-btn-focus');
+    if (btnFocus) {
+      const zoomed = this.focusMode !== 'full';
+      btnFocus.textContent = `🔍 ${focusPreset.shortLabel}`;
+      btnFocus.title = `Focus Zoom: ${focusPreset.label} (click to cycle Full / Face / Hands)`;
+      btnFocus.style.background = zoomed ? '#0369a1' : '#1e293b';
+      btnFocus.style.borderColor = zoomed ? '#38bdf8' : '#334155';
+      btnFocus.style.color = zoomed ? '#ffffff' : '#cbd5e1';
+      btnFocus.setAttribute('aria-pressed', zoomed ? 'true' : 'false');
+    }
+
+    const btnContrast = this.queryAvatarElement<HTMLButtonElement>('#bsl-btn-contrast');
+    if (btnContrast) {
+      const filtered = this.contrastMode !== 'none';
+      btnContrast.textContent = `◐ ${contrastPreset.shortLabel}`;
+      btnContrast.title = `Optical Clarity: ${contrastPreset.label} — ${contrastPreset.description}`;
+      btnContrast.style.background = filtered ? '#065f46' : '#1e293b';
+      btnContrast.style.borderColor = filtered ? '#34d399' : '#334155';
+      btnContrast.style.color = filtered ? '#ecfdf5' : '#cbd5e1';
+      btnContrast.setAttribute('aria-pressed', filtered ? 'true' : 'false');
+    }
+
+    const deckRoot = this.queryAvatarElement<HTMLElement>('#bsl-interactive-deck') || this;
+    deckRoot.querySelectorAll<HTMLButtonElement>('.bsl-focus-btn').forEach((btn) => {
+      const active = btn.getAttribute('data-focus') === this.focusMode;
+      btn.style.background = active ? '#0369a1' : '#1e293b';
+      btn.style.borderColor = active ? '#38bdf8' : '#334155';
+      btn.style.color = active ? '#ffffff' : '#cbd5e1';
+      btn.setAttribute('aria-pressed', active ? 'true' : 'false');
+    });
+
+    deckRoot.querySelectorAll<HTMLButtonElement>('.bsl-contrast-btn').forEach((btn) => {
+      const active = btn.getAttribute('data-contrast') === this.contrastMode;
+      btn.style.background = active ? '#065f46' : '#1e293b';
+      btn.style.borderColor = active ? '#34d399' : '#334155';
+      btn.style.color = active ? '#ecfdf5' : '#cbd5e1';
       btn.setAttribute('aria-pressed', active ? 'true' : 'false');
     });
   }
@@ -768,8 +911,39 @@ export class NativeBslInterpreterElement extends HTMLElement {
         this.orbitPitchOffset = 0;
         this.orbitYawVel = 0;
         this.orbitPitchVel = 0;
+        if (this.focusMode !== 'full') {
+          this.setFocusMode('full');
+        }
       });
     }
+
+    // 1-Tap Focus Zoom (Full / Face NMF / Hands) & Optical Contrast Filter Controls
+    const btnFocus = this.querySelector<HTMLButtonElement>('#bsl-btn-focus');
+    btnFocus?.addEventListener('click', (e) => {
+      e.stopPropagation();
+      this.cycleFocusMode();
+    });
+    const btnContrast = this.querySelector<HTMLButtonElement>('#bsl-btn-contrast');
+    btnContrast?.addEventListener('click', (e) => {
+      e.stopPropagation();
+      this.cycleContrastMode();
+    });
+    this.querySelectorAll<HTMLButtonElement>('.bsl-focus-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const mode = btn.getAttribute('data-focus');
+        if (isValidBslFocusMode(mode)) {
+          this.setFocusMode(mode);
+        }
+      });
+    });
+    this.querySelectorAll<HTMLButtonElement>('.bsl-contrast-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const mode = btn.getAttribute('data-contrast');
+        if (isValidBslContrastMode(mode)) {
+          this.setContrastMode(mode);
+        }
+      });
+    });
 
     // Voice toggle
     const btnVoice = this.querySelector<HTMLButtonElement>('#bsl-btn-voice');
@@ -1487,6 +1661,11 @@ export class NativeBslInterpreterElement extends HTMLElement {
         this.orbitPitchOffset = 0;
         this.orbitPitchVel = 0;
       }
+    }
+
+    // Smooth zero-allocation affine focus zoom interpolation (Full / Face NMF / Hands)
+    if (stepBslViewportCamera(this.liveViewportCam, this.focusMode, dt)) {
+      this.applyViewportTransformToStage(false);
     }
 
     // Advance timeline interpolation using unified performance.now() timebase

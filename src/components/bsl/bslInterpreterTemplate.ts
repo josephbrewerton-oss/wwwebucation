@@ -164,22 +164,39 @@ export function buildBslInterpreterShellHtml(voiceEnabled: boolean, grammarMode:
                   <filter id="bsl-hand-depth-shadow" x="-18%" y="-18%" width="136%" height="136%">
                     <feDropShadow dx="0" dy="1.8" stdDeviation="2.1" flood-color="#020617" flood-opacity="0.48" />
                   </filter>
+                  <!-- Shared Pure-SVG Optical Contrast & Accessibility Filters (DeafBlind / Low-Vision / Colour-Blind) -->
+                  <filter id="bsl-fx-high-contrast" color-interpolation-filters="sRGB">
+                    <feColorMatrix type="matrix" values="1.45 0 0 0 -0.18  0 1.45 0 0 -0.18  0 0 1.45 0 -0.18  0 0 0 1 0" />
+                  </filter>
+                  <filter id="bsl-fx-deuteranopia" color-interpolation-filters="sRGB">
+                    <feColorMatrix type="matrix" values="0.625 0.375 0 0 0  0.70 0.30 0 0 0  0 0.30 0.70 0 0  0 0 0 1 0" />
+                  </filter>
+                  <filter id="bsl-fx-invert" color-interpolation-filters="sRGB">
+                    <feColorMatrix type="matrix" values="-1 0 0 0 1  0 -1 0 0 1  0 0 -1 0 1  0 0 0 1 0" />
+                  </filter>
+                  <filter id="bsl-fx-hand-glow" x="-26%" y="-26%" width="152%" height="152%" color-interpolation-filters="sRGB">
+                    <feDropShadow dx="0" dy="0" stdDeviation="2.4" flood-color="#38bdf8" flood-opacity="0.95" />
+                    <feDropShadow dx="0" dy="0" stdDeviation="0.9" flood-color="#f8fafc" flood-opacity="0.9" />
+                  </filter>
                 </defs>
 
-                <!-- 1. Background Spatial Loci Register Grid -->
-                <g id="bsl-layer-loci" opacity="0.25"></g>
+                <!-- Unified Pure-SVG Affine Focus Zoom & Optical Filter Viewport Stage -->
+                <g id="bsl-viewport-stage">
+                  <!-- 1. Background Spatial Loci Register Grid -->
+                  <g id="bsl-layer-loci" opacity="0.25"></g>
 
-                <!-- 2. Torso, Shoulders & Neck -->
-                <g id="bsl-layer-body"></g>
+                  <!-- 2. Torso, Shoulders & Neck -->
+                  <g id="bsl-layer-body"></g>
 
-                <!-- 3. Head & Facial NMF Rig (Eyebrows, Eyes, Mouth morphemes) -->
-                <g id="bsl-layer-head"></g>
+                  <!-- 3. Head & Facial NMF Rig (Eyebrows, Eyes, Mouth morphemes) -->
+                  <g id="bsl-layer-head"></g>
 
-                <!-- 4. Non-Dominant Base Hand (Left) -->
-                <g id="bsl-layer-base-hand"></g>
+                  <!-- 4. Non-Dominant Base Hand (Left) -->
+                  <g id="bsl-layer-base-hand"></g>
 
-                <!-- 5. Dominant Hand (Right) -->
-                <g id="bsl-layer-dominant-hand"></g>
+                  <!-- 5. Dominant Hand (Right) -->
+                  <g id="bsl-layer-dominant-hand"></g>
+                </g>
               </svg>
 
               <!-- Makaton High-Contrast Pictographic Concept Symbol Card (Active Exclusively in Makaton Mode) -->
@@ -189,8 +206,8 @@ export function buildBslInterpreterShellHtml(voiceEnabled: boolean, grammarMode:
               </div>
             </div>
 
-            <!-- Dedicated Non-Overlapping Gloss & NMF Caption Bar (keeps face & eyebrows 100% clear) -->
-            <div id="bsl-telemetry-strip" style="flex-shrink:0; background:#090d16; border-top:1px solid #1e293b; padding:4px 7px; display:flex; flex-direction:column; gap:2px; pointer-events:none;">
+            <!-- Dedicated Non-Overlapping Gloss, NMF & Accessibility Strip (keeps face & eyebrows 100% clear) -->
+            <div id="bsl-telemetry-strip" style="flex-shrink:0; background:#090d16; border-top:1px solid #1e293b; padding:4px 7px; display:flex; flex-direction:column; gap:2px;">
               <div style="display:flex; align-items:center; justify-content:space-between; gap:4px; min-width:0;">
                 <span id="bsl-hud-gloss" style="flex:1; min-width:0; background:${glossBg}; color:#ffffff; font-size:0.61rem; font-weight:800; padding:1px 5px; border-radius:3px; letter-spacing:0.35px; text-transform:uppercase; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">
                   ${isMakaton ? 'KEY WORD: READY' : isAsl ? 'ASL GLOSS: READY' : 'GLOSS: READY'}
@@ -209,6 +226,14 @@ export function buildBslInterpreterShellHtml(voiceEnabled: boolean, grammarMode:
                 <span id="bsl-hud-regional" style="display:none; flex-shrink:0; background:rgba(180,83,9,0.28); border:1px solid rgba(251,191,36,0.55); color:#fde68a; font-size:0.52rem; font-weight:800; padding:0px 4px; border-radius:3px; white-space:nowrap;" title="UK BSL varies across regions (e.g. London, Scotland, Manchester, Northern England). Check local sign preference with your Deaf tutor.">
                   UK Regional Variant
                 </span>
+                <div style="display:flex; align-items:center; gap:3px; flex-shrink:0;">
+                  <button type="button" id="bsl-btn-focus" style="pointer-events:auto; min-height:18px; background:#1e293b; border:1px solid #334155; color:#cbd5e1; border-radius:3px; font-size:0.53rem; font-weight:800; padding:0 4px; cursor:pointer; white-space:nowrap;" title="Cycle Avatar Focus Zoom (Full / Face NMF / Hands)" aria-label="Cycle avatar focus zoom">
+                    🔍 Full
+                  </button>
+                  <button type="button" id="bsl-btn-contrast" style="pointer-events:auto; min-height:18px; background:#1e293b; border:1px solid #334155; color:#cbd5e1; border-radius:3px; font-size:0.53rem; font-weight:800; padding:0 4px; cursor:pointer; white-space:nowrap;" title="Cycle Optical Contrast Filter (Standard / High Contrast / Hand Glow / Colour-Blind Safe / Invert)" aria-label="Cycle optical contrast filter">
+                    ◐ Std
+                  </button>
+                </div>
               </div>
             </div>
 
@@ -251,6 +276,24 @@ export function buildBslInterpreterShellHtml(voiceEnabled: boolean, grammarMode:
                   <button type="button" class="bsl-corner-btn" data-corner="top-right" title="Dock Top-Right" aria-label="Dock Top-Right" style="min-width:22px; min-height:22px; padding:0 4px; border:1px solid #334155; border-radius:4px; cursor:pointer; background:#1e293b; color:#e2e8f0; font-size:0.6rem; font-weight:700;">↗</button>
                   <button type="button" class="bsl-corner-btn" data-corner="bottom-left" title="Dock Bottom-Left" aria-label="Dock Bottom-Left" style="min-width:22px; min-height:22px; padding:0 4px; border:1px solid #334155; border-radius:4px; cursor:pointer; background:#1e293b; color:#e2e8f0; font-size:0.6rem; font-weight:700;">↙</button>
                   <button type="button" class="bsl-corner-btn" data-corner="bottom-right" title="Dock Bottom-Right" aria-label="Dock Bottom-Right" style="min-width:22px; min-height:22px; padding:0 4px; border:1px solid #38bdf8; border-radius:4px; cursor:pointer; background:#0369a1; color:#ffffff; font-size:0.6rem; font-weight:700;">↘</button>
+                </div>
+              </div>
+
+              <!-- Focus Zoom (Full / Face NMF / Hands) & Optical Contrast Accessibility Bar -->
+              <div style="display:flex; flex-direction:column; gap:4px; padding-top:4px; border-top:1px solid #1e293b;">
+                <div id="bsl-focus-group" role="group" aria-label="Avatar focus zoom presets" style="display:flex; align-items:center; gap:3px; flex-wrap:wrap;">
+                  <span style="font-size:0.6rem; color:#94a3b8; font-weight:700;">Focus:</span>
+                  <button type="button" class="bsl-focus-btn" data-focus="full" aria-pressed="true" title="Full Signing Space" style="min-height:21px; padding:0 5px; border:1px solid #38bdf8; border-radius:4px; cursor:pointer; background:#0369a1; color:#ffffff; font-size:0.57rem; font-weight:800;">Full</button>
+                  <button type="button" class="bsl-focus-btn" data-focus="face" aria-pressed="false" title="Face & Facial NMF Close-Up" style="min-height:21px; padding:0 5px; border:1px solid #334155; border-radius:4px; cursor:pointer; background:#1e293b; color:#cbd5e1; font-size:0.57rem; font-weight:800;">Face / NMF</button>
+                  <button type="button" class="bsl-focus-btn" data-focus="hands" aria-pressed="false" title="Hands & Fingerspelling Focus" style="min-height:21px; padding:0 5px; border:1px solid #334155; border-radius:4px; cursor:pointer; background:#1e293b; color:#cbd5e1; font-size:0.57rem; font-weight:800;">Hands</button>
+                </div>
+                <div id="bsl-contrast-group" role="group" aria-label="Optical contrast accessibility filters" style="display:flex; align-items:center; gap:3px; flex-wrap:wrap;">
+                  <span style="font-size:0.6rem; color:#94a3b8; font-weight:700;">Clarity:</span>
+                  <button type="button" class="bsl-contrast-btn" data-contrast="none" aria-pressed="true" title="Standard stage lighting" style="min-height:21px; padding:0 5px; border:1px solid #38bdf8; border-radius:4px; cursor:pointer; background:#0369a1; color:#ffffff; font-size:0.56rem; font-weight:800;">Std</button>
+                  <button type="button" class="bsl-contrast-btn" data-contrast="high-contrast" aria-pressed="false" title="High-contrast luminance boost" style="min-height:21px; padding:0 5px; border:1px solid #334155; border-radius:4px; cursor:pointer; background:#1e293b; color:#cbd5e1; font-size:0.56rem; font-weight:800;">Hi-Con</button>
+                  <button type="button" class="bsl-contrast-btn" data-contrast="hand-glow" aria-pressed="false" title="Hand edge halo with dimmed torso (DeafBlind / Usher)" style="min-height:21px; padding:0 5px; border:1px solid #334155; border-radius:4px; cursor:pointer; background:#1e293b; color:#cbd5e1; font-size:0.56rem; font-weight:800;">Hands+</button>
+                  <button type="button" class="bsl-contrast-btn" data-contrast="deuteranopia" aria-pressed="false" title="Colour-blind safe palette" style="min-height:21px; padding:0 5px; border:1px solid #334155; border-radius:4px; cursor:pointer; background:#1e293b; color:#cbd5e1; font-size:0.56rem; font-weight:800;">CB-Safe</button>
+                  <button type="button" class="bsl-contrast-btn" data-contrast="invert" aria-pressed="false" title="Inverted high-visibility contrast" style="min-height:21px; padding:0 5px; border:1px solid #334155; border-radius:4px; cursor:pointer; background:#1e293b; color:#cbd5e1; font-size:0.56rem; font-weight:800;">Invert</button>
                 </div>
               </div>
 

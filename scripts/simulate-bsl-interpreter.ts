@@ -2219,6 +2219,153 @@ async function runAsyncSuitesAndFinish() {
     `BSL 3D arm IK module remains 100% decoupled from Lumina Player (zero cross-imports)`
   );
 
+  // ---------------------------------------------------------
+  // Test 30: Pure-SVG Optical Contrast Filters & Smooth Focus Zoom Invariants
+  // ---------------------------------------------------------
+  console.log('\n30. Testing Pure-SVG Optical Contrast Filters & Smooth Focus Zoom:');
+  const {
+    BSL_CONTRAST_ORDER,
+    BSL_CONTRAST_PRESETS,
+    BSL_FOCUS_ORDER,
+    BSL_FOCUS_PRESETS,
+    BSL_STAGE_CENTER_X,
+    BSL_STAGE_CENTER_Y,
+    buildBslViewportTransform,
+    getNextBslContrastMode,
+    getNextBslFocusMode,
+    stepBslViewportCamera,
+  } = await import('../src/components/bsl/bslViewportAccessibility');
+  const { buildBslInterpreterShellHtml } = await import('../src/components/bsl/bslInterpreterTemplate');
+
+  const shellHtml = buildBslInterpreterShellHtml(true, 'bsl-natural');
+  // 30a. All referenced <filter> IDs exist in #bsl-avatar-svg <defs> and #bsl-viewport-stage wraps all 5 layers
+  const requiredFilterIds = ['bsl-fx-high-contrast', 'bsl-fx-deuteranopia', 'bsl-fx-invert', 'bsl-fx-hand-glow'];
+  for (const fid of requiredFilterIds) {
+    assert(
+      shellHtml.includes(`id="${fid}"`),
+      `Pure-SVG optical filter '#${fid}' is embedded in #bsl-avatar-svg <defs> (PiP-safe)`
+    );
+  }
+  assert(
+    shellHtml.includes('id="bsl-viewport-stage"') &&
+      shellHtml.includes('id="bsl-btn-focus"') &&
+      shellHtml.includes('id="bsl-btn-contrast"'),
+    `BSL shell embeds #bsl-viewport-stage wrapper and 1-tap Focus/Contrast controls in telemetry strip`
+  );
+
+  // 30b. Contrast preset cycle covers all 5 presets and wraps cleanly
+  let curContrast = BSL_CONTRAST_ORDER[0];
+  const seenContrasts = new Set<string>([curContrast]);
+  for (let i = 0; i < BSL_CONTRAST_ORDER.length; i++) {
+    curContrast = getNextBslContrastMode(curContrast);
+    seenContrasts.add(curContrast);
+  }
+  assert(
+    seenContrasts.size === 5 && curContrast === 'none' && BSL_CONTRAST_PRESETS['hand-glow'].handFilter === 'url(#bsl-fx-hand-glow)',
+    `All 5 optical contrast modes cycle cleanly and hand-glow targets #bsl-fx-hand-glow`
+  );
+
+  // 30c. Focus zoom cycle & smooth damped convergence with zero idle attribute writes
+  let curFocus = BSL_FOCUS_ORDER[0];
+  const seenFocus = new Set<string>([curFocus]);
+  for (let i = 0; i < BSL_FOCUS_ORDER.length; i++) {
+    curFocus = getNextBslFocusMode(curFocus);
+    seenFocus.add(curFocus);
+  }
+  assert(
+    seenFocus.size === 3 && curFocus === 'full',
+    `All 3 focus presets (full / face / hands) cycle cleanly`
+  );
+
+  const camState = { zoom: 1, cx: BSL_STAGE_CENTER_X, cy: BSL_STAGE_CENTER_Y };
+  assert(buildBslViewportTransform(camState) === '', `Resting 'full' focus emits empty transform (zero overhead)`);
+
+  let faceSteps = 0;
+  while (stepBslViewportCamera(camState, 'face', 16.6) && faceSteps < 120) {
+    faceSteps++;
+  }
+  const faceTransform = buildBslViewportTransform(camState);
+  assert(
+    faceSteps > 5 &&
+      faceSteps < 80 &&
+      camState.zoom === BSL_FOCUS_PRESETS.face.zoom &&
+      camState.cy === BSL_FOCUS_PRESETS.face.cy &&
+      !stepBslViewportCamera(camState, 'face', 16.6) &&
+      faceTransform.startsWith(`translate(${BSL_STAGE_CENTER_X} ${BSL_STAGE_CENTER_Y}) scale(1.900)`),
+    `Face/NMF focus zoom converges smoothly in ${faceSteps} frames, stops idle writes, and formats affine matrix (${faceTransform})`
+  );
+
+  let handsSteps = 0;
+  while (stepBslViewportCamera(camState, 'hands', 16.6) && handsSteps < 120) {
+    handsSteps++;
+  }
+  const handsTransform = buildBslViewportTransform(camState);
+  assert(
+    handsSteps > 5 &&
+      handsSteps < 80 &&
+      camState.zoom === BSL_FOCUS_PRESETS.hands.zoom &&
+      camState.cy === BSL_FOCUS_PRESETS.hands.cy &&
+      handsTransform.includes('scale(1.550)'),
+    `Hands focus zoom converges smoothly in ${handsSteps} frames to signing-space center (${handsTransform})`
+  );
+
+  let resetSteps = 0;
+  while (stepBslViewportCamera(camState, 'full', 16.6) && resetSteps < 120) {
+    resetSteps++;
+  }
+  assert(
+    resetSteps > 5 && buildBslViewportTransform(camState) === '',
+    `Returning to 'full' focus smoothly restores clean empty transform in ${resetSteps} frames`
+  );
+
+  // 30d. Retained rig respects setHandFilter across mount and keeps hands inside #bsl-viewport-stage on Z-order swaps
+  const stageTestSvg = nmfSvg; // reuse mock SVG with querySelector & children
+  const stageGroupMock = stageTestSvg.ownerDocument.createElementNS('http://www.w3.org/2000/svg', 'g');
+  stageGroupMock.setAttribute('id', 'bsl-viewport-stage');
+  for (const id of ['bsl-layer-loci', 'bsl-layer-body', 'bsl-layer-head', 'bsl-layer-base-hand', 'bsl-layer-dominant-hand']) {
+    const g = stageTestSvg.ownerDocument.createElementNS('http://www.w3.org/2000/svg', 'g');
+    g.setAttribute('id', id);
+    stageGroupMock.appendChild(g);
+  }
+  const wrappedSvg = stageTestSvg.ownerDocument.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  wrappedSvg.appendChild(stageGroupMock);
+  const accessRig = new BslRetainedSvgRig();
+  accessRig.setHandFilter('url(#bsl-fx-hand-glow)');
+  accessRig.renderFrame(wrappedSvg as unknown as SVGSVGElement, {
+    ...baseParams,
+    wrist: { x: 20, y: 10, z: -60 },
+    knuckle: { x: 20, y: 0, z: -60 },
+    tip: { x: 20, y: -15, z: -60 },
+    baseMode: 'mirror',
+    nmf: { eyebrows: 'neutral', mouth: 'closed', headTilt: 'neutral' },
+    facialMorph: buildFacialMorphStateFromNmf({ eyebrows: 'neutral', mouth: 'closed' }, 0.5, false),
+  });
+  accessRig.renderFrame(wrappedSvg as unknown as SVGSVGElement, {
+    ...baseParams,
+    wrist: { x: 20, y: 10, z: 90 },
+    knuckle: { x: 20, y: 0, z: 90 },
+    tip: { x: 20, y: -15, z: 90 },
+    baseMode: 'vowel-board',
+    nmf: { eyebrows: 'neutral', mouth: 'closed', headTilt: 'neutral' },
+    facialMorph: buildFacialMorphStateFromNmf({ eyebrows: 'neutral', mouth: 'closed' }, 0.5, false),
+  });
+  const domHandWrapped = wrappedSvg.querySelector('#bsl-layer-dominant-hand');
+  const baseHandWrapped = wrappedSvg.querySelector('#bsl-layer-base-hand');
+  assert(
+    domHandWrapped?.getAttribute('filter') === 'url(#bsl-fx-hand-glow)' &&
+      baseHandWrapped?.getAttribute('filter') === 'url(#bsl-fx-hand-glow)' &&
+      stageGroupMock.children.includes(domHandWrapped as any) &&
+      stageGroupMock.children.includes(baseHandWrapped as any),
+    `BslRetainedSvgRig preserves #bsl-fx-hand-glow across mount and keeps hands inside #bsl-viewport-stage after Z-order swaps`
+  );
+
+  // 30e. Architectural decoupling check: bslViewportAccessibility.ts has zero Lumina Player/SWF imports
+  const accessSource = fs.readFileSync('src/components/bsl/bslViewportAccessibility.ts', 'utf-8');
+  assert(
+    !accessSource.includes('static/player') && !accessSource.includes('ast-engine') && !accessSource.includes('swf'),
+    `bslViewportAccessibility.ts remains 100% decoupled from Lumina Player & SWF runtimes`
+  );
+
   console.log(`\n==================================================`);
   console.log(`Results: ${passedTests} passed, ${failedTests} failed.`);
   console.log(`==================================================\n`);

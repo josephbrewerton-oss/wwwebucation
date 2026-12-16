@@ -209,11 +209,13 @@ export class BslRetainedSvgRig {
   };
 
   // Layer roots
+  private stageGroup: Element | null = null;
   private lociLayer: SVGGElement | null = null;
   private bodyLayer: SVGGElement | null = null;
   private headLayer: SVGGElement | null = null;
   private baseHandLayer: SVGGElement | null = null;
   private domHandLayer: SVGGElement | null = null;
+  private handFilterUrl = 'url(#bsl-hand-depth-shadow)';
 
   // Retained node pools
   private lociCircles: SVGCircleElement[] = [];
@@ -284,6 +286,16 @@ export class BslRetainedSvgRig {
     return Boolean(svg && this.svg === svg);
   }
 
+  public setHandFilter(filterUrl: string): void {
+    this.handFilterUrl = filterUrl || 'url(#bsl-hand-depth-shadow)';
+    if (this.baseHandLayer) {
+      this.setAttr(this.baseHandLayer, 'filter', this.handFilterUrl);
+    }
+    if (this.domHandLayer) {
+      this.setAttr(this.domHandLayer, 'filter', this.handFilterUrl);
+    }
+  }
+
   private createEl<K extends keyof SVGElementTagNameMap>(
     doc: Document,
     tag: K,
@@ -319,7 +331,7 @@ export class BslRetainedSvgRig {
 
   private createHandPool(doc: Document, root: SVGGElement): RetainedHandPool {
     this.clearGroup(root);
-    this.setAttr(root, 'filter', 'url(#bsl-hand-depth-shadow)');
+    this.setAttr(root, 'filter', this.handFilterUrl);
 
     const forearm = this.createEl(doc, 'path', {
       fill: 'url(#bsl-skin-base)',
@@ -441,6 +453,7 @@ export class BslRetainedSvgRig {
     this.lastHeadKey = '';
     this.dominantInFront = true;
 
+    this.stageGroup = svg.querySelector<SVGGElement>('#bsl-viewport-stage') || svg;
     this.lociLayer = svg.querySelector<SVGGElement>('#bsl-layer-loci');
     this.bodyLayer = svg.querySelector<SVGGElement>('#bsl-layer-body');
     this.headLayer = svg.querySelector<SVGGElement>('#bsl-layer-head');
@@ -669,12 +682,13 @@ export class BslRetainedSvgRig {
     // Dynamic Z-ordering between base hand and dominant hand (smaller depth = closer to viewer)
     const shouldDomBeInFront = domDepth <= baseRes.depth + 2.5;
     if (shouldDomBeInFront !== this.dominantInFront && this.baseHandLayer && this.domHandLayer && this.svg) {
+      const parent = this.stageGroup || this.domHandLayer.parentNode || this.svg;
       this.dominantInFront = shouldDomBeInFront;
       this.stats.zOrderSwaps++;
       if (shouldDomBeInFront) {
-        this.svg.appendChild(this.domHandLayer);
+        parent.appendChild(this.domHandLayer);
       } else {
-        this.svg.appendChild(this.baseHandLayer);
+        parent.appendChild(this.baseHandLayer);
       }
     }
 
