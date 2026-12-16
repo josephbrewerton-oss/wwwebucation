@@ -1420,30 +1420,40 @@
             align: this._align,
           });
         } else if (shouldWrap && doc) {
-          if (SWF_SHARED && typeof SWF_SHARED.hasRtlChars === 'function' && SWF_SHARED.hasRtlChars(shown)) {
+          const sharedTxt = (typeof globalThis !== 'undefined' && globalThis.ASTTextBoxHelper) ||
+            (typeof window !== 'undefined' && window.ASTTextBoxHelper) || null;
+          const isRtl = sharedTxt && typeof sharedTxt.hasRtlChars === 'function'
+            ? sharedTxt.hasRtlChars(shown)
+            : Boolean(SWF_SHARED && typeof SWF_SHARED.hasRtlChars === 'function' && SWF_SHARED.hasRtlChars(shown));
+          if (isRtl) {
             this._textEl.setAttribute('direction', 'rtl');
             this._textEl.setAttribute('unicode-bidi', 'plaintext');
           } else {
             this._textEl.removeAttribute('direction');
             this._textEl.removeAttribute('unicode-bidi');
           }
-          const rawParas = shown.split(/\r\n|\r|\n/);
-          const lines = [];
-          for (let p = 0; p < rawParas.length; p++) {
-            const words = rawParas[p].split(/\s+/);
-            let cur = '';
-            for (let w = 0; w < words.length; w++) {
-              const word = words[w];
-              if (!cur) {
-                cur = word;
-              } else if (cur.length + 1 + word.length <= maxCharsPerLine) {
-                cur += ' ' + word;
-              } else {
-                lines.push(cur);
-                cur = word;
+          let lines;
+          if (sharedTxt && typeof sharedTxt.wrapTextLines === 'function') {
+            lines = sharedTxt.wrapTextLines(shown, maxCharsPerLine);
+          } else {
+            const rawParas = shown.split(/\r\n|\r|\n/);
+            lines = [];
+            for (let p = 0; p < rawParas.length; p++) {
+              const words = rawParas[p].split(/\s+/);
+              let cur = '';
+              for (let w = 0; w < words.length; w++) {
+                const word = words[w];
+                if (!cur) {
+                  cur = word;
+                } else if (cur.length + 1 + word.length <= maxCharsPerLine) {
+                  cur += ' ' + word;
+                } else {
+                  lines.push(cur);
+                  cur = word;
+                }
               }
+              lines.push(cur);
             }
-            lines.push(cur);
           }
           const firstY = by + Math.min(bh - 2, Math.max(this._fontSize * 0.92, lineH * 0.85));
           this._textEl.setAttribute('y', fmtN(firstY));
@@ -1455,7 +1465,12 @@
             this._textEl.appendChild(tsp);
           }
         } else {
-          if (SWF_SHARED && typeof SWF_SHARED.hasRtlChars === 'function' && SWF_SHARED.hasRtlChars(shown)) {
+          const sharedTxt = (typeof globalThis !== 'undefined' && globalThis.ASTTextBoxHelper) ||
+            (typeof window !== 'undefined' && window.ASTTextBoxHelper) || null;
+          const isRtl = sharedTxt && typeof sharedTxt.hasRtlChars === 'function'
+            ? sharedTxt.hasRtlChars(shown)
+            : Boolean(SWF_SHARED && typeof SWF_SHARED.hasRtlChars === 'function' && SWF_SHARED.hasRtlChars(shown));
+          if (isRtl) {
             this._textEl.setAttribute('direction', 'rtl');
             this._textEl.setAttribute('unicode-bidi', 'plaintext');
           } else {

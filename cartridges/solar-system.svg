@@ -176,6 +176,8 @@
   <!-- Cosmic Background -->
   <rect x="0" y="0" width="800" height="480" fill="url(#space-bg-grad)" />
 
+  <!-- Optical Spectral Filter Layer (color-fx skill) -->
+  <g id="solar-optics-layer">
   <!-- Independent 3-Frame Twinkling Starfield MovieClip (:clip-timeline mode="visibility") -->
   <g id="starfield-twinkle" aria-hidden="true" pointer-events="none">
     <g id="stars-f0" opacity="0.72">
@@ -323,6 +325,7 @@
     <line x1="0" y1="16" x2="0" y2="26" stroke="#38bdf8" stroke-width="1.5" />
   </g>
   </g>
+  </g>
 
   <!-- Zero-GC Pooled Deep-Space Probes & Solar Capture Sparks (:entity-pool) -->
   <g id="probe-layer" aria-hidden="true" pointer-events="none"></g>
@@ -364,6 +367,13 @@
   <g id="probe-telemetry-pill" transform="translate(18, 56)" display="none" pointer-events="none">
     <rect width="236" height="22" rx="6" fill="#0f172a" fill-opacity="0.88" stroke="#f59e0b" stroke-width="1" />
     <text id="probe-telemetry-text" x="10" y="15" fill="#fef08a" font-size="9.5" font-weight="800">🛰️ Solar Scans: 0 • Comet Flybys: 0</text>
+  </g>
+
+  <!-- Spectral Telescope Filter Chip (color-fx skill, Key V) -->
+  <g id="btn-fx-cycle" transform="translate(362, 56)" style="cursor: pointer;" role="button" tabindex="0" aria-label="Cycle telescope spectral filter (Key V)"
+     data-pedagogical="spectral-optics" data-pedagogical-title="Multi-Wavelength Space Telescope" data-pedagogical-eq="Optical • Infrared • Ultraviolet • High Contrast" data-pedagogical-desc="Switches the pure-SVG telescope filter between visible light, thermal infrared, ultraviolet corona, and high-contrast viewing.">
+    <rect width="130" height="22" rx="6" fill="#0f172a" fill-opacity="0.9" stroke="#38bdf8" stroke-width="1" />
+    <text id="fx-mode-label" x="65" y="15" fill="#e0f2fe" font-size="9.5" font-weight="800" text-anchor="middle">🔭 Optical</text>
   </g>
 
   <!-- Bottom Cosmic Planetary Quick-Select Ribbon (Guaranteed 1-Tap Access for Touch & Smartboard) -->

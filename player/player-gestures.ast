@@ -20,7 +20,7 @@
   ;; 2. Supported Declarative Gesture Primitives (Extracted from ASTDirectGestureSubsystem)
   ;; Zero-JS declarative actions handled natively by site-gestures.js so Nano can reason in pure AST.
   (:primitives
-    (:primitive :type "clickable"   :actions ("call" "step-slide" "goto-slide" "seek" "remediate" "reset-drop-zones" "viewport-zoom" "viewport-pan" "viewport-focus" "viewport-reset" "snapshot-save" "snapshot-undo" "snapshot-redo" "snapshot-clear" "timeline-play" "timeline-stop" "timeline-toggle" "timeline-goto" "timeline-next" "timeline-prev" "navigate" "load-cartridge" "toggle-bsl" "toggle-sound" "open-tutor" "set-render-mode" "site-directive" "set-var" "toggle-var" "step-var" "speak-var" "fallback-var" "speak-attr" "tone" "speak") :attrs ("target" "when" "fn" "arg" "hit-target" "touch-pad" "drag-threshold" "from-attr" "hover-var" "press-var" "leave-val" "hover-tone" "on-val" "off-val" "hold-delay-ms" "repeat-ms" "hold-rate" "timeline" "frame" "frame-label" "play" "loop" "t" "rewind-to" "pieces" "zones" "count-var" "drop-var" "miss-var" "hover-zone-var" "zoom-var" "x-var" "y-var" "min-zoom" "max-zoom" "dx" "dy" "fx" "fy" "zoom" "width" "height" "cx" "cy" "undo-var" "redo-var" "vars"))
+    (:primitive :type "clickable"   :actions ("call" "step-slide" "goto-slide" "seek" "remediate" "reset-drop-zones" "viewport-zoom" "viewport-pan" "viewport-focus" "viewport-reset" "snapshot-save" "snapshot-undo" "snapshot-redo" "snapshot-clear" "fx-set" "fx-cycle" "fx-clear" "text-focus" "text-blur" "text-clear" "text-append" "text-backspace" "timeline-play" "timeline-stop" "timeline-toggle" "timeline-goto" "timeline-next" "timeline-prev" "navigate" "load-cartridge" "toggle-bsl" "toggle-sound" "open-tutor" "set-render-mode" "site-directive" "set-var" "toggle-var" "step-var" "speak-var" "fallback-var" "speak-attr" "tone" "speak") :attrs ("target" "when" "fn" "arg" "hit-target" "touch-pad" "drag-threshold" "from-attr" "hover-var" "press-var" "leave-val" "hover-tone" "on-val" "off-val" "hold-delay-ms" "repeat-ms" "hold-rate" "timeline" "frame" "frame-label" "play" "loop" "t" "rewind-to" "pieces" "zones" "count-var" "drop-var" "miss-var" "hover-zone-var" "zoom-var" "x-var" "y-var" "min-zoom" "max-zoom" "dx" "dy" "fx" "fy" "zoom" "width" "height" "cx" "cy" "undo-var" "redo-var" "vars" "fx-var" "fx-target" "presets" "text-var" "focus-var" "max-chars" "upper" "restrict"))
     (:primitive :type "holdable"    :actions ("hold-var" "step-var" "timeline-play" "timeline-stop" "timeline-toggle" "timeline-goto" "timeline-next" "timeline-prev" "spawn" "grid-step") :hold-delay-ms 160 :attrs ("target" "when" "latch" "hover-var" "press-var" "hit-target" "touch-pad" "label" "state-button" "hold-delay-ms" "repeat-ms" "rate" "hold-rate" "timeline" "frame" "frame-label" "play" "loop"))
     (:primitive :type "hoverable"   :attrs ("target" "when" "var" "hover-var" "press-var" "from-attr" "val" "leave-val" "hover-tone" "tone"))
     (:primitive :type "contextmenu" :attrs ("target" "when" "action" "set-var" "toggle-var" "step-var" "from-attr" "tone"))
@@ -29,7 +29,7 @@
     (:primitive :type "aimable"     :attrs ("target" "when" "cx" "cy" "angle-var" "dist-var" "angle-offset" "min" "max" "target-min" "target-max" "in-zone-var" "sweep-var" "sweep-rate" "stage-aim" "track-hover" "no-transform" "touch-pad" "label"))
     (:primitive :type "drop-zone"   :attrs ("target" "when" "zones" "snap" "snap-radius" "bring-to-front" "lock-on-drop" "match-attr" "return-on-miss" "hover-zone-var" "drop-var" "drop-val" "zone-attr" "count-var" "miss-var" "miss-delta" "drop-tone" "miss-tone" "touch-pad" "drag-threshold" "cancel-rollback" "label" "announce"))
     (:primitive :type "trackball"   :attrs ("target" "when" "yaw-var" "pitch-var" "pitch-min" "pitch-max") :default-pitch-min -65 :default-pitch-max 65)
-    (:primitive :type "key"         :attrs ("code" "key" "when" "action" "fn" "arg" "delta" "count" "var" "timeline" "frame" "frame-label" "play" "loop" "t" "rewind-to" "route" "preset" "prompt" "set-var" "toggle-var" "step-var" "hold-var" "clear-var" "reset-var" "reset-val" "rate" "hold-rate" "hold-delay-ms" "repeat-ms" "tone" "speak" "speak-var" "dx" "dy" "fx" "fy" "zoom" "zoom-var" "x-var" "y-var" "undo-var" "redo-var" "vars"))
+    (:primitive :type "key"         :attrs ("code" "key" "when" "action" "fn" "arg" "delta" "count" "var" "timeline" "frame" "frame-label" "play" "loop" "t" "rewind-to" "route" "preset" "prompt" "set-var" "toggle-var" "step-var" "hold-var" "clear-var" "reset-var" "reset-val" "rate" "hold-rate" "hold-delay-ms" "repeat-ms" "tone" "speak" "speak-var" "dx" "dy" "fx" "fy" "zoom" "zoom-var" "x-var" "y-var" "undo-var" "redo-var" "vars" "fx-var" "fx-target" "presets" "text-var" "focus-var" "max-chars" "upper" "restrict"))
     (:primitive :type "sequence"    :attrs ("id" "when" "from-target" "to-target" "from-attr" "from-var" "to-var" "progress-var" "timeout-ms" "cancel-on-miss" "allow-same" "action" "set-var" "toggle-var" "step-var" "val" "val-expr" "delta" "tone" "speak" "label"))
     (:primitive :type "chord"       :attrs ("id" "when" "code" "key" "keys" "mod" "hold-target" "target" "from-attr" "armed-var" "chord-assist-ms" "action" "set-var" "toggle-var" "step-var" "val" "val-expr" "delta" "tone" "speak" "label")))
 
@@ -911,6 +911,21 @@
           (:do (:action "snapshot-undo" :undo-var "{{undoVar}}" :redo-var "{{redoVar}}" :vars "{{vars}}")))
         (:chord :id "history-redo" :keys ("ctrl" "KeyY") :label "Redo step"
           (:do (:action "snapshot-redo" :undo-var "{{undoVar}}" :redo-var "{{redoVar}}" :vars "{{vars}}")))))
+
+    (:skill :id "color-fx" :target "#fx-stage" :fx-var "fxMode" :presets "none,fluorescence,high-contrast,grayscale,invert" :cycle-target "#btn-fx-cycle" :reset-target "#btn-fx-reset" :cycle-key "KeyV"
+      (:vars (:var :name "{{fxVar}}" :val "none"))
+      (:bindings (:target "{{target}}" :attr "fx" :expr "{{fxVar}}"))
+      (:gestures
+        (:clickable :target "{{cycleTarget}}" :action "fx-cycle" :fx-var "{{fxVar}}" :presets "{{presets}}" :tone "587.33" :hold false)
+        (:clickable :target "{{resetTarget}}" :action "fx-clear" :fx-var "{{fxVar}}" :tone "440" :hold false)
+        (:key :code "{{cycleKey}}" :action "fx-cycle" :fx-var "{{fxVar}}" :presets "{{presets}}" :tone "587.33" :hold false)))
+
+    (:skill :id "text-box" :target "#text-box" :text-target "#text-box-value" :clear-target "#btn-text-clear" :text-var "textInput" :focus-var "textFocused" :max-chars 64 :upper false
+      (:vars (:var :name "{{textVar}}" :val "") (:var :name "{{focusVar}}" :val 0 :min 0 :max 1))
+      (:bindings (:target "{{textTarget}}" :attr "wrapped-text" :expr "{{textVar}}"))
+      (:gestures
+        (:clickable :target "{{target}}" :action "text-focus" :text-var "{{textVar}}" :focus-var "{{focusVar}}" :max-chars "{{maxChars}}" :upper "{{upper}}" :tone "523.25" :hold false)
+        (:clickable :target "{{clearTarget}}" :action "text-clear" :text-var "{{textVar}}" :tone "392" :hold false)))
 
     ;; Domain-specific widget skills ("crossword-puzzle", "drag-match", "electronic-lab", "brick-builder")
     ;; are registered lazily on demand by static/player/ast-arcade-runtime.js via

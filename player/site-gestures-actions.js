@@ -461,7 +461,11 @@
     'viewport-zoom',
     'viewport-pan',
     'viewport-focus',
-    'viewport-reset'
+    'viewport-reset',
+    'fx-set',
+    'fx-cycle',
+    'fx-clear',
+    'text-blur'
   ]);
 
   /**
@@ -1052,6 +1056,50 @@
     return false;
   }
 
+  function _handleFxAction(g, matchedEl, attrVal) {
+    if (!this.engine || !this.engine.vars) return false;
+    const v = String(g.fxVar || g['fx-var'] || 'fxMode');
+    const fxH = global.ASTFilterHelper || (typeof window !== 'undefined' && window.ASTFilterHelper);
+    let next = 'none';
+    if (g.action === 'fx-set') next = String(g.val ?? attrVal ?? 'none').trim() || 'none';
+    else if (g.action === 'fx-cycle') {
+      next = fxH && fxH.cyclePreset ? fxH.cyclePreset(this.engine.vars[v], g.presets, g.delta) : 'none';
+    }
+    this._writeEngineVar(v, next);
+    const t = g.fxTarget || g['fx-target'];
+    if (t && this.stageSvg && fxH && fxH.applyNodeColorFx) {
+      const el = this.stageSvg.querySelector(String(t));
+      if (el) fxH.applyNodeColorFx(el, next);
+    }
+    return true;
+  }
+
+  function _handleTextBoxAction(g, matchedEl, attrVal, scene) {
+    const vars = this.engine && this.engine.vars;
+    if (!vars) return false;
+    const v = String(g.textVar || g['text-var'] || g.var || 'textInput');
+    const fv = String(g.focusVar || g['focus-var'] || 'textFocused');
+    const max = Math.max(1, Number(g.maxChars || g['max-chars']) || 64);
+    const up = g.upper === true || g.upper === 'true';
+    const a = g.action;
+    if (a === 'text-focus') {
+      this._activeTextBox = { varName: v, focusVar: fv, maxChars: max, upper: up, restrict: g.restrict ? String(g.restrict) : '', scene };
+      if (fv in vars) this._writeEngineVar(fv, 1);
+    } else if (a === 'text-blur') {
+      const k = (this._activeTextBox && this._activeTextBox.focusVar) || fv;
+      this._activeTextBox = null;
+      if (k in vars) this._writeEngineVar(k, 0);
+    } else if (a === 'text-clear') this._writeEngineVar(v, '');
+    else if (a === 'text-backspace') this._writeEngineVar(v, String(vars[v] || '').slice(0, -1));
+    else if (a === 'text-append') {
+      const cur = String(vars[v] || '');
+      let ch = String(g.val ?? attrVal ?? '');
+      if (up) ch = ch.toUpperCase();
+      if (ch && cur.length + ch.length <= max) this._writeEngineVar(v, cur + ch);
+    } else return false;
+    return true;
+  }
+
   // O(1) Core Declarative Action Jump Table (domain widgets & lazy plugins register via registerAction)
   const CORE_ACTION_HANDLERS = Object.assign(Object.create(null), {
     'step-slide': _handleSlideAction,
@@ -1064,6 +1112,14 @@
     'snapshot-undo': _handleSnapshotAction,
     'snapshot-redo': _handleSnapshotAction,
     'snapshot-clear': _handleSnapshotAction,
+    'fx-set': _handleFxAction,
+    'fx-cycle': _handleFxAction,
+    'fx-clear': _handleFxAction,
+    'text-focus': _handleTextBoxAction,
+    'text-blur': _handleTextBoxAction,
+    'text-clear': _handleTextBoxAction,
+    'text-append': _handleTextBoxAction,
+    'text-backspace': _handleTextBoxAction,
     'seek': function (g, matchedEl, attrVal) {
       const rawT = g.t !== undefined ? g.t : (g.val !== undefined ? g.val : attrVal);
       const targetT = Number(rawT);

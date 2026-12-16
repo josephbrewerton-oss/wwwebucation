@@ -198,7 +198,7 @@
     <!-- Bottom Etymology & Grammar Strip -->
     <rect x="18" y="526" width="924" height="60" rx="12" fill="#0f172a" stroke="#1e293b" stroke-width="1.5"/>
     <text id="cognate-line-txt" x="34" y="550" fill="#fbbf24" font-family="system-ui, sans-serif" font-size="12.5" font-weight="800">Latin Root: cantāre → English Cognates: chant, canticle, incantation</text>
-    <text id="grammar-rule-txt" x="34" y="572" fill="#cbd5e1" font-family="system-ui, sans-serif" font-size="12" font-weight="600">Spanish pro-drop: -o signals the subject clearly, so the pronoun is optional.</text>
+    <text id="grammar-rule-txt" x="34" y="568" fill="#cbd5e1" font-family="system-ui, sans-serif" font-size="12" font-weight="600" data-wrap-width="890" data-max-lines="2" data-line-height="15">Spanish pro-drop: -o signals the subject clearly, so the pronoun is optional.</text>
   </g>
 
   <!-- ==================== MODE 1: EVERYDAY PHRASES & LISTENING STUDIO ==================== -->
@@ -240,26 +240,26 @@
     <g id="phrase-cmp-0" cursor="pointer">
       <rect id="phrase-cmp-0-bg" x="18" y="390" width="300" height="118" rx="14" fill="#172554" stroke="#38bdf8" stroke-width="1.5"/>
       <text x="34" y="414" fill="#7dd3fc" font-family="system-ui, sans-serif" font-size="11" font-weight="800">🇪🇸 SPANISH (TAP TO HEAR)</text>
-      <text id="phrase-cmp-es-txt" x="34" y="446" fill="#ffffff" font-family="system-ui, sans-serif" font-size="13.5" font-weight="800">¡Buenos días! ¿Cómo estás?</text>
-      <text id="phrase-cmp-es-phon" x="34" y="476" fill="#cbd5e1" font-family="ui-monospace, monospace" font-size="10.5">BWEH-nohs DEE-ahs!</text>
+      <text id="phrase-cmp-es-txt" x="34" y="436" fill="#ffffff" font-family="system-ui, sans-serif" font-size="13.5" font-weight="800" data-wrap-width="268" data-max-lines="2" data-line-height="17">¡Buenos días! ¿Cómo estás?</text>
+      <text id="phrase-cmp-es-phon" x="34" y="476" fill="#cbd5e1" font-family="ui-monospace, monospace" font-size="10.5" data-wrap-width="268" data-max-lines="2" data-line-height="13">BWEH-nohs DEE-ahs!</text>
     </g>
     <g id="phrase-cmp-1" cursor="pointer">
       <rect id="phrase-cmp-1-bg" x="330" y="390" width="300" height="118" rx="14" fill="#0f172a" stroke="#334155" stroke-width="1.5"/>
       <text x="346" y="414" fill="#93c5fd" font-family="system-ui, sans-serif" font-size="11" font-weight="800">🇫🇷 FRENCH (TAP TO HEAR)</text>
-      <text id="phrase-cmp-fr-txt" x="346" y="446" fill="#ffffff" font-family="system-ui, sans-serif" font-size="13.5" font-weight="800">Bonjour ! Comment ça va ?</text>
-      <text id="phrase-cmp-fr-phon" x="346" y="476" fill="#cbd5e1" font-family="ui-monospace, monospace" font-size="10.5">bohn-ZHOOR! koh-mahn sah vah?</text>
+      <text id="phrase-cmp-fr-txt" x="346" y="436" fill="#ffffff" font-family="system-ui, sans-serif" font-size="13.5" font-weight="800" data-wrap-width="268" data-max-lines="2" data-line-height="17">Bonjour ! Comment ça va ?</text>
+      <text id="phrase-cmp-fr-phon" x="346" y="476" fill="#cbd5e1" font-family="ui-monospace, monospace" font-size="10.5" data-wrap-width="268" data-max-lines="2" data-line-height="13">bohn-ZHOOR! koh-mahn sah vah?</text>
     </g>
     <g id="phrase-cmp-2" cursor="pointer">
       <rect id="phrase-cmp-2-bg" x="642" y="390" width="300" height="118" rx="14" fill="#0f172a" stroke="#334155" stroke-width="1.5"/>
       <text x="658" y="414" fill="#d8b4fe" font-family="system-ui, sans-serif" font-size="11" font-weight="800">🏛️ LATIN (TAP TO HEAR)</text>
-      <text id="phrase-cmp-la-txt" x="658" y="446" fill="#ffffff" font-family="system-ui, sans-serif" font-size="13.5" font-weight="800">Salvē! Quōmodo valēs?</text>
-      <text id="phrase-cmp-la-phon" x="658" y="476" fill="#cbd5e1" font-family="ui-monospace, monospace" font-size="10.5">SAHL-way! KWOH-moh-doh WAH-lays?</text>
+      <text id="phrase-cmp-la-txt" x="658" y="436" fill="#ffffff" font-family="system-ui, sans-serif" font-size="13.5" font-weight="800" data-wrap-width="268" data-max-lines="2" data-line-height="17">Salvē! Quōmodo valēs?</text>
+      <text id="phrase-cmp-la-phon" x="658" y="476" fill="#cbd5e1" font-family="ui-monospace, monospace" font-size="10.5" data-wrap-width="268" data-max-lines="2" data-line-height="13">SAHL-way! KWOH-moh-doh WAH-lays?</text>
     </g>
 
     <!-- Grammar Insight Footer -->
     <rect x="18" y="522" width="924" height="64" rx="12" fill="#0f172a" stroke="#1e293b" stroke-width="1.5"/>
     <text x="34" y="544" fill="#fbbf24" font-family="system-ui, sans-serif" font-size="11.5" font-weight="800">LINGUISTIC &amp; GRAMMAR NOTE</text>
-    <text id="phrase-note-txt" x="34" y="568" fill="#e2e8f0" font-family="system-ui, sans-serif" font-size="12.5" font-weight="600">Spanish uses inverted punctuation (¡ ¿) at the start of questions and exclamations.</text>
+    <text id="phrase-note-txt" x="34" y="562" fill="#e2e8f0" font-family="system-ui, sans-serif" font-size="12.5" font-weight="600" data-wrap-width="890" data-max-lines="2" data-line-height="15">Spanish uses inverted punctuation (¡ ¿) at the start of questions and exclamations.</text>
   </g>
 
   <!-- ==================== MODE 2: LISTENING & RECOGNITION QUIZ ==================== -->
@@ -312,7 +312,7 @@
     <!-- Quiz Feedback & Next Button Bar -->
     <rect id="quiz-feedback-bg" x="18" y="518" width="756" height="68" rx="12" fill="#0f172a" stroke="#1e293b" stroke-width="1.5"/>
     <text id="quiz-feedback-title" x="36" y="544" fill="#94a3b8" font-family="system-ui, sans-serif" font-size="13" font-weight="800">READY TO LISTEN</text>
-    <text id="quiz-feedback-sub" x="36" y="568" fill="#cbd5e1" font-family="system-ui, sans-serif" font-size="12" font-weight="600">Press Play Audio and select option A, B, C, or D.</text>
+    <text id="quiz-feedback-sub" x="36" y="562" fill="#cbd5e1" font-family="system-ui, sans-serif" font-size="12" font-weight="600" data-wrap-width="720" data-max-lines="2" data-line-height="15">Press Play Audio and select option A, B, C, or D.</text>
 
     <g id="btn-quiz-next" cursor="pointer">
       <rect x="786" y="518" width="156" height="68" rx="12" fill="#0369a1" stroke="#38bdf8" stroke-width="1.5"/>
