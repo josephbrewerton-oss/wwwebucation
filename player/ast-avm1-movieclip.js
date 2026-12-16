@@ -1237,6 +1237,9 @@
             this._vm._playSwfSound(sounds[i].id, {
               loops: sounds[i].loops || 1,
               noMultiple: Boolean(sounds[i].noMult),
+              inPt: sounds[i].inPt,
+              outPt: sounds[i].outPt,
+              env: sounds[i].env,
             });
           }
         }

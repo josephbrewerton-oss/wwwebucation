@@ -1481,17 +1481,27 @@
           }
           src.connect(gain);
           gain.connect(dest);
+          if (Array.isArray(opts.env) && opts.env.length > 0 && S.scheduleSwfSoundEnvelope) {
+            S.scheduleSwfSoundEnvelope(ctx, gain, panner, (volume / 100) * 0.85, opts.env, ctx.currentTime || 0);
+          }
           const rec = { soundId, src, gain, panner };
           this._activeSoundNodes.add(rec);
           src.onended = () => {
             this._activeSoundNodes.delete(rec);
             fireCompleteOnce();
           };
-          const offset = Math.max(0, Number(opts.offsetSec) || 0);
+          const inSec = opts.inPt ? (opts.inPt / 44100) : 0;
+          const outSec = opts.outPt ? Math.min(audioBuf.duration, opts.outPt / 44100) : audioBuf.duration;
+          const offset = Math.max(0, Number(opts.offsetSec) || inSec);
+          const spanSec = Math.max(0.05, outSec - offset);
+          if (loops > 1) {
+            src.loopStart = offset;
+            src.loopEnd = outSec;
+          }
           const durSec = loops > 1 && loops < 100
-            ? Math.max(0.05, audioBuf.duration * loops - offset)
-            : Math.max(0.05, audioBuf.duration - offset);
-          if (loops > 1 && loops < 100) {
+            ? Math.max(0.05, spanSec * loops)
+            : spanSec;
+          if ((loops > 1 && loops < 100) || (opts.outPt && outSec < audioBuf.duration)) {
             src.start(0, offset, durSec);
           } else {
             src.start(0, offset);
@@ -1515,10 +1525,19 @@
       if (def.fmt === 2 && typeof ctx.decodeAudioData === 'function') {
         // Arm safety completion timer BEFORE async decodeAudioData so suspended/stalled audio never hangs onSoundComplete
         if (loops < 100) armFallback(estDurationMs + 250);
-        // MP3: skip 2-byte SWF seekSamples prefix
-        const mp3Slice = bytes.length > 2 ? bytes.slice(2) : bytes.slice();
-        ctx.decodeAudioData(mp3Slice.buffer)
-          .then((buf) => {
+        // MP3: strip 2-byte SWF SeekSamples prefix + locate valid MPEG sync + trim encoder delay
+        const mp3Info = S.extractSwfMp3Payload
+          ? S.extractSwfMp3Payload(bytes, def.seek)
+          : { mp3Bytes: bytes.length > 2 ? bytes.slice(2) : bytes.slice(), seekSamples: Number(def.seek) || 0 };
+        const ab = mp3Info.mp3Bytes.buffer.slice(
+          mp3Info.mp3Bytes.byteOffset,
+          mp3Info.mp3Bytes.byteOffset + mp3Info.mp3Bytes.byteLength
+        );
+        ctx.decodeAudioData(ab)
+          .then((rawBuf) => {
+            const buf = S.trimAudioBufferForSeek
+              ? S.trimAudioBufferForSeek(ctx, rawBuf, mp3Info.seekSamples, def.sc)
+              : rawBuf;
             this._soundBufferCache.set(soundId, buf);
             startBuffer(buf);
           })

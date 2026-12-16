@@ -916,6 +916,32 @@
           }
         }
       }
+
+      // Trigger timeline StartSound (15), StartSound2 (89), and stitched SoundStream events on frame entry
+      if (this._soundEngine && timelineDef && Array.isArray(timelineDef.sf) && timelineDef.sf.length > 0) {
+        const resolveClassSoundId = (clsName) => {
+          const desc = this._resolveClass(clsName);
+          if (desc && desc.symbolCharId) return desc.symbolCharId;
+          const symMap = this.program && this.program.sym;
+          if (symMap && clsName) {
+            const norm = String(clsName).replace(/::|:/g, '.');
+            const keys = Object.keys(symMap);
+            for (let k = 0; k < keys.length; k++) {
+              const name = symMap[keys[k]];
+              if (name === clsName || String(name).replace(/::|:/g, '.') === norm) {
+                return Number(keys[k]) || 0;
+              }
+            }
+          }
+          return 0;
+        };
+        for (let i = 0; i < timelineDef.sf.length; i++) {
+          const ev = timelineDef.sf[i];
+          if (ev && ev.f === frame1Based) {
+            this._soundEngine.playTimelineEvent(ev, resolveClassSoundId);
+          }
+        }
+      }
     }
 
     _populateTimelineFrame(parentContainer, frameEntries) {
@@ -983,7 +1009,7 @@
           }
         }
         if (!docInst) {
-          docInst = new AS3MovieClip(this, { fc: this.program.fc || 1, l: this.program.l || [], fr: this.program.fr || [] });
+          docInst = new AS3MovieClip(this, { fc: this.program.fc || 1, l: this.program.l || [], fr: this.program.fr || [], sf: this.program.sf || [] });
           docInst._syncTimeline();
         }
 
@@ -1392,6 +1418,10 @@
               try { item.fn(); } catch (_) {}
             }
           });
+        }
+
+        if (this._soundEngine && typeof this._soundEngine.step === 'function') {
+          this._soundEngine.step(safeDt * 1000);
         }
 
         const framePeriod = 1 / Math.max(1, Math.min(60, this.fps || 24));

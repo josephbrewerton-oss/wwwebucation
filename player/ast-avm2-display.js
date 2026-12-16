@@ -900,9 +900,10 @@
       return clampNum(Number(frame) || 1, 1, this.totalFrames) | 0;
     }
     _syncTimeline() {
-      if (!this._vm || !this._timelineDef || !Array.isArray(this._timelineDef.fr) || this._timelineDef.fr.length === 0) {
-        return;
-      }
+      if (!this._vm || !this._timelineDef) return;
+      const hasFr = Array.isArray(this._timelineDef.fr) && this._timelineDef.fr.length > 0;
+      const hasSf = Array.isArray(this._timelineDef.sf) && this._timelineDef.sf.length > 0;
+      if (!hasFr && !hasSf) return;
       if (this._timelineMountedFrame === this.currentFrame) return;
       this._timelineMountedFrame = this.currentFrame;
       this._vm._syncTimelineFrame(this, this._timelineDef, this.currentFrame);
