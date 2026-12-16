@@ -297,9 +297,565 @@
     }
     deflate() { this.compress('deflate'); }
     inflate() { this.uncompress('deflate'); }
+    writeObject(val) {
+      if (this.objectEncoding === 0) {
+        _amf0WriteValue(this, val, new Map());
+      } else {
+        _amf3WriteValue(this, val, { strings: new Map(), objects: new Map(), traits: new Map() });
+      }
+    }
+    readObject() {
+      if (this.objectEncoding === 0) {
+        return _amf0ReadValue(this, []);
+      }
+      return _amf3ReadValue(this, { strings: [], objects: [], traits: [] });
+    }
     toString() {
       return decodeUtf8Bytes(this._buf.subarray(0, this._len));
     }
+  }
+
+  // Lightspark-parity AMF3 & AMF0 serializer/deserializer for ByteArray.writeObject()/readObject()
+  const AS3ObjectEncoding = Object.freeze({
+    AMF0: 0,
+    AMF3: 3,
+    DEFAULT: 3,
+  });
+
+  function _amf3WriteU29(ba, v) {
+    const u = Number(v) >>> 0;
+    if (u < 0x80) {
+      ba.writeByte(u);
+    } else if (u < 0x4000) {
+      ba.writeByte(((u >>> 7) & 0x7f) | 0x80);
+      ba.writeByte(u & 0x7f);
+    } else if (u < 0x200000) {
+      ba.writeByte(((u >>> 14) & 0x7f) | 0x80);
+      ba.writeByte(((u >>> 7) & 0x7f) | 0x80);
+      ba.writeByte(u & 0x7f);
+    } else {
+      ba.writeByte(((u >>> 22) & 0x7f) | 0x80);
+      ba.writeByte(((u >>> 15) & 0x7f) | 0x80);
+      ba.writeByte(((u >>> 8) & 0x7f) | 0x80);
+      ba.writeByte(u & 0xff);
+    }
+  }
+
+  function _amf3ReadU29(ba) {
+    let b = ba.readUnsignedByte();
+    if (b < 0x80) return b;
+    let res = (b & 0x7f) << 7;
+    b = ba.readUnsignedByte();
+    if (b < 0x80) return res | b;
+    res = (res | (b & 0x7f)) << 7;
+    b = ba.readUnsignedByte();
+    if (b < 0x80) return res | b;
+    res = (res | (b & 0x7f)) << 8;
+    b = ba.readUnsignedByte();
+    return (res | b) >>> 0;
+  }
+
+  function _amf3WriteString(ba, str, ctx) {
+    const s = String(str);
+    if (s.length === 0) {
+      _amf3WriteU29(ba, 0x01);
+      return;
+    }
+    if (ctx.strings.has(s)) {
+      _amf3WriteU29(ba, (ctx.strings.get(s) << 1));
+      return;
+    }
+    ctx.strings.set(s, ctx.strings.size);
+    const bytes = encodeUtf8Bytes(s);
+    _amf3WriteU29(ba, (bytes.length << 1) | 1);
+    if (bytes.length > 0) {
+      ba._ensureCap(ba._pos + bytes.length);
+      ba._buf.set(bytes, ba._pos);
+      ba._pos += bytes.length;
+      if (ba._pos > ba._len) ba._len = ba._pos;
+    }
+  }
+
+  function _amf3ReadString(ba, ctx) {
+    const ref = _amf3ReadU29(ba);
+    if ((ref & 1) === 0) {
+      return ctx.strings[ref >>> 1] || '';
+    }
+    const len = ref >>> 1;
+    if (len === 0) return '';
+    const start = ba._pos;
+    const end = Math.min(ba._len, start + len);
+    ba._pos = end;
+    const s = decodeUtf8Bytes(ba._buf.subarray(start, end));
+    ctx.strings.push(s);
+    return s;
+  }
+
+  function _amf3WriteDoubleBE(ba, num) {
+    const prev = ba._endian;
+    ba._endian = AS3Endian.BIG_ENDIAN;
+    ba.writeDouble(num);
+    ba._endian = prev;
+  }
+
+  function _amf3ReadDoubleBE(ba) {
+    const prev = ba._endian;
+    ba._endian = AS3Endian.BIG_ENDIAN;
+    const v = ba.readDouble();
+    ba._endian = prev;
+    return v;
+  }
+
+  function _amf3WriteValue(ba, val, ctx) {
+    if (val === undefined) { ba.writeByte(0x00); return; }
+    if (val === null) { ba.writeByte(0x01); return; }
+    if (val === false) { ba.writeByte(0x02); return; }
+    if (val === true) { ba.writeByte(0x03); return; }
+    if (typeof val === 'number') {
+      if (Number.isInteger(val) && !Object.is(val, -0) && val >= -0x10000000 && val <= 0x0fffffff) {
+        ba.writeByte(0x04);
+        _amf3WriteU29(ba, val & 0x1fffffff);
+      } else {
+        ba.writeByte(0x05);
+        _amf3WriteDoubleBE(ba, val);
+      }
+      return;
+    }
+    if (typeof val === 'string') {
+      ba.writeByte(0x06);
+      _amf3WriteString(ba, val, ctx);
+      return;
+    }
+    if (val instanceof Date) {
+      ba.writeByte(0x08);
+      if (ctx.objects.has(val)) { _amf3WriteU29(ba, ctx.objects.get(val) << 1); return; }
+      ctx.objects.set(val, ctx.objects.size);
+      _amf3WriteU29(ba, 0x01);
+      _amf3WriteDoubleBE(ba, val.getTime());
+      return;
+    }
+    if (val instanceof AS3XML) {
+      ba.writeByte(0x0b);
+      if (ctx.objects.has(val)) { _amf3WriteU29(ba, ctx.objects.get(val) << 1); return; }
+      ctx.objects.set(val, ctx.objects.size);
+      const bytes = encodeUtf8Bytes(val.toXMLString());
+      _amf3WriteU29(ba, (bytes.length << 1) | 1);
+      ba._ensureCap(ba._pos + bytes.length);
+      ba._buf.set(bytes, ba._pos);
+      ba._pos += bytes.length;
+      if (ba._pos > ba._len) ba._len = ba._pos;
+      return;
+    }
+    if (val instanceof AS3ByteArray) {
+      ba.writeByte(0x0c);
+      if (ctx.objects.has(val)) { _amf3WriteU29(ba, ctx.objects.get(val) << 1); return; }
+      ctx.objects.set(val, ctx.objects.size);
+      _amf3WriteU29(ba, (val._len << 1) | 1);
+      if (val._len > 0) {
+        ba._ensureCap(ba._pos + val._len);
+        ba._buf.set(val._buf.subarray(0, val._len), ba._pos);
+        ba._pos += val._len;
+        if (ba._pos > ba._len) ba._len = ba._pos;
+      }
+      return;
+    }
+    if (val instanceof AS3Vector) {
+      const et = val._elemType || '*';
+      const marker = et === 'int' ? 0x0d : (et === 'uint' ? 0x0e : (et === 'Number' ? 0x0f : 0x10));
+      ba.writeByte(marker);
+      if (ctx.objects.has(val)) { _amf3WriteU29(ba, ctx.objects.get(val) << 1); return; }
+      ctx.objects.set(val, ctx.objects.size);
+      _amf3WriteU29(ba, (val._items.length << 1) | 1);
+      ba.writeByte(val._fixed ? 1 : 0);
+      const prevEndian = ba._endian;
+      ba._endian = AS3Endian.BIG_ENDIAN;
+      if (marker === 0x0d) {
+        for (let i = 0; i < val._items.length; i++) ba.writeInt(val._items[i]);
+      } else if (marker === 0x0e) {
+        for (let i = 0; i < val._items.length; i++) ba.writeUnsignedInt(val._items[i]);
+      } else if (marker === 0x0f) {
+        for (let i = 0; i < val._items.length; i++) ba.writeDouble(val._items[i]);
+      } else {
+        ba._endian = prevEndian;
+        _amf3WriteString(ba, et === '*' ? '' : et, ctx);
+        for (let i = 0; i < val._items.length; i++) _amf3WriteValue(ba, val._items[i], ctx);
+        return;
+      }
+      ba._endian = prevEndian;
+      return;
+    }
+    if (val instanceof Map) {
+      ba.writeByte(0x11);
+      if (ctx.objects.has(val)) { _amf3WriteU29(ba, ctx.objects.get(val) << 1); return; }
+      ctx.objects.set(val, ctx.objects.size);
+      _amf3WriteU29(ba, (val.size << 1) | 1);
+      ba.writeByte(val._weakKeys ? 1 : 0);
+      val.forEach((v, k) => {
+        _amf3WriteValue(ba, k, ctx);
+        _amf3WriteValue(ba, v, ctx);
+      });
+      return;
+    }
+    if (Array.isArray(val)) {
+      ba.writeByte(0x09);
+      if (ctx.objects.has(val)) { _amf3WriteU29(ba, ctx.objects.get(val) << 1); return; }
+      ctx.objects.set(val, ctx.objects.size);
+      const denseLen = val.length;
+      _amf3WriteU29(ba, (denseLen << 1) | 1);
+      const keys = Object.keys(val);
+      for (let i = 0; i < keys.length; i++) {
+        const k = keys[i];
+        const idx = Number(k);
+        if (Number.isInteger(idx) && idx >= 0 && idx < denseLen && String(idx) === k) continue;
+        _amf3WriteString(ba, k, ctx);
+        _amf3WriteValue(ba, val[k], ctx);
+      }
+      _amf3WriteString(ba, '', ctx);
+      for (let i = 0; i < denseLen; i++) {
+        _amf3WriteValue(ba, val[i], ctx);
+      }
+      return;
+    }
+    if (typeof val === 'object') {
+      ba.writeByte(0x0a);
+      if (ctx.objects.has(val)) { _amf3WriteU29(ba, ctx.objects.get(val) << 1); return; }
+      ctx.objects.set(val, ctx.objects.size);
+      // Dynamic anonymous object traits: inline object (1) | inline traits (2) | dynamic (8) = 0x0b
+      _amf3WriteU29(ba, 0x0b);
+      _amf3WriteString(ba, '', ctx);
+      const keys = Object.keys(val);
+      for (let i = 0; i < keys.length; i++) {
+        const k = keys[i];
+        if (k.startsWith('_as3') || k.startsWith('__') || typeof val[k] === 'function') continue;
+        _amf3WriteString(ba, k, ctx);
+        _amf3WriteValue(ba, val[k], ctx);
+      }
+      _amf3WriteString(ba, '', ctx);
+      return;
+    }
+    ba.writeByte(0x00);
+  }
+
+  function _amf3ReadValue(ba, ctx) {
+    if (ba._pos >= ba._len) return undefined;
+    const marker = ba.readUnsignedByte();
+    switch (marker) {
+      case 0x00: return undefined;
+      case 0x01: return null;
+      case 0x02: return false;
+      case 0x03: return true;
+      case 0x04: {
+        const u = _amf3ReadU29(ba);
+        return (u & 0x10000000) ? (u | 0xe0000000) : u;
+      }
+      case 0x05: return _amf3ReadDoubleBE(ba);
+      case 0x06: return _amf3ReadString(ba, ctx);
+      case 0x07:
+      case 0x0b: {
+        const ref = _amf3ReadU29(ba);
+        if ((ref & 1) === 0) return ctx.objects[ref >>> 1];
+        const len = ref >>> 1;
+        const start = ba._pos;
+        const end = Math.min(ba._len, start + len);
+        ba._pos = end;
+        const xml = new AS3XML(decodeUtf8Bytes(ba._buf.subarray(start, end)));
+        ctx.objects.push(xml);
+        return xml;
+      }
+      case 0x08: {
+        const ref = _amf3ReadU29(ba);
+        if ((ref & 1) === 0) return ctx.objects[ref >>> 1];
+        const d = new Date(_amf3ReadDoubleBE(ba));
+        ctx.objects.push(d);
+        return d;
+      }
+      case 0x09: {
+        const ref = _amf3ReadU29(ba);
+        if ((ref & 1) === 0) return ctx.objects[ref >>> 1];
+        const denseLen = ref >>> 1;
+        const arr = new Array(denseLen);
+        ctx.objects.push(arr);
+        while (ba._pos < ba._len) {
+          const k = _amf3ReadString(ba, ctx);
+          if (!k) break;
+          arr[k] = _amf3ReadValue(ba, ctx);
+        }
+        for (let i = 0; i < denseLen; i++) {
+          arr[i] = _amf3ReadValue(ba, ctx);
+        }
+        return arr;
+      }
+      case 0x0a: {
+        const ref = _amf3ReadU29(ba);
+        if ((ref & 1) === 0) return ctx.objects[ref >>> 1];
+        let trait;
+        if ((ref & 2) === 0) {
+          trait = ctx.traits[ref >>> 2] || { className: '', dynamic: true, sealed: [] };
+        } else {
+          const externalizable = Boolean(ref & 4);
+          const dynamic = Boolean(ref & 8);
+          const count = ref >>> 4;
+          const className = _amf3ReadString(ba, ctx);
+          const sealed = [];
+          for (let i = 0; i < count; i++) sealed.push(_amf3ReadString(ba, ctx));
+          trait = { className, externalizable, dynamic, sealed };
+          ctx.traits.push(trait);
+        }
+        const obj = {};
+        ctx.objects.push(obj);
+        for (let i = 0; i < trait.sealed.length; i++) {
+          obj[trait.sealed[i]] = _amf3ReadValue(ba, ctx);
+        }
+        if (trait.dynamic) {
+          while (ba._pos < ba._len) {
+            const k = _amf3ReadString(ba, ctx);
+            if (!k) break;
+            obj[k] = _amf3ReadValue(ba, ctx);
+          }
+        }
+        return obj;
+      }
+      case 0x0c: {
+        const ref = _amf3ReadU29(ba);
+        if ((ref & 1) === 0) return ctx.objects[ref >>> 1];
+        const len = ref >>> 1;
+        const out = new AS3ByteArray();
+        const start = ba._pos;
+        const end = Math.min(ba._len, start + len);
+        ba._pos = end;
+        out._ensureCap(end - start);
+        out._buf.set(ba._buf.subarray(start, end), 0);
+        out._len = end - start;
+        ctx.objects.push(out);
+        return out;
+      }
+      case 0x0d:
+      case 0x0e:
+      case 0x0f:
+      case 0x10: {
+        const ref = _amf3ReadU29(ba);
+        if ((ref & 1) === 0) return ctx.objects[ref >>> 1];
+        const len = ref >>> 1;
+        const fixed = Boolean(ba.readUnsignedByte());
+        const elemType = marker === 0x0d ? 'int' : (marker === 0x0e ? 'uint' : (marker === 0x0f ? 'Number' : (_amf3ReadString(ba, ctx) || '*')));
+        const vec = new AS3Vector(0, false, elemType);
+        ctx.objects.push(vec);
+        const prevEndian = ba._endian;
+        ba._endian = AS3Endian.BIG_ENDIAN;
+        for (let i = 0; i < len; i++) {
+          if (marker === 0x0d) vec._items.push(ba.readInt());
+          else if (marker === 0x0e) vec._items.push(ba.readUnsignedInt());
+          else if (marker === 0x0f) vec._items.push(ba.readDouble());
+          else {
+            ba._endian = prevEndian;
+            vec._items.push(_amf3ReadValue(ba, ctx));
+            ba._endian = AS3Endian.BIG_ENDIAN;
+          }
+        }
+        ba._endian = prevEndian;
+        vec._fixed = fixed;
+        return vec;
+      }
+      case 0x11: {
+        const ref = _amf3ReadU29(ba);
+        if ((ref & 1) === 0) return ctx.objects[ref >>> 1];
+        const count = ref >>> 1;
+        const weak = Boolean(ba.readUnsignedByte());
+        const dict = new AS3Dictionary(weak);
+        ctx.objects.push(dict);
+        for (let i = 0; i < count; i++) {
+          const k = _amf3ReadValue(ba, ctx);
+          const v = _amf3ReadValue(ba, ctx);
+          dict.set(k, v);
+        }
+        return dict;
+      }
+      default:
+        return undefined;
+    }
+  }
+
+  function _amf0WriteValue(ba, val, seen) {
+    const prev = ba._endian;
+    ba._endian = AS3Endian.BIG_ENDIAN;
+    if (val === undefined) { ba.writeByte(0x06); ba._endian = prev; return; }
+    if (val === null) { ba.writeByte(0x05); ba._endian = prev; return; }
+    if (typeof val === 'boolean') { ba.writeByte(0x01); ba.writeByte(val ? 1 : 0); ba._endian = prev; return; }
+    if (typeof val === 'number') { ba.writeByte(0x00); ba.writeDouble(val); ba._endian = prev; return; }
+    if (typeof val === 'string') {
+      const bytes = encodeUtf8Bytes(val);
+      if (bytes.length < 65536) {
+        ba.writeByte(0x02);
+        ba.writeShort(bytes.length);
+      } else {
+        ba.writeByte(0x0c);
+        ba.writeUnsignedInt(bytes.length);
+      }
+      ba._ensureCap(ba._pos + bytes.length);
+      ba._buf.set(bytes, ba._pos);
+      ba._pos += bytes.length;
+      if (ba._pos > ba._len) ba._len = ba._pos;
+      ba._endian = prev;
+      return;
+    }
+    if (val instanceof Date) {
+      ba.writeByte(0x0b);
+      ba.writeDouble(val.getTime());
+      ba.writeShort(0);
+      ba._endian = prev;
+      return;
+    }
+    if (typeof val === 'object') {
+      if (seen.has(val)) {
+        ba.writeByte(0x07);
+        ba.writeShort(seen.get(val));
+        ba._endian = prev;
+        return;
+      }
+      seen.set(val, seen.size);
+      if (Array.isArray(val)) {
+        ba.writeByte(0x0a);
+        ba.writeUnsignedInt(val.length);
+        for (let i = 0; i < val.length; i++) _amf0WriteValue(ba, val[i], seen);
+      } else {
+        ba.writeByte(0x03);
+        const keys = Object.keys(val);
+        for (let i = 0; i < keys.length; i++) {
+          const k = keys[i];
+          if (k.startsWith('_as3') || k.startsWith('__') || typeof val[k] === 'function') continue;
+          const kb = encodeUtf8Bytes(k);
+          ba.writeShort(kb.length);
+          ba._ensureCap(ba._pos + kb.length);
+          ba._buf.set(kb, ba._pos);
+          ba._pos += kb.length;
+          if (ba._pos > ba._len) ba._len = ba._pos;
+          _amf0WriteValue(ba, val[k], seen);
+        }
+        ba.writeShort(0);
+        ba.writeByte(0x09);
+      }
+      ba._endian = prev;
+      return;
+    }
+    ba.writeByte(0x06);
+    ba._endian = prev;
+  }
+
+  function _amf0ReadValue(ba, refs) {
+    if (ba._pos >= ba._len) return undefined;
+    const prev = ba._endian;
+    ba._endian = AS3Endian.BIG_ENDIAN;
+    const marker = ba.readUnsignedByte();
+    let res;
+    switch (marker) {
+      case 0x00: res = ba.readDouble(); break;
+      case 0x01: res = Boolean(ba.readUnsignedByte()); break;
+      case 0x02: {
+        const len = ba.readUnsignedShort();
+        const start = ba._pos;
+        const end = Math.min(ba._len, start + len);
+        ba._pos = end;
+        res = decodeUtf8Bytes(ba._buf.subarray(start, end));
+        break;
+      }
+      case 0x03: {
+        const obj = {};
+        refs.push(obj);
+        while (ba._pos < ba._len) {
+          const klen = ba.readUnsignedShort();
+          if (klen === 0 && ba._pos < ba._len && ba._buf[ba._pos] === 0x09) {
+            ba._pos++;
+            break;
+          }
+          const start = ba._pos;
+          const end = Math.min(ba._len, start + klen);
+          ba._pos = end;
+          const k = decodeUtf8Bytes(ba._buf.subarray(start, end));
+          obj[k] = _amf0ReadValue(ba, refs);
+        }
+        res = obj;
+        break;
+      }
+      case 0x05: res = null; break;
+      case 0x06: res = undefined; break;
+      case 0x07: res = refs[ba.readUnsignedShort()]; break;
+      case 0x08: {
+        ba.readUnsignedInt(); // ecma count hint
+        const arr = [];
+        refs.push(arr);
+        while (ba._pos < ba._len) {
+          const klen = ba.readUnsignedShort();
+          if (klen === 0 && ba._pos < ba._len && ba._buf[ba._pos] === 0x09) {
+            ba._pos++;
+            break;
+          }
+          const start = ba._pos;
+          const end = Math.min(ba._len, start + klen);
+          ba._pos = end;
+          const k = decodeUtf8Bytes(ba._buf.subarray(start, end));
+          arr[k] = _amf0ReadValue(ba, refs);
+        }
+        res = arr;
+        break;
+      }
+      case 0x0a: {
+        const count = ba.readUnsignedInt();
+        const arr = new Array(count);
+        refs.push(arr);
+        for (let i = 0; i < count; i++) arr[i] = _amf0ReadValue(ba, refs);
+        res = arr;
+        break;
+      }
+      case 0x0b: {
+        const ms = ba.readDouble();
+        ba.readShort();
+        res = new Date(ms);
+        break;
+      }
+      case 0x0c: {
+        const len = ba.readUnsignedInt();
+        const start = ba._pos;
+        const end = Math.min(ba._len, start + len);
+        ba._pos = end;
+        res = decodeUtf8Bytes(ba._buf.subarray(start, end));
+        break;
+      }
+      case 0x11:
+        res = _amf3ReadValue(ba, { strings: [], objects: [], traits: [] });
+        break;
+      default:
+        res = undefined;
+    }
+    ba._endian = prev;
+    return res;
+  }
+
+  // First-class flash.utils.Dictionary (preserves object identity keys + weakKeys flag)
+  class AS3Dictionary extends Map {
+    constructor(weakKeys) {
+      super();
+      this._weakKeys = Boolean(weakKeys);
+    }
+    hasOwnProperty(key) {
+      return this.has(key);
+    }
+    toString() {
+      return '[object Dictionary]';
+    }
+  }
+
+  // First-class flash.utils.Proxy base class (Lightspark-parity flash_proxy VM traps)
+  class AS3Proxy {
+    getProperty(name) { return undefined; }
+    setProperty(name, value) {}
+    callProperty(name) { return undefined; }
+    hasProperty(name) { return false; }
+    deleteProperty(name) { return false; }
+    nextNameIndex(index) { return 0; }
+    nextName(index) { return ''; }
+    nextValue(index) { return undefined; }
+    isAttribute(name) { return false; }
+    getDescendants(name) { return new AS3XMLList([]); }
   }
 
   // Pure-JS RFC 1950 (zlib) + RFC 1951 (DEFLATE / Inflate: stored, fixed & dynamic Huffman)
@@ -1118,6 +1674,9 @@
     AS3ClassDescriptor,
     AVM2BudgetExceededError,
     AS3Endian,
+    AS3ObjectEncoding,
+    AS3Dictionary,
+    AS3Proxy,
     MAX_BYTEARRAY_BYTES,
     encodeUtf8Bytes,
     decodeUtf8Bytes,

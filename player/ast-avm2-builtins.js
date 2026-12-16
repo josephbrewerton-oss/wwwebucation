@@ -53,6 +53,15 @@
     AS3Timer,
     AS3TextFormat,
     AS3Graphics,
+    AS3GraphicsPathCommand,
+    AS3GraphicsPathWinding,
+    AS3TriangleCulling,
+    AS3GraphicsPath,
+    AS3GraphicsSolidFill,
+    AS3GraphicsGradientFill,
+    AS3GraphicsStroke,
+    AS3GraphicsEndFill,
+    AS3GraphicsTrianglePath,
     AS3DisplayObject,
     AS3DisplayObjectContainer,
     AS3Shape,
@@ -69,12 +78,21 @@
     AS3ClassDescriptor,
     AVM2BudgetExceededError,
     AS3Endian,
+    AS3ObjectEncoding,
+    AS3Dictionary,
+    AS3Proxy,
     AS3ByteArray,
     AS3XML,
     AS3XMLList,
     AS3SharedObject,
     AS3Vector,
   } = NS;
+
+  const _PROXY_INTERNAL_NAMES = new Set([
+    'getProperty', 'setProperty', 'callProperty', 'hasProperty', 'deleteProperty',
+    'nextNameIndex', 'nextName', 'nextValue', 'isAttribute', 'getDescendants',
+    'hasOwnProperty', 'isPrototypeOf', 'propertyIsEnumerable', 'toString', 'valueOf',
+  ]);
 
   class _Avm2BuiltinsMethods {
     _registerBuiltin(qname, nativeCtor, staticObj, superQName) {
@@ -420,18 +438,73 @@
       this._registerBuiltin('flash.display.LineScaleMode', function () { return {}; }, { NORMAL: 'normal', NONE: 'none', VERTICAL: 'vertical', HORIZONTAL: 'horizontal' });
       this._registerBuiltin('flash.display.PixelSnapping', function () { return {}; }, { NEVER: 'never', ALWAYS: 'always', AUTO: 'auto' });
       this._registerBuiltin('flash.display.BitmapDataChannel', function () { return {}; }, { RED: 1, GREEN: 2, BLUE: 4, ALPHA: 8 });
+      this._registerBuiltin('flash.display.GraphicsPathCommand', function () { return {}; }, AS3GraphicsPathCommand);
+      this._registerBuiltin('flash.display.GraphicsPathWinding', function () { return {}; }, AS3GraphicsPathWinding);
+      this._registerBuiltin('flash.display.TriangleCulling', function () { return {}; }, AS3TriangleCulling);
+      this._registerBuiltin('flash.display.GraphicsPath', function (c, d, w) { return new AS3GraphicsPath(c, d, w); }, {});
+      this._registerBuiltin('flash.display.GraphicsSolidFill', function (c, a) { return new AS3GraphicsSolidFill(c, a); }, {});
+      this._registerBuiltin('flash.display.GraphicsGradientFill', function (t, c, a, r, m, sm, im, f) { return new AS3GraphicsGradientFill(t, c, a, r, m, sm, im, f); }, {});
+      this._registerBuiltin('flash.display.GraphicsStroke', function (t, ph, sm, cap, j, ml, f) { return new AS3GraphicsStroke(t, ph, sm, cap, j, ml, f); }, {});
+      this._registerBuiltin('flash.display.GraphicsEndFill', function () { return new AS3GraphicsEndFill(); }, {});
+      this._registerBuiltin('flash.display.GraphicsTrianglePath', function (v, i, u, c) { return new AS3GraphicsTrianglePath(v, i, u, c); }, {});
 
-      // flash.system
-      const currentDomain = {
-        domainMemory: null,
-        hasDefinition: (name) => Boolean(self._resolveClass(String(name || '').replace('::', '.'))),
-        getDefinition: (name) => self._resolveClass(String(name || '').replace('::', '.')),
+      // flash.system — isolated ApplicationDomain hierarchy + LoaderContext
+      const makeAppDomain = (parentDom, isRoot) => {
+        const localClasses = new Map();
+        const dom = {
+          parentDomain: parentDom || null,
+          domainMemory: null,
+          _localClasses: localClasses,
+          _isRoot: Boolean(isRoot),
+          _defineClass(qname, desc) {
+            if (qname && desc) localClasses.set(String(qname).replace('::', '.'), desc);
+          },
+          hasDefinition(name) {
+            const norm = String(name || '').replace('::', '.');
+            if (localClasses.has(norm)) return true;
+            if (dom.parentDomain && typeof dom.parentDomain.hasDefinition === 'function') {
+              if (dom.parentDomain.hasDefinition(norm)) return true;
+            }
+            return dom._isRoot ? Boolean(self._resolveClass(norm)) : false;
+          },
+          getDefinition(name) {
+            const norm = String(name || '').replace('::', '.');
+            if (localClasses.has(norm)) return localClasses.get(norm);
+            if (dom.parentDomain && typeof dom.parentDomain.getDefinition === 'function') {
+              const fromParent = dom.parentDomain.getDefinition(norm);
+              if (fromParent) return fromParent;
+            }
+            return dom._isRoot ? self._resolveClass(norm) : null;
+          },
+          getQualifiedDefinitionNames() {
+            const out = new AS3Vector(0, false, 'String');
+            const seen = new Set();
+            localClasses.forEach((_, k) => { seen.add(k); out.push(k); });
+            if (dom._isRoot && self._classes) {
+              self._classes.forEach((_, k) => { if (!seen.has(k)) { seen.add(k); out.push(k); } });
+            }
+            return out;
+          },
+        };
+        return dom;
       };
+      const currentDomain = makeAppDomain(null, true);
       this._currentDomain = currentDomain;
-      this._registerBuiltin('flash.system.ApplicationDomain', function () { return currentDomain; }, {
+      this._makeAppDomain = makeAppDomain;
+      this._registerBuiltin('flash.system.ApplicationDomain', function (parentDom) {
+        return makeAppDomain(parentDom || null, false);
+      }, {
         currentDomain,
         MIN_DOMAIN_MEMORY_LENGTH: 1024,
       });
+      this._registerBuiltin('flash.system.LoaderContext', function (checkPolicyFile, applicationDomain, securityDomain) {
+        return {
+          checkPolicyFile: Boolean(checkPolicyFile),
+          applicationDomain: applicationDomain || null,
+          securityDomain: securityDomain || null,
+          allowCodeImport: true,
+        };
+      }, {});
       this._registerBuiltin('flash.system.Capabilities', function () { return {}; }, {
         playerType: 'PlugIn', version: 'WEB 32,0,0,0', os: 'Web', language: 'en',
         screenResolutionX: self.width || 800, screenResolutionY: self.height || 480,
@@ -444,13 +517,16 @@
 
       // flash.utils & flash.ui
       this._registerBuiltin('flash.utils.Timer', function (d, r) { return new AS3Timer(self, d, r); }, {}, 'flash.events.EventDispatcher');
-      this._registerBuiltin('flash.utils.Dictionary', function () { return new Map(); }, {});
+      this._registerBuiltin('flash.utils.Dictionary', function (weakKeys) { return new AS3Dictionary(weakKeys); }, {});
       this._registerBuiltin('flash.utils.Endian', function () { return {}; }, AS3Endian);
-      this._registerBuiltin('flash.utils.ByteArray', function () { return new AS3ByteArray(); }, {});
+      this._registerBuiltin('flash.utils.ByteArray', function () { return new AS3ByteArray(); }, { defaultObjectEncoding: 3 });
       this._registerBuiltin('mx.core.ByteArrayAsset', function () { return new AS3ByteArray(); }, {}, 'flash.utils.ByteArray');
       this._registerBuiltin('mx.core.BitmapAsset', function (b, p, s) { return new AS3Bitmap(self, b, p, s); }, {}, 'flash.display.Bitmap');
       this._registerBuiltin('mx.core.SoundAsset', function () { return new AS3Sound(self, 0); }, {}, 'flash.media.Sound');
-      this._registerBuiltin('flash.utils.Proxy', function () { return {}; }, {});
+      this._registerBuiltin('flash.utils.Proxy', function () { return new AS3Proxy(); }, {});
+      const flashProxyNs = { kind: 0x08, name: 'http://www.adobe.com/2006/actionscript/flash/proxy', uri: 'http://www.adobe.com/2006/actionscript/flash/proxy' };
+      this._globalScope.flash_proxy = flashProxyNs;
+      this._globalScope['flash.utils.flash_proxy'] = flashProxyNs;
       this._registerBuiltin('flash.ui.Keyboard', function () { return {}; }, AS3Keyboard);
       this._registerBuiltin('flash.ui.Mouse', function () { return {}; }, {
         hide: () => {
@@ -470,8 +546,10 @@
       this._registerBuiltin('__AS3__.vec.Vector', function (len, fixed) { return new AS3Vector(len, fixed, '*'); }, {});
 
       // Offline-safe flash.net (SharedObject = local offline persistence; zero external network requests)
+      this._registerBuiltin('flash.net.ObjectEncoding', function () { return {}; }, AS3ObjectEncoding);
       this._registerBuiltin('flash.net.SharedObject', function () { return AS3SharedObject.getLocal('default'); }, {
         getLocal: (name, localPath) => AS3SharedObject.getLocal(name, localPath),
+        defaultObjectEncoding: 3,
       }, 'flash.events.EventDispatcher');
       this._registerBuiltin('flash.net.URLRequest', function (u) {
         return { url: String(u || ''), method: 'GET', data: null, contentType: 'application/x-www-form-urlencoded', requestHeaders: [] };
@@ -551,7 +629,22 @@
         };
         this._registerBuiltin(qname, stubFactory, staticProxy, 'flash.events.EventDispatcher');
       };
-      regUnsupported('flash.external.ExternalInterface', 'ext');
+      // Graceful air-gapped ExternalInterface shim (available=false, safe callback registry, zero exceptions)
+      this._externalCallbacks = new Map();
+      this._registerBuiltin('flash.external.ExternalInterface', function () { return {}; }, {
+        available: false,
+        marshallExceptions: false,
+        objectID: 'lumina-swf',
+        call: (fn) => {
+          const fname = String(fn || '').slice(0, 48);
+          if (self._rtExternalCalls.size < 16) self._rtExternalCalls.add(`flash.external.ExternalInterface.call(${fname})`);
+          return null;
+        },
+        addCallback: (name, closure) => {
+          if (name && typeof closure === 'function') self._externalCallbacks.set(String(name), closure);
+          if (self._rtExternalCalls.size < 16) self._rtExternalCalls.add(`flash.external.ExternalInterface.addCallback(${String(name || '').slice(0, 48)})`);
+        },
+      });
       regUnsupported('flash.display.Stage3D', 'api');
       regUnsupported('flash.display.Shader', 'api');
       regUnsupported('flash.media.Video', 'api');
@@ -1377,6 +1470,21 @@
         for (let i = 0; i < obj._items.length; i++) ks[i] = i;
         return ks;
       }
+      if (obj instanceof AS3Proxy && typeof obj.nextNameIndex === 'function') {
+        const ks = [];
+        const vals = [];
+        let idx = obj.nextNameIndex(0) | 0;
+        let guard = 0;
+        while (idx > 0 && guard < 10000) {
+          guard++;
+          ks.push(obj.nextName(idx));
+          vals.push(obj.nextValue(idx));
+          idx = obj.nextNameIndex(idx) | 0;
+        }
+        obj._lastProxyEnumKeys = ks;
+        obj._lastProxyEnumVals = vals;
+        return ks;
+      }
       if (obj instanceof Map) return Array.from(obj.keys());
       return Object.keys(obj);
     }
@@ -1386,8 +1494,41 @@
       if (obj instanceof AS3XMLList) return obj._items[key];
       if (obj instanceof AS3XML) return key === 0 ? obj : undefined;
       if (obj instanceof AS3Vector) return obj._items[key];
+      if (obj instanceof AS3Proxy) {
+        if (Array.isArray(obj._lastProxyEnumKeys)) {
+          const pos = obj._lastProxyEnumKeys.indexOf(key);
+          if (pos >= 0 && Array.isArray(obj._lastProxyEnumVals)) return obj._lastProxyEnumVals[pos];
+        }
+        return typeof obj.getProperty === 'function' ? obj.getProperty(key) : undefined;
+      }
       if (obj instanceof Map) return obj.get(key);
       return obj[key];
+    }
+
+    _deleteProp(obj, name, rawKey, isAttr) {
+      if (!obj || typeof obj !== 'object') return false;
+      if (obj instanceof AS3XML && isAttr) {
+        delete obj._attrs[name];
+        return true;
+      }
+      if (obj instanceof AS3Proxy && !_PROXY_INTERNAL_NAMES.has(name) && !(name in obj)) {
+        return typeof obj.deleteProperty === 'function'
+          ? Boolean(obj.deleteProperty(rawKey !== undefined ? rawKey : name))
+          : false;
+      }
+      if (obj instanceof Map) return obj.delete(rawKey !== undefined ? rawKey : name);
+      return delete obj[name];
+    }
+
+    _hasProp(obj, key) {
+      if (!obj || typeof obj !== 'object') return false;
+      if (obj instanceof AS3Proxy) {
+        const name = String(key);
+        if (name in obj) return true;
+        return typeof obj.hasProperty === 'function' ? Boolean(obj.hasProperty(key)) : false;
+      }
+      if (obj instanceof Map) return obj.has(key);
+      return key in obj;
     }
 
     _opCallMethod(receiver, dispId, callArgs, ownerCls) {
@@ -1535,7 +1676,17 @@
           if (pk in obj) return obj[pk];
         }
       }
-      if (obj instanceof Map) return obj.get(rawKey !== undefined ? rawKey : name);
+      if (obj instanceof Map) {
+        const k = rawKey !== undefined ? rawKey : name;
+        if (obj.has(k)) return obj.get(k);
+        if (rawKey === undefined && (name === 'hasOwnProperty' || name === 'toString' || name === 'valueOf') && typeof obj[name] === 'function') {
+          return obj[name];
+        }
+        return undefined;
+      }
+      if (obj instanceof AS3Proxy && !_PROXY_INTERNAL_NAMES.has(name) && !(name in obj)) {
+        return typeof obj.getProperty === 'function' ? obj.getProperty(rawKey !== undefined ? rawKey : name) : undefined;
+      }
       if (obj instanceof AS3Vector) {
         const nIdx = Number(name);
         if (Number.isInteger(nIdx) && nIdx >= 0 && String(nIdx) === String(name)) return obj._getAt(nIdx);
@@ -1577,6 +1728,10 @@
       }
       if (obj instanceof Map) {
         obj.set(rawKey !== undefined ? rawKey : name, val);
+        return;
+      }
+      if (obj instanceof AS3Proxy && !_PROXY_INTERNAL_NAMES.has(name) && !(name in obj)) {
+        if (typeof obj.setProperty === 'function') obj.setProperty(rawKey !== undefined ? rawKey : name, val);
         return;
       }
       if (obj instanceof AS3Vector) {
@@ -1637,6 +1792,13 @@
     }
 
     _opCallProp(op, mn, receiver, callArgs, ownerClass) {
+      if (receiver instanceof AS3Proxy && !_PROXY_INTERNAL_NAMES.has(mn.name) && !(mn.name in receiver)) {
+        if (typeof receiver.callProperty === 'function') {
+          const pArgs = [mn.rawKey !== undefined ? mn.rawKey : mn.name];
+          for (let i = 0; i < callArgs.length; i++) pArgs.push(callArgs[i]);
+          return receiver.callProperty.apply(receiver, pArgs);
+        }
+      }
       const fn = this._getProp(receiver, mn.name, mn.qname, ownerClass, mn.isPrivate, mn.isAttr, undefined, mn);
       let ret;
       if (typeof fn === 'function') {

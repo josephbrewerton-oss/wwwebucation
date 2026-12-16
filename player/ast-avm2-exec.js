@@ -443,8 +443,8 @@
             }
             return;
           }
-          case 0x6a: lines.push(`_mn = ${emitMnExpr(i)}; _a = st[--sp]; st[sp++] = (_a && typeof _a === "object") ? (_a instanceof Map ? _a.delete(_mn.rawKey !== undefined ? _mn.rawKey : _mn.name) : delete _a[_mn.name]) : false;`); return;
-          case 0x6b: lines.push('_b = st[--sp]; _a = st[--sp]; st[sp++] = (_a && typeof _a === "object") ? (_a instanceof Map ? _a.delete(_b) : delete _a[String(_b)]) : false;'); return;
+          case 0x6a: lines.push(`_mn = ${emitMnExpr(i)}; _a = st[--sp]; st[sp++] = rt._deleteProp(_a, _mn.name, _mn.rawKey, _mn.isAttr);`); return;
+          case 0x6b: lines.push('_b = st[--sp]; _a = st[--sp]; st[sp++] = rt._deleteProp(_a, String(_b), _b, false);'); return;
           case 0x6c: lines.push(`st[sp - 1] = rt._opGetSlot(st[sp - 1], ${a1});`); return;
           case 0x6d: lines.push(`_b = st[--sp]; _a = st[--sp]; rt._opSetSlot(_a, ${a1}, _b);`); return;
           case 0x6e: lines.push(`st[sp++] = rt._opGetSlot(sc[0] || rt._globalScope, ${a1});`); return;
@@ -493,7 +493,7 @@
           case 0xb0: lines.push('_b = st[--sp]; st[sp - 1] = st[sp - 1] >= _b;'); return;
           case 0xb1: case 0xb3: lines.push('_b = st[--sp]; st[sp - 1] = rt._isInstanceOf(st[sp - 1], _b);'); return;
           case 0xb2: lines.push(`_mn = mnCache[${i}]; st[sp - 1] = _mn ? rt._isInstanceOf(st[sp - 1], null, _mn.qname || _mn.name) : false;`); return;
-          case 0xb4: lines.push('_b = st[--sp]; _a = st[sp - 1]; st[sp - 1] = Boolean(_b && typeof _b === "object" && (_b instanceof Map ? _b.has(_a) : (_a in _b)));'); return;
+          case 0xb4: lines.push('_b = st[--sp]; _a = st[sp - 1]; st[sp - 1] = rt._hasProp(_b, _a);'); return;
 
           case 0xc0: lines.push('st[sp - 1] = ((st[sp - 1] | 0) + 1) | 0;'); return;
           case 0xc1: lines.push('st[sp - 1] = ((st[sp - 1] | 0) - 1) | 0;'); return;
@@ -955,26 +955,13 @@
               case 0x6a: { // deleteproperty
                 const mn = mnCache[curIp] || this._resolveMultiname(cpool, arg1[curIp], stack);
                 const obj = stack.pop();
-                if (obj && typeof obj === 'object') {
-                  if (obj instanceof AS3XML && mn.isAttr) {
-                    delete obj._attrs[mn.name];
-                    stack.push(true);
-                  } else {
-                    stack.push(obj instanceof Map ? obj.delete(mn.rawKey !== undefined ? mn.rawKey : mn.name) : delete obj[mn.name]);
-                  }
-                } else {
-                  stack.push(false);
-                }
+                stack.push(this._deleteProp(obj, mn.name, mn.rawKey, mn.isAttr));
                 break;
               }
               case 0x6b: { // deletepropertylate
                 const key = stack.pop();
                 const obj = stack.pop();
-                if (obj && typeof obj === 'object') {
-                  stack.push(obj instanceof Map ? obj.delete(key) : delete obj[String(key)]);
-                } else {
-                  stack.push(false);
-                }
+                stack.push(this._deleteProp(obj, String(key), key, false));
                 break;
               }
               case 0x6c: stack.push(this._opGetSlot(stack.pop(), arg1[curIp])); break;
@@ -1065,7 +1052,7 @@
               case 0xb4: {
                 const obj = stack.pop();
                 const k = stack.pop();
-                stack.push(Boolean(obj && typeof obj === 'object' && (obj instanceof Map ? obj.has(k) : (k in obj))));
+                stack.push(this._hasProp(obj, k));
                 break;
               }
 

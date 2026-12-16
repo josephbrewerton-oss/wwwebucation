@@ -155,6 +155,9 @@
       this._domainMemDV = null;
       this._timers = new Set();
       this._enterFrameTargets = new Set();
+      this._frameConstructedTargets = new Set();
+      this._exitFrameTargets = new Set();
+      this._renderTargets = new Set();
       this._intervals = new Map();
       this._intervalSeq = 0;
       this._filterCache = new Map();
@@ -1366,8 +1369,7 @@
       }
     }
 
-    _dispatchAllEnterFrame() {
-      const targets = this._enterFrameTargets;
+    _dispatchLifecycleEvent(eventType, targets) {
       if (!targets || targets.size === 0) return;
       const buf = this._efDispatchBuf || (this._efDispatchBuf = []);
       buf.length = 0;
@@ -1379,13 +1381,17 @@
         const obj = buf[i];
         buf[i] = null;
         if (!obj) continue;
-        if (typeof obj.hasEventListener === 'function' && obj.hasEventListener(AS3Event.ENTER_FRAME)) {
-          obj.dispatchEvent(new AS3Event(AS3Event.ENTER_FRAME, false));
+        if (typeof obj.hasEventListener === 'function' && obj.hasEventListener(eventType)) {
+          obj.dispatchEvent(new AS3Event(eventType, false));
         } else {
           targets.delete(obj);
         }
       }
       buf.length = 0;
+    }
+
+    _dispatchAllEnterFrame() {
+      this._dispatchLifecycleEvent(AS3Event.ENTER_FRAME, this._enterFrameTargets);
     }
 
     step(dtSec) {
@@ -1433,10 +1439,20 @@
           steps++;
           const rtT0 = this._nowMs();
           try {
-            if (this.rootDoc && typeof this.rootDoc._stepTimeline === 'function') {
+            // Lightspark/Flash Player two-phase frame pipeline:
+            // 1. Advance timelines & construct placed children
+            if (this.rootDoc && typeof this.rootDoc._advanceTimelineOnly === 'function') {
+              this.rootDoc._advanceTimelineOnly();
+            } else if (this.rootDoc && typeof this.rootDoc._stepTimeline === 'function') {
               this.rootDoc._stepTimeline();
             }
-            // Fire root LoaderInfo PROGRESS + INIT + COMPLETE once Frame 1 scripts have registered listeners
+            // 2. Dispatch Event.FRAME_CONSTRUCTED before frame scripts run
+            this._dispatchLifecycleEvent(AS3Event.FRAME_CONSTRUCTED, this._frameConstructedTargets);
+            // 3. Execute pending timeline frame scripts
+            if (this.rootDoc && typeof this.rootDoc._runPendingFrameScripts === 'function') {
+              this.rootDoc._runPendingFrameScripts();
+            }
+            // 4. Fire root LoaderInfo PROGRESS + INIT + COMPLETE once Frame 1 scripts have registered listeners
             if (!this._loaderCompleteDispatched && this.loaderInfo) {
               this._loaderCompleteDispatched = true;
               try {
@@ -1450,10 +1466,18 @@
                 if (this._rtErrors.size < 16) this._rtErrors.add(msg.slice(0, 120));
               }
             }
+            // 5. Dispatch Event.ENTER_FRAME
             this._dispatchAllEnterFrame();
+            // 6. Dispatch Event.EXIT_FRAME
+            this._dispatchLifecycleEvent(AS3Event.EXIT_FRAME, this._exitFrameTargets);
+            // 7. If stage.invalidate() was requested, broadcast Event.RENDER to all listeners
             if (this.stage && this.stage._invalidated) {
               this.stage._invalidated = false;
-              this.stage.dispatchEvent(new AS3Event(AS3Event.RENDER, false));
+              if (this._renderTargets && this._renderTargets.size > 0) {
+                this._dispatchLifecycleEvent(AS3Event.RENDER, this._renderTargets);
+              } else {
+                this.stage.dispatchEvent(new AS3Event(AS3Event.RENDER, false));
+              }
             }
           } catch (err) {
             const msg = err && err.message ? err.message : String(err);
