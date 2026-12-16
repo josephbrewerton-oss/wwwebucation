@@ -7,6 +7,7 @@
   :duration 12
 
   (:use-skill "drag-match" :board "plant-cell" :prefix "mb")
+  (:use-skill "color-fx" :target "#plant-cell-diagram" :fx-var "fxMode" :presets "none,fluorescence,high-contrast,invert,deuteranopia" :cycle-target "#btn-fx-cycle" :cycle-key "KeyV")
 
   (:match-board :id "plant-cell"
     :zones-target "#mb-zones-root"
@@ -71,5 +72,6 @@
     (:target "#mb-score-text"  :text "(concat mbCorrect ' / ' mbTotal ' Matched (' mbPercent '%)')")
     (:target "#mb-prog-bar"    :attr "width" :expr "(* (/ (max 0 mbCorrect) (max 1 mbTotal)) 222)")
     (:target "#mb-hint-text"   :text "(str mbSelectedHint)")
-    (:target "#mb-status-text" :text "(str mbStatus)"))
+    (:target "#mb-status-text" :text "(str mbStatus)")
+    (:target "#fx-mode-label"  :text "(case fxMode ('fluorescence' '🔬 UV Stain') ('high-contrast' '🔬 Contrast') ('invert' '🔬 X-Ray') ('deuteranopia' '🔬 CB-Safe') (else '🔬 Optical'))"))
 )

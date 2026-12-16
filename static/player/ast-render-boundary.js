@@ -960,13 +960,576 @@
     }
   }
 
+  // ---------------------------------------------------------------------------
+  // Shared Pure-SVG Filters & Color FX Engine (Lumina Player + AVM2 BitmapFilter)
+  // ---------------------------------------------------------------------------
+  const SVG_NS = 'http://www.w3.org/2000/svg';
+  const _defsFilterCaches = new WeakMap();
+
+  function _fmtFxN(n) {
+    return Number.isFinite(n) ? String(Math.round(n * 1000) / 1000) : '0';
+  }
+
+  function _hexFromRgbInt(v) {
+    return '#' + ((Number(v) >>> 0) & 0xffffff).toString(16).padStart(6, '0');
+  }
+
+  function _sanitizeFxColor(c, fallback) {
+    if (typeof c === 'number' && Number.isFinite(c)) return _hexFromRgbInt(c);
+    if (typeof c === 'string') {
+      const s = c.trim();
+      if (/^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/.test(s)) return s;
+      if (/^rgba?\(\s*\d{1,3}\s*,\s*\d{1,3}\s*,\s*\d{1,3}(\s*,\s*(0|1|0?\.\d+))?\s*\)$/.test(s)) return s;
+    }
+    return fallback || '#000000';
+  }
+
+  const COLOR_FX_PRESETS = Object.freeze({
+    fluorescence: {
+      filters: [
+        { t: 'cm', m: [0.25, 0.35, 0.1, 0, -18, 0.15, 1.45, 0.55, 0, 12, 0.1, 0.55, 1.35, 0, 18, 0, 0, 0, 1, 0] },
+        { t: 'gl', c: '#22d3ee', bx: 3.5, by: 3.5, alpha: 0.5 }
+      ]
+    },
+    'high-contrast': {
+      filters: [
+        { t: 'cm', m: [1.65, 0, 0, 0, -68, 0, 1.65, 0, 0, -68, 0, 0, 1.65, 0, -68, 0, 0, 0, 1, 0] }
+      ]
+    },
+    grayscale: {
+      filters: [
+        { t: 'cm', m: [0.2126, 0.7152, 0.0722, 0, 0, 0.2126, 0.7152, 0.0722, 0, 0, 0.2126, 0.7152, 0.0722, 0, 0, 0, 0, 0, 1, 0] }
+      ]
+    },
+    sepia: {
+      filters: [
+        { t: 'cm', m: [0.393, 0.769, 0.189, 0, 0, 0.349, 0.686, 0.168, 0, 0, 0.272, 0.534, 0.131, 0, 0, 0, 0, 0, 1, 0] }
+      ]
+    },
+    invert: {
+      filters: [
+        { t: 'cm', m: [-1, 0, 0, 0, 255, 0, -1, 0, 0, 255, 0, 0, -1, 0, 255, 0, 0, 0, 1, 0] }
+      ]
+    },
+    xray: {
+      filters: [
+        { t: 'cm', m: [-0.85, -0.15, 0, 0, 225, 0, -0.75, -0.2, 0, 240, 0.1, -0.1, -0.65, 0, 255, 0, 0, 0, 1, 0] }
+      ]
+    },
+    infrared: {
+      filters: [
+        { t: 'cm', m: [1.35, 0.65, 0.2, 0, 18, 0.45, 0.35, 0.1, 0, -12, 0.1, 0.15, 0.55, 0, -20, 0, 0, 0, 1, 0] },
+        { t: 'gl', c: '#f97316', bx: 3, by: 3, alpha: 0.45 }
+      ]
+    },
+    ultraviolet: {
+      filters: [
+        { t: 'cm', m: [0.45, 0.1, 0.85, 0, 10, 0.15, 0.55, 0.95, 0, 8, 0.55, 0.85, 1.45, 0, 35, 0, 0, 0, 1, 0] },
+        { t: 'gl', c: '#a855f7', bx: 3.5, by: 3.5, alpha: 0.5 }
+      ]
+    },
+    uv: {
+      filters: [
+        { t: 'cm', m: [0.45, 0.1, 0.85, 0, 10, 0.15, 0.55, 0.95, 0, 8, 0.55, 0.85, 1.45, 0, 35, 0, 0, 0, 1, 0] },
+        { t: 'gl', c: '#a855f7', bx: 3.5, by: 3.5, alpha: 0.5 }
+      ]
+    },
+    deuteranopia: {
+      filters: [
+        { t: 'cm', m: [0.95, 0.05, 0, 0, 0, 0, 0.45, 0.55, 0, 0, 0.15, 0.1, 0.95, 0, 0, 0, 0, 0, 1, 0] }
+      ]
+    },
+    protanopia: {
+      filters: [
+        { t: 'cm', m: [0.567, 0.433, 0, 0, 0, 0.558, 0.442, 0, 0, 0, 0, 0.242, 0.758, 0, 0, 0, 0, 0, 1, 0] }
+      ]
+    },
+    tritanopia: {
+      filters: [
+        { t: 'cm', m: [0.95, 0.05, 0, 0, 0, 0, 0.433, 0.567, 0, 0, 0, 0.475, 0.525, 0, 0, 0, 0, 0, 1, 0] }
+      ]
+    },
+    glow: {
+      filters: [{ t: 'gl', c: '#38bdf8', bx: 5, by: 5, alpha: 0.75 }]
+    },
+    shadow: {
+      filters: [{ t: 'ds', c: '#000000', d: 4, ang: 45, bx: 5, by: 5, alpha: 0.55 }]
+    },
+    'drop-shadow': {
+      filters: [{ t: 'ds', c: '#000000', d: 4, ang: 45, bx: 5, by: 5, alpha: 0.55 }]
+    },
+    blur: {
+      filters: [{ t: 'bl', bx: 4, by: 4 }]
+    },
+    bright: {
+      colorTransform: { redMultiplier: 1.25, greenMultiplier: 1.25, blueMultiplier: 1.25, alphaMultiplier: 1, redOffset: 15, greenOffset: 15, blueOffset: 15, alphaOffset: 0 }
+    },
+    dim: {
+      colorTransform: { redMultiplier: 0.65, greenMultiplier: 0.65, blueMultiplier: 0.65, alphaMultiplier: 1, redOffset: 0, greenOffset: 0, blueOffset: 0, alphaOffset: 0 }
+    },
+    warm: {
+      colorTransform: { redMultiplier: 1.12, greenMultiplier: 1.03, blueMultiplier: 0.88, alphaMultiplier: 1, redOffset: 8, greenOffset: 2, blueOffset: -8, alphaOffset: 0 }
+    },
+    cool: {
+      colorTransform: { redMultiplier: 0.88, greenMultiplier: 1.02, blueMultiplier: 1.15, alphaMultiplier: 1, redOffset: -8, greenOffset: 0, blueOffset: 12, alphaOffset: 0 }
+    }
+  });
+
+  function parseFilterSpec(spec) {
+    if (spec === null || spec === undefined || spec === false) return null;
+    if (Array.isArray(spec)) return spec.length > 0 ? { filters: spec, colorTransform: null } : null;
+    if (typeof spec === 'object') {
+      const f = Array.isArray(spec.filters) ? spec.filters : null;
+      const cx = spec.colorTransform || null;
+      return (f && f.length > 0) || cx ? { filters: f, colorTransform: cx } : null;
+    }
+    const raw = String(spec).trim();
+    if (!raw) return null;
+    const lower = raw.toLowerCase();
+    if (lower === 'none' || lower === 'normal' || lower === 'off' || lower === '0') return null;
+    if (Object.prototype.hasOwnProperty.call(COLOR_FX_PRESETS, lower)) {
+      const p = COLOR_FX_PRESETS[lower];
+      return { filters: p.filters || null, colorTransform: p.colorTransform || null };
+    }
+    const parts = raw.split(':');
+    const head = parts[0].trim().toLowerCase();
+    if (head === 'blur') {
+      const bx = Math.max(0.5, Number(parts[1]) || 4);
+      const by = parts[2] !== undefined ? Math.max(0.5, Number(parts[2]) || bx) : bx;
+      return { filters: [{ t: 'bl', bx, by }], colorTransform: null };
+    }
+    if (head === 'glow') {
+      const c = _sanitizeFxColor(parts[1] || '#38bdf8', '#38bdf8');
+      const b = Math.max(1, Number(parts[2]) || 5);
+      const alpha = parts[3] !== undefined && Number.isFinite(Number(parts[3])) ? Math.max(0, Math.min(1, Number(parts[3]))) : 0.75;
+      return { filters: [{ t: 'gl', c, bx: b, by: b, alpha }], colorTransform: null };
+    }
+    if (head === 'shadow' || head === 'drop-shadow') {
+      const c = _sanitizeFxColor(parts[1] || '#000000', '#000000');
+      const d = Number.isFinite(Number(parts[2])) ? Number(parts[2]) : 4;
+      const b = Number.isFinite(Number(parts[3])) ? Math.max(0.5, Number(parts[3])) : 5;
+      const alpha = parts[4] !== undefined && Number.isFinite(Number(parts[4])) ? Math.max(0, Math.min(1, Number(parts[4]))) : 0.55;
+      return { filters: [{ t: 'ds', c, d, ang: 45, bx: b, by: b, alpha }], colorTransform: null };
+    }
+    return null;
+  }
+
+  function resolveSvgFilterUrl(doc, defsEl, specOrFilters, colorTransform, opts) {
+    if (!doc || !defsEl || typeof doc.createElementNS !== 'function') return null;
+    const options = opts || {};
+    let filters = null;
+    let cx = colorTransform || null;
+
+    if (Array.isArray(specOrFilters)) {
+      filters = specOrFilters;
+    } else if (typeof specOrFilters === 'string' || (specOrFilters && typeof specOrFilters === 'object')) {
+      const parsed = parseFilterSpec(specOrFilters);
+      if (parsed) {
+        filters = parsed.filters || null;
+        if (!cx && parsed.colorTransform) cx = parsed.colorTransform;
+      }
+    }
+
+    const hasFilters = options.quality !== 'LOW' && Array.isArray(filters) && filters.length > 0;
+    const hasCx = Boolean(
+      cx &&
+      (cx.redMultiplier !== 1 || cx.greenMultiplier !== 1 || cx.blueMultiplier !== 1 || cx.alphaMultiplier !== 1 ||
+       cx.redOffset !== 0 || cx.greenOffset !== 0 || cx.blueOffset !== 0 || cx.alphaOffset !== 0)
+    );
+    if (!hasFilters && !hasCx) return null;
+
+    const prefix = typeof options.prefix === 'string' && options.prefix ? options.prefix : 'ast-fx-';
+    let cacheEntry = _defsFilterCaches.get(defsEl);
+    if (!cacheEntry) {
+      cacheEntry = { map: new Map(), seq: 0 };
+      _defsFilterCaches.set(defsEl, cacheEntry);
+    }
+
+    const key = prefix + JSON.stringify({ f: hasFilters ? filters : null, c: hasCx ? cx : null });
+    if (cacheEntry.map.has(key)) {
+      return 'url(#' + cacheEntry.map.get(key) + ')';
+    }
+
+    const fid = prefix + (++cacheEntry.seq);
+    const flEl = doc.createElementNS(SVG_NS, 'filter');
+    flEl.setAttribute('id', fid);
+    flEl.setAttribute('x', '-35%');
+    flEl.setAttribute('y', '-35%');
+    flEl.setAttribute('width', '170%');
+    flEl.setAttribute('height', '170%');
+    if (options.extraAttrs && typeof options.extraAttrs === 'object') {
+      const attrKeys = Object.keys(options.extraAttrs);
+      for (let i = 0; i < attrKeys.length; i++) {
+        flEl.setAttribute(attrKeys[i], String(options.extraAttrs[attrKeys[i]]));
+      }
+    }
+
+    let prevRes = 'SourceGraphic';
+    const stepState = { i: 0 };
+
+    if (hasFilters) {
+      for (let i = 0; i < filters.length; i++) {
+        const f = filters[i];
+        if (!f) continue;
+        if (f.t === 'bl') {
+          const bx = Number(f.blurX !== undefined ? f.blurX : f.bx) || 4;
+          const by = Number(f.blurY !== undefined ? f.blurY : f.by) || 4;
+          const fe = doc.createElementNS(SVG_NS, 'feGaussianBlur');
+          fe.setAttribute('in', prevRes);
+          fe.setAttribute('stdDeviation', _fmtFxN(bx / 2) + ' ' + _fmtFxN(by / 2));
+          prevRes = 'fx_' + (++stepState.i);
+          fe.setAttribute('result', prevRes);
+          flEl.appendChild(fe);
+        } else if (f.t === 'gl' || f.t === 'ds') {
+          const rad = ((Number(f.angle !== undefined ? f.angle : f.ang) || 45) * Math.PI) / 180;
+          const dist = f.t === 'ds' ? (Number(f.distance !== undefined ? f.distance : f.d) || 4) : 0;
+          const bx = Number(f.blurX !== undefined ? f.blurX : f.bx) || 6;
+          const by = Number(f.blurY !== undefined ? f.blurY : f.by) || 6;
+          const floodCol = typeof f.c === 'string' && f.c
+            ? _sanitizeFxColor(f.c, '#000000')
+            : _hexFromRgbInt(f.color || 0);
+          const floodAlpha = _fmtFxN(f.alpha === undefined ? 1 : Number(f.alpha));
+          if (f.knockout || f.hideObject) {
+            const off = doc.createElementNS(SVG_NS, 'feOffset');
+            off.setAttribute('in', prevRes);
+            off.setAttribute('dx', _fmtFxN(Math.cos(rad) * dist));
+            off.setAttribute('dy', _fmtFxN(Math.sin(rad) * dist));
+            const offRes = 'fx_' + (++stepState.i);
+            off.setAttribute('result', offRes);
+            flEl.appendChild(off);
+
+            const bl = doc.createElementNS(SVG_NS, 'feGaussianBlur');
+            bl.setAttribute('in', offRes);
+            bl.setAttribute('stdDeviation', _fmtFxN(Math.max(0.5, bx / 2)) + ' ' + _fmtFxN(Math.max(0.5, by / 2)));
+            const blRes = 'fx_' + (++stepState.i);
+            bl.setAttribute('result', blRes);
+            flEl.appendChild(bl);
+
+            const fl = doc.createElementNS(SVG_NS, 'feFlood');
+            fl.setAttribute('flood-color', floodCol);
+            fl.setAttribute('flood-opacity', floodAlpha);
+            const flRes = 'fx_' + (++stepState.i);
+            fl.setAttribute('result', flRes);
+            flEl.appendChild(fl);
+
+            const tint = doc.createElementNS(SVG_NS, 'feComposite');
+            tint.setAttribute('in', flRes);
+            tint.setAttribute('in2', blRes);
+            tint.setAttribute('operator', 'in');
+            const tintRes = 'fx_' + (++stepState.i);
+            tint.setAttribute('result', tintRes);
+            flEl.appendChild(tint);
+
+            if (f.knockout) {
+              const ko = doc.createElementNS(SVG_NS, 'feComposite');
+              ko.setAttribute('in', tintRes);
+              ko.setAttribute('in2', prevRes);
+              ko.setAttribute('operator', 'out');
+              prevRes = 'fx_' + (++stepState.i);
+              ko.setAttribute('result', prevRes);
+              flEl.appendChild(ko);
+            } else {
+              prevRes = tintRes;
+            }
+          } else {
+            const fe = doc.createElementNS(SVG_NS, 'feDropShadow');
+            fe.setAttribute('in', prevRes);
+            fe.setAttribute('dx', _fmtFxN(Math.cos(rad) * dist));
+            fe.setAttribute('dy', _fmtFxN(Math.sin(rad) * dist));
+            fe.setAttribute('stdDeviation', _fmtFxN(Math.max(1, (bx + by) / 4)));
+            fe.setAttribute('flood-color', floodCol);
+            fe.setAttribute('flood-opacity', floodAlpha);
+            prevRes = 'fx_' + (++stepState.i);
+            fe.setAttribute('result', prevRes);
+            flEl.appendChild(fe);
+          }
+        } else if (f.t === 'bv') {
+          const rad = ((Number(f.angle) || 45) * Math.PI) / 180;
+          const dist = Number(f.distance) || 4;
+          const bx = Number(f.blurX) || 4;
+          const by = Number(f.blurY) || 4;
+          const hiCol = _hexFromRgbInt(f.highlightColor === undefined ? 0xffffff : f.highlightColor);
+          const shCol = _hexFromRgbInt(f.shadowColor === undefined ? 0x000000 : f.shadowColor);
+          const dx = Math.cos(rad) * dist;
+          const dy = Math.sin(rad) * dist;
+
+          const feHi = doc.createElementNS(SVG_NS, 'feDropShadow');
+          feHi.setAttribute('in', prevRes);
+          feHi.setAttribute('dx', _fmtFxN(-dx));
+          feHi.setAttribute('dy', _fmtFxN(-dy));
+          feHi.setAttribute('stdDeviation', _fmtFxN(Math.max(0.5, (bx + by) / 4)));
+          feHi.setAttribute('flood-color', hiCol);
+          feHi.setAttribute('flood-opacity', _fmtFxN(f.highlightAlpha === undefined ? 0.8 : f.highlightAlpha));
+          const hiRes = 'fx_' + (++stepState.i);
+          feHi.setAttribute('result', hiRes);
+          flEl.appendChild(feHi);
+
+          const feSh = doc.createElementNS(SVG_NS, 'feDropShadow');
+          feSh.setAttribute('in', hiRes);
+          feSh.setAttribute('dx', _fmtFxN(dx));
+          feSh.setAttribute('dy', _fmtFxN(dy));
+          feSh.setAttribute('stdDeviation', _fmtFxN(Math.max(0.5, (bx + by) / 4)));
+          feSh.setAttribute('flood-color', shCol);
+          feSh.setAttribute('flood-opacity', _fmtFxN(f.shadowAlpha === undefined ? 0.8 : f.shadowAlpha));
+          prevRes = 'fx_' + (++stepState.i);
+          feSh.setAttribute('result', prevRes);
+          flEl.appendChild(feSh);
+        } else if (f.t === 'cm') {
+          const rawM = Array.isArray(f.matrix) ? f.matrix : (Array.isArray(f.m) ? f.m : null);
+          if (rawM && rawM.length >= 20) {
+            const m = rawM.slice(0, 20);
+            m[4] /= 255; m[9] /= 255; m[14] /= 255; m[19] /= 255;
+            const fe = doc.createElementNS(SVG_NS, 'feColorMatrix');
+            fe.setAttribute('in', prevRes);
+            fe.setAttribute('type', 'matrix');
+            fe.setAttribute('values', m.map(_fmtFxN).join(' '));
+            prevRes = 'fx_' + (++stepState.i);
+            fe.setAttribute('result', prevRes);
+            flEl.appendChild(fe);
+          }
+        } else if ((f.t === 'cv' || f.t === 'dm' || f.t === 'tb') && typeof options.appendSurfaceFilter === 'function') {
+          prevRes = options.appendSurfaceFilter(doc, flEl, f, prevRes, stepState, _fmtFxN);
+        }
+      }
+    }
+
+    if (hasCx) {
+      const fe = doc.createElementNS(SVG_NS, 'feColorMatrix');
+      fe.setAttribute('in', prevRes);
+      fe.setAttribute('type', 'matrix');
+      const vals = [
+        cx.redMultiplier, 0, 0, 0, cx.redOffset / 255,
+        0, cx.greenMultiplier, 0, 0, cx.greenOffset / 255,
+        0, 0, cx.blueMultiplier, 0, cx.blueOffset / 255,
+        0, 0, 0, cx.alphaMultiplier, cx.alphaOffset / 255
+      ];
+      fe.setAttribute('values', vals.map(_fmtFxN).join(' '));
+      prevRes = 'fx_' + (++stepState.i);
+      fe.setAttribute('result', prevRes);
+      flEl.appendChild(fe);
+    }
+
+    defsEl.appendChild(flEl);
+    cacheEntry.map.set(key, fid);
+    return 'url(#' + fid + ')';
+  }
+
+  function applyNodeColorFx(node, spec, opts) {
+    if (!node || typeof node.setAttribute !== 'function') return null;
+    const rawStr = spec === null || spec === undefined ? '' : (typeof spec === 'string' ? spec.trim() : '');
+    const cacheKey = typeof spec === 'string' ? rawStr : JSON.stringify(spec);
+    if (node._lastFxSpec === cacheKey) {
+      return typeof node.getAttribute === 'function' ? node.getAttribute('filter') : null;
+    }
+    node._lastFxSpec = cacheKey;
+
+    if (!spec || rawStr === '' || rawStr === 'none' || rawStr === 'normal' || rawStr === 'off') {
+      if (typeof node.removeAttribute === 'function') node.removeAttribute('filter');
+      return null;
+    }
+    if (/^url\(#[A-Za-z_][\w-]*\)$/.test(rawStr)) {
+      node.setAttribute('filter', rawStr);
+      return rawStr;
+    }
+
+    const doc = (opts && opts.doc) || node.ownerDocument || (typeof document !== 'undefined' ? document : null);
+    const defsEl = (opts && opts.defsEl) || ensureMasterDefs(node);
+    const url = resolveSvgFilterUrl(doc, defsEl, spec, null, opts);
+    if (url) {
+      node.setAttribute('filter', url);
+      return url;
+    }
+    if (typeof node.removeAttribute === 'function') node.removeAttribute('filter');
+    return null;
+  }
+
+  function cyclePreset(cur, presets, delta) {
+    const list = String(presets || 'none,fluorescence,high-contrast,grayscale,invert')
+      .split(',').map((s) => s.trim()).filter(Boolean);
+    if (list.length === 0) list.push('none');
+    const idx = list.indexOf(String(cur || list[0]).trim());
+    return list[(idx < 0 ? 0 : idx + (Number(delta) < 0 ? -1 : 1) + list.length) % list.length];
+  }
+
+  const ASTFilterHelper = {
+    PRESETS: COLOR_FX_PRESETS,
+    parseFilterSpec,
+    resolveSvgFilterUrl,
+    applyNodeColorFx,
+    cyclePreset,
+  };
+
+  // ---------------------------------------------------------------------------
+  // Shared Pure-SVG Zero-Reflow Word-Wrapping & RTL/BiDi Text Helper
+  // (Shared between Lumina Player text bindings & AVM2 TextField)
+  // ---------------------------------------------------------------------------
+  const _RTL_CHAR_RE = /[\u0590-\u05FF\u0600-\u06FF\u0750-\u077F\u08A0-\u08FF\uFB50-\uFDFF\uFE70-\uFEFF]/;
+
+  function hasRtlChars(str) {
+    return typeof str === 'string' && _RTL_CHAR_RE.test(str);
+  }
+
+  function wrapTextLines(text, maxCharsPerLine, maxLines) {
+    const str = text === null || text === undefined ? '' : String(text);
+    const limit = Math.max(1, Math.floor(Number(maxCharsPerLine) || 40));
+    const maxL = Number(maxLines) > 0 ? Math.floor(Number(maxLines)) : 0;
+    const rawParas = str.split(/\r\n|\r|\n/);
+    const lines = [];
+
+    for (let p = 0; p < rawParas.length; p++) {
+      const para = rawParas[p];
+      if (!para) {
+        lines.push('');
+        continue;
+      }
+      const words = para.split(/\s+/).filter(Boolean);
+      if (words.length === 0) {
+        lines.push('');
+        continue;
+      }
+      let cur = '';
+      for (let w = 0; w < words.length; w++) {
+        let word = words[w];
+        if (!cur) {
+          while (word.length > limit) {
+            lines.push(word.slice(0, limit));
+            word = word.slice(limit);
+          }
+          cur = word;
+        } else if (cur.length + 1 + word.length <= limit) {
+          cur += ' ' + word;
+        } else {
+          lines.push(cur);
+          while (word.length > limit) {
+            lines.push(word.slice(0, limit));
+            word = word.slice(limit);
+          }
+          cur = word;
+        }
+      }
+      lines.push(cur);
+    }
+
+    if (maxL > 0 && lines.length > maxL) {
+      const clipped = lines.slice(0, maxL);
+      const last = clipped[maxL - 1] || '';
+      clipped[maxL - 1] = last.length >= limit
+        ? last.slice(0, Math.max(1, limit - 1)).replace(/\s+$/, '') + '…'
+        : last.replace(/\s+$/, '') + '…';
+      return clipped;
+    }
+    return lines;
+  }
+
+  function syncTextRtlAttrs(textEl, str) {
+    if (!textEl || typeof textEl.setAttribute !== 'function') return false;
+    const forceRtl = typeof textEl.getAttribute === 'function' && textEl.getAttribute('data-rtl') === '1';
+    const isRtl = forceRtl || hasRtlChars(str);
+    if (isRtl) {
+      textEl.setAttribute('direction', 'rtl');
+      textEl.setAttribute('unicode-bidi', 'plaintext');
+      textEl._astRtlSet = true;
+    } else if (textEl._astRtlSet && typeof textEl.removeAttribute === 'function') {
+      textEl.removeAttribute('direction');
+      textEl.removeAttribute('unicode-bidi');
+      textEl._astRtlSet = false;
+    }
+    return isRtl;
+  }
+
+  function renderWrappedSvgText(doc, textEl, text, opts) {
+    if (!textEl) return { lines: [], lineCount: 0, isRtl: false, truncated: false };
+    const options = opts || {};
+    const str = text === null || text === undefined ? '' : String(text);
+    const getAttr = typeof textEl.getAttribute === 'function' ? (k) => textEl.getAttribute(k) : () => null;
+
+    const fontSize = Number(options.fontSize) || parseFloat(getAttr('font-size')) || 14;
+    const wrapWidth = Number(options.wrapWidth) || parseFloat(getAttr('data-wrap-width')) || 0;
+    const lineHeight = Number(options.lineHeight) || parseFloat(getAttr('data-line-height')) || Math.round(fontSize * 1.28);
+    const maxLines = Number(options.maxLines) || parseInt(getAttr('data-max-lines'), 10) || 0;
+    const charFactor = Number(options.charFactor) || 0.56;
+    const xAttr = options.x !== undefined ? String(options.x) : (getAttr('x') || '0');
+
+    const maxCharsPerLine = Number(options.maxCharsPerLine) ||
+      (wrapWidth > 0 ? Math.max(4, Math.floor(wrapWidth / Math.max(5, fontSize * charFactor))) : 10000);
+
+    const isRtl = syncTextRtlAttrs(textEl, str);
+    const fullLines = wrapTextLines(str, maxCharsPerLine, 0);
+    const lines = maxLines > 0 && fullLines.length > maxLines
+      ? wrapTextLines(str, maxCharsPerLine, maxLines)
+      : fullLines;
+    const truncated = maxLines > 0 && fullLines.length > maxLines;
+
+    const useDoc = doc || textEl.ownerDocument || (typeof document !== 'undefined' ? document : null);
+    const canCreateTspan = Boolean(useDoc && typeof useDoc.createElementNS === 'function' && typeof textEl.appendChild === 'function');
+
+    if (lines.length <= 1 && !options.forceTspan) {
+      if (typeof textEl.removeChild === 'function') {
+        while (textEl.firstChild) textEl.removeChild(textEl.firstChild);
+      }
+      textEl.textContent = lines[0] || '';
+      return { lines, lineCount: lines.length, isRtl, truncated };
+    }
+
+    if (!canCreateTspan) {
+      textEl.textContent = lines.join(' ');
+      return { lines, lineCount: lines.length, isRtl, truncated };
+    }
+
+    if (typeof textEl.removeChild === 'function') {
+      while (textEl.firstChild) textEl.removeChild(textEl.firstChild);
+    } else {
+      textEl.textContent = '';
+    }
+
+    for (let i = 0; i < lines.length; i++) {
+      const tsp = useDoc.createElementNS(SVG_NS, 'tspan');
+      tsp.setAttribute('x', xAttr);
+      tsp.setAttribute('dy', i === 0 ? '0' : String(lineHeight));
+      tsp.textContent = lines[i];
+      textEl.appendChild(tsp);
+    }
+    return { lines, lineCount: lines.length, isRtl, truncated };
+  }
+
+  function applyKeyInput(tb, key, cur) {
+    if (!tb || typeof key !== 'string') return null;
+    const str = String(cur || '');
+    if (key === 'Backspace') return str.slice(0, -1);
+    if (key.length === 1 && str.length < (tb.maxChars || 64)) {
+      const ch = tb.upper ? key.toUpperCase() : key;
+      if (!tb.restrict || new RegExp('^[' + tb.restrict + ']$').test(ch)) return str + ch;
+    }
+    return null;
+  }
+
+  const ASTTextBoxHelper = {
+    hasRtlChars,
+    wrapTextLines,
+    syncTextRtlAttrs,
+    renderWrappedSvgText,
+    applyKeyInput,
+  };
+
   /**
    * Zero-GC DOM Attribute / Affine Transform Commit Boundary.
    */
   function commitBindingValue(node, attr, val) {
     if (!node) return;
-    if (attr === 'textContent' || attr === 'text') {
-      node.textContent = String(val);
+    if (attr === 'textContent' || attr === 'text' || attr === 'wrapped-text') {
+      const strVal = val === null || val === undefined ? '' : String(val);
+      const wantsWrap = attr === 'wrapped-text' ||
+        (typeof node.getAttribute === 'function' && Boolean(node.getAttribute('data-wrap-width')));
+      if (wantsWrap) {
+        renderWrappedSvgText(node.ownerDocument || (typeof document !== 'undefined' ? document : null), node, strVal);
+      } else {
+        node.textContent = strVal;
+        syncTextRtlAttrs(node, strVal);
+      }
+      return;
+    }
+    if (attr === 'fx' || attr === 'color-fx') {
+      applyNodeColorFx(node, val);
       return;
     }
     if (attr === 'mix-blend-mode' || attr === 'blend-mode' || attr === 'blend') {
@@ -1227,13 +1790,19 @@
     highlightTarget,
     getSnapshot,
     subscribe,
+    filterHelper: ASTFilterHelper,
+    textBoxHelper: ASTTextBoxHelper,
   };
 
   global.ASTSharedRenderBoundary = api;
   global.__AST_SHARED_RENDERER__ = api;
+  global.ASTFilterHelper = ASTFilterHelper;
+  global.ASTTextBoxHelper = ASTTextBoxHelper;
   if (typeof window !== 'undefined') {
     window.ASTSharedRenderBoundary = api;
     window.__AST_SHARED_RENDERER__ = api;
+    window.ASTFilterHelper = ASTFilterHelper;
+    window.ASTTextBoxHelper = ASTTextBoxHelper;
   }
   if (typeof module !== 'undefined' && module.exports) {
     module.exports = api;

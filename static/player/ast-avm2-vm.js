@@ -396,7 +396,21 @@
     }
 
     _resolveFilterUrl(filters, colorTransform) {
-      // Classic Flash LOW quality mode bypasses expensive SVG filter passes while preserving ColorTransform tints
+      // Delegate to shared pure-SVG filter engine (ASTFilterHelper in ast-render-boundary.js) when loaded
+      const sharedFx = (typeof globalThis !== 'undefined' && globalThis.ASTFilterHelper) ||
+        (typeof window !== 'undefined' && window.ASTFilterHelper) || null;
+      if (sharedFx && typeof sharedFx.resolveSvgFilterUrl === 'function' && this._defsEl && this._doc) {
+        return sharedFx.resolveSvgFilterUrl(this._doc, this._defsEl, filters, colorTransform, {
+          prefix: 'as3-fx-',
+          quality: this._quality,
+          extraAttrs: { 'data-swf-vm-def': '1' },
+          appendSurfaceFilter: SWF_SHARED && typeof SWF_SHARED.appendSurfaceFilterToSvgFilter === 'function'
+            ? SWF_SHARED.appendSurfaceFilterToSvgFilter
+            : null,
+        });
+      }
+
+      // Standalone fallback when ast-render-boundary.js is not loaded (e.g., isolated headless tests)
       const hasFilters = this._quality !== 'LOW' && Array.isArray(filters) && filters.length > 0;
       const cx = colorTransform;
       const hasCx = Boolean(

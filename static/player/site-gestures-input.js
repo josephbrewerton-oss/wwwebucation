@@ -877,6 +877,31 @@
 
     if (!scene || !this.engine.vars) return;
 
+    // Priority 1.8: Focused Pure-SVG Declarative Text-Box Input
+    const tb = this._activeTextBox;
+    if (tb) {
+      if (tb.scene && tb.scene !== scene) {
+        this._activeTextBox = null;
+      } else if (e.key === 'Escape' || e.key === 'Enter') {
+        this._activeTextBox = null;
+        if (tb.focusVar in this.engine.vars) this._writeEngineVar(tb.focusVar, 0);
+        if (typeof this.engine.applyBindings === 'function') this.engine.applyBindings(this.engine.progress || 0, 0, false);
+        if (e.preventDefault) e.preventDefault();
+        if (e.stopImmediatePropagation) e.stopImmediatePropagation();
+        return;
+      } else if (!(this.gesturePolicy && this.gesturePolicy.readOnly === true)) {
+        const tbH = (typeof globalThis !== 'undefined' && globalThis.ASTTextBoxHelper) || (typeof window !== 'undefined' && window.ASTTextBoxHelper);
+        const next = tbH && tbH.applyKeyInput ? tbH.applyKeyInput(tb, e.key, this.engine.vars[tb.varName]) : null;
+        if (next !== null) {
+          this._writeEngineVar(tb.varName, next);
+          if (typeof this.engine.applyBindings === 'function') this.engine.applyBindings(this.engine.progress || 0, 0, false);
+          if (e.preventDefault) e.preventDefault();
+          if (e.stopImmediatePropagation) e.stopImmediatePropagation();
+          return;
+        }
+      }
+    }
+
     // Priority 2: Cartridge Explicit (:sequence / :key) Rules (O(1) indexed per mounted scene)
     const cache = this._getSceneGestureCache(scene);
     if (!e.repeat && cache.sequences && cache.sequences.length > 0) {
