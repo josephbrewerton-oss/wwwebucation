@@ -363,6 +363,90 @@
       }
     }
 
+    function hasAnyMoveForDie(player, die) {
+      if (player === WHITE.id) {
+        if (wBar > 0) {
+          let dest = WHITE.enterBase + WHITE.dir * die;
+          return dest >= BLACK.homeMin && dest <= BLACK.homeMax && board[dest] >= -1;
+        }
+        let canBear = allInHome(WHITE.id);
+        let hiHome = canBear ? highestWhiteHome() : 0;
+        for (let p = 24; p >= 1; p--) {
+          if (board[p] <= 0) continue;
+          let dest = p + WHITE.dir * die;
+          if (dest >= 1) {
+            if (board[dest] >= -1) return true;
+          } else if (canBear && (dest === 0 || p === hiHome)) {
+            return true;
+          }
+        }
+        return false;
+      } else {
+        if (bBar > 0) {
+          let dest = BLACK.enterBase + BLACK.dir * die;
+          return dest >= WHITE.homeMin && dest <= WHITE.homeMax && board[dest] <= 1;
+        }
+        let canBear = allInHome(BLACK.id);
+        let loHome = canBear ? lowestBlackHome() : 25;
+        for (let p = 1; p <= 24; p++) {
+          if (board[p] >= 0) continue;
+          let dest = p + BLACK.dir * die;
+          if (dest <= 24) {
+            if (board[dest] <= 1) return true;
+          } else if (canBear && (dest === 25 || p === loHome)) {
+            return true;
+          }
+        }
+        return false;
+      }
+    }
+
+    function getSingleCheckerMove(player, fromPt, die) {
+      if (player === WHITE.id) {
+        if (wBar > 0) {
+          if (fromPt !== WHITE.bar) return null;
+          let dest = WHITE.enterBase + WHITE.dir * die;
+          if (dest >= BLACK.homeMin && dest <= BLACK.homeMax && board[dest] >= -1) {
+            return { from: WHITE.bar, to: dest, die: die, hit: board[dest] === -1 };
+          }
+          return null;
+        }
+        if (fromPt < 1 || fromPt > 24 || board[fromPt] <= 0) return null;
+        let dest = fromPt + WHITE.dir * die;
+        if (dest >= 1) {
+          if (board[dest] >= -1) {
+            return { from: fromPt, to: dest, die: die, hit: board[dest] === -1 };
+          }
+          return null;
+        }
+        if (allInHome(WHITE.id) && (dest === 0 || fromPt === highestWhiteHome())) {
+          return { from: fromPt, to: WHITE.off, die: die, hit: false };
+        }
+        return null;
+      } else {
+        if (bBar > 0) {
+          if (fromPt !== BLACK.bar) return null;
+          let dest = BLACK.enterBase + BLACK.dir * die;
+          if (dest >= WHITE.homeMin && dest <= WHITE.homeMax && board[dest] <= 1) {
+            return { from: BLACK.bar, to: dest, die: die, hit: board[dest] === 1 };
+          }
+          return null;
+        }
+        if (fromPt < 1 || fromPt > 24 || board[fromPt] >= 0) return null;
+        let dest = fromPt + BLACK.dir * die;
+        if (dest <= 24) {
+          if (board[dest] <= 1) {
+            return { from: fromPt, to: dest, die: die, hit: board[dest] === 1 };
+          }
+          return null;
+        }
+        if (allInHome(BLACK.id) && (dest === 25 || fromPt === lowestBlackHome())) {
+          return { from: fromPt, to: BLACK.off, die: die, hit: false };
+        }
+        return null;
+      }
+    }
+
     let _dfsBudget = 0;
     function maxDoublesDepth(player, dieVal, remCount) {
       if (remCount <= 0 || _dfsBudget <= 0) return 0;
@@ -370,9 +454,11 @@
         return remCount;
       }
       _dfsBudget--;
+      if (remCount === 1) {
+        return hasAnyMoveForDie(player, dieVal) ? 1 : 0;
+      }
       let moves = getLegalMovesForDie(player, dieVal);
       if (moves.length === 0) return 0;
-      if (remCount === 1) return 1;
       let best = 1;
       for (let i = 0; i < moves.length && _dfsBudget > 0; i++) {
         applyRawMove(player, moves[i]);
@@ -405,13 +491,33 @@
         let firstMoves = getLegalMovesForDie(player, dVal);
         if (firstMoves.length === 0) return [];
         let remAfter = curDice.length - 1;
+        // Exact fast-path: if independent non-overshoot checkers that can legally play dVal right now
+        // already total >= curDice.length, every move in firstMoves is guaranteed to reach max depth.
+        let onBar = (player === WHITE.id) ? wBar : bBar;
+        let safeAvail = 0;
+        if (onBar > 0) {
+          safeAvail = onBar;
+        } else {
+          for (let i = 0; i < firstMoves.length; i++) {
+            let fm = firstMoves[i];
+            let isOvershootBear = (player === WHITE.id)
+              ? (fm.to === WHITE.off && fm.die !== fm.from)
+              : (fm.to === BLACK.off && fm.die !== (25 - fm.from));
+            if (!isOvershootBear) {
+              safeAvail += (player === WHITE.id) ? board[fm.from] : (-board[fm.from]);
+            }
+          }
+        }
+        if (safeAvail >= curDice.length) {
+          return firstMoves;
+        }
         let scored = [];
         let maxDepth = 0;
         for (let i = 0; i < firstMoves.length; i++) {
           let m = firstMoves[i];
           applyRawMove(player, m);
           let won = (player === WHITE.id && wOff >= 15) || (player === BLACK.id && bOff >= 15);
-          _dfsBudget = 250;
+          _dfsBudget = 40;
           let depth = won ? curDice.length : (1 + maxDoublesDepth(player, dVal, remAfter));
           undoRawMove(player, m);
           scored.push({ move: m, depth: depth });
@@ -434,17 +540,17 @@
         let m = movesA[i];
         applyRawMove(player, m);
         let won = (player === WHITE.id && wOff >= 15) || (player === BLACK.id && bOff >= 15);
-        let follow = won ? [m] : getLegalMovesForDie(player, b);
+        let okFollow = won || hasAnyMoveForDie(player, b);
         undoRawMove(player, m);
-        if (follow.length > 0) bothMoves.push(m);
+        if (okFollow) bothMoves.push(m);
       }
       for (let i = 0; i < movesB.length; i++) {
         let m = movesB[i];
         applyRawMove(player, m);
         let won = (player === WHITE.id && wOff >= 15) || (player === BLACK.id && bOff >= 15);
-        let follow = won ? [m] : getLegalMovesForDie(player, a);
+        let okFollow = won || hasAnyMoveForDie(player, a);
         undoRawMove(player, m);
-        if (follow.length > 0) bothMoves.push(m);
+        if (okFollow) bothMoves.push(m);
       }
 
       if (bothMoves.length > 0) {
@@ -458,8 +564,8 @@
       }
     }
 
-    function getPathsFromPoint(player, fromPt) {
-      let legal1 = getAllLegalMoves(player);
+    function getPathsFromPoint(player, fromPt, preLegal) {
+      let legal1 = preLegal ? preLegal : getAllLegalMoves(player);
       let pathsByDest = {};
       let firstSteps = [];
       for (let i = 0; i < legal1.length; i++) {
@@ -483,37 +589,69 @@
       }
 
       if (dice.length >= 2) {
-        let queue = [];
-        for (let i = 0; i < firstSteps.length; i++) {
-          let m1 = firstSteps[i];
-          if (m1.to === 0 || m1.to === 26) continue;
-          let rem = dice.slice();
-          let idx = rem.indexOf(m1.die);
-          if (idx !== -1) rem.splice(idx, 1);
-          queue.push({ steps: [m1], rem: rem, pos: m1.to });
+        let allSame = true;
+        for (let i = 1; i < dice.length; i++) {
+          if (dice[i] !== dice[0]) { allSame = false; break; }
         }
-        let guard = 0;
-        while (queue.length > 0 && guard < 40) {
-          guard++;
-          let cur = queue.shift();
-          if (cur.rem.length === 0) continue;
-          for (let s = 0; s < cur.steps.length; s++) applyRawMove(player, cur.steps[s]);
-          let nextLegal = getAllLegalMoves(player, cur.rem);
-          for (let j = 0; j < nextLegal.length; j++) {
-            let nm = nextLegal[j];
-            if (nm.from !== cur.pos) continue;
-            let newSteps = cur.steps.concat([nm]);
-            if (!pathsByDest[nm.to]) {
-              pathsByDest[nm.to] = newSteps;
+        if (allSame) {
+          let dVal = dice[0];
+          let m1 = firstSteps[0];
+          if (m1.to !== 0 && m1.to !== 26) {
+            let onBar = (player === WHITE.id) ? wBar : bBar;
+            let safeAvail = 0;
+            if (onBar > 0) {
+              safeAvail = onBar;
+            } else {
+              for (let i = 0; i < legal1.length; i++) {
+                let fm = legal1[i];
+                let isOvershootBear = (player === WHITE.id)
+                  ? (fm.to === WHITE.off && fm.die !== fm.from)
+                  : (fm.to === BLACK.off && fm.die !== (25 - fm.from));
+                if (!isOvershootBear) {
+                  safeAvail += (player === WHITE.id) ? board[fm.from] : (-board[fm.from]);
+                }
+              }
             }
-            if (nm.to !== 0 && nm.to !== 26 && cur.rem.length > 1) {
-              let rem2 = cur.rem.slice();
-              let idx2 = rem2.indexOf(nm.die);
-              if (idx2 !== -1) rem2.splice(idx2, 1);
-              queue.push({ steps: newSteps, rem: rem2, pos: nm.to });
+            applyRawMove(player, m1);
+            let won1 = (player === WHITE.id && wOff >= 15) || (player === BLACK.id && bOff >= 15);
+            let optDepth = (won1 || safeAvail >= dice.length) ? dice.length : (1 + (function () { _dfsBudget = 40; return maxDoublesDepth(player, dVal, dice.length - 1); })());
+            let chain = [m1];
+            let curPos = m1.to;
+            for (let hop = 2; hop <= dice.length; hop++) {
+              let nm = getSingleCheckerMove(player, curPos, dVal);
+              if (!nm) break;
+              applyRawMove(player, nm);
+              chain.push(nm);
+              let remDice = dice.length - hop;
+              let wonH = (player === WHITE.id && wOff >= 15) || (player === BLACK.id && bOff >= 15);
+              let canFinish = true;
+              if (!wonH && remDice > 0 && safeAvail < dice.length) {
+                _dfsBudget = 40;
+                let maxRem = maxDoublesDepth(player, dVal, remDice);
+                canFinish = (hop + maxRem) >= optDepth;
+              }
+              if (canFinish && !pathsByDest[nm.to]) {
+                pathsByDest[nm.to] = chain.slice();
+              }
+              curPos = nm.to;
+              if (curPos === 0 || curPos === 26) break;
+            }
+            for (let s = chain.length - 1; s >= 0; s--) undoRawMove(player, chain[s]);
+          }
+        } else {
+          let a = dice[0];
+          let b = dice[1];
+          for (let i = 0; i < firstSteps.length; i++) {
+            let m1 = firstSteps[i];
+            if (m1.to === 0 || m1.to === 26) continue;
+            let otherDie = (m1.die === a) ? b : a;
+            applyRawMove(player, m1);
+            let nm = getSingleCheckerMove(player, m1.to, otherDie);
+            undoRawMove(player, m1);
+            if (nm && !pathsByDest[nm.to]) {
+              pathsByDest[nm.to] = [m1, nm];
             }
           }
-          for (let s = cur.steps.length - 1; s >= 0; s--) undoRawMove(player, cur.steps[s]);
         }
       }
 
@@ -523,21 +661,21 @@
     function resolvePlayerClick(pt) {
       let legal = getAllLegalMoves(1);
       if (selectedPt >= 0) {
-        let paths = getPathsFromPoint(1, selectedPt);
+        let paths = getPathsFromPoint(1, selectedPt, legal);
         let steps = paths[pt];
         if (steps && steps.length > 0) {
-          return { action: 'move', steps: steps };
+          return { action: 'move', steps: steps, legal: legal };
         }
       }
       for (let i = 0; i < legal.length; i++) {
         if (legal[i].from === pt) {
-          return { action: 'select', pt: pt };
+          return { action: 'select', pt: pt, legal: legal };
         }
       }
       if (selectedPt >= 0) {
-        return { action: 'deselect' };
+        return { action: 'deselect', legal: legal };
       }
-      return { action: 'none' };
+      return { action: 'none', legal: legal };
     }
 
     function applyMove(player, move) {
@@ -680,7 +818,7 @@
       } else if (msg) {
         setVar('status_msg', msg);
       }
-      syncView();
+      syncView(legal);
     }
 
     function rollOpeningThrow() {
@@ -731,7 +869,7 @@
     }
 
     // 4. VIEW SYNC
-    function syncView() {
+    function syncView(preLegal) {
       setVar('turn', turn);
       setVar('phase', phase);
       setVar('opening_roll', isOpening ? 1 : 0);
@@ -830,9 +968,10 @@
           wi++;
         }
       }
+      let wBarStep = wBar <= 5 ? 24 : (116 / (wBar - 1));
       for (let k = 0; k < wBar && wi < 15; k++) {
         setVar('c' + wi + '_x', 355);
-        setVar('c' + wi + '_y', 102 + k * 24);
+        setVar('c' + wi + '_y', Math.round(92 + k * wBarStep));
         setVar('c' + wi + '_sy', 1.0);
         wi++;
       }
@@ -857,9 +996,10 @@
           bi++;
         }
       }
+      let bBarStep = bBar <= 5 ? 24 : (116 / (bBar - 1));
       for (let k = 0; k < bBar && bi < 30; k++) {
         setVar('c' + bi + '_x', 355);
-        setVar('c' + bi + '_y', 392 - k * 24);
+        setVar('c' + bi + '_y', Math.round(402 - k * bBarStep));
         setVar('c' + bi + '_sy', 1.0);
         bi++;
       }
@@ -872,7 +1012,7 @@
 
       for (let p = 0; p <= 25; p++) setVar('hl_' + p, 0);
       if (turn === 1 && phase === 1) {
-        let legal = getAllLegalMoves(1);
+        let legal = preLegal ? preLegal : getAllLegalMoves(1);
         for (let i = 0; i < legal.length; i++) {
           setVar('hl_' + legal[i].from, 1);
         }
@@ -880,7 +1020,7 @@
         if (hintTo >= 0) setVar('hl_' + hintTo, 4);
         if (selectedPt >= 0) {
           setVar('hl_' + selectedPt, 2);
-          let paths = getPathsFromPoint(1, selectedPt);
+          let paths = getPathsFromPoint(1, selectedPt, legal);
           for (let dest = 0; dest <= 25; dest++) {
             if (paths[dest]) setVar('hl_' + dest, 3);
           }
@@ -955,7 +1095,7 @@
       } else {
         setVar('status_msg', 'Your throw: ' + yourD1 + ' & ' + yourD2 + (yourIsDoubles ? ' (DOUBLES! 4 moves)' : '') + ' — pick a green checker, then a cyan target.');
       }
-      syncView();
+      syncView(legal);
     }
 
     function onUndo() {
@@ -1026,10 +1166,10 @@
         setVar('status_msg', selectedPt >= 0
           ? 'Selected ' + (selectedPt === 25 ? 'Bar' : 'Point ' + selectedPt) + ' — tap a cyan highlight to move.'
           : 'Selection cleared — pick any green-highlighted point.');
-        syncView();
+        syncView(decision.legal);
       } else if (decision.action === 'deselect') {
         selectedPt = -1;
-        syncView();
+        syncView(decision.legal);
       }
     }
 
@@ -1058,7 +1198,7 @@
       let toTxt = best.to === 0 ? 'Bear Off' : ('Point ' + best.to);
       setVar('status_msg', 'Hint: Move ' + fromTxt + ' -> ' + toTxt + ' (die ' + best.die + ')' + (best.hit ? ' — hits Ebony blot!' : ''));
       playTone('587.33,783.99');
-      syncView();
+      syncView(legal);
     }
 
     function onAiStep() {
