@@ -1823,6 +1823,8 @@ export async function emitSwfStageAndAst(
         sprites.size > 0 ||
         buttons.size > 0 ||
         editTexts.size > 0 ||
+        sounds.size > 0 ||
+        startSounds.length > 0 ||
         Object.keys(exportsMap).length > 0 ||
         timelineFrames.length > 1);
 

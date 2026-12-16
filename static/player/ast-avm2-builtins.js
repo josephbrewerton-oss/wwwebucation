@@ -366,9 +366,32 @@
       }, {}, 'flash.events.EventDispatcher');
       this._registerBuiltin('flash.media.SoundChannel', function () { return new AS3SoundChannel(null); }, {}, 'flash.events.EventDispatcher');
       this._registerBuiltin('flash.media.SoundTransform', function (v, p) { return new AS3SoundTransform(v, p); }, {});
-      this._registerBuiltin('flash.media.SoundMixer', function () { return {}; }, {
+      const soundMixerStatics = {
         stopAll: () => self._soundEngine.stopAll(),
-      });
+        areSoundsInaccessible: () => false,
+        bufferTime: 1000,
+        computeSpectrum: (outputArray, fftMode, stretchFactor) => {
+          if (self._soundEngine && typeof self._soundEngine.computeSpectrum === 'function') {
+            self._soundEngine.computeSpectrum(outputArray, Boolean(fftMode), Number(stretchFactor) || 0);
+          }
+        },
+        get soundTransform() {
+          const cur = self._soundEngine && self._soundEngine.getSoundTransform
+            ? self._soundEngine.getSoundTransform()
+            : null;
+          if (cur instanceof AS3SoundTransform) return cur;
+          return new AS3SoundTransform(cur ? cur.volume : 1, cur ? cur.pan : 0);
+        },
+        set soundTransform(v) {
+          const next = v instanceof AS3SoundTransform
+            ? v
+            : new AS3SoundTransform(v ? v.volume : 1, v ? v.pan : 0);
+          if (self._soundEngine && self._soundEngine.setSoundTransform) {
+            self._soundEngine.setSoundTransform(next);
+          }
+        },
+      };
+      this._registerBuiltin('flash.media.SoundMixer', function () { return {}; }, soundMixerStatics);
 
       // flash.display constants
       this._registerBuiltin('flash.display.BlendMode', function () { return {}; }, {
@@ -955,7 +978,7 @@
         const isRootDocClass = clsDesc.qname === this.program.dc || clsDesc.simpleName === this.program.dc;
         const tlDef = clsDesc.symbolCharId > 0
           ? (this.program.sp && this.program.sp[clsDesc.symbolCharId])
-          : (isRootDocClass ? { fc: this.program.fc || 1, l: this.program.l || [], fr: this.program.fr || [] } : null);
+          : (isRootDocClass ? { fc: this.program.fc || 1, l: this.program.l || [], fr: this.program.fr || [], sf: this.program.sf || [] } : null);
         obj = new AS3MovieClip(this, tlDef);
       } else if (nativeAncestor && nativeAncestor.nativeCtor) {
         obj = nativeAncestor.nativeCtor.apply(null, []);

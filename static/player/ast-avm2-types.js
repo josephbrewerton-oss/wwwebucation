@@ -538,8 +538,20 @@
 
   class AS3SoundTransform {
     constructor(vol, panning) {
-      this.volume = vol === undefined ? 1 : Number(vol);
-      this.pan = panning === undefined ? 0 : Number(panning);
+      this._volume = vol === undefined ? 1 : Number(vol);
+      this._pan = panning === undefined ? 0 : clampNum(panning, -1, 1);
+      this.leftToLeft = Math.min(1, 1 - this._pan);
+      this.leftToRight = 0;
+      this.rightToLeft = 0;
+      this.rightToRight = Math.min(1, 1 + this._pan);
+    }
+    get volume() { return this._volume; }
+    set volume(v) { this._volume = Number(v) || 0; }
+    get pan() { return this._pan; }
+    set pan(v) {
+      this._pan = clampNum(Number(v) || 0, -1, 1);
+      this.leftToLeft = Math.min(1, 1 - this._pan);
+      this.rightToRight = Math.min(1, 1 + this._pan);
     }
   }
 
@@ -548,7 +560,24 @@
       super();
       this._handle = handle;
       this._soundTransform = soundTransform || new AS3SoundTransform(1, 0);
-      this.position = 0;
+    }
+    get position() {
+      if (this._handle && typeof this._handle.getPosition === 'function') {
+        return this._handle.getPosition();
+      }
+      return 0;
+    }
+    get leftPeak() {
+      if (this._handle && typeof this._handle.getPeaks === 'function') {
+        return this._handle.getPeaks().left;
+      }
+      return 0;
+    }
+    get rightPeak() {
+      if (this._handle && typeof this._handle.getPeaks === 'function') {
+        return this._handle.getPeaks().right;
+      }
+      return 0;
     }
     get soundTransform() { return this._soundTransform; }
     set soundTransform(v) {
@@ -565,6 +594,24 @@
       super();
       this._vm = vm;
       this._soundId = Number(soundId) || 0;
+      this.url = null;
+      this.isBuffering = false;
+      this.id3 = { songName: '', artist: '', album: '', comment: '', genre: '', track: '', year: '' };
+    }
+    get length() {
+      if (this._vm && this._vm._soundEngine && typeof this._vm._soundEngine.getSoundInfo === 'function') {
+        return this._vm._soundEngine.getSoundInfo(this._soundId).lengthMs;
+      }
+      return 0;
+    }
+    get bytesTotal() {
+      if (this._vm && this._vm._soundEngine && typeof this._vm._soundEngine.getSoundInfo === 'function') {
+        return this._vm._soundEngine.getSoundInfo(this._soundId).bytesTotal;
+      }
+      return 0;
+    }
+    get bytesLoaded() {
+      return this.bytesTotal;
     }
     play(startTime, loops, sndTransform) {
       const tr = sndTransform || new AS3SoundTransform(1, 0);
@@ -577,6 +624,57 @@
       channel = new AS3SoundChannel(handle, tr);
       return channel;
     }
+    extract(target, length, startPosition) {
+      if (this._vm && this._vm._soundEngine && typeof this._vm._soundEngine.extractPcm === 'function') {
+        return this._vm._soundEngine.extractPcm(this._soundId, target, length, startPosition || 0);
+      }
+      return 0;
+    }
+    loadCompressedDataFromByteArray(bytes, bytesLength) {
+      if (!bytes || !bytes._buf || !this._vm || !this._vm._soundEngine) return;
+      const avail = Math.max(0, (bytes._len || 0) - (bytes._pos || 0));
+      const len = bytesLength ? Math.min(avail, Number(bytesLength) >>> 0) : avail;
+      if (len <= 0) return;
+      const raw = bytes._buf.subarray(bytes._pos, bytes._pos + len);
+      bytes._pos += len;
+      // Prefix 0 SeekSamples so AVM2SoundEngine MP3 pipeline treats it uniformly
+      const withHdr = new Uint8Array(2 + len);
+      withHdr.set(raw, 2);
+      const b64 = NS.bytesToBase64 ? NS.bytesToBase64(withHdr) : '';
+      this._soundId = this._vm._soundEngine.registerDynamicSound({
+        id: 0,
+        fmt: 2,
+        rate: 44100,
+        s16: 1,
+        st: 1,
+        sc: 0,
+        seek: 0,
+        b64,
+      });
+    }
+    loadPCMFromByteArray(bytes, samples, format, stereo, sampleRate) {
+      if (!bytes || !bytes._buf || !this._vm || !this._vm._soundEngine) return;
+      const count = Math.max(0, Math.min(44100 * 30, Math.floor(Number(samples) || 0)));
+      const isFloat = String(format || 'float').toLowerCase() !== 'short';
+      const isStereo = stereo === undefined ? true : Boolean(stereo);
+      const rate = Math.max(5512, Math.min(96000, Number(sampleRate) || 44100));
+      const chCount = isStereo ? 2 : 1;
+      const chs = isStereo ? [new Float32Array(count), new Float32Array(count)] : [new Float32Array(count)];
+      let readSamples = 0;
+      for (let i = 0; i < count; i++) {
+        if (bytes.bytesAvailable < (isFloat ? 4 : 2) * chCount) break;
+        for (let c = 0; c < chCount; c++) {
+          chs[c][i] = isFloat ? bytes.readFloat() : (bytes.readShort() / 32768);
+        }
+        readSamples++;
+      }
+      const trimmed = chs.map((arr) => arr.subarray(0, readSamples));
+      this._soundId = this._vm._soundEngine.registerDynamicSound(
+        { id: 0, fmt: 3, rate, s16: 1, st: isStereo ? 1 : 0, sc: readSamples, b64: '' },
+        { sampleRate: rate, channels: trimmed }
+      );
+    }
+    close() {}
   }
 
   class AS3Timer extends BaseDispatcher {

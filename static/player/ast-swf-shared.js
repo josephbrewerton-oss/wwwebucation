@@ -236,6 +236,188 @@
     return out.map((arr) => Float32Array.from(arr));
   }
 
+  // MPEG-1 / MPEG-2 / MPEG-2.5 Layer III header tables for SWF MP3 framing & duration analysis
+  const MP3_BITRATES_V1_L3 = [0, 32, 40, 48, 56, 64, 80, 96, 112, 128, 160, 192, 224, 256, 320, 0];
+  const MP3_BITRATES_V2_L3 = [0, 8, 16, 24, 32, 40, 48, 56, 64, 80, 96, 112, 128, 144, 160, 0];
+  const MP3_RATES_V1 = [44100, 48000, 32000, 0];
+  const MP3_RATES_V2 = [22050, 24000, 16000, 0];
+  const MP3_RATES_V25 = [11025, 12000, 8000, 0];
+
+  function parseMpegAudioFrameHeader(bytes, offset) {
+    if (!bytes || offset + 4 > bytes.length) return null;
+    if (bytes[offset] !== 0xff || (bytes[offset + 1] & 0xe0) !== 0xe0) return null;
+    const versionBits = (bytes[offset + 1] >>> 3) & 0x03; // 0=2.5, 1=res, 2=2, 3=1
+    const layerBits = (bytes[offset + 1] >>> 1) & 0x03;   // 1=Layer III
+    const bitrateIdx = (bytes[offset + 2] >>> 4) & 0x0f;
+    const rateIdx = (bytes[offset + 2] >>> 2) & 0x03;
+    const padding = (bytes[offset + 2] >>> 1) & 0x01;
+    const channelMode = (bytes[offset + 3] >>> 6) & 0x03; // 3=mono, 0..2=stereo
+    if (versionBits === 1 || layerBits !== 1 || bitrateIdx === 0 || bitrateIdx === 15 || rateIdx === 3) {
+      return null;
+    }
+    const isV1 = versionBits === 3;
+    const bitrateKbps = isV1 ? MP3_BITRATES_V1_L3[bitrateIdx] : MP3_BITRATES_V2_L3[bitrateIdx];
+    const sampleRate = versionBits === 3
+      ? MP3_RATES_V1[rateIdx]
+      : (versionBits === 2 ? MP3_RATES_V2[rateIdx] : MP3_RATES_V25[rateIdx]);
+    if (!bitrateKbps || !sampleRate) return null;
+    const samplesPerFrame = isV1 ? 1152 : 576;
+    const frameBytes = Math.floor(((isV1 ? 144000 : 72000) * bitrateKbps) / sampleRate) + padding;
+    if (frameBytes < 4) return null;
+    return {
+      versionBits,
+      bitrateKbps,
+      sampleRate,
+      channels: channelMode === 3 ? 1 : 2,
+      samplesPerFrame,
+      frameBytes,
+    };
+  }
+
+  /**
+   * Strips SWF's 2-byte signed SeekSamples prefix (when present), locates the first
+   * valid MPEG Layer III sync header, and scans frame headers to compute exact stream
+   * metadata (sampleRate, channels, totalSamples, durationMs, frameCount).
+   */
+  function extractSwfMp3Payload(bytes, explicitSeek) {
+    if (!bytes || bytes.length === 0) {
+      return {
+        mp3Bytes: new Uint8Array(0),
+        seekSamples: 0,
+        sampleRate: 44100,
+        channels: 1,
+        totalSamples: 0,
+        durationMs: 0,
+        frameCount: 0,
+      };
+    }
+
+    let seekSamples = 0;
+    let scanStart = 0;
+    const hasRawSyncAt0 = parseMpegAudioFrameHeader(bytes, 0) !== null;
+    if (explicitSeek !== undefined && explicitSeek !== null && hasRawSyncAt0) {
+      seekSamples = Number(explicitSeek) | 0;
+      scanStart = 0;
+    } else if (bytes.length >= 2) {
+      const rawSeek = bytes[0] | (bytes[1] << 8);
+      seekSamples = explicitSeek !== undefined && explicitSeek !== null
+        ? (Number(explicitSeek) | 0)
+        : (rawSeek & 0x8000 ? rawSeek - 0x10000 : rawSeek);
+      scanStart = 2;
+    }
+
+    // Locate first valid MPEG Layer III frame header (handles optional ID3 or padding bytes)
+    let firstSync = -1;
+    const maxScan = Math.min(bytes.length - 4, scanStart + 4096);
+    for (let i = scanStart; i <= maxScan; i++) {
+      const hdr = parseMpegAudioFrameHeader(bytes, i);
+      if (hdr) {
+        // Confirm next frame header if stream contains >= 2 frames for high-confidence sync
+        if (i + hdr.frameBytes + 4 <= bytes.length) {
+          if (parseMpegAudioFrameHeader(bytes, i + hdr.frameBytes)) {
+            firstSync = i;
+            break;
+          }
+        } else if (firstSync < 0) {
+          firstSync = i;
+        }
+      }
+    }
+    if (firstSync < 0) firstSync = scanStart;
+
+    const mp3Bytes = bytes.slice(firstSync);
+    let pos = 0;
+    let frameCount = 0;
+    let totalSamples = 0;
+    let sampleRate = 44100;
+    let channels = 1;
+    while (pos + 4 <= mp3Bytes.length && frameCount < 200000) {
+      const hdr = parseMpegAudioFrameHeader(mp3Bytes, pos);
+      if (!hdr) {
+        pos++;
+        continue;
+      }
+      if (frameCount === 0) {
+        sampleRate = hdr.sampleRate;
+        channels = hdr.channels;
+      }
+      frameCount++;
+      totalSamples += hdr.samplesPerFrame;
+      pos += hdr.frameBytes;
+    }
+    const effectiveSamples = Math.max(0, totalSamples - Math.max(0, seekSamples));
+    const durationMs = sampleRate > 0 ? (effectiveSamples / sampleRate) * 1000 : 0;
+
+    return {
+      mp3Bytes,
+      seekSamples,
+      sampleRate,
+      channels,
+      totalSamples: effectiveSamples,
+      durationMs,
+      frameCount,
+    };
+  }
+
+  /**
+   * Trims leading MP3 encoder delay (seekSamples) and trailing padding (expectedSamples)
+   * from a decoded Web Audio AudioBuffer for gapless SWF sound loops.
+   */
+  function trimAudioBufferForSeek(ctx, audioBuf, seekSamples, expectedSamples) {
+    if (!ctx || !audioBuf || typeof ctx.createBuffer !== 'function') return audioBuf;
+    const len = audioBuf.length | 0;
+    if (len <= 0) return audioBuf;
+    const trimStart = Math.max(0, Math.min(len - 1, Math.floor(Number(seekSamples) || 0)));
+    const exp = Math.floor(Number(expectedSamples) || 0);
+    const avail = len - trimStart;
+    const outLen = exp > 0 && exp < avail ? exp : avail;
+    if (trimStart === 0 && outLen === len) return audioBuf;
+    if (outLen <= 0) return audioBuf;
+    try {
+      const chCount = audioBuf.numberOfChannels || 1;
+      const trimmed = ctx.createBuffer(chCount, outLen, audioBuf.sampleRate);
+      for (let c = 0; c < chCount; c++) {
+        const srcCh = audioBuf.getChannelData(c);
+        const dstCh = trimmed.getChannelData(c);
+        dstCh.set(srcCh.subarray(trimStart, trimStart + outLen));
+      }
+      return trimmed;
+    } catch (_) {
+      return audioBuf;
+    }
+  }
+
+  /**
+   * Schedules SWF SOUNDINFO volume envelope points ([pos44k, left0_32768, right0_32768])
+   * onto a Web Audio GainNode (and optional StereoPannerNode).
+   */
+  function scheduleSwfSoundEnvelope(ctx, gainNode, panNode, baseVolume, envPoints, startCtxTime) {
+    if (!ctx || !gainNode || !Array.isArray(envPoints) || envPoints.length === 0) return;
+    const t0 = startCtxTime !== undefined ? startCtxTime : (ctx.currentTime || 0);
+    const param = gainNode.gain;
+    if (!param || typeof param.setValueAtTime !== 'function') return;
+    for (let i = 0; i < envPoints.length; i++) {
+      const pt = envPoints[i];
+      if (!Array.isArray(pt) || pt.length < 3) continue;
+      const dtSec = Math.max(0, (Number(pt[0]) || 0) / 44100);
+      const l = Math.max(0, Math.min(1, (Number(pt[1]) || 0) / 32768));
+      const r = Math.max(0, Math.min(1, (Number(pt[2]) || 0) / 32768));
+      const avgGain = Math.max(0, Math.min(2, ((l + r) * 0.5) * baseVolume));
+      const atTime = t0 + dtSec;
+      try {
+        if (i === 0) param.setValueAtTime(avgGain, atTime);
+        else if (typeof param.linearRampToValueAtTime === 'function') param.linearRampToValueAtTime(avgGain, atTime);
+        else param.setValueAtTime(avgGain, atTime);
+        if (panNode && panNode.pan && typeof panNode.pan.setValueAtTime === 'function') {
+          const sum = l + r;
+          const panVal = sum > 1e-6 ? Math.max(-1, Math.min(1, (r - l) / sum)) : 0;
+          if (i === 0) panNode.pan.setValueAtTime(panVal, atTime);
+          else if (typeof panNode.pan.linearRampToValueAtTime === 'function') panNode.pan.linearRampToValueAtTime(panVal, atTime);
+        }
+      } catch (_) {}
+    }
+  }
+
   function normalizeBlendModeName(bm) {
     if (bm === undefined || bm === null || bm === '') return 'normal';
     if (typeof bm === 'number') {
@@ -1423,6 +1605,10 @@
     bytesToBase64,
     ADPCM_STEP_TABLE,
     decodeSwfAdpcm,
+    parseMpegAudioFrameHeader,
+    extractSwfMp3Payload,
+    trimAudioBufferForSeek,
+    scheduleSwfSoundEnvelope,
     normalizeBlendModeName,
     blendModeToCss,
     applyBlendMode,

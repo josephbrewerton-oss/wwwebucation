@@ -18,6 +18,7 @@
 import {
   parseDefineSoundTag,
   parseStartSoundTag,
+  parseStartSound2Tag,
   parseSwfBitmapTag,
   parseSwfJpegTablesTag,
   type SwfSoundDef,
@@ -222,6 +223,7 @@ export async function transpileSwfToAst(
       st: number;
       firstFrame: number;
       totalSamples: number;
+      latencySeek: number;
       chunks: Uint8Array[];
       totalBytes: number;
     } | null = null;
@@ -233,13 +235,18 @@ export async function transpileSwfToAst(
       if (totalSoundBytes + activeStream.totalBytes <= 3 * 1024 * 1024) {
         const extraHdr = activeStream.fmt === 2 ? 2 : 0; // MP3 DefineSound expects 2-byte SeekSamples prefix
         const merged = new Uint8Array(extraHdr + activeStream.totalBytes);
+        if (extraHdr === 2) {
+          const sk = activeStream.latencySeek & 0xffff;
+          merged[0] = sk & 0xff;
+          merged[1] = (sk >>> 8) & 0xff;
+        }
         let off = extraHdr;
         for (const ch of activeStream.chunks) {
           merged.set(ch, off);
           off += ch.length;
         }
         const streamId = ++streamSoundSeq;
-        sounds.set(streamId, {
+        const sndDef: SwfSoundDef = {
           id: streamId,
           fmt: activeStream.fmt,
           rate: activeStream.rate,
@@ -247,7 +254,11 @@ export async function transpileSwfToAst(
           st: activeStream.st,
           sc: activeStream.totalSamples,
           b64: bytesToBase64(merged),
-        });
+        };
+        if (activeStream.fmt === 2 && activeStream.latencySeek !== 0) {
+          sndDef.seek = activeStream.latencySeek;
+        }
+        sounds.set(streamId, sndDef);
         startSounds.push({ f: Math.max(1, activeStream.firstFrame), id: streamId, noMult: 1 });
         totalSoundBytes += merged.length;
       }
@@ -296,6 +307,14 @@ export async function transpileSwfToAst(
         } catch {
           bucketErrors.display++;
         }
+      } else if (tagType === 89) {
+        // StartSound2 (Tag 89): AS3 class-name timeline sound trigger
+        try {
+          const ev = parseStartSound2Tag(payload, reader.offset, nextTagOffset, currentFrame);
+          if (ev) startSounds.push(ev);
+        } catch {
+          bucketErrors.display++;
+        }
       } else if (tagType === 18 || tagType === 45) {
         // SoundStreamHead (18) / SoundStreamHead2 (45): stitch timeline streaming audio for native Web Audio decode
         flushActiveSoundStream();
@@ -308,7 +327,8 @@ export async function transpileSwfToAst(
             const s16 = (streamFlags >>> 1) & 0x01;
             const st = streamFlags & 0x01;
             reader.readUI16(); // AvgStreamSampleCount
-            if (fmt === 2 && reader.offset + 2 <= nextTagOffset) reader.readSI16(); // LatencySeek
+            let latencySeek = 0;
+            if (fmt === 2 && reader.offset + 2 <= nextTagOffset) latencySeek = reader.readSI16();
             const rates = [5512, 11025, 22050, 44100];
             if (fmt <= 3) {
               activeStream = {
@@ -318,6 +338,7 @@ export async function transpileSwfToAst(
                 st,
                 firstFrame: 0,
                 totalSamples: 0,
+                latencySeek,
                 chunks: [],
                 totalBytes: 0,
               };

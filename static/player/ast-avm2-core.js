@@ -929,14 +929,75 @@
     return [new Float32Array(0)];
   }
 
+  function _extractSwfMp3Payload(bytes, explicitSeek) {
+    if (SWF_SHARED.extractSwfMp3Payload) return SWF_SHARED.extractSwfMp3Payload(bytes, explicitSeek);
+    const mp3Bytes = bytes.length > 2 ? bytes.slice(2) : bytes.slice();
+    const rawSeek = bytes.length >= 2 ? (bytes[0] | (bytes[1] << 8)) : 0;
+    const seekSamples = explicitSeek !== undefined && explicitSeek !== null
+      ? (Number(explicitSeek) | 0)
+      : (rawSeek & 0x8000 ? rawSeek - 0x10000 : rawSeek);
+    return { mp3Bytes, seekSamples, sampleRate: 44100, channels: 1, totalSamples: 0, durationMs: 0, frameCount: 0 };
+  }
+
+  function _trimAudioBufferForSeek(ctx, audioBuf, seekSamples, expectedSamples) {
+    if (SWF_SHARED.trimAudioBufferForSeek) {
+      return SWF_SHARED.trimAudioBufferForSeek(ctx, audioBuf, seekSamples, expectedSamples);
+    }
+    return audioBuf;
+  }
+
+  function _scheduleSwfSoundEnvelope(ctx, gainNode, panNode, baseVolume, envPoints, startCtxTime) {
+    if (SWF_SHARED.scheduleSwfSoundEnvelope) {
+      SWF_SHARED.scheduleSwfSoundEnvelope(ctx, gainNode, panNode, baseVolume, envPoints, startCtxTime);
+    }
+  }
+
+  function _effectiveStereoGains(tr, masterTr, muted) {
+    if (muted) return { left: 0, right: 0, volume: 0, pan: 0 };
+    const chVol = tr ? clampNum(tr.volume === undefined ? 1 : tr.volume, 0, 2) : 1;
+    const chPan = tr ? clampNum(tr.pan === undefined ? 0 : tr.pan, -1, 1) : 0;
+    const mVol = masterTr ? clampNum(masterTr.volume === undefined ? 1 : masterTr.volume, 0, 2) : 1;
+    const mPan = masterTr ? clampNum(masterTr.pan === undefined ? 0 : masterTr.pan, -1, 1) : 0;
+    const effVol = clampNum(chVol * mVol, 0, 2);
+    const effPan = clampNum(chPan + mPan, -1, 1);
+    const lGain = effVol * Math.min(1, 1 - effPan);
+    const rGain = effVol * Math.min(1, 1 + effPan);
+    return { left: lGain, right: rGain, volume: effVol, pan: effPan };
+  }
+
   class AVM2SoundEngine {
     constructor(soundMap) {
-      this._defs = soundMap || {};
+      this._defs = Object.assign({}, soundMap || {});
+      this._nextDynamicId = 900000;
       this._ctx = null;
       this._decoded = new Map();
+      this._decodedPcm = new Map(); // id -> { sampleRate, channels: Float32Array[] } for extract() & headless peaks
+      this._mp3InfoCache = new Map();
       this._activeSources = new Set();
+      this._activeChannels = new Set();
+      this._pendingTimers = new Set();
       this._soundLog = [];
+      this._masterTransform = { volume: 1, pan: 0, leftToLeft: 1, leftToRight: 0, rightToLeft: 0, rightToRight: 1 };
       this.muted = false;
+    }
+
+    getSoundTransform() {
+      return this._masterTransform;
+    }
+
+    setSoundTransform(tr) {
+      if (!tr) return;
+      this._masterTransform = tr;
+      this._activeChannels.forEach((ch) => {
+        if (ch && typeof ch._syncGainPan === 'function') ch._syncGainPan();
+      });
+    }
+
+    registerDynamicSound(def, decodedPcm) {
+      const id = ++this._nextDynamicId;
+      this._defs[id] = def;
+      if (decodedPcm) this._decodedPcm.set(id, decodedPcm);
+      return id;
     }
 
     _ensureCtx() {
@@ -951,20 +1012,142 @@
       return this._ctx;
     }
 
-    _decodeDef(id, ctx) {
-      if (this._decoded.has(id)) return this._decoded.get(id);
+    _getMp3Info(id) {
+      if (this._mp3InfoCache.has(id)) return this._mp3InfoCache.get(id);
       const def = this._defs[id];
-      if (!def || !def.b64) return null;
+      if (!def || def.fmt !== 2 || !def.b64) return null;
+      const bytes = base64ToBytes(def.b64);
+      const info = _extractSwfMp3Payload(bytes, def.seek);
+      this._mp3InfoCache.set(id, info);
+      return info;
+    }
+
+    getSoundInfo(id) {
+      const def = this._defs[id];
+      if (!def) {
+        return { lengthMs: 0, bytesTotal: 0, sampleRate: 44100, channels: 1, seekSamples: 0 };
+      }
+      const bytesTotal = def.b64 ? Math.floor((def.b64.length * 3) / 4) : 0;
+      const cachedBuf = this._decoded.get(id);
+      if (cachedBuf && typeof cachedBuf.duration === 'number') {
+        return {
+          lengthMs: cachedBuf.duration * 1000,
+          bytesTotal,
+          sampleRate: cachedBuf.sampleRate || def.rate || 44100,
+          channels: cachedBuf.numberOfChannels || (def.st ? 2 : 1),
+          seekSamples: Number(def.seek) || 0,
+        };
+      }
+      const cachedPcm = this._decodedPcm.get(id);
+      if (cachedPcm && cachedPcm.channels && cachedPcm.channels[0]) {
+        const sr = cachedPcm.sampleRate || def.rate || 44100;
+        return {
+          lengthMs: (cachedPcm.channels[0].length / sr) * 1000,
+          bytesTotal,
+          sampleRate: sr,
+          channels: cachedPcm.channels.length,
+          seekSamples: Number(def.seek) || 0,
+        };
+      }
+      if (def.fmt === 2) {
+        const info = this._getMp3Info(id);
+        const rate = (info && info.sampleRate) || def.rate || 44100;
+        const durationMs = (info && info.durationMs > 0)
+          ? info.durationMs
+          : (def.sc && rate ? (def.sc / rate) * 1000 : 0);
+        return {
+          lengthMs: durationMs,
+          bytesTotal,
+          sampleRate: rate,
+          channels: (info && info.channels) || (def.st ? 2 : 1),
+          seekSamples: info ? info.seekSamples : (Number(def.seek) || 0),
+        };
+      }
+      const rate = def.rate || 22050;
+      const ch = def.st ? 2 : 1;
+      let samples = def.sc || 0;
+      if (!samples && def.b64 && (def.fmt === 0 || def.fmt === 3)) {
+        const bps = (def.s16 ? 2 : 1) * ch;
+        samples = Math.floor(bytesTotal / bps);
+      }
+      return {
+        lengthMs: rate > 0 ? (samples / rate) * 1000 : 0,
+        bytesTotal,
+        sampleRate: rate,
+        channels: ch,
+        seekSamples: 0,
+      };
+    }
+
+    _decodePcmSync(id) {
+      if (this._decodedPcm.has(id)) return this._decodedPcm.get(id);
+      const cachedBuf = this._decoded.get(id);
+      if (cachedBuf && typeof cachedBuf.getChannelData === 'function') {
+        const chs = [];
+        for (let c = 0; c < (cachedBuf.numberOfChannels || 1); c++) {
+          chs.push(cachedBuf.getChannelData(c));
+        }
+        const entry = { sampleRate: cachedBuf.sampleRate || 44100, channels: chs };
+        this._decodedPcm.set(id, entry);
+        return entry;
+      }
+      const def = this._defs[id];
+      if (!def || !def.b64 || def.fmt === 2) return null;
       const bytes = base64ToBytes(def.b64);
       const rate = def.rate || 22050;
       const channels = def.st ? 2 : 1;
+      if (def.fmt === 1) {
+        const chData = decodeSwfAdpcm(bytes, Boolean(def.st), def.sc);
+        if (!chData.length || chData[0].length === 0) return null;
+        const entry = { sampleRate: rate, channels: chData };
+        this._decodedPcm.set(id, entry);
+        return entry;
+      }
+      // Uncompressed PCM: fmt 0 = big/native endian (Flash spec: 16-bit is BE when fmt===0 in SWF<4, LE for fmt===3)
+      const isLittleEndian = def.fmt !== 0;
+      const bps = def.s16 ? 2 : 1;
+      const frameBytes = bps * channels;
+      const frames = Math.floor(bytes.length / frameBytes);
+      if (frames <= 0) return null;
+      const chData = [];
+      const dv = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+      for (let c = 0; c < channels; c++) {
+        const dst = new Float32Array(frames);
+        for (let i = 0; i < frames; i++) {
+          const off = i * frameBytes + c * bps;
+          if (def.s16) {
+            dst[i] = dv.getInt16(off, isLittleEndian) / 32768;
+          } else {
+            dst[i] = (bytes[off] - 128) / 128;
+          }
+        }
+        chData.push(dst);
+      }
+      const entry = { sampleRate: rate, channels: chData };
+      this._decodedPcm.set(id, entry);
+      return entry;
+    }
+
+    _decodeDef(id, ctx) {
+      if (this._decoded.has(id)) return this._decoded.get(id);
+      const def = this._defs[id];
+      if (!def) return null;
 
       if (def.fmt === 2) {
-        // MP3: async decodeAudioData
+        if (!def.b64 || !ctx || typeof ctx.decodeAudioData !== 'function') return null;
+        const info = this._getMp3Info(id);
+        if (!info || info.mp3Bytes.length === 0) return null;
+        const ab = info.mp3Bytes.buffer.slice(info.mp3Bytes.byteOffset, info.mp3Bytes.byteOffset + info.mp3Bytes.byteLength);
         const p = ctx
-          .decodeAudioData(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength))
-          .then((buf) => {
+          .decodeAudioData(ab)
+          .then((rawBuf) => {
+            const buf = _trimAudioBufferForSeek(ctx, rawBuf, info.seekSamples, def.sc);
             this._decoded.set(id, buf);
+            if (buf && typeof buf.getChannelData === 'function') {
+              const chs = [];
+              for (let c = 0; c < (buf.numberOfChannels || 1); c++) chs.push(buf.getChannelData(c));
+              this._decodedPcm.set(id, { sampleRate: buf.sampleRate || info.sampleRate, channels: chs });
+            }
             return buf;
           })
           .catch(() => null);
@@ -972,121 +1155,373 @@
         return p;
       }
 
-      if (def.fmt === 1) {
-        const chData = decodeSwfAdpcm(bytes, Boolean(def.st), def.sc);
-        if (!chData.length || chData[0].length === 0) return null;
-        const buf = ctx.createBuffer(channels, chData[0].length, rate);
-        for (let c = 0; c < channels; c++) buf.copyToChannel(chData[c], c);
-        this._decoded.set(id, buf);
-        return buf;
-      }
-
-      // Uncompressed PCM (fmt 0 or 3)
-      const bps = def.s16 ? 2 : 1;
-      const frameBytes = bps * channels;
-      const frames = Math.floor(bytes.length / frameBytes);
-      if (frames <= 0) return null;
-      const buf = ctx.createBuffer(channels, frames, rate);
-      const dv = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
-      for (let c = 0; c < channels; c++) {
-        const dst = buf.getChannelData(c);
-        for (let i = 0; i < frames; i++) {
-          const off = i * frameBytes + c * bps;
-          if (def.s16) {
-            dst[i] = dv.getInt16(off, true) / 32768;
-          } else {
-            dst[i] = (bytes[off] - 128) / 128;
-          }
-        }
+      const pcm = this._decodePcmSync(id);
+      if (!pcm || !pcm.channels.length || pcm.channels[0].length === 0) return null;
+      if (!ctx || typeof ctx.createBuffer !== 'function') return null;
+      const buf = ctx.createBuffer(pcm.channels.length, pcm.channels[0].length, pcm.sampleRate);
+      for (let c = 0; c < pcm.channels.length; c++) {
+        if (typeof buf.copyToChannel === 'function') buf.copyToChannel(pcm.channels[c], c);
+        else buf.getChannelData(c).set(pcm.channels[c]);
       }
       this._decoded.set(id, buf);
       return buf;
     }
 
-    playSound(id, startTimeMs, loops, soundTransform, onComplete) {
-      const def = this._defs[id];
-      const vol = soundTransform ? clampNum(soundTransform.volume, 0, 2) : 1;
-      const pan = soundTransform ? clampNum(soundTransform.pan, -1, 1) : 0;
+    extractPcm(id, targetByteArray, lengthSamples, startPosition) {
+      if (!targetByteArray || typeof targetByteArray.writeFloat !== 'function') return 0;
+      const req = Math.max(0, Math.min(44100 * 30, Math.floor(Number(lengthSamples) || 0)));
+      if (req <= 0) return 0;
+      const pcm = this._decodePcmSync(id);
+      if (!pcm || !pcm.channels.length || pcm.channels[0].length === 0) return 0;
+      const srcRate = pcm.sampleRate || 44100;
+      const leftCh = pcm.channels[0];
+      const rightCh = pcm.channels[1] || leftCh;
+      const totalOutSamples = Math.floor((leftCh.length * 44100) / srcRate);
+      const start = Math.max(0, Math.floor(Number(startPosition) || 0));
+      if (start >= totalOutSamples) return 0;
+      const count = Math.min(req, totalOutSamples - start);
+      const ratio = srcRate / 44100;
+      for (let i = 0; i < count; i++) {
+        const fIdx = (start + i) * ratio;
+        const i0 = Math.floor(fIdx);
+        const i1 = Math.min(leftCh.length - 1, i0 + 1);
+        const frac = fIdx - i0;
+        const sL = leftCh[i0] + (leftCh[i1] - leftCh[i0]) * frac;
+        const sR = rightCh[i0] + (rightCh[i1] - rightCh[i0]) * frac;
+        targetByteArray.writeFloat(sL);
+        targetByteArray.writeFloat(sR);
+      }
+      return count;
+    }
+
+    computeSpectrum(outputByteArray, fftMode, stretchFactor) {
+      if (!outputByteArray || typeof outputByteArray.writeFloat !== 'function') return;
+      const stretch = Math.max(0, Math.min(8, Math.floor(Number(stretchFactor) || 0)));
+      const step = 1 << stretch;
+      const left = new Float32Array(256);
+      const right = new Float32Array(256);
+
+      this._activeChannels.forEach((ch) => {
+        if (!ch || ch._stopped) return;
+        const pcm = ch._pcm || this._decodePcmSync(ch.soundId);
+        if (!pcm || !pcm.channels.length || pcm.channels[0].length === 0) return;
+        const posMs = ch.getPosition();
+        const sr = pcm.sampleRate || 44100;
+        const baseIdx = Math.floor((posMs / 1000) * sr);
+        const lBuf = pcm.channels[0];
+        const rBuf = pcm.channels[1] || lBuf;
+        const gains = _effectiveStereoGains(ch._transform, this._masterTransform, this.muted);
+        for (let i = 0; i < 256; i++) {
+          const idx = baseIdx + i * step;
+          if (idx >= 0 && idx < lBuf.length) {
+            left[i] += lBuf[idx] * gains.left;
+            right[i] += rBuf[idx] * gains.right;
+          }
+        }
+      });
+
+      if (fftMode) {
+        // Compact 256-bin real-input DFT magnitude (normalized 0..1)
+        const magL = new Float32Array(256);
+        const magR = new Float32Array(256);
+        const twoPiOverN = (Math.PI * 2) / 256;
+        for (let k = 0; k < 128; k++) {
+          let reL = 0, imL = 0, reR = 0, imR = 0;
+          const angStep = twoPiOverN * k;
+          for (let n = 0; n < 256; n += 2) {
+            const ang = angStep * n;
+            const c = Math.cos(ang);
+            const s = Math.sin(ang);
+            reL += left[n] * c; imL -= left[n] * s;
+            reR += right[n] * c; imR -= right[n] * s;
+          }
+          const mL = Math.min(1, Math.hypot(reL, imL) / 64);
+          const mR = Math.min(1, Math.hypot(reR, imR) / 64);
+          magL[k * 2] = mL; magL[k * 2 + 1] = mL;
+          magR[k * 2] = mR; magR[k * 2 + 1] = mR;
+        }
+        left.set(magL);
+        right.set(magR);
+      }
+
+      outputByteArray.clear();
+      for (let i = 0; i < 256; i++) outputByteArray.writeFloat(clampNum(left[i], -1, 1));
+      for (let i = 0; i < 256; i++) outputByteArray.writeFloat(clampNum(right[i], -1, 1));
+      outputByteArray.position = 0;
+    }
+
+    step(dtMs) {
+      if (this._pendingTimers.size === 0) return;
+      const stepMs = Math.max(0, Number(dtMs) || 0);
+      this._pendingTimers.forEach((timer) => {
+        timer.elapsed += stepMs;
+        if (timer.elapsed >= timer.delayMs) {
+          this._pendingTimers.delete(timer);
+          timer.fire();
+        }
+      });
+    }
+
+    playSound(id, startTimeMs, loops, soundTransform, onComplete, extraOpts) {
+      const numId = Number(id) || 0;
+      const def = this._defs[numId];
+      const opts = extraOpts || {};
+      const tr = soundTransform || { volume: 1, pan: 0, leftToLeft: 1, leftToRight: 0, rightToLeft: 0, rightToRight: 1 };
+      const rawLoops = Math.max(0, Math.floor(Number(loops) || 0));
+      const playCount = rawLoops <= 1 ? 1 : rawLoops; // Flash spec: loops 0 or 1 both play once!
+      const isInfiniteLoop = playCount >= 1000;
+      const startMs = Math.max(0, Number(startTimeMs) || (opts.inPt ? (opts.inPt / 44100) * 1000 : 0));
+      const endMsLimit = opts.outPt ? (opts.outPt / 44100) * 1000 : 0;
+
+      if (opts.noMult) {
+        for (const ch of this._activeChannels) {
+          if (ch.soundId === numId && !ch._stopped) return ch;
+        }
+      }
+
+      const info = this.getSoundInfo(numId);
       const entry = {
-        id: Number(id) || 0,
-        startTime: Number(startTimeMs) || 0,
-        loops: Math.max(0, Number(loops) || 0),
-        volume: vol,
-        pan,
+        id: numId,
+        startTime: startMs,
+        loops: rawLoops,
+        volume: clampNum(tr.volume === undefined ? 1 : tr.volume, 0, 2),
+        pan: clampNum(tr.pan === undefined ? 0 : tr.pan, -1, 1),
         t: Date.now(),
       };
       this._soundLog.push(entry);
       if (this._soundLog.length > 128) this._soundLog.shift();
 
-      let stopped = false;
       let activeSrc = null;
       let gainNode = null;
       let panNode = null;
+      let completeFired = false;
+      let timerRec = null;
+      let startedCtxTime = -1;
+      let startedWallMs = _nowMs();
+      let durationMs = info.lengthMs || 0;
+      let frozenPosMs = startMs;
+
+      const cancelTimer = () => {
+        if (timerRec) {
+          this._pendingTimers.delete(timerRec);
+          timerRec = null;
+        }
+      };
+
+      const fireCompleteOnce = () => {
+        if (completeFired) return;
+        completeFired = true;
+        cancelTimer();
+        handle._stopped = true;
+        frozenPosMs = durationMs > 0 ? durationMs : frozenPosMs;
+        this._activeChannels.delete(handle);
+        if (typeof onComplete === 'function') onComplete();
+      };
+
+      const armFallbackTimer = (ms) => {
+        if (completeFired || isInfiniteLoop) return;
+        cancelTimer();
+        timerRec = {
+          elapsed: 0,
+          delayMs: Math.max(40, Math.min(30000, Math.round(ms))),
+          fire: fireCompleteOnce,
+        };
+        this._pendingTimers.add(timerRec);
+      };
 
       const handle = {
+        soundId: numId,
+        _stopped: false,
+        _transform: tr,
+        _pcm: this._decodePcmSync(numId),
+        _syncGainPan: () => {
+          const gains = _effectiveStereoGains(handle._transform, this._masterTransform, this.muted);
+          if (gainNode && gainNode.gain) gainNode.gain.value = gains.volume;
+          if (panNode && panNode.pan) panNode.pan.value = gains.pan;
+        },
+        getPosition: () => {
+          if (handle._stopped) return frozenPosMs;
+          const elapsedMs = (startedCtxTime >= 0 && this._ctx && this._ctx.state === 'running')
+            ? Math.max(0, (this._ctx.currentTime - startedCtxTime) * 1000)
+            : Math.max(0, _nowMs() - startedWallMs);
+          const rawPos = startMs + elapsedMs;
+          if (durationMs > 0) {
+            if (playCount > 1) return rawPos % durationMs;
+            return Math.min(durationMs, rawPos);
+          }
+          return rawPos;
+        },
+        getPeaks: () => {
+          if (handle._stopped || this.muted) return { left: 0, right: 0 };
+          const pcm = handle._pcm || this._decodePcmSync(numId);
+          if (!pcm || !pcm.channels.length || pcm.channels[0].length === 0) return { left: 0, right: 0 };
+          const sr = pcm.sampleRate || 44100;
+          const idx0 = Math.max(0, Math.floor((handle.getPosition() / 1000) * sr));
+          const win = Math.min(256, pcm.channels[0].length - idx0);
+          if (win <= 0) return { left: 0, right: 0 };
+          const lBuf = pcm.channels[0];
+          const rBuf = pcm.channels[1] || lBuf;
+          let maxL = 0, maxR = 0;
+          for (let i = 0; i < win; i++) {
+            const aL = Math.abs(lBuf[idx0 + i]);
+            const aR = Math.abs(rBuf[idx0 + i]);
+            if (aL > maxL) maxL = aL;
+            if (aR > maxR) maxR = aR;
+          }
+          const gains = _effectiveStereoGains(handle._transform, this._masterTransform, this.muted);
+          return {
+            left: clampNum(maxL * gains.left, 0, 1),
+            right: clampNum(maxR * gains.right, 0, 1),
+          };
+        },
         stop: () => {
-          stopped = true;
+          if (handle._stopped) return;
+          frozenPosMs = handle.getPosition();
+          handle._stopped = true;
+          cancelTimer();
+          this._activeChannels.delete(handle);
           if (activeSrc) {
             try { activeSrc.stop(); } catch (_) {}
             this._activeSources.delete(activeSrc);
             activeSrc = null;
           }
         },
-        setTransform: (tr) => {
-          if (!tr) return;
-          if (gainNode) gainNode.gain.value = this.muted ? 0 : clampNum(tr.volume, 0, 2);
-          if (panNode && 'pan' in panNode) panNode.pan.value = clampNum(tr.pan, -1, 1);
+        setTransform: (nextTr) => {
+          if (!nextTr) return;
+          handle._transform = nextTr;
+          handle._syncGainPan();
         },
       };
 
-      if (!def || this.muted) return handle;
+      this._activeChannels.add(handle);
+
+      if (!def) {
+        if (!isInfiniteLoop) armFallbackTimer(Math.max(80, durationMs));
+        return handle;
+      }
+
       const ctx = this._ensureCtx();
-      if (!ctx) return handle;
+      if (!ctx || this.muted) {
+        if (!isInfiniteLoop) {
+          const singleDur = Math.max(80, (endMsLimit > startMs ? endMsLimit : durationMs) - startMs);
+          armFallbackTimer(singleDur * Math.min(playCount, 8));
+        }
+        return handle;
+      }
       if (ctx.state === 'suspended' && typeof ctx.resume === 'function') {
         try { ctx.resume(); } catch (_) {}
       }
 
       const startBuffer = (audioBuf) => {
-        if (!audioBuf || stopped) return;
+        if (!audioBuf || handle._stopped) return;
+        durationMs = audioBuf.duration * 1000;
+        if (!handle._pcm && typeof audioBuf.getChannelData === 'function') {
+          const chs = [];
+          for (let c = 0; c < (audioBuf.numberOfChannels || 1); c++) chs.push(audioBuf.getChannelData(c));
+          handle._pcm = { sampleRate: audioBuf.sampleRate || 44100, channels: chs };
+        }
         try {
           const src = ctx.createBufferSource();
           src.buffer = audioBuf;
-          src.loop = (Number(loops) || 0) > 0;
+          src.loop = playCount > 1;
+          const effEndSec = endMsLimit > startMs ? Math.min(audioBuf.duration, endMsLimit / 1000) : audioBuf.duration;
+          const offsetSec = Math.min(Math.max(0, startMs / 1000), Math.max(0, effEndSec - 0.001));
+          if (src.loop) {
+            src.loopStart = offsetSec;
+            src.loopEnd = effEndSec;
+          }
           gainNode = ctx.createGain();
-          gainNode.gain.value = this.muted ? 0 : vol;
+          const gains = _effectiveStereoGains(handle._transform, this._masterTransform, this.muted);
+          gainNode.gain.value = gains.volume;
           if (typeof ctx.createStereoPanner === 'function') {
             panNode = ctx.createStereoPanner();
-            panNode.pan.value = pan;
+            panNode.pan.value = gains.pan;
             src.connect(panNode);
             panNode.connect(gainNode);
           } else {
             src.connect(gainNode);
           }
           gainNode.connect(ctx.destination);
+          if (Array.isArray(opts.env) && opts.env.length > 0) {
+            _scheduleSwfSoundEnvelope(ctx, gainNode, panNode, gains.volume, opts.env, ctx.currentTime || 0);
+          }
           src.onended = () => {
             this._activeSources.delete(src);
-            if (!stopped && typeof onComplete === 'function') onComplete();
+            if (!handle._stopped) fireCompleteOnce();
           };
           this._activeSources.add(src);
           activeSrc = src;
-          src.start(0, Math.max(0, (Number(startTimeMs) || 0) / 1000));
-        } catch (_) {}
+          startedCtxTime = ctx.currentTime || 0;
+          startedWallMs = _nowMs();
+
+          const singleSpanSec = Math.max(0.01, effEndSec - offsetSec);
+          if (isInfiniteLoop) {
+            src.start(0, offsetSec);
+          } else if (playCount > 1) {
+            const totalSec = singleSpanSec * playCount;
+            src.start(0, offsetSec, totalSec);
+            armFallbackTimer(totalSec * 1000 + 200);
+          } else if (endMsLimit > startMs) {
+            src.start(0, offsetSec, singleSpanSec);
+            armFallbackTimer(singleSpanSec * 1000 + 200);
+          } else {
+            src.start(0, offsetSec);
+            armFallbackTimer(singleSpanSec * 1000 + 200);
+          }
+        } catch (_) {
+          if (!isInfiniteLoop) armFallbackTimer(Math.max(80, durationMs));
+        }
       };
 
-      const decoded = this._decodeDef(id, ctx);
+      const decoded = this._decodeDef(numId, ctx);
       if (decoded && typeof decoded.then === 'function') {
+        if (!isInfiniteLoop) armFallbackTimer(Math.max(250, durationMs * Math.min(playCount, 8) + 250));
         decoded.then(startBuffer);
       } else if (decoded) {
         startBuffer(decoded);
+      } else if (!isInfiniteLoop) {
+        armFallbackTimer(Math.max(80, durationMs));
       }
       return handle;
     }
 
+    stopSound(id) {
+      const numId = Number(id) || 0;
+      Array.from(this._activeChannels).forEach((ch) => {
+        if (ch && ch.soundId === numId) ch.stop();
+      });
+    }
+
+    playTimelineEvent(ev, resolveClassId) {
+      if (!ev) return null;
+      let sid = Number(ev.id) || 0;
+      if (!sid && ev.cls && typeof resolveClassId === 'function') {
+        sid = Number(resolveClassId(ev.cls)) || 0;
+      }
+      if (!sid) return null;
+      if (ev.stop) {
+        this.stopSound(sid);
+        return null;
+      }
+      const startMs = ev.inPt ? (ev.inPt / 44100) * 1000 : 0;
+      return this.playSound(sid, startMs, ev.loops || 1, null, null, {
+        noMult: Boolean(ev.noMult),
+        inPt: ev.inPt,
+        outPt: ev.outPt,
+        env: ev.env,
+      });
+    }
+
     stopAll() {
+      Array.from(this._activeChannels).forEach((ch) => {
+        if (ch && typeof ch.stop === 'function') ch.stop();
+      });
+      this._activeChannels.clear();
       this._activeSources.forEach((src) => {
         try { src.stop(); } catch (_) {}
       });
       this._activeSources.clear();
+      this._pendingTimers.clear();
     }
   }
 

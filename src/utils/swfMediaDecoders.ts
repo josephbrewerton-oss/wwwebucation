@@ -20,14 +20,24 @@ export interface SwfSoundDef {
   st: number;
   sc: number;
   b64: string;
+  /** Optional signed 16-bit MP3 SeekSamples / LatencySeek encoder delay trim */
+  seek?: number;
 }
 
 export interface SwfStartSoundEvent {
   f: number;
   id: number;
+  /** Optional SoundClassName from Tag 89 StartSound2 (AS3) */
+  cls?: string;
   stop?: number;
   noMult?: number;
   loops?: number;
+  /** Optional inPoint in 44.1 kHz samples (SOUNDINFO) */
+  inPt?: number;
+  /** Optional outPoint in 44.1 kHz samples (SOUNDINFO) */
+  outPt?: number;
+  /** Optional volume envelope points: [pos44k, leftLevel(0..32768), rightLevel(0..32768)] */
+  env?: [number, number, number][];
 }
 
 export interface SwfBitmapDef {
@@ -199,7 +209,7 @@ export function parseDefineSoundTag(
   if (dataLen <= 0 || dataLen > MAX_SOUND_BYTES) return null;
 
   const audioBytes = payload.subarray(dataStart, endOffset);
-  return {
+  const def: SwfSoundDef = {
     id: soundId,
     fmt,
     rate: SOUND_RATES[rateIdx] || 22050,
@@ -208,6 +218,74 @@ export function parseDefineSoundTag(
     sc: sampleCount,
     b64: bytesToBase64(audioBytes),
   };
+  if (fmt === 2 && audioBytes.length >= 2) {
+    const rawSeek = audioBytes[0] | (audioBytes[1] << 8);
+    const signedSeek = rawSeek & 0x8000 ? rawSeek - 0x10000 : rawSeek;
+    if (signedSeek !== 0) def.seek = signedSeek;
+  }
+  return def;
+}
+
+function parseSoundInfoBody(
+  payload: Uint8Array,
+  startPos: number,
+  endOffset: number,
+  ev: SwfStartSoundEvent
+): SwfStartSoundEvent | null {
+  if (startPos >= endOffset) return null;
+  let pos = startPos;
+  const flags = payload[pos++];
+  const syncStop = (flags & 0x20) !== 0;
+  const syncNoMultiple = (flags & 0x10) !== 0;
+  const hasEnvelope = (flags & 0x08) !== 0;
+  const hasLoops = (flags & 0x04) !== 0;
+  const hasOutPoint = (flags & 0x02) !== 0;
+  const hasInPoint = (flags & 0x01) !== 0;
+
+  if (hasInPoint && pos + 4 <= endOffset) {
+    const inPt =
+      (payload[pos] |
+        (payload[pos + 1] << 8) |
+        (payload[pos + 2] << 16) |
+        (payload[pos + 3] << 24)) >>> 0;
+    if (inPt > 0) ev.inPt = inPt;
+    pos += 4;
+  }
+  if (hasOutPoint && pos + 4 <= endOffset) {
+    const outPt =
+      (payload[pos] |
+        (payload[pos + 1] << 8) |
+        (payload[pos + 2] << 16) |
+        (payload[pos + 3] << 24)) >>> 0;
+    if (outPt > 0) ev.outPt = outPt;
+    pos += 4;
+  }
+  let loops = 1;
+  if (hasLoops && pos + 2 <= endOffset) {
+    loops = Math.max(1, payload[pos] | (payload[pos + 1] << 8));
+    pos += 2;
+  }
+  if (hasEnvelope && pos < endOffset) {
+    const envPoints = Math.min(32, payload[pos++]);
+    const env: [number, number, number][] = [];
+    for (let i = 0; i < envPoints && pos + 8 <= endOffset; i++) {
+      const p44 =
+        (payload[pos] |
+          (payload[pos + 1] << 8) |
+          (payload[pos + 2] << 16) |
+          (payload[pos + 3] << 24)) >>> 0;
+      const left = payload[pos + 4] | (payload[pos + 5] << 8);
+      const right = payload[pos + 6] | (payload[pos + 7] << 8);
+      env.push([p44, left, right]);
+      pos += 8;
+    }
+    if (env.length > 0) ev.env = env;
+  }
+
+  if (syncStop) ev.stop = 1;
+  if (syncNoMultiple) ev.noMult = 1;
+  if (loops > 1) ev.loops = loops;
+  return ev;
 }
 
 export function parseStartSoundTag(
@@ -217,35 +295,26 @@ export function parseStartSoundTag(
   currentFrame: number
 ): SwfStartSoundEvent | null {
   if (endOffset - startOffset < 3) return null;
+  const soundId = payload[startOffset] | (payload[startOffset + 1] << 8);
+  return parseSoundInfoBody(payload, startOffset + 2, endOffset, { f: currentFrame, id: soundId });
+}
+
+export function parseStartSound2Tag(
+  payload: Uint8Array,
+  startOffset: number,
+  endOffset: number,
+  currentFrame: number
+): SwfStartSoundEvent | null {
+  if (endOffset - startOffset < 2) return null;
   let pos = startOffset;
-  const soundId = payload[pos] | (payload[pos + 1] << 8);
-  pos += 2;
-  const flags = payload[pos++];
-  const syncStop = (flags & 0x20) !== 0;
-  const syncNoMultiple = (flags & 0x10) !== 0;
-  const hasEnvelope = (flags & 0x08) !== 0;
-  const hasLoops = (flags & 0x04) !== 0;
-  const hasOutPoint = (flags & 0x02) !== 0;
-  const hasInPoint = (flags & 0x01) !== 0;
-
-  if (hasInPoint) pos += 4;
-  if (hasOutPoint) pos += 4;
-  let loops = 1;
-  if (hasLoops && pos + 2 <= endOffset) {
-    loops = Math.max(1, payload[pos] | (payload[pos + 1] << 8));
-    pos += 2;
+  let cls = '';
+  while (pos < endOffset && payload[pos] !== 0) {
+    cls += String.fromCharCode(payload[pos++]);
   }
-  if (hasEnvelope && pos < endOffset) {
-    // Skip envelope records safely
-    const envPoints = payload[pos++];
-    pos += envPoints * 8;
-  }
-
-  const ev: SwfStartSoundEvent = { f: currentFrame, id: soundId };
-  if (syncStop) ev.stop = 1;
-  if (syncNoMultiple) ev.noMult = 1;
-  if (loops > 1) ev.loops = loops;
-  return ev;
+  if (pos >= endOffset) return null;
+  pos++; // consume NUL terminator
+  if (!cls || pos >= endOffset) return null;
+  return parseSoundInfoBody(payload, pos, endOffset, { f: currentFrame, id: 0, cls });
 }
 
 // =========================================================================
