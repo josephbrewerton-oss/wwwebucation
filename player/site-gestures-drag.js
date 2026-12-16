@@ -312,18 +312,40 @@
       target.setAttribute('transform', `translate(${targetTx.toFixed(1)}, ${targetTy.toFixed(1)})`);
     }
 
-    if (varX && axis !== 'y') {
-      const coordX = (initTx !== 0 || (hasBoundsX && minX < 0) || useAbsX)
-        ? effectiveX
-        : (hasBoundsX ? Math.max(minX, Math.min(maxX, svgPt.x)) : svgPt.x);
-      this._writeEngineVar(varX, Math.round(coordX));
-    }
+    const initVarX = this.targetInitial && this.targetInitial.initVarX;
+    const initVarY = this.targetInitial && this.targetInitial.initVarY;
+    if (isRelative && (typeof initVarX === 'number' || typeof initVarY === 'number')) {
+      let nextX = (typeof initVarX === 'number' ? initVarX : 0) + (axis !== 'y' ? dx : 0);
+      let nextY = (typeof initVarY === 'number' ? initVarY : 0) + (axis !== 'x' ? dy : 0);
+      const vpHelper = global.ASTViewportHelper || (typeof window !== 'undefined' ? window.ASTViewportHelper : null);
+      const zoomVar = target.getAttribute('data-gesture-zoom-var') || (this.engine && this.engine.vars && 'vpZoom' in this.engine.vars ? 'vpZoom' : '');
+      const vpZoom = zoomVar && this.engine && this.engine.vars ? Number(this.engine.vars[zoomVar]) : NaN;
+      if (vpHelper && Number.isFinite(vpZoom) && vpZoom >= 1) {
+        const vpW = parseFloat(target.getAttribute('data-gesture-vp-w') || '') || (hasBoundsX ? (maxX - minX) : 800);
+        const vpH = parseFloat(target.getAttribute('data-gesture-vp-h') || '') || (hasBoundsY ? (maxY - minY) : 480);
+        const cl = vpHelper.clampPan(nextX, nextY, vpW, vpH, vpZoom);
+        nextX = cl.x;
+        nextY = cl.y;
+      } else {
+        if (hasBoundsX) nextX = Math.max(minX, Math.min(maxX, nextX));
+        if (hasBoundsY) nextY = Math.max(minY, Math.min(maxY, nextY));
+      }
+      if (varX && axis !== 'y') this._writeEngineVar(varX, Math.round(nextX));
+      if (varY && axis !== 'x') this._writeEngineVar(varY, Math.round(nextY));
+    } else {
+      if (varX && axis !== 'y') {
+        const coordX = (initTx !== 0 || (hasBoundsX && minX < 0) || useAbsX)
+          ? effectiveX
+          : (hasBoundsX ? Math.max(minX, Math.min(maxX, svgPt.x)) : svgPt.x);
+        this._writeEngineVar(varX, Math.round(coordX));
+      }
 
-    if (varY && axis !== 'x') {
-      const coordY = (initTy !== 0 || (hasBoundsY && minY < 0) || useAbsY)
-        ? effectiveY
-        : (hasBoundsY ? Math.max(minY, Math.min(maxY, svgPt.y)) : svgPt.y);
-      this._writeEngineVar(varY, Math.round(coordY));
+      if (varY && axis !== 'x') {
+        const coordY = (initTy !== 0 || (hasBoundsY && minY < 0) || useAbsY)
+          ? effectiveY
+          : (hasBoundsY ? Math.max(minY, Math.min(maxY, svgPt.y)) : svgPt.y);
+        this._writeEngineVar(varY, Math.round(coordY));
+      }
     }
 
     let ratio;

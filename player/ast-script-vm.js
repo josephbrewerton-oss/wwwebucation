@@ -1555,6 +1555,8 @@
       this.programs = [];
       this.env = null;
       this.maxSteps = DEFAULT_MAX_STEPS;
+      this._undoStack = [];
+      this._redoStack = [];
       this.stats = {
         scriptCount: 0,
         calls: 0,
@@ -1708,6 +1710,52 @@
         return engine.arcade.controlClip(clipId, 'goto', frame);
       }), true);
 
+      // Capability-sandboxed State Snapshots & Undo/Redo (bounded 32-deep plain-data clones)
+      const MAX_SNAPS = 32;
+      env.define('saveSnapshot', makeNative((args) => {
+        if (engine && engine.gestures && engine.gestures.gesturePolicy && engine.gestures.gesturePolicy.readOnly === true) {
+          return self._undoStack.length;
+        }
+        const snap = sanitizePlainValue(args.length > 0 ? args[0] : (engine && engine.vars ? engine.vars : null), 0);
+        self._undoStack.push(snap);
+        if (self._undoStack.length > MAX_SNAPS) self._undoStack.shift();
+        self._redoStack.length = 0;
+        return self._undoStack.length;
+      }), true);
+
+      env.define('undoSnapshot', makeNative((args) => {
+        if (engine && engine.gestures && engine.gestures.gesturePolicy && engine.gestures.gesturePolicy.readOnly === true) {
+          return null;
+        }
+        if (self._undoStack.length === 0) return null;
+        if (args.length > 0 && args[0] !== undefined) {
+          self._redoStack.push(sanitizePlainValue(args[0], 0));
+          if (self._redoStack.length > MAX_SNAPS) self._redoStack.shift();
+        }
+        return sanitizePlainValue(self._undoStack.pop(), 0);
+      }), true);
+
+      env.define('redoSnapshot', makeNative((args) => {
+        if (engine && engine.gestures && engine.gestures.gesturePolicy && engine.gestures.gesturePolicy.readOnly === true) {
+          return null;
+        }
+        if (self._redoStack.length === 0) return null;
+        if (args.length > 0 && args[0] !== undefined) {
+          self._undoStack.push(sanitizePlainValue(args[0], 0));
+          if (self._undoStack.length > MAX_SNAPS) self._undoStack.shift();
+        }
+        return sanitizePlainValue(self._redoStack.pop(), 0);
+      }), true);
+
+      env.define('clearSnapshots', makeNative(() => {
+        self._undoStack.length = 0;
+        self._redoStack.length = 0;
+        return true;
+      }), true);
+
+      env.define('getUndoDepth', makeNative(() => self._undoStack.length), true);
+      env.define('getRedoDepth', makeNative(() => self._redoStack.length), true);
+
       return env;
     }
 
@@ -1817,6 +1865,8 @@
 
     reset() {
       if (this.programs.length === 0) return false;
+      this._undoStack.length = 0;
+      this._redoStack.length = 0;
       this._bootEnv(true);
       return true;
     }

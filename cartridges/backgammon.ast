@@ -39,6 +39,7 @@
     (:var :name "b_off" :val 0 :min 0 :max 15)
     (:var :name "w_wins" :val 0 :min 0 :max 99)
     (:var :name "b_wins" :val 0 :min 0 :max 99)
+    (:var :name "can_undo" :val 0 :min 0 :max 1)
     (:var :name "winner" :val 0 :min -1 :max 1)
     (:var :name "win_points" :val 0 :min 0 :max 3)
     (:var :name "win_headline" :val "")
@@ -79,6 +80,7 @@
     (:target "#match-score-txt" :expr "(str w_wins ' – ' b_wins)" :attr "textContent")
     (:target "#match-score-bg" :attr "stroke" :expr "(if (or (> w_wins 0) (> b_wins 0)) '#eab308' '#475569')")
     (:target "#btn-roll-bg" :attr "opacity" :expr "(if (and (= turn 1) (= phase 0)) 1 0.42)")
+    (:target "#btn-undo-bg" :attr "opacity" :expr "(if (= can_undo 1) 1 0.38)")
     (:target "#your-tray-bg" :attr "stroke" :expr "(if (or (= opening_roll 1) (= turn 1)) '#facc15' '#475569')")
     (:target "#ai-tray-bg" :attr "stroke" :expr "(if (or (= opening_roll 1) (= turn -1)) '#38bdf8' '#475569')")
 
@@ -148,12 +150,14 @@
     (:clickable :target "#btn-roll" :action "call" :fn "onRoll")
     (:clickable :target "#dice-tray" :action "call" :fn "onRoll")
     (:clickable :target "#ai-dice-tray" :action "call" :fn "onRoll")
+    (:clickable :target "#btn-undo" :action "call" :fn "onUndo")
     (:clickable :target "#btn-hint" :action "call" :fn "onHint")
     (:clickable :target "#btn-new" :action "call" :fn "onNewGame")
     (:clickable :target "#btn-rematch" :action "call" :fn "onNewGame")
     (:clickable :target "#btn-reset-score" :action "call" :fn "onResetScore")
     (:key :code "Space" :action "call" :fn "onRoll")
     (:key :code "KeyR" :action "call" :fn "onRoll")
+    (:key :code "KeyU" :action "call" :fn "onUndo")
     (:key :code "KeyH" :action "call" :fn "onHint")
     (:key :code "KeyN" :action "call" :fn "onNewGame")
     (:key :code "Escape" :action "call" :fn "onClearSel"))
@@ -610,6 +614,7 @@
       hintTo = -1;
       aiTimer = 0;
       aiRolled = false;
+      clearSnapshots();
       setVar('winner', 0);
       setVar('win_points', 0);
       setVar('win_headline', '');
@@ -628,6 +633,7 @@
       hintTo = -1;
       aiRolled = false;
       aiTimer = delaySec ? delaySec : 0.65;
+      clearSnapshots();
       setVar('status_msg', customMsg ? customMsg : 'Ebony (AI) is preparing their throw...');
       syncView();
     }
@@ -639,6 +645,7 @@
         lastWinPoints = res.points;
         phase = 3;
         dice = [];
+        clearSnapshots();
         setVar('winner', 1);
         setVar('win_points', res.points);
         stepVar('w_wins', res.points);
@@ -740,6 +747,7 @@
       setVar('b_pips', calcPips(-1));
       setVar('w_off', wOff);
       setVar('b_off', bOff);
+      setVar('can_undo', (turn === 1 && phase === 1 && getUndoDepth() > 0) ? 1 : 0);
 
       if (isOpening) {
         setVar('d1_used', yourHasRolled ? 0 : 1);
@@ -932,6 +940,7 @@
       selectedPt = -1;
       hintFrom = -1;
       hintTo = -1;
+      clearSnapshots();
       playTone(yourIsDoubles ? '523.25,659.25,783.99' : '392,523.25');
 
       let legal = getAllLegalMoves(1);
@@ -949,6 +958,25 @@
       syncView();
     }
 
+    function onUndo() {
+      if (turn !== 1 || phase !== 1) return false;
+      let snap = undoSnapshot();
+      if (!snap) return false;
+      for (let i = 0; i <= 25; i++) board[i] = snap.board[i] || 0;
+      wBar = snap.wBar || 0;
+      bBar = snap.bBar || 0;
+      wOff = snap.wOff || 0;
+      bOff = snap.bOff || 0;
+      dice = snap.dice ? snap.dice.slice() : [];
+      selectedPt = wBar > 0 ? 25 : -1;
+      hintFrom = -1;
+      hintTo = -1;
+      playTone('349.23,293.66');
+      setVar('status_msg', 'Move undone — ' + dice.length + (dice.length === 1 ? ' die' : ' dice') + ' remaining this turn.');
+      syncView();
+      return true;
+    }
+
     function onPointClick(ptRaw) {
       if (turn !== 1 || phase !== 1) return;
       let pt = parseInt(ptRaw, 10);
@@ -956,6 +984,14 @@
 
       let decision = resolvePlayerClick(pt);
       if (decision.action === 'move') {
+        saveSnapshot({
+          board: board.slice(),
+          wBar: wBar,
+          bBar: bBar,
+          wOff: wOff,
+          bOff: bOff,
+          dice: dice.slice()
+        });
         let steps = decision.steps;
         let hitPts = [];
         let usedDice = [];
@@ -1130,6 +1166,7 @@
       selectedPt = -1;
       hintFrom = -1;
       hintTo = -1;
+      clearSnapshots();
       syncView();
       return true;
     }
@@ -1172,6 +1209,7 @@
       lastWinType = '';
       lastWinPoints = 0;
       selectedPt = -1;
+      clearSnapshots();
       setVar('winner', 0);
       setVar('win_points', 0);
       setVar('win_headline', '');

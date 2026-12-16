@@ -240,39 +240,51 @@
     </text>
 
     <!-- Action 1: -1 Both Pans -->
-    <g id="btn-sub1-both" cursor="pointer" transform="translate(12, 21)" data-pedagogical="Subtract 1 from BOTH Pans: Removes 1 gold unit from the left AND 1 from the right, keeping the scale balanced!">
-      <rect id="btn-sub1-bg" width="102" height="26" rx="7" fill="#0284c7" stroke="#38bdf8" stroke-width="1.2" />
-      <text x="51" y="17" font-size="11" font-weight="800" fill="#ffffff">−1 Both Pans</text>
+    <g id="btn-sub1-both" cursor="pointer" transform="translate(10, 21)" data-pedagogical="Subtract 1 from BOTH Pans: Removes 1 gold unit from the left AND 1 from the right, keeping the scale balanced!">
+      <rect id="btn-sub1-bg" width="88" height="26" rx="7" fill="#0284c7" stroke="#38bdf8" stroke-width="1.2" />
+      <text x="44" y="17" font-size="10.5" font-weight="800" fill="#ffffff">−1 Both</text>
     </g>
 
     <!-- Action 2: +1 Both Pans -->
-    <g id="btn-add1-both" cursor="pointer" transform="translate(122, 21)" data-pedagogical="Add 1 to BOTH Pans: Adds 1 gold unit to each pan simultaneously — equality is always preserved!">
-      <rect width="98" height="26" rx="7" fill="#1e293b" stroke="#475569" stroke-width="1.2" />
-      <text x="49" y="17" font-size="11" font-weight="800" fill="#cbd5e1">+1 Both Pans</text>
+    <g id="btn-add1-both" cursor="pointer" transform="translate(104, 21)" data-pedagogical="Add 1 to BOTH Pans: Adds 1 gold unit to each pan simultaneously — equality is always preserved!">
+      <rect width="84" height="26" rx="7" fill="#1e293b" stroke="#475569" stroke-width="1.2" />
+      <text x="42" y="17" font-size="10.5" font-weight="800" fill="#cbd5e1">+1 Both</text>
     </g>
 
     <!-- Action 3: -x Both Pans -->
-    <g id="btn-subx-both" cursor="pointer" transform="translate(228, 21)" data-pedagogical="Subtract x from BOTH Pans: Cancels one blue 'x' crate from each pan! Essential for equations with x on both sides (Level 3).">
-      <rect id="btn-subx-bg" width="104" height="26" rx="7" fill="#1e293b" stroke="#475569" stroke-width="1.2" />
-      <text x="52" y="17" font-size="11" font-weight="800" fill="#e2e8f0">−x Both Pans</text>
+    <g id="btn-subx-both" cursor="pointer" transform="translate(194, 21)" data-pedagogical="Subtract x from BOTH Pans: Cancels one blue 'x' crate from each pan! Essential for equations with x on both sides (Level 3).">
+      <rect id="btn-subx-bg" width="88" height="26" rx="7" fill="#1e293b" stroke="#475569" stroke-width="1.2" />
+      <text x="44" y="17" font-size="10.5" font-weight="800" fill="#e2e8f0">−x Both</text>
     </g>
 
     <!-- Action 4: ÷ Coeff Both Pans -->
-    <g id="btn-div-both" cursor="pointer" transform="translate(340, 21)" data-pedagogical="Divide BOTH Pans Equally: Once only x crates remain on the left (0 loose units), divide both pans by the number of x crates to find 1x!">
-      <rect id="btn-div-bg" width="122" height="26" rx="7" fill="#1e293b" stroke="#475569" stroke-width="1.2" />
-      <text id="btn-div-txt" x="61" y="17" font-size="11" font-weight="800" fill="#e2e8f0">÷2 Both Pans</text>
+    <g id="btn-div-both" cursor="pointer" transform="translate(288, 21)" data-pedagogical="Divide BOTH Pans Equally: Once only x crates remain on the left (0 loose units), divide both pans by the number of x crates to find 1x!">
+      <rect id="btn-div-bg" width="98" height="26" rx="7" fill="#1e293b" stroke="#475569" stroke-width="1.2" />
+      <text id="btn-div-txt" x="49" y="17" font-size="10.5" font-weight="800" fill="#e2e8f0">÷2 Both Pans</text>
     </g>
 
     <!-- Action 5: Illegal Move Test (-1 Left ONLY!) -->
-    <g id="btn-break-rule" cursor="pointer" transform="translate(470, 21)" data-pedagogical="Break the Golden Rule (−1 Left ONLY): See what happens when you subtract from one side without touching the other — the scale immediately tips!">
-      <rect width="154" height="26" rx="7" fill="rgba(153, 27, 27, 0.45)" stroke="#ef4444" stroke-width="1.3" />
-      <text x="77" y="17" font-size="10.5" font-weight="800" fill="#fecaca">⚠️ −1 Left Only (Trap)</text>
+    <g id="btn-break-rule" cursor="pointer" transform="translate(392, 21)" data-pedagogical="Break the Golden Rule (−1 Left ONLY): See what happens when you subtract from one side without touching the other — the scale immediately tips!">
+      <rect width="124" height="26" rx="7" fill="rgba(153, 27, 27, 0.45)" stroke="#ef4444" stroke-width="1.3" />
+      <text x="62" y="17" font-size="10" font-weight="800" fill="#fecaca">⚠️ −1 Left Trap</text>
     </g>
 
-    <!-- Action 6: Reset Current Level -->
-    <g id="btn-reset-scale" cursor="pointer" transform="translate(632, 21)" data-pedagogical="Reset Scale: Restores the active level's starting equation.">
-      <rect width="108" height="26" rx="7" fill="#0f172a" stroke="#64748b" stroke-width="1.2" />
-      <text x="54" y="17" font-size="11" font-weight="800" fill="#e2e8f0">↺ Reset Level</text>
+    <!-- Action 6: Undo Step (shared state-history skill) -->
+    <g id="btn-undo" cursor="pointer" transform="translate(522, 21)" data-pedagogical="Undo Last Step (Ctrl+Z): Rewinds the scale to your previous algebraic step so you can safely experiment.">
+      <rect id="btn-undo-bg" width="68" height="26" rx="7" fill="#1e293b" stroke="#38bdf8" stroke-width="1.2" opacity="0.42" />
+      <text x="34" y="17" font-size="10.5" font-weight="800" fill="#7dd3fc">↶ Undo</text>
+    </g>
+
+    <!-- Action 7: Redo Step (shared state-history skill) -->
+    <g id="btn-redo" cursor="pointer" transform="translate(596, 21)" data-pedagogical="Redo Step (Ctrl+Y): Re-applies the step you just undid.">
+      <rect id="btn-redo-bg" width="68" height="26" rx="7" fill="#1e293b" stroke="#a78bfa" stroke-width="1.2" opacity="0.42" />
+      <text x="34" y="17" font-size="10.5" font-weight="800" fill="#ddd6fe">↷ Redo</text>
+    </g>
+
+    <!-- Action 8: Reset Current Level -->
+    <g id="btn-reset-scale" cursor="pointer" transform="translate(670, 21)" data-pedagogical="Reset Scale: Restores the active level's starting equation.">
+      <rect width="72" height="26" rx="7" fill="#0f172a" stroke="#64748b" stroke-width="1.2" />
+      <text x="36" y="17" font-size="10.5" font-weight="800" fill="#e2e8f0">↺ Reset</text>
     </g>
   </g>
 
