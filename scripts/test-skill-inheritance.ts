@@ -3021,6 +3021,53 @@ console.log('\n29. Testing Interactive Map Template, BYO-SVG Compiler, CSV Merge
         diffBg.getAttribute('stroke') === '#4ade80',
       `ai-difficulty KeyD cycles 2P -> EASY (ai_level=${diffRt.engine.vars.ai_level}, text=${diffTxt.textContent})`
     );
+
+    // 31i. Reusable local-save / high-score skill (store-save, store-load, store-clear + bestScore tracking)
+    const saveRt = createHeadlessPlayer(
+      `(:scene :id "save-demo" :type "Sim"
+         (:use-skill "local-save" :slot "unit_quiz_1" :vars "score,level" :score-var "score" :best-var "bestScore")
+         (:vars
+           (:var :name "score" :val 42 :min 0 :max 999)
+           (:var :name "level" :val 3 :min 1 :max 10)))`,
+      '<svg id="stage-svg"><g id="scene-root"><rect id="btn-save"/><rect id="btn-load"/><rect id="btn-save-clear"/><text id="best-score-txt">0</text></g></svg>'
+    );
+    saveRt.tick(1);
+    const bestTxt = saveRt.mockNodes.get('best-score-txt');
+    saveRt.pointerDown('btn-save');
+    saveRt.pointerUp();
+    saveRt.tick(1);
+    assert(
+      Number(saveRt.engine.vars.bestScore) === 42 && bestTxt.textContent === '42',
+      `local-save updates bestScore=42 and binds #best-score-txt (best=${saveRt.engine.vars.bestScore}, text=${bestTxt.textContent})`
+    );
+    saveRt.engine.setVar('score', 15);
+    saveRt.engine.setVar('level', 2);
+    saveRt.pointerDown('btn-save');
+    saveRt.pointerUp();
+    saveRt.tick(1);
+    assert(
+      Number(saveRt.engine.vars.bestScore) === 42,
+      `local-save preserves higher bestScore=42 when lower score=15 is saved (best=${saveRt.engine.vars.bestScore})`
+    );
+    saveRt.engine.setVar('score', 0);
+    saveRt.engine.setVar('level', 1);
+    saveRt.engine.setVar('bestScore', 0);
+    saveRt.pointerDown('btn-load');
+    saveRt.pointerUp();
+    saveRt.tick(1);
+    assert(
+      Number(saveRt.engine.vars.score) === 15 &&
+        Number(saveRt.engine.vars.level) === 2 &&
+        Number(saveRt.engine.vars.bestScore) === 42,
+      `local-save store-load restores persisted vars (score=${saveRt.engine.vars.score}, level=${saveRt.engine.vars.level}, best=${saveRt.engine.vars.bestScore})`
+    );
+    saveRt.pointerDown('btn-save-clear');
+    saveRt.pointerUp();
+    saveRt.tick(1);
+    assert(
+      Number(saveRt.engine.vars.bestScore) === 0 && bestTxt.textContent === '0',
+      `local-save store-clear resets bestScore to 0 (best=${saveRt.engine.vars.bestScore})`
+    );
   }
 
   console.log('\n=============================================================');

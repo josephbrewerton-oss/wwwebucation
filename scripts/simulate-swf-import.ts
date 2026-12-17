@@ -3867,6 +3867,157 @@ async function runSimulations() {
   }
 
   // --------------------------------------------------------------------------
+  // SIMULATION 27: Phase 1 SWF Skill Lifting (stage-drop-zone, aim-target, local-save & AS3 ABC signals)
+  // --------------------------------------------------------------------------
+  {
+    const start = performance.now();
+    const errors: string[] = [];
+
+    // Case A: AVM1 startDrag / stopDrag + hitTest -> 100% pure-native (:use-skill "stage-drop-zone") with zero (:swf-vm)
+    {
+      const tw = new BitWriter();
+      writeTag(tw, 9, new Uint8Array([0x0f, 0x17, 0x2a]));
+      writeTag(tw, 22, buildRectShapeTag(1, 0, 0, 60, 40, [56, 189, 248, 255]));
+      writeTag(tw, 22, buildRectShapeTag(2, 0, 0, 70, 50, [34, 197, 94, 255]));
+      writeTag(tw, 26, buildPlaceObject2Tag({ depth: 1, charId: 1, name: 'card', txPx: 80, tyPx: 120 }));
+      writeTag(tw, 26, buildPlaceObject2Tag({ depth: 2, charId: 2, name: 'slot', txPx: 320, tyPx: 120 }));
+      const avm = new Avm1Builder()
+        .setMember('card', 'onPress', (b) => {
+          b.defineFunction('', (fn) => {
+            fn.callMethod('card', 'startDrag', []);
+            fn.pop();
+          });
+        })
+        .setMember('card', 'onRelease', (b) => {
+          b.defineFunction('', (fn) => {
+            fn.callMethod('card', 'stopDrag', []);
+            fn.pop();
+            fn.callMethod('card', 'hitTest', [(a) => a.getVar('slot')]);
+            fn.pop();
+          });
+        })
+        .stop();
+      writeTag(tw, 12, avm.toByteArray());
+      writeTag(tw, 1, new Uint8Array(0));
+      writeTag(tw, 0, new Uint8Array(0));
+
+      const res = await transpileSwfToAst(assembleFwsSwf(640, 360, 24, 1, tw.toByteArray(), 8), 'swf-drag-drop-lift');
+      const lift = res.metadata?.intentLift;
+      if (!res.success || !lift) {
+        errors.push(`Case A transpile failed: ${res.error}`);
+      } else {
+        if (lift.liftMode !== 'pure-native-ast' || !lift.vmOmitted || res.astSource.includes('(:swf-vm')) {
+          errors.push(`Case A expected pure-native-ast without (:swf-vm), got mode=${lift.liftMode}, vmOmitted=${lift.vmOmitted}, reasons=${JSON.stringify(lift.vmFallbackReasons)}`);
+        }
+        if (!lift.liftedSkills?.includes('stage-drop-zone') || !res.astSource.includes('(:use-skill "stage-drop-zone"') || !res.astSource.includes('#swf-inst-card') || !res.astSource.includes('#swf-inst-slot')) {
+          errors.push(`Case A expected stage-drop-zone with #swf-inst-card & #swf-inst-slot, got skills=${JSON.stringify(lift.liftedSkills)}`);
+        }
+      }
+    }
+
+    // Case B: AVM1 Math.atan2(_ymouse - turret._y, _xmouse - turret._x) -> 100% pure-native (:use-skill "aim-target")
+    {
+      const tw = new BitWriter();
+      writeTag(tw, 9, new Uint8Array([0x0f, 0x17, 0x2a]));
+      writeTag(tw, 22, buildRectShapeTag(1, 0, 0, 50, 20, [250, 204, 21, 255]));
+      writeTag(tw, 26, buildPlaceObject2Tag({ depth: 1, charId: 1, name: 'turret', txPx: 300, tyPx: 200 }));
+      const avm = new Avm1Builder()
+        .defineFunction('onEnterFrame', (fn) => {
+          fn.setMember('turret', '_rotation', (val) => {
+            val.callMethod('Math', 'atan2', [
+              (a) => { a.getMember('_root', '_ymouse').getMember('turret', '_y').sub(); },
+              (a) => { a.getMember('_root', '_xmouse').getMember('turret', '_x').sub(); },
+            ]);
+            val.pushInt(57).mul();
+          });
+        })
+        .stop();
+      writeTag(tw, 12, avm.toByteArray());
+      writeTag(tw, 1, new Uint8Array(0));
+      writeTag(tw, 0, new Uint8Array(0));
+
+      const res = await transpileSwfToAst(assembleFwsSwf(640, 360, 24, 1, tw.toByteArray(), 8), 'swf-pointer-aim-lift');
+      const lift = res.metadata?.intentLift;
+      if (!res.success || !lift) {
+        errors.push(`Case B transpile failed: ${res.error}`);
+      } else {
+        if (lift.liftMode !== 'pure-native-ast' || !lift.vmOmitted || res.astSource.includes('(:swf-vm')) {
+          errors.push(`Case B expected pure-native-ast without (:swf-vm), got mode=${lift.liftMode}, reasons=${JSON.stringify(lift.vmFallbackReasons)}`);
+        }
+        if (!lift.liftedSkills?.includes('aim-target') || !res.astSource.includes('(:use-skill "aim-target" :target "#swf-inst-turret" :cx 300 :cy 200')) {
+          errors.push(`Case B expected aim-target on #swf-inst-turret (300,200), got skills=${JSON.stringify(lift.liftedSkills)}`);
+        }
+      }
+    }
+
+    // Case C: AVM1 SharedObject.getLocal("quiz_scores") -> recommends reusable (:use-skill "local-save" :slot "quiz_scores" ...)
+    {
+      const tw = new BitWriter();
+      writeTag(tw, 22, buildRectShapeTag(1, 0, 0, 40, 40, [99, 102, 241, 255]));
+      writeTag(tw, 26, buildPlaceObject2Tag({ depth: 1, charId: 1, name: 'panel', txPx: 100, tyPx: 100 }));
+      const avm = new Avm1Builder()
+        .callMethod('SharedObject', 'getLocal', [(a) => a.pushStr('quiz_scores')])
+        .pop()
+        .stop();
+      writeTag(tw, 12, avm.toByteArray());
+      writeTag(tw, 1, new Uint8Array(0));
+      writeTag(tw, 0, new Uint8Array(0));
+
+      const res = await transpileSwfToAst(assembleFwsSwf(640, 360, 24, 1, tw.toByteArray(), 8), 'swf-shared-object-save');
+      const lift = res.metadata?.intentLift;
+      if (!res.success || !lift) {
+        errors.push(`Case C transpile failed: ${res.error}`);
+      } else {
+        if (!lift.detectedPatterns.includes('local-persistence-save') || !lift.recommendedSkills?.includes('local-save')) {
+          errors.push(`Case C expected local-save recommendation, got patterns=${JSON.stringify(lift.detectedPatterns)}, rec=${JSON.stringify(lift.recommendedSkills)}`);
+        }
+        if (!lift.takeoverSkillAst?.some((s) => s.includes(':use-skill "local-save"') && s.includes(':slot "quiz_scores"'))) {
+          errors.push(`Case C missing local-save takeover blueprint for slot "quiz_scores": ${JSON.stringify(lift.takeoverSkillAst)}`);
+        }
+      }
+    }
+
+    // Case D: AS3 DoABC2 signal detection -> recommends native skills (state-button, arrow-mover, stage-drop-zone, aim-target, local-save, scroll-viewport, color-fx, text-box)
+    {
+      const tw = new BitWriter();
+      // FileAttributes (Tag 69) with ActionScript3 bit (0x08)
+      writeTag(tw, 69, new Uint8Array([0x08, 0x00, 0x00, 0x00]));
+      writeTag(tw, 22, buildRectShapeTag(1, 0, 0, 40, 40, [14, 165, 233, 255]));
+      writeTag(tw, 26, buildPlaceObject2Tag({ depth: 1, charId: 1, name: 'hero', txPx: 120, tyPx: 120 }));
+      // Tag 82 (DoABC2): flags(4) + name("main\0") + synthetic ABC header + API strings
+      const abcPayload = new BitWriter();
+      abcPayload.writeUI32(1);
+      abcPayload.writeString('main');
+      abcPayload.writeUI16(16);
+      abcPayload.writeUI16(46);
+      for (const tok of ['MouseEvent', 'KeyboardEvent', 'startDrag', 'atan2', 'mouseX', 'SharedObject', 'scrollRect', 'ColorTransform', 'TextField']) {
+        abcPayload.writeString(tok);
+      }
+      writeTag(tw, 82, abcPayload.toByteArray());
+      writeTag(tw, 1, new Uint8Array(0));
+      writeTag(tw, 0, new Uint8Array(0));
+
+      const res = await transpileSwfToAst(assembleFwsSwf(640, 360, 24, 1, tw.toByteArray(), 10), 'swf-as3-signal-skills');
+      const lift = res.metadata?.intentLift;
+      const rec = lift?.recommendedSkills || [];
+      const expected = ['state-button', 'arrow-mover', 'stage-drop-zone', 'aim-target', 'local-save', 'scroll-viewport', 'color-fx', 'text-box'];
+      const missing = expected.filter((s) => !rec.includes(s));
+      if (!res.success || !lift || missing.length > 0) {
+        errors.push(`Case D AS3 ABC signal skill detection missing ${JSON.stringify(missing)} (got ${JSON.stringify(rec)})`);
+      }
+    }
+
+    const duration = performance.now() - start;
+    reports.push({
+      name: 'Sim 27: Phase 1 SWF Skill Lifting (stage-drop-zone, aim-target, SharedObject -> local-save & AS3 ABC Signal Blueprints)',
+      passed: errors.length === 0,
+      durationMs: duration,
+      details: 'Verified AVM1 startDrag/hitTest lifts natively to stage-drop-zone, Math.atan2/_xmouse lifts natively to aim-target (zero VM), SharedObject recommends local-save, and AS3 ABC signals produce accurate skill blueprints.',
+      errors,
+    });
+  }
+
+  // --------------------------------------------------------------------------
   // Summary Presentation
   // --------------------------------------------------------------------------
   console.log('RESULTS BREAKDOWN:\n');

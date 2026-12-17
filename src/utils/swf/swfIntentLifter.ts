@@ -80,6 +80,10 @@ export interface SwfIntentLiftOutput {
   useFrameTimelineSkill: boolean;
   /** Named actor whose movement rules were lifted onto arrow-mover / wasd-mover skill. */
   liftedMoverActor?: string;
+  /** Named actor whose pointer-aim rotation was lifted onto aim-target skill. */
+  liftedAimActor?: string;
+  /** True when drag-and-drop rules were lifted directly onto stage-drop-zone skill. */
+  liftedDropZoneActive?: boolean;
   /** True when (:swf-vm "...") should be omitted completely for 100% native .ast / .astb execution. */
   omitSwfVm: boolean;
 }
@@ -331,8 +335,27 @@ function inspectActionRecordForVmBlockers(
       }
     }
   }
-  // Check statements for collision expressions or complex dynamic expressions
-  const allStmts = [...(rec.statements || []), ...(rec.enterFrameStatements || [])];
+  if (rec.dragTargets && rec.dragTargets.length > 0) {
+    vmFallbackReasons.add('avm1-drag-and-drop');
+    detectedPatterns.add('drag-and-drop-candidate');
+  }
+  if (rec.usesSharedObject && rec.usesSharedObject.length > 0) {
+    detectedPatterns.add('local-persistence-save');
+  }
+  if (rec.referencedProps) {
+    for (const rp of rec.referencedProps) {
+      if (rp.endsWith('_droptarget')) {
+        vmFallbackReasons.add('avm1-drag-and-drop');
+        detectedPatterns.add('drag-and-drop-candidate');
+      }
+    }
+  }
+  // Check statements for collision expressions, drag/drop, pointer-aim, or dynamic pool spawning
+  const allStmts = [
+    ...(rec.statements || []),
+    ...(rec.enterFrameStatements || []),
+    ...((rec.eventHandlers || []).flatMap((eh) => eh.statements || [])),
+  ];
   for (const st of allStmts) {
     if (st.when && st.when.includes('(abs (- ')) {
       detectedPatterns.add('aabb-collision-candidate');
@@ -340,6 +363,20 @@ function inspectActionRecordForVmBlockers(
     if (st.kind === 'spawnPool' || st.kind === 'removePool') {
       vmFallbackReasons.add('avm1-dynamic-clip-spawning');
       detectedPatterns.add('dynamic-entity-pool-candidate');
+    }
+    if (st.kind === 'startDrag' || st.kind === 'stopDrag') {
+      vmFallbackReasons.add('avm1-drag-and-drop');
+      detectedPatterns.add('drag-and-drop-candidate');
+    }
+    if (
+      st.kind === 'setVar' &&
+      st.varName &&
+      st.varName.endsWith('_rotation') &&
+      st.expr &&
+      st.expr.includes('(atan2 ') &&
+      /xmouse|ymouse/i.test(st.expr)
+    ) {
+      detectedPatterns.add('pointer-aim-candidate');
     }
   }
 }
@@ -566,6 +603,179 @@ export function analyzeAndLiftSwfIntent(input: SwfIntentLiftInput): SwfIntentLif
     }
   }
 
+  // 1b2. General-purpose Drag-and-Drop (startDrag / stopDrag + hitTest / _droptarget) -> stage-drop-zone detector
+  const allActionRecords: SwfActionRecord[] = [...ctx.actionBlocks];
+  const collectActionRecsFromEntries = (entries: Iterable<SwfDisplayEntry>) => {
+    for (const e of entries) {
+      if (!e.clipActions) continue;
+      for (const ca of e.clipActions) {
+        if (ca.actionRecord) allActionRecords.push(ca.actionRecord);
+      }
+    }
+  };
+  collectActionRecsFromEntries(ctx.activeDisplay.values());
+  for (const tf of ctx.timelineFrames) collectActionRecsFromEntries(tf.entries.values());
+  ctx.sprites.forEach((sp) => {
+    for (const ab of sp.actions) allActionRecords.push(ab);
+  });
+  ctx.buttons.forEach((btn) => {
+    for (const ba of btn.actions) {
+      if (ba.actionRecord) allActionRecords.push(ba.actionRecord);
+    }
+  });
+
+  const dragClipSet = new Set<string>();
+  const dropZoneSet = new Set<string>();
+  const sharedObjectSlots = new Set<string>();
+  let aimCandidateActor: { actor: string; target: string; cx: number; cy: number } | null = null;
+  let allEnterFrameAreCleanAim = false;
+
+  for (const rec of allActionRecords) {
+    for (const dt of rec.dragTargets || []) {
+      if (dt && dt !== '__root__') dragClipSet.add(dt);
+    }
+    for (const zt of rec.dropTargets || []) {
+      if (zt && zt !== '__root__') dropZoneSet.add(zt);
+    }
+    for (const so of rec.usesSharedObject || []) {
+      if (so) sharedObjectSlots.add(so);
+    }
+    for (const eh of rec.eventHandlers || []) {
+      for (const st of eh.statements || []) {
+        if (st.kind === 'startDrag') {
+          const t = st.dragTarget || (eh.target && eh.target !== '__stage__' ? eh.target : '');
+          if (t && t !== '__root__') dragClipSet.add(t);
+        }
+      }
+    }
+    for (const st of [...(rec.statements || []), ...(rec.enterFrameStatements || [])]) {
+      if (st.kind === 'startDrag' && st.dragTarget && st.dragTarget !== '__root__') {
+        dragClipSet.add(st.dragTarget);
+      }
+      if (
+        !aimCandidateActor &&
+        st.kind === 'setVar' &&
+        st.varName &&
+        st.varName.endsWith('_rotation') &&
+        st.expr &&
+        st.expr.includes('(atan2 ') &&
+        /xmouse|ymouse/i.test(st.expr)
+      ) {
+        const actor = st.varName.slice(0, -'_rotation'.length);
+        if (actor && actor !== 'swf') {
+          const entry = namedEntries.get(actor);
+          aimCandidateActor = {
+            actor,
+            target: `#swf-inst-${actor}`,
+            cx: formatNumCompact(entry?.matrix?.transX ?? stageW / 2),
+            cy: formatNumCompact(entry?.matrix?.transY ?? stageH / 2),
+          };
+        }
+      }
+    }
+  }
+  // Never treat a dragged clip as its own drop zone if other targets exist
+  for (const d of dragClipSet) dropZoneSet.delete(d);
+
+  let liftedDropZoneSkill: { targetSel: string; zonesSel: string; snap: boolean } | null = null;
+  const dragOnlyBlockers = new Set([
+    'avm1-drag-and-drop',
+    'avm1-clip-actions',
+    'avm1-script-event-handlers',
+    'avm1-conditional-branching',
+  ]);
+  const hasNonDragBlocker = Array.from(vmFallbackReasons).some((r) => !dragOnlyBlockers.has(r));
+  if (!liftedMoverSkill && !hasNonDragBlocker && vmFallbackReasons.has('avm1-drag-and-drop') && dragClipSet.size > 0) {
+    let allCleanDrag = true;
+    for (const rec of allActionRecords) {
+      if (rec.hasUnliftedBytecode || rec.usesPreloaderApi || (rec.poolRequests && rec.poolRequests.length > 0)) {
+        allCleanDrag = false;
+        break;
+      }
+      const stmts = [
+        ...(rec.statements || []),
+        ...(rec.enterFrameStatements || []),
+        ...((rec.eventHandlers || []).flatMap((eh) => eh.statements || [])),
+      ];
+      for (const st of stmts) {
+        if (st.kind === 'stop' || st.kind === 'play' || st.kind === 'startDrag' || st.kind === 'stopDrag') continue;
+        if (st.kind === 'setVar' && st.when && st.when.includes('(abs (- ')) continue;
+        allCleanDrag = false;
+        break;
+      }
+      if (!allCleanDrag) break;
+    }
+    if (allCleanDrag) {
+      const targetSel = Array.from(dragClipSet).map((n) => `#swf-inst-${n}`).join(', ');
+      const zonesSel = dropZoneSet.size > 0
+        ? Array.from(dropZoneSet).map((n) => `#swf-inst-${n}`).join(', ')
+        : '.drop-target';
+      liftedDropZoneSkill = { targetSel, zonesSel, snap: dropZoneSet.size > 0 };
+      for (const b of dragOnlyBlockers) vmFallbackReasons.delete(b);
+      detectedPatterns.add('drag-and-drop-lifted');
+      liftedReasons.push(
+        `Lifted ${dragClipSet.size} startDrag/hitTest clip(s) directly onto reusable (:use-skill "stage-drop-zone") with zero SWF VM`
+      );
+    }
+  }
+
+  // 1b3. General-purpose Pointer-Aim (Math.atan2 + _xmouse/_ymouse -> _rotation) -> aim-target detector
+  let liftedAimSkill: { actor: string; target: string; cx: number; cy: number } | null = null;
+  const aimOnlyBlockers = new Set(['avm1-clip-actions', 'avm1-enter-frame-loop']);
+  const hasNonAimBlocker = Array.from(vmFallbackReasons).some((r) => !aimOnlyBlockers.has(r));
+  if (!liftedMoverSkill && !liftedDropZoneSkill && !hasNonAimBlocker && aimCandidateActor) {
+    allEnterFrameAreCleanAim = true;
+    let aimStmtCount = 0;
+    for (const rec of allActionRecords) {
+      if (rec.hasUnliftedBytecode || rec.usesPreloaderApi || (rec.poolRequests && rec.poolRequests.length > 0)) {
+        allEnterFrameAreCleanAim = false;
+        break;
+      }
+      for (const st of [...(rec.statements || []), ...(rec.enterFrameStatements || [])]) {
+        if (st.kind === 'stop' || st.kind === 'play') continue;
+        if (
+          st.kind === 'setVar' &&
+          st.varName === `${aimCandidateActor.actor}_rotation` &&
+          st.expr &&
+          st.expr.includes('(atan2 ') &&
+          /xmouse|ymouse/i.test(st.expr)
+        ) {
+          aimStmtCount++;
+          continue;
+        }
+        allEnterFrameAreCleanAim = false;
+        break;
+      }
+      if (!allEnterFrameAreCleanAim) break;
+    }
+    if (allEnterFrameAreCleanAim && aimStmtCount > 0) {
+      liftedAimSkill = aimCandidateActor;
+      vmFallbackReasons.delete('avm1-clip-actions');
+      vmFallbackReasons.delete('avm1-enter-frame-loop');
+      detectedPatterns.add('pointer-aim-lifted');
+      liftedReasons.push(
+        `Lifted pointer-aiming actor "${liftedAimSkill.actor}" directly onto reusable (:use-skill "aim-target") with zero SWF VM`
+      );
+    }
+  }
+
+  // 1b4. AS3 / AVM2 ABC Signal Recognition (general-purpose takeover blueprints for Distiller & Nano)
+  const abcSignalSet = new Set(ctx.abcSignals || []);
+  if (abcSignalSet.size > 0) {
+    if (abcSignalSet.has('KeyboardEvent')) detectedPatterns.add('keyboard-arcade-controls');
+    if (abcSignalSet.has('MouseEvent')) detectedPatterns.add('as3-mouse-interactive');
+    if (abcSignalSet.has('startDrag')) detectedPatterns.add('drag-and-drop-candidate');
+    if (abcSignalSet.has('hitTest')) detectedPatterns.add('aabb-collision-candidate');
+    if (abcSignalSet.has('atan2') && abcSignalSet.has('mouseXY')) detectedPatterns.add('pointer-aim-candidate');
+    if (abcSignalSet.has('SharedObject')) {
+      detectedPatterns.add('local-persistence-save');
+      if (sharedObjectSlots.size === 0) sharedObjectSlots.add(ctx.sceneId || 'default');
+    }
+    if (abcSignalSet.has('scrollRect')) detectedPatterns.add('as3-scroll-viewport');
+    if (abcSignalSet.has('ColorTransform')) detectedPatterns.add('as3-color-fx');
+    if (abcSignalSet.has('TextField')) detectedPatterns.add('as3-text-input');
+  }
+
   // 1c. General-purpose AVM1 ActionScript -> Native Capability-Sandboxed (:script ...) Lifter:
   // When an SWF's remaining blockers are purely clean, self-contained AVM1 scripts (onEnterFrame loops,
   // conditional branches, clipActions, eventHandlers, or multi-key/score logic) with zero hard VM-only
@@ -582,7 +792,7 @@ export function analyzeAndLiftSwfIntent(input: SwfIntentLiftInput): SwfIntentLif
   const hasNonScriptBlocker = Array.from(vmFallbackReasons).some((r) => !scriptLiftOnlyBlockers.has(r));
   const hasAnyScriptableBlocker = Array.from(vmFallbackReasons).some((r) => scriptLiftOnlyBlockers.has(r));
 
-  if (!liftedMoverSkill && !hasNonScriptBlocker && hasAnyScriptableBlocker) {
+  if (!liftedMoverSkill && !liftedDropZoneSkill && !liftedAimSkill && !hasNonScriptBlocker && hasAnyScriptableBlocker) {
     const candidate = liftAvm1ToNativeScript({
       ctx,
       entryFrame,
@@ -722,6 +932,73 @@ export function analyzeAndLiftSwfIntent(input: SwfIntentLiftInput): SwfIntentLif
     }
   }
 
+  // Drag-and-drop -> (:use-skill "stage-drop-zone" ...)
+  if (liftedDropZoneSkill) {
+    const dzLine = `  (:use-skill "stage-drop-zone" :target "${escapeAstString(liftedDropZoneSkill.targetSel)}" :zones "${escapeAstString(liftedDropZoneSkill.zonesSel)}" :snap ${liftedDropZoneSkill.snap ? 'true' : 'false'} :return-on-miss false :lock-on-drop false)`;
+    recommendedSkillsSet.add('stage-drop-zone');
+    takeoverSkillAst.push(dzLine.trim());
+    if (omitSwfVm) {
+      emittedTakeoverSkillLines.push(dzLine);
+    }
+  } else if (detectedPatterns.has('drag-and-drop-candidate')) {
+    const targetSel = dragClipSet.size > 0
+      ? Array.from(dragClipSet).map((n) => `#swf-inst-${n}`).join(', ')
+      : '.draggable-item';
+    const zonesSel = dropZoneSet.size > 0
+      ? Array.from(dropZoneSet).map((n) => `#swf-inst-${n}`).join(', ')
+      : '.drop-target';
+    recommendedSkillsSet.add('stage-drop-zone');
+    takeoverSkillAst.push(
+      `(:use-skill "stage-drop-zone" :target "${escapeAstString(targetSel)}" :zones "${escapeAstString(zonesSel)}" :snap true :return-on-miss false)`
+    );
+  }
+
+  // Pointer-aim -> (:use-skill "aim-target" ...)
+  if (liftedAimSkill) {
+    const aimLine = `  (:use-skill "aim-target" :target "${escapeAstString(liftedAimSkill.target)}" :cx ${liftedAimSkill.cx} :cy ${liftedAimSkill.cy} :angle-var "${escapeAstString(liftedAimSkill.actor)}_rotation" :min -180 :max 180 :stage-aim true :track-hover true)`;
+    recommendedSkillsSet.add('aim-target');
+    takeoverSkillAst.push(aimLine.trim());
+    if (omitSwfVm) {
+      emittedTakeoverSkillLines.push(aimLine);
+    }
+  } else if (detectedPatterns.has('pointer-aim-candidate')) {
+    const target = aimCandidateActor ? aimCandidateActor.target : '#aim-nozzle';
+    const cx = aimCandidateActor ? aimCandidateActor.cx : Math.round(stageW / 2);
+    const cy = aimCandidateActor ? aimCandidateActor.cy : Math.round(stageH / 2);
+    const angleVar = aimCandidateActor ? `${aimCandidateActor.actor}_rotation` : 'aimAngle';
+    recommendedSkillsSet.add('aim-target');
+    takeoverSkillAst.push(
+      `(:use-skill "aim-target" :target "${escapeAstString(target)}" :cx ${cx} :cy ${cy} :angle-var "${escapeAstString(angleVar)}" :min -180 :max 180 :stage-aim true :track-hover true)`
+    );
+  }
+
+  // SharedObject local persistence -> (:use-skill "local-save" ...)
+  if (detectedPatterns.has('local-persistence-save')) {
+    const slot = Array.from(sharedObjectSlots)[0] || ctx.sceneId || 'default';
+    recommendedSkillsSet.add('local-save');
+    takeoverSkillAst.push(
+      `(:use-skill "local-save" :slot "${escapeAstString(slot)}" :vars "score" :score-var "score" :best-var "bestScore")`
+    );
+  }
+
+  // AS3 / AVM2 reusable skill blueprints (state-button, scroll-viewport, color-fx, text-box)
+  if (detectedPatterns.has('as3-mouse-interactive') && !recommendedSkillsSet.has('state-button')) {
+    recommendedSkillsSet.add('state-button');
+    takeoverSkillAst.push(`(:use-skill "state-button" :id "as3-btn" :target "#btn-action")`);
+  }
+  if (detectedPatterns.has('as3-scroll-viewport')) {
+    recommendedSkillsSet.add('scroll-viewport');
+    takeoverSkillAst.push(`(:use-skill "scroll-viewport" :target "#viewport-content" :width ${stageW} :height ${stageH})`);
+  }
+  if (detectedPatterns.has('as3-color-fx')) {
+    recommendedSkillsSet.add('color-fx');
+    takeoverSkillAst.push(`(:use-skill "color-fx" :target "#fx-stage")`);
+  }
+  if (detectedPatterns.has('as3-text-input')) {
+    recommendedSkillsSet.add('text-box');
+    takeoverSkillAst.push(`(:use-skill "text-box" :target "#text-box")`);
+  }
+
   // Morph clipDepth masks -> (:use-skill "morph-mask-reveal" ...)
   if (morphMaskCharIds.size > 0) {
     let emittedMasks = 0;
@@ -791,6 +1068,8 @@ export function analyzeAndLiftSwfIntent(input: SwfIntentLiftInput): SwfIntentLif
   if (useFrameTimelineSkill) liftedSkills.push('frame-timeline');
   if (liftedStateButtonsCount > 0) liftedSkills.push('state-button');
   if (omitSwfVm && liftedMoverSkill) liftedSkills.push(liftedMoverSkill.skillId);
+  if (omitSwfVm && liftedDropZoneSkill) liftedSkills.push('stage-drop-zone');
+  if (omitSwfVm && liftedAimSkill) liftedSkills.push('aim-target');
   if (omitSwfVm && morphMaskCharIds.size > 0) liftedSkills.push('morph-mask-reveal');
 
   const hasRecognizedNativeIntents =
@@ -801,7 +1080,11 @@ export function analyzeAndLiftSwfIntent(input: SwfIntentLiftInput): SwfIntentLif
     poolSlotCount > 0 ||
     morphMaskCharIds.size > 0 ||
     phaseGenByActor.size > 0 ||
-    detectedPatterns.has('aabb-collision-candidate');
+    detectedPatterns.has('aabb-collision-candidate') ||
+    detectedPatterns.has('drag-and-drop-candidate') ||
+    detectedPatterns.has('pointer-aim-candidate') ||
+    detectedPatterns.has('local-persistence-save') ||
+    recommendedSkillsSet.size > 0;
 
   const liftMode: SwfIntentLiftMode = omitSwfVm
     ? 'pure-native-ast'
@@ -889,6 +1172,8 @@ export function analyzeAndLiftSwfIntent(input: SwfIntentLiftInput): SwfIntentLif
     scriptOwnsActionRules: scriptLiftedActive,
     useFrameTimelineSkill,
     liftedMoverActor: omitSwfVm && liftedMoverSkill ? liftedMoverSkill.actor : undefined,
+    liftedAimActor: omitSwfVm && liftedAimSkill ? liftedAimSkill.actor : undefined,
+    liftedDropZoneActive: Boolean(omitSwfVm && liftedDropZoneSkill),
     omitSwfVm,
   };
 }

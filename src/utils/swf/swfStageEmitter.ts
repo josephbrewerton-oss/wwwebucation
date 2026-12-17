@@ -1667,9 +1667,12 @@ export async function emitSwfStageAndAst(
     }
 
     const liftedActor = intentLiftOut.liftedMoverActor;
-    const filteredDynamicRules = liftedActor
-      ? dynamicRules.filter((r) => !r.includes(`:var "${liftedActor}_x"`) && !r.includes(`:var "${liftedActor}_y"`))
-      : dynamicRules;
+    const liftedAimActor = intentLiftOut.liftedAimActor;
+    const filteredDynamicRules = dynamicRules.filter((r) => {
+      if (liftedActor && (r.includes(`:var "${liftedActor}_x"`) || r.includes(`:var "${liftedActor}_y"`))) return false;
+      if (liftedAimActor && r.includes(`:var "${liftedAimActor}_rotation"`)) return false;
+      return true;
+    });
 
     const rulesAst = filteredDynamicRules.length > 0
       ? `\n  (:rules (\n${filteredDynamicRules.join('\n')}\n  ))\n`
@@ -1715,6 +1718,11 @@ export async function emitSwfStageAndAst(
       for (const k of ['key_left', 'key_right', 'key_up', 'key_down', 'key_w', 'key_a', 'key_s', 'key_d']) {
         varMap.delete(k);
       }
+    }
+    if (liftedAimActor) {
+      varMap.delete(`${liftedAimActor}_rotation`);
+      varMap.delete('swf_xmouse');
+      varMap.delete('swf_ymouse');
     }
 
     let varsAst = '';

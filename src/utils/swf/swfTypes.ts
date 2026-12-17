@@ -293,7 +293,18 @@ export interface SwfMorphShape {
 }
 
 export interface Avm1LiftedStatement {
-  kind: 'setVar' | 'play' | 'stop' | 'gotoFrame' | 'gotoLabel' | 'nextFrame' | 'prevFrame' | 'spawnPool' | 'removePool';
+  kind:
+    | 'setVar'
+    | 'play'
+    | 'stop'
+    | 'gotoFrame'
+    | 'gotoLabel'
+    | 'nextFrame'
+    | 'prevFrame'
+    | 'spawnPool'
+    | 'removePool'
+    | 'startDrag'
+    | 'stopDrag';
   varName?: string;
   expr?: string;
   rawVal?: any;
@@ -303,6 +314,7 @@ export interface Avm1LiftedStatement {
   play?: boolean;
   poolBase?: string;
   sourceClip?: string;
+  dragTarget?: string;
   when?: string;
 }
 
@@ -326,6 +338,9 @@ export interface SwfActionRecord {
   usedKeys?: SwfKeyBindingSpec[];
   referencedProps?: Set<string>;
   poolRequests?: { sourceClip: string; poolBase: string }[];
+  dragTargets?: string[];
+  dropTargets?: string[];
+  usesSharedObject?: string[];
   usesPreloaderApi?: boolean;
   hasUnliftedBytecode?: boolean;
   unliftedReasons?: string[];
@@ -512,6 +527,7 @@ export interface SwfParsedStageContext {
   symbolClassMap: Record<number, string>;
   abcBlocks: SwfAbcBlock[];
   abcTraits: SwfAbcTraitSummary[];
+  abcSignals?: string[];
   totalTagsParsed: number;
   skippedTagIdSet: Set<number>;
   bucketErrors: { config: number; assets: number; code: number; display: number };

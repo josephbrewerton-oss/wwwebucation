@@ -19,7 +19,7 @@
 
   ;; 2. Declarative Gesture Primitives
   (:primitives
-    (:primitive :type "clickable"   :actions ("call" "step-slide" "goto-slide" "seek" "remediate" "reset-drop-zones" "viewport-zoom" "viewport-pan" "viewport-focus" "viewport-reset" "snapshot-save" "snapshot-undo" "snapshot-redo" "snapshot-clear" "fx-set" "fx-cycle" "fx-clear" "text-focus" "text-blur" "text-clear" "text-append" "text-backspace" "timeline-play" "timeline-stop" "timeline-toggle" "timeline-goto" "timeline-next" "timeline-prev" "navigate" "load-cartridge" "toggle-bsl" "toggle-sound" "open-tutor" "set-render-mode" "site-directive" "set-var" "toggle-var" "step-var" "speak-var" "fallback-var" "speak-attr" "tone" "speak") :attrs ("target" "when" "fn" "arg" "hit-target" "touch-pad" "drag-threshold" "from-attr" "hover-var" "press-var" "leave-val" "hover-tone" "on-val" "off-val" "hold-delay-ms" "repeat-ms" "hold-rate" "timeline" "frame" "frame-label" "play" "loop" "t" "rewind-to" "pieces" "zones" "count-var" "drop-var" "miss-var" "hover-zone-var" "zoom-var" "x-var" "y-var" "min-zoom" "max-zoom" "dx" "dy" "fx" "fy" "zoom" "width" "height" "cx" "cy" "undo-var" "redo-var" "vars" "fx-var" "fx-target" "presets" "text-var" "focus-var" "max-chars" "upper" "restrict"))
+    (:primitive :type "clickable"   :actions ("call" "step-slide" "goto-slide" "seek" "remediate" "reset-drop-zones" "viewport-zoom" "viewport-pan" "viewport-focus" "viewport-reset" "snapshot-save" "snapshot-undo" "snapshot-redo" "snapshot-clear" "fx-set" "fx-cycle" "fx-clear" "text-focus" "text-blur" "text-clear" "text-append" "text-backspace" "store-save" "store-load" "store-clear" "timeline-play" "timeline-stop" "timeline-toggle" "timeline-goto" "timeline-next" "timeline-prev" "navigate" "load-cartridge" "toggle-bsl" "toggle-sound" "open-tutor" "set-render-mode" "site-directive" "set-var" "toggle-var" "step-var" "speak-var" "fallback-var" "speak-attr" "tone" "speak") :attrs ("target" "when" "fn" "arg" "hit-target" "touch-pad" "drag-threshold" "from-attr" "hover-var" "press-var" "leave-val" "hover-tone" "on-val" "off-val" "hold-delay-ms" "repeat-ms" "hold-rate" "timeline" "frame" "frame-label" "play" "loop" "t" "rewind-to" "pieces" "zones" "count-var" "drop-var" "miss-var" "hover-zone-var" "zoom-var" "x-var" "y-var" "min-zoom" "max-zoom" "dx" "dy" "fx" "fy" "zoom" "width" "height" "cx" "cy" "undo-var" "redo-var" "vars" "fx-var" "fx-target" "presets" "text-var" "focus-var" "max-chars" "upper" "restrict" "slot" "score-var" "best-var"))
     (:primitive :type "holdable"    :actions ("hold-var" "step-var" "timeline-play" "timeline-stop" "timeline-toggle" "timeline-goto" "timeline-next" "timeline-prev" "spawn" "grid-step") :hold-delay-ms 160 :attrs ("target" "when" "latch" "hover-var" "press-var" "hit-target" "touch-pad" "label" "state-button" "hold-delay-ms" "repeat-ms" "rate" "hold-rate" "timeline" "frame" "frame-label" "play" "loop"))
     (:primitive :type "hoverable"   :attrs ("target" "when" "var" "hover-var" "press-var" "from-attr" "val" "leave-val" "hover-tone" "tone"))
     (:primitive :type "contextmenu" :attrs ("target" "when" "action" "set-var" "toggle-var" "step-var" "from-attr" "tone"))
@@ -168,7 +168,6 @@
         (:rule :var "{{timeline}}_acc"     :when "(or (= {{timeline}}_playing 0) (>= {{timeline}}_acc (- (/ 1 {{fps}}) 0.0001)))" :expr "(if (= {{timeline}}_playing 0) 0 (max 0 (- {{timeline}}_acc (- (/ 1 {{fps}}) 0.0001))))")
         (:rule :var "{{timeline}}_tick"    :expr "(+ {{timeline}}_tick 1)")))
 
-    ;; Multi-screen modal state machine skill (Menu -> Play -> Win -> Over with clean display gating)
     (:skill :id "mode-screens"
       :mode-var "mode"
       :initial-mode 1
@@ -331,7 +330,6 @@
         (:target "{{target}}" :attr "opacity"   :expr "(/ {{actor}}_alpha 100)")
         (:target "{{target}}" :attr "display"   :expr "(if (> {{actor}}_visible 0) 'inline' 'none')")))
 
-    ;; WASD real-time movement skill (inherits actor-2d, sim_scale refresh-rate independent)
     (:skill :id "wasd-mover"
       :extends "actor-2d"
       :speed 6
@@ -430,7 +428,6 @@
       (:gestures
         (:key :code "{{fireKey}}" :hold-var "{{fireVar}}" :val 1 :release-val 0)))
 
-    ;; Zero-GC 4-slot pre-allocated entity pool skill (multi-projectile / particle / falling-word spawning with 0 DOM allocs)
     (:skill :id "entity-pool"
       :actor "ship"
       :pool "shot"
@@ -679,7 +676,6 @@
         (:clickable :target "{{readTarget}}"  :speak-var "pinSpeakText" :fallback-var "activeDetail" :tone "523.25,659.25")
         (:clickable :target "{{resetTarget}}" (:seq (:set-var "activePin" :val 1) (:set-var "activeTitle" :val "Overview") (:set-var "activeDetail" :val "{{hintDefault}}")))))
 
-    ;; Universal Branching Decision & Compliance Scenario Quiz skill (locked single-attempt scoring, instant feedback, next/reset, TTS)
     (:skill :id "scenario-quiz"
       :questions 4
       :sync-timeline-var "qIndex"
@@ -785,7 +781,6 @@
         (:clickable :target "{{helpTarget}}"  :toggle-var "{{helpVar}}" :tone "493.88")
         (:clickable :target "{{resetTarget}}" :action "reset-drop-zones" :pieces "{{target}}" :zones "{{zones}}" :count-var "{{countVar}}" :drop-var "{{dropVar}}" :miss-var "{{missVar}}" :hover-zone-var "{{hoverZoneVar}}" :tone "330")))
 
-    ;; Reusable interactive geographic/choropleth SVG map skill (explore dossier, thematic layers, zoom, & quiz)
     (:skill :id "interactive-map"
       :region-target ".map-region"
       :pin-target ".map-pin"
@@ -886,7 +881,6 @@
         (:key :code "Minus"  :action "viewport-zoom"  :delta -0.4 :zoom-var "{{zoomVar}}" :x-var "{{xVar}}" :y-var "{{yVar}}" :min-zoom "{{minZoom}}" :max-zoom "{{maxZoom}}" :width "{{width}}" :height "{{height}}" :tone "392" :hold false)
         (:key :code "Digit0" :action "viewport-reset" :zoom-var "{{zoomVar}}" :x-var "{{xVar}}" :y-var "{{yVar}}" :min-zoom "{{minZoom}}" :max-zoom "{{maxZoom}}" :width "{{width}}" :height "{{height}}" :tone "440" :hold false)))
 
-    ;; Reusable declarative state snapshot & Undo/Redo history skill (zero-JS undo stack for hands-on labs & puzzles)
     (:skill :id "state-history"
       :undo-target "#btn-undo"
       :redo-target "#btn-redo"
@@ -928,5 +922,13 @@
       (:gestures
         (:clickable :target "{{target}}" :set-var "{{var}}" :val-expr "(% (+ {{var}} 1) 4)" :tone "587.33" :hold false (:action "call" :fn "{{fn}}"))
         (:key :code "{{key}}" :set-var "{{var}}" :val-expr "(% (+ {{var}} 1) 4)" :tone "587.33" :hold false (:action "call" :fn "{{fn}}"))))
+
+    (:skill :id "local-save" :slot "default" :vars "score" :score-var "score" :best-var "bestScore" :save-target "#btn-save" :load-target "#btn-load" :clear-target "#btn-save-clear" :best-target "#best-score-txt"
+      (:vars (:var :name "{{bestVar}}" :val 0 :min 0 :max 999999))
+      (:bindings (:target "{{bestTarget}}" :attr "textContent" :expr "(str {{bestVar}})"))
+      (:gestures
+        (:clickable :target "{{saveTarget}}" :action "store-save" :slot "{{slot}}" :vars "{{vars}}" :score-var "{{scoreVar}}" :best-var "{{bestVar}}" :tone "523.25" :hold false)
+        (:clickable :target "{{loadTarget}}" :action "store-load" :slot "{{slot}}" :vars "{{vars}}" :best-var "{{bestVar}}" :tone "440" :hold false)
+        (:clickable :target "{{clearTarget}}" :action "store-clear" :slot "{{slot}}" :best-var "{{bestVar}}" :tone "330" :hold false)))
   )
 )

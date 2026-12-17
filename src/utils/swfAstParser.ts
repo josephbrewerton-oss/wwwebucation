@@ -195,6 +195,7 @@ export async function transpileSwfToAst(
     const symbolClassMap: Record<number, string> = {};
     const abcBlocks: SwfAbcBlock[] = [];
     const abcTraits: SwfAbcTraitSummary[] = [];
+    const abcSignalSet = new Set<string>();
     let totalAbcBytes = 0;
 
     let currentFrame = 1;
@@ -597,6 +598,9 @@ export async function transpileSwfToAst(
               if (abcTraits.length < 128) abcTraits.push(tr);
             }
           }
+          if (parsedAbc.signals && parsedAbc.signals.length > 0) {
+            for (const sig of parsedAbc.signals) abcSignalSet.add(sig);
+          }
         } catch {
           bucketErrors.code++;
         }
@@ -850,6 +854,7 @@ export async function transpileSwfToAst(
       symbolClassMap,
       abcBlocks,
       abcTraits,
+      abcSignals: abcSignalSet.size > 0 ? Array.from(abcSignalSet) : undefined,
       totalTagsParsed,
       skippedTagIdSet,
       bucketErrors,

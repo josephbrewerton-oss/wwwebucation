@@ -50,6 +50,9 @@ const FLASH_PROP_INDEX_MAP: Record<number, string> = {
   9: '_height',
   10: '_rotation',
   12: '_framesloaded',
+  15: '_droptarget',
+  20: '_xmouse',
+  21: '_ymouse',
 };
 
 const FLASH_PROP_SUFFIX_MAP: Record<string, string> = {
@@ -65,6 +68,9 @@ const FLASH_PROP_SUFFIX_MAP: Record<string, string> = {
   _framesloaded: 'framesloaded',
   _width: 'width',
   _height: 'height',
+  _droptarget: 'droptarget',
+  _xmouse: 'xmouse',
+  _ymouse: 'ymouse',
 };
 
 interface Avm1StackVal {
@@ -208,6 +214,9 @@ export function parseDoAction(
     usedKeys: [],
     referencedProps: new Set<string>(),
     poolRequests: [],
+    dragTargets: [],
+    dropTargets: [],
+    usesSharedObject: [],
     hasUnliftedBytecode: false,
     unliftedReasons: [],
   };
@@ -762,6 +771,26 @@ export function parseDoAction(
         const targetVal = stack.pop();
         const clipName = resolveClipNameFromVal(targetVal, curTarget);
         pushStmt({ kind: 'removePool', poolBase: clipName, when: activeGuard });
+      } else if (code === 0x27) {
+        // ActionStartDrag (0x27): pop target, lockCenter, constrain [, y2, x2, y1, x1]
+        const tgtVal = stack.pop();
+        stack.pop(); // lockCenter
+        const constrainVal = stack.pop();
+        const hasBounds = constrainVal && (
+          (constrainVal.kind === 'num' && (constrainVal.numVal || 0) !== 0) ||
+          (constrainVal.kind === 'bool' && constrainVal.boolVal === true)
+        );
+        if (hasBounds) {
+          stack.pop(); stack.pop(); stack.pop(); stack.pop();
+        }
+        const dragTarget = resolveClipNameFromVal(tgtVal, curTarget);
+        if (dragTarget && dragTarget !== '__root__' && !record.dragTargets!.includes(dragTarget)) {
+          record.dragTargets!.push(dragTarget);
+        }
+        pushStmt({ kind: 'startDrag', targetPrefix: dragTarget || curTarget || undefined, dragTarget: dragTarget || curTarget || undefined, when: activeGuard });
+      } else if (code === 0x28) {
+        // ActionEndDrag (0x28)
+        pushStmt({ kind: 'stopDrag', targetPrefix: curTarget || undefined, when: activeGuard });
       } else if (code === 0x3D || (code === 0x9B && ins.payload.length === 0)) {
         // ActionCallFunction (spec 0x3D; zero-length 0x9B legacy compat): pop funcName, pop numArgs, pop args[0..N-1]
         const funcVal = stack.pop();
@@ -912,6 +941,9 @@ export function parseDoAction(
       const clipA = (fullTarget && fullTarget !== '__root__') ? fullTarget : clipPrefix;
       const clipB = resolveClipNameFromVal(args[0], clipPrefix);
       if (clipA && clipB && clipB !== '__root__') {
+        if (!record.dropTargets!.includes(clipB)) {
+          record.dropTargets!.push(clipB);
+        }
         const hsA = getHalfSize(clipA);
         const hsB = getHalfSize(clipB);
         const dxThresh = Math.max(12, Math.round(hsA.hw + hsB.hw));
@@ -929,6 +961,36 @@ export function parseDoAction(
       } else {
         stack.push({ kind: 'bool', boolVal: false });
       }
+      return;
+    }
+
+    // 4b. startDrag / stopDrag -> declarative stage-drop-zone intent capture
+    if (nameLower === 'startdrag') {
+      const dragTarget = (fullTarget && fullTarget !== '__root__')
+        ? fullTarget
+        : (args[0] ? resolveClipNameFromVal(args[0], clipPrefix) : clipPrefix);
+      if (dragTarget && dragTarget !== '__root__' && !record.dragTargets!.includes(dragTarget)) {
+        record.dragTargets!.push(dragTarget);
+      }
+      outStmts.push({ kind: 'startDrag', targetPrefix: dragTarget || undefined, dragTarget: dragTarget || undefined, when: activeGuard });
+      stack.push({ kind: 'null' });
+      return;
+    }
+    if (nameLower === 'stopdrag') {
+      outStmts.push({ kind: 'stopDrag', targetPrefix: fullTarget || undefined, when: activeGuard });
+      stack.push({ kind: 'null' });
+      return;
+    }
+
+    // 4c. SharedObject.getLocal(slotName) -> record local-save skill intent
+    if (objNameLower === 'sharedobject' && nameLower === 'getlocal') {
+      const rawSlot = args[0]?.kind === 'str' && args[0].strVal ? args[0].strVal.trim() : 'default';
+      const cleanSlot = rawSlot.replace(/[^a-zA-Z0-9_-]/g, '_').slice(0, 48) || 'default';
+      if (!record.usesSharedObject!.includes(cleanSlot)) {
+        record.usesSharedObject!.push(cleanSlot);
+      }
+      markUnlifted('call:SharedObject.getLocal');
+      stack.push({ kind: 'var', varName: '__shared_object__' });
       return;
     }
 
@@ -1604,7 +1666,7 @@ export function parseDoABC(
   tagType: number,
   tagEndOffset: number,
   currentFrame: number
-): { record: SwfActionRecord; block?: SwfAbcBlock; byteLength: number; traits: SwfAbcTraitSummary[] } {
+): { record: SwfActionRecord; block?: SwfAbcBlock; byteLength: number; traits: SwfAbcTraitSummary[]; signals: string[] } {
   const record: SwfActionRecord = {
     frame: currentFrame,
     gotoFrames: [],
@@ -1624,6 +1686,7 @@ export function parseDoABC(
   let block: SwfAbcBlock | undefined;
   let byteLength = 0;
   let traits: SwfAbcTraitSummary[] = [];
+  const signalSet = new Set<string>();
 
   try {
     // Tag 82 (DoABC2) carries UI32 flags + NUL-terminated name before raw ABC bytes;
@@ -1658,14 +1721,32 @@ export function parseDoABC(
     if (str.length >= 2) strings.push(str);
 
     const knownLabels = ['start', 'intro', 'step1', 'step2', 'step3', 'quiz', 'result', 'win', 'reset', 'game', 'play'];
+    const abcSignalPatterns: Array<[string, RegExp]> = [
+      ['MouseEvent', /\bMouseEvent\b/],
+      ['KeyboardEvent', /\bKeyboardEvent\b/],
+      ['ENTER_FRAME', /\b(?:ENTER_FRAME|enterFrame)\b/],
+      ['startDrag', /\b(?:startDrag|stopDrag)\b/],
+      ['hitTest', /\b(?:hitTestObject|hitTestPoint)\b/],
+      ['atan2', /\batan2\b/],
+      ['mouseXY', /\b(?:mouseX|mouseY)\b/],
+      ['SharedObject', /\bSharedObject\b/],
+      ['scrollRect', /\bscrollRect\b/],
+      ['ColorTransform', /\bColorTransform\b/],
+      ['TextField', /\bTextField\b/],
+    ];
     for (const s of strings) {
       if (knownLabels.includes(s.toLowerCase())) {
         record.gotoLabels!.push(s);
       } else if (['score', 'level', 'count', 'energy', 'velocity', 'temp', 'time'].includes(s.toLowerCase())) {
         record.setVariables!.push({ name: s, value: 0 });
       }
+      for (let pi = 0; pi < abcSignalPatterns.length; pi++) {
+        if (abcSignalPatterns[pi][1].test(s)) {
+          signalSet.add(abcSignalPatterns[pi][0]);
+        }
+      }
     }
   } catch {}
 
-  return { record, block, byteLength, traits };
+  return { record, block, byteLength, traits, signals: Array.from(signalSet) };
 }
