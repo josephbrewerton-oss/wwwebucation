@@ -178,7 +178,7 @@ advTest('2. Initial setup: 12 vs 12 on dark squares, Ivory moves first', () => {
   }
 });
 
-advTest('3. Mandatory capture enforcement & non-jumper nudge message', () => {
+advTest('3. Mandatory capture enforcement, auto-select forced jumper & direct target click', () => {
   const { vmInst, vars } = createDraughtsSession(2);
   const grid = new Array(64).fill(0);
   grid[42] = 1; // Ivory man on C3 (can jump 35 -> 28)
@@ -190,17 +190,31 @@ advTest('3. Mandatory capture enforcement & non-jumper nudge message', () => {
   assert.strictEqual(vars.hl_42, 1, 'Jumper C3 (42) must be highlighted');
   assert.strictEqual(vars.hl_46, 0, 'Non-jumper G3 (46) MUST NOT be selectable when jump exists');
 
-  // Clicking non-jumper G3 should warn about mandatory jump
+  // Clicking non-jumper G3 warns AND auto-selects the single forced jumper C3 -> lights E5 cyan!
   vmInst.call('onSquareClick', '46');
   assert.ok(/mandatory jump/i.test(String(vars.status_msg)), `Expected mandatory jump nudge, got: ${vars.status_msg}`);
-
-  // Clicking jumper C3 -> E5 (28) captures D4 (35)
-  vmInst.call('onSquareClick', '42');
-  assert.strictEqual(vars.hl_28, 3, 'Jump landing E5 (28) must be legal target');
+  assert.strictEqual(vars.hl_42, 2, 'Single forced jumper C3 (42) auto-selects in gold');
+  assert.strictEqual(vars.hl_28, 3, 'Jump landing E5 (28) immediately lights up cyan');
   assert.strictEqual(vars.hl_33, 0, 'Quiet step B4 (33) must be forbidden during mandatory capture');
+
+  // Clicking E5 (28) executes jump C3 -> E5 capturing D4 (35)
   vmInst.call('onSquareClick', '28');
   assert.strictEqual(vars.b_rem, 1, 'Ebony man on D4 must be captured');
   assert.strictEqual(vars.turn, -1, 'Turn passes to Ebony after single jump');
+
+  // Direct destination-square click (exact screenshot scenario: E1 -> C3 over D2 without clicking E1 first)
+  const gShot = new Array(64).fill(0);
+  gShot[60] = 1;  // E1 Ivory
+  gShot[58] = 1;  // C1 Ivory (blocked by E3)
+  gShot[44] = 1;  // E3 Ivory
+  gShot[51] = -1; // D2 Ebony
+  gShot[3] = -1;  // D8 Ebony
+  vmInst.call('setTestBoard', gShot, { turn: 1 });
+  assert.strictEqual(vars.hl_60, 1, 'E1 (60) is the sole forced jumper');
+  // Clicking C3 (42) directly without selecting E1 first must execute E1 -> C3 immediately!
+  vmInst.call('onSquareClick', '42');
+  assert.strictEqual(vars.b_rem, 1, 'Direct click on C3 must capture D2 immediately');
+  assert.strictEqual(vars.turn, -1, 'Turn must pass to Ebony after direct C3 capture');
 });
 
 advTest('4. Multi-jump chain locks jumping piece until chain completes', () => {
