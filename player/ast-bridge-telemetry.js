@@ -226,68 +226,455 @@
   handlers.GET_CONTEXT_SNAPSHOT = handleStateRequest;
   handlers.GET_ENGINE_STATE = handleStateRequest;
 
-  handlers.EXEC_ACTION_TUPLE = ({ engine, data }) => {
-    const executedActions = [];
-    const tuple = String(data.tuple || '').trim();
+  const SAFE_VAR_RE = /^[a-zA-Z0-9_]+$/;
+  const SAFE_SEL_RE = /^#[a-zA-Z0-9_\-:]+$/;
+  const SAFE_ACT_RE = /^[a-zA-Z0-9_\-]+$/;
+  const ALLOWED_TUPLE_ACTIONS = new Set([
+    'step-slide', 'goto-slide', 'reset-drop-zones', 'remediate',
+    'map-select', 'map-layer', 'map-mode', 'map-zoom', 'map-cycle', 'map-speak', 'map-quiz-hint',
+    'viewport-zoom', 'viewport-reset', 'snapshot-undo', 'snapshot-redo',
+    'fx-cycle', 'fx-clear', 'text-clear', 'store-save', 'store-load', 'store-clear',
+    'call', 'play', 'pause', 'toggle-play', 'reset'
+  ]);
 
-    const seekM = tuple.match(/:seek\s+([0-9.]+)/i);
-    if (seekM) {
-      const p = Math.max(0, Math.min(1, parseFloat(seekM[1])));
-      if (Number.isFinite(p) && typeof engine.seek === 'function') {
-        engine.seek(p);
-        executedActions.push('seek');
+  function tokenizeTupleBody(body) {
+    const tokens = [];
+    let i = 0;
+    const n = body.length;
+    while (i < n) {
+      while (i < n && /\s/.test(body[i])) i++;
+      if (i >= n) break;
+      const ch = body[i];
+      if (ch === '"' || ch === "'") {
+        const quote = ch;
+        i++;
+        let val = '';
+        while (i < n) {
+          const c = body[i];
+          if (c === '\\' && i + 1 < n) { val += body[i + 1]; i += 2; }
+          else if (c === quote) { i++; break; }
+          else { val += c; i++; }
+        }
+        tokens.push({ kind: 'string', value: val });
+        continue;
       }
+      if (ch === '[') {
+        const start = i + 1;
+        i++;
+        while (i < n && body[i] !== ']') i++;
+        const inner = body.slice(start, i).trim();
+        if (i < n && body[i] === ']') i++;
+        tokens.push({ kind: 'vector', value: inner });
+        continue;
+      }
+      const start = i;
+      while (i < n && !/[\s()[\]"']/.test(body[i])) i++;
+      const word = body.slice(start, i);
+      if (!word) { i++; continue; }
+      tokens.push({ kind: word[0] === ':' ? 'keyword' : 'atom', value: word[0] === ':' ? word.toLowerCase() : word });
     }
+    return tokens;
+  }
 
-    const hiM = tuple.match(/:highlight\s+"([^"]+)"/i);
-    if (hiM && /^#[a-zA-Z0-9_\-:]+$/.test(hiM[1])) {
-      if (typeof engine.ensureAiSpotlightStyles === 'function') engine.ensureAiSpotlightStyles();
-      if (global.ASTSharedRenderBoundary && typeof global.ASTSharedRenderBoundary.highlightTarget === 'function') {
-        global.ASTSharedRenderBoundary.highlightTarget(hiM[1], 2000, 'player-stage');
+  function extractTupleBodies(input) {
+    const bodies = [];
+    const str = String(input || '').trim();
+    if (!str) return bodies;
+    const lower = str.toLowerCase();
+    let searchFrom = 0;
+    while (searchFrom < str.length) {
+      const start = lower.indexOf('(:act', searchFrom);
+      if (start < 0) break;
+      const afterHead = start + 5;
+      if (afterHead < str.length && !/[\s)]/.test(str[afterHead])) {
+        searchFrom = afterHead;
+        continue;
+      }
+      let depth = 0;
+      let inQuote = null;
+      let escaped = false;
+      let end = -1;
+      for (let i = start; i < str.length; i++) {
+        const ch = str[i];
+        if (inQuote) {
+          if (escaped) escaped = false;
+          else if (ch === '\\') escaped = true;
+          else if (ch === inQuote) inQuote = null;
+          continue;
+        }
+        if (ch === '"' || ch === "'") inQuote = ch;
+        else if (ch === '(') depth++;
+        else if (ch === ')') {
+          depth--;
+          if (depth === 0) { end = i + 1; break; }
+        }
+      }
+      if (end > start) {
+        bodies.push(str.slice(afterHead, end - 1).trim());
+        searchFrom = end;
       } else {
-        const stage = typeof engine.getStageSvg === 'function' ? engine.getStageSvg() : null;
-        const targetEl = stage && stage.querySelector ? stage.querySelector(hiM[1]) : null;
-        if (targetEl && targetEl.classList) {
-          targetEl.classList.add('ai-spotlight-pulse');
-          setTimeout(() => targetEl.classList.remove('ai-spotlight-pulse'), 2000);
-        }
-      }
-      executedActions.push('highlight');
-    }
-
-    const varM = tuple.match(/:var\s+"([a-zA-Z0-9_]+)"\s+([0-9.-]+|"[^"]*")/i);
-    if (varM) {
-      const vName = varM[1];
-      if (!FORBIDDEN_KEYS.has(vName)) {
-        const rawVal = varM[2].replace(/^"|"$/g, '');
-        const nVal = Number(rawVal);
-        let finalVal = Number.isNaN(nVal) ? rawVal : nVal;
-        const metaEntry = engine.scene && engine.scene.vars && Object.prototype.hasOwnProperty.call(engine.scene.vars, vName)
-          ? engine.scene.vars[vName]
-          : null;
-        if (typeof finalVal === 'number' && Number.isFinite(finalVal) && metaEntry && typeof metaEntry === 'object') {
-          if (typeof metaEntry.min === 'number') finalVal = Math.max(metaEntry.min, finalVal);
-          if (typeof metaEntry.max === 'number') finalVal = Math.min(metaEntry.max, finalVal);
-        }
-        if (typeof engine.setMemoryVar === 'function') engine.setMemoryVar(vName, finalVal, true);
-        executedActions.push('var');
+        break;
       }
     }
-
-    const sayM = tuple.match(/:say\s+"([^"]*)"/i);
-    if (sayM) {
-      executedActions.push('say');
+    if (bodies.length === 0 && lower.startsWith('(:act')) {
+      bodies.push(str.replace(/^\(:act\s*/i, '').replace(/\)\s*$/, ''));
     }
+    return bodies;
+  }
+
+  function parseVec3(raw) {
+    const nums = String(raw || '').split(/[\s,]+/).filter(Boolean).map(Number);
+    if (nums.length !== 3 || nums.some((v) => !Number.isFinite(v))) return null;
+    return nums;
+  }
+
+  function parseActionTupleForEngine(tupleStr, engine) {
+    const actions = [];
+    const rejectedSelectors = [];
+    const rejectedActions = [];
+    const bodies = extractTupleBodies(tupleStr);
+
+    for (let b = 0; b < bodies.length; b++) {
+      const tokens = tokenizeTupleBody(bodies[b]);
+      let i = 0;
+      while (i < tokens.length) {
+        const tok = tokens[i];
+        if (tok.kind !== 'keyword') { i++; continue; }
+        const kw = tok.value;
+
+        if (kw === ':seek' && tokens[i + 1] && tokens[i + 1].kind !== 'keyword') {
+          const p = parseFloat(tokens[i + 1].value);
+          if (Number.isFinite(p)) {
+            actions.push({ type: 'SEEK', slot: 'seek', targetProgress: Math.max(0, Math.min(1, p)), durationMs: 650 });
+          }
+          i += 2;
+          continue;
+        }
+        if ((kw === ':highlight' || kw === ':spotlight') && tokens[i + 1] && tokens[i + 1].kind !== 'keyword') {
+          const sel = tokens[i + 1].value.trim();
+          if (SAFE_SEL_RE.test(sel)) {
+            actions.push({ type: 'HIGHLIGHT', slot: 'highlight', selector: sel, pulseColor: '#38bdf8', durationMs: 2400 });
+          } else {
+            rejectedSelectors.push(sel);
+          }
+          i += 2;
+          continue;
+        }
+        if (kw === ':zoom' && tokens[i + 1] && tokens[i + 1].kind !== 'keyword') {
+          const sel = tokens[i + 1].value.trim();
+          if (SAFE_SEL_RE.test(sel)) {
+            actions.push({ type: 'ZOOM_ELEMENT', slot: 'zoom', selector: sel, durationMs: 650 });
+          } else {
+            rejectedSelectors.push(sel);
+          }
+          i += 2;
+          continue;
+        }
+        if ((kw === ':orbit' || kw === ':rotate-camera' || kw === ':camera')) {
+          let theta = null;
+          let phi = null;
+          let consumed = 1;
+          while (i + consumed < tokens.length && tokens[i + consumed].kind === 'keyword') {
+            const sub = tokens[i + consumed].value;
+            const val = tokens[i + consumed + 1];
+            if (sub === ':theta' && val && val.kind !== 'keyword') {
+              const n = parseFloat(val.value);
+              if (Number.isFinite(n)) theta = n;
+              consumed += 2;
+            } else if (sub === ':phi' && val && val.kind !== 'keyword') {
+              const n = parseFloat(val.value);
+              if (Number.isFinite(n)) phi = n;
+              consumed += 2;
+            } else break;
+          }
+          if (theta !== null && phi !== null) {
+            actions.push({ type: 'ROTATE_CAMERA', slot: 'orbit', theta, phi, durationMs: 650 });
+          }
+          i += consumed;
+          continue;
+        }
+        if (kw === ':nudge' || kw === ':probe-move') {
+          const isNudge = kw === ':nudge';
+          let target = null;
+          let vec = null;
+          let consumed = 1;
+          while (i + consumed < tokens.length && tokens[i + consumed].kind === 'keyword') {
+            const sub = tokens[i + consumed].value;
+            const val = tokens[i + consumed + 1];
+            if (sub === ':target' && val && val.kind !== 'keyword') {
+              const sel = val.value.trim();
+              if (SAFE_SEL_RE.test(sel)) target = sel;
+              else rejectedSelectors.push(sel);
+              consumed += 2;
+            } else if ((isNudge ? sub === ':dxyz' : sub === ':xyz') && val && val.kind === 'vector') {
+              vec = parseVec3(val.value);
+              consumed += 2;
+            } else break;
+          }
+          if (target && vec) {
+            actions.push(isNudge
+              ? { type: 'NUDGE', slot: 'nudge', target, dxyz: vec, durationMs: 550 }
+              : { type: 'PROBE_MOVE', slot: 'probe-move', target, xyz: vec, durationMs: 550 });
+          }
+          i += consumed;
+          continue;
+        }
+        if (kw === ':var' && tokens[i + 1] && tokens[i + 2] && tokens[i + 1].kind !== 'keyword' && tokens[i + 2].kind !== 'keyword') {
+          const vName = tokens[i + 1].value.trim();
+          if (SAFE_VAR_RE.test(vName) && !FORBIDDEN_KEYS.has(vName)) {
+            const rawTok = tokens[i + 2];
+            const nVal = Number(rawTok.value);
+            let finalVal = (rawTok.kind !== 'string' && Number.isFinite(nVal)) ? nVal : rawTok.value;
+            const metaEntry = engine && engine.scene && engine.scene.vars && Object.prototype.hasOwnProperty.call(engine.scene.vars, vName)
+              ? engine.scene.vars[vName]
+              : null;
+            if (typeof finalVal === 'number' && Number.isFinite(finalVal) && metaEntry && typeof metaEntry === 'object') {
+              if (typeof metaEntry.min === 'number') finalVal = Math.max(metaEntry.min, finalVal);
+              if (typeof metaEntry.max === 'number') finalVal = Math.min(metaEntry.max, finalVal);
+            }
+            actions.push({ type: 'SET_VARIABLE', slot: 'var', variable: vName, value: finalVal });
+          }
+          i += 3;
+          continue;
+        }
+        if (kw === ':step' && tokens[i + 1] && tokens[i + 1].kind !== 'keyword') {
+          const idx = parseInt(tokens[i + 1].value, 10);
+          if (Number.isFinite(idx) && idx >= 0) {
+            actions.push({ type: 'STEP', slot: 'step', stepIndex: idx });
+          }
+          i += 2;
+          continue;
+        }
+        if (kw === ':reset') {
+          actions.push({ type: 'RESET_VIEW', slot: 'reset', durationMs: 500 });
+          i++;
+          continue;
+        }
+        if (kw === ':click' && tokens[i + 1] && tokens[i + 1].kind !== 'keyword') {
+          const sel = tokens[i + 1].value.trim();
+          if (SAFE_SEL_RE.test(sel)) {
+            actions.push({ type: 'CLICK_TARGET', slot: 'click', selector: sel });
+          } else {
+            rejectedSelectors.push(sel);
+          }
+          i += 2;
+          continue;
+        }
+        if (kw === ':action' && tokens[i + 1] && tokens[i + 1].kind !== 'keyword') {
+          const actName = tokens[i + 1].value.trim().toLowerCase();
+          let consumed = 2;
+          const actObj = { type: 'GESTURE_ACTION', slot: 'action', action: actName };
+          while (i + consumed < tokens.length && tokens[i + consumed].kind === 'keyword') {
+            const mod = tokens[i + consumed].value;
+            const modVal = tokens[i + consumed + 1];
+            if (mod === ':target' && modVal && modVal.kind !== 'keyword') {
+              const sel = modVal.value.trim();
+              if (SAFE_SEL_RE.test(sel)) actObj.target = sel;
+              else rejectedSelectors.push(sel);
+              consumed += 2;
+            } else if (mod === ':val' && modVal && modVal.kind !== 'keyword') {
+              const num = Number(modVal.value);
+              actObj.value = (modVal.kind === 'string' || !Number.isFinite(num)) ? modVal.value : num;
+              consumed += 2;
+            } else if (mod === ':delta' && modVal && modVal.kind !== 'keyword') {
+              const num = parseFloat(modVal.value);
+              if (Number.isFinite(num)) actObj.delta = num;
+              consumed += 2;
+            } else break;
+          }
+          if (SAFE_ACT_RE.test(actName) && ALLOWED_TUPLE_ACTIONS.has(actName)) {
+            actions.push(actObj);
+          } else {
+            rejectedActions.push(tokens[i + 1].value);
+          }
+          i += consumed;
+          continue;
+        }
+        if ((kw === ':say' || kw === ':narrate') && tokens[i + 1] && tokens[i + 1].kind === 'string') {
+          const text = tokens[i + 1].value.trim();
+          if (text) {
+            actions.push({ type: 'NARRATE', slot: 'say', text });
+          }
+          i += 2;
+          continue;
+        }
+        i++;
+      }
+    }
+
+    return { actions, rejectedSelectors, rejectedActions };
+  }
+
+  handlers.EXEC_ACTION_TUPLE = ({ engine, data }) => {
+    const tuple = String(data.tuple || '').trim();
+    const parsed = parseActionTupleForEngine(tuple, engine);
+    const executedActions = [];
+
+    if (data.animate === true && parsed.actions.length > 0 && typeof engine.executeAiVisualCommand === 'function') {
+      for (let i = 0; i < parsed.actions.length; i++) {
+        executedActions.push(parsed.actions[i].slot);
+      }
+      engine.executeAiVisualCommand({
+        type: 'AI_VISUAL_COMMAND',
+        transactionId: data.requestId || `tuple_${Date.now()}`,
+        pedagogicalIntent: 'STEP_BY_STEP_DEMO',
+        actions: parsed.actions
+      });
+    } else {
+      for (let i = 0; i < parsed.actions.length; i++) {
+        const a = parsed.actions[i];
+        switch (a.type) {
+          case 'SEEK':
+            if (typeof engine.seek === 'function') {
+              engine.seek(a.targetProgress);
+              executedActions.push('seek');
+            }
+            break;
+          case 'HIGHLIGHT':
+            if (typeof engine.applyAiHighlight === 'function') {
+              engine.applyAiHighlight(a.selector, a.pulseColor || '#38bdf8', a.durationMs || 2400);
+            } else if (global.ASTSharedRenderBoundary && typeof global.ASTSharedRenderBoundary.highlightTarget === 'function') {
+              global.ASTSharedRenderBoundary.highlightTarget(a.selector, a.durationMs || 2400, 'player-stage');
+            } else {
+              const stage = typeof engine.getStageSvg === 'function' ? engine.getStageSvg() : null;
+              const targetEl = stage && stage.querySelector ? stage.querySelector(a.selector) : null;
+              if (targetEl && targetEl.classList) {
+                targetEl.classList.add('ai-spotlight-pulse');
+                setTimeout(() => targetEl.classList.remove('ai-spotlight-pulse'), a.durationMs || 2400);
+              }
+            }
+            executedActions.push('highlight');
+            break;
+          case 'ZOOM_ELEMENT':
+            if (typeof engine.zoomToElement === 'function') {
+              engine.zoomToElement(a.selector, a.durationMs || 650);
+              executedActions.push('zoom');
+            }
+            break;
+          case 'ROTATE_CAMERA':
+            if (typeof engine.tweenCameraOrbit === 'function') {
+              engine.tweenCameraOrbit(a.theta, a.phi, a.durationMs || 650);
+              executedActions.push('orbit');
+            }
+            break;
+          case 'NUDGE':
+            if (typeof engine.tweenNudgeNode === 'function') {
+              engine.tweenNudgeNode(a.target, a.dxyz, a.durationMs || 550);
+              executedActions.push('nudge');
+            }
+            break;
+          case 'PROBE_MOVE':
+            if (typeof engine.tweenProbeTo === 'function') {
+              engine.tweenProbeTo(a.target, a.xyz, a.durationMs || 550);
+              executedActions.push('probe-move');
+            }
+            break;
+          case 'SET_VARIABLE':
+            if (typeof engine.setMemoryVar === 'function') {
+              engine.setMemoryVar(a.variable, a.value, true);
+              executedActions.push('var');
+            } else if (typeof engine.setVar === 'function') {
+              engine.setVar(a.variable, a.value, true);
+              executedActions.push('var');
+            }
+            break;
+          case 'STEP':
+            if (engine.uiController && typeof engine.uiController.stepToKeyframe === 'function') {
+              engine.uiController.stepToKeyframe(a.stepIndex);
+              executedActions.push('step');
+            } else if (typeof engine.step === 'function') {
+              engine.step(0.1);
+              executedActions.push('step');
+            }
+            break;
+          case 'RESET_VIEW':
+            if (typeof engine.resetViewBox === 'function') {
+              engine.resetViewBox(a.durationMs || 500);
+              executedActions.push('reset');
+            }
+            break;
+          case 'CLICK_TARGET': {
+            let clicked = false;
+            if (typeof engine.triggerGestureClick === 'function' && (global.ASTAiDirector || (typeof window !== 'undefined' && window.ASTAiDirector))) {
+              clicked = Boolean(engine.triggerGestureClick(a.selector));
+            } else {
+              const gSub = engine.gestures || (typeof window !== 'undefined' ? window.__astGestures : null);
+              if (gSub && engine.scene && typeof gSub._applyGesturePress === 'function') {
+                const list = typeof gSub._getNormalizedSceneGestures === 'function'
+                  ? gSub._getNormalizedSceneGestures(engine.scene)
+                  : (Array.isArray(engine.scene.gestures) ? engine.scene.gestures : []);
+                const stage = typeof engine.getStageSvg === 'function' ? engine.getStageSvg() : null;
+                const el = stage && typeof stage.querySelector === 'function' ? stage.querySelector(a.selector) : null;
+                for (let k = 0; k < list.length; k++) {
+                  const g = list[k];
+                  if (g && (g.type === 'clickable' || g.type === 'button' || g.type === 'toggleable' || g.type === 'holdable') && (g.target === a.selector || g.hitTarget === a.selector)) {
+                    if (gSub._applyGesturePress(g, el, engine.scene)) clicked = true;
+                  }
+                }
+              }
+            }
+            if (clicked) executedActions.push('click');
+            break;
+          }
+          case 'GESTURE_ACTION': {
+            let acted = false;
+            if (typeof engine.triggerGestureAction === 'function' && (global.ASTAiDirector || (typeof window !== 'undefined' && window.ASTAiDirector))) {
+              acted = Boolean(engine.triggerGestureAction(a.action, { target: a.target, value: a.value, delta: a.delta }));
+            } else {
+              const gSub = engine.gestures || (typeof window !== 'undefined' ? window.__astGestures : null);
+              const isRO = Boolean(gSub && gSub.gesturePolicy && gSub.gesturePolicy.readOnly === true);
+              if (a.action === 'play' && typeof engine.play === 'function') { engine.play(); acted = true; }
+              else if (a.action === 'pause' && typeof engine.pause === 'function') { engine.pause(); acted = true; }
+              else if (a.action === 'toggle-play') {
+                if (engine.isPlaying && typeof engine.pause === 'function') { engine.pause(); acted = true; }
+                else if (!engine.isPlaying && typeof engine.play === 'function') { engine.play(); acted = true; }
+              } else if (a.action === 'reset' && !isRO) {
+                if (typeof engine.reset === 'function') { engine.reset(); acted = true; }
+                else if (typeof engine.seek === 'function') { engine.seek(0, true); acted = true; }
+              } else if (gSub && engine.scene && typeof gSub._applyGesturePress === 'function') {
+                const list = typeof gSub._getNormalizedSceneGestures === 'function'
+                  ? gSub._getNormalizedSceneGestures(engine.scene)
+                  : (Array.isArray(engine.scene.gestures) ? engine.scene.gestures : []);
+                let matched = null;
+                for (let k = 0; k < list.length; k++) {
+                  if (list[k] && list[k].action === a.action) { matched = list[k]; break; }
+                }
+                const desc = matched ? Object.assign({}, matched) : { action: a.action };
+                if (a.target) desc.target = a.target;
+                if (a.value !== undefined) desc.val = a.value;
+                if (typeof a.delta === 'number') desc.delta = a.delta;
+                acted = Boolean(gSub._applyGesturePress(desc, null, engine.scene));
+              }
+            }
+            if (acted) executedActions.push('action');
+            break;
+          }
+          case 'NARRATE':
+            if ((engine.voiceEnabled || (engine.uiController && typeof engine.uiController.showToast === 'function')) && typeof engine.narrateText === 'function') {
+              engine.narrateText(a.text);
+            }
+            executedActions.push('say');
+            break;
+          default:
+            break;
+        }
+      }
+    }
+
+    const result = {
+      type: 'EXEC_ACTION_RESULT',
+      requestId: data.requestId || null,
+      ok: executedActions.length > 0,
+      executedActions,
+      rejectedSelectors: parsed.rejectedSelectors,
+      rejectedActions: parsed.rejectedActions,
+      state: typeof engine.getEngineStateSummary === 'function' ? engine.getEngineStateSummary(false) : null
+    };
 
     if (typeof engine.notifyParent === 'function') {
-      engine.notifyParent({
-        type: 'EXEC_ACTION_RESULT',
-        requestId: data.requestId || null,
-        ok: executedActions.length > 0,
-        executedActions,
-        state: typeof engine.getEngineStateSummary === 'function' ? engine.getEngineStateSummary(false) : null
-      });
+      engine.notifyParent(result);
     }
+    return result;
   };
 
   // --- Standalone W3C WebMCP Self-Registration (for direct /player/index.html & ?embed=1 iframes) ---
@@ -300,9 +687,6 @@
     if (typeof window !== 'undefined' && window.__AST_STANDALONE_WEBMCP_REGISTERED__) {
       return { registered: window.__AST_STANDALONE_WEBMCP_REGISTERED__, surface: 'cached' };
     }
-
-    const SAFE_VAR_RE = /^[a-zA-Z0-9_]+$/;
-    const SAFE_SEL_RE = /^#[a-zA-Z0-9_\-:]+$/;
 
     const tools = [
       {
@@ -396,7 +780,7 @@
       },
       {
         name: 'ast_dispatch_action',
-        description: 'Executes a safe 4-slot AST player action (:seek, :highlight, :var, :say) with strict #id selector allowlisting.',
+        description: 'Executes a unified (:act ...) AST player choreography & skill action tuple (:seek, :highlight, :zoom, :orbit, :var, :step, :reset, :click, :action, :say) with strict #id allowlisting and policy gating.',
         annotations: { readOnlyHint: false },
         inputSchema: {
           type: 'object',
@@ -404,48 +788,118 @@
             tuple: { type: 'string', description: 'Optional raw (:act ...) S-expression tuple to execute directly.' },
             seek: { type: 'number', minimum: 0, maximum: 1, description: 'Normalized timeline progress in [0.0, 1.0].' },
             highlight: { type: 'string', pattern: '^#[a-zA-Z0-9_\\-:]+$', description: 'SVG element ID selector (e.g. #piston-head) to spotlight on stage.' },
+            highlights: { type: 'array', items: { type: 'string', pattern: '^#[a-zA-Z0-9_\\-:]+$' }, description: 'Multiple SVG ID selectors to spotlight simultaneously.' },
+            zoom: { type: 'string', pattern: '^#[a-zA-Z0-9_\\-:]+$', description: 'SVG element ID selector to smoothly frame/zoom.' },
+            orbit: {
+              type: 'object',
+              properties: { theta: { type: 'number' }, phi: { type: 'number' } },
+              required: ['theta', 'phi'],
+              additionalProperties: false
+            },
             varName: { type: 'string', pattern: '^[a-zA-Z0-9_]+$', description: 'Declared variable name for simultaneous :var mutation.' },
             varValue: { oneOf: [{ type: 'number' }, { type: 'string' }], description: 'Value to assign to varName during the action tuple.' },
-            say: { type: 'string', description: 'Short utterance string attached to the :say action slot.' }
+            vars: { type: 'object', description: 'Multiple variable mutations applied together in one tuple.', additionalProperties: true },
+            step: { type: 'number', minimum: 0, description: 'Keyframe/slide index to jump to.' },
+            reset: { type: 'boolean', description: 'Reset camera viewBox back to default framing.' },
+            click: { type: 'string', pattern: '^#[a-zA-Z0-9_\\-:]+$', description: 'SVG element ID to trigger its declarative :clickable skill/gesture.' },
+            action: { type: 'string', pattern: '^[a-zA-Z0-9_\\-]+$', description: 'Allowlisted declarative skill/playback action.' },
+            say: { type: 'string', description: 'Short utterance string routed to captions & narration.' }
           },
           additionalProperties: false
         },
         outputSchema: {
           type: 'object',
-          description: 'Result of executing the 4-slot AST player action tuple.',
+          description: 'Result of executing the unified (:act ...) AST player action tuple.',
           properties: {
-            ok: { type: 'boolean', description: 'True when the action tuple was dispatched.' },
+            ok: { type: 'boolean', description: 'True when at least one valid action slot executed.' },
             tuple: { type: 'string', description: 'Final (:act ...) S-expression tuple executed.' },
+            executedActions: { type: 'array', items: { type: 'string' }, description: 'Executed action slot names.' },
+            rejectedSelectors: { type: 'array', items: { type: 'string' }, description: 'Any unsafe SVG selectors rejected.' },
+            rejectedActions: { type: 'array', items: { type: 'string' }, description: 'Any non-allowlisted actions rejected.' },
             state: { type: ['object', 'null'], description: 'Post-action compact engine state summary, or null if unavailable.', additionalProperties: true }
           },
-          required: ['ok', 'tuple', 'state'],
+          required: ['ok', 'tuple', 'executedActions', 'rejectedSelectors', 'state'],
           additionalProperties: false
         },
         execute: async (args = {}) => {
           const parts = [];
+          const preRejectedSelectors = [];
+          const preRejectedActions = [];
+          const qStr = (s) => `"${String(s).replace(/\\/g, '').replace(/"/g, "'")}"`;
+
           if (typeof args.tuple === 'string' && args.tuple.trim()) {
             parts.push(args.tuple.trim());
           } else {
             if (typeof args.seek === 'number' && Number.isFinite(args.seek)) {
               parts.push(`:seek ${Math.max(0, Math.min(1, args.seek))}`);
             }
-            if (typeof args.highlight === 'string' && SAFE_SEL_RE.test(args.highlight.trim())) {
-              parts.push(`:highlight "${args.highlight.trim()}"`);
+            const hiList = [];
+            if (typeof args.highlight === 'string' && args.highlight.trim()) hiList.push(args.highlight.trim());
+            if (Array.isArray(args.highlights)) {
+              for (let k = 0; k < args.highlights.length; k++) {
+                if (typeof args.highlights[k] === 'string' && args.highlights[k].trim()) hiList.push(args.highlights[k].trim());
+              }
             }
-            if (typeof args.varName === 'string' && SAFE_VAR_RE.test(args.varName.trim()) && !FORBIDDEN_KEYS.has(args.varName.trim()) && args.varValue !== undefined) {
-              const vStr = typeof args.varValue === 'number' ? String(args.varValue) : `"${String(args.varValue).replace(/"/g, '')}"`;
-              parts.push(`:var "${args.varName.trim()}" ${vStr}`);
+            for (let k = 0; k < hiList.length; k++) {
+              const sel = hiList[k].startsWith('#') ? hiList[k] : `#${hiList[k]}`;
+              if (SAFE_SEL_RE.test(sel)) parts.push(`:highlight ${qStr(sel)}`);
+              else preRejectedSelectors.push(hiList[k]);
+            }
+            if (typeof args.zoom === 'string' && args.zoom.trim()) {
+              const sel = args.zoom.trim().startsWith('#') ? args.zoom.trim() : `#${args.zoom.trim()}`;
+              if (SAFE_SEL_RE.test(sel)) parts.push(`:zoom ${qStr(sel)}`);
+              else preRejectedSelectors.push(args.zoom);
+            }
+            if (args.orbit && typeof args.orbit.theta === 'number' && Number.isFinite(args.orbit.theta) && typeof args.orbit.phi === 'number' && Number.isFinite(args.orbit.phi)) {
+              parts.push(`:orbit :theta ${args.orbit.theta} :phi ${args.orbit.phi}`);
+            }
+            const varPairs = [];
+            if (typeof args.varName === 'string' && args.varValue !== undefined) varPairs.push([args.varName.trim(), args.varValue]);
+            if (args.vars && typeof args.vars === 'object') {
+              const keys = Object.keys(args.vars);
+              for (let k = 0; k < keys.length; k++) {
+                const v = args.vars[keys[k]];
+                if (typeof v === 'number' || typeof v === 'string') varPairs.push([keys[k].trim(), v]);
+              }
+            }
+            for (let k = 0; k < varPairs.length; k++) {
+              const vName = varPairs[k][0];
+              const vVal = varPairs[k][1];
+              if (SAFE_VAR_RE.test(vName) && !FORBIDDEN_KEYS.has(vName)) {
+                const vStr = typeof vVal === 'number' && Number.isFinite(vVal) ? String(vVal) : qStr(vVal);
+                parts.push(`:var ${qStr(vName)} ${vStr}`);
+              }
+            }
+            if (typeof args.step === 'number' && Number.isFinite(args.step) && args.step >= 0) {
+              parts.push(`:step ${Math.floor(args.step)}`);
+            }
+            if (args.reset === true) parts.push(':reset');
+            if (typeof args.click === 'string' && args.click.trim()) {
+              const sel = args.click.trim().startsWith('#') ? args.click.trim() : `#${args.click.trim()}`;
+              if (SAFE_SEL_RE.test(sel)) parts.push(`:click ${qStr(sel)}`);
+              else preRejectedSelectors.push(args.click);
+            }
+            if (typeof args.action === 'string' && args.action.trim()) {
+              const act = args.action.trim().toLowerCase();
+              if (SAFE_ACT_RE.test(act) && ALLOWED_TUPLE_ACTIONS.has(act)) parts.push(`:action ${qStr(act)}`);
+              else preRejectedActions.push(args.action);
             }
             if (typeof args.say === 'string' && args.say.trim()) {
-              parts.push(`:say "${args.say.trim().replace(/"/g, '')}"`);
+              parts.push(`:say ${qStr(args.say.trim())}`);
             }
           }
+
           const tuple = parts.length === 1 && parts[0].startsWith('(') ? parts[0] : `(:act ${parts.join(' ')})`;
-          handlers.EXEC_ACTION_TUPLE({ engine, ui, data: { tuple } });
+          const res = handlers.EXEC_ACTION_TUPLE({ engine, ui, data: { tuple } });
+          const rejectedSelectors = preRejectedSelectors.concat(res.rejectedSelectors || []);
+          const rejectedActions = preRejectedActions.concat(res.rejectedActions || []);
           return {
-            ok: true,
+            ok: Boolean(res.ok),
             tuple,
-            state: typeof engine.getEngineStateSummary === 'function' ? engine.getEngineStateSummary(false) : null
+            executedActions: res.executedActions || [],
+            rejectedSelectors,
+            rejectedActions,
+            state: res.state
           };
         }
       },

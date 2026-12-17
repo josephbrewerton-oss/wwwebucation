@@ -15,6 +15,36 @@
 (function (global) {
   'use strict';
 
+  const SAFE_TUPLE_SEL_RE = /^#[a-zA-Z0-9_\-:]+$/;
+  const ALLOWED_TUPLE_ACTIONS = new Set([
+    'step-slide',
+    'goto-slide',
+    'reset-drop-zones',
+    'remediate',
+    'map-select',
+    'map-layer',
+    'map-mode',
+    'map-zoom',
+    'map-cycle',
+    'map-speak',
+    'map-quiz-hint',
+    'viewport-zoom',
+    'viewport-reset',
+    'snapshot-undo',
+    'snapshot-redo',
+    'fx-cycle',
+    'fx-clear',
+    'text-clear',
+    'store-save',
+    'store-load',
+    'store-clear',
+    'call',
+    'play',
+    'pause',
+    'toggle-play',
+    'reset'
+  ]);
+
   class ASTAiDirectorMethods {
     ensureAiSpotlightStyles() {
       if (typeof document === 'undefined' || document.getElementById('ai-spotlight-styles')) return;
@@ -145,9 +175,132 @@
           break;
         }
 
+        case 'CLICK_TARGET': {
+          if (action.selector) {
+            this.triggerGestureClick(action.selector);
+          }
+          break;
+        }
+
+        case 'GESTURE_ACTION': {
+          if (action.action) {
+            this.triggerGestureAction(action.action, {
+              target: action.target,
+              value: action.value,
+              delta: action.delta
+            });
+          }
+          break;
+        }
+
         default:
           break;
       }
+    }
+
+    /**
+     * Triggers matching declarative :clickable/:button gestures for a safe #id selector
+     * through the Gesture VM so Host Gesture Policy (readOnly, maxActionsPerSec) is enforced.
+     */
+    triggerGestureClick(selector) {
+      if (typeof selector !== 'string' || !SAFE_TUPLE_SEL_RE.test(selector.trim())) return false;
+      const sel = selector.trim();
+      const gestures = this.gestures || (typeof window !== 'undefined' ? window.__astGestures : null);
+      if (!gestures || !this.scene || typeof gestures._applyGesturePress !== 'function') return false;
+
+      const list = typeof gestures._getNormalizedSceneGestures === 'function'
+        ? gestures._getNormalizedSceneGestures(this.scene)
+        : (Array.isArray(this.scene.gestures) ? this.scene.gestures : []);
+      if (!Array.isArray(list) || list.length === 0) return false;
+
+      const stage = typeof this.getStageSvg === 'function' ? this.getStageSvg() : null;
+      const targetEl = stage && typeof stage.querySelector === 'function' ? stage.querySelector(sel) : null;
+
+      let fired = false;
+      for (let i = 0; i < list.length; i++) {
+        const g = list[i];
+        if (!g || (g.type !== 'clickable' && g.type !== 'button' && g.type !== 'toggleable' && g.type !== 'holdable')) {
+          continue;
+        }
+        let matchedEl = null;
+        if (g.target === sel || g.hitTarget === sel) {
+          matchedEl = targetEl;
+        } else if (targetEl && typeof targetEl.closest === 'function') {
+          if (g.target) matchedEl = targetEl.closest(g.target);
+          if (!matchedEl && g.hitTarget) matchedEl = targetEl.closest(g.hitTarget);
+          if (!matchedEl) continue;
+        } else {
+          continue;
+        }
+        if (gestures._applyGesturePress(g, matchedEl, this.scene)) {
+          fired = true;
+        }
+      }
+      return fired;
+    }
+
+    /**
+     * Executes an allowlisted declarative skill or playback action through the Gesture VM,
+     * inheriting matching skill configuration (:slot, :vars, :count, :fn, etc.) and enforcing
+     * the Host Gesture Policy Envelope.
+     */
+    triggerGestureAction(actionName, opts = {}) {
+      const norm = String(actionName || '').trim().toLowerCase();
+      if (!norm || !ALLOWED_TUPLE_ACTIONS.has(norm)) return false;
+
+      const gestures = this.gestures || (typeof window !== 'undefined' ? window.__astGestures : null);
+      const isReadOnly = Boolean(gestures && gestures.gesturePolicy && gestures.gesturePolicy.readOnly === true);
+
+      if (norm === 'play') {
+        if (typeof this.play === 'function') { this.play(); return true; }
+        return false;
+      }
+      if (norm === 'pause') {
+        if (typeof this.pause === 'function') { this.pause(); return true; }
+        return false;
+      }
+      if (norm === 'toggle-play') {
+        if (this.isPlaying && typeof this.pause === 'function') { this.pause(); return true; }
+        if (!this.isPlaying && typeof this.play === 'function') { this.play(); return true; }
+        return false;
+      }
+      if (norm === 'reset') {
+        if (isReadOnly) return false;
+        if (typeof this.reset === 'function') { this.reset(); return true; }
+        if (typeof this.seek === 'function') { this.seek(0, true); return true; }
+        return false;
+      }
+
+      if (!gestures || !this.scene || typeof gestures._applyGesturePress !== 'function') return false;
+
+      const list = typeof gestures._getNormalizedSceneGestures === 'function'
+        ? gestures._getNormalizedSceneGestures(this.scene)
+        : (Array.isArray(this.scene.gestures) ? this.scene.gestures : []);
+
+      let matched = null;
+      if (Array.isArray(list)) {
+        for (let i = 0; i < list.length; i++) {
+          const g = list[i];
+          if (!g || g.action !== norm) continue;
+          if (opts && opts.target && g.target === opts.target) {
+            matched = g;
+            break;
+          }
+          if (!matched) matched = g;
+        }
+      }
+
+      const desc = matched ? Object.assign({}, matched) : { action: norm };
+      if (opts && opts.target && SAFE_TUPLE_SEL_RE.test(opts.target)) desc.target = opts.target;
+      if (opts && opts.value !== undefined) desc.val = opts.value;
+      if (opts && typeof opts.delta === 'number' && Number.isFinite(opts.delta)) desc.delta = opts.delta;
+
+      const stage = typeof this.getStageSvg === 'function' ? this.getStageSvg() : null;
+      const matchedEl = (desc.target && stage && typeof stage.querySelector === 'function')
+        ? stage.querySelector(desc.target)
+        : null;
+
+      return Boolean(gestures._applyGesturePress(desc, matchedEl, this.scene));
     }
 
     tweenProgress(targetProgress, durationMs = 800) {

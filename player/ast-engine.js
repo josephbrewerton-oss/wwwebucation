@@ -915,6 +915,16 @@
     async zoomToElement(selector, durationMs = 700) { const _ai = await this._ensureAiDirectorMod(); return _ai && typeof _ai.zoomToElement === 'function' ? _ai.zoomToElement.call(this, selector, durationMs) : undefined; }
     async resetViewBox(durationMs = 600) { const _ai = await this._ensureAiDirectorMod(); return _ai && typeof _ai.resetViewBox === 'function' ? _ai.resetViewBox.call(this, durationMs) : undefined; }
     async tweenViewBox(targetX, targetY, targetW, targetH, durationMs = 600) { const _ai = await this._ensureAiDirectorMod(); return _ai && typeof _ai.tweenViewBox === 'function' ? _ai.tweenViewBox.call(this, targetX, targetY, targetW, targetH, durationMs) : undefined; }
+    triggerGestureClick(selector) {
+      const _ai = _getASTAiDirector();
+      if (_ai && typeof _ai.triggerGestureClick === 'function') return _ai.triggerGestureClick.call(this, selector);
+      return false;
+    }
+    triggerGestureAction(actionName, opts) {
+      const _ai = _getASTAiDirector();
+      if (_ai && typeof _ai.triggerGestureAction === 'function') return _ai.triggerGestureAction.call(this, actionName, opts);
+      return false;
+    }
 
     narrateText(text, language) {
       const _narrateText = global.narrateText || (typeof window !== 'undefined' ? window.narrateText : undefined);
