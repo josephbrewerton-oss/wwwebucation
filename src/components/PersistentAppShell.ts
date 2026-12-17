@@ -1,4 +1,3 @@
-import { classroomBeacon } from '../services/classroomBeacon';
 import { playSuccessChime, triggerHapticSuccess, isSoundEnabled, setSoundEnabled } from '../services/soundHaptics';
 import {
   toggleBsl,
@@ -16,21 +15,18 @@ import {
   subscribeVoice,
 } from '../services/bslGlobalStore';
 import { isDataSaverActive, setDataSaverMode, listenToDataSaverChanges } from '../services/dataSaverStore';
-import { isOfflineSyncComplete, syncEntireCurriculumOffline } from '../services/offlineSync';
-import {
-  getSavedLanguage,
-  setSavedLanguage,
-  listenToLanguageChange,
-  populateLanguageSelect,
-  isRtlLanguage,
-} from '../engine/operational-language';
 import { recoverFromStaleChunk } from '../registerServiceWorker';
 import { navigate } from '../router';
 import { getBaseUrl } from '../utils/url';
-import { getLocalState, setLocalState } from '../services/localStateStore';
+import { getLocalState, setLocalState, subscribeLocalState } from '../services/localStateStore';
 import { subscribeToPlayerCalls } from '../services/playerLauncher';
 import { NAV_GROUPS, getDesktopMenus, type ResolvedDesktopMenu, type NavGroup } from '../data/navigationManifest';
 import { getSiteConfig, subscribeSiteConfig, type SiteBrandConfig } from '../services/siteConfigStore';
+
+const PORTAL_LANG_KEY = 'portal_language';
+const RTL_LANG_CODES = new Set(['ar', 'fa', 'ps', 'ur']);
+const getSavedLangFast = (): string => getLocalState(PORTAL_LANG_KEY) || 'en';
+const isRtlLangFast = (code: string): boolean => RTL_LANG_CODES.has(code);
 
 const SAFE_COLOR_RE = /^(?:#[0-9a-fA-F]{3,8}|(?:rgb|rgba|hsl|hsla)\([0-9.,%\s/+-]+\)|var\(--[a-zA-Z0-9_-]+(?:,\s*#[0-9a-fA-F]{3,8})?\)|[a-zA-Z]{3,24})$/;
 
@@ -93,6 +89,7 @@ export class PersistentAppShellElement extends HTMLElement {
   private cleanupNanoEco?: () => void;
   private cleanupWebMcp?: () => void;
   private cleanupNanoSite?: () => void;
+  private stopBeacon?: () => void;
   private syncBslOverlay?: (enabled: boolean) => Promise<void>;
   private handleAppSettingChanged?: (ev: Event) => void;
   private translationApplied = false;
@@ -108,7 +105,7 @@ export class PersistentAppShellElement extends HTMLElement {
         frame.dataset.langSyncBound = '1';
         frame.addEventListener('load', () => {
           try {
-            frame.contentWindow?.postMessage({ type: 'SET_LANGUAGE', lang: getSavedLanguage() }, '*');
+            frame.contentWindow?.postMessage({ type: 'SET_LANGUAGE', lang: getSavedLangFast() }, '*');
           } catch {}
         });
       }
@@ -146,7 +143,7 @@ export class PersistentAppShellElement extends HTMLElement {
           monitor: (m: any) => {
             m?.addEventListener?.('downloadprogress', (e: any) => {
               const pct = Math.max(0, Math.min(100, Math.round(Number(e?.loaded || 0) * 100)));
-              if (getSavedLanguage() === langCode && pct < 100) {
+              if (getSavedLangFast() === langCode && pct < 100) {
                 this.setTranslationBadge(`⬇ Model ${pct}%`, 'Downloading Chrome on-device translation pack locally...');
               }
             });
@@ -162,7 +159,7 @@ export class PersistentAppShellElement extends HTMLElement {
 
   private async applyPageTranslation(langCode: string) {
     document.documentElement.lang = langCode;
-    document.documentElement.dir = isRtlLanguage(langCode) ? 'rtl' : 'ltr';
+    document.documentElement.dir = isRtlLangFast(langCode) ? 'rtl' : 'ltr';
 
     // Synchronize all active AST Player iframes (#stage-viewport, #ast-player-iframe, #catholic-sim-iframe, etc.)
     this.syncIframesLanguage(langCode);
@@ -219,7 +216,7 @@ export class PersistentAppShellElement extends HTMLElement {
   };
 
   private handleRouteRendered = () => {
-    const activeLang = getSavedLanguage();
+    const activeLang = getSavedLangFast();
     this.syncIframesLanguage(activeLang);
     if (activeLang && activeLang !== 'en') {
       void this.applyPageTranslation(activeLang);
@@ -343,7 +340,7 @@ export class PersistentAppShellElement extends HTMLElement {
     if (!e.data || typeof e.data !== 'object') return;
 
     if (e.data.type === 'PLAYER_READY' || e.data.type === 'AST_READY' || e.data.type === 'SCENE_LOADED') {
-      const activeLang = getSavedLanguage();
+      const activeLang = getSavedLangFast();
       if (e.source && typeof (e.source as Window).postMessage === 'function') {
         if (activeLang && activeLang !== 'en') {
           try {
@@ -418,7 +415,7 @@ export class PersistentAppShellElement extends HTMLElement {
     this.bsl = getBslEnabled();
     this.signLang = getSignLanguage();
     this.sound = isSoundEnabled();
-    this.isOfflineSynced = isOfflineSyncComplete();
+    this.isOfflineSynced = getLocalState('stj_offline_sync_complete') === 'true';
     document.documentElement.setAttribute('data-theme', this.colorMode);
     const savedFontSize = getLocalState('app_font_size');
     if (savedFontSize) document.documentElement.setAttribute('data-font-size', savedFontSize);
@@ -435,7 +432,7 @@ export class PersistentAppShellElement extends HTMLElement {
     this.bindEvents();
     this.bindBeacon();
 
-    const initialLang = getSavedLanguage();
+    const initialLang = getSavedLangFast();
     if (initialLang && initialLang !== 'en') {
       void this.applyPageTranslation(initialLang);
     }
@@ -831,7 +828,7 @@ export class PersistentAppShellElement extends HTMLElement {
 
   private render() {
     const base = getBaseUrl();
-    const currentLang = getSavedLanguage();
+    const currentLang = getSavedLangFast();
     const cfg = getSiteConfig();
     const brand = cfg.brand;
     const desktopMenus = getDesktopMenus();
@@ -968,7 +965,20 @@ export class PersistentAppShellElement extends HTMLElement {
     if (accessLabelEl) accessLabelEl.textContent = brand.accessBarLabel || 'Universal Access';
 
     const langSelectEl = this.querySelector<HTMLSelectElement>('#stj-lang-select');
-    if (langSelectEl) populateLanguageSelect(langSelectEl, currentLang);
+    if (langSelectEl) {
+      const optEn = document.createElement('option');
+      optEn.value = 'en';
+      optEn.textContent = '🇬🇧 English';
+      optEn.selected = currentLang === 'en';
+      langSelectEl.replaceChildren(optEn);
+      if (currentLang && currentLang !== 'en') {
+        const optCur = document.createElement('option');
+        optCur.value = currentLang;
+        optCur.textContent = currentLang.toUpperCase();
+        optCur.selected = true;
+        langSelectEl.appendChild(optCur);
+      }
+    }
 
     this.updateSoundUi(this.sound);
 
@@ -1147,27 +1157,63 @@ export class PersistentAppShellElement extends HTMLElement {
     // Attach global click to bound method
     document.addEventListener('click', this.handleDocumentClick);
 
-    // Language select (pre-warm Chrome Translator synchronously inside user gesture before state dispatch)
+    // Language select (lazy-populate all 45 languages on first hover/focus/click or non-English boot)
     const langSelect = this.querySelector<HTMLSelectElement>('#stj-lang-select');
+    let langOptionsPopulated = false;
+    const ensureLangOptions = () => {
+      if (langOptionsPopulated || !langSelect) return;
+      langOptionsPopulated = true;
+      void import('../engine/operational-language')
+        .then(({ populateLanguageSelect }) => {
+          populateLanguageSelect(langSelect, getSavedLangFast());
+        })
+        .catch(() => {
+          langOptionsPopulated = false;
+        });
+    };
+    if (getSavedLangFast() !== 'en') {
+      ensureLangOptions();
+    }
+    langSelect?.addEventListener('pointerenter', ensureLangOptions, { once: true });
+    langSelect?.addEventListener('focus', ensureLangOptions, { once: true });
+    langSelect?.addEventListener('pointerdown', ensureLangOptions, { once: true });
     langSelect?.addEventListener('change', (e) => {
       const newLang = (e.target as HTMLSelectElement).value;
       this.prewarmBrowserTranslatorOnGesture(newLang);
-      setSavedLanguage(newLang);
+      setLocalState(PORTAL_LANG_KEY, newLang);
+      window.dispatchEvent(new CustomEvent('portal_language_changed', { detail: newLang }));
+      try {
+        const ch = new BroadcastChannel('neural_hypervisor_bus');
+        ch.postMessage({ type: 'SET_LANGUAGE', lang: newLang });
+        ch.close();
+      } catch {}
     });
 
     const btnLangSpeak = this.querySelector<HTMLButtonElement>('#stj-lang-speak-btn');
     btnLangSpeak?.addEventListener('click', () => {
       void import('../engine/universalDomTranslator').then(({ speakCurrentPage }) => {
-        speakCurrentPage(getSavedLanguage());
+        speakCurrentPage(getSavedLangFast());
       });
     });
 
-    this.unsubscribeLang = listenToLanguageChange((lang) => {
-      if (langSelect && langSelect.value !== lang) {
-        langSelect.value = lang;
+    const onLangEvent = (ev: Event) => {
+      const lang = (ev as CustomEvent).detail || getSavedLangFast();
+      if (langSelect) {
+        if (!langOptionsPopulated && lang !== 'en') ensureLangOptions();
+        if (langSelect.value !== lang) langSelect.value = lang;
       }
       void this.applyPageTranslation(lang);
-    });
+    };
+    window.addEventListener('portal_language_changed', onLangEvent);
+    const unsubLangState = subscribeLocalState((detail) => {
+      const lang = detail.value || 'en';
+      if (langSelect && langSelect.value !== lang) langSelect.value = lang;
+      void this.applyPageTranslation(lang);
+    }, PORTAL_LANG_KEY);
+    this.unsubscribeLang = () => {
+      window.removeEventListener('portal_language_changed', onLangEvent);
+      unsubLangState();
+    };
 
     // Re-apply active translation & sync iframes immediately on every SPA route transition
     window.addEventListener('spa:route-rendered', this.handleRouteRendered);
@@ -1303,6 +1349,7 @@ export class PersistentAppShellElement extends HTMLElement {
 
       updateSyncBtns('⏳ Syncing...');
       try {
+        const { syncEntireCurriculumOffline } = await import('../services/offlineSync');
         const ok = await syncEntireCurriculumOffline((progress) => {
           updateSyncBtns(`⏳ ${progress.percentage}%`);
         });
@@ -1492,46 +1539,70 @@ export class PersistentAppShellElement extends HTMLElement {
         ? (cb: () => void) => (window as any).requestIdleCallback(cb, { timeout: 2500 })
         : (cb: () => void) => window.setTimeout(cb, 300);
     scheduleIdle(() => {
-      const savedLang = getSavedLanguage();
+      const savedLang = getSavedLangFast();
       if (savedLang && savedLang !== 'en') {
         void this.applyPageTranslation(savedLang);
       }
-      void ensureNanoController();
-      import('../services/portalWebMcpBridge')
-        .then(({ initWebMcpBridge }) => {
-          this.cleanupWebMcp = initWebMcpBridge(navigate);
-        })
-        .catch(() => {});
-      import('../engine/nanoSiteManager')
-        .then(({ registerNanoSiteWebMcpTools }) => registerNanoSiteWebMcpTools(navigate))
-        .then((handle) => {
-          this.cleanupNanoSite = handle.unregister;
-        })
-        .catch(() => {});
+      const hasNativeNano = typeof (window as any).LanguageModel !== 'undefined' ||
+        typeof (window as any).ai?.languageModel !== 'undefined' ||
+        getLocalState('ai_model_download_consent') === 'granted';
+      if (hasNativeNano) {
+        void ensureNanoController();
+      }
+      const hasWebMcp =
+        typeof (document as any).modelContext !== 'undefined' ||
+        typeof (navigator as any).modelContext !== 'undefined' ||
+        typeof (navigator as any).webmcp !== 'undefined';
+      if (hasWebMcp) {
+        import('../services/portalWebMcpBridge')
+          .then(({ initWebMcpBridge }) => {
+            this.cleanupWebMcp = initWebMcpBridge(navigate);
+          })
+          .catch(() => {});
+        import('../engine/nanoSiteManager')
+          .then(({ registerNanoSiteWebMcpTools }) => registerNanoSiteWebMcpTools(navigate))
+          .then((handle) => {
+            this.cleanupNanoSite = handle.unregister;
+          })
+          .catch(() => {});
+      }
     });
   }
 
   private bindBeacon() {
     const banner = this.querySelector<HTMLDivElement>('#broadcast-banner')!;
-    
-    classroomBeacon.startStudentBeacon(
-      () => ({
-        studentId: 'desk_pupil',
-        activeTopic: window.location.pathname.replace(/^\//, '') || 'Home',
-        status: 'active'
-      }),
-      (command) => {
-        banner.style.display = 'flex';
-        banner.textContent = `📢 Teacher Broadcast: ${command.message || 'Attention please!'}`;
-        
-        if (command.type === 'BROADCAST_AST_SCENE' && command.preset) {
-          playSuccessChime();
-          triggerHapticSuccess();
-          navigate(`/media-player?preset=${encodeURIComponent(command.preset)}`);
-        }
-        setTimeout(() => { banner.style.display = 'none'; }, 6000);
-      }
-    );
+    const scheduleBeacon =
+      typeof (window as any).requestIdleCallback === 'function'
+        ? (cb: () => void) => (window as any).requestIdleCallback(cb, { timeout: 4000 })
+        : (cb: () => void) => window.setTimeout(cb, 1500);
+
+    scheduleBeacon(() => {
+      if (!this.isConnected) return;
+      void import('../services/classroomBeacon')
+        .then(({ classroomBeacon }) => {
+          if (!this.isConnected) return;
+          classroomBeacon.startStudentBeacon(
+            () => ({
+              studentId: 'desk_pupil',
+              activeTopic: window.location.pathname.replace(/^\//, '') || 'Home',
+              status: 'active'
+            }),
+            (command) => {
+              banner.style.display = 'flex';
+              banner.textContent = `📢 Teacher Broadcast: ${command.message || 'Attention please!'}`;
+              
+              if (command.type === 'BROADCAST_AST_SCENE' && command.preset) {
+                playSuccessChime();
+                triggerHapticSuccess();
+                navigate(`/media-player?preset=${encodeURIComponent(command.preset)}`);
+              }
+              setTimeout(() => { banner.style.display = 'none'; }, 6000);
+            }
+          );
+          this.stopBeacon = () => classroomBeacon.stopStudentBeacon();
+        })
+        .catch(() => {});
+    });
   }
 
   private handleFullscreenChange = () => {
@@ -1567,7 +1638,8 @@ export class PersistentAppShellElement extends HTMLElement {
     this.cleanupNanoSite?.();
 
     // 2. Beacon shutdown
-    classroomBeacon.stopStudentBeacon();
+    this.stopBeacon?.();
+    this.stopBeacon = undefined;
 
     // 3. Detach global window and document listeners
     document.removeEventListener('click', this.handleDocumentClick);

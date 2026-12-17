@@ -1,19 +1,18 @@
 import './css/custom.css';
 import './components/PersistentAppShell'; // Defines <app-shell>
-import { initLocalStateStore } from './services/localStateStore';
-import { initCurriculumPackStore } from './services/curriculumPackStore';
+import { initLocalStateStore, getLocalState } from './services/localStateStore';
 import { initSiteConfigStore } from './services/siteConfigStore';
 import { registerServiceWorker } from './registerServiceWorker';
 import { isDataSaverActive, applyDataSaverToDOM } from './services/dataSaverStore';
 import { initRouter } from './router';
 
 async function bootstrapOfflinePortal(): Promise<void> {
-  // 1. Hydrate all persisted state, custom packs & declarative JSON site config
-  await Promise.allSettled([
-    initLocalStateStore(),
-    initCurriculumPackStore(),
-  ]);
+  // 1. Hydrate core persisted state & declarative site config
+  await initLocalStateStore().catch(() => {});
   await initSiteConfigStore().catch(() => {});
+  if (getLocalState('stj_active_custom_curriculum_pack') || getLocalState('stj_custom_curriculum_packs_v1')) {
+    void import('./services/curriculumPackStore').then((m) => m.initCurriculumPackStore()).catch(() => {});
+  }
 
   // 2. Initialize PWA Offline Engine & Low-Bandwidth Data Saver
   registerServiceWorker();

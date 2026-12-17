@@ -21,6 +21,7 @@ type PackFilterId = 'featured' | 'stem' | 'literacy' | 'catholic' | 'external' |
 
 interface CartridgeRoute {
   id: string;
+  base: string;
   title: string;
   mount: string;
   subject: string;
@@ -124,6 +125,7 @@ export function renderHomePage(): HTMLElement {
 
     const allCartridges: CartridgeRoute[] = combinedScenes.map((p) => ({
       id: p.id,
+      base: p.base || p.id,
       title: p.label,
       mount: p.mount || `/curriculum/${p.id}`,
       subject: p.subject || 'Curriculum',
@@ -337,16 +339,40 @@ export function renderHomePage(): HTMLElement {
         <!-- Quick Cartridge Selector Buttons -->
         <nav id="sim-pill-nav" class="home-sim-list" aria-label="Quick cartridge selector"></nav>
 
-        <!-- Live Pure-SVG Stage -->
-        <div style="position: relative; border-radius: 12px; overflow: hidden; min-height: 480px; background: #090d16; border: 1px solid #1e293b;">
-          <div id="stage-loading-banner" style="position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; color: #94a3b8; font-size: 0.9rem; font-weight: 600; pointer-events: none; z-index: 1;">
+        <!-- Live Pure-SVG Stage (Static Vector Facade -> Instant Hydration on Interaction) -->
+        <div style="position: relative; border-radius: 12px; overflow: hidden; height: 500px; background: #090d16; border: 1px solid #1e293b;">
+          <div id="stage-facade" role="button" tabindex="0" aria-label="Launch interactive vector cartridge: ${esc(activeCartridge?.title || activePreset)}" style="position: absolute; inset: 0; z-index: 3; display: flex; flex-direction: column; align-items: center; justify-content: center; cursor: pointer; background: radial-gradient(circle at 50% 45%, #111c33 0%, #090d16 80%);">
+            <img
+              id="stage-facade-img"
+              src="${base}cartridges/${esc(activeCartridge?.base || activePreset)}.svg"
+              alt="${esc(activeCartridge?.title || activePreset)} vector preview"
+              width="800"
+              height="480"
+              decoding="async"
+              fetchpriority="high"
+              onerror="this.style.display='none'"
+              style="position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; opacity: 0.92; pointer-events: none;"
+            />
+            <div style="position: absolute; inset: 0; background: linear-gradient(180deg, rgba(9,13,22,0.18) 0%, rgba(9,13,22,0.52) 100%); pointer-events: none;"></div>
+            <button
+              type="button"
+              id="stage-launch-btn"
+              style="position: relative; z-index: 4; display: inline-flex; align-items: center; gap: 10px; padding: 14px 26px; border-radius: 999px; border: 1px solid rgba(56,189,248,0.65); background: rgba(15,23,42,0.92); color: #f8fafc; font-size: 0.98rem; font-weight: 800; letter-spacing: 0.01em; cursor: pointer; box-shadow: 0 12px 32px rgba(2,6,23,0.55);">
+              <span aria-hidden="true" style="display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; border-radius: 999px; background: #0284c7; color: #fff; font-size: 0.85rem;">▶</span>
+              <span id="stage-launch-label">Launch Interactive Lab</span>
+            </button>
+            <span id="stage-facade-caption" style="position: relative; z-index: 4; margin-top: 10px; padding: 4px 12px; border-radius: 999px; background: rgba(15,23,42,0.82); color: #cbd5e1; font-size: 0.78rem; font-weight: 600;">
+              ${esc((activeCartridge?.title || activePreset).split(':')[0])} · Click to boot offline SVG runtime (0 external calls)
+            </span>
+          </div>
+          <div id="stage-loading-banner" style="position: absolute; inset: 0; display: none; align-items: center; justify-content: center; color: #94a3b8; font-size: 0.9rem; font-weight: 600; pointer-events: none; z-index: 1;">
             Loading interactive vector cartridge...
           </div>
           <iframe
             id="stage-viewport"
             src="about:blank"
             data-initial-src="${esc(buildStageIframeUrl(activeCartridge, activePreset))}"
-            style="position: relative; z-index: 2; width: 100%; height: 500px; border: none; display: block; background: transparent;"
+            style="position: relative; z-index: 2; width: 100%; height: 500px; border: none; display: none; background: transparent;"
             title="Live Lumina Player Stage">
           </iframe>
         </div>
@@ -527,13 +553,19 @@ export function renderHomePage(): HTMLElement {
       const cleanId = String(id || '').replace(/[^a-zA-Z0-9_-]/g, '');
       activePreset = cleanId;
       activeCartridge = allCartridges.find((c) => c.id === cleanId);
-      if (iframe) iframe.src = buildStageIframeUrl(activeCartridge, cleanId);
+      if (iframe) {
+        iframe.style.display = 'block';
+        iframe.src = buildStageIframeUrl(activeCartridge, cleanId);
+      }
+      if (stageFacade) stageFacade.style.display = 'none';
+      if (stageLoadingBanner) stageLoadingBanner.style.display = 'flex';
       if (select) select.value = cleanId;
       if (openFullLink) openFullLink.href = buildFullPlayerUrl(activeCartridge, cleanId);
 
       pillNav?.querySelectorAll<HTMLButtonElement>('.home-sim-btn').forEach((btn) => {
         btn.setAttribute('aria-pressed', String(btn.dataset.id === cleanId));
       });
+      ensureNanoEmbeddedBridge();
     }
 
     function runOneTouchDemo(presetId: string, enableBsl: boolean, phrase: string, statusText: string, shouldScroll = false) {
@@ -629,8 +661,7 @@ export function renderHomePage(): HTMLElement {
         activeCartridge = list[0];
         activePreset = list[0].id;
         if (autoLoadFirst) {
-          if (iframe) iframe.src = buildStageIframeUrl(activeCartridge, activePreset);
-          if (openFullLink) openFullLink.href = buildFullPlayerUrl(activeCartridge, activePreset);
+          updateActivePreset(activePreset);
         }
       }
 
@@ -672,18 +703,15 @@ export function renderHomePage(): HTMLElement {
     // 4. Populate initial selectors from canonical compiled + external manifest
     renderSelectors(false);
 
-    // 5. Hydrate featured stage iframe promptly on next frame so initial paint finishes uncongested without stalling
+    // 5. Interaction-triggered hydration of the live player iframe (0 ms JS cost on initial paint)
+    const stageFacade = container.querySelector<HTMLElement>('#stage-facade');
+    const stageLaunchLabel = container.querySelector<HTMLElement>('#stage-launch-label');
     const stageLoadingBanner = container.querySelector<HTMLElement>('#stage-loading-banner');
-    iframe?.addEventListener('load', () => {
-      if (stageLoadingBanner && iframe.getAttribute('src') !== 'about:blank') {
-        stageLoadingBanner.style.display = 'none';
-      }
-    });
-    const mountFeaturedStage = () => {
-      if (!iframe || !iframe.isConnected) return;
-      if (iframe.getAttribute('src') === 'about:blank') {
-        iframe.src = buildStageIframeUrl(activeCartridge, activePreset);
-      }
+    let nanoBridgeRequested = false;
+
+    function ensureNanoEmbeddedBridge() {
+      if (nanoBridgeRequested) return;
+      nanoBridgeRequested = true;
       void import('../engine/nanoSiteManager')
         .then(({ bindEmbeddedPlayerAdapter }) => {
           if (!container.isConnected) return;
@@ -694,14 +722,34 @@ export function renderHomePage(): HTMLElement {
           });
         })
         .catch(() => {});
-    };
-    if (typeof window !== 'undefined' && typeof window.requestAnimationFrame === 'function') {
-      window.requestAnimationFrame(() => {
-        setTimeout(mountFeaturedStage, 60);
-      });
-    } else {
-      setTimeout(mountFeaturedStage, 120);
     }
+
+    iframe?.addEventListener('load', () => {
+      if (iframe.getAttribute('src') !== 'about:blank') {
+        if (stageFacade) stageFacade.style.display = 'none';
+        if (stageLoadingBanner) stageLoadingBanner.style.display = 'none';
+      }
+    });
+
+    const mountFeaturedStage = () => {
+      if (!iframe || !iframe.isConnected) return;
+      if (stageLaunchLabel) stageLaunchLabel.textContent = 'Booting Vector Engine...';
+      if (iframe.getAttribute('src') === 'about:blank') {
+        iframe.style.display = 'block';
+        if (stageLoadingBanner) stageLoadingBanner.style.display = 'flex';
+        iframe.src = buildStageIframeUrl(activeCartridge, activePreset);
+      }
+      if (stageFacade) stageFacade.style.display = 'none';
+      ensureNanoEmbeddedBridge();
+    };
+
+    stageFacade?.addEventListener('click', mountFeaturedStage);
+    stageFacade?.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        mountFeaturedStage();
+      }
+    });
   }
 
   mountHomeView();

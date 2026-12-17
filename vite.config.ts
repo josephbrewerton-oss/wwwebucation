@@ -1,4 +1,4 @@
-import { defineConfig } from 'vite';
+import { defineConfig, minifySync } from 'vite';
 import path from 'path';
 import fs from 'fs';
 import crypto from 'crypto';
@@ -255,9 +255,90 @@ function swBuildDigestPlugin(): import('vite').Plugin {
   };
 }
 
+function minifyCssSafe(css: string): string {
+  // Preserve quoted strings & data URLs while stripping comments and redundant whitespace
+  const tokens: string[] = [];
+  const placeholder = (s: string) => {
+    const idx = tokens.push(s) - 1;
+    return `__CSS_TOK_${idx}__`;
+  };
+  let out = css
+    .replace(/\/\*[\s\S]*?\*\//g, '')
+    .replace(/url\(\s*(['"]?data:[^)]+)\)/gi, (m) => placeholder(m))
+    .replace(/"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'/g, (m) => placeholder(m))
+    .replace(/\s+/g, ' ')
+    .replace(/\s*([{}:;,>~])\s*/g, '$1')
+    .replace(/;}/g, '}')
+    .trim();
+  if (tokens.length > 0) {
+    out = out.replace(/__CSS_TOK_(\d+)__/g, (_m, i) => tokens[Number(i)]);
+  }
+  return out;
+}
+
+function minifyDistPlayerPlugin(): import('vite').Plugin {
+  return {
+    name: 'minify-dist-player',
+    closeBundle() {
+      const distDir = path.resolve(import.meta.dirname, 'dist');
+      const playerDir = path.join(distDir, 'player');
+      if (!fs.existsSync(playerDir)) return;
+
+      for (const file of fs.readdirSync(playerDir)) {
+        const fullPath = path.join(playerDir, file);
+        try {
+          if (!fs.statSync(fullPath).isFile()) continue;
+          if (file.endsWith('.js') && !file.endsWith('.min.js')) {
+            const src = fs.readFileSync(fullPath, 'utf8');
+            const res = minifySync(file, src, { compress: true, mangle: true });
+            if (res.code && (!res.errors || res.errors.length === 0) && res.code.length < src.length) {
+              fs.writeFileSync(fullPath, res.code, 'utf8');
+            }
+          } else if (file.endsWith('.css') && !file.endsWith('.min.css')) {
+            const src = fs.readFileSync(fullPath, 'utf8');
+            const minCss = minifyCssSafe(src);
+            if (minCss.length > 0 && minCss.length < src.length) {
+              fs.writeFileSync(fullPath, minCss, 'utf8');
+            }
+          }
+        } catch (err) {
+          console.warn(`[minify-dist-player] Skipped ${file}:`, err);
+        }
+      }
+
+      for (const htmlRel of ['player/index.html', 'player.html']) {
+        const htmlPath = path.join(distDir, htmlRel);
+        if (!fs.existsSync(htmlPath)) continue;
+        try {
+          const html = fs.readFileSync(htmlPath, 'utf8');
+          const minified = html
+            .replace(/<style([^>]*)>([\s\S]*?)<\/style>/gi, (_m, attrs, css) => {
+              return `<style${attrs}>${minifyCssSafe(css)}</style>`;
+            })
+            .replace(/<script(?![^>]*\bsrc=)([^>]*)>([\s\S]*?)<\/script>/gi, (full, attrs, js) => {
+              if (/type\s*=\s*["']application\/(ld\+json|json)["']/i.test(attrs)) return full;
+              try {
+                const res = minifySync(`${htmlRel}.inline.js`, js, { compress: true, mangle: true });
+                if (res.code && (!res.errors || res.errors.length === 0) && res.code.length < js.length) {
+                  return `<script${attrs}>${res.code}</script>`;
+                }
+              } catch {}
+              return full;
+            });
+          if (minified !== html) {
+            fs.writeFileSync(htmlPath, minified, 'utf8');
+          }
+        } catch (err) {
+          console.warn(`[minify-dist-player] Skipped inline assets in ${htmlRel}:`, err);
+        }
+      }
+    }
+  };
+}
+
 export default defineConfig(({ mode }) => ({
   base: process.env.BASE_URL || (mode === 'production' ? './' : '/'),
-  plugins: [astSceneAutoFinder(), rawAstPlugin(), nonBlockingCssPlugin(), swBuildDigestPlugin()],
+  plugins: [astSceneAutoFinder(), rawAstPlugin(), nonBlockingCssPlugin(), minifyDistPlayerPlugin(), swBuildDigestPlugin()],
   publicDir: 'static',
   define: {
     'process.env': {},
