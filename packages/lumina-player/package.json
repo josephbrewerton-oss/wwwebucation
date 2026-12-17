@@ -1,0 +1,36 @@
+{
+  "name": "@wwwebucation/lumina-player",
+  "version": "2.6.0",
+  "description": "Zero-dependency embeddable Web Component SDK (<lumina-player> / <ast-player>) and Action Tuple v2 TypeScript contract for Lumina Pure-SVG Interactive Vector Media Player.",
+  "license": "AGPL-3.0-or-later",
+  "type": "module",
+  "main": "./lumina-embed.js",
+  "module": "./lumina-embed.js",
+  "types": "./index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./index.d.ts",
+      "default": "./lumina-embed.js"
+    }
+  },
+  "sideEffects": true,
+  "files": [
+    "lumina-embed.js",
+    "index.d.ts",
+    "README.md"
+  ],
+  "keywords": [
+    "lumina-player",
+    "svg",
+    "interactive-media",
+    "simulation",
+    "web-component",
+    "offline-first",
+    "edtech",
+    "webmcp",
+    "action-tuple"
+  ],
+  "scripts": {
+    "sync": "node -e \"const fs=require('fs');fs.copyFileSync('../../static/player/ast-embed.js','./lumina-embed.js');\""
+  }
+}
