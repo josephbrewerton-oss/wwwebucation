@@ -58,48 +58,55 @@
 
   <!-- Top HUD Bar -->
   <rect x="0" y="0" width="800" height="46" fill="#0b1120" stroke="#334155" stroke-width="1"/>
-  <text x="12" y="29" fill="#f8fafc" font-family="system-ui, -apple-system, sans-serif" font-size="14.5" font-weight="800" letter-spacing="1">BACKGAMMON</text>
+  <text x="10" y="28" fill="#f8fafc" font-family="system-ui, -apple-system, sans-serif" font-size="13" font-weight="800" letter-spacing="0.8">BACKGAMMON</text>
 
   <!-- Turn Indicator Pill -->
-  <rect id="turn-badge" x="136" y="10" width="116" height="26" rx="6" fill="#1e293b" stroke="#facc15" stroke-width="1.5"/>
-  <circle id="turn-dot" cx="148" cy="23" r="5" fill="#f5ecd6" stroke="#92400e" stroke-width="1.2"/>
-  <text id="turn-label" x="158" y="27" fill="#fef08a" font-family="system-ui, sans-serif" font-size="10.2" font-weight="700">OPENING ROLL</text>
+  <rect id="turn-badge" x="118" y="10" width="108" height="26" rx="6" fill="#1e293b" stroke="#facc15" stroke-width="1.5"/>
+  <circle id="turn-dot" cx="129" cy="23" r="4.8" fill="#f5ecd6" stroke="#92400e" stroke-width="1.2"/>
+  <text id="turn-label" x="138" y="27" fill="#fef08a" font-family="system-ui, sans-serif" font-size="9.8" font-weight="700">OPENING ROLL</text>
 
   <!-- Match Scoreboard Pill (Single 1pt / Gammon 2pts / Backgammon 3pts) -->
   <g id="match-score-pill" data-pedagogical="Match Score (Ivory – Ebony): Single win = 1 pt, Gammon = 2 pts, Backgammon = 3 pts. Tracks points across games.">
-    <rect id="match-score-bg" x="258" y="10" width="90" height="26" rx="5" fill="#1e293b" stroke="#475569" stroke-width="1.2"/>
-    <circle cx="271" cy="23" r="4.5" fill="#f5ecd6" stroke="#92400e" stroke-width="1"/>
-    <text id="match-score-txt" x="303" y="27" text-anchor="middle" fill="#fde047" font-family="system-ui, sans-serif" font-size="11.5" font-weight="800">0 – 0</text>
-    <circle cx="335" cy="23" r="4.5" fill="#1e293b" stroke="#94a3b8" stroke-width="1.2"/>
+    <rect id="match-score-bg" x="231" y="10" width="82" height="26" rx="5" fill="#1e293b" stroke="#475569" stroke-width="1.2"/>
+    <circle cx="243" cy="23" r="4.3" fill="#f5ecd6" stroke="#92400e" stroke-width="1"/>
+    <text id="match-score-txt" x="272" y="27" text-anchor="middle" fill="#fde047" font-family="system-ui, sans-serif" font-size="11" font-weight="800">0 – 0</text>
+    <circle cx="301" cy="23" r="4.3" fill="#1e293b" stroke="#94a3b8" stroke-width="1.2"/>
   </g>
 
   <!-- Pip Count Readouts -->
-  <g font-family="system-ui, sans-serif" font-size="10" font-weight="700">
-    <rect x="354" y="10" width="78" height="26" rx="5" fill="#1e293b" stroke="#475569" stroke-width="1"/>
-    <circle cx="365" cy="23" r="4.2" fill="#f5ecd6" stroke="#92400e" stroke-width="1"/>
-    <text id="w-pips-text" x="374" y="27" fill="#f8fafc">Pips: 167</text>
+  <g font-family="system-ui, sans-serif" font-size="9.5" font-weight="700">
+    <rect x="318" y="10" width="72" height="26" rx="5" fill="#1e293b" stroke="#475569" stroke-width="1"/>
+    <circle cx="328" cy="23" r="4" fill="#f5ecd6" stroke="#92400e" stroke-width="1"/>
+    <text id="w-pips-text" x="336" y="27" fill="#f8fafc">Pips: 167</text>
 
-    <rect x="438" y="10" width="78" height="26" rx="5" fill="#1e293b" stroke="#475569" stroke-width="1"/>
-    <circle cx="449" cy="23" r="4.2" fill="#1e293b" stroke="#94a3b8" stroke-width="1.2"/>
-    <text id="b-pips-text" x="458" y="27" fill="#cbd5e1">Pips: 167</text>
+    <rect x="395" y="10" width="72" height="26" rx="5" fill="#1e293b" stroke="#475569" stroke-width="1"/>
+    <circle cx="405" cy="23" r="4" fill="#1e293b" stroke="#94a3b8" stroke-width="1.2"/>
+    <text id="b-pips-text" x="413" y="27" fill="#cbd5e1">Pips: 167</text>
+  </g>
+
+  <!-- Difficulty / 2P Mode Toggle (Driven by reusable ai-difficulty skill) -->
+  <g id="btn-difficulty" style="cursor:pointer" data-pedagogical="Cycle opponent difficulty: Easy, Medium, Hard AI, or 2-Player Pass &amp; Play (Key D).">
+    <rect id="btn-difficulty-bg" x="473" y="9" width="62" height="28" rx="6" fill="#1e293b" stroke="#38bdf8" stroke-width="1.4"/>
+    <text x="504" y="19" text-anchor="middle" fill="#94a3b8" font-family="system-ui, sans-serif" font-size="7" font-weight="700" letter-spacing="0.5">MODE</text>
+    <text id="btn-difficulty-txt" x="504" y="31" text-anchor="middle" fill="#7dd3fc" font-family="system-ui, sans-serif" font-size="10" font-weight="800">MED</text>
   </g>
 
   <!-- Action Buttons -->
   <g id="btn-roll" style="cursor:pointer" data-pedagogical="Roll Dice: Opening throw rolls Your die vs Their die (highest goes first!). On your turn, rolls both dice (Space or R).">
-    <rect id="btn-roll-bg" x="522" y="9" width="74" height="28" rx="6" fill="url(#brass-btn)" stroke="#fde68a" stroke-width="1.2"/>
-    <text x="559" y="27" text-anchor="middle" fill="#1e1b0e" font-family="system-ui, sans-serif" font-size="11" font-weight="800">ROLL</text>
+    <rect id="btn-roll-bg" x="541" y="9" width="66" height="28" rx="6" fill="url(#brass-btn)" stroke="#fde68a" stroke-width="1.2"/>
+    <text x="574" y="27" text-anchor="middle" fill="#1e1b0e" font-family="system-ui, sans-serif" font-size="10.8" font-weight="800">ROLL</text>
   </g>
   <g id="btn-undo" style="cursor:pointer" data-pedagogical="Undo Move: Reverts your last checker move during the current turn (Key U).">
-    <rect id="btn-undo-bg" x="602" y="9" width="54" height="28" rx="6" fill="#1e293b" stroke="#fbbf24" stroke-width="1.2" opacity="0.38"/>
-    <text x="629" y="27" text-anchor="middle" fill="#fde68a" font-family="system-ui, sans-serif" font-size="10.8" font-weight="700">UNDO</text>
+    <rect id="btn-undo-bg" x="613" y="9" width="52" height="28" rx="6" fill="#1e293b" stroke="#fbbf24" stroke-width="1.2" opacity="0.38"/>
+    <text x="639" y="27" text-anchor="middle" fill="#fde68a" font-family="system-ui, sans-serif" font-size="10.5" font-weight="700">UNDO</text>
   </g>
-  <g id="btn-hint" style="cursor:pointer" data-pedagogical="Move Hint: Highlights the highest-scoring legal move for Ivory (Key H).">
-    <rect x="662" y="9" width="52" height="28" rx="6" fill="#1e293b" stroke="#38bdf8" stroke-width="1.2"/>
-    <text x="688" y="27" text-anchor="middle" fill="#7dd3fc" font-family="system-ui, sans-serif" font-size="10.8" font-weight="700">HINT</text>
+  <g id="btn-hint" style="cursor:pointer" data-pedagogical="Move Hint: Highlights the highest-scoring legal move for the active player (Key H).">
+    <rect x="671" y="9" width="50" height="28" rx="6" fill="#1e293b" stroke="#38bdf8" stroke-width="1.2"/>
+    <text x="696" y="27" text-anchor="middle" fill="#7dd3fc" font-family="system-ui, sans-serif" font-size="10.5" font-weight="700">HINT</text>
   </g>
   <g id="btn-new" style="cursor:pointer" data-pedagogical="New Game: Starts the next game while keeping your running Match Score (Key N).">
-    <rect x="720" y="9" width="70" height="28" rx="6" fill="#1e293b" stroke="#94a3b8" stroke-width="1.2"/>
-    <text x="755" y="27" text-anchor="middle" fill="#e2e8f0" font-family="system-ui, sans-serif" font-size="10.5" font-weight="700">NEW GAME</text>
+    <rect x="727" y="9" width="64" height="28" rx="6" fill="#1e293b" stroke="#94a3b8" stroke-width="1.2"/>
+    <text x="759" y="27" text-anchor="middle" fill="#e2e8f0" font-family="system-ui, sans-serif" font-size="9.8" font-weight="700">NEW GAME</text>
   </g>
 
   <!-- Main Backgammon Board Frame -->
@@ -162,8 +169,9 @@
   </g>
 
   <!-- Right Sidebar: Ebony Off, Their Throw, Your Throw, Ivory Off -->
-  <!-- Black Bear-Off Tray -->
+  <!-- Black Bear-Off Tray (clickable target pt=26 in 2P mode) -->
   <rect x="696" y="54" width="88" height="92" rx="8" fill="#1c1108" stroke="#854d0e" stroke-width="1.5"/>
+  <rect id="hl-26" x="699" y="57" width="82" height="86" rx="6" fill="rgba(56,189,248,0.18)" stroke="#38bdf8" stroke-width="2.5" display="none" pointer-events="none"/>
   <text x="740" y="67" text-anchor="middle" fill="#94a3b8" font-family="system-ui, sans-serif" font-size="9" font-weight="700">EBONY OFF</text>
   <text id="b-off-count" x="740" y="142" text-anchor="middle" fill="#cbd5e1" font-family="system-ui, sans-serif" font-size="10.5" font-weight="800">0 / 15</text>
 
@@ -267,8 +275,9 @@
     <rect id="hl-3"  x="528" y="266" width="44" height="156" rx="6" fill="none" stroke="#4ade80" stroke-width="2.5" display="none"/>
     <rect id="hl-2"  x="576" y="266" width="44" height="156" rx="6" fill="none" stroke="#4ade80" stroke-width="2.5" display="none"/>
     <rect id="hl-1"  x="624" y="266" width="44" height="156" rx="6" fill="none" stroke="#4ade80" stroke-width="2.5" display="none"/>
-    <!-- Bar 25 -->
+    <!-- Bar 25 (Ivory) & Bar B (Ebony) -->
     <rect id="hl-25" x="331" y="72" width="48" height="154" rx="6" fill="none" stroke="#facc15" stroke-width="2.8" display="none"/>
+    <rect id="hl-bbar" x="331" y="266" width="48" height="154" rx="6" fill="none" stroke="#facc15" stroke-width="2.8" display="none"/>
   </g>
 
   <!-- 30 Persistent Pure-SVG Checkers (0..14 Ivory, 15..29 Ebony) -->
@@ -337,10 +346,12 @@
     <rect class="bg-pt" data-pt="3"  x="526" y="256" width="48" height="168"/>
     <rect class="bg-pt" data-pt="2"  x="574" y="256" width="48" height="168"/>
     <rect class="bg-pt" data-pt="1"  x="622" y="256" width="48" height="168"/>
-    <!-- Central Bar (pt=25) -->
+    <!-- Central Bar (pt=25, maps to Black Bar=0 on Ebony's turn in 2P) -->
     <rect id="pt-bar" class="bg-pt" data-pt="25" x="328" y="68" width="54" height="356"/>
     <!-- White Bear-Off Tray (pt=0) -->
     <rect id="pt-off" class="bg-pt" data-pt="0" x="696" y="344" width="88" height="94"/>
+    <!-- Black Bear-Off Tray (pt=26, for Ebony in 2P mode) -->
+    <rect id="pt-b-off" class="bg-pt" data-pt="26" x="696" y="54" width="88" height="92"/>
   </g>
 
   <!-- Victory / Match Result Overlay Banner (shown when winner != 0) -->

@@ -9,6 +9,8 @@
   :type "Sim"
   :duration 60.0
 
+  (:use-skill "ai-difficulty" :fn "onDifficultyChange")
+
   (:controls
     (:arrow-step :off)
     (:num-jump :off)
@@ -59,6 +61,8 @@
     (:target "#w-cap-text" :expr "(str (- 12 w_rem))" :attr "textContent")
     (:target "#w-kings-text" :expr "(str 'Ivory Kings: ' w_kings)" :attr "textContent")
     (:target "#b-kings-text" :expr "(str 'Ebony Kings: ' b_kings)" :attr "textContent")
+    (:target "#ivory-card-title" :expr "(if (= ai_level 0) 'IVORY (P1)' 'IVORY (YOU)')" :attr "textContent")
+    (:target "#ebony-card-title" :expr "(if (= ai_level 0) 'EBONY (P2)' (if (= ai_level 1) 'EBONY (EASY)' (if (= ai_level 3) 'EBONY (HARD)' 'EBONY (AI)')))" :attr "textContent")
     (:target "#draw-clock-txt" :text "draw_clock_txt")
     (:target "#draw-bar-fill" :attr "width" :expr "(min 112 (* no_progress 1.4))")
     (:target "#draw-bar-fill" :attr "fill" :expr "(if (>= no_progress 60) '#f59e0b' '#38bdf8')")
@@ -126,6 +130,17 @@
     let noProgressPlies = 0;
     let aiTimer = 0;
     let searchNodes = 0;
+    let activeMaxNodes = 8;
+
+    function getAiLevel() {
+      let v = getVar('ai_level');
+      if (typeof v !== 'number' || isNaN(v)) return 2;
+      return v;
+    }
+
+    function isTwoPlayer() {
+      return getAiLevel() === 0;
+    }
 
     function buildTables() {
       if (ADJ.length === 64) return;
@@ -327,11 +342,12 @@
       if (nextPlayer === 1 && (stats.wCount === 0 || getLegalMoves(1, -1).length === 0)) {
         winner = -1;
         stepVar('b_wins', 1);
-        setVar('win_headline', 'EBONY (AI) WINS!');
+        let ebName = isTwoPlayer() ? 'EBONY' : 'EBONY (AI)';
+        setVar('win_headline', ebName + ' WINS!');
         setVar('win_subtext', stats.wCount === 0
           ? 'All Ivory pieces captured!'
           : 'Ivory is blocked with no legal moves.');
-        setVar('status_msg', 'Ebony (AI) wins the game. Click PLAY NEXT GAME.');
+        setVar('status_msg', (isTwoPlayer() ? 'Ebony' : 'Ebony (AI)') + ' wins the game. Click PLAY NEXT GAME.');
         playTone('392,349.23,261.63');
         return true;
       }
@@ -358,7 +374,7 @@
     }
 
     function minimax(b, depth, alpha, beta, sideToMove, lockedSq, rootPlayer, curScore) {
-      if ((depth <= 0 && lockedSq < 0) || searchNodes >= MAX_SEARCH_NODES) {
+      if ((depth <= 0 && lockedSq < 0) || searchNodes >= activeMaxNodes) {
         return curScore * rootPlayer;
       }
       searchNodes++;
@@ -394,21 +410,67 @@
       return bestVal;
     }
 
-    function chooseBestMove(player, onlyFromSq) {
+    function chooseBestMove(player, onlyFromSq, forceStrong) {
       let legal = getLegalMoves(player, onlyFromSq);
       if (legal.length === 0) return null;
       if (legal.length === 1) return legal[0];
 
-      searchNodes = 0;
+      let lvl = forceStrong ? 2 : getAiLevel();
+      if (lvl === 0) lvl = 2;
+
       let baseScore = evaluateBoardWhite(board);
-      let searchDepth = legal.length <= 4 ? 3 : 2;
-      let best = legal[0];
+
+      // Easy (lvl 1): 1-ply immediate look + controlled inaccuracy so learners can win & practice forks
+      if (lvl === 1) {
+        let bestEasy = legal[0];
+        let bestEasyScore = -999999;
+        for (let i = 0; i < legal.length; i++) {
+          let move = legal[i];
+          let rec = simulateStepOn(board, player, move);
+          let sc = (baseScore + rec.delta) * player;
+          if (rec.promoted) sc += 10;
+          if (rec.continued) sc += 25;
+          undoStepOn(board, move, rec);
+          sc += Math.random() * 26;
+          if (sc > bestEasyScore) {
+            bestEasyScore = sc;
+            bestEasy = move;
+          }
+        }
+        return bestEasy;
+      }
+
+      // Hard (lvl 3): move-ordered deeper alpha-beta + extra tactical king-safety/back-row heuristics
+      let ordered = legal;
+      if (lvl === 3 && legal.length > 2) {
+        ordered = legal.slice();
+        for (let i = 1; i < ordered.length; i++) {
+          let cur = ordered[i];
+          let curPrio = (cur.cap >= 0 ? 100 : 0) + (3.5 - Math.abs(SQ_COL[cur.to] - 3.5)) * 2;
+          let j = i - 1;
+          while (j >= 0) {
+            let prev = ordered[j];
+            let prevPrio = (prev.cap >= 0 ? 100 : 0) + (3.5 - Math.abs(SQ_COL[prev.to] - 3.5)) * 2;
+            if (prevPrio >= curPrio) break;
+            ordered[j + 1] = prev;
+            j--;
+          }
+          ordered[j + 1] = cur;
+        }
+      }
+
+      searchNodes = 0;
+      activeMaxNodes = lvl === 3 ? 8 : 6;
+      let searchDepth = lvl === 3
+        ? (ordered.length <= 4 ? 3 : 2)
+        : (ordered.length <= 3 ? 3 : 2);
+      let best = ordered[0];
       let bestScore = -999999;
       let alpha = -999999;
       let beta = 999999;
 
-      for (let i = 0; i < legal.length; i++) {
-        let move = legal[i];
+      for (let i = 0; i < ordered.length; i++) {
+        let move = ordered[i];
         let rec = simulateStepOn(board, player, move);
         let nextScore = baseScore + rec.delta;
         let score;
@@ -417,10 +479,17 @@
         } else {
           score = minimax(board, searchDepth - 1, alpha, beta, -player, -1, player, nextScore);
         }
+        if (lvl === 3) {
+          // Reward preserving back-row guard & avoiding hanging pieces when quiet
+          let fromRow = SQ_ROW[move.from];
+          if ((player === -1 && fromRow === 0) || (player === 1 && fromRow === 7)) score -= 4;
+          if (rec.promoted) score += 14;
+        } else if (rec.promoted) {
+          score += 8;
+        }
         undoStepOn(board, move, rec);
 
-        if (rec.promoted) score += 8;
-        score += Math.random() * 0.25;
+        score += Math.random() * (lvl === 3 ? 0.08 : 0.3);
 
         if (score > bestScore) {
           bestScore = score;
@@ -435,6 +504,8 @@
     function syncView(autoSelectForced) {
       let stats = countPiecesAndKings();
       let fullMoves = Math.floor(noProgressPlies / 2);
+      let twoP = isTwoPlayer();
+      let humanCanAct = (winner === 0 && (turn === 1 || twoP));
       setVar('turn', turn);
       setVar('locked_from', lockedFrom);
       setVar('w_rem', stats.wCount);
@@ -448,9 +519,9 @@
         winner === 1 ? 'IVORY WINS'
         : (winner === -1 ? 'EBONY WINS'
         : (winner === 2 ? 'DRAW GAME'
-        : (turn === 1 ? 'YOUR TURN' : 'EBONY TURN'))));
+        : (turn === 1 ? (twoP ? 'IVORY TURN' : 'YOUR TURN') : 'EBONY TURN'))));
       setVar('rem_txt', stats.wCount + ' vs ' + stats.bCount);
-      setVar('can_undo', (turn === 1 && lockedFrom < 0 && winner === 0 && getUndoDepth() > 0) ? 1 : 0);
+      setVar('can_undo', (humanCanAct && lockedFrom < 0 && getUndoDepth() > 0) ? 1 : 0);
 
       let wi = 0;
       let bi = 12;
@@ -486,8 +557,8 @@
       }
 
       for (let k = 0; k < 32; k++) setVar('hl_' + DARK_SQ[k], 0);
-      if (turn === 1 && winner === 0) {
-        let legal = getLegalMoves(1, lockedFrom);
+      if (humanCanAct) {
+        let legal = getLegalMoves(turn, lockedFrom);
         if (autoSelectForced && lockedFrom < 0 && selectedSq < 0 && legal.length > 0 && legal[0].cap >= 0) {
           let onlyFrom = legal[0].from;
           let singleSource = true;
@@ -553,8 +624,27 @@
       initBoard();
     }
 
+    function onDifficultyChange() {
+      let lvl = getAiLevel();
+      let label = lvl === 0 ? '2-Player Pass & Play'
+        : (lvl === 1 ? 'Easy AI' : (lvl === 3 ? 'Hard AI' : 'Medium AI'));
+      if (lvl > 0 && turn === -1 && winner === 0) {
+        selectedSq = -1;
+        hintFrom = -1;
+        hintTo = -1;
+        aiTimer = 0.45;
+        setVar('status_msg', 'Mode: ' + label + ' — Ebony (AI) taking over...');
+      } else if (lvl === 0 && turn === -1 && winner === 0) {
+        aiTimer = 0;
+        setVar('status_msg', 'Mode: 2-Player Pass & Play — Ebony (P2) to move!');
+      } else {
+        setVar('status_msg', 'Opponent mode set to ' + label + '.');
+      }
+      syncView(true);
+    }
+
     function onClearSel() {
-      if (turn === 1 && lockedFrom < 0 && winner === 0) {
+      if ((turn === 1 || isTwoPlayer()) && lockedFrom < 0 && winner === 0) {
         selectedSq = -1;
         hintFrom = -1;
         hintTo = -1;
@@ -563,58 +653,81 @@
     }
 
     function onUndo() {
-      if (turn !== 1 || lockedFrom >= 0 || winner !== 0) return false;
+      if ((turn !== 1 && !isTwoPlayer()) || lockedFrom >= 0 || winner !== 0) return false;
       let snap = undoSnapshot();
       if (!snap) return false;
       for (let i = 0; i < 64; i++) board[i] = snap.board[i] || 0;
       noProgressPlies = typeof snap.noProgress === 'number' ? snap.noProgress : 0;
+      if (isTwoPlayer() && (snap.turn === 1 || snap.turn === -1)) {
+        turn = snap.turn;
+      } else {
+        turn = 1;
+      }
       selectedSq = -1;
       hintFrom = -1;
       hintTo = -1;
       playTone('349.23,293.66');
-      setVar('status_msg', 'Turn undone — Ivory to move.');
+      setVar('status_msg', 'Turn undone — ' + (turn === 1 ? 'Ivory' : 'Ebony') + ' to move.');
       syncView();
       return true;
     }
 
     function executePlayerMove(chosen) {
+      let mover = turn;
+      let moverName = mover === 1 ? 'Ivory' : 'Ebony';
       if (lockedFrom < 0) {
-        saveSnapshot({ board: board.slice(), noProgress: noProgressPlies });
+        saveSnapshot({ board: board.slice(), noProgress: noProgressPlies, turn: mover });
       }
       hintFrom = -1;
       hintTo = -1;
-      let stepRes = applyDraughtsMove(1, chosen);
+      let stepRes = applyDraughtsMove(mover, chosen);
       if (stepRes.promoted) {
         playTone('523.25,659.25,783.99,1046.5');
       } else {
         playTone(chosen.cap >= 0 ? '659.25,880' : '523.25');
       }
       if (stepRes.continued) {
-        setVar('status_msg', 'Multi-jump! Continue jumping from ' + sqLabel(lockedFrom) + '.');
+        setVar('status_msg', moverName + ' multi-jump! Continue jumping from ' + sqLabel(lockedFrom) + '.');
         syncView();
         return;
       }
-      if (checkEndCondition(-1)) {
+      let nextP = -mover;
+      if (checkEndCondition(nextP)) {
         syncView();
         return;
       }
-      turn = -1;
-      aiTimer = 0.52;
-      if (stepRes.promoted) {
-        setVar('status_msg', 'Crowned King on ' + sqLabel(chosen.to) + '! Ebony (AI) thinking...');
-      } else if (chosen.cap >= 0) {
-        setVar('status_msg', 'Captured on ' + sqLabel(chosen.cap) + '! Ebony (AI) thinking...');
+      turn = nextP;
+      let twoP = isTwoPlayer();
+      if (turn === -1 && !twoP) {
+        aiTimer = 0.52;
+        if (stepRes.promoted) {
+          setVar('status_msg', 'Crowned King on ' + sqLabel(chosen.to) + '! Ebony (AI) thinking...');
+        } else if (chosen.cap >= 0) {
+          setVar('status_msg', 'Captured on ' + sqLabel(chosen.cap) + '! Ebony (AI) thinking...');
+        } else {
+          setVar('status_msg', 'Ivory moved ' + sqLabel(chosen.from) + ' -> ' + sqLabel(chosen.to) + ' — Ebony (AI) thinking...');
+        }
+        syncView();
       } else {
-        setVar('status_msg', 'Ivory moved ' + sqLabel(chosen.from) + ' -> ' + sqLabel(chosen.to) + ' — Ebony (AI) thinking...');
+        aiTimer = 0;
+        let nextName = turn === 1 ? 'Ivory' : 'Ebony';
+        if (stepRes.promoted) {
+          setVar('status_msg', moverName + ' crowned King on ' + sqLabel(chosen.to) + '! ' + nextName + ' to move.');
+        } else if (chosen.cap >= 0) {
+          setVar('status_msg', moverName + ' captured on ' + sqLabel(chosen.cap) + '! ' + nextName + ' to move.');
+        } else {
+          setVar('status_msg', moverName + ' moved ' + sqLabel(chosen.from) + ' -> ' + sqLabel(chosen.to) + ' — ' + nextName + ' to move.');
+        }
+        syncView(true);
       }
-      syncView();
     }
 
     function onSquareClick(sqRaw) {
-      if (turn !== 1 || winner !== 0) return;
+      if ((turn !== 1 && !isTwoPlayer()) || winner !== 0) return;
       let sq = parseInt(sqRaw, 10);
       if (isNaN(sq) || sq < 0 || sq > 63) return;
-      let legal = getLegalMoves(1, lockedFrom);
+      let mover = turn;
+      let legal = getLegalMoves(mover, lockedFrom);
 
       if (selectedSq >= 0) {
         for (let i = 0; i < legal.length; i++) {
@@ -657,7 +770,7 @@
           ? 'Selected ' + sqLabel(selectedSq) + ' — click a cyan target square.'
           : 'Selection cleared.');
         syncView();
-      } else if (ownerOf(board[sq]) === 1) {
+      } else if (ownerOf(board[sq]) === mover) {
         if (legal.length > 0 && legal[0].cap >= 0) {
           let onlyFrom = legal[0].from;
           let singleSource = true;
@@ -679,8 +792,8 @@
     }
 
     function onHint() {
-      if (turn !== 1 || winner !== 0) return;
-      let best = chooseBestMove(1, lockedFrom);
+      if ((turn !== 1 && !isTwoPlayer()) || winner !== 0) return;
+      let best = chooseBestMove(turn, lockedFrom, true);
       if (!best) return;
       selectedSq = best.from;
       hintFrom = best.from;
@@ -691,8 +804,8 @@
     }
 
     function onAiStep() {
-      if (turn !== -1 || winner !== 0) return false;
-      let best = chooseBestMove(-1, lockedFrom);
+      if (turn !== -1 || winner !== 0 || isTwoPlayer()) return false;
+      let best = chooseBestMove(-1, lockedFrom, false);
       if (!best) {
         checkEndCondition(-1);
         syncView();
@@ -723,7 +836,7 @@
     }
 
     function onTick(dt) {
-      if (turn === -1 && winner === 0) {
+      if (turn === -1 && winner === 0 && !isTwoPlayer()) {
         aiTimer -= dt;
         if (aiTimer <= 0) {
           onAiStep();

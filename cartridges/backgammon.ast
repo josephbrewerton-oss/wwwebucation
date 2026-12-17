@@ -8,6 +8,8 @@
   :type "Sim"
   :duration 60.0
 
+  (:use-skill "ai-difficulty" :fn "onDifficultyChange")
+
   (:controls
     (:arrow-step :off)
     (:num-jump :off)
@@ -59,8 +61,9 @@
       (:var :name "c{{i}}_sy" :val 1.0 :min 0.2 :max 1.2))
 
     ;; Point highlight states: 0=off, 1=selectable source, 2=selected, 3=legal target, 4=hint
-    (:for p (0 25)
-      (:var :name "hl_{{p}}" :val 0 :min 0 :max 4)))
+    (:for p (0 26)
+      (:var :name "hl_{{p}}" :val 0 :min 0 :max 4))
+    (:var :name "hl_bbar" :val 0 :min 0 :max 4))
 
   (:bindings
     ;; HUD Text & Turn Badge
@@ -79,7 +82,7 @@
     (:target "#turn-badge" :attr "stroke" :expr "(if (= winner 1) '#4ade80' (if (= winner -1) '#f43f5e' (if (= turn 1) '#facc15' '#38bdf8')))")
     (:target "#match-score-txt" :expr "(str w_wins ' – ' b_wins)" :attr "textContent")
     (:target "#match-score-bg" :attr "stroke" :expr "(if (or (> w_wins 0) (> b_wins 0)) '#eab308' '#475569')")
-    (:target "#btn-roll-bg" :attr "opacity" :expr "(if (and (= turn 1) (= phase 0)) 1 0.42)")
+    (:target "#btn-roll-bg" :attr "opacity" :expr "(if (and (= phase 0) (or (= turn 1) (= ai_level 0))) 1 0.42)")
     (:target "#btn-undo-bg" :attr "opacity" :expr "(if (= can_undo 1) 1 0.38)")
     (:target "#your-tray-bg" :attr "stroke" :expr "(if (or (= opening_roll 1) (= turn 1)) '#facc15' '#475569')")
     (:target "#ai-tray-bg" :attr "stroke" :expr "(if (or (= opening_roll 1) (= turn -1)) '#38bdf8' '#475569')")
@@ -140,10 +143,13 @@
       (:target "#chk-{{i}}" :attr "transform" :expr "(str 'translate(' c{{i}}_x ',' c{{i}}_y ') scale(1,' c{{i}}_sy ')')"))
 
     ;; Point, Bar, and Bear-Off Highlight Rings
-    (:for p (0 25)
+    (:for p (0 26)
       (:target "#hl-{{p}}" :attr "display" :expr "(if (> hl_{{p}} 0) 'inline' 'none')")
       (:target "#hl-{{p}}" :attr "stroke" :expr "(if (= hl_{{p}} 2) '#facc15' (if (= hl_{{p}} 3) '#38bdf8' (if (= hl_{{p}} 4) '#fb923c' '#4ade80')))")
-      (:target "#hl-{{p}}" :attr "fill" :expr "(if (= hl_{{p}} 2) 'rgba(250,204,21,0.16)' (if (= hl_{{p}} 3) 'rgba(56,189,248,0.22)' (if (= hl_{{p}} 4) 'rgba(251,146,60,0.22)' 'rgba(74,222,128,0.08)')))")))
+      (:target "#hl-{{p}}" :attr "fill" :expr "(if (= hl_{{p}} 2) 'rgba(250,204,21,0.16)' (if (= hl_{{p}} 3) 'rgba(56,189,248,0.22)' (if (= hl_{{p}} 4) 'rgba(251,146,60,0.22)' 'rgba(74,222,128,0.08)')))"))
+    (:target "#hl-bbar" :attr "display" :expr "(if (> hl_bbar 0) 'inline' 'none')")
+    (:target "#hl-bbar" :attr "stroke" :expr "(if (= hl_bbar 2) '#facc15' (if (= hl_bbar 3) '#38bdf8' (if (= hl_bbar 4) '#fb923c' '#4ade80')))")
+    (:target "#hl-bbar" :attr "fill" :expr "(if (= hl_bbar 2) 'rgba(250,204,21,0.16)' (if (= hl_bbar 3) 'rgba(56,189,248,0.22)' (if (= hl_bbar 4) 'rgba(251,146,60,0.22)' 'rgba(74,222,128,0.08)')))"))
 
   (:gestures
     (:clickable :target ".bg-pt" :action "call" :fn "onPointClick" :from-attr "data-pt")
@@ -207,6 +213,16 @@
     let hintTo = -1;
     let aiTimer = 0;
     let aiRolled = false;
+
+    function getAiLevel() {
+      let v = getVar('ai_level');
+      if (typeof v !== 'number' || isNaN(v)) return 2;
+      return v;
+    }
+
+    function isTwoPlayer() {
+      return getAiLevel() === 0;
+    }
 
     // 2. CENTRAL RULES ENGINE & MOVE RESOLUTION
     function allInHome(player) {
@@ -658,10 +674,10 @@
       return pathsByDest;
     }
 
-    function resolvePlayerClick(pt) {
-      let legal = getAllLegalMoves(1);
+    function resolvePlayerClick(player, pt) {
+      let legal = getAllLegalMoves(player);
       if (selectedPt >= 0) {
-        let paths = getPathsFromPoint(1, selectedPt, legal);
+        let paths = getPathsFromPoint(player, selectedPt, legal);
         let steps = paths[pt];
         if (steps && steps.length > 0) {
           return { action: 'move', steps: steps, legal: legal };
@@ -703,29 +719,93 @@
       return total;
     }
 
-    function scoreMove(player, move) {
-      let s = 0;
+    function countDirectThreats(player, pt) {
+      if (pt < 1 || pt > 24) return 0;
+      let threats = 0;
       if (player === 1) {
-        if (move.to === 0) s += 38;
+        // Enemy (Ebony -1) moves +1 (from lower points toward 24)
+        for (let d = 1; d <= 6; d++) {
+          let src = pt - d;
+          if (src >= 1 && board[src] < 0) threats++;
+        }
+        if (bBar > 0 && pt <= 6) threats += 2;
+      } else {
+        // Enemy (Ivory +1) moves -1 (from higher points toward 1)
+        for (let d = 1; d <= 6; d++) {
+          let src = pt + d;
+          if (src <= 24 && board[src] > 0) threats++;
+        }
+        if (wBar > 0 && pt >= 19) threats += 2;
+      }
+      return threats;
+    }
+
+    function scoreMove(player, move, levelOverride) {
+      let lvl = typeof levelOverride === 'number' ? levelOverride : getAiLevel();
+      if (lvl === 0) lvl = 2;
+      let s = 0;
+
+      if (lvl === 1) {
+        // Easy: basic racing & obvious bear-off/bar moves with deliberate inaccuracy
+        if (player === 1) {
+          if (move.to === 0) s += 30;
+          if (move.from === 25) s += 26;
+          if (move.hit) s += 14;
+          if (move.to >= 1 && move.to <= 24 && board[move.to] === 1) s += 8;
+          s += (move.from - move.to) * 0.4;
+        } else {
+          if (move.to === 26) s += 30;
+          if (move.from === 0) s += 26;
+          if (move.hit) s += 14;
+          if (move.to >= 1 && move.to <= 24 && board[move.to] === -1) s += 8;
+          s += (move.to - move.from) * 0.4;
+        }
+        return s + Math.random() * 28;
+      }
+
+      if (player === 1) {
+        if (move.to === 0) s += (lvl === 3 ? (move.die === move.from ? 46 : 38) : 38);
         if (move.from === 25) s += 35;
-        if (move.hit) s += 32;
+        if (move.hit) s += (lvl === 3 ? (move.to <= 6 ? 42 : 34) : 32);
         if (move.to >= 1 && move.to <= 24) {
-          if (board[move.to] === 1) s += 22;
-          if (board[move.to] === 0) s -= 6;
+          if (board[move.to] === 1) {
+            s += (lvl === 3 ? 28 : 22);
+            if (lvl === 3) {
+              if (move.to === 5 || move.to === 7) s += 14;
+              if (move.to > 1 && board[move.to - 1] >= 2) s += 7;
+              if (move.to < 24 && board[move.to + 1] >= 2) s += 7;
+            }
+          }
+          if (board[move.to] === 0) {
+            s -= (lvl === 3 ? (4 + countDirectThreats(1, move.to) * 8) : 6);
+          }
           if (move.to <= 6) s += 10;
         }
-        if (move.from >= 1 && move.from <= 24 && board[move.from] === 2) s -= 8;
+        if (move.from >= 1 && move.from <= 24 && board[move.from] === 2) {
+          s -= (lvl === 3 ? (10 + countDirectThreats(1, move.from) * 6) : 8);
+        }
         s += (move.from - move.to) * 0.5;
       } else {
-        if (move.to === 26) s += 40;
+        if (move.to === 26) s += (lvl === 3 ? (move.die === (25 - move.from) ? 48 : 40) : 40);
         if (move.from === 0) s += 36;
-        if (move.hit) s += 34;
+        if (move.hit) s += (lvl === 3 ? (move.to >= 19 ? 44 : 36) : 34);
         if (move.to >= 1 && move.to <= 24) {
-          if (board[move.to] === -1) s += 24;
-          if (board[move.to] === 0) s -= 7;
+          if (board[move.to] === -1) {
+            s += (lvl === 3 ? 30 : 24);
+            if (lvl === 3) {
+              if (move.to === 20 || move.to === 18) s += 14;
+              if (move.to > 1 && board[move.to - 1] <= -2) s += 7;
+              if (move.to < 24 && board[move.to + 1] <= -2) s += 7;
+            }
+          }
+          if (board[move.to] === 0) {
+            s -= (lvl === 3 ? (4 + countDirectThreats(-1, move.to) * 8) : 7);
+          }
           if (move.to >= 19) s += 12;
         }
-        if (move.from >= 1 && move.from <= 24 && board[move.from] === -2) s -= 9;
+        if (move.from >= 1 && move.from <= 24 && board[move.from] === -2) {
+          s -= (lvl === 3 ? (10 + countDirectThreats(-1, move.from) * 6) : 9);
+        }
         s += (move.to - move.from) * 0.5;
       }
       return s;
@@ -758,34 +838,41 @@
       setVar('win_headline', '');
       setVar('win_type_txt', '');
       setVar('win_subtext', '');
-      setVar('status_msg', 'Opening throw (Your throw vs Their throw) — Click ROLL DICE or press Space!');
+      setVar('status_msg', 'Opening throw (Ivory vs Ebony) — Click ROLL or press Space!');
       syncView();
     }
 
     function startAiTurn(customMsg, delaySec) {
       turn = -1;
-      phase = 2;
-      dice = [];
       selectedPt = -1;
       hintFrom = -1;
       hintTo = -1;
+      dice = [];
       aiRolled = false;
-      aiTimer = delaySec ? delaySec : 0.65;
       clearSnapshots();
-      setVar('status_msg', customMsg ? customMsg : 'Ebony (AI) is preparing their throw...');
+      if (isTwoPlayer()) {
+        phase = 0;
+        aiTimer = 0;
+        setVar('status_msg', customMsg ? customMsg : 'Ebony (P2) to roll — Click ROLL or press Space!');
+      } else {
+        phase = 2;
+        aiTimer = delaySec ? delaySec : 0.65;
+        setVar('status_msg', customMsg ? customMsg : 'Ebony (AI) is preparing their throw...');
+      }
       syncView();
     }
 
-    function endPlayerTurnOrContinue(msg) {
-      if (wOff >= 15) {
-        let res = calcWinResult(WHITE.id);
-        lastWinType = res.type;
-        lastWinPoints = res.points;
-        phase = 3;
-        dice = [];
-        clearSnapshots();
-        setVar('winner', 1);
-        setVar('win_points', res.points);
+    function recordWinner(winnerId) {
+      let res = calcWinResult(winnerId);
+      lastWinType = res.type;
+      lastWinPoints = res.points;
+      phase = 3;
+      dice = [];
+      clearSnapshots();
+      setVar('winner', winnerId);
+      setVar('win_points', res.points);
+      let twoP = isTwoPlayer();
+      if (winnerId === WHITE.id) {
         stepVar('w_wins', res.points);
         setVar('win_headline', 'IVORY WINS!');
         setVar('win_type_txt', res.points === 3
@@ -799,22 +886,67 @@
           : (res.points === 2 ? 'GAMMON! Ivory wins 2 match points!' : 'Victory! Ivory bore off all 15 checkers (Single — 1 pt)!');
         setVar('status_msg', winLabel);
         playTone('523.25,659.25,783.99,1046.5');
-        syncView();
+      } else {
+        stepVar('b_wins', res.points);
+        let ebName = twoP ? 'EBONY' : 'EBONY (AI)';
+        setVar('win_headline', ebName + ' WINS!');
+        setVar('win_type_txt', res.points === 3
+          ? 'BACKGAMMON · +3 PTS'
+          : (res.points === 2 ? 'GAMMON · +2 PTS' : 'SINGLE WIN · +1 PT'));
+        setVar('win_subtext', res.points === 3
+          ? 'Ivory had 0 borne off & a checker on bar or home.'
+          : (res.points === 2 ? 'Ivory had 0 checkers borne off — double points.' : 'Ebony bore off all 15 checkers.'));
+        let loseLabel = res.points === 3
+          ? 'BACKGAMMON! ' + ebName + ' wins 3 match points. Click PLAY NEXT GAME!'
+          : (res.points === 2 ? 'GAMMON! ' + ebName + ' wins 2 match points. Click PLAY NEXT GAME!' : ebName + ' bore off all 15 checkers (Single — 1 pt). Click PLAY NEXT GAME!');
+        setVar('status_msg', loseLabel);
+        playTone(twoP ? '523.25,659.25,783.99,1046.5' : '392,349.23,311.13,261.63');
+      }
+      syncView();
+    }
+
+    function endPlayerTurnOrContinue(msg) {
+      let mover = turn;
+      if (mover === WHITE.id && wOff >= 15) {
+        recordWinner(WHITE.id);
         return;
       }
-      let legal = getAllLegalMoves(1);
+      if (mover === BLACK.id && bOff >= 15) {
+        recordWinner(BLACK.id);
+        return;
+      }
+      let legal = getAllLegalMoves(mover);
       if (dice.length === 0 || legal.length === 0) {
-        if (dice.length > 0 && legal.length === 0) {
-          playTone('220');
-          startAiTurn('No legal moves left for Ivory — passing to Ebony (AI)...', 1.0);
+        if (mover === WHITE.id) {
+          let ebLabel = isTwoPlayer() ? 'Ebony (P2)' : 'Ebony (AI)';
+          if (dice.length > 0 && legal.length === 0) {
+            playTone('220');
+            startAiTurn('No legal moves left for Ivory — passing to ' + ebLabel + '...', 1.0);
+            return;
+          }
+          startAiTurn(msg ? (msg + ' ' + ebLabel + ' to throw...') : ('Ivory turn complete — ' + ebLabel + ' to throw...'), 0.65);
+          return;
+        } else {
+          // Ebony finished human turn in 2P mode -> pass back to Ivory
+          turn = 1;
+          phase = 0;
+          dice = [];
+          selectedPt = -1;
+          hintFrom = -1;
+          hintTo = -1;
+          clearSnapshots();
+          if (dice.length > 0 && legal.length === 0) playTone('220');
+          setVar('status_msg', (msg ? msg + ' ' : '') + 'Ivory (P1) to roll — Click ROLL or press Space!');
+          syncView();
           return;
         }
-        startAiTurn(msg ? (msg + ' Ebony (AI) to throw...') : 'Your turn complete — Ebony (AI) to throw...', 0.65);
-        return;
       }
-      if (wBar > 0) {
+      if (mover === WHITE.id && wBar > 0) {
         selectedPt = 25;
-        setVar('status_msg', (msg ? msg + ' ' : '') + 'Re-enter from the Bar first!');
+        setVar('status_msg', (msg ? msg + ' ' : '') + 'Re-enter Ivory from the Bar first!');
+      } else if (mover === BLACK.id && bBar > 0) {
+        selectedPt = 0;
+        setVar('status_msg', (msg ? msg + ' ' : '') + 'Re-enter Ebony from the Bar first!');
       } else if (msg) {
         setVar('status_msg', msg);
       }
@@ -833,7 +965,7 @@
 
       if (yDie === aDie) {
         playTone('330,330');
-        setVar('status_msg', 'Opening tie! Your throw ' + yDie + ' vs Their throw ' + aDie + ' — Click ROLL DICE to throw again!');
+        setVar('status_msg', 'Opening tie! Ivory ' + yDie + ' vs Ebony ' + aDie + ' — Click ROLL to throw again!');
         syncView();
         return;
       }
@@ -848,21 +980,28 @@
         yourIsDoubles = false;
         dice = [yDie, aDie];
         playTone('392,523.25,659.25');
-        setVar('status_msg', 'Opening throw: Your ' + yDie + ' beats Their ' + aDie + ' — You go first with ' + yDie + ' & ' + aDie + '!');
+        setVar('status_msg', 'Opening throw: Ivory ' + yDie + ' beats Ebony ' + aDie + ' — Ivory goes first with ' + yDie + ' & ' + aDie + '!');
         syncView();
         return;
       } else {
         turn = -1;
-        phase = 2;
         aiRolled = true;
         aiD1 = aDie;
         aiD2 = yDie;
         aiD2Show = true;
         aiIsDoubles = false;
         dice = [aDie, yDie];
-        aiTimer = 1.05;
-        playTone('330,293.66');
-        setVar('status_msg', 'Opening throw: Their ' + aDie + ' beats Your ' + yDie + ' — Ebony goes first with ' + aDie + ' & ' + yDie + '!');
+        if (isTwoPlayer()) {
+          phase = 1;
+          aiTimer = 0;
+          playTone('392,523.25,659.25');
+          setVar('status_msg', 'Opening throw: Ebony ' + aDie + ' beats Ivory ' + yDie + ' — Ebony (P2) moves first with ' + aDie + ' & ' + yDie + '!');
+        } else {
+          phase = 2;
+          aiTimer = 1.05;
+          playTone('330,293.66');
+          setVar('status_msg', 'Opening throw: Their ' + aDie + ' beats Your ' + yDie + ' — Ebony goes first with ' + aDie + ' & ' + yDie + '!');
+        }
         syncView();
         return;
       }
@@ -885,7 +1024,8 @@
       setVar('b_pips', calcPips(-1));
       setVar('w_off', wOff);
       setVar('b_off', bOff);
-      setVar('can_undo', (turn === 1 && phase === 1 && getUndoDepth() > 0) ? 1 : 0);
+      let twoP = isTwoPlayer();
+      setVar('can_undo', (phase === 1 && (turn === 1 || twoP) && getUndoDepth() > 0) ? 1 : 0);
 
       if (isOpening) {
         setVar('d1_used', yourHasRolled ? 0 : 1);
@@ -906,7 +1046,7 @@
       if (isOpening) {
         setVar('ad1_used', aiHasRolled ? 0 : 1);
         setVar('ad2_used', 1);
-      } else if (turn === -1 && phase === 2 && aiRolled) {
+      } else if (turn === -1 && (phase === 2 || phase === 1) && aiRolled) {
         if (aiIsDoubles) {
           setVar('ad1_used', dice.length === 0 ? 1 : 0);
           setVar('ad2_used', dice.length <= 2 ? 1 : 0);
@@ -919,39 +1059,42 @@
         setVar('ad2_used', 1);
       }
 
+      let yourTrayTitle = twoP ? 'IVORY (P1)' : 'YOUR THROW';
+      let theirTrayTitle = twoP ? 'EBONY (P2)' : 'THEIR THROW';
+
       if (phase === 3) {
         let winBadge = lastWinPoints === 3 ? 'BACKGAMMON!' : (lastWinPoints === 2 ? 'GAMMON!' : 'WINS!');
         setVar('turn_txt', wOff === 15 ? ('IVORY ' + winBadge) : ('EBONY ' + winBadge));
-        setVar('doubles_txt', 'YOUR THROW');
+        setVar('doubles_txt', yourTrayTitle);
         setVar('moves_txt', wOff === 15 ? ('+' + (lastWinPoints || 1) + ' PT' + (lastWinPoints > 1 ? 'S' : '')) : 'GAME OVER');
-        setVar('ai_dice_txt', 'THEIR THROW');
+        setVar('ai_dice_txt', theirTrayTitle);
         setVar('ai_moves_txt', bOff === 15 ? ('+' + (lastWinPoints || 1) + ' PT' + (lastWinPoints > 1 ? 'S' : '')) : 'FINAL');
       } else if (isOpening) {
         setVar('turn_txt', 'OPENING ROLL');
-        setVar('doubles_txt', 'YOUR THROW');
+        setVar('doubles_txt', yourTrayTitle);
         setVar('moves_txt', yourHasRolled ? ('TIED ' + yourD1 + ' — RE-ROLL') : 'TAP TO ROLL');
-        setVar('ai_dice_txt', 'THEIR THROW');
+        setVar('ai_dice_txt', theirTrayTitle);
         setVar('ai_moves_txt', aiHasRolled ? ('ROLLED ' + aiD1) : 'OPENING DIE');
       } else if (turn === 1) {
-        setVar('turn_txt', 'YOUR TURN');
-        setVar('doubles_txt', (yourIsDoubles && phase === 1) ? ('DOUBLES x' + dice.length) : 'YOUR THROW');
+        setVar('turn_txt', twoP ? 'IVORY TURN' : 'YOUR TURN');
+        setVar('doubles_txt', (yourIsDoubles && phase === 1) ? ('DOUBLES x' + dice.length) : yourTrayTitle);
         setVar('moves_txt', phase === 0
           ? 'TAP TO ROLL'
           : (dice.length + (dice.length === 1 ? ' MOVE LEFT' : ' MOVES LEFT')));
-        setVar('ai_dice_txt', 'THEIR THROW');
+        setVar('ai_dice_txt', theirTrayTitle);
         setVar('ai_moves_txt', aiHasRolled
           ? (aiD2Show ? ('LAST: ' + aiD1 + ' & ' + aiD2) : ('OPENED: ' + aiD1))
           : 'WAITING');
       } else {
         setVar('turn_txt', 'EBONY TURN');
-        setVar('doubles_txt', 'YOUR THROW');
+        setVar('doubles_txt', yourTrayTitle);
         setVar('moves_txt', yourHasRolled
           ? (yourD2Show ? ('LAST: ' + yourD1 + ' & ' + yourD2) : ('OPENED: ' + yourD1))
           : 'WAITING');
-        setVar('ai_dice_txt', (aiIsDoubles && aiRolled) ? ('DOUBLES x' + dice.length) : 'THEIR THROW');
-        setVar('ai_moves_txt', aiRolled
-          ? (dice.length + (dice.length === 1 ? ' MOVE LEFT' : ' MOVES LEFT'))
-          : 'ROLLING...');
+        setVar('ai_dice_txt', (aiIsDoubles && aiRolled && phase !== 0) ? ('DOUBLES x' + dice.length) : theirTrayTitle);
+        setVar('ai_moves_txt', phase === 0
+          ? 'TAP TO ROLL'
+          : (aiRolled ? (dice.length + (dice.length === 1 ? ' MOVE LEFT' : ' MOVES LEFT')) : 'ROLLING...'));
       }
 
       let wi = 0;
@@ -1010,19 +1153,28 @@
         bi++;
       }
 
-      for (let p = 0; p <= 25; p++) setVar('hl_' + p, 0);
-      if (turn === 1 && phase === 1) {
-        let legal = preLegal ? preLegal : getAllLegalMoves(1);
-        for (let i = 0; i < legal.length; i++) {
-          setVar('hl_' + legal[i].from, 1);
+      function setHlFor(player, pt, val) {
+        if (player === -1 && pt === 0) {
+          setVar('hl_bbar', val);
+        } else if (pt >= 0 && pt <= 26) {
+          setVar('hl_' + pt, val);
         }
-        if (hintFrom >= 0) setVar('hl_' + hintFrom, 4);
-        if (hintTo >= 0) setVar('hl_' + hintTo, 4);
+      }
+
+      for (let p = 0; p <= 26; p++) setVar('hl_' + p, 0);
+      setVar('hl_bbar', 0);
+      if (phase === 1 && (turn === 1 || twoP)) {
+        let legal = preLegal ? preLegal : getAllLegalMoves(turn);
+        for (let i = 0; i < legal.length; i++) {
+          setHlFor(turn, legal[i].from, 1);
+        }
+        if (hintFrom >= 0) setHlFor(turn, hintFrom, 4);
+        if (hintTo >= 0) setHlFor(turn, hintTo, 4);
         if (selectedPt >= 0) {
-          setVar('hl_' + selectedPt, 2);
-          let paths = getPathsFromPoint(1, selectedPt, legal);
-          for (let dest = 0; dest <= 25; dest++) {
-            if (paths[dest]) setVar('hl_' + dest, 3);
+          setHlFor(turn, selectedPt, 2);
+          let paths = getPathsFromPoint(turn, selectedPt, legal);
+          for (let dest = 0; dest <= 26; dest++) {
+            if (paths[dest]) setHlFor(turn, dest, 3);
           }
         }
       }
@@ -1049,8 +1201,30 @@
       initBoard();
     }
 
+    function onDifficultyChange() {
+      let lvl = getAiLevel();
+      let label = lvl === 0 ? '2-Player Pass & Play'
+        : (lvl === 1 ? 'Easy AI' : (lvl === 3 ? 'Hard AI' : 'Medium AI'));
+      if (lvl > 0 && turn === -1 && phase !== 3) {
+        selectedPt = -1;
+        hintFrom = -1;
+        hintTo = -1;
+        phase = 2;
+        aiTimer = 0.45;
+        setVar('status_msg', 'Mode: ' + label + ' — Ebony (AI) taking over...');
+      } else if (lvl === 0 && turn === -1 && phase === 2) {
+        aiTimer = 0;
+        phase = (aiRolled && dice.length > 0) ? 1 : 0;
+        selectedPt = (phase === 1 && bBar > 0) ? 0 : -1;
+        setVar('status_msg', 'Mode: 2-Player Pass & Play — Ebony (P2) ' + (phase === 0 ? 'to roll!' : 'to move!'));
+      } else {
+        setVar('status_msg', 'Opponent mode set to ' + label + '.');
+      }
+      syncView();
+    }
+
     function onClearSel() {
-      if (turn === 1 && phase === 1) {
+      if ((turn === 1 || isTwoPlayer()) && phase === 1) {
         selectedPt = -1;
         hintFrom = -1;
         hintTo = -1;
@@ -1063,43 +1237,78 @@
         initBoard();
         return;
       }
-      if (turn !== 1 || phase !== 0) return;
+      if (phase !== 0 || (turn !== 1 && !isTwoPlayer())) return;
 
       if (isOpening) {
         rollOpeningThrow();
         return;
       }
 
-      yourD1 = randInt(1, 6);
-      yourD2 = randInt(1, 6);
-      yourD2Show = true;
-      yourHasRolled = true;
-      yourIsDoubles = (yourD1 === yourD2);
-      dice = yourIsDoubles ? [yourD1, yourD1, yourD1, yourD1] : [yourD1, yourD2];
-      phase = 1;
-      selectedPt = -1;
-      hintFrom = -1;
-      hintTo = -1;
-      clearSnapshots();
-      playTone(yourIsDoubles ? '523.25,659.25,783.99' : '392,523.25');
+      if (turn === 1) {
+        yourD1 = randInt(1, 6);
+        yourD2 = randInt(1, 6);
+        yourD2Show = true;
+        yourHasRolled = true;
+        yourIsDoubles = (yourD1 === yourD2);
+        dice = yourIsDoubles ? [yourD1, yourD1, yourD1, yourD1] : [yourD1, yourD2];
+        phase = 1;
+        selectedPt = -1;
+        hintFrom = -1;
+        hintTo = -1;
+        clearSnapshots();
+        playTone(yourIsDoubles ? '523.25,659.25,783.99' : '392,523.25');
 
-      let legal = getAllLegalMoves(1);
-      if (legal.length === 0) {
-        playTone('220');
-        startAiTurn('Your throw: ' + yourD1 + ' & ' + yourD2 + ' — blocked! Passing to Ebony (AI)...', 1.15);
-        return;
-      }
-      if (wBar > 0) {
-        selectedPt = 25;
-        setVar('status_msg', 'Your throw: ' + yourD1 + ' & ' + yourD2 + ' — click a cyan point to re-enter from the Bar.');
+        let legal = getAllLegalMoves(1);
+        if (legal.length === 0) {
+          playTone('220');
+          startAiTurn('Ivory throw: ' + yourD1 + ' & ' + yourD2 + ' — blocked! Passing to ' + (isTwoPlayer() ? 'Ebony (P2)...' : 'Ebony (AI)...'), 1.15);
+          return;
+        }
+        if (wBar > 0) {
+          selectedPt = 25;
+          setVar('status_msg', 'Ivory throw: ' + yourD1 + ' & ' + yourD2 + ' — click a cyan point to re-enter from the Bar.');
+        } else {
+          setVar('status_msg', 'Ivory throw: ' + yourD1 + ' & ' + yourD2 + (yourIsDoubles ? ' (DOUBLES! 4 moves)' : '') + ' — pick a green checker, then a cyan target.');
+        }
+        syncView(legal);
       } else {
-        setVar('status_msg', 'Your throw: ' + yourD1 + ' & ' + yourD2 + (yourIsDoubles ? ' (DOUBLES! 4 moves)' : '') + ' — pick a green checker, then a cyan target.');
+        // 2-Player Ebony roll
+        aiD1 = randInt(1, 6);
+        aiD2 = randInt(1, 6);
+        aiD2Show = true;
+        aiHasRolled = true;
+        aiRolled = true;
+        aiIsDoubles = (aiD1 === aiD2);
+        dice = aiIsDoubles ? [aiD1, aiD1, aiD1, aiD1] : [aiD1, aiD2];
+        phase = 1;
+        selectedPt = -1;
+        hintFrom = -1;
+        hintTo = -1;
+        clearSnapshots();
+        playTone(aiIsDoubles ? '523.25,659.25,783.99' : '392,523.25');
+
+        let legal = getAllLegalMoves(-1);
+        if (legal.length === 0) {
+          playTone('220');
+          turn = 1;
+          phase = 0;
+          dice = [];
+          setVar('status_msg', 'Ebony throw: ' + aiD1 + ' & ' + aiD2 + ' — blocked! Passing to Ivory (P1)...');
+          syncView();
+          return;
+        }
+        if (bBar > 0) {
+          selectedPt = 0;
+          setVar('status_msg', 'Ebony throw: ' + aiD1 + ' & ' + aiD2 + ' — click a cyan point to re-enter from the Bar.');
+        } else {
+          setVar('status_msg', 'Ebony throw: ' + aiD1 + ' & ' + aiD2 + (aiIsDoubles ? ' (DOUBLES! 4 moves)' : '') + ' — pick a green checker, then a cyan target.');
+        }
+        syncView(legal);
       }
-      syncView(legal);
     }
 
     function onUndo() {
-      if (turn !== 1 || phase !== 1) return false;
+      if (phase !== 1 || (turn !== 1 && !isTwoPlayer())) return false;
       let snap = undoSnapshot();
       if (!snap) return false;
       for (let i = 0; i <= 25; i++) board[i] = snap.board[i] || 0;
@@ -1108,7 +1317,7 @@
       wOff = snap.wOff || 0;
       bOff = snap.bOff || 0;
       dice = snap.dice ? snap.dice.slice() : [];
-      selectedPt = wBar > 0 ? 25 : -1;
+      selectedPt = (turn === 1 ? (wBar > 0 ? 25 : -1) : (bBar > 0 ? 0 : -1));
       hintFrom = -1;
       hintTo = -1;
       playTone('349.23,293.66');
@@ -1118,11 +1327,18 @@
     }
 
     function onPointClick(ptRaw) {
-      if (turn !== 1 || phase !== 1) return;
+      if (phase !== 1 || (turn !== 1 && !isTwoPlayer())) return;
       let pt = parseInt(ptRaw, 10);
       if (isNaN(pt)) return;
+      if (turn === -1) {
+        if (pt === 25) pt = 0; // Central Bar maps to Black Bar (0)
+        else if (pt === 0) return; // Ignore Ivory bear-off tray on Ebony's turn
+      } else {
+        if (pt === 26) return; // Ignore Ebony bear-off tray on Ivory's turn
+      }
 
-      let decision = resolvePlayerClick(pt);
+      let mover = turn;
+      let decision = resolvePlayerClick(mover, pt);
       if (decision.action === 'move') {
         saveSnapshot({
           board: board.slice(),
@@ -1136,22 +1352,26 @@
         let hitPts = [];
         let usedDice = [];
         let borneOff = false;
+        let offTarget = mover === 1 ? 0 : 26;
         for (let i = 0; i < steps.length; i++) {
           let st = steps[i];
           usedDice.push(st.die);
-          applyMove(1, st);
+          applyMove(mover, st);
           if (st.hit) hitPts.push(st.to);
-          if (st.to === 0) borneOff = true;
+          if (st.to === offTarget) borneOff = true;
         }
         let msg = '';
+        let moverName = mover === 1 ? 'Ivory' : 'Ebony';
+        let oppName = mover === 1 ? 'Ebony' : 'Ivory';
+        let offNow = mover === 1 ? wOff : bOff;
         if (borneOff) {
-          msg = 'Borne off a checker! (' + wOff + '/15)';
+          msg = moverName + ' bore off a checker! (' + offNow + '/15)';
         } else if (hitPts.length > 0) {
-          msg = 'Hit! Sent Ebony blot on point ' + hitPts.join(' & ') + ' to the Bar!';
+          msg = 'Hit! Sent ' + oppName + ' blot on point ' + hitPts.join(' & ') + ' to the Bar!';
         } else if (steps.length > 1) {
           msg = 'Chained ' + usedDice.join(' + ') + ' to point ' + pt + ' (left: ' + (dice.length ? dice.join(',') : 'none') + ').';
         } else {
-          msg = 'Moved to point ' + pt + ' (die ' + steps[0].die + ').';
+          msg = moverName + ' moved to point ' + pt + ' (die ' + steps[0].die + ').';
         }
         playTone(hitPts.length > 0 ? '659.25,880' : (borneOff ? '783.99' : '523.25'));
         endPlayerTurnOrContinue(msg);
@@ -1163,8 +1383,9 @@
         hintFrom = -1;
         hintTo = -1;
         playTone('440');
+        let isBarSel = (mover === 1 && selectedPt === 25) || (mover === -1 && selectedPt === 0);
         setVar('status_msg', selectedPt >= 0
-          ? 'Selected ' + (selectedPt === 25 ? 'Bar' : 'Point ' + selectedPt) + ' — tap a cyan highlight to move.'
+          ? 'Selected ' + (isBarSel ? 'Bar' : 'Point ' + selectedPt) + ' — tap a cyan highlight to move.'
           : 'Selection cleared — pick any green-highlighted point.');
         syncView(decision.legal);
       } else if (decision.action === 'deselect') {
@@ -1174,35 +1395,36 @@
     }
 
     function onHint() {
-      if (turn !== 1) return;
+      if (turn !== 1 && !isTwoPlayer()) return;
       if (phase === 0) {
         setVar('status_msg', isOpening
-          ? 'Hint: Click ROLL DICE (or press Space) for the opening throw (Your die vs Their die)!'
-          : 'Hint: Click ROLL DICE (or press Space) first to roll your dice!');
+          ? 'Hint: Click ROLL (or press Space) for the opening throw!'
+          : 'Hint: Click ROLL (or press Space) first to roll dice!');
         playTone('440');
         return;
       }
       if (phase !== 1) return;
-      let legal = getAllLegalMoves(1);
+      let mover = turn;
+      let legal = getAllLegalMoves(mover);
       if (legal.length === 0) return;
       let best = legal[0];
-      let bestScore = scoreMove(1, best);
+      let bestScore = scoreMove(mover, best, 3);
       for (let i = 1; i < legal.length; i++) {
-        let sc = scoreMove(1, legal[i]);
+        let sc = scoreMove(mover, legal[i], 3);
         if (sc > bestScore) { bestScore = sc; best = legal[i]; }
       }
       selectedPt = best.from;
       hintFrom = best.from;
       hintTo = best.to;
-      let fromTxt = best.from === 25 ? 'Bar' : ('Point ' + best.from);
-      let toTxt = best.to === 0 ? 'Bear Off' : ('Point ' + best.to);
-      setVar('status_msg', 'Hint: Move ' + fromTxt + ' -> ' + toTxt + ' (die ' + best.die + ')' + (best.hit ? ' — hits Ebony blot!' : ''));
+      let fromTxt = (best.from === 25 || best.from === 0) ? 'Bar' : ('Point ' + best.from);
+      let toTxt = (best.to === 0 || best.to === 26) ? 'Bear Off' : ('Point ' + best.to);
+      setVar('status_msg', 'Hint: Move ' + fromTxt + ' -> ' + toTxt + ' (die ' + best.die + ')' + (best.hit ? ' — hits blot!' : ''));
       playTone('587.33,783.99');
       syncView(legal);
     }
 
     function onAiStep() {
-      if (turn !== -1 || phase !== 2) return false;
+      if (turn !== -1 || phase !== 2 || isTwoPlayer()) return false;
       if (!aiRolled) {
         aiD1 = randInt(1, 6);
         aiD2 = randInt(1, 6);
@@ -1217,7 +1439,7 @@
           turn = 1;
           phase = 0;
           dice = [];
-          setVar('status_msg', 'Their throw: ' + aiD1 + ' & ' + aiD2 + ' (blocked!) — Your turn! Click ROLL DICE.');
+          setVar('status_msg', 'Their throw: ' + aiD1 + ' & ' + aiD2 + ' (blocked!) — Your turn! Click ROLL.');
           syncView();
           return true;
         }
@@ -1231,7 +1453,7 @@
         turn = 1;
         phase = 0;
         dice = [];
-        setVar('status_msg', 'Ebony finished (' + aiD1 + ' & ' + aiD2 + ') — Your turn! Click ROLL DICE.');
+        setVar('status_msg', 'Ebony finished (' + aiD1 + ' & ' + aiD2 + ') — Your turn! Click ROLL.');
         syncView();
         return true;
       }
@@ -1246,27 +1468,7 @@
       playTone(best.hit ? '261.63,196' : '311.13');
 
       if (bOff >= 15) {
-        let res = calcWinResult(BLACK.id);
-        lastWinType = res.type;
-        lastWinPoints = res.points;
-        phase = 3;
-        dice = [];
-        setVar('winner', -1);
-        setVar('win_points', res.points);
-        stepVar('b_wins', res.points);
-        setVar('win_headline', 'EBONY (AI) WINS!');
-        setVar('win_type_txt', res.points === 3
-          ? 'BACKGAMMON · +3 PTS'
-          : (res.points === 2 ? 'GAMMON · +2 PTS' : 'SINGLE WIN · +1 PT'));
-        setVar('win_subtext', res.points === 3
-          ? 'Ivory had 0 borne off & a checker on bar or home.'
-          : (res.points === 2 ? 'Ivory had 0 checkers borne off — double points.' : 'Ebony bore off all 15 checkers.'));
-        let loseLabel = res.points === 3
-          ? 'BACKGAMMON! Ebony (AI) wins 3 match points. Click PLAY NEXT GAME!'
-          : (res.points === 2 ? 'GAMMON! Ebony (AI) wins 2 match points. Click PLAY NEXT GAME!' : 'Ebony (AI) bore off all 15 checkers (Single — 1 pt). Click PLAY NEXT GAME!');
-        setVar('status_msg', loseLabel);
-        playTone('392,349.23,311.13,261.63');
-        syncView();
+        recordWinner(BLACK.id);
         return true;
       }
 
@@ -1284,7 +1486,7 @@
     }
 
     function onTick(dt) {
-      if (turn === -1 && phase === 2) {
+      if (turn === -1 && phase === 2 && !isTwoPlayer()) {
         aiTimer -= dt;
         if (aiTimer <= 0) {
           let wasRolled = aiRolled;
