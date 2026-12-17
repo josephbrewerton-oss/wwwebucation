@@ -183,6 +183,7 @@ export function createPlayerTransport(deps: CreatePlayerTransportDeps): PlayerTr
     setGesturePolicy: (policy) => {
       postToPlayer({ type: 'SET_GESTURE_POLICY', policy });
     },
+    execActionTuple: (tuple: string) => mcpTransport.execActionTuple(tuple),
   });
 
   const prevSwfDebugGetter = (window as any).__getSwfDebugReport;

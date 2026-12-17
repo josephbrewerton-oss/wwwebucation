@@ -7,6 +7,14 @@
  * Zero runtime dependencies. 100% air-gapped & local-first.
  */
 
+import {
+  ALLOWED_TUPLE_ACTIONS,
+  SAFE_ACTION_NAME_RE,
+  extractActTuples,
+  parseTupleBodySlots,
+  sanitizeTupleSelector,
+} from './actionTupleCodec';
+
 export type WebMcpSurface =
   | 'document.modelContext'
   | 'unavailable';
@@ -200,103 +208,255 @@ export function clampVarValue(
   return { value: v, clamped };
 }
 
+function quoteTupleStr(text: string): string {
+  return `"${String(text).replace(/\\/g, '').replace(/"/g, "'")}"`;
+}
+
 /**
- * Normalizes and validates a 4-slot (:act :seek :highlight :var :say) tuple.
+ * Normalizes and validates a unified Tuple v2 (:act ...) S-expression.
+ * Supports repeatable :var, :highlight, and :click slots alongside :seek, :zoom,
+ * :orbit, :nudge, :probe-move, :step, :reset, :action, and :say.
  */
 export function buildSafeActionTuple(args: {
   tuple?: string;
   seek?: number;
   highlight?: string;
+  highlights?: string[];
+  zoom?: string;
+  orbit?: { theta: number; phi: number };
   varName?: string;
   varValue?: number | string;
+  vars?: Record<string, number | string>;
+  step?: number;
+  reset?: boolean;
+  click?: string;
+  action?: string;
+  actionTarget?: string;
+  actionValue?: number | string;
+  actionDelta?: number;
   say?: string;
 }, varMeta?: Record<string, EngineVarMeta>): {
   tuple: string;
   sayText: string | null;
   rejectedSelectors: string[];
+  rejectedActions: string[];
+  validSlotCount: number;
 } {
   const rejectedSelectors: string[] = [];
+  const rejectedActions: string[] = [];
+  const parts: string[] = [];
+  let sayText: string | null = null;
+  let validSlotCount = 0;
 
-  if (typeof args.tuple === 'string' && args.tuple.trim().startsWith('(:act')) {
+  if (typeof args.tuple === 'string' && args.tuple.trim()) {
     const raw = args.tuple.trim();
-    const parts: string[] = [];
+    const extracted = extractActTuples(raw);
+    const bodies = extracted.length > 0
+      ? extracted.map((b) => b.body)
+      : (raw.toLowerCase().startsWith('(:act') ? [raw.replace(/^\(:act\s*/i, '').replace(/\)\s*$/, '')] : []);
 
-    const seekM = raw.match(/:seek\s+([0-9.-]+)/i);
-    if (seekM) {
-      const p = Math.max(0, Math.min(1, parseFloat(seekM[1])));
-      if (Number.isFinite(p)) parts.push(`:seek ${p.toFixed(3)}`);
-    }
+    for (const body of bodies) {
+      const parsed = parseTupleBodySlots(body, { allowClassSelector: false });
+      rejectedSelectors.push(...parsed.rejectedSelectors);
+      rejectedActions.push(...parsed.rejectedActions);
 
-    const hiM = raw.match(/:highlight\s+"([^"]+)"/i);
-    if (hiM) {
-      if (SAFE_ID_SELECTOR_RE.test(hiM[1])) {
-        parts.push(`:highlight "${hiM[1]}"`);
-      } else {
-        rejectedSelectors.push(hiM[1]);
+      if (parsed.seek !== null) {
+        parts.push(`:seek ${parsed.seek.toFixed(3)}`);
+        validSlotCount++;
       }
-    }
-
-    const varM = raw.match(/:var\s+"([a-zA-Z0-9_]+)"\s+([0-9.-]+|"[^"]*")/i);
-    if (varM && SAFE_VAR_NAME_RE.test(varM[1])) {
-      const vName = varM[1];
-      const stripped = varM[2].replace(/^"|"$/g, '');
-      const numVal = Number(stripped);
-      if (!Number.isNaN(numVal) && varM[2][0] !== '"') {
-        const clamped = clampVarValue(numVal, varMeta?.[vName]);
-        parts.push(`:var "${vName}" ${clamped.value}`);
-      } else {
-        parts.push(`:var "${vName}" "${stripped.replace(/"/g, "'")}"`);
+      for (const sel of parsed.highlights) {
+        parts.push(`:highlight ${quoteTupleStr(sel)}`);
+        validSlotCount++;
       }
-    }
-
-    let sayText: string | null = null;
-    const sayM = raw.match(/:say\s+"([^"]*)"/i);
-    if (sayM) {
-      sayText = sayM[1];
-      parts.push(`:say "${sayM[1]}"`);
+      for (const sel of parsed.zooms) {
+        parts.push(`:zoom ${quoteTupleStr(sel)}`);
+        validSlotCount++;
+      }
+      for (const orb of parsed.orbits) {
+        parts.push(`:orbit :theta ${orb.theta} :phi ${orb.phi}`);
+        validSlotCount++;
+      }
+      for (const nd of parsed.nudges) {
+        parts.push(`:nudge :target ${quoteTupleStr(nd.target)} :dxyz [${nd.dxyz.join(' ')}]`);
+        validSlotCount++;
+      }
+      for (const pr of parsed.probes) {
+        parts.push(`:probe-move :target ${quoteTupleStr(pr.target)} :xyz [${pr.xyz.join(' ')}]`);
+        validSlotCount++;
+      }
+      for (const v of parsed.vars) {
+        if (typeof v.value === 'number' && !v.wasQuoted) {
+          const clamped = clampVarValue(v.value, varMeta?.[v.name]);
+          parts.push(`:var ${quoteTupleStr(v.name)} ${clamped.value}`);
+        } else {
+          parts.push(`:var ${quoteTupleStr(v.name)} ${quoteTupleStr(String(v.value))}`);
+        }
+        validSlotCount++;
+      }
+      for (const st of parsed.steps) {
+        parts.push(`:step ${st}`);
+        validSlotCount++;
+      }
+      if (parsed.reset) {
+        parts.push(':reset');
+        validSlotCount++;
+      }
+      for (const clk of parsed.clicks) {
+        parts.push(`:click ${quoteTupleStr(clk)}`);
+        validSlotCount++;
+      }
+      for (const act of parsed.gestureActions) {
+        let seg = `:action ${quoteTupleStr(act.action)}`;
+        if (act.target) seg += ` :target ${quoteTupleStr(act.target)}`;
+        if (act.value !== undefined) {
+          seg += typeof act.value === 'number' ? ` :val ${act.value}` : ` :val ${quoteTupleStr(act.value)}`;
+        }
+        if (typeof act.delta === 'number' && Number.isFinite(act.delta)) {
+          seg += ` :delta ${act.delta}`;
+        }
+        parts.push(seg);
+        validSlotCount++;
+      }
+      for (const s of parsed.says) {
+        if (!sayText) sayText = s;
+        parts.push(`:say ${quoteTupleStr(s)}`);
+        validSlotCount++;
+      }
     }
 
     return {
-      tuple: parts.length > 0 ? `(:act ${parts.join(' ')})` : '(:act :seek 0.000)',
+      tuple: parts.length > 0 ? `(:act ${parts.join(' ')})` : '(:act :say "Inspection ping")',
       sayText,
       rejectedSelectors,
+      rejectedActions,
+      validSlotCount,
     };
   }
 
-  const slots: string[] = [];
   if (typeof args.seek === 'number' && Number.isFinite(args.seek)) {
     const clampedSeek = Math.max(0, Math.min(1, args.seek));
-    slots.push(`:seek ${clampedSeek.toFixed(3)}`);
+    parts.push(`:seek ${clampedSeek.toFixed(3)}`);
+    validSlotCount++;
   }
-  if (typeof args.highlight === 'string' && args.highlight.trim()) {
-    const sel = args.highlight.trim().startsWith('#')
-      ? args.highlight.trim()
-      : `#${args.highlight.trim()}`;
-    if (SAFE_ID_SELECTOR_RE.test(sel)) {
-      slots.push(`:highlight "${sel}"`);
-    } else {
-      rejectedSelectors.push(args.highlight);
+
+  const rawHighlights: string[] = [];
+  if (typeof args.highlight === 'string' && args.highlight.trim()) rawHighlights.push(args.highlight);
+  if (Array.isArray(args.highlights)) {
+    for (const h of args.highlights) {
+      if (typeof h === 'string' && h.trim()) rawHighlights.push(h);
     }
   }
-  if (typeof args.varName === 'string' && SAFE_VAR_NAME_RE.test(args.varName.trim()) && args.varValue !== undefined) {
-    const vName = args.varName.trim();
-    const clamped = clampVarValue(args.varValue, varMeta?.[vName]);
+  for (const h of rawHighlights) {
+    const candidate = h.trim().startsWith('#') ? h.trim() : `#${h.trim()}`;
+    const sel = sanitizeTupleSelector(candidate, false);
+    if (sel) {
+      parts.push(`:highlight ${quoteTupleStr(sel)}`);
+      validSlotCount++;
+    } else {
+      rejectedSelectors.push(h);
+    }
+  }
+
+  if (typeof args.zoom === 'string' && args.zoom.trim()) {
+    const candidate = args.zoom.trim().startsWith('#') ? args.zoom.trim() : `#${args.zoom.trim()}`;
+    const sel = sanitizeTupleSelector(candidate, false);
+    if (sel) {
+      parts.push(`:zoom ${quoteTupleStr(sel)}`);
+      validSlotCount++;
+    } else {
+      rejectedSelectors.push(args.zoom);
+    }
+  }
+
+  if (
+    args.orbit &&
+    typeof args.orbit.theta === 'number' && Number.isFinite(args.orbit.theta) &&
+    typeof args.orbit.phi === 'number' && Number.isFinite(args.orbit.phi)
+  ) {
+    parts.push(`:orbit :theta ${args.orbit.theta} :phi ${args.orbit.phi}`);
+    validSlotCount++;
+  }
+
+  const varEntries: Array<[string, number | string]> = [];
+  if (typeof args.varName === 'string' && args.varValue !== undefined) {
+    varEntries.push([args.varName.trim(), args.varValue]);
+  }
+  if (args.vars && typeof args.vars === 'object') {
+    for (const [k, v] of Object.entries(args.vars)) {
+      if (typeof v === 'number' || typeof v === 'string') {
+        varEntries.push([k.trim(), v]);
+      }
+    }
+  }
+  for (const [vName, rawVal] of varEntries) {
+    if (!SAFE_VAR_NAME_RE.test(vName)) continue;
+    const clamped = clampVarValue(rawVal, varMeta?.[vName]);
     if (typeof clamped.value === 'number') {
-      slots.push(`:var "${vName}" ${clamped.value}`);
+      parts.push(`:var ${quoteTupleStr(vName)} ${clamped.value}`);
     } else {
-      slots.push(`:var "${vName}" "${String(clamped.value).replace(/"/g, "'")}"`);
+      parts.push(`:var ${quoteTupleStr(vName)} ${quoteTupleStr(String(clamped.value))}`);
+    }
+    validSlotCount++;
+  }
+
+  if (typeof args.step === 'number' && Number.isFinite(args.step) && args.step >= 0) {
+    parts.push(`:step ${Math.floor(args.step)}`);
+    validSlotCount++;
+  }
+
+  if (args.reset === true) {
+    parts.push(':reset');
+    validSlotCount++;
+  }
+
+  if (typeof args.click === 'string' && args.click.trim()) {
+    const candidate = args.click.trim().startsWith('#') ? args.click.trim() : `#${args.click.trim()}`;
+    const sel = sanitizeTupleSelector(candidate, false);
+    if (sel) {
+      parts.push(`:click ${quoteTupleStr(sel)}`);
+      validSlotCount++;
+    } else {
+      rejectedSelectors.push(args.click);
     }
   }
-  let sayText: string | null = null;
+
+  if (typeof args.action === 'string' && args.action.trim()) {
+    const actName = args.action.trim().toLowerCase();
+    if (SAFE_ACTION_NAME_RE.test(actName) && ALLOWED_TUPLE_ACTIONS.has(actName)) {
+      let seg = `:action ${quoteTupleStr(actName)}`;
+      if (typeof args.actionTarget === 'string' && args.actionTarget.trim()) {
+        const cand = args.actionTarget.trim().startsWith('#') ? args.actionTarget.trim() : `#${args.actionTarget.trim()}`;
+        const sel = sanitizeTupleSelector(cand, false);
+        if (sel) seg += ` :target ${quoteTupleStr(sel)}`;
+        else rejectedSelectors.push(args.actionTarget);
+      }
+      if (typeof args.actionValue === 'number' && Number.isFinite(args.actionValue)) {
+        seg += ` :val ${args.actionValue}`;
+      } else if (typeof args.actionValue === 'string' && args.actionValue.trim()) {
+        seg += ` :val ${quoteTupleStr(args.actionValue.trim())}`;
+      }
+      if (typeof args.actionDelta === 'number' && Number.isFinite(args.actionDelta)) {
+        seg += ` :delta ${args.actionDelta}`;
+      }
+      parts.push(seg);
+      validSlotCount++;
+    } else {
+      rejectedActions.push(args.action);
+    }
+  }
+
   if (typeof args.say === 'string' && args.say.trim()) {
     sayText = args.say.trim().replace(/"/g, "'");
-    slots.push(`:say "${sayText}"`);
+    parts.push(`:say ${quoteTupleStr(sayText)}`);
+    validSlotCount++;
   }
 
   return {
-    tuple: slots.length > 0 ? `(:act ${slots.join(' ')})` : '(:act :say "Inspection ping")',
+    tuple: parts.length > 0 ? `(:act ${parts.join(' ')})` : '(:act :say "Inspection ping")',
     sayText,
     rejectedSelectors,
+    rejectedActions,
+    validSlotCount,
   };
 }
 
@@ -396,15 +556,15 @@ export function createPlayerWebMcpTools(transport: PlayerMcpTransport): WebMcpTo
   const astDispatchActionTool: WebMcpToolDescriptor = {
     name: 'ast_dispatch_action',
     description:
-      'Executes the 4-slot AST Vector Player action tuple (:seek, :highlight, :var, :say) with selector sanitization.',
+      'Executes a unified AST Vector Player (:act ...) choreography & skill action tuple (:seek, :highlight, :zoom, :orbit, :var, :step, :reset, :click, :action, :say) with selector sanitization and policy gating.',
     annotations: { readOnlyHint: false },
     inputSchema: {
       type: 'object',
-      description: 'Structured or raw 4-slot (:act ...) action dispatch arguments with SVG selector sanitization.',
+      description: 'Structured or raw (:act ...) action dispatch arguments with SVG selector sanitization and Host Gesture Policy gating.',
       properties: {
         tuple: {
           type: 'string',
-          description: 'Optional raw (:act ...) S-expression tuple.',
+          description: 'Optional raw (:act ...) S-expression tuple (supports repeatable :var/:highlight/:click and full choreography verbs).',
         },
         seek: {
           type: 'number',
@@ -417,6 +577,26 @@ export function createPlayerWebMcpTools(transport: PlayerMcpTransport): WebMcpTo
           pattern: '^#[a-zA-Z0-9_\\-:]+$',
           description: 'SVG element ID selector (e.g. #piston-head) to pulse on stage.',
         },
+        highlights: {
+          type: 'array',
+          items: { type: 'string', pattern: '^#[a-zA-Z0-9_\\-:]+$' },
+          description: 'Multiple SVG element ID selectors to spotlight simultaneously.',
+        },
+        zoom: {
+          type: 'string',
+          pattern: '^#[a-zA-Z0-9_\\-:]+$',
+          description: 'SVG element ID selector to smoothly frame/zoom with the camera.',
+        },
+        orbit: {
+          type: 'object',
+          description: '3D camera orbit angles in degrees.',
+          properties: {
+            theta: { type: 'number', description: 'Horizontal yaw angle in degrees.' },
+            phi: { type: 'number', description: 'Vertical pitch angle in degrees.' },
+          },
+          required: ['theta', 'phi'],
+          additionalProperties: false,
+        },
         varName: {
           type: 'string',
           pattern: '^[a-zA-Z0-9_]+$',
@@ -426,28 +606,57 @@ export function createPlayerWebMcpTools(transport: PlayerMcpTransport): WebMcpTo
           oneOf: [{ type: 'number' }, { type: 'string' }],
           description: 'Variable value for simultaneous :var mutation.',
         },
+        vars: {
+          type: 'object',
+          description: 'Multiple variable mutations applied together in one tuple (each clamped to declared [min, max]).',
+          additionalProperties: true,
+        },
+        step: {
+          type: 'number',
+          minimum: 0,
+          description: 'Keyframe/slide index to jump to.',
+        },
+        reset: {
+          type: 'boolean',
+          description: 'Reset camera viewBox back to default framing.',
+        },
+        click: {
+          type: 'string',
+          pattern: '^#[a-zA-Z0-9_\\-:]+$',
+          description: 'SVG element ID selector to invoke its declarative :clickable skill/gesture (subject to Host Gesture Policy).',
+        },
+        action: {
+          type: 'string',
+          pattern: '^[a-zA-Z0-9_\\-]+$',
+          description: 'Allowlisted declarative skill/playback action (e.g. step-slide, goto-slide, store-save, fx-cycle, map-cycle, toggle-play).',
+        },
         say: {
           type: 'string',
-          description: 'Short pedagogical utterance routed to BSL & audio narration.',
+          description: 'Short pedagogical utterance routed to captions, BSL & audio narration.',
         },
       },
       additionalProperties: false,
     },
     outputSchema: {
       type: 'object',
-      description: 'Execution report for a sanitized 4-slot (:act ...) AST player action tuple.',
+      description: 'Execution report for a sanitized (:act ...) AST player action tuple.',
       properties: {
         ok: { type: 'boolean', description: 'True when at least one valid action slot executed on the player.' },
         tuple: { type: 'string', description: 'Sanitized (:act ...) S-expression tuple dispatched to the engine.' },
         executedActions: {
           type: 'array',
           items: { type: 'string' },
-          description: 'List of executed action slot names (e.g. "seek", "highlight", "var", "say").',
+          description: 'List of executed action slot names (e.g. "seek", "highlight", "zoom", "var", "click", "action", "say").',
         },
         rejectedSelectors: {
           type: 'array',
           items: { type: 'string' },
           description: 'Any unsafe SVG selectors stripped by selector sanitization.',
+        },
+        rejectedActions: {
+          type: 'array',
+          items: { type: 'string' },
+          description: 'Any non-allowlisted declarative action names rejected by policy.',
         },
         latencyMs: { type: 'number', description: 'Round-trip execution latency in milliseconds.' },
         mcpPayloadBytes: { type: 'number', description: 'UTF-8 byte length of the compact JSON response payload.' },
@@ -459,8 +668,11 @@ export function createPlayerWebMcpTools(transport: PlayerMcpTransport): WebMcpTo
       const start = nowMs();
       const preState = await transport.readState(false);
       const built = buildSafeActionTuple(args || {}, preState?.varMeta);
-      if (built.rejectedSelectors.length > 0 && built.tuple === '(:act :say "Inspection ping")') {
+      if (built.validSlotCount === 0 && built.rejectedSelectors.length > 0) {
         throw new Error(`Unsafe SVG selector rejected: ${built.rejectedSelectors.join(', ')}`);
+      }
+      if (built.validSlotCount === 0 && built.rejectedActions.length > 0) {
+        throw new Error(`Disallowed tuple action rejected: ${built.rejectedActions.join(', ')}`);
       }
       const res = await transport.execActionTuple(built.tuple);
       if (built.sayText && transport.onSay) {
@@ -472,6 +684,7 @@ export function createPlayerWebMcpTools(transport: PlayerMcpTransport): WebMcpTo
         tuple: built.tuple,
         executedActions: res.executedActions,
         rejectedSelectors: built.rejectedSelectors,
+        rejectedActions: built.rejectedActions,
         latencyMs,
       };
       return {

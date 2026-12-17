@@ -214,6 +214,7 @@ export interface PlayerBridgeAdapter {
   openTutor?: (prompt?: string) => void;
   getActivePreset?: () => string;
   setGesturePolicy?: (policy: HostGesturePolicy) => void;
+  execActionTuple?: (tuple: string) => void | Promise<{ ok: boolean; executedActions?: string[] }>;
 }
 
 const VALID_ROUTES = [
@@ -381,9 +382,17 @@ export function validateSiteDirective(raw: unknown): DirectiveValidationResult {
       ) {
         return { ok: false, reason: 'Tuple numeric arguments must be finite and within safe bounds' };
       }
+      let safeName: string | undefined;
+      if (typeof d.name === 'string' && d.name.trim()) {
+        const trimmedName = d.name.trim();
+        if (!SAFE_VAR_NAME_MATCHER(trimmedName)) {
+          return { ok: false, reason: 'Invalid variable name for dispatch_tuple' };
+        }
+        safeName = trimmedName;
+      }
       return {
         ok: true,
-        directive: { action: 'dispatch_tuple', slotId, op, arg1, arg2, surfaceId },
+        directive: { action: 'dispatch_tuple', slotId, op, arg1, arg2, name: safeName, surfaceId },
       };
     }
 
@@ -685,6 +694,14 @@ export function bindEmbeddedPlayerAdapter(options: {
         } catch (_) {}
       }
     },
+    execActionTuple: (tuple: string) => {
+      const win = options.getIframe()?.contentWindow;
+      if (win) {
+        try {
+          win.postMessage({ type: 'EXEC_ACTION_TUPLE', tuple }, origin);
+        } catch (_) {}
+      }
+    },
   };
 
   boundPlayerBridge = adapter;
@@ -938,21 +955,61 @@ export async function executeSiteDirective(
     }
 
     case 'dispatch_tuple': {
-      const targetBios = getActiveBiosFromBoundary(validDir.surfaceId);
-      if (!targetBios) {
-        ok = false;
-        detail.reason = 'No active Everyman WASM Kernel mounted on Shared Render Boundary';
-        break;
-      }
       const slotId = validDir.slotId ?? 0;
       const op = validDir.op ?? 6;
       const arg1 = validDir.arg1 ?? 0;
       const arg2 = validDir.arg2 ?? 0;
-      const rc = targetBios.bios.dispatchTuple(slotId, op, arg1, arg2);
-      ok = rc >= 0;
-      detail.surfaceId = targetBios.surfaceId;
-      detail.returnCode = rc;
-      detail.stateHex = targetBios.bios.readStateHex();
+      const targetBios = getActiveBiosFromBoundary(validDir.surfaceId);
+      if (targetBios) {
+        const rc = targetBios.bios.dispatchTuple(slotId, op, arg1, arg2);
+        ok = rc >= 0;
+        detail.target = 'everyman-wasm-bios';
+        detail.surfaceId = targetBios.surfaceId;
+        detail.returnCode = rc;
+        detail.stateHex = targetBios.bios.readStateHex();
+        break;
+      }
+
+      if (boundPlayerBridge?.execActionTuple) {
+        let translatedTuple: string | null = null;
+        if (op === 1) {
+          translatedTuple = `(:act :step ${Math.max(0, Math.floor(slotId))})`;
+        } else if (op === 2 || op === 3) {
+          translatedTuple = '(:act :reset)';
+        } else if (op === 4 && validDir.name) {
+          translatedTuple = `(:act :var "${validDir.name}" ${arg1})`;
+        } else if (op === 5) {
+          translatedTuple = '(:act :action "reset" :reset)';
+        } else if (op === 6) {
+          translatedTuple = '(:act :action "toggle-play")';
+        } else if (op === 7) {
+          const clampedT = Math.max(0, Math.min(1, Number(arg1) || 0));
+          translatedTuple = `(:act :seek ${clampedT.toFixed(3)})`;
+        }
+
+        if (!translatedTuple) {
+          ok = false;
+          detail.reason =
+            op === 4
+              ? 'No WASM BIOS kernel mounted; provide variable "name" (or call set_var / ast_dispatch_action) to mutate a Lumina Player variable.'
+              : `Unsupported interrupt opcode (${op}) for Lumina Player bridge fallback.`;
+          break;
+        }
+
+        const bridgeRes = await boundPlayerBridge.execActionTuple(translatedTuple);
+        ok = bridgeRes && typeof bridgeRes === 'object' ? Boolean(bridgeRes.ok) : true;
+        detail.target = 'lumina-player-bridge';
+        detail.bridgedToPlayer = true;
+        detail.translatedTuple = translatedTuple;
+        detail.presetId = boundPlayerBridge.getActivePreset ? boundPlayerBridge.getActivePreset() || null : null;
+        if (bridgeRes && typeof bridgeRes === 'object' && Array.isArray(bridgeRes.executedActions)) {
+          detail.executedActions = bridgeRes.executedActions;
+        }
+        break;
+      }
+
+      ok = false;
+      detail.reason = 'No active Everyman WASM Kernel or Lumina Player mounted on Shared Render Boundary';
       break;
     }
 
@@ -1426,9 +1483,9 @@ export async function registerNanoSiteWebMcpTools(
     },
     {
       name: 'site_dispatch_wasm_tuple',
-      title: 'Dispatch 4-Slot Interrupt Tuple to 448 KiB WASM Kernel',
+      title: 'Dispatch 4-Slot Interrupt Tuple (WASM Kernel or Lumina Player Bridge)',
       description:
-        'Dispatches (slotId, op, arg1, arg2) directly into the 16-byte WASM Interrupt Mailbox (op 1=FOCUS, 2=DOCK, 3=OFFSTAGE, 4=SET_VAL, 5=RESET, 6=TOGGLE_PLAY, 7=SET_T).',
+        'Dispatches (slotId, op, arg1, arg2) into the 16-byte WASM Interrupt Mailbox when mounted (/studio), or translates op 1=FOCUS, 2=DOCK, 3=OFFSTAGE, 4=SET_VAL (with name), 5=RESET, 6=TOGGLE_PLAY, 7=SET_T directly to the active Lumina Player (/player).',
       inputSchema: {
         type: 'object',
         properties: {
@@ -1448,6 +1505,10 @@ export async function registerNanoSiteWebMcpTools(
             type: 'number',
             description: 'Optional second finite numeric operand for the opcode (reserved/auxiliary parameter; defaults to 0).',
           },
+          name: {
+            type: 'string',
+            description: 'Optional variable identifier used with op 4 (SET_VAL) when bridging to the Lumina SVG Player without a mounted WASM BIOS kernel.',
+          },
           surfaceId: {
             type: 'string',
             description: 'Optional render surface ID hosting the target Everyman WASM kernel; defaults to the active mounted WASM surface when omitted.',
@@ -1458,9 +1519,9 @@ export async function registerNanoSiteWebMcpTools(
       outputSchema: {
         type: 'string',
         description:
-          'Pretty-printed JSON string containing { ok: boolean, action: "dispatch_tuple", detail: { surfaceId, returnCode, stateHex } | { reason }, manifest: NanoSiteManifest }.',
+          'Pretty-printed JSON string containing { ok: boolean, action: "dispatch_tuple", detail: { target, surfaceId, returnCode, stateHex } | { target, bridgedToPlayer, translatedTuple } | { reason }, manifest: NanoSiteManifest }.',
       },
-      execute: async (args: { slotId: number; op: number; arg1?: number; arg2?: number; surfaceId?: string }) =>
+      execute: async (args: { slotId: number; op: number; arg1?: number; arg2?: number; name?: string; surfaceId?: string }) =>
         JSON.stringify(
           await executeSiteDirective({
             action: 'dispatch_tuple',
@@ -1468,6 +1529,7 @@ export async function registerNanoSiteWebMcpTools(
             op: args.op,
             arg1: args.arg1,
             arg2: args.arg2,
+            name: args.name,
             surfaceId: args.surfaceId,
           }),
           null,

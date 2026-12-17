@@ -17,6 +17,11 @@ import {
   type NanoAvailabilityStatus,
   type NanoStateSnapshot,
 } from './nanoAvailability';
+import {
+  extractActTuples,
+  parseTupleBodySlots,
+  stripActTuplesFromText,
+} from './actionTupleCodec';
 
 export {
   CONSENT_STORAGE_KEY,
@@ -737,7 +742,9 @@ export type AiVisualAction =
   | { type: 'ROTATE_CAMERA'; theta?: number; phi?: number; deltaTheta?: number; deltaPhi?: number; durationMs?: number }
   | { type: 'NUDGE'; target: string; dxyz: [number, number, number]; durationMs?: number }
   | { type: 'PROBE_MOVE'; target: string; xyz: [number, number, number]; durationMs?: number }
-  | { type: 'CAST_RAY'; screenX?: number; screenY?: number };
+  | { type: 'CAST_RAY'; screenX?: number; screenY?: number }
+  | { type: 'CLICK_TARGET'; selector: string }
+  | { type: 'GESTURE_ACTION'; action: string; target?: string; value?: number | string; delta?: number };
 
 export interface AiVisualCommandPacket {
   type: 'AI_VISUAL_COMMAND';
@@ -766,9 +773,10 @@ function sanitizeSvgSelector(rawSelector: string): string | null {
 }
 
 /**
- * Parses Gemini Nano's concise Lisp-style S-Expression grammar:
- * (:act :seek <0.0-1.0> [:highlight "<svg-id>"] [:var "<name>" <val>] [:say "<text>"] [:zoom "<svg-id>"]
- *       [:orbit :theta <f> :phi <f>] [:nudge :target "<id>" :dxyz [<dx> <dy> <dz>]])
+ * Parses Gemini Nano's concise Lisp-style S-Expression grammar (Tuple v2, quote/paren-aware):
+ * (:act [:seek <0.0-1.0>] [:highlight "<svg-id>"]* [:var "<name>" <val>]* [:zoom "<svg-id>"]
+ *       [:orbit :theta <f> :phi <f>] [:nudge :target "<id>" :dxyz [<dx> <dy> <dz>]]
+ *       [:click "<svg-id>"] [:action "<skill-action>"] [:step <int>] [:reset] [:say "<text>"])
  */
 export function parseAiActionTuples(nanoOutput: string): {
   actions: AiVisualAction[];
@@ -779,109 +787,54 @@ export function parseAiActionTuples(nanoOutput: string): {
   let sayText = '';
   const sExprList: string[] = [];
 
-  // 1. Match all (:act ...) blocks
-  const actRegex = /\(:act\s+([^)]+)\)/gi;
-  let match: RegExpExecArray | null;
+  // 1. Quote- & parenthesis-aware extraction of every (:act ...) block
+  const blocks = extractActTuples(nanoOutput);
+  for (const block of blocks) {
+    sExprList.push(block.raw);
+    const parsed = parseTupleBodySlots(block.body, { allowClassSelector: true });
 
-  while ((match = actRegex.exec(nanoOutput)) !== null) {
-    const rawTuple = match[0];
-    const body = match[1];
-    sExprList.push(rawTuple);
-
-    // Parse :seek <float>
-    const seekMatch = body.match(/:seek\s+([0-9.]+)/i);
-    if (seekMatch) {
-      const p = Math.max(0.0, Math.min(1.0, parseFloat(seekMatch[1])));
-      if (!isNaN(p)) {
-        actions.push({ type: 'SEEK', targetProgress: p, durationMs: 800 });
-      }
+    if (parsed.seek !== null) {
+      actions.push({ type: 'SEEK', targetProgress: parsed.seek, durationMs: 800 });
     }
-
-    // Parse :highlight / :spotlight "<selector>"
-    const highlightMatch = body.match(/:(highlight|spotlight)\s+("([^"]+)"|'([^']+)'|([#a-zA-Z0-9_\-:]+))/i);
-    if (highlightMatch) {
-      const rawSel = highlightMatch[3] || highlightMatch[4] || highlightMatch[5];
-      const validSel = sanitizeSvgSelector(rawSel);
-      if (validSel) {
-        actions.push({ type: 'HIGHLIGHT', selector: validSel, pulseColor: '#38bdf8', durationMs: 4500 });
-      }
+    for (const sel of parsed.highlights) {
+      actions.push({ type: 'HIGHLIGHT', selector: sel, pulseColor: '#38bdf8', durationMs: 4500 });
     }
-
-    // Parse :zoom "<selector>"
-    const zoomMatch = body.match(/:zoom\s+("([^"]+)"|'([^']+)'|([#a-zA-Z0-9_\-:]+))/i);
-    if (zoomMatch) {
-      const rawSel = zoomMatch[2] || zoomMatch[3] || zoomMatch[4];
-      const validSel = sanitizeSvgSelector(rawSel);
-      if (validSel) {
-        actions.push({ type: 'ZOOM_ELEMENT', selector: validSel, durationMs: 700 });
-      }
+    for (const sel of parsed.zooms) {
+      actions.push({ type: 'ZOOM_ELEMENT', selector: sel, durationMs: 700 });
     }
-
-    // Parse :orbit / :rotate-camera :theta <val> :phi <val>
-    const orbitMatch = body.match(/:(?:orbit|rotate-camera|camera)\s+:theta\s+([0-9.-]+)\s+:phi\s+([0-9.-]+)/i);
-    if (orbitMatch) {
-      const theta = parseFloat(orbitMatch[1]);
-      const phi = parseFloat(orbitMatch[2]);
-      if (!isNaN(theta) && !isNaN(phi)) {
-        actions.push({ type: 'ROTATE_CAMERA', theta, phi, durationMs: 700 });
-      }
+    for (const orb of parsed.orbits) {
+      actions.push({ type: 'ROTATE_CAMERA', theta: orb.theta, phi: orb.phi, durationMs: 700 });
     }
-
-    // Parse :nudge :target "<selector>" :dxyz [<dx> <dy> <dz>]
-    const nudgeMatch = body.match(/:nudge\s+:target\s+("([^"]+)"|'([^']+)'|([#a-zA-Z0-9_\-:]+))\s+:dxyz\s+\[([0-9.-]+)\s+([0-9.-]+)\s+([0-9.-]+)\]/i);
-    if (nudgeMatch) {
-      const rawSel = nudgeMatch[2] || nudgeMatch[3] || nudgeMatch[4];
-      const validSel = sanitizeSvgSelector(rawSel);
-      const dx = parseFloat(nudgeMatch[5]);
-      const dy = parseFloat(nudgeMatch[6]);
-      const dz = parseFloat(nudgeMatch[7]);
-      if (validSel && !isNaN(dx) && !isNaN(dy) && !isNaN(dz)) {
-        actions.push({ type: 'NUDGE', target: validSel, dxyz: [dx, dy, dz], durationMs: 600 });
-      }
+    for (const nd of parsed.nudges) {
+      actions.push({ type: 'NUDGE', target: nd.target, dxyz: nd.dxyz, durationMs: 600 });
     }
-
-    // Parse :probe-move :target "<selector>" :xyz [<x> <y> <z>]
-    const probeMatch = body.match(/:probe-move\s+:target\s+("([^"]+)"|'([^']+)'|([#a-zA-Z0-9_\-:]+))\s+:xyz\s+\[([0-9.-]+)\s+([0-9.-]+)\s+([0-9.-]+)\]/i);
-    if (probeMatch) {
-      const rawSel = probeMatch[2] || probeMatch[3] || probeMatch[4];
-      const validSel = sanitizeSvgSelector(rawSel);
-      const x = parseFloat(probeMatch[5]);
-      const y = parseFloat(probeMatch[6]);
-      const z = parseFloat(probeMatch[7]);
-      if (validSel && !isNaN(x) && !isNaN(y) && !isNaN(z)) {
-        actions.push({ type: 'PROBE_MOVE', target: validSel, xyz: [x, y, z], durationMs: 600 });
-      }
+    for (const pr of parsed.probes) {
+      actions.push({ type: 'PROBE_MOVE', target: pr.target, xyz: pr.xyz, durationMs: 600 });
     }
-
-    // Parse :var "<name>" <val>
-    const varMatch = body.match(/:var\s+("?([a-zA-Z0-9_]+)"?)\s+([0-9.-]+|"[^"]+"|'[^']+')/i);
-    if (varMatch) {
-      const varName = varMatch[2];
-      const rawVal = varMatch[3].replace(/^['"]|['"]$/g, '');
-      const numVal = parseFloat(rawVal);
-      const finalVal = isNaN(numVal) ? rawVal : numVal;
-      actions.push({ type: 'SET_VARIABLE', variable: varName, value: finalVal });
+    for (const v of parsed.vars) {
+      actions.push({ type: 'SET_VARIABLE', variable: v.name, value: v.value });
     }
-
-    // Parse :step <int>
-    const stepMatch = body.match(/:step\s+([0-9]+)/i);
-    if (stepMatch) {
-      actions.push({ type: 'STEP', stepIndex: parseInt(stepMatch[1], 10) });
+    for (const stepIndex of parsed.steps) {
+      actions.push({ type: 'STEP', stepIndex });
     }
-
-    // Parse :reset
-    if (/:reset/i.test(body)) {
+    if (parsed.reset) {
       actions.push({ type: 'RESET_VIEW' });
     }
-
-    // Parse :say / :narrate "<text>"
-    const sayMatch = body.match(/:(say|narrate)\s+("([^"]*)"|'([^']*)')/i);
-    if (sayMatch) {
-      const text = (sayMatch[3] !== undefined ? sayMatch[3] : sayMatch[4] || '').trim();
-      if (text) {
-        if (!sayText) sayText = text;
-        actions.push({ type: 'NARRATE', text });
-      }
+    for (const sel of parsed.clicks) {
+      actions.push({ type: 'CLICK_TARGET', selector: sel });
+    }
+    for (const act of parsed.gestureActions) {
+      actions.push({
+        type: 'GESTURE_ACTION',
+        action: act.action,
+        target: act.target,
+        value: act.value,
+        delta: act.delta,
+      });
+    }
+    for (const text of parsed.says) {
+      if (!sayText) sayText = text;
+      actions.push({ type: 'NARRATE', text });
     }
   }
 
@@ -911,7 +864,10 @@ export function parseAiActionTuples(nanoOutput: string): {
 
   // 3. If no :say was found inside (:act ...), extract spoken explanation from text outside the S-Expr
   if (!sayText) {
-    const textWithoutSExpr = nanoOutput.replace(/\(:[a-z\-]+\s+[^)]+\)/gi, '').replace(/```[a-z]*|```/gi, '').trim();
+    const textWithoutSExpr = stripActTuplesFromText(nanoOutput)
+      .replace(/\(:[a-z\-]+\s+[^)]+\)/gi, '')
+      .replace(/```[a-z]*|```/gi, '')
+      .trim();
     sayText = textWithoutSExpr || 'Let us observe the visual demonstration on the simulation stage.';
     if (actions.length > 0) {
       actions.push({ type: 'NARRATE', text: sayText });
@@ -955,7 +911,7 @@ export function parseAiActionTuples(nanoOutput: string): {
  * to single-level (:act ...) S-expression action tuples (Kenji / W3C Prompt API test case).
  */
 export const NANO_ACT_TUPLE_REGEX =
-  /^\s*\(:act(\s+:(seek\s+[0-1](\.\d+)?|highlight\s+"#[a-zA-Z0-9_\-:]+"|zoom\s+"#[a-zA-Z0-9_\-:]+"|orbit\s+:theta\s+-?\d+(\.\d+)?\s+:phi\s+-?\d+(\.\d+)?|nudge\s+:target\s+"#[a-zA-Z0-9_\-:]+"\s+:dxyz\s+\[-?\d+(\.\d+)?\s+-?\d+(\.\d+)?\s+-?\d+(\.\d+)?\]|probe-move\s+:target\s+"#[a-zA-Z0-9_\-:]+"\s+:xyz\s+\[-?\d+(\.\d+)?\s+-?\d+(\.\d+)?\s+-?\d+(\.\d+)?\]|var\s+"[a-zA-Z0-9_]+"\s+(-?\d+(\.\d+)?|"[^"]*")|step\s+\d+|reset|say\s+"[^"]*"))+\)\s*$/;
+  /^\s*\(:act(\s+:(seek\s+[0-1](\.\d+)?|highlight\s+"#[a-zA-Z0-9_\-:]+"|zoom\s+"#[a-zA-Z0-9_\-:]+"|orbit\s+:theta\s+-?\d+(\.\d+)?\s+:phi\s+-?\d+(\.\d+)?|nudge\s+:target\s+"#[a-zA-Z0-9_\-:]+"\s+:dxyz\s+\[-?\d+(\.\d+)?\s+-?\d+(\.\d+)?\s+-?\d+(\.\d+)?\]|probe-move\s+:target\s+"#[a-zA-Z0-9_\-:]+"\s+:xyz\s+\[-?\d+(\.\d+)?\s+-?\d+(\.\d+)?\s+-?\d+(\.\d+)?\]|var\s+"[a-zA-Z0-9_]+"\s+(-?\d+(\.\d+)?|"[^"]*")|click\s+"#[a-zA-Z0-9_\-:]+"|action\s+"[a-zA-Z0-9_\-]+"|step\s+\d+|reset|say\s+"[^"]*"))+\)\s*$/;
 
 export interface AiCoPilotPromptOptions {
   targetScene?: string;
