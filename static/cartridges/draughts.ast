@@ -1,0 +1,568 @@
+;; Pure-SVG English Draughts — Adapted from Lumina's AST + Sandboxed Mini-JS VM pattern
+
+(:scene
+  :id "draughts"
+  :title "Draughts — Strategy & Mandatory Jumps"
+  :stage "MATHEMATICS & STRATEGY"
+  :type "Sim"
+  :duration 60.0
+
+  (:controls
+    (:arrow-step :off)
+    (:num-jump :off)
+    (:space-play :off)
+    (:param-hud :off))
+
+  (:vars
+    ;; turn: 1 = Ivory (Player), -1 = Ebony (AI)
+    (:var :name "turn" :val 1 :min -1 :max 1)
+    ;; lockedFrom: >= 0 when mid-multi-jump with a single piece
+    (:var :name "locked_from" :val -1 :min -1 :max 63)
+    (:var :name "w_rem" :val 12 :min 0 :max 12)
+    (:var :name "b_rem" :val 12 :min 0 :max 12)
+    (:var :name "w_kings" :val 0 :min 0 :max 12)
+    (:var :name "b_kings" :val 0 :min 0 :max 12)
+    (:var :name "w_wins" :val 0 :min 0 :max 99)
+    (:var :name "b_wins" :val 0 :min 0 :max 99)
+    (:var :name "can_undo" :val 0 :min 0 :max 1)
+    (:var :name "winner" :val 0 :min -1 :max 1)
+    (:var :name "win_headline" :val "")
+    (:var :name "win_subtext" :val "")
+    (:var :name "status_msg" :val "Ivory to move — click a highlighted piece, then a target square.")
+    (:var :name "turn_txt" :val "YOUR TURN")
+    (:var :name "rem_txt" :val "12 vs 12")
+
+    ;; 24 piece transforms (0..11 Ivory, 12..23 Ebony) & king flags
+    (:for i (0 23)
+      (:var :name "c{{i}}_x" :val -100 :min -200 :max 900)
+      (:var :name "c{{i}}_y" :val -100 :min -200 :max 600)
+      (:var :name "c{{i}}_king" :val 0 :min 0 :max 1))
+
+    ;; 64 square highlights: 0=off, 1=movable/jumper, 2=selected, 3=legal target, 4=hint
+    (:for s (0 63)
+      (:var :name "hl_{{s}}" :val 0 :min 0 :max 4)))
+
+  (:bindings
+    (:target "#status-msg" :text "status_msg")
+    (:target "#turn-label" :text "turn_txt")
+    (:target "#moves-left-txt" :text "rem_txt")
+    (:target "#w-rem-text" :expr "(str 'Ivory: ' w_rem)" :attr "textContent")
+    (:target "#b-rem-text" :expr "(str 'Ebony: ' b_rem)" :attr "textContent")
+    (:target "#b-cap-text" :expr "(str (- 12 b_rem))" :attr "textContent")
+    (:target "#w-cap-text" :expr "(str (- 12 w_rem))" :attr "textContent")
+    (:target "#w-kings-text" :expr "(str 'Ivory Kings: ' w_kings)" :attr "textContent")
+    (:target "#b-kings-text" :expr "(str 'Ebony Kings: ' b_kings)" :attr "textContent")
+    (:target "#turn-dot" :attr "fill" :expr "(if (= turn 1) '#f5ecd6' '#1e293b')")
+    (:target "#turn-dot" :attr "stroke" :expr "(if (= turn 1) '#92400e' '#94a3b8')")
+    (:target "#turn-badge" :attr "stroke" :expr "(if (= winner 1) '#4ade80' (if (= winner -1) '#f43f5e' (if (= turn 1) '#facc15' '#38bdf8')))")
+    (:target "#match-score-txt" :expr "(str w_wins ' – ' b_wins)" :attr "textContent")
+    (:target "#match-score-bg" :attr "stroke" :expr "(if (or (> w_wins 0) (> b_wins 0)) '#eab308' '#475569')")
+    (:target "#btn-undo-bg" :attr "opacity" :expr "(if (= can_undo 1) 1 0.38)")
+
+    (:target "#win-overlay" :attr "display" :expr "(if (= winner 0) 'none' 'inline')")
+    (:target "#win-card-bg" :attr "stroke" :expr "(if (= winner 1) '#4ade80' '#f43f5e')")
+    (:target "#win-headline" :text "win_headline")
+    (:target "#win-subtext" :text "win_subtext")
+    (:target "#win-match-txt" :expr "(str 'MATCH SCORE   ' w_wins '  –  ' b_wins)" :attr "textContent")
+
+    (:for i (0 23)
+      (:target "#chk-{{i}}" :attr "transform" :expr "(str 'translate(' c{{i}}_x ',' c{{i}}_y ')')")
+      (:target "#chk-{{i}}-king" :attr "display" :expr "(if (= c{{i}}_king 1) 'inline' 'none')"))
+
+    (:for s (0 63)
+      (:target "#hl-{{s}}" :attr "display" :expr "(if (> hl_{{s}} 0) 'inline' 'none')")
+      (:target "#hl-{{s}}" :attr "stroke" :expr "(if (= hl_{{s}} 2) '#facc15' (if (= hl_{{s}} 3) '#38bdf8' (if (= hl_{{s}} 4) '#fb923c' '#4ade80')))")
+      (:target "#hl-{{s}}" :attr "fill" :expr "(if (= hl_{{s}} 2) 'rgba(250,204,21,0.18)' (if (= hl_{{s}} 3) 'rgba(56,189,248,0.24)' (if (= hl_{{s}} 4) 'rgba(251,146,60,0.24)' 'rgba(74,222,128,0.10)')))")))
+
+  (:gestures
+    (:clickable :target ".dg-sq" :action "call" :fn "onSquareClick" :from-attr "data-sq")
+    (:clickable :target "#btn-undo" :action "call" :fn "onUndo")
+    (:clickable :target "#btn-hint" :action "call" :fn "onHint")
+    (:clickable :target "#btn-new" :action "call" :fn "onNewGame")
+    (:clickable :target "#btn-reset-score" :action "call" :fn "onResetScore")
+    (:clickable :target "#btn-rematch" :action "call" :fn "onNewGame")
+    (:clickable :target "#btn-reset-score-win" :action "call" :fn "onResetScore")
+    (:key :code "KeyU" :action "call" :fn "onUndo")
+    (:key :code "KeyH" :action "call" :fn "onHint")
+    (:key :code "KeyN" :action "call" :fn "onNewGame")
+    (:key :code "Escape" :action "call" :fn "onClearSel"))
+
+  (:script :id "draughts-rules" :max-steps 80000 "
+    // Board encoding on 0..63 (row = Math.floor(sq/8), col = sq % 8):
+    //  0 = empty, 1 = Ivory man, 2 = Ivory king, -1 = Ebony man, -2 = Ebony king
+    let board = [];
+    let turn = 1;
+    let lockedFrom = -1;
+    let selectedSq = -1;
+    let hintFrom = -1;
+    let hintTo = -1;
+    let winner = 0;
+    let aiTimer = 0;
+
+    function isDark(sq) {
+      let r = Math.floor(sq / 8);
+      let c = sq % 8;
+      return ((r + c) % 2) === 1;
+    }
+
+    function ownerOf(val) {
+      if (val > 0) return 1;
+      if (val < 0) return -1;
+      return 0;
+    }
+
+    function isKingVal(val) {
+      return val === 2 || val === -2;
+    }
+
+    function getStepDirs(player, val) {
+     if (isKingVal(val)) return [-1, 1];
+     return player === 1 ? [-1] : [1];
+    }
+
+
+    function getMovesForPieceOn(b, player, sq) {
+      let val = b[sq];
+      if (ownerOf(val) !== player) return { jumps: [], steps: [] };
+      let r = Math.floor(sq / 8);
+      let c = sq % 8;
+      let dirs = getStepDirs(player, val);
+      let dcs = [-1, 1];
+      let jumps = [];
+      let steps = [];
+
+      for (let di = 0; di < dirs.length; di++) {
+        let dr = dirs[di];
+        for (let ci = 0; ci < dcs.length; ci++) {
+          let dc = dcs[ci];
+          let mr = r + dr;
+          let mc = c + dc;
+          let jr = r + dr * 2;
+          let jc = c + dc * 2;
+          if (mr >= 0 && mr < 8 && mc >= 0 && mc < 8) {
+            let midSq = mr * 8 + mc;
+            if (b[midSq] === 0) {
+              steps.push({ from: sq, to: midSq, cap: -1 });
+            } else if (ownerOf(b[midSq]) === -player && jr >= 0 && jr < 8 && jc >= 0 && jc < 8) {
+              let landSq = jr * 8 + jc;
+              if (b[landSq] === 0) {
+                jumps.push({ from: sq, to: landSq, cap: midSq });
+              }
+            }
+          }
+        }
+      }
+      return { jumps: jumps, steps: steps };
+    }
+
+    function getLegalMovesOn(b, player, onlyFromSq) {
+      if (onlyFromSq >= 0) {
+        return getMovesForPieceOn(b, player, onlyFromSq).jumps;
+      }
+      let allJumps = [];
+      let allSteps = [];
+      for (let sq = 0; sq < 64; sq++) {
+        if (ownerOf(b[sq]) !== player) continue;
+        let m = getMovesForPieceOn(b, player, sq);
+        for (let i = 0; i < m.jumps.length; i++) allJumps.push(m.jumps[i]);
+        for (let i = 0; i < m.steps.length; i++) allSteps.push(m.steps[i]);
+      }
+      return allJumps.length > 0 ? allJumps : allSteps;
+    }
+
+    function getLegalMoves(player, onlyFromSq) {
+      return getLegalMovesOn(board, player, onlyFromSq);
+    }
+
+    function simulateStepOn(b, player, move) {
+      let val = b[move.from];
+      let wasMan = !isKingVal(val);
+      b[move.from] = 0;
+      if (move.cap >= 0) {
+        b[move.cap] = 0;
+      }
+      let destRow = Math.floor(move.to / 8);
+      let promoted = false;
+      if (player === 1 && destRow === 0 && wasMan) {
+        val = 2;
+        promoted = true;
+      } else if (player === -1 && destRow === 7 && wasMan) {
+        val = -2;
+        promoted = true;
+      }
+      b[move.to] = val;
+
+      // English Draughts: Promotion ends the turn immediately
+      if (move.cap >= 0 && !promoted) {
+        let followJumps = getMovesForPieceOn(b, player, move.to).jumps;
+        if (followJumps.length > 0) return true;
+      }
+      return false;
+    }
+
+    function applyDraughtsMove(player, move) {
+      let continued = simulateStepOn(board, player, move);
+      if (continued) {
+        lockedFrom = move.to;
+        selectedSq = move.to;
+        return true;
+      }
+      lockedFrom = -1;
+      selectedSq = -1;
+      return false;
+    }
+
+    function countPiecesAndKings() {
+      let wCount = 0;
+      let bCount = 0;
+      let wK = 0;
+      let bK = 0;
+      for (let sq = 0; sq < 64; sq++) {
+        let v = board[sq];
+        if (v > 0) { wCount++; if (v === 2) wK++; }
+        else if (v < 0) { bCount++; if (v === -2) bK++; }
+      }
+      return { wCount: wCount, bCount: bCount, wK: wK, bK: bK };
+    }
+
+    function checkWinCondition(nextPlayer) {
+      let stats = countPiecesAndKings();
+      if (nextPlayer === -1 && (stats.bCount === 0 || getLegalMoves(-1, -1).length === 0)) {
+        winner = 1;
+        stepVar('w_wins', 1);
+        setVar('win_headline', 'IVORY WINS!');
+        setVar('win_subtext', stats.bCount === 0
+          ? 'All Ebony pieces captured!'
+          : 'Ebony has no legal moves remaining.');
+        setVar('status_msg', 'Victory for Ivory! Click PLAY NEXT GAME.');
+        playTone('523.25,659.25,783.99');
+        return true;
+      }
+      if (nextPlayer === 1 && (stats.wCount === 0 || getLegalMoves(1, -1).length === 0)) {
+        winner = -1;
+        stepVar('b_wins', 1);
+        setVar('win_headline', 'EBONY (AI) WINS!');
+        setVar('win_subtext', stats.wCount === 0
+          ? 'All Ivory pieces captured!'
+          : 'Ivory has no legal moves remaining.');
+        setVar('status_msg', 'Ebony (AI) wins the game. Click PLAY NEXT GAME.');
+        playTone('392,349.23,261.63');
+        return true;
+      }
+      return false;
+    }
+
+    function evaluateBoard(b, perspective) {
+      let score = 0;
+      for (let sq = 0; sq < 64; sq++) {
+        let v = b[sq];
+        if (v === 0) continue;
+        let r = Math.floor(sq / 8);
+        let c = sq % 8;
+        let centerBonus = (3.5 - Math.abs(c - 3.5)) * 0.4;
+        if (v === 1) {
+          score += 100 + (7 - r) * 3 + centerBonus;
+        } else if (v === 2) {
+          let rowCenter = (3.5 - Math.abs(r - 3.5)) * 1.2;
+          score += 165 + centerBonus + rowCenter;
+        } else if (v === -1) {
+          score -= 100 + r * 3 + centerBonus;
+        } else if (v === -2) {
+          let rowCenter = (3.5 - Math.abs(r - 3.5)) * 1.2;
+          score -= 165 + centerBonus + rowCenter;
+        }
+      }
+      return score * perspective;
+    }
+
+    function minimax(b, depth, alpha, beta, sideToMove, lockedSq, rootPlayer) {
+      let moves = getLegalMovesOn(b, sideToMove, lockedSq);
+      if (moves.length === 0) {
+        return sideToMove === rootPlayer ? -9999 - depth : 9999 + depth;
+      }
+      if (depth <= 0 && lockedSq < 0) {
+        return evaluateBoard(b, rootPlayer);
+      }
+
+      let isMax = (sideToMove === rootPlayer);
+      let bestVal = isMax ? -99999 : 99999;
+
+      for (let i = 0; i < moves.length; i++) {
+        let nextB = b.slice();
+        let cont = simulateStepOn(nextB, sideToMove, moves[i]);
+        let val;
+        if (cont) {
+          val = minimax(nextB, depth, alpha, beta, sideToMove, moves[i].to, rootPlayer);
+        } else {
+          val = minimax(nextB, depth - 1, alpha, beta, -sideToMove, -1, rootPlayer);
+        }
+
+        if (isMax) {
+          if (val > bestVal) bestVal = val;
+          if (bestVal > alpha) alpha = bestVal;
+        } else {
+          if (val < bestVal) bestVal = val;
+          if (bestVal < beta) beta = bestVal;
+        }
+        if (beta <= alpha) break;
+      }
+      return bestVal;
+    }
+
+   function chooseBestMove(player, onlyFromSq) {
+  let legal = getLegalMoves(player, onlyFromSq);
+  if (legal.length === 0) return null;
+  if (legal.length === 1) return legal[0];
+
+  let best = legal[0];
+  let bestScore = -999999;
+
+  for (let i = 0; i < legal.length; i++) {
+    let move = legal[i];
+    let nextB = board.slice();
+    let beforeVal = nextB[move.from];
+    let cont = simulateStepOn(nextB, player, move);
+    let afterVal = nextB[move.to];
+    let score = evaluateBoard(nextB, player);
+
+    if (move.cap >= 0) score += 45;
+    if (Math.abs(afterVal) === 2 && Math.abs(beforeVal) === 1) score += 35;
+    if (cont) score += 25;
+
+    if (score > bestScore) {
+      bestScore = score;
+      best = move;
+    }
+  }
+
+  return best;
+}
+
+
+    function syncView() {
+      let stats = countPiecesAndKings();
+      setVar('turn', turn);
+      setVar('locked_from', lockedFrom);
+      setVar('w_rem', stats.wCount);
+      setVar('b_rem', stats.bCount);
+      setVar('w_kings', stats.wK);
+      setVar('b_kings', stats.bK);
+      setVar('winner', winner);
+      setVar('turn_txt', winner !== 0 ? (winner === 1 ? 'IVORY WINS' : 'EBONY WINS') : (turn === 1 ? 'YOUR TURN' : 'EBONY TURN'));
+      setVar('rem_txt', stats.wCount + ' vs ' + stats.bCount);
+      setVar('can_undo', (turn === 1 && lockedFrom < 0 && winner === 0 && getUndoDepth() > 0) ? 1 : 0);
+
+      let wi = 0;
+      let bi = 12;
+      for (let sq = 0; sq < 64; sq++) {
+        let v = board[sq];
+        let r = Math.floor(sq / 8);
+        let c = sq % 8;
+        let cx = 180 + c * 45 + 22.5;
+        let cy = 66 + r * 45 + 22.5;
+        if (v > 0 && wi < 12) {
+          setVar('c' + wi + '_x', cx);
+          setVar('c' + wi + '_y', cy);
+          setVar('c' + wi + '_king', v === 2 ? 1 : 0);
+          wi++;
+        } else if (v < 0 && bi < 24) {
+          setVar('c' + bi + '_x', cx);
+          setVar('c' + bi + '_y', cy);
+          setVar('c' + bi + '_king', v === -2 ? 1 : 0);
+          bi++;
+        }
+      }
+      while (wi < 12) {
+        setVar('c' + wi + '_x', -100);
+        setVar('c' + wi + '_y', -100);
+        setVar('c' + wi + '_king', 0);
+        wi++;
+      }
+      while (bi < 24) {
+        setVar('c' + bi + '_x', -100);
+        setVar('c' + bi + '_y', -100);
+        setVar('c' + bi + '_king', 0);
+        bi++;
+      }
+
+      for (let s = 0; s < 64; s++) setVar('hl_' + s, 0);
+      if (turn === 1 && winner === 0) {
+        let legal = getLegalMoves(1, lockedFrom);
+        for (let i = 0; i < legal.length; i++) {
+          setVar('hl_' + legal[i].from, 1);
+        }
+        if (hintFrom >= 0) setVar('hl_' + hintFrom, 4);
+        if (hintTo >= 0) setVar('hl_' + hintTo, 4);
+        if (selectedSq >= 0) {
+          setVar('hl_' + selectedSq, 2);
+          for (let i = 0; i < legal.length; i++) {
+            if (legal[i].from === selectedSq) {
+              setVar('hl_' + legal[i].to, 3);
+            }
+          }
+        }
+      }
+    }
+
+    function initBoard() {
+      board = [];
+      for (let i = 0; i < 64; i++) board.push(0);
+for (let sq = 0; sq < 64; sq++) {
+if (!isDark(sq)) continue;
+let r = Math.floor(sq / 8);
+if (r <= 2) board[sq] = -1;
+else if (r >= 5) board[sq] = 1;
+}
+turn = 1;
+lockedFrom = -1;
+selectedSq = -1;
+hintFrom = -1;
+hintTo = -1;
+winner = 0;
+aiTimer = 0;
+clearSnapshots();
+setVar('status_msg', 'Ivory to move — click a highlighted piece, then a target square.');
+syncView();
+}
+function onInit() { initBoard(); }
+function onReset() { initBoard(); }
+function onNewGame() { playTone('440,554.37'); initBoard(); }
+function onResetScore() {
+setVar('w_wins', 0);
+setVar('b_wins', 0);
+playTone('392,440,523.25');
+initBoard();
+}
+function onClearSel() {
+if (turn === 1 && lockedFrom < 0) {
+selectedSq = -1;
+hintFrom = -1;
+hintTo = -1;
+syncView();
+}
+}
+function onUndo() {
+if (turn !== 1 || lockedFrom >= 0 || winner !== 0) return false;
+let snap = undoSnapshot();
+if (!snap) return false;
+for (let i = 0; i < 64; i++) board[i] = snap.board[i] || 0;
+selectedSq = -1;
+hintFrom = -1;
+hintTo = -1;
+playTone('349.23,293.66');
+setVar('status_msg', 'Move undone.');
+syncView();
+return true;
+}
+function onSquareClick(sqRaw) {
+if (turn !== 1 || winner !== 0) return;
+let sq = parseInt(sqRaw, 10);
+if (isNaN(sq) || sq < 0 || sq > 63) return;
+let legal = getLegalMoves(1, lockedFrom);
+if (selectedSq >= 0) {
+let chosen = null;
+for (let i = 0; i < legal.length; i++) {
+if (legal[i].from === selectedSq && legal[i].to === sq) {
+chosen = legal[i];
+break;
+}
+}
+if (chosen) {
+if (lockedFrom < 0) {
+saveSnapshot({ board: board.slice() });
+}
+hintFrom = -1;
+hintTo = -1;
+let continued = applyDraughtsMove(1, chosen);
+playTone(chosen.cap >= 0 ? '659.25,880' : '523.25');
+if (continued) {
+setVar('status_msg', 'Multi-jump! Continue jumping from square ' + lockedFrom + '.');
+syncView();
+return;
+}
+if (checkWinCondition(-1)) {
+syncView();
+return;
+}
+turn = -1;
+aiTimer = 0.55;
+setVar('status_msg', chosen.cap >= 0 ? 'Captured piece! Ebony (AI) thinking...' : 'Ivory moved — Ebony (AI) thinking...');
+syncView();
+return;
+}
+}
+if (lockedFrom < 0) {
+let canSelect = false;
+for (let i = 0; i < legal.length; i++) {
+if (legal[i].from === sq) { canSelect = true; break; }
+}
+if (canSelect) {
+selectedSq = (selectedSq === sq) ? -1 : sq;
+hintFrom = -1;
+hintTo = -1;
+playTone('440');
+setVar('status_msg', selectedSq >= 0
+? 'Selected square ' + selectedSq + ' — click a cyan target square.'
+: 'Selection cleared.');
+syncView();
+}
+}
+}
+function onHint() {
+if (turn !== 1 || winner !== 0) return;
+let best = chooseBestMove(1, lockedFrom);
+if (!best) return;
+selectedSq = best.from;
+hintFrom = best.from;
+hintTo = best.to;
+setVar('status_msg', 'Hint: Move ' + best.from + ' -> ' + best.to + (best.cap >= 0 ? ' (captures ' + best.cap + ')' : ''));
+playTone('587.33,783.99');
+syncView();
+}
+function onAiStep() {
+if (turn !== -1 || winner !== 0) return false;
+let best = chooseBestMove(-1, lockedFrom);
+if (!best) {
+checkWinCondition(-1);
+syncView();
+return true;
+}
+let continued = applyDraughtsMove(-1, best);
+playTone(best.cap >= 0 ? '261.63,196' : '311.13');
+if (continued) {
+aiTimer = 0.45;
+setVar('status_msg', 'Ebony continues multi-jump from ' + lockedFrom + '...');
+syncView();
+return true;
+}
+if (checkWinCondition(1)) {
+syncView();
+return true;
+}
+turn = 1;
+setVar('status_msg', 'Ebony moved ' + best.from + ' -> ' + best.to + (best.cap >= 0 ? ' (captured!)' : '') + ' — Your turn!');
+syncView();
+return true;
+}
+function onTick(dt) {
+if (turn === -1 && winner === 0) {
+aiTimer -= dt;
+if (aiTimer <= 0) {
+onAiStep();
+aiTimer = 0.55;
+}
+}
+}
+function setTestBoard(gridArr, opts) {
+for (let i = 0; i < 64; i++) board[i] = gridArr[i] || 0;
+let o = opts || {};
+turn = o.turn === -1 ? -1 : 1;
+lockedFrom = typeof o.lockedFrom === 'number' ? o.lockedFrom : -1;
+selectedSq = -1;
+winner = 0;
+aiTimer = 0.5;
+clearSnapshots();
+syncView();
+return true;
+}
+")
