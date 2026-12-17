@@ -354,11 +354,42 @@ html[data-reading-tint="rose"]:not([data-high-contrast="true"]) #stj-reading-tin
   opacity: 0.45;
 }
 
-/* Compact Interpreter Dock WCAG 2.2 AA 24x24px Minimum Target Size Override */
+/* Compact Interpreter Dock WCAG 2.2 AA 24x24px Minimum & Coarse-Pointer Touch Ergonomics */
+.bsl-interpreter-dock {
+  max-width: calc(100vw - 16px);
+}
+
 .bsl-interpreter-dock button,
 .bsl-interpreter-dock select,
 .bsl-interpreter-dock input {
   min-height: 24px;
+  touch-action: manipulation;
+}
+
+@media (pointer: coarse) {
+  .bsl-interpreter-dock #bsl-header-bar {
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .bsl-interpreter-dock #bsl-header-bar::-webkit-scrollbar {
+    display: none;
+  }
+  .bsl-interpreter-dock #bsl-header-bar button {
+    min-width: 28px !important;
+    min-height: 30px !important;
+  }
+  .bsl-interpreter-dock .bsl-touch-chip {
+    min-height: 30px !important;
+    padding: 0 8px !important;
+    font-size: 0.62rem !important;
+  }
+  .bsl-interpreter-dock #bsl-interactive-deck button,
+  .bsl-interpreter-dock #bsl-interactive-deck select,
+  .bsl-interpreter-dock #bsl-interactive-deck input {
+    min-height: 34px !important;
+    min-width: 30px !important;
+    font-size: 0.68rem !important;
+  }
 }
 
 

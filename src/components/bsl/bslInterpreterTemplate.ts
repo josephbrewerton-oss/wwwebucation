@@ -21,7 +21,7 @@ export function buildBslQuickPillsMarkup(grammarMode: BslGrammarMode): string {
   return words
     .map(
       (w) =>
-        `<button type="button" class="bsl-pill-btn" data-word="${w}" style="background:#1e293b; border:1px solid #334155; color:${pillColor}; font-size:0.6rem; padding:2px 5px; border-radius:3px; cursor:pointer; white-space:nowrap;">${w}</button>`
+        `<button type="button" class="bsl-pill-btn" data-word="${w}" style="background:#1e293b; border:1px solid #334155; color:${pillColor}; font-size:0.6rem; min-height:24px; padding:2px 7px; border-radius:4px; cursor:pointer; white-space:nowrap; touch-action:manipulation;">${w}</button>`
     )
     .join('');
 }
@@ -100,7 +100,7 @@ export function buildBslInterpreterShellHtml(voiceEnabled: boolean, grammarMode:
             
             <!-- SVG Avatar 60 FPS Viewport (100% unobstructed face & signing box) -->
             <div style="flex:1; min-height:0; width:100%; position:relative; overflow:hidden; background:radial-gradient(circle at 50% 42%, #0f172a 0%, #020617 100%);">
-              <svg id="bsl-avatar-svg" viewBox="0 -8 240 248" preserveAspectRatio="xMidYMid meet" style="width:100%; height:100%; display:block; shape-rendering:geometricPrecision;">
+              <svg id="bsl-avatar-svg" viewBox="0 -8 240 248" preserveAspectRatio="xMidYMid meet" style="width:100%; height:100%; display:block; shape-rendering:geometricPrecision; touch-action:none;">
                 <defs>
                   <linearGradient id="bsl-skin-base" x1="0%" y1="0%" x2="100%" y2="100%">
                     <stop offset="0%" stop-color="#fee2cd" />
@@ -226,11 +226,11 @@ export function buildBslInterpreterShellHtml(voiceEnabled: boolean, grammarMode:
                 <span id="bsl-hud-regional" style="display:none; flex-shrink:0; background:rgba(180,83,9,0.28); border:1px solid rgba(251,191,36,0.55); color:#fde68a; font-size:0.52rem; font-weight:800; padding:0px 4px; border-radius:3px; white-space:nowrap;" title="UK BSL varies across regions (e.g. London, Scotland, Manchester, Northern England). Check local sign preference with your Deaf tutor.">
                   UK Regional Variant
                 </span>
-                <div style="display:flex; align-items:center; gap:3px; flex-shrink:0;">
-                  <button type="button" id="bsl-btn-focus" style="pointer-events:auto; min-height:18px; background:#1e293b; border:1px solid #334155; color:#cbd5e1; border-radius:3px; font-size:0.53rem; font-weight:800; padding:0 4px; cursor:pointer; white-space:nowrap;" title="Cycle Avatar Focus Zoom (Full / Face NMF / Hands)" aria-label="Cycle avatar focus zoom">
+                <div style="display:flex; align-items:center; gap:4px; flex-shrink:0;">
+                  <button type="button" id="bsl-btn-focus" class="bsl-touch-chip" style="pointer-events:auto; min-height:24px; background:#1e293b; border:1px solid #334155; color:#cbd5e1; border-radius:4px; font-size:0.55rem; font-weight:800; padding:0 6px; cursor:pointer; white-space:nowrap; touch-action:manipulation;" title="Cycle Avatar Focus Zoom (Full / Face NMF / Hands)" aria-label="Cycle avatar focus zoom">
                     🔍 Full
                   </button>
-                  <button type="button" id="bsl-btn-contrast" style="pointer-events:auto; min-height:18px; background:#1e293b; border:1px solid #334155; color:#cbd5e1; border-radius:3px; font-size:0.53rem; font-weight:800; padding:0 4px; cursor:pointer; white-space:nowrap;" title="Cycle Optical Contrast Filter (Standard / High Contrast / Hand Glow / Colour-Blind Safe / Invert)" aria-label="Cycle optical contrast filter">
+                  <button type="button" id="bsl-btn-contrast" class="bsl-touch-chip" style="pointer-events:auto; min-height:24px; background:#1e293b; border:1px solid #334155; color:#cbd5e1; border-radius:4px; font-size:0.55rem; font-weight:800; padding:0 6px; cursor:pointer; white-space:nowrap; touch-action:manipulation;" title="Cycle Optical Contrast Filter (Standard / High Contrast / Hand Glow / Colour-Blind Safe / Invert)" aria-label="Cycle optical contrast filter">
                     ◐ Std
                   </button>
                 </div>
@@ -264,36 +264,36 @@ export function buildBslInterpreterShellHtml(voiceEnabled: boolean, grammarMode:
 
               <!-- Slow-Motion Sign Review Speed & Accessible 4-Corner Dock Presets -->
               <div style="display:flex; align-items:center; justify-content:space-between; gap:6px; flex-wrap:wrap;">
-                <div id="bsl-speed-group" role="group" aria-label="Sign review playback speed" style="display:flex; align-items:center; gap:3px;">
+                <div id="bsl-speed-group" role="group" aria-label="Sign review playback speed" style="display:flex; align-items:center; gap:4px;">
                   <span style="font-size:0.6rem; color:#94a3b8; font-weight:700;">Speed:</span>
-                  <button type="button" class="bsl-speed-btn" data-speed="0.5" title="0.5x Slow-Motion Sign Review" aria-label="0.5x slow motion" style="min-width:24px; min-height:22px; padding:0 4px; border:1px solid #334155; border-radius:4px; cursor:pointer; background:#1e293b; color:#cbd5e1; font-size:0.58rem; font-weight:800;">0.5×</button>
-                  <button type="button" class="bsl-speed-btn" data-speed="0.75" title="0.75x Learning Pace" aria-label="0.75x learning pace" style="min-width:24px; min-height:22px; padding:0 4px; border:1px solid #334155; border-radius:4px; cursor:pointer; background:#1e293b; color:#cbd5e1; font-size:0.58rem; font-weight:800;">0.75×</button>
-                  <button type="button" class="bsl-speed-btn" data-speed="1" title="1.0x Normal Signing Pace" aria-label="1.0x normal pace" style="min-width:24px; min-height:22px; padding:0 4px; border:1px solid #facc15; border-radius:4px; cursor:pointer; background:#854d0e; color:#fef9c3; font-size:0.58rem; font-weight:800;">1×</button>
+                  <button type="button" class="bsl-speed-btn" data-speed="0.5" title="0.5x Slow-Motion Sign Review" aria-label="0.5x slow motion" style="min-width:26px; min-height:24px; padding:0 5px; border:1px solid #334155; border-radius:4px; cursor:pointer; background:#1e293b; color:#cbd5e1; font-size:0.58rem; font-weight:800; touch-action:manipulation;">0.5×</button>
+                  <button type="button" class="bsl-speed-btn" data-speed="0.75" title="0.75x Learning Pace" aria-label="0.75x learning pace" style="min-width:26px; min-height:24px; padding:0 5px; border:1px solid #334155; border-radius:4px; cursor:pointer; background:#1e293b; color:#cbd5e1; font-size:0.58rem; font-weight:800; touch-action:manipulation;">0.75×</button>
+                  <button type="button" class="bsl-speed-btn" data-speed="1" title="1.0x Normal Signing Pace" aria-label="1.0x normal pace" style="min-width:26px; min-height:24px; padding:0 5px; border:1px solid #facc15; border-radius:4px; cursor:pointer; background:#854d0e; color:#fef9c3; font-size:0.58rem; font-weight:800; touch-action:manipulation;">1×</button>
                 </div>
-                <div id="bsl-corner-grid" role="group" aria-label="Dock corner presets" style="display:flex; align-items:center; gap:3px;">
+                <div id="bsl-corner-grid" role="group" aria-label="Dock corner presets" style="display:flex; align-items:center; gap:4px;">
                   <span style="font-size:0.6rem; color:#94a3b8; font-weight:700;">Dock:</span>
-                  <button type="button" class="bsl-corner-btn" data-corner="top-left" title="Dock Top-Left" aria-label="Dock Top-Left" style="min-width:22px; min-height:22px; padding:0 4px; border:1px solid #334155; border-radius:4px; cursor:pointer; background:#1e293b; color:#e2e8f0; font-size:0.6rem; font-weight:700;">↖</button>
-                  <button type="button" class="bsl-corner-btn" data-corner="top-right" title="Dock Top-Right" aria-label="Dock Top-Right" style="min-width:22px; min-height:22px; padding:0 4px; border:1px solid #334155; border-radius:4px; cursor:pointer; background:#1e293b; color:#e2e8f0; font-size:0.6rem; font-weight:700;">↗</button>
-                  <button type="button" class="bsl-corner-btn" data-corner="bottom-left" title="Dock Bottom-Left" aria-label="Dock Bottom-Left" style="min-width:22px; min-height:22px; padding:0 4px; border:1px solid #334155; border-radius:4px; cursor:pointer; background:#1e293b; color:#e2e8f0; font-size:0.6rem; font-weight:700;">↙</button>
-                  <button type="button" class="bsl-corner-btn" data-corner="bottom-right" title="Dock Bottom-Right" aria-label="Dock Bottom-Right" style="min-width:22px; min-height:22px; padding:0 4px; border:1px solid #38bdf8; border-radius:4px; cursor:pointer; background:#0369a1; color:#ffffff; font-size:0.6rem; font-weight:700;">↘</button>
+                  <button type="button" class="bsl-corner-btn" data-corner="top-left" title="Dock Top-Left" aria-label="Dock Top-Left" style="min-width:24px; min-height:24px; padding:0 4px; border:1px solid #334155; border-radius:4px; cursor:pointer; background:#1e293b; color:#e2e8f0; font-size:0.6rem; font-weight:700; touch-action:manipulation;">↖</button>
+                  <button type="button" class="bsl-corner-btn" data-corner="top-right" title="Dock Top-Right" aria-label="Dock Top-Right" style="min-width:24px; min-height:24px; padding:0 4px; border:1px solid #334155; border-radius:4px; cursor:pointer; background:#1e293b; color:#e2e8f0; font-size:0.6rem; font-weight:700; touch-action:manipulation;">↗</button>
+                  <button type="button" class="bsl-corner-btn" data-corner="bottom-left" title="Dock Bottom-Left" aria-label="Dock Bottom-Left" style="min-width:24px; min-height:24px; padding:0 4px; border:1px solid #334155; border-radius:4px; cursor:pointer; background:#1e293b; color:#e2e8f0; font-size:0.6rem; font-weight:700; touch-action:manipulation;">↙</button>
+                  <button type="button" class="bsl-corner-btn" data-corner="bottom-right" title="Dock Bottom-Right" aria-label="Dock Bottom-Right" style="min-width:24px; min-height:24px; padding:0 4px; border:1px solid #38bdf8; border-radius:4px; cursor:pointer; background:#0369a1; color:#ffffff; font-size:0.6rem; font-weight:700; touch-action:manipulation;">↘</button>
                 </div>
               </div>
 
               <!-- Focus Zoom (Full / Face NMF / Hands) & Optical Contrast Accessibility Bar -->
               <div style="display:flex; flex-direction:column; gap:4px; padding-top:4px; border-top:1px solid #1e293b;">
-                <div id="bsl-focus-group" role="group" aria-label="Avatar focus zoom presets" style="display:flex; align-items:center; gap:3px; flex-wrap:wrap;">
+                <div id="bsl-focus-group" role="group" aria-label="Avatar focus zoom presets" style="display:flex; align-items:center; gap:4px; flex-wrap:wrap;">
                   <span style="font-size:0.6rem; color:#94a3b8; font-weight:700;">Focus:</span>
-                  <button type="button" class="bsl-focus-btn" data-focus="full" aria-pressed="true" title="Full Signing Space" style="min-height:21px; padding:0 5px; border:1px solid #38bdf8; border-radius:4px; cursor:pointer; background:#0369a1; color:#ffffff; font-size:0.57rem; font-weight:800;">Full</button>
-                  <button type="button" class="bsl-focus-btn" data-focus="face" aria-pressed="false" title="Face & Facial NMF Close-Up" style="min-height:21px; padding:0 5px; border:1px solid #334155; border-radius:4px; cursor:pointer; background:#1e293b; color:#cbd5e1; font-size:0.57rem; font-weight:800;">Face / NMF</button>
-                  <button type="button" class="bsl-focus-btn" data-focus="hands" aria-pressed="false" title="Hands & Fingerspelling Focus" style="min-height:21px; padding:0 5px; border:1px solid #334155; border-radius:4px; cursor:pointer; background:#1e293b; color:#cbd5e1; font-size:0.57rem; font-weight:800;">Hands</button>
+                  <button type="button" class="bsl-focus-btn" data-focus="full" aria-pressed="true" title="Full Signing Space" style="min-height:24px; padding:0 7px; border:1px solid #38bdf8; border-radius:4px; cursor:pointer; background:#0369a1; color:#ffffff; font-size:0.58rem; font-weight:800; touch-action:manipulation;">Full</button>
+                  <button type="button" class="bsl-focus-btn" data-focus="face" aria-pressed="false" title="Face & Facial NMF Close-Up" style="min-height:24px; padding:0 7px; border:1px solid #334155; border-radius:4px; cursor:pointer; background:#1e293b; color:#cbd5e1; font-size:0.58rem; font-weight:800; touch-action:manipulation;">Face / NMF</button>
+                  <button type="button" class="bsl-focus-btn" data-focus="hands" aria-pressed="false" title="Hands & Fingerspelling Focus" style="min-height:24px; padding:0 7px; border:1px solid #334155; border-radius:4px; cursor:pointer; background:#1e293b; color:#cbd5e1; font-size:0.58rem; font-weight:800; touch-action:manipulation;">Hands</button>
                 </div>
-                <div id="bsl-contrast-group" role="group" aria-label="Optical contrast accessibility filters" style="display:flex; align-items:center; gap:3px; flex-wrap:wrap;">
+                <div id="bsl-contrast-group" role="group" aria-label="Optical contrast accessibility filters" style="display:flex; align-items:center; gap:4px; flex-wrap:wrap;">
                   <span style="font-size:0.6rem; color:#94a3b8; font-weight:700;">Clarity:</span>
-                  <button type="button" class="bsl-contrast-btn" data-contrast="none" aria-pressed="true" title="Standard stage lighting" style="min-height:21px; padding:0 5px; border:1px solid #38bdf8; border-radius:4px; cursor:pointer; background:#0369a1; color:#ffffff; font-size:0.56rem; font-weight:800;">Std</button>
-                  <button type="button" class="bsl-contrast-btn" data-contrast="high-contrast" aria-pressed="false" title="High-contrast luminance boost" style="min-height:21px; padding:0 5px; border:1px solid #334155; border-radius:4px; cursor:pointer; background:#1e293b; color:#cbd5e1; font-size:0.56rem; font-weight:800;">Hi-Con</button>
-                  <button type="button" class="bsl-contrast-btn" data-contrast="hand-glow" aria-pressed="false" title="Hand edge halo with dimmed torso (DeafBlind / Usher)" style="min-height:21px; padding:0 5px; border:1px solid #334155; border-radius:4px; cursor:pointer; background:#1e293b; color:#cbd5e1; font-size:0.56rem; font-weight:800;">Hands+</button>
-                  <button type="button" class="bsl-contrast-btn" data-contrast="deuteranopia" aria-pressed="false" title="Colour-blind safe palette" style="min-height:21px; padding:0 5px; border:1px solid #334155; border-radius:4px; cursor:pointer; background:#1e293b; color:#cbd5e1; font-size:0.56rem; font-weight:800;">CB-Safe</button>
-                  <button type="button" class="bsl-contrast-btn" data-contrast="invert" aria-pressed="false" title="Inverted high-visibility contrast" style="min-height:21px; padding:0 5px; border:1px solid #334155; border-radius:4px; cursor:pointer; background:#1e293b; color:#cbd5e1; font-size:0.56rem; font-weight:800;">Invert</button>
+                  <button type="button" class="bsl-contrast-btn" data-contrast="none" aria-pressed="true" title="Standard stage lighting" style="min-height:24px; padding:0 6px; border:1px solid #38bdf8; border-radius:4px; cursor:pointer; background:#0369a1; color:#ffffff; font-size:0.57rem; font-weight:800; touch-action:manipulation;">Std</button>
+                  <button type="button" class="bsl-contrast-btn" data-contrast="high-contrast" aria-pressed="false" title="High-contrast luminance boost" style="min-height:24px; padding:0 6px; border:1px solid #334155; border-radius:4px; cursor:pointer; background:#1e293b; color:#cbd5e1; font-size:0.57rem; font-weight:800; touch-action:manipulation;">Hi-Con</button>
+                  <button type="button" class="bsl-contrast-btn" data-contrast="hand-glow" aria-pressed="false" title="Hand edge halo with dimmed torso (DeafBlind / Usher)" style="min-height:24px; padding:0 6px; border:1px solid #334155; border-radius:4px; cursor:pointer; background:#1e293b; color:#cbd5e1; font-size:0.57rem; font-weight:800; touch-action:manipulation;">Hands+</button>
+                  <button type="button" class="bsl-contrast-btn" data-contrast="deuteranopia" aria-pressed="false" title="Colour-blind safe palette" style="min-height:24px; padding:0 6px; border:1px solid #334155; border-radius:4px; cursor:pointer; background:#1e293b; color:#cbd5e1; font-size:0.57rem; font-weight:800; touch-action:manipulation;">CB-Safe</button>
+                  <button type="button" class="bsl-contrast-btn" data-contrast="invert" aria-pressed="false" title="Inverted high-visibility contrast" style="min-height:24px; padding:0 6px; border:1px solid #334155; border-radius:4px; cursor:pointer; background:#1e293b; color:#cbd5e1; font-size:0.57rem; font-weight:800; touch-action:manipulation;">Invert</button>
                 </div>
               </div>
 

@@ -726,7 +726,14 @@
     }
     if (!candidates || candidates.length === 0) return null;
 
-    const defaultPad = typeof options.defaultPad === 'number' ? options.defaultPad : 14;
+    let defaultPad = typeof options.defaultPad === 'number' ? options.defaultPad : 14;
+    if (defaultPad > 0 && host.stageSvg && typeof host.stageSvg.getBoundingClientRect === 'function') {
+      const vbW = host.stageSvg.viewBox && host.stageSvg.viewBox.baseVal && host.stageSvg.viewBox.baseVal.width;
+      const rW = host.stageSvg.getBoundingClientRect().width;
+      if (vbW > 0 && rW > 0) {
+        defaultPad = Math.max(defaultPad, Math.min(28, Math.round((12 * vbW) / rW)));
+      }
+    }
     let bestEl = null;
     let bestDist = Infinity;
 
