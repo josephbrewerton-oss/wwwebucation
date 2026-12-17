@@ -48,11 +48,18 @@
     const requestId = `nano_remix_${Date.now()}`;
     this._activeNanoRemixRequestId = requestId;
 
+    const sceneSource =
+      (this.engine.scene && this.engine.scene.source) ||
+      (this.engine._customMountedPresetId && this.engine._customMountedPresetId === this.engine.activePresetId
+        ? 'imported'
+        : 'builtin');
     const ctx = {
       requestId,
       sceneId: (this.engine.scene && this.engine.scene.id) || this.engine.activePresetId || 'custom-remix',
       sceneTitle: (this.engine.scene && this.engine.scene.title) || 'Custom Remix',
       stage: (this.engine.scene && this.engine.scene.stage) || 'STEM',
+      source: sceneSource,
+      isImported: sceneSource !== 'builtin',
       activeTab: this.activeStudioTab || 'ast',
       selectedSvgId: (this.selectedElement && this.selectedElement.id) || null,
       svgIds: svgItems.slice(0, 40),

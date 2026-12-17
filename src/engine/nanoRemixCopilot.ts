@@ -25,6 +25,8 @@ export interface NanoRemixContext {
   sceneId: string;
   sceneTitle: string;
   stage?: string;
+  source?: 'builtin' | 'imported' | 'user' | 'custom' | string;
+  isImported?: boolean;
   activeTab: string;
   selectedSvgId?: string | null;
   svgIds: RemixSvgElementInfo[];
@@ -488,8 +490,14 @@ export async function promptAiRemixAssistant(ctx: NanoRemixContext): Promise<Nan
     .map((s) => `#${s.id} (<${s.tag}>)`)
     .join(', ');
 
+  const isImported = ctx.isImported !== undefined ? Boolean(ctx.isImported) : Boolean(ctx.source && ctx.source !== 'builtin');
+  const provenanceLabel = isImported
+    ? `USER-IMPORTED / CUSTOM CARTRIDGE (source="${ctx.source || 'imported'}") — NOT a built-in curriculum preset. Only edit this cartridge's own SVG IDs and AST.`
+    : `BUILT-IN CURRICULUM CARTRIDGE (source="builtin")`;
+
   const systemPrompt = `${CHILD_SAFEGUARDING_SYSTEM_PROMPT}
 You are Gemini Nano, an on-device coding remix co-pilot for school pupils (KS2-KS4) editing SVG + AST S-Expression simulations.
+PROVENANCE: ${provenanceLabel}
 SCENE: id="${ctx.sceneId}" title="${ctx.sceneTitle}" stage="${ctx.stage || 'STEM'}"
 SELECTED ELEMENT: ${ctx.selectedSvgId ? `#${ctx.selectedSvgId}` : 'none'}
 EXISTING SVG ELEMENT IDs: ${svgListStr || 'none'}

@@ -12,7 +12,7 @@ import { setBslEnabled, setVoiceEnabled } from '../../services/bslGlobalStore';
 import { dispatchCartridgeSiteDirective, getHostGesturePolicy } from '../../engine/nanoSiteManager';
 import { appendLabCsvToJotter } from '../../services/jotter-db';
 import { loadSavedPlayerConfig } from '../../types/playerConfig';
-import { normalizePresetId } from './playerCatalog';
+import { normalizePresetId, VALID_PRESET_IDS } from './playerCatalog';
 import type { PlayerTransport } from './playerTransport';
 import type { PlayerDrawerController } from './playerDrawerOrchestrator';
 import {
@@ -350,10 +350,41 @@ export function bindPlayerMessageBridge(deps: BindPlayerMessageBridgeDeps): Play
     }
 
     if (e.data.type === 'TELEMETRY' || e.data.type === 'AST_TELEMETRY' || e.data.type === 'PLAYER_TELEMETRY') {
-      state.latestTelemetry = e.data.telemetry || e.data.payload || e.data;
-      if (state.activeDrawer === 'ai-tutor') {
-        const mountedAiTutorHandle = state.mountedAiTutorHandle;
-        mountedAiTutorHandle?.updateTelemetry(state.latestTelemetry);
+      const incomingTel = e.data.telemetry || e.data.payload || e.data;
+      const incomingSceneId = typeof incomingTel?.sceneId === 'string' ? incomingTel.sceneId : '';
+      if (!incomingSceneId || normalizePresetId(incomingSceneId) === normalizePresetId(state.activePreset) || incomingSceneId === state.activePreset) {
+        state.latestTelemetry = incomingTel;
+        if (state.activeDrawer === 'ai-tutor') {
+          state.mountedAiTutorHandle?.updateTelemetry(state.latestTelemetry);
+        }
+      }
+    }
+
+    if (e.data.type === 'CONTEXT_SNAPSHOT' && e.data.snapshot && typeof e.data.snapshot === 'object') {
+      const snap = e.data.snapshot;
+      const snapId = typeof snap.sceneId === 'string' ? snap.sceneId : '';
+      if (!snapId || snapId === state.activePreset || normalizePresetId(snapId) === normalizePresetId(state.activePreset)) {
+        if (!state.latestTelemetry) {
+          state.latestTelemetry = {
+            type: 'PLAYER_TELEMETRY',
+            sceneId: snapId || state.activePreset,
+            sceneTitle: typeof snap.title === 'string' ? snap.title : undefined,
+            sceneStage: typeof snap.stage === 'string' ? snap.stage : undefined,
+            sceneSource: typeof snap.source === 'string' ? snap.source : undefined,
+            isImported: typeof snap.isImported === 'boolean' ? snap.isImported : undefined,
+            progress: typeof snap.progress === 'number' ? snap.progress : 0,
+            activeKeyframe: 0,
+            variables: snap.vars && typeof snap.vars === 'object' ? snap.vars : {},
+            availableSelectors: Array.isArray(snap.availableSelectors) ? snap.availableSelectors : undefined,
+            pedagogicalHints: Array.isArray(snap.pedagogicalHints) ? snap.pedagogicalHints : undefined,
+            skills: Array.isArray(snap.skills) ? snap.skills : undefined,
+            lastUserAction: 'CONTEXT_SNAPSHOT',
+            timestamp: Date.now(),
+          };
+        }
+        if (state.activeDrawer === 'ai-tutor') {
+          state.mountedAiTutorHandle?.updateContextSnapshot?.(snap);
+        }
       }
     }
 
@@ -525,7 +556,17 @@ export function bindPlayerMessageBridge(deps: BindPlayerMessageBridgeDeps): Play
     }
 
     if (e.data.type === 'NANO_REMIX_REQUEST' && e.data.context) {
-      const remixCtx = e.data.context;
+      const rawCtx = e.data.context;
+      const customRec = getCustomCartridges().find((c) => c.id === state.activePreset && c.source !== 'builtin');
+      const inferredImported = Boolean(
+        rawCtx.isImported ??
+        (rawCtx.source ? rawCtx.source !== 'builtin' : (customRec || !VALID_PRESET_IDS.has(state.activePreset)))
+      );
+      const remixCtx = {
+        ...rawCtx,
+        source: rawCtx.source || customRec?.source || (inferredImported ? 'imported' : 'builtin'),
+        isImported: inferredImported,
+      };
       import('../../engine/nanoRemixCopilot')
         .then(async ({ promptAiRemixAssistant }) => {
           const proposal = await promptAiRemixAssistant(remixCtx);

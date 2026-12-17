@@ -190,8 +190,19 @@ export interface NanoSiteManifest {
   } | null;
   catalog: {
     total: number;
+    builtinCount: number;
+    importedCount: number;
     activePreset: string | null;
+    activeCartridge: {
+      id: string;
+      title: string;
+      stage: string;
+      type: string;
+      source: 'builtin' | 'imported' | 'user';
+      isImported: boolean;
+    } | null;
     featuredIds: string[];
+    importedIds: string[];
     indexCsv: string;
   };
 }
@@ -740,17 +751,56 @@ export function getSiteManifest(surfaceId?: string): NanoSiteManifest {
   }
 
   let catalogTotal = 0;
+  let builtinCount = 0;
+  let importedCount = 0;
   let featuredIds: string[] = [];
+  let importedIds: string[] = [];
   let indexCsv = '';
+  const activePreset = boundPlayerBridge?.getActivePreset ? boundPlayerBridge.getActivePreset() || null : null;
+  let activeCartridge: NanoSiteManifest['catalog']['activeCartridge'] = null;
   try {
     const all = getAllCartridges();
     catalogTotal = all.length;
-    featuredIds = all.slice(0, 5).map((c) => c.id);
-    // Keep indexCsv cleanly bounded for Gemini Nano's local context window
-    const MAX_INDEX_CSV_CHARS = 1520;
+    const builtins = all.filter((c) => !c.source || c.source === 'builtin');
+    const imported = all.filter((c) => c.source && c.source !== 'builtin');
+    builtinCount = builtins.length;
+    importedCount = imported.length;
+    featuredIds = builtins.slice(0, 5).map((c) => c.id);
+    importedIds = imported.slice(0, 12).map((c) => c.id);
+
+    if (activePreset) {
+      const match =
+        imported.find((c) => c.id === activePreset) ||
+        builtins.find((c) => c.id === activePreset) ||
+        all.find((c) => c.id === activePreset);
+      if (match) {
+        const src: 'builtin' | 'imported' | 'user' =
+          match.source === 'user' ? 'user' : match.source && match.source !== 'builtin' ? 'imported' : 'builtin';
+        activeCartridge = {
+          id: match.id,
+          title: match.title || match.id,
+          stage: match.stage || (src === 'builtin' ? 'CURRICULUM' : 'LOCAL VAULT'),
+          type: String(match.type || 'Sim'),
+          source: src,
+          isImported: src !== 'builtin',
+        };
+      } else {
+        activeCartridge = {
+          id: activePreset,
+          title: activePreset,
+          stage: 'LOCAL VAULT',
+          type: 'Sim',
+          source: 'imported',
+          isImported: true,
+        };
+      }
+    }
+
+    // Keep indexCsv cleanly bounded for Gemini Nano's local context window (built-in catalog IDs)
+    const MAX_INDEX_CSV_CHARS = 1320;
     const csvParts: string[] = [];
     let csvLen = 0;
-    for (const c of all) {
+    for (const c of builtins) {
       const addLen = (csvParts.length > 0 ? 1 : 0) + c.id.length;
       if (csvLen + addLen > MAX_INDEX_CSV_CHARS) break;
       csvParts.push(c.id);
@@ -758,8 +808,6 @@ export function getSiteManifest(surfaceId?: string): NanoSiteManifest {
     }
     indexCsv = csvParts.join(',');
   } catch (_) {}
-
-  const activePreset = boundPlayerBridge?.getActivePreset ? boundPlayerBridge.getActivePreset() || null : null;
 
   const currentRoute =
     typeof window !== 'undefined' && window.location ? window.location.pathname || '/' : '/';
@@ -783,8 +831,12 @@ export function getSiteManifest(surfaceId?: string): NanoSiteManifest {
     wasmKernel,
     catalog: {
       total: catalogTotal,
+      builtinCount,
+      importedCount,
       activePreset,
+      activeCartridge,
       featuredIds,
+      importedIds,
       indexCsv,
     },
   };
@@ -1100,7 +1152,7 @@ export async function runNanoSitePrompt(
           initialPrompts: [
             {
               role: 'system',
-              content: `${CHILD_SAFEGUARDING_SYSTEM_PROMPT}\nYou are an on-device site controller. Convert the user request into ONE JSON action matching the schema using the provided compact site manifest.`,
+              content: `${CHILD_SAFEGUARDING_SYSTEM_PROMPT}\nYou are an on-device site controller. Convert the user request into ONE JSON action matching the schema using the provided compact site manifest. Note: catalog.indexCsv lists built-in cartridges, catalog.importedIds lists user-imported cartridges, and catalog.activeCartridge.isImported tells you whether the currently open cartridge is user-imported rather than built-in.`,
             },
           ],
         });

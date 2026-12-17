@@ -416,6 +416,44 @@ async function main() {
   });
   assert(verifyGoal.call.tool === 'verify_cartridge' && verifyGoal.result.ok, 'runNanoToolGoal maps verification prompts to verify_cartridge');
 
+  // 10. Imported vs Built-in Cartridge Provenance Grounding
+  console.log('\n10. Testing Nano Imported vs Built-in Cartridge Provenance Grounding:');
+  const { parseAiActionTuples } = await import('../src/engine/aicaller');
+  const { getQuickQuestions } = await import('../src/components/player/NanoAiTutorDrawer');
+
+  const noCoilFallback = parseAiActionTuples('Watch how the custom board piece moves diagonally.');
+  assert(
+    noCoilFallback.actions.every((a) => a.type === 'NARRATE') &&
+      !JSON.stringify(noCoilFallback).includes('#coil-core'),
+    'parseAiActionTuples never fabricates #coil-core on unmatched responses'
+  );
+  const explicitSelectorTuple = parseAiActionTuples('Move the piece on #sq-42 forward.');
+  assert(
+    explicitSelectorTuple.actions.some((a) => a.type === 'HIGHLIGHT' && a.selector === '#sq-42'),
+    'parseAiActionTuples extracts real explicit SVG #selector when present'
+  );
+  const importedPrompts = getQuickQuestions('custom-imported-lab', {
+    isImported: true,
+    title: 'Roman Aqueduct Simulator',
+    stage: 'CUSTOM',
+  });
+  assert(
+    importedPrompts.length >= 3 &&
+      importedPrompts.some((q) => q.includes('Roman Aqueduct Simulator')) &&
+      !importedPrompts.some((q) => /faraday|coil/i.test(q)),
+    'getQuickQuestions grounds imported cartridges in their real title without built-in confusion'
+  );
+  const draughtsAst = fs.readFileSync(path.join(process.cwd(), 'static', 'cartridges', 'draughts.ast'), 'utf8');
+  const draughtsSvg = fs.readFileSync(path.join(process.cwd(), 'static', 'cartridges', 'draughts.svg'), 'utf8');
+  const draughtsVerify = await invokeNanoTool(
+    { tool: 'verify_cartridge' },
+    { astText: draughtsAst, svgText: draughtsSvg }
+  );
+  assert(
+    draughtsVerify.ok && ((draughtsVerify.data as any)?.missingTargets?.length ?? 1) === 0,
+    `verify_cartridge compiled & SVG-verified draughts.ast cleanly (${(draughtsVerify.data as any)?.astbBytes} B .astb, 0 missing SVG targets)`
+  );
+
   console.log(`\n=============================================================`);
   console.log(`Results: ${passed} passed, ${failed} failed.`);
   console.log(`=============================================================`);

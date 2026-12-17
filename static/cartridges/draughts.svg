@@ -1,6 +1,5 @@
 <svg id="scene-svg" viewBox="0 0 800 480" width="100%" height="100%" xmlns="http://www.w3.org/2000/svg" style="user-select:none;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;">
   <defs>
-    
     <linearGradient id="board-frame" x1="0" y1="0" x2="1" y2="1">
       <stop offset="0%" stop-color="#3b2618" />
       <stop offset="50%" stop-color="#24160e" />
@@ -18,8 +17,11 @@
       <stop offset="0%" stop-color="#1e293b" />
       <stop offset="100%" stop-color="#0f172a" />
     </linearGradient>
+    <linearGradient id="panel-bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#131c31" />
+      <stop offset="100%" stop-color="#0c1324" />
+    </linearGradient>
 
-    
     <radialGradient id="chk-white" cx="35%" cy="30%" r="70%">
       <stop offset="0%" stop-color="#fffdf7" />
       <stop offset="65%" stop-color="#f5ecd6" />
@@ -31,7 +33,6 @@
       <stop offset="100%" stop-color="#090d16" />
     </radialGradient>
 
-    
     <g id="draughts-piece-base">
       <ellipse cx="0" cy="3" rx="17.5" ry="17.5" fill="rgba(0,0,0,0.42)" />
       <circle cx="0" cy="0" r="17.5" />
@@ -44,139 +45,196 @@
     </g>
   </defs>
 
-  
+  <!-- Outer Canvas & Mahogany Frame -->
   <rect x="0" y="0" width="800" height="480" fill="#0b1120" />
   <rect x="12" y="10" width="776" height="460" rx="14" fill="url(#board-frame)" stroke="#64748b" stroke-width="1.5" />
 
-  
-  <rect x="22" y="18" width="756" height="36" rx="8" fill="url(#hud-bar)" stroke="#334155" stroke-width="1" />
+  <!-- Top HUD Bar -->
+  <rect x="22" y="18" width="756" height="38" rx="8" fill="url(#hud-bar)" stroke="#334155" stroke-width="1" />
 
-  <g id="turn-badge">
-    <rect x="30" y="23" width="136" height="26" rx="6" fill="#0f172a" stroke="#facc15" stroke-width="1.5" />
-    <circle id="turn-dot" cx="44" cy="36" r="6" fill="#f5ecd6" stroke="#92400e" stroke-width="1.5" />
-    <text id="turn-label" x="56" y="40" fill="#f8fafc" font-size="11" font-weight="700" letter-spacing="0.6">YOUR TURN</text>
+  <g id="turn-badge" data-pedagogical="Active turn indicator: Gold for your turn, Cyan for Ebony AI, Green/Rose/Amber on game end.">
+    <rect id="turn-badge-bg" x="30" y="23" width="132" height="28" rx="6" fill="#0f172a" stroke="#facc15" stroke-width="1.6" />
+    <circle id="turn-dot" cx="44" cy="37" r="6" fill="#f5ecd6" stroke="#92400e" stroke-width="1.5" />
+    <text id="turn-label" x="56" y="41" fill="#f8fafc" font-size="11" font-weight="700" letter-spacing="0.5">YOUR TURN</text>
   </g>
 
-  <rect x="174" y="23" width="112" height="26" rx="6" fill="#0f172a" stroke="#475569" stroke-width="1" />
-  <text id="moves-left-txt" x="230" y="40" fill="#38bdf8" font-size="10.5" font-weight="700" text-anchor="middle">12 vs 12</text>
+  <rect x="168" y="23" width="96" height="28" rx="6" fill="#0f172a" stroke="#475569" stroke-width="1" />
+  <text id="moves-left-txt" x="216" y="41" fill="#38bdf8" font-size="10.5" font-weight="700" text-anchor="middle">12 vs 12</text>
 
-  <text id="w-rem-text" x="302" y="40" fill="#f5ecd6" font-size="11" font-weight="600">Ivory: 12</text>
-  <text id="b-rem-text" x="372" y="40" fill="#94a3b8" font-size="11" font-weight="600">Ebony: 12</text>
+  <text id="w-rem-text" x="276" y="41" fill="#f5ecd6" font-size="11" font-weight="600">Ivory: 12</text>
+  <text id="b-rem-text" x="344" y="41" fill="#94a3b8" font-size="11" font-weight="600">Ebony: 12</text>
 
-  
-  <rect id="match-score-bg" x="444" y="23" width="96" height="26" rx="6" fill="#0f172a" stroke="#475569" stroke-width="1.2" />
-  <text x="492" y="32" fill="#94a3b8" font-size="8" font-weight="700" text-anchor="middle" letter-spacing="0.5">MATCH</text>
-  <text id="match-score-txt" x="492" y="44" fill="#facc15" font-size="11" font-weight="700" text-anchor="middle">0 – 0</text>
-
-  
-  <g id="btn-undo" style="cursor:pointer">
-    <rect id="btn-undo-bg" x="548" y="24" width="54" height="24" rx="5" fill="#1e293b" stroke="#64748b" stroke-width="1" />
-    <text x="575" y="40" fill="#e2e8f0" font-size="10" font-weight="700" text-anchor="middle">UNDO</text>
-  </g>
-  <g id="btn-hint" style="cursor:pointer">
-    <rect x="608" y="24" width="54" height="24" rx="5" fill="#1e293b" stroke="#f59e0b" stroke-width="1" />
-    <text x="635" y="40" fill="#fbbf24" font-size="10" font-weight="700" text-anchor="middle">HINT</text>
-  </g>
-  <g id="btn-new" style="cursor:pointer">
-    <rect x="668" y="24" width="48" height="24" rx="5" fill="#1e293b" stroke="#38bdf8" stroke-width="1" />
-    <text x="692" y="40" fill="#7dd3fc" font-size="10" font-weight="700" text-anchor="middle">NEW</text>
-  </g>
-  <g id="btn-reset-score" style="cursor:pointer">
-    <rect x="722" y="24" width="48" height="24" rx="5" fill="#1e293b" stroke="#475569" stroke-width="1" />
-    <text x="746" y="40" fill="#cbd5e1" font-size="9.5" font-weight="700" text-anchor="middle">RESET</text>
+  <g id="match-score" data-pedagogical="Running match score across consecutive games (Ivory wins – Ebony wins).">
+    <rect id="match-score-bg" x="418" y="23" width="114" height="28" rx="6" fill="#0f172a" stroke="#475569" stroke-width="1.2" />
+    <text x="475" y="33" fill="#94a3b8" font-size="7.5" font-weight="700" text-anchor="middle" letter-spacing="0.6">MATCH</text>
+    <text id="match-score-txt" x="475" y="45" fill="#facc15" font-size="11" font-weight="700" text-anchor="middle">0 – 0</text>
   </g>
 
-  
-  
-  <g id="board-grid">
-    
+  <!-- Top HUD Action Buttons -->
+  <g id="btn-undo" style="cursor:pointer" data-pedagogical="Undo your last full turn (keyboard shortcut U).">
+    <rect id="btn-undo-bg" x="540" y="23" width="56" height="28" rx="6" fill="#1e293b" stroke="#64748b" stroke-width="1.2" />
+    <text x="568" y="41" fill="#e2e8f0" font-size="10" font-weight="700" text-anchor="middle">UNDO</text>
+  </g>
+  <g id="btn-hint" style="cursor:pointer" data-pedagogical="Ask the minimax engine to suggest the strongest move (keyboard shortcut H).">
+    <rect x="602" y="23" width="54" height="28" rx="6" fill="#1e293b" stroke="#f59e0b" stroke-width="1.2" />
+    <text x="629" y="41" fill="#fbbf24" font-size="10" font-weight="700" text-anchor="middle">HINT</text>
+  </g>
+  <g id="btn-new" style="cursor:pointer" data-pedagogical="Start a fresh game while keeping the running match score (keyboard shortcut N).">
+    <rect x="662" y="23" width="50" height="28" rx="6" fill="#1e293b" stroke="#38bdf8" stroke-width="1.2" />
+    <text x="687" y="41" fill="#7dd3fc" font-size="10" font-weight="700" text-anchor="middle">NEW</text>
+  </g>
+  <g id="btn-reset-score" style="cursor:pointer" data-pedagogical="Reset the match scoreboard back to 0 – 0 and begin a new game.">
+    <rect x="718" y="23" width="52" height="28" rx="6" fill="#1e293b" stroke="#475569" stroke-width="1.2" />
+    <text x="744" y="41" fill="#cbd5e1" font-size="9.5" font-weight="700" text-anchor="middle">RESET</text>
+  </g>
+
+  <!-- Left Sidebar: Player Stats & 40-Move Draw Clock -->
+  <g id="left-sidebar">
+    <!-- Ivory (Player) Card -->
+    <g id="ivory-card" data-pedagogical="Ivory (You): Moves upward toward rank 8 to crown Kings. Captures are mandatory.">
+      <rect x="22" y="66" width="136" height="108" rx="8" fill="url(#panel-bg)" stroke="#475569" stroke-width="1.1" />
+      <circle cx="38" cy="85" r="8" fill="url(#chk-white)" stroke="#92400e" stroke-width="1.4" />
+      <text x="53" y="89" fill="#f5ecd6" font-size="11" font-weight="700">IVORY (YOU)</text>
+      <line x1="30" y1="100" x2="150" y2="100" stroke="#1e293b" stroke-width="1" />
+      <text x="34" y="119" fill="#94a3b8" font-size="9.5" font-weight="600">CAPTURED EBONY</text>
+      <text id="b-cap-text" x="146" y="121" fill="#4ade80" font-size="15" font-weight="800" text-anchor="end">0</text>
+      <rect x="32" y="136" width="116" height="26" rx="5" fill="#0f172a" stroke="#334155" stroke-width="1" />
+      <text id="w-kings-text" x="90" y="153" fill="#facc15" font-size="10.5" font-weight="700" text-anchor="middle">Ivory Kings: 0</text>
+    </g>
+
+    <!-- Ebony (AI) Card -->
+    <g id="ebony-card" data-pedagogical="Ebony (AI): Alpha-beta minimax opponent moving downward toward rank 1.">
+      <rect x="22" y="184" width="136" height="108" rx="8" fill="url(#panel-bg)" stroke="#475569" stroke-width="1.1" />
+      <circle cx="38" cy="203" r="8" fill="url(#chk-black)" stroke="#94a3b8" stroke-width="1.4" />
+      <text x="53" y="207" fill="#cbd5e1" font-size="11" font-weight="700">EBONY (AI)</text>
+      <line x1="30" y1="218" x2="150" y2="218" stroke="#1e293b" stroke-width="1" />
+      <text x="34" y="237" fill="#94a3b8" font-size="9.5" font-weight="600">CAPTURED IVORY</text>
+      <text id="w-cap-text" x="146" y="239" fill="#f43f5e" font-size="15" font-weight="800" text-anchor="end">0</text>
+      <rect x="32" y="254" width="116" height="26" rx="5" fill="#0f172a" stroke="#334155" stroke-width="1" />
+      <text id="b-kings-text" x="90" y="271" fill="#38bdf8" font-size="10.5" font-weight="700" text-anchor="middle">Ebony Kings: 0</text>
+    </g>
+
+    <!-- 40-Move Draw Rule Clock -->
+    <g id="draw-clock-card" data-pedagogical="English Draughts 40-Move Draw Rule: 40 consecutive quiet King moves (80 plies) without a capture or man advance ends in a draw.">
+      <rect x="22" y="302" width="136" height="124" rx="8" fill="url(#panel-bg)" stroke="#475569" stroke-width="1.1" />
+      <text x="90" y="323" fill="#e2e8f0" font-size="10" font-weight="700" text-anchor="middle" letter-spacing="0.6">40-MOVE CLOCK</text>
+      <line x1="32" y1="331" x2="148" y2="331" stroke="#1e293b" stroke-width="1" />
+      <rect x="34" y="344" width="112" height="9" rx="4.5" fill="#1e293b" stroke="#334155" stroke-width="0.8" />
+      <rect id="draw-bar-fill" x="34" y="344" width="0" height="9" rx="4.5" fill="#38bdf8" />
+      <text id="draw-clock-txt" x="90" y="372" fill="#f8fafc" font-size="12" font-weight="700" text-anchor="middle">0 / 40 moves</text>
+      <text x="90" y="392" fill="#94a3b8" font-size="8.5" text-anchor="middle">Resets on capture</text>
+      <text x="90" y="405" fill="#94a3b8" font-size="8.5" text-anchor="middle">or man advance</text>
+    </g>
+  </g>
+
+  <!-- Rank & File Algebraic Coordinates -->
+  <g id="board-coords" fill="#d4b88c" font-size="9.5" font-weight="700" opacity="0.85" pointer-events="none">
+    <text x="171" y="92" text-anchor="end">8</text>
+    <text x="171" y="137" text-anchor="end">7</text>
+    <text x="171" y="182" text-anchor="end">6</text>
+    <text x="171" y="227" text-anchor="end">5</text>
+    <text x="171" y="272" text-anchor="end">4</text>
+    <text x="171" y="317" text-anchor="end">3</text>
+    <text x="171" y="362" text-anchor="end">2</text>
+    <text x="171" y="407" text-anchor="end">1</text>
+
+    <text x="202.5" y="439" text-anchor="middle">A</text>
+    <text x="247.5" y="439" text-anchor="middle">B</text>
+    <text x="292.5" y="439" text-anchor="middle">C</text>
+    <text x="337.5" y="439" text-anchor="middle">D</text>
+    <text x="382.5" y="439" text-anchor="middle">E</text>
+    <text x="427.5" y="439" text-anchor="middle">F</text>
+    <text x="472.5" y="439" text-anchor="middle">G</text>
+    <text x="517.5" y="439" text-anchor="middle">H</text>
+  </g>
+
+  <!-- 8x8 Draughts Board Grid (x=180..540, y=66..426, 45x45px squares) -->
+  <g id="board-grid" data-pedagogical="8x8 English Draughts board: Play takes place exclusively on the 32 dark squares.">
+    <!-- Row 0 (Rank 8, sq 0..7) -->
     <rect id="sq-0" class="dg-sq" data-sq="0" x="180" y="66" width="45" height="45" fill="url(#sq-light)" />
-    <rect id="sq-1" class="dg-sq" data-sq="1" x="225" y="66" width="45" height="45" fill="url(#sq-dark)" />
+    <rect id="sq-1" class="dg-sq" data-sq="1" x="225" y="66" width="45" height="45" fill="url(#sq-dark)" style="cursor:pointer" />
     <rect id="sq-2" class="dg-sq" data-sq="2" x="270" y="66" width="45" height="45" fill="url(#sq-light)" />
-    <rect id="sq-3" class="dg-sq" data-sq="3" x="315" y="66" width="45" height="45" fill="url(#sq-dark)" />
+    <rect id="sq-3" class="dg-sq" data-sq="3" x="315" y="66" width="45" height="45" fill="url(#sq-dark)" style="cursor:pointer" />
     <rect id="sq-4" class="dg-sq" data-sq="4" x="360" y="66" width="45" height="45" fill="url(#sq-light)" />
-    <rect id="sq-5" class="dg-sq" data-sq="5" x="405" y="66" width="45" height="45" fill="url(#sq-dark)" />
+    <rect id="sq-5" class="dg-sq" data-sq="5" x="405" y="66" width="45" height="45" fill="url(#sq-dark)" style="cursor:pointer" />
     <rect id="sq-6" class="dg-sq" data-sq="6" x="450" y="66" width="45" height="45" fill="url(#sq-light)" />
-    <rect id="sq-7" class="dg-sq" data-sq="7" x="495" y="66" width="45" height="45" fill="url(#sq-dark)" />
+    <rect id="sq-7" class="dg-sq" data-sq="7" x="495" y="66" width="45" height="45" fill="url(#sq-dark)" style="cursor:pointer" />
 
-    
-    <rect id="sq-8" class="dg-sq" data-sq="8" x="180" y="111" width="45" height="45" fill="url(#sq-dark)" />
+    <!-- Row 1 (Rank 7, sq 8..15) -->
+    <rect id="sq-8" class="dg-sq" data-sq="8" x="180" y="111" width="45" height="45" fill="url(#sq-dark)" style="cursor:pointer" />
     <rect id="sq-9" class="dg-sq" data-sq="9" x="225" y="111" width="45" height="45" fill="url(#sq-light)" />
-    <rect id="sq-10" class="dg-sq" data-sq="10" x="270" y="111" width="45" height="45" fill="url(#sq-dark)" />
+    <rect id="sq-10" class="dg-sq" data-sq="10" x="270" y="111" width="45" height="45" fill="url(#sq-dark)" style="cursor:pointer" />
     <rect id="sq-11" class="dg-sq" data-sq="11" x="315" y="111" width="45" height="45" fill="url(#sq-light)" />
-    <rect id="sq-12" class="dg-sq" data-sq="12" x="360" y="111" width="45" height="45" fill="url(#sq-dark)" />
+    <rect id="sq-12" class="dg-sq" data-sq="12" x="360" y="111" width="45" height="45" fill="url(#sq-dark)" style="cursor:pointer" />
     <rect id="sq-13" class="dg-sq" data-sq="13" x="405" y="111" width="45" height="45" fill="url(#sq-light)" />
-    <rect id="sq-14" class="dg-sq" data-sq="14" x="450" y="111" width="45" height="45" fill="url(#sq-dark)" />
+    <rect id="sq-14" class="dg-sq" data-sq="14" x="450" y="111" width="45" height="45" fill="url(#sq-dark)" style="cursor:pointer" />
     <rect id="sq-15" class="dg-sq" data-sq="15" x="495" y="111" width="45" height="45" fill="url(#sq-light)" />
 
-    
+    <!-- Row 2 (Rank 6, sq 16..23) -->
     <rect id="sq-16" class="dg-sq" data-sq="16" x="180" y="156" width="45" height="45" fill="url(#sq-light)" />
-    <rect id="sq-17" class="dg-sq" data-sq="17" x="225" y="156" width="45" height="45" fill="url(#sq-dark)" />
+    <rect id="sq-17" class="dg-sq" data-sq="17" x="225" y="156" width="45" height="45" fill="url(#sq-dark)" style="cursor:pointer" />
     <rect id="sq-18" class="dg-sq" data-sq="18" x="270" y="156" width="45" height="45" fill="url(#sq-light)" />
-    <rect id="sq-19" class="dg-sq" data-sq="19" x="315" y="156" width="45" height="45" fill="url(#sq-dark)" />
+    <rect id="sq-19" class="dg-sq" data-sq="19" x="315" y="156" width="45" height="45" fill="url(#sq-dark)" style="cursor:pointer" />
     <rect id="sq-20" class="dg-sq" data-sq="20" x="360" y="156" width="45" height="45" fill="url(#sq-light)" />
-    <rect id="sq-21" class="dg-sq" data-sq="21" x="405" y="156" width="45" height="45" fill="url(#sq-dark)" />
+    <rect id="sq-21" class="dg-sq" data-sq="21" x="405" y="156" width="45" height="45" fill="url(#sq-dark)" style="cursor:pointer" />
     <rect id="sq-22" class="dg-sq" data-sq="22" x="450" y="156" width="45" height="45" fill="url(#sq-light)" />
-    <rect id="sq-23" class="dg-sq" data-sq="23" x="495" y="156" width="45" height="45" fill="url(#sq-dark)" />
+    <rect id="sq-23" class="dg-sq" data-sq="23" x="495" y="156" width="45" height="45" fill="url(#sq-dark)" style="cursor:pointer" />
 
-    
-    <rect id="sq-24" class="dg-sq" data-sq="24" x="180" y="201" width="45" height="45" fill="url(#sq-dark)" />
+    <!-- Row 3 (Rank 5, sq 24..31) -->
+    <rect id="sq-24" class="dg-sq" data-sq="24" x="180" y="201" width="45" height="45" fill="url(#sq-dark)" style="cursor:pointer" />
     <rect id="sq-25" class="dg-sq" data-sq="25" x="225" y="201" width="45" height="45" fill="url(#sq-light)" />
-    <rect id="sq-26" class="dg-sq" data-sq="26" x="270" y="201" width="45" height="45" fill="url(#sq-dark)" />
+    <rect id="sq-26" class="dg-sq" data-sq="26" x="270" y="201" width="45" height="45" fill="url(#sq-dark)" style="cursor:pointer" />
     <rect id="sq-27" class="dg-sq" data-sq="27" x="315" y="201" width="45" height="45" fill="url(#sq-light)" />
-    <rect id="sq-28" class="dg-sq" data-sq="28" x="360" y="201" width="45" height="45" fill="url(#sq-dark)" />
+    <rect id="sq-28" class="dg-sq" data-sq="28" x="360" y="201" width="45" height="45" fill="url(#sq-dark)" style="cursor:pointer" />
     <rect id="sq-29" class="dg-sq" data-sq="29" x="405" y="201" width="45" height="45" fill="url(#sq-light)" />
-    <rect id="sq-30" class="dg-sq" data-sq="30" x="450" y="201" width="45" height="45" fill="url(#sq-dark)" />
+    <rect id="sq-30" class="dg-sq" data-sq="30" x="450" y="201" width="45" height="45" fill="url(#sq-dark)" style="cursor:pointer" />
     <rect id="sq-31" class="dg-sq" data-sq="31" x="495" y="201" width="45" height="45" fill="url(#sq-light)" />
 
-    
+    <!-- Row 4 (Rank 4, sq 32..39) -->
     <rect id="sq-32" class="dg-sq" data-sq="32" x="180" y="246" width="45" height="45" fill="url(#sq-light)" />
-    <rect id="sq-33" class="dg-sq" data-sq="33" x="225" y="246" width="45" height="45" fill="url(#sq-dark)" />
+    <rect id="sq-33" class="dg-sq" data-sq="33" x="225" y="246" width="45" height="45" fill="url(#sq-dark)" style="cursor:pointer" />
     <rect id="sq-34" class="dg-sq" data-sq="34" x="270" y="246" width="45" height="45" fill="url(#sq-light)" />
-    <rect id="sq-35" class="dg-sq" data-sq="35" x="315" y="246" width="45" height="45" fill="url(#sq-dark)" />
+    <rect id="sq-35" class="dg-sq" data-sq="35" x="315" y="246" width="45" height="45" fill="url(#sq-dark)" style="cursor:pointer" />
     <rect id="sq-36" class="dg-sq" data-sq="36" x="360" y="246" width="45" height="45" fill="url(#sq-light)" />
-    <rect id="sq-37" class="dg-sq" data-sq="37" x="405" y="246" width="45" height="45" fill="url(#sq-dark)" />
+    <rect id="sq-37" class="dg-sq" data-sq="37" x="405" y="246" width="45" height="45" fill="url(#sq-dark)" style="cursor:pointer" />
     <rect id="sq-38" class="dg-sq" data-sq="38" x="450" y="246" width="45" height="45" fill="url(#sq-light)" />
-    <rect id="sq-39" class="dg-sq" data-sq="39" x="495" y="246" width="45" height="45" fill="url(#sq-dark)" />
+    <rect id="sq-39" class="dg-sq" data-sq="39" x="495" y="246" width="45" height="45" fill="url(#sq-dark)" style="cursor:pointer" />
 
-    
-    <rect id="sq-40" class="dg-sq" data-sq="40" x="180" y="291" width="45" height="45" fill="url(#sq-dark)" />
+    <!-- Row 5 (Rank 3, sq 40..47) -->
+    <rect id="sq-40" class="dg-sq" data-sq="40" x="180" y="291" width="45" height="45" fill="url(#sq-dark)" style="cursor:pointer" />
     <rect id="sq-41" class="dg-sq" data-sq="41" x="225" y="291" width="45" height="45" fill="url(#sq-light)" />
-    <rect id="sq-42" class="dg-sq" data-sq="42" x="270" y="291" width="45" height="45" fill="url(#sq-dark)" />
+    <rect id="sq-42" class="dg-sq" data-sq="42" x="270" y="291" width="45" height="45" fill="url(#sq-dark)" style="cursor:pointer" />
     <rect id="sq-43" class="dg-sq" data-sq="43" x="315" y="291" width="45" height="45" fill="url(#sq-light)" />
-    <rect id="sq-44" class="dg-sq" data-sq="44" x="360" y="291" width="45" height="45" fill="url(#sq-dark)" />
+    <rect id="sq-44" class="dg-sq" data-sq="44" x="360" y="291" width="45" height="45" fill="url(#sq-dark)" style="cursor:pointer" />
     <rect id="sq-45" class="dg-sq" data-sq="45" x="405" y="291" width="45" height="45" fill="url(#sq-light)" />
-    <rect id="sq-46" class="dg-sq" data-sq="46" x="450" y="291" width="45" height="45" fill="url(#sq-dark)" />
+    <rect id="sq-46" class="dg-sq" data-sq="46" x="450" y="291" width="45" height="45" fill="url(#sq-dark)" style="cursor:pointer" />
     <rect id="sq-47" class="dg-sq" data-sq="47" x="495" y="291" width="45" height="45" fill="url(#sq-light)" />
 
-    
+    <!-- Row 6 (Rank 2, sq 48..55) -->
     <rect id="sq-48" class="dg-sq" data-sq="48" x="180" y="336" width="45" height="45" fill="url(#sq-light)" />
-    <rect id="sq-49" class="dg-sq" data-sq="49" x="225" y="336" width="45" height="45" fill="url(#sq-dark)" />
+    <rect id="sq-49" class="dg-sq" data-sq="49" x="225" y="336" width="45" height="45" fill="url(#sq-dark)" style="cursor:pointer" />
     <rect id="sq-50" class="dg-sq" data-sq="50" x="270" y="336" width="45" height="45" fill="url(#sq-light)" />
-    <rect id="sq-51" class="dg-sq" data-sq="51" x="315" y="336" width="45" height="45" fill="url(#sq-dark)" />
+    <rect id="sq-51" class="dg-sq" data-sq="51" x="315" y="336" width="45" height="45" fill="url(#sq-dark)" style="cursor:pointer" />
     <rect id="sq-52" class="dg-sq" data-sq="52" x="360" y="336" width="45" height="45" fill="url(#sq-light)" />
-    <rect id="sq-53" class="dg-sq" data-sq="53" x="405" y="336" width="45" height="45" fill="url(#sq-dark)" />
+    <rect id="sq-53" class="dg-sq" data-sq="53" x="405" y="336" width="45" height="45" fill="url(#sq-dark)" style="cursor:pointer" />
     <rect id="sq-54" class="dg-sq" data-sq="54" x="450" y="336" width="45" height="45" fill="url(#sq-light)" />
-    <rect id="sq-55" class="dg-sq" data-sq="55" x="495" y="336" width="45" height="45" fill="url(#sq-dark)" />
+    <rect id="sq-55" class="dg-sq" data-sq="55" x="495" y="336" width="45" height="45" fill="url(#sq-dark)" style="cursor:pointer" />
 
-    
-    <rect id="sq-56" class="dg-sq" data-sq="56" x="180" y="381" width="45" height="45" fill="url(#sq-dark)" />
+    <!-- Row 7 (Rank 1, sq 56..63) -->
+    <rect id="sq-56" class="dg-sq" data-sq="56" x="180" y="381" width="45" height="45" fill="url(#sq-dark)" style="cursor:pointer" />
     <rect id="sq-57" class="dg-sq" data-sq="57" x="225" y="381" width="45" height="45" fill="url(#sq-light)" />
-    <rect id="sq-58" class="dg-sq" data-sq="58" x="270" y="381" width="45" height="45" fill="url(#sq-dark)" />
+    <rect id="sq-58" class="dg-sq" data-sq="58" x="270" y="381" width="45" height="45" fill="url(#sq-dark)" style="cursor:pointer" />
     <rect id="sq-59" class="dg-sq" data-sq="59" x="315" y="381" width="45" height="45" fill="url(#sq-light)" />
-    <rect id="sq-60" class="dg-sq" data-sq="60" x="360" y="381" width="45" height="45" fill="url(#sq-dark)" />
+    <rect id="sq-60" class="dg-sq" data-sq="60" x="360" y="381" width="45" height="45" fill="url(#sq-dark)" style="cursor:pointer" />
     <rect id="sq-61" class="dg-sq" data-sq="61" x="405" y="381" width="45" height="45" fill="url(#sq-light)" />
-    <rect id="sq-62" class="dg-sq" data-sq="62" x="450" y="381" width="45" height="45" fill="url(#sq-dark)" />
+    <rect id="sq-62" class="dg-sq" data-sq="62" x="450" y="381" width="45" height="45" fill="url(#sq-dark)" style="cursor:pointer" />
     <rect id="sq-63" class="dg-sq" data-sq="63" x="495" y="381" width="45" height="45" fill="url(#sq-light)" />
 
-    
-    <rect x="180" y="66" width="360" height="360" fill="none" stroke="#92400e" stroke-width="2.5" />
+    <rect x="180" y="66" width="360" height="360" fill="none" stroke="#92400e" stroke-width="2.5" pointer-events="none" />
   </g>
 
-  
+  <!-- Square Highlight Overlays -->
   <g id="highlights" pointer-events="none">
-    
-    
     <rect id="hl-0" x="182.5" y="68.5" width="40" height="40" rx="5" stroke-width="2.5" display="none" />
     <rect id="hl-1" x="227.5" y="68.5" width="40" height="40" rx="5" stroke-width="2.5" display="none" />
     <rect id="hl-2" x="272.5" y="68.5" width="40" height="40" rx="5" stroke-width="2.5" display="none" />
@@ -185,7 +243,7 @@
     <rect id="hl-5" x="407.5" y="68.5" width="40" height="40" rx="5" stroke-width="2.5" display="none" />
     <rect id="hl-6" x="452.5" y="68.5" width="40" height="40" rx="5" stroke-width="2.5" display="none" />
     <rect id="hl-7" x="497.5" y="68.5" width="40" height="40" rx="5" stroke-width="2.5" display="none" />
-    
+
     <rect id="hl-8" x="182.5" y="113.5" width="40" height="40" rx="5" stroke-width="2.5" display="none" />
     <rect id="hl-9" x="227.5" y="113.5" width="40" height="40" rx="5" stroke-width="2.5" display="none" />
     <rect id="hl-10" x="272.5" y="113.5" width="40" height="40" rx="5" stroke-width="2.5" display="none" />
@@ -194,7 +252,7 @@
     <rect id="hl-13" x="407.5" y="113.5" width="40" height="40" rx="5" stroke-width="2.5" display="none" />
     <rect id="hl-14" x="452.5" y="113.5" width="40" height="40" rx="5" stroke-width="2.5" display="none" />
     <rect id="hl-15" x="497.5" y="113.5" width="40" height="40" rx="5" stroke-width="2.5" display="none" />
-    
+
     <rect id="hl-16" x="182.5" y="158.5" width="40" height="40" rx="5" stroke-width="2.5" display="none" />
     <rect id="hl-17" x="227.5" y="158.5" width="40" height="40" rx="5" stroke-width="2.5" display="none" />
     <rect id="hl-18" x="272.5" y="158.5" width="40" height="40" rx="5" stroke-width="2.5" display="none" />
@@ -203,7 +261,7 @@
     <rect id="hl-21" x="407.5" y="158.5" width="40" height="40" rx="5" stroke-width="2.5" display="none" />
     <rect id="hl-22" x="452.5" y="158.5" width="40" height="40" rx="5" stroke-width="2.5" display="none" />
     <rect id="hl-23" x="497.5" y="158.5" width="40" height="40" rx="5" stroke-width="2.5" display="none" />
-    
+
     <rect id="hl-24" x="182.5" y="203.5" width="40" height="40" rx="5" stroke-width="2.5" display="none" />
     <rect id="hl-25" x="227.5" y="203.5" width="40" height="40" rx="5" stroke-width="2.5" display="none" />
     <rect id="hl-26" x="272.5" y="203.5" width="40" height="40" rx="5" stroke-width="2.5" display="none" />
@@ -212,18 +270,16 @@
     <rect id="hl-29" x="407.5" y="203.5" width="40" height="40" rx="5" stroke-width="2.5" display="none" />
     <rect id="hl-30" x="452.5" y="203.5" width="40" height="40" rx="5" stroke-width="2.5" display="none" />
     <rect id="hl-31" x="497.5" y="203.5" width="40" height="40" rx="5" stroke-width="2.5" display="none" />
-    
+
     <rect id="hl-32" x="182.5" y="248.5" width="40" height="40" rx="5" stroke-width="2.5" display="none" />
     <rect id="hl-33" x="227.5" y="248.5" width="40" height="40" rx="5" stroke-width="2.5" display="none" />
     <rect id="hl-34" x="272.5" y="248.5" width="40" height="40" rx="5" stroke-width="2.5" display="none" />
     <rect id="hl-35" x="317.5" y="248.5" width="40" height="40" rx="5" stroke-width="2.5" display="none" />
-	    <!-- Row 4 (sq 32..39, y = 248.5) -->
     <rect id="hl-36" x="362.5" y="248.5" width="40" height="40" rx="5" stroke-width="2.5" display="none" />
     <rect id="hl-37" x="407.5" y="248.5" width="40" height="40" rx="5" stroke-width="2.5" display="none" />
     <rect id="hl-38" x="452.5" y="248.5" width="40" height="40" rx="5" stroke-width="2.5" display="none" />
     <rect id="hl-39" x="497.5" y="248.5" width="40" height="40" rx="5" stroke-width="2.5" display="none" />
 
-    <!-- Row 5 (sq 40..47, y = 293.5) -->
     <rect id="hl-40" x="182.5" y="293.5" width="40" height="40" rx="5" stroke-width="2.5" display="none" />
     <rect id="hl-41" x="227.5" y="293.5" width="40" height="40" rx="5" stroke-width="2.5" display="none" />
     <rect id="hl-42" x="272.5" y="293.5" width="40" height="40" rx="5" stroke-width="2.5" display="none" />
@@ -233,7 +289,6 @@
     <rect id="hl-46" x="452.5" y="293.5" width="40" height="40" rx="5" stroke-width="2.5" display="none" />
     <rect id="hl-47" x="497.5" y="293.5" width="40" height="40" rx="5" stroke-width="2.5" display="none" />
 
-    <!-- Row 6 (sq 48..55, y = 338.5) -->
     <rect id="hl-48" x="182.5" y="338.5" width="40" height="40" rx="5" stroke-width="2.5" display="none" />
     <rect id="hl-49" x="227.5" y="338.5" width="40" height="40" rx="5" stroke-width="2.5" display="none" />
     <rect id="hl-50" x="272.5" y="338.5" width="40" height="40" rx="5" stroke-width="2.5" display="none" />
@@ -243,7 +298,6 @@
     <rect id="hl-54" x="452.5" y="338.5" width="40" height="40" rx="5" stroke-width="2.5" display="none" />
     <rect id="hl-55" x="497.5" y="338.5" width="40" height="40" rx="5" stroke-width="2.5" display="none" />
 
-    <!-- Row 7 (sq 56..63, y = 383.5) -->
     <rect id="hl-56" x="182.5" y="383.5" width="40" height="40" rx="5" stroke-width="2.5" display="none" />
     <rect id="hl-57" x="227.5" y="383.5" width="40" height="40" rx="5" stroke-width="2.5" display="none" />
     <rect id="hl-58" x="272.5" y="383.5" width="40" height="40" rx="5" stroke-width="2.5" display="none" />
@@ -254,35 +308,108 @@
     <rect id="hl-63" x="497.5" y="383.5" width="40" height="40" rx="5" stroke-width="2.5" display="none" />
   </g>
 
-	
-<g id="pieces" pointer-events="none">
-  <!-- Ivory pieces 0..11 -->
-  <g id="chk-0" pointer-events="none"><use href="#draughts-piece-base" fill="url(#chk-white)" stroke="#92400e" stroke-width="1.5" pointer-events="none"/><use id="chk-0-king" href="#king-crown" display="none" pointer-events="none"/></g>
-  <g id="chk-1" pointer-events="none"><use href="#draughts-piece-base" fill="url(#chk-white)" stroke="#92400e" stroke-width="1.5" pointer-events="none"/><use id="chk-1-king" href="#king-crown" display="none" pointer-events="none"/></g>
-  <g id="chk-2" pointer-events="none"><use href="#draughts-piece-base" fill="url(#chk-white)" stroke="#92400e" stroke-width="1.5" pointer-events="none"/><use id="chk-2-king" href="#king-crown" display="none" pointer-events="none"/></g>
-  <g id="chk-3" pointer-events="none"><use href="#draughts-piece-base" fill="url(#chk-white)" stroke="#92400e" stroke-width="1.5" pointer-events="none"/><use id="chk-3-king" href="#king-crown" display="none" pointer-events="none"/></g>
-  <g id="chk-4" pointer-events="none"><use href="#draughts-piece-base" fill="url(#chk-white)" stroke="#92400e" stroke-width="1.5" pointer-events="none"/><use id="chk-4-king" href="#king-crown" display="none" pointer-events="none"/></g>
-  <g id="chk-5" pointer-events="none"><use href="#draughts-piece-base" fill="url(#chk-white)" stroke="#92400e" stroke-width="1.5" pointer-events="none"/><use id="chk-5-king" href="#king-crown" display="none" pointer-events="none"/></g>
-  <g id="chk-6" pointer-events="none"><use href="#draughts-piece-base" fill="url(#chk-white)" stroke="#92400e" stroke-width="1.5" pointer-events="none"/><use id="chk-6-king" href="#king-crown" display="none" pointer-events="none"/></g>
-  <g id="chk-7" pointer-events="none"><use href="#draughts-piece-base" fill="url(#chk-white)" stroke="#92400e" stroke-width="1.5" pointer-events="none"/><use id="chk-7-king" href="#king-crown" display="none" pointer-events="none"/></g>
-  <g id="chk-8" pointer-events="none"><use href="#draughts-piece-base" fill="url(#chk-white)" stroke="#92400e" stroke-width="1.5" pointer-events="none"/><use id="chk-8-king" href="#king-crown" display="none" pointer-events="none"/></g>
-  <g id="chk-9" pointer-events="none"><use href="#draughts-piece-base" fill="url(#chk-white)" stroke="#92400e" stroke-width="1.5" pointer-events="none"/><use id="chk-9-king" href="#king-crown" display="none" pointer-events="none"/></g>
-  <g id="chk-10" pointer-events="none"><use href="#draughts-piece-base" fill="url(#chk-white)" stroke="#92400e" stroke-width="1.5" pointer-events="none"/><use id="chk-10-king" href="#king-crown" display="none" pointer-events="none"/></g>
-  <g id="chk-11" pointer-events="none"><use href="#draughts-piece-base" fill="url(#chk-white)" stroke="#92400e" stroke-width="1.5" pointer-events="none"/><use id="chk-11-king" href="#king-crown" display="none" pointer-events="none"/></g>
+  <!-- 24 Draughts Pieces (0..11 Ivory, 12..23 Ebony) -->
+  <g id="pieces" pointer-events="none">
+    <g id="chk-0" pointer-events="none"><use href="#draughts-piece-base" fill="url(#chk-white)" stroke="#92400e" stroke-width="1.5" pointer-events="none"/><use id="chk-0-king" href="#king-crown" display="none" pointer-events="none"/></g>
+    <g id="chk-1" pointer-events="none"><use href="#draughts-piece-base" fill="url(#chk-white)" stroke="#92400e" stroke-width="1.5" pointer-events="none"/><use id="chk-1-king" href="#king-crown" display="none" pointer-events="none"/></g>
+    <g id="chk-2" pointer-events="none"><use href="#draughts-piece-base" fill="url(#chk-white)" stroke="#92400e" stroke-width="1.5" pointer-events="none"/><use id="chk-2-king" href="#king-crown" display="none" pointer-events="none"/></g>
+    <g id="chk-3" pointer-events="none"><use href="#draughts-piece-base" fill="url(#chk-white)" stroke="#92400e" stroke-width="1.5" pointer-events="none"/><use id="chk-3-king" href="#king-crown" display="none" pointer-events="none"/></g>
+    <g id="chk-4" pointer-events="none"><use href="#draughts-piece-base" fill="url(#chk-white)" stroke="#92400e" stroke-width="1.5" pointer-events="none"/><use id="chk-4-king" href="#king-crown" display="none" pointer-events="none"/></g>
+    <g id="chk-5" pointer-events="none"><use href="#draughts-piece-base" fill="url(#chk-white)" stroke="#92400e" stroke-width="1.5" pointer-events="none"/><use id="chk-5-king" href="#king-crown" display="none" pointer-events="none"/></g>
+    <g id="chk-6" pointer-events="none"><use href="#draughts-piece-base" fill="url(#chk-white)" stroke="#92400e" stroke-width="1.5" pointer-events="none"/><use id="chk-6-king" href="#king-crown" display="none" pointer-events="none"/></g>
+    <g id="chk-7" pointer-events="none"><use href="#draughts-piece-base" fill="url(#chk-white)" stroke="#92400e" stroke-width="1.5" pointer-events="none"/><use id="chk-7-king" href="#king-crown" display="none" pointer-events="none"/></g>
+    <g id="chk-8" pointer-events="none"><use href="#draughts-piece-base" fill="url(#chk-white)" stroke="#92400e" stroke-width="1.5" pointer-events="none"/><use id="chk-8-king" href="#king-crown" display="none" pointer-events="none"/></g>
+    <g id="chk-9" pointer-events="none"><use href="#draughts-piece-base" fill="url(#chk-white)" stroke="#92400e" stroke-width="1.5" pointer-events="none"/><use id="chk-9-king" href="#king-crown" display="none" pointer-events="none"/></g>
+    <g id="chk-10" pointer-events="none"><use href="#draughts-piece-base" fill="url(#chk-white)" stroke="#92400e" stroke-width="1.5" pointer-events="none"/><use id="chk-10-king" href="#king-crown" display="none" pointer-events="none"/></g>
+    <g id="chk-11" pointer-events="none"><use href="#draughts-piece-base" fill="url(#chk-white)" stroke="#92400e" stroke-width="1.5" pointer-events="none"/><use id="chk-11-king" href="#king-crown" display="none" pointer-events="none"/></g>
 
-  <!-- Ebony pieces 12..23 -->
-  <g id="chk-12" pointer-events="none"><use href="#draughts-piece-base" fill="url(#chk-black)" stroke="#94a3b8" stroke-width="1.5" pointer-events="none"/><use id="chk-12-king" href="#king-crown" display="none" pointer-events="none"/></g>
-  <g id="chk-13" pointer-events="none"><use href="#draughts-piece-base" fill="url(#chk-black)" stroke="#94a3b8" stroke-width="1.5" pointer-events="none"/><use id="chk-13-king" href="#king-crown" display="none" pointer-events="none"/></g>
-  <g id="chk-14" pointer-events="none"><use href="#draughts-piece-base" fill="url(#chk-black)" stroke="#94a3b8" stroke-width="1.5" pointer-events="none"/><use id="chk-14-king" href="#king-crown" display="none" pointer-events="none"/></g>
-  <g id="chk-15" pointer-events="none"><use href="#draughts-piece-base" fill="url(#chk-black)" stroke="#94a3b8" stroke-width="1.5" pointer-events="none"/><use id="chk-15-king" href="#king-crown" display="none" pointer-events="none"/></g>
-  <g id="chk-16" pointer-events="none"><use href="#draughts-piece-base" fill="url(#chk-black)" stroke="#94a3b8" stroke-width="1.5" pointer-events="none"/><use id="chk-16-king" href="#king-crown" display="none" pointer-events="none"/></g>
-  <g id="chk-17" pointer-events="none"><use href="#draughts-piece-base" fill="url(#chk-black)" stroke="#94a3b8" stroke-width="1.5" pointer-events="none"/><use id="chk-17-king" href="#king-crown" display="none" pointer-events="none"/></g>
-  <g id="chk-18" pointer-events="none"><use href="#draughts-piece-base" fill="url(#chk-black)" stroke="#94a3b8" stroke-width="1.5" pointer-events="none"/><use id="chk-18-king" href="#king-crown" display="none" pointer-events="none"/></g>
-  <g id="chk-19" pointer-events="none"><use href="#draughts-piece-base" fill="url(#chk-black)" stroke="#94a3b8" stroke-width="1.5" pointer-events="none"/><use id="chk-19-king" href="#king-crown" display="none" pointer-events="none"/></g>
-  <g id="chk-20" pointer-events="none"><use href="#draughts-piece-base" fill="url(#chk-black)" stroke="#94a3b8" stroke-width="1.5" pointer-events="none"/><use id="chk-20-king" href="#king-crown" display="none" pointer-events="none"/></g>
-  <g id="chk-21" pointer-events="none"><use href="#draughts-piece-base" fill="url(#chk-black)" stroke="#94a3b8" stroke-width="1.5" pointer-events="none"/><use id="chk-21-king" href="#king-crown" display="none" pointer-events="none"/></g>
-  <g id="chk-22" pointer-events="none"><use href="#draughts-piece-base" fill="url(#chk-black)" stroke="#94a3b8" stroke-width="1.5" pointer-events="none"/><use id="chk-22-king" href="#king-crown" display="none" pointer-events="none"/></g>
-  <g id="chk-23" pointer-events="none"><use href="#draughts-piece-base" fill="url(#chk-black)" stroke="#94a3b8" stroke-width="1.5" pointer-events="none"/><use id="chk-23-king" href="#king-crown" display="none" pointer-events="none"/></g>
-</g>
+    <g id="chk-12" pointer-events="none"><use href="#draughts-piece-base" fill="url(#chk-black)" stroke="#94a3b8" stroke-width="1.5" pointer-events="none"/><use id="chk-12-king" href="#king-crown" display="none" pointer-events="none"/></g>
+    <g id="chk-13" pointer-events="none"><use href="#draughts-piece-base" fill="url(#chk-black)" stroke="#94a3b8" stroke-width="1.5" pointer-events="none"/><use id="chk-13-king" href="#king-crown" display="none" pointer-events="none"/></g>
+    <g id="chk-14" pointer-events="none"><use href="#draughts-piece-base" fill="url(#chk-black)" stroke="#94a3b8" stroke-width="1.5" pointer-events="none"/><use id="chk-14-king" href="#king-crown" display="none" pointer-events="none"/></g>
+    <g id="chk-15" pointer-events="none"><use href="#draughts-piece-base" fill="url(#chk-black)" stroke="#94a3b8" stroke-width="1.5" pointer-events="none"/><use id="chk-15-king" href="#king-crown" display="none" pointer-events="none"/></g>
+    <g id="chk-16" pointer-events="none"><use href="#draughts-piece-base" fill="url(#chk-black)" stroke="#94a3b8" stroke-width="1.5" pointer-events="none"/><use id="chk-16-king" href="#king-crown" display="none" pointer-events="none"/></g>
+    <g id="chk-17" pointer-events="none"><use href="#draughts-piece-base" fill="url(#chk-black)" stroke="#94a3b8" stroke-width="1.5" pointer-events="none"/><use id="chk-17-king" href="#king-crown" display="none" pointer-events="none"/></g>
+    <g id="chk-18" pointer-events="none"><use href="#draughts-piece-base" fill="url(#chk-black)" stroke="#94a3b8" stroke-width="1.5" pointer-events="none"/><use id="chk-18-king" href="#king-crown" display="none" pointer-events="none"/></g>
+    <g id="chk-19" pointer-events="none"><use href="#draughts-piece-base" fill="url(#chk-black)" stroke="#94a3b8" stroke-width="1.5" pointer-events="none"/><use id="chk-19-king" href="#king-crown" display="none" pointer-events="none"/></g>
+    <g id="chk-20" pointer-events="none"><use href="#draughts-piece-base" fill="url(#chk-black)" stroke="#94a3b8" stroke-width="1.5" pointer-events="none"/><use id="chk-20-king" href="#king-crown" display="none" pointer-events="none"/></g>
+    <g id="chk-21" pointer-events="none"><use href="#draughts-piece-base" fill="url(#chk-black)" stroke="#94a3b8" stroke-width="1.5" pointer-events="none"/><use id="chk-21-king" href="#king-crown" display="none" pointer-events="none"/></g>
+    <g id="chk-22" pointer-events="none"><use href="#draughts-piece-base" fill="url(#chk-black)" stroke="#94a3b8" stroke-width="1.5" pointer-events="none"/><use id="chk-22-king" href="#king-crown" display="none" pointer-events="none"/></g>
+    <g id="chk-23" pointer-events="none"><use href="#draughts-piece-base" fill="url(#chk-black)" stroke="#94a3b8" stroke-width="1.5" pointer-events="none"/><use id="chk-23-king" href="#king-crown" display="none" pointer-events="none"/></g>
+  </g>
 
-    
+  <!-- Right Sidebar: Visual Legend, English Draughts Rules & Shortcuts -->
+  <g id="right-sidebar">
+    <!-- Highlight Legend -->
+    <g id="legend-card" data-pedagogical="Colour guide for square highlights: Green = movable or forced jumper, Gold = selected, Cyan = target, Orange = AI hint.">
+      <rect x="556" y="66" width="222" height="122" rx="8" fill="url(#panel-bg)" stroke="#475569" stroke-width="1.1" />
+      <text x="570" y="86" fill="#e2e8f0" font-size="10" font-weight="700" letter-spacing="0.6">SQUARE HIGHLIGHTS</text>
+      <line x1="566" y1="94" x2="768" y2="94" stroke="#1e293b" stroke-width="1" />
+
+      <rect x="570" y="103" width="13" height="13" rx="3" fill="rgba(74,222,128,0.18)" stroke="#4ade80" stroke-width="1.8" />
+      <text x="592" y="114" fill="#cbd5e1" font-size="10" font-weight="600">Movable / Mandatory Jump</text>
+
+      <rect x="570" y="123" width="13" height="13" rx="3" fill="rgba(250,204,21,0.2)" stroke="#facc15" stroke-width="1.8" />
+      <text x="592" y="134" fill="#cbd5e1" font-size="10" font-weight="600">Selected Piece</text>
+
+      <rect x="570" y="143" width="13" height="13" rx="3" fill="rgba(56,189,248,0.24)" stroke="#38bdf8" stroke-width="1.8" />
+      <text x="592" y="154" fill="#cbd5e1" font-size="10" font-weight="600">Legal Destination Square</text>
+
+      <rect x="570" y="163" width="13" height="13" rx="3" fill="rgba(251,146,60,0.24)" stroke="#fb923c" stroke-width="1.8" />
+      <text x="592" y="174" fill="#cbd5e1" font-size="10" font-weight="600">Minimax AI Hint</text>
+    </g>
+
+    <!-- Rules Summary -->
+    <g id="rules-card" data-pedagogical="Official English Draughts rules: mandatory captures, chained multi-jumps, crowning ends turn, win by capture or blockade.">
+      <rect x="556" y="198" width="222" height="154" rx="8" fill="url(#panel-bg)" stroke="#475569" stroke-width="1.1" />
+      <text x="570" y="218" fill="#e2e8f0" font-size="10" font-weight="700" letter-spacing="0.6">ENGLISH DRAUGHTS RULES</text>
+      <line x1="566" y1="226" x2="768" y2="226" stroke="#1e293b" stroke-width="1" />
+
+      <text x="570" y="244" fill="#cbd5e1" font-size="9.5">• Captures are always mandatory.</text>
+      <text x="570" y="262" fill="#cbd5e1" font-size="9.5">• Multi-jump chains must continue.</text>
+      <text x="570" y="280" fill="#cbd5e1" font-size="9.5">• Reaching the far rank crowns a</text>
+      <text x="578" y="293" fill="#facc15" font-size="9.5" font-weight="600">King &amp; ends your turn.</text>
+      <text x="570" y="311" fill="#cbd5e1" font-size="9.5">• Kings move &amp; jump all 4 diagonals.</text>
+      <text x="570" y="329" fill="#cbd5e1" font-size="9.5">• Win by capturing all pieces or</text>
+      <text x="578" y="342" fill="#cbd5e1" font-size="9.5">blocking every opponent move.</text>
+    </g>
+
+    <!-- Keyboard Shortcuts -->
+    <g id="shortcuts-card">
+      <rect x="556" y="362" width="222" height="64" rx="8" fill="url(#panel-bg)" stroke="#475569" stroke-width="1.1" />
+      <text x="570" y="381" fill="#94a3b8" font-size="9" font-weight="700" letter-spacing="0.6">KEYBOARD SHORTCUTS</text>
+      <text x="570" y="400" fill="#e2e8f0" font-size="9.5" font-weight="600">U Undo  ·  H Hint  ·  N New Game</text>
+      <text x="570" y="416" fill="#94a3b8" font-size="9">Esc Clear selected piece</text>
+    </g>
+  </g>
+
+  <!-- Bottom Live Status Bar -->
+  <rect x="22" y="445" width="756" height="21" rx="5" fill="#0f172a" stroke="#334155" stroke-width="1" />
+  <text id="status-msg" x="400" y="459" fill="#e2e8f0" font-size="11" font-weight="600" text-anchor="middle">Ivory to move — click a highlighted piece, then a target square.</text>
+
+  <!-- Win / Draw Modal Overlay -->
+  <g id="win-overlay" display="none">
+    <rect x="0" y="0" width="800" height="480" fill="rgba(7,11,22,0.78)" />
+    <rect id="win-card-bg" x="190" y="108" width="420" height="264" rx="16" fill="#0f172a" stroke="#4ade80" stroke-width="2.5" />
+
+    <!-- Crown Emblem -->
+    <circle cx="400" cy="150" r="24" fill="#1e293b" stroke="#facc15" stroke-width="1.8" />
+    <g transform="translate(400,150) scale(1.65)">
+      <use href="#king-crown" />
+    </g>
+
+    <text id="win-headline" x="400" y="204" fill="#f8fafc" font-size="23" font-weight="800" text-anchor="middle" letter-spacing="0.8">IVORY WINS!</text>
+    <text id="win-subtext" x="400" y="230" fill="#cbd5e1" font-size="12.5" font-weight="500" text-anchor="middle">All Ebony pieces captured!</text>
+
+    <line x1="226" y1="248" x2="574" y2="248" stroke="#334155" stroke-width="1" />
+    <text id="win-match-txt" x="400" y="276" fill="#facc15" font-size="13" font-weight="700" text-anchor="middle" letter-spacing="0.8">MATCH SCORE   0  –  0</text>
+
+    <g id="btn-rematch" style="cursor:pointer">
+      <rect x="218" y="302" width="176" height="42" rx="9" fill="#16a34a" stroke="#4ade80" stroke-width="1.5" />
+      <text x="306" y="328" fill="#ffffff" font-size="12" font-weight="800" text-anchor="middle" letter-spacing="0.5">PLAY NEXT GAME</text>
+    </g>
+    <g id="btn-reset-score-win" style="cursor:pointer">
+      <rect x="406" y="302" width="176" height="42" rx="9" fill="#1e293b" stroke="#64748b" stroke-width="1.5" />
+      <text x="494" y="328" fill="#e2e8f0" font-size="12" font-weight="700" text-anchor="middle" letter-spacing="0.5">RESET MATCH</text>
+    </g>
+  </g>
+</svg>

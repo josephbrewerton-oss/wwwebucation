@@ -1,14 +1,15 @@
 // src/pages/player/playerDrawerOrchestrator.ts
 import {
+  getCustomCartridges,
   saveCustomCartridge,
   type CartridgeDefinition,
 } from '../../services/cartridgeStore';
 import { renderPlayerEmbedModal } from '../../components/player/PlayerEmbedModal';
-import { renderNanoAiTutorDrawer } from '../../components/player/NanoAiTutorDrawer';
+import { renderNanoAiTutorDrawer, type NanoCartridgeMeta } from '../../components/player/NanoAiTutorDrawer';
 import { renderAstInteractiveLabDrawer } from '../../components/player/AstInteractiveLabDrawer';
 import { renderEppDiagnosticsDrawer } from '../../components/player/EppDiagnosticsDrawer';
 import type { PlayerDisplayMode } from '../../types/playerConfig';
-import { getPresetMeta } from './playerCatalog';
+import { getPresetMeta, VALID_PRESET_IDS } from './playerCatalog';
 import type { PlayerTransport } from './playerTransport';
 import type { PlayerDomRefs, PlayerRuntimeState } from './playerTypes';
 import { isDynamicImportError, recoverFromStaleChunk } from '../../registerServiceWorker';
@@ -918,6 +919,24 @@ export function createPlayerDrawerController(
     dom.drawerMount.style.display = 'block';
 
     if (state.activeDrawer === 'ai-tutor') {
+      const customMatch = getCustomCartridges().find(
+        (c) => c.id === state.activePreset && c.source !== 'builtin'
+      );
+      const isImportedCart = Boolean(
+        customMatch ||
+        !VALID_PRESET_IDS.has(state.activePreset) ||
+        state.lastMountedCustomPresetId === state.activePreset
+      );
+      const presetMeta = getPresetMeta(state.activePreset);
+      const cartridgeMeta: NanoCartridgeMeta = {
+        id: state.activePreset,
+        title: customMatch?.title || presetMeta.label || state.activePreset,
+        stage: customMatch?.stage || presetMeta.stage || (isImportedCart ? 'IMPORTED' : 'CURRICULUM'),
+        desc: customMatch?.desc || '',
+        source: customMatch?.source || (isImportedCart ? 'imported' : 'builtin'),
+        isImported: isImportedCart,
+      };
+
       const drawerEl = renderNanoAiTutorDrawer({
         isOpen: true,
         onClose: () => {
@@ -925,6 +944,7 @@ export function createPlayerDrawerController(
           renderActiveDrawer();
         },
         preset: state.activePreset,
+        cartridgeMeta,
         postToPlayer: (payload) => transport.postToPlayer(payload),
         latestTelemetry: state.latestTelemetry,
         activeQuiz: state.activeQuizContext,

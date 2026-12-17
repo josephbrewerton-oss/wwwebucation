@@ -48,10 +48,23 @@ export interface QuizCheckpointContext {
   autoAsk?: boolean;
 }
 
+export interface NanoCartridgeMeta {
+  id: string;
+  title: string;
+  stage?: string;
+  desc?: string;
+  source: 'builtin' | 'imported' | 'user' | 'custom' | string;
+  isImported: boolean;
+  availableSelectors?: string[];
+  pedagogicalHints?: string[];
+  skills?: string[];
+}
+
 export interface NanoAiTutorDrawerProps {
   isOpen: boolean;
   onClose: () => void;
   preset: string;
+  cartridgeMeta?: NanoCartridgeMeta | null;
   postToPlayer: (payload: Record<string, any>) => void;
   currentProgress?: number;
   activeKeyframe?: { title: string; rule: string } | null;
@@ -64,6 +77,7 @@ export interface NanoAiTutorDrawerProps {
 export interface NanoAiTutorDrawerHandle {
   element: HTMLElement;
   updateTelemetry: (telemetry: PlayerTelemetryEvent | null) => void;
+  updateContextSnapshot?: (snapshot: ContextSnapshot | null) => void;
   setDemonstrating: (demonstrating: boolean) => void;
   askCheckpoint: (quiz: QuizCheckpointContext, autoRun?: boolean) => void;
   askQuestion: (query: string, demonstrate?: boolean) => void;
@@ -71,13 +85,21 @@ export interface NanoAiTutorDrawerHandle {
 
 export interface ContextSnapshot {
   sceneId: string;
-  title: string;
-  stage: string;
-  progress: number;
-  currentTime: number;
-  duration: number;
-  vars: Record<string, any>;
-  computed: Record<string, any>;
+  title?: string;
+  stage?: string;
+  desc?: string;
+  source?: 'builtin' | 'imported' | 'user' | 'custom' | string;
+  isImported?: boolean;
+  archetype?: string;
+  skills?: string[];
+  availableSelectors?: string[];
+  pedagogicalHints?: string[];
+  progress?: number;
+  t?: number;
+  currentTime?: number;
+  duration?: number;
+  vars?: Record<string, any>;
+  computed?: Record<string, any>;
 }
 
 export interface ChatLogItem {
@@ -88,7 +110,19 @@ export interface ChatLogItem {
   rawSExpr?: string;
 }
 
-export function getQuickQuestions(preset: string): string[] {
+export function getQuickQuestions(
+  preset: string,
+  meta?: { isImported?: boolean; title?: string } | null
+): string[] {
+  if (meta?.isImported) {
+    const label = (meta.title || preset || 'this imported cartridge').trim();
+    return [
+      `Explain how "${label}" works from its live stage and variables`,
+      `Which interactive elements are active on screen in "${label}"?`,
+      `Give me a quick question to check my understanding of "${label}"`,
+    ];
+  }
+
   switch (preset) {
     case 'kinetic-gas':
       return [
@@ -147,8 +181,8 @@ export function getQuickQuestions(preset: string): string[] {
       ];
     default:
       return [
-        'Explain the physics and math principles shown in this lab',
-        'What happens if I change the key variables?',
+        'Explain the core concepts shown in this cartridge',
+        'What happens if I change the key variables or controls?',
         'Give me a challenging question to test my understanding',
       ];
   }
@@ -163,13 +197,29 @@ export function renderNanoAiTutorDrawer(props: NanoAiTutorDrawerProps): HTMLElem
   const {
     onClose,
     preset,
+    cartridgeMeta,
     postToPlayer,
     currentProgress = 0,
     activeKeyframe,
     onCancelDemonstration,
   } = props;
 
-  let latestTelemetry: PlayerTelemetryEvent | null | undefined = props.latestTelemetry;
+  let liveMeta: NanoCartridgeMeta = {
+    id: cartridgeMeta?.id || preset,
+    title: cartridgeMeta?.title || preset,
+    stage: cartridgeMeta?.stage || '',
+    desc: cartridgeMeta?.desc || '',
+    source: cartridgeMeta?.source || 'builtin',
+    isImported: Boolean(cartridgeMeta?.isImported ?? (cartridgeMeta?.source && cartridgeMeta.source !== 'builtin')),
+    availableSelectors: cartridgeMeta?.availableSelectors ? [...cartridgeMeta.availableSelectors] : [],
+    pedagogicalHints: cartridgeMeta?.pedagogicalHints ? [...cartridgeMeta.pedagogicalHints] : [],
+    skills: cartridgeMeta?.skills ? [...cartridgeMeta.skills] : [],
+  };
+  let liveSnapshot: ContextSnapshot | null = null;
+  let latestTelemetry: PlayerTelemetryEvent | null | undefined =
+    props.latestTelemetry && (!props.latestTelemetry.sceneId || props.latestTelemetry.sceneId === preset)
+      ? props.latestTelemetry
+      : null;
   let activeQuiz: QuizCheckpointContext | null | undefined = props.activeQuiz || null;
   let isAiDemonstrating = Boolean(props.isAiDemonstrating);
   let activeTab: 'copilot' | 'generator' | 'grader' = 'copilot';
@@ -185,10 +235,19 @@ export function renderNanoAiTutorDrawer(props: NanoAiTutorDrawerProps): HTMLElem
   let rayHitEl: HTMLElement | null = null;
   let camStateEl: HTMLElement | null = null;
 
+  const escHtml = (val: string) =>
+    String(val || '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+
   const chatLog: ChatLogItem[] = [
     {
       sender: 'nano',
-      text: 'Hello! I am your on-device Gemini Nano tutor for this vector lab. Ask me anything, answer a checkpoint quiz, or click "✨ Show Me How" to watch me physically demonstrate on the simulation stage!',
+      text: liveMeta.isImported
+        ? `Hello! I am your on-device Gemini Nano tutor inspecting your imported cartridge "${liveMeta.title}". Ask me about its live stage elements or variables, or click "✨ Show Me How" for a guided highlight!`
+        : `Hello! I am your on-device Gemini Nano tutor for "${liveMeta.title}". Ask me anything, answer a checkpoint quiz, or click "✨ Show Me How" to watch me physically demonstrate on the simulation stage!`,
     },
   ];
 
@@ -262,6 +321,13 @@ export function renderNanoAiTutorDrawer(props: NanoAiTutorDrawerProps): HTMLElem
       badgeText = '⚪ Local Rule Engine (Nano Unavailable)';
     }
 
+    const sourcePillBg = liveMeta.isImported ? 'rgba(168, 85, 247, 0.22)' : 'rgba(56, 189, 248, 0.16)';
+    const sourcePillColor = liveMeta.isImported ? '#e9d5ff' : '#bae6fd';
+    const sourcePillBorder = liveMeta.isImported ? '#a855f7' : '#0284c7';
+    const sourcePillText = liveMeta.isImported
+      ? `📦 Imported Cartridge · ${escHtml(liveMeta.title)}`
+      : `🏛️ Built-in · ${escHtml(liveMeta.title)}`;
+
     headerLeft.innerHTML = `
       <span style="font-size: 1.4rem;">✨</span>
       <div>
@@ -271,6 +337,9 @@ export function renderNanoAiTutorDrawer(props: NanoAiTutorDrawerProps): HTMLElem
           </h3>
           <span style="font-size: 0.68rem; font-weight: 800; padding: 2px 8px; border-radius: 9999px; background: ${badgeBg}; color: ${badgeColor}; border: 1px solid ${badgeBorder};">
             ${badgeText}
+          </span>
+          <span style="font-size: 0.68rem; font-weight: 800; padding: 2px 8px; border-radius: 9999px; background: ${sourcePillBg}; color: ${sourcePillColor}; border: 1px solid ${sourcePillBorder};">
+            ${sourcePillText}
           </span>
         </div>
         <p style="margin: 2px 0 0; font-size: 0.74rem; color: #94a3b8;">
@@ -482,99 +551,117 @@ export function renderNanoAiTutorDrawer(props: NanoAiTutorDrawerProps): HTMLElem
         copilotContainer.appendChild(banner);
       }
 
-      // Spatial Telemetry Box
-      const telemetryBox = document.createElement('div');
-      telemetryBox.style.cssText = 'padding: 10px 14px; background: linear-gradient(135deg, rgba(15, 23, 42, 0.95) 0%, rgba(30, 41, 59, 0.85) 100%); border: 1px solid rgba(56, 189, 248, 0.35); border-radius: 10px; display: flex; flex-direction: column; gap: 8px;';
+      // Live Spatial Telemetry (for 3D raycast scenes) OR Grounded Cartridge Context Strip
+      const hasRealSpatialTelemetry = Boolean(
+        latestTelemetry?.spatialTelemetry?.rayHitSExpr ||
+        latestTelemetry?.spatialTelemetry?.sExpr ||
+        latestTelemetry?.spatialTelemetry?.cameraStateSExpr
+      );
+      if (hasRealSpatialTelemetry) {
+        const telemetryBox = document.createElement('div');
+        telemetryBox.style.cssText = 'padding: 10px 14px; background: linear-gradient(135deg, rgba(15, 23, 42, 0.95) 0%, rgba(30, 41, 59, 0.85) 100%); border: 1px solid rgba(56, 189, 248, 0.35); border-radius: 10px; display: flex; flex-direction: column; gap: 8px;';
 
-      const telemHeader = document.createElement('div');
-      telemHeader.style.cssText = 'display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 6px;';
-      telemHeader.innerHTML = `
-        <div style="display: flex; align-items: center; gap: 8px;">
-          <span style="font-size: 1.0rem;">🎯</span>
-          <span style="font-size: 0.78rem; font-weight: 800; color: #38bdf8; letter-spacing: 0.02em;">
-            Spatial Telemetry Emission &bull; Proprioceptive Awareness
-          </span>
-          <span style="font-size: 0.65rem; font-weight: 700; padding: 2px 6px; border-radius: 4px; background: rgba(56, 189, 248, 0.15); color: #7dd3fc; border: 1px solid rgba(56, 189, 248, 0.3);">
-            Zero-Raster Token Stream
-          </span>
-        </div>
-      `;
+        const telemHeader = document.createElement('div');
+        telemHeader.style.cssText = 'display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 6px;';
+        telemHeader.innerHTML = `
+          <div style="display: flex; align-items: center; gap: 8px;">
+            <span style="font-size: 1.0rem;">🎯</span>
+            <span style="font-size: 0.78rem; font-weight: 800; color: #38bdf8; letter-spacing: 0.02em;">
+              Spatial Telemetry Emission &bull; Proprioceptive Awareness
+            </span>
+            <span style="font-size: 0.65rem; font-weight: 700; padding: 2px 6px; border-radius: 4px; background: rgba(56, 189, 248, 0.15); color: #7dd3fc; border: 1px solid rgba(56, 189, 248, 0.3);">
+              Zero-Raster Token Stream
+            </span>
+          </div>
+        `;
 
-      const telemButtons = document.createElement('div');
-      telemButtons.style.cssText = 'display: flex; gap: 6px; flex-wrap: wrap;';
+        const telemButtons = document.createElement('div');
+        telemButtons.style.cssText = 'display: flex; gap: 6px; flex-wrap: wrap;';
 
-      const orbitBtn = document.createElement('button');
-      orbitBtn.type = 'button';
-      orbitBtn.style.cssText = 'padding: 3px 8px; border-radius: 6px; background: rgba(56, 189, 248, 0.15); color: #38bdf8; border: 1px solid rgba(56, 189, 248, 0.4); font-size: 0.68rem; font-weight: 800; cursor: pointer;';
-      orbitBtn.textContent = '🔭 Orbit View (Δθ:+20°, Δϕ:-10°)';
-      orbitBtn.onclick = () => {
-        postToPlayer({
-          type: 'ACTUATE_OPCODE',
-          opcode: '(:rotate-camera :theta 20.0 :phi -10.0 :relative true)',
-        });
-      };
+        const orbitBtn = document.createElement('button');
+        orbitBtn.type = 'button';
+        orbitBtn.style.cssText = 'padding: 3px 8px; border-radius: 6px; background: rgba(56, 189, 248, 0.15); color: #38bdf8; border: 1px solid rgba(56, 189, 248, 0.4); font-size: 0.68rem; font-weight: 800; cursor: pointer;';
+        orbitBtn.textContent = '🔭 Orbit View (Δθ:+20°, Δϕ:-10°)';
+        orbitBtn.onclick = () => {
+          postToPlayer({
+            type: 'ACTUATE_OPCODE',
+            opcode: '(:rotate-camera :theta 20.0 :phi -10.0 :relative true)',
+          });
+        };
 
-      const nudgeBtn = document.createElement('button');
-      nudgeBtn.type = 'button';
-      nudgeBtn.style.cssText = 'padding: 3px 8px; border-radius: 6px; background: rgba(234, 179, 8, 0.15); color: #facc15; border: 1px solid rgba(234, 179, 8, 0.4); font-size: 0.68rem; font-weight: 800; cursor: pointer;';
-      nudgeBtn.textContent = '⚡ Nudge Core/Probe ([0, 5, 0])';
-      nudgeBtn.onclick = () => {
-        const target = latestTelemetry?.spatialTelemetry?.hit?.target || '#coil-core';
-        postToPlayer({
-          type: 'ACTUATE_OPCODE',
-          opcode: `(:nudge :target "${target}" :dxyz [0.0 5.0 0.0])`,
-        });
-      };
+        const activeHitTarget = latestTelemetry?.spatialTelemetry?.hit?.target || liveMeta.availableSelectors?.[0] || '';
+        if (activeHitTarget) {
+          const nudgeBtn = document.createElement('button');
+          nudgeBtn.type = 'button';
+          nudgeBtn.style.cssText = 'padding: 3px 8px; border-radius: 6px; background: rgba(234, 179, 8, 0.15); color: #facc15; border: 1px solid rgba(234, 179, 8, 0.4); font-size: 0.68rem; font-weight: 800; cursor: pointer;';
+          nudgeBtn.textContent = `⚡ Nudge ${activeHitTarget}`;
+          nudgeBtn.onclick = () => {
+            postToPlayer({
+              type: 'ACTUATE_OPCODE',
+              opcode: `(:nudge :target "${activeHitTarget}" :dxyz [0.0 5.0 0.0])`,
+            });
+          };
+          telemButtons.appendChild(nudgeBtn);
+        }
 
-      const castRayBtn = document.createElement('button');
-      castRayBtn.type = 'button';
-      castRayBtn.style.cssText = 'padding: 3px 8px; border-radius: 6px; background: rgba(148, 163, 184, 0.15); color: #cbd5e1; border: 1px solid rgba(148, 163, 184, 0.3); font-size: 0.68rem; font-weight: 700; cursor: pointer;';
-      castRayBtn.textContent = '🎯 Cast Ray';
-      castRayBtn.onclick = () => {
-        postToPlayer({ type: 'CAST_CAMERA_RAY' });
-      };
+        const castRayBtn = document.createElement('button');
+        castRayBtn.type = 'button';
+        castRayBtn.style.cssText = 'padding: 3px 8px; border-radius: 6px; background: rgba(148, 163, 184, 0.15); color: #cbd5e1; border: 1px solid rgba(148, 163, 184, 0.3); font-size: 0.68rem; font-weight: 700; cursor: pointer;';
+        castRayBtn.textContent = '🎯 Cast Ray';
+        castRayBtn.onclick = () => {
+          postToPlayer({ type: 'CAST_CAMERA_RAY' });
+        };
 
-      telemButtons.appendChild(orbitBtn);
-      telemButtons.appendChild(nudgeBtn);
-      telemButtons.appendChild(castRayBtn);
-      telemHeader.appendChild(telemButtons);
-      telemetryBox.appendChild(telemHeader);
+        telemButtons.prepend(orbitBtn);
+        telemButtons.appendChild(castRayBtn);
+        telemHeader.appendChild(telemButtons);
+        telemetryBox.appendChild(telemHeader);
 
-      const tokenBox = document.createElement('div');
-      tokenBox.style.cssText = 'background: #090d16; padding: 6px 10px; border-radius: 6px; border: 1px solid #1e293b; font-family: monospace; font-size: 0.74rem; color: #4ade80; display: flex; flex-direction: column; gap: 4px; user-select: all;';
+        const tokenBox = document.createElement('div');
+        tokenBox.style.cssText = 'background: #090d16; padding: 6px 10px; border-radius: 6px; border: 1px solid #1e293b; font-family: monospace; font-size: 0.74rem; color: #4ade80; display: flex; flex-direction: column; gap: 4px; user-select: all;';
 
-      const tokenHeader = document.createElement('div');
-      tokenHeader.style.cssText = 'display: flex; justify-content: space-between; align-items: center;';
-      const tokenLabel = document.createElement('span');
-      tokenLabel.style.cssText = 'color: #94a3b8; font-size: 0.68rem;';
-      tokenLabel.textContent = 'RAY INTERSECTION TOKEN:';
-      const tokenSub = document.createElement('span');
-      tokenSub.style.cssText = 'color: #38bdf8; font-size: 0.68rem;';
-      tokenSub.textContent = 'Analytic Ray-Math (Zero GPU Drivers)';
-      tokenHeader.appendChild(tokenLabel);
-      tokenHeader.appendChild(tokenSub);
-      tokenBox.appendChild(tokenHeader);
+        const rayHitVal = document.createElement('div');
+        rayHitVal.style.cssText = 'font-weight: 700; overflow-x: auto; white-space: nowrap;';
+        rayHitVal.textContent = latestTelemetry?.spatialTelemetry?.rayHitSExpr || latestTelemetry?.spatialTelemetry?.sExpr || '';
+        rayHitEl = rayHitVal;
+        tokenBox.appendChild(rayHitVal);
 
-      const rayHitVal = document.createElement('div');
-      rayHitVal.style.cssText = 'font-weight: 700; overflow-x: auto; white-space: nowrap;';
-      rayHitVal.textContent = latestTelemetry?.spatialTelemetry?.rayHitSExpr || '(:ray-hit :target "#coil-core" :dist 4.2 :norm [0.0 1.0 0.0] :xyz [12.0 45.0 -8.5])';
-      rayHitEl = rayHitVal;
-      tokenBox.appendChild(rayHitVal);
-
-      const camStateVal = document.createElement('div');
-      camStateVal.style.cssText = 'color: #38bdf8; font-size: 0.70rem; overflow-x: auto; white-space: nowrap;';
-      if (latestTelemetry?.spatialTelemetry?.cameraStateSExpr) {
-        camStateVal.textContent = latestTelemetry.spatialTelemetry.cameraStateSExpr;
+        const camStateVal = document.createElement('div');
+        camStateVal.style.cssText = 'color: #38bdf8; font-size: 0.70rem; overflow-x: auto; white-space: nowrap;';
+        if (latestTelemetry?.spatialTelemetry?.cameraStateSExpr) {
+          camStateVal.textContent = latestTelemetry.spatialTelemetry.cameraStateSExpr;
+        } else {
+          camStateVal.style.display = 'none';
+        }
+        camStateEl = camStateVal;
+        tokenBox.appendChild(camStateVal);
+        telemetryBox.appendChild(tokenBox);
+        copilotContainer.appendChild(telemetryBox);
       } else {
-        camStateVal.style.display = 'none';
+        rayHitEl = null;
+        camStateEl = null;
+        const liveVars = (latestTelemetry?.variables && Object.keys(latestTelemetry.variables).length > 0)
+          ? latestTelemetry.variables
+          : (liveSnapshot?.vars || {});
+        const varKeys = Object.keys(liveVars).slice(0, 6);
+        const selCount = liveMeta.availableSelectors?.length || 0;
+        const ctxStrip = document.createElement('div');
+        ctxStrip.style.cssText = `padding: 8px 12px; background: rgba(15, 23, 42, 0.9); border: 1px solid ${liveMeta.isImported ? 'rgba(168, 85, 247, 0.45)' : 'rgba(56, 189, 248, 0.3)'}; border-radius: 8px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; font-size: 0.72rem; color: #cbd5e1;`;
+        ctxStrip.innerHTML = `
+          <div>
+            <strong style="color: ${liveMeta.isImported ? '#d8b4fe' : '#38bdf8'};">${liveMeta.isImported ? '📦 Grounded in Imported Cartridge' : '🎯 Grounded in Live Stage'}:</strong>
+            <span style="color:#f8fafc; font-weight:700;">${escHtml(liveMeta.title)}</span>
+            ${liveMeta.stage ? `<span style="color:#94a3b8;">(${escHtml(liveMeta.stage)})</span>` : ''}
+          </div>
+          <div style="font-family: monospace; font-size: 0.68rem; color: #94a3b8;">
+            ${varKeys.length > 0 ? `vars: ${escHtml(varKeys.join(', '))}` : 'live stage ready'}${selCount > 0 ? ` &bull; ${selCount} SVG IDs` : ''}
+          </div>
+        `;
+        copilotContainer.appendChild(ctxStrip);
       }
-      camStateEl = camStateVal;
-      tokenBox.appendChild(camStateVal);
-      telemetryBox.appendChild(tokenBox);
-      copilotContainer.appendChild(telemetryBox);
 
       // Quick questions
-      const quickQuestions = getQuickQuestions(preset);
+      const quickQuestions = getQuickQuestions(preset, { isImported: liveMeta.isImported, title: liveMeta.title });
       const quickBar = document.createElement('div');
       quickBar.style.cssText = 'display: flex; gap: 6px; overflow-x: auto; padding-bottom: 4px;';
       quickBar.innerHTML = '<span style="font-size: 0.72rem; color: #94a3b8; align-self: center; white-space: nowrap;">Suggested:</span>';
@@ -943,9 +1030,10 @@ export function renderNanoAiTutorDrawer(props: NanoAiTutorDrawerProps): HTMLElem
 
     // Respect Eco Mode: do not silently opt in or spin up neural models without explicit user consent
     if (!hasConsent) {
+      const sourceNote = liveMeta.isImported ? 'imported cartridge' : 'simulation';
       const ecoText = effectiveQuiz
-        ? `${effectiveQuiz.distractorNudge || ''} ${effectiveQuiz.explanation || `Look closely at how the active variables (${JSON.stringify(effectiveQuiz.vars || {})}) relate to the question in ${preset}.`}`.trim()
-        : `[Eco Mode · Local Rules] In this ${preset} simulation, adjusting the input sliders updates the SVG geometry deterministically. Use "Activate Private AI" above if you want on-device Gemini Nano explanations.`;
+        ? `${effectiveQuiz.distractorNudge || ''} ${effectiveQuiz.explanation || `Look closely at how the active variables (${JSON.stringify(effectiveQuiz.vars || {})}) relate to the question in "${liveMeta.title}".`}`.trim()
+        : `[Eco Mode · Local Rules] In this ${sourceNote} ("${liveMeta.title}"), your controls and interactions update the live SVG stage deterministically. Use "Activate Private AI" above if you want on-device Gemini Nano explanations.`;
       chatLog.push({ sender: 'nano', text: ecoText });
       refresh();
       return;
@@ -955,12 +1043,29 @@ export function renderNanoAiTutorDrawer(props: NanoAiTutorDrawerProps): HTMLElem
     refresh();
 
     try {
-      const telemetryForPrompt: Partial<PlayerTelemetryEvent> = latestTelemetry || {
+      const matchedTelemetry =
+        latestTelemetry && (!latestTelemetry.sceneId || latestTelemetry.sceneId === preset)
+          ? latestTelemetry
+          : null;
+      const mergedVars = {
+        ...(liveSnapshot?.vars || {}),
+        ...(matchedTelemetry?.variables || {}),
+        ...(effectiveQuiz?.vars || {}),
+      };
+      const telemetryForPrompt: Partial<PlayerTelemetryEvent> = {
+        ...(matchedTelemetry || {}),
         sceneId: effectiveQuiz?.sceneId || preset,
-        progress: effectiveQuiz?.progress ?? currentProgress,
-        activeKeyframe: 0,
-        variables: effectiveQuiz?.vars || {},
-        lastUserAction: effectiveQuiz ? 'CHECKPOINT_HELP' : 'QUESTION',
+        sceneTitle: liveMeta.title,
+        sceneStage: liveMeta.stage,
+        sceneSource: liveMeta.source,
+        isImported: liveMeta.isImported,
+        progress: effectiveQuiz?.progress ?? matchedTelemetry?.progress ?? liveSnapshot?.progress ?? currentProgress,
+        activeKeyframe: matchedTelemetry?.activeKeyframe ?? 0,
+        variables: mergedVars,
+        availableSelectors: liveMeta.availableSelectors,
+        pedagogicalHints: liveMeta.pedagogicalHints,
+        skills: liveMeta.skills,
+        lastUserAction: effectiveQuiz ? 'CHECKPOINT_HELP' : (matchedTelemetry?.lastUserAction || 'QUESTION'),
         timestamp: Date.now(),
       };
 
@@ -970,6 +1075,14 @@ export function renderNanoAiTutorDrawer(props: NanoAiTutorDrawerProps): HTMLElem
 
       const packet = await promptAiCoPilotDemonstration(telemetryForPrompt, enrichedQuestion, {
         targetScene: effectiveQuiz?.sceneId || preset,
+        sceneTitle: liveMeta.title,
+        sceneStage: liveMeta.stage,
+        sceneDesc: liveMeta.desc,
+        source: liveMeta.source,
+        isImported: liveMeta.isImported,
+        availableSelectors: liveMeta.availableSelectors,
+        pedagogicalHints: liveMeta.pedagogicalHints,
+        skills: liveMeta.skills,
       });
 
       if (effectiveQuiz?.targetSelector && packet.actions && !packet.actions.some((a) => a.type === 'HIGHLIGHT')) {
@@ -995,9 +1108,10 @@ export function renderNanoAiTutorDrawer(props: NanoAiTutorDrawerProps): HTMLElem
       });
     } catch (err: any) {
       console.warn('[NanoAiTutorDrawer] Co-Pilot inference notice:', err);
+      const sourceNote = liveMeta.isImported ? 'imported cartridge' : 'simulation';
       const fallbackText = effectiveQuiz
-        ? `${effectiveQuiz.distractorNudge || ''} ${effectiveQuiz.explanation || `Look closely at how the active variables (${JSON.stringify(effectiveQuiz.vars || {})}) relate to the question in ${preset}.`}`.trim()
-        : `[Offline Local Response] In this ${preset} simulation, adjustments to the input variables directly update the SVG equations and animated vector properties. Notice how the keyframe timeline coordinates with the visual state.`;
+        ? `${effectiveQuiz.distractorNudge || ''} ${effectiveQuiz.explanation || `Look closely at how the active variables (${JSON.stringify(effectiveQuiz.vars || {})}) relate to the question in "${liveMeta.title}".`}`.trim()
+        : `[Offline Local Response] In this ${sourceNote} ("${liveMeta.title}"), adjustments to the live inputs and interactions directly update the rendered vector stage.`;
       if (isDemonstrate && effectiveQuiz?.targetSelector) {
         postToPlayer({
           type: 'AI_VISUAL_COMMAND',
@@ -1142,9 +1256,9 @@ Rules:
         ? `Quiz Question: "${activeQuiz.prompt}". Concept Explanation: "${activeQuiz.explanation || ''}"`
         : activeKeyframe
           ? `Topic: "${activeKeyframe.title}" Rule: "${activeKeyframe.rule}"`
-          : `Simulation: ${preset}`;
+          : `${liveMeta.isImported ? 'User-Imported Cartridge' : 'Built-in Curriculum Cartridge'}: "${liveMeta.title}"${liveMeta.stage ? ` (${liveMeta.stage})` : ''}`;
       const systemPrompt = `${CHILD_SAFEGUARDING_SYSTEM_PROMPT}
-You are a UK National Curriculum formative assessment specialist.
+You are a formative assessment specialist evaluating a student answer about "${liveMeta.title}" (${liveMeta.isImported ? 'a user-imported custom cartridge, not a built-in preset' : 'a UK National Curriculum cartridge'}).
 Current Assessment: ${keyframeContext}.
 Evaluate the student answer objectively.
 Format:
@@ -1167,7 +1281,7 @@ Feedback: 2 sentences identifying conceptual strengths and one area for mastery 
       };
     } catch {
       gradingResult = {
-        feedback: `Score: 4/5\nFeedback: Great reasoning! You demonstrated understanding of the active ${preset} mechanism. Continue exploring how parameter variables shift the keyframe curve.`,
+        feedback: `Score: 4/5\nFeedback: Great reasoning! You demonstrated understanding of "${liveMeta.title}". Continue exploring how the live variables and controls change the stage.`,
         score: 4,
       };
     } finally {
@@ -1196,13 +1310,52 @@ Feedback: 2 sentences identifying conceptual strengths and one area for mastery 
   const handle: NanoAiTutorDrawerHandle = {
     element: container,
     updateTelemetry: (nextTelemetry) => {
+      if (nextTelemetry && nextTelemetry.sceneId && nextTelemetry.sceneId !== preset) {
+        return;
+      }
+      const hadSpatial = Boolean(latestTelemetry?.spatialTelemetry?.rayHitSExpr || latestTelemetry?.spatialTelemetry?.sExpr);
       latestTelemetry = nextTelemetry;
+      const hasSpatial = Boolean(nextTelemetry?.spatialTelemetry?.rayHitSExpr || nextTelemetry?.spatialTelemetry?.sExpr);
+      if (hasSpatial !== hadSpatial && !isInferring) {
+        refresh();
+        return;
+      }
       if (rayHitEl && nextTelemetry?.spatialTelemetry?.rayHitSExpr) {
         rayHitEl.textContent = nextTelemetry.spatialTelemetry.rayHitSExpr;
       }
       if (camStateEl && nextTelemetry?.spatialTelemetry?.cameraStateSExpr) {
         camStateEl.style.display = 'block';
         camStateEl.textContent = nextTelemetry.spatialTelemetry.cameraStateSExpr;
+      }
+    },
+    updateContextSnapshot: (snapshot) => {
+      if (!snapshot) return;
+      if (snapshot.sceneId && snapshot.sceneId !== preset) return;
+      liveSnapshot = snapshot;
+      const nextSource = snapshot.source || liveMeta.source;
+      const nextIsImported =
+        snapshot.isImported !== undefined
+          ? Boolean(snapshot.isImported)
+          : (liveMeta.isImported || nextSource !== 'builtin');
+      liveMeta = {
+        ...liveMeta,
+        title: snapshot.title || liveMeta.title,
+        stage: snapshot.stage || liveMeta.stage,
+        desc: snapshot.desc || liveMeta.desc,
+        source: nextSource,
+        isImported: nextIsImported,
+        skills: Array.isArray(snapshot.skills) && snapshot.skills.length > 0 ? snapshot.skills : liveMeta.skills,
+        availableSelectors:
+          Array.isArray(snapshot.availableSelectors) && snapshot.availableSelectors.length > 0
+            ? snapshot.availableSelectors
+            : liveMeta.availableSelectors,
+        pedagogicalHints:
+          Array.isArray(snapshot.pedagogicalHints) && snapshot.pedagogicalHints.length > 0
+            ? snapshot.pedagogicalHints
+            : liveMeta.pedagogicalHints,
+      };
+      if (!isInferring) {
+        refresh();
       }
     },
     setDemonstrating: (demonstrating) => {

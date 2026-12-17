@@ -39,6 +39,13 @@ export interface EngineCheckpointGoalSnapshot {
 export interface EngineStateSummary {
   sceneId: string;
   title: string;
+  stage?: string;
+  desc?: string;
+  source?: 'builtin' | 'imported' | 'user' | 'custom' | string;
+  isImported?: boolean;
+  skills?: string[];
+  availableSelectors?: string[];
+  pedagogicalHints?: string[];
   archetype: string;
   t: number;
   progress: number;
@@ -497,6 +504,9 @@ export function createPlayerWebMcpTools(transport: PlayerMcpTransport): WebMcpTo
         ok: { type: 'boolean', description: 'True when an active simulation state was read; false if no scene is mounted.' },
         sceneId: { type: 'string', description: 'Active cartridge scene identifier.' },
         title: { type: 'string', description: 'Human-readable title of the active cartridge.' },
+        stage: { type: 'string', description: 'Stage or curriculum badge of the active cartridge.' },
+        source: { type: 'string', description: 'Cartridge provenance ("builtin", "imported", "user", or "custom").' },
+        isImported: { type: 'boolean', description: 'True when the active cartridge is user-imported or custom rather than built-in.' },
         archetype: { type: 'string', description: 'Cartridge execution archetype (Sim, Slide, App, or Film).' },
         t: { type: 'number', description: 'Current simulation clock in seconds.' },
         progress: { type: 'number', description: 'Normalized timeline progress in [0.0, 1.0].' },
@@ -550,6 +560,9 @@ export function createPlayerWebMcpTools(transport: PlayerMcpTransport): WebMcpTo
       const compactPayload = {
         sceneId: state.sceneId,
         title: state.title,
+        stage: state.stage || '',
+        source: state.source || 'builtin',
+        isImported: Boolean(state.isImported ?? (state.source && state.source !== 'builtin')),
         archetype: state.archetype,
         t: Number((state.t || 0).toFixed(3)),
         progress: Number((state.progress || 0).toFixed(4)),

@@ -1287,6 +1287,26 @@ export const PRESET_OPTIONS: ScenePresetOption[] = [
     "checkpointCount": 2
   },
   {
+    "id": "draughts",
+    "base": "draughts",
+    "type": "Sim",
+    "kind": "lab",
+    "isPlayableScene": true,
+    "has3D": false,
+    "label": "Draughts — Strategy & Mandatory Jumps",
+    "stage": "MATHEMATICS & STRATEGY",
+    "oakId": "OAK-KS3-MAT-DRAUGHTS",
+    "oakUnit": "ks3-mathematics-draughts",
+    "subject": "Mathematics",
+    "isCore": true,
+    "featured": false,
+    "tier": "core",
+    "mount": "/curriculum/mathematics/draughts",
+    "section": "Mathematics & Geometry",
+    "hasCheckpoints": false,
+    "checkpointCount": 0
+  },
+  {
     "id": "electric-circuits",
     "base": "electric-circuits",
     "type": "Sim",

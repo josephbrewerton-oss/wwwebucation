@@ -417,6 +417,10 @@ export function renderPlayerPage(): HTMLElement {
     const prevPresetId = state.activePreset;
     const wasStageOpen = state.isStageOpen;
     state.isStageOpen = true;
+    if (safePresetId !== prevPresetId) {
+      state.latestTelemetry = null;
+      state.activeQuizContext = null;
+    }
     state.activePreset = safePresetId;
     recordRecentPreset(safePresetId);
     const item = getPresetMeta(safePresetId);
@@ -508,6 +512,8 @@ export function renderPlayerPage(): HTMLElement {
     const alreadyLive = Boolean(
       state.isIframeReady && dom.iframe?.contentWindow && dom.iframe.getAttribute('src') !== 'about:blank'
     );
+    state.latestTelemetry = null;
+    state.activeQuizContext = null;
     state.lastMountedCustomPresetId = cart.id;
     state.lastMountedCustomAt = Date.now();
     state.stageMediaInputActive = cartridgeNeedsStageKeyForwarding(cart);
@@ -518,6 +524,9 @@ export function renderPlayerPage(): HTMLElement {
     if (alreadyLive && dom.iframe?.contentWindow) {
       dom.iframe.contentWindow.postMessage({ type: 'LOAD_CUSTOM_CARTRIDGE', cartridge: cart, play: true }, '*');
       transport.focusPlayerStage();
+    }
+    if (state.activeDrawer === 'ai-tutor') {
+      drawers.renderActiveDrawer(true);
     }
   }
 

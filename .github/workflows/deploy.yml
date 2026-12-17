@@ -40,6 +40,9 @@ jobs:
       - name: TypeScript Type Check
         run: npm run lint
 
+      - name: Compile Cartridge Bytecode (.astb)
+        run: npm run compile:bytecode
+
       - name: Run Full Core Verification Suite
         run: |
           npx vite --port 3000 --host 0.0.0.0 >/tmp/vite-test.log 2>&1 &

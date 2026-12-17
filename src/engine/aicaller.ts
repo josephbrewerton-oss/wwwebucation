@@ -709,9 +709,16 @@ export interface PlayerSpatialTelemetry {
 export interface PlayerTelemetryEvent {
   type: 'PLAYER_TELEMETRY';
   sceneId: string;
+  sceneTitle?: string;
+  sceneStage?: string;
+  sceneSource?: 'builtin' | 'imported' | 'user' | 'custom' | string;
+  isImported?: boolean;
   progress: number;
   activeKeyframe: number;
   variables: Record<string, any>;
+  availableSelectors?: string[];
+  pedagogicalHints?: string[];
+  skills?: string[];
   lastUserAction: string;
   lastErrorKey?: string;
   spatialTelemetry?: PlayerSpatialTelemetry;
@@ -911,29 +918,31 @@ export function parseAiActionTuples(nanoOutput: string): {
     }
   }
 
-  // 4. Fallback: If no action was emitted at all, generate an informative seek or orbit
+  // 4. Fallback: If no action was emitted at all, avoid fabricating unrelated built-in selectors
   if (actions.length === 0) {
     const lower = nanoOutput.toLowerCase();
     if (lower.includes('orbit') || lower.includes('camera') || lower.includes('angle') || lower.includes('rotate')) {
       actions.push({ type: 'ROTATE_CAMERA', theta: 25.0, phi: -10.0, durationMs: 700 });
       actions.push({ type: 'NARRATE', text: sayText });
-      sExprList.push(`(:act :orbit :theta 25.0 :phi -10.0 :say "${sayText.slice(0, 60)}")`);
-    } else if (lower.includes('nudge') || lower.includes('probe') || lower.includes('core')) {
-      actions.push({ type: 'NUDGE', target: '#coil-core', dxyz: [0.0, 5.0, 0.0], durationMs: 600 });
-      actions.push({ type: 'NARRATE', text: sayText });
-      sExprList.push(`(:act :nudge :target "#coil-core" :dxyz [0.0 5.0 0.0] :say "${sayText.slice(0, 60)}")`);
+      sExprList.push(`(:act :orbit :theta 25.0 :phi -10.0 :say "${sayText.slice(0, 60).replace(/"/g, "'")}")`);
     } else {
-      const targetP = lower.includes('finish') || lower.includes('result') || lower.includes('conclu') ? 0.9 : 0.5;
-      actions.push({ type: 'SEEK', targetProgress: targetP, durationMs: 800 });
-      actions.push({ type: 'NARRATE', text: sayText });
-      sExprList.push(`(:act :seek ${targetP} :say "${sayText.slice(0, 80).replace(/"/g, "'")}...")`);
+      const explicitHash = nanoOutput.match(/#([a-zA-Z_][a-zA-Z0-9_-]{0,63})/);
+      if (explicitHash) {
+        const sel = `#${explicitHash[1]}`;
+        actions.push({ type: 'HIGHLIGHT', selector: sel, pulseColor: '#38bdf8', durationMs: 4000 });
+        actions.push({ type: 'NARRATE', text: sayText });
+        sExprList.push(`(:act :highlight "${sel}" :say "${sayText.slice(0, 80).replace(/"/g, "'")}")`);
+      } else {
+        actions.push({ type: 'NARRATE', text: sayText });
+        sExprList.push(`(:act :say "${sayText.slice(0, 80).replace(/"/g, "'")}")`);
+      }
     }
   }
 
   return {
     actions,
     sayText,
-    rawSExpr: sExprList.join('\n') || `(:act :seek 0.5 :say "${sayText.slice(0, 60)}")`,
+    rawSExpr: sExprList.join('\n') || `(:act :say "${sayText.slice(0, 60).replace(/"/g, "'")}")`,
   };
 }
 
@@ -948,10 +957,22 @@ export function parseAiActionTuples(nanoOutput: string): {
 export const NANO_ACT_TUPLE_REGEX =
   /^\s*\(:act(\s+:(seek\s+[0-1](\.\d+)?|highlight\s+"#[a-zA-Z0-9_\-:]+"|zoom\s+"#[a-zA-Z0-9_\-:]+"|orbit\s+:theta\s+-?\d+(\.\d+)?\s+:phi\s+-?\d+(\.\d+)?|nudge\s+:target\s+"#[a-zA-Z0-9_\-:]+"\s+:dxyz\s+\[-?\d+(\.\d+)?\s+-?\d+(\.\d+)?\s+-?\d+(\.\d+)?\]|probe-move\s+:target\s+"#[a-zA-Z0-9_\-:]+"\s+:xyz\s+\[-?\d+(\.\d+)?\s+-?\d+(\.\d+)?\s+-?\d+(\.\d+)?\]|var\s+"[a-zA-Z0-9_]+"\s+(-?\d+(\.\d+)?|"[^"]*")|step\s+\d+|reset|say\s+"[^"]*"))+\)\s*$/;
 
+export interface AiCoPilotPromptOptions {
+  targetScene?: string;
+  sceneTitle?: string;
+  sceneStage?: string;
+  sceneDesc?: string;
+  source?: 'builtin' | 'imported' | 'user' | 'custom' | string;
+  isImported?: boolean;
+  availableSelectors?: string[];
+  pedagogicalHints?: string[];
+  skills?: string[];
+}
+
 export async function promptAiCoPilotDemonstration(
   telemetry: Partial<PlayerTelemetryEvent>,
   pupilQuestion: string,
-  opts?: { targetScene?: string; availableSelectors?: string[] }
+  opts?: AiCoPilotPromptOptions
 ): Promise<AiVisualCommandPacket> {
   // Deterministic safeguarding check before assembling prompt or calling on-device AI
   const safety = validateStudentInput(pupilQuestion || '');
@@ -969,50 +990,74 @@ export async function promptAiCoPilotDemonstration(
     };
   }
 
-  const sceneId = telemetry?.sceneId || opts?.targetScene || 'simulation';
+  const sceneId = opts?.targetScene || telemetry?.sceneId || 'simulation';
+  const sceneTitle = opts?.sceneTitle || telemetry?.sceneTitle || sceneId;
+  const sceneStage = opts?.sceneStage || telemetry?.sceneStage || '';
+  const sceneDesc = (opts?.sceneDesc || '').trim().slice(0, 220);
+  const resolvedSource = opts?.source || telemetry?.sceneSource || (opts?.isImported || telemetry?.isImported ? 'imported' : 'builtin');
+  const isImported = opts?.isImported !== undefined
+    ? Boolean(opts.isImported)
+    : (telemetry?.isImported !== undefined ? Boolean(telemetry.isImported) : resolvedSource !== 'builtin');
+
   const progressPercent = Math.round((telemetry?.progress ?? 0) * 100);
   const varsObj = telemetry?.variables || {};
-  const varsStr = JSON.stringify(varsObj);
+  const varsStr = JSON.stringify(varsObj).slice(0, 420);
   const keyframeIdx = telemetry?.activeKeyframe ?? 0;
 
-  // Spatial Telemetry Emission: exact ray hit and camera state S-Expression tokens
-  const spatialTelemetryToken =
-    telemetry?.spatialTelemetry?.sExpr ||
-    telemetry?.spatialTelemetry?.rayHitSExpr ||
-    '(:ray-hit :target "#coil-core" :dist 4.2 :norm [0.0 1.0 0.0] :xyz [12.0 45.0 -8.5])';
-  const hitTarget = telemetry?.spatialTelemetry?.hit?.target || '#coil-core';
+  const selectors = (opts?.availableSelectors && opts.availableSelectors.length > 0
+    ? opts.availableSelectors
+    : (telemetry?.availableSelectors || [])
+  ).slice(0, 18);
+  const pedHints = (opts?.pedagogicalHints && opts.pedagogicalHints.length > 0
+    ? opts.pedagogicalHints
+    : (telemetry?.pedagogicalHints || [])
+  ).slice(0, 8);
+  const skills = (opts?.skills && opts.skills.length > 0 ? opts.skills : (telemetry?.skills || [])).slice(0, 8);
 
-  // Compact, high-instruction-density system prompt constrained by docs/internal/betaplans.md grammar and Proprioceptive Awareness
+  // Only include 3D spatial ray telemetry when genuinely emitted by a 3D scene — NEVER fabricate #coil-core!
+  const realSpatialToken = telemetry?.spatialTelemetry?.sExpr || telemetry?.spatialTelemetry?.rayHitSExpr || '';
+  const realHitTarget = telemetry?.spatialTelemetry?.hit?.target || '';
+
+  const provenanceBlock = isImported
+    ? `CARTRIDGE PROVENANCE: USER-IMPORTED / CUSTOM CARTRIDGE (source="${resolvedSource}").
+This cartridge was imported or created by the user — it is NOT one of the built-in curriculum presets.
+Ground your response strictly in THIS cartridge's title ("${sceneTitle}"), description, live variables, and actual SVG targets listed below. NEVER confuse it with built-in labs or invent targets that are not listed.`
+    : `CARTRIDGE PROVENANCE: BUILT-IN CURRICULUM CARTRIDGE (id="${sceneId}", title="${sceneTitle}"${sceneStage ? `, stage="${sceneStage}"` : ''}).`;
+
+  const spatialBlock = realSpatialToken
+    ? `\nPROPRIOCEPTIVE 3D SPATIAL TELEMETRY:\n${realSpatialToken}${realHitTarget ? `\nActive Hit Target: "${realHitTarget}".` : ''}\n`
+    : '';
+
+  const firstRealSelector = selectors[0] || realHitTarget || '#stage-main';
+  const examplesBlock = realSpatialToken
+    ? `EXAMPLES:
+- Highlight target: (:act :highlight "${firstRealSelector}" :say "Highlighting ${firstRealSelector} on stage to examine its live state.")
+- Orbit 3D view: (:act :orbit :theta 25.0 :phi -10.0 :say "Rotating the 3D view to inspect the geometry from another angle.")
+- Explain concept: (:act :say "Adjusting the active variables directly changes the visual state on stage.")`
+    : `EXAMPLES:
+- Highlight target: (:act :highlight "${firstRealSelector}" :say "Look closely at ${firstRealSelector} on stage to see how this cartridge responds.")
+- Explain concept: (:act :say "In ${sceneTitle.replace(/"/g, "'")}, the live stage updates directly from your interactions and variables.")`;
+
   const systemPrompt = `${CHILD_SAFEGUARDING_SYSTEM_PROMPT}
-You are Gemini Nano, an on-device AI Co-Pilot embedded in the Lumina Vector Classroom Whiteboard.
-CURRENT SCENE: "${sceneId}" | PROGRESS: ${progressPercent}% (Step #${keyframeIdx}) | VARIABLES: ${varsStr}.
-
-PROPRIOCEPTIVE SPATIAL TELEMETRY (Zero-Raster Token Stream):
-Rather than consuming massive token bandwidth with raw image frames or video buffers:
-The 3D coordinates and direct analytic ray-math intersections are condensed into compact symbolic S-Expression tokens:
-${spatialTelemetryToken}
-
-You have exact proprioceptive awareness: you know where the viewer is looking and which object the ray strikes without guessing.
-Active Hit Target: "${hitTarget}".
-
-DETERMINISTIC ACTUATION:
-When you respond with an action opcode, the engine updates theta, phi, or node translation, re-evaluates the parametric equations, and re-sorts visible vector layers via the Painter's algorithm with depth fog.
-
+You are Gemini Nano, an on-device AI Co-Pilot embedded in the Lumina Vector Player.
+${provenanceBlock}
+CURRENT CARTRIDGE: id="${sceneId}" | title="${sceneTitle}"${sceneStage ? ` | stage="${sceneStage}"` : ''}${sceneDesc ? ` | about="${sceneDesc}"` : ''}
+PROGRESS: ${progressPercent}% (Step #${keyframeIdx}) | LIVE VARIABLES: ${varsStr}${skills.length ? ` | SKILLS: ${skills.join(', ')}` : ''}
+ACTUAL SVG ELEMENT IDs ON STAGE: ${selectors.length > 0 ? selectors.join(', ') : '(none reported — use :say without inventing SVG IDs)'}${pedHints.length > 0 ? `\nSTAGE ANNOTATIONS: ${pedHints.join(' ; ')}` : ''}${spatialBlock}
 Output strictly an (:act ...) S-Expression tuple in your response:
 (:act [:seek <0.0 to 1.0>] [:orbit :theta <deg> :phi <deg>] [:nudge :target "<id>" :dxyz [<dx> <dy> <dz>]] [:highlight "<svg-id>"] [:var "<name>" <val>] [:zoom "<svg-id>"] [:say "<1-2 sentence spoken explanation>"])
 
-EXAMPLES:
-- Spatial Hit Identification: (:act :highlight "#coil-core" :say "Your gaze ray strikes #coil-core at coordinates [12.0 45.0 -8.5] with normal [0.0 1.0 0.0].")
-- Deterministic Orbit: (:act :orbit :theta 25.0 :phi -10.0 :say "Rotating camera to view the apparatus in 3D perspective.")
-- Deterministic Probe Nudge: (:act :nudge :target "#coil-core" :dxyz [0.0 5.0 0.0] :say "Nudging the coil core upwards to increase magnetic flux linkage.")
-- Boyle's Gas Law: (:act :seek 0.30 :highlight "#piston" :var "pressure" 2.5 :say "Compressing the piston cylinder doubles particle collisions.")
+${examplesBlock}
 
 RULES:
 1. Output the (:act ...) S-Expression directly.
-2. Explanations must be UK Curriculum aligned, pedagogically accurate, and under 30 words.
-3. Incorporate proprioceptive ray-hit coordinates when asked about what is being looked at.`;
+2. Explanations must be accurate to THIS cartridge ("${sceneTitle}"), age-appropriate, and under 35 words.
+3. Only reference :highlight/:zoom/:nudge selectors from ACTUAL SVG ELEMENT IDs ON STAGE above (if none match, emit only :say).
+4. Never pretend an imported/custom cartridge is a built-in lab.`;
 
-  const userPrompt = `Pupil asks: "${pupilQuestion.trim().slice(0, 600)}". Spatial token: ${spatialTelemetryToken}. Show and actuate on the simulation stage.`;
+  const userPrompt = realSpatialToken
+    ? `Pupil asks about "${sceneTitle}" (${isImported ? 'user-imported cartridge' : 'built-in lab'}): "${pupilQuestion.trim().slice(0, 600)}". Spatial token: ${realSpatialToken}.`
+    : `Pupil asks about "${sceneTitle}" (${isImported ? 'user-imported cartridge' : 'built-in lab'}): "${pupilQuestion.trim().slice(0, 600)}".`;
 
   // Execute on-device inference with RegExp sampling constraint
   const rawOutput = await aiCaller.promptText({
@@ -1023,12 +1068,12 @@ RULES:
     omitResponseConstraintInput: true,
   });
   const parsed = parseAiActionTuples(rawOutput);
-  const safeSayText = sanitizeAiOutput(parsed.sayText, sceneId);
+  const safeSayText = sanitizeAiOutput(parsed.sayText, sceneTitle);
 
   return {
     type: 'AI_VISUAL_COMMAND',
     transactionId: `nano_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
-    actions: parsed.actions.map((a) => (a.type === 'NARRATE' ? { ...a, text: sanitizeAiOutput(a.text, sceneId) } : a)),
+    actions: parsed.actions.map((a) => (a.type === 'NARRATE' ? { ...a, text: sanitizeAiOutput(a.text, sceneTitle) } : a)),
     pedagogicalIntent: 'STEP_BY_STEP_DEMO',
     rawSExpr: parsed.rawSExpr,
     sayText: safeSayText,
