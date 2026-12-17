@@ -1,9 +1,9 @@
 {
   "version": "1.0.0",
   "issuer": "St Joseph's Catholic Primary School Curriculum Authority",
-  "generatedAt": "2026-12-17T08:38:12.317Z",
+  "generatedAt": "2026-12-17T09:14:12.575Z",
   "totalCartridges": 92,
-  "masterChecksum": "9beca00f238b7ae09a148025f61fabf94c256d76aa4cf57893ca2a25c31eb0c6",
+  "masterChecksum": "e04de8b1e701232cd2a5893ab3b2d37f88fe6b92dab6e100579f7a739f488c79",
   "cartridges": {
     "acid-alkali-titration": {
       "id": "acid-alkali-titration",
@@ -314,15 +314,15 @@
       "title": "Draughts — Strategy & Mandatory Jumps",
       "stage": "MATHEMATICS & STRATEGY",
       "type": "Sim",
-      "astSha256": "e963b468f7a65050ea3e8a4f5d747cc3e956061108f43c5016641a38cf8f5e7d",
+      "astSha256": "55fc1163529e23205edc82ae50fb139487ab5620c0697e36a166c4efde61c5d9",
       "svgSha256": "50ed6457b2869ef0e1e84ca72994894289a267855bed8af6aa818d9a66ab1d8a",
-      "astbSha256": "97697ac07bfa474242b3460095b209ffb75c88d72aeb20d488384c87b4ab8eab",
-      "astbBytes": 35918,
-      "astBytes": 25756,
+      "astbSha256": "7a504ad06bc0e0e7b150a699eaf4a5e27e7f3d36057cc014e0736a08fbea1b30",
+      "astbBytes": 37291,
+      "astBytes": 27129,
       "svgBytes": 36385,
       "tier": "native",
       "authority": "St Joseph's Catholic Primary School Curriculum Authority",
-      "seal": "1b6d0090419630fedbe0e9f2054ddee6e98aa1f76d24135b7fae53fa6bac70e0",
+      "seal": "49bc6f272d64eacb89f4c7a0553e6f962b10adeec4b1adfd6e7abd13fee9c909",
       "certified": true
     },
     "electric-circuits": {

@@ -432,7 +432,7 @@
       return best;
     }
 
-    function syncView() {
+    function syncView(autoSelectForced) {
       let stats = countPiecesAndKings();
       let fullMoves = Math.floor(noProgressPlies / 2);
       setVar('turn', turn);
@@ -488,6 +488,18 @@
       for (let k = 0; k < 32; k++) setVar('hl_' + DARK_SQ[k], 0);
       if (turn === 1 && winner === 0) {
         let legal = getLegalMoves(1, lockedFrom);
+        if (autoSelectForced && lockedFrom < 0 && selectedSq < 0 && legal.length > 0 && legal[0].cap >= 0) {
+          let onlyFrom = legal[0].from;
+          let singleSource = true;
+          for (let i = 1; i < legal.length; i++) {
+            if (legal[i].from !== onlyFrom) { singleSource = false; break; }
+          }
+          if (singleSource) {
+            selectedSq = onlyFrom;
+            let dstHint = legal.length === 1 ? (' ' + sqLabel(legal[0].to)) : '';
+            setVar('status_msg', 'Mandatory jump! ' + sqLabel(onlyFrom) + ' selected — click cyan square' + dstHint + ' to capture.');
+          }
+        }
         for (let i = 0; i < legal.length; i++) {
           setVar('hl_' + legal[i].from, 1);
         }
@@ -565,6 +577,39 @@
       return true;
     }
 
+    function executePlayerMove(chosen) {
+      if (lockedFrom < 0) {
+        saveSnapshot({ board: board.slice(), noProgress: noProgressPlies });
+      }
+      hintFrom = -1;
+      hintTo = -1;
+      let stepRes = applyDraughtsMove(1, chosen);
+      if (stepRes.promoted) {
+        playTone('523.25,659.25,783.99,1046.5');
+      } else {
+        playTone(chosen.cap >= 0 ? '659.25,880' : '523.25');
+      }
+      if (stepRes.continued) {
+        setVar('status_msg', 'Multi-jump! Continue jumping from ' + sqLabel(lockedFrom) + '.');
+        syncView();
+        return;
+      }
+      if (checkEndCondition(-1)) {
+        syncView();
+        return;
+      }
+      turn = -1;
+      aiTimer = 0.52;
+      if (stepRes.promoted) {
+        setVar('status_msg', 'Crowned King on ' + sqLabel(chosen.to) + '! Ebony (AI) thinking...');
+      } else if (chosen.cap >= 0) {
+        setVar('status_msg', 'Captured on ' + sqLabel(chosen.cap) + '! Ebony (AI) thinking...');
+      } else {
+        setVar('status_msg', 'Ivory moved ' + sqLabel(chosen.from) + ' -> ' + sqLabel(chosen.to) + ' — Ebony (AI) thinking...');
+      }
+      syncView();
+    }
+
     function onSquareClick(sqRaw) {
       if (turn !== 1 || winner !== 0) return;
       let sq = parseInt(sqRaw, 10);
@@ -572,45 +617,11 @@
       let legal = getLegalMoves(1, lockedFrom);
 
       if (selectedSq >= 0) {
-        let chosen = null;
         for (let i = 0; i < legal.length; i++) {
           if (legal[i].from === selectedSq && legal[i].to === sq) {
-            chosen = legal[i];
-            break;
-          }
-        }
-        if (chosen) {
-          if (lockedFrom < 0) {
-            saveSnapshot({ board: board.slice(), noProgress: noProgressPlies });
-          }
-          hintFrom = -1;
-          hintTo = -1;
-          let stepRes = applyDraughtsMove(1, chosen);
-          if (stepRes.promoted) {
-            playTone('523.25,659.25,783.99,1046.5');
-          } else {
-            playTone(chosen.cap >= 0 ? '659.25,880' : '523.25');
-          }
-          if (stepRes.continued) {
-            setVar('status_msg', 'Multi-jump! Continue jumping from ' + sqLabel(lockedFrom) + '.');
-            syncView();
+            executePlayerMove(legal[i]);
             return;
           }
-          if (checkEndCondition(-1)) {
-            syncView();
-            return;
-          }
-          turn = -1;
-          aiTimer = 0.52;
-          if (stepRes.promoted) {
-            setVar('status_msg', 'Crowned King on ' + sqLabel(chosen.to) + '! Ebony (AI) thinking...');
-          } else if (chosen.cap >= 0) {
-            setVar('status_msg', 'Captured on ' + sqLabel(chosen.cap) + '! Ebony (AI) thinking...');
-          } else {
-            setVar('status_msg', 'Ivory moved ' + sqLabel(chosen.from) + ' -> ' + sqLabel(chosen.to) + ' — Ebony (AI) thinking...');
-          }
-          syncView();
-          return;
         }
       }
 
@@ -619,6 +630,18 @@
         playTone('220,196');
         syncView();
         return;
+      }
+
+      // Direct destination shortcut: clicking an empty square with a unique legal move executes it immediately
+      if (board[sq] === 0) {
+        let destMatches = [];
+        for (let i = 0; i < legal.length; i++) {
+          if (legal[i].to === sq) destMatches.push(legal[i]);
+        }
+        if (destMatches.length === 1) {
+          executePlayerMove(destMatches[0]);
+          return;
+        }
       }
 
       let canSelect = false;
@@ -636,7 +659,17 @@
         syncView();
       } else if (ownerOf(board[sq]) === 1) {
         if (legal.length > 0 && legal[0].cap >= 0) {
-          setVar('status_msg', 'Mandatory jump! Select a green-highlighted piece to capture.');
+          let onlyFrom = legal[0].from;
+          let singleSource = true;
+          for (let i = 1; i < legal.length; i++) {
+            if (legal[i].from !== onlyFrom) { singleSource = false; break; }
+          }
+          if (singleSource) {
+            selectedSq = onlyFrom;
+            setVar('status_msg', 'Mandatory jump! ' + sqLabel(onlyFrom) + ' is selected — click a cyan target square to capture.');
+          } else {
+            setVar('status_msg', 'Mandatory jump! Select a green-highlighted piece to capture.');
+          }
         } else {
           setVar('status_msg', sqLabel(sq) + ' has no legal moves — select a green-highlighted piece.');
         }
@@ -685,7 +718,7 @@
       let moveDesc = 'Ebony moved ' + sqLabel(best.from) + ' -> ' + sqLabel(best.to)
         + (stepRes.promoted ? ' (Crowned King!)' : (best.cap >= 0 ? ' (captured!)' : ''));
       setVar('status_msg', moveDesc + ' — Your turn!');
-      syncView();
+      syncView(true);
       return true;
     }
 
