@@ -17,8 +17,7 @@
     (:player-keys :on)
     (:media-input :on))
 
-  ;; 2. Supported Declarative Gesture Primitives (Extracted from ASTDirectGestureSubsystem)
-  ;; Zero-JS declarative actions handled natively by site-gestures.js so Nano can reason in pure AST.
+  ;; 2. Declarative Gesture Primitives
   (:primitives
     (:primitive :type "clickable"   :actions ("call" "step-slide" "goto-slide" "seek" "remediate" "reset-drop-zones" "viewport-zoom" "viewport-pan" "viewport-focus" "viewport-reset" "snapshot-save" "snapshot-undo" "snapshot-redo" "snapshot-clear" "fx-set" "fx-cycle" "fx-clear" "text-focus" "text-blur" "text-clear" "text-append" "text-backspace" "timeline-play" "timeline-stop" "timeline-toggle" "timeline-goto" "timeline-next" "timeline-prev" "navigate" "load-cartridge" "toggle-bsl" "toggle-sound" "open-tutor" "set-render-mode" "site-directive" "set-var" "toggle-var" "step-var" "speak-var" "fallback-var" "speak-attr" "tone" "speak") :attrs ("target" "when" "fn" "arg" "hit-target" "touch-pad" "drag-threshold" "from-attr" "hover-var" "press-var" "leave-val" "hover-tone" "on-val" "off-val" "hold-delay-ms" "repeat-ms" "hold-rate" "timeline" "frame" "frame-label" "play" "loop" "t" "rewind-to" "pieces" "zones" "count-var" "drop-var" "miss-var" "hover-zone-var" "zoom-var" "x-var" "y-var" "min-zoom" "max-zoom" "dx" "dy" "fx" "fy" "zoom" "width" "height" "cx" "cy" "undo-var" "redo-var" "vars" "fx-var" "fx-target" "presets" "text-var" "focus-var" "max-chars" "upper" "restrict"))
     (:primitive :type "holdable"    :actions ("hold-var" "step-var" "timeline-play" "timeline-stop" "timeline-toggle" "timeline-goto" "timeline-next" "timeline-prev" "spawn" "grid-step") :hold-delay-ms 160 :attrs ("target" "when" "latch" "hover-var" "press-var" "hit-target" "touch-pad" "label" "state-button" "hold-delay-ms" "repeat-ms" "rate" "hold-rate" "timeline" "frame" "frame-label" "play" "loop"))
@@ -33,9 +32,7 @@
     (:primitive :type "sequence"    :attrs ("id" "when" "from-target" "to-target" "from-attr" "from-var" "to-var" "progress-var" "timeout-ms" "cancel-on-miss" "allow-same" "action" "set-var" "toggle-var" "step-var" "val" "val-expr" "delta" "tone" "speak" "label"))
     (:primitive :type "chord"       :attrs ("id" "when" "code" "key" "keys" "mod" "hold-target" "target" "from-attr" "armed-var" "chord-assist-ms" "action" "set-var" "toggle-var" "step-var" "val" "val-expr" "delta" "tone" "speak" "label")))
 
-  ;; 2b. Universal Media Input Route Mapping (100% Media-Agnostic Sink Contract)
-  ;; Embedded media runtimes (AVM1, retro emulators, interactive SVG apps) subscribe independently
-  ;; to normalized channels; site-gestures.js owns browser DOM listeners & whiteboard/focus gating.
+  ;; 2b. Media Input Routes
   (:media-routes
     (:route :event "keydown"       :channel "key-down"     :switch :media-input :gate "focus"      :capture-keys ("Space" "Tab" "Enter" "Backspace" "PageUp" "PageDown" "Home" "End" "ArrowLeft" "ArrowRight" "ArrowUp" "ArrowDown"))
     (:route :event "keyup"         :channel "key-up"       :switch :media-input)
@@ -101,9 +98,7 @@
     (:tone :event "error"    :freq 220 :wave "sawtooth" :duration 0.11 :gain 0.11)
     (:tone :event "boundary" :freq 155 :wave "triangle" :duration 0.04 :gain 0.12))
 
-  ;; 6. Declarative Reusable & Inheritable Player Skills (Activated via (:use-skill "<id>" ...))
-  ;; Skills support single or multiple inheritance (:extends "parent" | :extends ("a" "b"))
-  ;; and bundle :vars, :bindings, :rules, :controls, and :gestures in 100% pure AST (zero inline JS).
+  ;; 6. Declarative Reusable Skills
   (:skills
     (:skill :id "storybook-reader"
       :pages 5
@@ -134,7 +129,7 @@
         (:clickable :target "{{wordTarget}}"     :set-var "activePhonemes" :from-attr "data-phonemes")
         (:clickable :target "{{soundOutTarget}}" :speak-var "activePhonemes" :fallback-var "pageText" :tone "440,523.25,659.25")))
 
-    ;; Native sim_dt-paced stage clock skill (legacy SWF-compatible namespace; kept for backward compatibility)
+    ;; Stage clock (legacy SWF-compatible namespace)
     (:skill :id "stage-timeline"
       :frames 2
       :fps 60
@@ -150,7 +145,7 @@
         (:rule :var "stage_anim_acc" :when "(and (= swf_playing 1) (>= stage_anim_acc (- (/ 1 {{fps}}) 0.0001)))" :expr "(- stage_anim_acc (- (/ 1 {{fps}}) 0.0001))")
         (:rule :var "swf_tick"       :expr "(+ swf_tick 1)")))
 
-    ;; SWF-free declarative frame timeline skill (supports loop/clamp, named :labels, multiple :timeline prefixes, zero HUD pollution)
+    ;; Declarative frame timeline
     (:skill :id "frame-timeline"
       :timeline "stage"
       :frames 2
@@ -244,7 +239,7 @@
         (:hoverable :target "{{target}}" :hit-target "{{hitTarget}}" :hover-var "{{btn}}_hover" :press-var "{{btn}}_press" :val 1 :leave-val 0 :hover-tone "{{hoverTone}}")
         (:clickable :target "{{target}}" :hit-target "{{hitTarget}}" :state-button true :label "{{label}}" :press-var "{{btn}}_press" :active-var "{{activeVar}}" :set-var "{{setVar}}" :val "{{val}}" :toggle-var "{{toggleVar}}" :step-var "{{stepVar}}" :delta "{{delta}}" :action "{{action}}" :timeline "{{timeline}}" :frame "{{frame}}" :frame-label "{{frameLabel}}" :play "{{play}}" :tone "{{tone}}" :hold false)))
 
-    ;; Accessible press-and-hold / auto-repeat SVG button skill (supports continuous :hold-var/:rate, discrete :repeat-ms, optional keyboard shortcut, invisible hit-test & ARIA)
+    ;; Accessible hold/auto-repeat button
     (:skill :id "hold-button"
       :btn "btn"
       :target "#{{btn}}"
@@ -284,7 +279,7 @@
         (:holdable  :target "{{target}}" :hit-target "{{hitTarget}}" :state-button true :label "{{label}}" :press-var "{{btn}}_press" :hold-var "{{holdVar}}" :val "{{val}}" :release-val "{{releaseVal}}" :step-var "{{stepVar}}" :delta "{{delta}}" :rate "{{rate}}" :hold-delay-ms "{{holdDelayMs}}" :repeat-ms "{{repeatMs}}" :action "{{action}}" :timeline "{{timeline}}" :frame "{{frame}}" :frame-label "{{frameLabel}}" :play "{{play}}" :loop "{{loop}}" :tone "{{tone}}")
         (:key       :code "{{code}}" :key "{{key}}" :hold-var "{{holdVar}}" :val "{{val}}" :release-val "{{releaseVal}}" :step-var "{{stepVar}}" :delta "{{delta}}" :rate "{{rate}}" :hold-delay-ms "{{holdDelayMs}}" :repeat-ms "{{repeatMs}}" :action "{{action}}" :timeline "{{timeline}}" :frame "{{frame}}" :frame-label "{{frameLabel}}" :play "{{play}}" :loop "{{loop}}" :tone "{{tone}}")))
 
-    ;; SWF-free dual-direction continuous hold-axis driver (SOCD neutral cleaning, keyboard + touch buttons, 60Hz/120Hz sim_dt parity, zero HUD pollution)
+    ;; Dual-direction continuous hold-axis driver
     (:skill :id "hold-axis"
       :axis-name "axis"
       :var "pos"
@@ -530,8 +525,7 @@
       :hp-var "p2_hp"
       :damage 35)
 
-    ;; Multi-phase actor behavior & visual swap skill (graduated from SWF same-symbol keyframe replacement:
-    ;; e.g. formation -> dive -> attack -> explode, or idle -> active -> charge -> cooldown; zero-GC, zero HUD pollution)
+    ;; Multi-phase actor visual swap
     (:skill :id "actor-phase-rig"
       :extends "actor-2d"
       :actor "enemy"
@@ -565,8 +559,7 @@
         (:key       :code "{{stepKey}}"       :step-var "{{actor}}_phase" :delta 1 :min 0 :max "{{maxPhase}}")
         (:clickable :target "{{stepTarget}}"  :step-var "{{actor}}_phase" :delta 1 :min 0 :max "{{maxPhase}}")))
 
-    ;; Pure-SVG morphing path & <clipPath> aperture/beam reveal skill (graduated from SWF DefineMorphShape + clipDepth masks;
-    ;; drives any SVG <path> or <clipPath><path> smoothly via native (morph-path ...) with zero DOM allocations)
+    ;; Pure-SVG morphing path & clipPath reveal
     (:skill :id "morph-mask-reveal"
       :mask "beam"
       :target "#{{mask}}-path"
@@ -619,8 +612,7 @@
       (:gestures
         (:key :code "{{startKey}}" :set-var "{{modeVar}}" :val 2)))
 
-    ;; Canonical Stepped Pager base skill (arrow/PageUp/PageDown/Home/End, prev/next buttons, dot jumps, Read Aloud TTS)
-    ;; Inherited by slide-deck and any future multi-page/multi-step module via (:extends "stepped-pager").
+    ;; Canonical stepped pager base skill
     (:skill :id "stepped-pager"
       :var "slide"
       :count 5
@@ -802,7 +794,7 @@
       :default-title "Interactive Atlas"
       :default-group "Explore Regions"
       :default-fact "Select any region on the map to inspect its key facts."
-      ;; Non-linear region cycling: explicitly disable universal :arrow-step chrome/PageUp/PageDown so ArrowLeft/ArrowRight stay owned by map-cycle
+      ;; Disable universal arrow-step so ArrowLeft/Right stay owned by map-cycle
       (:controls (:param-hud :off) (:space-play :off) (:arrow-step :off) (:num-jump :off))
       (:vars
         (:var :name "mapMode"            :val 0 :min 0 :max 1)
@@ -927,8 +919,14 @@
         (:clickable :target "{{target}}" :action "text-focus" :text-var "{{textVar}}" :focus-var "{{focusVar}}" :max-chars "{{maxChars}}" :upper "{{upper}}" :tone "523.25" :hold false)
         (:clickable :target "{{clearTarget}}" :action "text-clear" :text-var "{{textVar}}" :tone "392" :hold false)))
 
-    ;; Domain-specific widget skills ("crossword-puzzle", "drag-match", "electronic-lab", "brick-builder")
-    ;; are registered lazily on demand by static/player/ast-arcade-runtime.js via
-    ;; ASTDirectGestureSubsystem.registerSkillsAst(...) so they add 0 bytes to the core shell.
+    (:skill :id "ai-difficulty" :var "ai_level" :initial 2 :target "#btn-difficulty" :bg-target "#btn-difficulty-bg" :label-target "#btn-difficulty-txt" :key "KeyD" :fn "" :p2-label "2P" :easy-label "EASY" :med-label "MED" :hard-label "HARD"
+      (:vars (:var :name "{{var}}" :val "{{initial}}" :min 0 :max 3))
+      (:bindings
+        (:target "{{labelTarget}}" :attr "textContent" :expr "(if (= {{var}} 0) '{{p2Label}}' (if (= {{var}} 1) '{{easyLabel}}' (if (= {{var}} 2) '{{medLabel}}' '{{hardLabel}}')))")
+        (:target "{{labelTarget}}" :attr "fill" :expr "(if (= {{var}} 0) '#d8b4fe' (if (= {{var}} 1) '#86efac' (if (= {{var}} 2) '#7dd3fc' '#fda4af')))")
+        (:target "{{bgTarget}}" :attr "stroke" :expr "(if (= {{var}} 0) '#c084fc' (if (= {{var}} 1) '#4ade80' (if (= {{var}} 2) '#38bdf8' '#f43f5e')))"))
+      (:gestures
+        (:clickable :target "{{target}}" :set-var "{{var}}" :val-expr "(% (+ {{var}} 1) 4)" :tone "587.33" :hold false (:action "call" :fn "{{fn}}"))
+        (:key :code "{{key}}" :set-var "{{var}}" :val-expr "(% (+ {{var}} 1) 4)" :tone "587.33" :hold false (:action "call" :fn "{{fn}}"))))
   )
 )

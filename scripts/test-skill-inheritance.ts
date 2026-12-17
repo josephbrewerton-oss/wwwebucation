@@ -2980,6 +2980,47 @@ console.log('\n29. Testing Interactive Map Template, BYO-SVG Compiler, CSV Merge
         customHotspotRt.gestures._isControlEnabled('arrow-step'),
       'hotspot-diagram respects custom :pin-target/:prev-target/:next-target overrides while keeping linear :arrow-step enabled'
     );
+
+    // 31h. Reusable ai-difficulty skill (Easy / Med / Hard / 2P) + KeyD + optional :fn callback
+    const diffRt = createHeadlessPlayer(
+      `(:scene :id "diff-demo" :type "Sim"
+         (:use-skill "ai-difficulty"))`,
+      '<svg id="stage-svg"><g id="scene-root"><g id="btn-difficulty"><rect id="btn-difficulty-bg"/><text id="btn-difficulty-txt">MED</text></g></g></svg>'
+    );
+    diffRt.tick(1);
+    const diffTxt = diffRt.mockNodes.get('btn-difficulty-txt');
+    const diffBg = diffRt.mockNodes.get('btn-difficulty-bg');
+    assert(
+      Number(diffRt.engine.vars.ai_level) === 2 &&
+        diffTxt.textContent === 'MED' &&
+        diffBg.getAttribute('stroke') === '#38bdf8',
+      `ai-difficulty initializes cleanly to MED (ai_level=${diffRt.engine.vars.ai_level}, text=${diffTxt.textContent})`
+    );
+    diffRt.pointerDown('btn-difficulty');
+    diffRt.pointerUp();
+    diffRt.tick(1);
+    assert(
+      Number(diffRt.engine.vars.ai_level) === 3 &&
+        diffTxt.textContent === 'HARD' &&
+        diffBg.getAttribute('stroke') === '#f43f5e',
+      `ai-difficulty click cycles MED -> HARD (ai_level=${diffRt.engine.vars.ai_level}, text=${diffTxt.textContent})`
+    );
+    diffRt.keyDown('KeyD', 'd');
+    diffRt.tick(1);
+    assert(
+      Number(diffRt.engine.vars.ai_level) === 0 &&
+        diffTxt.textContent === '2P' &&
+        diffBg.getAttribute('stroke') === '#c084fc',
+      `ai-difficulty KeyD cycles HARD -> 2P (ai_level=${diffRt.engine.vars.ai_level}, text=${diffTxt.textContent})`
+    );
+    diffRt.keyDown('KeyD', 'd');
+    diffRt.tick(1);
+    assert(
+      Number(diffRt.engine.vars.ai_level) === 1 &&
+        diffTxt.textContent === 'EASY' &&
+        diffBg.getAttribute('stroke') === '#4ade80',
+      `ai-difficulty KeyD cycles 2P -> EASY (ai_level=${diffRt.engine.vars.ai_level}, text=${diffTxt.textContent})`
+    );
   }
 
   console.log('\n=============================================================');

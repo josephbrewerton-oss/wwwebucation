@@ -459,6 +459,61 @@ console.log('\n🤖 Running 40 Full Simulated Games (20 Random + 20 Minimax-Hint
   }
 }
 
+advTest('11. Difficulty tiers (Easy / Hard) & 2-Player Pass & Play (Ebony human moves, Undo, Win)', () => {
+  const { vmInst, vars } = createDraughtsSession(77);
+  // Easy AI (ai_level = 1)
+  vars.ai_level = 1;
+  vmInst.call('onDifficultyChange');
+  assert.ok(/easy/i.test(String(vars.status_msg)), `Expected Easy mode status, got: ${vars.status_msg}`);
+  vmInst.call('onSquareClick', '40');
+  vmInst.call('onSquareClick', '33');
+  assert.strictEqual(vars.turn, -1);
+  vmInst.step(0.6);
+  assert.strictEqual(vars.turn, 1, 'Easy AI must complete its turn cleanly');
+
+  // Hard AI (ai_level = 3) step budget check across 8 full plies
+  vars.ai_level = 3;
+  vmInst.call('onDifficultyChange');
+  assert.ok(/hard/i.test(String(vars.status_msg)), `Expected Hard mode status, got: ${vars.status_msg}`);
+  for (let p = 0; p < 6 && vars.winner === 0; p++) {
+    if (vars.turn === 1) {
+      vmInst.call('onHint');
+      let src = -1, dst = -1;
+      for (let s = 0; s < 64; s++) {
+        if (vars[`hl_${s}`] === 2) src = s;
+        if (vars[`hl_${s}`] === 3 && dst < 0) dst = s;
+      }
+      if (src >= 0 && dst >= 0) vmInst.call('onSquareClick', String(dst));
+    } else {
+      vmInst.step(0.6);
+      const st = vmInst.getStats();
+      assert.ok(st.lastSteps < 45000, `Hard AI exceeded safe step budget: ${st.lastSteps}/50000`);
+    }
+  }
+
+  // 2-Player Pass & Play (ai_level = 0): Ebony does NOT auto-move on tick; human clicks Ebony!
+  vmInst.call('onNewGame');
+  vars.ai_level = 0;
+  vmInst.call('onDifficultyChange');
+  assert.strictEqual(vars.turn_txt, 'IVORY TURN');
+  // Ivory moves A3 (40) -> B4 (33)
+  vmInst.call('onSquareClick', '40');
+  vmInst.call('onSquareClick', '33');
+  assert.strictEqual(vars.turn, -1);
+  assert.strictEqual(vars.turn_txt, 'EBONY TURN');
+  // Tick must NOT auto-move Ebony in 2P mode
+  vmInst.step(1.5);
+  assert.strictEqual(vars.turn, -1, 'AI must NOT auto-play in 2P Pass & Play mode');
+  assert.strictEqual(vars.hl_17, 1, 'Ebony opening piece B6 (17) must be highlighted for P2');
+  // P2 moves B6 (17) -> A5 (24)
+  vmInst.call('onSquareClick', '17');
+  vmInst.call('onSquareClick', '24');
+  assert.strictEqual(vars.turn, 1, 'Turn returns to Ivory after P2 move');
+  // Undo in 2P restores P2 turn cleanly
+  assert.strictEqual(vmInst.call('onUndo').value, true);
+  assert.strictEqual(vars.turn, -1, 'Undo in 2P must restore Ebony turn');
+});
+
 console.log('\n=============================================================');
 if (findings.length === 0) {
   console.log('🎉 DRAUGHTS WAR GAME PASSED WITH 0 ERRORS & 0 ANOMALIES!');

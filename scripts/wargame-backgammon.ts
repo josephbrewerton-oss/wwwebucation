@@ -526,9 +526,66 @@ advTest('I. SVG HUD text consistency & clickability check', () => {
     if (id.includes('{{')) continue;
     assert.ok(svg.includes(`id="${id}"`), `Missing SVG element #${id} referenced by backgammon.ast`);
   }
-  // Check all 30 checkers chk-0..chk-29 and highlights hl-0..hl-25 exist
+  // Check all 30 checkers chk-0..chk-29 and highlights hl-0..hl-26 + hl-bbar + btn-difficulty exist
   for (let i = 0; i < 30; i++) assert.ok(svg.includes(`id="chk-${i}"`), `Missing #chk-${i}`);
-  for (let p = 0; p <= 25; p++) assert.ok(svg.includes(`id="hl-${p}"`), `Missing #hl-${p}`);
+  for (let p = 0; p <= 26; p++) assert.ok(svg.includes(`id="hl-${p}"`), `Missing #hl-${p}`);
+  assert.ok(svg.includes('id="hl-bbar"'), 'Missing #hl-bbar');
+  assert.ok(svg.includes('id="btn-difficulty"'), 'Missing #btn-difficulty');
+});
+
+advTest('J. Difficulty tiers (Easy / Hard) & 2-Player Pass & Play (Ebony roll, bar re-entry, bear-off, Undo)', () => {
+  const { vmInst, vars } = createBackgammonSession(109);
+  // Test Easy (1) and Hard (3) AI execute cleanly
+  for (const lvl of [1, 3]) {
+    vars.ai_level = lvl;
+    vmInst.call('onDifficultyChange');
+    vmInst.call('setTestAiDice', 6, 4);
+    vmInst.step(1.0);
+    vmInst.step(1.0);
+    assertInvariants(vars, vmInst, `DiffLvl${lvl}`);
+  }
+
+  // Test 2-Player Pass & Play (ai_level = 0)
+  const pts = new Array(26).fill(0);
+  pts[1] = 1; // 1 Ivory checker left
+  pts[22] = -1; // 1 Ebony checker ready to bear off with 3+
+  vmInst.call('setTestBoard', pts, { wo: 14, bo: 14, turn: -1 });
+  vars.ai_level = 0;
+  vmInst.call('onDifficultyChange');
+  assert.strictEqual(vars.turn, -1);
+  assert.strictEqual(vars.phase, 0, 'Switching to 2P on unrolled Ebony turn puts Ebony in human roll phase 0');
+  // Tick must NOT auto-roll for Ebony in 2P mode
+  vmInst.step(2.0);
+  assert.strictEqual(vars.phase, 0, 'AI must NOT auto-roll in 2P mode');
+  // P2 clicks ROLL -> enters phase 1 (or finishes if blocked; here Ebony on pt 22 is never blocked!)
+  vmInst.call('onRoll');
+  assert.strictEqual(vars.phase, 1, 'P2 onRoll enters human move phase 1');
+  assert.strictEqual(vars.hl_22, 1, 'Ebony checker on pt 22 must be highlighted green for P2');
+
+  // Test Ebony Bar re-entry via clicking Central Bar (data-pt="25") in 2P mode
+  const barPts = new Array(26).fill(0);
+  barPts[6] = 15;
+  barPts[19] = -14;
+  vmInst.call('setTestBoard', barPts, { wb: 0, bb: 1, wo: 0, bo: 0, turn: -1 });
+  vars.ai_level = 0;
+  vmInst.call('onDifficultyChange');
+  vmInst.call('onRoll');
+  assert.strictEqual(vars.hl_bbar, 2, 'Ebony Bar must auto-select & light up #hl-bbar (not #hl-0)');
+  assert.strictEqual(vars.hl_0, 0, 'Ivory Bear-Off #hl-0 must NOT light up for Ebony Bar');
+
+  // Test Ebony human bear-off win via clicking Black Bear-Off Tray (data-pt="26")
+  const winPts = new Array(26).fill(0);
+  winPts[1] = 15;
+  winPts[24] = -1;
+  vmInst.call('setTestBoard', winPts, { wo: 0, bo: 14, turn: -1 });
+  vars.ai_level = 0;
+  vmInst.call('onDifficultyChange');
+  vmInst.call('onRoll'); // Any roll 1..6 bears off from pt 24!
+  vmInst.call('onPointClick', '24');
+  assert.strictEqual(vars.hl_26, 3, 'Black Bear-Off Tray #hl-26 must highlight cyan as legal target');
+  vmInst.call('onPointClick', '26');
+  assert.strictEqual(vars.winner, -1, 'Ebony must win in 2P mode');
+  assert.strictEqual(vars.win_headline, 'EBONY WINS!', '2P headline must read EBONY WINS! without (AI)');
 });
 
 console.log('\n=============================================================');
