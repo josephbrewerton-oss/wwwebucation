@@ -1,145 +1,11 @@
-/**
- * static/player/ast-exporter.js
- *
- * Lumina AST Vector Player — SVG Snapshot, Companion Source & Autonomous Applet Exporter
- * Copyright (c) 2026 Joseph Brewerton.
- * SPDX-License-Identifier: AGPL-3.0-or-later OR Commercial-License
- *
- * Extracted verbatim from static/player/ast-engine.js for isolated maintenance:
- * - getStageSvgSnapshot(): Clean DOM snapshot of #stage-svg without dev overlays
- * - getCleanCompanionSvg(): Authoring-grade standalone SVG companion export
- * - getCurrentAstSource(): Serializes active scene metadata, subtitles, keyframes & bindings to .ast
- * - compileAutonomousSvgApplet(): Emits self-contained offline .ast.svg living vector capsule
- */
-
-(function (global) {
-  'use strict';
-
-  class ASTExporterMethods {
-    getStageSvgSnapshot() {
-      if (typeof document === 'undefined') return '';
-      const svg = document.getElementById('stage-svg');
-      if (!svg) return '';
-      const clone = svg.cloneNode(true);
-      const devOverlay = clone.querySelector('#dev-overlay-root');
-      if (devOverlay) devOverlay.remove();
-      return clone.outerHTML;
-    }
-
-    getCleanCompanionSvg() {
-      if (!this._svgDirtyFromInspector && this.scene && typeof this.scene.svgText === 'string' && this.scene.svgText.length > 0) {
-        const head = this.scene.svgText.slice(0, 256).trimStart();
-        if (head.startsWith('<svg') || head.startsWith('<?xml') || head.startsWith('<!--')) {
-          return this.scene.svgText;
-        }
-      }
-      if (typeof document === 'undefined') return '';
-      const stage = document.getElementById('stage-svg');
-      const sceneRoot = document.getElementById('scene-root');
-      const vb = (stage && stage.getAttribute('viewBox')) || this._defaultViewBox || '0 0 800 480';
-      if (!sceneRoot) return this.getStageSvgSnapshot();
-      // Guard against cloning/serializing huge live SWF Micro-VM DOM trees (thousands of dynamic nodes)
-      if ((this._swfVm || this._avm1Vm) && sceneRoot.querySelectorAll && sceneRoot.querySelectorAll('*').length > 400) {
-        if (this.scene && typeof this.scene.svgText === 'string' && this.scene.svgText.length > 0) {
-          return this.scene.svgText;
-        }
-        return `<svg viewBox="${vb}" xmlns="http://www.w3.org/2000/svg">\n  <!-- Live SWF Micro-VM stage (${sceneRoot.childNodes.length} top layers) -->\n</svg>`;
-      }
-      const clone = sceneRoot.cloneNode(true);
-      clone.querySelectorAll('[data-ast-spotlight]').forEach((node) => {
-        node.removeAttribute('data-ast-spotlight');
-      });
-      const serializer = typeof XMLSerializer !== 'undefined' ? new XMLSerializer() : null;
-      const inner = serializer
-        ? Array.from(clone.childNodes).map(n => serializer.serializeToString(n)).join('').trim()
-        : '';
-      return `<svg viewBox="${vb}" xmlns="http://www.w3.org/2000/svg">\n${inner}\n</svg>`;
-    }
-
-    getCurrentAstSource() {
-      if (this.scene && this.scene.astSource) return this.scene.astSource;
-      if (!this.scene) return '';
-
-      const s = this.scene;
-      let ast = `(:scene :id "${s.id || 'custom'}" :title "${s.title || 'Parametric Scene'}" :stage "${s.stage || 'CURRICULUM'}" :duration ${Number(s.duration || 10.0).toFixed(1)}\n`;
-
-      if (s.subtitles && s.subtitles.length) {
-        ast += `  (:subtitles (\n`;
-        s.subtitles.forEach(sub => {
-          ast += `    (:start ${Number(sub.start || 0).toFixed(2)} :end ${Number(sub.end || 0).toFixed(2)} :en "${sub.en || ''}"${sub.es ? ` :es "${sub.es}"` : ''})\n`;
-        });
-        ast += `  ))\n`;
-      }
-
-      if (s.keyframes && s.keyframes.length) {
-        ast += `  (:keyframes (\n`;
-        s.keyframes.forEach(kf => {
-          ast += `    (:t ${Number(kf.t || 0).toFixed(2)} :title "${kf.title || ''}" :rule "${kf.rule || ''}")\n`;
-        });
-        ast += `  ))\n`;
-      }
-
-      if (s.rawBindings && s.rawBindings.length) {
-        ast += `  (:bindings (\n`;
-        s.rawBindings.forEach(b => {
-          if (b.type === '3d-node') {
-            ast += `    (:3d-node :target "${b.target}" :x "${b.x}" :y "${b.y}" :z "${b.z}" :baseR ${b.baseR || 6})\n`;
-          } else {
-            ast += `    (:target "${b.target}" :attr "${b.attr}" :expr "${b.expr}")\n`;
-          }
-        });
-        ast += `  ))\n`;
-      }
-
-      ast += `)\n`;
-      return ast;
-    }
-
-    compileAutonomousSvgApplet() {
-      if (typeof document === 'undefined') return '';
-      const stage = document.getElementById('stage-svg');
-      if (!stage) return '';
-
-      const clone = stage.cloneNode(true);
-      const devOverlay = clone.querySelector('#dev-overlay-root');
-      if (devOverlay) devOverlay.remove();
-
-      const serializer = typeof XMLSerializer !== 'undefined' ? new XMLSerializer() : null;
-      const innerSvg = serializer
-        ? Array.from(clone.childNodes).map(n => serializer.serializeToString(n)).join('')
-        : '';
-      const sceneId = this.scene?.id || this.activePresetId || 'scene';
-      const escXml = (s) => String(s || '').replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
-      const sceneTitle = escXml(this.scene?.title || 'Interactive Vector Lesson');
-      const sceneStage = escXml(this.scene?.stage || 'UK CURRICULUM');
-      const duration = this.durationSec || 10.0;
-      const subtitles = this.scene?.subtitles || [];
-      const keyframes = this.scene?.keyframes || [];
-      const rawBindings = this.scene?.rawBindings || [];
-      const has3D = this.has3D();
-      const camera = this.scene?.camera || { yaw: 0, pitch: 0, distance: 1.0 };
-      const checkpoints = (this.scene && this.scene.interactive && Array.isArray(this.scene.interactive.checkpoints))
-        ? this.scene.interactive.checkpoints
-        : ((this.scene && Array.isArray(this.scene.checkpoints)) ? this.scene.checkpoints : []);
-
-      const manifestData = {
-        id: sceneId,
-        title: sceneTitle,
-        stage: sceneStage,
-        duration: duration,
-        subtitles: subtitles,
-        keyframes: keyframes,
-        bindings: rawBindings,
-        has3D: has3D,
-        camera: camera,
-        checkpoints: checkpoints
-      };
-
-      const manifestJson = JSON.stringify(manifestData)
-    .replace(/<\/script>/gi, '<\\/script>')
-    .replace(/\]\]>/g, ']]\\u003e');
-
-      return `<?xml version="1.0" encoding="UTF-8"?>
+(function(e){"use strict";class t{getStageSvgSnapshot(){if(typeof document>`u`)return``;let e=document.getElementById(`stage-svg`);if(!e)return``;let t=e.cloneNode(!0),n=t.querySelector(`#dev-overlay-root`);return n&&n.remove(),t.outerHTML}getCleanCompanionSvg(){if(!this._svgDirtyFromInspector&&this.scene&&typeof this.scene.svgText==`string`&&this.scene.svgText.length>0){let e=this.scene.svgText.slice(0,256).trimStart();if(e.startsWith(`<svg`)||e.startsWith(`<?xml`)||e.startsWith(`<!--`))return this.scene.svgText}if(typeof document>`u`)return``;let e=document.getElementById(`stage-svg`),t=document.getElementById(`scene-root`),n=e&&e.getAttribute(`viewBox`)||this._defaultViewBox||`0 0 800 480`;if(!t)return this.getStageSvgSnapshot();if((this._swfVm||this._avm1Vm)&&t.querySelectorAll&&t.querySelectorAll(`*`).length>400)return this.scene&&typeof this.scene.svgText==`string`&&this.scene.svgText.length>0?this.scene.svgText:`<svg viewBox="${n}" xmlns="http://www.w3.org/2000/svg">\n  <!-- Live SWF Micro-VM stage (${t.childNodes.length} top layers) -->\n</svg>`;let r=t.cloneNode(!0);r.querySelectorAll(`[data-ast-spotlight]`).forEach(e=>{e.removeAttribute(`data-ast-spotlight`)});let i=typeof XMLSerializer<`u`?new XMLSerializer:null;return`<svg viewBox="${n}" xmlns="http://www.w3.org/2000/svg">\n${i?Array.from(r.childNodes).map(e=>i.serializeToString(e)).join(``).trim():``}\n</svg>`}getCurrentAstSource(){if(this.scene&&this.scene.astSource)return this.scene.astSource;if(!this.scene)return``;let e=this.scene,t=`(:scene :id "${e.id||`custom`}" :title "${e.title||`Parametric Scene`}" :stage "${e.stage||`CURRICULUM`}" :duration ${Number(e.duration||10).toFixed(1)}\n`;return e.subtitles&&e.subtitles.length&&(t+=`  (:subtitles (
+`,e.subtitles.forEach(e=>{t+=`    (:start ${Number(e.start||0).toFixed(2)} :end ${Number(e.end||0).toFixed(2)} :en "${e.en||``}"${e.es?` :es "${e.es}"`:``})\n`}),t+=`  ))
+`),e.keyframes&&e.keyframes.length&&(t+=`  (:keyframes (
+`,e.keyframes.forEach(e=>{t+=`    (:t ${Number(e.t||0).toFixed(2)} :title "${e.title||``}" :rule "${e.rule||``}")\n`}),t+=`  ))
+`),e.rawBindings&&e.rawBindings.length&&(t+=`  (:bindings (
+`,e.rawBindings.forEach(e=>{e.type===`3d-node`?t+=`    (:3d-node :target "${e.target}" :x "${e.x}" :y "${e.y}" :z "${e.z}" :baseR ${e.baseR||6})\n`:t+=`    (:target "${e.target}" :attr "${e.attr}" :expr "${e.expr}")\n`}),t+=`  ))
+`),t+=`)
+`}compileAutonomousSvgApplet(){if(typeof document>`u`)return``;let e=document.getElementById(`stage-svg`);if(!e)return``;let t=e.cloneNode(!0),n=t.querySelector(`#dev-overlay-root`);n&&n.remove();let r=typeof XMLSerializer<`u`?new XMLSerializer:null,i=r?Array.from(t.childNodes).map(e=>r.serializeToString(e)).join(``):``,a=this.scene?.id||this.activePresetId||`scene`,o=e=>String(e||``).replace(/[&<>]/g,e=>({"&":`&amp;`,"<":`&lt;`,">":`&gt;`})[e]),s=o(this.scene?.title||`Interactive Vector Lesson`),c=o(this.scene?.stage||`UK CURRICULUM`),l={id:a,title:s,stage:c,duration:this.durationSec||10,subtitles:this.scene?.subtitles||[],keyframes:this.scene?.keyframes||[],bindings:this.scene?.rawBindings||[],has3D:this.has3D(),camera:this.scene?.camera||{yaw:0,pitch:0,distance:1},checkpoints:this.scene&&this.scene.interactive&&Array.isArray(this.scene.interactive.checkpoints)?this.scene.interactive.checkpoints:this.scene&&Array.isArray(this.scene.checkpoints)?this.scene.checkpoints:[]};return`<?xml version="1.0" encoding="UTF-8"?>
   <svg viewBox="0 0 800 560" width="100%" height="100%" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink">
     <defs id="ast-master-defs">
       <filter id="hud-glow" x="-20%" y="-20%" width="140%" height="140%">
@@ -269,12 +135,12 @@
 
     <g id="hud-top-bar">
       <rect x="0" y="0" width="800" height="34" fill="#0b1120e6" stroke="#1e293b" stroke-width="1" />
-      <text x="18" y="22" fill="#38bdf8" font-size="12" font-weight="800" font-family="system-ui, -apple-system, sans-serif">${sceneStage} • ${sceneTitle}</text>
+      <text x="18" y="22" fill="#38bdf8" font-size="12" font-weight="800" font-family="system-ui, -apple-system, sans-serif">${c} • ${s}</text>
       <text x="782" y="22" fill="#64748b" font-size="10" font-weight="700" text-anchor="end" font-family="system-ui, -apple-system, sans-serif">⚡ LUMINA AUTONOMOUS SVG</text>
     </g>
 
     <g id="scene-stage" transform="translate(0, 30)">
-      ${innerSvg}
+      ${i}
     </g>
 
     <g id="hud-subtitle-group" transform="translate(400, 470)">
@@ -367,7 +233,7 @@
       <![CDATA[
       (function () {
         'use strict';
-        const data = ${manifestJson};
+        const data = ${JSON.stringify(l).replace(/<\/script>/gi,`<\\/script>`).replace(/\]\]>/g,`]]\\u003e`)};
         let isPlaying = false;
         let progress = 0.0;
         let speed = 1.0;
@@ -809,23 +675,5 @@
         applyBindings(0.0);
       })();
       ]]>
-    </script>
-  </svg>`;
-    }
-  }
-
-  const ASTExporter = {};
-  const _proto = ASTExporterMethods.prototype;
-  const _names = Object.getOwnPropertyNames(_proto);
-  for (let i = 0; i < _names.length; i++) {
-    const _name = _names[i];
-    if (_name !== 'constructor') {
-      ASTExporter[_name] = _proto[_name];
-    }
-  }
-
-  global.ASTExporter = ASTExporter;
-  if (typeof window !== 'undefined') {
-    window.ASTExporter = ASTExporter;
-  }
-})(typeof globalThis !== 'undefined' ? globalThis : this);
+    <\/script>
+  </svg>`}}let n={},r=t.prototype,i=Object.getOwnPropertyNames(r);for(let e=0;e<i.length;e++){let t=i[e];t!==`constructor`&&(n[t]=r[t])}e.ASTExporter=n,typeof window<`u`&&(window.ASTExporter=n)})(typeof globalThis<`u`?globalThis:this);
