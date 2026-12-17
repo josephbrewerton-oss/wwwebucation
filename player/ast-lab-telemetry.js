@@ -227,17 +227,61 @@
         }
       }
       let svgDomBytes = 0;
+      const stage = typeof this.getStageSvg === 'function' ? this.getStageSvg() : null;
       if (includeSvgBytes) {
-        const stage = this.getStageSvg();
         if (stage && stage.outerHTML) {
           svgDomBytes = stage.outerHTML.length;
         } else if (typeof s.svgText === 'string') {
           svgDomBytes = s.svgText.length;
         }
       }
+
+      const sceneId = this.activePresetId || s.id || 'scene';
+      const inferredSource =
+        s.source ||
+        (this._customMountedPresetId && this._customMountedPresetId === sceneId ? 'imported' : 'builtin');
+      const isImported = inferredSource !== 'builtin';
+      const skills = Array.isArray(s.skills)
+        ? s.skills
+            .map((sk) => (typeof sk === 'string' ? sk : (sk && (sk.id || sk.name)) || ''))
+            .filter(Boolean)
+            .slice(0, 12)
+        : [];
+
+      const availableSelectors = [];
+      const pedagogicalHints = [];
+      if (stage && typeof stage.querySelectorAll === 'function') {
+        const pedEls = stage.querySelectorAll('[data-pedagogical]');
+        for (let i = 0; i < pedEls.length && pedagogicalHints.length < 10; i++) {
+          const el = pedEls[i];
+          const id = el.getAttribute('id');
+          const ped = String(el.getAttribute('data-pedagogical') || '').trim();
+          if (id && availableSelectors.length < 24 && !availableSelectors.includes(`#${id}`)) {
+            availableSelectors.push(`#${id}`);
+          }
+          if (ped) {
+            pedagogicalHints.push(id ? `#${id}: ${ped.slice(0, 80)}` : ped.slice(0, 80));
+          }
+        }
+        const idEls = stage.querySelectorAll('[id]');
+        for (let i = 0; i < idEls.length && availableSelectors.length < 24; i++) {
+          const id = idEls[i].getAttribute('id');
+          if (!id || id.startsWith('grad') || id.startsWith('clip') || id.startsWith('pat') || id.startsWith('flt')) continue;
+          const sel = `#${id}`;
+          if (!availableSelectors.includes(sel)) availableSelectors.push(sel);
+        }
+      }
+
       return {
-        sceneId: this.activePresetId || s.id || 'scene',
+        sceneId,
         title: s.title || 'AST Simulation',
+        stage: s.stage || '',
+        desc: s.desc || '',
+        source: inferredSource,
+        isImported,
+        skills,
+        availableSelectors,
+        pedagogicalHints,
         archetype: s.type || 'Sim',
         t: Number(((this.vars && typeof this.vars.simClock === 'number') ? this.vars.simClock : (this.progress || 0) * (this.durationSec || 10)).toFixed(3)),
         progress: Number((this.progress || 0).toFixed(4)),

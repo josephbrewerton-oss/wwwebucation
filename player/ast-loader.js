@@ -842,12 +842,16 @@
         );
         const shouldHaveQuestions = !isInteractiveExplicitlyDisabled && resolvedType !== 'App' && hasAstCheckpoints;
 
+        const resolvedSceneSource = isLocalVaultCustom ? (resolvedVaultSource || 'imported') : 'builtin';
         scene = {
           id: presetId,
           type: resolvedType,
           cartridgeType: resolvedType,
+          source: resolvedSceneSource,
+          isImported: resolvedSceneSource !== 'builtin',
           title: (parsedAst && parsedAst.title) || registryScene.title || presetId,
           stage: (parsedAst && parsedAst.stage) || registryScene.stage || 'CURRICULUM',
+          desc: (parsedAst && parsedAst.desc) || registryScene.desc || '',
           duration: (parsedAst && parsedAst.duration) || registryScene.duration || 10.0,
           bootSound: (parsedAst && parsedAst.bootSound) || registryScene.bootSound || null,
           video: (parsedAst && parsedAst.video) || registryScene.video || null,
@@ -1233,10 +1237,14 @@
       return Promise.resolve(this.scene);
     }
 
+    const resolvedSource = sceneData.source || 'imported';
     this.sceneCache[id] = {
       id,
       title: resolvedTitle,
       stage: resolvedStage,
+      desc: sceneData.desc || (parsedAst && parsedAst.desc) || '',
+      source: resolvedSource,
+      isImported: resolvedSource !== 'builtin',
       type: resolvedType,
       cartridgeType: resolvedType,
       duration: parseFloat(sceneData.duration || (parsedAst && parsedAst.duration)) || 10.0,
