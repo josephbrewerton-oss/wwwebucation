@@ -1100,6 +1100,43 @@
     return true;
   }
 
+  function _handleStoreAction(g) {
+    const vars = this.engine && this.engine.vars;
+    if (!vars) return false;
+    const key = 'ast_slot_' + String(g.slot || 'default').replace(/[^a-zA-Z0-9_-]/g, '_');
+    const st = global.ASTLocalStore || (typeof window !== 'undefined' && window.ASTLocalStore);
+    const mem = this._memStore || (this._memStore = Object.create(null));
+    const sv = String(g.scoreVar || g['score-var'] || ''), bv = String(g.bestVar || g['best-var'] || '');
+    if (g.action === 'store-clear') {
+      if (st && st.removeItem) st.removeItem(key);
+      delete mem[key];
+      if (bv && bv in vars) this._writeEngineVar(bv, 0);
+      return true;
+    }
+    if (g.action === 'store-load') {
+      const raw = (st && st.getItem ? st.getItem(key) : null) ?? mem[key];
+      if (!raw) return true;
+      try {
+        const d = JSON.parse(raw);
+        if (d && typeof d === 'object') for (const k of Object.keys(d)) if (k in vars) this._writeEngineVar(k, d[k]);
+      } catch (_) {}
+      return true;
+    }
+    const out = Object.create(null);
+    if (bv && bv in vars) {
+      const best = sv && sv in vars ? Math.max(Number(vars[bv]) || 0, Number(vars[sv]) || 0) : vars[bv];
+      this._writeEngineVar(bv, best);
+      out[bv] = best;
+    }
+    for (const k of String(g.vars || '').split(',').map((s) => s.trim()).filter(Boolean)) {
+      if (k in vars) out[k] = vars[k];
+    }
+    const json = JSON.stringify(out);
+    mem[key] = json;
+    if (st && st.setItem) st.setItem(key, json);
+    return true;
+  }
+
   // O(1) Core Declarative Action Jump Table (domain widgets & lazy plugins register via registerAction)
   const CORE_ACTION_HANDLERS = Object.assign(Object.create(null), {
     'step-slide': _handleSlideAction,
@@ -1120,6 +1157,9 @@
     'text-clear': _handleTextBoxAction,
     'text-append': _handleTextBoxAction,
     'text-backspace': _handleTextBoxAction,
+    'store-save': _handleStoreAction,
+    'store-load': _handleStoreAction,
+    'store-clear': _handleStoreAction,
     'seek': function (g, matchedEl, attrVal) {
       const rawT = g.t !== undefined ? g.t : (g.val !== undefined ? g.val : attrVal);
       const targetT = Number(rawT);
