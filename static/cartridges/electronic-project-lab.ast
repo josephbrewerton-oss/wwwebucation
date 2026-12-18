@@ -191,7 +191,27 @@
     (:project :num 11 :id "freeform-lab"  :mode "freeform"     :ac 0
       :title "Freeform Bench Sandbox (Build Any Circuit!)"
       :wires ""
-      :hint "Drag or tap ANY brass springs to invent your own DC, AC, Transistor, LDR, or DIP-8 IC circuit — or click a starter below!")
+      :hint "Drag or tap ANY brass springs to invent your own DC, AC, Transistor, LDR, or DIP-8 IC circuit — or tap any of the 12 starters below!")
+
+    (:project :num 12 :id "diode-drop"    :mode "nodal"        :ac 0
+      :title "1N4007 Silicon Diode & 0.7V Forward Drop"
+      :wires "1-13, 14-25, 26-2, 14-19, 20-2"
+      :hint "Clip 1-13, 14-25, 26-2, 14-19, 20-2 — hover spring #14 to measure ~8.3V (0.7V silicon drop), then swap 13/14 to prove reverse blocking!")
+
+    (:project :num 13 :id "cap-timer"     :mode "nodal"        :ac 0
+      :title "100µF RC Capacitor Charge & Smooth LED Fade"
+      :wires "1-23, 24-17, 17-25, 18-2, 26-2"
+      :hint "Clip 1-23, 24-17, 17-25, 18-2, 26-2 — hold [M] to charge the 100µF cap, then release (or switch Power OFF) to watch RC exponential decay!")
+
+    (:project :num 14 :id "npn-ldr-lamp"  :mode "nodal"        :ac 0
+      :title "CdS LDR + NPN Transistor Auto Light Dimmer"
+      :wires "1-15, 16-9, 1-25, 26-10, 11-2"
+      :hint "Clip 1-15, 16-9 (LDR→NPN Base) & 1-25, 26-10, 11-2 (+9V→LED→Collector→GND) — sweep CdS Light (☾/☀) to watch transistor current gain!")
+
+    (:project :num 15 :id "nand-vault"    :mode "ic-logic"     :ac 0 :ic "74hc00"
+      :title "74HC00 Universal NAND Gate Two-Key Lock"
+      :wires "1-36, 32-2, 1-23, 24-29, 1-27, 28-30, 31-25, 26-2"
+      :hint "74HC00 NAND: Pin 3 stays HIGH (Green LED ON) until BOTH Key A [M] and Key B [T] are held together (Y = NOT(A AND B))!")
   )
 
   ;; Direct Rotary Dial + Compound AST Gestures (:chord, :sequence, :when, :do)

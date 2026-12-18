@@ -684,6 +684,43 @@ async function runPhase4Tests() {
   const reExportedDr = drVm2.call('onExportState').value;
   assert(reExportedDr.board[3] === 2 && reExportedDr.board[7] === -1 && reExportedDr.turn === -1, 'Restored Draughts position matches exact crowned King & turn');
   assert(drVm.getStats().maxObservedSteps < 45000, `Draughts max VM steps stayed below 45,000 (${drVm.getStats().maxObservedSteps})`);
+
+  // 4C: 150-in-1 Electronic Project Lab — compact circuit URL state, QR compatibility, & expanded 15 projects / 12 starters
+  const circuitBuilt = buildShareableStateUrl(
+    {
+      presetId: 'electronic-project-lab',
+      vars: {
+        powerOn: 1,
+        acMode: 0,
+        tuningKhz: 990,
+        lightLevel: 35,
+        clLedGreen: 1, // derived telemetry -> must be stripped
+        clStatus: 'LIVE', // derived telemetry -> must be stripped
+      },
+      scriptState: {
+        kind: 'circuit',
+        projectIdx: 14, // #15 74HC00 NAND Vault Lock
+        icId: '74hc00',
+        viewId: 'ic',
+        wires: [[1, 36], [32, 2], [1, 23], [24, 29], [1, 27], [28, 30], [31, 25], [26, 2]],
+      },
+    },
+    'https://lumina.school/player'
+  );
+  assert(circuitBuilt.mode === 'circuit', '150-in-1 circuit URL state encoded with mode === circuit');
+  assert(circuitBuilt.byteLength <= 110, `8-wire 150-in-1 circuit + knobs packed into ${circuitBuilt.byteLength} bytes`);
+  assert(circuitBuilt.qrCompatible === true, `8-wire 150-in-1 circuit URL (${circuitBuilt.urlByteLength} B) fits inside offline QR code`);
+  const circuitDecoded = decodeLessonStateWithReason(circuitBuilt.hash);
+  assert(circuitDecoded.ok && circuitDecoded.state.scriptState?.kind === 'circuit', 'Decoded 150-in-1 circuit state cleanly');
+  if (circuitDecoded.ok && circuitDecoded.state.scriptState?.kind === 'circuit') {
+    const cs = circuitDecoded.state.scriptState;
+    assert(cs.projectIdx === 14 && cs.icId === '74hc00' && cs.viewId === 'ic', 'Circuit state preserved exact projectIdx, IC (74hc00), and camera view (ic)');
+    assert(cs.wires.length === 8 && cs.wires[0][0] === 1 && cs.wires[0][1] === 36, 'Circuit state preserved all 8 jumper wire pairs');
+    assert(circuitDecoded.state.vars.tuningKhz === 990 && circuitDecoded.state.vars.clLedGreen === undefined, 'Circuit state preserved user knobs while stripping derived cl* telemetry');
+  }
+  const elAstSource = fs.readFileSync(path.join(ROOT, 'static/cartridges/electronic-project-lab.ast'), 'utf8');
+  const projMatches = elAstSource.match(/\(:project\s+:num\s+\d+/g) || [];
+  assert(projMatches.length === 15, `electronic-project-lab.ast contains all 15 experiments (#01–#15, found ${projMatches.length})`);
 }
 
 (async () => {

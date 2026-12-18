@@ -273,6 +273,14 @@
         }
       } catch (_) {}
     }
+    if (!scriptState && engine.arcade && engine.arcade.circuitLabs && engine.arcade.circuitLabs.size > 0) {
+      try {
+        const firstCl = engine.arcade.circuitLabs.values().next().value;
+        if (firstCl && typeof firstCl.exportState === 'function') {
+          scriptState = toPlainClone(firstCl.exportState(), 0);
+        }
+      } catch (_) {}
+    }
     engine.notifyParent({
       type: 'LESSON_STATE_EXPORTED',
       requestId: data.requestId || null,
@@ -344,6 +352,15 @@
       try {
         const res = engine.scriptVm.call('onRestoreState', snap.scriptState);
         if (!res || !res.ok) ok = false;
+      } catch (_) {
+        ok = false;
+      }
+    } else if (snap.scriptState && snap.scriptState.kind === 'circuit' && engine.arcade && engine.arcade.circuitLabs && engine.arcade.circuitLabs.size > 0) {
+      try {
+        const firstCl = engine.arcade.circuitLabs.values().next().value;
+        if (firstCl && typeof firstCl.restoreState === 'function') {
+          if (!firstCl.restoreState(snap.scriptState)) ok = false;
+        }
       } catch (_) {
         ok = false;
       }

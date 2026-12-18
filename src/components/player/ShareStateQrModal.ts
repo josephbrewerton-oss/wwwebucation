@@ -171,9 +171,11 @@ export function renderShareStateQrModal(props: ShareStateQrModalProps): HTMLElem
           ? 'Chess position'
           : built.mode === 'draughts'
             ? 'Draughts position'
-            : built.mode === 'script'
-              ? 'Script state'
-              : 'Lab parameters';
+            : built.mode === 'circuit'
+              ? 'Wired circuit'
+              : built.mode === 'script'
+                ? 'Script state'
+                : 'Lab parameters';
 
       if (built.qrCompatible) {
         const qr = renderQrSvg(built.url, {

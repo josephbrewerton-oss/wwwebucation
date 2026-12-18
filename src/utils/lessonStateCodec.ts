@@ -27,12 +27,24 @@ export interface CompactDraughtsState {
   moveNum?: number;
 }
 
+export interface CompactCircuitState {
+  kind: 'circuit';
+  projectIdx: number; // 0..63
+  icId: string; // e.g. 'ne555', '74hc00', '74hc86', 'cd4017', 'lm741', 'lm386'
+  viewId?: string; // e.g. 'full', 'rf', 'active', 'meter', 'ic', 'controls'
+  wires: Array<[number, number]>; // spring pairs [a, b], each 1..63
+}
+
 export interface GenericScriptState {
   kind: 'json';
   data: Record<string, unknown>;
 }
 
-export type LessonScriptState = CompactChessState | CompactDraughtsState | GenericScriptState;
+export type LessonScriptState =
+  | CompactChessState
+  | CompactDraughtsState
+  | CompactCircuitState
+  | GenericScriptState;
 
 export interface LessonStateSnapshot {
   presetId: string;
@@ -66,7 +78,7 @@ export interface EncodedLessonState {
   token: string;
   hash: string;
   byteLength: number;
-  mode: 'chess' | 'draughts' | 'vars' | 'script';
+  mode: 'chess' | 'draughts' | 'circuit' | 'vars' | 'script';
   truncatedVars: number;
   omittedScriptState: boolean;
 }
@@ -111,6 +123,11 @@ const FLAG_HAS_VARS = 1 << 1;
 const FLAG_HAS_JSON_SCRIPT = 1 << 2;
 const FLAG_HAS_CHESS = 1 << 3;
 const FLAG_HAS_DRAUGHTS = 1 << 4;
+const FLAG_HAS_CIRCUIT = 1 << 5;
+
+const CANONICAL_CIRCUIT_ICS = ['ne555', '74hc00', '74hc86', 'cd4017', 'lm741', 'lm386'] as const;
+const CANONICAL_CIRCUIT_VIEWS = ['full', 'rf', 'active', 'meter', 'ic', 'controls'] as const;
+const MAX_CIRCUIT_WIRES = 24;
 
 const VAR_TYPE_INT16 = 0;
 const VAR_TYPE_FLOAT32 = 1;
@@ -129,6 +146,8 @@ const SAFE_VAR_KEY_RE = /^[a-zA-Z0-9_]{1,32}$/;
 
 // Board coordinate / visual telemetry vars that are derived from scriptState and never need URL bytes
 const DERIVED_BOARD_VAR_RE = /^(?:p\d+_(?:x|y|type)|c\d+_(?:x|y|king)|sq\d+_.*|hl_.*|sel_.*|last_.*|check_.*|status_text|turn_text|cap_.*|promo_.*|move_text|history_.*)$/;
+// Circuit lab computed/readout vars derived from topology & solver (user knobs like powerOn/acMode/tuningKhz ARE preserved)
+const DERIVED_CIRCUIT_VAR_RE = /^cl[A-Z].*$/;
 
 function crc16Ccitt(bytes: Uint8Array, length = bytes.length): number {
   let crc = 0xffff;
@@ -258,6 +277,9 @@ export function encodeLessonState(snapshot: LessonStateSnapshot): EncodedLessonS
   } else if (ss && ss.kind === 'draughts' && Array.isArray(ss.board) && ss.board.length === 64) {
     baseFlags |= FLAG_HAS_DRAUGHTS;
     mode = 'draughts';
+  } else if (ss && ss.kind === 'circuit' && Array.isArray(ss.wires)) {
+    baseFlags |= FLAG_HAS_CIRCUIT;
+    mode = 'circuit';
   } else if (ss && ss.kind === 'json' && ss.data && typeof ss.data === 'object') {
     const rawJson = encodeUtf8(JSON.stringify(ss.data));
     if (rawJson.length > 0 && rawJson.length <= MAX_JSON_SCRIPT_BYTES) {
@@ -269,21 +291,23 @@ export function encodeLessonState(snapshot: LessonStateSnapshot): EncodedLessonS
     }
   }
 
-  // Filter reactive vars (omit derived board-slot vars when compact board state is present)
+  // Filter reactive vars (omit derived board-slot or circuit-readout vars when compact state is present)
   const allValidVars: Array<[string, number | string | boolean]> = [];
   if (snapshot.vars && typeof snapshot.vars === 'object') {
     const hasCompactBoard = (baseFlags & (FLAG_HAS_CHESS | FLAG_HAS_DRAUGHTS)) !== 0;
+    const hasCompactCircuit = (baseFlags & FLAG_HAS_CIRCUIT) !== 0;
     const keys = Object.keys(snapshot.vars).sort();
     for (const key of keys) {
       if (!SAFE_VAR_KEY_RE.test(key) || key.startsWith('_')) continue;
       if (hasCompactBoard && DERIVED_BOARD_VAR_RE.test(key)) continue;
+      if (hasCompactCircuit && DERIVED_CIRCUIT_VAR_RE.test(key)) continue;
       const val = snapshot.vars[key];
       if (typeof val === 'number' && Number.isFinite(val)) {
         allValidVars.push([key, val]);
       } else if (typeof val === 'boolean') {
         allValidVars.push([key, val]);
       } else if (typeof val === 'string' && val.length <= MAX_VAR_STR_LEN) {
-        if (hasCompactBoard) continue;
+        if (hasCompactBoard || hasCompactCircuit) continue;
         allValidVars.push([key, val]);
       }
     }
@@ -336,6 +360,47 @@ export function encodeLessonState(snapshot: LessonStateSnapshot): EncodedLessonS
     const chainByte = ss.chainSq >= 0 && ss.chainSq < 64 ? ss.chainSq + 1 : 0;
     const moveNum = Math.max(1, Math.min(255, Math.trunc(ss.moveNum || 1)));
     coreChunks.push(turnByte, aiByte, chainByte, moveNum);
+  }
+
+  // Compact Circuit Lab state (4 bytes header + 2 bytes per wire pair)
+  if ((baseFlags & FLAG_HAS_CIRCUIT) !== 0 && ss && ss.kind === 'circuit') {
+    const projIdx = Math.max(0, Math.min(63, Math.trunc(ss.projectIdx) || 0));
+    coreChunks.push(projIdx);
+
+    const cleanIc = String(ss.icId || 'ne555').trim().toLowerCase().slice(0, 24);
+    const icLookup = CANONICAL_CIRCUIT_ICS.indexOf(cleanIc as (typeof CANONICAL_CIRCUIT_ICS)[number]);
+    if (icLookup >= 0) {
+      coreChunks.push(icLookup);
+    } else {
+      const icBytes = encodeUtf8(cleanIc || 'ne555');
+      coreChunks.push(0xff, icBytes.length);
+      for (let i = 0; i < icBytes.length; i++) coreChunks.push(icBytes[i]);
+    }
+
+    const cleanView = String(ss.viewId || 'full').trim().toLowerCase().slice(0, 24);
+    const viewLookup = CANONICAL_CIRCUIT_VIEWS.indexOf(cleanView as (typeof CANONICAL_CIRCUIT_VIEWS)[number]);
+    if (viewLookup >= 0) {
+      coreChunks.push(viewLookup);
+    } else {
+      const viewBytes = encodeUtf8(cleanView || 'full');
+      coreChunks.push(0xff, viewBytes.length);
+      for (let i = 0; i < viewBytes.length; i++) coreChunks.push(viewBytes[i]);
+    }
+
+    const validWires: Array<[number, number]> = [];
+    for (let i = 0; i < ss.wires.length && validWires.length < MAX_CIRCUIT_WIRES; i++) {
+      const pair = ss.wires[i];
+      if (!Array.isArray(pair) || pair.length < 2) continue;
+      const a = Math.trunc(Number(pair[0]) || 0);
+      const b = Math.trunc(Number(pair[1]) || 0);
+      if (a >= 1 && a <= 63 && b >= 1 && b <= 63 && a !== b) {
+        validWires.push([a, b]);
+      }
+    }
+    coreChunks.push(validWires.length);
+    for (const [a, b] of validWires) {
+      coreChunks.push(a, b);
+    }
   }
 
   // Generic JSON scriptState
@@ -595,6 +660,73 @@ export function decodeLessonStateWithReason(hashOrToken: string): LessonStateDec
       ai: aiByte,
       chainSq: chainByte === 0 ? -1 : chainByte - 1,
       moveNum: Math.max(1, moveNum),
+    };
+  } else if ((flags & FLAG_HAS_CIRCUIT) !== 0) {
+    if (pos + 4 > bodyLen) return { ok: false, code: 'malformed', message: 'Truncated circuit lab state payload.' };
+    const projectIdx = bytes[pos++];
+    if (projectIdx > 63) return { ok: false, code: 'malformed', message: 'Out-of-range circuit project index.' };
+
+    const icByte = bytes[pos++];
+    let icId = 'ne555';
+    if (icByte === 0xff) {
+      if (pos + 1 > bodyLen) return { ok: false, code: 'malformed', message: 'Truncated custom IC identifier.' };
+      const icLen = bytes[pos++];
+      if (icLen === 0 || icLen > 24 || pos + icLen > bodyLen) {
+        return { ok: false, code: 'malformed', message: 'Invalid custom IC identifier length.' };
+      }
+      const decodedIc = decodeUtf8(bytes.subarray(pos, pos + icLen));
+      pos += icLen;
+      if (!decodedIc || !SAFE_PRESET_RE.test(decodedIc)) {
+        return { ok: false, code: 'malformed', message: 'Invalid custom IC identifier.' };
+      }
+      icId = decodedIc;
+    } else if (icByte < CANONICAL_CIRCUIT_ICS.length) {
+      icId = CANONICAL_CIRCUIT_ICS[icByte];
+    } else {
+      return { ok: false, code: 'malformed', message: 'Unknown canonical IC code in circuit state.' };
+    }
+
+    if (pos + 1 > bodyLen) return { ok: false, code: 'malformed', message: 'Truncated circuit view field.' };
+    const viewByte = bytes[pos++];
+    let viewId = 'full';
+    if (viewByte === 0xff) {
+      if (pos + 1 > bodyLen) return { ok: false, code: 'malformed', message: 'Truncated custom view identifier.' };
+      const viewLen = bytes[pos++];
+      if (viewLen === 0 || viewLen > 24 || pos + viewLen > bodyLen) {
+        return { ok: false, code: 'malformed', message: 'Invalid custom view identifier length.' };
+      }
+      const decodedView = decodeUtf8(bytes.subarray(pos, pos + viewLen));
+      pos += viewLen;
+      if (!decodedView || !SAFE_PRESET_RE.test(decodedView)) {
+        return { ok: false, code: 'malformed', message: 'Invalid custom view identifier.' };
+      }
+      viewId = decodedView;
+    } else if (viewByte < CANONICAL_CIRCUIT_VIEWS.length) {
+      viewId = CANONICAL_CIRCUIT_VIEWS[viewByte];
+    } else {
+      return { ok: false, code: 'malformed', message: 'Unknown canonical view code in circuit state.' };
+    }
+
+    if (pos + 1 > bodyLen) return { ok: false, code: 'malformed', message: 'Truncated circuit wire count.' };
+    const wireCount = bytes[pos++];
+    if (wireCount > MAX_CIRCUIT_WIRES || pos + wireCount * 2 > bodyLen) {
+      return { ok: false, code: 'malformed', message: 'Invalid circuit wire count bounds.' };
+    }
+    const wires: Array<[number, number]> = [];
+    for (let i = 0; i < wireCount; i++) {
+      const a = bytes[pos++];
+      const b = bytes[pos++];
+      if (a < 1 || a > 63 || b < 1 || b > 63 || a === b) {
+        return { ok: false, code: 'malformed', message: 'Invalid terminal pair in circuit state.' };
+      }
+      wires.push([a, b]);
+    }
+    scriptState = {
+      kind: 'circuit',
+      projectIdx,
+      icId,
+      viewId,
+      wires,
     };
   } else if ((flags & FLAG_HAS_JSON_SCRIPT) !== 0) {
     if (pos + 2 > bodyLen) return { ok: false, code: 'malformed', message: 'Truncated script state length.' };

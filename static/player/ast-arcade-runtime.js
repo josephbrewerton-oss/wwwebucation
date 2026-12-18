@@ -3605,6 +3605,7 @@
       this._lastProbeX = -999;
       this._lastProbeY = -999;
       this._ffRecipeIdx = 0;
+      this._ffRecipePage = 0;
       this._isShort = 0;
       this._acStage = 0;
       this._signal = 0;
@@ -4482,19 +4483,43 @@
 
     _getFreeformRecipes() {
       return [
-        { id: 'led-key',   label: 'LED+Key',  ac: 0, ic: null,    wires: [['1','23'], ['24','25'], ['26','2']], hint: 'Hold Morse Key [M] to light the Green LED — reverse 25/26 to light Red!' },
-        { id: 'cap-fade',  label: 'Cap Fade', ac: 0, ic: null,    wires: [['1','23'], ['24','17'], ['17','25'], ['18','2'], ['26','2']], hint: 'Hold [M] to charge the 100µF capacitor, then release and watch the LED fade out!' },
-        { id: 'ldr-dim',   label: 'LDR Dim',  ac: 0, ic: null,    wires: [['1','15'], ['16','25'], ['26','2']], hint: 'Adjust CdS Light (☾/☀) to dim or brighten the LED smoothly!' },
-        { id: 'npn-amp',   label: 'NPN Sw',   ac: 0, ic: null,    wires: [['1','10'], ['11','25'], ['26','2'], ['1','27'], ['28','9']], hint: 'Hold Touch Pad [T] to forward-bias the NPN base and switch the LED!' },
-        { id: 'ac-rect',   label: 'AC+LED',   ac: 1, ic: null,    wires: [['3','13'], ['14','25'], ['26','4'], ['14','17'], ['18','4']], hint: '12V AC → 1N4007 Diode → real 100µF Filter Cap smoothing → LED!' },
-        { id: 'ic-555-ff', label: '555 LED',  ac: 0, ic: 'ne555', wires: [['1','36'], ['32','36'], ['29','2'], ['30','34'], ['34','17'], ['18','2'], ['31','25'], ['26','2']], hint: 'Real NE555 + 100µF RC timer driving Dual LED from Pin 3 (RST tied HIGH)!' }
+        // Page 1: DC, Polarity, Diode, Capacitor, LDR & Transistor
+        { id: 'led-key',    label: 'LED+Key',  ac: 0, ic: null,     wires: [['1','23'], ['24','25'], ['26','2']], hint: 'Hold Morse Key [M] to light the Green LED — tap Bi-Color next to compare reversed polarity!' },
+        { id: 'led-rev',    label: 'Bi-Color', ac: 0, ic: null,     wires: [['1','23'], ['24','26'], ['25','2']], hint: 'Reversed Dual-LED leads (26→+9V, 25→GND): hold [M] to light the RED LED instead of Green!' },
+        { id: 'diode-1w',   label: '1N4007',   ac: 0, ic: null,     wires: [['1','13'], ['14','25'], ['26','2'], ['14','19'], ['20','2']], hint: '1N4007 silicon diode conducts one way with ~0.7V drop — hover spring #14 to probe ~8.3V!' },
+        { id: 'cap-fade',   label: 'Cap Fade', ac: 0, ic: null,     wires: [['1','23'], ['24','17'], ['17','25'], ['18','2'], ['26','2']], hint: 'Hold [M] to charge the 100µF capacitor, then release and watch the LED fade out!' },
+        { id: 'ldr-dim',    label: 'LDR Dim',  ac: 0, ic: null,     wires: [['1','15'], ['16','25'], ['26','2']], hint: 'Adjust CdS Light (☾/☀) to dim or brighten the LED smoothly!' },
+        { id: 'npn-amp',    label: 'NPN Sw',   ac: 0, ic: null,     wires: [['1','10'], ['11','25'], ['26','2'], ['1','27'], ['28','9']], hint: 'Hold Touch Pad [T] to forward-bias the NPN base and switch the LED!' },
+        // Page 2: AC Rectifier, AC Bi-Color, 555 Timer, NAND Logic, 4017 Counter & 741 Op-Amp
+        { id: 'ac-rect',    label: 'AC+LED',   ac: 1, ic: null,     wires: [['3','13'], ['14','25'], ['26','4'], ['14','17'], ['18','4']], hint: '12V AC → 1N4007 Diode → real 100µF Filter Cap smoothing → LED!' },
+        { id: 'ac-bi-led',  label: 'AC BiLED', ac: 1, ic: null,     wires: [['3','25'], ['26','4'], ['3','19'], ['20','4']], hint: 'Raw 12V AC drives BOTH Red & Green LED halves alternately at 50/60 Hz on the CRT scope!' },
+        { id: 'ic-555-ff',  label: '555 LED',  ac: 0, ic: 'ne555',  wires: [['1','36'], ['32','36'], ['29','2'], ['30','34'], ['34','17'], ['18','2'], ['31','25'], ['26','2']], hint: 'Real NE555 + 100µF RC timer driving Dual LED from Pin 3 (RST tied HIGH)!' },
+        { id: 'nand-gate',  label: 'NAND Key', ac: 0, ic: '74hc00', wires: [['1','36'], ['32','2'], ['1','23'], ['24','29'], ['1','27'], ['28','30'], ['31','25'], ['26','2']], hint: '74HC00 Universal NAND Gate: LED stays ON until BOTH [M] and [T] are held together!' },
+        { id: 'cd4017-led', label: '4017 Tap', ac: 0, ic: 'cd4017', wires: [['1','36'], ['32','2'], ['1','23'], ['24','29'], ['1','27'], ['28','30'], ['31','25'], ['26','2']], hint: 'CD4017 Decade Counter: tap [M] to step Q0→Q3, hold [T] to reset back to Q0!' },
+        { id: 'opamp-ldr',  label: '741 Comp', ac: 0, ic: 'lm741',  wires: [['1','35'], ['32','2'], ['15','31'], ['16','2'], ['34','25'], ['26','2']], hint: 'LM741 Op-Amp Comparator: dial sets threshold, shade CdS Light (☾) to snap LED HIGH!' }
       ];
     }
 
     loadFreeformRecipe(recipeId) {
       const recipes = this._getFreeformRecipes();
-      const rec = recipes.find((r) => r.id === recipeId) || recipes[this._ffRecipeIdx % recipes.length];
+      const pageSize = 6;
+      const totalPages = Math.max(1, Math.ceil(recipes.length / pageSize));
+      if (recipeId === '__page_prev__') {
+        this._ffRecipePage = (this._ffRecipePage - 1 + totalPages) % totalPages;
+        this._renderChecklist();
+        return true;
+      }
+      if (recipeId === '__page_next__') {
+        this._ffRecipePage = (this._ffRecipePage + 1) % totalPages;
+        this._renderChecklist();
+        return true;
+      }
+      const recIdx = recipes.findIndex((r) => r.id === recipeId);
+      const rec = recIdx >= 0 ? recipes[recIdx] : recipes[this._ffRecipeIdx % recipes.length];
       if (!rec) return false;
+      if (recIdx >= 0) {
+        this._ffRecipePage = Math.floor(recIdx / pageSize);
+      }
       this._unlockAudio();
       this.wires.length = 0;
       this.wireSet.clear();
@@ -4520,6 +4545,67 @@
       this._renderWires();
       this._evaluateTopology();
       this.statusMsg = `⚡ Freeform Starter (${rec.label}): ${rec.hint}`;
+      this._syncVars();
+      return true;
+    }
+
+    exportState() {
+      const wirePairs = [];
+      for (let i = 0; i < this.wires.length && wirePairs.length < 24; i++) {
+        const a = parseInt(String(this.wires[i].a), 10);
+        const b = parseInt(String(this.wires[i].b), 10);
+        if (a >= 1 && a <= 63 && b >= 1 && b <= 63 && a !== b) {
+          wirePairs.push([a, b]);
+        }
+      }
+      return {
+        kind: 'circuit',
+        projectIdx: this.projectIdx,
+        icId: this.activeIcId || 'ne555',
+        viewId: this.activeViewId || 'full',
+        wires: wirePairs
+      };
+    }
+
+    restoreState(state) {
+      if (!state || state.kind !== 'circuit') return false;
+      if (typeof state.projectIdx === 'number' && Number.isFinite(state.projectIdx) && this.projects.length > 0) {
+        this.projectIdx = Math.max(0, Math.min(this.projects.length - 1, Math.trunc(state.projectIdx)));
+      }
+      if (typeof state.icId === 'string' && this.icById.has(state.icId)) {
+        this.activeIcId = state.icId;
+        this._icSeatAnim = 1;
+        this._renderIcChip();
+        this._applyIcSeatTransform();
+      }
+      if (typeof state.viewId === 'string' && this.viewById.has(state.viewId)) {
+        const v = this.viewById.get(state.viewId);
+        this.activeViewId = v.id;
+        this._vbCur = [v.x, v.y, v.w, v.h];
+        this._vbTarget = [v.x, v.y, v.w, v.h];
+        if (this.stageSvg && typeof this.stageSvg.setAttribute === 'function') {
+          this.stageSvg.setAttribute('viewBox', `${v.x} ${v.y} ${v.w} ${v.h}`);
+        }
+      }
+      this.wires.length = 0;
+      this.wireSet.clear();
+      this.selectedTermId = '';
+      if (Array.isArray(state.wires)) {
+        for (let i = 0; i < state.wires.length && this.wires.length < 24; i++) {
+          const pair = state.wires[i];
+          if (!Array.isArray(pair) || pair.length < 2) continue;
+          const a = String(Math.trunc(Number(pair[0]) || 0));
+          const b = String(Math.trunc(Number(pair[1]) || 0));
+          if (!this.termById.has(a) || !this.termById.has(b) || a === b) continue;
+          const key = this._wireKey(a, b);
+          if (!this.wireSet.has(key)) {
+            this.wires.push({ key, a, b, color: CIRCUIT_WIRE_PALETTE[this.wires.length % CIRCUIT_WIRE_PALETTE.length] });
+            this.wireSet.add(key);
+          }
+        }
+      }
+      this._renderWires();
+      this._evaluateTopology();
       this._syncVars();
       return true;
     }
@@ -4601,17 +4687,22 @@
       const proj = this.projects[this.projectIdx];
       if (!proj) return;
 
-      // Freeform Sandbox renders 1-tap clickable starter recipe chips
+      // Freeform Sandbox renders paginated 1-tap clickable starter recipe chips (6 per page, 12 total)
       if (proj.mode === 'freeform') {
         const recipes = this._getFreeformRecipes();
+        const pageSize = 6;
+        const totalPages = Math.max(1, Math.ceil(recipes.length / pageSize));
+        const page = ((this._ffRecipePage || 0) % totalPages + totalPages) % totalPages;
+        const slice = recipes.slice(page * pageSize, page * pageSize + pageSize);
         const startX = 114;
-        const availW = 660;
-        const gap = 8;
-        const chipW = Math.min(124, Math.floor((availW - gap * (recipes.length - 1)) / recipes.length));
+        const pagerW = totalPages > 1 ? 62 : 0;
+        const availW = 660 - pagerW;
+        const gap = 6;
+        const chipW = Math.min(112, Math.floor((availW - gap * (slice.length - 1)) / Math.max(1, slice.length)));
         const chipY = 450;
         const chipH = 22;
-        for (let i = 0; i < recipes.length; i++) {
-          const rec = recipes[i];
+        for (let i = 0; i < slice.length; i++) {
+          const rec = slice[i];
           const x = startX + i * (chipW + gap);
           const g = document.createElementNS(SVG_NS, 'g');
           g.setAttribute('class', 'cl-recipe-chip');
@@ -4638,7 +4729,7 @@
           txt.setAttribute('y', String(chipY + 14.5));
           txt.setAttribute('text-anchor', 'middle');
           txt.setAttribute('font-family', 'monospace');
-          txt.setAttribute('font-size', '9');
+          txt.setAttribute('font-size', '8.8');
           txt.setAttribute('font-weight', '800');
           txt.setAttribute('fill', '#bae6fd');
           txt.setAttribute('pointer-events', 'none');
@@ -4646,6 +4737,42 @@
           g.appendChild(txt);
 
           this.checklistRoot.appendChild(g);
+        }
+        if (totalPages > 1) {
+          const navX = startX + availW + 6;
+          const makePagerBtn = (bx, bw, rid, label, aria) => {
+            const g = document.createElementNS(SVG_NS, 'g');
+            g.setAttribute('class', 'cl-recipe-chip');
+            g.setAttribute('data-cl-id', this.id);
+            g.setAttribute('data-recipe-id', rid);
+            g.setAttribute('role', 'button');
+            g.setAttribute('tabindex', '0');
+            g.setAttribute('aria-label', aria);
+            if (g.style) g.style.cursor = 'pointer';
+            const r = document.createElementNS(SVG_NS, 'rect');
+            r.setAttribute('x', String(bx));
+            r.setAttribute('y', String(chipY));
+            r.setAttribute('width', String(bw));
+            r.setAttribute('height', String(chipH));
+            r.setAttribute('rx', '4');
+            r.setAttribute('fill', '#0f172a');
+            r.setAttribute('stroke', '#f59e0b');
+            r.setAttribute('stroke-width', '1.1');
+            g.appendChild(r);
+            const t = document.createElementNS(SVG_NS, 'text');
+            t.setAttribute('x', String(bx + bw * 0.5));
+            t.setAttribute('y', String(chipY + 14.5));
+            t.setAttribute('text-anchor', 'middle');
+            t.setAttribute('font-family', 'monospace');
+            t.setAttribute('font-size', '8.5');
+            t.setAttribute('font-weight', '900');
+            t.setAttribute('fill', '#fde68a');
+            t.setAttribute('pointer-events', 'none');
+            t.textContent = label;
+            g.appendChild(t);
+            this.checklistRoot.appendChild(g);
+          };
+          makePagerBtn(navX, 56, '__page_next__', `${page + 1}/${totalPages} ▸`, `Show more freeform starter circuits (page ${page + 1} of ${totalPages})`);
         }
         return;
       }
@@ -5770,8 +5897,11 @@
 
       if (this._isShort) {
         stationName = 'BREAKER TRIPPED (SHORT)';
-      } else if ((this._freeformActive || capDischarging) && !(!this._freeformActive && powerOn && this._circuitReady)) {
-        // Pure Freeform / Custom / Capacitor-Discharge Bench driven 100% by solved nodal voltages!
+      } else if (
+        (this._freeformActive || capDischarging || (proj.mode === 'nodal' && powerOn && this._circuitReady)) &&
+        !(!this._freeformActive && proj.mode !== 'nodal' && powerOn && this._circuitReady)
+      ) {
+        // Pure Freeform / Custom / Nodal Guided / Capacitor-Discharge Bench driven 100% by solved nodal voltages!
         effectiveMode = 'freeform';
         const vLed = phys.vLed;
         const vSpk = phys.vSpk;
