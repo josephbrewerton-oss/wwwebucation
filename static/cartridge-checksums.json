@@ -1,9 +1,9 @@
 {
   "version": "1.0.0",
   "issuer": "St Joseph's Catholic Primary School Curriculum Authority",
-  "generatedAt": "2026-12-18T08:35:51.321Z",
+  "generatedAt": "2026-12-18T08:55:53.423Z",
   "totalCartridges": 93,
-  "masterChecksum": "78847c6938c8d6e8b4278a431c5b16dc1766e317cfb4f52f3a2114bedc190588",
+  "masterChecksum": "20890d94778fa55ff51202977c852bf369dc5809ae808c3b72b94b98c2fba228",
   "cartridges": {
     "acid-alkali-titration": {
       "id": "acid-alkali-titration",
@@ -250,15 +250,15 @@
       "title": "Chess — Strategy & Tactical Engine",
       "stage": "MATHEMATICS & STRATEGY",
       "type": "Sim",
-      "astSha256": "ce2030383642be2f22f114314eef5cf7a8259152289a744e0a132242221acc02",
+      "astSha256": "39f3f8bbe8d57fccda27fd1d468d42a0b34abb1386dda18ccc1548f4e162190e",
       "svgSha256": "b029cc0b63d636ace1947551073a1fcc530717d7a8c722f39af1fecfa1567cef",
       "astbSha256": "26bccecc1e187ebb475c12759d94c233d902bfcc5faba659547cc3d74ce80010",
       "astbBytes": 50373,
-      "astBytes": 34564,
+      "astBytes": 34562,
       "svgBytes": 48517,
       "tier": "native",
       "authority": "St Joseph's Catholic Primary School Curriculum Authority",
-      "seal": "2bac4e772f967b2662b6e9d768f3f8a5c13f5a59797a252753000362e88c11c4",
+      "seal": "7df605e153e94ca21444fd2b0c699f4595cc75d281d5fc654f8a7ac8d1424a81",
       "certified": true
     },
     "church-tour": {

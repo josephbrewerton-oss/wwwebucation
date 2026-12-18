@@ -7,6 +7,7 @@
   "scripts": {
     "dev": "vite",
     "sync:gestures": "node scripts/sync-gesture-profile.mjs",
+    "sync:cartridges": "node scripts/sync-gesture-profile.mjs && npx tsx scripts/compile-ast-bytecode.ts && node scripts/generate-cartridge-manifest.mjs && node scripts/generate-scenes-manifest.js && npx tsx scripts/generate-cartridge-checksums.ts && npx tsx scripts/generate-manifest-digests.ts",
     "prebuild": "node scripts/sync-gesture-profile.mjs && node scripts/generate-cartridge-manifest.mjs && node scripts/generate-scenes-manifest.js",
     "manifest": "node scripts/generate-cartridge-manifest.mjs",
     "manifest:scenes": "node scripts/sync-gesture-profile.mjs && npx tsx scripts/compile-ast-bytecode.ts && node scripts/generate-cartridge-manifest.mjs && node scripts/generate-scenes-manifest.js && npx tsx scripts/generate-cartridge-checksums.ts && python3 scripts/build-player-zip.py && npx tsx scripts/generate-manifest-digests.ts",

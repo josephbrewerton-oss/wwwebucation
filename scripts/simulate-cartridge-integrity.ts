@@ -137,5 +137,6 @@ async function runIntegrityTests() {
 
 runIntegrityTests().catch((err) => {
   console.error('❌ Cartridge integrity test failure:', err);
+  console.error('💡 If you intentionally edited or added a cartridge, regenerate bytecode, manifests, prompt specs, and signed hashes with:\n   npm run sync:cartridges');
   process.exit(1);
 });

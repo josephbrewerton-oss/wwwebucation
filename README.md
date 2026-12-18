@@ -172,6 +172,12 @@ npm run test:ink
 
 # Run Procedural BSL Interpreter Test Suite
 npm run test:bsl
+
+# Regenerate bytecode, manifests, WebMCP prompt-specs, and signed checksums after editing cartridges
+npm run sync:cartridges
+
+# Run Cartridge Integrity & Deterministic Board-Game / Pure S-Expr Regression Suites
+npm run test:integrity && npm run test:games
 Production Build & Distribution
 Bash
 # Build optimized static production bundle

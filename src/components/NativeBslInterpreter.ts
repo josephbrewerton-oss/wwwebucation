@@ -147,9 +147,11 @@ export class NativeBslInterpreterElement extends HTMLElement {
     cy: BSL_STAGE_CENTER_Y,
   };
   private lastViewportTransformAttr = '';
+  private static readonly QUEUED_SPEECH_TTL_MS = 12000;
   private voiceEnabled = true;
   private lastUtteranceText = '';
   private pendingSpokenUtterance: string | null = null;
+  private pendingSpokenAt = 0;
   private utteranceSeqId = 0;
   private pendingNanoRaceTimer: number | null = null;
 
@@ -224,6 +226,7 @@ export class NativeBslInterpreterElement extends HTMLElement {
   private boundPointerUp?: (e: PointerEvent) => void;
   private boundWindowResize?: () => void;
   private boundSpeechUnlock?: () => void;
+  private boundRouteChange?: () => void;
 
   // Blinking & Idle Breathing
   private eyeBlinkProgress = 0;
@@ -263,6 +266,11 @@ export class NativeBslInterpreterElement extends HTMLElement {
     this.applyPipLayout();
     this.bindDomEvents();
     this.subscribeStores();
+    this.boundRouteChange = () => {
+      this.clearPendingSpeech();
+    };
+    window.addEventListener('spa:route-rendered', this.boundRouteChange);
+    window.addEventListener('popstate', this.boundRouteChange);
     this.startAnimationLoop();
     const recentSpeech = getLastBslSpeech(12000);
     if (recentSpeech?.subtitle && !recentSpeech.stopSigning) {
@@ -294,8 +302,12 @@ export class NativeBslInterpreterElement extends HTMLElement {
       window.removeEventListener('resize', this.boundWindowResize);
       this.boundWindowResize = undefined;
     }
-    this.pendingSpokenUtterance = null;
-    this.unbindSpeechUnlockListener();
+    if (this.boundRouteChange) {
+      window.removeEventListener('spa:route-rendered', this.boundRouteChange);
+      window.removeEventListener('popstate', this.boundRouteChange);
+      this.boundRouteChange = undefined;
+    }
+    this.clearPendingSpeech();
     if (this.pendingNanoRaceTimer !== null) {
       window.clearTimeout(this.pendingNanoRaceTimer);
       this.pendingNanoRaceTimer = null;
@@ -751,13 +763,20 @@ export class NativeBslInterpreterElement extends HTMLElement {
     this.boundSpeechUnlock = undefined;
   }
 
+  private clearPendingSpeech() {
+    this.pendingSpokenUtterance = null;
+    this.pendingSpokenAt = 0;
+    this.unbindSpeechUnlockListener();
+  }
+
   private ensureSpeechUnlockListener() {
     if (this.boundSpeechUnlock || typeof window === 'undefined') return;
     this.boundSpeechUnlock = () => {
-      this.unbindSpeechUnlockListener();
       const queued = this.pendingSpokenUtterance;
-      this.pendingSpokenUtterance = null;
-      if (queued && this.isConnected && this.voiceEnabled && isSoundEnabled()) {
+      const queuedAt = this.pendingSpokenAt;
+      this.clearPendingSpeech();
+      const isFresh = queuedAt > 0 && (Date.now() - queuedAt) <= NativeBslInterpreterElement.QUEUED_SPEECH_TTL_MS;
+      if (queued && isFresh && this.isConnected && this.voiceEnabled && isSoundEnabled()) {
         this.speakTextNow(queued);
       }
     };
@@ -766,7 +785,7 @@ export class NativeBslInterpreterElement extends HTMLElement {
   }
 
   private cancelActiveSpeechSynthesis() {
-    this.pendingSpokenUtterance = null;
+    this.clearPendingSpeech();
     if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
       try {
         if (window.speechSynthesis.speaking || window.speechSynthesis.pending) {
@@ -1172,7 +1191,7 @@ export class NativeBslInterpreterElement extends HTMLElement {
     this.unsubscribeVoice = subscribeVoice((enabled) => {
       this.voiceEnabled = enabled;
       if (!enabled) {
-        this.pendingSpokenUtterance = null;
+        this.clearPendingSpeech();
       }
       const btnVoice = this.querySelector<HTMLButtonElement>('#bsl-btn-voice');
       if (btnVoice) {
@@ -1354,13 +1373,14 @@ export class NativeBslInterpreterElement extends HTMLElement {
     this.emitSigningState(true);
 
     // Optional audio narration via Web Speech API (guarded by userActivation to prevent Chrome deprecation warnings;
-    // any pre-gesture utterance queues cleanly and unlocks on the user's first pointerdown/keydown interaction)
-    this.pendingSpokenUtterance = null;
+    // any pre-gesture utterance queues with a 12s TTL and clears on navigation/cartridge swap/reset)
+    this.clearPendingSpeech();
     if (speakAudio && this.voiceEnabled && isSoundEnabled() && 'speechSynthesis' in window) {
       if (this.hasSpeechUserActivation()) {
         this.speakTextNow(cleanText);
       } else {
         this.pendingSpokenUtterance = cleanText;
+        this.pendingSpokenAt = Date.now();
         this.ensureSpeechUnlockListener();
       }
     }
@@ -1552,6 +1572,7 @@ export class NativeBslInterpreterElement extends HTMLElement {
 
   public returnToRest() {
     this.utteranceSeqId++;
+    this.clearPendingSpeech();
     if (this.pendingNanoRaceTimer !== null) {
       window.clearTimeout(this.pendingNanoRaceTimer);
       this.pendingNanoRaceTimer = null;

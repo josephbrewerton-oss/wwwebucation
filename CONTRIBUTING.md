@@ -40,7 +40,12 @@ Modifying or adding an interactive simulation involves a synchronized toolchain:
 [ast-engine.js + WASM] (Zero-GC Execution @ 60 FPS)
 
 
-* **Do not edit compiled output:** Never manually edit generated `.astb` or distribution bundle files.
+* **Do not edit compiled output:** Never manually edit generated `.astb`, manifest, `prompt-specs.json`, or checksum files.
+* **Single-Command Regeneration:** Whenever you intentionally add or modify any `.ast` / `.svg` cartridge (or gesture profile), run the single sync command before committing:
+  ```bash
+  npm run sync:cartridges && npm run test:integrity && npm run test:games
+  ```
+  This atomically regenerates gesture profiles, binary `.astb` bytecode, scene/Oak manifests, compact WebMCP `prompt-specs.json` (~68 tokens avg), signed SHA-256 checksums, and service-worker digests.
 * **ID Alignment:** Every animated entity in `scene.svg` must possess a semantic `id` directly addressed by bindings in `scene.ast`.
 * **Grammar Verification:** Ensure any changes to declarative actions parse cleanly against the repository's GBNF grammar definitions.
 

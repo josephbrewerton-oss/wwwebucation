@@ -1,8 +1,8 @@
-(;; Pure-SVG Chess — Lumina AST + Sandboxed Mini-JS VM Cartridge
+;; Pure-SVG Chess — Lumina AST + Sandboxed Mini-JS VM Cartridge
 ;; Features: Full FIDE-style Chess rules, check/checkmate/stalemate detection,
 ;; pawn promotion (auto-Queen default), castling, en passant, 50-move rule,
 ;; alpha-beta search AI (Easy/Medium/Hard + 2P Pass & Play), Undo, Hint, & Match Scoring.
-;; Uses native ASTMathsEngine 2D grid/raycast/eval offload kernels for < 5ms search.)
+;; Uses native ASTMathsEngine 2D grid/raycast/eval offload kernels for < 5ms search.
 
 (:scene
   :id "chess"
