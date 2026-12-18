@@ -120,8 +120,9 @@
     (:target "#atom-charge-readout" :attr "textContent" :expr "chargeReadout")
     (:target "#atom-isotope-readout" :attr "textContent" :expr "isotopeReadout")
     (:target "#atom-stability-txt"
-      (:attr "textContent" "computed.stabilityText")
+      (:attr "textContent" "stabilityText")
       (:attr "fill" "(if isStable \"#6ee7b7\" \"#fde68a\")"))
+
     (:target "#atom-stability-bg"
       (:attr "fill" "(if isStable \"#064e3b\" \"#451a03\")")
       (:attr "stroke" "(if isStable \"#10b981\" \"#f59e0b\")"))
