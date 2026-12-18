@@ -719,10 +719,25 @@
       initBoard();
     }
 
+    function pruneSnapshotsForAi() {
+      let kept = [];
+      let s = undoSnapshot();
+      while (s) {
+        if (s.turn !== -1) kept.push(s);
+        s = undoSnapshot();
+      }
+      for (let i = kept.length - 1; i >= 0; i--) {
+        saveSnapshot(kept[i]);
+      }
+    }
+
     function onDifficultyChange() {
       let lvl = getAiLevel();
       let label = lvl === 0 ? '2-Player Pass & Play'
         : (lvl === 1 ? 'Easy AI' : (lvl === 3 ? 'Hard AI' : 'Medium AI'));
+      if (lvl > 0) {
+        pruneSnapshotsForAi();
+      }
       if (lvl > 0 && turn === -1 && winner === 0) {
         selectedSq = -1;
         hintFrom = -1;
@@ -750,7 +765,13 @@
     function onUndo() {
       if ((turn !== 1 && !isTwoPlayer()) || winner !== 0) return false;
       let snap = undoSnapshot();
-      if (!snap) return false;
+      while (snap && !isTwoPlayer() && snap.turn === -1) {
+        snap = undoSnapshot();
+      }
+      if (!snap) {
+        syncView();
+        return false;
+      }
       for (let i = 0; i < 64; i++) board[i] = snap.board[i] || 0;
       syncKingSqs(board);
       noProgressPlies = typeof snap.noProgress === 'number' ? snap.noProgress : 0;

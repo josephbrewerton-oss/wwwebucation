@@ -1208,6 +1208,7 @@
       let label = lvl === 0 ? '2-Player Pass & Play'
         : (lvl === 1 ? 'Easy AI' : (lvl === 3 ? 'Hard AI' : 'Medium AI'));
       if (lvl > 0 && turn === -1 && phase !== 3) {
+        clearSnapshots();
         selectedPt = -1;
         hintFrom = -1;
         hintTo = -1;

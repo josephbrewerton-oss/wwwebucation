@@ -207,6 +207,34 @@ function mountGameCartridge(ASTScriptVM: any, slug: string) {
   assert.ok(parsed.scripts.length > 0, `${slug}.ast must declare at least one (:script) block`);
 
   let bindFlushes = 0;
+  // Plumbing guard: verify syncView() uses setVarsBatch and never creeps unbatched setVar() calls back into hot UI paths
+  const combinedScript = parsed.scripts.map((s) => s.code).join('\n');
+  const syncViewIdx = combinedScript.indexOf('function syncView(');
+  assert.ok(syncViewIdx >= 0, `${slug} must define syncView()`);
+  let braceDepth = 0;
+  let bodyStart = -1;
+  let bodyEnd = -1;
+  for (let i = syncViewIdx; i < combinedScript.length; i++) {
+    const ch = combinedScript[i];
+    if (ch === '{') {
+      if (bodyStart < 0) bodyStart = i;
+      braceDepth++;
+    } else if (ch === '}') {
+      braceDepth--;
+      if (braceDepth === 0 && bodyStart >= 0) {
+        bodyEnd = i + 1;
+        break;
+      }
+    }
+  }
+  const syncViewBody = bodyStart >= 0 && bodyEnd > bodyStart ? combinedScript.slice(bodyStart, bodyEnd) : '';
+  assert.match(syncViewBody, /\bsetVarsBatch\s*\(/, `${slug} syncView() must flush UI state via setVarsBatch()`);
+  assert.doesNotMatch(
+    syncViewBody,
+    /\bsetVar\s*\(/,
+    `${slug} syncView() must not call unbatched setVar() inside the UI sync path`
+  );
+
   const engine: MockEngine = {
     vars: { ...parsed.vars },
     progress: 0,
@@ -223,6 +251,7 @@ function mountGameCartridge(ASTScriptVM: any, slug: string) {
   assert.equal(scriptVm.getStats().errors, 0, `${slug} must have 0 boot errors: ${scriptVm.getStats().lastError}`);
 
   const callChecked = (fnName: string, arg?: any, attr?: any, label = fnName) => {
+    const flushesBefore = bindFlushes;
     const res = scriptVm.call(fnName, arg, attr);
     assert.equal(
       res.ok,
@@ -232,6 +261,10 @@ function mountGameCartridge(ASTScriptVM: any, slug: string) {
     assert.ok(
       res.steps <= STEP_CEILING,
       `[${slug}] ${label} exceeded safe step ceiling: ${res.steps} > ${STEP_CEILING}`
+    );
+    assert.ok(
+      bindFlushes - flushesBefore <= 1,
+      `[${slug}] ${label} triggered multiple binding flushes (${bindFlushes - flushesBefore} > 1)`
     );
     return res;
   };
@@ -305,7 +338,7 @@ function testChess(ASTScriptVM: any, resetRng: (seed: number) => void) {
   assert.equal(hasSpriteAtSquare(engine.vars, 'p', 32, 52, 1), true, 'Chess reset must restore e2 pawn');
   assert.equal(engine.vars.turn, 1, 'Chess reset must restore Ivory turn');
 
-  // 4. Pawn promotion edge case (White pawn at a7 [sq 8] -> a8 [sq 0])
+  // 4. Pawn promotion + Undo round-trip (White pawn a7 [8] -> a8 [0] -> Undo back to pawn on a7)
   const promoBoard = new Array(64).fill(0);
   promoBoard[60] = 6;  // White King e1
   promoBoard[7] = -6;  // Black King h8
@@ -315,6 +348,87 @@ function testChess(ASTScriptVM: any, resetRng: (seed: number) => void) {
   callChecked('onSquareClick', 0, undefined, 'promote a7->a8');
   assert.equal(hasSpriteAtSquare(engine.vars, 'p', 32, 8), false, 'a7 must be empty after promotion');
   assert.equal(hasSpriteAtSquare(engine.vars, 'p', 32, 0, 5), true, 'a8 must promote to White Queen (type=5)');
+
+  callChecked('onUndo', undefined, undefined, 'undo promotion a7->a8');
+  assert.equal(hasSpriteAtSquare(engine.vars, 'p', 32, 8, 1), true, 'Undo after promotion must restore White pawn (type=1) on a7');
+  assert.equal(hasSpriteAtSquare(engine.vars, 'p', 32, 0), false, 'Undo after promotion must clear a8');
+
+  // 4b. En passant capture + Undo round-trip (verifies enPassantSq + captured pawn restoration)
+  const epBoard = new Array(64).fill(0);
+  epBoard[60] = 6;  // White King e1
+  epBoard[4] = -6;  // Black King e8
+  epBoard[28] = 1;  // White Pawn e5
+  epBoard[11] = -1; // Black Pawn d7
+  callChecked('setTestBoard', epBoard, { turn: -1, castling: { wK: false, wQ: false, bK: false, bQ: false } }, 'setup en passant');
+  callChecked('onSquareClick', 11, undefined, 'select Black d7 pawn');
+  callChecked('onSquareClick', 27, undefined, 'Black double-push d7->d5');
+  assert.equal(hasSpriteAtSquare(engine.vars, 'p', 32, 27), true, 'Black pawn must land on d5 (sq 27)');
+  callChecked('onSquareClick', 28, undefined, 'select White e5 pawn for en passant');
+  callChecked('onSquareClick', 19, undefined, 'White en passant e5->d6 (sq 19)');
+  assert.equal(hasSpriteAtSquare(engine.vars, 'p', 32, 27), false, 'En passant must capture Black pawn on d5');
+  assert.equal(hasSpriteAtSquare(engine.vars, 'p', 32, 19, 1), true, 'White pawn must land on d6');
+
+  callChecked('onUndo', undefined, undefined, 'undo en passant');
+  assert.equal(hasSpriteAtSquare(engine.vars, 'p', 32, 27), true, 'Undo en passant must restore Black pawn on d5');
+  assert.equal(hasSpriteAtSquare(engine.vars, 'p', 32, 28, 1), true, 'Undo en passant must restore White pawn on e5');
+  // Prove enPassantSq itself was restored by re-executing the exact en passant capture!
+  callChecked('onSquareClick', 28, undefined, 're-select White e5 after en passant undo');
+  callChecked('onSquareClick', 19, undefined, 're-capture en passant e5->d6 after undo');
+  assert.equal(hasSpriteAtSquare(engine.vars, 'p', 32, 27), false, 'En passant square must remain legal after Undo');
+
+  // 4c. Castling rights + Undo round-trip (verifies rook placement & castling flags restored)
+  const castleBoard = new Array(64).fill(0);
+  castleBoard[60] = 6;  // White King e1
+  castleBoard[63] = 4;  // White Rook h1
+  castleBoard[4] = -6;  // Black King e8
+  callChecked('setTestBoard', castleBoard, { turn: 1, castling: { wK: true, wQ: false, bK: false, bQ: false } }, 'setup castling');
+  callChecked('onSquareClick', 60, undefined, 'select White King e1');
+  callChecked('onSquareClick', 62, undefined, 'castle kingside e1->g1');
+  assert.equal(hasSpriteAtSquare(engine.vars, 'p', 32, 62, 6), true, 'King must land on g1 after castling');
+  assert.equal(hasSpriteAtSquare(engine.vars, 'p', 32, 61, 4), true, 'Rook must land on f1 after castling');
+
+  callChecked('onUndo', undefined, undefined, 'undo kingside castling');
+  assert.equal(hasSpriteAtSquare(engine.vars, 'p', 32, 60, 6), true, 'Undo castling must restore King on e1');
+  assert.equal(hasSpriteAtSquare(engine.vars, 'p', 32, 63, 4), true, 'Undo castling must restore Rook on h1');
+  // Prove castling.wK right itself was restored by castling again immediately!
+  callChecked('onSquareClick', 60, undefined, 're-select King e1 after castling undo');
+  callChecked('onSquareClick', 62, undefined, 're-castle kingside e1->g1 after undo');
+  assert.equal(hasSpriteAtSquare(engine.vars, 'p', 32, 62, 6), true, 'Kingside castling right must remain valid after Undo');
+
+  // 4d. 2P -> AI mode switch Undo guard:
+  // (i) With [Ivory, Ebony] snapshots -> switch to AI -> prunes Ebony, keeps Ivory (can_undo=1), Undo restores Ivory cleanly
+  callChecked('onNewGame', undefined, undefined, 'reset for 2P->AI undo check');
+  engine.vars.ai_level = 0;
+  callChecked('onDifficultyChange', undefined, undefined, 'enter 2P mode');
+  callChecked('onSquareClick', 52, undefined, '2P White select e2');
+  callChecked('onSquareClick', 36, undefined, '2P White move e2->e4');
+  callChecked('onSquareClick', 12, undefined, '2P Black select e7');
+  callChecked('onSquareClick', 28, undefined, '2P Black move e7->e5');
+  engine.vars.ai_level = 2;
+  callChecked('onDifficultyChange', undefined, undefined, 'switch 2P -> AI mid-game');
+  assert.equal(engine.vars.can_undo, 1, 'can_undo must stay 1 when a valid Ivory snapshot survives 2P->AI switch');
+  callChecked('onUndo', undefined, undefined, 'AI-mode undo after 2P moves');
+  assert.equal(engine.vars.turn, 1, 'AI-mode undo must restore Ivory turn');
+  assert.equal(hasSpriteAtSquare(engine.vars, 'p', 32, 52, 1), true, 'AI-mode undo must roll back past Ebony 2P snapshot to Ivory e2');
+  assert.equal(hasSpriteAtSquare(engine.vars, 'p', 32, 12), true, 'AI-mode undo must also roll back Ebony e7 pawn');
+  assert.equal(engine.vars.can_undo, 0, 'can_undo must drop to 0 once stack is empty');
+
+  // (ii) With [Ebony-only] snapshot -> switch to AI -> immediately prunes so can_undo=0 (no dead Undo button)
+  engine.vars.ai_level = 0;
+  callChecked('onDifficultyChange', undefined, undefined, 'enter 2P for Ebony-only snapshot check');
+  const ebOnlyBoard = new Array(64).fill(0);
+  ebOnlyBoard[60] = 6;
+  ebOnlyBoard[4] = -6;
+  ebOnlyBoard[12] = -1;
+  callChecked('setTestBoard', ebOnlyBoard, { turn: -1, castling: { wK: false, wQ: false, bK: false, bQ: false } }, 'setup Ebony-only turn');
+  callChecked('onSquareClick', 12, undefined, '2P Black select e7');
+  callChecked('onSquareClick', 20, undefined, '2P Black move e7->e6');
+  assert.equal(engine.vars.can_undo, 1, '2P mode can undo Ebony move');
+  engine.vars.ai_level = 2;
+  callChecked('onDifficultyChange', undefined, undefined, 'switch Ebony-only stack 2P -> AI');
+  assert.equal(engine.vars.can_undo, 0, 'can_undo must immediately clear to 0 when only Ebony snapshots existed');
+  engine.vars.ai_level = 0;
+  callChecked('onDifficultyChange', undefined, undefined, 'restore 2P for checkmate setup');
 
   // 5. Checkmate endgame edge case (White Queen b7 -> g7 supported by White King f6 vs Black King h8)
   const mateBoard = new Array(64).fill(0);
@@ -427,6 +541,12 @@ function testDraughts(ASTScriptVM: any, resetRng: (seed: number) => void) {
   assert.equal(engine.vars.b_rem, 1, 'third capture must reduce b_rem to 1');
   assert.equal(engine.vars.w_kings, 1, 'Ivory man completing triple-jump to row 0 must promote to King');
   assert.equal(hasSpriteAtSquare(engine.vars, 'c', 24, 7), true, 'promoted King must stand on sq 7');
+
+  // Verify Undo after triple-jump + King promotion cleanly restores pre-chain state
+  callChecked('onUndo', undefined, undefined, 'undo triple-jump + King promotion');
+  assert.equal(engine.vars.w_kings, 0, 'Undo after triple-jump promotion must restore w_kings=0');
+  assert.equal(engine.vars.b_rem, 4, 'Undo after triple-jump must restore all 3 captured Ebony men');
+  assert.equal(hasSpriteAtSquare(engine.vars, 'c', 24, 49), true, 'Undo after triple-jump must restore Ivory man on sq 49');
 
   // 5. Kings-rich midgame Hard AI (ai_level = 3) stress test + deterministic replay check
   const kingsBoard = new Array(64).fill(0);
