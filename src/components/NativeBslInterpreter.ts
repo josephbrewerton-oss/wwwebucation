@@ -149,6 +149,7 @@ export class NativeBslInterpreterElement extends HTMLElement {
   private lastViewportTransformAttr = '';
   private voiceEnabled = true;
   private lastUtteranceText = '';
+  private pendingSpokenUtterance: string | null = null;
   private utteranceSeqId = 0;
   private pendingNanoRaceTimer: number | null = null;
 
@@ -222,6 +223,7 @@ export class NativeBslInterpreterElement extends HTMLElement {
   private boundPointerMove?: (e: PointerEvent) => void;
   private boundPointerUp?: (e: PointerEvent) => void;
   private boundWindowResize?: () => void;
+  private boundSpeechUnlock?: () => void;
 
   // Blinking & Idle Breathing
   private eyeBlinkProgress = 0;
@@ -292,6 +294,8 @@ export class NativeBslInterpreterElement extends HTMLElement {
       window.removeEventListener('resize', this.boundWindowResize);
       this.boundWindowResize = undefined;
     }
+    this.pendingSpokenUtterance = null;
+    this.unbindSpeechUnlockListener();
     if (this.pendingNanoRaceTimer !== null) {
       window.clearTimeout(this.pendingNanoRaceTimer);
       this.pendingNanoRaceTimer = null;
@@ -717,7 +721,52 @@ export class NativeBslInterpreterElement extends HTMLElement {
     });
   }
 
+  private hasSpeechUserActivation(): boolean {
+    const userActivation = typeof navigator !== 'undefined'
+      ? (navigator as Navigator & { userActivation?: { hasBeenActive?: boolean; isActive?: boolean } }).userActivation
+      : undefined;
+    return !userActivation || Boolean(userActivation.hasBeenActive || userActivation.isActive);
+  }
+
+  private speakTextNow(cleanText: string) {
+    if (!cleanText || !this.voiceEnabled || !isSoundEnabled() || typeof window === 'undefined' || !('speechSynthesis' in window)) {
+      return;
+    }
+    try {
+      window.speechSynthesis.cancel();
+      const utterance = new SpeechSynthesisUtterance(cleanText);
+      // Makaton pairs slightly slower, clearer spoken English alongside key word signs
+      utterance.rate = this.grammarMode === 'makaton' ? 0.9 : 1.0;
+      utterance.pitch = 1.0;
+      window.speechSynthesis.speak(utterance);
+    } catch (err) {
+      console.warn('[BSL Interpreter] Speech synthesis error:', err);
+    }
+  }
+
+  private unbindSpeechUnlockListener() {
+    if (!this.boundSpeechUnlock || typeof window === 'undefined') return;
+    window.removeEventListener('pointerdown', this.boundSpeechUnlock, true);
+    window.removeEventListener('keydown', this.boundSpeechUnlock, true);
+    this.boundSpeechUnlock = undefined;
+  }
+
+  private ensureSpeechUnlockListener() {
+    if (this.boundSpeechUnlock || typeof window === 'undefined') return;
+    this.boundSpeechUnlock = () => {
+      this.unbindSpeechUnlockListener();
+      const queued = this.pendingSpokenUtterance;
+      this.pendingSpokenUtterance = null;
+      if (queued && this.isConnected && this.voiceEnabled && isSoundEnabled()) {
+        this.speakTextNow(queued);
+      }
+    };
+    window.addEventListener('pointerdown', this.boundSpeechUnlock, { capture: true, passive: true });
+    window.addEventListener('keydown', this.boundSpeechUnlock, { capture: true, passive: true });
+  }
+
   private cancelActiveSpeechSynthesis() {
+    this.pendingSpokenUtterance = null;
     if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
       try {
         if (window.speechSynthesis.speaking || window.speechSynthesis.pending) {
@@ -1122,6 +1171,9 @@ export class NativeBslInterpreterElement extends HTMLElement {
   private subscribeStores() {
     this.unsubscribeVoice = subscribeVoice((enabled) => {
       this.voiceEnabled = enabled;
+      if (!enabled) {
+        this.pendingSpokenUtterance = null;
+      }
       const btnVoice = this.querySelector<HTMLButtonElement>('#bsl-btn-voice');
       if (btnVoice) {
         btnVoice.textContent = enabled
@@ -1301,21 +1353,15 @@ export class NativeBslInterpreterElement extends HTMLElement {
     this.lastUtteranceText = cleanText;
     this.emitSigningState(true);
 
-    // Optional audio narration via Web Speech API (guarded by userActivation to prevent Chrome deprecation warnings)
-    const userActivation = typeof navigator !== 'undefined'
-      ? (navigator as Navigator & { userActivation?: { hasBeenActive?: boolean; isActive?: boolean } }).userActivation
-      : undefined;
-    const canSpeakNow = !userActivation || Boolean(userActivation.hasBeenActive || userActivation.isActive);
-    if (speakAudio && canSpeakNow && this.voiceEnabled && isSoundEnabled() && 'speechSynthesis' in window) {
-      try {
-        window.speechSynthesis.cancel();
-        const utterance = new SpeechSynthesisUtterance(cleanText);
-        // Makaton pairs slightly slower, clearer spoken English alongside key word signs
-        utterance.rate = this.grammarMode === 'makaton' ? 0.9 : 1.0;
-        utterance.pitch = 1.0;
-        window.speechSynthesis.speak(utterance);
-      } catch (err) {
-        console.warn('[BSL Interpreter] Speech synthesis error:', err);
+    // Optional audio narration via Web Speech API (guarded by userActivation to prevent Chrome deprecation warnings;
+    // any pre-gesture utterance queues cleanly and unlocks on the user's first pointerdown/keydown interaction)
+    this.pendingSpokenUtterance = null;
+    if (speakAudio && this.voiceEnabled && isSoundEnabled() && 'speechSynthesis' in window) {
+      if (this.hasSpeechUserActivation()) {
+        this.speakTextNow(cleanText);
+      } else {
+        this.pendingSpokenUtterance = cleanText;
+        this.ensureSpeechUnlockListener();
       }
     }
 

@@ -1,0 +1,624 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import vm from 'node:vm';
+
+const ROOT = process.cwd();
+const CARTRIDGES_DIR = path.join(ROOT, 'static', 'cartridges');
+const PROMPT_SPECS_PATH = path.join(ROOT, 'static', 'player', 'prompt-specs.json');
+const BSL_COMPONENT_PATH = path.join(ROOT, 'src', 'components', 'NativeBslInterpreter.ts');
+
+// Headless safety ceiling: strictly below ASTScriptVM HARD_MAX_STEPS (50,000)
+const STEP_CEILING = 45000;
+const PURE_SEXPR_MIN_COUNT = 90;
+const PROMPT_SPECS_MAX_AVG_TOKENS = 120;
+
+interface ScriptEntry {
+  id: string;
+  code: string;
+  maxSteps: number;
+}
+
+interface ParsedCartridge {
+  vars: Record<string, any>;
+  scripts: ScriptEntry[];
+}
+
+interface MockEngine {
+  vars: Record<string, any>;
+  progress: number;
+  applyBindings: () => void;
+  playTone: (tone: string) => void;
+  scriptVm?: any;
+}
+
+function loadVmRuntime() {
+  const sandbox: Record<string, any> = {
+    console,
+    Math,
+    Date,
+    Number,
+    String,
+    Boolean,
+    Array,
+    Object,
+    JSON,
+    parseInt,
+    parseFloat,
+    isNaN,
+    isFinite,
+    RegExp,
+    Error,
+    TypeError,
+    RangeError,
+    SyntaxError,
+    Set,
+    Map,
+    Uint8Array,
+    Int32Array,
+    Float64Array,
+  };
+  sandbox.globalThis = sandbox;
+  sandbox.window = sandbox;
+  sandbox.self = sandbox;
+
+  const ctx = vm.createContext(sandbox);
+  const mathsCode = fs.readFileSync(path.join(ROOT, 'static', 'player', 'ast-maths-engine.js'), 'utf8');
+  const scriptVmCode = fs.readFileSync(path.join(ROOT, 'static', 'player', 'ast-script-vm.js'), 'utf8');
+  vm.runInContext(mathsCode, ctx, { filename: 'ast-maths-engine.js' });
+  vm.runInContext(scriptVmCode, ctx, { filename: 'ast-script-vm.js' });
+
+  assert.ok(sandbox.ASTMathsEngine, 'ASTMathsEngine must attach to global scope');
+  assert.ok(sandbox.ASTScriptVM, 'ASTScriptVM must attach to global scope');
+  return {
+    ASTMathsEngine: sandbox.ASTMathsEngine,
+    ASTScriptVM: sandbox.ASTScriptVM,
+  };
+}
+
+/**
+ * Lightweight S-expression extractor for `:state` initial vars and `(:script ...)` blocks.
+ */
+function parseCartridgeScriptsAndVars(astSource: string): ParsedCartridge {
+  const vars: Record<string, any> = {};
+  const scripts: ScriptEntry[] = [];
+
+  // Parse (:state (:var "name" value) ...)
+  const varRegex = /\(:var\s+"([^"]+)"\s+("(?:\\.|[^"\\])*"|-?\d+(?:\.\d+)?|true|false)\)/g;
+  let m: RegExpExecArray | null;
+  while ((m = varRegex.exec(astSource)) !== null) {
+    const key = m[1];
+    const raw = m[2];
+    if (raw.startsWith('"')) {
+      vars[key] = JSON.parse(raw);
+    } else if (raw === 'true' || raw === 'false') {
+      vars[key] = raw === 'true';
+    } else {
+      vars[key] = Number(raw);
+    }
+  }
+
+  // Parse (:script ... :max-steps N "...")
+  let idx = 0;
+  let scriptIndex = 0;
+  while ((idx = astSource.indexOf('(:script', idx)) !== -1) {
+    let i = idx + 8;
+    let maxSteps = 50000;
+    let id = `script_${++scriptIndex}`;
+    let code = '';
+
+    while (i < astSource.length) {
+      while (i < astSource.length && /\s/.test(astSource[i])) i++;
+      if (astSource[i] === ')') {
+        i++;
+        break;
+      }
+      if (astSource.startsWith(':max-steps', i)) {
+        i += 10;
+        while (i < astSource.length && /\s/.test(astSource[i])) i++;
+        const numMatch = astSource.slice(i).match(/^\d+/);
+        if (numMatch) {
+          maxSteps = Number(numMatch[0]);
+          i += numMatch[0].length;
+        }
+        continue;
+      }
+      if (astSource.startsWith(':id', i)) {
+        i += 3;
+        while (i < astSource.length && /\s/.test(astSource[i])) i++;
+        if (astSource[i] === '"') {
+          i++;
+          let s = '';
+          while (i < astSource.length && astSource[i] !== '"') {
+            if (astSource[i] === '\\' && i + 1 < astSource.length) {
+              s += astSource[i + 1];
+              i += 2;
+            } else {
+              s += astSource[i++];
+            }
+          }
+          i++;
+          id = s;
+        }
+        continue;
+      }
+      if (astSource[i] === '"') {
+        i++;
+        let s = '';
+        while (i < astSource.length && astSource[i] !== '"') {
+          if (astSource[i] === '\\' && i + 1 < astSource.length) {
+            const nxt = astSource[i + 1];
+            if (nxt === 'n') s += '\n';
+            else if (nxt === 't') s += '\t';
+            else if (nxt === 'r') s += '\r';
+            else s += nxt;
+            i += 2;
+          } else {
+            s += astSource[i++];
+          }
+        }
+        i++;
+        code = s;
+        continue;
+      }
+      i++;
+    }
+    if (code.trim()) {
+      scripts.push({ id, code, maxSteps });
+    }
+    idx = i;
+  }
+
+  return { vars, scripts };
+}
+
+function mountGameCartridge(ASTScriptVM: any, slug: string) {
+  const astPath = path.join(CARTRIDGES_DIR, `${slug}.ast`);
+  const src = fs.readFileSync(astPath, 'utf8');
+  const parsed = parseCartridgeScriptsAndVars(src);
+  assert.ok(parsed.scripts.length > 0, `${slug}.ast must declare at least one (:script) block`);
+
+  let bindFlushes = 0;
+  const engine: MockEngine = {
+    vars: { ...parsed.vars },
+    progress: 0,
+    applyBindings: () => {
+      bindFlushes++;
+    },
+    playTone: () => {},
+  };
+
+  const scriptVm = new ASTScriptVM(engine);
+  engine.scriptVm = scriptVm;
+  const mounted = scriptVm.mount({ scripts: parsed.scripts });
+  assert.equal(mounted, true, `${slug} VM must mount cleanly`);
+  assert.equal(scriptVm.getStats().errors, 0, `${slug} must have 0 boot errors: ${scriptVm.getStats().lastError}`);
+
+  const callChecked = (fnName: string, arg?: any, attr?: any, label = fnName) => {
+    const res = scriptVm.call(fnName, arg, attr);
+    assert.equal(
+      res.ok,
+      true,
+      `[${slug}] ${label} failed: ${res.error ? res.error.message : 'unknown error'} (steps=${res.steps})`
+    );
+    assert.ok(
+      res.steps <= STEP_CEILING,
+      `[${slug}] ${label} exceeded safe step ceiling: ${res.steps} > ${STEP_CEILING}`
+    );
+    return res;
+  };
+
+  return {
+    engine,
+    scriptVm,
+    callChecked,
+    getBindFlushes: () => bindFlushes,
+  };
+}
+
+function countPlacedSprites(vars: Record<string, any>, prefix: string, count: number): number {
+  let n = 0;
+  for (let i = 0; i < count; i++) {
+    const x = Number(vars[`${prefix}${i}_x`]);
+    if (Number.isFinite(x) && x >= 0) n++;
+  }
+  return n;
+}
+
+function hasSpriteAtSquare(vars: Record<string, any>, prefix: string, count: number, sq: number, expectedType?: number): boolean {
+  const cx = 180 + (sq % 8) * 45 + 22.5;
+  const cy = 66 + Math.floor(sq / 8) * 45 + 22.5;
+  for (let i = 0; i < count; i++) {
+    const x = Number(vars[`${prefix}${i}_x`]);
+    const y = Number(vars[`${prefix}${i}_y`]);
+    if (Math.abs(x - cx) < 0.5 && Math.abs(y - cy) < 0.5) {
+      if (expectedType !== undefined) {
+        return Number(vars[`${prefix}${i}_type`]) === expectedType;
+      }
+      return true;
+    }
+  }
+  return false;
+}
+
+function testChess(ASTScriptVM: any) {
+  const { engine, scriptVm, callChecked } = mountGameCartridge(ASTScriptVM, 'chess');
+
+  // 1. Opening board: 32 pieces, Ivory to move
+  assert.equal(countPlacedSprites(engine.vars, 'p', 32), 32, 'Chess boot must place 32 piece sprites');
+  assert.equal(engine.vars.w_rem, 16, 'Chess boot must have 16 White pieces');
+  assert.equal(engine.vars.b_rem, 16, 'Chess boot must have 16 Black pieces');
+  assert.equal(engine.vars.turn, 1, 'Chess boot must start on Ivory turn');
+
+  // 2. Opening Hint (must stay well below 45k steps)
+  const hintRes = callChecked('onHint', undefined, undefined, 'opening hint');
+  assert.match(String(engine.vars.status_msg || ''), /Hint: Move [a-h][1-8] -> [a-h][1-8]/i, 'Chess opening hint must suggest a legal move');
+
+  // 3. Player move e2 (52) -> e4 (36), then Undo + Reset round-trip
+  callChecked('onClearSel', undefined, undefined, 'clear hint selection');
+  engine.vars.ai_level = 0; // 2-player so undo reverts cleanly to White opening state
+  callChecked('onDifficultyChange', undefined, undefined, 'set 2P');
+  callChecked('onSquareClick', 52, undefined, 'select e2');
+  callChecked('onSquareClick', 36, undefined, 'move e2->e4');
+  assert.equal(hasSpriteAtSquare(engine.vars, 'p', 32, 52), false, 'e2 must be empty after e2->e4');
+  assert.equal(hasSpriteAtSquare(engine.vars, 'p', 32, 36, 1), true, 'e4 must hold White pawn after e2->e4');
+  assert.equal(engine.vars.turn, -1, 'turn must switch to Ebony after e2->e4');
+
+  callChecked('onUndo', undefined, undefined, 'undo e2->e4');
+  assert.equal(hasSpriteAtSquare(engine.vars, 'p', 32, 52, 1), true, 'e2 pawn must be restored after Undo');
+  assert.equal(hasSpriteAtSquare(engine.vars, 'p', 32, 36), false, 'e4 must be empty after Undo');
+  assert.equal(engine.vars.turn, 1, 'turn must return to Ivory after Undo');
+
+  callChecked('onSquareClick', 52, undefined, 'select e2 before reset');
+  callChecked('onSquareClick', 36, undefined, 'move e2->e4 before reset');
+  callChecked('onNewGame', undefined, undefined, 'new game reset');
+  assert.equal(countPlacedSprites(engine.vars, 'p', 32), 32, 'Chess reset must restore 32 pieces');
+  assert.equal(hasSpriteAtSquare(engine.vars, 'p', 32, 52, 1), true, 'Chess reset must restore e2 pawn');
+  assert.equal(engine.vars.turn, 1, 'Chess reset must restore Ivory turn');
+
+  // 4. Pawn promotion edge case (White pawn at a7 [sq 8] -> a8 [sq 0])
+  const promoBoard = new Array(64).fill(0);
+  promoBoard[60] = 6;  // White King e1
+  promoBoard[7] = -6;  // Black King h8
+  promoBoard[8] = 1;   // White Pawn a7
+  callChecked('setTestBoard', promoBoard, { turn: 1, castling: { wK: false, wQ: false, bK: false, bQ: false } }, 'setup promotion');
+  callChecked('onSquareClick', 8, undefined, 'select a7 pawn');
+  callChecked('onSquareClick', 0, undefined, 'promote a7->a8');
+  assert.equal(hasSpriteAtSquare(engine.vars, 'p', 32, 8), false, 'a7 must be empty after promotion');
+  assert.equal(hasSpriteAtSquare(engine.vars, 'p', 32, 0, 5), true, 'a8 must promote to White Queen (type=5)');
+
+  // 5. Checkmate endgame edge case (White Queen b7 -> g7 supported by White King f6 vs Black King h8)
+  const mateBoard = new Array(64).fill(0);
+  mateBoard[7] = -6;   // Black King h8
+  mateBoard[21] = 6;   // White King f6
+  mateBoard[9] = 5;    // White Queen b7
+  callChecked('setTestBoard', mateBoard, { turn: 1, castling: { wK: false, wQ: false, bK: false, bQ: false } }, 'setup checkmate');
+  callChecked('onSquareClick', 9, undefined, 'select Qb7');
+  callChecked('onSquareClick', 14, undefined, 'deliver Qg7#');
+  assert.match(String(engine.vars.win_headline || ''), /CHECKMATE/i, 'Qg7# must trigger checkmate headline');
+  assert.equal(engine.vars.winner, 1, 'Ivory must be recorded as winner on checkmate');
+
+  // 6. Open middlegame stress test: Hard AI (ai_level = 3, depth 3) & Midgame Hint
+  const midBoard = [
+    -4, 0, -3, -5, 0, -4, -6, 0,
+    -1, -1, -1, 0, 0, -1, -1, -1,
+    0, 0, -2, -1, 0, -2, 0, 0,
+    0, 0, -3, 0, -1, 0, 0, 0,
+    0, 0, 3, 0, 1, 0, 0, 0,
+    0, 0, 2, 1, 0, 2, 0, 0,
+    1, 1, 1, 0, 0, 1, 1, 1,
+    4, 0, 3, 5, 0, 4, 6, 0,
+  ];
+  engine.vars.ai_level = 3;
+  callChecked('setTestBoard', midBoard, { turn: -1, castling: { wK: false, wQ: false, bK: false, bQ: false } }, 'setup open middlegame');
+  const aiHardRes = callChecked('onAiStep', undefined, undefined, 'Hard AI depth-3 middlegame');
+  assert.equal(engine.vars.turn, 1, 'Hard AI must complete a legal reply and hand turn back to Ivory');
+  const midHintRes = callChecked('onHint', undefined, undefined, 'middlegame hint');
+
+  const stats = scriptVm.getStats();
+  assert.equal(stats.errors, 0, `Chess must finish with 0 VM errors (last=${stats.lastError})`);
+  assert.ok(stats.maxObservedSteps <= STEP_CEILING, `Chess maxObservedSteps ${stats.maxObservedSteps} > ${STEP_CEILING}`);
+  return {
+    openingHintSteps: hintRes.steps,
+    hardAiSteps: aiHardRes.steps,
+    midHintSteps: midHintRes.steps,
+    maxObservedSteps: stats.maxObservedSteps,
+  };
+}
+
+function testDraughts(ASTScriptVM: any) {
+  const { engine, scriptVm, callChecked } = mountGameCartridge(ASTScriptVM, 'draughts');
+
+  // 1. Opening board: 24 pieces (12 Ivory, 12 Ebony)
+  assert.equal(countPlacedSprites(engine.vars, 'c', 24), 24, 'Draughts boot must place 24 piece sprites');
+  assert.equal(engine.vars.w_rem, 12, 'Draughts boot must have 12 Ivory pieces');
+  assert.equal(engine.vars.b_rem, 12, 'Draughts boot must have 12 Ebony pieces');
+
+  // 2. Opening Hint
+  const hintRes = callChecked('onHint', undefined, undefined, 'opening hint');
+  assert.match(String(engine.vars.status_msg || ''), /Hint:/, 'Draughts opening hint must report a move');
+
+  // 3. Player move + Undo + Reset round-trip (2P mode for deterministic undo)
+  callChecked('onClearSel', undefined, undefined, 'clear hint selection');
+  engine.vars.ai_level = 0;
+  callChecked('onDifficultyChange', undefined, undefined, 'set 2P');
+  // Dark square row 5 col 0 = sq 40 -> row 4 col 1 = sq 33
+  callChecked('onSquareClick', 40, undefined, 'select sq 40');
+  callChecked('onSquareClick', 33, undefined, 'move 40->33');
+  assert.equal(hasSpriteAtSquare(engine.vars, 'c', 24, 40), false, 'sq 40 must be empty after move');
+  assert.equal(hasSpriteAtSquare(engine.vars, 'c', 24, 33), true, 'sq 33 must contain Ivory man');
+  assert.equal(engine.vars.turn, -1, 'turn must switch to Ebony after 40->33');
+
+  callChecked('onUndo', undefined, undefined, 'undo 40->33');
+  assert.equal(hasSpriteAtSquare(engine.vars, 'c', 24, 40), true, 'sq 40 must be restored after Undo');
+  assert.equal(hasSpriteAtSquare(engine.vars, 'c', 24, 33), false, 'sq 33 must be empty after Undo');
+  assert.equal(engine.vars.turn, 1, 'turn must return to Ivory after Undo');
+
+  callChecked('onSquareClick', 40, undefined, 'select 40 before reset');
+  callChecked('onSquareClick', 33, undefined, 'move 40->33 before reset');
+  callChecked('onNewGame', undefined, undefined, 'new game reset');
+  assert.equal(engine.vars.w_rem, 12, 'Draughts reset must restore 12 Ivory pieces');
+  assert.equal(engine.vars.b_rem, 12, 'Draughts reset must restore 12 Ebony pieces');
+
+  // 4. Multi-jump chain + King promotion edge case:
+  // Ivory man at row 4 col 1 (sq 33), Ebony men at row 3 col 2 (sq 26) and row 1 col 4 (sq 12).
+  // Jump 1: 33 -> 19 (captures 26), Jump 2: 19 -> 5 (captures 12, reaches row 0 -> crowned King!)
+  // Keep one extra Ebony king at row 6 col 7 (sq 55) so game continues cleanly.
+  const chainBoard = new Array(64).fill(0);
+  chainBoard[33] = 1;
+  chainBoard[26] = -1;
+  chainBoard[12] = -1;
+  chainBoard[55] = -2;
+  callChecked('setTestBoard', chainBoard, { turn: 1 }, 'setup multi-jump + promotion');
+  assert.equal(engine.vars.w_kings, 0, 'Ivory starts with 0 kings before promotion');
+  callChecked('onSquareClick', 33, undefined, 'select jumper at 33');
+  callChecked('onSquareClick', 19, undefined, 'first jump 33->19');
+  assert.equal(engine.vars.b_rem, 2, 'first captured Ebony man must reduce b_rem to 2');
+  assert.equal(engine.vars.locked_from, 19, 'must lock continuation jump on sq 19');
+  assert.match(String(engine.vars.status_msg || ''), /multi-jump/i, 'must require continuation jump');
+
+  callChecked('onSquareClick', 5, undefined, 'second jump 19->5 with promotion');
+  assert.equal(engine.vars.b_rem, 1, 'second captured Ebony man must reduce b_rem to 1');
+  assert.equal(engine.vars.w_kings, 1, 'Ivory man reaching row 0 must be promoted to King (w_kings=1)');
+  assert.equal(hasSpriteAtSquare(engine.vars, 'c', 24, 5), true, 'promoted King must stand on sq 5');
+
+  // 5. Kings-rich midgame Hard AI (ai_level = 3) stress test
+  const kingsBoard = new Array(64).fill(0);
+  kingsBoard[10] = -2;
+  kingsBoard[14] = -2;
+  kingsBoard[19] = -1;
+  kingsBoard[21] = -2;
+  kingsBoard[35] = 2;
+  kingsBoard[37] = 2;
+  kingsBoard[44] = 1;
+  kingsBoard[51] = 2;
+  engine.vars.ai_level = 3;
+  callChecked('setTestBoard', kingsBoard, { turn: -1 }, 'setup kings-rich midgame');
+  const aiHardRes = callChecked('onAiStep', undefined, undefined, 'Hard AI kings-rich midgame');
+  const midHintRes = callChecked('onHint', undefined, undefined, 'kings-rich hint');
+
+  const stats = scriptVm.getStats();
+  assert.equal(stats.errors, 0, `Draughts must finish with 0 VM errors (last=${stats.lastError})`);
+  assert.ok(stats.maxObservedSteps <= STEP_CEILING, `Draughts maxObservedSteps ${stats.maxObservedSteps} > ${STEP_CEILING}`);
+  return {
+    openingHintSteps: hintRes.steps,
+    hardAiSteps: aiHardRes.steps,
+    midHintSteps: midHintRes.steps,
+    maxObservedSteps: stats.maxObservedSteps,
+  };
+}
+
+function testBackgammon(ASTScriptVM: any) {
+  const { engine, scriptVm, callChecked } = mountGameCartridge(ASTScriptVM, 'backgammon');
+
+  // 1. Opening board: 30 checkers, symmetric 167 pips each
+  assert.equal(countPlacedSprites(engine.vars, 'c', 30), 30, 'Backgammon boot must place 30 checker sprites');
+  assert.equal(engine.vars.w_pips, 167, 'Backgammon boot White pips must equal 167');
+  assert.equal(engine.vars.b_pips, 167, 'Backgammon boot Black pips must equal 167');
+
+  // 2. Deterministic opening throw + Hint + move + Undo + Reset
+  callChecked('setTestOpening', 5, 2, 'opening throw 5-2');
+  const openingHintRes = callChecked('onHint', undefined, undefined, 'opening hint');
+  assert.match(String(engine.vars.status_msg || ''), /Hint:/i, 'Backgammon opening hint must suggest a move');
+
+  // Play a legal move on point 13 -> 8 using die 5
+  callChecked('onPointClick', 13, undefined, 'select point 13');
+  callChecked('onPointClick', 8, undefined, 'move 13->8 using die 5');
+  assert.equal(engine.vars.w_pips, 162, 'White pips must drop by 5 after 13->8');
+
+  callChecked('onUndo', undefined, undefined, 'undo 13->8');
+  assert.equal(engine.vars.w_pips, 167, 'Undo must restore White pips to 167');
+
+  callChecked('onNewGame', undefined, undefined, 'new game reset');
+  assert.equal(engine.vars.w_pips, 167, 'Reset must restore White pips to 167');
+  assert.equal(engine.vars.b_pips, 167, 'Reset must restore Black pips to 167');
+
+  // 3. Doubles edge case ([6,6,6,6] & [4,4,4,4]): Hint + Hard AI full turn
+  callChecked('setTestDice', 6, 6, 'set White doubles 6-6');
+  assert.equal(engine.vars.moves_left, 4, 'Doubles 6-6 must grant 4 dice moves');
+  assert.equal(engine.vars.is_doubles, 1, 'Doubles 6-6 must set is_doubles=1');
+  const doublesHintRes = callChecked('onHint', undefined, undefined, 'doubles 6-6 hint');
+
+  engine.vars.ai_level = 3;
+  callChecked('setTestAiDice', 4, 4, 'set Hard AI doubles 4-4');
+  let aiDoublesMax = 0;
+  for (let s = 0; s < 6; s++) {
+    if (engine.vars.turn !== -1 || engine.vars.winner !== 0) break;
+    const stepRes = callChecked('onAiStep', undefined, undefined, `Hard AI doubles step ${s + 1}`);
+    if (stepRes.steps > aiDoublesMax) aiDoublesMax = stepRes.steps;
+  }
+  assert.ok(aiDoublesMax > 0, 'Hard AI must execute doubles steps');
+
+  // 4. Bar re-entry edge case (White checker on bar must re-enter before moving any other checker)
+  const barPts = new Array(26).fill(0);
+  barPts[6] = 5;
+  barPts[13] = 5;
+  barPts[20] = -2; // blocked 20
+  barPts[19] = -2; // blocked 19
+  barPts[18] = -2; // blocked 18
+  // Point 22 (for die 3 from bar: 25 - 3 = 22) is open!
+  callChecked('setTestBoard', barPts, { turn: 1, wb: 1, bb: 0, wo: 4, bo: 9 }, 'setup bar re-entry');
+  callChecked('setTestDice', 3, 5, 'set bar re-entry dice 3-5');
+  const pipsBeforeReentry = engine.vars.w_pips;
+  callChecked('onPointClick', 25, undefined, 'select White bar (25)');
+  callChecked('onPointClick', 22, undefined, 're-enter bar -> 22');
+  assert.equal(engine.vars.w_pips, pipsBeforeReentry - 3, 'White pips must drop by 3 on legal bar re-entry (25->22)');
+
+  // 5. Bear-off & win edge case (last White checker on point 3, rolls 4-2 -> bears off and wins)
+  const bearOffPts = new Array(26).fill(0);
+  bearOffPts[3] = 1;
+  bearOffPts[20] = -2;
+  callChecked('setTestBoard', bearOffPts, { turn: 1, wb: 0, bb: 0, wo: 14, bo: 13 }, 'setup bear-off win');
+  callChecked('setTestDice', 4, 2, 'set bear-off dice 4-2');
+  callChecked('onPointClick', 3, undefined, 'select last checker on point 3');
+  callChecked('onPointClick', 0, undefined, 'bear off to tray (0)');
+  assert.equal(engine.vars.w_off, 15, 'White must bear off 15th checker');
+  assert.equal(engine.vars.winner, 1, 'White must win when all 15 checkers are borne off');
+
+  const stats = scriptVm.getStats();
+  assert.equal(stats.errors, 0, `Backgammon must finish with 0 VM errors (last=${stats.lastError})`);
+  assert.ok(stats.maxObservedSteps <= STEP_CEILING, `Backgammon maxObservedSteps ${stats.maxObservedSteps} > ${STEP_CEILING}`);
+  return {
+    openingHintSteps: openingHintRes.steps,
+    doublesHintSteps: doublesHintRes.steps,
+    hardAiDoublesSteps: aiDoublesMax,
+    maxObservedSteps: stats.maxObservedSteps,
+  };
+}
+
+function testPureSexprCartridgesAndPromptSpecs() {
+  const files = fs.readdirSync(CARTRIDGES_DIR).filter((f) => f.endsWith('.ast')).sort();
+  const scriptBacked: string[] = [];
+  const pureSexpr: string[] = [];
+  const knownIds = new Set<string>();
+
+  for (const file of files) {
+    const slug = file.slice(0, -4);
+    knownIds.add(slug);
+    const astPath = path.join(CARTRIDGES_DIR, file);
+    const svgPath = path.join(CARTRIDGES_DIR, `${slug}.svg`);
+    const content = fs.readFileSync(astPath, 'utf8');
+    const idMatch = content.match(/:id\s+"([^"]+)"/);
+    if (idMatch) knownIds.add(idMatch[1]);
+
+    assert.ok(fs.existsSync(svgPath), `Cartridge "${slug}" is missing matching SVG stage (${slug}.svg)`);
+
+    if (/\(:script\b/.test(content)) {
+      scriptBacked.push(slug);
+    } else {
+      pureSexpr.push(slug);
+      // Guard against accidental inline JS creeping into pure S-expression :expr fields
+      const exprRegex = /:expr\s+"((?:\\.|[^"\\])*)"/g;
+      let em: RegExpExecArray | null;
+      while ((em = exprRegex.exec(content)) !== null) {
+        const expr = em[1];
+        const codeOnly = expr.replace(/'(?:\\.|[^'\\])*'/g, "''");
+        assert.ok(
+          !/\b(?:function\s*\w*\s*\(|(?:var|const|let)\s+[A-Za-z_$][\w$]*\s*=|return\b|eval\s*\(|(?:document|window)\.)|=>/.test(codeOnly),
+          `Pure S-expression cartridge "${slug}" contains disallowed inline JS in :expr: ${expr}`
+        );
+      }
+    }
+  }
+
+  assert.deepEqual(
+    scriptBacked,
+    ['backgammon', 'chess', 'draughts'],
+    `Expected exactly [backgammon, chess, draughts] to use (:script), found [${scriptBacked.join(', ')}]`
+  );
+  assert.ok(
+    pureSexpr.length >= PURE_SEXPR_MIN_COUNT,
+    `Expected at least ${PURE_SEXPR_MIN_COUNT} pure S-expression cartridges, found ${pureSexpr.length}`
+  );
+
+  // Verify compact WebMCP prompt-specs.json parity & token budget
+  assert.ok(fs.existsSync(PROMPT_SPECS_PATH), 'static/player/prompt-specs.json must exist');
+  const promptSpecsRaw = JSON.parse(fs.readFileSync(PROMPT_SPECS_PATH, 'utf8'));
+  const specsMap: Record<string, any> = promptSpecsRaw.cartridges || promptSpecsRaw.specs || promptSpecsRaw;
+  const specKeys = Object.keys(specsMap).filter((k) => k !== 'version' && k !== 'generatedAt' && k !== 'count');
+  assert.ok(specKeys.length >= 75, `prompt-specs.json must cover playable cartridges (found ${specKeys.length})`);
+
+  let totalPromptTokens = 0;
+  for (const key of specKeys) {
+    assert.ok(
+      knownIds.has(key),
+      `prompt-specs.json references unknown cartridge id "${key}"`
+    );
+    const entry = specsMap[key];
+    assert.equal(typeof entry?.prompt, 'string', `prompt-specs.json entry "${key}" must include a prompt string`);
+    assert.ok(entry.prompt.length > 20, `prompt-specs.json entry "${key}" prompt is unexpectedly empty`);
+    const expectedScript = scriptBacked.includes(key);
+    assert.equal(
+      Boolean(entry.hasScript),
+      expectedScript,
+      `prompt-specs.json entry "${key}" hasScript mismatch (expected ${expectedScript})`
+    );
+    totalPromptTokens += Math.ceil(entry.prompt.length / 4);
+  }
+  const avgTokens = Math.round(totalPromptTokens / specKeys.length);
+  assert.ok(
+    avgTokens <= PROMPT_SPECS_MAX_AVG_TOKENS,
+    `prompt-specs.json average prompt token size regressed: ~${avgTokens} > ${PROMPT_SPECS_MAX_AVG_TOKENS}`
+  );
+
+  return {
+    totalCartridges: files.length,
+    pureSexprCount: pureSexpr.length,
+    scriptBackedCount: scriptBacked.length,
+    promptSpecCount: specKeys.length,
+    avgPromptSpecTokens: avgTokens,
+  };
+}
+
+function testBslUserActivationFallbackContract() {
+  const bslSrc = fs.readFileSync(BSL_COMPONENT_PATH, 'utf8');
+  assert.match(bslSrc, /userActivation/, 'NativeBslInterpreter must guard speechSynthesis with navigator.userActivation');
+  assert.match(bslSrc, /pendingSpokenUtterance/, 'NativeBslInterpreter must queue pre-gesture spoken utterances');
+  assert.match(
+    bslSrc,
+    /addEventListener\('pointerdown',\s*this\.boundSpeechUnlock,\s*\{\s*capture:\s*true,\s*passive:\s*true\s*\}\)/,
+    'NativeBslInterpreter must unlock queued speech on the first capture-phase pointerdown gesture'
+  );
+  assert.match(
+    bslSrc,
+    /addEventListener\('keydown',\s*this\.boundSpeechUnlock,\s*\{\s*capture:\s*true,\s*passive:\s*true\s*\}\)/,
+    'NativeBslInterpreter must unlock queued speech on the first capture-phase keydown gesture'
+  );
+  assert.match(
+    bslSrc,
+    /disconnectedCallback\(\)[\s\S]*?this\.unbindSpeechUnlockListener\(\)/,
+    'NativeBslInterpreter must clean up speech unlock listeners on disconnect'
+  );
+}
+
+function main() {
+  console.log('🧪 Running Board-Game VM, Pure S-Expr & BSL Gesture-Unlock Regression Suite...');
+  const { ASTScriptVM } = loadVmRuntime();
+
+  const chess = testChess(ASTScriptVM);
+  console.log(
+    `   ✅ Chess VM: openingHint=${chess.openingHintSteps}, hardAI=${chess.hardAiSteps}, midHint=${chess.midHintSteps}, max=${chess.maxObservedSteps}/${STEP_CEILING} steps (0 errors)`
+  );
+
+  const draughts = testDraughts(ASTScriptVM);
+  console.log(
+    `   ✅ Draughts VM: openingHint=${draughts.openingHintSteps}, hardAI=${draughts.hardAiSteps}, midHint=${draughts.midHintSteps}, max=${draughts.maxObservedSteps}/${STEP_CEILING} steps (0 errors)`
+  );
+
+  const backgammon = testBackgammon(ASTScriptVM);
+  console.log(
+    `   ✅ Backgammon VM: openingHint=${backgammon.openingHintSteps}, doublesHint=${backgammon.doublesHintSteps}, hardAiDoubles=${backgammon.hardAiDoublesSteps}, max=${backgammon.maxObservedSteps}/${STEP_CEILING} steps (0 errors)`
+  );
+
+  const corpus = testPureSexprCartridgesAndPromptSpecs();
+  console.log(
+    `   ✅ Pure S-Expr Corpus: ${corpus.pureSexprCount}/${corpus.totalCartridges} pure S-expr cartridges clean + SVG-paired; prompt-specs=${corpus.promptSpecCount} (~${corpus.avgPromptSpecTokens} tokens avg)`
+  );
+
+  testBslUserActivationFallbackContract();
+  console.log('   ✅ BSL Avatar: userActivation guard + first-gesture queued speech unlock + disconnect cleanup verified');
+
+  console.log('\n🎉 SUCCESS: All board-game VM, 90-cartridge S-expr, and BSL activation regression checks passed!');
+}
+
+main();

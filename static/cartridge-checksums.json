@@ -1,9 +1,9 @@
 {
   "version": "1.0.0",
   "issuer": "St Joseph's Catholic Primary School Curriculum Authority",
-  "generatedAt": "2026-12-17T09:13:00.282Z",
-  "totalCartridges": 92,
-  "masterChecksum": "d78706cd8d689c23bae6221ff51d777eb9ccf307f2dc3ea65de93670ece55fea",
+  "generatedAt": "2026-12-18T08:35:51.321Z",
+  "totalCartridges": 93,
+  "masterChecksum": "78847c6938c8d6e8b4278a431c5b16dc1766e317cfb4f52f3a2114bedc190588",
   "cartridges": {
     "acid-alkali-titration": {
       "id": "acid-alkali-titration",
@@ -106,15 +106,15 @@
       "title": "Backgammon — Classic Strategy & Probability",
       "stage": "MATHEMATICS & STRATEGY",
       "type": "Sim",
-      "astSha256": "813a13e4c0aa17fad57b36e8190b5c9f6abe034ff189cd9c10dd7bc9cdc905d2",
+      "astSha256": "0c8909ee28f758c634ee28b218d75a326eb45c432d5c19203ea4fb5000193cda",
       "svgSha256": "c8d3dfbd4e8218451ce8b52192ce70d1d8ebc7f3a59a778c3a7db909f3536e4c",
-      "astbSha256": "96ea9fe2d527030685f098c90179d36fe9ba71ffc1f029f66a9b70f21b5902af",
-      "astbBytes": 62868,
-      "astBytes": 59796,
+      "astbSha256": "bdf28b95bdf65aae7decc86f4b06a8842f09c826613913542bd06a519c1e561e",
+      "astbBytes": 62897,
+      "astBytes": 59825,
       "svgBytes": 32025,
       "tier": "native",
       "authority": "St Joseph's Catholic Primary School Curriculum Authority",
-      "seal": "69e908ef43388aa87fd2af66c680c1287ac73bd4e1d4429e2d0357300b8091fd",
+      "seal": "0fc57f365ec34f3670f42ddc832f5b719aa76b2ae4074993a354ee5bc8cf8ec6",
       "certified": true
     },
     "balancing-chemical": {
@@ -245,6 +245,22 @@
       "seal": "7a6e390031bfcec865cc63a365a5713216e10208018d6958cc1b69fd01fc8373",
       "certified": true
     },
+    "chess": {
+      "id": "chess",
+      "title": "Chess — Strategy & Tactical Engine",
+      "stage": "MATHEMATICS & STRATEGY",
+      "type": "Sim",
+      "astSha256": "ce2030383642be2f22f114314eef5cf7a8259152289a744e0a132242221acc02",
+      "svgSha256": "b029cc0b63d636ace1947551073a1fcc530717d7a8c722f39af1fecfa1567cef",
+      "astbSha256": "26bccecc1e187ebb475c12759d94c233d902bfcc5faba659547cc3d74ce80010",
+      "astbBytes": 50373,
+      "astBytes": 34564,
+      "svgBytes": 48517,
+      "tier": "native",
+      "authority": "St Joseph's Catholic Primary School Curriculum Authority",
+      "seal": "2bac4e772f967b2662b6e9d768f3f8a5c13f5a59797a252753000362e88c11c4",
+      "certified": true
+    },
     "church-tour": {
       "id": "church-tour",
       "title": "Tour of a Catholic Church: Sacred Architecture & Liturgical Spaces",
@@ -314,15 +330,15 @@
       "title": "Draughts — Strategy & Mandatory Jumps",
       "stage": "MATHEMATICS & STRATEGY",
       "type": "Sim",
-      "astSha256": "04bc26c7878d08b3ef6dd5df6999a8a19ead979e89f04accb7ca4aec066c7a8a",
+      "astSha256": "451e550c0ce1e871bb140e3ebf8d7320f1f0caacfb0a2c2622abeb3c7605bf92",
       "svgSha256": "b7515a002c81b81db81a41154cadfe13e1915400afc6ad399937c03b0fe5b381",
-      "astbSha256": "3e6f82c6dd9a3ff358f70437363784414b4b827575f48de1e4b9b9d33f4b404d",
-      "astbBytes": 41791,
-      "astBytes": 31721,
+      "astbSha256": "ddaab8c46310fc20585661743e0bd5cdf653bd0202cc6c23ae1d6ce4ce82b8ed",
+      "astbBytes": 41965,
+      "astBytes": 31895,
       "svgBytes": 37115,
       "tier": "native",
       "authority": "St Joseph's Catholic Primary School Curriculum Authority",
-      "seal": "c1dee1c46b9a17608fb2b2701fe807bb64550e6f0ac8717f3700f1b2330952a2",
+      "seal": "318babff8f6d439011d271fdf4fb2ba9ae134f08aa039d8b230a529707134e36",
       "certified": true
     },
     "electric-circuits": {
