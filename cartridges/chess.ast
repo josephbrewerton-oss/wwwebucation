@@ -1,0 +1,937 @@
+;; Pure-SVG Chess — Lumina AST + Sandboxed Mini-JS VM Cartridge
+;; Features: Full FIDE-style Chess rules, check/checkmate/stalemate detection,
+;; pawn promotion (auto-Queen default), castling, en passant, 50-move rule,
+;; alpha-beta search AI (Easy/Medium/Hard + 2P Pass & Play), Undo, Hint, & Match Scoring.
+;; Uses native ASTMathsEngine 2D grid/raycast/eval offload kernels for < 5ms search.
+
+(:scene
+  :id "chess"
+  :title "Chess — Strategy & Tactical Engine"
+  :stage "MATHEMATICS & STRATEGY"
+  :type "Sim"
+  :duration 60.0
+
+  (:use-skill "ai-difficulty" :fn "onDifficultyChange")
+
+  (:controls
+    (:arrow-step :off)
+    (:num-jump :off)
+    (:space-play :off)
+    (:param-hud :off))
+
+  (:vars
+    ;; turn: 1 = Ivory (Player), -1 = Ebony (AI / P2)
+    (:var :name "turn" :val 1 :min -1 :max 1)
+    (:var :name "w_rem" :val 16 :min 0 :max 16)
+    (:var :name "b_rem" :val 16 :min 0 :max 16)
+    (:var :name "w_wins" :val 0 :min 0 :max 99)
+    (:var :name "b_wins" :val 0 :min 0 :max 99)
+    (:var :name "d_draws" :val 0 :min 0 :max 99)
+    ;; 50-move draw clock (100 half-moves / plies without pawn advance or capture)
+    (:var :name "no_progress" :val 0 :min 0 :max 100)
+    (:var :name "draw_clock_txt" :val "0 / 50 moves")
+    (:var :name "w_status_txt" :val "Material: Even")
+    (:var :name "b_status_txt" :val "Material: Even")
+    (:var :name "can_undo" :val 0 :min 0 :max 1)
+    ;; winner: 0 = ongoing, 1 = Ivory wins, -1 = Ebony wins, 2 = Draw
+    (:var :name "winner" :val 0 :min -1 :max 2)
+    (:var :name "win_headline" :val "")
+    (:var :name "win_subtext" :val "")
+    (:var :name "status_msg" :val "Ivory to move — click a highlighted piece, then a target square.")
+    (:var :name "turn_txt" :val "YOUR TURN")
+    (:var :name "rem_txt" :val "16 vs 16")
+
+    ;; 32 piece slots (0..15 Ivory, 16..31 Ebony)
+    ;; piece_type: 0=hidden, 1=Pawn, 2=Knight, 3=Bishop, 4=Rook, 5=Queen, 6=King
+    (:for i (0 31)
+      (:var :name "p{{i}}_x" :val -100 :min -200 :max 900)
+      (:var :name "p{{i}}_y" :val -100 :min -200 :max 600)
+      (:var :name "p{{i}}_type" :val 0 :min 0 :max 6))
+
+    ;; 64 square highlights: 0=off, 1=movable, 2=selected, 3=legal target, 4=hint
+    (:for s (0 63)
+      (:var :name "hl_{{s}}" :val 0 :min 0 :max 4)))
+
+  (:bindings
+    (:target "#status-msg" :text "status_msg")
+    (:target "#turn-label" :text "turn_txt")
+    (:target "#moves-left-txt" :text "rem_txt")
+    (:target "#w-rem-text" :expr "(str 'Ivory: ' w_rem)" :attr "textContent")
+    (:target "#b-rem-text" :expr "(str 'Ebony: ' b_rem)" :attr "textContent")
+    (:target "#b-cap-text" :expr "(str (- 16 b_rem))" :attr "textContent")
+    (:target "#w-cap-text" :expr "(str (- 16 w_rem))" :attr "textContent")
+    (:target "#w-status-text" :text "w_status_txt")
+    (:target "#b-status-text" :text "b_status_txt")
+    (:target "#ivory-card-title" :expr "(if (= ai_level 0) 'IVORY (P1)' 'IVORY (YOU)')" :attr "textContent")
+    (:target "#ebony-card-title" :expr "(if (= ai_level 0) 'EBONY (P2)' (if (= ai_level 1) 'EBONY (EASY)' (if (= ai_level 3) 'EBONY (HARD)' 'EBONY (AI)')))" :attr "textContent")
+    (:target "#draw-clock-txt" :text "draw_clock_txt")
+    (:target "#draw-bar-fill" :attr "width" :expr "(min 112 (* no_progress 1.12))")
+    (:target "#draw-bar-fill" :attr "fill" :expr "(if (>= no_progress 80) '#f59e0b' '#38bdf8')")
+    (:target "#turn-dot" :attr "fill" :expr "(if (= winner 2) '#f59e0b' (if (= turn 1) '#f5ecd6' '#1e293b'))")
+    (:target "#turn-dot" :attr "stroke" :expr "(if (= winner 2) '#fef08a' (if (= turn 1) '#92400e' '#94a3b8'))")
+    (:target "#turn-badge-bg" :attr "stroke" :expr "(if (= winner 1) '#4ade80' (if (= winner -1) '#f43f5e' (if (= winner 2) '#f59e0b' (if (= turn 1) '#facc15' '#38bdf8'))))")
+    (:target "#match-score-txt" :expr "(if (> d_draws 0) (str w_wins '-' b_wins ' (' d_draws 'D)') (str w_wins ' - ' b_wins))" :attr "textContent")
+    (:target "#match-score-bg" :attr "stroke" :expr "(if (or (> w_wins 0) (or (> b_wins 0) (> d_draws 0))) '#eab308' '#475569')")
+    (:target "#btn-undo-bg" :attr "opacity" :expr "(if (= can_undo 1) 1 0.38)")
+
+    (:target "#win-overlay" :attr "display" :expr "(if (= winner 0) 'none' 'inline')")
+    (:target "#win-card-bg" :attr "stroke" :expr "(if (= winner 1) '#4ade80' (if (= winner 2) '#f59e0b' '#f43f5e'))")
+    (:target "#win-headline" :text "win_headline")
+    (:target "#win-subtext" :text "win_subtext")
+    (:target "#win-match-txt" :expr "(if (> d_draws 0) (str 'MATCH SCORE ' w_wins ' - ' b_wins ' (' d_draws 'D)') (str 'MATCH SCORE ' w_wins ' - ' b_wins))" :attr "textContent")
+
+    (:for i (0 31)
+      (:target "#pc-{{i}}" :attr "transform" :expr "(str 'translate(' p{{i}}_x ',' p{{i}}_y ')')")
+      (:target "#pc-{{i}}" :attr "display" :expr "(if (> p{{i}}_type 0) 'inline' 'none')")
+      (:target "#pc-{{i}}-pawn" :attr "display" :expr "(if (= p{{i}}_type 1) 'inline' 'none')")
+      (:target "#pc-{{i}}-knight" :attr "display" :expr "(if (= p{{i}}_type 2) 'inline' 'none')")
+      (:target "#pc-{{i}}-bishop" :attr "display" :expr "(if (= p{{i}}_type 3) 'inline' 'none')")
+      (:target "#pc-{{i}}-rook" :attr "display" :expr "(if (= p{{i}}_type 4) 'inline' 'none')")
+      (:target "#pc-{{i}}-queen" :attr "display" :expr "(if (= p{{i}}_type 5) 'inline' 'none')")
+      (:target "#pc-{{i}}-king" :attr "display" :expr "(if (= p{{i}}_type 6) 'inline' 'none')"))
+
+    (:for s (0 63)
+      (:target "#hl-{{s}}" :attr "display" :expr "(if (> hl_{{s}} 0) 'inline' 'none')")
+      (:target "#hl-{{s}}" :attr "stroke" :expr "(if (= hl_{{s}} 2) '#facc15' (if (= hl_{{s}} 3) '#38bdf8' (if (= hl_{{s}} 4) '#fb923c' '#4ade80')))")
+      (:target "#hl-{{s}}" :attr "fill" :expr "(if (= hl_{{s}} 2) 'rgba(250,204,21,0.18)' (if (= hl_{{s}} 3) 'rgba(56,189,248,0.24)' (if (= hl_{{s}} 4) 'rgba(251,146,60,0.24)' 'rgba(74,222,128,0.10)')))")))
+
+  (:gestures
+    (:clickable :target ".dg-sq" :action "call" :fn "onSquareClick" :from-attr "data-sq")
+    (:clickable :target "#btn-undo" :action "call" :fn "onUndo")
+    (:clickable :target "#btn-hint" :action "call" :fn "onHint")
+    (:clickable :target "#btn-new" :action "call" :fn "onNewGame")
+    (:clickable :target "#btn-reset-score" :action "call" :fn "onResetScore")
+    (:clickable :target "#btn-rematch" :action "call" :fn "onNewGame")
+    (:clickable :target "#btn-reset-score-win" :action "call" :fn "onResetScore")
+    (:key :code "KeyU" :action "call" :fn "onUndo")
+    (:key :code "KeyH" :action "call" :fn "onHint")
+    (:key :code "KeyN" :action "call" :fn "onNewGame")
+    (:key :code "Escape" :action "call" :fn "onClearSel"))
+
+  (:script :id "chess-rules" :max-steps 50000 "
+    let FILES = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H'];
+    let PIECE_VALUE = [0, 100, 320, 330, 500, 900, 20000];
+    let MAT_VALUE = [0, 100, 300, 300, 500, 900, 0];
+
+    let PAWN_ATK_FROM_W = [[1, -1], [1, 1]];
+    let PAWN_ATK_FROM_B = [[-1, -1], [-1, 1]];
+    let KNIGHT_DELTAS = [
+      [-2, -1], [-2, 1], [-1, -2], [-1, 2],
+      [1, -2], [1, 2], [2, -1], [2, 1]
+    ];
+    let BISHOP_DIRS = [[-1, -1], [-1, 1], [1, -1], [1, 1]];
+    let ROOK_DIRS = [[-1, 0], [1, 0], [0, -1], [0, 1]];
+    let QUEEN_DIRS = [
+      [-1, -1], [-1, 1], [1, -1], [1, 1],
+      [-1, 0], [1, 0], [0, -1], [0, 1]
+    ];
+    let KING_DIRS = QUEEN_DIRS;
+
+    let MASK_PAWN = 2;    // 1 << 1
+    let MASK_KNIGHT = 4;  // 1 << 2
+    let MASK_DIAG = 40;   // (1 << 3) | (1 << 5)
+    let MASK_ORTHO = 48;  // (1 << 4) | (1 << 5)
+    let MASK_KING = 64;   // 1 << 6
+
+    let PAWN_PST = [
+       0,  0,  0,  0,  0,  0,  0,  0,
+      50, 50, 50, 50, 50, 50, 50, 50,
+      10, 10, 20, 30, 30, 20, 10, 10,
+       5,  5, 10, 25, 25, 10,  5,  5,
+       0,  0,  0, 20, 20,  0,  0,  0,
+       5, -5,-10,  0,  0,-10, -5,  5,
+       5, 10, 10,-20,-20, 10, 10,  5,
+       0,  0,  0,  0,  0,  0,  0,  0
+    ];
+    let KNIGHT_PST = [
+      -50,-40,-30,-30,-30,-30,-40,-50,
+      -40,-20,  0,  0,  0,  0,-20,-40,
+      -30,  0, 10, 15, 15, 10,  0,-30,
+      -30,  5, 15, 20, 20, 15,  5,-30,
+      -30,  0, 15, 20, 20, 15,  0,-30,
+      -30,  5, 10, 15, 15, 10,  5,-30,
+      -40,-20,  0,  5,  5,  0,-20,-40,
+      -50,-40,-30,-30,-30,-30,-40,-50
+    ];
+    let BISHOP_PST = [
+      -20,-10,-10,-10,-10,-10,-10,-20,
+      -10,  0,  0,  0,  0,  0,  0,-10,
+      -10,  0,  5, 10, 10,  5,  0,-10,
+      -10,  5,  5, 10, 10,  5,  5,-10,
+      -10,  0, 10, 10, 10, 10,  0,-10,
+      -10, 10, 10, 10, 10, 10, 10,-10,
+      -10,  5,  0,  0,  0,  0,  5,-10,
+      -20,-10,-10,-10,-10,-10,-10,-20
+    ];
+    let ROOK_PST = [
+       0,  0,  0,  0,  0,  0,  0,  0,
+       5, 10, 10, 10, 10, 10, 10,  5,
+      -5,  0,  0,  0,  0,  0,  0, -5,
+      -5,  0,  0,  0,  0,  0,  0, -5,
+      -5,  0,  0,  0,  0,  0,  0, -5,
+      -5,  0,  0,  0,  0,  0,  0, -5,
+      -5,  0,  0,  0,  0,  0,  0, -5,
+       0,  0,  0,  5,  5,  0,  0,  0
+    ];
+    let QUEEN_PST = [
+      -20,-10,-10, -5, -5,-10,-10,-20,
+      -10,  0,  0,  0,  0,  0,  0,-10,
+      -10,  0,  5,  5,  5,  5,  0,-10,
+       -5,  0,  5,  5,  5,  5,  0, -5,
+        0,  0,  5,  5,  5,  5,  0, -5,
+      -10,  5,  5,  5,  5,  5,  0,-10,
+      -10,  0,  5,  0,  0,  0,  0,-10,
+      -20,-10,-10, -5, -5,-10,-10,-20
+    ];
+    let KING_PST = [
+      -30,-40,-40,-50,-50,-40,-40,-30,
+      -30,-40,-40,-50,-50,-40,-40,-30,
+      -30,-40,-40,-50,-50,-40,-40,-30,
+      -30,-40,-40,-50,-50,-40,-40,-30,
+      -20,-30,-30,-40,-40,-30,-30,-20,
+      -10,-20,-20,-20,-20,-20,-20,-10,
+       20, 20,  0,  0,  0,  0, 20, 20,
+       20, 30, 10,  0,  0, 10, 30, 20
+    ];
+    let PST_TABLES = [null, PAWN_PST, KNIGHT_PST, BISHOP_PST, ROOK_PST, QUEEN_PST, KING_PST];
+
+    let ATK_SPECS_BY_W = [
+      [PAWN_ATK_FROM_W, MASK_PAWN, 1],
+      [KNIGHT_DELTAS, MASK_KNIGHT, 1],
+      [BISHOP_DIRS, MASK_DIAG, 7],
+      [ROOK_DIRS, MASK_ORTHO, 7],
+      [KING_DIRS, MASK_KING, 1]
+    ];
+    let ATK_SPECS_BY_B = [
+      [PAWN_ATK_FROM_B, MASK_PAWN, 1],
+      [KNIGHT_DELTAS, MASK_KNIGHT, 1],
+      [BISHOP_DIRS, MASK_DIAG, 7],
+      [ROOK_DIRS, MASK_ORTHO, 7],
+      [KING_DIRS, MASK_KING, 1]
+    ];
+
+    let board = [];
+    let turn = 1;
+    let wKingSq = 60;
+    let bKingSq = 4;
+    let castling = { wK: true, wQ: true, bK: true, bQ: true };
+    let enPassantSq = -1;
+    let selectedSq = -1;
+    let hintFrom = -1;
+    let hintTo = -1;
+    let winner = 0;
+    let noProgressPlies = 0;
+    let aiTimer = 0;
+    let searchNodes = 0;
+    let activeMaxNodes = 24;
+
+    function getAiLevel() {
+      let v = getVar('ai_level');
+      if (typeof v !== 'number' || isNaN(v)) return 2;
+      return v;
+    }
+
+    function isTwoPlayer() {
+      return getAiLevel() === 0;
+    }
+
+    function inBounds(r, c) {
+      return r >= 0 && r < 8 && c >= 0 && c < 8;
+    }
+
+    function sqLabel(sq) {
+      if (sq < 0 || sq > 63) return '?';
+      return FILES[sq % 8] + (8 - Math.floor(sq / 8));
+    }
+
+    function ownerOf(val) {
+      if (val > 0) return 1;
+      if (val < 0) return -1;
+      return 0;
+    }
+
+    function syncKingSqs(b) {
+      wKingSq = gridFindFirst(b, 6, 0);
+      bKingSq = gridFindFirst(b, -6, 0);
+    }
+
+    function getKingSq(b, side) {
+      let target = side === 1 ? 6 : -6;
+      let cached = side === 1 ? wKingSq : bKingSq;
+      if (cached >= 0 && b[cached] === target) return cached;
+      let found = gridFindFirst(b, target, 0);
+      if (side === 1) wKingSq = found;
+      else bKingSq = found;
+      return found;
+    }
+
+    function evaluateBoardWhite(b) {
+      return gridEvalSigned(b, 8, 8, PIECE_VALUE, PST_TABLES);
+    }
+
+    function countPieces() {
+      let s = gridCountSigned(board, MAT_VALUE);
+      return { wCount: s.posCount, bCount: s.negCount, wMat: s.posWeight, bMat: s.negWeight };
+    }
+
+    function isSquareAttacked(b, targetSq, bySide) {
+      return gridRayHitsMulti(b, 8, 8, targetSq, bySide, bySide === 1 ? ATK_SPECS_BY_W : ATK_SPECS_BY_B);
+    }
+
+    function isInCheck(b, side) {
+      let kSq = getKingSq(b, side);
+      if (kSq < 0) return false;
+      return isSquareAttacked(b, kSq, -side);
+    }
+
+    let PAWN_RULE = {
+      mode: 'forward',
+      posDr: -1, negDr: 1,
+      posStartRow: 6, negStartRow: 1,
+      posPromoRow: 0, negPromoRow: 7,
+      promoVal: 5,
+      epSq: -1
+    };
+    let MOVE_RULES = [
+      null,
+      PAWN_RULE,
+      { dirs: KNIGHT_DELTAS, maxDist: 1 },
+      { dirs: BISHOP_DIRS, maxDist: 7 },
+      { dirs: ROOK_DIRS, maxDist: 7 },
+      { dirs: QUEEN_DIRS, maxDist: 7 },
+      { dirs: KING_DIRS, maxDist: 1 }
+    ];
+
+    function generatePseudoMoves(b, side, epSq, castRights, onlyFromSq) {
+      PAWN_RULE.epSq = epSq;
+      let moves = gridCollectMoves(b, 8, 8, side, MOVE_RULES, onlyFromSq);
+
+      if (side === 1 && (onlyFromSq < 0 || onlyFromSq === 60) && b[60] === 6 &&
+          (castRights.wK || castRights.wQ) && !isSquareAttacked(b, 60, -1)) {
+        if (castRights.wK && b[61] === 0 && b[62] === 0 && b[63] === 4 &&
+            !isSquareAttacked(b, 61, -1) && !isSquareAttacked(b, 62, -1)) {
+          moves.push({ from: 60, to: 62, cap: -1, castle: 'wK', auxFrom: 63, auxTo: 61 });
+        }
+        if (castRights.wQ && b[59] === 0 && b[58] === 0 && b[57] === 0 && b[56] === 4 &&
+            !isSquareAttacked(b, 59, -1) && !isSquareAttacked(b, 58, -1)) {
+          moves.push({ from: 60, to: 58, cap: -1, castle: 'wQ', auxFrom: 56, auxTo: 59 });
+        }
+      } else if (side === -1 && (onlyFromSq < 0 || onlyFromSq === 4) && b[4] === -6 &&
+          (castRights.bK || castRights.bQ) && !isSquareAttacked(b, 4, 1)) {
+        if (castRights.bK && b[5] === 0 && b[6] === 0 && b[7] === -4 &&
+            !isSquareAttacked(b, 5, 1) && !isSquareAttacked(b, 6, 1)) {
+          moves.push({ from: 4, to: 6, cap: -1, castle: 'bK', auxFrom: 7, auxTo: 5 });
+        }
+        if (castRights.bQ && b[3] === 0 && b[2] === 0 && b[1] === 0 && b[0] === -4 &&
+            !isSquareAttacked(b, 3, 1) && !isSquareAttacked(b, 2, 1)) {
+          moves.push({ from: 4, to: 2, cap: -1, castle: 'bQ', auxFrom: 0, auxTo: 3 });
+        }
+      }
+
+      return moves;
+    }
+
+    function applyMoveOnBoard(b, side, mv, castRights) {
+      let prevFromVal = b[mv.from];
+      let prevToVal = b[mv.to];
+      let cap = mv.cap;
+      let prevCapVal = cap >= 0 ? b[cap] : 0;
+      let prevCastle = { wK: castRights.wK, wQ: castRights.wQ, bK: castRights.bK, bQ: castRights.bQ };
+      let prevWKingSq = wKingSq;
+      let prevBKingSq = bKingSq;
+
+      b[mv.from] = 0;
+      if (cap >= 0) b[cap] = 0;
+      b[mv.to] = mv.promo ? (prevFromVal > 0 ? mv.promo : -mv.promo) : prevFromVal;
+
+      if (prevFromVal === 6) { wKingSq = mv.to; castRights.wK = false; castRights.wQ = false; }
+      else if (prevFromVal === -6) { bKingSq = mv.to; castRights.bK = false; castRights.bQ = false; }
+
+      let rookFrom = -1;
+      let rookTo = -1;
+      let rookVal = 0;
+      if (mv.castle) {
+        if (mv.castle === 'wK') { rookFrom = 63; rookTo = 61; }
+        else if (mv.castle === 'wQ') { rookFrom = 56; rookTo = 59; }
+        else if (mv.castle === 'bK') { rookFrom = 7; rookTo = 5; }
+        else if (mv.castle === 'bQ') { rookFrom = 0; rookTo = 3; }
+        rookVal = b[rookFrom];
+        b[rookTo] = rookVal;
+        b[rookFrom] = 0;
+      }
+
+      if (mv.from === 63 || mv.to === 63) castRights.wK = false;
+      if (mv.from === 56 || mv.to === 56) castRights.wQ = false;
+      if (mv.from === 7 || mv.to === 7) castRights.bK = false;
+      if (mv.from === 0 || mv.to === 0) castRights.bQ = false;
+
+      let nextEp = (Math.abs(prevFromVal) === 1 && Math.abs(mv.to - mv.from) === 16)
+        ? Math.floor((mv.from + mv.to) / 2)
+        : -1;
+
+      return {
+        prevFromVal: prevFromVal,
+        prevToVal: prevToVal,
+        prevCapVal: prevCapVal,
+        prevCastle: prevCastle,
+        prevWKingSq: prevWKingSq,
+        prevBKingSq: prevBKingSq,
+        rookFrom: rookFrom,
+        rookTo: rookTo,
+        rookVal: rookVal,
+        nextEp: nextEp
+      };
+    }
+
+    function undoMoveOnBoard(b, mv, rec, castRights) {
+      if (rec.rookFrom >= 0) {
+        b[rec.rookFrom] = rec.rookVal;
+        b[rec.rookTo] = 0;
+      }
+      b[mv.to] = rec.prevToVal;
+      if (mv.cap >= 0) b[mv.cap] = rec.prevCapVal;
+      b[mv.from] = rec.prevFromVal;
+      castRights.wK = rec.prevCastle.wK;
+      castRights.wQ = rec.prevCastle.wQ;
+      castRights.bK = rec.prevCastle.bK;
+      castRights.bQ = rec.prevCastle.bQ;
+      wKingSq = rec.prevWKingSq;
+      bKingSq = rec.prevBKingSq;
+    }
+
+    function getLegalMovesOn(b, side, epSq, castRights, onlyFromSq) {
+      let pseudo = generatePseudoMoves(b, side, epSq, castRights, onlyFromSq);
+      let kSq = getKingSq(b, side);
+      let specs = side === 1 ? ATK_SPECS_BY_B : ATK_SPECS_BY_W;
+      return gridFilterSafeMoves(b, 8, 8, pseudo, kSq, -side, specs);
+    }
+
+    function getLegalMoves(side, onlyFromSq) {
+      return getLegalMovesOn(board, side, enPassantSq, castling, onlyFromSq);
+    }
+
+    function hasInsufficientMaterial() {
+      let occ = gridCollectSide(board, 0);
+      if (occ.length <= 2) return true;
+      if (occ.length === 3) {
+        for (let i = 0; i < 3; i++) {
+          let t = Math.abs(board[occ[i]]);
+          if (t === 2 || t === 3) return true;
+        }
+      }
+      return false;
+    }
+
+    function checkEndCondition(nextPlayer) {
+      let legal = getLegalMoves(nextPlayer, -1);
+      if (legal.length === 0) {
+        if (isInCheck(board, nextPlayer)) {
+          if (nextPlayer === -1) {
+            winner = 1;
+            stepVar('w_wins', 1);
+            setVar('win_headline', 'IVORY WINS BY CHECKMATE!');
+            setVar('win_subtext', 'Ebony king is in checkmate.');
+            setVar('status_msg', 'Checkmate! Ivory wins. Click PLAY NEXT GAME.');
+            playTone('523.25,659.25,783.99,1046.5');
+          } else {
+            winner = -1;
+            stepVar('b_wins', 1);
+            let ebName = isTwoPlayer() ? 'EBONY' : 'EBONY (AI)';
+            setVar('win_headline', ebName + ' WINS BY CHECKMATE!');
+            setVar('win_subtext', 'Ivory king is in checkmate.');
+            setVar('status_msg', 'Checkmate! ' + ebName + ' wins. Click PLAY NEXT GAME.');
+            playTone('392,349.23,261.63');
+          }
+          return true;
+        } else {
+          winner = 2;
+          stepVar('d_draws', 1);
+          setVar('win_headline', 'DRAW BY STALEMATE!');
+          setVar('win_subtext', (nextPlayer === 1 ? 'Ivory' : 'Ebony') + ' has no legal moves and is not in check.');
+          setVar('status_msg', 'Stalemate! Game drawn. Click PLAY NEXT GAME.');
+          playTone('440,392,440');
+          return true;
+        }
+      }
+      if (noProgressPlies >= 100) {
+        winner = 2;
+        stepVar('d_draws', 1);
+        setVar('win_headline', 'DRAW (50-MOVE RULE)!');
+        setVar('win_subtext', '50 moves without a pawn move or capture.');
+        setVar('status_msg', 'Draw by the 50-move rule! Click PLAY NEXT GAME.');
+        playTone('440,392,440');
+        return true;
+      }
+      if (hasInsufficientMaterial()) {
+        winner = 2;
+        stepVar('d_draws', 1);
+        setVar('win_headline', 'DRAW (INSUFFICIENT MATERIAL)!');
+        setVar('win_subtext', 'Neither side has enough force to deliver checkmate.');
+        setVar('status_msg', 'Draw by insufficient material! Click PLAY NEXT GAME.');
+        playTone('440,392,440');
+        return true;
+      }
+      return false;
+    }
+
+    function scoreMoveOrdering(b, mv) {
+      let s = 0;
+      if (mv.cap >= 0) {
+        let victimType = Math.abs(b[mv.cap]);
+        let attackerType = Math.abs(b[mv.from]);
+        s += 1000 + PIECE_VALUE[victimType] * 10 - PIECE_VALUE[attackerType];
+      }
+      if (mv.promo) s += 800;
+      if (mv.castle) s += 120;
+      let toC = mv.to % 8;
+      s += (3.5 - Math.abs(toC - 3.5)) * 4;
+      return s;
+    }
+
+    function orderMoves(b, moves) {
+      if (moves.length <= 1) return moves;
+      let scores = [];
+      for (let i = 0; i < moves.length; i++) {
+        scores.push(scoreMoveOrdering(b, moves[i]));
+      }
+      return gridSortByScoreDesc(moves, scores);
+    }
+
+    function alphabeta(b, depth, alpha, beta, sideToMove, epSq, castRights, rootPlayer) {
+      if (depth <= 0 || searchNodes >= activeMaxNodes) {
+        return evaluateBoardWhite(b) * rootPlayer;
+      }
+      searchNodes++;
+      let moves = getLegalMovesOn(b, sideToMove, epSq, castRights, -1);
+      if (moves.length === 0) {
+        if (isInCheck(b, sideToMove)) {
+          return sideToMove === rootPlayer ? (-90000 - depth * 100) : (90000 + depth * 100);
+        }
+        return 0;
+      }
+      let isMax = (sideToMove === rootPlayer);
+      if (depth === 1) {
+        let ev = gridEvalMoves(b, 8, 8, moves, PIECE_VALUE, PST_TABLES, rootPlayer);
+        return isMax ? ev.maxScore : ev.minScore;
+      }
+      if (moves.length > 1) {
+        moves = orderMoves(b, moves);
+      }
+
+      let bestVal = isMax ? -999999 : 999999;
+
+      for (let i = 0; i < moves.length; i++) {
+        let mv = moves[i];
+        let rec = applyMoveOnBoard(b, sideToMove, mv, castRights);
+        let val = alphabeta(b, depth - 1, alpha, beta, -sideToMove, rec.nextEp, castRights, rootPlayer);
+        undoMoveOnBoard(b, mv, rec, castRights);
+
+        if (isMax) {
+          if (val > bestVal) bestVal = val;
+          if (bestVal > alpha) alpha = bestVal;
+        } else {
+          if (val < bestVal) bestVal = val;
+          if (bestVal < beta) beta = bestVal;
+        }
+        if (beta <= alpha) break;
+        if (searchNodes >= activeMaxNodes) break;
+      }
+      return bestVal;
+    }
+
+    function chooseBestMove(player, forceStrong) {
+      let legal = getLegalMoves(player, -1);
+      if (legal.length === 0) return null;
+      if (legal.length === 1) return legal[0];
+
+      let lvl = forceStrong ? 2 : getAiLevel();
+      if (lvl === 0) lvl = 2;
+
+      if (lvl === 1) {
+        let ev = gridEvalMoves(board, 8, 8, legal, PIECE_VALUE, PST_TABLES, player);
+        let bestEasy = legal[0];
+        let bestEasyScore = -9999999;
+        for (let i = 0; i < legal.length; i++) {
+          let sc = ev.scores[i] + Math.random() * 85;
+          if (sc > bestEasyScore) {
+            bestEasyScore = sc;
+            bestEasy = legal[i];
+          }
+        }
+        return bestEasy;
+      }
+
+      let ordered = orderMoves(board, legal);
+      searchNodes = 0;
+      activeMaxNodes = lvl === 3 ? 42 : 40;
+      let searchDepth = lvl === 3 ? 3 : 2;
+      let best = ordered[0];
+      let bestScore = -9999999;
+      let alpha = -9999999;
+      let beta = 9999999;
+
+      for (let i = 0; i < ordered.length; i++) {
+        let mv = ordered[i];
+        let rec = applyMoveOnBoard(board, player, mv, castling);
+        let score = alphabeta(board, searchDepth - 1, alpha, beta, -player, rec.nextEp, castling, player);
+        undoMoveOnBoard(board, mv, rec, castling);
+
+        score += Math.random() * (lvl === 3 ? 1.5 : 4.0);
+        if (score > bestScore) {
+          bestScore = score;
+          best = mv;
+        }
+        if (bestScore > alpha) alpha = bestScore;
+        if (searchNodes >= activeMaxNodes) break;
+      }
+
+      return best;
+    }
+
+    function formatDiffPawns(diffPawns) {
+      if (diffPawns === 0) return 'Material: Even';
+      let tenths = Math.round(diffPawns * 10);
+      let absTenths = Math.abs(tenths);
+      let whole = Math.floor(absTenths / 10);
+      let frac = absTenths % 10;
+      let numStr = frac === 0 ? ('' + whole) : (whole + '.' + frac);
+      let sign = tenths > 0 ? '+' : '-';
+      let unit = (whole === 1 && frac === 0) ? ' pawn' : ' pawns';
+      return sign + numStr + unit;
+    }
+
+    function syncView() {
+      let stats = countPieces();
+      let fullMoves = Math.floor(noProgressPlies / 2);
+      let twoP = isTwoPlayer();
+      let humanCanAct = (winner === 0 && (turn === 1 || twoP));
+      let diffStr = formatDiffPawns((stats.wMat - stats.bMat) / 100);
+      let wCheck = isInCheck(board, 1);
+      let bCheck = isInCheck(board, -1);
+
+      let batch = {};
+      batch.turn = turn;
+      batch.w_rem = stats.wCount;
+      batch.b_rem = stats.bCount;
+      batch.no_progress = noProgressPlies;
+      batch.draw_clock_txt = fullMoves + ' / 50 moves';
+      batch.w_status_txt = wCheck ? 'IN CHECK!' : diffStr;
+      batch.b_status_txt = bCheck ? 'IN CHECK!' : diffStr;
+      batch.winner = winner;
+      batch.turn_txt =
+        winner === 1 ? 'IVORY WINS'
+        : (winner === -1 ? 'EBONY WINS'
+        : (winner === 2 ? 'DRAW GAME'
+        : (turn === 1 ? (twoP ? 'IVORY TURN' : 'YOUR TURN') : 'EBONY TURN')));
+      batch.rem_txt = stats.wCount + ' vs ' + stats.bCount;
+      batch.can_undo = (humanCanAct && getUndoDepth() > 0) ? 1 : 0;
+
+      let wi = 0;
+      let bi = 16;
+      let occ = gridCollectSide(board, 0);
+      for (let oi = 0; oi < occ.length; oi++) {
+        let sq = occ[oi];
+        let v = board[sq];
+        let cx = 180 + (sq % 8) * 45 + 22.5;
+        let cy = 66 + Math.floor(sq / 8) * 45 + 22.5;
+        if (v > 0 && wi < 16) {
+          batch['p' + wi + '_x'] = cx;
+          batch['p' + wi + '_y'] = cy;
+          batch['p' + wi + '_type'] = v;
+          wi++;
+        } else if (v < 0 && bi < 32) {
+          batch['p' + bi + '_x'] = cx;
+          batch['p' + bi + '_y'] = cy;
+          batch['p' + bi + '_type'] = Math.abs(v);
+          bi++;
+        }
+      }
+      while (wi < 16) {
+        batch['p' + wi + '_x'] = -100;
+        batch['p' + wi + '_y'] = -100;
+        batch['p' + wi + '_type'] = 0;
+        wi++;
+      }
+      while (bi < 32) {
+        batch['p' + bi + '_x'] = -100;
+        batch['p' + bi + '_y'] = -100;
+        batch['p' + bi + '_type'] = 0;
+        bi++;
+      }
+
+      for (let sq = 0; sq < 64; sq++) batch['hl_' + sq] = 0;
+      if (humanCanAct) {
+        let legal = getLegalMoves(turn, -1);
+        for (let i = 0; i < legal.length; i++) {
+          batch['hl_' + legal[i].from] = 1;
+        }
+        if (hintFrom >= 0) batch['hl_' + hintFrom] = 4;
+        if (hintTo >= 0) batch['hl_' + hintTo] = 4;
+        if (selectedSq >= 0) {
+          batch['hl_' + selectedSq] = 2;
+          for (let i = 0; i < legal.length; i++) {
+            if (legal[i].from === selectedSq) {
+              batch['hl_' + legal[i].to] = 3;
+            }
+          }
+        }
+      }
+      setVarsBatch(batch);
+    }
+
+    function initBoard() {
+      board = [
+        -4, -2, -3, -5, -6, -3, -2, -4,
+        -1, -1, -1, -1, -1, -1, -1, -1,
+         0,  0,  0,  0,  0,  0,  0,  0,
+         0,  0,  0,  0,  0,  0,  0,  0,
+         0,  0,  0,  0,  0,  0,  0,  0,
+         0,  0,  0,  0,  0,  0,  0,  0,
+         1,  1,  1,  1,  1,  1,  1,  1,
+         4,  2,  3,  5,  6,  3,  2,  4
+      ];
+      turn = 1;
+      syncKingSqs(board);
+      castling = { wK: true, wQ: true, bK: true, bQ: true };
+      enPassantSq = -1;
+      selectedSq = -1;
+      hintFrom = -1;
+      hintTo = -1;
+      winner = 0;
+      noProgressPlies = 0;
+      aiTimer = 0;
+      clearSnapshots();
+      setVar('win_headline', '');
+      setVar('win_subtext', '');
+      setVar('status_msg', 'Ivory to move — click a highlighted piece, then a target square.');
+      syncView();
+    }
+
+    function onInit() { initBoard(); }
+    function onReset() { initBoard(); }
+    function onNewGame() { playTone('440,554.37'); initBoard(); }
+
+    function onResetScore() {
+      setVar('w_wins', 0);
+      setVar('b_wins', 0);
+      setVar('d_draws', 0);
+      playTone('392,440,523.25');
+      initBoard();
+    }
+
+    function onDifficultyChange() {
+      let lvl = getAiLevel();
+      let label = lvl === 0 ? '2-Player Pass & Play'
+        : (lvl === 1 ? 'Easy AI' : (lvl === 3 ? 'Hard AI' : 'Medium AI'));
+      if (lvl > 0 && turn === -1 && winner === 0) {
+        selectedSq = -1;
+        hintFrom = -1;
+        hintTo = -1;
+        aiTimer = 0.45;
+        setVar('status_msg', 'Mode: ' + label + ' — Ebony (AI) taking over...');
+      } else if (lvl === 0 && turn === -1 && winner === 0) {
+        aiTimer = 0;
+        setVar('status_msg', 'Mode: 2-Player Pass & Play — Ebony (P2) to move!');
+      } else {
+        setVar('status_msg', 'Opponent mode set to ' + label + '.');
+      }
+      syncView();
+    }
+
+    function onClearSel() {
+      if ((turn === 1 || isTwoPlayer()) && winner === 0) {
+        selectedSq = -1;
+        hintFrom = -1;
+        hintTo = -1;
+        syncView();
+      }
+    }
+
+    function onUndo() {
+      if ((turn !== 1 && !isTwoPlayer()) || winner !== 0) return false;
+      let snap = undoSnapshot();
+      if (!snap) return false;
+      for (let i = 0; i < 64; i++) board[i] = snap.board[i] || 0;
+      syncKingSqs(board);
+      noProgressPlies = typeof snap.noProgress === 'number' ? snap.noProgress : 0;
+      enPassantSq = typeof snap.enPassantSq === 'number' ? snap.enPassantSq : -1;
+      if (snap.castling) {
+        castling = {
+          wK: !!snap.castling.wK,
+          wQ: !!snap.castling.wQ,
+          bK: !!snap.castling.bK,
+          bQ: !!snap.castling.bQ
+        };
+      }
+      if (isTwoPlayer() && (snap.turn === 1 || snap.turn === -1)) {
+        turn = snap.turn;
+      } else {
+        turn = 1;
+      }
+      selectedSq = -1;
+      hintFrom = -1;
+      hintTo = -1;
+      playTone('349.23,293.66');
+      setVar('status_msg', 'Move undone — ' + (turn === 1 ? 'Ivory' : 'Ebony') + ' to move.');
+      syncView();
+      return true;
+    }
+
+    function commitMove(mover, mv) {
+      let movedPieceType = Math.abs(board[mv.from]);
+      let isCapture = mv.cap >= 0;
+      let rec = applyMoveOnBoard(board, mover, mv, castling);
+      enPassantSq = rec.nextEp;
+
+      if (movedPieceType === 1 || isCapture) noProgressPlies = 0;
+      else noProgressPlies++;
+
+      if (mv.promo) playTone('523.25,659.25,783.99,1046.5');
+      else playTone(isCapture ? '659.25,880' : '523.25');
+      return { movedPieceType: movedPieceType, isCapture: isCapture };
+    }
+
+    function executePlayerMove(chosen) {
+      let mover = turn;
+      let moverName = mover === 1 ? 'Ivory' : 'Ebony';
+      saveSnapshot({
+        board: board.slice(),
+        noProgress: noProgressPlies,
+        enPassantSq: enPassantSq,
+        castling: { wK: castling.wK, wQ: castling.wQ, bK: castling.bK, bQ: castling.bQ },
+        turn: mover
+      });
+      selectedSq = -1;
+      hintFrom = -1;
+      hintTo = -1;
+
+      let info = commitMove(mover, chosen);
+      let nextP = -mover;
+      if (checkEndCondition(nextP)) {
+        syncView();
+        return;
+      }
+
+      turn = nextP;
+      let twoP = isTwoPlayer();
+      let chkTag = isInCheck(board, nextP) ? ' — CHECK!' : '';
+      let actionDesc = moverName + ' ' + sqLabel(chosen.from) + ' -> ' + sqLabel(chosen.to)
+        + (chosen.promo ? ' (Promoted to Queen)' : (info.isCapture ? ' (Capture)' : ''));
+
+      if (turn === -1 && !twoP) {
+        aiTimer = 0.45;
+        setVar('status_msg', actionDesc + chkTag + ' — Ebony (AI) thinking...');
+      } else {
+        aiTimer = 0;
+        let nextName = turn === 1 ? 'Ivory' : 'Ebony';
+        setVar('status_msg', actionDesc + chkTag + ' — ' + nextName + ' to move.');
+      }
+      syncView();
+    }
+
+    function onSquareClick(sqRaw) {
+      if ((turn !== 1 && !isTwoPlayer()) || winner !== 0) return;
+      let sq = parseInt(sqRaw, 10);
+      if (isNaN(sq) || sq < 0 || sq > 63) return;
+      let mover = turn;
+      let legal = getLegalMoves(mover, -1);
+
+      if (selectedSq >= 0) {
+        for (let i = 0; i < legal.length; i++) {
+          if (legal[i].from === selectedSq && legal[i].to === sq) {
+            executePlayerMove(legal[i]);
+            return;
+          }
+        }
+      }
+
+      let canSelect = false;
+      for (let i = 0; i < legal.length; i++) {
+        if (legal[i].from === sq) { canSelect = true; break; }
+      }
+      if (canSelect) {
+        selectedSq = (selectedSq === sq) ? -1 : sq;
+        hintFrom = -1;
+        hintTo = -1;
+        playTone('440');
+        setVar('status_msg', selectedSq >= 0
+          ? 'Selected ' + sqLabel(selectedSq) + ' — click a cyan target square.'
+          : 'Selection cleared.');
+        syncView();
+      } else if (ownerOf(board[sq]) === mover) {
+        setVar('status_msg', sqLabel(sq) + ' has no legal moves — select a green-highlighted piece.');
+        playTone('220,196');
+        syncView();
+      }
+    }
+
+    function onHint() {
+      if ((turn !== 1 && !isTwoPlayer()) || winner !== 0) return;
+      let best = chooseBestMove(turn, true);
+      if (!best) return;
+      selectedSq = best.from;
+      hintFrom = best.from;
+      hintTo = best.to;
+      setVar('status_msg', 'Hint: Move ' + sqLabel(best.from) + ' -> ' + sqLabel(best.to) + (best.cap >= 0 ? ' (captures ' + sqLabel(best.cap) + ')' : ''));
+      playTone('587.33,783.99');
+      syncView();
+    }
+
+    function onAiStep() {
+      if (turn !== -1 || winner !== 0 || isTwoPlayer()) return false;
+      let best = chooseBestMove(-1, false);
+      if (!best) {
+        checkEndCondition(-1);
+        syncView();
+        return true;
+      }
+      commitMove(-1, best);
+      if (checkEndCondition(1)) {
+        syncView();
+        return true;
+      }
+      turn = 1;
+      let chkTag = isInCheck(board, 1) ? ' — CHECK!' : '';
+      let moveDesc = 'Ebony ' + sqLabel(best.from) + ' -> ' + sqLabel(best.to)
+        + (best.promo ? ' (Promoted to Queen)' : (best.cap >= 0 ? ' (Capture)' : ''));
+      setVar('status_msg', moveDesc + chkTag + ' — Your turn!');
+      syncView();
+      return true;
+    }
+
+    function onTick(dt) {
+      if (turn === -1 && winner === 0 && !isTwoPlayer()) {
+        aiTimer -= dt;
+        if (aiTimer <= 0) {
+          onAiStep();
+          if (turn === -1 && winner === 0) aiTimer = 0.45;
+        }
+      }
+    }
+
+    function setTestBoard(gridArr, opts) {
+      for (let i = 0; i < 64; i++) board[i] = gridArr[i] || 0;
+      syncKingSqs(board);
+      let o = opts || {};
+      turn = o.turn === -1 ? -1 : 1;
+      enPassantSq = typeof o.enPassantSq === 'number' ? o.enPassantSq : -1;
+      noProgressPlies = typeof o.noProgress === 'number' ? o.noProgress : 0;
+      castling = {
+        wK: o.castling && typeof o.castling.wK === 'boolean' ? o.castling.wK : true,
+        wQ: o.castling && typeof o.castling.wQ === 'boolean' ? o.castling.wQ : true,
+        bK: o.castling && typeof o.castling.bK === 'boolean' ? o.castling.bK : true,
+        bQ: o.castling && typeof o.castling.bQ === 'boolean' ? o.castling.bQ : true
+      };
+      selectedSq = -1;
+      hintFrom = -1;
+      hintTo = -1;
+      winner = 0;
+      aiTimer = 0.45;
+      clearSnapshots();
+      setVar('win_headline', '');
+      setVar('win_subtext', '');
+      syncView();
+      return true;
+    }
+  ")
+)

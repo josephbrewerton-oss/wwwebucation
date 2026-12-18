@@ -168,7 +168,7 @@
     (:key :code "KeyN" :action "call" :fn "onNewGame")
     (:key :code "Escape" :action "call" :fn "onClearSel"))
 
-  (:script :id "backgammon-rules" :max-steps 80000 "
+  (:script :id "backgammon-rules" :max-steps 50000 "
     // 1. CONSTANTS & GAME STATE
     // Explicit per-player geometry so mirrored index math never collides:
     // Ivory (+1, Player): moves -1 (24 -> 1 -> Bear Off 0), Home 1..6, Bar 25, enters opponent home 24..19 (25 - die)
@@ -1007,56 +1007,57 @@
       }
     }
 
-    // 4. VIEW SYNC
+    // 4. VIEW SYNC (Batched via native setVarsBatch for minimal VM steps & single binding flush)
     function syncView(preLegal) {
-      setVar('turn', turn);
-      setVar('phase', phase);
-      setVar('opening_roll', isOpening ? 1 : 0);
-      setVar('d1', yourD1);
-      setVar('d2', yourD2);
-      setVar('d2_show', yourD2Show ? 1 : 0);
-      setVar('ad1', aiD1);
-      setVar('ad2', aiD2);
-      setVar('ad2_show', aiD2Show ? 1 : 0);
-      setVar('moves_left', dice.length);
-      setVar('is_doubles', (turn === 1 ? yourIsDoubles : aiIsDoubles) ? 1 : 0);
-      setVar('w_pips', calcPips(1));
-      setVar('b_pips', calcPips(-1));
-      setVar('w_off', wOff);
-      setVar('b_off', bOff);
+      let batch = {};
+      batch.turn = turn;
+      batch.phase = phase;
+      batch.opening_roll = isOpening ? 1 : 0;
+      batch.d1 = yourD1;
+      batch.d2 = yourD2;
+      batch.d2_show = yourD2Show ? 1 : 0;
+      batch.ad1 = aiD1;
+      batch.ad2 = aiD2;
+      batch.ad2_show = aiD2Show ? 1 : 0;
+      batch.moves_left = dice.length;
+      batch.is_doubles = (turn === 1 ? yourIsDoubles : aiIsDoubles) ? 1 : 0;
+      batch.w_pips = calcPips(1);
+      batch.b_pips = calcPips(-1);
+      batch.w_off = wOff;
+      batch.b_off = bOff;
       let twoP = isTwoPlayer();
-      setVar('can_undo', (phase === 1 && (turn === 1 || twoP) && getUndoDepth() > 0) ? 1 : 0);
+      batch.can_undo = (phase === 1 && (turn === 1 || twoP) && getUndoDepth() > 0) ? 1 : 0;
 
       if (isOpening) {
-        setVar('d1_used', yourHasRolled ? 0 : 1);
-        setVar('d2_used', 1);
+        batch.d1_used = yourHasRolled ? 0 : 1;
+        batch.d2_used = 1;
       } else if (turn === 1 && phase === 1) {
         if (yourIsDoubles) {
-          setVar('d1_used', dice.length === 0 ? 1 : 0);
-          setVar('d2_used', dice.length <= 2 ? 1 : 0);
+          batch.d1_used = dice.length === 0 ? 1 : 0;
+          batch.d2_used = dice.length <= 2 ? 1 : 0;
         } else {
-          setVar('d1_used', dice.indexOf(yourD1) !== -1 ? 0 : 1);
-          setVar('d2_used', dice.indexOf(yourD2) !== -1 ? 0 : 1);
+          batch.d1_used = dice.indexOf(yourD1) !== -1 ? 0 : 1;
+          batch.d2_used = dice.indexOf(yourD2) !== -1 ? 0 : 1;
         }
       } else {
-        setVar('d1_used', 1);
-        setVar('d2_used', 1);
+        batch.d1_used = 1;
+        batch.d2_used = 1;
       }
 
       if (isOpening) {
-        setVar('ad1_used', aiHasRolled ? 0 : 1);
-        setVar('ad2_used', 1);
+        batch.ad1_used = aiHasRolled ? 0 : 1;
+        batch.ad2_used = 1;
       } else if (turn === -1 && (phase === 2 || phase === 1) && aiRolled) {
         if (aiIsDoubles) {
-          setVar('ad1_used', dice.length === 0 ? 1 : 0);
-          setVar('ad2_used', dice.length <= 2 ? 1 : 0);
+          batch.ad1_used = dice.length === 0 ? 1 : 0;
+          batch.ad2_used = dice.length <= 2 ? 1 : 0;
         } else {
-          setVar('ad1_used', dice.indexOf(aiD1) !== -1 ? 0 : 1);
-          setVar('ad2_used', dice.indexOf(aiD2) !== -1 ? 0 : 1);
+          batch.ad1_used = dice.indexOf(aiD1) !== -1 ? 0 : 1;
+          batch.ad2_used = dice.indexOf(aiD2) !== -1 ? 0 : 1;
         }
       } else {
-        setVar('ad1_used', 1);
-        setVar('ad2_used', 1);
+        batch.ad1_used = 1;
+        batch.ad2_used = 1;
       }
 
       let yourTrayTitle = twoP ? 'IVORY (P1)' : 'YOUR THROW';
@@ -1064,105 +1065,105 @@
 
       if (phase === 3) {
         let winBadge = lastWinPoints === 3 ? 'BACKGAMMON!' : (lastWinPoints === 2 ? 'GAMMON!' : 'WINS!');
-        setVar('turn_txt', wOff === 15 ? ('IVORY ' + winBadge) : ('EBONY ' + winBadge));
-        setVar('doubles_txt', yourTrayTitle);
-        setVar('moves_txt', wOff === 15 ? ('+' + (lastWinPoints || 1) + ' PT' + (lastWinPoints > 1 ? 'S' : '')) : 'GAME OVER');
-        setVar('ai_dice_txt', theirTrayTitle);
-        setVar('ai_moves_txt', bOff === 15 ? ('+' + (lastWinPoints || 1) + ' PT' + (lastWinPoints > 1 ? 'S' : '')) : 'FINAL');
+        batch.turn_txt = wOff === 15 ? ('IVORY ' + winBadge) : ('EBONY ' + winBadge);
+        batch.doubles_txt = yourTrayTitle;
+        batch.moves_txt = wOff === 15 ? ('+' + (lastWinPoints || 1) + ' PT' + (lastWinPoints > 1 ? 'S' : '')) : 'GAME OVER';
+        batch.ai_dice_txt = theirTrayTitle;
+        batch.ai_moves_txt = bOff === 15 ? ('+' + (lastWinPoints || 1) + ' PT' + (lastWinPoints > 1 ? 'S' : '')) : 'FINAL';
       } else if (isOpening) {
-        setVar('turn_txt', 'OPENING ROLL');
-        setVar('doubles_txt', yourTrayTitle);
-        setVar('moves_txt', yourHasRolled ? ('TIED ' + yourD1 + ' — RE-ROLL') : 'TAP TO ROLL');
-        setVar('ai_dice_txt', theirTrayTitle);
-        setVar('ai_moves_txt', aiHasRolled ? ('ROLLED ' + aiD1) : 'OPENING DIE');
+        batch.turn_txt = 'OPENING ROLL';
+        batch.doubles_txt = yourTrayTitle;
+        batch.moves_txt = yourHasRolled ? ('TIED ' + yourD1 + ' — RE-ROLL') : 'TAP TO ROLL';
+        batch.ai_dice_txt = theirTrayTitle;
+        batch.ai_moves_txt = aiHasRolled ? ('ROLLED ' + aiD1) : 'OPENING DIE';
       } else if (turn === 1) {
-        setVar('turn_txt', twoP ? 'IVORY TURN' : 'YOUR TURN');
-        setVar('doubles_txt', (yourIsDoubles && phase === 1) ? ('DOUBLES x' + dice.length) : yourTrayTitle);
-        setVar('moves_txt', phase === 0
+        batch.turn_txt = twoP ? 'IVORY TURN' : 'YOUR TURN';
+        batch.doubles_txt = (yourIsDoubles && phase === 1) ? ('DOUBLES x' + dice.length) : yourTrayTitle;
+        batch.moves_txt = phase === 0
           ? 'TAP TO ROLL'
-          : (dice.length + (dice.length === 1 ? ' MOVE LEFT' : ' MOVES LEFT')));
-        setVar('ai_dice_txt', theirTrayTitle);
-        setVar('ai_moves_txt', aiHasRolled
+          : (dice.length + (dice.length === 1 ? ' MOVE LEFT' : ' MOVES LEFT'));
+        batch.ai_dice_txt = theirTrayTitle;
+        batch.ai_moves_txt = aiHasRolled
           ? (aiD2Show ? ('LAST: ' + aiD1 + ' & ' + aiD2) : ('OPENED: ' + aiD1))
-          : 'WAITING');
+          : 'WAITING';
       } else {
-        setVar('turn_txt', 'EBONY TURN');
-        setVar('doubles_txt', yourTrayTitle);
-        setVar('moves_txt', yourHasRolled
+        batch.turn_txt = 'EBONY TURN';
+        batch.doubles_txt = yourTrayTitle;
+        batch.moves_txt = yourHasRolled
           ? (yourD2Show ? ('LAST: ' + yourD1 + ' & ' + yourD2) : ('OPENED: ' + yourD1))
-          : 'WAITING');
-        setVar('ai_dice_txt', (aiIsDoubles && aiRolled && phase !== 0) ? ('DOUBLES x' + dice.length) : theirTrayTitle);
-        setVar('ai_moves_txt', phase === 0
+          : 'WAITING';
+        batch.ai_dice_txt = (aiIsDoubles && aiRolled && phase !== 0) ? ('DOUBLES x' + dice.length) : theirTrayTitle;
+        batch.ai_moves_txt = phase === 0
           ? 'TAP TO ROLL'
-          : (aiRolled ? (dice.length + (dice.length === 1 ? ' MOVE LEFT' : ' MOVES LEFT')) : 'ROLLING...'));
+          : (aiRolled ? (dice.length + (dice.length === 1 ? ' MOVE LEFT' : ' MOVES LEFT')) : 'ROLLING...');
       }
 
       let wi = 0;
-      for (let p = 1; p <= 24; p++) {
-        let cnt = board[p];
-        if (cnt <= 0) continue;
+      let bi = 15;
+      let occPts = gridCollectSide(board, 0);
+      for (let oi = 0; oi < occPts.length; oi++) {
+        let p = occPts[oi];
+        if (p < 1 || p > 24) continue;
+        let v = board[p];
         let isTop = p >= 13;
-        let step = cnt <= 5 ? 29 : (126 / (cnt - 1));
-        for (let k = 0; k < cnt && wi < 15; k++) {
-          let cy = isTop ? (86 + k * step) : (406 - k * step);
-          setVar('c' + wi + '_x', PT_X[p]);
-          setVar('c' + wi + '_y', Math.round(cy));
-          setVar('c' + wi + '_sy', 1.0);
-          wi++;
+        if (v > 0) {
+          let step = v <= 5 ? 29 : (126 / (v - 1));
+          for (let k = 0; k < v && wi < 15; k++) {
+            let cy = isTop ? (86 + k * step) : (406 - k * step);
+            batch['c' + wi + '_x'] = PT_X[p];
+            batch['c' + wi + '_y'] = Math.round(cy);
+            batch['c' + wi + '_sy'] = 1.0;
+            wi++;
+          }
+        } else if (v < 0) {
+          let cnt = -v;
+          let step = cnt <= 5 ? 29 : (126 / (cnt - 1));
+          for (let k = 0; k < cnt && bi < 30; k++) {
+            let cy = isTop ? (86 + k * step) : (406 - k * step);
+            batch['c' + bi + '_x'] = PT_X[p];
+            batch['c' + bi + '_y'] = Math.round(cy);
+            batch['c' + bi + '_sy'] = 1.0;
+            bi++;
+          }
         }
       }
       let wBarStep = wBar <= 5 ? 24 : (116 / (wBar - 1));
       for (let k = 0; k < wBar && wi < 15; k++) {
-        setVar('c' + wi + '_x', 355);
-        setVar('c' + wi + '_y', Math.round(92 + k * wBarStep));
-        setVar('c' + wi + '_sy', 1.0);
+        batch['c' + wi + '_x'] = 355;
+        batch['c' + wi + '_y'] = Math.round(92 + k * wBarStep);
+        batch['c' + wi + '_sy'] = 1.0;
         wi++;
       }
       for (let k = 0; k < wOff && wi < 15; k++) {
-        setVar('c' + wi + '_x', 740);
-        setVar('c' + wi + '_y', Math.round(419 - k * 4.2));
-        setVar('c' + wi + '_sy', 0.30);
+        batch['c' + wi + '_x'] = 740;
+        batch['c' + wi + '_y'] = Math.round(419 - k * 4.2);
+        batch['c' + wi + '_sy'] = 0.30;
         wi++;
-      }
-
-      let bi = 15;
-      for (let p = 1; p <= 24; p++) {
-        let cnt = -board[p];
-        if (cnt <= 0) continue;
-        let isTop = p >= 13;
-        let step = cnt <= 5 ? 29 : (126 / (cnt - 1));
-        for (let k = 0; k < cnt && bi < 30; k++) {
-          let cy = isTop ? (86 + k * step) : (406 - k * step);
-          setVar('c' + bi + '_x', PT_X[p]);
-          setVar('c' + bi + '_y', Math.round(cy));
-          setVar('c' + bi + '_sy', 1.0);
-          bi++;
-        }
       }
       let bBarStep = bBar <= 5 ? 24 : (116 / (bBar - 1));
       for (let k = 0; k < bBar && bi < 30; k++) {
-        setVar('c' + bi + '_x', 355);
-        setVar('c' + bi + '_y', Math.round(402 - k * bBarStep));
-        setVar('c' + bi + '_sy', 1.0);
+        batch['c' + bi + '_x'] = 355;
+        batch['c' + bi + '_y'] = Math.round(402 - k * bBarStep);
+        batch['c' + bi + '_sy'] = 1.0;
         bi++;
       }
       for (let k = 0; k < bOff && bi < 30; k++) {
-        setVar('c' + bi + '_x', 740);
-        setVar('c' + bi + '_y', Math.round(75 + k * 4.2));
-        setVar('c' + bi + '_sy', 0.30);
+        batch['c' + bi + '_x'] = 740;
+        batch['c' + bi + '_y'] = Math.round(75 + k * 4.2);
+        batch['c' + bi + '_sy'] = 0.30;
         bi++;
       }
 
       function setHlFor(player, pt, val) {
         if (player === -1 && pt === 0) {
-          setVar('hl_bbar', val);
+          batch.hl_bbar = val;
         } else if (pt >= 0 && pt <= 26) {
-          setVar('hl_' + pt, val);
+          batch['hl_' + pt] = val;
         }
       }
 
-      for (let p = 0; p <= 26; p++) setVar('hl_' + p, 0);
-      setVar('hl_bbar', 0);
+      for (let p = 0; p <= 26; p++) batch['hl_' + p] = 0;
+      batch.hl_bbar = 0;
       if (phase === 1 && (turn === 1 || twoP)) {
         let legal = preLegal ? preLegal : getAllLegalMoves(turn);
         for (let i = 0; i < legal.length; i++) {
@@ -1178,6 +1179,7 @@
           }
         }
       }
+      setVarsBatch(batch);
     }
 
     // 5. GESTURE HANDLERS, AI STEP & TEST HELPERS
