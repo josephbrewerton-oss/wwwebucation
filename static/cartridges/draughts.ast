@@ -119,7 +119,10 @@
     let B_MAN_SCORE = [];
     let W_KING_SCORE = [];
     let B_KING_SCORE = [];
-    let MAX_SEARCH_NODES = 8;
+    let DRAUGHTS_ZERO_W = [0, 0, 0];
+    let DRAUGHTS_KING_W = [0, 0, 1];
+    let DRAUGHTS_PST = [null, W_MAN_SCORE, W_KING_SCORE];
+    let MAX_SEARCH_NODES = 44;
     let board = [];
     let turn = 1;
     let lockedFrom = -1;
@@ -130,7 +133,7 @@
     let noProgressPlies = 0;
     let aiTimer = 0;
     let searchNodes = 0;
-    let activeMaxNodes = 8;
+    let activeMaxNodes = 28;
 
     function getAiLevel() {
       let v = getVar('ai_level');
@@ -174,6 +177,7 @@
         }
         ADJ.push(list);
       }
+      DRAUGHTS_PST = [null, W_MAN_SCORE, W_KING_SCORE];
     }
 
     function sqLabel(sq) {
@@ -235,11 +239,11 @@
       let allJumps = [];
       let allSteps = [];
       let reqDr = player === 1 ? -1 : 1;
-      for (let k = 0; k < 32; k++) {
-        let sq = DARK_SQ[k];
+      let promoRow = player === 1 ? 0 : 7;
+      let sideSqs = gridCollectSide(b, player);
+      for (let k = 0; k < sideSqs.length; k++) {
+        let sq = sideSqs[k];
         let v = b[sq];
-        if (v === 0) continue;
-        if (player === 1 ? (v < 0) : (v > 0)) continue;
         let isK = (v === 2 || v === -2);
         let adj = ADJ[sq];
         for (let i = 0; i < adj.length; i++) {
@@ -248,10 +252,18 @@
           let mv = b[e.mid];
           if (mv === 0) {
             if (allJumps.length === 0) {
-              allSteps.push({ from: sq, to: e.mid, cap: -1 });
+              if (!isK && SQ_ROW[e.mid] === promoRow) {
+                allSteps.push({ from: sq, to: e.mid, cap: -1, promo: 2 });
+              } else {
+                allSteps.push({ from: sq, to: e.mid, cap: -1 });
+              }
             }
           } else if (e.land >= 0 && b[e.land] === 0 && ((player === 1 && mv < 0) || (player === -1 && mv > 0))) {
-            allJumps.push({ from: sq, to: e.land, cap: e.mid });
+            if (!isK && SQ_ROW[e.land] === promoRow) {
+              allJumps.push({ from: sq, to: e.land, cap: e.mid, promo: 2 });
+            } else {
+              allJumps.push({ from: sq, to: e.land, cap: e.mid });
+            }
           }
         }
       }
@@ -314,16 +326,8 @@
     }
 
     function countPiecesAndKings() {
-      let wCount = 0;
-      let bCount = 0;
-      let wK = 0;
-      let bK = 0;
-      for (let k = 0; k < 32; k++) {
-        let v = board[DARK_SQ[k]];
-        if (v > 0) { wCount++; if (v === 2) wK++; }
-        else if (v < 0) { bCount++; if (v === -2) bK++; }
-      }
-      return { wCount: wCount, bCount: bCount, wK: wK, bK: bK };
+      let s = gridCountSigned(board, DRAUGHTS_KING_W);
+      return { wCount: s.posCount, bCount: s.negCount, wK: s.posWeight, bK: s.negWeight };
     }
 
     function checkEndCondition(nextPlayer) {
@@ -364,13 +368,7 @@
     }
 
     function evaluateBoardWhite(b) {
-      let score = 0;
-      for (let k = 0; k < 32; k++) {
-        let sq = DARK_SQ[k];
-        let v = b[sq];
-        if (v !== 0) score += pieceScore(v, sq);
-      }
-      return score;
+      return gridEvalSigned(b, 8, 8, DRAUGHTS_ZERO_W, DRAUGHTS_PST);
     }
 
     function minimax(b, depth, alpha, beta, sideToMove, lockedSq, rootPlayer, curScore) {
@@ -384,6 +382,11 @@
       }
 
       let isMax = (sideToMove === rootPlayer);
+      if (depth === 1 && lockedSq < 0 && moves[0].cap < 0) {
+        let ev = gridEvalMoves(b, 8, 8, moves, DRAUGHTS_ZERO_W, DRAUGHTS_PST, rootPlayer);
+        return isMax ? ev.maxScore : ev.minScore;
+      }
+
       let bestVal = isMax ? -99999 : 99999;
 
       for (let i = 0; i < moves.length; i++) {
@@ -406,6 +409,7 @@
           if (bestVal < beta) beta = bestVal;
         }
         if (beta <= alpha) break;
+        if (searchNodes >= activeMaxNodes) break;
       }
       return bestVal;
     }
@@ -422,16 +426,12 @@
 
       // Easy (lvl 1): 1-ply immediate look + controlled inaccuracy so learners can win & practice forks
       if (lvl === 1) {
+        let ev = gridEvalMoves(board, 8, 8, legal, DRAUGHTS_ZERO_W, DRAUGHTS_PST, player);
         let bestEasy = legal[0];
         let bestEasyScore = -999999;
         for (let i = 0; i < legal.length; i++) {
           let move = legal[i];
-          let rec = simulateStepOn(board, player, move);
-          let sc = (baseScore + rec.delta) * player;
-          if (rec.promoted) sc += 10;
-          if (rec.continued) sc += 25;
-          undoStepOn(board, move, rec);
-          sc += Math.random() * 26;
+          let sc = ev.scores[i] + (move.promo ? 10 : 0) + (move.cap >= 0 ? 20 : 0) + Math.random() * 26;
           if (sc > bestEasyScore) {
             bestEasyScore = sc;
             bestEasy = move;
@@ -440,30 +440,22 @@
         return bestEasy;
       }
 
-      // Hard (lvl 3): move-ordered deeper alpha-beta + extra tactical king-safety/back-row heuristics
+      // Hard (lvl 3): native move ordering + deeper alpha-beta search powered by ASTMathsEngine
       let ordered = legal;
       if (lvl === 3 && legal.length > 2) {
-        ordered = legal.slice();
-        for (let i = 1; i < ordered.length; i++) {
-          let cur = ordered[i];
-          let curPrio = (cur.cap >= 0 ? 100 : 0) + (3.5 - Math.abs(SQ_COL[cur.to] - 3.5)) * 2;
-          let j = i - 1;
-          while (j >= 0) {
-            let prev = ordered[j];
-            let prevPrio = (prev.cap >= 0 ? 100 : 0) + (3.5 - Math.abs(SQ_COL[prev.to] - 3.5)) * 2;
-            if (prevPrio >= curPrio) break;
-            ordered[j + 1] = prev;
-            j--;
-          }
-          ordered[j + 1] = cur;
+        let ordScores = [];
+        for (let i = 0; i < legal.length; i++) {
+          let cur = legal[i];
+          ordScores.push((cur.cap >= 0 ? 100 : 0) + (cur.promo ? 50 : 0) + (3.5 - Math.abs(SQ_COL[cur.to] - 3.5)) * 2);
         }
+        ordered = gridSortByScoreDesc(legal, ordScores);
       }
 
       searchNodes = 0;
-      activeMaxNodes = lvl === 3 ? 8 : 6;
+      activeMaxNodes = lvl === 3 ? 28 : 20;
       let searchDepth = lvl === 3
-        ? (ordered.length <= 4 ? 3 : 2)
-        : (ordered.length <= 3 ? 3 : 2);
+        ? (ordered.length <= 5 ? 4 : 3)
+        : (ordered.length <= 4 ? 3 : 2);
       let best = ordered[0];
       let bestScore = -999999;
       let alpha = -999999;
@@ -480,7 +472,6 @@
           score = minimax(board, searchDepth - 1, alpha, beta, -player, -1, player, nextScore);
         }
         if (lvl === 3) {
-          // Reward preserving back-row guard & avoiding hanging pieces when quiet
           let fromRow = SQ_ROW[move.from];
           if ((player === -1 && fromRow === 0) || (player === 1 && fromRow === 7)) score -= 4;
           if (rec.promoted) score += 14;
@@ -496,6 +487,7 @@
           best = move;
         }
         if (bestScore > alpha) alpha = bestScore;
+        if (searchNodes >= activeMaxNodes) break;
       }
 
       return best;
@@ -506,57 +498,59 @@
       let fullMoves = Math.floor(noProgressPlies / 2);
       let twoP = isTwoPlayer();
       let humanCanAct = (winner === 0 && (turn === 1 || twoP));
-      setVar('turn', turn);
-      setVar('locked_from', lockedFrom);
-      setVar('w_rem', stats.wCount);
-      setVar('b_rem', stats.bCount);
-      setVar('w_kings', stats.wK);
-      setVar('b_kings', stats.bK);
-      setVar('no_progress', noProgressPlies);
-      setVar('draw_clock_txt', fullMoves + ' / 40 moves');
-      setVar('winner', winner);
-      setVar('turn_txt',
+
+      let batch = {};
+      batch.turn = turn;
+      batch.locked_from = lockedFrom;
+      batch.w_rem = stats.wCount;
+      batch.b_rem = stats.bCount;
+      batch.w_kings = stats.wK;
+      batch.b_kings = stats.bK;
+      batch.no_progress = noProgressPlies;
+      batch.draw_clock_txt = fullMoves + ' / 40 moves';
+      batch.winner = winner;
+      batch.turn_txt =
         winner === 1 ? 'IVORY WINS'
         : (winner === -1 ? 'EBONY WINS'
         : (winner === 2 ? 'DRAW GAME'
-        : (turn === 1 ? (twoP ? 'IVORY TURN' : 'YOUR TURN') : 'EBONY TURN'))));
-      setVar('rem_txt', stats.wCount + ' vs ' + stats.bCount);
-      setVar('can_undo', (humanCanAct && lockedFrom < 0 && getUndoDepth() > 0) ? 1 : 0);
+        : (turn === 1 ? (twoP ? 'IVORY TURN' : 'YOUR TURN') : 'EBONY TURN')));
+      batch.rem_txt = stats.wCount + ' vs ' + stats.bCount;
+      batch.can_undo = (humanCanAct && lockedFrom < 0 && getUndoDepth() > 0) ? 1 : 0;
 
       let wi = 0;
       let bi = 12;
-      for (let k = 0; k < 32; k++) {
-        let sq = DARK_SQ[k];
+      let occ = gridCollectSide(board, 0);
+      for (let oi = 0; oi < occ.length; oi++) {
+        let sq = occ[oi];
         let v = board[sq];
-        if (v === 0) continue;
         let cx = 180 + SQ_COL[sq] * 45 + 22.5;
         let cy = 66 + SQ_ROW[sq] * 45 + 22.5;
         if (v > 0 && wi < 12) {
-          setVar('c' + wi + '_x', cx);
-          setVar('c' + wi + '_y', cy);
-          setVar('c' + wi + '_king', v === 2 ? 1 : 0);
+          batch['c' + wi + '_x'] = cx;
+          batch['c' + wi + '_y'] = cy;
+          batch['c' + wi + '_king'] = v === 2 ? 1 : 0;
           wi++;
         } else if (v < 0 && bi < 24) {
-          setVar('c' + bi + '_x', cx);
-          setVar('c' + bi + '_y', cy);
-          setVar('c' + bi + '_king', v === -2 ? 1 : 0);
+          batch['c' + bi + '_x'] = cx;
+          batch['c' + bi + '_y'] = cy;
+          batch['c' + bi + '_king'] = v === -2 ? 1 : 0;
           bi++;
         }
       }
       while (wi < 12) {
-        setVar('c' + wi + '_x', -100);
-        setVar('c' + wi + '_y', -100);
-        setVar('c' + wi + '_king', 0);
+        batch['c' + wi + '_x'] = -100;
+        batch['c' + wi + '_y'] = -100;
+        batch['c' + wi + '_king'] = 0;
         wi++;
       }
       while (bi < 24) {
-        setVar('c' + bi + '_x', -100);
-        setVar('c' + bi + '_y', -100);
-        setVar('c' + bi + '_king', 0);
+        batch['c' + bi + '_x'] = -100;
+        batch['c' + bi + '_y'] = -100;
+        batch['c' + bi + '_king'] = 0;
         bi++;
       }
 
-      for (let k = 0; k < 32; k++) setVar('hl_' + DARK_SQ[k], 0);
+      for (let k = 0; k < 32; k++) batch['hl_' + DARK_SQ[k]] = 0;
       if (humanCanAct) {
         let legal = getLegalMoves(turn, lockedFrom);
         if (autoSelectForced && lockedFrom < 0 && selectedSq < 0 && legal.length > 0 && legal[0].cap >= 0) {
@@ -568,23 +562,24 @@
           if (singleSource) {
             selectedSq = onlyFrom;
             let dstHint = legal.length === 1 ? (' ' + sqLabel(legal[0].to)) : '';
-            setVar('status_msg', 'Mandatory jump! ' + sqLabel(onlyFrom) + ' selected — click cyan square' + dstHint + ' to capture.');
+            batch.status_msg = 'Mandatory jump! ' + sqLabel(onlyFrom) + ' selected — click cyan square' + dstHint + ' to capture.';
           }
         }
         for (let i = 0; i < legal.length; i++) {
-          setVar('hl_' + legal[i].from, 1);
+          batch['hl_' + legal[i].from] = 1;
         }
-        if (hintFrom >= 0) setVar('hl_' + hintFrom, 4);
-        if (hintTo >= 0) setVar('hl_' + hintTo, 4);
+        if (hintFrom >= 0) batch['hl_' + hintFrom] = 4;
+        if (hintTo >= 0) batch['hl_' + hintTo] = 4;
         if (selectedSq >= 0) {
-          setVar('hl_' + selectedSq, 2);
+          batch['hl_' + selectedSq] = 2;
           for (let i = 0; i < legal.length; i++) {
             if (legal[i].from === selectedSq) {
-              setVar('hl_' + legal[i].to, 3);
+              batch['hl_' + legal[i].to] = 3;
             }
           }
         }
       }
+      setVarsBatch(batch);
     }
 
     function initBoard() {

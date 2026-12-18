@@ -1301,9 +1301,12 @@ export class NativeBslInterpreterElement extends HTMLElement {
     this.lastUtteranceText = cleanText;
     this.emitSigningState(true);
 
-    // Optional audio narration via Web Speech API (only if explicitly requested by manual user action,
-    // and both voice narration and master sound are active)
-    if (speakAudio && this.voiceEnabled && isSoundEnabled() && 'speechSynthesis' in window) {
+    // Optional audio narration via Web Speech API (guarded by userActivation to prevent Chrome deprecation warnings)
+    const userActivation = typeof navigator !== 'undefined'
+      ? (navigator as Navigator & { userActivation?: { hasBeenActive?: boolean; isActive?: boolean } }).userActivation
+      : undefined;
+    const canSpeakNow = !userActivation || Boolean(userActivation.hasBeenActive || userActivation.isActive);
+    if (speakAudio && canSpeakNow && this.voiceEnabled && isSoundEnabled() && 'speechSynthesis' in window) {
       try {
         window.speechSynthesis.cancel();
         const utterance = new SpeechSynthesisUtterance(cleanText);
@@ -1631,7 +1634,26 @@ export class NativeBslInterpreterElement extends HTMLElement {
     };
     const loop = () => {
       try {
-        this.updateAvatar(performance.now());
+        const now = performance.now();
+        const hasOpenPip = Boolean(this.pipWindow && !this.pipWindow.closed);
+        const tabHidden = typeof document !== 'undefined' && document.hidden && !hasOpenPip;
+        if (!tabHidden) {
+          const isRestingIdle =
+            this.isIdle &&
+            this.currentAnimProgress >= 1.0 &&
+            this.hasResetIdleHud &&
+            !this.isOrbitingAvatar &&
+            this.orbitYawOffset === 0 &&
+            this.orbitPitchOffset === 0 &&
+            this.orbitYawVel === 0 &&
+            this.orbitPitchVel === 0 &&
+            this.eyeBlinkProgress === 0 &&
+            now < this.nextBlinkTime;
+          // Throttle gentle idle breathing to ~12 FPS (~80ms) on low-power devices; full 60 FPS whenever active
+          if (!isRestingIdle || (now - this.lastFrameTimestamp) >= 80) {
+            this.updateAvatar(now);
+          }
+        }
       } catch (err) {
         console.warn('[BSL Interpreter] Frame update recovered:', err);
       }
@@ -1641,7 +1663,7 @@ export class NativeBslInterpreterElement extends HTMLElement {
   }
 
   private updateAvatar(now: number) {
-    const dt = this.lastFrameTimestamp > 0 ? Math.min(64, Math.max(4, now - this.lastFrameTimestamp)) : 16.6;
+    const dt = this.lastFrameTimestamp > 0 ? Math.min(84, Math.max(4, now - this.lastFrameTimestamp)) : 16.6;
     this.lastFrameTimestamp = now;
 
     const svg = this.queryAvatarElement<SVGSVGElement>('#bsl-avatar-svg');
