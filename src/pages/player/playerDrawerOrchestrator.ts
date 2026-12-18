@@ -68,6 +68,13 @@ export function createPlayerDrawerController(
   let quickBuilderDrawerModulePromise: Promise<typeof import('../../components/player/QuickBuilderDrawer')> | null = null;
   let swfDrawerModulePromise: Promise<typeof import('../../components/player/SwfTranspilerDrawer')> | null = null;
   let swfDistillerStripModulePromise: Promise<typeof import('../../components/player/SwfDistillerStrip')> | null = null;
+  let shareStateModalModulePromise: Promise<typeof import('../../components/player/ShareStateQrModal')> | null = null;
+  const loadShareStateModalModule = () => {
+    if (!shareStateModalModulePromise) {
+      shareStateModalModulePromise = import('../../components/player/ShareStateQrModal');
+    }
+    return shareStateModalModulePromise;
+  };
   let swfNativeDistillerModulePromise: Promise<typeof import('../../utils/swfNativeDistiller')> | null = null;
   let filmStudioDrawerModulePromise: Promise<typeof import('../../components/player/FilmOverlayStudioDrawer')> | null = null;
   let labSheetDrawerModulePromise: Promise<typeof import('../../components/player/LabSheetDrawer')> | null = null;
@@ -892,6 +899,11 @@ export function createPlayerDrawerController(
       dom.embedBtn.style.background = state.activeDrawer === 'embed' ? '#065f46' : '#1e293b';
       dom.embedBtn.style.borderColor = state.activeDrawer === 'embed' ? '#34d399' : '#059669';
     }
+    if (dom.shareStateBtn) {
+      dom.shareStateBtn.style.background = state.activeDrawer === 'share-state' ? '#0369a1' : '#1e293b';
+      dom.shareStateBtn.style.borderColor = state.activeDrawer === 'share-state' ? '#38bdf8' : '#0284c7';
+      dom.shareStateBtn.style.color = state.activeDrawer === 'share-state' ? '#ffffff' : '#7dd3fc';
+    }
     if (dom.diagnosticsBtn) {
       dom.diagnosticsBtn.style.background = state.activeDrawer === 'diagnostics' ? '#14532d' : '#1e293b';
       dom.diagnosticsBtn.style.borderColor = state.activeDrawer === 'diagnostics' ? '#4ade80' : '#16a34a';
@@ -1026,6 +1038,47 @@ export function createPlayerDrawerController(
       if (drawerEl) {
         dom.drawerMount.appendChild(drawerEl);
       }
+    } else if (state.activeDrawer === 'share-state') {
+      const mount = dom.drawerMount;
+      const activeMeta = getPresetMeta(state.activePreset);
+      mount.innerHTML =
+        '<div style="padding:12px 18px; font-size:0.8rem; color:#94a3b8;">Preparing offline lesson state link &amp; QR code…</div>';
+      loadShareStateModalModule()
+        .then(({ renderShareStateQrModal }) => {
+          if (state.pageDisposed || state.activeDrawer !== 'share-state' || !mount.isConnected) return;
+          mount.replaceChildren();
+          const modalEl = renderShareStateQrModal({
+            presetId: state.activePreset,
+            presetLabel: activeMeta.label || state.activePreset,
+            captureSnapshot: async () => {
+              const res = await transport.postToPlayerWithAck<any>(
+                { type: 'EXPORT_LESSON_STATE' },
+                'LESSON_STATE_EXPORTED',
+                4000
+              );
+              return (
+                res?.snapshot || {
+                  presetId: state.activePreset,
+                  vars: {},
+                  scriptState: null,
+                }
+              );
+            },
+            onClose: () => {
+              state.activeDrawer = null;
+              renderActiveDrawer();
+            },
+          });
+          mount.appendChild(modalEl);
+        })
+        .catch((err) => {
+          if (isDynamicImportError(err)) {
+            recoverFromStaleChunk();
+            return;
+          }
+          if (state.pageDisposed || state.activeDrawer !== 'share-state' || !mount.isConnected) return;
+          mount.textContent = 'Could not load lesson state sharing drawer.';
+        });
     } else if (state.activeDrawer === 'film-studio') {
       const mount = dom.drawerMount;
       mount.innerHTML =

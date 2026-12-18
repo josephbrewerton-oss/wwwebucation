@@ -521,14 +521,83 @@ export async function emitSwfStageAndAst(
     let legacySvgChars = 0;
     const MAX_LEGACY_SVG_CHARS = 350000;
 
+    // Canonical SVG Shape Deduplication:
+    // Hash normalized shape geometry + styles (ignoring charId) so identical DefineShape
+    // characters share a single <defs> symbol and <use href="#swf-shape-N" /> reference.
     const cachedShapeDefIds = new Set<number>();
-    const shapeDefsEntries: string[] = [];
+    const canonicalShapeIdMap = new Map<number, number>();
+    const canonicalShapeSvgMap = new Map<number, string>();
+    const shapeSigToCanonicalId = new Map<string, number>();
+    let deduplicatedShapeCount = 0;
+    let estimatedDedupBytesSaved = 0;
+
+    const normalizeShapeSignature = (svgStr: string, shapeId: string): string => {
+      return svgStr
+        .replace(`id="${shapeId}"`, 'id="__CANON__"')
+        .replace(/\s+/g, ' ')
+        .trim();
+    };
+
     for (const sh of shapes) {
       if (sh.id === `swf-shape-${sh.charId}` && !cachedShapeDefIds.has(sh.charId)) {
         cachedShapeDefIds.add(sh.charId);
-        shapeDefsEntries.push(`    ${sh.svg}`);
+        const sig = normalizeShapeSignature(sh.svg, sh.id);
+        const existingCanonical = shapeSigToCanonicalId.get(sig);
+        if (existingCanonical !== undefined) {
+          canonicalShapeIdMap.set(sh.charId, existingCanonical);
+          deduplicatedShapeCount++;
+          estimatedDedupBytesSaved += sh.svg.length;
+        } else {
+          shapeSigToCanonicalId.set(sig, sh.charId);
+          canonicalShapeIdMap.set(sh.charId, sh.charId);
+          canonicalShapeSvgMap.set(sh.charId, sh.svg);
+        }
       }
     }
+
+    const referencedCanonicalShapeIds = new Set<number>();
+    let svgUseInstanceCount = 0;
+
+    const emitShapeUseRef = (charId: number): string => {
+      const canonicalId = canonicalShapeIdMap.get(charId) ?? charId;
+      referencedCanonicalShapeIds.add(canonicalId);
+      svgUseInstanceCount++;
+      return `<use href="#swf-shape-${canonicalId}" />`;
+    };
+
+    const escapeXmlText = (s: string): string =>
+      String(s || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+
+    const renderReadOnlyEditTextSvg = (charId: number, domPrefix: string): string | null => {
+      const et = editTexts.get(charId);
+      if (!et || et.editable || et.isHtml) return null;
+      usedCharIds.add(charId);
+      const count = (charRenderCount.get(charId) || 0) + 1;
+      charRenderCount.set(charId, count);
+      const domId = count > 1 ? `${domPrefix}-swf-dyn-text-${charId}` : `swf-dyn-text-${charId}`;
+      const anchor = et.align === 2 ? 'middle' : et.align === 1 ? 'end' : 'start';
+      const tx = et.align === 2 ? et.x + et.w / 2 : et.align === 1 ? et.x + et.w : et.x;
+      const fontSize = Math.max(10, Math.round(et.fontSize || 16));
+      const ty = et.y + fontSize;
+      const fill = et.color || '#f8fafc';
+      if (et.varName) {
+        const cleanVar = sanitizeAstIdent(et.varName.replace(/^_root\.|^_level0\./i, ''));
+        if (cleanVar) {
+          const trimmed = String(et.text ?? '').trim();
+          const numVal = trimmed !== '' && Number.isFinite(Number(trimmed)) ? Number(trimmed) : et.text || '';
+          ensureVar(cleanVar, numVal);
+          dynamicBindings.push(`    (:target "#${domId}" :attr "textContent" :expr "${cleanVar}")`);
+        }
+      }
+      const out = `<text id="${domId}" x="${formatNum(tx)}" y="${formatNum(ty)}" fill="${escapeXmlText(fill)}" font-size="${fontSize}" text-anchor="${anchor}" font-family="system-ui, sans-serif">${escapeXmlText(et.text || '')}</text>`;
+      legacySvgChars += out.length;
+      return out;
+    };
 
     const renderCharacterSvg = (
       charId: number,
@@ -539,13 +608,15 @@ export async function emitSwfStageAndAst(
       ancestors: Set<number> = new Set()
     ): string => {
       if (depth > 12 || legacySvgChars >= MAX_LEGACY_SVG_CHARS) return '';
+      const dynText = renderReadOnlyEditTextSvg(charId, instanceDomPrefix);
+      if (dynText !== null) return dynText;
       const shape = shapeByCharId.get(charId);
       if (shape) {
         usedCharIds.add(charId);
         const c = (charRenderCount.get(charId) || 0) + 1;
         charRenderCount.set(charId, c);
         const out = cachedShapeDefIds.has(charId)
-          ? `<use href="#swf-shape-${charId}" />`
+          ? emitShapeUseRef(charId)
           : (c > 1
             ? shape.svg.replace(`id="${shape.id}"`, `id="${instanceDomPrefix}-${shape.id}"`)
             : shape.svg);
@@ -918,7 +989,17 @@ export async function emitSwfStageAndAst(
     if (canCollapseStaticGrid) {
       for (const g of detectedGrids) {
         for (const d of g.depths) collapsedGridDepths.add(d);
-        for (const cid of g.charIds) usedCharIds.add(cid);
+        for (const cid of g.charIds) {
+          usedCharIds.add(cid);
+          const canonicalId = canonicalShapeIdMap.get(cid) ?? cid;
+          referencedCanonicalShapeIds.add(canonicalId);
+        }
+        g.symbols = g.symbols.map((sym) => {
+          const m = sym.match(/^#swf-shape-(\d+)$/);
+          if (!m) return sym;
+          const cid = Number(m[1]);
+          return `#swf-shape-${canonicalShapeIdMap.get(cid) ?? cid}`;
+        });
       }
     }
 
@@ -935,6 +1016,16 @@ export async function emitSwfStageAndAst(
               placedSvgElements.push(`<g id="${g.target.slice(1)}" data-swf-lifted-grid="true" />`);
             }
           }
+          continue;
+        }
+        const dynTextStatic = renderReadOnlyEditTextSvg(entry.characterId, `swf-place-${entry.depth}`);
+        if (dynTextStatic !== null) {
+          const tAttr = entry.matrix ? ` transform="${formatMatrixAttr(entry.matrix)}"` : '';
+          placedSvgElements.push(
+            tAttr
+              ? `<g id="swf-place-${entry.depth}" data-character-id="${entry.characterId}"${tAttr}>\n      ${dynTextStatic}\n    </g>`
+              : dynTextStatic
+          );
           continue;
         }
         const targetItem = shapeByCharId.get(entry.characterId) || morphByCharId.get(entry.characterId);
@@ -955,7 +1046,7 @@ export async function emitSwfStageAndAst(
         }
 
         let innerSvg = cachedShapeDefIds.has(entry.characterId)
-          ? `<use href="#swf-shape-${entry.characterId}" />`
+          ? emitShapeUseRef(entry.characterId)
           : targetItem.svg;
         if (!cachedShapeDefIds.has(entry.characterId) && count > 1) {
           innerSvg = innerSvg.replace(`id="${targetItem.id}"`, `id="${targetItem.id}-d${entry.depth}"`);
@@ -1535,7 +1626,7 @@ export async function emitSwfStageAndAst(
       ? [
           ...shapes
             .filter((s) => !usedCharIds.has(s.charId))
-            .map((s) => (cachedShapeDefIds.has(s.charId) ? `<use href="#swf-shape-${s.charId}" />` : s.svg)),
+            .map((s) => (cachedShapeDefIds.has(s.charId) ? emitShapeUseRef(s.charId) : s.svg)),
           ...morphShapes.filter((m) => !usedCharIds.has(m.shapeId)).map((m) => m.svg),
         ]
       : [];
@@ -1557,6 +1648,30 @@ export async function emitSwfStageAndAst(
         <text id="swf-caption" x="${(width - 80) / 2}" y="${height - 120}" text-anchor="middle" fill="#94a3b8" font-size="13">Converted from legacy ${sig} v${version} &bull; ${frameCount} Frames &bull; ${(frameRate).toFixed(0)} FPS</text>
       </g>`;
     }
+
+    // Emit ONLY canonical shapes actually referenced via <use> or lifted grids (pruning unused library defs).
+    const shapeDefsEntries: string[] = [];
+    let prunedUnusedDefs = 0;
+    let prunedBytesSaved = 0;
+    canonicalShapeSvgMap.forEach((svgStr, canonicalId) => {
+      if (referencedCanonicalShapeIds.has(canonicalId)) {
+        shapeDefsEntries.push(`    ${svgStr}`);
+      } else {
+        prunedUnusedDefs++;
+        prunedBytesSaved += svgStr.length;
+      }
+    });
+
+    const svgDedupStats = shapes.length > 0
+      ? {
+          totalShapes: shapes.length,
+          uniqueSymbols: shapeDefsEntries.length,
+          deduplicatedShapes: deduplicatedShapeCount,
+          useInstances: svgUseInstanceCount,
+          prunedUnusedDefs,
+          estimatedBytesSaved: estimatedDedupBytesSaved + prunedBytesSaved,
+        }
+      : undefined;
 
     // Complex VM SWFs hydrate all shapes lazily on demand from (:swf-vm) prog.sh;
     // omit duplicate multi-MB <defs> shape XML from the static SVG shell when zero <use> refs exist.
@@ -1640,6 +1755,7 @@ export async function emitSwfStageAndAst(
       emittedSpriteTimelines,
       detectedGrids,
       trackTargets: scriptTrackTargets,
+      svgDedupStats,
     });
 
     if (intentLiftOut.scriptOwnsActionRules) {
@@ -1698,7 +1814,8 @@ export async function emitSwfStageAndAst(
     });
     for (const vName of intentLiftOut.liftedScriptVars) {
       if (!varMap.has(vName)) {
-        varMap.set(vName, { val: vName === 'swf_frame' ? entryFrame : 0 });
+        const defaultVal = vName === 'swf_frame' ? entryFrame : vName === 'swf_timer_active' ? 1 : 0;
+        varMap.set(vName, { val: defaultVal });
       }
     }
 

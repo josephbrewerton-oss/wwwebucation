@@ -125,6 +125,38 @@ export function renderTeacherBeaconPage(): HTMLElement {
 
         <div id="mis-export-toast" role="status" aria-live="polite" class="stj-status-notice stj-status-notice-success stj-mt-4 stj-hidden"></div>
       </section>
+
+      <!-- 03. Offline Classroom Subject Packs (.astbs) -->
+      <section class="stj-card" aria-labelledby="beacon-packs-heading">
+        <div class="stj-section-header">
+          <div>
+            <h2 id="beacon-packs-heading" class="stj-section-title">03. Offline Classroom Subject Packs (.astbs)</h2>
+            <p class="stj-section-subtitle">
+              Download self-verifying binary capsules with embedded SHA-256 digests for USB sticks, rural classrooms, and air-gapped tablets. Pupils can drag-and-drop any pack straight into the Player Import dropbox.
+            </p>
+          </div>
+          <div class="stj-meta-strip">
+            <span>SHA-256 verified</span>
+            <span class="stj-meta-separator" aria-hidden="true">·</span>
+            <span>Zero network on pupil devices</span>
+          </div>
+        </div>
+
+        <div class="stj-beacon-controls">
+          <label for="beacon-pack-select" class="sr-only">Select curated offline subject pack</label>
+          <select id="beacon-pack-select" class="stj-select stj-beacon-select">
+            <option value="eyfs-ks1-phonics-readers">EYFS/KS1 Decodable Phonics Readers (7-in-1)</option>
+            <option value="ks3-ks4-science-labs">KS3/KS4 Science Laboratories (8-in-1)</option>
+            <option value="maths-strategy-suite">Mathematics &amp; Strategy Suite (6-in-1)</option>
+            <option value="stem-starter-capsule">Complete STEM Classroom Starter (8-in-1)</option>
+          </select>
+          <button type="button" id="btn-download-astbs-pack" class="stj-btn stj-btn-primary">
+            Download Subject Pack (.astbs)
+          </button>
+        </div>
+
+        <div id="pack-export-toast" role="status" aria-live="polite" class="stj-status-notice stj-status-notice-success stj-mt-4 stj-hidden"></div>
+      </section>
     `;
 
     const select = container.querySelector<HTMLSelectElement>('#beacon-cartridge-select');
@@ -169,6 +201,32 @@ export function renderTeacherBeaconPage(): HTMLElement {
     container.querySelector('#btn-teacher-passport')?.addEventListener('click', async () => {
       await exportLearnerPassportJson();
       showMisToast('Exported portable JSON Learning Passport.');
+    });
+
+    const packToast = container.querySelector<HTMLDivElement>('#pack-export-toast');
+    const packSelect = container.querySelector<HTMLSelectElement>('#beacon-pack-select');
+    const packBtn = container.querySelector<HTMLButtonElement>('#btn-download-astbs-pack');
+    packBtn?.addEventListener('click', async () => {
+      const packId = packSelect?.value || 'eyfs-ks1-phonics-readers';
+      packBtn.disabled = true;
+      packBtn.textContent = 'Building Pack...';
+      try {
+        const mod = await import('../utils/exportAstbsPack');
+        const res = await mod.downloadCuratedAstbsPack(packId);
+        const kb = (res.byteLength / 1024).toFixed(1);
+        if (packToast) {
+          packToast.textContent = `Downloaded ${res.filename} (${res.entryCount} cartridges · ${kb} KiB · SHA-256 verified).`;
+          packToast.classList.remove('stj-hidden');
+        }
+      } catch (err: any) {
+        if (packToast) {
+          packToast.textContent = `Pack export failed: ${err?.message || 'Unable to package cartridges.'}`;
+          packToast.classList.remove('stj-hidden');
+        }
+      } finally {
+        packBtn.disabled = false;
+        packBtn.textContent = 'Download Subject Pack (.astbs)';
+      }
     });
   }
 

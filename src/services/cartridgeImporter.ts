@@ -33,7 +33,7 @@ function wrapSafeguardedSaver(saveCartridge: SaveCartridgeCallback): SaveCartrid
   };
 }
 
-export const UNIFIED_CARTRIDGE_ACCEPT = '.astb,.ast,.ast.svg,.svg,.swf,.json,.mp4,.webm';
+export const UNIFIED_CARTRIDGE_ACCEPT = '.astbs,.astb,.ast,.ast.svg,.svg,.swf,.json,.mp4,.webm';
 
 /** Maximum single-file import size (25 MB) to protect low-RAM classroom Chromebooks/tablets */
 export const MAX_IMPORT_FILE_BYTES = 25 * 1024 * 1024;
@@ -41,6 +41,7 @@ export const MAX_IMPORT_FILE_BYTES = 25 * 1024 * 1024;
 export const MAX_VIDEO_FILE_BYTES = 250 * 1024 * 1024;
 
 export type DetectedCartridgeFormat =
+  | 'astbs-pack'
   | 'astb-duo'
   | 'astb'
   | 'ast-duo'
@@ -56,6 +57,8 @@ export interface UnifiedCartridgeImportResult {
   detectedFormat: DetectedCartridgeFormat;
   formatLabel: string;
   summary: string;
+  importedCount?: number;
+  packTitle?: string;
 }
 
 export interface CreateCustomCartridgeInput {
@@ -130,6 +133,16 @@ function isAstbMagic(bytes: Uint8Array): boolean {
     bytes[1] === 0x53 && // 'S'
     bytes[2] === 0x54 && // 'T'
     bytes[3] === 0x42 // 'B'
+  );
+}
+
+function isAstbsPackMagicBytes(bytes: Uint8Array): boolean {
+  return (
+    bytes.length >= 12 &&
+    bytes[0] === 0x41 && // 'A'
+    bytes[1] === 0x53 && // 'S'
+    bytes[2] === 0x54 && // 'T'
+    bytes[3] === 0x50 // 'P'
   );
 }
 
@@ -618,9 +631,65 @@ export async function importCartridgeFilesWithSaver(
   rawSaveCartridge: SaveCartridgeCallback
 ): Promise<UnifiedCartridgeImportResult | null> {
   if (!files || files.length === 0) return null;
-  if (isSignedOnlyPolicyActive()) {
+  const signedOnly = isSignedOnlyPolicyActive();
+
+  // 0. Self-Verifying Offline Subject Pack (.astbs) — verified offline via SHA-256 before touching Vault.
+  // In Signed-Only Institutional Mode, official registry-signed .astbs packs are permitted; unsigned/tampered packs are rejected.
+  const astbsFile = files.find((f) => f.name.toLowerCase().endsWith('.astbs'));
+  if (astbsFile || files.length === 1) {
+    const probeFile = astbsFile || files[0];
+    if (probeFile && (astbsFile || probeFile.size >= 12)) {
+      const headBuf = await probeFile.slice(0, 12).arrayBuffer();
+      const headU8 = new Uint8Array(headBuf);
+      if (astbsFile || isAstbsPackMagicBytes(headU8)) {
+        assertSafeFileSize(probeFile);
+        const [fullBuf, packMod] = await Promise.all([
+          probeFile.arrayBuffer(),
+          import('../utils/astbsPackCodec'),
+        ]);
+        const decoded = await packMod.decodeAndVerifyAstbsSubjectPack(new Uint8Array(fullBuf), {
+          requireOfficialSigned: signedOnly,
+        });
+        const saver = signedOnly ? rawSaveCartridge : wrapSafeguardedSaver(rawSaveCartridge);
+        const savedCartridges: CartridgeDefinition[] = [];
+        for (const item of decoded.entries) {
+          const cart: CartridgeDefinition = {
+            id: item.meta.id,
+            title: item.meta.title,
+            stage: item.meta.stage,
+            category: item.meta.category,
+            type: item.meta.type,
+            desc:
+              item.meta.desc ||
+              `Verified offline subject pack entry from "${decoded.manifest.title}" (SHA-256 verified).`,
+            icon: item.meta.icon || '📦',
+            source: item.officialVerified ? 'builtin' : 'imported',
+            svgMarkup: item.svgMarkup,
+            astSource: item.astSource,
+            astbBase64: item.astbBytes ? uint8ToBase64(item.astbBytes) : undefined,
+            createdAt: Date.now(),
+            updatedAt: Date.now(),
+          };
+          saver(cart);
+          savedCartridges.push(cart);
+        }
+        const kb = (decoded.byteLength / 1024).toFixed(1);
+        const sealNote = decoded.allOfficialSigned ? 'Official SHA-256 signed' : 'Pack SHA-256 verified';
+        return {
+          cartridge: savedCartridges[0],
+          detectedFormat: 'astbs-pack',
+          formatLabel: `Offline Subject Pack (${decoded.verifiedCount} cartridges)`,
+          summary: `Verified & saved ${decoded.verifiedCount} cartridges from "${decoded.manifest.title}" (${kb} KiB · ${sealNote}) into Local Vault.`,
+          importedCount: decoded.verifiedCount,
+          packTitle: decoded.manifest.title,
+        };
+      }
+    }
+  }
+
+  if (signedOnly) {
     throw new Error(
-      'External or unsigned cartridge imports are disabled in Signed-Only Institutional Mode.'
+      'External or unsigned cartridge imports are disabled in Signed-Only Institutional Mode. Official signed .astbs subject packs remain supported.'
     );
   }
   const saveCartridge = wrapSafeguardedSaver(rawSaveCartridge);

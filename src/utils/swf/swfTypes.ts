@@ -172,6 +172,15 @@ export interface SwfIntentDetectedClip {
   frameVar?: string;
 }
 
+export interface SwfSvgDedupStats {
+  totalShapes: number;
+  uniqueSymbols: number;
+  deduplicatedShapes: number;
+  useInstances: number;
+  prunedUnusedDefs: number;
+  estimatedBytesSaved: number;
+}
+
 export interface SwfIntentLiftReport {
   liftMode: SwfIntentLiftMode;
   canDropSwfVm: boolean;
@@ -188,6 +197,8 @@ export interface SwfIntentLiftReport {
     stateButtons?: number;
     liftedScripts?: number;
     liftedScriptHandlers?: number;
+    liftedDynamicTexts?: number;
+    liftedTimers?: number;
   };
   liftedSkills?: string[];
   recommendedSkills?: string[];
@@ -197,6 +208,7 @@ export interface SwfIntentLiftReport {
   vmFallbackReasons: string[];
   detectedGrids?: SwfIntentDetectedGrid[];
   detectedClips?: SwfIntentDetectedClip[];
+  svgDedupStats?: SwfSvgDedupStats;
 }
 
 export interface SwfTranspileOptions {
@@ -324,6 +336,12 @@ export interface SwfKeyBindingSpec {
   varName: string;
 }
 
+export interface SwfTimerRequest {
+  fnName: string;
+  intervalMs: number;
+  statements: Avm1LiftedStatement[];
+}
+
 export interface SwfActionRecord {
   frame: number;
   stops?: boolean;
@@ -335,6 +353,7 @@ export interface SwfActionRecord {
   statements?: Avm1LiftedStatement[];
   enterFrameStatements?: Avm1LiftedStatement[];
   eventHandlers?: { target: string; event: string; statements: Avm1LiftedStatement[] }[];
+  timerRequests?: SwfTimerRequest[];
   usedKeys?: SwfKeyBindingSpec[];
   referencedProps?: Set<string>;
   poolRequests?: { sourceClip: string; poolBase: string }[];

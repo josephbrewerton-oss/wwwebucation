@@ -154,23 +154,23 @@ export function renderUnifiedImportDrawer(props: UnifiedImportDrawerProps): HTML
 
   const headline = document.createElement('div');
   headline.style.cssText = 'font-size:0.95rem; font-weight:800; color:#f8fafc; margin-bottom:6px;';
-  headline.textContent = 'Drop any simulation, interactive video, storybook, or legacy Flash file here';
+  headline.textContent = 'Drop any subject pack, simulation, interactive video, storybook, or Flash file here';
 
   const hint = document.createElement('div');
   hint.style.cssText = 'font-size:0.78rem; color:#cbd5e1; max-width:640px; margin:0 auto 14px; line-height:1.45;';
   hint.textContent =
-    'Automatically detects binary bytecode (.astb), declarative scripts (.ast), vector capsules (.ast.svg / .svg), local videos (.mp4 / .webm -> :type Film), companion pairs (.ast + .svg or .swf + .mp4), legacy Flash (.swf), and .json — 100% offline.';
+    'Automatically verifies signed Subject Packs (.astbs), binary bytecode (.astb), declarative scripts (.ast), vector capsules (.ast.svg / .svg), local videos (.mp4 / .webm), companion pairs (.ast + .svg or .swf + .mp4), legacy Flash (.swf), and .json — 100% offline.';
 
   const pickBtn = document.createElement('button');
   pickBtn.type = 'button';
-  pickBtn.textContent = '📂 Choose File(s) from Device';
+  pickBtn.textContent = 'Choose File(s) from Device';
   pickBtn.style.cssText =
-    'padding:8px 18px; border-radius:8px; background:#0284c7; color:#ffffff; border:1px solid #38bdf8; font-size:0.82rem; font-weight:800; cursor:pointer;';
+    'padding:8px 18px; border-radius:8px; background:#0284c7; color:#ffffff; border:1px solid #38bdf8; font-size:0.82rem; font-weight:700; cursor:pointer;';
 
   const formatsLine = document.createElement('div');
   formatsLine.style.cssText =
     'margin-top:12px; font-size:0.72rem; color:#94a3b8; font-family:ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;';
-  formatsLine.textContent = '.astb  ·  .ast  ·  .ast.svg  ·  .svg  ·  .mp4  ·  .webm  ·  .swf  ·  .json';
+  formatsLine.textContent = '.astbs  ·  .astb  ·  .ast  ·  .ast.svg  ·  .svg  ·  .mp4  ·  .webm  ·  .swf  ·  .json';
 
   dropZone.append(fileInput, headline, hint, pickBtn, formatsLine);
 
@@ -211,10 +211,77 @@ export function renderUnifiedImportDrawer(props: UnifiedImportDrawerProps): HTML
     }
   });
 
+  // Offline .astbs Subject Pack Download Bar (strictly lazy-loaded on click)
+  const packStrip = document.createElement('div');
+  packStrip.style.cssText =
+    'margin-top:14px; padding-top:12px; border-top:1px solid #1e293b; display:flex; flex-direction:column; gap:8px;';
+
+  const packRow = document.createElement('div');
+  packRow.style.cssText = 'display:flex; align-items:center; flex-wrap:wrap; gap:8px;';
+
+  const packLabel = document.createElement('label');
+  packLabel.htmlFor = 'unified-astbs-pack-select';
+  packLabel.style.cssText = 'font-size:0.76rem; font-weight:700; color:#e2e8f0; white-space:nowrap;';
+  packLabel.textContent = 'Export Offline Subject Pack (.astbs):';
+
+  const packSelect = document.createElement('select');
+  packSelect.id = 'unified-astbs-pack-select';
+  packSelect.style.cssText =
+    'padding:6px 10px; border-radius:6px; background:#1e293b; color:#f8fafc; border:1px solid #334155; font-size:0.76rem; min-height:36px; flex:1; min-width:220px;';
+  const packOptions = [
+    { id: 'eyfs-ks1-phonics-readers', label: 'EYFS/KS1 Decodable Phonics Readers (7-in-1)' },
+    { id: 'ks3-ks4-science-labs', label: 'KS3/KS4 Science Laboratories (8-in-1)' },
+    { id: 'maths-strategy-suite', label: 'Mathematics & Strategy Suite (6-in-1)' },
+    { id: 'stem-starter-capsule', label: 'Complete STEM Classroom Starter (8-in-1)' },
+  ];
+  packOptions.forEach((opt) => {
+    const o = document.createElement('option');
+    o.value = opt.id;
+    o.textContent = opt.label;
+    packSelect.appendChild(o);
+  });
+
+  const packBtn = document.createElement('button');
+  packBtn.type = 'button';
+  packBtn.textContent = 'Download Pack';
+  packBtn.style.cssText =
+    'padding:7px 14px; border-radius:6px; background:#059669; color:#ffffff; border:1px solid #34d399; font-size:0.76rem; font-weight:700; cursor:pointer; white-space:nowrap; min-height:36px;';
+
+  const packStatus = document.createElement('div');
+  packStatus.setAttribute('role', 'status');
+  packStatus.setAttribute('aria-live', 'polite');
+  packStatus.style.cssText =
+    'font-size:0.74rem; color:#94a3b8; font-variant-numeric:tabular-nums; display:none;';
+
+  packBtn.addEventListener('click', async () => {
+    const selectedPackId = packSelect.value;
+    packBtn.disabled = true;
+    packBtn.textContent = 'Packing...';
+    packStatus.style.display = 'block';
+    packStatus.style.color = '#7dd3fc';
+    packStatus.textContent = 'Computing SHA-256 digests and building offline capsule...';
+    try {
+      const mod = await import('../../utils/exportAstbsPack');
+      const res = await mod.downloadCuratedAstbsPack(selectedPackId);
+      const kb = (res.byteLength / 1024).toFixed(1);
+      packStatus.style.color = '#34d399';
+      packStatus.textContent = `Downloaded ${res.filename} · ${res.entryCount} cartridges · ${kb} KiB · SHA-256 verified.`;
+    } catch (err: any) {
+      packStatus.style.color = '#f87171';
+      packStatus.textContent = `Export failed: ${err?.message || 'Unable to build subject pack.'}`;
+    } finally {
+      packBtn.disabled = false;
+      packBtn.textContent = 'Download Pack';
+    }
+  });
+
+  packRow.append(packLabel, packSelect, packBtn);
+  packStrip.append(packRow, packStatus);
+
   // Compact Quick-Launch Native Science Labs Strip
   const quickStrip = document.createElement('div');
   quickStrip.style.cssText =
-    'margin-top:14px; padding-top:12px; border-top:1px solid #1e293b; display:flex; align-items:center; flex-wrap:wrap; gap:8px;';
+    'margin-top:12px; padding-top:12px; border-top:1px solid #1e293b; display:flex; align-items:center; flex-wrap:wrap; gap:8px;';
 
   const quickLabel = document.createElement('span');
   quickLabel.style.cssText = 'font-size:0.74rem; font-weight:700; color:#94a3b8;';
@@ -231,6 +298,6 @@ export function renderUnifiedImportDrawer(props: UnifiedImportDrawerProps): HTML
     quickStrip.appendChild(btn);
   });
 
-  body.append(dropZone, quickStrip);
+  body.append(dropZone, packStrip, quickStrip);
   return root;
 }

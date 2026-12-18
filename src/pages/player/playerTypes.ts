@@ -7,7 +7,7 @@ import type {
   NanoAiTutorDrawerHandle,
 } from '../../components/player/NanoAiTutorDrawer';
 
-export type ActiveDrawerId = 'embed' | 'ai-tutor' | 'lab' | 'lab-sheet' | 'diagnostics' | 'import' | 'create' | 'swf' | 'film-studio' | null;
+export type ActiveDrawerId = 'embed' | 'share-state' | 'ai-tutor' | 'lab' | 'lab-sheet' | 'diagnostics' | 'import' | 'create' | 'swf' | 'film-studio' | null;
 
 export type LauncherImportPanelId = 'import' | 'create' | 'swf' | null;
 
@@ -96,6 +96,7 @@ export interface PlayerDomRefs {
   teacherToolsGroup: HTMLDivElement | null;
   logCsvBtn: HTMLButtonElement | null;
   labSheetBtn: HTMLButtonElement | null;
+  shareStateBtn: HTMLButtonElement | null;
   openBtn: HTMLButtonElement;
   swfImportBtn: HTMLButtonElement | null;
   embedBtn: HTMLButtonElement | null;
@@ -130,6 +131,7 @@ export interface PlayerRuntimeState {
   initialExternalSrc: string | null;
   pendingAutoEppBench: boolean;
   pendingAutoOpenStudio: boolean;
+  pendingStateHash: string | null;
   activeDrawer: ActiveDrawerId;
   launcherImportPanel: LauncherImportPanelId;
   bslActive: boolean;

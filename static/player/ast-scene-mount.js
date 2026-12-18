@@ -198,6 +198,12 @@
       if (typeof this.setRenderQuality === 'function') {
         this.setRenderQuality(this._renderQuality || this._swfQuality || 'HIGH');
       }
+      if (typeof this._syncMotionPrefClass === 'function') {
+        this._syncMotionPrefClass();
+      }
+      if (typeof this.snapMotionBriefly === 'function') {
+        this.snapMotionBriefly();
+      }
       if (container) {
         this.ensureMasterDefs(container);
       }

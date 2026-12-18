@@ -38,6 +38,8 @@ export interface SwfActionScriptLiftInput {
   totalFrames: number;
   playableFrameCount: number;
   trackTargets: SwfTrackScriptTarget[];
+  /** When true, startDrag/stopDrag are delegated to (:use-skill "stage-drop-zone") while hitTest/score logic runs natively in (:script). */
+  allowDragDropCoexist?: boolean;
 }
 
 export interface SwfActionScriptLiftResult {
@@ -49,8 +51,10 @@ export interface SwfActionScriptLiftResult {
   referencedVars: string[];
   statementCount: number;
   handlerCount: number;
+  timerCount: number;
   liftedButtonIds: number[];
   liftedCapabilities: string[];
+  classroomPatterns: string[];
 }
 
 const MAX_LIFTED_SCRIPT_CHARS = 24000;
@@ -439,6 +443,9 @@ function compileStatementToJs(
     referencedVars.add(frameVar);
     referencedVars.add(playVar);
     bodyLine = `_goto('${escapeSingleJsString(frameVar)}', '${escapeSingleJsString(playVar)}', Math.max(1, _n('${escapeSingleJsString(frameVar)}') - 1), 0);`;
+  } else if (st.kind === 'startDrag' || st.kind === 'stopDrag') {
+    // Pointer drag kinematics are owned declaratively by (:use-skill "stage-drop-zone") when coexist mode is enabled.
+    return `${indent}/* ${st.kind} delegated to stage-drop-zone */`;
   } else {
     return null;
   }
@@ -474,11 +481,13 @@ export function liftAvm1ToNativeScript(input: SwfActionScriptLiftInput): SwfActi
     referencedVars: [],
     statementCount: 0,
     handlerCount: 0,
+    timerCount: 0,
     liftedButtonIds: [],
     liftedCapabilities: [],
+    classroomPatterns: [],
   });
 
-  const { ctx, entryFrame, totalFrames, playableFrameCount, trackTargets } = input;
+  const { ctx, entryFrame, totalFrames, playableFrameCount, trackTargets, allowDragDropCoexist = false } = input;
 
   // Build label lookup map
   const labelMap = new Map<string, number>();
@@ -514,16 +523,39 @@ export function liftAvm1ToNativeScript(input: SwfActionScriptLiftInput): SwfActi
 
   const referencedVars = new Set<string>();
   const liftedCaps = new Set<string>();
+  const classroomPatterns = new Set<string>();
   const allUsedKeyVars = new Set<string>();
   let hasGuardedStmt = false;
+  let hasDragStmt = false;
+  let hasHitTestGuard = false;
+  let hasScoreUpdate = false;
+  let hasQuizButton = false;
   const initLines: string[] = [];
   const tickLines: string[] = [];
+  const timerDeclLines: string[] = [];
   const frameEnterBlocks = new Map<number, string[]>();
   const handlerBlocks: string[] = [];
   const scriptGestures: string[] = [];
   const liftedButtonIds: number[] = [];
   let statementCount = 0;
   let handlerSeq = 0;
+  let timerCount = 0;
+
+  const compileStmtChecked = (st: Avm1LiftedStatement, indent: string): string | null => {
+    if ((st.kind === 'startDrag' || st.kind === 'stopDrag') && !allowDragDropCoexist) {
+      return null;
+    }
+    if (st.kind === 'startDrag' || st.kind === 'stopDrag') {
+      hasDragStmt = true;
+    }
+    if (st.when && st.when.includes('(abs (- ')) {
+      hasHitTestGuard = true;
+    }
+    if (st.kind === 'setVar' && st.varName && /^(?:score|points|correct|attempts|lives|count|streak|timer|time_left|countdown)/i.test(st.varName)) {
+      hasScoreUpdate = true;
+    }
+    return compileStatementToJs(st, labelMap, totalFrames, referencedVars, indent);
+  };
 
   // 1. Main timeline action blocks (frame >= entryFrame)
   const activeActionBlocks = ctx.actionBlocks.filter((ab) => ab.frame >= entryFrame);
@@ -540,7 +572,7 @@ export function liftAvm1ToNativeScript(input: SwfActionScriptLiftInput): SwfActi
       if (ab.frame === entryFrame && st.kind === 'setVar' && !st.when && st.rawVal !== undefined) continue;
 
       const indent = ab.frame === entryFrame ? '  ' : '    ';
-      const jsLine = compileStatementToJs(st, labelMap, totalFrames, referencedVars, indent);
+      const jsLine = compileStmtChecked(st, indent);
       if (!jsLine) return emptyFail(`unsupported-main-stmt:${st.kind}`);
       if (st.when) hasGuardedStmt = true;
       statementCount++;
@@ -553,12 +585,38 @@ export function liftAvm1ToNativeScript(input: SwfActionScriptLiftInput): SwfActi
       }
     }
 
+    // Deterministic setInterval classroom timers -> fixed-dt accumulator inside onTick(dt)
+    if (ab.timerRequests && ab.timerRequests.length > 0) {
+      for (const tr of ab.timerRequests) {
+        const trLines: string[] = [];
+        for (const st of tr.statements || []) {
+          const jsLine = compileStmtChecked(st, '      ');
+          if (!jsLine) return emptyFail(`unsupported-timer-stmt:${st.kind}`);
+          if (st.when) hasGuardedStmt = true;
+          statementCount++;
+          trLines.push(jsLine);
+        }
+        if (trLines.length > 0) {
+          const accVar = `_tAcc_${timerCount}`;
+          const sec = Number(Math.max(0.016, tr.intervalMs / 1000).toFixed(4));
+          timerDeclLines.push(`let ${accVar} = 0;`);
+          referencedVars.add('swf_timer_active');
+          tickLines.push(
+            `  if (_n('swf_timer_active') !== 0) {\n    ${accVar} += dt;\n    if (${accVar} >= ${sec}) {\n      ${accVar} -= ${sec};\n${trLines.join('\n')}\n    }\n  }`
+          );
+          timerCount++;
+          liftedCaps.add('avm1-timer-loop');
+          classroomPatterns.add('classroom-timer-loop');
+        }
+      }
+    }
+
     // Continuous onEnterFrame statements
     if (ab.enterFrameStatements && ab.enterFrameStatements.length > 0) {
       const frameLines: string[] = [];
       const innerIndent = playableFrameCount > 1 ? '    ' : '  ';
       for (const st of ab.enterFrameStatements) {
-        const jsLine = compileStatementToJs(st, labelMap, totalFrames, referencedVars, innerIndent);
+        const jsLine = compileStmtChecked(st, innerIndent);
         if (!jsLine) return emptyFail(`unsupported-enterframe-stmt:${st.kind}`);
         if (st.when) hasGuardedStmt = true;
         statementCount++;
@@ -578,7 +636,7 @@ export function liftAvm1ToNativeScript(input: SwfActionScriptLiftInput): SwfActi
     for (const h of ab.eventHandlers || []) {
       const fnLines: string[] = [];
       for (const st of h.statements || []) {
-        const jsLine = compileStatementToJs(st, labelMap, totalFrames, referencedVars, '  ');
+        const jsLine = compileStmtChecked(st, '  ');
         if (!jsLine) return emptyFail(`unsupported-event-stmt:${st.kind}`);
         if (st.when) hasGuardedStmt = true;
         statementCount++;
@@ -635,7 +693,7 @@ export function liftAvm1ToNativeScript(input: SwfActionScriptLiftInput): SwfActi
             continue;
           }
           const indent = isEntryLoad ? '  ' : '    ';
-          const jsLine = compileStatementToJs(st, labelMap, totalFrames, referencedVars, indent);
+          const jsLine = compileStmtChecked(st, indent);
           if (!jsLine) return emptyFail(`unsupported-clip-load:${st.kind}`);
           if (st.when) hasGuardedStmt = true;
           liftedCaps.add('avm1-clip-actions');
@@ -655,7 +713,7 @@ export function liftAvm1ToNativeScript(input: SwfActionScriptLiftInput): SwfActi
         const innerIndent = presenceGuard ? '    ' : '  ';
         const efLines: string[] = [];
         for (const st of stmts) {
-          const jsLine = compileStatementToJs(st, labelMap, totalFrames, referencedVars, innerIndent);
+          const jsLine = compileStmtChecked(st, innerIndent);
           if (!jsLine) return emptyFail(`unsupported-clip-enterframe:${st.kind}`);
           if (st.when) hasGuardedStmt = true;
           statementCount++;
@@ -675,7 +733,7 @@ export function liftAvm1ToNativeScript(input: SwfActionScriptLiftInput): SwfActi
       if (ca.events.includes('mouseDown') || ca.events.includes('mouseUp') || ca.events.includes('press') || ca.events.includes('release')) {
         const fnLines: string[] = [];
         for (const st of stmts) {
-          const jsLine = compileStatementToJs(st, labelMap, totalFrames, referencedVars, '  ');
+          const jsLine = compileStmtChecked(st, '  ');
           if (!jsLine) return emptyFail(`unsupported-clip-click:${st.kind}`);
           if (st.when) hasGuardedStmt = true;
           statementCount++;
@@ -693,7 +751,7 @@ export function liftAvm1ToNativeScript(input: SwfActionScriptLiftInput): SwfActi
       if (ca.events.includes('keyDown') || ca.events.includes('keyPress')) {
         const fnLines: string[] = [];
         for (const st of stmts) {
-          const jsLine = compileStatementToJs(st, labelMap, totalFrames, referencedVars, '  ');
+          const jsLine = compileStmtChecked(st, '  ');
           if (!jsLine) return emptyFail(`unsupported-clip-key:${st.kind}`);
           if (st.when) hasGuardedStmt = true;
           statementCount++;
@@ -711,30 +769,36 @@ export function liftAvm1ToNativeScript(input: SwfActionScriptLiftInput): SwfActi
     }
   }
 
-  // 3. Conditional / branching DefineButton actions (simple single-action buttons stay on native state-button/gestures)
+  // 3. Conditional, branching, or quiz-scoring DefineButton actions
+  // (simple single-action navigation buttons stay on native state-button/gestures)
   for (const btn of ctx.buttons.values()) {
-    let hasConditionalOrBranch = false;
+    let shouldLiftButton = false;
     for (const ba of btn.actions) {
       const bad = isRecordCleanForScriptLift(ba.actionRecord);
       if (bad) return emptyFail(`button-${bad}`);
       for (const uk of ba.actionRecord.usedKeys || []) {
         if (uk?.varName) allUsedKeyVars.add(uk.varName);
       }
+      const stmts = ba.actionRecord.statements || [];
+      const hasVarMutation = stmts.some((s) => s.kind === 'setVar');
+      const hasNav = stmts.some((s) => s.kind === 'gotoFrame' || s.kind === 'gotoLabel' || s.kind === 'nextFrame' || s.kind === 'prevFrame');
       if (
         (ba.actionRecord.branches && ba.actionRecord.branches.length > 0) ||
-        (ba.actionRecord.statements || []).some((s) => Boolean(s.when))
+        stmts.some((s) => Boolean(s.when)) ||
+        (hasVarMutation && (hasNav || stmts.length > 1))
       ) {
-        hasConditionalOrBranch = true;
+        shouldLiftButton = true;
+        if (hasVarMutation && hasNav) hasQuizButton = true;
       }
     }
-    if (!hasConditionalOrBranch) continue;
+    if (!shouldLiftButton) continue;
 
     for (const ba of btn.actions) {
       const stmts = ba.actionRecord.statements || [];
       if (stmts.length === 0) continue;
       const fnLines: string[] = [];
       for (const st of stmts) {
-        const jsLine = compileStatementToJs(st, labelMap, totalFrames, referencedVars, '  ');
+        const jsLine = compileStmtChecked(st, '  ');
         if (!jsLine) return emptyFail(`unsupported-btn-stmt:${st.kind}`);
         if (st.when) hasGuardedStmt = true;
         statementCount++;
@@ -757,6 +821,19 @@ export function liftAvm1ToNativeScript(input: SwfActionScriptLiftInput): SwfActi
   if (hasGuardedStmt) {
     liftedCaps.add('avm1-conditional-branching');
   }
+  if (hasDragStmt && allowDragDropCoexist) {
+    liftedCaps.add('avm1-drag-and-drop');
+    classroomPatterns.add('classroom-drag-hittest');
+  }
+  if (hasHitTestGuard) {
+    classroomPatterns.add('classroom-drag-hittest');
+  }
+  if (hasScoreUpdate) {
+    classroomPatterns.add('classroom-score-counter');
+  }
+  if (hasQuizButton) {
+    classroomPatterns.add('classroom-quiz-flow');
+  }
   if (allUsedKeyVars.size > 0 && Array.from(allUsedKeyVars).every((kv) => referencedVars.has(kv))) {
     liftedCaps.add('avm1-keyboard-polling');
   }
@@ -773,20 +850,28 @@ export function liftAvm1ToNativeScript(input: SwfActionScriptLiftInput): SwfActi
   ];
 
   const needsFrameEdgeTracker = frameEnterBlocks.size > 0;
+  const needsElapsedClock = referencedVars.has('swf_elapsed_s');
   if (needsFrameEdgeTracker) {
     sections.push(`let _lastFrame = ${entryFrame};`);
   }
+  for (const decl of timerDeclLines) {
+    sections.push(decl);
+  }
 
-  if (initLines.length > 0 || needsFrameEdgeTracker) {
+  if (initLines.length > 0 || needsFrameEdgeTracker || timerCount > 0) {
     const initBody = [
       ...(needsFrameEdgeTracker ? [`  _lastFrame = _n('swf_frame') || ${entryFrame};`] : []),
+      ...(timerCount > 0 ? [`  setVar('swf_timer_active', 1);`] : []),
       ...initLines,
     ];
     sections.push(`function onInit() {\n${initBody.join('\n')}\n}`);
   }
 
-  if (tickLines.length > 0 || needsFrameEdgeTracker) {
+  if (tickLines.length > 0 || needsFrameEdgeTracker || needsElapsedClock) {
     const tickBody: string[] = [];
+    if (needsElapsedClock) {
+      tickBody.push(`  setVar('swf_elapsed_s', _n('swf_elapsed_s') + dt);`);
+    }
     if (playableFrameCount > 1 || needsFrameEdgeTracker) {
       referencedVars.add('swf_frame');
       tickBody.push(`  const curFrame = _n('swf_frame') || ${entryFrame};`);
@@ -822,7 +907,9 @@ export function liftAvm1ToNativeScript(input: SwfActionScriptLiftInput): SwfActi
     referencedVars: Array.from(referencedVars),
     statementCount,
     handlerCount: handlerSeq,
+    timerCount,
     liftedButtonIds,
     liftedCapabilities: Array.from(liftedCaps),
+    classroomPatterns: Array.from(classroomPatterns),
   };
 }

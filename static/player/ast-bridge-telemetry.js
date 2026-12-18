@@ -226,6 +226,145 @@
   handlers.GET_CONTEXT_SNAPSHOT = handleStateRequest;
   handlers.GET_ENGINE_STATE = handleStateRequest;
 
+  function toPlainClone(val, depth) {
+    if (depth > 6) return null;
+    if (val === null || val === undefined) return val;
+    const t = typeof val;
+    if (t === 'number') return Number.isFinite(val) ? val : 0;
+    if (t === 'string' || t === 'boolean') return val;
+    if (Array.isArray(val)) {
+      const out = new Array(val.length);
+      for (let i = 0; i < val.length; i++) out[i] = toPlainClone(val[i], depth + 1);
+      return out;
+    }
+    if (t === 'object') {
+      const out = {};
+      const keys = Object.keys(val);
+      for (let i = 0; i < keys.length; i++) {
+        const k = keys[i];
+        if (FORBIDDEN_KEYS.has(k)) continue;
+        out[k] = toPlainClone(val[k], depth + 1);
+      }
+      return out;
+    }
+    return null;
+  }
+
+  handlers.EXPORT_LESSON_STATE = ({ engine, data }) => {
+    if (!engine || typeof engine.notifyParent !== 'function') return;
+    const sceneId = String((engine.scene && engine.scene.id) || engine.activePresetId || '').trim();
+    const varsOut = {};
+    if (engine.vars && typeof engine.vars === 'object') {
+      const keys = Object.keys(engine.vars);
+      for (let i = 0; i < keys.length; i++) {
+        const k = keys[i];
+        if (!k || k.startsWith('_') || FORBIDDEN_KEYS.has(k)) continue;
+        const v = engine.vars[k];
+        if (typeof v === 'number' && Number.isFinite(v)) varsOut[k] = v;
+        else if (typeof v === 'boolean' || typeof v === 'string') varsOut[k] = v;
+      }
+    }
+    let scriptState = null;
+    if (engine.scriptVm && typeof engine.scriptVm.hasFunction === 'function' && engine.scriptVm.hasFunction('onExportState')) {
+      try {
+        const res = engine.scriptVm.call('onExportState');
+        if (res && res.ok && res.value && typeof res.value === 'object') {
+          scriptState = toPlainClone(res.value, 0);
+        }
+      } catch (_) {}
+    }
+    engine.notifyParent({
+      type: 'LESSON_STATE_EXPORTED',
+      requestId: data.requestId || null,
+      snapshot: {
+        presetId: sceneId,
+        progress: typeof engine.progress === 'number' && Number.isFinite(engine.progress) ? engine.progress : 0,
+        vars: varsOut,
+        scriptState
+      }
+    });
+  };
+
+  handlers.RESTORE_LESSON_STATE = ({ engine, data }) => {
+    if (!engine) return;
+    const snap = data && data.snapshot && typeof data.snapshot === 'object' ? data.snapshot : null;
+    if (!snap) {
+      if (typeof engine.notifyParent === 'function') {
+        engine.notifyParent({ type: 'LESSON_STATE_RESTORED', requestId: data.requestId || null, ok: false });
+      }
+      return;
+    }
+
+    // Suppress smooth piece glide CSS transitions during instant state restore
+    const stageSvg = typeof engine.getStageSvg === 'function' ? engine.getStageSvg() : engine.stageSvg;
+    if (stageSvg && stageSvg.classList) {
+      stageSvg.classList.add('lumina-glide-snap');
+      if (typeof requestAnimationFrame === 'function') {
+        requestAnimationFrame(() => {
+          requestAnimationFrame(() => {
+            if (stageSvg && stageSvg.classList) stageSvg.classList.remove('lumina-glide-snap');
+          });
+        });
+      } else {
+        stageSvg.classList.remove('lumina-glide-snap');
+      }
+    }
+
+    let ok = true;
+    if (typeof snap.progress === 'number' && Number.isFinite(snap.progress)) {
+      const p = Math.max(0, Math.min(1, snap.progress));
+      engine.progress = p;
+      if (typeof engine.seek === 'function') {
+        try { engine.seek(p); } catch (_) {}
+      }
+    }
+
+    if (snap.vars && typeof snap.vars === 'object' && engine.vars) {
+      const declared = (engine.scene && engine.scene.vars) || {};
+      const keys = Object.keys(snap.vars);
+      for (let i = 0; i < keys.length; i++) {
+        const k = keys[i];
+        if (!SAFE_VAR_RE.test(k) || FORBIDDEN_KEYS.has(k) || k.startsWith('_')) continue;
+        let v = snap.vars[k];
+        const tv = typeof v;
+        if (tv !== 'number' && tv !== 'string' && tv !== 'boolean') continue;
+        if (tv === 'number') {
+          if (!Number.isFinite(v)) continue;
+          const decl = declared[k];
+          if (decl && typeof decl === 'object') {
+            if (typeof decl.min === 'number' && v < decl.min) v = decl.min;
+            if (typeof decl.max === 'number' && v > decl.max) v = decl.max;
+          }
+        }
+        engine.vars[k] = v;
+      }
+    }
+
+    if (snap.scriptState && engine.scriptVm && typeof engine.scriptVm.hasFunction === 'function' && engine.scriptVm.hasFunction('onRestoreState')) {
+      try {
+        const res = engine.scriptVm.call('onRestoreState', snap.scriptState);
+        if (!res || !res.ok) ok = false;
+      } catch (_) {
+        ok = false;
+      }
+    }
+
+    if (typeof engine.updateComputedVars === 'function') {
+      engine.updateComputedVars(engine.progress || 0);
+    }
+    if (typeof engine.applyBindings === 'function') {
+      engine.applyBindings(engine.progress || 0, 0, false);
+    }
+
+    if (typeof engine.notifyParent === 'function') {
+      engine.notifyParent({
+        type: 'LESSON_STATE_RESTORED',
+        requestId: data.requestId || null,
+        ok
+      });
+    }
+  };
+
   const SAFE_VAR_RE = /^[a-zA-Z0-9_]+$/;
   const SAFE_SEL_RE = /^#[a-zA-Z0-9_\-:]+$/;
   const SAFE_ACT_RE = /^[a-zA-Z0-9_\-]+$/;

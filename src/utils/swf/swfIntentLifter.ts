@@ -27,6 +27,7 @@ import type {
   SwfIntentLiftReport,
   SwfParsedShape,
   SwfParsedStageContext,
+  SwfSvgDedupStats,
 } from "./swfTypes";
 
 export interface SwfEmittedSpriteTimelineCandidate {
@@ -56,6 +57,7 @@ export interface SwfIntentLiftInput {
   emittedSpriteTimelines: SwfEmittedSpriteTimelineCandidate[];
   detectedGrids: SwfIntentDetectedGrid[];
   trackTargets?: SwfTrackScriptTarget[];
+  svgDedupStats?: SwfSvgDedupStats;
 }
 
 export interface SwfIntentLiftOutput {
@@ -319,6 +321,10 @@ function inspectActionRecordForVmBlockers(
   if (rec.eventHandlers && rec.eventHandlers.length > 0) {
     vmFallbackReasons.add('avm1-script-event-handlers');
   }
+  if (rec.timerRequests && rec.timerRequests.length > 0) {
+    vmFallbackReasons.add('avm1-timer-loop');
+    detectedPatterns.add('classroom-timer-loop');
+  }
   if (rec.poolRequests && rec.poolRequests.length > 0) {
     vmFallbackReasons.add('avm1-dynamic-clip-spawning');
     detectedPatterns.add('dynamic-entity-pool-candidate');
@@ -403,6 +409,7 @@ export function analyzeAndLiftSwfIntent(input: SwfIntentLiftInput): SwfIntentLif
     emittedSpriteTimelines,
     detectedGrids,
     trackTargets = [],
+    svgDedupStats,
   } = input;
 
   const vmFallbackReasons = new Set<string>();
@@ -419,8 +426,18 @@ export function analyzeAndLiftSwfIntent(input: SwfIntentLiftInput): SwfIntentLif
   if (ctx.sounds.size > 0 || ctx.startSounds.length > 0) {
     vmFallbackReasons.add('swf-audio-engine');
   }
+  let liftedDynamicTextCount = 0;
   if (ctx.editTexts.size > 0) {
-    vmFallbackReasons.add('swf-edit-text');
+    const hasEditableOrHtmlText = Array.from(ctx.editTexts.values()).some((et) => Boolean(et.editable || et.isHtml));
+    if (hasEditableOrHtmlText) {
+      vmFallbackReasons.add('swf-edit-text');
+    } else {
+      liftedDynamicTextCount = ctx.editTexts.size;
+      detectedPatterns.add('classroom-dynamic-text-lifted');
+      liftedReasons.push(
+        `Lifted ${liftedDynamicTextCount} read-only DynamicText readout(s) directly to reactive SVG <text> bindings`
+      );
+    }
   }
   if (Object.keys(ctx.exportsMap).length > 0) {
     vmFallbackReasons.add('dynamic-export-linkage');
@@ -787,29 +804,50 @@ export function analyzeAndLiftSwfIntent(input: SwfIntentLiftInput): SwfIntentLif
     'avm1-keyboard-polling',
     'avm1-conditional-branching',
     'avm1-script-event-handlers',
+    'avm1-timer-loop',
+    ...(dragClipSet.size > 0 ? ['avm1-drag-and-drop'] : []),
   ]);
   let liftedScriptResult: ReturnType<typeof liftAvm1ToNativeScript> | null = null;
   const hasNonScriptBlocker = Array.from(vmFallbackReasons).some((r) => !scriptLiftOnlyBlockers.has(r));
   const hasAnyScriptableBlocker = Array.from(vmFallbackReasons).some((r) => scriptLiftOnlyBlockers.has(r));
+  const hasQuizButtons = Array.from(ctx.buttons.values()).some((btn) =>
+    btn.actions.some((ba) => {
+      const stmts = ba.actionRecord.statements || [];
+      return stmts.some((s) => s.kind === 'setVar') && stmts.length > 1;
+    })
+  );
 
-  if (!liftedMoverSkill && !liftedDropZoneSkill && !liftedAimSkill && !hasNonScriptBlocker && hasAnyScriptableBlocker) {
+  if (!liftedMoverSkill && !liftedDropZoneSkill && !liftedAimSkill && !hasNonScriptBlocker && (hasAnyScriptableBlocker || hasQuizButtons)) {
     const candidate = liftAvm1ToNativeScript({
       ctx,
       entryFrame,
       totalFrames,
       playableFrameCount,
       trackTargets,
+      allowDragDropCoexist: dragClipSet.size > 0,
     });
     const liftedCapSet = new Set(candidate.liftedCapabilities || []);
     const coversAllRemaining = Array.from(vmFallbackReasons).every((r) => liftedCapSet.has(r));
     if (candidate.lifted && coversAllRemaining) {
       liftedScriptResult = candidate;
+      const liftedDragCoexist = vmFallbackReasons.has('avm1-drag-and-drop') && liftedCapSet.has('avm1-drag-and-drop');
       for (const b of liftedCapSet) {
         vmFallbackReasons.delete(b);
       }
+      if (liftedDragCoexist && dragClipSet.size > 0 && !liftedDropZoneSkill) {
+        const targetSel = Array.from(dragClipSet).map((n) => `#swf-inst-${n}`).join(', ');
+        const zonesSel = dropZoneSet.size > 0
+          ? Array.from(dropZoneSet).map((n) => `#swf-inst-${n}`).join(', ')
+          : '.drop-target';
+        liftedDropZoneSkill = { targetSel, zonesSel, snap: dropZoneSet.size > 0 };
+        detectedPatterns.add('drag-and-drop-lifted');
+      }
       detectedPatterns.add('avm1-lifted-to-native-script');
+      for (const cp of candidate.classroomPatterns || []) {
+        detectedPatterns.add(cp);
+      }
       liftedReasons.push(
-        `Lifted ${candidate.statementCount} AVM1 ActionScript statement(s)${candidate.handlerCount > 0 ? ` & ${candidate.handlerCount} handler(s)` : ''} directly into capability-sandboxed (:script "swf-lifted-logic") with zero SWF VM`
+        `Lifted ${candidate.statementCount} AVM1 ActionScript statement(s)${candidate.handlerCount > 0 ? ` & ${candidate.handlerCount} handler(s)` : ''}${candidate.timerCount > 0 ? ` & ${candidate.timerCount} timer(s)` : ''} directly into capability-sandboxed (:script "swf-lifted-logic") with zero SWF VM`
       );
     }
   }
@@ -1127,6 +1165,13 @@ export function analyzeAndLiftSwfIntent(input: SwfIntentLiftInput): SwfIntentLif
     astSections.push(`\n  (:grids (\n${gridLines.join('\n')}\n  ))\n`);
   }
 
+  if (svgDedupStats && (svgDedupStats.deduplicatedShapes > 0 || svgDedupStats.prunedUnusedDefs > 0)) {
+    detectedPatterns.add('svg-symbol-deduplicated');
+    liftedReasons.push(
+      `Deduplicated ${svgDedupStats.deduplicatedShapes} duplicate shape(s) & pruned ${svgDedupStats.prunedUnusedDefs} unused <defs> (~${(svgDedupStats.estimatedBytesSaved / 1024).toFixed(1)} KiB saved)`
+    );
+  }
+
   const recommendedSkills = Array.from(recommendedSkillsSet);
   const scriptLiftedActive = Boolean(omitSwfVm && liftedScriptResult?.lifted);
   const report: SwfIntentLiftReport = {
@@ -1143,10 +1188,12 @@ export function analyzeAndLiftSwfIntent(input: SwfIntentLiftInput): SwfIntentLif
       keyBindings: usedKeysCount,
       frameTimelines: useFrameTimelineSkill ? 1 : 0,
       stateButtons: liftedStateButtonsCount,
+      ...(liftedDynamicTextCount > 0 ? { liftedDynamicTexts: liftedDynamicTextCount } : {}),
       ...(scriptLiftedActive
         ? {
             liftedScripts: 1,
             liftedScriptHandlers: liftedScriptResult?.handlerCount || 0,
+            ...(liftedScriptResult && liftedScriptResult.timerCount > 0 ? { liftedTimers: liftedScriptResult.timerCount } : {}),
           }
         : {}),
     },
@@ -1158,6 +1205,7 @@ export function analyzeAndLiftSwfIntent(input: SwfIntentLiftInput): SwfIntentLif
     vmFallbackReasons: Array.from(vmFallbackReasons),
     ...(detectedGrids.length > 0 ? { detectedGrids } : {}),
     ...(detectedClips.length > 0 ? { detectedClips } : {}),
+    ...(svgDedupStats ? { svgDedupStats } : {}),
   };
 
   return {

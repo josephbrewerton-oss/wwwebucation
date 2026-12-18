@@ -542,6 +542,20 @@
   handlers.SET_RENDER_QUALITY = handleSetRenderQuality;
   handlers.SET_SWF_QUALITY = handleSetRenderQuality;
 
+  handlers.SET_MOTION_PREF = ({ engine, uiController, data }) => {
+    if (!engine) return;
+    const enabled = Boolean(data && data.smoothPieceGlide);
+    if (typeof engine.setMotionPref === 'function') {
+      engine.setMotionPref(enabled);
+    }
+    if (uiController && uiController.displayConfig) {
+      uiController.displayConfig.smoothPieceGlide = enabled;
+      if (typeof uiController.syncSettingsDrawerUI === 'function') {
+        uiController.syncSettingsDrawerUI();
+      }
+    }
+  };
+
   handlers.DOWNLOAD_OFFLINE_ZIP = ({ engine }) => {
     if (typeof engine.downloadOfflineZipSuite === 'function') {
       engine.downloadOfflineZipSuite();

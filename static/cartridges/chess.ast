@@ -211,6 +211,7 @@
     ];
 
     let board = [];
+    let slotAt = [];
     let turn = 1;
     let wKingSq = 60;
     let bKingSq = 4;
@@ -224,6 +225,28 @@
     let aiTimer = 0;
     let searchNodes = 0;
     let activeMaxNodes = 24;
+
+    function rebuildSlotMapFromBoard(b) {
+      slotAt = [];
+      for (let i = 0; i < 64; i++) slotAt.push(-1);
+      let wi = 0;
+      let bi = 16;
+      for (let sq = 0; sq < 64; sq++) {
+        let v = b[sq];
+        if (v > 0 && wi < 16) {
+          slotAt[sq] = wi;
+          wi++;
+        } else if (v < 0 && bi < 32) {
+          slotAt[sq] = bi;
+          bi++;
+        }
+      }
+    }
+
+    function getSlotAt(sq) {
+      if (sq < 0 || sq > 63 || !slotAt || slotAt.length !== 64) return -1;
+      return slotAt[sq];
+    }
 
     function getAiLevel() {
       let v = getVar('ai_level');
@@ -626,37 +649,38 @@
       batch.rem_txt = stats.wCount + ' vs ' + stats.bCount;
       batch.can_undo = (humanCanAct && getUndoDepth() > 0) ? 1 : 0;
 
-      let wi = 0;
-      let bi = 16;
+      let used = [];
+      for (let i = 0; i < 32; i++) used.push(false);
       let occ = gridCollectSide(board, 0);
       for (let oi = 0; oi < occ.length; oi++) {
         let sq = occ[oi];
         let v = board[sq];
         let cx = 180 + (sq % 8) * 45 + 22.5;
         let cy = 66 + Math.floor(sq / 8) * 45 + 22.5;
-        if (v > 0 && wi < 16) {
-          batch['p' + wi + '_x'] = cx;
-          batch['p' + wi + '_y'] = cy;
-          batch['p' + wi + '_type'] = v;
-          wi++;
-        } else if (v < 0 && bi < 32) {
-          batch['p' + bi + '_x'] = cx;
-          batch['p' + bi + '_y'] = cy;
-          batch['p' + bi + '_type'] = Math.abs(v);
-          bi++;
+        let isW = v > 0;
+        let lo = isW ? 0 : 16;
+        let hi = isW ? 16 : 32;
+        let slot = slotAt[sq];
+        if (slot < lo || slot >= hi || used[slot]) {
+          slot = -1;
+          for (let k = lo; k < hi; k++) {
+            if (!used[k]) { slot = k; break; }
+          }
+          if (slot >= 0) slotAt[sq] = slot;
+        }
+        if (slot >= 0) {
+          used[slot] = true;
+          batch['p' + slot + '_x'] = cx;
+          batch['p' + slot + '_y'] = cy;
+          batch['p' + slot + '_type'] = Math.abs(v);
         }
       }
-      while (wi < 16) {
-        batch['p' + wi + '_x'] = -100;
-        batch['p' + wi + '_y'] = -100;
-        batch['p' + wi + '_type'] = 0;
-        wi++;
-      }
-      while (bi < 32) {
-        batch['p' + bi + '_x'] = -100;
-        batch['p' + bi + '_y'] = -100;
-        batch['p' + bi + '_type'] = 0;
-        bi++;
+      for (let i = 0; i < 32; i++) {
+        if (!used[i]) {
+          batch['p' + i + '_x'] = -100;
+          batch['p' + i + '_y'] = -100;
+          batch['p' + i + '_type'] = 0;
+        }
       }
 
       for (let sq = 0; sq < 64; sq++) batch['hl_' + sq] = 0;
@@ -690,8 +714,10 @@
          1,  1,  1,  1,  1,  1,  1,  1,
          4,  2,  3,  5,  6,  3,  2,  4
       ];
+      snapMotion();
       turn = 1;
       syncKingSqs(board);
+      rebuildSlotMapFromBoard(board);
       castling = { wK: true, wQ: true, bK: true, bQ: true };
       enPassantSq = -1;
       selectedSq = -1;
@@ -774,6 +800,11 @@
       }
       for (let i = 0; i < 64; i++) board[i] = snap.board[i] || 0;
       syncKingSqs(board);
+      if (snap.slotAt && snap.slotAt.length === 64) {
+        for (let i = 0; i < 64; i++) slotAt[i] = typeof snap.slotAt[i] === 'number' ? snap.slotAt[i] : -1;
+      } else {
+        rebuildSlotMapFromBoard(board);
+      }
       noProgressPlies = typeof snap.noProgress === 'number' ? snap.noProgress : 0;
       enPassantSq = typeof snap.enPassantSq === 'number' ? snap.enPassantSq : -1;
       if (snap.castling) {
@@ -801,8 +832,18 @@
     function commitMove(mover, mv) {
       let movedPieceType = Math.abs(board[mv.from]);
       let isCapture = mv.cap >= 0;
+      let movedSlot = slotAt[mv.from];
       let rec = applyMoveOnBoard(board, mover, mv, castling);
       enPassantSq = rec.nextEp;
+
+      if (mv.cap >= 0) slotAt[mv.cap] = -1;
+      slotAt[mv.from] = -1;
+      slotAt[mv.to] = movedSlot;
+      if (rec.rookFrom >= 0 && rec.rookTo >= 0) {
+        slotAt[rec.rookTo] = slotAt[rec.rookFrom];
+        slotAt[rec.rookFrom] = -1;
+      }
+      if (movedSlot < 0) rebuildSlotMapFromBoard(board);
 
       if (movedPieceType === 1 || isCapture) noProgressPlies = 0;
       else noProgressPlies++;
@@ -817,6 +858,7 @@
       let moverName = mover === 1 ? 'Ivory' : 'Ebony';
       saveSnapshot({
         board: board.slice(),
+        slotAt: slotAt.slice(),
         noProgress: noProgressPlies,
         enPassantSq: enPassantSq,
         castling: { wK: castling.wK, wQ: castling.wQ, bK: castling.bK, bQ: castling.bQ },
@@ -930,9 +972,62 @@
       }
     }
 
+    function onExportState() {
+      return {
+        kind: 'chess',
+        board: board.slice(),
+        turn: turn,
+        castling: { wK: castling.wK, wQ: castling.wQ, bK: castling.bK, bQ: castling.bQ },
+        ep: enPassantSq,
+        ai: getAiLevel(),
+        halfMove: noProgressPlies,
+        moveNum: 1
+      };
+    }
+
+    function onRestoreState(data) {
+      if (!data || data.kind !== 'chess' || !data.board || data.board.length !== 64) return false;
+      snapMotion();
+      for (let i = 0; i < 64; i++) {
+        let v = Math.trunc(Number(data.board[i]) || 0);
+        board[i] = v >= -6 && v <= 6 ? v : 0;
+      }
+      syncKingSqs(board);
+      rebuildSlotMapFromBoard(board);
+      turn = data.turn === -1 ? -1 : 1;
+      enPassantSq = (typeof data.ep === 'number' && data.ep >= 0 && data.ep < 64) ? data.ep : -1;
+      noProgressPlies = (typeof data.halfMove === 'number' && data.halfMove >= 0) ? Math.min(100, data.halfMove) : 0;
+      if (data.castling) {
+        castling = {
+          wK: !!data.castling.wK,
+          wQ: !!data.castling.wQ,
+          bK: !!data.castling.bK,
+          bQ: !!data.castling.bQ
+        };
+      }
+      if (typeof data.ai === 'number' && data.ai >= 0 && data.ai <= 3) {
+        setVar('ai_level', Math.trunc(data.ai));
+      }
+      selectedSq = -1;
+      hintFrom = -1;
+      hintTo = -1;
+      winner = 0;
+      aiTimer = (turn === -1 && !isTwoPlayer()) ? 0.5 : 0;
+      clearSnapshots();
+      setVar('win_headline', '');
+      setVar('win_subtext', '');
+      if (!checkEndCondition(turn)) {
+        setVar('status_msg', 'Shared position loaded — ' + (turn === 1 ? 'Ivory' : 'Ebony') + ' to move.');
+      }
+      syncView();
+      return true;
+    }
+
     function setTestBoard(gridArr, opts) {
+      snapMotion();
       for (let i = 0; i < 64; i++) board[i] = gridArr[i] || 0;
       syncKingSqs(board);
+      rebuildSlotMapFromBoard(board);
       let o = opts || {};
       turn = o.turn === -1 ? -1 : 1;
       enPassantSq = typeof o.enPassantSq === 'number' ? o.enPassantSq : -1;

@@ -211,6 +211,7 @@ export function parseDoAction(
     statements: [],
     enterFrameStatements: [],
     eventHandlers: [],
+    timerRequests: [],
     usedKeys: [],
     referencedProps: new Set<string>(),
     poolRequests: [],
@@ -791,6 +792,10 @@ export function parseDoAction(
       } else if (code === 0x28) {
         // ActionEndDrag (0x28)
         pushStmt({ kind: 'stopDrag', targetPrefix: curTarget || undefined, when: activeGuard });
+      } else if (code === 0x34) {
+        // ActionGetTime (0x34): elapsed milliseconds since start -> deterministic swf_elapsed_s clock
+        record.referencedProps!.add('swf_elapsed_s');
+        stack.push({ kind: 'sexpr', code: '(round (* swf_elapsed_s 1000))' });
       } else if (code === 0x3D || (code === 0x9B && ins.payload.length === 0)) {
         // ActionCallFunction (spec 0x3D; zero-length 0x9B legacy compat): pop funcName, pop numArgs, pop args[0..N-1]
         const funcVal = stack.pop();
@@ -980,6 +985,57 @@ export function parseDoAction(
       outStmts.push({ kind: 'stopDrag', targetPrefix: fullTarget || undefined, when: activeGuard });
       stack.push({ kind: 'null' });
       return;
+    }
+
+    // 4b2. getTimer() / setInterval(fn, ms) / clearInterval(id) -> deterministic classroom timers
+    if (nameLower === 'gettimer') {
+      record.referencedProps!.add('swf_elapsed_s');
+      stack.push({ kind: 'sexpr', code: '(round (* swf_elapsed_s 1000))' });
+      return;
+    }
+    if (nameLower === 'setinterval' && args.length >= 2) {
+      const fnArg = args[0];
+      const msArg = args[1];
+      const intervalMs = msArg?.kind === 'num' && Number.isFinite(msArg.numVal) ? Math.max(16, Math.round(msArg.numVal!)) : 0;
+      let bodyStart: number | undefined;
+      let bodyEnd: number | undefined;
+      let resolvedName = `timer_${record.timerRequests!.length + 1}`;
+      if (fnArg?.kind === 'func' && fnArg.bodyStartIdx !== undefined && fnArg.bodyEndIdx !== undefined) {
+        bodyStart = fnArg.bodyStartIdx;
+        bodyEnd = fnArg.bodyEndIdx;
+        if (fnArg.funcName) resolvedName = sanitizeAstIdent(fnArg.funcName);
+      } else {
+        const lookupName = fnArg?.kind === 'var' ? (fnArg.varName || '') : (fnArg?.kind === 'str' ? (fnArg.strVal || '') : '');
+        const userFnHit = lookupName ? definedFunctions.get(lookupName) : undefined;
+        if (userFnHit) {
+          bodyStart = userFnHit.startIdx;
+          bodyEnd = userFnHit.endIdx;
+          resolvedName = sanitizeAstIdent(lookupName);
+        }
+      }
+      if (intervalMs > 0 && bodyStart !== undefined && bodyEnd !== undefined && callInlineDepth < 4) {
+        const timerStmts: Avm1LiftedStatement[] = [];
+        callInlineDepth++;
+        evalRange(bodyStart, bodyEnd, activeGuard, [], timerStmts, fullTarget || clipPrefix, new Map());
+        callInlineDepth--;
+        if (timerStmts.length > 0) {
+          record.timerRequests!.push({
+            fnName: resolvedName,
+            intervalMs,
+            statements: timerStmts,
+          });
+          stack.push({ kind: 'num', numVal: record.timerRequests!.length });
+          return;
+        }
+      }
+    }
+    if (nameLower === 'clearinterval') {
+      // Classroom timers auto-clean on cartridge reset/unmount; allow clean script lift when paired with a lifted timer
+      if (record.timerRequests && record.timerRequests.length > 0) {
+        outStmts.push({ kind: 'setVar', varName: 'swf_timer_active', expr: '0', rawVal: 0, when: activeGuard });
+        stack.push({ kind: 'null' });
+        return;
+      }
     }
 
     // 4c. SharedObject.getLocal(slotName) -> record local-save skill intent

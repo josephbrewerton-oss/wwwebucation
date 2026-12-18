@@ -263,6 +263,7 @@
         cfgLoop: document.getElementById('cfg-loop'),
         cfgVolume: document.getElementById('cfg-volume'),
         cfgPhysics: document.getElementById('cfg-physics'),
+        cfgSmoothGlide: document.getElementById('cfg-smooth-glide'),
         physicsConfigSection: document.getElementById('physics-config-section'),
         cfgPhysicsGravity: document.getElementById('cfg-physics-gravity'),
         cfgPhysicsBounce: document.getElementById('cfg-physics-bounce'),

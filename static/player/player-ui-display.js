@@ -121,6 +121,7 @@
       { el: el.cfgLoop, key: 'showLoopToggle' },
       { el: el.cfgVolume, key: 'showVolumeControl' },
       { el: el.cfgPhysics, key: 'showPhysicsControls' },
+      { el: el.cfgSmoothGlide, key: 'smoothPieceGlide' },
     ];
 
     configInputs.forEach(({ el: inputEl, key }) => {
@@ -470,6 +471,9 @@
     if (c.renderQuality && this.engine && typeof this.engine.setRenderQuality === 'function') {
       this.engine.setRenderQuality(c.renderQuality);
     }
+    if (this.engine && typeof this.engine.setMotionPref === 'function' && typeof c.smoothPieceGlide === 'boolean') {
+      this.engine.setMotionPref(c.smoothPieceGlide);
+    }
 
     this.syncSettingsDrawerUI();
 
@@ -550,6 +554,7 @@
       { el: el.cfgScrubber, val: c.showTimelineScrubber },
       { el: el.cfgSpeed, val: c.showSpeedSelector },
       { el: el.cfgLang, val: c.showLanguageSelector },
+      { el: el.cfgSmoothGlide, val: Boolean(c.smoothPieceGlide) },
     ];
 
     inputs.forEach(({ el: inp, val }) => {

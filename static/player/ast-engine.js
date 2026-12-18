@@ -434,6 +434,8 @@
       const qNorm = String(initialQualityRaw).trim().toUpperCase();
       this._renderQuality = qNorm === 'LOW' ? 'LOW' : (qNorm === 'MEDIUM' || qNorm === 'MED' ? 'MEDIUM' : 'HIGH');
       this._swfQuality = this._renderQuality;
+      const glideParam = urlParams && urlParams.get('glide');
+      this._smoothPieceGlide = glideParam === '1' || glideParam === 'true' || Boolean(_store && _store.getItem('app_smooth_piece_glide') === 'true');
 
       if (_store && _store.ready && typeof _store.isReady === 'function' && !_store.isReady()) {
         _store.ready.then(() => {
@@ -2472,12 +2474,59 @@
         _qStore.setItem('app_render_quality', next);
       }
     } catch (_) {}
+    this._syncMotionPrefClass();
 
     if (typeof this.emit === 'function') {
       this.emit('renderqualitychange', { quality: next });
     }
     if (typeof this.notifyParent === 'function') {
       this.notifyParent({ type: 'RENDER_QUALITY_UPDATED', quality: next });
+    }
+    return next;
+  }
+
+  getMotionPref() {
+    return Boolean(this._smoothPieceGlide);
+  }
+
+  _syncMotionPrefClass() {
+    const stageSvg = (typeof this.getStageSvg === 'function' ? this.getStageSvg() : null) || this.stageSvg;
+    if (!stageSvg || !stageSvg.classList) return;
+    const allowGlide = Boolean(
+      this._smoothPieceGlide &&
+      !this.prefersReducedMotion &&
+      this._renderQuality !== 'LOW'
+    );
+    stageSvg.classList.toggle('lumina-glide-on', allowGlide);
+  }
+
+  snapMotionBriefly() {
+    const stageSvg = (typeof this.getStageSvg === 'function' ? this.getStageSvg() : null) || this.stageSvg;
+    if (!stageSvg || !stageSvg.classList) return;
+    stageSvg.classList.add('lumina-glide-snap');
+    if (typeof requestAnimationFrame === 'function') {
+      requestAnimationFrame(() => {
+        requestAnimationFrame(() => {
+          if (stageSvg && stageSvg.classList) stageSvg.classList.remove('lumina-glide-snap');
+        });
+      });
+    } else {
+      stageSvg.classList.remove('lumina-glide-snap');
+    }
+  }
+
+  setMotionPref(enabled) {
+    const next = Boolean(enabled);
+    this._smoothPieceGlide = next;
+    this._syncMotionPrefClass();
+    try {
+      const _mStore = typeof globalThis !== 'undefined' ? globalThis.ASTLocalStore : null;
+      if (_mStore && typeof _mStore.setItem === 'function') {
+        _mStore.setItem('app_smooth_piece_glide', String(next));
+      }
+    } catch (_) {}
+    if (typeof this.emit === 'function') {
+      this.emit('motionprefchange', { smoothPieceGlide: next });
     }
     return next;
   }

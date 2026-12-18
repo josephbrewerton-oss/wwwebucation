@@ -47,6 +47,9 @@ export interface PlayerDisplayConfig {
   // Native Vector & Filter Render Quality ('LOW' | 'MEDIUM' | 'HIGH')
   renderQuality?: PlayerRenderQuality;
 
+  // Opt-in smooth CSS piece glide for board games (Chess & Draughts; respects prefers-reduced-motion & LOW Eco Mode)
+  smoothPieceGlide?: boolean;
+
   // Gemini Nano Co-Pilot Beta Integration
   ai_copilot_beta?: boolean;         // ✨ Gemini Nano On-Device Co-Pilot (Bidirectional RPC Beta)
 }

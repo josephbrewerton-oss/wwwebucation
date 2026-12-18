@@ -196,15 +196,19 @@ export function renderPlayerShellHtml(params: PlayerShellTemplateParams): string
             📄 Lab Sheet / PDF
           </button>
 
+          <button type="button" id="player-btn-share-state" style="padding:4px 10px; border-radius:6px; background:#1e293b; color:#7dd3fc; border:1px solid #0284c7; font-size:0.76rem; font-weight:700; cursor:pointer; display:inline-flex; align-items:center; gap:4px; white-space:nowrap;" title="Share this exact board position or lab setup via compact URL hash and offline QR code">
+            Share State
+          </button>
+
           <button type="button" id="player-btn-teacher-tools" aria-expanded="false" style="padding:4px 10px; border-radius:6px; background:#0f172a; color:#94a3b8; border:1px solid #334155; font-size:0.74rem; font-weight:700; cursor:pointer; display:inline-flex; align-items:center; gap:4px; white-space:nowrap;" title="Show or hide teacher &amp; technical authoring tools">
             🧰 Teacher Tools ▾
           </button>
 
           <div id="player-teacher-tools-group" style="display:none; align-items:center; gap:8px; flex-wrap:wrap; padding-left:6px; border-left:1px solid #334155;">
-            <button type="button" id="player-btn-open" aria-expanded="false" style="padding:4px 10px; border-radius:6px; background:#1e293b; color:#38bdf8; border:1px solid #0284c7; font-size:0.76rem; font-weight:700; cursor:pointer; display:inline-flex; align-items:center; gap:4px; white-space:nowrap;" title="Import any teaching object (.astb, .ast, .ast.svg, .svg, Video .mp4/.webm, Flash .swf, or .json) — auto-detected offline">
+            <button type="button" id="player-btn-open" aria-expanded="false" style="padding:4px 10px; border-radius:6px; background:#1e293b; color:#38bdf8; border:1px solid #0284c7; font-size:0.76rem; font-weight:700; cursor:pointer; display:inline-flex; align-items:center; gap:4px; white-space:nowrap;" title="Import any teaching object (.astbs subject pack, .astb, .ast, .ast.svg, .svg, Video .mp4/.webm, Flash .swf, or .json) — auto-detected offline">
               📥 Import Any Lab
             </button>
-            <input type="file" id="media-player-file-input" accept=".astb,.ast,.ast.svg,.svg,.mp4,.webm,.swf,.json" multiple style="display:none;" />
+            <input type="file" id="media-player-file-input" accept=".astbs,.astb,.ast,.ast.svg,.svg,.mp4,.webm,.swf,.json" multiple style="display:none;" />
 
             <button type="button" id="player-btn-embed" style="padding:4px 10px; border-radius:6px; background:#1e293b; color:#34d399; border:1px solid #059669; font-size:0.76rem; font-weight:700; cursor:pointer; white-space:nowrap;" title="Get Responsive LMS Embed Snippet (Canvas, Moodle, Google Classroom)">
               🔗 Embed in Class
@@ -234,8 +238,8 @@ export function renderPlayerShellHtml(params: PlayerShellTemplateParams): string
           title="Lumina Interactive Vector Stage">
         </iframe>
         <div id="player-drop-overlay" style="display:none; position:absolute; inset:0; background:rgba(15,23,42,0.88); border:3px dashed #38bdf8; pointer-events:none; align-items:center; justify-content:center; flex-direction:column; gap:8px; color:#f8fafc; text-align:center; padding:24px; z-index:20;">
-          <div style="font-size:1.15rem; font-weight:800;">📥 Drop Any Lab or Teaching Object</div>
-          <div style="font-size:0.8rem; color:#bae6fd;">Auto-detects .astb, .ast, .ast.svg, .svg, Video .mp4/.webm, Flash .swf &amp; .json offline</div>
+          <div style="font-size:1.15rem; font-weight:800;">📥 Drop Any Lab or Subject Pack</div>
+          <div style="font-size:0.8rem; color:#bae6fd;">Auto-detects .astbs subject packs, .astb, .ast, .ast.svg, .svg, Video .mp4/.webm, Flash .swf &amp; .json offline</div>
         </div>
       </div>
 

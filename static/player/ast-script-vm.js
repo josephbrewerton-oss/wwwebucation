@@ -1756,6 +1756,14 @@
       env.define('getUndoDepth', makeNative(() => self._undoStack.length), true);
       env.define('getRedoDepth', makeNative(() => self._redoStack.length), true);
 
+      env.define('snapMotion', makeNative(() => {
+        if (engine && typeof engine.snapMotionBriefly === 'function') {
+          engine.snapMotionBriefly();
+          return true;
+        }
+        return false;
+      }), true);
+
       // Batch variable update (skips unchanged values and flushes engine bindings once)
       env.define('setVarsBatch', makeNative((args) => {
         const map = args[0];

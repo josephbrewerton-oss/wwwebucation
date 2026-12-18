@@ -146,6 +146,10 @@ export function bindPlayerMessageBridge(deps: BindPlayerMessageBridgeDeps): Play
         if (savedCfg && savedCfg.renderQuality) {
           transport.postToPlayer({ type: 'SET_RENDER_QUALITY', quality: savedCfg.renderQuality });
         }
+        transport.postToPlayer({
+          type: 'SET_MOTION_PREF',
+          smoothPieceGlide: Boolean(savedCfg?.smoothPieceGlide),
+        });
       } catch (_) {}
       if (state.bslActive) {
         transport.postToPlayer({ type: 'SET_BSL', enabled: true });
@@ -183,6 +187,38 @@ export function bindPlayerMessageBridge(deps: BindPlayerMessageBridgeDeps): Play
         if (state.stageMediaInputActive) transport.focusPlayerStage();
       }
       updatePlayButtonUI(Boolean(e.data.isPlaying));
+
+      if (state.pendingStateHash) {
+        const rawHash = state.pendingStateHash;
+        const readyPreset = typeof e.data.preset === 'string' ? normalizePresetId(e.data.preset) : '';
+        void import('../../utils/lessonStateCodec')
+          .then(({ decodeLessonState }) => {
+            if (state.pageDisposed || !state.pendingStateHash) return;
+            const decoded = decodeLessonState(rawHash);
+            if (!decoded) {
+              state.pendingStateHash = null;
+              return;
+            }
+            const targetPreset = normalizePresetId(decoded.presetId);
+            if (targetPreset && readyPreset && readyPreset !== targetPreset) {
+              updatePreset(targetPreset, false, false);
+              return;
+            }
+            if (targetPreset && !readyPreset && targetPreset !== state.activePreset) {
+              updatePreset(targetPreset, false, false);
+              return;
+            }
+            state.pendingStateHash = null;
+            transport.postToPlayer({
+              type: 'RESTORE_LESSON_STATE',
+              snapshot: decoded,
+              snapMotion: true,
+            });
+          })
+          .catch(() => {
+            state.pendingStateHash = null;
+          });
+      }
 
       if (state.swfDistillSession.active && state.swfDistillSession.pendingAutoAction) {
         setTimeout(() => {

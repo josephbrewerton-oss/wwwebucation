@@ -100,9 +100,12 @@ export function renderPlayerPage(): HTMLElement {
   const autoOpenLabDrawer = toolParam === 'lab';
   const importParam = (params.get('import') || '').toLowerCase();
 
+  const rawBootHash = typeof window !== 'undefined' ? window.location.hash || '' : '';
+  const initialPendingStateHash = rawBootHash.includes('st=v2.') ? rawBootHash : null;
+
   // Launcher-First Grid: keep player iframe unloaded (0 KB engine download, 0% CPU) until a lab is selected or deep-linked
   const initialStageOpen = Boolean(
-    requestedPresetParam || initialSrcParam || pendingAutoEppBench || pendingAutoOpenStudio || autoOpenLabDrawer
+    requestedPresetParam || initialSrcParam || pendingAutoEppBench || pendingAutoOpenStudio || autoOpenLabDrawer || initialPendingStateHash
   );
 
   if (params.get('bsl') === '1' && !getBslEnabled()) {
@@ -122,6 +125,7 @@ export function renderPlayerPage(): HTMLElement {
     initialExternalSrc,
     pendingAutoEppBench,
     pendingAutoOpenStudio,
+    pendingStateHash: initialPendingStateHash,
     activeDrawer: autoOpenLabDrawer ? 'lab' : null,
     launcherImportPanel:
       !initialStageOpen && (importParam === 'create' || toolParam === 'create')
@@ -204,6 +208,7 @@ export function renderPlayerPage(): HTMLElement {
     teacherToolsGroup: container.querySelector<HTMLDivElement>('#player-teacher-tools-group'),
     logCsvBtn: container.querySelector<HTMLButtonElement>('#player-btn-log-csv'),
     labSheetBtn: container.querySelector<HTMLButtonElement>('#player-btn-lab-sheet'),
+    shareStateBtn: container.querySelector<HTMLButtonElement>('#player-btn-share-state'),
     openBtn: container.querySelector<HTMLButtonElement>('#player-btn-open')!,
     swfImportBtn: container.querySelector<HTMLButtonElement>('#player-btn-swf-import'),
     embedBtn: container.querySelector<HTMLButtonElement>('#player-btn-embed'),
@@ -986,6 +991,11 @@ export function renderPlayerPage(): HTMLElement {
 
   dom.labSheetBtn?.addEventListener('click', () => {
     state.activeDrawer = state.activeDrawer === 'lab-sheet' ? null : 'lab-sheet';
+    drawers.renderActiveDrawer();
+  });
+
+  dom.shareStateBtn?.addEventListener('click', () => {
+    state.activeDrawer = state.activeDrawer === 'share-state' ? null : 'share-state';
     drawers.renderActiveDrawer();
   });
 
