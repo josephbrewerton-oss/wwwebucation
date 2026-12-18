@@ -1,0 +1,598 @@
+<svg id="scene-svg" viewBox="0 0 800 480" width="100%" height="100%" xmlns="http://www.w3.org/2000/svg" style="user-select:none;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;">
+  <defs>
+    <linearGradient id="board-frame" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#3b2618" />
+      <stop offset="50%" stop-color="#24160e" />
+      <stop offset="100%" stop-color="#140c08" />
+    </linearGradient>
+    <linearGradient id="sq-light" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#ead7b7" />
+      <stop offset="100%" stop-color="#d4b88c" />
+    </linearGradient>
+    <linearGradient id="sq-dark" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#5c3a21" />
+      <stop offset="100%" stop-color="#3b2312" />
+    </linearGradient>
+    <linearGradient id="hud-bar" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#1e293b" />
+      <stop offset="100%" stop-color="#0f172a" />
+    </linearGradient>
+    <linearGradient id="panel-bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#131c31" />
+      <stop offset="100%" stop-color="#0c1324" />
+    </linearGradient>
+    <radialGradient id="chk-white" cx="35%" cy="30%" r="70%">
+      <stop offset="0%" stop-color="#fffdf7" />
+      <stop offset="65%" stop-color="#f5ecd6" />
+      <stop offset="100%" stop-color="#c8b48a" />
+    </radialGradient>
+    <radialGradient id="chk-black" cx="35%" cy="30%" r="70%">
+      <stop offset="0%" stop-color="#475569" />
+      <stop offset="55%" stop-color="#1e293b" />
+      <stop offset="100%" stop-color="#090d16" />
+    </radialGradient>
+    <g id="chess-pawn-shape">
+      <circle cx="0" cy="-6" r="5.5" />
+      <path d="M-5.5,1 Q0,-1 5.5,1 L7.5,11 L-7.5,11 Z" />
+      <rect x="-10" y="11" width="20" height="3.5" rx="1.5" />
+    </g>
+    <g id="chess-knight-shape">
+      <path d="M-7,11 L-6,2 L-9,-1 L-6,-8 L-1,-12 L4,-11 L8,-6 L6,0 L3,2 L6,11 Z" />
+      <circle cx="2.5" cy="-7.5" r="1.2" fill="#0f172a" stroke="none" />
+      <rect x="-10" y="11" width="20" height="3.5" rx="1.5" />
+    </g>
+    <g id="chess-bishop-shape">
+      <circle cx="0" cy="-11" r="2.2" />
+      <path d="M-4.5,-8 Q-8,-2 -5,4 L-7,11 L7,11 L5,4 Q8,-2 4.5,-8 Z" />
+      <line x1="-2.5" y1="-3" x2="2.5" y2="2" stroke-width="1.4" />
+      <rect x="-10" y="11" width="20" height="3.5" rx="1.5" />
+    </g>
+    <g id="chess-rook-shape">
+      <path d="M-8,-11 L-8,-6 L-5,-6 L-5,-8 L-2,-8 L-2,-6 L2,-6 L2,-8 L5,-8 L5,-6 L8,-6 L8,-11 L5.5,-11 L5.5,-9 L2.5,-9 L2.5,-11 L-2.5,-11 L-2.5,-9 L-5.5,-9 L-5.5,-11 Z" />
+      <polygon points="-6,-6 6,-6 7.5,11 -7.5,11" />
+      <rect x="-10.5" y="11" width="21" height="3.5" rx="1.5" />
+    </g>
+    <g id="chess-queen-shape">
+      <circle cx="-8.5" cy="-8" r="1.8" />
+      <circle cx="-4.2" cy="-10.5" r="1.8" />
+      <circle cx="0" cy="-12" r="2" />
+      <circle cx="4.2" cy="-10.5" r="1.8" />
+      <circle cx="8.5" cy="-8" r="1.8" />
+      <polygon points="-8.5,-6 -5,11 5,11 8.5,-6 4.2,2 0,-7 -4.2,2" />
+      <rect x="-10.5" y="11" width="21" height="3.5" rx="1.5" />
+    </g>
+    <g id="chess-king-shape">
+      <line x1="0" y1="-15" x2="0" y2="-8" stroke-width="2" />
+      <line x1="-3" y1="-12.5" x2="3" y2="-12.5" stroke-width="2" />
+      <path d="M-6,-8 L6,-8 L8,11 L-8,11 Z" />
+      <rect x="-10.5" y="11" width="21" height="3.5" rx="1.5" />
+    </g>
+  </defs>
+  <rect x="0" y="0" width="800" height="480" fill="#0b1120" />
+  <rect x="12" y="10" width="776" height="460" rx="14" fill="url(#board-frame)" stroke="#64748b" stroke-width="1.5" />
+  <rect x="22" y="18" width="756" height="38" rx="8" fill="url(#hud-bar)" stroke="#334155" stroke-width="1" />
+  <g id="turn-badge">
+    <rect id="turn-badge-bg" x="28" y="23" width="122" height="28" rx="6" fill="#0f172a" stroke="#facc15" stroke-width="1.6" />
+    <circle id="turn-dot" cx="42" cy="37" r="6" fill="#f5ecd6" stroke="#92400e" stroke-width="1.5" />
+    <text id="turn-label" x="53" y="41" fill="#f8fafc" font-size="10.5" font-weight="700" letter-spacing="0.4">YOUR TURN</text>
+  </g>
+  <rect x="155" y="23" width="74" height="28" rx="6" fill="#0f172a" stroke="#475569" stroke-width="1" />
+  <text id="moves-left-txt" x="192" y="41" fill="#38bdf8" font-size="10" font-weight="700" text-anchor="middle">16 vs 16</text>
+  <text id="w-rem-text" x="236" y="41" fill="#f5ecd6" font-size="10.5" font-weight="600">Ivory: 16</text>
+  <text id="b-rem-text" x="296" y="41" fill="#94a3b8" font-size="10.5" font-weight="600">Ebony: 16</text>
+  <g id="match-score">
+    <rect id="match-score-bg" x="362" y="23" width="98" height="28" rx="6" fill="#0f172a" stroke="#475569" stroke-width="1.2" />
+    <text x="411" y="33" fill="#94a3b8" font-size="7.5" font-weight="700" text-anchor="middle" letter-spacing="0.6">MATCH</text>
+    <text id="match-score-txt" x="411" y="45" fill="#facc15" font-size="10.5" font-weight="700" text-anchor="middle">0 – 0</text>
+  </g>
+  <g id="btn-difficulty" style="cursor:pointer">
+    <rect id="btn-difficulty-bg" x="466" y="23" width="66" height="28" rx="6" fill="#1e293b" stroke="#38bdf8" stroke-width="1.4" />
+    <text x="499" y="33" fill="#94a3b8" font-size="7" font-weight="700" text-anchor="middle" letter-spacing="0.5">MODE</text>
+    <text id="btn-difficulty-txt" x="499" y="45" fill="#7dd3fc" font-size="10" font-weight="800" text-anchor="middle">MED</text>
+  </g>
+  <g id="btn-undo" style="cursor:pointer">
+    <rect id="btn-undo-bg" x="538" y="23" width="54" height="28" rx="6" fill="#1e293b" stroke="#64748b" stroke-width="1.2" />
+    <text x="565" y="41" fill="#e2e8f0" font-size="10" font-weight="700" text-anchor="middle">UNDO</text>
+  </g>
+  <g id="btn-hint" style="cursor:pointer">
+    <rect x="598" y="23" width="52" height="28" rx="6" fill="#1e293b" stroke="#f59e0b" stroke-width="1.2" />
+    <text x="624" y="41" fill="#fbbf24" font-size="10" font-weight="700" text-anchor="middle">HINT</text>
+  </g>
+  <g id="btn-new" style="cursor:pointer">
+    <rect x="656" y="23" width="52" height="28" rx="6" fill="#1e293b" stroke="#38bdf8" stroke-width="1.2" />
+    <text x="682" y="41" fill="#7dd3fc" font-size="10" font-weight="700" text-anchor="middle">NEW</text>
+  </g>
+  <g id="btn-reset-score" style="cursor:pointer">
+    <rect x="714" y="23" width="56" height="28" rx="6" fill="#1e293b" stroke="#475569" stroke-width="1.2" />
+    <text x="742" y="41" fill="#cbd5e1" font-size="9.5" font-weight="700" text-anchor="middle">RESET</text>
+  </g>
+  <g id="left-sidebar">
+    <g id="ivory-card">
+      <rect x="22" y="66" width="136" height="108" rx="8" fill="url(#panel-bg)" stroke="#475569" stroke-width="1.1" />
+      <circle cx="38" cy="85" r="8" fill="url(#chk-white)" stroke="#92400e" stroke-width="1.4" />
+      <text id="ivory-card-title" x="53" y="89" fill="#f5ecd6" font-size="11" font-weight="700">IVORY (YOU)</text>
+      <line x1="30" y1="100" x2="150" y2="100" stroke="#1e293b" stroke-width="1" />
+      <text x="34" y="119" fill="#94a3b8" font-size="9.5" font-weight="600">CAPTURED EBONY</text>
+      <text id="b-cap-text" x="146" y="121" fill="#4ade80" font-size="15" font-weight="800" text-anchor="end">0</text>
+      <rect x="32" y="136" width="116" height="26" rx="5" fill="#0f172a" stroke="#334155" stroke-width="1" />
+      <text id="w-status-text" x="90" y="153" fill="#facc15" font-size="10.5" font-weight="700" text-anchor="middle">Material: Even</text>
+    </g>
+    <g id="ebony-card">
+      <rect x="22" y="184" width="136" height="108" rx="8" fill="url(#panel-bg)" stroke="#475569" stroke-width="1.1" />
+      <circle cx="38" cy="203" r="8" fill="url(#chk-black)" stroke="#94a3b8" stroke-width="1.4" />
+      <text id="ebony-card-title" x="53" y="207" fill="#cbd5e1" font-size="11" font-weight="700">EBONY (AI)</text>
+      <line x1="30" y1="218" x2="150" y2="218" stroke="#1e293b" stroke-width="1" />
+      <text x="34" y="237" fill="#94a3b8" font-size="9.5" font-weight="600">CAPTURED IVORY</text>
+      <text id="w-cap-text" x="146" y="239" fill="#f43f5e" font-size="15" font-weight="800" text-anchor="end">0</text>
+      <rect x="32" y="254" width="116" height="26" rx="5" fill="#0f172a" stroke="#334155" stroke-width="1" />
+      <text id="b-status-text" x="90" y="271" fill="#38bdf8" font-size="10.5" font-weight="700" text-anchor="middle">Material: Even</text>
+    </g>
+    <g id="draw-clock-card">
+      <rect x="22" y="302" width="136" height="124" rx="8" fill="url(#panel-bg)" stroke="#475569" stroke-width="1.1" />
+      <text x="90" y="323" fill="#e2e8f0" font-size="10" font-weight="700" text-anchor="middle" letter-spacing="0.6">50-MOVE CLOCK</text>
+      <line x1="32" y1="331" x2="148" y2="331" stroke="#1e293b" stroke-width="1" />
+      <rect x="34" y="344" width="112" height="9" rx="4.5" fill="#1e293b" stroke="#334155" stroke-width="0.8" />
+      <rect id="draw-bar-fill" x="34" y="344" width="0" height="9" rx="4.5" fill="#38bdf8" />
+      <text id="draw-clock-txt" x="90" y="372" fill="#f8fafc" font-size="12" font-weight="700" text-anchor="middle">0 / 50 moves</text>
+      <text x="90" y="392" fill="#94a3b8" font-size="8.5" text-anchor="middle">Resets on capture</text>
+      <text x="90" y="405" fill="#94a3b8" font-size="8.5" text-anchor="middle">or pawn move</text>
+    </g>
+  </g>
+  <g id="board-coords" fill="#d4b88c" font-size="9.5" font-weight="700" opacity="0.85" pointer-events="none">
+    <text x="171" y="92" text-anchor="end">8</text>
+    <text x="171" y="137" text-anchor="end">7</text>
+    <text x="171" y="182" text-anchor="end">6</text>
+    <text x="171" y="227" text-anchor="end">5</text>
+    <text x="171" y="272" text-anchor="end">4</text>
+    <text x="171" y="317" text-anchor="end">3</text>
+    <text x="171" y="362" text-anchor="end">2</text>
+    <text x="171" y="407" text-anchor="end">1</text>
+    <text x="202.5" y="439" text-anchor="middle">A</text>
+    <text x="247.5" y="439" text-anchor="middle">B</text>
+    <text x="292.5" y="439" text-anchor="middle">C</text>
+    <text x="337.5" y="439" text-anchor="middle">D</text>
+    <text x="382.5" y="439" text-anchor="middle">E</text>
+    <text x="427.5" y="439" text-anchor="middle">F</text>
+    <text x="472.5" y="439" text-anchor="middle">G</text>
+    <text x="517.5" y="439" text-anchor="middle">H</text>
+  </g>
+  <g id="board-grid">
+    <rect id="sq-0" class="dg-sq" data-sq="0" x="180" y="66" width="45" height="45" fill="url(#sq-light)" style="cursor:pointer" />
+    <rect id="sq-1" class="dg-sq" data-sq="1" x="225" y="66" width="45" height="45" fill="url(#sq-dark)" style="cursor:pointer" />
+    <rect id="sq-2" class="dg-sq" data-sq="2" x="270" y="66" width="45" height="45" fill="url(#sq-light)" style="cursor:pointer" />
+    <rect id="sq-3" class="dg-sq" data-sq="3" x="315" y="66" width="45" height="45" fill="url(#sq-dark)" style="cursor:pointer" />
+    <rect id="sq-4" class="dg-sq" data-sq="4" x="360" y="66" width="45" height="45" fill="url(#sq-light)" style="cursor:pointer" />
+    <rect id="sq-5" class="dg-sq" data-sq="5" x="405" y="66" width="45" height="45" fill="url(#sq-dark)" style="cursor:pointer" />
+    <rect id="sq-6" class="dg-sq" data-sq="6" x="450" y="66" width="45" height="45" fill="url(#sq-light)" style="cursor:pointer" />
+    <rect id="sq-7" class="dg-sq" data-sq="7" x="495" y="66" width="45" height="45" fill="url(#sq-dark)" style="cursor:pointer" />
+    <rect id="sq-8" class="dg-sq" data-sq="8" x="180" y="111" width="45" height="45" fill="url(#sq-dark)" style="cursor:pointer" />
+    <rect id="sq-9" class="dg-sq" data-sq="9" x="225" y="111" width="45" height="45" fill="url(#sq-light)" style="cursor:pointer" />
+    <rect id="sq-10" class="dg-sq" data-sq="10" x="270"y="111" width="45" height="45" fill="url(#sq-dark)" style="cursor:pointer" />
+    <rect id="sq-11" class="dg-sq" data-sq="11" x="315" y="111" width="45" height="45" fill="url(#sq-light)" style="cursor:pointer" />
+    <rect id="sq-12" class="dg-sq" data-sq="12" x="360" y="111" width="45" height="45" fill="url(#sq-dark)" style="cursor:pointer" />
+    <rect id="sq-13" class="dg-sq" data-sq="13" x="405" y="111" width="45" height="45" fill="url(#sq-light)" style="cursor:pointer" />
+    <rect id="sq-14" class="dg-sq" data-sq="14" x="450" y="111" width="45" height="45" fill="url(#sq-dark)" style="cursor:pointer" />
+    <rect id="sq-15" class="dg-sq" data-sq="15" x="495" y="111" width="45" height="45" fill="url(#sq-light)" style="cursor:pointer" />
+    <rect id="sq-16" class="dg-sq" data-sq="16" x="180" y="156" width="45" height="45" fill="url(#sq-light)" style="cursor:pointer" />
+    <rect id="sq-17" class="dg-sq" data-sq="17" x="225" y="156" width="45" height="45" fill="url(#sq-dark)" style="cursor:pointer" />
+    <rect id="sq-18" class="dg-sq" data-sq="18" x="270" y="156" width="45" height="45" fill="url(#sq-light)" style="cursor:pointer" />
+    <rect id="sq-19" class="dg-sq" data-sq="19" x="315" y="156" width="45" height="45" fill="url(#sq-dark)" style="cursor:pointer" />
+    <rect id="sq-20" class="dg-sq" data-sq="20" x="360" y="156" width="45" height="45" fill="url(#sq-light)" style="cursor:pointer" />
+    <rect id="sq-21" class="dg-sq" data-sq="21" x="405" y="156" width="45" height="45" fill="url(#sq-dark)" style="cursor:pointer" />
+    <rect id="sq-22" class="dg-sq" data-sq="22" x="450" y="156" width="45" height="45" fill="url(#sq-light)" style="cursor:pointer" />
+    <rect id="sq-23" class="dg-sq" data-sq="23" x="495" y="156" width="45" height="45" fill="url(#sq-dark)" style="cursor:pointer" />
+    <rect id="sq-24" class="dg-sq" data-sq="24" x="180" y="201" width="45" height="45" fill="url(#sq-dark)" style="cursor:pointer" />
+    <rect id="sq-25" class="dg-sq" data-sq="25" x="225" y="201" width="45" height="45" fill="url(#sq-light)" style="cursor:pointer" />
+    <rect id="sq-26" class="dg-sq" data-sq="26" x="270" y="201" width="45" height="45" fill="url(#sq-dark)" style="cursor:pointer" />
+    <rect id="sq-27" class="dg-sq" data-sq="27" x="315" y="201" width="45" height="45" fill="url(#sq-light)" style="cursor:pointer" />
+    <rect id="sq-28" class="dg-sq" data-sq="28" x="360" y="201" width="45" height="45" fill="url(#sq-dark)" style="cursor:pointer" />
+    <rect id="sq-29" class="dg-sq" data-sq="29" x="405" y="201" width="45" height="45" fill="url(#sq-light)" style="cursor:pointer" />
+    <rect id="sq-30" class="dg-sq" data-sq="30" x="450" y="201" width="45" height="45" fill="url(#sq-dark)" style="cursor:pointer" />
+    <rect id="sq-31" class="dg-sq" data-sq="31" x="495" y="201" width="45" height="45" fill="url(#sq-light)" style="cursor:pointer" />
+    <rect id="sq-32" class="dg-sq" data-sq="32" x="180" y="246" width="45" height="45" fill="url(#sq-light)" style="cursor:pointer" />
+    <rect id="sq-33" class="dg-sq" data-sq="33" x="225" y="246" width="45" height="45" fill="url(#sq-dark)" style="cursor:pointer" />
+    <rect id="sq-34" class="dg-sq" data-sq="34" x="270" y="246" width="45" height="45" fill="url(#sq-light)" style="cursor:pointer" />
+    <rect id="sq-35" class="dg-sq" data-sq="35" x="315" y="246" width="45" height="45" fill="url(#sq-dark)" style="cursor:pointer" />
+    <rect id="sq-36" class="dg-sq" data-sq="36" x="360" y="246" width="45" height="45" fill="url(#sq-light)" style="cursor:pointer" />
+    <rect id="sq-37" class="dg-sq" data-sq="37" x="405" y="246" width="45" height="45" fill="url(#sq-dark)" style="cursor:pointer" />
+    <rect id="sq-38" class="dg-sq" data-sq="38" x="450" y="246" width="45" height="45" fill="url(#sq-light)" style="cursor:pointer" />
+    <rect id="sq-39" class="dg-sq" data-sq="39" x="495" y="246" width="45" height="45" fill="url(#sq-dark)" style="cursor:pointer" />
+    <rect id="sq-40" class="dg-sq" data-sq="40" x="180" y="291" width="45" height="45" fill="url(#sq-dark)" style="cursor:pointer" />
+    <rect id="sq-41" class="dg-sq" data-sq="41" x="225" y="291" width="45" height="45" fill="url(#sq-light)" style="cursor:pointer" />
+    <rect id="sq-42" class="dg-sq" data-sq="42" x="270" y="291" width="45" height="45" fill="url(#sq-dark)" style="cursor:pointer" />
+    <rect id="sq-43" class="dg-sq" data-sq="43" x="315" y="291" width="45" height="45" fill="url(#sq-light)" style="cursor:pointer" />
+    <rect id="sq-44" class="dg-sq" data-sq="44" x="360" y="291" width="45" height="45" fill="url(#sq-dark)" style="cursor:pointer" />
+    <rect id="sq-45" class="dg-sq" data-sq="45" x="405" y="291" width="45" height="45" fill="url(#sq-light)" style="cursor:pointer" />
+    <rect id="sq-46" class="dg-sq" data-sq="46" x="450" y="291" width="45" height="45" fill="url(#sq-dark)" style="cursor:pointer" />
+    <rect id="sq-47" class="dg-sq" data-sq="47" x="495" y="291" width="45" height="45" fill="url(#sq-light)" style="cursor:pointer" />
+    <rect id="sq-48" class="dg-sq" data-sq="48" x="180" y="336" width="45" height="45" fill="url(#sq-light)" style="cursor:pointer" />
+    <rect id="sq-49" class="dg-sq" data-sq="49" x="225" y="336" width="45" height="45" fill="url(#sq-dark)" style="cursor:pointer" />
+    <rect id="sq-50" class="dg-sq" data-sq="50" x="270" y="336" width="45" height="45" fill="url(#sq-light)" style="cursor:pointer" />
+    <rect id="sq-51" class="dg-sq" data-sq="51" x="315" y="336" width="45" height="45" fill="url(#sq-dark)" style="cursor:pointer" />
+    <rect id="sq-52" class="dg-sq" data-sq="52" x="360" y="336" width="45" height="45" fill="url(#sq-light)" style="cursor:pointer" />
+    <rect id="sq-53" class="dg-sq" data-sq="53" x="405" y="336" width="45" height="45" fill="url(#sq-dark)" style="cursor:pointer" />
+    <rect id="sq-54" class="dg-sq" data-sq="54" x="450" y="336" width="45" height="45" fill="url(#sq-light)" style="cursor:pointer" />
+    <rect id="sq-55" class="dg-sq" data-sq="55" x="495" y="336" width="45" height="45" fill="url(#sq-dark)" style="cursor:pointer" />
+    <rect id="sq-56" class="dg-sq" data-sq="56" x="180" y="381" width="45" height="45" fill="url(#sq-dark)" style="cursor:pointer" />
+    <rect id="sq-57" class="dg-sq" data-sq="57" x="225" y="381" width="45" height="45" fill="url(#sq-light)" style="cursor:pointer" />
+    <rect id="sq-58" class="dg-sq" data-sq="58" x="270" y="381" width="45" height="45" fill="url(#sq-dark)" style="cursor:pointer" />
+    <rect id="sq-59" class="dg-sq" data-sq="59" x="315" y="381" width="45" height="45" fill="url(#sq-light)" style="cursor:pointer" />
+    <rect id="sq-60" class="dg-sq" data-sq="60" x="360" y="381" width="45" height="45" fill="url(#sq-dark)" style="cursor:pointer" />
+    <rect id="sq-61" class="dg-sq" data-sq="61" x="405" y="381" width="45" height="45" fill="url(#sq-light)" style="cursor:pointer" />
+    <rect id="sq-62" class="dg-sq" data-sq="62" x="450" y="381" width="45" height="45" fill="url(#sq-dark)" style="cursor:pointer" />
+    <rect id="sq-63" class="dg-sq" data-sq="63" x="495" y="381" width="45" height="45" fill="url(#sq-light)" style="cursor:pointer" />
+    <rect x="180" y="66" width="360" height="360" fill="none" stroke="#92400e" stroke-width="2.5" pointer-events="none" />
+  </g>
+  <g id="highlights" pointer-events="none">
+    <rect id="hl-0" x="182.5" y="68.5" width="40" height="40" rx="5" stroke-width="2.5" display="none" />
+    <rect id="hl-1" x="227.5" y="68.5" width="40" height="40" rx="5" stroke-width="2.5" display="none" />
+    <rect id="hl-2" x="272.5" y="68.5" width="40" height="40" rx="5" stroke-width="2.5" display="none" />
+    <rect id="hl-3" x="317.5" y="68.5" width="40" height="40" rx="5" stroke-width="2.5" display="none" />
+    <rect id="hl-4" x="362.5" y="68.5" width="40" height="40" rx="5" stroke-width="2.5" display="none" />
+    <rect id="hl-5" x="407.5" y="68.5" width="40" height="40" rx="5" stroke-width="2.5" display="none" />
+    <rect id="hl-6" x="452.5" y="68.5" width="40" height="40" rx="5" stroke-width="2.5" display="none" />
+    <rect id="hl-7" x="497.5" y="68.5" width="40" height="40" rx="5" stroke-width="2.5" display="none" />
+    <rect id="hl-8" x="182.5" y="113.5" width="40" height="40" rx="5" stroke-width="2.5" display="none" />
+    <rect id="hl-9" x="227.5" y="113.5" width="40" height="40" rx="5" stroke-width="2.5" display="none" />
+    <rect id="hl-10" x="272.5" y="113.5" width="40" height="40" rx="5" stroke-width="2.5" display="none" />
+    <rect id="hl-11" x="317.5" y="113.5" width="40" height="40" rx="5" stroke-width="2.5" display="none" />
+    <rect id="hl-12" x="362.5" y="113.5" width="40" height="40" rx="5" stroke-width="2.5" display="none" />
+    <rect id="hl-13" x="407.5" y="113.5" width="40" height="40" rx="5" stroke-width="2.5" display="none" />
+    <rect id="hl-14" x="452.5" y="113.5" width="40" height="40" rx="5" stroke-width="2.5" display="none" />
+    <rect id="hl-15" x="497.5" y="113.5" width="40" height="40" rx="5" stroke-width="2.5" display="none" />
+    <rect id="hl-16" x="182.5" y="158.5" width="40" height="40" rx="5" stroke-width="2.5" display="none" />
+    <rect id="hl-17" x="227.5" y="158.5" width="40" height="40" rx="5" stroke-width="2.5" display="none" />
+    <rect id="hl-18" x="272.5" y="158.5" width="40" height="40" rx="5" stroke-width="2.5" display="none" />
+    <rect id="hl-19" x="317.5" y="158.5" width="40" height="40" rx="5" stroke-width="2.5" display="none" />
+    <rect id="hl-20" x="362.5" y="158.5" width="40" height="40" rx="5" stroke-width="2.5" display="none" />
+    <rect id="hl-21" x="407.5" y="158.5" width="40" height="40" rx="5" stroke-width="2.5" display="none" />
+    <rect id="hl-22" x="452.5" y="158.5" width="40" height="40" rx="5" stroke-width="2.5" display="none" />
+    <rect id="hl-23" x="497.5" y="158.5" width="40" height="40" rx="5" stroke-width="2.5" display="none" />
+    <rect id="hl-24" x="182.5" y="203.5" width="40" height="40" rx="5" stroke-width="2.5" display="none" />
+    <rect id="hl-25" x="227.5" y="203.5" width="40" height="40" rx="5" stroke-width="2.5" display="none" />
+    <rect id="hl-26" x="272.5" y="203.5" width="40" height="40" rx="5" stroke-width="2.5" display="none" />
+    <rect id="hl-27" x="317.5" y="203.5" width="40" height="40" rx="5" stroke-width="2.5" display="none" />
+    <rect id="hl-28" x="362.5" y="203.5" width="40" height="40" rx="5" stroke-width="2.5" display="none" />
+    <rect id="hl-29" x="407.5" y="203.5" width="40" height="40" rx="5" stroke-width="2.5" display="none" />
+    <rect id="hl-30" x="452.5" y="203.5" width="40" height="40" rx="5" stroke-width="2.5" display="none" />
+    <rect id="hl-31" x="497.5" y="203.5" width="40" height="40" rx="5" stroke-width="2.5" display="none" />
+    <rect id="hl-32" x="182.5" y="248.5" width="40" height="40" rx="5" stroke-width="2.5" display="none" />
+    <rect id="hl-33" x="227.5" y="248.5" width="40" height="40" rx="5" stroke-width="2.5" display="none" />
+    <rect id="hl-34" x="272.5" y="248.5" width="40" height="40" rx="5" stroke-width="2.5" display="none" />
+    <rect id="hl-35" x="317.5" y="248.5" width="40" height="40" rx="5" stroke-width="2.5" display="none" />
+    <rect id="hl-36" x="362.5" y="248.5" width="40" height="40" rx="5" stroke-width="2.5" display="none" />
+    <rect id="hl-37" x="407.5" y="248.5" width="40" height="40" rx="5" stroke-width="2.5" display="none" />
+    <rect id="hl-38" x="452.5" y="248.5" width="40" height="40" rx="5" stroke-width="2.5" display="none" />
+    <rect id="hl-39" x="497.5" y="248.5" width="40" height="40" rx="5" stroke-width="2.5" display="none" />
+    <rect id="hl-40" x="182.5" y="293.5" width="40" height="40" rx="5" stroke-width="2.5" display="none" />
+    <rect id="hl-41" x="227.5" y="293.5" width="40" height="40" rx="5" stroke-width="2.5" display="none" />
+    <rect id="hl-42" x="272.5" y="293.5" width="40" height="40" rx="5" stroke-width="2.5" display="none" />
+    <rect id="hl-43" x="317.5" y="293.5" width="40" height="40" rx="5" stroke-width="2.5" display="none" />
+    <rect id="hl-44" x="362.5" y="293.5" width="40" height="40" rx="5" stroke-width="2.5" display="none" />
+    <rect id="hl-45" x="407.5" y="293.5" width="40" height="40" rx="5" stroke-width="2.5" display="none" />
+    <rect id="hl-46" x="452.5" y="293.5" width="40" height="40" rx="5" stroke-width="2.5" display="none" />
+    <rect id="hl-47" x="497.5" y="293.5" width="40" height="40" rx="5" stroke-width="2.5" display="none" />
+    <rect id="hl-48" x="182.5" y="338.5" width="40" height="40" rx="5" stroke-width="2.5" display="none" />
+    <rect id="hl-49" x="227.5" y="338.5" width="40" height="40" rx="5" stroke-width="2.5" display="none" />
+    <rect id="hl-50" x="272.5" y="338.5" width="40" height="40" rx="5" stroke-width="2.5" display="none" />
+    <rect id="hl-51" x="317.5" y="338.5" width="40" height="40" rx="5" stroke-width="2.5" display="none" />
+    <rect id="hl-52" x="362.5" y="338.5" width="40" height="40" rx="5" stroke-width="2.5" display="none" />
+    <rect id="hl-53" x="407.5" y="338.5" width="40" height="40" rx="5" stroke-width="2.5" display="none" />
+    <rect id="hl-54" x="452.5" y="338.5" width="40" height="40" rx="5" stroke-width="2.5" display="none" />
+    <rect id="hl-55" x="497.5" y="338.5" width="40" height="40" rx="5" stroke-width="2.5" display="none" />
+    <rect id="hl-56" x="182.5" y="383.5" width="40" height="40" rx="5" stroke-width="2.5" display="none" />
+    <rect id="hl-57" x="227.5" y="383.5" width="40" height="40" rx="5" stroke-width="2.5" display="none" />
+    <rect id="hl-58" x="272.5" y="383.5" width="40" height="40" rx="5" stroke-width="2.5" display="none" />
+    <rect id="hl-59" x="317.5" y="383.5" width="40" height="40" rx="5" stroke-width="2.5" display="none" />
+    <rect id="hl-60" x="362.5" y="383.5" width="40" height="40" rx="5" stroke-width="2.5" display="none" />
+    <rect id="hl-61" x="407.5" y="383.5" width="40" height="40" rx="5" stroke-width="2.5" display="none" />
+    <rect id="hl-62" x="452.5" y="383.5" width="40" height="40" rx="5" stroke-width="2.5" display="none" />
+    <rect id="hl-63" x="497.5" y="383.5" width="40" height="40" rx="5" stroke-width="2.5" display="none" />
+  </g>
+  <g id="pieces" pointer-events="none">
+    <g id="pc-0" display="none" fill="url(#chk-white)" stroke="#78350f" stroke-width="1.3" stroke-linejoin="round" pointer-events="none">
+      <use id="pc-0-pawn" href="#chess-pawn-shape" display="none" />
+      <use id="pc-0-knight" href="#chess-knight-shape" display="none" />
+      <use id="pc-0-bishop" href="#chess-bishop-shape" display="none" />
+      <use id="pc-0-rook" href="#chess-rook-shape" display="none" />
+      <use id="pc-0-queen" href="#chess-queen-shape" display="none" />
+      <use id="pc-0-king" href="#chess-king-shape" display="none" />
+    </g>
+    <g id="pc-1" display="none" fill="url(#chk-white)" stroke="#78350f" stroke-width="1.3" stroke-linejoin="round" pointer-events="none">
+      <use id="pc-1-pawn" href="#chess-pawn-shape" display="none" />
+      <use id="pc-1-knight" href="#chess-knight-shape" display="none" />
+      <use id="pc-1-bishop" href="#chess-bishop-shape" display="none" />
+      <use id="pc-1-rook" href="#chess-rook-shape" display="none" />
+      <use id="pc-1-queen" href="#chess-queen-shape" display="none" />
+      <use id="pc-1-king" href="#chess-king-shape" display="none" />
+    </g>
+    <g id="pc-2" display="none" fill="url(#chk-white)" stroke="#78350f" stroke-width="1.3" stroke-linejoin="round" pointer-events="none">
+      <use id="pc-2-pawn" href="#chess-pawn-shape" display="none" />
+      <use id="pc-2-knight" href="#chess-knight-shape" display="none" />
+      <use id="pc-2-bishop" href="#chess-bishop-shape" display="none" />
+      <use id="pc-2-rook" href="#chess-rook-shape" display="none" />
+      <use id="pc-2-queen" href="#chess-queen-shape" display="none" />
+      <use id="pc-2-king" href="#chess-king-shape" display="none" />
+    </g>
+    <g id="pc-3" display="none" fill="url(#chk-white)" stroke="#78350f" stroke-width="1.3" stroke-linejoin="round" pointer-events="none">
+      <use id="pc-3-pawn" href="#chess-pawn-shape" display="none" />
+      <use id="pc-3-knight" href="#chess-knight-shape" display="none" />
+      <use id="pc-3-bishop" href="#chess-bishop-shape" display="none" />
+      <use id="pc-3-rook" href="#chess-rook-shape" display="none" />
+      <use id="pc-3-queen" href="#chess-queen-shape" display="none" />
+      <use id="pc-3-king" href="#chess-king-shape" display="none" />
+    </g>
+    <g id="pc-4" display="none" fill="url(#chk-white)" stroke="#78350f" stroke-width="1.3" stroke-linejoin="round" pointer-events="none">
+      <use id="pc-4-pawn" href="#chess-pawn-shape" display="none" />
+      <use id="pc-4-knight" href="#chess-knight-shape" display="none" />
+      <use id="pc-4-bishop" href="#chess-bishop-shape" display="none" />
+      <use id="pc-4-rook" href="#chess-rook-shape" display="none" />
+      <use id="pc-4-queen" href="#chess-queen-shape" display="none" />
+      <use id="pc-4-king" href="#chess-king-shape" display="none" />
+    </g>
+    <g id="pc-5" display="none" fill="url(#chk-white)" stroke="#78350f" stroke-width="1.3" stroke-linejoin="round" pointer-events="none">
+      <use id="pc-5-pawn" href="#chess-pawn-shape" display="none" />
+      <use id="pc-5-knight" href="#chess-knight-shape" display="none" />
+      <use id="pc-5-bishop" href="#chess-bishop-shape" display="none" />
+      <use id="pc-5-rook" href="#chess-rook-shape" display="none" />
+      <use id="pc-5-queen" href="#chess-queen-shape" display="none" />
+      <use id="pc-5-king" href="#chess-king-shape" display="none" />
+    </g>
+    <g id="pc-6" display="none" fill="url(#chk-white)" stroke="#78350f" stroke-width="1.3" stroke-linejoin="round" pointer-events="none">
+      <use id="pc-6-pawn" href="#chess-pawn-shape" display="none" />
+      <use id="pc-6-knight" href="#chess-knight-shape" display="none" />
+      <use id="pc-6-bishop" href="#chess-bishop-shape" display="none" />
+      <use id="pc-6-rook" href="#chess-rook-shape" display="none" />
+      <use id="pc-6-queen" href="#chess-queen-shape" display="none" />
+      <use id="pc-6-king" href="#chess-king-shape" display="none" />
+    </g>
+    <g id="pc-7" display="none" fill="url(#chk-white)" stroke="#78350f" stroke-width="1.3" stroke-linejoin="round" pointer-events="none">
+      <use id="pc-7-pawn" href="#chess-pawn-shape" display="none" />
+      <use id="pc-7-knight" href="#chess-knight-shape" display="none" />
+      <use id="pc-7-bishop" href="#chess-bishop-shape" display="none" />
+      <use id="pc-7-rook" href="#chess-rook-shape" display="none" />
+      <use id="pc-7-queen" href="#chess-queen-shape" display="none" />
+      <use id="pc-7-king" href="#chess-king-shape" display="none" />
+    </g>
+    <g id="pc-8" display="none" fill="url(#chk-white)" stroke="#78350f" stroke-width="1.3" stroke-linejoin="round" pointer-events="none">
+      <use id="pc-8-pawn" href="#chess-pawn-shape" display="none" />
+      <use id="pc-8-knight" href="#chess-knight-shape" display="none" />
+      <use id="pc-8-bishop" href="#chess-bishop-shape" display="none" />
+      <use id="pc-8-rook" href="#chess-rook-shape" display="none" />
+      <use id="pc-8-queen" href="#chess-queen-shape" display="none" />
+      <use id="pc-8-king" href="#chess-king-shape" display="none" />
+    </g>
+    <g id="pc-9" display="none" fill="url(#chk-white)" stroke="#78350f" stroke-width="1.3" stroke-linejoin="round" pointer-events="none">
+      <use id="pc-9-pawn" href="#chess-pawn-shape" display="none" />
+      <use id="pc-9-knight" href="#chess-knight-shape" display="none" />
+      <use id="pc-9-bishop" href="#chess-bishop-shape" display="none" />
+      <use id="pc-9-rook" href="#chess-rook-shape" display="none" />
+      <use id="pc-9-queen" href="#chess-queen-shape" display="none" />
+      <use id="pc-9-king" href="#chess-king-shape" display="none" />
+    </g>
+    <g id="pc-10" display="none" fill="url(#chk-white)" stroke="#78350f" stroke-width="1.3" stroke-linejoin="round" pointer-events="none">
+      <use id="pc-10-pawn" href="#chess-pawn-shape" display="none" />
+      <use id="pc-10-knight" href="#chess-knight-shape" display="none" />
+      <use id="pc-10-bishop" href="#chess-bishop-shape" display="none" />
+      <use id="pc-10-rook" href="#chess-rook-shape" display="none" />
+      <use id="pc-10-queen" href="#chess-queen-shape" display="none" />
+      <use id="pc-10-king" href="#chess-king-shape" display="none" />
+    </g>
+    <g id="pc-11" display="none" fill="url(#chk-white)" stroke="#78350f" stroke-width="1.3" stroke-linejoin="round" pointer-events="none">
+      <use id="pc-11-pawn" href="#chess-pawn-shape" display="none" />
+      <use id="pc-11-knight" href="#chess-knight-shape" display="none" />
+      <use id="pc-11-bishop" href="#chess-bishop-shape" display="none" />
+      <use id="pc-11-rook" href="#chess-rook-shape" display="none" />
+      <use id="pc-11-queen" href="#chess-queen-shape" display="none" />
+      <use id="pc-11-king" href="#chess-king-shape" display="none" />
+    </g>
+    <g id="pc-12" display="none" fill="url(#chk-white)" stroke="#78350f" stroke-width="1.3" stroke-linejoin="round" pointer-events="none">
+      <use id="pc-12-pawn" href="#chess-pawn-shape" display="none" />
+      <use id="pc-12-knight" href="#chess-knight-shape" display="none" />
+      <use id="pc-12-bishop" href="#chess-bishop-shape" display="none" />
+      <use id="pc-12-rook" href="#chess-rook-shape" display="none" />
+      <use id="pc-12-queen" href="#chess-queen-shape" display="none" />
+      <use id="pc-12-king" href="#chess-king-shape" display="none" />
+    </g>
+    <g id="pc-13" display="none" fill="url(#chk-white)" stroke="#78350f" stroke-width="1.3" stroke-linejoin="round" pointer-events="none">
+      <use id="pc-13-pawn" href="#chess-pawn-shape" display="none" />
+      <use id="pc-13-knight" href="#chess-knight-shape" display="none" />
+      <use id="pc-13-bishop" href="#chess-bishop-shape" display="none" />
+      <use id="pc-13-rook" href="#chess-rook-shape" display="none" />
+      <use id="pc-13-queen" href="#chess-queen-shape" display="none" />
+      <use id="pc-13-king" href="#chess-king-shape" display="none" />
+    </g>
+    <g id="pc-14" display="none" fill="url(#chk-white)" stroke="#78350f" stroke-width="1.3" stroke-linejoin="round" pointer-events="none">
+      <use id="pc-14-pawn" href="#chess-pawn-shape" display="none" />
+      <use id="pc-14-knight" href="#chess-knight-shape" display="none" />
+      <use id="pc-14-bishop" href="#chess-bishop-shape" display="none" />
+      <use id="pc-14-rook" href="#chess-rook-shape" display="none" />
+      <use id="pc-14-queen" href="#chess-queen-shape" display="none" />
+      <use id="pc-14-king" href="#chess-king-shape" display="none" />
+    </g>
+    <g id="pc-15" display="none" fill="url(#chk-white)" stroke="#78350f" stroke-width="1.3" stroke-linejoin="round" pointer-events="none">
+      <use id="pc-15-pawn" href="#chess-pawn-shape" display="none" />
+      <use id="pc-15-knight" href="#chess-knight-shape" display="none" />
+      <use id="pc-15-bishop" href="#chess-bishop-shape" display="none" />
+      <use id="pc-15-rook" href="#chess-rook-shape" display="none" />
+      <use id="pc-15-queen" href="#chess-queen-shape" display="none" />
+      <use id="pc-15-king" href="#chess-king-shape" display="none" />
+    </g>
+    <g id="pc-16" display="none" fill="url(#chk-black)" stroke="#cbd5e1" stroke-width="1.3" stroke-linejoin="round" pointer-events="none">
+      <use id="pc-16-pawn" href="#chess-pawn-shape" display="none" />
+      <use id="pc-16-knight" href="#chess-knight-shape" display="none" />
+      <use id="pc-16-bishop" href="#chess-bishop-shape" display="none" />
+      <use id="pc-16-rook" href="#chess-rook-shape" display="none" />
+      <use id="pc-16-queen" href="#chess-queen-shape" display="none" />
+      <use id="pc-16-king" href="#chess-king-shape" display="none" />
+    </g>
+    <g id="pc-17" display="none" fill="url(#chk-black)" stroke="#cbd5e1" stroke-width="1.3" stroke-linejoin="round" pointer-events="none">
+      <use id="pc-17-pawn" href="#chess-pawn-shape" display="none" />
+      <use id="pc-17-knight" href="#chess-knight-shape" display="none" />
+      <use id="pc-17-bishop" href="#chess-bishop-shape" display="none" />
+      <use id="pc-17-rook" href="#chess-rook-shape" display="none" />
+      <use id="pc-17-queen" href="#chess-queen-shape" display="none" />
+      <use id="pc-17-king" href="#chess-king-shape" display="none" />
+    </g>
+    <g id="pc-18" display="none" fill="url(#chk-black)" stroke="#cbd5e1" stroke-width="1.3" stroke-linejoin="round" pointer-events="none">
+      <use id="pc-18-pawn" href="#chess-pawn-shape" display="none" />
+      <use id="pc-18-knight" href="#chess-knight-shape" display="none" />
+      <use id="pc-18-bishop" href="#chess-bishop-shape" display="none" />
+      <use id="pc-18-rook" href="#chess-rook-shape" display="none" />
+      <use id="pc-18-queen" href="#chess-queen-shape" display="none" />
+      <use id="pc-18-king" href="#chess-king-shape" display="none" />
+    </g>
+    <g id="pc-19" display="none" fill="url(#chk-black)" stroke="#cbd5e1" stroke-width="1.3" stroke-linejoin="round" pointer-events="none">
+      <use id="pc-19-pawn" href="#chess-pawn-shape" display="none" />
+      <use id="pc-19-knight" href="#chess-knight-shape" display="none" />
+      <use id="pc-19-bishop" href="#chess-bishop-shape" display="none" />
+      <use id="pc-19-rook" href="#chess-rook-shape" display="none" />
+      <use id="pc-19-queen" href="#chess-queen-shape" display="none" />
+      <use id="pc-19-king" href="#chess-king-shape" display="none" />
+    </g>
+    <g id="pc-20" display="none" fill="url(#chk-black)" stroke="#cbd5e1" stroke-width="1.3" stroke-linejoin="round" pointer-events="none">
+      <use id="pc-20-pawn" href="#chess-pawn-shape" display="none" />
+      <use id="pc-20-knight" href="#chess-knight-shape" display="none" />
+      <use id="pc-20-bishop" href="#chess-bishop-shape" display="none" />
+      <use id="pc-20-rook" href="#chess-rook-shape" display="none" />
+      <use id="pc-20-queen" href="#chess-queen-shape" display="none" />
+      <use id="pc-20-king" href="#chess-king-shape" display="none" />
+    </g>
+    <g id="pc-21" display="none" fill="url(#chk-black)" stroke="#cbd5e1" stroke-width="1.3" stroke-linejoin="round" pointer-events="none">
+      <use id="pc-21-pawn" href="#chess-pawn-shape" display="none" />
+      <use id="pc-21-knight" href="#chess-knight-shape" display="none" />
+      <use id="pc-21-bishop" href="#chess-bishop-shape" display="none" />
+      <use id="pc-21-rook" href="#chess-rook-shape" display="none" />
+      <use id="pc-21-queen" href="#chess-queen-shape" display="none" />
+      <use id="pc-21-king" href="#chess-king-shape" display="none" />
+    </g>
+    <g id="pc-22" display="none" fill="url(#chk-black)" stroke="#cbd5e1" stroke-width="1.3" stroke-linejoin="round" pointer-events="none">
+      <use id="pc-22-pawn" href="#chess-pawn-shape" display="none" />
+      <use id="pc-22-knight" href="#chess-knight-shape" display="none" />
+      <use id="pc-22-bishop" href="#chess-bishop-shape" display="none" />
+      <use id="pc-22-rook" href="#chess-rook-shape" display="none" />
+      <use id="pc-22-queen" href="#chess-queen-shape" display="none" />
+      <use id="pc-22-king" href="#chess-king-shape" display="none" />
+    </g>
+    <g id="pc-23" display="none" fill="url(#chk-black)" stroke="#cbd5e1" stroke-width="1.3" stroke-linejoin="round" pointer-events="none">
+      <use id="pc-23-pawn" href="#chess-pawn-shape" display="none" />
+      <use id="pc-23-knight" href="#chess-knight-shape" display="none" />
+      <use id="pc-23-bishop" href="#chess-bishop-shape" display="none" />
+      <use id="pc-23-rook" href="#chess-rook-shape" display="none" />
+      <use id="pc-23-queen" href="#chess-queen-shape" display="none" />
+      <use id="pc-23-king" href="#chess-king-shape" display="none" />
+    </g>
+    <g id="pc-24" display="none" fill="url(#chk-black)" stroke="#cbd5e1" stroke-width="1.3" stroke-linejoin="round" pointer-events="none">
+      <use id="pc-24-pawn" href="#chess-pawn-shape" display="none" />
+      <use id="pc-24-knight" href="#chess-knight-shape" display="none" />
+      <use id="pc-24-bishop" href="#chess-bishop-shape" display="none" />
+      <use id="pc-24-rook" href="#chess-rook-shape" display="none" />
+      <use id="pc-24-queen" href="#chess-queen-shape" display="none" />
+      <use id="pc-24-king" href="#chess-king-shape" display="none" />
+    </g>
+    <g id="pc-25" display="none" fill="url(#chk-black)" stroke="#cbd5e1" stroke-width="1.3" stroke-linejoin="round" pointer-events="none">
+      <use id="pc-25-pawn" href="#chess-pawn-shape" display="none" />
+      <use id="pc-25-knight" href="#chess-knight-shape" display="none" />
+      <use id="pc-25-bishop" href="#chess-bishop-shape" display="none" />
+      <use id="pc-25-rook" href="#chess-rook-shape" display="none" />
+      <use id="pc-25-queen" href="#chess-queen-shape" display="none" />
+      <use id="pc-25-king" href="#chess-king-shape" display="none" />
+    </g>
+    <g id="pc-26" display="none" fill="url(#chk-black)" stroke="#cbd5e1" stroke-width="1.3" stroke-linejoin="round" pointer-events="none">
+      <use id="pc-26-pawn" href="#chess-pawn-shape" display="none" />
+      <use id="pc-26-knight" href="#chess-knight-shape" display="none" />
+      <use id="pc-26-bishop" href="#chess-bishop-shape" display="none" />
+      <use id="pc-26-rook" href="#chess-rook-shape" display="none" />
+      <use id="pc-26-queen" href="#chess-queen-shape" display="none" />
+      <use id="pc-26-king" href="#chess-king-shape" display="none" />
+    </g>
+    <g id="pc-27" display="none" fill="url(#chk-black)" stroke="#cbd5e1" stroke-width="1.3" stroke-linejoin="round" pointer-events="none">
+      <use id="pc-27-pawn" href="#chess-pawn-shape" display="none" />
+      <use id="pc-27-knight" href="#chess-knight-shape" display="none" />
+      <use id="pc-27-bishop" href="#chess-bishop-shape" display="none" />
+      <use id="pc-27-rook" href="#chess-rook-shape" display="none" />
+      <use id="pc-27-queen" href="#chess-queen-shape" display="none" />
+      <use id="pc-27-king" href="#chess-king-shape" display="none" />
+    </g>
+    <g id="pc-28" display="none" fill="url(#chk-black)" stroke="#cbd5e1" stroke-width="1.3" stroke-linejoin="round" pointer-events="none">
+      <use id="pc-28-pawn" href="#chess-pawn-shape" display="none" />
+      <use id="pc-28-knight" href="#chess-knight-shape" display="none" />
+      <use id="pc-28-bishop" href="#chess-bishop-shape" display="none" />
+      <use id="pc-28-rook" href="#chess-rook-shape" display="none" />
+      <use id="pc-28-queen" href="#chess-queen-shape" display="none" />
+      <use id="pc-28-king" href="#chess-king-shape" display="none" />
+    </g>
+    <g id="pc-29" display="none" fill="url(#chk-black)" stroke="#cbd5e1" stroke-width="1.3" stroke-linejoin="round" pointer-events="none">
+      <use id="pc-29-pawn" href="#chess-pawn-shape" display="none" />
+      <use id="pc-29-knight" href="#chess-knight-shape" display="none" />
+      <use id="pc-29-bishop" href="#chess-bishop-shape" display="none" />
+      <use id="pc-29-rook" href="#chess-rook-shape" display="none" />
+      <use id="pc-29-queen" href="#chess-queen-shape" display="none" />
+      <use id="pc-29-king" href="#chess-king-shape" display="none" />
+    </g>
+    <g id="pc-30" display="none" fill="url(#chk-black)" stroke="#cbd5e1" stroke-width="1.3" stroke-linejoin="round" pointer-events="none">
+      <use id="pc-30-pawn" href="#chess-pawn-shape" display="none" />
+      <use id="pc-30-knight" href="#chess-knight-shape" display="none" />
+      <use id="pc-30-bishop" href="#chess-bishop-shape" display="none" />
+      <use id="pc-30-rook" href="#chess-rook-shape" display="none" />
+      <use id="pc-30-queen" href="#chess-queen-shape" display="none" />
+      <use id="pc-30-king" href="#chess-king-shape" display="none" />
+    </g>
+    <g id="pc-31" display="none" fill="url(#chk-black)" stroke="#cbd5e1" stroke-width="1.3" stroke-linejoin="round" pointer-events="none">
+      <use id="pc-31-pawn" href="#chess-pawn-shape" display="none" />
+      <use id="pc-31-knight" href="#chess-knight-shape" display="none" />
+      <use id="pc-31-bishop" href="#chess-bishop-shape" display="none" />
+      <use id="pc-31-rook" href="#chess-rook-shape" display="none" />
+      <use id="pc-31-queen" href="#chess-queen-shape" display="none" />
+      <use id="pc-31-king" href="#chess-king-shape" display="none" />
+    </g>
+  </g>
+  <g id="right-sidebar">
+    <g id="legend-card">
+      <rect x="556" y="66" width="222" height="126" rx="8" fill="url(#panel-bg)" stroke="#475569" stroke-width="1.1" />
+      <text x="667" y="86" fill="#e2e8f0" font-size="10" font-weight="700" text-anchor="middle" letter-spacing="0.6">SQUARE LEGEND</text>
+      <line x1="566" y1="94" x2="768" y2="94" stroke="#1e293b" stroke-width="1" />
+      <rect x="570" y="103" width="13" height="13" rx="3" fill="rgba(74,222,128,0.16)" stroke="#4ade80" stroke-width="1.8" />
+      <text x="590" y="113" fill="#cbd5e1" font-size="9.5">Can move</text>
+      <rect x="570" y="122" width="13" height="13" rx="3" fill="rgba(250,204,21,0.22)" stroke="#facc15" stroke-width="1.8" />
+      <text x="590" y="132" fill="#cbd5e1" font-size="9.5">Selected piece</text>
+      <rect x="570" y="141" width="13" height="13" rx="3" fill="rgba(56,189,248,0.24)" stroke="#38bdf8" stroke-width="1.8" />
+      <text x="590" y="151" fill="#cbd5e1" font-size="9.5">Legal move / capture</text>
+      <rect x="570" y="160" width="13" height="13" rx="3" fill="rgba(251,146,60,0.24)" stroke="#fb923c" stroke-width="1.8" />
+      <text x="590" y="170" fill="#cbd5e1" font-size="9.5">Hint suggestion</text>
+    </g>
+    <g id="rules-card">
+      <rect x="556" y="200" width="222" height="148" rx="8" fill="url(#panel-bg)" stroke="#475569" stroke-width="1.1" />
+      <text x="667" y="220" fill="#e2e8f0" font-size="10" font-weight="700" text-anchor="middle" letter-spacing="0.6">CHESS RULES</text>
+      <line x1="566" y1="228" x2="768" y2="228" stroke="#1e293b" stroke-width="1" />
+      <text x="570" y="245" fill="#cbd5e1" font-size="9">• Checkmate ends the game</text>
+      <text x="570" y="261" fill="#cbd5e1" font-size="9">• Cannot move into check</text>
+      <text x="570" y="277" fill="#cbd5e1" font-size="9">• Pawns promote to Queen</text>
+      <text x="570" y="293" fill="#cbd5e1" font-size="9">• Castling &amp; en passant active</text>
+      <text x="570" y="309" fill="#cbd5e1" font-size="9">• Stalemate / 50-move draw</text>
+    </g>
+    <g id="shortcuts-card">
+      <rect x="556" y="356" width="222" height="70" rx="8" fill="url(#panel-bg)" stroke="#475569" stroke-width="1.1" />
+      <text x="667" y="375" fill="#e2e8f0" font-size="9.5" font-weight="700" text-anchor="middle" letter-spacing="0.6">SHORTCUTS</text>
+      <text x="667" y="393" fill="#94a3b8" font-size="9" text-anchor="middle">U: Undo · H: Hint · N: New</text>
+      <text x="667" y="408" fill="#94a3b8" font-size="9" text-anchor="middle">Esc: Clear selection</text>
+    </g>
+  </g>
+  <rect x="22" y="434" width="756" height="26" rx="6" fill="url(#hud-bar)" stroke="#334155" stroke-width="1" />
+  <text id="status-msg" x="400" y="451" fill="#e2e8f0" font-size="10.5" font-weight="600" text-anchor="middle">Ivory to move — click a highlighted piece, then a target square.</text>
+  <g id="win-overlay" display="none">
+    <rect x="180" y="66" width="360" height="360" fill="rgba(2,6,23,0.72)" />
+    <rect id="win-card-bg" x="215" y="138" width="290" height="196" rx="12" fill="#0f172a" stroke="#4ade80" stroke-width="2" />
+    <text id="win-headline" x="360" y="175" fill="#f8fafc" font-size="15" font-weight="800" text-anchor="middle">GAME OVER</text>
+    <text id="win-subtext" x="360" y="200" fill="#cbd5e1" font-size="10.5" text-anchor="middle"></text>
+    <text id="win-match-txt" x="360" y="228" fill="#facc15" font-size="10.5" font-weight="700" text-anchor="middle">MATCH SCORE   0  –  0</text>
+    <g id="btn-rematch" style="cursor:pointer">
+      <rect x="235" y="254" width="116" height="32" rx="6" fill="#1e293b" stroke="#4ade80" stroke-width="1.4" />
+      <text x="293" y="274" fill="#4ade80" font-size="10" font-weight="700" text-anchor="middle">PLAY NEXT GAME</text>
+    </g>
+    <g id="btn-reset-score-win" style="cursor:pointer">
+      <rect x="369" y="254" width="116" height="32" rx="6" fill="#1e293b" stroke="#94a3b8" stroke-width="1.2" />
+      <text x="427" y="274" fill="#cbd5e1" font-size="10" font-weight="700" text-anchor="middle">RESET MATCH</text>
+    </g>
+  </g>
+</svg>
