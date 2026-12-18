@@ -1267,3 +1267,41 @@ export async function runWebMcpBenchmark(
     timestamp: Date.now(),
   };
 }
+
+export interface CompactCartridgePromptSpec {
+  id: string;
+  type: string;
+  title: string;
+  stage: string;
+  subject: string;
+  skills: string[];
+  vars: string[];
+  controls: string[];
+  checkpoints: number;
+  hasScript: boolean;
+  approxTokens: number;
+  prompt: string;
+}
+
+let cachedPromptSpecsPromise: Promise<Record<string, CompactCartridgePromptSpec> | null> | null = null;
+
+/**
+ * Lazily fetches the build-time compiled compact cartridge prompt specs (`player/prompt-specs.json`)
+ * on demand for Gemini Nano / WebMCP (~60–140 tokens per cartridge, 0 KB initial SPA boot cost).
+ */
+export async function fetchCartridgePromptSpec(
+  cartridgeId: string,
+  baseUrl = './'
+): Promise<CompactCartridgePromptSpec | null> {
+  if (!cartridgeId) return null;
+  if (!cachedPromptSpecsPromise) {
+    const cleanBase = baseUrl.endsWith('/') ? baseUrl : `${baseUrl}/`;
+    cachedPromptSpecsPromise = fetch(`${cleanBase}player/prompt-specs.json`, { cache: 'force-cache' })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => (data && data.specs && typeof data.specs === 'object' ? data.specs : null))
+      .catch(() => null);
+  }
+  const map = await cachedPromptSpecsPromise;
+  return map && map[cartridgeId] ? map[cartridgeId] : null;
+}
+

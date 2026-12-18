@@ -2,6 +2,7 @@ import { defineConfig, minifySync } from 'vite';
 import path from 'path';
 import fs from 'fs';
 import crypto from 'crypto';
+import zlib from 'zlib';
 import { serializeAstData } from './src/utils/astDataCodec';
 
 function astSceneAutoFinder(): import('vite').Plugin {
@@ -336,9 +337,93 @@ function minifyDistPlayerPlugin(): import('vite').Plugin {
   };
 }
 
+function budgetGuardPlugin(): import('vite').Plugin {
+  const MAX_SPA_ENTRY_JS_GZ = 20 * 1024; // 20.0 KiB strict initial SPA JS budget
+  const MAX_SPA_ENTRY_CSS_GZ = 12 * 1024; // 12.0 KiB strict initial SPA CSS budget
+  const MAX_EMBED_SDK_GZ = 5 * 1024; // 5.0 KiB strict commercial embed SDK budget
+  const MAX_AVG_PROMPT_SPEC_TOKENS = 160; // Compact LLM prompt spec ceiling
+
+  return {
+    name: 'lumina-budget-guard',
+    closeBundle() {
+      const distDir = path.resolve(import.meta.dirname, 'dist');
+      const staticDir = path.resolve(import.meta.dirname, 'static');
+      const assetsDir = path.join(distDir, 'assets');
+      if (!fs.existsSync(assetsDir)) return;
+
+      const gzipSize = (filePath: string) => zlib.gzipSync(fs.readFileSync(filePath), { level: 9 }).length;
+      const assetFiles = fs.readdirSync(assetsDir);
+      const violations: string[] = [];
+
+      const entryJs = assetFiles.find((f) => /^index-[^.]+\.js$/.test(f));
+      const entryCss = assetFiles.find((f) => /^index-[^.]+\.css$/.test(f));
+
+      let entryJsGz = 0;
+      let entryCssGz = 0;
+      if (entryJs) {
+        entryJsGz = gzipSize(path.join(assetsDir, entryJs));
+        if (entryJsGz > MAX_SPA_ENTRY_JS_GZ) {
+          violations.push(`Initial SPA JS ${entryJs} is ${(entryJsGz / 1024).toFixed(2)} KiB gzipped (limit 20.00 KiB)`);
+        }
+      }
+      if (entryCss) {
+        entryCssGz = gzipSize(path.join(assetsDir, entryCss));
+        if (entryCssGz > MAX_SPA_ENTRY_CSS_GZ) {
+          violations.push(`Initial SPA CSS ${entryCss} is ${(entryCssGz / 1024).toFixed(2)} KiB gzipped (limit 12.00 KiB)`);
+        }
+      }
+
+      const embedDist = path.join(distDir, 'player', 'ast-embed.js');
+      let embedGz = 0;
+      if (fs.existsSync(embedDist)) {
+        embedGz = gzipSize(embedDist);
+        if (embedGz > MAX_EMBED_SDK_GZ) {
+          violations.push(`Embed SDK dist/player/ast-embed.js is ${(embedGz / 1024).toFixed(2)} KiB gzipped (limit 5.00 KiB)`);
+        }
+      }
+
+      for (const rel of ['player/ast-engine.js', 'player/ast-maths-engine.js', 'player/player.css']) {
+        const dPath = path.join(distDir, rel);
+        const sPath = path.join(staticDir, rel);
+        if (fs.existsSync(dPath) && fs.existsSync(sPath)) {
+          const dLen = fs.statSync(dPath).size;
+          const sLen = fs.statSync(sPath).size;
+          if (dLen >= sLen) {
+            violations.push(`dist/${rel} was not minified (${dLen} B >= source ${sLen} B)`);
+          }
+        }
+      }
+
+      const promptSpecsDist = path.join(distDir, 'player', 'prompt-specs.json');
+      let avgTokens = 0;
+      let specCount = 0;
+      if (fs.existsSync(promptSpecsDist)) {
+        try {
+          const parsed = JSON.parse(fs.readFileSync(promptSpecsDist, 'utf8'));
+          avgTokens = Number(parsed.avgTokens) || 0;
+          specCount = Number(parsed.count) || 0;
+          if (avgTokens > MAX_AVG_PROMPT_SPEC_TOKENS) {
+            violations.push(`Compact prompt specs avg ${avgTokens} tokens exceeds limit (${MAX_AVG_PROMPT_SPEC_TOKENS})`);
+          }
+        } catch (err) {
+          violations.push(`dist/player/prompt-specs.json is invalid JSON: ${String(err)}`);
+        }
+      }
+
+      console.log(
+        `[Lumina Budget Guard] SPA JS: ${(entryJsGz / 1024).toFixed(2)} KiB gz | SPA CSS: ${(entryCssGz / 1024).toFixed(2)} KiB gz | Embed SDK: ${(embedGz / 1024).toFixed(2)} KiB gz | Prompt Specs: ${specCount} (~${avgTokens} tok avg)`
+      );
+
+      if (violations.length > 0) {
+        throw new Error(`[Lumina Budget Guard] Build budget regression:\n - ${violations.join('\n - ')}`);
+      }
+    }
+  };
+}
+
 export default defineConfig(({ mode }) => ({
   base: process.env.BASE_URL || (mode === 'production' ? './' : '/'),
-  plugins: [astSceneAutoFinder(), rawAstPlugin(), nonBlockingCssPlugin(), minifyDistPlayerPlugin(), swBuildDigestPlugin()],
+  plugins: [astSceneAutoFinder(), rawAstPlugin(), nonBlockingCssPlugin(), minifyDistPlayerPlugin(), budgetGuardPlugin(), swBuildDigestPlugin()],
   publicDir: 'static',
   define: {
     'process.env': {},

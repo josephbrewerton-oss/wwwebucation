@@ -1267,6 +1267,26 @@ export const PRESET_OPTIONS: ScenePresetOption[] = [
     "checkpointCount": 0
   },
   {
+    "id": "chess",
+    "base": "chess",
+    "type": "Sim",
+    "kind": "lab",
+    "isPlayableScene": true,
+    "has3D": false,
+    "label": "Chess — Strategy & Tactical Engine",
+    "stage": "MATHEMATICS & STRATEGY",
+    "oakId": "OAK-KS3-MAT-CHESS",
+    "oakUnit": "ks3-mathematics-chess",
+    "subject": "Mathematics",
+    "isCore": true,
+    "featured": false,
+    "tier": "core",
+    "mount": "/curriculum/mathematics/chess",
+    "section": "Mathematics & Geometry",
+    "hasCheckpoints": false,
+    "checkpointCount": 0
+  },
+  {
     "id": "domino-multiplication",
     "base": "domino-multiplication",
     "type": "Sim",

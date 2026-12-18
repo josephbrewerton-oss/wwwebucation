@@ -1,7 +1,8 @@
 (;; Pure-SVG Chess — Lumina AST + Sandboxed Mini-JS VM Cartridge
 ;; Features: Full FIDE-style Chess rules, check/checkmate/stalemate detection,
 ;; pawn promotion (auto-Queen default), castling, en passant, 50-move rule,
-;; alpha-beta search AI (Easy/Medium/Hard + 2P Pass & Play), Undo, Hint, & Match Scoring.)
+;; alpha-beta search AI (Easy/Medium/Hard + 2P Pass & Play), Undo, Hint, & Match Scoring.
+;; Uses native ASTMathsEngine 2D grid/raycast/eval offload kernels for < 5ms search.)
 
 (:scene
   :id "chess"
@@ -110,6 +111,10 @@
   (:script :id "chess-rules" :max-steps 50000 "
     let FILES = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H'];
     let PIECE_VALUE = [0, 100, 320, 330, 500, 900, 20000];
+    let MAT_VALUE = [0, 100, 300, 300, 500, 900, 0];
+
+    let PAWN_ATK_FROM_W = [[1, -1], [1, 1]];
+    let PAWN_ATK_FROM_B = [[-1, -1], [-1, 1]];
     let KNIGHT_DELTAS = [
       [-2, -1], [-2, 1], [-1, -2], [-1, 2],
       [1, -2], [1, 2], [2, -1], [2, 1]
@@ -120,10 +125,13 @@
       [-1, -1], [-1, 1], [1, -1], [1, 1],
       [-1, 0], [1, 0], [0, -1], [0, 1]
     ];
-    let KING_DIRS = [
-      [-1, -1], [-1, 1], [1, -1], [1, 1],
-      [-1, 0], [1, 0], [0, -1], [0, 1]
-    ];
+    let KING_DIRS = QUEEN_DIRS;
+
+    let MASK_PAWN = 2;    // 1 << 1
+    let MASK_KNIGHT = 4;  // 1 << 2
+    let MASK_DIAG = 40;   // (1 << 3) | (1 << 5)
+    let MASK_ORTHO = 48;  // (1 << 4) | (1 << 5)
+    let MASK_KING = 64;   // 1 << 6
 
     let PAWN_PST = [
        0,  0,  0,  0,  0,  0,  0,  0,
@@ -168,10 +176,10 @@
     let QUEEN_PST = [
       -20,-10,-10, -5, -5,-10,-10,-20,
       -10,  0,  0,  0,  0,  0,  0,-10,
-      -10,  0,  5, 5, 5, 5,  0,-10,
-       -5,  0,  5, 5, 5, 5,  0, -5,
-        0,  0,  5, 5, 5, 5,  0, -5,
-      -10,  5,  5, 5, 5, 5,  0,-10,
+      -10,  0,  5,  5,  5,  5,  0,-10,
+       -5,  0,  5,  5,  5,  5,  0, -5,
+        0,  0,  5,  5,  5,  5,  0, -5,
+      -10,  5,  5,  5,  5,  5,  0,-10,
       -10,  0,  5,  0,  0,  0,  0,-10,
       -20,-10,-10, -5, -5,-10,-10,-20
     ];
@@ -185,8 +193,24 @@
        20, 20,  0,  0,  0,  0, 20, 20,
        20, 30, 10,  0,  0, 10, 30, 20
     ];
+    let PST_TABLES = [null, PAWN_PST, KNIGHT_PST, BISHOP_PST, ROOK_PST, QUEEN_PST, KING_PST];
 
-        let board = [];
+    let ATK_SPECS_BY_W = [
+      [PAWN_ATK_FROM_W, MASK_PAWN, 1],
+      [KNIGHT_DELTAS, MASK_KNIGHT, 1],
+      [BISHOP_DIRS, MASK_DIAG, 7],
+      [ROOK_DIRS, MASK_ORTHO, 7],
+      [KING_DIRS, MASK_KING, 1]
+    ];
+    let ATK_SPECS_BY_B = [
+      [PAWN_ATK_FROM_B, MASK_PAWN, 1],
+      [KNIGHT_DELTAS, MASK_KNIGHT, 1],
+      [BISHOP_DIRS, MASK_DIAG, 7],
+      [ROOK_DIRS, MASK_ORTHO, 7],
+      [KING_DIRS, MASK_KING, 1]
+    ];
+
+    let board = [];
     let turn = 1;
     let wKingSq = 60;
     let bKingSq = 4;
@@ -199,7 +223,7 @@
     let noProgressPlies = 0;
     let aiTimer = 0;
     let searchNodes = 0;
-    let activeMaxNodes = 12;
+    let activeMaxNodes = 24;
 
     function getAiLevel() {
       let v = getVar('ai_level');
@@ -217,9 +241,7 @@
 
     function sqLabel(sq) {
       if (sq < 0 || sq > 63) return '?';
-      let r = Math.floor(sq / 8);
-      let c = sq % 8;
-      return FILES[c] + (8 - r);
+      return FILES[sq % 8] + (8 - Math.floor(sq / 8));
     }
 
     function ownerOf(val) {
@@ -228,261 +250,124 @@
       return 0;
     }
 
-    function pstBonus(absType, sq, side) {
-      let idx = side === 1 ? sq : ((7 - Math.floor(sq / 8)) * 8 + (sq % 8));
-      if (absType === 1) return PAWN_PST[idx];
-      if (absType === 2) return KNIGHT_PST[idx];
-      if (absType === 3) return BISHOP_PST[idx];
-      if (absType === 4) return ROOK_PST[idx];
-      if (absType === 5) return QUEEN_PST[idx];
-      if (absType === 6) return KING_PST[idx];
-      return 0;
-    }
-
-    function pieceEvalWhite(val, sq) {
-      if (val === 0) return 0;
-      let side = val > 0 ? 1 : -1;
-      let t = Math.abs(val);
-      return side * (PIECE_VALUE[t] + pstBonus(t, sq, side));
-    }
-
-    function evaluateBoardWhite(b) {
-      let score = 0;
-      for (let sq = 0; sq < 64; sq++) {
-        let v = b[sq];
-        if (v !== 0) score += pieceEvalWhite(v, sq);
-      }
-      return score;
+    function syncKingSqs(b) {
+      wKingSq = gridFindFirst(b, 6, 0);
+      bKingSq = gridFindFirst(b, -6, 0);
     }
 
     function getKingSq(b, side) {
-      let target = side * 6;
-      for (let sq = 0; sq < 64; sq++) {
-        if (b[sq] === target) return sq;
-      }
-      return -1;
+      let target = side === 1 ? 6 : -6;
+      let cached = side === 1 ? wKingSq : bKingSq;
+      if (cached >= 0 && b[cached] === target) return cached;
+      let found = gridFindFirst(b, target, 0);
+      if (side === 1) wKingSq = found;
+      else bKingSq = found;
+      return found;
+    }
+
+    function evaluateBoardWhite(b) {
+      return gridEvalSigned(b, 8, 8, PIECE_VALUE, PST_TABLES);
+    }
+
+    function countPieces() {
+      let s = gridCountSigned(board, MAT_VALUE);
+      return { wCount: s.posCount, bCount: s.negCount, wMat: s.posWeight, bMat: s.negWeight };
     }
 
     function isSquareAttacked(b, targetSq, bySide) {
-      let tr = Math.floor(targetSq / 8);
-      let tc = targetSq % 8;
-
-      let pawnFromRow = bySide === 1 ? (tr + 1) : (tr - 1);
-      if (pawnFromRow >= 0 && pawnFromRow < 8) {
-        if (tc - 1 >= 0 && b[pawnFromRow * 8 + (tc - 1)] === bySide * 1) return true;
-        if (tc + 1 < 8 && b[pawnFromRow * 8 + (tc + 1)] === bySide * 1) return true;
-      }
-
-      for (let i = 0; i < KNIGHT_DELTAS.length; i++) {
-        let nr = tr + KNIGHT_DELTAS[i][0];
-        let nc = tc + KNIGHT_DELTAS[i][1];
-        if (inBounds(nr, nc) && b[nr * 8 + nc] === bySide * 2) return true;
-      }
-
-      for (let i = 0; i < KING_DIRS.length; i++) {
-        let kr = tr + KING_DIRS[i][0];
-        let kc = tc + KING_DIRS[i][1];
-        if (inBounds(kr, kc) && b[kr * 8 + kc] === bySide * 6) return true;
-      }
-
-      for (let d = 0; d < BISHOP_DIRS.length; d++) {
-        let dr = BISHOP_DIRS[d][0];
-        let dc = BISHOP_DIRS[d][1];
-        let nr = tr + dr;
-        let nc = tc + dc;
-        while (inBounds(nr, nc)) {
-          let v = b[nr * 8 + nc];
-          if (v !== 0) {
-            if (ownerOf(v) === bySide && (Math.abs(v) === 3 || Math.abs(v) === 5)) return true;
-            break;
-          }
-          nr += dr;
-          nc += dc;
-        }
-      }
-
-      for (let d = 0; d < ROOK_DIRS.length; d++) {
-        let dr = ROOK_DIRS[d][0];
-        let dc = ROOK_DIRS[d][1];
-        let nr = tr + dr;
-        let nc = tc + dc;
-        while (inBounds(nr, nc)) {
-          let v = b[nr * 8 + nc];
-          if (v !== 0) {
-            if (ownerOf(v) === bySide && (Math.abs(v) === 4 || Math.abs(v) === 5)) return true;
-            break;
-          }
-          nr += dr;
-          nc += dc;
-        }
-      }
-
-      return false;
+      return gridRayHitsMulti(b, 8, 8, targetSq, bySide, bySide === 1 ? ATK_SPECS_BY_W : ATK_SPECS_BY_B);
     }
 
     function isInCheck(b, side) {
-      let kSq = findKingSq(b, side);
+      let kSq = getKingSq(b, side);
       if (kSq < 0) return false;
       return isSquareAttacked(b, kSq, -side);
     }
 
+    let PAWN_RULE = {
+      mode: 'forward',
+      posDr: -1, negDr: 1,
+      posStartRow: 6, negStartRow: 1,
+      posPromoRow: 0, negPromoRow: 7,
+      promoVal: 5,
+      epSq: -1
+    };
+    let MOVE_RULES = [
+      null,
+      PAWN_RULE,
+      { dirs: KNIGHT_DELTAS, maxDist: 1 },
+      { dirs: BISHOP_DIRS, maxDist: 7 },
+      { dirs: ROOK_DIRS, maxDist: 7 },
+      { dirs: QUEEN_DIRS, maxDist: 7 },
+      { dirs: KING_DIRS, maxDist: 1 }
+    ];
+
     function generatePseudoMoves(b, side, epSq, castRights, onlyFromSq) {
-      let moves = [];
-      let dir = side === 1 ? -1 : 1;
-      let startRow = side === 1 ? 6 : 1;
-      let promoRow = side === 1 ? 0 : 7;
+      PAWN_RULE.epSq = epSq;
+      let moves = gridCollectMoves(b, 8, 8, side, MOVE_RULES, onlyFromSq);
 
-      for (let sq = 0; sq < 64; sq++) {
-        if (onlyFromSq >= 0 && sq !== onlyFromSq) continue;
-        let v = b[sq];
-        if (onlyFromSq >= 0) {
-        if (sq < onlyFromSq) continue;
-        if (sq > onlyFromSq) break;
+      if (side === 1 && (onlyFromSq < 0 || onlyFromSq === 60) && b[60] === 6 &&
+          (castRights.wK || castRights.wQ) && !isSquareAttacked(b, 60, -1)) {
+        if (castRights.wK && b[61] === 0 && b[62] === 0 && b[63] === 4 &&
+            !isSquareAttacked(b, 61, -1) && !isSquareAttacked(b, 62, -1)) {
+          moves.push({ from: 60, to: 62, cap: -1, castle: 'wK', auxFrom: 63, auxTo: 61 });
         }
-
-        let r = Math.floor(sq / 8);
-        let c = sq % 8;
-        let t = Math.abs(v);
-
-        if (t === 1) {
-          let nr = r + dir;
-          if (inBounds(nr, c)) {
-            let fwdSq = nr * 8 + c;
-            if (b[fwdSq] === 0) {
-              let promo = (nr === promoRow) ? (side * 5) : 0;
-              moves.push({ from: sq, to: fwdSq, capSq: -1, promo: promo, castle: '', setEp: -1 });
-
-              if (r === startRow) {
-                let nr2 = r + dir * 2;
-                let dblSq = nr2 * 8 + c;
-                if (b[dblSq] === 0) {
-                  moves.push({ from: sq, to: dblSq, capSq: -1, promo: 0, castle: '', setEp: fwdSq });
-                }
-              }
-            }
-          }
-
-          let dcs = [-1, 1];
-          for (let i = 0; i < 2; i++) {
-            let nc = c + dcs[i];
-            if (!inBounds(nr, nc)) continue;
-            let capTarget = nr * 8 + nc;
-            let tv = b[capTarget];
-            if (tv !== 0 && ownerOf(tv) === -side) {
-              let promo = (nr === promoRow) ? (side * 5) : 0;
-              moves.push({ from: sq, to: capTarget, capSq: capTarget, promo: promo, castle: '', setEp: -1 });
-            } else if (capTarget === epSq) {
-              let epVictimSq = r * 8 + nc;
-              if (b[epVictimSq] === -side * 1) {
-                moves.push({ from: sq, to: capTarget, capSq: epVictimSq, promo: 0, castle: '', setEp: -1 });
-              }
-            }
-          }
-        } else if (t === 2) {
-          for (let i = 0; i < KNIGHT_DELTAS.length; i++) {
-            let nr = r + KNIGHT_DELTAS[i][0];
-            let nc = c + KNIGHT_DELTAS[i][1];
-            if (!inBounds(nr, nc)) continue;
-            let toSq = nr * 8 + nc;
-            let tv = b[toSq];
-            if (tv === 0 || ownerOf(tv) === -side) {
-              moves.push({ from: sq, to: toSq, capSq: tv !== 0 ? toSq : -1, promo: 0, castle: '', setEp: -1 });
-            }
-          }
-        } else if (t === 3 || t === 4 || t === 5) {
-          let dirs = t === 3 ? BISHOP_DIRS : (t === 4 ? ROOK_DIRS : QUEEN_DIRS);
-          for (let d = 0; d < dirs.length; d++) {
-            let dr = dirs[d][0];
-            let dc = dirs[d][1];
-            let nr = r + dr;
-            let nc = c + dc;
-            while (inBounds(nr, nc)) {
-              let toSq = nr * 8 + nc;
-              let tv = b[toSq];
-              if (tv === 0) {
-                moves.push({ from: sq, to: toSq, capSq: -1, promo: 0, castle: '', setEp: -1 });
-              } else {
-                if (ownerOf(tv) === -side) {
-                  moves.push({ from: sq, to: toSq, capSq: toSq, promo: 0, castle: '', setEp: -1 });
-                }
-                break;
-              }
-              nr += dr;
-              nc += dc;
-            }
-          }
-        } else if (t === 6) {
-          for (let d = 0; d < KING_DIRS.length; d++) {
-            let nr = r + KING_DIRS[d][0];
-            let nc = c + KING_DIRS[d][1];
-            if (!inBounds(nr, nc)) continue;
-            let toSq = nr * 8 + nc;
-            let tv = b[toSq];
-            if (tv === 0 || ownerOf(tv) === -side) {
-              moves.push({ from: sq, to: toSq, capSq: tv !== 0 ? toSq : -1, promo: 0, castle: '', setEp: -1 });
-            }
-          }
-
-          if (!isSquareAttacked(b, sq, -side)) {
-            if (side === 1 && r === 7 && c === 4) {
-              if (castRights.wK && b[61] === 0 && b[62] === 0 && b[63] === 4 &&
-                  !isSquareAttacked(b, 61, -1) && !isSquareAttacked(b, 62, -1)) {
-                moves.push({ from: 60, to: 62, capSq: -1, promo: 0, castle: 'wK', setEp: -1 });
-              }
-              if (castRights.wQ && b[59] === 0 && b[58] === 0 && b[57] === 0 && b[56] === 4 &&
-                  !isSquareAttacked(b, 59, -1) && !isSquareAttacked(b, 58, -1)) {
-                moves.push({ from: 60, to: 58, capSq: -1, promo: 0, castle: 'wQ', setEp: -1 });
-              }
-            } else if (side === -1 && r === 0 && c === 4) {
-              if (castRights.bK && b[5] === 0 && b[6] === 0 && b[7] === -4 &&
-                  !isSquareAttacked(b, 5, 1) && !isSquareAttacked(b, 6, 1)) {
-                moves.push({ from: 4, to: 6, capSq: -1, promo: 0, castle: 'bK', setEp: -1 });
-              }
-              if (castRights.bQ && b[3] === 0 && b[2] === 0 && b[1] === 0 && b[0] === -4 &&
-                  !isSquareAttacked(b, 3, 1) && !isSquareAttacked(b, 2, 1)) {
-                moves.push({ from: 4, to: 2, capSq: -1, promo: 0, castle: 'bQ', setEp: -1 });
-              }
-            }
-          }
+        if (castRights.wQ && b[59] === 0 && b[58] === 0 && b[57] === 0 && b[56] === 4 &&
+            !isSquareAttacked(b, 59, -1) && !isSquareAttacked(b, 58, -1)) {
+          moves.push({ from: 60, to: 58, cap: -1, castle: 'wQ', auxFrom: 56, auxTo: 59 });
+        }
+      } else if (side === -1 && (onlyFromSq < 0 || onlyFromSq === 4) && b[4] === -6 &&
+          (castRights.bK || castRights.bQ) && !isSquareAttacked(b, 4, 1)) {
+        if (castRights.bK && b[5] === 0 && b[6] === 0 && b[7] === -4 &&
+            !isSquareAttacked(b, 5, 1) && !isSquareAttacked(b, 6, 1)) {
+          moves.push({ from: 4, to: 6, cap: -1, castle: 'bK', auxFrom: 7, auxTo: 5 });
+        }
+        if (castRights.bQ && b[3] === 0 && b[2] === 0 && b[1] === 0 && b[0] === -4 &&
+            !isSquareAttacked(b, 3, 1) && !isSquareAttacked(b, 2, 1)) {
+          moves.push({ from: 4, to: 2, cap: -1, castle: 'bQ', auxFrom: 0, auxTo: 3 });
         }
       }
 
       return moves;
     }
 
-        function applyMoveOnBoard(b, side, mv, castRights) {
+    function applyMoveOnBoard(b, side, mv, castRights) {
       let prevFromVal = b[mv.from];
       let prevToVal = b[mv.to];
-      let prevCapVal = mv.capSq >= 0 ? b[mv.capSq] : 0;
+      let cap = mv.cap;
+      let prevCapVal = cap >= 0 ? b[cap] : 0;
       let prevCastle = { wK: castRights.wK, wQ: castRights.wQ, bK: castRights.bK, bQ: castRights.bQ };
       let prevWKingSq = wKingSq;
       let prevBKingSq = bKingSq;
 
       b[mv.from] = 0;
-      if (mv.capSq >= 0) {
-        b[mv.capSq] = 0;
-      }
-      b[mv.to] = mv.promo !== 0 ? mv.promo : prevFromVal;
+      if (cap >= 0) b[cap] = 0;
+      b[mv.to] = mv.promo ? (prevFromVal > 0 ? mv.promo : -mv.promo) : prevFromVal;
 
-      if (prevFromVal === 6) wKingSq = mv.to;
-      else if (prevFromVal === -6) bKingSq = mv.to;
+      if (prevFromVal === 6) { wKingSq = mv.to; castRights.wK = false; castRights.wQ = false; }
+      else if (prevFromVal === -6) { bKingSq = mv.to; castRights.bK = false; castRights.bQ = false; }
 
       let rookFrom = -1;
       let rookTo = -1;
       let rookVal = 0;
-      if (mv.castle === 'wK') { rookFrom = 63; rookTo = 61; rookVal = b[63]; b[61] = rookVal; b[63] = 0; }
-      else if (mv.castle === 'wQ') { rookFrom = 56; rookTo = 59; rookVal = b[56]; b[59] = rookVal; b[56] = 0; }
-      else if (mv.castle === 'bK') { rookFrom = 7; rookTo = 5; rookVal = b[7]; b[5] = rookVal; b[7] = 0; }
-      else if (mv.castle === 'bQ') { rookFrom = 0; rookTo = 3; rookVal = b[0]; b[3] = rookVal; b[0] = 0; }
+      if (mv.castle) {
+        if (mv.castle === 'wK') { rookFrom = 63; rookTo = 61; }
+        else if (mv.castle === 'wQ') { rookFrom = 56; rookTo = 59; }
+        else if (mv.castle === 'bK') { rookFrom = 7; rookTo = 5; }
+        else if (mv.castle === 'bQ') { rookFrom = 0; rookTo = 3; }
+        rookVal = b[rookFrom];
+        b[rookTo] = rookVal;
+        b[rookFrom] = 0;
+      }
 
-      if (prevFromVal === 6) { castRights.wK = false; castRights.wQ = false; }
-      if (prevFromVal === -6) { castRights.bK = false; castRights.bQ = false; }
       if (mv.from === 63 || mv.to === 63) castRights.wK = false;
       if (mv.from === 56 || mv.to === 56) castRights.wQ = false;
       if (mv.from === 7 || mv.to === 7) castRights.bK = false;
       if (mv.from === 0 || mv.to === 0) castRights.bQ = false;
 
-      let nextEp = (typeof mv.setEp === 'number') ? mv.setEp : -1;
+      let nextEp = (Math.abs(prevFromVal) === 1 && Math.abs(mv.to - mv.from) === 16)
+        ? Math.floor((mv.from + mv.to) / 2)
+        : -1;
 
       return {
         prevFromVal: prevFromVal,
@@ -498,347 +383,40 @@
       };
     }
 
-
-        function undoMoveOnBoard(b, mv, rec, castRights) {
+    function undoMoveOnBoard(b, mv, rec, castRights) {
       if (rec.rookFrom >= 0) {
         b[rec.rookFrom] = rec.rookVal;
         b[rec.rookTo] = 0;
       }
       b[mv.to] = rec.prevToVal;
-      if (mv.capSq >= 0) {
-        b[mv.capSq] = rec.prevCapVal;
-      }
+      if (mv.cap >= 0) b[mv.cap] = rec.prevCapVal;
       b[mv.from] = rec.prevFromVal;
       castRights.wK = rec.prevCastle.wK;
       castRights.wQ = rec.prevCastle.wQ;
       castRights.bK = rec.prevCastle.bK;
       castRights.bQ = rec.prevCastle.bQ;
-      if (typeof rec.prevWKingSq === 'number') wKingSq = rec.prevWKingSq;
-      if (typeof rec.prevBKingSq === 'number') bKingSq = rec.prevBKingSq;
+      wKingSq = rec.prevWKingSq;
+      bKingSq = rec.prevBKingSq;
     }
 
-        function isInCheck(b, side) {
+    function getLegalMovesOn(b, side, epSq, castRights, onlyFromSq) {
+      let pseudo = generatePseudoMoves(b, side, epSq, castRights, onlyFromSq);
       let kSq = getKingSq(b, side);
-      if (kSq < 0) return false;
-      return isSquareAttacked(b, kSq, -side);
+      let specs = side === 1 ? ATK_SPECS_BY_B : ATK_SPECS_BY_W;
+      return gridFilterSafeMoves(b, 8, 8, pseudo, kSq, -side, specs);
     }
 
-    function generatePseudoMoves(b, side, epSq, castRights, onlyFromSq) {
-      let moves = [];
-      let dir = side === 1 ? -1 : 1;
-      let startRow = side === 1 ? 6 : 1;
-      let promoRow = side === 1 ? 0 : 7;
-
-      for (let sq = 0; sq < 64; sq++) {
-        if (onlyFromSq >= 0 && sq !== onlyFromSq) continue;
-        let v = b[sq];
-        if (v === 0 || ownerOf(v) !== side) continue;
-
-        let r = Math.floor(sq / 8);
-        let c = sq % 8;
-        let t = Math.abs(v);
-
-        if (t === 1) {
-          let nr = r + dir;
-          if (inBounds(nr, c)) {
-            let fwdSq = nr * 8 + c;
-            if (b[fwdSq] === 0) {
-              let promo = (nr === promoRow) ? (side * 5) : 0;
-              moves.push({ from: sq, to: fwdSq, capSq: -1, promo: promo, castle: '', setEp: -1 });
-
-              if (r === startRow) {
-                let nr2 = r + dir * 2;
-                let dblSq = nr2 * 8 + c;
-                if (b[dblSq] === 0) {
-                  moves.push({ from: sq, to: dblSq, capSq: -1, promo: 0, castle: '', setEp: fwdSq });
-                }
-              }
-            }
-          }
-
-          let dcs = [-1, 1];
-          for (let i = 0; i < 2; i++) {
-            let nc = c + dcs[i];
-            if (!inBounds(nr, nc)) continue;
-            let capTarget = nr * 8 + nc;
-            let tv = b[capTarget];
-            if (tv !== 0 && ownerOf(tv) === -side) {
-              let promo = (nr === promoRow) ? (side * 5) : 0;
-              moves.push({ from: sq, to: capTarget, capSq: capTarget, promo: promo, castle: '', setEp: -1 });
-            } else if (capTarget === epSq) {
-              let epVictimSq = r * 8 + nc;
-              if (b[epVictimSq] === -side * 1) {
-                moves.push({ from: sq, to: capTarget, capSq: epVictimSq, promo: 0, castle: '', setEp: -1 });
-              }
-            }
-          }
-        } else if (t === 2) {
-          for (let i = 0; i < KNIGHT_DELTAS.length; i++) {
-            let nr = r + KNIGHT_DELTAS[i][0];
-            let nc = c + KNIGHT_DELTAS[i][1];
-            if (!inBounds(nr, nc)) continue;
-            let toSq = nr * 8 + nc;
-            let tv = b[toSq];
-            if (tv === 0 || ownerOf(tv) === -side) {
-              moves.push({ from: sq, to: toSq, capSq: tv !== 0 ? toSq : -1, promo: 0, castle: '', setEp: -1 });
-            }
-          }
-        } else if (t === 3 || t === 4 || t === 5) {
-          let dirs = t === 3 ? BISHOP_DIRS : (t === 4 ? ROOK_DIRS : QUEEN_DIRS);
-          for (let d = 0; d < dirs.length; d++) {
-            let dr = dirs[d][0];
-            let dc = dirs[d][1];
-            let nr = r + dr;
-            let nc = c + dc;
-            while (inBounds(nr, nc)) {
-              let toSq = nr * 8 + nc;
-              let tv = b[toSq];
-              if (tv === 0) {
-                moves.push({ from: sq, to: toSq, capSq: -1, promo: 0, castle: '', setEp: -1 });
-              } else {
-                if (ownerOf(tv) === -side) {
-                  moves.push({ from: sq, to: toSq, capSq: toSq, promo: 0, castle: '', setEp: -1 });
-                }
-                break;
-              }
-              nr += dr;
-              nc += dc;
-            }
-          }
-        } else if (t === 6) {
-          for (let d = 0; d < KING_DIRS.length; d++) {
-            let nr = r + KING_DIRS[d][0];
-            let nc = c + KING_DIRS[d][1];
-            if (!inBounds(nr, nc)) continue;
-            let toSq = nr * 8 + nc;
-            let tv = b[toSq];
-            if (tv === 0 || ownerOf(tv) === -side) {
-              moves.push({ from: sq, to: toSq, capSq: tv !== 0 ? toSq : -1, promo: 0, castle: '', setEp: -1 });
-            }
-          }
-
-          if (!isSquareAttacked(b, sq, -side)) {
-            if (side === 1 && r === 7 && c === 4) {
-              if (castRights.wK && b[61] === 0 && b[62] === 0 && b[63] === 4 &&
-                  !isSquareAttacked(b, 61, -1) && !isSquareAttacked(b, 62, -1)) {
-                moves.push({ from: 60, to: 62, capSq: -1, promo: 0, castle: 'wK', setEp: -1 });
-              }
-              if (castRights.wQ && b[59] === 0 && b[58] === 0 && b[57] === 0 && b[56] === 4 &&
-                  !isSquareAttacked(b, 59, -1) && !isSquareAttacked(b, 58, -1)) {
-                moves.push({ from: 60, to: 58, capSq: -1, promo: 0, castle: 'wQ', setEp: -1 });
-              }
-            } else if (side === -1 && r === 0 && c === 4) {
-              if (castRights.bK && b[5] === 0 && b[6] === 0 && b[7] === -4 &&
-                  !isSquareAttacked(b, 5, 1) && !isSquareAttacked(b, 6, 1)) {
-                moves.push({ from: 4, to: 6, capSq: -1, promo: 0, castle: 'bK', setEp: -1 });
-              }
-              if (castRights.bQ && b[3] === 0 && b[2] === 0 && b[1] === 0 && b[0] === -4 &&
-                  !isSquareAttacked(b, 3, 1) && !isSquareAttacked(b, 2, 1)) {
-                moves.push({ from: 4, to: 2, capSq: -1, promo: 0, castle: 'bQ', setEp: -1 });
-              }
-            }
-          }
-        }
-      }
-
-      return moves;
+    function getLegalMoves(side, onlyFromSq) {
+      return getLegalMovesOn(board, side, enPassantSq, castling, onlyFromSq);
     }
-
-    function syncView() {
-      let stats = countPieces();
-      let fullMoves = Math.floor(noProgressPlies / 2);
-      let twoP = isTwoPlayer();
-      let humanCanAct = (winner === 0 && (turn === 1 || twoP));
-      let diffStr = formatDiffPawns((stats.wMat - stats.bMat) / 100);
-
-      let wCheck = isInCheck(board, 1);
-      let bCheck = isInCheck(board, -1);
-
-      setVarFast('turn', turn);
-      setVarFast('w_rem', stats.wCount);
-      setVarFast('b_rem', stats.bCount);
-      setVarFast('no_progress', noProgressPlies);
-      setVarFast('draw_clock_txt', fullMoves + ' / 50 moves');
-      setVarFast('w_status_txt', wCheck ? 'IN CHECK!' : diffStr);
-      setVarFast('b_status_txt', bCheck ? 'IN CHECK!' : diffStr);
-      setVarFast('winner', winner);
-      setVarFast('turn_txt',
-        winner === 1 ? 'IVORY WINS'
-        : (winner === -1 ? 'EBONY WINS'
-        : (winner === 2 ? 'DRAW GAME'
-        : (turn === 1 ? (twoP ? 'IVORY TURN' : 'YOUR TURN') : 'EBONY TURN'))));
-      setVarFast('rem_txt', stats.wCount + ' vs ' + stats.bCount);
-      setVarFast('can_undo', (humanCanAct && getUndoDepth() > 0) ? 1 : 0);
-
-      let wi = 0;
-      let bi = 16;
-      for (let sq = 0; sq < 64; sq++) {
-        let v = board[sq];
-        if (v === 0) continue;
-        let r = Math.floor(sq / 8);
-        let c = sq % 8;
-        let cx = 180 + c * 45 + 22.5;
-        let cy = 66 + r * 45 + 22.5;
-        if (v > 0 && wi < 16) {
-          setVarFast('p' + wi + '_x', cx);
-          setVarFast('p' + wi + '_y', cy);
-          setVarFast('p' + wi + '_type', v);
-          wi++;
-        } else if (v < 0 && bi < 32) {
-          setVarFast('p' + bi + '_x', cx);
-          setVarFast('p' + bi + '_y', cy);
-          setVarFast('p' + bi + '_type', Math.abs(v));
-          bi++;
-        }
-      }
-      while (wi < 16) {
-        setVarFast('p' + wi + '_x', -100);
-        setVarFast('p' + wi + '_y', -100);
-        setVarFast('p' + wi + '_type', 0);
-        wi++;
-      }
-      while (bi < 32) {
-        setVarFast('p' + bi + '_x', -100);
-        setVarFast('p' + bi + '_y', -100);
-        setVarFast('p' + bi + '_type', 0);
-        bi++;
-      }
-
-      for (let sq = 0; sq < 64; sq++) setVarFast('hl_' + sq, 0);
-      if (humanCanAct) {
-        let legal = getLegalMoves(turn, -1);
-        for (let i = 0; i < legal.length; i++) {
-          setVarFast('hl_' + legal[i].from, 1);
-        }
-        if (hintFrom >= 0) setVarFast('hl_' + hintFrom, 4);
-        if (hintTo >= 0) setVarFast('hl_' + hintTo, 4);
-        if (selectedSq >= 0) {
-          setVarFast('hl_' + selectedSq, 2);
-          for (let i = 0; i < legal.length; i++) {
-            if (legal[i].from === selectedSq) {
-              setVarFast('hl_' + legal[i].to, 3);
-            }
-          }
-        }
-      }
-    }
-
-    function initBoard() {
-      board = [
-        -4, -2, -3, -5, -6, -3, -2, -4,
-        -1, -1, -1, -1, -1, -1, -1, -1,
-         0,  0,  0,  0,  0,  0,  0,  0,
-         0,  0,  0,  0,  0,  0,  0,  0,
-         0,  0,  0,  0,  0,  0,  0,  0,
-         0,  0,  0,  0,  0,  0,  0,  0,
-         1,  1,  1,  1,  1,  1,  1,  1,
-         4,  2,  3,  5,  6,  3,  2,  4
-      ];
-      turn = 1;
-      syncKingSqs(board);
-      castling = { wK: true, wQ: true, bK: true, bQ: true };
-      enPassantSq = -1;
-      selectedSq = -1;
-      hintFrom = -1;
-      hintTo = -1;
-      winner = 0;
-      noProgressPlies = 0;
-      aiTimer = 0;
-      clearSnapshots();
-      setVar('win_headline', '');
-      setVar('win_subtext', '');
-      setVar('status_msg', 'Ivory to move — click a highlighted piece, then a target square.');
-      syncView();
-    }
-
-    function onUndo() {
-      if ((turn !== 1 && !isTwoPlayer()) || winner !== 0) return false;
-      let snap = undoSnapshot();
-      if (!snap) return false;
-      for (let i = 0; i < 64; i++) board[i] = snap.board[i] || 0;
-      syncKingSqs(board);
-      noProgressPlies = typeof snap.noProgress === 'number' ? snap.noProgress : 0;
-      enPassantSq = typeof snap.enPassantSq === 'number' ? snap.enPassantSq : -1;
-      if (snap.castling) {
-        castling = {
-          wK: !!snap.castling.wK,
-          wQ: !!snap.castling.wQ,
-          bK: !!snap.castling.bK,
-          bQ: !!snap.castling.bQ
-        };
-      }
-      if (isTwoPlayer() && (snap.turn === 1 || snap.turn === -1)) {
-        turn = snap.turn;
-      } else {
-        turn = 1;
-      }
-      selectedSq = -1;
-      hintFrom = -1;
-      hintTo = -1;
-      playTone('349.23,293.66');
-      setVar('status_msg', 'Move undone — ' + (turn === 1 ? 'Ivory' : 'Ebony') + ' to move.');
-      syncView();
-      return true;
-    }
-
-    function commitMove(mover, mv) {
-      let movedPieceType = Math.abs(board[mv.from]);
-      let isCapture = mv.capSq >= 0;
-      let rec = applyMoveOnBoard(board, mover, mv, castling);
-      enPassantSq = rec.nextEp;
-
-      if (movedPieceType === 1 || isCapture) {
-        noProgressPlies = 0;
-      } else {
-        noProgressPlies++;
-      }
-
-      if (mv.promo !== 0) {
-        playTone('523.25,659.25,783.99,1046.5');
-      } else {
-        playTone(isCapture ? '659.25,880' : '523.25');
-      }
-      return { movedPieceType: movedPieceType, isCapture: isCapture };
-    }
-
-    function setTestBoard(gridArr, opts) {
-      for (let i = 0; i < 64; i++) board[i] = gridArr[i] || 0;
-      syncKingSqs(board);
-      let o = opts || {};
-      turn = o.turn === -1 ? -1 : 1;
-      enPassantSq = typeof o.enPassantSq === 'number' ? o.enPassantSq : -1;
-      noProgressPlies = typeof o.noProgress === 'number' ? o.noProgress : 0;
-      castling = {
-        wK: o.castling && typeof o.castling.wK === 'boolean' ? o.castling.wK : true,
-        wQ: o.castling && typeof o.castling.wQ === 'boolean' ? o.castling.wQ : true,
-        bK: o.castling && typeof o.castling.bK === 'boolean' ? o.castling.bK : true,
-        bQ: o.castling && typeof o.castling.bQ === 'boolean' ? o.castling.bQ : true
-      };
-      selectedSq = -1;
-      hintFrom = -1;
-      hintTo = -1;
-      winner = 0;
-      aiTimer = 0.45;
-      clearSnapshots();
-      setVar('win_headline', '');
-      setVar('win_subtext', '');
-      syncView();
-      return true;
-    }
-
 
     function hasInsufficientMaterial() {
-      let pieces = [];
-      for (let sq = 0; sq < 64; sq++) {
-        let v = board[sq];
-        if (v !== 0) {
-          pieces.push({ side: ownerOf(v), type: Math.abs(v), sq: sq });
-        }
-      }
-      if (pieces.length === 2) return true;
-      if (pieces.length === 3) {
+      let occ = gridCollectSide(board, 0);
+      if (occ.length <= 2) return true;
+      if (occ.length === 3) {
         for (let i = 0; i < 3; i++) {
-          if (pieces[i].type === 2 || pieces[i].type === 3) return true;
+          let t = Math.abs(board[occ[i]]);
+          if (t === 2 || t === 3) return true;
         }
       }
       return false;
@@ -875,7 +453,6 @@
           return true;
         }
       }
-
       if (noProgressPlies >= 100) {
         winner = 2;
         stepVar('d_draws', 1);
@@ -885,7 +462,6 @@
         playTone('440,392,440');
         return true;
       }
-
       if (hasInsufficientMaterial()) {
         winner = 2;
         stepVar('d_draws', 1);
@@ -895,25 +471,33 @@
         playTone('440,392,440');
         return true;
       }
-
       return false;
     }
 
-    function scoreMoveOrdering(b, side, mv) {
+    function scoreMoveOrdering(b, mv) {
       let s = 0;
-      if (mv.capSq >= 0) {
-        let victimType = Math.abs(b[mv.capSq]);
+      if (mv.cap >= 0) {
+        let victimType = Math.abs(b[mv.cap]);
         let attackerType = Math.abs(b[mv.from]);
         s += 1000 + PIECE_VALUE[victimType] * 10 - PIECE_VALUE[attackerType];
       }
-      if (mv.promo !== 0) s += 800;
-      if (mv.castle !== '') s += 120;
+      if (mv.promo) s += 800;
+      if (mv.castle) s += 120;
       let toC = mv.to % 8;
       s += (3.5 - Math.abs(toC - 3.5)) * 4;
       return s;
     }
 
-        function alphabeta(b, depth, alpha, beta, sideToMove, epSq, castRights, rootPlayer) {
+    function orderMoves(b, moves) {
+      if (moves.length <= 1) return moves;
+      let scores = [];
+      for (let i = 0; i < moves.length; i++) {
+        scores.push(scoreMoveOrdering(b, moves[i]));
+      }
+      return gridSortByScoreDesc(moves, scores);
+    }
+
+    function alphabeta(b, depth, alpha, beta, sideToMove, epSq, castRights, rootPlayer) {
       if (depth <= 0 || searchNodes >= activeMaxNodes) {
         return evaluateBoardWhite(b) * rootPlayer;
       }
@@ -925,28 +509,15 @@
         }
         return 0;
       }
-
-      if (moves.length > 1 && depth > 1 && searchNodes < activeMaxNodes - 2) {
-        let scores = [];
-        for (let i = 0; i < moves.length; i++) {
-          scores.push(scoreMoveOrdering(b, sideToMove, moves[i]));
-        }
-        for (let i = 1; i < moves.length; i++) {
-          let cur = moves[i];
-          let curP = scores[i];
-          let j = i - 1;
-          while (j >= 0 && scores[j] < curP) {
-            moves[j + 1] = moves[j];
-            scores[j + 1] = scores[j];
-            j--;
-          }
-          moves[j + 1] = cur;
-          scores[j + 1] = curP;
-        }
+      let isMax = (sideToMove === rootPlayer);
+      if (depth === 1) {
+        let ev = gridEvalMoves(b, 8, 8, moves, PIECE_VALUE, PST_TABLES, rootPlayer);
+        return isMax ? ev.maxScore : ev.minScore;
+      }
+      if (moves.length > 1) {
+        moves = orderMoves(b, moves);
       }
 
-
-      let isMax = (sideToMove === rootPlayer);
       let bestVal = isMax ? -999999 : 999999;
 
       for (let i = 0; i < moves.length; i++) {
@@ -977,46 +548,22 @@
       if (lvl === 0) lvl = 2;
 
       if (lvl === 1) {
+        let ev = gridEvalMoves(board, 8, 8, legal, PIECE_VALUE, PST_TABLES, player);
         let bestEasy = legal[0];
         let bestEasyScore = -9999999;
         for (let i = 0; i < legal.length; i++) {
-          let mv = legal[i];
-          let rec = applyMoveOnBoard(board, player, mv, castling);
-          let sc = evaluateBoardWhite(board) * player;
-          undoMoveOnBoard(board, mv, rec, castling);
-          sc += Math.random() * 85;
+          let sc = ev.scores[i] + Math.random() * 85;
           if (sc > bestEasyScore) {
             bestEasyScore = sc;
-            bestEasy = mv;
+            bestEasy = legal[i];
           }
         }
         return bestEasy;
       }
 
-      let len = legal.length;
-let ordered = legal.slice();
-let scores = new Array(len);
-
-for (let i = 0; i < len; i++) {
-  scores[i] = scoreMoveOrdering(board, player, ordered[i]);
-}
-
-for (let i = 1; i < len; i++) {
-  let cur = ordered[i];
-  let curP = scores[i];
-  let j = i - 1;
-  while (j >= 0 && scores[j] < curP) {
-    ordered[j + 1] = ordered[j];
-    scores[j + 1] = scores[j];
-    j--;
-  }
-  ordered[j + 1] = cur;
-  scores[j + 1] = curP;
-}
-
-
+      let ordered = orderMoves(board, legal);
       searchNodes = 0;
-      activeMaxNodes = lvl === 3 ? 42 : 24;
+      activeMaxNodes = lvl === 3 ? 42 : 40;
       let searchDepth = lvl === 3 ? 3 : 2;
       let best = ordered[0];
       let bestScore = -9999999;
@@ -1052,43 +599,6 @@ for (let i = 1; i < len; i++) {
       let unit = (whole === 1 && frac === 0) ? ' pawn' : ' pawns';
       return sign + numStr + unit;
     }
-    function syncKingSqs(b) {
-  wKingSq = -1;
-  bKingSq = -1;
-  for (let sq = 0; sq < 64; sq++) {
-    let p = b[sq];
-    if (p === 6) {
-      wKingSq = sq;
-      if (bKingSq !== -1) return; // Stop scanning early
-    } else if (p === -6) {
-      bKingSq = sq;
-      if (wKingSq !== -1) return; // Stop scanning early
-    }
-  }
-}
-
-
-	function getKingSq(b, side) {
-  let target = side === 1 ? 6 : -6;
-  let sq = side === 1 ? wKingSq : bKingSq;
-  if (sq >= 0 && b[sq] === target) return sq;
-
-  for (let i = 0; i < 64; i++) {
-    if (b[i] === target) {
-      if (side === 1) wKingSq = i;
-      else bKingSq = i;
-      return i;
-    }
-  }
-  return -1;
-}
-		let _varCache = {};
-		 function setVarFast(name, val) {
-		if (_varCache[name] === val) return;
-		_varCache[name] = val;				
-	  setVar(name, val);
-}
-
 
     function syncView() {
       let stats = countPieces();
@@ -1096,77 +606,77 @@ for (let i = 1; i < len; i++) {
       let twoP = isTwoPlayer();
       let humanCanAct = (winner === 0 && (turn === 1 || twoP));
       let diffStr = formatDiffPawns((stats.wMat - stats.bMat) / 100);
-
       let wCheck = isInCheck(board, 1);
       let bCheck = isInCheck(board, -1);
 
-      setVar('turn', turn);
-      setVar('w_rem', stats.wCount);
-      setVar('b_rem', stats.bCount);
-      setVar('no_progress', noProgressPlies);
-      setVar('draw_clock_txt', fullMoves + ' / 50 moves');
-      setVar('w_status_txt', wCheck ? 'IN CHECK!' : diffStr);
-      setVar('b_status_txt', bCheck ? 'IN CHECK!' : diffStr);
-      setVar('winner', winner);
-      setVar('turn_txt',
+      let batch = {};
+      batch.turn = turn;
+      batch.w_rem = stats.wCount;
+      batch.b_rem = stats.bCount;
+      batch.no_progress = noProgressPlies;
+      batch.draw_clock_txt = fullMoves + ' / 50 moves';
+      batch.w_status_txt = wCheck ? 'IN CHECK!' : diffStr;
+      batch.b_status_txt = bCheck ? 'IN CHECK!' : diffStr;
+      batch.winner = winner;
+      batch.turn_txt =
         winner === 1 ? 'IVORY WINS'
         : (winner === -1 ? 'EBONY WINS'
         : (winner === 2 ? 'DRAW GAME'
-        : (turn === 1 ? (twoP ? 'IVORY TURN' : 'YOUR TURN') : 'EBONY TURN'))));
-      setVar('rem_txt', stats.wCount + ' vs ' + stats.bCount);
-      setVar('can_undo', (humanCanAct && getUndoDepth() > 0) ? 1 : 0);
+        : (turn === 1 ? (twoP ? 'IVORY TURN' : 'YOUR TURN') : 'EBONY TURN')));
+      batch.rem_txt = stats.wCount + ' vs ' + stats.bCount;
+      batch.can_undo = (humanCanAct && getUndoDepth() > 0) ? 1 : 0;
 
       let wi = 0;
       let bi = 16;
-      for (let sq = 0; sq < 64; sq++) {
+      let occ = gridCollectSide(board, 0);
+      for (let oi = 0; oi < occ.length; oi++) {
+        let sq = occ[oi];
         let v = board[sq];
-        if (v === 0) continue;
-        let r = Math.floor(sq / 8);
-        let c = sq % 8;
-        let cx = 180 + c * 45 + 22.5;
-        let cy = 66 + r * 45 + 22.5;
+        let cx = 180 + (sq % 8) * 45 + 22.5;
+        let cy = 66 + Math.floor(sq / 8) * 45 + 22.5;
         if (v > 0 && wi < 16) {
-          setVar('p' + wi + '_x', cx);
-          setVar('p' + wi + '_y', cy);
-          setVar('p' + wi + '_type', v);
+          batch['p' + wi + '_x'] = cx;
+          batch['p' + wi + '_y'] = cy;
+          batch['p' + wi + '_type'] = v;
           wi++;
         } else if (v < 0 && bi < 32) {
-          setVar('p' + bi + '_x', cx);
-          setVar('p' + bi + '_y', cy);
-          setVar('p' + bi + '_type', Math.abs(v));
+          batch['p' + bi + '_x'] = cx;
+          batch['p' + bi + '_y'] = cy;
+          batch['p' + bi + '_type'] = Math.abs(v);
           bi++;
         }
       }
       while (wi < 16) {
-        setVar('p' + wi + '_x', -100);
-        setVar('p' + wi + '_y', -100);
-        setVar('p' + wi + '_type', 0);
+        batch['p' + wi + '_x'] = -100;
+        batch['p' + wi + '_y'] = -100;
+        batch['p' + wi + '_type'] = 0;
         wi++;
       }
       while (bi < 32) {
-        setVar('p' + bi + '_x', -100);
-        setVar('p' + bi + '_y', -100);
-        setVar('p' + bi + '_type', 0);
+        batch['p' + bi + '_x'] = -100;
+        batch['p' + bi + '_y'] = -100;
+        batch['p' + bi + '_type'] = 0;
         bi++;
       }
 
-      for (let sq = 0; sq < 64; sq++) setVar('hl_' + sq, 0);
+      for (let sq = 0; sq < 64; sq++) batch['hl_' + sq] = 0;
       if (humanCanAct) {
         let legal = getLegalMoves(turn, -1);
         for (let i = 0; i < legal.length; i++) {
-          setVar('hl_' + legal[i].from, 1);
+          batch['hl_' + legal[i].from] = 1;
         }
-        if (hintFrom >= 0) setVar('hl_' + hintFrom, 4);
-        if (hintTo >= 0) setVar('hl_' + hintTo, 4);
+        if (hintFrom >= 0) batch['hl_' + hintFrom] = 4;
+        if (hintTo >= 0) batch['hl_' + hintTo] = 4;
         if (selectedSq >= 0) {
-          setVar('hl_' + selectedSq, 2);
+          batch['hl_' + selectedSq] = 2;
           for (let i = 0; i < legal.length; i++) {
             if (legal[i].from === selectedSq) {
-              setVar('hl_' + legal[i].to, 3);
+              batch['hl_' + legal[i].to] = 3;
             }
           }
         }
       }
+      setVarsBatch(batch);
     }
 
     function initBoard() {
@@ -1181,6 +691,7 @@ for (let i = 1; i < len; i++) {
          4,  2,  3,  5,  6,  3,  2,  4
       ];
       turn = 1;
+      syncKingSqs(board);
       castling = { wK: true, wQ: true, bK: true, bQ: true };
       enPassantSq = -1;
       selectedSq = -1;
@@ -1261,28 +772,22 @@ for (let i = 1; i < len; i++) {
       hintFrom = -1;
       hintTo = -1;
       playTone('349.23,293.66');
-      setVarFast('status_msg', 'Move undone — ' + (turn === 1 ? 'Ivory' : 'Ebony') + ' to move.');
+      setVar('status_msg', 'Move undone — ' + (turn === 1 ? 'Ivory' : 'Ebony') + ' to move.');
       syncView();
       return true;
     }
 
     function commitMove(mover, mv) {
       let movedPieceType = Math.abs(board[mv.from]);
-      let isCapture = mv.capSq >= 0;
+      let isCapture = mv.cap >= 0;
       let rec = applyMoveOnBoard(board, mover, mv, castling);
       enPassantSq = rec.nextEp;
 
-      if (movedPieceType === 1 || isCapture) {
-        noProgressPlies = 0;
-      } else {
-        noProgressPlies++;
-      }
+      if (movedPieceType === 1 || isCapture) noProgressPlies = 0;
+      else noProgressPlies++;
 
-      if (mv.promo !== 0) {
-        playTone('523.25,659.25,783.99,1046.5');
-      } else {
-        playTone(isCapture ? '659.25,880' : '523.25');
-      }
+      if (mv.promo) playTone('523.25,659.25,783.99,1046.5');
+      else playTone(isCapture ? '659.25,880' : '523.25');
       return { movedPieceType: movedPieceType, isCapture: isCapture };
     }
 
@@ -1311,19 +816,18 @@ for (let i = 1; i < len; i++) {
       let twoP = isTwoPlayer();
       let chkTag = isInCheck(board, nextP) ? ' — CHECK!' : '';
       let actionDesc = moverName + ' ' + sqLabel(chosen.from) + ' -> ' + sqLabel(chosen.to)
-        + (chosen.promo !== 0 ? ' (Promoted to Queen)' : (info.isCapture ? ' (Capture)' : ''));
+        + (chosen.promo ? ' (Promoted to Queen)' : (info.isCapture ? ' (Capture)' : ''));
 
       if (turn === -1 && !twoP) {
         aiTimer = 0.45;
-        setVarFast('status_msg', actionDesc + chkTag + ' — Ebony (AI) thinking...');
+        setVar('status_msg', actionDesc + chkTag + ' — Ebony (AI) thinking...');
       } else {
         aiTimer = 0;
         let nextName = turn === 1 ? 'Ivory' : 'Ebony';
-        setVarFast('status_msg', actionDesc + chkTag + ' — ' + nextName + ' to move.');
+        setVar('status_msg', actionDesc + chkTag + ' — ' + nextName + ' to move.');
       }
       syncView();
     }
-
 
     function onSquareClick(sqRaw) {
       if ((turn !== 1 && !isTwoPlayer()) || winner !== 0) return;
@@ -1350,17 +854,16 @@ for (let i = 1; i < len; i++) {
         hintFrom = -1;
         hintTo = -1;
         playTone('440');
-        setVarFast('status_msg', selectedSq >= 0
+        setVar('status_msg', selectedSq >= 0
           ? 'Selected ' + sqLabel(selectedSq) + ' — click a cyan target square.'
           : 'Selection cleared.');
         syncView();
       } else if (ownerOf(board[sq]) === mover) {
-        setVarFast('status_msg', sqLabel(sq) + ' has no legal moves — select a green-highlighted piece.');
+        setVar('status_msg', sqLabel(sq) + ' has no legal moves — select a green-highlighted piece.');
         playTone('220,196');
         syncView();
       }
     }
-
 
     function onHint() {
       if ((turn !== 1 && !isTwoPlayer()) || winner !== 0) return;
@@ -1369,7 +872,7 @@ for (let i = 1; i < len; i++) {
       selectedSq = best.from;
       hintFrom = best.from;
       hintTo = best.to;
-      setVar('status_msg', 'Hint: Move ' + sqLabel(best.from) + ' -> ' + sqLabel(best.to) + (best.capSq >= 0 ? ' (captures ' + sqLabel(best.capSq) + ')' : ''));
+      setVar('status_msg', 'Hint: Move ' + sqLabel(best.from) + ' -> ' + sqLabel(best.to) + (best.cap >= 0 ? ' (captures ' + sqLabel(best.cap) + ')' : ''));
       playTone('587.33,783.99');
       syncView();
     }
@@ -1390,7 +893,7 @@ for (let i = 1; i < len; i++) {
       turn = 1;
       let chkTag = isInCheck(board, 1) ? ' — CHECK!' : '';
       let moveDesc = 'Ebony ' + sqLabel(best.from) + ' -> ' + sqLabel(best.to)
-        + (best.promo !== 0 ? ' (Promoted to Queen)' : (best.capSq >= 0 ? ' (Capture)' : ''));
+        + (best.promo ? ' (Promoted to Queen)' : (best.cap >= 0 ? ' (Capture)' : ''));
       setVar('status_msg', moveDesc + chkTag + ' — Your turn!');
       syncView();
       return true;
@@ -1408,6 +911,7 @@ for (let i = 1; i < len; i++) {
 
     function setTestBoard(gridArr, opts) {
       for (let i = 0; i < 64; i++) board[i] = gridArr[i] || 0;
+      syncKingSqs(board);
       let o = opts || {};
       turn = o.turn === -1 ? -1 : 1;
       enPassantSq = typeof o.enPassantSq === 'number' ? o.enPassantSq : -1;

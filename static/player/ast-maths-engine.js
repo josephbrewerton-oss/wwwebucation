@@ -2271,6 +2271,432 @@
   }
 
   // ===========================================================================
+  // 7b. GENERIC 2D GRID, RAYCAST & WEIGHTED EVALUATION KERNELS
+  // Zero-DOM, pure numeric offload for strategy boards, pathfinding, cellular
+  // automata, and optics — replaces thousands of interpreted VM loop steps with
+  // a single deterministic native pass.
+  // ===========================================================================
+
+  function gridFindFirst(grid, value, startIdx) {
+    if (!grid || !grid.length) return -1;
+    const len = grid.length;
+    const start = Math.max(0, Number(startIdx) | 0);
+    for (let i = start; i < len; i++) {
+      if (grid[i] === value) return i;
+    }
+    return -1;
+  }
+
+  function gridCountSigned(grid, weights) {
+    let posCount = 0;
+    let negCount = 0;
+    let posWeight = 0;
+    let negWeight = 0;
+    if (grid && grid.length) {
+      const hasW = Array.isArray(weights);
+      const len = grid.length;
+      for (let i = 0; i < len; i++) {
+        const v = grid[i];
+        if (v > 0) {
+          posCount++;
+          if (hasW) posWeight += Number(weights[v]) || 0;
+        } else if (v < 0) {
+          negCount++;
+          if (hasW) negWeight += Number(weights[-v]) || 0;
+        }
+      }
+    }
+    const out = Object.create(null);
+    out.posCount = posCount;
+    out.negCount = negCount;
+    out.posWeight = posWeight;
+    out.negWeight = negWeight;
+    out.total = posCount + negCount;
+    return out;
+  }
+
+  function gridEvalSigned(grid, cols, rows, weights, posTables) {
+    if (!grid || !grid.length) return 0;
+    const cCount = Math.max(1, Number(cols) | 0);
+    const rCount = Math.max(1, Number(rows) | 0);
+    const len = Math.min(grid.length, cCount * rCount);
+    const hasW = Array.isArray(weights);
+    const hasT = Array.isArray(posTables);
+    let score = 0;
+    for (let i = 0; i < len; i++) {
+      const v = grid[i];
+      if (!v) continue;
+      const side = v > 0 ? 1 : -1;
+      const absV = side > 0 ? v : -v;
+      let cellScore = hasW ? (Number(weights[absV]) || 0) : absV;
+      if (hasT) {
+        const tbl = posTables[absV];
+        if (tbl && tbl.length >= len) {
+          const idx = side > 0 ? i : ((rCount - 1 - ((i / cCount) | 0)) * cCount + (i % cCount));
+          cellScore += Number(tbl[idx]) || 0;
+        }
+      }
+      score += side * cellScore;
+    }
+    return score;
+  }
+
+  function gridRayHits(grid, cols, rows, sq, dirs, targetSign, absMask, maxDist) {
+    if (!grid || !dirs || !dirs.length) return false;
+    const cCount = Math.max(1, Number(cols) | 0);
+    const rCount = Math.max(1, Number(rows) | 0);
+    const startSq = Number(sq) | 0;
+    if (startSq < 0 || startSq >= cCount * rCount) return false;
+    const sr = (startSq / cCount) | 0;
+    const sc = startSq % cCount;
+    const sign = Number(targetSign) | 0;
+    const mask = Number(absMask) | 0;
+    const limit = maxDist > 0 ? (Number(maxDist) | 0) : Math.max(cCount, rCount);
+
+    for (let d = 0; d < dirs.length; d++) {
+      const dir = dirs[d];
+      if (!dir || dir.length < 2) continue;
+      const dr = Number(dir[0]) | 0;
+      const dc = Number(dir[1]) | 0;
+      if (dr === 0 && dc === 0) continue;
+      let nr = sr + dr;
+      let nc = sc + dc;
+      let step = 0;
+      while (step < limit && nr >= 0 && nr < rCount && nc >= 0 && nc < cCount) {
+        const v = grid[nr * cCount + nc];
+        if (v !== 0) {
+          const vSign = v > 0 ? 1 : -1;
+          const absV = vSign > 0 ? v : -v;
+          if ((sign === 0 || vSign === sign) && (mask === 0 || (absV < 31 && ((mask & (1 << absV)) !== 0)))) {
+            return true;
+          }
+          break;
+        }
+        nr += dr;
+        nc += dc;
+        step++;
+      }
+    }
+    return false;
+  }
+
+  function gridCollectSide(grid, side) {
+    const out = [];
+    if (!grid || !grid.length) return out;
+    const len = grid.length;
+    const s = Number(side) | 0;
+    if (s > 0) {
+      for (let i = 0; i < len; i++) { if (grid[i] > 0) out.push(i); }
+    } else if (s < 0) {
+      for (let i = 0; i < len; i++) { if (grid[i] < 0) out.push(i); }
+    } else {
+      for (let i = 0; i < len; i++) { if (grid[i] !== 0) out.push(i); }
+    }
+    return out;
+  }
+
+  function gridRayHitsMulti(grid, cols, rows, sq, targetSign, specs) {
+    if (!grid || !specs || !specs.length) return false;
+    for (let i = 0; i < specs.length; i++) {
+      const sp = specs[i];
+      if (!sp || sp.length < 3) continue;
+      if (gridRayHits(grid, cols, rows, sq, sp[0], targetSign, sp[1], sp[2])) return true;
+    }
+    return false;
+  }
+
+  function gridSlideTargets(grid, cols, rows, sq, dirs, side, maxDist) {
+    const out = [];
+    if (!grid || !dirs || !dirs.length) return out;
+    const cCount = Math.max(1, Number(cols) | 0);
+    const rCount = Math.max(1, Number(rows) | 0);
+    const startSq = Number(sq) | 0;
+    if (startSq < 0 || startSq >= cCount * rCount) return out;
+    const sr = (startSq / cCount) | 0;
+    const sc = startSq % cCount;
+    const moverSign = Number(side) > 0 ? 1 : (Number(side) < 0 ? -1 : 0);
+    const limit = maxDist > 0 ? (Number(maxDist) | 0) : Math.max(cCount, rCount);
+
+    for (let d = 0; d < dirs.length; d++) {
+      const dir = dirs[d];
+      if (!dir || dir.length < 2) continue;
+      const dr = Number(dir[0]) | 0;
+      const dc = Number(dir[1]) | 0;
+      if (dr === 0 && dc === 0) continue;
+      let nr = sr + dr;
+      let nc = sc + dc;
+      let step = 0;
+      while (step < limit && nr >= 0 && nr < rCount && nc >= 0 && nc < cCount) {
+        const toSq = nr * cCount + nc;
+        const v = grid[toSq];
+        if (v === 0) {
+          const rec = Object.create(null);
+          rec.from = startSq;
+          rec.to = toSq;
+          rec.cap = -1;
+          out.push(rec);
+        } else {
+          const vSign = v > 0 ? 1 : -1;
+          if (moverSign === 0 || vSign === -moverSign) {
+            const rec = Object.create(null);
+            rec.from = startSq;
+            rec.to = toSq;
+            rec.cap = toSq;
+            out.push(rec);
+          }
+          break;
+        }
+        nr += dr;
+        nc += dc;
+        step++;
+      }
+    }
+    return out;
+  }
+
+  function gridSortByScoreDesc(items, scores) {
+    if (!Array.isArray(items) || items.length <= 1 || !Array.isArray(scores)) {
+      return Array.isArray(items) ? items.slice() : [];
+    }
+    const n = items.length;
+    const idx = new Array(n);
+    for (let i = 0; i < n; i++) idx[i] = i;
+    idx.sort((a, b) => (Number(scores[b]) || 0) - (Number(scores[a]) || 0));
+    const out = new Array(n);
+    for (let i = 0; i < n; i++) out[i] = items[idx[i]];
+    return out;
+  }
+
+  /**
+   * Generic rule-driven 2D grid move collector for signed piece grids.
+   * `rules` is indexed by Math.abs(cellValue):
+   *   - Standard slide/leap: { dirs: [[dr,dc],...], maxDist: N }
+   *   - Forward step/diag-capture: { mode: 'forward', posDr, negDr, posStartRow, negStartRow,
+   *       posPromoRow, negPromoRow, promoVal, epSq }
+   */
+  function gridCollectMoves(grid, cols, rows, side, rules, onlySq) {
+    const out = [];
+    if (!grid || !rules) return out;
+    const cCount = Math.max(1, Number(cols) | 0);
+    const rCount = Math.max(1, Number(rows) | 0);
+    const total = Math.min(grid.length, cCount * rCount);
+    const moverSign = Number(side) > 0 ? 1 : (Number(side) < 0 ? -1 : 0);
+    if (moverSign === 0) return out;
+    const filterSq = typeof onlySq === 'number' ? (onlySq | 0) : -1;
+    const startIdx = filterSq >= 0 ? filterSq : 0;
+    const endIdx = filterSq >= 0 ? Math.min(filterSq + 1, total) : total;
+
+    for (let sq = startIdx; sq < endIdx; sq++) {
+      const v = grid[sq];
+      if (v === 0 || (v > 0 ? 1 : -1) !== moverSign) continue;
+      const absV = v > 0 ? v : -v;
+      const rule = rules[absV];
+      if (!rule) continue;
+      const sr = (sq / cCount) | 0;
+      const sc = sq % cCount;
+
+      if (rule.mode === 'forward') {
+        const dr = moverSign > 0 ? (Number(rule.posDr) | 0) : (Number(rule.negDr) | 0);
+        const startRow = moverSign > 0 ? (Number(rule.posStartRow) | 0) : (Number(rule.negStartRow) | 0);
+        const promoRow = moverSign > 0 ? (Number(rule.posPromoRow) | 0) : (Number(rule.negPromoRow) | 0);
+        const promoVal = Number(rule.promoVal) | 0;
+        const epSq = typeof rule.epSq === 'number' ? (rule.epSq | 0) : -1;
+        const nr1 = sr + dr;
+        if (nr1 >= 0 && nr1 < rCount) {
+          const to1 = nr1 * cCount + sc;
+          if (grid[to1] === 0) {
+            const rec1 = Object.create(null);
+            rec1.from = sq; rec1.to = to1; rec1.cap = -1;
+            if (promoVal && nr1 === promoRow) rec1.promo = promoVal;
+            out.push(rec1);
+            if (sr === startRow) {
+              const nr2 = sr + dr * 2;
+              if (nr2 >= 0 && nr2 < rCount) {
+                const to2 = nr2 * cCount + sc;
+                if (grid[to2] === 0) {
+                  const rec2 = Object.create(null);
+                  rec2.from = sq; rec2.to = to2; rec2.cap = -1;
+                  out.push(rec2);
+                }
+              }
+            }
+          }
+          for (let dci = 0; dci < 2; dci++) {
+            const nc = sc + (dci === 0 ? -1 : 1);
+            if (nc < 0 || nc >= cCount) continue;
+            const cTo = nr1 * cCount + nc;
+            const tv = grid[cTo];
+            if (tv !== 0 && (tv > 0 ? 1 : -1) === -moverSign) {
+              const recC = Object.create(null);
+              recC.from = sq; recC.to = cTo; recC.cap = cTo;
+              if (promoVal && nr1 === promoRow) recC.promo = promoVal;
+              out.push(recC);
+            } else if (epSq >= 0 && cTo === epSq) {
+              const epCap = sr * cCount + nc;
+              const ev = grid[epCap];
+              if (ev !== 0 && (ev > 0 ? 1 : -1) === -moverSign) {
+                const recE = Object.create(null);
+                recE.from = sq; recE.to = cTo; recE.cap = epCap;
+                out.push(recE);
+              }
+            }
+          }
+        }
+        continue;
+      }
+
+      const dirs = rule.dirs;
+      if (!dirs || !dirs.length) continue;
+      const limit = rule.maxDist > 0 ? (Number(rule.maxDist) | 0) : Math.max(cCount, rCount);
+      for (let d = 0; d < dirs.length; d++) {
+        const dir = dirs[d];
+        if (!dir || dir.length < 2) continue;
+        const dr = Number(dir[0]) | 0;
+        const dc = Number(dir[1]) | 0;
+        if (dr === 0 && dc === 0) continue;
+        let nr = sr + dr;
+        let nc = sc + dc;
+        let step = 0;
+        while (step < limit && nr >= 0 && nr < rCount && nc >= 0 && nc < cCount) {
+          const toSq = nr * cCount + nc;
+          const tv = grid[toSq];
+          if (tv === 0) {
+            const rec = Object.create(null);
+            rec.from = sq; rec.to = toSq; rec.cap = -1;
+            out.push(rec);
+          } else {
+            if ((tv > 0 ? 1 : -1) === -moverSign) {
+              const rec = Object.create(null);
+              rec.from = sq; rec.to = toSq; rec.cap = toSq;
+              out.push(rec);
+            }
+            break;
+          }
+          nr += dr;
+          nc += dc;
+          step++;
+        }
+      }
+    }
+    return out;
+  }
+
+  /**
+   * Generic 2D grid constraint filter: tests each candidate move in-place on `grid`
+   * and keeps only moves that leave `trackedSq` free from all ray/leap threats in `attackSpecs`.
+   */
+  function gridFilterSafeMoves(grid, cols, rows, moves, trackedSq, enemySign, attackSpecs) {
+    const out = [];
+    if (!grid || !Array.isArray(moves) || moves.length === 0) return out;
+    const tSq = Number(trackedSq) | 0;
+    if (tSq < 0) return moves.slice();
+
+    for (let i = 0; i < moves.length; i++) {
+      const mv = moves[i];
+      if (!mv) continue;
+      const from = mv.from | 0;
+      const to = mv.to | 0;
+      const cap = typeof mv.cap === 'number' ? (mv.cap | 0) : -1;
+      const auxFrom = typeof mv.auxFrom === 'number' ? (mv.auxFrom | 0) : -1;
+      const auxTo = typeof mv.auxTo === 'number' ? (mv.auxTo | 0) : -1;
+
+      const origFrom = grid[from];
+      const origTo = grid[to];
+      const hasDistinctCap = cap >= 0 && cap !== to;
+      const origCap = hasDistinctCap ? grid[cap] : 0;
+      const hasAux = auxFrom >= 0 && auxTo >= 0;
+      const origAuxFrom = hasAux ? grid[auxFrom] : 0;
+      const origAuxTo = hasAux ? grid[auxTo] : 0;
+
+      grid[from] = 0;
+      if (hasDistinctCap) grid[cap] = 0;
+      grid[to] = mv.promo ? (origFrom > 0 ? mv.promo : -mv.promo) : origFrom;
+      if (hasAux) {
+        grid[auxFrom] = 0;
+        grid[auxTo] = origAuxFrom;
+      }
+
+      const curTracked = from === tSq ? to : tSq;
+      const hit = gridRayHitsMulti(grid, cols, rows, curTracked, enemySign, attackSpecs);
+
+      if (hasAux) {
+        grid[auxTo] = origAuxTo;
+        grid[auxFrom] = origAuxFrom;
+      }
+      grid[to] = origTo;
+      if (hasDistinctCap) grid[cap] = origCap;
+      grid[from] = origFrom;
+
+      if (!hit) out.push(mv);
+    }
+    return out;
+  }
+
+  /**
+   * Generic 2D grid batch move evaluator: applies each candidate move in-place on `grid`,
+   * computes `gridEvalSigned(grid, cols, rows, weights, posTables) * evalSide`, restores `grid`,
+   * and returns `{ scores, maxScore, minScore, bestIdx, worstIdx }`.
+   */
+  function gridEvalMoves(grid, cols, rows, moves, weights, posTables, evalSide) {
+    const res = Object.create(null);
+    const scores = [];
+    let maxScore = -Infinity;
+    let minScore = Infinity;
+    let bestIdx = -1;
+    let worstIdx = -1;
+    const sign = Number(evalSide) < 0 ? -1 : 1;
+
+    if (grid && Array.isArray(moves) && moves.length > 0) {
+      for (let i = 0; i < moves.length; i++) {
+        const mv = moves[i];
+        if (!mv) { scores.push(0); continue; }
+        const from = mv.from | 0;
+        const to = mv.to | 0;
+        const cap = typeof mv.cap === 'number' ? (mv.cap | 0) : -1;
+        const auxFrom = typeof mv.auxFrom === 'number' ? (mv.auxFrom | 0) : -1;
+        const auxTo = typeof mv.auxTo === 'number' ? (mv.auxTo | 0) : -1;
+
+        const origFrom = grid[from];
+        const origTo = grid[to];
+        const hasDistinctCap = cap >= 0 && cap !== to;
+        const origCap = hasDistinctCap ? grid[cap] : 0;
+        const hasAux = auxFrom >= 0 && auxTo >= 0;
+        const origAuxFrom = hasAux ? grid[auxFrom] : 0;
+        const origAuxTo = hasAux ? grid[auxTo] : 0;
+
+        grid[from] = 0;
+        if (hasDistinctCap) grid[cap] = 0;
+        grid[to] = mv.promo ? (origFrom > 0 ? mv.promo : -mv.promo) : origFrom;
+        if (hasAux) {
+          grid[auxFrom] = 0;
+          grid[auxTo] = origAuxFrom;
+        }
+
+        const sc = gridEvalSigned(grid, cols, rows, weights, posTables) * sign;
+
+        if (hasAux) {
+          grid[auxTo] = origAuxTo;
+          grid[auxFrom] = origAuxFrom;
+        }
+        grid[to] = origTo;
+        if (hasDistinctCap) grid[cap] = origCap;
+        grid[from] = origFrom;
+
+        scores.push(sc);
+        if (sc > maxScore) { maxScore = sc; bestIdx = i; }
+        if (sc < minScore) { minScore = sc; worstIdx = i; }
+      }
+    }
+
+    res.scores = scores;
+    res.maxScore = bestIdx >= 0 ? maxScore : 0;
+    res.minScore = worstIdx >= 0 ? minScore : 0;
+    res.bestIdx = bestIdx;
+    res.worstIdx = worstIdx;
+    return res;
+  }
+
+  // ===========================================================================
   // 8. STANDALONE EXPORT (UMD / IIFE PEER MODULE CONVENTION)
   // ===========================================================================
 
@@ -2317,6 +2743,19 @@
     aabbIntersects2D,
     aabbContainsPt2D,
     rectContainsPt2D,
+
+    // Generic 2D grid, raycast & weighted evaluation offload kernels
+    gridFindFirst,
+    gridCollectSide,
+    gridCountSigned,
+    gridEvalSigned,
+    gridRayHits,
+    gridRayHitsMulti,
+    gridSlideTargets,
+    gridSortByScoreDesc,
+    gridCollectMoves,
+    gridFilterSafeMoves,
+    gridEvalMoves,
 
     // Composition & side-by-side additive validation
     runPipeline,

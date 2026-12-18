@@ -1756,6 +1756,232 @@
       env.define('getUndoDepth', makeNative(() => self._undoStack.length), true);
       env.define('getRedoDepth', makeNative(() => self._redoStack.length), true);
 
+      // Batch variable update (skips unchanged values and flushes engine bindings once)
+      env.define('setVarsBatch', makeNative((args) => {
+        const map = args[0];
+        if (!map || typeof map !== 'object' || !engine || !engine.vars) return 0;
+        if (engine.gestures && engine.gestures.gesturePolicy && engine.gestures.gesturePolicy.readOnly === true) {
+          return 0;
+        }
+        const keys = Object.keys(map);
+        if (keys.length > MAX_OBJ_KEYS) {
+          throw new ASTScriptError(`Budget: batch exceeds ${MAX_OBJ_KEYS} keys`, 'BUDGET');
+        }
+        let changed = 0;
+        for (let i = 0; i < keys.length; i++) {
+          const key = assertSafeKey(keys[i]);
+          const val = map[key];
+          const tv = typeof val;
+          if (tv !== 'number' && tv !== 'string' && tv !== 'boolean') continue;
+          const safeVal = tv === 'string' ? assertStringCap(val) : (tv === 'number' && !Number.isFinite(val) ? 0 : val);
+          if (engine.vars[key] === safeVal) continue;
+          engine.vars[key] = safeVal;
+          changed++;
+        }
+        if (changed > 0) self._dirty = true;
+        return changed;
+      }), true);
+
+      // Generic 2D Grid, Raycast & Weighted Evaluation Math Offload (delegated to ASTMathsEngine)
+      const resolveMaths = () => global.ASTMathsEngine || (typeof window !== 'undefined' ? window.ASTMathsEngine : null);
+
+      env.define('gridFindFirst', makeNative((args) => {
+        const grid = args[0];
+        if (!Array.isArray(grid)) return -1;
+        const m = resolveMaths();
+        if (m && typeof m.gridFindFirst === 'function') return m.gridFindFirst(grid, args[1], args[2]);
+        const start = Math.max(0, Number(args[2]) | 0);
+        for (let i = start; i < grid.length; i++) { if (grid[i] === args[1]) return i; }
+        return -1;
+      }), true);
+
+      env.define('gridCollectSide', makeNative((args) => {
+        const grid = args[0];
+        if (!Array.isArray(grid)) return [];
+        const m = resolveMaths();
+        if (m && typeof m.gridCollectSide === 'function') return assertArrayCap(m.gridCollectSide(grid, args[1]));
+        const out = [];
+        const s = Number(args[1]) | 0;
+        for (let i = 0; i < grid.length; i++) {
+          const v = grid[i];
+          if ((s > 0 && v > 0) || (s < 0 && v < 0) || (s === 0 && v !== 0)) out.push(i);
+        }
+        return assertArrayCap(out);
+      }), true);
+
+      env.define('gridCountSigned', makeNative((args) => {
+        const grid = args[0];
+        const weights = args[1];
+        const m = resolveMaths();
+        if (m && typeof m.gridCountSigned === 'function') return m.gridCountSigned(grid, weights);
+        const out = makeNullObj();
+        let pc = 0, nc = 0, pw = 0, nw = 0;
+        if (Array.isArray(grid)) {
+          const hasW = Array.isArray(weights);
+          for (let i = 0; i < grid.length; i++) {
+            const v = grid[i];
+            if (v > 0) { pc++; if (hasW) pw += Number(weights[v]) || 0; }
+            else if (v < 0) { nc++; if (hasW) nw += Number(weights[-v]) || 0; }
+          }
+        }
+        out.posCount = pc; out.negCount = nc; out.posWeight = pw; out.negWeight = nw; out.total = pc + nc;
+        return out;
+      }), true);
+
+      env.define('gridEvalSigned', makeNative((args) => {
+        const m = resolveMaths();
+        if (m && typeof m.gridEvalSigned === 'function') {
+          return m.gridEvalSigned(args[0], args[1], args[2], args[3], args[4]);
+        }
+        const grid = args[0];
+        if (!Array.isArray(grid)) return 0;
+        const cols = Math.max(1, Number(args[1]) | 0);
+        const rows = Math.max(1, Number(args[2]) | 0);
+        const weights = Array.isArray(args[3]) ? args[3] : null;
+        const tables = Array.isArray(args[4]) ? args[4] : null;
+        const len = Math.min(grid.length, cols * rows);
+        let score = 0;
+        for (let i = 0; i < len; i++) {
+          const v = grid[i];
+          if (!v) continue;
+          const side = v > 0 ? 1 : -1;
+          const absV = side > 0 ? v : -v;
+          let s = weights ? (Number(weights[absV]) || 0) : absV;
+          if (tables && tables[absV] && tables[absV].length >= len) {
+            const idx = side > 0 ? i : ((rows - 1 - ((i / cols) | 0)) * cols + (i % cols));
+            s += Number(tables[absV][idx]) || 0;
+          }
+          score += side * s;
+        }
+        return score;
+      }), true);
+
+      const fallbackRayHits = (grid, cols, rows, sq, dirs, sign, mask, maxDist) => {
+        const limit = maxDist > 0 ? (Number(maxDist) | 0) : Math.max(cols, rows);
+        if (!Array.isArray(grid) || !Array.isArray(dirs) || sq < 0 || sq >= cols * rows) return false;
+        const sr = (sq / cols) | 0, sc = sq % cols;
+        for (let d = 0; d < dirs.length; d++) {
+          const dir = dirs[d];
+          if (!dir || dir.length < 2) continue;
+          const dr = Number(dir[0]) | 0, dc = Number(dir[1]) | 0;
+          if (dr === 0 && dc === 0) continue;
+          let nr = sr + dr, nc = sc + dc, step = 0;
+          while (step < limit && nr >= 0 && nr < rows && nc >= 0 && nc < cols) {
+            const v = grid[nr * cols + nc];
+            if (v !== 0) {
+              const vs = v > 0 ? 1 : -1, av = vs > 0 ? v : -v;
+              if ((sign === 0 || vs === sign) && (mask === 0 || (av < 31 && ((mask & (1 << av)) !== 0)))) return true;
+              break;
+            }
+            nr += dr; nc += dc; step++;
+          }
+        }
+        return false;
+      };
+
+      env.define('gridRayHits', makeNative((args) => {
+        const m = resolveMaths();
+        if (m && typeof m.gridRayHits === 'function') {
+          return m.gridRayHits(args[0], args[1], args[2], args[3], args[4], args[5], args[6], args[7]);
+        }
+        return fallbackRayHits(
+          args[0], Math.max(1, Number(args[1]) | 0), Math.max(1, Number(args[2]) | 0),
+          Number(args[3]) | 0, args[4], Number(args[5]) | 0, Number(args[6]) | 0, args[7]
+        );
+      }), true);
+
+      env.define('gridRayHitsMulti', makeNative((args) => {
+        const m = resolveMaths();
+        if (m && typeof m.gridRayHitsMulti === 'function') {
+          return m.gridRayHitsMulti(args[0], args[1], args[2], args[3], args[4], args[5]);
+        }
+        const specs = args[5];
+        if (!Array.isArray(specs)) return false;
+        const cols = Math.max(1, Number(args[1]) | 0), rows = Math.max(1, Number(args[2]) | 0);
+        const sq = Number(args[3]) | 0, sign = Number(args[4]) | 0;
+        for (let i = 0; i < specs.length; i++) {
+          const sp = specs[i];
+          if (sp && sp.length >= 3 && fallbackRayHits(args[0], cols, rows, sq, sp[0], sign, Number(sp[1]) | 0, sp[2])) {
+            return true;
+          }
+        }
+        return false;
+      }), true);
+
+      env.define('gridSlideTargets', makeNative((args) => {
+        const m = resolveMaths();
+        if (m && typeof m.gridSlideTargets === 'function') {
+          return assertArrayCap(m.gridSlideTargets(args[0], args[1], args[2], args[3], args[4], args[5], args[6]));
+        }
+        const out = [];
+        const grid = args[0], cols = Math.max(1, Number(args[1]) | 0), rows = Math.max(1, Number(args[2]) | 0);
+        const sq = Number(args[3]) | 0, dirs = args[4], side = Number(args[5]) > 0 ? 1 : (Number(args[5]) < 0 ? -1 : 0);
+        const limit = args[6] > 0 ? (Number(args[6]) | 0) : Math.max(cols, rows);
+        if (!Array.isArray(grid) || !Array.isArray(dirs) || sq < 0 || sq >= cols * rows) return out;
+        const sr = (sq / cols) | 0, sc = sq % cols;
+        for (let d = 0; d < dirs.length; d++) {
+          const dir = dirs[d];
+          if (!dir || dir.length < 2) continue;
+          const dr = Number(dir[0]) | 0, dc = Number(dir[1]) | 0;
+          if (dr === 0 && dc === 0) continue;
+          let nr = sr + dr, nc = sc + dc, step = 0;
+          while (step < limit && nr >= 0 && nr < rows && nc >= 0 && nc < cols) {
+            const toSq = nr * cols + nc, v = grid[toSq];
+            if (v === 0) {
+              const rec = makeNullObj(); rec.from = sq; rec.to = toSq; rec.cap = -1; out.push(rec);
+            } else {
+              const vs = v > 0 ? 1 : -1;
+              if (side === 0 || vs === -side) {
+                const rec = makeNullObj(); rec.from = sq; rec.to = toSq; rec.cap = toSq; out.push(rec);
+              }
+              break;
+            }
+            nr += dr; nc += dc; step++;
+          }
+        }
+        return assertArrayCap(out);
+      }), true);
+
+      env.define('gridSortByScoreDesc', makeNative((args) => {
+        const m = resolveMaths();
+        if (m && typeof m.gridSortByScoreDesc === 'function') {
+          return assertArrayCap(m.gridSortByScoreDesc(args[0], args[1]));
+        }
+        const items = args[0], scores = args[1];
+        if (!Array.isArray(items) || items.length <= 1 || !Array.isArray(scores)) {
+          return Array.isArray(items) ? items.slice() : [];
+        }
+        const idx = items.map((_, i) => i);
+        idx.sort((a, b) => (Number(scores[b]) || 0) - (Number(scores[a]) || 0));
+        return assertArrayCap(idx.map((i) => items[i]));
+      }), true);
+
+      env.define('gridCollectMoves', makeNative((args) => {
+        const m = resolveMaths();
+        if (m && typeof m.gridCollectMoves === 'function') {
+          return assertArrayCap(m.gridCollectMoves(args[0], args[1], args[2], args[3], args[4], args[5]));
+        }
+        return [];
+      }), true);
+
+      env.define('gridFilterSafeMoves', makeNative((args) => {
+        const m = resolveMaths();
+        if (m && typeof m.gridFilterSafeMoves === 'function') {
+          return assertArrayCap(m.gridFilterSafeMoves(args[0], args[1], args[2], args[3], args[4], args[5], args[6]));
+        }
+        return Array.isArray(args[3]) ? args[3].slice() : [];
+      }), true);
+
+      env.define('gridEvalMoves', makeNative((args) => {
+        const m = resolveMaths();
+        if (m && typeof m.gridEvalMoves === 'function') {
+          return m.gridEvalMoves(args[0], args[1], args[2], args[3], args[4], args[5], args[6]);
+        }
+        const out = makeNullObj();
+        out.scores = []; out.maxScore = 0; out.minScore = 0; out.bestIdx = -1; out.worstIdx = -1;
+        return out;
+      }), true);
+
       return env;
     }
 

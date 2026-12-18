@@ -643,6 +643,130 @@ export const PRESET_OPTIONS: ScenePresetOption[] = ${JSON.stringify(presetEntrie
   fs.writeFileSync(tsExportPath, tsContent, 'utf8');
   console.log(`[Manifest Generator] Successfully wrote ${presetEntries.length} typed presets to ${tsExportPath}`);
 
+  // 5. Emit ultra-compact build-time LLM/Nano prompt specs (~80-150 tokens/cartridge, 0 KB initial SPA boot)
+  const collapseIndexedNames = (names, maxOut) => {
+    const groups = new Map();
+    const singles = [];
+    for (const raw of names) {
+      const m = raw.match(/^([a-zA-Z_-]+?)(\d+)(_[a-zA-Z0-9]+)?$/);
+      if (m) {
+        const key = `${m[1]}*${m[3] || ''}`;
+        if (!groups.has(key)) groups.set(key, { prefix: m[1], suffix: m[3] || '', nums: [] });
+        groups.get(key).nums.push(parseInt(m[2], 10));
+      } else {
+        singles.push(raw);
+      }
+    }
+    const out = [];
+    for (const s of singles) {
+      if (!out.includes(s)) out.push(s);
+    }
+    for (const [, g] of groups.entries()) {
+      if (g.nums.length >= 3) {
+        const minN = Math.min(...g.nums);
+        const maxN = Math.max(...g.nums);
+        out.push(`${g.prefix}[${minN}..${maxN}]${g.suffix}`);
+      } else {
+        for (const n of g.nums) out.push(`${g.prefix}${n}${g.suffix}`);
+      }
+    }
+    return out.slice(0, maxOut);
+  };
+
+  const extractPromptSpec = (meta, astContent) => {
+    const skills = [];
+    const skillRe = /\(:use-skill\s+"([^"]+)"/gi;
+    let sm;
+    while ((sm = skillRe.exec(astContent)) !== null) {
+      if (!skills.includes(sm[1])) skills.push(sm[1]);
+    }
+
+    const rawVars = [];
+    const varMetaMap = new Map();
+    const varsBlock = astContent.match(/\(:vars\s*\(([\s\S]*?)\)\s*\)/i);
+    if (varsBlock) {
+      const varRe = /\(:([a-zA-Z0-9_-]+)\s+([^\)\n]+)/g;
+      let vm;
+      while ((vm = varRe.exec(varsBlock[1])) !== null) {
+        const vName = vm[1];
+        if (vName === 'name' || vName === 'min' || vName === 'max' || vName === 'default' || vName === 'step' || vName === 'label') continue;
+        rawVars.push(vName);
+        const tail = vm[2].trim();
+        const minM = tail.match(/:min\s+([-\d.]+)/);
+        const maxM = tail.match(/:max\s+([-\d.]+)/);
+        if (minM && maxM) varMetaMap.set(vName, `[${minM[1]}..${maxM[1]}]`);
+      }
+    }
+    const compactVars = collapseIndexedNames(rawVars, 10).map((name) => {
+      const rng = varMetaMap.get(name);
+      return rng ? `${name}${rng}` : name;
+    });
+
+    const rawControls = [];
+    const ctrlRe = /:(?:target|selector|id)\s+"(#?[a-zA-Z0-9_-]+)"/g;
+    const gesturesIdx = astContent.indexOf(':gestures');
+    const gestureSlice = gesturesIdx >= 0 ? astContent.slice(gesturesIdx, gesturesIdx + 8000) : '';
+    let cm;
+    while ((cm = ctrlRe.exec(gestureSlice)) !== null) {
+      const tok = cm[1].replace(/^#/, '');
+      if (!rawControls.includes(tok)) rawControls.push(tok);
+    }
+    const compactControls = collapseIndexedNames(rawControls, 8);
+
+    const hasScript = /\(:script\b/i.test(astContent);
+    const parts = [
+      `[${meta.id}] "${meta.title}" (${meta.type}, ${meta.stage}, ${meta.subject})`,
+      skills.length ? `skills:${skills.join(',')}` : '',
+      compactVars.length ? `vars:${compactVars.join(',')}` : '',
+      compactControls.length ? `controls:${compactControls.join(',')}` : '',
+      meta.checkpointCount ? `checkpoints:${meta.checkpointCount}` : '',
+      meta.subtitleCount ? `subtitles:${meta.subtitleCount}` : '',
+      hasScript ? 'script:vm' : ''
+    ].filter(Boolean);
+
+    const prompt = parts.join(' | ');
+    return {
+      id: meta.id,
+      type: meta.type,
+      title: meta.title,
+      stage: meta.stage,
+      subject: meta.subject,
+      skills,
+      vars: compactVars,
+      controls: compactControls,
+      checkpoints: meta.checkpointCount || 0,
+      hasScript,
+      approxTokens: Math.ceil(prompt.length / 4),
+      prompt
+    };
+  };
+
+  const promptSpecsById = {};
+  let totalSpecTokens = 0;
+  let playableSpecCount = 0;
+  for (const m of manifest) {
+    if (m.isPlayableScene === false) continue;
+    const fileItem = allCartridgeFiles.get(m.id);
+    if (!fileItem) continue;
+    const spec = extractPromptSpec(m, fileItem.content);
+    promptSpecsById[m.id] = spec;
+    totalSpecTokens += spec.approxTokens;
+    playableSpecCount++;
+  }
+
+  const promptSpecsPath = path.join(rootDir, 'static', 'player', 'prompt-specs.json');
+  const promptSpecsPayload = {
+    version: '2.6.0',
+    generatedAt: new Date().toISOString(),
+    count: playableSpecCount,
+    avgTokens: playableSpecCount > 0 ? Math.round(totalSpecTokens / playableSpecCount) : 0,
+    specs: promptSpecsById
+  };
+  fs.writeFileSync(promptSpecsPath, JSON.stringify(promptSpecsPayload), 'utf8');
+  console.log(
+    `[Manifest Generator] Wrote ${playableSpecCount} compact prompt specs to ${promptSpecsPath} (avg ~${promptSpecsPayload.avgTokens} tokens/cartridge)`
+  );
+
   return playerOutput;
 }
 

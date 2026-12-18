@@ -10,6 +10,17 @@
    * Generates realtime tactile clicks, harmonic pentatonic chimes, AC current hums,
    * spring impacts, and checkpoint alerts entirely via mathematical oscillators.
    */
+  function _hasAnyUserActivation() {
+    if (typeof navigator === 'undefined' || !navigator.userActivation) return true;
+    if (navigator.userActivation.hasBeenActive || navigator.userActivation.isActive) return true;
+    try {
+      if (typeof window !== 'undefined' && window.top && window.top !== window && window.top.navigator && window.top.navigator.userActivation) {
+        if (window.top.navigator.userActivation.hasBeenActive || window.top.navigator.userActivation.isActive) return true;
+      }
+    } catch (_) {}
+    return false;
+  }
+
   class VectorProceduralAudioSynth {
     constructor(engine) {
       this.engine = engine;
@@ -148,8 +159,12 @@
     }
 
     ensureContext() {
+      if (!this.ctx && !_hasAnyUserActivation()) {
+        return false;
+      }
       this.init();
       if (this.ctx && (this.ctx.state === 'suspended' || this.ctx.state === 'interrupted')) {
+        if (!_hasAnyUserActivation()) return true;
         const ctx = this.ctx;
         const p = ctx.resume();
         if (p && typeof p.then === 'function') {
@@ -169,7 +184,16 @@
     }
 
     withRunningContext(fn, opts = null) {
-      if (this._isEffectivelyMuted() || !this.ensureContext() || !this.ctx) return;
+      if (this._isEffectivelyMuted()) return;
+      if (!this.ctx && !_hasAnyUserActivation()) {
+        const ttlMs = opts && typeof opts.ttlMs === 'number' ? opts.ttlMs : 1800;
+        const entry = { fn, played: false, expiresAt: Date.now() + Math.max(250, ttlMs) };
+        if (!this._pendingSounds) this._pendingSounds = [];
+        if (this._pendingSounds.length >= 3) this._pendingSounds.shift();
+        this._pendingSounds.push(entry);
+        return;
+      }
+      if (!this.ensureContext() || !this.ctx) return;
       const ctx = this.ctx;
       if (ctx.state === 'running') {
         this._unlocked = true;
@@ -181,6 +205,7 @@
       if (!this._pendingSounds) this._pendingSounds = [];
       if (this._pendingSounds.length >= 3) this._pendingSounds.shift();
       this._pendingSounds.push(entry);
+      if (!_hasAnyUserActivation()) return;
       try {
         const res = ctx.resume();
         if (res && typeof res.then === 'function') {
@@ -847,10 +872,25 @@
 
     // On mobile PWAs (iOS Safari & Android Chrome), speechSynthesis.speak() MUST run synchronously inside
     // user activation (taps on words, Read Page, Sound Out, Play); delaying via setTimeout drops the gesture token.
+    // On Chromium Desktop/Mobile, calling speak() before any user activation triggers a deprecation warning,
+    // so queue pre-gesture auto-narration cleanly until the user's first gesture.
     const hasUserActivation = Boolean(
       (opts && opts.immediate) ||
       (typeof navigator !== 'undefined' && navigator.userActivation && navigator.userActivation.isActive)
     );
+    if (!hasUserActivation && !_hasAnyUserActivation()) {
+      if (ctx) {
+        ctx._pendingAutoSpeech = {
+          text: spokenText,
+          opts: Object.assign({}, opts, { isAutoLoad: false, immediate: true }),
+          queuedAt: Date.now()
+        };
+        if (!opts.suppressSubtitleBroadcast && typeof ctx.notifyParent === 'function') {
+          ctx.notifyParent({ type: 'SUBTITLE_UPDATE', text: spokenText });
+        }
+      }
+      return;
+    }
     if (hasUserActivation) {
       performSpeak(false, false);
     } else {
