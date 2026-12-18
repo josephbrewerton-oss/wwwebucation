@@ -202,10 +202,10 @@
       :z "(* (sin (* t PI 2 0.8 (or orbitSpeed 1))) 75)"
       :base-r 6)
     (:target "#atom-e2" :type "3d-node"
-      :x "(* -75 (cos (* t PI 2 3 (or orbitSpeed 1))))"
-      :y "(* -35 (sin (* t PI 2 3 (or orbitSpeed 1))))"
-      :z "(* -75 (sin (* t PI 2 3 (or orbitSpeed 1))))"
-      :base-r 6)
+      :x "(* -75 (cos (* t PI 2 0.8 (or orbitSpeed 1))))"
+      :y "(* -35 (sin (* t PI 2 0.8 (or orbitSpeed 1))))"
+      :z "(* -75 (sin (* t PI 2 0.8 (or orbitSpeed 1))))"
+    :base-r 6)
     (:for k (1 2)
       (:target "#atom-e{{k}}" :attr "display" :expr "(if (>= eCount {{k}}) \"inline\" \"none\")")
     )
