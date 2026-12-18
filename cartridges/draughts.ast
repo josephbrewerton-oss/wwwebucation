@@ -81,6 +81,7 @@
 
     (:for i (0 23)
       (:target "#chk-{{i}}" :attr "transform" :expr "(str 'translate(' c{{i}}_x ',' c{{i}}_y ')')")
+      (:target "#chk-{{i}}" :attr "display" :expr "(if (>= c{{i}}_x 0) 'inline' 'none')")
       (:target "#chk-{{i}}-king" :attr "display" :expr "(if (= c{{i}}_king 1) 'inline' 'none')"))
 
     (:for s (0 63)
@@ -124,6 +125,7 @@
     let DRAUGHTS_PST = [null, W_MAN_SCORE, W_KING_SCORE];
     let MAX_SEARCH_NODES = 44;
     let board = [];
+    let slotAt = [];
     let turn = 1;
     let lockedFrom = -1;
     let selectedSq = -1;
@@ -134,6 +136,28 @@
     let aiTimer = 0;
     let searchNodes = 0;
     let activeMaxNodes = 28;
+
+    function rebuildSlotMapFromBoard(b) {
+      slotAt = [];
+      for (let i = 0; i < 64; i++) slotAt.push(-1);
+      let wi = 0;
+      let bi = 12;
+      for (let sq = 0; sq < 64; sq++) {
+        let v = b[sq];
+        if (v > 0 && wi < 12) {
+          slotAt[sq] = wi;
+          wi++;
+        } else if (v < 0 && bi < 24) {
+          slotAt[sq] = bi;
+          bi++;
+        }
+      }
+    }
+
+    function getSlotAt(sq) {
+      if (sq < 0 || sq > 63 || !slotAt || slotAt.length !== 64) return -1;
+      return slotAt[sq];
+    }
 
     function getAiLevel() {
       let v = getVar('ai_level');
@@ -309,7 +333,12 @@
     }
 
     function applyDraughtsMove(player, move) {
+      let movedSlot = slotAt[move.from];
       let res = simulateStepOn(board, player, move);
+      slotAt[move.from] = -1;
+      if (move.cap >= 0) slotAt[move.cap] = -1;
+      slotAt[move.to] = movedSlot;
+      if (movedSlot < 0) rebuildSlotMapFromBoard(board);
       if (move.cap >= 0 || res.wasMan) {
         noProgressPlies = 0;
       } else if (!res.continued) {
@@ -517,37 +546,38 @@
       batch.rem_txt = stats.wCount + ' vs ' + stats.bCount;
       batch.can_undo = (humanCanAct && lockedFrom < 0 && getUndoDepth() > 0) ? 1 : 0;
 
-      let wi = 0;
-      let bi = 12;
+      let used = [];
+      for (let i = 0; i < 24; i++) used.push(false);
       let occ = gridCollectSide(board, 0);
       for (let oi = 0; oi < occ.length; oi++) {
         let sq = occ[oi];
         let v = board[sq];
         let cx = 180 + SQ_COL[sq] * 45 + 22.5;
         let cy = 66 + SQ_ROW[sq] * 45 + 22.5;
-        if (v > 0 && wi < 12) {
-          batch['c' + wi + '_x'] = cx;
-          batch['c' + wi + '_y'] = cy;
-          batch['c' + wi + '_king'] = v === 2 ? 1 : 0;
-          wi++;
-        } else if (v < 0 && bi < 24) {
-          batch['c' + bi + '_x'] = cx;
-          batch['c' + bi + '_y'] = cy;
-          batch['c' + bi + '_king'] = v === -2 ? 1 : 0;
-          bi++;
+        let isW = v > 0;
+        let lo = isW ? 0 : 12;
+        let hi = isW ? 12 : 24;
+        let slot = slotAt[sq];
+        if (slot < lo || slot >= hi || used[slot]) {
+          slot = -1;
+          for (let k = lo; k < hi; k++) {
+            if (!used[k]) { slot = k; break; }
+          }
+          if (slot >= 0) slotAt[sq] = slot;
+        }
+        if (slot >= 0) {
+          used[slot] = true;
+          batch['c' + slot + '_x'] = cx;
+          batch['c' + slot + '_y'] = cy;
+          batch['c' + slot + '_king'] = (v === 2 || v === -2) ? 1 : 0;
         }
       }
-      while (wi < 12) {
-        batch['c' + wi + '_x'] = -100;
-        batch['c' + wi + '_y'] = -100;
-        batch['c' + wi + '_king'] = 0;
-        wi++;
-      }
-      while (bi < 24) {
-        batch['c' + bi + '_x'] = -100;
-        batch['c' + bi + '_y'] = -100;
-        batch['c' + bi + '_king'] = 0;
-        bi++;
+      for (let i = 0; i < 24; i++) {
+        if (!used[i]) {
+          batch['c' + i + '_x'] = -100;
+          batch['c' + i + '_y'] = -100;
+          batch['c' + i + '_king'] = 0;
+        }
       }
 
       for (let k = 0; k < 32; k++) batch['hl_' + DARK_SQ[k]] = 0;
@@ -592,7 +622,9 @@
         if (r <= 2) board[sq] = -1;
         else if (r >= 5) board[sq] = 1;
       }
+      snapMotion();
       turn = 1;
+      rebuildSlotMapFromBoard(board);
       lockedFrom = -1;
       selectedSq = -1;
       hintFrom = -1;
@@ -673,6 +705,11 @@
         return false;
       }
       for (let i = 0; i < 64; i++) board[i] = snap.board[i] || 0;
+      if (snap.slotAt && snap.slotAt.length === 64) {
+        for (let i = 0; i < 64; i++) slotAt[i] = typeof snap.slotAt[i] === 'number' ? snap.slotAt[i] : -1;
+      } else {
+        rebuildSlotMapFromBoard(board);
+      }
       noProgressPlies = typeof snap.noProgress === 'number' ? snap.noProgress : 0;
       if (isTwoPlayer() && (snap.turn === 1 || snap.turn === -1)) {
         turn = snap.turn;
@@ -692,7 +729,7 @@
       let mover = turn;
       let moverName = mover === 1 ? 'Ivory' : 'Ebony';
       if (lockedFrom < 0) {
-        saveSnapshot({ board: board.slice(), noProgress: noProgressPlies, turn: mover });
+        saveSnapshot({ board: board.slice(), slotAt: slotAt.slice(), noProgress: noProgressPlies, turn: mover });
       }
       hintFrom = -1;
       hintTo = -1;
@@ -861,8 +898,52 @@
       }
     }
 
+    function onExportState() {
+      return {
+        kind: 'draughts',
+        board: board.slice(),
+        turn: turn,
+        ai: getAiLevel(),
+        chainSq: lockedFrom,
+        moveNum: 1
+      };
+    }
+
+    function onRestoreState(data) {
+      if (!data || data.kind !== 'draughts' || !data.board || data.board.length !== 64) return false;
+      buildTables();
+      snapMotion();
+      for (let i = 0; i < 64; i++) {
+        let v = Math.trunc(Number(data.board[i]) || 0);
+        board[i] = v >= -2 && v <= 2 ? v : 0;
+      }
+      rebuildSlotMapFromBoard(board);
+      turn = data.turn === -1 ? -1 : 1;
+      lockedFrom = (typeof data.chainSq === 'number' && data.chainSq >= 0 && data.chainSq < 64) ? data.chainSq : -1;
+      if (typeof data.ai === 'number' && data.ai >= 0 && data.ai <= 3) {
+        setVar('ai_level', Math.trunc(data.ai));
+      }
+      noProgressPlies = 0;
+      selectedSq = lockedFrom >= 0 ? lockedFrom : -1;
+      hintFrom = -1;
+      hintTo = -1;
+      winner = 0;
+      aiTimer = (turn === -1 && !isTwoPlayer()) ? 0.52 : 0;
+      clearSnapshots();
+      setVar('win_headline', '');
+      setVar('win_subtext', '');
+      if (!checkEndCondition(turn)) {
+        setVar('status_msg', 'Shared position loaded — ' + (turn === 1 ? 'Ivory' : 'Ebony') + ' to move.');
+      }
+      syncView(true);
+      return true;
+    }
+
     function setTestBoard(gridArr, opts) {
+      buildTables();
+      snapMotion();
       for (let i = 0; i < 64; i++) board[i] = gridArr[i] || 0;
+      rebuildSlotMapFromBoard(board);
       let o = opts || {};
       turn = o.turn === -1 ? -1 : 1;
       lockedFrom = typeof o.lockedFrom === 'number' ? o.lockedFrom : -1;

@@ -1,4 +1,8 @@
 <svg id="scene-svg" viewBox="0 0 800 480" width="100%" height="100%" xmlns="http://www.w3.org/2000/svg" style="user-select:none;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;">
+  <style>
+    svg.lumina-glide-on:not(.lumina-glide-snap) #pieces > g { transition: transform 160ms cubic-bezier(0.16, 1, 0.3, 1); }
+    @media (prefers-reduced-motion: reduce) { svg.lumina-glide-on #pieces > g { transition: none !important; } }
+  </style>
   <defs>
     <linearGradient id="board-frame" x1="0" y1="0" x2="1" y2="1">
       <stop offset="0%" stop-color="#3b2618" />
