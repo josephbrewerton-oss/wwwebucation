@@ -20,9 +20,11 @@ import {
 import {
   encodeLessonState,
   decodeLessonState,
+  decodeLessonStateWithReason,
   buildShareableStateUrl,
+  MAX_TOKEN_CHARS,
 } from '../src/utils/lessonStateCodec';
-import { encodeQrMatrix, renderQrSvg } from '../src/utils/offlineQrSvg';
+import { encodeQrMatrix, renderQrSvg, MAX_OFFLINE_QR_BYTES } from '../src/utils/offlineQrSvg';
 
 const require = createRequire(import.meta.url);
 const ROOT = process.cwd();
@@ -361,6 +363,70 @@ async function runPhase3Tests() {
     unsignedRejected = err instanceof AstbsIntegrityError;
   }
   assert(unsignedRejected, 'Signed-Only Institutional Mode rejects unsigned custom cartridges in .astbs pack');
+
+  // Strict versioning & unknown-field rejection tests (must fail loudly, never silently drop fields)
+  const packV2Header = new Uint8Array(packRaw.bytes);
+  new DataView(packV2Header.buffer, packV2Header.byteOffset, packV2Header.byteLength).setUint16(4, 2, false);
+  let v2HeaderMsg = '';
+  try {
+    await decodeAndVerifyAstbsSubjectPack(packV2Header);
+  } catch (err) {
+    if (err instanceof AstbsIntegrityError) v2HeaderMsg = err.message;
+  }
+  assert(v2HeaderMsg.includes('v2') && v2HeaderMsg.includes('update'), `Future .astbs container v2 fails loudly (${v2HeaderMsg})`);
+
+  const packUnknownFlag = new Uint8Array(packRaw.bytes);
+  new DataView(packUnknownFlag.buffer, packUnknownFlag.byteOffset, packUnknownFlag.byteLength).setUint16(6, 0x0002, false);
+  let unknownFlagMsg = '';
+  try {
+    await decodeAndVerifyAstbsSubjectPack(packUnknownFlag);
+  } catch (err) {
+    if (err instanceof AstbsIntegrityError) unknownFlagMsg = err.message;
+  }
+  assert(unknownFlagMsg.includes('feature flags') && unknownFlagMsg.includes('0x0002'), `Unknown .astbs header flag bits fail loudly (${unknownFlagMsg})`);
+
+  // Helper to re-wrap a modified uncompressed manifest JSON into an ASTP v1 binary
+  const wrapModifiedManifest = (mutateManifest: (m: Record<string, any>) => void): Uint8Array => {
+    const rawView = new DataView(packRaw.bytes.buffer, packRaw.bytes.byteOffset, packRaw.bytes.byteLength);
+    const oldManifestLen = rawView.getUint32(12, false);
+    const manifestObj = JSON.parse(Buffer.from(packRaw.bytes.subarray(16, 16 + oldManifestLen)).toString('utf8'));
+    mutateManifest(manifestObj);
+    const newManifestBytes = new TextEncoder().encode(JSON.stringify(manifestObj));
+    const payloadTail = packRaw.bytes.subarray(16 + oldManifestLen);
+    const bodyLen = 4 + newManifestBytes.length + payloadTail.length;
+    const out = new Uint8Array(12 + bodyLen);
+    out.set(packRaw.bytes.subarray(0, 8), 0); // ASTP, v1, flags=0
+    const outView = new DataView(out.buffer);
+    outView.setUint32(8, bodyLen, false);
+    outView.setUint32(12, newManifestBytes.length, false);
+    out.set(newManifestBytes, 16);
+    out.set(payloadTail, 16 + newManifestBytes.length);
+    return out;
+  };
+
+  let v2ManifestMsg = '';
+  try {
+    await decodeAndVerifyAstbsSubjectPack(wrapModifiedManifest((m) => { m.version = 2; }));
+  } catch (err) {
+    if (err instanceof AstbsIntegrityError) v2ManifestMsg = err.message;
+  }
+  assert(v2ManifestMsg.includes('manifest schema v2'), `Future .astbs manifest v2 fails loudly (${v2ManifestMsg})`);
+
+  let unknownManifestFieldMsg = '';
+  try {
+    await decodeAndVerifyAstbsSubjectPack(wrapModifiedManifest((m) => { m.requiredRuntimePatch = '2.9'; }));
+  } catch (err) {
+    if (err instanceof AstbsIntegrityError) unknownManifestFieldMsg = err.message;
+  }
+  assert(unknownManifestFieldMsg.includes('requiredRuntimePatch'), `Unknown .astbs manifest field fails loudly instead of silently dropping (${unknownManifestFieldMsg})`);
+
+  let unknownEntryFieldMsg = '';
+  try {
+    await decodeAndVerifyAstbsSubjectPack(wrapModifiedManifest((m) => { m.entries[0].encryptionKeyId = 'key-9'; }));
+  } catch (err) {
+    if (err instanceof AstbsIntegrityError) unknownEntryFieldMsg = err.message;
+  }
+  assert(unknownEntryFieldMsg.includes('encryptionKeyId'), `Unknown .astbs entry field fails loudly instead of silently dropping (${unknownEntryFieldMsg})`);
 }
 
 async function runPhase4Tests() {
@@ -381,12 +447,36 @@ async function runPhase4Tests() {
   assert(ohmsDecoded!.presetId === 'ohms-law-lab', 'Decoded presetId matches ohms-law-lab');
   assert(ohmsDecoded!.vars.voltage === 9 && ohmsDecoded!.vars.resistance === 150 && ohmsDecoded!.vars.switch_closed === true, 'Decoded numeric & boolean reactive vars match');
 
-  // 4A.2: Malformed / 1-char corrupted CRC-16 rejection
+  // 4A.2: Malformed / 1-char corrupted CRC-16 rejection & future v3 version error
   const corruptedHash = ohmsBuilt.hash.slice(0, -1) + (ohmsBuilt.hash.endsWith('A') ? 'B' : 'A');
   assert(decodeLessonState(corruptedHash) === null, 'Corrupted #st=v2. hash fails CRC-16 and returns null');
+  const corruptedDiag = decodeLessonStateWithReason(corruptedHash);
+  assert(!corruptedDiag.ok && corruptedDiag.code === 'corrupted_checksum', 'Corrupted hash reports explicit corrupted_checksum code');
+  const v3Diag = decodeLessonStateWithReason('#st=v3.AAAA1111');
+  assert(!v3Diag.ok && v3Diag.code === 'unsupported_version' && v3Diag.foundVersion === 3, `Future #st=v3. hash fails loudly with unsupported_version (${!v3Diag.ok ? v3Diag.message : ''})`);
   assert(decodeLessonState('#st=v1.not-valid') === null, 'Unknown version hash returns null cleanly');
 
-  // 4A.3: Offline Pure-SVG QR Code validation
+  // 4A.2b: Oversized simulation state -> graceful QR-fallback (link-only) & MAX_TOKEN_CHARS enforcement
+  const manyVars: Record<string, number | string | boolean> = {};
+  for (let i = 0; i < 36; i++) {
+    manyVars[`sensor_channel_${String(i).padStart(2, '0')}`] = `sample_calibration_value_${i}`;
+  }
+  const largeBuilt = buildShareableStateUrl(
+    {
+      presetId: 'electronic-project-lab',
+      progress: 0.75,
+      vars: manyVars,
+    },
+    'https://stjosephs.school/player'
+  );
+  assert(largeBuilt.token.length <= MAX_TOKEN_CHARS, `Oversized lab state stays within MAX_TOKEN_CHARS (${largeBuilt.token.length} <= ${MAX_TOKEN_CHARS})`);
+  assert(largeBuilt.truncatedVars > 0, `Oversized lab state transparently reports truncatedVars (${largeBuilt.truncatedVars})`);
+  assert(largeBuilt.urlByteLength > MAX_OFFLINE_QR_BYTES && largeBuilt.qrCompatible === false, `Oversized URL (${largeBuilt.urlByteLength} B) triggers Link-Only QR fallback cleanly`);
+  assert(Boolean(largeBuilt.fallbackReason), `Oversized URL supplies clear fallbackReason (${largeBuilt.fallbackReason})`);
+  const largeDecoded = decodeLessonStateWithReason(largeBuilt.hash);
+  assert(largeDecoded.ok && largeDecoded.state.presetId === 'electronic-project-lab', 'Link-Only fallback URL still decodes cleanly with valid CRC-16');
+
+  // 4A.3: Offline Pure-SVG QR Code validation + headless Byte-mode QR stream decode check
   const qrMatrix = encodeQrMatrix(ohmsBuilt.url, 'M');
   assert(qrMatrix.version >= 1 && qrMatrix.version <= 10, `QR matrix selected valid version v${qrMatrix.version} (${qrMatrix.size}x${qrMatrix.size})`);
   // Check top-left 7x7 finder pattern outer dark border & 3x3 dark core
@@ -396,6 +486,87 @@ async function runPhase4Tests() {
   }
   if (qrMatrix.modules[3 * qrMatrix.size + 3] !== 1 || qrMatrix.modules[1 * qrMatrix.size + 1] !== 0) finderOk = false;
   assert(finderOk, 'QR matrix has ISO-compliant finder pattern & separator');
+
+  // Headless QR bit-stream decode: verify format info mask + full byte-for-byte URL recovery
+  const qrSize = qrMatrix.size;
+  let rawFmt = 0;
+  for (let i = 0; i <= 5; i++) rawFmt = (rawFmt << 1) | qrMatrix.modules[8 * qrSize + i];
+  rawFmt = (rawFmt << 1) | qrMatrix.modules[8 * qrSize + 7];
+  rawFmt = (rawFmt << 1) | qrMatrix.modules[8 * qrSize + 8];
+  rawFmt = (rawFmt << 1) | qrMatrix.modules[7 * qrSize + 8];
+  for (let i = 9; i < 15; i++) rawFmt = (rawFmt << 1) | qrMatrix.modules[(14 - i) * qrSize + 8];
+  const unmaskedFmt = rawFmt ^ 0x5412;
+  const decodedMask = (unmaskedFmt >> 10) & 0b111;
+  const decodedEcBits = (unmaskedFmt >> 13) & 0b11;
+  assert((decodedEcBits === 0b00 && qrMatrix.ecLevel === 'M') || (decodedEcBits === 0b01 && qrMatrix.ecLevel === 'L'), `QR format info EC level matches (${qrMatrix.ecLevel})`);
+  const applyMask = (m: number, r: number, c: number): boolean => {
+    switch (m) {
+      case 0: return ((r + c) & 1) === 0;
+      case 1: return (r & 1) === 0;
+      case 2: return c % 3 === 0;
+      case 3: return (r + c) % 3 === 0;
+      case 4: return (((r >> 1) + Math.floor(c / 3)) & 1) === 0;
+      case 5: return ((r * c) % 2) + ((r * c) % 3) === 0;
+      case 6: return ((((r * c) % 2) + ((r * c) % 3)) & 1) === 0;
+      case 7: return ((((r + c) % 2) + ((r * c) % 3)) & 1) === 0;
+      default: return false;
+    }
+  };
+  // Verify exact byte-for-byte decode on a single-block QR (v3-M holds up to 42 B) AND multi-block v9-M
+  const shortUrl = 'https://lumina.io/p#st=v2.test123';
+  const shortQr = encodeQrMatrix(shortUrl, 'M');
+  assert(shortQr.version <= 3, `Short share link uses compact single-block QR v${shortQr.version}`);
+  let shortFmt = 0;
+  for (let i = 0; i <= 5; i++) shortFmt = (shortFmt << 1) | shortQr.modules[8 * shortQr.size + i];
+  shortFmt = (shortFmt << 1) | shortQr.modules[8 * shortQr.size + 7];
+  shortFmt = (shortFmt << 1) | shortQr.modules[8 * shortQr.size + 8];
+  shortFmt = (shortFmt << 1) | shortQr.modules[7 * shortQr.size + 8];
+  for (let i = 9; i < 15; i++) shortFmt = (shortFmt << 1) | shortQr.modules[(14 - i) * shortQr.size + 8];
+  const shortMask = ((shortFmt ^ 0x5412) >> 10) & 0b111;
+  // Read first 280 unmasked bits of v3-M (single data block, alignment pattern at (22,22))
+  const isFnV3 = (r: number, c: number, s: number): boolean => {
+    if ((r <= 8 && c <= 8) || (r <= 8 && c >= s - 8) || (r >= s - 8 && c <= 8)) return true;
+    if (r === 6 || c === 6) return true;
+    if (shortQr.version >= 2) {
+      const center = shortQr.version === 2 ? 18 : 22;
+      if (Math.abs(r - center) <= 2 && Math.abs(c - center) <= 2) return true;
+    }
+    return false;
+  };
+  const streamBits: number[] = [];
+  let up = true;
+  for (let col = shortQr.size - 1; col >= 1; col -= 2) {
+    if (col === 6) col--;
+    for (let step = 0; step < shortQr.size; step++) {
+      const r = up ? shortQr.size - 1 - step : step;
+      for (let dc = 0; dc < 2; dc++) {
+        const c = col - dc;
+        if (isFnV3(r, c, shortQr.size)) continue;
+        streamBits.push(shortQr.modules[r * shortQr.size + c] ^ (applyMask(shortMask, r, c) ? 1 : 0));
+      }
+    }
+    up = !up;
+  }
+  const readBits = (offset: number, len: number): number => {
+    let v = 0;
+    for (let i = 0; i < len; i++) v = (v << 1) | streamBits[offset + i];
+    return v;
+  };
+  const modeBits = readBits(0, 4);
+  const charCount = readBits(4, 8);
+  const decodedBytes = new Uint8Array(charCount);
+  for (let i = 0; i < charCount; i++) decodedBytes[i] = readBits(12 + i * 8, 8);
+  const decodedUrlText = new TextDecoder().decode(decodedBytes);
+  assert(modeBits === 0b0100, 'QR data stream begins with ISO Byte mode indicator (0100)');
+  assert(decodedUrlText === shortUrl, `Headless QR matrix bit-stream decoded exact URL byte-for-byte ("${decodedUrlText}")`);
+
+  // Also verify first nibble of multi-block v9-M (ohmsBuilt.url) starts with Byte mode (0100)
+  const v9ModeBits =
+    ((qrMatrix.modules[(qrSize - 1) * qrSize + (qrSize - 1)] ^ (applyMask(decodedMask, qrSize - 1, qrSize - 1) ? 1 : 0)) << 3) |
+    ((qrMatrix.modules[(qrSize - 1) * qrSize + (qrSize - 2)] ^ (applyMask(decodedMask, qrSize - 1, qrSize - 2) ? 1 : 0)) << 2) |
+    ((qrMatrix.modules[(qrSize - 2) * qrSize + (qrSize - 1)] ^ (applyMask(decodedMask, qrSize - 2, qrSize - 1) ? 1 : 0)) << 1) |
+    (qrMatrix.modules[(qrSize - 2) * qrSize + (qrSize - 2)] ^ (applyMask(decodedMask, qrSize - 2, qrSize - 2) ? 1 : 0));
+  assert(v9ModeBits === 0b0100, 'Multi-block v9-M QR matrix starts with ISO Byte mode indicator (0100)');
 
   const qrSvg = renderQrSvg(ohmsBuilt.url, { sizePx: 216, ecLevel: 'M' });
   assert(qrSvg.svg.startsWith('<svg ') && qrSvg.svg.includes('fill="#FFFFFF"') && qrSvg.svg.includes('fill="#000000"'), 'Offline QR renders pure-SVG with pure white quiet zone and pure black modules');

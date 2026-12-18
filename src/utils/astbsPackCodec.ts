@@ -462,6 +462,42 @@ export interface DecodeAstbsPackOptions {
   requireOfficialSigned?: boolean;
 }
 
+const ASTBS_KNOWN_FLAGS_MASK = ASTBS_FLAG_GZIP;
+
+const ALLOWED_MANIFEST_KEYS = new Set([
+  'format',
+  'version',
+  'packId',
+  'title',
+  'description',
+  'keyStage',
+  'subject',
+  'authority',
+  'createdAt',
+  'packSha256',
+  'entries',
+]);
+
+const ALLOWED_ENTRY_KEYS = new Set([
+  'id',
+  'title',
+  'stage',
+  'category',
+  'type',
+  'desc',
+  'icon',
+  'astbOffset',
+  'astbLength',
+  'svgOffset',
+  'svgLength',
+  'astOffset',
+  'astLength',
+  'astbSha256',
+  'svgSha256',
+  'astSha256',
+  'officialRegistryMatch',
+]);
+
 export async function decodeAndVerifyAstbsSubjectPack(
   rawBytes: Uint8Array | ArrayBuffer,
   options: DecodeAstbsPackOptions = {}
@@ -473,10 +509,21 @@ export async function decodeAndVerifyAstbsSubjectPack(
 
   const hdr = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   const version = hdr.getUint16(4, false);
-  if (version !== ASTBS_PACK_VERSION) {
-    throw new AstbsIntegrityError(`Unsupported .astbs pack version ${version}.`);
+  if (version > ASTBS_PACK_VERSION) {
+    throw new AstbsIntegrityError(
+      `Unsupported newer .astbs pack container v${version} (this Lumina Player supports up to v${ASTBS_PACK_VERSION}). Please update Lumina Player before importing this pack.`
+    );
+  }
+  if (version < 1 || version !== ASTBS_PACK_VERSION) {
+    throw new AstbsIntegrityError(`Invalid .astbs pack version ${version}.`);
   }
   const flags = hdr.getUint16(6, false);
+  const unknownFlags = flags & ~ASTBS_KNOWN_FLAGS_MASK;
+  if (unknownFlags !== 0) {
+    throw new AstbsIntegrityError(
+      `Unsupported .astbs header feature flags (0x${unknownFlags.toString(16).padStart(4, '0')}) from a newer Lumina Player version. Please update Lumina Player to import this pack.`
+    );
+  }
   const expectedUncompressed = hdr.getUint32(8, false);
   if (expectedUncompressed < 8 || expectedUncompressed > MAX_ASTBS_UNCOMPRESSED_BYTES) {
     throw new AstbsIntegrityError('Invalid or unsafe uncompressed pack length.');
@@ -504,23 +551,58 @@ export async function decodeAndVerifyAstbsSubjectPack(
   }
 
   const decoder = new TextDecoder();
-  let manifest: AstbsPackManifest;
+  let rawManifest: Record<string, unknown>;
   try {
-    manifest = JSON.parse(decoder.decode(body.subarray(4, 4 + manifestLen)), (k, v) =>
+    const parsed = JSON.parse(decoder.decode(body.subarray(4, 4 + manifestLen)), (k, v) =>
       k === '__proto__' || k === 'constructor' || k === 'prototype' ? undefined : v
     );
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+      throw new Error('Manifest is not an object');
+    }
+    rawManifest = parsed as Record<string, unknown>;
   } catch {
     throw new AstbsIntegrityError('Corrupted .astbs manifest JSON.');
   }
 
-  if (
-    !manifest ||
-    manifest.format !== 'lumina-astbs-pack' ||
-    manifest.version !== 1 ||
-    !Array.isArray(manifest.entries) ||
-    manifest.entries.length === 0
-  ) {
-    throw new AstbsIntegrityError('Invalid .astbs pack manifest schema.');
+  if (rawManifest.format !== 'lumina-astbs-pack') {
+    throw new AstbsIntegrityError(
+      `Unrecognized .astbs pack format "${String(rawManifest.format || '')}" (expected "lumina-astbs-pack").`
+    );
+  }
+
+  const manifestVersion = Number(rawManifest.version);
+  if (!Number.isInteger(manifestVersion) || manifestVersion < 1) {
+    throw new AstbsIntegrityError('Invalid .astbs manifest schema version.');
+  }
+  if (manifestVersion > ASTBS_PACK_VERSION) {
+    throw new AstbsIntegrityError(
+      `Unsupported newer .astbs manifest schema v${manifestVersion} (this Lumina Player supports v${ASTBS_PACK_VERSION}). Update Lumina Player to import without losing fields.`
+    );
+  }
+
+  // Strict unknown-field guard: fail loudly instead of silently dropping fields from a newer schema
+  const unknownManifestKeys = Object.keys(rawManifest).filter((k) => !ALLOWED_MANIFEST_KEYS.has(k));
+  if (unknownManifestKeys.length > 0) {
+    throw new AstbsIntegrityError(
+      `Incompatible .astbs manifest schema: unrecognized field(s) [${unknownManifestKeys.join(', ')}]. Update Lumina Player to import this pack safely.`
+    );
+  }
+
+  const manifest = rawManifest as unknown as AstbsPackManifest;
+  if (!Array.isArray(manifest.entries) || manifest.entries.length === 0) {
+    throw new AstbsIntegrityError('Invalid .astbs pack manifest: missing cartridge entries.');
+  }
+
+  for (const rawEntry of manifest.entries as unknown as Array<Record<string, unknown>>) {
+    if (!rawEntry || typeof rawEntry !== 'object' || Array.isArray(rawEntry)) {
+      throw new AstbsIntegrityError('Invalid .astbs manifest entry object.');
+    }
+    const unknownEntryKeys = Object.keys(rawEntry).filter((k) => !ALLOWED_ENTRY_KEYS.has(k));
+    if (unknownEntryKeys.length > 0) {
+      throw new AstbsIntegrityError(
+        `Incompatible .astbs entry schema for "${String(rawEntry.id || 'unknown')}": unrecognized field(s) [${unknownEntryKeys.join(', ')}]. Update Lumina Player to import this pack safely.`
+      );
+    }
   }
 
   const expectedPackDigest = await computePackDigest(manifest.packId, manifest.title, manifest.entries);

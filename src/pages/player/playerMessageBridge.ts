@@ -192,13 +192,17 @@ export function bindPlayerMessageBridge(deps: BindPlayerMessageBridgeDeps): Play
         const rawHash = state.pendingStateHash;
         const readyPreset = typeof e.data.preset === 'string' ? normalizePresetId(e.data.preset) : '';
         void import('../../utils/lessonStateCodec')
-          .then(({ decodeLessonState }) => {
+          .then(({ decodeLessonStateWithReason }) => {
             if (state.pageDisposed || !state.pendingStateHash) return;
-            const decoded = decodeLessonState(rawHash);
-            if (!decoded) {
+            const res = decodeLessonStateWithReason(rawHash);
+            if (!res.ok) {
               state.pendingStateHash = null;
+              if (res.code !== 'empty') {
+                drawers.showImportStatus(`⚠️ ${res.message}`, 'error');
+              }
               return;
             }
+            const decoded = res.state;
             const targetPreset = normalizePresetId(decoded.presetId);
             if (targetPreset && readyPreset && readyPreset !== targetPreset) {
               updatePreset(targetPreset, false, false);

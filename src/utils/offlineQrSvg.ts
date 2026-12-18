@@ -9,6 +9,11 @@
 
 export type QrEcLevel = 'L' | 'M';
 
+/** Maximum UTF-8 byte length that fits inside offline QR Version 10 (EC Level L, Byte Mode). */
+export const MAX_OFFLINE_QR_BYTES = 271;
+/** Maximum UTF-8 byte length that fits inside offline QR Version 10 at preferred EC Level M. */
+export const MAX_OFFLINE_QR_BYTES_EC_M = 213;
+
 export interface QrMatrixResult {
   version: number;
   ecLevel: QrEcLevel;

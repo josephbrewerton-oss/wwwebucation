@@ -166,13 +166,6 @@ export function renderShareStateQrModal(props: ShareStateQrModalProps): HTMLElem
       latestShareUrl = built.url;
       urlInput.value = built.url;
 
-      const qr = renderQrSvg(built.url, {
-        sizePx: 216,
-        ecLevel: 'M',
-        ariaLabel: `QR code for ${presetLabel} lesson state`,
-      });
-      if (disposed) return;
-      qrCard.innerHTML = qr.svg;
       const modeLabel =
         built.mode === 'chess'
           ? 'Chess position'
@@ -181,13 +174,52 @@ export function renderShareStateQrModal(props: ShareStateQrModalProps): HTMLElem
             : built.mode === 'script'
               ? 'Script state'
               : 'Lab parameters';
-      metaLine.textContent = `${presetLabel} · ${modeLabel} · ${built.byteLength} B state · QR v${qr.version} · Offline`;
-      statusLine.textContent = `Ready — ${built.hash.length} character URL hash with CRC-16 check.`;
-      statusLine.style.color = '#94a3b8';
+
+      if (built.qrCompatible) {
+        const qr = renderQrSvg(built.url, {
+          sizePx: 216,
+          ecLevel: 'M',
+          ariaLabel: `QR code for ${presetLabel} lesson state`,
+        });
+        if (disposed) return;
+        qrCard.style.background = '#ffffff';
+        qrCard.style.color = '#0f172a';
+        qrCard.innerHTML = qr.svg;
+        metaLine.textContent = `${presetLabel} · ${modeLabel} · ${built.byteLength} B state · QR v${qr.version} (${qr.ecLevel}) · Offline`;
+        if (built.fallbackReason) {
+          statusLine.textContent = `Ready (QR + Link) — ${built.fallbackReason}`;
+          statusLine.style.color = '#fbbf24';
+        } else {
+          statusLine.textContent = `Ready — ${built.hash.length} character URL hash with CRC-16 check.`;
+          statusLine.style.color = '#94a3b8';
+        }
+      } else {
+        // Graceful fallback: link is still valid and copyable even when URL exceeds offline QR v10 capacity
+        qrCard.style.background = '#1e293b';
+        qrCard.style.color = '#e2e8f0';
+        qrCard.replaceChildren();
+        const fallbackBox = document.createElement('div');
+        fallbackBox.style.cssText = 'text-align:center; padding:12px; display:flex; flex-direction:column; gap:6px;';
+        const heading = document.createElement('div');
+        heading.textContent = 'Link-Only Mode';
+        heading.style.cssText = 'font-size:0.86rem; font-weight:800; color:#fbbf24;';
+        const detail = document.createElement('div');
+        detail.textContent = `This state link is ${built.urlByteLength} bytes (above the ${built.maxQrBytes}-byte offline QR scan limit). Use "Copy Lesson Link" to share it directly.`;
+        detail.style.cssText = 'font-size:0.75rem; color:#cbd5e1; line-height:1.45;';
+        fallbackBox.append(heading, detail);
+        qrCard.appendChild(fallbackBox);
+
+        metaLine.textContent = `${presetLabel} · ${modeLabel} · ${built.byteLength} B state · Link-only fallback`;
+        statusLine.textContent = built.exceedsSafeUrlLimit
+          ? `Warning: ${built.fallbackReason}`
+          : built.fallbackReason || `Link ready (${built.urlByteLength} B) — copy and share via chat, LMS, or local mesh.`;
+        statusLine.style.color = built.exceedsSafeUrlLimit ? '#f87171' : '#fbbf24';
+      }
     } catch (err: any) {
       if (disposed) return;
-      qrCard.textContent = 'Unable to encode state';
-      qrCard.style.color = '#b91c1c';
+      qrCard.style.background = '#1e293b';
+      qrCard.style.color = '#fca5a5';
+      qrCard.textContent = 'State exceeds shareable link capacity';
       statusLine.textContent = err?.message || 'Could not capture lesson state from stage.';
       statusLine.style.color = '#f87171';
     } finally {
