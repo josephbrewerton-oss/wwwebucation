@@ -245,22 +245,36 @@
   <!-- Zero-GC Pooled Deep-Space Comets Layer (:entity-pool id="comets") -->
   <g id="comet-layer" aria-hidden="true" pointer-events="none"></g>
 
-  <!-- Central Sun System (Clickable + Morphing Corona Prominence) -->
-  <g id="sun-group" style="cursor: pointer;" role="button" tabindex="0" aria-label="Inspect The Sun"
+  <!-- Dynamic 3D Planetary Orbits, Wobbling Sun, Barycentre, Planets & Targeting Reticle -->
+  <g id="solar-3d-stage">
+  <!-- Gravitational Balance Tether from SSB (0,0,0) to Wobbling Sun Centre -->
+  <line id="sun-bary-line" x1="400" y1="240" x2="400" y2="240" stroke="#facc15" stroke-width="1.6" stroke-dasharray="3 2" opacity="0.9" pointer-events="none" />
+
+  <!-- Solar System Barycentre (SSB) Inertial Centre-of-Mass Crosshair -->
+  <g id="barycentre-marker" transform="translate(400, 240)" style="cursor: help;"
+     data-pedagogical="solar-barycentre"
+     data-pedagogical-title="Solar System Barycentre (SSB)"
+     data-pedagogical-eq="Σ m_i · r_i = 0  (Centre of Mass)"
+     data-pedagogical-desc="The true gravitational balance point of the Solar System. Because Jupiter and Saturn are so massive, this crosshair often lies outside the Sun's surface, causing the Sun to orbit it in reflex wobble.">
+    <circle cx="0" cy="0" r="8" fill="none" stroke="#facc15" stroke-width="1.2" stroke-dasharray="2 2" opacity="0.85" />
+    <line x1="-11" y1="0" x2="11" y2="0" stroke="#fde047" stroke-width="1.5" />
+    <line x1="0" y1="-11" x2="0" y2="11" stroke="#fde047" stroke-width="1.5" />
+    <circle cx="0" cy="0" r="2.2" fill="#ffffff" />
+    <text x="12" y="-7" fill="#fde047" font-size="8.5" font-weight="900" filter="url(#planet-label-shadow)">SSB</text>
+  </g>
+
+  <!-- Central Sun System (Single 3D Node: Wobbles Around Shared SSB + Local-Space Morphing Prominence) -->
+  <g id="sun-group" transform="translate(400, 240)" style="cursor: pointer;" role="button" tabindex="0" aria-label="Inspect The Sun"
      data-action="inspect-planet" data-planet="sun"
      data-pedagogical="solar-sun"
      data-pedagogical-title="G2V Main-Sequence Star (The Sun)"
-     data-pedagogical-eq="F_g = G × (M_☉ × m) / r²"
-     data-pedagogical-desc="Contains 99.86% of Solar System mass. Nuclear fusion in its 15-million-Kelvin core converts hydrogen into helium.">
-    <!-- Flash DefineMorphShape-style Solar Prominence Loop (:clip-timeline mode="morph") -->
-    <path id="sun-flare-morph" d="M 400 198 L 414 214 L 434 206 L 426 226 L 444 240 L 426 254 L 434 274 L 414 266 L 400 282 L 386 266 L 366 274 L 374 254 L 356 240 L 374 226 L 366 206 L 386 214 Z"
+     data-pedagogical-eq="r_☉ = −(Σ m_i r_i) / M_☉  (up to 2.17 R_☉)"
+     data-pedagogical-desc="Contains 99.86% of Solar System mass, yet Jupiter and Saturn still tug it around the shared Solar System Barycentre (SSB) — the same reflex wobble used to detect exoplanets.">
+    <path id="sun-flare-morph" d="M 0 -42 L 14 -26 L 34 -34 L 26 -14 L 44 0 L 26 14 L 34 34 L 14 26 L 0 42 L -14 26 L -34 34 L -26 14 L -44 0 L -26 -14 L -34 -34 L -14 -26 Z"
           fill="url(#sun-flare-grad)" opacity="0.72" pointer-events="none" />
-    <circle id="sun-corona" cx="400" cy="240" r="42" fill="url(#sun-corona-rad)" opacity="0.65" filter="url(#solar-flare)" />
-    <circle id="sun-body" cx="400" cy="240" r="26" fill="url(#sun-plasma)" stroke="#ffedd5" stroke-width="1.5" />
+    <circle id="sun-corona" cx="0" cy="0" r="42" fill="url(#sun-corona-rad)" opacity="0.65" filter="url(#solar-flare)" pointer-events="none" />
+    <circle id="sun-body" cx="0" cy="0" r="26" fill="url(#sun-plasma)" stroke="#ffedd5" stroke-width="1.5" />
   </g>
-
-  <!-- Dynamic 3D Planetary Orbits, Planets & Targeting Reticle -->
-  <g id="solar-3d-stage">
   <path id="orbit-mercury" fill="none" stroke="#475569" stroke-width="1.2" stroke-dasharray="3 6" opacity="0.6" />
   <path id="orbit-venus" fill="none" stroke="#475569" stroke-width="1.2" stroke-dasharray="3 6" opacity="0.6" />
   <path id="orbit-earth" fill="none" stroke="#38bdf8" stroke-width="1.2" stroke-dasharray="4 6" opacity="0.55" />
@@ -363,18 +377,34 @@
     </g>
   </g>
 
-  <!-- Live Probe Telemetry Pill (Guarded by :when, hidden until a probe hits the Sun or scans a comet) -->
-  <g id="probe-telemetry-pill" transform="translate(18, 56)" display="none" pointer-events="none">
-    <rect width="236" height="22" rx="6" fill="#0f172a" fill-opacity="0.88" stroke="#f59e0b" stroke-width="1" />
-    <text id="probe-telemetry-text" x="10" y="15" fill="#fef08a" font-size="9.5" font-weight="800">🛰️ Solar Scans: 0 • Comet Flybys: 0</text>
+  <!-- Live Barycentre Sun-Wobble Readout Pill -->
+  <g id="bary-readout-pill" transform="translate(18, 56)" pointer-events="none">
+    <rect width="212" height="22" rx="6" fill="#0f172a" fill-opacity="0.9" stroke="#facc15" stroke-opacity="0.65" stroke-width="1" />
+    <text id="bary-readout-text" x="10" y="14.5" fill="#fde047" font-size="9.2" font-weight="800">⚖️ Sun–SSB: 1.40 R☉ (Outside Sun!)</text>
+  </g>
+
+  <!-- Barycentre / Sun Reflex Wobble Toggle Chip (Key B) -->
+  <g id="btn-bary-toggle" transform="translate(236, 56)" style="cursor: pointer;" role="button" tabindex="0" aria-label="Toggle Solar System Barycentre Sun Wobble (Key B)"
+     data-pedagogical="solar-wobble-btn" data-pedagogical-title="Solar Barycentre Reflex Wobble" data-pedagogical-eq="Key B • Newton's 3rd Law" data-pedagogical-desc="Switches between realistic barycentric motion (Sun wobbling in gravitational sympathy with the giant planets) and the simplified pinned-Sun textbook diagram.">
+    <rect width="120" height="22" rx="6" fill="#422006" fill-opacity="0.92" stroke="#facc15" stroke-width="1" />
+    <text id="bary-toggle-label" x="60" y="14.5" fill="#fef08a" font-size="9.2" font-weight="800" text-anchor="middle">⚖️ Sun Wobble: ON</text>
   </g>
 
   <!-- Spectral Telescope Filter Chip (color-fx skill, Key V) -->
   <g id="btn-fx-cycle" transform="translate(362, 56)" style="cursor: pointer;" role="button" tabindex="0" aria-label="Cycle telescope spectral filter (Key V)"
      data-pedagogical="spectral-optics" data-pedagogical-title="Multi-Wavelength Space Telescope" data-pedagogical-eq="Optical • Infrared • Ultraviolet • High Contrast" data-pedagogical-desc="Switches the pure-SVG telescope filter between visible light, thermal infrared, ultraviolet corona, and high-contrast viewing.">
     <rect width="130" height="22" rx="6" fill="#0f172a" fill-opacity="0.9" stroke="#38bdf8" stroke-width="1" />
-    <text id="fx-mode-label" x="65" y="15" fill="#e0f2fe" font-size="9.5" font-weight="800" text-anchor="middle">🔭 Optical</text>
+    <text id="fx-mode-label" x="65" y="14.5" fill="#e0f2fe" font-size="9.2" font-weight="800" text-anchor="middle">🔭 Optical</text>
   </g>
+
+  <!-- Live Probe Telemetry Pill (Guarded by :when, hidden until a probe hits the Sun or scans a comet) -->
+  <g id="probe-telemetry-pill" transform="translate(18, 84)" display="none" pointer-events="none">
+    <rect width="236" height="22" rx="6" fill="#0f172a" fill-opacity="0.88" stroke="#f59e0b" stroke-width="1" />
+    <text id="probe-telemetry-text" x="10" y="15" fill="#fef08a" font-size="9.5" font-weight="800">🛰️ Solar Scans: 0 • Comet Flybys: 0</text>
+  </g>
+
+  <!-- Honest Classroom Scale Note -->
+  <text x="18" y="424" fill="#64748b" font-size="8.5" font-weight="600" pointer-events="none">Visual scale (radii &amp; AU distances compressed for visibility; orbital inclinations &amp; barycentre ratio to physics)</text>
 
   <!-- Bottom Cosmic Planetary Quick-Select Ribbon (Guaranteed 1-Tap Access for Touch & Smartboard) -->
   <g id="solar-planet-ribbon" transform="translate(18, 432)" data-interactive="true">
@@ -507,26 +537,26 @@
 
       <!-- Stat 6: Moons Count -->
       <g transform="translate(0, 140)">
-        <text x="0" y="12" fill="#94a3b8" font-size="9.5" font-weight="700">🌕 Known Moons:</text>
-        <text id="tt-val-moons" x="246" y="12" fill="#f8fafc" font-size="10" font-weight="900" text-anchor="end">146 Moons</text>
+        <text x="0" y="12" fill="#94a3b8" font-size="9.5" font-weight="700">🌕 Known Moons (IAU):</text>
+        <text id="tt-val-moons" x="246" y="12" fill="#f8fafc" font-size="10" font-weight="900" text-anchor="end">274 Moons (Record!)</text>
         <rect x="0" y="16" width="246" height="6" rx="3" fill="#1e293b" />
         <rect id="tt-bar-moons" x="0" y="16" width="246" height="6" rx="3" fill="#fb923c" />
       </g>
     </g>
 
-    <!-- Cosmic Superpower / Fun Fact Box -->
+    <!-- Astrophysics Fact Box -->
     <g transform="translate(16, 274)">
       <rect width="246" height="74" rx="8" fill="#1e293b" fill-opacity="0.8" stroke="#334155" stroke-width="1" />
-      <text x="10" y="18" fill="#facc15" font-size="10" font-weight="900">⚡ COSMIC SUPERPOWER FACT:</text>
-      <text id="tt-fact-line1" x="10" y="36" fill="#cbd5e1" font-size="9" font-weight="600">Density is less than water! If you had a</text>
-      <text id="tt-fact-line2" x="10" y="50" fill="#cbd5e1" font-size="9" font-weight="600">bathtub big enough, Saturn would float!</text>
-      <text id="tt-fact-line3" x="10" y="64" fill="#38bdf8" font-size="8.5" font-style="italic">Rings span 282,000 km but are just 10m thin.</text>
+      <text x="10" y="18" fill="#facc15" font-size="10" font-weight="900">🔭 KEY ASTROPHYSICS FACTS:</text>
+      <text id="tt-fact-line1" x="10" y="36" fill="#cbd5e1" font-size="8.8" font-weight="600">Density (0.69 g/cm³) is less than water!</text>
+      <text id="tt-fact-line2" x="10" y="50" fill="#cbd5e1" font-size="8.8" font-weight="600">274 confirmed moons (IAU 2025), led by Titan.</text>
+      <text id="tt-fact-line3" x="10" y="64" fill="#38bdf8" font-size="8.4" font-style="italic">Rings span 282,000 km but are only ~10m thin.</text>
     </g>
 
-    <!-- Power Rating Score -->
+    <!-- Surface Gravity & Orbital Velocity Readout -->
     <g transform="translate(16, 356)">
       <rect width="246" height="26" rx="6" fill="#0284c7" fill-opacity="0.25" stroke="#0284c7" stroke-width="1" />
-      <text id="tt-power-score" x="123" y="17" fill="#facc15" font-size="11" font-weight="900" text-anchor="middle">⭐ COSMIC POWER RATING: 96 / 100</text>
+      <text id="tt-power-score" x="123" y="17" fill="#facc15" font-size="10.2" font-weight="900" text-anchor="middle">⚖️ g: 10.4 m/s² • v_orb: 9.68 km/s</text>
     </g>
 
     <!-- Deck Navigation & Dismissal Controls -->
