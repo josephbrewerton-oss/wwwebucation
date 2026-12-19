@@ -1,5 +1,5 @@
 const __vite__mapDeps=(i,m=__vite__mapDeps,d=(m.f||(m.f=["assets/rolldown-runtime-BLXQ4ufn.js","assets/boot-core-C251ST24.js","assets/customSignStore-DxbjHHZ9.js","assets/bslMediaPipeMapper-BxOVYjDE.js"])))=>i.map(i=>d[i]);
-import{G as e,Y as t,f as n,h as r,p as i,w as a,x as o}from"./boot-core-C251ST24.js";import{a as s,o as c}from"./index-BAobf_4y.js";import{SUPPORTED_LANGUAGES as l,buildLanguageSelectOptionsHtml as u,getSavedLanguage as d,listenToLanguageChange as f,setSavedLanguage as p}from"./operational-language-BkIeBa-F.js";import{t as m}from"./complianceCaveats-BsWRUQKo.js";import{H as h,J as g,K as _,U as v,W as y,q as b}from"./bsl-engine-DWNjjDYH.js";var x=n(`;; St Joseph's Portal Settings Manifest (Pure S-Expression AST)
+import{G as e,Y as t,f as n,h as r,p as i,w as a,x as o}from"./boot-core-C251ST24.js";import{a as s,o as c}from"./index-CKIdhfZY.js";import{SUPPORTED_LANGUAGES as l,buildLanguageSelectOptionsHtml as u,getSavedLanguage as d,listenToLanguageChange as f,setSavedLanguage as p}from"./operational-language-BkIeBa-F.js";import{t as m}from"./complianceCaveats-BsWRUQKo.js";import{H as h,J as g,K as _,U as v,W as y,q as b}from"./bsl-engine-DWNjjDYH.js";var x=n(`;; St Joseph's Portal Settings Manifest (Pure S-Expression AST)
 (
   :id "system-settings-manifest"
   :version 1
