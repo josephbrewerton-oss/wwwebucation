@@ -10,6 +10,7 @@ import type {
   AstLedgerConfig,
   AstLedgerTerm,
   AstScopeConfig,
+  AstShapePrimitiveSpec,
 } from './astbSchema';
 import { compileSceneToBytecode } from './astbEncoder';
 
@@ -372,6 +373,111 @@ export function compileAstTextToBytecode(astText: string, options?: AstBytecodeC
         else params[k] = Number(raw);
       }
       skills.push({ id: skillId, params });
+      astText = astText.replace(sb, ' ');
+    }
+  }
+
+  // Extract declarative shared empty primitive shapes (:shapes ((:use-shape ...))) or top-level (:use-shape ...)
+  const shapes: AstShapePrimitiveSpec[] = [];
+  if (astText.includes(':use-shape')) {
+    const shapeBlocks = extractSexprBlocks(astText, ':use-shape');
+    const getShapeStr = (sb: string, key: string): string | null => {
+      const m = sb.match(new RegExp(`:${key}\\s+"((?:[^"\\\\]|\\\\.)*)"`, 'i'));
+      if (m) return m[1].replace(/\\"/g, '"');
+      const fb = sb.match(new RegExp(`:${key}\\s+([^\\s\\)]+)`, 'i'));
+      return fb ? fb[1].replace(/^"|"$/g, '') : null;
+    };
+    const getShapeNum = (sb: string, key: string): number | undefined => {
+      const m = sb.match(new RegExp(`:${key}\\s+(-?\\d+(?:\\.\\d+)?)\\b`, 'i'));
+      if (!m) return undefined;
+      const n = Number(m[1]);
+      return Number.isFinite(n) ? n : undefined;
+    };
+    for (const sb of shapeBlocks) {
+      const posKindM = sb.match(/^\(\s*:use-shape\s+"([^"]+)"/i);
+      const kind = (posKindM ? posKindM[1] : (getShapeStr(sb, 'kind') || getShapeStr(sb, 'shape') || '')).trim().toLowerCase();
+      if (!kind) continue;
+      const entry: AstShapePrimitiveSpec = { kind };
+      const setStr = (prop: keyof AstShapePrimitiveSpec, ...keys: string[]) => {
+        for (const k of keys) {
+          const v = getShapeStr(sb, k);
+          if (v !== null && v !== '') {
+            (entry as any)[prop] = v;
+            return;
+          }
+        }
+      };
+      const setNum = (prop: keyof AstShapePrimitiveSpec, ...keys: string[]) => {
+        for (const k of keys) {
+          const v = getShapeNum(sb, k);
+          if (v !== undefined) {
+            (entry as any)[prop] = v;
+            return;
+          }
+        }
+      };
+      const setBool = (prop: keyof AstShapePrimitiveSpec, ...keys: string[]) => {
+        for (const k of keys) {
+          const m = sb.match(new RegExp(`:${k}\\s+(true|false)\\b`, 'i'));
+          if (m) {
+            (entry as any)[prop] = m[1].toLowerCase() === 'true';
+            return;
+          }
+        }
+      };
+      setStr('id', 'id');
+      setStr('target', 'target');
+      setStr('fill', 'fill');
+      setStr('stroke', 'stroke');
+      setStr('dash', 'dash', 'stroke-dasharray');
+      setStr('label', 'label');
+      setStr('labelFill', 'label-fill', 'labelFill');
+      setStr('headerFill', 'header-fill', 'headerFill');
+      setStr('ringStroke', 'ring-stroke', 'ringStroke');
+      setStr('nucleusFill', 'nucleus-fill', 'nucleusFill');
+      setStr('nucleusStroke', 'nucleus-stroke', 'nucleusStroke');
+      setStr('mode', 'mode');
+      setStr('tail', 'tail');
+      setStr('className', 'class', 'className');
+      setStr('pedagogical', 'pedagogical', 'data-pedagogical');
+      setStr('cursor', 'cursor');
+
+      setNum('x', 'x');
+      setNum('y', 'y');
+      setNum('w', 'w', 'width');
+      setNum('h', 'h', 'height');
+      setNum('r', 'r', 'radius');
+      setNum('rx', 'rx');
+      setNum('rotate', 'rotate');
+      setNum('scale', 'scale');
+      setNum('strokeWidth', 'stroke-width', 'strokeWidth');
+      setNum('opacity', 'opacity');
+      setNum('fillOpacity', 'fill-opacity', 'fillOpacity');
+      setNum('strokeOpacity', 'stroke-opacity', 'strokeOpacity');
+      setNum('header', 'header');
+      setNum('ringTilt', 'ring-tilt', 'ringTilt');
+      setNum('shells', 'shells');
+      setNum('nucleusR', 'nucleus-r', 'nucleusR');
+      setNum('ticks', 'ticks');
+      setNum('sides', 'sides');
+      setNum('points', 'points');
+      setNum('innerR', 'inner-r', 'innerR');
+      setNum('angleOffset', 'angle-offset', 'angleOffset');
+      setNum('head', 'head');
+      setNum('cols', 'cols');
+      setNum('rows', 'rows');
+      setNum('fontSize', 'font-size', 'fontSize');
+
+      setBool('ring', 'ring');
+      setBool('rim', 'rim');
+      setBool('bolts', 'bolts');
+
+      shapes.push(entry);
+    }
+    for (const sb of extractSexprBlocks(astText, ':shapes')) {
+      astText = astText.replace(sb, ' ');
+    }
+    for (const sb of shapeBlocks) {
       astText = astText.replace(sb, ' ');
     }
   }
@@ -2254,7 +2360,8 @@ export function compileAstTextToBytecode(astText: string, options?: AstBytecodeC
         matchBoards.length > 0 ||
         circuitLabs.length > 0 ||
         brickBuilders.length > 0 ||
-        scripts.length > 0
+        scripts.length > 0 ||
+        shapes.length > 0
       );
 
   return compileSceneToBytecode({
@@ -2290,6 +2397,7 @@ export function compileAstTextToBytecode(astText: string, options?: AstBytecodeC
     ...(circuitLabs.length > 0 ? { circuitLabs } : {}),
     ...(brickBuilders.length > 0 ? { brickBuilders } : {}),
     ...(scripts.length > 0 ? { scripts } : {}),
+    ...(shapes.length > 0 ? { shapes } : {}),
     ...(skills.length > 0 ? { skills } : {}),
     ...(definedSkills ? { definedSkills } : {}),
     ...(shouldCompleteBinary ? { completeBinary: true } : {}),

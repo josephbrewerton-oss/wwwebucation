@@ -70,16 +70,8 @@
   <!-- Outer Classic 1980s Walnut Cabinet -->
   <rect x="0" y="0" width="800" height="508" rx="10" fill="url(#cl-wood)"/>
   <rect x="3" y="3" width="794" height="502" rx="8" fill="none" stroke="#92400e" stroke-width="1.2" opacity="0.55"/>
-  <!-- Anodized Metal Console Faceplate -->
-  <rect x="10" y="8" width="780" height="492" rx="6" fill="url(#cl-face)" stroke="#334155" stroke-width="1.5"/>
-
-  <!-- Corner Console Screws -->
-  <g fill="#64748b" stroke="#0f172a" stroke-width="0.9">
-    <circle cx="18" cy="16" r="3"/><line x1="16" y1="16" x2="20" y2="16" stroke="#1e293b"/>
-    <circle cx="782" cy="16" r="3"/><line x1="780" y1="16" x2="784" y2="16" stroke="#1e293b"/>
-    <circle cx="18" cy="492" r="3"/><line x1="16" y1="492" x2="20" y2="492" stroke="#1e293b"/>
-    <circle cx="782" cy="492" r="3"/><line x1="780" y1="492" x2="784" y2="492" stroke="#1e293b"/>
-  </g>
+  <!-- Anodized Metal Console Faceplate with Corner Bolts (Shared Panel Primitive) -->
+  <g data-primitive="panel" data-x="10" data-y="8" data-w="780" data-h="492" data-rx="6" data-fill="url(#cl-face)" data-stroke="#334155" data-stroke-width="1.5" data-bolts="true"/>
 
   <!-- ===================================================================== -->
   <!-- TOP CONSOLE HEADER BAR: Brand, Project Booklet Selector, Zoom-to-View -->
@@ -90,53 +82,18 @@
     <text x="100" y="25" text-anchor="middle" font-family="system-ui, sans-serif" font-size="11.5" font-weight="900" fill="#fbbf24" letter-spacing="0.8">150-IN-1 LAB</text>
     <text x="100" y="37" text-anchor="middle" font-family="monospace" font-size="8" font-weight="700" fill="#94a3b8">DC 9V • AC 12V • RF RADIO</text>
 
-    <!-- Project Booklet Selector -->
+    <!-- Project Booklet Selector (prev/next buttons stamped via AST :shapes) -->
     <rect x="182" y="12" width="302" height="30" rx="5" fill="#0f172a" stroke="#38bdf8" stroke-width="1.1"/>
-    <g id="cl-btn-prev-proj" role="button" tabindex="0" aria-label="Previous Experiment Project" style="cursor:pointer">
-      <rect x="185" y="15" width="24" height="24" rx="4" fill="#1e293b" stroke="#475569"/>
-      <text x="197" y="31" text-anchor="middle" font-family="system-ui, sans-serif" font-size="12" font-weight="900" fill="#e2e8f0">◀</text>
-    </g>
     <text id="cl-proj-label" x="318" y="25" text-anchor="middle" font-family="system-ui, sans-serif" font-size="10.5" font-weight="800" fill="#f8fafc">#01 AM Crystal &amp; Transistor Radio</text>
     <text id="cl-wire-badge" x="318" y="37" text-anchor="middle" font-family="monospace" font-size="8.5" font-weight="700" fill="#38bdf8">WIRES: 0 / 6 • READY: NO</text>
-    <g id="cl-btn-next-proj" role="button" tabindex="0" aria-label="Next Experiment Project" style="cursor:pointer">
-      <rect x="457" y="15" width="24" height="24" rx="4" fill="#1e293b" stroke="#475569"/>
-      <text x="469" y="31" text-anchor="middle" font-family="system-ui, sans-serif" font-size="12" font-weight="900" fill="#e2e8f0">▶</text>
-    </g>
 
-    <!-- Zoom-to-View Camera Toolbar -->
+    <!-- Zoom-to-View Camera Toolbar (Full, +, − stamped via AST :shapes) -->
     <rect x="488" y="12" width="290" height="30" rx="5" fill="#0f172a" stroke="#475569" stroke-width="1"/>
-    <g id="cl-btn-zoom-full" role="button" tabindex="0" aria-label="Zoom Full Console 1x" style="cursor:pointer">
-      <rect id="cl-tab-full-bg" x="491" y="15" width="36" height="24" rx="4" fill="#0284c7" stroke="#38bdf8"/>
-      <text x="509" y="30" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.5" font-weight="800" fill="#ffffff">Full</text>
-    </g>
-    <g class="cl-view-btn" data-view="rf" role="button" tabindex="0" aria-label="Zoom to RF Radio and AC Power" style="cursor:pointer">
-      <rect id="cl-tab-rf-bg" x="529" y="15" width="42" height="24" rx="4" fill="#1e293b" stroke="#475569"/>
-      <text x="550" y="30" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.5" font-weight="800" fill="#e2e8f0">RF/AC</text>
-    </g>
-    <g class="cl-view-btn" data-view="active" role="button" tabindex="0" aria-label="Zoom to Active Components and Rectifier" style="cursor:pointer">
-      <rect id="cl-tab-active-bg" x="573" y="15" width="40" height="24" rx="4" fill="#1e293b" stroke="#475569"/>
-      <text x="593" y="30" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.5" font-weight="800" fill="#e2e8f0">Parts</text>
-    </g>
-    <g class="cl-view-btn" data-view="meter" role="button" tabindex="0" aria-label="Zoom to S-Meter and Oscilloscope" style="cursor:pointer">
-      <rect id="cl-tab-meter-bg" x="615" y="15" width="42" height="24" rx="4" fill="#1e293b" stroke="#475569"/>
-      <text x="636" y="30" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.5" font-weight="800" fill="#e2e8f0">Scope</text>
-    </g>
-    <g class="cl-view-btn" data-view="ic" role="button" tabindex="0" aria-label="Zoom to Universal DIP IC Socket and IC Drawer" style="cursor:pointer">
-      <rect id="cl-tab-ic-bg" x="659" y="15" width="40" height="24" rx="4" fill="#1e293b" stroke="#f59e0b"/>
-      <text x="679" y="30" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.5" font-weight="900" fill="#fde047">IC</text>
-    </g>
-    <g class="cl-view-btn" data-view="controls" role="button" tabindex="0" aria-label="Zoom to Speaker and Morse Key" style="cursor:pointer">
-      <rect id="cl-tab-controls-bg" x="701" y="15" width="35" height="24" rx="4" fill="#1e293b" stroke="#475569"/>
-      <text x="718.5" y="30" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8.5" font-weight="800" fill="#e2e8f0">Keys</text>
-    </g>
-    <g id="cl-btn-zoom-in" role="button" tabindex="0" aria-label="Zoom In" style="cursor:pointer">
-      <rect x="739" y="15" width="18" height="24" rx="4" fill="#1e293b" stroke="#64748b"/>
-      <text x="748" y="31" text-anchor="middle" font-family="monospace" font-size="11.5" font-weight="900" fill="#38bdf8">+</text>
-    </g>
-    <g id="cl-btn-zoom-out" role="button" tabindex="0" aria-label="Zoom Out" style="cursor:pointer">
-      <rect x="758" y="15" width="18" height="24" rx="4" fill="#1e293b" stroke="#64748b"/>
-      <text x="767" y="31" text-anchor="middle" font-family="monospace" font-size="11.5" font-weight="900" fill="#94a3b8">−</text>
-    </g>
+    <g id="cl-tab-rf" class="cl-view-btn" data-view="rf" data-primitive="button" data-x="529" data-y="15" data-w="42" data-h="24" data-rx="4" data-fill="#1e293b" data-stroke="#475569" data-stroke-width="1" data-label="RF/AC" data-label-fill="#e2e8f0" data-font-size="8.5" role="button" tabindex="0" aria-label="Zoom to RF Radio and AC Power" style="cursor:pointer"/>
+    <g id="cl-tab-active" class="cl-view-btn" data-view="active" data-primitive="button" data-x="573" data-y="15" data-w="40" data-h="24" data-rx="4" data-fill="#1e293b" data-stroke="#475569" data-stroke-width="1" data-label="Parts" data-label-fill="#e2e8f0" data-font-size="8.5" role="button" tabindex="0" aria-label="Zoom to Active Components and Rectifier" style="cursor:pointer"/>
+    <g id="cl-tab-meter" class="cl-view-btn" data-view="meter" data-primitive="button" data-x="615" data-y="15" data-w="42" data-h="24" data-rx="4" data-fill="#1e293b" data-stroke="#475569" data-stroke-width="1" data-label="Scope" data-label-fill="#e2e8f0" data-font-size="8.5" role="button" tabindex="0" aria-label="Zoom to S-Meter and Oscilloscope" style="cursor:pointer"/>
+    <g id="cl-tab-ic" class="cl-view-btn" data-view="ic" data-primitive="button" data-x="659" data-y="15" data-w="40" data-h="24" data-rx="4" data-fill="#1e293b" data-stroke="#f59e0b" data-stroke-width="1" data-label="IC" data-label-fill="#fde047" data-font-size="8.5" role="button" tabindex="0" aria-label="Zoom to Universal DIP IC Socket and IC Drawer" style="cursor:pointer"/>
+    <g id="cl-tab-controls" class="cl-view-btn" data-view="controls" data-primitive="button" data-x="701" data-y="15" data-w="35" data-h="24" data-rx="4" data-fill="#1e293b" data-stroke="#475569" data-stroke-width="1" data-label="Keys" data-label-fill="#e2e8f0" data-font-size="8.5" role="button" tabindex="0" aria-label="Zoom to Speaker and Morse Key" style="cursor:pointer"/>
   </g>
 
   <!-- ===================================================================== -->
@@ -232,15 +189,7 @@
         </g>
         <circle cx="0" cy="0" r="4" fill="#64748b"/>
       </g>
-      <!-- Fine-Tune Hold Buttons (hold-axis tune_axis) -->
-      <g id="btn-tune_axis-neg" role="button" tabindex="0" aria-label="Tune Frequency Down (ArrowLeft)" style="cursor:pointer">
-        <rect x="150" y="228" width="40" height="24" rx="4" fill="#1e293b" stroke="#38bdf8" stroke-width="1"/>
-        <text x="170" y="244" text-anchor="middle" font-family="system-ui, sans-serif" font-size="11" font-weight="900" fill="#7dd3fc">◀ −</text>
-      </g>
-      <g id="btn-tune_axis-pos" role="button" tabindex="0" aria-label="Tune Frequency Up (ArrowRight)" style="cursor:pointer">
-        <rect x="198" y="228" width="42" height="24" rx="4" fill="#1e293b" stroke="#38bdf8" stroke-width="1"/>
-        <text x="219" y="244" text-anchor="middle" font-family="system-ui, sans-serif" font-size="11" font-weight="900" fill="#7dd3fc">+ ▶</text>
-      </g>
+      <!-- Fine-Tune Hold Buttons (#btn-tune_axis-neg/pos) stamped via AST :shapes -->
       <!-- Digital kHz Frequency Readout -->
       <rect x="150" y="257" width="90" height="23" rx="3" fill="#022c22" stroke="#10b981" stroke-width="1"/>
       <text id="cl-khz-text" x="195" y="273" text-anchor="middle" font-family="monospace" font-size="11.5" font-weight="900" fill="#34d399">990 kHz</text>
@@ -296,15 +245,7 @@
       <circle cx="339" cy="173" r="14" fill="#78350f" stroke="#facc15" stroke-width="1.4"/>
       <circle id="cl-ldr-glow" cx="339" cy="173" r="11" fill="#fde047" opacity="0.45"/>
       <path d="M 330 168 L 348 168 L 330 173 L 348 173 L 330 178 L 348 178" fill="none" stroke="#991b1b" stroke-width="1.6"/>
-      <!-- Light hold-axis buttons -->
-      <g id="btn-light_axis-neg" role="button" tabindex="0" aria-label="Shade Light Sensor (ArrowDown)" style="cursor:pointer">
-        <rect x="280" y="162" width="28" height="22" rx="4" fill="#1e293b" stroke="#64748b"/>
-        <text x="294" y="177" text-anchor="middle" font-family="system-ui, sans-serif" font-size="11" fill="#cbd5e1">☾</text>
-      </g>
-      <g id="btn-light_axis-pos" role="button" tabindex="0" aria-label="Brighten Light Sensor (ArrowUp)" style="cursor:pointer">
-        <rect x="370" y="162" width="28" height="22" rx="4" fill="#1e293b" stroke="#facc15"/>
-        <text x="384" y="177" text-anchor="middle" font-family="system-ui, sans-serif" font-size="11" fill="#fde047">☀</text>
-      </g>
+      <!-- Light hold-axis buttons (#btn-light_axis-neg/pos) stamped via AST :shapes -->
       <text id="cl-light-text" x="339" y="205" text-anchor="middle" font-family="monospace" font-size="7.4" font-weight="700" fill="#fde047">55% LUX</text>
     </g>
 
@@ -485,40 +426,31 @@
       <!-- Dynamic Seated DIP IC + Gull-Wing Legs + Live Pin LEDs -->
       <g id="cl-ic-socket-root"></g>
 
-      <!-- Click-to-Swap Anti-Static ESD Foam IC Parts Drawer (2x3 Grid of 6 Classic ICs) -->
+      <!-- Click-to-Swap Anti-Static ESD Foam IC Parts Drawer (6 Classic ICs via card primitive) -->
       <rect x="610" y="319" width="166" height="84" rx="5" fill="#090d16" stroke="#334155" stroke-width="1.1"/>
-      <!-- Row 1 -->
-      <g class="cl-ic-btn" data-ic-id="ne555" role="button" tabindex="0" aria-label="Swap in NE555 Timer IC" style="cursor:pointer">
-        <rect id="cl-ic-card-ne555" x="614" y="323" width="76" height="24" rx="3" fill="#0284c7" stroke="#38bdf8" stroke-width="1.1"/>
-        <text x="652" y="334" text-anchor="middle" font-family="monospace" font-size="8.5" font-weight="900" fill="#ffffff">NE555</text>
-        <text x="652" y="343" text-anchor="middle" font-family="monospace" font-size="6.2" fill="#e0f2fe">RC Timer/Osc</text>
+      <g id="cl-ic-card-ne555" class="cl-ic-btn" data-ic-id="ne555" data-primitive="card" data-x="614" data-y="323" data-w="76" data-h="24" data-rx="3" data-fill="#0284c7" data-stroke="#38bdf8" data-stroke-width="1.1" role="button" tabindex="0" aria-label="Swap in NE555 Timer IC" style="cursor:pointer">
+        <text x="38" y="11" text-anchor="middle" font-family="monospace" font-size="8.5" font-weight="900" fill="#ffffff">NE555</text>
+        <text x="38" y="20" text-anchor="middle" font-family="monospace" font-size="6.2" fill="#e0f2fe">RC Timer/Osc</text>
       </g>
-      <g class="cl-ic-btn" data-ic-id="74hc00" role="button" tabindex="0" aria-label="Swap in 74HC00 NAND Gate IC" style="cursor:pointer">
-        <rect id="cl-ic-card-74hc00" x="695" y="323" width="76" height="24" rx="3" fill="#1e293b" stroke="#475569" stroke-width="1"/>
-        <text x="733" y="334" text-anchor="middle" font-family="monospace" font-size="8.5" font-weight="900" fill="#f8fafc">74HC00</text>
-        <text x="733" y="343" text-anchor="middle" font-family="monospace" font-size="6.2" fill="#94a3b8">Dual NAND</text>
+      <g id="cl-ic-card-74hc00" class="cl-ic-btn" data-ic-id="74hc00" data-primitive="card" data-x="695" data-y="323" data-w="76" data-h="24" data-rx="3" data-fill="#1e293b" data-stroke="#475569" data-stroke-width="1" role="button" tabindex="0" aria-label="Swap in 74HC00 NAND Gate IC" style="cursor:pointer">
+        <text x="38" y="11" text-anchor="middle" font-family="monospace" font-size="8.5" font-weight="900" fill="#f8fafc">74HC00</text>
+        <text x="38" y="20" text-anchor="middle" font-family="monospace" font-size="6.2" fill="#94a3b8">Dual NAND</text>
       </g>
-      <!-- Row 2 -->
-      <g class="cl-ic-btn" data-ic-id="74hc86" role="button" tabindex="0" aria-label="Swap in 74HC86 XOR Half-Adder IC" style="cursor:pointer">
-        <rect id="cl-ic-card-74hc86" x="614" y="350" width="76" height="24" rx="3" fill="#1e293b" stroke="#475569" stroke-width="1"/>
-        <text x="652" y="361" text-anchor="middle" font-family="monospace" font-size="8.5" font-weight="900" fill="#f8fafc">74HC86</text>
-        <text x="652" y="370" text-anchor="middle" font-family="monospace" font-size="6.2" fill="#94a3b8">XOR Adder</text>
+      <g id="cl-ic-card-74hc86" class="cl-ic-btn" data-ic-id="74hc86" data-primitive="card" data-x="614" data-y="350" data-w="76" data-h="24" data-rx="3" data-fill="#1e293b" data-stroke="#475569" data-stroke-width="1" role="button" tabindex="0" aria-label="Swap in 74HC86 XOR Half-Adder IC" style="cursor:pointer">
+        <text x="38" y="11" text-anchor="middle" font-family="monospace" font-size="8.5" font-weight="900" fill="#f8fafc">74HC86</text>
+        <text x="38" y="20" text-anchor="middle" font-family="monospace" font-size="6.2" fill="#94a3b8">XOR Adder</text>
       </g>
-      <g class="cl-ic-btn" data-ic-id="cd4017" role="button" tabindex="0" aria-label="Swap in CD4017 Decade Counter IC" style="cursor:pointer">
-        <rect id="cl-ic-card-cd4017" x="695" y="350" width="76" height="24" rx="3" fill="#1e293b" stroke="#475569" stroke-width="1"/>
-        <text x="733" y="361" text-anchor="middle" font-family="monospace" font-size="8.5" font-weight="900" fill="#f8fafc">CD4017</text>
-        <text x="733" y="370" text-anchor="middle" font-family="monospace" font-size="6.2" fill="#94a3b8">Sequencer</text>
+      <g id="cl-ic-card-cd4017" class="cl-ic-btn" data-ic-id="cd4017" data-primitive="card" data-x="695" data-y="350" data-w="76" data-h="24" data-rx="3" data-fill="#1e293b" data-stroke="#475569" data-stroke-width="1" role="button" tabindex="0" aria-label="Swap in CD4017 Decade Counter IC" style="cursor:pointer">
+        <text x="38" y="11" text-anchor="middle" font-family="monospace" font-size="8.5" font-weight="900" fill="#f8fafc">CD4017</text>
+        <text x="38" y="20" text-anchor="middle" font-family="monospace" font-size="6.2" fill="#94a3b8">Sequencer</text>
       </g>
-      <!-- Row 3 -->
-      <g class="cl-ic-btn" data-ic-id="lm741" role="button" tabindex="0" aria-label="Swap in LM741 Op-Amp Comparator IC" style="cursor:pointer">
-        <rect id="cl-ic-card-lm741" x="614" y="377" width="76" height="24" rx="3" fill="#1e293b" stroke="#475569" stroke-width="1"/>
-        <text x="652" y="388" text-anchor="middle" font-family="monospace" font-size="8.5" font-weight="900" fill="#f8fafc">LM741</text>
-        <text x="652" y="397" text-anchor="middle" font-family="monospace" font-size="6.2" fill="#94a3b8">Op-Amp Comp</text>
+      <g id="cl-ic-card-lm741" class="cl-ic-btn" data-ic-id="lm741" data-primitive="card" data-x="614" data-y="377" data-w="76" data-h="24" data-rx="3" data-fill="#1e293b" data-stroke="#475569" data-stroke-width="1" role="button" tabindex="0" aria-label="Swap in LM741 Op-Amp Comparator IC" style="cursor:pointer">
+        <text x="38" y="11" text-anchor="middle" font-family="monospace" font-size="8.5" font-weight="900" fill="#f8fafc">LM741</text>
+        <text x="38" y="20" text-anchor="middle" font-family="monospace" font-size="6.2" fill="#94a3b8">Op-Amp Comp</text>
       </g>
-      <g class="cl-ic-btn" data-ic-id="lm386" role="button" tabindex="0" aria-label="Swap in LM386 Audio Power Amp IC" style="cursor:pointer">
-        <rect id="cl-ic-card-lm386" x="695" y="377" width="76" height="24" rx="3" fill="#1e293b" stroke="#475569" stroke-width="1"/>
-        <text x="733" y="388" text-anchor="middle" font-family="monospace" font-size="8.5" font-weight="900" fill="#f8fafc">LM386</text>
-        <text x="733" y="397" text-anchor="middle" font-family="monospace" font-size="6.2" fill="#94a3b8">Audio +20dB</text>
+      <g id="cl-ic-card-lm386" class="cl-ic-btn" data-ic-id="lm386" data-primitive="card" data-x="695" data-y="377" data-w="76" data-h="24" data-rx="3" data-fill="#1e293b" data-stroke="#475569" data-stroke-width="1" role="button" tabindex="0" aria-label="Swap in LM386 Audio Power Amp IC" style="cursor:pointer">
+        <text x="38" y="11" text-anchor="middle" font-family="monospace" font-size="8.5" font-weight="900" fill="#f8fafc">LM386</text>
+        <text x="38" y="20" text-anchor="middle" font-family="monospace" font-size="6.2" fill="#94a3b8">Audio +20dB</text>
       </g>
     </g>
   </g>
@@ -535,66 +467,30 @@
   <g id="cl-bottom-strip">
     <rect x="18" y="414" width="764" height="80" rx="6" fill="#0f172a" stroke="#334155" stroke-width="1.2"/>
 
-    <!-- State Button: Power ON/OFF (btn_power) -->
+    <!-- State Button: Power ON/OFF (btn_power via button primitive) -->
     <g id="btn_power" role="button" tabindex="0" aria-label="Main Power Switch ON/OFF" style="cursor:pointer">
-      <g id="btn_power-up">
-        <rect x="24" y="420" width="76" height="24" rx="4" fill="#1e293b" stroke="#64748b"/>
-        <text x="62" y="435" text-anchor="middle" font-family="system-ui, sans-serif" font-size="9" font-weight="800" fill="#94a3b8">⏻ PWR OFF</text>
-      </g>
-      <g id="btn_power-over" display="none">
-        <rect x="24" y="420" width="76" height="24" rx="4" fill="#334155" stroke="#94a3b8"/>
-        <text x="62" y="435" text-anchor="middle" font-family="system-ui, sans-serif" font-size="9" font-weight="800" fill="#f8fafc">⏻ PWR OFF</text>
-      </g>
-      <g id="btn_power-down" display="none">
-        <rect x="24" y="420" width="76" height="24" rx="4" fill="#065f46" stroke="#34d399"/>
-        <text x="62" y="435" text-anchor="middle" font-family="system-ui, sans-serif" font-size="9" font-weight="800" fill="#ffffff">⏻ PWR...</text>
-      </g>
-      <g id="btn_power-active" display="none">
-        <rect x="24" y="420" width="76" height="24" rx="4" fill="#15803d" stroke="#4ade80" stroke-width="1.3"/>
-        <text x="62" y="435" text-anchor="middle" font-family="system-ui, sans-serif" font-size="9" font-weight="900" fill="#ffffff">⏻ PWR ON</text>
-      </g>
+      <g id="btn_power-up" data-primitive="button" data-x="24" data-y="420" data-w="76" data-h="24" data-rx="4" data-fill="#1e293b" data-stroke="#64748b" data-stroke-width="1" data-label="⏻ PWR OFF" data-label-fill="#94a3b8" data-font-size="9"/>
+      <g id="btn_power-over" display="none" data-primitive="button" data-x="24" data-y="420" data-w="76" data-h="24" data-rx="4" data-fill="#334155" data-stroke="#94a3b8" data-stroke-width="1" data-label="⏻ PWR OFF" data-label-fill="#f8fafc" data-font-size="9"/>
+      <g id="btn_power-down" display="none" data-primitive="button" data-x="24" data-y="420" data-w="76" data-h="24" data-rx="4" data-fill="#065f46" data-stroke="#34d399" data-stroke-width="1" data-label="⏻ PWR..." data-label-fill="#ffffff" data-font-size="9"/>
+      <g id="btn_power-active" display="none" data-primitive="button" data-x="24" data-y="420" data-w="76" data-h="24" data-rx="4" data-fill="#15803d" data-stroke="#4ade80" data-stroke-width="1.3" data-label="⏻ PWR ON" data-label-fill="#ffffff" data-font-size="9"/>
       <rect id="btn_power-hit" x="24" y="420" width="76" height="24" rx="4" fill="transparent"/>
     </g>
 
-    <!-- State Button: DC 9V / AC 12V Selector (btn_ac) -->
+    <!-- State Button: DC 9V / AC 12V Selector (btn_ac via button primitive) -->
     <g id="btn_ac" role="button" tabindex="0" aria-label="Toggle DC 9V or AC 12V Supply" style="cursor:pointer">
-      <g id="btn_ac-up">
-        <rect x="106" y="420" width="90" height="24" rx="4" fill="#1e293b" stroke="#f59e0b"/>
-        <text x="151" y="435" text-anchor="middle" font-family="system-ui, sans-serif" font-size="9" font-weight="800" fill="#fcd34d">⚡ DC 9V</text>
-      </g>
-      <g id="btn_ac-over" display="none">
-        <rect x="106" y="420" width="90" height="24" rx="4" fill="#334155" stroke="#fbbf24"/>
-        <text x="151" y="435" text-anchor="middle" font-family="system-ui, sans-serif" font-size="9" font-weight="800" fill="#fef08a">⚡ DC 9V</text>
-      </g>
-      <g id="btn_ac-down" display="none">
-        <rect x="106" y="420" width="90" height="24" rx="4" fill="#0369a1" stroke="#38bdf8"/>
-        <text x="151" y="435" text-anchor="middle" font-family="system-ui, sans-serif" font-size="9" font-weight="800" fill="#ffffff">SWITCHING</text>
-      </g>
-      <g id="btn_ac-active" display="none">
-        <rect x="106" y="420" width="90" height="24" rx="4" fill="#0284c7" stroke="#7dd3fc" stroke-width="1.3"/>
-        <text x="151" y="435" text-anchor="middle" font-family="system-ui, sans-serif" font-size="9" font-weight="900" fill="#ffffff">〜 AC 12V</text>
-      </g>
+      <g id="btn_ac-up" data-primitive="button" data-x="106" data-y="420" data-w="90" data-h="24" data-rx="4" data-fill="#1e293b" data-stroke="#f59e0b" data-stroke-width="1" data-label="⚡ DC 9V" data-label-fill="#fcd34d" data-font-size="9"/>
+      <g id="btn_ac-over" display="none" data-primitive="button" data-x="106" data-y="420" data-w="90" data-h="24" data-rx="4" data-fill="#334155" data-stroke="#fbbf24" data-stroke-width="1" data-label="⚡ DC 9V" data-label-fill="#fef08a" data-font-size="9"/>
+      <g id="btn_ac-down" display="none" data-primitive="button" data-x="106" data-y="420" data-w="90" data-h="24" data-rx="4" data-fill="#0369a1" data-stroke="#38bdf8" data-stroke-width="1" data-label="SWITCHING" data-label-fill="#ffffff" data-font-size="9"/>
+      <g id="btn_ac-active" display="none" data-primitive="button" data-x="106" data-y="420" data-w="90" data-h="24" data-rx="4" data-fill="#0284c7" data-stroke="#7dd3fc" data-stroke-width="1.3" data-label="〜 AC 12V" data-label-fill="#ffffff" data-font-size="9"/>
       <rect id="btn_ac-hit" x="106" y="420" width="90" height="24" rx="4" fill="transparent"/>
     </g>
 
-    <!-- State Button: Speaker Audio ON/OFF (btn_audio) -->
+    <!-- State Button: Speaker Audio ON/OFF (btn_audio via button primitive) -->
     <g id="btn_audio" role="button" tabindex="0" aria-label="Toggle Live Procedural Speaker Audio" style="cursor:pointer">
-      <g id="btn_audio-up">
-        <rect x="202" y="420" width="96" height="24" rx="4" fill="#1e293b" stroke="#64748b"/>
-        <text x="250" y="435" text-anchor="middle" font-family="system-ui, sans-serif" font-size="9" font-weight="800" fill="#cbd5e1">🔇 AUDIO OFF</text>
-      </g>
-      <g id="btn_audio-over" display="none">
-        <rect x="202" y="420" width="96" height="24" rx="4" fill="#334155" stroke="#38bdf8"/>
-        <text x="250" y="435" text-anchor="middle" font-family="system-ui, sans-serif" font-size="9" font-weight="800" fill="#f8fafc">🔊 ENABLE AUDIO</text>
-      </g>
-      <g id="btn_audio-down" display="none">
-        <rect x="202" y="420" width="96" height="24" rx="4" fill="#0f766e" stroke="#2dd4bf"/>
-        <text x="250" y="435" text-anchor="middle" font-family="system-ui, sans-serif" font-size="9" font-weight="800" fill="#ffffff">🔊 AUDIO...</text>
-      </g>
-      <g id="btn_audio-active" display="none">
-        <rect x="202" y="420" width="96" height="24" rx="4" fill="#0d9488" stroke="#5eead4" stroke-width="1.3"/>
-        <text x="250" y="435" text-anchor="middle" font-family="system-ui, sans-serif" font-size="9" font-weight="900" fill="#ffffff">🔊 AUDIO ON</text>
-      </g>
+      <g id="btn_audio-up" data-primitive="button" data-x="202" data-y="420" data-w="96" data-h="24" data-rx="4" data-fill="#1e293b" data-stroke="#64748b" data-stroke-width="1" data-label="🔇 AUDIO OFF" data-label-fill="#cbd5e1" data-font-size="9"/>
+      <g id="btn_audio-over" display="none" data-primitive="button" data-x="202" data-y="420" data-w="96" data-h="24" data-rx="4" data-fill="#334155" data-stroke="#38bdf8" data-stroke-width="1" data-label="🔊 ENABLE AUDIO" data-label-fill="#f8fafc" data-font-size="9"/>
+      <g id="btn_audio-down" display="none" data-primitive="button" data-x="202" data-y="420" data-w="96" data-h="24" data-rx="4" data-fill="#0f766e" data-stroke="#2dd4bf" data-stroke-width="1" data-label="🔊 AUDIO..." data-label-fill="#ffffff" data-font-size="9"/>
+      <g id="btn_audio-active" display="none" data-primitive="button" data-x="202" data-y="420" data-w="96" data-h="24" data-rx="4" data-fill="#0d9488" data-stroke="#5eead4" data-stroke-width="1.3" data-label="🔊 AUDIO ON" data-label-fill="#ffffff" data-font-size="9"/>
       <rect id="btn_audio-hit" x="202" y="420" width="96" height="24" rx="4" fill="transparent"/>
     </g>
 
@@ -602,24 +498,11 @@
     <rect x="304" y="420" width="160" height="24" rx="4" fill="#020617" stroke="#334155"/>
     <text id="cl-compact-telemetry" x="384" y="435" text-anchor="middle" font-family="monospace" font-size="8" font-weight="800" fill="#38bdf8">IC: NE555 • SAFE ✓ • 1.0×</text>
 
-    <!-- Wiring Action Buttons (Handled by electronic-lab skill) -->
-    <g id="cl-btn-hint" role="button" tabindex="0" aria-label="Clip Next Hint Wire" style="cursor:pointer">
-      <rect x="470" y="420" width="102" height="24" rx="4" fill="#1e293b" stroke="#f59e0b" stroke-width="1.2"/>
-      <text x="521" y="435" text-anchor="middle" font-family="system-ui, sans-serif" font-size="9" font-weight="800" fill="#fde047">💡 Clip Next Wire</text>
-    </g>
-    <g id="cl-btn-autowire" role="button" tabindex="0" aria-label="Auto-Wire Full Experiment" style="cursor:pointer">
-      <rect x="578" y="420" width="106" height="24" rx="4" fill="#0369a1" stroke="#38bdf8" stroke-width="1.3"/>
-      <text x="631" y="435" text-anchor="middle" font-family="system-ui, sans-serif" font-size="9" font-weight="900" fill="#ffffff">⚡ Auto-Wire Kit</text>
-    </g>
-    <g id="cl-btn-clear" role="button" tabindex="0" aria-label="Unclip All Jumper Wires" style="cursor:pointer">
-      <rect x="690" y="420" width="84" height="24" rx="4" fill="#1e293b" stroke="#ef4444" stroke-width="1.1"/>
-      <text x="732" y="435" text-anchor="middle" font-family="system-ui, sans-serif" font-size="9" font-weight="800" fill="#fca5a5">↺ Clear Wires</text>
-    </g>
+    <!-- Wiring Action Buttons (#cl-btn-hint, #cl-btn-autowire, #cl-btn-clear) stamped via AST :shapes -->
 
     <!-- Classic 1980s Interactive Wiring Sequence Checklist Strip -->
     <g data-pedagogical="Wiring Sequence Checklist: Just like the 1980s 150-in-1 project manual! Clip jumpers by hand between the numbered brass springs and watch each pair tick green (✓), or click any individual pill to clip or unclip that single wire.">
-      <rect x="24" y="450" width="84" height="22" rx="4" fill="#020617" stroke="#d97706" stroke-width="1.1"/>
-      <text x="66" y="464.5" text-anchor="middle" font-family="monospace" font-size="8.2" font-weight="900" fill="#fbbf24" letter-spacing="0.4">WIRING SEQ</text>
+      <g data-primitive="pill" data-x="24" data-y="450" data-w="84" data-h="22" data-rx="4" data-fill="#020617" data-stroke="#d97706" data-stroke-width="1.1" data-label="WIRING SEQ" data-label-fill="#fbbf24" data-font-size="8.2"/>
       <g id="cl-checklist-root"></g>
     </g>
 

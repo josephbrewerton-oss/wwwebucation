@@ -1014,7 +1014,7 @@
       const projB = this._projOutB || (this._projOutB = { x: 400, y: 240, z: 0, scale: 1, opacity: 1, safeZ: 500 });
       const DEG2RAD = Math.PI / 180;
       const _maths = global.ASTMathsEngine || (typeof window !== 'undefined' ? window.ASTMathsEngine : undefined);
-      const _getLut = (_maths && typeof _maths.getUnitCircleLut === 'function') ? _maths.getUnitCircleLut : null;
+      const _getLut = (accel && _maths && typeof _maths.getUnitCircleLut === 'function') ? _maths.getUnitCircleLut : null;
 
       for (let i = 0; i < this.active3DItems.length; i++) {
         const item = this.active3DItems[i];
@@ -1215,99 +1215,140 @@
             if (item._c2r !== c2r) { item._c2r = c2r; item.cap2.setAttribute('r', c2r); }
           }
         } else if (item.type === '3d-ring') {
-          let r, cx, cy, cz, tiltXDeg, tiltYDeg, tiltZDeg;
-          if (accel && !hasNodeOffsets && item._coordsTimeDependent === false && item._hasCachedWorld && item._worldVarsVer === varsVersion) {
-            r = item.worldRadius;
-            cx = item.worldCenter[0];
-            cy = item.worldCenter[1];
-            cz = item.worldCenter[2];
-            tiltXDeg = item._cachedTiltX;
-            tiltYDeg = item._cachedTiltY;
-            tiltZDeg = item._cachedTiltZ;
-          } else {
-            r = Number(item.evalR(effectiveT, v, Math, comp)) || 100;
-            cx = Number(item.evalCX(effectiveT, v, Math, comp)) || 0;
-            cy = Number(item.evalCY(effectiveT, v, Math, comp)) || 0;
-            cz = Number(item.evalCZ(effectiveT, v, Math, comp)) || 0;
-            if (hasNodeOffsets && this.nodeOffsets.has(item.target)) {
-              const off = this.nodeOffsets.get(item.target);
-              cx += (off[0] || 0); cy += (off[1] || 0); cz += (off[2] || 0);
-            }
-            if (!item.worldCenter) item.worldCenter = [0, 0, 0];
-            item.worldCenter[0] = cx; item.worldCenter[1] = cy; item.worldCenter[2] = cz;
-            item.worldRadius = r;
-            tiltXDeg = Number(item.evalTiltX(effectiveT, v, Math, comp)) || 0;
-            tiltYDeg = Number(item.evalTiltY(effectiveT, v, Math, comp)) || 0;
-            tiltZDeg = Number(item.evalTiltZ(effectiveT, v, Math, comp)) || 0;
-            item._cachedTiltX = tiltXDeg;
-            item._cachedTiltY = tiltYDeg;
-            item._cachedTiltZ = tiltZDeg;
-            if (accel && !hasNodeOffsets && item._coordsTimeDependent === false) {
-              item._worldVarsVer = varsVersion;
-              item._hasCachedWorld = true;
-            }
-          }
-
-          // Hoist ring tilt trig once per ring (instead of recomputing 6x inside every vertex)
-          const hasTiltX = tiltXDeg !== 0;
-          const hasTiltY = tiltYDeg !== 0;
-          const hasTiltZ = tiltZDeg !== 0;
-          const cosRx = hasTiltX ? Math.cos(tiltXDeg * DEG2RAD) : 1;
-          const sinRx = hasTiltX ? Math.sin(tiltXDeg * DEG2RAD) : 0;
-          const cosRy = hasTiltY ? Math.cos(tiltYDeg * DEG2RAD) : 1;
-          const sinRy = hasTiltY ? Math.sin(tiltYDeg * DEG2RAD) : 0;
-          const cosRz = hasTiltZ ? Math.cos(tiltZDeg * DEG2RAD) : 1;
-          const sinRz = hasTiltZ ? Math.sin(tiltZDeg * DEG2RAD) : 0;
-
           const n = Math.max(3, item.segments || 24);
-          const lut = _getLut ? _getLut(n) : null;
-          const lutCos = lut ? lut.cos : null;
-          const lutSin = lut ? lut.sin : null;
-          const stepTheta = lut ? 0 : ((Math.PI * 2) / n);
+          const canUseRingCache = Boolean(
+            accel && !hasNodeOffsets && item._coordsTimeDependent === false &&
+            item._hasCachedWorld && item._worldVarsVer === varsVersion &&
+            item._cachedRingWorldPts && item._cachedRingWorldPts.length === n * 3
+          );
           let pathD = '';
           let totalZ = 0;
           let totalOpacity = 0;
 
-          for (let k = 0; k < n; k++) {
-            let px, py, pz;
-            if (lut) {
-              px = r * lutCos[k];
-              py = 0;
-              pz = r * lutSin[k];
+          if (canUseRingCache) {
+            const pts = item._cachedRingWorldPts;
+            for (let k = 0; k < n; k++) {
+              const o = k * 3;
+              const proj = this._project3DInto(pts[o], pts[o + 1], pts[o + 2], camera, basis, 400, 240, projA);
+              totalZ += Number.isFinite(proj.z) ? proj.z : 0;
+              totalOpacity += Number.isFinite(proj.opacity) ? proj.opacity : 1.0;
+
+              const pxVal = Number.isFinite(proj.x) ? proj.x : 400;
+              const pyVal = Number.isFinite(proj.y) ? proj.y : 240;
+
+              if (k === 0) {
+                pathD = `M ${pxVal.toFixed(1)} ${pyVal.toFixed(1)}`;
+              } else {
+                pathD += ` L ${pxVal.toFixed(1)} ${pyVal.toFixed(1)}`;
+              }
+            }
+          } else {
+            let r, cx, cy, cz, tiltXDeg, tiltYDeg, tiltZDeg;
+            if (accel && !hasNodeOffsets && item._coordsTimeDependent === false && item._hasCachedWorld && item._worldVarsVer === varsVersion) {
+              r = item.worldRadius;
+              cx = item.worldCenter[0];
+              cy = item.worldCenter[1];
+              cz = item.worldCenter[2];
+              tiltXDeg = item._cachedTiltX;
+              tiltYDeg = item._cachedTiltY;
+              tiltZDeg = item._cachedTiltZ;
             } else {
-              const theta = k * stepTheta;
-              px = r * Math.cos(theta);
-              py = 0;
-              pz = r * Math.sin(theta);
+              r = Number(item.evalR(effectiveT, v, Math, comp)) || 100;
+              cx = Number(item.evalCX(effectiveT, v, Math, comp)) || 0;
+              cy = Number(item.evalCY(effectiveT, v, Math, comp)) || 0;
+              cz = Number(item.evalCZ(effectiveT, v, Math, comp)) || 0;
+              if (hasNodeOffsets && this.nodeOffsets.has(item.target)) {
+                const off = this.nodeOffsets.get(item.target);
+                cx += (off[0] || 0); cy += (off[1] || 0); cz += (off[2] || 0);
+              }
+              if (!item.worldCenter) item.worldCenter = [0, 0, 0];
+              item.worldCenter[0] = cx; item.worldCenter[1] = cy; item.worldCenter[2] = cz;
+              item.worldRadius = r;
+              tiltXDeg = Number(item.evalTiltX(effectiveT, v, Math, comp)) || 0;
+              tiltYDeg = Number(item.evalTiltY(effectiveT, v, Math, comp)) || 0;
+              tiltZDeg = Number(item.evalTiltZ(effectiveT, v, Math, comp)) || 0;
+              item._cachedTiltX = tiltXDeg;
+              item._cachedTiltY = tiltYDeg;
+              item._cachedTiltZ = tiltZDeg;
+              if (accel && !hasNodeOffsets && item._coordsTimeDependent === false) {
+                item._worldVarsVer = varsVersion;
+                item._hasCachedWorld = true;
+              }
             }
 
-            if (hasTiltX) {
-              const py1 = py * cosRx - pz * sinRx;
-              const pz1 = py * sinRx + pz * cosRx;
-              py = py1; pz = pz1;
-            }
-            if (hasTiltY) {
-              const px1 = px * cosRy + pz * sinRy;
-              const pz1 = -px * sinRy + pz * cosRy;
-              px = px1; pz = pz1;
-            }
-            if (hasTiltZ) {
-              const px1 = px * cosRz - py * sinRz;
-              const py1 = px * sinRz + py * cosRz;
-              px = px1; py = py1;
+            // Hoist ring tilt trig once per ring (instead of recomputing 6x inside every vertex)
+            const hasTiltX = tiltXDeg !== 0;
+            const hasTiltY = tiltYDeg !== 0;
+            const hasTiltZ = tiltZDeg !== 0;
+            const cosRx = hasTiltX ? Math.cos(tiltXDeg * DEG2RAD) : 1;
+            const sinRx = hasTiltX ? Math.sin(tiltXDeg * DEG2RAD) : 0;
+            const cosRy = hasTiltY ? Math.cos(tiltYDeg * DEG2RAD) : 1;
+            const sinRy = hasTiltY ? Math.sin(tiltYDeg * DEG2RAD) : 0;
+            const cosRz = hasTiltZ ? Math.cos(tiltZDeg * DEG2RAD) : 1;
+            const sinRz = hasTiltZ ? Math.sin(tiltZDeg * DEG2RAD) : 0;
+
+            const lut = _getLut ? _getLut(n) : null;
+            const lutCos = lut ? lut.cos : null;
+            const lutSin = lut ? lut.sin : null;
+            const stepTheta = lut ? 0 : ((Math.PI * 2) / n);
+            let cachePts = null;
+            if (accel && !hasNodeOffsets && item._coordsTimeDependent === false) {
+              cachePts = (item._cachedRingWorldPts && item._cachedRingWorldPts.length === n * 3)
+                ? item._cachedRingWorldPts
+                : (item._cachedRingWorldPts = new Float64Array(n * 3));
             }
 
-            const proj = this._project3DInto(cx + px, cy + py, cz + pz, camera, basis, 400, 240, projA);
-            totalZ += Number.isFinite(proj.z) ? proj.z : 0;
-            totalOpacity += Number.isFinite(proj.opacity) ? proj.opacity : 1.0;
+            for (let k = 0; k < n; k++) {
+              let px, py, pz;
+              if (lut) {
+                px = r * lutCos[k];
+                py = 0;
+                pz = r * lutSin[k];
+              } else {
+                const theta = k * stepTheta;
+                px = r * Math.cos(theta);
+                py = 0;
+                pz = r * Math.sin(theta);
+              }
 
-            const pxVal = Number.isFinite(proj.x) ? proj.x : 400;
-            const pyVal = Number.isFinite(proj.y) ? proj.y : 240;
+              if (hasTiltX) {
+                const py1 = py * cosRx - pz * sinRx;
+                const pz1 = py * sinRx + pz * cosRx;
+                py = py1; pz = pz1;
+              }
+              if (hasTiltY) {
+                const px1 = px * cosRy + pz * sinRy;
+                const pz1 = -px * sinRy + pz * cosRy;
+                px = px1; pz = pz1;
+              }
+              if (hasTiltZ) {
+                const px1 = px * cosRz - py * sinRz;
+                const py1 = px * sinRz + py * cosRz;
+                px = px1; py = py1;
+              }
 
-            if (k === 0) {
-              pathD = `M ${pxVal.toFixed(1)} ${pyVal.toFixed(1)}`;
-            } else {
-              pathD += ` L ${pxVal.toFixed(1)} ${pyVal.toFixed(1)}`;
+              const wx = cx + px;
+              const wy = cy + py;
+              const wz = cz + pz;
+              if (cachePts) {
+                const o = k * 3;
+                cachePts[o] = wx;
+                cachePts[o + 1] = wy;
+                cachePts[o + 2] = wz;
+              }
+
+              const proj = this._project3DInto(wx, wy, wz, camera, basis, 400, 240, projA);
+              totalZ += Number.isFinite(proj.z) ? proj.z : 0;
+              totalOpacity += Number.isFinite(proj.opacity) ? proj.opacity : 1.0;
+
+              const pxVal = Number.isFinite(proj.x) ? proj.x : 400;
+              const pyVal = Number.isFinite(proj.y) ? proj.y : 240;
+
+              if (k === 0) {
+                pathD = `M ${pxVal.toFixed(1)} ${pyVal.toFixed(1)}`;
+              } else {
+                pathD += ` L ${pxVal.toFixed(1)} ${pyVal.toFixed(1)}`;
+              }
             }
           }
           pathD += ' Z';

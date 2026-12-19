@@ -809,6 +809,26 @@ export function verifyCartridge(options: VerifyCartridgeOptions): CartridgeVerif
       svgIdSet.add(m[1]);
     }
 
+    const addPrimitiveSubIds = (baseId: string) => {
+      if (!baseId) return;
+      svgIdSet.add(baseId);
+      for (const suf of ['body', 'header', 'label', 'nucleus', 'ring', 'ring-back', 'rim', 'pivot', 'lines']) {
+        svgIdSet.add(`${baseId}-${suf}`);
+      }
+      for (let oi = 0; oi < 6; oi++) svgIdSet.add(`${baseId}-orbit-${oi}`);
+    };
+    const primPlaceholderRe = /<[^>]*\bdata-primitive\s*=\s*["'][^"']+["'][^>]*>/g;
+    let pm: RegExpExecArray | null;
+    while ((pm = primPlaceholderRe.exec(svgText)) !== null) {
+      const pidMatch = pm[0].match(/\bid\s*=\s*["']([^"']+)["']/);
+      if (pidMatch) addPrimitiveSubIds(pidMatch[1]);
+    }
+    for (const sh of scene.shapes || []) {
+      if (sh && typeof sh.id === 'string' && sh.id.trim()) {
+        addPrimitiveSubIds(sh.id.trim());
+      }
+    }
+
     const dynamicPrefixes = collectDynamicPrefixes(scene);
     const runtimeBuiltins = new Set(['#stage-svg', '#scene-root', '#annotation-ink-root']);
     const seenMissing = new Set<string>();

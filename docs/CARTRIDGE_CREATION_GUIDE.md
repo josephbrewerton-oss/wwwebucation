@@ -169,21 +169,16 @@ Allow direct touch/mouse dragging of elements on smartboards and iPads:
 
 ## 5. Step 3: Verifying & Building
 
-To compile the Oak scene manifest and ensure everything is clean:
+To compile all changed `.ast` / `.svg` cartridges into `.astb` bytecode, refresh manifests, and re-sign SHA-256 checksums:
 ```bash
-node scripts/generate-scenes-manifest.js
+npm run manifest:scenes
+npm run audit:cartridges
 npm run build
 ```
 
-The script will report:
-```
-[AST Manifest] Found 18 cartridges
-[AST Manifest] Compiled static/player/manifest.oak.json
-[AST Manifest] Synced to src/data/player/generatedScenes.ts
-Build succeeded in 0.72s
-```
+In GitHub Actions, `.github/workflows/deploy.yml` runs `npm run manifest:scenes` automatically on every push to `main`, and `.github/workflows/update-cartridge-checksums.yml` can be triggered manually from the Actions tab to recompile and commit updated `.astb` binaries and checksums back to the repository.
 
-Now open the app in your browser, switch to the **AST Vector Player**, and your new simulation is live in the cartridge tray!
+Now open the app in your browser, switch to the **Lumina Player**, and your new simulation is live in the cartridge tray!
 
 ---
 
@@ -206,6 +201,39 @@ To project 3D orbits or lattices:
 ))
 ```
 The engine automatically computes perspective scale, depth-fog opacity, and z-index sorting at 60 FPS.
+
+---
+
+## 6.5. Shared Empty Primitive Shape Catalogue (`ast-primitives.js`)
+
+Instead of hand-coding repetitive cards, buttons, pills, panels, planets, atoms, or lab glassware in every cartridge, Lumina Player provides a **strictly lazy-loaded (`6.37 KB` gzipped, `0 KB` when unused) catalogue of 16 reusable empty SVG primitives**:
+
+- **UI & Containers:** `card` (optional `:header` bar), `pill`, `panel` (with corner bolts), `button`, `speech-bubble`, `shield`
+- **Science & Instruments:** `planet` (optional `:ring` + `:rim`), `atom` (`orbital` or `bohr` `:shells`), `beaker` (`:ticks`), `flask`, `dial` (`:ticks`)
+- **Geometry & Diagrams:** `hexagon`, `polygon` (`:sides`), `star` (`:points`), `arrow`, `grid-frame` (`:cols` / `:rows`)
+
+Primitives can be authored in **two interchangeable ways** (and mixed in the same cartridge):
+
+1. **Directly in `.ast` via `(:shapes ...)` (compiled into `.astb` `OP_SCENE_EXT` `"shapes"`, zero SVG markup required):**
+   ```lisp
+   (:shapes (
+     (:use-shape "card"   :id "info-card" :x 24 :y 24 :w 240 :h 140 :rx 12 :header 34 :fill "#0f172a" :stroke "#38bdf8" :label "ATOM INSPECTOR")
+     (:use-shape "button" :id "btn-reset" :target "#info-card" :x 16 :y 96 :w 100 :h 28 :rx 6 :fill "#1e293b" :stroke "#38bdf8" :label "Reset" :cursor "pointer")
+     (:use-shape "planet" :id "saturn"    :x 420 :y 240 :r 42 :ring true :ring-tilt -18 :fill "none" :stroke "#f59e0b")
+   ))
+   ```
+   `(:for ...)` loops work directly inside `(:shapes ...)` to stamp repeated button strips, boards, or periodic chips in a couple of lines.
+
+2. **Inline in `.svg` via `data-primitive="..."` placeholders:**
+   ```xml
+   <g id="btn-start" data-primitive="button" data-x="40" data-y="410" data-w="110" data-h="28" data-rx="6"
+      data-fill="#1e293b" data-stroke="#38bdf8" data-label="Start Lab" data-label-fill="#ffffff" style="cursor:pointer"/>
+   ```
+
+### Standard Sub-Part IDs & Extensibility
+- When a primitive has `:id "my-btn"` (or `id="my-btn"`), hydrated child elements automatically receive deterministic IDs for reactive `:bindings`: `#my-btn-body`, `#my-btn-header`, `#my-btn-label`, `#my-btn-nucleus`, `#my-btn-ring`, `#my-btn-ring-back`, `#my-btn-rim`, `#my-btn-pivot`, `#my-btn-lines`, and `#my-btn-orbit-0..5`.
+- Custom primitives can be added at runtime via `ASTShapePrimitives.register(kind, { category, origin, defaults, build })`.
+- **When to use:** Ideal as the default for **new cartridges, repeated multi-element UI/diagrams, and Gemini Nano AI generation** (cuts 15–34% of SVG lines and eliminates broken markup, verified on `atom`, `solar-system`, and `electronic-project-lab`). For existing handcrafted SVGs, gzip already compresses repeated `<rect>` tags tightly, so bulk-migrating legacy artwork purely for wire bytes is unnecessary.
 
 ---
 

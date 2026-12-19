@@ -259,6 +259,13 @@ Loaded strictly on demand via `ASTLazyLoader.ensureArcade()` (`0 KB` added to in
 * **`:clip-timeline` (Independent Symbol Timelines & Path Morphing)**: Decoupled Flash-style nested frame cycles (`:fps`, `:loop`, `:autoplay`, `:frame-var`, `:playing-var`) supporting `"visibility"` (`display="none"` switching), `"href"` (`<use>` symbol swapping), and `"morph"` (`astMorphPath` smooth vector morphing).
 * **Zero-JS Gesture Actions (`site-gestures-actions.js`)**: Trigger directly from `:key`, `:clickable`, or `:holdable` via `:action "spawn"`, `"despawn"`, `"grid-set"`, `"grid-toggle"`, `"grid-step"`, `"grid-clear"`, `"clip-play"`, `"clip-stop"`, and `"clip-goto"`.
 
+### 3.13. Shared Empty Primitive Vector Shape Catalogue (`ast-primitives.js`)
+A lightweight (~4.6 KB gzipped) player-runtime vector shape registry (`ASTShapePrimitives`) providing **16 built-in empty/unfilled primitive templates** (`card`, `panel`, `pill`, `badge`, `button`, `planet`, `ringed-planet`, `atom`, `molecule`, `dial`, `bar-gauge`, `callout`, `flask`, `cell`, `star`, `arrow`) so cartridges can stamp reusable UI containers, scientific diagrams, and interactive controls without duplicating SVG boilerplate:
+* **AST `(:shapes ...)` Stamping**: Cartridges declare `(:shapes (:use-shape :id "..." :kind "button" :parent "#layer" :x ... :y ... :w ... :h ... :rx ... :fill ... :stroke ... :label ... :class ... :data-action ... :role "button" :tabindex 0 :aria-label ...))` — fully compatible with compile-time `(:for ...)` / `(:repeat ...)` macro expansion and compiled losslessly into `.astb` bytecode inside `OP_SCENE_EXT (0xA0)` under the `"shapes"` section key.
+* **SVG Placeholder Hydration**: Empty `<g id="..." data-primitive="card" data-w="220" data-h="140" .../>` placeholders inside `.svg` stages are hydrated once on cartridge mount (`hydrateSvgPrimitives`) before `:bindings` and `:gestures` attach. Existing authored child elements inside a placeholder `<g>` are preserved on top of the generated primitive shell.
+* **Deterministic Sub-Part IDs**: Every stamped primitive emits predictable child IDs (`#<id>-body`, `#<id>-header`, `#<id>-label`, `#<id>-title`, `#<id>-fill`, `#<id>-needle`, `#<id>-nucleus`, `#<id>-orbit-1..N`, `#<id>-ring`, `#<id>-gloss`, etc.) that `:bindings` and `:gestures` can immediately target.
+* **Runtime Extensibility & Authoring Guidance**: Custom domain primitives can be registered via `ASTShapePrimitives.register(name, factory)` and inspected via `ASTShapePrimitives.list()`. Best suited for new cartridges, AI/Nano-generated scenes, and repetitive UI/button/card/diagram scaffolds (dramatically reducing raw `.svg` lines and authoring complexity while remaining wire-size neutral on already-gzipped legacy bespoke diagrams).
+
 ---
 
 ## 4. Canonical Scene File Example
@@ -439,7 +446,7 @@ Section 2: Instruction Stream (Opcodes)
   OP_GESTURE    (0x50): [target_str: u16] [axis_u8 (1:x, 2:y, 3:xy)] [min_f32] [max_f32]
   OP_VAR        (0x60): [name_str: u16] [type_u8] [val: f32] [min: f32] [max: f32] [step: f32] [label_str: u16]
   OP_CAMERA     (0x80): [dist_f32] [pitch_f32] [yaw_f32] [fov_f32]
-  OP_SCENE_EXT  (0xA0): [section_key_str: u16] [json_payload_str: u16] (includes entityPools, collisions, grids, clipTimelines)
+  OP_SCENE_EXT  (0xA0): [section_key_str: u16] [json_payload_str: u16] (includes entityPools, collisions, grids, clipTimelines, shapes, checkpointMeta, assessment)
   OP_EOF        (0xFF)
 ```
 
@@ -484,3 +491,8 @@ WebMCP-capable browser agents can inspect and control the player directly via st
 - **Large-SWF Lazy Vector Decoding & Compression**: `static/player/ast-swf-shape-decoder.js` (lazy-loaded on demand and precached in `static/sw.js`) decodes deferred `DefineShape1–4` records (`prog.rsh`) only when symbols first mount, cutting large SWF transpile times ~3× and gzipped `(:swf-vm "gz:<base64>")` cartridge payloads ~6× while preserving Tag 77 XMP/RDF titles and authors.
 - **Generic `circuit-wire` Drag Mode & Retained Lab Physics (`static/player/ast-arcade-runtime.js`)**: Any cartridge using the `electronic-lab` skill gains press-and-drag rubber-band jumper leads with magnetic terminal snapping alongside tap-to-tap wiring, pure-SVG wire/IC depth shadows, zero-allocation live AC/DC/short-circuit current-flow pulses, 2nd-order damped analogue S-meter inertia, and smooth ZIF DIP IC seating.
 - **Retained Zero-`innerHTML` BSL Vector Rig (`src/components/bsl/bslRetainedSvgRig.ts` + `bslAvatarMorph.ts`)**: Renders the procedural 3D BSL/Makaton interpreter using 163 persistent W3C SVG nodes with 0 per-frame DOM allocations, layer-level dirty skipping, continuous 3D handshape/palm and NMF eyebrow/mouth morphing, pure-SVG hand depth shadows, and dynamic front/back hand Z-ordering.
+
+### 10.6. Shared Empty Primitives, Static 3D Ring Caching & CI Recompilation (v2.6.3)
+- **Shared Empty Primitive Catalogue (`static/player/ast-primitives.js`, `6.37 KB` gz lazy-loaded)**: Enables both AST `(:shapes (:use-shape ...))` (compiled into `.astb` via `OP_SCENE_EXT` `"shapes"`) and SVG `data-primitive="..."` placeholders with deterministic `-body` / `-label` / `-header` sub-part IDs validated end-to-end by `astbTextCompiler.ts` and `cartridgeVerifier.ts` (piloted on `atom`, `solar-system`, and `electronic-project-lab`).
+- **Static 3D Ring Vertex Caching (`static/player/ast-3d.js`)**: When `ASTMathsEngine` is active, time-independent `:3d-ring` items cache pre-tilted 3D world-space vertices in a reusable `Float64Array` keyed by `varsVersion`, eliminating redundant per-frame trig rotations on spinning 3D scenes (`solar-system` ~1.29× faster with bit-exact SVG path parity).
+- **Automated CI Cartridge Recompilation (`.github/workflows/deploy.yml` & `update-cartridge-checksums.yml`)**: Every push to `main` automatically runs `npm run manifest:scenes` to recompile modified `.ast`/`.svg` cartridges into `.astb` bytecode, refresh manifests & `sw.js`, and re-sign SHA-256 checksums; a manual workflow dispatch is also available to commit regenerated artifacts back to any branch.

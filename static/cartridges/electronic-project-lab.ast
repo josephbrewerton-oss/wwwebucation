@@ -32,6 +32,22 @@
     (:var :name "volume"     :val 0.7 :min 0   :max 1    :step 0.1 :label "Speaker Volume")
   ))
 
+  ;; Shared Empty Primitives stamped directly from .ast/.astb (zero SVG boilerplate for 12 interactive buttons)
+  (:shapes (
+    (:use-shape "button" :id "cl-btn-prev-proj"   :target "#cl-header-bar"          :x 185 :y 15  :w 24  :h 24 :rx 4 :fill "#1e293b" :stroke "#475569" :stroke-width 1   :label "◀"               :label-fill "#e2e8f0" :font-size 12   :cursor "pointer")
+    (:use-shape "button" :id "cl-btn-next-proj"   :target "#cl-header-bar"          :x 457 :y 15  :w 24  :h 24 :rx 4 :fill "#1e293b" :stroke "#475569" :stroke-width 1   :label "▶"               :label-fill "#e2e8f0" :font-size 12   :cursor "pointer")
+    (:use-shape "button" :id "cl-btn-zoom-full"   :target "#cl-header-bar"          :x 491 :y 15  :w 36  :h 24 :rx 4 :fill "#0284c7" :stroke "#38bdf8" :stroke-width 1   :label "Full"            :label-fill "#ffffff" :font-size 8.5  :cursor "pointer")
+    (:use-shape "pill"   :id "cl-btn-zoom-in"     :target "#cl-header-bar"          :x 739 :y 15  :w 18  :h 24 :rx 4 :fill "#1e293b" :stroke "#64748b" :stroke-width 1   :label "+"               :label-fill "#38bdf8" :font-size 11.5 :cursor "pointer")
+    (:use-shape "pill"   :id "cl-btn-zoom-out"    :target "#cl-header-bar"          :x 758 :y 15  :w 18  :h 24 :rx 4 :fill "#1e293b" :stroke "#64748b" :stroke-width 1   :label "−"               :label-fill "#94a3b8" :font-size 11.5 :cursor "pointer")
+    (:use-shape "button" :id "btn-tune_axis-neg"  :target "#bay-rf-power"           :x 150 :y 228 :w 40  :h 24 :rx 4 :fill "#1e293b" :stroke "#38bdf8" :stroke-width 1   :label "◀ −"             :label-fill "#7dd3fc" :font-size 11   :cursor "pointer")
+    (:use-shape "button" :id "btn-tune_axis-pos"  :target "#bay-rf-power"           :x 198 :y 228 :w 42  :h 24 :rx 4 :fill "#1e293b" :stroke "#38bdf8" :stroke-width 1   :label "+ ▶"             :label-fill "#7dd3fc" :font-size 11   :cursor "pointer")
+    (:use-shape "button" :id "btn-light_axis-neg" :target "#bay-active-components"  :x 280 :y 162 :w 28  :h 22 :rx 4 :fill "#1e293b" :stroke "#64748b" :stroke-width 1   :label "☾"               :label-fill "#cbd5e1" :font-size 11   :cursor "pointer")
+    (:use-shape "button" :id "btn-light_axis-pos" :target "#bay-active-components"  :x 370 :y 162 :w 28  :h 22 :rx 4 :fill "#1e293b" :stroke "#facc15" :stroke-width 1   :label "☀"               :label-fill "#fde047" :font-size 11   :cursor "pointer")
+    (:use-shape "button" :id "cl-btn-hint"        :target "#cl-bottom-strip"        :x 470 :y 420 :w 102 :h 24 :rx 4 :fill "#1e293b" :stroke "#f59e0b" :stroke-width 1.2 :label "💡 Clip Next Wire" :label-fill "#fde047" :font-size 9    :cursor "pointer")
+    (:use-shape "button" :id "cl-btn-autowire"    :target "#cl-bottom-strip"        :x 578 :y 420 :w 106 :h 24 :rx 4 :fill "#0369a1" :stroke "#38bdf8" :stroke-width 1.3 :label "⚡ Auto-Wire Kit"  :label-fill "#ffffff" :font-size 9    :cursor "pointer")
+    (:use-shape "button" :id "cl-btn-clear"       :target "#cl-bottom-strip"        :x 690 :y 420 :w 84  :h 24 :rx 4 :fill "#1e293b" :stroke "#ef4444" :stroke-width 1.1 :label "↺ Clear Wires"   :label-fill "#fca5a5" :font-size 9    :cursor "pointer")
+  ))
+
   (:computed (
     (:name "isShort"            :expr "(> (or clShort 0) 0)")
     (:name "isReady"            :expr "(and (not isShort) (> (or clCircuitReady 0) 0))")
@@ -318,21 +334,16 @@
     (:target "#cl-wire-badge"  :attr "textContent" :expr "(cond (isShort \"⚠ SHORT CIRCUIT — UNCLIP POWER WIRE!\") ((= clProjectMode \"freeform\") (str \"FREEFORM: \" (or clWireCount 0) \" WIRES\" (if isReady \" • LIVE ⚡\" \" • SANDBOX\"))) (else (str \"WIRES: \" (or clMatchedWires 0) \" / \" (or clRequiredWires (or clMatchedWires 0)) (if isReady \" • LIVE ✓\" \" • WIRING...\"))))")
     (:target "#cl-wire-badge"  :attr "fill"        :expr "(cond (isShort \"#f87171\") (isReady \"#4ade80\") (else \"#38bdf8\"))")
 
-    ;; Zoom-to-View Tab Active Highlights
-    (:target "#cl-tab-full-bg"     :attr "fill" :expr "(if (= (or clViewId \"full\") \"full\") \"#0284c7\" \"#1e293b\")")
-    (:target "#cl-tab-rf-bg"       :attr "fill" :expr "(if (= clViewId \"rf\") \"#0284c7\" \"#1e293b\")")
-    (:target "#cl-tab-active-bg"   :attr "fill" :expr "(if (= clViewId \"active\") \"#0284c7\" \"#1e293b\")")
-    (:target "#cl-tab-meter-bg"    :attr "fill" :expr "(if (= clViewId \"meter\") \"#0284c7\" \"#1e293b\")")
-    (:target "#cl-tab-ic-bg"       :attr "fill" :expr "(if (= clViewId \"ic\") \"#b45309\" \"#1e293b\")")
-    (:target "#cl-tab-controls-bg" :attr "fill" :expr "(if (= clViewId \"controls\") \"#0284c7\" \"#1e293b\")")
+    ;; Zoom-to-View Tab Active Highlights (targeting primitive -body rects)
+    (:target "#cl-btn-zoom-full-body" :attr "fill" :expr "(if (= (or clViewId \"full\") \"full\") \"#0284c7\" \"#1e293b\")")
+    (:for v ("rf" "active" "meter" "controls")
+      (:target "#cl-tab-{{v}}-body"   :attr "fill" :expr "(if (= clViewId \"{{v}}\") \"#0284c7\" \"#1e293b\")"))
+    (:target "#cl-tab-ic-body"        :attr "fill" :expr "(if (= clViewId \"ic\") \"#b45309\" \"#1e293b\")")
 
-    ;; Click-to-Swap IC Drawer Active Card Highlights
-    (:target "#cl-ic-card-ne555"  :attr "fill" :expr "(if (= (or clIcId \"ne555\") \"ne555\") \"#0284c7\" \"#1e293b\")")
-    (:target "#cl-ic-card-74hc00" :attr "fill" :expr "(if (= clIcId \"74hc00\") \"#0284c7\" \"#1e293b\")")
-    (:target "#cl-ic-card-74hc86" :attr "fill" :expr "(if (= clIcId \"74hc86\") \"#0284c7\" \"#1e293b\")")
-    (:target "#cl-ic-card-cd4017" :attr "fill" :expr "(if (= clIcId \"cd4017\") \"#0284c7\" \"#1e293b\")")
-    (:target "#cl-ic-card-lm741"  :attr "fill" :expr "(if (= clIcId \"lm741\") \"#0284c7\" \"#1e293b\")")
-    (:target "#cl-ic-card-lm386"  :attr "fill" :expr "(if (= clIcId \"lm386\") \"#0284c7\" \"#1e293b\")")
+    ;; Click-to-Swap IC Drawer Active Card Highlights (targeting primitive -body rects)
+    (:target "#cl-ic-card-ne555-body" :attr "fill" :expr "(if (= (or clIcId \"ne555\") \"ne555\") \"#0284c7\" \"#1e293b\")")
+    (:for ic ("74hc00" "74hc86" "cd4017" "lm741" "lm386")
+      (:target "#cl-ic-card-{{ic}}-body" :attr "fill" :expr "(if (= clIcId \"{{ic}}\") \"#0284c7\" \"#1e293b\")"))
 
     ;; Rotary Tuning Dial Pointer & kHz Readout
     (:target "#tuning-dial-pointer" :attr "transform"   :expr "(str \"rotate(\" (fixed dialDeg 1) \")\")")
