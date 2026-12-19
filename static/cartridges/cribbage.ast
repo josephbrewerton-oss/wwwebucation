@@ -1,0 +1,1163 @@
+;; Pure-SVG Cribbage — Powered by Shared Empty Primitives (playing-card, card, pill, button)
+;; & Lumina's Lazy Sandboxed Mini-JS VM (:script). Zero eval, zero DOM access, 100% offline.
+
+(:scene
+  :id "cribbage"
+  :title "Cribbage — Mental Arithmetic, Combinatorics & Pegging"
+  :stage "MATHEMATICS & STRATEGY"
+  :type "Sim"
+  :duration 60.0
+
+  (:controls
+    (:arrow-step :off)
+    (:num-jump :off)
+    (:space-play :off)
+    (:param-hud :off))
+
+  ;; ── Declarative Shared Primitives (22 playing-card shells + HUD pills/buttons/cards) ──
+  (:shapes (
+    ;; Top HUD Score Pills & Buttons
+    (:use-shape "pill"   :id "pill-p-score"  :target "#score-pills-layer" :x 210 :y 13 :w 116 :h 24 :rx 12 :fill "#062218" :stroke "#facc15" :stroke-width 1.4)
+    (:use-shape "pill"   :id "pill-ai-score" :target "#score-pills-layer" :x 336 :y 13 :w 116 :h 24 :rx 12 :fill "#062218" :stroke "#f87171" :stroke-width 1.4)
+    (:use-shape "pill"   :id "pill-dealer"   :target "#score-pills-layer" :x 462 :y 13 :w 104 :h 24 :rx 12 :fill "#0f172a" :stroke "#38bdf8" :stroke-width 1.2)
+    (:use-shape "button" :id "btn-hint"      :target "#hud-layer"         :x 584 :y 13 :w 88  :h 24 :rx 6  :fill "#1e293b" :stroke "#f59e0b" :stroke-width 1.3 :label "💡 Hint"     :label-fill "#fde68a" :font-size 10.5 :cursor "pointer" :role "button" :tabindex 0 :aria-label "Show Cribbage hint")
+    (:use-shape "button" :id "btn-new"       :target "#hud-layer"         :x 680 :y 13 :w 98  :h 24 :rx 6  :fill "#1e293b" :stroke "#94a3b8" :stroke-width 1.2 :label "↺ New Match" :label-fill "#e2e8f0" :font-size 10.5 :cursor "pointer" :role "button" :tabindex 0 :aria-label "Start new Cribbage match")
+
+    ;; Center Arena Shell & Show Breakdown Card
+    (:use-shape "card"   :id "arena-panel"   :target "#center-panel-layer" :x 198 :y 124 :w 388 :h 184 :rx 12 :header 28 :fill "#07281c" :fill-opacity 0.72 :stroke "#10b981" :stroke-opacity 0.5 :stroke-width 1.5 :header-fill "#064e3b")
+    (:use-shape "card"   :id "show-card"     :target "#show-card-layer"    :x 210 :y 152 :w 364 :h 142 :rx 10 :fill "#0f172a" :fill-opacity 0.94 :stroke "#facc15" :stroke-width 1.6)
+
+    ;; Starter Cut Card & Crib Stack (Left Column)
+    (:use-shape "playing-card" :id "starter-card" :target "#starter-layer" :x 26  :y 126 :w 64 :h 92 :rx 7 :fill "#fffef8" :stroke "#fbbf24" :stroke-width 1.8 :back-fill "#1e3a8a" :back-stroke "#93c5fd" :face-down true)
+    (:use-shape "playing-card" :id "crib-pile"    :target "#starter-layer" :x 112 :y 132 :w 60 :h 86 :rx 7 :fill "#fffef8" :stroke "#94a3b8" :stroke-width 1.6 :back-fill "#7f1d1d" :back-stroke "#fca5a5" :face-down true)
+
+    ;; Primary Action Button (Right Column)
+    (:use-shape "button" :id "btn-action" :target "#action-btn-layer" :x 600 :y 246 :w 176 :h 42 :rx 9 :fill "#059669" :stroke "#6ee7b7" :stroke-width 2 :label "SEND 2 TO CRIB" :label-fill "#ffffff" :font-size 12 :cursor "pointer" :role "button" :tabindex 0 :aria-label "Primary Cribbage action")
+
+    ;; Victory Modal Card & Rematch Button
+    (:use-shape "card"   :id "win-card"    :target "#win-card-layer" :x 210 :y 140 :w 380 :h 200 :rx 14 :fill "#0f172a" :stroke "#facc15" :stroke-width 2.4)
+    (:use-shape "button" :id "btn-rematch" :target "#win-btn-layer"  :x 312 :y 278 :w 176 :h 40 :rx 9  :fill "#059669" :stroke "#6ee7b7" :stroke-width 2 :label "PLAY NEW MATCH" :label-fill "#ffffff" :font-size 12.5 :cursor "pointer" :role "button" :tabindex 0 :aria-label "Play new Cribbage match")
+
+    ;; 8 Pegging / Show Play Cards (stamped in 1 loop!)
+    (:for i (0 7)
+      (:use-shape "playing-card" :id "play-{{i}}" :target "#play-cards-layer"
+        :x 312 :y 162 :w 56 :h 80 :rx 6 :fill "#fffef8" :stroke "#cbd5e1" :stroke-width 1.6
+        :back-fill "#1e3a8a" :back-stroke "#93c5fd"))
+
+    ;; 6 Compact Opponent (AI) Hand Cards (stamped in 1 loop!)
+    (:for i (0 5)
+      (:use-shape "playing-card" :id "ai-{{i}}" :target "#ai-cards-layer"
+        :x 602 :y 148 :w 44 :h 64 :rx 5 :fill "#fffef8" :stroke "#94a3b8" :stroke-width 1.4
+        :back-fill "#7f1d1d" :back-stroke "#fca5a5" :face-down true))
+
+    ;; 6 Interactive Player Hand Cards (stamped in 1 loop!)
+    (:for i (0 5)
+      (:use-shape "playing-card" :id "pcard-{{i}}" :target "#player-cards-layer"
+        :x 130 :y 336 :w 70 :h 98 :rx 7 :fill "#fffef8" :stroke "#cbd5e1" :stroke-width 1.8
+        :back-fill "#1e3a8a" :back-stroke "#93c5fd"
+        :class "crib-pcard" :data-slot "{{i}}" :cursor "pointer" :role "button" :tabindex 0 :aria-label "Player card slot {{i+1}}"))
+  ))
+
+  ;; ── Reactive State Variables ──
+  (:vars
+    (:var :name "p_score" :val 0 :min 0 :max 121)
+    (:var :name "a_score" :val 0 :min 0 :max 121)
+    (:var :name "p_peg_fx" :val 46 :min 0 :max 760)
+    (:var :name "p_peg_fy" :val 15 :min 0 :max 66)
+    (:var :name "p_peg_bx" :val 42 :min 0 :max 760)
+    (:var :name "p_peg_by" :val 15 :min 0 :max 66)
+    (:var :name "a_peg_fx" :val 46 :min 0 :max 760)
+    (:var :name "a_peg_fy" :val 25 :min 0 :max 66)
+    (:var :name "a_peg_bx" :val 42 :min 0 :max 760)
+    (:var :name "a_peg_by" :val 25 :min 0 :max 66)
+
+    (:var :name "dealer_txt" :val "YOUR CRIB")
+    (:var :name "crib_label" :val "YOUR CRIB (0/4)")
+    (:var :name "phase_banner" :val "DISCARD 2 CARDS TO THE CRIB")
+    (:var :name "player_hand_label" :val "YOUR HAND — SELECT 2 CARDS FOR THE CRIB")
+    (:var :name "ai_hand_label" :val "OPPONENT HAND (6)")
+    (:var :name "status_msg" :val "Welcome to Cribbage! Select 2 cards to send to the crib.")
+    (:var :name "run_count" :val 0 :min 0 :max 31)
+    (:var :name "show_peg_badge" :val 0 :min 0 :max 1)
+    (:var :name "show_breakdown" :val 0 :min 0 :max 1)
+    (:var :name "show_title" :val "")
+    (:var :name "show_l0" :val "")
+    (:var :name "show_l1" :val "")
+    (:var :name "show_l2" :val "")
+    (:var :name "show_l3" :val "")
+    (:var :name "show_l4" :val "")
+
+    (:var :name "action_label" :val "SEND 2 TO CRIB")
+    (:var :name "action_enabled" :val 0 :min 0 :max 1)
+    (:var :name "action_fill" :val "#059669")
+
+    (:var :name "starter_down" :val 1 :min 0 :max 1)
+    (:var :name "starter_rank" :val "")
+    (:var :name "starter_suit" :val "")
+    (:var :name "starter_col" :val "#0f172a")
+    (:var :name "crib_vis" :val 0 :min 0 :max 1)
+
+    (:var :name "winner" :val 0 :min -1 :max 1)
+    (:var :name "win_headline" :val "")
+    (:var :name "win_score_line" :val "")
+    (:var :name "win_subtext" :val "")
+
+    ;; 6 Player hand card visual slots
+    (:for i (0 5)
+      (:var :name "pc{{i}}_vis" :val 1 :min 0 :max 1)
+      (:var :name "pc{{i}}_x" :val 130 :min 0 :max 800)
+      (:var :name "pc{{i}}_y" :val 336 :min 260 :max 440)
+      (:var :name "pc{{i}}_rk" :val "")
+      (:var :name "pc{{i}}_st" :val "")
+      (:var :name "pc{{i}}_col" :val "#0f172a")
+      (:var :name "pc{{i}}_brd" :val "#cbd5e1")
+      (:var :name "pc{{i}}_bw" :val 1.8 :min 1 :max 4)
+      (:var :name "pc{{i}}_op" :val 1.0 :min 0.2 :max 1.0))
+
+    ;; 6 AI hand card visual slots
+    (:for i (0 5)
+      (:var :name "ac{{i}}_vis" :val 1 :min 0 :max 1)
+      (:var :name "ac{{i}}_x" :val 602 :min 560 :max 760)
+      (:var :name "ac{{i}}_dn" :val 1 :min 0 :max 1)
+      (:var :name "ac{{i}}_rk" :val "")
+      (:var :name "ac{{i}}_st" :val "")
+      (:var :name "ac{{i}}_col" :val "#0f172a"))
+
+    ;; 8 Pegging/Show play card slots
+    (:for i (0 7)
+      (:var :name "pl{{i}}_vis" :val 0 :min 0 :max 1)
+      (:var :name "pl{{i}}_x" :val 312 :min 200 :max 560)
+      (:var :name "pl{{i}}_y" :val 162 :min 140 :max 260)
+      (:var :name "pl{{i}}_rk" :val "")
+      (:var :name "pl{{i}}_st" :val "")
+      (:var :name "pl{{i}}_col" :val "#0f172a")
+      (:var :name "pl{{i}}_brd" :val "#cbd5e1")
+      (:var :name "pl{{i}}_op" :val 1.0 :min 0.2 :max 1.0)))
+
+  ;; ── Reactive Bindings ──
+  (:bindings
+    (:target "#p-score-txt" :attr "textContent" :expr "(str 'YOU ' p_score ' / 121')")
+    (:target "#ai-score-txt" :attr "textContent" :expr "(str 'AI ' a_score ' / 121')")
+    (:target "#dealer-txt" :text "dealer_txt")
+    (:target "#crib-label" :text "crib_label")
+    (:target "#phase-banner" :text "phase_banner")
+    (:target "#player-hand-label" :text "player_hand_label")
+    (:target "#ai-hand-label" :text "ai_hand_label")
+    (:target "#status-msg" :text "status_msg")
+    (:target "#run-count-txt" :attr "textContent" :expr "(str run_count)")
+
+    ;; Peg Board Coordinates
+    (:target "#peg-p-front" (:attr "cx" "p_peg_fx") (:attr "cy" "p_peg_fy"))
+    (:target "#peg-p-back"  (:attr "cx" "p_peg_bx") (:attr "cy" "p_peg_by"))
+    (:target "#peg-a-front" (:attr "cx" "a_peg_fx") (:attr "cy" "a_peg_fy"))
+    (:target "#peg-a-back"  (:attr "cx" "a_peg_bx") (:attr "cy" "a_peg_by"))
+
+    ;; Pegging Badge & Show Breakdown Overlay
+    (:target "#peg-count-badge" :attr "display" :expr "(if (= show_peg_badge 1) 'inline' 'none')")
+    (:target "#show-breakdown" :attr "display" :expr "(if (= show_breakdown 1) 'inline' 'none')")
+    (:target "#show-title" :text "show_title")
+    (:target "#show-line-0" :text "show_l0")
+    (:target "#show-line-1" :text "show_l1")
+    (:target "#show-line-2" :text "show_l2")
+    (:target "#show-line-3" :text "show_l3")
+    (:target "#show-line-4" :text "show_l4")
+
+    ;; Primary Action Button
+    (:target "#btn-action-label" :text "action_label")
+    (:target "#btn-action-body" :attr "fill" :expr "action_fill")
+    (:target "#btn-action" :attr "opacity" :expr "(if (= action_enabled 1) 1 0.42)")
+
+    ;; Starter Card & Crib Pile
+    (:target "#starter-card-face" :attr "display" :expr "(if (= starter_down 1) 'none' 'inline')")
+    (:target "#starter-card-back" :attr "display" :expr "(if (= starter_down 1) 'inline' 'none')")
+    (:target "#starter-card-rank-tl" (:text "starter_rank") (:attr "fill" "starter_col"))
+    (:target "#starter-card-rank-br" (:text "starter_rank") (:attr "fill" "starter_col"))
+    (:target "#starter-card-suit-tl" (:text "starter_suit") (:attr "fill" "starter_col"))
+    (:target "#starter-card-suit-br" (:text "starter_suit") (:attr "fill" "starter_col"))
+    (:target "#starter-card-pip"     (:text "starter_suit") (:attr "fill" "starter_col"))
+    (:target "#crib-pile" :attr "opacity" :expr "(if (= crib_vis 1) 1 0.25)")
+
+    ;; Victory Modal
+    (:target "#win-overlay" :attr "display" :expr "(if (= winner 0) 'none' 'inline')")
+    (:target "#win-headline" :text "win_headline")
+    (:target "#win-score-line" :text "win_score_line")
+    (:target "#win-subtext" :text "win_subtext")
+
+    ;; 6 Player Hand Cards
+    (:for i (0 5)
+      (:target "#pcard-{{i}}"
+        (:attr "display" "(if (= pc{{i}}_vis 1) 'inline' 'none')")
+        (:attr "transform" "(str 'translate(' pc{{i}}_x ',' pc{{i}}_y ')')")
+        (:attr "opacity" "pc{{i}}_op"))
+      (:target "#pcard-{{i}}-body"
+        (:attr "stroke" "pc{{i}}_brd")
+        (:attr "stroke-width" "pc{{i}}_bw"))
+      (:target "#pcard-{{i}}-rank-tl" (:text "pc{{i}}_rk") (:attr "fill" "pc{{i}}_col"))
+      (:target "#pcard-{{i}}-rank-br" (:text "pc{{i}}_rk") (:attr "fill" "pc{{i}}_col"))
+      (:target "#pcard-{{i}}-suit-tl" (:text "pc{{i}}_st") (:attr "fill" "pc{{i}}_col"))
+      (:target "#pcard-{{i}}-suit-br" (:text "pc{{i}}_st") (:attr "fill" "pc{{i}}_col"))
+      (:target "#pcard-{{i}}-pip"     (:text "pc{{i}}_st") (:attr "fill" "pc{{i}}_col")))
+
+    ;; 6 AI Hand Cards
+    (:for i (0 5)
+      (:target "#ai-{{i}}"
+        (:attr "display" "(if (= ac{{i}}_vis 1) 'inline' 'none')")
+        (:attr "transform" "(str 'translate(' ac{{i}}_x ',148)')"))
+      (:target "#ai-{{i}}-face" :attr "display" :expr "(if (= ac{{i}}_dn 1) 'none' 'inline')")
+      (:target "#ai-{{i}}-back" :attr "display" :expr "(if (= ac{{i}}_dn 1) 'inline' 'none')")
+      (:target "#ai-{{i}}-rank-tl" (:text "ac{{i}}_rk") (:attr "fill" "ac{{i}}_col"))
+      (:target "#ai-{{i}}-rank-br" (:text "ac{{i}}_rk") (:attr "fill" "ac{{i}}_col"))
+      (:target "#ai-{{i}}-suit-tl" (:text "ac{{i}}_st") (:attr "fill" "ac{{i}}_col"))
+      (:target "#ai-{{i}}-suit-br" (:text "ac{{i}}_st") (:attr "fill" "ac{{i}}_col"))
+      (:target "#ai-{{i}}-pip"     (:text "ac{{i}}_st") (:attr "fill" "ac{{i}}_col")))
+
+    ;; 8 Pegging / Show Cards
+    (:for i (0 7)
+      (:target "#play-{{i}}"
+        (:attr "display" "(if (= pl{{i}}_vis 1) 'inline' 'none')")
+        (:attr "transform" "(str 'translate(' pl{{i}}_x ',' pl{{i}}_y ')')")
+        (:attr "opacity" "pl{{i}}_op"))
+      (:target "#play-{{i}}-body" :attr "stroke" :expr "pl{{i}}_brd")
+      (:target "#play-{{i}}-rank-tl" (:text "pl{{i}}_rk") (:attr "fill" "pl{{i}}_col"))
+      (:target "#play-{{i}}-rank-br" (:text "pl{{i}}_rk") (:attr "fill" "pl{{i}}_col"))
+      (:target "#play-{{i}}-suit-tl" (:text "pl{{i}}_st") (:attr "fill" "pl{{i}}_col"))
+      (:target "#play-{{i}}-suit-br" (:text "pl{{i}}_st") (:attr "fill" "pl{{i}}_col"))
+      (:target "#play-{{i}}-pip"     (:text "pl{{i}}_st") (:attr "fill" "pl{{i}}_col"))))
+
+  ;; ── Declarative Gestures ──
+  (:gestures
+    (:clickable :target ".crib-pcard" :action "call" :fn "onCardClick" :from-attr "data-slot")
+    (:clickable :target "#btn-action" :action "call" :fn "onActionClick")
+    (:clickable :target "#btn-hint" :action "call" :fn "onHint")
+    (:clickable :target "#btn-new" :action "call" :fn "onNewMatch")
+    (:clickable :target "#btn-rematch" :action "call" :fn "onNewMatch")
+    (:key :code "Space" :action "call" :fn "onActionClick")
+    (:key :code "Enter" :action "call" :fn "onActionClick")
+    (:key :code "KeyH" :action "call" :fn "onHint")
+    (:key :code "KeyN" :action "call" :fn "onNewMatch"))
+
+  ;; ── Capability-Sandboxed Cribbage Rules & AI Engine ──
+  (:script :id "cribbage-rules" :max-steps 50000 "
+    const RANKS = ['', 'A', '2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K'];
+    const SUITS = ['♠', '♥', '♦', '♣'];
+
+    // Match State
+    let pScore = 0;
+    let pPrev = 0;
+    let aScore = 0;
+    let aPrev = 0;
+    let dealer = 1;       // 1 = Player's Crib, -1 = AI's Crib
+    let phase = 0;        // 0=Discard, 1=Pegging, 2=Show1(Non-dealer), 3=Show2(Dealer), 4=Show3(Crib), 5=GameOver
+    let winner = 0;
+
+    // Round State
+    let deck = [];
+    let pHand = [];       // current 6 -> 4 cards (for Show)
+    let aHand = [];       // current 6 -> 4 cards (for Show)
+    let crib = [];        // 4 cards
+    let starter = -1;     // cut card id
+    let selected = [];    // indices in pHand selected for discard
+
+    // Pegging State
+    let pPeg = [];        // remaining unplayed card ids in Player's hand
+    let aPeg = [];        // remaining unplayed card ids in AI's hand
+    let playTurn = 1;     // 1 = Player, -1 = AI
+    let runCards = [];    // cards laid in current <=31 sequence
+    let runCount = 0;
+    let playHistory = []; // { card, owner, dim } displayed in center arena
+    let pSaidGo = false;
+    let aSaidGo = false;
+    let lastPlayer = 0;   // 1 or -1
+    let aiTimer = 0;
+    let hintSlots = [];
+
+    // Show Breakdown Display
+    let showTitle = '';
+    let showLines = ['', '', '', '', ''];
+    let showCards = [];   // 4 cards shown in center during Show
+
+    function cRank(id) { return (id % 13) + 1; }
+    function cSuit(id) { return Math.floor(id / 13); }
+    function cVal(id) { let r = cRank(id); return r > 10 ? 10 : r; }
+    function cName(id) { return RANKS[cRank(id)] + SUITS[cSuit(id)]; }
+    function cColor(id) { let s = cSuit(id); return (s === 1 || s === 2) ? '#dc2626' : '#0f172a'; }
+
+    function sortByRank(arr) {
+      let out = arr.slice();
+      for (let i = 0; i < out.length - 1; i++) {
+        for (let j = i + 1; j < out.length; j++) {
+          if (cRank(out[j]) < cRank(out[i]) || (cRank(out[j]) === cRank(out[i]) && cSuit(out[j]) < cSuit(out[i]))) {
+            let tmp = out[i]; out[i] = out[j]; out[j] = tmp;
+          }
+        }
+      }
+      return out;
+    }
+
+    function pegCoords(score, isPlayer) {
+      if (score <= 0) return { x: 44, y: isPlayer ? 15 : 25 };
+      if (score >= 121) return { x: 734, y: 21 };
+      if (score <= 60) {
+        let x = 54 + ((score - 1) / 59) * 652;
+        return { x: Math.round(x * 10) / 10, y: isPlayer ? 15 : 25 };
+      }
+      let x = 54 + ((score - 61) / 59) * 652;
+      return { x: Math.round(x * 10) / 10, y: isPlayer ? 42 : 52 };
+    }
+
+    function addPoints(who, pts, reason) {
+      if (pts <= 0 || winner !== 0) return false;
+      if (who === 1) {
+        pPrev = pScore;
+        pScore = Math.min(121, pScore + pts);
+        if (pScore >= 121) {
+          finishMatch(1);
+          return true;
+        }
+      } else {
+        aPrev = aScore;
+        aScore = Math.min(121, aScore + pts);
+        if (aScore >= 121) {
+          finishMatch(-1);
+          return true;
+        }
+      }
+      return false;
+    }
+
+    function finishMatch(who) {
+      winner = who;
+      phase = 5;
+      aiTimer = 0;
+      let loseScore = who === 1 ? aScore : pScore;
+      let skunkTag = loseScore < 61 ? 'DOUBLE SKUNK! (< 61 pts)' : (loseScore < 91 ? 'SKUNK! (< 91 pts)' : 'First to 121 holes on the peg board!');
+      setVar('winner', who);
+      setVar('win_headline', who === 1 ? 'YOU WIN THE MATCH!' : 'AI WINS THE MATCH!');
+      setVar('win_score_line', 'YOU ' + pScore + '  –  ' + aScore + ' AI');
+      setVar('win_subtext', skunkTag);
+      setVar('status_msg', (who === 1 ? 'Victory! ' : 'Match over — AI reached 121! ') + skunkTag);
+      playTone(who === 1 ? '523.25,659.25,783.99,1046.5' : '392,349.23,311.13,261.63');
+      syncView();
+    }
+
+    // ── Exact Cribbage 5-Card Hand & Crib Scorer ──
+    function scoreHand(hand4, cutCard, isCrib) {
+      let cards = hand4.slice();
+      cards.push(cutCard);
+      let items = [];
+      let total = 0;
+
+      // 1. Fifteens (all 31 non-empty subsets)
+      let fifteens = 0;
+      for (let mask = 1; mask < 32; mask++) {
+        let sum = 0;
+        for (let b = 0; b < 5; b++) {
+          if (mask & (1 << b)) sum += cVal(cards[b]);
+        }
+        if (sum === 15) fifteens++;
+      }
+      if (fifteens > 0) {
+        let pts = fifteens * 2;
+        total += pts;
+        items.push('Fifteens: ' + fifteens + ' × 2 = +' + pts);
+      }
+
+      // 2. Pairs (all 10 pairs)
+      let pairs = 0;
+      for (let i = 0; i < 5; i++) {
+        for (let j = i + 1; j < 5; j++) {
+          if (cRank(cards[i]) === cRank(cards[j])) pairs++;
+        }
+      }
+      if (pairs > 0) {
+        let pts = pairs * 2;
+        total += pts;
+        items.push('Pairs: ' + pairs + ' × 2 = +' + pts);
+      }
+
+      // 3. Runs (longest contiguous rank run of length >= 3 with multiplicity)
+      let rc = [];
+      for (let r = 0; r <= 13; r++) rc.push(0);
+      for (let i = 0; i < 5; i++) rc[cRank(cards[i])]++;
+      let runPts = 0;
+      let runDesc = '';
+      let r = 1;
+      while (r <= 13) {
+        if (rc[r] > 0) {
+          let start = r;
+          let mult = 1;
+          while (r <= 13 && rc[r] > 0) {
+            mult *= rc[r];
+            r++;
+          }
+          let len = r - start;
+          if (len >= 3) {
+            let pts = len * mult;
+            runPts += pts;
+            runDesc = (mult > 1 ? (mult + '× ') : '') + 'Run of ' + len + ' (+' + pts + ')';
+          }
+        } else {
+          r++;
+        }
+      }
+      if (runPts > 0) {
+        total += runPts;
+        items.push(runDesc);
+      }
+
+      // 4. Flush (4 in hand + optional starter; crib requires all 5)
+      let s0 = cSuit(hand4[0]);
+      let handFlush = true;
+      for (let i = 1; i < 4; i++) {
+        if (cSuit(hand4[i]) !== s0) { handFlush = false; break; }
+      }
+      if (handFlush) {
+        let allFive = cSuit(cutCard) === s0;
+        if (allFive) {
+          total += 5;
+          items.push('5-Card Flush (+5)');
+        } else if (!isCrib) {
+          total += 4;
+          items.push('4-Card Flush (+4)');
+        }
+      }
+
+      // 5. His Nobs (Jack in hand matching starter suit)
+      let cutSuit = cSuit(cutCard);
+      for (let i = 0; i < 4; i++) {
+        if (cRank(hand4[i]) === 11 && cSuit(hand4[i]) === cutSuit) {
+          total += 1;
+          items.push('His Nobs (J' + SUITS[cutSuit] + ') (+1)');
+          break;
+        }
+      }
+
+      if (items.length === 0) items.push('Nineteen hand! (0 points)');
+      return { total: total, items: items };
+    }
+
+    // Ultra-fast flat 4-card heuristic for AI discard & player hint (hand6 is sorted by rank)
+    function pickBestDiscardIndices(hand6, ownsCrib) {
+      let rk = [0, 0, 0, 0, 0, 0];
+      let vl = [0, 0, 0, 0, 0, 0];
+      let su = [0, 0, 0, 0, 0, 0];
+      for (let i = 0; i < 6; i++) {
+        let id = hand6[i];
+        let r = (id % 13) + 1;
+        rk[i] = r;
+        vl[i] = r > 10 ? 10 : r;
+        su[i] = Math.floor(id / 13);
+      }
+      let bestI = 0, bestJ = 1, bestVal = -999;
+      for (let i = 0; i < 6; i++) {
+        for (let j = i + 1; j < 6; j++) {
+          let k0 = -1, k1 = -1, k2 = -1, k3 = -1;
+          for (let k = 0; k < 6; k++) {
+            if (k === i || k === j) continue;
+            if (k0 < 0) k0 = k;
+            else if (k1 < 0) k1 = k;
+            else if (k2 < 0) k2 = k;
+            else k3 = k;
+          }
+          let v0 = vl[k0], v1 = vl[k1], v2 = vl[k2], v3 = vl[k3];
+          let r0 = rk[k0], r1 = rk[k1], r2 = rk[k2], r3 = rk[k3];
+          let s = 0;
+          // Exact 4-card fifteens (all 11 subsets of size 2..4)
+          if (v0 + v1 === 15) s += 2;
+          if (v0 + v2 === 15) s += 2;
+          if (v0 + v3 === 15) s += 2;
+          if (v1 + v2 === 15) s += 2;
+          if (v1 + v3 === 15) s += 2;
+          if (v2 + v3 === 15) s += 2;
+          let v012 = v0 + v1 + v2;
+          if (v012 === 15) s += 2;
+          if (v0 + v1 + v3 === 15) s += 2;
+          if (v0 + v2 + v3 === 15) s += 2;
+          if (v1 + v2 + v3 === 15) s += 2;
+          if (v012 + v3 === 15) s += 2;
+          // Exact 4-card pairs (sorted: r0 <= r1 <= r2 <= r3)
+          if (r0 === r1) s += 2;
+          if (r0 === r2) s += 2;
+          if (r0 === r3) s += 2;
+          if (r1 === r2) s += 2;
+          if (r1 === r3) s += 2;
+          if (r2 === r3) s += 2;
+          // Exact 4-card runs (sorted)
+          if (r1 === r0 + 1 && r2 === r1 + 1 && r3 === r2 + 1) {
+            s += 4;
+          } else if ((r0 === r1 && r2 === r1 + 1 && r3 === r2 + 1) ||
+                     (r1 === r0 + 1 && r2 === r1 && r3 === r2 + 1) ||
+                     (r1 === r0 + 1 && r2 === r1 + 1 && r3 === r2)) {
+            s += 6;
+          } else if ((r1 === r0 + 1 && r2 === r1 + 1) || (r2 === r1 + 1 && r3 === r2 + 1)) {
+            s += 3;
+          }
+          // 4-card flush
+          if (su[k0] === su[k1] && su[k1] === su[k2] && su[k2] === su[k3]) s += 4;
+          // Bonus for 5s and Jacks
+          if (r0 === 5) s += 0.9;
+          if (r1 === 5) s += 0.9;
+          if (r2 === 5) s += 0.9;
+          if (r3 === 5) s += 0.9;
+          if (r0 === 11 || r1 === 11 || r2 === 11 || r3 === 11) s += 0.25;
+          // Crib synergy of the 2 discarded cards
+          let cv = 0;
+          if (vl[i] + vl[j] === 15) cv += 2.6;
+          if (rk[i] === rk[j]) cv += 2.2;
+          if (rk[i] === 5) cv += 1.6;
+          if (rk[j] === 5) cv += 1.6;
+          if (rk[j] - rk[i] === 1) cv += 1.0;
+          if (su[i] === su[j]) cv += 0.4;
+          let total = s + (ownsCrib ? cv : -cv);
+          if (total > bestVal) { bestVal = total; bestI = i; bestJ = j; }
+        }
+      }
+      return [bestI, bestJ];
+    }
+
+    // ── Exact Pegging Scorer for laying `card` onto `runCards` ──
+    function scorePegCard(card, currentRun, currentCount) {
+      let nextCount = currentCount + cVal(card);
+      let pts = 0;
+      let reasons = [];
+
+      if (nextCount === 15) { pts += 2; reasons.push('15 for 2'); }
+      if (nextCount === 31) { pts += 2; reasons.push('31 for 2'); }
+
+      // Trailing pairs/trips/quads
+      let rank = cRank(card);
+      let same = 1;
+      for (let i = currentRun.length - 1; i >= 0; i--) {
+        if (cRank(currentRun[i]) === rank) same++;
+        else break;
+      }
+      if (same === 2) { pts += 2; reasons.push('Pair +2'); }
+      else if (same === 3) { pts += 6; reasons.push('Pair Royal +6'); }
+      else if (same >= 4) { pts += 12; reasons.push('Double Pair Royal +12'); }
+
+      // Trailing runs (length 3..7, any order)
+      let seq = currentRun.slice();
+      seq.push(card);
+      let maxRun = 0;
+      let maxL = seq.length > 7 ? 7 : seq.length;
+      for (let L = maxL; L >= 3; L--) {
+        let minR = 99, maxR = -1;
+        let dup = false;
+        let seen = {};
+        for (let k = seq.length - L; k < seq.length; k++) {
+          let rk = cRank(seq[k]);
+          if (seen[rk]) { dup = true; break; }
+          seen[rk] = true;
+          if (rk < minR) minR = rk;
+          if (rk > maxR) maxR = rk;
+        }
+        if (!dup && (maxR - minR) === (L - 1)) {
+          maxRun = L;
+          break;
+        }
+      }
+      if (maxRun >= 3) {
+        pts += maxRun;
+        reasons.push('Run of ' + maxRun + ' +' + maxRun);
+      }
+
+      return { pts: pts, nextCount: nextCount, desc: reasons.join(', ') };
+    }
+
+    function hasLegalPlay(handIds) {
+      for (let i = 0; i < handIds.length; i++) {
+        if (cVal(handIds[i]) + runCount <= 31) return true;
+      }
+      return false;
+    }
+
+    function dealNewRound() {
+      deck = [];
+      for (let i = 0; i < 52; i++) deck.push(i);
+      for (let i = 51; i > 0; i--) {
+        let j = randInt(0, i);
+        let t = deck[i]; deck[i] = deck[j]; deck[j] = t;
+      }
+      pHand = sortByRank(deck.slice(0, 6));
+      aHand = sortByRank(deck.slice(6, 12));
+      deck = deck.slice(12);
+      crib = [];
+      starter = -1;
+      selected = [];
+      hintSlots = [];
+      pPeg = [];
+      aPeg = [];
+      runCards = [];
+      runCount = 0;
+      playHistory = [];
+      pSaidGo = false;
+      aSaidGo = false;
+      lastPlayer = 0;
+      showCards = [];
+      showTitle = '';
+      showLines = ['', '', '', '', ''];
+      phase = 0;
+      aiTimer = 0;
+      let cribOwner = dealer === 1 ? 'YOUR' : 'AI';
+      setVar('status_msg', 'New hand dealt! Select 2 cards to discard to ' + cribOwner + ' crib.');
+      playTone('440,554.37');
+      syncView();
+    }
+
+    function startNewMatch() {
+      pScore = 0; pPrev = 0;
+      aScore = 0; aPrev = 0;
+      winner = 0;
+      dealer = 1;
+      setVar('winner', 0);
+      setVar('win_headline', '');
+      setVar('win_score_line', '');
+      setVar('win_subtext', '');
+      dealNewRound();
+    }
+
+    function onInit() {
+      startNewMatch();
+    }
+
+    function onNewMatch() {
+      startNewMatch();
+    }
+
+    // ── Discard Confirmation -> Cut Starter -> Start Pegging ──
+    function commitDiscards() {
+      if (phase !== 0 || selected.length !== 2) return;
+      let s0 = selected[0], s1 = selected[1];
+      let pDisc = [pHand[s0], pHand[s1]];
+      let nextP = [];
+      for (let i = 0; i < pHand.length; i++) {
+        if (i !== s0 && i !== s1) nextP.push(pHand[i]);
+      }
+      pHand = sortByRank(nextP);
+
+      // AI picks optimal 2 discards
+      let aiIdx = pickBestDiscardIndices(aHand, dealer === -1);
+      let aDisc = [aHand[aiIdx[0]], aHand[aiIdx[1]]];
+      let nextA = [];
+      for (let i = 0; i < aHand.length; i++) {
+        if (i !== aiIdx[0] && i !== aiIdx[1]) nextA.push(aHand[i]);
+      }
+      aHand = sortByRank(nextA);
+      crib = sortByRank([pDisc[0], pDisc[1], aDisc[0], aDisc[1]]);
+      selected = [];
+      hintSlots = [];
+
+      // Cut starter card
+      starter = deck[randInt(0, deck.length - 1)];
+      let heelsMsg = '';
+      if (cRank(starter) === 11) {
+        let won = addPoints(dealer, 2, 'His Heels');
+        heelsMsg = ' His Heels! Cut ' + cName(starter) + ' gives ' + (dealer === 1 ? 'YOU' : 'AI') + ' +2! ';
+        playTone('587.33,880');
+        if (won) return;
+      } else {
+        playTone('523.25');
+      }
+
+      // Enter Pegging (Non-dealer leads!)
+      phase = 1;
+      pPeg = pHand.slice();
+      aPeg = aHand.slice();
+      runCards = [];
+      runCount = 0;
+      playHistory = [];
+      pSaidGo = false;
+      aSaidGo = false;
+      lastPlayer = 0;
+      playTurn = (dealer === 1) ? -1 : 1;
+      if (playTurn === -1) {
+        aiTimer = 0.85;
+        setVar('status_msg', 'Cut ' + cName(starter) + '.' + heelsMsg + ' AI (non-dealer) leads first...');
+      } else {
+        aiTimer = 0;
+        setVar('status_msg', 'Cut ' + cName(starter) + '.' + heelsMsg + ' Your lead! Click a card to peg.');
+      }
+      syncView();
+    }
+
+    function resetRunAfterGoOr31(awardLastCardPt, msgPrefix) {
+      let msg = msgPrefix || '';
+      if (awardLastCardPt && lastPlayer !== 0) {
+        let won = addPoints(lastPlayer, 1, 'Go / Last Card');
+        msg += (lastPlayer === 1 ? ' You peg +1 (Go/Last)!' : ' AI pegs +1 (Go/Last)!');
+        if (won) return true;
+      }
+      // Dim previous run cards in history
+      for (let i = 0; i < playHistory.length; i++) playHistory[i].dim = true;
+      runCards = [];
+      runCount = 0;
+      pSaidGo = false;
+      aSaidGo = false;
+
+      // Check if all 8 cards have been played -> proceed to The Show!
+      if (pPeg.length === 0 && aPeg.length === 0) {
+        enterShowPhase(2, msg + ' Pegging complete — entering The Show!');
+        return true;
+      }
+
+      // Opponent of lastPlayer leads next (if they still have cards)
+      let nextLeader = (lastPlayer === 1) ? -1 : 1;
+      if (nextLeader === 1 && pPeg.length === 0) nextLeader = -1;
+      if (nextLeader === -1 && aPeg.length === 0) nextLeader = 1;
+      playTurn = nextLeader;
+      lastPlayer = 0;
+      if (playTurn === -1) {
+        aiTimer = 0.8;
+        setVar('status_msg', msg + ' Count resets to 0 — AI leads next...');
+      } else {
+        aiTimer = 0;
+        setVar('status_msg', msg + ' Count resets to 0 — Your lead!');
+      }
+      syncView();
+      return false;
+    }
+
+    function executePegPlay(who, cardId) {
+      let res = scorePegCard(cardId, runCards, runCount);
+      runCards.push(cardId);
+      runCount = res.nextCount;
+      lastPlayer = who;
+      playHistory.push({ card: cardId, owner: who, dim: false });
+      if (who === 1) {
+        let idx = pPeg.indexOf(cardId);
+        if (idx !== -1) pPeg.splice(idx, 1);
+      } else {
+        let idx = aPeg.indexOf(cardId);
+        if (idx !== -1) aPeg.splice(idx, 1);
+      }
+      hintSlots = [];
+
+      let actor = who === 1 ? 'You' : 'AI';
+      let baseMsg = actor + ' played ' + cName(cardId) + ' (Count: ' + runCount + ')' + (res.pts > 0 ? (' — ' + res.desc + '!') : '.');
+      playTone(res.pts > 0 ? '659.25,880' : (who === 1 ? '440' : '349.23'));
+
+      if (res.pts > 0) {
+        let won = addPoints(who, res.pts, res.desc);
+        if (won) return;
+      }
+
+      // Hit 31 exactly -> +2 already awarded, reset run immediately
+      if (runCount === 31) {
+        resetRunAfterGoOr31(false, baseMsg);
+        return;
+      }
+
+      // All 8 cards laid -> Last Card +1
+      if (pPeg.length === 0 && aPeg.length === 0) {
+        resetRunAfterGoOr31(true, baseMsg);
+        return;
+      }
+
+      // Determine who goes next
+      let other = (who === 1) ? -1 : 1;
+      let otherHand = (other === 1) ? pPeg : aPeg;
+      let selfHand = (who === 1) ? pPeg : aPeg;
+
+      if (otherHand.length > 0 && hasLegalPlay(otherHand)) {
+        playTurn = other;
+        if (playTurn === -1) {
+          aiTimer = 0.78;
+          setVar('status_msg', baseMsg + ' AI thinking...');
+        } else {
+          aiTimer = 0;
+          setVar('status_msg', baseMsg + ' Your turn.');
+        }
+        syncView();
+        return;
+      }
+
+      // Other player cannot play (automatic Go if AI, or prompt Go if player, unless self can still play)
+      if (other === -1) aSaidGo = true;
+      else pSaidGo = true;
+
+      if (selfHand.length > 0 && hasLegalPlay(selfHand)) {
+        playTurn = who;
+        let goNote = (other === -1 ? ' AI says Go! ' : ' You have no play (Go). ');
+        if (playTurn === -1) {
+          aiTimer = 0.78;
+          setVar('status_msg', baseMsg + goNote + 'AI plays again...');
+        } else {
+          aiTimer = 0;
+          setVar('status_msg', baseMsg + goNote + 'Play again or press Go!');
+        }
+        syncView();
+        return;
+      }
+
+      // Neither player can play -> award +1 for Go/Last Card and reset
+      resetRunAfterGoOr31(true, baseMsg + ' Go!');
+    }
+
+    function chooseAiPegCard() {
+      let bestCard = -1;
+      let bestScore = -999;
+      for (let i = 0; i < aPeg.length; i++) {
+        let c = aPeg[i];
+        if (cVal(c) + runCount > 31) continue;
+        let res = scorePegCard(c, runCards, runCount);
+        let sc = res.pts * 10;
+        // Avoid setting count to 5 or 21 (gifts opponent 15 or 31)
+        if (res.nextCount === 5 || res.nextCount === 21) sc -= 6;
+        // Prefer leading below 5 or keeping low cards for 31 endgame
+        if (runCount === 0 && cVal(c) <= 4) sc += 2;
+        if (res.nextCount <= 10) sc += 1;
+        if (sc > bestScore) { bestScore = sc; bestCard = c; }
+      }
+      return bestCard;
+    }
+
+    function enterShowPhase(nextPhase, customMsg) {
+      phase = nextPhase;
+      aiTimer = 0;
+      let who = 0;
+      let cards4 = [];
+      let label = '';
+      let isCrib = false;
+
+      if (nextPhase === 2) {
+        // Non-dealer counts first!
+        who = (dealer === 1) ? -1 : 1;
+        cards4 = (who === 1) ? pHand : aHand;
+        label = (who === 1) ? 'YOUR HAND (NON-DEALER)' : 'AI HAND (NON-DEALER)';
+      } else if (nextPhase === 3) {
+        // Dealer counts second
+        who = dealer;
+        cards4 = (who === 1) ? pHand : aHand;
+        label = (who === 1) ? 'YOUR HAND (DEALER)' : 'AI HAND (DEALER)';
+      } else if (nextPhase === 4) {
+        // Dealer's Crib counts third
+        who = dealer;
+        cards4 = crib;
+        isCrib = true;
+        label = (who === 1) ? 'YOUR CRIB' : 'AI CRIB';
+      }
+
+      showCards = cards4.slice();
+      let res = scoreHand(cards4, starter, isCrib);
+      showTitle = label + ': +' + res.total + (res.total === 1 ? ' PT' : ' PTS');
+      showLines = ['', '', '', '', ''];
+      for (let i = 0; i < res.items.length && i < 5; i++) {
+        showLines[i] = '• ' + res.items[i];
+      }
+      playTone(res.total >= 8 ? '523.25,659.25,783.99' : (res.total > 0 ? '523.25,659.25' : '261.63'));
+      let won = addPoints(who, res.total, label);
+      if (won) return;
+      setVar('status_msg', (customMsg ? customMsg + ' ' : '') + label + ' scores +' + res.total + ' (with cut ' + cName(starter) + '). Click CONTINUE!');
+      syncView();
+    }
+
+    // ── User Input Handlers ──
+    function onCardClick(slotStr) {
+      if (winner !== 0) return;
+      let idx = parseInt(slotStr, 10);
+      if (isNaN(idx) || idx < 0) return;
+
+      if (phase === 0) {
+        if (idx >= pHand.length) return;
+        let pos = selected.indexOf(idx);
+        if (pos !== -1) {
+          selected.splice(pos, 1);
+          playTone('392');
+        } else {
+          if (selected.length >= 2) selected.shift();
+          selected.push(idx);
+          playTone('523.25');
+        }
+        hintSlots = [];
+        setVar('status_msg', selected.length === 2
+          ? '2 cards selected — Click SEND 2 TO CRIB (or press Space)!'
+          : 'Selected ' + selected.length + ' / 2 cards for the crib.');
+        syncView();
+        return;
+      }
+
+      if (phase === 1 && playTurn === 1) {
+        if (idx >= pPeg.length) return;
+        let cardId = pPeg[idx];
+        if (cVal(cardId) + runCount > 31) {
+          playTone('220');
+          setVar('status_msg', cName(cardId) + ' would exceed 31! Pick a smaller card or say Go.');
+          syncView();
+          return;
+        }
+        executePegPlay(1, cardId);
+      }
+    }
+
+    function onActionClick() {
+      if (winner !== 0) {
+        startNewMatch();
+        return;
+      }
+      if (phase === 0) {
+        if (selected.length === 2) {
+          commitDiscards();
+        } else {
+          playTone('220');
+          setVar('status_msg', 'Please select 2 cards from your hand first!');
+          syncView();
+        }
+        return;
+      }
+      if (phase === 1 && playTurn === 1) {
+        if (!hasLegalPlay(pPeg)) {
+          pSaidGo = true;
+          playTone('311.13');
+          if (aPeg.length > 0 && hasLegalPlay(aPeg)) {
+            playTurn = -1;
+            aiTimer = 0.65;
+            setVar('status_msg', 'You said Go — AI continues...');
+            syncView();
+          } else {
+            resetRunAfterGoOr31(true, 'You said Go.');
+          }
+        }
+        return;
+      }
+      if (phase === 2) { enterShowPhase(3, ''); return; }
+      if (phase === 3) { enterShowPhase(4, ''); return; }
+      if (phase === 4) {
+        dealer = -dealer;
+        dealNewRound();
+        return;
+      }
+    }
+
+    function onHint() {
+      if (winner !== 0) return;
+      if (phase === 0) {
+        let best = pickBestDiscardIndices(pHand, dealer === 1);
+        hintSlots = best.slice();
+        selected = best.slice();
+        playTone('587.33,783.99');
+        setVar('status_msg', 'Hint: Discard ' + cName(pHand[best[0]]) + ' & ' + cName(pHand[best[1]]) + ' to maximise kept hand + crib value!');
+        syncView();
+        return;
+      }
+      if (phase === 1 && playTurn === 1) {
+        let bestIdx = -1, bestSc = -999;
+        for (let i = 0; i < pPeg.length; i++) {
+          let c = pPeg[i];
+          if (cVal(c) + runCount > 31) continue;
+          let res = scorePegCard(c, runCards, runCount);
+          let sc = res.pts * 10 - ((res.nextCount === 5 || res.nextCount === 21) ? 6 : 0);
+          if (sc > bestSc) { bestSc = sc; bestIdx = i; }
+        }
+        if (bestIdx >= 0) {
+          hintSlots = [bestIdx];
+          let res = scorePegCard(pPeg[bestIdx], runCards, runCount);
+          playTone('587.33,783.99');
+          setVar('status_msg', 'Hint: Play ' + cName(pPeg[bestIdx]) + (res.pts > 0 ? (' for ' + res.desc + '!') : (' (safe count: ' + res.nextCount + ').')));
+        } else {
+          setVar('status_msg', 'Hint: No card fits under 31 — press SAY GO!');
+        }
+        syncView();
+        return;
+      }
+      setVar('status_msg', 'Hint: Click CONTINUE (or press Space) to advance.');
+      syncView();
+    }
+
+    function onTick(dt) {
+      if (winner !== 0) return;
+      if (phase === 1 && playTurn === -1) {
+        aiTimer -= dt;
+        if (aiTimer <= 0) {
+          let pick = chooseAiPegCard();
+          if (pick !== -1) {
+            executePegPlay(-1, pick);
+          } else {
+            aSaidGo = true;
+            if (pPeg.length > 0 && hasLegalPlay(pPeg)) {
+              playTurn = 1;
+              setVar('status_msg', 'AI says Go! Your turn to play.');
+              syncView();
+            } else {
+              resetRunAfterGoOr31(true, 'AI says Go.');
+            }
+          }
+        }
+      }
+    }
+
+    // ── Batched View Synchronisation (0-GC Single Flush) ──
+    function syncView() {
+      let b = {};
+      b.p_score = pScore;
+      b.a_score = aScore;
+      let pf = pegCoords(pScore, true), pb = pegCoords(pPrev, true);
+      let af = pegCoords(aScore, false), ab = pegCoords(aPrev, false);
+      b.p_peg_fx = pf.x; b.p_peg_fy = pf.y;
+      b.p_peg_bx = pb.x; b.p_peg_by = pb.y;
+      b.a_peg_fx = af.x; b.a_peg_fy = af.y;
+      b.a_peg_bx = ab.x; b.a_peg_by = ab.y;
+
+      b.dealer_txt = dealer === 1 ? 'YOUR CRIB' : 'AI CRIB';
+      b.crib_label = (dealer === 1 ? 'YOUR CRIB (' : 'AI CRIB (') + crib.length + '/4)';
+      b.crib_vis = crib.length > 0 ? 1 : 0;
+      b.run_count = runCount;
+      b.show_peg_badge = phase === 1 ? 1 : 0;
+      b.show_breakdown = (phase >= 2 && phase <= 4) ? 1 : 0;
+      b.show_title = showTitle;
+      b.show_l0 = showLines[0];
+      b.show_l1 = showLines[1];
+      b.show_l2 = showLines[2];
+      b.show_l3 = showLines[3];
+      b.show_l4 = showLines[4];
+
+      // Starter cut card
+      if (starter >= 0) {
+        b.starter_down = 0;
+        b.starter_rank = RANKS[cRank(starter)];
+        b.starter_suit = SUITS[cSuit(starter)];
+        b.starter_col = cColor(starter);
+      } else {
+        b.starter_down = 1;
+        b.starter_rank = '';
+        b.starter_suit = '';
+        b.starter_col = '#0f172a';
+      }
+
+      // Phase Banner, Hand Labels & Contextual Primary Button
+      if (phase === 0) {
+        b.phase_banner = 'PHASE 1 · DISCARD 2 CARDS TO ' + (dealer === 1 ? 'YOUR' : 'AI') + ' CRIB';
+        b.player_hand_label = 'YOUR HAND — TAP 2 CARDS TO DISCARD (' + selected.length + '/2 SELECTED)';
+        b.action_label = 'SEND 2 TO CRIB';
+        b.action_enabled = selected.length === 2 ? 1 : 0;
+        b.action_fill = selected.length === 2 ? '#059669' : '#334155';
+      } else if (phase === 1) {
+        b.phase_banner = playTurn === 1 ? 'PHASE 2 · PEGGING — YOUR PLAY' : 'PHASE 2 · PEGGING — AI TURN';
+        b.player_hand_label = playTurn === 1 ? 'YOUR HAND — CLICK A CARD TO PEG (≤ 31)' : 'OPPONENT IS PLAYING...';
+        let canPlay = playTurn === 1 && hasLegalPlay(pPeg);
+        b.action_label = (playTurn === 1 && !canPlay) ? 'SAY \"GO\"' : 'PLAY A CARD';
+        b.action_enabled = (playTurn === 1 && !canPlay) ? 1 : 0;
+        b.action_fill = (playTurn === 1 && !canPlay) ? '#d97706' : '#334155';
+      } else if (phase === 2) {
+        b.phase_banner = 'PHASE 3 · THE SHOW (NON-DEALER COUNTS FIRST)';
+        b.player_hand_label = 'YOUR 4-CARD HAND';
+        b.action_label = 'COUNT DEALER HAND ▶';
+        b.action_enabled = 1;
+        b.action_fill = '#0284c7';
+      } else if (phase === 3) {
+        b.phase_banner = 'PHASE 3 · THE SHOW (DEALER HAND)';
+        b.player_hand_label = 'YOUR 4-CARD HAND';
+        b.action_label = 'COUNT THE CRIB ▶';
+        b.action_enabled = 1;
+        b.action_fill = '#0284c7';
+      } else if (phase === 4) {
+        b.phase_banner = 'PHASE 3 · THE SHOW (' + (dealer === 1 ? 'YOUR' : 'AI') + ' CRIB)';
+        b.player_hand_label = 'ROUND COMPLETE — READY FOR NEXT DEAL';
+        b.action_label = 'DEAL NEXT HAND ▶';
+        b.action_enabled = 1;
+        b.action_fill = '#059669';
+      } else {
+        b.phase_banner = winner === 1 ? 'MATCH COMPLETE — YOU WIN!' : 'MATCH COMPLETE — AI WINS';
+        b.player_hand_label = '121-POINT CRIBBAGE MATCH COMPLETE';
+        b.action_label = 'NEW MATCH';
+        b.action_enabled = 1;
+        b.action_fill = '#059669';
+      }
+
+      // Player Hand Slots (6 in discard, active pPeg in pegging, pHand in Show)
+      let pDisp = (phase === 1) ? pPeg : pHand;
+      let pCount = pDisp.length;
+      let pStep = 82;
+      let pStart = Math.round(400 - ((pCount - 1) * pStep + 70) / 2);
+      for (let i = 0; i < 6; i++) {
+        if (i < pCount) {
+          let cid = pDisp[i];
+          let isSel = (phase === 0 && selected.indexOf(i) !== -1);
+          let isHint = (hintSlots.indexOf(i) !== -1);
+          let legal = (phase !== 1) || (playTurn === 1 && cVal(cid) + runCount <= 31);
+          b['pc' + i + '_vis'] = 1;
+          b['pc' + i + '_x'] = pStart + i * pStep;
+          b['pc' + i + '_y'] = isSel ? 322 : (isHint ? 326 : 336);
+          b['pc' + i + '_rk'] = RANKS[cRank(cid)];
+          b['pc' + i + '_st'] = SUITS[cSuit(cid)];
+          b['pc' + i + '_col'] = cColor(cid);
+          b['pc' + i + '_brd'] = isSel ? '#facc15' : (isHint ? '#38bdf8' : (phase === 1 && legal ? '#34d399' : '#cbd5e1'));
+          b['pc' + i + '_bw'] = (isSel || isHint) ? 3.2 : (phase === 1 && legal ? 2.4 : 1.8);
+          b['pc' + i + '_op'] = (phase === 1 && playTurn === 1 && !legal) ? 0.42 : 1.0;
+        } else {
+          b['pc' + i + '_vis'] = 0;
+        }
+      }
+
+      // Opponent (AI) Hand Slots
+      let aDisp = (phase === 1) ? aPeg : aHand;
+      let aReveal = (phase >= 2 && phase <= 5);
+      b.ai_hand_label = 'OPPONENT HAND (' + aDisp.length + ')';
+      let aStep = aDisp.length > 4 ? 26 : 34;
+      let aStart = Math.round(688 - ((aDisp.length - 1) * aStep + 44) / 2);
+      for (let i = 0; i < 6; i++) {
+        if (i < aDisp.length) {
+          let cid = aDisp[i];
+          b['ac' + i + '_vis'] = 1;
+          b['ac' + i + '_x'] = aStart + i * aStep;
+          b['ac' + i + '_dn'] = aReveal ? 0 : 1;
+          b['ac' + i + '_rk'] = aReveal ? RANKS[cRank(cid)] : '';
+          b['ac' + i + '_st'] = aReveal ? SUITS[cSuit(cid)] : '';
+          b['ac' + i + '_col'] = cColor(cid);
+        } else {
+          b['ac' + i + '_vis'] = 0;
+        }
+      }
+
+      // Center Play Cards (Pegging history during phase 1; 4 counted Show cards during phase 2..4)
+      if (phase === 1) {
+        let n = playHistory.length;
+        let step = n > 5 ? 30 : 40;
+        for (let i = 0; i < 8; i++) {
+          if (i < n) {
+            let item = playHistory[i];
+            b['pl' + i + '_vis'] = 1;
+            b['pl' + i + '_x'] = 308 + i * step;
+            b['pl' + i + '_y'] = item.owner === 1 ? 186 : 162;
+            b['pl' + i + '_rk'] = RANKS[cRank(item.card)];
+            b['pl' + i + '_st'] = SUITS[cSuit(item.card)];
+            b['pl' + i + '_col'] = cColor(item.card);
+            b['pl' + i + '_brd'] = item.owner === 1 ? '#facc15' : '#f87171';
+            b['pl' + i + '_op'] = item.dim ? 0.45 : 1.0;
+          } else {
+            b['pl' + i + '_vis'] = 0;
+          }
+        }
+      } else if (phase >= 2 && phase <= 4) {
+        // Show counted 4-card hand tucked neatly on the right side of the breakdown card
+        for (let i = 0; i < 8; i++) {
+          if (i < showCards.length) {
+            let cid = showCards[i];
+            b['pl' + i + '_vis'] = 1;
+            b['pl' + i + '_x'] = 434 + i * 26;
+            b['pl' + i + '_y'] = 196;
+            b['pl' + i + '_rk'] = RANKS[cRank(cid)];
+            b['pl' + i + '_st'] = SUITS[cSuit(cid)];
+            b['pl' + i + '_col'] = cColor(cid);
+            b['pl' + i + '_brd'] = '#facc15';
+            b['pl' + i + '_op'] = 1.0;
+          } else {
+            b['pl' + i + '_vis'] = 0;
+          }
+        }
+      } else {
+        for (let i = 0; i < 8; i++) b['pl' + i + '_vis'] = 0;
+      }
+
+      setVarsBatch(b);
+    }
+
+    // Headless Test Helpers (unbound in :gestures)
+    function testScoreHand(opts) {
+      return scoreHand(opts.cards, opts.cut, !!opts.isCrib);
+    }
+    function testScorePeg(opts) {
+      return scorePegCard(opts.card, opts.run, opts.count);
+    }
+    function getPhase() { return phase; }
+    function getScores() { return { p: pScore, a: aScore, winner: winner }; }
+  "))

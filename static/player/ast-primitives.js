@@ -334,6 +334,97 @@
     },
   });
 
+  function tNode(pid, suf, x, y, fill, sz, text, anc, wt) {
+    return elNode('text', pid, suf, {
+      x: fmt(x), y: fmt(y), 'text-anchor': anc || 'middle', fill, 'font-size': fmt(sz),
+      'font-weight': wt || '800', 'font-family': FONT, 'pointer-events': 'none',
+    }, null, text);
+  }
+
+  // 17. playing-card
+  register('playing-card', {
+    category: 'game', origin: 'top-left', description: 'Playing card with corner indices, centre pip, and card back',
+    defaults: { w: 68, h: 96, rx: 7, faceDown: false, rank: '', suit: '' },
+    build(s, pid) {
+      const w = Math.max(36, num(s.w, 68)), h = Math.max(50, num(s.h, 96));
+      const rx = Math.max(2, Math.min(Math.min(w, h) / 4, num(s.rx, 7)));
+      const st = baseStyle(s, '#94a3b8', 1.8), rank = str(s.rank, ''), suit = str(s.suit, '');
+      const pip = str(s.pipFill, (suit === '♥' || suit === '♦') ? '#dc2626' : (s.fill && s.fill !== 'none' ? '#0f172a' : st.stroke));
+      const down = bool(s.faceDown, false);
+      const rS = Math.max(9, Math.round(w * 0.21)), sS = Math.max(8, Math.round(w * 0.18)), cS = Math.max(18, Math.round(w * 0.44));
+      const px = Math.max(6, w * 0.14), py = Math.max(12, h * 0.19);
+      const ins = Math.max(4, Math.min(8, w * 0.09)), bw = Math.max(8, w - ins * 2), bh = Math.max(12, h - ins * 2);
+      const bkS = str(s.backStroke, st.stroke), cx = w / 2, cy = h / 2, dx = bw * 0.32, dy = bh * 0.34;
+      const fa = { display: down ? 'none' : 'inline', 'pointer-events': 'none' };
+      const ba = { display: down ? 'inline' : 'none', 'pointer-events': 'none' };
+      if (pid) { fa.id = `${pid}-face`; ba.id = `${pid}-back`; }
+      return [
+        elNode('rect', pid, 'body', { x: '0', y: '0', width: fmt(w), height: fmt(h), rx: fmt(rx), ry: fmt(rx) }, st),
+        { tag: 'g', attrs: fa, children: [
+          tNode(pid, 'rank-tl', px, py, pip, rS, rank),
+          tNode(pid, 'suit-tl', px, py + sS * 0.96, pip, sS, suit, 'middle', '700'),
+          tNode(pid, 'pip', cx, h * 0.59, pip, cS, suit, 'middle', '700'),
+          tNode(pid, 'rank-br', w - px, h - py + rS * 0.45, pip, rS, rank),
+          tNode(pid, 'suit-br', w - px, h - py - sS * 0.52, pip, sS, suit, 'middle', '700'),
+        ] },
+        { tag: 'g', attrs: ba, children: [
+          elNode('rect', pid, 'back-frame', { x: fmt(ins), y: fmt(ins), width: fmt(bw), height: fmt(bh), rx: fmt(Math.max(1, rx - 2)), fill: str(s.backFill, 'none'), stroke: bkS, 'stroke-width': '1.2', 'pointer-events': 'none' }),
+          elNode('path', pid, 'back-pattern', {
+            d: `M ${fmt(cx)} ${fmt(cy - dy)} L ${fmt(cx + dx)} ${fmt(cy)} L ${fmt(cx)} ${fmt(cy + dy)} L ${fmt(cx - dx)} ${fmt(cy)} Z M ${fmt(ins + 3)} ${fmt(ins + 3)} L ${fmt(w - ins - 3)} ${fmt(h - ins - 3)} M ${fmt(w - ins - 3)} ${fmt(ins + 3)} L ${fmt(ins + 3)} ${fmt(h - ins - 3)}`,
+            fill: 'none', stroke: bkS, 'stroke-opacity': '0.45', 'stroke-width': '1', 'pointer-events': 'none',
+          }),
+        ] },
+      ];
+    },
+  });
+
+  // 18. coin
+  register('coin', {
+    category: 'finance', origin: 'center', description: 'Circular or polygonal coin shell with milled/bimetallic rim',
+    defaults: { r: 28, sides: 0, rim: true, value: '', currency: '' },
+    build(s, pid) {
+      const r = Math.max(10, num(s.r, 28)), sides = Math.round(num(s.sides, 0)), ang = num(s.angleOffset, -90);
+      const st = baseStyle(s, '#f59e0b', 2), isPoly = sides >= 3;
+      const nodes = [isPoly
+        ? elNode('polygon', pid, 'body', { points: polyPts(sides, r, ang), 'stroke-linejoin': 'round' }, st)
+        : elNode('circle', pid, 'body', { cx: '0', cy: '0', r: fmt(r) }, st)];
+      if (bool(s.rim, true)) {
+        const rr = r * 0.77;
+        const rs = { fill: str(s.rimFill, 'none'), stroke: str(s.rimStroke, st.stroke), 'stroke-opacity': s.rimFill ? '0.85' : '0.55', 'stroke-width': fmt(Math.max(1, num(s.strokeWidth, 2) * 0.65)) };
+        nodes.push(isPoly
+          ? elNode('polygon', pid, 'rim', { points: polyPts(sides, rr, ang), 'stroke-linejoin': 'round', 'pointer-events': 'none' }, rs)
+          : elNode('circle', pid, 'rim', { cx: '0', cy: '0', r: fmt(rr), 'stroke-dasharray': s.rimFill ? '' : '2.2 2', 'pointer-events': 'none' }, rs));
+      }
+      const txt = `${str(s.currency, '')}${str(s.value, '')}`;
+      if (pid || txt) nodes.push(tNode(pid, 'value', 0, r * 0.16, str(s.labelFill, st.stroke), num(s.fontSize, Math.max(9, Math.round(r * 0.46))), txt));
+      return nodes;
+    },
+  });
+
+  // 19. banknote
+  register('banknote', {
+    category: 'finance', origin: 'top-left', description: 'Currency banknote shell with foil band, seal, and value slots',
+    defaults: { w: 136, h: 68, rx: 5, value: '', currency: '' },
+    build(s, pid) {
+      const w = Math.max(64, num(s.w, 136)), h = Math.max(32, num(s.h, 68)), rx = Math.max(0, Math.min(12, num(s.rx, 5)));
+      const st = baseStyle(s, '#10b981', 1.8), ac = str(s.accent, st.stroke), dn = `${str(s.currency, '')}${str(s.value, '')}`;
+      const cS = Math.max(8, Math.round(h * 0.2)), mS = Math.max(11, Math.round(h * 0.34));
+      const nodes = [
+        elNode('rect', pid, 'body', { x: '0', y: '0', width: fmt(w), height: fmt(h), rx: fmt(rx), ry: fmt(rx) }, st),
+        elNode('rect', pid, 'frame', { x: '5', y: '5', width: fmt(Math.max(8, w - 10)), height: fmt(Math.max(8, h - 10)), rx: fmt(Math.max(0, rx - 2)), fill: 'none', stroke: ac, 'stroke-opacity': '0.5', 'stroke-width': '1', 'pointer-events': 'none' }),
+        elNode('rect', pid, 'band', { x: fmt(w * 0.74), y: '5', width: fmt(Math.max(4, w * 0.055)), height: fmt(Math.max(8, h - 10)), fill: ac, 'fill-opacity': '0.18', stroke: ac, 'stroke-opacity': '0.45', 'stroke-width': '0.8', 'pointer-events': 'none' }),
+        elNode('circle', pid, 'seal', { cx: fmt(w * 0.44), cy: fmt(h / 2), r: fmt(Math.min(w, h) * 0.28), fill: 'none', stroke: ac, 'stroke-opacity': '0.55', 'stroke-width': '1.2', 'pointer-events': 'none' }),
+      ];
+      if (pid || dn) {
+        const lf = str(s.labelFill, st.stroke);
+        nodes.push(tNode(pid, 'corner-tl', 11, 10 + cS * 0.85, lf, cS, dn, 'start'));
+        nodes.push(tNode(pid, 'corner-br', w - 11, h - 10, lf, cS, dn, 'end'));
+        nodes.push(tNode(pid, 'value', w * 0.44, h / 2 + mS * 0.36, lf, num(s.fontSize, mS), dn));
+      }
+      return nodes;
+    },
+  });
+
   function computeTransform(s) {
     const p = [];
     const x = num(s.x, 0), y = num(s.y, 0), rot = num(s.rotate, 0), sc = num(s.scale, 1);
@@ -354,6 +445,11 @@
     if (tf) attrs.transform = tf;
     if (spec.opacity !== undefined && spec.opacity !== null && spec.opacity !== '') attrs.opacity = fmt(num(spec.opacity, 1));
     if (spec.pedagogical) attrs['data-pedagogical'] = String(spec.pedagogical);
+    if (spec.dataSlot !== undefined && spec.dataSlot !== null && spec.dataSlot !== '') attrs['data-slot'] = String(spec.dataSlot);
+    if (spec.dataVal !== undefined && spec.dataVal !== null && spec.dataVal !== '') attrs['data-val'] = String(spec.dataVal);
+    if (spec.role) attrs.role = String(spec.role);
+    if (spec.tabindex !== undefined && spec.tabindex !== null && spec.tabindex !== '') attrs.tabindex = String(spec.tabindex);
+    if (spec.ariaLabel) attrs['aria-label'] = String(spec.ariaLabel);
     if (spec.cursor) attrs.style = `cursor: ${String(spec.cursor).replace(/[;<>"]/g, '')};`;
     return { tag: 'g', attrs, children: def.build(spec, pid) };
   }
@@ -401,6 +497,10 @@
     ['stroke', 'data-stroke', 'stroke'], ['strokeOpacity', 'data-stroke-opacity', 'stroke-opacity'],
     ['strokeWidth', 'data-stroke-width', 'stroke-width'], ['dash', 'data-dash', 'stroke-dasharray'],
     ['label', 'data-label'], ['labelFill', 'data-label-fill'], ['fontSize', 'data-font-size'],
+    ['rank', 'data-rank'], ['suit', 'data-suit'], ['pipFill', 'data-pip-fill'],
+    ['backFill', 'data-back-fill'], ['backStroke', 'data-back-stroke'], ['faceDown', 'data-face-down'],
+    ['value', 'data-value'], ['currency', 'data-currency'],
+    ['rimFill', 'data-rim-fill'], ['rimStroke', 'data-rim-stroke'], ['accent', 'data-accent'],
   ];
 
   function specFromSvgPlaceholder(el) {

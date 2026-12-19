@@ -723,8 +723,8 @@ function testPureSexprCartridgesAndPromptSpecs() {
 
   assert.deepEqual(
     scriptBacked,
-    ['backgammon', 'chess', 'draughts'],
-    `Expected exactly [backgammon, chess, draughts] to use (:script), found [${scriptBacked.join(', ')}]`
+    ['backgammon', 'chess', 'cribbage', 'draughts'],
+    `Expected exactly [backgammon, chess, cribbage, draughts] to use (:script), found [${scriptBacked.join(', ')}]`
   );
   assert.ok(
     pureSexpr.length >= PURE_SEXPR_MIN_COUNT,
@@ -807,6 +807,71 @@ function testBslUserActivationFallbackContract() {
   );
 }
 
+function testCribbage(ASTScriptVM: any, resetRng: (seed: number) => void) {
+  resetRng(0xc41bb46e);
+  const { engine, callChecked } = mountGameCartridge(ASTScriptVM, 'cribbage');
+  let maxSteps = 0;
+
+  // 1. Verify iconic 29-point hand: 5♠(4), 5♥(17), 5♦(30), J♣(49) with cut 5♣(43)
+  const h29 = callChecked('testScoreHand', { cards: [4, 17, 30, 49], cut: 43, isCrib: false });
+  assert.equal(h29.value.total, 29, `Expected 29-pt max hand, got ${h29.value.total}`);
+
+  // 2. Verify 24-pt double-double run: 7♠(6), 7♥(19), 8♠(7), 8♥(20) with cut 9♦(34)
+  const h24 = callChecked('testScoreHand', { cards: [6, 19, 7, 20], cut: 34, isCrib: false });
+  assert.equal(h24.value.total, 24, `Expected 24-pt double-double run, got ${h24.value.total}`);
+
+  // 3. Verify Crib 5-card flush rule vs regular 4-card flush (all-even ranks: 2♠,4♠,6♠,8♠ + K -> zero fifteens/runs)
+  const hand4Flush = callChecked('testScoreHand', { cards: [1, 3, 5, 7], cut: 25, isCrib: false }); // + K♥
+  const crib4Flush = callChecked('testScoreHand', { cards: [1, 3, 5, 7], cut: 25, isCrib: true });
+  const crib5Flush = callChecked('testScoreHand', { cards: [1, 3, 5, 7], cut: 12, isCrib: true });  // + K♠
+  assert.equal(hand4Flush.value.total, 4, `Expected 4-card regular flush = 4, got ${hand4Flush.value.total}`);
+  assert.equal(crib4Flush.value.total, 0, `Expected 4-card crib flush = 0, got ${crib4Flush.value.total}`);
+  assert.equal(crib5Flush.value.total, 5, `Expected 5-card crib flush = 5, got ${crib5Flush.value.total}`);
+
+  // 4. Verify Pegging scorer: out-of-order run 4♠(3), 6♥(18), 5♦(30) => 15 for 2 + Run of 3 (+3) = +5
+  const pegRun = callChecked('testScorePeg', { card: 30, run: [3, 18], count: 10 });
+  assert.equal(pegRun.value.pts, 5, `Expected pegging 15+Run3 = 5 pts, got ${pegRun.value.pts}`);
+
+  // 5. Play a full seeded hand from Discard -> Pegging -> Show -> Next Deal
+  let r = callChecked('onHint');
+  maxSteps = Math.max(maxSteps, r.steps || 0);
+  r = callChecked('onActionClick'); // commit discards & cut starter
+  maxSteps = Math.max(maxSteps, r.steps || 0);
+
+  let guard = 0;
+  while (callChecked('getPhase').value === 1 && guard < 80) {
+    guard++;
+    r = callChecked('onTick', 1.0);
+    maxSteps = Math.max(maxSteps, r.steps || 0);
+    if (callChecked('getPhase').value !== 1) break;
+    let played = false;
+    for (let slot = 0; slot < 4; slot++) {
+      const prevCount = engine.vars.run_count;
+      const prevPhase = callChecked('getPhase').value;
+      r = callChecked('onCardClick', String(slot));
+      maxSteps = Math.max(maxSteps, r.steps || 0);
+      if (engine.vars.run_count !== prevCount || callChecked('getPhase').value !== prevPhase) {
+        played = true;
+        break;
+      }
+    }
+    if (!played) {
+      r = callChecked('onActionClick'); // Say Go
+      maxSteps = Math.max(maxSteps, r.steps || 0);
+    }
+  }
+  const showPhase = callChecked('getPhase').value;
+  assert.ok(showPhase >= 2 && showPhase <= 5, `Expected Cribbage to reach Show/Finish after pegging, got phase=${showPhase}`);
+
+  // Step through Show phases to next deal (or match end)
+  for (let s = 0; s < 4 && callChecked('getPhase').value >= 2 && callChecked('getPhase').value <= 4; s++) {
+    r = callChecked('onActionClick');
+    maxSteps = Math.max(maxSteps, r.steps || 0);
+  }
+  assert.ok(maxSteps <= STEP_CEILING, `Cribbage step count ${maxSteps} exceeded ceiling ${STEP_CEILING}`);
+  return { maxObservedSteps: maxSteps, scores: callChecked('getScores').value };
+}
+
 function main() {
   console.log('🧪 Running Deterministic Board-Game VM, Pure S-Expr & BSL Gesture-Queue Regression Suite...');
   const { ASTScriptVM, resetRng } = loadVmRuntime();
@@ -826,6 +891,11 @@ function main() {
     `   ✅ Backgammon VM (seeded): openingHint=${backgammon.openingHintSteps}, doublesHint=${backgammon.doublesHintSteps}, hardAiDoubles=${backgammon.hardAiDoublesSteps}, max=${backgammon.maxObservedSteps}/${STEP_CEILING} steps (0 errors)`
   );
 
+  const cribbage = testCribbage(ASTScriptVM, resetRng);
+  console.log(
+    `   ✅ Cribbage VM (seeded): 29-pt/24-pt/crib-flush/pegging + full round passed, scores=${cribbage.scores.p}-${cribbage.scores.a}, max=${cribbage.maxObservedSteps}/${STEP_CEILING} steps (0 errors)`
+  );
+
   const corpus = testPureSexprCartridgesAndPromptSpecs();
   console.log(
     `   ✅ Pure S-Expr Corpus: ${corpus.pureSexprCount}/${corpus.totalCartridges} pure S-expr cartridges clean + SVG-paired; prompt-specs=${corpus.promptSpecCount} (~${corpus.avgPromptSpecTokens} tokens avg)`
@@ -834,7 +904,7 @@ function main() {
   testBslUserActivationFallbackContract();
   console.log('   ✅ BSL Avatar: userActivation guard + 12s TTL + route/reset/swap queue clear + disconnect cleanup verified');
 
-  console.log('\n🎉 SUCCESS: All deterministic board-game VM, 90-cartridge S-expr, and BSL lifecycle checks passed!');
+  console.log('\n🎉 SUCCESS: All deterministic board-game VM, cartridge S-expr, and BSL lifecycle checks passed!');
 }
 
 main();

@@ -206,9 +206,10 @@ The engine automatically computes perspective scale, depth-fog opacity, and z-in
 
 ## 6.5. Shared Empty Primitive Shape Catalogue (`ast-primitives.js`)
 
-Instead of hand-coding repetitive cards, buttons, pills, panels, planets, atoms, or lab glassware in every cartridge, Lumina Player provides a **strictly lazy-loaded (`6.37 KB` gzipped, `0 KB` when unused) catalogue of 16 reusable empty SVG primitives**:
+Instead of hand-coding repetitive cards, buttons, pills, panels, playing cards, coins, banknotes, planets, atoms, or lab glassware in every cartridge, Lumina Player provides a **strictly lazy-loaded (`7.91 KB` gzipped, `0 KB` when unused) catalogue of 19 reusable empty SVG primitives**:
 
 - **UI & Containers:** `card` (optional `:header` bar), `pill`, `panel` (with corner bolts), `button`, `speech-bubble`, `shield`
+- **Games & Finance:** `playing-card` (`:rank`, `:suit`, `:face-down`, `:pip-fill`, `:back-fill`), `coin` (`:sides` `0`=circle / `7`=UK 50p heptagon / `12`=UK £1 dodecagon, `:rim`, `:rim-fill`, `:currency`, `:value`), `banknote` (`:currency`, `:value`, `:accent`)
 - **Science & Instruments:** `planet` (optional `:ring` + `:rim`), `atom` (`orbital` or `bohr` `:shells`), `beaker` (`:ticks`), `flask`, `dial` (`:ticks`)
 - **Geometry & Diagrams:** `hexagon`, `polygon` (`:sides`), `star` (`:points`), `arrow`, `grid-frame` (`:cols` / `:rows`)
 
@@ -217,12 +218,13 @@ Primitives can be authored in **two interchangeable ways** (and mixed in the sam
 1. **Directly in `.ast` via `(:shapes ...)` (compiled into `.astb` `OP_SCENE_EXT` `"shapes"`, zero SVG markup required):**
    ```lisp
    (:shapes (
-     (:use-shape "card"   :id "info-card" :x 24 :y 24 :w 240 :h 140 :rx 12 :header 34 :fill "#0f172a" :stroke "#38bdf8" :label "ATOM INSPECTOR")
-     (:use-shape "button" :id "btn-reset" :target "#info-card" :x 16 :y 96 :w 100 :h 28 :rx 6 :fill "#1e293b" :stroke "#38bdf8" :label "Reset" :cursor "pointer")
-     (:use-shape "planet" :id "saturn"    :x 420 :y 240 :r 42 :ring true :ring-tilt -18 :fill "none" :stroke "#f59e0b")
+     (:use-shape "card"         :id "info-card" :x 24  :y 24  :w 240 :h 140 :rx 12 :header 34 :fill "#0f172a" :stroke "#38bdf8" :label "ATOM INSPECTOR")
+     (:use-shape "playing-card" :id "ace-spade" :x 300 :y 24  :w 68  :h 96  :rx 7  :fill "#fffef8" :stroke "#cbd5e1" :rank "A" :suit "♠" :data-slot "0" :cursor "pointer")
+     (:use-shape "coin"         :id "uk-50p"    :x 420 :y 72  :r 28  :sides 7 :value "50p" :stroke "#94a3b8")
+     (:use-shape "banknote"     :id "uk-ten"    :x 480 :y 38  :w 136 :h 68  :currency "£" :value "10" :stroke "#d97706")
    ))
    ```
-   `(:for ...)` loops work directly inside `(:shapes ...)` to stamp repeated button strips, boards, or periodic chips in a couple of lines.
+   `(:for ...)` loops work directly inside `(:shapes ...)` to stamp repeated card hands, coin trays, button strips, or boards in a couple of lines (for example, `cribbage.svg` is only **109 lines / 2.73 KB gz** while stamping 22 interactive `playing-card` slots, HUD pills, buttons, and breakdown cards!).
 
 2. **Inline in `.svg` via `data-primitive="..."` placeholders:**
    ```xml
@@ -231,9 +233,9 @@ Primitives can be authored in **two interchangeable ways** (and mixed in the sam
    ```
 
 ### Standard Sub-Part IDs & Extensibility
-- When a primitive has `:id "my-btn"` (or `id="my-btn"`), hydrated child elements automatically receive deterministic IDs for reactive `:bindings`: `#my-btn-body`, `#my-btn-header`, `#my-btn-label`, `#my-btn-nucleus`, `#my-btn-ring`, `#my-btn-ring-back`, `#my-btn-rim`, `#my-btn-pivot`, `#my-btn-lines`, and `#my-btn-orbit-0..5`.
+- When a primitive has `:id "my-el"` (or `id="my-el"`), hydrated child elements automatically receive deterministic IDs for reactive `:bindings`: `-body`, `-header`, `-label`, `-nucleus`, `-ring`, `-ring-back`, `-rim`, `-pivot`, `-lines`, `-orbit-0..5`, `-face`/`-back`/`-rank-tl`/`-rank-br`/`-suit-tl`/`-suit-br`/`-pip` (`playing-card`), `-value` (`coin`/`banknote`), and `-frame`/`-band`/`-seal`/`-corner-tl`/`-corner-br` (`banknote`).
 - Custom primitives can be added at runtime via `ASTShapePrimitives.register(kind, { category, origin, defaults, build })`.
-- **When to use:** Ideal as the default for **new cartridges, repeated multi-element UI/diagrams, and Gemini Nano AI generation** (cuts 15–34% of SVG lines and eliminates broken markup, verified on `atom`, `solar-system`, and `electronic-project-lab`). For existing handcrafted SVGs, gzip already compresses repeated `<rect>` tags tightly, so bulk-migrating legacy artwork purely for wire bytes is unnecessary.
+- **When to use:** Ideal as the default for **new cartridges, card/money games, repeated UI/diagrams, and Gemini Nano AI generation** (cuts 15–80% of raw SVG lines and eliminates broken markup, demonstrated on `cribbage`, `atom`, `solar-system`, and `electronic-project-lab`). For existing handcrafted SVGs, gzip already compresses repeated `<rect>` tags tightly, so bulk-migrating legacy artwork purely for wire bytes is unnecessary.
 
 ---
 

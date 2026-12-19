@@ -26,7 +26,7 @@ const ROOT_DIR = process.cwd();
 const PLAYER_DIR = path.join(ROOT_DIR, 'static', 'player');
 
 function loadPlayerVm() {
-  const ctx: any = { console, window: {}, globalThis: {} };
+  const ctx: any = { console, TextDecoder, window: {}, globalThis: {} };
   ctx.window = ctx;
   ctx.globalThis = ctx;
   vm.createContext(ctx);
@@ -114,6 +114,7 @@ function run() {
   const expectedKinds = [
     'card', 'pill', 'panel', 'planet', 'atom', 'beaker', 'flask', 'dial',
     'hexagon', 'polygon', 'star', 'arrow', 'speech-bubble', 'grid-frame', 'button', 'shield',
+    'playing-card', 'coin', 'banknote',
   ];
   const listed = prim.list();
   assert.strictEqual(listed.length, expectedKinds.length, `Expected ${expectedKinds.length} built-in primitives, got ${listed.length}`);
@@ -135,6 +136,9 @@ function run() {
       (:shapes (
         (:use-shape "planet" :id "saturn" :x 200 :y 220 :r 48 :ring true :ring-tilt -20 :stroke "#fbbf24" :label "Saturn")
         (:use-shape "atom" :id "carbon" :x 560 :y 220 :r 58 :shells 3 :nucleus-fill "#ef4444" :stroke "#22d3ee")
+        (:use-shape "playing-card" :id "ace-spades" :x 40 :y 40 :w 68 :h 96 :rank "A" :suit "♠" :data-slot "0" :role "button" :tabindex 0)
+        (:use-shape "coin" :id "uk-50p" :x 180 :y 88 :r 28 :sides 7 :value "50p" :stroke "#94a3b8")
+        (:use-shape "banknote" :id "uk-tenner" :x 260 :y 54 :w 136 :h 68 :currency "£" :value "10" :stroke "#d97706")
         (:for i (0 2)
           (:use-shape "card" :id "card-{{i}}" :target "#cards-layer" :x {{i*160}} :y 320 :w 140 :h 96 :header 24 :label "Card {{i+1}}"))
       ))
@@ -145,17 +149,25 @@ function run() {
   `;
   const parsed = parseAst(sampleAst);
   assert.ok(parsed && Array.isArray(parsed.shapes), 'parseAst must produce scene.shapes');
-  assert.strictEqual(parsed.shapes.length, 5, 'Expected 2 direct shapes + 3 macro-expanded cards');
+  assert.strictEqual(parsed.shapes.length, 8, 'Expected 5 direct shapes + 3 macro-expanded cards');
   assert.strictEqual(parsed.shapes[0].kind, 'planet');
   assert.strictEqual(parsed.shapes[0].ring, true);
   assert.strictEqual(parsed.shapes[0].ringTilt, -20);
   assert.strictEqual(parsed.shapes[1].kind, 'atom');
   assert.strictEqual(parsed.shapes[1].shells, 3);
-  assert.strictEqual(parsed.shapes[2].id, 'card-0');
-  assert.strictEqual(parsed.shapes[4].id, 'card-2');
-  assert.strictEqual(parsed.shapes[4].target, '#cards-layer');
-  assert.strictEqual(parsed.shapes[4].label, 'Card 3');
-  console.log('  ✅ AST (:shapes / :use-shape) & (:for ...) macro expansion verified (5 stamped primitives).');
+  assert.strictEqual(parsed.shapes[2].kind, 'playing-card');
+  assert.strictEqual(parsed.shapes[2].rank, 'A');
+  assert.strictEqual(parsed.shapes[2].suit, '♠');
+  assert.strictEqual(parsed.shapes[2].dataSlot, '0');
+  assert.strictEqual(parsed.shapes[3].kind, 'coin');
+  assert.strictEqual(parsed.shapes[3].sides, 7);
+  assert.strictEqual(parsed.shapes[4].kind, 'banknote');
+  assert.strictEqual(parsed.shapes[4].currency, '£');
+  assert.strictEqual(parsed.shapes[5].id, 'card-0');
+  assert.strictEqual(parsed.shapes[7].id, 'card-2');
+  assert.strictEqual(parsed.shapes[7].target, '#cards-layer');
+  assert.strictEqual(parsed.shapes[7].label, 'Card 3');
+  console.log('  ✅ AST (:shapes / :use-shape) & (:for ...) macro expansion verified (8 stamped primitives).');
 
   // 3. Binary .astb lossless round-trip parity (TS + JS decoders)
   const compiledScene: BytecodeCompiledScene = {
@@ -174,8 +186,8 @@ function run() {
   const bin = compileSceneToBytecode(compiledScene);
   const tsDecoded = decompileBytecodeToScene(bin);
   const jsDecoded = jsDecode(bin);
-  assert.strictEqual(tsDecoded.shapes?.length, 5, 'TS .astb decoder must preserve all 5 shapes');
-  assert.strictEqual(jsDecoded.shapes?.length, 5, 'JS .astb decoder must preserve all 5 shapes');
+  assert.strictEqual(tsDecoded.shapes?.length, 8, 'TS .astb decoder must preserve all 8 shapes');
+  assert.strictEqual(jsDecoded.shapes?.length, 8, 'JS .astb decoder must preserve all 8 shapes');
   assert.strictEqual(
     JSON.stringify(jsDecoded.shapes),
     JSON.stringify(tsDecoded.shapes),
@@ -186,7 +198,7 @@ function run() {
     JSON.stringify(parsed.shapes),
     '.astb round-trip must preserve every parsed shape field losslessly'
   );
-  console.log(`  ✅ Binary .astb round-trip verified (${bin.byteLength} B total for 5 parametric primitives).`);
+  console.log(`  ✅ Binary .astb round-trip verified (${bin.byteLength} B total for 8 parametric primitives).`);
 
   // 4. Runtime DOM hydration (both :use-shape entries and SVG data-primitive placeholders)
   const doc = new MockSvgDoc();
@@ -208,10 +220,13 @@ function run() {
   root.appendChild(svgPlaceholder);
 
   const count1 = prim.hydrateContainer(root, jsDecoded.shapes);
-  assert.strictEqual(count1, 6, 'Expected 1 SVG placeholder + 5 AST shapes hydrated');
+  assert.strictEqual(count1, 9, 'Expected 1 SVG placeholder + 8 AST shapes hydrated');
   assert.ok(root.querySelector('#saturn-ring'), 'Hydrated planet must expose #saturn-ring sub-part for bindings');
   assert.ok(root.querySelector('#carbon-nucleus'), 'Hydrated atom must expose #carbon-nucleus sub-part');
   assert.ok(root.querySelector('#carbon-orbit-2'), 'Hydrated atom must expose 3 orbital rings');
+  assert.ok(root.querySelector('#ace-spades-rank-tl') && root.querySelector('#ace-spades-pip') && root.querySelector('#ace-spades-back'), 'Hydrated playing-card must expose rank, pip, and back sub-parts');
+  assert.ok(root.querySelector('#uk-50p-rim') && root.querySelector('#uk-50p-value'), 'Hydrated coin must expose rim and value sub-parts');
+  assert.ok(root.querySelector('#uk-tenner-band') && root.querySelector('#uk-tenner-seal') && root.querySelector('#uk-tenner-value'), 'Hydrated banknote must expose band, seal, and value sub-parts');
   assert.strictEqual(cardsLayer.children.length, 3, 'Targeted cards must mount inside #cards-layer');
   assert.strictEqual(
     svgPlaceholder.children[svgPlaceholder.children.length - 1].getAttribute('id'),

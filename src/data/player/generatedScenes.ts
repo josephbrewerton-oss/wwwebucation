@@ -1287,6 +1287,26 @@ export const PRESET_OPTIONS: ScenePresetOption[] = [
     "checkpointCount": 0
   },
   {
+    "id": "cribbage",
+    "base": "cribbage",
+    "type": "Sim",
+    "kind": "lab",
+    "isPlayableScene": true,
+    "has3D": false,
+    "label": "Cribbage — Mental Arithmetic, Combinatorics & Pegging",
+    "stage": "MATHEMATICS & STRATEGY",
+    "oakId": "OAK-KS3-MAT-CRIBBAGE",
+    "oakUnit": "ks3-mathematics-cribbage",
+    "subject": "Mathematics",
+    "isCore": true,
+    "featured": false,
+    "tier": "core",
+    "mount": "/curriculum/mathematics/cribbage",
+    "section": "Mathematics & Geometry",
+    "hasCheckpoints": false,
+    "checkpointCount": 0
+  },
+  {
     "id": "domino-multiplication",
     "base": "domino-multiplication",
     "type": "Sim",

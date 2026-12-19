@@ -3037,6 +3037,20 @@
       setStr('className', 'class', 'className');
       setStr('pedagogical', 'pedagogical', 'data-pedagogical');
       setStr('cursor', 'cursor');
+      setStr('rank', 'rank');
+      setStr('suit', 'suit');
+      setStr('pipFill', 'pip-fill', 'pipFill');
+      setStr('backFill', 'back-fill', 'backFill');
+      setStr('backStroke', 'back-stroke', 'backStroke');
+      setStr('value', 'value');
+      setStr('currency', 'currency');
+      setStr('rimFill', 'rim-fill', 'rimFill');
+      setStr('rimStroke', 'rim-stroke', 'rimStroke');
+      setStr('accent', 'accent');
+      setStr('dataSlot', 'data-slot', 'dataSlot');
+      setStr('dataVal', 'data-val', 'dataVal');
+      setStr('role', 'role');
+      setStr('ariaLabel', 'aria-label', 'ariaLabel');
 
       setNum('x', 'x');
       setNum('y', 'y');
@@ -3063,10 +3077,12 @@
       setNum('cols', 'cols');
       setNum('rows', 'rows');
       setNum('fontSize', 'font-size', 'fontSize');
+      setNum('tabindex', 'tabindex');
 
       setBool('ring', 'ring');
       setBool('rim', 'rim');
       setBool('bolts', 'bolts');
+      setBool('faceDown', 'face-down', 'faceDown');
 
       shapes.push(entry);
     });

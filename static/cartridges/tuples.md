@@ -233,18 +233,20 @@ Requires `(:camera :fov 520 :cx 400 :cy 250 :z-offset 320 :yaw 0 :pitch 0)`.
 - `(:3d-polygon :target "#face-1" :points "x1,y1,z1;x2,y2,z2;...")`
 
 ### 5.6 Shared Empty Primitive Shapes (`:shapes` & `data-primitive`)
-Stamp reusable, empty/unfilled vector templates from `static/player/ast-primitives.js` (`card`, `panel`, `pill`, `badge`, `button`, `planet`, `ringed-planet`, `atom`, `molecule`, `dial`, `bar-gauge`, `callout`, `flask`, `cell`, `star`, `arrow`) once on mount before `:bindings` and `:gestures` attach:
+Stamp reusable, empty/unfilled vector templates from `static/player/ast-primitives.js` (`card`, `pill`, `panel`, `planet`, `atom`, `beaker`, `flask`, `dial`, `hexagon`, `polygon`, `star`, `arrow`, `speech-bubble`, `grid-frame`, `button`, `shield`, `playing-card`, `coin`, `banknote`) once on mount before `:bindings` and `:gestures` attach:
 ```lisp
-(:shapes
-  (:use-shape :id "info-card" :kind "card" :parent "#ui-layer"
-    :x 20 :y 20 :w 240 :h 130 :rx 12 :header-h 30
-    :fill "#0f172a" :stroke "#38bdf8" :title "Telemetry")
+(:shapes (
+  (:use-shape "playing-card" :id "card-0" :target "#hand-layer"
+    :x 40 :y 336 :w 68 :h 96 :rx 7 :fill "#fffef8" :stroke "#cbd5e1"
+    :rank "A" :suit "♠" :data-slot "0" :role "button" :tabindex 0 :cursor "pointer")
+  (:use-shape "coin" :id "uk-50p" :target "#till-layer" :x 180 :y 90 :r 28 :sides 7 :value "50p")
+  (:use-shape "banknote" :id "uk-10" :target "#till-layer" :x 240 :y 56 :w 136 :h 68 :currency "£" :value "10")
   (:for i (0 3)
-    (:use-shape :id "btn-{{i}}" :kind "button" :parent "#btn-bar"
-      :x (+ 20 (* {{i}} 90)) :y 420 :w 80 :h 32 :rx 8
-      :class "ctrl-btn" :data-idx "{{i}}" :role "button" :tabindex 0)))
+    (:use-shape "button" :id "btn-{{i}}" :target "#btn-bar"
+      :x {{i*90}} :y 420 :w 80 :h 32 :rx 8 :class "ctrl-btn" :data-slot "{{i}}" :role "button" :tabindex 0))
+))
 ```
-Equivalent SVG stage placeholders (`<g id="info-card" data-primitive="card" data-w="240" data-h="130" .../>`) are also hydrated automatically on mount, preserving any custom child elements authored inside the `<g>`. Deterministic sub-part IDs (`#<id>-body`, `#<id>-header`, `#<id>-label`, `#<id>-title`, `#<id>-nucleus`, `#<id>-orbit-1`, `#<id>-ring`, etc.) can be bound directly in `:bindings`. Compiles losslessly into `.astb` via `OP_SCENE_EXT` (`"shapes"`).
+Equivalent SVG stage placeholders (`<g id="info-card" data-primitive="card" data-w="240" data-h="130" .../>`) are also hydrated automatically on mount, preserving any custom child elements authored inside the `<g>`. Deterministic sub-part IDs (`#<id>-body`, `#<id>-header`, `#<id>-label`, `#<id>-face`/`-back`/`-rank-tl`/`-suit-tl`/`-pip`, `#<id>-value`/`-rim`/`-band`/`-seal`, `#<id>-nucleus`, `#<id>-orbit-0..5`, `#<id>-ring`, etc.) can be bound directly in `:bindings`. Compiles losslessly into `.astb` via `OP_SCENE_EXT` (`"shapes"`).
 
 ---
 
