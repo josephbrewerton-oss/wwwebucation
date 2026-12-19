@@ -898,7 +898,8 @@
           matchBoards: (parsedAst && parsedAst.matchBoards) || registryScene.matchBoards || [],
           circuitLabs: (parsedAst && parsedAst.circuitLabs) || registryScene.circuitLabs || [],
           brickBuilders: (parsedAst && parsedAst.brickBuilders) || registryScene.brickBuilders || [],
-          scripts: (parsedAst && parsedAst.scripts) || registryScene.scripts || []
+          scripts: (parsedAst && parsedAst.scripts) || registryScene.scripts || [],
+          shapes: (parsedAst && parsedAst.shapes) || registryScene.shapes || []
         };
 
         this.sceneCache[presetId] = scene;
@@ -1294,6 +1295,7 @@
       circuitLabs: sceneData.circuitLabs || (parsedAst && parsedAst.circuitLabs) || [],
       brickBuilders: sceneData.brickBuilders || (parsedAst && parsedAst.brickBuilders) || [],
       scripts: sceneData.scripts || (parsedAst && parsedAst.scripts) || [],
+      shapes: sceneData.shapes || (parsedAst && parsedAst.shapes) || [],
       svgText: svgText,
       astSource: astText || '',
       astbBase64: sceneData.astbBase64 || '',

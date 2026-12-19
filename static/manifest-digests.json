@@ -1,7 +1,7 @@
 {
   "version": "1.0.0",
-  "compositeHash": "22e0bcfce40d",
-  "generatedAt": "2026-12-19T19:23:06.814Z",
+  "compositeHash": "788b04993bb0",
+  "generatedAt": "2026-12-19T19:35:18.267Z",
   "files": {
     "nano-map.ast": "568a99c10f2f08b8",
     "manifest.json": "8c11f205e24a81fc",
@@ -32,7 +32,7 @@
     "player/ast-ai-director.js": "b928822d10eab6f9",
     "player/ast-file-ingest.js": "bd94120b49893e18",
     "player/ast-svg-integrity.js": "47b67bc1d58620a0",
-    "player/ast-loader.js": "1eeca335d82108c3",
+    "player/ast-loader.js": "18816b72899b9c15",
     "player/ast-state-scorm.js": "fc13ba22a49e3609",
     "player/ast-script-vm.js": "b011a3d0ba4828e1",
     "player/ast-engine.js": "be67266c24fbc9ec",
