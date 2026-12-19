@@ -3774,8 +3774,8 @@
         this.icSocketRoot.setAttribute('filter', 'url(#cl-ic-shadow)');
       }
       const ic = this.icById.get(this.activeIcId) || this.ics[0] || {
-        id: 'ne555', name: 'NE555', subtitle: 'Timer / Osc',
-        pinout: ['GND', 'TRIG', 'OUT', 'RST', 'CTRL', 'THRES', 'DISCH', 'VCC']
+        id: 'ne555', name: 'NE555', subtitle: 'TIMER',
+        pinout: ['GND', 'TRG', 'OUT', 'RST', 'CTL', 'THR', 'DIS', 'VCC']
       };
       const pins = Array.isArray(ic.pinout) && ic.pinout.length >= 8
         ? ic.pinout
@@ -3816,27 +3816,27 @@
       this.icSocketRoot.appendChild(notch);
 
       const dot1 = document.createElementNS(SVG_NS, 'circle');
-      dot1.setAttribute('cx', '483'); dot1.setAttribute('cy', '328');
-      dot1.setAttribute('r', '2'); dot1.setAttribute('fill', '#94a3b8');
+      dot1.setAttribute('cx', '483'); dot1.setAttribute('cy', '326.5');
+      dot1.setAttribute('r', '1.8'); dot1.setAttribute('fill', '#94a3b8');
       this.icSocketRoot.appendChild(dot1);
 
-      // Laser-etched IC Part Name & Subtitle
+      // Laser-etched IC Part Name & Subtitle (positioned in the clear vertical gaps between pin rows)
       const title = document.createElementNS(SVG_NS, 'text');
-      title.setAttribute('x', '521'); title.setAttribute('y', '359');
+      title.setAttribute('x', '521'); title.setAttribute('y', '364.5');
       title.setAttribute('text-anchor', 'middle');
       title.setAttribute('font-family', 'monospace');
-      title.setAttribute('font-size', '10.5'); title.setAttribute('font-weight', '900');
+      title.setAttribute('font-size', '8.5'); title.setAttribute('font-weight', '900');
       title.setAttribute('fill', '#f8fafc');
       title.textContent = ic.name;
       this.icSocketRoot.appendChild(title);
 
       const sub = document.createElementNS(SVG_NS, 'text');
-      sub.setAttribute('x', '521'); sub.setAttribute('y', '371');
+      sub.setAttribute('x', '521'); sub.setAttribute('y', '384');
       sub.setAttribute('text-anchor', 'middle');
       sub.setAttribute('font-family', 'monospace');
-      sub.setAttribute('font-size', '6.6'); sub.setAttribute('font-weight', '700');
+      sub.setAttribute('font-size', '5.8'); sub.setAttribute('font-weight', '700');
       sub.setAttribute('fill', '#38bdf8');
-      sub.textContent = ic.subtitle || 'DIP-8 IC';
+      sub.textContent = ic.subtitle || 'DIP-8';
       this.icSocketRoot.appendChild(sub);
 
       // Pinout Labels + 8 Live Pin-State LEDs (counter-clockwise: 1-4 left top->down, 5-8 right bottom->top)
@@ -3847,11 +3847,11 @@
         const y = leftYs[row];
 
         const lbl = document.createElementNS(SVG_NS, 'text');
-        lbl.setAttribute('x', isLeft ? '486' : '556');
-        lbl.setAttribute('y', String(y + 2.4));
+        lbl.setAttribute('x', isLeft ? '485' : '557');
+        lbl.setAttribute('y', String(y + 2.1));
         lbl.setAttribute('text-anchor', isLeft ? 'start' : 'end');
         lbl.setAttribute('font-family', 'monospace');
-        lbl.setAttribute('font-size', '6.2');
+        lbl.setAttribute('font-size', '5.8');
         lbl.setAttribute('font-weight', '700');
         lbl.setAttribute('fill', '#cbd5e1');
         lbl.textContent = `${p + 1}:${pins[p]}`;
@@ -3860,7 +3860,7 @@
         const led = document.createElementNS(SVG_NS, 'circle');
         led.setAttribute('cx', isLeft ? '480' : '562');
         led.setAttribute('cy', String(y));
-        led.setAttribute('r', '2.3');
+        led.setAttribute('r', '2.2');
         led.setAttribute('fill', '#334155');
         this.icSocketRoot.appendChild(led);
         this._icPinDots[p] = led;
