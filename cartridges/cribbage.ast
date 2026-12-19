@@ -1,5 +1,6 @@
-;; Pure-SVG Cribbage — Powered by Shared Empty Primitives (playing-card, card, pill, button)
-;; & Lumina's Lazy Sandboxed Mini-JS VM (:script). Zero eval, zero DOM access, 100% offline.
+;; Cartridge: Cribbage — Mental Arithmetic, Combinatorics & Pegging (cribbage)
+;; Stage: MATHEMATICS & STRATEGY | Mode: Sim | Primitives: playing-card, card, pill, button
+;; Remix: vars=[p_score, a_score, run_count, starter_down, action_label (+186 more)] | script=cribbage-rules | .astb compatible
 
 (:scene
   :id "cribbage"
