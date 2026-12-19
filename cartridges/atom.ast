@@ -120,8 +120,9 @@
     (:target "#atom-charge-readout" :attr "textContent" :expr "chargeReadout")
     (:target "#atom-isotope-readout" :attr "textContent" :expr "isotopeReadout")
     (:target "#atom-stability-txt"
-      (:attr "textContent" "computed.stabilityText")
+      (:attr "textContent" "stabilityText")
       (:attr "fill" "(if isStable \"#6ee7b7\" \"#fde68a\")"))
+
     (:target "#atom-stability-bg"
       (:attr "fill" "(if isStable \"#064e3b\" \"#451a03\")")
       (:attr "stroke" "(if isStable \"#10b981\" \"#f59e0b\")"))
@@ -202,10 +203,10 @@
       :z "(* (sin (* t PI 2 0.8 (or orbitSpeed 1))) 75)"
       :base-r 6)
     (:target "#atom-e2" :type "3d-node"
-      :x "(* -75 (cos (* t PI 2 3 (or orbitSpeed 1))))"
-      :y "(* -35 (sin (* t PI 2 3 (or orbitSpeed 1))))"
-      :z "(* -75 (sin (* t PI 2 3 (or orbitSpeed 1))))"
-      :base-r 6)
+      :x "(* -75 (cos (* t PI 2 0.8 (or orbitSpeed 1))))"
+      :y "(* -35 (sin (* t PI 2 0.8 (or orbitSpeed 1))))"
+      :z "(* -75 (sin (* t PI 2 0.8 (or orbitSpeed 1))))"
+    :base-r 6)
     (:for k (1 2)
       (:target "#atom-e{{k}}" :attr "display" :expr "(if (>= eCount {{k}}) \"inline\" \"none\")")
     )
