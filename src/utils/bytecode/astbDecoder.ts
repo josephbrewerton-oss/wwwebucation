@@ -889,7 +889,9 @@ export function decompileBytecodeToScene(buffer: ArrayBuffer | Uint8Array): Byte
         offset += 12; // minVal, maxVal, stepVal (f32 * 3)
         offset += 2; // labelIdx (u16)
         const vName = strTable.get(nameIdx);
-        scene.vars![vName] = val;
+        if (vName && vName !== '__proto__' && vName !== 'constructor' && vName !== 'prototype') {
+          scene.vars![vName] = val;
+        }
         break;
       }
       case OP_INPUT: {

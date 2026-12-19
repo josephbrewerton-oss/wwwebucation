@@ -276,13 +276,23 @@ function _compileSceneWithStringOrder(
   }
 
   // 3. Variables & Inputs
+  const RESERVED_INTERNAL_VARS = new Set([
+    '__proto__',
+    'constructor',
+    'prototype',
+    '_simClock',
+    '_solarClock',
+    '_attr',
+    '_el',
+  ]);
   if (scene.vars && typeof scene.vars === 'object') {
     for (const [k, v] of Object.entries(scene.vars)) {
-      if (k.startsWith('_')) continue;
+      if (RESERVED_INTERNAL_VARS.has(k)) continue;
       appendU8(OP_VAR);
       appendU16(strTable.intern(k));
       const isObj = v && typeof v === 'object';
       const actualVal = isObj ? (v.val !== undefined ? v.val : (v.defaultValue !== undefined ? v.defaultValue : v.value)) : v;
+      let numValForBounds = 0;
       if (typeof actualVal === 'boolean') {
         appendU8(3);
         appendF32(actualVal ? 1 : 0);
@@ -290,11 +300,16 @@ function _compileSceneWithStringOrder(
         appendU8(2);
         appendF32(strTable.intern(actualVal));
       } else {
+        numValForBounds = Number(actualVal) || 0;
         appendU8(1);
-        appendF32(Number(actualVal) || 0);
+        appendF32(numValForBounds);
       }
-      appendF32(isObj && typeof v.min === 'number' ? v.min : 0); // min
-      appendF32(isObj && typeof v.max === 'number' ? v.max : 100); // max
+      const rawMin = isObj && typeof v.min === 'number' ? v.min : 0;
+      const rawMax = isObj && typeof v.max === 'number' ? v.max : 100;
+      const safeMin = typeof actualVal === 'number' ? Math.min(rawMin, numValForBounds) : rawMin;
+      const safeMax = typeof actualVal === 'number' ? Math.max(rawMax, numValForBounds) : rawMax;
+      appendF32(safeMin); // min
+      appendF32(safeMax); // max
       appendF32(isObj && typeof v.step === 'number' ? v.step : 1); // step
       appendU16(strTable.intern((isObj && v.label) ? v.label : k));
     }
@@ -603,7 +618,7 @@ function _compileSceneWithStringOrder(
   const compactVarMap = (vars: Record<string, any>) => {
     const out: Record<string, any> = {};
     for (const [k, v] of Object.entries(vars)) {
-      if (k.startsWith('_')) continue;
+      if (RESERVED_INTERNAL_VARS.has(k)) continue;
       if (!v || typeof v !== 'object') {
         out[k] = v;
         continue;

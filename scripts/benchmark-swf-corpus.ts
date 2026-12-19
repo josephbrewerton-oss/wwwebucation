@@ -24,6 +24,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import vm from 'node:vm';
 import { transpileSwfToAst } from '../src/utils/swfAstParser';
+import { compileAstTextToBytecode, decompileBytecodeToScene } from '../src/utils/astBytecode';
 import { AVM1_RUNTIME_MODULES, AVM2_RUNTIME_MODULES } from './invariants/harness';
 import {
   buildFlashArcadeSampleSwf,
@@ -239,6 +240,145 @@ function createVmSandbox(which: 'avm1' | 'avm2') {
 // Benchmark Types & Execution
 // ============================================================================
 
+const JS_DECODER_SCRIPT = fs.readFileSync(
+  path.resolve('static/player/ast-bytecode-decoder.js'),
+  'utf8'
+);
+const jsDecoderSandbox: any = {
+  TextDecoder,
+  TextEncoder,
+  Uint8Array,
+  Int16Array,
+  Int32Array,
+  Float32Array,
+  Float64Array,
+  ArrayBuffer,
+  DataView,
+  Map,
+  Set,
+  Math,
+  Number,
+  String,
+  Boolean,
+  Array,
+  Object,
+  JSON,
+  console: { log() {}, warn() {}, error() {} },
+};
+jsDecoderSandbox.window = jsDecoderSandbox;
+jsDecoderSandbox.self = jsDecoderSandbox;
+jsDecoderSandbox.globalThis = jsDecoderSandbox;
+vm.runInContext(JS_DECODER_SCRIPT, vm.createContext(jsDecoderSandbox), {
+  filename: 'ast-bytecode-decoder.js',
+});
+const jsDecompileBytecode: (buf: Uint8Array) => any = jsDecoderSandbox.decompileBytecode;
+
+interface AstbAndKeyAudit {
+  astbRoundTripOk: boolean;
+  astbVarCount: number;
+  astbVarCollisions: string[];
+  declaredKeyBindings: string[];
+}
+
+function auditAstbAndKeys(astSource: string, swfVersion?: number): AstbAndKeyAudit {
+  const declaredKeyBindings: string[] = [];
+  const kbBlock = astSource.match(/\(:key-bindings\s*\(([\s\S]*?)\)\s*\)/);
+  if (kbBlock) {
+    const bindRe = /\(:bind\s+[^)]*:code\s+"([^"]+)"[^)]*\)/g;
+    let m: RegExpExecArray | null;
+    while ((m = bindRe.exec(kbBlock[1])) !== null) {
+      if (!declaredKeyBindings.includes(m[1])) declaredKeyBindings.push(m[1]);
+    }
+  }
+
+  const emittedVarNames: string[] = [];
+  const emittedVarVals = new Map<string, string | number | boolean>();
+  const duplicateVars: string[] = [];
+  const lowerSeen = new Map<string, string>();
+  const caseCollisions: string[] = [];
+
+  const varRe = /\(:var\s+:name\s+"((?:[^"\\]|\\.)*)"\s+:(?:val|initial)\s+([\d.\-]+|"((?:[^"\\]|\\.)*)"|true|false)/gi;
+  let vmMatch: RegExpExecArray | null;
+  while ((vmMatch = varRe.exec(astSource)) !== null) {
+    const name = vmMatch[1].replace(/\\"/g, '"');
+    const rawVal = vmMatch[2];
+    const parsedVal: string | number | boolean =
+      rawVal === 'true'
+        ? true
+        : rawVal === 'false'
+          ? false
+          : rawVal.startsWith('"')
+            ? (vmMatch[3] || '').replace(/\\"/g, '"')
+            : parseFloat(rawVal);
+
+    if (emittedVarVals.has(name)) {
+      duplicateVars.push(`dup:${name}`);
+    } else {
+      emittedVarNames.push(name);
+      emittedVarVals.set(name, parsedVal);
+    }
+    const lower = name.toLowerCase();
+    const prev = lowerSeen.get(lower);
+    if (prev && prev !== name && (swfVersion ?? 7) <= 6) {
+      caseCollisions.push(`case-v${swfVersion}:${prev}/${name}`);
+    } else if (!prev) {
+      lowerSeen.set(lower, name);
+    }
+  }
+
+  const collisions: string[] = [...duplicateVars, ...caseCollisions];
+  let roundTripOk = collisions.length === 0;
+
+  try {
+    const bin = compileAstTextToBytecode(astSource);
+    const tsScene: any = decompileBytecodeToScene(bin);
+    const jsScene: any = jsDecompileBytecode(bin);
+    const tsVars = tsScene?.vars || {};
+    const jsVars = jsScene?.vars || {};
+
+    for (const name of emittedVarNames) {
+      const hasTs = Object.prototype.hasOwnProperty.call(tsVars, name);
+      const hasJs = Object.prototype.hasOwnProperty.call(jsVars, name);
+      if (!hasTs) collisions.push(`ts-drop:${name}`);
+      if (!hasJs) collisions.push(`js-drop:${name}`);
+      if (hasTs && hasJs) {
+        const expected = emittedVarVals.get(name);
+        const unwrap = (v: any) =>
+          v !== null && typeof v === 'object'
+            ? Object.prototype.hasOwnProperty.call(v, 'value')
+              ? v.value
+              : Object.prototype.hasOwnProperty.call(v, 'val')
+                ? v.val
+                : v
+            : v;
+        const tsV = unwrap(tsVars[name]);
+        const jsV = unwrap(jsVars[name]);
+        const sameTs =
+          typeof expected === 'number' && typeof tsV === 'number'
+            ? Math.abs(expected - tsV) <= Math.max(1e-3, Math.abs(expected) * 1e-5)
+            : String(tsV) === String(expected);
+        const sameJs =
+          typeof expected === 'number' && typeof jsV === 'number'
+            ? Math.abs(expected - jsV) <= Math.max(1e-3, Math.abs(expected) * 1e-5)
+            : String(jsV) === String(expected);
+        if (!sameTs) collisions.push(`ts-val:${name}(${expected}!=${tsV})`);
+        if (!sameJs) collisions.push(`js-val:${name}(${expected}!=${jsV})`);
+      }
+    }
+    roundTripOk = collisions.length === 0;
+  } catch (err: any) {
+    roundTripOk = false;
+    collisions.push(`astb-err:${err?.message || String(err)}`);
+  }
+
+  return {
+    astbRoundTripOk: roundTripOk,
+    astbVarCount: emittedVarNames.length,
+    astbVarCollisions: collisions,
+    declaredKeyBindings,
+  };
+}
+
 interface CorpusEntry {
   name: string;
   source: string;
@@ -275,6 +415,10 @@ interface SwfBenchResult {
   runtimeErrors: string[];
   stalledPreloader: boolean;
   scriptThrottled: boolean;
+  astbRoundTripOk: boolean;
+  astbVarCount: number;
+  astbVarCollisions: string[];
+  declaredKeyBindings: string[];
   reasons: string[];
 }
 
@@ -308,6 +452,10 @@ async function benchmarkOneSwf(entry: CorpusEntry, framesToStep: number, probeIn
       runtimeErrors: [err?.message || String(err)],
       stalledPreloader: false,
       scriptThrottled: false,
+      astbRoundTripOk: false,
+      astbVarCount: 0,
+      astbVarCollisions: [],
+      declaredKeyBindings: [],
       reasons: [`Transpile exception: ${err?.message || String(err)}`],
     };
   }
@@ -337,9 +485,15 @@ async function benchmarkOneSwf(entry: CorpusEntry, framesToStep: number, probeIn
       runtimeErrors: [parsed.error || 'Unknown transpile failure'],
       stalledPreloader: false,
       scriptThrottled: false,
+      astbRoundTripOk: false,
+      astbVarCount: 0,
+      astbVarCollisions: [],
+      declaredKeyBindings: [],
       reasons: [parsed.error || 'Transpile failed'],
     };
   }
+
+  const astbAudit = auditAstbAndKeys(parsed.astSource, parsed.metadata?.version);
 
   const meta = parsed.metadata;
   const centrifuge = meta?.centrifuge;
@@ -382,6 +536,7 @@ async function benchmarkOneSwf(entry: CorpusEntry, framesToStep: number, probeIn
       runtimeErrors: [],
       stalledPreloader: false,
       scriptThrottled: false,
+      ...astbAudit,
       reasons: hasSvg ? [] : ['Static SWF produced 0 drawable SVG shapes.'],
     };
   }
@@ -453,6 +608,7 @@ async function benchmarkOneSwf(entry: CorpusEntry, framesToStep: number, probeIn
       runtimeErrors: health.runtimeErrors || [],
       stalledPreloader: Boolean(health.stalledPreloader),
       scriptThrottled: Boolean(health.scriptThrottled),
+      ...astbAudit,
       reasons: health.reasons || [],
     };
   } catch (err: any) {
@@ -485,6 +641,7 @@ async function benchmarkOneSwf(entry: CorpusEntry, framesToStep: number, probeIn
       runtimeErrors: [err?.message || String(err)],
       stalledPreloader: false,
       scriptThrottled: false,
+      ...astbAudit,
       reasons: [`VM mount/step crash: ${err?.message || String(err)}`],
     };
   }
@@ -597,6 +754,7 @@ async function main() {
     pad('Avg ms', 7, true),
     pad('p95 ms', 7, true),
     pad('Peak SVG', 8, true),
+    pad('ASTB/Keys', 12),
     pad('Gaps (Ops/API/Ext/Err)', 24),
   ].join(' | ');
   console.log(header);
@@ -604,6 +762,7 @@ async function main() {
 
   for (const r of results) {
     const gapStr = `${r.unhandledOpcodes.length}/${r.missingApis.length}/${r.externalCalls.length}/${r.runtimeErrors.length}`;
+    const astbKeyStr = `${r.astbRoundTripOk ? 'OK' : `ERR(${r.astbVarCollisions.length})`}/${r.declaredKeyBindings.length}k`;
     console.log(
       [
         pad(r.name, 26),
@@ -613,9 +772,16 @@ async function main() {
         pad(r.avgFrameMs.toFixed(2), 7, true),
         pad(r.p95FrameMs.toFixed(2), 7, true),
         pad(String(r.peakSvgNodes), 8, true),
+        pad(astbKeyStr, 12),
         pad(gapStr, 24),
       ].join(' | ')
     );
+    if (r.declaredKeyBindings.length > 0) {
+      console.log(`   ⌨  Keys (${r.declaredKeyBindings.length}): ${r.declaredKeyBindings.join(', ')}`);
+    }
+    if (r.astbVarCollisions.length > 0) {
+      console.log(`   ⚠  ASTB Var Collisions: ${r.astbVarCollisions.join(', ')}`);
+    }
     if (r.runtimeVerdict !== 'playable' && r.reasons.length > 0) {
       console.log(`   ↳ ${r.reasons.join(' | ')}`);
     }
@@ -649,6 +815,9 @@ async function main() {
   const total = results.length || 1;
   const pct = (n: number) => `${Math.round((n / total) * 100)}%`;
 
+  const astbRoundTripPassed = results.filter((r) => r.astbRoundTripOk).length;
+  const totalAstbCollisions = results.reduce((sum, r) => sum + r.astbVarCollisions.length, 0);
+
   console.log('\n--- Corpus Compatibility Scoreboard ---');
   console.log(
     `Playable: ${counts.playable}/${total} (${pct(counts.playable)})  |  ` +
@@ -656,7 +825,10 @@ async function main() {
     `Cannot-Play: ${counts['cannot-play']}/${total} (${pct(counts['cannot-play'])})  |  ` +
     `Errors: ${counts.error}/${total} (${pct(counts.error)})`
   );
-  console.log(`Preloader Stalls: ${preloaderStalls}  |  Throttled Loops: ${throttledCount}`);
+  console.log(
+    `Preloader Stalls: ${preloaderStalls}  |  Throttled Loops: ${throttledCount}  |  ` +
+    `ASTB Round-Trip: ${astbRoundTripPassed}/${total} (${totalAstbCollisions} var collision${totalAstbCollisions === 1 ? '' : 's'})`
+  );
 
   const printPareto = (label: string, map: Map<string, number>) => {
     const top = topEntries(map, 10);
@@ -695,6 +867,8 @@ async function main() {
         ...counts,
         preloaderStalls,
         throttledCount,
+        astbRoundTripPassed,
+        totalAstbCollisions,
         topMissingApis: topEntries(missingApiFreq, 25),
         topUnhandledOpcodes: topEntries(opcodeFreq, 25),
         topSkippedTags: topEntries(skippedTagFreq, 25),

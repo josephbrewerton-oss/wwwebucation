@@ -497,6 +497,24 @@ export function sanitizeAstIdent(raw: string): string {
   return cleaned || 'v';
 }
 
+/**
+ * Sanitizes an ActionScript variable identifier while preserving a legitimate leading
+ * underscore (e.g. `_score` stays distinct from `score`) and blocking prototype-hazard keys.
+ */
+export function sanitizeAstVarIdent(raw: string): string {
+  const trimmed = String(raw || '').trim();
+  if (!trimmed || trimmed === '__proto__' || trimmed === 'constructor' || trimmed === 'prototype') {
+    return 'v';
+  }
+  const hasLeadingUnderscore = trimmed.startsWith('_');
+  const cleaned = trimmed.replace(/[^a-zA-Z0-9_]/g, '_');
+  const result = hasLeadingUnderscore ? cleaned.replace(/^_+/, '_') : cleaned.replace(/^_+/, '');
+  if (!result || result === '_' || result === '__proto__' || result === 'constructor' || result === 'prototype') {
+    return 'v';
+  }
+  return result;
+}
+
 export function mapFlashKeyCode(keyCode: number): SwfKeyBindingSpec {
   switch (keyCode) {
     case 37: return { keyCode, domCode: 'ArrowLeft', varName: 'key_left' };

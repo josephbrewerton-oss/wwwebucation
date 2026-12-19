@@ -1050,7 +1050,9 @@
           const labelIdx = view.getUint16(offset, true); offset += 2;
           const vName = getStr(nameIdx);
           const vLabel = getStr(labelIdx);
-          scene.vars[vName] = val;
+          if (vName && vName !== '__proto__' && vName !== 'constructor' && vName !== 'prototype') {
+            scene.vars[vName] = val;
+          }
           break;
         }
         case 0x70: { // OP_INPUT

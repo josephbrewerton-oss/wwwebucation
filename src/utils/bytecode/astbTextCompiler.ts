@@ -1613,13 +1613,15 @@ export function compileAstTextToBytecode(astText: string, options?: AstBytecodeC
     }
   }
 
-  // Variables & Inputs
+  // Variables & Inputs (strictly case-sensitive; guard JS prototype pollution hazards)
+  const isSafeVarKey = (k: string): boolean =>
+    k !== '__proto__' && k !== 'constructor' && k !== 'prototype';
   const vars: Record<string, any> = {};
   const varBlocks = extractSexprBlocks(astText, ':var');
   varBlocks.forEach(vb => {
     const vName = extractSlot(vb, /:name\s+"([^"]+)"/i);
     const rawValMatch = vb.match(/:(?:val|initial)\s+([\d\.\-]+|"((?:[^"\\]|\\.)*)"|true|false)/i);
-    if (!vName || !rawValMatch) return;
+    if (!vName || !isSafeVarKey(vName) || !rawValMatch) return;
     const rawVal = rawValMatch[1];
     let val: any = 0;
     if (rawVal === 'true') val = true;
@@ -1657,6 +1659,7 @@ export function compileAstTextToBytecode(astText: string, options?: AstBytecodeC
     let vm: RegExpExecArray | null;
     while ((vm = varRegex.exec(astText)) !== null) {
       const vName = vm[1];
+      if (!isSafeVarKey(vName)) continue;
       const rawVal = vm[2];
       if (rawVal === 'true') vars[vName] = true;
       else if (rawVal === 'false') vars[vName] = false;

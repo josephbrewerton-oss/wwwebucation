@@ -7,6 +7,7 @@
 
 import {
   composeAvm1When,
+  scanAvm1BytecodeUsedKeys,
 } from "./swfActionAndTagDecoders";
 import {
   bytesToBase64,
@@ -16,6 +17,7 @@ import {
   mapFlashKeyCode,
   mapSwfButtonKeyCode,
   sanitizeAstIdent,
+  sanitizeAstVarIdent,
   swfBlendModeToCss,
   utf8ToBase64,
 } from "./swfBinaryReader";
@@ -586,7 +588,7 @@ export async function emitSwfStageAndAst(
       const ty = et.y + fontSize;
       const fill = et.color || '#f8fafc';
       if (et.varName) {
-        const cleanVar = sanitizeAstIdent(et.varName.replace(/^_root\.|^_level0\./i, ''));
+        const cleanVar = sanitizeAstVarIdent(et.varName.replace(/^_root\.|^_level0\./i, ''));
         if (cleanVar) {
           const trimmed = String(et.text ?? '').trim();
           const numVal = trimmed !== '' && Number.isFinite(Number(trimmed)) ? Number(trimmed) : et.text || '';
@@ -1228,7 +1230,7 @@ export async function emitSwfStageAndAst(
         // Start primed at frameStepSec when paused so clicking Play transitions with 0ms latency
         ensureVar('swf_anim_acc', entryStops ? frameStepSec : 0, 0, 10);
       }
-      ensureVar('swf_tick', 0, 0, 1000000);
+      ensureVar('swf_tick', 0);
 
       if (!isComplexVmSwf) {
       // Process entry-frame DoAction initial variable assignments before clip rules
@@ -1600,12 +1602,62 @@ export async function emitSwfStageAndAst(
             1: 37, 2: 39, 3: 36, 4: 35, 5: 45, 6: 46,
             8: 8, 13: 13, 14: 38, 15: 40, 16: 33, 17: 34, 18: 9, 19: 27,
           };
-          const fk = btnKeyToFlash[ba.keyCode] || ba.keyCode;
+          let fk = btnKeyToFlash[ba.keyCode] || ba.keyCode;
+          // DefineButton2 keyCode >= 32 encodes ASCII; map lowercase 'a'-'z' (97-122) to Flash keyCode 'A'-'Z' (65-90)
+          if (!btnKeyToFlash[ba.keyCode] && fk >= 97 && fk <= 122) {
+            fk -= 32;
+          }
           const spec = mapFlashKeyCode(fk);
           if (spec) registerUsedKeys([spec]);
         }
       }
     });
+    // Scan Tag 59 DoInitAction (AS2 class bodies) ONLY for active characters (placed on main/nested timelines
+    // or exported as non-framework user classes) and skip stock Flash IDE UI framework classes (mx.*, FUIComponent*).
+    if (initActions.length > 0) {
+      const isFrameworkExportName = (name: string): boolean =>
+        /^(?:__Packages\.)?(?:mx\.(?:managers|controls|core|skins|styles|events|effects|containers)\.|fl\.(?:controls|core|managers|containers)\.|FUIComponent|FStyleFormat|FScrollBar|FSelectableList|FTree|FListBox|FComboBox|FPushButton|FCheckBox|FRadioButton)/i.test(
+          name.trim()
+        );
+      const activeInitCharIds = new Set<number>();
+      const pendingSprites: number[] = [];
+      const markCharActive = (cid: number) => {
+        if (!Number.isFinite(cid) || cid <= 0 || activeInitCharIds.has(cid)) return;
+        activeInitCharIds.add(cid);
+        if (sprites.has(cid)) pendingSprites.push(cid);
+      };
+      for (const snap of timelineFrames) {
+        snap.entries.forEach((e) => markCharActive(e.characterId));
+      }
+      for (const [expName, cid] of Object.entries(exportsMap)) {
+        if (!isFrameworkExportName(expName)) markCharActive(cid);
+      }
+      for (const [cidStr, symName] of Object.entries(symbolClassMap)) {
+        if (!isFrameworkExportName(symName)) markCharActive(Number(cidStr));
+      }
+      while (pendingSprites.length > 0) {
+        const sid = pendingSprites.pop()!;
+        const sp = sprites.get(sid);
+        if (!sp) continue;
+        for (const sf of sp.frames) {
+          sf.entries.forEach((e) => markCharActive(e.characterId));
+        }
+      }
+      const decodeB64 = (b64: string): Uint8Array => {
+        if (typeof Buffer !== 'undefined') return new Uint8Array(Buffer.from(b64, 'base64'));
+        const bin = atob(b64);
+        const out = new Uint8Array(bin.length);
+        for (let bi = 0; bi < bin.length; bi++) out[bi] = bin.charCodeAt(bi);
+        return out;
+      };
+      for (const ia of initActions) {
+        if (ia.b64 && activeInitCharIds.has(ia.c)) {
+          try {
+            registerUsedKeys(scanAvm1BytecodeUsedKeys(decodeB64(ia.b64), { skipFrameworkClasses: true }));
+          } catch {}
+        }
+      }
+    }
 
     // Educational quizzes & math input boxes (editable DefineEditText): auto-register Enter, Backspace & Tab
     // into declarative (:key-bindings ...) so keyboard quiz entry works seamlessly across host player bindings.
@@ -1639,7 +1691,14 @@ export async function emitSwfStageAndAst(
     } else {
       dynamicLayerInner = allSvgElements.join('\n      ');
     }
-    if (!staticLayerInner.trim() && !dynamicLayerInner.trim()) {
+    const usedPlaceholderCard =
+      !isComplexVmSwf &&
+      sprites.size === 0 &&
+      buttons.size === 0 &&
+      editTexts.size === 0 &&
+      !staticLayerInner.trim() &&
+      !dynamicLayerInner.trim();
+    if (usedPlaceholderCard) {
       staticLayerInner = `<!-- Imported SWF Visual Content -->
       <g id="swf-content" transform="translate(40, 40)">
         <rect id="swf-bg-card" width="${width - 80}" height="${height - 80}" rx="16" fill="#1e293b" stroke="#38bdf8" stroke-width="2" />
@@ -1720,8 +1779,8 @@ export async function emitSwfStageAndAst(
     let bindingsAst = '';
     if (combinedBindings.length > 0) {
       bindingsAst = `  (:bindings (\n${combinedBindings.join('\n')}\n  ))`;
-    } else {
-      bindingsAst = `  (:bindings (\n    (:target "#${targetId}" :attr "transform" :expr "'translate(' + (Math.sin(t * Math.PI * 2) * 40) + ', 0)'")\n  ))`;
+    } else if (usedPlaceholderCard) {
+      bindingsAst = `  (:bindings (\n    (:target "#swf-orbiter" :attr "transform" :expr "'translate(' + (Math.sin(t * Math.PI * 2) * 40) + ', 0)'")\n  ))`;
     }
 
     const hasAvm1Bytecode =
@@ -1804,19 +1863,38 @@ export async function emitSwfStageAndAst(
       ? `\n  (:gestures (\n${dynamicGestures.join('\n')}\n  ))\n`
       : '';
 
-    // Merge variables from legacy actionBlocks + reactiveVars + liftedScriptVars
+    // Merge variables from legacy actionBlocks + reactiveVars + liftedScriptVars.
+    // Flash AVM1 semantics: SWF <= 6 is case-insensitive (fold aliases to one canonical symbol);
+    // SWF >= 7 is strictly case-sensitive (preserve verbatim distinct symbols like Score vs score, quttting, _score).
     const varMap = new Map<string, { val: any; min?: number; max?: number }>();
-    reactiveVars.forEach((meta, name) => varMap.set(name, meta));
+    const lowerToCanonical = new Map<string, string>();
+    const isCaseInsensitiveSwf = version <= 6;
+    const isSafeAstVarName = (name: string): boolean =>
+      Boolean(name) && name !== '__proto__' && name !== 'constructor' && name !== 'prototype';
+    const setVarSafe = (name: string, meta: { val: any; min?: number; max?: number }, overwrite: boolean) => {
+      if (!isSafeAstVarName(name)) return;
+      if (isCaseInsensitiveSwf) {
+        const lower = name.toLowerCase();
+        const existingKey = lowerToCanonical.get(lower);
+        if (existingKey !== undefined) {
+          if (overwrite) varMap.set(existingKey, meta);
+          return;
+        }
+        lowerToCanonical.set(lower, name);
+        varMap.set(name, meta);
+      } else {
+        if (overwrite || !varMap.has(name)) varMap.set(name, meta);
+      }
+    };
+    reactiveVars.forEach((meta, name) => setVarSafe(name, meta, true));
     actionBlocks.forEach((ab) => {
       (ab.setVariables || []).forEach((v) => {
-        if (!varMap.has(v.name)) varMap.set(v.name, { val: v.value, min: 0, max: 100 });
+        setVarSafe(v.name, { val: v.value }, false);
       });
     });
     for (const vName of intentLiftOut.liftedScriptVars) {
-      if (!varMap.has(vName)) {
-        const defaultVal = vName === 'swf_frame' ? entryFrame : vName === 'swf_timer_active' ? 1 : 0;
-        varMap.set(vName, { val: defaultVal });
-      }
+      const defaultVal = vName === 'swf_frame' ? entryFrame : vName === 'swf_timer_active' ? 1 : 0;
+      setVarSafe(vName, { val: defaultVal }, false);
     }
 
     // When (:use-skill "frame-timeline" ...) owns the main timeline, omit duplicated raw timeline vars
@@ -1848,10 +1926,13 @@ export async function emitSwfStageAndAst(
       varMap.forEach((meta, name) => {
         const val = meta.val;
         const isNum = typeof val === 'number';
-        const boundsStr = isNum && meta.min !== undefined && meta.max !== undefined
-          ? `:min ${meta.min} :max ${meta.max}`
-          : (isNum ? ':min -10000 :max 10000' : '');
-        varLines.push(`    (:var :name "${name}" :val ${isNum ? val : `"${val}"`} ${boundsStr})`);
+        let boundsStr = '';
+        if (isNum && meta.min !== undefined && meta.max !== undefined) {
+          const lo = Math.min(meta.min, val);
+          const hi = Math.max(meta.max, val);
+          boundsStr = ` :min ${lo} :max ${hi}`;
+        }
+        varLines.push(`    (:var :name "${escapeAstStr(name)}" :val ${isNum ? val : `"${escapeAstStr(val)}"`}${boundsStr})`);
       });
       varsAst = `\n  (:vars (\n${varLines.join('\n')}\n  ))\n`;
     }
@@ -1871,32 +1952,48 @@ export async function emitSwfStageAndAst(
     // :Sim-first design: never clutter interactive simulations with a raw Flash frame scrubber slider
     const inputsAst = '';
 
-    // Synthesize Declarative State Machine from ActionScript and Frame Labels
+    // Synthesize Declarative State Machine only for simple non-interactive multi-phase timelines
+    // (interactive VM-driven SWFs with sprites, buttons, clipActions, or keyboard input own their own frame/state transitions)
+    const isInteractiveVmApp =
+      isComplexVmSwf ||
+      hasClipActions ||
+      buttons.size > 0 ||
+      sprites.size > 0 ||
+      allUsedKeys.size > 0;
+
     let stateMachinesAst = '';
     let smMeta: any = undefined;
 
     const stateList: { name: string; title: string; frame: number }[] = [];
-    if (labels.length >= 2) {
-      labels.forEach((l) => {
-        stateList.push({
-          name: l.name.toLowerCase().replace(/[^a-z0-9_-]/g, '_'),
-          title: l.name,
-          frame: l.frame,
+    if (!isInteractiveVmApp) {
+      if (labels.length >= 2) {
+        labels.forEach((l) => {
+          stateList.push({
+            name: l.name.toLowerCase().replace(/[^a-z0-9_-]/g, '_'),
+            title: l.name,
+            frame: l.frame,
+          });
         });
-      });
-    } else if (actionBlocks.some((a) => a.stops || (a.gotoLabels && a.gotoLabels.length > 0) || (a.gotoFrames && a.gotoFrames.length > 0))) {
-      stateList.push({ name: 'intro', title: 'Intro Phase', frame: 1 });
-      actionBlocks.forEach((ab) => {
-        if (ab.stops || (ab.gotoLabels && ab.gotoLabels.length > 0)) {
-          stateList.push({ name: `stage_${ab.frame}`, title: `Stage at Frame ${ab.frame}`, frame: ab.frame });
-        }
-      });
-      stateList.push({ name: 'conclusion', title: 'Conclusion Phase', frame: frameCount || currentFrame });
+      } else if (actionBlocks.some((a) => a.stops || (a.gotoLabels && a.gotoLabels.length > 0) || (a.gotoFrames && a.gotoFrames.length > 0))) {
+        stateList.push({ name: 'intro', title: 'Intro Phase', frame: 1 });
+        actionBlocks.forEach((ab) => {
+          if (ab.stops || (ab.gotoLabels && ab.gotoLabels.length > 0)) {
+            stateList.push({ name: `stage_${ab.frame}`, title: `Stage at Frame ${ab.frame}`, frame: ab.frame });
+          }
+        });
+        stateList.push({ name: 'conclusion', title: 'Conclusion Phase', frame: frameCount || currentFrame });
+      }
     }
 
     if (stateList.length >= 2 && actionBlocks.length > 0) {
       const initialState = stateList[0].name;
-      const statesAst = stateList.map((st) => `        (:state :name "${st.name}" (:attr :target "#swf-title" :attr "textContent" :val "${st.title}"))`).join('\n');
+      const statesAst = stateList
+        .map((st) =>
+          usedPlaceholderCard
+            ? `        (:state :name "${st.name}" (:attr :target "#swf-title" :attr "textContent" :val "${escapeAstStr(st.title)}"))`
+            : `        (:state :name "${st.name}")`
+        )
+        .join('\n');
 
       const transitionsAstLines: string[] = [];
       for (let i = 0; i < stateList.length - 1; i++) {
@@ -1904,12 +2001,20 @@ export async function emitSwfStageAndAst(
         const toSt = stateList[i + 1];
         let trigger = 'true';
         for (const ab of actionBlocks) {
-          if (ab.frame === fromSt.frame && ab.branches && ab.branches.length > 0) {
-            trigger = ab.branches[0].condition;
+          if (ab.frame !== fromSt.frame) continue;
+          // Only lift a guard that actually targets this destination frame/label (never grab arbitrary unrelated branches[0])
+          const matchingGoto = (ab.statements || []).find(
+            (st) =>
+              st.when &&
+              ((st.kind === 'gotoLabel' && st.label && st.label.toLowerCase() === toSt.title.toLowerCase()) ||
+                (st.kind === 'gotoFrame' && st.frame === toSt.frame))
+          );
+          if (matchingGoto?.when) {
+            trigger = matchingGoto.when;
             break;
           }
         }
-        transitionsAstLines.push(`        (:transition :from "${fromSt.name}" :to "${toSt.name}" :trigger "${trigger}" :duration 0.4 :dwell 0.25)`);
+        transitionsAstLines.push(`        (:transition :from "${fromSt.name}" :to "${toSt.name}" :trigger "${escapeAstStr(trigger)}" :duration 0.4 :dwell 0.25)`);
       }
       transitionsAstLines.push(`        (:transition :from "${stateList[stateList.length - 1].name}" :to "${stateList[0].name}" :trigger "true" :duration 0.4 :dwell 0.25)`);
 
@@ -2334,6 +2439,45 @@ export async function emitSwfStageAndAst(
     const escapeTitleStr = (s: string) => s.replace(/\\/g, '\\\\').replace(/"/g, '\\"').replace(/[\r\n]+/g, ' ').trim();
     const resolvedTitle = xmpMetadata?.title ? escapeTitleStr(xmpMetadata.title) : `Imported Flash (${sceneId})`;
 
+    const staticElementsAst = usedPlaceholderCard
+      ? `    (:element :target "#bg" :cache true)
+    (:element :target "#swf-bg-card" :cache true)
+    (:element :target "#swf-title" :cache true)
+    (:element :target "#swf-caption" :cache true)`
+      : `    (:element :target "#bg" :cache true)`;
+
+    // Interactive scripted SWFs (games, interactive labs, AVM1/AVM2 apps) should NOT receive a mismatched
+    // generic physics "Kinetic Motion" quiz checkpoint; passive timeline animations keep a topic-aware checkpoint.
+    const isScriptedInteractiveSwf =
+      isInteractiveVmApp || hasAvm1Bytecode || isActionScript3 || abcBlocks.length > 0;
+    let interactiveAst = '';
+    if (!isScriptedInteractiveSwf) {
+      const topicCorpus = `${resolvedTitle} ${sceneId} ${labels.map((l) => l.name).join(' ')}`.toLowerCase();
+      const isPhysicsAnimation = /\b(pendulum|harmonic|kinetic|potential|energy|gravity|velocity|force|wave|motion|physics|orbit)\b/.test(topicCorpus);
+      if (isPhysicsAnimation) {
+        interactiveAst = `
+  :interactive (
+    (:checkpoints (
+      (:id "chk-swf-1" :t 0.50 :type "multiple-choice" :question "Which physical concept is highlighted during the midpoint of ${resolvedTitle}?"
+        :options ("Conservation of Energy" "Kinetic Motion" "Vector Quantities" "Gravitational Force") :correct 1
+        :hint "Observe the stage motion and chapter milestones over normalized time t.")
+    ))
+  )`;
+      } else if (labels.length >= 2) {
+        const midLabel = escapeAstStr(labels[Math.floor(labels.length / 2)].name);
+        const startLabel = escapeAstStr(labels[0].name);
+        const endLabel = escapeAstStr(labels[labels.length - 1].name);
+        interactiveAst = `
+  :interactive (
+    (:checkpoints (
+      (:id "chk-swf-1" :t 0.50 :type "multiple-choice" :question "Which chapter milestone occurs midway through ${resolvedTitle}?"
+        :options ("${startLabel}" "${midLabel}" "${endLabel}" "Reset Loop") :correct 1
+        :hint "Review the timeline chapters as the animation progresses.")
+    ))
+  )`;
+      }
+    }
+
     const astSource = `(:scene
   :id "${sceneId}"
   :type "Sim"
@@ -2345,29 +2489,16 @@ export async function emitSwfStageAndAst(
   :stageHeight ${height}
 ${controlsAst}${skillsAst}${intentLiftOut.liftedScriptAst}${swfVmAst}${varsAst}${inputsAst}
   (:static (
-    (:element :target "#bg" :cache true)
-    (:element :target "#swf-bg-card" :cache true)
-    (:element :target "#swf-title" :cache true)
-    (:element :target "#swf-caption" :cache true)
+${staticElementsAst}
   ))
 
   (:actors (
 ${actorsAst}
   ))
-${stateMachinesAst}
-${bindingsAst}
-${rulesAst}${intentLiftOut.nativePrimitivesAst}${keyBindingsAst}${gesturesAst}
+${stateMachinesAst}${bindingsAst ? `\n${bindingsAst}\n` : ''}${rulesAst}${intentLiftOut.nativePrimitivesAst}${keyBindingsAst}${gesturesAst}
   :keyframes (
 ${keyframesAst}
-  )
-
-  :interactive (
-    (:checkpoints (
-      (:id "chk-swf-1" :t 0.50 :type "multiple-choice" :question "What principle is demonstrated in this legacy Flash animation?"
-        :options ("Conservation of Energy" "Kinetic Motion" "Vector Quantities" "Gravitational Force") :correct 1
-        :hint "Observe the animated position over normalized time t.")
-    ))
-  )
+  )${interactiveAst}
 )`;
 
     const skippedTagIds = Array.from(skippedTagIdSet).sort((a, b) => a - b);
