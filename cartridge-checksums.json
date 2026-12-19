@@ -1,9 +1,9 @@
 {
   "version": "1.0.0",
   "issuer": "St Joseph's Catholic Primary School Curriculum Authority",
-  "generatedAt": "2026-12-19T09:32:51.377Z",
-  "totalCartridges": 93,
-  "masterChecksum": "43a3924af75c00adb6c85e2d30e797554412426a9ee2bc7b32067e98b88c033f",
+  "generatedAt": "2026-12-19T09:55:06.285Z",
+  "totalCartridges": 94,
+  "masterChecksum": "540c34a2d0bcf9dc77df44ff5bc4aeee4f18c7dc48870776da9543544f0a732b",
   "cartridges": {
     "acid-alkali-titration": {
       "id": "acid-alkali-titration",
@@ -275,6 +275,22 @@
       "tier": "native",
       "authority": "St Joseph's Catholic Primary School Curriculum Authority",
       "seal": "66cdb4913338d8fe32b7a31e9ec408710f385bd85a6f084b7fec262ca6a8cc22",
+      "certified": true
+    },
+    "cribbage": {
+      "id": "cribbage",
+      "title": "Cribbage — Mental Arithmetic, Combinatorics & Pegging",
+      "stage": "MATHEMATICS & STRATEGY",
+      "type": "Sim",
+      "astSha256": "4044bd3123b35105c52dccc8eb08fec380dc835393edb8fb3e64a65d4d742090",
+      "svgSha256": "1c9f8d45611b92a7aa1bf4adeaa279f51b798d9f1a3d1f87df2bce968c974907",
+      "astbSha256": "a8bd1be85e4be396849770df88451dd73c5ac26214f454ca78a91043409317c3",
+      "astbBytes": 49526,
+      "astBytes": 46398,
+      "svgBytes": 10008,
+      "tier": "native",
+      "authority": "St Joseph's Catholic Primary School Curriculum Authority",
+      "seal": "f8b902afa9309702f61a93b5417bf33dc8d5e41f1a35e094c751efbde977274a",
       "certified": true
     },
     "cst-virtues": {

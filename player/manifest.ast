@@ -3,7 +3,7 @@
 ;; Zero-Alloc Linear WASM Registry
 (:manifest
   :registry "Cartridge Bytecode Registry"
-  :count 93
+  :count 94
   (:cartridges (
     (:cartridge
       :id "acid-alkali-titration"
@@ -137,6 +137,13 @@
       :stage "CATHOLIC LIFE"
       :oak-id "OAK-KS2-RE-001"
       :bytecode "bytecode/church-tour.astb")
+
+    (:cartridge
+      :id "cribbage"
+      :type "Sim"
+      :title "Cribbage — Mental Arithmetic, Combinatorics & Pegging"
+      :stage "MATHEMATICS & STRATEGY"
+      :bytecode "bytecode/cribbage.astb")
 
     (:cartridge
       :id "cst-virtues"
