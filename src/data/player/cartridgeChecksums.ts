@@ -30,9 +30,9 @@ export interface CartridgeRegistryManifest {
 export const CARTRIDGE_CHECKSUMS: CartridgeRegistryManifest = {
   "version": "1.0.0",
   "issuer": "St Joseph's Catholic Primary School Curriculum Authority",
-  "generatedAt": "2026-12-19T08:44:16.408Z",
+  "generatedAt": "2026-12-19T08:57:27.320Z",
   "totalCartridges": 93,
-  "masterChecksum": "086b218e930839a9dbe578ebb8cf4743c3654a6ff96bec1accd109a661372161",
+  "masterChecksum": "98071dc45d23c7cd664ea3e846256bc110f2360e65589108220bf76d060be1d3",
   "cartridges": {
     "acid-alkali-titration": {
       "id": "acid-alkali-titration",
@@ -1348,18 +1348,18 @@ export const CARTRIDGE_CHECKSUMS: CartridgeRegistryManifest = {
     },
     "solar-system": {
       "id": "solar-system",
-      "title": "Solar System: Heliocentric Planetary Motion",
+      "title": "Solar System: Barycentric Planetary Motion",
       "stage": "KS3 SCIENCE",
       "type": "Sim",
-      "astSha256": "0aac06452546f1aac01666c28b373017aeec8e88a064104e4ff39c02bc046148",
-      "svgSha256": "9ae0647fe0517351c7121f87bf95434f8b8d59261555eea90a7fdc4e73a507c4",
-      "astbSha256": "e41ebfb4815478c2f8f9b8e7ce79c9feeb9248b81fdcb0504213a2a194a7f96a",
-      "astbBytes": 16542,
-      "astBytes": 22975,
-      "svgBytes": 38878,
+      "astSha256": "c409c6b56a7a5ef8802bad9d22fa1a86f7c07ace8a21b67e941830c093a3289f",
+      "svgSha256": "5661e0188212a15ec31e18a3184d90568644a5025e3b69896c6c114c01cc89e1",
+      "astbSha256": "4783bc4d1e9ffdfa41f146f2e098172ab8b70d721b3dbcce6c44645f5323eabb",
+      "astbBytes": 18857,
+      "astBytes": 27092,
+      "svgBytes": 41778,
       "tier": "native",
       "authority": "St Joseph's Catholic Primary School Curriculum Authority",
-      "seal": "5b1755777b9305ca6700bff28205285568e23bf63815c70be9612c9c8e6fd7db",
+      "seal": "f28c928e0193d7999787e16a87536ca293f559f7150f6c0d74bb09943f416213",
       "certified": true
     },
     "spelling-bee": {

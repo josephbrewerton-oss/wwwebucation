@@ -693,7 +693,7 @@ export const PRESET_OPTIONS: ScenePresetOption[] = [
     "kind": "lab",
     "isPlayableScene": true,
     "has3D": true,
-    "label": "Solar System: Heliocentric Planetary Motion",
+    "label": "Solar System: Barycentric Planetary Motion",
     "stage": "KS3 SCIENCE",
     "oakId": "OAK-KS3-SCI-006",
     "oakUnit": "ks3-physics-space-solar-system-gravity",
@@ -704,7 +704,7 @@ export const PRESET_OPTIONS: ScenePresetOption[] = [
     "mount": "/curriculum/science/solar-system",
     "section": "Natural Sciences & Physics",
     "hasCheckpoints": true,
-    "checkpointCount": 3
+    "checkpointCount": 4
   },
   {
     "id": "velocity",

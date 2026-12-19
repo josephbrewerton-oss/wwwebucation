@@ -648,7 +648,7 @@
     (:cartridge
       :id "solar-system"
       :type "Sim"
-      :title "Solar System: Heliocentric Planetary Motion"
+      :title "Solar System: Barycentric Planetary Motion"
       :stage "KS3 SCIENCE"
       :oak-id "OAK-KS3-SCI-006"
       :bytecode "bytecode/solar-system.astb")
