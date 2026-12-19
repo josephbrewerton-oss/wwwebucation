@@ -2985,6 +2985,92 @@
       });
     });
 
+    // Declarative Shared Empty Primitive Shapes (:shapes ((:use-shape "card" :id "c1" ...))) or top-level (:use-shape ...)
+    const shapes = [];
+    const shapeBlocks = extractSexprBlocks(astContent, ':use-shape');
+    shapeBlocks.forEach((sb) => {
+      const posKindM = sb.match(/^\(\s*:use-shape\s+"([^"]+)"/i);
+      const kind = (posKindM ? posKindM[1] : (extractQuoted(sb, 'kind') || extractQuoted(sb, 'shape') || '')).trim().toLowerCase();
+      if (!kind) return;
+      const entry = { kind };
+      const setStr = (prop, ...keys) => {
+        for (const k of keys) {
+          const v = extractQuoted(sb, k);
+          if (v !== null && v !== undefined && v !== '') {
+            entry[prop] = v;
+            return;
+          }
+        }
+      };
+      const setNum = (prop, ...keys) => {
+        for (const k of keys) {
+          const v = extractSlotValue(sb, k);
+          if (typeof v === 'number' && Number.isFinite(v)) {
+            entry[prop] = v;
+            return;
+          }
+        }
+      };
+      const setBool = (prop, ...keys) => {
+        for (const k of keys) {
+          const re = new RegExp(`:${k}\\s+(true|false)\\b`, 'i');
+          const m = sb.match(re);
+          if (m) {
+            entry[prop] = m[1].toLowerCase() === 'true';
+            return;
+          }
+        }
+      };
+      setStr('id', 'id');
+      setStr('target', 'target');
+      setStr('fill', 'fill');
+      setStr('stroke', 'stroke');
+      setStr('dash', 'dash', 'stroke-dasharray');
+      setStr('label', 'label');
+      setStr('labelFill', 'label-fill', 'labelFill');
+      setStr('headerFill', 'header-fill', 'headerFill');
+      setStr('ringStroke', 'ring-stroke', 'ringStroke');
+      setStr('nucleusFill', 'nucleus-fill', 'nucleusFill');
+      setStr('nucleusStroke', 'nucleus-stroke', 'nucleusStroke');
+      setStr('mode', 'mode');
+      setStr('tail', 'tail');
+      setStr('className', 'class', 'className');
+      setStr('pedagogical', 'pedagogical', 'data-pedagogical');
+      setStr('cursor', 'cursor');
+
+      setNum('x', 'x');
+      setNum('y', 'y');
+      setNum('w', 'w', 'width');
+      setNum('h', 'h', 'height');
+      setNum('r', 'r', 'radius');
+      setNum('rx', 'rx');
+      setNum('rotate', 'rotate');
+      setNum('scale', 'scale');
+      setNum('strokeWidth', 'stroke-width', 'strokeWidth');
+      setNum('opacity', 'opacity');
+      setNum('fillOpacity', 'fill-opacity', 'fillOpacity');
+      setNum('strokeOpacity', 'stroke-opacity', 'strokeOpacity');
+      setNum('header', 'header');
+      setNum('ringTilt', 'ring-tilt', 'ringTilt');
+      setNum('shells', 'shells');
+      setNum('nucleusR', 'nucleus-r', 'nucleusR');
+      setNum('ticks', 'ticks');
+      setNum('sides', 'sides');
+      setNum('points', 'points');
+      setNum('innerR', 'inner-r', 'innerR');
+      setNum('angleOffset', 'angle-offset', 'angleOffset');
+      setNum('head', 'head');
+      setNum('cols', 'cols');
+      setNum('rows', 'rows');
+      setNum('fontSize', 'font-size', 'fontSize');
+
+      setBool('ring', 'ring');
+      setBool('rim', 'rim');
+      setBool('bolts', 'bolts');
+
+      shapes.push(entry);
+    });
+
     const has3D = Boolean((camBlocks && camBlocks.length > 0) || bindings.some(b => b.type && b.type.startsWith('3d-')));
 
     return {
@@ -3020,6 +3106,7 @@
       ...(circuitLabs.length > 0 ? { circuitLabs } : {}),
       ...(brickBuilders.length > 0 ? { brickBuilders } : {}),
       ...(scripts.length > 0 ? { scripts } : {}),
+      ...(shapes.length > 0 ? { shapes } : {}),
       vars,
       inputs,
       uiControls,

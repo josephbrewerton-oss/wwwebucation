@@ -1207,6 +1207,7 @@
     else if (extKey === 'circuitLabs' && Array.isArray(parsed)) scene.circuitLabs = parsed;
     else if (extKey === 'brickBuilders' && Array.isArray(parsed)) scene.brickBuilders = parsed;
     else if (extKey === 'scripts' && Array.isArray(parsed)) scene.scripts = parsed;
+    else if (extKey === 'shapes' && Array.isArray(parsed)) scene.shapes = parsed;
     else if (extKey === 'assessment' && parsed && typeof parsed === 'object') scene.assessment = parsed;
     else if (extKey === 'checkpointMeta' && Array.isArray(parsed)) {
       for (let i = 0; i < parsed.length; i++) {

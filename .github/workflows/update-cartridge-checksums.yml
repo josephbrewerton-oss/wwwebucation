@@ -58,6 +58,8 @@ jobs:
             static/player/manifest.ast \
             static/player/scenes.manifest.ast \
             static/player/manifest.oak.ast \
+            static/player/prompt-specs.json \
+            static/player/site-gestures-profile.js \
             static/cartridge-checksums.json \
             static/lumina-vector-player.zip \
             static/sw.js \
@@ -65,7 +67,7 @@ jobs:
             src/data/player/cartridgeChecksums.ts
           if git diff --staged --quiet; then
             echo "No cartridge artifact changes to commit."
-            echo "All 90 cartridges are already compiled and cryptographically signed." >> "$GITHUB_STEP_SUMMARY"
+            echo "All cartridges are already compiled and cryptographically signed." >> "$GITHUB_STEP_SUMMARY"
           else
             git commit -m "${{ inputs.commit_message }}"
             git push origin "HEAD:${{ inputs.branch || github.ref_name }}"

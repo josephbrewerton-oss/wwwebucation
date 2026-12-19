@@ -343,6 +343,36 @@
             console.warn('[AST Engine] Rendered SVG string failed to parse safely:', e);
           }
         }
+      } else if (container && Array.isArray(scene.shapes) && scene.shapes.length > 0) {
+        if (typeof container.replaceChildren === 'function') {
+          container.replaceChildren();
+        } else {
+          while (container.firstChild) container.removeChild(container.firstChild);
+        }
+      }
+
+      if (container && !hasSwfVm) {
+        const hasShapes = Array.isArray(scene.shapes) && scene.shapes.length > 0;
+        const hasPlaceholders = typeof container.querySelector === 'function' && Boolean(container.querySelector('[data-primitive]:not([data-primitive-hydrated="1"])'));
+        if (hasShapes || hasPlaceholders) {
+          const _prim = global.ASTShapePrimitives || (typeof window !== 'undefined' ? window.ASTShapePrimitives : null);
+          if (_prim && typeof _prim.hydrateContainer === 'function') {
+            try {
+              _prim.hydrateContainer(container, hasShapes ? scene.shapes : null);
+            } catch (primErr) {
+              console.warn('[AST Engine] Shape primitive hydration warning:', primErr);
+            }
+          } else {
+            const _llPrim = global.ASTLazyLoader || (typeof window !== 'undefined' ? window.ASTLazyLoader : null);
+            if (_llPrim && typeof _llPrim.ensurePrimitives === 'function') {
+              _llPrim.ensurePrimitives().then((loadedPrim) => {
+                if (!loadedPrim || this._mountGeneration !== mountGen) return;
+                this.mountSceneAsset(scene, container);
+                if (typeof this.applyBindings === 'function') this.applyBindings(this.progress);
+              }).catch(() => {});
+            }
+          }
+        }
       }
 
       if (container && typeof scene.mount === 'function') {
@@ -1467,6 +1497,7 @@
       if (parsed.computed) this.scene.computed = parsed.computed;
       if (parsed.gestures) this.scene.gestures = parsed.gestures;
       this.scene.keyBindings = Array.isArray(parsed.keyBindings) ? parsed.keyBindings : [];
+      this.scene.shapes = Array.isArray(parsed.shapes) ? parsed.shapes : [];
       if (parsed.controls) this.scene.controls = parsed.controls;
       this.scene.swfVm = parsed.swfVm || parsed.swfVmPayload || null;
       this.scene.swfVmPayload = this.scene.swfVm;

@@ -37,11 +37,19 @@ jobs:
       - name: Install dependencies
         run: npm install
 
+      - name: Recompile Cartridges, Manifests, Offline ZIP & Checksums
+        run: |
+          if git rev-parse --verify HEAD~1 >/dev/null 2>&1; then
+            CHANGED=$(git diff --name-only HEAD~1 HEAD -- static/cartridges static/player/player-gestures.ast || true)
+            if [ -n "$CHANGED" ]; then
+              echo "Changed cartridge/gesture sources detected:"
+              echo "$CHANGED"
+            fi
+          fi
+          npm run manifest:scenes
+
       - name: TypeScript Type Check
         run: npm run lint
-
-      - name: Compile Cartridge Bytecode (.astb)
-        run: npm run compile:bytecode
 
       - name: Run Full Core Verification Suite
         run: |

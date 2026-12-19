@@ -43,6 +43,19 @@ function loadAuthoritativeAstParser(): (astText: string) => any {
   return parseAst;
 }
 
+function loadShapePrimitivesRegistry(): { isKnown: (kind: string) => boolean } {
+  const primPath = path.join(ROOT_DIR, 'static', 'player', 'ast-primitives.js');
+  const primCode = fs.readFileSync(primPath, 'utf8');
+  const ctx: any = { console, window: {}, globalThis: {} };
+  vm.createContext(ctx);
+  vm.runInContext(primCode, ctx);
+  const reg = ctx.ASTShapePrimitives || ctx.window.ASTShapePrimitives;
+  if (!reg || typeof reg.isKnown !== 'function') {
+    throw new Error('Failed to load ASTShapePrimitives from static/player/ast-primitives.js');
+  }
+  return reg;
+}
+
 function toCompiledScene(id: string, astText: string, parsed: any): BytecodeCompiledScene {
   const rawType = parsed.type || parsed.cartridgeType || 'Sim';
   const type: 'Sim' | 'Slide' | 'App' | 'Film' =
@@ -98,6 +111,7 @@ function toCompiledScene(id: string, astText: string, parsed: any): BytecodeComp
     circuitLabs: Array.isArray(parsed.circuitLabs) ? parsed.circuitLabs : [],
     brickBuilders: Array.isArray(parsed.brickBuilders) ? parsed.brickBuilders : [],
     scripts: Array.isArray(parsed.scripts) ? parsed.scripts : [],
+    shapes: Array.isArray(parsed.shapes) ? parsed.shapes : [],
     cameraStops: Array.isArray(parsed.cameraStops) ? parsed.cameraStops : null,
     quests: parsed.quests || null,
     bootSound: parsed.bootSound || null,
@@ -117,6 +131,7 @@ function run() {
   }
 
   const parseAst = loadAuthoritativeAstParser();
+  const shapePrimitives = loadShapePrimitivesRegistry();
 
   const files = fs.readdirSync(SOURCE_DIR);
   const astFiles = files.filter(f => f.endsWith('.ast')).sort();
@@ -151,6 +166,13 @@ function run() {
     try {
       const parsed = parseAst(astText);
       const compiledScene = toCompiledScene(id, astText, parsed);
+      if (Array.isArray(compiledScene.shapes) && compiledScene.shapes.length > 0) {
+        for (const sh of compiledScene.shapes) {
+          if (!sh || !shapePrimitives.isKnown(sh.kind)) {
+            throw new Error(`Unknown shape primitive "${sh?.kind}" in ${id}.ast`);
+          }
+        }
+      }
       const bytecode = compileSceneToBytecode(compiledScene);
       const binBuffer = Buffer.from(bytecode.buffer, bytecode.byteOffset, bytecode.byteLength);
 
@@ -167,6 +189,9 @@ function run() {
       }
       if ((decompiled.computed?.length || 0) !== (compiledScene.computed?.length || 0)) {
         throw new Error(`Computed parity mismatch for ${id}`);
+      }
+      if ((decompiled.shapes?.length || 0) !== (compiledScene.shapes?.length || 0)) {
+        throw new Error(`Shape primitive parity mismatch for ${id}: expected ${compiledScene.shapes?.length || 0}, got ${decompiled.shapes?.length || 0}`);
       }
 
       // Write compiled bytecode to static/bytecode/ (companion .svg stays solely in static/cartridges/)

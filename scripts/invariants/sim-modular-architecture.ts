@@ -31,6 +31,7 @@ export async function runModularArchitectureInvariants(): Promise<number> {
     const LAZY_PLAYER_MODULES = new Set([
       'ast-registry-fallbacks.js',
       'ast-parser.js',
+      'ast-primitives.js',
       'ast-physics.js',
       'ast-chips.js',
       'ast-arcade-runtime.js',
@@ -134,6 +135,7 @@ export async function runModularArchitectureInvariants(): Promise<number> {
       ll &&
       typeof ll.ensureRegistryFallbacks === 'function' &&
       typeof ll.ensureParser === 'function' &&
+      typeof ll.ensurePrimitives === 'function' &&
       typeof ll.ensurePhysics === 'function' &&
       typeof ll.ensureArcade === 'function' &&
       typeof ll.ensureScriptVm === 'function' &&

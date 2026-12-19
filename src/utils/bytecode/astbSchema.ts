@@ -269,6 +269,54 @@ export interface AstVectorDictionary {
   stamps: AstVectorStamp[];
 }
 
+export interface AstShapePrimitiveSpec {
+  kind: string;
+  id?: string;
+  target?: string;
+  x?: number;
+  y?: number;
+  w?: number;
+  h?: number;
+  r?: number;
+  rx?: number;
+  rotate?: number;
+  scale?: number;
+  fill?: string;
+  fillOpacity?: number;
+  stroke?: string;
+  strokeOpacity?: number;
+  strokeWidth?: number;
+  dash?: string;
+  opacity?: number;
+  label?: string;
+  labelFill?: string;
+  fontSize?: number;
+  header?: number;
+  headerFill?: string;
+  ring?: boolean;
+  ringTilt?: number;
+  ringStroke?: string;
+  rim?: boolean;
+  shells?: number;
+  mode?: string;
+  nucleusR?: number;
+  nucleusFill?: string;
+  nucleusStroke?: string;
+  ticks?: number;
+  sides?: number;
+  points?: number;
+  innerR?: number;
+  angleOffset?: number;
+  head?: number;
+  tail?: string;
+  cols?: number;
+  rows?: number;
+  bolts?: boolean;
+  className?: string;
+  pedagogical?: string;
+  cursor?: string;
+}
+
 export interface BytecodeCompiledScene {
   id: string;
   type: 'Sim' | 'Slide' | 'App' | 'Film';
@@ -360,6 +408,7 @@ export interface BytecodeCompiledScene {
     presets?: Array<{ id: string; label: string; bricks: Array<{ type: string; color: string; gx: number; gy: number; gz: number; rot: number }> }>;
   }>;
   scripts?: Array<{ id?: string; code: string; maxSteps?: number }>;
+  shapes?: AstShapePrimitiveSpec[];
   controls?: Record<string, any> | null;
   skills?: Array<any>;
   definedSkills?: string | Array<any>;

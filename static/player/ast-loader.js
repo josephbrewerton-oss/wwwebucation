@@ -206,7 +206,7 @@
 
       // Custom Cartridge Protection Guard: do not allow a stale boot fallback ('welcome') or duplicate preset lookup
       // to overwrite a custom SWF / Local Vault cartridge just mounted directly via postMessage (LOAD_CUSTOM_CARTRIDGE)
-      const hasRenderableContent = this.scene && (this.scene.svgText || this.scene.swfVm || this.scene.swfVmPayload || this.scene.render || this.scene.mount || (this.scene.keyframes && this.scene.keyframes.length));
+      const hasRenderableContent = this.scene && (this.scene.svgText || (Array.isArray(this.scene.shapes) && this.scene.shapes.length > 0) || this.scene.swfVm || this.scene.swfVmPayload || this.scene.render || this.scene.mount || (this.scene.keyframes && this.scene.keyframes.length));
       if (!forceReload && this._customMountedPresetId && this._mountedSceneId === this._customMountedPresetId && hasRenderableContent) {
         if (presetId === this._customMountedPresetId) {
           if ((shouldPlay || this.isContinuousSim) && !this.isPlaying) {
@@ -1010,6 +1010,14 @@
         );
         if (needsMapSkill && !global.ASTGesturesMap && !(typeof window !== 'undefined' && window.ASTGesturesMap) && typeof _llSubs.ensureMapSkill === 'function') {
           subTasks.push(_llSubs.ensureMapSkill().catch(() => null));
+        }
+
+        const needsPrimitives = Boolean(
+          (Array.isArray(scene.shapes) && scene.shapes.length > 0) ||
+          (typeof scene.svgText === 'string' && scene.svgText.includes('data-primitive'))
+        );
+        if (needsPrimitives && !global.ASTShapePrimitives && !(typeof window !== 'undefined' && window.ASTShapePrimitives) && typeof _llSubs.ensurePrimitives === 'function') {
+          subTasks.push(_llSubs.ensurePrimitives().catch(() => null));
         }
 
         if (subTasks.length > 0) {

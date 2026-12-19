@@ -24,6 +24,7 @@
     "./chips": "./ast-chips.js",
     "./arcade": "./ast-arcade-runtime.js",
     "./script-vm": "./ast-script-vm.js",
+    "./primitives": "./ast-primitives.js",
     "./player.css": "./player.css"
   },
   "files": [
@@ -53,6 +54,7 @@
     "ast-loader.js",
     "ast-state-scorm.js",
     "ast-lab-telemetry.js",
+    "ast-primitives.js",
     "ast-scene-mount.js",
     "ast-binding-runtime.js",
     "ast-engine.js",
