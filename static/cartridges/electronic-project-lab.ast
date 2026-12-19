@@ -129,22 +129,22 @@
     (:terminal :id "36" :label "IC Pin 8"        :x 590 :y 332 :group "ic")
 
     ;; 6 Classic Out-of-Patent Swappable DIP-8 Integrated Circuits
-    (:ic :id "ne555"  :name "NE555"  :subtitle "RC Timer/Osc" :family "timer"   :pins 8
-      :pinout "GND,TRIG,OUT,RST,CTRL,THRES,DISCH,VCC"
+    (:ic :id "ne555"  :name "NE555"  :subtitle "TIMER"  :family "timer"   :pins 8
+      :pinout "GND,TRG,OUT,RST,CTL,THR,DIS,VCC"
       :desc "1971 precision timer — charges capacitor between 1/3 and 2/3 Vcc to create square-wave clocks & synths!")
-    (:ic :id "74hc00" :name "74HC00" :subtitle "Dual NAND"    :family "logic"   :pins 8
+    (:ic :id "74hc00" :name "74HC00" :subtitle "NAND"   :family "logic"   :pins 8
       :pinout "A1,B1,Y1,GND,Y2,B2,A2,VCC"
       :desc "Universal NAND logic gate — Y = NOT(A AND B). Every digital computer CPU can be built from NAND gates!")
-    (:ic :id "74hc86" :name "74HC86" :subtitle "XOR Adder"    :family "logic"   :pins 8
+    (:ic :id "74hc86" :name "74HC86" :subtitle "XOR"    :family "logic"   :pins 8
       :pinout "A1,B1,SUM,GND,CRY,B2,A2,VCC"
       :desc "Binary Half-Adder — SUM = A XOR B (Pin 3) and CARRY = A AND B (Pin 5). Hold [M] & [T] to add binary bits!")
-    (:ic :id "cd4017" :name "CD4017" :subtitle "Sequencer"    :family "counter" :pins 8
-      :pinout "CLK,RST,Q0,GND,Q1,Q2,Q3,VCC"
+    (:ic :id "cd4017" :name "CD4017" :subtitle "COUNT"  :family "counter" :pins 8
+      :pinout "CLK,RS,Q0,GND,Q1,Q2,Q3,VCC"
       :desc "Decade clock counter — steps HIGH sequentially across Q0→Q1→Q2→Q3 for LED chasers & step synths!")
-    (:ic :id "lm741"  :name "LM741"  :subtitle "Op-Amp Comp"  :family "opamp"   :pins 8
+    (:ic :id "lm741"  :name "LM741"  :subtitle "OP-AMP" :family "opamp"   :pins 8
       :pinout "NUL,IN-,IN+,V-,NUL,OUT,V+,NC"
       :desc "1968 classic op-amp comparator — snaps Pin 6 HIGH whenever IN+ crosses your rotary dial threshold IN-!")
-    (:ic :id "lm386"  :name "LM386"  :subtitle "Audio +20dB"  :family "audio"   :pins 8
+    (:ic :id "lm386"  :name "LM386"  :subtitle "AUDIO"  :family "audio"   :pins 8
       :pinout "GN1,IN-,IN+,GND,OUT,VS,BYP,GN8"
       :desc "1974 low-voltage audio power amp — boosts your AM transistor radio signal by +20 dB for loud speaker sound!")
 
@@ -153,7 +153,7 @@
     (:station :khz 990  :name "990 kHz • St Joseph's Radio"   :pattern "melody" :freq 523)
     (:station :khz 1380 :name "1380 kHz • Shipping Beacon"    :pattern "beacon" :freq 440)
 
-    ;; 10 Interactive Experiments + Freeform Sandbox
+    ;; 15 Interactive Experiments (#01–#10 Guided, #11 Freeform Sandbox, #12–#15 Nodal & Logic Labs)
     (:project :num 1 :id "am-radio"       :mode "radio"        :ac 0 :ic "lm386"
       :title "AM Crystal & Transistor Radio"
       :wires "1-10, 5-7, 8-9, 11-21, 22-2, 6-2"
@@ -207,7 +207,7 @@
     (:project :num 11 :id "freeform-lab"  :mode "freeform"     :ac 0
       :title "Freeform Bench Sandbox (Build Any Circuit!)"
       :wires ""
-      :hint "Drag or tap ANY brass springs to invent your own DC, AC, Transistor, LDR, or DIP-8 IC circuit — or tap any of the 12 starters below!")
+      :hint "Drag or tap ANY brass springs to invent your own DC, AC, Transistor, LDR, or DIP-8 IC circuit — or tap a starter chip below!")
 
     (:project :num 12 :id "diode-drop"    :mode "nodal"        :ac 0
       :title "1N4007 Silicon Diode & 0.7V Forward Drop"

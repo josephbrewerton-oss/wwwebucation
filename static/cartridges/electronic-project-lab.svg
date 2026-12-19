@@ -82,18 +82,23 @@
     <text x="100" y="25" text-anchor="middle" font-family="system-ui, sans-serif" font-size="11.5" font-weight="900" fill="#fbbf24" letter-spacing="0.8">150-IN-1 LAB</text>
     <text x="100" y="37" text-anchor="middle" font-family="monospace" font-size="8" font-weight="700" fill="#94a3b8">DC 9V • AC 12V • RF RADIO</text>
 
-    <!-- Project Booklet Selector (prev/next buttons stamped via AST :shapes) -->
+    <!-- Project Booklet Selector (prev/next arrows hydrated via button primitive) -->
     <rect x="182" y="12" width="302" height="30" rx="5" fill="#0f172a" stroke="#38bdf8" stroke-width="1.1"/>
-    <text id="cl-proj-label" x="318" y="25" text-anchor="middle" font-family="system-ui, sans-serif" font-size="10.5" font-weight="800" fill="#f8fafc">#01 AM Crystal &amp; Transistor Radio</text>
-    <text id="cl-wire-badge" x="318" y="37" text-anchor="middle" font-family="monospace" font-size="8.5" font-weight="700" fill="#38bdf8">WIRES: 0 / 6 • READY: NO</text>
+    <g id="cl-btn-prev-proj" data-primitive="button" data-x="185" data-y="15" data-w="24" data-h="24" data-rx="4" data-fill="#1e293b" data-stroke="#475569" data-stroke-width="1" data-label="◀" data-label-fill="#e2e8f0" data-font-size="12" role="button" tabindex="0" aria-label="Previous Project" style="cursor:pointer"/>
+    <text id="cl-proj-label" x="333" y="25" text-anchor="middle" font-family="system-ui, sans-serif" font-size="10.5" font-weight="800" fill="#f8fafc">#01 AM Crystal &amp; Transistor Radio</text>
+    <text id="cl-wire-badge" x="333" y="37" text-anchor="middle" font-family="monospace" font-size="8.5" font-weight="700" fill="#38bdf8">WIRES: 0 / 6 • READY: NO</text>
+    <g id="cl-btn-next-proj" data-primitive="button" data-x="457" data-y="15" data-w="24" data-h="24" data-rx="4" data-fill="#1e293b" data-stroke="#475569" data-stroke-width="1" data-label="▶" data-label-fill="#e2e8f0" data-font-size="12" role="button" tabindex="0" aria-label="Next Project" style="cursor:pointer"/>
 
-    <!-- Zoom-to-View Camera Toolbar (Full, +, − stamped via AST :shapes) -->
+    <!-- Zoom-to-View Camera Toolbar -->
     <rect x="488" y="12" width="290" height="30" rx="5" fill="#0f172a" stroke="#475569" stroke-width="1"/>
+    <g id="cl-btn-zoom-full" data-primitive="button" data-x="491" data-y="15" data-w="36" data-h="24" data-rx="4" data-fill="#0284c7" data-stroke="#38bdf8" data-stroke-width="1" data-label="Full" data-label-fill="#ffffff" data-font-size="8.5" role="button" tabindex="0" aria-label="Reset Zoom to Full Board" style="cursor:pointer"/>
     <g id="cl-tab-rf" class="cl-view-btn" data-view="rf" data-primitive="button" data-x="529" data-y="15" data-w="42" data-h="24" data-rx="4" data-fill="#1e293b" data-stroke="#475569" data-stroke-width="1" data-label="RF/AC" data-label-fill="#e2e8f0" data-font-size="8.5" role="button" tabindex="0" aria-label="Zoom to RF Radio and AC Power" style="cursor:pointer"/>
     <g id="cl-tab-active" class="cl-view-btn" data-view="active" data-primitive="button" data-x="573" data-y="15" data-w="40" data-h="24" data-rx="4" data-fill="#1e293b" data-stroke="#475569" data-stroke-width="1" data-label="Parts" data-label-fill="#e2e8f0" data-font-size="8.5" role="button" tabindex="0" aria-label="Zoom to Active Components and Rectifier" style="cursor:pointer"/>
     <g id="cl-tab-meter" class="cl-view-btn" data-view="meter" data-primitive="button" data-x="615" data-y="15" data-w="42" data-h="24" data-rx="4" data-fill="#1e293b" data-stroke="#475569" data-stroke-width="1" data-label="Scope" data-label-fill="#e2e8f0" data-font-size="8.5" role="button" tabindex="0" aria-label="Zoom to S-Meter and Oscilloscope" style="cursor:pointer"/>
     <g id="cl-tab-ic" class="cl-view-btn" data-view="ic" data-primitive="button" data-x="659" data-y="15" data-w="40" data-h="24" data-rx="4" data-fill="#1e293b" data-stroke="#f59e0b" data-stroke-width="1" data-label="IC" data-label-fill="#fde047" data-font-size="8.5" role="button" tabindex="0" aria-label="Zoom to Universal DIP IC Socket and IC Drawer" style="cursor:pointer"/>
     <g id="cl-tab-controls" class="cl-view-btn" data-view="controls" data-primitive="button" data-x="701" data-y="15" data-w="35" data-h="24" data-rx="4" data-fill="#1e293b" data-stroke="#475569" data-stroke-width="1" data-label="Keys" data-label-fill="#e2e8f0" data-font-size="8.5" role="button" tabindex="0" aria-label="Zoom to Speaker and Morse Key" style="cursor:pointer"/>
+    <g id="cl-btn-zoom-in" data-primitive="pill" data-x="739" data-y="15" data-w="18" data-h="24" data-rx="4" data-fill="#1e293b" data-stroke="#64748b" data-stroke-width="1" data-label="+" data-label-fill="#38bdf8" data-font-size="11.5" role="button" tabindex="0" aria-label="Zoom In" style="cursor:pointer"/>
+    <g id="cl-btn-zoom-out" data-primitive="pill" data-x="758" data-y="15" data-w="18" data-h="24" data-rx="4" data-fill="#1e293b" data-stroke="#64748b" data-stroke-width="1" data-label="−" data-label-fill="#94a3b8" data-font-size="11.5" role="button" tabindex="0" aria-label="Zoom Out" style="cursor:pointer"/>
   </g>
 
   <!-- ===================================================================== -->
@@ -189,7 +194,9 @@
         </g>
         <circle cx="0" cy="0" r="4" fill="#64748b"/>
       </g>
-      <!-- Fine-Tune Hold Buttons (#btn-tune_axis-neg/pos) stamped via AST :shapes -->
+      <!-- Fine-Tune Hold Buttons (#btn-tune_axis-neg/pos) -->
+      <g id="btn-tune_axis-neg" data-primitive="button" data-x="150" data-y="228" data-w="40" data-h="24" data-rx="4" data-fill="#1e293b" data-stroke="#38bdf8" data-stroke-width="1" data-label="◀ −" data-label-fill="#7dd3fc" data-font-size="11" role="button" tabindex="0" aria-label="Tune Down" style="cursor:pointer"/>
+      <g id="btn-tune_axis-pos" data-primitive="button" data-x="198" data-y="228" data-w="42" data-h="24" data-rx="4" data-fill="#1e293b" data-stroke="#38bdf8" data-stroke-width="1" data-label="+ ▶" data-label-fill="#7dd3fc" data-font-size="11" role="button" tabindex="0" aria-label="Tune Up" style="cursor:pointer"/>
       <!-- Digital kHz Frequency Readout -->
       <rect x="150" y="257" width="90" height="23" rx="3" fill="#022c22" stroke="#10b981" stroke-width="1"/>
       <text id="cl-khz-text" x="195" y="273" text-anchor="middle" font-family="monospace" font-size="11.5" font-weight="900" fill="#34d399">990 kHz</text>
@@ -245,7 +252,9 @@
       <circle cx="339" cy="173" r="14" fill="#78350f" stroke="#facc15" stroke-width="1.4"/>
       <circle id="cl-ldr-glow" cx="339" cy="173" r="11" fill="#fde047" opacity="0.45"/>
       <path d="M 330 168 L 348 168 L 330 173 L 348 173 L 330 178 L 348 178" fill="none" stroke="#991b1b" stroke-width="1.6"/>
-      <!-- Light hold-axis buttons (#btn-light_axis-neg/pos) stamped via AST :shapes -->
+      <!-- Light hold-axis buttons (#btn-light_axis-neg/pos) -->
+      <g id="btn-light_axis-neg" data-primitive="button" data-x="280" data-y="162" data-w="28" data-h="22" data-rx="4" data-fill="#1e293b" data-stroke="#64748b" data-stroke-width="1" data-label="☾" data-label-fill="#cbd5e1" data-font-size="11" role="button" tabindex="0" aria-label="Shade CdS Light Sensor" style="cursor:pointer"/>
+      <g id="btn-light_axis-pos" data-primitive="button" data-x="370" data-y="162" data-w="28" data-h="22" data-rx="4" data-fill="#1e293b" data-stroke="#facc15" data-stroke-width="1" data-label="☀" data-label-fill="#fde047" data-font-size="11" role="button" tabindex="0" aria-label="Brighten CdS Light Sensor" style="cursor:pointer"/>
       <text id="cl-light-text" x="339" y="205" text-anchor="middle" font-family="monospace" font-size="7.4" font-weight="700" fill="#fde047">55% LUX</text>
     </g>
 
@@ -498,7 +507,10 @@
     <rect x="304" y="420" width="160" height="24" rx="4" fill="#020617" stroke="#334155"/>
     <text id="cl-compact-telemetry" x="384" y="435" text-anchor="middle" font-family="monospace" font-size="8" font-weight="800" fill="#38bdf8">IC: NE555 • SAFE ✓ • 1.0×</text>
 
-    <!-- Wiring Action Buttons (#cl-btn-hint, #cl-btn-autowire, #cl-btn-clear) stamped via AST :shapes -->
+    <!-- Wiring Action Buttons (#cl-btn-hint, #cl-btn-autowire, #cl-btn-clear) -->
+    <g id="cl-btn-hint" data-primitive="button" data-x="470" data-y="420" data-w="102" data-h="24" data-rx="4" data-fill="#1e293b" data-stroke="#f59e0b" data-stroke-width="1.2" data-label="💡 Clip Next Wire" data-label-fill="#fde047" data-font-size="9" role="button" tabindex="0" aria-label="Clip Next Wire" style="cursor:pointer"/>
+    <g id="cl-btn-autowire" data-primitive="button" data-x="578" data-y="420" data-w="106" data-h="24" data-rx="4" data-fill="#0369a1" data-stroke="#38bdf8" data-stroke-width="1.3" data-label="⚡ Auto-Wire Kit" data-label-fill="#ffffff" data-font-size="9" role="button" tabindex="0" aria-label="Auto-Wire Kit" style="cursor:pointer"/>
+    <g id="cl-btn-clear" data-primitive="button" data-x="690" data-y="420" data-w="84" data-h="24" data-rx="4" data-fill="#1e293b" data-stroke="#ef4444" data-stroke-width="1.1" data-label="↺ Clear Wires" data-label-fill="#fca5a5" data-font-size="9" role="button" tabindex="0" aria-label="Clear All Wires" style="cursor:pointer"/>
 
     <!-- Classic 1980s Interactive Wiring Sequence Checklist Strip -->
     <g data-pedagogical="Wiring Sequence Checklist: Just like the 1980s 150-in-1 project manual! Clip jumpers by hand between the numbered brass springs and watch each pair tick green (✓), or click any individual pill to clip or unclip that single wire.">
