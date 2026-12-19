@@ -2,7 +2,6 @@ import { getBaseUrl } from '../utils/url';
 import { PRESET_OPTIONS, ScenePresetOption } from '../data/player/generatedScenes';
 import {
   getSiteConfig,
-  getCartridgeCatalogManifest,
   getExternalCatalogScenes,
   getActiveSiteSkin,
   switchSiteConfigSkin,
@@ -99,29 +98,15 @@ export function renderHomePage(): HTMLElement {
     const isLuminaShowcase = activeSkin === 'lumina';
     const bslOn = getBslEnabled();
 
-    // 1. Derive live pre-loaded + runtime manifest + external HTTPS repo cartridges
-    const builtInIds = new Set(PRESET_OPTIONS.map((p) => p.id));
-    const runtimeCatalogExtras: ScenePresetOption[] = (getCartridgeCatalogManifest().cartridges || [])
-      .filter((c) => c && c.id && !builtInIds.has(c.id) && c.type !== 'Data')
-      .map((c) => ({
-        id: c.id,
-        base: c.id,
-        type: (c.type as ScenePresetOption['type']) || 'Sim',
-        kind: 'lab',
-        isPlayableScene: true,
-        label: c.title || c.id,
-        stage: c.stage || 'CURRICULUM',
-        subject: c.subject || c.category || 'Science',
-        section: c.section || 'Curriculum Cartridges',
-        mount: c.mount,
-        isCore: true,
-        tier: c.tier || 'core',
-      }));
-    const playableCore = [...runtimeCatalogExtras, ...PRESET_OPTIONS.filter((p) => p.isPlayableScene && p.isCore)];
-    const combinedScenes: Array<ScenePresetOption & { externalUrl?: string }> = [
-      ...externalScenes,
-      ...playableCore,
-    ];
+    // 1. Derive canonical built-in cartridges from generated PRESET_OPTIONS + optional external HTTPS repo scenes (strictly deduplicated by id)
+    const playableCore = PRESET_OPTIONS.filter((p) => p.isPlayableScene && p.isCore);
+    const seenIds = new Set<string>();
+    const combinedScenes: Array<ScenePresetOption & { externalUrl?: string }> = [];
+    for (const scene of [...externalScenes, ...playableCore]) {
+      if (!scene || !scene.id || seenIds.has(scene.id)) continue;
+      seenIds.add(scene.id);
+      combinedScenes.push(scene);
+    }
 
     const allCartridges: CartridgeRoute[] = combinedScenes.map((p) => ({
       id: p.id,
@@ -138,9 +123,7 @@ export function renderHomePage(): HTMLElement {
     const featuredRank = new Map<string, number>(featuredIds.map((id, idx) => [id, idx]));
     const featuredSet = new Set(featuredIds);
     const featuredList = [
-      ...externalScenes
-        .map((ext) => allCartridges.find((c) => c.id === ext.id))
-        .filter((c): c is CartridgeRoute => Boolean(c)),
+      ...allCartridges.filter((c) => Boolean(c.externalUrl)),
       ...featuredIds
         .map((id) => allCartridges.find((c) => c.id === id))
         .filter((c): c is CartridgeRoute => Boolean(c)),
@@ -151,9 +134,12 @@ export function renderHomePage(): HTMLElement {
     const stemCount = allCartridges.filter((c) => c.pack === 'stem').length;
     const literacyCount = allCartridges.filter((c) => c.pack === 'literacy').length;
     const catholicCount = allCartridges.filter((c) => c.pack === 'catholic').length;
-    const externalCount = externalScenes.length;
+    const externalCount = allCartridges.filter((c) => c.pack === 'external').length;
+    const builtInIds = new Set(PRESET_OPTIONS.map((p) => p.id));
+    const uniqueExternalExtras = allCartridges.filter((c) => c.pack === 'external' && !builtInIds.has(c.id)).length;
+    const totalCompiled = PRESET_OPTIONS.length + uniqueExternalExtras;
 
-    const templateVars = { totalPlayable, stemCount, literacyCount, catholicCount, externalCount };
+    const templateVars = { totalPlayable, totalCompiled, stemCount, literacyCount, catholicCount, externalCount };
 
     const packTabs = [
       ...(externalCount > 0 ? [{ id: 'external', labelTemplate: `External Repo ({externalCount})` }] : []),
@@ -209,8 +195,8 @@ export function renderHomePage(): HTMLElement {
           <span aria-hidden="true" style="color: #94a3b8;">&middot;</span>
           <span>
             ${isLuminaShowcase
-              ? `This site demonstrates <strong>Lumina Player</strong> (<em>Bring your media to life, your way.</em>) by hosting a complete ${totalPlayable}-module educational portal (St Joseph's Curriculum) as a live sample set.`
-              : `You are previewing <strong>St Joseph's Curriculum</strong> (${totalPlayable} modules)—an educational sample site hosted on <strong>Lumina Player</strong> to show white-label deployment.`
+              ? `This site demonstrates <strong>Lumina Player</strong> (<em>Bring your media to life, your way.</em>) by hosting a complete ${totalCompiled}-module educational portal (${totalPlayable} interactive cartridges — St Joseph's Curriculum) as a live sample set.`
+              : `You are previewing <strong>St Joseph's Curriculum</strong> (${totalCompiled} compiled modules · ${totalPlayable} interactive cartridges)—an educational sample site hosted on <strong>Lumina Player</strong> to show white-label deployment.`
             }
           </span>
         </div>
@@ -405,8 +391,8 @@ export function renderHomePage(): HTMLElement {
         <div class="home-proof-strip" aria-label="Measured engine footprint">
           ${home.howItWorks.proofStrip.map((cell) => `
             <div class="home-proof-cell">
-              <span class="home-proof-value">${esc(cell.value)}</span>
-              <span class="home-proof-label">${esc(cell.label)}</span>
+              <span class="home-proof-value">${esc(interpolateTemplate(cell.value, templateVars))}</span>
+              <span class="home-proof-label">${esc(interpolateTemplate(cell.label, templateVars))}</span>
             </div>
           `).join('')}
         </div>
@@ -464,7 +450,7 @@ export function renderHomePage(): HTMLElement {
               <div>
                 <div class="home-card-meta">${esc(interpolateTemplate(pack.metaTemplate, templateVars))}</div>
                 <h3>${esc(pack.title)}</h3>
-                <p>${esc(pack.body)}</p>
+                <p>${esc(interpolateTemplate(pack.body, templateVars))}</p>
               </div>
               <div>
                 <a href="${base}${esc(pack.primaryPath)}" class="home-card-link" style="margin-bottom: 0.75rem;">${esc(pack.primaryLabel)}</a>

@@ -17,6 +17,7 @@
     (:param-hud :off))
 
   (:vars
+    ;; Implicit binding: ai_level (0=2P, 1=Easy, 2=Medium, 3=Hard) is injected by (:use-skill "ai-difficulty")
     (:var :name "turn" :val 1 :min -1 :max 1)
     (:var :name "phase" :val 0 :min 0 :max 3)
     (:var :name "opening_roll" :val 1 :min 0 :max 1)
@@ -146,10 +147,12 @@
     (:for p (0 26)
       (:target "#hl-{{p}}" :attr "display" :expr "(if (> hl_{{p}} 0) 'inline' 'none')")
       (:target "#hl-{{p}}" :attr "stroke" :expr "(if (= hl_{{p}} 2) '#facc15' (if (= hl_{{p}} 3) '#38bdf8' (if (= hl_{{p}} 4) '#fb923c' '#4ade80')))")
-      (:target "#hl-{{p}}" :attr "fill" :expr "(if (= hl_{{p}} 2) 'rgba(250,204,21,0.16)' (if (= hl_{{p}} 3) 'rgba(56,189,248,0.22)' (if (= hl_{{p}} 4) 'rgba(251,146,60,0.22)' 'rgba(74,222,128,0.08)')))"))
+      (:target "#hl-{{p}}" :attr "fill" :expr "(if (= hl_{{p}} 2) '#facc15' (if (= hl_{{p}} 3) '#38bdf8' (if (= hl_{{p}} 4) '#fb923c' '#4ade80')))")
+      (:target "#hl-{{p}}" :attr "fill-opacity" :expr "(if (= hl_{{p}} 2) 0.16 (if (= hl_{{p}} 3) 0.22 (if (= hl_{{p}} 4) 0.22 0.08)))"))
     (:target "#hl-bbar" :attr "display" :expr "(if (> hl_bbar 0) 'inline' 'none')")
     (:target "#hl-bbar" :attr "stroke" :expr "(if (= hl_bbar 2) '#facc15' (if (= hl_bbar 3) '#38bdf8' (if (= hl_bbar 4) '#fb923c' '#4ade80')))")
-    (:target "#hl-bbar" :attr "fill" :expr "(if (= hl_bbar 2) 'rgba(250,204,21,0.16)' (if (= hl_bbar 3) 'rgba(56,189,248,0.22)' (if (= hl_bbar 4) 'rgba(251,146,60,0.22)' 'rgba(74,222,128,0.08)')))"))
+    (:target "#hl-bbar" :attr "fill" :expr "(if (= hl_bbar 2) '#facc15' (if (= hl_bbar 3) '#38bdf8' (if (= hl_bbar 4) '#fb923c' '#4ade80')))")
+    (:target "#hl-bbar" :attr "fill-opacity" :expr "(if (= hl_bbar 2) 0.16 (if (= hl_bbar 3) 0.22 (if (= hl_bbar 4) 0.22 0.08)))"))
 
   (:gestures
     (:clickable :target ".bg-pt" :action "call" :fn "onPointClick" :from-attr "data-pt")
@@ -192,6 +195,7 @@
     let turn = 1;
     let phase = 0;
     let isOpening = true;
+    let fullMoveNum = 1;
     let dice = [];
     let lastWinType = '';
     let lastWinPoints = 0;
@@ -822,6 +826,7 @@
       turn = 1;
       phase = 0;
       isOpening = true;
+      fullMoveNum = 1;
       dice = [];
       lastWinType = '';
       lastWinPoints = 0;
@@ -928,6 +933,8 @@
           return;
         } else {
           // Ebony finished human turn in 2P mode -> pass back to Ivory
+          let hadBlockedDice = (dice.length > 0 && legal.length === 0);
+          fullMoveNum++;
           turn = 1;
           phase = 0;
           dice = [];
@@ -935,7 +942,7 @@
           hintFrom = -1;
           hintTo = -1;
           clearSnapshots();
-          if (dice.length > 0 && legal.length === 0) playTone('220');
+          if (hadBlockedDice) playTone('220');
           setVar('status_msg', (msg ? msg + ' ' : '') + 'Ivory (P1) to roll — Click ROLL or press Space!');
           syncView();
           return;
@@ -1169,8 +1176,6 @@
         for (let i = 0; i < legal.length; i++) {
           setHlFor(turn, legal[i].from, 1);
         }
-        if (hintFrom >= 0) setHlFor(turn, hintFrom, 4);
-        if (hintTo >= 0) setHlFor(turn, hintTo, 4);
         if (selectedPt >= 0) {
           setHlFor(turn, selectedPt, 2);
           let paths = getPathsFromPoint(turn, selectedPt, legal);
@@ -1178,6 +1183,8 @@
             if (paths[dest]) setHlFor(turn, dest, 3);
           }
         }
+        if (hintFrom >= 0) setHlFor(turn, hintFrom, 4);
+        if (hintTo >= 0) setHlFor(turn, hintTo, 4);
       }
       setVarsBatch(batch);
     }
@@ -1439,6 +1446,7 @@
         playTone('330,293.66');
         let legal = getAllLegalMoves(-1);
         if (legal.length === 0) {
+          fullMoveNum++;
           turn = 1;
           phase = 0;
           dice = [];
@@ -1453,6 +1461,7 @@
 
       let legal = getAllLegalMoves(-1);
       if (dice.length === 0 || legal.length === 0) {
+        fullMoveNum++;
         turn = 1;
         phase = 0;
         dice = [];
@@ -1477,6 +1486,7 @@
 
       let rem = getAllLegalMoves(-1);
       if (dice.length === 0 || rem.length === 0) {
+        fullMoveNum++;
         turn = 1;
         phase = 0;
         dice = [];
@@ -1499,6 +1509,205 @@
       }
     }
 
+    function isIntInRange(v, lo, hi) {
+      return typeof v === 'number' && isFinite(v) && Math.floor(v) === v && v >= lo && v <= hi;
+    }
+
+    function onExportState() {
+      return {
+        kind: 'json',
+        data: {
+          kind: 'backgammon',
+          board: board.slice(),
+          wb: wBar,
+          bb: bBar,
+          wo: wOff,
+          bo: bOff,
+          turn: turn,
+          phase: phase,
+          op: isOpening ? 1 : 0,
+          dice: dice.slice(),
+          yd: [yourD1, yourD2, yourD2Show ? 1 : 0, yourHasRolled ? 1 : 0],
+          ad: [aiD1, aiD2, aiD2Show ? 1 : 0, aiHasRolled ? 1 : 0],
+          ar: aiRolled ? 1 : 0,
+          ai: getAiLevel(),
+          mn: fullMoveNum
+        }
+      };
+    }
+
+    function onRestoreState(payload) {
+      let data = (payload && payload.kind === 'json' && payload.data && typeof payload.data === 'object')
+        ? payload.data
+        : payload;
+      if (!data || data.kind !== 'backgammon' || !Array.isArray(data.board) || data.board.length !== 26) return false;
+      // Reject unsupported doubling-cube state (cartridge has no doubling cube)
+      if (data.cube !== undefined && data.cube !== 1) return false;
+      if (data.cubeOwner !== undefined && data.cubeOwner !== 0) return false;
+
+      if (data.turn !== 1 && data.turn !== -1) return false;
+      if (!isIntInRange(data.phase, 0, 3)) return false;
+
+      let nextWb = data.wb !== undefined ? data.wb : data.wBar;
+      let nextBb = data.bb !== undefined ? data.bb : data.bBar;
+      let nextWo = data.wo !== undefined ? data.wo : data.wOff;
+      let nextBo = data.bo !== undefined ? data.bo : data.bOff;
+      if (!isIntInRange(nextWb, 0, 15) || !isIntInRange(nextBb, 0, 15) ||
+          !isIntInRange(nextWo, 0, 15) || !isIntInRange(nextBo, 0, 15)) return false;
+
+      if (data.board[0] !== 0 || data.board[25] !== 0) return false;
+      let tmpBoard = [0];
+      let wOn = 0;
+      let bOn = 0;
+      for (let p = 1; p <= 24; p++) {
+        let v = data.board[p];
+        if (!isIntInRange(v, -15, 15)) return false;
+        if (v > 0) wOn += v;
+        else if (v < 0) bOn += -v;
+        tmpBoard.push(v);
+      }
+      tmpBoard.push(0);
+
+      // Strict 15-checker conservation per side & no simultaneous win
+      if (wOn + nextWb + nextWo !== 15 || bOn + nextBb + nextBo !== 15) return false;
+      if (nextWo === 15 && nextBo === 15) return false;
+
+      let rawOp = data.op !== undefined ? data.op : data.isOpening;
+      let nextOp = false;
+      if (rawOp !== undefined) {
+        if (typeof rawOp === 'boolean') nextOp = rawOp;
+        else if (rawOp === 0 || rawOp === 1) nextOp = (rawOp === 1);
+        else return false;
+      }
+
+      let rawAr = data.ar !== undefined ? data.ar : data.aiRolled;
+      let nextAr = false;
+      if (rawAr !== undefined) {
+        if (typeof rawAr === 'boolean') nextAr = rawAr;
+        else if (rawAr === 0 || rawAr === 1) nextAr = (rawAr === 1);
+        else return false;
+      }
+
+      let hasAi = (data.ai !== undefined);
+      let nextAi = getAiLevel();
+      if (hasAi) {
+        if (!isIntInRange(data.ai, 0, 3)) return false;
+        nextAi = data.ai;
+      }
+
+      let rawMn = data.mn !== undefined ? data.mn : data.moveNum;
+      let nextMn = 1;
+      if (rawMn !== undefined) {
+        if (!isIntInRange(rawMn, 1, 9999)) return false;
+        nextMn = rawMn;
+      }
+
+      if (!Array.isArray(data.dice) || data.dice.length > 4) return false;
+      let tmpDice = [];
+      for (let i = 0; i < data.dice.length; i++) {
+        let dv = data.dice[i];
+        if (!isIntInRange(dv, 1, 6)) return false;
+        tmpDice.push(dv);
+      }
+      if (tmpDice.length >= 3) {
+        for (let i = 1; i < tmpDice.length; i++) {
+          if (tmpDice[i] !== tmpDice[0]) return false;
+        }
+      }
+
+      // Validate tray dice bounds if present
+      let nextYD1 = yourD1;
+      let nextYD2 = yourD2;
+      let nextYD2Show = false;
+      let nextYRolled = false;
+      if (data.yd !== undefined) {
+        if (!Array.isArray(data.yd) || data.yd.length < 2) return false;
+        if (!isIntInRange(data.yd[0], 1, 6) || !isIntInRange(data.yd[1], 1, 6)) return false;
+        nextYD1 = data.yd[0];
+        nextYD2 = data.yd[1];
+        nextYD2Show = !!data.yd[2];
+        nextYRolled = !!data.yd[3];
+      }
+      let nextAD1 = aiD1;
+      let nextAD2 = aiD2;
+      let nextAD2Show = false;
+      let nextARolled = false;
+      if (data.ad !== undefined) {
+        if (!Array.isArray(data.ad) || data.ad.length < 2) return false;
+        if (!isIntInRange(data.ad[0], 1, 6) || !isIntInRange(data.ad[1], 1, 6)) return false;
+        nextAD1 = data.ad[0];
+        nextAD2 = data.ad[1];
+        nextAD2Show = !!data.ad[2];
+        nextARolled = !!data.ad[3];
+      }
+
+      // Reject impossible phase / dice / opening / win combinations
+      let hasWinner = (nextWo === 15 || nextBo === 15);
+      if (hasWinner && (data.phase !== 3 || tmpDice.length !== 0 || nextOp)) return false;
+      if (data.phase === 3 && (!hasWinner || tmpDice.length !== 0 || nextOp)) return false;
+      if (nextOp && (data.phase !== 0 || tmpDice.length !== 0 || nextWb !== 0 || nextBb !== 0 || nextWo !== 0 || nextBo !== 0)) return false;
+      if (data.phase === 0 && tmpDice.length !== 0) return false;
+      if (data.phase === 1 && (tmpDice.length === 0 || nextOp)) return false;
+      if (data.phase === 2) {
+        if (data.turn !== -1 || nextOp || nextAi === 0) return false;
+        if (nextAr && tmpDice.length === 0) return false;
+        if (!nextAr && tmpDice.length !== 0) return false;
+      }
+
+      for (let i = 0; i <= 25; i++) board[i] = tmpBoard[i];
+      wBar = nextWb;
+      bBar = nextBb;
+      wOff = nextWo;
+      bOff = nextBo;
+      turn = data.turn;
+      phase = data.phase;
+      isOpening = nextOp;
+      fullMoveNum = nextMn;
+      dice = tmpDice;
+      yourD1 = nextYD1;
+      yourD2 = nextYD2;
+      yourD2Show = nextYD2Show;
+      yourHasRolled = nextYRolled;
+      yourIsDoubles = nextYD2Show && (yourD1 === yourD2);
+      aiD1 = nextAD1;
+      aiD2 = nextAD2;
+      aiD2Show = nextAD2Show;
+      aiHasRolled = nextARolled;
+      aiIsDoubles = nextAD2Show && (aiD1 === aiD2);
+      aiRolled = nextAr;
+      if (hasAi) setVar('ai_level', nextAi);
+      selectedPt = -1;
+      hintFrom = -1;
+      hintTo = -1;
+      aiTimer = (turn === -1 && phase === 2 && !isTwoPlayer()) ? 0.65 : 0;
+      clearSnapshots();
+
+      if (phase === 3) {
+        let winId = nextWo === 15 ? WHITE.id : BLACK.id;
+        let res = calcWinResult(winId);
+        lastWinType = res.type;
+        lastWinPoints = res.points;
+        setVar('winner', winId);
+        setVar('win_points', res.points);
+        setVar('win_headline', winId === WHITE.id ? 'IVORY WINS!' : ((isTwoPlayer() ? 'EBONY' : 'EBONY (AI)') + ' WINS!'));
+        setVar('win_type_txt', res.points === 3 ? 'BACKGAMMON · +3 PTS' : (res.points === 2 ? 'GAMMON · +2 PTS' : 'SINGLE WIN · +1 PT'));
+        setVar('win_subtext', 'Shared finished match restored.');
+        setVar('status_msg', 'Shared finished game loaded.');
+      } else {
+        lastWinType = '';
+        lastWinPoints = 0;
+        setVar('winner', 0);
+        setVar('win_points', 0);
+        setVar('win_headline', '');
+        setVar('win_type_txt', '');
+        setVar('win_subtext', '');
+        setVar('status_msg', 'Shared Backgammon position loaded — ' + (turn === 1 ? 'Ivory' : 'Ebony') + ' turn.');
+      }
+      syncView();
+      return true;
+    }
+
+    // Internal headless-test helpers (used by test-board-games-vm.ts, test-script-vm.ts & wargame-backgammon.ts; unbound in :gestures)
     function setTestDice(a, b) {
       if (turn !== 1) return false;
       isOpening = false;
@@ -1548,6 +1757,7 @@
       wBar = o.wb || 0; bBar = o.bb || 0;
       wOff = o.wo || 0; bOff = o.bo || 0;
       isOpening = false;
+      fullMoveNum = (typeof o.moveNum === 'number' && o.moveNum >= 1) ? Math.floor(o.moveNum) : 1;
       turn = o.turn === -1 ? -1 : 1;
       phase = o.turn === -1 ? 2 : 0;
       dice = [];

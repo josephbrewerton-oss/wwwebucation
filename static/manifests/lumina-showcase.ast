@@ -14,7 +14,7 @@
     :logoSrc "img/logo.svg"
     :logoFallbackSrc "img/favicon-32x32.png"
     :logoAlt "Lumina Player Logo"
-    :footerDescription "Lumina Player — Bring your media to life, your way. Engineered by WWWebucation: an under-21 KB pure-SVG interactive media player and ~64 KB 60 FPS procedural BSL / Makaton / ASL avatar running 100% offline. This demo site hosts an 89-module educational portal (St Joseph's Curriculum) as a live sample set to show what a single manifest and tiny cartridges can power."
+    :footerDescription "Lumina Player — Bring your media to life, your way. Engineered by WWWebucation: an under-21 KB pure-SVG interactive media player and ~64 KB 60 FPS procedural BSL / Makaton / ASL avatar running 100% offline. This demo site hosts a full educational portal (St Joseph's Curriculum) as a live sample set to show what a single manifest and tiny cartridges can power."
     :footerBadges ["Lumina Player" "60 FPS Vector BSL" "100% Offline" "Live Educational Sample Set"]
     :licenseLabel "OGL v3.0"
     :licenseUrl "https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/"
@@ -218,7 +218,7 @@
   :home (
     :kickerItems ["Lumina Player Live Demo" "Educational Sample Set Loaded (St Joseph's)" "100% Offline Pure SVG (~20 KB Boot)"]
     :heroHeadline "Lumina Player — Bring your media to life, your way."
-    :heroLeadTemplate "This demo site showcases Lumina Player, an embeddable pure-SVG interactive media runtime and ~64 KB procedural BSL / Makaton / ASL avatar that run 100% offline. To prove what one manifest and kilobyte-sized cartridges can power, we've loaded a complete {totalPlayable}-module educational site (St Joseph's Curriculum) as a live sample set—try it below, remix any cartridge, or swap in your own media."
+    :heroLeadTemplate "This demo site showcases Lumina Player, an embeddable pure-SVG interactive media runtime and ~64 KB procedural BSL / Makaton / ASL avatar that run 100% offline. To prove what one manifest and kilobyte-sized cartridges can power, we've loaded a complete {totalCompiled}-module educational site ({totalPlayable} interactive cartridges — St Joseph's Curriculum) as a live sample set—try it below, remix any cartridge, or swap in your own media."
     :heroCtas [
       (:label "Open Full Lumina Player" :path "media-player" :variant "dark")
       (:label "Commercial & SDK Licensing" :path "licensing" :variant "outline")
@@ -278,7 +278,7 @@
         )
       ]
       :proofStrip [
-        (:value "99.8% smaller" :label "~340 KB total for 88 compiled modules vs. 150–400 MB for conventional HTML5/SCORM packs")
+        (:value "99.5% smaller" :label "~792 KB total (~384 KB bytecode) for {totalCompiled} compiled modules vs. 150–400 MB for conventional HTML5/SCORM packs")
         (:value "~64 KB BSL" :label "Procedural 60 FPS vector BSL/Makaton/ASL avatar vs. 150–300 MB per 30-min video stream")
         (:value "0 B / session" :label "Runs 100% air-gapped on 2G links, school Chromebooks, prisons, kiosks & USB drives")
         (:value "Dual-Licensed" :label "Track A free forever (AGPLv3 / OGL v3.0) + Track B Commercial / OEM SDK licences")
@@ -313,7 +313,7 @@
       ]
     )
     :installedPacks (
-      :heading "Sample Educational Site Hosted Here — St Joseph's Curriculum ({totalPlayable} Modules)"
+      :heading "Sample Educational Site Hosted Here — St Joseph's Curriculum ({totalCompiled} Modules · {totalPlayable} Interactive)"
       :subheading "This site is a live demonstration of Lumina Player hosting a complete K–11 educational site as a working sample set—covering electronics, interactive maps, phonics storybooks, MFL, GCSE revision, and faith formation. Swap one manifest to replace this sample set with any school, museum, publisher, or enterprise library."
       :actionLabel "Preview St Joseph's Sample Skin →"
       :actionPath "?skin=stjosephs"

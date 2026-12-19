@@ -351,7 +351,7 @@
     if (snap.scriptState && engine.scriptVm && typeof engine.scriptVm.hasFunction === 'function' && engine.scriptVm.hasFunction('onRestoreState')) {
       try {
         const res = engine.scriptVm.call('onRestoreState', snap.scriptState);
-        if (!res || !res.ok) ok = false;
+        if (!res || !res.ok || res.value === false) ok = false;
       } catch (_) {
         ok = false;
       }

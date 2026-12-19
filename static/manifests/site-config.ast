@@ -322,7 +322,7 @@
       ]
     )
     :stage (
-      :subtitleTemplate "Powered by Lumina Player · ~12 KB Open Cartridge · {totalPlayable} Starter Modules + Unlimited Custom Labs"
+      :subtitleTemplate "Powered by Lumina Player · ~12 KB Open Cartridge · {totalPlayable} Interactive Cartridges + Unlimited Custom Labs"
       :title "Drag wires on the 150-in-1 Electronic Lab — built in minutes, runs offline, remixable by any teacher"
       :featuredIds [
         "electronic-project-lab"
@@ -408,7 +408,7 @@
     )
     :installedPacks (
       :heading "Pre-Loaded Starter Packs — Swap, Remix, or Expand"
-      :subheading "St Joseph's Curriculum ({totalPlayable} UK National Curriculum and Catholic Sanctuary modules) is Reference Deployment #1 running on Lumina — a working library, not a closed wall. Keep these packs, remix them, or swap in your own country's or organisation's curriculum."
+      :subheading "St Joseph's Curriculum ({totalCompiled} compiled modules, including {totalPlayable} interactive UK National Curriculum and Catholic Sanctuary cartridges) is Reference Deployment #1 running on Lumina — a working library, not a closed wall. Keep these packs, remix them, or swap in your own country's or organisation's curriculum."
       :actionLabel "+ Add your own syllabus →"
       :actionPath "curriculum-studio?tab=overseas"
       :cards [
@@ -487,7 +487,7 @@
     )
     :trustBand [
       (:heading "Own the Engine, Not a Rental" :body "Rebrand the entire portal for any school, diocese, prison, or country—author new interactive labs in minutes and keep full control forever under OGL v3.0 & AGPLv3.")
-      (:heading "Built for Air-Gapped & 2G Links" :body "Once cached locally, the entire {totalPlayable}-module platform—plus every custom pack you build—runs from device storage with zero ongoing mobile data.")
+      (:heading "Built for Air-Gapped & 2G Links" :body "Once cached locally, the entire {totalCompiled}-module platform—plus every custom pack you build—runs from device storage with zero ongoing mobile data.")
       (:heading "Zero-Cloud Pupil Privacy" :body "Student work, quiz responses, custom curricula, and optional on-device Gemini Nano tutoring never leave the browser, meeting UK GDPR Art. 25 and KCSIE standards.")
       (:heading "Inclusive on Every Cartridge" :body "Every built-in or teacher-authored cartridge automatically gains the procedural BSL / Makaton avatar, smartboard ink, offline translation across 45 languages, and printable PDF lab sheets.")
     ]

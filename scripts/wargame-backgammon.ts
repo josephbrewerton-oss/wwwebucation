@@ -169,17 +169,30 @@ const findings: string[] = [];
         totalTurns++;
         assertInvariants(vars, vmInst, `G${g}:roll#${guard}`);
       } else if (vars.turn === 1 && vars.phase === 1) {
-        if (rng() < 0.15) vmInst.call('onHint');
-        // Find all highlighted legal source points (hl_p === 1, 2, or 4)
+        let didHint = false;
+        if (rng() < 0.15) {
+          vmInst.call('onHint');
+          didHint = true;
+        }
+        if (didHint) {
+          // Verify hint highlight (4) was preserved and not overwritten by selection/target highlights
+          const hintedPts: number[] = [];
+          for (let p = 0; p <= 25; p++) {
+            if (vars[`hl_${p}`] === 4) hintedPts.push(p);
+          }
+          assert.ok(hintedPts.length === 2, `G${g}: onHint must preserve 2 hint-highlighted points (got ${hintedPts.length})`);
+          vmInst.call('onClearSel');
+        }
+        // Find all highlighted legal source points (hl_p === 1 or 2)
         const sources: number[] = [];
         for (let p = 1; p <= 25; p++) {
-          if (vars[`hl_${p}`] === 1 || vars[`hl_${p}`] === 2 || vars[`hl_${p}`] === 4) {
+          if (vars[`hl_${p}`] === 1 || vars[`hl_${p}`] === 2) {
             sources.push(p);
           }
         }
         assert.ok(sources.length > 0, `G${g}: Ivory phase=1 must always have >= 1 selectable source (moves_left=${vars.moves_left})`);
 
-        // If already selected (e.g. bar or hint), either use it or pick another source
+        // If already selected (e.g. bar), either use it or pick another source
         let chosenSrc = sources[Math.floor(rng() * sources.length)];
         if (vars[`hl_${chosenSrc}`] !== 2) {
           vmInst.call('onPointClick', String(chosenSrc));

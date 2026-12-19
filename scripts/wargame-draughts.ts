@@ -356,7 +356,7 @@ advTest('10. Undo restores board & noProgress; Hint highlights valid move', () =
   vmInst.call('setTestBoard', grid, { turn: 1, noProgress: 12 });
 
   vmInst.call('onHint');
-  assert.strictEqual(vars.hl_56, 2, 'Hint selects source square');
+  assert.strictEqual(vars.hl_56, 4, 'Hint highlights source square with hint state (4)');
   assert.ok(/hint:/i.test(String(vars.status_msg)));
 
   // Move King A1 -> B2, let AI respond, then Undo back to start of Ivory's turn!
@@ -401,6 +401,13 @@ console.log('\n🤖 Running 40 Full Simulated Games (20 Random + 20 Minimax-Hint
           // Use onHint() to ask minimax for Ivory's best move, then execute it via click!
           vmInst.call('onHint');
           const dests: number[] = [];
+          const m = /->\s*([A-H][1-8])/i.exec(String(vars.status_msg));
+          if (m) {
+            const col = m[1].toUpperCase().charCodeAt(0) - 65;
+            const row = 8 - parseInt(m[1][1], 10);
+            const hintedDst = row * 8 + col;
+            if (vars[`hl_${hintedDst}`] === 4) dests.push(hintedDst);
+          }
           for (let s = 0; s < 64; s++) {
             if (vars[`hl_${s}`] === 3) dests.push(s);
           }
@@ -478,12 +485,14 @@ advTest('11. Difficulty tiers (Easy / Hard) & 2-Player Pass & Play (Ebony human 
   for (let p = 0; p < 6 && vars.winner === 0; p++) {
     if (vars.turn === 1) {
       vmInst.call('onHint');
-      let src = -1, dst = -1;
-      for (let s = 0; s < 64; s++) {
-        if (vars[`hl_${s}`] === 2) src = s;
-        if (vars[`hl_${s}`] === 3 && dst < 0) dst = s;
+      let dst = -1;
+      const hm = /->\s*([A-H][1-8])/i.exec(String(vars.status_msg));
+      if (hm) {
+        const col = hm[1].toUpperCase().charCodeAt(0) - 65;
+        const row = 8 - parseInt(hm[1][1], 10);
+        dst = row * 8 + col;
       }
-      if (src >= 0 && dst >= 0) vmInst.call('onSquareClick', String(dst));
+      if (dst >= 0) vmInst.call('onSquareClick', String(dst));
     } else {
       vmInst.step(0.6);
       const st = vmInst.getStats();

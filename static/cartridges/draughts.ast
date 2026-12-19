@@ -18,6 +18,7 @@
     (:param-hud :off))
 
   (:vars
+    ;; Implicit binding: ai_level (0=2P, 1=Easy, 2=Medium, 3=Hard) is injected by (:use-skill "ai-difficulty")
     ;; turn: 1 = Ivory (Player), -1 = Ebony (AI)
     (:var :name "turn" :val 1 :min -1 :max 1)
     ;; locked_from: >= 0 when mid-multi-jump with a single piece
@@ -87,7 +88,8 @@
     (:for s (0 63)
       (:target "#hl-{{s}}" :attr "display" :expr "(if (> hl_{{s}} 0) 'inline' 'none')")
       (:target "#hl-{{s}}" :attr "stroke" :expr "(if (= hl_{{s}} 2) '#facc15' (if (= hl_{{s}} 3) '#38bdf8' (if (= hl_{{s}} 4) '#fb923c' '#4ade80')))")
-      (:target "#hl-{{s}}" :attr "fill" :expr "(if (= hl_{{s}} 2) 'rgba(250,204,21,0.18)' (if (= hl_{{s}} 3) 'rgba(56,189,248,0.24)' (if (= hl_{{s}} 4) 'rgba(251,146,60,0.24)' 'rgba(74,222,128,0.10)')))")))
+      (:target "#hl-{{s}}" :attr "fill" :expr "(if (= hl_{{s}} 2) '#facc15' (if (= hl_{{s}} 3) '#38bdf8' (if (= hl_{{s}} 4) '#fb923c' '#4ade80')))")
+      (:target "#hl-{{s}}" :attr "fill-opacity" :expr "(if (= hl_{{s}} 2) 0.18 (if (= hl_{{s}} 3) 0.24 (if (= hl_{{s}} 4) 0.24 0.10)))")))
 
   (:gestures
     (:clickable :target ".dg-sq" :action "call" :fn "onSquareClick" :from-attr "data-sq")
@@ -123,7 +125,6 @@
     let DRAUGHTS_ZERO_W = [0, 0, 0];
     let DRAUGHTS_KING_W = [0, 0, 1];
     let DRAUGHTS_PST = [null, W_MAN_SCORE, W_KING_SCORE];
-    let MAX_SEARCH_NODES = 44;
     let board = [];
     let slotAt = [];
     let turn = 1;
@@ -133,9 +134,11 @@
     let hintTo = -1;
     let winner = 0;
     let noProgressPlies = 0;
+    let fullMoveNum = 1;
     let aiTimer = 0;
     let searchNodes = 0;
     let activeMaxNodes = 28;
+    let searchAborted = false;
 
     function rebuildSlotMapFromBoard(b) {
       slotAt = [];
@@ -359,38 +362,39 @@
       return { wCount: s.posCount, bCount: s.negCount, wK: s.posWeight, bK: s.negWeight };
     }
 
-    function checkEndCondition(nextPlayer) {
+    function checkEndCondition(nextPlayer, recordScore) {
+      let addScore = (recordScore !== false);
       let stats = countPiecesAndKings();
       if (nextPlayer === -1 && (stats.bCount === 0 || getLegalMoves(-1, -1).length === 0)) {
         winner = 1;
-        stepVar('w_wins', 1);
+        if (addScore) stepVar('w_wins', 1);
         setVar('win_headline', 'IVORY WINS!');
         setVar('win_subtext', stats.bCount === 0
           ? 'All Ebony pieces captured!'
           : 'Ebony is blocked with no legal moves.');
         setVar('status_msg', 'Victory for Ivory! Click PLAY NEXT GAME.');
-        playTone('523.25,659.25,783.99,1046.5');
+        if (addScore) playTone('523.25,659.25,783.99,1046.5');
         return true;
       }
       if (nextPlayer === 1 && (stats.wCount === 0 || getLegalMoves(1, -1).length === 0)) {
         winner = -1;
-        stepVar('b_wins', 1);
+        if (addScore) stepVar('b_wins', 1);
         let ebName = isTwoPlayer() ? 'EBONY' : 'EBONY (AI)';
         setVar('win_headline', ebName + ' WINS!');
         setVar('win_subtext', stats.wCount === 0
           ? 'All Ivory pieces captured!'
           : 'Ivory is blocked with no legal moves.');
         setVar('status_msg', (isTwoPlayer() ? 'Ebony' : 'Ebony (AI)') + ' wins the game. Click PLAY NEXT GAME.');
-        playTone('392,349.23,261.63');
+        if (addScore) playTone('392,349.23,261.63');
         return true;
       }
       if (noProgressPlies >= 80) {
         winner = 2;
-        stepVar('d_draws', 1);
+        if (addScore) stepVar('d_draws', 1);
         setVar('win_headline', 'DRAW GAME!');
         setVar('win_subtext', '40 moves without a capture or man advance.');
         setVar('status_msg', 'Draw by the 40-move rule! Click PLAY NEXT GAME.');
-        playTone('440,392,440');
+        if (addScore) playTone('440,392,440');
         return true;
       }
       return false;
@@ -401,7 +405,11 @@
     }
 
     function minimax(b, depth, alpha, beta, sideToMove, lockedSq, rootPlayer, curScore) {
-      if ((depth <= 0 && lockedSq < 0) || searchNodes >= activeMaxNodes) {
+      if (depth <= 0 && lockedSq < 0) {
+        return curScore * rootPlayer;
+      }
+      if (searchNodes >= activeMaxNodes) {
+        searchAborted = true;
         return curScore * rootPlayer;
       }
       searchNodes++;
@@ -438,7 +446,10 @@
           if (bestVal < beta) beta = bestVal;
         }
         if (beta <= alpha) break;
-        if (searchNodes >= activeMaxNodes) break;
+        if (searchNodes >= activeMaxNodes) {
+          if (i + 1 < moves.length) searchAborted = true;
+          break;
+        }
       }
       return bestVal;
     }
@@ -469,9 +480,9 @@
         return bestEasy;
       }
 
-      // Hard (lvl 3): native move ordering + deeper alpha-beta search powered by ASTMathsEngine
+      // Order legal moves so captures, promotions & center advances are evaluated first
       let ordered = legal;
-      if (lvl === 3 && legal.length > 2) {
+      if (legal.length > 2) {
         let ordScores = [];
         for (let i = 0; i < legal.length; i++) {
           let cur = legal[i];
@@ -480,15 +491,14 @@
         ordered = gridSortByScoreDesc(legal, ordScores);
       }
 
+      // Stage 1: Complete 2-ply tactical pass across 100% of legal root moves (zero starvation)
       searchNodes = 0;
-      activeMaxNodes = lvl === 3 ? 28 : 20;
-      let searchDepth = lvl === 3
-        ? (ordered.length <= 5 ? 4 : 3)
-        : (ordered.length <= 4 ? 3 : 2);
+      searchAborted = false;
+      activeMaxNodes = ordered.length + 12;
+      let shallowScores = [];
       let best = ordered[0];
       let bestScore = -999999;
-      let alpha = -999999;
-      let beta = 999999;
+      let jitter = lvl === 3 ? 0.08 : 0.3;
 
       for (let i = 0; i < ordered.length; i++) {
         let move = ordered[i];
@@ -496,9 +506,9 @@
         let nextScore = baseScore + rec.delta;
         let score;
         if (rec.continued) {
-          score = minimax(board, searchDepth, alpha, beta, player, move.to, player, nextScore);
+          score = minimax(board, 2, -999999, 999999, player, move.to, player, nextScore);
         } else {
-          score = minimax(board, searchDepth - 1, alpha, beta, -player, -1, player, nextScore);
+          score = minimax(board, 1, -999999, 999999, -player, -1, player, nextScore);
         }
         if (lvl === 3) {
           let fromRow = SQ_ROW[move.from];
@@ -509,17 +519,60 @@
         }
         undoStepOn(board, move, rec);
 
-        score += Math.random() * (lvl === 3 ? 0.08 : 0.3);
-
-        if (score > bestScore) {
-          bestScore = score;
+        shallowScores.push(score);
+        let noisy = score + Math.random() * jitter;
+        if (noisy > bestScore) {
+          bestScore = noisy;
           best = move;
         }
-        if (bestScore > alpha) alpha = bestScore;
-        if (searchNodes >= activeMaxNodes) break;
       }
 
-      return best;
+      if (lvl !== 3) {
+        return best;
+      }
+
+      // Stage 2 (Hard): Spend remaining node budget deepening top Stage-1 candidates
+      let ranked = gridSortByScoreDesc(ordered, shallowScores);
+      let topK = ranked.length <= 5 ? (ranked.length < 4 ? ranked.length : 4) : 3;
+      let deepDepth = ranked.length <= 3 ? 4 : 3;
+      let pStats = countPiecesAndKings();
+      let totalPieces = pStats.wCount + pStats.bCount;
+      let deepBudget = totalPieces >= 18 ? 7 : (totalPieces >= 12 ? 10 : 14);
+      activeMaxNodes = searchNodes + deepBudget;
+      let deepBest = null;
+      let deepBestScore = -999999;
+      let dAlpha = -999999;
+      let deepCompleted = 0;
+
+      for (let i = 0; i < topK; i++) {
+        if (searchNodes >= activeMaxNodes) break;
+        let move = ranked[i];
+        searchAborted = false;
+        let rec = simulateStepOn(board, player, move);
+        let nextScore = baseScore + rec.delta;
+        let score;
+        if (rec.continued) {
+          score = minimax(board, deepDepth, dAlpha, 999999, player, move.to, player, nextScore);
+        } else {
+          score = minimax(board, deepDepth - 1, dAlpha, 999999, -player, -1, player, nextScore);
+        }
+        let fromRow = SQ_ROW[move.from];
+        if ((player === -1 && fromRow === 0) || (player === 1 && fromRow === 7)) score -= 4;
+        if (rec.promoted) score += 14;
+        undoStepOn(board, move, rec);
+
+        if (!searchAborted) {
+          deepCompleted++;
+          let noisy = score + Math.random() * 0.08;
+          if (noisy > deepBestScore) {
+            deepBestScore = noisy;
+            deepBest = move;
+          }
+          if (score > dAlpha) dAlpha = score;
+        }
+      }
+
+      return (deepCompleted >= 2 && deepBest) ? deepBest : best;
     }
 
     function syncView(autoSelectForced) {
@@ -598,8 +651,6 @@
         for (let i = 0; i < legal.length; i++) {
           batch['hl_' + legal[i].from] = 1;
         }
-        if (hintFrom >= 0) batch['hl_' + hintFrom] = 4;
-        if (hintTo >= 0) batch['hl_' + hintTo] = 4;
         if (selectedSq >= 0) {
           batch['hl_' + selectedSq] = 2;
           for (let i = 0; i < legal.length; i++) {
@@ -608,6 +659,8 @@
             }
           }
         }
+        if (hintFrom >= 0) batch['hl_' + hintFrom] = 4;
+        if (hintTo >= 0) batch['hl_' + hintTo] = 4;
       }
       setVarsBatch(batch);
     }
@@ -631,6 +684,7 @@
       hintTo = -1;
       winner = 0;
       noProgressPlies = 0;
+      fullMoveNum = 1;
       aiTimer = 0;
       clearSnapshots();
       setVar('win_headline', '');
@@ -711,6 +765,7 @@
         rebuildSlotMapFromBoard(board);
       }
       noProgressPlies = typeof snap.noProgress === 'number' ? snap.noProgress : 0;
+      fullMoveNum = (typeof snap.fullMoveNum === 'number' && snap.fullMoveNum >= 1) ? snap.fullMoveNum : 1;
       if (isTwoPlayer() && (snap.turn === 1 || snap.turn === -1)) {
         turn = snap.turn;
       } else {
@@ -729,7 +784,13 @@
       let mover = turn;
       let moverName = mover === 1 ? 'Ivory' : 'Ebony';
       if (lockedFrom < 0) {
-        saveSnapshot({ board: board.slice(), slotAt: slotAt.slice(), noProgress: noProgressPlies, turn: mover });
+        saveSnapshot({
+          board: board.slice(),
+          slotAt: slotAt.slice(),
+          noProgress: noProgressPlies,
+          fullMoveNum: fullMoveNum,
+          turn: mover
+        });
       }
       hintFrom = -1;
       hintTo = -1;
@@ -744,6 +805,7 @@
         syncView();
         return;
       }
+      if (mover === -1) fullMoveNum++;
       let nextP = -mover;
       if (checkEndCondition(nextP)) {
         syncView();
@@ -876,6 +938,7 @@
         syncView();
         return true;
       }
+      fullMoveNum++;
       if (checkEndCondition(1)) {
         syncView();
         return true;
@@ -898,6 +961,10 @@
       }
     }
 
+    function isIntInRange(v, lo, hi) {
+      return typeof v === 'number' && isFinite(v) && Math.floor(v) === v && v >= lo && v <= hi;
+    }
+
     function onExportState() {
       return {
         kind: 'draughts',
@@ -905,25 +972,71 @@
         turn: turn,
         ai: getAiLevel(),
         chainSq: lockedFrom,
-        moveNum: 1
+        noProgress: noProgressPlies,
+        moveNum: fullMoveNum
       };
     }
 
     function onRestoreState(data) {
-      if (!data || data.kind !== 'draughts' || !data.board || data.board.length !== 64) return false;
+      if (!data || data.kind !== 'draughts' || !Array.isArray(data.board) || data.board.length !== 64) return false;
+      if (data.turn !== 1 && data.turn !== -1) return false;
       buildTables();
-      snapMotion();
+
+      let nextTurn = data.turn;
+      let tmpBoard = [];
+      let wCount = 0;
+      let bCount = 0;
       for (let i = 0; i < 64; i++) {
-        let v = Math.trunc(Number(data.board[i]) || 0);
-        board[i] = v >= -2 && v <= 2 ? v : 0;
+        let v = data.board[i];
+        if (!isIntInRange(v, -2, 2)) return false;
+        let r = SQ_ROW[i];
+        let c = SQ_COL[i];
+        if (((r + c) % 2) === 0 && v !== 0) return false;
+        if ((v === 1 && r === 0) || (v === -1 && r === 7)) return false;
+        if (v > 0) wCount++;
+        else if (v < 0) bCount++;
+        tmpBoard.push(v);
       }
+      if (wCount > 12 || bCount > 12 || (wCount === 0 && bCount === 0)) return false;
+
+      let nextChain = -1;
+      if (data.chainSq !== undefined && data.chainSq !== -1) {
+        if (!isIntInRange(data.chainSq, 0, 63)) return false;
+        let cr = SQ_ROW[data.chainSq];
+        let cc = SQ_COL[data.chainSq];
+        if (((cr + cc) % 2) === 0) return false;
+        if (ownerOf(tmpBoard[data.chainSq]) !== nextTurn) return false;
+        if (!hasJumpFrom(tmpBoard, nextTurn, data.chainSq)) return false;
+        nextChain = data.chainSq;
+      }
+
+      let nextNoProgress = 0;
+      if (data.noProgress !== undefined) {
+        if (!isIntInRange(data.noProgress, 0, 80)) return false;
+        nextNoProgress = data.noProgress;
+      }
+
+      let nextMoveNum = 1;
+      if (data.moveNum !== undefined) {
+        if (!isIntInRange(data.moveNum, 1, 9999)) return false;
+        nextMoveNum = data.moveNum;
+      }
+
+      let hasAi = (data.ai !== undefined);
+      let nextAi = 0;
+      if (hasAi) {
+        if (!isIntInRange(data.ai, 0, 3)) return false;
+        nextAi = data.ai;
+      }
+
+      snapMotion();
+      for (let i = 0; i < 64; i++) board[i] = tmpBoard[i];
       rebuildSlotMapFromBoard(board);
-      turn = data.turn === -1 ? -1 : 1;
-      lockedFrom = (typeof data.chainSq === 'number' && data.chainSq >= 0 && data.chainSq < 64) ? data.chainSq : -1;
-      if (typeof data.ai === 'number' && data.ai >= 0 && data.ai <= 3) {
-        setVar('ai_level', Math.trunc(data.ai));
-      }
-      noProgressPlies = 0;
+      turn = nextTurn;
+      lockedFrom = nextChain;
+      noProgressPlies = nextNoProgress;
+      fullMoveNum = nextMoveNum;
+      if (hasAi) setVar('ai_level', nextAi);
       selectedSq = lockedFrom >= 0 ? lockedFrom : -1;
       hintFrom = -1;
       hintTo = -1;
@@ -932,13 +1045,14 @@
       clearSnapshots();
       setVar('win_headline', '');
       setVar('win_subtext', '');
-      if (!checkEndCondition(turn)) {
+      if (!checkEndCondition(turn, false)) {
         setVar('status_msg', 'Shared position loaded — ' + (turn === 1 ? 'Ivory' : 'Ebony') + ' to move.');
       }
       syncView(true);
       return true;
     }
 
+    // Internal headless-test helper (used by test-board-games-vm.ts, test-roadmap-phases.ts & wargame-draughts.ts; unbound in :gestures)
     function setTestBoard(gridArr, opts) {
       buildTables();
       snapMotion();
@@ -948,6 +1062,7 @@
       turn = o.turn === -1 ? -1 : 1;
       lockedFrom = typeof o.lockedFrom === 'number' ? o.lockedFrom : -1;
       noProgressPlies = typeof o.noProgress === 'number' ? o.noProgress : 0;
+      fullMoveNum = (typeof o.moveNum === 'number' && o.moveNum >= 1) ? Math.floor(o.moveNum) : 1;
       selectedSq = -1;
       hintFrom = -1;
       hintTo = -1;
