@@ -44,6 +44,15 @@
     (:name "isotopeReadout" :expr "(str \"Isotope: \" cardSymbol \"-\" massNumber (cond ((= neutrons baseNeutrons) \" (Standard)\") ((> neutrons baseNeutrons) (str \" (+\" (- neutrons baseNeutrons) \"n Heavy)\")) (else (str \" (\" (- neutrons baseNeutrons) \"n Light)\"))))")
     (:name "stabilityText" :expr "(cond (isStable (if (= netCharge 0) \"✓ STABLE NOBLE GAS\" \"✓ STABLE FULL-SHELL ION\")) ((= eCount 0) \"⚡ BARE PROTON (H⁺)\") (else (str \"⚡ REACTIVE (Valence: \" valence \")\")))")
   ))
+  ;; Shared Empty Primitive Shapes (compiled to OP_SHAPE_PRIMITIVE in .astb; hydrated on mount by ast-primitives.js)
+  (:shapes (
+    (:use-shape "button" :id "btn-atom-gain-e"  :target "#atom-ion-card" :x 10  :y 74  :w 52 :h 24 :rx 6 :fill "#1e293b" :stroke "#38bdf8" :stroke-width 1 :label "+1e⁻ (−)" :label-fill "#7dd3fc" :font-size 9 :cursor "pointer")
+    (:use-shape "button" :id "btn-atom-neutral" :target "#atom-ion-card" :x 67  :y 74  :w 52 :h 24 :rx 6 :fill "#1e293b" :stroke "#475569" :stroke-width 1 :label "0 Neutral" :label-fill "#e2e8f0" :font-size 9 :cursor "pointer")
+    (:use-shape "button" :id "btn-atom-lose-e"  :target "#atom-ion-card" :x 124 :y 74  :w 52 :h 24 :rx 6 :fill "#1e293b" :stroke "#f472b6" :stroke-width 1 :label "−1e⁻ (+)" :label-fill "#fbcfe8" :font-size 9 :cursor "pointer")
+    (:use-shape "button" :id "btn-atom-sub-n"   :target "#atom-ion-card" :x 10  :y 140 :w 52 :h 24 :rx 6 :fill "#1e293b" :stroke "#64748b" :stroke-width 1 :label "−1n"      :label-fill "#cbd5e1" :font-size 9 :cursor "pointer")
+    (:use-shape "button" :id "btn-atom-std-n"   :target "#atom-ion-card" :x 67  :y 140 :w 52 :h 24 :rx 6 :fill "#1e293b" :stroke "#475569" :stroke-width 1 :label "Std n"    :label-fill "#e2e8f0" :font-size 9 :cursor "pointer")
+    (:use-shape "button" :id "btn-atom-add-n"   :target "#atom-ion-card" :x 124 :y 140 :w 52 :h 24 :rx 6 :fill "#1e293b" :stroke "#64748b" :stroke-width 1 :label "+1n"      :label-fill "#cbd5e1" :font-size 9 :cursor "pointer")
+  ))
   (:gestures (
     (:trackball :target "#stage-svg")
     (:draggable :target "#nucleus-p1" :axis "xy" :min -30 :max 30)
@@ -127,10 +136,10 @@
       (:attr "fill" "(if isStable \"#064e3b\" \"#451a03\")")
       (:attr "stroke" "(if isStable \"#10b981\" \"#f59e0b\")"))
 
-    ;; 2. Active Periodic Table Ribbon Chip Highlights (Z = 1..18)
+    ;; 2. Active Periodic Table Ribbon Chip Highlights (Z = 1..18, hydrated via data-primitive="card")
     (:for el (1 18)
-      (:target "#chip-bg-{{el}}" :attr "fill" :expr "(if (= z {{el}}) \"#0284c7\" \"#1e293b\")")
-      (:target "#chip-bg-{{el}}" :attr "stroke" :expr "(if (= z {{el}}) \"#38bdf8\" \"#334155\")")
+      (:target "#chip-z-{{el}}-body" :attr "fill" :expr "(if (= z {{el}}) \"#0284c7\" \"#1e293b\")")
+      (:target "#chip-z-{{el}}-body" :attr "stroke" :expr "(if (= z {{el}}) \"#38bdf8\" \"#334155\")")
     )
 
     ;; 3. 3D Inclined Orbital Rings & Electron-Driven Shell Visibility

@@ -13,7 +13,7 @@ Designed for **zero-JS authoring**, **zero-GC 60 FPS execution**, **offline air-
   - `(:for ...)` / `(:repeat ...)` expand **once at parse/compile time** into flat bindings.
   - Grouped `(:target ...)` and guarded `(:when ...)` flatten at parse time; guard predicates (`whenFn`) compile once at mount time.
   - `(let ...)` allocates a fixed closure-scoped `localSlots` array at compile time (0 per-frame heap allocations).
-- **Binary Parity**: Every binding form (including `:for`, grouped `:target`, `:when` via `OP_BINDING_WHEN = 0x31`, `:var`/`:on-enter` via `OP_BINDING_VAR = 0x32`, and `:entity-pool`/`:collide`/`:grid`/`:clip-timeline` via `OP_SCENE_EXT`) compiles deterministically to `.astb` bytecode.
+- **Binary Parity**: Every binding form (including `:for`, grouped `:target`, `:when` via `OP_BINDING_WHEN = 0x31`, `:var`/`:on-enter` via `OP_BINDING_VAR = 0x32`, and `:shapes`/`:entity-pool`/`:collide`/`:grid`/`:clip-timeline` via `OP_SCENE_EXT`) compiles deterministically to `.astb` bytecode.
 - **Screen-Reader Safety**: Hide inactive spreads/pages with `display: "none"` (never `opacity: 0` alone). Decorative shapes use `aria-hidden="true"`; interactive SVG `<g>` controls carry `role="button"`, `tabindex="0"`, and `aria-label`.
 - **Comment Safety**: Never place raw `(:keyword ...)` forms inside `;` comments — `extractSexprBlocks` scans top-level `(:...` delimiters.
 
@@ -42,6 +42,7 @@ Designed for **zero-JS authoring**, **zero-GC 60 FPS execution**, **offline air-
   (:computed ...)             ; derived reactive variables
   (:camera ...)               ; 3D projection camera (optional)
   (:camera-stops ...)         ; 3D camera waypoints (optional)
+  (:shapes ...)               ; shared empty primitive SVG shapes (optional, supports :for)
   (:bindings ...)             ; reactive SVG / 3D / var bindings (flat & nested)
   (:gestures ...)             ; pointer, keyboard & nested action pipelines
   (:physics ...)              ; rigid bodies & springs (optional)
@@ -230,6 +231,20 @@ Requires `(:camera :fov 520 :cx 400 :cy 250 :z-offset 320 :yaw 0 :pitch 0)`.
 - `(:3d-line :target "#edge-1" :x1 "..." :y1 "..." :z1 "..." :x2 "..." :y2 "..." :z2 "...")`
 - `(:3d-ring :target "#orbit-1" :rx "..." :ry "..." :rz "..." :tilt "...")`
 - `(:3d-polygon :target "#face-1" :points "x1,y1,z1;x2,y2,z2;...")`
+
+### 5.6 Shared Empty Primitive Shapes (`:shapes` & `data-primitive`)
+Stamp reusable, empty/unfilled vector templates from `static/player/ast-primitives.js` (`card`, `panel`, `pill`, `badge`, `button`, `planet`, `ringed-planet`, `atom`, `molecule`, `dial`, `bar-gauge`, `callout`, `flask`, `cell`, `star`, `arrow`) once on mount before `:bindings` and `:gestures` attach:
+```lisp
+(:shapes
+  (:use-shape :id "info-card" :kind "card" :parent "#ui-layer"
+    :x 20 :y 20 :w 240 :h 130 :rx 12 :header-h 30
+    :fill "#0f172a" :stroke "#38bdf8" :title "Telemetry")
+  (:for i (0 3)
+    (:use-shape :id "btn-{{i}}" :kind "button" :parent "#btn-bar"
+      :x (+ 20 (* {{i}} 90)) :y 420 :w 80 :h 32 :rx 8
+      :class "ctrl-btn" :data-idx "{{i}}" :role "button" :tabindex 0)))
+```
+Equivalent SVG stage placeholders (`<g id="info-card" data-primitive="card" data-w="240" data-h="130" .../>`) are also hydrated automatically on mount, preserving any custom child elements authored inside the `<g>`. Deterministic sub-part IDs (`#<id>-body`, `#<id>-header`, `#<id>-label`, `#<id>-title`, `#<id>-nucleus`, `#<id>-orbit-1`, `#<id>-ring`, etc.) can be bound directly in `:bindings`. Compiles losslessly into `.astb` via `OP_SCENE_EXT` (`"shapes"`).
 
 ---
 

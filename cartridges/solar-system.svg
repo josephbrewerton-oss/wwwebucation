@@ -352,141 +352,66 @@
 
     <!-- Speed Warp Chips -->
     <g transform="translate(274, 6)">
-      <g style="cursor: pointer;" role="button" tabindex="0" aria-label="1x orbital speed" data-action="solar-warp-1">
-        <rect width="26" height="24" rx="4" fill="#0284c7" stroke="#38bdf8" stroke-width="1" />
-        <text x="13" y="16" fill="#ffffff" font-size="10" font-weight="900" text-anchor="middle">1×</text>
-      </g>
-      <g transform="translate(29, 0)" style="cursor: pointer;" role="button" tabindex="0" aria-label="2x orbital speed" data-action="solar-warp-2">
-        <rect width="26" height="24" rx="4" fill="#1e293b" stroke="#475569" stroke-width="1" />
-        <text x="13" y="16" fill="#94a3b8" font-size="10" font-weight="900" text-anchor="middle">2×</text>
-      </g>
-      <g transform="translate(58, 0)" style="cursor: pointer;" role="button" tabindex="0" aria-label="5x orbital speed" data-action="solar-warp-5">
-        <rect width="26" height="24" rx="4" fill="#1e293b" stroke="#475569" stroke-width="1" />
-        <text x="13" y="16" fill="#94a3b8" font-size="10" font-weight="900" text-anchor="middle">5×</text>
-      </g>
-      <g transform="translate(87, 0)" style="cursor: pointer;" role="button" tabindex="0" aria-label="10x orbital speed" data-action="solar-warp-10">
-        <rect width="28" height="24" rx="4" fill="#1e293b" stroke="#475569" stroke-width="1" />
-        <text x="14" y="16" fill="#94a3b8" font-size="10" font-weight="900" text-anchor="middle">10×</text>
-      </g>
+      <g style="cursor: pointer;" role="button" tabindex="0" aria-label="1x orbital speed" data-action="solar-warp-1" data-primitive="button" data-w="26" data-h="24" data-rx="4" data-fill="#0284c7" data-stroke="#38bdf8" data-stroke-width="1" data-label="1×" data-label-fill="#ffffff" data-font-size="10" />
+      <g transform="translate(29, 0)" style="cursor: pointer;" role="button" tabindex="0" aria-label="2x orbital speed" data-action="solar-warp-2" data-primitive="button" data-w="26" data-h="24" data-rx="4" data-fill="#1e293b" data-stroke="#475569" data-stroke-width="1" data-label="2×" data-label-fill="#94a3b8" data-font-size="10" />
+      <g transform="translate(58, 0)" style="cursor: pointer;" role="button" tabindex="0" aria-label="5x orbital speed" data-action="solar-warp-5" data-primitive="button" data-w="26" data-h="24" data-rx="4" data-fill="#1e293b" data-stroke="#475569" data-stroke-width="1" data-label="5×" data-label-fill="#94a3b8" data-font-size="10" />
+      <g transform="translate(87, 0)" style="cursor: pointer;" role="button" tabindex="0" aria-label="10x orbital speed" data-action="solar-warp-10" data-primitive="button" data-w="28" data-h="24" data-rx="4" data-fill="#1e293b" data-stroke="#475569" data-stroke-width="1" data-label="10×" data-label-fill="#94a3b8" data-font-size="10" />
       <!-- Deep-Space Probe Launcher (:action "spawn" :pool "probes") -->
       <g transform="translate(121, 0)" style="cursor: pointer;" role="button" tabindex="0" aria-label="Launch solar probe (Key P)" data-action="launch-probe"
-         data-pedagogical="solar-probe" data-pedagogical-title="Parker-Class Solar Telemetry Probe" data-pedagogical-eq="v_probe = 185 px/s • Zero-GC Entity Pool" data-pedagogical-desc="Launches a pooled vector spacecraft toward the Sun's corona and passing comets to trigger live collision telemetry.">
-        <rect width="72" height="24" rx="4" fill="#312e81" stroke="#818cf8" stroke-width="1" />
-        <text x="36" y="16" fill="#e0e7ff" font-size="9.5" font-weight="900" text-anchor="middle">🚀 Probe</text>
-      </g>
+         data-primitive="button" data-w="72" data-h="24" data-rx="4" data-fill="#312e81" data-stroke="#818cf8" data-stroke-width="1" data-label="🚀 Probe" data-label-fill="#e0e7ff" data-font-size="9.5"
+         data-pedagogical="solar-probe" data-pedagogical-title="Parker-Class Solar Telemetry Probe" data-pedagogical-eq="v_probe = 185 px/s • Zero-GC Entity Pool" data-pedagogical-desc="Launches a pooled vector spacecraft toward the Sun's corona and passing comets to trigger live collision telemetry." />
     </g>
   </g>
 
-  <!-- Live Barycentre Sun-Wobble Readout Pill -->
-  <g id="bary-readout-pill" transform="translate(18, 56)" pointer-events="none">
-    <rect width="212" height="22" rx="6" fill="#0f172a" fill-opacity="0.9" stroke="#facc15" stroke-opacity="0.65" stroke-width="1" />
+  <!-- Live Barycentre Sun-Wobble Readout Pill (Shared Primitive Pill) -->
+  <g id="bary-readout-pill" transform="translate(18, 56)" pointer-events="none" data-primitive="pill" data-w="212" data-h="22" data-rx="6" data-fill="#0f172a" data-fill-opacity="0.9" data-stroke="#facc15" data-stroke-opacity="0.65" data-stroke-width="1">
     <text id="bary-readout-text" x="10" y="14.5" fill="#fde047" font-size="9.2" font-weight="800">⚖️ Sun–SSB: 1.40 R☉ (Outside Sun!)</text>
   </g>
 
-  <!-- Barycentre / Sun Reflex Wobble Toggle Chip (Key B) -->
+  <!-- Barycentre / Sun Reflex Wobble Toggle Chip (Key B, Shared Primitive Pill) -->
   <g id="btn-bary-toggle" transform="translate(236, 56)" style="cursor: pointer;" role="button" tabindex="0" aria-label="Toggle Solar System Barycentre Sun Wobble (Key B)"
+     data-primitive="pill" data-w="120" data-h="22" data-rx="6" data-fill="#422006" data-fill-opacity="0.92" data-stroke="#facc15" data-stroke-width="1"
      data-pedagogical="solar-wobble-btn" data-pedagogical-title="Solar Barycentre Reflex Wobble" data-pedagogical-eq="Key B • Newton's 3rd Law" data-pedagogical-desc="Switches between realistic barycentric motion (Sun wobbling in gravitational sympathy with the giant planets) and the simplified pinned-Sun textbook diagram.">
-    <rect width="120" height="22" rx="6" fill="#422006" fill-opacity="0.92" stroke="#facc15" stroke-width="1" />
     <text id="bary-toggle-label" x="60" y="14.5" fill="#fef08a" font-size="9.2" font-weight="800" text-anchor="middle">⚖️ Sun Wobble: ON</text>
   </g>
 
-  <!-- Spectral Telescope Filter Chip (color-fx skill, Key V) -->
+  <!-- Spectral Telescope Filter Chip (color-fx skill, Key V, Shared Primitive Pill) -->
   <g id="btn-fx-cycle" transform="translate(362, 56)" style="cursor: pointer;" role="button" tabindex="0" aria-label="Cycle telescope spectral filter (Key V)"
+     data-primitive="pill" data-w="130" data-h="22" data-rx="6" data-fill="#0f172a" data-fill-opacity="0.9" data-stroke="#38bdf8" data-stroke-width="1"
      data-pedagogical="spectral-optics" data-pedagogical-title="Multi-Wavelength Space Telescope" data-pedagogical-eq="Optical • Infrared • Ultraviolet • High Contrast" data-pedagogical-desc="Switches the pure-SVG telescope filter between visible light, thermal infrared, ultraviolet corona, and high-contrast viewing.">
-    <rect width="130" height="22" rx="6" fill="#0f172a" fill-opacity="0.9" stroke="#38bdf8" stroke-width="1" />
     <text id="fx-mode-label" x="65" y="14.5" fill="#e0f2fe" font-size="9.2" font-weight="800" text-anchor="middle">🔭 Optical</text>
   </g>
 
-  <!-- Live Probe Telemetry Pill (Guarded by :when, hidden until a probe hits the Sun or scans a comet) -->
-  <g id="probe-telemetry-pill" transform="translate(18, 84)" display="none" pointer-events="none">
-    <rect width="236" height="22" rx="6" fill="#0f172a" fill-opacity="0.88" stroke="#f59e0b" stroke-width="1" />
+  <!-- Live Probe Telemetry Pill (Guarded by :when, Shared Primitive Pill) -->
+  <g id="probe-telemetry-pill" transform="translate(18, 84)" display="none" pointer-events="none" data-primitive="pill" data-w="236" data-h="22" data-rx="6" data-fill="#0f172a" data-fill-opacity="0.88" data-stroke="#f59e0b" data-stroke-width="1">
     <text id="probe-telemetry-text" x="10" y="15" fill="#fef08a" font-size="9.5" font-weight="800">🛰️ Solar Scans: 0 • Comet Flybys: 0</text>
   </g>
 
   <!-- Honest Classroom Scale Note -->
   <text x="18" y="424" fill="#64748b" font-size="8.5" font-weight="600" pointer-events="none">Visual scale (radii &amp; AU distances compressed for visibility; orbital inclinations &amp; barycentre ratio to physics)</text>
 
-  <!-- Bottom Cosmic Planetary Quick-Select Ribbon (Guaranteed 1-Tap Access for Touch & Smartboard) -->
-  <g id="solar-planet-ribbon" transform="translate(18, 432)" data-interactive="true">
-    <!-- Backdrop Pill -->
-    <rect width="470" height="38" rx="10" fill="#0b1120" fill-opacity="0.94" stroke="#1e293b" stroke-width="1.2" />
-
-    <!-- Planet Ribbon Buttons -->
-    <g class="ribbon-btn" style="cursor: pointer;" role="button" tabindex="0" aria-label="Select Sun" data-action="inspect-planet" data-planet="sun" transform="translate(6, 4)">
-      <rect width="42" height="30" rx="6" fill="#1e293b" stroke="#475569" stroke-width="1" />
-      <text x="21" y="15" font-size="11" text-anchor="middle">☀️</text>
-      <text x="21" y="26" fill="#facc15" font-size="8" font-weight="800" text-anchor="middle">Sun</text>
-    </g>
-
-    <g class="ribbon-btn" style="cursor: pointer;" role="button" tabindex="0" aria-label="Select Mercury" data-action="inspect-planet" data-planet="mercury" transform="translate(52, 4)">
-      <rect width="42" height="30" rx="6" fill="#1e293b" stroke="#475569" stroke-width="1" />
-      <text x="21" y="15" font-size="11" text-anchor="middle">☿</text>
-      <text x="21" y="26" fill="#cbd5e1" font-size="8" font-weight="800" text-anchor="middle">Merc</text>
-    </g>
-
-    <g class="ribbon-btn" style="cursor: pointer;" role="button" tabindex="0" aria-label="Select Venus" data-action="inspect-planet" data-planet="venus" transform="translate(98, 4)">
-      <rect width="42" height="30" rx="6" fill="#1e293b" stroke="#475569" stroke-width="1" />
-      <text x="21" y="15" font-size="11" text-anchor="middle">♀</text>
-      <text x="21" y="26" fill="#fde047" font-size="8" font-weight="800" text-anchor="middle">Venus</text>
-    </g>
-
-    <g class="ribbon-btn" style="cursor: pointer;" role="button" tabindex="0" aria-label="Select Earth" data-action="inspect-planet" data-planet="earth" transform="translate(144, 4)">
-      <rect width="42" height="30" rx="6" fill="#1e293b" stroke="#475569" stroke-width="1" />
-      <text x="21" y="15" font-size="11" text-anchor="middle">🌍</text>
-      <text x="21" y="26" fill="#38bdf8" font-size="8" font-weight="800" text-anchor="middle">Earth</text>
-    </g>
-
-    <g class="ribbon-btn" style="cursor: pointer;" role="button" tabindex="0" aria-label="Select Moon" data-action="inspect-planet" data-planet="moon" transform="translate(190, 4)">
-      <rect width="42" height="30" rx="6" fill="#1e293b" stroke="#475569" stroke-width="1" />
-      <text x="21" y="15" font-size="11" text-anchor="middle">🌕</text>
-      <text x="21" y="26" fill="#e2e8f0" font-size="8" font-weight="800" text-anchor="middle">Moon</text>
-    </g>
-
-    <g class="ribbon-btn" style="cursor: pointer;" role="button" tabindex="0" aria-label="Select Mars" data-action="inspect-planet" data-planet="mars" transform="translate(236, 4)">
-      <rect width="42" height="30" rx="6" fill="#1e293b" stroke="#475569" stroke-width="1" />
-      <text x="21" y="15" font-size="11" text-anchor="middle">♂</text>
-      <text x="21" y="26" fill="#f87171" font-size="8" font-weight="800" text-anchor="middle">Mars</text>
-    </g>
-
-    <g class="ribbon-btn" style="cursor: pointer;" role="button" tabindex="0" aria-label="Select Jupiter" data-action="inspect-planet" data-planet="jupiter" transform="translate(282, 4)">
-      <rect width="42" height="30" rx="6" fill="#1e293b" stroke="#475569" stroke-width="1" />
-      <text x="21" y="15" font-size="11" text-anchor="middle">♃</text>
-      <text x="21" y="26" fill="#fb923c" font-size="8" font-weight="800" text-anchor="middle">Jup</text>
-    </g>
-
-    <g class="ribbon-btn" style="cursor: pointer;" role="button" tabindex="0" aria-label="Select Saturn" data-action="inspect-planet" data-planet="saturn" transform="translate(328, 4)">
-      <rect width="42" height="30" rx="6" fill="#1e293b" stroke="#475569" stroke-width="1" />
-      <text x="21" y="15" font-size="11" text-anchor="middle">🪐</text>
-      <text x="21" y="26" fill="#facc15" font-size="8" font-weight="800" text-anchor="middle">Saturn</text>
-    </g>
-
-    <g class="ribbon-btn" style="cursor: pointer;" role="button" tabindex="0" aria-label="Select Uranus" data-action="inspect-planet" data-planet="uranus" transform="translate(374, 4)">
-      <rect width="42" height="30" rx="6" fill="#1e293b" stroke="#475569" stroke-width="1" />
-      <text x="21" y="15" font-size="11" text-anchor="middle">♅</text>
-      <text x="21" y="26" fill="#22d3ee" font-size="8" font-weight="800" text-anchor="middle">Uranus</text>
-    </g>
-
-    <g class="ribbon-btn" style="cursor: pointer;" role="button" tabindex="0" aria-label="Select Neptune" data-action="inspect-planet" data-planet="neptune" transform="translate(420, 4)">
-      <rect width="44" height="30" rx="6" fill="#1e293b" stroke="#475569" stroke-width="1" />
-      <text x="22" y="15" font-size="11" text-anchor="middle">♆</text>
-      <text x="22" y="26" fill="#60a5fa" font-size="8" font-weight="800" text-anchor="middle">Nept</text>
-    </g>
+  <!-- Bottom Cosmic Planetary Quick-Select Ribbon (Shared Primitive Card + 10 Button Shells) -->
+  <g id="solar-planet-ribbon" transform="translate(18, 432)" data-interactive="true" data-primitive="card" data-w="470" data-h="38" data-rx="10" data-fill="#0b1120" data-fill-opacity="0.94" data-stroke="#1e293b" data-stroke-width="1.2">
+    <g class="ribbon-btn" style="cursor: pointer;" role="button" tabindex="0" aria-label="Select Sun" data-action="inspect-planet" data-planet="sun" transform="translate(6, 4)" data-primitive="button" data-w="42" data-h="30" data-rx="6" data-fill="#1e293b" data-stroke="#475569" data-stroke-width="1"><text x="21" y="15" font-size="11" text-anchor="middle">☀️</text><text x="21" y="26" fill="#facc15" font-size="8" font-weight="800" text-anchor="middle">Sun</text></g>
+    <g class="ribbon-btn" style="cursor: pointer;" role="button" tabindex="0" aria-label="Select Mercury" data-action="inspect-planet" data-planet="mercury" transform="translate(52, 4)" data-primitive="button" data-w="42" data-h="30" data-rx="6" data-fill="#1e293b" data-stroke="#475569" data-stroke-width="1"><text x="21" y="15" font-size="11" text-anchor="middle">☿</text><text x="21" y="26" fill="#cbd5e1" font-size="8" font-weight="800" text-anchor="middle">Merc</text></g>
+    <g class="ribbon-btn" style="cursor: pointer;" role="button" tabindex="0" aria-label="Select Venus" data-action="inspect-planet" data-planet="venus" transform="translate(98, 4)" data-primitive="button" data-w="42" data-h="30" data-rx="6" data-fill="#1e293b" data-stroke="#475569" data-stroke-width="1"><text x="21" y="15" font-size="11" text-anchor="middle">♀</text><text x="21" y="26" fill="#fde047" font-size="8" font-weight="800" text-anchor="middle">Venus</text></g>
+    <g class="ribbon-btn" style="cursor: pointer;" role="button" tabindex="0" aria-label="Select Earth" data-action="inspect-planet" data-planet="earth" transform="translate(144, 4)" data-primitive="button" data-w="42" data-h="30" data-rx="6" data-fill="#1e293b" data-stroke="#475569" data-stroke-width="1"><text x="21" y="15" font-size="11" text-anchor="middle">🌍</text><text x="21" y="26" fill="#38bdf8" font-size="8" font-weight="800" text-anchor="middle">Earth</text></g>
+    <g class="ribbon-btn" style="cursor: pointer;" role="button" tabindex="0" aria-label="Select Moon" data-action="inspect-planet" data-planet="moon" transform="translate(190, 4)" data-primitive="button" data-w="42" data-h="30" data-rx="6" data-fill="#1e293b" data-stroke="#475569" data-stroke-width="1"><text x="21" y="15" font-size="11" text-anchor="middle">🌕</text><text x="21" y="26" fill="#e2e8f0" font-size="8" font-weight="800" text-anchor="middle">Moon</text></g>
+    <g class="ribbon-btn" style="cursor: pointer;" role="button" tabindex="0" aria-label="Select Mars" data-action="inspect-planet" data-planet="mars" transform="translate(236, 4)" data-primitive="button" data-w="42" data-h="30" data-rx="6" data-fill="#1e293b" data-stroke="#475569" data-stroke-width="1"><text x="21" y="15" font-size="11" text-anchor="middle">♂</text><text x="21" y="26" fill="#f87171" font-size="8" font-weight="800" text-anchor="middle">Mars</text></g>
+    <g class="ribbon-btn" style="cursor: pointer;" role="button" tabindex="0" aria-label="Select Jupiter" data-action="inspect-planet" data-planet="jupiter" transform="translate(282, 4)" data-primitive="button" data-w="42" data-h="30" data-rx="6" data-fill="#1e293b" data-stroke="#475569" data-stroke-width="1"><text x="21" y="15" font-size="11" text-anchor="middle">♃</text><text x="21" y="26" fill="#fb923c" font-size="8" font-weight="800" text-anchor="middle">Jup</text></g>
+    <g class="ribbon-btn" style="cursor: pointer;" role="button" tabindex="0" aria-label="Select Saturn" data-action="inspect-planet" data-planet="saturn" transform="translate(328, 4)" data-primitive="button" data-w="42" data-h="30" data-rx="6" data-fill="#1e293b" data-stroke="#475569" data-stroke-width="1"><text x="21" y="15" font-size="11" text-anchor="middle">🪐</text><text x="21" y="26" fill="#facc15" font-size="8" font-weight="800" text-anchor="middle">Saturn</text></g>
+    <g class="ribbon-btn" style="cursor: pointer;" role="button" tabindex="0" aria-label="Select Uranus" data-action="inspect-planet" data-planet="uranus" transform="translate(374, 4)" data-primitive="button" data-w="42" data-h="30" data-rx="6" data-fill="#1e293b" data-stroke="#475569" data-stroke-width="1"><text x="21" y="15" font-size="11" text-anchor="middle">♅</text><text x="21" y="26" fill="#22d3ee" font-size="8" font-weight="800" text-anchor="middle">Uranus</text></g>
+    <g class="ribbon-btn" style="cursor: pointer;" role="button" tabindex="0" aria-label="Select Neptune" data-action="inspect-planet" data-planet="neptune" transform="translate(420, 4)" data-primitive="button" data-w="44" data-h="30" data-rx="6" data-fill="#1e293b" data-stroke="#475569" data-stroke-width="1"><text x="22" y="15" font-size="11" text-anchor="middle">♆</text><text x="22" y="26" fill="#60a5fa" font-size="8" font-weight="800" text-anchor="middle">Nept</text></g>
   </g>
 
-  <!-- Interactive Top Trumps Card Dock (Appears when planet is clicked) -->
-  <g id="solar-top-trumps-card" transform="translate(506, 16)" display="none" data-interactive="true">
-    <!-- Card Frame & Drop Shadow -->
-    <rect width="278" height="448" rx="14" fill="url(#trumps-card-bg)" stroke="#38bdf8" stroke-width="2" filter="drop-shadow(0 8px 16px rgba(0,0,0,0.8))" />
-
-    <!-- Card Top Holographic Header Bar -->
-    <path d="M 0,14 A 14 14 0 0 1 14,0 L 264,0 A 14 14 0 0 1 278,14 L 278,38 L 0,38 Z" fill="url(#trumps-header-grad)" />
+  <!-- Interactive Top Trumps Card Dock (Shared Primitive Card + Header Bar) -->
+  <g id="solar-top-trumps-card" transform="translate(506, 16)" display="none" data-interactive="true"
+     data-primitive="card" data-w="278" data-h="448" data-rx="14" data-header="38" data-header-fill="url(#trumps-header-grad)" data-fill="url(#trumps-card-bg)" data-stroke="#38bdf8" data-stroke-width="2">
     <text id="tt-card-header" x="126" y="24" fill="#090d16" font-size="12" font-weight="900" text-anchor="middle" letter-spacing="1">COSMIC FACT CARD</text>
 
     <!-- Top-Right Prominent Close [✕] Button -->
-    <g id="tt-close-x-btn" transform="translate(242, 7)" style="cursor: pointer;" role="button" tabindex="0" data-action="tt-close" aria-label="Close card">
-      <rect width="24" height="24" rx="12" fill="#0f172a" fill-opacity="0.8" stroke="#ef4444" stroke-width="1.2" />
-      <text x="12" y="16.5" fill="#f8fafc" font-size="13" font-weight="900" text-anchor="middle">✕</text>
-    </g>
+    <g id="tt-close-x-btn" transform="translate(242, 7)" style="cursor: pointer;" role="button" tabindex="0" data-action="tt-close" aria-label="Close card"
+       data-primitive="button" data-w="24" data-h="24" data-rx="12" data-fill="#0f172a" data-fill-opacity="0.8" data-stroke="#ef4444" data-stroke-width="1.2" data-label="✕" data-label-fill="#f8fafc" data-font-size="13" />
 
     <!-- Planet Title & Classification -->
     <text id="tt-planet-title" x="139" y="62" fill="#f8fafc" font-size="18" font-weight="900" text-anchor="middle">🪐 SATURN</text>
@@ -544,40 +469,24 @@
       </g>
     </g>
 
-    <!-- Astrophysics Fact Box -->
-    <g transform="translate(16, 274)">
-      <rect width="246" height="74" rx="8" fill="#1e293b" fill-opacity="0.8" stroke="#334155" stroke-width="1" />
+    <!-- Astrophysics Fact Box (Shared Primitive Card) -->
+    <g transform="translate(16, 274)" data-primitive="card" data-w="246" data-h="74" data-rx="8" data-fill="#1e293b" data-fill-opacity="0.8" data-stroke="#334155" data-stroke-width="1">
       <text x="10" y="18" fill="#facc15" font-size="10" font-weight="900">🔭 KEY ASTROPHYSICS FACTS:</text>
       <text id="tt-fact-line1" x="10" y="36" fill="#cbd5e1" font-size="8.8" font-weight="600">Density (0.69 g/cm³) is less than water!</text>
       <text id="tt-fact-line2" x="10" y="50" fill="#cbd5e1" font-size="8.8" font-weight="600">274 confirmed moons (IAU 2025), led by Titan.</text>
       <text id="tt-fact-line3" x="10" y="64" fill="#38bdf8" font-size="8.4" font-style="italic">Rings span 282,000 km but are only ~10m thin.</text>
     </g>
 
-    <!-- Surface Gravity & Orbital Velocity Readout -->
-    <g transform="translate(16, 356)">
-      <rect width="246" height="26" rx="6" fill="#0284c7" fill-opacity="0.25" stroke="#0284c7" stroke-width="1" />
+    <!-- Surface Gravity & Orbital Velocity Readout (Shared Primitive Pill) -->
+    <g transform="translate(16, 356)" data-primitive="pill" data-w="246" data-h="26" data-rx="6" data-fill="#0284c7" data-fill-opacity="0.25" data-stroke="#0284c7" data-stroke-width="1">
       <text id="tt-power-score" x="123" y="17" fill="#facc15" font-size="10.2" font-weight="900" text-anchor="middle">⚖️ g: 10.4 m/s² • v_orb: 9.68 km/s</text>
     </g>
 
-    <!-- Deck Navigation & Dismissal Controls -->
+    <!-- Deck Navigation & Dismissal Controls (Shared Primitive Buttons) -->
     <g transform="translate(16, 394)">
-      <!-- Prev Planet Button -->
-      <g style="cursor: pointer;" role="button" tabindex="0" aria-label="Previous planet" data-action="tt-prev">
-        <rect width="70" height="26" rx="6" fill="#1e293b" stroke="#475569" stroke-width="1" />
-        <text x="35" y="17" fill="#cbd5e1" font-size="10" font-weight="800" text-anchor="middle">◀ Prev</text>
-      </g>
-
-      <!-- Close Card Button -->
-      <g transform="translate(78, 0)" style="cursor: pointer;" role="button" tabindex="0" aria-label="Close fact card" data-action="tt-close">
-        <rect width="90" height="26" rx="6" fill="#dc2626" fill-opacity="0.8" stroke="#ef4444" stroke-width="1" />
-        <text x="45" y="17" fill="#ffffff" font-size="10" font-weight="800" text-anchor="middle">✕ Close Card</text>
-      </g>
-
-      <!-- Next Planet Button -->
-      <g transform="translate(176, 0)" style="cursor: pointer;" role="button" tabindex="0" aria-label="Next planet" data-action="tt-next">
-        <rect width="70" height="26" rx="6" fill="#1e293b" stroke="#475569" stroke-width="1" />
-        <text x="35" y="17" fill="#cbd5e1" font-size="10" font-weight="800" text-anchor="middle">Next ▶</text>
-      </g>
+      <g style="cursor: pointer;" role="button" tabindex="0" aria-label="Previous planet" data-action="tt-prev" data-primitive="button" data-w="70" data-h="26" data-rx="6" data-fill="#1e293b" data-stroke="#475569" data-stroke-width="1" data-label="◀ Prev" data-label-fill="#cbd5e1" data-font-size="10" />
+      <g transform="translate(78, 0)" style="cursor: pointer;" role="button" tabindex="0" aria-label="Close fact card" data-action="tt-close" data-primitive="button" data-w="90" data-h="26" data-rx="6" data-fill="#dc2626" data-fill-opacity="0.8" data-stroke="#ef4444" data-stroke-width="1" data-label="✕ Close Card" data-label-fill="#ffffff" data-font-size="10" />
+      <g transform="translate(176, 0)" style="cursor: pointer;" role="button" tabindex="0" aria-label="Next planet" data-action="tt-next" data-primitive="button" data-w="70" data-h="26" data-rx="6" data-fill="#1e293b" data-stroke="#475569" data-stroke-width="1" data-label="Next ▶" data-label-fill="#cbd5e1" data-font-size="10" />
     </g>
   </g>
 </svg>
