@@ -30,6 +30,11 @@ import {
   packNonOverlappingBoxes,
   packCrosswordMultiStart,
 } from '../utils/appliedMathPacker';
+import {
+  compileStagePrimitivesBlock,
+  serializePrimitivePlaceholder,
+  type StagePrimitiveSpec,
+} from '../data/primitiveCatalogue';
 
 export {
   compileInteractiveMapCartridge,
@@ -43,6 +48,7 @@ export {
   type DetectedSvgRegion,
   type ByoSvgInspectionResult,
   type FramedCustomSvgResult,
+  type StagePrimitiveSpec,
 };
 
 export type SkillCartridgeKind =
@@ -70,6 +76,8 @@ export interface SlideDeckCartridgeSpec {
   title: string;
   stage: string;
   slides: SlideDeckSlideInput[];
+  /** Optional shared empty vector primitives stamped onto the stage */
+  shapes?: StagePrimitiveSpec[];
 }
 
 export interface HotspotPinInput {
@@ -80,15 +88,27 @@ export interface HotspotPinInput {
   tag?: string;
 }
 
+export type HotspotDiagramMotif =
+  | 'safety'
+  | 'architecture'
+  | 'machinery'
+  | 'chemistry'
+  | 'astronomy'
+  | 'finance'
+  | 'card-game'
+  | 'generic';
+
 export interface HotspotDiagramCartridgeSpec {
   kind: 'hotspot-diagram';
   id?: string;
   title: string;
   stage: string;
   subtitle?: string;
-  motif?: 'safety' | 'architecture' | 'machinery' | 'generic';
+  motif?: HotspotDiagramMotif;
   /** Optional Bring-Your-Own-SVG diagram rendered safely behind numbered pins */
   customSvg?: string;
+  /** Optional shared empty vector primitives stamped inside the diagram stage */
+  shapes?: StagePrimitiveSpec[];
   pins: HotspotPinInput[];
 }
 
@@ -108,6 +128,8 @@ export interface ScenarioQuizCartridgeSpec {
   stage: string;
   subtitle?: string;
   questions: ScenarioQuestionInput[];
+  /** Optional shared empty vector primitives stamped onto the stage */
+  shapes?: StagePrimitiveSpec[];
 }
 
 export interface CrosswordWordInput {
@@ -121,6 +143,8 @@ export interface CrosswordCartridgeSpec {
   title: string;
   stage: string;
   words: CrosswordWordInput[];
+  /** Optional shared empty vector primitives stamped onto the stage */
+  shapes?: StagePrimitiveSpec[];
 }
 
 export interface DragMatchZoneInput {
@@ -153,6 +177,8 @@ export interface DragMatchCartridgeSpec {
   instantCheck?: boolean;
   /** Optional Bring-Your-Own-SVG diagram backdrop for drag-to-label activities */
   customSvg?: string;
+  /** Optional shared empty vector primitives stamped behind drop zones */
+  shapes?: StagePrimitiveSpec[];
   zones: DragMatchZoneInput[];
   items: DragMatchItemInput[];
 }
@@ -170,6 +196,8 @@ export interface StorybookCartridgeSpec {
   stage: string;
   focusSound?: string;
   pages: StorybookPageInput[];
+  /** Optional shared empty vector primitives stamped onto the stage */
+  shapes?: StagePrimitiveSpec[];
 }
 
 export type AnySkillCartridgeSpec =
@@ -227,6 +255,45 @@ function escLispSingle(str: string): string {
     .replace(/'/g, '')
     .replace(/\r?\n/g, ' ')
     .trim();
+}
+
+function stageBtnPrim(
+  id: string,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  rx: number,
+  fill: string,
+  stroke: string,
+  label: string,
+  labelFill = '#ffffff',
+  fontSize = 11.5,
+  strokeWidth = 1.2,
+  innerSvg?: string
+): string {
+  return serializePrimitivePlaceholder(
+    {
+      kind: 'button',
+      id,
+      x,
+      y,
+      w,
+      h,
+      rx,
+      fill,
+      stroke,
+      strokeWidth,
+      label: innerSvg ? undefined : label,
+      labelFill: innerSvg ? undefined : labelFill,
+      fontSize: innerSvg ? undefined : fontSize,
+      role: 'button',
+      tabindex: 0,
+      cursor: 'pointer',
+    },
+    undefined,
+    innerSvg
+  );
 }
 
 // =============================================================================
@@ -471,6 +538,8 @@ export function compileCrosswordCartridge(spec: CrosswordCartridgeSpec): Compile
     )
     .join('\n');
 
+  const prims = compileStagePrimitivesBlock(spec.shapes);
+
   const astText = `;; ${escAst(title)} — Generated Zero-JS Declarative Crossword Cartridge
 (:scene :id "${escAst(id)}"
   :title "${escAst(title)}"
@@ -479,7 +548,7 @@ export function compileCrosswordCartridge(spec: CrosswordCartridgeSpec): Compile
   :duration 12
 
   (:use-skill "crossword-puzzle" :cw "${escAst(cwId)}" :prefix "cw")
-
+${prims.astBlock}
   (:crossword :id "${escAst(cwId)}"
     :target "#cw-grid-root"
     :clues-target "#cw-clues-root"
@@ -524,6 +593,7 @@ ${clueLines})
 
   <!-- Left Grid Panel -->
   <rect x="14" y="56" width="344" height="296" rx="10" fill="#0b1526" stroke="#1e293b" stroke-width="1.2"/>
+${prims.svgLayer}
   <g id="cw-grid-root"/>
 
   <!-- On-Screen QWERTY Keyboard -->
@@ -535,14 +605,8 @@ ${buildQwertyKeysSvg()}
   <rect x="372" y="56" width="414" height="62" rx="9" fill="#0c2440" stroke="#38bdf8" stroke-width="1.4"/>
   <text id="cw-active-badge" x="384" y="75" font-family="system-ui,-apple-system,sans-serif" font-size="11" font-weight="900" fill="#38bdf8" letter-spacing="0.5">1 ACROSS</text>
   <text id="cw-active-hint" x="384" y="96" font-family="system-ui,-apple-system,sans-serif" font-size="11.5" font-weight="700" fill="#f8fafc">Select any clue or square to begin.</text>
-  <g id="cw-btn-speak" role="button" tabindex="0" style="cursor:pointer">
-    <rect x="650" y="62" width="60" height="22" rx="5" fill="#1d4ed8" stroke="#60a5fa" stroke-width="1"/>
-    <text x="680" y="76.5" text-anchor="middle" font-family="system-ui,-apple-system,sans-serif" font-size="10" font-weight="800" fill="#ffffff" pointer-events="none">🔊 Read</text>
-  </g>
-  <g id="cw-btn-dir" role="button" tabindex="0" style="cursor:pointer">
-    <rect x="716" y="62" width="60" height="22" rx="5" fill="#334155" stroke="#64748b" stroke-width="1"/>
-    <text x="746" y="76.5" text-anchor="middle" font-family="system-ui,-apple-system,sans-serif" font-size="10" font-weight="800" fill="#f8fafc" pointer-events="none">⇄ Dir</text>
-  </g>
+  ${stageBtnPrim('cw-btn-speak', 650, 62, 60, 22, 5, '#1d4ed8', '#60a5fa', '🔊 Read', '#ffffff', 10, 1)}
+  ${stageBtnPrim('cw-btn-dir', 716, 62, 60, 22, 5, '#334155', '#64748b', '⇄ Dir', '#f8fafc', 10, 1)}
 
   <!-- Auto-Rendered Interactive Clues List -->
   <rect x="372" y="126" width="414" height="312" rx="9" fill="#0b1526" stroke="#1e293b" stroke-width="1.2"/>
@@ -552,22 +616,10 @@ ${buildQwertyKeysSvg()}
   <rect x="0" y="446" width="800" height="34" fill="#0b1526" stroke="#1e293b" stroke-width="1"/>
   <text id="cw-status-text" x="16" y="467" font-family="system-ui,-apple-system,sans-serif" font-size="11" font-weight="700" fill="#e2e8f0">Tap any white square or clue, then type letters!</text>
 
-  <g id="cw-btn-check" role="button" tabindex="0" style="cursor:pointer">
-    <rect x="478" y="451" width="70" height="24" rx="5" fill="#059669" stroke="#34d399" stroke-width="1.1"/>
-    <text x="513" y="466.5" text-anchor="middle" font-family="system-ui,-apple-system,sans-serif" font-size="10.5" font-weight="800" fill="#ffffff" pointer-events="none">✓ Check</text>
-  </g>
-  <g id="cw-btn-hint" role="button" tabindex="0" style="cursor:pointer">
-    <rect x="554" y="451" width="70" height="24" rx="5" fill="#6d28d9" stroke="#a78bfa" stroke-width="1.1"/>
-    <text x="589" y="466.5" text-anchor="middle" font-family="system-ui,-apple-system,sans-serif" font-size="10.5" font-weight="800" fill="#ffffff" pointer-events="none">💡 Hint</text>
-  </g>
-  <g id="cw-btn-reveal" role="button" tabindex="0" style="cursor:pointer">
-    <rect x="630" y="451" width="72" height="24" rx="5" fill="#b45309" stroke="#fbbf24" stroke-width="1.1"/>
-    <text x="666" y="466.5" text-anchor="middle" font-family="system-ui,-apple-system,sans-serif" font-size="10.5" font-weight="800" fill="#ffffff" pointer-events="none">📖 Reveal</text>
-  </g>
-  <g id="cw-btn-reset" role="button" tabindex="0" style="cursor:pointer">
-    <rect x="708" y="451" width="72" height="24" rx="5" fill="#334155" stroke="#64748b" stroke-width="1.1"/>
-    <text x="744" y="466.5" text-anchor="middle" font-family="system-ui,-apple-system,sans-serif" font-size="10.5" font-weight="800" fill="#f8fafc" pointer-events="none">↺ Reset</text>
-  </g>
+  ${stageBtnPrim('cw-btn-check', 478, 451, 70, 24, 5, '#059669', '#34d399', '✓ Check', '#ffffff', 10.5, 1.1)}
+  ${stageBtnPrim('cw-btn-hint', 554, 451, 70, 24, 5, '#6d28d9', '#a78bfa', '💡 Hint', '#ffffff', 10.5, 1.1)}
+  ${stageBtnPrim('cw-btn-reveal', 630, 451, 72, 24, 5, '#b45309', '#fbbf24', '📖 Reveal', '#ffffff', 10.5, 1.1)}
+  ${stageBtnPrim('cw-btn-reset', 708, 451, 72, 24, 5, '#334155', '#64748b', '↺ Reset', '#f8fafc', 10.5, 1.1)}
 </svg>
 `;
 
@@ -578,7 +630,7 @@ ${buildQwertyKeysSvg()}
     kind: 'crossword',
     astText,
     svgText,
-    stats: `${layout.clues.length} words • ${layout.cols}×${layout.rows} grid • ${needsCamera ? `Auto-Focus Camera (${cellSize}px cells)` : `Full View (${cellSize}px cells)`}`,
+    stats: `${layout.clues.length} words • ${layout.cols}×${layout.rows} grid • ${needsCamera ? `Auto-Focus Camera (${cellSize}px cells)` : `Full View (${cellSize}px cells)`}${prims.count > 0 ? ` • ${prims.count} shared shape${prims.count === 1 ? '' : 's'}` : ''}`,
   };
 }
 
@@ -753,6 +805,8 @@ export function compileDragMatchCartridge(spec: DragMatchCartridgeSpec): Compile
     );
   });
 
+  const prims = compileStagePrimitivesBlock(spec.shapes);
+
   const astText = `;; ${escAst(title)} — Generated Zero-JS Drag-and-Drop Cartridge${hasCustomSvg ? ' (BYO-SVG)' : ''}
 (:scene :id "${escAst(id)}"
   :title "${escAst(title)}"
@@ -761,7 +815,7 @@ export function compileDragMatchCartridge(spec: DragMatchCartridgeSpec): Compile
   :duration 12
 
   (:use-skill "drag-match" :board "${escAst(boardId)}" :prefix "mb")
-
+${prims.astBlock}
   (:match-board :id "${escAst(boardId)}"
     :zones-target "#mb-zones-root"
     :tray-target "#mb-tray-root"
@@ -801,14 +855,12 @@ ${itemLines.join('\n')})
 
   <!-- Zone Backdrop Decorations -->
 ${zoneDecorSvg.join('\n')}
+${prims.svgLayer}
 
   <!-- Active Hint / Read-Aloud Strip -->
   <rect x="18" y="304" width="764" height="30" rx="7" fill="#0f172a" stroke="#334155" stroke-width="1.2"/>
   <text id="mb-hint-text" x="30" y="323" font-family="system-ui,-apple-system,sans-serif" font-size="10.8" font-weight="600" fill="#cbd5e1">Drag any label onto its matching target, or tap a label then tap a target.</text>
-  <g id="mb-btn-speak" role="button" tabindex="0" style="cursor:pointer">
-    <rect x="698" y="308" width="78" height="22" rx="5" fill="#1d4ed8" stroke="#60a5fa" stroke-width="1.1"/>
-    <text x="737" y="322.5" text-anchor="middle" font-family="system-ui,-apple-system,sans-serif" font-size="10.2" font-weight="800" fill="#f8fafc" pointer-events="none">🔊 Hint</text>
-  </g>
+  ${stageBtnPrim('mb-btn-speak', 698, 308, 78, 22, 5, '#1d4ed8', '#60a5fa', '🔊 Hint', '#f8fafc', 10.2, 1.1)}
 
   <!-- Bottom Draggable Card Tray -->
   <rect id="mb-tray-bg" x="18" y="342" width="764" height="90" rx="9" fill="#0b1526" stroke="#334155" stroke-width="1.3" style="cursor:pointer"/>
@@ -820,22 +872,10 @@ ${zoneDecorSvg.join('\n')}
   <!-- Footer Toolbar -->
   <rect x="0" y="438" width="800" height="42" fill="#0b1526" stroke="#1e293b" stroke-width="1"/>
   <text id="mb-status-text" x="18" y="463" font-family="system-ui,-apple-system,sans-serif" font-size="11.2" font-weight="700" fill="#e2e8f0">Drag a card onto a target — or tap a card, then tap a target.</text>
-  <g id="mb-btn-check" role="button" tabindex="0" style="cursor:pointer">
-    <rect x="462" y="446" width="74" height="26" rx="6" fill="#059669" stroke="#34d399" stroke-width="1.2"/>
-    <text x="499" y="463" text-anchor="middle" font-family="system-ui,-apple-system,sans-serif" font-size="11" font-weight="800" fill="#ffffff" pointer-events="none">✓ Check</text>
-  </g>
-  <g id="mb-btn-hint" role="button" tabindex="0" style="cursor:pointer">
-    <rect x="544" y="446" width="72" height="26" rx="6" fill="#6d28d9" stroke="#a78bfa" stroke-width="1.2"/>
-    <text x="580" y="463" text-anchor="middle" font-family="system-ui,-apple-system,sans-serif" font-size="11" font-weight="800" fill="#ffffff" pointer-events="none">💡 Hint</text>
-  </g>
-  <g id="mb-btn-reveal" role="button" tabindex="0" style="cursor:pointer">
-    <rect x="624" y="446" width="74" height="26" rx="6" fill="#b45309" stroke="#fbbf24" stroke-width="1.2"/>
-    <text x="661" y="463" text-anchor="middle" font-family="system-ui,-apple-system,sans-serif" font-size="11" font-weight="800" fill="#ffffff" pointer-events="none">📖 Reveal</text>
-  </g>
-  <g id="mb-btn-reset" role="button" tabindex="0" style="cursor:pointer">
-    <rect x="706" y="446" width="74" height="26" rx="6" fill="#334155" stroke="#64748b" stroke-width="1.2"/>
-    <text x="743" y="463" text-anchor="middle" font-family="system-ui,-apple-system,sans-serif" font-size="11" font-weight="800" fill="#f8fafc" pointer-events="none">↺ Reset</text>
-  </g>
+  ${stageBtnPrim('mb-btn-check', 462, 446, 74, 26, 6, '#059669', '#34d399', '✓ Check', '#ffffff', 11, 1.2)}
+  ${stageBtnPrim('mb-btn-hint', 544, 446, 72, 26, 6, '#6d28d9', '#a78bfa', '💡 Hint', '#ffffff', 11, 1.2)}
+  ${stageBtnPrim('mb-btn-reveal', 624, 446, 74, 26, 6, '#b45309', '#fbbf24', '📖 Reveal', '#ffffff', 11, 1.2)}
+  ${stageBtnPrim('mb-btn-reset', 706, 446, 74, 26, 6, '#334155', '#64748b', '↺ Reset', '#f8fafc', 11, 1.2)}
 </svg>
 `;
 
@@ -846,7 +886,7 @@ ${zoneDecorSvg.join('\n')}
     kind: spec.kind,
     astText,
     svgText,
-    stats: `${zones.length} target ${hasCustomSvg ? 'diagram zones' : isBucket ? 'buckets' : 'slots'} • ${items.length} draggable cards${hasCustomSvg ? ' • BYO-SVG' : ''}`,
+    stats: `${zones.length} target ${hasCustomSvg ? 'diagram zones' : isBucket ? 'buckets' : 'slots'} • ${items.length} draggable cards${hasCustomSvg ? ' • BYO-SVG' : ''}${prims.count > 0 ? ` • ${prims.count} shared shape${prims.count === 1 ? '' : 's'}` : ''}`,
   };
 }
 
@@ -988,6 +1028,8 @@ ${sbMarkers.join('\n')}
   </g>`);
   }
 
+  const prims = compileStagePrimitivesBlock(spec.shapes);
+
   const astText = `;; ${escAst(title)} — Generated Zero-JS Decodable Phonics Storybook
 (:scene :id "${escAst(id)}"
   :title "${escAst(title)}"
@@ -996,7 +1038,7 @@ ${sbMarkers.join('\n')}
   :duration ${Math.max(n * 6, totalDurationSec)}
 
   (:use-skill "storybook-reader" :pages ${n})
-
+${prims.astBlock}
   (:vars
     (:var :name "page" :val 0 :min 0 :max ${n - 1} :step 1 :label "Story Page")
     (:var :name "showButtons" :val true :label "Show Sound Buttons")
@@ -1028,33 +1070,19 @@ ${pageBindings.join('\n')}
   <text id="book-page-num" x="780" y="31" text-anchor="end" font-family="system-ui,-apple-system,sans-serif" font-size="13" font-weight="800" fill="#38bdf8">Page 1 of ${n}</text>
 
 ${pageSvgs.join('\n')}
+${prims.svgLayer}
 
   <!-- Decoder Helper Bar -->
   <rect x="44" y="376" width="712" height="36" rx="9" fill="#e0f2fe" stroke="#7dd3fc" stroke-width="1.4"/>
   <text id="decoder-hint-txt" x="60" y="399" font-family="system-ui,-apple-system,sans-serif" font-size="13" font-weight="800" fill="#075985">Tap any word above to see &amp; hear its sounds</text>
-  <g id="btn-sound-out" role="button" tabindex="0" style="cursor:pointer">
-    <rect x="634" y="381" width="114" height="26" rx="6" fill="#0284c7"/>
-    <text x="691" y="398" text-anchor="middle" font-family="system-ui,-apple-system,sans-serif" font-size="11" font-weight="800" fill="#ffffff" pointer-events="none">🔊 Sound Out</text>
-  </g>
+  ${stageBtnPrim('btn-sound-out', 634, 381, 114, 26, 6, '#0284c7', '#38bdf8', '🔊 Sound Out', '#ffffff', 11, 1)}
 
   <!-- Navigation & Controls Footer -->
-  <g id="btn-prev-page" role="button" tabindex="0" style="cursor:pointer">
-    <rect x="44" y="426" width="106" height="34" rx="8" fill="#1e293b"/>
-    <text x="97" y="448" text-anchor="middle" font-family="system-ui,-apple-system,sans-serif" font-size="12" font-weight="800" fill="#ffffff" pointer-events="none">◀ Prev</text>
-  </g>
-  <g id="btn-read-page" role="button" tabindex="0" style="cursor:pointer">
-    <rect x="160" y="426" width="126" height="34" rx="8" fill="#059669"/>
-    <text x="223" y="448" text-anchor="middle" font-family="system-ui,-apple-system,sans-serif" font-size="12" font-weight="800" fill="#ffffff" pointer-events="none">🔊 Read Page</text>
-  </g>
+  ${stageBtnPrim('btn-prev-page', 44, 426, 106, 34, 8, '#1e293b', '#475569', '◀ Prev', '#ffffff', 12, 1)}
+  ${stageBtnPrim('btn-read-page', 160, 426, 126, 34, 8, '#059669', '#34d399', '🔊 Read Page', '#ffffff', 12, 1)}
 ${dotSvgs.join('\n')}
-  <g id="btn-toggle-sb" role="button" tabindex="0" style="cursor:pointer">
-    <rect x="502" y="426" width="144" height="34" rx="8" fill="#ffffff" stroke="#94a3b8" stroke-width="1.4"/>
-    <text id="btn-toggle-sb-txt" x="574" y="447" text-anchor="middle" font-family="system-ui,-apple-system,sans-serif" font-size="10.5" font-weight="800" fill="#0f172a" pointer-events="none">● Sound Buttons: ON</text>
-  </g>
-  <g id="btn-next-page" role="button" tabindex="0" style="cursor:pointer">
-    <rect x="656" y="426" width="100" height="34" rx="8" fill="#0284c7"/>
-    <text x="706" y="448" text-anchor="middle" font-family="system-ui,-apple-system,sans-serif" font-size="12" font-weight="800" fill="#ffffff" pointer-events="none">Next ▶</text>
-  </g>
+  ${stageBtnPrim('btn-toggle-sb', 502, 426, 144, 34, 8, '#ffffff', '#94a3b8', '', '#0f172a', 10.5, 1.4, '<text id="btn-toggle-sb-txt" x="72" y="21" text-anchor="middle" font-family="system-ui,-apple-system,sans-serif" font-size="10.5" font-weight="800" fill="#0f172a" pointer-events="none">● Sound Buttons: ON</text>')}
+  ${stageBtnPrim('btn-next-page', 656, 426, 100, 34, 8, '#0284c7', '#38bdf8', 'Next ▶', '#ffffff', 12, 1)}
 </svg>
 `;
 
@@ -1065,7 +1093,7 @@ ${dotSvgs.join('\n')}
     kind: 'storybook',
     astText,
     svgText,
-    stats: `${n} interactive pages • clickable phonics sound buttons`,
+    stats: `${n} interactive pages • clickable phonics sound buttons${prims.count > 0 ? ` • ${prims.count} shared shape${prims.count === 1 ? '' : 's'}` : ''}`,
   };
 }
 
@@ -1201,6 +1229,8 @@ ${calloutSvg}
   </g>`);
   }
 
+  const prims = compileStagePrimitivesBlock(spec.shapes);
+
   const astText = `;; ${escAst(title)} — Generated Zero-JS Slide Deck Cartridge
 (:scene :id "${escAst(id)}"
   :title "${escAst(title)}"
@@ -1209,7 +1239,7 @@ ${calloutSvg}
   :duration ${n * 4}
 
   (:use-skill "slide-deck" :slides ${n})
-
+${prims.astBlock}
   (:computed
     (:name "slideText"  :expr "${slideTextExpr}")
     (:name "slideNotes" :expr "${slideNotesExpr}"))
@@ -1247,6 +1277,7 @@ ${slideBindings.join('\n')}
   <rect id="deck-prog-bar" x="582" y="27" width="${Math.round(200 / n)}" height="8" rx="4" fill="#38bdf8"/>
 
 ${slideSvgs.join('\n')}
+${prims.svgLayer}
 
   <!-- Presenter Notes Overlay (Toggled by #btn-toggle-notes or N) -->
   <g id="deck-notes-panel" display="none">
@@ -1257,23 +1288,11 @@ ${slideSvgs.join('\n')}
 
   <!-- Uniform Footer Navigation Bar -->
   <rect x="0" y="432" width="800" height="48" fill="#0b1526" stroke="#1e293b" stroke-width="1"/>
-  <g id="btn-prev-slide" role="button" tabindex="0" style="cursor:pointer">
-    <rect x="18" y="440" width="96" height="32" rx="7" fill="#1e293b" stroke="#475569" stroke-width="1.2"/>
-    <text x="66" y="460" text-anchor="middle" font-family="system-ui,-apple-system,sans-serif" font-size="11.5" font-weight="800" fill="#f8fafc" pointer-events="none">◀ Prev</text>
-  </g>
-  <g id="btn-read-slide" role="button" tabindex="0" style="cursor:pointer">
-    <rect x="122" y="440" width="108" height="32" rx="7" fill="#059669" stroke="#34d399" stroke-width="1.2"/>
-    <text x="176" y="460" text-anchor="middle" font-family="system-ui,-apple-system,sans-serif" font-size="11.5" font-weight="800" fill="#ffffff" pointer-events="none">🔊 Read</text>
-  </g>
+  ${stageBtnPrim('btn-prev-slide', 18, 440, 96, 32, 7, '#1e293b', '#475569', '◀ Prev', '#f8fafc', 11.5, 1.2)}
+  ${stageBtnPrim('btn-read-slide', 122, 440, 108, 32, 7, '#059669', '#34d399', '🔊 Read', '#ffffff', 11.5, 1.2)}
 ${dotSvgs.join('\n')}
-  <g id="btn-toggle-notes" role="button" tabindex="0" style="cursor:pointer">
-    <rect x="556" y="440" width="118" height="32" rx="7" fill="#1e293b" stroke="#475569" stroke-width="1.2"/>
-    <text id="btn-notes-txt" x="615" y="460" text-anchor="middle" font-family="system-ui,-apple-system,sans-serif" font-size="11" font-weight="800" fill="#e2e8f0" pointer-events="none">📝 Notes</text>
-  </g>
-  <g id="btn-next-slide" role="button" tabindex="0" style="cursor:pointer">
-    <rect x="682" y="440" width="100" height="32" rx="7" fill="#0284c7" stroke="#38bdf8" stroke-width="1.2"/>
-    <text x="732" y="460" text-anchor="middle" font-family="system-ui,-apple-system,sans-serif" font-size="11.5" font-weight="800" fill="#ffffff" pointer-events="none">Next ▶</text>
-  </g>
+  ${stageBtnPrim('btn-toggle-notes', 556, 440, 118, 32, 7, '#1e293b', '#475569', '', '#e2e8f0', 11, 1.2, '<text id="btn-notes-txt" x="59" y="20" text-anchor="middle" font-family="system-ui,-apple-system,sans-serif" font-size="11" font-weight="800" fill="#e2e8f0" pointer-events="none">📝 Notes</text>')}
+  ${stageBtnPrim('btn-next-slide', 682, 440, 100, 32, 7, '#0284c7', '#38bdf8', 'Next ▶', '#ffffff', 11.5, 1.2)}
 </svg>
 `;
 
@@ -1284,7 +1303,7 @@ ${dotSvgs.join('\n')}
     kind: 'slide-deck',
     astText,
     svgText,
-    stats: `${n} interactive slides • speaker notes • TTS & keyboard nav`,
+    stats: `${n} interactive slides • speaker notes • TTS & keyboard nav${prims.count > 0 ? ` • ${prims.count} shared shape${prims.count === 1 ? '' : 's'}` : ''}`,
   };
 }
 
@@ -1293,6 +1312,46 @@ ${dotSvgs.join('\n')}
 // =============================================================================
 
 function buildDiagramBackdropSvg(motif: HotspotDiagramCartridgeSpec['motif']): string {
+  if (motif === 'chemistry') {
+    return `  <!-- Chemistry Lab Bench (Shared Empty Primitives) -->
+  <rect x="26" y="72" width="430" height="340" rx="12" fill="#0b1526" stroke="#1e293b" stroke-width="1.4"/>
+  ${serializePrimitivePlaceholder({ kind: 'panel', id: 'motif-chem-bench', x: 42, y: 92, w: 398, h: 300, rx: 10, bolts: true, fill: '#091322', stroke: '#334155' }, { 'pointer-events': 'none' })}
+  ${serializePrimitivePlaceholder({ kind: 'beaker', id: 'motif-chem-beaker', x: 74, y: 184, w: 84, h: 112, ticks: 5, fill: '#0c2440', fillOpacity: 0.5, stroke: '#38bdf8' }, { 'pointer-events': 'none' })}
+  ${serializePrimitivePlaceholder({ kind: 'arrow', id: 'motif-chem-arrow', x: 184, y: 232, w: 72, h: 24, head: 18, fill: '#0284c7', fillOpacity: 0.35, stroke: '#38bdf8' }, { 'pointer-events': 'none' })}
+  ${serializePrimitivePlaceholder({ kind: 'flask', id: 'motif-chem-flask', x: 280, y: 180, w: 96, h: 116, fill: '#064e3b', fillOpacity: 0.4, stroke: '#34d399' }, { 'pointer-events': 'none' })}
+  ${serializePrimitivePlaceholder({ kind: 'dial', id: 'motif-chem-gauge', x: 368, y: 138, r: 28, ticks: 7, fill: '#0f172a', stroke: '#f59e0b' }, { 'pointer-events': 'none' })}`;
+  }
+  if (motif === 'astronomy') {
+    return `  <!-- Astronomy & Atomic Physics Stage (Shared Empty Primitives) -->
+  <rect x="26" y="72" width="430" height="340" rx="12" fill="#060d1f" stroke="#1e293b" stroke-width="1.4"/>
+  ${serializePrimitivePlaceholder({ kind: 'planet', id: 'motif-astro-saturn', x: 148, y: 188, r: 44, ring: true, ringTilt: -18, fill: '#1e3a5f', stroke: '#fbbf24', label: 'Saturn' }, { 'pointer-events': 'none' })}
+  ${serializePrimitivePlaceholder({ kind: 'atom', id: 'motif-astro-atom', x: 334, y: 292, r: 54, shells: 3, mode: 'orbital', nucleusR: 10, nucleusFill: '#ef4444', stroke: '#22d3ee', label: 'Atom' }, { 'pointer-events': 'none' })}
+  ${serializePrimitivePlaceholder({ kind: 'star', id: 'motif-astro-star', x: 356, y: 138, points: 5, r: 24, innerR: 10, fill: '#78350f', fillOpacity: 0.45, stroke: '#fde047' }, { 'pointer-events': 'none' })}
+  ${serializePrimitivePlaceholder({ kind: 'planet', id: 'motif-astro-earth', x: 130, y: 318, r: 28, ring: false, fill: '#0369a1', stroke: '#38bdf8', label: 'Earth' }, { 'pointer-events': 'none' })}`;
+  }
+  if (motif === 'finance') {
+    return `  <!-- Currency & Finance Stage (Shared Empty Primitives) -->
+  <rect x="26" y="72" width="430" height="340" rx="12" fill="#0b1526" stroke="#1e293b" stroke-width="1.4"/>
+  ${serializePrimitivePlaceholder({ kind: 'banknote', id: 'motif-fin-note', x: 64, y: 118, w: 164, h: 82, rx: 6, fill: '#78350f', fillOpacity: 0.35, stroke: '#f59e0b', currency: '£', value: '10', labelFill: '#fef3c7' }, { 'pointer-events': 'none' })}
+  ${serializePrimitivePlaceholder({ kind: 'coin', id: 'motif-fin-50p', x: 344, y: 160, r: 34, sides: 7, rim: true, fill: '#1e293b', stroke: '#cbd5e1', value: '50p', labelFill: '#f8fafc' }, { 'pointer-events': 'none' })}
+  ${serializePrimitivePlaceholder({ kind: 'coin', id: 'motif-fin-1p', x: 136, y: 294, r: 32, sides: 12, rim: true, fill: '#713f12', stroke: '#facc15', currency: '£', value: '1', labelFill: '#fef08a' }, { 'pointer-events': 'none' })}
+  ${serializePrimitivePlaceholder({ kind: 'card', id: 'motif-fin-ledger', x: 214, y: 246, w: 204, h: 116, rx: 10, header: 26, fill: '#0f172a', stroke: '#38bdf8', label: 'LEDGER CHECK', labelFill: '#e0f2fe' }, { 'pointer-events': 'none' })}`;
+  }
+  if (motif === 'card-game') {
+    return `  <!-- Playing Card & Probability Stage (Shared Empty Primitives) -->
+  <rect x="26" y="72" width="430" height="340" rx="12" fill="#052e16" stroke="#15803d" stroke-width="1.4"/>
+  ${serializePrimitivePlaceholder({ kind: 'playing-card', id: 'motif-card-1', x: 74, y: 146, w: 80, h: 114, rx: 7, fill: '#ffffff', stroke: '#cbd5e1', rank: 'A', suit: '♠' }, { 'pointer-events': 'none' })}
+  ${serializePrimitivePlaceholder({ kind: 'playing-card', id: 'motif-card-2', x: 196, y: 146, w: 80, h: 114, rx: 7, fill: '#ffffff', stroke: '#cbd5e1', rank: 'K', suit: '♥' }, { 'pointer-events': 'none' })}
+  ${serializePrimitivePlaceholder({ kind: 'playing-card', id: 'motif-card-3', x: 318, y: 146, w: 80, h: 114, rx: 7, fill: '#1e3a8a', stroke: '#93c5fd', backFill: '#1d4ed8', backStroke: '#bfdbfe', faceDown: true }, { 'pointer-events': 'none' })}
+  ${serializePrimitivePlaceholder({ kind: 'pill', id: 'motif-card-pill', x: 142, y: 312, w: 198, h: 34, fill: '#064e3b', stroke: '#34d399', label: 'DECK PROBABILITY', labelFill: '#d1fae5' }, { 'pointer-events': 'none' })}`;
+  }
+  if (motif === 'machinery') {
+    return `  <!-- Industrial Machinery Panel (Shared Empty Primitives) -->
+  <rect x="26" y="72" width="430" height="340" rx="12" fill="#0b1526" stroke="#1e293b" stroke-width="1.4"/>
+  ${serializePrimitivePlaceholder({ kind: 'panel', id: 'motif-mach-chassis', x: 46, y: 94, w: 390, h: 296, rx: 10, bolts: true, fill: '#091322', stroke: '#475569' }, { 'pointer-events': 'none' })}
+  ${serializePrimitivePlaceholder({ kind: 'dial', id: 'motif-mach-gauge', x: 241, y: 238, r: 58, ticks: 9, fill: '#0c2440', stroke: '#38bdf8' }, { 'pointer-events': 'none' })}
+  ${serializePrimitivePlaceholder({ kind: 'pill', id: 'motif-mach-badge', x: 156, y: 332, w: 170, h: 28, fill: '#0f172a', stroke: '#38bdf8', label: 'CONTROL STATION', labelFill: '#7dd3fc', fontSize: 10 }, { 'pointer-events': 'none' })}`;
+  }
   if (motif === 'safety') {
     return `  <!-- Workplace / Safety Floorplan Schematic -->
   <rect x="26" y="72" width="430" height="340" rx="12" fill="#0b1526" stroke="#1e293b" stroke-width="1.4"/>
@@ -1320,16 +1379,10 @@ function buildDiagramBackdropSvg(motif: HotspotDiagramCartridgeSpec['motif']): s
   <rect x="76" y="322" width="330" height="64" rx="9" fill="#064e3b" fill-opacity="0.35" stroke="#10b981" stroke-width="1.3"/>
   <text x="241" y="358" text-anchor="middle" font-family="system-ui,sans-serif" font-size="11" font-weight="800" fill="#6ee7b7">PERSISTENT DATA &amp; OFFLINE VAULT</text>`;
   }
-  return `  <!-- Generic Equipment / Technical Schematic -->
+  return `  <!-- Generic Equipment / Technical Schematic (Shared Empty Primitives) -->
   <rect x="26" y="72" width="430" height="340" rx="12" fill="#0b1526" stroke="#1e293b" stroke-width="1.4"/>
-  <g stroke="#1e293b" stroke-width="1" opacity="0.6">
-    <line x1="26" y1="140" x2="456" y2="140"/><line x1="26" y1="208" x2="456" y2="208"/>
-    <line x1="26" y1="276" x2="456" y2="276"/><line x1="26" y1="344" x2="456" y2="344"/>
-    <line x1="112" y1="72" x2="112" y2="412"/><line x1="198" y1="72" x2="198" y2="412"/>
-    <line x1="284" y1="72" x2="284" y2="412"/><line x1="370" y1="72" x2="370" y2="412"/>
-  </g>
-  <rect x="86" y="114" width="310" height="256" rx="18" fill="#0f172a" stroke="#38bdf8" stroke-width="1.6" stroke-dasharray="6 4"/>
-  <circle cx="241" cy="242" r="76" fill="#0c2440" stroke="#38bdf8" stroke-width="1.4" opacity="0.65"/>
+  ${serializePrimitivePlaceholder({ kind: 'grid-frame', id: 'motif-gen-grid', x: 36, y: 82, w: 410, h: 320, cols: 5, rows: 5, rx: 8, fill: '#091322', stroke: '#1e293b' }, { 'pointer-events': 'none' })}
+  ${serializePrimitivePlaceholder({ kind: 'dial', id: 'motif-gen-dial', x: 241, y: 242, r: 68, ticks: 9, fill: '#0c2440', fillOpacity: 0.65, stroke: '#38bdf8' }, { 'pointer-events': 'none' })}
   <text x="241" y="247" text-anchor="middle" font-family="system-ui,sans-serif" font-size="11" font-weight="800" fill="#7dd3fc" letter-spacing="0.8">INSPECTION STAGE</text>`;
 }
 
@@ -1446,6 +1499,8 @@ export function compileHotspotDiagramCartridge(spec: HotspotDiagramCartridgeSpec
     );
   });
 
+  const prims = compileStagePrimitivesBlock(spec.shapes);
+
   const astText = `;; ${escAst(title)} — Generated Zero-JS Hotspot Diagram Cartridge
 (:scene :id "${escAst(id)}"
   :title "${escAst(title)}"
@@ -1454,7 +1509,7 @@ export function compileHotspotDiagramCartridge(spec: HotspotDiagramCartridgeSpec
   :duration 10
 
   (:use-skill "hotspot-diagram" :pins ${n})
-
+${prims.astBlock}
   (:computed
     (:name "pinTitle"     :expr "${pinTitleExpr}")
     (:name "pinDetail"    :expr "${pinDetailExpr}")
@@ -1488,8 +1543,12 @@ ${pinBindings.join('\n')}
   const backdropSvg = hasCustomSvg && customFramed
     ? `  <!-- Bring-Your-Own-SVG Diagram Stage -->\n` +
       `  <rect x="26" y="72" width="430" height="340" rx="12" fill="#0b1526" stroke="#1e293b" stroke-width="1.4"/>\n` +
-      `${customFramed.framedGroupSvg}`
-    : buildDiagramBackdropSvg(spec.motif);
+      `${customFramed.framedGroupSvg}${prims.count > 0 ? `\n${prims.svgLayer}` : ''}`
+    : prims.count > 0
+      ? `  <!-- Shared Empty Primitives Custom Stage -->\n` +
+        `  <rect x="26" y="72" width="430" height="340" rx="12" fill="#0b1526" stroke="#1e293b" stroke-width="1.4"/>\n` +
+        `${prims.svgLayer}`
+      : buildDiagramBackdropSvg(spec.motif);
 
   const svgText = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 480" width="800" height="480" role="img" aria-label="${escXml(title)}">
   <defs>
@@ -1519,22 +1578,10 @@ ${indexRows.join('\n')}
 
   <!-- Uniform Footer Controls -->
   <rect x="0" y="432" width="800" height="48" fill="#0b1526" stroke="#1e293b" stroke-width="1"/>
-  <g id="btn-prev-pin" role="button" tabindex="0" style="cursor:pointer">
-    <rect x="18" y="440" width="108" height="32" rx="7" fill="#1e293b" stroke="#475569" stroke-width="1.2"/>
-    <text x="72" y="460" text-anchor="middle" font-family="system-ui,sans-serif" font-size="11.5" font-weight="800" fill="#f8fafc" pointer-events="none">◀ Prev Pin</text>
-  </g>
-  <g id="btn-next-pin" role="button" tabindex="0" style="cursor:pointer">
-    <rect x="134" y="440" width="108" height="32" rx="7" fill="#0284c7" stroke="#38bdf8" stroke-width="1.2"/>
-    <text x="188" y="460" text-anchor="middle" font-family="system-ui,sans-serif" font-size="11.5" font-weight="800" fill="#ffffff" pointer-events="none">Next Pin ▶</text>
-  </g>
-  <g id="btn-read-pin" role="button" tabindex="0" style="cursor:pointer">
-    <rect x="546" y="440" width="124" height="32" rx="7" fill="#059669" stroke="#34d399" stroke-width="1.2"/>
-    <text x="608" y="460" text-anchor="middle" font-family="system-ui,sans-serif" font-size="11.5" font-weight="800" fill="#ffffff" pointer-events="none">🔊 Read Detail</text>
-  </g>
-  <g id="btn-reset-pins" role="button" tabindex="0" style="cursor:pointer">
-    <rect x="678" y="440" width="104" height="32" rx="7" fill="#334155" stroke="#64748b" stroke-width="1.2"/>
-    <text x="730" y="460" text-anchor="middle" font-family="system-ui,sans-serif" font-size="11.5" font-weight="800" fill="#f8fafc" pointer-events="none">↺ Reset</text>
-  </g>
+  ${stageBtnPrim('btn-prev-pin', 18, 440, 108, 32, 7, '#1e293b', '#475569', '◀ Prev Pin', '#f8fafc', 11.5, 1.2)}
+  ${stageBtnPrim('btn-next-pin', 134, 440, 108, 32, 7, '#0284c7', '#38bdf8', 'Next Pin ▶', '#ffffff', 11.5, 1.2)}
+  ${stageBtnPrim('btn-read-pin', 546, 440, 124, 32, 7, '#059669', '#34d399', '🔊 Read Detail', '#ffffff', 11.5, 1.2)}
+  ${stageBtnPrim('btn-reset-pins', 678, 440, 104, 32, 7, '#334155', '#64748b', '↺ Reset', '#f8fafc', 11.5, 1.2)}
 </svg>
 `;
 
@@ -1545,7 +1592,7 @@ ${indexRows.join('\n')}
     kind: 'hotspot-diagram',
     astText,
     svgText,
-    stats: `${n} interactive hotspots • click or keyboard step • TTS${hasCustomSvg ? ' • BYO-SVG' : ''}`,
+    stats: `${n} interactive hotspots • click or keyboard step • TTS${hasCustomSvg ? ' • BYO-SVG' : ''}${prims.count > 0 ? ` • ${prims.count} shared shape${prims.count === 1 ? '' : 's'}` : ''}`,
   };
 }
 
@@ -1631,6 +1678,8 @@ ${optSvgs.join('\n')}
   </g>`);
   });
 
+  const prims = compileStagePrimitivesBlock(spec.shapes);
+
   const astText = `;; ${escAst(title)} — Generated Zero-JS Decision & Compliance Scenario Cartridge
 (:scene :id "${escAst(id)}"
   :title "${escAst(title)}"
@@ -1639,7 +1688,7 @@ ${optSvgs.join('\n')}
   :duration ${n * 4}
 
   (:use-skill "scenario-quiz" :questions ${n})
-
+${prims.astBlock}
   (:computed
     (:name "questionText" :expr "${qTextExpr}"))
 
@@ -1673,6 +1722,7 @@ ${qBindings.join('\n')}
   <rect id="quiz-prog-bar" x="582" y="27" width="${Math.round(200 / n)}" height="8" rx="4" fill="#10b981"/>
 
 ${qCards.join('\n')}
+${prims.svgLayer}
 
   <!-- Live Feedback Banner -->
   <rect id="quiz-fb-box" x="24" y="362" width="752" height="56" rx="10" fill="#0b1526" stroke="#334155" stroke-width="1.5"/>
@@ -1680,22 +1730,10 @@ ${qCards.join('\n')}
 
   <!-- Uniform Footer Controls -->
   <rect x="0" y="432" width="800" height="48" fill="#0b1526" stroke="#1e293b" stroke-width="1"/>
-  <g id="btn-prev-q" role="button" tabindex="0" style="cursor:pointer">
-    <rect x="18" y="440" width="96" height="32" rx="7" fill="#1e293b" stroke="#475569" stroke-width="1.2"/>
-    <text x="66" y="460" text-anchor="middle" font-family="system-ui,sans-serif" font-size="11.5" font-weight="800" fill="#f8fafc" pointer-events="none">◀ Prev</text>
-  </g>
-  <g id="btn-read-q" role="button" tabindex="0" style="cursor:pointer">
-    <rect x="122" y="440" width="124" height="32" rx="7" fill="#059669" stroke="#34d399" stroke-width="1.2"/>
-    <text x="184" y="460" text-anchor="middle" font-family="system-ui,sans-serif" font-size="11.5" font-weight="800" fill="#ffffff" pointer-events="none">🔊 Read Prompt</text>
-  </g>
-  <g id="btn-reset-quiz" role="button" tabindex="0" style="cursor:pointer">
-    <rect x="546" y="440" width="104" height="32" rx="7" fill="#334155" stroke="#64748b" stroke-width="1.2"/>
-    <text x="598" y="460" text-anchor="middle" font-family="system-ui,sans-serif" font-size="11.5" font-weight="800" fill="#f8fafc" pointer-events="none">↺ Restart</text>
-  </g>
-  <g id="btn-next-q" role="button" tabindex="0" style="cursor:pointer">
-    <rect x="658" y="440" width="124" height="32" rx="7" fill="#0284c7" stroke="#38bdf8" stroke-width="1.2"/>
-    <text x="720" y="460" text-anchor="middle" font-family="system-ui,sans-serif" font-size="11.5" font-weight="800" fill="#ffffff" pointer-events="none">Next Scenario ▶</text>
-  </g>
+  ${stageBtnPrim('btn-prev-q', 18, 440, 96, 32, 7, '#1e293b', '#475569', '◀ Prev', '#f8fafc', 11.5, 1.2)}
+  ${stageBtnPrim('btn-read-q', 122, 440, 124, 32, 7, '#059669', '#34d399', '🔊 Read Prompt', '#ffffff', 11.5, 1.2)}
+  ${stageBtnPrim('btn-reset-quiz', 546, 440, 104, 32, 7, '#334155', '#64748b', '↺ Restart', '#f8fafc', 11.5, 1.2)}
+  ${stageBtnPrim('btn-next-q', 658, 440, 124, 32, 7, '#0284c7', '#38bdf8', 'Next Scenario ▶', '#ffffff', 11.5, 1.2)}
 </svg>
 `;
 
@@ -1706,7 +1744,7 @@ ${qCards.join('\n')}
     kind: 'scenario-quiz',
     astText,
     svgText,
-    stats: `${n} decision scenarios • locked scoring • instant feedback`,
+    stats: `${n} decision scenarios • locked scoring • instant feedback${prims.count > 0 ? ` • ${prims.count} shared shape${prims.count === 1 ? '' : 's'}` : ''}`,
   };
 }
 

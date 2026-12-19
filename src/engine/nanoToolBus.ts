@@ -28,7 +28,9 @@ import {
   type CompiledSkillCartridge,
   type InteractiveMapRegionInput,
   type InteractiveMapLayerMeta,
+  type HotspotDiagramMotif,
 } from '../services/skillCartridgeCompilers';
+import { normalizeStagePrimitives } from '../data/primitiveCatalogue';
 import { getSkillTemplateManifestSummary } from '../services/skillTemplateRegistry';
 import {
   verifyCartridge,
@@ -234,7 +236,7 @@ export const NANO_TOOL_DESCRIPTORS: readonly NanoToolDescriptor[] = [
     purpose: 'Deterministically compile any of the 8 skill templates from plain structured content fields (zero raw AST/SVG coding).',
     mutatesCartridge: true,
     requiredArgs: ['kind', 'title'],
-    optionalArgs: ['id', 'stage', 'subtitle', 'slides', 'pins', 'questions', 'words', 'zones', 'items', 'pages', 'focusSound', 'motif', 'instantCheck', 'regions', 'customSvg', 'csvData', 'layers', 'quizCount', 'capitalLabel', 'saveToVault'],
+    optionalArgs: ['id', 'stage', 'subtitle', 'slides', 'pins', 'questions', 'words', 'zones', 'items', 'pages', 'focusSound', 'motif', 'shapes', 'instantCheck', 'regions', 'customSvg', 'csvData', 'layers', 'quizCount', 'capitalLabel', 'saveToVault'],
   },
   {
     name: 'patch_checkpoints',
@@ -565,6 +567,8 @@ function normalizeSkillSpec(args: Record<string, unknown>): {
 
   if (!title) return { ok: false, error: 'Missing required "title" string.' };
 
+  const stageShapes = normalizeStagePrimitives(args.shapes, 12);
+
   if (kind === 'slide-deck') {
     const rawSlides = Array.isArray(args.slides) ? args.slides : [];
     const slides = rawSlides
@@ -580,7 +584,17 @@ function normalizeSkillSpec(args: Record<string, unknown>): {
         badge: typeof s?.badge === 'string' ? s.badge.trim().slice(0, 24) : undefined,
       }));
     if (slides.length === 0) return { ok: false, error: 'slide-deck requires at least 1 slide in "slides".' };
-    return { ok: true, spec: { kind: 'slide-deck', id, title, stage, slides } };
+    return {
+      ok: true,
+      spec: {
+        kind: 'slide-deck',
+        id,
+        title,
+        stage,
+        slides,
+        ...(stageShapes.length > 0 ? { shapes: stageShapes } : {}),
+      },
+    };
   }
 
   if (kind === 'hotspot-diagram') {
@@ -593,16 +607,36 @@ function normalizeSkillSpec(args: Record<string, unknown>): {
       y: typeof p?.y === 'number' ? clampNum(p.y, 94, 390, 200) : undefined,
     }));
     if (pins.length === 0) return { ok: false, error: 'hotspot-diagram requires at least 1 item in "pins".' };
-    const motifRaw = String(args.motif || 'generic');
-    const motif =
-      motifRaw === 'safety' || motifRaw === 'architecture' || motifRaw === 'machinery'
-        ? motifRaw
-        : 'generic';
+    const motifRaw = String(args.motif || 'generic') as HotspotDiagramMotif;
+    const validMotifs: HotspotDiagramMotif[] = [
+      'safety',
+      'architecture',
+      'machinery',
+      'chemistry',
+      'astronomy',
+      'finance',
+      'card-game',
+      'generic',
+    ];
+    const motif: HotspotDiagramMotif = validMotifs.includes(motifRaw) ? motifRaw : 'generic';
     const customSvg =
       typeof args.customSvg === 'string' && /<svg[\s>]/i.test(args.customSvg)
         ? args.customSvg.slice(0, 260000)
         : undefined;
-    return { ok: true, spec: { kind: 'hotspot-diagram', id, title, stage, subtitle, motif, customSvg, pins } };
+    return {
+      ok: true,
+      spec: {
+        kind: 'hotspot-diagram',
+        id,
+        title,
+        stage,
+        subtitle,
+        motif,
+        customSvg,
+        ...(stageShapes.length > 0 ? { shapes: stageShapes } : {}),
+        pins,
+      },
+    };
   }
 
   if (kind === 'scenario-quiz') {

@@ -42,6 +42,7 @@ import {
   getSkillTemplateByKind,
   type SkillTemplateDescriptor,
 } from '../services/skillTemplateRegistry';
+import { PRIMITIVE_CATALOG } from '../data/primitiveCatalogue';
 
 function escapeHtml(raw: string): string {
   return String(raw || '')
@@ -154,6 +155,14 @@ export function createAiLessonGeneratorPane(): HTMLElement {
       </div>`
   ).join('');
 
+  const primitiveRowsHtml = PRIMITIVE_CATALOG.map(
+    (p) => `
+      <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; padding:5px 8px; border-radius:6px; background:#0f172a; border:1px solid #1e293b;">
+        <code style="font-size:0.72rem; color:#34d399;">${escapeHtml(p.snippet)}</code>
+        <span style="font-size:0.71rem; color:#cbd5e1;">${escapeHtml(p.icon)} ${escapeHtml(p.label)}</span>
+      </div>`
+  ).join('');
+
   root.innerHTML = `
     <!-- Top On-Device AI / Eco Status Bar -->
     <div id="gen-nano-bar" style="background:#f8fafc; border:1px solid #cbd5e1; border-radius:12px; padding:12px 16px; margin-bottom:1rem; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
@@ -162,7 +171,7 @@ export function createAiLessonGeneratorPane(): HTMLElement {
           🌿 0-Watt Offline Eco Mode
         </span>
         <span id="gen-nano-desc" style="font-size:0.82rem; color:#475569;">
-          100% private &amp; local. Pick a pre-written skill template for consistent UX and 75–85% token savings.
+          100% private &amp; local. Pick a pre-written skill template &amp; shared vector primitives for 75–85% token savings.
         </span>
       </div>
       <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
@@ -189,16 +198,20 @@ export function createAiLessonGeneratorPane(): HTMLElement {
       <div id="gen-format-grid" style="display:grid; grid-template-columns:repeat(auto-fit, minmax(220px, 1fr)); gap:10px;"></div>
       <details style="margin-top:10px; background:#f8fafc; border:1px solid #cbd5e1; border-radius:10px; padding:8px 12px;">
         <summary style="font-size:0.78rem; font-weight:800; color:#0f172a; cursor:pointer;">
-          🧭 How do I (or AI) know which skill template to use?
+          🧭 How do I (or AI) know which skill template &amp; shared primitives to use?
         </summary>
         <div style="margin-top:8px; font-size:0.76rem; color:#334155; line-height:1.5;">
           <p style="margin:0 0 8px;">
-            Start with one of the 7 templates above whenever your deck fits a briefing, diagram tour, scenario check, crossword, sorting board, SOP sequence, or guided reader. Every template expands into the same consistent <strong>800×480</strong> visual shell and shared player skill, cutting AI tokens by <strong>75–85%</strong>. Only write bespoke raw SVG+AST for custom physics or machines.
+            Start with one of the templates above whenever your deck fits a briefing, diagram tour, scenario check, crossword, sorting board, SOP sequence, atlas, or guided reader. Every template expands into the same consistent <strong>800×480</strong> visual shell, shared player skill, and lazy-hydrated vector primitives, cutting AI tokens by <strong>75–85%</strong>.
           </p>
           <div style="font-size:0.72rem; font-weight:800; color:#0369a1; text-transform:uppercase; margin-bottom:4px;">
             Composable Low-Level Skills (for custom cartridges)
           </div>
-          <div style="display:grid; gap:5px;">${lowLevelRowsHtml}</div>
+          <div style="display:grid; gap:5px; margin-bottom:10px;">${lowLevelRowsHtml}</div>
+          <div style="font-size:0.72rem; font-weight:800; color:#047857; text-transform:uppercase; margin-bottom:4px;">
+            19 Shared Empty Vector Primitives (0 KB initial boot · stamped lazily by Lumina Player)
+          </div>
+          <div style="display:grid; gap:4px; max-height:220px; overflow:auto;">${primitiveRowsHtml}</div>
         </div>
       </details>
     </section>

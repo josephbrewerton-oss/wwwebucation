@@ -46,9 +46,11 @@ import {
   type StorybookPageInput,
   type SlideDeckSlideInput,
   type HotspotPinInput,
+  type HotspotDiagramMotif,
   type ScenarioQuestionInput,
 } from '../services/skillCartridgeCompilers';
 import { getSkillTemplateByKind } from '../services/skillTemplateRegistry';
+import { PRIMITIVE_KINDS, normalizeStagePrimitives } from '../data/primitiveCatalogue';
 
 export type GeneratorEngineTier =
   | 'chrome-builtin-nano'
@@ -171,6 +173,32 @@ const STORYBOOK_JSON_SCHEMA = {
   required: ['title', 'pages'],
 };
 
+const STAGE_SHAPES_JSON_SCHEMA = {
+  type: 'array',
+  maxItems: 6,
+  items: {
+    type: 'object',
+    properties: {
+      kind: { type: 'string', enum: [...PRIMITIVE_KINDS] },
+      x: { type: 'number' },
+      y: { type: 'number' },
+      w: { type: 'number' },
+      h: { type: 'number' },
+      r: { type: 'number' },
+      label: { type: 'string' },
+      stroke: { type: 'string' },
+      fill: { type: 'string' },
+      ring: { type: 'boolean' },
+      shells: { type: 'number' },
+      rank: { type: 'string' },
+      suit: { type: 'string' },
+      value: { type: 'string' },
+      currency: { type: 'string' },
+    },
+    required: ['kind'],
+  },
+};
+
 const SLIDE_DECK_JSON_SCHEMA = {
   type: 'object',
   properties: {
@@ -192,6 +220,7 @@ const SLIDE_DECK_JSON_SCHEMA = {
         required: ['heading', 'bullets'],
       },
     },
+    shapes: STAGE_SHAPES_JSON_SCHEMA,
   },
   required: ['title', 'slides'],
 };
@@ -201,7 +230,11 @@ const HOTSPOT_DIAGRAM_JSON_SCHEMA = {
   properties: {
     title: { type: 'string' },
     subtitle: { type: 'string' },
-    motif: { type: 'string', enum: ['safety', 'architecture', 'machinery', 'generic'] },
+    motif: {
+      type: 'string',
+      enum: ['safety', 'architecture', 'machinery', 'chemistry', 'astronomy', 'finance', 'card-game', 'generic'],
+    },
+    shapes: STAGE_SHAPES_JSON_SCHEMA,
     pins: {
       type: 'array',
       minItems: 4,
@@ -528,7 +561,15 @@ function normalizeSlideDeckFromJson(
   });
   if (slides.length < 2) return null;
   const title = cleanShortLabel(obj.title || `${topic} Deck`, 56);
-  return { kind: 'slide-deck', id: slugifyCartridgeId(title, 'deck'), title, stage, slides };
+  const shapes = normalizeStagePrimitives(obj.shapes, 6);
+  return {
+    kind: 'slide-deck',
+    id: slugifyCartridgeId(title, 'deck'),
+    title,
+    stage,
+    slides,
+    ...(shapes.length > 0 ? { shapes } : {}),
+  };
 }
 
 function normalizeHotspotDiagramFromJson(
@@ -550,10 +591,18 @@ function normalizeHotspotDiagramFromJson(
   });
   if (pins.length < 3) return null;
   const title = cleanShortLabel(obj.title || `${topic} Diagram`, 56);
-  const motif =
-    obj.motif === 'safety' || obj.motif === 'architecture' || obj.motif === 'machinery'
-      ? obj.motif
-      : 'generic';
+  const validMotifs: HotspotDiagramMotif[] = [
+    'safety',
+    'architecture',
+    'machinery',
+    'chemistry',
+    'astronomy',
+    'finance',
+    'card-game',
+    'generic',
+  ];
+  const motif: HotspotDiagramMotif = validMotifs.includes(obj.motif) ? obj.motif : 'generic';
+  const shapes = normalizeStagePrimitives(obj.shapes, 8);
   return {
     kind: 'hotspot-diagram',
     id: slugifyCartridgeId(title, 'hot'),
@@ -561,6 +610,7 @@ function normalizeHotspotDiagramFromJson(
     stage,
     subtitle: cleanShortLabel(obj.subtitle || 'Inspect every numbered checkpoint on stage', 76),
     motif,
+    ...(shapes.length > 0 ? { shapes } : {}),
     pins,
   };
 }
@@ -1809,7 +1859,8 @@ function buildNanoPrompt(kind: SkillCartridgeKind, topic: string, stage: string)
       schema: SLIDE_DECK_JSON_SCHEMA,
       prompt:
         `Create a concise 4-slide interactive presentation deck JSON about "${topic}" for audience "${stage}". ` +
-        `Each slide must have a short badge, clear heading, 3 crisp bullet points, one key callout, and presenter notes. Output ONLY valid JSON.`,
+        `Each slide must have a short badge, clear heading, 3 crisp bullet points, one key callout, and presenter notes. ` +
+        `Optionally include 1-2 compact shared visual shapes (e.g. beaker, flask, atom, planet, dial, coin, banknote, playing-card, shield) in "shapes" if helpful. Output ONLY valid JSON.`,
     };
   }
   if (kind === 'hotspot-diagram') {
@@ -1817,7 +1868,7 @@ function buildNanoPrompt(kind: SkillCartridgeKind, topic: string, stage: string)
       schema: HOTSPOT_DIAGRAM_JSON_SCHEMA,
       prompt:
         `Create an interactive 5-pin hotspot diagram inspector JSON about "${topic}" for "${stage}". ` +
-        `Pick the best schematic motif (safety, architecture, machinery, or generic) and provide 5 labelled inspection pins with a short tag and 1-2 sentence detail. Output ONLY valid JSON.`,
+        `Pick the best motif (safety, architecture, machinery, chemistry, astronomy, finance, card-game, or generic), optionally include 2-5 compact shared primitives in "shapes" inside x:50..410 y:95..370 (beaker, flask, atom, planet, dial, panel, arrow, playing-card, coin, banknote, card, pill, shield, star, hexagon), and provide 5 labelled inspection pins with a short tag and 1-2 sentence detail. Output ONLY valid JSON.`,
     };
   }
   if (kind === 'scenario-quiz') {

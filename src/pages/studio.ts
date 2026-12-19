@@ -43,6 +43,13 @@ import {
   createDefaultPreset,
   parsePlainNotesIntoSpec,
 } from '../data/studioPresets';
+import {
+  PRIMITIVE_CATALOG,
+  PRIMITIVE_KITS,
+  getPrimitiveDescriptor,
+  type PrimitiveKind,
+  type StagePrimitiveSpec,
+} from '../data/primitiveCatalogue';
 
 const STUDIO_DRAFTS_KEY = 'lumina_studio_drafts_v1';
 
@@ -149,6 +156,7 @@ export function renderStudioPage(): HTMLElement {
   let iframeReady = false;
   let compileTimer: number | null = null;
   let notesOpen = false;
+  let shapesOpen = false;
   let embedOpen = false;
   let lastSavedVaultId: string | null = null;
 
@@ -196,6 +204,9 @@ export function renderStudioPage(): HTMLElement {
             <span class="studio-pane-hint" id="studio-editor-stats">Live deterministic compiler</span>
           </div>
           <div class="studio-pane-controls">
+            <button type="button" id="studio-btn-toggle-shapes" class="studio-btn studio-btn-ghost" aria-expanded="false">
+              Shared Shapes (19)
+            </button>
             <button type="button" id="studio-btn-toggle-notes" class="studio-btn studio-btn-ghost" aria-expanded="false">
               Paste Plain Notes
             </button>
@@ -203,6 +214,20 @@ export function renderStudioPage(): HTMLElement {
               Reset Sample
             </button>
           </div>
+        </div>
+
+        <div id="studio-shapes-panel" class="studio-notes-panel" hidden>
+          <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; margin-bottom:8px;">
+            <div>
+              <strong style="font-size:0.86rem;">Shared Empty Vector Primitives (19 Shapes)</strong>
+              <span class="studio-pane-hint" style="display:block;">Stamp crisp lab glassware, dials, planets, atoms, playing cards, coins &amp; UI shells in 1 line each (0 KB initial boot).</span>
+            </div>
+            <div style="display:flex; gap:6px; align-items:center;">
+              <button type="button" id="studio-shapes-clear" class="studio-mini-btn studio-mini-danger">Clear Shapes</button>
+              <button type="button" id="studio-btn-close-shapes" class="studio-mini-btn">Close</button>
+            </div>
+          </div>
+          <div id="studio-shapes-body"></div>
         </div>
 
         <div id="studio-notes-panel" class="studio-notes-panel" hidden>
@@ -311,8 +336,171 @@ export function renderStudioPage(): HTMLElement {
   const notesPanel = root.querySelector<HTMLDivElement>('#studio-notes-panel')!;
   const notesToggleBtn = root.querySelector<HTMLButtonElement>('#studio-btn-toggle-notes')!;
   const notesTextarea = root.querySelector<HTMLTextAreaElement>('#studio-notes-input')!;
+  const shapesPanel = root.querySelector<HTMLDivElement>('#studio-shapes-panel')!;
+  const shapesToggleBtn = root.querySelector<HTMLButtonElement>('#studio-btn-toggle-shapes')!;
+  const shapesBodyEl = root.querySelector<HTMLDivElement>('#studio-shapes-body')!;
   const embedPanel = root.querySelector<HTMLDivElement>('#studio-embed-panel')!;
   const embedCodeEl = root.querySelector<HTMLPreElement>('#studio-embed-code')!;
+
+  function specSupportsShapes(spec: AnySkillCartridgeSpec): spec is Exclude<AnySkillCartridgeSpec, InteractiveMapCartridgeSpec> {
+    return spec.kind !== 'interactive-map';
+  }
+
+  function getCurrentShapes(): StagePrimitiveSpec[] {
+    if (!specSupportsShapes(currentSpec)) return [];
+    if (!Array.isArray(currentSpec.shapes)) currentSpec.shapes = [];
+    return currentSpec.shapes;
+  }
+
+  function updateShapesButtonLabel() {
+    if (!specSupportsShapes(currentSpec)) {
+      shapesToggleBtn.hidden = true;
+      shapesOpen = false;
+      shapesPanel.hidden = true;
+      shapesToggleBtn.setAttribute('aria-expanded', 'false');
+      return;
+    }
+    shapesToggleBtn.hidden = false;
+    const count = Array.isArray(currentSpec.shapes) ? currentSpec.shapes.length : 0;
+    shapesToggleBtn.textContent = count > 0 ? `Shared Shapes (${count})` : 'Shared Shapes (19)';
+  }
+
+  function renderShapesPanel() {
+    updateShapesButtonLabel();
+    if (!specSupportsShapes(currentSpec)) return;
+    const shapes = getCurrentShapes();
+
+    const kitsHtml = PRIMITIVE_KITS.map(
+      (k) => `
+        <button type="button" class="studio-mini-btn" data-apply-kit="${esc(k.id)}" title="${esc(k.desc)}">
+          + ${esc(k.label)}
+        </button>`
+    ).join('');
+
+    const paletteHtml = PRIMITIVE_CATALOG.map(
+      (p) => `
+        <button type="button" class="studio-mini-btn" data-stamp-prim="${esc(p.kind)}" title="${esc(p.description)}" style="text-align:left;">
+          ${esc(p.icon)} ${esc(p.label)}
+        </button>`
+    ).join('');
+
+    const activeRowsHtml =
+      shapes.length === 0
+        ? `<p class="studio-pane-hint" style="margin:6px 0 0;">No custom shapes stamped yet. Click any kit or primitive above to add live vector components to this cartridge.</p>`
+        : shapes
+            .map((s, idx) => {
+              const desc = getPrimitiveDescriptor(s.kind);
+              const usesRadius = desc.origin === 'center' && s.kind !== 'arrow';
+              const extraFieldHtml =
+                s.kind === 'playing-card'
+                  ? `<label class="studio-label" style="margin:0;">Rank<input class="studio-input" style="padding:4px 6px;" type="text" maxlength="3" data-shape-field="rank" data-sidx="${idx}" value="${esc(s.rank || 'A')}" /></label>
+                     <label class="studio-label" style="margin:0;">Suit<input class="studio-input" style="padding:4px 6px;" type="text" maxlength="2" data-shape-field="suit" data-sidx="${idx}" value="${esc(s.suit || '♥')}" /></label>`
+                  : s.kind === 'coin' || s.kind === 'banknote'
+                    ? `<label class="studio-label" style="margin:0;">Cur<input class="studio-input" style="padding:4px 6px;" type="text" maxlength="3" data-shape-field="currency" data-sidx="${idx}" value="${esc(s.currency || '')}" placeholder="£" /></label>
+                       <label class="studio-label" style="margin:0;">Value<input class="studio-input" style="padding:4px 6px;" type="text" maxlength="8" data-shape-field="value" data-sidx="${idx}" value="${esc(s.value || '')}" placeholder="10" /></label>`
+                    : `<label class="studio-label" style="margin:0; grid-column:span 2;">Label<input class="studio-input" style="padding:4px 6px;" type="text" maxlength="32" data-shape-field="label" data-sidx="${idx}" value="${esc(s.label || '')}" placeholder="Optional label" /></label>`;
+              return `
+                <div class="studio-item-block" style="padding:8px 10px; margin-top:6px;">
+                  <div class="studio-item-bar" style="margin-bottom:6px;">
+                    <span class="studio-item-index">${esc(desc.icon)} ${esc(desc.label)} <code>#${esc(s.id || `prim-${idx + 1}`)}</code></span>
+                    <button type="button" class="studio-mini-btn studio-mini-danger" data-del-shape="${idx}">Remove</button>
+                  </div>
+                  <div style="display:grid; grid-template-columns:repeat(6, minmax(0, 1fr)); gap:6px; align-items:end;">
+                    <label class="studio-label" style="margin:0;">X<input class="studio-input" style="padding:4px 6px;" type="number" min="0" max="780" data-shape-num="x" data-sidx="${idx}" value="${esc(s.x ?? 180)}" /></label>
+                    <label class="studio-label" style="margin:0;">Y<input class="studio-input" style="padding:4px 6px;" type="number" min="0" max="460" data-shape-num="y" data-sidx="${idx}" value="${esc(s.y ?? 180)}" /></label>
+                    ${
+                      usesRadius
+                        ? `<label class="studio-label" style="margin:0;">R<input class="studio-input" style="padding:4px 6px;" type="number" min="8" max="160" data-shape-num="r" data-sidx="${idx}" value="${esc(s.r ?? desc.defaults.r ?? 42)}" /></label>`
+                        : `<label class="studio-label" style="margin:0;">W<input class="studio-input" style="padding:4px 6px;" type="number" min="20" max="720" data-shape-num="w" data-sidx="${idx}" value="${esc(s.w ?? desc.defaults.w ?? 120)}" /></label>
+                           <label class="studio-label" style="margin:0;">H<input class="studio-input" style="padding:4px 6px;" type="number" min="16" max="380" data-shape-num="h" data-sidx="${idx}" value="${esc(s.h ?? desc.defaults.h ?? 80)}" /></label>`
+                    }
+                    <label class="studio-label" style="margin:0;">Stroke<input class="studio-input" style="padding:4px 6px;" type="text" data-shape-field="stroke" data-sidx="${idx}" value="${esc(s.stroke || '#38bdf8')}" /></label>
+                    ${extraFieldHtml}
+                  </div>
+                </div>
+              `;
+            })
+            .join('');
+
+    shapesBodyEl.innerHTML = `
+      <div style="margin-bottom:8px;">
+        <div class="studio-label" style="margin-bottom:4px;">1-Click Scientific &amp; Theme Kits</div>
+        <div style="display:flex; flex-wrap:wrap; gap:5px;">${kitsHtml}</div>
+      </div>
+      <div style="margin-bottom:8px;">
+        <div class="studio-label" style="margin-bottom:4px;">Stamp Individual Primitive (${PRIMITIVE_CATALOG.length})</div>
+        <div style="display:grid; grid-template-columns:repeat(auto-fill, minmax(126px, 1fr)); gap:5px;">${paletteHtml}</div>
+      </div>
+      <div>
+        <div class="studio-label" style="margin-bottom:2px;">Stamped on Stage (${shapes.length} / 12)</div>
+        ${activeRowsHtml}
+      </div>
+    `;
+
+    shapesBodyEl.querySelectorAll<HTMLButtonElement>('[data-apply-kit]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const kit = PRIMITIVE_KITS.find((k) => k.id === btn.dataset.applyKit);
+        if (!kit || !specSupportsShapes(currentSpec)) return;
+        currentSpec.shapes = kit.shapes.map((s) => ({ ...s }));
+        renderShapesPanel();
+        compileNow(true);
+        setStatus(`Stamped "${kit.label}" kit (${kit.shapes.length} shared primitives).`);
+      });
+    });
+
+    shapesBodyEl.querySelectorAll<HTMLButtonElement>('[data-stamp-prim]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const kind = btn.dataset.stampPrim as PrimitiveKind;
+        const list = getCurrentShapes();
+        if (list.length >= 12) {
+          setStatus('Stage supports up to 12 custom stamped primitives.', true);
+          return;
+        }
+        const desc = getPrimitiveDescriptor(kind);
+        const offset = (list.length % 5) * 18;
+        list.push({
+          ...desc.defaults,
+          kind,
+          id: `prim-${kind}-${list.length + 1}`,
+          x: Math.min(700, (desc.defaults.x ?? 180) + offset),
+          y: Math.min(390, (desc.defaults.y ?? 180) + offset),
+        });
+        renderShapesPanel();
+        compileNow(true);
+        setStatus(`Stamped "${desc.label}" primitive onto stage.`);
+      });
+    });
+
+    shapesBodyEl.querySelectorAll<HTMLButtonElement>('[data-del-shape]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const list = getCurrentShapes();
+        list.splice(Number(btn.dataset.delShape), 1);
+        renderShapesPanel();
+        compileNow(true);
+      });
+    });
+
+    shapesBodyEl.querySelectorAll<HTMLInputElement>('[data-shape-num]').forEach((el) => {
+      el.addEventListener('input', () => {
+        const s = getCurrentShapes()[Number(el.dataset.sidx)];
+        const field = el.dataset.shapeNum!;
+        const v = Number(el.value);
+        if (!s || !Number.isFinite(v)) return;
+        (s as any)[field] = v;
+        scheduleCompile();
+      });
+    });
+
+    shapesBodyEl.querySelectorAll<HTMLInputElement>('[data-shape-field]').forEach((el) => {
+      el.addEventListener('input', () => {
+        const s = getCurrentShapes()[Number(el.dataset.sidx)];
+        const field = el.dataset.shapeField!;
+        if (!s) return;
+        (s as any)[field] = el.value;
+        scheduleCompile();
+      });
+    });
+  }
 
   function setStatus(msg: string, isError = false) {
     statusLineEl.textContent = msg;
@@ -460,6 +648,7 @@ export function renderStudioPage(): HTMLElement {
         specCache.set(nextKind, currentSpec);
         activeHotspotIndex = 0;
         renderTemplateBar();
+        renderShapesPanel();
         renderForm();
         compileNow(true);
       });
@@ -609,10 +798,14 @@ export function renderStudioPage(): HTMLElement {
   function renderHotspotForm(spec: HotspotDiagramCartridgeSpec) {
     if (activeHotspotIndex >= spec.pins.length) activeHotspotIndex = Math.max(0, spec.pins.length - 1);
     const motifOptions: Array<{ value: NonNullable<HotspotDiagramCartridgeSpec['motif']>; label: string }> = [
-      { value: 'machinery', label: 'Industrial Machinery / Control Panel' },
+      { value: 'machinery', label: 'Industrial Machinery / Control Panel (Primitives)' },
+      { value: 'chemistry', label: 'Chemistry Lab Bench (Beaker + Flask + Dial)' },
+      { value: 'astronomy', label: 'Astronomy & Atomic Physics (Planet + Atom + Star)' },
+      { value: 'finance', label: 'UK Money & Finance (Banknote + Coins + Card)' },
+      { value: 'card-game', label: 'Playing Cards & Probability Table' },
       { value: 'safety', label: 'Safety & Hazard Inspection Zone' },
       { value: 'architecture', label: 'System Architecture / Floorplan' },
-      { value: 'generic', label: 'Clean Neutral Schematic Grid' },
+      { value: 'generic', label: 'Clean Neutral Schematic Grid (Primitives)' },
     ];
     const palette = ['#38bdf8', '#10b981', '#a78bfa', '#fb923c', '#f472b6', '#facc15'];
 
@@ -1820,6 +2013,27 @@ export function renderStudioPage(): HTMLElement {
     }, 150);
   });
 
+  shapesToggleBtn.addEventListener('click', () => {
+    shapesOpen = !shapesOpen;
+    shapesPanel.hidden = !shapesOpen;
+    shapesToggleBtn.setAttribute('aria-expanded', String(shapesOpen));
+    if (shapesOpen) renderShapesPanel();
+  });
+
+  root.querySelector<HTMLButtonElement>('#studio-btn-close-shapes')?.addEventListener('click', () => {
+    shapesOpen = false;
+    shapesPanel.hidden = true;
+    shapesToggleBtn.setAttribute('aria-expanded', 'false');
+  });
+
+  root.querySelector<HTMLButtonElement>('#studio-shapes-clear')?.addEventListener('click', () => {
+    if (!specSupportsShapes(currentSpec)) return;
+    currentSpec.shapes = [];
+    renderShapesPanel();
+    compileNow(true);
+    setStatus('Cleared stamped shapes from stage.');
+  });
+
   notesToggleBtn.addEventListener('click', () => {
     notesOpen = !notesOpen;
     notesPanel.hidden = !notesOpen;
@@ -1845,6 +2059,7 @@ export function renderStudioPage(): HTMLElement {
     notesOpen = false;
     notesPanel.hidden = true;
     notesToggleBtn.setAttribute('aria-expanded', 'false');
+    renderShapesPanel();
     renderForm();
     compileNow(true);
     setStatus('Filled form from plain notes (100% offline).');
@@ -1854,6 +2069,7 @@ export function renderStudioPage(): HTMLElement {
     currentSpec = createDefaultPreset(activeKind);
     specCache.set(activeKind, currentSpec);
     activeHotspotIndex = 0;
+    renderShapesPanel();
     renderForm();
     compileNow(true);
     setStatus('Loaded starter sample.');
@@ -1869,6 +2085,7 @@ export function renderStudioPage(): HTMLElement {
     specCache.set(activeKind, currentSpec);
     activeHotspotIndex = 0;
     renderTemplateBar();
+    renderShapesPanel();
     renderForm();
     compileNow(true);
     setStatus(`Loaded draft "${currentSpec.title}".`);
@@ -2037,6 +2254,7 @@ export function renderStudioPage(): HTMLElement {
   // Initial mount
   populateDraftSelector();
   renderTemplateBar();
+  renderShapesPanel();
   renderForm();
   compileNow(false);
 
