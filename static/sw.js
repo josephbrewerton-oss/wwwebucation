@@ -93,6 +93,7 @@ const PRECACHE_ASSETS = [
   './player/obs-controller.js',
   './player/player-ui-studio-matcher.js',
   './player/player-ui-studio-remix.js',
+  './player/player-ui-studio-stage.js',
   './player/player-ui-studio.js',
   './player/player-ui-checkpoints.js',
   './player/player-ui-voice.js',

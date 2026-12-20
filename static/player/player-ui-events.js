@@ -683,6 +683,9 @@
             })
             .then(() => {
               this.updateHeaderPlayUI(Boolean(this.engine?.isPlaying));
+              if (typeof this.refreshVisualStageFromScene === 'function') {
+                this.refreshVisualStageFromScene();
+              }
             })
             .catch((err) => {
               console.error('[PlayerUI] Failed to load custom cartridge:', err);
@@ -697,6 +700,10 @@
       } else if (data.type === 'OPEN_STUDIO') {
         const requestedTab = typeof data.tab === 'string' ? data.tab : 'ast';
         this.openDevStudio(requestedTab, { openSaveAs: Boolean(data.openSaveAs) });
+      } else if (data.type === 'SET_VISUAL_STAGE_MODE') {
+        if (typeof this.setVisualStageMode === 'function') {
+          this.setVisualStageMode(Boolean(data.enabled));
+        }
       } else if (data.type === 'REMIX_SAVED_ACK' && data.message) {
         this.showToast(String(data.message));
       } else if (data.type === 'NANO_REMIX_RESULT' && data.proposal) {

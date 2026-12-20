@@ -158,6 +158,9 @@ export function renderStudioPage(): HTMLElement {
   let notesOpen = false;
   let shapesOpen = false;
   let embedOpen = false;
+  let visualStageOpen = false;
+  let stageAstOverride: string | null = null;
+  let stageSvgOverride: string | null = null;
   let lastSavedVaultId: string | null = null;
 
   void initCartridgeVault().catch(() => {});
@@ -262,6 +265,12 @@ export function renderStudioPage(): HTMLElement {
             <span id="studio-size-readout" class="studio-metrics-text">0.0 KB .astb</span>
           </div>
           <div class="studio-pane-controls">
+            <button type="button" id="studio-btn-visual-stage" class="studio-btn studio-btn-primary" aria-pressed="false" title="Drag-and-drop shape & motion primitives directly on the live SVG stage">
+              Visual Stage
+            </button>
+            <button type="button" id="studio-btn-ast-dock" class="studio-btn studio-btn-ghost" hidden title="Open Hybrid AST Editor & Nano Co-Pilot inside stage">
+              AST &amp; Nano
+            </button>
             <button type="button" id="studio-btn-bsl" class="studio-btn studio-btn-ghost" aria-pressed="${String(getBslEnabled())}">
               ${getBslEnabled() ? 'BSL Signing: On' : 'Test BSL Avatar'}
             </button>
@@ -341,6 +350,20 @@ export function renderStudioPage(): HTMLElement {
   const shapesBodyEl = root.querySelector<HTMLDivElement>('#studio-shapes-body')!;
   const embedPanel = root.querySelector<HTMLDivElement>('#studio-embed-panel')!;
   const embedCodeEl = root.querySelector<HTMLPreElement>('#studio-embed-code')!;
+  const workspaceEl = root.querySelector<HTMLDivElement>('.studio-workspace')!;
+  const visualStageBtn = root.querySelector<HTMLButtonElement>('#studio-btn-visual-stage')!;
+  const astDockBtn = root.querySelector<HTMLButtonElement>('#studio-btn-ast-dock')!;
+
+  function setVisualStageWorkspace(enabled: boolean, notifyIframe = true) {
+    visualStageOpen = Boolean(enabled);
+    workspaceEl.classList.toggle('is-visual-stage', visualStageOpen);
+    visualStageBtn.setAttribute('aria-pressed', String(visualStageOpen));
+    visualStageBtn.textContent = visualStageOpen ? 'Exit Visual Stage' : 'Visual Stage';
+    astDockBtn.hidden = !visualStageOpen;
+    if (notifyIframe && iframeReady && iframeEl.contentWindow) {
+      iframeEl.contentWindow.postMessage({ type: 'SET_VISUAL_STAGE_MODE', enabled: visualStageOpen }, '*');
+    }
+  }
 
   function specSupportsShapes(spec: AnySkillCartridgeSpec): spec is Exclude<AnySkillCartridgeSpec, InteractiveMapCartridgeSpec> {
     return spec.kind !== 'interactive-map';
@@ -567,19 +590,30 @@ export function renderStudioPage(): HTMLElement {
     );
   }
 
-  function compileNow(pushToPlayer = true) {
+  function applyCompiledBytesAndMetrics(astText: string, svgText: string, statsLabel?: string) {
+    if (!compiled) return;
+    compiled = { ...compiled, astText, svgText, ...(statsLabel ? { stats: statsLabel } : {}) };
+    compiledBytes = compileAstTextToBytecode(astText, { svgMarkup: svgText });
+    const kb = (compiledBytes.byteLength / 1024).toFixed(1);
+    const savingsPct = Math.max(99.0, 100 - (compiledBytes.byteLength / (150 * 1024 * 1024)) * 100).toFixed(2);
+    liveMetricsEl.textContent = `${kb} KB .astb · ${savingsPct}% smaller than 150 MB SCORM`;
+    sizeReadoutEl.textContent = `${kb} KB .astb`;
+    editorStatsEl.textContent = compiled.stats;
+    setStatus('');
+    updateEmbedSnippet();
+  }
+
+  function compileNow(pushToPlayer = true, preserveStageOverride = false) {
     try {
+      if (preserveStageOverride && stageAstOverride && compiled) {
+        applyCompiledBytesAndMetrics(stageAstOverride, stageSvgOverride || compiled.svgText);
+        if (pushToPlayer) pushCompiledToIframe();
+        return;
+      }
+      stageAstOverride = null;
+      stageSvgOverride = null;
       compiled = compileAnySkillCartridge(currentSpec);
-      compiledBytes = compileAstTextToBytecode(compiled.astText, {
-        svgMarkup: compiled.svgText,
-      });
-      const kb = (compiledBytes.byteLength / 1024).toFixed(1);
-      const savingsPct = Math.max(99.0, 100 - (compiledBytes.byteLength / (150 * 1024 * 1024)) * 100).toFixed(2);
-      liveMetricsEl.textContent = `${kb} KB .astb · ${savingsPct}% smaller than 150 MB SCORM`;
-      sizeReadoutEl.textContent = `${kb} KB .astb`;
-      editorStatsEl.textContent = compiled.stats;
-      setStatus('');
-      updateEmbedSnippet();
+      applyCompiledBytesAndMetrics(compiled.astText, compiled.svgText);
       if (pushToPlayer) {
         pushCompiledToIframe();
       }
@@ -597,7 +631,7 @@ export function renderStudioPage(): HTMLElement {
   }
 
   function saveCurrentToVault(): { id: string; kb: string } | null {
-    compileNow(false);
+    compileNow(false, true);
     if (!compiled || !compiledBytes) return null;
     const created = createCustomCartridge({
       title: compiled.title,
@@ -1996,11 +2030,48 @@ export function renderStudioPage(): HTMLElement {
         iframeMountedInitial = true;
         pushCompiledToIframe();
       }
+      if (visualStageOpen && iframeEl.contentWindow) {
+        iframeEl.contentWindow.postMessage({ type: 'SET_VISUAL_STAGE_MODE', enabled: true }, '*');
+      }
+    } else if (e.data.type === 'VISUAL_STAGE_MODE_CHANGED') {
+      setVisualStageWorkspace(Boolean(e.data.enabled), false);
+    } else if (e.data.type === 'STUDIO_STAGE_SYNC' && typeof e.data.astText === 'string') {
+      const syncedAst = e.data.astText;
+      stageAstOverride = syncedAst;
+      if (typeof e.data.svgText === 'string' && e.data.svgText.trim()) {
+        stageSvgOverride = e.data.svgText;
+      }
+      if (Array.isArray(e.data.shapes) && specSupportsShapes(currentSpec)) {
+        currentSpec.shapes = e.data.shapes.map((s: any) => ({ ...s }));
+        updateShapesButtonLabel();
+        if (shapesOpen) renderShapesPanel();
+      }
+      const mCount = Array.isArray(e.data.motions) ? e.data.motions.length : 0;
+      const sCount = Array.isArray(e.data.shapes) ? e.data.shapes.length : 0;
+      try {
+        applyCompiledBytesAndMetrics(
+          syncedAst,
+          stageSvgOverride || (compiled ? compiled.svgText : ''),
+          `Visual Stage synced · ${sCount} shape(s), ${mCount} motion(s)`
+        );
+      } catch (err: any) {
+        setStatus(`Visual Stage sync issue: ${err?.message || 'Check AST syntax'}`, true);
+      }
     } else if (e.data.type === 'CARTRIDGE_LOAD_ERROR') {
       setStatus(`Preview issue: ${String(e.data.message || 'Could not mount cartridge')}`, true);
     }
   };
   window.addEventListener('message', handleIframeMessage);
+
+  visualStageBtn.addEventListener('click', () => {
+    setVisualStageWorkspace(!visualStageOpen, true);
+  });
+
+  astDockBtn.addEventListener('click', () => {
+    if (iframeReady && iframeEl.contentWindow) {
+      iframeEl.contentWindow.postMessage({ type: 'OPEN_STUDIO', tab: 'ast' }, '*');
+    }
+  });
 
   iframeEl.addEventListener('load', () => {
     iframeReady = true;
@@ -2136,7 +2207,7 @@ export function renderStudioPage(): HTMLElement {
 
   // Download .astb binary
   root.querySelector<HTMLButtonElement>('#studio-exp-astb')?.addEventListener('click', () => {
-    compileNow(false);
+    compileNow(false, true);
     if (!compiled || !compiledBytes) {
       setExportFeedback('Fix compile issues before exporting .astb.', true);
       return;
@@ -2180,7 +2251,7 @@ export function renderStudioPage(): HTMLElement {
   // Direct A4 PDF Handout (lazy-loaded on click)
   const pdfBtn = root.querySelector<HTMLButtonElement>('#studio-exp-pdf')!;
   pdfBtn.addEventListener('click', () => {
-    compileNow(false);
+    compileNow(false, true);
     if (!compiled || !compiledBytes) {
       setExportFeedback('Compile cartridge before generating PDF.', true);
       return;

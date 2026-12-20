@@ -865,8 +865,11 @@
       this.engine.setKeyBindingState(e.code, e.key, true);
     }
 
-    // Yield to open Developer Studio / Inspector overlays so Escape and editor actions aren't captured by background VMs
+    // Yield to open Developer Studio / Inspector / Visual Stage overlays so Escape and editor actions aren't captured by background VMs
     if (typeof document !== 'undefined') {
+      if (document.body && document.body.classList && document.body.classList.contains('visual-stage-active')) {
+        return;
+      }
       const studioEl = document.getElementById('dev-studio-drawer');
       if (studioEl && !studioEl.classList.contains('hidden')) {
         return;
@@ -2000,13 +2003,20 @@
       this.engine.preemptAiDemonstration('USER_CANVAS_TOUCH');
     }
 
+    if (typeof document !== 'undefined' && document.body && document.body.classList && document.body.classList.contains('visual-stage-active')) {
+      return;
+    }
+
     if (
       e.target &&
       typeof e.target.closest === 'function' &&
       (e.target.closest('#stage-glass-hud-ui') ||
         e.target.closest('.interactive-card') ||
         e.target.closest('.dev-studio-drawer') ||
-        e.target.closest('.dev-inspector-drawer'))
+        e.target.closest('.dev-inspector-drawer') ||
+        e.target.closest('#vst-toolbar') ||
+        e.target.closest('#vst-rail') ||
+        e.target.closest('#vst-inspector'))
     ) {
       return;
     }

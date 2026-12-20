@@ -51,6 +51,7 @@ export async function runModularArchitectureInvariants(): Promise<number> {
       'obs-controller.js',
       'player-ui-studio-matcher.js',
       'player-ui-studio-remix.js',
+      'player-ui-studio-stage.js',
       'player-ui-studio.js',
       'player-ui-voice.js',
       'player-ui-broadcast.js',

@@ -107,7 +107,7 @@
         const session = await lm.create({
           initialPrompts: [{
             role: 'system',
-            content: `You are Gemini Nano remixing an AST + SVG school simulation. Valid SVG IDs: ${ctx.svgIds.map((s) => '#' + s.id).join(', ')}. Reply with JSON {"explanation":"...","mode":"patch_ast","nextAst":"(:scene ...)"}`,
+            content: `You are Gemini Nano authoring a Lumina AST + SVG simulation. Prefer concise declarative (:shapes (:use-shape "<kind>" :id "..." :x ... :y ...)) (kinds: planet,atom,beaker,flask,dial,arrow,star,hexagon,polygon,card,panel,pill,button,speech-bubble,shield,grid-frame,playing-card,coin,banknote) and (:motions (:use-motion "<kind>" :id "..." :target "#id" ...)) (kinds: oscillate,orbit,patrol,tween,bounce-bounds,projectile,spring-follow,follow,homing,grid-step; easings: linear,inOutSine,outQuad,outBack,outBounce,outElastic). Valid SVG IDs: ${ctx.svgIds.map((s) => '#' + s.id).join(', ')}. Reply with JSON {"explanation":"...","mode":"patch_ast","nextAst":"(:scene ...)"}`,
           }],
         });
         const raw = await session.prompt(`Request: ${ctx.prompt}\nAST:\n${(ctx.currentAst || '').slice(0, 3200)}`);
@@ -130,7 +130,86 @@
     return this.runStandaloneDeterministicRemix(ctx);
   }
 
+  function runPrimitiveAwareDeterministicRemix(ctx) {
+    const st = global.ASTPlayerUIStudioStage || (typeof window !== 'undefined' && window.ASTPlayerUIStudioStage);
+    if (!st) return null;
+    const lower = String((ctx && ctx.prompt) || '').trim().toLowerCase();
+    const base = (ctx && ctx.currentAst) || '';
+    const { shapes, motions } = st.extractSceneShapesAndMotions(null, base);
+    const ease = st.EASING_NAMES.find((e) => lower.includes(e.toLowerCase())) || null;
+
+    if (/\bsolar\b|\bsun\b.*\bplanet\b|\borbit\s+kit\b/.test(lower)) {
+      const kit = st.SHAPE_KITS[0];
+      const ns = shapes.concat(kit.shapes.filter((x) => !shapes.some((s) => s.id === x.id)));
+      const nm = motions.concat(kit.motions.filter((x) => !motions.some((m) => m.id === x.id)));
+      return {
+        requestId: ctx.requestId,
+        mode: 'patch_ast',
+        engineUsed: 'deterministic-remix',
+        nextAst: st.patchAstSection(
+          st.patchAstSection(base, 'shapes', ns.map(st.serializeShapeExpr)),
+          'motions',
+          nm.map(st.serializeMotionExpr)
+        ),
+        explanation: 'Stamped Sun and orbiting Earth using :use-shape and :use-motion.',
+      };
+    }
+
+    const sm = /\b(add|create|stamp|place|draw|insert|make|new)\b/.test(lower)
+      ? st.SHAPE_CATALOG.find((s) => new RegExp(`\\b${s.kind.replace('-', '[-\\s]')}\\b|\\b${s.label.toLowerCase()}\\b`).test(lower))
+      : null;
+    let added = null;
+    if (sm) {
+      added = Object.assign({}, sm.defaults, {
+        kind: sm.kind,
+        id: `${sm.kind}-${shapes.length + 1}`,
+        x: 400 + ((shapes.length % 4) - 1.5) * 40,
+        y: 240,
+      });
+      shapes.push(added);
+    }
+
+    const mr = [
+      ['orbit', /\borbit|revolve|circle\s+around\b/],
+      ['oscillate', /\boscillat|float|bob|hover|wave|sway\b/],
+      ['bounce-bounds', /\bbounce|ricochet|dvd|bounds\b/],
+      ['projectile', /\bprojectile|launch|arc|gravity|parabola|toss\b/],
+      ['patrol', /\bpatrol|back\s+and\s+forth|pace|ping[\s-]?pong\b/],
+      ['tween', /\btween|slide\s+to|glide\s+to|ease\s+to\b/],
+      ['spring-follow', /\bspring\b/],
+      ['homing', /\bhoming|chase|pursue\b/],
+      ['follow', /\bfollow|track\b/],
+      ['grid-step', /\bgrid[\s-]?step\b/],
+    ].find(([, re]) => re.test(lower));
+    const mk = mr ? mr[0] : null;
+    const tid = (added && added.id) || (ctx && ctx.selectedSvgId) || (shapes[shapes.length - 1] && shapes[shapes.length - 1].id) || (ctx && ctx.svgIds && ctx.svgIds[0] && ctx.svgIds[0].id) || null;
+    if (!added && !(mk && tid)) return null;
+
+    let nextAst = added ? st.patchAstSection(base, 'shapes', shapes.map(st.serializeShapeExpr)) : base;
+    if (mk && tid) {
+      const sel = String(tid).startsWith('#') ? tid : `#${tid}`;
+      const ref = shapes.find((s) => s.id === String(tid).replace(/^#/, ''));
+      const ms = st.buildSmartMotionDefault(mk, sel, ref ? { x: ref.x, y: ref.y, width: ref.w || 0, height: ref.h || 0 } : null);
+      if (ease) ms.ease = ease;
+      if (mk === 'oscillate' && /\bhorizontal|left|right|x-axis\b/.test(lower)) { ms.ampX = 36; ms.ampY = 0; }
+      nextAst = st.patchAstSection(nextAst, 'motions', motions.filter((m) => m.target !== sel).concat([ms]).map(st.serializeMotionExpr));
+    }
+    return {
+      requestId: ctx.requestId,
+      mode: 'patch_ast',
+      nextAst,
+      engineUsed: 'deterministic-remix',
+      explanation: added && mk
+        ? `Added ${added.kind} #${added.id} with :use-motion "${mk}".`
+        : added
+        ? `Stamped :use-shape "${added.kind}" as #${added.id}.`
+        : `Attached :use-motion "${mk}"${ease ? ` (${ease})` : ''} to #${String(tid).replace(/^#/, '')}.`,
+    };
+  }
+
   function runStandaloneDeterministicRemix(ctx) {
+    const primRes = runPrimitiveAwareDeterministicRemix(ctx);
+    if (primRes) return primRes;
     const targetId = ctx.selectedSvgId || (ctx.svgIds[0] && ctx.svgIds[0].id) || null;
     const baseAst = ctx.currentAst || `(:scene :id "${ctx.sceneId}" :title "${ctx.sceneTitle}" :stage "${ctx.stage}" :duration 10.0 (:bindings ()))`;
     if (/mismatch|fix|broken|missing/i.test(ctx.prompt) && ctx.missingTargets.length > 0) {
@@ -267,6 +346,11 @@
     }
 
     this.refreshAstSvgMatcher();
+    if (typeof this.refreshVisualStageFromScene === 'function') this.refreshVisualStageFromScene();
+    if (this.engine && typeof this.engine.notifyParent === 'function') {
+      const syncedAst = proposal.nextAst || currentAst;
+      this.engine.notifyParent({ type: 'STUDIO_STAGE_SYNC', astText: syncedAst, svgText: nextSvg });
+    }
     if (el.studioNanoPreview) el.studioNanoPreview.classList.add('hidden');
     this._pendingNanoProposal = null;
     this.playChime(880, 'sine');
@@ -298,6 +382,7 @@
       el.btnStudioNanoUndo.classList.add('hidden');
     }
     this.refreshAstSvgMatcher();
+    if (typeof this.refreshVisualStageFromScene === 'function') this.refreshVisualStageFromScene();
     this.playChime(523.25, 'triangle');
     this.showToast('↩ Reverted last Nano remix edit');
   }
@@ -584,6 +669,7 @@
   const ASTPlayerUIStudioRemix = {
     requestNanoRemix,
     runStandaloneNanoRemix,
+    runPrimitiveAwareDeterministicRemix,
     runStandaloneDeterministicRemix,
     handleNanoRemixResult,
     applyPendingNanoProposal,

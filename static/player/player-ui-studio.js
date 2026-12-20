@@ -225,6 +225,22 @@
       });
     });
 
+    // Inject Visual Stage trigger button into Studio Drawer bar (0 bytes in boot HTML)
+    if (el.devStudioDrawer && !document.getElementById('btn-studio-visual-stage')) {
+      const studioBar = el.devStudioDrawer.querySelector('.dev-studio-bar');
+      const runBtn = el.btnStudioRun;
+      if (studioBar && runBtn && runBtn.parentElement) {
+        const vstBtn = document.createElement('button');
+        vstBtn.type = 'button';
+        vstBtn.id = 'btn-studio-visual-stage';
+        vstBtn.className = 'dev-btn';
+        vstBtn.title = 'Toggle Direct Drag-and-Drop Visual Stage & Motion Gizmos';
+        vstBtn.textContent = 'Visual Stage';
+        vstBtn.addEventListener('click', () => this.toggleVisualStageMode());
+        runBtn.parentElement.insertBefore(vstBtn, runBtn);
+      }
+    }
+
     if (el.btnStudioRun) {
       el.btnStudioRun.addEventListener('click', () => {
         if (this.activeStudioTab === 'compiler') {
@@ -292,6 +308,7 @@
           this._studioInitialSvg = curSvgVal;
           this._studioInitialAst = curAstVal;
           this.refreshAstSvgMatcher();
+          this.refreshVisualStageFromScene();
           if (svgOk && astOk) {
             this.playChime(784, 'triangle');
             this.showToast('⚡ Live Stage Hot-Reloaded!');
@@ -536,6 +553,7 @@
             this._studioInitialAst = el.devEditorAst.value;
           }
           this.refreshAstSvgMatcher();
+          this.refreshVisualStageFromScene();
           this.showToast('↺ Preset Reset');
         }, 180);
       });
@@ -942,7 +960,7 @@
     }
   }
 
-  // Peer module resolvers (player-ui-studio-matcher.js & player-ui-studio-remix.js)
+  // Peer module resolvers (player-ui-studio-matcher.js, player-ui-studio-remix.js & player-ui-studio-stage.js)
   function _getStudioMatcher() {
     return global.ASTPlayerUIStudioMatcher || (typeof window !== 'undefined' && window.ASTPlayerUIStudioMatcher) || null;
   }
@@ -950,6 +968,14 @@
   function _getStudioRemix() {
     return global.ASTPlayerUIStudioRemix || (typeof window !== 'undefined' && window.ASTPlayerUIStudioRemix) || null;
   }
+
+  function _getStudioStage() {
+    return global.ASTPlayerUIStudioStage || (typeof window !== 'undefined' && window.ASTPlayerUIStudioStage) || null;
+  }
+
+  function setVisualStageMode() { const m = _getStudioStage(); return m && m.setVisualStageMode ? m.setVisualStageMode.apply(this, arguments) : undefined; }
+  function toggleVisualStageMode() { const m = _getStudioStage(); return m && m.toggleVisualStageMode ? m.toggleVisualStageMode.apply(this, arguments) : undefined; }
+  function refreshVisualStageFromScene() { const m = _getStudioStage(); return m && m.refreshVisualStageFromScene ? m.refreshVisualStageFromScene.apply(this, arguments) : undefined; }
 
   // --- Delegators to ASTPlayerUIStudioMatcher (player-ui-studio-matcher.js) ---
   function slugifyCartridgeId() { const m = _getStudioMatcher(); return m && m.slugifyCartridgeId ? m.slugifyCartridgeId.apply(this, arguments) : 'custom-remix'; }
@@ -1024,6 +1050,9 @@
     renderQuizBuilderExistingList,
     downloadStandaloneSvgApplet,
     renderStarterTemplates,
+    setVisualStageMode,
+    toggleVisualStageMode,
+    refreshVisualStageFromScene,
   };
 
   global.ASTPlayerUIStudio = ASTPlayerUIStudio;

@@ -26,6 +26,7 @@
     "./script-vm": "./ast-script-vm.js",
     "./primitives": "./ast-primitives.js",
     "./math-primitives": "./ast-math-primitives.js",
+    "./studio-stage": "./player-ui-studio-stage.js",
     "./player.css": "./player.css"
   },
   "files": [
@@ -95,6 +96,7 @@
     "ast-registry-fallbacks.js",
     "player-ui-studio-matcher.js",
     "player-ui-studio-remix.js",
+    "player-ui-studio-stage.js",
     "player-ui-studio.js",
     "player-ui-checkpoints.js",
     "player-ui-voice.js",

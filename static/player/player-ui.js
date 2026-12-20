@@ -909,6 +909,41 @@
       }
     }
 
+    setVisualStageMode(enabled) {
+      const _s = _getPlayerUIStudio();
+      if (_s && typeof _s.setVisualStageMode === 'function') {
+        _s.setVisualStageMode.call(this, Boolean(enabled));
+        return;
+      }
+      const _ll = _getLazyLoader();
+      if (_ll && typeof _ll.ensureStudio === 'function') {
+        _ll.ensureStudio(this).then((m) => {
+          if (m && typeof m.setVisualStageMode === 'function') m.setVisualStageMode.call(this, Boolean(enabled));
+        }).catch(() => {});
+      }
+    }
+
+    toggleVisualStageMode() {
+      const _s = _getPlayerUIStudio();
+      if (_s && typeof _s.toggleVisualStageMode === 'function') {
+        _s.toggleVisualStageMode.call(this);
+        return;
+      }
+      const _ll = _getLazyLoader();
+      if (_ll && typeof _ll.ensureStudio === 'function') {
+        _ll.ensureStudio(this).then((m) => {
+          if (m && typeof m.toggleVisualStageMode === 'function') m.toggleVisualStageMode.call(this);
+        }).catch(() => {});
+      }
+    }
+
+    refreshVisualStageFromScene() {
+      const _s = _getPlayerUIStudio();
+      if (_s && typeof _s.refreshVisualStageFromScene === 'function') {
+        _s.refreshVisualStageFromScene.call(this);
+      }
+    }
+
     slugifyCartridgeId(raw) {
       const _s = _getPlayerUIStudio();
       return _s && typeof _s.slugifyCartridgeId === 'function' ? _s.slugifyCartridgeId.call(this, raw) : 'custom-remix';
