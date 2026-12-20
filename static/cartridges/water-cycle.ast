@@ -66,18 +66,21 @@
       :answer 0
       :explanation "Infiltration and percolation move rainwater down into subterranean aquifers, storing fresh groundwater that slowly feeds springs, rivers, and oceans.")
   ))
+  (:motions (
+    ;; Zero-GC SoA declarative oscillation for volumetric cloud drift & ocean shimmer
+    (:use-motion "oscillate" :id "wc-cloud-drift" :target "#wc-cloud-group" :cx 0 :cy 0 :amp-x 14 :amp-y 3.5 :freq 0.0833 :ease "inOutSine")
+    (:use-motion "oscillate" :id "wc-ocean-drift" :target "#wc-ocean-sheen" :cx 0 :cy 0 :amp-x 8 :amp-y 0 :freq 0.1667 :ease "inOutSine")
+  ))
   (:bindings (
     ;; Living solar corona, rays & thermal glow driven by oceanTemp
     (:target "#wc-sun-rays" :attr "transform" :expr "(str 'rotate(' (fixed (* t 90) 1) ') scale(' (fixed (+ 0.88 (* (- oceanTemp 10) 0.008) (* (sin (* t 12.566)) 0.03)) 3) ')')")
     (:target "#wc-sun-halo-ring" :attr "opacity" :expr "(fixed (+ 0.45 (* (/ (- oceanTemp 10) 30) 0.5)) 2)")
 
-    ;; Volumetric cloud drift & storm darkening driven by cloudCover
-    (:target "#wc-cloud-group" :attr "transform" :expr "(str 'translate(' (fixed (* (sin (* t 6.283)) 14) 1) ',' (fixed (* (cos (* t 6.283)) 3.5) 1) ')')")
+    ;; Storm cloud darkening driven by cloudCover
     (:target "#wc-cloud-storm-tint" :attr "opacity" :expr "(fixed (+ 0.06 (* (/ cloudCover 100) 0.62)) 2)")
 
-    ;; Alpine river current, ocean shimmer & subterranean aquifer percolation
+    ;; Alpine river current & subterranean aquifer percolation
     (:target "#wc-river-foam" :attr "stroke-dashoffset" :expr "(fixed (* (- 0 t) 220) 1)")
-    (:target "#wc-ocean-sheen" :attr "transform" :expr "(str 'translate(' (fixed (* (sin (* t 12.566)) 8) 1) ',0)')")
     (:target "#wc-aquifer-flow" :attr "stroke-dashoffset" :expr "(fixed (* (- 0 t) 140) 1)")
 
     ;; Live telemetry readout synced to sliders

@@ -268,6 +268,9 @@ export function renderStudioPage(): HTMLElement {
             <button type="button" id="studio-btn-visual-stage" class="studio-btn studio-btn-primary" aria-pressed="false" title="Drag-and-drop shape & motion primitives directly on the live SVG stage">
               Visual Stage
             </button>
+            <button type="button" id="studio-btn-motion-sandbox" class="studio-btn studio-btn-ghost" title="Load a ready-made :use-shape + :use-motion sandbox directly in Visual Stage">
+              Motion Sandbox
+            </button>
             <button type="button" id="studio-btn-ast-dock" class="studio-btn studio-btn-ghost" hidden title="Open Hybrid AST Editor & Nano Co-Pilot inside stage">
               AST &amp; Nano
             </button>
@@ -352,6 +355,7 @@ export function renderStudioPage(): HTMLElement {
   const embedCodeEl = root.querySelector<HTMLPreElement>('#studio-embed-code')!;
   const workspaceEl = root.querySelector<HTMLDivElement>('.studio-workspace')!;
   const visualStageBtn = root.querySelector<HTMLButtonElement>('#studio-btn-visual-stage')!;
+  const motionSandboxBtn = root.querySelector<HTMLButtonElement>('#studio-btn-motion-sandbox')!;
   const astDockBtn = root.querySelector<HTMLButtonElement>('#studio-btn-ast-dock')!;
 
   function setVisualStageWorkspace(enabled: boolean, notifyIframe = true) {
@@ -2065,6 +2069,30 @@ export function renderStudioPage(): HTMLElement {
 
   visualStageBtn.addEventListener('click', () => {
     setVisualStageWorkspace(!visualStageOpen, true);
+  });
+
+  motionSandboxBtn.addEventListener('click', () => {
+    const sandboxSvg = `<svg viewBox="0 0 800 480" xmlns="http://www.w3.org/2000/svg">\n  <rect width="800" height="480" fill="#0b1120" />\n  <rect x="44" y="54" width="712" height="372" rx="14" fill="#0f172a" stroke="#1e293b" stroke-width="1.5" />\n  <text x="64" y="84" fill="#38bdf8" font-size="13" font-weight="800" font-family="system-ui, sans-serif">LUMINA VISUAL MOTION SANDBOX</text>\n  <text x="64" y="102" fill="#94a3b8" font-size="11" font-family="system-ui, sans-serif">Drag shapes or motion gizmos directly on stage — edits compile live to .astb</text>\n  <circle cx="240" cy="255" r="88" fill="none" stroke="#1e293b" stroke-dasharray="4 4" />\n  <line x1="430" y1="180" x2="690" y2="180" stroke="#1e293b" stroke-dasharray="4 4" />\n  <rect x="430" y="250" width="260" height="140" rx="8" fill="none" stroke="#1e293b" stroke-dasharray="4 4" />\n</svg>`;
+    const sandboxAst = `(:scene :id "visual-motion-sandbox" :type "Sim" :title "Visual Motion Sandbox" :stage "LUMINA VISUAL STUDIO" :duration 10.0\n  (:keyframes (\n    (:t 0.00 :title "Stage Primitives" :rule "Drag any shape or gizmo handle on stage to edit live AST")\n    (:t 0.50 :title "Zero-GC Motions" :rule "Orbit, patrol, oscillate, and bounce-bounds run in Float32Array SoA memory")\n  ))\n  (:shapes (\n    (:use-shape "star" :id "sandbox-star" :x 240 :y 255 :r 30 :points 6 :fill "#f59e0b" :stroke "#fde047")\n    (:use-shape "planet" :id "sandbox-planet" :x 328 :y 255 :r 18 :fill "#0ea5e9" :stroke "#7dd3fc")\n    (:use-shape "arrow" :id "sandbox-patrol" :x 430 :y 180 :w 56 :h 22 :fill "#10b981" :stroke "#6ee7b7")\n    (:use-shape "hexagon" :id "sandbox-bouncer" :x 520 :y 310 :r 20 :fill "#8b5cf6" :stroke "#c4b5fd")\n    (:use-shape "pill" :id "sandbox-badge" :x 515 :y 90 :w 176 :h 28 :fill "#1e293b" :stroke "#38bdf8" :label "ZERO-GC MOTION")\n  ))\n  (:motions (\n    (:use-motion "orbit" :id "m-orbit" :target "#sandbox-planet" :cx 240 :cy 255 :rx 88 :ry 88 :speed 72)\n    (:use-motion "patrol" :id "m-patrol" :target "#sandbox-patrol" :x1 430 :y1 180 :x2 670 :y2 180 :speed 140 :ping-pong true :ease "inOutSine")\n    (:use-motion "bounce-bounds" :id "m-bounce" :target "#sandbox-bouncer" :x 520 :y 310 :vx 135 :vy 95 :min-x 452 :max-x 668 :min-y 272 :max-y 368 :radius 20 :restitution 1)\n    (:use-motion "oscillate" :id "m-badge" :target "#sandbox-badge" :cx 515 :cy 90 :amp-x 0 :amp-y 5 :freq 0.6 :ease "inOutSine")\n  ))\n)`;
+    stageAstOverride = sandboxAst;
+    stageSvgOverride = sandboxSvg;
+    if (compiled) {
+      compiled = {
+        ...compiled,
+        id: 'visual-motion-sandbox',
+        title: 'Visual Motion Sandbox',
+        stage: 'LUMINA VISUAL STUDIO',
+      };
+    }
+    applyCompiledBytesAndMetrics(sandboxAst, sandboxSvg, 'Visual Motion Sandbox · 5 shapes, 4 motions');
+    pushCompiledToIframe();
+    setVisualStageWorkspace(true, false);
+    window.setTimeout(() => {
+      if (iframeReady && iframeEl.contentWindow) {
+        iframeEl.contentWindow.postMessage({ type: 'SET_VISUAL_STAGE_MODE', enabled: true }, '*');
+      }
+    }, 120);
+    setExportFeedback('Loaded Visual Motion Sandbox (5 :use-shape primitives + 4 zero-GC :use-motion behaviours).');
   });
 
   astDockBtn.addEventListener('click', () => {
