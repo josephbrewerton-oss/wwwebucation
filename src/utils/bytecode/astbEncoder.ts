@@ -761,6 +761,9 @@ function _compileSceneWithStringOrder(
   if (Array.isArray(scene.shapes) && scene.shapes.length > 0) {
     appendExt('shapes', scene.shapes);
   }
+  if (Array.isArray(scene.motions) && scene.motions.length > 0) {
+    appendExt('motions', scene.motions);
+  }
 
   // 8e. Emit T9000 Grouper Precompiled Expression Table (OP_EXPR_TABLE = 0xA2)
   if (t9k.count > 0) {

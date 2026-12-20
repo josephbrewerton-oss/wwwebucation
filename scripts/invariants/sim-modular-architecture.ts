@@ -32,6 +32,7 @@ export async function runModularArchitectureInvariants(): Promise<number> {
       'ast-registry-fallbacks.js',
       'ast-parser.js',
       'ast-primitives.js',
+      'ast-math-primitives.js',
       'ast-physics.js',
       'ast-chips.js',
       'ast-arcade-runtime.js',
@@ -136,6 +137,7 @@ export async function runModularArchitectureInvariants(): Promise<number> {
       typeof ll.ensureRegistryFallbacks === 'function' &&
       typeof ll.ensureParser === 'function' &&
       typeof ll.ensurePrimitives === 'function' &&
+      typeof ll.ensureMathPrimitives === 'function' &&
       typeof ll.ensurePhysics === 'function' &&
       typeof ll.ensureArcade === 'function' &&
       typeof ll.ensureScriptVm === 'function' &&

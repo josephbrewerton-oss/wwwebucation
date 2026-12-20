@@ -1107,10 +1107,11 @@
           (Array.isArray(scene.chips) && scene.chips.length > 0)
         )
       );
+      const hasMathMotions = Boolean(!swfVm && scene && Array.isArray(scene.motions) && scene.motions.length > 0);
       this._isSlideScene = Boolean(scene && (scene.type === 'Slide' || scene.cartridgeType === 'Slide'));
       this._isFilmScene = Boolean(scene && (scene.type === 'Film' || scene.cartridgeType === 'Film' || scene.video || scene.hasVideo));
       this._isDynamicScene = !this._isSlideScene && !this._isFilmScene && Boolean(
-        this.isContinuousSim || this.isDynamicSim || swfVm || hasArcadePrimitives || (scene && (
+        this.isContinuousSim || this.isDynamicSim || swfVm || hasArcadePrimitives || hasMathMotions || (scene && (
           scene.continuous || scene.isContinuous || scene.type === 'Sim' || scene.cartridgeType === 'Sim' ||
           (scene.vars && (Array.isArray(scene.vars) ? scene.vars.length > 0 : Object.keys(scene.vars).length > 0)) ||
           typeof scene.mount === 'function'
@@ -1217,6 +1218,35 @@
         }
       } else if (this.scriptVm && typeof this.scriptVm.mount === 'function') {
         this.scriptVm.mount(null);
+      }
+
+      if (hasMathMotions) {
+        const stageSvgForMotion = this.getStageSvg();
+        const mountMathMotionNow = (MathMod, isAsync = false) => {
+          if (this._mountGeneration !== mountGen) return;
+          if (!MathMod || !MathMod.MotionRuntime) return;
+          if (!this.mathMotion) {
+            this.mathMotion = new MathMod.MotionRuntime(this);
+          }
+          this.mathMotion.mount(scene, stageSvgForMotion || this.getStageSvg());
+          if (isAsync) {
+            if (typeof this.updateComputedVars === 'function') this.updateComputedVars(this.progress || 0);
+            if (typeof this.applyBindings === 'function') this.applyBindings(this.progress || 0);
+          }
+        };
+        const _MathMod = global.ASTMathPrimitives || (typeof window !== 'undefined' ? window.ASTMathPrimitives : null);
+        if (_MathMod) {
+          mountMathMotionNow(_MathMod, false);
+        } else {
+          const _llMath = global.ASTLazyLoader || (typeof window !== 'undefined' ? window.ASTLazyLoader : null);
+          if (_llMath && typeof _llMath.ensureMathPrimitives === 'function') {
+            _llMath.ensureMathPrimitives(this).then((LoadedMath) => {
+              mountMathMotionNow(LoadedMath, true);
+            }).catch(() => {});
+          }
+        }
+      } else if (this.mathMotion && typeof this.mathMotion.mount === 'function') {
+        this.mathMotion.mount(null, null);
       }
 
       if (!swfVm) {

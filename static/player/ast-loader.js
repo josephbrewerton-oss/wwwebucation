@@ -899,7 +899,8 @@
           circuitLabs: (parsedAst && parsedAst.circuitLabs) || registryScene.circuitLabs || [],
           brickBuilders: (parsedAst && parsedAst.brickBuilders) || registryScene.brickBuilders || [],
           scripts: (parsedAst && parsedAst.scripts) || registryScene.scripts || [],
-          shapes: (parsedAst && parsedAst.shapes) || registryScene.shapes || []
+          shapes: (parsedAst && parsedAst.shapes) || registryScene.shapes || [],
+          motions: (parsedAst && parsedAst.motions) || registryScene.motions || []
         };
 
         this.sceneCache[presetId] = scene;
@@ -1019,6 +1020,11 @@
         );
         if (needsPrimitives && !global.ASTShapePrimitives && !(typeof window !== 'undefined' && window.ASTShapePrimitives) && typeof _llSubs.ensurePrimitives === 'function') {
           subTasks.push(_llSubs.ensurePrimitives().catch(() => null));
+        }
+
+        const needsMathPrimitives = Boolean(Array.isArray(scene.motions) && scene.motions.length > 0);
+        if (needsMathPrimitives && !global.ASTMathPrimitives && !(typeof window !== 'undefined' && window.ASTMathPrimitives) && typeof _llSubs.ensureMathPrimitives === 'function') {
+          subTasks.push(_llSubs.ensureMathPrimitives(this).catch(() => null));
         }
 
         if (subTasks.length > 0) {
@@ -1296,6 +1302,7 @@
       brickBuilders: sceneData.brickBuilders || (parsedAst && parsedAst.brickBuilders) || [],
       scripts: sceneData.scripts || (parsedAst && parsedAst.scripts) || [],
       shapes: sceneData.shapes || (parsedAst && parsedAst.shapes) || [],
+      motions: sceneData.motions || (parsedAst && parsedAst.motions) || [],
       svgText: svgText,
       astSource: astText || '',
       astbBase64: sceneData.astbBase64 || '',

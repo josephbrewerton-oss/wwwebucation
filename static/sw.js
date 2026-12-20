@@ -85,6 +85,7 @@ const PRECACHE_ASSETS = [
   './player/ast-state-scorm.js',
   './player/ast-lab-telemetry.js',
   './player/ast-primitives.js',
+  './player/ast-math-primitives.js',
   './player/ast-scene-mount.js',
   './player/ast-binding-runtime.js',
   './player/ast-engine.js',

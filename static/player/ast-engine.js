@@ -2222,6 +2222,13 @@
         this.arcade.step(deltaSec * (this.speed || 1.0));
       }
 
+      if (this.isPlaying && this.mathMotion && typeof this.mathMotion.hasActive === 'function' && this.mathMotion.hasActive()) {
+        if (this.mathMotion.step(deltaSec * (this.speed || 1.0))) {
+          if (typeof this.updateComputedVars === 'function') this.updateComputedVars(this.progress || 0);
+          if (typeof this.applyBindings === 'function') this.applyBindings(this.progress || 0, 0, false);
+        }
+      }
+
       if (this.isPlaying && this.scriptVm && typeof this.scriptVm.hasTick === 'function' && this.scriptVm.hasTick()) {
         if (this.scriptVm.step(deltaSec * (this.speed || 1.0))) {
           if (typeof this.updateComputedVars === 'function') this.updateComputedVars(this.progress || 0);
@@ -2544,6 +2551,8 @@
   stepGrid(gridId) { return this.arcade && typeof this.arcade.stepGrid === 'function' ? this.arcade.stepGrid(gridId) : false; }
   clearGrid(gridId) { return this.arcade && typeof this.arcade.clearGrid === 'function' ? this.arcade.clearGrid(gridId) : false; }
   controlClipTimeline(clipId, cmd, frame) { return this.arcade && typeof this.arcade.controlClip === 'function' ? this.arcade.controlClip(clipId, cmd, frame) : false; }
+  resetMotions(motionId) { return this.mathMotion && typeof this.mathMotion.reset === 'function' ? this.mathMotion.reset(motionId) : false; }
+  setMotionActive(motionId, active) { return this.mathMotion && typeof this.mathMotion.setActive === 'function' ? this.mathMotion.setActive(motionId, active) : false; }
 }
 
   // setupPostMessageBridge extracted to static/player/ast-bridge.js

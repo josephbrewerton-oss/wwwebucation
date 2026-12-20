@@ -1609,6 +1609,88 @@
         return lo + Math.floor(Math.random() * (hi - lo + 1));
       }), true);
 
+      const getMathKit = () => (global.ASTMathPrimitives && global.ASTMathPrimitives.fn) || null;
+      env.define('ease', makeNative((args) => {
+        const kit = getMathKit();
+        const t = Math.max(0, Math.min(1, Number(args[1]) || 0));
+        return kit ? kit.ease(String(args[0] || 'linear'), t, args[2]) : t;
+      }), true);
+      env.define('pingPong', makeNative((args) => {
+        const kit = getMathKit();
+        if (kit) return kit.pingPong(args[0], args[1] !== undefined ? args[1] : 1);
+        const L = Number(args[1] !== undefined ? args[1] : 1) || 1;
+        let m = (Number(args[0]) || 0) % (L * 2);
+        if (m < 0) m += L * 2;
+        return L - Math.abs(m - L);
+      }), true);
+      env.define('wrap', makeNative((args) => {
+        const kit = getMathKit();
+        if (kit) return kit.wrap(args[0], args[1], args[2]);
+        const lo = Number(args[1]) || 0;
+        const span = (Number(args[2]) || 1) - lo;
+        if (!span) return lo;
+        let r = ((Number(args[0]) || 0) - lo) % span;
+        return lo + (r < 0 ? r + span : r);
+      }), true);
+      env.define('damp', makeNative((args) => {
+        const kit = getMathKit();
+        if (kit) return kit.damp(args[0], args[1], args[2], args[3]);
+        const c = Number(args[0]) || 0;
+        const tgt = Number(args[1]) || 0;
+        const f = 1 - Math.exp(-Math.max(0, Number(args[2]) || 0) * Math.max(0, Number(args[3]) || 0));
+        return c + (tgt - c) * f;
+      }), true);
+      env.define('moveTowards', makeNative((args) => {
+        const kit = getMathKit();
+        if (kit) return kit.moveTowards(args[0], args[1], args[2]);
+        const c = Number(args[0]) || 0;
+        const tgt = Number(args[1]) || 0;
+        const md = Math.max(0, Number(args[2]) || 0);
+        const d = tgt - c;
+        return Math.abs(d) <= md ? tgt : c + (d > 0 ? md : -md);
+      }), true);
+      env.define('angleLerp', makeNative((args) => {
+        const kit = getMathKit();
+        if (kit) return kit.angleLerp(args[0], args[1], args[2]);
+        let diff = (((Number(args[1]) || 0) - (Number(args[0]) || 0) + 180) % 360);
+        if (diff < 0) diff += 360;
+        return (Number(args[0]) || 0) + (diff - 180) * Math.max(0, Math.min(1, Number(args[2]) || 0));
+      }), true);
+      env.define('hitCircle', makeNative((args) => {
+        const kit = getMathKit();
+        if (kit) return kit.hitCircle(args[0], args[1], args[2], args[3], args[4], args[5]);
+        const dx = (Number(args[3]) || 0) - (Number(args[0]) || 0);
+        const dy = (Number(args[4]) || 0) - (Number(args[1]) || 0);
+        const rr = Math.max(0, Number(args[2]) || 0) + Math.max(0, Number(args[5]) || 0);
+        return dx * dx + dy * dy <= rr * rr ? 1 : 0;
+      }), true);
+      env.define('hitRect', makeNative((args) => {
+        const kit = getMathKit();
+        if (kit) return kit.hitRect(args[0], args[1], args[2], args[3], args[4], args[5], args[6], args[7]);
+        const ax = Number(args[0]) || 0, ay = Number(args[1]) || 0, aw = Number(args[2]) || 0, ah = Number(args[3]) || 0;
+        const bx = Number(args[4]) || 0, by = Number(args[5]) || 0, bw = Number(args[6]) || 0, bh = Number(args[7]) || 0;
+        return (ax < bx + bw && ax + aw > bx && ay < by + bh && ay + ah > by) ? 1 : 0;
+      }), true);
+      env.define('inRect', makeNative((args) => {
+        const kit = getMathKit();
+        if (kit) return kit.inRect(args[0], args[1], args[2], args[3], args[4], args[5]);
+        const px = Number(args[0]) || 0, py = Number(args[1]) || 0;
+        const rx = Number(args[2]) || 0, ry = Number(args[3]) || 0;
+        return (px >= rx && px <= rx + (Number(args[4]) || 0) && py >= ry && py <= ry + (Number(args[5]) || 0)) ? 1 : 0;
+      }), true);
+      env.define('resetMotions', makeNative((args) => {
+        if (!engine || !engine.mathMotion || typeof engine.mathMotion.reset !== 'function') return false;
+        const ok = engine.mathMotion.reset(args[0]);
+        self._dirty = true;
+        return ok;
+      }), true);
+      env.define('setMotionActive', makeNative((args) => {
+        if (!engine || !engine.mathMotion || typeof engine.mathMotion.setActive !== 'function') return false;
+        const ok = engine.mathMotion.setActive(String(args[0] || ''), Boolean(args[1]));
+        self._dirty = true;
+        return ok;
+      }), true);
+
       // Allowlisted Cartridge Capability API
       env.define('getVar', makeNative((args) => {
         const key = assertSafeKey(args[0]);

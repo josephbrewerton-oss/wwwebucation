@@ -3087,6 +3087,71 @@
       shapes.push(entry);
     });
 
+    // Declarative Zero-GC Motion Primitives (:motions ((:use-motion "orbit" :id "m1" ...))) or top-level (:use-motion ...)
+    const motions = [];
+    const motionBlocks = extractSexprBlocks(astContent, ':use-motion');
+    motionBlocks.forEach((mb) => {
+      const posKindM = mb.match(/^\(\s*:use-motion\s+"([^"]+)"/i);
+      const kind = (posKindM ? posKindM[1] : (extractQuoted(mb, 'kind') || extractQuoted(mb, 'motion') || '')).trim().toLowerCase();
+      if (!kind) return;
+      const entry = { kind };
+      const setStr = (prop, ...keys) => {
+        for (const k of keys) {
+          const v = extractQuoted(mb, k);
+          if (v !== null && v !== '') { entry[prop] = v; return; }
+        }
+      };
+      const setNum = (prop, ...keys) => {
+        for (const k of keys) {
+          const m = mb.match(new RegExp(`:${k}\\s+(-?\\d+(?:\\.\\d+)?)\\b`, 'i'));
+          if (m) {
+            const n = Number(m[1]);
+            if (Number.isFinite(n)) { entry[prop] = n; return; }
+          }
+        }
+      };
+      const setBool = (prop, ...keys) => {
+        for (const k of keys) {
+          const m = mb.match(new RegExp(`:${k}\\s+(true|false)\\b`, 'i'));
+          if (m) { entry[prop] = m[1].toLowerCase() === 'true'; return; }
+        }
+      };
+      setStr('id', 'id'); setStr('target', 'target'); setStr('ease', 'ease'); setStr('waypoints', 'waypoints');
+      setStr('whenVar', 'when-var', 'whenVar'); setStr('triggerVar', 'trigger-var', 'triggerVar');
+      setStr('centerXVar', 'center-x-var', 'centerXVar'); setStr('centerYVar', 'center-y-var', 'centerYVar');
+      setStr('targetXVar', 'target-x-var', 'targetXVar'); setStr('targetYVar', 'target-y-var', 'targetYVar');
+      setStr('speedVar', 'speed-var', 'speedVar');
+      setStr('dirXVar', 'dir-x-var', 'dirXVar'); setStr('dirYVar', 'dir-y-var', 'dirYVar');
+      setStr('var', 'var'); setStr('varX', 'var-x', 'varX'); setStr('varY', 'var-y', 'varY');
+      setStr('varAngle', 'var-angle', 'varAngle'); setStr('varVx', 'var-vx', 'varVx'); setStr('varVy', 'var-vy', 'varVy');
+      setStr('varBounces', 'var-bounces', 'varBounces'); setStr('varCol', 'var-col', 'varCol'); setStr('varRow', 'var-row', 'varRow');
+
+      setNum('x', 'x'); setNum('y', 'y');
+      setNum('x1', 'x1'); setNum('y1', 'y1'); setNum('x2', 'x2'); setNum('y2', 'y2');
+      setNum('cx', 'cx'); setNum('cy', 'cy'); setNum('tx', 'tx'); setNum('ty', 'ty');
+      setNum('vx', 'vx'); setNum('vy', 'vy');
+      setNum('r', 'r'); setNum('rx', 'rx'); setNum('ry', 'ry'); setNum('radius', 'radius');
+      setNum('amp', 'amp'); setNum('ampX', 'amp-x', 'ampX'); setNum('ampY', 'amp-y', 'ampY');
+      setNum('ampAngle', 'amp-angle', 'ampAngle'); setNum('ampScale', 'amp-scale', 'ampScale');
+      setNum('freq', 'freq'); setNum('phase', 'phase');
+      setNum('speed', 'speed'); setNum('maxSpeed', 'max-speed', 'maxSpeed');
+      setNum('turnRate', 'turn-rate', 'turnRate'); setNum('lambda', 'lambda'); setNum('stopDist', 'stop-dist', 'stopDist');
+      setNum('gravity', 'gravity'); setNum('drag', 'drag'); setNum('restitution', 'restitution'); setNum('floorY', 'floor-y', 'floorY');
+      setNum('minX', 'min-x', 'minX'); setNum('maxX', 'max-x', 'maxX'); setNum('minY', 'min-y', 'minY'); setNum('maxY', 'max-y', 'maxY');
+      setNum('stiffness', 'stiffness'); setNum('damping', 'damping'); setNum('mass', 'mass');
+      setNum('duration', 'duration'); setNum('delay', 'delay'); setNum('pause', 'pause');
+      setNum('from', 'from'); setNum('to', 'to'); setNum('angle', 'angle'); setNum('scale', 'scale');
+      setNum('cols', 'cols'); setNum('rows', 'rows'); setNum('col', 'col', 'start-col'); setNum('row', 'row', 'start-row');
+      setNum('cellW', 'cell-w', 'cellW'); setNum('cellH', 'cell-h', 'cellH'); setNum('cellSize', 'cell-size', 'cellSize');
+      setNum('originX', 'origin-x', 'originX'); setNum('originY', 'origin-y', 'originY'); setNum('stepTime', 'step-time', 'stepTime');
+
+      setBool('loop', 'loop'); setBool('yoyo', 'yoyo'); setBool('pingPong', 'ping-pong', 'pingPong');
+      setBool('wrap', 'wrap'); setBool('faceDir', 'face-dir', 'faceDir'); setBool('faceTangent', 'face-tangent', 'faceTangent');
+      setBool('faceTarget', 'face-target', 'faceTarget'); setBool('active', 'active');
+
+      motions.push(entry);
+    });
+
     const has3D = Boolean((camBlocks && camBlocks.length > 0) || bindings.some(b => b.type && b.type.startsWith('3d-')));
 
     return {
@@ -3123,6 +3188,7 @@
       ...(brickBuilders.length > 0 ? { brickBuilders } : {}),
       ...(scripts.length > 0 ? { scripts } : {}),
       ...(shapes.length > 0 ? { shapes } : {}),
+      ...(motions.length > 0 ? { motions } : {}),
       vars,
       inputs,
       uiControls,

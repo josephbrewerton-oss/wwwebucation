@@ -17,6 +17,7 @@
     registryFallbacks: { file: 'ast-registry-fallbacks.js', check: () => Boolean(global.ASTSceneRegistryFallbacks) },
     parser: { file: 'ast-parser.js', check: () => typeof global.parseAst === 'function' },
     primitives: { file: 'ast-primitives.js', check: () => Boolean(global.ASTShapePrimitives) },
+    mathPrimitives: { file: 'ast-math-primitives.js', check: () => Boolean(global.ASTMathPrimitives) },
     physics: { file: 'ast-physics.js', check: () => Boolean(global.VectorMicroPhysics && global.VectorVerletPhysics && global.VectorEmitterCollection) },
     chips: { file: 'ast-chips.js', check: () => Boolean(global.ASTChipBus) },
     arcade: { file: 'ast-arcade-runtime.js', check: () => Boolean(global.ASTArcadeRuntime) },
@@ -129,6 +130,18 @@
   async function ensurePrimitives() {
     await loadKeys(['primitives']);
     return global.ASTShapePrimitives || (typeof window !== 'undefined' ? window.ASTShapePrimitives : null) || null;
+  }
+
+  async function ensureMathPrimitives(engine) {
+    await loadKeys(['mathPrimitives']);
+    const mod = global.ASTMathPrimitives || (typeof window !== 'undefined' ? window.ASTMathPrimitives : null);
+    if (mod && typeof mod.installIntoAstMath === 'function') {
+      mod.installIntoAstMath();
+    }
+    if (engine && mod && mod.MotionRuntime && !engine.mathMotion) {
+      engine.mathMotion = new mod.MotionRuntime(engine);
+    }
+    return mod || null;
   }
 
   async function ensurePhysics(engine) {
@@ -315,6 +328,7 @@
     ensureRegistryFallbacks,
     ensureParser,
     ensurePrimitives,
+    ensureMathPrimitives,
     ensurePhysics,
     ensureChips,
     ensureArcade,
