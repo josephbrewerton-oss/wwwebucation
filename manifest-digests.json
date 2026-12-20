@@ -1,7 +1,7 @@
 {
   "version": "1.0.0",
-  "compositeHash": "788b04993bb0",
-  "generatedAt": "2026-12-19T20:20:54.225Z",
+  "compositeHash": "8dcd5f765417",
+  "generatedAt": "2026-12-20T08:37:32.962Z",
   "files": {
     "nano-map.ast": "568a99c10f2f08b8",
     "manifest.json": "8c11f205e24a81fc",
@@ -20,7 +20,7 @@
     "player/ast-audio-speech.js": "5f6886814163c45e",
     "player/ast-physics.js": "001ef0d7d79d3234",
     "player/ast-expr.js": "5939465b9b2ca90c",
-    "player/ast-bytecode-decoder.js": "429db294ca4d8139",
+    "player/ast-bytecode-decoder.js": "e9bcf69ff3289815",
     "player/ast-parser.js": "e1286d8d6d50333f",
     "player/ast-3d.js": "6d0077afedb3382b",
     "player/ast-bridge-playback.js": "48eebc243aeb97a7",
