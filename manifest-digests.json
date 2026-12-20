@@ -1,12 +1,12 @@
 {
   "version": "1.0.0",
-  "compositeHash": "219b736d6b79",
-  "generatedAt": "2026-12-20T10:01:42.260Z",
+  "compositeHash": "9ebec1699fc9",
+  "generatedAt": "2026-12-20T11:51:30.677Z",
   "files": {
     "nano-map.ast": "568a99c10f2f08b8",
     "manifest.json": "8c11f205e24a81fc",
     "player.html": "1ea58bacb90cec76",
-    "player/player-ui-studio.js": "2035eb3096c9f6bf",
+    "player/player-ui-studio.js": "58bf101c2fd18b1f",
     "player/player-ui-checkpoints.js": "6f4a1b292bdb6f97",
     "player/player-ui-voice.js": "1a28faa12aa313f2",
     "player/player-ui-broadcast.js": "6c828c3c380c6cc6",

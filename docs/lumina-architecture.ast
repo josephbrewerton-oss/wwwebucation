@@ -8,20 +8,21 @@
       :duration 1.0
 
       (:subtitles (
-        (:start 0.00 :end 0.25 :en "I. The Anti-Enclosure Axiom: Zero Telemetry & Privacy Sovereignty")
-        (:start 0.25 :end 0.50 :en "II. 7-Page (448 KB) WASM Linear Memory Contract")
-        (:start 0.50 :end 0.75 :en "III. Declarative S-Expressions into Pure Vectors & Subtractive CSG")
-        (:start 0.75 :end 1.00 :en "IV. The Sovereign Offline Covenant: Air-Gapped P2P Mesh")
+        (:start 0.00 :end 0.20 :en "I. The Anti-Enclosure Axiom: Zero Telemetry & Privacy Sovereignty")
+        (:start 0.20 :end 0.40 :en "II. 7-Page (448 KB) WASM Linear Memory Contract")
+        (:start 0.40 :end 0.60 :en "III. Declarative S-Expressions into Pure Vectors & Subtractive CSG")
+        (:start 0.60 :end 0.80 :en "IV. The Sovereign Offline Covenant: Air-Gapped P2P Mesh")
+        (:start 0.80 :end 1.00 :en "V. Shared Vector Primitives, Zero-GC Motions & Visual Stage Authoring")
       ))
 
       (:vars (
-        (:var :name "page" :val 0 :min 0 :max 3 :step 1 :label "Chapter Index")
+        (:var :name "page" :val 0 :min 0 :max 4 :step 1 :label "Chapter Index")
         (:var :name "wasmByteOffset" :val 128 :min 0 :max 448 :step 1 :label "Linear Memory Ring (KB)")
         (:var :name "csgAperture" :val 24 :min 8 :max 48 :step 1 :label "CSG Void Inset (mm)")
       ))
 
       (:inputs (
-        (:slider :var "page" :label "Turn Chapter (1 - 4)" :min 0 :max 3 :step 1)
+        (:slider :var "page" :label "Turn Chapter (1 - 5)" :min 0 :max 4 :step 1)
         (:slider :var "wasmByteOffset" :label "Inspect WASM Ring Buffer (KB)" :min 0 :max 448 :step 1)
         (:slider :var "csgAperture" :label "CSG Void Inset (mm)" :min 8 :max 48 :step 1)
       ))
@@ -34,18 +35,31 @@
         (:name "tab2Bg" :expr "(vars.page || 0) === 1 ? '#0284c7' : '#1e293b'")
         (:name "tab3Bg" :expr "(vars.page || 0) === 2 ? '#0284c7' : '#1e293b'")
         (:name "tab4Bg" :expr "(vars.page || 0) === 3 ? '#0284c7' : '#1e293b'")
+        (:name "tab5Bg" :expr "(vars.page || 0) === 4 ? '#0284c7' : '#1e293b'")
       ))
 
       (:keyframes (
         (:t 0.00 :title "I. The Anti-Enclosure Axiom" :rule "Zero Telemetry, Zero Cloud Compute, Universal Destination of Goods")
-        (:t 0.33 :title "II. WASM 7-Page Linear Memory" :rule "Fixed 448 KB Virtual ISA. Zero Allocation in Hot Animation Loops")
-        (:t 0.66 :title "III. S-Expressions & Subtractive CSG" :rule "Negative-Space Compound Vectorization Carving Voids via fill-rule: evenodd")
-        (:t 1.00 :title "IV. The Sovereign Offline Covenant" :rule "Air-Gapped P2P Mesh, Optical QR Sneakernet, AGPLv3 Dual Licensing")
+        (:t 0.25 :title "II. WASM 7-Page Linear Memory" :rule "Fixed 448 KB Virtual ISA. Zero Allocation in Hot Animation Loops")
+        (:t 0.50 :title "III. S-Expressions & Subtractive CSG" :rule "Negative-Space Compound Vectorization Carving Voids via fill-rule: evenodd")
+        (:t 0.75 :title "IV. The Sovereign Offline Covenant" :rule "Air-Gapped P2P Mesh, Optical QR Sneakernet, AGPLv3 Dual Licensing")
+        (:t 1.00 :title "V. Shared Primitives, Zero-GC Motions & Visual Stage" :rule "19 Empty Vector Shapes, 10 SoA Motions + 17 Easings, and Direct-Manipulation Visual Stage (0 KB Boot Cost)")
+      ))
+
+      (:shapes (
+        (:use-shape "star" :id "ch5-star" :target "#ch5-motion-stage" :x 128 :y 106 :r 22 :points 6 :fill "#f59e0b" :stroke "#fde047")
+        (:use-shape "planet" :id "ch5-planet" :target "#ch5-motion-stage" :x 186 :y 106 :r 13 :fill "#0284c7" :stroke "#38bdf8")
+        (:use-shape "hexagon" :id "ch5-hex" :target "#ch5-motion-stage" :x 128 :y 190 :r 13 :fill "#10b981" :stroke "#6ee7b7")
+      ))
+
+      (:motions (
+        (:use-motion "orbit" :id "ch5-orbit" :target "#ch5-planet" :cx 128 :cy 106 :rx 58 :ry 48 :speed 75)
+        (:use-motion "oscillate" :id "ch5-osc" :target "#ch5-hex" :cx 128 :cy 190 :amp-x 66 :amp-y 0 :freq 0.55 :ease "inOutSine")
       ))
 
       (:bindings (
         (:target "#document-spine" :attr "transform" :expr "'translate(' + computed.spineTranslationX + ', 0)'")
-        (:target "#chapter-indicator" :attr "textContent" :expr "'CHAPTER ' + ((vars.page || 0) + 1) + ' OF 4'")
+        (:target "#chapter-indicator" :attr "textContent" :expr "'CHAPTER ' + ((vars.page || 0) + 1) + ' OF 5'")
         (:target "#wasm-dial-pointer" :attr "transform" :expr "'rotate(' + computed.memoryPointerAngle + ' 1200 240)'")
         (:target "#wasm-addr-readout" :attr "textContent" :expr "'0x' + (Math.round((vars.wasmByteOffset || 0) * 1024)).toString(16).toUpperCase().padStart(6, '0') + ' / 0x070000'")
         (:target "#csg-compound-preview" :attr "d" :expr "computed.csgPathD")
@@ -54,6 +68,7 @@
         (:target "#tab-2-bg" :attr "fill" :expr "computed.tab2Bg")
         (:target "#tab-3-bg" :attr "fill" :expr "computed.tab3Bg")
         (:target "#tab-4-bg" :attr "fill" :expr "computed.tab4Bg")
+        (:target "#tab-5-bg" :attr "fill" :expr "computed.tab5Bg")
       ))
 
       (:interactive (
@@ -73,8 +88,8 @@
         (:draggable :target "#csg-aperture-scrubber" :axis "x" :var "csgAperture" :min 8 :max 48)
         (:draggable :target "#wasm-dial-pointer" :axis "x" :var "wasmByteOffset" :min 0 :max 448)
         (:clickable :target ".lumina-ch-tab" :set-var "page" :attr "data-page")
-        (:clickable :target "#lumina-btn-prev" :step-var "page" :delta -1 :min 0 :max 3)
-        (:clickable :target "#lumina-btn-next" :step-var "page" :delta 1 :min 0 :max 3)
+        (:clickable :target "#lumina-btn-prev" :step-var "page" :delta -1 :min 0 :max 4)
+        (:clickable :target "#lumina-btn-next" :step-var "page" :delta 1 :min 0 :max 4)
       ))
     )
   -->
@@ -111,11 +126,11 @@
   <g id="hud-header">
     <rect x="0" y="0" width="800" height="52" fill="#090d16" fill-opacity="0.9" />
     <text x="32" y="32" fill="#38bdf8" font-size="12" font-weight="800" letter-spacing="1.5">LUMINA: SOVEREIGN ARCHITECTURAL MANIFESTO</text>
-    <text id="chapter-indicator" x="768" y="32" text-anchor="end" fill="#94a3b8" font-size="11" font-weight="700" font-family="ui-monospace, monospace">CHAPTER 1 OF 4</text>
+    <text id="chapter-indicator" x="768" y="32" text-anchor="end" fill="#94a3b8" font-size="11" font-weight="700" font-family="ui-monospace, monospace">CHAPTER 1 OF 5</text>
     <line x1="32" y1="46" x2="768" y2="46" stroke="#334155" stroke-width="1.2" />
   </g>
 
-  <!-- 4-Chapter Sliding Document Spine -->
+  <!-- 5-Chapter Sliding Document Spine -->
   <g id="document-spine" style="transition: transform 0.35s cubic-bezier(0.16, 1, 0.3, 1);">
     
     <!-- CHAPTER 1: THE ANTI-ENCLOSURE AXIOM -->
@@ -302,41 +317,84 @@
       </g>
     </g>
 
+    <!-- CHAPTER 5: SHARED PRIMITIVES, ZERO-GC MOTIONS & VISUAL STAGE -->
+    <g id="page-5" transform="translate(3200, 0)">
+      <rect x="36" y="60" width="728" height="375" rx="12" fill="url(#pageCardGrad)" stroke="#334155" stroke-width="1.5" filter="url(#shadowFilter)" />
+
+      <text x="64" y="100" fill="#f8fafc" font-size="19" font-weight="800">V. Primitives, Zero-GC Motions &amp; Visual Stage</text>
+      <text x="64" y="122" fill="#94a3b8" font-size="12">Flash-style visual authoring compiled directly to compact declarative .astb with 0 KB boot cost.</text>
+
+      <g transform="translate(64, 142)">
+        <rect x="0" y="0" width="388" height="66" rx="8" fill="#090d16" stroke="#1e293b" />
+        <text x="14" y="22" fill="#38bdf8" font-size="11" font-weight="800" font-family="ui-monospace, monospace">01. SHARED VECTOR PRIMITIVES (ast-primitives.js)</text>
+        <text x="14" y="42" fill="#cbd5e1" font-size="10.5">19 reusable empty SVG primitives (:use-shape) hydrated on demand</text>
+        <text x="14" y="56" fill="#94a3b8" font-size="10">into deterministic sub-parts (~7.9 KB gz lazy; 0 KB when unused).</text>
+      </g>
+
+      <g transform="translate(64, 222)">
+        <rect x="0" y="0" width="388" height="66" rx="8" fill="#090d16" stroke="#1e293b" />
+        <text x="14" y="22" fill="#34d399" font-size="11" font-weight="800" font-family="ui-monospace, monospace">02. ZERO-GC MOTION ENGINE (ast-math-primitives.js)</text>
+        <text x="14" y="42" fill="#cbd5e1" font-size="10.5">10 declarative :use-motion behaviours + 17 easings packed into a</text>
+        <text x="14" y="56" fill="#94a3b8" font-size="10">Float32Array SoA pool (stride 16) with zero per-frame allocations.</text>
+      </g>
+
+      <g transform="translate(64, 302)">
+        <rect x="0" y="0" width="388" height="66" rx="8" fill="#090d16" stroke="#1e293b" />
+        <text x="14" y="22" fill="#fbbf24" font-size="11" font-weight="800" font-family="ui-monospace, monospace">03. VISUAL LUMINA STAGE (player-ui-studio-stage.js)</text>
+        <text x="14" y="42" fill="#cbd5e1" font-size="10.5">Drag-and-drop stage, interactive orbit/patrol/bounds gizmos, and</text>
+        <text x="14" y="56" fill="#94a3b8" font-size="10">hybrid AST + Gemini Nano co-pilot in &lt; 14 KB gzipped (lazy).</text>
+      </g>
+
+      <!-- Right Column: Live Declarative :use-shape + :use-motion Mini Stage -->
+      <g id="ch5-motion-stage" transform="translate(476, 142)">
+        <rect x="0" y="0" width="256" height="226" rx="10" fill="#090d16" stroke="#334155" stroke-width="1.2" />
+        <text x="12" y="22" fill="#94a3b8" font-size="9" font-weight="800" font-family="ui-monospace, monospace">LIVE :USE-SHAPE + :USE-MOTION DEMO:</text>
+        <ellipse cx="128" cy="106" rx="58" ry="48" fill="none" stroke="#1e293b" stroke-width="1.2" stroke-dasharray="4 4" />
+        <line x1="62" y1="190" x2="194" y2="190" stroke="#1e293b" stroke-width="1.2" stroke-dasharray="4 4" />
+        <text x="128" y="216" text-anchor="middle" fill="#64748b" font-size="8.5" font-family="ui-monospace, monospace">ORBIT + OSCILLATE IN FLOAT32 SOA</text>
+      </g>
+    </g>
+
   </g>
 
   <!-- Persistent Bottom Chapter Navigation Bar -->
   <g id="hud-chapter-tabs" transform="translate(0, 445)">
     <!-- Prev Button -->
     <g id="lumina-btn-prev" class="lumina-nav-btn" transform="translate(36, 0)" cursor="pointer">
-      <rect width="90" height="34" rx="6" fill="#1e293b" stroke="#334155" stroke-width="1" />
-      <text x="45" y="21" fill="#cbd5e1" font-size="11" font-weight="700" text-anchor="middle">◀ PREV</text>
+      <rect width="88" height="34" rx="6" fill="#1e293b" stroke="#334155" stroke-width="1" />
+      <text x="44" y="21" fill="#cbd5e1" font-size="11" font-weight="700" text-anchor="middle">◀ PREV</text>
     </g>
 
-    <!-- 4 Chapter Quick Jump Tabs -->
-    <g id="tab-1" class="lumina-ch-tab" data-page="0" transform="translate(136, 0)" cursor="pointer">
-      <rect id="tab-1-bg" width="124" height="34" rx="6" fill="#0284c7" stroke="#38bdf8" stroke-width="1" />
-      <text x="62" y="21" fill="#ffffff" font-size="10" font-weight="800" text-anchor="middle">I. AXIOMS</text>
+    <!-- 5 Chapter Quick Jump Tabs -->
+    <g id="tab-1" class="lumina-ch-tab" data-page="0" transform="translate(132, 0)" cursor="pointer">
+      <rect id="tab-1-bg" width="99" height="34" rx="6" fill="#0284c7" stroke="#38bdf8" stroke-width="1" />
+      <text x="49.5" y="21" fill="#ffffff" font-size="9.5" font-weight="800" text-anchor="middle">I. AXIOMS</text>
     </g>
 
-    <g id="tab-2" class="lumina-ch-tab" data-page="1" transform="translate(268, 0)" cursor="pointer">
-      <rect id="tab-2-bg" width="124" height="34" rx="6" fill="#1e293b" stroke="#334155" stroke-width="1" />
-      <text x="62" y="21" fill="#94a3b8" font-size="10" font-weight="700" text-anchor="middle">II. WASM 448KB</text>
+    <g id="tab-2" class="lumina-ch-tab" data-page="1" transform="translate(238, 0)" cursor="pointer">
+      <rect id="tab-2-bg" width="99" height="34" rx="6" fill="#1e293b" stroke="#334155" stroke-width="1" />
+      <text x="49.5" y="21" fill="#94a3b8" font-size="9.5" font-weight="700" text-anchor="middle">II. WASM</text>
     </g>
 
-    <g id="tab-3" class="lumina-ch-tab" data-page="2" transform="translate(400, 0)" cursor="pointer">
-      <rect id="tab-3-bg" width="124" height="34" rx="6" fill="#1e293b" stroke="#334155" stroke-width="1" />
-      <text x="62" y="21" fill="#94a3b8" font-size="10" font-weight="700" text-anchor="middle">III. CSG VECTORS</text>
+    <g id="tab-3" class="lumina-ch-tab" data-page="2" transform="translate(344, 0)" cursor="pointer">
+      <rect id="tab-3-bg" width="99" height="34" rx="6" fill="#1e293b" stroke="#334155" stroke-width="1" />
+      <text x="49.5" y="21" fill="#94a3b8" font-size="9.5" font-weight="700" text-anchor="middle">III. CSG</text>
     </g>
 
-    <g id="tab-4" class="lumina-ch-tab" data-page="3" transform="translate(532, 0)" cursor="pointer">
-      <rect id="tab-4-bg" width="124" height="34" rx="6" fill="#1e293b" stroke="#334155" stroke-width="1" />
-      <text x="62" y="21" fill="#94a3b8" font-size="10" font-weight="700" text-anchor="middle">IV. OFFLINE MESH</text>
+    <g id="tab-4" class="lumina-ch-tab" data-page="3" transform="translate(450, 0)" cursor="pointer">
+      <rect id="tab-4-bg" width="99" height="34" rx="6" fill="#1e293b" stroke="#334155" stroke-width="1" />
+      <text x="49.5" y="21" fill="#94a3b8" font-size="9.5" font-weight="700" text-anchor="middle">IV. MESH</text>
+    </g>
+
+    <g id="tab-5" class="lumina-ch-tab" data-page="4" transform="translate(556, 0)" cursor="pointer">
+      <rect id="tab-5-bg" width="102" height="34" rx="6" fill="#1e293b" stroke="#334155" stroke-width="1" />
+      <text x="51" y="21" fill="#94a3b8" font-size="9.5" font-weight="700" text-anchor="middle">V. STAGE</text>
     </g>
 
     <!-- Next Button -->
-    <g id="lumina-btn-next" class="lumina-nav-btn" transform="translate(664, 0)" cursor="pointer">
-      <rect width="100" height="34" rx="6" fill="#1e293b" stroke="#334155" stroke-width="1" />
-      <text x="50" y="21" fill="#cbd5e1" font-size="11" font-weight="700" text-anchor="middle">NEXT ▶</text>
+    <g id="lumina-btn-next" class="lumina-nav-btn" transform="translate(666, 0)" cursor="pointer">
+      <rect width="98" height="34" rx="6" fill="#1e293b" stroke="#334155" stroke-width="1" />
+      <text x="49" y="21" fill="#cbd5e1" font-size="11" font-weight="700" text-anchor="middle">NEXT ▶</text>
     </g>
   </g>
 
