@@ -7,7 +7,7 @@
 
 import {
   composeAvm1When,
-  scanAvm1BytecodeUsedKeys,
+  inspectAvm1BytecodeKeyUsage,
 } from "./swfActionAndTagDecoders";
 import {
   bytesToBase64,
@@ -1614,6 +1614,8 @@ export async function emitSwfStageAndAst(
     });
     // Scan Tag 59 DoInitAction (AS2 class bodies) ONLY for active characters (placed on main/nested timelines
     // or exported as non-framework user classes) and skip stock Flash IDE UI framework classes (mx.*, FUIComponent*).
+    let initActionHasKeyPolling = false;
+    let initActionOpaqueKeyWrapper = false;
     if (initActions.length > 0) {
       const isFrameworkExportName = (name: string): boolean =>
         /^(?:__Packages\.)?(?:mx\.(?:managers|controls|core|skins|styles|events|effects|containers)\.|fl\.(?:controls|core|managers|containers)\.|FUIComponent|FStyleFormat|FScrollBar|FSelectableList|FTree|FListBox|FComboBox|FPushButton|FCheckBox|FRadioButton)/i.test(
@@ -1653,11 +1655,15 @@ export async function emitSwfStageAndAst(
       for (const ia of initActions) {
         if (ia.b64 && activeInitCharIds.has(ia.c)) {
           try {
-            registerUsedKeys(scanAvm1BytecodeUsedKeys(decodeB64(ia.b64), { skipFrameworkClasses: true }));
+            const initKeyInfo = inspectAvm1BytecodeKeyUsage(decodeB64(ia.b64), { skipFrameworkClasses: true });
+            if (initKeyInfo.hasKeyPolling) initActionHasKeyPolling = true;
+            if (initKeyInfo.hasOpaqueKeyWrapper) initActionOpaqueKeyWrapper = true;
+            registerUsedKeys(initKeyInfo.keys);
           } catch {}
         }
       }
     }
+    const gameplayStaticKeyCount = allUsedKeys.size;
 
     // Educational quizzes & math input boxes (editable DefineEditText): auto-register Enter, Backspace & Tab
     // into declarative (:key-bindings ...) so keyboard quiz entry works seamlessly across host player bindings.
@@ -2756,6 +2762,50 @@ ${keyframesAst}
       }
     } catch {}
 
+    const allActionRecsForKeyDiag = [
+      ...actionBlocks,
+      ...Array.from(sprites.values()).flatMap((sp) => sp.actions || []),
+      ...Array.from(buttons.values()).flatMap((b) => b.actions.map((ba) => ba.actionRecord)),
+      ...timelineFrames.flatMap((tf) =>
+        Array.from(tf.entries.values()).flatMap((e) => (e.clipActions || []).map((ca) => ca.actionRecord))
+      ),
+    ];
+    const abcSignalList = ctx.abcSignals || [];
+    const hasRuntimeKeyboardApi =
+      initActionHasKeyPolling ||
+      abcSignalList.includes('KeyboardEvent') ||
+      allActionRecsForKeyDiag.some((r) => Boolean(r?.usesRuntimeKeyboardApi));
+    const opaqueKeyWrapper = Boolean(
+      hasRuntimeKeyboardApi &&
+      (gameplayStaticKeyCount === 0 ||
+        initActionOpaqueKeyWrapper ||
+        allActionRecsForKeyDiag.some((r) => Boolean(r?.hasOpaqueKeyWrapper)))
+    );
+    const packedOrObfuscatedAs3 = Boolean(
+      abcSignalList.includes('PackedSWF') ||
+      abcSignalList.includes('ObfuscatedABC') ||
+      (isActionScript3 && binaryDataTagCount > 0 && abcSignalList.includes('loadBytes') && !ctx.unwrappedFrom)
+    );
+    const runtimePassthroughActive = !intentLiftOut.omitSwfVm;
+    let keyDiagNote: string | undefined;
+    if (packedOrObfuscatedAs3 && gameplayStaticKeyCount === 0) {
+      keyDiagNote = runtimePassthroughActive
+        ? 'Packed or obfuscated AS3 detected with 0 statically enumerable keys; full live VM keyboard passthrough is active.'
+        : 'Packed or obfuscated AS3 detected with 0 statically enumerable keys.';
+    } else if (opaqueKeyWrapper && gameplayStaticKeyCount === 0) {
+      keyDiagNote = runtimePassthroughActive
+        ? 'Custom/dynamic keyboard wrapper detected with 0 statically enumerable keys; full live VM keyboard passthrough is active.'
+        : 'Custom/dynamic keyboard wrapper detected with 0 statically enumerable keys.';
+    }
+    const keyBindingDiagnostics = {
+      declaredCount: allUsedKeys.size,
+      hasRuntimeKeyboardApi,
+      opaqueKeyWrapper: Boolean(opaqueKeyWrapper && gameplayStaticKeyCount === 0),
+      packedOrObfuscatedAs3,
+      runtimePassthroughActive,
+      ...(keyDiagNote ? { note: keyDiagNote } : {}),
+    };
+
     const totalPoolSlots = poolSlotsCreated.reduce((acc, p) => acc + p.count, 0);
     const metadata: SwfMetadata = {
       signature: sig as any,
@@ -2796,6 +2846,7 @@ ${keyframesAst}
       xmpMetadata,
       lazyShapeCount: rawShapes.size > 0 ? rawShapes.size : undefined,
       vmCompressed: vmCompressed || undefined,
+      keyBindingDiagnostics,
       importDebugSummary,
     };
 

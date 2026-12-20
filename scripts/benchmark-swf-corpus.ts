@@ -419,6 +419,9 @@ interface SwfBenchResult {
   astbVarCount: number;
   astbVarCollisions: string[];
   declaredKeyBindings: string[];
+  keyBindingWarning: 'opaque-key-wrapper' | 'packed-as3-passthrough' | null;
+  runtimePassthroughActive: boolean;
+  keyBindingNote?: string;
   reasons: string[];
 }
 
@@ -456,6 +459,8 @@ async function benchmarkOneSwf(entry: CorpusEntry, framesToStep: number, probeIn
       astbVarCount: 0,
       astbVarCollisions: [],
       declaredKeyBindings: [],
+      keyBindingWarning: null,
+      runtimePassthroughActive: false,
       reasons: [`Transpile exception: ${err?.message || String(err)}`],
     };
   }
@@ -489,6 +494,8 @@ async function benchmarkOneSwf(entry: CorpusEntry, framesToStep: number, probeIn
       astbVarCount: 0,
       astbVarCollisions: [],
       declaredKeyBindings: [],
+      keyBindingWarning: null,
+      runtimePassthroughActive: false,
       reasons: [parsed.error || 'Transpile failed'],
     };
   }
@@ -496,6 +503,18 @@ async function benchmarkOneSwf(entry: CorpusEntry, framesToStep: number, probeIn
   const astbAudit = auditAstbAndKeys(parsed.astSource, parsed.metadata?.version);
 
   const meta = parsed.metadata;
+  const kbDiag = meta?.keyBindingDiagnostics;
+  const keyBindingWarning: SwfBenchResult['keyBindingWarning'] =
+    kbDiag?.packedOrObfuscatedAs3 && kbDiag.note
+      ? 'packed-as3-passthrough'
+      : kbDiag?.opaqueKeyWrapper && kbDiag.note
+        ? 'opaque-key-wrapper'
+        : null;
+  const keyBindingDiagFields = {
+    keyBindingWarning,
+    runtimePassthroughActive: Boolean(kbDiag?.runtimePassthroughActive),
+    ...(kbDiag?.note ? { keyBindingNote: kbDiag.note } : {}),
+  };
   const centrifuge = meta?.centrifuge;
   const centrifugeReasons = [
     ...(centrifuge?.sludgeReasons || []),
@@ -537,6 +556,7 @@ async function benchmarkOneSwf(entry: CorpusEntry, framesToStep: number, probeIn
       stalledPreloader: false,
       scriptThrottled: false,
       ...astbAudit,
+      ...keyBindingDiagFields,
       reasons: hasSvg ? [] : ['Static SWF produced 0 drawable SVG shapes.'],
     };
   }
@@ -609,6 +629,7 @@ async function benchmarkOneSwf(entry: CorpusEntry, framesToStep: number, probeIn
       stalledPreloader: Boolean(health.stalledPreloader),
       scriptThrottled: Boolean(health.scriptThrottled),
       ...astbAudit,
+      ...keyBindingDiagFields,
       reasons: health.reasons || [],
     };
   } catch (err: any) {
@@ -642,6 +663,7 @@ async function benchmarkOneSwf(entry: CorpusEntry, framesToStep: number, probeIn
       stalledPreloader: false,
       scriptThrottled: false,
       ...astbAudit,
+      ...keyBindingDiagFields,
       reasons: [`VM mount/step crash: ${err?.message || String(err)}`],
     };
   }
@@ -779,6 +801,9 @@ async function main() {
     if (r.declaredKeyBindings.length > 0) {
       console.log(`   ⌨  Keys (${r.declaredKeyBindings.length}): ${r.declaredKeyBindings.join(', ')}`);
     }
+    if (r.keyBindingWarning) {
+      console.log(`   ⚠  Key Input (${r.keyBindingWarning}): ${r.keyBindingNote || 'Runtime VM passthrough active'}`);
+    }
     if (r.astbVarCollisions.length > 0) {
       console.log(`   ⚠  ASTB Var Collisions: ${r.astbVarCollisions.join(', ')}`);
     }
@@ -817,6 +842,7 @@ async function main() {
 
   const astbRoundTripPassed = results.filter((r) => r.astbRoundTripOk).length;
   const totalAstbCollisions = results.reduce((sum, r) => sum + r.astbVarCollisions.length, 0);
+  const keyBindingWarnings = results.filter((r) => r.keyBindingWarning !== null).length;
 
   console.log('\n--- Corpus Compatibility Scoreboard ---');
   console.log(
@@ -827,7 +853,8 @@ async function main() {
   );
   console.log(
     `Preloader Stalls: ${preloaderStalls}  |  Throttled Loops: ${throttledCount}  |  ` +
-    `ASTB Round-Trip: ${astbRoundTripPassed}/${total} (${totalAstbCollisions} var collision${totalAstbCollisions === 1 ? '' : 's'})`
+    `ASTB Round-Trip: ${astbRoundTripPassed}/${total} (${totalAstbCollisions} var collision${totalAstbCollisions === 1 ? '' : 's'})  |  ` +
+    `Opaque/Packed Key Warnings: ${keyBindingWarnings}`
   );
 
   const printPareto = (label: string, map: Map<string, number>) => {
@@ -869,6 +896,7 @@ async function main() {
         throttledCount,
         astbRoundTripPassed,
         totalAstbCollisions,
+        keyBindingWarnings,
         topMissingApis: topEntries(missingApiFreq, 25),
         topUnhandledOpcodes: topEntries(opcodeFreq, 25),
         topSkippedTags: topEntries(skippedTagFreq, 25),

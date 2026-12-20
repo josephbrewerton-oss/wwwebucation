@@ -620,15 +620,15 @@ export class Avm1Builder {
     if (elseSub && emitElse) emitElse(elseSub);
     const elseBytes = elseSub ? elseSub.toRawBytes() : new Uint8Array(0);
 
-    // ActionIf offset skips over thenBytes (+5 bytes if trailing ActionJump is emitted for else)
+    // ActionIf (0x9D) offset skips over thenBytes (+5 bytes if trailing ActionJump is emitted for else)
     const jumpSize = elseBytes.length > 0 ? 5 : 0;
-    this.pushU8(0x99); // ActionIf
+    this.pushU8(0x9D); // ActionIf
     this.pushU16(2);
     this.pushSI16(thenBytes.length + jumpSize);
     this.pushRaw(thenBytes);
 
     if (elseBytes.length > 0) {
-      this.pushU8(0x9D); // ActionJump
+      this.pushU8(0x99); // ActionJump
       this.pushU16(2);
       this.pushSI16(elseBytes.length);
       this.pushRaw(elseBytes);

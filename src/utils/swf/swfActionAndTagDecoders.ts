@@ -112,25 +112,35 @@ function isValidFlashGameplayKeyCode(kc: number): boolean {
   );
 }
 
+export interface Avm1KeyUsageInspection {
+  keys: SwfKeyBindingSpec[];
+  hasKeyPolling: boolean;
+  hasOpaqueKeyWrapper: boolean;
+}
+
 /**
-/**
- * Control-flow-aware AVM1 bytecode key-usage scanner.
+ * Control-flow-aware AVM1 bytecode key-usage inspector.
  * Walks reachable instructions including nested ActionDefineFunction/2 bodies,
- * onKeyDown listeners, and budget-exceeded blocks while suppressing false positives from:
+ * onKeyDown listeners, custom Key wrappers (`var K = Key; K.isDown(37)`,
+ * `var down = Key.isDown; down(37)`, `keys[Key.getCode()] = true; keys[37]`),
+ * and budget-exceeded blocks while suppressing false positives from:
  *  - Dead trailing bytes after top-level ActionEnd (0x00)
  *  - Stock Flash IDE UI framework classes (mx.*, FUIComponent*) when scanning DoInitAction
  *  - Unreachable forward ActionJump blocks and constant-false/true ActionIf branches
- *  - Cross-function register / Key.getCode() variable leakage or overwritten variables
+ *  - Cross-function register / variable taint leakage or overwritten variables
  *  - Key.<CONST> constant tables in blocks that never poll Key
  */
-export function scanAvm1BytecodeUsedKeys(
+export function inspectAvm1BytecodeKeyUsage(
   bytes: Uint8Array,
   options?: { skipFrameworkClasses?: boolean }
-): SwfKeyBindingSpec[] {
-  if (!bytes || bytes.length === 0) return [];
+): Avm1KeyUsageInspection {
+  if (!bytes || bytes.length === 0) {
+    return { keys: [], hasKeyPolling: false, hasOpaqueKeyWrapper: false };
+  }
   const polledKeys = new Map<number, SwfKeyBindingSpec>();
   const constKeys = new Map<number, SwfKeyBindingSpec>();
   let hasKeyPolling = false;
+  let sawDynamicKeyPoll = false;
   const addPolledKey = (kc: number) => {
     hasKeyPolling = true;
     if (!isValidFlashGameplayKeyCode(kc) || polledKeys.has(kc)) return;
@@ -141,11 +151,19 @@ export function scanAvm1BytecodeUsedKeys(
     constKeys.set(kc, mapFlashKeyCode(kc));
   };
 
-  type ScanItem = { kind: 'str' | 'num' | 'var' | 'keyCode' | 'other'; s?: string; n?: number };
+  type ScanItem = {
+    kind: 'str' | 'num' | 'var' | 'keyCode' | 'keyObj' | 'keyIsDownFn' | 'keyMap' | 'other';
+    s?: string;
+    n?: number;
+  };
   const pool: string[] = [];
   const stack: ScanItem[] = [];
   let regs = new Map<number, ScanItem>();
   let keyCodeVars = new Set<string>();
+  let keyObjVars = new Set<string>();
+  let keyIsDownFnVars = new Set<string>();
+  // keyMapVars can be populated in onKeyDown and read in onEnterFrame within the same script block
+  const keyMapVars = new Set<string>();
 
   const pop = (): ScanItem => (stack.length > 0 ? stack.pop()! : { kind: 'other' });
   const push = (item: ScanItem) => {
@@ -160,6 +178,9 @@ export function scanAvm1BytecodeUsedKeys(
     for (let i = start; i < p; i++) str += String.fromCharCode(buf[i]);
     return { str, next: p < end ? p + 1 : end };
   };
+
+  const isKeyObjectItem = (item: ScanItem): boolean =>
+    item.kind === 'keyObj' || (item.s || '').toLowerCase() === 'key';
 
   const len = bytes.length;
   const MAX_SCAN_STEPS = 40000;
@@ -231,6 +252,8 @@ export function scanAvm1BytecodeUsedKeys(
     endOff: number;
     savedRegs: Map<number, ScanItem>;
     savedKeyCodeVars: Set<string>;
+    savedKeyObjVars: Set<string>;
+    savedKeyIsDownFnVars: Set<string>;
   }> = [];
 
   let off = 0;
@@ -243,6 +266,8 @@ export function scanAvm1BytecodeUsedKeys(
       stack.length = 0;
       regs = closed.savedRegs;
       keyCodeVars = closed.savedKeyCodeVars;
+      keyObjVars = closed.savedKeyObjVars;
+      keyIsDownFnVars = closed.savedKeyIsDownFnVars;
     }
 
     const insStart = off;
@@ -256,6 +281,8 @@ export function scanAvm1BytecodeUsedKeys(
       stack.length = 0;
       regs = closed.savedRegs;
       keyCodeVars = closed.savedKeyCodeVars;
+      keyObjVars = closed.savedKeyObjVars;
+      keyIsDownFnVars = closed.savedKeyIsDownFnVars;
       if (closed.endOff > off) off = closed.endOff;
       continue;
     }
@@ -279,7 +306,7 @@ export function scanAvm1BytecodeUsedKeys(
           const r = readCString(bytes, p, pEnd);
           pool.push(r.str);
           if (options?.skipFrameworkClasses && FRAMEWORK_POOL_RE.test(r.str)) {
-            return [];
+            return { keys: [], hasKeyPolling: false, hasOpaqueKeyWrapper: false };
           }
           p = r.next;
         }
@@ -374,8 +401,15 @@ export function scanAvm1BytecodeUsedKeys(
       // ActionGetVariable
       const nv = pop();
       const vn = (nv.s || '').trim();
-      if (vn && keyCodeVars.has(vn.toLowerCase())) {
-        push({ kind: 'keyCode' });
+      const vnL = vn.toLowerCase();
+      if (vnL === 'key' || (vnL && keyObjVars.has(vnL))) {
+        push({ kind: 'keyObj', s: vn });
+      } else if (vnL && keyIsDownFnVars.has(vnL)) {
+        push({ kind: 'keyIsDownFn', s: vn });
+      } else if (vnL && keyCodeVars.has(vnL)) {
+        push({ kind: 'keyCode', s: vn });
+      } else if (vnL && keyMapVars.has(vnL)) {
+        push({ kind: 'keyMap', s: vn });
       } else {
         push({ kind: 'var', s: vn });
       }
@@ -385,16 +419,22 @@ export function scanAvm1BytecodeUsedKeys(
       const nv = pop();
       if (nv.s) {
         const vnLower = nv.s.toLowerCase();
-        if (val.kind === 'keyCode') {
-          keyCodeVars.add(vnLower);
-        } else {
-          keyCodeVars.delete(vnLower);
-        }
+        if (val.kind === 'keyCode') keyCodeVars.add(vnLower);
+        else keyCodeVars.delete(vnLower);
+        if (val.kind === 'keyObj') keyObjVars.add(vnLower);
+        else keyObjVars.delete(vnLower);
+        if (val.kind === 'keyIsDownFn') keyIsDownFnVars.add(vnLower);
+        else keyIsDownFnVars.delete(vnLower);
       }
     } else if (code === 0x41) {
-      // ActionDefineLocal2 (declares undefined local, clearing any prior keyCode taint)
+      // ActionDefineLocal2 (declares undefined local, clearing prior taint)
       const nv = pop();
-      if (nv.s) keyCodeVars.delete(nv.s.toLowerCase());
+      if (nv.s) {
+        const vnLower = nv.s.toLowerCase();
+        keyCodeVars.delete(vnLower);
+        keyObjVars.delete(vnLower);
+        keyIsDownFnVars.delete(vnLower);
+      }
     } else if (code === 0x87 && pStart < pEnd) {
       // ActionStoreRegister
       const rIdx = bytes[pStart];
@@ -409,15 +449,45 @@ export function scanAvm1BytecodeUsedKeys(
       // ActionGetMember
       const prop = pop();
       const obj = pop();
-      const objL = (obj.s || '').toLowerCase();
       const propL = (prop.s || '').toLowerCase();
-      if (objL === 'key' && Object.prototype.hasOwnProperty.call(FLASH_KEY_CONSTS, propL)) {
+      if (isKeyObjectItem(obj) && Object.prototype.hasOwnProperty.call(FLASH_KEY_CONSTS, propL)) {
         const kc = FLASH_KEY_CONSTS[propL];
         addConstKey(kc);
         push({ kind: 'num', n: kc });
+      } else if (isKeyObjectItem(obj) && propL === 'isdown') {
+        push({ kind: 'keyIsDownFn', s: 'isDown' });
+      } else if (obj.kind === 'keyMap' && prop.kind === 'num' && prop.n !== undefined) {
+        addPolledKey(Math.round(prop.n));
+        push({ kind: 'other' });
       } else {
         push({ kind: 'other' });
       }
+    } else if (code === 0x4F) {
+      // ActionSetMember: pop val, pop prop, pop obj -> detect custom keyMap wrappers like keys[Key.getCode()] = true
+      pop();
+      const prop = pop();
+      const obj = pop();
+      if (prop.kind === 'keyCode' && obj.s) {
+        keyMapVars.add(obj.s.toLowerCase());
+        hasKeyPolling = true;
+      }
+    } else if (code === 0x3D) {
+      // ActionCallFunction: pop fnName, pop argc, pop args[0..argc-1]
+      const fnVal = pop();
+      const argcVal = pop();
+      const argc = Math.max(0, Math.min(16, Math.round(argcVal.n ?? 0)));
+      const args: ScanItem[] = [];
+      for (let a = 0; a < argc; a++) args.push(pop());
+      const fnL = (fnVal.s || '').toLowerCase();
+      if (fnVal.kind === 'keyIsDownFn' || (fnL && keyIsDownFnVars.has(fnL))) {
+        hasKeyPolling = true;
+        if (args[0]?.kind === 'num' && args[0].n !== undefined) {
+          addPolledKey(Math.round(args[0].n));
+        } else {
+          sawDynamicKeyPoll = true;
+        }
+      }
+      push({ kind: 'other' });
     } else if (code === 0x52) {
       // ActionCallMethod
       const mVal = pop();
@@ -426,18 +496,19 @@ export function scanAvm1BytecodeUsedKeys(
       const argc = Math.max(0, Math.min(16, Math.round(argcVal.n ?? 0)));
       const args: ScanItem[] = [];
       for (let a = 0; a < argc; a++) args.push(pop());
-      const objL = (obj.s || '').toLowerCase();
       const mL = (mVal.s || '').toLowerCase();
-      if (objL === 'key' && mL === 'isdown') {
+      if (isKeyObjectItem(obj) && mL === 'isdown') {
         hasKeyPolling = true;
         if (args[0]?.kind === 'num' && args[0].n !== undefined) {
           addPolledKey(Math.round(args[0].n));
+        } else {
+          sawDynamicKeyPoll = true;
         }
         push({ kind: 'other' });
-      } else if (objL === 'key' && (mL === 'getcode' || mL === 'getascii')) {
+      } else if (isKeyObjectItem(obj) && (mL === 'getcode' || mL === 'getascii')) {
         hasKeyPolling = true;
         push({ kind: 'keyCode' });
-      } else if (objL === 'key' && mL === 'addlistener') {
+      } else if (isKeyObjectItem(obj) && mL === 'addlistener') {
         hasKeyPolling = true;
         push({ kind: 'other' });
       } else {
@@ -454,18 +525,22 @@ export function scanAvm1BytecodeUsedKeys(
       }
       push({ kind: 'other' });
     } else if (code === 0x9B || code === 0x8E) {
-      // ActionDefineFunction / ActionDefineFunction2: isolate inner stack, regs, and keyCodeVars
+      // ActionDefineFunction / ActionDefineFunction2: isolate inner stack, regs, and key taint
       const codeSize = pEnd - pStart >= 2 ? (bytes[pEnd - 2] | (bytes[pEnd - 1] << 8)) : 0;
       if (codeSize > 0) {
         fnScopeStack.push({
           endOff: Math.min(len, pEnd + codeSize),
           savedRegs: new Map(regs),
           savedKeyCodeVars: new Set(keyCodeVars),
+          savedKeyObjVars: new Set(keyObjVars),
+          savedKeyIsDownFnVars: new Set(keyIsDownFnVars),
         });
       }
       stack.length = 0;
       regs = new Map<number, ScanItem>();
       keyCodeVars = new Set<string>();
+      keyObjVars = new Set<string>();
+      keyIsDownFnVars = new Set<string>();
     }
   }
 
@@ -475,7 +550,16 @@ export function scanAvm1BytecodeUsedKeys(
     });
   }
 
-  return Array.from(polledKeys.values());
+  const keys = Array.from(polledKeys.values());
+  const hasOpaqueKeyWrapper = Boolean(hasKeyPolling && (keys.length === 0 || sawDynamicKeyPoll));
+  return { keys, hasKeyPolling, hasOpaqueKeyWrapper };
+}
+
+export function scanAvm1BytecodeUsedKeys(
+  bytes: Uint8Array,
+  options?: { skipFrameworkClasses?: boolean }
+): SwfKeyBindingSpec[] {
+  return inspectAvm1BytecodeKeyUsage(bytes, options).keys;
 }
 
 interface Avm1StackVal {
@@ -666,9 +750,11 @@ export function parseDoAction(
       const rawSlice = reader.sliceBytes(rawActionStart, tagEndOffset);
       if (rawSlice.length > 0) {
         record.rawBytecodeB64 = bytesToBase64(rawSlice);
-        const scannedKeys = scanAvm1BytecodeUsedKeys(rawSlice);
-        if (scannedKeys.length > 0) {
-          record.usedKeys!.push(...scannedKeys);
+        const keyInfo = inspectAvm1BytecodeKeyUsage(rawSlice);
+        if (keyInfo.hasKeyPolling) record.usesRuntimeKeyboardApi = true;
+        if (keyInfo.hasOpaqueKeyWrapper) record.hasOpaqueKeyWrapper = true;
+        if (keyInfo.keys.length > 0) {
+          record.usedKeys!.push(...keyInfo.keys);
         }
       }
     }
@@ -1316,10 +1402,22 @@ export function parseDoAction(
 
     // 1. Key.isDown(keyCode) (case-insensitive for Flash 5/6 e.g. key.isDown(key.Right))
     if ((objNameLower === 'key' && nameLower === 'isdown') || nameLower === 'key.isdown') {
+      record.usesRuntimeKeyboardApi = true;
       const kcVal = args[0];
-      const kc = kcVal?.kind === 'num' ? Math.round(kcVal.numVal || 0) : parseInt(String(kcVal?.strVal || '32'), 10);
-      const spec = registerKey(kc);
-      stack.push({ kind: 'sexpr', code: `(= ${spec.varName} 1)` });
+      const kc =
+        kcVal?.kind === 'num'
+          ? Math.round(kcVal.numVal || 0)
+          : kcVal?.kind === 'str' && /^\d+$/.test(kcVal.strVal || '')
+            ? parseInt(kcVal.strVal!, 10)
+            : NaN;
+      if (Number.isFinite(kc) && isValidFlashGameplayKeyCode(kc)) {
+        const spec = registerKey(kc);
+        stack.push({ kind: 'sexpr', code: `(= ${spec.varName} 1)` });
+      } else {
+        record.hasOpaqueKeyWrapper = true;
+        markUnlifted('dynamic-key-isdown');
+        stack.push({ kind: 'num', numVal: 0 });
+      }
       return;
     }
 
@@ -1526,7 +1624,10 @@ export function parseDoAction(
   evalRange(0, instrs.length, undefined, [], record.statements!, defaultClipPrefix, new Map());
   if (instrs.length > 0) {
     const rawSliceForKeys = reader.sliceBytes(rawActionStart, tagEndOffset);
-    for (const sk of scanAvm1BytecodeUsedKeys(rawSliceForKeys)) {
+    const keyInfo = inspectAvm1BytecodeKeyUsage(rawSliceForKeys);
+    if (keyInfo.hasKeyPolling) record.usesRuntimeKeyboardApi = true;
+    if (keyInfo.hasOpaqueKeyWrapper) record.hasOpaqueKeyWrapper = true;
+    for (const sk of keyInfo.keys) {
       registerKey(sk.keyCode);
     }
   }
@@ -2127,6 +2228,362 @@ export function summarizeAbcTraits(abcBytes: Uint8Array): SwfAbcTraitSummary[] {
 }
 
 /**
+ * Lightweight, strictly bounds-checked AS3 ABC method_body keyCode literal scanner.
+ * Recovers gameplay keycodes from `e.keyCode == 37` / `switch (e.keyCode)` comparisons
+ * even when an AS3 SWF omits `flash.ui.Keyboard` constants or obfuscates class/method names.
+ */
+function scanAbcMethodBodiesForKeyCodes(abcBytes: Uint8Array): { keyCodes: number[]; sawKeyCodeProp: boolean; hasObfuscatedNames: boolean } {
+  const found = new Set<number>();
+  let sawKeyCodeProp = false;
+  let hasObfuscatedNames = false;
+  if (!abcBytes || abcBytes.length < 16) return { keyCodes: [], sawKeyCodeProp, hasObfuscatedNames };
+
+  let pos = 0;
+  const len = abcBytes.length;
+  const readU8 = (): number => (pos < len ? abcBytes[pos++] : 0);
+  const readU16 = (): number => {
+    if (pos + 2 > len) { pos = len; return 0; }
+    const v = abcBytes[pos] | (abcBytes[pos + 1] << 8);
+    pos += 2;
+    return v;
+  };
+  const readU30 = (): number => {
+    let result = 0;
+    let shift = 0;
+    for (let i = 0; i < 5; i++) {
+      if (pos >= len) return result >>> 0;
+      const b = abcBytes[pos++];
+      result |= (b & 0x7f) << shift;
+      if ((b & 0x80) === 0) break;
+      shift += 7;
+    }
+    return result >>> 0;
+  };
+  const readS32 = (): number => {
+    let result = 0;
+    let shift = 0;
+    let b = 0;
+    for (let i = 0; i < 5; i++) {
+      if (pos >= len) return result | 0;
+      b = abcBytes[pos++];
+      result |= (b & 0x7f) << shift;
+      shift += 7;
+      if ((b & 0x80) === 0) {
+        if (shift < 32 && (b & 0x40)) result |= (~0 << shift);
+        break;
+      }
+    }
+    return result | 0;
+  };
+  const skipBytes = (n: number) => { pos = Math.min(len, pos + Math.max(0, n)); };
+  const readUtf8 = (n: number): string => {
+    const safeN = Math.min(Math.max(0, n), len - pos);
+    const slice = abcBytes.subarray(pos, pos + safeN);
+    pos += safeN;
+    try {
+      return new TextDecoder('utf-8', { fatal: false }).decode(slice);
+    } catch {
+      let s = '';
+      for (let i = 0; i < slice.length; i++) s += String.fromCharCode(slice[i]);
+      return s;
+    }
+  };
+  const skipTraits = () => {
+    const tCount = Math.min(readU30(), 2048);
+    for (let t = 0; t < tCount && pos < len; t++) {
+      readU30(); // name
+      const kb = readU8();
+      const kind = kb & 0x0f;
+      const attrs = (kb >> 4) & 0x0f;
+      if (kind === 0 || kind === 6) {
+        readU30();
+        readU30();
+        const vi = readU30();
+        if (vi !== 0) readU8();
+      } else if (kind === 1 || kind === 2 || kind === 3 || kind === 4 || kind === 5) {
+        readU30();
+        readU30();
+      }
+      if (attrs & 0x04) {
+        const mc = Math.min(readU30(), 256);
+        for (let m = 0; m < mc && pos < len; m++) readU30();
+      }
+    }
+  };
+
+  try {
+    const minor = readU16();
+    const major = readU16();
+    if (major < 46 || major > 47 || minor > 32) return { keyCodes: [], sawKeyCodeProp, hasObfuscatedNames };
+
+    const ints: number[] = [0];
+    const intCount = Math.min(readU30(), 65536);
+    for (let i = 1; i < intCount && pos < len; i++) ints.push(readS32());
+
+    const uints: number[] = [0];
+    const uintCount = Math.min(readU30(), 65536);
+    for (let i = 1; i < uintCount && pos < len; i++) uints.push(readU30());
+
+    const doubleCount = Math.min(readU30(), 65536);
+    if (doubleCount > 1) skipBytes((doubleCount - 1) * 8);
+
+    const strings: string[] = [''];
+    const strCount = Math.min(readU30(), 65536);
+    let obfuscatedCount = 0;
+    for (let i = 1; i < strCount && pos < len; i++) {
+      const s = readUtf8(readU30());
+      strings.push(s);
+      if (s.length >= 2 && /[\x01-\x08\x0e-\x1f\u00a7]/.test(s)) obfuscatedCount++;
+    }
+    if (obfuscatedCount >= 3) hasObfuscatedNames = true;
+
+    const nsCount = Math.min(readU30(), 65536);
+    for (let i = 1; i < nsCount && pos < len; i++) { readU8(); readU30(); }
+
+    const nsSetCount = Math.min(readU30(), 65536);
+    for (let i = 1; i < nsSetCount && pos < len; i++) {
+      const cnt = Math.min(readU30(), 1024);
+      for (let j = 0; j < cnt && pos < len; j++) readU30();
+    }
+
+    const mnCount = Math.min(readU30(), 65536);
+    const keyCodeMultinames = new Set<number>();
+    const mnLocalNames: string[] = [''];
+    for (let i = 1; i < mnCount && pos < len; i++) {
+      const kind = readU8();
+      let nm = '';
+      if (kind === 0x07 || kind === 0x0d) {
+        readU30();
+        nm = strings[readU30()] || '';
+      } else if (kind === 0x0f || kind === 0x10) {
+        nm = strings[readU30()] || '';
+      } else if (kind === 0x11 || kind === 0x12) {
+        nm = '*';
+      } else if (kind === 0x09 || kind === 0x0e) {
+        nm = strings[readU30()] || '';
+        readU30();
+      } else if (kind === 0x1b || kind === 0x1c) {
+        readU30();
+        nm = '*';
+      } else if (kind === 0x1d) {
+        readU30();
+        const pc = Math.min(readU30(), 32);
+        for (let p = 0; p < pc && pos < len; p++) readU30();
+        nm = 'Vector';
+      } else {
+        return { keyCodes: [], sawKeyCodeProp, hasObfuscatedNames };
+      }
+      mnLocalNames.push(nm);
+      if (nm === 'keyCode' || nm === 'charCode') {
+        keyCodeMultinames.add(i);
+        sawKeyCodeProp = true;
+      }
+    }
+
+    if (keyCodeMultinames.size === 0) {
+      return { keyCodes: [], sawKeyCodeProp, hasObfuscatedNames };
+    }
+
+    // Skip method_info
+    const methodCount = Math.min(readU30(), 65536);
+    for (let i = 0; i < methodCount && pos < len; i++) {
+      const pc = readU30();
+      readU30();
+      for (let p = 0; p < pc && pos < len; p++) readU30();
+      readU30();
+      const fl = readU8();
+      if (fl & 0x08) {
+        const oc = Math.min(readU30(), 256);
+        for (let o = 0; o < oc && pos < len; o++) { readU30(); readU8(); }
+      }
+      if (fl & 0x80) {
+        for (let p = 0; p < pc && pos < len; p++) readU30();
+      }
+    }
+    // Skip metadata_info
+    const metaCount = Math.min(readU30(), 65536);
+    for (let i = 0; i < metaCount && pos < len; i++) {
+      readU30();
+      const ic = Math.min(readU30(), 512);
+      for (let k = 0; k < ic && pos < len; k++) { readU30(); readU30(); }
+    }
+    // Skip instance_info + class_info
+    const classCount = Math.min(readU30(), 4096);
+    for (let i = 0; i < classCount && pos < len; i++) {
+      readU30(); readU30();
+      const fl = readU8();
+      if (fl & 0x08) readU30();
+      const ifc = Math.min(readU30(), 256);
+      for (let k = 0; k < ifc && pos < len; k++) readU30();
+      readU30();
+      skipTraits();
+    }
+    for (let i = 0; i < classCount && pos < len; i++) {
+      readU30();
+      skipTraits();
+    }
+    // Skip script_info
+    const scriptCount = Math.min(readU30(), 4096);
+    for (let i = 0; i < scriptCount && pos < len; i++) {
+      readU30();
+      skipTraits();
+    }
+
+    // Walk method_body_info
+    const bodyCount = Math.min(readU30(), 8192);
+    let totalSteps = 0;
+    const MAX_ABC_SCAN_STEPS = 25000;
+
+    for (let b = 0; b < bodyCount && pos < len && totalSteps < MAX_ABC_SCAN_STEPS; b++) {
+      readU30(); // method
+      readU30(); // max_stack
+      readU30(); // local_count
+      readU30(); // init_scope_depth
+      readU30(); // max_scope_depth
+      const codeLen = readU30();
+      const codeStart = pos;
+      const codeEnd = Math.min(len, codeStart + codeLen);
+      pos = codeEnd;
+
+      // Skip exception_info and traits
+      const excCount = Math.min(readU30(), 512);
+      for (let e = 0; e < excCount && pos < len; e++) {
+        readU30(); readU30(); readU30(); readU30(); readU30();
+      }
+      skipTraits();
+
+      // Quick check: scan this body's bytecode only if codeLen is reasonable
+      if (codeLen === 0 || codeLen > 65536) continue;
+
+      type AbcItem = { kind: 'keyCode' | 'num' | 'other'; n?: number };
+      const st: AbcItem[] = [];
+      const locals = new Map<number, AbcItem>();
+      const popA = (): AbcItem => (st.length > 0 ? st.pop()! : { kind: 'other' });
+      const pushA = (it: AbcItem) => { if (st.length > 32) st.shift(); st.push(it); };
+
+      let cp = codeStart;
+      const rU8 = () => (cp < codeEnd ? abcBytes[cp++] : 0);
+      const rU30 = () => {
+        let r = 0; let sh = 0;
+        for (let k = 0; k < 5 && cp < codeEnd; k++) {
+          const v = abcBytes[cp++];
+          r |= (v & 0x7f) << sh;
+          if ((v & 0x80) === 0) break;
+          sh += 7;
+        }
+        return r >>> 0;
+      };
+      const rS24 = () => { cp = Math.min(codeEnd, cp + 3); };
+
+      while (cp < codeEnd && totalSteps < MAX_ABC_SCAN_STEPS) {
+        totalSteps++;
+        const op = rU8();
+        if (op === 0x24) {
+          // pushbyte
+          const v = rU8();
+          pushA({ kind: 'num', n: v >= 128 ? v - 256 : v });
+        } else if (op === 0x25) {
+          // pushshort
+          pushA({ kind: 'num', n: rU30() });
+        } else if (op === 0x2D) {
+          // pushint
+          const idx = rU30();
+          pushA({ kind: 'num', n: ints[idx] ?? 0 });
+        } else if (op === 0x2E) {
+          // pushuint
+          const idx = rU30();
+          pushA({ kind: 'num', n: uints[idx] ?? 0 });
+        } else if (op === 0x66 || op === 0x60) {
+          // getproperty / getlex
+          const mn = rU30();
+          if (op === 0x66) popA();
+          if (keyCodeMultinames.has(mn)) {
+            pushA({ kind: 'keyCode' });
+          } else {
+            const localNm = mnLocalNames[mn] || '';
+            const kc = localNm === localNm.toUpperCase() && localNm.length >= 2 ? FLASH_KEY_CONSTS[localNm.toLowerCase()] : undefined;
+            if (kc !== undefined) pushA({ kind: 'num', n: kc });
+            else pushA({ kind: 'other' });
+          }
+        } else if (op === 0x62) {
+          // getlocal
+          pushA(locals.get(rU30()) || { kind: 'other' });
+        } else if (op === 0x63) {
+          // setlocal
+          locals.set(rU30(), popA());
+        } else if (op >= 0xD0 && op <= 0xD3) {
+          // getlocal_0..3
+          pushA(locals.get(op - 0xD0) || { kind: 'other' });
+        } else if (op >= 0xD4 && op <= 0xD7) {
+          // setlocal_0..3
+          locals.set(op - 0xD4, popA());
+        } else if (op === 0x2A) {
+          // dup
+          if (st.length > 0) pushA({ ...st[st.length - 1] });
+        } else if (op === 0x29) {
+          // pop
+          popA();
+        } else if (op === 0x13 || op === 0x14 || op === 0x19 || op === 0x1A || op === 0xAB || op === 0xAC) {
+          // ifeq / ifne / ifstricteq / ifstrictne / equals / strictequals
+          if (op <= 0x1A) rS24();
+          const rhs = popA();
+          const lhs = popA();
+          if (lhs.kind === 'keyCode' && rhs.kind === 'num' && rhs.n !== undefined && isValidFlashGameplayKeyCode(rhs.n)) {
+            found.add(Math.round(rhs.n));
+          } else if (rhs.kind === 'keyCode' && lhs.kind === 'num' && lhs.n !== undefined && isValidFlashGameplayKeyCode(lhs.n)) {
+            found.add(Math.round(lhs.n));
+          }
+          if (op >= 0xAB) pushA({ kind: 'other' });
+        } else if (
+          op === 0x0C || op === 0x0D || op === 0x0E || op === 0x0F || op === 0x10 || op === 0x11 ||
+          op === 0x12 || op === 0x15 || op === 0x16 || op === 0x17 || op === 0x18
+        ) {
+          rS24();
+          st.length = 0;
+        } else if (op === 0x1B) {
+          // lookupswitch
+          rS24();
+          const maxCase = Math.min(rU30(), 512);
+          for (let c = 0; c <= maxCase && cp < codeEnd; c++) rS24();
+          st.length = 0;
+        } else if (op === 0x46 || op === 0x4A || op === 0x4C || op === 0x4E || op === 0x4F) {
+          // callproperty / constructprop / callproplex / callsupervoid / callpropvoid (u30 mn, u30 argc)
+          rU30(); rU30();
+          st.length = 0;
+        } else if (op === 0x41 || op === 0x42 || op === 0x49) {
+          // call / construct / constructsuper (u30 argc)
+          rU30();
+          st.length = 0;
+        } else if (op === 0x43 || op === 0x44) {
+          // callmethod / callstatic (u30 idx, u30 argc)
+          rU30(); rU30();
+          st.length = 0;
+        } else if (op === 0x45 || op === 0x4B) {
+          // callsuper / callsuperid (u30 mn, u30 argc)
+          rU30(); rU30();
+          st.length = 0;
+        } else if (
+          op === 0x04 || op === 0x05 || op === 0x06 || op === 0x08 || op === 0x2C || op === 0x2F ||
+          op === 0x31 || op === 0x40 || op === 0x55 || op === 0x56 || op === 0x58 || op === 0x59 ||
+          op === 0x5D || op === 0x5E || op === 0x61 || op === 0x65 || op === 0x68 || op === 0x6A ||
+          op === 0x6C || op === 0x6D || op === 0x6E || op === 0x6F || op === 0x80 || op === 0x86 ||
+          op === 0x92 || op === 0x94 || op === 0xB2 || op === 0xC2 || op === 0xC3 || op === 0xF0 || op === 0xF1
+        ) {
+          rU30();
+        } else if (op === 0x09 || op === 0x20 || op === 0x21 || op === 0x26 || op === 0x27 || op === 0x28 || op === 0x30 || op === 0x47 || op === 0x48 || op === 0x1D || op === 0x73 || op === 0x74 || op === 0x75 || op === 0x76 || op === 0x70 || op === 0xA0 || op === 0xA1 || op === 0xA2 || op === 0xA3 || op === 0xA4 || op === 0x90 || op === 0x91 || op === 0x93 || op === 0x96 || op === 0xA8 || op === 0xA9 || op === 0xAA || op === 0xAD || op === 0xAE || op === 0xAF || op === 0xB0 || op === 0xC5 || op === 0xC6 || op === 0xC7) {
+          // 0-operand common opcodes
+        } else {
+          // Unknown/rare opcode: stop scanning this method body safely rather than desyncing
+          break;
+        }
+      }
+    }
+  } catch {}
+
+  return { keyCodes: Array.from(found), sawKeyCodeProp, hasObfuscatedNames };
+}
+
+/**
  * Extracts ActionScript 3.0 bytecode from DoABCDefine (Tag 72) and DoABC2 (Tag 82) tags.
  */
 export function parseDoABC(
@@ -2201,6 +2658,8 @@ export function parseDoABC(
       ['scrollRect', /\bscrollRect\b/],
       ['ColorTransform', /\bColorTransform\b/],
       ['TextField', /\bTextField\b/],
+      ['loadBytes', /\bloadBytes\b/],
+      ['PackedSWF', /\b(?:MochiCrypt|DoSWF|SecureSWF|SWFEncrypt|Kindisoft|Amayeta)\b/i],
     ];
     for (const s of strings) {
       if (knownLabels.includes(s.toLowerCase())) {
@@ -2214,10 +2673,11 @@ export function parseDoABC(
         }
       }
     }
+
+    const seenAs3Keys = new Set<number>();
     const hasFlashUiKeyboard =
       strings.includes('Keyboard') && (strings.includes('flash.ui') || signalSet.has('KeyboardEvent'));
     if (hasFlashUiKeyboard) {
-      const seenAs3Keys = new Set<number>();
       for (const s of strings) {
         if (s === s.toUpperCase() && s.length >= 2) {
           const kc = FLASH_KEY_CONSTS[s.toLowerCase()];
@@ -2227,6 +2687,28 @@ export function parseDoABC(
           }
         }
       }
+    }
+
+    // Scan actual ABC method_body bytecode for `e.keyCode == <num>` comparisons (works even without
+    // flash.ui.Keyboard constants or when class/method identifiers are obfuscated).
+    if (remainingBytes.length >= 16) {
+      const abcScan = scanAbcMethodBodiesForKeyCodes(remainingBytes);
+      if (abcScan.hasObfuscatedNames) signalSet.add('ObfuscatedABC');
+      if (abcScan.sawKeyCodeProp || signalSet.has('KeyboardEvent') || hasFlashUiKeyboard) {
+        record.usesRuntimeKeyboardApi = true;
+      }
+      for (const kc of abcScan.keyCodes) {
+        if (!seenAs3Keys.has(kc)) {
+          seenAs3Keys.add(kc);
+          record.usedKeys!.push(mapFlashKeyCode(kc));
+        }
+      }
+      if (record.usesRuntimeKeyboardApi && seenAs3Keys.size === 0) {
+        record.hasOpaqueKeyWrapper = true;
+      }
+    } else if (signalSet.has('KeyboardEvent') || hasFlashUiKeyboard) {
+      record.usesRuntimeKeyboardApi = true;
+      if (seenAs3Keys.size === 0) record.hasOpaqueKeyWrapper = true;
     }
   } catch {}
 

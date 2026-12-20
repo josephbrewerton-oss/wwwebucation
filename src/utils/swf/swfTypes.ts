@@ -120,6 +120,7 @@ export interface SwfMetadata {
   xmpMetadata?: SwfXmpMetadata;
   lazyShapeCount?: number;
   vmCompressed?: boolean;
+  keyBindingDiagnostics?: SwfKeyBindingDiagnostics;
   importDebugSummary?: {
     totalTagsParsed: number;
     cachedDefsShapes: number;
@@ -127,6 +128,15 @@ export interface SwfMetadata {
     bucketErrors?: SwfCentrifugeReport['bucketErrors'];
     centrifugeVerdict?: SwfCentrifugeVerdict;
   };
+}
+
+export interface SwfKeyBindingDiagnostics {
+  declaredCount: number;
+  hasRuntimeKeyboardApi: boolean;
+  opaqueKeyWrapper: boolean;
+  packedOrObfuscatedAs3: boolean;
+  runtimePassthroughActive: boolean;
+  note?: string;
 }
 
 export interface SwfXmpMetadata {
@@ -355,6 +365,8 @@ export interface SwfActionRecord {
   eventHandlers?: { target: string; event: string; statements: Avm1LiftedStatement[] }[];
   timerRequests?: SwfTimerRequest[];
   usedKeys?: SwfKeyBindingSpec[];
+  usesRuntimeKeyboardApi?: boolean;
+  hasOpaqueKeyWrapper?: boolean;
   referencedProps?: Set<string>;
   poolRequests?: { sourceClip: string; poolBase: string }[];
   dragTargets?: string[];

@@ -1021,6 +1021,7 @@ async function runSimulations() {
     loadScript('ast-expr.js');
     loadScript('ast-parser.js');
     loadScript('ast-bytecode-decoder.js');
+    loadScript('ast-script-vm.js');
     loadScript('ast-binding-runtime.js');
     loadScript('site-gestures-profile.js');
     loadScript('ast-scene-mount.js');
@@ -1062,6 +1063,9 @@ async function runSimulations() {
 
     const tick = (frames = 1, dtSec = 1 / 60) => {
       for (let i = 0; i < frames; i++) {
+        if (engine.scriptVm && typeof engine.scriptVm.hasTick === 'function' && engine.scriptVm.hasTick()) {
+          engine.scriptVm.step(dtSec);
+        }
         engine.applyBindings(0, dtSec, true);
       }
     };
@@ -3879,8 +3883,8 @@ async function runSimulations() {
       writeTag(tw, 9, new Uint8Array([0x0f, 0x17, 0x2a]));
       writeTag(tw, 22, buildRectShapeTag(1, 0, 0, 60, 40, [56, 189, 248, 255]));
       writeTag(tw, 22, buildRectShapeTag(2, 0, 0, 70, 50, [34, 197, 94, 255]));
-      writeTag(tw, 26, buildPlaceObject2Tag({ depth: 1, charId: 1, name: 'card', txPx: 80, tyPx: 120 }));
-      writeTag(tw, 26, buildPlaceObject2Tag({ depth: 2, charId: 2, name: 'slot', txPx: 320, tyPx: 120 }));
+      writeTag(tw, 26, buildPlaceObject2Tag({ depth: 1, characterId: 1, name: 'card', matrix: { txPx: 80, tyPx: 120 } }));
+      writeTag(tw, 26, buildPlaceObject2Tag({ depth: 2, characterId: 2, name: 'slot', matrix: { txPx: 320, tyPx: 120 } }));
       const avm = new Avm1Builder()
         .setMember('card', 'onPress', (b) => {
           b.defineFunction('', (fn) => {
@@ -3920,7 +3924,7 @@ async function runSimulations() {
       const tw = new BitWriter();
       writeTag(tw, 9, new Uint8Array([0x0f, 0x17, 0x2a]));
       writeTag(tw, 22, buildRectShapeTag(1, 0, 0, 50, 20, [250, 204, 21, 255]));
-      writeTag(tw, 26, buildPlaceObject2Tag({ depth: 1, charId: 1, name: 'turret', txPx: 300, tyPx: 200 }));
+      writeTag(tw, 26, buildPlaceObject2Tag({ depth: 1, characterId: 1, name: 'turret', matrix: { txPx: 300, tyPx: 200 } }));
       const avm = new Avm1Builder()
         .defineFunction('onEnterFrame', (fn) => {
           fn.setMember('turret', '_rotation', (val) => {
@@ -3954,7 +3958,7 @@ async function runSimulations() {
     {
       const tw = new BitWriter();
       writeTag(tw, 22, buildRectShapeTag(1, 0, 0, 40, 40, [99, 102, 241, 255]));
-      writeTag(tw, 26, buildPlaceObject2Tag({ depth: 1, charId: 1, name: 'panel', txPx: 100, tyPx: 100 }));
+      writeTag(tw, 26, buildPlaceObject2Tag({ depth: 1, characterId: 1, name: 'panel', matrix: { txPx: 100, tyPx: 100 } }));
       const avm = new Avm1Builder()
         .callMethod('SharedObject', 'getLocal', [(a) => a.pushStr('quiz_scores')])
         .pop()
@@ -3983,7 +3987,7 @@ async function runSimulations() {
       // FileAttributes (Tag 69) with ActionScript3 bit (0x08)
       writeTag(tw, 69, new Uint8Array([0x08, 0x00, 0x00, 0x00]));
       writeTag(tw, 22, buildRectShapeTag(1, 0, 0, 40, 40, [14, 165, 233, 255]));
-      writeTag(tw, 26, buildPlaceObject2Tag({ depth: 1, charId: 1, name: 'hero', txPx: 120, tyPx: 120 }));
+      writeTag(tw, 26, buildPlaceObject2Tag({ depth: 1, characterId: 1, name: 'hero', matrix: { txPx: 120, tyPx: 120 } }));
       // Tag 82 (DoABC2): flags(4) + name("main\0") + synthetic ABC header + API strings
       const abcPayload = new BitWriter();
       abcPayload.writeUI32(1);
