@@ -31,7 +31,7 @@ import {
   buildDefineSpriteTag,
   buildDefineButton2Tag,
   SwfTagCode,
-} from '../test/utils/swfBinaryBuilder';
+} from './utils/swfBinaryBuilder';
 
 interface SimulationReport {
   name: string;

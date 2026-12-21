@@ -580,7 +580,7 @@ test('batch kernel benchmark: 2,000 frames x 64 mixed bindings vs compileAstFn c
 });
 
 test('real untouched cartridges (acid-alkali-titration & alphabet-basics) achieve exact DOM parity and real speedup', () => {
-  const { createHeadlessEngine } = require(path.resolve('scripts/invariants/harness.ts'));
+  const { createHeadlessEngine } = require(path.resolve('tests/invariants/harness.ts'));
 
   function makeMockStage(ids: string[]) {
     const map = new Map<string, any>();
@@ -684,7 +684,7 @@ test('real untouched 3D cartridges (dna-helix & solar-system) achieve exact 3D D
     assert.ok(Math.abs(lut24.sin[k] - Math.sin(th)) < 1e-15);
   }
 
-  const { createHeadlessEngine } = require(path.resolve('scripts/invariants/harness.ts'));
+  const { createHeadlessEngine } = require(path.resolve('tests/invariants/harness.ts'));
 
   function make3DMockStage(selectors: string[]) {
     const map = new Map<string, any>();

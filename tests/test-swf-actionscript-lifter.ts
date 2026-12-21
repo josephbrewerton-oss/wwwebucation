@@ -25,7 +25,7 @@ import {
   buildPlaceObject2Tag,
   writeSwfMatrix,
   Avm1Builder,
-} from '../test/utils/swfBinaryBuilder';
+} from './utils/swfBinaryBuilder';
 
 let passed = 0;
 let failed = 0;

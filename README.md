@@ -2,238 +2,147 @@
 Copyright (c) 2026 Joseph Brewerton
 Licensed under GNU AGPLv3 / Commercial Dual-License.
 -->
-### 🚀 [Open St Joseph's Curriculum Portal Live](https://josephbrewerton-oss.github.io/wwwebucation/)
 
-# ⚡ St Joseph's Edge Learning Engine & AST Vector Suite
+# WWWebucation
 
-> **0-Dependency Developing-World Teaching Aid & Deterministic Vector Media Platform**  
-> Powered by Native Web Standards (Zero React, **Vite `^8.3.6`**, **TypeScript `^5.6.3`**), the UK National Curriculum (Oak National Academy), Chromium Prompt API (Gemini Nano), bespoke `.astb` Bytecode Compilers, and Native SVG Vector Primitives.
+**Zero-dependency, offline-first educational web platform built for low-bandwidth schools, developing regions, and air-gapped environments.**
 
-[![Lighthouse Desktop](https://img.shields.io/badge/Lighthouse_Desktop-99%2F100-brightgreen)](https://pagespeed.web.dev/)
-[![Lighthouse Accessibility](https://img.shields.io/badge/Accessibility-96%2F100-brightgreen)](https://pagespeed.web.dev/)
-[![Best Practices](https://img.shields.io/badge/Best_Practices-100%2F100-brightgreen)](https://pagespeed.web.dev/)
-[![SEO](https://img.shields.io/badge/SEO-100%2F100-brightgreen)](https://pagespeed.web.dev/)
-[![Agentic Browsing](https://img.shields.io/badge/Agentic_Browsing-2%2F2-brightgreen)](https://pagespeed.web.dev/)
-[![Privacy](https://img.shields.io/badge/Privacy-Zero_Data_Egress-blue)](#-privacy--statutory-safeguarding)
-[![License: Dual AGPLv3 / Commercial](https://img.shields.io/badge/License-AGPLv3%20%2F%20Commercial-purple.svg)](#-licensing--terms)
+Live showcase: **[josephbrewerton-oss.github.io/wwwebucation](https://josephbrewerton-oss.github.io/wwwebucation/)**
+
+[![License: AGPLv3 / Commercial](https://img.shields.io/badge/License-AGPLv3%20%2F%20Commercial-blue.svg)](#licensing)
+[![Runtime Dependencies: 0](https://img.shields.io/badge/Runtime_Dependencies-0-brightgreen.svg)](./package.json)
+[![Privacy: Zero Data Egress](https://img.shields.io/badge/Privacy-Zero_Data_Egress-brightgreen.svg)](#privacy--safeguarding)
 
 ---
 
-## 🎯 Vision & Overview
+## Three Decoupled Products
 
-Traditional EdTech and AI tutoring platforms rely on centralized cloud infrastructure, charging £5–£20 per student/month to offset API compute bills. This creates deep digital divides in bandwidth-constrained, emerging, and underfunded educational environments.
+This repository contains **three independent products** engineered to work together or standalone without cloud backends, external CDNs, or runtime npm dependencies:
 
-Dedicated to St Joseph and created in the spirit of the Catholic Church’s preferential option for the poor, the **St Joseph's Engine** rejects modern web bloat and cloud dependency. By pairing quantized local neural inference via **Chromium Built-in AI (Gemini Nano)** with a deterministic, compiled binary bytecode VM (`.astb`) driving native SVG primitives, it delivers infinite, curriculum-aligned practice drills, Socratic tutoring, and 60 FPS interactive cartridges at **£0.00 marginal compute cost**—with zero network egress, complete offline capability, and a verified 99/100 Lighthouse performance rating on static hosting.
+| Product | Location | Role | Measured Footprint (gzipped) |
+| --- | --- | --- | --- |
+| **1. The Site** *(St Joseph's Curriculum Portal)* | `src/` | Zero-framework Web Components SPA hosting 95 UK National Curriculum & Catholic Sanctuary cartridges, offline PWA cache, teacher tools, and an on-device PDF 1.4 worksheet/booklet generator. | **18.2 KiB** entry JS (**32.1 KiB** full boot shell: JS + CSS + HTML) |
+| **2. The Avatar** *(BSL & Makaton Interpreter)* | `src/components/NativeBslInterpreter.ts`, `static/lexicons/bsl-signs.ast` | Procedural, 3D-projected SVG skeletal interpreter for British Sign Language (BANZSL) and Makaton with Hermite spline co-articulation and Document PiP—replacing sign-language video streams with vector kinematics. | **138.4 KiB** lazy chunk + **50.2 KiB** lexicon (`0 B` on initial boot) |
+| **3. Lumina Player** *(AST Vector Cartridge Runtime)* | `static/player/`, `packages/lumina-player/` | Domain-agnostic interactive vector VM executing `.ast` + `.svg` pairs or compiled `.astb` binary bytecode (`:Sim`, `:Slide`, `:App`, `:Film`) with a declarative Gesture VM, fixed 448 KiB WASM pool, and lazy Flash `.swf` (AVM1/AVM2) & sandboxed Script VM extensions. | **34.4 KiB** engine + **31.4 KiB** parser + **11.3 KiB** `.astb` decoder (lazy extensions loaded only when used) |
+
+For system diagrams, product interfaces, and the compilation/versioning pipeline, see **[`docs/ARCHITECTURE.md`](./docs/ARCHITECTURE.md)**.
 
 ---
 
-## 🏗️ Discrete Tri-System Architecture & Build Toolchain
+## Why This Exists
 
-Designed as a **0-dependency developing-world teaching aid**, the platform separates execution into **three discrete, independently deployable subsystems** rather than a monolithic framework bundle:
+Conventional interactive EdTech platforms ship multi-megabyte framework bundles, stream video/audio assets, and depend on cloud AI APIs that cost £5–£20 per student per month. That excludes rural schools, metered mobile connections, and air-gapped environments such as prison education units.
 
-1. **Host Portal SPA (`src/`)**: Native Web Standards & Web Components (`<app-shell>`, zero React), bundled via **Vite `^8.3.6`** (Rolldown / esbuild) and **TypeScript `^5.6.3`** with custom plugins (`astSceneAutoFinder`, `vite-raw-ast`, `non-blocking-css`).
-2. **AST Vector Player & Pure Gesture VM (`static/player/`, v2.6.0)**: Completely standalone `< 35 KB` core (`ast-engine.js`, `site-gestures.js`, `player-gestures.ast`, `player-ui.js`) with **0 runtime dependencies**, plus modular on-demand pure-SVG Flash `.swf` peer stacks (`ast-swf-shared.js`, `ast-avm1-*.js`, `ast-avm2-*.js`) lazy-loaded via `ast-lazy-loader.js`. Executes any `.ast` / `.astb` cartridge generically with zero hardcoded scene IDs or cartridge selectors. Interactive manifesto available at `/docs/lumina-architecture.ast` (`/player?preset=lumina-architecture`).
-3. **Procedural 3D BSL / Makaton In-Vision Interpreter (`src/components/NativeBslInterpreter.ts`)**: Discrete, zero-video SVG skeletal vector avatar (`<native-bsl-interpreter>`) driven by `/lexicons/bsl-signs.ast` and synchronized over `bslGlobalStore` / `postMessage` (`SPEECH_BOUNDARY`, `TOGGLE_BSL`).
+WWWebucation replaces video and heavy client frameworks with **declarative SVG + S-expression cartridges** compiled into compact binary bytecode (`.astb`), paired with procedural Web Audio, procedural SVG sign language, and optional on-device AI via Chromium's Prompt API (Gemini Nano) with deterministic offline fallbacks.
 
-```text
-┌─────────────────────────────────────────────────────────────────────────┐
-│                             BROWSER RUNTIME                             │
-│                                                                         │
-│   ┌────────────────────────────────┐    ┌───────────────────────────┐   │
-│   │    Stateless Shell / Host      │◄──►│    IndexedDB Storage      │   │
-│   │ (Zero-Dep Harness / Web Comp)  │    │ (Curriculum VFS & Cache)  │   │
-│   └───────────────┬────────────────┘    └───────────────────────────┘   │
-│                   │                                                     │
-│                   │ Hypercall Event Bus & Cartridge Loader              │
-│                   ▼                                                     │
-│   ┌─────────────────────────────────────────────────────────────────┐   │
-│   │                     S-Expression Compiler                       │   │
-│   │    Declarative AST  ──►  Bespoke Binary Bytecode (.astb)        │   │
-│   └───────────────────────────────┬─────────────────────────────────┘   │
-│                                   │                                     │
-│                   ┌───────────────┴───────────────┐                     │
-│                   ▼                               ▼                     │
-│   ┌──────────────────────────────┐ ┌────────────────────────────────┐   │
-│   │      On-Device Inference     │ │      WASM Substrate VM Core    │   │
-│   │  • Tier 1: Gemini Nano API   │ │  • Linear Memory Evaluator     │   │
-│   │  • Tier 2: WebLLM Fallback   │ │  • Deterministic 60 FPS Clock  │   │
-│   │  • Tier 3: AST Logic Rules   │ │  • Zero-Heap Direct Mutation   │   │
-│   └───────────────┬──────────────┘ └────────────────┬───────────────┘   │
-│                   │                                 │                   │
-│                   └────────────────┬────────────────┘                   │
-│                                    │                                    │
-│                                    ▼                                    │
-│   ┌─────────────────────────────────────────────────────────────────┐   │
-│   │                 Native SVG Vector Display Target                │   │
-│   │  • :Sim   - Continuous kinematics, LQR balance & ray telemetry  │   │
-│   │  • :Slide - Discrete pedagogical decks, CST virtues, rubrics    │   │
-│   │  • :Film  - Deterministic time curves & multilingual subtitles  │   │
-│   │  • Optical filters, scanlines, and phosphor tube geometries     │   │
-│   └─────────────────────────────────────────────────────────────────┘   │
-└─────────────────────────────────────────────────────────────────────────┘
-Key Architectural Pillars
-Compiled Binary Bytecode (.astb) & WASM VM: Declarative Lisp-style S-expressions compile directly down to a packed binary bytecode format (.astb). Evaluated inside a compact, zero-dependency WASM virtual machine that bypasses dynamic AST traversal, GC pressure, and framework reconciliation cycles during 60 FPS animation loops.
+- **Complete 95-module sample library:** ~416 KiB gzipped `.astb` bytecode + ~418 KiB gzipped `.svg` stages (~8.8 KiB average per interactive simulation, game, or decodable storybook).
+- **Zero ongoing data use once cached:** The Service Worker (`static/sw.js`) pins assets to a content-addressed `MANIFEST_HASH`, enabling full offline operation with 0 bytes of cloud egress.
+- **Zero runtime npm dependencies:** `package.json` ships `"dependencies": {}` and enforces a strict `< 20 KiB` gzipped entry JS budget at build time.
 
-Multi-Modal Scene Execution Engine:
+---
 
-:Sim (Continuous Dynamic State): Real-time physical kinematics (e.g., Inverted Pendulum LQR balance, CRT beam physics) locked to a continuous 60 FPS 
-Δt ticker.
+## Cartridge Compilation & Verification Pipeline
 
-:Slide (Discrete Exploratory Decks): Event-driven pedagogical units (e.g., Catholic Social Teaching, Liturgical Postures) that decouple user reflection from continuous clock drift.
+Cartridges are authored as declarative `.ast` + `.svg` pairs in `static/cartridges/` and compiled into versioned binary `.astb` files in `static/bytecode/`:
 
-:Film (Linear Narrative Choreography): Monotonically locked timelines (
-t∈[0.0,1.0]) synchronized with speech synthesis and multilingual subtitle tracks.
+1. **Single Shared Parser:** Both the runtime player and the TypeScript bytecode compiler parse `.ast` sources through the same frontend (`static/player/ast-parser.js`).
+2. **Static Linting & Cross-Validation:** `npm run audit:cartridges` and the compiler verify SVG target IDs (across bindings, gestures, scopes, ledgers, motions, and all 19 shared vector primitives) and lint Safe Mini-JS `(:script ...)` blocks for syntax balance, sandboxed globals, and missing function calls.
+3. **Incremental Bytecode Compilation:** `scripts/compile-ast-bytecode.ts` emits 16-byte-header `ASTB v1` binaries with ranked string tables, T9000 expression bytecode, and ASI-safe script compaction—cached by SHA-256 fingerprint (~32 ms warm rebuilds across 95 cartridges).
+4. **Cryptographic Signing:** Every `.ast`, `.svg`, and `.astb` artifact is hashed into `static/cartridge-checksums.json` and sealed into the Service Worker manifest digest.
 
-Pure Vector Hardware & CRT Emulation: Full hardware vector simulation (such as the MOS 6502 BBC Micro Model B) rendered purely via native SVG primitives, Bézier curves, radial gradients, and phosphor-glow filters. Zero heavy Canvas/WebGL runtime allocations; deterministic visual hydration and instant hot-patching of visual assets directly in the DOM.
+---
 
-3-Tier On-Device Inference Hierarchy:
+## Quick Start
 
-Tier 1 (Chromium Prompt API): Native, zero-heap Gemini Nano neural inference acting as a real-time state synthesizer and Socratic dialogue tutor.
+### Prerequisites
 
-Tier 2 (WebLLM via WebGPU): Local shader inference (SmolLM2-360M-Instruct-q4f16_1-MLC) with automatic memory probing for unsupported browsers.
+- **Node.js** `>= 20.0` (toolchain: **Vite `^8.4.4`**, **TypeScript `^5.6.3`**, **WABT**)
+- Optional for on-device AI tutoring: Chromium with built-in Prompt API flags enabled.
 
-Tier 3 (Deterministic S-Expression Synthesizer): Sub-5ms procedural rule engine executing offline without GPU or neural dependencies.
+### Install & Run Locally
 
-Decentralized Virtual Console & Self-Mounting Cartridges: Operates as a completely air-gapped, stateless execution console with 0 bytes transmitted to remote servers. Includes 82 canonical compiled vector cartridges (2.5 KB to 25 KB) self-declaring coordinates (:mount "/curriculum/..."), subject tags (:section), and access levels (:tier), including the **150-in-1 Electronic Project Lab** (`electronic-project-lab`, featuring 10 DC/AC/Radio/Digital circuits, a universal 8-pin ZIF DIP IC socket with 6 swappable classic ICs `NE555`/`CD4017`/`LM386`/`LM741`/`74HC00`/`74HC74`, and an interactive `WIRING SEQ` checklist), Design & Technology modular brick engineering (`modular-bricks`), real-time vehicle kinematics (`vector-racing`), and five illustrated UK DfE decodable phonics storybooks. Cold starts in under 15 ms using < 8 MB RAM with zero external audio assets.
-
-Zero-Bloat Documentation & On-Device PDF 1.4 Engine (0 KB Static PDFs): Synthesizes A4 classroom lab sheets, 10-project electronics wiring manuals, multi-cartridge Subject Booklets (with cover + Table of Contents + consolidated Teacher Answer Keys), and a 5-chapter Technical Architecture Dossier directly on the learner's device from existing `.astb`/`.ast` + `.svg` sources. Supports native vector `@media print`, 1-click offline `.pdf` binary downloads via a zero-dependency pure-TypeScript PDF 1.4 writer (`microPdfWriter.ts`, ~4.7 KB gzipped lazy chunk, 0 KB embedded fonts), and 45-language on-device translation (`self.Translator` + offline lexicons with `translate="no"` protection for pinouts, IC codes, and formulas).
-
-Analytic 3D Ray-Math & Symbolic Spatial Telemetry (Zero-GPU): Replaces heavy vision frames and video streams with compact S-expression tokens ((:ray-hit :target "#coil-core" :dist 4.2 :norm [0.0 1.0 0.0])). CPU-bound analytic geometry (< 15 KB JS) providing exact spatial hit-testing for real-time robotic and scientific kinematics.
-
-Decoupled, Headless AST Vector Player (< 35 KB core, v2.6.0): Framework-agnostic runtime (@stjosephs/ast-vector-player) built as a pure schema-driven VM (`ast-engine.js` + `site-gestures.js` + `player-gestures.ast` declarative skills & generic press-and-hold key/pointer loop), with lazy peer AVM1 & 164-opcode AVM2 JIT Flash `.swf` execution in pure SVG. Distributable as a headless engine, drop-in embed, LMS iframe (Canvas/Moodle/Google Classroom), or a single self-contained air-gapped .html bundle (< 45 KB) executable from a USB drive.
-
-Live Engine Performance Profiler & Diagnostics: Built-in `ASTProfiler` overlay with real-time rolling sparkline, sub-0.2 ms AST VM compute measurement, frame budget headroom tracking, and an interactive `⚡ Diagnostics` drawer displaying 60 FPS loop stability and WASM 7-page linear memory pool utilization.
-
-Real-Time British Sign Language (BSL) & Shakespeare Globe Suites: Procedural, vector-driven BANZSL 2-handed signing overlays with 60 FPS Hermite spline co-articulation and Document PiP support. Mathematically accurate 1599 Bankside Globe Theatre 3D stage geometry with spoken iambic pentameter metronomes and multi-branch dramaturgy.
-
-🤖 Machine Dossiers & Interactive Architecture Show & Tell
-/docs/lumina-architecture.ast: Interactive 4-chapter Show & Tell Manifesto cartridge (`:type "Slide"`), loadable directly via `/player?preset=lumina-architecture` or `/player.html?src=/docs/lumina-architecture.ast` (and compilable into a 5-chapter A4 Technical Dossier PDF on-device via the Player's **📄 Lab Sheet / PDF** drawer).
-
-/llms.txt: Concise machine context following the /llms.txt standard for fast agent retrieval.
-
-/llms-full.txt: Exhaustive technical dossier detailing the full 82-cartridge catalog, AST grammar, zero-bloat on-device PDF/Booklet engine, modular pure-SVG SWF runtime, and dual-track architecture.
-
-/robots.txt: Explicit permissions for search crawlers and AI agents (GPTBot, ClaudeBot, PerplexityBot, Google-Extended, etc.).
-
-/sitemap.xml: Standard XML sitemap indexing all public routes and curriculum cartridges.
-
-/sitemap.ast: Deterministic Lisp S-Expression sitemap and cartridge URI registry.
-
-/player/scenes.manifest.json: Machine-readable index of all production cartridges.
-
-📊 Performance & Benchmarks
-Audited on production builds via Google PageSpeed Insights:
-
-Metric	St Joseph's Engine Audit	Legacy Cloud EdTech Baseline
-Performance	99 / 100	~44 / 100
-Accessibility	96 / 100	~100 / 100
-Best Practices	100 / 100	~100 / 100
-SEO	100 / 100	~85 / 100
-Agentic Browsing	2 / 2 (Pass)	0 / 2
-Marginal Compute Cost	£0.00	£5–£20 / student / mo
-Data Egress	0 Bytes	Continuous API Streaming
-🔒 Privacy & Statutory Safeguarding
-Zero Telemetry: No pupil profiles, student queries, voice recordings, or behavioral telemetry leave the client browser.
-
-Local Sandboxed Processing: Socratic dialogues, dynamic grading, and physics mutations stay strictly within browser memory and local IndexedDB tables (EdgeLearningEngineDB).
-
-Statutory Compliance: Inherently compliant with UK GDPR (Article 25 Data Protection by Design & Default), the Data Protection Act 2018, the ICO Children's Code, and KCSIE guidelines. Multi-Academy Trusts can deploy immediately with zero DPO procurement overhead.
-
-🚀 Getting Started
-Prerequisites
-Node.js: v20.0.0 or higher
-
-Build Toolchain: **Vite `^8.3.6`** (Rolldown / esbuild `^0.28.1`), **TypeScript `^5.6.3`** (Zero React, 0 UI framework bloat)
-
-Chromium-based browser (optional on-device AI): Built-in AI flags enabled (`chrome://flags/#optimization-guide-on-device-model` and `chrome://flags/#prompt-api-for-gemini-nano`).
-
-Installation
-Bash
-git clone [https://github.com/josephbrewerton-oss/wwwebucation.git](https://github.com/josephbrewerton-oss/wwwebucation.git)
+```bash
+git clone https://github.com/josephbrewerton-oss/wwwebucation.git
 cd wwwebucation
 npm install
-Local Development
-Bash
-# Start local development server (port 3000)
 npm run dev
-Verification & Test Suites
-Bash
-# Run End-to-End AST & Manifest Determinism Test Suite
-npm run test:ast
+```
 
-# Run Cross-Subject Question Simulation Harness
-npm run test:simulations
+The development server listens on `http://localhost:3000`.
 
-# Run Physical Simulation Engine & Invariant Harness
-npm run test:invariants
+### Common Commands
 
-# Run Whiteboard Stylus Ink Serialization Harness
-npm run test:ink
-
-# Run Procedural BSL Interpreter Test Suite
-npm run test:bsl
-
-# Regenerate bytecode, manifests, WebMCP prompt-specs, and signed checksums after editing cartridges
+```bash
+# Recompile .astb bytecode, manifests, prompt specs, SHA-256 checksums, and SW digest
 npm run sync:cartridges
 
-# Run Cartridge Integrity & Deterministic Board-Game / Pure S-Expr Regression Suites
-npm run test:integrity && npm run test:games
-Production Build & Distribution
-Bash
-# Build optimized static production bundle
+# Static audit of all 95 cartridges (SVG targets, schemas, Safe Mini-JS scripts)
+npm run audit:cartridges
+
+# Type-check with TypeScript
+npm run lint
+
+# Run core verification suite (bytecode parity, paths, manifests, questions, SWF, ink, invariants, BSL, integrity, games, roadmap)
+npm test
+
+# Run extended parity & security suites
+npm run test:extended
+
+# Production build (runs full sync, WASM build, Vite bundle with <20 KiB entry JS guard, and sitemap)
 npm run build
 
-# Export clean-room, zero-source public release (/dist-public-release)
+# Export clean-room static distribution
 npm run export:dist
-🗺️ Roadmap & Field Testing
-[x] On-device Prompt API integration & Hypercall dispatch engine
+```
 
-[x] Developmental prompt calibration across UK Key Stages (KS1–KS4)
+---
 
-[x] Super Teacher Nano on-device Socratic tutor with Web Speech API
+## Repository Structure
 
-[x] Complete Oak National Academy curriculum mapping (402 lesson units)
+```text
+.
+├── src/                # Product 1 (Host Portal SPA) + Product 2 (BSL Avatar) + TS Bytecode Compiler
+├── static/
+│   ├── player/         # Product 3 (Standalone Lumina Player runtime, Gesture VM, WASM kernels, schemas)
+│   ├── cartridges/     # 95 canonical source cartridges (.ast + .svg)
+│   ├── bytecode/       # Compiled binary cartridges (.astb)
+│   ├── lexicons/       # Procedural BSL / Makaton sign lexicon (bsl-signs.ast)
+│   └── sw.js           # Offline Service Worker bound to MANIFEST_HASH
+├── packages/           # Package manifests (@wwwebucation/lumina-player, edge-runtime)
+├── scripts/            # Build, bytecode compilation, manifest, checksum, and audit CLIs
+├── tests/              # Consolidated verification, invariant, bytecode, BSL, SWF, and game suites
+└── docs/               # Architecture, specifications, WASM contract, and licensing docs
+```
 
-[x] Offline IndexedDB caching and fallback synthesis
+---
 
-[x] AST Vector Media Player with W3C Document PiP and 3D spatial engine
+## Privacy & Safeguarding
 
-[x] Analytic 3D Ray-Math & Symbolic Spatial Telemetry Subsystem (Zero-GPU)
+- **Zero Telemetry & Zero Data Egress:** No student profiles, answers, voice input, or behavioral analytics leave the browser.
+- **Local-Only State:** Progress, vaults, and offline caches remain strictly inside browser memory and local IndexedDB (`EdgeLearningEngineDB`).
+- **Designed for UK Schools:** Aligned with UK GDPR (Article 25 Data Protection by Design & Default), the Data Protection Act 2018, the ICO Children's Code, and KCSIE safeguarding expectations.
 
-[x] Native Smartboard Stylus Pen Layer with quadratic Bézier smoothing
+---
 
-[x] Legacy Adobe Flash (.swf) binary transcompiler to SVG + AST
+## Documentation & Policies
 
-[x] Peer-to-peer WebRTC classroom sync (TeacherBeaconPage)
+- **Architecture & Specs:** [Architecture Overview](./docs/ARCHITECTURE.md) · [AST Player Specification](./docs/AST_PLAYER_SPECIFICATION.md) · [WASM Architecture Contract](./docs/WASM_ARCHITECTURE_CONTRACT.md) · [ASTB Binary Roadmap](./docs/ASTB_BINARY_ROADMAP.md) · [Cartridge Creation Guide](./docs/CARTRIDGE_CREATION_GUIDE.md)
+- **Standalone Lumina Player:** [Player README](./static/player/README.md) · [Player Licensing](./static/player/LICENSING.md) · [Schema Spec](./static/player/schema/SPECIFICATION.md) · [Interactive Architecture Deck](/player?preset=lumina-architecture)
+- **Governance:** [Dual-Licensing Charter (`LICENSE.md`)](./LICENSE.md) · [Commercial / MAT SLA](./docs/B2B_MAT_SLA.md) · [Contributing](./CONTRIBUTING.md) · [Security Policy](./SECURITY.md) · [Accessibility Statement](./accessibility.md)
 
-[x] Discrete execution runtime modes (:Sim, :Slide, :Film)
+---
 
-[ ] Field trial deployment across low-connectivity test environments (Nigeria Pilot)
+## Licensing
 
-[ ] Dynamic WASSCE / JAMB curriculum mapping layer
+Contact: `joseph.brewerton@gmail.com` · Full terms: **[`LICENSE.md`](./LICENSE.md)**
 
-## 📚 Documentation & Policies
-
-- **Technical Specs:** [AST Player Specification](./docs/AST_PLAYER_SPECIFICATION.md) · [WASM Architecture Contract](./docs/WASM_ARCHITECTURE_CONTRACT.md) · [ASTB Binary Roadmap](./docs/ASTB_BINARY_ROADMAP.md) · [Cartridge Creation Guide](./docs/CARTRIDGE_CREATION_GUIDE.md) · [AST Tuple Grammar](./static/cartridges/tuples.md)
-- **Standalone Player:** [Player README](./static/player/README.md) · [Player Licensing](./static/player/LICENSING.md) · [Schema Spec](./static/player/schema/SPECIFICATION.md)
-- **Governance & Standards:** [Dual-Licensing Charter (`LICENSE.md`)](./LICENSE.md) · [Commercial / MAT SLA](./docs/B2B_MAT_SLA.md) · [Contributing](./CONTRIBUTING.md) · [Security Policy](./SECURITY.md) · [Accessibility Statement](./ACCESSIBILITY.md)
-
-## ⚖️ Licensing & Terms
-Contact: joseph.brewerton@gmail.com  
-Full charter: [LICENSE.md](./LICENSE.md)
-
-1. **Engine, Lumina Player & SDKs (Dual Licensing — `AGPL-3.0-or-later OR Commercial`)**
-   - **Track A — The Humanitarian Commons (GNU AGPLv3):** Free in perpetuity for state schools, Catholic dioceses, parishes, prison education units, educational charities, and emerging economies. Includes a copyleft network reciprocity clause preventing proprietary commercial enclosure without a Track B licence.
-   - **Track B — Enterprise Commercial Licence:** For commercial LMS vendors, proprietary EdTech providers, DOOH/kiosk fleets, or multi-academy trusts requiring closed-source embedding, white-label redistribution, sample-library relicensing, and custom SLAs.
-
+1. **Engine, Lumina Player, BSL Avatar & SDKs (`AGPL-3.0-or-later OR Commercial`)**
+   - **Track A (GNU AGPLv3):** Free in perpetuity for state schools, Catholic dioceses, parishes, prison education units, charities, and open-source use.
+   - **Track B (Commercial Licence):** Available for proprietary LMS embedding, white-label redistribution, DOOH/kiosk fleets, and custom SLAs.
 2. **`.ast` / `.astb` Format Spec, JSON Schema & Starter Templates (`MIT License`)**
-   - The declarative `.ast` / `.astb` specification (`docs/AST_PLAYER_SPECIFICATION.md`), JSON Schemas (`static/player/schema/`), and minimal starter templates (`src/services/skillTemplateRegistry.ts`) are licensed under the **MIT License** so anyone—or any AI tool—can target the format with zero copyleft friction.
-
-3. **User-Authored Cartridges (Explicit Cartridge Content Exception — `100% Author-Owned`)**
-   - Authoring, compiling, hosting, or playing your own `.ast`, `.svg`, or `.astb` media with Lumina Player does **not** bring your content under AGPLv3. Authors and publishers retain full ownership and licensing control over their own cartridges.
-
-4. **Bundled 89-Module St Joseph's Sample Library (`CC-BY-SA 4.0 OR Commercial` + `OGL v3.0`)**
-   - Original interactive modules in `static/cartridges/` are licensed under **CC-BY-SA 4.0** for open educational use, or available under **Track B Commercial** terms for proprietary redistribution.
-   - Curriculum frameworks, question structures, misconception taxonomies, and lesson sequences incorporate public educational datasets provided by Oak National Academy, used under the **Open Government Licence v3.0 (OGL v3.0)**:
-     - **Attribution:** Contains public sector information licensed under the Open Government Licence v3.0. Sourced from Oak National Academy.
-     - **Non-Endorsement:** This software is an independent platform and is not endorsed, sponsored, or certified by Oak National Academy or the UK Department for Education.
+   - Open format specifications and starter templates are MIT-licensed for frictionless third-party and AI authoring.
+3. **User-Authored Cartridges (`100% Author-Owned`)**
+   - Authoring, compiling, or running your own cartridges with Lumina Player does not place your content under AGPLv3.
+4. **Bundled 95-Module St Joseph's Sample Library (`CC-BY-SA 4.0 OR Commercial` + `OGL v3.0`)**
+   - Original cartridges in `static/cartridges/` are licensed under **CC-BY-SA 4.0** (or Track B Commercial).
+   - Curriculum structures incorporate public-sector educational datasets from Oak National Academy under the **Open Government Licence v3.0 (OGL v3.0)**; this project is independent and not endorsed by Oak National Academy or the UK Department for Education.

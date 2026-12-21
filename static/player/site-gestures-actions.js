@@ -1454,8 +1454,8 @@
     }
 
     const toggleKey = g.toggleVar || g.toggle;
-    const setKey = g.setVar || g.set || (!actionHandled && g.var && (g.val !== undefined || g.fromAttr !== undefined || g.valExpr !== undefined || g.expr !== undefined || attrVal !== undefined) ? g.var : null);
-    const stepKey = g.stepVar || (typeof g.step === 'string' ? g.step : null) || (!actionHandled && !setKey && g.var && g.delta !== undefined ? g.var : null);
+    const setKey = g.setVar || g.set || (!actionHandled && !toggleKey && g.var && (g.val !== undefined || g.fromAttr !== undefined || g.valExpr !== undefined || g.expr !== undefined || attrVal !== undefined) ? g.var : null);
+    const stepKey = g.stepVar || (typeof g.step === 'string' ? g.step : null) || (!actionHandled && !toggleKey && !setKey && g.var && g.delta !== undefined ? g.var : null);
     const holdKey = g.holdVar;
 
     if (toggleKey) {

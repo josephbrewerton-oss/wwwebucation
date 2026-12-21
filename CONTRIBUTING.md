@@ -16,7 +16,7 @@ Before writing or submitting code, ensure your changes adhere to these rules:
 2. **Fixed Memory Footprint:**
    * Total WASM linear memory is constrained to **448 KB**. Contributions must not expand memory pages without formal architectural approval.
 3. **Zero External Runtime Dependencies:**
-   * Do not add runtime `npm` packages, external WebGL/canvas libraries (e.g., Three.js), or CDN references. The runtime bundle must remain self-contained (< 35 KB).
+   * Do not add runtime `npm` packages, external WebGL/canvas libraries (e.g., Three.js), or CDN references. The host SPA initial entry JS bundle must remain `< 20 KiB` gzipped (enforced at build time).
 4. **Air-Gap & Zero Telemetry Integrity:**
    * Zero network calls, telemetry beacons, or external asset fetching are permitted at runtime. Cartridges must execute cleanly under `file://` or in completely offline environments.
 5. **Universal Interface Contract:**
@@ -29,25 +29,26 @@ Before writing or submitting code, ensure your changes adhere to these rules:
 
 Modifying or adding an interactive simulation involves a synchronized toolchain:
 
+```text
 [scene.svg] (Vector Geometry & Semantic IDs)
-+
-[scene.ast] (Lisp S-expression bindings & easing)
-│
-▼ (compile-ast-bytecode.ts)
-[scene.astb] (Packed Binary Bytecode Cartridge)
-│
-▼
-[ast-engine.js + WASM] (Zero-GC Execution @ 60 FPS)
-
+    +
+[scene.ast] (Declarative S-expression bindings, skills & metadata)
+    │
+    ▼ (scripts/compile-ast-bytecode.ts via shared static/player/ast-parser.js)
+[scene.astb] (Packed Binary Bytecode Cartridge + Static SVG/Script Audit)
+    │
+    ▼
+[Lumina Player: ast-engine.js + WASM] (Zero-GC Execution @ 60 FPS)
+```
 
 * **Do not edit compiled output:** Never manually edit generated `.astb`, manifest, `prompt-specs.json`, or checksum files.
-* **Single-Command Regeneration:** Whenever you intentionally add or modify any `.ast` / `.svg` cartridge (or gesture profile), run the single sync command before committing:
+* **Single-Command Regeneration & Verification:** Whenever you intentionally add or modify any `.ast` / `.svg` cartridge (or gesture profile), run:
   ```bash
-  npm run sync:cartridges && npm run test:integrity && npm run test:games
+  npm run sync:cartridges && npm run audit:cartridges && npm run test:integrity && npm run test:games
   ```
-  This atomically regenerates gesture profiles, binary `.astb` bytecode, scene/Oak manifests, compact WebMCP `prompt-specs.json` (~68 tokens avg), signed SHA-256 checksums, and service-worker digests.
-* **ID Alignment:** Every animated entity in `scene.svg` must possess a semantic `id` directly addressed by bindings in `scene.ast`.
-* **Grammar Verification:** Ensure any changes to declarative actions parse cleanly against the repository's GBNF grammar definitions.
+  This atomically regenerates gesture profiles, binary `.astb` bytecode, scene/Oak manifests, compact `prompt-specs.json`, signed SHA-256 checksums, and service-worker digests, and validates SVG targets and Safe Mini-JS scripts.
+* **ID Alignment:** Every animated or interactive entity in `scene.svg` must possess a semantic `id` directly addressed by bindings or gestures in `scene.ast`.
+* **Test Suites:** All automated verification and invariant suites live under `tests/` and run via `npm test` / `npm run test:extended`.
 
 ---
 
