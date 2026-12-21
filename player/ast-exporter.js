@@ -1,9 +1,18 @@
-(function(e){"use strict";class t{getStageSvgSnapshot(){if(typeof document>`u`)return``;let e=document.getElementById(`stage-svg`);if(!e)return``;let t=e.cloneNode(!0),n=t.querySelector(`#dev-overlay-root`);return n&&n.remove(),t.outerHTML}getCleanCompanionSvg(){if(!this._svgDirtyFromInspector&&this.scene&&typeof this.scene.svgText==`string`&&this.scene.svgText.length>0){let e=this.scene.svgText.slice(0,256).trimStart();if(e.startsWith(`<svg`)||e.startsWith(`<?xml`)||e.startsWith(`<!--`))return this.scene.svgText}if(typeof document>`u`)return``;let e=document.getElementById(`stage-svg`),t=document.getElementById(`scene-root`),n=e&&e.getAttribute(`viewBox`)||this._defaultViewBox||`0 0 800 480`;if(!t)return this.getStageSvgSnapshot();if((this._swfVm||this._avm1Vm)&&t.querySelectorAll&&t.querySelectorAll(`*`).length>400)return this.scene&&typeof this.scene.svgText==`string`&&this.scene.svgText.length>0?this.scene.svgText:`<svg viewBox="${n}" xmlns="http://www.w3.org/2000/svg">\n  <!-- Live SWF Micro-VM stage (${t.childNodes.length} top layers) -->\n</svg>`;let r=t.cloneNode(!0);r.querySelectorAll(`[data-ast-spotlight]`).forEach(e=>{e.removeAttribute(`data-ast-spotlight`)});let i=typeof XMLSerializer<`u`?new XMLSerializer:null;return`<svg viewBox="${n}" xmlns="http://www.w3.org/2000/svg">\n${i?Array.from(r.childNodes).map(e=>i.serializeToString(e)).join(``).trim():``}\n</svg>`}getCurrentAstSource(){if(this.scene&&this.scene.astSource)return this.scene.astSource;if(!this.scene)return``;let e=this.scene,t=`(:scene :id "${e.id||`custom`}" :title "${e.title||`Parametric Scene`}" :stage "${e.stage||`CURRICULUM`}" :duration ${Number(e.duration||10).toFixed(1)}\n`;return e.subtitles&&e.subtitles.length&&(t+=`  (:subtitles (
-`,e.subtitles.forEach(e=>{t+=`    (:start ${Number(e.start||0).toFixed(2)} :end ${Number(e.end||0).toFixed(2)} :en "${e.en||``}"${e.es?` :es "${e.es}"`:``})\n`}),t+=`  ))
+(function(e){"use strict";class t{getStageSvgSnapshot(){if(typeof document>`u`)return``;let e=document.getElementById(`stage-svg`);if(!e)return``;let t=e.cloneNode(!0),n=t.querySelector(`#dev-overlay-root`);return n&&n.remove(),t.outerHTML}getCleanCompanionSvg(){if(!this._svgDirtyFromInspector&&this.scene&&typeof this.scene.svgText==`string`&&this.scene.svgText.length>0){let e=this.scene.svgText.slice(0,256).trimStart();if(e.startsWith(`<svg`)||e.startsWith(`<?xml`)||e.startsWith(`<!--`))return this.scene.svgText}if(typeof document>`u`)return``;let e=document.getElementById(`stage-svg`),t=document.getElementById(`scene-root`),n=e&&e.getAttribute(`viewBox`)||this._defaultViewBox||`0 0 800 480`;if(!t)return this.getStageSvgSnapshot();if((this._swfVm||this._avm1Vm)&&t.querySelectorAll&&t.querySelectorAll(`*`).length>400)return this.scene&&typeof this.scene.svgText==`string`&&this.scene.svgText.length>0?this.scene.svgText:`<svg viewBox="${n}" xmlns="http://www.w3.org/2000/svg">
+  <!-- Live SWF Micro-VM stage (${t.childNodes.length} top layers) -->
+</svg>`;let r=t.cloneNode(!0);r.querySelectorAll(`[data-ast-spotlight]`).forEach(e=>{e.removeAttribute(`data-ast-spotlight`)});let i=typeof XMLSerializer<`u`?new XMLSerializer:null;return`<svg viewBox="${n}" xmlns="http://www.w3.org/2000/svg">
+${i?Array.from(r.childNodes).map(e=>i.serializeToString(e)).join(``).trim():``}
+</svg>`}getCurrentAstSource(){if(this.scene&&this.scene.astSource)return this.scene.astSource;if(!this.scene)return``;let e=this.scene,t=`(:scene :id "${e.id||`custom`}" :title "${e.title||`Parametric Scene`}" :stage "${e.stage||`CURRICULUM`}" :duration ${Number(e.duration||10).toFixed(1)}
+`;return e.subtitles&&e.subtitles.length&&(t+=`  (:subtitles (
+`,e.subtitles.forEach(e=>{t+=`    (:start ${Number(e.start||0).toFixed(2)} :end ${Number(e.end||0).toFixed(2)} :en "${e.en||``}"${e.es?` :es "${e.es}"`:``})
+`}),t+=`  ))
 `),e.keyframes&&e.keyframes.length&&(t+=`  (:keyframes (
-`,e.keyframes.forEach(e=>{t+=`    (:t ${Number(e.t||0).toFixed(2)} :title "${e.title||``}" :rule "${e.rule||``}")\n`}),t+=`  ))
+`,e.keyframes.forEach(e=>{t+=`    (:t ${Number(e.t||0).toFixed(2)} :title "${e.title||``}" :rule "${e.rule||``}")
+`}),t+=`  ))
 `),e.rawBindings&&e.rawBindings.length&&(t+=`  (:bindings (
-`,e.rawBindings.forEach(e=>{e.type===`3d-node`?t+=`    (:3d-node :target "${e.target}" :x "${e.x}" :y "${e.y}" :z "${e.z}" :baseR ${e.baseR||6})\n`:t+=`    (:target "${e.target}" :attr "${e.attr}" :expr "${e.expr}")\n`}),t+=`  ))
+`,e.rawBindings.forEach(e=>{e.type===`3d-node`?t+=`    (:3d-node :target "${e.target}" :x "${e.x}" :y "${e.y}" :z "${e.z}" :baseR ${e.baseR||6})
+`:t+=`    (:target "${e.target}" :attr "${e.attr}" :expr "${e.expr}")
+`}),t+=`  ))
 `),t+=`)
 `}compileAutonomousSvgApplet(){if(typeof document>`u`)return``;let e=document.getElementById(`stage-svg`);if(!e)return``;let t=e.cloneNode(!0),n=t.querySelector(`#dev-overlay-root`);n&&n.remove();let r=typeof XMLSerializer<`u`?new XMLSerializer:null,i=r?Array.from(t.childNodes).map(e=>r.serializeToString(e)).join(``):``,a=this.scene?.id||this.activePresetId||`scene`,o=e=>String(e||``).replace(/[&<>]/g,e=>({"&":`&amp;`,"<":`&lt;`,">":`&gt;`})[e]),s=o(this.scene?.title||`Interactive Vector Lesson`),c=o(this.scene?.stage||`UK CURRICULUM`),l={id:a,title:s,stage:c,duration:this.durationSec||10,subtitles:this.scene?.subtitles||[],keyframes:this.scene?.keyframes||[],bindings:this.scene?.rawBindings||[],has3D:this.has3D(),camera:this.scene?.camera||{yaw:0,pitch:0,distance:1},checkpoints:this.scene&&this.scene.interactive&&Array.isArray(this.scene.interactive.checkpoints)?this.scene.interactive.checkpoints:this.scene&&Array.isArray(this.scene.checkpoints)?this.scene.checkpoints:[]};return`<?xml version="1.0" encoding="UTF-8"?>
   <svg viewBox="0 0 800 560" width="100%" height="100%" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink">
@@ -305,7 +314,7 @@
           let idx = 0;
           while (idx < expr.length) {
             const c = expr[idx];
-            if (/\s/.test(c)) { idx++; continue; }
+            if (/s/.test(c)) { idx++; continue; }
             if (c === '"' || c === "'") {
               const q = c; let s = ''; idx++;
               while (idx < expr.length && expr[idx] !== q) {
@@ -316,13 +325,13 @@
               toks.push({ type: 'str', val: s });
               continue;
             }
-            if (/\d/.test(c) || (c === '.' && /\d/.test(expr[idx + 1] || ''))) {
-              const m = expr.slice(idx).match(/^(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?/);
+            if (/d/.test(c) || (c === '.' && /d/.test(expr[idx + 1] || ''))) {
+              const m = expr.slice(idx).match(/^(?:d+.?d*|.d+)(?:[eE][+-]?d+)?/);
               toks.push({ type: 'num', val: Number(m[0]) });
               idx += m[0].length;
               continue;
             }
-            const multiOp = expr.slice(idx).match(/^(?:===|!==|==|!=|<=|>=|&&|\|\||\*\*)/);
+            const multiOp = expr.slice(idx).match(/^(?:===|!==|==|!=|<=|>=|&&||||**)/);
             if (multiOp) { toks.push({ type: 'op', val: multiOp[0] }); idx += multiOp[0].length; continue; }
             if ('+-*/%()[]?:,.<>!'.includes(c)) { toks.push({ type: 'op', val: c }); idx++; continue; }
             if (/[a-zA-Z_$]/.test(c)) {
@@ -460,7 +469,7 @@
                 if (b.attr === 'textContent' || b.attr === 'text') {
                   n.textContent = String(val);
                 } else if (b.attr === 'style' || b.attr.startsWith('style.')) {
-                  const prop = b.attr.replace(/^style\./, '');
+                  const prop = b.attr.replace(/^style./, '');
                   n.style[prop] = val;
                 } else {
                   n.setAttribute(b.attr, String(val));
