@@ -1,46 +1,46 @@
-# Lumina — AST-Guided Low-Bloat Interactive Vector Cartridge Player (<35 KB)
+# Lumina Player — Zero-Dependency Interactive Vector Cartridge Runtime
 
-An ultra-lightweight, zero-dependency sandboxed vector animation and interactive cartridge engine by **WWWebucation**. Originally engineered as an open-standard vector simulation alternative for education (powering St Joseph's Curriculum Portal), **Lumina** is architected for cross-domain, cross-industry deployment across **Interactive Training & Compliance**, **Digital Signage (DOOH)**, **Interactive Programmatic Advertising (IAB Rich-Media)**, **Interactive Retail Kiosks**, and **Curriculum Manipulatives**.
+An ultra-lightweight, zero-dependency sandboxed vector animation and interactive cartridge engine by **WWWebucation** (one of three decoupled products alongside the St Joseph's Curriculum Portal and the Procedural BSL/Makaton Avatar — see [`../../docs/ARCHITECTURE.md`](../../docs/ARCHITECTURE.md)). Originally built as an open-standard educational simulation runtime, **Lumina Player** is domain-agnostic and deployable across **Education & LMS iframes**, **Interactive Training & Compliance**, **Digital Signage (DOOH)**, **Interactive Kiosks**, and **Air-Gapped Offline Bundles**.
 
-## Key Industry Advantages
-1. **0 Bytes Video Bloat (< 35 KB Runtime)**: Replaces 40+ MB video blobs with 3.5 KB – 12 KB mathematical vector scenes.
-2. **IAB 150 KB Ad-Tech Compliance**: The entire runtime (< 35 KB gzipped) plus interactive scene (< 10 KB) loads in under 45 KB total, fitting easily inside the strictest IAB display ad size limits.
-3. **24/7 Digital Signage & DOOH Reliability**: Consumes < 8 MB RAM with zero garbage-collection thrashing. Runs perpetually on low-power ARM media players (Raspberry Pi, BrightSign, Android sticks, LG webOS, Samsung Tizen) without memory leaks.
-4. **Infinite DPI Scaling**: 100% resolution-independent vector rendering scales identically from a 2-inch smart shelf label to a 100-foot 8K Times Square LED billboard.
-5. **Real-Time Dynamic Creative Optimization (DCO)**: Reactive variables (`:vars` and `:bindings`) allow real-time localized pricing, countdown timers, and weather-driven ad creatives via simple JSON parameters without re-rendering video.
-6. **Zero-Latency In-Stage Touch & Stylus Dragging**: Direct pointer capture and quadratic Bézier smoothing for interactive kiosks, smartboards, and wayfinding displays.
-7. **Zero-Asset Procedural Audio**: Mathematical Web Audio synthesis (clicks, chimes, confirmation beeps) with 0 KB audio assets.
-8. **Universal LMS & Web Embed**: Directly embeds into Canvas, Google Classroom, Moodle, digital signage CMSs, and ad servers.
-9. **Real-Time British Sign Language (BSL) Integration**: Syncs via `postMessage` (`SUBTITLE_UPDATE`, `SPEECH_BOUNDARY`, `TOGGLE_BSL`) with the discrete Procedural 3D BSL In-Vision Vector Interpreter (`<native-bsl-interpreter>`, zero video streams).
-10. **Headless, Pure VM & Autonomous (v2.6.0)**: Completely decoupled from the Vite `^8.3.6` host portal and zero-dependency at runtime (`@wwwebucation/lumina-player`). `ast-engine.js`, `site-gestures.js`, and `player-gestures.ast` contain zero hardcoded scene IDs or cartridge selectors—only schema-driven S-expression evaluators, per-cartridge `(:controls ...)` feature switches, extensible `registerAction()` / `registerGestureSkill()` hooks, and generic keyboard/pointer press-and-hold loops.
+## Key Technical Properties
+1. **Compact Binary Vector Runtime (0 External Dependencies)**: Core `ast-engine.js` is ~34.4 KiB gzipped (`ast-bytecode-decoder.js` ~11.3 KiB gz; `ast-parser.js` ~31.4 KiB gz when loading raw `.ast`), replacing multi-megabyte video blobs with ~8.8 KiB avg interactive `.astb` + `.svg` vector cartridges.
+2. **Low Memory & 24/7 Stability**: Fixed 448 KiB (7-page) WASM linear memory pool for hot-loop kinematics with zero per-frame heap allocation—built for budget Chromebooks, Raspberry Pi, and ARM kiosk players.
+3. **Infinite DPI Scaling**: 100% resolution-independent W3C SVG rendering scales cleanly from mobile screens to 8K displays.
+4. **Reactive Parameters (`:vars` & `:bindings`)**: Live state updates via URL parameters, `postMessage`, or declarative gestures without re-rendering video.
+5. **In-Stage Touch, Keyboard & Stylus Input**: Modular declarative Gesture VM (`player-gestures.ast` + `site-gestures*.js`) with 27 reusable skills, accessible keyboard sliders/grab-drag, Motor-Assist mode, and lazy quadratic Bézier whiteboard ink.
+6. **Zero-Asset Procedural Audio**: Web Audio synthesis (clicks, chimes, waveforms, tones) with 0 bytes of external audio files.
+7. **Universal LMS & Web Embed**: Embeds cleanly into Canvas, Google Classroom, Moodle, static sites, or single-file offline HTML bundles.
+8. **Procedural BSL / Makaton Avatar Integration**: Syncs via `postMessage` (`SUBTITLE_UPDATE`, `SPEECH_BOUNDARY`, `TOGGLE_BSL`) with the discrete Procedural BSL/Makaton Interpreter (`<native-bsl-interpreter>`, zero video streams).
+9. **Pure Schema-Driven VM (v2.6.0)**: Decoupled from the Vite `^8.4.4` host portal with zero hardcoded scene IDs or cartridge selectors. Heavy extensions—shared SVG primitives (`ast-primitives.js`), sandboxed Safe Mini-JS (`ast-script-vm.js`), interactive maps (`site-gestures-map.js`), whiteboard ink (`site-gestures-whiteboard.js`), and pure-SVG Flash AVM1/AVM2 stacks (`ast-avm1-*.js`, `ast-avm2-*.js`)—are strictly lazy-loaded on demand.
 
 ## Directory Structure
-```
+```text
 static/player/
-├── index.html              # Clean HTML5 Sandboxed Player Shell (supports ?preset=, ?src=, ?file=, ?hud=1)
-├── player.css              # Responsive, zero-CLS Dark/Light styling
-├── ast-engine.js           # Pure VM runtime, S-expr parser, bytecode reader, speech & postMessage bridge
-├── site-gestures.js        # Refactored Declarative Gesture VM, Skill/Action Registry & Smartboard Ink Bridge
-├── player-gestures.ast     # Declarative defaults (:controls), universal keys, whiteboard palette & tones
-├── ast-registry.js         # Streaming scene catalog loader & ASTSceneRegistry
-├── ast-compiler.js         # SlideScript & compact declarative compiler
-├── ast-state-hex.js        # Hex state serialization for QR/P2P sync
-├── ast-webrtc-bus.js       # Air-gapped WebRTC beacon channel
-├── obs-controller.js       # Classroom & OBS studio controller
-├── player-ui.js            # Scrubber, keyboard shortcuts, mute/volume, print/export controller
-├── bytecode/               # Pre-compiled 68 .astb binary bytecode packs
-├── cartridges/             # 68 canonical .ast + .svg cartridge pairs (incl. modular-bricks, vector-racing)
-├── scenes/                 # Streaming scene mirror
-├── wasm/                   # 7-page (448 KB) fixed linear memory WASM kernels (.wat/.wasm)
-├── schema/                 # Formal AST Specifications & JSON Schema
-│   ├── SPECIFICATION.md    # Detailed human-readable spec
-│   └── ast-scene.schema.json # JSON Schema validation draft-07
-├── examples/               # Sample .ast and .json scene payloads
-│   ├── orbit.ast
-│   └── orbit.json
-├── package.json            # Standalone package manifest (@wwwebucation/lumina-player v2.6.0)
-└── README.md               # Architecture, Embed Guide & postMessage API
+├── index.html                    # Sandboxed HTML5 Player Shell (?preset=, ?src=, ?file=, ?hud=1)
+├── player.css                    # Responsive, zero-CLS Dark/Light styling
+├── ast-engine.js                 # Core VM runtime, clock, physics, & lifecycle
+├── ast-parser.js                 # Single authoritative S-expression parser (shared with TS compiler)
+├── ast-bytecode-decoder.js       # Binary .astb v1 decoder & T9000 expression loader
+├── site-gestures*.js             # Modular declarative Gesture VM, skills, drag/input, lazy map & ink
+├── player-gestures.ast           # Authoritative gesture defaults, universal keys & 27 built-in skills
+├── ast-primitives.js             # Lazy 19-primitive shared SVG component catalogue
+├── ast-script-vm.js              # Lazy capability-sandboxed Safe Mini-JS VM
+├── ast-avm1-*.js / ast-avm2-*.js # Lazy pure-SVG Flash compatibility peer stacks
+├── ast-registry.js               # Scene catalog loader & ASTSceneRegistry
+├── ast-compiler.js               # SlideScript & compact declarative compiler
+├── ast-state-hex.js              # Hex state serialization for QR/P2P sync
+├── ast-webrtc-bus.js             # Local WebRTC classroom beacon channel
+├── player-ui*.js                 # Modular scrubber, controls, checkpoints & studio UI
+├── wasm/                         # Fixed 7-page (448 KiB) linear memory WASM kernels (.wat/.wasm)
+├── schema/                       # Formal AST Specifications & JSON Schema (draft-07)
+│   ├── SPECIFICATION.md
+│   └── ast-scene.schema.json
+├── examples/                     # Sample .ast and .json scene payloads
+├── package.json                  # Standalone package manifest (@wwwebucation/lumina-player)
+└── README.md                     # Architecture, Embed Guide & postMessage API
 ```
+
+*(Compiled sample `.astb` packs live in `static/bytecode/` and their 95 canonical `.ast` + `.svg` sources live in `static/cartridges/`.)*
 
 ## Interactive Architecture Show & Tell Document
 Open the self-contained 4-chapter architectural paper (`static/docs/lumina-architecture.ast`) directly inside the standalone player:

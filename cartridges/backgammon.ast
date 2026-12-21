@@ -3,6 +3,7 @@
 
 (:scene
   :id "backgammon"
+  :category "Games"
   :title "Backgammon — Classic Strategy & Probability"
   :stage "MATHEMATICS & STRATEGY"
   :type "Sim"

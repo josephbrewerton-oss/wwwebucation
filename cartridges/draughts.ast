@@ -4,6 +4,7 @@
 
 (:scene
   :id "draughts"
+  :category "Games"
   :title "Draughts — Strategy & Mandatory Jumps"
   :stage "MATHEMATICS & STRATEGY"
   :type "Sim"

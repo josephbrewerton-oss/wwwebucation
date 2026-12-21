@@ -6,6 +6,7 @@
 
 (:scene
   :id "chess"
+  :category "Games"
   :title "Chess — Strategy & Tactical Engine"
   :stage "MATHEMATICS & STRATEGY"
   :type "Sim"

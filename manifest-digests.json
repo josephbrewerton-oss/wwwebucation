@@ -1,7 +1,7 @@
 {
   "version": "1.0.0",
-  "compositeHash": "ebf13678db20",
-  "generatedAt": "2026-12-21T09:09:11.405Z",
+  "compositeHash": "9ae8e0d59bb6",
+  "generatedAt": "2026-12-21T10:02:58.501Z",
   "files": {
     "nano-map.ast": "568a99c10f2f08b8",
     "manifest.json": "8c11f205e24a81fc",
@@ -21,7 +21,7 @@
     "player/ast-physics.js": "001ef0d7d79d3234",
     "player/ast-expr.js": "5939465b9b2ca90c",
     "player/ast-bytecode-decoder.js": "00cd90c88af21f03",
-    "player/ast-parser.js": "c85ce2459058402c",
+    "player/ast-parser.js": "247a61140dfecea4",
     "player/ast-3d.js": "6d0077afedb3382b",
     "player/ast-bridge-playback.js": "48eebc243aeb97a7",
     "player/ast-bridge-cartridge.js": "01b903d03e80cb83",
@@ -40,7 +40,7 @@
     "player/site-gestures-profile.js": "b160f16e5597adc4",
     "player/site-gestures-whiteboard.js": "8ae8a95ae0c61890",
     "player/site-gestures-hud.js": "43007c8ee0b3008f",
-    "player/site-gestures-actions.js": "f437090997cbf90c",
+    "player/site-gestures-actions.js": "e1c107c45d4b0075",
     "player/site-gestures-map.js": "8cffe4cf25f8bd75",
     "player/site-gestures-compound.js": "d4c26aa00ffe73b7",
     "player/site-gestures-drag.js": "af494ad2cf69fa37",
