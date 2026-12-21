@@ -456,17 +456,13 @@ export default defineConfig(({ mode }) => ({
         return deps.filter((dep) => {
           return !dep.includes('bsl-engine') &&
                  !dep.includes('cartridge-vault') &&
-                 !dep.includes('hypervisor') &&
-                 !dep.includes('vendor-webllm');
+                 !dep.includes('hypervisor');
         });
       },
     },
     rollupOptions: {
       output: {
         manualChunks(id) {
-          if (id.includes('node_modules/@mlc-ai/web-llm')) {
-            return 'vendor-webllm';
-          }
           if (
             id.includes('vite/preload-helper') ||
             id.includes('/src/services/dbStore') ||

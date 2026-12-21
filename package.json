@@ -39,11 +39,6 @@
     "export:dist": "npx tsx scripts/export-distribution.ts",
     "lint": "tsc --noEmit"
   },
-  "overrides": {
-    "typescript": "^5.6.3",
-    "esbuild": "^0.28.1",
-    "source-map-js": "^1.2.2"
-  },
   "devDependencies": {
     "@types/node": "^26.6.12",
     "typescript": "^5.6.3",
@@ -65,7 +60,5 @@
   "engines": {
     "node": ">=20.0"
   },
-  "dependencies": {
-    "@mlc-ai/web-llm": "^0.2.89"
-  }
+  "dependencies": {}
 }

@@ -182,8 +182,8 @@ export function renderLicensingPage(): HTMLElement {
           Contains public sector information licensed under the Open Government Licence v3.0, incorporating UK National Curriculum frameworks and Oak National Academy unit trajectories.
         </li>
         <li>
-          <strong>Third-Party Open-Source Runtime (<a href="https://www.apache.org/licenses/LICENSE-2.0" target="_blank" rel="noreferrer" style="color: #0284c7; text-decoration: underline;">Apache 2.0</a>):</strong>
-          Optional on-device Tier-2 WebGPU inference uses <code style="color: #0f172a;">@mlc-ai/web-llm</code> (MLC AI) and optional SmolLM2 weights (Hugging Face), each licensed under the Apache License, Version 2.0.
+          <strong>Zero Third-Party Runtime Dependencies:</strong>
+          The client SPA and Lumina Player run on 100% standard browser Web APIs with zero external runtime packages, zero CDN requests, and optional browser-native Chrome Built-in AI (Gemini Nano) paired with our 0-byte offline Socratic rule engine.
         </li>
         <li>
           <strong>Public Domain Literary &amp; Liturgical Sources:</strong>
