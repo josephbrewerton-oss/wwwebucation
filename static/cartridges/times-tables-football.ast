@@ -488,6 +488,8 @@
     let tightestAngle = 999;
     let longestGoal = 0;
     let weakFacts = {};        // '6×7': miss/slow weight
+    let recentFacts = [];
+
 
     // Animation Interpolation
     let animActive = false;
@@ -547,95 +549,94 @@
     }
 
     function pickQuestion() {
-      let pool = getActiveTables();
-      let a = pool[randInt(0, pool.length - 1)];
-      let b = randInt(2, 12);
+  let pool = getActiveTables();
+  let a = pool[randInt(0, pool.length - 1)];
+  let b = randInt(2, 12);
 
-      // Inside pickQuestion():
-// 1. Weighted pick from top-4 weak facts (35% chance on pass 1/2, 50% on strike)
-const weakChance = attackStep === 2 ? 50 : 35;
-if (weakKeys.length > 0 && randInt(1, 100) <= weakChance) {
-  const ranked = weakKeys
-    .map(k => ({ k, w: weakFacts[k] }))
-    .sort((x, y) => y.w - x.w)
-    .slice(0, 4);
-  const totalW = ranked.reduce((s, item) => s + Math.max(1, item.w), 0);
-  let roll = randInt(1, totalW);
-  for (let i = 0; i < ranked.length; i++) {
-    roll -= Math.max(1, ranked[i].w);
-    if (roll <= 0) {
-      const parts = ranked[i].k.split('x');
-      if (parts.length === 2) { a = Number(parts[0]); b = Number(parts[1]); }
-      break;
+  // 1. Weighted pick from top-4 weak facts (35% on pass 1/2, 50% on strike)
+  let weakKeys = Object.keys(weakFacts);
+  let weakChance = attackStep === 2 ? 50 : 35;
+  if (weakKeys.length > 0 && randInt(1, 100) <= weakChance) {
+    let entries = [];
+    for (let i = 0; i < weakKeys.length; i++) {
+      let k = weakKeys[i];
+      entries.push({ k: k, w: Math.max(1, Number(weakFacts[k]) || 1) });
     }
-  }
-}
-
-// 2. Anti-repeat guard against recentFacts (array of 'axb', max len 6)
-const normKey = Math.min(a, b) + 'x' + Math.max(a, b);
-if (recentFacts.indexOf(normKey) >= 0 && pool.length > 1) {
-  a = pool[(pool.indexOf(a) + randInt(1, pool.length - 1)) % pool.length];
-  b = randInt(2, 12);
-}
-recentFacts.push(normKey);
-if (recentFacts.length > 6) recentFacts.shift();
-
-
-      // Adaptive subtle weighting: 30% chance to reinforce a missed/slow fact in build-up
-      let weakKeys = Object.keys(weakFacts);
-      if (weakKeys.length > 0 && randInt(1, 100) <= 30) {
-        let bestKey = weakKeys[0];
-        let bestW = weakFacts[bestKey];
-        for (let i = 1; i < weakKeys.length; i++) {
-          if (weakFacts[weakKeys[i]] > bestW) {
-            bestW = weakFacts[weakKeys[i]];
-            bestKey = weakKeys[i];
-          }
+    for (let i = 0; i < entries.length - 1; i++) {
+      for (let j = i + 1; j < entries.length; j++) {
+        if (entries[j].w > entries[i].w) {
+          let tmp = entries[i];
+          entries[i] = entries[j];
+          entries[j] = tmp;
         }
-        let parts = bestKey.split('x');
+      }
+    }
+    let topCount = entries.length < 4 ? entries.length : 4;
+    let totalW = 0;
+    for (let i = 0; i < topCount; i++) totalW += entries[i].w;
+    let roll = randInt(1, totalW);
+    for (let i = 0; i < topCount; i++) {
+      roll -= entries[i].w;
+      if (roll <= 0) {
+        let parts = entries[i].k.split('x');
         if (parts.length === 2) {
           a = Number(parts[0]);
           b = Number(parts[1]);
         }
+        break;
       }
-
-      if (randInt(0, 1) === 1) { let tmp = a; a = b; b = tmp; }
-      curA = a;
-      curB = b;
-      curAns = a * b;
-      typedBuf = '';
-      qStartClock = matchClock;
-
-      // Build 3 realistic times-table distractors + 1 correct answer
-      let cands = [
-        curAns + a,
-        curAns - a,
-        curAns + b,
-        curAns - b,
-        curAns + 2,
-        curAns - 2,
-        curAns + 10,
-        curAns - 10,
-        (a + 1) * b,
-        Math.max(4, (a - 1) * b)
-      ];
-      let opts = [curAns];
-      for (let tries = 0; tries < 24 && opts.length < 4; tries++) {
-        let pick = cands[randInt(0, cands.length - 1)];
-        if (pick > 0 && pick <= 144 && opts.indexOf(pick) < 0) opts.push(pick);
-      }
-      let fallback = curAns + 1;
-      while (opts.length < 4) {
-        if (opts.indexOf(fallback) < 0) opts.push(fallback);
-        fallback++;
-      }
-      // Fisher-Yates shuffle
-      for (let i = opts.length - 1; i > 0; i--) {
-        let j = randInt(0, i);
-        let t = opts[i]; opts[i] = opts[j]; opts[j] = t;
-      }
-      curChoices = opts;
     }
+  }
+
+  // 2. Anti-repeat guard against recentFacts (max 6)
+  let normKey = Math.min(a, b) + 'x' + Math.max(a, b);
+  if (recentFacts.indexOf(normKey) >= 0 && pool.length > 1) {
+    let poolIdx = pool.indexOf(a);
+    let baseIdx = poolIdx >= 0 ? poolIdx : 0;
+    a = pool[(baseIdx + randInt(1, pool.length - 1)) % pool.length];
+    b = randInt(2, 12);
+    normKey = Math.min(a, b) + 'x' + Math.max(a, b);
+  }
+  recentFacts.push(normKey);
+  if (recentFacts.length > 6) recentFacts.shift();
+
+  if (randInt(0, 1) === 1) { let tmp = a; a = b; b = tmp; }
+  curA = a;
+  curB = b;
+  curAns = a * b;
+  typedBuf = '';
+  qStartClock = matchClock;
+
+  // Build 3 realistic times-table distractors + 1 correct answer
+  let cands = [
+    curAns + a,
+    curAns - a,
+    curAns + b,
+    curAns - b,
+    curAns + 2,
+    curAns - 2,
+    curAns + 10,
+    curAns - 10,
+    (a + 1) * b,
+    Math.max(4, (a - 1) * b)
+  ];
+  let opts = [curAns];
+  for (let tries = 0; tries < 24 && opts.length < 4; tries++) {
+    let pick = cands[randInt(0, cands.length - 1)];
+    if (pick > 0 && pick <= 144 && opts.indexOf(pick) < 0) opts.push(pick);
+  }
+  let fallback = curAns + 1;
+  while (opts.length < 4) {
+    if (opts.indexOf(fallback) < 0) opts.push(fallback);
+    fallback++;
+  }
+  // Fisher-Yates shuffle
+  for (let i = opts.length - 1; i > 0; i--) {
+    let j = randInt(0, i);
+    let t = opts[i]; opts[i] = opts[j]; opts[j] = t;
+  }
+  curChoices = opts;
+}
 
     function setFormationForStep(step) {
       if (step === 0) {
