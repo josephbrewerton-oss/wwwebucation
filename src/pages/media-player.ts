@@ -37,6 +37,7 @@ import {
   getPresetMeta,
   getRecentPresetIds,
   isCatholicPreset,
+  isEducationalGame,
   isNonMediaOrUtility,
   matchesKeyStage,
   normalizePresetId,
@@ -148,7 +149,10 @@ export function renderPlayerPage(): HTMLElement {
     swfDistillSession: createInitialSwfDistillSession(),
   };
 
-  let activeSubject: SubjectFilterId = 'All';
+  const VALID_SUBJECTS: SubjectFilterId[] = ['All', 'Games', 'Science', 'Maths', 'Catholic', 'English', 'Computing', 'Languages', 'Geography'];
+  const requestedSubject = params.get('subject') || '';
+  const initialSubject = VALID_SUBJECTS.find((s) => s.toLowerCase() === requestedSubject.toLowerCase()) || 'All';
+  let activeSubject: SubjectFilterId = initialSubject;
   let activeFormat: FormatFilterId = 'All';
   let activeStage: StageFilterId = 'All';
   let includeNonMediaExtras = false;
@@ -660,7 +664,11 @@ export function renderPlayerPage(): HTMLElement {
     const q = searchQuery.toLowerCase().trim();
     const allAvailable = getAllAvailablePresets(includeNonMediaExtras);
     const filtered = allAvailable.filter((p) => {
-      const matchSubject = activeSubject === 'All' || getNormalizedSubject(p) === activeSubject;
+      const matchSubject =
+        activeSubject === 'All' ||
+        (activeSubject === 'Games'
+          ? isEducationalGame(p)
+          : getNormalizedSubject(p) === activeSubject);
       let matchFormat = true;
       if (activeFormat === '3D') matchFormat = Boolean(p.has3D);
       else if (activeFormat !== 'All') matchFormat = (p.type || 'Sim') === activeFormat;

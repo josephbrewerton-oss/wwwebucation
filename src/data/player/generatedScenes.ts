@@ -1887,6 +1887,26 @@ export const PRESET_OPTIONS: ScenePresetOption[] = [
     "checkpointCount": 2
   },
   {
+    "id": "times-tables-football",
+    "base": "times-tables-football",
+    "type": "Sim",
+    "kind": "lab",
+    "isPlayableScene": true,
+    "has3D": false,
+    "label": "Times Table Football Stars — Pitch Geometry & Leagues",
+    "stage": "KS2/KS3 MATHEMATICS",
+    "oakId": "OAK-KS2-MAT-TIMESTABL",
+    "oakUnit": "ks2-mathematics-times-tables-football",
+    "subject": "Mathematics",
+    "isCore": true,
+    "featured": false,
+    "tier": "core",
+    "mount": "/curriculum/mathematics/times-tables-football",
+    "section": "Mathematics & Geometry",
+    "hasCheckpoints": false,
+    "checkpointCount": 0
+  },
+  {
     "id": "vector-racing",
     "base": "vector-racing",
     "type": "Sim",

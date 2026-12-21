@@ -112,6 +112,13 @@
             :description "Reference Deployment #1: KS1–KS4 National Curriculum"
           )
           (
+            :id "educational-games"
+            :path "media-player?subject=Games"
+            :label "Educational Games"
+            :icon "⚽"
+            :description "Times Table Football Stars, Cribbage, Chess, Math Fishing & Spelling Bee"
+          )
+          (
             :id "practice-lab"
             :path "practice-lab"
             :label "Practice Arena (587+ Qs)"
@@ -378,6 +385,16 @@
       )
     ]
     :subjectSections [
+      (
+        :key "Games"
+        :filterId "Games"
+        :icon "🎮"
+        :title "Educational Games"
+        :subtitle "Applied Maths, Strategy, Pitch Geometry & Literacy Games"
+        :accent "#15803d"
+        :bg "#f0fdf4"
+        :border "#86efac"
+      )
       (
         :key "Science"
         :filterId "Science"

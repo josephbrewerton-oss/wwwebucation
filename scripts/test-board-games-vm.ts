@@ -723,8 +723,8 @@ function testPureSexprCartridgesAndPromptSpecs() {
 
   assert.deepEqual(
     scriptBacked,
-    ['backgammon', 'chess', 'cribbage', 'draughts'],
-    `Expected exactly [backgammon, chess, cribbage, draughts] to use (:script), found [${scriptBacked.join(', ')}]`
+    ['backgammon', 'chess', 'cribbage', 'draughts', 'times-tables-football'],
+    `Expected exactly [backgammon, chess, cribbage, draughts, times-tables-football] to use (:script), found [${scriptBacked.join(', ')}]`
   );
   assert.ok(
     pureSexpr.length >= PURE_SEXPR_MIN_COUNT,
@@ -872,6 +872,63 @@ function testCribbage(ASTScriptVM: any, resetRng: (seed: number) => void) {
   return { maxObservedSteps: maxSteps, scores: callChecked('getScores').value };
 }
 
+function testTimesTablesFootball(ASTScriptVM: any, resetRng: (seed: number) => void) {
+  resetRng(0xf007ba11);
+  const { engine, callChecked } = mountGameCartridge(ASTScriptVM, 'times-tables-football');
+  let maxSteps = 0;
+
+  // 1. Verify FIFA pitch geometry math: closer shots have wider open goal angle & higher xG
+  const farGeom = callChecked('testShotGeometry', { mx: 28, my: 0, targetY: 2.5 });
+  const closeGeom = callChecked('testShotGeometry', { mx: 10, my: 0, targetY: 2.5 });
+  maxSteps = Math.max(maxSteps, farGeom.steps || 0, closeGeom.steps || 0);
+  assert.ok(Math.abs(farGeom.value.distM - 28) < 0.01, `Expected 28m distance, got ${farGeom.value.distM}`);
+  assert.ok(closeGeom.value.openDeg > farGeom.value.openDeg * 2, 'Closer shot must visibly widen goalmouth angle');
+  assert.ok(closeGeom.value.xg > farGeom.value.xg, 'Closer shot must increase Expected Goals (xG)');
+  assert.ok(closeGeom.value.strikeDeg > 10 && closeGeom.value.strikeDeg < 20, `Expected ~14° strike angle, got ${closeGeom.value.strikeDeg}`);
+
+  // 2. Chain 3 correct answers (Pass 1 -> Pass 2 -> STRIKE) to score a goal
+  for (let i = 0; i < 3; i++) {
+    const r = callChecked('testSubmitCorrect');
+    maxSteps = Math.max(maxSteps, r.steps || 0);
+  }
+  const afterGoal = callChecked('getMatchState').value;
+  assert.equal(afterGoal.homeGoals, 1, `Expected 1 goal after 3-pass chain, got ${afterGoal.homeGoals}`);
+  assert.equal(afterGoal.shotsCount, 1, `Expected 1 shot recorded, got ${afterGoal.shotsCount}`);
+  assert.ok(afterGoal.totalXg > 0.05, `Expected positive xG, got ${afterGoal.totalXg}`);
+  assert.equal(engine.vars.tv_tag, 'GOAL!', `Expected GOAL! TV tag, got ${engine.vars.tv_tag}`);
+
+  // 3. Wrong answer triggers counter-attack DEFEND! -> next right answer triggers SAVE!
+  const rWrong = callChecked('testSubmitWrong');
+  maxSteps = Math.max(maxSteps, rWrong.steps || 0);
+  assert.equal(callChecked('getMatchState').value.attackStep, -1, 'Miss should trigger counter-attack save challenge');
+  assert.equal(engine.vars.tv_tag, 'DEFEND!');
+  const rSave = callChecked('testSubmitCorrect');
+  maxSteps = Math.max(maxSteps, rSave.steps || 0);
+  assert.equal(engine.vars.tv_tag, 'SAVE!', 'Solving save challenge should trigger goalkeeper save');
+
+  // 4. Tick clock & finish league match -> +3 league points for 1-0 win
+  const rTick = callChecked('onTick', 0.05);
+  maxSteps = Math.max(maxSteps, rTick.steps || 0);
+  const rFt = callChecked('testFinishMatch');
+  maxSteps = Math.max(maxSteps, rFt.steps || 0);
+  assert.equal(rFt.value.ftOpen, 1, 'Full-time overlay should open on match finish');
+  assert.equal(rFt.value.leaguePts, 3, `Expected 3 league points for 1-0 win, got ${rFt.value.leaguePts}`);
+
+  // 5. Switch to International Friendly mode
+  const rNat = callChecked('onNationPick', '1'); // BRA
+  const rIntl = callChecked('onPlayFriendly');
+  maxSteps = Math.max(maxSteps, rNat.steps || 0, rIntl.steps || 0);
+  assert.equal(callChecked('getMatchState').value.compMode, 'friendly', 'Expected friendly competition mode');
+
+  assert.ok(maxSteps <= STEP_CEILING, `Times Table Football Stars step count ${maxSteps} exceeded ceiling ${STEP_CEILING}`);
+  return {
+    maxObservedSteps: maxSteps,
+    farDeg: Math.round(farGeom.value.openDeg),
+    closeDeg: Math.round(closeGeom.value.openDeg),
+    goals: afterGoal.homeGoals,
+  };
+}
+
 function main() {
   console.log('🧪 Running Deterministic Board-Game VM, Pure S-Expr & BSL Gesture-Queue Regression Suite...');
   const { ASTScriptVM, resetRng } = loadVmRuntime();
@@ -894,6 +951,11 @@ function main() {
   const cribbage = testCribbage(ASTScriptVM, resetRng);
   console.log(
     `   ✅ Cribbage VM (seeded): 29-pt/24-pt/crib-flush/pegging + full round passed, scores=${cribbage.scores.p}-${cribbage.scores.a}, max=${cribbage.maxObservedSteps}/${STEP_CEILING} steps (0 errors)`
+  );
+
+  const football = testTimesTablesFootball(ASTScriptVM, resetRng);
+  console.log(
+    `   ✅ Times Table Football Stars VM (seeded): FIFA angle ${football.farDeg}°->${football.closeDeg}°, goal/save/league+3/friendly passed, max=${football.maxObservedSteps}/${STEP_CEILING} steps (0 errors)`
   );
 
   const corpus = testPureSexprCartridgesAndPromptSpecs();

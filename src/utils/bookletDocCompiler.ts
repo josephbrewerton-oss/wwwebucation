@@ -18,6 +18,7 @@ import {
 import {
   ALL_BUILTIN_PRESETS,
   getNormalizedSubject,
+  isEducationalGame,
   isNonMediaOrUtility,
   type SubjectFilterId,
 } from '../pages/player/playerCatalog';
@@ -49,6 +50,10 @@ const SUBJECT_PACK_META: Record<
   Exclude<SubjectFilterId, 'All'>,
   { title: string; subtitle: string }
 > = {
+  Games: {
+    title: 'Educational Games & Applied Maths Handbook',
+    subtitle: 'Times Table Football Stars, Cribbage, Chess, Draughts, Backgammon, Math Fishing & Spelling Bee',
+  },
   Science: {
     title: 'Science & STEM Laboratory Booklet',
     subtitle: 'Physics, Chemistry & Biology interactive simulations, variables, and formative checkpoints',
@@ -89,6 +94,11 @@ export function getBookletPacks(): BookletPackDescriptor[] {
   );
 
   for (const preset of playable) {
+    if (isEducationalGame(preset)) {
+      const gArr = buckets.get('Games') || [];
+      gArr.push(preset.id);
+      buckets.set('Games', gArr);
+    }
     const subj = getNormalizedSubject(preset);
     if (subj === 'All') continue;
     const arr = buckets.get(subj) || [];

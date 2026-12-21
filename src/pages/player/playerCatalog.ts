@@ -47,6 +47,7 @@ export const VALID_PRESET_IDS = new Set(ALL_BUILTIN_PRESETS.map((p) => p.id));
 
 export type SubjectFilterId =
   | 'All'
+  | 'Games'
   | 'Science'
   | 'Maths'
   | 'Catholic'
@@ -56,6 +57,23 @@ export type SubjectFilterId =
   | 'Geography';
 export type FormatFilterId = 'All' | 'Sim' | 'Slide' | 'App' | 'Film' | '3D';
 export type StageFilterId = 'All' | 'KS1' | 'KS2' | 'KS3' | 'KS4';
+
+export const EDUCATIONAL_GAME_IDS = new Set([
+  'times-tables-football',
+  'math-fishing',
+  'spelling-bee',
+  'cribbage',
+  'chess',
+  'draughts',
+  'backgammon',
+  'vector-racing',
+]);
+
+export function isEducationalGame(p: ScenePresetOption): boolean {
+  if (EDUCATIONAL_GAME_IDS.has(p.id)) return true;
+  const sec = (p.section || '').toLowerCase();
+  return sec.includes('educational game') || sec === 'games';
+}
 
 const RECENT_PRESETS_STORAGE_KEY = 'stj_player_recent_presets_v1';
 
@@ -282,13 +300,15 @@ export function buildOptionsHtml(selectedId: string): string {
 
   const dropdownLabs = [...getRuntimeManifestPresets().filter((p) => !isNonMediaOrUtility(p)), ...CORE_PLAYABLE_LABS];
 
-  const scienceOpts = dropdownLabs.filter((p) => getNormalizedSubject(p) === 'Science');
-  const mathOpts = dropdownLabs.filter((p) => getNormalizedSubject(p) === 'Maths');
-  const catholicOpts = dropdownLabs.filter((p) => getNormalizedSubject(p) === 'Catholic');
-  const englishOpts = dropdownLabs.filter((p) => getNormalizedSubject(p) === 'English');
-  const computingOpts = dropdownLabs.filter((p) => getNormalizedSubject(p) === 'Computing');
-  const languageOpts = dropdownLabs.filter((p) => getNormalizedSubject(p) === 'Languages');
-  const geoOtherOpts = dropdownLabs.filter((p) => {
+  const gameOpts = dropdownLabs.filter((p) => isEducationalGame(p));
+  const nonGameLabs = dropdownLabs.filter((p) => !isEducationalGame(p));
+  const scienceOpts = nonGameLabs.filter((p) => getNormalizedSubject(p) === 'Science');
+  const mathOpts = nonGameLabs.filter((p) => getNormalizedSubject(p) === 'Maths');
+  const catholicOpts = nonGameLabs.filter((p) => getNormalizedSubject(p) === 'Catholic');
+  const englishOpts = nonGameLabs.filter((p) => getNormalizedSubject(p) === 'English');
+  const computingOpts = nonGameLabs.filter((p) => getNormalizedSubject(p) === 'Computing');
+  const languageOpts = nonGameLabs.filter((p) => getNormalizedSubject(p) === 'Languages');
+  const geoOtherOpts = nonGameLabs.filter((p) => {
     const s = getNormalizedSubject(p);
     return s === 'Geography' || s === 'All';
   });
@@ -307,6 +327,9 @@ export function buildOptionsHtml(selectedId: string): string {
   return `
     ${customGroupHtml}
     ${activeExtraHtml}
+    <optgroup label="🎮 Educational Games" style="background:#0f172a; color:#4ade80;">
+      ${renderOpts(gameOpts)}
+    </optgroup>
     <optgroup label="🔬 Sciences (Physics, Chemistry &amp; Biology)" style="background:#0f172a; color:#38bdf8;">
       ${renderOpts(scienceOpts)}
     </optgroup>
@@ -385,40 +408,47 @@ export function buildOptionsFragment(selectedId: string): DocumentFragment {
     return grp;
   };
 
+  const nonGameLabs = dropdownLabs.filter((p) => !isEducationalGame(p));
+
+  appendPresetGroup(
+    '🎮 Educational Games',
+    '#4ade80',
+    dropdownLabs.filter((p) => isEducationalGame(p))
+  );
   appendPresetGroup(
     '🔬 Sciences (Physics, Chemistry & Biology)',
     '#38bdf8',
-    dropdownLabs.filter((p) => getNormalizedSubject(p) === 'Science')
+    nonGameLabs.filter((p) => getNormalizedSubject(p) === 'Science')
   );
   appendPresetGroup(
     '📐 Mathematics & Geometry',
     '#34d399',
-    dropdownLabs.filter((p) => getNormalizedSubject(p) === 'Maths')
+    nonGameLabs.filter((p) => getNormalizedSubject(p) === 'Maths')
   );
   appendPresetGroup(
     '✝️ Catholic Faith & Liturgy',
     '#fde047',
-    dropdownLabs.filter((p) => getNormalizedSubject(p) === 'Catholic')
+    nonGameLabs.filter((p) => getNormalizedSubject(p) === 'Catholic')
   );
   appendPresetGroup(
     '📖 English, Literature & Phonics',
     '#fbbf24',
-    dropdownLabs.filter((p) => getNormalizedSubject(p) === 'English')
+    nonGameLabs.filter((p) => getNormalizedSubject(p) === 'English')
   );
   appendPresetGroup(
     '💻 Computing & Design Technology',
     '#c084fc',
-    dropdownLabs.filter((p) => getNormalizedSubject(p) === 'Computing')
+    nonGameLabs.filter((p) => getNormalizedSubject(p) === 'Computing')
   );
   appendPresetGroup(
     '🗣️ Languages & BSL',
     '#f472b6',
-    dropdownLabs.filter((p) => getNormalizedSubject(p) === 'Languages')
+    nonGameLabs.filter((p) => getNormalizedSubject(p) === 'Languages')
   );
   appendPresetGroup(
     '🌍 Geography & Portal Showcase',
     '#60a5fa',
-    dropdownLabs.filter((p) => {
+    nonGameLabs.filter((p) => {
       const s = getNormalizedSubject(p);
       return s === 'Geography' || s === 'All';
     })
@@ -666,6 +696,8 @@ export function buildCatalogGridFragment(params: {
     let bucket: SubjectBucketKey;
     if (!VALID_PRESET_IDS.has(p.id)) {
       bucket = 'Custom';
+    } else if ((activeSubject === 'All' || activeSubject === 'Games') && isEducationalGame(p)) {
+      bucket = 'Games';
     } else {
       const norm = getNormalizedSubject(p);
       bucket = norm === 'All' ? 'Other' : norm;
@@ -844,6 +876,8 @@ export function buildCatalogGridHtml(params: {
     let bucket: SubjectBucketKey;
     if (!VALID_PRESET_IDS.has(p.id)) {
       bucket = 'Custom';
+    } else if ((activeSubject === 'All' || activeSubject === 'Games') && isEducationalGame(p)) {
+      bucket = 'Games';
     } else {
       const norm = getNormalizedSubject(p);
       bucket = norm === 'All' ? 'Other' : norm;

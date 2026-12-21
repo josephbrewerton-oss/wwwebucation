@@ -20,6 +20,7 @@ import {
   escapeHtml,
   getNormalizedSubject,
   isCatholicPreset,
+  isEducationalGame,
   type FormatFilterId,
   type SubjectFilterId,
 } from './playerCatalog';
@@ -305,6 +306,7 @@ export function renderPlayerShellHtml(params: PlayerShellTemplateParams): string
       <div style="display:flex; gap:4px; flex-wrap:wrap; padding:4px; background:#f1f5f9; border-radius:10px; margin-bottom:10px;" id="subject-filter-buttons">
         ${([
           { id: 'All', label: 'All Labs' },
+          { id: 'Games', label: '🎮 Educational Games' },
           { id: 'Science', label: 'Science' },
           { id: 'Maths', label: 'Mathematics' },
           { id: 'Catholic', label: 'Catholic Faith' },
@@ -315,7 +317,9 @@ export function renderPlayerShellHtml(params: PlayerShellTemplateParams): string
         ] as { id: SubjectFilterId; label: string }[]).map((cat) => {
           const count = cat.id === 'All'
             ? CORE_PLAYABLE_LABS.length
-            : CORE_PLAYABLE_LABS.filter((p) => getNormalizedSubject(p) === cat.id).length;
+            : cat.id === 'Games'
+              ? CORE_PLAYABLE_LABS.filter((p) => isEducationalGame(p)).length
+              : CORE_PLAYABLE_LABS.filter((p) => getNormalizedSubject(p) === cat.id).length;
           const isAct = cat.id === activeSubject;
           return `
             <button type="button" class="cat-pill-btn" data-cat="${cat.id}" style="padding:6px 12px; border-radius:7px; font-size:0.8rem; font-weight:700; cursor:pointer; border:none; white-space:nowrap; font-variant-numeric:tabular-nums; background:${isAct ? '#ffffff' : 'transparent'}; color:${isAct ? '#0f172a' : '#475569'}; box-shadow:${isAct ? '0 1px 3px rgba(15,23,42,0.1)' : 'none'};">
