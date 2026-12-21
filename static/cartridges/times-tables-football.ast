@@ -551,6 +551,36 @@
       let a = pool[randInt(0, pool.length - 1)];
       let b = randInt(2, 12);
 
+      // Inside pickQuestion():
+// 1. Weighted pick from top-4 weak facts (35% chance on pass 1/2, 50% on strike)
+const weakChance = attackStep === 2 ? 50 : 35;
+if (weakKeys.length > 0 && randInt(1, 100) <= weakChance) {
+  const ranked = weakKeys
+    .map(k => ({ k, w: weakFacts[k] }))
+    .sort((x, y) => y.w - x.w)
+    .slice(0, 4);
+  const totalW = ranked.reduce((s, item) => s + Math.max(1, item.w), 0);
+  let roll = randInt(1, totalW);
+  for (let i = 0; i < ranked.length; i++) {
+    roll -= Math.max(1, ranked[i].w);
+    if (roll <= 0) {
+      const parts = ranked[i].k.split('x');
+      if (parts.length === 2) { a = Number(parts[0]); b = Number(parts[1]); }
+      break;
+    }
+  }
+}
+
+// 2. Anti-repeat guard against recentFacts (array of 'axb', max len 6)
+const normKey = Math.min(a, b) + 'x' + Math.max(a, b);
+if (recentFacts.indexOf(normKey) >= 0 && pool.length > 1) {
+  a = pool[(pool.indexOf(a) + randInt(1, pool.length - 1)) % pool.length];
+  b = randInt(2, 12);
+}
+recentFacts.push(normKey);
+if (recentFacts.length > 6) recentFacts.shift();
+
+
       // Adaptive subtle weighting: 30% chance to reinforce a missed/slow fact in build-up
       let weakKeys = Object.keys(weakFacts);
       if (weakKeys.length > 0 && randInt(1, 100) <= 30) {
