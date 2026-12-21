@@ -1,6 +1,6 @@
 # WWWebucation · Lumina Player ("Bring your media to life, your way.") — Comprehensive LLM Architecture Dossier (llms-full.txt)
 
-> **WWWebucation** hosts **Lumina Player** — *"Bring your media to life, your way."* — a deterministic, 0-dependency, domain-agnostic `<35 KB` interactive vector cartridge player/runtime (v2.6.0, `@wwwebucation/lumina-player`) running via Native Web Standards (**Vite `^8.3.6`**, **TypeScript `^5.6.3`**, Zero React), Chrome Prompt API (Gemini Nano), WebLLM, and a separate Procedural 3D BSL/Makaton In-Vision Avatar (`<native-bsl-interpreter>`). This live demo site showcases Lumina Player running **St Joseph's Curriculum Portal** (91 compiled UK National Curriculum & Catholic Sanctuary cartridges) as a reference educational sample set. The platform serves a dual-market architecture: perpetually free for schools, Catholic organisations, and developing nations (Track A Humanitarian Commons — AGPLv3 / OGL v3.0), and commercially licensed (Track B) as a white-label reskinnable offline training platform for any domain plus standalone decoupled **Lumina Vector Player / SWF Runtime** and **Procedural Sign-Language Avatar** SDKs, as well as Digital Signage (DOOH) and Interactive Kiosks.
+> **WWWebucation** ships three decoupled, zero-dependency products running via Native Web Standards (**Vite `^8.4.4`**, **TypeScript `^5.6.3`**, Zero React) and optional Chrome Prompt API (Gemini Nano): **(1) The Site** (St Joseph's Curriculum Portal SPA hosting 95 compiled UK National Curriculum & Catholic Sanctuary cartridges, 18.2 KiB gzipped entry JS), **(2) The Avatar** (Procedural 3D-projected SVG BSL/Makaton In-Vision Interpreter, `<native-bsl-interpreter>`), and **(3) Lumina Player** (`@wwwebucation/lumina-player`, *"Bring your media to life, your way."*, a standalone domain-agnostic interactive vector cartridge runtime). The platform serves a dual-market architecture: perpetually free for schools, Catholic organisations, and developing nations (Track A Humanitarian Commons — AGPLv3 / OGL v3.0), and commercially licensed (Track B) as a white-label reskinnable offline training platform plus standalone decoupled **Lumina Vector Player / SWF Runtime** and **Procedural Sign-Language Avatar** SDKs.
 
 ---
 
@@ -9,7 +9,7 @@
 1. **Education Should Be Free**: The portal is perpetually free and open-source under a dual-licensing humanitarian model (GNU AGPLv3 for public and humanitarian use, commercial dual-licence for proprietary deployments).
 2. **Zero Cloud Leakage**: Student logs, responses, voice transcripts, and mastery progress remain strictly client-side in browser IndexedDB (`services/dbStore.ts`). No student data egresses to remote cloud servers.
 3. **Multi-Modal Tuples Architecture**: Unifies vector graphics, synchronized video underlays/overlays, procedural audio synthesis, reactive S-Expression data bindings, sub-pixel pointer gestures, and formative assessment gates into a coherent, atomic tuple structure.
-4. **Decoupled & Domain-Agnostic Engine**: Built as three discrete, independent parts—the **Vite `^8.3.6` Portal SPA** (`src/`), the **< 35 KB Lumina Vector Player VM** (`static/player/`, v2.6.0), and the **Procedural 3D BSL Avatar** (`src/components/NativeBslInterpreter.ts`)—with zero external framework dependencies. All domain-specific hardcoding has been eliminated; dynamic parameter HUDs discover variables, bounds, and interactive controls automatically for ANY domain (education, science, engineering, workplace training, or digital signage).
+4. **Decoupled & Domain-Agnostic Engine**: Built as three discrete, independent products—**The Site** (Vite `^8.4.4` Portal SPA in `src/`), **The Avatar** (Procedural 3D-projected SVG BSL/Makaton Interpreter in `src/components/NativeBslInterpreter.ts`), and **Lumina Player** (`static/player/`, v2.6.0)—with zero runtime npm dependencies. All domain-specific hardcoding has been eliminated; dynamic parameter HUDs discover variables, bounds, and interactive controls automatically for any domain.
 5. **Bandwidth & Hardware Sovereignty**: Designed to operate flawlessly on $30 legacy hardware, Chromebooks, and metered mobile 2G/3G connections. Cold start is < 15 ms, with a memory footprint < 8 MB RAM.
 6. **Air-Gap Classroom Readiness**: Standalone HTML cartridges and the full portal can be bundled as an air-gapped single file (`exportAirgapHtmlBundle.ts`), bootable directly from USB thumb drives in off-grid rural schools with zero internet connection.
 7. **Classroom Smartboard First**: Built-in quadratic Bézier ink whiteboard layer (`#annotation-ink-root`) optimized for stylus pen interaction on Promethean, SMART, ViewSonic boards, and iPads.
@@ -50,10 +50,10 @@
 - `/cartridge-checksums.json` : Authoritative SHA-256 cryptographic verification registry for all compiled cartridges.
 - `/sitemap.xml` : XML sitemap indexing all public curriculum portals and manifests.
 - `/sitemap.ast` : S-Expression sitemap indexing self-mounting cartridges.
-- `/manifests/catalog.json` : Master curriculum catalogue indexing subjects, units, and learning objectives.
-- `/manifests/rag-index.json` : Pre-indexed semantic embeddings for offline retrieval-augmented generation.
-- `/player/scenes.manifest.json` : Index of all 91 compiled production vector simulation, map, strategy & storybook cartridges (v2.6.0).
-- `/player/scenes-config.json` : Timeline keyframes, multilingual subtitles (EN/ES/FR/LA/DE/IT), and pause checkpoints.
+- `/manifests/catalog.ast` : Master curriculum catalogue indexing subjects, units, and learning objectives.
+- `/manifests/rag-index.ast` : Pre-indexed semantic entries for offline retrieval-augmented generation.
+- `/player/scenes.manifest.ast` : Index of all 95 compiled production vector simulation, map, game & storybook cartridges (v2.6.0).
+- `/player/schema/SPECIFICATION.md` : Human-readable AST Vector Player specification.
 - `/player/schema/ast-scene.schema.json` : Formal JSON Schema defining scene graph structure.
 - `/nano-map.ast` : Compact curriculum domain schema parsed by `sexprParser.ts`.
 

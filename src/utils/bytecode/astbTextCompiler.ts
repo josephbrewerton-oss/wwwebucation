@@ -72,8 +72,26 @@ export function compactSafeScript(source: string): string {
  */
 export function minifySvgSafe(svg: string): string {
   if (!svg || typeof svg !== 'string') return '';
-  return svg
-    .replace(/<!--[\s\S]*?-->/g, '')
+  let out = svg;
+  let prev: string;
+  do {
+    prev = out;
+    let cleaned = '';
+    let pos = 0;
+    while (pos < out.length) {
+      const start = out.indexOf('<!--', pos);
+      if (start === -1) {
+        cleaned += out.slice(pos);
+        break;
+      }
+      cleaned += out.slice(pos, start);
+      const end = out.indexOf('-->', start + 4);
+      if (end === -1) break;
+      pos = end + 3;
+    }
+    out = cleaned;
+  } while (out !== prev);
+  return out
     .replace(/>\s+</g, '><')
     .replace(/\s{2,}/g, ' ')
     .trim();

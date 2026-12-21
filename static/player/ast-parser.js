@@ -22,10 +22,41 @@
     let r = _QUOTED_RE_CACHE[key];
     if (!r) {
       const safeK = key.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-      r = new RegExp(`:${safeK}\\s+"((?:[^"\\\\]+|\\\\.)*)"`, 'i');
+      r = new RegExp(`:${safeK}\\s+"([^"\\\\]*(?:\\\\.[^"\\\\]*)*)"`, 'i');
       _QUOTED_RE_CACHE[key] = r;
     }
     return r;
+  }
+
+  /** Linear O(N) scanner for a `:key "..."` slot inside an S-expression block (zero ReDoS risk). */
+  function _scanQuotedSlot(block, key) {
+    const lower = block.toLowerCase();
+    const needle = ':' + key.toLowerCase();
+    let searchFrom = 0;
+    while (searchFrom < lower.length) {
+      const idx = lower.indexOf(needle, searchFrom);
+      if (idx === -1) return null;
+      const afterKey = idx + needle.length;
+      if (afterKey >= block.length || !/\s/.test(block[afterKey])) {
+        searchFrom = afterKey;
+        continue;
+      }
+      let p = afterKey;
+      while (p < block.length && /\s/.test(block[p])) p++;
+      if (p < block.length && block[p] === '"') {
+        let qEnd = -1;
+        for (let qi = p + 1; qi < block.length; qi++) {
+          const qc = block[qi];
+          if (qc === '\\') { qi++; continue; }
+          if (qc === '"') { qEnd = qi; break; }
+        }
+        if (qEnd > p) {
+          return { start: idx, end: qEnd + 1, value: block.slice(p + 1, qEnd) };
+        }
+      }
+      searchFrom = afterKey;
+    }
+    return null;
   }
 
   function _getQuotedFbRe(key) {
@@ -177,14 +208,17 @@
           }
           if (endPos !== -1) {
             const block = astContent.slice(scanPos, endPos);
-            const idM = block.match(/:id\s+"((?:[^"\\]+|\\.)*)"/i);
+            const idSlot = _scanQuotedSlot(block, 'id');
             const msM = block.match(/:max-?steps\s+(\d+)/i);
-            const codeKeyM = block.match(/:code\s+"((?:[^"\\]+|\\.)*)"/i);
-            let rawCode = codeKeyM ? codeKeyM[1] : null;
+            const codeSlot = _scanQuotedSlot(block, 'code');
+            let rawCode = codeSlot ? codeSlot.value : null;
             if (rawCode === null) {
-              const cleaned = block
+              let cleaned = block;
+              if (idSlot) {
+                cleaned = cleaned.slice(0, idSlot.start) + cleaned.slice(idSlot.end);
+              }
+              cleaned = cleaned
                 .replace(/^\(\s*:script\b/i, '')
-                .replace(/:id\s+"(?:[^"\\]+|\\.)*"/i, '')
                 .replace(/:max-?steps\s+\d+/i, '');
               const qStart = cleaned.indexOf('"');
               if (qStart !== -1) {
@@ -200,7 +234,7 @@
             if (rawCode !== null) {
               const code = rawCode.replace(/\\(["\\])/g, '$1');
               const entry = {
-                id: idM ? idM[1].replace(/\\(["\\])/g, '$1') : `script_${scripts.length + 1}`,
+                id: idSlot ? idSlot.value.replace(/\\(["\\])/g, '$1') : `script_${scripts.length + 1}`,
                 code
               };
               if (msM) {
