@@ -70,9 +70,14 @@ export const EDUCATIONAL_GAME_IDS = new Set([
 ]);
 
 export function isEducationalGame(p: ScenePresetOption): boolean {
-  if (EDUCATIONAL_GAME_IDS.has(p.id)) return true;
+  const cat = (p.category || '').toLowerCase();
+  if (cat === 'games' || cat === 'game' || cat === 'educational games') return true;
+  if (Array.isArray(p.tags) && p.tags.some((t) => /^(?:game|games|educational-game)$/i.test(t))) {
+    return true;
+  }
   const sec = (p.section || '').toLowerCase();
-  return sec.includes('educational game') || sec === 'games';
+  if (sec.includes('educational game') || sec === 'games') return true;
+  return EDUCATIONAL_GAME_IDS.has(p.id);
 }
 
 const RECENT_PRESETS_STORAGE_KEY = 'stj_player_recent_presets_v1';

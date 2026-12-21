@@ -536,4 +536,6 @@ export interface AstBytecodeCompileOptions {
   titleOverride?: string;
   stageOverride?: string;
   completeBinary?: boolean;
+  compactScripts?: boolean;
+  minifySvg?: boolean;
 }

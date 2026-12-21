@@ -599,6 +599,238 @@ function stripQuotedLiterals(expr: string): string {
   return out;
 }
 
+const SCRIPT_FORBIDDEN_IDENT_RE =
+  /\b(?:window|document|globalThis|eval|Function|fetch|XMLHttpRequest|WebSocket|Worker|importScripts|localStorage|sessionStorage|indexedDB|__proto__|constructor|prototype|process|require|Reflect|Proxy)\b/g;
+
+function stripJsCommentsAndStrings(src: string): string {
+  let out = '';
+  let i = 0;
+  const n = src.length;
+  let quote: string | null = null;
+  while (i < n) {
+    const ch = src[i];
+    if (quote) {
+      if (ch === '\\' && i + 1 < n) {
+        i += 2;
+        continue;
+      }
+      if (ch === quote) {
+        quote = null;
+        out += ' ';
+      }
+      i++;
+      continue;
+    }
+    if (ch === '"' || ch === "'" || ch === '`') {
+      quote = ch;
+      out += ' ';
+      i++;
+      continue;
+    }
+    if (ch === '/' && i + 1 < n && src[i + 1] === '/') {
+      i += 2;
+      while (i < n && src[i] !== '\n') i++;
+      out += '\n';
+      continue;
+    }
+    if (ch === '/' && i + 1 < n && src[i + 1] === '*') {
+      i += 2;
+      while (i + 1 < n && !(src[i] === '*' && src[i + 1] === '/')) i++;
+      i = Math.min(n, i + 2);
+      out += ' ';
+      continue;
+    }
+    out += ch;
+    i++;
+  }
+  return out;
+}
+
+function checkBalancedJsDelimiters(codeNoStrings: string): string | null {
+  const stack: string[] = [];
+  const pairs: Record<string, string> = { ')': '(', '}': '{', ']': '[' };
+  for (let i = 0; i < codeNoStrings.length; i++) {
+    const ch = codeNoStrings[i];
+    if (ch === '(' || ch === '{' || ch === '[') {
+      stack.push(ch);
+    } else if (ch === ')' || ch === '}' || ch === ']') {
+      const top = stack.pop();
+      if (top !== pairs[ch]) {
+        return `mismatched "${ch}"`;
+      }
+    }
+  }
+  if (stack.length > 0) {
+    return `unclosed "${stack[stack.length - 1]}"`;
+  }
+  return null;
+}
+
+/**
+ * Static Safe Mini-JS linter for `(:script ...)` blocks and `:action "call"` bindings.
+ */
+export function lintSafeScripts(
+  scene: BytecodeCompiledScene,
+  errors: string[],
+  warnings: string[]
+): void {
+  const scripts = Array.isArray(scene.scripts) ? scene.scripts : [];
+  const declaredFns = new Set<string>();
+
+  for (let idx = 0; idx < scripts.length; idx++) {
+    const sc = scripts[idx];
+    const id = sc?.id || `script_${idx + 1}`;
+    const code = typeof sc?.code === 'string' ? sc.code : '';
+    if (!code.trim()) {
+      warnings.push(`Empty (:script "${id}") block.`);
+      continue;
+    }
+    const stripped = stripJsCommentsAndStrings(code);
+    const balErr = checkBalancedJsDelimiters(stripped);
+    if (balErr) {
+      errors.push(`Syntax error in (:script "${id}"): ${balErr}.`);
+    }
+    SCRIPT_FORBIDDEN_IDENT_RE.lastIndex = 0;
+    const forbidden = new Set<string>();
+    let fm: RegExpExecArray | null;
+    while ((fm = SCRIPT_FORBIDDEN_IDENT_RE.exec(stripped)) !== null) {
+      forbidden.add(fm[0]);
+    }
+    if (forbidden.size > 0) {
+      errors.push(
+        `Forbidden sandbox identifier(s) in (:script "${id}"): ${Array.from(forbidden).join(', ')}.`
+      );
+    }
+    const fnRe = /\bfunction\s+([a-zA-Z_$][a-zA-Z0-9_$]*)\s*\(/g;
+    let m: RegExpExecArray | null;
+    while ((m = fnRe.exec(stripped)) !== null) {
+      declaredFns.add(m[1]);
+    }
+  }
+
+  // Cross-check every declarative (:action "call" :fn "...") against declared script functions
+  const gestures = Array.isArray(scene.gestures) ? scene.gestures : [];
+  const missingFns = new Set<string>();
+  for (const g of gestures) {
+    if (!g || typeof g !== 'object') continue;
+    const act = typeof g.action === 'string' ? g.action.toLowerCase() : '';
+    const fnName = typeof g.fn === 'string' ? g.fn.trim() : '';
+    if (act === 'call' && fnName && !fnName.includes('{{')) {
+      if (scripts.length === 0 || !declaredFns.has(fnName)) {
+        missingFns.add(fnName);
+      }
+    }
+  }
+  if (missingFns.size > 0) {
+    errors.push(
+      `Gesture :action "call" references undeclared script function(s): ${Array.from(missingFns).join(', ')}.`
+    );
+  }
+}
+
+const PRIMITIVE_SUB_SUFFIXES = [
+  'body', 'header', 'label', 'nucleus', 'ring', 'ring-back', 'rim', 'pivot', 'lines',
+  'face', 'back', 'rank-tl', 'suit-tl', 'rank-br', 'suit-br', 'pip',
+  'value', 'band', 'seal', 'badge', 'caption', 'liquid', 'needle', 'ticks',
+];
+
+/**
+ * Reusable SVG <-> AST cross-validation helper shared by verifyCartridge() and CLI audits.
+ */
+export function auditCartridgeTargetsAndScripts(
+  scene: BytecodeCompiledScene,
+  svgText: string
+): { errors: string[]; warnings: string[]; missingTargets: string[]; svgIdCount: number } {
+  const errors: string[] = [];
+  const warnings: string[] = [];
+  const missingTargets: string[] = [];
+  const svgIdSet = new Set<string>();
+
+  lintSafeScripts(scene, errors, warnings);
+
+  if (svgText && svgText.trim()) {
+    if (/<script\b/i.test(svgText)) {
+      errors.push('Forbidden <script> element detected in SVG stage.');
+    }
+    if (/\son[a-z]+\s*=/i.test(svgText)) {
+      errors.push('Forbidden inline DOM event handler (on*=) detected in SVG stage.');
+    }
+    if (/javascript:/i.test(svgText)) {
+      errors.push('Forbidden javascript: URI detected in SVG stage.');
+    }
+    if (/<feGaussianBlur\b/i.test(svgText)) {
+      warnings.push('SVG contains <feGaussianBlur>; prefer blur-free radial/linear gradients for 60 FPS on Chromebooks.');
+    }
+
+    const idRe = /\bid\s*=\s*["']([^"']+)["']/g;
+    let m: RegExpExecArray | null;
+    while ((m = idRe.exec(svgText)) !== null) {
+      svgIdSet.add(m[1]);
+    }
+
+    const addPrimitiveSubIds = (baseId: string) => {
+      if (!baseId) return;
+      svgIdSet.add(baseId);
+      for (const suf of PRIMITIVE_SUB_SUFFIXES) {
+        svgIdSet.add(`${baseId}-${suf}`);
+      }
+      for (let oi = 0; oi < 6; oi++) svgIdSet.add(`${baseId}-orbit-${oi}`);
+    };
+    const primPlaceholderRe = /<[^>]*\bdata-primitive\s*=\s*["'][^"']+["'][^>]*>/g;
+    let pm: RegExpExecArray | null;
+    while ((pm = primPlaceholderRe.exec(svgText)) !== null) {
+      const pidMatch = pm[0].match(/\bid\s*=\s*["']([^"']+)["']/);
+      if (pidMatch) addPrimitiveSubIds(pidMatch[1]);
+    }
+    for (const sh of scene.shapes || []) {
+      if (sh && typeof sh.id === 'string' && sh.id.trim()) {
+        addPrimitiveSubIds(sh.id.trim());
+      }
+    }
+
+    const dynamicPrefixes = collectDynamicPrefixes(scene);
+    const runtimeBuiltins = new Set(['#stage-svg', '#scene-root', '#annotation-ink-root']);
+    const seenMissing = new Set<string>();
+    const checkTargetSelector = (rawTarget: unknown) => {
+      const target = typeof rawTarget === 'string' ? rawTarget.trim() : '';
+      if (!target.startsWith('#') || target.includes('{{')) return;
+      const rootMatch = target.match(/^#([a-zA-Z_][a-zA-Z0-9_:-]*)/);
+      if (!rootMatch) return;
+      const rootTarget = `#${rootMatch[1]}`;
+      if (runtimeBuiltins.has(rootTarget)) return;
+      if (dynamicPrefixes.some((p) => rootTarget.startsWith(p))) return;
+      if (!svgIdSet.has(rootMatch[1]) && !seenMissing.has(rootTarget)) {
+        seenMissing.add(rootTarget);
+        missingTargets.push(rootTarget);
+      }
+    };
+    for (const b of scene.bindings || []) {
+      checkTargetSelector(b?.target);
+    }
+    for (const g of scene.gestures || []) {
+      checkTargetSelector(g?.target);
+    }
+    for (const sc of scene.scopes || []) {
+      checkTargetSelector(sc?.target);
+    }
+    for (const ld of scene.ledgers || []) {
+      checkTargetSelector(ld?.target);
+    }
+    for (const mo of scene.motions || []) {
+      checkTargetSelector(mo?.target);
+    }
+    if (missingTargets.length > 0) {
+      errors.push(
+        `Missing ${missingTargets.length} SVG target ID(s) referenced by bindings/gestures: ${missingTargets.slice(0, 8).join(', ')}${missingTargets.length > 8 ? '…' : ''}`
+      );
+    }
+  } else {
+    warnings.push('No svgText provided; skipped SVG target ID cross-check.');
+  }
+
+  return { errors, warnings, missingTargets, svgIdCount: svgIdSet.size };
+}
+
 function scanSceneExpressionsForForbiddenJs(scene: BytecodeCompiledScene, errors: string[]): void {
   const check = (label: string, expr: unknown) => {
     if (typeof expr !== 'string' || !expr.trim()) return;
@@ -787,79 +1019,12 @@ export function verifyCartridge(options: VerifyCartridgeOptions): CartridgeVerif
   // 3. Scan compiled expressions for forbidden inline JavaScript
   scanSceneExpressionsForForbiddenJs(scene, errors);
 
-  // 4. SVG hygiene & expanded binding target cross-check
-  const svgIdSet = new Set<string>();
-  if (svgText.trim()) {
-    if (/<script\b/i.test(svgText)) {
-      errors.push('Forbidden <script> element detected in SVG stage.');
-    }
-    if (/\son[a-z]+\s*=/i.test(svgText)) {
-      errors.push('Forbidden inline DOM event handler (on*=) detected in SVG stage.');
-    }
-    if (/javascript:/i.test(svgText)) {
-      errors.push('Forbidden javascript: URI detected in SVG stage.');
-    }
-    if (/<feGaussianBlur\b/i.test(svgText)) {
-      warnings.push('SVG contains <feGaussianBlur>; prefer blur-free radial/linear gradients for 60 FPS on Chromebooks.');
-    }
-
-    const idRe = /\bid\s*=\s*["']([^"']+)["']/g;
-    let m: RegExpExecArray | null;
-    while ((m = idRe.exec(svgText)) !== null) {
-      svgIdSet.add(m[1]);
-    }
-
-    const addPrimitiveSubIds = (baseId: string) => {
-      if (!baseId) return;
-      svgIdSet.add(baseId);
-      for (const suf of ['body', 'header', 'label', 'nucleus', 'ring', 'ring-back', 'rim', 'pivot', 'lines']) {
-        svgIdSet.add(`${baseId}-${suf}`);
-      }
-      for (let oi = 0; oi < 6; oi++) svgIdSet.add(`${baseId}-orbit-${oi}`);
-    };
-    const primPlaceholderRe = /<[^>]*\bdata-primitive\s*=\s*["'][^"']+["'][^>]*>/g;
-    let pm: RegExpExecArray | null;
-    while ((pm = primPlaceholderRe.exec(svgText)) !== null) {
-      const pidMatch = pm[0].match(/\bid\s*=\s*["']([^"']+)["']/);
-      if (pidMatch) addPrimitiveSubIds(pidMatch[1]);
-    }
-    for (const sh of scene.shapes || []) {
-      if (sh && typeof sh.id === 'string' && sh.id.trim()) {
-        addPrimitiveSubIds(sh.id.trim());
-      }
-    }
-
-    const dynamicPrefixes = collectDynamicPrefixes(scene);
-    const runtimeBuiltins = new Set(['#stage-svg', '#scene-root', '#annotation-ink-root']);
-    const seenMissing = new Set<string>();
-    const checkTargetSelector = (rawTarget: unknown) => {
-      const target = typeof rawTarget === 'string' ? rawTarget.trim() : '';
-      if (!target.startsWith('#') || target.includes('{{')) return;
-      // Extract leading #id root from compound CSS selectors (e.g. "#btn-sa-large rect" -> "#btn-sa-large")
-      const rootMatch = target.match(/^#([a-zA-Z_][a-zA-Z0-9_:-]*)/);
-      if (!rootMatch) return;
-      const rootTarget = `#${rootMatch[1]}`;
-      if (runtimeBuiltins.has(rootTarget)) return;
-      if (dynamicPrefixes.some((p) => rootTarget.startsWith(p))) return;
-      if (!svgIdSet.has(rootMatch[1]) && !seenMissing.has(rootTarget)) {
-        seenMissing.add(rootTarget);
-        missingTargets.push(rootTarget);
-      }
-    };
-    for (const b of scene.bindings || []) {
-      checkTargetSelector(b?.target);
-    }
-    for (const g of scene.gestures || []) {
-      checkTargetSelector(g?.target);
-    }
-    if (missingTargets.length > 0) {
-      errors.push(
-        `Missing ${missingTargets.length} SVG target ID(s) referenced by bindings/gestures: ${missingTargets.slice(0, 8).join(', ')}${missingTargets.length > 8 ? '…' : ''}`
-      );
-    }
-  } else {
-    warnings.push('No svgText provided; skipped SVG target ID cross-check.');
-  }
+  // 4. SVG hygiene, expanded binding/gesture/scope/ledger/motion target cross-check & (:script ...) lint
+  const auditRes = auditCartridgeTargetsAndScripts(scene, svgText);
+  for (const e of auditRes.errors) errors.push(e);
+  for (const w of auditRes.warnings) warnings.push(w);
+  for (const mt of auditRes.missingTargets) missingTargets.push(mt);
+  const svgIdCount = auditRes.svgIdCount;
 
   // 5. Dry-run simulation of :computed & :pass-expr checkpoints
   const baseVars: Record<string, number | string | boolean> = {};
@@ -899,7 +1064,7 @@ export function verifyCartridge(options: VerifyCartridgeOptions): CartridgeVerif
       checkpoints: (scene.checkpoints || []).length,
       goalCheckpoints,
       skills: (scene.skills || []).length,
-      svgIds: svgIdSet.size,
+      svgIds: svgIdCount,
     },
     errors,
     warnings,

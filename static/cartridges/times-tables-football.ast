@@ -4,6 +4,7 @@
 
 (:scene
   :id "times-tables-football"
+  :category "Games"
   :title "Times Table Football Stars — Pitch Geometry & Leagues"
   :stage "KS2/KS3 MATHEMATICS"
   :subject "Mathematics"

@@ -17,4 +17,10 @@ export {
 } from './bytecode/astbTables';
 export { compileSceneToBytecode } from './bytecode/astbEncoder';
 export { decompileBytecodeToScene } from './bytecode/astbDecoder';
-export { compileAstTextToBytecode } from './bytecode/astbTextCompiler';
+export {
+  compileAstTextToBytecode,
+  parsedSceneToBytecodeScene,
+  parseAstSource,
+  compactSafeScript,
+  minifySvgSafe,
+} from './bytecode/astbTextCompiler';

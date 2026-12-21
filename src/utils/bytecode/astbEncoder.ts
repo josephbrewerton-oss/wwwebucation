@@ -108,10 +108,11 @@ function _compileSceneWithStringOrder(
     const u = val >>> 0;
     ops.push(u & 0xff, (u >> 8) & 0xff, (u >> 16) & 0xff, (u >> 24) & 0xff);
   };
+  const _f32Scratch = new Float32Array(1);
+  const _f32U8 = new Uint8Array(_f32Scratch.buffer);
   const appendF32 = (val: number) => {
-    const fBuf = new Float32Array([val]);
-    const u8 = new Uint8Array(fBuf.buffer);
-    ops.push(u8[0], u8[1], u8[2], u8[3]);
+    _f32Scratch[0] = val;
+    ops.push(_f32U8[0], _f32U8[1], _f32U8[2], _f32U8[3]);
   };
 
   // 1. Scene Meta Opcode

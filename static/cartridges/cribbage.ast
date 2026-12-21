@@ -4,6 +4,7 @@
 
 (:scene
   :id "cribbage"
+  :category "Games"
   :title "Cribbage — Mental Arithmetic, Combinatorics & Pegging"
   :stage "MATHEMATICS & STRATEGY"
   :type "Sim"

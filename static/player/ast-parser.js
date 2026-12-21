@@ -11,6 +11,73 @@
     return typeof fn === 'function' ? fn(buffer) : null;
   }
 
+  const _QUOTED_RE_CACHE = Object.create(null);
+  const _QUOTED_FB_RE_CACHE = Object.create(null);
+  const _SEXPR_RE_CACHE = Object.create(null);
+  const _KW_RE_CACHE = Object.create(null);
+  const _NUM_RE_CACHE = Object.create(null);
+  const _BOOL_RE_CACHE = Object.create(null);
+
+  function _getQuotedRe(key) {
+    let r = _QUOTED_RE_CACHE[key];
+    if (!r) {
+      const safeK = key.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      r = new RegExp(`:${safeK}\\s+"((?:[^"\\\\]+|\\\\.)*)"`, 'i');
+      _QUOTED_RE_CACHE[key] = r;
+    }
+    return r;
+  }
+
+  function _getQuotedFbRe(key) {
+    let r = _QUOTED_FB_RE_CACHE[key];
+    if (!r) {
+      const safeK = key.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      r = new RegExp(`:${safeK}\\s+([^\\s\\)]+)`, 'i');
+      _QUOTED_FB_RE_CACHE[key] = r;
+    }
+    return r;
+  }
+
+  function _getSexprRe(tag) {
+    let r = _SEXPR_RE_CACHE[tag];
+    if (!r) {
+      const safeTag = tag.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      r = new RegExp('\\(' + safeTag + '[\\s)]', 'gi');
+      _SEXPR_RE_CACHE[tag] = r;
+    }
+    r.lastIndex = 0;
+    return r;
+  }
+
+  function _getKwRe(tag) {
+    let r = _KW_RE_CACHE[tag];
+    if (!r) {
+      const safeTag = tag.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      r = new RegExp(`(?:^|[\\s(])${safeTag}\\s+\\(`, 'gi');
+      _KW_RE_CACHE[tag] = r;
+    }
+    r.lastIndex = 0;
+    return r;
+  }
+
+  function _getNumRe(key) {
+    let r = _NUM_RE_CACHE[key];
+    if (!r) {
+      r = new RegExp(`:${key}\\s+(-?\\d+(?:\\.\\d+)?)\\b`, 'i');
+      _NUM_RE_CACHE[key] = r;
+    }
+    return r;
+  }
+
+  function _getBoolRe(key) {
+    let r = _BOOL_RE_CACHE[key];
+    if (!r) {
+      r = new RegExp(`:${key}\\s+(true|false)\\b`, 'i');
+      _BOOL_RE_CACHE[key] = r;
+    }
+    return r;
+  }
+
   /**
    * Parses S-Expression (.ast) or Bytecode (.astb) into structured scene configuration
    * Supports :camera, :keyframes, :subtitles, 2D bindings, and 3D nodes/lines/rings/polygons
@@ -110,17 +177,25 @@
           }
           if (endPos !== -1) {
             const block = astContent.slice(scanPos, endPos);
-            const idM = block.match(/:id\s+"((?:[^"\\]|\\.)*)"/i);
+            const idM = block.match(/:id\s+"((?:[^"\\]+|\\.)*)"/i);
             const msM = block.match(/:max-?steps\s+(\d+)/i);
-            const codeKeyM = block.match(/:code\s+"((?:[^"\\]|\\.)*)"/i);
+            const codeKeyM = block.match(/:code\s+"((?:[^"\\]+|\\.)*)"/i);
             let rawCode = codeKeyM ? codeKeyM[1] : null;
             if (rawCode === null) {
               const cleaned = block
                 .replace(/^\(\s*:script\b/i, '')
-                .replace(/:id\s+"(?:[^"\\]|\\.)*"/i, '')
+                .replace(/:id\s+"(?:[^"\\]+|\\.)*"/i, '')
                 .replace(/:max-?steps\s+\d+/i, '');
-              const posM = cleaned.match(/"((?:[^"\\]|\\.)*)"/);
-              if (posM) rawCode = posM[1];
+              const qStart = cleaned.indexOf('"');
+              if (qStart !== -1) {
+                let qEnd = -1;
+                for (let qi = qStart + 1; qi < cleaned.length; qi++) {
+                  const qc = cleaned[qi];
+                  if (qc === '\\') { qi++; continue; }
+                  if (qc === '"') { qEnd = qi; break; }
+                }
+                if (qEnd > qStart) rawCode = cleaned.slice(qStart + 1, qEnd);
+              }
             }
             if (rawCode !== null) {
               const code = rawCode.replace(/\\(["\\])/g, '$1');
@@ -268,13 +343,31 @@
       return match ? match[1].trim().replace(/^"|"$/g, '') : null;
     };
 
+    let _astLowerCache = null;
+    let _astLowerSrc = null;
+    let _lastLowerIn = null;
+    let _lastLowerOut = '';
+    const _getLower = (text) => {
+      if (text === astContent) {
+        if (_astLowerSrc !== astContent) {
+          _astLowerSrc = astContent;
+          _astLowerCache = astContent.toLowerCase();
+        }
+        return _astLowerCache;
+      }
+      if (text === _lastLowerIn) return _lastLowerOut;
+      _lastLowerIn = text;
+      _lastLowerOut = text.toLowerCase();
+      return _lastLowerOut;
+    };
+
     const extractQuoted = (text, key) => {
       if (!text || typeof text !== 'string') return null;
-      const reg = new RegExp(`:${key}\\s+"((?:[^"\\\\]|\\\\.)*)"`, 'i');
-      const m = text.match(reg);
+      const needle = ':' + key;
+      if (text.indexOf(needle) === -1 && _getLower(text).indexOf(needle.toLowerCase()) === -1) return null;
+      const m = text.match(_getQuotedRe(key));
       if (m) return m[1].replace(/\\"/g, '"');
-      const fallbackReg = new RegExp(`:${key}\\s+([^\\s\\)]+)`, 'i');
-      const fb = text.match(fallbackReg);
+      const fb = text.match(_getQuotedFbRe(key));
       return fb ? fb[1].replace(/^"|"$/g, '') : null;
     };
 
@@ -331,9 +424,11 @@
 
     // Helper to extract S-expression blocks with balanced parentheses and string/comment protection
     const extractSexprBlocks = (text, tag) => {
+      if (!text) return [];
+      const tagLower = tag.toLowerCase();
+      if (text.indexOf(tag) === -1 && _getLower(text).indexOf(tagLower) === -1) return [];
       const blocks = [];
-      const safeTag = tag.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-      const startRegex = new RegExp('\\(' + safeTag + '[\\s)]', 'gi');
+      const startRegex = _getSexprRe(tag);
       let m;
       while ((m = startRegex.exec(text)) !== null) {
         const startIdx = m.index;
@@ -388,11 +483,13 @@
 
     // Extract either (:tag ( ... )) or plist-style :tag ( ... )
     const extractKeywordBlocks = (text, tag) => {
+      if (!text) return [];
+      const tagLower = tag.toLowerCase();
+      if (text.indexOf(tag) === -1 && _getLower(text).indexOf(tagLower) === -1) return [];
       const direct = extractSexprBlocks(text, tag);
       if (direct.length > 0) return direct;
       const blocks = [];
-      const safeTag = tag.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-      const kwRegex = new RegExp(`(?:^|[\\s(])${safeTag}\\s+\\(`, 'gi');
+      const kwRegex = _getKwRe(tag);
       let m;
       while ((m = kwRegex.exec(text)) !== null) {
         const openIdx = text.indexOf('(', m.index + m[0].length - 1);
@@ -530,12 +627,11 @@
 
     const extractSlotValue = (text, key) => {
       if (!text || typeof text !== 'string') return undefined;
-      const safeK = key.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-      const qReg = new RegExp(`:${safeK}\\s+"((?:[^"\\\\]|\\\\.)*)"`, 'i');
-      const qm = text.match(qReg);
+      const needle = ':' + key;
+      if (text.indexOf(needle) === -1 && _getLower(text).indexOf(needle.toLowerCase()) === -1) return undefined;
+      const qm = text.match(_getQuotedRe(key));
       if (qm) return qm[1].replace(/\\"/g, '"');
-      const aReg = new RegExp(`:${safeK}\\s+([^\\s\\)]+)`, 'i');
-      const am = text.match(aReg);
+      const am = text.match(_getQuotedFbRe(key));
       if (!am) return undefined;
       return parseLiteralVal(am[1]);
     };

@@ -16,6 +16,9 @@ export interface ScenePresetOption {
   oakId?: string;
   oakUnit?: string;
   subject?: string;
+  category?: string;
+  summary?: string;
+  tags?: string[];
   isCore?: boolean;
   featured?: boolean;
   tier?: string;
@@ -478,6 +481,7 @@ export const PRESET_OPTIONS: ScenePresetOption[] = [
     "oakId": "OAK-KS1-MAT-007",
     "oakUnit": "ks1-maths-arithmetic-number-bonds",
     "subject": "Mathematics",
+    "category": "Games",
     "isCore": true,
     "featured": false,
     "tier": "core",
@@ -818,6 +822,7 @@ export const PRESET_OPTIONS: ScenePresetOption[] = [
     "oakId": "OAK-KS2-ENG-003",
     "oakUnit": "ks2-english-writing-orthography-spelling",
     "subject": "English",
+    "category": "Games",
     "isCore": true,
     "featured": false,
     "tier": "core",
@@ -1218,6 +1223,7 @@ export const PRESET_OPTIONS: ScenePresetOption[] = [
     "oakId": "OAK-KS3-MAT-BACKGAMMON",
     "oakUnit": "ks3-mathematics-backgammon",
     "subject": "Mathematics",
+    "category": "Games",
     "isCore": true,
     "featured": false,
     "tier": "core",
@@ -1278,6 +1284,7 @@ export const PRESET_OPTIONS: ScenePresetOption[] = [
     "oakId": "OAK-KS3-MAT-CHESS",
     "oakUnit": "ks3-mathematics-chess",
     "subject": "Mathematics",
+    "category": "Games",
     "isCore": true,
     "featured": false,
     "tier": "core",
@@ -1298,6 +1305,7 @@ export const PRESET_OPTIONS: ScenePresetOption[] = [
     "oakId": "OAK-KS3-MAT-CRIBBAGE",
     "oakUnit": "ks3-mathematics-cribbage",
     "subject": "Mathematics",
+    "category": "Games",
     "isCore": true,
     "featured": false,
     "tier": "core",
@@ -1338,6 +1346,7 @@ export const PRESET_OPTIONS: ScenePresetOption[] = [
     "oakId": "OAK-KS3-MAT-DRAUGHTS",
     "oakUnit": "ks3-mathematics-draughts",
     "subject": "Mathematics",
+    "category": "Games",
     "isCore": true,
     "featured": false,
     "tier": "core",
@@ -1698,6 +1707,8 @@ export const PRESET_OPTIONS: ScenePresetOption[] = [
     "oakId": "OAK-KS3-GEN-PIPELINES",
     "oakUnit": "ks3-generalcurriculum-pipeline-sample",
     "subject": "General Curriculum",
+    "category": "STEM",
+    "summary": "At constant temperature, pressure is inversely proportional to volume.",
     "isCore": false,
     "featured": false,
     "tier": "recall",
@@ -1898,6 +1909,7 @@ export const PRESET_OPTIONS: ScenePresetOption[] = [
     "oakId": "OAK-KS2-MAT-TIMESTABL",
     "oakUnit": "ks2-mathematics-times-tables-football",
     "subject": "Mathematics",
+    "category": "Games",
     "isCore": true,
     "featured": false,
     "tier": "core",
@@ -1918,6 +1930,7 @@ export const PRESET_OPTIONS: ScenePresetOption[] = [
     "oakId": "OAK-KS3-GEN-VECTORRAC",
     "oakUnit": "ks3-generalcurriculum-vector-racing",
     "subject": "Science",
+    "category": "Games",
     "isCore": true,
     "featured": false,
     "tier": "core",

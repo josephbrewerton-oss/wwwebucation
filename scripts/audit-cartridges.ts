@@ -19,10 +19,16 @@
 
 import * as fs from 'node:fs';
 import * as path from 'node:path';
-import { compileAstTextToBytecode, isAstBytecode } from '../src/utils/astBytecode';
+import {
+  compileAstTextToBytecode,
+  decompileBytecodeToScene,
+  isAstBytecode,
+} from '../src/utils/astBytecode';
+import { auditCartridgeTargetsAndScripts } from '../src/engine/cartridgeVerifier';
 
 const CARTRIDGES_DIR = path.resolve(process.cwd(), 'static/cartridges');
 const FIX_HEADERS = process.argv.includes('--fix-headers');
+const STRICT_TARGETS = process.argv.includes('--strict-targets');
 
 const LEGACY_SKILL_RE = /:use-skill\s+"(stage-timeline|wasd-mover|arrow-mover|hover-button)"/;
 const DEPRECATED_PUZZLE_ACT_RE = /:action\s+"(crossword-|match-)(select|move|input|backspace|check|hint|reveal|reset)"/;
@@ -155,6 +161,7 @@ function main() {
   let passed = 0;
   let failed = 0;
   const failures: string[] = [];
+  const targetAdvisories: string[] = [];
 
   console.log(`=== Canonical Cartridge Best-Practice Audit (${files.length} cartridges) ===\n`);
 
@@ -190,8 +197,22 @@ function main() {
 
     if (isScene) {
       try {
-        const bytes = compileAstTextToBytecode(src);
-        if (!isAstBytecode(bytes)) errs.push('did not compile to valid .astb');
+        const bytes = compileAstTextToBytecode(src, { completeBinary: true });
+        if (!isAstBytecode(bytes)) {
+          errs.push('did not compile to valid .astb');
+        } else {
+          const decoded = decompileBytecodeToScene(bytes);
+          const svgPath = fullPath.replace(/\.ast$/i, '.svg');
+          const svgText = fs.existsSync(svgPath) ? fs.readFileSync(svgPath, 'utf8') : '';
+          const check = auditCartridgeTargetsAndScripts(decoded, svgText);
+          for (const e of check.errors) {
+            if (e.startsWith('Missing ') && !STRICT_TARGETS) {
+              targetAdvisories.push(`  ⚠ ${file}: ${e}`);
+            } else {
+              errs.push(e);
+            }
+          }
+        }
       } catch (e: any) {
         errs.push(`.astb compile error: ${e?.message || String(e)}`);
       }
@@ -203,6 +224,11 @@ function main() {
     } else {
       passed++;
     }
+  }
+
+  if (targetAdvisories.length > 0) {
+    console.log(`SVG Target Cross-Check Advisories (${targetAdvisories.length}):`);
+    for (const line of targetAdvisories) console.log(line);
   }
 
   if (FIX_HEADERS) {

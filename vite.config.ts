@@ -183,6 +183,7 @@ function astSceneAutoFinder(): import('vite').Plugin {
 
 function rawAstPlugin(): import('vite').Plugin {
   const bslSignsAstPath = path.resolve(import.meta.dirname, 'static/lexicons/bsl-signs.ast');
+  const astParserPath = path.resolve(import.meta.dirname, 'static/player/ast-parser.js');
   return {
     name: 'vite-raw-ast',
     load(id) {
@@ -193,6 +194,21 @@ function rawAstPlugin(): import('vite').Plugin {
           ? fs.readFileSync(bslSignsAstPath, 'utf8')
           : '';
         return `export const BSL_SIGNS_AST_SOURCE = ${JSON.stringify(content)};`;
+      }
+      if (cleanId.endsWith('/src/utils/bytecode/astParserBridge.ts')) {
+        this.addWatchFile(astParserPath);
+        const parserCode = fs.existsSync(astParserPath)
+          ? fs.readFileSync(astParserPath, 'utf8')
+          : '';
+        return [
+          'const __astParserHost = {};',
+          'const module = { exports: {} };',
+          'const exports = module.exports;',
+          '(function (globalThis, window, self) {',
+          parserCode,
+          '})(__astParserHost, __astParserHost, __astParserHost);',
+          'export const parseAstSource = module.exports.parseAst || __astParserHost.parseAst;',
+        ].join('\n');
       }
     },
     transform(code, id) {

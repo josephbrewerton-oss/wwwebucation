@@ -5,42 +5,78 @@
  * Compiles all canonical .ast S-Expression cartridges from static/cartridges/
  * into binary-complete, zero-bloat .astb bytecode in static/bytecode/.
  *
- * Uses the authoritative static/player/ast-parser.js S-expression parser so
- * every .astb binary sets FLAG_COMPLETE_BINARY (0x0020) and carries 100%
- * lossless parity (bindings, computed, gestures, physics, emitters, skills,
- * controls, scopes, ledgers, checkpoints) — eliminating runtime .ast re-fetch
- * and text parsing on cartridge boot.
+ * Uses the single unified parseAstSource() + parsedSceneToBytecodeScene()
+ * frontend backed by static/player/ast-parser.js, compacts (:script ...) blocks,
+ * validates shapes and Safe Mini-JS scripts at compile time, and caches
+ * unchanged cartridges by SHA-256 content + compiler fingerprint.
  */
 
-import * as fs from 'fs';
-import * as path from 'path';
-import * as vm from 'vm';
+import * as crypto from 'node:crypto';
+import * as fs from 'node:fs';
+import * as path from 'node:path';
+import * as vm from 'node:vm';
 import {
   compileSceneToBytecode,
   decompileBytecodeToScene,
   isAstBytecode,
-  type BytecodeCompiledScene,
+  parseAstSource,
+  parsedSceneToBytecodeScene,
 } from '../src/utils/astBytecode';
+import { lintSafeScripts } from '../src/engine/cartridgeVerifier';
 
 const ROOT_DIR = process.cwd();
-
-// Canonical single source of truth for authoring (.svg + .ast pairs)
 const SOURCE_DIR = path.join(ROOT_DIR, 'static', 'cartridges');
-
-// Canonical single target for compiled .astb bytecode binaries ONLY
 const TARGET_DIR = path.join(ROOT_DIR, 'static', 'bytecode');
+const CACHE_PATH = path.join(ROOT_DIR, 'node_modules', '.cache', 'lumina-astb-cache.json');
+const FORCE_REBUILD = process.argv.includes('--force');
 
-function loadAuthoritativeAstParser(): (astText: string) => any {
-  const parserPath = path.join(ROOT_DIR, 'static', 'player', 'ast-parser.js');
-  const parserCode = fs.readFileSync(parserPath, 'utf8');
-  const ctx: any = { console, window: {}, globalThis: {} };
-  vm.createContext(ctx);
-  vm.runInContext(parserCode, ctx);
-  const parseAst = ctx.parseAst || ctx.window.parseAst || ctx.ASTParser?.parseAst;
-  if (typeof parseAst !== 'function') {
-    throw new Error('Failed to load parseAst from static/player/ast-parser.js');
+function sha256Hex(data: string | Buffer): string {
+  return crypto.createHash('sha256').update(data).digest('hex');
+}
+
+function computeCompilerFingerprint(): string {
+  const compilerFiles = [
+    path.join(ROOT_DIR, 'static', 'player', 'ast-parser.js'),
+    path.join(ROOT_DIR, 'src', 'utils', 'bytecode', 'astbEncoder.ts'),
+    path.join(ROOT_DIR, 'src', 'utils', 'bytecode', 'astbTextCompiler.ts'),
+    path.join(ROOT_DIR, 'src', 'utils', 'bytecode', 'astbBinaryExt.ts'),
+    path.join(ROOT_DIR, 'src', 'utils', 'bytecode', 't9000ExprCompiler.ts'),
+  ];
+  const h = crypto.createHash('sha256');
+  h.update('lumina-astb-v2-compact-scripts');
+  for (const f of compilerFiles) {
+    if (fs.existsSync(f)) h.update(fs.readFileSync(f));
   }
-  return parseAst;
+  return h.digest('hex').slice(0, 16);
+}
+
+interface BuildCache {
+  compilerHash: string;
+  entries: Record<string, { srcHash: string; binSize: number; type: string }>;
+}
+
+function loadBuildCache(compilerHash: string): BuildCache {
+  if (FORCE_REBUILD || !fs.existsSync(CACHE_PATH)) {
+    return { compilerHash, entries: {} };
+  }
+  try {
+    const raw = JSON.parse(fs.readFileSync(CACHE_PATH, 'utf8')) as BuildCache;
+    if (raw && raw.compilerHash === compilerHash && raw.entries && typeof raw.entries === 'object') {
+      return raw;
+    }
+  } catch {
+    // Corrupted cache: rebuild cleanly
+  }
+  return { compilerHash, entries: {} };
+}
+
+function saveBuildCache(cache: BuildCache): void {
+  try {
+    fs.mkdirSync(path.dirname(CACHE_PATH), { recursive: true });
+    fs.writeFileSync(CACHE_PATH, JSON.stringify(cache), 'utf8');
+  } catch {
+    // Non-fatal in read-only environments
+  }
 }
 
 function loadShapePrimitivesRegistry(): { isKnown: (kind: string) => boolean } {
@@ -56,73 +92,8 @@ function loadShapePrimitivesRegistry(): { isKnown: (kind: string) => boolean } {
   return reg;
 }
 
-function toCompiledScene(id: string, astText: string, parsed: any): BytecodeCompiledScene {
-  const rawType = parsed.type || parsed.cartridgeType || 'Sim';
-  const type: 'Sim' | 'Slide' | 'App' | 'Film' =
-    rawType === 'Film' || parsed.video ? 'Film' :
-    rawType === 'Slide' ? 'Slide' :
-    rawType === 'App' ? 'App' : 'Sim';
-
-  const interactiveDisabled =
-    /:interactive\s+(false|nil|none)\b/i.test(astText) ||
-    /:questions\s+(false|nil|none)\b/i.test(astText) ||
-    /:type\s+"App"/i.test(astText) ||
-    (/:enabled\s+(false|nil)\b/i.test(astText) && /:interactive/i.test(astText));
-
-  const checkpoints = Array.isArray(parsed.checkpoints) && parsed.checkpoints.length > 0
-    ? parsed.checkpoints
-    : (parsed.interactive && Array.isArray(parsed.interactive.checkpoints) ? parsed.interactive.checkpoints : []);
-
-  return {
-    id: parsed.id || id,
-    type,
-    title: parsed.title || id,
-    stage: parsed.stage || 'CURRICULUM',
-    duration: typeof parsed.duration === 'number' && Number.isFinite(parsed.duration) ? parsed.duration : 10.0,
-    video: parsed.video || null,
-    videoFit: parsed.videoFit || 'contain',
-    has3D: Boolean(parsed.has3D || parsed.camera),
-    hasVideo: Boolean(parsed.video || type === 'Film'),
-    camera: parsed.camera || null,
-    keyframes: Array.isArray(parsed.keyframes) ? parsed.keyframes : [],
-    subtitles: Array.isArray(parsed.subtitles) ? parsed.subtitles : [],
-    bindings: Array.isArray(parsed.bindings) ? parsed.bindings : [],
-    checkpoints,
-    scopes: Array.isArray(parsed.scopes) ? parsed.scopes : [],
-    ledgers: Array.isArray(parsed.ledgers) ? parsed.ledgers : [],
-    gestures: Array.isArray(parsed.gestures) ? parsed.gestures : [],
-    vars: parsed.vars && typeof parsed.vars === 'object' ? parsed.vars : {},
-    computed: Array.isArray(parsed.computed) ? parsed.computed : [],
-    inputs: Array.isArray(parsed.inputs) ? parsed.inputs : [],
-    uiControls: Array.isArray(parsed.uiControls) ? parsed.uiControls : [],
-    bindInputs: Array.isArray(parsed.bindInputs) ? parsed.bindInputs : [],
-    physics: parsed.physics || null,
-    emitters: Array.isArray(parsed.emitters) ? parsed.emitters : [],
-    stateMachines: Array.isArray(parsed.stateMachines) ? parsed.stateMachines : [],
-    controls: parsed.controls || null,
-    skills: Array.isArray(parsed.skills) ? parsed.skills : [],
-    definedSkills: parsed.definedSkills || undefined,
-    entityPools: Array.isArray(parsed.entityPools) ? parsed.entityPools : [],
-    collisions: Array.isArray(parsed.collisions) ? parsed.collisions : [],
-    grids: Array.isArray(parsed.grids) ? parsed.grids : [],
-    clipTimelines: Array.isArray(parsed.clipTimelines) ? parsed.clipTimelines : [],
-    crosswords: Array.isArray(parsed.crosswords) ? parsed.crosswords : [],
-    matchBoards: Array.isArray(parsed.matchBoards) ? parsed.matchBoards : [],
-    circuitLabs: Array.isArray(parsed.circuitLabs) ? parsed.circuitLabs : [],
-    brickBuilders: Array.isArray(parsed.brickBuilders) ? parsed.brickBuilders : [],
-    scripts: Array.isArray(parsed.scripts) ? parsed.scripts : [],
-    shapes: Array.isArray(parsed.shapes) ? parsed.shapes : [],
-    cameraStops: Array.isArray(parsed.cameraStops) ? parsed.cameraStops : null,
-    quests: parsed.quests || null,
-    bootSound: parsed.bootSound || null,
-    interactiveDisabled,
-    actors: Array.isArray(parsed.actors) ? parsed.actors : [],
-    staticElements: Array.isArray(parsed.staticElements) ? parsed.staticElements : [],
-    completeBinary: true,
-  };
-}
-
 function run() {
+  const tStart = performance.now();
   console.log('[AST Bytecode Compiler] Compiling canonical cartridges to binary-complete .astb payloads...');
 
   if (!fs.existsSync(SOURCE_DIR)) {
@@ -130,17 +101,19 @@ function run() {
     process.exit(1);
   }
 
-  const parseAst = loadAuthoritativeAstParser();
   const shapePrimitives = loadShapePrimitivesRegistry();
+  const compilerHash = computeCompilerFingerprint();
+  const cache = loadBuildCache(compilerHash);
+  const nextCacheEntries: BuildCache['entries'] = {};
 
   const files = fs.readdirSync(SOURCE_DIR);
-  const astFiles = files.filter(f => f.endsWith('.ast')).sort();
-  const validAstbNames = new Set(astFiles.map(f => f.replace(/\.ast$/, '.astb')));
+  const astFiles = files.filter((f) => f.endsWith('.ast')).sort();
+  const validAstbNames = new Set(astFiles.map((f) => f.replace(/\.ast$/, '.astb')));
 
   if (!fs.existsSync(TARGET_DIR)) {
     fs.mkdirSync(TARGET_DIR, { recursive: true });
   } else {
-    // Ensure bytecode store stays pure (.astb binaries for active cartridges only, zero duplicate .svg or stale .astb files)
+    // Keep static/bytecode/ pure (.astb binaries for active cartridges only)
     for (const existing of fs.readdirSync(TARGET_DIR)) {
       if (!existing.endsWith('.astb') || !validAstbNames.has(existing)) {
         fs.rmSync(path.join(TARGET_DIR, existing), { force: true });
@@ -152,7 +125,8 @@ function run() {
 
   let totalSrcBytes = 0;
   let totalBytecodeBytes = 0;
-  let count = 0;
+  let compiledCount = 0;
+  let cachedCount = 0;
 
   for (const astFile of astFiles) {
     const srcPath = path.join(SOURCE_DIR, astFile);
@@ -161,11 +135,32 @@ function run() {
 
     const astText = fs.readFileSync(srcPath, 'utf8');
     const srcSize = Buffer.byteLength(astText, 'utf8');
+    const srcHash = sha256Hex(astText);
     totalSrcBytes += srcSize;
 
+    const cached = cache.entries[id];
+    if (
+      !FORCE_REBUILD &&
+      cached &&
+      cached.srcHash === srcHash &&
+      fs.existsSync(targetAstbPath) &&
+      fs.statSync(targetAstbPath).size === cached.binSize
+    ) {
+      totalBytecodeBytes += cached.binSize;
+      nextCacheEntries[id] = cached;
+      cachedCount++;
+      continue;
+    }
+
     try {
-      const parsed = parseAst(astText);
-      const compiledScene = toCompiledScene(id, astText, parsed);
+      const parsed = parseAstSource(astText);
+      const compiledScene = parsedSceneToBytecodeScene(parsed, astText, {
+        idOverride: parsed?.id || id,
+        titleOverride: parsed?.title || id,
+        completeBinary: true,
+        compactScripts: true,
+      });
+
       if (Array.isArray(compiledScene.shapes) && compiledScene.shapes.length > 0) {
         for (const sh of compiledScene.shapes) {
           if (!sh || !shapePrimitives.isKnown(sh.kind)) {
@@ -173,10 +168,17 @@ function run() {
           }
         }
       }
+
+      const scriptErrors: string[] = [];
+      const scriptWarnings: string[] = [];
+      lintSafeScripts(compiledScene, scriptErrors, scriptWarnings);
+      if (scriptErrors.length > 0) {
+        throw new Error(`Script lint failed for ${id}: ${scriptErrors.join('; ')}`);
+      }
+
       const bytecode = compileSceneToBytecode(compiledScene);
       const binBuffer = Buffer.from(bytecode.buffer, bytecode.byteOffset, bytecode.byteLength);
 
-      // Verify round-trip binary completeness & parity
       if (!isAstBytecode(bytecode)) {
         throw new Error(`Magic header validation failed for ${id}`);
       }
@@ -193,28 +195,36 @@ function run() {
       if ((decompiled.shapes?.length || 0) !== (compiledScene.shapes?.length || 0)) {
         throw new Error(`Shape primitive parity mismatch for ${id}: expected ${compiledScene.shapes?.length || 0}, got ${decompiled.shapes?.length || 0}`);
       }
+      if ((decompiled.motions?.length || 0) !== (compiledScene.motions?.length || 0)) {
+        throw new Error(`Motion primitive parity mismatch for ${id}: expected ${compiledScene.motions?.length || 0}, got ${decompiled.motions?.length || 0}`);
+      }
 
-      // Write compiled bytecode to static/bytecode/ (companion .svg stays solely in static/cartridges/)
       fs.writeFileSync(targetAstbPath, binBuffer);
 
       const binSize = binBuffer.byteLength;
       totalBytecodeBytes += binSize;
+      nextCacheEntries[id] = { srcHash, binSize, type: decompiled.type };
       const reduction = ((1 - binSize / srcSize) * 100).toFixed(1);
 
       console.log(`  ✓ ${id.padEnd(28)} : ${srcSize.toString().padStart(5)} B -> ${binSize.toString().padStart(4)} B (-${reduction}%) [${decompiled.type}]`);
-      count++;
+      compiledCount++;
     } catch (err: any) {
       console.error(`  ✗ Error compiling ${id}:`, err.message);
       process.exitCode = 1;
     }
   }
 
+  if (!process.exitCode) {
+    saveBuildCache({ compilerHash, entries: nextCacheEntries });
+  }
+
+  const elapsedMs = (performance.now() - tStart).toFixed(1);
   const overallReduction = totalSrcBytes > 0
     ? ((1 - totalBytecodeBytes / totalSrcBytes) * 100).toFixed(1)
     : '0';
 
   console.log(`\n======================================================`);
-  console.log(`[AST Bytecode Compiler] Successfully compiled ${count} binary-complete cartridges!`);
+  console.log(`[AST Bytecode Compiler] Ready: ${compiledCount} compiled, ${cachedCount} cached (${elapsedMs} ms)`);
   console.log(`  Original AST Text:  ${(totalSrcBytes / 1024).toFixed(2)} KB`);
   console.log(`  Compiled Bytecode:  ${(totalBytecodeBytes / 1024).toFixed(2)} KB`);
   console.log(`  Total Savings:      -${overallReduction}% reduction`);

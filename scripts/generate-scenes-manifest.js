@@ -280,6 +280,15 @@ function parseAstHeader(astContent, filename, base) {
   const video = extractSlot(astContent, /:video\s+"([^"]+)"/i) || extractSlot(astContent, /:film\s+"([^"]+)"/i);
   const videoFit = extractSlot(astContent, /:video-?fit\s+"([^"]+)"/i) || extractSlot(astContent, /:videoFit\s+"([^"]+)"/i) || 'contain';
 
+  const category = extractSlot(astContent, /:category\s+"([^"]+)"/i) || null;
+  const summary = extractSlot(astContent, /:summary\s+"([^"]+)"/i) || null;
+  const tagsMatch = astContent.match(/:tags\s*\(([^)]*)\)/i);
+  const tags = tagsMatch
+    ? Array.from(tagsMatch[1].matchAll(/"([^"]+)"|([^\s()]+)/g))
+        .map((m) => (m[1] || m[2] || '').trim())
+        .filter(Boolean)
+    : [];
+
   return {
     id,
     base: fallbackBase,
@@ -293,6 +302,9 @@ function parseAstHeader(astContent, filename, base) {
     oakId: curriculumMeta.oakId,
     oakUnit: curriculumMeta.oakUnit,
     subject: curriculumMeta.subject,
+    category,
+    summary,
+    tags,
     has3D,
     nodes3DCount,
     isCore,
@@ -398,11 +410,13 @@ export function generateScenesManifest(options = {}) {
 
       if (!meta || processedIds.has(meta.id)) continue;
 
-      let updatedContent = ensureTypeCalledInAst(content, meta.type);
-      updatedContent = ensureOakCalledInAst(updatedContent, meta.oakId, meta.oakUnit);
-      if (updatedContent !== content) {
-        fs.writeFileSync(fullAstPath, updatedContent, 'utf8');
-        content = updatedContent;
+      if (options.writeHeaders || process.argv.includes('--write-headers')) {
+        let updatedContent = ensureTypeCalledInAst(content, meta.type);
+        updatedContent = ensureOakCalledInAst(updatedContent, meta.oakId, meta.oakUnit);
+        if (updatedContent !== content) {
+          fs.writeFileSync(fullAstPath, updatedContent, 'utf8');
+          content = updatedContent;
+        }
       }
 
       processedIds.add(meta.id);
@@ -426,6 +440,9 @@ export function generateScenesManifest(options = {}) {
         oakId: meta.oakId,
         oakUnit: meta.oakUnit,
         subject: meta.subject,
+        ...(meta.category ? { category: meta.category } : {}),
+        ...(meta.summary ? { summary: meta.summary } : {}),
+        ...(meta.tags && meta.tags.length > 0 ? { tags: meta.tags } : {}),
         has3D: meta.has3D,
         nodes3DCount: meta.nodes3DCount,
         svgFile: `cartridges/${base}.svg`,
@@ -601,6 +618,9 @@ export function generateScenesManifest(options = {}) {
     oakId: m.oakId,
     oakUnit: m.oakUnit,
     subject: m.subject,
+    ...(m.category ? { category: m.category } : {}),
+    ...(m.summary ? { summary: m.summary } : {}),
+    ...(m.tags && m.tags.length > 0 ? { tags: m.tags } : {}),
     isCore: m.isCore ?? true,
     featured: Boolean(m.featured),
     tier: m.tier || 'core',
@@ -628,6 +648,9 @@ export interface ScenePresetOption {
   oakId?: string;
   oakUnit?: string;
   subject?: string;
+  category?: string;
+  summary?: string;
+  tags?: string[];
   isCore?: boolean;
   featured?: boolean;
   tier?: string;
