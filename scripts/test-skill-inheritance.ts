@@ -22,6 +22,8 @@ import {
   compileInteractiveMapCartridge,
   parseInteractiveMapCsv,
   inspectByoSvgRegions,
+  buildRegionsFromByoSvg,
+  mergeCsvIntoSvgRegions,
 } from '../src/services/interactiveMapCompiler';
 import {
   compileHotspotDiagramCartridge,
@@ -2666,6 +2668,57 @@ console.log('\n29. Testing Interactive Map Template, BYO-SVG Compiler, CSV Merge
   assert(
     toolRes.ok && Boolean(toolRes.compiled) && Boolean(toolRes.svgText?.includes('id="east"')),
     `Hypervisor build_from_template compiles BYO-SVG + csvData into an interactive-map cartridge (${toolRes.summary})`
+  );
+
+  // 29e. BYO-SVG Point Discovery, Parent <g> Label Inheritance, Visual-Only Exclusion & Batch CSV Rename
+  const groupedAfricaSvg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 1000">
+    <g id="ma" inkscape:label="Morocco">
+      <path id="path101" d="M 100 100 L 260 100 L 260 220 L 100 220 Z" fill="#0ea5e9"/>
+    </g>
+    <path id="eg" d="M 620 110 L 790 110 L 790 250 L 620 250 Z" fill="#10b981"/>
+    <path id="speckle1" d="M 10 10 L 14 10 L 14 14 L 10 14 Z" fill="#94a3b8"/>
+  </svg>`;
+
+  const builtPts = buildRegionsFromByoSvg(groupedAfricaSvg);
+  assert(
+    builtPts.inspection.regions.length === 3 &&
+      builtPts.inspection.regions[0].name === 'Morocco' &&
+      builtPts.inspection.regions[0].parentGroupId === 'ma' &&
+      builtPts.inspection.regions[2].areaPct < 0.05,
+    `buildRegionsFromByoSvg inherits parent <g> label "Morocco" and flags tiny speckle (${builtPts.inspection.regions[2].areaPct}% area)`
+  );
+
+  // Exclude the tiny speckle and batch-rename #eg -> Egypt via CSV merge
+  builtPts.regions[2].excluded = true;
+  const mergedRename = mergeCsvIntoSvgRegions(
+    builtPts.regions,
+    parseInteractiveMapCsv('eg | Egypt | Cairo | North Africa | Home of the Nile Delta and Giza')
+  );
+  assert(
+    mergedRename.matchedCount === 1 &&
+      mergedRename.regions[1].name === 'Egypt' &&
+      mergedRename.regions[1].capital === 'Cairo' &&
+      mergedRename.regions[2].excluded === true,
+    `mergeCsvIntoSvgRegions renames #eg -> Egypt while preserving shapeIndex and excluded visual-only flag`
+  );
+
+  const renamedCompiled = compileInteractiveMapCartridge({
+    kind: 'interactive-map',
+    title: 'Africa Renamed Atlas',
+    stage: 'KS2 Geography',
+    customSvg: groupedAfricaSvg,
+    regions: mergedRename.regions,
+  });
+  const renamedRt = createHeadlessPlayer(renamedCompiled.astText, renamedCompiled.svgText);
+  renamedRt.pointerDown('eg');
+  renamedRt.pointerUp();
+  const speckleNode = renamedRt.mockNodes.get('speckle1');
+  assert(
+    Number(renamedRt.engine.vars.mapTotalCount) === 2 &&
+      renamedRt.engine.vars.mapSelectedName === 'Egypt' &&
+      renamedRt.engine.vars.mapSelectedCapital === 'Cairo' &&
+      Boolean(speckleNode && speckleNode.getAttribute('pointer-events') === 'none' && !(speckleNode.getAttribute('class') || '').includes('map-region')),
+    `Excluded speckle stays visual-only (pointer-events="none"), mapTotalCount=2, and clicking #eg selects renamed "Egypt" / "Cairo"`
   );
 
   // 30. Phase 2 BYO-SVG Diagrams + Custom Pin/Zone Placement (`hotspot-diagram` & `drag-match`)

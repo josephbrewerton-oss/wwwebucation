@@ -41,6 +41,10 @@ export interface InteractiveMapRegionInput {
   colors?: [string?, string?, string?, string?];
   /** Optional SVG element ID to match when merging into a customSvg */
   svgId?: string;
+  /** Optional 0-based detected shape index when bound to a customSvg */
+  shapeIndex?: number;
+  /** When true on a customSvg shape, keeps the geometry visual-only (non-clickable, excluded from quiz/counts) */
+  excluded?: boolean;
 }
 
 export interface InteractiveMapCartridgeSpec {
@@ -77,8 +81,13 @@ export interface DetectedSvgRegion {
   index: number;
   tag: string;
   id: string;
+  rawId: string;
+  parentGroupId?: string;
   code: string;
   name: string;
+  hasSemanticLabel: boolean;
+  areaPct: number;
+  fill?: string;
   cx: number;
   cy: number;
   bbox: { minX: number; minY: number; maxX: number; maxY: number };
@@ -742,6 +751,140 @@ function isDecorativeBackgroundShape(
   return false;
 }
 
+function isGenericSvgId(id: string): boolean {
+  const s = String(id || '').trim();
+  if (!s) return true;
+  return /^(?:path|poly|polygon|rect|circle|ellipse|shape|region|g|layer|group|obj|object|element|svg|use|line)[-_:]?\d+$/i.test(s) || /^\d+$/.test(s);
+}
+
+function extractFillColor(attrs: Map<string, string>): string | undefined {
+  let raw = (attrs.get('fill') || '').trim();
+  if (!raw) {
+    const style = attrs.get('style') || '';
+    const m = /(?:^|;)\s*fill\s*:\s*([^;]+)/i.exec(style);
+    if (m) raw = m[1].trim();
+  }
+  if (!raw) return undefined;
+  const lower = raw.toLowerCase();
+  if (lower === 'none' || lower === 'transparent' || lower === 'inherit' || lower.startsWith('url(')) {
+    return undefined;
+  }
+  if (/^#[0-9a-f]{3,8}$/i.test(raw) || /^(?:rgb|hsl)a?\([^)]+\)$/i.test(raw) || /^[a-z]{3,20}$/i.test(raw)) {
+    return raw;
+  }
+  return undefined;
+}
+
+interface ScannedSvgShape {
+  tag: string;
+  attrs: Map<string, string>;
+  inner: string;
+  bbox: { minX: number; minY: number; maxX: number; maxY: number; cx: number; cy: number };
+  parentGroupId: string;
+  parentLabel: string;
+}
+
+interface GroupCtx {
+  id: string;
+  label: string;
+}
+
+function scanSvgShapesWithGroups(
+  withoutDefs: string,
+  viewBox: { x: number; y: number; width: number; height: number }
+): ScannedSvgShape[] {
+  const shapes: ScannedSvgShape[] = [];
+  const groupStack: GroupCtx[] = [];
+  const tokenRe =
+    /<(path|polygon|rect|circle|ellipse)\b([^>]*?)(?:\/>|>([\s\S]*?)<\/\1>)|<g\b([^>]*?)(\/?)>|<\/g\s*>|<title\b[^>]*>([\s\S]*?)<\/title>/gi;
+
+  let m: RegExpExecArray | null;
+  while ((m = tokenRe.exec(withoutDefs)) !== null) {
+    if (m[1]) {
+      const tag = m[1].toLowerCase();
+      const attrs = parseAttributes(m[2] || '');
+      const inner = m[3] || '';
+      const bbox = computeShapeBBox(tag, attrs);
+      if (!bbox || isDecorativeBackgroundShape(tag, attrs, bbox, viewBox)) continue;
+
+      let parentGroupId = '';
+      let parentLabel = '';
+      for (let i = groupStack.length - 1; i >= 0; i--) {
+        const g = groupStack[i];
+        if (!parentLabel && g.label) parentLabel = g.label;
+        if (!parentGroupId && g.id && !isGenericSvgId(g.id)) parentGroupId = g.id;
+        if (parentGroupId && parentLabel) break;
+      }
+
+      shapes.push({ tag, attrs, inner, bbox, parentGroupId, parentLabel });
+    } else if (m[4] !== undefined) {
+      const isSelfClosing = m[5] === '/';
+      if (!isSelfClosing) {
+        const gAttrs = parseAttributes(m[4]);
+        const gId = (gAttrs.get('id') || '').trim();
+        const gLabel = (
+          gAttrs.get('data-name') ||
+          gAttrs.get('inkscape:label') ||
+          gAttrs.get('aria-label') ||
+          gAttrs.get('title') ||
+          ''
+        ).trim();
+        groupStack.push({ id: gId, label: gLabel });
+      }
+    } else if (m[6] !== undefined) {
+      const t = m[6].trim();
+      if (t && groupStack.length > 0 && !groupStack[groupStack.length - 1].label) {
+        groupStack[groupStack.length - 1].label = t;
+      }
+    } else {
+      if (groupStack.length > 0) groupStack.pop();
+    }
+  }
+
+  return shapes;
+}
+
+function resolveShapeIdentity(
+  s: ScannedSvgShape,
+  index: number,
+  usedCodes: Set<string>
+): {
+  rawId: string;
+  resolvedId: string;
+  elCode: string;
+  elName: string;
+  name: string;
+  code: string;
+  hasSemanticLabel: boolean;
+} {
+  const titleMatch = /<title[^>]*>([\s\S]*?)<\/title>/i.exec(s.inner);
+  const rawId = (s.attrs.get('id') || '').trim();
+  const elCode = (s.attrs.get('data-code') || '').trim();
+  const explicitShapeName = (
+    s.attrs.get('data-name') ||
+    s.attrs.get('inkscape:label') ||
+    s.attrs.get('aria-label') ||
+    s.attrs.get('title') ||
+    (titleMatch ? titleMatch[1].trim() : '')
+  ).trim();
+
+  const effectiveId = !isGenericSvgId(rawId) ? rawId : (s.parentGroupId || rawId);
+  const elName = explicitShapeName || (isGenericSvgId(rawId) ? s.parentLabel : '');
+  const hasSemanticLabel = Boolean(elName || (effectiveId && !isGenericSvgId(effectiveId)));
+
+  const name = elName || humanizeId(effectiveId, index);
+  const shortIdCandidate =
+    effectiveId.length >= 2 && effectiveId.length <= 4 && /^[A-Za-z0-9]+$/.test(effectiveId)
+      ? effectiveId.toUpperCase()
+      : '';
+  const rawCode = (elCode || shortIdCandidate).toUpperCase();
+  const code = rawCode && !usedCodes.has(rawCode) ? rawCode : deriveCode(name, index, usedCodes);
+  usedCodes.add(code);
+
+  const resolvedId = rawId || `region-${code.toLowerCase()}`;
+  return { rawId, resolvedId, elCode, elName, name, code, hasSemanticLabel };
+}
+
 /**
  * Inspects a user-supplied SVG and detects interactive candidate regions + bounding boxes/centroids.
  * Reusable by both Phase 1 BYO-SVG compiler and Phase 2 visual Studio preview.
@@ -753,40 +896,148 @@ export function inspectByoSvgRegions(rawSvg: string): ByoSvgInspectionResult {
 
   // Strip <defs>...</defs> temporarily during region scanning so clipPaths/gradients aren't counted
   const scanSource = innerMarkup.replace(/<defs\b[^>]*>[\s\S]*?<\/defs>/gi, '');
-  const shapeRe = /<(path|polygon|rect|circle|ellipse)\b([^>]*?)(?:\/>|>([\s\S]*?)<\/\1>)/gi;
-  let m: RegExpExecArray | null;
-  while ((m = shapeRe.exec(scanSource)) !== null) {
-    const tag = m[1].toLowerCase();
-    const attrs = parseAttributes(m[2]);
-    const inner = m[3] || '';
-    const bbox = computeShapeBBox(tag, attrs);
-    if (!bbox) continue;
-    if (isDecorativeBackgroundShape(tag, attrs, bbox, viewBox)) continue;
+  const shapes = scanSvgShapesWithGroups(scanSource, viewBox);
+  const vbArea = Math.max(1, viewBox.width * viewBox.height);
 
-    const titleMatch = /<title[^>]*>([\s\S]*?)<\/title>/i.exec(inner);
-    const id = attrs.get('id') || '';
-    const name =
-      attrs.get('data-name') ||
-      attrs.get('aria-label') ||
-      (titleMatch ? titleMatch[1].trim() : '') ||
-      humanizeId(id, regions.length);
-    const rawCode = attrs.get('data-code') || (id.length >= 2 && id.length <= 4 && /^[A-Za-z0-9]+$/.test(id) ? id.toUpperCase() : '');
-    const code = rawCode ? rawCode.toUpperCase() : deriveCode(name, regions.length, usedCodes);
-    usedCodes.add(code);
+  for (let i = 0; i < shapes.length; i++) {
+    const s = shapes[i];
+    const ident = resolveShapeIdentity(s, i, usedCodes);
+    const bw = Math.max(0, s.bbox.maxX - s.bbox.minX);
+    const bh = Math.max(0, s.bbox.maxY - s.bbox.minY);
+    const areaPct = Math.round(((bw * bh) / vbArea) * 10000) / 100;
 
     regions.push({
-      index: regions.length,
-      tag,
-      id: id || `region-${code.toLowerCase()}`,
-      code,
-      name,
-      cx: Math.round(bbox.cx * 10) / 10,
-      cy: Math.round(bbox.cy * 10) / 10,
-      bbox: { minX: bbox.minX, minY: bbox.minY, maxX: bbox.maxX, maxY: bbox.maxY },
+      index: i,
+      tag: s.tag,
+      id: ident.resolvedId,
+      rawId: ident.rawId,
+      parentGroupId: s.parentGroupId || undefined,
+      code: ident.code,
+      name: ident.name,
+      hasSemanticLabel: ident.hasSemanticLabel,
+      areaPct,
+      fill: extractFillColor(s.attrs),
+      cx: Math.round(s.bbox.cx * 10) / 10,
+      cy: Math.round(s.bbox.cy * 10) / 10,
+      bbox: { minX: s.bbox.minX, minY: s.bbox.minY, maxX: s.bbox.maxX, maxY: s.bbox.maxY },
     });
   }
 
   return { viewBox, regions, strippedUnsafeCount };
+}
+
+/**
+ * Builds an editable region list directly from a user-supplied SVG's detected shapes.
+ * When `preserveMatching` is true (e.g. re-scanning an already-edited SVG), existing
+ * user renames and `excluded` toggles are preserved by `shapeIndex`, `svgId`, or `code`.
+ */
+export function buildRegionsFromByoSvg(
+  rawSvg: string,
+  existingRegions: InteractiveMapRegionInput[] = [],
+  options: { preserveMatching?: boolean } = {}
+): { inspection: ByoSvgInspectionResult; regions: InteractiveMapRegionInput[] } {
+  const inspection = inspectByoSvgRegions(rawSvg);
+  const preserve = Boolean(options.preserveMatching && existingRegions.length > 0);
+
+  const byShapeIdx = new Map<number, InteractiveMapRegionInput>();
+  const bySvgId = new Map<string, InteractiveMapRegionInput>();
+  const byCode = new Map<string, InteractiveMapRegionInput>();
+  if (preserve) {
+    for (const r of existingRegions) {
+      if (typeof r.shapeIndex === 'number') byShapeIdx.set(r.shapeIndex, r);
+      if (r.svgId) bySvgId.set(r.svgId.toLowerCase(), r);
+      if (r.code) byCode.set(r.code.toLowerCase(), r);
+    }
+  }
+
+  const regions: InteractiveMapRegionInput[] = inspection.regions.map((det) => {
+    const prev = preserve
+      ? (det.rawId ? bySvgId.get(det.rawId.toLowerCase()) : undefined) ||
+        bySvgId.get(det.id.toLowerCase()) ||
+        byShapeIdx.get(det.index) ||
+        byCode.get(det.code.toLowerCase())
+      : undefined;
+
+    return {
+      code: prev?.code || det.code,
+      svgId: det.rawId || det.id,
+      shapeIndex: det.index,
+      name: prev?.name || det.name,
+      capital: prev?.capital || '',
+      group: prev?.group || 'General',
+      pop: prev?.pop || '',
+      area: prev?.area || '',
+      lang: prev?.lang || '',
+      currency: prev?.currency || '',
+      bloc: prev?.bloc || '',
+      fact: prev?.fact || '',
+      cx: prev?.cx ?? det.cx,
+      cy: prev?.cy ?? det.cy,
+      colors: prev?.colors,
+      excluded: prev?.excluded,
+    };
+  });
+
+  return { inspection, regions };
+}
+
+/**
+ * Merges CSV / pipe-delimited rename rows into an existing list of BYO-SVG detected points,
+ * matching by `svgId`, `code`, or normalized `name` while preserving `shapeIndex` and `excluded`.
+ */
+export function mergeCsvIntoSvgRegions(
+  existingRegions: InteractiveMapRegionInput[],
+  csvRows: InteractiveMapRegionInput[]
+): { regions: InteractiveMapRegionInput[]; matchedCount: number; unmatchedCount: number } {
+  if (existingRegions.length === 0) {
+    return { regions: csvRows, matchedCount: 0, unmatchedCount: csvRows.length };
+  }
+
+  const next = existingRegions.map((r) => ({ ...r }));
+  const bySvgId = new Map<string, number>();
+  const byCode = new Map<string, number>();
+  const byNormName = new Map<string, number>();
+
+  next.forEach((r, idx) => {
+    if (r.svgId) bySvgId.set(r.svgId.toLowerCase(), idx);
+    if (r.code) byCode.set(r.code.toLowerCase(), idx);
+    if (r.name) byNormName.set(normKey(r.name), idx);
+  });
+
+  let matchedCount = 0;
+  let unmatchedCount = 0;
+
+  for (const row of csvRows) {
+    const targetIdx =
+      (row.svgId ? bySvgId.get(row.svgId.toLowerCase()) : undefined) ??
+      (row.code ? bySvgId.get(row.code.toLowerCase()) : undefined) ??
+      (row.code ? byCode.get(row.code.toLowerCase()) : undefined) ??
+      (row.name ? byNormName.get(normKey(row.name)) : undefined);
+
+    if (targetIdx === undefined) {
+      unmatchedCount++;
+      continue;
+    }
+
+    const cur = next[targetIdx];
+    next[targetIdx] = {
+      ...cur,
+      code: row.code || cur.code,
+      name: row.name || cur.name,
+      capital: row.capital !== undefined && row.capital !== '' ? row.capital : cur.capital,
+      group: row.group !== undefined && row.group !== '' ? row.group : cur.group,
+      pop: row.pop !== undefined && row.pop !== '' ? row.pop : cur.pop,
+      area: row.area !== undefined && row.area !== '' ? row.area : cur.area,
+      lang: row.lang !== undefined && row.lang !== '' ? row.lang : cur.lang,
+      currency: row.currency !== undefined && row.currency !== '' ? row.currency : cur.currency,
+      bloc: row.bloc !== undefined && row.bloc !== '' ? row.bloc : cur.bloc,
+      fact: row.fact !== undefined && row.fact !== '' ? row.fact : cur.fact,
+      colors: row.colors || cur.colors,
+    };
+    matchedCount++;
+  }
+
+  return { regions: next, matchedCount, unmatchedCount };
 }
 
 function assignLayerColors(regions: InteractiveMapRegionInput[]): Array<[string, string, string, string]> {
@@ -826,11 +1077,20 @@ function buildInjectedByoSvgContent(
   const { innerMarkup, viewBox } = sanitizeSvgMarkup(rawSvg);
 
   // Build fast lookup tables for merging user metadata onto detected SVG shapes
+  const byShapeIndex = new Map<number, InteractiveMapRegionInput>();
   const byExactId = new Map<string, InteractiveMapRegionInput>();
   const byCode = new Map<string, InteractiveMapRegionInput>();
   const byNormName = new Map<string, InteractiveMapRegionInput>();
+  let hasSvgBoundMeta = false;
   for (const r of metadataRegions) {
-    if (r.svgId) byExactId.set(r.svgId.toLowerCase(), r);
+    if (typeof r.shapeIndex === 'number') {
+      byShapeIndex.set(r.shapeIndex, r);
+      hasSvgBoundMeta = true;
+    }
+    if (r.svgId) {
+      byExactId.set(r.svgId.toLowerCase(), r);
+      hasSvgBoundMeta = true;
+    }
     if (r.code) byCode.set(r.code.toLowerCase(), r);
     if (r.name) byNormName.set(normKey(r.name), r);
   }
@@ -843,70 +1103,78 @@ function buildInjectedByoSvgContent(
     return `__AST_DEFS_BLOCK_${idx}__`;
   });
 
-  // First pass: collect candidate shapes and resolve final region list so layer colors are consistent
-  const shapeRe = /<(path|polygon|rect|circle|ellipse)\b([^>]*?)(\/>|>([\s\S]*?)<\/\1>)/gi;
-  const matchedMeta: Array<{ meta: InteractiveMapRegionInput; cx: number; cy: number }> = [];
+  // First pass: collect candidate shapes (with parent <g> context) and resolve final region list
+  const scannedShapes = scanSvgShapesWithGroups(withoutDefs, viewBox);
+  type ShapeDecision =
+    | { excluded: true }
+    | { excluded: false; meta: InteractiveMapRegionInput; cx: number; cy: number; resolvedIdx: number };
+  const shapeDecisions: ShapeDecision[] = [];
+  const allResolved: InteractiveMapRegionInput[] = [];
   const usedCodes = new Set<string>();
   const usedMetaSet = new Set<InteractiveMapRegionInput>();
-  let shapeCursor = 0;
 
-  let m: RegExpExecArray | null;
-  while ((m = shapeRe.exec(withoutDefs)) !== null) {
-    const tag = m[1].toLowerCase();
-    const attrs = parseAttributes(m[2]);
-    const inner = m[4] || '';
-    const bbox = computeShapeBBox(tag, attrs);
-    if (!bbox || isDecorativeBackgroundShape(tag, attrs, bbox, viewBox)) continue;
-
-    const titleMatch = /<title[^>]*>([\s\S]*?)<\/title>/i.exec(inner);
-    const elId = attrs.get('id') || '';
-    const elCode = (attrs.get('data-code') || '').trim();
-    const elName = (attrs.get('data-name') || attrs.get('aria-label') || (titleMatch ? titleMatch[1].trim() : '')).trim();
+  for (let shapeCursor = 0; shapeCursor < scannedShapes.length; shapeCursor++) {
+    const s = scannedShapes[shapeCursor];
+    const ident = resolveShapeIdentity(s, shapeCursor, new Set<string>());
+    const elId = ident.rawId;
+    const elCode = ident.elCode;
+    const elName = ident.elName;
 
     let meta =
+      byShapeIndex.get(shapeCursor) ||
       (elId && byExactId.get(elId.toLowerCase())) ||
+      (s.parentGroupId && byExactId.get(s.parentGroupId.toLowerCase())) ||
       (elCode && byCode.get(elCode.toLowerCase())) ||
       (elId && byCode.get(elId.toLowerCase())) ||
+      (s.parentGroupId && byCode.get(s.parentGroupId.toLowerCase())) ||
       (elName && byNormName.get(normKey(elName))) ||
       (elId && byNormName.get(normKey(elId))) ||
       undefined;
 
-    // Positional fallback if user supplied unlabeled metadata rows
-    if (!meta && metadataRegions[shapeCursor] && !usedMetaSet.has(metadataRegions[shapeCursor])) {
+    // Positional fallback only when metadata rows are not already explicitly SVG-bound
+    if (!meta && !hasSvgBoundMeta && metadataRegions[shapeCursor] && !usedMetaSet.has(metadataRegions[shapeCursor])) {
       meta = metadataRegions[shapeCursor];
     }
     if (meta) usedMetaSet.add(meta);
 
-    const finalName = (meta?.name || elName || humanizeId(elId, shapeCursor)).trim();
-    const rawCode = (meta?.code || elCode || (elId.length >= 2 && elId.length <= 4 && /^[A-Za-z0-9]+$/.test(elId) ? elId : '')).toUpperCase();
-    const finalCode = rawCode && !usedCodes.has(rawCode) ? rawCode : deriveCode(finalName, shapeCursor, usedCodes);
+    // Excluded shapes remain visible as static vector geometry without becoming interactive targets
+    if (meta?.excluded) {
+      shapeDecisions.push({ excluded: true });
+      continue;
+    }
+
+    const finalName = (meta?.name || ident.name).trim();
+    const candidateCode = (meta?.code || ident.code).toUpperCase();
+    const finalCode = candidateCode && !usedCodes.has(candidateCode) ? candidateCode : deriveCode(finalName, shapeCursor, usedCodes);
     usedCodes.add(finalCode);
 
     const resolved: InteractiveMapRegionInput = {
       code: finalCode,
-      svgId: elId || `region-${finalCode.toLowerCase()}`,
+      svgId: elId || meta?.svgId || `region-${finalCode.toLowerCase()}`,
+      shapeIndex: shapeCursor,
       name: finalName,
-      capital: meta?.capital || attrs.get('data-capital') || finalName,
-      group: meta?.group || attrs.get('data-group') || 'General',
-      pop: meta?.pop || attrs.get('data-pop') || '—',
-      area: meta?.area || attrs.get('data-area') || '—',
-      lang: meta?.lang || attrs.get('data-lang') || '—',
-      currency: meta?.currency || attrs.get('data-currency') || '—',
-      bloc: meta?.bloc || attrs.get('data-bloc') || (meta?.group || 'Interactive Region'),
-      fact: meta?.fact || attrs.get('data-fact') || `Explore ${finalName} (${meta?.group || 'Interactive Region'}).`,
-      cx: meta?.cx ?? Math.round(bbox.cx * 10) / 10,
-      cy: meta?.cy ?? Math.round(bbox.cy * 10) / 10,
+      capital: meta?.capital || s.attrs.get('data-capital') || finalName,
+      group: meta?.group || s.attrs.get('data-group') || 'General',
+      pop: meta?.pop || s.attrs.get('data-pop') || '—',
+      area: meta?.area || s.attrs.get('data-area') || '—',
+      lang: meta?.lang || s.attrs.get('data-lang') || '—',
+      currency: meta?.currency || s.attrs.get('data-currency') || '—',
+      bloc: meta?.bloc || s.attrs.get('data-bloc') || (meta?.group || 'Interactive Region'),
+      fact: meta?.fact || s.attrs.get('data-fact') || `Explore ${finalName} (${meta?.group || 'Interactive Region'}).`,
+      cx: meta?.cx ?? Math.round(s.bbox.cx * 10) / 10,
+      cy: meta?.cy ?? Math.round(s.bbox.cy * 10) / 10,
       colors: meta?.colors,
     };
 
-    matchedMeta.push({ meta: resolved, cx: resolved.cx!, cy: resolved.cy! });
-    shapeCursor++;
+    const resolvedIdx = allResolved.length;
+    allResolved.push(resolved);
+    shapeDecisions.push({ excluded: false, meta: resolved, cx: resolved.cx!, cy: resolved.cy!, resolvedIdx });
   }
 
-  const allResolved = matchedMeta.map((x) => x.meta);
   const layerColors = assignLayerColors(allResolved);
 
   // Second pass: rewrite matched shapes in place with standard .map-region & data-* attributes
+  const shapeRe = /<(path|polygon|rect|circle|ellipse)\b([^>]*?)(\/>|>([\s\S]*?)<\/\1>)/gi;
   let emitIdx = 0;
   let rewritten = withoutDefs.replace(shapeRe, (full, tagRaw: string, attrStr: string, closing: string) => {
     const tag = tagRaw.toLowerCase();
@@ -914,12 +1182,27 @@ function buildInjectedByoSvgContent(
     const bbox = computeShapeBBox(tag, attrs);
     if (!bbox || isDecorativeBackgroundShape(tag, attrs, bbox, viewBox)) return full;
 
-    const entry = matchedMeta[emitIdx];
-    const cols = layerColors[emitIdx];
-    emitIdx++;
-    if (!entry || !cols) return full;
+    const decision = shapeDecisions[emitIdx++];
+    if (!decision) return full;
 
-    const r = entry.meta;
+    if (decision.excluded) {
+      const cleanedClasses = (attrs.get('class') || '')
+        .split(/\s+/)
+        .filter((c) => c && c !== 'map-region');
+      if (cleanedClasses.length > 0) attrs.set('class', cleanedClasses.join(' '));
+      else attrs.delete('class');
+      attrs.set('pointer-events', 'none');
+      attrs.delete('role');
+      attrs.delete('tabindex');
+      if (!attrs.has('fill')) attrs.set('fill', '#1e293b');
+      if (!attrs.has('opacity')) attrs.set('opacity', '0.55');
+      return `<${tagRaw} ${serializeAttributes(attrs)}${closing}`;
+    }
+
+    const cols = layerColors[decision.resolvedIdx];
+    if (!cols) return full;
+
+    const r = decision.meta;
     const existingClass = (attrs.get('class') || '').trim();
     const classes = existingClass.split(/\s+/).filter(Boolean);
     if (!classes.includes('map-region')) classes.push('map-region');
@@ -936,8 +1219,8 @@ function buildInjectedByoSvgContent(
     attrs.set('data-currency', r.currency || '—');
     attrs.set('data-bloc', r.bloc || r.group || 'Interactive Region');
     attrs.set('data-fact', r.fact || `Explore ${r.name}.`);
-    attrs.set('data-cx', String(entry.cx));
-    attrs.set('data-cy', String(entry.cy));
+    attrs.set('data-cx', String(decision.cx));
+    attrs.set('data-cy', String(decision.cy));
     attrs.set('data-color-0', cols[0]);
     attrs.set('data-color-1', cols[1]);
     attrs.set('data-color-2', cols[2]);
@@ -1131,8 +1414,14 @@ export function compileInteractiveMapCartridge(
       : csvRegions;
 
   const hasCustomSvg = Boolean(spec.customSvg && spec.customSvg.trim().includes('<'));
+  const customSvgMeta =
+    csvRegions.length > 0 && spec.regions && spec.regions.length > 0
+      ? mergeCsvIntoSvgRegions(spec.regions, csvRegions).regions
+      : csvRegions.length > 0
+        ? csvRegions
+        : inputRegions;
   const mapBuild = hasCustomSvg
-    ? buildInjectedByoSvgContent(spec.customSvg!, csvRegions.length > 0 ? csvRegions : inputRegions)
+    ? buildInjectedByoSvgContent(spec.customSvg!, customSvgMeta)
     : buildSyntheticAtlasSvg(
         inputRegions.length > 0
           ? inputRegions

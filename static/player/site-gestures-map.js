@@ -260,6 +260,17 @@
     if (speakShort) {
       ctx._speakGestureText(`${name}. Capital: ${capital}.`);
     }
+
+    if (typeof window !== 'undefined' && window.parent && window.parent !== window && typeof window.parent.postMessage === 'function') {
+      try {
+        window.parent.postMessage({
+          type: 'MAP_REGION_SELECTED',
+          id: regionEl.id || '',
+          code,
+          name
+        }, '*');
+      } catch (_) {}
+    }
   }
 
   function _setMapQuizFeedback(ctx, msg) {
