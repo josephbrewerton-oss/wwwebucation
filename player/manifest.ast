@@ -3,7 +3,7 @@
 ;; Zero-Alloc Linear WASM Registry
 (:manifest
   :registry "Cartridge Bytecode Registry"
-  :count 94
+  :count 95
   (:cartridges (
     (:cartridge
       :id "acid-alkali-titration"
@@ -683,6 +683,13 @@
       :stage "CATHOLIC LIFE"
       :oak-id "OAK-KS2-RE-015"
       :bytecode "bytecode/ten-commandments.astb")
+
+    (:cartridge
+      :id "times-tables-football"
+      :type "Sim"
+      :title "Times Table Football Stars — Pitch Geometry & Leagues"
+      :stage "KS2/KS3 MATHEMATICS"
+      :bytecode "bytecode/times-tables-football.astb")
 
     (:cartridge
       :id "times-tables"

@@ -1,0 +1,1322 @@
+;; Cartridge: Times Table Football Stars — Applied Pitch Geometry & Leagues (times-tables-football)
+;; Stage: KS2/KS3 MATHEMATICS | Mode: Sim | Primitives: shield, pill, button, card
+;; Remix: FIFA-scale shooting angle (atan2), distance (hypot), Expected Goals (xG), Club Leagues & International Friendlies | .astb compatible
+
+(:scene
+  :id "times-tables-football"
+  :title "Times Table Football Stars — Pitch Geometry & Leagues"
+  :stage "KS2/KS3 MATHEMATICS"
+  :subject "Mathematics"
+  :type "Sim"
+  :duration 60.0
+
+  (:controls
+    (:arrow-step :off)
+    (:num-jump :off)
+    (:space-play :off)
+    (:param-hud :off))
+
+  ;; ── Declarative Shared Primitives (matched to inline SVG placeholders) ──
+  (:shapes (
+    (:use-shape "shield" :id "crest-home"       :target "#hud-layer"     :x 14  :y 7   :w 28  :h 34  :fill "#1d4ed8" :stroke "#93c5fd" :stroke-width 1.6)
+    (:use-shape "shield" :id "crest-away"       :target "#hud-layer"     :x 216 :y 7   :w 28  :h 34  :fill "#b91c1c" :stroke "#fca5a5" :stroke-width 1.6)
+    (:use-shape "pill"   :id "pill-clock"       :target "#pills-layer"   :x 258 :y 11  :w 74  :h 26  :rx 13 :fill "#0f172a" :stroke "#10b981" :stroke-width 1.4)
+    (:use-shape "pill"   :id "pill-mode"        :target "#pills-layer"   :x 340 :y 11  :w 142 :h 26  :rx 13 :fill "#0f172a" :stroke "#f59e0b" :stroke-width 1.3)
+    (:use-shape "button" :id "btn-league"       :target "#hud-layer"     :x 492 :y 11  :w 118 :h 26  :rx 6  :fill "#1e293b" :stroke "#38bdf8" :stroke-width 1.3 :label "🏆 League & Cups" :label-fill "#e0f2fe" :font-size 10 :cursor "pointer")
+    (:use-shape "button" :id "btn-tactics"      :target "#hud-layer"     :x 618 :y 11  :w 88  :h 26  :rx 6  :fill "#1e293b" :stroke "#a78bfa" :stroke-width 1.3 :label "📐 Shot Map"      :label-fill "#ede9fe" :font-size 10 :cursor "pointer")
+    (:use-shape "button" :id "btn-kickoff"      :target "#hud-layer"     :x 714 :y 11  :w 72  :h 26  :rx 6  :fill "#059669" :stroke "#6ee7b7" :stroke-width 1.3 :label "↺ Reset"          :label-fill "#ffffff" :font-size 10 :cursor "pointer")
+
+    (:use-shape "card"   :id "console-card"     :target "#console-layer" :x 18  :y 322 :w 534 :h 146 :rx 12 :header 28 :fill "#0b172a" :stroke "#1e3a5f" :stroke-width 1.5 :header-fill "#112240")
+    (:use-shape "button" :id "btn-bksp"         :target "#console-layer" :x 492 :y 362 :w 46  :h 40  :rx 8  :fill "#1e293b" :stroke "#475569" :stroke-width 1.3 :label "⌫" :label-fill "#e2e8f0" :font-size 16 :cursor "pointer")
+    (:use-shape "button" :id "ans-0"            :target "#choices-layer" :x 32  :y 412 :w 118 :h 44  :rx 9  :fill "#132542" :stroke "#38bdf8" :stroke-width 1.6 :label "42" :label-fill "#ffffff" :font-size 19 :class "ans-btn" :data-slot "0" :cursor "pointer")
+    (:use-shape "button" :id "ans-1"            :target "#choices-layer" :x 160 :y 412 :w 118 :h 44  :rx 9  :fill "#132542" :stroke "#38bdf8" :stroke-width 1.6 :label "48" :label-fill "#ffffff" :font-size 19 :class "ans-btn" :data-slot "1" :cursor "pointer")
+    (:use-shape "button" :id "ans-2"            :target "#choices-layer" :x 288 :y 412 :w 118 :h 44  :rx 9  :fill "#132542" :stroke "#38bdf8" :stroke-width 1.6 :label "36" :label-fill "#ffffff" :font-size 19 :class "ans-btn" :data-slot "2" :cursor "pointer")
+    (:use-shape "button" :id "ans-3"            :target "#choices-layer" :x 416 :y 412 :w 122 :h 44  :rx 9  :fill "#132542" :stroke "#38bdf8" :stroke-width 1.6 :label "54" :label-fill "#ffffff" :font-size 19 :class "ans-btn" :data-slot "3" :cursor "pointer")
+    (:use-shape "card"   :id "telemetry-card"   :target "#console-layer" :x 562 :y 322 :w 220 :h 146 :rx 12 :header 28 :fill "#0b172a" :stroke "#1e3a5f" :stroke-width 1.5 :header-fill "#112240")
+
+    (:use-shape "card"   :id "hub-card"         :target "#hub-overlay"   :x 72  :y 44  :w 656 :h 392 :rx 14 :header 46 :fill "#0b172a" :stroke "#38bdf8" :stroke-width 2 :header-fill "#0f2544")
+    (:use-shape "button" :id "btn-tab-league"   :target "#hub-overlay"   :x 362 :y 53  :w 122 :h 28  :rx 7  :fill "#0284c7" :stroke "#7dd3fc" :stroke-width 1.4 :label "🏆 Club League"      :label-fill "#ffffff" :font-size 11 :cursor "pointer")
+    (:use-shape "button" :id "btn-tab-friendly" :target "#hub-overlay"   :x 492 :y 53  :w 146 :h 28  :rx 7  :fill "#1e293b" :stroke "#475569" :stroke-width 1.3 :label "🌍 Int'l Friendlies" :label-fill "#e2e8f0" :font-size 11 :cursor "pointer")
+    (:use-shape "button" :id "btn-close-hub"    :target "#hub-overlay"   :x 648 :y 53  :w 64  :h 28  :rx 7  :fill "#1e293b" :stroke "#94a3b8" :stroke-width 1.2 :label "✕ Close"            :label-fill "#f8fafc" :font-size 10.5 :cursor "pointer")
+    (:use-shape "button" :id "btn-div-prev"     :target "#view-league"   :x 558 :y 96  :w 70  :h 24  :rx 6  :fill "#1e293b" :stroke "#475569" :stroke-width 1.2 :label "◀ Div"              :label-fill "#e2e8f0" :font-size 10 :cursor "pointer")
+    (:use-shape "button" :id "btn-div-next"     :target "#view-league"   :x 636 :y 96  :w 70  :h 24  :rx 6  :fill "#1e293b" :stroke "#475569" :stroke-width 1.2 :label "Div ▶"              :label-fill "#e2e8f0" :font-size 10 :cursor "pointer")
+    (:use-shape "button" :id "btn-play-league"  :target "#view-league"   :x 274 :y 382 :w 252 :h 38  :rx 9  :fill "#059669" :stroke "#6ee7b7" :stroke-width 1.8 :label "⚽ KICK OFF LEAGUE MATCH" :label-fill "#ffffff" :font-size 12.5 :cursor "pointer")
+
+    (:use-shape "button" :id "btn-pick-side"    :target "#view-friendly" :x 96  :y 128 :w 236 :h 30  :rx 7  :fill "#0284c7" :stroke "#7dd3fc" :stroke-width 1.4 :label "Picking: YOUR NATION (tap to swap)" :label-fill "#ffffff" :font-size 10.5 :cursor "pointer")
+    (:use-shape "button" :id "btn-focus-set"    :target "#view-friendly" :x 346 :y 128 :w 360 :h 30  :rx 7  :fill "#1e293b" :stroke "#f59e0b" :stroke-width 1.4 :label "Focus Tables: ALL 2–12× (tap to cycle)" :label-fill "#fde68a" :font-size 10.5 :cursor "pointer")
+    (:for i (0 7)
+      (:use-shape "button" :id "nat-{{i}}" :target "#nations-grid" :x 96 :y 174 :w 144 :h 54 :rx 9 :fill "#1e3a8a" :stroke "#93c5fd" :stroke-width 1.8 :label "ENG" :label-fill "#ffffff" :font-size 12 :class "nat-btn" :data-slot "{{i}}" :cursor "pointer"))
+    (:use-shape "button" :id "btn-play-friendly" :target "#view-friendly" :x 264 :y 380 :w 272 :h 38 :rx 9 :fill "#059669" :stroke "#6ee7b7" :stroke-width 1.8 :label "⚽ KICK OFF INTERNATIONAL" :label-fill "#ffffff" :font-size 12.5 :cursor "pointer")
+
+    (:use-shape "card"   :id "ft-card"          :target "#ft-overlay"    :x 136 :y 86  :w 528 :h 306 :rx 14 :header 44 :fill "#0b172a" :stroke "#facc15" :stroke-width 2.2 :header-fill "#112240")
+    (:use-shape "button" :id "btn-ft-next"      :target "#ft-overlay"    :x 194 :y 328 :w 194 :h 40  :rx 9  :fill "#059669" :stroke "#6ee7b7" :stroke-width 1.8 :label "⚽ NEXT FIXTURE"      :label-fill "#ffffff" :font-size 12.5 :cursor "pointer")
+    (:use-shape "button" :id "btn-ft-table"     :target "#ft-overlay"    :x 412 :y 328 :w 194 :h 40  :rx 9  :fill "#1e293b" :stroke "#38bdf8" :stroke-width 1.6 :label "🏆 LEAGUE / NATIONS"  :label-fill "#e0f2fe" :font-size 12 :cursor "pointer")
+  ))
+
+  ;; ── Reactive State Variables ──
+  (:vars
+    ;; Scoreboard & Kit Styling
+    (:var :name "home_code" :val "YOU")
+    (:var :name "away_code" :val "OAK")
+    (:var :name "score_txt" :val "0 - 0")
+    (:var :name "clock_txt" :val "01:00")
+    (:var :name "mode_txt"  :val "DIV 3 · LEAGUE")
+    (:var :name "home_kit"  :val "#2563eb")
+    (:var :name "home_trim" :val "#93c5fd")
+    (:var :name "away_kit"  :val "#b91c1c")
+    (:var :name "away_trim" :val "#fca5a5")
+
+    ;; Pitch Geometry & Shot Telemetry
+    (:var :name "wedge_d"        :val "M 400 184 L 750 147 L 750 221 Z")
+    (:var :name "trail_d"        :val "M 480 184 Q 615 170 754 162")
+    (:var :name "trail_vis"      :val 0 :min 0 :max 1)
+    (:var :name "trail_col"      :val "#fde047")
+    (:var :name "arc_d"          :val "M 432 178 A 32 32 0 0 1 432 190")
+    (:var :name "arc_vis"        :val 0 :min 0 :max 1)
+    (:var :name "badge_x"        :val 410 :min 90 :max 690)
+    (:var :name "badge_y"        :val 152 :min 78 :max 260)
+    (:var :name "badge_txt"      :val "16° · 26.0m")
+
+    ;; Shot Map Overlay
+    (:var :name "shot_map_vis"   :val 0 :min 0 :max 1)
+    (:var :name "shot_map_txt"   :val "SHOT MAP · 0 shots · Avg 0°")
+    (:for i (0 9)
+      (:var :name "sd{{i}}_vis" :val 0 :min 0 :max 1)
+      (:var :name "sd{{i}}_x"   :val 500 :min 50 :max 760)
+      (:var :name "sd{{i}}_y"   :val 184 :min 68 :max 298)
+      (:var :name "sd{{i}}_col" :val "#22c55e"))
+
+    ;; Animated Players, Goalkeeper & Ball
+    (:var :name "hp0_x" :val 260 :min 50 :max 740)
+    (:var :name "hp0_y" :val 184 :min 72 :max 296)
+    (:var :name "hp1_x" :val 420 :min 50 :max 740)
+    (:var :name "hp1_y" :val 128 :min 72 :max 296)
+    (:var :name "hp2_x" :val 560 :min 50 :max 740)
+    (:var :name "hp2_y" :val 206 :min 72 :max 296)
+    (:var :name "ap0_x" :val 470 :min 50 :max 740)
+    (:var :name "ap0_y" :val 134 :min 72 :max 296)
+    (:var :name "ap1_x" :val 580 :min 50 :max 740)
+    (:var :name "ap1_y" :val 224 :min 72 :max 296)
+    (:var :name "gk_x"  :val 736 :min 690 :max 746)
+    (:var :name "gk_y"  :val 184 :min 148 :max 220)
+    (:var :name "ball_x" :val 276 :min 40 :max 772)
+    (:var :name "ball_y" :val 184 :min 66 :max 302)
+    (:var :name "ball_sy" :val 191 :min 72 :max 310)
+    (:var :name "hp0_ring" :val "#fde047")
+    (:var :name "hp1_ring" :val "#ffffff")
+    (:var :name "hp2_ring" :val "#ffffff")
+
+    ;; Broadcast TV Lower-Third Strip
+    (:var :name "tv_tag"      :val "KICK OFF")
+    (:var :name "tv_tag_col"  :val "#0284c7")
+    (:var :name "tv_headline" :val "Chain 3 fast answers to work the ball into the box & strike!")
+    (:var :name "tv_sub"      :val "Closer passes widen your shooting angle and raise xG · Type digits or tap an option.")
+
+    ;; Bottom Match Console
+    (:var :name "play_phase"  :val "BUILD UP · PASS 1 OF 3")
+    (:var :name "typed_hint"  :val "Type digits or tap")
+    (:var :name "q_txt"       :val "6 × 7 = ?")
+    (:var :name "typed_txt"   :val "—")
+    (:var :name "typed_brd"   :val "#38bdf8")
+
+    (:for i (0 3)
+      (:var :name "a{{i}}_txt"  :val "42")
+      (:var :name "a{{i}}_fill" :val "#132542")
+      (:var :name "a{{i}}_brd"  :val "#38bdf8"))
+
+    ;; Right Telemetry Card
+    (:var :name "telem_pos"    :val "DIST 26.0m · ANGLE 16°")
+    (:var :name "telem_xg"     :val "OPEN xG 14% · STREAK 0")
+    (:var :name "chain_w"      :val 64 :min 0 :max 192)
+    (:var :name "chain_col"    :val "#10b981")
+    (:var :name "telem_speed"  :val "PACE — · ACC 100%")
+    (:var :name "telem_league" :val "DIV 3 · 0 PTS · #1")
+
+    ;; League & International Friendlies Modal
+    (:var :name "hub_vis"         :val 0 :min 0 :max 1)
+    (:var :name "hub_tab"         :val 0 :min 0 :max 1)
+    (:var :name "league_title"    :val "DIVISION 3 · SUNDAY LEAGUE (2×, 3×, 4×, 5×, 10×)")
+    (:var :name "league_next"     :val "Next Fixture: Matchday 1 vs Oakwood Rovers · Finish Top 2 to win promotion!")
+    (:for i (0 5)
+      (:var :name "lt{{i}}_txt" :val "")
+      (:var :name "lt{{i}}_bg"  :val "#0f172a")
+      (:var :name "lt{{i}}_col" :val "#e2e8f0"))
+
+    (:var :name "pick_side_lbl"   :val "Picking: YOUR NATION (tap to swap)")
+    (:var :name "focus_set_lbl"   :val "Focus Tables: ALL 2–12× (tap to cycle)")
+    (:var :name "friendly_match"  :val "ENG vs BRA · 60s International Friendly")
+    (:var :name "friendly_sub"    :val "Live FIFA pitch angle, distance, shot velocity & Expected Goals (xG).")
+    (:for i (0 7)
+      (:var :name "n{{i}}_brd" :val "#93c5fd")
+      (:var :name "n{{i}}_bw"  :val 1.8 :min 1 :max 4))
+
+    ;; Full-Time Scout Report Overlay
+    (:var :name "ft_vis"      :val 0 :min 0 :max 1)
+    (:var :name "ft_headline" :val "FULL TIME · MATCH COMPLETE")
+    (:var :name "ft_score"    :val "YOU 0 – 0 OAK")
+    (:var :name "ft_s0"       :val "")
+    (:var :name "ft_s1"       :val "")
+    (:var :name "ft_s2"       :val "")
+    (:var :name "ft_s3"       :val ""))
+
+  ;; ── Reactive Bindings ──
+  (:bindings
+    (:target "#home-code-txt" :text "home_code")
+    (:target "#away-code-txt" :text "away_code")
+    (:target "#score-txt"     :text "score_txt")
+    (:target "#clock-txt"     :text "clock_txt")
+    (:target "#mode-txt"      :text "mode_txt")
+    (:target "#crest-home-body" (:attr "fill" "home_kit") (:attr "stroke" "home_trim"))
+    (:target "#crest-away-body" (:attr "fill" "away_kit") (:attr "stroke" "away_trim"))
+
+    ;; Pitch Geometry Overlay
+    (:target "#angle-wedge" :attr "d" :expr "wedge_d")
+    (:target "#shot-trail"
+      (:attr "d" "trail_d")
+      (:attr "stroke" "trail_col")
+      (:attr "display" "(if (= trail_vis 1) 'inline' 'none')"))
+    (:target "#angle-arc"
+      (:attr "d" "arc_d")
+      (:attr "display" "(if (= arc_vis 1) 'inline' 'none')"))
+    (:target "#angle-badge"     :attr "transform" :expr "(str 'translate(' badge_x ',' badge_y ')')")
+    (:target "#angle-badge-txt" :text "badge_txt")
+
+    ;; Shot Map Layer
+    (:target "#shot-map-layer"   :attr "display" :expr "(if (= shot_map_vis 1) 'inline' 'none')")
+    (:target "#shot-map-summary" :text "shot_map_txt")
+    (:for i (0 9)
+      (:target "#shot-dot-{{i}}"
+        (:attr "cx" "sd{{i}}_x")
+        (:attr "cy" "sd{{i}}_y")
+        (:attr "fill" "sd{{i}}_col")
+        (:attr "display" "(if (= sd{{i}}_vis 1) 'inline' 'none')")))
+
+    ;; Players, Keeper & Ball
+    (:target "#hp-0" :attr "transform" :expr "(str 'translate(' hp0_x ',' hp0_y ')')")
+    (:target "#hp-1" :attr "transform" :expr "(str 'translate(' hp1_x ',' hp1_y ')')")
+    (:target "#hp-2" :attr "transform" :expr "(str 'translate(' hp2_x ',' hp2_y ')')")
+    (:target "#hp-0-kit" (:attr "fill" "home_kit") (:attr "stroke" "hp0_ring"))
+    (:target "#hp-1-kit" (:attr "fill" "home_kit") (:attr "stroke" "hp1_ring"))
+    (:target "#hp-2-kit" (:attr "fill" "home_kit") (:attr "stroke" "hp2_ring"))
+    (:target "#ap-0" :attr "transform" :expr "(str 'translate(' ap0_x ',' ap0_y ')')")
+    (:target "#ap-1" :attr "transform" :expr "(str 'translate(' ap1_x ',' ap1_y ')')")
+    (:target "#gk-sprite"   :attr "transform" :expr "(str 'translate(' gk_x ',' gk_y ')')")
+    (:target "#ball-group"  :attr "transform" :expr "(str 'translate(' ball_x ',' ball_y ')')")
+    (:target "#ball-shadow" (:attr "cx" "ball_x") (:attr "cy" "ball_sy"))
+
+    ;; Broadcast Lower-Third Strip
+    (:target "#tv-tag-bg"       :attr "fill" :expr "tv_tag_col")
+    (:target "#tv-tag-txt"      :text "tv_tag")
+    (:target "#tv-headline-txt" :text "tv_headline")
+    (:target "#tv-sub-txt"      :text "tv_sub")
+
+    ;; Bottom Match Console
+    (:target "#play-phase-txt" :text "play_phase")
+    (:target "#typed-hint-txt" :text "typed_hint")
+    (:target "#question-txt"   :text "q_txt")
+    (:target "#typed-txt"      :text "typed_txt")
+    (:target "#typed-box"      :attr "stroke" :expr "typed_brd")
+    (:for i (0 3)
+      (:target "#ans-{{i}}-label" :text "a{{i}}_txt")
+      (:target "#ans-{{i}}-body"  (:attr "fill" "a{{i}}_fill") (:attr "stroke" "a{{i}}_brd")))
+
+    ;; Telemetry Card
+    (:target "#telem-pos-txt"    :text "telem_pos")
+    (:target "#telem-xg-txt"     :text "telem_xg")
+    (:target "#chain-bar-fill"   (:attr "width" "chain_w") (:attr "fill" "chain_col"))
+    (:target "#telem-speed-txt"  :text "telem_speed")
+    (:target "#telem-league-txt" :text "telem_league")
+
+    ;; League & Friendlies Modal
+    (:target "#hub-overlay"   :attr "display" :expr "(if (= hub_vis 1) 'inline' 'none')")
+    (:target "#view-league"   :attr "display" :expr "(if (= hub_tab 0) 'inline' 'none')")
+    (:target "#view-friendly" :attr "display" :expr "(if (= hub_tab 1) 'inline' 'none')")
+    (:target "#btn-tab-league-body"   :attr "fill" :expr "(if (= hub_tab 0) '#0284c7' '#1e293b')")
+    (:target "#btn-tab-friendly-body" :attr "fill" :expr "(if (= hub_tab 1) '#0284c7' '#1e293b')")
+    (:target "#league-title-txt" :text "league_title")
+    (:target "#league-next-txt"  :text "league_next")
+    (:for i (0 5)
+      (:target "#lt-bg-{{i}}"  :attr "fill" :expr "lt{{i}}_bg")
+      (:target "#lt-txt-{{i}}" (:text "lt{{i}}_txt") (:attr "fill" "lt{{i}}_col")))
+
+    (:target "#btn-pick-side-label" :text "pick_side_lbl")
+    (:target "#btn-focus-set-label" :text "focus_set_lbl")
+    (:target "#friendly-matchup-txt" :text "friendly_match")
+    (:target "#friendly-sub-txt"     :text "friendly_sub")
+    (:for i (0 7)
+      (:target "#nat-{{i}}-body" (:attr "stroke" "n{{i}}_brd") (:attr "stroke-width" "n{{i}}_bw")))
+
+    ;; Full-Time Scout Report
+    (:target "#ft-overlay"      :attr "display" :expr "(if (= ft_vis 1) 'inline' 'none')")
+    (:target "#ft-headline-txt" :text "ft_headline")
+    (:target "#ft-score-txt"    :text "ft_score")
+    (:target "#ft-stat-0"       :text "ft_s0")
+    (:target "#ft-stat-1"       :text "ft_s1")
+    (:target "#ft-stat-2"       :text "ft_s2")
+    (:target "#ft-stat-3"       :text "ft_s3"))
+
+  ;; ── Declarative Gestures (Touch/Click + Full Keyboard Digit Entry) ──
+  (:gestures
+    (:clickable :target ".ans-btn"          :action "call" :fn "onChoiceClick" :from-attr "data-slot")
+    (:clickable :target ".nat-btn"          :action "call" :fn "onNationPick"  :from-attr "data-slot")
+    (:clickable :target "#btn-bksp"         :action "call" :fn "onBackspace")
+    (:clickable :target "#btn-league"       :action "call" :fn "onOpenHub")
+    (:clickable :target "#btn-tactics"      :action "call" :fn "onToggleShotMap")
+    (:clickable :target "#btn-kickoff"      :action "call" :fn "onRestartMatch")
+    (:clickable :target "#btn-tab-league"   :action "call" :fn "onSelectTab" :arg "0")
+    (:clickable :target "#btn-tab-friendly" :action "call" :fn "onSelectTab" :arg "1")
+    (:clickable :target "#btn-close-hub"    :action "call" :fn "onCloseHub")
+    (:clickable :target "#btn-div-prev"     :action "call" :fn "onStepDiv" :arg "-1")
+    (:clickable :target "#btn-div-next"     :action "call" :fn "onStepDiv" :arg "1")
+    (:clickable :target "#btn-play-league"  :action "call" :fn "onPlayLeague")
+    (:clickable :target "#btn-pick-side"    :action "call" :fn "onTogglePickSide")
+    (:clickable :target "#btn-focus-set"    :action "call" :fn "onCycleFocusSet")
+    (:clickable :target "#btn-play-friendly" :action "call" :fn "onPlayFriendly")
+    (:clickable :target "#btn-ft-next"      :action "call" :fn "onNextFixture")
+    (:clickable :target "#btn-ft-table"     :action "call" :fn "onOpenHub")
+
+    ;; Instant Numeric Keyboard Input (0-9 + Numpad0-9 + Backspace + Enter)
+    (:for d (0 9)
+      (:key :code "Digit{{d}}"  :action "call" :fn "onDigit" :arg "{{d}}")
+      (:key :code "Numpad{{d}}" :action "call" :fn "onDigit" :arg "{{d}}"))
+    (:key :code "Backspace"   :action "call" :fn "onBackspace")
+    (:key :code "Enter"       :action "call" :fn "onEnter")
+    (:key :code "NumpadEnter" :action "call" :fn "onEnter")
+    (:key :code "KeyT"        :action "call" :fn "onToggleShotMap")
+    (:key :code "KeyL"        :action "call" :fn "onOpenHub")
+    (:key :code "Escape"      :action "call" :fn "onCloseHub"))
+
+  ;; ── Capability-Sandboxed Football Stars & FIFA Geometry Engine ──
+  (:script :id "football-stars-engine" :max-steps 50000 "
+    // ── FIFA Pitch Scale Constants (Attacking Half: 52.5m -> x=44..750, Goalmouth: 7.32m -> y=147..221) ──
+    const GOAL_X = 750;
+    const GOAL_Y = 184;
+    const PX_PER_M_X = 13.45;
+    const PX_PER_M_Y = 10.1;
+    const HALF_GOAL_M = 3.66;
+    const MATCH_LEN = 60.0;
+
+    // ── League Divisions (3 Tiers x 6 Clubs) ──
+    const DIVISIONS = [
+      {
+        name: 'DIVISION 3 · SUNDAY LEAGUE',
+        tablesLabel: '2×, 3×, 4×, 5×, 10×',
+        shortTag: 'DIV 3 · LEAGUE',
+        tables: [2, 3, 4, 5, 10],
+        clubs: [
+          { name: 'St Josephs FC', code: 'YOU', kit: '#2563eb', trim: '#93c5fd' },
+          { name: 'Oakwood Rovers', code: 'OAK', kit: '#b91c1c', trim: '#fca5a5' },
+          { name: 'Riverside Town', code: 'RIV', kit: '#0f766e', trim: '#5eead4' },
+          { name: 'Meadow United',  code: 'MEA', kit: '#b45309', trim: '#fde68a' },
+          { name: 'Valley Athletic', code: 'VAL', kit: '#6d28d9', trim: '#ddd6fe' },
+          { name: 'Harbour City',   code: 'HAR', kit: '#334155', trim: '#cbd5e1' }
+        ]
+      },
+      {
+        name: 'DIVISION 2 · CHAMPIONSHIP',
+        tablesLabel: '3×, 4×, 6×, 7×, 8×, 9×',
+        shortTag: 'DIV 2 · LEAGUE',
+        tables: [3, 4, 6, 7, 8, 9],
+        clubs: [
+          { name: 'St Josephs FC', code: 'YOU', kit: '#2563eb', trim: '#93c5fd' },
+          { name: 'Ironbridge Utd', code: 'IRN', kit: '#991b1b', trim: '#fecaca' },
+          { name: 'Redcastle FC',   code: 'RED', kit: '#dc2626', trim: '#fef08a' },
+          { name: 'Northwick Town', code: 'NOR', kit: '#047857', trim: '#a7f3d0' },
+          { name: 'Brampton Park',  code: 'BRA', kit: '#7c2d12', trim: '#fdba74' },
+          { name: 'Cromwell City',  code: 'CRM', kit: '#4338ca', trim: '#c7d2fe' }
+        ]
+      },
+      {
+        name: 'DIVISION 1 · PREMIER STARS',
+        tablesLabel: 'FULL 2×–12×',
+        shortTag: 'DIV 1 · PREMIER',
+        tables: [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12],
+        clubs: [
+          { name: 'St Josephs FC',  code: 'YOU', kit: '#2563eb', trim: '#93c5fd' },
+          { name: 'Albion Stars',   code: 'ALB', kit: '#1e3a8a', trim: '#fde047' },
+          { name: 'Metro United',   code: 'MET', kit: '#9f1239', trim: '#fbcfe8' },
+          { name: 'Crown Rangers',  code: 'CRW', kit: '#854d0e', trim: '#fef08a' },
+          { name: 'Summit Athletic', code: 'SUM', kit: '#115e59', trim: '#99f6e4' },
+          { name: 'Titan FC',       code: 'TIT', kit: '#581c87', trim: '#e9d5ff' }
+        ]
+      }
+    ];
+
+    // ── 8 Selectable National Teams for International Friendlies ──
+    const NATIONS = [
+      { code: 'ENG', name: 'England',   kit: '#1e3a8a', trim: '#93c5fd' },
+      { code: 'BRA', name: 'Brazil',    kit: '#15803d', trim: '#fde047' },
+      { code: 'FRA', name: 'France',    kit: '#1d4ed8', trim: '#fca5a5' },
+      { code: 'ESP', name: 'Spain',     kit: '#b91c1c', trim: '#fbbf24' },
+      { code: 'GER', name: 'Germany',   kit: '#1e293b', trim: '#e2e8f0' },
+      { code: 'JPN', name: 'Japan',     kit: '#0369a1', trim: '#f8fafc' },
+      { code: 'ARG', name: 'Argentina', kit: '#0284c7', trim: '#bae6fd' },
+      { code: 'NGA', name: 'Nigeria',   kit: '#047857', trim: '#a7f3d0' }
+    ];
+
+    const FOCUS_SETS = [
+      { label: 'ALL 2–12×',    tables: [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12] },
+      { label: 'TRICKY 6–9×',  tables: [6, 7, 8, 9] },
+      { label: 'SPEED 2–5×',   tables: [2, 3, 4, 5, 10] },
+      { label: 'MASTERY 7–12×', tables: [7, 8, 9, 11, 12] }
+    ];
+
+    // ── Formatting & Math Helpers (Zero ES-version surprises) ──
+    function padR(s, len) {
+      let out = String(s);
+      while (out.length < len) out = out + ' ';
+      return out.length > len ? out.slice(0, len) : out;
+    }
+    function padL(s, len) {
+      let out = String(s);
+      while (out.length < len) out = ' ' + out;
+      return out;
+    }
+    function fmt1(n) {
+      let r = Math.round(n * 10) / 10;
+      let s = String(r);
+      return s.indexOf('.') < 0 ? s + '.0' : s;
+    }
+    function fmt2(n) {
+      let r = Math.round(n * 100);
+      let whole = Math.floor(r / 100);
+      let frac = r % 100;
+      return whole + '.' + (frac < 10 ? '0' + frac : String(frac));
+    }
+    function formatClock(sec) {
+      let s = Math.max(0, Math.ceil(sec));
+      let m = Math.floor(s / 60);
+      let r = s % 60;
+      return (m < 10 ? '0' + m : String(m)) + ':' + (r < 10 ? '0' + r : String(r));
+    }
+    function toSvgX(mx) { return Math.round((GOAL_X - mx * PX_PER_M_X) * 10) / 10; }
+    function toSvgY(my) { return Math.round((GOAL_Y + my * PX_PER_M_Y) * 10) / 10; }
+
+    // ── Real FIFA Pitch Geometry Calculator ──
+    function computePitchGeometry(mx, my, targetY_m) {
+      let safeX = Math.max(1.2, mx);
+      let distM = Math.hypot(safeX, my);
+      let aTop = Math.atan2(HALF_GOAL_M - my, safeX);
+      let aBot = Math.atan2(-HALF_GOAL_M - my, safeX);
+      let openDeg = Math.abs(aTop - aBot) * 180 / Math.PI;
+      let ty = targetY_m !== undefined ? targetY_m : 0;
+      let strikeDeg = Math.abs(Math.atan2(ty - my, safeX)) * 180 / Math.PI;
+      let rawXg = 0.04 + (openDeg / 56) * 0.72 * Math.exp(-distM / 34);
+      let xg = clamp(rawXg, 0.04, 0.88);
+
+      let sx = toSvgX(safeX);
+      let sy = toSvgY(my);
+      let gx = GOAL_X + 6;
+      let gy = toSvgY(ty);
+      let ctrlX = Math.round((sx + gx) * 0.5);
+      let ctrlY = Math.round((sy + gy) * 0.5 - (my > 0 ? 12 : -12));
+
+      // Small angle arc 30px ahead of the shooter showing open goalmouth wedge
+      let r = 30;
+      let dx1 = GOAL_X - sx, dy1 = 147 - sy;
+      let len1 = Math.hypot(dx1, dy1) || 1;
+      let dx2 = GOAL_X - sx, dy2 = 221 - sy;
+      let len2 = Math.hypot(dx2, dy2) || 1;
+      let ax1 = Math.round((sx + (dx1 / len1) * r) * 10) / 10;
+      let ay1 = Math.round((sy + (dy1 / len1) * r) * 10) / 10;
+      let ax2 = Math.round((sx + (dx2 / len2) * r) * 10) / 10;
+      let ay2 = Math.round((sy + (dy2 / len2) * r) * 10) / 10;
+
+      return {
+        mx: safeX,
+        my: my,
+        sx: sx,
+        sy: sy,
+        distM: distM,
+        openDeg: openDeg,
+        strikeDeg: strikeDeg,
+        xg: xg,
+        wedgeD: 'M ' + sx + ' ' + sy + ' L 750 147 L 750 221 Z',
+        trailD: 'M ' + sx + ' ' + sy + ' Q ' + ctrlX + ' ' + ctrlY + ' ' + gx + ' ' + gy,
+        arcD: 'M ' + ax1 + ' ' + ay1 + ' A ' + r + ' ' + r + ' 0 0 1 ' + ax2 + ' ' + ay2
+      };
+    }
+
+    // ── Career & Match State ──
+    let compMode = 'league';   // 'league' | 'friendly'
+    let currentDiv = 0;        // 0 = Div 3, 1 = Div 2, 2 = Div 1
+    let viewDiv = 0;
+    let leagueTables = [];     // [divIdx] -> array of 6 team stat rows
+    let matchdays = [0, 0, 0]; // 0..4 (5 fixtures per season)
+
+    let friendlyHome = 0;      // ENG
+    let friendlyAway = 1;      // BRA
+    let pickingSide = 0;       // 0 = picking YOUR nation, 1 = picking OPPONENT
+    let focusSetIdx = 0;
+
+    let hubOpen = 0;
+    let hubTab = 0;
+    let shotMapOpen = 0;
+    let ftOpen = 0;
+
+    // Live Match State
+    let matchClock = MATCH_LEN;
+    let matchRunning = false;
+    let homeGoals = 0;
+    let awayGoals = 0;
+    let oppClubIdx = 1;
+    let attackStep = 0;        // 0 = Pass 1, 1 = Pass 2, 2 = STRIKE ON GOAL, -1 = DEFEND SAVE
+    let streak = 0;
+    let bestStreak = 0;
+    let qAsked = 0;
+    let qRight = 0;
+    let totalRecallSec = 0;
+    let qStartClock = MATCH_LEN;
+
+    let curA = 6;
+    let curB = 7;
+    let curAns = 42;
+    let curChoices = [42, 48, 36, 54];
+    let typedBuf = '';
+    let flashSlot = -1;
+    let flashCol = '#38bdf8';
+    let flashTimer = 0;
+
+    // Shot & Pitch Geometry Tracking
+    let ballMx = 34.0;
+    let ballMy = 0.0;
+    let prevOpenDeg = 12.0;
+    let prevDistM = 34.0;
+    let shots = [];            // [{ sx, sy, goal, openDeg, strikeDeg, distM, xg, kmh }]
+    let totalXg = 0;
+    let tightestAngle = 999;
+    let longestGoal = 0;
+    let weakFacts = {};        // '6×7': miss/slow weight
+
+    // Animation Interpolation
+    let animActive = false;
+    let animT = 1.0;
+    let animDur = 0.35;
+    let animStartX = 276, animStartY = 184;
+    let animEndX = 276, animEndY = 184;
+    let animArcH = 12;
+    let gkTargetY = 184;
+    let gkCurY = 184;
+    let trailTimer = 0;
+
+    // Squad Formation Positions (3 Attackers + 2 Defenders)
+    let hp = [{ x: 260, y: 184 }, { x: 420, y: 128 }, { x: 560, y: 206 }];
+    let hpTarget = [{ x: 260, y: 184 }, { x: 420, y: 128 }, { x: 560, y: 206 }];
+    let ap = [{ x: 470, y: 134 }, { x: 580, y: 224 }];
+
+    function initLeagueTables() {
+      leagueTables = [];
+      for (let d = 0; d < DIVISIONS.length; d++) {
+        let rows = [];
+        for (let c = 0; c < DIVISIONS[d].clubs.length; c++) {
+          rows.push({ idx: c, p: 0, w: 0, d: 0, l: 0, gf: 0, ga: 0, pts: 0 });
+        }
+        leagueTables.push(rows);
+      }
+      matchdays = [0, 0, 0];
+    }
+
+    function sortTable(rows) {
+      let out = rows.slice();
+      for (let i = 0; i < out.length - 1; i++) {
+        for (let j = i + 1; j < out.length; j++) {
+          let a = out[i], b = out[j];
+          let gdA = a.gf - a.ga, gdB = b.gf - b.ga;
+          let swap = false;
+          if (b.pts > a.pts) swap = true;
+          else if (b.pts === a.pts && gdB > gdA) swap = true;
+          else if (b.pts === a.pts && gdB === gdA && b.gf > a.gf) swap = true;
+          if (swap) { out[i] = b; out[j] = a; }
+        }
+      }
+      return out;
+    }
+
+    function getUserRank(divIdx) {
+      let sorted = sortTable(leagueTables[divIdx]);
+      for (let i = 0; i < sorted.length; i++) {
+        if (sorted[i].idx === 0) return { rank: i + 1, pts: sorted[i].pts };
+      }
+      return { rank: 1, pts: 0 };
+    }
+
+    function getActiveTables() {
+      if (compMode === 'friendly') return FOCUS_SETS[focusSetIdx].tables;
+      return DIVISIONS[currentDiv].tables;
+    }
+
+    function pickQuestion() {
+      let pool = getActiveTables();
+      let a = pool[randInt(0, pool.length - 1)];
+      let b = randInt(2, 12);
+
+      // Adaptive subtle weighting: 30% chance to reinforce a missed/slow fact in build-up
+      let weakKeys = Object.keys(weakFacts);
+      if (weakKeys.length > 0 && randInt(1, 100) <= 30) {
+        let bestKey = weakKeys[0];
+        let bestW = weakFacts[bestKey];
+        for (let i = 1; i < weakKeys.length; i++) {
+          if (weakFacts[weakKeys[i]] > bestW) {
+            bestW = weakFacts[weakKeys[i]];
+            bestKey = weakKeys[i];
+          }
+        }
+        let parts = bestKey.split('x');
+        if (parts.length === 2) {
+          a = Number(parts[0]);
+          b = Number(parts[1]);
+        }
+      }
+
+      if (randInt(0, 1) === 1) { let tmp = a; a = b; b = tmp; }
+      curA = a;
+      curB = b;
+      curAns = a * b;
+      typedBuf = '';
+      qStartClock = matchClock;
+
+      // Build 3 realistic times-table distractors + 1 correct answer
+      let cands = [
+        curAns + a,
+        curAns - a,
+        curAns + b,
+        curAns - b,
+        curAns + 2,
+        curAns - 2,
+        curAns + 10,
+        curAns - 10,
+        (a + 1) * b,
+        Math.max(4, (a - 1) * b)
+      ];
+      let opts = [curAns];
+      for (let tries = 0; tries < 24 && opts.length < 4; tries++) {
+        let pick = cands[randInt(0, cands.length - 1)];
+        if (pick > 0 && pick <= 144 && opts.indexOf(pick) < 0) opts.push(pick);
+      }
+      let fallback = curAns + 1;
+      while (opts.length < 4) {
+        if (opts.indexOf(fallback) < 0) opts.push(fallback);
+        fallback++;
+      }
+      // Fisher-Yates shuffle
+      for (let i = opts.length - 1; i > 0; i--) {
+        let j = randInt(0, i);
+        let t = opts[i]; opts[i] = opts[j]; opts[j] = t;
+      }
+      curChoices = opts;
+    }
+
+    function setFormationForStep(step) {
+      if (step === 0) {
+        ballMx = randInt(29, 36);
+        ballMy = randInt(-6, 6);
+        hpTarget = [
+          { x: toSvgX(ballMx) - 12, y: toSvgY(ballMy) },
+          { x: toSvgX(ballMx - 11), y: toSvgY(clamp(ballMy - 5, -9, 9)) },
+          { x: toSvgX(ballMx - 19), y: toSvgY(clamp(-ballMy * 0.5, -6, 6)) }
+        ];
+      } else if (step === 1) {
+        ballMx = randInt(17, 23);
+        ballMy = randInt(-7, 7);
+        hpTarget = [
+          { x: toSvgX(ballMx + 12), y: toSvgY(ballMy * 0.5) },
+          { x: toSvgX(ballMx) - 10, y: toSvgY(ballMy) },
+          { x: toSvgX(ballMx - 8),  y: toSvgY(clamp(-ballMy * 0.4, -5, 5)) }
+        ];
+      } else if (step === 2) {
+        // Strike zone inside or on edge of penalty box (7.5m..15.5m)
+        ballMx = randInt(8, 15);
+        ballMy = randInt(-5, 5);
+        hpTarget = [
+          { x: toSvgX(ballMx + 16), y: toSvgY(ballMy * 0.4) },
+          { x: toSvgX(ballMx + 7),  y: toSvgY(clamp(ballMy + 4.5, -8, 8)) },
+          { x: toSvgX(ballMx) - 10, y: toSvgY(ballMy) }
+        ];
+      } else {
+        // Counter-attack defence save position
+        ballMx = randInt(12, 19);
+        ballMy = randInt(-5, 5);
+      }
+      ap = [
+        { x: clamp(toSvgX(Math.max(6, ballMx - 5)), 380, 680), y: clamp(toSvgY(ballMy - 3.2), 92, 272) },
+        { x: clamp(toSvgX(Math.max(4, ballMx - 8)), 420, 700), y: clamp(toSvgY(ballMy + 3.5), 96, 276) }
+      ];
+    }
+
+    function launchBallAnim(endX, endY, dur, arcH) {
+      animStartX = Number(getVar('ball_x')) || 276;
+      animStartY = Number(getVar('ball_y')) || 184;
+      animEndX = endX;
+      animEndY = endY;
+      animDur = dur || 0.34;
+      animArcH = arcH || 10;
+      animT = 0;
+      animActive = true;
+    }
+
+    function syncView() {
+      let g = computePitchGeometry(ballMx, ballMy, 0);
+      let phaseLabel = attackStep === 0
+        ? 'BUILD UP · PASS 1 OF 3'
+        : (attackStep === 1
+          ? 'THROUGH BALL · PASS 2 OF 3'
+          : (attackStep === 2 ? '⚡ STRIKE ON GOAL! (PASS 3 OF 3)' : '🧤 COUNTER-ATTACK · MAKE THE SAVE!'));
+      let chainW = attackStep === 0 ? 52 : (attackStep === 1 ? 120 : (attackStep === 2 ? 192 : 28));
+      let chainCol = attackStep === 2 ? '#facc15' : (attackStep === -1 ? '#ef4444' : '#10b981');
+
+      let acc = qAsked > 0 ? Math.round((qRight / qAsked) * 100) : 100;
+      let pace = qRight > 0 ? fmt1(totalRecallSec / qRight) + 's' : '—';
+      let ur = getUserRank(currentDiv);
+      let leagueLine = compMode === 'league'
+        ? ('DIV ' + (3 - currentDiv) + ' · ' + ur.pts + ' PTS · #' + ur.rank)
+        : ('INTL · ' + FOCUS_SETS[focusSetIdx].label);
+
+      let badgeX = clamp(Math.round(g.sx + 24), 104, 678);
+      let badgeY = g.sy > 130 ? Math.round(g.sy - 28) : Math.round(g.sy + 30);
+
+      let batch = {
+        score_txt: homeGoals + ' - ' + awayGoals,
+        clock_txt: formatClock(matchClock),
+        wedge_d: g.wedgeD,
+        badge_x: badgeX,
+        badge_y: badgeY,
+        badge_txt: Math.round(g.openDeg) + '° · ' + fmt1(g.distM) + 'm',
+        play_phase: phaseLabel,
+        q_txt: curA + ' × ' + curB + ' = ?',
+        typed_txt: typedBuf.length > 0 ? typedBuf : '—',
+        typed_brd: flashTimer > 0 ? flashCol : (attackStep === 2 ? '#facc15' : (attackStep === -1 ? '#ef4444' : '#38bdf8')),
+        telem_pos: 'DIST ' + fmt1(g.distM) + 'm · ANGLE ' + Math.round(g.openDeg) + '°',
+        telem_xg: 'OPEN xG ' + Math.round(g.xg * 100) + '% · STREAK ' + streak,
+        chain_w: chainW,
+        chain_col: chainCol,
+        telem_speed: 'PACE ' + pace + ' · ACC ' + acc + '%',
+        telem_league: leagueLine,
+        hp0_ring: attackStep === 0 ? '#fde047' : '#ffffff',
+        hp1_ring: attackStep === 1 ? '#fde047' : '#ffffff',
+        hp2_ring: attackStep === 2 ? '#fde047' : '#ffffff',
+        ap0_x: ap[0].x, ap0_y: ap[0].y,
+        ap1_x: ap[1].x, ap1_y: ap[1].y
+      };
+
+      for (let i = 0; i < 4; i++) {
+        batch['a' + i + '_txt'] = String(curChoices[i]);
+        batch['a' + i + '_fill'] = (flashTimer > 0 && flashSlot === i) ? flashCol : '#132542';
+        batch['a' + i + '_brd'] = attackStep === 2 ? '#facc15' : (attackStep === -1 ? '#f87171' : '#38bdf8');
+      }
+
+      // Update shot map dots
+      let sumAng = 0;
+      for (let i = 0; i < 10; i++) {
+        if (i < shots.length) {
+          batch['sd' + i + '_vis'] = 1;
+          batch['sd' + i + '_x'] = shots[i].sx;
+          batch['sd' + i + '_y'] = shots[i].sy;
+          batch['sd' + i + '_col'] = shots[i].goal ? '#22c55e' : '#f59e0b';
+          sumAng += shots[i].openDeg;
+        } else {
+          batch['sd' + i + '_vis'] = 0;
+        }
+      }
+      let avgAng = shots.length > 0 ? Math.round(sumAng / shots.length) : 0;
+      batch.shot_map_txt = 'SHOT MAP · ' + shots.length + ' shots · Avg ' + avgAng + '° · xG ' + fmt2(totalXg);
+
+      setVarsBatch(batch);
+    }
+
+    function syncHubUi() {
+      let div = DIVISIONS[viewDiv];
+      let sorted = sortTable(leagueTables[viewDiv]);
+      let md = matchdays[viewDiv];
+      let nextOppIdx = (md % 5) + 1;
+      let nextClub = div.clubs[nextOppIdx];
+
+      let batch = {
+        hub_vis: hubOpen,
+        hub_tab: hubTab,
+        league_title: div.name + ' (' + div.tablesLabel + ')',
+        league_next: 'Next Fixture: Matchday ' + (md + 1) + '/5 vs ' + nextClub.name + ' · Finish Top 2 for promotion!',
+        pick_side_lbl: pickingSide === 0 ? 'Picking: YOUR NATION (tap to swap)' : 'Picking: OPPONENT (tap to swap)',
+        focus_set_lbl: 'Focus Tables: ' + FOCUS_SETS[focusSetIdx].label + ' (tap to cycle)',
+        friendly_match: NATIONS[friendlyHome].code + ' vs ' + NATIONS[friendlyAway].code + ' · 60s International Friendly',
+        friendly_sub: NATIONS[friendlyHome].name + ' vs ' + NATIONS[friendlyAway].name + ' · Tables: ' + FOCUS_SETS[focusSetIdx].label
+      };
+
+      for (let i = 0; i < 6; i++) {
+        let r = sorted[i];
+        let club = div.clubs[r.idx];
+        let gd = r.gf - r.ga;
+        let gdStr = gd > 0 ? ('+' + gd) : String(gd);
+        batch['lt' + i + '_txt'] =
+          padR((i + 1) + '.', 5) +
+          padR(club.name, 22) +
+          padL(r.p, 4) +
+          padL(r.w, 5) +
+          padL(r.d, 5) +
+          padL(r.l, 5) +
+          padL(gdStr, 5) +
+          padL(r.pts, 6);
+        batch['lt' + i + '_bg'] = r.idx === 0 ? '#0f2942' : (i < 2 ? '#0b2220' : '#0f172a');
+        batch['lt' + i + '_col'] = r.idx === 0 ? '#fef08a' : (i < 2 ? '#a7f3d0' : '#e2e8f0');
+      }
+
+      for (let i = 0; i < 8; i++) {
+        let isH = i === friendlyHome;
+        let isA = i === friendlyAway;
+        batch['n' + i + '_brd'] = isH ? '#38bdf8' : (isA ? '#facc15' : '#475569');
+        batch['n' + i + '_bw'] = (isH || isA) ? 3.2 : 1.4;
+      }
+
+      setVarsBatch(batch);
+    }
+
+    function startMatch() {
+      matchClock = MATCH_LEN;
+      matchRunning = true;
+      homeGoals = 0;
+      awayGoals = 0;
+      attackStep = 0;
+      streak = 0;
+      bestStreak = 0;
+      qAsked = 0;
+      qRight = 0;
+      totalRecallSec = 0;
+      shots = [];
+      totalXg = 0;
+      tightestAngle = 999;
+      longestGoal = 0;
+      ftOpen = 0;
+      hubOpen = 0;
+      trailTimer = 0;
+
+      let hCode = 'YOU', aCode = 'OAK', hKit = '#2563eb', hTrim = '#93c5fd', aKit = '#b91c1c', aTrim = '#fca5a5', mTxt = 'DIV 3 · LEAGUE';
+      if (compMode === 'league') {
+        let div = DIVISIONS[currentDiv];
+        oppClubIdx = (matchdays[currentDiv] % 5) + 1;
+        hCode = div.clubs[0].code;
+        hKit = div.clubs[0].kit;
+        hTrim = div.clubs[0].trim;
+        aCode = div.clubs[oppClubIdx].code;
+        aKit = div.clubs[oppClubIdx].kit;
+        aTrim = div.clubs[oppClubIdx].trim;
+        mTxt = div.shortTag;
+      } else {
+        let nh = NATIONS[friendlyHome];
+        let na = NATIONS[friendlyAway];
+        hCode = nh.code; hKit = nh.kit; hTrim = nh.trim;
+        aCode = na.code; aKit = na.kit; aTrim = na.trim;
+        mTxt = 'INTL · ' + nh.code + ' v ' + na.code;
+      }
+
+      setFormationForStep(0);
+      hp = [
+        { x: hpTarget[0].x, y: hpTarget[0].y },
+        { x: hpTarget[1].x, y: hpTarget[1].y },
+        { x: hpTarget[2].x, y: hpTarget[2].y }
+      ];
+      let g0 = computePitchGeometry(ballMx, ballMy, 0);
+      prevOpenDeg = g0.openDeg;
+      prevDistM = g0.distM;
+      gkCurY = 184;
+      gkTargetY = 184;
+
+      pickQuestion();
+
+      setVarsBatch({
+        home_code: hCode,
+        away_code: aCode,
+        home_kit: hKit,
+        home_trim: hTrim,
+        away_kit: aKit,
+        away_trim: aTrim,
+        mode_txt: mTxt,
+        hub_vis: 0,
+        ft_vis: 0,
+        trail_vis: 0,
+        arc_vis: 0,
+        ball_x: g0.sx,
+        ball_y: g0.sy,
+        ball_sy: g0.sy + 7,
+        hp0_x: hp[0].x, hp0_y: hp[0].y,
+        hp1_x: hp[1].x, hp1_y: hp[1].y,
+        hp2_x: hp[2].x, hp2_y: hp[2].y,
+        gk_y: 184,
+        tv_tag: 'KICK OFF',
+        tv_tag_col: '#0284c7',
+        tv_headline: hCode + ' vs ' + aCode + ' · Chain 3 fast answers to work into the box & strike!',
+        tv_sub: 'Watch the shooting angle cone widen and Expected Goals (xG) climb as you advance.'
+      });
+
+      syncView();
+      playTone('880,1046.5');
+    }
+
+    function recordWeakFact(a, b, weight) {
+      let lo = Math.min(a, b), hi = Math.max(a, b);
+      let key = lo + 'x' + hi;
+      weakFacts[key] = (weakFacts[key] || 0) + weight;
+    }
+
+    function submitAnswer(val, slotIdx) {
+      if (!matchRunning || hubOpen === 1 || ftOpen === 1) return;
+      let recallSec = clamp(qStartClock - matchClock, 0.25, 12.0);
+      qAsked++;
+
+      if (val === curAns) {
+        qRight++;
+        totalRecallSec += recallSec;
+        streak++;
+        if (streak > bestStreak) bestStreak = streak;
+        if (recallSec > 3.5) recordWeakFact(curA, curB, 1);
+
+        flashSlot = slotIdx !== undefined ? slotIdx : -1;
+        flashCol = '#059669';
+        flashTimer = 0.28;
+
+        if (attackStep === -1) {
+          // Goalkeeper Save!
+          let gSave = computePitchGeometry(ballMx, ballMy, randInt(-2, 2));
+          gkTargetY = clamp(toSvgY(ballMy * 0.45), 152, 216);
+          setVarsBatch({
+            tv_tag: 'SAVE!',
+            tv_tag_col: '#0284c7',
+            tv_headline: 'KEEPER STOP! Denied a ' + Math.round(gSave.xg * 100) + '% xG strike from ' + fmt1(gSave.distM) + 'm (' + Math.round(gSave.openDeg) + '° open).',
+            tv_sub: 'Clean ' + fmt1(recallSec) + 's reaction — possession won back, start the counter!'
+          });
+          attackStep = 0;
+          setFormationForStep(0);
+          let gNext = computePitchGeometry(ballMx, ballMy, 0);
+          prevOpenDeg = gNext.openDeg;
+          prevDistM = gNext.distM;
+          launchBallAnim(gNext.sx, gNext.sy, 0.4, 18);
+          playTone('523.25,783.99');
+        } else if (attackStep < 2) {
+          // Advance the ball closer to goal -> wider shooting angle & higher xG!
+          let oldDeg = prevOpenDeg;
+          let oldDist = prevDistM;
+          attackStep++;
+          setFormationForStep(attackStep);
+          let gNow = computePitchGeometry(ballMx, ballMy, 0);
+          let distGain = Math.max(1.0, oldDist - gNow.distM);
+          prevOpenDeg = gNow.openDeg;
+          prevDistM = gNow.distM;
+
+          launchBallAnim(gNow.sx, gNow.sy, 0.34, 14);
+          gkTargetY = clamp(toSvgY(ballMy * 0.25), 156, 212);
+
+          let tagLbl = attackStep === 1 ? 'PASS 1/3' : 'IN THE BOX';
+          let tagCol = attackStep === 2 ? '#d97706' : '#0284c7';
+          setVarsBatch({
+            tv_tag: tagLbl,
+            tv_tag_col: tagCol,
+            tv_headline: 'Ball advanced ' + fmt1(distGain) + 'm -> ' + fmt1(gNow.distM) + 'm out · Goal angle widened ' + Math.round(oldDeg) + '° -> ' + Math.round(gNow.openDeg) + '°',
+            tv_sub: 'Open xG climbed to ' + Math.round(gNow.xg * 100) + '% · ' + (attackStep === 2 ? 'STRIKE NOW to beat the keeper!' : 'One more sharp pass opens the box.')
+          });
+          playTone(attackStep === 2 ? '659.25,880' : '587.33,739.99');
+        } else {
+          // STRIKE ON GOAL!
+          let cornerY = (ballMy >= 0 ? -1 : 1) * (2.2 + randInt(0, 9) * 0.1);
+          let gShot = computePitchGeometry(ballMx, ballMy, cornerY);
+          let kmh = Math.round(clamp(118 - recallSec * 14, 72, 118));
+          let entryDeg = Math.round(gShot.strikeDeg);
+          let openRounded = Math.round(gShot.openDeg);
+
+          homeGoals++;
+          totalXg += gShot.xg;
+          if (gShot.openDeg < tightestAngle) tightestAngle = gShot.openDeg;
+          if (gShot.distM > longestGoal) longestGoal = gShot.distM;
+          if (shots.length < 10) {
+            shots.push({ sx: gShot.sx, sy: gShot.sy, goal: true, openDeg: gShot.openDeg, strikeDeg: gShot.strikeDeg, distM: gShot.distM, xg: gShot.xg, kmh: kmh });
+          }
+
+          let cornerLabel = cornerY < 0 ? 'TOP CORNER' : 'BOTTOM CORNER';
+          launchBallAnim(GOAL_X + 10, toSvgY(cornerY), 0.32, 8);
+          gkTargetY = cornerY < 0 ? 204 : 164; // Keeper dives opposite side
+          trailTimer = 2.4;
+
+          setVarsBatch({
+            trail_d: gShot.trailD,
+            trail_vis: 1,
+            trail_col: '#fde047',
+            arc_d: gShot.arcD,
+            arc_vis: 1,
+            tv_tag: 'GOAL!',
+            tv_tag_col: '#059669',
+            tv_headline: cornerLabel + '! ' + entryDeg + '° entry angle · ' + fmt1(gShot.distM) + 'm · ' + kmh + ' km/h · ' + fmt2(gShot.xg) + ' xG',
+            tv_sub: 'Fired across a ' + openRounded + '° open goalmouth (' + fmt1(recallSec) + 's strike) — clinical placement!'
+          });
+
+          // Reset to next kick-off build-up
+          attackStep = 0;
+          setFormationForStep(0);
+          let gNext = computePitchGeometry(ballMx, ballMy, 0);
+          prevOpenDeg = gNext.openDeg;
+          prevDistM = gNext.distM;
+          playTone('523.25,659.25,783.99,1046.5');
+        }
+
+        pickQuestion();
+        syncView();
+      } else {
+        // Missed answer
+        streak = 0;
+        recordWeakFact(curA, curB, 2);
+        flashSlot = slotIdx !== undefined ? slotIdx : -1;
+        flashCol = '#dc2626';
+        flashTimer = 0.35;
+
+        if (attackStep === -1) {
+          // Away team scores on the counter!
+          awayGoals++;
+          let gConc = computePitchGeometry(ballMx, ballMy, 1.8);
+          setVarsBatch({
+            tv_tag: 'CONCEDED',
+            tv_tag_col: '#b91c1c',
+            tv_headline: 'AWAY GOAL! ' + curA + ' × ' + curB + ' = ' + curAns + ' · Struck from ' + fmt1(gConc.distM) + 'm (' + fmt2(gConc.xg) + ' xG).',
+            tv_sub: 'Back to centre circle — chain 3 passes to hit straight back!'
+          });
+          attackStep = 0;
+          setFormationForStep(0);
+          let gNext = computePitchGeometry(ballMx, ballMy, 0);
+          prevOpenDeg = gNext.openDeg;
+          prevDistM = gNext.distM;
+          launchBallAnim(gNext.sx, gNext.sy, 0.36, 12);
+          playTone('311.13,261.63');
+        } else {
+          // Shot missed / pass intercepted -> triggers opponent counter-attack!
+          if (attackStep === 2) {
+            let gMiss = computePitchGeometry(ballMx, ballMy, 4.4);
+            totalXg += gMiss.xg;
+            if (shots.length < 10) {
+              shots.push({ sx: gMiss.sx, sy: gMiss.sy, goal: false, openDeg: gMiss.openDeg, strikeDeg: gMiss.strikeDeg, distM: gMiss.distM, xg: gMiss.xg, kmh: 82 });
+            }
+            trailTimer = 1.6;
+            setVarsBatch({
+              trail_d: gMiss.trailD,
+              trail_vis: 1,
+              trail_col: '#f87171',
+              arc_vis: 0
+            });
+          }
+          attackStep = -1;
+          setFormationForStep(-1);
+          setVarsBatch({
+            tv_tag: 'DEFEND!',
+            tv_tag_col: '#dc2626',
+            tv_headline: 'TURNOVER (' + curA + ' × ' + curB + ' = ' + curAns + ') · Counter-attack — solve next to SAVE!',
+            tv_sub: 'Opponent driving into the box — nail this next fact to stop the shot.'
+          });
+          playTone('220,196');
+        }
+
+        pickQuestion();
+        syncView();
+      }
+    }
+
+    function finishMatch() {
+      matchRunning = false;
+      ftOpen = 1;
+      let hCode = String(getVar('home_code') || 'YOU');
+      let aCode = String(getVar('away_code') || 'OAK');
+      let outcome = homeGoals > awayGoals ? 'VICTORY!' : (homeGoals === awayGoals ? 'DRAW' : 'DEFEAT');
+      let promoNote = '';
+
+      if (compMode === 'league') {
+        let rows = leagueTables[currentDiv];
+        // Record player's match
+        let uRow = rows[0];
+        let oRow = rows[oppClubIdx];
+        uRow.p++; oRow.p++;
+        uRow.gf += homeGoals; uRow.ga += awayGoals;
+        oRow.gf += awayGoals; oRow.ga += homeGoals;
+        if (homeGoals > awayGoals) { uRow.w++; uRow.pts += 3; oRow.l++; }
+        else if (homeGoals === awayGoals) { uRow.d++; uRow.pts += 1; oRow.d++; oRow.pts += 1; }
+        else { uRow.l++; oRow.w++; oRow.pts += 3; }
+
+        // Simulate the other 2 fixtures in the division
+        let others = [];
+        for (let c = 1; c < 6; c++) {
+          if (c !== oppClubIdx) others.push(c);
+        }
+        for (let m = 0; m < others.length; m += 2) {
+          let rA = rows[others[m]];
+          let rB = rows[others[m + 1]];
+          let gA = randInt(0, 4);
+          let gB = randInt(0, 4);
+          rA.p++; rB.p++;
+          rA.gf += gA; rA.ga += gB;
+          rB.gf += gB; rB.ga += gA;
+          if (gA > gB) { rA.w++; rA.pts += 3; rB.l++; }
+          else if (gA === gB) { rA.d++; rA.pts += 1; rB.d++; rB.pts += 1; }
+          else { rA.l++; rB.w++; rB.pts += 3; }
+        }
+
+        matchdays[currentDiv]++;
+        if (matchdays[currentDiv] >= 5) {
+          let ur = getUserRank(currentDiv);
+          if (ur.rank <= 2 && currentDiv < 2) {
+            promoNote = ' · PROMOTED TO DIVISION ' + (2 - currentDiv) + '!';
+            currentDiv++;
+            viewDiv = currentDiv;
+          } else if (ur.rank === 1 && currentDiv === 2) {
+            promoNote = ' · PREMIER CHAMPIONS!';
+          } else {
+            promoNote = ' · SEASON COMPLETE (#' + ur.rank + ')';
+          }
+          matchdays[currentDiv] = 0;
+        }
+      }
+
+      let tightStr = tightestAngle < 900 ? (Math.round(tightestAngle) + '°') : '—';
+      let longStr = longestGoal > 0 ? (fmt1(longestGoal) + 'm') : '—';
+      let pace = qRight > 0 ? fmt1(totalRecallSec / qRight) + 's avg' : '—';
+
+      // Surface top 2 weak facts subtly as Scout Focus
+      let wKeys = Object.keys(weakFacts);
+      let focusTxt = 'Scout Report: Razor-sharp accuracy across every zone of the pitch!';
+      if (wKeys.length > 0) {
+        wKeys.sort(function (a, b) { return weakFacts[b] - weakFacts[a]; });
+        let topList = wKeys.slice(0, 2).map(function (k) { return k.replace('x', '×'); }).join(' & ');
+        focusTxt = 'Scout Focus: Sharpen ' + topList + ' in training to boost box xG.';
+      }
+
+      setVarsBatch({
+        ft_vis: 1,
+        ft_headline: 'FULL TIME · ' + outcome + promoNote,
+        ft_score: hCode + ' ' + homeGoals + '  –  ' + awayGoals + ' ' + aCode,
+        ft_s0: 'Shots: ' + shots.length + ' · Goals: ' + homeGoals + ' · Total xG: ' + fmt2(totalXg),
+        ft_s1: 'Tightest Finish: ' + tightStr + ' · Longest Goal: ' + longStr,
+        ft_s2: 'Recall Pace: ' + pace + ' · Best Streak: ' + bestStreak,
+        ft_s3: focusTxt
+      });
+      syncHubUi();
+      playTone(homeGoals >= awayGoals ? '523.25,659.25,783.99,1046.5' : '392,349.23,311.13');
+    }
+
+    // ── Public Event Handlers (Wired from Declarative :gestures) ──
+    function onInit() {
+      initLeagueTables();
+      compMode = 'league';
+      currentDiv = 0;
+      viewDiv = 0;
+      startMatch();
+      syncHubUi();
+    }
+
+    function onTick(dt) {
+      let step = clamp(dt || 0.016, 0.004, 0.1);
+
+      if (flashTimer > 0) {
+        flashTimer = Math.max(0, flashTimer - step);
+        if (flashTimer === 0) syncView();
+      }
+
+      if (trailTimer > 0) {
+        trailTimer = Math.max(0, trailTimer - step);
+        if (trailTimer === 0) {
+          setVarsBatch({ trail_vis: 0, arc_vis: 0 });
+        }
+      }
+
+      // Smooth player & goalkeeper movement
+      let moved = false;
+      let moveBatch = {};
+      for (let i = 0; i < 3; i++) {
+        let nx = lerp(hp[i].x, hpTarget[i].x, Math.min(1, step * 6));
+        let ny = lerp(hp[i].y, hpTarget[i].y, Math.min(1, step * 6));
+        if (Math.abs(nx - hp[i].x) > 0.2 || Math.abs(ny - hp[i].y) > 0.2) {
+          hp[i].x = Math.round(nx * 10) / 10;
+          hp[i].y = Math.round(ny * 10) / 10;
+          moveBatch['hp' + i + '_x'] = hp[i].x;
+          moveBatch['hp' + i + '_y'] = hp[i].y;
+          moved = true;
+        }
+      }
+      if (Math.abs(gkTargetY - gkCurY) > 0.2) {
+        gkCurY = Math.round(lerp(gkCurY, gkTargetY, Math.min(1, step * 8)) * 10) / 10;
+        moveBatch.gk_y = gkCurY;
+        moved = true;
+      }
+
+      // Smooth ball arc interpolation
+      if (animActive) {
+        animT = Math.min(1, animT + step / animDur);
+        let ease = 1 - Math.pow(1 - animT, 2);
+        let bx = lerp(animStartX, animEndX, ease);
+        let by = lerp(animStartY, animEndY, ease);
+        let lift = Math.sin(animT * Math.PI) * animArcH;
+        moveBatch.ball_x = Math.round(bx * 10) / 10;
+        moveBatch.ball_y = Math.round((by - lift) * 10) / 10;
+        moveBatch.ball_sy = Math.round((by + 7) * 10) / 10;
+        moved = true;
+        if (animT >= 1) animActive = false;
+      }
+
+      // Match countdown clock (pauses while modal open)
+      if (matchRunning && hubOpen === 0 && ftOpen === 0) {
+        let prevSec = Math.ceil(matchClock);
+        matchClock = Math.max(0, matchClock - step);
+        if (Math.ceil(matchClock) !== prevSec) {
+          moveBatch.clock_txt = formatClock(matchClock);
+          moved = true;
+        }
+        if (matchClock <= 0) {
+          if (moved) setVarsBatch(moveBatch);
+          finishMatch();
+          return;
+        }
+      }
+
+      if (moved) setVarsBatch(moveBatch);
+    }
+
+    function onChoiceClick(slotArg) {
+      let idx = Number(slotArg);
+      if (isNaN(idx) || idx < 0 || idx > 3) return;
+      submitAnswer(curChoices[idx], idx);
+    }
+
+    function onDigit(dArg) {
+      if (!matchRunning || hubOpen === 1 || ftOpen === 1) return;
+      let d = String(dArg).trim();
+      if (d.length !== 1 || typedBuf.length >= 3) return;
+      typedBuf = typedBuf + d;
+      setVar('typed_txt', typedBuf);
+
+      let ansStr = String(curAns);
+      if (typedBuf === ansStr) {
+        submitAnswer(curAns, curChoices.indexOf(curAns));
+      } else if (typedBuf.length >= ansStr.length) {
+        submitAnswer(Number(typedBuf), -1);
+      }
+    }
+
+    function onBackspace() {
+      if (!matchRunning || typedBuf.length === 0) return;
+      typedBuf = typedBuf.slice(0, typedBuf.length - 1);
+      setVar('typed_txt', typedBuf.length > 0 ? typedBuf : '—');
+    }
+
+    function onEnter() {
+      if (ftOpen === 1) { onNextFixture(); return; }
+      if (!matchRunning || typedBuf.length === 0) return;
+      submitAnswer(Number(typedBuf), -1);
+    }
+
+    function onToggleShotMap() {
+      shotMapOpen = shotMapOpen === 1 ? 0 : 1;
+      setVar('shot_map_vis', shotMapOpen);
+      playTone('523.25');
+    }
+
+    function onOpenHub() {
+      hubOpen = 1;
+      ftOpen = 0;
+      viewDiv = currentDiv;
+      setVar('ft_vis', 0);
+      syncHubUi();
+      playTone('440');
+    }
+
+    function onCloseHub() {
+      hubOpen = 0;
+      setVar('hub_vis', 0);
+    }
+
+    function onSelectTab(tArg) {
+      hubTab = Number(tArg) === 1 ? 1 : 0;
+      syncHubUi();
+      playTone('493.88');
+    }
+
+    function onStepDiv(deltaArg) {
+      let d = Number(deltaArg) || 0;
+      viewDiv = clamp(viewDiv + d, 0, 2);
+      currentDiv = viewDiv;
+      syncHubUi();
+      playTone('440');
+    }
+
+    function onPlayLeague() {
+      compMode = 'league';
+      currentDiv = viewDiv;
+      startMatch();
+    }
+
+    function onTogglePickSide() {
+      pickingSide = pickingSide === 0 ? 1 : 0;
+      syncHubUi();
+      playTone('523.25');
+    }
+
+    function onCycleFocusSet() {
+      focusSetIdx = (focusSetIdx + 1) % FOCUS_SETS.length;
+      syncHubUi();
+      playTone('587.33');
+    }
+
+    function onNationPick(slotArg) {
+      let idx = Number(slotArg);
+      if (isNaN(idx) || idx < 0 || idx >= NATIONS.length) return;
+      if (pickingSide === 0) {
+        friendlyHome = idx;
+        if (friendlyAway === idx) friendlyAway = (idx + 1) % NATIONS.length;
+      } else {
+        friendlyAway = idx;
+        if (friendlyHome === idx) friendlyHome = (idx + 1) % NATIONS.length;
+      }
+      syncHubUi();
+      playTone('659.25');
+    }
+
+    function onPlayFriendly() {
+      compMode = 'friendly';
+      startMatch();
+    }
+
+    function onRestartMatch() {
+      startMatch();
+    }
+
+    function onNextFixture() {
+      startMatch();
+    }
+
+    // ── Headless Verification & Telemetry Exports ──
+    function getMatchState() {
+      return {
+        compMode: compMode,
+        currentDiv: currentDiv,
+        homeGoals: homeGoals,
+        awayGoals: awayGoals,
+        attackStep: attackStep,
+        curA: curA,
+        curB: curB,
+        curAns: curAns,
+        shotsCount: shots.length,
+        totalXg: totalXg,
+        leaguePts: leagueTables[currentDiv][0].pts,
+        matchClock: matchClock,
+        ftOpen: ftOpen
+      };
+    }
+
+    function testShotGeometry(opts) {
+      return computePitchGeometry(opts.mx, opts.my, opts.targetY);
+    }
+
+    function testSubmitCorrect() {
+      submitAnswer(curAns, curChoices.indexOf(curAns));
+      return getMatchState();
+    }
+
+    function testSubmitWrong() {
+      submitAnswer(curAns + 7, -1);
+      return getMatchState();
+    }
+
+    function testFinishMatch() {
+      finishMatch();
+      return getMatchState();
+    }
+  "))

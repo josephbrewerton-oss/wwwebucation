@@ -1,9 +1,9 @@
 {
   "version": "1.0.0",
   "issuer": "St Joseph's Catholic Primary School Curriculum Authority",
-  "generatedAt": "2026-12-21T08:22:39.732Z",
-  "totalCartridges": 94,
-  "masterChecksum": "f43d9fced2b942fe3b167bf8598e3716b1cac616e235d0d1f18165a031c04328",
+  "generatedAt": "2026-12-21T08:49:01.496Z",
+  "totalCartridges": 95,
+  "masterChecksum": "738f2018ea467652fb5186b1c5b3b8a9061ba2eaa564c18bbfdf4089c53cad18",
   "cartridges": {
     "acid-alkali-titration": {
       "id": "acid-alkali-titration",
@@ -1395,6 +1395,22 @@
       "tier": "native",
       "authority": "St Joseph's Catholic Primary School Curriculum Authority",
       "seal": "49314d4f3be8ee41a54b1c7afb26bcfb7252928e4bdeb7ab2c53ad8e8ad84f50",
+      "certified": true
+    },
+    "times-tables-football": {
+      "id": "times-tables-football",
+      "title": "Times Table Football Stars — Pitch Geometry & Leagues",
+      "stage": "KS2/KS3 MATHEMATICS",
+      "type": "Sim",
+      "astSha256": "05e7b302cfc7a3973915385961006dc7f938c20c56b421639d1543812cf5fdaa",
+      "svgSha256": "68e8d09aaacbc9eaee16943c84caef93a787af56112a2bae0dbdf02779803681",
+      "astbSha256": "742d471e0f803f9848d80c6fe698bacaf926b8ca5bfe0b21585dc379f128fd4a",
+      "astbBytes": 51567,
+      "astBytes": 56921,
+      "svgBytes": 30127,
+      "tier": "native",
+      "authority": "St Joseph's Catholic Primary School Curriculum Authority",
+      "seal": "3bf85d6fedb9db9e1b043ccf8a767226456ed663a7a71b9a7983b63e8677a37a",
       "certified": true
     },
     "times-tables": {
