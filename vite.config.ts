@@ -472,7 +472,8 @@ export default defineConfig(({ mode }) => ({
         return deps.filter((dep) => {
           return !dep.includes('bsl-engine') &&
                  !dep.includes('cartridge-vault') &&
-                 !dep.includes('hypervisor');
+                 !dep.includes('hypervisor') &&
+                 !dep.includes('ai-core');
         });
       },
     },
@@ -490,6 +491,16 @@ export default defineConfig(({ mode }) => ({
             id.includes('/src/utils/url')
           ) {
             return 'boot-core';
+          }
+          if (
+            id.includes('/src/utils/sexprParser') ||
+            id.includes('/src/engine/aicaller') ||
+            id.includes('/src/engine/EdgeCognitiveEngine') ||
+            id.includes('/src/engine/nanoAvailability') ||
+            id.includes('/src/engine/actionTupleCodec') ||
+            id.includes('/src/services/childSafetyFilter')
+          ) {
+            return 'ai-core';
           }
           if (
             id.includes('bslLexicon') ||
