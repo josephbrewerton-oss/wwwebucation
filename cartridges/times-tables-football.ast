@@ -35,7 +35,20 @@
     (:use-shape "button" :id "ans-1"            :target "#choices-layer" :x 160 :y 412 :w 118 :h 44  :rx 9  :fill "#132542" :stroke "#38bdf8" :stroke-width 1.6 :label "48" :label-fill "#ffffff" :font-size 19 :class "ans-btn" :data-slot "1" :cursor "pointer")
     (:use-shape "button" :id "ans-2"            :target "#choices-layer" :x 288 :y 412 :w 118 :h 44  :rx 9  :fill "#132542" :stroke "#38bdf8" :stroke-width 1.6 :label "36" :label-fill "#ffffff" :font-size 19 :class "ans-btn" :data-slot "2" :cursor "pointer")
     (:use-shape "button" :id "ans-3"            :target "#choices-layer" :x 416 :y 412 :w 122 :h 44  :rx 9  :fill "#132542" :stroke "#38bdf8" :stroke-width 1.6 :label "54" :label-fill "#ffffff" :font-size 19 :class "ans-btn" :data-slot "3" :cursor "pointer")
+    (:use-shape "button" :id "pad-1"            :target "#numpad-layer"  :x 32  :y 412 :w 41  :h 44  :rx 7  :fill "#132542" :stroke "#f59e0b" :stroke-width 1.5 :label "1"  :label-fill "#ffffff" :font-size 17 :class "num-btn" :data-digit "1" :cursor "pointer")
+    (:use-shape "button" :id "pad-2"            :target "#numpad-layer"  :x 77  :y 412 :w 41  :h 44  :rx 7  :fill "#132542" :stroke "#f59e0b" :stroke-width 1.5 :label "2"  :label-fill "#ffffff" :font-size 17 :class "num-btn" :data-digit "2" :cursor "pointer")
+    (:use-shape "button" :id "pad-3"            :target "#numpad-layer"  :x 122 :y 412 :w 41  :h 44  :rx 7  :fill "#132542" :stroke "#f59e0b" :stroke-width 1.5 :label "3"  :label-fill "#ffffff" :font-size 17 :class "num-btn" :data-digit "3" :cursor "pointer")
+    (:use-shape "button" :id "pad-4"            :target "#numpad-layer"  :x 167 :y 412 :w 41  :h 44  :rx 7  :fill "#132542" :stroke "#f59e0b" :stroke-width 1.5 :label "4"  :label-fill "#ffffff" :font-size 17 :class "num-btn" :data-digit "4" :cursor "pointer")
+    (:use-shape "button" :id "pad-5"            :target "#numpad-layer"  :x 212 :y 412 :w 41  :h 44  :rx 7  :fill "#132542" :stroke "#f59e0b" :stroke-width 1.5 :label "5"  :label-fill "#ffffff" :font-size 17 :class "num-btn" :data-digit "5" :cursor "pointer")
+    (:use-shape "button" :id "pad-6"            :target "#numpad-layer"  :x 257 :y 412 :w 41  :h 44  :rx 7  :fill "#132542" :stroke "#f59e0b" :stroke-width 1.5 :label "6"  :label-fill "#ffffff" :font-size 17 :class "num-btn" :data-digit "6" :cursor "pointer")
+    (:use-shape "button" :id "pad-7"            :target "#numpad-layer"  :x 302 :y 412 :w 41  :h 44  :rx 7  :fill "#132542" :stroke "#f59e0b" :stroke-width 1.5 :label "7"  :label-fill "#ffffff" :font-size 17 :class "num-btn" :data-digit "7" :cursor "pointer")
+    (:use-shape "button" :id "pad-8"            :target "#numpad-layer"  :x 347 :y 412 :w 41  :h 44  :rx 7  :fill "#132542" :stroke "#f59e0b" :stroke-width 1.5 :label "8"  :label-fill "#ffffff" :font-size 17 :class "num-btn" :data-digit "8" :cursor "pointer")
+    (:use-shape "button" :id "pad-9"            :target "#numpad-layer"  :x 392 :y 412 :w 41  :h 44  :rx 7  :fill "#132542" :stroke "#f59e0b" :stroke-width 1.5 :label "9"  :label-fill "#ffffff" :font-size 17 :class "num-btn" :data-digit "9" :cursor "pointer")
+    (:use-shape "button" :id "pad-0"            :target "#numpad-layer"  :x 437 :y 412 :w 41  :h 44  :rx 7  :fill "#132542" :stroke "#f59e0b" :stroke-width 1.5 :label "0"  :label-fill "#ffffff" :font-size 17 :class "num-btn" :data-digit "0" :cursor "pointer")
+    (:use-shape "button" :id "btn-pad-enter"    :target "#numpad-layer"  :x 482 :y 412 :w 56  :h 44  :rx 7  :fill "#059669" :stroke "#6ee7b7" :stroke-width 1.6 :label "↵ GO" :label-fill "#ffffff" :font-size 12.5 :cursor "pointer")
     (:use-shape "card"   :id "telemetry-card"   :target "#console-layer" :x 562 :y 322 :w 220 :h 146 :rx 12 :header 28 :fill "#0b172a" :stroke "#1e3a5f" :stroke-width 1.5 :header-fill "#112240")
+    (:use-shape "button" :id "btn-mtc"          :target "#console-layer" :x 656 :y 326 :w 58  :h 20  :rx 5  :fill "#1e293b" :stroke "#64748b" :stroke-width 1.2 :label "🔢 MTC" :label-fill "#e2e8f0" :font-size 8.8 :cursor "pointer")
+    (:use-shape "button" :id "btn-div"          :target "#console-layer" :x 718 :y 326 :w 56  :h 20  :rx 5  :fill "#1e293b" :stroke "#64748b" :stroke-width 1.2 :label "× ONLY" :label-fill "#e2e8f0" :font-size 8.8 :cursor "pointer")
     (:use-shape "button" :id "btn-hc"           :target "#console-layer" :x 574 :y 442 :w 60  :h 20  :rx 5  :fill "#1e293b" :stroke "#64748b" :stroke-width 1.2 :label "◐ HC"  :label-fill "#e2e8f0" :font-size 9 :cursor "pointer")
     (:use-shape "button" :id "btn-rm"           :target "#console-layer" :x 641 :y 442 :w 60  :h 20  :rx 5  :fill "#1e293b" :stroke "#64748b" :stroke-width 1.2 :label "⏸ RM"  :label-fill "#e2e8f0" :font-size 9 :cursor "pointer")
     (:use-shape "button" :id "btn-sfx"          :target "#console-layer" :x 708 :y 442 :w 60  :h 20  :rx 5  :fill "#065f46" :stroke "#34d399" :stroke-width 1.2 :label "🔊 SFX" :label-fill "#ffffff" :font-size 9 :cursor "pointer")
@@ -161,7 +174,17 @@
     (:var :name "telem_speed"  :val "PACE — · ACC 100% · STK 0")
     (:var :name "telem_league" :val "DIV 3 · 0 PTS · #1")
 
-    ;; SEND / Accessibility Toggles
+    ;; SEND, Pure-Numpad MTC & Inverse Division Toggles
+    (:var :name "mtc_mode"     :val 0 :min 0 :max 1)
+    (:var :name "div_mode"     :val 0 :min 0 :max 1)
+    (:var :name "mtc_btn_fill" :val "#1e293b")
+    (:var :name "mtc_btn_brd"  :val "#64748b")
+    (:var :name "mtc_btn_lbl"  :val "🔢 MTC")
+    (:var :name "div_btn_fill" :val "#1e293b")
+    (:var :name "div_btn_brd"  :val "#64748b")
+    (:var :name "div_btn_lbl"  :val "× ONLY")
+    (:var :name "pad_fill"     :val "#132542")
+    (:var :name "pad_brd"      :val "#f59e0b")
     (:var :name "hc_mode"      :val 0 :min 0 :max 1)
     (:var :name "rm_mode"      :val 0 :min 0 :max 1)
     (:var :name "sfx_on"       :val 1 :min 0 :max 1)
@@ -296,11 +319,19 @@
     (:target "#question-txt"   :text "q_txt")
     (:target "#typed-txt"      :text "typed_txt")
     (:target "#typed-box"      :attr "stroke" :expr "typed_brd")
+    (:target "#choices-layer"  :attr "display" :expr "(if (= mtc_mode 1) 'none' 'inline')")
+    (:target "#numpad-layer"   :attr "display" :expr "(if (= mtc_mode 1) 'inline' 'none')")
     (:for i (0 3)
       (:target "#ans-{{i}}-label" :text "a{{i}}_txt")
       (:target "#ans-{{i}}-body"  (:attr "fill" "a{{i}}_fill") (:attr "stroke" "a{{i}}_brd")))
+    (:for d (0 9)
+      (:target "#pad-{{d}}-body" (:attr "fill" "pad_fill") (:attr "stroke" "pad_brd")))
 
-    ;; Telemetry & SEND Card
+    ;; Telemetry, MTC / Division & SEND Card
+    (:target "#btn-mtc-body"     (:attr "fill" "mtc_btn_fill") (:attr "stroke" "mtc_btn_brd"))
+    (:target "#btn-mtc-label"    :text "mtc_btn_lbl")
+    (:target "#btn-div-body"     (:attr "fill" "div_btn_fill") (:attr "stroke" "div_btn_brd"))
+    (:target "#btn-div-label"    :text "div_btn_lbl")
     (:target "#telem-pos-txt"    :text "telem_pos")
     (:target "#telem-xg-txt"     :text "telem_xg")
     (:target "#bar-label-txt"    :text "bar_label")
@@ -349,13 +380,17 @@
     (:target "#ft-stat-2"       :text "ft_s2")
     (:target "#ft-stat-3"       :text "ft_s3"))
 
-  ;; ── Declarative Gestures (Touch/Click + Full Keyboard + SEND Shortcuts) ──
+  ;; ── Declarative Gestures (Touch/Click + Full Keyboard + MTC/Division/SEND Shortcuts) ──
   (:gestures
     (:clickable :target ".ans-btn"           :action "call" :fn "onChoiceClick" :from-attr "data-slot")
+    (:clickable :target ".num-btn"           :action "call" :fn "onDigit"       :from-attr "data-digit")
+    (:clickable :target "#btn-pad-enter"     :action "call" :fn "onEnter")
     (:clickable :target ".nat-btn"           :action "call" :fn "onNationPick"  :from-attr "data-slot")
     (:clickable :target "#btn-bksp"          :action "call" :fn "onBackspace")
     (:clickable :target "#btn-tac-pass"      :action "call" :fn "onTacticPass")
     (:clickable :target "#btn-tac-shoot"     :action "call" :fn "onTacticShoot")
+    (:clickable :target "#btn-mtc"           :action "call" :fn "onToggleMtcMode")
+    (:clickable :target "#btn-div"           :action "call" :fn "onToggleDivision")
     (:clickable :target "#btn-hc"            :action "call" :fn "onToggleHighContrast")
     (:clickable :target "#btn-rm"            :action "call" :fn "onToggleReducedMotion")
     (:clickable :target "#btn-sfx"           :action "call" :fn "onToggleAudio")
@@ -381,7 +416,7 @@
     (:clickable :target "#btn-ft-next"       :action "call" :fn "onNextFixture")
     (:clickable :target "#btn-ft-table"      :action "call" :fn "onOpenHub")
 
-    ;; Instant Numeric Keyboard Input (0-9 + Numpad0-9 + Tactical & SEND Keys)
+    ;; Instant Numeric Keyboard Input (0-9 + Numpad0-9 + Tactical, MTC, Division & SEND Keys)
     (:for d (0 9)
       (:key :code "Digit{{d}}"  :action "call" :fn "onDigit" :arg "{{d}}")
       (:key :code "Numpad{{d}}" :action "call" :fn "onDigit" :arg "{{d}}"))
@@ -390,6 +425,8 @@
     (:key :code "NumpadEnter" :action "call" :fn "onEnter")
     (:key :code "KeyP"        :action "call" :fn "onTacticPass")
     (:key :code "KeyS"        :action "call" :fn "onTacticShoot")
+    (:key :code "KeyN"        :action "call" :fn "onToggleMtcMode")
+    (:key :code "KeyD"        :action "call" :fn "onToggleDivision")
     (:key :code "KeyH"        :action "call" :fn "onToggleHighContrast")
     (:key :code "KeyM"        :action "call" :fn "onToggleReducedMotion")
     (:key :code "KeyA"        :action "call" :fn "onToggleAudio")
@@ -511,7 +548,20 @@
       if (sfxOn === 1) playTone(notes);
     }
 
-    function factHintText(a, b) {
+    function formatFactPrompt(a, b, op) {
+      if (op === 'div') return (a * b) + ' ÷ ' + a + ' = ?';
+      return a + ' × ' + b + ' = ?';
+    }
+
+    function formatFactEq(a, b, op) {
+      if (op === 'div') return (a * b) + ' ÷ ' + a + ' = ' + b;
+      return a + ' × ' + b + ' = ' + (a * b);
+    }
+
+    function factHintText(a, b, op) {
+      if (op === 'div') {
+        return 'Hint: Inverse of × -> ' + a + ' × ? = ' + (a * b) + ' (' + a + ' × ' + b + ' = ' + (a * b) + ')';
+      }
       if (b > 5) {
         let p1 = a * 5;
         let rem = b - 5;
@@ -588,10 +638,14 @@
     let shotMapOpen = 0;
     let ftOpen = 0;
 
-    // Accessibility / SEND Toggles (persisted across matches)
+    // Accessibility / SEND, Pure-Numpad MTC & Inverse Division Toggles (persisted across matches)
+    let mtcMode = 0;           // 1 = Pure-Numpad MTC Strict Recall (hides 4 choices, 6.0s pace clock, Enter to submit)
+    let divMode = 0;           // 1 = Mixed Multiplication & Inverse Division (× / ÷)
     let hcMode = 0;
     let rmMode = 0;
     let sfxOn = 1;
+    let mtcTimer = PEN_CLOCK_STD;
+    let mtcMaxTimer = PEN_CLOCK_STD;
 
     // Match, Tactical & Set-Piece State
     let matchClock = MATCH_LEN;
@@ -634,6 +688,7 @@
 
     let curA = 6;
     let curB = 7;
+    let curOp = 'mul';         // 'mul' (a × b = ?) | 'div' ((a * b) ÷ a = ?)
     let curAns = 42;
     let curChoices = [42, 48, 36, 54];
     let typedBuf = '';
@@ -763,7 +818,7 @@
       }
     }
 
-    function pickQuestion() {
+    function pickQuestion(forceOp) {
       let pool = getActiveTables();
       let a = pool[randInt(0, pool.length - 1)];
       let b = randInt(2, 12);
@@ -818,21 +873,33 @@
       if (randInt(0, 1) === 1) { let tmp = a; a = b; b = tmp; }
       curA = a;
       curB = b;
-      curAns = a * b;
+      if (forceOp === 'div' || forceOp === 'mul') {
+        curOp = forceOp;
+      } else if (divMode === 1) {
+        curOp = randInt(0, 1) === 1 ? 'div' : 'mul';
+      } else {
+        curOp = 'mul';
+      }
+      curAns = curOp === 'div' ? b : (a * b);
       typedBuf = '';
       trainHintVisible = false;
       qStartElapsed = sessionElapsed;
+      mtcMaxTimer = rmMode === 1 ? PEN_CLOCK_RM : PEN_CLOCK_STD;
+      mtcTimer = mtcMaxTimer;
 
-      // Build 3 realistic times-table distractors + 1 correct answer
-      let cands = [
-        curAns + a, curAns - a, curAns + b, curAns - b,
-        curAns + 2, curAns - 2, curAns + 10, curAns - 10,
-        (a + 1) * b, Math.max(4, (a - 1) * b)
-      ];
+      // Build 3 realistic distractors + 1 correct answer (adapted for multiplication vs inverse division)
+      let cands = curOp === 'div'
+        ? [curAns + 1, curAns - 1, curAns + 2, curAns - 2, a, curAns + 3, curAns - 3, 12, 2]
+        : [
+            curAns + a, curAns - a, curAns + b, curAns - b,
+            curAns + 2, curAns - 2, curAns + 10, curAns - 10,
+            (a + 1) * b, Math.max(4, (a - 1) * b)
+          ];
+      let maxCand = curOp === 'div' ? 14 : 144;
       let opts = [curAns];
       for (let tries = 0; tries < 24 && opts.length < 4; tries++) {
         let pick = cands[randInt(0, cands.length - 1)];
-        if (pick > 0 && pick <= 144 && opts.indexOf(pick) < 0) opts.push(pick);
+        if (pick > 0 && pick <= maxCand && opts.indexOf(pick) < 0) opts.push(pick);
       }
       let fallback = curAns + 1;
       while (opts.length < 4) {
@@ -961,7 +1028,7 @@
         sActive = trainHintVisible;
       }
 
-      // Right card bar: Shot Clock in Penalties, Possession/Momentum in Match/Training
+      // Right card bar: Shot Clock in Penalties, MTC 6s Clock in MTC Match/Friendly, Possession/Momentum otherwise
       let barLbl = 'POSSESSION & MOMENTUM';
       let chainW = Math.round(clamp((possession / 100) * 194, 18, 194));
       let chainCol = injuryActive ? '#facc15' : (attackStep === -1 ? '#ef4444' : (possession >= 60 ? '#22c55e' : '#10b981'));
@@ -969,6 +1036,10 @@
         barLbl = 'SHOT CLOCK · ' + fmt1(penTimer) + 's';
         chainW = Math.round(clamp((penTimer / penMaxTimer) * 194, 0, 194));
         chainCol = penTimer < 2.0 ? '#ef4444' : (penTimer < 3.5 ? '#f59e0b' : '#22c55e');
+      } else if (mtcMode === 1 && compMode !== 'training') {
+        barLbl = 'MTC CLOCK · ' + fmt1(mtcTimer) + 's';
+        chainW = Math.round(clamp((mtcTimer / mtcMaxTimer) * 194, 0, 194));
+        chainCol = mtcTimer < 2.0 ? '#ef4444' : (mtcTimer < 3.5 ? '#f59e0b' : '#facc15');
       }
 
       let acc = qAsked > 0 ? Math.round((qRight / qAsked) * 100) : 100;
@@ -995,13 +1066,19 @@
       let ansBaseFill = isHc ? '#000000' : '#132542';
       let ansBaseBrd = isHc ? '#facc15' : (attackStep === 2 || tacticChoice === 'shoot' ? '#facc15' : (attackStep === -1 ? '#f87171' : '#38bdf8'));
 
-      let hintTxt = 'Type 0–9 · P Pass · S Shoot · H Contrast';
+      let hintTxt = 'Type 0–9 · P Pass · S Shoot · N MTC · D ÷';
       if (compMode === 'training' && trainHintVisible) {
-        hintTxt = factHintText(curA, curB);
+        hintTxt = factHintText(curA, curB, curOp);
+      } else if (mtcMode === 1) {
+        hintTxt = compMode === 'training'
+          ? 'MTC PURE NUMPAD (Untimed) · Type or tap 0–9 then ↵ GO'
+          : 'MTC STRICT (' + fmt1(mtcMaxTimer) + 's) · Pure Recall — Type/tap 0–9 then ↵ GO';
       } else if (compMode === 'penalties') {
         hintTxt = 'Fast recall (<2.6s) blasts top corner! P Left · S Right';
       } else if (freeKickReady) {
         hintTxt = '3+ Streak! Free-Kick unlocked — tap Shoot / FK or press S!';
+      } else if (divMode === 1 && curOp === 'div') {
+        hintTxt = 'Inverse Division (× / ÷) · Think ' + curA + ' × ? = ' + (curA * curB);
       }
 
       let batch = {
@@ -1012,6 +1089,16 @@
         card_brd: isHc ? '#ffffff' : '#1e3a5f',
         hdr_fill: isHc ? '#111827' : '#112240',
         tv_bg_fill: isHc ? '#000000' : '#060f1e',
+        mtc_mode: mtcMode,
+        div_mode: divMode,
+        mtc_btn_fill: mtcMode === 1 ? '#d97706' : (isHc ? '#000000' : '#1e293b'),
+        mtc_btn_brd: mtcMode === 1 ? '#fde047' : (isHc ? '#ffffff' : '#64748b'),
+        mtc_btn_lbl: mtcMode === 1 ? '✓ MTC' : '🔢 MTC',
+        div_btn_fill: divMode === 1 ? '#7c3aed' : (isHc ? '#000000' : '#1e293b'),
+        div_btn_brd: divMode === 1 ? '#ddd6fe' : (isHc ? '#ffffff' : '#64748b'),
+        div_btn_lbl: divMode === 1 ? '× / ÷' : '× ONLY',
+        pad_fill: isHc ? '#000000' : '#132542',
+        pad_brd: isHc ? '#ffffff' : '#f59e0b',
         hc_mode: hcMode,
         rm_mode: rmMode,
         sfx_on: sfxOn,
@@ -1047,9 +1134,9 @@
         tac_shoot_fill: sActive ? (freeKickReady ? '#b45309' : '#d97706') : (isHc ? '#000000' : '#1e293b'),
         tac_shoot_brd: sActive ? '#fde047' : (isHc ? '#ffffff' : '#64748b'),
         typed_hint: hintTxt,
-        q_txt: curA + ' × ' + curB + ' = ?',
+        q_txt: formatFactPrompt(curA, curB, curOp),
         typed_txt: typedBuf.length > 0 ? typedBuf : '—',
-        typed_brd: (flashTimer > 0 && rmMode === 0) ? flashCol : ansBaseBrd,
+        typed_brd: (flashTimer > 0 && rmMode === 0) ? flashCol : (mtcMode === 1 ? '#facc15' : ansBaseBrd),
 
         telem_pos: compMode === 'penalties'
           ? ('SPOT 11.0m · ANGLE ' + Math.round(g.openDeg) + '°')
@@ -1415,7 +1502,7 @@
           gkTargetY = toSvgY(penAimSide * 2.4);
           launchBallAnim(GOAL_X - 8, toSvgY(penAimSide * 2.4), 0.28, 6);
           sfx(SFX_MISS);
-          resolvePenaltyRound(false, recallSec, 'MISSED (' + curA + '×' + curB + '=' + curAns + ') · Keeper claimed it');
+          resolvePenaltyRound(false, recallSec, 'MISSED (' + formatFactEq(curA, curB, curOp) + ') · Keeper claimed it');
         }
         return;
       }
@@ -1521,7 +1608,7 @@
           setVarsBatch({
             tv_tag: 'COACH TIP',
             tv_tag_col: '#0284c7',
-            tv_headline: curA + ' × ' + curB + ' = ' + curAns + ' · ' + factHintText(curA, curB),
+            tv_headline: formatFactEq(curA, curB, curOp) + ' · ' + factHintText(curA, curB, curOp),
             tv_sub: 'Added to your priority queue — no goal conceded, keep your rhythm going!'
           });
           sfx(SFX_COACH);
@@ -1538,7 +1625,7 @@
           setVarsBatch({
             tv_tag: 'CONCEDED',
             tv_tag_col: '#b91c1c',
-            tv_headline: 'AWAY GOAL · ' + curA + ' × ' + curB + ' = ' + curAns + ' (' + fmt1(gConc.distM) + 'm · ' + fmt2(gConc.xg) + ' xG).',
+            tv_headline: 'AWAY GOAL · ' + formatFactEq(curA, curB, curOp) + ' (' + fmt1(gConc.distM) + 'm · ' + fmt2(gConc.xg) + ' xG).',
             tv_sub: 'Straight back on the ball — no pause, chain fast passes to answer right back!'
           });
           attackStep = 0;
@@ -1565,7 +1652,7 @@
           setVarsBatch({
             tv_tag: 'DEFEND!',
             tv_tag_col: '#dc2626',
-            tv_headline: 'TURNOVER (' + curA + ' × ' + curB + ' = ' + curAns + ') · Possession ' + Math.round(possession) + '% — win it back!',
+            tv_headline: 'TURNOVER (' + formatFactEq(curA, curB, curOp) + ') · Possession ' + Math.round(possession) + '% — win it back!',
             tv_sub: 'Stay calm & nail the next fact to make the save and launch a counter-attack.'
           });
           sfx(SFX_MISS);
@@ -1755,7 +1842,7 @@
             if (moved) setVarsBatch(moveBatch);
             recordWeakFact(curA, curB, 1);
             sfx(SFX_MISS);
-            resolvePenaltyRound(false, penMaxTimer, 'SHOT CLOCK EXPIRED (' + curA + '×' + curB + '=' + curAns + ')');
+            resolvePenaltyRound(false, penMaxTimer, 'SHOT CLOCK EXPIRED (' + formatFactEq(curA, curB, curOp) + ')');
             return;
           }
         } else if (compMode === 'league' || compMode === 'friendly') {
@@ -1765,6 +1852,21 @@
           if (curLbl !== prevLbl) {
             moveBatch.clock_txt = curLbl;
             moved = true;
+          }
+          if (mtcMode === 1) {
+            let prevMtcTenth = Math.ceil(mtcTimer * 5);
+            mtcTimer = Math.max(0, mtcTimer - step);
+            if (Math.ceil(mtcTimer * 5) !== prevMtcTenth) {
+              moveBatch.bar_label = 'MTC CLOCK · ' + fmt1(mtcTimer) + 's';
+              moveBatch.chain_w = Math.round(clamp((mtcTimer / mtcMaxTimer) * 194, 0, 194));
+              moveBatch.chain_col = mtcTimer < 2.0 ? '#ef4444' : (mtcTimer < 3.5 ? '#f59e0b' : '#facc15');
+              moved = true;
+            }
+            if (mtcTimer <= 0) {
+              if (moved) setVarsBatch(moveBatch);
+              submitAnswer(-999, -1);
+              return;
+            }
           }
           if (matchClock <= 0) {
             if (moved) setVarsBatch(moveBatch);
@@ -1782,6 +1884,7 @@
     }
 
     function onChoiceClick(slotArg) {
+      if (mtcMode === 1) return;
       let idx = Number(slotArg);
       if (isNaN(idx) || idx < 0 || idx > 3) return;
       submitAnswer(curChoices[idx], idx);
@@ -1793,6 +1896,9 @@
       if (d.length !== 1 || typedBuf.length >= 3) return;
       typedBuf = typedBuf + d;
       setVar('typed_txt', typedBuf);
+
+      // In Pure-Numpad MTC mode, wait for explicit Enter (↵ GO) so answer digit length is never leaked
+      if (mtcMode === 1) return;
 
       let ansStr = String(curAns);
       if (typedBuf === ansStr) {
@@ -1860,6 +1966,42 @@
       }
     }
 
+    function onToggleMtcMode() {
+      mtcMode = mtcMode === 1 ? 0 : 1;
+      typedBuf = '';
+      mtcMaxTimer = rmMode === 1 ? PEN_CLOCK_RM : PEN_CLOCK_STD;
+      mtcTimer = mtcMaxTimer;
+      setVarsBatch({
+        tv_tag: mtcMode === 1 ? 'MTC STRICT' : 'CHOICES ON',
+        tv_tag_col: mtcMode === 1 ? '#d97706' : '#0284c7',
+        tv_headline: mtcMode === 1
+          ? ('Pure-Numpad MTC Mode ON · Choices hidden · ' + (compMode === 'training' ? 'Untimed recall' : (fmt1(mtcMaxTimer) + 's MTC pace clock')))
+          : 'Multiple-choice tactical cards restored alongside keyboard typing.',
+        tv_sub: mtcMode === 1
+          ? 'Type or tap 0–9 then press ↵ GO (Enter) — mirrors the UK Year 4 MTC pure recall check.'
+          : 'Tap any of the 4 cards or type digits directly to keep your attack flowing.'
+      });
+      syncView();
+      sfx(mtcMode === 1 ? '659.25' : '493.88');
+    }
+
+    function onToggleDivision() {
+      divMode = divMode === 1 ? 0 : 1;
+      pickQuestion(divMode === 1 ? 'div' : 'mul');
+      setVarsBatch({
+        tv_tag: divMode === 1 ? '× / ÷ ON' : '× ONLY',
+        tv_tag_col: divMode === 1 ? '#7c3aed' : '#0284c7',
+        tv_headline: divMode === 1
+          ? 'Inverse Division Enabled · Mixing multiplication (×) & exact inverse division (÷)!'
+          : 'Multiplication-only mode restored (2×–12× times tables).',
+        tv_sub: divMode === 1
+          ? 'Master inverse fact families (e.g. 42 ÷ 6 = 7) — weak families auto-queue in Training Ground.'
+          : 'Toggle × / ÷ (or press D) anytime to mix inverse division facts back in.'
+      });
+      syncView();
+      sfx(divMode === 1 ? '587.33' : '440');
+    }
+
     function onToggleHighContrast() {
       hcMode = hcMode === 1 ? 0 : 1;
       syncView();
@@ -1868,6 +2010,8 @@
 
     function onToggleReducedMotion() {
       rmMode = rmMode === 1 ? 0 : 1;
+      mtcMaxTimer = rmMode === 1 ? PEN_CLOCK_RM : PEN_CLOCK_STD;
+      mtcTimer = Math.min(mtcMaxTimer, mtcTimer + (rmMode === 1 ? 3.0 : 0));
       if (compMode === 'penalties') {
         penMaxTimer = rmMode === 1 ? PEN_CLOCK_RM : PEN_CLOCK_STD;
         penTimer = Math.min(penMaxTimer, penTimer + (rmMode === 1 ? 3.0 : 0));
@@ -1988,6 +2132,10 @@
         xgMomentum: xgMomentum,
         injuryActive: injuryActive,
         penRound: penRound,
+        mtcMode: mtcMode,
+        divMode: divMode,
+        curOp: curOp,
+        mtcTimer: mtcTimer,
         hcMode: hcMode,
         rmMode: rmMode,
         sfxOn: sfxOn,

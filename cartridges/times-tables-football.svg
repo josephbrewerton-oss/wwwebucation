@@ -209,7 +209,7 @@
     <text id="typed-txt" x="413" y="389" text-anchor="middle" fill="#fef08a" font-size="22" font-weight="900" font-family="ui-monospace, monospace">—</text>
     <g id="btn-bksp" data-primitive="button" data-x="492" data-y="362" data-w="46" data-h="40" data-rx="8" data-fill="#1e293b" data-stroke="#475569" data-stroke-width="1.3" data-label="⌫" data-label-fill="#e2e8f0" data-font-size="16" role="button" tabindex="0" aria-label="Backspace typed answer" style="cursor:pointer"/>
 
-    <!-- 4 Fast-Tap Tactical Strike Choices -->
+    <!-- 4 Fast-Tap Tactical Strike Choices (hidden in Pure-Numpad MTC mode) -->
     <g id="choices-layer">
       <g id="ans-0" class="ans-btn" data-slot="0" data-primitive="button" data-x="32"  data-y="412" data-w="118" data-h="44" data-rx="9" data-fill="#132542" data-stroke="#38bdf8" data-stroke-width="1.6" data-label="42" data-label-fill="#ffffff" data-font-size="19" role="button" tabindex="0" aria-label="Answer choice 1" style="cursor:pointer"/>
       <g id="ans-1" class="ans-btn" data-slot="1" data-primitive="button" data-x="160" data-y="412" data-w="118" data-h="44" data-rx="9" data-fill="#132542" data-stroke="#38bdf8" data-stroke-width="1.6" data-label="48" data-label-fill="#ffffff" data-font-size="19" role="button" tabindex="0" aria-label="Answer choice 2" style="cursor:pointer"/>
@@ -217,9 +217,26 @@
       <g id="ans-3" class="ans-btn" data-slot="3" data-primitive="button" data-x="416" data-y="412" data-w="122" data-h="44" data-rx="9" data-fill="#132542" data-stroke="#38bdf8" data-stroke-width="1.6" data-label="54" data-label-fill="#ffffff" data-font-size="19" role="button" tabindex="0" aria-label="Answer choice 4" style="cursor:pointer"/>
     </g>
 
-    <!-- Right Live Match Tactics, Momentum & SEND Card -->
+    <!-- Pure-Numpad MTC Strict Recall Keypad (0–9 + Enter; shown when MTC Mode is ON) -->
+    <g id="numpad-layer" display="none">
+      <g id="pad-1" class="num-btn" data-digit="1" data-primitive="button" data-x="32"  data-y="412" data-w="41" data-h="44" data-rx="7" data-fill="#132542" data-stroke="#f59e0b" data-stroke-width="1.5" data-label="1" data-label-fill="#ffffff" data-font-size="17" role="button" tabindex="0" aria-label="Digit 1" style="cursor:pointer"/>
+      <g id="pad-2" class="num-btn" data-digit="2" data-primitive="button" data-x="77"  data-y="412" data-w="41" data-h="44" data-rx="7" data-fill="#132542" data-stroke="#f59e0b" data-stroke-width="1.5" data-label="2" data-label-fill="#ffffff" data-font-size="17" role="button" tabindex="0" aria-label="Digit 2" style="cursor:pointer"/>
+      <g id="pad-3" class="num-btn" data-digit="3" data-primitive="button" data-x="122" data-y="412" data-w="41" data-h="44" data-rx="7" data-fill="#132542" data-stroke="#f59e0b" data-stroke-width="1.5" data-label="3" data-label-fill="#ffffff" data-font-size="17" role="button" tabindex="0" aria-label="Digit 3" style="cursor:pointer"/>
+      <g id="pad-4" class="num-btn" data-digit="4" data-primitive="button" data-x="167" data-y="412" data-w="41" data-h="44" data-rx="7" data-fill="#132542" data-stroke="#f59e0b" data-stroke-width="1.5" data-label="4" data-label-fill="#ffffff" data-font-size="17" role="button" tabindex="0" aria-label="Digit 4" style="cursor:pointer"/>
+      <g id="pad-5" class="num-btn" data-digit="5" data-primitive="button" data-x="212" data-y="412" data-w="41" data-h="44" data-rx="7" data-fill="#132542" data-stroke="#f59e0b" data-stroke-width="1.5" data-label="5" data-label-fill="#ffffff" data-font-size="17" role="button" tabindex="0" aria-label="Digit 5" style="cursor:pointer"/>
+      <g id="pad-6" class="num-btn" data-digit="6" data-primitive="button" data-x="257" data-y="412" data-w="41" data-h="44" data-rx="7" data-fill="#132542" data-stroke="#f59e0b" data-stroke-width="1.5" data-label="6" data-label-fill="#ffffff" data-font-size="17" role="button" tabindex="0" aria-label="Digit 6" style="cursor:pointer"/>
+      <g id="pad-7" class="num-btn" data-digit="7" data-primitive="button" data-x="302" data-y="412" data-w="41" data-h="44" data-rx="7" data-fill="#132542" data-stroke="#f59e0b" data-stroke-width="1.5" data-label="7" data-label-fill="#ffffff" data-font-size="17" role="button" tabindex="0" aria-label="Digit 7" style="cursor:pointer"/>
+      <g id="pad-8" class="num-btn" data-digit="8" data-primitive="button" data-x="347" data-y="412" data-w="41" data-h="44" data-rx="7" data-fill="#132542" data-stroke="#f59e0b" data-stroke-width="1.5" data-label="8" data-label-fill="#ffffff" data-font-size="17" role="button" tabindex="0" aria-label="Digit 8" style="cursor:pointer"/>
+      <g id="pad-9" class="num-btn" data-digit="9" data-primitive="button" data-x="392" data-y="412" data-w="41" data-h="44" data-rx="7" data-fill="#132542" data-stroke="#f59e0b" data-stroke-width="1.5" data-label="9" data-label-fill="#ffffff" data-font-size="17" role="button" tabindex="0" aria-label="Digit 9" style="cursor:pointer"/>
+      <g id="pad-0" class="num-btn" data-digit="0" data-primitive="button" data-x="437" data-y="412" data-w="41" data-h="44" data-rx="7" data-fill="#132542" data-stroke="#f59e0b" data-stroke-width="1.5" data-label="0" data-label-fill="#ffffff" data-font-size="17" role="button" tabindex="0" aria-label="Digit 0" style="cursor:pointer"/>
+      <g id="btn-pad-enter" data-primitive="button" data-x="482" data-y="412" data-w="56" data-h="44" data-rx="7" data-fill="#059669" data-stroke="#6ee7b7" data-stroke-width="1.6" data-label="↵ GO" data-label-fill="#ffffff" data-font-size="12.5" role="button" tabindex="0" aria-label="Submit typed MTC answer" style="cursor:pointer"/>
+    </g>
+
+    <!-- Right Live Match Tactics, MTC / Inverse Division & SEND Card -->
     <g id="telemetry-card" data-primitive="card" data-x="562" data-y="322" data-w="220" data-h="146" data-rx="12" data-header="28" data-fill="#0b172a" data-stroke="#1e3a5f" data-stroke-width="1.5" data-header-fill="#112240"/>
-    <text x="574" y="340" fill="#fde047" font-size="10.2" font-weight="900" font-family="system-ui, sans-serif" letter-spacing="0.4">LIVE TACTICS &amp; SEND</text>
+    <text x="574" y="340" fill="#fde047" font-size="10.2" font-weight="900" font-family="system-ui, sans-serif" letter-spacing="0.4">TACTICS</text>
+    <g id="btn-mtc" data-primitive="button" data-x="656" data-y="326" data-w="58" data-h="20" data-rx="5" data-fill="#1e293b" data-stroke="#64748b" data-stroke-width="1.2" data-label="🔢 MTC" data-label-fill="#e2e8f0" data-font-size="8.8" role="button" tabindex="0" aria-label="Toggle Pure-Numpad MTC Strict Mode" style="cursor:pointer"/>
+    <g id="btn-div" data-primitive="button" data-x="718" data-y="326" data-w="56" data-h="20" data-rx="5" data-fill="#1e293b" data-stroke="#64748b" data-stroke-width="1.2" data-label="× ONLY" data-label-fill="#e2e8f0" data-font-size="8.8" role="button" tabindex="0" aria-label="Toggle Inverse Division Facts" style="cursor:pointer"/>
 
     <text id="telem-pos-txt" x="574" y="363" fill="#e0f2fe" font-size="10.2" font-weight="800" font-family="ui-monospace, monospace">POSS 50% · PRESS MID</text>
     <text id="telem-xg-txt" x="574" y="378" fill="#6ee7b7" font-size="10.2" font-weight="800" font-family="ui-monospace, monospace">xG 14% ×1.00 · 16°</text>
