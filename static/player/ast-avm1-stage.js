@@ -1432,7 +1432,7 @@
         fallbackTimerId = this._scheduleSoundComplete(ms, fireCompleteOnce);
       };
 
-      if (!def || !def.b64) {
+      if (!def || (!def.b64 && !def.lifted)) {
         armFallback(estDurationMs);
         return false;
       }
@@ -1444,7 +1444,7 @@
           if (rec.soundId === soundId) return false;
         }
       }
-      this._soundLog.push({ op: 'start', id: soundId, fmt: def.fmt, rate: def.rate, loops, volume, pan });
+      this._soundLog.push({ op: 'start', id: soundId, fmt: def.fmt, rate: def.rate, loops, volume, pan, lifted: Boolean(def.lifted) });
       if (this._soundLog.length > 100) this._soundLog.shift();
 
       if (this.engine && (this.engine.muted || this.engine.isMuted)) {
@@ -1458,6 +1458,16 @@
       }
       if (ctx.state === 'suspended' && typeof ctx.resume === 'function') {
         try { ctx.resume().catch(() => {}); } catch (_) {}
+      }
+
+      // Play browser-native lifted procedural patch/melody when raw audio bytes were stripped
+      if (def.lifted && !def.b64) {
+        const synth = global.ASTAudioSynth || (typeof window !== 'undefined' ? window.ASTAudioSynth : null);
+        const durMs = synth && typeof synth.playSpec === 'function'
+          ? synth.playSpec(ctx, def.lifted, { volume: (volume / 100) * 0.9, pan: pan / 100 })
+          : estDurationMs;
+        armFallback(Math.max(60, durMs || estDurationMs), true);
+        return true;
       }
 
       const startBuffer = (audioBuf) => {

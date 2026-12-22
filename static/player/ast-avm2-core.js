@@ -1412,6 +1412,17 @@
         try { ctx.resume(); } catch (_) {}
       }
 
+      if (def.lifted && !def.b64) {
+        const synth = global.ASTAudioSynth || (typeof window !== 'undefined' ? window.ASTAudioSynth : null);
+        const gains = _effectiveStereoGains(handle._transform, this._masterTransform, this.muted);
+        const durMs = synth && typeof synth.playSpec === 'function'
+          ? synth.playSpec(ctx, def.lifted, { volume: gains.volume, pan: gains.pan })
+          : Math.max(120, durationMs);
+        durationMs = durMs || durationMs;
+        if (!isInfiniteLoop) armFallbackTimer(Math.max(60, durationMs));
+        return handle;
+      }
+
       const startBuffer = (audioBuf) => {
         if (!audioBuf || handle._stopped) return;
         durationMs = audioBuf.duration * 1000;

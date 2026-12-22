@@ -21,6 +21,7 @@
     physics: { file: 'ast-physics.js', check: () => Boolean(global.VectorMicroPhysics && global.VectorVerletPhysics && global.VectorEmitterCollection) },
     chips: { file: 'ast-chips.js', check: () => Boolean(global.ASTChipBus) },
     arcade: { file: 'ast-arcade-runtime.js', check: () => Boolean(global.ASTArcadeRuntime) },
+    audioSynth: { file: 'ast-audio-synth.js', check: () => Boolean(global.ASTAudioSynth) },
     scriptVm: { file: 'ast-script-vm.js', check: () => Boolean(global.ASTScriptVM) },
     threeD: { file: 'ast-3d.js', check: () => Boolean(global.AST3DEngine) },
     fileIngest: { file: 'ast-file-ingest.js', check: () => Boolean(global.ASTFileIngest) },
@@ -182,8 +183,13 @@
     return _Arcade || null;
   }
 
+  async function ensureAudioSynth() {
+    await loadKeys(['audioSynth']);
+    return global.ASTAudioSynth || (typeof window !== 'undefined' ? window.ASTAudioSynth : null) || null;
+  }
+
   async function ensureScriptVm(engine) {
-    await loadKeys(['scriptVm']);
+    await loadKeys(['audioSynth', 'scriptVm']);
     const _ScriptVm = global.ASTScriptVM || (typeof window !== 'undefined' ? window.ASTScriptVM : null);
     if (_ScriptVm && typeof _ScriptVm.registerWithGestures === 'function') {
       _ScriptVm.registerWithGestures();
@@ -292,6 +298,7 @@
 
   async function ensureAvm1Vm() {
     await loadKeys([
+      'audioSynth',
       'swfShared',
       'swfShapeDecoder',
       'avm1Core',
@@ -308,6 +315,7 @@
   async function ensureAvm2Vm() {
     await loadKeys([
       'eventBus',
+      'audioSynth',
       'swfShared',
       'swfShapeDecoder',
       'avm2Core',
@@ -333,6 +341,7 @@
     ensurePhysics,
     ensureChips,
     ensureArcade,
+    ensureAudioSynth,
     ensureScriptVm,
     ensure3D,
     ensureFileIngest,

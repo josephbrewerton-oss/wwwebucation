@@ -33,7 +33,7 @@ function wrapSafeguardedSaver(saveCartridge: SaveCartridgeCallback): SaveCartrid
   };
 }
 
-export const UNIFIED_CARTRIDGE_ACCEPT = '.astbs,.astb,.ast,.ast.svg,.svg,.swf,.json,.mp4,.webm';
+export const UNIFIED_CARTRIDGE_ACCEPT = '.astbs,.astb,.ast,.ast.svg,.svg,.swf,.json,.mp4,.webm,.mp3,.wav,.ogg,.m4a';
 
 /** Maximum single-file import size (25 MB) to protect low-RAM classroom Chromebooks/tablets */
 export const MAX_IMPORT_FILE_BYTES = 25 * 1024 * 1024;
@@ -50,7 +50,8 @@ export type DetectedCartridgeFormat =
   | 'swf'
   | 'json'
   | 'film-video'
-  | 'swf-film-duo';
+  | 'swf-film-duo'
+  | 'audio-lifted';
 
 export interface UnifiedCartridgeImportResult {
   cartridge: CartridgeDefinition;
@@ -248,6 +249,17 @@ function isVideoMediaFile(file: File): boolean {
   return n.endsWith('.mp4') || n.endsWith('.webm') || (typeof file.type === 'string' && file.type.startsWith('video/'));
 }
 
+function isAudioMediaFile(file: File): boolean {
+  const n = file.name.toLowerCase();
+  return (
+    n.endsWith('.mp3') ||
+    n.endsWith('.wav') ||
+    n.endsWith('.ogg') ||
+    n.endsWith('.m4a') ||
+    (typeof file.type === 'string' && file.type.startsWith('audio/'))
+  );
+}
+
 export async function importSingleCartridgeFileDetailed(
   file: File,
   rawSaveCartridge: SaveCartridgeCallback
@@ -308,6 +320,62 @@ export async function importSingleCartridgeFileDetailed(
       detectedFormat: 'film-video',
       formatLabel: 'Interactive Film (.mp4 / .webm)',
       summary: `🎬 Loaded "${cart.title}" (${probed.durationSec.toFixed(1)}s) as an interactive :type "Film" cartridge — open Film Studio to stamp callouts, captions & quiz checkpoints.`,
+    };
+  }
+
+  // 0b. Direct MP3 / WAV / OGG Drop -> Browser-Native Web Audio Intent Lifter (0 KB MP3 stored!)
+  if (isAudioMediaFile(file)) {
+    assertSafeFileSize(file);
+    const [buf, lifterMod] = await Promise.all([
+      file.arrayBuffer(),
+      import('../utils/audioIntentLifter'),
+    ]);
+    const stem = file.name.replace(/\.(mp3|wav|ogg|m4a)$/i, '');
+    const cleanId = sanitizeId(`audio-${stem}`, 'audio');
+    const cleanTitle = humanizeFileStem(stem);
+    const lift = await lifterMod.liftAudioFileToPrimitive(buf, { originalBytes: file.size });
+    const built = lifterMod.buildLiftedAudioCartridge({
+      id: cleanId,
+      title: cleanTitle,
+      originalFileName: file.name,
+      originalBytes: file.size,
+      lift,
+    });
+    const origKb = (file.size / 1024).toFixed(1);
+    const cart: CartridgeDefinition = {
+      id: cleanId,
+      title: cleanTitle,
+      stage: 'NATIVE WEB AUDIO',
+      category: 'Audio Lab',
+      type: 'App',
+      desc:
+        lift.liftedBytes > 0
+          ? `Stripped ${origKb} KB (${file.name}) into ${lift.liftedBytes} B browser-native Web Audio ${lift.kind === 'melody' ? 'melody' : 'synth patch'} (${lift.savingsPct.toFixed(1)}% smaller, 0 KB MP3 stored).`
+          : `Analyzed ${origKb} KB (${file.name}) — complex/long audio (${lift.reason}).`,
+      icon: '🎛️',
+      source: 'imported',
+      svgMarkup: built.svgMarkup,
+      astSource: built.astSource,
+      author: 'Audio Intent Lifter',
+      version: 'WebAudio 1.0',
+      invariants: ['Zero-MP3 Procedural Synth', 'Pure W3C SVG Stage', '100% Offline'],
+      createdAt: Date.now(),
+      updatedAt: Date.now(),
+    };
+    saveCartridge(cart);
+    return {
+      cartridge: cart,
+      detectedFormat: 'audio-lifted',
+      formatLabel:
+        lift.kind === 'melody'
+          ? 'Lifted Web Audio Melody (.ast)'
+          : lift.kind === 'sfx'
+            ? 'Lifted Web Audio SFX Patch (.ast)'
+            : 'Audio Analysis Capsule (.ast)',
+      summary:
+        lift.liftedBytes > 0
+          ? `🎛️ Stripped "${file.name}" (${origKb} KB) → ${lift.liftedBytes} B native Web Audio ${lift.kind} (${lift.savingsPct.toFixed(1)}% smaller, 0 KB MP3 saved).`
+          : `🎛️ Analyzed "${file.name}" (${origKb} KB) — ${lift.reason}`,
     };
   }
 
@@ -380,9 +448,14 @@ export async function importSingleCartridgeFileDetailed(
     };
     saveCartridge(cart);
 
+    const audioLiftNote =
+      meta?.audioLift && meta.audioLift.liftedCount > 0
+        ? ` · Stripped ${meta.audioLift.liftedCount}/${meta.audioLift.totalSounds} Flash audio clips into native Web Audio synths (-${(meta.audioLift.savedBytes / 1024).toFixed(1)} KB).`
+        : '';
+
     const summary = isAs3
-      ? `⚡ Imported "${cart.title}" (ActionScript 3.0 / AVM2) — running offline in pure SVG (Stage3D/WebGL, Pixel Bender shaders, streaming video, and external network APIs are not supported).`
-      : `⚡ Auto-detected Adobe Flash (.swf) → transpiled "${cart.title}" (${meta?.shapeCount ?? 0} shapes, ${meta?.frameCount ?? 1} frames) into pure SVG + AST.`;
+      ? `⚡ Imported "${cart.title}" (ActionScript 3.0 / AVM2) — running offline in pure SVG (Stage3D/WebGL, Pixel Bender shaders, streaming video, and external network APIs are not supported).${audioLiftNote}`
+      : `⚡ Auto-detected Adobe Flash (.swf) → transpiled "${cart.title}" (${meta?.shapeCount ?? 0} shapes, ${meta?.frameCount ?? 1} frames) into pure SVG + AST.${audioLiftNote}`;
 
     return {
       cartridge: cart,

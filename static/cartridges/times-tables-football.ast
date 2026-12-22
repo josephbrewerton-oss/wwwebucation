@@ -499,6 +499,14 @@
     function toSvgX(mx) { return Math.round((GOAL_X - mx * PX_PER_M_X) * 10) / 10; }
     function toSvgY(my) { return Math.round((GOAL_Y + my * PX_PER_M_Y) * 10) / 10; }
 
+    const SFX_WHISTLE = 'patch:wave=sine;f0=2750;f1=2920;dur=0.28;a=0.01;d=0.05;s=0.78;r=0.08;noise=0.18;filter=bandpass;fc=2900;q=5;vib=32;vibd=85;vol=0.20';
+    const SFX_KICK = 'patch:wave=triangle;f0=180;f1=58;dur=0.14;a=0.004;d=0.04;s=0.22;r=0.07;noise=0.32;filter=lowpass;fc=920;q=1.4;vol=0.26';
+    const SFX_BOX_PASS = 'patch:wave=triangle;f0=240;f1=110;dur=0.16;a=0.004;d=0.05;s=0.28;r=0.07;noise=0.24;filter=lowpass;fc=1400;q=1.5;h2=2;vol=0.25';
+    const SFX_GOAL = 'melody:wave=triangle;bpm=168;vol=0.24;filter=lowpass;fc=5200;notes=523.25:0.35,659.25:0.35,783.99:0.35,1046.5:1.1';
+    const SFX_SAVE = 'patch:wave=sine;f0=260;f1=440;dur=0.18;a=0.006;d=0.05;s=0.35;r=0.08;noise=0.28;filter=bandpass;fc=1200;q=2.2;vol=0.24';
+    const SFX_MISS = 'patch:wave=sawtooth;f0=230;f1=145;dur=0.22;a=0.008;d=0.07;s=0.32;r=0.09;noise=0.1;filter=lowpass;fc=750;q=1.2;vol=0.18';
+    const SFX_COACH = 'melody:wave=sine;bpm=140;vol=0.18;notes=392:0.4,329.63:0.5';
+
     function sfx(notes) {
       if (sfxOn === 1) playTone(notes);
     }
@@ -1273,7 +1281,7 @@
       });
 
       syncView();
-      sfx('880,1046.5');
+      sfx(SFX_WHISTLE);
     }
 
     function resolvePenaltyRound(playerScored, recallSec, reasonTxt) {
@@ -1366,7 +1374,7 @@
       let gNext = computePitchGeometry(ballMx, ballMy, 0);
       prevOpenDeg = gNext.openDeg;
       prevDistM = gNext.distM;
-      sfx('523.25,659.25,783.99,1046.5');
+      sfx(SFX_GOAL);
     }
 
     function submitAnswer(val, slotIdx) {
@@ -1396,7 +1404,7 @@
           gkTargetY = scored ? (penAimSide < 0 ? 206 : 162) : toSvgY(penAimSide * 2.4);
           trailTimer = rmMode === 1 ? 0.8 : 1.8;
           setVarsBatch({ trail_d: gPen.trailD, trail_vis: 1, trail_col: scored ? '#fde047' : '#f87171', arc_vis: 0 });
-          sfx(scored ? '523.25,659.25,1046.5' : '311.13,261.63');
+          sfx(scored ? SFX_GOAL : SFX_SAVE);
           let msg = scored
             ? ('BURIED IT! ' + kmh + ' km/h (' + fmt1(recallSec) + 's) into ' + (penAimSide < 0 ? 'left' : 'right') + ' corner')
             : ('KEEPER TIPPED IT! (' + fmt1(recallSec) + 's) — beat 2.6s for unstoppable power');
@@ -1406,7 +1414,7 @@
           recordWeakFact(curA, curB, 2);
           gkTargetY = toSvgY(penAimSide * 2.4);
           launchBallAnim(GOAL_X - 8, toSvgY(penAimSide * 2.4), 0.28, 6);
-          sfx('220,196');
+          sfx(SFX_MISS);
           resolvePenaltyRound(false, recallSec, 'MISSED (' + curA + '×' + curB + '=' + curAns + ') · Keeper claimed it');
         }
         return;
@@ -1461,7 +1469,7 @@
           prevOpenDeg = gNext.openDeg;
           prevDistM = gNext.distM;
           launchBallAnim(gNext.sx, gNext.sy, 0.36, 16);
-          sfx('523.25,783.99');
+          sfx(SFX_SAVE);
         } else if (attackStep === 2 || (attackStep >= 1 && tacticChoice === 'shoot')) {
           // Immediate Strike or Free-Kick Set-Piece!
           executeStrike(recallSec, freeKickReady && attackStep === 1);
@@ -1488,7 +1496,7 @@
             tv_headline: 'Advanced ' + fmt1(distGain) + 'm -> ' + fmt1(gNow.distM) + 'm · Angle ' + Math.round(oldDeg) + '° -> ' + Math.round(gNow.openDeg) + '° · ' + getPressLabel(),
             tv_sub: 'xG ' + Math.round(effNow * 100) + '% (×' + fmt2(xgMomentum) + ') · ' + (attackStep === 2 ? 'STRIKE NOW!' : 'Keep Passing (P) or Shoot / Free-Kick (S)!')
           });
-          sfx(attackStep === 2 ? '659.25,880' : '587.33,739.99');
+          sfx(attackStep === 2 ? SFX_BOX_PASS : SFX_KICK);
         }
 
         pickQuestion();
@@ -1516,7 +1524,7 @@
             tv_headline: curA + ' × ' + curB + ' = ' + curAns + ' · ' + factHintText(curA, curB),
             tv_sub: 'Added to your priority queue — no goal conceded, keep your rhythm going!'
           });
-          sfx('329.63,293.66');
+          sfx(SFX_COACH);
           pickQuestion();
           syncView();
           return;
@@ -1540,7 +1548,7 @@
           prevOpenDeg = gNext.openDeg;
           prevDistM = gNext.distM;
           launchBallAnim(gNext.sx, gNext.sy, 0.32, 12);
-          sfx('311.13,261.63');
+          sfx(SFX_MISS);
         } else {
           if (attackStep === 2 || tacticChoice === 'shoot') {
             let gMiss = computePitchGeometry(ballMx, ballMy, 4.4);
@@ -1560,7 +1568,7 @@
             tv_headline: 'TURNOVER (' + curA + ' × ' + curB + ' = ' + curAns + ') · Possession ' + Math.round(possession) + '% — win it back!',
             tv_sub: 'Stay calm & nail the next fact to make the save and launch a counter-attack.'
           });
-          sfx('220,196');
+          sfx(SFX_MISS);
         }
 
         pickQuestion();
@@ -1581,7 +1589,7 @@
         tv_sub: 'Push for a late winner — every fast recall powers your final attack!'
       });
       syncView();
-      sfx('587.33,739.99,880');
+      sfx(SFX_WHISTLE);
     }
 
     function finishMatch() {
@@ -1666,7 +1674,7 @@
         ft_s3: focusTxt
       });
       syncHubUi();
-      sfx(homeGoals >= awayGoals ? '523.25,659.25,783.99,1046.5' : '392,349.23,311.13');
+      sfx(homeGoals > awayGoals ? SFX_GOAL : (homeGoals === awayGoals ? SFX_WHISTLE : SFX_MISS));
     }
 
     // ── Public Event Handlers (Wired from Declarative :gestures) ──
@@ -1746,7 +1754,7 @@
           if (penTimer <= 0) {
             if (moved) setVarsBatch(moveBatch);
             recordWeakFact(curA, curB, 1);
-            sfx('220,196');
+            sfx(SFX_MISS);
             resolvePenaltyRound(false, penMaxTimer, 'SHOT CLOCK EXPIRED (' + curA + '×' + curB + '=' + curAns + ')');
             return;
           }

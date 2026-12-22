@@ -7,6 +7,7 @@
 import type { SwfHeaderIndexRecord } from "../../services/dbStore";
 import type { SwfBitmapDef, SwfSoundDef, SwfStartSoundEvent } from "../swfMediaDecoders";
 import type { SwfVideoStreamInfo } from "./swfVideoRescue";
+import type { SwfAudioLiftSummary } from "./swfAudioLifter";
 
 /** Increment whenever SWF parser / AVM1 / AVM2 / distiller capabilities advance so indexed SWFs can be flagged for re-upgrade. */
 export const SWF_PARSER_SCHEMA_VERSION = 2;
@@ -114,6 +115,7 @@ export interface SwfMetadata {
   variables?: { name: string; value: any }[];
   centrifuge?: SwfCentrifugeReport;
   intentLift?: SwfIntentLiftReport;
+  audioLift?: SwfAudioLiftSummary;
   videoStreams?: SwfVideoStreamInfo[];
   usesNetStream?: boolean;
   unwrappedFrom?: SwfUnwrapInfo;
@@ -238,6 +240,15 @@ export interface SwfTranspileOptions {
    * Defaults to automatic (enabled when serialized JSON > 64 KB).
    */
   compressVmPayload?: boolean;
+  /**
+   * Strip liftable SWF DefineSound SFX & simple melodies into compact browser-native
+   * Web Audio synth primitives ("patch:..." / "melody:..."). Defaults to true.
+   */
+  liftAudio?: boolean;
+  /** Minimum raw audio bytes before stripping b64 (default 2048 B). */
+  audioLiftMinBytes?: number;
+  /** Force stripping even sub-threshold sounds (useful for explicit tests/tools). */
+  forceLiftAudio?: boolean;
 }
 
 export interface SwfColorTransform {
@@ -571,4 +582,5 @@ export interface SwfParsedStageContext {
   videoStreams?: SwfVideoStreamInfo[];
   usesNetStream?: boolean;
   unwrappedFrom?: SwfUnwrapInfo;
+  audioLift?: SwfAudioLiftSummary;
 }

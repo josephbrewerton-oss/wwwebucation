@@ -2840,6 +2840,7 @@ ${keyframesAst}
       variables: Array.from(varMap.entries()).map(([k, v]) => ({ name: k, value: v.val })),
       centrifuge,
       intentLift: intentLiftOut.report,
+      audioLift: ctx.audioLift,
       videoStreams: ctx.videoStreams && ctx.videoStreams.length > 0 ? ctx.videoStreams : undefined,
       usesNetStream: Boolean(ctx.usesNetStream),
       unwrappedFrom: ctx.unwrappedFrom,

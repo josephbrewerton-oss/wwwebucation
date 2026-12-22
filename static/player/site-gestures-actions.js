@@ -144,7 +144,70 @@
 
   function _playToneSpec(toneSpec) {
     if (!toneSpec || typeof this.playAudioTone !== 'function') return;
-    const freqs = String(toneSpec).split(',');
+    const raw = String(toneSpec).trim();
+    if (!raw) return;
+
+    // Support compact procedural synth patches & lifted melodies ("patch:..." / "melody:...")
+    if (raw.startsWith('patch:') || raw.startsWith('melody:')) {
+      if (
+        !this._isControlEnabled('audio') ||
+        !this.sonificationEnabled ||
+        (this.engine && (this.engine.muted || this.engine.volume === 0))
+      ) {
+        return;
+      }
+      const volScale = this.engine && typeof this.engine.volume === 'number' && Number.isFinite(this.engine.volume)
+        ? Math.max(0, Math.min(1.0, this.engine.volume))
+        : 1.0;
+
+      const runWithSynth = (synth) => {
+        if (!synth || typeof synth.playSpec !== 'function') return;
+        const schedule = (ctx) => {
+          try { synth.playSpec(ctx, raw, { volume: volScale }); } catch {}
+        };
+        try {
+          if (this.engine && this.engine.audioSynth && typeof this.engine.audioSynth.withRunningContext === 'function') {
+            this.engine.audioSynth.unlock();
+            this.engine.audioSynth.withRunningContext(schedule);
+            return;
+          }
+          if (!this.audioCtx || this.audioCtx.state === 'closed') {
+            const shared = typeof window !== 'undefined' ? window.__astSharedAudioCtx : null;
+            if (shared && shared.state !== 'closed') {
+              this.audioCtx = shared;
+            } else if (typeof window !== 'undefined') {
+              const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+              if (AudioContextClass) {
+                this.audioCtx = new AudioContextClass();
+                window.__astSharedAudioCtx = this.audioCtx;
+              }
+            }
+          }
+          if (!this.audioCtx) return;
+          if (this.audioCtx.state === 'running') {
+            schedule(this.audioCtx);
+          } else if (this.audioCtx.state === 'suspended' || this.audioCtx.state === 'interrupted') {
+            const ctx = this.audioCtx;
+            ctx.resume().then(() => {
+              if (ctx.state === 'running') schedule(ctx);
+            }).catch(() => {});
+          }
+        } catch {}
+      };
+
+      const existing = global.ASTAudioSynth || (typeof window !== 'undefined' ? window.ASTAudioSynth : null);
+      if (existing) {
+        runWithSynth(existing);
+      } else {
+        const loader = global.ASTLazyLoader || (typeof window !== 'undefined' ? window.ASTLazyLoader : null);
+        if (loader && typeof loader.ensureAudioSynth === 'function') {
+          loader.ensureAudioSynth().then(runWithSynth).catch(() => {});
+        }
+      }
+      return;
+    }
+
+    const freqs = raw.split(',');
     for (let idx = 0; idx < freqs.length; idx++) {
       const hz = parseFloat(freqs[idx].trim());
       if (Number.isNaN(hz)) continue;

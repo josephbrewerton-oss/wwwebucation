@@ -30,9 +30,9 @@ export interface CartridgeRegistryManifest {
 export const CARTRIDGE_CHECKSUMS: CartridgeRegistryManifest = {
   "version": "1.0.0",
   "issuer": "St Joseph's Catholic Primary School Curriculum Authority",
-  "generatedAt": "2026-12-22T08:09:36.533Z",
+  "generatedAt": "2026-12-22T08:26:23.828Z",
   "totalCartridges": 95,
-  "masterChecksum": "244874dc6ccab6ed7108f917a8a8eb4c9a7f061e1cef2d4c4da07235acef6169",
+  "masterChecksum": "d336e94e2cbee4c9447f4c87d6087f7714f60d2ee318bc3b4cb3f9377ad2ffba",
   "cartridges": {
     "acid-alkali-titration": {
       "id": "acid-alkali-titration",
@@ -1431,15 +1431,15 @@ export const CARTRIDGE_CHECKSUMS: CartridgeRegistryManifest = {
       "title": "Times Table Football Stars — Tactical Pitch Geometry & Modes",
       "stage": "KS2/KS3 MATHEMATICS",
       "type": "Sim",
-      "astSha256": "d09c972b95a6968b8d446b03816fdaf17ca63eff558fee84ddab3856c77ef69e",
+      "astSha256": "00ae839baa5e23c772da1860cba543f1e25c8da269e81971e93f37dfc11d7f04",
       "svgSha256": "607db0ccf283e0e99eb1e0727fb947222f08f6a7de02268df9da7dd5cb8cd3ff",
-      "astbSha256": "77c204f7d7408a0937413eb29388ed000acad66cd0c028c8777659749cc5e472",
-      "astbBytes": 65293,
-      "astBytes": 89740,
+      "astbSha256": "2737df0dc7a17325195474ee895c42371df5e30a61a141aab3662d54e80ecb51",
+      "astbBytes": 66156,
+      "astBytes": 90632,
       "svgBytes": 38454,
       "tier": "native",
       "authority": "St Joseph's Catholic Primary School Curriculum Authority",
-      "seal": "dec3a91c11987ab1edb47a36ce2a96837c0ff52074cba92e9535a5c2bcd8e938",
+      "seal": "42357caf04aee840d4a16c63ef711f278cdabd96d47790f355b63aa69daa72e6",
       "certified": true
     },
     "times-tables": {

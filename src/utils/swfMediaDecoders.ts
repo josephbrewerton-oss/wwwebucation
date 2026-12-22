@@ -22,6 +22,8 @@ export interface SwfSoundDef {
   b64: string;
   /** Optional signed 16-bit MP3 SeekSamples / LatencySeek encoder delay trim */
   seek?: number;
+  /** Optional browser-native lifted procedural Web Audio spec ("patch:..." or "melody:...") */
+  lifted?: string;
 }
 
 export interface SwfStartSoundEvent {

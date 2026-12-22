@@ -59,6 +59,7 @@ import {
   parseDefineVideoStreamTag,
   type SwfVideoStreamInfo,
 } from "./swf/swfVideoRescue";
+import { liftSwfSoundsMap, type SwfAudioLiftSummary } from "./swf/swfAudioLifter";
 import {
   SWF_PARSER_SCHEMA_VERSION,
   type Avm1LiftedStatement,
@@ -105,6 +106,7 @@ export {
   extractSwfVideoToFlv,
   buildFilmCartridgeFromSwfOverlay,
   type SwfVideoStreamInfo,
+  type SwfAudioLiftSummary,
   type Avm1LiftedStatement,
   type SwfActionRecord,
   type SwfBitmapPatternDef,
@@ -816,9 +818,17 @@ export async function transpileSwfToAst(
       reader.offset = nextTagOffset;
     }
     flushActiveSoundStream();
+    const audioLift =
+      sounds.size > 0 && options?.liftAudio !== false
+        ? await liftSwfSoundsMap(sounds, {
+            minStripBytes: options?.audioLiftMinBytes ?? 2048,
+            forceStrip: Boolean(options?.forceLiftAudio),
+          })
+        : undefined;
 
     return await emitSwfStageAndAst({
       sceneId,
+      audioLift,
       sig: sig as "FWS" | "CWS" | "ZWS",
       version,
       fileLength,
