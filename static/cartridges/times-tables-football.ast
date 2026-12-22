@@ -1,11 +1,11 @@
-;; Cartridge: Times Table Football Stars — Applied Pitch Geometry & Leagues (times-tables-football)
+;; Cartridge: TT Soccer — Tactical Times-Table Football, Modes & SEND (times-tables-football)
 ;; Stage: KS2/KS3 MATHEMATICS | Mode: Sim | Primitives: shield, pill, button, card
-;; Remix: FIFA-scale shooting angle (atan2), distance (hypot), Expected Goals (xG), Club Leagues & International Friendlies | .astb compatible
+;; Zero-bloat deterministic tactical loop: possession, pressing line, xG momentum, Pass/Shoot & Free-Kicks, 90' Match + Injury-Time Burst, Training Ground, Penalty Shootout, & SEND toggles | .astb compatible
 
 (:scene
   :id "times-tables-football"
   :category "Games"
-  :title "Times Table Football Stars — Pitch Geometry & Leagues"
+  :title "Times Table Football Stars — Tactical Pitch Geometry & Modes"
   :stage "KS2/KS3 MATHEMATICS"
   :subject "Mathematics"
   :type "Sim"
@@ -17,57 +17,78 @@
     (:space-play :off)
     (:param-hud :off))
 
-  ;; ── Declarative Shared Primitives (matched to inline SVG placeholders) ──
+  ;; ── Declarative Shared Primitives (1:1 matched to inline SVG placeholders) ──
   (:shapes (
     (:use-shape "shield" :id "crest-home"       :target "#hud-layer"     :x 14  :y 7   :w 28  :h 34  :fill "#1d4ed8" :stroke "#93c5fd" :stroke-width 1.6)
     (:use-shape "shield" :id "crest-away"       :target "#hud-layer"     :x 216 :y 7   :w 28  :h 34  :fill "#b91c1c" :stroke "#fca5a5" :stroke-width 1.6)
-    (:use-shape "pill"   :id "pill-clock"       :target "#pills-layer"   :x 258 :y 11  :w 74  :h 26  :rx 13 :fill "#0f172a" :stroke "#10b981" :stroke-width 1.4)
-    (:use-shape "pill"   :id "pill-mode"        :target "#pills-layer"   :x 340 :y 11  :w 142 :h 26  :rx 13 :fill "#0f172a" :stroke "#f59e0b" :stroke-width 1.3)
-    (:use-shape "button" :id "btn-league"       :target "#hud-layer"     :x 492 :y 11  :w 118 :h 26  :rx 6  :fill "#1e293b" :stroke "#38bdf8" :stroke-width 1.3 :label "🏆 League & Cups" :label-fill "#e0f2fe" :font-size 10 :cursor "pointer")
-    (:use-shape "button" :id "btn-tactics"      :target "#hud-layer"     :x 618 :y 11  :w 88  :h 26  :rx 6  :fill "#1e293b" :stroke "#a78bfa" :stroke-width 1.3 :label "📐 Shot Map"      :label-fill "#ede9fe" :font-size 10 :cursor "pointer")
-    (:use-shape "button" :id "btn-kickoff"      :target "#hud-layer"     :x 714 :y 11  :w 72  :h 26  :rx 6  :fill "#059669" :stroke "#6ee7b7" :stroke-width 1.3 :label "↺ Reset"          :label-fill "#ffffff" :font-size 10 :cursor "pointer")
+    (:use-shape "pill"   :id "pill-clock"       :target "#pills-layer"   :x 254 :y 11  :w 78  :h 26  :rx 13 :fill "#0f172a" :stroke "#10b981" :stroke-width 1.4)
+    (:use-shape "pill"   :id "pill-mode"        :target "#pills-layer"   :x 338 :y 11  :w 146 :h 26  :rx 13 :fill "#0f172a" :stroke "#f59e0b" :stroke-width 1.3 :cursor "pointer")
+    (:use-shape "button" :id "btn-league"       :target "#hud-layer"     :x 492 :y 11  :w 118 :h 26  :rx 6  :fill "#1e293b" :stroke "#38bdf8" :stroke-width 1.3 :label "🏆 Modes & Cups" :label-fill "#e0f2fe" :font-size 10 :cursor "pointer")
+    (:use-shape "button" :id "btn-tactics"      :target "#hud-layer"     :x 618 :y 11  :w 88  :h 26  :rx 6  :fill "#1e293b" :stroke "#a78bfa" :stroke-width 1.3 :label "📐 Shot Map"     :label-fill "#ede9fe" :font-size 10 :cursor "pointer")
+    (:use-shape "button" :id "btn-kickoff"      :target "#hud-layer"     :x 714 :y 11  :w 72  :h 26  :rx 6  :fill "#059669" :stroke "#6ee7b7" :stroke-width 1.3 :label "↺ Reset"         :label-fill "#ffffff" :font-size 10 :cursor "pointer")
 
     (:use-shape "card"   :id "console-card"     :target "#console-layer" :x 18  :y 322 :w 534 :h 146 :rx 12 :header 28 :fill "#0b172a" :stroke "#1e3a5f" :stroke-width 1.5 :header-fill "#112240")
+    (:use-shape "button" :id "btn-tac-pass"     :target "#console-layer" :x 326 :y 326 :w 104 :h 20  :rx 5  :fill "#0284c7" :stroke "#7dd3fc" :stroke-width 1.2 :label "📐 Pass / Build" :label-fill "#ffffff" :font-size 9.2 :cursor "pointer")
+    (:use-shape "button" :id "btn-tac-shoot"    :target "#console-layer" :x 436 :y 326 :w 108 :h 20  :rx 5  :fill "#1e293b" :stroke "#64748b" :stroke-width 1.2 :label "⚡ Shoot / FK"   :label-fill "#cbd5e1" :font-size 9.2 :cursor "pointer")
     (:use-shape "button" :id "btn-bksp"         :target "#console-layer" :x 492 :y 362 :w 46  :h 40  :rx 8  :fill "#1e293b" :stroke "#475569" :stroke-width 1.3 :label "⌫" :label-fill "#e2e8f0" :font-size 16 :cursor "pointer")
     (:use-shape "button" :id "ans-0"            :target "#choices-layer" :x 32  :y 412 :w 118 :h 44  :rx 9  :fill "#132542" :stroke "#38bdf8" :stroke-width 1.6 :label "42" :label-fill "#ffffff" :font-size 19 :class "ans-btn" :data-slot "0" :cursor "pointer")
     (:use-shape "button" :id "ans-1"            :target "#choices-layer" :x 160 :y 412 :w 118 :h 44  :rx 9  :fill "#132542" :stroke "#38bdf8" :stroke-width 1.6 :label "48" :label-fill "#ffffff" :font-size 19 :class "ans-btn" :data-slot "1" :cursor "pointer")
     (:use-shape "button" :id "ans-2"            :target "#choices-layer" :x 288 :y 412 :w 118 :h 44  :rx 9  :fill "#132542" :stroke "#38bdf8" :stroke-width 1.6 :label "36" :label-fill "#ffffff" :font-size 19 :class "ans-btn" :data-slot "2" :cursor "pointer")
     (:use-shape "button" :id "ans-3"            :target "#choices-layer" :x 416 :y 412 :w 122 :h 44  :rx 9  :fill "#132542" :stroke "#38bdf8" :stroke-width 1.6 :label "54" :label-fill "#ffffff" :font-size 19 :class "ans-btn" :data-slot "3" :cursor "pointer")
     (:use-shape "card"   :id "telemetry-card"   :target "#console-layer" :x 562 :y 322 :w 220 :h 146 :rx 12 :header 28 :fill "#0b172a" :stroke "#1e3a5f" :stroke-width 1.5 :header-fill "#112240")
+    (:use-shape "button" :id "btn-hc"           :target "#console-layer" :x 574 :y 442 :w 60  :h 20  :rx 5  :fill "#1e293b" :stroke "#64748b" :stroke-width 1.2 :label "◐ HC"  :label-fill "#e2e8f0" :font-size 9 :cursor "pointer")
+    (:use-shape "button" :id "btn-rm"           :target "#console-layer" :x 641 :y 442 :w 60  :h 20  :rx 5  :fill "#1e293b" :stroke "#64748b" :stroke-width 1.2 :label "⏸ RM"  :label-fill "#e2e8f0" :font-size 9 :cursor "pointer")
+    (:use-shape "button" :id "btn-sfx"          :target "#console-layer" :x 708 :y 442 :w 60  :h 20  :rx 5  :fill "#065f46" :stroke "#34d399" :stroke-width 1.2 :label "🔊 SFX" :label-fill "#ffffff" :font-size 9 :cursor "pointer")
 
-    (:use-shape "card"   :id "hub-card"         :target "#hub-overlay"   :x 72  :y 44  :w 656 :h 392 :rx 14 :header 46 :fill "#0b172a" :stroke "#38bdf8" :stroke-width 2 :header-fill "#0f2544")
-    (:use-shape "button" :id "btn-tab-league"   :target "#hub-overlay"   :x 362 :y 53  :w 122 :h 28  :rx 7  :fill "#0284c7" :stroke "#7dd3fc" :stroke-width 1.4 :label "🏆 Club League"      :label-fill "#ffffff" :font-size 11 :cursor "pointer")
-    (:use-shape "button" :id "btn-tab-friendly" :target "#hub-overlay"   :x 492 :y 53  :w 146 :h 28  :rx 7  :fill "#1e293b" :stroke "#475569" :stroke-width 1.3 :label "🌍 Int'l Friendlies" :label-fill "#e2e8f0" :font-size 11 :cursor "pointer")
-    (:use-shape "button" :id "btn-close-hub"    :target "#hub-overlay"   :x 648 :y 53  :w 64  :h 28  :rx 7  :fill "#1e293b" :stroke "#94a3b8" :stroke-width 1.2 :label "✕ Close"            :label-fill "#f8fafc" :font-size 10.5 :cursor "pointer")
-    (:use-shape "button" :id "btn-div-prev"     :target "#view-league"   :x 558 :y 96  :w 70  :h 24  :rx 6  :fill "#1e293b" :stroke "#475569" :stroke-width 1.2 :label "◀ Div"              :label-fill "#e2e8f0" :font-size 10 :cursor "pointer")
-    (:use-shape "button" :id "btn-div-next"     :target "#view-league"   :x 636 :y 96  :w 70  :h 24  :rx 6  :fill "#1e293b" :stroke "#475569" :stroke-width 1.2 :label "Div ▶"              :label-fill "#e2e8f0" :font-size 10 :cursor "pointer")
-    (:use-shape "button" :id "btn-play-league"  :target "#view-league"   :x 274 :y 382 :w 252 :h 38  :rx 9  :fill "#059669" :stroke "#6ee7b7" :stroke-width 1.8 :label "⚽ KICK OFF LEAGUE MATCH" :label-fill "#ffffff" :font-size 12.5 :cursor "pointer")
+    (:use-shape "card"   :id "hub-card"           :target "#hub-overlay"    :x 72  :y 44  :w 656 :h 392 :rx 14 :header 46 :fill "#0b172a" :stroke "#38bdf8" :stroke-width 2 :header-fill "#0f2544")
+    (:use-shape "button" :id "btn-tab-league"     :target "#hub-overlay"    :x 258 :y 53  :w 98  :h 28  :rx 7  :fill "#0284c7" :stroke "#7dd3fc" :stroke-width 1.4 :label "🏆 90' League" :label-fill "#ffffff" :font-size 10.2 :cursor "pointer")
+    (:use-shape "button" :id "btn-tab-friendly"   :target "#hub-overlay"    :x 362 :y 53  :w 86  :h 28  :rx 7  :fill "#1e293b" :stroke "#475569" :stroke-width 1.3 :label "🌍 Int'l"      :label-fill "#e2e8f0" :font-size 10.2 :cursor "pointer")
+    (:use-shape "button" :id "btn-tab-training"   :target "#hub-overlay"    :x 454 :y 53  :w 100 :h 28  :rx 7  :fill "#1e293b" :stroke "#475569" :stroke-width 1.3 :label "🎯 Training"   :label-fill "#e2e8f0" :font-size 10.2 :cursor "pointer")
+    (:use-shape "button" :id "btn-tab-penalties"  :target "#hub-overlay"    :x 560 :y 53  :w 100 :h 28  :rx 7  :fill "#1e293b" :stroke "#475569" :stroke-width 1.3 :label "🥅 Penalties"  :label-fill "#e2e8f0" :font-size 10.2 :cursor "pointer")
+    (:use-shape "button" :id "btn-close-hub"      :target "#hub-overlay"    :x 666 :y 53  :w 48  :h 28  :rx 7  :fill "#1e293b" :stroke "#94a3b8" :stroke-width 1.2 :label "✕"             :label-fill "#f8fafc" :font-size 11   :cursor "pointer")
+    (:use-shape "button" :id "btn-div-prev"       :target "#view-league"    :x 558 :y 96  :w 70  :h 24  :rx 6  :fill "#1e293b" :stroke "#475569" :stroke-width 1.2 :label "◀ Div"         :label-fill "#e2e8f0" :font-size 10   :cursor "pointer")
+    (:use-shape "button" :id "btn-div-next"       :target "#view-league"    :x 636 :y 96  :w 70  :h 24  :rx 6  :fill "#1e293b" :stroke "#475569" :stroke-width 1.2 :label "Div ▶"         :label-fill "#e2e8f0" :font-size 10   :cursor "pointer")
+    (:use-shape "button" :id "btn-play-league"    :target "#view-league"    :x 274 :y 382 :w 252 :h 38  :rx 9  :fill "#059669" :stroke "#6ee7b7" :stroke-width 1.8 :label "⚽ KICK OFF 90' LEAGUE" :label-fill "#ffffff" :font-size 12.5 :cursor "pointer")
 
-    (:use-shape "button" :id "btn-pick-side"    :target "#view-friendly" :x 96  :y 128 :w 236 :h 30  :rx 7  :fill "#0284c7" :stroke "#7dd3fc" :stroke-width 1.4 :label "Picking: YOUR NATION (tap to swap)" :label-fill "#ffffff" :font-size 10.5 :cursor "pointer")
-    (:use-shape "button" :id "btn-focus-set"    :target "#view-friendly" :x 346 :y 128 :w 360 :h 30  :rx 7  :fill "#1e293b" :stroke "#f59e0b" :stroke-width 1.4 :label "Focus Tables: ALL 2–12× (tap to cycle)" :label-fill "#fde68a" :font-size 10.5 :cursor "pointer")
+    (:use-shape "button" :id "btn-pick-side"      :target "#view-friendly"  :x 96  :y 128 :w 236 :h 30  :rx 7  :fill "#0284c7" :stroke "#7dd3fc" :stroke-width 1.4 :label "Picking: YOUR NATION (tap to swap)" :label-fill "#ffffff" :font-size 10.5 :cursor "pointer")
+    (:use-shape "button" :id "btn-focus-set"      :target "#view-friendly"  :x 346 :y 128 :w 360 :h 30  :rx 7  :fill "#1e293b" :stroke "#f59e0b" :stroke-width 1.4 :label "Focus Tables: ALL 2–12× (tap to cycle)" :label-fill "#fde68a" :font-size 10.5 :cursor "pointer")
     (:for i (0 7)
       (:use-shape "button" :id "nat-{{i}}" :target "#nations-grid" :x 96 :y 174 :w 144 :h 54 :rx 9 :fill "#1e3a8a" :stroke "#93c5fd" :stroke-width 1.8 :label "ENG" :label-fill "#ffffff" :font-size 12 :class "nat-btn" :data-slot "{{i}}" :cursor "pointer"))
-    (:use-shape "button" :id "btn-play-friendly" :target "#view-friendly" :x 264 :y 380 :w 272 :h 38 :rx 9 :fill "#059669" :stroke "#6ee7b7" :stroke-width 1.8 :label "⚽ KICK OFF INTERNATIONAL" :label-fill "#ffffff" :font-size 12.5 :cursor "pointer")
+    (:use-shape "button" :id "btn-play-friendly"  :target "#view-friendly"  :x 264 :y 380 :w 272 :h 38  :rx 9  :fill "#059669" :stroke "#6ee7b7" :stroke-width 1.8 :label "⚽ KICK OFF INTERNATIONAL" :label-fill "#ffffff" :font-size 12.5 :cursor "pointer")
 
-    (:use-shape "card"   :id "ft-card"          :target "#ft-overlay"    :x 136 :y 86  :w 528 :h 306 :rx 14 :header 44 :fill "#0b172a" :stroke "#facc15" :stroke-width 2.2 :header-fill "#112240")
-    (:use-shape "button" :id "btn-ft-next"      :target "#ft-overlay"    :x 194 :y 328 :w 194 :h 40  :rx 9  :fill "#059669" :stroke "#6ee7b7" :stroke-width 1.8 :label "⚽ NEXT FIXTURE"      :label-fill "#ffffff" :font-size 12.5 :cursor "pointer")
-    (:use-shape "button" :id "btn-ft-table"     :target "#ft-overlay"    :x 412 :y 328 :w 194 :h 40  :rx 9  :fill "#1e293b" :stroke "#38bdf8" :stroke-width 1.6 :label "🏆 LEAGUE / NATIONS"  :label-fill "#e0f2fe" :font-size 12 :cursor "pointer")
+    (:use-shape "button" :id "btn-train-focus"    :target "#view-training"  :x 96  :y 130 :w 360 :h 30  :rx 7  :fill "#1e293b" :stroke "#f59e0b" :stroke-width 1.4 :label "Focus Tables: ALL 2–12× (tap to cycle)" :label-fill "#fde68a" :font-size 10.5 :cursor "pointer")
+    (:use-shape "button" :id "btn-play-training"  :target "#view-training"  :x 264 :y 380 :w 272 :h 38  :rx 9  :fill "#0284c7" :stroke "#7dd3fc" :stroke-width 1.8 :label "🎯 START TRAINING DRILL" :label-fill "#ffffff" :font-size 12.5 :cursor "pointer")
+
+    (:use-shape "button" :id "btn-pen-focus"      :target "#view-penalties" :x 96  :y 130 :w 360 :h 30  :rx 7  :fill "#1e293b" :stroke "#f59e0b" :stroke-width 1.4 :label "Focus Tables: ALL 2–12× (tap to cycle)" :label-fill "#fde68a" :font-size 10.5 :cursor "pointer")
+    (:use-shape "button" :id "btn-play-penalties" :target "#view-penalties" :x 264 :y 380 :w 272 :h 38  :rx 9  :fill "#d97706" :stroke "#fde047" :stroke-width 1.8 :label "🥅 START PENALTY SHOOTOUT" :label-fill "#ffffff" :font-size 12.5 :cursor "pointer")
+
+    (:use-shape "card"   :id "ft-card"            :target "#ft-overlay"     :x 136 :y 86  :w 528 :h 306 :rx 14 :header 44 :fill "#0b172a" :stroke "#facc15" :stroke-width 2.2 :header-fill "#112240")
+    (:use-shape "button" :id "btn-ft-next"        :target "#ft-overlay"     :x 194 :y 328 :w 194 :h 40  :rx 9  :fill "#059669" :stroke "#6ee7b7" :stroke-width 1.8 :label "⚽ NEXT FIXTURE"  :label-fill "#ffffff" :font-size 12.5 :cursor "pointer")
+    (:use-shape "button" :id "btn-ft-table"       :target "#ft-overlay"     :x 412 :y 328 :w 194 :h 40  :rx 9  :fill "#1e293b" :stroke "#38bdf8" :stroke-width 1.6 :label "🏆 MODES & CUPS"  :label-fill "#e0f2fe" :font-size 12   :cursor "pointer")
   ))
 
-  ;; ── Reactive State Variables ──
+  ;; ── Reactive State Variables (Minimal Deterministic State Contract) ──
   (:vars
     ;; Scoreboard & Kit Styling
     (:var :name "home_code" :val "YOU")
     (:var :name "away_code" :val "OAK")
     (:var :name "score_txt" :val "0 - 0")
-    (:var :name "clock_txt" :val "01:00")
-    (:var :name "mode_txt"  :val "DIV 3 · LEAGUE")
+    (:var :name "clock_txt" :val "00'")
+    (:var :name "clock_brd" :val "#10b981")
+    (:var :name "clock_col" :val "#6ee7b7")
+    (:var :name "mode_txt"  :val "DIV 3 · 90' MATCH")
     (:var :name "home_kit"  :val "#2563eb")
     (:var :name "home_trim" :val "#93c5fd")
     (:var :name "away_kit"  :val "#b91c1c")
     (:var :name "away_trim" :val "#fca5a5")
 
-    ;; Pitch Geometry & Shot Telemetry
+    ;; Pitch Geometry, Pressing Line & Shot Telemetry
+    (:var :name "press_x"        :val 340 :min 120 :max 560)
+    (:var :name "press_col"      :val "#38bdf8")
+    (:var :name "press_txt"      :val "MID PRESS")
+    (:var :name "press_vis"      :val 1 :min 0 :max 1)
+    (:var :name "pen_vis"        :val 0 :min 0 :max 1)
+    (:var :name "pen_strip_txt"  :val "YOU ○○○○○  0 - 0  ○○○○○ CPU")
     (:var :name "wedge_d"        :val "M 400 184 L 750 147 L 750 221 Z")
     (:var :name "trail_d"        :val "M 480 184 Q 615 170 754 162")
     (:var :name "trail_vis"      :val 0 :min 0 :max 1)
@@ -110,34 +131,60 @@
     ;; Broadcast TV Lower-Third Strip
     (:var :name "tv_tag"      :val "KICK OFF")
     (:var :name "tv_tag_col"  :val "#0284c7")
-    (:var :name "tv_headline" :val "Chain 3 fast answers to work the ball into the box & strike!")
-    (:var :name "tv_sub"      :val "Closer passes widen your shooting angle and raise xG · Type digits or tap an option.")
+    (:var :name "tv_headline" :val "Chain fast answers to raise possession, press high & build xG!")
+    (:var :name "tv_sub"      :val "Choose Pass/Build-Up or Shoot/Free-Kick · Type digits or tap an option.")
 
-    ;; Bottom Match Console
-    (:var :name "play_phase"  :val "BUILD UP · PASS 1 OF 3")
-    (:var :name "typed_hint"  :val "Type digits or tap")
-    (:var :name "q_txt"       :val "6 × 7 = ?")
-    (:var :name "typed_txt"   :val "—")
-    (:var :name "typed_brd"   :val "#38bdf8")
+    ;; Bottom Match Console & Set-Piece Choice Buttons
+    (:var :name "play_phase"     :val "BUILD UP · PASS 1 OF 3")
+    (:var :name "tac_pass_lbl"   :val "📐 Pass / Build")
+    (:var :name "tac_pass_fill"  :val "#0284c7")
+    (:var :name "tac_pass_brd"   :val "#7dd3fc")
+    (:var :name "tac_shoot_lbl"  :val "⚡ Shoot / FK")
+    (:var :name "tac_shoot_fill" :val "#1e293b")
+    (:var :name "tac_shoot_brd"  :val "#64748b")
+    (:var :name "typed_hint"     :val "Type 0–9 · P Pass · S Shoot · H Contrast")
+    (:var :name "q_txt"          :val "6 × 7 = ?")
+    (:var :name "typed_txt"      :val "—")
+    (:var :name "typed_brd"      :val "#38bdf8")
 
     (:for i (0 3)
       (:var :name "a{{i}}_txt"  :val "42")
       (:var :name "a{{i}}_fill" :val "#132542")
       (:var :name "a{{i}}_brd"  :val "#38bdf8"))
 
-    ;; Right Telemetry Card
-    (:var :name "telem_pos"    :val "DIST 26.0m · ANGLE 16°")
-    (:var :name "telem_xg"     :val "OPEN xG 14% · STREAK 0")
-    (:var :name "chain_w"      :val 64 :min 0 :max 192)
+    ;; Right Telemetry & SEND Card
+    (:var :name "telem_pos"    :val "POSS 50% · PRESS MID")
+    (:var :name "telem_xg"     :val "xG 14% ×1.00 · 16°")
+    (:var :name "bar_label"    :val "POSSESSION & MOMENTUM")
+    (:var :name "chain_w"      :val 97 :min 0 :max 194)
     (:var :name "chain_col"    :val "#10b981")
-    (:var :name "telem_speed"  :val "PACE — · ACC 100%")
+    (:var :name "telem_speed"  :val "PACE — · ACC 100% · STK 0")
     (:var :name "telem_league" :val "DIV 3 · 0 PTS · #1")
 
-    ;; League & International Friendlies Modal
+    ;; SEND / Accessibility Toggles
+    (:var :name "hc_mode"      :val 0 :min 0 :max 1)
+    (:var :name "rm_mode"      :val 0 :min 0 :max 1)
+    (:var :name "sfx_on"       :val 1 :min 0 :max 1)
+    (:var :name "bg_fill"      :val "url(#stadium-bg)")
+    (:var :name "turf_fill"    :val "url(#turf-grad)")
+    (:var :name "turf_brd"     :val "#334155")
+    (:var :name "card_fill"    :val "#0b172a")
+    (:var :name "card_brd"     :val "#1e3a5f")
+    (:var :name "hdr_fill"     :val "#112240")
+    (:var :name "tv_bg_fill"   :val "#060f1e")
+    (:var :name "hc_btn_fill"  :val "#1e293b")
+    (:var :name "hc_btn_brd"   :val "#64748b")
+    (:var :name "rm_btn_fill"  :val "#1e293b")
+    (:var :name "rm_btn_brd"   :val "#64748b")
+    (:var :name "sfx_btn_fill" :val "#065f46")
+    (:var :name "sfx_btn_brd"  :val "#34d399")
+    (:var :name "sfx_btn_lbl"  :val "🔊 SFX")
+
+    ;; Modes, League, Friendlies, Training & Penalties Modal
     (:var :name "hub_vis"         :val 0 :min 0 :max 1)
-    (:var :name "hub_tab"         :val 0 :min 0 :max 1)
+    (:var :name "hub_tab"         :val 0 :min 0 :max 3)
     (:var :name "league_title"    :val "DIVISION 3 · SUNDAY LEAGUE (2×, 3×, 4×, 5×, 10×)")
-    (:var :name "league_next"     :val "Next Fixture: Matchday 1 vs Oakwood Rovers · Finish Top 2 to win promotion!")
+    (:var :name "league_next"     :val "Next Fixture: Matchday 1 vs Oakwood Rovers · 90' Match + Injury-Time Burst!")
     (:for i (0 5)
       (:var :name "lt{{i}}_txt" :val "")
       (:var :name "lt{{i}}_bg"  :val "#0f172a")
@@ -145,11 +192,15 @@
 
     (:var :name "pick_side_lbl"   :val "Picking: YOUR NATION (tap to swap)")
     (:var :name "focus_set_lbl"   :val "Focus Tables: ALL 2–12× (tap to cycle)")
-    (:var :name "friendly_match"  :val "ENG vs BRA · 60s International Friendly")
-    (:var :name "friendly_sub"    :val "Live FIFA pitch angle, distance, shot velocity & Expected Goals (xG).")
+    (:var :name "friendly_match"  :val "ENG vs BRA · 90' International Friendly")
+    (:var :name "friendly_sub"    :val "Possession, pressing line, xG momentum & injury-time drama.")
     (:for i (0 7)
       (:var :name "n{{i}}_brd" :val "#93c5fd")
       (:var :name "n{{i}}_bw"  :val 1.8 :min 1 :max 4))
+
+    (:var :name "train_weak_txt"  :val "Target Queue: Play a few facts to detect slow/weak pairs.")
+    (:var :name "train_stats_txt" :val "Drilled: 0 · Facts Cleared: 0 · Best Pace: —")
+    (:var :name "pen_best_txt"    :val "Shootout Wins: 0 · Fastest Penalty: —")
 
     ;; Full-Time Scout Report Overlay
     (:var :name "ft_vis"      :val 0 :min 0 :max 1)
@@ -160,17 +211,41 @@
     (:var :name "ft_s2"       :val "")
     (:var :name "ft_s3"       :val ""))
 
-  ;; ── Reactive Bindings ──
+  ;; ── Reactive Bindings (Single-Batch SVG DOM Updates) ──
   (:bindings
+    ;; SEND High-Contrast Surfaces
+    (:target "#stadium-bg-rect"   :attr "fill" :expr "bg_fill")
+    (:target "#turf-rect"         (:attr "fill" "turf_fill") (:attr "stroke" "turf_brd"))
+    (:target "#turf-stripes"      :attr "display" :expr "(if (= hc_mode 1) 'none' 'inline')")
+    (:target "#console-card-body" (:attr "fill" "card_fill") (:attr "stroke" "card_brd"))
+    (:target "#console-card-header" :attr "fill" :expr "hdr_fill")
+    (:target "#telemetry-card-body" (:attr "fill" "card_fill") (:attr "stroke" "card_brd"))
+    (:target "#telemetry-card-header" :attr "fill" :expr "hdr_fill")
+    (:target "#tv-banner-bg"      :attr "fill" :expr "tv_bg_fill")
+
+    ;; Top Scoreboard
     (:target "#home-code-txt" :text "home_code")
     (:target "#away-code-txt" :text "away_code")
     (:target "#score-txt"     :text "score_txt")
-    (:target "#clock-txt"     :text "clock_txt")
+    (:target "#clock-txt"     (:text "clock_txt") (:attr "fill" "clock_col"))
+    (:target "#pill-clock-body" :attr "stroke" :expr "clock_brd")
     (:target "#mode-txt"      :text "mode_txt")
     (:target "#crest-home-body" (:attr "fill" "home_kit") (:attr "stroke" "home_trim"))
     (:target "#crest-away-body" (:attr "fill" "away_kit") (:attr "stroke" "away_trim"))
 
-    ;; Pitch Geometry Overlay
+    ;; Pitch Geometry, Pressing Line & Shootout Strip
+    (:target "#press-line"
+      (:attr "x1" "press_x")
+      (:attr "x2" "press_x")
+      (:attr "stroke" "press_col")
+      (:attr "display" "(if (= press_vis 1) 'inline' 'none')"))
+    (:target "#press-badge"
+      (:attr "transform" "(str 'translate(' press_x ',94)')")
+      (:attr "display" "(if (= press_vis 1) 'inline' 'none')"))
+    (:target "#press-badge-txt" (:text "press_txt") (:attr "fill" "press_col"))
+    (:target "#pen-strip"     :attr "display" :expr "(if (= pen_vis 1) 'inline' 'none')")
+    (:target "#pen-strip-txt" :text "pen_strip_txt")
+
     (:target "#angle-wedge" :attr "d" :expr "wedge_d")
     (:target "#shot-trail"
       (:attr "d" "trail_d")
@@ -211,8 +286,12 @@
     (:target "#tv-headline-txt" :text "tv_headline")
     (:target "#tv-sub-txt"      :text "tv_sub")
 
-    ;; Bottom Match Console
-    (:target "#play-phase-txt" :text "play_phase")
+    ;; Bottom Match Console & Set-Piece Choice Buttons
+    (:target "#play-phase-txt"     :text "play_phase")
+    (:target "#btn-tac-pass-label" :text "tac_pass_lbl")
+    (:target "#btn-tac-pass-body"  (:attr "fill" "tac_pass_fill") (:attr "stroke" "tac_pass_brd"))
+    (:target "#btn-tac-shoot-label" :text "tac_shoot_lbl")
+    (:target "#btn-tac-shoot-body" (:attr "fill" "tac_shoot_fill") (:attr "stroke" "tac_shoot_brd"))
     (:target "#typed-hint-txt" :text "typed_hint")
     (:target "#question-txt"   :text "q_txt")
     (:target "#typed-txt"      :text "typed_txt")
@@ -221,31 +300,45 @@
       (:target "#ans-{{i}}-label" :text "a{{i}}_txt")
       (:target "#ans-{{i}}-body"  (:attr "fill" "a{{i}}_fill") (:attr "stroke" "a{{i}}_brd")))
 
-    ;; Telemetry Card
+    ;; Telemetry & SEND Card
     (:target "#telem-pos-txt"    :text "telem_pos")
     (:target "#telem-xg-txt"     :text "telem_xg")
+    (:target "#bar-label-txt"    :text "bar_label")
     (:target "#chain-bar-fill"   (:attr "width" "chain_w") (:attr "fill" "chain_col"))
     (:target "#telem-speed-txt"  :text "telem_speed")
     (:target "#telem-league-txt" :text "telem_league")
+    (:target "#btn-hc-body"      (:attr "fill" "hc_btn_fill")  (:attr "stroke" "hc_btn_brd"))
+    (:target "#btn-rm-body"      (:attr "fill" "rm_btn_fill")  (:attr "stroke" "rm_btn_brd"))
+    (:target "#btn-sfx-body"     (:attr "fill" "sfx_btn_fill") (:attr "stroke" "sfx_btn_brd"))
+    (:target "#btn-sfx-label"    :text "sfx_btn_lbl")
 
-    ;; League & Friendlies Modal
-    (:target "#hub-overlay"   :attr "display" :expr "(if (= hub_vis 1) 'inline' 'none')")
-    (:target "#view-league"   :attr "display" :expr "(if (= hub_tab 0) 'inline' 'none')")
-    (:target "#view-friendly" :attr "display" :expr "(if (= hub_tab 1) 'inline' 'none')")
-    (:target "#btn-tab-league-body"   :attr "fill" :expr "(if (= hub_tab 0) '#0284c7' '#1e293b')")
-    (:target "#btn-tab-friendly-body" :attr "fill" :expr "(if (= hub_tab 1) '#0284c7' '#1e293b')")
+    ;; Modes & Hub Modal
+    (:target "#hub-overlay"       :attr "display" :expr "(if (= hub_vis 1) 'inline' 'none')")
+    (:target "#view-league"       :attr "display" :expr "(if (= hub_tab 0) 'inline' 'none')")
+    (:target "#view-friendly"     :attr "display" :expr "(if (= hub_tab 1) 'inline' 'none')")
+    (:target "#view-training"     :attr "display" :expr "(if (= hub_tab 2) 'inline' 'none')")
+    (:target "#view-penalties"    :attr "display" :expr "(if (= hub_tab 3) 'inline' 'none')")
+    (:target "#btn-tab-league-body"    :attr "fill" :expr "(if (= hub_tab 0) '#0284c7' '#1e293b')")
+    (:target "#btn-tab-friendly-body"  :attr "fill" :expr "(if (= hub_tab 1) '#0284c7' '#1e293b')")
+    (:target "#btn-tab-training-body"  :attr "fill" :expr "(if (= hub_tab 2) '#0284c7' '#1e293b')")
+    (:target "#btn-tab-penalties-body" :attr "fill" :expr "(if (= hub_tab 3) '#d97706' '#1e293b')")
     (:target "#league-title-txt" :text "league_title")
     (:target "#league-next-txt"  :text "league_next")
     (:for i (0 5)
       (:target "#lt-bg-{{i}}"  :attr "fill" :expr "lt{{i}}_bg")
       (:target "#lt-txt-{{i}}" (:text "lt{{i}}_txt") (:attr "fill" "lt{{i}}_col")))
 
-    (:target "#btn-pick-side-label" :text "pick_side_lbl")
-    (:target "#btn-focus-set-label" :text "focus_set_lbl")
-    (:target "#friendly-matchup-txt" :text "friendly_match")
-    (:target "#friendly-sub-txt"     :text "friendly_sub")
+    (:target "#btn-pick-side-label"   :text "pick_side_lbl")
+    (:target "#btn-focus-set-label"   :text "focus_set_lbl")
+    (:target "#btn-train-focus-label" :text "focus_set_lbl")
+    (:target "#btn-pen-focus-label"   :text "focus_set_lbl")
+    (:target "#friendly-matchup-txt"  :text "friendly_match")
+    (:target "#friendly-sub-txt"      :text "friendly_sub")
     (:for i (0 7)
       (:target "#nat-{{i}}-body" (:attr "stroke" "n{{i}}_brd") (:attr "stroke-width" "n{{i}}_bw")))
+    (:target "#train-weak-txt"  :text "train_weak_txt")
+    (:target "#train-stats-txt" :text "train_stats_txt")
+    (:target "#pen-best-txt"    :text "pen_best_txt")
 
     ;; Full-Time Scout Report
     (:target "#ft-overlay"      :attr "display" :expr "(if (= ft_vis 1) 'inline' 'none')")
@@ -256,53 +349,73 @@
     (:target "#ft-stat-2"       :text "ft_s2")
     (:target "#ft-stat-3"       :text "ft_s3"))
 
-  ;; ── Declarative Gestures (Touch/Click + Full Keyboard Digit Entry) ──
+  ;; ── Declarative Gestures (Touch/Click + Full Keyboard + SEND Shortcuts) ──
   (:gestures
-    (:clickable :target ".ans-btn"          :action "call" :fn "onChoiceClick" :from-attr "data-slot")
-    (:clickable :target ".nat-btn"          :action "call" :fn "onNationPick"  :from-attr "data-slot")
-    (:clickable :target "#btn-bksp"         :action "call" :fn "onBackspace")
-    (:clickable :target "#btn-league"       :action "call" :fn "onOpenHub")
-    (:clickable :target "#btn-tactics"      :action "call" :fn "onToggleShotMap")
-    (:clickable :target "#btn-kickoff"      :action "call" :fn "onRestartMatch")
-    (:clickable :target "#btn-tab-league"   :action "call" :fn "onSelectTab" :arg "0")
-    (:clickable :target "#btn-tab-friendly" :action "call" :fn "onSelectTab" :arg "1")
-    (:clickable :target "#btn-close-hub"    :action "call" :fn "onCloseHub")
-    (:clickable :target "#btn-div-prev"     :action "call" :fn "onStepDiv" :arg "-1")
-    (:clickable :target "#btn-div-next"     :action "call" :fn "onStepDiv" :arg "1")
-    (:clickable :target "#btn-play-league"  :action "call" :fn "onPlayLeague")
-    (:clickable :target "#btn-pick-side"    :action "call" :fn "onTogglePickSide")
-    (:clickable :target "#btn-focus-set"    :action "call" :fn "onCycleFocusSet")
+    (:clickable :target ".ans-btn"           :action "call" :fn "onChoiceClick" :from-attr "data-slot")
+    (:clickable :target ".nat-btn"           :action "call" :fn "onNationPick"  :from-attr "data-slot")
+    (:clickable :target "#btn-bksp"          :action "call" :fn "onBackspace")
+    (:clickable :target "#btn-tac-pass"      :action "call" :fn "onTacticPass")
+    (:clickable :target "#btn-tac-shoot"     :action "call" :fn "onTacticShoot")
+    (:clickable :target "#btn-hc"            :action "call" :fn "onToggleHighContrast")
+    (:clickable :target "#btn-rm"            :action "call" :fn "onToggleReducedMotion")
+    (:clickable :target "#btn-sfx"           :action "call" :fn "onToggleAudio")
+    (:clickable :target "#pill-mode"         :action "call" :fn "onOpenHub")
+    (:clickable :target "#btn-league"        :action "call" :fn "onOpenHub")
+    (:clickable :target "#btn-tactics"       :action "call" :fn "onToggleShotMap")
+    (:clickable :target "#btn-kickoff"       :action "call" :fn "onRestartMatch")
+    (:clickable :target "#btn-tab-league"    :action "call" :fn "onSelectTab" :arg "0")
+    (:clickable :target "#btn-tab-friendly"  :action "call" :fn "onSelectTab" :arg "1")
+    (:clickable :target "#btn-tab-training"  :action "call" :fn "onSelectTab" :arg "2")
+    (:clickable :target "#btn-tab-penalties" :action "call" :fn "onSelectTab" :arg "3")
+    (:clickable :target "#btn-close-hub"     :action "call" :fn "onCloseHub")
+    (:clickable :target "#btn-div-prev"      :action "call" :fn "onStepDiv" :arg "-1")
+    (:clickable :target "#btn-div-next"      :action "call" :fn "onStepDiv" :arg "1")
+    (:clickable :target "#btn-play-league"   :action "call" :fn "onPlayLeague")
+    (:clickable :target "#btn-pick-side"     :action "call" :fn "onTogglePickSide")
+    (:clickable :target "#btn-focus-set"     :action "call" :fn "onCycleFocusSet")
+    (:clickable :target "#btn-train-focus"   :action "call" :fn "onCycleFocusSet")
+    (:clickable :target "#btn-pen-focus"     :action "call" :fn "onCycleFocusSet")
     (:clickable :target "#btn-play-friendly" :action "call" :fn "onPlayFriendly")
-    (:clickable :target "#btn-ft-next"      :action "call" :fn "onNextFixture")
-    (:clickable :target "#btn-ft-table"     :action "call" :fn "onOpenHub")
+    (:clickable :target "#btn-play-training" :action "call" :fn "onPlayTraining")
+    (:clickable :target "#btn-play-penalties" :action "call" :fn "onPlayPenalties")
+    (:clickable :target "#btn-ft-next"       :action "call" :fn "onNextFixture")
+    (:clickable :target "#btn-ft-table"      :action "call" :fn "onOpenHub")
 
-    ;; Instant Numeric Keyboard Input (0-9 + Numpad0-9 + Backspace + Enter)
+    ;; Instant Numeric Keyboard Input (0-9 + Numpad0-9 + Tactical & SEND Keys)
     (:for d (0 9)
       (:key :code "Digit{{d}}"  :action "call" :fn "onDigit" :arg "{{d}}")
       (:key :code "Numpad{{d}}" :action "call" :fn "onDigit" :arg "{{d}}"))
     (:key :code "Backspace"   :action "call" :fn "onBackspace")
     (:key :code "Enter"       :action "call" :fn "onEnter")
     (:key :code "NumpadEnter" :action "call" :fn "onEnter")
+    (:key :code "KeyP"        :action "call" :fn "onTacticPass")
+    (:key :code "KeyS"        :action "call" :fn "onTacticShoot")
+    (:key :code "KeyH"        :action "call" :fn "onToggleHighContrast")
+    (:key :code "KeyM"        :action "call" :fn "onToggleReducedMotion")
+    (:key :code "KeyA"        :action "call" :fn "onToggleAudio")
     (:key :code "KeyT"        :action "call" :fn "onToggleShotMap")
     (:key :code "KeyL"        :action "call" :fn "onOpenHub")
     (:key :code "Escape"      :action "call" :fn "onCloseHub"))
 
-  ;; ── Capability-Sandboxed Football Stars & FIFA Geometry Engine ──
+  ;; ── Capability-Sandboxed Tactical TT Soccer Engine ──
   (:script :id "football-stars-engine" :max-steps 50000 "
-    // ── FIFA Pitch Scale Constants (Attacking Half: 52.5m -> x=44..750, Goalmouth: 7.32m -> y=147..221) ──
+    // ── FIFA Pitch Scale & Match Constants ──
     const GOAL_X = 750;
     const GOAL_Y = 184;
     const PX_PER_M_X = 13.45;
     const PX_PER_M_Y = 10.1;
     const HALF_GOAL_M = 3.66;
-    const MATCH_LEN = 60.0;
+    const MATCH_LEN = 60.0;        // Maps 60 real seconds -> 00' to 90'
+    const INJURY_LEN = 10.0;       // 10-second Injury-Time Burst (+4')
+    const PEN_CLOCK_STD = 6.0;     // 6.0s per penalty kick (9.0s in Reduced Motion)
+    const PEN_CLOCK_RM = 9.0;
 
     // ── League Divisions (3 Tiers x 6 Clubs) ──
     const DIVISIONS = [
       {
         name: 'DIVISION 3 · SUNDAY LEAGUE',
         tablesLabel: '2×, 3×, 4×, 5×, 10×',
-        shortTag: 'DIV 3 · LEAGUE',
+        shortTag: 'DIV 3 · 90\\' MATCH',
         tables: [2, 3, 4, 5, 10],
         clubs: [
           { name: 'St Josephs FC', code: 'YOU', kit: '#2563eb', trim: '#93c5fd' },
@@ -316,7 +429,7 @@
       {
         name: 'DIVISION 2 · CHAMPIONSHIP',
         tablesLabel: '3×, 4×, 6×, 7×, 8×, 9×',
-        shortTag: 'DIV 2 · LEAGUE',
+        shortTag: 'DIV 2 · 90\\' MATCH',
         tables: [3, 4, 6, 7, 8, 9],
         clubs: [
           { name: 'St Josephs FC', code: 'YOU', kit: '#2563eb', trim: '#93c5fd' },
@@ -330,7 +443,7 @@
       {
         name: 'DIVISION 1 · PREMIER STARS',
         tablesLabel: 'FULL 2×–12×',
-        shortTag: 'DIV 1 · PREMIER',
+        shortTag: 'DIV 1 · 90\\' MATCH',
         tables: [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12],
         clubs: [
           { name: 'St Josephs FC',  code: 'YOU', kit: '#2563eb', trim: '#93c5fd' },
@@ -343,7 +456,6 @@
       }
     ];
 
-    // ── 8 Selectable National Teams for International Friendlies ──
     const NATIONS = [
       { code: 'ENG', name: 'England',   kit: '#1e3a8a', trim: '#93c5fd' },
       { code: 'BRA', name: 'Brazil',    kit: '#15803d', trim: '#fde047' },
@@ -362,7 +474,7 @@
       { label: 'MASTERY 7–12×', tables: [7, 8, 9, 11, 12] }
     ];
 
-    // ── Formatting & Math Helpers (Zero ES-version surprises) ──
+    // ── Formatting & Math Helpers ──
     function padR(s, len) {
       let out = String(s);
       while (out.length < len) out = out + ' ';
@@ -384,14 +496,28 @@
       let frac = r % 100;
       return whole + '.' + (frac < 10 ? '0' + frac : String(frac));
     }
-    function formatClock(sec) {
-      let s = Math.max(0, Math.ceil(sec));
-      let m = Math.floor(s / 60);
-      let r = s % 60;
-      return (m < 10 ? '0' + m : String(m)) + ':' + (r < 10 ? '0' + r : String(r));
-    }
     function toSvgX(mx) { return Math.round((GOAL_X - mx * PX_PER_M_X) * 10) / 10; }
     function toSvgY(my) { return Math.round((GOAL_Y + my * PX_PER_M_Y) * 10) / 10; }
+
+    function sfx(notes) {
+      if (sfxOn === 1) playTone(notes);
+    }
+
+    function factHintText(a, b) {
+      if (b > 5) {
+        let p1 = a * 5;
+        let rem = b - 5;
+        let p2 = a * rem;
+        return 'Hint: ' + a + '×5 (' + p1 + ') + ' + a + '×' + rem + ' (' + p2 + ') = ' + (a * b);
+      }
+      if (a > 5) {
+        let p1 = 5 * b;
+        let rem = a - 5;
+        let p2 = rem * b;
+        return 'Hint: 5×' + b + ' (' + p1 + ') + ' + rem + '×' + b + ' (' + p2 + ') = ' + (a * b);
+      }
+      return 'Hint: ' + a + ' groups of ' + b + ' = ' + (a * b);
+    }
 
     // ── Real FIFA Pitch Geometry Calculator ──
     function computePitchGeometry(mx, my, targetY_m) {
@@ -412,7 +538,6 @@
       let ctrlX = Math.round((sx + gx) * 0.5);
       let ctrlY = Math.round((sy + gy) * 0.5 - (my > 0 ? 12 : -12));
 
-      // Small angle arc 30px ahead of the shooter showing open goalmouth wedge
       let r = 30;
       let dx1 = GOAL_X - sx, dy1 = 147 - sy;
       let len1 = Math.hypot(dx1, dy1) || 1;
@@ -438,36 +563,66 @@
       };
     }
 
-    // ── Career & Match State ──
-    let compMode = 'league';   // 'league' | 'friendly'
+    // ── Career, Mode & SEND State ──
+    let compMode = 'league';   // 'league' | 'friendly' | 'training' | 'penalties'
     let currentDiv = 0;        // 0 = Div 3, 1 = Div 2, 2 = Div 1
     let viewDiv = 0;
-    let leagueTables = [];     // [divIdx] -> array of 6 team stat rows
-    let matchdays = [0, 0, 0]; // 0..4 (5 fixtures per season)
+    let leagueTables = [];
+    let matchdays = [0, 0, 0];
 
     let friendlyHome = 0;      // ENG
     let friendlyAway = 1;      // BRA
-    let pickingSide = 0;       // 0 = picking YOUR nation, 1 = picking OPPONENT
+    let pickingSide = 0;
     let focusSetIdx = 0;
 
     let hubOpen = 0;
-    let hubTab = 0;
+    let hubTab = 0;            // 0 League, 1 Int'l, 2 Training, 3 Penalties
     let shotMapOpen = 0;
     let ftOpen = 0;
 
-    // Live Match State
+    // Accessibility / SEND Toggles (persisted across matches)
+    let hcMode = 0;
+    let rmMode = 0;
+    let sfxOn = 1;
+
+    // Match, Tactical & Set-Piece State
     let matchClock = MATCH_LEN;
+    let sessionElapsed = 0;
+    let injuryActive = false;
+    let injuryDone = false;
+    let injuryAddedMins = 4;
     let matchRunning = false;
     let homeGoals = 0;
     let awayGoals = 0;
     let oppClubIdx = 1;
-    let attackStep = 0;        // 0 = Pass 1, 1 = Pass 2, 2 = STRIKE ON GOAL, -1 = DEFEND SAVE
+    let attackStep = 0;        // 0 Pass 1, 1 Pass 2 / Choice, 2 Box Strike, -1 Counter Defend
+    let tacticChoice = 'pass'; // 'pass' (build-up) | 'shoot' (early strike / free-kick)
+    let freeKickReady = false;
+    let possession = 50;       // 24..82 %
+    let pressLine = 48;        // 10..95 (low block -> gegenpress)
+    let xgMomentum = 1.0;      // 0.85..1.45
+    let defendMisses = 0;      // Prevents harsh dead-stop punishment
     let streak = 0;
     let bestStreak = 0;
     let qAsked = 0;
     let qRight = 0;
     let totalRecallSec = 0;
-    let qStartClock = MATCH_LEN;
+    let qStartElapsed = 0;
+
+    // Training Ground Metrics
+    let trainCleared = 0;
+    let trainHintVisible = false;
+    let bestDrillPace = 99;
+
+    // Penalty Shootout State
+    let penRound = 0;          // 0-indexed kick number
+    let penHomeLog = [];       // array of 1 (goal) / 0 (miss)
+    let penAwayLog = [];
+    let penTimer = PEN_CLOCK_STD;
+    let penMaxTimer = PEN_CLOCK_STD;
+    let penAimSide = -1;       // -1 = top/left corner, +1 = bottom/right corner
+    let penWins = 0;
+    let penFastestKmh = 0;
 
     let curA = 6;
     let curB = 7;
@@ -478,18 +633,17 @@
     let flashCol = '#38bdf8';
     let flashTimer = 0;
 
-    // Shot & Pitch Geometry Tracking
+    // Pitch Geometry & Weak-Fact Tracking
     let ballMx = 34.0;
     let ballMy = 0.0;
     let prevOpenDeg = 12.0;
     let prevDistM = 34.0;
-    let shots = [];            // [{ sx, sy, goal, openDeg, strikeDeg, distM, xg, kmh }]
+    let shots = [];
     let totalXg = 0;
     let tightestAngle = 999;
     let longestGoal = 0;
-    let weakFacts = {};        // '6×7': miss/slow weight
+    let weakFacts = {};
     let recentFacts = [];
-
 
     // Animation Interpolation
     let animActive = false;
@@ -502,7 +656,7 @@
     let gkCurY = 184;
     let trailTimer = 0;
 
-    // Squad Formation Positions (3 Attackers + 2 Defenders)
+    // Squad Positions
     let hp = [{ x: 260, y: 184 }, { x: 420, y: 128 }, { x: 560, y: 206 }];
     let hpTarget = [{ x: 260, y: 184 }, { x: 420, y: 128 }, { x: 560, y: 206 }];
     let ap = [{ x: 470, y: 134 }, { x: 580, y: 224 }];
@@ -544,103 +698,166 @@
     }
 
     function getActiveTables() {
-      if (compMode === 'friendly') return FOCUS_SETS[focusSetIdx].tables;
-      return DIVISIONS[currentDiv].tables;
+      if (compMode === 'league') return DIVISIONS[currentDiv].tables;
+      return FOCUS_SETS[focusSetIdx].tables;
+    }
+
+    function formatMatchClock() {
+      if (compMode === 'training') return 'DRILL';
+      if (compMode === 'penalties') return 'P ' + (penRound + 1) + (penRound >= 5 ? ' SD' : '/5');
+      if (injuryActive) {
+        let frac = clamp(1 - (matchClock / INJURY_LEN), 0, 1);
+        let addMin = Math.min(injuryAddedMins, Math.max(1, Math.ceil(frac * injuryAddedMins)));
+        return '90\\'+' + addMin;
+      }
+      let frac = clamp(1 - (matchClock / MATCH_LEN), 0, 1);
+      let mins = Math.min(90, Math.floor(frac * 90));
+      return (mins < 10 ? '0' + mins : String(mins)) + '\\'';
+    }
+
+    function getPressLabel() {
+      if (pressLine >= 76) return 'GEGENPRESS';
+      if (pressLine >= 58) return 'HIGH PRESS';
+      if (pressLine >= 38) return 'MID PRESS';
+      return 'LOW BLOCK';
+    }
+
+    function formatPenStrip() {
+      let hCode = String(getVar('home_code') || 'ENG');
+      let aCode = String(getVar('away_code') || 'BRA');
+      let slots = Math.max(5, penHomeLog.length, penAwayLog.length);
+      let hDots = '';
+      let aDots = '';
+      for (let i = 0; i < slots; i++) {
+        if (i < penHomeLog.length) hDots = hDots + (penHomeLog[i] === 1 ? '●' : '×');
+        else hDots = hDots + '○';
+        if (i < penAwayLog.length) aDots = aDots + (penAwayLog[i] === 1 ? '●' : '×');
+        else aDots = aDots + '○';
+      }
+      return hCode + ' ' + hDots + '  ' + homeGoals + ' - ' + awayGoals + '  ' + aDots + ' ' + aCode;
+    }
+
+    function recordWeakFact(a, b, weight) {
+      let lo = Math.min(a, b), hi = Math.max(a, b);
+      let key = lo + 'x' + hi;
+      weakFacts[key] = (weakFacts[key] || 0) + weight;
+    }
+
+    function decayWeakFact(a, b) {
+      let lo = Math.min(a, b), hi = Math.max(a, b);
+      let key = lo + 'x' + hi;
+      if (weakFacts[key]) {
+        weakFacts[key] = weakFacts[key] - 1;
+        if (weakFacts[key] <= 0) {
+          delete weakFacts[key];
+          trainCleared++;
+        }
+      }
     }
 
     function pickQuestion() {
-  let pool = getActiveTables();
-  let a = pool[randInt(0, pool.length - 1)];
-  let b = randInt(2, 12);
+      let pool = getActiveTables();
+      let a = pool[randInt(0, pool.length - 1)];
+      let b = randInt(2, 12);
 
-  // 1. Weighted pick from top-4 weak facts (35% on pass 1/2, 50% on strike)
-  let weakKeys = Object.keys(weakFacts);
-  let weakChance = attackStep === 2 ? 50 : 35;
-  if (weakKeys.length > 0 && randInt(1, 100) <= weakChance) {
-    let entries = [];
-    for (let i = 0; i < weakKeys.length; i++) {
-      let k = weakKeys[i];
-      entries.push({ k: k, w: Math.max(1, Number(weakFacts[k]) || 1) });
-    }
-    for (let i = 0; i < entries.length - 1; i++) {
-      for (let j = i + 1; j < entries.length; j++) {
-        if (entries[j].w > entries[i].w) {
-          let tmp = entries[i];
-          entries[i] = entries[j];
-          entries[j] = tmp;
+      // 1. Weighted pick from top-4 weak facts (80% in Training Ground, 50% on strike/penalty, 35% in build-up)
+      let weakKeys = Object.keys(weakFacts);
+      let weakChance = compMode === 'training' ? 80 : ((attackStep === 2 || compMode === 'penalties') ? 50 : 35);
+      if (weakKeys.length > 0 && randInt(1, 100) <= weakChance) {
+        let entries = [];
+        for (let i = 0; i < weakKeys.length; i++) {
+          let k = weakKeys[i];
+          entries.push({ k: k, w: Math.max(1, Number(weakFacts[k]) || 1) });
+        }
+        for (let i = 0; i < entries.length - 1; i++) {
+          for (let j = i + 1; j < entries.length; j++) {
+            if (entries[j].w > entries[i].w) {
+              let tmp = entries[i];
+              entries[i] = entries[j];
+              entries[j] = tmp;
+            }
+          }
+        }
+        let topCount = entries.length < 4 ? entries.length : 4;
+        let totalW = 0;
+        for (let i = 0; i < topCount; i++) totalW += entries[i].w;
+        let roll = randInt(1, totalW);
+        for (let i = 0; i < topCount; i++) {
+          roll -= entries[i].w;
+          if (roll <= 0) {
+            let parts = entries[i].k.split('x');
+            if (parts.length === 2) {
+              a = Number(parts[0]);
+              b = Number(parts[1]);
+            }
+            break;
+          }
         }
       }
-    }
-    let topCount = entries.length < 4 ? entries.length : 4;
-    let totalW = 0;
-    for (let i = 0; i < topCount; i++) totalW += entries[i].w;
-    let roll = randInt(1, totalW);
-    for (let i = 0; i < topCount; i++) {
-      roll -= entries[i].w;
-      if (roll <= 0) {
-        let parts = entries[i].k.split('x');
-        if (parts.length === 2) {
-          a = Number(parts[0]);
-          b = Number(parts[1]);
-        }
-        break;
+
+      // 2. Anti-repeat guard against recentFacts (max 6)
+      let normKey = Math.min(a, b) + 'x' + Math.max(a, b);
+      if (recentFacts.indexOf(normKey) >= 0 && pool.length > 1) {
+        let poolIdx = pool.indexOf(a);
+        let baseIdx = poolIdx >= 0 ? poolIdx : 0;
+        a = pool[(baseIdx + randInt(1, pool.length - 1)) % pool.length];
+        b = randInt(2, 12);
+        normKey = Math.min(a, b) + 'x' + Math.max(a, b);
       }
+      recentFacts.push(normKey);
+      if (recentFacts.length > 6) recentFacts.shift();
+
+      if (randInt(0, 1) === 1) { let tmp = a; a = b; b = tmp; }
+      curA = a;
+      curB = b;
+      curAns = a * b;
+      typedBuf = '';
+      trainHintVisible = false;
+      qStartElapsed = sessionElapsed;
+
+      // Build 3 realistic times-table distractors + 1 correct answer
+      let cands = [
+        curAns + a, curAns - a, curAns + b, curAns - b,
+        curAns + 2, curAns - 2, curAns + 10, curAns - 10,
+        (a + 1) * b, Math.max(4, (a - 1) * b)
+      ];
+      let opts = [curAns];
+      for (let tries = 0; tries < 24 && opts.length < 4; tries++) {
+        let pick = cands[randInt(0, cands.length - 1)];
+        if (pick > 0 && pick <= 144 && opts.indexOf(pick) < 0) opts.push(pick);
+      }
+      let fallback = curAns + 1;
+      while (opts.length < 4) {
+        if (opts.indexOf(fallback) < 0) opts.push(fallback);
+        fallback++;
+      }
+      for (let i = opts.length - 1; i > 0; i--) {
+        let j = randInt(0, i);
+        let t = opts[i]; opts[i] = opts[j]; opts[j] = t;
+      }
+      curChoices = opts;
     }
-  }
-
-  // 2. Anti-repeat guard against recentFacts (max 6)
-  let normKey = Math.min(a, b) + 'x' + Math.max(a, b);
-  if (recentFacts.indexOf(normKey) >= 0 && pool.length > 1) {
-    let poolIdx = pool.indexOf(a);
-    let baseIdx = poolIdx >= 0 ? poolIdx : 0;
-    a = pool[(baseIdx + randInt(1, pool.length - 1)) % pool.length];
-    b = randInt(2, 12);
-    normKey = Math.min(a, b) + 'x' + Math.max(a, b);
-  }
-  recentFacts.push(normKey);
-  if (recentFacts.length > 6) recentFacts.shift();
-
-  if (randInt(0, 1) === 1) { let tmp = a; a = b; b = tmp; }
-  curA = a;
-  curB = b;
-  curAns = a * b;
-  typedBuf = '';
-  qStartClock = matchClock;
-
-  // Build 3 realistic times-table distractors + 1 correct answer
-  let cands = [
-    curAns + a,
-    curAns - a,
-    curAns + b,
-    curAns - b,
-    curAns + 2,
-    curAns - 2,
-    curAns + 10,
-    curAns - 10,
-    (a + 1) * b,
-    Math.max(4, (a - 1) * b)
-  ];
-  let opts = [curAns];
-  for (let tries = 0; tries < 24 && opts.length < 4; tries++) {
-    let pick = cands[randInt(0, cands.length - 1)];
-    if (pick > 0 && pick <= 144 && opts.indexOf(pick) < 0) opts.push(pick);
-  }
-  let fallback = curAns + 1;
-  while (opts.length < 4) {
-    if (opts.indexOf(fallback) < 0) opts.push(fallback);
-    fallback++;
-  }
-  // Fisher-Yates shuffle
-  for (let i = opts.length - 1; i > 0; i--) {
-    let j = randInt(0, i);
-    let t = opts[i]; opts[i] = opts[j]; opts[j] = t;
-  }
-  curChoices = opts;
-}
 
     function setFormationForStep(step) {
+      if (compMode === 'penalties') {
+        ballMx = 11.0;
+        ballMy = 0.0;
+        hpTarget = [
+          { x: 470, y: 120 },
+          { x: 470, y: 248 },
+          { x: toSvgX(11.0) - 18, y: GOAL_Y }
+        ];
+        ap = [
+          { x: 500, y: 146 },
+          { x: 500, y: 222 }
+        ];
+        return;
+      }
+
+      // Pressing line compresses the field forward (up to 4m closer to goal)
+      let pressShiftM = clamp((pressLine - 50) * 0.08, -3.5, 4.0);
       if (step === 0) {
-        ballMx = randInt(29, 36);
+        ballMx = clamp(randInt(29, 36) - pressShiftM, 24, 39);
         ballMy = randInt(-6, 6);
         hpTarget = [
           { x: toSvgX(ballMx) - 12, y: toSvgY(ballMy) },
@@ -648,7 +865,7 @@
           { x: toSvgX(ballMx - 19), y: toSvgY(clamp(-ballMy * 0.5, -6, 6)) }
         ];
       } else if (step === 1) {
-        ballMx = randInt(17, 23);
+        ballMx = clamp(randInt(17, 23) - pressShiftM * 0.7, 14, 26);
         ballMy = randInt(-7, 7);
         hpTarget = [
           { x: toSvgX(ballMx + 12), y: toSvgY(ballMy * 0.5) },
@@ -656,8 +873,7 @@
           { x: toSvgX(ballMx - 8),  y: toSvgY(clamp(-ballMy * 0.4, -5, 5)) }
         ];
       } else if (step === 2) {
-        // Strike zone inside or on edge of penalty box (7.5m..15.5m)
-        ballMx = randInt(8, 15);
+        ballMx = clamp(randInt(8, 15) - pressShiftM * 0.4, 6.5, 16.5);
         ballMy = randInt(-5, 5);
         hpTarget = [
           { x: toSvgX(ballMx + 16), y: toSvgY(ballMy * 0.4) },
@@ -665,7 +881,6 @@
           { x: toSvgX(ballMx) - 10, y: toSvgY(ballMy) }
         ];
       } else {
-        // Counter-attack defence save position
         ballMx = randInt(12, 19);
         ballMy = randInt(-5, 5);
       }
@@ -676,6 +891,15 @@
     }
 
     function launchBallAnim(endX, endY, dur, arcH) {
+      if (rmMode === 1) {
+        animActive = false;
+        setVarsBatch({
+          ball_x: Math.round(endX * 10) / 10,
+          ball_y: Math.round(endY * 10) / 10,
+          ball_sy: Math.round((endY + 7) * 10) / 10
+        });
+        return;
+      }
       animStartX = Number(getVar('ball_x')) || 276;
       animStartY = Number(getVar('ball_y')) || 184;
       animEndX = endX;
@@ -686,57 +910,173 @@
       animActive = true;
     }
 
+    function getEffectiveXg(rawXg) {
+      let fkBonus = (freeKickReady && tacticChoice === 'shoot') ? 1.12 : 1.0;
+      return clamp(rawXg * xgMomentum * fkBonus, 0.04, 0.95);
+    }
+
     function syncView() {
       let g = computePitchGeometry(ballMx, ballMy, 0);
-      let phaseLabel = attackStep === 0
-        ? 'BUILD UP · PASS 1 OF 3'
-        : (attackStep === 1
-          ? 'THROUGH BALL · PASS 2 OF 3'
-          : (attackStep === 2 ? '⚡ STRIKE ON GOAL! (PASS 3 OF 3)' : '🧤 COUNTER-ATTACK · MAKE THE SAVE!'));
-      let chainW = attackStep === 0 ? 52 : (attackStep === 1 ? 120 : (attackStep === 2 ? 192 : 28));
-      let chainCol = attackStep === 2 ? '#facc15' : (attackStep === -1 ? '#ef4444' : '#10b981');
+      let effXg = getEffectiveXg(g.xg);
+
+      let phaseLabel = '';
+      if (compMode === 'penalties') {
+        phaseLabel = '🥅 PENALTY KICK ' + (penRound + 1) + (penRound >= 5 ? ' (SUDDEN DEATH)' : ' OF 5') + ' · AIM ' + (penAimSide < 0 ? 'LEFT' : 'RIGHT');
+      } else if (compMode === 'training') {
+        phaseLabel = attackStep === 2 ? '🎯 TRAINING · FINISH IN THE BOX!' : '🎯 TRAINING GROUND · TARGETED DRILL';
+      } else if (attackStep === -1) {
+        phaseLabel = '🧤 COUNTER-ATTACK · WIN IT BACK!';
+      } else if (freeKickReady && tacticChoice === 'shoot') {
+        phaseLabel = '🎯 SET-PIECE FREE-KICK · CURL IT IN!';
+      } else if (attackStep === 2 || (attackStep >= 1 && tacticChoice === 'shoot')) {
+        phaseLabel = '⚡ STRIKE ON GOAL!' + (injuryActive ? ' (INJURY TIME!)' : '');
+      } else if (attackStep === 1) {
+        phaseLabel = 'THROUGH BALL · PASS OR SHOOT NOW';
+      } else {
+        phaseLabel = 'BUILD UP · PASS 1 OF 3' + (injuryActive ? ' · +INJURY' : '');
+      }
+
+      // Set-Piece / Tactic Button Labels & Highlighting
+      let pLbl = '📐 Pass / Build';
+      let sLbl = freeKickReady ? '🎯 Free-Kick' : '⚡ Shoot Now';
+      let pActive = tacticChoice === 'pass';
+      let sActive = tacticChoice === 'shoot' || attackStep === 2;
+      if (compMode === 'penalties') {
+        pLbl = '↖ Aim Left';
+        sLbl = '↗ Aim Right';
+        pActive = penAimSide < 0;
+        sActive = penAimSide > 0;
+      } else if (compMode === 'training') {
+        pLbl = '🎯 Weak Focus';
+        sLbl = '💡 Fact Hint';
+        pActive = true;
+        sActive = trainHintVisible;
+      }
+
+      // Right card bar: Shot Clock in Penalties, Possession/Momentum in Match/Training
+      let barLbl = 'POSSESSION & MOMENTUM';
+      let chainW = Math.round(clamp((possession / 100) * 194, 18, 194));
+      let chainCol = injuryActive ? '#facc15' : (attackStep === -1 ? '#ef4444' : (possession >= 60 ? '#22c55e' : '#10b981'));
+      if (compMode === 'penalties') {
+        barLbl = 'SHOT CLOCK · ' + fmt1(penTimer) + 's';
+        chainW = Math.round(clamp((penTimer / penMaxTimer) * 194, 0, 194));
+        chainCol = penTimer < 2.0 ? '#ef4444' : (penTimer < 3.5 ? '#f59e0b' : '#22c55e');
+      }
 
       let acc = qAsked > 0 ? Math.round((qRight / qAsked) * 100) : 100;
       let pace = qRight > 0 ? fmt1(totalRecallSec / qRight) + 's' : '—';
       let ur = getUserRank(currentDiv);
-      let leagueLine = compMode === 'league'
-        ? ('DIV ' + (3 - currentDiv) + ' · ' + ur.pts + ' PTS · #' + ur.rank)
-        : ('INTL · ' + FOCUS_SETS[focusSetIdx].label);
+      let leagueLine = '';
+      if (compMode === 'league') {
+        leagueLine = 'DIV ' + (3 - currentDiv) + ' · ' + ur.pts + ' PTS · #' + ur.rank;
+      } else if (compMode === 'training') {
+        leagueLine = 'WEAK QUEUE: ' + Object.keys(weakFacts).length + ' · CLEARED ' + trainCleared;
+      } else if (compMode === 'penalties') {
+        leagueLine = 'SHOOTOUT · WINS ' + penWins + ' · ' + FOCUS_SETS[focusSetIdx].label;
+      } else {
+        leagueLine = 'INTL · ' + FOCUS_SETS[focusSetIdx].label;
+      }
 
       let badgeX = clamp(Math.round(g.sx + 24), 104, 678);
       let badgeY = g.sy > 130 ? Math.round(g.sy - 28) : Math.round(g.sy + 30);
+      let pressSvgX = Math.round(clamp(160 + (pressLine / 100) * 380, 160, 540));
+      let pressCol = pressLine >= 76 ? '#facc15' : (pressLine >= 58 ? '#34d399' : (pressLine >= 38 ? '#38bdf8' : '#f87171'));
+
+      // High-Contrast palette overrides
+      let isHc = hcMode === 1;
+      let ansBaseFill = isHc ? '#000000' : '#132542';
+      let ansBaseBrd = isHc ? '#facc15' : (attackStep === 2 || tacticChoice === 'shoot' ? '#facc15' : (attackStep === -1 ? '#f87171' : '#38bdf8'));
+
+      let hintTxt = 'Type 0–9 · P Pass · S Shoot · H Contrast';
+      if (compMode === 'training' && trainHintVisible) {
+        hintTxt = factHintText(curA, curB);
+      } else if (compMode === 'penalties') {
+        hintTxt = 'Fast recall (<2.6s) blasts top corner! P Left · S Right';
+      } else if (freeKickReady) {
+        hintTxt = '3+ Streak! Free-Kick unlocked — tap Shoot / FK or press S!';
+      }
 
       let batch = {
+        bg_fill: isHc ? '#000000' : 'url(#stadium-bg)',
+        turf_fill: isHc ? '#052e16' : 'url(#turf-grad)',
+        turf_brd: isHc ? '#ffffff' : '#334155',
+        card_fill: isHc ? '#000000' : '#0b172a',
+        card_brd: isHc ? '#ffffff' : '#1e3a5f',
+        hdr_fill: isHc ? '#111827' : '#112240',
+        tv_bg_fill: isHc ? '#000000' : '#060f1e',
+        hc_mode: hcMode,
+        rm_mode: rmMode,
+        sfx_on: sfxOn,
+        hc_btn_fill: isHc ? '#facc15' : '#1e293b',
+        hc_btn_brd: isHc ? '#ffffff' : '#64748b',
+        rm_btn_fill: rmMode === 1 ? '#0284c7' : '#1e293b',
+        rm_btn_brd: rmMode === 1 ? '#7dd3fc' : '#64748b',
+        sfx_btn_fill: sfxOn === 1 ? '#065f46' : '#1e293b',
+        sfx_btn_brd: sfxOn === 1 ? '#34d399' : '#64748b',
+        sfx_btn_lbl: sfxOn === 1 ? '🔊 SFX' : '🔇 MUTE',
+
         score_txt: homeGoals + ' - ' + awayGoals,
-        clock_txt: formatClock(matchClock),
+        clock_txt: formatMatchClock(),
+        clock_brd: injuryActive ? '#facc15' : (compMode === 'penalties' ? '#f59e0b' : (compMode === 'training' ? '#38bdf8' : '#10b981')),
+        clock_col: injuryActive ? '#fef08a' : (compMode === 'training' ? '#7dd3fc' : '#6ee7b7'),
+
+        press_x: pressSvgX,
+        press_col: isHc ? '#fde047' : pressCol,
+        press_txt: getPressLabel(),
+        press_vis: compMode === 'penalties' ? 0 : 1,
+        pen_vis: compMode === 'penalties' ? 1 : 0,
+        pen_strip_txt: compMode === 'penalties' ? formatPenStrip() : '',
+
         wedge_d: g.wedgeD,
         badge_x: badgeX,
         badge_y: badgeY,
         badge_txt: Math.round(g.openDeg) + '° · ' + fmt1(g.distM) + 'm',
         play_phase: phaseLabel,
+        tac_pass_lbl: pLbl,
+        tac_pass_fill: pActive ? '#0284c7' : (isHc ? '#000000' : '#1e293b'),
+        tac_pass_brd: pActive ? '#7dd3fc' : (isHc ? '#ffffff' : '#64748b'),
+        tac_shoot_lbl: sLbl,
+        tac_shoot_fill: sActive ? (freeKickReady ? '#b45309' : '#d97706') : (isHc ? '#000000' : '#1e293b'),
+        tac_shoot_brd: sActive ? '#fde047' : (isHc ? '#ffffff' : '#64748b'),
+        typed_hint: hintTxt,
         q_txt: curA + ' × ' + curB + ' = ?',
         typed_txt: typedBuf.length > 0 ? typedBuf : '—',
-        typed_brd: flashTimer > 0 ? flashCol : (attackStep === 2 ? '#facc15' : (attackStep === -1 ? '#ef4444' : '#38bdf8')),
-        telem_pos: 'DIST ' + fmt1(g.distM) + 'm · ANGLE ' + Math.round(g.openDeg) + '°',
-        telem_xg: 'OPEN xG ' + Math.round(g.xg * 100) + '% · STREAK ' + streak,
+        typed_brd: (flashTimer > 0 && rmMode === 0) ? flashCol : ansBaseBrd,
+
+        telem_pos: compMode === 'penalties'
+          ? ('SPOT 11.0m · ANGLE ' + Math.round(g.openDeg) + '°')
+          : ('POSS ' + Math.round(possession) + '% · ' + getPressLabel()),
+        telem_xg: 'xG ' + Math.round(effXg * 100) + '% ×' + fmt2(xgMomentum) + ' · ' + Math.round(g.openDeg) + '°',
+        bar_label: barLbl,
         chain_w: chainW,
         chain_col: chainCol,
-        telem_speed: 'PACE ' + pace + ' · ACC ' + acc + '%',
+        telem_speed: 'PACE ' + pace + ' · ACC ' + acc + '% · STK ' + streak,
         telem_league: leagueLine,
+
         hp0_ring: attackStep === 0 ? '#fde047' : '#ffffff',
         hp1_ring: attackStep === 1 ? '#fde047' : '#ffffff',
-        hp2_ring: attackStep === 2 ? '#fde047' : '#ffffff',
+        hp2_ring: (attackStep === 2 || compMode === 'penalties') ? '#fde047' : '#ffffff',
         ap0_x: ap[0].x, ap0_y: ap[0].y,
         ap1_x: ap[1].x, ap1_y: ap[1].y
       };
 
-      for (let i = 0; i < 4; i++) {
-        batch['a' + i + '_txt'] = String(curChoices[i]);
-        batch['a' + i + '_fill'] = (flashTimer > 0 && flashSlot === i) ? flashCol : '#132542';
-        batch['a' + i + '_brd'] = attackStep === 2 ? '#facc15' : (attackStep === -1 ? '#f87171' : '#38bdf8');
+      if (rmMode === 1) {
+        for (let i = 0; i < 3; i++) {
+          hp[i].x = hpTarget[i].x;
+          hp[i].y = hpTarget[i].y;
+          batch['hp' + i + '_x'] = hp[i].x;
+          batch['hp' + i + '_y'] = hp[i].y;
+        }
+        gkCurY = gkTargetY;
+        batch.gk_y = gkCurY;
       }
 
-      // Update shot map dots
+      for (let i = 0; i < 4; i++) {
+        batch['a' + i + '_txt'] = String(curChoices[i]);
+        batch['a' + i + '_fill'] = (flashTimer > 0 && rmMode === 0 && flashSlot === i) ? flashCol : ansBaseFill;
+        batch['a' + i + '_brd'] = ansBaseBrd;
+      }
+
       let sumAng = 0;
       for (let i = 0; i < 10; i++) {
         if (i < shots.length) {
@@ -762,15 +1102,30 @@
       let nextOppIdx = (md % 5) + 1;
       let nextClub = div.clubs[nextOppIdx];
 
+      let wKeys = Object.keys(weakFacts);
+      let weakSummary = 'Target Queue: No weak facts logged yet — drills will adapt live!';
+      if (wKeys.length > 0) {
+        wKeys.sort(function (a, b) { return weakFacts[b] - weakFacts[a]; });
+        let preview = [];
+        let lim = wKeys.length < 6 ? wKeys.length : 6;
+        for (let i = 0; i < lim; i++) preview.push(wKeys[i].replace('x', '×'));
+        weakSummary = 'Target Queue (' + wKeys.length + '): ' + preview.join(', ');
+      }
+      let bestPaceStr = bestDrillPace < 90 ? (fmt1(bestDrillPace) + 's') : '—';
+      let fastPenStr = penFastestKmh > 0 ? (penFastestKmh + ' km/h') : '—';
+
       let batch = {
         hub_vis: hubOpen,
         hub_tab: hubTab,
         league_title: div.name + ' (' + div.tablesLabel + ')',
-        league_next: 'Next Fixture: Matchday ' + (md + 1) + '/5 vs ' + nextClub.name + ' · Finish Top 2 for promotion!',
+        league_next: 'Next Fixture: Matchday ' + (md + 1) + '/5 vs ' + nextClub.name + ' · 90\\' Match + Injury-Time Burst!',
         pick_side_lbl: pickingSide === 0 ? 'Picking: YOUR NATION (tap to swap)' : 'Picking: OPPONENT (tap to swap)',
         focus_set_lbl: 'Focus Tables: ' + FOCUS_SETS[focusSetIdx].label + ' (tap to cycle)',
-        friendly_match: NATIONS[friendlyHome].code + ' vs ' + NATIONS[friendlyAway].code + ' · 60s International Friendly',
-        friendly_sub: NATIONS[friendlyHome].name + ' vs ' + NATIONS[friendlyAway].name + ' · Tables: ' + FOCUS_SETS[focusSetIdx].label
+        friendly_match: NATIONS[friendlyHome].code + ' vs ' + NATIONS[friendlyAway].code + ' · 90\\' International Friendly',
+        friendly_sub: NATIONS[friendlyHome].name + ' vs ' + NATIONS[friendlyAway].name + ' · Tables: ' + FOCUS_SETS[focusSetIdx].label,
+        train_weak_txt: weakSummary,
+        train_stats_txt: 'Queue Size: ' + wKeys.length + ' · Facts Cleared: ' + trainCleared + ' · Fastest Recall: ' + bestPaceStr,
+        pen_best_txt: 'Shootout Wins: ' + penWins + ' · Fastest Penalty Strike: ' + fastPenStr
       };
 
       for (let i = 0; i < 6; i++) {
@@ -803,10 +1158,20 @@
 
     function startMatch() {
       matchClock = MATCH_LEN;
+      sessionElapsed = 0;
+      injuryActive = false;
+      injuryDone = false;
+      injuryAddedMins = randInt(3, 4);
       matchRunning = true;
       homeGoals = 0;
       awayGoals = 0;
       attackStep = 0;
+      tacticChoice = 'pass';
+      freeKickReady = false;
+      possession = 50;
+      pressLine = 48;
+      xgMomentum = 1.0;
+      defendMisses = 0;
       streak = 0;
       bestStreak = 0;
       qAsked = 0;
@@ -820,23 +1185,52 @@
       hubOpen = 0;
       trailTimer = 0;
 
-      let hCode = 'YOU', aCode = 'OAK', hKit = '#2563eb', hTrim = '#93c5fd', aKit = '#b91c1c', aTrim = '#fca5a5', mTxt = 'DIV 3 · LEAGUE';
+      penRound = 0;
+      penHomeLog = [];
+      penAwayLog = [];
+      penMaxTimer = rmMode === 1 ? PEN_CLOCK_RM : PEN_CLOCK_STD;
+      penTimer = penMaxTimer;
+      penAimSide = -1;
+
+      let hCode = 'YOU', aCode = 'OAK', hKit = '#2563eb', hTrim = '#93c5fd', aKit = '#b91c1c', aTrim = '#fca5a5', mTxt = 'DIV 3 · 90\\' MATCH';
+      let headTxt = '';
+      let subTxt = '';
+      let tagTxt = 'KICK OFF';
+      let tagCol = '#0284c7';
+
       if (compMode === 'league') {
         let div = DIVISIONS[currentDiv];
         oppClubIdx = (matchdays[currentDiv] % 5) + 1;
-        hCode = div.clubs[0].code;
-        hKit = div.clubs[0].kit;
-        hTrim = div.clubs[0].trim;
-        aCode = div.clubs[oppClubIdx].code;
-        aKit = div.clubs[oppClubIdx].kit;
-        aTrim = div.clubs[oppClubIdx].trim;
+        hCode = div.clubs[0].code; hKit = div.clubs[0].kit; hTrim = div.clubs[0].trim;
+        aCode = div.clubs[oppClubIdx].code; aKit = div.clubs[oppClubIdx].kit; aTrim = div.clubs[oppClubIdx].trim;
         mTxt = div.shortTag;
+        headTxt = hCode + ' vs ' + aCode + ' · Fast recall drives possession, high press & xG momentum!';
+        subTxt = 'Build up passes or switch to Shoot / Free-Kick once in range · Injury-time burst at 90\\'!';
+      } else if (compMode === 'training') {
+        hCode = 'YOU'; aCode = 'DRL'; hKit = '#0284c7'; hTrim = '#7dd3fc'; aKit = '#334155'; aTrim = '#cbd5e1';
+        mTxt = 'TRAINING · ' + FOCUS_SETS[focusSetIdx].label;
+        tagTxt = 'TRAINING';
+        tagCol = '#0284c7';
+        headTxt = 'Training Ground · Targeting your weak & slow facts with zero match pressure!';
+        subTxt = 'Answer cleanly under 2.5s to clear weak facts · Tap Fact Hint (or S) anytime.';
+      } else if (compMode === 'penalties') {
+        let nh = NATIONS[friendlyHome];
+        let na = NATIONS[friendlyAway];
+        hCode = nh.code; hKit = nh.kit; hTrim = nh.trim;
+        aCode = na.code; aKit = na.kit; aTrim = na.trim;
+        mTxt = 'PENALTIES · ' + nh.code + ' v ' + na.code;
+        tagTxt = 'SPOT KICK';
+        tagCol = '#d97706';
+        headTxt = 'Penalty Shootout (11.0m · 37° open) · Beat the ' + fmt1(penMaxTimer) + 's shot clock!';
+        subTxt = 'Pick Aim Left / Right (P/S) · Recall under 2.6s blasts top corner past the keeper!';
       } else {
         let nh = NATIONS[friendlyHome];
         let na = NATIONS[friendlyAway];
         hCode = nh.code; hKit = nh.kit; hTrim = nh.trim;
         aCode = na.code; aKit = na.kit; aTrim = na.trim;
         mTxt = 'INTL · ' + nh.code + ' v ' + na.code;
+        headTxt = hCode + ' vs ' + aCode + ' · 90\\' International Friendly with live tactical press & xG!';
+        subTxt = 'Chain fast answers to win Free-Kicks, widen shooting angles & dominate possession.';
       }
 
       setFormationForStep(0);
@@ -872,177 +1266,322 @@
         hp1_x: hp[1].x, hp1_y: hp[1].y,
         hp2_x: hp[2].x, hp2_y: hp[2].y,
         gk_y: 184,
-        tv_tag: 'KICK OFF',
-        tv_tag_col: '#0284c7',
-        tv_headline: hCode + ' vs ' + aCode + ' · Chain 3 fast answers to work into the box & strike!',
-        tv_sub: 'Watch the shooting angle cone widen and Expected Goals (xG) climb as you advance.'
+        tv_tag: tagTxt,
+        tv_tag_col: tagCol,
+        tv_headline: headTxt,
+        tv_sub: subTxt
       });
 
       syncView();
-      playTone('880,1046.5');
+      sfx('880,1046.5');
     }
 
-    function recordWeakFact(a, b, weight) {
-      let lo = Math.min(a, b), hi = Math.max(a, b);
-      let key = lo + 'x' + hi;
-      weakFacts[key] = (weakFacts[key] || 0) + weight;
+    function resolvePenaltyRound(playerScored, recallSec, reasonTxt) {
+      penHomeLog.push(playerScored ? 1 : 0);
+      if (playerScored) homeGoals++;
+
+      // Opponent kick (deterministic seeded 72% base conversion, slight pressure drop if player blasted top corner)
+      let cpuScoreChance = (playerScored && recallSec <= 2.6) ? 66 : 74;
+      let cpuScored = randInt(1, 100) <= cpuScoreChance;
+      penAwayLog.push(cpuScored ? 1 : 0);
+      if (cpuScored) awayGoals++;
+
+      penRound++;
+      let hCode = String(getVar('home_code') || 'ENG');
+      let aCode = String(getVar('away_code') || 'BRA');
+      let cpuNote = aCode + (cpuScored ? ' scored their kick.' : ' hit the woodwork — SAVED!');
+
+      // Check 5-round mathematical clinch or sudden death finish
+      let finished = false;
+      if (penRound < 5) {
+        let rem = 5 - penRound;
+        if (homeGoals > awayGoals + rem || awayGoals > homeGoals + rem) finished = true;
+      } else {
+        if (homeGoals !== awayGoals) finished = true;
+      }
+
+      if (finished) {
+        if (homeGoals > awayGoals) penWins++;
+        setVarsBatch({
+          tv_tag: homeGoals > awayGoals ? 'PEN WIN!' : 'PEN LOSS',
+          tv_tag_col: homeGoals > awayGoals ? '#059669' : '#dc2626',
+          tv_headline: reasonTxt + ' · ' + cpuNote,
+          tv_sub: formatPenStrip()
+        });
+        syncView();
+        finishMatch();
+        return;
+      }
+
+      penMaxTimer = rmMode === 1 ? PEN_CLOCK_RM : PEN_CLOCK_STD;
+      penTimer = penMaxTimer;
+      setVarsBatch({
+        tv_tag: playerScored ? 'PEN GOAL!' : 'SAVED!',
+        tv_tag_col: playerScored ? '#059669' : '#d97706',
+        tv_headline: reasonTxt + ' · ' + cpuNote,
+        tv_sub: 'Next kick (' + (penRound + 1) + (penRound >= 5 ? ' Sudden Death' : '/5') + ') · ' + formatPenStrip()
+      });
+      pickQuestion();
+      syncView();
+    }
+
+    function executeStrike(recallSec, isFreeKick) {
+      let cornerY = (ballMy >= 0 ? -1 : 1) * (2.2 + randInt(0, 9) * 0.1);
+      let gShot = computePitchGeometry(ballMx, ballMy, cornerY);
+      let effXg = getEffectiveXg(gShot.xg);
+      let speedBoost = (xgMomentum - 1.0) * 16 + (isFreeKick ? 6 : 0);
+      let kmh = Math.round(clamp(116 - recallSec * 13 + speedBoost, 74, 126));
+      let entryDeg = Math.round(gShot.strikeDeg);
+      let openRounded = Math.round(gShot.openDeg);
+
+      homeGoals++;
+      totalXg += effXg;
+      if (gShot.openDeg < tightestAngle) tightestAngle = gShot.openDeg;
+      if (gShot.distM > longestGoal) longestGoal = gShot.distM;
+      if (shots.length < 10) {
+        shots.push({ sx: gShot.sx, sy: gShot.sy, goal: true, openDeg: gShot.openDeg, strikeDeg: gShot.strikeDeg, distM: gShot.distM, xg: effXg, kmh: kmh });
+      }
+
+      let cornerLabel = isFreeKick ? 'FREE-KICK TOP BINS' : (cornerY < 0 ? 'TOP CORNER' : 'BOTTOM CORNER');
+      launchBallAnim(GOAL_X + 10, toSvgY(cornerY), 0.32, isFreeKick ? 18 : 8);
+      gkTargetY = cornerY < 0 ? 204 : 164;
+      trailTimer = rmMode === 1 ? 0.9 : 2.2;
+
+      setVarsBatch({
+        trail_d: gShot.trailD,
+        trail_vis: 1,
+        trail_col: isFreeKick ? '#38bdf8' : '#fde047',
+        arc_d: gShot.arcD,
+        arc_vis: 1,
+        tv_tag: 'GOAL!',
+        tv_tag_col: '#059669',
+        tv_headline: cornerLabel + '! ' + entryDeg + '° entry · ' + fmt1(gShot.distM) + 'm · ' + kmh + ' km/h · ' + fmt2(effXg) + ' xG',
+        tv_sub: 'Possession ' + Math.round(possession) + '% · ' + getPressLabel() + ' (' + fmt1(recallSec) + 's strike · ×' + fmt2(xgMomentum) + ' momentum)!'
+      });
+
+      attackStep = 0;
+      tacticChoice = 'pass';
+      freeKickReady = false;
+      setFormationForStep(0);
+      let gNext = computePitchGeometry(ballMx, ballMy, 0);
+      prevOpenDeg = gNext.openDeg;
+      prevDistM = gNext.distM;
+      sfx('523.25,659.25,783.99,1046.5');
     }
 
     function submitAnswer(val, slotIdx) {
       if (!matchRunning || hubOpen === 1 || ftOpen === 1) return;
-      let recallSec = clamp(qStartClock - matchClock, 0.25, 12.0);
+      let recallSec = clamp(sessionElapsed - qStartElapsed, 0.25, 12.0);
       qAsked++;
 
+      // ── Penalty Shootout Resolution ──
+      if (compMode === 'penalties') {
+        let gPen = computePitchGeometry(11.0, 0, penAimSide * 2.9);
+        if (val === curAns) {
+          qRight++;
+          totalRecallSec += recallSec;
+          streak++;
+          if (streak > bestStreak) bestStreak = streak;
+          if (recallSec > 3.2) recordWeakFact(curA, curB, 1);
+          else decayWeakFact(curA, curB);
+
+          let kmh = Math.round(clamp(120 - recallSec * 12, 76, 120));
+          if (kmh > penFastestKmh) penFastestKmh = kmh;
+          let scored = (recallSec <= 2.6) || (randInt(1, 100) <= 84);
+          if (shots.length < 10) {
+            shots.push({ sx: gPen.sx, sy: gPen.sy, goal: scored, openDeg: gPen.openDeg, strikeDeg: gPen.strikeDeg, distM: 11.0, xg: 0.78, kmh: kmh });
+          }
+          totalXg += 0.78;
+          launchBallAnim(GOAL_X + 10, toSvgY(penAimSide * 2.9), 0.28, 6);
+          gkTargetY = scored ? (penAimSide < 0 ? 206 : 162) : toSvgY(penAimSide * 2.4);
+          trailTimer = rmMode === 1 ? 0.8 : 1.8;
+          setVarsBatch({ trail_d: gPen.trailD, trail_vis: 1, trail_col: scored ? '#fde047' : '#f87171', arc_vis: 0 });
+          sfx(scored ? '523.25,659.25,1046.5' : '311.13,261.63');
+          let msg = scored
+            ? ('BURIED IT! ' + kmh + ' km/h (' + fmt1(recallSec) + 's) into ' + (penAimSide < 0 ? 'left' : 'right') + ' corner')
+            : ('KEEPER TIPPED IT! (' + fmt1(recallSec) + 's) — beat 2.6s for unstoppable power');
+          resolvePenaltyRound(scored, recallSec, msg);
+        } else {
+          streak = 0;
+          recordWeakFact(curA, curB, 2);
+          gkTargetY = toSvgY(penAimSide * 2.4);
+          launchBallAnim(GOAL_X - 8, toSvgY(penAimSide * 2.4), 0.28, 6);
+          sfx('220,196');
+          resolvePenaltyRound(false, recallSec, 'MISSED (' + curA + '×' + curB + '=' + curAns + ') · Keeper claimed it');
+        }
+        return;
+      }
+
+      // ── Match & Training Ground Tactical Loop ──
       if (val === curAns) {
         qRight++;
         totalRecallSec += recallSec;
+        if (recallSec < bestDrillPace) bestDrillPace = recallSec;
         streak++;
         if (streak > bestStreak) bestStreak = streak;
-        if (recallSec > 3.5) recordWeakFact(curA, curB, 1);
+        defendMisses = 0;
 
-        flashSlot = slotIdx !== undefined ? slotIdx : -1;
-        flashCol = '#059669';
-        flashTimer = 0.28;
+        // Update weak-fact queue (slow > 3.2s flags fact; fast <= 2.5s clears weight)
+        if (recallSec > 3.2) recordWeakFact(curA, curB, 1);
+        else if (recallSec <= 2.5) decayWeakFact(curA, curB);
+
+        // Tactical Rewards: Possession, Pressing Line, xG Momentum
+        let isFast = recallSec <= 1.8;
+        let isSteady = recallSec <= 3.2;
+        possession = clamp(possession + (isFast ? 6 : (isSteady ? 4 : 2)), 24, 82);
+        pressLine = clamp(pressLine + (isFast ? 12 : (isSteady ? 7 : 3)), 10, 95);
+        let injuryBoost = injuryActive ? 0.15 : 0;
+        xgMomentum = clamp(1.0 + Math.min(streak, 6) * 0.05 + (isFast ? 0.06 : 0) + injuryBoost, 0.85, 1.45);
+
+        // Unlock Free-Kick set-piece on 3+ streak during build-up
+        if (streak >= 3 && attackStep >= 0 && compMode !== 'training') {
+          freeKickReady = true;
+        }
+
+        if (rmMode === 0) {
+          flashSlot = slotIdx !== undefined ? slotIdx : -1;
+          flashCol = '#059669';
+          flashTimer = 0.26;
+        }
 
         if (attackStep === -1) {
-          // Goalkeeper Save!
+          // Goalkeeper Save / Clean Interception!
           let gSave = computePitchGeometry(ballMx, ballMy, randInt(-2, 2));
           gkTargetY = clamp(toSvgY(ballMy * 0.45), 152, 216);
           setVarsBatch({
             tv_tag: 'SAVE!',
             tv_tag_col: '#0284c7',
-            tv_headline: 'KEEPER STOP! Denied a ' + Math.round(gSave.xg * 100) + '% xG strike from ' + fmt1(gSave.distM) + 'm (' + Math.round(gSave.openDeg) + '° open).',
-            tv_sub: 'Clean ' + fmt1(recallSec) + 's reaction — possession won back, start the counter!'
+            tv_headline: 'KEEPER STOP! Denied a ' + Math.round(gSave.xg * 100) + '% xG strike (' + fmt1(gSave.distM) + 'm · ' + Math.round(gSave.openDeg) + '°).',
+            tv_sub: 'Clean ' + fmt1(recallSec) + 's reaction — possession back at ' + Math.round(possession) + '%, launch the counter!'
           });
           attackStep = 0;
+          tacticChoice = 'pass';
           setFormationForStep(0);
           let gNext = computePitchGeometry(ballMx, ballMy, 0);
           prevOpenDeg = gNext.openDeg;
           prevDistM = gNext.distM;
-          launchBallAnim(gNext.sx, gNext.sy, 0.4, 18);
-          playTone('523.25,783.99');
-        } else if (attackStep < 2) {
-          // Advance the ball closer to goal -> wider shooting angle & higher xG!
+          launchBallAnim(gNext.sx, gNext.sy, 0.36, 16);
+          sfx('523.25,783.99');
+        } else if (attackStep === 2 || (attackStep >= 1 && tacticChoice === 'shoot')) {
+          // Immediate Strike or Free-Kick Set-Piece!
+          executeStrike(recallSec, freeKickReady && attackStep === 1);
+        } else {
+          // Advance the ball closer to goal -> wider shooting angle & higher xG
           let oldDeg = prevOpenDeg;
           let oldDist = prevDistM;
           attackStep++;
           setFormationForStep(attackStep);
           let gNow = computePitchGeometry(ballMx, ballMy, 0);
+          let effNow = getEffectiveXg(gNow.xg);
           let distGain = Math.max(1.0, oldDist - gNow.distM);
           prevOpenDeg = gNow.openDeg;
           prevDistM = gNow.distM;
 
-          launchBallAnim(gNow.sx, gNow.sy, 0.34, 14);
+          launchBallAnim(gNow.sx, gNow.sy, 0.32, 14);
           gkTargetY = clamp(toSvgY(ballMy * 0.25), 156, 212);
 
-          let tagLbl = attackStep === 1 ? 'PASS 1/3' : 'IN THE BOX';
-          let tagCol = attackStep === 2 ? '#d97706' : '#0284c7';
+          let tagLbl = attackStep === 1 ? (freeKickReady ? 'FREE-KICK!' : 'PASS 1/3') : 'IN THE BOX';
+          let tagCol = attackStep === 2 ? '#d97706' : (freeKickReady ? '#b45309' : '#0284c7');
           setVarsBatch({
             tv_tag: tagLbl,
             tv_tag_col: tagCol,
-            tv_headline: 'Ball advanced ' + fmt1(distGain) + 'm -> ' + fmt1(gNow.distM) + 'm out · Goal angle widened ' + Math.round(oldDeg) + '° -> ' + Math.round(gNow.openDeg) + '°',
-            tv_sub: 'Open xG climbed to ' + Math.round(gNow.xg * 100) + '% · ' + (attackStep === 2 ? 'STRIKE NOW to beat the keeper!' : 'One more sharp pass opens the box.')
+            tv_headline: 'Advanced ' + fmt1(distGain) + 'm -> ' + fmt1(gNow.distM) + 'm · Angle ' + Math.round(oldDeg) + '° -> ' + Math.round(gNow.openDeg) + '° · ' + getPressLabel(),
+            tv_sub: 'xG ' + Math.round(effNow * 100) + '% (×' + fmt2(xgMomentum) + ') · ' + (attackStep === 2 ? 'STRIKE NOW!' : 'Keep Passing (P) or Shoot / Free-Kick (S)!')
           });
-          playTone(attackStep === 2 ? '659.25,880' : '587.33,739.99');
-        } else {
-          // STRIKE ON GOAL!
-          let cornerY = (ballMy >= 0 ? -1 : 1) * (2.2 + randInt(0, 9) * 0.1);
-          let gShot = computePitchGeometry(ballMx, ballMy, cornerY);
-          let kmh = Math.round(clamp(118 - recallSec * 14, 72, 118));
-          let entryDeg = Math.round(gShot.strikeDeg);
-          let openRounded = Math.round(gShot.openDeg);
-
-          homeGoals++;
-          totalXg += gShot.xg;
-          if (gShot.openDeg < tightestAngle) tightestAngle = gShot.openDeg;
-          if (gShot.distM > longestGoal) longestGoal = gShot.distM;
-          if (shots.length < 10) {
-            shots.push({ sx: gShot.sx, sy: gShot.sy, goal: true, openDeg: gShot.openDeg, strikeDeg: gShot.strikeDeg, distM: gShot.distM, xg: gShot.xg, kmh: kmh });
-          }
-
-          let cornerLabel = cornerY < 0 ? 'TOP CORNER' : 'BOTTOM CORNER';
-          launchBallAnim(GOAL_X + 10, toSvgY(cornerY), 0.32, 8);
-          gkTargetY = cornerY < 0 ? 204 : 164; // Keeper dives opposite side
-          trailTimer = 2.4;
-
-          setVarsBatch({
-            trail_d: gShot.trailD,
-            trail_vis: 1,
-            trail_col: '#fde047',
-            arc_d: gShot.arcD,
-            arc_vis: 1,
-            tv_tag: 'GOAL!',
-            tv_tag_col: '#059669',
-            tv_headline: cornerLabel + '! ' + entryDeg + '° entry angle · ' + fmt1(gShot.distM) + 'm · ' + kmh + ' km/h · ' + fmt2(gShot.xg) + ' xG',
-            tv_sub: 'Fired across a ' + openRounded + '° open goalmouth (' + fmt1(recallSec) + 's strike) — clinical placement!'
-          });
-
-          // Reset to next kick-off build-up
-          attackStep = 0;
-          setFormationForStep(0);
-          let gNext = computePitchGeometry(ballMx, ballMy, 0);
-          prevOpenDeg = gNext.openDeg;
-          prevDistM = gNext.distM;
-          playTone('523.25,659.25,783.99,1046.5');
+          sfx(attackStep === 2 ? '659.25,880' : '587.33,739.99');
         }
 
         pickQuestion();
         syncView();
       } else {
-        // Missed answer
+        // Missed answer — NEVER dead-stop input or freeze flow
         streak = 0;
+        freeKickReady = false;
         recordWeakFact(curA, curB, 2);
-        flashSlot = slotIdx !== undefined ? slotIdx : -1;
-        flashCol = '#dc2626';
-        flashTimer = 0.35;
+        possession = clamp(possession - 7, 24, 82);
+        pressLine = clamp(pressLine - 12, 10, 95);
+        xgMomentum = clamp(xgMomentum - 0.12, 0.85, 1.45);
+
+        if (rmMode === 0) {
+          flashSlot = slotIdx !== undefined ? slotIdx : -1;
+          flashCol = '#dc2626';
+          flashTimer = 0.3;
+        }
+
+        if (compMode === 'training') {
+          // Training Ground: zero conceding, calm coaching feedback, stay in flow
+          setVarsBatch({
+            tv_tag: 'COACH TIP',
+            tv_tag_col: '#0284c7',
+            tv_headline: curA + ' × ' + curB + ' = ' + curAns + ' · ' + factHintText(curA, curB),
+            tv_sub: 'Added to your priority queue — no goal conceded, keep your rhythm going!'
+          });
+          sfx('329.63,293.66');
+          pickQuestion();
+          syncView();
+          return;
+        }
 
         if (attackStep === -1) {
-          // Away team scores on the counter!
+          // Away team scores on counter, then immediate fluid restart
           awayGoals++;
+          defendMisses = 0;
           let gConc = computePitchGeometry(ballMx, ballMy, 1.8);
           setVarsBatch({
             tv_tag: 'CONCEDED',
             tv_tag_col: '#b91c1c',
-            tv_headline: 'AWAY GOAL! ' + curA + ' × ' + curB + ' = ' + curAns + ' · Struck from ' + fmt1(gConc.distM) + 'm (' + fmt2(gConc.xg) + ' xG).',
-            tv_sub: 'Back to centre circle — chain 3 passes to hit straight back!'
+            tv_headline: 'AWAY GOAL · ' + curA + ' × ' + curB + ' = ' + curAns + ' (' + fmt1(gConc.distM) + 'm · ' + fmt2(gConc.xg) + ' xG).',
+            tv_sub: 'Straight back on the ball — no pause, chain fast passes to answer right back!'
           });
           attackStep = 0;
+          tacticChoice = 'pass';
           setFormationForStep(0);
           let gNext = computePitchGeometry(ballMx, ballMy, 0);
           prevOpenDeg = gNext.openDeg;
           prevDistM = gNext.distM;
-          launchBallAnim(gNext.sx, gNext.sy, 0.36, 12);
-          playTone('311.13,261.63');
+          launchBallAnim(gNext.sx, gNext.sy, 0.32, 12);
+          sfx('311.13,261.63');
         } else {
-          // Shot missed / pass intercepted -> triggers opponent counter-attack!
-          if (attackStep === 2) {
+          if (attackStep === 2 || tacticChoice === 'shoot') {
             let gMiss = computePitchGeometry(ballMx, ballMy, 4.4);
             totalXg += gMiss.xg;
             if (shots.length < 10) {
               shots.push({ sx: gMiss.sx, sy: gMiss.sy, goal: false, openDeg: gMiss.openDeg, strikeDeg: gMiss.strikeDeg, distM: gMiss.distM, xg: gMiss.xg, kmh: 82 });
             }
-            trailTimer = 1.6;
-            setVarsBatch({
-              trail_d: gMiss.trailD,
-              trail_vis: 1,
-              trail_col: '#f87171',
-              arc_vis: 0
-            });
+            trailTimer = rmMode === 1 ? 0.7 : 1.5;
+            setVarsBatch({ trail_d: gMiss.trailD, trail_vis: 1, trail_col: '#f87171', arc_vis: 0 });
           }
           attackStep = -1;
+          tacticChoice = 'pass';
           setFormationForStep(-1);
           setVarsBatch({
             tv_tag: 'DEFEND!',
             tv_tag_col: '#dc2626',
-            tv_headline: 'TURNOVER (' + curA + ' × ' + curB + ' = ' + curAns + ') · Counter-attack — solve next to SAVE!',
-            tv_sub: 'Opponent driving into the box — nail this next fact to stop the shot.'
+            tv_headline: 'TURNOVER (' + curA + ' × ' + curB + ' = ' + curAns + ') · Possession ' + Math.round(possession) + '% — win it back!',
+            tv_sub: 'Stay calm & nail the next fact to make the save and launch a counter-attack.'
           });
-          playTone('220,196');
+          sfx('220,196');
         }
 
         pickQuestion();
         syncView();
       }
+    }
+
+    function triggerInjuryTimeBurst() {
+      injuryActive = true;
+      injuryDone = true;
+      matchClock = INJURY_LEN;
+      pressLine = clamp(pressLine + 12, 10, 95);
+      xgMomentum = clamp(xgMomentum + 0.18, 0.85, 1.45);
+      setVarsBatch({
+        tv_tag: '90\\'+' + injuryAddedMins + '!',
+        tv_tag_col: '#d97706',
+        tv_headline: 'INJURY-TIME BURST! +' + injuryAddedMins + ' mins added · High Press & +18% xG Surge!',
+        tv_sub: 'Push for a late winner — every fast recall powers your final attack!'
+      });
+      syncView();
+      sfx('587.33,739.99,880');
     }
 
     function finishMatch() {
@@ -1055,7 +1594,6 @@
 
       if (compMode === 'league') {
         let rows = leagueTables[currentDiv];
-        // Record player's match
         let uRow = rows[0];
         let oRow = rows[oppClubIdx];
         uRow.p++; oRow.p++;
@@ -1065,7 +1603,6 @@
         else if (homeGoals === awayGoals) { uRow.d++; uRow.pts += 1; oRow.d++; oRow.pts += 1; }
         else { uRow.l++; oRow.w++; oRow.pts += 3; }
 
-        // Simulate the other 2 fixtures in the division
         let others = [];
         for (let c = 1; c < 6; c++) {
           if (c !== oppClubIdx) others.push(c);
@@ -1103,26 +1640,33 @@
       let longStr = longestGoal > 0 ? (fmt1(longestGoal) + 'm') : '—';
       let pace = qRight > 0 ? fmt1(totalRecallSec / qRight) + 's avg' : '—';
 
-      // Surface top 2 weak facts subtly as Scout Focus
       let wKeys = Object.keys(weakFacts);
       let focusTxt = 'Scout Report: Razor-sharp accuracy across every zone of the pitch!';
       if (wKeys.length > 0) {
         wKeys.sort(function (a, b) { return weakFacts[b] - weakFacts[a]; });
-        let topList = wKeys.slice(0, 2).map(function (k) { return k.replace('x', '×'); }).join(' & ');
-        focusTxt = 'Scout Focus: Sharpen ' + topList + ' in training to boost box xG.';
+        let topList = [];
+        let lim = wKeys.length < 2 ? wKeys.length : 2;
+        for (let i = 0; i < lim; i++) topList.push(wKeys[i].replace('x', '×'));
+        focusTxt = 'Scout Focus: Drill ' + topList.join(' & ') + ' on the Training Ground.';
       }
+
+      let headTitle = compMode === 'penalties'
+        ? ('SHOOTOUT · ' + outcome)
+        : ('FULL TIME · ' + outcome + promoNote);
 
       setVarsBatch({
         ft_vis: 1,
-        ft_headline: 'FULL TIME · ' + outcome + promoNote,
+        ft_headline: headTitle,
         ft_score: hCode + ' ' + homeGoals + '  –  ' + awayGoals + ' ' + aCode,
         ft_s0: 'Shots: ' + shots.length + ' · Goals: ' + homeGoals + ' · Total xG: ' + fmt2(totalXg),
-        ft_s1: 'Tightest Finish: ' + tightStr + ' · Longest Goal: ' + longStr,
+        ft_s1: compMode === 'penalties'
+          ? ('Shootout: ' + formatPenStrip())
+          : ('Possession: ' + Math.round(possession) + '% · Tightest: ' + tightStr + ' · Longest: ' + longStr),
         ft_s2: 'Recall Pace: ' + pace + ' · Best Streak: ' + bestStreak,
         ft_s3: focusTxt
       });
       syncHubUi();
-      playTone(homeGoals >= awayGoals ? '523.25,659.25,783.99,1046.5' : '392,349.23,311.13');
+      sfx(homeGoals >= awayGoals ? '523.25,659.25,783.99,1046.5' : '392,349.23,311.13');
     }
 
     // ── Public Event Handlers (Wired from Declarative :gestures) ──
@@ -1137,6 +1681,9 @@
 
     function onTick(dt) {
       let step = clamp(dt || 0.016, 0.004, 0.1);
+      if (matchRunning && hubOpen === 0 && ftOpen === 0) {
+        sessionElapsed += step;
+      }
 
       if (flashTimer > 0) {
         flashTimer = Math.max(0, flashTimer - step);
@@ -1150,52 +1697,76 @@
         }
       }
 
-      // Smooth player & goalkeeper movement
       let moved = false;
       let moveBatch = {};
-      for (let i = 0; i < 3; i++) {
-        let nx = lerp(hp[i].x, hpTarget[i].x, Math.min(1, step * 6));
-        let ny = lerp(hp[i].y, hpTarget[i].y, Math.min(1, step * 6));
-        if (Math.abs(nx - hp[i].x) > 0.2 || Math.abs(ny - hp[i].y) > 0.2) {
-          hp[i].x = Math.round(nx * 10) / 10;
-          hp[i].y = Math.round(ny * 10) / 10;
-          moveBatch['hp' + i + '_x'] = hp[i].x;
-          moveBatch['hp' + i + '_y'] = hp[i].y;
+
+      // Smooth movement (bypassed cleanly in Reduced Motion mode)
+      if (rmMode === 0) {
+        for (let i = 0; i < 3; i++) {
+          let nx = lerp(hp[i].x, hpTarget[i].x, Math.min(1, step * 6));
+          let ny = lerp(hp[i].y, hpTarget[i].y, Math.min(1, step * 6));
+          if (Math.abs(nx - hp[i].x) > 0.2 || Math.abs(ny - hp[i].y) > 0.2) {
+            hp[i].x = Math.round(nx * 10) / 10;
+            hp[i].y = Math.round(ny * 10) / 10;
+            moveBatch['hp' + i + '_x'] = hp[i].x;
+            moveBatch['hp' + i + '_y'] = hp[i].y;
+            moved = true;
+          }
+        }
+        if (Math.abs(gkTargetY - gkCurY) > 0.2) {
+          gkCurY = Math.round(lerp(gkCurY, gkTargetY, Math.min(1, step * 8)) * 10) / 10;
+          moveBatch.gk_y = gkCurY;
           moved = true;
         }
-      }
-      if (Math.abs(gkTargetY - gkCurY) > 0.2) {
-        gkCurY = Math.round(lerp(gkCurY, gkTargetY, Math.min(1, step * 8)) * 10) / 10;
-        moveBatch.gk_y = gkCurY;
-        moved = true;
-      }
-
-      // Smooth ball arc interpolation
-      if (animActive) {
-        animT = Math.min(1, animT + step / animDur);
-        let ease = 1 - Math.pow(1 - animT, 2);
-        let bx = lerp(animStartX, animEndX, ease);
-        let by = lerp(animStartY, animEndY, ease);
-        let lift = Math.sin(animT * Math.PI) * animArcH;
-        moveBatch.ball_x = Math.round(bx * 10) / 10;
-        moveBatch.ball_y = Math.round((by - lift) * 10) / 10;
-        moveBatch.ball_sy = Math.round((by + 7) * 10) / 10;
-        moved = true;
-        if (animT >= 1) animActive = false;
+        if (animActive) {
+          animT = Math.min(1, animT + step / animDur);
+          let ease = 1 - Math.pow(1 - animT, 2);
+          let bx = lerp(animStartX, animEndX, ease);
+          let by = lerp(animStartY, animEndY, ease);
+          let lift = Math.sin(animT * Math.PI) * animArcH;
+          moveBatch.ball_x = Math.round(bx * 10) / 10;
+          moveBatch.ball_y = Math.round((by - lift) * 10) / 10;
+          moveBatch.ball_sy = Math.round((by + 7) * 10) / 10;
+          moved = true;
+          if (animT >= 1) animActive = false;
+        }
       }
 
-      // Match countdown clock (pauses while modal open)
+      // Clocks per mode (paused while modal open)
       if (matchRunning && hubOpen === 0 && ftOpen === 0) {
-        let prevSec = Math.ceil(matchClock);
-        matchClock = Math.max(0, matchClock - step);
-        if (Math.ceil(matchClock) !== prevSec) {
-          moveBatch.clock_txt = formatClock(matchClock);
-          moved = true;
-        }
-        if (matchClock <= 0) {
-          if (moved) setVarsBatch(moveBatch);
-          finishMatch();
-          return;
+        if (compMode === 'penalties') {
+          let prevTenth = Math.ceil(penTimer * 5);
+          penTimer = Math.max(0, penTimer - step);
+          if (Math.ceil(penTimer * 5) !== prevTenth) {
+            moveBatch.bar_label = 'SHOT CLOCK · ' + fmt1(penTimer) + 's';
+            moveBatch.chain_w = Math.round(clamp((penTimer / penMaxTimer) * 194, 0, 194));
+            moveBatch.chain_col = penTimer < 2.0 ? '#ef4444' : (penTimer < 3.5 ? '#f59e0b' : '#22c55e');
+            moved = true;
+          }
+          if (penTimer <= 0) {
+            if (moved) setVarsBatch(moveBatch);
+            recordWeakFact(curA, curB, 1);
+            sfx('220,196');
+            resolvePenaltyRound(false, penMaxTimer, 'SHOT CLOCK EXPIRED (' + curA + '×' + curB + '=' + curAns + ')');
+            return;
+          }
+        } else if (compMode === 'league' || compMode === 'friendly') {
+          let prevLbl = formatMatchClock();
+          matchClock = Math.max(0, matchClock - step);
+          let curLbl = formatMatchClock();
+          if (curLbl !== prevLbl) {
+            moveBatch.clock_txt = curLbl;
+            moved = true;
+          }
+          if (matchClock <= 0) {
+            if (moved) setVarsBatch(moveBatch);
+            if (!injuryDone) {
+              triggerInjuryTimeBurst();
+            } else {
+              finishMatch();
+            }
+            return;
+          }
         }
       }
 
@@ -1235,19 +1806,88 @@
       submitAnswer(Number(typedBuf), -1);
     }
 
+    function onTacticPass() {
+      if (compMode === 'penalties') {
+        penAimSide = -1;
+        syncView();
+        sfx('493.88');
+        return;
+      }
+      if (compMode === 'training') {
+        trainHintVisible = false;
+        syncView();
+        sfx('440');
+        return;
+      }
+      tacticChoice = 'pass';
+      syncView();
+      sfx('493.88');
+    }
+
+    function onTacticShoot() {
+      if (compMode === 'penalties') {
+        penAimSide = 1;
+        syncView();
+        sfx('587.33');
+        return;
+      }
+      if (compMode === 'training') {
+        trainHintVisible = !trainHintVisible;
+        syncView();
+        sfx('523.25');
+        return;
+      }
+      if (attackStep >= 1) {
+        tacticChoice = 'shoot';
+        syncView();
+        sfx('659.25');
+      } else {
+        setVarsBatch({
+          tv_tag: 'BUILD UP',
+          tv_tag_col: '#0284c7',
+          tv_headline: 'Complete Pass 1 first to get into shooting or Free-Kick range!',
+          tv_sub: 'Once past midfield, toggle Shoot / FK anytime to fire early or keep passing for higher xG.'
+        });
+        sfx('392');
+      }
+    }
+
+    function onToggleHighContrast() {
+      hcMode = hcMode === 1 ? 0 : 1;
+      syncView();
+      sfx('523.25');
+    }
+
+    function onToggleReducedMotion() {
+      rmMode = rmMode === 1 ? 0 : 1;
+      if (compMode === 'penalties') {
+        penMaxTimer = rmMode === 1 ? PEN_CLOCK_RM : PEN_CLOCK_STD;
+        penTimer = Math.min(penMaxTimer, penTimer + (rmMode === 1 ? 3.0 : 0));
+      }
+      syncView();
+      sfx('493.88');
+    }
+
+    function onToggleAudio() {
+      sfxOn = sfxOn === 1 ? 0 : 1;
+      syncView();
+      if (sfxOn === 1) playTone('659.25');
+    }
+
     function onToggleShotMap() {
       shotMapOpen = shotMapOpen === 1 ? 0 : 1;
       setVar('shot_map_vis', shotMapOpen);
-      playTone('523.25');
+      sfx('523.25');
     }
 
     function onOpenHub() {
       hubOpen = 1;
       ftOpen = 0;
       viewDiv = currentDiv;
+      hubTab = compMode === 'training' ? 2 : (compMode === 'penalties' ? 3 : (compMode === 'friendly' ? 1 : 0));
       setVar('ft_vis', 0);
       syncHubUi();
-      playTone('440');
+      sfx('440');
     }
 
     function onCloseHub() {
@@ -1256,9 +1896,10 @@
     }
 
     function onSelectTab(tArg) {
-      hubTab = Number(tArg) === 1 ? 1 : 0;
+      let t = Number(tArg);
+      hubTab = (t >= 0 && t <= 3) ? t : 0;
       syncHubUi();
-      playTone('493.88');
+      sfx('493.88');
     }
 
     function onStepDiv(deltaArg) {
@@ -1266,7 +1907,7 @@
       viewDiv = clamp(viewDiv + d, 0, 2);
       currentDiv = viewDiv;
       syncHubUi();
-      playTone('440');
+      sfx('440');
     }
 
     function onPlayLeague() {
@@ -1278,13 +1919,13 @@
     function onTogglePickSide() {
       pickingSide = pickingSide === 0 ? 1 : 0;
       syncHubUi();
-      playTone('523.25');
+      sfx('523.25');
     }
 
     function onCycleFocusSet() {
       focusSetIdx = (focusSetIdx + 1) % FOCUS_SETS.length;
       syncHubUi();
-      playTone('587.33');
+      sfx('587.33');
     }
 
     function onNationPick(slotArg) {
@@ -1298,11 +1939,21 @@
         if (friendlyHome === idx) friendlyHome = (idx + 1) % NATIONS.length;
       }
       syncHubUi();
-      playTone('659.25');
+      sfx('659.25');
     }
 
     function onPlayFriendly() {
       compMode = 'friendly';
+      startMatch();
+    }
+
+    function onPlayTraining() {
+      compMode = 'training';
+      startMatch();
+    }
+
+    function onPlayPenalties() {
+      compMode = 'penalties';
       startMatch();
     }
 
@@ -1314,7 +1965,7 @@
       startMatch();
     }
 
-    // ── Headless Verification & Telemetry Exports ──
+    // ── Headless Verification Exports (Deterministic Test Contract) ──
     function getMatchState() {
       return {
         compMode: compMode,
@@ -1322,6 +1973,16 @@
         homeGoals: homeGoals,
         awayGoals: awayGoals,
         attackStep: attackStep,
+        tacticChoice: tacticChoice,
+        freeKickReady: freeKickReady,
+        possession: possession,
+        pressLine: pressLine,
+        xgMomentum: xgMomentum,
+        injuryActive: injuryActive,
+        penRound: penRound,
+        hcMode: hcMode,
+        rmMode: rmMode,
+        sfxOn: sfxOn,
         curA: curA,
         curB: curB,
         curAns: curAns,
@@ -1349,6 +2010,12 @@
 
     function testFinishMatch() {
       finishMatch();
+      return getMatchState();
+    }
+
+    function testTriggerInjuryTime() {
+      matchClock = 0.02;
+      onTick(0.05);
       return getMatchState();
     }
   "))

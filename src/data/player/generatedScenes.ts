@@ -1904,7 +1904,7 @@ export const PRESET_OPTIONS: ScenePresetOption[] = [
     "kind": "lab",
     "isPlayableScene": true,
     "has3D": false,
-    "label": "Times Table Football Stars — Pitch Geometry & Leagues",
+    "label": "Times Table Football Stars — Tactical Pitch Geometry & Modes",
     "stage": "KS2/KS3 MATHEMATICS",
     "oakId": "OAK-KS2-MAT-TIMESTABL",
     "oakUnit": "ks2-mathematics-times-tables-football",

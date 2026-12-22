@@ -886,7 +886,8 @@ function testTimesTablesFootball(ASTScriptVM: any, resetRng: (seed: number) => v
   assert.ok(closeGeom.value.xg > farGeom.value.xg, 'Closer shot must increase Expected Goals (xG)');
   assert.ok(closeGeom.value.strikeDeg > 10 && closeGeom.value.strikeDeg < 20, `Expected ~14° strike angle, got ${closeGeom.value.strikeDeg}`);
 
-  // 2. Chain 3 correct answers (Pass 1 -> Pass 2 -> STRIKE) to score a goal
+  // 2. Chain 3 correct answers (Pass 1 -> Pass 2 -> STRIKE) to score a goal & lift possession/press/xG
+  const initialState = callChecked('getMatchState').value;
   for (let i = 0; i < 3; i++) {
     const r = callChecked('testSubmitCorrect');
     maxSteps = Math.max(maxSteps, r.steps || 0);
@@ -895,30 +896,72 @@ function testTimesTablesFootball(ASTScriptVM: any, resetRng: (seed: number) => v
   assert.equal(afterGoal.homeGoals, 1, `Expected 1 goal after 3-pass chain, got ${afterGoal.homeGoals}`);
   assert.equal(afterGoal.shotsCount, 1, `Expected 1 shot recorded, got ${afterGoal.shotsCount}`);
   assert.ok(afterGoal.totalXg > 0.05, `Expected positive xG, got ${afterGoal.totalXg}`);
+  assert.ok(afterGoal.possession > initialState.possession, 'Streak must raise possession %');
+  assert.ok(afterGoal.pressLine > initialState.pressLine, 'Streak must push pressing line forward');
+  assert.ok(afterGoal.xgMomentum > 1.0, 'Streak must boost xG momentum multiplier');
   assert.equal(engine.vars.tv_tag, 'GOAL!', `Expected GOAL! TV tag, got ${engine.vars.tv_tag}`);
 
-  // 3. Wrong answer triggers counter-attack DEFEND! -> next right answer triggers SAVE!
+  // 2b. Tactical Set-Piece / Early Shoot choice at Pass 1 -> shoots immediately instead of requiring Pass 2
+  const rPass1 = callChecked('testSubmitCorrect');
+  const rSetShoot = callChecked('onTacticShoot');
+  const rEarlyGoal = callChecked('testSubmitCorrect');
+  maxSteps = Math.max(maxSteps, rPass1.steps || 0, rSetShoot.steps || 0, rEarlyGoal.steps || 0);
+  assert.equal(rEarlyGoal.value.homeGoals, 2, 'Choosing Shoot/Free-Kick at step 1 must allow immediate strike');
+
+  // 3. Wrong answer triggers counter-attack DEFEND! without dead-stopping flow -> next right answer triggers SAVE!
+  const possBeforeMiss = rEarlyGoal.value.possession;
   const rWrong = callChecked('testSubmitWrong');
   maxSteps = Math.max(maxSteps, rWrong.steps || 0);
-  assert.equal(callChecked('getMatchState').value.attackStep, -1, 'Miss should trigger counter-attack save challenge');
+  assert.equal(rWrong.value.attackStep, -1, 'Miss should trigger counter-attack save challenge');
+  assert.ok(rWrong.value.possession < possBeforeMiss, 'Miss should lower possession %');
   assert.equal(engine.vars.tv_tag, 'DEFEND!');
   const rSave = callChecked('testSubmitCorrect');
   maxSteps = Math.max(maxSteps, rSave.steps || 0);
   assert.equal(engine.vars.tv_tag, 'SAVE!', 'Solving save challenge should trigger goalkeeper save');
 
-  // 4. Tick clock & finish league match -> +3 league points for 1-0 win
-  const rTick = callChecked('onTick', 0.05);
-  maxSteps = Math.max(maxSteps, rTick.steps || 0);
+  // 4. 90' Injury-Time Burst & Finish League Match -> +3 league points for 2-0 win
+  const rInj = callChecked('testTriggerInjuryTime');
+  maxSteps = Math.max(maxSteps, rInj.steps || 0);
+  assert.equal(rInj.value.injuryActive, true, 'Clock reaching 90m must trigger Injury-Time Burst');
+  assert.ok(String(engine.vars.clock_txt).startsWith("90'+"), `Expected 90'+ clock label, got ${engine.vars.clock_txt}`);
   const rFt = callChecked('testFinishMatch');
   maxSteps = Math.max(maxSteps, rFt.steps || 0);
   assert.equal(rFt.value.ftOpen, 1, 'Full-time overlay should open on match finish');
-  assert.equal(rFt.value.leaguePts, 3, `Expected 3 league points for 1-0 win, got ${rFt.value.leaguePts}`);
+  assert.equal(rFt.value.leaguePts, 3, `Expected 3 league points for win, got ${rFt.value.leaguePts}`);
 
   // 5. Switch to International Friendly mode
   const rNat = callChecked('onNationPick', '1'); // BRA
   const rIntl = callChecked('onPlayFriendly');
   maxSteps = Math.max(maxSteps, rNat.steps || 0, rIntl.steps || 0);
   assert.equal(callChecked('getMatchState').value.compMode, 'friendly', 'Expected friendly competition mode');
+
+  // 6. Training Ground mode: wrong answer shows COACH TIP, never concedes or enters DEFEND!
+  const rTrain = callChecked('onPlayTraining');
+  const rTrainMiss = callChecked('testSubmitWrong');
+  const rTrainHint = callChecked('onTacticShoot');
+  maxSteps = Math.max(maxSteps, rTrain.steps || 0, rTrainMiss.steps || 0, rTrainHint.steps || 0);
+  assert.equal(rTrainMiss.value.compMode, 'training');
+  assert.equal(rTrainMiss.value.awayGoals, 0, 'Training Ground must never concede goals');
+  assert.notEqual(rTrainMiss.value.attackStep, -1, 'Training Ground must not trigger DEFEND! turnover');
+  assert.equal(engine.vars.tv_tag, 'COACH TIP');
+
+  // 7. Timed Penalty Shootout mode: aim corner + strike advances shootout round
+  const rPen = callChecked('onPlayPenalties');
+  const rAim = callChecked('onTacticShoot');
+  const rKick = callChecked('testSubmitCorrect');
+  maxSteps = Math.max(maxSteps, rPen.steps || 0, rAim.steps || 0, rKick.steps || 0);
+  assert.equal(rKick.value.compMode, 'penalties');
+  assert.equal(rKick.value.penRound, 1, 'Penalty strike must resolve round 1');
+  assert.equal(engine.vars.pen_vis, 1, 'Penalty scorebug strip should be visible');
+
+  // 8. SEND / Accessibility toggles: High Contrast, Reduced Motion, Audio Cues
+  const rHc = callChecked('onToggleHighContrast');
+  const rRm = callChecked('onToggleReducedMotion');
+  const rSfx = callChecked('onToggleAudio');
+  maxSteps = Math.max(maxSteps, rHc.steps || 0, rRm.steps || 0, rSfx.steps || 0);
+  assert.equal(engine.vars.hc_mode, 1, 'High Contrast toggle should enable hc_mode');
+  assert.equal(engine.vars.rm_mode, 1, 'Reduced Motion toggle should enable rm_mode');
+  assert.equal(engine.vars.sfx_on, 0, 'Audio Cues toggle should mute sfx_on');
 
   assert.ok(maxSteps <= STEP_CEILING, `Times Table Football Stars step count ${maxSteps} exceeded ceiling ${STEP_CEILING}`);
   return {
