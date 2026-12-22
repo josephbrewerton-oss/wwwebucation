@@ -2,7 +2,7 @@
 // Ultra-Low-Bandwidth Offline Engine & Service Worker for the Lumina Open Cartridge Portal
 // Designed for developing nations, metered data plans, and air-gapped schools.
 // Cache key is bound directly to the curriculum composite digest for content-addressed immutability.
-const MANIFEST_HASH = '57d5fc50dc42';
+const MANIFEST_HASH = 'abb4f8aca6dd';
 const CACHE_NAME = `stj-manifest-v4-${MANIFEST_HASH}`;
 
 // Tiny critical shell precached synchronously during install (< 200ms activation)
@@ -119,6 +119,9 @@ const PRECACHE_ASSETS = [
   './player/player-gestures.ast'
 ];
 
+// Auto-populated at build time by vite.config.ts (swBuildDigestPlugin) with hashed curriculum-ks[1-4] chunks
+const LAZY_KNOWLEDGE_CHUNKS = ["./assets/curriculum-ks1-COYOakqs.js","./assets/curriculum-ks2-R4vTrQoN.js","./assets/curriculum-ks3-ChIQ4uNP.js","./assets/curriculum-ks4-C4Dz8Q_L.js"];
+
 function isStandaloneSubAppPath(pathname) {
   return (
     /\/player\.html$/i.test(pathname) ||
@@ -166,9 +169,13 @@ async function warmOfflineCacheInBackground() {
     // never competes for HTTP/2 streams or triggers CDN connection resets on first boot.
     await delay(4000);
     const cache = await caches.open(CACHE_NAME);
+    const backgroundAssets = [
+      ...PRECACHE_ASSETS.slice(CRITICAL_BOOT_ASSETS.length),
+      ...LAZY_KNOWLEDGE_CHUNKS,
+    ];
     const batchSize = 2;
-    for (let i = CRITICAL_BOOT_ASSETS.length; i < PRECACHE_ASSETS.length; i += batchSize) {
-      const batch = PRECACHE_ASSETS.slice(i, i + batchSize);
+    for (let i = 0; i < backgroundAssets.length; i += batchSize) {
+      const batch = backgroundAssets.slice(i, i + batchSize);
       await Promise.allSettled(
         batch.map(async (url) => {
           const existing = await cache.match(url);
