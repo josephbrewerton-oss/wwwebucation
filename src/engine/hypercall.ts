@@ -6,8 +6,14 @@ import { generateSessionReport, downloadReportAsHtml } from '../utils/sessionRep
 import { getBufferedLesson, putBufferedLesson, CachedLessonRecord, getTopicAdapter, getBufferedQuestion } from '../services/dbStore';
 import { getActiveCurriculumTree, CurriculumProviderKey } from '../data/curriculumRegistry';
 import { aiCaller } from './aicaller';
-import { findCurriculumKnowledge } from '../data/oakCurriculumKnowledge';
-import { resolveCurriculumRoute, getQuestionForRoute, CurriculumRouteNode, ALL_CURRICULUM_ROUTES } from '../curriculum/curriculumMesh';
+import { loadCurriculumKnowledge } from '../data/oakCurriculumKnowledge';
+import {
+  resolveCurriculumRoute,
+  ensureRouteKnowledgeLoaded,
+  getQuestionForRoute,
+  CurriculumRouteNode,
+  ALL_CURRICULUM_ROUTES,
+} from '../curriculum/curriculumMesh';
 import { translateQuestionData, translateLessonData } from './translationService';
 import { SUPPORTED_LANGUAGES } from './operational-language';
 import { MathQuestionGenerator } from './mathQuestionGenerator';
@@ -298,7 +304,7 @@ const AST_NODE_MAP = new Map<string, { execute: (intent: string, payload: any) =
           if (payload?.topic && payload?.subject) {
             const topicKey = `${payload.subject}_${payload.topic}`.toLowerCase().replace(/[^a-z0-9_]/g, '_');
             const adapter = await getTopicAdapter(topicKey).catch(() => null);
-            const knowledge = findCurriculumKnowledge(payload.stage || 'KS2', payload.subject, payload.topic);
+            const knowledge = await loadCurriculumKnowledge(payload.stage || 'KS2', payload.subject, payload.topic);
             return {
               coreAxiom: knowledge?.coreAxiom || adapter?.curriculumGuardrails?.[0] || '',
               cognitiveTrap: knowledge?.cognitiveTrap || adapter?.commonMisconceptions?.[0] || '',
@@ -496,8 +502,10 @@ const AST_NODE_MAP = new Map<string, { execute: (intent: string, payload: any) =
 
           // 2. Query deterministic Curriculum Route Mesh for Verified Questions & Invariants
           const topicCacheKey = `${stage}_${subject}_${topic}`.toLowerCase();
+          const offlineKnowledge =
+            (await ensureRouteKnowledgeLoaded(route)) ||
+            (await loadCurriculumKnowledge(stage, subject, topic));
           const routeQuestion = route ? getQuestionForRoute(route, lessonTitle, payload?.forceVariation, activeSeedToken, excludePrompt) : null;
-          const offlineKnowledge = findCurriculumKnowledge(stage, subject, topic);
 
           // Determine current pedagogical stage (Hook -> Axiom -> Practice -> Pivot -> Mastery)
           let targetPedagogicalStage: PedagogicalStage = payload?.pedagogicalStage;

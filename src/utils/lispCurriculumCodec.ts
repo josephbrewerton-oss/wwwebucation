@@ -12,7 +12,7 @@
  * - Single source of truth for air-gapped optical QR & P2P mesh transfer
  */
 
-import { CurriculumTopicEntry } from '../data/curriculumKnowledgeExpansion';
+import type { CurriculumTopicEntry } from '../data/knowledge/types';
 
 export interface LispCurriculumQuestion {
   id: string;

@@ -3,7 +3,7 @@
 // Key Stage 3 Religious Education (Catholic Theology, Creeds, Confirmation, Paschal Mystery & Rosary)
 // Modularized extracted topics ensuring all curriculum data files remain strictly maintainable and < 600 lines.
 
-import type { CurriculumTopicEntry } from '../curriculumKnowledgeExpansion';
+import type { CurriculumTopicEntry } from '../knowledge/types';
 
 export const CATHOLIC_KS3_KNOWLEDGE: Record<string, CurriculumTopicEntry> = {
   'ks3:religious-education-catholic:holy-trinity-creed': {

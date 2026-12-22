@@ -11,7 +11,7 @@ import { EngineFlow } from './engineflow';
 import { extractQuestionFromAst, healSExprString } from '../utils/astQuestionExtractor';
 import { saveVerifiedAST, saveVfsView } from '../services/dbStore';
 import { MathQuestionGenerator } from './mathQuestionGenerator';
-import { findCurriculumKnowledge } from '../data/oakCurriculumKnowledge';
+import { findCurriculumKnowledge, loadCurriculumKnowledge } from '../data/oakCurriculumKnowledge';
 import { isStrictAirGapMode } from '../services/privacyGuard';
 import { getAssetUrl } from '../utils/url';
 import type { HyperMessage, HyperNodeResult } from './hypercall';
@@ -1244,6 +1244,11 @@ export class HypervisorHost {
    */
   public async executeInference(req: HypervisorInferenceRequest): Promise<HypervisorInferenceResult> {
     this.ensureWorkerIframe();
+    await loadCurriculumKnowledge(
+      req.keyStage || 'Key Stage 2',
+      req.subject || 'Science',
+      req.unit || 'Curriculum'
+    ).catch(() => null);
     const requestId = `req_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
     const timeoutMs = req.timeoutMs || 30000;
     const startTime = Date.now();

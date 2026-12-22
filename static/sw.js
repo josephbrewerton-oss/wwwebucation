@@ -119,6 +119,9 @@ const PRECACHE_ASSETS = [
   './player/player-gestures.ast'
 ];
 
+// Auto-populated at build time by vite.config.ts (swBuildDigestPlugin) with hashed curriculum-ks[1-4] chunks
+const LAZY_KNOWLEDGE_CHUNKS = [];
+
 function isStandaloneSubAppPath(pathname) {
   return (
     /\/player\.html$/i.test(pathname) ||
@@ -166,9 +169,13 @@ async function warmOfflineCacheInBackground() {
     // never competes for HTTP/2 streams or triggers CDN connection resets on first boot.
     await delay(4000);
     const cache = await caches.open(CACHE_NAME);
+    const backgroundAssets = [
+      ...PRECACHE_ASSETS.slice(CRITICAL_BOOT_ASSETS.length),
+      ...LAZY_KNOWLEDGE_CHUNKS,
+    ];
     const batchSize = 2;
-    for (let i = CRITICAL_BOOT_ASSETS.length; i < PRECACHE_ASSETS.length; i += batchSize) {
-      const batch = PRECACHE_ASSETS.slice(i, i + batchSize);
+    for (let i = 0; i < backgroundAssets.length; i += batchSize) {
+      const batch = backgroundAssets.slice(i, i + batchSize);
       await Promise.allSettled(
         batch.map(async (url) => {
           const existing = await cache.match(url);

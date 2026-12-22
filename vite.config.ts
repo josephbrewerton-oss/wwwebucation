@@ -261,9 +261,17 @@ function swBuildDigestPlugin(): import('vite').Plugin {
         .digest('hex')
         .substring(0, 12);
 
-      const updated = swContent.replace(
+      const knowledgeChunks = assetFiles
+        .filter((f) => /^curriculum-ks[1-4]-[^.]+\.js$/.test(f))
+        .map((f) => `./assets/${f}`);
+
+      let updated = swContent.replace(
         /const MANIFEST_HASH = '[^']+';/,
         `const MANIFEST_HASH = '${buildDigest}';`
+      );
+      updated = updated.replace(
+        /const LAZY_KNOWLEDGE_CHUNKS = \[[^\]]*\];/,
+        `const LAZY_KNOWLEDGE_CHUNKS = ${JSON.stringify(knowledgeChunks)};`
       );
       if (updated !== swContent) {
         fs.writeFileSync(swDistPath, updated, 'utf8');
@@ -473,7 +481,8 @@ export default defineConfig(({ mode }) => ({
           return !dep.includes('bsl-engine') &&
                  !dep.includes('cartridge-vault') &&
                  !dep.includes('hypervisor') &&
-                 !dep.includes('ai-core');
+                 !dep.includes('ai-core') &&
+                 !dep.includes('curriculum-ks');
         });
       },
     },
@@ -512,6 +521,18 @@ export default defineConfig(({ mode }) => ({
           }
           if (id.includes('cartridgeStore') || id.includes('embeddedCoreCartridges')) {
             return 'cartridge-vault';
+          }
+          if (id.includes('/src/data/knowledge/ks1')) {
+            return 'curriculum-ks1';
+          }
+          if (id.includes('/src/data/knowledge/ks2')) {
+            return 'curriculum-ks2';
+          }
+          if (id.includes('/src/data/knowledge/ks3') || id.includes('/src/data/catholic/reKs3CurriculumKnowledge')) {
+            return 'curriculum-ks3';
+          }
+          if (id.includes('/src/data/knowledge/ks4')) {
+            return 'curriculum-ks4';
           }
         },
       },

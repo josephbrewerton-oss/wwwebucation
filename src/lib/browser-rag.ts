@@ -1,5 +1,5 @@
 // src/lib/browser-rag.ts
-import { findCurriculumKnowledge } from '../data/oakCurriculumKnowledge';
+import { loadCurriculumKnowledge } from '../data/oakCurriculumKnowledge';
 import { getAssetUrl } from '../utils/url';
 import { parseAstOrJson } from '../utils/astDataCodec';
 
@@ -165,7 +165,7 @@ export async function getLessonManifest(
 
   // Graceful fallback: synthesize manifest from knowledge base to prevent unhandled 404s
   console.warn(`[getLessonManifest] Fallback synthesized for: ${id} (${manifestPath})`);
-  const knowledge = findCurriculumKnowledge('', '', id);
+  const knowledge = await loadCurriculumKnowledge('', '', id);
   const fallbackManifest = {
     m: {
       d: id,

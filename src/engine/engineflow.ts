@@ -4,6 +4,7 @@ import { ASTFlowGovernor, GovernedQuestion, RawASTQuestion } from './astGovernor
 import { PromptASTPreParser } from './promptAstparser';
 import { runLocalInference } from './EdgeCognitiveEngine';
 import { OakStage, OakSubject, OakTopic } from '../curriculum/oakCatalogue';
+import { loadCurriculumKnowledge } from '../data/oakCurriculumKnowledge';
 
 export interface GenerationRequest {
   subject: string;
@@ -37,6 +38,9 @@ export class EngineFlow {
     req: GenerationRequest
   ): Promise<GovernedQuestion> {
     const topicKey = `${req.keyStage}_${req.subject}_${req.topic}`.toLowerCase();
+
+    // 0. Ensure the active Key Stage knowledge pack is hydrated for 1-shot exemplar grounding
+    await loadCurriculumKnowledge(req.keyStage, req.subject, req.topic).catch(() => null);
 
     // 1. Build token-dense prompt for multiple-choice quiz format
     const prompt = PromptASTPreParser.parseForInference({

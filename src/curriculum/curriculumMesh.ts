@@ -8,7 +8,11 @@
  */
 
 import { OAK_CURRICULUM_CATALOGUE, OakStage, OakLesson } from './oakCatalogue';
-import { findCurriculumKnowledge, CurriculumTopicKnowledge } from '../data/oakCurriculumKnowledge';
+import {
+  findCurriculumKnowledge,
+  loadCurriculumKnowledge,
+  type CurriculumTopicKnowledge,
+} from '../data/oakCurriculumKnowledge';
 import { MathQuestionGenerator } from '../engine/mathQuestionGenerator';
 import { initCurriculumPackStore, getInstalledCurriculumPacks } from '../services/curriculumPackStore';
 import { saveVfsView, getVfsView } from '../services/dbStore';
@@ -129,56 +133,14 @@ function compileCurriculumMesh() {
           ? 'procedural_generator'
           : 'curriculum_bank';
 
-        const questions: CurriculumQuestionItem[] = (knowledge?.questions || []).map((q, idx) => ({
-          id: q.id || `q_${stage.id}_${sub.id}_${top.id}_${idx + 1}`,
-          prompt: q.prompt,
-          options: q.options,
-          answerKey: q.answerKey,
-          explanation: q.explanation || knowledge?.coreAxiom || 'Review core curriculum principles.',
-          hint: q.hint || knowledge?.scaffoldHints.level1 || 'Focus on foundational definitions.',
-          misconceptions: q.options.map((_, optIdx) => {
-            if (optIdx === q.answerKey) return 'Correct! Accurately applies curriculum rules.';
-            return `Common trap: ${knowledge?.cognitiveTrap || 'Confuses fundamental properties.'}`;
-          }),
-          stageBadge: `${stage.title} • ${sub.title}`,
-          stepLabel: knowledge?.title || top.title,
-        }));
-
-        // Map lessons with semantic question bindings (matching title keywords or falling back gracefully)
-        const lessons: CurriculumLessonNode[] = (top.lessons || []).map((l: OakLesson, lIdx: number) => {
-          let matchedQ = questions[lIdx] || questions[0];
-          if (questions.length > 1 && l.title) {
-            const stopWords = new Set(['lesson', '1', '2', '3', '4', '5', 'and', 'the', 'of', 'in', 'for', 'with', 'vs']);
-            const lTokens = l.title
-              .toLowerCase()
-              .split(/[^a-z0-9]+/)
-              .filter((w) => w.length > 2 && !stopWords.has(w));
-
-            let bestScore = 0;
-            for (const q of questions) {
-              let score = 0;
-              const text = `${q.prompt} ${q.explanation} ${q.hint}`.toLowerCase();
-              for (const tok of lTokens) {
-                if (text.includes(tok)) score += 2;
-              }
-              if (score > bestScore) {
-                bestScore = score;
-                matchedQ = q;
-              }
-            }
-          }
-
-          return {
-            id: l.id,
-            title: l.title,
-            lessonNumber: l.lessonNumber ?? lIdx + 1,
-            urn: `${urn}:${l.id}`,
-            questionRefId: matchedQ?.id,
-            question: matchedQ,
-          };
-        });
-
         const csn = generateCurriculumStockNumber(stage.id, sub.id, top.id);
+
+        const lessons: CurriculumLessonNode[] = (top.lessons || []).map((l: OakLesson, lIdx: number) => ({
+          id: l.id,
+          title: l.title,
+          lessonNumber: l.lessonNumber ?? lIdx + 1,
+          urn: `${urn}:${l.id}`,
+        }));
 
         const routeNode: CurriculumRouteNode = {
           csn,
@@ -191,15 +153,18 @@ function compileCurriculumMesh() {
           topicId: top.id,
           topicTitle: top.title,
           executionEngine,
-          axiom: knowledge?.coreAxiom || `Core invariant rule for ${top.title} at ${stage.title}.`,
-          cognitiveTrap: knowledge?.cognitiveTrap || `Frequent misconception regarding ${top.title}.`,
-          hook: knowledge?.hook || `Real-world context for ${top.title}.`,
-          guidedStep: knowledge?.guidedStep || `Examine the defining properties of ${top.title}.`,
-          socraticPivot: knowledge?.socraticPivot || `What is the essential characteristic of ${top.title}?`,
-          scaffoldHints: knowledge?.scaffoldHints,
+          axiom: `Core invariant rule for ${top.title} at ${stage.title}.`,
+          cognitiveTrap: `Frequent misconception regarding ${top.title}.`,
+          hook: `Real-world context for ${top.title}.`,
+          guidedStep: `Examine the defining properties of ${top.title}.`,
+          socraticPivot: `What is the essential characteristic of ${top.title}?`,
           lessons,
-          questions,
+          questions: [],
         };
+
+        if (knowledge) {
+          hydrateRouteFromKnowledge(routeNode, knowledge);
+        }
 
         ALL_CURRICULUM_ROUTES.push(routeNode);
 
@@ -221,6 +186,82 @@ function compileCurriculumMesh() {
       }
     }
   }
+}
+
+function hydrateRouteFromKnowledge(
+  routeNode: CurriculumRouteNode,
+  knowledge: CurriculumTopicKnowledge
+): void {
+  const questions: CurriculumQuestionItem[] = (knowledge.questions || []).map((q, idx) => ({
+    id: q.id || `q_${routeNode.stageId}_${routeNode.subjectId}_${routeNode.topicId}_${idx + 1}`,
+    prompt: q.prompt,
+    options: q.options,
+    answerKey: q.answerKey,
+    explanation: q.explanation || knowledge.coreAxiom || 'Review core curriculum principles.',
+    hint: q.hint || knowledge.scaffoldHints.level1 || 'Focus on foundational definitions.',
+    misconceptions: q.options.map((_, optIdx) => {
+      if (optIdx === q.answerKey) return 'Correct! Accurately applies curriculum rules.';
+      return `Common trap: ${knowledge.cognitiveTrap || 'Confuses fundamental properties.'}`;
+    }),
+    stageBadge: `${routeNode.stageTitle} • ${routeNode.subjectTitle}`,
+    stepLabel: knowledge.title || routeNode.topicTitle,
+  }));
+
+  routeNode.axiom = knowledge.coreAxiom || routeNode.axiom;
+  routeNode.cognitiveTrap = knowledge.cognitiveTrap || routeNode.cognitiveTrap;
+  routeNode.hook = knowledge.hook || routeNode.hook;
+  routeNode.guidedStep = knowledge.guidedStep || routeNode.guidedStep;
+  routeNode.socraticPivot = knowledge.socraticPivot || routeNode.socraticPivot;
+  routeNode.scaffoldHints = knowledge.scaffoldHints || routeNode.scaffoldHints;
+  routeNode.questions = questions;
+
+  // Bind semantic lesson questions
+  routeNode.lessons = routeNode.lessons.map((l, lIdx) => {
+    let matchedQ = questions[lIdx] || questions[0];
+    if (questions.length > 1 && l.title) {
+      const stopWords = new Set(['lesson', '1', '2', '3', '4', '5', 'and', 'the', 'of', 'in', 'for', 'with', 'vs']);
+      const lTokens = l.title
+        .toLowerCase()
+        .split(/[^a-z0-9]+/)
+        .filter((w) => w.length > 2 && !stopWords.has(w));
+
+      let bestScore = 0;
+      for (const q of questions) {
+        let score = 0;
+        const text = `${q.prompt} ${q.explanation} ${q.hint}`.toLowerCase();
+        for (const tok of lTokens) {
+          if (text.includes(tok)) score += 2;
+        }
+        if (score > bestScore) {
+          bestScore = score;
+          matchedQ = q;
+        }
+      }
+    }
+    return {
+      ...l,
+      questionRefId: matchedQ?.id,
+      question: matchedQ,
+    };
+  });
+}
+
+/**
+ * Lazily loads only the matching Key Stage pack and hydrates a route's question bank & axioms in place.
+ */
+export async function ensureRouteKnowledgeLoaded(
+  routeNode: CurriculumRouteNode | null | undefined
+): Promise<CurriculumTopicKnowledge | null> {
+  if (!routeNode) return null;
+  const knowledge = await loadCurriculumKnowledge(
+    routeNode.stageTitle || routeNode.stageId,
+    routeNode.subjectTitle,
+    routeNode.topicTitle
+  );
+  if (knowledge && routeNode.questions.length === 0) {
+    hydrateRouteFromKnowledge(routeNode, knowledge);
+  }
+  return knowledge;
 }
 
 // Execute initial mesh assembly
@@ -613,7 +654,18 @@ export function getQuestionForRoute(
   seedToken?: string,
   excludePrompt?: string
 ): CurriculumQuestionItem | null {
-  if (!route || route.questions.length === 0) return null;
+  if (!route) return null;
+  if (route.questions.length === 0) {
+    const cachedKnowledge = findCurriculumKnowledge(
+      route.stageTitle || route.stageId,
+      route.subjectTitle,
+      route.topicTitle
+    );
+    if (cachedKnowledge) {
+      hydrateRouteFromKnowledge(route, cachedKnowledge);
+    }
+  }
+  if (route.questions.length === 0) return null;
 
   const cleanExclude = stripPromptDecorators(excludePrompt || '').toLowerCase();
   const isMatch = (prompt: string) => {
