@@ -333,6 +333,10 @@ function createHeadlessPlayer(
   if (opts.loadArcade) {
     loadScript('ast-chips.js');
     loadScript('ast-arcade-runtime.js');
+    loadScript('ast-arcade-crossword.js');
+    loadScript('ast-arcade-match.js');
+    loadScript('ast-arcade-circuit.js');
+    loadScript('ast-arcade-brick.js');
   }
 
   // Parse player-gestures.ast from disk unless testing synchronous DEFAULT_SKILLS_AST boot
@@ -2419,11 +2423,19 @@ console.log('\n27. Testing 150-in-1 Electronic Project Lab Real Circuit Physics 
 // =============================================================================
 console.log('\n28. Pure Declarative Gesture VM (Custom Map Viewport, TileGrid & BrickBuilder):');
 {
-  const arcadeSrc = fs.readFileSync(path.resolve(process.cwd(), 'static/player/ast-arcade-runtime.js'), 'utf-8');
-  assert(
-    !arcadeSrc.includes('addEventListener(') && !arcadeSrc.includes('removeEventListener('),
-    'static/player/ast-arcade-runtime.js contains 0 direct addEventListener/removeEventListener calls'
-  );
+  for (const arcadeFile of [
+    'ast-arcade-runtime.js',
+    'ast-arcade-crossword.js',
+    'ast-arcade-match.js',
+    'ast-arcade-circuit.js',
+    'ast-arcade-brick.js',
+  ]) {
+    const arcadeSrc = fs.readFileSync(path.resolve(process.cwd(), 'static/player', arcadeFile), 'utf-8');
+    assert(
+      !arcadeSrc.includes('addEventListener(') && !arcadeSrc.includes('removeEventListener('),
+      `static/player/${arcadeFile} contains 0 direct addEventListener/removeEventListener calls`
+    );
+  }
 
   // 28a. interactive-map honors custom :viewport-target, :region-target, :pin-target
   const customMapAst = `

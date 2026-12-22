@@ -36,6 +36,10 @@ export async function runModularArchitectureInvariants(): Promise<number> {
       'ast-physics.js',
       'ast-chips.js',
       'ast-arcade-runtime.js',
+      'ast-arcade-crossword.js',
+      'ast-arcade-match.js',
+      'ast-arcade-circuit.js',
+      'ast-arcade-brick.js',
       'ast-script-vm.js',
       'ast-audio-synth.js',
       'ast-3d.js',
@@ -142,6 +146,12 @@ export async function runModularArchitectureInvariants(): Promise<number> {
       typeof ll.ensureMathPrimitives === 'function' &&
       typeof ll.ensurePhysics === 'function' &&
       typeof ll.ensureArcade === 'function' &&
+      typeof ll.getArcadeKeysForScene === 'function' &&
+      typeof ll.hasArcadeForScene === 'function' &&
+      typeof ll.ensureArcadeCrossword === 'function' &&
+      typeof ll.ensureArcadeMatch === 'function' &&
+      typeof ll.ensureArcadeCircuit === 'function' &&
+      typeof ll.ensureArcadeBrick === 'function' &&
       typeof ll.ensureScriptVm === 'function' &&
       typeof ll.ensureAudioSynth === 'function' &&
       typeof ll.ensure3D === 'function' &&
@@ -162,6 +172,32 @@ export async function runModularArchitectureInvariants(): Promise<number> {
       Object.keys(ll.LAZY_MODULES).length,
       LAZY_PLAYER_MODULES.size,
       `ASTLazyLoader.LAZY_MODULES must declare all ${LAZY_PLAYER_MODULES.size} deferred modules`
+    );
+    // Verify scene-scoped selective arcade peer loading (0 KB of unused labs/puzzles)
+    assert.deepStrictEqual(
+      Array.from(ll.getArcadeKeysForScene({ grids: [{ id: 'g1' }] })),
+      ['arcade'],
+      'Tile-grid scene must load ONLY core arcade runtime (0 KB chips/puzzles/labs)'
+    );
+    assert.deepStrictEqual(
+      Array.from(ll.getArcadeKeysForScene({ crosswords: [{ id: 'cw1' }] })),
+      ['arcade', 'arcadeCrossword'],
+      'Crossword scene must load ONLY core + crossword peer'
+    );
+    assert.deepStrictEqual(
+      Array.from(ll.getArcadeKeysForScene({ matchBoards: [{ id: 'mb1' }] })),
+      ['arcade', 'arcadeMatch'],
+      'Match-board scene must load ONLY core + match peer'
+    );
+    assert.deepStrictEqual(
+      Array.from(ll.getArcadeKeysForScene({ circuitLabs: [{ id: 'cl1' }] })),
+      ['chips', 'arcade', 'arcadeCircuit'],
+      'Circuit-lab scene must load ONLY chips + core + circuit peer'
+    );
+    assert.deepStrictEqual(
+      Array.from(ll.getArcadeKeysForScene({ brickBuilders: [{ id: 'bb1' }] })),
+      ['arcade', 'arcadeBrick'],
+      'Brick-builder scene must load ONLY core + brick peer'
     );
 
     // Verify zero-hardcoding manifest-driven ast-registry.js + lazy ast-registry-fallbacks.js hydration contract

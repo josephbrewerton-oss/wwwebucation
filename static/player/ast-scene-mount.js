@@ -1159,15 +1159,28 @@
           }
         };
         const _Arcade = global.ASTArcadeRuntime || (typeof window !== 'undefined' ? window.ASTArcadeRuntime : null);
-        if (_Arcade) {
+        const _ll = global.ASTLazyLoader || (typeof window !== 'undefined' ? window.ASTLazyLoader : null);
+        const _arcadePeersReady = Boolean(
+          _Arcade && (
+            !_ll || typeof _ll.hasArcadeForScene !== 'function'
+              ? (
+                  (!(Array.isArray(scene.crosswords) && scene.crosswords.length > 0) || Boolean(global.ASTCrosswordGrid)) &&
+                  (!(Array.isArray(scene.matchBoards) && scene.matchBoards.length > 0) || Boolean(global.ASTMatchBoard)) &&
+                  (!(Array.isArray(scene.circuitLabs) && scene.circuitLabs.length > 0) || Boolean(global.ASTCircuitLab)) &&
+                  (!(Array.isArray(scene.brickBuilders) && scene.brickBuilders.length > 0) || Boolean(global.ASTBrickBuilder)) &&
+                  (!(Array.isArray(scene.chips) && scene.chips.length > 0) || Boolean(global.ASTChipBus))
+                )
+              : _ll.hasArcadeForScene(scene)
+          )
+        );
+        if (_arcadePeersReady) {
           mountArcadeNow(_Arcade, false);
-        } else {
-          const _ll = global.ASTLazyLoader || (typeof window !== 'undefined' ? window.ASTLazyLoader : null);
-          if (_ll && typeof _ll.ensureArcade === 'function') {
-            _ll.ensureArcade(this).then((LoadedCtor) => {
-              mountArcadeNow(LoadedCtor, true);
-            }).catch(() => {});
-          }
+        } else if (_ll && typeof _ll.ensureArcade === 'function') {
+          _ll.ensureArcade(this, scene).then((LoadedCtor) => {
+            mountArcadeNow(LoadedCtor, true);
+          }).catch(() => {});
+        } else if (_Arcade) {
+          mountArcadeNow(_Arcade, false);
         }
       }
 

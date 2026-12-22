@@ -1000,10 +1000,14 @@
           (Array.isArray(scene.crosswords) && scene.crosswords.length > 0) ||
           (Array.isArray(scene.matchBoards) && scene.matchBoards.length > 0) ||
           (Array.isArray(scene.circuitLabs) && scene.circuitLabs.length > 0) ||
-          (Array.isArray(scene.brickBuilders) && scene.brickBuilders.length > 0)
+          (Array.isArray(scene.brickBuilders) && scene.brickBuilders.length > 0) ||
+          (Array.isArray(scene.chips) && scene.chips.length > 0)
         );
-        if (needsArcade && !global.ASTArcadeRuntime && !(typeof window !== 'undefined' && window.ASTArcadeRuntime) && typeof _llSubs.ensureArcade === 'function') {
-          subTasks.push(_llSubs.ensureArcade(this).catch(() => null));
+        const arcadeReadyForScene = typeof _llSubs.hasArcadeForScene === 'function'
+          ? _llSubs.hasArcadeForScene(scene)
+          : Boolean(global.ASTArcadeRuntime || (typeof window !== 'undefined' && window.ASTArcadeRuntime));
+        if (needsArcade && !arcadeReadyForScene && typeof _llSubs.ensureArcade === 'function') {
+          subTasks.push(_llSubs.ensureArcade(this, scene).catch(() => null));
         }
 
         const needsMapSkill = Boolean(

@@ -21,6 +21,10 @@
     physics: { file: 'ast-physics.js', check: () => Boolean(global.VectorMicroPhysics && global.VectorVerletPhysics && global.VectorEmitterCollection) },
     chips: { file: 'ast-chips.js', check: () => Boolean(global.ASTChipBus) },
     arcade: { file: 'ast-arcade-runtime.js', check: () => Boolean(global.ASTArcadeRuntime) },
+    arcadeCrossword: { file: 'ast-arcade-crossword.js', check: () => Boolean(global.ASTCrosswordGrid) },
+    arcadeMatch: { file: 'ast-arcade-match.js', check: () => Boolean(global.ASTMatchBoard) },
+    arcadeCircuit: { file: 'ast-arcade-circuit.js', check: () => Boolean(global.ASTCircuitLab) },
+    arcadeBrick: { file: 'ast-arcade-brick.js', check: () => Boolean(global.ASTBrickBuilder) },
     audioSynth: { file: 'ast-audio-synth.js', check: () => Boolean(global.ASTAudioSynth) },
     scriptVm: { file: 'ast-script-vm.js', check: () => Boolean(global.ASTScriptVM) },
     threeD: { file: 'ast-3d.js', check: () => Boolean(global.AST3DEngine) },
@@ -171,8 +175,54 @@
     return global.ASTChipBus || (typeof window !== 'undefined' ? window.ASTChipBus : null) || null;
   }
 
-  async function ensureArcade(engine) {
-    await loadKeys(['chips', 'arcade']);
+  function _sceneUsesSkill(scene, skillId) {
+    if (!scene || !Array.isArray(scene.skills)) return false;
+    return scene.skills.some((s) => s && (s.id === skillId || s.name === skillId));
+  }
+
+  function getArcadeKeysForScene(scene) {
+    const keys = [];
+    const needsChips = Boolean(
+      scene && (
+        (Array.isArray(scene.chips) && scene.chips.length > 0) ||
+        (Array.isArray(scene.circuitLabs) && scene.circuitLabs.length > 0) ||
+        _sceneUsesSkill(scene, 'electronic-lab')
+      )
+    );
+    if (needsChips) keys.push('chips');
+    keys.push('arcade');
+    if (scene) {
+      if ((Array.isArray(scene.crosswords) && scene.crosswords.length > 0) || _sceneUsesSkill(scene, 'crossword-puzzle')) {
+        keys.push('arcadeCrossword');
+      }
+      if ((Array.isArray(scene.matchBoards) && scene.matchBoards.length > 0) || _sceneUsesSkill(scene, 'drag-match')) {
+        keys.push('arcadeMatch');
+      }
+      if ((Array.isArray(scene.circuitLabs) && scene.circuitLabs.length > 0) || _sceneUsesSkill(scene, 'electronic-lab')) {
+        keys.push('arcadeCircuit');
+      }
+      if ((Array.isArray(scene.brickBuilders) && scene.brickBuilders.length > 0) || _sceneUsesSkill(scene, 'brick-builder')) {
+        keys.push('arcadeBrick');
+      }
+    }
+    return keys;
+  }
+
+  function hasArcadeForScene(scene) {
+    const keys = getArcadeKeysForScene(scene);
+    for (let i = 0; i < keys.length; i++) {
+      const entry = LAZY_MODULES[keys[i]];
+      if (!entry || typeof entry.check !== 'function' || !entry.check()) {
+        return false;
+      }
+    }
+    return true;
+  }
+
+  async function ensureArcade(engine, scene) {
+    const targetScene = scene || (engine && engine.scene) || null;
+    const keys = getArcadeKeysForScene(targetScene);
+    await loadKeys(keys);
     const _Arcade = global.ASTArcadeRuntime || (typeof window !== 'undefined' ? window.ASTArcadeRuntime : null);
     if (_Arcade && typeof _Arcade.registerWithGestures === 'function') {
       _Arcade.registerWithGestures();
@@ -181,6 +231,38 @@
       engine.arcade = new _Arcade(engine);
     }
     return _Arcade || null;
+  }
+
+  async function ensureArcadeCrossword(engine) {
+    await loadKeys(['arcade', 'arcadeCrossword']);
+    const _Arcade = global.ASTArcadeRuntime || (typeof window !== 'undefined' ? window.ASTArcadeRuntime : null);
+    if (_Arcade && typeof _Arcade.registerWithGestures === 'function') _Arcade.registerWithGestures();
+    if (engine && _Arcade && !engine.arcade) engine.arcade = new _Arcade(engine);
+    return global.ASTCrosswordGrid || (typeof window !== 'undefined' ? window.ASTCrosswordGrid : null) || null;
+  }
+
+  async function ensureArcadeMatch(engine) {
+    await loadKeys(['arcade', 'arcadeMatch']);
+    const _Arcade = global.ASTArcadeRuntime || (typeof window !== 'undefined' ? window.ASTArcadeRuntime : null);
+    if (_Arcade && typeof _Arcade.registerWithGestures === 'function') _Arcade.registerWithGestures();
+    if (engine && _Arcade && !engine.arcade) engine.arcade = new _Arcade(engine);
+    return global.ASTMatchBoard || (typeof window !== 'undefined' ? window.ASTMatchBoard : null) || null;
+  }
+
+  async function ensureArcadeCircuit(engine) {
+    await loadKeys(['chips', 'arcade', 'arcadeCircuit']);
+    const _Arcade = global.ASTArcadeRuntime || (typeof window !== 'undefined' ? window.ASTArcadeRuntime : null);
+    if (_Arcade && typeof _Arcade.registerWithGestures === 'function') _Arcade.registerWithGestures();
+    if (engine && _Arcade && !engine.arcade) engine.arcade = new _Arcade(engine);
+    return global.ASTCircuitLab || (typeof window !== 'undefined' ? window.ASTCircuitLab : null) || null;
+  }
+
+  async function ensureArcadeBrick(engine) {
+    await loadKeys(['arcade', 'arcadeBrick']);
+    const _Arcade = global.ASTArcadeRuntime || (typeof window !== 'undefined' ? window.ASTArcadeRuntime : null);
+    if (_Arcade && typeof _Arcade.registerWithGestures === 'function') _Arcade.registerWithGestures();
+    if (engine && _Arcade && !engine.arcade) engine.arcade = new _Arcade(engine);
+    return global.ASTBrickBuilder || (typeof window !== 'undefined' ? window.ASTBrickBuilder : null) || null;
   }
 
   async function ensureAudioSynth() {
@@ -340,7 +422,13 @@
     ensureMathPrimitives,
     ensurePhysics,
     ensureChips,
+    getArcadeKeysForScene,
+    hasArcadeForScene,
     ensureArcade,
+    ensureArcadeCrossword,
+    ensureArcadeMatch,
+    ensureArcadeCircuit,
+    ensureArcadeBrick,
     ensureAudioSynth,
     ensureScriptVm,
     ensure3D,
