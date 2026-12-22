@@ -142,13 +142,33 @@
     } catch {}
   }
 
-  function _playToneSpec(toneSpec) {
+  function _playToneSpec(toneSpec, toneOpts) {
     if (!toneSpec || typeof this.playAudioTone !== 'function') return;
     const raw = String(toneSpec).trim();
     if (!raw) return;
 
     // Support compact procedural synth patches & lifted melodies ("patch:..." / "melody:...")
     if (raw.startsWith('patch:') || raw.startsWith('melody:')) {
+      const noteVar = toneOpts && toneOpts.noteVar ? String(toneOpts.noteVar) : '';
+      const existingSynth = global.ASTAudioSynth || (typeof window !== 'undefined' ? window.ASTAudioSynth : null);
+
+      // Re-clicking an active melody button toggles playback off cleanly
+      if (
+        raw.startsWith('melody:') &&
+        noteVar &&
+        this.engine &&
+        this.engine.vars &&
+        Number(this.engine.vars[noteVar] || 0) > 0
+      ) {
+        if (existingSynth && typeof existingSynth.stopActiveMelody === 'function') {
+          existingSynth.stopActiveMelody();
+        }
+        this.engine.vars[noteVar] = 0;
+        if (typeof this.engine.updateComputedVars === 'function') this.engine.updateComputedVars(this.engine.progress || 0);
+        if (typeof this.engine.applyBindings === 'function') this.engine.applyBindings(this.engine.progress || 0);
+        return;
+      }
+
       if (
         !this._isControlEnabled('audio') ||
         !this.sonificationEnabled ||
@@ -160,10 +180,25 @@
         ? Math.max(0, Math.min(1.0, this.engine.volume))
         : 1.0;
 
+      const setNoteIdx = (val) => {
+        if (!noteVar || !this.engine || !this.engine.vars) return;
+        this.engine.vars[noteVar] = val;
+        if (typeof this.engine.updateComputedVars === 'function') this.engine.updateComputedVars(this.engine.progress || 0);
+        if (typeof this.engine.applyBindings === 'function') this.engine.applyBindings(this.engine.progress || 0);
+      };
+
       const runWithSynth = (synth) => {
         if (!synth || typeof synth.playSpec !== 'function') return;
         const schedule = (ctx) => {
-          try { synth.playSpec(ctx, raw, { volume: volScale }); } catch {}
+          try {
+            synth.playSpec(ctx, raw, {
+              volume: volScale,
+              ...(noteVar ? {
+                onNote: (idx) => setNoteIdx(idx + 1),
+                onEnd: () => setNoteIdx(0),
+              } : {}),
+            });
+          } catch {}
         };
         try {
           if (this.engine && this.engine.audioSynth && typeof this.engine.audioSynth.withRunningContext === 'function') {
@@ -195,9 +230,8 @@
         } catch {}
       };
 
-      const existing = global.ASTAudioSynth || (typeof window !== 'undefined' ? window.ASTAudioSynth : null);
-      if (existing) {
-        runWithSynth(existing);
+      if (existingSynth) {
+        runWithSynth(existingSynth);
       } else {
         const loader = global.ASTLazyLoader || (typeof window !== 'undefined' ? window.ASTLazyLoader : null);
         if (loader && typeof loader.ensureAudioSynth === 'function') {
@@ -350,7 +384,7 @@
       const item = queued[i];
       if (!item) continue;
       if (item.toneSpec) {
-        this._playToneSpec(item.toneSpec);
+        this._playToneSpec(item.toneSpec, item.toneOpts);
       } else if (item.namedTone) {
         this._playNamedTone(item.namedTone);
       }
@@ -1223,6 +1257,15 @@
     'store-save': _handleStoreAction,
     'store-load': _handleStoreAction,
     'store-clear': _handleStoreAction,
+    'stop-melody': function (g) {
+      const synth = global.ASTAudioSynth || (typeof window !== 'undefined' ? window.ASTAudioSynth : null);
+      if (synth && typeof synth.stopActiveMelody === 'function') synth.stopActiveMelody();
+      if (g && g.noteVar && this.engine && this.engine.vars) {
+        this.engine.vars[g.noteVar] = 0;
+        return true;
+      }
+      return false;
+    },
     'seek': function (g, matchedEl, attrVal) {
       const rawT = g.t !== undefined ? g.t : (g.val !== undefined ? g.val : attrVal);
       const targetT = Number(rawT);
@@ -1650,10 +1693,11 @@
       }
     }
     if (toneSpec) {
+      const toneOpts = g.noteVar ? { noteVar: g.noteVar } : undefined;
       if (Array.isArray(audioQueue)) {
-        audioQueue.push({ toneSpec });
+        audioQueue.push({ toneSpec, toneOpts });
       } else {
-        this._playToneSpec(toneSpec);
+        this._playToneSpec(toneSpec, toneOpts);
       }
     }
 

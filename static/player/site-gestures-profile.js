@@ -1635,6 +1635,7 @@
     if (norm.renderMode === undefined && norm['render-mode'] !== undefined) norm.renderMode = norm['render-mode'];
     if (norm.valExpr === undefined && norm['val-expr'] !== undefined) norm.valExpr = norm['val-expr'];
     if (norm.toneExpr === undefined && norm['tone-expr'] !== undefined) norm.toneExpr = norm['tone-expr'];
+    if (norm.noteVar === undefined && norm['note-var'] !== undefined) norm.noteVar = norm['note-var'];
     if (norm.speakExpr === undefined && norm['speak-expr'] !== undefined) norm.speakExpr = norm['speak-expr'];
     if (norm.speakLang === undefined && norm['speak-lang'] !== undefined) norm.speakLang = norm['speak-lang'];
     if (norm.speakLangVar === undefined && norm['speak-lang-var'] !== undefined) norm.speakLangVar = norm['speak-lang-var'];

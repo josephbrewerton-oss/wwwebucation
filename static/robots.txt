@@ -1,14 +1,15 @@
-# St Joseph's Curriculum Portal & AST Vector Player Suite
+# WWWebucation · Lumina Player & St Joseph's Curriculum Portal (95 Compiled Cartridges)
 # Architecture: Dual-Market (Track A: Open Humanitarian Education, Track B: Enterprise Digital Signage, DOOH & AdTech)
-# Decoupled Engine: Headless, Domain-Agnostic, Zero-Bloat (<35 KB) AST Vector Media Engine
-# Multi-Modal Tuples: [AST Vector Stage + Synchronized Video Underlay/Overlay + Procedural Web Audio Synth + S-Expression Data-Flow + Pointer Gestures + Formative Checkpoints]
-# Dynamic Param HUD: Generic, domain-agnostic discovery of :inputs, :vars, bounds, step sizes, and interactive selectors (DNA, physics, DOOH)
+# Decoupled Engine: Headless, Domain-Agnostic, Zero-Bloat (<20 KB gz SPA shell) AST Vector Media Engine (v2.6.0)
+# Multi-Modal Tuples: [AST Vector Stage + Synchronized Video Underlay/Overlay + Procedural Web Audio Synth & Melody Runtime (ast-audio-synth.js, 0 KB MP3s) + S-Expression Data-Flow + Modular Pointer Gestures + Formative Checkpoints]
+# Browser-Native Audio & SWF Lifters: Client-side MP3/WAV/OGG/M4A -> Web Audio primitive stripping (audioIntentLifter.ts), pure-SVG Flash SWF Intent Lifter + lazy AVM1/AVM2 VMs with automatic DefineSound audio stripping
+# Dynamic Param HUD & Safe Mini-JS VM: Generic discovery of :inputs/:vars plus strictly lazy capability-sandboxed (:script ...) VM (ast-script-vm.js, zero eval/DOM)
 # Binary Bytecode: High-throughput zero-alloc streaming reader (.astb) with sub-15ms cold start and <8 MB RAM footprint
 # Edge AI: On-device Chrome Prompt API (Gemini Nano) & local WebLLM with 500ms GBNF-constrained simulation generation and zero cloud leakage
-# Universal Translator: Real-time multilingual voice synthesis & bilingual subtitles (EN, ES, FR, LA, DE, IT)
-# Inclusion: Procedural 3D British Sign Language (BSL) In-Vision Vector Interpreter (68-Sign Primary Corpus, 11.3 KB Gzipped, Dual-Hand :mirror/:vowel-board/:base-shift Kinematics, Grammatical NMF Facial Rig, 360° Drag-to-Orbit, Shift+B Global Hotkey)
-# Oak National Academy Alignment: Synchronous Oak RE ID mappings (OAK-KS2-RE-001 through 020) across all 19 Catholic Life vector cartridges
-# Machine Dossiers: /llms.txt, /llms-full.txt, /agents.txt, /player/scenes.manifest.json, /lexicons/bsl-signs.ast, /player/README.md, /docs/AST_PLAYER_SPECIFICATION.md
+# Universal Translator: Real-time multilingual voice synthesis & bilingual subtitles (EN, ES, FR, LA, DE, IT) + 45-language on-device Lab Sheet PDF 1.4 synthesis
+# Inclusion: Procedural 3D British Sign Language (BSL) & Makaton In-Vision Vector Interpreter (zero external video, 360° Drag-to-Orbit, Shift+B Global Hotkey)
+# Oak National Academy Alignment: Synchronous Oak RE ID mappings across Catholic Life cartridges (including playable 4-line Gregorian chant notation in latin-mass-prayers)
+# Machine Dossiers: /llms.txt, /llms-full.txt, /agents.txt, /player/scenes.manifest.ast, /lexicons/bsl-signs.ast, /player/README.md, /player/schema/SPECIFICATION.md
 
 User-agent: *
 Allow: /
@@ -55,6 +56,7 @@ Allow: /sys/views/
 Allow: /player/
 Allow: /player/bytecode/
 Allow: /player/scenes/
+Allow: /player/scenes.manifest.ast
 Allow: /player/scenes.manifest.json
 Allow: /player/scenes-config.json
 Allow: /nano-map.ast

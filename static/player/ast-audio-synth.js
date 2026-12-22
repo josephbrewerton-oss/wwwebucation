@@ -109,6 +109,8 @@
     const vol = clamp(kv.vol !== undefined ? kv.vol : 0.2, 0.02, 0.6);
     const filter = VALID_FILTERS[kv.filter] ? kv.filter : 'lowpass';
     const fc = clamp(kv.fc !== undefined ? kv.fc : 4200, 300, 14000);
+    const h2 = clamp(kv.h2 !== undefined ? kv.h2 : 0, 0, 4);
+    const legato = clamp(kv.legato !== undefined ? kv.legato : 0, 0, 1);
     const beatSec = 60 / bpm;
 
     const notes = [];
@@ -131,6 +133,8 @@
       vol,
       filter,
       fc,
+      h2,
+      legato,
       notes,
     };
   }
@@ -307,10 +311,31 @@
     return Math.round(p.dur * 1000);
   }
 
+  let activeMelody = null;
+
+  function stopActiveMelody() {
+    const cur = activeMelody;
+    activeMelody = null;
+    if (!cur) return false;
+    for (let i = 0; i < cur.timers.length; i++) {
+      try { clearTimeout(cur.timers[i]); } catch (_) {}
+    }
+    for (let i = 0; i < cur.nodes.length; i++) {
+      try { cur.nodes[i].stop(); } catch (_) {}
+    }
+    if (typeof cur.onEnd === 'function') {
+      try { cur.onEnd(true); } catch (_) {}
+    }
+    return true;
+  }
+
   function playMelody(ctx, spec, opts) {
     if (!ctx || typeof ctx.createOscillator !== 'function') return 0;
     const mel = parseMelodySpec(spec);
     if (!mel.notes.length) return 0;
+    if (!opts || opts.stopPrevious !== false) {
+      stopActiveMelody();
+    }
     const { input: outNode, now } = makeOutputChain(ctx, opts);
 
     let bus = outNode;
@@ -326,29 +351,74 @@
       } catch (_) {}
     }
 
+    const scheduledNodes = [];
+    const scheduledTimers = [];
+    const onNote = opts && typeof opts.onNote === 'function' ? opts.onNote : null;
+    const onEnd = opts && typeof opts.onEnd === 'function' ? opts.onEnd : null;
+    const isLegato = mel.legato > 0.05;
+
     let cursor = now;
+    let tonalIndex = 0;
     for (let i = 0; i < mel.notes.length; i++) {
       const note = mel.notes[i];
+      const offsetMs = Math.max(0, Math.round((cursor - now) * 1000));
       if (note.freq > 0) {
         const osc = ctx.createOscillator();
         const g = ctx.createGain();
-        const att = Math.min(0.015, note.durSec * 0.2);
-        const rel = Math.min(0.04, note.durSec * 0.35);
+        const att = isLegato ? Math.min(0.045, note.durSec * 0.28) : Math.min(0.015, note.durSec * 0.2);
+        const rel = isLegato ? Math.min(0.085, note.durSec * 0.4) : Math.min(0.04, note.durSec * 0.35);
+        const tailPad = isLegato ? 0.045 : 0.015;
         osc.type = mel.wave;
         osc.frequency.setValueAtTime(note.freq, cursor);
         g.gain.setValueAtTime(0.001, cursor);
         g.gain.linearRampToValueAtTime(mel.vol, cursor + att);
-        g.gain.setValueAtTime(mel.vol * 0.82, Math.max(cursor + att, cursor + note.durSec - rel));
-        g.gain.exponentialRampToValueAtTime(0.001, cursor + note.durSec);
+        g.gain.setValueAtTime(mel.vol * (isLegato ? 0.88 : 0.82), Math.max(cursor + att, cursor + note.durSec - rel));
+        g.gain.exponentialRampToValueAtTime(0.001, cursor + note.durSec + (isLegato ? 0.03 : 0));
         osc.connect(g);
         g.connect(bus);
         osc.start(cursor);
-        osc.stop(cursor + note.durSec + 0.015);
+        osc.stop(cursor + note.durSec + tailPad);
+        scheduledNodes.push(osc);
+
+        if (mel.h2 > 0.05) {
+          const osc2 = ctx.createOscillator();
+          const g2 = ctx.createGain();
+          osc2.type = 'sine';
+          osc2.frequency.setValueAtTime(clamp(note.freq * mel.h2, 40, 14000), cursor);
+          g2.gain.setValueAtTime(0.22, cursor);
+          osc2.connect(g2);
+          g2.connect(g);
+          osc2.start(cursor);
+          osc2.stop(cursor + note.durSec + tailPad);
+          scheduledNodes.push(osc2);
+        }
+
+        const idxCopy = tonalIndex;
+        tonalIndex++;
+        if (onNote && typeof setTimeout === 'function') {
+          scheduledTimers.push(setTimeout(() => {
+            try { onNote(idxCopy, note.freq, Math.round(note.durSec * 1000)); } catch (_) {}
+          }, offsetMs));
+        }
       }
       cursor += note.durSec;
     }
 
-    return Math.max(40, Math.round((cursor - now) * 1000));
+    const totalMs = Math.max(40, Math.round((cursor - now) * 1000));
+    const session = { nodes: scheduledNodes, timers: scheduledTimers, onEnd };
+    activeMelody = session;
+    if (typeof setTimeout === 'function') {
+      scheduledTimers.push(setTimeout(() => {
+        if (activeMelody === session) {
+          activeMelody = null;
+          if (onEnd) {
+            try { onEnd(false); } catch (_) {}
+          }
+        }
+      }, totalMs + 35));
+    }
+
+    return totalMs;
   }
 
   function playSpec(ctx, spec, opts) {
@@ -361,7 +431,7 @@
   }
 
   const ASTAudioSynth = Object.freeze({
-    VERSION: '1.0.0',
+    VERSION: '1.1.0',
     isSynthSpec,
     parsePatchSpec,
     parseMelodySpec,
@@ -369,6 +439,7 @@
     playPatch,
     playMelody,
     playSpec,
+    stopActiveMelody,
   });
 
   global.ASTAudioSynth = ASTAudioSynth;

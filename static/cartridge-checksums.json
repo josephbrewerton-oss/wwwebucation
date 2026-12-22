@@ -1,9 +1,9 @@
 {
   "version": "1.0.0",
   "issuer": "St Joseph's Catholic Primary School Curriculum Authority",
-  "generatedAt": "2026-12-22T08:26:23.828Z",
+  "generatedAt": "2026-12-22T08:43:53.174Z",
   "totalCartridges": 95,
-  "masterChecksum": "d336e94e2cbee4c9447f4c87d6087f7714f60d2ee318bc3b4cb3f9377ad2ffba",
+  "masterChecksum": "b4b2f050140689bef26eade4ef8ad8fcc2d3ca289fb63c756bb24cab7aeaa2e4",
   "cartridges": {
     "acid-alkali-titration": {
       "id": "acid-alkali-titration",
@@ -586,15 +586,15 @@
       "title": "Latin Mass Prayers Chapel: 15 Sacred Prayers & Gregorian Chant",
       "stage": "CATHOLIC LIFE",
       "type": "Slide",
-      "astSha256": "50700ef1f630c0d1a070a5609c127c70c40d102abee918982c25548392eabf86",
-      "svgSha256": "6201c1956cc680bfee5059a0725c45e9f05cc3d5a5d5977ada34f2cfb9d39187",
-      "astbSha256": "ced40158f5a49c34b350b0c1bc2df70118becbeb840d7a22579a9afd87f6f89d",
-      "astbBytes": 20403,
-      "astBytes": 32532,
-      "svgBytes": 88040,
+      "astSha256": "355a4b7e5e0787c84dafd59782896f7eb5173421866784595cab71f93d361ff3",
+      "svgSha256": "2f66841f7bbc8dee42a55e65fc66cf37ff7d71a42bb4897eb2b43c8533ad0464",
+      "astbSha256": "24ac631c615884139239472a9cc736dbd045d4d14168661bb81b223981979489",
+      "astbBytes": 25468,
+      "astBytes": 40505,
+      "svgBytes": 90008,
       "tier": "native",
       "authority": "St Joseph's Catholic Primary School Curriculum Authority",
-      "seal": "7ec8e567a4259cb8f50a921dd806793d051e256737d8610801aad6315eacb2ff",
+      "seal": "3b0874ceed4a9d8a14b1c1c62021869adf6b44b9efa08b92ac894962d8f16521",
       "certified": true
     },
     "liturgical-calendar": {

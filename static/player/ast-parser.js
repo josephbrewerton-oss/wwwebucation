@@ -1757,6 +1757,7 @@
         const toneRaw = extractSlotValue(bodyText, 'tone');
         const tone = toneRaw !== undefined && toneRaw !== null ? String(toneRaw) : null;
         const toneExpr = extractQuoted(bodyText, 'tone-expr') || extractQuoted(bodyText, 'toneExpr');
+        const noteVar = extractQuoted(bodyText, 'note-var') || extractQuoted(bodyText, 'noteVar');
         const speak = extractQuoted(bodyText, 'speak');
         const speakExpr = extractQuoted(bodyText, 'speak-expr') || extractQuoted(bodyText, 'speakExpr');
         const speakAttr = extractQuoted(bodyText, 'speak-attr') || extractQuoted(bodyText, 'speakAttr');
@@ -1971,6 +1972,7 @@
             valExpr,
             tone,
             toneExpr,
+            ...(noteVar ? { noteVar } : {}),
             speak,
             speakExpr,
             speakAttr,

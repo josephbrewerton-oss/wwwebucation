@@ -106,9 +106,15 @@ Data-Protection: UK GDPR Art. 25, KCSIE, CAADCA/SOPIPA & DPDP Sec 5(3) Compliant
 #   164 opcodes, basic-block JIT, pure-SVG BitmapData, ByteArray zlib, XML, DefineBinaryData)
 #   with 0 KB added to initial SPA boot or native/lifted .astb cartridges. Renders 100% pure W3C SVG
 #   DOM (zero <canvas>, zero WebGL, zero external WASM emulators), procedural Web Audio sound,
+#   automatic DefineSound audio stripping into compact native Web Audio patches (swfAudioLifter.ts),
 #   authentic Frame-1 preloader self-completion, and decoupled exclusive keyboard/pointer
 #   routing through site-gestures.js—bringing legacy 1998–2015 educational SWFs into the
 #   offline Local Vault with smartboard ink and BSL/Makaton layered on top.
+# - Procedural Web Audio Synth & Browser-Native Audio Intent Lifter (ast-audio-synth.js +
+#   src/utils/audioIntentLifter.ts, Strictly Lazy): Executes ~100-250 B declarative "patch:..."
+#   SFX and "melody:..." note sequences (with :note-var real-time musical notation follow-along,
+#   as used in latin-mass-prayers Gregorian chant and times-tables-football stadium SFX) and
+#   strips dropped .mp3/.wav/.ogg/.m4a SFX/melodies into pure-SVG Audio Capsules (0 KB MP3s).
 #
 # SYSTEM 3: THE SOVEREIGN "IN-VISION" BSL / MAKATON VECTOR AVATAR
 # - Zero-Video Architecture: Pure procedural SVG skeletal avatar running at 60 FPS
@@ -120,12 +126,13 @@ Data-Protection: UK GDPR Art. 25, KCSIE, CAADCA/SOPIPA & DPDP Sec 5(3) Compliant
 #   window via the W3C Document Picture-in-Picture API (documentPictureInPicture).
 #
 # HARMONIOUS DECOUPLED DATA TIER (.ast & .astb) & ZERO-BLOAT PDF 1.4 ENGINE
-# - Declarative Single Source of Truth: All 91 simulations, maps, decodable books, lessons,
-#   and lexicons (including europe-map powered by interactive-map and electronic-project-lab
-#   with real-time 36-spring nodal + transient 100 uF capacitor solver across 10 guided
-#   projects + Project #11 Freeform Sandbox, tactile spring flex, hover multimeter probe,
-#   universal ZIF DIP-8 IC socket for 6 swappable classic ICs, and interactive WIRING SEQ
-#   checklist) are authored as human-readable S-Expressions (.ast) and companion SVGs (.svg).
+# - Declarative Single Source of Truth: All 95 simulations, maps, decodable books, lessons,
+#   and lexicons (including europe-map powered by interactive-map, latin-mass-prayers with
+#   playable 4-line Gregorian chant notation, times-tables-football tactical recall, and
+#   electronic-project-lab with real-time 36-spring nodal + transient 100 uF capacitor solver
+#   across 10 guided projects + Project #11 Freeform Sandbox, tactile spring flex, hover
+#   multimeter probe, universal ZIF DIP-8 IC socket for 6 swappable classic ICs, and interactive
+#   WIRING SEQ checklist) are authored as human-readable S-Expressions (.ast) and companion SVGs (.svg).
 # - On-Device Documentation, Subject Booklet & PDF 1.4 Synthesis: LabSheetDrawer.ts,
 #   cartridgeDocEngine.ts, microPdfWriter.ts, and bookletDocCompiler.ts synthesize A4 lab
 #   sheets, multi-cartridge Subject Booklets (with TOC & Teacher Answer Keys), and the
