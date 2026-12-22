@@ -140,9 +140,12 @@ export function parsedSceneToBytecodeScene(
   const shapes = Array.isArray(parsed?.shapes) ? parsed.shapes : [];
   const motions = Array.isArray(parsed?.motions) ? parsed.motions : [];
   const rawScripts = Array.isArray(parsed?.scripts) ? parsed.scripts : [];
-  const scripts = options?.compactScripts
-    ? rawScripts.map((s: any) => ({ ...s, code: compactSafeScript(String(s?.code || '')) }))
-    : rawScripts;
+  const scripts = rawScripts.map((s: any) => {
+    const code = String(s?.code || '');
+    return options?.compactScripts || code.length > 58000
+      ? { ...s, code: compactSafeScript(code) }
+      : s;
+  });
 
   const hasNonDraggableGestures = gestures.some((g: any) => g && g.type && g.type !== 'draggable');
   const hasRichGestures = gestures.some((g: any) =>

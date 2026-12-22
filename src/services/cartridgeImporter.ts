@@ -33,7 +33,7 @@ function wrapSafeguardedSaver(saveCartridge: SaveCartridgeCallback): SaveCartrid
   };
 }
 
-export const UNIFIED_CARTRIDGE_ACCEPT = '.astbs,.astb,.ast,.ast.svg,.svg,.swf,.json,.mp4,.webm,.mp3,.wav,.ogg,.m4a';
+export const UNIFIED_CARTRIDGE_ACCEPT = '.astbs,.astb,.ast,.ast.svg,.svg,.swf,.json,.mp4,.m4v,.mov,.webm,.mp3,.wav,.ogg,.m4a';
 
 /** Maximum single-file import size (25 MB) to protect low-RAM classroom Chromebooks/tablets */
 export const MAX_IMPORT_FILE_BYTES = 25 * 1024 * 1024;
@@ -246,7 +246,13 @@ async function importAstbBinary(
  */
 function isVideoMediaFile(file: File): boolean {
   const n = file.name.toLowerCase();
-  return n.endsWith('.mp4') || n.endsWith('.webm') || (typeof file.type === 'string' && file.type.startsWith('video/'));
+  return (
+    n.endsWith('.mp4') ||
+    n.endsWith('.m4v') ||
+    n.endsWith('.mov') ||
+    n.endsWith('.webm') ||
+    (typeof file.type === 'string' && file.type.startsWith('video/'))
+  );
 }
 
 function isAudioMediaFile(file: File): boolean {
@@ -272,54 +278,112 @@ export async function importSingleCartridgeFileDetailed(
   const saveCartridge = wrapSafeguardedSaver(rawSaveCartridge);
   const fileName = file.name.toLowerCase();
 
-  // 0. Direct MP4 / WebM Interactive Film Drop (zero-copy Blob URL streaming -> :type "Film")
+  // 0. Direct MP4 / M4V / MOV / WebM Interactive Film Drop (zero-copy Blob URL streaming + ISOBMFF atom parser -> :type "Film")
   if (isVideoMediaFile(file)) {
     if (file.size > MAX_VIDEO_FILE_BYTES) {
       throw new Error(
         `Video "${file.name}" is too large (${(file.size / (1024 * 1024)).toFixed(1)} MB). Max local stream size is 250 MB.`
       );
     }
-    const { buildInteractiveFilmScaffold, probeVideoFileMetadata } = await import('../utils/filmCartridgeBuilder');
+    const { buildInteractiveFilmScaffold, clamp01, formatTimecode, probeVideoFileMetadata } = await import(
+      '../utils/filmCartridgeBuilder'
+    );
     const probed = await probeVideoFileMetadata(file);
-    const stem = file.name.replace(/\.(mp4|webm)$/i, '');
+    const mp4 = probed.mp4 || null;
+    const stem = file.name.replace(/\.(mp4|m4v|mov|webm)$/i, '');
     const cleanId = sanitizeId(stem, 'film');
-    const cleanTitle = humanizeFileStem(stem);
+    const cleanTitle = mp4?.tags.title?.trim() || humanizeFileStem(stem);
+    const author = mp4?.tags.artist?.trim() || 'Local Video Studio';
+    const dur = probed.durationSec > 0 ? probed.durationSec : 30.0;
+
+    const extractedChapters =
+      mp4 && mp4.chapters.length > 0
+        ? mp4.chapters.map((ch, idx) => {
+            const t = clamp01(ch.startSec / dur);
+            const tc = formatTimecode(ch.startSec);
+            return {
+              t,
+              title: ch.title || `Chapter ${idx + 1} (${tc})`,
+              rule: `Chapter ${idx + 1} · ${tc}`,
+            };
+          })
+        : undefined;
+
+    const extractedSubtitles =
+      mp4 && mp4.subtitles.length > 0
+        ? mp4.subtitles.map((sub) => {
+            const start = clamp01(sub.startSec / dur);
+            const rawEnd = sub.endSec > sub.startSec ? sub.endSec : sub.startSec + 2.5;
+            const end = clamp01(Math.max(start + 0.005, rawEnd / dur));
+            return { start, end, en: sub.text };
+          })
+        : undefined;
+
     const scaffold = buildInteractiveFilmScaffold({
       id: cleanId,
       title: cleanTitle,
-      stage: 'INTERACTIVE FILM',
+      stage: mp4?.tags.album?.trim() || 'INTERACTIVE FILM',
       videoUrl: probed.videoUrl,
       videoFit: 'contain',
-      durationSec: probed.durationSec,
+      durationSec: dur,
       width: probed.width,
       height: probed.height,
-      initialSubtitle: `${cleanTitle} — open Film Studio to stamp SVG callouts, subtitles, and quiz checkpoints onto the timeline.`,
+      chapters: extractedChapters,
+      subtitles: extractedSubtitles,
+      initialSubtitle: extractedSubtitles
+        ? undefined
+        : `${cleanTitle} — open Film Studio to stamp SVG callouts, subtitles, and quiz checkpoints onto the timeline.`,
     });
+
+    const extractedNotes: string[] = [];
+    if (extractedChapters && extractedChapters.length > 0) {
+      extractedNotes.push(`${extractedChapters.length} chapter${extractedChapters.length === 1 ? '' : 's'}`);
+    }
+    if (extractedSubtitles && extractedSubtitles.length > 0) {
+      extractedNotes.push(`${extractedSubtitles.length} caption${extractedSubtitles.length === 1 ? '' : 's'}`);
+    }
+    if (mp4?.tags.title || mp4?.tags.artist) {
+      extractedNotes.push('embedded tags');
+    }
+    const codecBits = [mp4?.videoCodec, mp4?.audioCodec].filter(Boolean).join('/');
+    const codecLabel = codecBits ? `, ${codecBits}` : '';
+    const extraDesc = mp4?.tags.description?.trim()
+      ? `${mp4.tags.description.trim()} · `
+      : '';
+    const invariants = ['Normalized Video Clock (0..1)', 'Pure W3C SVG Overlays', 'Offline Blob Stream'];
+    if (mp4) invariants.push('Zero-Copy ISOBMFF Atom Parser');
+    if (extractedChapters && extractedChapters.length > 0) invariants.push('Embedded MP4 Chapters');
+    if (extractedSubtitles && extractedSubtitles.length > 0) invariants.push('Embedded MP4 Captions');
+
     const cart: CartridgeDefinition = {
       id: cleanId,
       title: cleanTitle,
-      stage: 'INTERACTIVE FILM',
+      stage: mp4?.tags.album?.trim() || 'INTERACTIVE FILM',
       category: 'Educational Film',
       type: 'Film',
       video: probed.videoUrl,
       videoFit: 'contain',
-      desc: `Interactive :type "Film" video (${probed.durationSec.toFixed(1)}s, ${probed.width}×${probed.height}) with synchronized pure-SVG overlays, live BSL signing, and formative checkpoints.`,
+      desc: `${extraDesc}Interactive :type "Film" video (${dur.toFixed(1)}s, ${probed.width}×${probed.height}${codecLabel}) with synchronized pure-SVG overlays, live BSL signing, and formative checkpoints.`,
       icon: '🎬',
       source: 'user',
       svgMarkup: scaffold.svgMarkup,
       astSource: scaffold.astSource,
-      author: 'Local Video Studio',
+      author,
       version: 'Film 1.0',
-      invariants: ['Normalized Video Clock (0..1)', 'Pure W3C SVG Overlays', 'Offline Blob Stream'],
+      invariants,
       createdAt: Date.now(),
       updatedAt: Date.now(),
     };
     saveCartridge(cart);
+    const parsedClause =
+      extractedNotes.length > 0
+        ? ` — auto-extracted ${extractedNotes.join(', ')} directly from MP4 atoms.`
+        : ' — open Film Studio to stamp callouts, captions & quiz checkpoints.';
     return {
       cartridge: cart,
       detectedFormat: 'film-video',
-      formatLabel: 'Interactive Film (.mp4 / .webm)',
-      summary: `🎬 Loaded "${cart.title}" (${probed.durationSec.toFixed(1)}s) as an interactive :type "Film" cartridge — open Film Studio to stamp callouts, captions & quiz checkpoints.`,
+      formatLabel: mp4 ? 'Interactive Film (ISOBMFF / MP4)' : 'Interactive Film (.mp4 / .webm)',
+      summary: `🎬 Loaded "${cart.title}" (${dur.toFixed(1)}s${codecLabel}) as an interactive :type "Film" cartridge${parsedClause}`,
     };
   }
 

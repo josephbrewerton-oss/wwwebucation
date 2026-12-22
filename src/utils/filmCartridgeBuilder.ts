@@ -8,10 +8,18 @@
  * (0 B added to the initial SPA boot bundle).
  */
 
+import type { Mp4ParsedMetadata } from './mp4AtomParser';
+
 export interface FilmSubtitleCue {
   start: number; // normalized t in [0, 1]
   end: number;   // normalized t in [0, 1]
   en: string;
+}
+
+export interface FilmChapterItem {
+  t: number;     // normalized t in [0, 1]
+  title: string;
+  rule?: string;
 }
 
 export type FilmCalloutAnchor =
@@ -50,6 +58,7 @@ export interface FilmCartridgeModel {
   width: number;
   height: number;
   subtitles: FilmSubtitleCue[];
+  chapters?: FilmChapterItem[];
   callouts: FilmCalloutItem[];
   checkpoints: FilmCheckpointItem[];
   /** Optional preserved base SVG inner markup (e.g. from SWF vector overlay rescue) */
@@ -61,6 +70,8 @@ export interface ProbedVideoMetadata {
   durationSec: number;
   width: number;
   height: number;
+  /** Optional zero-copy ISOBMFF/MP4 atom metadata (tags, chapters, embedded captions, codecs) */
+  mp4?: Mp4ParsedMetadata | null;
 }
 
 export function escapeAstString(raw: string): string {
@@ -92,7 +103,7 @@ export function formatTimecode(sec: number): string {
   return `${String(mins).padStart(2, '0')}:${String(rem).padStart(2, '0')}`;
 }
 
-const ALLOWED_VIDEO_MIMES = new Set(['video/mp4', 'video/webm', 'video/ogg']);
+const ALLOWED_VIDEO_MIMES = new Set(['video/mp4', 'video/webm', 'video/ogg', 'video/quicktime']);
 const ALLOWED_BLOB_TOKEN_CHARS = '0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ-_';
 
 function resolveSafeVideoMime(file: File | Blob): string {
@@ -101,7 +112,22 @@ function resolveSafeVideoMime(file: File | Blob): string {
   const name = typeof (file as File).name === 'string' ? (file as File).name.toLowerCase() : '';
   if (name.endsWith('.webm')) return 'video/webm';
   if (name.endsWith('.ogv') || name.endsWith('.ogg')) return 'video/ogg';
+  if (name.endsWith('.mov')) return 'video/quicktime';
   return 'video/mp4';
+}
+
+function isIsobmffCandidate(file: File | Blob, safeMime: string): boolean {
+  if (safeMime === 'video/mp4' || safeMime === 'video/quicktime') return true;
+  const name = typeof (file as File).name === 'string' ? (file as File).name.toLowerCase() : '';
+  return name.endsWith('.mp4') || name.endsWith('.m4v') || name.endsWith('.mov');
+}
+
+function normalizeStageDimensions(vw: number, vh: number): { width: number; height: number } {
+  const safeW = vw > 0 ? vw : 800;
+  const safeH = vh > 0 ? vh : 450;
+  const normW = 800;
+  const normH = Math.max(240, Math.min(720, Math.round((safeH / safeW) * normW)));
+  return { width: normW, height: normH };
 }
 
 function sanitizeLocalBlobUrl(rawUrl: string): string {
@@ -131,7 +157,8 @@ function sanitizeLocalBlobUrl(rawUrl: string): string {
 }
 
 /**
- * Probes duration & natural dimensions of a local MP4/WebM File/Blob using a detached <video> element.
+ * Probes duration, natural dimensions, and (for MP4/M4V/MOV) zero-copy ISOBMFF atom metadata
+ * (tags, chapters, embedded captions, codecs) of a local video File/Blob.
  * Re-wraps the file as a zero-copy video-typed Blob slice so non-video MIME types can never be served,
  * and validates the generated local blob: URL before assigning it to the media element.
  */
@@ -146,24 +173,45 @@ export async function probeVideoFileMetadata(file: File | Blob): Promise<ProbedV
       ? URL.createObjectURL(safeBlob)
       : '';
   const videoUrl = sanitizeLocalBlobUrl(rawObjectUrl);
-  const fallback: ProbedVideoMetadata = {
-    videoUrl,
-    durationSec: 30.0,
-    width: 800,
-    height: 450,
+
+  // Strictly lazy-load the pure-TS MP4 atom parser only for ISOBMFF containers (0 B initial boot).
+  const mp4Promise: Promise<Mp4ParsedMetadata | null> = isIsobmffCandidate(file, safeMime)
+    ? import('./mp4AtomParser')
+        .then((mod) => mod.parseMp4MetadataFromBlob(safeBlob))
+        .catch(() => null)
+    : Promise.resolve(null);
+
+  const fallbackFromMp4 = (mp4: Mp4ParsedMetadata | null): ProbedVideoMetadata => {
+    const dur =
+      mp4 && Number.isFinite(mp4.durationSec) && mp4.durationSec > 0
+        ? Number(mp4.durationSec.toFixed(2))
+        : 30.0;
+    const dims =
+      mp4 && mp4.width > 0 && mp4.height > 0
+        ? normalizeStageDimensions(mp4.width, mp4.height)
+        : { width: 800, height: 450 };
+    return {
+      videoUrl,
+      durationSec: dur,
+      width: dims.width,
+      height: dims.height,
+      mp4,
+    };
   };
+
   if (typeof document === 'undefined' || !videoUrl) {
-    return fallback;
+    const mp4 = await mp4Promise;
+    return fallbackFromMp4(mp4);
   }
 
-  return new Promise<ProbedVideoMetadata>((resolve) => {
+  const domProbe = new Promise<{ durationSec: number; width: number; height: number } | null>((resolve) => {
     let settled = false;
     const video = document.createElement('video');
     video.preload = 'metadata';
     video.muted = true;
     video.playsInline = true;
 
-    const finish = (result: ProbedVideoMetadata) => {
+    const finish = (result: { durationSec: number; width: number; height: number } | null) => {
       if (settled) return;
       settled = true;
       clearTimeout(timer);
@@ -176,21 +224,30 @@ export async function probeVideoFileMetadata(file: File | Blob): Promise<ProbedV
       resolve(result);
     };
 
-    const timer = setTimeout(() => finish(fallback), 3200);
+    const timer = setTimeout(() => finish(null), 3200);
 
     video.onloadedmetadata = () => {
-      const dur = Number.isFinite(video.duration) && video.duration > 0 ? Number(video.duration.toFixed(2)) : 30.0;
-      const vw = video.videoWidth > 0 ? video.videoWidth : 800;
-      const vh = video.videoHeight > 0 ? video.videoHeight : 450;
-      // Keep SVG coordinate space crisp & compact (800px wide, matching video aspect ratio)
-      const normW = 800;
-      const normH = Math.max(240, Math.min(720, Math.round((vh / vw) * normW)));
-      finish({ videoUrl, durationSec: dur, width: normW, height: normH });
+      const dur = Number.isFinite(video.duration) && video.duration > 0 ? Number(video.duration.toFixed(2)) : 0;
+      const dims =
+        video.videoWidth > 0 && video.videoHeight > 0
+          ? normalizeStageDimensions(video.videoWidth, video.videoHeight)
+          : { width: 0, height: 0 };
+      finish({ durationSec: dur, width: dims.width, height: dims.height });
     };
 
-    video.onerror = () => finish(fallback);
+    video.onerror = () => finish(null);
     video.src = videoUrl;
   });
+
+  const [domMeta, mp4] = await Promise.all([domProbe, mp4Promise]);
+  const base = fallbackFromMp4(mp4);
+  return {
+    videoUrl,
+    durationSec: domMeta && domMeta.durationSec > 0 ? domMeta.durationSec : base.durationSec,
+    width: domMeta && domMeta.width > 0 ? domMeta.width : base.width,
+    height: domMeta && domMeta.height > 0 ? domMeta.height : base.height,
+    mp4,
+  };
 }
 
 function getAnchorCoords(anchor: FilmCalloutAnchor, width: number, height: number): { x: number; y: number } {
@@ -288,9 +345,19 @@ export function serializeFilmModelToCartridge(model: FilmCartridgeModel): {
     lines.push(`  ))`);
   }
 
-  // Generate timeline keyframes from subtitles + checkpoints + callouts so chapters & BSL sync naturally
+  // Generate timeline keyframes from explicit MP4 chapters first, then subtitles, then fallback
   const kfEntries: Array<{ t: number; title: string; rule: string }> = [];
-  if (model.subtitles.length > 0) {
+  if (model.chapters && model.chapters.length > 0) {
+    model.chapters.forEach((ch, idx) => {
+      const clampedT = clamp01(ch.t);
+      const tc = formatTimecode(clampedT * dur);
+      kfEntries.push({
+        t: clampedT,
+        title: ch.title || `Chapter ${idx + 1} (${tc})`,
+        rule: ch.rule || `Chapter ${idx + 1} · ${tc}`,
+      });
+    });
+  } else if (model.subtitles.length > 0) {
     model.subtitles.forEach((s, idx) => {
       kfEntries.push({
         t: clamp01(s.start),
@@ -353,8 +420,16 @@ export function buildInteractiveFilmScaffold(opts: {
   height?: number;
   baseSvgInner?: string;
   initialSubtitle?: string;
+  subtitles?: FilmSubtitleCue[];
+  chapters?: FilmChapterItem[];
 }): { svgMarkup: string; astSource: string; model: FilmCartridgeModel } {
   const durationSec = Number.isFinite(opts.durationSec) && (opts.durationSec || 0) > 0 ? Number(opts.durationSec) : 30.0;
+  const resolvedSubtitles: FilmSubtitleCue[] =
+    opts.subtitles && opts.subtitles.length > 0
+      ? opts.subtitles
+      : opts.initialSubtitle
+        ? [{ start: 0, end: Math.min(1, 5 / Math.max(durationSec, 5)), en: opts.initialSubtitle }]
+        : [];
   const model: FilmCartridgeModel = {
     id: opts.id,
     title: opts.title,
@@ -364,9 +439,8 @@ export function buildInteractiveFilmScaffold(opts: {
     durationSec,
     width: opts.width || 800,
     height: opts.height || 450,
-    subtitles: opts.initialSubtitle
-      ? [{ start: 0, end: Math.min(1, 5 / Math.max(durationSec, 5)), en: opts.initialSubtitle }]
-      : [],
+    subtitles: resolvedSubtitles,
+    chapters: opts.chapters && opts.chapters.length > 0 ? opts.chapters : undefined,
     callouts: [],
     checkpoints: [],
     baseSvgInner: opts.baseSvgInner,
@@ -462,6 +536,20 @@ export function parseFilmModelFromCartridge(
     });
   }
 
+  const parsedKeyframes: FilmChapterItem[] = [];
+  const kfRegex = /\(:t\s+([0-9.]+)\s+:title\s+"((?:[^"\\]|\\.)*)"\s+:rule\s+"((?:[^"\\]|\\.)*)"\)/gi;
+  while ((m = kfRegex.exec(ast)) !== null) {
+    parsedKeyframes.push({
+      t: clamp01(parseFloat(m[1])),
+      title: unescapeAstStr(m[2]),
+      rule: unescapeAstStr(m[3]),
+    });
+  }
+  const hasExplicitChapters =
+    parsedKeyframes.length > 0 &&
+    !parsedKeyframes.every((k) => /^Scene \d+ \(\d{2}:\d{2}\)$/.test(k.title)) &&
+    !(parsedKeyframes.length === 1 && parsedKeyframes[0].t === 0 && (parsedKeyframes[0].rule || '').startsWith('Interactive video with synchronized'));
+
   const baseOverlayMatch = svg.match(/<g\s+id="film-swf-base-overlay">([\s\S]*?)<\/g>/i);
 
   return {
@@ -474,6 +562,7 @@ export function parseFilmModelFromCartridge(
     width: vbMatch ? Math.round(parseFloat(vbMatch[1])) : 800,
     height: vbMatch ? Math.round(parseFloat(vbMatch[2])) : 450,
     subtitles,
+    chapters: hasExplicitChapters ? parsedKeyframes : undefined,
     callouts,
     checkpoints,
     baseSvgInner: baseOverlayMatch ? baseOverlayMatch[1].trim() : undefined,

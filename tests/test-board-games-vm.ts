@@ -963,6 +963,42 @@ function testTimesTablesFootball(ASTScriptVM: any, resetRng: (seed: number) => v
   assert.equal(engine.vars.rm_mode, 1, 'Reduced Motion toggle should enable rm_mode');
   assert.equal(engine.vars.sfx_on, 0, 'Audio Cues toggle should mute sfx_on');
 
+  // 9. Pure-Numpad MTC Mode: hides 4 choices, blocks onChoiceClick, requires explicit Enter (↵ GO)
+  const rBackLeague = callChecked('onPlayLeague');
+  const rMtcOn = callChecked('onToggleMtcMode');
+  maxSteps = Math.max(maxSteps, rBackLeague.steps || 0, rMtcOn.steps || 0);
+  assert.equal(engine.vars.mtc_mode, 1, 'MTC toggle should enable mtc_mode');
+  const stBeforeMtc = callChecked('getMatchState').value;
+  // Clicking a choice button must be ignored in MTC strict mode
+  callChecked('onChoiceClick', '0');
+  assert.equal(callChecked('getMatchState').value.attackStep, stBeforeMtc.attackStep, 'Choice clicks must be ignored in Pure-Numpad MTC mode');
+  // Typing exact digits must NOT auto-submit until Enter is pressed
+  const ansDigits = String(stBeforeMtc.curAns);
+  for (let i = 0; i < ansDigits.length; i++) {
+    callChecked('onDigit', ansDigits[i]);
+  }
+  assert.equal(engine.vars.typed_txt, ansDigits, 'Typed digits should buffer visibly in MTC mode');
+  assert.equal(callChecked('getMatchState').value.attackStep, stBeforeMtc.attackStep, 'MTC mode must wait for explicit Enter before submitting');
+  const rMtcEnter = callChecked('onEnter');
+  maxSteps = Math.max(maxSteps, rMtcEnter.steps || 0);
+  assert.equal(callChecked('getMatchState').value.attackStep, stBeforeMtc.attackStep + 1, 'Pressing Enter in MTC mode must submit buffered answer and advance play');
+
+  // 10. Inverse Division Toggle (× / ÷): serves exact inverse division facts & solves cleanly
+  const rDivOn = callChecked('onToggleDivision');
+  maxSteps = Math.max(maxSteps, rDivOn.steps || 0);
+  const stDiv = callChecked('getMatchState').value;
+  assert.equal(stDiv.divMode, 1, 'Inverse Division toggle should enable divMode');
+  assert.equal(stDiv.curOp, 'div', 'Enabling Inverse Division should immediately surface a division prompt');
+  assert.equal(stDiv.curAns, stDiv.curB, 'Inverse division answer must equal exact quotient curB');
+  assert.ok(String(engine.vars.q_txt).includes('÷'), `Expected division prompt with ÷, got ${engine.vars.q_txt}`);
+  const divDigits = String(stDiv.curAns);
+  for (let i = 0; i < divDigits.length; i++) {
+    callChecked('onDigit', divDigits[i]);
+  }
+  const rDivSubmit = callChecked('onEnter');
+  maxSteps = Math.max(maxSteps, rDivSubmit.steps || 0);
+  assert.equal(callChecked('getMatchState').value.attackStep, stDiv.attackStep + 1, 'Solving inverse division via MTC numpad + Enter must advance attack');
+
   assert.ok(maxSteps <= STEP_CEILING, `Times Table Football Stars step count ${maxSteps} exceeded ceiling ${STEP_CEILING}`);
   return {
     maxObservedSteps: maxSteps,
