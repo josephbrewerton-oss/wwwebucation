@@ -26,6 +26,7 @@
     "./script-vm": "./ast-script-vm.js",
     "./primitives": "./ast-primitives.js",
     "./math-primitives": "./ast-math-primitives.js",
+    "./audio-synth": "./ast-audio-synth.js",
     "./studio-stage": "./player-ui-studio-stage.js",
     "./player.css": "./player.css"
   },
@@ -35,6 +36,7 @@
     "ast-lazy-loader.js",
     "ast-profiler.js",
     "ast-audio-speech.js",
+    "ast-audio-synth.js",
     "ast-physics.js",
     "ast-chips.js",
     "ast-arcade-runtime.js",
