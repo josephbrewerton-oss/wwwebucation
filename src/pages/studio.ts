@@ -10,6 +10,12 @@
  */
 import { getBaseUrl } from '../utils/url';
 import { navigate } from '../router';
+import type {
+  NanoGuideMode,
+  NanoGuideResult,
+  NanoHardwareStatus,
+  NanoProposalItem,
+} from '../services/studioNanoGuide';
 import {
   compileAnySkillCartridge,
   layoutCrosswordGrid,
@@ -160,9 +166,18 @@ export function renderStudioPage(): HTMLElement {
   let iframeReady = false;
   let compileTimer: number | null = null;
   let notesOpen = false;
+  let nanoOpen = false;
   let shapesOpen = false;
   let embedOpen = false;
   let visualStageOpen = false;
+  let nanoGuideMod: typeof import('../services/studioNanoGuide') | null = null;
+  let nanoHwStatus: NanoHardwareStatus | null = null;
+  let nanoMode: NanoGuideMode = 'enrich';
+  let nanoRunning = false;
+  let nanoAbortController: AbortController | null = null;
+  let nanoProposals: NanoProposalItem[] = [];
+  let nanoLastResult: NanoGuideResult | null = null;
+  const nanoApprovedIds = new Set<string>();
   let stageAstOverride: string | null = null;
   let stageSvgOverride: string | null = null;
   let lastSavedVaultId: string | null = null;
@@ -216,6 +231,9 @@ export function renderStudioPage(): HTMLElement {
             <span class="studio-pane-hint" id="studio-editor-stats">Live deterministic compiler</span>
           </div>
           <div class="studio-pane-controls">
+            <button type="button" id="studio-btn-toggle-nano" class="studio-btn studio-btn-nano" aria-expanded="false">
+              Guide Me, Nano
+            </button>
             <button type="button" id="studio-btn-toggle-shapes" class="studio-btn studio-btn-ghost" aria-expanded="false">
               Shared Shapes (19)
             </button>
@@ -240,6 +258,51 @@ export function renderStudioPage(): HTMLElement {
             </div>
           </div>
           <div id="studio-shapes-body"></div>
+        </div>
+
+        <div id="studio-nano-panel" class="studio-notes-panel studio-nano-panel" hidden>
+          <div class="studio-nano-head">
+            <div>
+              <strong>Guide Me, Nano · On-Device Co-Author</strong>
+              <span class="studio-pane-hint" style="display:block;">
+                100% local Chrome Gemini Nano — suggests edits in small batches; nothing changes until you review and approve.
+              </span>
+            </div>
+            <button type="button" id="studio-btn-close-nano" class="studio-mini-btn">Close</button>
+          </div>
+
+          <div id="studio-nano-hw-status" class="studio-nano-status" role="status" aria-live="polite">
+            Checking on-device Gemini Nano availability…
+          </div>
+
+          <div class="studio-nano-modes" role="group" aria-label="Nano guidance mode">
+            <button type="button" id="studio-nano-mode-enrich" class="studio-mini-btn is-active" aria-pressed="true">
+              Fill &amp; Correct Current
+            </button>
+            <button type="button" id="studio-nano-mode-draft" class="studio-mini-btn" aria-pressed="false">
+              Draft from Topic / Notes
+            </button>
+          </div>
+
+          <label for="studio-nano-prompt" class="studio-label" id="studio-nano-prompt-label">
+            Optional instructions or topic notes for Nano
+          </label>
+          <textarea id="studio-nano-prompt" class="studio-textarea" rows="3" placeholder="Optional guidance for Gemini Nano…"></textarea>
+
+          <div class="studio-notes-actions studio-nano-actions">
+            <button type="button" id="studio-nano-run" class="studio-btn studio-btn-primary">
+              Ask Nano for Suggestions
+            </button>
+            <button type="button" id="studio-nano-stop" class="studio-btn studio-btn-ghost" hidden>
+              Stop
+            </button>
+            <button type="button" id="studio-nano-recheck" class="studio-btn studio-btn-ghost" hidden>
+              Re-check Nano
+            </button>
+            <span id="studio-nano-progress" class="studio-pane-hint" role="status" aria-live="polite"></span>
+          </div>
+
+          <div id="studio-nano-review" class="studio-nano-review" hidden></div>
         </div>
 
         <div id="studio-notes-panel" class="studio-notes-panel" hidden>
@@ -357,6 +420,18 @@ export function renderStudioPage(): HTMLElement {
   const notesPanel = root.querySelector<HTMLDivElement>('#studio-notes-panel')!;
   const notesToggleBtn = root.querySelector<HTMLButtonElement>('#studio-btn-toggle-notes')!;
   const notesTextarea = root.querySelector<HTMLTextAreaElement>('#studio-notes-input')!;
+  const nanoPanel = root.querySelector<HTMLDivElement>('#studio-nano-panel')!;
+  const nanoToggleBtn = root.querySelector<HTMLButtonElement>('#studio-btn-toggle-nano')!;
+  const nanoHwStatusEl = root.querySelector<HTMLDivElement>('#studio-nano-hw-status')!;
+  const nanoModeEnrichBtn = root.querySelector<HTMLButtonElement>('#studio-nano-mode-enrich')!;
+  const nanoModeDraftBtn = root.querySelector<HTMLButtonElement>('#studio-nano-mode-draft')!;
+  const nanoPromptLabelEl = root.querySelector<HTMLLabelElement>('#studio-nano-prompt-label')!;
+  const nanoPromptEl = root.querySelector<HTMLTextAreaElement>('#studio-nano-prompt')!;
+  const nanoRunBtn = root.querySelector<HTMLButtonElement>('#studio-nano-run')!;
+  const nanoStopBtn = root.querySelector<HTMLButtonElement>('#studio-nano-stop')!;
+  const nanoRecheckBtn = root.querySelector<HTMLButtonElement>('#studio-nano-recheck')!;
+  const nanoProgressEl = root.querySelector<HTMLSpanElement>('#studio-nano-progress')!;
+  const nanoReviewEl = root.querySelector<HTMLDivElement>('#studio-nano-review')!;
   const shapesPanel = root.querySelector<HTMLDivElement>('#studio-shapes-panel')!;
   const shapesToggleBtn = root.querySelector<HTMLButtonElement>('#studio-btn-toggle-shapes')!;
   const shapesBodyEl = root.querySelector<HTMLDivElement>('#studio-shapes-body')!;
@@ -694,6 +769,8 @@ export function renderStudioPage(): HTMLElement {
         currentSpec = specCache.get(nextKind) || createDefaultPreset(nextKind);
         specCache.set(nextKind, currentSpec);
         activeHotspotIndex = 0;
+        clearNanoStagedProposals();
+        if (nanoOpen) syncNanoTemplateHints();
         renderTemplateBar();
         renderShapesPanel();
         renderForm();
@@ -2498,6 +2575,282 @@ export function renderStudioPage(): HTMLElement {
     setStatus('Cleared stamped shapes from stage.');
   });
 
+  function clearNanoStagedProposals() {
+    if (nanoAbortController) {
+      nanoAbortController.abort();
+      nanoAbortController = null;
+    }
+    nanoRunning = false;
+    nanoProposals = [];
+    nanoLastResult = null;
+    nanoApprovedIds.clear();
+    nanoStopBtn.hidden = true;
+    nanoRunBtn.disabled = Boolean(nanoHwStatus && !nanoHwStatus.available);
+    nanoRunBtn.textContent = 'Ask Nano for Suggestions';
+    nanoProgressEl.textContent = '';
+    nanoReviewEl.hidden = true;
+    nanoReviewEl.innerHTML = '';
+  }
+
+  function syncNanoTemplateHints() {
+    if (!nanoGuideMod) return;
+    const hint = nanoGuideMod.getNanoGuideTemplateHint(activeKind);
+    nanoModeEnrichBtn.textContent = hint.enrichLabel;
+    nanoModeDraftBtn.textContent = hint.draftLabel;
+    const isDraft = nanoMode === 'draft';
+    nanoModeEnrichBtn.classList.toggle('is-active', !isDraft);
+    nanoModeDraftBtn.classList.toggle('is-active', isDraft);
+    nanoModeEnrichBtn.setAttribute('aria-pressed', String(!isDraft));
+    nanoModeDraftBtn.setAttribute('aria-pressed', String(isDraft));
+    nanoPromptLabelEl.textContent = isDraft
+      ? 'Topic or rough notes to draft from (you approve every item before applying)'
+      : 'Optional instructions for Nano (leave blank to auto-fill missing fields & fix errors)';
+    nanoPromptEl.placeholder = isDraft ? hint.draftPlaceholder : hint.enrichPlaceholder;
+  }
+
+  function renderNanoHwStatus() {
+    if (!nanoHwStatus) return;
+    nanoHwStatusEl.className = `studio-nano-status ${nanoHwStatus.available ? 'is-ready' : 'is-eco'}`;
+    if (nanoHwStatus.available) {
+      nanoHwStatusEl.innerHTML = `<span>${esc(nanoHwStatus.message)}</span>`;
+      nanoRecheckBtn.hidden = true;
+      nanoRunBtn.disabled = nanoRunning;
+    } else {
+      nanoHwStatusEl.innerHTML = `
+        <span>${esc(nanoHwStatus.message)}</span>
+        <button type="button" class="studio-mini-btn" id="studio-nano-open-settings">Open AI Settings</button>
+      `;
+      nanoHwStatusEl.querySelector<HTMLButtonElement>('#studio-nano-open-settings')?.addEventListener('click', () => {
+        void navigate('settings');
+      });
+      nanoRecheckBtn.hidden = false;
+      nanoRunBtn.disabled = true;
+    }
+  }
+
+  function renderNanoReviewList() {
+    if (!nanoLastResult) {
+      nanoReviewEl.hidden = true;
+      nanoReviewEl.innerHTML = '';
+      return;
+    }
+    const total = nanoProposals.length;
+    const approvedCount = nanoProposals.filter((p) => nanoApprovedIds.has(p.id)).length;
+    const warningsHtml = nanoLastResult.warnings.length
+      ? `<div class="studio-nano-warnings">${nanoLastResult.warnings.map((w) => `<div>${esc(w)}</div>`).join('')}</div>`
+      : '';
+
+    if (total === 0) {
+      nanoReviewEl.hidden = false;
+      nanoReviewEl.innerHTML = `
+        ${warningsHtml}
+        <div class="studio-nano-review-head">
+          <span>${esc(nanoLastResult.summary)}</span>
+          <button type="button" class="studio-mini-btn" id="studio-nano-discard">Dismiss</button>
+        </div>
+      `;
+      nanoReviewEl.querySelector<HTMLButtonElement>('#studio-nano-discard')?.addEventListener('click', clearNanoStagedProposals);
+      return;
+    }
+
+    const cardsHtml = nanoProposals
+      .map((p) => {
+        const checked = nanoApprovedIds.has(p.id);
+        const diffsHtml = p.diffs
+          .map(
+            (d) => `
+              <div class="studio-nano-diff-row">
+                <span class="studio-nano-diff-label">${esc(d.label)}</span>
+                <span class="studio-nano-diff-before">${esc(d.before)}</span>
+                <span aria-hidden="true">→</span>
+                <span class="studio-nano-diff-after">${esc(d.after)}</span>
+              </div>`
+          )
+          .join('');
+        return `
+          <label class="studio-nano-card ${checked ? 'is-checked' : ''}">
+            <input type="checkbox" class="studio-nano-check" data-prop-id="${esc(p.id)}" ${checked ? 'checked' : ''} />
+            <div class="studio-nano-card-body">
+              <div class="studio-nano-card-top">
+                <span class="studio-nano-badge">${esc(p.badge)}</span>
+                <strong>${esc(p.title)}</strong>
+                ${p.reason ? `<span class="studio-pane-hint">· ${esc(p.reason)}</span>` : ''}
+              </div>
+              <div class="studio-nano-diffs">${diffsHtml}</div>
+            </div>
+          </label>
+        `;
+      })
+      .join('');
+
+    nanoReviewEl.hidden = false;
+    nanoReviewEl.innerHTML = `
+      ${warningsHtml}
+      <div class="studio-nano-review-head">
+        <div>
+          <strong>Staged Suggestions (${approvedCount}/${total} selected)</strong>
+          <span class="studio-pane-hint" style="display:block;">${esc(nanoLastResult.summary)}</span>
+        </div>
+        <div class="studio-nano-review-actions">
+          <button type="button" class="studio-mini-btn" id="studio-nano-select-all">Select All</button>
+          <button type="button" class="studio-mini-btn" id="studio-nano-clear-all">Clear</button>
+          <button type="button" class="studio-btn studio-btn-primary" id="studio-nano-apply" ${approvedCount === 0 ? 'disabled' : ''}>
+            Apply Approved (${approvedCount})
+          </button>
+          <button type="button" class="studio-mini-btn studio-mini-danger" id="studio-nano-discard">Discard</button>
+        </div>
+      </div>
+      <div class="studio-nano-list">${cardsHtml}</div>
+    `;
+
+    nanoReviewEl.querySelectorAll<HTMLInputElement>('.studio-nano-check').forEach((chk) => {
+      chk.addEventListener('change', () => {
+        const id = chk.dataset.propId || '';
+        if (!id) return;
+        if (chk.checked) nanoApprovedIds.add(id);
+        else nanoApprovedIds.delete(id);
+        renderNanoReviewList();
+      });
+    });
+
+    nanoReviewEl.querySelector<HTMLButtonElement>('#studio-nano-select-all')?.addEventListener('click', () => {
+      nanoProposals.forEach((p) => nanoApprovedIds.add(p.id));
+      renderNanoReviewList();
+    });
+
+    nanoReviewEl.querySelector<HTMLButtonElement>('#studio-nano-clear-all')?.addEventListener('click', () => {
+      nanoApprovedIds.clear();
+      renderNanoReviewList();
+    });
+
+    nanoReviewEl.querySelector<HTMLButtonElement>('#studio-nano-discard')?.addEventListener('click', () => {
+      clearNanoStagedProposals();
+      setStatus('Discarded staged Nano suggestions — cartridge unchanged.');
+    });
+
+    nanoReviewEl.querySelector<HTMLButtonElement>('#studio-nano-apply')?.addEventListener('click', () => {
+      if (!nanoGuideMod || nanoApprovedIds.size === 0) return;
+      const { nextSpec, appliedCount } = nanoGuideMod.applyStudioNanoProposals(
+        currentSpec,
+        nanoProposals,
+        nanoApprovedIds,
+        { replaceExistingOnDraft: nanoLastResult?.mode === 'draft' }
+      );
+      if (appliedCount === 0) return;
+      currentSpec = nextSpec;
+      specCache.set(activeKind, currentSpec);
+      activeHotspotIndex = 0;
+      clearNanoStagedProposals();
+      renderShapesPanel();
+      renderForm();
+      compileNow(true);
+      setStatus(`Applied ${appliedCount} human-approved Nano suggestion${appliedCount === 1 ? '' : 's'} — compiled live.`);
+    });
+  }
+
+  async function ensureNanoGuideLoaded(forceRecheck = false) {
+    if (!nanoGuideMod) {
+      nanoHwStatusEl.textContent = 'Loading Guide Me, Nano module…';
+      nanoGuideMod = await import('../services/studioNanoGuide');
+    }
+    syncNanoTemplateHints();
+    if (!nanoHwStatus || forceRecheck) {
+      nanoHwStatusEl.textContent = 'Checking on-device Gemini Nano availability…';
+      nanoHwStatus = await nanoGuideMod.checkStudioNanoAvailability();
+    }
+    renderNanoHwStatus();
+  }
+
+  nanoToggleBtn.addEventListener('click', () => {
+    nanoOpen = !nanoOpen;
+    nanoPanel.hidden = !nanoOpen;
+    nanoToggleBtn.setAttribute('aria-expanded', String(nanoOpen));
+    if (nanoOpen) {
+      void ensureNanoGuideLoaded(false);
+    }
+  });
+
+  root.querySelector<HTMLButtonElement>('#studio-btn-close-nano')?.addEventListener('click', () => {
+    nanoOpen = false;
+    nanoPanel.hidden = true;
+    nanoToggleBtn.setAttribute('aria-expanded', 'false');
+  });
+
+  nanoModeEnrichBtn.addEventListener('click', () => {
+    nanoMode = 'enrich';
+    syncNanoTemplateHints();
+  });
+
+  nanoModeDraftBtn.addEventListener('click', () => {
+    nanoMode = 'draft';
+    syncNanoTemplateHints();
+  });
+
+  nanoRecheckBtn.addEventListener('click', () => {
+    void ensureNanoGuideLoaded(true);
+  });
+
+  nanoStopBtn.addEventListener('click', () => {
+    if (nanoAbortController) {
+      nanoAbortController.abort();
+      nanoProgressEl.textContent = 'Stopping after current batch…';
+    }
+  });
+
+  nanoRunBtn.addEventListener('click', async () => {
+    if (nanoRunning) return;
+    await ensureNanoGuideLoaded(false);
+    if (!nanoGuideMod || !nanoHwStatus?.available) return;
+
+    const promptText = nanoPromptEl.value.trim();
+    if (nanoMode === 'draft' && !promptText) {
+      nanoProgressEl.textContent = 'Enter a short topic or rough notes first so Nano knows what to draft.';
+      nanoPromptEl.focus();
+      return;
+    }
+
+    nanoRunning = true;
+    nanoProposals = [];
+    nanoLastResult = null;
+    nanoApprovedIds.clear();
+    nanoReviewEl.hidden = true;
+    nanoAbortController = new AbortController();
+    nanoRunBtn.disabled = true;
+    nanoRunBtn.textContent = 'Thinking locally…';
+    nanoStopBtn.hidden = false;
+    nanoProgressEl.textContent = 'Starting on-device Gemini Nano session…';
+
+    try {
+      const result = await nanoGuideMod.runStudioNanoGuide({
+        spec: currentSpec,
+        mode: nanoMode,
+        userPrompt: promptText,
+        signal: nanoAbortController.signal,
+        onProgress: (done, total, msg) => {
+          nanoProgressEl.textContent = total > 1 ? `[${done}/${total}] ${msg}` : msg;
+        },
+      });
+      nanoLastResult = result;
+      nanoProposals = result.proposals;
+      nanoApprovedIds.clear();
+      result.proposals.forEach((p) => {
+        if (p.defaultApproved) nanoApprovedIds.add(p.id);
+      });
+      nanoProgressEl.textContent = result.aborted
+        ? `Stopped early · ${result.proposals.length} suggestion(s) ready to review.`
+        : `Done · ${result.proposals.length} suggestion(s) staged for your review.`;
+      renderNanoReviewList();
+    } catch (err: any) {
+      nanoProgressEl.textContent = `Nano run failed: ${String(err?.message || 'unexpected error')}`;
+    } finally {
+      nanoRunning = false;
+      nanoAbortController = null;
+      nanoStopBtn.hidden = true;
+      nanoRunBtn.disabled = Boolean(nanoHwStatus && !nanoHwStatus.available);
+      nanoRunBtn.textContent = 'Ask Nano for Suggestions';
+    }
+  });
+
   notesToggleBtn.addEventListener('click', () => {
     notesOpen = !notesOpen;
     notesPanel.hidden = !notesOpen;
@@ -2533,6 +2886,7 @@ export function renderStudioPage(): HTMLElement {
     currentSpec = createDefaultPreset(activeKind);
     specCache.set(activeKind, currentSpec);
     activeHotspotIndex = 0;
+    clearNanoStagedProposals();
     renderShapesPanel();
     renderForm();
     compileNow(true);
@@ -2548,6 +2902,8 @@ export function renderStudioPage(): HTMLElement {
     currentSpec = JSON.parse(JSON.stringify(found.spec));
     specCache.set(activeKind, currentSpec);
     activeHotspotIndex = 0;
+    clearNanoStagedProposals();
+    if (nanoOpen) syncNanoTemplateHints();
     renderTemplateBar();
     renderShapesPanel();
     renderForm();
@@ -2707,6 +3063,10 @@ export function renderStudioPage(): HTMLElement {
   // Cleanup subscription if route unmounts
   const observer = new MutationObserver(() => {
     if (!document.body.contains(root)) {
+      if (nanoAbortController) {
+        nanoAbortController.abort();
+        nanoAbortController = null;
+      }
       unsubBsl();
       window.removeEventListener('message', handleIframeMessage);
       if (compileTimer !== null) window.clearTimeout(compileTimer);

@@ -26,6 +26,7 @@
     "test:games": "npx tsx tests/test-board-games-vm.ts",
     "test:audio": "npx tsx tests/test-audio-lifter.ts",
     "test:mp4": "npx tsx tests/test-mp4-atom-parser.ts",
+    "test:nano-guide": "npx tsx tests/test-studio-nano-guide.ts",
     "test:roadmap": "npx tsx tests/test-roadmap-phases.ts",
     "test:primitives": "npx tsx tests/test-shape-primitives.ts",
     "pretest:ast": "node scripts/generate-scenes-manifest.js",
