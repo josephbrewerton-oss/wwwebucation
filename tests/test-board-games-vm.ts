@@ -653,6 +653,52 @@ function testDraughts(ASTScriptVM: any, resetRng: (seed: number) => void) {
   assert.equal(aiHardReplay.steps, aiHardRes.steps, 'Seeded Draughts Hard AI must replay with identical step count');
   assert.equal(String(engine.vars.status_msg || ''), aiHardMsg, 'Seeded Draughts Hard AI must replay the identical move');
 
+  // 5b. High-branching 6v6 & 10v10 king-heavy Hard AI stress tests + 1-to-1 sprite visual parity guard
+  const assertDraughtsVisualParity = (label: string) => {
+    const exported = scriptVm.call('onExportState').value;
+    const occupied = new Map<number, { side: number; king: number }>();
+    for (let i = 0; i < 24; i++) {
+      const cx = Number(engine.vars[`c${i}_x`]);
+      const cy = Number(engine.vars[`c${i}_y`]);
+      if (!Number.isFinite(cx) || cx < 0) continue;
+      const col = Math.round((cx - 202.5) / 45);
+      const row = Math.round((cy - 88.5) / 45);
+      const sq = row * 8 + col;
+      assert.ok(!occupied.has(sq), `${label}: duplicate Draughts sprite on sq ${sq}`);
+      occupied.set(sq, { side: i < 12 ? 1 : -1, king: Number(engine.vars[`c${i}_king`]) ? 1 : 0 });
+    }
+    for (let sq = 0; sq < 64; sq++) {
+      const val = exported.board[sq];
+      const sp = occupied.get(sq);
+      if (val === 0) {
+        assert.equal(sp, undefined, `${label}: empty sq ${sq} must not hold a sprite`);
+      } else {
+        assert.ok(sp, `${label}: sq ${sq} (${val}) missing sprite`);
+        assert.equal(sp.side, val > 0 ? 1 : -1, `${label}: sq ${sq} sprite side mismatch`);
+        assert.equal(sp.king, Math.abs(val) === 2 ? 1 : 0, `${label}: sq ${sq} sprite king flag mismatch`);
+      }
+    }
+  };
+
+  const open6v6Kings = new Array(64).fill(0);
+  for (const sq of [10, 12, 14, 17, 19, 21]) open6v6Kings[sq] = -2;
+  for (const sq of [35, 37, 39, 42, 44, 46]) open6v6Kings[sq] = 2;
+  engine.vars.ai_level = 3;
+  resetRng(DRAUGHTS_SEED ^ 0x3333);
+  callChecked('setTestBoard', open6v6Kings, { turn: -1 }, 'setup 6v6 open kings');
+  callChecked('onAiStep', undefined, undefined, 'Hard AI 6v6 open kings');
+  assertDraughtsVisualParity('Hard AI 6v6 open kings');
+
+  const heavy10v10Kings = new Array(64).fill(0);
+  for (const sq of [1, 3, 5, 7, 8, 10, 12, 14, 17, 19]) heavy10v10Kings[sq] = -2;
+  for (const sq of [40, 42, 44, 46, 49, 51, 53, 55, 56, 58]) heavy10v10Kings[sq] = 2;
+  engine.vars.ai_level = 3;
+  resetRng(DRAUGHTS_SEED ^ 0x4444);
+  callChecked('setTestBoard', heavy10v10Kings, { turn: -1 }, 'setup 10v10 king-heavy board');
+  callChecked('onAiStep', undefined, undefined, 'Hard AI 10v10 king-heavy board');
+  assert.equal(engine.vars.turn, 1, 'Hard AI must finish 10v10 king search cleanly without budget abort');
+  assertDraughtsVisualParity('Hard AI 10v10 king-heavy board');
+
   const stats = scriptVm.getStats();
   assert.equal(stats.errors, 0, `Draughts must finish with 0 VM errors (last=${stats.lastError})`);
   assert.ok(stats.maxObservedSteps <= STEP_CEILING, `Draughts maxObservedSteps ${stats.maxObservedSteps} > ${STEP_CEILING}`);
@@ -1090,6 +1136,126 @@ function testTimesTablesFootball(ASTScriptVM: any, resetRng: (seed: number) => v
   };
 }
 
+function testScriptedBootAndLanguageSyncContract(ASTScriptVM: any, resetRng: (seed: number) => void) {
+  // 1. Static lifecycle invariants: preload ensureScriptVm & never call resetVars() right after mountSceneAsset
+  const loaderSrc = fs.readFileSync(path.join(ROOT, 'static/player/ast-loader.js'), 'utf8');
+  const engineSrc = fs.readFileSync(path.join(ROOT, 'static/player/ast-engine.js'), 'utf8');
+  assert.match(loaderSrc, /ensureScriptVm/, 'ast-loader.js must preload ASTScriptVM before mountSceneAsset');
+  assert.doesNotMatch(
+    loaderSrc,
+    /this\.mountSceneAsset\([^\n]*\);\s*this\.resetVars\(\);/,
+    'ast-loader.js must not call resetVars() immediately after mountSceneAsset (wipes script onInit state)'
+  );
+  assert.doesNotMatch(
+    engineSrc,
+    /this\.mountSceneAsset\([^\n]*\);\s*\}\s*this\.resetVars\(\);/,
+    'ast-engine.js loadScene must not call resetVars() after mountSceneAsset when container is mounted'
+  );
+  assert.match(
+    engineSrc,
+    /this\.scriptVm\.reset\(\)/,
+    'ast-engine.js resetVars() must keep mounted scriptVm state synced on standalone reset'
+  );
+
+  // 2. Runtime regression: TT Soccer Stars opening question must survive SET_LANGUAGE ('en'/'es') without reverting to static placeholders ("6 × 7 = ?" / "42")
+  resetRng(0x50cce201);
+  const { engine, callChecked } = mountGameCartridge(ASTScriptVM, 'times-tables-football');
+  const opening = callChecked('getMatchState').value;
+  const displayedChoices = [
+    String(engine.vars.a0_txt),
+    String(engine.vars.a1_txt),
+    String(engine.vars.a2_txt),
+    String(engine.vars.a3_txt),
+  ];
+  const answerIdx = displayedChoices.indexOf(String(opening.curAns));
+  assert.ok(answerIdx >= 0, `Opening answer ${opening.curAns} must appear in displayed choices [${displayedChoices.join(', ')}]`);
+
+  // Execute real ASTVectorPlayerEngine.prototype.translateInStageLabels against mock SVG <text> nodes
+  const makeMockTextNode = (id: string, liveText: string, staleOrig?: string) => {
+    const attrs: Record<string, string> = { id };
+    if (staleOrig !== undefined) attrs['data-i18n-orig'] = staleOrig;
+    return {
+      id,
+      textContent: liveText,
+      getAttribute: (k: string) => (Object.prototype.hasOwnProperty.call(attrs, k) ? attrs[k] : null),
+      setAttribute: (k: string, v: string) => { attrs[k] = String(v); },
+      closest: () => null,
+    };
+  };
+
+  const qNode = makeMockTextNode('question-txt', String(engine.vars.q_txt), '6 × 7 = ?');
+  const ansNodes = displayedChoices.map((txt, idx) => makeMockTextNode(`ans-${idx}-label`, txt, '42'));
+  const staticNode = makeMockTextNode('static-vel-label', 'VELOCITY');
+  const allNodes = [qNode, ...ansNodes, staticNode];
+
+  const engineCtx: any = {
+    window: { __astI18nPacks: {} },
+    document: {},
+    console,
+    Math,
+    Object,
+    Array,
+    Set,
+    Map,
+    String,
+    Number,
+    Boolean,
+    RegExp,
+    Error,
+    JSON,
+    Date,
+    Float32Array,
+    Uint8Array,
+    Int32Array,
+    performance: { now: () => 0 },
+    requestAnimationFrame: () => 0,
+    cancelAnimationFrame: () => {},
+    setTimeout: () => 0,
+    clearTimeout: () => {},
+    encodeURIComponent,
+  };
+  engineCtx.globalThis = engineCtx;
+  engineCtx.self = engineCtx;
+  vm.createContext(engineCtx);
+  vm.runInContext(engineSrc, engineCtx, { filename: 'static/player/ast-engine.js' });
+  const EngineCtor = engineCtx.ASTVectorPlayerEngine || engineCtx.window.ASTVectorPlayerEngine;
+  assert.equal(typeof EngineCtor?.prototype?.translateInStageLabels, 'function', 'ASTVectorPlayerEngine.translateInStageLabels must exist');
+
+  const fakePlayer = {
+    container: { querySelectorAll: (sel: string) => (sel === 'text' ? allNodes : []) },
+    currentLang: 'en',
+    activeBindings: [
+      { node: qNode, attr: 'textContent' },
+      ...ansNodes.map((n) => ({ node: n, attr: 'textContent' })),
+    ],
+    activeLedgers: [],
+  };
+
+  // Simulate host SET_LANGUAGE('en') right after boot
+  EngineCtor.prototype.translateInStageLabels.call(fakePlayer);
+  assert.equal(qNode.textContent, String(engine.vars.q_txt), 'SET_LANGUAGE(en) must not revert #question-txt to stale placeholder "6 × 7 = ?"');
+  for (let i = 0; i < 4; i++) {
+    assert.equal(ansNodes[i].textContent, displayedChoices[i], `SET_LANGUAGE(en) must not revert #ans-${i}-label to stale placeholder "42"`);
+  }
+
+  // Simulate switching to Spanish and back to English: static labels translate, dynamic bound labels stay intact
+  fakePlayer.currentLang = 'es';
+  EngineCtor.prototype.translateInStageLabels.call(fakePlayer);
+  assert.equal(staticNode.textContent, 'VELOCIDAD', 'Static SVG <text> labels must still translate to Spanish');
+  assert.equal(qNode.textContent, String(engine.vars.q_txt), 'Dynamic #question-txt must remain untouched during Spanish sync');
+
+  fakePlayer.currentLang = 'en';
+  EngineCtor.prototype.translateInStageLabels.call(fakePlayer);
+  assert.equal(staticNode.textContent, 'VELOCITY', 'Static SVG <text> labels must restore cleanly to English');
+
+  // Verify clicking the preserved displayed choice wins the opening step cleanly
+  const matchingSlot = ansNodes.findIndex((n) => n.textContent === String(opening.curAns));
+  assert.equal(matchingSlot, answerIdx, 'Preserved choice button slot must still hold the opening answer');
+  callChecked('onChoiceClick', String(matchingSlot));
+  const afterOpening = callChecked('getMatchState').value;
+  assert.equal(afterOpening.attackStep, opening.attackStep + 1, 'Clicking the displayed opening answer must advance the opening attack step');
+}
+
 function main() {
   console.log('🧪 Running Deterministic Board-Game VM, Pure S-Expr & BSL Gesture-Queue Regression Suite...');
   const { ASTScriptVM, resetRng } = loadVmRuntime();
@@ -1118,6 +1284,9 @@ function main() {
   console.log(
     `   ✅ Times Table Football Stars VM (seeded): FIFA angle ${football.farDeg}°->${football.closeDeg}°, goal/save/league+3/friendly passed, max=${football.maxObservedSteps}/${STEP_CEILING} steps (0 errors)`
   );
+
+  testScriptedBootAndLanguageSyncContract(ASTScriptVM, resetRng);
+  console.log('   ✅ Scripted Boot & SET_LANGUAGE Sync: ensureScriptVm preload + zero warm-boot wipe + TT Soccer Stars opening answer preserved');
 
   const corpus = testPureSexprCartridgesAndPromptSpecs();
   console.log(

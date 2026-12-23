@@ -1452,6 +1452,16 @@
           this.arcade.syncVars();
         }
       }
+      if (
+        this.scriptVm &&
+        !this._isMounting &&
+        !this._isResetting &&
+        typeof this.scriptVm.reset === 'function' &&
+        Array.isArray(this.scriptVm.programs) &&
+        this.scriptVm.programs.length > 0
+      ) {
+        this.scriptVm.reset();
+      }
       this.updateComputedVars();
       this.applyBindings(this.progress);
       this.emit('varchange', { name: '*', vars: { ...this.vars } });
@@ -1551,10 +1561,38 @@
         'VELOCITY': { es: 'VELOCIDAD', fr: 'VITESSE', de: 'GESCHWINDIGKEIT', pl: 'PRĘDKOŚĆ', uk: 'ШВИДКІСТЬ', ar: 'السرعة', it: 'VELOCITÀ', pt: 'VELOCIDADE', la: 'VELOCITAS', sw: 'KASI', hi: 'वेग', bn: 'বেগ', ur: 'رفتار', id: 'KECEPATAN', tl: 'BILIS', yo: 'ÌYÁRA', ha: 'GUDU' }
       };
 
+      const boundTextNodes = new Set();
+      if (Array.isArray(this.activeBindings)) {
+        for (let i = 0; i < this.activeBindings.length; i++) {
+          const b = this.activeBindings[i];
+          if (!b || !b.node) continue;
+          if (b.attr === 'textContent' || b.attr === 'text' || b.attr === 'wrapped-text') {
+            boundTextNodes.add(b.node);
+            if (typeof b.node.closest === 'function') {
+              const parentText = b.node.closest('text');
+              if (parentText) boundTextNodes.add(parentText);
+            }
+          }
+        }
+      }
+      if (Array.isArray(this.activeLedgers)) {
+        for (let i = 0; i < this.activeLedgers.length; i++) {
+          const ld = this.activeLedgers[i];
+          if (!ld) continue;
+          if (ld.totalNode) boundTextNodes.add(ld.totalNode);
+          if (Array.isArray(ld.valueLabelNodes)) {
+            for (let j = 0; j < ld.valueLabelNodes.length; j++) {
+              if (ld.valueLabelNodes[j]) boundTextNodes.add(ld.valueLabelNodes[j]);
+            }
+          }
+        }
+      }
+
       const applyWithPack = (pack) => {
         try {
           const textNodes = container.querySelectorAll('text');
           textNodes.forEach(node => {
+            if (boundTextNodes.has(node)) return;
             let orig = node.getAttribute('data-i18n-orig');
             if (!orig) {
               orig = (node.textContent || '').trim();
@@ -2022,8 +2060,9 @@
         if (typeof this.container.replaceChildren === 'function') this.container.replaceChildren();
         else this.container.textContent = '';
         this.mountSceneAsset(scene, this.container);
+      } else {
+        this.resetVars();
       }
-      this.resetVars();
       this.updateComputedVars(); // Pre-paint computed state evaluation before initial frame pass
       try {
         if (typeof this.applyBindings === 'function') {

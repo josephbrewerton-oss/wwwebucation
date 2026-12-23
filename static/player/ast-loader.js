@@ -268,8 +268,9 @@
             if (typeof this.container.replaceChildren === 'function') this.container.replaceChildren();
             else this.container.textContent = '';
             this.mountSceneAsset(welcomeScene, this.container);
+          } else {
+            this.resetVars();
           }
-          this.resetVars();
           try {
             this.applyBindings(0);
             this.render(0);
@@ -1031,6 +1032,11 @@
           subTasks.push(_llSubs.ensureMathPrimitives(this).catch(() => null));
         }
 
+        const needsScriptVm = Boolean(Array.isArray(scene.scripts) && scene.scripts.length > 0);
+        if (needsScriptVm && !global.ASTScriptVM && !(typeof window !== 'undefined' && window.ASTScriptVM) && typeof _llSubs.ensureScriptVm === 'function') {
+          subTasks.push(_llSubs.ensureScriptVm(this).catch(() => null));
+        }
+
         if (subTasks.length > 0) {
           await Promise.all(subTasks);
           if (this._loadSequence !== loadSeq) {
@@ -1047,7 +1053,6 @@
         else this.container.textContent = '';
       }
       this.mountSceneAsset(scene, this.container || null);
-      this.resetVars();
       this.updateComputedVars(); // Pre-paint computed state evaluation before initial frame
 
       // Mount the declarative parameter dock directly inside the stage
