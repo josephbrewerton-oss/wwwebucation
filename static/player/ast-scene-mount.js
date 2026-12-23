@@ -1108,10 +1108,12 @@
         )
       );
       const hasMathMotions = Boolean(!swfVm && scene && Array.isArray(scene.motions) && scene.motions.length > 0);
+      const hasTrackers = Boolean(!swfVm && scene && Array.isArray(scene.trackers) && scene.trackers.length > 0);
+      const hasRasterLayers = Boolean(!swfVm && scene && Array.isArray(scene.rasterLayers) && scene.rasterLayers.length > 0);
       this._isSlideScene = Boolean(scene && (scene.type === 'Slide' || scene.cartridgeType === 'Slide'));
       this._isFilmScene = Boolean(scene && (scene.type === 'Film' || scene.cartridgeType === 'Film' || scene.video || scene.hasVideo));
       this._isDynamicScene = !this._isSlideScene && !this._isFilmScene && Boolean(
-        this.isContinuousSim || this.isDynamicSim || swfVm || hasArcadePrimitives || hasMathMotions || (scene && (
+        this.isContinuousSim || this.isDynamicSim || swfVm || hasArcadePrimitives || hasMathMotions || hasRasterLayers || (scene && (
           scene.continuous || scene.isContinuous || scene.type === 'Sim' || scene.cartridgeType === 'Sim' ||
           (scene.vars && (Array.isArray(scene.vars) ? scene.vars.length > 0 : Object.keys(scene.vars).length > 0)) ||
           typeof scene.mount === 'function'
@@ -1260,6 +1262,58 @@
         }
       } else if (this.mathMotion && typeof this.mathMotion.mount === 'function') {
         this.mathMotion.mount(null, null);
+      }
+
+      if (hasTrackers) {
+        const mountTrackerNow = (TrackerMod) => {
+          if (this._mountGeneration !== mountGen) return;
+          if (!TrackerMod || !TrackerMod.TrackerRuntime) return;
+          if (typeof TrackerMod.registerWithGestures === 'function') {
+            TrackerMod.registerWithGestures();
+          }
+          if (!this.audioTracker) {
+            this.audioTracker = new TrackerMod.TrackerRuntime(this);
+          }
+          this.audioTracker.mount(scene);
+        };
+        const _TrackerMod = global.ASTAudioTracker || (typeof window !== 'undefined' ? window.ASTAudioTracker : null);
+        if (_TrackerMod) {
+          mountTrackerNow(_TrackerMod);
+        } else {
+          const _llTrk = global.ASTLazyLoader || (typeof window !== 'undefined' ? window.ASTLazyLoader : null);
+          if (_llTrk && typeof _llTrk.ensureAudioTracker === 'function') {
+            _llTrk.ensureAudioTracker(this).then((LoadedTrk) => {
+              mountTrackerNow(LoadedTrk);
+            }).catch(() => {});
+          }
+        }
+      } else if (this.audioTracker && typeof this.audioTracker.mount === 'function') {
+        this.audioTracker.mount(null);
+      }
+
+      if (hasRasterLayers) {
+        const stageSvgForRaster = this.getStageSvg();
+        const mountRasterNow = (RasterMod) => {
+          if (this._mountGeneration !== mountGen) return;
+          if (!RasterMod || !RasterMod.RasterLayerRuntime) return;
+          if (!this.rasterLayer) {
+            this.rasterLayer = new RasterMod.RasterLayerRuntime(this);
+          }
+          this.rasterLayer.mount(scene, container, stageSvgForRaster || this.getStageSvg());
+        };
+        const _RasterMod = global.ASTRasterLayer || (typeof window !== 'undefined' ? window.ASTRasterLayer : null);
+        if (_RasterMod) {
+          mountRasterNow(_RasterMod);
+        } else {
+          const _llRst = global.ASTLazyLoader || (typeof window !== 'undefined' ? window.ASTLazyLoader : null);
+          if (_llRst && typeof _llRst.ensureRasterLayer === 'function') {
+            _llRst.ensureRasterLayer(this).then((LoadedRst) => {
+              mountRasterNow(LoadedRst);
+            }).catch(() => {});
+          }
+        }
+      } else if (this.rasterLayer && typeof this.rasterLayer.unmount === 'function') {
+        this.rasterLayer.unmount();
       }
 
       if (!swfVm) {
@@ -1541,6 +1595,9 @@
       if (parsed.gestures) this.scene.gestures = parsed.gestures;
       this.scene.keyBindings = Array.isArray(parsed.keyBindings) ? parsed.keyBindings : [];
       this.scene.shapes = Array.isArray(parsed.shapes) ? parsed.shapes : [];
+      this.scene.motions = Array.isArray(parsed.motions) ? parsed.motions : [];
+      this.scene.trackers = Array.isArray(parsed.trackers) ? parsed.trackers : [];
+      this.scene.rasterLayers = Array.isArray(parsed.rasterLayers) ? parsed.rasterLayers : [];
       if (parsed.controls) this.scene.controls = parsed.controls;
       this.scene.swfVm = parsed.swfVm || parsed.swfVmPayload || null;
       this.scene.swfVmPayload = this.scene.swfVm;

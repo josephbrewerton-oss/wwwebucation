@@ -139,6 +139,8 @@ export function parsedSceneToBytecodeScene(
   const brickBuilders = Array.isArray(parsed?.brickBuilders) ? parsed.brickBuilders : [];
   const shapes = Array.isArray(parsed?.shapes) ? parsed.shapes : [];
   const motions = Array.isArray(parsed?.motions) ? parsed.motions : [];
+  const trackers = Array.isArray(parsed?.trackers) ? parsed.trackers : [];
+  const rasterLayers = Array.isArray(parsed?.rasterLayers) ? parsed.rasterLayers : [];
   const rawScripts = Array.isArray(parsed?.scripts) ? parsed.scripts : [];
   const scripts = rawScripts.map((s: any) => {
     const code = String(s?.code || '');
@@ -181,6 +183,8 @@ export function parsedSceneToBytecodeScene(
         scripts.length > 0 ||
         shapes.length > 0 ||
         motions.length > 0 ||
+        trackers.length > 0 ||
+        rasterLayers.length > 0 ||
         parsed?.controls ||
         parsed?.cameraStops ||
         parsed?.quests ||
@@ -233,6 +237,8 @@ export function parsedSceneToBytecodeScene(
     scripts,
     shapes,
     motions,
+    ...(trackers.length > 0 ? { trackers } : {}),
+    ...(rasterLayers.length > 0 ? { rasterLayers } : {}),
     cameraStops: Array.isArray(parsed?.cameraStops) ? parsed.cameraStops : null,
     quests: parsed?.quests || null,
     bootSound: parsed?.bootSound || null,

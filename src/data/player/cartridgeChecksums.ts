@@ -30,9 +30,9 @@ export interface CartridgeRegistryManifest {
 export const CARTRIDGE_CHECKSUMS: CartridgeRegistryManifest = {
   "version": "1.0.0",
   "issuer": "St Joseph's Catholic Primary School Curriculum Authority",
-  "generatedAt": "2026-12-23T08:55:01.234Z",
-  "totalCartridges": 95,
-  "masterChecksum": "ba90b30e2be0758b1fd463bd97a6894ffde03e8cdec7630b6fa24b4a4cba1735",
+  "generatedAt": "2026-12-23T09:10:22.494Z",
+  "totalCartridges": 96,
+  "masterChecksum": "2d7383224d0513efbd2f0e48479f8f4b18e9fbc3f345cf5193d5d88b37ba4a0b",
   "cartridges": {
     "acid-alkali-titration": {
       "id": "acid-alkali-titration",
@@ -528,6 +528,22 @@ export const CARTRIDGE_CHECKSUMS: CartridgeRegistryManifest = {
       "tier": "native",
       "authority": "St Joseph's Catholic Primary School Curriculum Authority",
       "seal": "850f75ed2ed6bda3a9cb19c3ac442490fc2e4ce88369ff294bca4ae0246a698b",
+      "certified": true
+    },
+    "gpu-wave-particle-lab": {
+      "id": "gpu-wave-particle-lab",
+      "title": "GPU Wave, Particle & Adaptive Synth Lab",
+      "stage": "KS3/KS4 PHYSICS & MATHS",
+      "type": "Sim",
+      "astSha256": "ebe2a759f6264d55d034ada9f2c244a9cce4ef1066edb562b4661a65f152bf2f",
+      "svgSha256": "566958f7086898ac367df20f7054d1db81c206e097febd246802613e5c0208b4",
+      "astbSha256": "5f25d390f7172f307ca6e1a44372b713426db0da4ca1762f63d90d5735320a4d",
+      "astbBytes": 4485,
+      "astBytes": 8423,
+      "svgBytes": 10992,
+      "tier": "native",
+      "authority": "St Joseph's Catholic Primary School Curriculum Authority",
+      "seal": "cb6dcabee791cedf7d2b7c66dc464f00ad3711544d1a908acdd531fbb3b6ae07",
       "certified": true
     },
     "holy-oils": {
@@ -1431,15 +1447,15 @@ export const CARTRIDGE_CHECKSUMS: CartridgeRegistryManifest = {
       "title": "Times Table Football Stars — Tactical Pitch Geometry & Modes",
       "stage": "KS2/KS3 MATHEMATICS",
       "type": "Sim",
-      "astSha256": "6fc976817ebbf8b7a704a657f44b21236e8a7103407a55ac123bb7de6b11074f",
+      "astSha256": "dc86f3ec3aeae1a9eb3954f827b5a01759cd14670c606d7f65090799e333a9bd",
       "svgSha256": "12b1a99126f49703c6b3a2e11b627fa19e6f38a958f9e90933c4d2a1dde4e9d7",
-      "astbSha256": "3e529c091c2cd6a46eb44a8fdf14e5de6ebc5d7f5f7e70afc8768d51f1ebaa7f",
-      "astbBytes": 71991,
-      "astBytes": 101098,
+      "astbSha256": "1c41255d5bea7728885b346cf3239af73b2e9fb67985f7805abda9cc207b02b1",
+      "astbBytes": 72801,
+      "astBytes": 102664,
       "svgBytes": 43012,
       "tier": "native",
       "authority": "St Joseph's Catholic Primary School Curriculum Authority",
-      "seal": "7ae6c5d187f4fff6697ce71c1eb4ad7913657b3c2b0ac8efc33bf7e125114dcb",
+      "seal": "f9d0c74c9639e7bf69e735a4a30a6202579a838f0478341efddca6a3105bb4d9",
       "certified": true
     },
     "times-tables": {

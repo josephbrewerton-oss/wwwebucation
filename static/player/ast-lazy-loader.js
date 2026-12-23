@@ -28,6 +28,8 @@
     arcadeCircuit: { file: 'ast-arcade-circuit.js', check: () => Boolean(global.ASTCircuitLab) },
     arcadeBrick: { file: 'ast-arcade-brick.js', check: () => Boolean(global.ASTBrickBuilder) },
     audioSynth: { file: 'ast-audio-synth.js', check: () => Boolean(global.ASTAudioSynth) },
+    audioTracker: { file: 'ast-audio-tracker.js', check: () => Boolean(global.ASTAudioTracker) },
+    rasterLayer: { file: 'ast-raster-layer.js', check: () => Boolean(global.ASTRasterLayer) },
     scriptVm: { file: 'ast-script-vm.js', check: () => Boolean(global.ASTScriptVM) },
     threeD: { file: 'ast-3d.js', check: () => Boolean(global.AST3DEngine) },
     fileIngest: { file: 'ast-file-ingest.js', check: () => Boolean(global.ASTFileIngest) },
@@ -272,6 +274,27 @@
     return global.ASTAudioSynth || (typeof window !== 'undefined' ? window.ASTAudioSynth : null) || null;
   }
 
+  async function ensureAudioTracker(engine) {
+    await loadKeys(['audioTracker']);
+    const mod = global.ASTAudioTracker || (typeof window !== 'undefined' ? window.ASTAudioTracker : null);
+    if (mod && typeof mod.registerWithGestures === 'function') {
+      mod.registerWithGestures();
+    }
+    if (engine && mod && mod.TrackerRuntime && !engine.audioTracker) {
+      engine.audioTracker = new mod.TrackerRuntime(engine);
+    }
+    return mod || null;
+  }
+
+  async function ensureRasterLayer(engine) {
+    await loadKeys(['rasterLayer']);
+    const mod = global.ASTRasterLayer || (typeof window !== 'undefined' ? window.ASTRasterLayer : null);
+    if (engine && mod && mod.RasterLayerRuntime && !engine.rasterLayer) {
+      engine.rasterLayer = new mod.RasterLayerRuntime(engine);
+    }
+    return mod || null;
+  }
+
   async function ensureScriptVm(engine) {
     await loadKeys(['audioSynth', 'scriptVm']);
     const _ScriptVm = global.ASTScriptVM || (typeof window !== 'undefined' ? window.ASTScriptVM : null);
@@ -432,6 +455,8 @@
     ensureArcadeCircuit,
     ensureArcadeBrick,
     ensureAudioSynth,
+    ensureAudioTracker,
+    ensureRasterLayer,
     ensureScriptVm,
     ensure3D,
     ensureFileIngest,

@@ -3323,6 +3323,146 @@
       motions.push(entry);
     });
 
+    // Declarative Multi-Channel Adaptive Pattern Tracker (:tracker ...)
+    const trackers = [];
+    const trackerBlocks = extractSexprBlocks(astContent, ':tracker');
+    trackerBlocks.forEach((tb, tIdx) => {
+      const parseChan = (cb, cIdx) => {
+        const ch = {};
+        const setChStr = (prop, ...keys) => {
+          for (const k of keys) {
+            const v = extractQuoted(cb, k);
+            if (v !== null && v !== '') { ch[prop] = v; return; }
+          }
+        };
+        const setChNum = (prop, ...keys) => {
+          for (const k of keys) {
+            const m = cb.match(new RegExp(`:${k}\\s+(-?\\d+(?:\\.\\d+)?)\\b`, 'i'));
+            if (m) {
+              const n = Number(m[1]);
+              if (Number.isFinite(n)) { ch[prop] = n; return; }
+            }
+          }
+        };
+        const posIdM = cb.match(/^\(\s*:channel\s+"([^"]+)"/i);
+        if (posIdM) ch.id = posIdM[1];
+        setChStr('id', 'id', 'name');
+        if (!ch.id) ch.id = `ch-${cIdx}`;
+        setChStr('wave', 'wave', 'type', 'inst');
+        setChStr('notes', 'notes', 'steps', 'seq');
+        setChNum('volume', 'vol', 'volume');
+        setChNum('gate', 'gate');
+        setChNum('cutoff', 'cutoff');
+        setChNum('minIntensity', 'min-intensity', 'minIntensity');
+        setChNum('detune', 'detune');
+        return ch;
+      };
+
+      const entry = {};
+      const posIdM = tb.match(/^\(\s*:tracker\s+"([^"]+)"/i);
+      if (posIdM) entry.id = posIdM[1];
+      const setStr = (prop, ...keys) => {
+        for (const k of keys) {
+          const v = extractQuoted(tb, k);
+          if (v !== null && v !== '') { entry[prop] = v; return; }
+        }
+      };
+      const setNum = (prop, ...keys) => {
+        for (const k of keys) {
+          const m = tb.match(new RegExp(`:${k}\\s+(-?\\d+(?:\\.\\d+)?)\\b`, 'i'));
+          if (m) {
+            const n = Number(m[1]);
+            if (Number.isFinite(n)) { entry[prop] = n; return; }
+          }
+        }
+      };
+      const setBool = (prop, ...keys) => {
+        for (const k of keys) {
+          const m = tb.match(new RegExp(`:${k}\\s+(true|false)\\b`, 'i'));
+          if (m) { entry[prop] = m[1].toLowerCase() === 'true'; return; }
+        }
+      };
+
+      setStr('id', 'id');
+      if (!entry.id) entry.id = `track-${tIdx}`;
+      setNum('bpm', 'bpm');
+      setNum('stepsPerBeat', 'steps-per-beat', 'stepsPerBeat');
+      setNum('swing', 'swing');
+      setNum('volume', 'volume', 'vol');
+      setBool('loop', 'loop');
+      setBool('autoplay', 'autoplay');
+      setStr('intensityVar', 'intensity-var', 'intensityVar');
+      setStr('tempoVar', 'tempo-var', 'tempoVar');
+      setStr('mutedVar', 'muted-var', 'mutedVar');
+      setStr('patternVar', 'pattern-var', 'patternVar');
+      setStr('order', 'order');
+
+      const patBlocks = extractSexprBlocks(tb, ':pattern');
+      if (patBlocks.length > 0) {
+        entry.patterns = patBlocks.map((pb, pIdx) => {
+          const posPatM = pb.match(/^\(\s*:pattern\s+"([^"]+)"/i);
+          const pid = (posPatM ? posPatM[1] : (extractQuoted(pb, 'id') || `P${pIdx}`)) || `P${pIdx}`;
+          const chans = extractSexprBlocks(pb, ':channel').map(parseChan);
+          return { id: pid, channels: chans };
+        });
+      } else {
+        const directChans = extractSexprBlocks(tb, ':channel').map(parseChan);
+        if (directChans.length > 0) {
+          entry.channels = directChans;
+        }
+      }
+      trackers.push(entry);
+    });
+
+    // Declarative Hybrid WebGL2 / Canvas2D High-Density Raster Coprocessor (:raster-layer ...)
+    const rasterLayers = [];
+    const rasterBlocks = extractSexprBlocks(astContent, ':raster-layer');
+    rasterBlocks.forEach((rb, rIdx) => {
+      const entry = {};
+      const posIdM = rb.match(/^\(\s*:raster-layer\s+"([^"]+)"/i);
+      if (posIdM) entry.id = posIdM[1];
+      const setStr = (prop, ...keys) => {
+        for (const k of keys) {
+          const v = extractQuoted(rb, k);
+          if (v !== null && v !== '') { entry[prop] = v; return; }
+        }
+      };
+      const setNum = (prop, ...keys) => {
+        for (const k of keys) {
+          const m = rb.match(new RegExp(`:${k}\\s+(-?\\d+(?:\\.\\d+)?)\\b`, 'i'));
+          if (m) {
+            const n = Number(m[1]);
+            if (Number.isFinite(n)) { entry[prop] = n; return; }
+          }
+        }
+      };
+
+      setStr('id', 'id');
+      if (!entry.id) entry.id = `raster-${rIdx}`;
+      setStr('mode', 'mode');
+      setStr('preset', 'preset');
+      setStr('presetVar', 'preset-var', 'presetVar');
+      setStr('modeVar', 'mode-var', 'modeVar');
+      setStr('z', 'z');
+      setStr('opacityVar', 'opacity-var', 'opacityVar');
+      setStr('countVar', 'count-var', 'countVar');
+      setStr('speedVar', 'speed-var', 'speedVar');
+      setStr('uniforms', 'uniforms');
+      setStr('palette', 'palette');
+      setStr('glsl', 'glsl');
+      setStr('blend', 'blend');
+      setStr('tiles', 'tiles');
+      setStr('map', 'map');
+
+      setNum('opacity', 'opacity');
+      setNum('width', 'width', 'w');
+      setNum('height', 'height', 'h');
+      setNum('count', 'count');
+      setNum('tileSize', 'tile-size', 'tileSize');
+
+      rasterLayers.push(entry);
+    });
+
     const has3D = Boolean((camBlocks && camBlocks.length > 0) || bindings.some(b => b.type && b.type.startsWith('3d-')));
 
     return {
@@ -3360,6 +3500,8 @@
       ...(scripts.length > 0 ? { scripts } : {}),
       ...(shapes.length > 0 ? { shapes } : {}),
       ...(motions.length > 0 ? { motions } : {}),
+      ...(trackers.length > 0 ? { trackers } : {}),
+      ...(rasterLayers.length > 0 ? { rasterLayers } : {}),
       vars,
       inputs,
       uiControls,

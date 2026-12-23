@@ -1416,6 +1416,27 @@ export const PRESET_OPTIONS: ScenePresetOption[] = [
     "checkpointCount": 2
   },
   {
+    "id": "gpu-wave-particle-lab",
+    "base": "gpu-wave-particle-lab",
+    "type": "Sim",
+    "kind": "lab",
+    "isPlayableScene": true,
+    "has3D": false,
+    "label": "GPU Wave, Particle & Adaptive Synth Lab",
+    "stage": "KS3/KS4 PHYSICS & MATHS",
+    "oakId": "OAK-KS4-MAT-GPUWAVEP",
+    "oakUnit": "ks4-mathematics-gpu-wave-particle-lab",
+    "subject": "Physics",
+    "category": "Physics",
+    "isCore": true,
+    "featured": false,
+    "tier": "core",
+    "mount": "/curriculum/mathematics/gpu-wave-particle-lab",
+    "section": "Mathematics & Geometry",
+    "hasCheckpoints": false,
+    "checkpointCount": 0
+  },
+  {
     "id": "lumina-train-showreel",
     "base": "lumina-train-showreel",
     "type": "Sim",

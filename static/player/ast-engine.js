@@ -1049,6 +1049,9 @@
         if (this.backdropVideo && !this.backdropVideo.paused) {
           this.backdropVideo.pause();
         }
+        if (this.audioTracker && this.audioTracker.playing && typeof this.audioTracker.pause === 'function') {
+          this.audioTracker.pause();
+        }
         this.emit('statechange', { isPlaying: false, speed: this.speed });
       }
       if (this.animationFrameId) {
@@ -1243,6 +1246,9 @@
       }
 
       this.applyBindings(this.progress);
+      if (this.rasterLayer && typeof this.rasterLayer.hasActive === 'function' && this.rasterLayer.hasActive()) {
+        this.rasterLayer.render(0);
+      }
       this.emit('varchange', { name: cleanName, value: val, vars: { ...this.vars } });
       if (!isAi) {
         this.emitTelemetrySnapshot('VAR_CHANGE');
@@ -1365,6 +1371,15 @@
         }
         if (this.scriptVm && typeof this.scriptVm.reset === 'function') {
           this.scriptVm.reset();
+        }
+        if (this.audioTracker && typeof this.audioTracker.stop === 'function') {
+          this.audioTracker.stop();
+          if (this.audioTracker.activeTrack && this.audioTracker.activeTrack.autoplay) {
+            this.audioTracker.play();
+          }
+        }
+        if (this.rasterLayer && typeof this.rasterLayer.reset === 'function') {
+          this.rasterLayer.reset();
         }
         if (typeof this.render === 'function') {
           this.render(0.0);
@@ -2273,6 +2288,14 @@
           if (typeof this.updateComputedVars === 'function') this.updateComputedVars(this.progress || 0);
           if (typeof this.applyBindings === 'function') this.applyBindings(this.progress || 0, 0, false);
         }
+      }
+
+      if (this.isPlaying && this.rasterLayer && typeof this.rasterLayer.hasActive === 'function' && this.rasterLayer.hasActive()) {
+        this.rasterLayer.render(deltaSec * (this.speed || 1.0));
+      }
+
+      if (this.isPlaying && this.audioTracker && this.audioTracker.playing && !this.audioTracker._timerId && typeof this.audioTracker.step === 'function') {
+        this.audioTracker.step(deltaSec * (this.speed || 1.0));
       }
 
       if (this._classifiedScene !== this.scene) {

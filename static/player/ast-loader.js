@@ -817,6 +817,12 @@
                 if (textParsed.scripts && textParsed.scripts.length > 0 && (!parsedAst.scripts || parsedAst.scripts.length === 0)) {
                   parsedAst.scripts = textParsed.scripts;
                 }
+                if (textParsed.trackers && textParsed.trackers.length > 0 && (!parsedAst.trackers || parsedAst.trackers.length === 0)) {
+                  parsedAst.trackers = textParsed.trackers;
+                }
+                if (textParsed.rasterLayers && textParsed.rasterLayers.length > 0 && (!parsedAst.rasterLayers || parsedAst.rasterLayers.length === 0)) {
+                  parsedAst.rasterLayers = textParsed.rasterLayers;
+                }
               }
             }
           } catch (err) {
@@ -901,7 +907,9 @@
           brickBuilders: (parsedAst && parsedAst.brickBuilders) || registryScene.brickBuilders || [],
           scripts: (parsedAst && parsedAst.scripts) || registryScene.scripts || [],
           shapes: (parsedAst && parsedAst.shapes) || registryScene.shapes || [],
-          motions: (parsedAst && parsedAst.motions) || registryScene.motions || []
+          motions: (parsedAst && parsedAst.motions) || registryScene.motions || [],
+          trackers: (parsedAst && parsedAst.trackers) || registryScene.trackers || [],
+          rasterLayers: (parsedAst && parsedAst.rasterLayers) || registryScene.rasterLayers || []
         };
 
         this.sceneCache[presetId] = scene;
@@ -1035,6 +1043,16 @@
         const needsScriptVm = Boolean(Array.isArray(scene.scripts) && scene.scripts.length > 0);
         if (needsScriptVm && !global.ASTScriptVM && !(typeof window !== 'undefined' && window.ASTScriptVM) && typeof _llSubs.ensureScriptVm === 'function') {
           subTasks.push(_llSubs.ensureScriptVm(this).catch(() => null));
+        }
+
+        const needsAudioTracker = Boolean(Array.isArray(scene.trackers) && scene.trackers.length > 0);
+        if (needsAudioTracker && !global.ASTAudioTracker && !(typeof window !== 'undefined' && window.ASTAudioTracker) && typeof _llSubs.ensureAudioTracker === 'function') {
+          subTasks.push(_llSubs.ensureAudioTracker(this).catch(() => null));
+        }
+
+        const needsRasterLayer = Boolean(Array.isArray(scene.rasterLayers) && scene.rasterLayers.length > 0);
+        if (needsRasterLayer && !global.ASTRasterLayer && !(typeof window !== 'undefined' && window.ASTRasterLayer) && typeof _llSubs.ensureRasterLayer === 'function') {
+          subTasks.push(_llSubs.ensureRasterLayer(this).catch(() => null));
         }
 
         if (subTasks.length > 0) {

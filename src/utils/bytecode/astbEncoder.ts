@@ -765,6 +765,12 @@ function _compileSceneWithStringOrder(
   if (Array.isArray(scene.motions) && scene.motions.length > 0) {
     appendExt('motions', scene.motions);
   }
+  if (Array.isArray(scene.trackers) && scene.trackers.length > 0) {
+    appendExt('trackers', scene.trackers);
+  }
+  if (Array.isArray(scene.rasterLayers) && scene.rasterLayers.length > 0) {
+    appendExt('rasterLayers', scene.rasterLayers);
+  }
 
   // 8e. Emit T9000 Grouper Precompiled Expression Table (OP_EXPR_TABLE = 0xA2)
   if (t9k.count > 0) {

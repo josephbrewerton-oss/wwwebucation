@@ -516,6 +516,8 @@ export interface BytecodeCompiledScene {
   scripts?: Array<{ id?: string; code: string; maxSteps?: number }>;
   shapes?: AstShapePrimitiveSpec[];
   motions?: AstMotionPrimitiveSpec[];
+  trackers?: Array<any>;
+  rasterLayers?: Array<any>;
   controls?: Record<string, any> | null;
   skills?: Array<any>;
   definedSkills?: string | Array<any>;

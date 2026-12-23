@@ -44,6 +44,8 @@ export async function runModularArchitectureInvariants(): Promise<number> {
       'ast-arcade-brick.js',
       'ast-script-vm.js',
       'ast-audio-synth.js',
+      'ast-audio-tracker.js',
+      'ast-raster-layer.js',
       'ast-3d.js',
       'ast-file-ingest.js',
       'ast-state-scorm.js',
@@ -156,6 +158,8 @@ export async function runModularArchitectureInvariants(): Promise<number> {
       typeof ll.ensureArcadeBrick === 'function' &&
       typeof ll.ensureScriptVm === 'function' &&
       typeof ll.ensureAudioSynth === 'function' &&
+      typeof ll.ensureAudioTracker === 'function' &&
+      typeof ll.ensureRasterLayer === 'function' &&
       typeof ll.ensure3D === 'function' &&
       typeof ll.ensureFileIngest === 'function' &&
       typeof ll.ensureStateScorm === 'function' &&
