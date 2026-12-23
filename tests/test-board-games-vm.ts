@@ -430,6 +430,66 @@ function testChess(ASTScriptVM: any, resetRng: (seed: number) => void) {
   engine.vars.ai_level = 0;
   callChecked('onDifficultyChange', undefined, undefined, 'restore 2P for checkmate setup');
 
+  // 4e. Black bishop capturing White bishop (2P): must render strictly in Ebony slot (p16..p31), never Ivory (p0..p15)
+  const assertChessVisualParity = (label: string) => {
+    const exported = scriptVm.call('onExportState');
+    assert.equal(exported.ok, true, `${label}: onExportState must succeed`);
+    const b: number[] = exported.value.board;
+    for (let sq = 0; sq < 64; sq++) {
+      const piece = b[sq];
+      const cx = 180 + (sq % 8) * 45 + 22.5;
+      const cy = 66 + Math.floor(sq / 8) * 45 + 22.5;
+      const whiteVisible: number[] = [];
+      const blackVisible: number[] = [];
+      for (let k = 0; k < 16; k++) {
+        if (
+          Number(engine.vars[`p${k}_type`]) > 0 &&
+          Math.abs(Number(engine.vars[`p${k}_x`]) - cx) < 0.5 &&
+          Math.abs(Number(engine.vars[`p${k}_y`]) - cy) < 0.5
+        ) {
+          whiteVisible.push(Number(engine.vars[`p${k}_type`]));
+        }
+      }
+      for (let k = 16; k < 32; k++) {
+        if (
+          Number(engine.vars[`p${k}_type`]) > 0 &&
+          Math.abs(Number(engine.vars[`p${k}_x`]) - cx) < 0.5 &&
+          Math.abs(Number(engine.vars[`p${k}_y`]) - cy) < 0.5
+        ) {
+          blackVisible.push(Number(engine.vars[`p${k}_type`]));
+        }
+      }
+      if (piece > 0) {
+        assert.deepEqual(whiteVisible, [piece], `${label}: sq ${sq} must show exactly Ivory piece ${piece}`);
+        assert.deepEqual(blackVisible, [], `${label}: sq ${sq} must not show any Ebony sprite over Ivory piece`);
+      } else if (piece < 0) {
+        assert.deepEqual(blackVisible, [-piece], `${label}: sq ${sq} must show exactly Ebony piece ${-piece}`);
+        assert.deepEqual(whiteVisible, [], `${label}: sq ${sq} must not show any Ivory sprite over Ebony piece`);
+      } else {
+        assert.deepEqual(whiteVisible, [], `${label}: empty sq ${sq} must not show Ivory sprite`);
+        assert.deepEqual(blackVisible, [], `${label}: empty sq ${sq} must not show Ebony sprite`);
+      }
+    }
+  };
+
+  engine.vars.ai_level = 0;
+  callChecked('onDifficultyChange', undefined, undefined, 'enter 2P for bishop capture check');
+  const bishopCapBoard = new Array(64).fill(0);
+  bishopCapBoard[60] = 6;   // White King e1
+  bishopCapBoard[4] = -6;   // Black King e8
+  bishopCapBoard[48] = 1;   // White Pawn a2 (keeps game active instead of K+B vs K draw)
+  bishopCapBoard[26] = -3;  // Black Bishop c5
+  bishopCapBoard[44] = 3;   // White Bishop e3
+  callChecked('setTestBoard', bishopCapBoard, { turn: -1, castling: { wK: false, wQ: false, bK: false, bQ: false } }, 'setup 2P bishop capture');
+  callChecked('onSquareClick', 26, undefined, 'select Black Bishop c5');
+  callChecked('onSquareClick', 44, undefined, 'Black Bishop captures White Bishop e3');
+  assert.equal(scriptVm.call('onExportState').value.board[44], -3, 'e3 must contain Black Bishop (-3) after capture');
+  assertChessVisualParity('2P Black bishop captures White bishop');
+  callChecked('onUndo', undefined, undefined, 'undo 2P bishop capture');
+  assert.equal(scriptVm.call('onExportState').value.board[26], -3, 'Undo must restore Black Bishop on c5');
+  assert.equal(scriptVm.call('onExportState').value.board[44], 3, 'Undo must restore White Bishop on e3');
+  assertChessVisualParity('2P Undo bishop capture');
+
   // 5. Checkmate endgame edge case (White Queen b7 -> g7 supported by White King f6 vs Black King h8)
   const mateBoard = new Array(64).fill(0);
   mateBoard[7] = -6;   // Black King h8
@@ -459,6 +519,7 @@ function testChess(ASTScriptVM: any, resetRng: (seed: number) => void) {
   const aiHardRes = callChecked('onAiStep', undefined, undefined, 'Hard AI depth-3 middlegame');
   const aiMoveMsg1 = String(engine.vars.status_msg || '');
   assert.equal(engine.vars.turn, 1, 'Hard AI must complete a legal reply and hand turn back to Ivory');
+  assertChessVisualParity('Hard AI open middlegame #1');
   const midHintRes = callChecked('onHint', undefined, undefined, 'middlegame hint');
 
   // Replay exact same middlegame with same seed to verify deterministic step count & move selection
@@ -467,6 +528,27 @@ function testChess(ASTScriptVM: any, resetRng: (seed: number) => void) {
   const aiHardReplay = callChecked('onAiStep', undefined, undefined, 'Hard AI deterministic replay');
   assert.equal(aiHardReplay.steps, aiHardRes.steps, 'Seeded Chess Hard AI must replay with identical step count');
   assert.equal(String(engine.vars.status_msg || ''), aiMoveMsg1, 'Seeded Chess Hard AI must replay the identical move');
+
+  // 6b. Wide-open 50-move middlegame where Hard AI Black Bishop (c5) captures White Bishop (e3):
+  // Regression guard against 50k step-budget aborts mutating live board or leaving stale Ivory sprite on e3.
+  const openBishopCapBoard = [
+    -4, 0, -3, -5, -6, 0, 0, -4,
+    -1, -1, 0, 0, 0, -1, -1, -1,
+    0, 0, -2, -1, 0, -2, 0, 0,
+    0, 0, -3, 0, -1, 0, 0, 0,
+    0, 0, 3, 0, 1, 0, 0, 0,
+    0, 0, 2, 1, 3, 2, 0, 0,
+    1, 1, 1, 0, 0, 1, 1, 1,
+    4, 0, 0, 5, 6, 0, 0, 4,
+  ];
+  engine.vars.ai_level = 3;
+  resetRng(CHESS_SEED ^ 0x2222);
+  callChecked('setTestBoard', openBishopCapBoard, { turn: -1, castling: { wK: true, wQ: true, bK: true, bQ: true } }, 'setup 50-move bishop capture');
+  callChecked('onAiStep', undefined, undefined, 'Hard AI 50-move Black bishop captures White bishop');
+  assert.equal(engine.vars.turn, 1, 'Hard AI must hand turn back to Ivory after bishop capture');
+  assert.match(String(engine.vars.status_msg || ''), /Ebony C5 -> E3 \(Capture\)/i, 'Hard AI must play Bxe3 capture');
+  assert.equal(scriptVm.call('onExportState').value.board[44], -3, 'e3 must hold Black Bishop (-3) after Hard AI Bxe3');
+  assertChessVisualParity('Hard AI 50-move Black bishop captures White bishop');
 
   const stats = scriptVm.getStats();
   assert.equal(stats.errors, 0, `Chess must finish with 0 VM errors (last=${stats.lastError})`);

@@ -30,9 +30,9 @@ export interface CartridgeRegistryManifest {
 export const CARTRIDGE_CHECKSUMS: CartridgeRegistryManifest = {
   "version": "1.0.0",
   "issuer": "St Joseph's Catholic Primary School Curriculum Authority",
-  "generatedAt": "2026-12-23T08:22:31.034Z",
+  "generatedAt": "2026-12-23T08:37:14.028Z",
   "totalCartridges": 95,
-  "masterChecksum": "9240299bb8b17e495fe7c8f19bb82a56c626f74c9fe779dbedc4702fae21dd77",
+  "masterChecksum": "1fc88f48d6539ef71010c75b11e116b29cca03862aad92a40947ba87a9be33d0",
   "cartridges": {
     "acid-alkali-titration": {
       "id": "acid-alkali-titration",
@@ -279,15 +279,15 @@ export const CARTRIDGE_CHECKSUMS: CartridgeRegistryManifest = {
       "title": "Chess — Strategy & Tactical Engine",
       "stage": "MATHEMATICS & STRATEGY",
       "type": "Sim",
-      "astSha256": "fbf696f3f8edca921f5b8c56175c55360c6bf97d3736a3d89043107b684bf97d",
-      "svgSha256": "22efa50927fc062ce29f44bc0b59d7387382570550468e91bdbeb41b5f3baa92",
-      "astbSha256": "9768502ae021df1d24bb0a8cb203ef68f4c4adcb5fb6ceaf5d45e4e591b9179e",
-      "astbBytes": 52815,
-      "astBytes": 43653,
-      "svgBytes": 48774,
+      "astSha256": "531058ba58b9b987b50766d2c2df7a745b1b289628575d3a80aeb7ac877cb473",
+      "svgSha256": "37ddb766b6dc7e03e6e329ca979a34320ce23c4b00b0b9ad9bab723e84332556",
+      "astbSha256": "cec9899c35fa614f682a2f5c6f285e63f0ae57b36f8bf521169027f400e87e87",
+      "astbBytes": 53028,
+      "astBytes": 44086,
+      "svgBytes": 48775,
       "tier": "native",
       "authority": "St Joseph's Catholic Primary School Curriculum Authority",
-      "seal": "b227052d319794ceb95165b9eab638fb50baef66c42e5ec04c60bd21bfdee06f",
+      "seal": "908a876827833176d481d960729e0bf95fdcda7702151d3700972ccc05e58c13",
       "certified": true
     },
     "church-tour": {
