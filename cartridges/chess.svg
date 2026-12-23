@@ -171,7 +171,7 @@
     <rect id="sq-7" class="dg-sq" data-sq="7" x="495" y="66" width="45" height="45" fill="url(#sq-dark)" style="cursor:pointer" />
     <rect id="sq-8" class="dg-sq" data-sq="8" x="180" y="111" width="45" height="45" fill="url(#sq-dark)" style="cursor:pointer" />
     <rect id="sq-9" class="dg-sq" data-sq="9" x="225" y="111" width="45" height="45" fill="url(#sq-light)" style="cursor:pointer" />
-    <rect id="sq-10" class="dg-sq" data-sq="10" x="270"y="111" width="45" height="45" fill="url(#sq-dark)" style="cursor:pointer" />
+    <rect id="sq-10" class="dg-sq" data-sq="10" x="270" y="111" width="45" height="45" fill="url(#sq-dark)" style="cursor:pointer" />
     <rect id="sq-11" class="dg-sq" data-sq="11" x="315" y="111" width="45" height="45" fill="url(#sq-light)" style="cursor:pointer" />
     <rect id="sq-12" class="dg-sq" data-sq="12" x="360" y="111" width="45" height="45" fill="url(#sq-dark)" style="cursor:pointer" />
     <rect id="sq-13" class="dg-sq" data-sq="13" x="405" y="111" width="45" height="45" fill="url(#sq-light)" style="cursor:pointer" />

@@ -231,6 +231,19 @@
     let activeMaxNodes = 24;
     let searchAborted = false;
 
+    let PX_KEYS = [];
+    let PY_KEYS = [];
+    let PT_KEYS = [];
+    for (let i = 0; i < 32; i++) {
+      PX_KEYS.push('p' + i + '_x');
+      PY_KEYS.push('p' + i + '_y');
+      PT_KEYS.push('p' + i + '_type');
+    }
+    let HL_KEYS = [];
+    for (let s = 0; s < 64; s++) {
+      HL_KEYS.push('hl_' + s);
+    }
+
     function rebuildSlotMapFromBoard(b) {
       slotAt = [];
       for (let i = 0; i < 64; i++) slotAt.push(-1);
@@ -285,12 +298,15 @@
 
     function getKingSq(b, side) {
       let target = side === 1 ? 6 : -6;
-      let cached = side === 1 ? wKingSq : bKingSq;
-      if (cached >= 0 && b[cached] === target) return cached;
-      let found = gridFindFirst(b, target, 0);
-      if (side === 1) wKingSq = found;
-      else bKingSq = found;
-      return found;
+      if (b === board) {
+        let cached = side === 1 ? wKingSq : bKingSq;
+        if (cached >= 0 && b[cached] === target) return cached;
+        let found = gridFindFirst(b, target, 0);
+        if (side === 1) wKingSq = found;
+        else bKingSq = found;
+        return found;
+      }
+      return gridFindFirst(b, target, 0);
     }
 
     function evaluateBoardWhite(b) {
@@ -364,7 +380,11 @@
       let prevToVal = b[mv.to];
       let cap = mv.cap;
       let prevCapVal = cap >= 0 ? b[cap] : 0;
-      let prevCastle = { wK: castRights.wK, wQ: castRights.wQ, bK: castRights.bK, bQ: castRights.bQ };
+      let prevWK = castRights.wK;
+      let prevWQ = castRights.wQ;
+      let prevBK = castRights.bK;
+      let prevBQ = castRights.bQ;
+      let isLive = (b === board);
       let prevWKingSq = wKingSq;
       let prevBKingSq = bKingSq;
 
@@ -372,8 +392,13 @@
       if (cap >= 0) b[cap] = 0;
       b[mv.to] = mv.promo ? (prevFromVal > 0 ? mv.promo : -mv.promo) : prevFromVal;
 
-      if (prevFromVal === 6) { wKingSq = mv.to; castRights.wK = false; castRights.wQ = false; }
-      else if (prevFromVal === -6) { bKingSq = mv.to; castRights.bK = false; castRights.bQ = false; }
+      if (prevFromVal === 6) {
+        if (isLive) wKingSq = mv.to;
+        castRights.wK = false; castRights.wQ = false;
+      } else if (prevFromVal === -6) {
+        if (isLive) bKingSq = mv.to;
+        castRights.bK = false; castRights.bQ = false;
+      }
 
       let rookFrom = -1;
       let rookTo = -1;
@@ -401,7 +426,10 @@
         prevFromVal: prevFromVal,
         prevToVal: prevToVal,
         prevCapVal: prevCapVal,
-        prevCastle: prevCastle,
+        prevWK: prevWK,
+        prevWQ: prevWQ,
+        prevBK: prevBK,
+        prevBQ: prevBQ,
         prevWKingSq: prevWKingSq,
         prevBKingSq: prevBKingSq,
         rookFrom: rookFrom,
@@ -419,12 +447,14 @@
       b[mv.to] = rec.prevToVal;
       if (mv.cap >= 0) b[mv.cap] = rec.prevCapVal;
       b[mv.from] = rec.prevFromVal;
-      castRights.wK = rec.prevCastle.wK;
-      castRights.wQ = rec.prevCastle.wQ;
-      castRights.bK = rec.prevCastle.bK;
-      castRights.bQ = rec.prevCastle.bQ;
-      wKingSq = rec.prevWKingSq;
-      bKingSq = rec.prevBKingSq;
+      castRights.wK = rec.prevWK;
+      castRights.wQ = rec.prevWQ;
+      castRights.bK = rec.prevBK;
+      castRights.bQ = rec.prevBQ;
+      if (b === board) {
+        wKingSq = rec.prevWKingSq;
+        bKingSq = rec.prevBKingSq;
+      }
     }
 
     function getLegalMovesOn(b, side, epSq, castRights, onlyFromSq) {
@@ -503,27 +533,10 @@
       return false;
     }
 
-    function scoreMoveOrdering(b, mv) {
-      let s = 0;
-      if (mv.cap >= 0) {
-        let victimType = Math.abs(b[mv.cap]);
-        let attackerType = Math.abs(b[mv.from]);
-        s += 1000 + PIECE_VALUE[victimType] * 10 - PIECE_VALUE[attackerType];
-      }
-      if (mv.promo) s += 800;
-      if (mv.castle) s += 120;
-      let toC = mv.to % 8;
-      s += (3.5 - Math.abs(toC - 3.5)) * 4;
-      return s;
-    }
-
-    function orderMoves(b, moves) {
+    function orderMoves(b, moves, sideToMove) {
       if (moves.length <= 1) return moves;
-      let scores = [];
-      for (let i = 0; i < moves.length; i++) {
-        scores.push(scoreMoveOrdering(b, moves[i]));
-      }
-      return gridSortByScoreDesc(moves, scores);
+      let ev = gridEvalMoves(b, 8, 8, moves, PIECE_VALUE, PST_TABLES, sideToMove);
+      return gridSortByScoreDesc(moves, ev.scores);
     }
 
     function alphabeta(b, depth, alpha, beta, sideToMove, epSq, castRights, rootPlayer) {
@@ -548,7 +561,7 @@
         return isMax ? ev.maxScore : ev.minScore;
       }
       if (moves.length > 1) {
-        moves = orderMoves(b, moves);
+        moves = orderMoves(b, moves, sideToMove);
       }
 
       let bestVal = isMax ? -999999 : 999999;
@@ -576,7 +589,10 @@
     }
 
     function chooseBestMove(player, forceStrong) {
-      let legal = getLegalMoves(player, -1);
+      // Search strictly on scratch copies so live board / castling / king squares can never be mutated mid-search
+      let sb = board.slice();
+      let sc = { wK: castling.wK, wQ: castling.wQ, bK: castling.bK, bQ: castling.bQ };
+      let legal = getLegalMovesOn(sb, player, enPassantSq, sc, -1);
       if (legal.length === 0) return null;
       if (legal.length === 1) return legal[0];
 
@@ -584,31 +600,33 @@
       if (lvl === 0) lvl = 2;
 
       // Complete 1-ply native offload pass over 100% of legal root moves
-      let ev1 = gridEvalMoves(board, 8, 8, legal, PIECE_VALUE, PST_TABLES, player);
+      let ev1 = gridEvalMoves(sb, 8, 8, legal, PIECE_VALUE, PST_TABLES, player);
       if (lvl === 1) {
         let bestEasy = legal[0];
         let bestEasyScore = -9999999;
         for (let i = 0; i < legal.length; i++) {
-          let sc = ev1.scores[i] + Math.random() * 85;
-          if (sc > bestEasyScore) {
-            bestEasyScore = sc;
+          let scEasy = ev1.scores[i] + Math.random() * 85;
+          if (scEasy > bestEasyScore) {
+            bestEasyScore = scEasy;
             bestEasy = legal[i];
           }
         }
         return bestEasy;
       }
 
-      // Rank all root moves by 1-ply eval + MVV-LVA/center ordering so no move is starved
+      // Rank 100% of root moves via native 1-ply eval + lightweight capture/promo priority
       let preScores = [];
       for (let i = 0; i < legal.length; i++) {
-        preScores.push(ev1.scores[i] + scoreMoveOrdering(board, legal[i]) * 0.25);
+        let m = legal[i];
+        let bonus = m.cap >= 0 ? 45 : (m.promo ? 80 : 0);
+        preScores.push(ev1.scores[i] + bonus);
       }
       let ordered = gridSortByScoreDesc(legal, preScores);
 
-      // Stage 1: Complete 2-ply tactical pass across root moves (up to 48) before any deepening
+      // Stage 1: Complete 2-ply tactical pass across top ranked root moves (up to 32)
       searchNodes = 0;
       searchAborted = false;
-      let shallowLimit = ordered.length < 48 ? ordered.length : 48;
+      let shallowLimit = ordered.length < 32 ? ordered.length : 32;
       activeMaxNodes = shallowLimit + 4;
       let shallowScores = [];
       let best = ordered[0];
@@ -617,9 +635,9 @@
 
       for (let i = 0; i < shallowLimit; i++) {
         let mv = ordered[i];
-        let rec = applyMoveOnBoard(board, player, mv, castling);
-        let score = alphabeta(board, 1, -9999999, 9999999, -player, rec.nextEp, castling, player);
-        undoMoveOnBoard(board, mv, rec, castling);
+        let rec = applyMoveOnBoard(sb, player, mv, sc);
+        let score = alphabeta(sb, 1, -9999999, 9999999, -player, rec.nextEp, sc, player);
+        undoMoveOnBoard(sb, mv, rec, sc);
         shallowScores.push(score);
         let noisy = score + Math.random() * jitter;
         if (noisy > bestScore) {
@@ -632,10 +650,10 @@
         return best;
       }
 
-      // Stage 2 (Hard): Spend remaining node budget deepening top Stage-1 candidates to depth 3
+      // Stage 2 (Hard): Spend bounded node budget deepening top Stage-1 candidates to depth 3
       let ranked = gridSortByScoreDesc(ordered.slice(0, shallowLimit), shallowScores);
       let topK = ranked.length < 4 ? ranked.length : 4;
-      let deepBudget = shallowLimit <= 24 ? 22 : 16;
+      let deepBudget = shallowLimit <= 20 ? 20 : 14;
       activeMaxNodes = searchNodes + deepBudget;
       let deepBest = null;
       let deepBestScore = -9999999;
@@ -646,9 +664,9 @@
         if (searchNodes >= activeMaxNodes) break;
         let mv = ranked[i];
         searchAborted = false;
-        let rec = applyMoveOnBoard(board, player, mv, castling);
-        let score = alphabeta(board, 2, dAlpha, 9999999, -player, rec.nextEp, castling, player);
-        undoMoveOnBoard(board, mv, rec, castling);
+        let rec = applyMoveOnBoard(sb, player, mv, sc);
+        let score = alphabeta(sb, 2, dAlpha, 9999999, -player, rec.nextEp, sc, player);
+        undoMoveOnBoard(sb, mv, rec, sc);
 
         if (!searchAborted) {
           deepCompleted++;
@@ -676,7 +694,7 @@
       return sign + numStr + unit;
     }
 
-    function syncView() {
+    function syncView(statusMsg) {
       let stats = countPieces();
       let fullMoves = Math.floor(noProgressPlies / 2);
       let twoP = isTwoPlayer();
@@ -686,6 +704,7 @@
       let bCheck = isInCheck(board, -1);
 
       let batch = {};
+      if (statusMsg !== undefined) batch.status_msg = statusMsg;
       batch.turn = turn;
       batch.w_rem = stats.wCount;
       batch.b_rem = stats.bCount;
@@ -723,35 +742,35 @@
         }
         if (slot >= 0) {
           used[slot] = true;
-          batch['p' + slot + '_x'] = cx;
-          batch['p' + slot + '_y'] = cy;
-          batch['p' + slot + '_type'] = Math.abs(v);
+          batch[PX_KEYS[slot]] = cx;
+          batch[PY_KEYS[slot]] = cy;
+          batch[PT_KEYS[slot]] = v > 0 ? v : -v;
         }
       }
       for (let i = 0; i < 32; i++) {
         if (!used[i]) {
-          batch['p' + i + '_x'] = -100;
-          batch['p' + i + '_y'] = -100;
-          batch['p' + i + '_type'] = 0;
+          batch[PX_KEYS[i]] = -100;
+          batch[PY_KEYS[i]] = -100;
+          batch[PT_KEYS[i]] = 0;
         }
       }
 
-      for (let sq = 0; sq < 64; sq++) batch['hl_' + sq] = 0;
+      for (let sq = 0; sq < 64; sq++) batch[HL_KEYS[sq]] = 0;
       if (humanCanAct) {
         let legal = getLegalMoves(turn, -1);
         for (let i = 0; i < legal.length; i++) {
-          batch['hl_' + legal[i].from] = 1;
+          batch[HL_KEYS[legal[i].from]] = 1;
         }
         if (selectedSq >= 0) {
-          batch['hl_' + selectedSq] = 2;
+          batch[HL_KEYS[selectedSq]] = 2;
           for (let i = 0; i < legal.length; i++) {
             if (legal[i].from === selectedSq) {
-              batch['hl_' + legal[i].to] = 3;
+              batch[HL_KEYS[legal[i].to]] = 3;
             }
           }
         }
-        if (hintFrom >= 0) batch['hl_' + hintFrom] = 4;
-        if (hintTo >= 0) batch['hl_' + hintTo] = 4;
+        if (hintFrom >= 0) batch[HL_KEYS[hintFrom]] = 4;
+        if (hintTo >= 0) batch[HL_KEYS[hintTo]] = 4;
       }
       setVarsBatch(batch);
     }
@@ -1014,8 +1033,7 @@
       let chkTag = isInCheck(board, 1) ? ' — CHECK!' : '';
       let moveDesc = 'Ebony ' + sqLabel(best.from) + ' -> ' + sqLabel(best.to)
         + (best.promo ? ' (Promoted to Queen)' : (best.cap >= 0 ? ' (Capture)' : ''));
-      setVar('status_msg', moveDesc + chkTag + ' — Your turn!');
-      syncView();
+      syncView(moveDesc + chkTag + ' — Your turn!');
       return true;
     }
 
