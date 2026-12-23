@@ -31,6 +31,8 @@
     "./primitives": "./ast-primitives.js",
     "./math-primitives": "./ast-math-primitives.js",
     "./audio-synth": "./ast-audio-synth.js",
+    "./audio-tracker": "./ast-audio-tracker.js",
+    "./raster-layer": "./ast-raster-layer.js",
     "./studio-stage": "./player-ui-studio-stage.js",
     "./player.css": "./player.css"
   },
@@ -41,6 +43,8 @@
     "ast-profiler.js",
     "ast-audio-speech.js",
     "ast-audio-synth.js",
+    "ast-audio-tracker.js",
+    "ast-raster-layer.js",
     "ast-physics.js",
     "ast-chips.js",
     "ast-arcade-runtime.js",

@@ -1,0 +1,135 @@
+;; Cartridge: GPU Wave, Particle & Adaptive Synth Lab (gpu-wave-particle-lab)
+;; Stage: KS3/KS4 PHYSICS & MATHEMATICS | Mode: Sim | Coprocessors: :raster-layer (WebGL2/Canvas2D) + :tracker (4-Ch Web Audio)
+;; 100% pure S-expression cartridge (0 :script blocks) showcasing hybrid GPU shaders, 8,000 zero-GC particles, and adaptive music beneath crisp SVG controls.
+
+(:scene
+  :id "gpu-wave-particle-lab"
+  :category "Physics"
+  :title "GPU Wave, Particle & Adaptive Synth Lab"
+  :stage "KS3/KS4 PHYSICS & MATHS"
+  :subject "Physics"
+  :type "Sim"
+  :duration 30.0
+
+  (:controls
+    (:param-hud :on)
+    (:whiteboard :on))
+
+  ;; ── Hybrid WebGL2 / Canvas2D High-Density Raster Coprocessor (:raster-layer) ──
+  (:raster-layer
+    :id "gpu-stage"
+    :mode "shader"
+    :preset "wave-interference"
+    :preset-var "gpuPreset"
+    :count 8000
+    :count-var "particleCount"
+    :uniforms "uFreq,uSep,uDamp,uSpeed"
+    :z "under"
+    :width 800
+    :height 480
+    :opacity 1.0
+    :palette "#38bdf8,#a855f7,#fbbf24,#34d399,#f43f5e")
+
+  ;; ── Declarative 4-Channel Adaptive Pattern Tracker (:tracker) ──
+  (:tracker
+    :id "harmonic-lab"
+    :bpm 114
+    :steps-per-beat 4
+    :swing 0.10
+    :volume 0.22
+    :loop true
+    :autoplay false
+    :tempo-var "tempoScale"
+    :intensity-var "synthIntensity"
+    :pattern-var "musicPattern"
+    :order "A,A,B,A"
+    (:pattern :id "A"
+      (:channel :id "sub" :wave "triangle" :vol 0.28 :gate 0.85 :min-intensity 1
+        :notes "C2 - - - C2 - G2 - A2 - - - F2 - G2 -")
+      (:channel :id "arp" :wave "bell" :vol 0.20 :gate 0.72 :min-intensity 1
+        :notes "C5 E5 G5 B5 C6 B5 G5 E5 A4 C5 E5 G5 F4 A4 C5 G5")
+      (:channel :id "kick" :wave "kick" :vol 0.26 :min-intensity 2
+        :notes "X - - - - - X - X - - - - - X -")
+      (:channel :id "hats" :wave "hihat" :vol 0.14 :min-intensity 3
+        :notes "- x - x - x - x - x - x - x x x"))
+    (:pattern :id "B"
+      (:channel :id "sub" :wave "sawtooth" :vol 0.22 :gate 0.70 :cutoff 900 :min-intensity 1
+        :notes "F2 - F2 - G2 - G2 - A2 - A2 - G2 - E2 -")
+      (:channel :id "lead" :wave "fm" :vol 0.22 :gate 0.65 :min-intensity 1
+        :notes "A5 - G5 E5 G5 - E5 D5 E5 G5 A5 C6 B5 - G5 -")
+      (:channel :id "drums" :wave "kick" :vol 0.30 :min-intensity 2
+        :notes "X - - X - - X - X - - - X - X -")
+      (:channel :id "snare" :wave "snare" :vol 0.20 :min-intensity 3
+        :notes "- - - - X - - - - - - - X - - x")))
+
+  (:vars
+    (:var :name "gpuPreset"      :val "wave-interference")
+    (:var :name "uFreq"          :val 0.45 :min 0.05 :max 1.0 :step 0.05 :label "Frequency / Zoom")
+    (:var :name "uSep"           :val 0.40 :min 0.05 :max 1.0 :step 0.05 :label "Separation / Swirl")
+    (:var :name "uDamp"          :val 0.30 :min 0.05 :max 1.0 :step 0.05 :label "Damping / Flux")
+    (:var :name "uSpeed"         :val 0.40 :min 0.05 :max 1.0 :step 0.05 :label "Phase Speed")
+    (:var :name "particleCount"  :val 8000 :min 2000 :max 12000 :step 2000 :label "GPU Particles")
+    (:var :name "synthPlaying"   :val 0 :min 0 :max 1)
+    (:var :name "musicPattern"   :val "A")
+    (:var :name "synthIntensity" :val 2 :min 1 :max 3 :step 1 :label "Synth Layers")
+    (:var :name "tempoScale"     :val 1.0 :min 0.6 :max 1.6 :step 0.1 :label "Tempo Scale"))
+
+  (:inputs
+    (:slider :var "uFreq"  :label "Frequency / Zoom"   :min 0.05 :max 1.0 :step 0.05)
+    (:slider :var "uSep"   :label "Separation / Swirl" :min 0.05 :max 1.0 :step 0.05)
+    (:slider :var "uDamp"  :label "Damping / Flux"     :min 0.05 :max 1.0 :step 0.05)
+    (:slider :var "uSpeed" :label "Phase Speed"        :min 0.05 :max 1.0 :step 0.05))
+
+  (:bindings
+    (:target "#mode-subtitle" :text "(if (= gpuPreset 'wave-interference') 'DOUBLE-SLIT INTERFERENCE · WEBGL2 SHADER' (if (= gpuPreset 'orbit-galaxy') '8,000-STAR ORBITAL GALAXY · ZERO-GC GPU PARTICLES' (if (= gpuPreset 'magnetic-field') 'MAGNETIC DIPOLE FIELD · ANALYTIC GLSL FLUX' (if (= gpuPreset 'mandelbrot') 'MANDELBROT COMPLEX PLANE · ESCAPE-TIME FRACTAL' 'KINETIC GAS CHAMBER · GPU COLLISION POOL'))))")
+    (:target "#telemetry-readout" :text "(str 'F ' (fixed uFreq 2) ' · S ' (fixed uSep 2) ' · ' (int particleCount) ' PTS')")
+
+    ;; Active Mode Button Highlights
+    (:target "#btn-mode-wave-bg"    (:attr "fill" "(if (= gpuPreset 'wave-interference') '#0284c7' '#1e293b')") (:attr "stroke" "(if (= gpuPreset 'wave-interference') '#7dd3fc' '#475569')"))
+    (:target "#btn-mode-galaxy-bg"  (:attr "fill" "(if (= gpuPreset 'orbit-galaxy') '#7c3aed' '#1e293b')")      (:attr "stroke" "(if (= gpuPreset 'orbit-galaxy') '#c4b5fd' '#475569')"))
+    (:target "#btn-mode-mag-bg"     (:attr "fill" "(if (= gpuPreset 'magnetic-field') '#0d9488' '#1e293b')")    (:attr "stroke" "(if (= gpuPreset 'magnetic-field') '#5eead4' '#475569')"))
+    (:target "#btn-mode-fractal-bg" (:attr "fill" "(if (= gpuPreset 'mandelbrot') '#d97706' '#1e293b')")        (:attr "stroke" "(if (= gpuPreset 'mandelbrot') '#fde68a' '#475569')"))
+    (:target "#btn-mode-gas-bg"     (:attr "fill" "(if (= gpuPreset 'kinetic-gas') '#e11d48' '#1e293b')")       (:attr "stroke" "(if (= gpuPreset 'kinetic-gas') '#fda4af' '#475569')"))
+
+    ;; Parameter Readouts
+    (:target "#val-freq"  :text "(fixed uFreq 2)")
+    (:target "#val-sep"   :text "(fixed uSep 2)")
+    (:target "#val-speed" :text "(fixed uSpeed 2)")
+    (:target "#val-count" :text "(str (int particleCount))")
+
+    ;; Adaptive Synth Readouts
+    (:target "#val-tracker" :text "(str (if synthPlaying 'LIVE' 'PAUSED') ' · PAT ' musicPattern ' · LVL ' (int synthIntensity))")
+    (:target "#btn-synth-toggle-bg"  :attr "fill" :expr "(if synthPlaying '#be123c' '#0f766e')")
+    (:target "#btn-synth-toggle-lbl" :text "(if synthPlaying '⏸ Pause Track' '▶ Synth Track')")
+    (:target "#btn-pat-a-bg" :attr "fill" :expr "(if (= musicPattern 'A') '#4f46e5' '#1e293b')")
+    (:target "#btn-pat-b-bg" :attr "fill" :expr "(if (= musicPattern 'B') '#4f46e5' '#1e293b')")
+    (:target "#btn-intensity-lbl" :text "(str '⚡ Lvl ' (int synthIntensity))"))
+
+  (:gestures
+    ;; Switch GPU Shader / Particle Coprocessor Modes
+    (:clickable :target "#btn-mode-wave"    :set-var "gpuPreset" :val "wave-interference" :tone "click")
+    (:clickable :target "#btn-mode-galaxy"  :set-var "gpuPreset" :val "orbit-galaxy"      :tone "click")
+    (:clickable :target "#btn-mode-mag"     :set-var "gpuPreset" :val "magnetic-field"    :tone "click")
+    (:clickable :target "#btn-mode-fractal" :set-var "gpuPreset" :val "mandelbrot"        :tone "click")
+    (:clickable :target "#btn-mode-gas"     :set-var "gpuPreset" :val "kinetic-gas"       :tone "click")
+
+    ;; Step Uniforms & Particle Count
+    (:clickable :target "#btn-freq-dn"  :step-var "uFreq"  :delta -0.10 :min 0.05 :max 1.0)
+    (:clickable :target "#btn-freq-up"  :step-var "uFreq"  :delta  0.10 :min 0.05 :max 1.0)
+    (:clickable :target "#btn-sep-dn"   :step-var "uSep"   :delta -0.10 :min 0.05 :max 1.0)
+    (:clickable :target "#btn-sep-up"   :step-var "uSep"   :delta  0.10 :min 0.05 :max 1.0)
+    (:clickable :target "#btn-speed-dn" :step-var "uSpeed" :delta -0.10 :min 0.05 :max 1.0)
+    (:clickable :target "#btn-speed-up" :step-var "uSpeed" :delta  0.10 :min 0.05 :max 1.0)
+    (:clickable :target "#btn-count-dn" :step-var "particleCount" :delta -2000 :min 2000 :max 12000)
+    (:clickable :target "#btn-count-up" :step-var "particleCount" :delta  2000 :min 2000 :max 12000)
+
+    ;; Adaptive Pattern Tracker Controls
+    (:clickable :target "#btn-synth-toggle" :action "tracker-toggle" :toggle-var "synthPlaying" :on-val 1 :off-val 0)
+    (:clickable :target "#btn-pat-a"        :set-var "musicPattern" :val "A" :tone "click")
+    (:clickable :target "#btn-pat-b"        :set-var "musicPattern" :val "B" :tone "click")
+    (:clickable :target "#btn-intensity"    :set-var "synthIntensity" :val-expr "(if (>= synthIntensity 3) 1 (+ synthIntensity 1))" :tone "click"))
+
+  (:keyframes
+    (:at 0.0 :title "Double-Slit Interference" :rule "Coherent sources interfere constructively where path difference is an integer multiple of wavelength.")
+    (:at 0.5 :title "8,000-Star GPU Galaxy"    :rule "Zero-GC Structure-of-Arrays GPU instancing simulates thousands of orbiting bodies at 60 FPS.")
+    (:at 1.0 :title "Adaptive Synth Tracker"   :rule "Four procedural Web Audio channels adapt tempo, pattern, and harmonic layers with zero external MP3s.")))

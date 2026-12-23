@@ -17,6 +17,39 @@
     (:space-play :off)
     (:param-hud :off))
 
+  ;; ── Adaptive 4-Channel Stadium Anthem (:tracker, lazy-loaded Web Audio sequencer) ──
+  ;; Automatically respects the on-stage SFX toggle (sfx_on) and layers in melody + percussion
+  ;; as the player builds possession & momentum (chain_w: 0..194).
+  (:tracker
+    :id "stadium-anthem"
+    :bpm 122
+    :steps-per-beat 4
+    :swing 0.08
+    :volume 0.14
+    :loop true
+    :autoplay true
+    :muted-var "sfx_on"
+    :intensity-var "chain_w"
+    :order "A,A,B,A"
+    (:pattern :id "A"
+      (:channel :id "bass" :wave "triangle" :vol 0.24 :gate 0.75 :min-intensity 0
+        :notes "C2 - - C2 G2 - - G2 A2 - - A2 F2 - G2 -")
+      (:channel :id "kick" :wave "kick" :vol 0.28 :min-intensity 0
+        :notes "X - - - X - - - X - - - X - X -")
+      (:channel :id "lead" :wave "square" :vol 0.14 :gate 0.6 :cutoff 1800 :min-intensity 115
+        :notes "C5 - E5 G5 - E5 G5 A5 G5 - E5 D5 C5 - - -")
+      (:channel :id "hats" :wave "hihat" :vol 0.12 :min-intensity 140
+        :notes "- - x - - - x - - - x - - x x -"))
+    (:pattern :id "B"
+      (:channel :id "bass" :wave "triangle" :vol 0.25 :gate 0.78 :min-intensity 0
+        :notes "F2 - - F2 G2 - - G2 A2 - G2 - F2 - G2 -")
+      (:channel :id "kick" :wave "kick" :vol 0.30 :min-intensity 0
+        :notes "X - - X - - X - X - - - X - X -")
+      (:channel :id "lead" :wave "fm" :vol 0.16 :gate 0.65 :min-intensity 115
+        :notes "A5 - G5 E5 G5 - E5 D5 E5 - G5 A5 C6 - - -")
+      (:channel :id "hats" :wave "snare" :vol 0.16 :min-intensity 140
+        :notes "- - - - X - - - - - - - X - - x")))
+
   ;; ── Declarative Shared Primitives (1:1 matched to inline SVG placeholders) ──
   (:shapes (
     (:use-shape "shield" :id "crest-home"       :target "#hud-layer"     :x 14  :y 7   :w 28  :h 34  :fill "#1d4ed8" :stroke "#93c5fd" :stroke-width 1.6)

@@ -3,7 +3,7 @@
 ;; Zero-Alloc Linear WASM Registry
 (:manifest
   :registry "Cartridge Bytecode Registry"
-  :count 95
+  :count 96
   (:cartridges (
     (:cartridge
       :id "acid-alkali-titration"
@@ -247,6 +247,13 @@
       :stage "KS2 MATHS"
       :oak-id "OAK-KS2-MAT-005"
       :bytecode "bytecode/fractions.astb")
+
+    (:cartridge
+      :id "gpu-wave-particle-lab"
+      :type "Sim"
+      :title "GPU Wave, Particle & Adaptive Synth Lab"
+      :stage "KS3/KS4 PHYSICS & MATHS"
+      :bytecode "bytecode/gpu-wave-particle-lab.astb")
 
     (:cartridge
       :id "holy-oils"
