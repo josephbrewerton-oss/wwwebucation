@@ -3,7 +3,7 @@
 ;; Zero-Alloc Linear WASM Registry
 (:manifest
   :registry "Cartridge Bytecode Registry"
-  :count 96
+  :count 97
   (:cartridges (
     (:cartridge
       :id "acid-alkali-titration"
@@ -514,6 +514,13 @@
       :title "Sample Physics Knowledge Nodes"
       :stage "KS3"
       :bytecode "bytecode/pipeline-sample.astb")
+
+    (:cartridge
+      :id "pixel-crypt-quest"
+      :type "Sim"
+      :title "Pixel Crypt Quest — 8-Bit Coordinate & Maths Dungeon"
+      :stage "KS2/KS3 MATHEMATICS"
+      :bytecode "bytecode/pixel-crypt-quest.astb")
 
     (:cartridge
       :id "power-grid"

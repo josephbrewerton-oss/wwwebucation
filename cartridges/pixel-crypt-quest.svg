@@ -1,0 +1,190 @@
+<svg id="stage-svg" viewBox="0 0 800 480" xmlns="http://www.w3.org/2000/svg" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif">
+  <defs>
+    <radialGradient id="lantern-glow" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#fde047" stop-opacity="0.45" />
+      <stop offset="60%" stop-color="#f59e0b" stop-opacity="0.14" />
+      <stop offset="100%" stop-color="#f59e0b" stop-opacity="0" />
+    </radialGradient>
+    <radialGradient id="gem-glow" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#38bdf8" stop-opacity="0.7" />
+      <stop offset="100%" stop-color="#38bdf8" stop-opacity="0" />
+    </radialGradient>
+    <radialGradient id="wisp-glow" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#fb7185" stop-opacity="0.85" />
+      <stop offset="65%" stop-color="#e11d48" stop-opacity="0.35" />
+      <stop offset="100%" stop-color="#e11d48" stop-opacity="0" />
+    </radialGradient>
+    <linearGradient id="hud-glass" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#0f172a" stop-opacity="0.92" />
+      <stop offset="100%" stop-color="#020617" stop-opacity="0.92" />
+    </linearGradient>
+  </defs>
+
+  <!-- Subtle dark vignette framing the 20x12 pixelated :raster-layer tilemap underneath -->
+  <rect x="0" y="0" width="800" height="480" fill="none" stroke="#1e293b" stroke-width="2" pointer-events="none" />
+
+  <!-- Subtle Cartesian Grid Coordinate Ticks along playable dungeon border -->
+  <g id="coord-ticks" font-size="8.5" font-weight="800" fill="#94a3b8" opacity="0.65" pointer-events="none">
+    <text x="60"  y="52" text-anchor="middle">1</text>
+    <text x="140" y="52" text-anchor="middle">3</text>
+    <text x="220" y="52" text-anchor="middle">5</text>
+    <text x="300" y="52" text-anchor="middle">7</text>
+    <text x="380" y="52" text-anchor="middle">9</text>
+    <text x="460" y="52" text-anchor="middle">11</text>
+    <text x="540" y="52" text-anchor="middle">13</text>
+    <text x="620" y="52" text-anchor="middle">15</text>
+    <text x="700" y="52" text-anchor="middle">17</text>
+    <text x="12" y="103" text-anchor="middle">2</text>
+    <text x="12" y="183" text-anchor="middle">4</text>
+    <text x="12" y="263" text-anchor="middle">6</text>
+    <text x="12" y="343" text-anchor="middle">8</text>
+    <text x="12" y="423" text-anchor="middle">10</text>
+  </g>
+
+  <!-- Collectible Rune Chest / Key 1 -->
+  <g id="key-0" transform="translate(220, 140)" pointer-events="none">
+    <circle cx="0" cy="0" r="22" fill="url(#gem-glow)" />
+    <rect x="-11" y="-9" width="22" height="17" rx="3" fill="#92400e" stroke="#facc15" stroke-width="2" />
+    <rect x="-11" y="-2" width="22" height="4" fill="#facc15" />
+    <circle cx="0" cy="0" r="3" fill="#38bdf8" stroke="#0f172a" stroke-width="1" />
+  </g>
+
+  <!-- Collectible Rune Chest / Key 2 -->
+  <g id="key-1" transform="translate(580, 340)" pointer-events="none">
+    <circle cx="0" cy="0" r="22" fill="url(#gem-glow)" />
+    <rect x="-11" y="-9" width="22" height="17" rx="3" fill="#92400e" stroke="#facc15" stroke-width="2" />
+    <rect x="-11" y="-2" width="22" height="4" fill="#facc15" />
+    <circle cx="0" cy="0" r="3" fill="#34d399" stroke="#0f172a" stroke-width="1" />
+  </g>
+
+  <!-- Bonus Crystal Gem -->
+  <g id="gem-0" transform="translate(420, 220)" pointer-events="none">
+    <circle cx="0" cy="0" r="18" fill="url(#gem-glow)" />
+    <polygon points="0,-12 10,0 0,12 -10,0" fill="#38bdf8" stroke="#e0f2fe" stroke-width="1.6" />
+    <polygon points="0,-7 5,0 0,7 -5,0" fill="#bae6fd" opacity="0.7" />
+  </g>
+
+  <!-- Patrolling Dungeon Wisp 1 -->
+  <g id="wisp-0" transform="translate(340, 260)" pointer-events="none">
+    <circle cx="0" cy="0" r="22" fill="url(#wisp-glow)" />
+    <path d="M-9,6 Q-10,-8 0,-12 Q10,-8 9,6 L5,10 L0,6 L-5,10 Z" fill="#f43f5e" stroke="#fecdd3" stroke-width="1.5" />
+    <circle cx="-3.5" cy="-2" r="2" fill="#ffffff" />
+    <circle cx="3.5" cy="-2" r="2" fill="#ffffff" />
+    <circle cx="-3.5" cy="-2" r="1" fill="#0f172a" />
+    <circle cx="3.5" cy="-2" r="1" fill="#0f172a" />
+  </g>
+
+  <!-- Patrolling Dungeon Wisp 2 -->
+  <g id="wisp-1" transform="translate(540, 180)" pointer-events="none">
+    <circle cx="0" cy="0" r="22" fill="url(#wisp-glow)" />
+    <path d="M-9,6 Q-10,-8 0,-12 Q10,-8 9,6 L5,10 L0,6 L-5,10 Z" fill="#a855f7" stroke="#f3e8ff" stroke-width="1.5" />
+    <circle cx="-3.5" cy="-2" r="2" fill="#ffffff" />
+    <circle cx="3.5" cy="-2" r="2" fill="#ffffff" />
+    <circle cx="-3.5" cy="-2" r="1" fill="#0f172a" />
+    <circle cx="3.5" cy="-2" r="1" fill="#0f172a" />
+  </g>
+
+  <!-- Player Explorer Sprite (Pixel-crisp Knight Scholar + Lantern Aura) -->
+  <g id="hero" transform="translate(100, 260)" pointer-events="none">
+    <circle cx="0" cy="0" r="34" fill="url(#lantern-glow)" />
+    <!-- Shadow -->
+    <ellipse cx="0" cy="13" rx="11" ry="4" fill="#020617" opacity="0.65" />
+    <!-- Cloak & Tunic -->
+    <rect x="-9" y="-3" width="18" height="14" rx="3" fill="#2563eb" stroke="#93c5fd" stroke-width="1.5" />
+    <rect x="-5" y="1" width="10" height="8" rx="1" fill="#1e3a8a" />
+    <!-- Head / Helm -->
+    <rect x="-8" y="-14" width="16" height="12" rx="3" fill="#fde68a" stroke="#f59e0b" stroke-width="1.4" />
+    <!-- Visor / Eyes -->
+    <rect x="-5" y="-10" width="3" height="3" rx="0.8" fill="#0f172a" />
+    <rect x="2" y="-10" width="3" height="3" rx="0.8" fill="#0f172a" />
+    <!-- Crown Feather -->
+    <polygon points="0,-19 4,-14 -4,-14" fill="#38bdf8" />
+    <!-- Glowing Lantern -->
+    <circle cx="11" cy="2" r="3.5" fill="#fde047" stroke="#f59e0b" stroke-width="1" />
+  </g>
+
+  <!-- Top Retro HUD Bar (fits strictly inside top brick wall row y=0..40) -->
+  <g id="top-hud" data-interactive="true">
+    <rect x="8" y="4" width="784" height="32" rx="8" fill="url(#hud-glass)" stroke="#334155" stroke-width="1.4" />
+    <text id="hud-room" x="22" y="24" fill="#facc15" font-size="12" font-weight="900">ROOM 1/3 · STONE COURTYARD</text>
+    <text id="hud-coord" x="266" y="24" fill="#38bdf8" font-size="11.5" font-weight="800">POS (2, 6)</text>
+    <text id="hud-keys" x="364" y="24" fill="#34d399" font-size="11.5" font-weight="800">🔑 KEYS 0/2</text>
+    <text id="hud-hearts" x="470" y="24" fill="#fb7185" font-size="12" font-weight="800">♥♥♥</text>
+    <text id="hud-score" x="536" y="24" fill="#f8fafc" font-size="11.5" font-weight="800">SCORE 0</text>
+
+    <!-- Music Toggle Button -->
+    <g id="btn-music" transform="translate(628, 8)" style="cursor: pointer;" role="button" tabindex="0" aria-label="Toggle 8-bit chiptune music">
+      <rect id="btn-music-bg" width="76" height="24" rx="5" fill="#065f46" stroke="#34d399" stroke-width="1.2" />
+      <text id="btn-music-lbl" x="38" y="15.5" fill="#ffffff" font-size="10" font-weight="800" text-anchor="middle">🎵 8-BIT ON</text>
+    </g>
+
+    <!-- Reset Button -->
+    <g id="btn-reset" transform="translate(712, 8)" style="cursor: pointer;" role="button" tabindex="0" aria-label="Restart dungeon quest">
+      <rect width="72" height="24" rx="5" fill="#1e293b" stroke="#64748b" stroke-width="1.2" />
+      <text x="36" y="15.5" fill="#e2e8f0" font-size="10" font-weight="800" text-anchor="middle">↺ Reset</text>
+    </g>
+  </g>
+
+  <!-- Bottom Control & Hint Strip (fits inside bottom brick wall row y=440..480) -->
+  <g id="bottom-hud" data-interactive="true">
+    <rect x="8" y="443" width="784" height="33" rx="8" fill="url(#hud-glass)" stroke="#334155" stroke-width="1.4" />
+    <text id="hud-status" x="22" y="464" fill="#e2e8f0" font-size="11" font-weight="700">Use Arrow Keys / WASD or D-Pad to reach glowing Rune Chests &amp; unlock the Portal!</text>
+
+    <!-- Compact Touch / Smartboard D-Pad -->
+    <g transform="translate(592, 447)">
+      <g id="btn-left" style="cursor: pointer;" role="button" tabindex="0" aria-label="Move Left">
+        <rect x="0" y="0" width="44" height="25" rx="5" fill="#1e293b" stroke="#38bdf8" stroke-width="1.2" />
+        <text x="22" y="16.5" fill="#e0f2fe" font-size="12" font-weight="900" text-anchor="middle">◀</text>
+      </g>
+      <g id="btn-up" transform="translate(48, 0)" style="cursor: pointer;" role="button" tabindex="0" aria-label="Move Up">
+        <rect x="0" y="0" width="44" height="25" rx="5" fill="#1e293b" stroke="#38bdf8" stroke-width="1.2" />
+        <text x="22" y="16.5" fill="#e0f2fe" font-size="12" font-weight="900" text-anchor="middle">▲</text>
+      </g>
+      <g id="btn-down" transform="translate(96, 0)" style="cursor: pointer;" role="button" tabindex="0" aria-label="Move Down">
+        <rect x="0" y="0" width="44" height="25" rx="5" fill="#1e293b" stroke="#38bdf8" stroke-width="1.2" />
+        <text x="22" y="16.5" fill="#e0f2fe" font-size="12" font-weight="900" text-anchor="middle">▼</text>
+      </g>
+      <g id="btn-right" transform="translate(144, 0)" style="cursor: pointer;" role="button" tabindex="0" aria-label="Move Right">
+        <rect x="0" y="0" width="44" height="25" rx="5" fill="#1e293b" stroke="#38bdf8" stroke-width="1.2" />
+        <text x="22" y="16.5" fill="#e0f2fe" font-size="12" font-weight="900" text-anchor="middle">▶</text>
+      </g>
+    </g>
+  </g>
+
+  <!-- Rune Chest Lock Overlay (3-Choice Mental Maths & Coordinate Challenge) -->
+  <g id="lock-modal" display="none" data-interactive="true">
+    <rect x="170" y="138" width="460" height="196" rx="14" fill="#0b1120" fill-opacity="0.96" stroke="#facc15" stroke-width="2.4" />
+    <rect x="170" y="138" width="460" height="36" rx="12" fill="#422006" />
+    <text id="lock-title" x="400" y="161" fill="#fef08a" font-size="13" font-weight="900" text-anchor="middle">🔐 RUNE CHEST LOCK — SOLVE TO CLAIM KEY</text>
+    <text id="lock-prompt" x="400" y="210" fill="#ffffff" font-size="21" font-weight="900" text-anchor="middle">7 × 8 = ?</text>
+    <text id="lock-sub" x="400" y="234" fill="#94a3b8" font-size="11" font-weight="700" text-anchor="middle">Tap an answer or press keys 1, 2, or 3</text>
+
+    <g id="lock-opt-0" transform="translate(200, 254)" style="cursor: pointer;" role="button" tabindex="0">
+      <rect width="122" height="52" rx="9" fill="#1e293b" stroke="#38bdf8" stroke-width="1.8" />
+      <text x="14" y="17" fill="#94a3b8" font-size="9.5" font-weight="800">[1]</text>
+      <text id="lock-txt-0" x="61" y="34" fill="#ffffff" font-size="18" font-weight="900" text-anchor="middle">56</text>
+    </g>
+    <g id="lock-opt-1" transform="translate(339, 254)" style="cursor: pointer;" role="button" tabindex="0">
+      <rect width="122" height="52" rx="9" fill="#1e293b" stroke="#38bdf8" stroke-width="1.8" />
+      <text x="14" y="17" fill="#94a3b8" font-size="9.5" font-weight="800">[2]</text>
+      <text id="lock-txt-1" x="61" y="34" fill="#ffffff" font-size="18" font-weight="900" text-anchor="middle">54</text>
+    </g>
+    <g id="lock-opt-2" transform="translate(478, 254)" style="cursor: pointer;" role="button" tabindex="0">
+      <rect width="122" height="52" rx="9" fill="#1e293b" stroke="#38bdf8" stroke-width="1.8" />
+      <text x="14" y="17" fill="#94a3b8" font-size="9.5" font-weight="800">[3]</text>
+      <text id="lock-txt-2" x="61" y="34" fill="#ffffff" font-size="18" font-weight="900" text-anchor="middle">63</text>
+    </g>
+  </g>
+
+  <!-- Victory / Defeat End Banner -->
+  <g id="end-modal" display="none" data-interactive="true">
+    <rect x="190" y="142" width="420" height="190" rx="14" fill="#0b1120" fill-opacity="0.97" stroke="#34d399" stroke-width="2.4" />
+    <text id="end-title" x="400" y="188" fill="#34d399" font-size="22" font-weight="900" text-anchor="middle">🏆 CRYPT CONQUERED!</text>
+    <text id="end-sub" x="400" y="220" fill="#e2e8f0" font-size="12.5" font-weight="700" text-anchor="middle">All 3 retro dungeon chambers unlocked!</text>
+    <text id="end-stats" x="400" y="248" fill="#facc15" font-size="13" font-weight="800" text-anchor="middle">FINAL SCORE: 0 · BEST: 0</text>
+    <g id="btn-play-again" transform="translate(310, 272)" style="cursor: pointer;" role="button" tabindex="0">
+      <rect width="180" height="40" rx="9" fill="#059669" stroke="#6ee7b7" stroke-width="1.8" />
+      <text x="90" y="25" fill="#ffffff" font-size="13" font-weight="900" text-anchor="middle">▶ Play New Quest</text>
+    </g>
+  </g>
+</svg>

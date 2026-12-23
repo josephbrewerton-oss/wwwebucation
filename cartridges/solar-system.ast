@@ -12,6 +12,44 @@
 
   (:use-skill "color-fx" :target "#solar-optics-layer" :fx-var "fxMode" :presets "none,infrared,ultraviolet,high-contrast" :cycle-target "#btn-fx-cycle" :cycle-key "KeyV")
 
+  ;; Hybrid GPU Deep-Space Starfield Backdrop (:raster-layer, zero-GC 4,200-star galaxy)
+  (:raster-layer
+    :id "deep-space-galaxy"
+    :mode "particles"
+    :preset "orbit-galaxy"
+    :z "under"
+    :width 800
+    :height 480
+    :count 4200
+    :uniforms "galaxySpin"
+    :opacity 0.88
+    :palette "#38bdf8,#818cf8,#f8fafc,#fde047,#c084fc")
+
+  ;; Opt-in Ambient Space Synth (:tracker, starts paused; toggle via Synth chip or KeyM)
+  (:tracker
+    :id "cosmic-ambient"
+    :bpm 76
+    :steps-per-beat 2
+    :swing 0.04
+    :volume 0.16
+    :loop true
+    :autoplay false
+    :order "A,B"
+    (:pattern :id "A"
+      (:channel :id "drone" :wave "triangle" :vol 0.24 :gate 0.95
+        :notes "C2 - - - - - - - A1 - - - - - - -")
+      (:channel :id "chime" :wave "bell" :vol 0.16 :gate 0.88
+        :notes "G4 . . E5 . . B4 . A4 . . E5 . . C5 .")
+      (:channel :id "pulse" :wave "fm" :vol 0.11 :gate 0.72
+        :notes ". . C4 . . . G4 . . . A3 . . . E4 ."))
+    (:pattern :id "B"
+      (:channel :id "drone" :wave "triangle" :vol 0.24 :gate 0.95
+        :notes "F2 - - - - - - - G2 - - - - - - -")
+      (:channel :id "chime" :wave "bell" :vol 0.16 :gate 0.88
+        :notes "A4 . . F5 . . C5 . B4 . . G5 . . D5 .")
+      (:channel :id "pulse" :wave "fm" :vol 0.11 :gate 0.72
+        :notes ". . F4 . . . C5 . . . G4 . . . D5 .")))
+
   (:vars (
     (:var :name "warpSpeed" :val 1.0 :min 0.2 :max 10.0 :step 0.2 :label "Time Dilation Warp")
     (:var :name "showOrbits" :val true :label "Display Orbital Rings")
@@ -19,6 +57,7 @@
     (:var :name "baryMode" :val 1)
     (:var :name "solarCaptures" :val 0)
     (:var :name "cometScans" :val 0)
+    (:var :name "ambientOn" :val 0)
   ))
 
   (:inputs (
@@ -28,6 +67,7 @@
 
   (:computed (
     (:name "earthDays" :expr "(round (* (or warpSpeed 1) 365))")
+    (:name "galaxySpin" :expr "(min 1.0 (+ 0.18 (* (or warpSpeed 1) 0.08)))")
     (:name "solarClk" :expr "(if (!= _solarClock undefined) _solarClock (* t 14))")
     (:name "baryOn" :expr "(if (= baryMode 0) 0 1)")
 
@@ -136,6 +176,8 @@
     (:key :code "ArrowDown" :step-var "warpSpeed" :delta -0.4 :min 0.2 :max 10.0)
     (:key :code "KeyO" :toggle-var "showOrbits")
     (:key :code "KeyB" :toggle-var "baryMode" :on-val 1 :off-val 0 :tone 587.33)
+    (:clickable :target "#btn-cosmic-synth" :action "tracker-toggle" :toggle-var "ambientOn" :on-val 1 :off-val 0)
+    (:key :code "KeyM" :action "tracker-toggle" :toggle-var "ambientOn" :on-val 1 :off-val 0)
     (:key :code "KeyP" :action "spawn" :pool "probes" :tone "523.25,783.99")
   ))
 
@@ -337,7 +379,11 @@
     (:when "(> (+ solarCaptures cometScans) 0)"
       (:target "#probe-telemetry-text" :attr "textContent" :expr "telemetryText")
     )
-    (:target "#fx-mode-label" :attr "textContent" :expr "(case fxMode ('infrared' '🔭 Infrared') ('ultraviolet' '🔭 Ultraviolet') ('high-contrast' '🔭 High Contrast') (else '🔭 Optical'))")
+    (:target "#fx-mode-label" :attr "textContent" :expr "(case fxMode ('infrared' '🔭 Infrared') ('ultraviolet' '🔭 UV') ('high-contrast' '🔭 Hi-Con') (else '🔭 Optical'))")
+    (:target "#btn-cosmic-synth rect"
+      (:attr "fill" "(if (= ambientOn 1) '#065f46' '#0f172a')")
+      (:attr "stroke" "(if (= ambientOn 1) '#34d399' '#475569')"))
+    (:target "#cosmic-synth-label" :attr "textContent" :expr "(if (= ambientOn 1) '🎵 ON' '🎵 OFF')")
 
     ;; Compile-time macro loop + grouped :target for Speed Warp Chips
     (:for w ("1" "2" "5" "10")
