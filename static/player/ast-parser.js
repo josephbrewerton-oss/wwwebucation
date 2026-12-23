@@ -3453,6 +3453,7 @@
       setStr('blend', 'blend');
       setStr('tiles', 'tiles');
       setStr('map', 'map');
+      setStr('mapVar', 'map-var', 'mapVar');
 
       setNum('opacity', 'opacity');
       setNum('width', 'width', 'w');

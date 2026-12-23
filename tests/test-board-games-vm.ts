@@ -851,8 +851,8 @@ function testPureSexprCartridgesAndPromptSpecs() {
 
   assert.deepEqual(
     scriptBacked,
-    ['backgammon', 'chess', 'cribbage', 'draughts', 'times-tables-football'],
-    `Expected exactly [backgammon, chess, cribbage, draughts, times-tables-football] to use (:script), found [${scriptBacked.join(', ')}]`
+    ['backgammon', 'chess', 'cribbage', 'draughts', 'pixel-crypt-quest', 'times-tables-football'],
+    `Expected exactly [backgammon, chess, cribbage, draughts, pixel-crypt-quest, times-tables-football] to use (:script), found [${scriptBacked.join(', ')}]`
   );
   assert.ok(
     pureSexpr.length >= PURE_SEXPR_MIN_COUNT,
@@ -1356,6 +1356,43 @@ function main() {
   const football = testTimesTablesFootball(ASTScriptVM, resetRng);
   console.log(
     `   ✅ Times Table Football Stars VM (seeded): FIFA angle ${football.farDeg}°->${football.closeDeg}°, goal/save/league+3/friendly passed, max=${football.maxObservedSteps}/${STEP_CEILING} steps (0 errors)`
+  );
+
+  // Deterministic headless playthrough of Pixel Crypt Quest
+  resetRng(4242);
+  const { engine: cryptEngine, callChecked: cryptCall } = mountGameCartridge(ASTScriptVM, 'pixel-crypt-quest');
+  const getState = () => cryptCall('getQuestState').value;
+  let st = getState();
+  assert.equal(st.roomIdx, 0, 'Pixel Crypt Quest must start in Room 0');
+  assert.equal(st.hx, 2, 'Hero must start at x=2');
+  assert.equal(st.hy, 5, 'Hero must start at y=5');
+  // Walk to Rune Chest #1 at (5, 2): R×3 then U×3
+  for (let i = 0; i < 3; i++) cryptCall('onMove', 'R');
+  for (let i = 0; i < 3; i++) cryptCall('onMove', 'U');
+  st = getState();
+  assert.equal(st.lockActive, true, 'Stepping on Rune Chest #1 at (5,2) must open Rune Lock');
+  cryptCall('onAnswerLock', String(st.lockCorrectIdx));
+  st = getState();
+  assert.equal(st.lockActive, false, 'Answering correctly must unlock Rune Chest #1');
+  assert.equal(st.score, 150, 'Unlocking Rune Chest #1 must award +150 pts');
+  // Walk back to corridor y=5, grab bonus gem at (10,5), then Rune Chest #2 at (14,8)
+  for (let i = 0; i < 3; i++) cryptCall('onMove', 'D');
+  for (let i = 0; i < 9; i++) cryptCall('onMove', 'R');
+  for (let i = 0; i < 3; i++) cryptCall('onMove', 'D');
+  st = getState();
+  assert.equal(st.lockActive, true, 'Stepping on Rune Chest #2 at (14,8) must open Rune Lock');
+  cryptCall('onAnswerLock', String(st.lockCorrectIdx));
+  st = getState();
+  assert.equal(st.doorOpen, true, 'Claiming both keys must open the Room 1 Portal');
+  assert.ok(String(cryptEngine.vars.roomMap).includes('8'), 'Opening portal must update tilemap var with open portal tile 8');
+  // Enter Portal at (18,5) -> advances to Room 2
+  for (let i = 0; i < 3; i++) cryptCall('onMove', 'U');
+  for (let i = 0; i < 4; i++) cryptCall('onMove', 'R');
+  st = getState();
+  assert.equal(st.roomIdx, 1, 'Entering open portal must advance to Room 2 (Emerald Moat)');
+  assert.equal(st.score, 650, 'Score must reflect 2 keys (300) + gem (100) + room clear (250)');
+  console.log(
+    `   ✅ Pixel Crypt Quest VM (seeded): rune locks, bonus gem, live tilemap portal unlock & Room 2 transition passed, score=${st.score} (0 errors)`
   );
 
   testScriptedBootAndLanguageSyncContract(ASTScriptVM, resetRng);

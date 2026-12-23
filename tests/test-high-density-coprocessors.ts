@@ -93,7 +93,7 @@ function run() {
   const jsDecSb = loadModuleIntoSandbox('ast-bytecode-decoder.js');
   const decompileJs = jsDecSb.decompileBytecode;
 
-  for (const slug of ['gpu-wave-particle-lab', 'times-tables-football']) {
+  for (const slug of ['gpu-wave-particle-lab', 'times-tables-football', 'solar-system', 'pixel-crypt-quest']) {
     const astSrc = fs.readFileSync(path.join(CARTRIDGES_DIR, `${slug}.ast`), 'utf8');
     const astb = compileAstTextToBytecode(astSrc);
     const tsScene = decompileBytecodeToScene(astb);
@@ -106,17 +106,25 @@ function run() {
       JSON.parse(JSON.stringify(tsScene.trackers)),
       `${slug} JS/TS tracker bytecode parity mismatch`
     );
+    assert.ok(Array.isArray(tsScene.rasterLayers) && tsScene.rasterLayers.length >= 1, `${slug} TS decoder must preserve rasterLayers`);
+    assert.deepStrictEqual(
+      JSON.parse(JSON.stringify(jsScene.rasterLayers)),
+      JSON.parse(JSON.stringify(tsScene.rasterLayers)),
+      `${slug} JS/TS rasterLayers bytecode parity mismatch`
+    );
 
     if (slug === 'gpu-wave-particle-lab') {
       assert.ok(!tsScene.scripts || tsScene.scripts.length === 0, 'gpu-wave-particle-lab must be pure S-expression (0 scripts)');
-      assert.ok(Array.isArray(tsScene.rasterLayers) && tsScene.rasterLayers.length === 1, 'gpu-wave-particle-lab must declare 1 rasterLayer');
-      assert.deepStrictEqual(
-        JSON.parse(JSON.stringify(jsScene.rasterLayers)),
-        JSON.parse(JSON.stringify(tsScene.rasterLayers)),
-        'gpu-wave-particle-lab JS/TS rasterLayers bytecode parity mismatch'
-      );
       assert.strictEqual(tsScene.rasterLayers[0].presetVar, 'gpuPreset', 'rasterLayer presetVar must round-trip');
       assert.strictEqual(tsScene.rasterLayers[0].count, 8000, 'rasterLayer count must round-trip');
+    }
+    if (slug === 'pixel-crypt-quest') {
+      assert.strictEqual(tsScene.rasterLayers[0].mode, 'tilemap', 'pixel-crypt-quest must use tilemap mode');
+      assert.strictEqual(tsScene.rasterLayers[0].mapVar, 'roomMap', 'pixel-crypt-quest mapVar must round-trip');
+    }
+    if (slug === 'times-tables-football') {
+      assert.strictEqual(tsScene.rasterLayers[0].z, 'over', 'times-tables-football confetti must be an over-stage layer');
+      assert.strictEqual(tsScene.rasterLayers[0].opacityVar, 'confetti_op', 'times-tables-football opacityVar must round-trip');
     }
   }
   passed++;
@@ -315,6 +323,43 @@ function run() {
 
   rRt.unmount();
   assert.strictEqual(rRt.hasActive(), false, 'unmount() must release layers');
+  passed++;
+
+  // ── 5. Reactive Tilemap Room Switching + Transparent Overlay Zero-Cost Skip ──
+  const cryptAst = fs.readFileSync(path.join(CARTRIDGES_DIR, 'pixel-crypt-quest.ast'), 'utf8');
+  const cryptScene = decompileBytecodeToScene(compileAstTextToBytecode(cryptAst));
+  fillRectCalls = 0;
+  const cryptEngine: any = {
+    renderQuality: 'HIGH',
+    vars: {
+      roomMap: '11111111111111111111;10000000000000000001;11111111111111111111',
+    },
+  };
+  const tRt = new Raster.RasterLayerRuntime(cryptEngine);
+  assert.strictEqual(tRt.mount(cryptScene, mockContainer), true, 'RasterLayerRuntime must mount pixel-crypt-quest tilemap');
+  const afterFirstPaint = fillRectCalls;
+  assert.ok(afterFirstPaint > 100, 'Tilemap mount must paint pixel tiles via Canvas2D');
+  tRt.render(0.016);
+  assert.strictEqual(fillRectCalls, afterFirstPaint, 'Unchanged roomMap must skip redundant tilemap repaints (0.00ms cache)');
+  cryptEngine.vars.roomMap = '11111111111111111111;12222222222222222281;11111111111111111111';
+  tRt.render(0.016);
+  assert.ok(fillRectCalls > afterFirstPaint, 'Updating roomMap var must immediately repaint the new dungeon room');
+  tRt.unmount();
+
+  const fbAst = fs.readFileSync(path.join(CARTRIDGES_DIR, 'times-tables-football.ast'), 'utf8');
+  const fbScene = decompileBytecodeToScene(compileAstTextToBytecode(fbAst));
+  fillRectCalls = 0;
+  const fbEngine: any = {
+    renderQuality: 'HIGH',
+    vars: { confetti_op: 0 },
+  };
+  const cRt = new Raster.RasterLayerRuntime(fbEngine);
+  assert.strictEqual(cRt.mount(fbScene, mockContainer), true, 'RasterLayerRuntime must mount times-tables-football confetti overlay');
+  assert.strictEqual(fillRectCalls, 0, 'confetti_op=0 must skip stepping & painting (0% CPU/GPU overhead)');
+  fbEngine.vars.confetti_op = 0.95;
+  cRt.render(0.016);
+  assert.ok(fillRectCalls >= 100, 'confetti_op=0.95 must draw transparent overlay confetti burst');
+  cRt.unmount();
   passed++;
 
   console.log(

@@ -50,6 +50,19 @@
       (:channel :id "hats" :wave "snare" :vol 0.16 :min-intensity 140
         :notes "- - - - X - - - - - - - X - - x")))
 
+  ;; ── GPU Stadium Goal Confetti Overlay (:raster-layer, zero-cost when confetti_op = 0) ──
+  (:raster-layer
+    :id "goal-confetti"
+    :mode "particles"
+    :preset "stadium-confetti"
+    :z "over"
+    :width 800
+    :height 480
+    :count 2400
+    :opacity 0
+    :opacity-var "confetti_op"
+    :palette "#fde047,#38bdf8,#34d399,#f43f5e,#ffffff")
+
   ;; ── Declarative Shared Primitives (1:1 matched to inline SVG placeholders) ──
   (:shapes (
     (:use-shape "shield" :id "crest-home"       :target "#hud-layer"     :x 14  :y 7   :w 28  :h 34  :fill "#1d4ed8" :stroke "#93c5fd" :stroke-width 1.6)
@@ -173,6 +186,7 @@
     (:var :name "hp0_ring" :val "#fde047")
     (:var :name "hp1_ring" :val "#ffffff")
     (:var :name "hp2_ring" :val "#ffffff")
+    (:var :name "confetti_op" :val 0 :min 0 :max 1)
 
     ;; Broadcast TV Lower-Third Strip
     (:var :name "tv_tag"      :val "KICK OFF")
@@ -728,6 +742,7 @@
     let flashSlot = -1;
     let flashCol = '#38bdf8';
     let flashTimer = 0;
+    let confettiTimer = 0;
 
     // Pitch Geometry & Weak-Fact Tracking
     let ballMx = 34.0;
@@ -1474,6 +1489,7 @@
       launchBallAnim(GOAL_X + 10, toSvgY(cornerY), 0.32, isFreeKick ? 18 : 8);
       gkTargetY = cornerY < 0 ? 204 : 164;
       trailTimer = rmMode === 1 ? 0.9 : 2.2;
+      if (rmMode === 0) confettiTimer = 2.4;
 
       setVarsBatch({
         trail_d: gShot.trailD,
@@ -1481,6 +1497,7 @@
         trail_col: isFreeKick ? '#38bdf8' : '#fde047',
         arc_d: gShot.arcD,
         arc_vis: 1,
+        confetti_op: rmMode === 0 ? 0.95 : 0,
         tv_tag: 'GOAL!',
         tv_tag_col: '#059669',
         tv_headline: cornerLabel + '! ' + entryDeg + '° entry · ' + fmt1(gShot.distM) + 'm · ' + kmh + ' km/h · ' + fmt2(effXg) + ' xG',
@@ -1523,7 +1540,8 @@
           launchBallAnim(GOAL_X + 10, toSvgY(penAimSide * 2.9), 0.28, 6);
           gkTargetY = scored ? (penAimSide < 0 ? 206 : 162) : toSvgY(penAimSide * 2.4);
           trailTimer = rmMode === 1 ? 0.8 : 1.8;
-          setVarsBatch({ trail_d: gPen.trailD, trail_vis: 1, trail_col: scored ? '#fde047' : '#f87171', arc_vis: 0 });
+          if (scored && rmMode === 0) confettiTimer = 2.0;
+          setVarsBatch({ trail_d: gPen.trailD, trail_vis: 1, trail_col: scored ? '#fde047' : '#f87171', arc_vis: 0, confetti_op: (scored && rmMode === 0) ? 0.92 : 0 });
           sfx(scored ? SFX_GOAL : SFX_SAVE);
           let msg = scored
             ? ('BURIED IT! ' + kmh + ' km/h (' + fmt1(recallSec) + 's) into ' + (penAimSide < 0 ? 'left' : 'right') + ' corner')
@@ -1823,6 +1841,12 @@
         if (trailTimer === 0) {
           setVarsBatch({ trail_vis: 0, arc_vis: 0 });
         }
+      }
+
+      if (confettiTimer > 0) {
+        confettiTimer = Math.max(0, confettiTimer - step);
+        let nextOp = confettiTimer <= 0 ? 0 : (confettiTimer < 0.8 ? Math.round((confettiTimer / 0.8) * 95) / 100 : 0.95);
+        setVarsBatch({ confetti_op: nextOp });
       }
 
       let moved = false;

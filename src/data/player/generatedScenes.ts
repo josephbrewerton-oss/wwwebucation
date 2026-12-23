@@ -1739,6 +1739,27 @@ export const PRESET_OPTIONS: ScenePresetOption[] = [
     "checkpointCount": 0
   },
   {
+    "id": "pixel-crypt-quest",
+    "base": "pixel-crypt-quest",
+    "type": "Sim",
+    "kind": "lab",
+    "isPlayableScene": true,
+    "has3D": false,
+    "label": "Pixel Crypt Quest — 8-Bit Coordinate & Maths Dungeon",
+    "stage": "KS2/KS3 MATHEMATICS",
+    "oakId": "OAK-KS2-MAT-PIXELCRYP",
+    "oakUnit": "ks2-mathematics-pixel-crypt-quest",
+    "subject": "Mathematics",
+    "category": "Games",
+    "isCore": true,
+    "featured": false,
+    "tier": "core",
+    "mount": "/curriculum/mathematics/pixel-crypt-quest",
+    "section": "Mathematics & Geometry",
+    "hasCheckpoints": false,
+    "checkpointCount": 0
+  },
+  {
     "id": "power-grid",
     "base": "power-grid",
     "type": "Sim",

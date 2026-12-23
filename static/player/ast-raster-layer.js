@@ -240,7 +240,7 @@
   function normalizeLayerSpec(raw, idx) {
     if (!raw || typeof raw !== 'object') return null;
     const mode = String(raw.mode || 'shader').toLowerCase();
-    const preset = String(raw.preset || (mode === 'particles' ? 'orbit-galaxy' : 'wave-interference')).toLowerCase();
+    const preset = String(raw.preset || (mode === 'tilemap' ? 'tilemap' : (mode === 'particles' ? 'orbit-galaxy' : 'wave-interference'))).toLowerCase();
     const uniforms = typeof raw.uniforms === 'string'
       ? raw.uniforms.split(/[\s,]+/).map((s) => s.trim()).filter(Boolean).slice(0, 8)
       : (Array.isArray(raw.uniforms) ? raw.uniforms.map(String).slice(0, 8) : []);
@@ -272,6 +272,7 @@
       tileSize: Math.round(clamp(raw.tileSize !== undefined ? raw.tileSize : 8, 4, 32)),
       tiles: typeof raw.tiles === 'string' ? raw.tiles.trim().split(/[\s,]+/).filter(Boolean) : (Array.isArray(raw.tiles) ? raw.tiles : []),
       mapRows: typeof raw.map === 'string' ? raw.map.trim().split(/\n|;/).map((r) => r.trim()).filter(Boolean) : (Array.isArray(raw.map) ? raw.map : []),
+      mapVar: raw.mapVar ? String(raw.mapVar) : '',
     };
   }
 
@@ -470,8 +471,10 @@
           preset = ordered[idx % ordered.length];
         }
       }
-      if (PARTICLE_PRESETS[preset]) mode = 'particles';
-      else if (SHADER_PRESET_BODIES[preset]) mode = 'shader';
+      if (mode !== 'tilemap') {
+        if (PARTICLE_PRESETS[preset]) mode = 'particles';
+        else if (SHADER_PRESET_BODIES[preset]) mode = 'shader';
+      }
       return { mode, preset };
     }
 
@@ -496,6 +499,7 @@
         lastActiveCount: 0,
         lastMode: spec.mode,
         lastPreset: spec.preset,
+        lastMapKey: '',
       };
 
       if (container && typeof document !== 'undefined' && typeof document.createElement === 'function') {
@@ -632,13 +636,21 @@
       ctx.putImageData(inst.imgData, 0, 0);
     }
 
-    _renderTilemap(inst) {
+    _renderTilemap(inst, vars) {
       const ctx = inst.ctx2d;
       const spec = inst.spec;
-      if (!ctx || !inst.canvas || !spec.mapRows.length) return;
+      let rowsArr = spec.mapRows;
+      let mapKey = '__static__';
+      if (spec.mapVar && vars && typeof vars[spec.mapVar] === 'string' && vars[spec.mapVar].trim()) {
+        mapKey = vars[spec.mapVar].trim();
+        rowsArr = mapKey.split(/\n|;/).map((r) => r.trim()).filter(Boolean);
+      }
+      if (!ctx || !inst.canvas || !rowsArr.length) return;
+      if (inst.lastMapKey === mapKey) return;
+      inst.lastMapKey = mapKey;
       const ts = spec.tileSize;
-      const rows = spec.mapRows.length;
-      const cols = spec.mapRows[0].length;
+      const rows = rowsArr.length;
+      const cols = rowsArr[0].length;
       const tw = Math.max(16, cols * ts);
       const th = Math.max(16, rows * ts);
       if (inst.canvas.width !== tw || inst.canvas.height !== th) {
@@ -648,7 +660,7 @@
       ctx.clearRect(0, 0, tw, th);
       const pal = spec.paletteCss;
       for (let ry = 0; ry < rows; ry++) {
-        const row = spec.mapRows[ry];
+        const row = rowsArr[ry];
         for (let cx = 0; cx < row.length; cx++) {
           const tileIdx = parseInt(row[cx], 16);
           if (!Number.isFinite(tileIdx)) continue;
@@ -710,14 +722,20 @@
         inst.lastMode = mode;
         inst.lastPreset = preset;
 
-        if (inst.canvas && spec.opacityVar && vars[spec.opacityVar] !== undefined) {
-          inst.canvas.style.opacity = String(clamp(vars[spec.opacityVar], 0, 1));
+        let curOpacity = spec.opacity;
+        if (spec.opacityVar && vars[spec.opacityVar] !== undefined) {
+          curOpacity = clamp(vars[spec.opacityVar], 0, 1);
+          if (inst.canvas) inst.canvas.style.opacity = String(curOpacity);
+        }
+        if (curOpacity <= 0.005) {
+          inst.lastActiveCount = 0;
+          continue;
         }
 
         const u = this._readUniforms(spec);
 
         if (mode === 'tilemap') {
-          this._renderTilemap(inst);
+          this._renderTilemap(inst, vars);
           continue;
         }
 
@@ -727,6 +745,7 @@
             : spec.count;
           const activeCount = Math.max(64, Math.min(inst.pool.cap, Math.round(reqCount * qPartCap)));
           inst.lastActiveCount = stepParticlePool(inst.pool, preset, activeCount, dt, u[0], u[1], u[2], u[3], spec.paletteRgb);
+          const isOverlay = spec.z === 'over';
 
           if (inst.gl && inst.particleProg && inst.particleVbo) {
             const gl = inst.gl;
@@ -737,10 +756,17 @@
               inst.canvas.height = h;
             }
             gl.viewport(0, 0, w, h);
-            gl.clearColor(0.02, 0.04, 0.10, 1.0);
-            gl.clear(gl.COLOR_BUFFER_BIT);
-            gl.enable(gl.BLEND);
-            gl.blendFunc(gl.SRC_ALPHA, gl.ONE);
+            if (isOverlay) {
+              gl.clearColor(0.0, 0.0, 0.0, 0.0);
+              gl.clear(gl.COLOR_BUFFER_BIT);
+              gl.enable(gl.BLEND);
+              gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+            } else {
+              gl.clearColor(0.02, 0.04, 0.10, 1.0);
+              gl.clear(gl.COLOR_BUFFER_BIT);
+              gl.enable(gl.BLEND);
+              gl.blendFunc(gl.SRC_ALPHA, gl.ONE);
+            }
             gl.useProgram(inst.particleProg);
             const uDpr = gl.getUniformLocation(inst.particleProg, 'u_dpr');
             if (uDpr) gl.uniform1f(uDpr, qScale);
@@ -761,8 +787,12 @@
               inst.canvas.width = w;
               inst.canvas.height = h;
             }
-            ctx.fillStyle = '#050a19';
-            ctx.fillRect(0, 0, w, h);
+            if (isOverlay) {
+              ctx.clearRect(0, 0, w, h);
+            } else {
+              ctx.fillStyle = '#050a19';
+              ctx.fillRect(0, 0, w, h);
+            }
             const pal = spec.paletteCss;
             const px = inst.pool.px;
             const py = inst.pool.py;

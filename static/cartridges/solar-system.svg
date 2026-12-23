@@ -173,8 +173,8 @@
     </g>
   </defs>
 
-  <!-- Cosmic Background -->
-  <rect x="0" y="0" width="800" height="480" fill="url(#space-bg-grad)" />
+  <!-- Cosmic Background Vignette (Translucent so GPU :raster-layer deep-space galaxy shines through) -->
+  <rect x="0" y="0" width="800" height="480" fill="url(#space-bg-grad)" opacity="0.34" />
 
   <!-- Optical Spectral Filter Layer (color-fx skill) -->
   <g id="solar-optics-layer">
@@ -364,22 +364,28 @@
   </g>
 
   <!-- Live Barycentre Sun-Wobble Readout Pill (Shared Primitive Pill) -->
-  <g id="bary-readout-pill" transform="translate(18, 56)" pointer-events="none" data-primitive="pill" data-w="212" data-h="22" data-rx="6" data-fill="#0f172a" data-fill-opacity="0.9" data-stroke="#facc15" data-stroke-opacity="0.65" data-stroke-width="1">
-    <text id="bary-readout-text" x="10" y="14.5" fill="#fde047" font-size="9.2" font-weight="800">⚖️ Sun–SSB: 1.40 R☉ (Outside Sun!)</text>
+  <g id="bary-readout-pill" transform="translate(18, 56)" pointer-events="none" data-primitive="pill" data-w="206" data-h="22" data-rx="6" data-fill="#0f172a" data-fill-opacity="0.9" data-stroke="#facc15" data-stroke-opacity="0.65" data-stroke-width="1">
+    <text id="bary-readout-text" x="8" y="14.5" fill="#fde047" font-size="8.9" font-weight="800">⚖️ Sun–SSB: 1.40 R☉ (Outside Sun!)</text>
   </g>
 
   <!-- Barycentre / Sun Reflex Wobble Toggle Chip (Key B, Shared Primitive Pill) -->
-  <g id="btn-bary-toggle" transform="translate(236, 56)" style="cursor: pointer;" role="button" tabindex="0" aria-label="Toggle Solar System Barycentre Sun Wobble (Key B)"
-     data-primitive="pill" data-w="120" data-h="22" data-rx="6" data-fill="#422006" data-fill-opacity="0.92" data-stroke="#facc15" data-stroke-width="1"
+  <g id="btn-bary-toggle" transform="translate(230, 56)" style="cursor: pointer;" role="button" tabindex="0" aria-label="Toggle Solar System Barycentre Sun Wobble (Key B)"
+     data-primitive="pill" data-w="110" data-h="22" data-rx="6" data-fill="#422006" data-fill-opacity="0.92" data-stroke="#facc15" data-stroke-width="1"
      data-pedagogical="solar-wobble-btn" data-pedagogical-title="Solar Barycentre Reflex Wobble" data-pedagogical-eq="Key B • Newton's 3rd Law" data-pedagogical-desc="Switches between realistic barycentric motion (Sun wobbling in gravitational sympathy with the giant planets) and the simplified pinned-Sun textbook diagram.">
-    <text id="bary-toggle-label" x="60" y="14.5" fill="#fef08a" font-size="9.2" font-weight="800" text-anchor="middle">⚖️ Sun Wobble: ON</text>
+    <text id="bary-toggle-label" x="55" y="14.5" fill="#fef08a" font-size="8.9" font-weight="800" text-anchor="middle">⚖️ Sun Wobble: ON</text>
   </g>
 
   <!-- Spectral Telescope Filter Chip (color-fx skill, Key V, Shared Primitive Pill) -->
-  <g id="btn-fx-cycle" transform="translate(362, 56)" style="cursor: pointer;" role="button" tabindex="0" aria-label="Cycle telescope spectral filter (Key V)"
-     data-primitive="pill" data-w="130" data-h="22" data-rx="6" data-fill="#0f172a" data-fill-opacity="0.9" data-stroke="#38bdf8" data-stroke-width="1"
+  <g id="btn-fx-cycle" transform="translate(346, 56)" style="cursor: pointer;" role="button" tabindex="0" aria-label="Cycle telescope spectral filter (Key V)"
+     data-primitive="pill" data-w="92" data-h="22" data-rx="6" data-fill="#0f172a" data-fill-opacity="0.9" data-stroke="#38bdf8" data-stroke-width="1"
      data-pedagogical="spectral-optics" data-pedagogical-title="Multi-Wavelength Space Telescope" data-pedagogical-eq="Optical • Infrared • Ultraviolet • High Contrast" data-pedagogical-desc="Switches the pure-SVG telescope filter between visible light, thermal infrared, ultraviolet corona, and high-contrast viewing.">
-    <text id="fx-mode-label" x="65" y="14.5" fill="#e0f2fe" font-size="9.2" font-weight="800" text-anchor="middle">🔭 Optical</text>
+    <text id="fx-mode-label" x="46" y="14.5" fill="#e0f2fe" font-size="8.9" font-weight="800" text-anchor="middle">🔭 Optical</text>
+  </g>
+
+  <!-- Opt-in Ambient Space Synth Toggle Chip (:tracker, Key M) -->
+  <g id="btn-cosmic-synth" transform="translate(444, 56)" style="cursor: pointer;" role="button" tabindex="0" aria-label="Toggle ambient cosmic synth soundtrack (Key M)"
+     data-primitive="pill" data-w="54" data-h="22" data-rx="6" data-fill="#0f172a" data-fill-opacity="0.9" data-stroke="#475569" data-stroke-width="1">
+    <text id="cosmic-synth-label" x="27" y="14.5" fill="#cbd5e1" font-size="8.8" font-weight="800" text-anchor="middle">🎵 OFF</text>
   </g>
 
   <!-- Live Probe Telemetry Pill (Guarded by :when, Shared Primitive Pill) -->
