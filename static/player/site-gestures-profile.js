@@ -1191,7 +1191,8 @@
     }
     const rawAst = (scene && (scene.rawAst || scene.astSource || scene.source)) || this._getRawCartridgeAst();
     if (!rawAst) return [];
-    const blocks = this._extractAllSexpBlocks(rawAst, '(:use-skill');
+    const cleanAst = typeof this._stripSexpComments === 'function' ? this._stripSexpComments(rawAst) : rawAst;
+    const blocks = this._extractAllSexpBlocks(cleanAst, '(:use-skill');
     const usages = [];
     for (const b of blocks) {
       const idMatch = b.match(/^\(\s*:use-skill\s+"([^"]+)"/i) || b.match(/:id\s+"([^"]+)"/i);

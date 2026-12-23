@@ -254,6 +254,45 @@
       astContent = stripped;
     }
 
+    // Strip S-expression `;` line comments outside double-quoted strings so commented examples
+    // (e.g. `;; ... (:use-skill "ai-difficulty")`) are never parsed as live AST declarations.
+    if (astContent.indexOf(';') !== -1) {
+      let parts = null;
+      let segStart = 0;
+      let inQuote = false;
+      const len = astContent.length;
+      for (let i = 0; i < len; i++) {
+        const c = astContent.charCodeAt(i);
+        if (inQuote) {
+          if (c === 92) { // '\\'
+            i++;
+          } else if (c === 34) { // '"'
+            inQuote = false;
+          }
+          continue;
+        }
+        if (c === 34) { // '"'
+          inQuote = true;
+          continue;
+        }
+        if (c === 59) { // ';'
+          if (!parts) parts = [];
+          if (i > segStart) parts.push(astContent.slice(segStart, i));
+          const nl = astContent.indexOf('\n', i + 1);
+          if (nl === -1) {
+            segStart = len;
+            break;
+          }
+          segStart = nl; // keep '\n'
+          i = nl;
+        }
+      }
+      if (parts) {
+        if (segStart < len) parts.push(astContent.slice(segStart));
+        astContent = parts.join('');
+      }
+    }
+
     // Compile-time (:for <var> (<start> <end> [<step>]) body...) / (:for <var> ("a" "b") body...)
     // and (:repeat ...) macro expander — supports nested loops and {{i}} / {{i+N}} / {{i-N}} / {{i*N}} placeholders.
     const expandForMacros = (src, depth = 0) => {

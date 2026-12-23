@@ -1254,6 +1254,79 @@ function testScriptedBootAndLanguageSyncContract(ASTScriptVM: any, resetRng: (se
   callChecked('onChoiceClick', String(matchingSlot));
   const afterOpening = callChecked('getMatchState').value;
   assert.equal(afterOpening.attackStep, opening.attackStep + 1, 'Clicking the displayed opening answer must advance the opening attack step');
+
+  // 3. S-expression comment stripping & 4-mode ai-difficulty cycle across Backgammon, Chess, and Draughts (.ast & .astb)
+  const parseCtx: any = {
+    window: {},
+    console,
+    Math,
+    Object,
+    Array,
+    Set,
+    Map,
+    String,
+    Number,
+    Boolean,
+    RegExp,
+    Error,
+    JSON,
+    Date,
+    Float32Array,
+    Uint8Array,
+    Int32Array,
+    DataView,
+    TextDecoder,
+    performance: { now: () => 0 },
+  };
+  parseCtx.globalThis = parseCtx;
+  parseCtx.self = parseCtx;
+  vm.createContext(parseCtx);
+  for (const f of ['ast-expr.js', 'ast-bytecode-decoder.js', 'ast-parser.js', 'site-gestures-profile.js']) {
+    vm.runInContext(fs.readFileSync(path.join(ROOT, 'static/player', f), 'utf8'), parseCtx, { filename: f });
+  }
+  const parseAstFn = parseCtx.parseAst || parseCtx.window.parseAst;
+  const decompileFn = parseCtx.decompileBytecode || parseCtx.window.decompileBytecode;
+  const compileAstFn = parseCtx.compileAstFn || parseCtx.window.compileAstFn;
+  const Profile = parseCtx.ASTGesturesProfile || parseCtx.window.ASTGesturesProfile;
+  const prof = Profile.createDefaultProfile();
+
+  for (const slug of ['backgammon', 'chess', 'draughts']) {
+    const astText = fs.readFileSync(path.join(ROOT, 'static/cartridges', `${slug}.ast`), 'utf8');
+    const astbBuf = fs.readFileSync(path.join(ROOT, 'static/bytecode', `${slug}.astb`));
+    const astbAb = astbBuf.buffer.slice(astbBuf.byteOffset, astbBuf.byteOffset + astbBuf.byteLength);
+
+    for (const [kind, scene] of [['ast', parseAstFn(astText)], ['astb', decompileFn(astbAb)]] as const) {
+      const diffSkills = (scene.skills || []).filter((s: any) => s && s.id === 'ai-difficulty');
+      assert.equal(
+        diffSkills.length,
+        1,
+        `${slug}.${kind} must have exactly 1 ai-difficulty skill (found ${diffSkills.length}; comments must not leak :use-skill)`
+      );
+      const gHost: any = { playerProfile: prof, ...Profile, engine: { scene, vars: {}, compileAstFn } };
+      const cache = Profile._getSceneGestureCache.call(gHost, scene);
+      const clickHandlers = cache.all.filter((g: any) => g.type === 'clickable' && g.target === '#btn-difficulty');
+      const keyHandlers = cache.all.filter((g: any) => g.type === 'key' && g.code === 'KeyD');
+      assert.equal(clickHandlers.length, 1, `${slug}.${kind} must have exactly 1 #btn-difficulty click handler (found ${clickHandlers.length})`);
+      assert.equal(keyHandlers.length, 1, `${slug}.${kind} must have exactly 1 KeyD handler (found ${keyHandlers.length})`);
+
+      // Simulate 4 clicks starting at ai_level=2 (MED): must cycle 2 -> 3 (HARD) -> 0 (2P) -> 1 (EASY) -> 2 (MED)
+      const valFn = compileAstFn(clickHandlers[0].valExpr);
+      let lvl = 2;
+      const visited: number[] = [];
+      for (let click = 0; click < 4; click++) {
+        for (const h of clickHandlers) {
+          lvl = compileAstFn(h.valExpr)(0, { ai_level: lvl });
+        }
+        visited.push(lvl);
+      }
+      assert.deepEqual(
+        visited,
+        [3, 0, 1, 2],
+        `${slug}.${kind} #btn-difficulty must cycle MED(2)->HARD(3)->2P(0)->EASY(1)->MED(2), got [${visited.join(',')}]`
+      );
+      assert.equal(typeof valFn, 'function');
+    }
+  }
 }
 
 function main() {
