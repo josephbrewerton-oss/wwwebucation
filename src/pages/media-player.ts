@@ -18,7 +18,6 @@ import {
   toggleVoice,
 } from '../services/bslGlobalStore';
 import { isSoundEnabled, setSoundEnabled } from '../services/soundHaptics';
-import { exportAirgapHtmlBundle } from '../utils/exportAirgapHtmlBundle';
 import {
   getRegisteredRecord,
   formatShortHash,
@@ -240,11 +239,7 @@ export function renderPlayerPage(): HTMLElement {
     state,
     onLoadPreset: (presetId, skipPostMessage) => updatePreset(presetId, skipPostMessage),
     onOpenTutorDrawer: (prompt) => {
-      state.activeDrawer = 'ai-tutor';
-      drawers.renderActiveDrawer(true);
-      if (prompt && state.mountedAiTutorHandle) {
-        state.mountedAiTutorHandle.askQuestion(prompt, false);
-      }
+      drawers.openAiTutor(prompt);
     },
   });
 
@@ -1019,7 +1014,14 @@ export function renderPlayerPage(): HTMLElement {
 
   dom.exportAirgapBtn?.addEventListener('click', () => {
     const activeMeta = getPresetMeta(state.activePreset);
-    exportAirgapHtmlBundle(state.activePreset, activeMeta.label);
+    void import('../utils/exportAirgapHtmlBundle')
+      .then(({ exportAirgapHtmlBundle }) => {
+        exportAirgapHtmlBundle(state.activePreset, activeMeta.label);
+      })
+      .catch((err) => {
+        console.error('[media-player] Failed to load air-gap exporter:', err);
+        drawers.showImportStatus('Could not load air-gap HTML exporter while offline.', 'error');
+      });
   });
 
   dom.fullscreenBtn?.addEventListener('click', () => {

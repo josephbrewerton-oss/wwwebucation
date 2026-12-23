@@ -68,6 +68,8 @@ const PRECACHE_ASSETS = [
   './player/ast-arcade-runtime.js',
   './player/ast-arcade-crossword.js',
   './player/ast-arcade-match.js',
+  './player/ast-arcade-circuit-topology.js',
+  './player/ast-arcade-circuit-solver.js',
   './player/ast-arcade-circuit.js',
   './player/ast-arcade-brick.js',
   './player/ast-audio-synth.js',

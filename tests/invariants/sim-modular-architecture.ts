@@ -38,6 +38,8 @@ export async function runModularArchitectureInvariants(): Promise<number> {
       'ast-arcade-runtime.js',
       'ast-arcade-crossword.js',
       'ast-arcade-match.js',
+      'ast-arcade-circuit-topology.js',
+      'ast-arcade-circuit-solver.js',
       'ast-arcade-circuit.js',
       'ast-arcade-brick.js',
       'ast-script-vm.js',
@@ -191,8 +193,8 @@ export async function runModularArchitectureInvariants(): Promise<number> {
     );
     assert.deepStrictEqual(
       Array.from(ll.getArcadeKeysForScene({ circuitLabs: [{ id: 'cl1' }] })),
-      ['chips', 'arcade', 'arcadeCircuit'],
-      'Circuit-lab scene must load ONLY chips + core + circuit peer'
+      ['chips', 'arcade', 'arcadeCircuitTopology', 'arcadeCircuitSolver', 'arcadeCircuit'],
+      'Circuit-lab scene must load ONLY chips + core + circuit peers'
     );
     assert.deepStrictEqual(
       Array.from(ll.getArcadeKeysForScene({ brickBuilders: [{ id: 'bb1' }] })),

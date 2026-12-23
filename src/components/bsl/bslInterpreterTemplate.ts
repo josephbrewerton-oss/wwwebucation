@@ -6,51 +6,31 @@
  */
 
 import type { BslGrammarMode } from '../../utils/bslSpatialMaps';
-
-export { getMakatonSymbolPictogram } from './bslMakatonSymbols';
+import { getBslModePresentation } from './bslModePresentation';
 
 export function buildBslQuickPillsMarkup(grammarMode: BslGrammarMode): string {
-  const isMakaton = grammarMode === 'makaton';
-  const isAsl = grammarMode === 'asl-natural' || grammarMode === 'asl-fingerspell';
+  const { isMakaton, isAnyAsl, accentColor } = getBslModePresentation(grammarMode);
   const words = isMakaton
     ? ['EAT', 'DRINK', 'HELP', 'PLEASE', 'THANK YOU', 'MORE']
-    : isAsl
+    : isAnyAsl
     ? ['HELLO', 'THANK YOU', 'PLEASE', 'SCIENCE', 'FRIEND', 'LOVE']
     : ['PRAY', 'CHURCH', 'SCIENCE', 'WHAT', 'EQUAL'];
-  const pillColor = isMakaton ? '#34d399' : isAsl ? '#818cf8' : '#38bdf8';
   return words
     .map(
       (w) =>
-        `<button type="button" class="bsl-pill-btn" data-word="${w}" style="background:#1e293b; border:1px solid #334155; color:${pillColor}; font-size:0.6rem; min-height:24px; padding:2px 7px; border-radius:4px; cursor:pointer; white-space:nowrap; touch-action:manipulation;">${w}</button>`
+        `<button type="button" class="bsl-pill-btn" data-word="${w}" style="background:#1e293b; border:1px solid #334155; color:${accentColor}; font-size:0.6rem; min-height:24px; padding:2px 7px; border-radius:4px; cursor:pointer; white-space:nowrap; touch-action:manipulation;">${w}</button>`
     )
     .join('');
 }
 
 export function buildBslInterpreterShellHtml(voiceEnabled: boolean, grammarMode: BslGrammarMode): string {
-  const isMakaton = grammarMode === 'makaton';
-  const isAsl = grammarMode === 'asl-natural' || grammarMode === 'asl-fingerspell';
-  const accentColor = isMakaton ? '#34d399' : isAsl ? '#818cf8' : '#38bdf8';
-  const accentBorder = isMakaton
-    ? 'rgba(52,211,153,0.45)'
-    : isAsl
-    ? 'rgba(129,140,248,0.5)'
-    : 'rgba(56,189,248,0.45)';
-  const glossBg = isMakaton
-    ? 'rgba(5,150,105,0.9)'
-    : isAsl
-    ? 'rgba(79,70,229,0.9)'
-    : 'rgba(2,132,199,0.85)';
-  const headerBadge = isMakaton ? '🤝 MAKATON' : isAsl ? '🇺🇸 ASL' : '🇬🇧 BSL L6';
-  const modeBadge = isMakaton
-    ? 'MAKATON'
-    : grammarMode === 'asl-natural'
-    ? 'ASL'
-    : grammarMode === 'asl-fingerspell'
-    ? 'ASL A–Z'
-    : grammarMode === 'fingerspell'
-    ? 'SPELLING'
-    : 'BSL L6';
-  const clBadge = isMakaton ? 'SEN SVO' : isAsl ? 'ASL OSV' : 'CL: NONE';
+  const pres = getBslModePresentation(grammarMode);
+  const accentColor = pres.accentColor;
+  const accentBorder = pres.accentBorder;
+  const glossBg = pres.glossBg;
+  const headerBadge = pres.headerBadgeCompact;
+  const modeBadge = pres.modeBadge;
+  const clBadge = pres.standbyClassifier;
   return `
       <div id="bsl-floating-card" class="bsl-interpreter-dock" data-dock-corner="bottom-right" style="position:fixed; bottom:12px; right:12px; width:248px; background:#020617; border:1.5px solid #1e293b; border-radius:12px; box-shadow:0 20px 40px -8px rgba(0,0,0,0.7); z-index:9995; overflow:hidden; font-family:system-ui, -apple-system, sans-serif; display:flex; flex-direction:column; user-select:none; pointer-events:auto;">
         
@@ -210,18 +190,18 @@ export function buildBslInterpreterShellHtml(voiceEnabled: boolean, grammarMode:
             <div id="bsl-telemetry-strip" style="flex-shrink:0; background:#090d16; border-top:1px solid #1e293b; padding:4px 7px; display:flex; flex-direction:column; gap:2px;">
               <div style="display:flex; align-items:center; justify-content:space-between; gap:4px; min-width:0;">
                 <span id="bsl-hud-gloss" style="flex:1; min-width:0; background:${glossBg}; color:#ffffff; font-size:0.61rem; font-weight:800; padding:1px 5px; border-radius:3px; letter-spacing:0.35px; text-transform:uppercase; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">
-                  ${isMakaton ? 'KEY WORD: READY' : isAsl ? 'ASL GLOSS: READY' : 'GLOSS: READY'}
+                  ${pres.standbyGloss}
                 </span>
                 <span id="bsl-hud-mode" style="flex-shrink:0; background:rgba(15,23,42,0.9); border:1px solid #1e293b; color:${accentColor}; font-size:0.55rem; font-weight:800; padding:1px 4px; border-radius:3px;">
                   ${modeBadge}
                 </span>
-                <span id="bsl-hud-cl" style="flex-shrink:0; background:rgba(15,23,42,0.9); border:1px solid #334155; color:${isMakaton ? '#34d399' : isAsl ? '#818cf8' : '#a855f7'}; font-size:0.54rem; font-weight:700; padding:1px 4px; border-radius:3px;">
+                <span id="bsl-hud-cl" style="flex-shrink:0; background:rgba(15,23,42,0.9); border:1px solid #334155; color:${pres.classifierColor}; font-size:0.54rem; font-weight:700; padding:1px 4px; border-radius:3px;">
                   ${clBadge}
                 </span>
               </div>
               <div style="display:flex; align-items:center; justify-content:space-between; gap:4px; min-width:0;">
                 <span id="bsl-hud-nmf" style="flex:1; min-width:0; color:#94a3b8; font-size:0.55rem; line-height:1.25; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">
-                  ${isMakaton ? 'Speech + Sign + Symbol (SVO)' : isAsl ? 'ASL Topic-Comment • 1-Hand A–Z' : 'NMF: Neutral'}
+                  ${pres.standbyNmf}
                 </span>
                 <span id="bsl-hud-regional" style="display:none; flex-shrink:0; background:rgba(180,83,9,0.28); border:1px solid rgba(251,191,36,0.55); color:#fde68a; font-size:0.52rem; font-weight:800; padding:0px 4px; border-radius:3px; white-space:nowrap;" title="UK BSL varies across regions (e.g. London, Scotland, Manchester, Northern England). Check local sign preference with your Deaf tutor.">
                   UK Regional Variant

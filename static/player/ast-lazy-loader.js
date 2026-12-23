@@ -23,6 +23,8 @@
     arcade: { file: 'ast-arcade-runtime.js', check: () => Boolean(global.ASTArcadeRuntime) },
     arcadeCrossword: { file: 'ast-arcade-crossword.js', check: () => Boolean(global.ASTCrosswordGrid) },
     arcadeMatch: { file: 'ast-arcade-match.js', check: () => Boolean(global.ASTMatchBoard) },
+    arcadeCircuitTopology: { file: 'ast-arcade-circuit-topology.js', check: () => Boolean(global.ASTCircuitLabTopology) },
+    arcadeCircuitSolver: { file: 'ast-arcade-circuit-solver.js', check: () => Boolean(global.ASTCircuitLabSolver) },
     arcadeCircuit: { file: 'ast-arcade-circuit.js', check: () => Boolean(global.ASTCircuitLab) },
     arcadeBrick: { file: 'ast-arcade-brick.js', check: () => Boolean(global.ASTBrickBuilder) },
     audioSynth: { file: 'ast-audio-synth.js', check: () => Boolean(global.ASTAudioSynth) },
@@ -199,7 +201,7 @@
         keys.push('arcadeMatch');
       }
       if ((Array.isArray(scene.circuitLabs) && scene.circuitLabs.length > 0) || _sceneUsesSkill(scene, 'electronic-lab')) {
-        keys.push('arcadeCircuit');
+        keys.push('arcadeCircuitTopology', 'arcadeCircuitSolver', 'arcadeCircuit');
       }
       if ((Array.isArray(scene.brickBuilders) && scene.brickBuilders.length > 0) || _sceneUsesSkill(scene, 'brick-builder')) {
         keys.push('arcadeBrick');
@@ -250,7 +252,7 @@
   }
 
   async function ensureArcadeCircuit(engine) {
-    await loadKeys(['chips', 'arcade', 'arcadeCircuit']);
+    await loadKeys(['chips', 'arcade', 'arcadeCircuitTopology', 'arcadeCircuitSolver', 'arcadeCircuit']);
     const _Arcade = global.ASTArcadeRuntime || (typeof window !== 'undefined' ? window.ASTArcadeRuntime : null);
     if (_Arcade && typeof _Arcade.registerWithGestures === 'function') _Arcade.registerWithGestures();
     if (engine && _Arcade && !engine.arcade) engine.arcade = new _Arcade(engine);

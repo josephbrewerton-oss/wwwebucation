@@ -335,6 +335,8 @@ function createHeadlessPlayer(
     loadScript('ast-arcade-runtime.js');
     loadScript('ast-arcade-crossword.js');
     loadScript('ast-arcade-match.js');
+    loadScript('ast-arcade-circuit-topology.js');
+    loadScript('ast-arcade-circuit-solver.js');
     loadScript('ast-arcade-circuit.js');
     loadScript('ast-arcade-brick.js');
   }
@@ -2427,6 +2429,8 @@ console.log('\n28. Pure Declarative Gesture VM (Custom Map Viewport, TileGrid & 
     'ast-arcade-runtime.js',
     'ast-arcade-crossword.js',
     'ast-arcade-match.js',
+    'ast-arcade-circuit-topology.js',
+    'ast-arcade-circuit-solver.js',
     'ast-arcade-circuit.js',
     'ast-arcade-brick.js',
   ]) {

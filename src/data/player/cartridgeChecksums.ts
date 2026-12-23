@@ -30,7 +30,7 @@ export interface CartridgeRegistryManifest {
 export const CARTRIDGE_CHECKSUMS: CartridgeRegistryManifest = {
   "version": "1.0.0",
   "issuer": "St Joseph's Catholic Primary School Curriculum Authority",
-  "generatedAt": "2026-12-22T11:00:51.008Z",
+  "generatedAt": "2026-12-23T08:22:31.034Z",
   "totalCartridges": 95,
   "masterChecksum": "9240299bb8b17e495fe7c8f19bb82a56c626f74c9fe779dbedc4702fae21dd77",
   "cartridges": {

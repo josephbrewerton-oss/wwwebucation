@@ -1,13 +1,12 @@
 // src/pages/player/playerDrawerOrchestrator.ts
+// Lightweight drawer coordinator: every heavy stage/launcher drawer is lazy-loaded on click
+// so the /media-player route stays ultra-lean on low-connectivity and mobile devices.
 import {
   getCustomCartridges,
   saveCustomCartridge,
   type CartridgeDefinition,
 } from '../../services/cartridgeStore';
-import { renderPlayerEmbedModal } from '../../components/player/PlayerEmbedModal';
-import { renderNanoAiTutorDrawer, type NanoCartridgeMeta } from '../../components/player/NanoAiTutorDrawer';
-import { renderAstInteractiveLabDrawer } from '../../components/player/AstInteractiveLabDrawer';
-import { renderEppDiagnosticsDrawer } from '../../components/player/EppDiagnosticsDrawer';
+import type { NanoCartridgeMeta } from '../../components/player/NanoAiTutorDrawer';
 import type { PlayerDisplayMode } from '../../types/playerConfig';
 import { getPresetMeta, VALID_PRESET_IDS } from './playerCatalog';
 import type { PlayerTransport } from './playerTransport';
@@ -16,9 +15,11 @@ import { isDynamicImportError, recoverFromStaleChunk } from '../../registerServi
 import { scanExternalCartridgeSafety } from '../../services/cartridgeSafeguard';
 import type { CompiledSkillCartridge } from '../../services/skillCartridgeCompilers';
 import type { UnifiedImportTab } from '../../components/player/UnifiedImportDrawer';
+import { createSwfDistillerController } from './playerSwfDistiller';
 
 export interface PlayerDrawerController {
   renderActiveDrawer(forceRebuild?: boolean): void;
+  openAiTutor(prompt?: string): void;
   renderLauncherImportPanel(): void;
   renderSwfDistillerStripPanel(): void;
   showImportStatus(message: string, kind?: 'success' | 'error'): void;
@@ -41,6 +42,26 @@ export interface CreatePlayerDrawerControllerDeps {
   renderGrid: () => void;
 }
 
+function createLazyModuleLoader<T>(importer: () => Promise<T>): () => Promise<T> {
+  let cached: Promise<T> | null = null;
+  return () => {
+    if (!cached) {
+      cached = importer().catch((err) => {
+        cached = null;
+        throw err;
+      });
+    }
+    return cached;
+  };
+}
+
+function renderLoadingPlaceholder(targetEl: HTMLElement, text: string) {
+  const loadingDiv = document.createElement('div');
+  loadingDiv.style.cssText = 'padding:12px 18px; font-size:0.8rem; color:#94a3b8;';
+  loadingDiv.textContent = text;
+  targetEl.replaceChildren(loadingDiv);
+}
+
 export function createPlayerDrawerController(
   deps: CreatePlayerDrawerControllerDeps
 ): PlayerDrawerController {
@@ -56,31 +77,39 @@ export function createPlayerDrawerController(
     renderGrid,
   } = deps;
 
-  let swfResult: any = null;
-  let swfRawBuffer: ArrayBuffer | null = null;
-  let swfSelectedMode: 'run' | 'run-to-convert' | 'quick-transform' = 'run-to-convert';
-  let isParsingSwf = false;
-  let swfError: string | null = null;
-  let swfDragActive = false;
-
-  // Preserve direct dynamic imports so Vite keeps heavy transpiler/distiller drawers in lazy chunks
-  let unifiedImportDrawerModulePromise: Promise<typeof import('../../components/player/UnifiedImportDrawer')> | null = null;
-  let quickBuilderDrawerModulePromise: Promise<typeof import('../../components/player/QuickBuilderDrawer')> | null = null;
-  let swfDrawerModulePromise: Promise<typeof import('../../components/player/SwfTranspilerDrawer')> | null = null;
-  let swfDistillerStripModulePromise: Promise<typeof import('../../components/player/SwfDistillerStrip')> | null = null;
-  let shareStateModalModulePromise: Promise<typeof import('../../components/player/ShareStateQrModal')> | null = null;
-  const loadShareStateModalModule = () => {
-    if (!shareStateModalModulePromise) {
-      shareStateModalModulePromise = import('../../components/player/ShareStateQrModal');
-    }
-    return shareStateModalModulePromise;
-  };
-  let swfNativeDistillerModulePromise: Promise<typeof import('../../utils/swfNativeDistiller')> | null = null;
-  let filmStudioDrawerModulePromise: Promise<typeof import('../../components/player/FilmOverlayStudioDrawer')> | null = null;
-  let labSheetDrawerModulePromise: Promise<typeof import('../../components/player/LabSheetDrawer')> | null = null;
+  // Literal dynamic imports preserve clean per-drawer lazy Vite chunks (0 KB loaded until opened)
+  const loadUnifiedImportDrawerModule = createLazyModuleLoader(
+    () => import('../../components/player/UnifiedImportDrawer')
+  );
+  const loadQuickBuilderDrawerModule = createLazyModuleLoader(
+    () => import('../../components/player/QuickBuilderDrawer')
+  );
+  const loadShareStateModalModule = createLazyModuleLoader(
+    () => import('../../components/player/ShareStateQrModal')
+  );
+  const loadFilmStudioDrawerModule = createLazyModuleLoader(
+    () => import('../../components/player/FilmOverlayStudioDrawer')
+  );
+  const loadLabSheetDrawerModule = createLazyModuleLoader(
+    () => import('../../components/player/LabSheetDrawer')
+  );
+  const loadNanoAiTutorDrawerModule = createLazyModuleLoader(
+    () => import('../../components/player/NanoAiTutorDrawer')
+  );
+  const loadAstInteractiveLabDrawerModule = createLazyModuleLoader(
+    () => import('../../components/player/AstInteractiveLabDrawer')
+  );
+  const loadEppDiagnosticsDrawerModule = createLazyModuleLoader(
+    () => import('../../components/player/EppDiagnosticsDrawer')
+  );
+  const loadPlayerEmbedModalModule = createLazyModuleLoader(
+    () => import('../../components/player/PlayerEmbedModal')
+  );
 
   let embedTargetMode: PlayerDisplayMode = 'classroom';
   let copiedEmbed = false;
+  let drawerRenderEpoch = 0;
+  let pendingTutorPrompt: string | null = null;
   let mountedDiagnosticsEl: HTMLElement | null = null;
   let mountedDiagnosticsPreset = '';
   let mountedAiTutorEl: HTMLElement | null = null;
@@ -107,66 +136,6 @@ export function createPlayerDrawerController(
   }
 
   dom.importStatusCloseBtn?.addEventListener('click', clearImportStatus);
-
-  function loadUnifiedImportDrawerModule() {
-    if (!unifiedImportDrawerModulePromise) {
-      unifiedImportDrawerModulePromise = import('../../components/player/UnifiedImportDrawer').catch((err) => {
-        unifiedImportDrawerModulePromise = null;
-        throw err;
-      });
-    }
-    return unifiedImportDrawerModulePromise;
-  }
-
-  function loadQuickBuilderDrawerModule() {
-    if (!quickBuilderDrawerModulePromise) {
-      quickBuilderDrawerModulePromise = import('../../components/player/QuickBuilderDrawer').catch((err) => {
-        quickBuilderDrawerModulePromise = null;
-        throw err;
-      });
-    }
-    return quickBuilderDrawerModulePromise;
-  }
-
-  function loadSwfDrawerModule() {
-    if (!swfDrawerModulePromise) {
-      swfDrawerModulePromise = import('../../components/player/SwfTranspilerDrawer').catch((err) => {
-        swfDrawerModulePromise = null;
-        throw err;
-      });
-    }
-    return swfDrawerModulePromise;
-  }
-
-  function loadSwfDistillerStripModule() {
-    if (!swfDistillerStripModulePromise) {
-      swfDistillerStripModulePromise = import('../../components/player/SwfDistillerStrip').catch((err) => {
-        swfDistillerStripModulePromise = null;
-        throw err;
-      });
-    }
-    return swfDistillerStripModulePromise;
-  }
-
-  function loadSwfNativeDistillerModule() {
-    if (!swfNativeDistillerModulePromise) {
-      swfNativeDistillerModulePromise = import('../../utils/swfNativeDistiller').catch((err) => {
-        swfNativeDistillerModulePromise = null;
-        throw err;
-      });
-    }
-    return swfNativeDistillerModulePromise;
-  }
-
-  function loadFilmStudioDrawerModule() {
-    if (!filmStudioDrawerModulePromise) {
-      filmStudioDrawerModulePromise = import('../../components/player/FilmOverlayStudioDrawer').catch((err) => {
-        filmStudioDrawerModulePromise = null;
-        throw err;
-      });
-    }
-    return filmStudioDrawerModulePromise;
-  }
 
   function renderDrawerLoadError(targetEl: HTMLElement, label: string, err: unknown) {
     if (recoverFromStaleChunk(err)) {
@@ -196,407 +165,20 @@ export function createPlayerDrawerController(
     targetEl.replaceChildren(wrap);
   }
 
-  function resetSwfDistillSession() {
-    state.swfDistillSession.active = false;
-    state.swfDistillSession.reviewOpen = false;
-    state.swfDistillSession.states = [];
-    state.swfDistillSession.checkpoints = [];
-    state.swfDistillSession.availableTakeoverSkills = [];
-    state.swfDistillSession.selectedTakeoverSkills = [];
-    state.swfDistillSession.isCapturing = false;
-    state.swfDistillSession.isSweeping = false;
-    state.swfDistillSession.isPolishing = false;
-    state.swfDistillSession.statusNote = null;
-    state.swfDistillSession.polishNote = null;
-    state.swfDistillSession.pendingAutoAction = null;
-    renderSwfDistillerStripPanel();
-  }
-
-  function renderSwfDistillerStripPanel() {
-    const mount = dom.swfDistillerStripMount;
-    if (!mount) return;
-    if (!state.swfDistillSession.active || !state.isStageOpen) {
-      mount.style.display = 'none';
-      mount.replaceChildren();
-      return;
-    }
-    mount.style.display = 'block';
-    loadSwfDistillerStripModule()
-      .then(({ renderSwfDistillerStrip }) => {
-        if (state.pageDisposed || !mount.isConnected || !state.swfDistillSession.active) return;
-        const stripEl = renderSwfDistillerStrip({
-          lessonTitle: state.swfDistillSession.lessonTitle,
-          originalSwfBytes: state.swfDistillSession.originalSwfBytes,
-          capturedStates: state.swfDistillSession.states,
-          isCapturing: state.swfDistillSession.isCapturing,
-          isSweeping: state.swfDistillSession.isSweeping,
-          statusNote: state.swfDistillSession.statusNote,
-          onCaptureState: () => {
-            void captureCurrentSwfState(false);
-          },
-          onAutoSweep: () => {
-            void sweepSwfStates(false);
-          },
-          onMoveState: (idx, delta) => {
-            const target = idx + delta;
-            if (target < 0 || target >= state.swfDistillSession.states.length) return;
-            const next = state.swfDistillSession.states.slice();
-            const [item] = next.splice(idx, 1);
-            next.splice(target, 0, item);
-            state.swfDistillSession.states = next;
-            renderSwfDistillerStripPanel();
-          },
-          onRemoveState: (idx) => {
-            state.swfDistillSession.states = state.swfDistillSession.states.filter((_, i) => i !== idx);
-            state.swfDistillSession.statusNote = `Removed View ${idx + 1}.`;
-            renderSwfDistillerStripPanel();
-          },
-          onOpenPromoteReview: () => {
-            if (state.swfDistillSession.states.length === 0) return;
-            state.swfDistillSession.reviewOpen = true;
-            state.activeDrawer = 'swf';
-            renderActiveDrawer(true);
-          },
-          onExitConvertMode: () => {
-            resetSwfDistillSession();
-            if (state.activeDrawer === 'swf') {
-              state.activeDrawer = null;
-              renderActiveDrawer();
-            }
-          },
-        });
-        mount.replaceChildren(stripEl);
-      })
-      .catch(() => {});
-  }
-
-  async function captureCurrentSwfState(silentIfDuplicate = false) {
-    if (state.swfDistillSession.isCapturing || !state.isStageOpen) return;
-    state.swfDistillSession.isCapturing = true;
-    state.swfDistillSession.statusNote = null;
-    renderSwfDistillerStripPanel();
-    try {
-      const [res, distiller] = await Promise.all([
-        transport.postToPlayerWithAck<any>({ type: 'CAPTURE_SWF_STATE' }, 'SWF_STATE_CAPTURED', 6000),
-        loadSwfNativeDistillerModule(),
-      ]);
-      if (!res?.ok || !res.snapshot) {
-        state.swfDistillSession.statusNote = res?.error || 'No visible vector shapes detected on the current frame.';
-      } else {
-        const snap = distiller.normalizeCapturedSnapshot(
-          res.snapshot,
-          state.swfDistillSession.states.length,
-          state.swfDistillSession.lessonTitle
-        );
-        const isDup = state.swfDistillSession.states.some((s) => s.fingerprint === snap.fingerprint);
-        if (isDup) {
-          if (!silentIfDuplicate) {
-            state.swfDistillSession.statusNote = `View already captured (Frame ${snap.frameNumber}) — interact with the SWF to reach a new screen first.`;
-          }
-        } else if (state.swfDistillSession.states.length >= 24) {
-          state.swfDistillSession.statusNote = 'Reached the 24-view cap so your native cartridge stays ultra-light.';
-        } else {
-          state.swfDistillSession.states = [...state.swfDistillSession.states, snap];
-          if (state.swfDistillSession.states.length === 1) {
-            state.swfDistillSession.format = distiller.inferRecommendedFormat(state.swfDistillSession.states);
-          }
-          state.swfDistillSession.checkpoints = distiller.generateEcoCheckpoints(
-            state.swfDistillSession.states,
-            state.swfDistillSession.lessonTitle
-          );
-          state.swfDistillSession.statusNote = `Captured View ${state.swfDistillSession.states.length} (Frame ${snap.frameNumber}, ${snap.nodeCount} vector nodes).`;
-        }
-      }
-    } catch (err: any) {
-      state.swfDistillSession.statusNote =
-        err?.message || 'Could not capture current stage state yet — try again once the Flash stage renders.';
-    } finally {
-      state.swfDistillSession.isCapturing = false;
-      renderSwfDistillerStripPanel();
-    }
-  }
-
-  async function sweepSwfStates(openReviewAfter = false) {
-    if (state.swfDistillSession.isSweeping || !state.isStageOpen) return;
-    state.swfDistillSession.isSweeping = true;
-    state.swfDistillSession.statusNote = 'Auto-sweeping labeled frames and keyframes within a safe time budget...';
-    renderSwfDistillerStripPanel();
-    try {
-      const [res, distiller] = await Promise.all([
-        transport.postToPlayerWithAck<any>(
-          { type: 'SWEEP_SWF_STATES', maxStates: 10, budgetMs: 900 },
-          'SWF_STATES_SWEPT',
-          8000
-        ),
-        loadSwfNativeDistillerModule(),
-      ]);
-      const rawList = Array.isArray(res?.snapshots) ? res.snapshots : [];
-      if (!res?.ok || rawList.length === 0) {
-        state.swfDistillSession.statusNote =
-          res?.error || 'Could not auto-detect additional frames; interact with the stage and click Capture State.';
-      } else {
-        const existingFps = new Set(state.swfDistillSession.states.map((s) => s.fingerprint));
-        const added: any[] = [];
-        for (const raw of rawList) {
-          if (state.swfDistillSession.states.length + added.length >= 24) break;
-          const norm = distiller.normalizeCapturedSnapshot(
-            raw,
-            state.swfDistillSession.states.length + added.length,
-            state.swfDistillSession.lessonTitle
-          );
-          if (!existingFps.has(norm.fingerprint)) {
-            existingFps.add(norm.fingerprint);
-            added.push(norm);
-          }
-        }
-        state.swfDistillSession.states = [...state.swfDistillSession.states, ...added];
-        state.swfDistillSession.format = distiller.inferRecommendedFormat(state.swfDistillSession.states);
-        state.swfDistillSession.checkpoints = distiller.generateEcoCheckpoints(
-          state.swfDistillSession.states,
-          state.swfDistillSession.lessonTitle
-        );
-        state.swfDistillSession.statusNote =
-          added.length > 0
-            ? `Auto-sweep captured ${added.length} distinct view${added.length === 1 ? '' : 's'} (${state.swfDistillSession.states.length} total).`
-            : 'All swept frames were already captured. Interact with buttons on stage to reach new screens.';
-
-        if (openReviewAfter && state.swfDistillSession.states.length > 0) {
-          state.swfDistillSession.reviewOpen = true;
-          state.activeDrawer = 'swf';
-          renderActiveDrawer(true);
-        }
-      }
-    } catch (err: any) {
-      state.swfDistillSession.statusNote =
-        err?.message || 'Auto-sweep timed out — use Capture State while interacting live.';
-    } finally {
-      state.swfDistillSession.isSweeping = false;
-      renderSwfDistillerStripPanel();
-    }
-  }
-
-  function saveAndLaunchPromotedNativeCartridge(distilled: any) {
-    const m = distilled?.metrics;
-    const kbText = m ? `${(m.nativeTotalBytes / 1024).toFixed(1)} KB` : 'compact';
-    const savedHint = m && m.savedPercent > 0 ? ` (${m.savedPercent}% smaller than source SWF)` : '';
-    const cart: CartridgeDefinition = {
-      id: distilled.id,
-      title: distilled.title,
-      stage: distilled.stage || 'NATIVE DISTILLED',
-      category: 'Distilled Native Lessons',
-      type: distilled.type === 'Sim' ? 'Sim' : 'Slide',
-      desc: `Promoted from legacy Flash into pure W3C SVG + bytecode-free AST (${kbText}, ${m?.stateCount || 1} views, 0 B Flash bytecode).`,
-      icon: distilled.type === 'Sim' ? '🎮' : '📑',
-      source: 'user',
-      svgMarkup: distilled.svgMarkup,
-      astSource: distilled.astSource,
-      author: 'Run-to-Convert Distiller',
-      version: 'Native AST 1.0',
-      invariants: ['Pure W3C SVG', 'Zero Flash Bytecode', 'BSL & Subtitles Ready'],
-      createdAt: Date.now(),
-      updatedAt: Date.now(),
-    };
-    const promoteSafety = scanExternalCartridgeSafety(cart);
-    if (!promoteSafety.allowed) {
-      showImportStatus(promoteSafety.reason || 'Cartridge blocked by safeguarding policy.', 'error');
-      return;
-    }
-    saveCustomCartridge(cart);
-    resetSwfDistillSession();
-    state.launcherImportPanel = null;
-    renderLauncherImportPanel();
-    if (state.activeDrawer === 'swf') {
-      state.activeDrawer = null;
-      renderActiveDrawer();
-    }
-    refreshDropdown();
-    renderGrid();
-    launchCustomCartridge(cart);
-    showImportStatus(
-      `✓ Promoted "${cart.title}" to Native AST (${kbText}${savedHint}, 0 B Flash bytecode) — saved to Local Vault with BSL, subtitles & checkpoints active.`,
-      'success'
-    );
-  }
-
-  function saveAndLaunchTranspiledSwf(
-    res: any,
-    rawName: string,
-    mode: 'run' | 'run-to-convert' | 'quick-transform' = 'run'
-  ) {
-    state.swfRuntimeHealth = null;
-    const cleanId = (rawName || 'imported-swf')
-      .replace(/\.swf$/i, '')
-      .toLowerCase()
-      .replace(/[^a-z0-9_-]/g, '-') || `flash-${Date.now().toString(36)}`;
-    const cleanTitle = cleanId.replace(/[-_]/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
-    const swfMeta = res?.metadata;
-    const originalBytes = (res?.svgMarkup?.length || 0) + (res?.astSource?.length || 0);
-    const cart: CartridgeDefinition = {
-      id: cleanId,
-      title: `Flash: ${cleanTitle}`,
-      stage: 'FLASH TRANSLATED',
-      category: 'Imported Flash',
-      type: 'Sim',
-      desc: swfMeta
-        ? `Transpiled from Flash SWF v${swfMeta.version} (${swfMeta.signature}, ${swfMeta.width}×${swfMeta.height}, ${swfMeta.shapeCount} vector shapes, ${swfMeta.frameCount} frames) into 60 FPS native SVG + AST.`
-        : 'Transpiled from legacy Adobe Flash SWF into 60 FPS deterministic vector SVG + AST.',
-      icon: '⚡',
-      source: 'imported',
-      svgMarkup: res.svgMarkup,
-      astSource: res.astSource,
-      author: 'Flash Archive',
-      version: `Flash v${swfMeta?.version || 9}`,
-      invariants: ['Legacy Vector Timeline', 'ActionScript Translation'],
-      createdAt: Date.now(),
-      updatedAt: Date.now(),
-    };
-    const swfSafety = scanExternalCartridgeSafety(cart);
-    if (!swfSafety.allowed) {
-      showImportStatus(swfSafety.reason || 'Cartridge blocked by safeguarding policy.', 'error');
-      return;
-    }
-    saveCustomCartridge(cart);
-    state.launcherImportPanel = null;
-    renderLauncherImportPanel();
-    if (state.activeDrawer === 'swf' || state.activeDrawer === 'import') {
-      state.activeDrawer = null;
-      renderActiveDrawer();
-    }
-    refreshDropdown();
-    launchCustomCartridge(cart);
-
-    if (mode === 'run-to-convert' || mode === 'quick-transform') {
-      const rawTakeoverSkills: string[] = Array.isArray(swfMeta?.intentLift?.takeoverSkillAst)
-        ? swfMeta.intentLift.takeoverSkillAst
-        : [];
-      const skillLabels: Record<string, string> = {
-        'morph-mask-reveal': 'Morph Mask Reveal',
-        'actor-phase-rig': 'Multi-Phase Actor Rig',
-        'mode-screens': 'Modal Screen States',
-        'arcade-wave-loop': 'Arcade Wave Loop',
-        'arrow-mover': 'Arrow-Key Actor Control',
-        'wasd-mover': 'WASD Actor Control',
-        'frame-timeline': 'Declarative Frame Timeline',
-        'state-button': 'Declarative State Button',
-      };
-      const seenSkillKeys = new Set<string>();
-      const availableTakeoverSkills = rawTakeoverSkills
-        .map((line) => String(line || '').trim())
-        .filter((line) => line.startsWith('(:use-skill ') && line.endsWith(')'))
-        .reduce<Array<{ id: string; label: string; astLine: string }>>((acc, astLine) => {
-          const m = astLine.match(/^\(:use-skill\s+"([^"]+)"/);
-          if (!m || !m[1]) return acc;
-          const id = m[1].trim();
-          const key = `${id}::${astLine}`;
-          if (seenSkillKeys.has(key)) return acc;
-          seenSkillKeys.add(key);
-          const fallbackLabel = id.replace(/[-_]+/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
-          acc.push({ id, label: skillLabels[id] || fallbackLabel, astLine });
-          return acc;
-        }, []);
-      state.swfDistillSession = {
-        active: true,
-        reviewOpen: false,
-        lessonTitle: cleanTitle,
-        stageTag: 'KS3 CURRICULUM',
-        format: swfMeta?.isActionScript3 ? 'Slide' : 'Sim',
-        originalSwfBytes: originalBytes,
-        states: [],
-        checkpoints: [],
-        availableTakeoverSkills,
-        selectedTakeoverSkills: availableTakeoverSkills.map((s) => s.astLine),
-        isCapturing: false,
-        isSweeping: false,
-        isPolishing: false,
-        statusNote:
-          mode === 'quick-transform'
-            ? 'Mounting SWF stage and running bounded Quick Transform frame sweep...'
-            : 'Live Flash stage mounted — capturing initial view. Interact with the SWF and capture each screen you want to promote.',
-        polishNote: null,
-        pendingAutoAction: mode === 'quick-transform' ? 'sweep' : 'capture',
-      };
-      renderSwfDistillerStripPanel();
-      if (state.isIframeReady) {
-        setTimeout(() => {
-          if (state.pageDisposed || !state.swfDistillSession.active || !state.isStageOpen) return;
-          const action = state.swfDistillSession.pendingAutoAction;
-          state.swfDistillSession.pendingAutoAction = null;
-          if (action === 'sweep') {
-            void sweepSwfStates(true);
-          } else if (action === 'capture') {
-            void captureCurrentSwfState(true);
-          }
-        }, 550);
-      }
-    } else {
-      resetSwfDistillSession();
-    }
-
-    if (swfMeta?.isActionScript3) {
-      showImportStatus(
-        `⚡ Imported "${cart.title}" (ActionScript 3.0 / AVM2) — running offline in pure SVG (Stage3D/WebGL, Pixel Bender shaders, streaming video, and external network APIs are not supported).`,
-        'success'
-      );
-    } else if (mode === 'run-to-convert') {
-      showImportStatus(
-        `Run-to-Convert active for "${cleanTitle}" — play the live stage below and click Capture State on each screen to promote to Native AST.`,
-        'success'
-      );
-    } else if (mode === 'quick-transform') {
-      showImportStatus(
-        `Quick Transform started for "${cleanTitle}" — sweeping visible vector frames into a Native AST draft.`,
-        'success'
-      );
-    } else {
-      const skipHint = swfMeta?.strippedPreloaderFrames
-        ? ` (skipped ${swfMeta.strippedPreloaderFrames} preloader frame(s) → Frame ${swfMeta.entryFrame || (swfMeta.strippedPreloaderFrames + 1)})`
-        : '';
-      showImportStatus(`⚡ Imported "${cart.title}" into Local Vault & launched on stage${skipHint}.`, 'success');
-    }
-  }
-
-  function saveAndLaunchRescuedFilmCartridge(film: {
-    id: string;
-    title: string;
-    stage: string;
-    videoUrl: string;
-    videoFit: 'contain' | 'cover' | 'fill';
-    durationSec: number;
-    svgMarkup: string;
-    astSource: string;
-  }) {
-    const now = Date.now();
-    const cart: CartridgeDefinition = {
-      id: film.id,
-      title: film.title,
-      stage: film.stage || 'INTERACTIVE FILM',
-      category: 'Interactive Films',
-      type: 'Film',
-      desc: `Rescued from legacy Flash video into a pure native :type "Film" cartridge (${Math.round(film.durationSec)}s, 0 B Flash bytecode) with transparent W3C SVG overlay.`,
-      icon: '🎬',
-      source: 'user',
-      svgMarkup: film.svgMarkup,
-      astSource: film.astSource,
-      author: 'SWF-to-Film Rescue',
-      version: 'Film AST 1.0',
-      invariants: ['Pure W3C SVG Overlay', 'Zero Flash Bytecode', 'Synchronized Video Timeline'],
-      createdAt: now,
-      updatedAt: now,
-    };
-    saveCustomCartridge(cart);
-    resetSwfDistillSession();
-    state.launcherImportPanel = null;
-    renderLauncherImportPanel();
-    refreshDropdown();
-    renderGrid();
-    launchCustomCartridge(cart);
-    state.activeDrawer = 'film-studio';
-    renderActiveDrawer(true);
-    showImportStatus(
-      `🎬 Rescued "${cart.title}" into a pure native :type "Film" cartridge (0 B Flash bytecode) — Film Studio is ready to stamp subtitles, SVG callouts & checkpoints.`,
-      'success'
-    );
-  }
+  const swfDistiller = createSwfDistillerController({
+    dom,
+    state,
+    transport,
+    launchCustomCartridge,
+    refreshDropdown,
+    renderGrid,
+    showImportStatus,
+    renderDrawerLoadError,
+    renderLoadingPlaceholder,
+    rerenderLauncherImportPanel: () => renderLauncherImportPanel(),
+    rerenderActiveDrawer: (forceRebuild) => renderActiveDrawer(forceRebuild),
+    createLazyLoader: createLazyModuleLoader,
+  });
 
   function saveAndLaunchQuickBuiltCartridge(compiled: CompiledSkillCartridge) {
     const icon =
@@ -605,6 +187,7 @@ export function createPlayerDrawerController(
         : compiled.kind === 'scenario-quiz'
           ? '🎯'
           : '🧲';
+    const now = Date.now();
     const cart: CartridgeDefinition = {
       id: compiled.id,
       title: compiled.title,
@@ -619,8 +202,8 @@ export function createPlayerDrawerController(
       author: 'Lumina Quick Builder',
       version: '1.0.0',
       invariants: ['Pure W3C SVG', 'Zero Inline JS', '100% Offline'],
-      createdAt: Date.now(),
-      updatedAt: Date.now(),
+      createdAt: now,
+      updatedAt: now,
     };
     const safety = scanExternalCartridgeSafety(cart);
     if (!safety.allowed) {
@@ -648,11 +231,7 @@ export function createPlayerDrawerController(
   }
 
   function renderQuickBuilderPanelInto(targetEl: HTMLElement, onClosePanel: () => void) {
-    targetEl.textContent = '';
-    const loading = document.createElement('div');
-    loading.style.cssText = 'padding:12px; font-size:0.8rem; color:#94a3b8;';
-    loading.textContent = '⏳ Loading Zero-Code Quick Builder...';
-    targetEl.appendChild(loading);
+    renderLoadingPlaceholder(targetEl, '⏳ Loading Zero-Code Quick Builder...');
     loadQuickBuilderDrawerModule()
       .then(({ renderQuickBuilderDrawer }) => {
         if (state.pageDisposed || !targetEl.isConnected) return;
@@ -667,101 +246,6 @@ export function createPlayerDrawerController(
       });
   }
 
-  function renderSwfPanelInto(targetEl: HTMLElement, mode: 'launcher' | 'stage', onClosePanel: () => void) {
-    targetEl.innerHTML =
-      '<div style="padding:12px; font-size:0.8rem; color:#94a3b8;">⏳ Loading Historic Flash (.swf) Transpiler...</div>';
-    loadSwfDrawerModule()
-      .then(({ renderSwfTranspilerDrawer }) => {
-        if (state.pageDisposed || !targetEl.isConnected) return;
-        const rerender = () => {
-          if (mode === 'launcher' && state.launcherImportPanel === 'swf') {
-            renderLauncherImportPanel();
-          } else if (mode === 'stage' && state.activeDrawer === 'swf') {
-            renderActiveDrawer(true);
-          }
-        };
-        const drawerEl = renderSwfTranspilerDrawer({
-          swfResult,
-          swfRawBuffer,
-          setSwfRawBuffer: (buf) => {
-            swfRawBuffer = buf;
-          },
-          swfRuntimeHealth: state.swfRuntimeHealth,
-          setSwfResult: (val) => {
-            swfResult = val;
-            state.swfRuntimeHealth = null;
-            rerender();
-          },
-          isParsingSwf,
-          setIsParsingSwf: (val) => {
-            isParsingSwf = val;
-            rerender();
-          },
-          swfError,
-          setSwfError: (err) => {
-            swfError = err;
-            rerender();
-          },
-          swfDragActive,
-          setSwfDragActive: (val) => {
-            if (swfDragActive !== val) {
-              swfDragActive = val;
-              rerender();
-            }
-          },
-          swfFileName: state.swfFileName,
-          setSwfFileName: (name) => {
-            state.swfFileName = name;
-          },
-          selectedMode: swfSelectedMode,
-          setSelectedMode: (m) => {
-            swfSelectedMode = m;
-          },
-          setCustomSvgCode: () => {},
-          setCustomAstCode: () => {},
-          postToPlayer: (payload) => transport.postToPlayer(payload),
-          setHotReloadFlash: () => {},
-          onLaunchCartridge: (res, name, launchMode) =>
-            saveAndLaunchTranspiledSwf(res, name, launchMode || swfSelectedMode),
-          onLaunchFilmCartridge: (film) => saveAndLaunchRescuedFilmCartridge(film),
-          distillReview: state.swfDistillSession.reviewOpen
-            ? {
-                reviewOpen: true,
-                lessonTitle: state.swfDistillSession.lessonTitle,
-                stageTag: state.swfDistillSession.stageTag,
-                format: state.swfDistillSession.format,
-                states: state.swfDistillSession.states,
-                checkpoints: state.swfDistillSession.checkpoints,
-                availableTakeoverSkills: state.swfDistillSession.availableTakeoverSkills,
-                selectedTakeoverSkills: state.swfDistillSession.selectedTakeoverSkills,
-                originalSwfBytes: state.swfDistillSession.originalSwfBytes,
-                isPolishing: state.swfDistillSession.isPolishing,
-                polishNote: state.swfDistillSession.polishNote,
-              }
-            : null,
-          onUpdateDistillReview: (patch) => {
-            Object.assign(state.swfDistillSession, patch);
-            rerender();
-            renderSwfDistillerStripPanel();
-          },
-          onBackToLiveCapture: () => {
-            state.swfDistillSession.reviewOpen = false;
-            if (state.activeDrawer === 'swf') {
-              state.activeDrawer = null;
-              renderActiveDrawer();
-            }
-            renderSwfDistillerStripPanel();
-          },
-          onSavePromotedCartridge: (distilled) => saveAndLaunchPromotedNativeCartridge(distilled),
-          onClose: onClosePanel,
-        });
-        targetEl.replaceChildren(drawerEl);
-      })
-      .catch((err) => {
-        renderDrawerLoadError(targetEl, 'Flash (.swf) Importer', err);
-      });
-  }
-
   function renderUnifiedImportPanelInto(
     targetEl: HTMLElement,
     mode: 'launcher' | 'stage',
@@ -769,8 +253,7 @@ export function createPlayerDrawerController(
     onSwitchTab: (tab: UnifiedImportTab) => void,
     onClosePanel: () => void
   ) {
-    targetEl.innerHTML =
-      '<div style="padding:12px; font-size:0.8rem; color:#94a3b8;">⏳ Loading Unified Lab Importer...</div>';
+    renderLoadingPlaceholder(targetEl, '⏳ Loading Unified Lab Importer...');
     loadUnifiedImportDrawerModule()
       .then(({ renderUnifiedImportDrawer }) => {
         if (state.pageDisposed || !targetEl.isConnected) return;
@@ -783,7 +266,7 @@ export function createPlayerDrawerController(
             onLaunchPreset(presetId);
           },
           onMountQuickBuilder: (bodyEl) => renderQuickBuilderPanelInto(bodyEl, onClosePanel),
-          onMountSwfStudio: (bodyEl) => renderSwfPanelInto(bodyEl, mode, onClosePanel),
+          onMountSwfStudio: (bodyEl) => swfDistiller.renderSwfPanelInto(bodyEl, mode, onClosePanel),
           onClose: onClosePanel,
         });
         targetEl.replaceChildren(drawerEl);
@@ -834,6 +317,65 @@ export function createPlayerDrawerController(
     );
   }
 
+  function syncToolbarDrawerButtonStyles() {
+    const active = state.activeDrawer;
+    if (dom.aiTutorBtn) {
+      dom.aiTutorBtn.style.background = active === 'ai-tutor' ? '#581c87' : '#1e293b';
+      dom.aiTutorBtn.style.borderColor = active === 'ai-tutor' ? '#c084fc' : '#9333ea';
+    }
+    if (dom.labDrawerBtn) {
+      dom.labDrawerBtn.style.background = active === 'lab' ? '#0369a1' : '#1e293b';
+      dom.labDrawerBtn.style.borderColor = active === 'lab' ? '#38bdf8' : '#0284c7';
+    }
+    if (dom.filmStudioBtn) {
+      dom.filmStudioBtn.style.background = active === 'film-studio' ? '#0369a1' : '#1e293b';
+      dom.filmStudioBtn.style.borderColor = active === 'film-studio' ? '#38bdf8' : '#0284c7';
+      dom.filmStudioBtn.style.color = active === 'film-studio' ? '#ffffff' : '#38bdf8';
+    }
+    if (dom.embedBtn) {
+      dom.embedBtn.style.background = active === 'embed' ? '#065f46' : '#1e293b';
+      dom.embedBtn.style.borderColor = active === 'embed' ? '#34d399' : '#059669';
+    }
+    if (dom.shareStateBtn) {
+      dom.shareStateBtn.style.background = active === 'share-state' ? '#0369a1' : '#1e293b';
+      dom.shareStateBtn.style.borderColor = active === 'share-state' ? '#38bdf8' : '#0284c7';
+      dom.shareStateBtn.style.color = active === 'share-state' ? '#ffffff' : '#7dd3fc';
+    }
+    if (dom.diagnosticsBtn) {
+      dom.diagnosticsBtn.style.background = active === 'diagnostics' ? '#14532d' : '#1e293b';
+      dom.diagnosticsBtn.style.borderColor = active === 'diagnostics' ? '#4ade80' : '#16a34a';
+    }
+    const isImportDrawerOpen = active === 'import' || active === 'create' || active === 'swf';
+    if (dom.openBtn) {
+      dom.openBtn.setAttribute('aria-expanded', String(isImportDrawerOpen));
+      dom.openBtn.style.background = isImportDrawerOpen ? '#0369a1' : '#1e293b';
+      dom.openBtn.style.borderColor = isImportDrawerOpen ? '#38bdf8' : '#0284c7';
+      dom.openBtn.style.color = isImportDrawerOpen ? '#ffffff' : '#38bdf8';
+    }
+    if (dom.swfImportBtn) {
+      dom.swfImportBtn.style.background = active === 'swf' ? '#78350f' : '#1e293b';
+      dom.swfImportBtn.style.borderColor = active === 'swf' ? '#fbbf24' : '#d97706';
+    }
+  }
+
+  function openAiTutor(prompt?: string) {
+    if (prompt) pendingTutorPrompt = prompt;
+    if (
+      state.activeDrawer === 'ai-tutor' &&
+      state.mountedAiTutorHandle &&
+      state.mountedAiTutorPreset === state.activePreset
+    ) {
+      if (pendingTutorPrompt) {
+        const queued = pendingTutorPrompt;
+        pendingTutorPrompt = null;
+        state.mountedAiTutorHandle.askQuestion(queued, false);
+      }
+      return;
+    }
+    state.activeDrawer = 'ai-tutor';
+    renderActiveDrawer(true);
+  }
+
   function renderActiveDrawer(forceRebuild = false) {
     if (!dom.drawerMount) return;
 
@@ -871,7 +413,9 @@ export function createPlayerDrawerController(
       return;
     }
 
-    dom.drawerMount.innerHTML = '';
+    const epoch = ++drawerRenderEpoch;
+    const mount = dom.drawerMount;
+    mount.replaceChildren();
     if (state.activeDrawer !== 'diagnostics') {
       mountedDiagnosticsEl = null;
       mountedDiagnosticsPreset = '';
@@ -880,173 +424,174 @@ export function createPlayerDrawerController(
       mountedAiTutorEl = null;
       state.mountedAiTutorHandle = null;
       state.mountedAiTutorPreset = '';
+      pendingTutorPrompt = null;
+    }
+    if (state.activeDrawer !== 'lab-sheet') {
+      mountedLabSheetEl = null;
+      mountedLabSheetPreset = '';
     }
 
-    if (dom.aiTutorBtn) {
-      dom.aiTutorBtn.style.background = state.activeDrawer === 'ai-tutor' ? '#581c87' : '#1e293b';
-      dom.aiTutorBtn.style.borderColor = state.activeDrawer === 'ai-tutor' ? '#c084fc' : '#9333ea';
-    }
-    if (dom.labDrawerBtn) {
-      dom.labDrawerBtn.style.background = state.activeDrawer === 'lab' ? '#0369a1' : '#1e293b';
-      dom.labDrawerBtn.style.borderColor = state.activeDrawer === 'lab' ? '#38bdf8' : '#0284c7';
-    }
-    if (dom.filmStudioBtn) {
-      dom.filmStudioBtn.style.background = state.activeDrawer === 'film-studio' ? '#0369a1' : '#1e293b';
-      dom.filmStudioBtn.style.borderColor = state.activeDrawer === 'film-studio' ? '#38bdf8' : '#0284c7';
-      dom.filmStudioBtn.style.color = state.activeDrawer === 'film-studio' ? '#ffffff' : '#38bdf8';
-    }
-    if (dom.embedBtn) {
-      dom.embedBtn.style.background = state.activeDrawer === 'embed' ? '#065f46' : '#1e293b';
-      dom.embedBtn.style.borderColor = state.activeDrawer === 'embed' ? '#34d399' : '#059669';
-    }
-    if (dom.shareStateBtn) {
-      dom.shareStateBtn.style.background = state.activeDrawer === 'share-state' ? '#0369a1' : '#1e293b';
-      dom.shareStateBtn.style.borderColor = state.activeDrawer === 'share-state' ? '#38bdf8' : '#0284c7';
-      dom.shareStateBtn.style.color = state.activeDrawer === 'share-state' ? '#ffffff' : '#7dd3fc';
-    }
-    if (dom.diagnosticsBtn) {
-      dom.diagnosticsBtn.style.background = state.activeDrawer === 'diagnostics' ? '#14532d' : '#1e293b';
-      dom.diagnosticsBtn.style.borderColor = state.activeDrawer === 'diagnostics' ? '#4ade80' : '#16a34a';
-    }
-    const isImportDrawerOpen =
-      state.activeDrawer === 'import' ||
-      state.activeDrawer === 'create' ||
-      state.activeDrawer === 'swf';
-    if (dom.openBtn) {
-      dom.openBtn.setAttribute('aria-expanded', String(isImportDrawerOpen));
-      dom.openBtn.style.background = isImportDrawerOpen ? '#0369a1' : '#1e293b';
-      dom.openBtn.style.borderColor = isImportDrawerOpen ? '#38bdf8' : '#0284c7';
-      dom.openBtn.style.color = isImportDrawerOpen ? '#ffffff' : '#38bdf8';
-    }
-    if (dom.swfImportBtn) {
-      dom.swfImportBtn.style.background = state.activeDrawer === 'swf' ? '#78350f' : '#1e293b';
-      dom.swfImportBtn.style.borderColor = state.activeDrawer === 'swf' ? '#fbbf24' : '#d97706';
-    }
+    syncToolbarDrawerButtonStyles();
 
     if (!state.activeDrawer) {
-      dom.drawerMount.style.display = 'none';
+      mount.style.display = 'none';
       return;
     }
 
-    dom.drawerMount.style.display = 'block';
+    mount.style.display = 'block';
+    const isStillActive = (expectedDrawer: typeof state.activeDrawer) =>
+      !state.pageDisposed &&
+      drawerRenderEpoch === epoch &&
+      state.activeDrawer === expectedDrawer &&
+      mount.isConnected;
+
+    const closeActiveDrawer = () => {
+      state.activeDrawer = null;
+      renderActiveDrawer();
+    };
 
     if (state.activeDrawer === 'ai-tutor') {
-      const customMatch = getCustomCartridges().find(
-        (c) => c.id === state.activePreset && c.source !== 'builtin'
-      );
-      const isImportedCart = Boolean(
-        customMatch ||
-        !VALID_PRESET_IDS.has(state.activePreset) ||
-        state.lastMountedCustomPresetId === state.activePreset
-      );
-      const presetMeta = getPresetMeta(state.activePreset);
-      const cartridgeMeta: NanoCartridgeMeta = {
-        id: state.activePreset,
-        title: customMatch?.title || presetMeta.label || state.activePreset,
-        stage: customMatch?.stage || presetMeta.stage || (isImportedCart ? 'IMPORTED' : 'CURRICULUM'),
-        desc: customMatch?.desc || '',
-        source: customMatch?.source || (isImportedCart ? 'imported' : 'builtin'),
-        isImported: isImportedCart,
-      };
+      renderLoadingPlaceholder(mount, '⏳ Loading On-Device AI Tutor & Co-Pilot...');
+      const presetSnapshot = state.activePreset;
+      loadNanoAiTutorDrawerModule()
+        .then(({ renderNanoAiTutorDrawer }) => {
+          if (!isStillActive('ai-tutor') || state.activePreset !== presetSnapshot) return;
+          const customMatch = getCustomCartridges().find(
+            (c) => c.id === state.activePreset && c.source !== 'builtin'
+          );
+          const isImportedCart = Boolean(
+            customMatch ||
+            !VALID_PRESET_IDS.has(state.activePreset) ||
+            state.lastMountedCustomPresetId === state.activePreset
+          );
+          const presetMeta = getPresetMeta(state.activePreset);
+          const cartridgeMeta: NanoCartridgeMeta = {
+            id: state.activePreset,
+            title: customMatch?.title || presetMeta.label || state.activePreset,
+            stage: customMatch?.stage || presetMeta.stage || (isImportedCart ? 'IMPORTED' : 'CURRICULUM'),
+            desc: customMatch?.desc || '',
+            source: customMatch?.source || (isImportedCart ? 'imported' : 'builtin'),
+            isImported: isImportedCart,
+          };
 
-      const drawerEl = renderNanoAiTutorDrawer({
-        isOpen: true,
-        onClose: () => {
-          state.activeDrawer = null;
-          renderActiveDrawer();
-        },
-        preset: state.activePreset,
-        cartridgeMeta,
-        postToPlayer: (payload) => transport.postToPlayer(payload),
-        latestTelemetry: state.latestTelemetry,
-        activeQuiz: state.activeQuizContext,
-        isAiDemonstrating: state.isAiDemonstrating,
-        onCancelDemonstration: () => {
-          state.isAiDemonstrating = false;
-          state.mountedAiTutorHandle?.setDemonstrating(false);
-        },
-      });
-      if (drawerEl) {
-        mountedAiTutorEl = drawerEl;
-        state.mountedAiTutorHandle = (drawerEl as any).__nanoDrawerHandle || null;
-        state.mountedAiTutorPreset = state.activePreset;
-        dom.drawerMount.appendChild(drawerEl);
-      }
+          const drawerEl = renderNanoAiTutorDrawer({
+            isOpen: true,
+            onClose: closeActiveDrawer,
+            preset: state.activePreset,
+            cartridgeMeta,
+            postToPlayer: (payload) => transport.postToPlayer(payload),
+            latestTelemetry: state.latestTelemetry,
+            activeQuiz: state.activeQuizContext,
+            isAiDemonstrating: state.isAiDemonstrating,
+            onCancelDemonstration: () => {
+              state.isAiDemonstrating = false;
+              state.mountedAiTutorHandle?.setDemonstrating(false);
+            },
+          });
+          if (drawerEl) {
+            mountedAiTutorEl = drawerEl;
+            state.mountedAiTutorHandle = (drawerEl as any).__nanoDrawerHandle || null;
+            state.mountedAiTutorPreset = state.activePreset;
+            mount.replaceChildren(drawerEl);
+            if (pendingTutorPrompt && state.mountedAiTutorHandle) {
+              const queued = pendingTutorPrompt;
+              pendingTutorPrompt = null;
+              state.mountedAiTutorHandle.askQuestion(queued, false);
+            }
+          }
+        })
+        .catch((err) => {
+          if (isStillActive('ai-tutor')) renderDrawerLoadError(mount, 'AI Tutor & Co-Pilot', err);
+        });
     } else if (state.activeDrawer === 'lab') {
-      const drawerEl = renderAstInteractiveLabDrawer({
-        isOpen: true,
-        onClose: () => {
-          state.activeDrawer = null;
-          renderActiveDrawer();
-        },
-        preset: state.activePreset,
-      });
-      if (drawerEl) dom.drawerMount.appendChild(drawerEl);
+      renderLoadingPlaceholder(mount, '⏳ Loading Interactive Lab Guide...');
+      const presetSnapshot = state.activePreset;
+      loadAstInteractiveLabDrawerModule()
+        .then(({ renderAstInteractiveLabDrawer }) => {
+          if (!isStillActive('lab') || state.activePreset !== presetSnapshot) return;
+          const drawerEl = renderAstInteractiveLabDrawer({
+            isOpen: true,
+            onClose: closeActiveDrawer,
+            preset: state.activePreset,
+          });
+          if (drawerEl) mount.replaceChildren(drawerEl);
+        })
+        .catch((err) => {
+          if (isStillActive('lab')) renderDrawerLoadError(mount, 'Interactive Lab Drawer', err);
+        });
     } else if (state.activeDrawer === 'diagnostics') {
-      const activeMeta = getPresetMeta(state.activePreset);
+      renderLoadingPlaceholder(mount, '⏳ Loading Performance & WASM Diagnostics...');
+      const presetSnapshot = state.activePreset;
       const shouldAutoRun = state.autoRunEppBenchOnce;
       state.autoRunEppBenchOnce = false;
-      const drawerEl = renderEppDiagnosticsDrawer({
-        onClose: () => {
-          state.activeDrawer = null;
-          mountedDiagnosticsEl = null;
-          mountedDiagnosticsPreset = '';
-          renderActiveDrawer();
-        },
-        presetId: state.activePreset,
-        presetLabel: activeMeta.label,
-        presetType: activeMeta.type || 'Sim',
-        postToPlayer: (payload) => transport.postToPlayer(payload),
-        benchTransport: transport.benchTransport,
-        webMcpHandle: transport.getWebMcpHandle(),
-        autoRunBenchmark: shouldAutoRun,
-        onAutoRunConsumed: () => {
-          state.autoRunEppBenchOnce = false;
-        },
-      });
-      mountedDiagnosticsEl = drawerEl;
-      mountedDiagnosticsPreset = state.activePreset;
-      dom.drawerMount.appendChild(drawerEl);
+      loadEppDiagnosticsDrawerModule()
+        .then(({ renderEppDiagnosticsDrawer }) => {
+          if (!isStillActive('diagnostics') || state.activePreset !== presetSnapshot) return;
+          const activeMeta = getPresetMeta(state.activePreset);
+          const drawerEl = renderEppDiagnosticsDrawer({
+            onClose: () => {
+              state.activeDrawer = null;
+              mountedDiagnosticsEl = null;
+              mountedDiagnosticsPreset = '';
+              renderActiveDrawer();
+            },
+            presetId: state.activePreset,
+            presetLabel: activeMeta.label,
+            presetType: activeMeta.type || 'Sim',
+            postToPlayer: (payload) => transport.postToPlayer(payload),
+            benchTransport: transport.benchTransport,
+            webMcpHandle: transport.getWebMcpHandle(),
+            autoRunBenchmark: shouldAutoRun,
+            onAutoRunConsumed: () => {
+              state.autoRunEppBenchOnce = false;
+            },
+          });
+          mountedDiagnosticsEl = drawerEl;
+          mountedDiagnosticsPreset = state.activePreset;
+          mount.replaceChildren(drawerEl);
+        })
+        .catch((err) => {
+          if (isStillActive('diagnostics')) renderDrawerLoadError(mount, 'Diagnostics Drawer', err);
+        });
     } else if (state.activeDrawer === 'embed') {
-      const getEmbedSnippet = (mode: PlayerDisplayMode) =>
-        `<iframe src="${window.location.origin}${base}player.html?preset=${state.activePreset}&mode=${mode}" title="Lumina Interactive Vector Player" width="800" height="480" frameborder="0" allowfullscreen></iframe>`;
+      renderLoadingPlaceholder(mount, '⏳ Loading Embed Snippet...');
+      loadPlayerEmbedModalModule()
+        .then(({ renderPlayerEmbedModal }) => {
+          if (!isStillActive('embed')) return;
+          const getEmbedSnippet = (mode: PlayerDisplayMode) =>
+            `<iframe src="${window.location.origin}${base}player.html?preset=${state.activePreset}&mode=${mode}" title="Lumina Interactive Vector Player" width="800" height="480" frameborder="0" allowfullscreen></iframe>`;
 
-      const drawerEl = renderPlayerEmbedModal({
-        isOpen: true,
-        onClose: () => {
-          state.activeDrawer = null;
-          renderActiveDrawer();
-        },
-        embedTargetMode,
-        setEmbedTargetMode: (mode) => {
-          embedTargetMode = mode;
-          renderActiveDrawer();
-        },
-        copiedEmbed,
-        onCopyEmbedCode: () => {
-          copiedEmbed = true;
-          navigator.clipboard?.writeText(getEmbedSnippet(embedTargetMode));
-          renderActiveDrawer();
-          setTimeout(() => {
-            copiedEmbed = false;
-            if (state.activeDrawer === 'embed') renderActiveDrawer();
-          }, 2000);
-        },
-        embedCode: getEmbedSnippet(embedTargetMode),
-      });
-
-      if (drawerEl) {
-        dom.drawerMount.appendChild(drawerEl);
-      }
+          const drawerEl = renderPlayerEmbedModal({
+            isOpen: true,
+            onClose: closeActiveDrawer,
+            embedTargetMode,
+            setEmbedTargetMode: (mode) => {
+              embedTargetMode = mode;
+              renderActiveDrawer();
+            },
+            copiedEmbed,
+            onCopyEmbedCode: () => {
+              copiedEmbed = true;
+              navigator.clipboard?.writeText(getEmbedSnippet(embedTargetMode));
+              renderActiveDrawer();
+              setTimeout(() => {
+                copiedEmbed = false;
+                if (state.activeDrawer === 'embed') renderActiveDrawer();
+              }, 2000);
+            },
+            embedCode: getEmbedSnippet(embedTargetMode),
+          });
+          if (drawerEl) mount.replaceChildren(drawerEl);
+        })
+        .catch((err) => {
+          if (isStillActive('embed')) renderDrawerLoadError(mount, 'Embed Modal', err);
+        });
     } else if (state.activeDrawer === 'share-state') {
-      const mount = dom.drawerMount;
       const activeMeta = getPresetMeta(state.activePreset);
-      mount.innerHTML =
-        '<div style="padding:12px 18px; font-size:0.8rem; color:#94a3b8;">Preparing offline lesson state link &amp; QR code…</div>';
+      renderLoadingPlaceholder(mount, 'Preparing offline lesson state link & QR code…');
       loadShareStateModalModule()
         .then(({ renderShareStateQrModal }) => {
-          if (state.pageDisposed || state.activeDrawer !== 'share-state' || !mount.isConnected) return;
-          mount.replaceChildren();
+          if (!isStillActive('share-state')) return;
           const modalEl = renderShareStateQrModal({
             presetId: state.activePreset,
             presetLabel: activeMeta.label || state.activePreset,
@@ -1064,28 +609,18 @@ export function createPlayerDrawerController(
                 }
               );
             },
-            onClose: () => {
-              state.activeDrawer = null;
-              renderActiveDrawer();
-            },
+            onClose: closeActiveDrawer,
           });
-          mount.appendChild(modalEl);
+          mount.replaceChildren(modalEl);
         })
         .catch((err) => {
-          if (isDynamicImportError(err)) {
-            recoverFromStaleChunk();
-            return;
-          }
-          if (state.pageDisposed || state.activeDrawer !== 'share-state' || !mount.isConnected) return;
-          mount.textContent = 'Could not load lesson state sharing drawer.';
+          if (isStillActive('share-state')) renderDrawerLoadError(mount, 'Lesson State Sharing', err);
         });
     } else if (state.activeDrawer === 'film-studio') {
-      const mount = dom.drawerMount;
-      mount.innerHTML =
-        '<div style="padding:12px 18px; font-size:0.8rem; color:#94a3b8;">⏳ Loading Film Overlay Studio...</div>';
+      renderLoadingPlaceholder(mount, '⏳ Loading Film Overlay Studio...');
       loadFilmStudioDrawerModule()
         .then(({ renderFilmOverlayStudioDrawer }) => {
-          if (state.pageDisposed || state.activeDrawer !== 'film-studio' || !mount.isConnected) return;
+          if (!isStillActive('film-studio')) return;
           const drawerEl = renderFilmOverlayStudioDrawer({
             activePreset: state.activePreset,
             iframe: dom.iframe,
@@ -1099,39 +634,24 @@ export function createPlayerDrawerController(
               }
             },
             onLaunchVideoFile: (file) => onUploadFiles([file]),
-            onClose: () => {
-              state.activeDrawer = null;
-              renderActiveDrawer();
-            },
+            onClose: closeActiveDrawer,
           });
           mount.replaceChildren(drawerEl);
         })
         .catch((err) => {
-          renderDrawerLoadError(mount, 'Film Overlay Studio', err);
+          if (isStillActive('film-studio')) renderDrawerLoadError(mount, 'Film Overlay Studio', err);
         });
     } else if (state.activeDrawer === 'lab-sheet') {
-      const mount = dom.drawerMount;
-      const loadingDiv = document.createElement('div');
-      loadingDiv.setAttribute('style', 'padding:12px 18px; font-size:0.8rem; color:#94a3b8;');
-      loadingDiv.textContent = '⏳ Loading Lab Sheet & Print-to-PDF Engine…';
-      mount.replaceChildren(loadingDiv);
-
-      if (!labSheetDrawerModulePromise) {
-        labSheetDrawerModulePromise = import('../../components/player/LabSheetDrawer').catch((err) => {
-          labSheetDrawerModulePromise = null;
-          throw err;
-        });
-      }
-
+      renderLoadingPlaceholder(mount, '⏳ Loading Lab Sheet & Print-to-PDF Engine…');
       const activeProjRaw = state.latestTelemetry?.variables?.clProjectIdx;
       const activeProjectIndex =
         typeof activeProjRaw === 'number' && Number.isFinite(activeProjRaw)
           ? Math.max(0, Math.floor(activeProjRaw))
           : 0;
 
-      labSheetDrawerModulePromise
+      loadLabSheetDrawerModule()
         .then(({ renderLabSheetDrawer }) => {
-          if (state.pageDisposed || state.activeDrawer !== 'lab-sheet' || !mount.isConnected) return;
+          if (!isStillActive('lab-sheet')) return;
           const drawerEl = renderLabSheetDrawer({
             presetId: state.activePreset,
             baseUrl: base,
@@ -1148,7 +668,7 @@ export function createPlayerDrawerController(
           mount.replaceChildren(drawerEl);
         })
         .catch((err) => {
-          renderDrawerLoadError(mount, 'Lab Sheet & Print Engine', err);
+          if (isStillActive('lab-sheet')) renderDrawerLoadError(mount, 'Lab Sheet & Print Engine', err);
         });
     } else if (
       state.activeDrawer === 'import' ||
@@ -1157,7 +677,7 @@ export function createPlayerDrawerController(
     ) {
       const wrap = document.createElement('div');
       wrap.style.cssText = 'padding:16px 18px; color:#f8fafc;';
-      dom.drawerMount.appendChild(wrap);
+      mount.appendChild(wrap);
       const activeTab: UnifiedImportTab =
         state.activeDrawer === 'create'
           ? 'create'
@@ -1172,16 +692,15 @@ export function createPlayerDrawerController(
           state.activeDrawer = nextTab === 'auto' ? 'import' : nextTab;
           renderActiveDrawer(true);
         },
-        () => {
-          state.activeDrawer = null;
-          renderActiveDrawer();
-        }
+        closeActiveDrawer
       );
     }
   }
 
   function dispose() {
-    swfRawBuffer = null;
+    drawerRenderEpoch++;
+    pendingTutorPrompt = null;
+    swfDistiller.dispose();
     mountedDiagnosticsEl = null;
     mountedAiTutorEl = null;
     mountedLabSheetEl = null;
@@ -1191,13 +710,14 @@ export function createPlayerDrawerController(
 
   return {
     renderActiveDrawer,
+    openAiTutor,
     renderLauncherImportPanel,
-    renderSwfDistillerStripPanel,
+    renderSwfDistillerStripPanel: swfDistiller.renderSwfDistillerStripPanel,
     showImportStatus,
     clearImportStatus,
-    captureCurrentSwfState,
-    sweepSwfStates,
-    resetSwfDistillSession,
+    captureCurrentSwfState: swfDistiller.captureCurrentSwfState,
+    sweepSwfStates: swfDistiller.sweepSwfStates,
+    resetSwfDistillSession: swfDistiller.resetSwfDistillSession,
     dispose,
   };
 }

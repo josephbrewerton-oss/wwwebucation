@@ -16,6 +16,8 @@ export const AST_PLAYER_RUNTIME_MODULES = [
   'ast-arcade-runtime.js',
   'ast-arcade-crossword.js',
   'ast-arcade-match.js',
+  'ast-arcade-circuit-topology.js',
+  'ast-arcade-circuit-solver.js',
   'ast-arcade-circuit.js',
   'ast-arcade-brick.js',
   'ast-script-vm.js',
