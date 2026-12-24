@@ -91,6 +91,8 @@ export interface RunStudioNanoGuideOptions {
   batchSize?: number;
   signal?: AbortSignal;
   onProgress?: (completed: number, total: number, statusText: string) => void;
+  /** Streams each staged proposal as soon as its item finishes so the UI updates live */
+  onProposal?: (proposal: NanoProposalItem) => void;
   /** Optional dependency injection for headless unit tests */
   lmOverride?: NanoLanguageModelLike | null;
 }
@@ -107,12 +109,13 @@ export interface NanoTemplateHint {
   draftPlaceholder: string;
 }
 
-const DEFAULT_MAP_BATCH_SIZE = 6;
-const DEFAULT_SLIDE_BATCH_SIZE = 4;
-const DEFAULT_HOTSPOT_BATCH_SIZE = 6;
-const DEFAULT_QUIZ_BATCH_SIZE = 3;
-const DEFAULT_SORT_BATCH_SIZE = 8;
-const DEFAULT_CROSSWORD_BATCH_SIZE = 8;
+const DEFAULT_MAP_BATCH_SIZE = 1;
+const DEFAULT_SLIDE_BATCH_SIZE = 1;
+const DEFAULT_HOTSPOT_BATCH_SIZE = 1;
+const DEFAULT_QUIZ_BATCH_SIZE = 1;
+const DEFAULT_SORT_BATCH_SIZE = 1;
+const DEFAULT_CROSSWORD_BATCH_SIZE = 1;
+const DEFAULT_STORYBOOK_BATCH_SIZE = 1;
 
 const BUCKET_COLORS = ['#0ea5e9', '#10b981', '#8b5cf6', '#f59e0b', '#f43f5e', '#14b8a6'];
 
@@ -422,9 +425,70 @@ function chunkArray<T>(arr: T[], size: number): T[][] {
   return out;
 }
 
+/**
+ * Extracts a single item object from a Nano JSON response, tolerating both flat single-item
+ * objects (`{ name, capital, ... }`) and 1-element array wrappers (`{ updates: [{ ... }] }`).
+ */
+function unwrapSingleItem(parsed: any, arrayKey: string): any | null {
+  if (!parsed || typeof parsed !== 'object') return null;
+  if (Array.isArray(parsed[arrayKey])) {
+    return parsed[arrayKey].length > 0 ? parsed[arrayKey][0] : null;
+  }
+  return parsed;
+}
+
+/**
+ * Stable gap-first ordering: items with missing/placeholder fields (higher score) move ahead
+ * of already-complete items while preserving original order within each gap tier.
+ */
+function orderGapFirst<T>(items: T[], scoreFn: (item: T) => number): { ordered: T[]; gapCount: number } {
+  const scored = items.map((item, pos) => ({ item, pos, gap: scoreFn(item) }));
+  const gapCount = scored.filter((s) => s.gap > 0).length;
+  scored.sort((a, b) => {
+    if (b.gap !== a.gap) return b.gap - a.gap;
+    return a.pos - b.pos;
+  });
+  return { ordered: scored.map((s) => s.item), gapCount };
+}
+
+function scoreMapRegionGap(reg: InteractiveMapRegionInput): number {
+  let gaps = 0;
+  const name = cleanStr(reg.name || '', 64);
+  const svgId = cleanStr(reg.svgId || '', 64);
+  const code = cleanStr(reg.code || '', 24);
+  const capital = cleanStr(reg.capital || '', 48);
+  const group = cleanStr(reg.group || '', 36);
+  const fact = cleanStr(reg.fact || '', 170);
+
+  if (
+    !name ||
+    (svgId && normalizeCompare(name) === normalizeCompare(svgId)) ||
+    (code && normalizeCompare(name) === normalizeCompare(code)) ||
+    /^[A-Z]{2,3}$/.test(name)
+  ) {
+    gaps += 1;
+  }
+  if (!capital) gaps += 1;
+  if (!group || normalizeCompare(group) === 'region' || normalizeCompare(group) === 'general') gaps += 1;
+  if (!fact) gaps += 1;
+  return gaps;
+}
+
 // ============================================================================
 // 1. INTERACTIVE MAP (Atlas & BYO-SVG)
 // ============================================================================
+
+const MAP_ITEM_SCHEMA = {
+  type: 'object',
+  properties: {
+    name: { type: 'string' },
+    capital: { type: 'string' },
+    group: { type: 'string' },
+    fact: { type: 'string' },
+    reason: { type: 'string' },
+  },
+  required: ['name', 'capital', 'group', 'fact'],
+};
 
 const MAP_ENRICH_SCHEMA = {
   type: 'object',
@@ -471,6 +535,59 @@ const MAP_DRAFT_SCHEMA = {
   required: ['regions'],
 };
 
+function buildMapRegionProposal(
+  idx: number,
+  orig: InteractiveMapRegionInput,
+  item: any,
+  capitalLabel: string
+): NanoProposalItem | null {
+  const nextName = cleanStr(item?.name || orig.name, 64) || orig.name;
+  const nextCapital = cleanStr(item?.capital ?? orig.capital ?? '', 48);
+  const nextGroup = cleanStr(item?.group ?? orig.group ?? '', 36);
+  const nextFact = cleanStr(item?.fact ?? orig.fact ?? '', 170);
+  const reason = cleanStr(item?.reason || '', 110);
+
+  const diffs: NanoFieldDiff[] = [];
+  const patch: Partial<InteractiveMapRegionInput> = {};
+
+  if (nextName && normalizeCompare(nextName) !== normalizeCompare(orig.name)) {
+    diffs.push({ field: 'name', label: 'Name', before: orig.name || '(blank)', after: nextName });
+    patch.name = nextName;
+  }
+  if (nextCapital && normalizeCompare(nextCapital) !== normalizeCompare(orig.capital)) {
+    diffs.push({
+      field: 'capital',
+      label: capitalLabel,
+      before: orig.capital || '(blank)',
+      after: nextCapital,
+    });
+    patch.capital = nextCapital;
+  }
+  if (nextGroup && normalizeCompare(nextGroup) !== normalizeCompare(orig.group)) {
+    diffs.push({ field: 'group', label: 'Group', before: orig.group || '(blank)', after: nextGroup });
+    patch.group = nextGroup;
+  }
+  if (nextFact && normalizeCompare(nextFact) !== normalizeCompare(orig.fact)) {
+    diffs.push({ field: 'fact', label: 'Fact', before: orig.fact || '(blank)', after: nextFact });
+    patch.fact = nextFact;
+  }
+
+  if (diffs.length === 0) return null;
+  const badge = cleanStr(orig.svgId || orig.code || `#${idx + 1}`, 16).toUpperCase();
+  return {
+    id: `map-upd-${idx}`,
+    kind: 'interactive-map',
+    action: 'update',
+    targetIndex: idx,
+    badge,
+    title: `${nextName}${orig.name && normalizeCompare(orig.name) !== normalizeCompare(nextName) ? ` (was "${orig.name}")` : ''}`,
+    reason: reason || `Suggested ${diffs.length} field update${diffs.length === 1 ? '' : 's'}`,
+    diffs,
+    payload: patch,
+    defaultApproved: true,
+  };
+}
+
 async function guideInteractiveMap(
   lm: NanoLanguageModelLike,
   spec: InteractiveMapCartridgeSpec,
@@ -478,13 +595,19 @@ async function guideInteractiveMap(
   userPrompt: string,
   batchSize: number,
   signal: AbortSignal | undefined,
-  onProgress: RunStudioNanoGuideOptions['onProgress']
+  onProgress: RunStudioNanoGuideOptions['onProgress'],
+  onProposal: RunStudioNanoGuideOptions['onProposal']
 ): Promise<NanoGuideResult> {
   const proposals: NanoProposalItem[] = [];
   const warnings: string[] = [];
   let skippedAnonymousCount = 0;
   let batchesRun = 0;
   let aborted = false;
+
+  const emitProposal = (p: NanoProposalItem) => {
+    proposals.push(p);
+    onProposal?.(p);
+  };
 
   const capitalLabel = cleanStr(spec.capitalLabel || 'Capital', 28) || 'Capital';
 
@@ -521,11 +644,51 @@ async function guideInteractiveMap(
       };
     }
 
-    const batches = chunkArray(eligible, batchSize || DEFAULT_MAP_BATCH_SIZE);
-    const systemPrompt =
+    // Prioritize regions with data gaps first; when no custom prompt is given and there is a mix
+    // of gapped & already-complete regions, focus solely on the gaps so deep SVG gaps finish fast.
+    const { ordered, gapCount } = orderGapFirst(eligible, (entry) => scoreMapRegionGap(entry.reg));
+    const focusGapsOnly = !userPrompt.trim() && gapCount > 0 && gapCount < eligible.length;
+    const targets = focusGapsOnly ? ordered.slice(0, gapCount) : ordered;
+    const skippedCompleteCount = eligible.length - targets.length;
+
+    const effectiveBatchSize = batchSize > 0 ? batchSize : DEFAULT_MAP_BATCH_SIZE;
+    const batches = chunkArray(targets, effectiveBatchSize);
+
+    const singleSystemPrompt =
+      'You are a careful geography & educational data assistant running on-device inside Lumina Cartridge Studio. ' +
+      'Verify and fill ONE map region row. Expand ISO/abbreviated IDs (like EG -> Egypt, ZA -> South Africa, CD -> Democratic Republic of the Congo) into accurate full names, fill missing capitals/groups/short facts, and fix factual mistakes (e.g. outdated capitals like Lagos -> Abuja). ' +
+      'Keep facts concise (under 140 chars), accurate, and classroom-friendly. Never invent facts for unknown codes — if genuinely unsure, keep the existing value unchanged. Return ONE flat JSON object only.';
+
+    const batchSystemPrompt =
       'You are a careful geography & educational data assistant running on-device inside Lumina Cartridge Studio. ' +
       'Verify and enrich map region rows. Expand ISO/abbreviated IDs (like EG -> Egypt, ZA -> South Africa, CD -> Democratic Republic of the Congo) into accurate full names, fill missing capitals/groups/short facts, and fix factual mistakes (e.g. outdated capitals like Lagos -> Abuja). ' +
       'Keep facts concise (under 140 chars), accurate, and classroom-friendly. Never invent facts for unknown codes — if genuinely unsure, keep the existing value unchanged. Return strict JSON only.';
+
+    const enrichSingleRegion = async (entry: { idx: number; reg: InteractiveMapRegionInput }) => {
+      const { idx, reg } = entry;
+      const singleInput = {
+        svgId: reg.svgId || '',
+        code: reg.code || '',
+        name: reg.name || '',
+        capital: reg.capital || '',
+        group: reg.group || '',
+        fact: reg.fact || '',
+      };
+      const prompt = [
+        `Map title: "${cleanStr(spec.title, 72)}" | Audience: "${cleanStr(spec.stage, 32)}" | Secondary field label: "${capitalLabel}".`,
+        userPrompt ? `Author instructions: ${cleanStr(userPrompt, 300)}` : '',
+        'Fill any blank/abbreviated fields and fix errors for this ONE region. Return ONE flat JSON object { "name", "capital", "group", "fact", "reason" }:',
+        JSON.stringify(singleInput),
+      ]
+        .filter(Boolean)
+        .join('\n');
+
+      const parsed = await promptNanoStructured<any>(lm, singleSystemPrompt, prompt, MAP_ITEM_SCHEMA, signal);
+      const item = unwrapSingleItem(parsed, 'updates');
+      if (!item) return;
+      const prop = buildMapRegionProposal(idx, reg, item, capitalLabel);
+      if (prop) emitProposal(prop);
+    };
 
     for (let b = 0; b < batches.length; b++) {
       if (signal?.aborted) {
@@ -533,6 +696,23 @@ async function guideInteractiveMap(
         break;
       }
       const batch = batches[b];
+      if (batch.length === 1) {
+        const entry = batch[0];
+        const displayLabel = cleanStr(entry.reg.name || entry.reg.svgId || entry.reg.code || `#${entry.idx + 1}`, 32);
+        onProgress?.(b, batches.length, `Filling ${displayLabel} (${b + 1} of ${batches.length})…`);
+        try {
+          await enrichSingleRegion(entry);
+          batchesRun += 1;
+        } catch (err: any) {
+          if (err?.name === 'AbortError' || signal?.aborted) {
+            aborted = true;
+            break;
+          }
+          warnings.push(`Region "${displayLabel}" skipped: ${cleanStr(err?.message || 'parse error', 90)}`);
+        }
+        continue;
+      }
+
       onProgress?.(b, batches.length, `Checking regions batch ${b + 1} of ${batches.length} (${batch.length} items)…`);
 
       const compactInput = batch.map(({ idx, reg }) => ({
@@ -557,7 +737,7 @@ async function guideInteractiveMap(
       try {
         const parsed = await promptNanoStructured<{ updates?: any[] }>(
           lm,
-          systemPrompt,
+          batchSystemPrompt,
           prompt,
           MAP_ENRICH_SCHEMA,
           signal
@@ -570,64 +750,43 @@ async function guideInteractiveMap(
           const idx = Number(item?.idx);
           const orig = byIdx.get(idx);
           if (!orig) continue;
-
-          const nextName = cleanStr(item?.name || orig.name, 64) || orig.name;
-          const nextCapital = cleanStr(item?.capital ?? orig.capital ?? '', 48);
-          const nextGroup = cleanStr(item?.group ?? orig.group ?? '', 36);
-          const nextFact = cleanStr(item?.fact ?? orig.fact ?? '', 170);
-          const reason = cleanStr(item?.reason || '', 110);
-
-          const diffs: NanoFieldDiff[] = [];
-          const patch: Partial<InteractiveMapRegionInput> = {};
-
-          if (nextName && normalizeCompare(nextName) !== normalizeCompare(orig.name)) {
-            diffs.push({ field: 'name', label: 'Name', before: orig.name || '(blank)', after: nextName });
-            patch.name = nextName;
-          }
-          if (nextCapital && normalizeCompare(nextCapital) !== normalizeCompare(orig.capital)) {
-            diffs.push({
-              field: 'capital',
-              label: capitalLabel,
-              before: orig.capital || '(blank)',
-              after: nextCapital,
-            });
-            patch.capital = nextCapital;
-          }
-          if (nextGroup && normalizeCompare(nextGroup) !== normalizeCompare(orig.group)) {
-            diffs.push({ field: 'group', label: 'Group', before: orig.group || '(blank)', after: nextGroup });
-            patch.group = nextGroup;
-          }
-          if (nextFact && normalizeCompare(nextFact) !== normalizeCompare(orig.fact)) {
-            diffs.push({ field: 'fact', label: 'Fact', before: orig.fact || '(blank)', after: nextFact });
-            patch.fact = nextFact;
-          }
-
-          if (diffs.length > 0) {
-            const badge = cleanStr(orig.svgId || orig.code || `#${idx + 1}`, 16).toUpperCase();
-            proposals.push({
-              id: `map-upd-${idx}`,
-              kind: 'interactive-map',
-              action: 'update',
-              targetIndex: idx,
-              badge,
-              title: `${nextName}${orig.name && normalizeCompare(orig.name) !== normalizeCompare(nextName) ? ` (was "${orig.name}")` : ''}`,
-              reason: reason || `Suggested ${diffs.length} field update${diffs.length === 1 ? '' : 's'}`,
-              diffs,
-              payload: patch,
-              defaultApproved: true,
-            });
-          }
+          const prop = buildMapRegionProposal(idx, orig, item, capitalLabel);
+          if (prop) emitProposal(prop);
         }
       } catch (err: any) {
         if (err?.name === 'AbortError' || signal?.aborted) {
           aborted = true;
           break;
         }
-        warnings.push(`Batch ${b + 1} skipped: ${cleanStr(err?.message || 'parse error', 90)}`);
+        // Rescue multi-item batch failure by falling back to 1-at-a-time flat JSON
+        let rescuedAny = false;
+        for (const entry of batch) {
+          if (signal?.aborted) {
+            aborted = true;
+            break;
+          }
+          const displayLabel = cleanStr(entry.reg.name || entry.reg.svgId || entry.reg.code || `#${entry.idx + 1}`, 32);
+          try {
+            await enrichSingleRegion(entry);
+            rescuedAny = true;
+          } catch (singleErr: any) {
+            if (singleErr?.name === 'AbortError' || signal?.aborted) {
+              aborted = true;
+              break;
+            }
+            warnings.push(`Region "${displayLabel}" skipped: ${cleanStr(singleErr?.message || 'parse error', 90)}`);
+          }
+        }
+        if (rescuedAny) batchesRun += 1;
+        else if (!aborted) warnings.push(`Batch ${b + 1} skipped: ${cleanStr(err?.message || 'parse error', 90)}`);
       }
     }
 
     onProgress?.(batchesRun, batches.length, aborted ? 'Stopped — review suggestions collected so far.' : 'Review ready.');
+    const skippedNote =
+      skippedCompleteCount > 0
+        ? ` (focused on ${targets.length} gap region${targets.length === 1 ? '' : 's'}; skipped ${skippedCompleteCount} already-complete)`
+        : '';
     return {
       mode,
       kind: 'interactive-map',
@@ -637,8 +796,8 @@ async function guideInteractiveMap(
       aborted,
       summary:
         proposals.length > 0
-          ? `Prepared ${proposals.length} region suggestion${proposals.length === 1 ? '' : 's'} across ${batchesRun} batch${batchesRun === 1 ? '' : 'es'}. Review & tick items to apply.`
-          : 'All inspected regions already look complete — no edits proposed.',
+          ? `Prepared ${proposals.length} region suggestion${proposals.length === 1 ? '' : 's'}${skippedNote}. Review & tick items to apply.`
+          : `All inspected regions already look complete${skippedNote} — no edits proposed.`,
       warnings,
     };
   }
@@ -671,7 +830,7 @@ async function guideInteractiveMap(
     if (nextCapLabel && normalizeCompare(nextCapLabel) !== normalizeCompare(capitalLabel)) {
       metaDiffs.push({ field: 'capitalLabel', label: 'Secondary Field Label', before: capitalLabel, after: nextCapLabel });
     }
-    proposals.push({
+    emitProposal({
       id: 'map-meta-0',
       kind: 'interactive-map',
       action: 'meta',
@@ -691,7 +850,7 @@ async function guideInteractiveMap(
     const capital = cleanStr(r?.capital, 48);
     const group = cleanStr(r?.group || 'Region', 36);
     const fact = cleanStr(r?.fact, 170);
-    proposals.push({
+    emitProposal({
       id: `map-draft-${i}`,
       kind: 'interactive-map',
       action: 'add',
@@ -725,6 +884,19 @@ async function guideInteractiveMap(
 // 2. SLIDE DECK
 // ============================================================================
 
+const SLIDE_ITEM_SCHEMA = {
+  type: 'object',
+  properties: {
+    heading: { type: 'string' },
+    subtitle: { type: 'string' },
+    bullets: { type: 'array', items: { type: 'string' } },
+    callout: { type: 'string' },
+    notes: { type: 'string' },
+    reason: { type: 'string' },
+  },
+  required: ['heading', 'bullets'],
+};
+
 const SLIDE_SCHEMA = {
   type: 'object',
   properties: {
@@ -750,6 +922,69 @@ const SLIDE_SCHEMA = {
   required: ['slides'],
 };
 
+function scoreSlideGap(s: SlideDeckCartridgeSpec['slides'][number]): number {
+  let gaps = 0;
+  if (!cleanStr(s.heading)) gaps += 1;
+  if (!cleanStr(s.subtitle)) gaps += 1;
+  if (!Array.isArray(s.bullets) || s.bullets.filter((b) => cleanStr(b)).length < 2) gaps += 1;
+  if (!cleanStr(s.callout)) gaps += 1;
+  if (!cleanStr(s.notes)) gaps += 1;
+  return gaps;
+}
+
+function buildSlideProposal(
+  idx: number,
+  orig: SlideDeckCartridgeSpec['slides'][number],
+  item: any
+): NanoProposalItem | null {
+  const heading = cleanStr(item?.heading || orig.heading, 68) || orig.heading;
+  const subtitle = cleanStr(item?.subtitle ?? orig.subtitle ?? '', 84);
+  const bullets = (Array.isArray(item?.bullets) ? item.bullets : orig.bullets)
+    .map((b: unknown) => cleanStr(b, 110))
+    .filter(Boolean)
+    .slice(0, 4);
+  const callout = cleanStr(item?.callout ?? orig.callout ?? '', 120);
+  const notes = cleanStr(item?.notes ?? orig.notes ?? '', 180);
+
+  const diffs: NanoFieldDiff[] = [];
+  const patch: Record<string, any> = {};
+  if (normalizeCompare(heading) !== normalizeCompare(orig.heading)) {
+    diffs.push({ field: 'heading', label: 'Heading', before: orig.heading, after: heading });
+    patch.heading = heading;
+  }
+  if (subtitle && normalizeCompare(subtitle) !== normalizeCompare(orig.subtitle)) {
+    diffs.push({ field: 'subtitle', label: 'Subtitle', before: orig.subtitle || '(blank)', after: subtitle });
+    patch.subtitle = subtitle;
+  }
+  const origBulletsStr = (orig.bullets || []).join(' • ');
+  const nextBulletsStr = bullets.join(' • ');
+  if (bullets.length > 0 && normalizeCompare(nextBulletsStr) !== normalizeCompare(origBulletsStr)) {
+    diffs.push({ field: 'bullets', label: 'Bullets', before: origBulletsStr || '(none)', after: nextBulletsStr });
+    patch.bullets = bullets;
+  }
+  if (callout && normalizeCompare(callout) !== normalizeCompare(orig.callout)) {
+    diffs.push({ field: 'callout', label: 'Callout', before: orig.callout || '(blank)', after: callout });
+    patch.callout = callout;
+  }
+  if (notes && normalizeCompare(notes) !== normalizeCompare(orig.notes)) {
+    diffs.push({ field: 'notes', label: 'Speaker Notes', before: orig.notes || '(blank)', after: notes });
+    patch.notes = notes;
+  }
+  if (diffs.length === 0) return null;
+  return {
+    id: `slide-upd-${idx}`,
+    kind: 'slide-deck',
+    action: 'update',
+    targetIndex: idx,
+    badge: `S${idx + 1}`,
+    title: heading,
+    reason: cleanStr(item?.reason || '', 110) || undefined,
+    diffs,
+    payload: patch,
+    defaultApproved: true,
+  };
+}
+
 async function guideSlideDeck(
   lm: NanoLanguageModelLike,
   spec: SlideDeckCartridgeSpec,
@@ -757,18 +992,46 @@ async function guideSlideDeck(
   userPrompt: string,
   batchSize: number,
   signal: AbortSignal | undefined,
-  onProgress: RunStudioNanoGuideOptions['onProgress']
+  onProgress: RunStudioNanoGuideOptions['onProgress'],
+  onProposal: RunStudioNanoGuideOptions['onProposal']
 ): Promise<NanoGuideResult> {
   const proposals: NanoProposalItem[] = [];
   const warnings: string[] = [];
   let batchesRun = 0;
   let aborted = false;
 
+  const emitProposal = (p: NanoProposalItem) => {
+    proposals.push(p);
+    onProposal?.(p);
+  };
+
   if (mode === 'enrich') {
     const indexed = spec.slides.map((s, idx) => ({ idx, slide: s }));
-    const batches = chunkArray(indexed, batchSize || DEFAULT_SLIDE_BATCH_SIZE);
-    const systemPrompt =
+    const { ordered } = orderGapFirst(indexed, (x) => scoreSlideGap(x.slide));
+    const effectiveBatchSize = batchSize > 0 ? batchSize : DEFAULT_SLIDE_BATCH_SIZE;
+    const batches = chunkArray(ordered, effectiveBatchSize);
+
+    const singleSystemPrompt =
+      'You polish ONE educational slide on-device for Lumina Cartridge Studio. Improve clarity, fill any missing subtitle, callout, or speaker notes, keep 2-4 crisp bullets (max 90 chars each), and fix factual errors. Return ONE flat JSON object only.';
+    const batchSystemPrompt =
       'You polish educational slide decks on-device for Lumina Cartridge Studio. Improve clarity, fill missing callouts or speaker notes, keep 2-4 crisp bullets per slide (max 90 chars each), and fix factual errors. Return strict JSON only.';
+
+    const enrichSingleSlide = async (entry: { idx: number; slide: SlideDeckCartridgeSpec['slides'][number] }) => {
+      const { idx, slide } = entry;
+      const prompt = [
+        `Deck title: "${cleanStr(spec.title, 72)}" | Slide ${idx + 1} of ${spec.slides.length} | Audience: "${cleanStr(spec.stage, 32)}".`,
+        userPrompt ? `Author instructions: ${cleanStr(userPrompt, 300)}` : '',
+        'Polish and fill gaps for this ONE slide. Return ONE flat JSON object { "heading", "subtitle", "bullets": [...], "callout", "notes", "reason" }:',
+        JSON.stringify(slide),
+      ]
+        .filter(Boolean)
+        .join('\n');
+      const parsed = await promptNanoStructured<any>(lm, singleSystemPrompt, prompt, SLIDE_ITEM_SCHEMA, signal);
+      const item = unwrapSingleItem(parsed, 'slides');
+      if (!item) return;
+      const prop = buildSlideProposal(idx, slide, item);
+      if (prop) emitProposal(prop);
+    };
 
     for (let b = 0; b < batches.length; b++) {
       if (signal?.aborted) {
@@ -776,6 +1039,23 @@ async function guideSlideDeck(
         break;
       }
       const batch = batches[b];
+      if (batch.length === 1) {
+        const entry = batch[0];
+        const label = cleanStr(entry.slide.heading || `Slide ${entry.idx + 1}`, 32);
+        onProgress?.(b, batches.length, `Polishing "${label}" (${b + 1} of ${batches.length})…`);
+        try {
+          await enrichSingleSlide(entry);
+          batchesRun += 1;
+        } catch (err: any) {
+          if (err?.name === 'AbortError' || signal?.aborted) {
+            aborted = true;
+            break;
+          }
+          warnings.push(`Slide "${label}" skipped: ${cleanStr(err?.message || 'parse error', 90)}`);
+        }
+        continue;
+      }
+
       onProgress?.(b, batches.length, `Polishing slides batch ${b + 1} of ${batches.length}…`);
       const prompt = [
         `Deck title: "${cleanStr(spec.title, 72)}" | Audience: "${cleanStr(spec.stage, 32)}".`,
@@ -787,70 +1067,43 @@ async function guideSlideDeck(
         .join('\n');
 
       try {
-        const parsed = await promptNanoStructured<{ slides?: any[] }>(lm, systemPrompt, prompt, SLIDE_SCHEMA, signal);
+        const parsed = await promptNanoStructured<{ slides?: any[] }>(lm, batchSystemPrompt, prompt, SLIDE_SCHEMA, signal);
         batchesRun += 1;
         const byIdx = new Map(batch.map((x) => [x.idx, x.slide]));
         for (const item of Array.isArray(parsed?.slides) ? parsed.slides : []) {
           const idx = Number(item?.idx);
           const orig = byIdx.get(idx);
           if (!orig) continue;
-          const heading = cleanStr(item?.heading || orig.heading, 68) || orig.heading;
-          const subtitle = cleanStr(item?.subtitle ?? orig.subtitle ?? '', 84);
-          const bullets = (Array.isArray(item?.bullets) ? item.bullets : orig.bullets)
-            .map((b: unknown) => cleanStr(b, 110))
-            .filter(Boolean)
-            .slice(0, 4);
-          const callout = cleanStr(item?.callout ?? orig.callout ?? '', 120);
-          const notes = cleanStr(item?.notes ?? orig.notes ?? '', 180);
-
-          const diffs: NanoFieldDiff[] = [];
-          const patch: Record<string, any> = {};
-          if (normalizeCompare(heading) !== normalizeCompare(orig.heading)) {
-            diffs.push({ field: 'heading', label: 'Heading', before: orig.heading, after: heading });
-            patch.heading = heading;
-          }
-          if (subtitle && normalizeCompare(subtitle) !== normalizeCompare(orig.subtitle)) {
-            diffs.push({ field: 'subtitle', label: 'Subtitle', before: orig.subtitle || '(blank)', after: subtitle });
-            patch.subtitle = subtitle;
-          }
-          const origBulletsStr = (orig.bullets || []).join(' • ');
-          const nextBulletsStr = bullets.join(' • ');
-          if (bullets.length > 0 && normalizeCompare(nextBulletsStr) !== normalizeCompare(origBulletsStr)) {
-            diffs.push({ field: 'bullets', label: 'Bullets', before: origBulletsStr || '(none)', after: nextBulletsStr });
-            patch.bullets = bullets;
-          }
-          if (callout && normalizeCompare(callout) !== normalizeCompare(orig.callout)) {
-            diffs.push({ field: 'callout', label: 'Callout', before: orig.callout || '(blank)', after: callout });
-            patch.callout = callout;
-          }
-          if (notes && normalizeCompare(notes) !== normalizeCompare(orig.notes)) {
-            diffs.push({ field: 'notes', label: 'Speaker Notes', before: orig.notes || '(blank)', after: notes });
-            patch.notes = notes;
-          }
-          if (diffs.length > 0) {
-            proposals.push({
-              id: `slide-upd-${idx}`,
-              kind: 'slide-deck',
-              action: 'update',
-              targetIndex: idx,
-              badge: `S${idx + 1}`,
-              title: heading,
-              reason: cleanStr(item?.reason || '', 110) || undefined,
-              diffs,
-              payload: patch,
-              defaultApproved: true,
-            });
-          }
+          const prop = buildSlideProposal(idx, orig, item);
+          if (prop) emitProposal(prop);
         }
       } catch (err: any) {
         if (err?.name === 'AbortError' || signal?.aborted) {
           aborted = true;
           break;
         }
-        warnings.push(`Slide batch ${b + 1} skipped: ${cleanStr(err?.message || 'parse error', 90)}`);
+        let rescuedAny = false;
+        for (const entry of batch) {
+          if (signal?.aborted) {
+            aborted = true;
+            break;
+          }
+          try {
+            await enrichSingleSlide(entry);
+            rescuedAny = true;
+          } catch (singleErr: any) {
+            if (singleErr?.name === 'AbortError' || signal?.aborted) {
+              aborted = true;
+              break;
+            }
+            warnings.push(`Slide ${entry.idx + 1} skipped: ${cleanStr(singleErr?.message || 'parse error', 90)}`);
+          }
+        }
+        if (rescuedAny) batchesRun += 1;
+        else if (!aborted) warnings.push(`Slide batch ${b + 1} skipped: ${cleanStr(err?.message || 'parse error', 90)}`);
       }
     }
-    onProgress?.(batchesRun, batches.length, 'Review ready.');
+    onProgress?.(batchesRun, batches.length, aborted ? 'Stopped — review suggestions collected so far.' : 'Review ready.');
     return {
       mode,
       kind: 'slide-deck',
@@ -877,7 +1130,7 @@ async function guideSlideDeck(
 
   if (parsed?.title && normalizeCompare(parsed.title) !== normalizeCompare(spec.title)) {
     const nextTitle = cleanStr(parsed.title, 72);
-    proposals.push({
+    emitProposal({
       id: 'slide-meta-0',
       kind: 'slide-deck',
       action: 'meta',
@@ -900,7 +1153,7 @@ async function guideSlideDeck(
     const callout = cleanStr(s?.callout, 120);
     const notes = cleanStr(s?.notes, 180);
     const badge = cleanStr(s?.badge || `SLIDE ${i + 1}`, 18);
-    proposals.push({
+    emitProposal({
       id: `slide-draft-${i}`,
       kind: 'slide-deck',
       action: 'add',
@@ -934,6 +1187,17 @@ async function guideSlideDeck(
 // 3. HOTSPOT DIAGRAM
 // ============================================================================
 
+const HOTSPOT_ITEM_SCHEMA = {
+  type: 'object',
+  properties: {
+    label: { type: 'string' },
+    tag: { type: 'string' },
+    detail: { type: 'string' },
+    reason: { type: 'string' },
+  },
+  required: ['label', 'detail'],
+};
+
 const HOTSPOT_SCHEMA = {
   type: 'object',
   properties: {
@@ -956,6 +1220,51 @@ const HOTSPOT_SCHEMA = {
   required: ['pins'],
 };
 
+function scoreHotspotGap(p: HotspotDiagramCartridgeSpec['pins'][number]): number {
+  let gaps = 0;
+  if (!cleanStr(p.label)) gaps += 1;
+  if (!cleanStr(p.tag)) gaps += 1;
+  if (!cleanStr(p.detail) || cleanStr(p.detail).length < 18) gaps += 1;
+  return gaps;
+}
+
+function buildHotspotProposal(
+  idx: number,
+  orig: HotspotDiagramCartridgeSpec['pins'][number],
+  item: any
+): NanoProposalItem | null {
+  const label = cleanStr(item?.label || orig.label, 48) || orig.label;
+  const tag = cleanStr(item?.tag ?? orig.tag ?? '', 24);
+  const detail = cleanStr(item?.detail || orig.detail, 180) || orig.detail;
+  const diffs: NanoFieldDiff[] = [];
+  const patch: Record<string, any> = {};
+  if (normalizeCompare(label) !== normalizeCompare(orig.label)) {
+    diffs.push({ field: 'label', label: 'Pin Label', before: orig.label, after: label });
+    patch.label = label;
+  }
+  if (tag && normalizeCompare(tag) !== normalizeCompare(orig.tag)) {
+    diffs.push({ field: 'tag', label: 'Tag', before: orig.tag || '(blank)', after: tag });
+    patch.tag = tag;
+  }
+  if (normalizeCompare(detail) !== normalizeCompare(orig.detail)) {
+    diffs.push({ field: 'detail', label: 'Inspection Detail', before: orig.detail || '(blank)', after: detail });
+    patch.detail = detail;
+  }
+  if (diffs.length === 0) return null;
+  return {
+    id: `pin-upd-${idx}`,
+    kind: 'hotspot-diagram',
+    action: 'update',
+    targetIndex: idx,
+    badge: `PIN ${idx + 1}`,
+    title: label,
+    reason: cleanStr(item?.reason || '', 110) || undefined,
+    diffs,
+    payload: patch,
+    defaultApproved: true,
+  };
+}
+
 async function guideHotspotDiagram(
   lm: NanoLanguageModelLike,
   spec: HotspotDiagramCartridgeSpec,
@@ -963,18 +1272,46 @@ async function guideHotspotDiagram(
   userPrompt: string,
   batchSize: number,
   signal: AbortSignal | undefined,
-  onProgress: RunStudioNanoGuideOptions['onProgress']
+  onProgress: RunStudioNanoGuideOptions['onProgress'],
+  onProposal: RunStudioNanoGuideOptions['onProposal']
 ): Promise<NanoGuideResult> {
   const proposals: NanoProposalItem[] = [];
   const warnings: string[] = [];
   let batchesRun = 0;
   let aborted = false;
 
+  const emitProposal = (p: NanoProposalItem) => {
+    proposals.push(p);
+    onProposal?.(p);
+  };
+
   if (mode === 'enrich') {
     const indexed = spec.pins.map((p, idx) => ({ idx, pin: p }));
-    const batches = chunkArray(indexed, batchSize || DEFAULT_HOTSPOT_BATCH_SIZE);
-    const systemPrompt =
+    const { ordered } = orderGapFirst(indexed, (x) => scoreHotspotGap(x.pin));
+    const effectiveBatchSize = batchSize > 0 ? batchSize : DEFAULT_HOTSPOT_BATCH_SIZE;
+    const batches = chunkArray(ordered, effectiveBatchSize);
+
+    const singleSystemPrompt =
+      'You enrich ONE interactive hotspot diagram pin on-device for Lumina Cartridge Studio. Improve the label, short category tag, and accurate 1-2 sentence inspection detail. Return ONE flat JSON object only.';
+    const batchSystemPrompt =
       'You enrich interactive hotspot diagram pins on-device for Lumina Cartridge Studio. Improve labels, short category tags, and accurate 1-2 sentence inspection details. Return strict JSON only.';
+
+    const enrichSinglePin = async (entry: { idx: number; pin: HotspotDiagramCartridgeSpec['pins'][number] }) => {
+      const { idx, pin } = entry;
+      const prompt = [
+        `Diagram: "${cleanStr(spec.title, 72)}" | Pin ${idx + 1} of ${spec.pins.length} | Audience: "${cleanStr(spec.stage, 32)}".`,
+        userPrompt ? `Author instructions: ${cleanStr(userPrompt, 300)}` : '',
+        'Enrich this ONE pin and fill any gaps. Return ONE flat JSON object { "label", "tag", "detail", "reason" }:',
+        JSON.stringify({ label: pin.label, tag: pin.tag || '', detail: pin.detail }),
+      ]
+        .filter(Boolean)
+        .join('\n');
+      const parsed = await promptNanoStructured<any>(lm, singleSystemPrompt, prompt, HOTSPOT_ITEM_SCHEMA, signal);
+      const item = unwrapSingleItem(parsed, 'pins');
+      if (!item) return;
+      const prop = buildHotspotProposal(idx, pin, item);
+      if (prop) emitProposal(prop);
+    };
 
     for (let b = 0; b < batches.length; b++) {
       if (signal?.aborted) {
@@ -982,6 +1319,23 @@ async function guideHotspotDiagram(
         break;
       }
       const batch = batches[b];
+      if (batch.length === 1) {
+        const entry = batch[0];
+        const label = cleanStr(entry.pin.label || `Pin ${entry.idx + 1}`, 32);
+        onProgress?.(b, batches.length, `Checking pin "${label}" (${b + 1} of ${batches.length})…`);
+        try {
+          await enrichSinglePin(entry);
+          batchesRun += 1;
+        } catch (err: any) {
+          if (err?.name === 'AbortError' || signal?.aborted) {
+            aborted = true;
+            break;
+          }
+          warnings.push(`Pin "${label}" skipped: ${cleanStr(err?.message || 'parse error', 90)}`);
+        }
+        continue;
+      }
+
       onProgress?.(b, batches.length, `Checking pins batch ${b + 1} of ${batches.length}…`);
       const prompt = [
         `Diagram: "${cleanStr(spec.title, 72)}" | Audience: "${cleanStr(spec.stage, 32)}".`,
@@ -993,54 +1347,43 @@ async function guideHotspotDiagram(
         .join('\n');
 
       try {
-        const parsed = await promptNanoStructured<{ pins?: any[] }>(lm, systemPrompt, prompt, HOTSPOT_SCHEMA, signal);
+        const parsed = await promptNanoStructured<{ pins?: any[] }>(lm, batchSystemPrompt, prompt, HOTSPOT_SCHEMA, signal);
         batchesRun += 1;
         const byIdx = new Map(batch.map((x) => [x.idx, x.pin]));
         for (const item of Array.isArray(parsed?.pins) ? parsed.pins : []) {
           const idx = Number(item?.idx);
           const orig = byIdx.get(idx);
           if (!orig) continue;
-          const label = cleanStr(item?.label || orig.label, 48) || orig.label;
-          const tag = cleanStr(item?.tag ?? orig.tag ?? '', 24);
-          const detail = cleanStr(item?.detail || orig.detail, 180) || orig.detail;
-          const diffs: NanoFieldDiff[] = [];
-          const patch: Record<string, any> = {};
-          if (normalizeCompare(label) !== normalizeCompare(orig.label)) {
-            diffs.push({ field: 'label', label: 'Pin Label', before: orig.label, after: label });
-            patch.label = label;
-          }
-          if (tag && normalizeCompare(tag) !== normalizeCompare(orig.tag)) {
-            diffs.push({ field: 'tag', label: 'Tag', before: orig.tag || '(blank)', after: tag });
-            patch.tag = tag;
-          }
-          if (normalizeCompare(detail) !== normalizeCompare(orig.detail)) {
-            diffs.push({ field: 'detail', label: 'Inspection Detail', before: orig.detail || '(blank)', after: detail });
-            patch.detail = detail;
-          }
-          if (diffs.length > 0) {
-            proposals.push({
-              id: `pin-upd-${idx}`,
-              kind: 'hotspot-diagram',
-              action: 'update',
-              targetIndex: idx,
-              badge: `PIN ${idx + 1}`,
-              title: label,
-              reason: cleanStr(item?.reason || '', 110) || undefined,
-              diffs,
-              payload: patch,
-              defaultApproved: true,
-            });
-          }
+          const prop = buildHotspotProposal(idx, orig, item);
+          if (prop) emitProposal(prop);
         }
       } catch (err: any) {
         if (err?.name === 'AbortError' || signal?.aborted) {
           aborted = true;
           break;
         }
-        warnings.push(`Pin batch ${b + 1} skipped: ${cleanStr(err?.message || 'parse error', 90)}`);
+        let rescuedAny = false;
+        for (const entry of batch) {
+          if (signal?.aborted) {
+            aborted = true;
+            break;
+          }
+          try {
+            await enrichSinglePin(entry);
+            rescuedAny = true;
+          } catch (singleErr: any) {
+            if (singleErr?.name === 'AbortError' || signal?.aborted) {
+              aborted = true;
+              break;
+            }
+            warnings.push(`Pin ${entry.idx + 1} skipped: ${cleanStr(singleErr?.message || 'parse error', 90)}`);
+          }
+        }
+        if (rescuedAny) batchesRun += 1;
+        else if (!aborted) warnings.push(`Pin batch ${b + 1} skipped: ${cleanStr(err?.message || 'parse error', 90)}`);
       }
     }
-    onProgress?.(batchesRun, batches.length, 'Review ready.');
+    onProgress?.(batchesRun, batches.length, aborted ? 'Stopped — review suggestions collected so far.' : 'Review ready.');
     return {
       mode,
       kind: 'hotspot-diagram',
@@ -1067,7 +1410,7 @@ async function guideHotspotDiagram(
 
   if (parsed?.title && normalizeCompare(parsed.title) !== normalizeCompare(spec.title)) {
     const nextTitle = cleanStr(parsed.title, 72);
-    proposals.push({
+    emitProposal({
       id: 'pin-meta-0',
       kind: 'hotspot-diagram',
       action: 'meta',
@@ -1090,7 +1433,7 @@ async function guideHotspotDiagram(
     const row = Math.floor(i / 3);
     const x = Math.round(140 + col * 180);
     const y = Math.round(125 + row * 110);
-    proposals.push({
+    emitProposal({
       id: `pin-draft-${i}`,
       kind: 'hotspot-diagram',
       action: 'add',
@@ -1122,6 +1465,27 @@ async function guideHotspotDiagram(
 // ============================================================================
 // 4. SCENARIO QUIZ
 // ============================================================================
+
+const QUIZ_ITEM_SCHEMA = {
+  type: 'object',
+  properties: {
+    situation: { type: 'string' },
+    reason: { type: 'string' },
+    options: {
+      type: 'array',
+      items: {
+        type: 'object',
+        properties: {
+          label: { type: 'string' },
+          correct: { type: 'boolean' },
+          feedback: { type: 'string' },
+        },
+        required: ['label', 'correct', 'feedback'],
+      },
+    },
+  },
+  required: ['situation', 'options'],
+};
 
 const QUIZ_SCHEMA = {
   type: 'object',
@@ -1177,6 +1541,52 @@ function sanitizeQuizOptions(rawOptions: any[]): Array<{ label: string; correct:
   return cleaned;
 }
 
+function scoreQuizGap(q: ScenarioQuizCartridgeSpec['questions'][number]): number {
+  let gaps = 0;
+  if (!cleanStr(q.situation)) gaps += 1;
+  if (!Array.isArray(q.options) || q.options.length < 3) gaps += 1;
+  if (Array.isArray(q.options) && q.options.some((o) => !cleanStr(o.feedback))) gaps += 1;
+  return gaps;
+}
+
+function buildQuizProposal(
+  idx: number,
+  orig: ScenarioQuizCartridgeSpec['questions'][number],
+  item: any
+): NanoProposalItem | null {
+  const situation = cleanStr(item?.situation || orig.situation, 180) || orig.situation;
+  const options = sanitizeQuizOptions(item?.options);
+  if (options.length < 2) return null;
+
+  const diffs: NanoFieldDiff[] = [];
+  if (normalizeCompare(situation) !== normalizeCompare(orig.situation)) {
+    diffs.push({ field: 'situation', label: 'Situation', before: orig.situation, after: situation });
+  }
+  const origOptSummary = orig.options.map((o) => `${o.correct ? '✓' : '·'} ${o.label}`).join(' | ');
+  const nextOptSummary = options.map((o) => `${o.correct ? '✓' : '·'} ${o.label}`).join(' | ');
+  const origFbSummary = orig.options.map((o) => o.feedback).join(' | ');
+  const nextFbSummary = options.map((o) => o.feedback).join(' | ');
+  if (normalizeCompare(origOptSummary) !== normalizeCompare(nextOptSummary)) {
+    diffs.push({ field: 'options', label: 'Options', before: origOptSummary, after: nextOptSummary });
+  }
+  if (normalizeCompare(origFbSummary) !== normalizeCompare(nextFbSummary)) {
+    diffs.push({ field: 'feedback', label: 'Feedback', before: origFbSummary, after: nextFbSummary });
+  }
+  if (diffs.length === 0) return null;
+  return {
+    id: `quiz-upd-${idx}`,
+    kind: 'scenario-quiz',
+    action: 'update',
+    targetIndex: idx,
+    badge: `Q${idx + 1}`,
+    title: situation.slice(0, 64),
+    reason: cleanStr(item?.reason || '', 110) || undefined,
+    diffs,
+    payload: { situation, options },
+    defaultApproved: true,
+  };
+}
+
 async function guideScenarioQuiz(
   lm: NanoLanguageModelLike,
   spec: ScenarioQuizCartridgeSpec,
@@ -1184,18 +1594,46 @@ async function guideScenarioQuiz(
   userPrompt: string,
   batchSize: number,
   signal: AbortSignal | undefined,
-  onProgress: RunStudioNanoGuideOptions['onProgress']
+  onProgress: RunStudioNanoGuideOptions['onProgress'],
+  onProposal: RunStudioNanoGuideOptions['onProposal']
 ): Promise<NanoGuideResult> {
   const proposals: NanoProposalItem[] = [];
   const warnings: string[] = [];
   let batchesRun = 0;
   let aborted = false;
 
+  const emitProposal = (p: NanoProposalItem) => {
+    proposals.push(p);
+    onProposal?.(p);
+  };
+
   if (mode === 'enrich') {
     const indexed = spec.questions.map((q, idx) => ({ idx, q }));
-    const batches = chunkArray(indexed, batchSize || DEFAULT_QUIZ_BATCH_SIZE);
-    const systemPrompt =
+    const { ordered } = orderGapFirst(indexed, (x) => scoreQuizGap(x.q));
+    const effectiveBatchSize = batchSize > 0 ? batchSize : DEFAULT_QUIZ_BATCH_SIZE;
+    const batches = chunkArray(ordered, effectiveBatchSize);
+
+    const singleSystemPrompt =
+      'You improve ONE scenario-based multiple-choice question on-device for Lumina Cartridge Studio. Ensure the scenario is realistic, has 3 clear options with exactly ONE correct:true, and misconception-specific feedback. Return ONE flat JSON object only.';
+    const batchSystemPrompt =
       'You improve scenario-based multiple-choice questions on-device for Lumina Cartridge Studio. Ensure each scenario is realistic, has 3 clear options with exactly ONE correct:true, and misconception-specific feedback. Return strict JSON only.';
+
+    const enrichSingleQuiz = async (entry: { idx: number; q: ScenarioQuizCartridgeSpec['questions'][number] }) => {
+      const { idx, q } = entry;
+      const prompt = [
+        `Quiz: "${cleanStr(spec.title, 72)}" | Question ${idx + 1} of ${spec.questions.length} | Audience: "${cleanStr(spec.stage, 32)}".`,
+        userPrompt ? `Author instructions: ${cleanStr(userPrompt, 300)}` : '',
+        'Refine this ONE scenario and fill any missing feedback. Return ONE flat JSON object { "situation", "options": [ { "label", "correct", "feedback" } ], "reason" }:',
+        JSON.stringify(q),
+      ]
+        .filter(Boolean)
+        .join('\n');
+      const parsed = await promptNanoStructured<any>(lm, singleSystemPrompt, prompt, QUIZ_ITEM_SCHEMA, signal);
+      const item = unwrapSingleItem(parsed, 'questions');
+      if (!item) return;
+      const prop = buildQuizProposal(idx, q, item);
+      if (prop) emitProposal(prop);
+    };
 
     for (let b = 0; b < batches.length; b++) {
       if (signal?.aborted) {
@@ -1203,6 +1641,22 @@ async function guideScenarioQuiz(
         break;
       }
       const batch = batches[b];
+      if (batch.length === 1) {
+        const entry = batch[0];
+        onProgress?.(b, batches.length, `Refining scenario Q${entry.idx + 1} (${b + 1} of ${batches.length})…`);
+        try {
+          await enrichSingleQuiz(entry);
+          batchesRun += 1;
+        } catch (err: any) {
+          if (err?.name === 'AbortError' || signal?.aborted) {
+            aborted = true;
+            break;
+          }
+          warnings.push(`Scenario Q${entry.idx + 1} skipped: ${cleanStr(err?.message || 'parse error', 90)}`);
+        }
+        continue;
+      }
+
       onProgress?.(b, batches.length, `Refining scenarios batch ${b + 1} of ${batches.length}…`);
       const prompt = [
         `Quiz: "${cleanStr(spec.title, 72)}" | Audience: "${cleanStr(spec.stage, 32)}".`,
@@ -1214,55 +1668,43 @@ async function guideScenarioQuiz(
         .join('\n');
 
       try {
-        const parsed = await promptNanoStructured<{ questions?: any[] }>(lm, systemPrompt, prompt, QUIZ_SCHEMA, signal);
+        const parsed = await promptNanoStructured<{ questions?: any[] }>(lm, batchSystemPrompt, prompt, QUIZ_SCHEMA, signal);
         batchesRun += 1;
         const byIdx = new Map(batch.map((x) => [x.idx, x.q]));
         for (const item of Array.isArray(parsed?.questions) ? parsed.questions : []) {
           const idx = Number(item?.idx);
           const orig = byIdx.get(idx);
           if (!orig) continue;
-          const situation = cleanStr(item?.situation || orig.situation, 180) || orig.situation;
-          const options = sanitizeQuizOptions(item?.options);
-          if (options.length < 2) continue;
-
-          const diffs: NanoFieldDiff[] = [];
-          if (normalizeCompare(situation) !== normalizeCompare(orig.situation)) {
-            diffs.push({ field: 'situation', label: 'Situation', before: orig.situation, after: situation });
-          }
-          const origOptSummary = orig.options.map((o) => `${o.correct ? '✓' : '·'} ${o.label}`).join(' | ');
-          const nextOptSummary = options.map((o) => `${o.correct ? '✓' : '·'} ${o.label}`).join(' | ');
-          const origFbSummary = orig.options.map((o) => o.feedback).join(' | ');
-          const nextFbSummary = options.map((o) => o.feedback).join(' | ');
-          if (normalizeCompare(origOptSummary) !== normalizeCompare(nextOptSummary)) {
-            diffs.push({ field: 'options', label: 'Options', before: origOptSummary, after: nextOptSummary });
-          }
-          if (normalizeCompare(origFbSummary) !== normalizeCompare(nextFbSummary)) {
-            diffs.push({ field: 'feedback', label: 'Feedback', before: origFbSummary, after: nextFbSummary });
-          }
-          if (diffs.length > 0) {
-            proposals.push({
-              id: `quiz-upd-${idx}`,
-              kind: 'scenario-quiz',
-              action: 'update',
-              targetIndex: idx,
-              badge: `Q${idx + 1}`,
-              title: situation.slice(0, 64),
-              reason: cleanStr(item?.reason || '', 110) || undefined,
-              diffs,
-              payload: { situation, options },
-              defaultApproved: true,
-            });
-          }
+          const prop = buildQuizProposal(idx, orig, item);
+          if (prop) emitProposal(prop);
         }
       } catch (err: any) {
         if (err?.name === 'AbortError' || signal?.aborted) {
           aborted = true;
           break;
         }
-        warnings.push(`Quiz batch ${b + 1} skipped: ${cleanStr(err?.message || 'parse error', 90)}`);
+        let rescuedAny = false;
+        for (const entry of batch) {
+          if (signal?.aborted) {
+            aborted = true;
+            break;
+          }
+          try {
+            await enrichSingleQuiz(entry);
+            rescuedAny = true;
+          } catch (singleErr: any) {
+            if (singleErr?.name === 'AbortError' || signal?.aborted) {
+              aborted = true;
+              break;
+            }
+            warnings.push(`Scenario Q${entry.idx + 1} skipped: ${cleanStr(singleErr?.message || 'parse error', 90)}`);
+          }
+        }
+        if (rescuedAny) batchesRun += 1;
+        else if (!aborted) warnings.push(`Quiz batch ${b + 1} skipped: ${cleanStr(err?.message || 'parse error', 90)}`);
       }
     }
-    onProgress?.(batchesRun, batches.length, 'Review ready.');
+    onProgress?.(batchesRun, batches.length, aborted ? 'Stopped — review suggestions collected so far.' : 'Review ready.');
     return {
       mode,
       kind: 'scenario-quiz',
@@ -1289,7 +1731,7 @@ async function guideScenarioQuiz(
 
   if (parsed?.title && normalizeCompare(parsed.title) !== normalizeCompare(spec.title)) {
     const nextTitle = cleanStr(parsed.title, 72);
-    proposals.push({
+    emitProposal({
       id: 'quiz-meta-0',
       kind: 'scenario-quiz',
       action: 'meta',
@@ -1305,7 +1747,7 @@ async function guideScenarioQuiz(
     const situation = cleanStr(q?.situation, 180);
     const options = sanitizeQuizOptions(q?.options);
     if (!situation || options.length < 2) return;
-    proposals.push({
+    emitProposal({
       id: `quiz-draft-${i}`,
       kind: 'scenario-quiz',
       action: 'add',
@@ -1341,6 +1783,17 @@ async function guideScenarioQuiz(
 // ============================================================================
 // 5 & 6. DRAG-BUCKET (Category Sort) & DRAG-ORDER (Step Sequencer)
 // ============================================================================
+
+const DRAG_ITEM_SCHEMA = {
+  type: 'object',
+  properties: {
+    label: { type: 'string' },
+    group: { type: 'string' },
+    hint: { type: 'string' },
+    reason: { type: 'string' },
+  },
+  required: ['label', 'group', 'hint'],
+};
 
 const DRAG_ENRICH_SCHEMA = {
   type: 'object',
@@ -1396,6 +1849,62 @@ const DRAG_DRAFT_SCHEMA = {
   required: ['items'],
 };
 
+function scoreDragGap(item: DragMatchCartridgeSpec['items'][number], validAccepts: Set<string>): number {
+  let gaps = 0;
+  if (!cleanStr(item.label)) gaps += 1;
+  if (!cleanStr(item.hint)) gaps += 1;
+  if (!validAccepts.has(item.group)) gaps += 1;
+  return gaps;
+}
+
+function buildDragProposal(
+  kind: DragMatchCartridgeSpec['kind'],
+  isOrder: boolean,
+  idx: number,
+  orig: DragMatchCartridgeSpec['items'][number],
+  row: any,
+  validAccepts: Set<string>,
+  zoneLabelByAccept: Map<string, string>
+): NanoProposalItem | null {
+  const label = cleanStr(row?.label || orig.label, 64) || orig.label;
+  const rawGroup = cleanStr(row?.group || orig.group, 32);
+  const group = validAccepts.has(rawGroup) ? rawGroup : orig.group;
+  const hint = cleanStr(row?.hint ?? orig.hint ?? '', 120);
+
+  const diffs: NanoFieldDiff[] = [];
+  const patch: Record<string, any> = {};
+  if (normalizeCompare(label) !== normalizeCompare(orig.label)) {
+    diffs.push({ field: 'label', label: isOrder ? 'Step Text' : 'Card Label', before: orig.label, after: label });
+    patch.label = label;
+  }
+  if (!isOrder && normalizeCompare(group) !== normalizeCompare(orig.group)) {
+    diffs.push({
+      field: 'group',
+      label: 'Category Bin',
+      before: zoneLabelByAccept.get(orig.group) || orig.group,
+      after: zoneLabelByAccept.get(group) || group,
+    });
+    patch.group = group;
+  }
+  if (hint && normalizeCompare(hint) !== normalizeCompare(orig.hint)) {
+    diffs.push({ field: 'hint', label: 'Hint', before: orig.hint || '(blank)', after: hint });
+    patch.hint = hint;
+  }
+  if (diffs.length === 0) return null;
+  return {
+    id: `drag-upd-${idx}`,
+    kind,
+    action: 'update',
+    targetIndex: idx,
+    badge: isOrder ? `STEP ${idx + 1}` : `CARD ${idx + 1}`,
+    title: label,
+    reason: cleanStr(row?.reason || '', 110) || undefined,
+    diffs,
+    payload: patch,
+    defaultApproved: true,
+  };
+}
+
 async function guideDragMatch(
   lm: NanoLanguageModelLike,
   spec: DragMatchCartridgeSpec,
@@ -1403,7 +1912,8 @@ async function guideDragMatch(
   userPrompt: string,
   batchSize: number,
   signal: AbortSignal | undefined,
-  onProgress: RunStudioNanoGuideOptions['onProgress']
+  onProgress: RunStudioNanoGuideOptions['onProgress'],
+  onProposal: RunStudioNanoGuideOptions['onProposal']
 ): Promise<NanoGuideResult> {
   const proposals: NanoProposalItem[] = [];
   const warnings: string[] = [];
@@ -1411,14 +1921,45 @@ async function guideDragMatch(
   let aborted = false;
   const isOrder = spec.kind === 'drag-order';
 
+  const emitProposal = (p: NanoProposalItem) => {
+    proposals.push(p);
+    onProposal?.(p);
+  };
+
   if (mode === 'enrich') {
     const validAccepts = new Set(spec.zones.map((z) => z.accept));
     const zoneLabelByAccept = new Map(spec.zones.map((z) => [z.accept, z.label]));
     const indexed = spec.items.map((item, idx) => ({ idx, item }));
-    const batches = chunkArray(indexed, batchSize || DEFAULT_SORT_BATCH_SIZE);
-    const systemPrompt = isOrder
+    const { ordered } = orderGapFirst(indexed, (x) => scoreDragGap(x.item, validAccepts));
+    const effectiveBatchSize = batchSize > 0 ? batchSize : DEFAULT_SORT_BATCH_SIZE;
+    const batches = chunkArray(ordered, effectiveBatchSize);
+
+    const singleSystemPrompt = isOrder
+      ? 'You polish ONE ordered step-sequencer item on-device for Lumina Cartridge Studio. Sharpen the step label and write a helpful clue/hint explaining why it belongs at this step. Keep the group value exact. Return ONE flat JSON object only.'
+      : 'You verify ONE category-sorting card on-device for Lumina Cartridge Studio. Check that the card is assigned to the factually correct bin (`group` MUST match one of the provided zone `accept` keys), polish the label, and add a concise hint. Return ONE flat JSON object only.';
+    const batchSystemPrompt = isOrder
       ? 'You polish ordered step-sequencer activities on-device for Lumina Cartridge Studio. Sharpen each step label and write a helpful clue/hint explaining why it belongs at that step. Keep each group value exact. Return strict JSON only.'
       : 'You verify category-sorting cards on-device for Lumina Cartridge Studio. Check that each card is assigned to the factually correct bin (`group` MUST match one of the provided zone `accept` keys), polish labels, and add concise hints. Return strict JSON only.';
+
+    const zonesJson = JSON.stringify(spec.zones.map((z) => ({ label: z.label, accept: z.accept })));
+
+    const enrichSingleDrag = async (entry: { idx: number; item: DragMatchCartridgeSpec['items'][number] }) => {
+      const { idx, item } = entry;
+      const prompt = [
+        `Activity: "${cleanStr(spec.title, 72)}" | Mode: ${isOrder ? 'Ordered Steps' : 'Category Bins'} | Audience: "${cleanStr(spec.stage, 32)}".`,
+        `Available zones: ${zonesJson}`,
+        userPrompt ? `Author instructions: ${cleanStr(userPrompt, 300)}` : '',
+        `Verify and fill gaps for this ONE ${isOrder ? 'step' : 'card'}. Return ONE flat JSON object { "label", "group", "hint", "reason" }:`,
+        JSON.stringify({ label: item.label, group: item.group, hint: item.hint || '' }),
+      ]
+        .filter(Boolean)
+        .join('\n');
+      const parsed = await promptNanoStructured<any>(lm, singleSystemPrompt, prompt, DRAG_ITEM_SCHEMA, signal);
+      const row = unwrapSingleItem(parsed, 'items');
+      if (!row) return;
+      const prop = buildDragProposal(spec.kind, isOrder, idx, item, row, validAccepts, zoneLabelByAccept);
+      if (prop) emitProposal(prop);
+    };
 
     for (let b = 0; b < batches.length; b++) {
       if (signal?.aborted) {
@@ -1426,10 +1967,27 @@ async function guideDragMatch(
         break;
       }
       const batch = batches[b];
+      if (batch.length === 1) {
+        const entry = batch[0];
+        const label = cleanStr(entry.item.label || `${isOrder ? 'Step' : 'Card'} ${entry.idx + 1}`, 32);
+        onProgress?.(b, batches.length, `Checking "${label}" (${b + 1} of ${batches.length})…`);
+        try {
+          await enrichSingleDrag(entry);
+          batchesRun += 1;
+        } catch (err: any) {
+          if (err?.name === 'AbortError' || signal?.aborted) {
+            aborted = true;
+            break;
+          }
+          warnings.push(`${isOrder ? 'Step' : 'Card'} "${label}" skipped: ${cleanStr(err?.message || 'parse error', 90)}`);
+        }
+        continue;
+      }
+
       onProgress?.(b, batches.length, `Checking ${isOrder ? 'steps' : 'cards'} batch ${b + 1} of ${batches.length}…`);
       const prompt = [
         `Activity: "${cleanStr(spec.title, 72)}" | Mode: ${isOrder ? 'Ordered Steps' : 'Category Bins'} | Audience: "${cleanStr(spec.stage, 32)}".`,
-        `Available zones: ${JSON.stringify(spec.zones.map((z) => ({ label: z.label, accept: z.accept })))}`,
+        `Available zones: ${zonesJson}`,
         userPrompt ? `Author instructions: ${cleanStr(userPrompt, 300)}` : '',
         'Return JSON { "items": [ { "idx", "label", "group", "hint", "reason" } ] }:',
         JSON.stringify(batch.map(({ idx, item }) => ({ idx, label: item.label, group: item.group, hint: item.hint || '' }))),
@@ -1438,62 +1996,44 @@ async function guideDragMatch(
         .join('\n');
 
       try {
-        const parsed = await promptNanoStructured<{ items?: any[] }>(lm, systemPrompt, prompt, DRAG_ENRICH_SCHEMA, signal);
+        const parsed = await promptNanoStructured<{ items?: any[] }>(lm, batchSystemPrompt, prompt, DRAG_ENRICH_SCHEMA, signal);
         batchesRun += 1;
         const byIdx = new Map(batch.map((x) => [x.idx, x.item]));
         for (const row of Array.isArray(parsed?.items) ? parsed.items : []) {
           const idx = Number(row?.idx);
           const orig = byIdx.get(idx);
           if (!orig) continue;
-          const label = cleanStr(row?.label || orig.label, 64) || orig.label;
-          const rawGroup = cleanStr(row?.group || orig.group, 32);
-          const group = validAccepts.has(rawGroup) ? rawGroup : orig.group;
-          const hint = cleanStr(row?.hint ?? orig.hint ?? '', 120);
-
-          const diffs: NanoFieldDiff[] = [];
-          const patch: Record<string, any> = {};
-          if (normalizeCompare(label) !== normalizeCompare(orig.label)) {
-            diffs.push({ field: 'label', label: isOrder ? 'Step Text' : 'Card Label', before: orig.label, after: label });
-            patch.label = label;
-          }
-          if (!isOrder && normalizeCompare(group) !== normalizeCompare(orig.group)) {
-            diffs.push({
-              field: 'group',
-              label: 'Category Bin',
-              before: zoneLabelByAccept.get(orig.group) || orig.group,
-              after: zoneLabelByAccept.get(group) || group,
-            });
-            patch.group = group;
-          }
-          if (hint && normalizeCompare(hint) !== normalizeCompare(orig.hint)) {
-            diffs.push({ field: 'hint', label: 'Hint', before: orig.hint || '(blank)', after: hint });
-            patch.hint = hint;
-          }
-          if (diffs.length > 0) {
-            proposals.push({
-              id: `drag-upd-${idx}`,
-              kind: spec.kind,
-              action: 'update',
-              targetIndex: idx,
-              badge: isOrder ? `STEP ${idx + 1}` : `CARD ${idx + 1}`,
-              title: label,
-              reason: cleanStr(row?.reason || '', 110) || undefined,
-              diffs,
-              payload: patch,
-              defaultApproved: true,
-            });
-          }
+          const prop = buildDragProposal(spec.kind, isOrder, idx, orig, row, validAccepts, zoneLabelByAccept);
+          if (prop) emitProposal(prop);
         }
       } catch (err: any) {
         if (err?.name === 'AbortError' || signal?.aborted) {
           aborted = true;
           break;
         }
-        warnings.push(`Batch ${b + 1} skipped: ${cleanStr(err?.message || 'parse error', 90)}`);
+        let rescuedAny = false;
+        for (const entry of batch) {
+          if (signal?.aborted) {
+            aborted = true;
+            break;
+          }
+          try {
+            await enrichSingleDrag(entry);
+            rescuedAny = true;
+          } catch (singleErr: any) {
+            if (singleErr?.name === 'AbortError' || signal?.aborted) {
+              aborted = true;
+              break;
+            }
+            warnings.push(`${isOrder ? 'Step' : 'Card'} ${entry.idx + 1} skipped: ${cleanStr(singleErr?.message || 'parse error', 90)}`);
+          }
+        }
+        if (rescuedAny) batchesRun += 1;
+        else if (!aborted) warnings.push(`Batch ${b + 1} skipped: ${cleanStr(err?.message || 'parse error', 90)}`);
       }
     }
 
-    onProgress?.(batchesRun, batches.length, 'Review ready.');
+    onProgress?.(batchesRun, batches.length, aborted ? 'Stopped — review suggestions collected so far.' : 'Review ready.');
     return {
       mode,
       kind: spec.kind,
@@ -1530,7 +2070,7 @@ async function guideDragMatch(
 
   if (parsed?.title && normalizeCompare(parsed.title) !== normalizeCompare(spec.title)) {
     const nextTitle = cleanStr(parsed.title, 72);
-    proposals.push({
+    emitProposal({
       id: 'drag-meta-0',
       kind: spec.kind,
       action: 'meta',
@@ -1563,7 +2103,7 @@ async function guideDragMatch(
     : [];
 
   if (!isOrder && draftedZones.length >= 2) {
-    proposals.push({
+    emitProposal({
       id: 'drag-zones-0',
       kind: spec.kind,
       action: 'meta',
@@ -1597,7 +2137,7 @@ async function guideDragMatch(
         ? rawGroup
         : fallbackZoneAccepts[i % Math.max(1, fallbackZoneAccepts.length)] || 'group-1';
     const hint = cleanStr(it?.hint, 120);
-    proposals.push({
+    emitProposal({
       id: `drag-draft-${i}`,
       kind: spec.kind,
       action: 'add',
@@ -1630,6 +2170,16 @@ async function guideDragMatch(
 // 7. CROSSWORD LAB
 // ============================================================================
 
+const CROSSWORD_ITEM_SCHEMA = {
+  type: 'object',
+  properties: {
+    word: { type: 'string' },
+    clue: { type: 'string' },
+    reason: { type: 'string' },
+  },
+  required: ['word', 'clue'],
+};
+
 const CROSSWORD_SCHEMA = {
   type: 'object',
   properties: {
@@ -1651,6 +2201,47 @@ const CROSSWORD_SCHEMA = {
   required: ['words'],
 };
 
+function scoreCrosswordGap(w: CrosswordCartridgeSpec['words'][number]): number {
+  let gaps = 0;
+  if (cleanCrosswordWord(w.word).length < 2) gaps += 1;
+  if (!cleanStr(w.clue) || cleanStr(w.clue).length < 10) gaps += 1;
+  return gaps;
+}
+
+function buildCrosswordProposal(
+  idx: number,
+  orig: CrosswordCartridgeSpec['words'][number],
+  item: any
+): NanoProposalItem | null {
+  const word = cleanCrosswordWord(item?.word || orig.word) || cleanCrosswordWord(orig.word);
+  const clue = cleanStr(item?.clue || orig.clue, 120);
+  if (word.length < 2 || !clue) return null;
+
+  const diffs: NanoFieldDiff[] = [];
+  const patch: Record<string, any> = {};
+  if (word !== cleanCrosswordWord(orig.word)) {
+    diffs.push({ field: 'word', label: 'Word', before: orig.word, after: word });
+    patch.word = word;
+  }
+  if (normalizeCompare(clue) !== normalizeCompare(orig.clue)) {
+    diffs.push({ field: 'clue', label: 'Clue', before: orig.clue || '(blank)', after: clue });
+    patch.clue = clue;
+  }
+  if (diffs.length === 0) return null;
+  return {
+    id: `cw-upd-${idx}`,
+    kind: 'crossword',
+    action: 'update',
+    targetIndex: idx,
+    badge: word.slice(0, 12),
+    title: word,
+    reason: cleanStr(item?.reason || '', 110) || undefined,
+    diffs,
+    payload: patch,
+    defaultApproved: true,
+  };
+}
+
 async function guideCrossword(
   lm: NanoLanguageModelLike,
   spec: CrosswordCartridgeSpec,
@@ -1658,18 +2249,46 @@ async function guideCrossword(
   userPrompt: string,
   batchSize: number,
   signal: AbortSignal | undefined,
-  onProgress: RunStudioNanoGuideOptions['onProgress']
+  onProgress: RunStudioNanoGuideOptions['onProgress'],
+  onProposal: RunStudioNanoGuideOptions['onProposal']
 ): Promise<NanoGuideResult> {
   const proposals: NanoProposalItem[] = [];
   const warnings: string[] = [];
   let batchesRun = 0;
   let aborted = false;
 
+  const emitProposal = (p: NanoProposalItem) => {
+    proposals.push(p);
+    onProposal?.(p);
+  };
+
   if (mode === 'enrich') {
     const indexed = spec.words.map((w, idx) => ({ idx, w }));
-    const batches = chunkArray(indexed, batchSize || DEFAULT_CROSSWORD_BATCH_SIZE);
-    const systemPrompt =
+    const { ordered } = orderGapFirst(indexed, (x) => scoreCrosswordGap(x.w));
+    const effectiveBatchSize = batchSize > 0 ? batchSize : DEFAULT_CROSSWORD_BATCH_SIZE;
+    const batches = chunkArray(ordered, effectiveBatchSize);
+
+    const singleSystemPrompt =
+      'You polish ONE educational crossword entry on-device for Lumina Cartridge Studio. Fill a missing clue or sharpen a vague clue (never include the answer word inside its clue) and fix spelling in the UPPERCASE A-Z word. Return ONE flat JSON object only.';
+    const batchSystemPrompt =
       'You polish educational crossword puzzles on-device for Lumina Cartridge Studio. Fill missing clues, sharpen vague clues (never include the answer word inside its clue), and fix spelling in UPPERCASE A-Z words. Return strict JSON only.';
+
+    const enrichSingleWord = async (entry: { idx: number; w: CrosswordCartridgeSpec['words'][number] }) => {
+      const { idx, w } = entry;
+      const prompt = [
+        `Crossword: "${cleanStr(spec.title, 72)}" | Audience: "${cleanStr(spec.stage, 32)}".`,
+        userPrompt ? `Author instructions: ${cleanStr(userPrompt, 300)}` : '',
+        'Fill or tighten this ONE crossword entry. Return ONE flat JSON object { "word", "clue", "reason" }:',
+        JSON.stringify({ word: w.word, clue: w.clue }),
+      ]
+        .filter(Boolean)
+        .join('\n');
+      const parsed = await promptNanoStructured<any>(lm, singleSystemPrompt, prompt, CROSSWORD_ITEM_SCHEMA, signal);
+      const item = unwrapSingleItem(parsed, 'words');
+      if (!item) return;
+      const prop = buildCrosswordProposal(idx, w, item);
+      if (prop) emitProposal(prop);
+    };
 
     for (let b = 0; b < batches.length; b++) {
       if (signal?.aborted) {
@@ -1677,6 +2296,23 @@ async function guideCrossword(
         break;
       }
       const batch = batches[b];
+      if (batch.length === 1) {
+        const entry = batch[0];
+        const label = cleanStr(entry.w.word || `Word ${entry.idx + 1}`, 24);
+        onProgress?.(b, batches.length, `Checking clue for ${label} (${b + 1} of ${batches.length})…`);
+        try {
+          await enrichSingleWord(entry);
+          batchesRun += 1;
+        } catch (err: any) {
+          if (err?.name === 'AbortError' || signal?.aborted) {
+            aborted = true;
+            break;
+          }
+          warnings.push(`Word "${label}" skipped: ${cleanStr(err?.message || 'parse error', 90)}`);
+        }
+        continue;
+      }
+
       onProgress?.(b, batches.length, `Checking clues batch ${b + 1} of ${batches.length}…`);
       const prompt = [
         `Crossword: "${cleanStr(spec.title, 72)}" | Audience: "${cleanStr(spec.stage, 32)}".`,
@@ -1688,51 +2324,43 @@ async function guideCrossword(
         .join('\n');
 
       try {
-        const parsed = await promptNanoStructured<{ words?: any[] }>(lm, systemPrompt, prompt, CROSSWORD_SCHEMA, signal);
+        const parsed = await promptNanoStructured<{ words?: any[] }>(lm, batchSystemPrompt, prompt, CROSSWORD_SCHEMA, signal);
         batchesRun += 1;
         const byIdx = new Map(batch.map((x) => [x.idx, x.w]));
         for (const item of Array.isArray(parsed?.words) ? parsed.words : []) {
           const idx = Number(item?.idx);
           const orig = byIdx.get(idx);
           if (!orig) continue;
-          const word = cleanCrosswordWord(item?.word || orig.word) || cleanCrosswordWord(orig.word);
-          const clue = cleanStr(item?.clue || orig.clue, 120);
-          if (word.length < 2 || !clue) continue;
-
-          const diffs: NanoFieldDiff[] = [];
-          const patch: Record<string, any> = {};
-          if (word !== cleanCrosswordWord(orig.word)) {
-            diffs.push({ field: 'word', label: 'Word', before: orig.word, after: word });
-            patch.word = word;
-          }
-          if (normalizeCompare(clue) !== normalizeCompare(orig.clue)) {
-            diffs.push({ field: 'clue', label: 'Clue', before: orig.clue || '(blank)', after: clue });
-            patch.clue = clue;
-          }
-          if (diffs.length > 0) {
-            proposals.push({
-              id: `cw-upd-${idx}`,
-              kind: 'crossword',
-              action: 'update',
-              targetIndex: idx,
-              badge: word.slice(0, 12),
-              title: word,
-              reason: cleanStr(item?.reason || '', 110) || undefined,
-              diffs,
-              payload: patch,
-              defaultApproved: true,
-            });
-          }
+          const prop = buildCrosswordProposal(idx, orig, item);
+          if (prop) emitProposal(prop);
         }
       } catch (err: any) {
         if (err?.name === 'AbortError' || signal?.aborted) {
           aborted = true;
           break;
         }
-        warnings.push(`Crossword batch ${b + 1} skipped: ${cleanStr(err?.message || 'parse error', 90)}`);
+        let rescuedAny = false;
+        for (const entry of batch) {
+          if (signal?.aborted) {
+            aborted = true;
+            break;
+          }
+          try {
+            await enrichSingleWord(entry);
+            rescuedAny = true;
+          } catch (singleErr: any) {
+            if (singleErr?.name === 'AbortError' || signal?.aborted) {
+              aborted = true;
+              break;
+            }
+            warnings.push(`Word ${entry.idx + 1} skipped: ${cleanStr(singleErr?.message || 'parse error', 90)}`);
+          }
+        }
+        if (rescuedAny) batchesRun += 1;
+        else if (!aborted) warnings.push(`Crossword batch ${b + 1} skipped: ${cleanStr(err?.message || 'parse error', 90)}`);
       }
     }
-    onProgress?.(batchesRun, batches.length, 'Review ready.');
+    onProgress?.(batchesRun, batches.length, aborted ? 'Stopped — review suggestions collected so far.' : 'Review ready.');
     return {
       mode,
       kind: 'crossword',
@@ -1759,7 +2387,7 @@ async function guideCrossword(
 
   if (parsed?.title && normalizeCompare(parsed.title) !== normalizeCompare(spec.title)) {
     const nextTitle = cleanStr(parsed.title, 72);
-    proposals.push({
+    emitProposal({
       id: 'cw-meta-0',
       kind: 'crossword',
       action: 'meta',
@@ -1777,7 +2405,7 @@ async function guideCrossword(
     const clue = cleanStr(w?.clue, 120);
     if (word.length < 3 || !clue || seen.has(word)) return;
     seen.add(word);
-    proposals.push({
+    emitProposal({
       id: `cw-draft-${i}`,
       kind: 'crossword',
       action: 'add',
@@ -1809,6 +2437,17 @@ async function guideCrossword(
 // 8. STORYBOOK (5-Page Decodable Reader)
 // ============================================================================
 
+const STORYBOOK_ITEM_SCHEMA = {
+  type: 'object',
+  properties: {
+    heading: { type: 'string' },
+    text: { type: 'string' },
+    emoji: { type: 'string' },
+    reason: { type: 'string' },
+  },
+  required: ['text'],
+};
+
 const STORYBOOK_SCHEMA = {
   type: 'object',
   properties: {
@@ -1832,76 +2471,177 @@ const STORYBOOK_SCHEMA = {
   required: ['pages'],
 };
 
+function scoreStorybookGap(p: StorybookCartridgeSpec['pages'][number]): number {
+  let gaps = 0;
+  if (!cleanStr(p.heading)) gaps += 1;
+  if (!cleanStr(p.text)) gaps += 1;
+  if (!cleanStr(p.emoji)) gaps += 1;
+  return gaps;
+}
+
+function buildStorybookProposal(
+  idx: number,
+  orig: StorybookCartridgeSpec['pages'][number],
+  item: any
+): NanoProposalItem | null {
+  const heading = cleanStr(item?.heading ?? orig.heading ?? '', 48);
+  const text = cleanStr(item?.text || orig.text, 190) || orig.text;
+  const emoji = cleanStr(item?.emoji ?? orig.emoji ?? '', 8);
+
+  const diffs: NanoFieldDiff[] = [];
+  const patch: Record<string, any> = {};
+  if (heading && normalizeCompare(heading) !== normalizeCompare(orig.heading)) {
+    diffs.push({ field: 'heading', label: 'Page Heading', before: orig.heading || '(blank)', after: heading });
+    patch.heading = heading;
+  }
+  if (normalizeCompare(text) !== normalizeCompare(orig.text)) {
+    diffs.push({ field: 'text', label: 'Page Text', before: orig.text, after: text });
+    patch.text = text;
+  }
+  if (emoji && emoji !== (orig.emoji || '')) {
+    diffs.push({ field: 'emoji', label: 'Icon', before: orig.emoji || '(none)', after: emoji });
+    patch.emoji = emoji;
+  }
+  if (diffs.length === 0) return null;
+  return {
+    id: `book-upd-${idx}`,
+    kind: 'storybook',
+    action: 'update',
+    targetIndex: idx,
+    badge: `P${idx + 1}`,
+    title: heading || `Page ${idx + 1}`,
+    reason: cleanStr(item?.reason || '', 110) || undefined,
+    diffs,
+    payload: patch,
+    defaultApproved: true,
+  };
+}
+
 async function guideStorybook(
   lm: NanoLanguageModelLike,
   spec: StorybookCartridgeSpec,
   mode: NanoGuideMode,
   userPrompt: string,
+  batchSize: number,
   signal: AbortSignal | undefined,
-  onProgress: RunStudioNanoGuideOptions['onProgress']
+  onProgress: RunStudioNanoGuideOptions['onProgress'],
+  onProposal: RunStudioNanoGuideOptions['onProposal']
 ): Promise<NanoGuideResult> {
   const proposals: NanoProposalItem[] = [];
   const warnings: string[] = [];
+  let batchesRun = 0;
+  let aborted = false;
+
+  const emitProposal = (p: NanoProposalItem) => {
+    proposals.push(p);
+    onProposal?.(p);
+  };
 
   if (mode === 'enrich') {
-    onProgress?.(0, 1, 'Polishing decodable pages on-device…');
-    const systemPrompt =
+    const indexed = spec.pages.map((p, idx) => ({ idx, page: p }));
+    const { ordered } = orderGapFirst(indexed, (x) => scoreStorybookGap(x.page));
+    const effectiveBatchSize = batchSize > 0 ? batchSize : DEFAULT_STORYBOOK_BATCH_SIZE;
+    const batches = chunkArray(ordered, effectiveBatchSize);
+
+    const singleSystemPrompt =
+      'You polish ONE page of a 5-page decodable phonics storybook on-device for Lumina Cartridge Studio. Keep sentences short, rhythmic, age-appropriate, and aligned with the focus sound, adding a clear page heading and simple emoji icon. Return ONE flat JSON object only.';
+    const batchSystemPrompt =
       'You polish 5-page decodable phonics storybooks on-device for Lumina Cartridge Studio. Keep sentences short, rhythmic, age-appropriate, and aligned with the focus sound, adding clear page headings and simple emoji icons. Return strict JSON only.';
-    const prompt = [
-      `Book: "${cleanStr(spec.title, 72)}" | Stage: "${cleanStr(spec.stage, 32)}" | Focus sound: "${cleanStr(spec.focusSound || '', 32)}".`,
-      userPrompt ? `Author instructions: ${cleanStr(userPrompt, 300)}` : '',
-      'Return JSON { "pages": [ { "idx", "heading", "text", "emoji", "reason" } ] }:',
-      JSON.stringify(spec.pages.map((p, idx) => ({ idx, heading: p.heading || '', text: p.text, emoji: p.emoji || '' }))),
-    ]
-      .filter(Boolean)
-      .join('\n');
 
-    const parsed = await promptNanoStructured<{ pages?: any[] }>(lm, systemPrompt, prompt, STORYBOOK_SCHEMA, signal);
-    for (const item of Array.isArray(parsed?.pages) ? parsed.pages : []) {
-      const idx = Number(item?.idx);
-      const orig = spec.pages[idx];
-      if (!orig) continue;
-      const heading = cleanStr(item?.heading ?? orig.heading ?? '', 48);
-      const text = cleanStr(item?.text || orig.text, 190) || orig.text;
-      const emoji = cleanStr(item?.emoji ?? orig.emoji ?? '', 8);
+    const enrichSinglePage = async (entry: { idx: number; page: StorybookCartridgeSpec['pages'][number] }) => {
+      const { idx, page } = entry;
+      const prompt = [
+        `Book: "${cleanStr(spec.title, 72)}" | Page ${idx + 1} of ${spec.pages.length} | Stage: "${cleanStr(spec.stage, 32)}" | Focus sound: "${cleanStr(spec.focusSound || '', 32)}".`,
+        userPrompt ? `Author instructions: ${cleanStr(userPrompt, 300)}` : '',
+        'Polish and fill gaps for this ONE page. Return ONE flat JSON object { "heading", "text", "emoji", "reason" }:',
+        JSON.stringify({ heading: page.heading || '', text: page.text, emoji: page.emoji || '' }),
+      ]
+        .filter(Boolean)
+        .join('\n');
+      const parsed = await promptNanoStructured<any>(lm, singleSystemPrompt, prompt, STORYBOOK_ITEM_SCHEMA, signal);
+      const item = unwrapSingleItem(parsed, 'pages');
+      if (!item) return;
+      const prop = buildStorybookProposal(idx, page, item);
+      if (prop) emitProposal(prop);
+    };
 
-      const diffs: NanoFieldDiff[] = [];
-      const patch: Record<string, any> = {};
-      if (heading && normalizeCompare(heading) !== normalizeCompare(orig.heading)) {
-        diffs.push({ field: 'heading', label: 'Page Heading', before: orig.heading || '(blank)', after: heading });
-        patch.heading = heading;
+    for (let b = 0; b < batches.length; b++) {
+      if (signal?.aborted) {
+        aborted = true;
+        break;
       }
-      if (normalizeCompare(text) !== normalizeCompare(orig.text)) {
-        diffs.push({ field: 'text', label: 'Page Text', before: orig.text, after: text });
-        patch.text = text;
+      const batch = batches[b];
+      if (batch.length === 1) {
+        const entry = batch[0];
+        onProgress?.(b, batches.length, `Polishing Page ${entry.idx + 1} (${b + 1} of ${batches.length})…`);
+        try {
+          await enrichSinglePage(entry);
+          batchesRun += 1;
+        } catch (err: any) {
+          if (err?.name === 'AbortError' || signal?.aborted) {
+            aborted = true;
+            break;
+          }
+          warnings.push(`Page ${entry.idx + 1} skipped: ${cleanStr(err?.message || 'parse error', 90)}`);
+        }
+        continue;
       }
-      if (emoji && emoji !== (orig.emoji || '')) {
-        diffs.push({ field: 'emoji', label: 'Icon', before: orig.emoji || '(none)', after: emoji });
-        patch.emoji = emoji;
-      }
-      if (diffs.length > 0) {
-        proposals.push({
-          id: `book-upd-${idx}`,
-          kind: 'storybook',
-          action: 'update',
-          targetIndex: idx,
-          badge: `P${idx + 1}`,
-          title: heading || `Page ${idx + 1}`,
-          reason: cleanStr(item?.reason || '', 110) || undefined,
-          diffs,
-          payload: patch,
-          defaultApproved: true,
-        });
+
+      onProgress?.(b, batches.length, `Polishing pages batch ${b + 1} of ${batches.length}…`);
+      const prompt = [
+        `Book: "${cleanStr(spec.title, 72)}" | Stage: "${cleanStr(spec.stage, 32)}" | Focus sound: "${cleanStr(spec.focusSound || '', 32)}".`,
+        userPrompt ? `Author instructions: ${cleanStr(userPrompt, 300)}` : '',
+        'Return JSON { "pages": [ { "idx", "heading", "text", "emoji", "reason" } ] }:',
+        JSON.stringify(batch.map(({ idx, page }) => ({ idx, heading: page.heading || '', text: page.text, emoji: page.emoji || '' }))),
+      ]
+        .filter(Boolean)
+        .join('\n');
+
+      try {
+        const parsed = await promptNanoStructured<{ pages?: any[] }>(lm, batchSystemPrompt, prompt, STORYBOOK_SCHEMA, signal);
+        batchesRun += 1;
+        const byIdx = new Map(batch.map((x) => [x.idx, x.page]));
+        for (const item of Array.isArray(parsed?.pages) ? parsed.pages : []) {
+          const idx = Number(item?.idx);
+          const orig = byIdx.get(idx);
+          if (!orig) continue;
+          const prop = buildStorybookProposal(idx, orig, item);
+          if (prop) emitProposal(prop);
+        }
+      } catch (err: any) {
+        if (err?.name === 'AbortError' || signal?.aborted) {
+          aborted = true;
+          break;
+        }
+        let rescuedAny = false;
+        for (const entry of batch) {
+          if (signal?.aborted) {
+            aborted = true;
+            break;
+          }
+          try {
+            await enrichSinglePage(entry);
+            rescuedAny = true;
+          } catch (singleErr: any) {
+            if (singleErr?.name === 'AbortError' || signal?.aborted) {
+              aborted = true;
+              break;
+            }
+            warnings.push(`Page ${entry.idx + 1} skipped: ${cleanStr(singleErr?.message || 'parse error', 90)}`);
+          }
+        }
+        if (rescuedAny) batchesRun += 1;
+        else if (!aborted) warnings.push(`Storybook batch ${b + 1} skipped: ${cleanStr(err?.message || 'parse error', 90)}`);
       }
     }
-    onProgress?.(1, 1, 'Review ready.');
+    onProgress?.(batchesRun, batches.length, aborted ? 'Stopped — review suggestions collected so far.' : 'Review ready.');
     return {
       mode,
       kind: 'storybook',
       proposals,
       skippedAnonymousCount: 0,
-      batchesRun: 1,
-      aborted: false,
+      batchesRun,
+      aborted,
       summary: proposals.length
         ? `Prepared updates for ${proposals.length} storybook page${proposals.length === 1 ? '' : 's'}.`
         : 'Storybook pages already read smoothly — no edits proposed.',
@@ -1940,7 +2680,7 @@ async function guideStorybook(
     });
   }
   if (metaDiffs.length > 0) {
-    proposals.push({
+    emitProposal({
       id: 'book-meta-0',
       kind: 'storybook',
       action: 'meta',
@@ -1957,7 +2697,7 @@ async function guideStorybook(
     if (!text) return;
     const heading = cleanStr(p?.heading || `Page ${i + 1}`, 48);
     const emoji = cleanStr(p?.emoji || '📖', 8);
-    proposals.push({
+    emitProposal({
       id: `book-draft-${i}`,
       kind: 'storybook',
       action: 'add',
@@ -1990,7 +2730,7 @@ async function guideStorybook(
 // ============================================================================
 
 export async function runStudioNanoGuide(options: RunStudioNanoGuideOptions): Promise<NanoGuideResult> {
-  const { spec, mode, userPrompt = '', batchSize = 0, signal, onProgress, lmOverride } = options;
+  const { spec, mode, userPrompt = '', batchSize = 0, signal, onProgress, onProposal, lmOverride } = options;
   const hw = await checkStudioNanoAvailability(lmOverride);
   const lm = getNativeLanguageModelApi(lmOverride);
   if (!hw.available || !lm) {
@@ -2009,20 +2749,20 @@ export async function runStudioNanoGuide(options: RunStudioNanoGuideOptions): Pr
   try {
     switch (spec.kind) {
       case 'interactive-map':
-        return await guideInteractiveMap(lm, spec, mode, userPrompt, batchSize, signal, onProgress);
+        return await guideInteractiveMap(lm, spec, mode, userPrompt, batchSize, signal, onProgress, onProposal);
       case 'slide-deck':
-        return await guideSlideDeck(lm, spec, mode, userPrompt, batchSize, signal, onProgress);
+        return await guideSlideDeck(lm, spec, mode, userPrompt, batchSize, signal, onProgress, onProposal);
       case 'hotspot-diagram':
-        return await guideHotspotDiagram(lm, spec, mode, userPrompt, batchSize, signal, onProgress);
+        return await guideHotspotDiagram(lm, spec, mode, userPrompt, batchSize, signal, onProgress, onProposal);
       case 'scenario-quiz':
-        return await guideScenarioQuiz(lm, spec, mode, userPrompt, batchSize, signal, onProgress);
+        return await guideScenarioQuiz(lm, spec, mode, userPrompt, batchSize, signal, onProgress, onProposal);
       case 'drag-bucket':
       case 'drag-order':
-        return await guideDragMatch(lm, spec, mode, userPrompt, batchSize, signal, onProgress);
+        return await guideDragMatch(lm, spec, mode, userPrompt, batchSize, signal, onProgress, onProposal);
       case 'crossword':
-        return await guideCrossword(lm, spec, mode, userPrompt, batchSize, signal, onProgress);
+        return await guideCrossword(lm, spec, mode, userPrompt, batchSize, signal, onProgress, onProposal);
       case 'storybook':
-        return await guideStorybook(lm, spec, mode, userPrompt, signal, onProgress);
+        return await guideStorybook(lm, spec, mode, userPrompt, batchSize, signal, onProgress, onProposal);
     }
   } catch (err: any) {
     if (err?.name === 'AbortError' || signal?.aborted) {

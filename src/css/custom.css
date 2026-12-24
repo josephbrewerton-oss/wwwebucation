@@ -258,7 +258,7 @@ html[data-high-contrast="true"] .stj-card {
   outline-offset: 2px;
 }
 
-/* Accessibility: Universal High-Visibility Keyboard Focus Rings (WCAG 2.4.7 / 2.4.11) */
+/* Accessibility: Universal High-Visibility Keyboard & TV D-Pad Focus Rings (WCAG 2.4.7 / 2.4.11, CLS = 0) */
 a:focus-visible,
 button:focus-visible,
 select:focus-visible,
@@ -266,7 +266,13 @@ input:focus-visible,
 textarea:focus-visible,
 summary:focus-visible,
 [role="button"]:focus-visible,
-[tabindex]:not([tabindex="-1"]):focus-visible {
+[role="tab"]:focus-visible,
+[role="slider"]:focus-visible,
+[role="menuitem"]:focus-visible,
+[role="option"]:focus-visible,
+[tabindex]:not([tabindex="-1"]):focus-visible,
+svg [role="button"]:focus-visible,
+svg [tabindex="0"]:focus-visible {
   outline: 3px solid #0284c7;
   outline-offset: 2px;
 }
@@ -277,7 +283,13 @@ summary:focus-visible,
 [data-theme='dark'] input:focus-visible,
 [data-theme='dark'] textarea:focus-visible,
 [data-theme='dark'] [role="button"]:focus-visible,
+[data-theme='dark'] [role="tab"]:focus-visible,
+[data-theme='dark'] [role="slider"]:focus-visible,
+[data-theme='dark'] [role="menuitem"]:focus-visible,
+[data-theme='dark'] [role="option"]:focus-visible,
 [data-theme='dark'] [tabindex]:not([tabindex="-1"]):focus-visible,
+[data-theme='dark'] svg [role="button"]:focus-visible,
+[data-theme='dark'] svg [tabindex="0"]:focus-visible,
 #stj-universal-translator-bar button:focus-visible,
 #stj-universal-translator-bar select:focus-visible,
 #bsl-floating-card button:focus-visible,

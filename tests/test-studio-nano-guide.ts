@@ -222,12 +222,13 @@ async function runTests() {
     assert.ok(bytes.byteLength > 200);
   });
 
-  // 4. Chromium Issue 576432037 Malformed JSON Retry & Fence Recovery
+  // 4. Chromium Issue 576432037 Malformed JSON Retry & Fence Recovery (1-by-1 flat JSON)
   await check('Recovers cleanly from malformed first JSON attempt and markdown code fences', async () => {
-    const spec = createDefaultPreset('crossword');
+    const base = createDefaultPreset('crossword');
+    const spec = { ...base, words: base.words.slice(0, 1) };
     const { lm, calls } = createMockLm((_prompt, attempt) => {
       if (attempt === 1) return 'Sure! Here is the json: { broken_json';
-      return '```json\n{"words":[{"idx":0,"word":"MAGNET","clue":"Attracts iron and steel with invisible poles"}]}\n```';
+      return '```json\n{"word":"MAGNET","clue":"Attracts iron and steel with invisible poles"}\n```';
     });
     const res = await runStudioNanoGuide({ spec, mode: 'enrich', lmOverride: lm });
     assert.equal(calls.prompts, 2, 'Should retry once on malformed JSON');
@@ -471,6 +472,125 @@ async function runTests() {
       assert.ok(draftBytes.byteLength > 100, `${kind} drafted cartridge must compile to valid .astb bytecode`);
     });
   }
+
+  // 7. Deep-SVG Gap-First 1-by-1 Flat JSON + Live Proposal Streaming
+  await check('Deep SVG gaps are prioritized 1-by-1 with flat JSON (zero idx drift) and stream live via onProposal', async () => {
+    const regions = [];
+    // Rows 0..34 are already complete
+    for (let i = 0; i < 35; i++) {
+      regions.push({
+        code: `R${i + 1}`,
+        svgId: `country_${i + 1}`,
+        name: `Complete Nation ${i + 1}`,
+        capital: `Capital ${i + 1}`,
+        group: 'Complete Group',
+        fact: `Already filled fact ${i + 1}.`,
+      });
+    }
+    // Rows 35..39 deep in the SVG have blank gaps
+    const deepCodes: Array<[string, string, string, string]> = [
+      ['CD', 'Democratic Republic of the Congo', 'Kinshasa', 'Central Africa'],
+      ['MW', 'Malawi', 'Lilongwe', 'Southern Africa'],
+      ['ZM', 'Zambia', 'Lusaka', 'Southern Africa'],
+      ['ZW', 'Zimbabwe', 'Harare', 'Southern Africa'],
+      ['BW', 'Botswana', 'Gaborone', 'Southern Africa'],
+    ];
+    for (const [code] of deepCodes) {
+      regions.push({
+        code,
+        svgId: code,
+        name: code,
+        capital: '',
+        group: '',
+        fact: '',
+      });
+    }
+
+    const deepSpec: InteractiveMapCartridgeSpec = {
+      kind: 'interactive-map',
+      title: 'Deep Africa SVG',
+      stage: 'KS3 Geography',
+      capitalLabel: 'Capital',
+      regions,
+    };
+
+    const byCode = new Map(deepCodes.map(([c, n, cap, grp]) => [c, { n, cap, grp }]));
+    const { lm, calls } = createMockLm((prompt) => {
+      const objStart = prompt.lastIndexOf('{');
+      const row = JSON.parse(prompt.slice(objStart)) as { svgId: string; code: string };
+      const match = byCode.get(row.svgId)!;
+      // Flat single-item JSON response — NO array wrapper and NO idx!
+      return JSON.stringify({
+        name: match.n,
+        capital: match.cap,
+        group: match.grp,
+        fact: `${match.n} lies in ${match.grp}.`,
+        reason: `Filled deep gap for ${row.svgId}`,
+      });
+    });
+
+    const streamedIds: string[] = [];
+    const res = await runStudioNanoGuide({
+      spec: deepSpec,
+      mode: 'enrich',
+      lmOverride: lm,
+      onProposal: (p) => streamedIds.push(p.id),
+    });
+
+    assert.equal(calls.created, 5, 'Should only run Nano on the 5 deep gap regions (skipping 35 complete rows)');
+    assert.equal(res.batchesRun, 5, 'Default 1-by-1 mode runs 1 session per gap region');
+    assert.equal(res.proposals.length, 5);
+    assert.deepEqual(streamedIds, ['map-upd-35', 'map-upd-36', 'map-upd-37', 'map-upd-38', 'map-upd-39']);
+    assert.ok(res.summary.includes('skipped 35 already-complete'));
+
+    const approved = new Set(res.proposals.map((p) => p.id));
+    const { nextSpec, appliedCount } = applyStudioNanoProposals(deepSpec, res.proposals, approved);
+    assert.equal(appliedCount, 5);
+    const nextMap = nextSpec as InteractiveMapCartridgeSpec;
+    assert.equal(nextMap.regions[35].name, 'Democratic Republic of the Congo');
+    assert.equal(nextMap.regions[35].capital, 'Kinshasa');
+    assert.equal(nextMap.regions[39].name, 'Botswana');
+    assert.equal(nextMap.regions[39].capital, 'Gaborone');
+    // Row 0 stayed untouched
+    assert.equal(nextMap.regions[0].name, 'Complete Nation 1');
+  });
+
+  // 8. Multi-Item Batch Failure Automatically Rescues Items 1-by-1
+  await check('Malformed multi-item batch automatically falls back 1-by-1 instead of dropping all items', async () => {
+    const mapSpec: InteractiveMapCartridgeSpec = {
+      kind: 'interactive-map',
+      title: 'Rescue Test Map',
+      stage: 'KS3',
+      regions: [
+        { code: 'KE', svgId: 'KE', name: 'KE', capital: '', group: '', fact: '' },
+        { code: 'TZ', svgId: 'TZ', name: 'TZ', capital: '', group: '', fact: '' },
+        { code: 'UG', svgId: 'UG', name: 'UG', capital: '', group: '', fact: '' },
+      ],
+    };
+    const { lm } = createMockLm((prompt) => {
+      // Simulate Nano failing on the multi-item array prompt, but succeeding on flat 1-by-1 prompts
+      if (prompt.includes('Inspect these 3 regions')) {
+        return '{ "updates": [ { "idx": 0, "name": "Kenya" truncated...';
+      }
+      const row = JSON.parse(prompt.slice(prompt.lastIndexOf('{'))) as { svgId: string };
+      return JSON.stringify({
+        name: `Rescued ${row.svgId}`,
+        capital: `Cap ${row.svgId}`,
+        group: 'East Africa',
+        fact: `Rescued 1-by-1 for ${row.svgId}.`,
+      });
+    });
+
+    const res = await runStudioNanoGuide({
+      spec: mapSpec,
+      mode: 'enrich',
+      batchSize: 3,
+      lmOverride: lm,
+    });
+    assert.equal(res.proposals.length, 3, 'All 3 items must be rescued 1-by-1 when the batch fails');
+    assert.equal(res.proposals[0].payload.name, 'Rescued KE');
+    assert.equal(res.proposals[2].payload.name, 'Rescued UG');
+  });
 
   console.log(`\nALL ${passed} GUIDE ME NANO TESTS PASSED!\n`);
 }

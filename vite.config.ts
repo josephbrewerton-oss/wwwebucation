@@ -480,6 +480,8 @@ export default defineConfig(({ mode }) => ({
         return deps.filter((dep) => {
           return !dep.includes('bsl-engine') &&
                  !dep.includes('cartridge-vault') &&
+                 !dep.includes('embeddedCoreCartridges') &&
+                 !dep.includes('cartridgeImporter') &&
                  !dep.includes('hypervisor') &&
                  !dep.includes('ai-core') &&
                  !dep.includes('curriculum-ks');
@@ -519,7 +521,7 @@ export default defineConfig(({ mode }) => ({
           ) {
             return 'bsl-engine';
           }
-          if (id.includes('cartridgeStore') || id.includes('embeddedCoreCartridges')) {
+          if (id.includes('cartridgeStore')) {
             return 'cartridge-vault';
           }
           if (id.includes('/src/data/knowledge/ks1')) {

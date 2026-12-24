@@ -52,11 +52,10 @@ import {
   BUILTIN_CARTRIDGES,
 } from '../data/player/builtinCartridgeCatalog';
 import {
-  importCartridgeFileWithSaver,
   createCustomCartridgeWithSaver,
   type CreateCustomCartridgeInput,
-} from './cartridgeImporter';
-import { EMBEDDED_CORE_CARTRIDGES } from "../data/player/embeddedCoreCartridges";
+} from './customCartridgeFactory';
+import type { EmbeddedCartridgeData } from '../data/player/embeddedCoreCartridges';
 
 export type {
   DataCartridgeQuestion,
@@ -65,7 +64,27 @@ export type {
   CartridgeBundle,
   CreateCustomCartridgeInput,
 };
-export { CARTRIDGE_ALIASES, BUILTIN_CARTRIDGES, EMBEDDED_CORE_CARTRIDGES };
+export { CARTRIDGE_ALIASES, BUILTIN_CARTRIDGES };
+
+const EMBEDDED_CORE_IDS = new Set(['pythagoras', 'church-tour', 'catholic-rites']);
+let embeddedCoreCache: Record<string, EmbeddedCartridgeData> | null = null;
+let embeddedCorePromise: Promise<Record<string, EmbeddedCartridgeData>> | null = null;
+
+async function loadEmbeddedCoreCartridges(): Promise<Record<string, EmbeddedCartridgeData>> {
+  if (embeddedCoreCache) return embeddedCoreCache;
+  if (!embeddedCorePromise) {
+    embeddedCorePromise = import('../data/player/embeddedCoreCartridges')
+      .then((mod) => {
+        embeddedCoreCache = mod.EMBEDDED_CORE_CARTRIDGES;
+        return embeddedCoreCache;
+      })
+      .catch(() => {
+        embeddedCorePromise = null;
+        return {};
+      });
+  }
+  return embeddedCorePromise;
+}
 
 const STORAGE_KEY_CUSTOM_CARTRIDGES = 'stj_custom_cartridges_v1';
 
@@ -267,35 +286,9 @@ export async function initCartridgeVault(): Promise<void> {
         }
       }
 
-      // 4. Pre-expand embedded core simulations ONLY as offline seed when vault entry is absent
-      //    (never overwrite a signed builtin copy fetched from static/cartridges/)
-      for (const [id, core] of Object.entries(EMBEDDED_CORE_CARTRIDGES)) {
-        const existing = mergedMap.get(id);
-        if (!existing || !existing.svgMarkup || !existing.astSource) {
-          const isCatholic = id.includes('church') || id.includes('rites');
-          const title = id === 'church-tour'
-            ? 'Tour of a Catholic Church: Sacred Architecture & Sacred Spaces'
-            : id === 'catholic-rites'
-            ? 'The 24 Catholic Rites & Churches: Unity in Diversity Across East & West'
-            : id.charAt(0).toUpperCase() + id.slice(1);
-          const coreDef: CartridgeDefinition = {
-            ...(existing || {}),
-            id,
-            title: existing?.title || title,
-            stage: existing?.stage || (isCatholic ? 'CATHOLIC LIFE' : 'CURRICULUM'),
-            category: existing?.category || (isCatholic ? 'Catholic Faith' : 'STEM'),
-            desc: existing?.desc || 'Pre-expanded offline core vector simulation.',
-            icon: existing?.icon || (id.includes('church') ? '⛪' : id.includes('rites') ? '🌍' : '📐'),
-            source: 'builtin',
-            seal: '',
-            svgMarkup: core.svg,
-            astSource: core.ast,
-            updatedAt: Date.now(),
-          };
-          mergedMap.set(id, coreDef);
-          await putVaultCartridge(coreDef as VaultCartridgeRecord);
-        }
-      }
+      // 4. Embedded core fallbacks (pythagoras, church-tour, catholic-rites) are strictly lazy-loaded
+      //    in fetchAndCacheBuiltinCartridge() only when offline and absent from IndexedDB,
+      //    saving ~85 KB raw (~21 KB gz) on every vault boot.
 
       // 4b. Pre-expand modular built-in Data Cartridges (0 network calls, ready immediately in IndexedDB)
       for (const dataDeck of BUILTIN_DATA_CARTRIDGES) {
@@ -469,30 +462,39 @@ export async function inflateCartridgeToVault(
     } catch (_) {}
   }
 
-  // 5. Offline / air-gap fallback to cached vault entry or embedded core simulations
+  // 5. Offline / air-gap fallback to cached vault entry or lazy-loaded embedded core simulations
   if (staleFallback) return staleFallback;
-  if (EMBEDDED_CORE_CARTRIDGES[canonical]) {
-    const core = EMBEDDED_CORE_CARTRIDGES[canonical];
-    const def: CartridgeDefinition = {
-      id: canonical,
-      title: canonical.replace(/[-_]/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase()),
-      stage: 'CURRICULUM',
-      category: 'STEM',
-      desc: 'Pre-expanded offline core vector simulation.',
-      icon: '📐',
-      source: 'builtin',
-      seal: '',
-      svgMarkup: core.svg,
-      astSource: core.ast,
-      updatedAt: Date.now(),
-    };
-    await putVaultCartridge(def as VaultCartridgeRecord);
-    if (inMemoryCartridgesCache) {
-      const idx = inMemoryCartridgesCache.findIndex((c) => c.id === canonical);
-      if (idx >= 0) inMemoryCartridgesCache[idx] = def;
-      else inMemoryCartridgesCache.push(def);
+  if (EMBEDDED_CORE_IDS.has(canonical)) {
+    const embedded = await loadEmbeddedCoreCartridges();
+    const core = embedded[canonical];
+    if (core) {
+      const isCatholic = canonical.includes('church') || canonical.includes('rites');
+      const title = canonical === 'church-tour'
+        ? 'Tour of a Catholic Church: Sacred Architecture & Sacred Spaces'
+        : canonical === 'catholic-rites'
+        ? 'The 24 Catholic Rites & Churches: Unity in Diversity Across East & West'
+        : canonical.replace(/[-_]/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
+      const def: CartridgeDefinition = {
+        id: canonical,
+        title,
+        stage: isCatholic ? 'CATHOLIC LIFE' : 'CURRICULUM',
+        category: isCatholic ? 'Catholic Faith' : 'STEM',
+        desc: 'Pre-expanded offline core vector simulation.',
+        icon: canonical.includes('church') ? '⛪' : canonical.includes('rites') ? '🌍' : '📐',
+        source: 'builtin',
+        seal: '',
+        svgMarkup: core.svg,
+        astSource: core.ast,
+        updatedAt: Date.now(),
+      };
+      await putVaultCartridge(def as VaultCartridgeRecord);
+      if (inMemoryCartridgesCache) {
+        const idx = inMemoryCartridgesCache.findIndex((c) => c.id === canonical);
+        if (idx >= 0) inMemoryCartridgesCache[idx] = def;
+        else inMemoryCartridgesCache.push(def);
+      }
+      return def;
     }
-    return def;
   }
 
   return null;
@@ -762,15 +764,15 @@ export function getCartridge(idOrAlias: string): CartridgeDefinition | null {
       (c.oakUnit && c.oakUnit.toLowerCase() === idOrAlias.toLowerCase())
   );
   if (found) {
-    if (!found.svgMarkup && EMBEDDED_CORE_CARTRIDGES[canonicalId]) {
-      found.svgMarkup = EMBEDDED_CORE_CARTRIDGES[canonicalId].svg;
-      found.astSource = EMBEDDED_CORE_CARTRIDGES[canonicalId].ast;
+    if (!found.svgMarkup && embeddedCoreCache?.[canonicalId]) {
+      found.svgMarkup = embeddedCoreCache[canonicalId].svg;
+      found.astSource = embeddedCoreCache[canonicalId].ast;
     }
     return found;
   }
 
-  // Fallback check against embedded core
-  if (EMBEDDED_CORE_CARTRIDGES[canonicalId]) {
+  // Fallback check against embedded core (if already lazy-loaded offline)
+  if (embeddedCoreCache?.[canonicalId]) {
     return {
       id: canonicalId,
       title: canonicalId.charAt(0).toUpperCase() + canonicalId.slice(1),
@@ -779,8 +781,8 @@ export function getCartridge(idOrAlias: string): CartridgeDefinition | null {
       desc: 'Built-in curriculum vector simulation.',
       icon: '📐',
       source: 'builtin',
-      svgMarkup: EMBEDDED_CORE_CARTRIDGES[canonicalId].svg,
-      astSource: EMBEDDED_CORE_CARTRIDGES[canonicalId].ast,
+      svgMarkup: embeddedCoreCache[canonicalId].svg,
+      astSource: embeddedCoreCache[canonicalId].ast,
     };
   }
 
@@ -1052,12 +1054,13 @@ export async function getVaultStats(): Promise<{
  * Implementation lives in src/services/cartridgeImporter.ts.
  */
 export async function importCartridgeFile(file: File): Promise<CartridgeDefinition> {
+  const { importCartridgeFileWithSaver } = await import('./cartridgeImporter');
   return importCartridgeFileWithSaver(file, saveCustomCartridge);
 }
 
 /**
  * Creates a brand new cartridge from teacher/student form inputs.
- * Implementation lives in src/services/cartridgeImporter.ts.
+ * Implementation lives in src/services/customCartridgeFactory.ts.
  */
 export function createCustomCartridge(input: CreateCustomCartridgeInput): CartridgeDefinition {
   return createCustomCartridgeWithSaver(input, saveCustomCartridge);

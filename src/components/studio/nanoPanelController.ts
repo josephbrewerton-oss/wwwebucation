@@ -86,7 +86,7 @@ export function createStudioNanoPanelController(
     nanoModeDraftBtn.setAttribute('aria-pressed', String(isDraft));
     nanoPromptLabelEl.textContent = isDraft
       ? 'Topic or rough notes to draft from (you approve every item before applying)'
-      : 'Optional instructions for Nano (leave blank to auto-fill missing fields & fix errors)';
+      : 'Optional instructions for Nano (leave blank to fill missing data gaps 1-by-1 & fix errors)';
     nanoPromptEl.placeholder = isDraft ? hint.draftPlaceholder : hint.enrichPlaceholder;
   }
 
@@ -111,18 +111,19 @@ export function createStudioNanoPanelController(
   }
 
   function renderReviewList() {
-    if (!nanoLastResult) {
+    if (!nanoLastResult && nanoProposals.length === 0) {
       nanoReviewEl.hidden = true;
       nanoReviewEl.innerHTML = '';
       return;
     }
     const total = nanoProposals.length;
     const approvedCount = nanoProposals.filter((p) => nanoApprovedIds.has(p.id)).length;
-    const warningsHtml = nanoLastResult.warnings.length
-      ? `<div class="studio-nano-warnings">${nanoLastResult.warnings.map((w) => `<div>${esc(w)}</div>`).join('')}</div>`
+    const warnings = nanoLastResult?.warnings || [];
+    const warningsHtml = warnings.length
+      ? `<div class="studio-nano-warnings">${warnings.map((w) => `<div>${esc(w)}</div>`).join('')}</div>`
       : '';
 
-    if (total === 0) {
+    if (total === 0 && nanoLastResult) {
       nanoReviewEl.hidden = false;
       nanoReviewEl.innerHTML = `
         ${warningsHtml}
@@ -165,21 +166,28 @@ export function createStudioNanoPanelController(
       })
       .join('');
 
+    const headingTitle = nanoRunning
+      ? `Live Suggestions (${approvedCount}/${total} ready so far…)`
+      : `Staged Suggestions (${approvedCount}/${total} selected)`;
+    const headingSub = nanoRunning
+      ? 'Working 1 item at a time on-device. Click Stop anytime to apply what is ready.'
+      : nanoLastResult?.summary || '';
+
     nanoReviewEl.hidden = false;
     nanoReviewEl.innerHTML = `
       ${warningsHtml}
       <div class="studio-nano-review-head">
         <div>
-          <strong>Staged Suggestions (${approvedCount}/${total} selected)</strong>
-          <span class="studio-pane-hint" style="display:block;">${esc(nanoLastResult.summary)}</span>
+          <strong>${esc(headingTitle)}</strong>
+          <span class="studio-pane-hint" style="display:block;">${esc(headingSub)}</span>
         </div>
         <div class="studio-nano-review-actions">
           <button type="button" class="studio-mini-btn" id="studio-nano-select-all">Select All</button>
           <button type="button" class="studio-mini-btn" id="studio-nano-clear-all">Clear</button>
-          <button type="button" class="studio-btn studio-btn-primary" id="studio-nano-apply" ${approvedCount === 0 ? 'disabled' : ''}>
+          <button type="button" class="studio-btn studio-btn-primary" id="studio-nano-apply" ${nanoRunning || approvedCount === 0 ? 'disabled' : ''}>
             Apply Approved (${approvedCount})
           </button>
-          <button type="button" class="studio-mini-btn studio-mini-danger" id="studio-nano-discard">Discard</button>
+          <button type="button" class="studio-mini-btn studio-mini-danger" id="studio-nano-discard" ${nanoRunning ? 'disabled' : ''}>Discard</button>
         </div>
       </div>
       <div class="studio-nano-list">${cardsHtml}</div>
@@ -254,7 +262,7 @@ export function createStudioNanoPanelController(
   nanoStopBtn.addEventListener('click', () => {
     if (nanoAbortController) {
       nanoAbortController.abort();
-      nanoProgressEl.textContent = 'Stopping after current batch…';
+      nanoProgressEl.textContent = 'Stopping after current item…';
     }
   });
 
@@ -274,6 +282,7 @@ export function createStudioNanoPanelController(
     nanoProposals = [];
     nanoLastResult = null;
     nanoApprovedIds.clear();
+    const seenProposalIds = new Set<string>();
     nanoReviewEl.hidden = true;
     nanoAbortController = new AbortController();
     nanoRunBtn.disabled = true;
@@ -290,19 +299,30 @@ export function createStudioNanoPanelController(
         onProgress: (done, total, msg) => {
           nanoProgressEl.textContent = total > 1 ? `[${done}/${total}] ${msg}` : msg;
         },
+        onProposal: (proposal) => {
+          if (seenProposalIds.has(proposal.id)) return;
+          seenProposalIds.add(proposal.id);
+          nanoProposals.push(proposal);
+          if (proposal.defaultApproved) nanoApprovedIds.add(proposal.id);
+          renderReviewList();
+        },
       });
+      nanoRunning = false;
       nanoLastResult = result;
       nanoProposals = result.proposals;
-      nanoApprovedIds.clear();
       result.proposals.forEach((p) => {
-        if (p.defaultApproved) nanoApprovedIds.add(p.id);
+        if (!seenProposalIds.has(p.id) && p.defaultApproved) {
+          nanoApprovedIds.add(p.id);
+        }
       });
       nanoProgressEl.textContent = result.aborted
         ? `Stopped early · ${result.proposals.length} suggestion(s) ready to review.`
         : `Done · ${result.proposals.length} suggestion(s) staged for your review.`;
       renderReviewList();
     } catch (err: any) {
+      nanoRunning = false;
       nanoProgressEl.textContent = `Nano run failed: ${String(err?.message || 'unexpected error')}`;
+      if (nanoProposals.length > 0) renderReviewList();
     } finally {
       nanoRunning = false;
       nanoAbortController = null;

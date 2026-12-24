@@ -19,9 +19,8 @@ import {
   type SkillCartridgeKind,
   type CompiledSkillCartridge,
 } from '../services/skillCartridgeCompilers';
-import { compileAstTextToBytecode, decompileBytecodeToScene } from '../utils/astBytecode';
-import { downloadAstbBinary } from '../services/localCartridgeBuilder';
 import { createCustomCartridge, initCartridgeVault } from '../services/cartridgeStore';
+import { wireAccessibleTablist, syncTablistRovingTabindex } from '../utils/accessibleTablist';
 import {
   getBslEnabled,
   setBslEnabled,
@@ -85,6 +84,7 @@ export function renderStudioPage(): HTMLElement {
   let renderGeneration = 0;
 
   let compiled: CompiledSkillCartridge | null = null;
+  let compiledSourceBytes = 0;
   let compiledBytes: Uint8Array | null = null;
   let iframeReady = false;
   let compileTimer: number | null = null;
@@ -134,7 +134,7 @@ export function renderStudioPage(): HTMLElement {
     </nav>
 
     <div class="studio-workspace">
-      <section class="studio-editor-pane" aria-label="Cartridge editor">
+      <section class="studio-editor-pane" id="studio-editor-tabpanel" role="tabpanel" aria-label="Cartridge editor">
         <div class="studio-pane-toolbar">
           <div class="studio-pane-heading">
             <h2>1. Author Content</h2>
@@ -492,11 +492,13 @@ export function renderStudioPage(): HTMLElement {
   function applyCompiledBytesAndMetrics(astText: string, svgText: string, statsLabel?: string) {
     if (!compiled) return;
     compiled = { ...compiled, astText, svgText, ...(statsLabel ? { stats: statsLabel } : {}) };
-    compiledBytes = compileAstTextToBytecode(astText, { svgMarkup: svgText });
-    const kb = (compiledBytes.byteLength / 1024).toFixed(1);
-    const savingsPct = Math.max(99.0, 100 - (compiledBytes.byteLength / (150 * 1024 * 1024)) * 100).toFixed(2);
-    liveMetricsEl.textContent = `${kb} KB .astb · ${savingsPct}% smaller than 150 MB SCORM`;
-    sizeReadoutEl.textContent = `${kb} KB .astb`;
+    compiledBytes = null;
+    const enc = new TextEncoder();
+    compiledSourceBytes = enc.encode(astText).byteLength + enc.encode(svgText).byteLength;
+    const kb = (compiledSourceBytes / 1024).toFixed(1);
+    const savingsPct = Math.max(99.0, 100 - (compiledSourceBytes / (150 * 1024 * 1024)) * 100).toFixed(2);
+    liveMetricsEl.textContent = `${kb} KB .ast + .svg · ${savingsPct}% smaller than 150 MB SCORM`;
+    sizeReadoutEl.textContent = `${kb} KB src`;
     editorStatsEl.textContent = compiled.stats;
     setStatus('');
     updateEmbedSnippet();
@@ -540,7 +542,7 @@ export function renderStudioPage(): HTMLElement {
 
   function saveCurrentToVault(): { id: string; kb: string } | null {
     compileNow(false, true);
-    if (!compiled || !compiledBytes) return null;
+    if (!compiled || compiledSourceBytes <= 0) return null;
     const created = createCustomCartridge({
       title: compiled.title,
       category: 'Lumina Studio',
@@ -553,18 +555,52 @@ export function renderStudioPage(): HTMLElement {
     lastSavedVaultId = created.id;
     saveStudioDraft(created.id, currentSpec);
     populateDraftSelector();
-    return { id: created.id, kb: (compiledBytes.byteLength / 1024).toFixed(1) };
+    const kb = ((compiledBytes?.byteLength || compiledSourceBytes) / 1024).toFixed(1);
+    return { id: created.id, kb };
   }
+
+  const editorTabpanelEl = root.querySelector<HTMLElement>('#studio-editor-tabpanel');
+
+  function activateTemplateKind(nextKind: SkillCartridgeKind, restoreFocus = false) {
+    if (!nextKind || nextKind === activeKind) return;
+    specCache.set(activeKind, currentSpec);
+    activeKind = nextKind;
+    currentSpec = specCache.get(nextKind) || createDefaultPreset(nextKind);
+    specCache.set(nextKind, currentSpec);
+    hotspotState.activeHotspotIndex = 0;
+    dragMatchState.activeZoneIndex = 0;
+    nanoPanelCtrl?.clearStagedProposals();
+    if (nanoOpen) nanoPanelCtrl?.syncTemplateHints();
+    renderTemplateBar();
+    renderShapesPanel();
+    renderForm();
+    compileNow(true);
+    if (restoreFocus) {
+      templateTabsEl.querySelector<HTMLButtonElement>(`[data-kind="${nextKind}"]`)?.focus();
+    }
+  }
+
+  wireAccessibleTablist(templateTabsEl, {
+    orientation: 'horizontal',
+    onActivate: (tab) => {
+      const nextKind = tab.dataset.kind as SkillCartridgeKind;
+      if (nextKind) activateTemplateKind(nextKind, true);
+    },
+  });
 
   // --- Render Template Switcher ---
   function renderTemplateBar() {
     templateTabsEl.innerHTML = STUDIO_TEMPLATES.map((t) => {
       const isActive = t.kind === activeKind;
+      const tabId = `studio-tpl-tab-${t.kind}`;
       return `
         <button
           type="button"
+          id="${esc(tabId)}"
           role="tab"
           aria-selected="${String(isActive)}"
+          aria-controls="studio-editor-tabpanel"
+          tabindex="${isActive ? '0' : '-1'}"
           data-kind="${esc(t.kind)}"
           class="studio-tab-btn${isActive ? ' is-active' : ''}"
         >
@@ -572,6 +608,10 @@ export function renderStudioPage(): HTMLElement {
         </button>
       `;
     }).join('');
+    if (editorTabpanelEl) {
+      editorTabpanelEl.setAttribute('aria-labelledby', `studio-tpl-tab-${activeKind}`);
+    }
+    syncTablistRovingTabindex(templateTabsEl);
 
     const activeMeta = STUDIO_TEMPLATES.find((t) => t.kind === activeKind)!;
     templateSummaryEl.innerHTML = `
@@ -583,19 +623,7 @@ export function renderStudioPage(): HTMLElement {
     templateTabsEl.querySelectorAll<HTMLButtonElement>('[data-kind]').forEach((btn) => {
       btn.addEventListener('click', () => {
         const nextKind = btn.dataset.kind as SkillCartridgeKind;
-        if (!nextKind || nextKind === activeKind) return;
-        specCache.set(activeKind, currentSpec);
-        activeKind = nextKind;
-        currentSpec = specCache.get(nextKind) || createDefaultPreset(nextKind);
-        specCache.set(nextKind, currentSpec);
-        hotspotState.activeHotspotIndex = 0;
-        dragMatchState.activeZoneIndex = 0;
-        nanoPanelCtrl?.clearStagedProposals();
-        if (nanoOpen) nanoPanelCtrl?.syncTemplateHints();
-        renderTemplateBar();
-        renderShapesPanel();
-        renderForm();
-        compileNow(true);
+        if (nextKind) activateTemplateKind(nextKind, false);
       });
     });
   }
@@ -935,15 +963,33 @@ export function renderStudioPage(): HTMLElement {
   root.querySelector<HTMLButtonElement>('#studio-btn-save-top')?.addEventListener('click', handleSaveVault);
   root.querySelector<HTMLButtonElement>('#studio-exp-vault')?.addEventListener('click', handleSaveVault);
 
-  // Download .astb binary
-  root.querySelector<HTMLButtonElement>('#studio-exp-astb')?.addEventListener('click', () => {
+  // Download .astb binary (lazy-loads bytecode compiler strictly on click)
+  const astbBtn = root.querySelector<HTMLButtonElement>('#studio-exp-astb');
+  astbBtn?.addEventListener('click', () => {
     compileNow(false, true);
-    if (!compiled || !compiledBytes) {
+    if (!compiled) {
       setExportFeedback('Fix compile issues before exporting .astb.', true);
       return;
     }
-    downloadAstbBinary(compiled.id, compiledBytes);
-    setExportFeedback(`Downloaded ${compiled.id}.astb (${(compiledBytes.byteLength / 1024).toFixed(1)} KB).`);
+    const targetCompiled = compiled;
+    astbBtn.disabled = true;
+    void Promise.all([
+      import('../utils/astBytecode'),
+      import('../services/localCartridgeBuilder'),
+    ])
+      .then(([{ compileAstTextToBytecode }, { downloadAstbBinary }]) => {
+        compiledBytes = compileAstTextToBytecode(targetCompiled.astText, { svgMarkup: targetCompiled.svgText });
+        const kb = (compiledBytes.byteLength / 1024).toFixed(1);
+        sizeReadoutEl.textContent = `${kb} KB .astb`;
+        downloadAstbBinary(targetCompiled.id, compiledBytes);
+        setExportFeedback(`Downloaded ${targetCompiled.id}.astb (${kb} KB).`);
+      })
+      .catch((err) => {
+        setExportFeedback(`Could not export .astb: ${err?.message || 'unexpected error'}`, true);
+      })
+      .finally(() => {
+        astbBtn.disabled = false;
+      });
   });
 
   // Export standalone offline .html applet via Lumina player bridge
@@ -982,19 +1028,21 @@ export function renderStudioPage(): HTMLElement {
   const pdfBtn = root.querySelector<HTMLButtonElement>('#studio-exp-pdf')!;
   pdfBtn.addEventListener('click', () => {
     compileNow(false, true);
-    if (!compiled || !compiledBytes) {
+    if (!compiled) {
       setExportFeedback('Compile cartridge before generating PDF.', true);
       return;
     }
     const targetCompiled = compiled;
-    const targetBytes = compiledBytes;
     pdfBtn.disabled = true;
     pdfBtn.textContent = 'Building PDF…';
     void Promise.all([
+      import('../utils/astBytecode'),
       import('../utils/cartridgeDocEngine'),
       import('../utils/microPdfWriter'),
     ])
-      .then(([{ buildCartridgeDocModelFromScene }, { downloadLabSheetPdf }]) => {
+      .then(([{ compileAstTextToBytecode, decompileBytecodeToScene }, { buildCartridgeDocModelFromScene }, { downloadLabSheetPdf }]) => {
+        const targetBytes = compiledBytes || compileAstTextToBytecode(targetCompiled.astText, { svgMarkup: targetCompiled.svgText });
+        compiledBytes = targetBytes;
         const scene = decompileBytecodeToScene(targetBytes);
         const docModel = buildCartridgeDocModelFromScene(scene, {
           id: targetCompiled.id,

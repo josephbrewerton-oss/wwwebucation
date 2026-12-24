@@ -289,7 +289,7 @@ export class PersistentAppShellElement extends HTMLElement {
   };
 
   private handleKeyDown = (e: KeyboardEvent) => {
-    if (e.key === 'Escape') {
+    if (e.key === 'Escape' || e.key === 'GoBack' || e.key === 'BrowserBack') {
       const openDropdownBtn = this.querySelector<HTMLButtonElement>('[data-nav-dropdown-btn][aria-expanded="true"]');
       const nanoPopover = this.querySelector<HTMLDivElement>('#nano-eco-popover');
       const nanoOpen = Boolean(nanoPopover && nanoPopover.style.display !== 'none' && nanoPopover.style.display !== '');
@@ -788,7 +788,7 @@ export class PersistentAppShellElement extends HTMLElement {
       });
 
       btn.addEventListener('keydown', (e) => {
-        if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+        if (e.key === 'ArrowDown' || e.key === 'ArrowUp' || e.key === 'DPadDown' || e.key === 'DPadUp') {
           e.preventDefault();
           const menu = getMenu();
           if (!menu) return;
@@ -799,7 +799,7 @@ export class PersistentAppShellElement extends HTMLElement {
           }
           const items = Array.from(menu.querySelectorAll<HTMLAnchorElement>('a.shell-dropdown-item'));
           if (items.length > 0) {
-            (e.key === 'ArrowUp' ? items[items.length - 1] : items[0]).focus();
+            (e.key === 'ArrowUp' || e.key === 'DPadUp' ? items[items.length - 1] : items[0]).focus();
           }
         }
       });
@@ -809,10 +809,10 @@ export class PersistentAppShellElement extends HTMLElement {
         const items = Array.from(menuEl.querySelectorAll<HTMLAnchorElement>('a.shell-dropdown-item'));
         if (items.length === 0) return;
         const idx = items.indexOf(document.activeElement as HTMLAnchorElement);
-        if (e.key === 'ArrowDown') {
+        if (e.key === 'ArrowDown' || e.key === 'DPadDown') {
           e.preventDefault();
           items[(idx + 1 + items.length) % items.length].focus();
-        } else if (e.key === 'ArrowUp') {
+        } else if (e.key === 'ArrowUp' || e.key === 'DPadUp') {
           e.preventDefault();
           items[(idx - 1 + items.length) % items.length].focus();
         } else if (e.key === 'Home') {

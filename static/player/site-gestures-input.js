@@ -812,10 +812,60 @@
       : false;
   }
 
+  const TV_REMOTE_KEY_MAP = Object.assign(Object.create(null), {
+    DPadUp: { key: 'ArrowUp', code: 'ArrowUp' },
+    Up: { key: 'ArrowUp', code: 'ArrowUp' },
+    DPadDown: { key: 'ArrowDown', code: 'ArrowDown' },
+    Down: { key: 'ArrowDown', code: 'ArrowDown' },
+    DPadLeft: { key: 'ArrowLeft', code: 'ArrowLeft' },
+    Left: { key: 'ArrowLeft', code: 'ArrowLeft' },
+    DPadRight: { key: 'ArrowRight', code: 'ArrowRight' },
+    Right: { key: 'ArrowRight', code: 'ArrowRight' },
+    Select: { key: 'Enter', code: 'Enter' },
+    DPadCenter: { key: 'Enter', code: 'Enter' },
+    Ok: { key: 'Enter', code: 'Enter' },
+    MediaPlayPause: { key: ' ', code: 'Space' },
+    GoBack: { key: 'Escape', code: 'Escape' },
+    BrowserBack: { key: 'Escape', code: 'Escape' },
+  });
+
+  const TV_REMOTE_KEYCODE_MAP = Object.assign(Object.create(null), {
+    19: { key: 'ArrowUp', code: 'ArrowUp' },
+    20: { key: 'ArrowDown', code: 'ArrowDown' },
+    21: { key: 'ArrowLeft', code: 'ArrowLeft' },
+    22: { key: 'ArrowRight', code: 'ArrowRight' },
+    23: { key: 'Enter', code: 'Enter' },
+    179: { key: ' ', code: 'Space' },
+  });
+
+  function _normalizeTvRemoteEvent(e) {
+    if (!e) return e;
+    const mapped =
+      (e.key && TV_REMOTE_KEY_MAP[e.key]) ||
+      (e.code && TV_REMOTE_KEY_MAP[e.code]) ||
+      ((!e.key || e.key === 'Unidentified') && typeof e.keyCode === 'number' ? TV_REMOTE_KEYCODE_MAP[e.keyCode] : null);
+    if (!mapped) return e;
+    return {
+      key: mapped.key,
+      code: mapped.code,
+      keyCode: e.keyCode,
+      target: e.target,
+      repeat: Boolean(e.repeat),
+      ctrlKey: Boolean(e.ctrlKey),
+      metaKey: Boolean(e.metaKey),
+      altKey: Boolean(e.altKey),
+      shiftKey: Boolean(e.shiftKey),
+      preventDefault: () => { if (typeof e.preventDefault === 'function') e.preventDefault(); },
+      stopPropagation: () => { if (typeof e.stopPropagation === 'function') e.stopPropagation(); },
+      stopImmediatePropagation: () => { if (typeof e.stopImmediatePropagation === 'function') e.stopImmediatePropagation(); },
+    };
+  }
+
   function handleKeyDown(e) {
     if (_isEditableEventTarget(e && e.target)) {
       return;
     }
+    e = _normalizeTvRemoteEvent(e);
 
     // Priority 1: Checkpoint Modal Hotkeys
     if (this._handleCheckpointModalKeys(e)) {
@@ -1115,6 +1165,7 @@
   }
 
   function handleKeyUp(e) {
+    e = _normalizeTvRemoteEvent(e);
     if (e.code) {
       this._heldKeys.delete(e.code);
       const mappedKey = this._heldKeyCodeMap.get(e.code);
