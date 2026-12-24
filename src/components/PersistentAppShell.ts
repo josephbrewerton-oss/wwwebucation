@@ -322,8 +322,10 @@ export class PersistentAppShellElement extends HTMLElement {
       return;
     }
 
-    const active = document.activeElement?.tagName;
-    if (active === 'INPUT' || active === 'TEXTAREA' || active === 'SELECT') return;
+    if (e.defaultPrevented) return;
+    const activeEl = document.activeElement as HTMLElement | null;
+    const active = activeEl?.tagName;
+    if (active === 'INPUT' || active === 'TEXTAREA' || active === 'SELECT' || activeEl?.isContentEditable) return;
 
     if ((e.key === 'M' || e.key === 'm') && !e.shiftKey && !e.ctrlKey && !e.altKey && !e.metaKey) {
       e.preventDefault();

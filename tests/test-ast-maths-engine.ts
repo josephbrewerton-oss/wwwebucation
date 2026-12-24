@@ -4,9 +4,11 @@
  * Does NOT modify any .ast/.astb cartridges or existing engine modules.
  */
 import assert from 'node:assert/strict';
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { createRequire } from 'node:module';
+import { wireAccessibleTablist } from '../src/utils/accessibleTablist.ts';
 
 const require = createRequire(import.meta.url);
 const ASTMathsEngine = require(path.resolve('static/player/ast-maths-engine.js'));
@@ -1522,6 +1524,450 @@ test('gridSearchBestMove (jump-chain) finds double-jump over single-jump and res
   assert.equal(res.move.from, 42);
   assert.equal(res.move.to, 28, 'Jump-chain search must choose the double-jump line (42->28->14) over single jump (42->24)');
   assert.equal(res.move.cap, 35);
+});
+
+// ============================================================================
+// AUDIT REGRESSION GATES 1–4
+// ============================================================================
+
+test('Gate 1: 3D static-projection cache enforces varsVersion >= 0 across node/line/ring/polygon and achieves 0 idle writes', () => {
+  require(path.resolve('static/player/ast-3d.js'));
+  const AST3D = (globalThis as any).AST3DEngine;
+  (globalThis as any).ASTMathsEngine = ASTMathsEngine;
+
+  let attrWrites = 0;
+  let evalCounts = { node: 0, line: 0, ring: 0, poly: 0 };
+  const layerChildren: any[] = [];
+  const layerEl: any = {
+    children: layerChildren,
+    contains(el: any) { return layerChildren.includes(el); },
+    appendChild(el: any) {
+      el.parentNode = layerEl;
+      const idx = layerChildren.indexOf(el);
+      if (idx >= 0) layerChildren.splice(idx, 1);
+      layerChildren.push(el);
+    }
+  };
+  const makeMockEl = (tagName: string) => {
+    const attrs: Record<string, string> = {};
+    const el: any = {
+      tagName,
+      style: {},
+      attrs,
+      parentNode: layerEl,
+      setAttribute(k: string, v: string) { attrWrites++; attrs[k] = String(v); },
+      removeAttribute(k: string) { attrWrites++; delete attrs[k]; },
+      getAttribute(k: string) { return attrs[k] ?? null; }
+    };
+    layerChildren.push(el);
+    return el;
+  };
+
+  const nodeEl = makeMockEl('circle');
+  const lineEl = makeMockEl('line');
+  const ringEl = makeMockEl('path');
+  const polyEl = makeMockEl('path');
+
+  const items: any[] = [
+    {
+      type: '3d-node', target: '#g1-node', domNode: nodeEl, baseR: 8, _coordsTimeDependent: false,
+      evalX: (_t: number, v: any) => { evalCounts.node++; return 20 + (v.shift || 0); },
+      evalY: () => 0, evalZ: () => 0
+    },
+    {
+      type: '3d-line', target: '#g1-line', domNode: lineEl, _coordsTimeDependent: false,
+      evalX1: (_t: number, v: any) => { evalCounts.line++; return -30 + (v.shift || 0); },
+      evalY1: () => 10, evalZ1: () => 0,
+      evalX2: (_t: number, v: any) => 30 + (v.shift || 0),
+      evalY2: () => 10, evalZ2: () => 0
+    },
+    {
+      type: '3d-ring', target: '#g1-ring', domNode: ringEl, segments: 12, _coordsTimeDependent: false,
+      evalCX: (_t: number, v: any) => { evalCounts.ring++; return v.shift || 0; },
+      evalCY: () => 0, evalCZ: () => 0, evalR: () => 60,
+      evalTiltX: () => 20, evalTiltY: () => 0, evalTiltZ: () => 0
+    },
+    {
+      type: '3d-polygon', target: '#g1-poly', domNode: polyEl, _coordsTimeDependent: false,
+      evalPts: (_t: number, v: any) => {
+        evalCounts.poly++;
+        const s = v.shift || 0;
+        return [[-20 + s, -20, 0], [20 + s, -20, 0], [0 + s, 25, 0]];
+      }
+    }
+  ];
+
+  const camera = { yaw: 15, pitch: 20, roll: 0, distance: 600, fov: 60 };
+  const engine: any = Object.assign({
+    scene: { camera, renderMode: 'svg', wasm: null },
+    vars: { shift: 0 },
+    _mathsAccelerator: true,
+    _all3DTimeIndependent: false, // force per-item cache path instead of full-pass shortcut
+    _container: layerEl,
+    active3DItems: items,
+    nodeOffsets: null
+  }, AST3D);
+
+  // Frame 1: cold render with valid varsVersion = 1
+  attrWrites = 0;
+  engine.renderSoftware3D(0, camera, 1);
+  assert.ok(attrWrites > 0, 'Cold frame must populate DOM attributes');
+  const snap1 = { ...evalCounts };
+
+  // Frame 2: idle frame with same varsVersion = 1 -> strictly 0 DOM writes & 0 re-evals across all 4 primitive types
+  attrWrites = 0;
+  engine.renderSoftware3D(0.1, camera, 1);
+  assert.equal(attrWrites, 0, `Idle frame must perform strictly 0 DOM writes (got ${attrWrites})`);
+  assert.deepEqual(evalCounts, snap1, 'All 4 static primitive types (node/line/ring/polygon) must skip world eval when cam & varsVersion unchanged');
+
+  // Frame 3 & 4: omitted frameVarsVersion (-1) must NEVER freeze mutated vars (-1 === -1 bug)
+  const prevNodeCx = nodeEl.attrs.cx;
+  const prevLineX1 = lineEl.attrs.x1;
+  const prevRingD = ringEl.attrs.d;
+  const prevPolyD = polyEl.attrs.d;
+  engine.renderSoftware3D(0.2, camera); // varsVersion defaults to -1
+  engine.vars.shift = 80;
+  attrWrites = 0;
+  engine.renderSoftware3D(0.3, camera); // varsVersion again -1, vars mutated
+  assert.ok(attrWrites >= 4, `Omitted varsVersion (-1) must re-evaluate and update mutated primitives (got ${attrWrites} writes)`);
+  assert.notEqual(nodeEl.attrs.cx, prevNodeCx, '3d-node must update when vars mutate with varsVersion=-1');
+  assert.notEqual(lineEl.attrs.x1, prevLineX1, '3d-line must update when vars mutate with varsVersion=-1');
+  assert.notEqual(ringEl.attrs.d, prevRingD, '3d-ring must update when vars mutate with varsVersion=-1');
+  assert.notEqual(polyEl.attrs.d, prevPolyD, '3d-polygon must update when vars mutate with varsVersion=-1');
+});
+
+test('Gate 2: quantization clamp prevents Int32 wrap, matches float reference <= 0.1px, resets sort on scene swap, and verifies 3D cartridge checksums & SVG IDs', () => {
+  require(path.resolve('static/player/ast-3d.js'));
+  const AST3D = (globalThis as any).AST3DEngine;
+  (globalThis as any).ASTMathsEngine = ASTMathsEngine;
+
+  const makeContainer = () => {
+    const children: any[] = [];
+    const el: any = {
+      children,
+      contains(c: any) { return children.includes(c); },
+      appendChild(c: any) {
+        c.parentNode = el;
+        const idx = children.indexOf(c);
+        if (idx >= 0) children.splice(idx, 1);
+        children.push(c);
+      }
+    };
+    const makeEl = (tagName: string, id: string) => {
+      const attrs: Record<string, string> = {};
+      const node: any = {
+        id, tagName, style: {}, attrs, parentNode: el,
+        setAttribute(k: string, v: string) { attrs[k] = String(v); },
+        getAttribute(k: string) { return attrs[k] ?? null; }
+      };
+      children.push(node);
+      return node;
+    };
+    return { el, children, makeEl };
+  };
+
+  // 1) Float reference parity (<= 0.1px) + extreme coordinate Int32 wraparound guard
+  const c1 = makeContainer();
+  const normalNode = c1.makeEl('circle', 'p-norm');
+  const extremePosNode = c1.makeEl('circle', 'p-ext-pos');
+  const extremeNegNode = c1.makeEl('circle', 'p-ext-neg');
+  const camera = { yaw: 28, pitch: 18, roll: 0, distance: 600, fov: 60 };
+  const engine: any = Object.assign({
+    scene: { id: 'scene-a', camera, renderMode: 'svg', wasm: null },
+    vars: {},
+    _mathsAccelerator: true,
+    _container: c1.el,
+    active3DItems: [
+      { type: '3d-node', target: '#p-norm', domNode: normalNode, baseR: 9, _coordsTimeDependent: false, evalX: () => 73.45, evalY: () => -41.25, evalZ: () => 55.8 },
+      { type: '3d-node', target: '#p-ext-pos', domNode: extremePosNode, baseR: 5, _coordsTimeDependent: false, evalX: () => 1e9, evalY: () => 0, evalZ: () => 0 },
+      { type: '3d-node', target: '#p-ext-neg', domNode: extremeNegNode, baseR: 5, _coordsTimeDependent: false, evalX: () => -1e9, evalY: () => 0, evalZ: () => 0 }
+    ],
+    nodeOffsets: null
+  }, AST3D);
+
+  engine.renderSoftware3D(0, camera, 1);
+  const basis = engine._prepareCameraBasis(camera);
+  const floatRef = engine._project3DInto(73.45, -41.25, 55.8, camera, basis, 400, 240, { x: 0, y: 0, z: 0, scale: 1, opacity: 1, safeZ: 500 });
+  assert.ok(Math.abs(Number(normalNode.attrs.cx) - floatRef.x) <= 0.1, `Quantized cx (${normalNode.attrs.cx}) drifted > 0.1px from float ref (${floatRef.x})`);
+  assert.ok(Math.abs(Number(normalNode.attrs.cy) - floatRef.y) <= 0.1, `Quantized cy (${normalNode.attrs.cy}) drifted > 0.1px from float ref (${floatRef.y})`);
+  assert.ok(Math.abs(Number(normalNode.attrs.r) - Math.max(1, 9 * floatRef.scale)) <= 0.1, 'Quantized r drifted > 0.1px from float ref');
+  assert.ok(Number(extremePosNode.attrs.cx) > 0 && Number.isFinite(Number(extremePosNode.attrs.cx)), `Extreme +1e9 coordinate wrapped negative/non-finite: ${extremePosNode.attrs.cx}`);
+  assert.ok(Number(extremeNegNode.attrs.cx) < 0 && Number.isFinite(Number(extremeNegNode.attrs.cx)), `Extreme -1e9 coordinate wrapped positive/non-finite: ${extremeNegNode.attrs.cx}`);
+
+  // 2) Scene swap with identical itemCount must invalidate _sorted3D & deterministic tie-breaking across camera cuts
+  const c2 = makeContainer();
+  const sA = c2.makeEl('circle', 'tie-a');
+  const sB = c2.makeEl('circle', 'tie-b');
+  const sRing = c2.makeEl('path', 'saturn-ring');
+  engine.scene = { id: 'scene-b', camera, renderMode: 'svg', wasm: null };
+  engine._container = c2.el;
+  engine.active3DItems = [
+    { type: '3d-node', target: '#tie-a', domNode: sA, baseR: 8, _coordsTimeDependent: false, evalX: () => 0, evalY: () => 0, evalZ: () => 0 },
+    { type: '3d-node', target: '#tie-b', domNode: sB, baseR: 8, _coordsTimeDependent: false, evalX: () => 0, evalY: () => 0, evalZ: () => 0 },
+    { type: '3d-node', target: '#saturn-ring', domNode: sRing, baseR: 8, sortAfter: '#tie-a', _coordsTimeDependent: false, evalX: () => 0, evalY: () => 0, evalZ: () => 100 }
+  ];
+  engine.renderSoftware3D(0, { yaw: 0, pitch: 0, roll: 0, distance: 600, fov: 60 }, 2);
+  const orderAfterSwap = c2.children.map((n: any) => n.id);
+  assert.deepEqual(orderAfterSwap, ['tie-a', 'saturn-ring', 'tie-b'], `Scene swap with same itemCount must rebuild sort buffer and honour sortAfter (got ${orderAfterSwap.join(',')})`);
+
+  // Camera cut 180 deg and cut back -> tie order must be identical and history-independent
+  engine.renderSoftware3D(0, { yaw: 180, pitch: 0, roll: 0, distance: 600, fov: 60 }, 2);
+  engine.renderSoftware3D(0, { yaw: 0, pitch: 0, roll: 0, distance: 600, fov: 60 }, 2);
+  assert.deepEqual(c2.children.map((n: any) => n.id), ['tie-a', 'saturn-ring', 'tie-b'], 'Camera cut round-trip must preserve deterministic tie-break and sortAfter order');
+
+  // 3) Checksum & SVG target ID verification for 3D cartridges
+  const checksums = JSON.parse(fs.readFileSync(path.resolve('static/cartridge-checksums.json'), 'utf8'));
+  const sha256 = (p: string) => crypto.createHash('sha256').update(fs.readFileSync(p)).digest('hex');
+  for (const slug of ['solar-system', 'atom', 'dna-helix']) {
+    const rec = checksums.cartridges[slug];
+    assert.ok(rec, `Missing checksum entry for ${slug}`);
+    const astPath = path.resolve(`static/cartridges/${slug}.ast`);
+    const svgPath = path.resolve(`static/cartridges/${slug}.svg`);
+    const astbPath = path.resolve(`static/bytecode/${slug}.astb`);
+    assert.equal(sha256(astPath), rec.astSha256, `${slug}.ast sha256 mismatch vs cartridge-checksums.json`);
+    assert.equal(sha256(svgPath), rec.svgSha256, `${slug}.svg sha256 mismatch vs cartridge-checksums.json`);
+    assert.equal(sha256(astbPath), rec.astbSha256, `${slug}.astb sha256 mismatch vs cartridge-checksums.json`);
+
+    const astSrc = fs.readFileSync(astPath, 'utf8');
+    const svgSrc = fs.readFileSync(svgPath, 'utf8');
+    const svgIds = new Set(Array.from(svgSrc.matchAll(/\bid="([^"]+)"/g), (m) => m[1]));
+    const targets = Array.from(astSrc.matchAll(/:target\s+"#([^"{}]+)"\s+:type\s+"3d-(?:node|line|ring|polygon)"/g), (m) => m[1]);
+    assert.ok(targets.length > 0, `${slug}.ast must contain literal 3D targets`);
+    for (const id of targets) {
+      assert.ok(svgIds.has(id), `${slug}.ast 3D target "#${id}" missing from ${slug}.svg`);
+    }
+  }
+});
+
+test('Gate 3: TT mixes castling/EP state, quiescence forbids in-check stand-pat, repetition scores never leak to TT, and 50/40-move rules affect search', () => {
+  const KNIGHT = [[-2, -1], [-2, 1], [-1, -2], [-1, 2], [1, -2], [1, 2], [2, -1], [2, 1]];
+  const BISHOP = [[-1, -1], [-1, 1], [1, -1], [1, 1]];
+  const ROOK = [[-1, 0], [1, 0], [0, -1], [0, 1]];
+  const QUEEN = [...BISHOP, ...ROOK];
+  const RULES = [
+    null,
+    { mode: 'forward', posDr: -1, negDr: 1, posStartRow: 6, negStartRow: 1, posPromoRow: 0, negPromoRow: 7, promoVal: 5 },
+    { dirs: KNIGHT, maxDist: 1 },
+    { dirs: BISHOP, maxDist: 7 },
+    { dirs: ROOK, maxDist: 7 },
+    { dirs: QUEEN, maxDist: 7 },
+    { dirs: QUEEN, maxDist: 1 }
+  ];
+  const ATK_W = [[[[1, -1], [1, 1]], 2, 1], [KNIGHT, 4, 1], [BISHOP, 40, 7], [ROOK, 48, 7], [QUEEN, 64, 1]];
+  const ATK_B = [[[[-1, -1], [-1, 1]], 2, 1], [KNIGHT, 4, 1], [BISHOP, 40, 7], [ROOK, 48, 7], [QUEEN, 64, 1]];
+  const WEIGHTS = [0, 100, 320, 330, 500, 900, 20000];
+
+  // 1) Castling rights TT separation: identical board searched with castleMask=1 (can O-O) vs castleMask=0 (cannot O-O)
+  const castleBoard = new Array(64).fill(0);
+  castleBoard[60] = 6; // White King e1
+  castleBoard[63] = 4; // White Rook h1
+  castleBoard[4] = -6; // Black King e8
+  castleBoard[52] = 1; // White pawn e2
+  const resWithCastle = ASTMathsEngine.gridSearchBestMove({
+    mode: 'standard', grid: castleBoard, side: 1, castleMask: 1, epSq: -1,
+    rules: RULES, weights: WEIGHTS, kingVal: 6, attackSpecsPos: ATK_W, attackSpecsNeg: ATK_B,
+    depth: 3, quiescenceDepth: 2, maxNodes: 6000, jitter: 0
+  });
+  const resNoCastle = ASTMathsEngine.gridSearchBestMove({
+    mode: 'standard', grid: castleBoard, side: 1, castleMask: 0, epSq: -1,
+    rules: RULES, weights: WEIGHTS, kingVal: 6, attackSpecsPos: ATK_W, attackSpecsNeg: ATK_B,
+    depth: 3, quiescenceDepth: 2, maxNodes: 6000, jitter: 0
+  });
+  assert.ok(resWithCastle.move && resNoCastle.move, 'Both castling searches must return legal moves');
+  assert.ok(!(resNoCastle.move.from === 60 && resNoCastle.move.to === 62), 'TT must never leak castling move O-O when castleMask=0');
+
+  // 2) En-passant TT separation: identical board with epSq=19 (d6) vs epSq=-1
+  // White pawn e5 (28), Black pawn d5 (27), Kings e1 (60) and a8 (0)
+  const epBoard = new Array(64).fill(0);
+  epBoard[60] = 6; epBoard[0] = -6; epBoard[28] = 1; epBoard[27] = -1;
+  const resWithEp = ASTMathsEngine.gridSearchBestMove({
+    mode: 'standard', grid: epBoard, side: 1, castleMask: 0, epSq: 19,
+    rules: RULES, weights: WEIGHTS, kingVal: 6, attackSpecsPos: ATK_W, attackSpecsNeg: ATK_B,
+    depth: 2, quiescenceDepth: 2, maxNodes: 4000, jitter: 0
+  });
+  const resNoEp = ASTMathsEngine.gridSearchBestMove({
+    mode: 'standard', grid: epBoard, side: 1, castleMask: 0, epSq: -1,
+    rules: RULES, weights: WEIGHTS, kingVal: 6, attackSpecsPos: ATK_W, attackSpecsNeg: ATK_B,
+    depth: 2, quiescenceDepth: 2, maxNodes: 4000, jitter: 0
+  });
+  assert.equal(resWithEp.move.from, 28);
+  assert.equal(resWithEp.move.to, 19, 'With epSq=19, search should capture en-passant (e5xd6)');
+  assert.notEqual(resNoEp.move.to, 19, 'With epSq=-1, TT must never leak illegal en-passant capture');
+  assert.ok(resWithEp.score > resNoEp.score, 'En-passant capture position must score higher than identical layout without EP right');
+
+  // 3) Quiescence in-check stand-pat ban:
+  // White has massive material (+Queen on a7=8) but Black Rook on b8 (1) can play Rb1# (57) mating White King h1 (63) trapped behind g2 (54), h2 (55) (Black King a8=0).
+  // After White's move at depth=1 (say Qa7->a6), Black plays Rb1# in quiescence? Better: Black to move at depth=1 plays Rb1# -> White enters quiesceStd at depth=0 IN CHECKMATED state with +900 material!
+  // If quiesceStd wrongly stood pat while in check, Black's Rb1# would score -900 instead of +89800!
+  const qCheckBoard = new Array(64).fill(0);
+  qCheckBoard[63] = 6;  // White King h1
+  qCheckBoard[54] = 1;  // White pawn g2
+  qCheckBoard[55] = 1;  // White pawn h2
+  qCheckBoard[18] = 2;  // White Knight c6 (+960 total extra material for White, none can reach rank 1)
+  qCheckBoard[19] = 2;  // White Knight d6
+  qCheckBoard[20] = 2;  // White Knight e6
+  qCheckBoard[0] = -6;  // Black King a8
+  qCheckBoard[1] = -4;  // Black Rook b8 -> Rb1# (57) is back-rank checkmate!
+  const qRes = ASTMathsEngine.gridSearchBestMove({
+    mode: 'standard', grid: qCheckBoard, side: -1, castleMask: 0, epSq: -1,
+    rules: RULES, weights: WEIGHTS, kingVal: 6, attackSpecsPos: ATK_W, attackSpecsNeg: ATK_B,
+    depth: 1, quiescenceDepth: 4, maxNodes: 4000, jitter: 0
+  });
+  assert.ok(qRes.move, 'Back-rank mate search must return a move');
+  assert.equal(qRes.move.from, 1);
+  assert.equal(qRes.move.to, 57, 'Quiescence must not stand-pat while in check, allowing depth=1 search to recognize Rb1#');
+  assert.ok(qRes.score > 50000, `Back-rank mate must score as mate, not stand-pat material (got ${qRes.score})`);
+
+  // 4) Path-dependent repetition score must not poison unrelated TT entries
+  const repBoard = new Array(64).fill(0);
+  repBoard[7] = -6; repBoard[21] = 6; repBoard[9] = 5; // Mate-in-1: Qb7->g7# (9->14)
+  const afterQg7 = repBoard.slice();
+  afterQg7[14] = 5; afterQg7[9] = 0;
+  const hAfterQg7 = ASTMathsEngine.gridHashPosition(afterQg7, -1, 0);
+  // First search marks afterQg7 as a repetition draw on this path
+  const tainted = ASTMathsEngine.gridSearchBestMove({
+    mode: 'standard', grid: repBoard, side: 1, castleMask: 0, epSq: -1,
+    historyHashes: [hAfterQg7],
+    rules: RULES, weights: WEIGHTS, kingVal: 6, attackSpecsPos: ATK_W, attackSpecsNeg: ATK_B,
+    depth: 2, quiescenceDepth: 2, maxNodes: 4000, jitter: 0
+  });
+  // Immediately search same board with clean historyHashes -> must NOT inherit draw score from TT
+  const clean = ASTMathsEngine.gridSearchBestMove({
+    mode: 'standard', grid: repBoard, side: 1, castleMask: 0, epSq: -1,
+    historyHashes: [],
+    rules: RULES, weights: WEIGHTS, kingVal: 6, attackSpecsPos: ATK_W, attackSpecsNeg: ATK_B,
+    depth: 2, quiescenceDepth: 2, maxNodes: 4000, jitter: 0
+  });
+  assert.ok(tainted.move && clean.move);
+  assert.equal(clean.move.from, 9);
+  assert.equal(clean.move.to, 14, 'Clean search must still find Qg7# without TT draw poisoning');
+  assert.ok(clean.score > 50000, `Clean search must score mate (got ${clean.score})`);
+
+  // 5) 50-move (Chess) & 40-move (Draughts) progress awareness in search
+  // Chess: White has K (e1=60) + Pawn (a2=48) vs Black K (h8=7). At noProgressPlies=99 (limit=100),
+  // a king move hits 100 plies (draw=0), whereas pushing the pawn resets the 50-move clock and keeps the winning score!
+  const fiftyBoard = new Array(64).fill(0);
+  fiftyBoard[60] = 6; fiftyBoard[48] = 1; fiftyBoard[7] = -6;
+  const fiftyRes = ASTMathsEngine.gridSearchBestMove({
+    mode: 'standard', grid: fiftyBoard, side: 1, castleMask: 0, epSq: -1,
+    noProgressPlies: 99, noProgressLimit: 100,
+    rules: RULES, weights: WEIGHTS, kingVal: 6, attackSpecsPos: ATK_W, attackSpecsNeg: ATK_B,
+    depth: 2, quiescenceDepth: 2, maxNodes: 4000, jitter: 0
+  });
+  assert.equal(fiftyRes.move.from, 48, 'At 99/100 plies, Chess search must push pawn to reset 50-move clock instead of drawing with King');
+  assert.ok(fiftyRes.score > 0, `Pawn push resetting 50-move clock must keep positive score (got ${fiftyRes.score})`);
+
+  // Draughts: Ivory has King (sq 56) + Man (sq 40) vs Ebony King (sq 7). At noProgressPlies=79 (limit=80),
+  // advancing the man (40->33) resets the 40-move clock instead of drawing with the King!
+  const fortyBoard = new Array(64).fill(0);
+  fortyBoard[56] = 2; fortyBoard[40] = 1; fortyBoard[7] = -2;
+  const fortyRes = ASTMathsEngine.gridSearchBestMove({
+    mode: 'jump-chain', grid: fortyBoard, side: 1, lockedFrom: -1,
+    noProgressPlies: 79, noProgressLimit: 80,
+    weights: [0, 100, 180], depth: 2, quiescenceDepth: 2, maxNodes: 4000, jitter: 0
+  });
+  assert.equal(fortyRes.move.from, 40, 'At 79/80 plies, Draughts search must advance man to reset 40-move clock instead of drawing with King');
+});
+
+test('Gate 4: Fire TV D-pad focus guards, single-activation tablist, zero external shell assets, and scrollbar-gutter: stable', () => {
+  // 1) Mock DOM verification of wireAccessibleTablist (single activation + roving tabindex + defaultPrevented guard)
+  const listeners = new Map<string, Array<(e: any) => void>>();
+  let activations = 0;
+  let lastActivated = -1;
+  let focusedTab: any = null;
+
+  const makeTab = (idx: number, selected: boolean) => {
+    const attrs: Record<string, string> = { role: 'tab', 'aria-selected': selected ? 'true' : 'false' };
+    const tab: any = {
+      idx,
+      disabled: false,
+      hidden: false,
+      getAttribute: (k: string) => attrs[k] ?? null,
+      setAttribute: (k: string, v: string) => { attrs[k] = String(v); },
+      closest: (sel: string) => (sel.includes('[role="tab"]') ? tab : null),
+      focus: () => { focusedTab = tab; },
+      click: () => { activations++; lastActivated = idx; }
+    };
+    return tab;
+  };
+
+  const tabs = [makeTab(0, true), makeTab(1, false), makeTab(2, false)];
+  const tabAttrs: Record<string, string> = {};
+  const tablistEl: any = {
+    getAttribute: (k: string) => tabAttrs[k] ?? null,
+    setAttribute: (k: string, v: string) => { tabAttrs[k] = String(v); },
+    querySelectorAll: () => tabs,
+    contains: (el: any) => tabs.includes(el),
+    addEventListener: (type: string, fn: (e: any) => void) => {
+      const arr = listeners.get(type) || [];
+      arr.push(fn);
+      listeners.set(type, arr);
+    },
+    removeEventListener: (type: string, fn: (e: any) => void) => {
+      const arr = listeners.get(type) || [];
+      listeners.set(type, arr.filter((f) => f !== fn));
+    }
+  };
+
+  const cleanup = wireAccessibleTablist(tablistEl, { orientation: 'horizontal' });
+  assert.equal(tabs[0].getAttribute('tabindex'), '0');
+  assert.equal(tabs[1].getAttribute('tabindex'), '-1');
+
+  const dispatchKey = (target: any, key: string, defaultPrevented = false) => {
+    const ev = {
+      key,
+      target,
+      defaultPrevented,
+      preventDefault() { this.defaultPrevented = true; }
+    };
+    for (const fn of listeners.get('keydown') || []) fn(ev);
+    return ev;
+  };
+
+  // D-pad Right moves focus 0 -> 1 with exactly 1 activation
+  const e1 = dispatchKey(tabs[0], 'DPadRight');
+  assert.equal(e1.defaultPrevented, true);
+  assert.equal(focusedTab, tabs[1]);
+  assert.equal(tabs[1].getAttribute('tabindex'), '0');
+  assert.equal(tabs[0].getAttribute('tabindex'), '-1');
+  assert.equal(activations, 1);
+  assert.equal(lastActivated, 1);
+
+  // Already-handled (defaultPrevented=true) Enter must NOT double-activate
+  dispatchKey(tabs[1], 'Enter', true);
+  assert.equal(activations, 1, 'wireAccessibleTablist must ignore already-defaultPrevented key events');
+
+  // Unhandled Enter activates focused tab exactly once
+  const e2 = dispatchKey(tabs[1], 'Enter', false);
+  assert.equal(e2.defaultPrevented, true);
+  assert.equal(activations, 2);
+  cleanup();
+
+  // 2) Capture-phase host-control exemption & no stopImmediatePropagation trap in playerMessageBridge.ts
+  const bridgeSrc = fs.readFileSync(path.resolve('src/pages/player/playerMessageBridge.ts'), 'utf8');
+  assert.match(bridgeSrc, /isInteractiveHostControl/, 'playerMessageBridge must check isInteractiveHostControl');
+  assert.match(bridgeSrc, /\[role="tab"\]/, 'playerMessageBridge must exempt [role="tab"] controls');
+  assert.equal(bridgeSrc.includes('stopImmediatePropagation'), false, 'playerMessageBridge must not trap listeners with stopImmediatePropagation()');
+
+  // 3) PersistentAppShell respects defaultPrevented on global shortcuts
+  const shellSrc = fs.readFileSync(path.resolve('src/components/PersistentAppShell.ts'), 'utf8');
+  assert.match(shellSrc, /if\s*\(\s*e\.defaultPrevented\s*\)\s*return;/, 'PersistentAppShell.handleKeyDown must guard with e.defaultPrevented');
+
+  // 4) Zero external http(s):// asset refs in index.html (and built dist/index.html if present) + scrollbar-gutter: stable
+  const htmlFiles = [path.resolve('index.html')];
+  const distHtml = path.resolve('dist/index.html');
+  if (fs.existsSync(distHtml)) htmlFiles.push(distHtml);
+  for (const hp of htmlFiles) {
+    const html = fs.readFileSync(hp, 'utf8');
+    const externalRefs = Array.from(html.matchAll(/<(?:script|link|img)[^>]+(?:src|href)=["'](https?:\/\/[^"']+)["']/gi), (m) => m[1])
+      .filter((u) => !/^https?:\/\/(?:www\.)?wwwebucation\.com/i.test(u)); // canonical/og meta are not <script>/<link rel=stylesheet>; ignore canonical if matched
+    const externalAssets = externalRefs.filter((u) => !html.includes(`rel="canonical" href="${u}"`));
+    assert.deepEqual(externalAssets, [], `Zero external http(s):// assets allowed in ${path.basename(hp)} (found: ${externalAssets.join(', ')})`);
+  }
+  const indexHtml = fs.readFileSync(path.resolve('index.html'), 'utf8');
+  const customCss = fs.readFileSync(path.resolve('src/css/custom.css'), 'utf8');
+  assert.match(indexHtml, /scrollbar-gutter:\s*stable/, 'index.html must preserve scrollbar-gutter: stable');
+  assert.match(customCss, /scrollbar-gutter:\s*stable/, 'src/css/custom.css must preserve scrollbar-gutter: stable');
 });
 
 console.log(`\nAll ${passed} ASTMathsEngine additive parity & invariant tests passed.`);

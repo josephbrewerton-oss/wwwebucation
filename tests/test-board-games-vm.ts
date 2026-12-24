@@ -588,6 +588,17 @@ function testChess(ASTScriptVM: any, resetRng: (seed: number) => void) {
   assert.equal(engine.vars.winner, 2, '3rd occurrence of identical position must declare draw (winner=2)');
   assert.match(String(engine.vars.win_headline || ''), /THREEFOLD REPETITION/i, 'Headline must state threefold repetition draw');
 
+  // 7. 50-move rule boundary (noProgress=99 + 1 quiet King move -> 100 half-moves -> draw)
+  const fiftyBoard = new Array(64).fill(0);
+  fiftyBoard[60] = 6; // White King e1
+  fiftyBoard[56] = 4; // White Rook a1
+  fiftyBoard[4] = -6; // Black King e8
+  callChecked('setTestBoard', fiftyBoard, { turn: 1, noProgress: 99 }, 'setup 50-move boundary (99 plies)');
+  callChecked('onSquareClick', 60, undefined, 'select White King e1');
+  callChecked('onSquareClick', 59, undefined, 'quiet move Ke1-d1 (100th half-move)');
+  assert.equal(engine.vars.winner, 2, '100 half-moves without pawn move or capture must declare 50-move draw (winner=2)');
+  assert.match(String(engine.vars.win_headline || ''), /50-MOVE/i, 'Headline must state 50-move rule draw');
+
   const stats = scriptVm.getStats();
   assert.equal(stats.errors, 0, `Chess must finish with 0 VM errors (last=${stats.lastError})`);
   assert.ok(stats.maxObservedSteps <= STEP_CEILING, `Chess maxObservedSteps ${stats.maxObservedSteps} > ${STEP_CEILING}`);
@@ -736,6 +747,42 @@ function testDraughts(ASTScriptVM: any, resetRng: (seed: number) => void) {
   callChecked('onAiStep', undefined, undefined, 'Hard AI 10v10 king-heavy board');
   assert.equal(engine.vars.turn, 1, 'Hard AI must finish 10v10 king search cleanly without budget abort');
   assertDraughtsVisualParity('Hard AI 10v10 king-heavy board');
+
+  // 6. Draughts 40-move rule boundary (noProgress=79 + 1 King move -> 80 plies -> draw)
+  engine.vars.ai_level = 0;
+  callChecked('onDifficultyChange', undefined, undefined, 'set 2P for Draughts draw rules');
+  const fortyBoard = new Array(64).fill(0);
+  fortyBoard[56] = 2; // Ivory King row 7 col 0
+  fortyBoard[7] = -2; // Ebony King row 0 col 7
+  callChecked('setTestBoard', fortyBoard, { turn: 1, noProgress: 79 }, 'setup Draughts 40-move boundary (79 plies)');
+  callChecked('onSquareClick', 56, undefined, 'select Ivory King at 56');
+  callChecked('onSquareClick', 49, undefined, 'quiet king move 56->49 (80th ply)');
+  assert.equal(engine.vars.winner, 2, '80 plies without capture or man advance must declare 40-move draw (winner=2)');
+  assert.match(String(engine.vars.win_subtext || engine.vars.status_msg || ''), /40[\s-]move/i, 'Subtext/status must state 40-move rule draw');
+
+  // 7. Draughts threefold repetition draw (2P mode, Kings oscillating back to identical position 3 times)
+  callChecked('setTestBoard', fortyBoard, { turn: 1, noProgress: 0 }, 'setup Draughts repetition position');
+  // Cycle 1: 56->49, 7->14, 49->56, 14->7 (2nd occurrence)
+  callChecked('onSquareClick', 56, undefined, 'drep1 select 56');
+  callChecked('onSquareClick', 49, undefined, 'drep1 56->49');
+  callChecked('onSquareClick', 7, undefined, 'drep1 select 7');
+  callChecked('onSquareClick', 14, undefined, 'drep1 7->14');
+  callChecked('onSquareClick', 49, undefined, 'drep1 select 49');
+  callChecked('onSquareClick', 56, undefined, 'drep1 49->56');
+  callChecked('onSquareClick', 14, undefined, 'drep1 select 14');
+  callChecked('onSquareClick', 7, undefined, 'drep1 14->7 (2nd occurrence)');
+  assert.equal(engine.vars.winner, 0, '2nd occurrence in Draughts must not declare draw yet');
+  // Cycle 2: 56->49, 7->14, 49->56, 14->7 (3rd occurrence -> draw)
+  callChecked('onSquareClick', 56, undefined, 'drep2 select 56');
+  callChecked('onSquareClick', 49, undefined, 'drep2 56->49');
+  callChecked('onSquareClick', 7, undefined, 'drep2 select 7');
+  callChecked('onSquareClick', 14, undefined, 'drep2 7->14');
+  callChecked('onSquareClick', 49, undefined, 'drep2 select 49');
+  callChecked('onSquareClick', 56, undefined, 'drep2 49->56');
+  callChecked('onSquareClick', 14, undefined, 'drep2 select 14');
+  callChecked('onSquareClick', 7, undefined, 'drep2 14->7 (3rd occurrence)');
+  assert.equal(engine.vars.winner, 2, '3rd occurrence of identical Draughts position must declare draw (winner=2)');
+  assert.match(String(engine.vars.win_subtext || engine.vars.status_msg || ''), /threefold|three times/i, 'Subtext/status must state threefold repetition draw');
 
   const stats = scriptVm.getStats();
   assert.equal(stats.errors, 0, `Draughts must finish with 0 VM errors (last=${stats.lastError})`);

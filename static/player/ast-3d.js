@@ -17,6 +17,19 @@
 (function (global) {
   'use strict';
 
+  // Clamped fixed-point integer quantization (prevents signed 32-bit `| 0` wraparound at ±2.14e8)
+  function quant10(v) {
+    if (!Number.isFinite(v)) return 0;
+    const c = v > 1e7 ? 1e7 : (v < -1e7 ? -1e7 : v);
+    return Math.round(c * 10) | 0;
+  }
+
+  function quant100(v) {
+    if (!Number.isFinite(v)) return 100;
+    const c = v > 1 ? 1 : (v < 0 ? 0 : v);
+    return Math.round(c * 100) | 0;
+  }
+
   class AST3DEngineMethods {
     /**
      * Returns true if current active scene has 3D nodes/camera
@@ -963,6 +976,7 @@
     renderSoftware3D(effectiveT, camera, frameVarsVersion) {
       const accel = this._mathsAccelerator || null;
       const varsVersion = typeof frameVarsVersion === 'number' ? frameVarsVersion : -1;
+      const hasVarsVer = varsVersion >= 0;
       const hasNodeOffsets = Boolean(this.nodeOffsets && this.nodeOffsets.size > 0);
       const orbit = this.cameraOrbit;
       const cDist = camera.distance;
@@ -974,7 +988,9 @@
       const oPitch = orbit ? orbit.pitchOffset : 0;
       const oScale = orbit ? orbit.distanceScale : 1.0;
 
+      const sceneChanged = this._last3DItemsRef !== this.active3DItems || this._last3DSceneRef !== this.scene;
       const camUnchanged = Boolean(
+        !sceneChanged &&
         this._hasLast3DCam &&
         this._last3DDist === cDist &&
         this._last3DPitch === cPitch &&
@@ -987,11 +1003,13 @@
       );
 
       // O(1) full-pass skip when all 3D primitives are time-independent and neither vars nor camera moved
-      if (accel && this._all3DTimeIndependent && !hasNodeOffsets && varsVersion >= 0 && this._last3DVarsVer === varsVersion && camUnchanged) {
+      if (accel && this._all3DTimeIndependent && !hasNodeOffsets && hasVarsVer && this._last3DVarsVer === varsVersion && camUnchanged) {
         return;
       }
 
       this._hasLast3DCam = true;
+      this._last3DItemsRef = this.active3DItems;
+      this._last3DSceneRef = this.scene;
       this._last3DDist = cDist;
       this._last3DPitch = cPitch;
       this._last3DYaw = cYaw;
@@ -1030,13 +1048,13 @@
         }
 
         if (item.type === '3d-node') {
-          // ZX81 dirty-cell skip: when camera & vars are unchanged and node is time-independent (e.g. 40 nucleus nucleons in atom.ast), skip projection & string formatting in O(1)
-          if (camUnchanged && accel && !hasNodeOffsets && item._coordsTimeDependent === false && item._hasCachedProj && item._projVarsVer === varsVersion) {
+          // ZX81 dirty-cell skip: requires valid varsVersion >= 0 so omitted frameVarsVersion (-1) never freezes mutated vars
+          if (camUnchanged && accel && hasVarsVer && !hasNodeOffsets && item._coordsTimeDependent === false && item._hasCachedProj && item._projVarsVer === varsVersion) {
             continue;
           }
 
           let wx, wy, wz;
-          if (accel && !hasNodeOffsets && item._coordsTimeDependent === false && item._hasCachedWorld && item._worldVarsVer === varsVersion) {
+          if (accel && hasVarsVer && !hasNodeOffsets && item._coordsTimeDependent === false && item._hasCachedWorld && item._worldVarsVer === varsVersion) {
             wx = item.worldX;
             wy = item.worldY;
             wz = item.worldZ;
@@ -1051,7 +1069,7 @@
             item.worldX = wx;
             item.worldY = wy;
             item.worldZ = wz;
-            if (accel && !hasNodeOffsets && item._coordsTimeDependent === false) {
+            if (accel && hasVarsVer && !hasNodeOffsets && item._coordsTimeDependent === false) {
               item._worldVarsVer = varsVersion;
               item._hasCachedWorld = true;
             }
@@ -1063,8 +1081,8 @@
           const cy = Number.isFinite(proj.y) ? proj.y : 240;
           const baseR = Number(item.baseR) || 8;
           const scale = Number.isFinite(proj.scale) ? proj.scale : 1.0;
-          const cx10 = Math.round(cx * 10) | 0;
-          const cy10 = Math.round(cy * 10) | 0;
+          const cx10 = quant10(cx);
+          const cy10 = quant10(cy);
 
           if (item.domNode) {
             if (item._tagName === undefined) {
@@ -1080,13 +1098,13 @@
               }
             } else {
               const rVal = Math.max(1, baseR * scale);
-              const r10 = Math.round(rVal * 10) | 0;
+              const r10 = quant10(rVal);
               if (item._lastCx10 !== cx10) { item._lastCx10 = cx10; const s = (cx10 * 0.1).toFixed(1); item._lastCx = s; item.domNode.setAttribute('cx', s); }
               if (item._lastCy10 !== cy10) { item._lastCy10 = cy10; const s = (cy10 * 0.1).toFixed(1); item._lastCy = s; item.domNode.setAttribute('cy', s); }
               if (item._lastR10 !== r10) { item._lastR10 = r10; const s = (r10 * 0.1).toFixed(1); item._lastR = s; item.domNode.setAttribute('r', s); }
             }
             if (item.depthFog) {
-              const op100 = Math.round((Number.isFinite(proj.opacity) ? proj.opacity : 1.0) * 100) | 0;
+              const op100 = quant100(Number.isFinite(proj.opacity) ? proj.opacity : 1.0);
               if (item._lastOp100 !== op100) {
                 item._lastOp100 = op100;
                 const opStr = (op100 * 0.01).toFixed(2);
@@ -1097,11 +1115,11 @@
           }
 
           if (item.labelNode) {
-            const ly10 = Math.round((cy + baseR * scale + 14) * 10) | 0;
+            const ly10 = quant10(cy + baseR * scale + 14);
             if (item._lastLx10 !== cx10) { item._lastLx10 = cx10; const s = (cx10 * 0.1).toFixed(1); item._lastLx = s; item.labelNode.setAttribute('x', s); }
             if (item._lastLy10 !== ly10) { item._lastLy10 = ly10; const s = (ly10 * 0.1).toFixed(1); item._lastLy = s; item.labelNode.setAttribute('y', s); }
             if (item.depthFog) {
-              const op100 = Math.round((Number.isFinite(proj.opacity) ? proj.opacity : 1.0) * 100) | 0;
+              const op100 = quant100(Number.isFinite(proj.opacity) ? proj.opacity : 1.0);
               if (item._lastLabelOp100 !== op100) {
                 item._lastLabelOp100 = op100;
                 const opStr = (op100 * 0.01).toFixed(2);
@@ -1111,13 +1129,35 @@
             }
           }
 
-          if (accel && !hasNodeOffsets && item._coordsTimeDependent === false) {
+          if (accel && hasVarsVer && !hasNodeOffsets && item._coordsTimeDependent === false) {
             item._projVarsVer = varsVersion;
             item._hasCachedProj = true;
           }
         } else if (item.type === '3d-line') {
-          const canCacheCoords = Boolean(accel && !hasNodeOffsets && item._coordsTimeDependent === false && item._hasCachedWorld && item._worldVarsVer === varsVersion);
-          const canCacheSplit = Boolean(!item.evalSplit || (accel && item._splitTimeDependent === false && item._hasCachedSplit && item._splitVarsVer === varsVersion));
+          const lineStatic = Boolean(
+            accel && hasVarsVer && !hasNodeOffsets &&
+            item._coordsTimeDependent === false &&
+            (!item.evalSplit || item._splitTimeDependent === false)
+          );
+          if (camUnchanged && lineStatic && item._hasCachedProj && item._projVarsVer === varsVersion) {
+            if (Number.isFinite(item.splineIndex) && (item.splineANode || item.splineBNode)) {
+              hasSplines = true;
+              const chains = this._splineChains || (this._splineChains = new Map());
+              if (item.splineANode && item._spA) {
+                let arrA = chains.get(item.splineANode);
+                if (!arrA) { arrA = []; chains.set(item.splineANode, arrA); }
+                arrA[item.splineIndex] = item._spA;
+              }
+              if (item.splineBNode && item._spB) {
+                let arrB = chains.get(item.splineBNode);
+                if (!arrB) { arrB = []; chains.set(item.splineBNode, arrB); }
+                arrB[item.splineIndex] = item._spB;
+              }
+            }
+            continue;
+          }
+          const canCacheCoords = Boolean(accel && hasVarsVer && !hasNodeOffsets && item._coordsTimeDependent === false && item._hasCachedWorld && item._worldVarsVer === varsVersion);
+          const canCacheSplit = Boolean(!item.evalSplit || (accel && hasVarsVer && item._splitTimeDependent === false && item._hasCachedSplit && item._splitVarsVer === varsVersion));
           let x1, y1, z1, x2, y2, z2, splitOffset;
 
           if (canCacheCoords && canCacheSplit) {
@@ -1150,7 +1190,7 @@
               if (!item.worldP2) item.worldP2 = [0, 0, 0];
               item.worldP1[0] = x1; item.worldP1[1] = y1; item.worldP1[2] = z1;
               item.worldP2[0] = x2; item.worldP2[1] = y2; item.worldP2[2] = z2;
-              if (accel && !hasNodeOffsets && item._coordsTimeDependent === false) {
+              if (accel && hasVarsVer && !hasNodeOffsets && item._coordsTimeDependent === false) {
                 item._worldVarsVer = varsVersion;
                 item._hasCachedWorld = true;
               }
@@ -1160,7 +1200,7 @@
               splitOffset = item.evalSplit ? item._cachedSplit : 0;
             } else {
               splitOffset = Number(item.evalSplit(effectiveT, v, Math, comp)) || 0;
-              if (accel && item._splitTimeDependent === false) {
+              if (accel && hasVarsVer && item._splitTimeDependent === false) {
                 item._cachedSplit = splitOffset;
                 item._splitVarsVer = varsVersion;
                 item._hasCachedSplit = true;
@@ -1198,10 +1238,10 @@
           }
 
           if (item.domNode) {
-            const x1_10 = Math.round((Number.isFinite(p1.x) ? p1.x : 0) * 10) | 0;
-            const y1_10 = Math.round((Number.isFinite(p1.y) ? p1.y : 0) * 10) | 0;
-            const x2_10 = Math.round((Number.isFinite(p2.x) ? p2.x : 0) * 10) | 0;
-            const y2_10 = Math.round((Number.isFinite(p2.y) ? p2.y : 0) * 10) | 0;
+            const x1_10 = quant10(Number.isFinite(p1.x) ? p1.x : 0);
+            const y1_10 = quant10(Number.isFinite(p1.y) ? p1.y : 0);
+            const x2_10 = quant10(Number.isFinite(p2.x) ? p2.x : 0);
+            const y2_10 = quant10(Number.isFinite(p2.y) ? p2.y : 0);
             const op1 = Number.isFinite(p1.opacity) ? p1.opacity : 1.0;
             const op2 = Number.isFinite(p2.opacity) ? p2.opacity : 1.0;
 
@@ -1213,7 +1253,7 @@
               if (item._lastOp !== '0.15') { item._lastOp = '0.15'; item._lastOp100 = 15; item.domNode.setAttribute('opacity', '0.15'); }
               if (item._lastSplit !== true) { item._lastSplit = true; item.domNode.setAttribute('stroke-dasharray', '3,4'); }
             } else {
-              const op100 = Math.round(((op1 + op2) * 0.5) * 100) | 0;
+              const op100 = quant100((op1 + op2) * 0.5);
               if (item._lastOp100 !== op100) {
                 item._lastOp100 = op100;
                 const opStr = (op100 * 0.01).toFixed(2);
@@ -1224,33 +1264,37 @@
             }
           }
           if (item.cap1) {
-            const c1x = (Number.isFinite(p1.x) ? p1.x : 0).toFixed(1);
-            const c1y = (Number.isFinite(p1.y) ? p1.y : 0).toFixed(1);
-            const c1op = (Number.isFinite(p1.opacity) ? p1.opacity : 1.0).toFixed(2);
+            const c1x = (quant10(Number.isFinite(p1.x) ? p1.x : 0) * 0.1).toFixed(1);
+            const c1y = (quant10(Number.isFinite(p1.y) ? p1.y : 0) * 0.1).toFixed(1);
+            const c1op = (quant100(Number.isFinite(p1.opacity) ? p1.opacity : 1.0) * 0.01).toFixed(2);
             const baseR = Number(item.baseR) || 8;
             const scale = Number.isFinite(p1.scale) ? p1.scale : 1.0;
-            const c1r = Math.max(1, baseR * scale).toFixed(1);
+            const c1r = (quant10(Math.max(1, baseR * scale)) * 0.1).toFixed(1);
             if (item._c1x !== c1x) { item._c1x = c1x; item.cap1.setAttribute('cx', c1x); }
             if (item._c1y !== c1y) { item._c1y = c1y; item.cap1.setAttribute('cy', c1y); }
             if (item._lastCap1Op !== c1op) { item._lastCap1Op = c1op; item.cap1.setAttribute('opacity', c1op); }
             if (item._c1r !== c1r) { item._c1r = c1r; item.cap1.setAttribute('r', c1r); }
           }
           if (item.cap2) {
-            const c2x = (Number.isFinite(p2.x) ? p2.x : 0).toFixed(1);
-            const c2y = (Number.isFinite(p2.y) ? p2.y : 0).toFixed(1);
-            const c2op = (Number.isFinite(p2.opacity) ? p2.opacity : 1.0).toFixed(2);
+            const c2x = (quant10(Number.isFinite(p2.x) ? p2.x : 0) * 0.1).toFixed(1);
+            const c2y = (quant10(Number.isFinite(p2.y) ? p2.y : 0) * 0.1).toFixed(1);
+            const c2op = (quant100(Number.isFinite(p2.opacity) ? p2.opacity : 1.0) * 0.01).toFixed(2);
             const baseR = Number(item.baseR) || 8;
             const scale = Number.isFinite(p2.scale) ? p2.scale : 1.0;
-            const c2r = Math.max(1, baseR * scale).toFixed(1);
+            const c2r = (quant10(Math.max(1, baseR * scale)) * 0.1).toFixed(1);
             if (item._c2x !== c2x) { item._c2x = c2x; item.cap2.setAttribute('cx', c2x); }
             if (item._c2y !== c2y) { item._c2y = c2y; item.cap2.setAttribute('cy', c2y); }
             if (item._lastCap2Op !== c2op) { item._lastCap2Op = c2op; item.cap2.setAttribute('opacity', c2op); }
             if (item._c2r !== c2r) { item._c2r = c2r; item.cap2.setAttribute('r', c2r); }
           }
+          if (lineStatic) {
+            item._projVarsVer = varsVersion;
+            item._hasCachedProj = true;
+          }
         } else if (item.type === '3d-ring') {
           const n = Math.max(3, item.segments || 24);
           const canUseRingCache = Boolean(
-            accel && !hasNodeOffsets && item._coordsTimeDependent === false &&
+            accel && hasVarsVer && !hasNodeOffsets && item._coordsTimeDependent === false &&
             item._hasCachedWorld && item._worldVarsVer === varsVersion &&
             item._cachedRingWorldPts && item._cachedRingWorldPts.length === n * 3
           );
@@ -1265,7 +1309,7 @@
             worldPts = item._cachedRingWorldPts;
           } else {
             let r, cx, cy, cz, tiltXDeg, tiltYDeg, tiltZDeg;
-            if (accel && !hasNodeOffsets && item._coordsTimeDependent === false && item._hasCachedWorld && item._worldVarsVer === varsVersion) {
+            if (accel && hasVarsVer && !hasNodeOffsets && item._coordsTimeDependent === false && item._hasCachedWorld && item._worldVarsVer === varsVersion) {
               r = item.worldRadius;
               cx = item.worldCenter[0];
               cy = item.worldCenter[1];
@@ -1291,7 +1335,7 @@
               item._cachedTiltX = tiltXDeg;
               item._cachedTiltY = tiltYDeg;
               item._cachedTiltZ = tiltZDeg;
-              if (accel && !hasNodeOffsets && item._coordsTimeDependent === false) {
+              if (accel && hasVarsVer && !hasNodeOffsets && item._coordsTimeDependent === false) {
                 item._worldVarsVer = varsVersion;
                 item._hasCachedWorld = true;
               }
@@ -1312,7 +1356,7 @@
             const lutSin = lut ? lut.sin : null;
             const stepTheta = lut ? 0 : ((Math.PI * 2) / n);
 
-            if (accel && !hasNodeOffsets && item._coordsTimeDependent === false) {
+            if (accel && hasVarsVer && !hasNodeOffsets && item._coordsTimeDependent === false) {
               worldPts = (item._cachedRingWorldPts && item._cachedRingWorldPts.length === n * 3)
                 ? item._cachedRingWorldPts
                 : (item._cachedRingWorldPts = new Float64Array(n * 3));
@@ -1400,8 +1444,8 @@
               ringMoved = true;
             }
             for (let k = 0; k < n; k++) {
-              const qx = Math.round(outX[k] * 10) | 0;
-              const qy = Math.round(outY[k] * 10) | 0;
+              const qx = quant10(outX[k]);
+              const qy = quant10(outY[k]);
               const qi = k << 1;
               if (qBuf[qi] !== qx || qBuf[qi + 1] !== qy) {
                 qBuf[qi] = qx;
@@ -1424,7 +1468,7 @@
               item.domNode.setAttribute('d', pathD);
             }
             if (item.depthFog) {
-              const op100 = Math.round(meanOpacity * 100) | 0;
+              const op100 = quant100(meanOpacity);
               if (item._lastOp100 !== op100) {
                 item._lastOp100 = op100;
                 const opStr = (op100 * 0.01).toFixed(2);
@@ -1434,18 +1478,22 @@
             }
           }
 
-          if (accel && !hasNodeOffsets && item._coordsTimeDependent === false) {
+          if (accel && hasVarsVer && !hasNodeOffsets && item._coordsTimeDependent === false) {
             item._projVarsVer = varsVersion;
             item._hasCachedProj = true;
           }
         } else if (item.type === '3d-polygon') {
+          const polyStatic = Boolean(accel && hasVarsVer && !hasNodeOffsets && item._coordsTimeDependent === false);
+          if (camUnchanged && polyStatic && item._hasCachedProj && item._projVarsVer === varsVersion) {
+            continue;
+          }
           let rawPts;
-          if (accel && !hasNodeOffsets && item._coordsTimeDependent === false && item._hasCachedWorld && item._worldVarsVer === varsVersion) {
+          if (polyStatic && item._hasCachedWorld && item._worldVarsVer === varsVersion) {
             rawPts = item.worldPts;
           } else {
             rawPts = item.evalPts(effectiveT, v, Math, comp);
             item.worldPts = rawPts;
-            if (accel && !hasNodeOffsets && item._coordsTimeDependent === false) {
+            if (polyStatic) {
               item._worldVarsVer = varsVersion;
               item._hasCachedWorld = true;
             }
@@ -1498,18 +1546,39 @@
             item.meanZ = meanZ;
 
             if (item.domNode) {
-              const parts = this._ringPathParts || (this._ringPathParts = []);
-              parts.length = plen + 1;
-              for (let k = 0; k < plen; k++) {
-                const xs = outX[k].toFixed(1);
-                const ys = outY[k].toFixed(1);
-                parts[k] = k === 0 ? `M ${xs} ${ys}` : ` L ${xs} ${ys}`;
+              let qBuf = item._lastPolyQ;
+              let polyMoved = false;
+              if (!qBuf || qBuf.length !== plen * 2) {
+                qBuf = new Int32Array(plen * 2);
+                item._lastPolyQ = qBuf;
+                polyMoved = true;
               }
-              parts[plen] = ' Z';
-              const pathD = parts.join('');
-              if (item._lastD !== pathD) { item._lastD = pathD; item.domNode.setAttribute('d', pathD); }
+              for (let k = 0; k < plen; k++) {
+                const qx = quant10(outX[k]);
+                const qy = quant10(outY[k]);
+                const qi = k << 1;
+                if (qBuf[qi] !== qx || qBuf[qi + 1] !== qy) {
+                  qBuf[qi] = qx;
+                  qBuf[qi + 1] = qy;
+                  polyMoved = true;
+                }
+              }
+              if (polyMoved) {
+                const parts = this._ringPathParts || (this._ringPathParts = []);
+                parts.length = plen + 1;
+                for (let k = 0; k < plen; k++) {
+                  const qi = k << 1;
+                  const xs = (qBuf[qi] * 0.1).toFixed(1);
+                  const ys = (qBuf[qi + 1] * 0.1).toFixed(1);
+                  parts[k] = k === 0 ? `M ${xs} ${ys}` : ` L ${xs} ${ys}`;
+                }
+                parts[plen] = ' Z';
+                const pathD = parts.join('');
+                item._lastD = pathD;
+                item.domNode.setAttribute('d', pathD);
+              }
               if (item.depthFog) {
-                const op100 = Math.round(meanOpacity * 100) | 0;
+                const op100 = quant100(meanOpacity);
                 if (item._lastOp100 !== op100) {
                   item._lastOp100 = op100;
                   const opStr = (op100 * 0.01).toFixed(2);
@@ -1518,6 +1587,10 @@
                 }
               }
             }
+          }
+          if (polyStatic) {
+            item._projVarsVer = varsVersion;
+            item._hasCachedProj = true;
           }
         }
       }
@@ -1537,11 +1610,18 @@
       if (this.active3DItems.length > 1) {
         const sorted = this._sorted3D || (this._sorted3D = []);
         const itemCount = this.active3DItems.length;
-        if (sorted.length !== itemCount) {
+        if (this._sorted3DSource !== this.active3DItems || this._sorted3DScene !== this.scene || sorted.length !== itemCount) {
           sorted.length = itemCount;
-          for (let k = 0; k < itemCount; k++) sorted[k] = this.active3DItems[k];
+          for (let k = 0; k < itemCount; k++) {
+            const it = this.active3DItems[k];
+            it._origIdx = k;
+            sorted[k] = it;
+          }
+          this._sorted3DSource = this.active3DItems;
+          this._sorted3DScene = this.scene;
+          this._last3DSortKeys = null;
         }
-        // Zero-closure in-place insertion sort: O(N) with 0 swaps on temporally coherent 60 FPS 3D scenes
+        // Zero-closure in-place insertion sort with deterministic _origIdx tie-breaking across camera cuts
         for (let k = 0; k < itemCount; k++) {
           const it = sorted[k];
           it._sortLayer = it.zLayer || 0;
@@ -1551,11 +1631,15 @@
           const cur = sorted[k];
           const curLayer = cur._sortLayer;
           const curDepth = cur._sortDepth;
+          const curOrig = cur._origIdx || 0;
           let j = k - 1;
           while (j >= 0) {
             const prev = sorted[j];
             if (prev._sortLayer < curLayer) break;
-            if (prev._sortLayer === curLayer && prev._sortDepth >= curDepth) break;
+            if (prev._sortLayer === curLayer) {
+              if (prev._sortDepth > curDepth) break;
+              if (prev._sortDepth === curDepth && (prev._origIdx || 0) <= curOrig) break;
+            }
             sorted[j + 1] = prev;
             j--;
           }

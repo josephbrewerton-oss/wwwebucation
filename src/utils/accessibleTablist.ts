@@ -42,6 +42,7 @@ export function wireAccessibleTablist(
   const prevSet = orientation === 'vertical' ? PREV_KEYS_V : PREV_KEYS_H;
 
   const onKeyDown = (e: KeyboardEvent) => {
+    if (e.defaultPrevented) return;
     const target = (e.target as HTMLElement | null)?.closest<HTMLElement>('[role="tab"]');
     if (!target || !tablistEl.contains(target)) return;
 

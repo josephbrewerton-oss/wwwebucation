@@ -1,9 +1,9 @@
 {
   "version": "1.0.0",
   "issuer": "St Joseph's Catholic Primary School Curriculum Authority",
-  "generatedAt": "2026-12-24T08:49:59.956Z",
+  "generatedAt": "2026-12-24T09:09:53.453Z",
   "totalCartridges": 97,
-  "masterChecksum": "6713290bc80db400866992ff85e775ef4446d6b80cca86589396bcbe8901016a",
+  "masterChecksum": "b171b9fb448d56c4a060d61840b7fefb7c5bc2e94efe57fd61c887ceaed31209",
   "cartridges": {
     "acid-alkali-titration": {
       "id": "acid-alkali-titration",
@@ -250,15 +250,15 @@
       "title": "Chess — Strategy & Tactical Engine",
       "stage": "MATHEMATICS & STRATEGY",
       "type": "Sim",
-      "astSha256": "844c57f1650e2e30f9f3bb11b0fa3cb8d091475953b475de98e893610f108212",
+      "astSha256": "a9393f35098949044ed472836bb7b874b8f186e00ea913a2e5c2cd96588bc938",
       "svgSha256": "37ddb766b6dc7e03e6e329ca979a34320ce23c4b00b0b9ad9bab723e84332556",
-      "astbSha256": "2500b43c374c1137179309bacce7a4f391badf981a79cb04f4ad4f859ae91ee8",
-      "astbBytes": 51640,
-      "astBytes": 42016,
+      "astbSha256": "e3d199ceeb560f5d3c6caf41c1fa09ab47b8250aad99cb57c6292fbbc58c5905",
+      "astbBytes": 51696,
+      "astBytes": 42088,
       "svgBytes": 48775,
       "tier": "native",
       "authority": "St Joseph's Catholic Primary School Curriculum Authority",
-      "seal": "c61e7cd8576a483d2a6d4aa44adcc5151a8152ff6d02ffb2350c073c51ea279b",
+      "seal": "75d04751a9e219f030b95a12cb21ecb0c7d4a8f6be92e45170c0ae8b795d43b7",
       "certified": true
     },
     "church-tour": {
@@ -346,15 +346,15 @@
       "title": "Draughts — Strategy & Mandatory Jumps",
       "stage": "MATHEMATICS & STRATEGY",
       "type": "Sim",
-      "astSha256": "3009af2e7dac596bb24f7385be7fb4064ad4037ecc0f0d4a06ac0582a4f5cad1",
+      "astSha256": "b911e0a274f4b1d3c78b28ac37b5106889fa824501c4474bac9aa4ae14b18796",
       "svgSha256": "69570f45e0d0394fe7108a269a097a3a626c6ed464a3f0c055393c3546208b41",
-      "astbSha256": "6b2c4db7f4271ad536ef6fc9779f364f8379f59662791a75a24a1eed00a54530",
-      "astbBytes": 39715,
-      "astBytes": 34547,
+      "astbSha256": "71bf3344607b1e8fbe3ece56802b5e3ad866b635074f024da10d9575d25d3239",
+      "astbBytes": 40911,
+      "astBytes": 36017,
       "svgBytes": 37372,
       "tier": "native",
       "authority": "St Joseph's Catholic Primary School Curriculum Authority",
-      "seal": "a973c0b32c0711d6117d5ab1efd691987b5961bb9f244b84bbee046669701c2a",
+      "seal": "1614d32469298d3157b8390a07355a3ea67ba3db5999f6c32b4e5468685661f8",
       "certified": true
     },
     "electric-circuits": {

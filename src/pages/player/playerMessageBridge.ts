@@ -65,16 +65,37 @@ export function bindPlayerMessageBridge(deps: BindPlayerMessageBridgeDeps): Play
     return cartridgeNeedsStageKeyForwarding(activeCustom);
   };
 
+  const isInteractiveHostControl = (el: Element | null): boolean => {
+    if (!el || el === document.body || el === document.documentElement || el === dom.iframe) return false;
+    const tag = el.tagName.toLowerCase();
+    if (tag === 'input' || tag === 'textarea' || tag === 'select' || tag === 'button' || tag === 'a') return true;
+    if ((el as HTMLElement).isContentEditable) return true;
+    return Boolean(
+      el.closest('button, a, [role="tab"], [role="button"], [role="menuitem"], [role="slider"], [role="switch"], [contenteditable="true"]')
+    );
+  };
+
   // Keyboard accessibility shortcuts & direct SWF / key-bound cartridge keyboard forwarding (when stage is open)
   const onKeyDown = (e: KeyboardEvent) => {
-    if (!state.isStageOpen) return;
-    const activeTag = document.activeElement?.tagName.toLowerCase();
-    if (activeTag === 'input' || activeTag === 'textarea' || activeTag === 'select') return;
-    if (isSwfStageInputActive() && !e.ctrlKey && !e.metaKey && !e.altKey) {
+    if (!state.isStageOpen || e.defaultPrevented) return;
+    const activeEl = document.activeElement;
+    const activeTag = activeEl?.tagName.toLowerCase();
+    if (
+      activeTag === 'input' ||
+      activeTag === 'textarea' ||
+      activeTag === 'select' ||
+      (activeEl as HTMLElement | null)?.isContentEditable
+    ) {
+      return;
+    }
+    const focusedHostControl = isInteractiveHostControl(activeEl);
+    if (isSwfStageInputActive() && !focusedHostControl && !e.ctrlKey && !e.metaKey && !e.altKey) {
+      // Never swallow Tab so keyboard and Fire TV D-pad users can always move focus to host controls
+      if (e.code === 'Tab' || e.key === 'Tab') return;
       if (
         e.code === 'Space' ||
         e.code.startsWith('Arrow') ||
-        e.code === 'Tab' ||
+        e.key.startsWith('DPad') ||
         e.code === 'Backspace' ||
         e.code === 'Enter' ||
         e.code === 'PageUp' ||
@@ -84,7 +105,6 @@ export function bindPlayerMessageBridge(deps: BindPlayerMessageBridgeDeps): Play
       ) {
         e.preventDefault();
       }
-      e.stopImmediatePropagation();
       transport.postToPlayer({
         type: 'SWF_KEY_EVENT',
         kind: 'keydown',
@@ -96,6 +116,7 @@ export function bindPlayerMessageBridge(deps: BindPlayerMessageBridgeDeps): Play
       });
       return;
     }
+    if (focusedHostControl) return;
     if (e.key === 'm' || e.key === 'M') {
       e.preventDefault();
       dom.muteBtn?.click();
@@ -107,8 +128,9 @@ export function bindPlayerMessageBridge(deps: BindPlayerMessageBridgeDeps): Play
 
   const onKeyUp = (e: KeyboardEvent) => {
     if (!isSwfStageInputActive()) return;
-    const activeTag = document.activeElement?.tagName.toLowerCase();
-    if (activeTag === 'input' || activeTag === 'textarea' || activeTag === 'select') return;
+    const activeEl = document.activeElement;
+    if (isInteractiveHostControl(activeEl)) return;
+    if (e.code === 'Tab' || e.key === 'Tab') return;
     transport.postToPlayer({
       type: 'SWF_KEY_EVENT',
       kind: 'keyup',

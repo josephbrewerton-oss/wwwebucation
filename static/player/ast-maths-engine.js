@@ -2781,21 +2781,27 @@
   const _ZOB_SPAN = 33; // signed pieces -16..+16 mapped to 0..32
   let _zobKeys = null;
   let _zobSideKey = 0;
+  let _zobCastleKeys = null;
+  let _zobEpKeys = null;
 
   function _ensureZobrist() {
     if (_zobKeys) return _zobKeys;
     const keys = new Int32Array(_ZOB_SQ_MAX * _ZOB_SPAN);
     let s = 0x51a7c0de | 0;
-    for (let i = 0; i < keys.length; i++) {
+    const nextKey = () => {
       s ^= (s << 13);
       s ^= (s >>> 17);
       s ^= (s << 5);
-      keys[i] = s | 0;
+      return s | 0;
+    };
+    for (let i = 0; i < keys.length; i++) {
+      keys[i] = nextKey();
     }
-    s ^= (s << 13);
-    s ^= (s >>> 17);
-    s ^= (s << 5);
-    _zobSideKey = s | 0;
+    _zobSideKey = nextKey();
+    _zobCastleKeys = new Int32Array(16);
+    for (let i = 0; i < 16; i++) _zobCastleKeys[i] = nextKey();
+    _zobEpKeys = new Int32Array(65);
+    for (let i = 0; i < 65; i++) _zobEpKeys[i] = nextKey();
     _zobKeys = keys;
     return keys;
   }
@@ -3021,9 +3027,15 @@
     // Clear TT keys for clean deterministic search (16 KB Int32Array fill = <0.01 ms)
     ttKey.fill(0);
 
+    const initNoProgress = Math.max(0, Number(config.noProgressPlies) | 0);
+    const noProgressLimit = Math.max(0, Number(config.noProgressLimit) | 0);
+    const zobCastle = _zobCastleKeys;
+    const zobEp = _zobEpKeys;
+
     let nodes = 0;
     let ttHits = 0;
     let aborted = false;
+    let pathDrawTainted = false;
 
     function isRepeatHash(h, ply) {
       let count = 0;
@@ -3132,11 +3144,18 @@
         }
       }
 
-      function negamaxDraughts(depth, qLeft, alpha, beta, side, lockedSq, ply, whiteScore, hash) {
+      function negamaxDraughts(depth, qLeft, alpha, beta, side, lockedSq, ply, whiteScore, hash, halfMove) {
         nodes++;
         if (nodes >= maxNodes) {
           aborted = true;
           return whiteScore * side;
+        }
+
+        if (ply > 0 && lockedSq < 0) {
+          if (isRepeatHash(hash | 0, ply) || (noProgressLimit > 0 && halfMove >= noProgressLimit)) {
+            pathDrawTainted = true;
+            return 0;
+          }
         }
 
         const inQuiesce = depth <= 0 && lockedSq < 0;
@@ -3168,6 +3187,7 @@
           if (standPat > alpha) alpha = standPat;
         }
 
+        if (lockedSq < 0) arena.pathHashes[ply] = hash | 0;
         const count = genDraughtsMoves(side, lockedSq, ply, inQuiesce);
         if (count === 0) {
           if (inQuiesce) return alpha;
@@ -3179,6 +3199,7 @@
 
         let bestVal = inQuiesce ? alpha : -999999;
         let bestMove = 0;
+        let nodeDrawTainted = false;
 
         for (let i = 0; i < count; i++) {
           const mv = moveStack[base + i];
@@ -3214,21 +3235,26 @@
           nextHash ^= zobKeys[to * _ZOB_SPAN + (nextVal + 16)];
 
           const continued = cap >= 0 && promo === 0 && hasJumpFrom88(side, t88);
+          const nextHalfMove = (cap >= 0 || prevVal === 1 || prevVal === -1)
+            ? 0
+            : (continued ? halfMove : (halfMove + 1));
+          pathDrawTainted = false;
           let val;
           if (continued && ply + 1 < _MAX_PLY) {
-            val = negamaxDraughts(depth, qLeft, alpha, beta, side, to, ply + 1, nextWhiteScore, nextHash);
+            val = negamaxDraughts(depth, qLeft, alpha, beta, side, to, ply + 1, nextWhiteScore, nextHash, nextHalfMove);
           } else {
             nextHash ^= _zobSideKey;
             if (ply + 1 < _MAX_PLY) {
               val = -negamaxDraughts(
                 inQuiesce ? 0 : depth - 1,
                 inQuiesce ? qLeft - 1 : qLeft,
-                -beta, -alpha, -side, -1, ply + 1, nextWhiteScore, nextHash
+                -beta, -alpha, -side, -1, ply + 1, nextWhiteScore, nextHash, nextHalfMove
               );
             } else {
               val = nextWhiteScore * side;
             }
           }
+          if (pathDrawTainted) nodeDrawTainted = true;
 
           // Unmake
           b88[f88] = prevVal;
@@ -3244,7 +3270,8 @@
           if (alpha >= beta) break;
         }
 
-        if (!inQuiesce && lockedSq < 0 && !aborted) {
+        pathDrawTainted = nodeDrawTainted;
+        if (!inQuiesce && lockedSq < 0 && !aborted && !nodeDrawTainted) {
           const slot = hash & _TT_MASK;
           const flag = bestVal <= origAlpha ? 3 : (bestVal >= beta ? 2 : 1);
           ttKey[slot] = hash | 0;
@@ -3265,6 +3292,7 @@
         return res;
       }
 
+      arena.pathHashes[0] = initHash | 0;
       let bestRootMove = moveStack[0];
       let bestRootScore = -999999;
       let completedDepth = 0;
@@ -3310,11 +3338,15 @@
           nextHash ^= zobKeys[to * _ZOB_SPAN + (nextVal + 16)];
 
           const continued = cap >= 0 && promo === 0 && hasJumpFrom88(rootSide, t88);
+          const nextHalfMove = (cap >= 0 || prevVal === 1 || prevVal === -1)
+            ? 0
+            : (continued ? initNoProgress : (initNoProgress + 1));
+          pathDrawTainted = false;
           let val;
           if (continued) {
-            val = negamaxDraughts(d, qMaxDepth, alpha, 999999, rootSide, to, 1, nextWhiteScore, nextHash);
+            val = negamaxDraughts(d, qMaxDepth, alpha, 999999, rootSide, to, 1, nextWhiteScore, nextHash, nextHalfMove);
           } else {
-            val = -negamaxDraughts(d - 1, qMaxDepth, -999999, -alpha, -rootSide, -1, 1, nextWhiteScore, nextHash ^ _zobSideKey);
+            val = -negamaxDraughts(d - 1, qMaxDepth, -999999, -alpha, -rootSide, -1, 1, nextWhiteScore, nextHash ^ _zobSideKey, nextHalfMove);
           }
 
           if (backRankPenalty !== 0) {
@@ -3656,8 +3688,15 @@
     let _stdNextHash = 0;
     let _stdNextCastle = 0;
     let _stdNextEp = -1;
+    let _stdNextHalfMove = 0;
 
-    function makeStdMove(mv, side, castleMask, ply, whiteScore, hash) {
+    function mixStdTtHash(boardHash, castleMask, epSq) {
+      let h = boardHash ^ zobCastle[castleMask & 15];
+      if (epSq >= 0 && epSq < 64) h ^= zobEp[epSq];
+      return h | 0;
+    }
+
+    function makeStdMove(mv, side, castleMask, ply, whiteScore, hash, halfMove) {
       const from = mv & 127;
       const to = (mv >>> 7) & 127;
       const capRaw = (mv >>> 14) & 127;
@@ -3746,6 +3785,7 @@
       _stdNextHash = (nextHash ^ _zobSideKey) | 0;
       _stdNextCastle = nextCastle;
       _stdNextEp = nextEp;
+      _stdNextHalfMove = (cap >= 0 || movedVal === 1 || movedVal === -1) ? 0 : (halfMove + 1);
 
       if (kingVal > 0) {
         const myK = side > 0 ? wKing88 : bKing88;
@@ -3775,67 +3815,107 @@
       b88[sq64To88[from]] = movedVal;
     }
 
-    function quiesceStd(qLeft, alpha, beta, side, epSq, castleMask, ply, whiteScore, hash) {
+    function quiesceStd(qLeft, alpha, beta, side, epSq, castleMask, ply, whiteScore, hash, halfMove) {
       nodes++;
       if (nodes >= maxNodes) {
         aborted = true;
         return whiteScore * side;
       }
-      const standPat = whiteScore * side;
-      if (qLeft <= 0 || ply >= _MAX_PLY - 1) return standPat;
-      if (standPat >= beta) return beta;
-      if (standPat > alpha) alpha = standPat;
+      const myK = kingVal > 0 ? (side > 0 ? wKing88 : bKing88) : -1;
+      const inCheck = myK >= 0 && isSqAttacked88(myK, -side);
 
-      const count = genPseudo88(side, epSq, castleMask, ply, true);
-      if (count === 0) return alpha;
+      if (!inCheck) {
+        if (noProgressLimit > 0 && halfMove >= noProgressLimit) {
+          pathDrawTainted = true;
+          return 0;
+        }
+        const standPat = whiteScore * side;
+        if (qLeft <= 0 || ply >= _MAX_PLY - 1) return standPat;
+        if (standPat >= beta) return beta;
+        if (standPat > alpha) alpha = standPat;
+      } else if (ply >= _MAX_PLY - 1 || qLeft <= -2) {
+        return whiteScore * side;
+      }
+
+      const count = genPseudo88(side, epSq, castleMask, ply, !inCheck);
+      if (count === 0) return inCheck ? (-90000 + ply * 100) : alpha;
       const base = ply * _MOVES_PER_PLY;
       if (count > 1) orderStdMoves(base, count, 0);
 
+      let legalCount = 0;
+      let bestVal = inCheck ? -999999 : alpha;
+      let qDrawTainted = false;
+
       for (let i = 0; i < count; i++) {
         const mv = moveStack[base + i];
-        const legal = makeStdMove(mv, side, castleMask, ply, whiteScore, hash);
+        const legal = makeStdMove(mv, side, castleMask, ply, whiteScore, hash, halfMove);
         if (!legal) {
           unmakeStdMove(mv, ply);
           continue;
         }
+        legalCount++;
         const nSc = _stdNextScore;
         const nH = _stdNextHash;
         const nC = _stdNextCastle;
         const nEp = _stdNextEp;
-        const val = -quiesceStd(qLeft - 1, -beta, -alpha, -side, nEp, nC, ply + 1, nSc, nH);
+        const nHm = _stdNextHalfMove;
+        pathDrawTainted = false;
+        const val = -quiesceStd(qLeft - 1, -beta, -alpha, -side, nEp, nC, ply + 1, nSc, nH, nHm);
+        if (pathDrawTainted) qDrawTainted = true;
         unmakeStdMove(mv, ply);
 
-        if (aborted) return alpha;
-        if (val >= beta) return beta;
+        if (aborted) return bestVal > -999999 ? bestVal : (whiteScore * side);
+        if (val > bestVal) bestVal = val;
+        if (val >= beta) {
+          pathDrawTainted = qDrawTainted;
+          return beta;
+        }
         if (val > alpha) alpha = val;
       }
-      return alpha;
+      if (inCheck && legalCount === 0) {
+        return -90000 + ply * 100;
+      }
+      pathDrawTainted = qDrawTainted;
+      return bestVal;
     }
 
-    function negamaxStd(depth, alpha, beta, side, epSq, castleMask, ply, whiteScore, hash) {
+    function negamaxStd(depth, alpha, beta, side, epSq, castleMask, ply, whiteScore, hash, halfMove) {
       nodes++;
       if (nodes >= maxNodes) {
         aborted = true;
         return whiteScore * side;
       }
 
-      if (ply > 0 && isRepeatHash(hash | 0, ply)) return 0;
+      if (ply > 0 && isRepeatHash(hash | 0, ply)) {
+        pathDrawTainted = true;
+        return 0;
+      }
+      if (ply > 0 && noProgressLimit > 0 && halfMove >= noProgressLimit) {
+        const myK = kingVal > 0 ? (side > 0 ? wKing88 : bKing88) : -1;
+        if (myK < 0 || !isSqAttacked88(myK, -side)) {
+          pathDrawTainted = true;
+          return 0;
+        }
+      }
 
       if (depth <= 0 || ply >= _MAX_PLY - 1) {
         return qMaxDepth > 0
-          ? quiesceStd(qMaxDepth, alpha, beta, side, epSq, castleMask, ply, whiteScore, hash)
+          ? quiesceStd(qMaxDepth, alpha, beta, side, epSq, castleMask, ply, whiteScore, hash, halfMove)
           : (whiteScore * side);
       }
 
       const origAlpha = alpha;
-      const slot = hash & _TT_MASK;
+      const ttHash = mixStdTtHash(hash, castleMask, epSq);
+      const slot = ttHash & _TT_MASK;
       let ttBest = 0;
-      if (ttKey[slot] === (hash | 0)) {
+      if (ttKey[slot] === ttHash) {
         const meta = ttMeta[slot];
         ttBest = ttMove[slot];
         if ((meta & 63) >= depth) {
           const flag = (meta >>> 6) & 3;
-          const sc = ttScore[slot];
+          let sc = ttScore[slot];
+          if (sc > 85000) sc -= ply * 100;
+          else if (sc < -85000) sc += ply * 100;
           ttHits++;
           if (flag === 1) return sc;
           if (flag === 2 && sc > alpha) alpha = sc;
@@ -3852,10 +3932,11 @@
       let bestVal = -999999;
       let bestMove = 0;
       let legalCount = 0;
+      let nodeDrawTainted = false;
 
       for (let i = 0; i < count; i++) {
         const mv = moveStack[base + i];
-        const legal = makeStdMove(mv, side, castleMask, ply, whiteScore, hash);
+        const legal = makeStdMove(mv, side, castleMask, ply, whiteScore, hash, halfMove);
         if (!legal) {
           unmakeStdMove(mv, ply);
           continue;
@@ -3865,7 +3946,10 @@
         const nH = _stdNextHash;
         const nC = _stdNextCastle;
         const nEp = _stdNextEp;
-        const val = -negamaxStd(depth - 1, -beta, -alpha, -side, nEp, nC, ply + 1, nSc, nH);
+        const nHm = _stdNextHalfMove;
+        pathDrawTainted = false;
+        const val = -negamaxStd(depth - 1, -beta, -alpha, -side, nEp, nC, ply + 1, nSc, nH, nHm);
+        if (pathDrawTainted) nodeDrawTainted = true;
         unmakeStdMove(mv, ply);
 
         if (aborted) return bestVal > -999999 ? bestVal : (whiteScore * side);
@@ -3881,16 +3965,25 @@
         if (kingVal > 0) {
           const myK = side > 0 ? wKing88 : bKing88;
           if (myK >= 0 && isSqAttacked88(myK, -side)) {
-            return -90000 - depth * 100;
+            return -90000 + ply * 100;
           }
         }
         return 0;
       }
 
-      if (!aborted) {
+      if (ply > 0 && noProgressLimit > 0 && halfMove >= noProgressLimit) {
+        pathDrawTainted = true;
+        return 0;
+      }
+
+      pathDrawTainted = nodeDrawTainted;
+      if (!aborted && !nodeDrawTainted) {
         const flag = bestVal <= origAlpha ? 3 : (bestVal >= beta ? 2 : 1);
-        ttKey[slot] = hash | 0;
-        ttScore[slot] = Math.round(bestVal);
+        let storeScore = Math.round(bestVal);
+        if (storeScore > 85000) storeScore += ply * 100;
+        else if (storeScore < -85000) storeScore -= ply * 100;
+        ttKey[slot] = ttHash;
+        ttScore[slot] = storeScore;
         ttMeta[slot] = (depth & 63) | (flag << 6);
         ttMove[slot] = bestMove;
       }
@@ -3903,7 +3996,7 @@
     let rootCount = 0;
     for (let i = 0; i < pseudoRootCount; i++) {
       const mv = moveStack[i];
-      const ok = makeStdMove(mv, rootSide, initCastleMask, 0, initWhiteScore, initHash);
+      const ok = makeStdMove(mv, rootSide, initCastleMask, 0, initWhiteScore, initHash, initNoProgress);
       unmakeStdMove(mv, 0);
       if (ok) {
         rootMoves[rootCount] = mv;
@@ -3934,12 +4027,14 @@
 
       for (let i = 0; i < rootCount; i++) {
         const mv = rootMoves[i];
-        makeStdMove(mv, rootSide, initCastleMask, 0, initWhiteScore, initHash);
+        makeStdMove(mv, rootSide, initCastleMask, 0, initWhiteScore, initHash, initNoProgress);
         const nSc = _stdNextScore;
         const nH = _stdNextHash;
         const nC = _stdNextCastle;
         const nEp = _stdNextEp;
-        const val = -negamaxStd(d - 1, -999999, -alpha, -rootSide, nEp, nC, 1, nSc, nH);
+        const nHm = _stdNextHalfMove;
+        pathDrawTainted = false;
+        const val = -negamaxStd(d - 1, -999999, -alpha, -rootSide, nEp, nC, 1, nSc, nH, nHm);
         unmakeStdMove(mv, 0);
 
         if (aborted) break;

@@ -596,6 +596,8 @@
         castlingMask: getCastlingMask(sc),
         epSq: enPassantSq,
         historyHashes: searchHist,
+        noProgressPlies: noProgressPlies,
+        noProgressLimit: 100,
         depth: searchDepth,
         quiescenceDepth: qDepth,
         maxNodes: nodeBudget,

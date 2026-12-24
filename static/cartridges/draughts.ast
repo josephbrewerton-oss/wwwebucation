@@ -141,6 +141,26 @@
     let noProgressPlies = 0;
     let fullMoveNum = 1;
     let aiTimer = 0;
+    let searchHist = [];
+
+    function recordCurrentPosition(sideToMove) {
+      searchHist.push(gridHashPosition(board, sideToMove, 0));
+      if (searchHist.length > 256) searchHist.shift();
+    }
+
+    function isThreefoldRepetition() {
+      let n = searchHist.length;
+      if (n < 5) return false;
+      let cur = searchHist[n - 1];
+      let hits = 1;
+      for (let i = n - 2; i >= 0; i--) {
+        if (searchHist[i] === cur) {
+          hits++;
+          if (hits >= 3) return true;
+        }
+      }
+      return false;
+    }
 
     function rebuildSlotMapFromBoard(b) {
       slotAt = [];
@@ -405,6 +425,15 @@
         if (addScore) playTone('440,392,440');
         return true;
       }
+      if (isThreefoldRepetition()) {
+        winner = 2;
+        if (addScore) stepVar('d_draws', 1);
+        setVar('win_headline', 'DRAW (THREEFOLD REPETITION)!');
+        setVar('win_subtext', 'The same position occurred three times.');
+        setVar('status_msg', 'Draw by threefold repetition! Click PLAY NEXT GAME.');
+        if (addScore) playTone('440,392,440');
+        return true;
+      }
       return false;
     }
 
@@ -435,6 +464,9 @@
         posTables: DRAUGHTS_PST,
         backRankPenalty: lvl === 3 ? 4 : 0,
         promoBonus: lvl === 3 ? 14 : 8,
+        historyHashes: searchHist,
+        noProgressPlies: noProgressPlies,
+        noProgressLimit: 80,
         depth: searchDepth,
         quiescenceDepth: qDepth,
         maxNodes: nodeBudget,
@@ -559,6 +591,8 @@
       noProgressPlies = 0;
       fullMoveNum = 1;
       aiTimer = 0;
+      searchHist = [];
+      recordCurrentPosition(1);
       clearSnapshots();
       setVar('win_headline', '');
       setVar('win_subtext', '');
@@ -644,6 +678,8 @@
       } else {
         turn = 1;
       }
+      searchHist = Array.isArray(snap.searchHist) ? snap.searchHist.slice() : [];
+      if (searchHist.length === 0) recordCurrentPosition(turn);
       selectedSq = -1;
       hintFrom = -1;
       hintTo = -1;
@@ -662,6 +698,7 @@
           slotAt: slotAt.slice(),
           noProgress: noProgressPlies,
           fullMoveNum: fullMoveNum,
+          searchHist: searchHist.slice(),
           turn: mover
         });
       }
@@ -680,6 +717,7 @@
       }
       if (mover === -1) fullMoveNum++;
       let nextP = -mover;
+      recordCurrentPosition(nextP);
       if (checkEndCondition(nextP)) {
         syncView();
         return;
@@ -811,6 +849,7 @@
         return true;
       }
       fullMoveNum++;
+      recordCurrentPosition(1);
       if (checkEndCondition(1)) {
         syncView();
         return true;
@@ -913,6 +952,8 @@
       hintTo = -1;
       winner = 0;
       aiTimer = (turn === -1 && !isTwoPlayer()) ? 0.52 : 0;
+      searchHist = [];
+      recordCurrentPosition(turn);
       clearSnapshots();
       setVar('win_headline', '');
       setVar('win_subtext', '');
@@ -939,6 +980,8 @@
       hintTo = -1;
       winner = 0;
       aiTimer = 0.5;
+      searchHist = [];
+      recordCurrentPosition(turn);
       clearSnapshots();
       setVar('win_headline', '');
       setVar('win_subtext', '');
