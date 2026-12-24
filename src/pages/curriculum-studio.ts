@@ -125,7 +125,10 @@ export function renderCurriculumStudioPage(): HTMLElement {
           mountedTabs.add('generator');
         })
         .catch((err) => {
-          paneGenerator.innerHTML = `<div role="alert" style="padding:1rem; color:#991b1b; background:#fef2f2; border:1px solid #fecaca; border-radius:8px;">Could not load AI Lesson Generator: ${err?.message || err}</div>`;
+          paneGenerator.innerHTML = `<div role="alert" style="padding:1rem; color:#991b1b; background:#fef2f2; border:1px solid #fecaca; border-radius:8px;"><span data-error-text></span></div>`;
+          const errorText = err instanceof Error ? err.message : String(err ?? 'Unknown error');
+          const errorEl = paneGenerator.querySelector<HTMLElement>('[data-error-text]');
+          if (errorEl) errorEl.textContent = `Could not load AI Lesson Generator: ${errorText}`;
         })
         .finally(() => loadingTabs.delete('generator'));
       return;
@@ -139,7 +142,10 @@ export function renderCurriculumStudioPage(): HTMLElement {
           mountedTabs.add('overseas');
         })
         .catch((err) => {
-          paneOverseas.innerHTML = `<div role="alert" style="padding:1rem; color:#991b1b; background:#fef2f2; border:1px solid #fecaca; border-radius:8px;">Could not load Overseas Curriculums tab: ${err?.message || err}</div>`;
+          paneOverseas.innerHTML = `<div role="alert" style="padding:1rem; color:#991b1b; background:#fef2f2; border:1px solid #fecaca; border-radius:8px;"><span data-error-text></span></div>`;
+          const errorText = err instanceof Error ? err.message : String(err ?? 'Unknown error');
+          const errorEl = paneOverseas.querySelector<HTMLElement>('[data-error-text]');
+          if (errorEl) errorEl.textContent = `Could not load Overseas Curriculums tab: ${errorText}`;
         })
         .finally(() => loadingTabs.delete('overseas'));
       return;
@@ -152,7 +158,10 @@ export function renderCurriculumStudioPage(): HTMLElement {
         mountedTabs.add('packager');
       })
       .catch((err) => {
-        panePackager.innerHTML = `<div role="alert" style="padding:1rem; color:#991b1b; background:#fef2f2; border:1px solid #fecaca; border-radius:8px;">Could not load Lab Packager tab: ${err?.message || err}</div>`;
+        panePackager.innerHTML = `<div role="alert" style="padding:1rem; color:#991b1b; background:#fef2f2; border:1px solid #fecaca; border-radius:8px;"><span data-error-text></span></div>`;
+        const errorText = err instanceof Error ? err.message : String(err ?? 'Unknown error');
+        const errorEl = panePackager.querySelector<HTMLElement>('[data-error-text]');
+        if (errorEl) errorEl.textContent = `Could not load Lab Packager tab: ${errorText}`;
       })
       .finally(() => loadingTabs.delete('packager'));
   };
